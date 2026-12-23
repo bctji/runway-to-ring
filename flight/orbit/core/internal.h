@@ -327,6 +327,9 @@ void boomSee(State& s, const Local& L);            // at the start of each step 
 void boomWriteOut(const State& s);
 void boomHash(const State& s, unsigned& h);        // its own hash's (oc_boom_hash), not the flight's
 
+// craft.cpp: what the craft's own parts are doing (orbit_craft.h), read from the state; it too only observes.
+void craftWriteOut(const State& s);
+
 void writeOut();   // orbit_core.cpp: every readouts block, from the state as it stands
 void startFlight();   // orbit_core.cpp: the flight as it begins, on the runway at the start point there is; oc_reset's, and a scene's (scene.cpp)
 void stepOnce(State& s);   // orbit_core.cpp: one step, OC_DT, whoever flies

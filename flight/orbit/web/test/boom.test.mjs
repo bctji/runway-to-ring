@@ -9,7 +9,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BOOM_OUT, EARS, EAR_OUT, KIND, ears } from '../src/boom-hud.js';
 import {
-  CALM, Flown, LENGTH, MODES, NEAR_AT, NOSE, NearShocks, SHAKE_MOST, blowOf, boomLines, condense, coneShape, draw, frontGrid, gone, holds, indexStep, machWords, nearShocks, ringOf, shake,
+  CALM, Flown, LENGTH, MODES, NEAR_AT, NOSE, NearShocks, SECTIONS, SHAKE_MOST, WING_Y, blowOf, boomLines, condense, coneShape, draw, finPlates, frontGrid, gone, holds, indexStep, machWords, nearShocks, ringOf, sections, shake,
   strikes, water,
 } from '../src/boom-math.js';
 import { Core, START } from '../src/core.js';
@@ -39,20 +39,45 @@ test('the core\'s table of the craft\'s area and planform is the craft that is d
   const src = read('boom_ray.cpp'), table = (name) => src.match(new RegExp(`const double ${name}\\[STATIONS\\] = \\{([^}]*)\\}`))[1].split(',').map(Number);
   const AREA = table('AREA'), PLAN = table('PLAN'), N = 1500;
   const skin = (x) => { const s = S.halfSpan(x); let a = 0; for (let i = 0; i < N; i++) { const h = S.surfaces(x, -s + (2 * s * (i + 0.5)) / N); a += ((h.top - h.bottom) * 2 * s) / N; } return a; };
-  const fins = (x) => {   // two, each a plate thickest half way along
-    const o = S.FIN.outline, H = o[1][1];
+  const fins = (x) => {   // two, as thick as they are drawn, and no more of them than stands clear of the body
     let a = 0;
-    for (let i = 0; i < N; i++) { const f = (i + 0.5) / N, le = o[0][0] + (o[1][0] - o[0][0]) * f, te = o[3][0] + (o[2][0] - o[3][0]) * f; if (x <= le && x >= te) { const q = (le - x) / (le - te); a += (S.FIN.thickness * 4 * q * (1 - q) * H) / N; } }
+    for (let i = 0; i < N; i++) {
+      const h = (i + 0.5) / N, c = (S.finLeading(h) - x) / (S.finLeading(h) - S.finTrailing(h)), m = S.finAt(c, h);
+      if (c <= 0 || c >= 1 || (x > S.TAIL && m[1] < S.topY(x, m[2]))) continue;
+      a += (length(sub(S.finAt(c, h, 1), S.finAt(c, h, -1))) * S.FIN.height) / N;
+    }
     return 2 * a;
   };
   const plan = (d) => { let a = 0; for (let i = 0; i < N; i++) a += (2 * S.halfSpan(S.NOSE - (d * (i + 0.5)) / N) * d) / N; return a; };
   assert.equal(AREA.length, 35);
   const whole = plan(S.NOSE - S.TAIL);
   for (let d = 0; d < 35; d++) {
-    const x = S.NOSE - d, on = x >= S.TAIL, want = on ? (d === 0 ? 0 : skin(Math.max(x, S.TAIL + 1e-9)) + fins(x)) : 2 * Math.PI * S.BELL.exit ** 2;
+    const x = S.NOSE - d, on = x >= S.TAIL, want = on ? (d === 0 ? 0 : skin(x) + fins(x)) : 2 * Math.PI * S.BELL.exit ** 2 + fins(x);
     assert.ok(Math.abs(AREA[d] - want) < 0.05, `${d} m from the nose: ${AREA[d]} m2 in the core, ${want.toFixed(2)} drawn`);
     assert.ok(Math.abs(PLAN[d] - (on ? plan(d) / whole : 1)) < 0.002, `${d} m: ${PLAN[d]} of the planform, ${(on ? plan(d) / whole : 1).toFixed(4)} drawn`);
   }
+});
+
+// A craft redrawn once left the cloud reading a fin that was gone, and the page black at Mach 0.98.
+test('the cloud over the wings is cut by the craft that is drawn, whatever it is', () => {
+  const at = sections(), fins = finPlates();
+  assert.ok(at.length === SECTIONS && at.flat().every(Number.isFinite), 'a section is not a number');
+  for (const side of [0, 1]) {
+    const f = fins[side];
+    assert.ok([f.n, f.up, f.root, f.lead, f.trail, f.height].flat().every(Number.isFinite), 'a fin is not a number');
+    for (const h of [0.45, 0.7, 1]) for (const c of [0, 1]) {   // over the curve at its foot, the drawn fin's edges are the plate's
+      const p = S.finAt(c, h), q = [p[1] - f.root[1], (side ? 1 : -1) * p[2] - f.root[2]], edge = c ? f.trail : f.lead;
+      assert.ok(Math.abs(q[0] * f.n[1] + q[1] * f.n[2]) < 1e-6 && Math.abs(q[0] * f.up[1] + q[1] * f.up[2] - h * f.height) < 1e-6, 'a fin stands off its plate');
+      assert.ok(Math.abs(edge[0] + (edge[1] - edge[0]) * h - p[0]) < 0.02, `a fin's edge is ${(edge[0] + (edge[1] - edge[0]) * h - p[0]).toFixed(2)} m off at ${h} of its height`);
+    }
+  }
+  const inside = (x, y, z) => { const i = Math.min(SECTIONS - 2, Math.floor(S.NOSE - x)), f = S.NOSE - x - i, h = at[i].map((v, k) => v + (at[i + 1][k] - v) * f); return Math.hypot((y - h[0]) / h[1], z / h[2]) < 1 || (Math.abs(y - WING_Y) < 0.35 && Math.abs(z) < h[3]); };
+  let both = 0, one = 0;   // the oval and the plate cover the drawn sections, near enough: neither shows cloud through the skin nor a hole beside it
+  for (let x = 8.5; x > -15; x -= 0.75) for (let z = -9; z <= 9; z += 0.3) for (let y = -1.5; y < 2.5; y += 0.1) {
+    const h = S.surfaces(x, z), craft = Math.abs(z) < S.halfSpan(x) && y > h.bottom && y < h.top;
+    if (craft && inside(x, y, z)) both++; else if (craft !== inside(x, y, z)) one++;
+  }
+  assert.ok(both / (both + one) > 0.7, `the cloud's craft and the drawn one share ${((100 * both) / (both + one)).toFixed(0)} % of what either fills`);
 });
 
 // A craft flown by numbers: straight along +y at h, its Mach number as told.
