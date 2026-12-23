@@ -4,6 +4,7 @@
 // TEST: between_two_steps_nothing_jumps
 // TEST: a_late_step_is_carried_over
 // TEST: the_keys_do_what_the_page_does
+// TEST: the_start_points_are_there
 // TEST: a_landing_handed_over_stays_down
 // TEST: home_is_the_pilots_and_the_crews
 // TEST: what_stands_still_does_not_change_the_picture
@@ -239,6 +240,36 @@ void theKeysDoWhatThePageDoes() {
     g.press(Press::World, "The roofed Ring");
 }
 
+// Every start point the core has is one press on from the last, round and round; the flight there goes on from the first
+// step as the core left it (nothing the desk sends makes it jump), seen as the page sees it; and starting again goes back
+// to the one last chosen.
+void theStartPointsAreThere() {
+    std::vector<int> there;   // as the core says, asked by itself
+    oc_reset(32.91569901, -97.02600098, 180.3);
+    for (int n = 1; n <= OC_SCENE_COUNT; ++n) if (oc_scene(n % OC_SCENE_COUNT) == 1) there.push_back(n % OC_SCENE_COUNT);
+    CHECK(there.size() >= 9, "the core has %zu start points", there.size());
+    Game g;
+    g.frame();
+    for (int scene : there) {
+        const unsigned before = g.desk->picture().flight;
+        g.desk->setWarp(100);   // the last flight was being hurried along: the new one is not
+        g.press(Press::NextScene);
+        for (int i = 0; i < 3 && g.desk->picture().flight == before; ++i) g.frame();   // over one that is not built
+        const std::string words = g.said();
+        const Snapshot s = g.now();
+        const double up = s.out[OC_ALT], speed = s.out[OC_TAS];
+        const int who = whole(s.out[OC_AUTO]);
+        CHECK(s.step <= 1 && words == std::string("Start: ") + sceneName(scene), "\"%s\", %lld steps in, where %s was next", words.c_str(), s.step, sceneName(scene));
+        g.run(1, 360, [] { return false; });
+        std::printf("  %-48s %9.0f m up, %6.1f m/s, flown by %d; six seconds on %+.1f m, %+.1f m/s\n", words.c_str(), up, speed, who, g.now().out[OC_ALT] - up, g.now().out[OC_TAS] - speed);
+        CHECK(g.now().out[OC_CRASHED] == 0, "%s: crashed", words.c_str());
+        CHECK(whole(g.now().out[OC_AUTO]) == who, "%s: another flies it six seconds on", words.c_str());
+        CHECK(g.now().flight == s.flight, "%s: another flight", words.c_str());
+        g.press(Press::Restart);   // again, by Backspace: the same place
+        CHECK(std::fabs(g.now().out[OC_ALT] - up) < 0.5 && std::fabs(g.now().out[OC_TAS] - speed) < 0.5, "%s: started again, it is %.1f m up at %.1f m/s", words.c_str(), g.now().out[OC_ALT], g.now().out[OC_TAS]);
+    }
+}
+
 // The crew lands on the deck with the clock at a hundred times, and hands the craft over in the middle of a frame's
 // eighty steps: with a pilot's hands as they were left (the throttle open, once: it leapt off the pad) it must stay down.
 void aLandingHandedOverStaysDown() {
@@ -394,6 +425,7 @@ int main(int argc, char** argv) {
         {"between_two_steps_nothing_jumps", betweenTwoStepsNothingJumps},
         {"a_late_step_is_carried_over", aLateStepIsCarriedOver},
         {"the_keys_do_what_the_page_does", theKeysDoWhatThePageDoes},
+        {"the_start_points_are_there", theStartPointsAreThere},
         {"a_landing_handed_over_stays_down", aLandingHandedOverStaysDown},
         {"home_is_the_pilots_and_the_crews", homeIsThePilotsAndTheCrews},
         {"what_stands_still_does_not_change_the_picture", whatStandsStillDoesNotChangeThePicture},
