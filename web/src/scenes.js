@@ -8,6 +8,7 @@ import { CHALLENGES, medal } from './challenges.js';
 import { CARDS, SCENE, cardOf, handsFor, reachesOrbit, sceneAsked, sceneNames } from './scenes-cards.js';
 import { drawArt } from './scenes-art.js';
 import { ret } from './return-view.js';
+import { sky } from './sky.js';
 import { tour } from './tour.js';
 
 export { SCENE } from './scenes-cards.js';
@@ -100,6 +101,7 @@ export const scenes = {
       try { ctx.command('reset'); } finally { this.placing = false; }
     }
     const there = core.m._oc_scene(scene) === 1;
+    sky.begin(ctx, there ? nameOf(scene) : 'runway');   // each at the hour chosen for its light (hours.js)
     core.read();
     this.current = there ? scene : SCENE.runway;
     if (!there) { ctx.say(`${card ? card.name : 'That start point'}: not built yet`); return false; }
