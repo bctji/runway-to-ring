@@ -15,8 +15,8 @@ const LAID = 1;                             // the pad it is laid out over; turn
 const D = RING.deck;
 const KIND = { gate: 0, rail: 1, mark: 2 };
 // What is guidance is magenta on this page, as in a cockpit: the path to follow, the director's cues.
-const COLOURS = { gate: [1.0, 0.40, 0.84], decide: [1.0, 0.72, 0.36], fix: [0.62, 0.80, 1.0], rail: [1.0, 0.44, 0.86], mark: [1.0, 0.62, 0.92] };
-const THROUGH = [0.42, 1.0, 0.58], WIDE = [1.0, 0.66, 0.28];
+const COLOURS = { gate: [1.0, 0.24, 0.76], decide: [1.0, 0.66, 0.24], fix: [0.45, 0.74, 1.0], rail: [1.0, 0.30, 0.80], mark: [1.0, 0.50, 0.88] };
+const THROUGH = [0.26, 1.0, 0.45], WIDE = [1.0, 0.66, 0.28];
 
 // ---- strokes: lines with a width in metres, never thinner on the screen than a pixel and a half -------------------
 // Each is a ribbon turned to the eye, bright along its middle and soft at its sides, so that it reads as a tube of light
@@ -42,7 +42,7 @@ const STROKE_VERTEX = /* glsl */ `
     out_ = turn > 1e-4 ? out_ / turn : vec3(0.0, 1.0, 0.0);
     p.xyz += out_ * lay.x * half_ * 3.4 + along * (lay.y < 0.5 ? -half_ : half_) * 0.9;
     float ahead = uAt - lay.w, kind = what.x;                       // metres before the craft; behind it, negative
-    float near_ = exp(-max(ahead, 0.0) / 1100.0), behind = smoothstep(0.0, kind < 0.5 ? 64.0 : 130.0, -ahead);
+    float near_ = exp(-max(ahead, 0.0) / 1100.0), behind = smoothstep(0.0, kind < 0.5 ? 40.0 : 80.0, -ahead);
     float b = 0.0;
     if (kind < 0.5) {                                                // a gate: the next the brightest, the far ones faint, and a flash as it is flown
       b = mix(0.30, 1.0, near_) * (1.0 - behind);
@@ -65,7 +65,7 @@ const STROKE_FRAGMENT = /* glsl */ `
   uniform float uGain;
   void main() {
     float x = abs(vAcross), core = 1.0 - smoothstep(0.55, 1.15, x), halo = exp(-1.1 * x) * (1.0 - smoothstep(2.4, 3.4, x));
-    vec3 c = mix(vColour, vec3(1.0), 0.45 * core);
+    vec3 c = mix(vColour, vec3(1.0), 0.16 * core);
     gl_FragColor = vec4(c * (core + 0.30 * halo) * vBright * uGain, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -196,11 +196,11 @@ const PAD_FRAGMENT = /* glsl */ `
   uniform float uTime;
   uniform float uShown;
   uniform float uNear;       // 1 when the craft is over it: the wave stops, the touchdown's circle comes up
-  float line(float r, float at, float w) { float f = max(fwidth(r), 1e-3); return 1.0 - smoothstep(w, w + f + 0.25, abs(r - at)); }
+  float line(float r, float at, float w) { float f = max(fwidth(r), 1e-3); return 1.0 - smoothstep(max(w, 0.5 * f), max(w, 0.5 * f) + f + 0.10, abs(r - at)); }
   void main() {
-    float r = length(vAt), w = fract(uTime * 0.55), wave = line(r, mix(${(D.padRadius + 2).toFixed(1)}, ${(D.padRadius + 15).toFixed(1)}, w), 0.45) * (1.0 - w) * (1.0 - uNear);
+    float r = length(vAt), w = fract(uTime * 0.55), wave = line(r, mix(${(D.padRadius + 2).toFixed(1)}, ${(D.padRadius + 15).toFixed(1)}, w), 0.22) * (1.0 - w) * (1.0 - uNear);
     float a = atan(vAt.y, vAt.x), dash = step(0.5, fract(a * 24.0 / 6.2831853));
-    vec3 c = vec3(${COLOURS.gate.map((v) => v.toFixed(2)).join(', ')}) * (1.15 * line(r, ${(D.padRadius + 2).toFixed(1)}, 0.32) + 0.8 * wave)
+    vec3 c = vec3(${COLOURS.gate.map((v) => v.toFixed(2)).join(', ')}) * (0.85 * line(r, ${(D.padRadius + 2).toFixed(1)}, 0.14) + 0.7 * wave)
       + vec3(0.42, 1.0, 0.58) * line(r, ${DECK.tolOff.toFixed(1)}, 0.16) * (0.25 + 0.9 * uNear) * mix(1.0, dash, 0.7);
     gl_FragColor = vec4(c * uShown, 1.0);
     #include <tonemapping_fragment>

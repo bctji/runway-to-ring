@@ -468,7 +468,7 @@ export const deck = {
   display(ctx) {
     const s = ctx.s, d = this.d;
     const auto = Math.round(s.auto), sas = Math.round(s.sas), phase = Math.round(d.phase);
-    const show = s.crashed === 0 && d.pad >= 0 &&
+    const show = !ctx.onApproach && s.crashed === 0 && d.pad >= 0 &&   // the autoland's own instrument is up (autoland-view.js)
       ((auto === AUTO.deck && phase >= DECK_PH.wait) || (auto === AUTO.off && sas === SAS.deck && s.ringRange < WITHIN_M && d.height < 1500));
     const w = window.innerWidth, h = window.innerHeight, dpr = Math.min(window.devicePixelRatio || 1, 2);
     if (!show) {
