@@ -216,15 +216,17 @@ bool bringBack(State& s, const Local& L, double* throttle) {
     if (L.tas > 0.75 * holds && v.x > 0.88) {   // the wings bite: the lift upward, and pull, hard until the path is nearly there
         const V3 lift = up - v * dot(up, v);
         const double bank = norm(lift) > 0.2 ? std::atan2(lift.y, -lift.z) : 0;   // straight down, any way out will do
-        const double pull = std::fabs(bank) < PI / 3 ? g0 * std::cos(path) + clampd((goal - path) / 0.2, 0, 1) * 4 * G0 : 0;
+        // up to four g toward the goal from under it, and from over it a push, or a craft left climbing steeply, with thrust to
+        // spare, would climb for ever
+        const double pull = std::fabs(bank) < PI / 3 ? g0 * std::cos(path) + clampd((goal - path) / 0.2, lit ? -0.6 : 0, 1) * 4 * G0 : 0;
         // With no drive the speed has to pay for the pull: all of it in a steep dive, and as the path comes up no more than
         // still leaves the craft gaining, or it would mush down at a great attack and never fly again.
         const double pays = path < -45 * D2R ? 1 : clampd((L.tas / holds - 1) / 0.25, 0, 1);
-        double lo = 0, hi = (lit ? 28 : 8 + 14 * pays) * D2R;
+        double lo = lit && path > goal ? -16 * D2R : 0, hi = (lit ? 28 : 8 + 14 * pays) * D2R;
         for (int i = 0; i < 20; ++i) { const double mid = 0.5 * (lo + hi); (wingsGive(s, L, mid) < pull ? lo : hi) = mid; }
         const double turns = (wingsGive(s, L, L.alpha) - g0 * std::cos(path) * std::cos(bank)) / L.tas;
         wc = {clampd(2.0 * bank, -1.5, 1.5), 2.0 * (lo - L.alpha) + turns, 1.5 * L.beta};
-        if (lit && L.tas > 1.3 * holds && path < -8 * D2R) *throttle = THROTTLE_IN;   // fast enough: more speed only makes the way round longer
+        if (lit && L.tas > 1.3 * holds && (path < -8 * D2R || path > 25 * D2R)) *throttle = THROTTLE_IN;   // fast enough: more speed only makes the way round longer
     } else if (lit) {
         wc = ratesToward(s, levelNear(s, L, clampd(15 - 0.6 * L.vs, 12, 32) * D2R, 3.0 / holds), 1.2, 0.9);
     } else {
