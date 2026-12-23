@@ -92,14 +92,26 @@ Report at the first handover, at each later milestone worth merging, at once if 
 after a compaction. Scripts that measure should finish in about a minute; run independent slow checks side by side
 (four cores); never skip a check to save time.
 
-## 2 · State
+## 2 · State (2026-12-23 22:30 UTC)
 
-- 2026-12-23 21:23 UTC: the contracts commit (8acf1c7) landed and this branch stands on it. The mode's slots are
-  `core/orbit_tv.h` (readouts, reasons), `core/tv_state.h`, `core/tv.cpp` (tvReset, tvPilot, tvWriteOut, tvHash, oc_tv),
-  `core/exports/tv.txt`, `test/test_tv.cpp`, `web/src/tv-hud.js`, `web/src/tv-view.js`; `contracts.test.mjs` holds the
-  page's names equal to the header's, so a readout added there is added to `TV_OUT` too.
-- The law and the air past the burst fly in a scratch prototype (not in the repository yet); section 4 has the design,
-  section 5 what it measured. **Next: port it into the slots.**
+**Built, tested and pushed.** Everything the brief lists, and both stretch goals:
+
+- the air past the burst (`core/orbit_core.cpp`: `burstShare`, `stalledNormal`, `liftDrag`, `airForce`, `surfaceGrip`,
+  `airMoment`; its constants after `CN_BETA` in `core/internal.h`);
+- the law (`core/tv.cpp`, `tv_state.h`, `orbit_tv.h`; `tv_internal.h` lends its parts to the display's crew), 22 tests in
+  `test/test_tv.cpp`;
+- the page's instrument, camera and words (`web/src/tv-hud.js`, `tv-view.js`), tests in `web/test/tv.test.mjs`;
+- the display, F4 or SHOW (`core/show.cpp`, `show_state.h`, `orbit_show.h`; `web/src/tv-show.js`, `tv-figures.js`), 6 tests in
+  `test/test_show.cpp` and 5 in `web/test/show.test.mjs`;
+- the coach (`web/src/tv-coach.js`), 2 tests in `web/test/coach.test.mjs`;
+- README "Thrust vectoring", INVARIANTS V1 to V7 and GV1 to GV9, docs/provenance.md §1h "Thrust vectoring".
+
+Merged with origin/orbit-sketch at a2eb90a (ring-air, pads-scenes, craft-fx, sonic-boom, ring-scenery, earth). There the hash
+is 7b2cae00 and `orbit_fingerprint` identical, byte for byte, to what it was before this lane.
+
+**The gate, on that merge.** Native: section 6 says how far it has got. WebAssembly and the page's tests: likewise.
+
+Not reported to the integrating session yet as of this writing.
 
 ## 3 · Facts that were measured before any change
 
@@ -112,78 +124,56 @@ after a compaction. Scripts that measure should finish in about a minute; run in
   keeps the old air on purpose: its guidance and its tests were built on it, and there the leading edge's own Mach number
   is past 1, where the rolled-up vortex that bursts does not form (Miller and Wood).
 
-## 4 · The design
+## 4 · The design, as built (the header, the README's section and V1 to V7 are the full account)
 
-**The air** (`liftDrag`, `airForce`, `airMoment`, `surfaceGrip` in orbit_core.cpp).
+**The air.** The burst stands at the trailing edge at 34 degrees of attack and at the apex at 51 (Wentz and Kohlman, for 73.7
+degrees of sweep); the wing ahead of it carries the old force by its share of a cone's area, x squared; behind it a plate's
+1.149 (1 + 0.35 cos a). Flying backward the slope is the same (the reverse-flow theorem), with no vortices. Sideways past 20
+degrees the wing answers to the flow across it. The push stands further aft the more broadside the craft is, so the moment is
+always toward the wind: no deep stall. Below the burst, bit for bit the old expression. Between Mach 1 and 1.5 the burst fades
+out, by choice: the flight home's entry flies at 32 to 40 degrees at Mach 4.25 and up on the old air.
 
-- The wing's edge is swept 73.7 degrees (craft-shape.js: 6.3 m of half-span in 21.6 m). Wentz and Kohlman's sharp deltas:
-  the burst reaches the trailing edge at 33 degrees of attack for 72.5 of sweep and 35 to 37 for 75; the apex at 50 and
-  51 to 55.
-- x is where the burst stands, 1 at the trailing edge, 0 at the apex. The flow ahead of it is conical, so the wing ahead
-  of it carries x squared of the old normal force; behind it a stalled plate's, CN 1.11 + 0.018 AR = 1.149 broadside
-  (Viterna and Corrigan), with something left of the swirl (Wentz's 72.5 degree wing has CN 1.3 to 1.4 at 50 to 62
-  degrees).
-- Flying backward at a small angle the wing lifts again with the same slope (the reverse-flow theorem, Brown) and no
-  vortices. Past 20 degrees of sideslip the wing answers to the flow across it, not to alpha.
-- The push stands further aft the more broadside the craft is (Ortiz: 0.42 of the chord at 40 degrees, 0.50 at 90), so the
-  moment is always nose-down toward the wind: there is no deep stall to be locked in. The roll damping goes as the burst
-  crosses; the fins are shaded; the surfaces keep a quarter of their power broadside, the rudder a tenth (TP-1538 has a
-  fighter's roll control at a third at 40 degrees and a fifth at 60, its rudder at nothing at 60).
+**The drive.** Two bells 16.3 m aft and 1.35 m either side, 20 degrees each way at 80 degrees a second; a real push where they
+point, and its moment; with the swivel out, the lift nozzle 10 m ahead balances them.
 
-**The drive.** Two bells 16.3 m behind the centre of mass and 1.35 m either side of it (craft-shape.js), 20 degrees each
-way at 60 deg/s (flown hardware: F-15 ACTIVE's nozzles 20 degrees; X-31's vanes 60 deg/s; the HARV's 80). At full thrust
-1.57 rad/s2 in pitch, 1.41 in yaw, 0.82 in roll with the bells apart. The push is real: a nose-up turn pushes the tail
-down. With the swivel out, the lift nozzle 10 m ahead balances the bells.
+**The law.** `fly`: stick to body rates (180 roll, 60 pitch and yaw, on stops the craft can halt from in 30 and 15 degrees); a
+dynamic inversion shared out by authority; let go, a held attitude led by the stick, so a tap ends where it says. Limiters
+only ever take away: 9 g on the wing, and the sideslip the roll control can hold. The swivel works against a sink only. The
+hang: throttle near the weight, nose high and slow, the law stands the craft on its thrust and holds the height; yaw then turns
+it about the vertical. `bringBack`: from anywhere to level flight, on the drive if it is lit, by a dive if it is not.
 
-**The law.** The stick asks for body rates, held inside what the craft can stop; the bells and the surfaces share each
-moment by what each can give; hands off, the attitude is held. Limits: 9 g on the wing (attack is not limited, load is);
-the sideslip the roll control can hold; two rates at once that would tumble it (inertia coupling). The swivel carries the
-weight the wings cannot, against a sink. **The hang**: slow, nose high, the throttle near the weight: the law takes the
-throttle, holds the height, kills the drift and stands the craft up; yaw then turns it about the vertical. **The way
-back**: when the mode ends past the stall a recovery flies the craft to level flight before the normal law has it: on the
-drive if the throttle is open, by a dive if it is shut.
+**The display.** `showCrew` flies the same stick, all the way or not at all, by what it sees. Parts of a figure: 0 brought to
+where it starts (`bring`), 1 up the figure's own; -1 settling (`bringBack`), -2 and -3 turned back over the top and underneath.
 
-**Names.** A figure is called what it is (cobra, tail slide, flat spin, somersault, post-stall turn), never after a person.
+**Names.** A figure is called what it is (cobra, tail slide, flat spin, somersault, right round), never after a person.
 
-## 5 · Measured in the prototype (45 t, from 1,000 m)
+**Letters.** V and GV rows in INVARIANTS.md, so as not to clash with the other lanes' (pads-scenes has O19, G21 to G23).
 
-- 100 m/s, full thrust, stick back: 8 to 88 degrees of pitch in 1.7 s, past 90 degrees of attack, back level at 5.4 s;
-  speed 114 to 63 m/s; the load peaks at 4.5 g.
-- Throttle at 0.62 and the nose pulled up at 100 m/s: standing still on the thrust 15 s later, height steady to 0.1 m.
-- A held pull is a somersault every 6 s. A full roll takes 2 s.
-- With the new air every existing flight is unchanged: hash 7b2cae00 and the fingerprint identical.
+## 5 · Measured, by the tests (45 t unless said; `build/test_tv`, `build/test_show`, each test by name)
 
-## 6 · Next, in order
+- Cobra 97 degrees: past 85 in 1.9 s, 2.1 s beyond it, 100 to 57 m/s. Nose reversed in 3.0 s inside 284 m, the normal law
+  10.6 s and 774 m. Flat turn 360 degrees in 7.5 s, wings within 8, 63 m lost. Stands within 0.01 m for ten seconds; from 110 m/s
+  it comes to a stand after 17 s and 916 m. Flat spin stopped in 0.7 s and out of in 13.5 s and 180 m.
+- The way back, 80 upsets: lit 834 m at most, 319 for nine in ten, none for half; shut 1,743, 1,449, 681.
+- Load 9.0 g at most. In orbit 90 degrees in 2.4 s, the thrusters 6.7.
+- The display: 243 s, within 2,536 m of the middle, 8.5 g; home at 0.7 m/s. 9 of 9 begun in the air, 3 of 3 through winds, 30 of
+  30 taken over.
+- Deliberate breakages: 34 of 35 caught in the mode (the 35th was a poor one), 13 of 13 in the display (two of them only
+  after its tests were made to bite). The scripts lived in the scratchpad: each copies core/, changes one line, links the one
+  test that should see it, and runs it.
 
-1. The burst's angles and the swirl from the sources above; port the air, prove the fingerprint identical, commit.
-2. Port the drive and the law; tests as physics, each shown able to fail; commit.
-3. The display; screenshots; page tests.
-4. README, INVARIANTS, provenance rows (section 7 has the citations). The gate. An attacker subagent. Report.
-5. Stretch: the airshow, the coach.
+## 6 · Next
 
-## 7 · Sources, read and checked (for provenance §1h)
-
-- Wentz and Kohlman, NASA-CR-98737, 1968 (NTRS 19690005430): burst at the trailing edge / at the apex by sweep: 60: 14 /
-  33-34; 65: 19 / 38-40; 70: 29 / 46-47; 72.5: 33 / 50; 75: 35-37 / 51-55 degrees. Journal: J. Aircraft 8(3), 156-161, 1971.
-- Viterna and Corrigan, NASA CP-2230, 69-85, 1982 (NTRS 19830010962): CDmax = 1.11 + 0.018 AR.
-- Ortiz, Rival and Wood, Energies 8(4), 2438-2453, 2015, CC BY 4.0: CD at 90 degrees 1.08 to 1.10 at AR 1.7 to 2.5; the
-  centre of pressure 0.20 of the chord at 0, 0.35 at 25, 0.42 at 40, 0.50 at 90 degrees (AR 1).
-- Nguyen and others, NASA TP-1538, 1979 (NTRS 19800005879): a fighter's controls past the stall (numbers in section 4).
-- Polhamus, NASA TN D-3767, 1966 (NTRS 19670003842): already cited for the lift.
-- Brown, NACA Report 986, 1950 (NTRS 19930092046): the reversibility theorem.
-- Miller and Wood, NASA TP-2430, 1985 (NTRS 19850021609): the lee side at supersonic speed. Craven and Alexander, College of
-  Aeronautics Note Aero 158, 1963, found a burst at Mach 2 (abstract only): so the fade with Mach is a choice, said openly.
-- Orme and others, NASA/TM-1998-206558 (NTRS 19980228162), F-15 ACTIVE: 20 degrees any way. Iliff and Wang,
-  NASA/TP-97-206539 (NTRS 19980007172), the HARV's vanes 80 deg/s. Bosworth and Stoliker, NASA TP-3624, 1996 (NTRS
-  19960029101), the X-31's paddles 35 degrees at 60 deg/s.
-- Snell, Enns and Garrard, J. Guidance, Control, and Dynamics 15(4), 976-984, 1992: dynamic inversion past the stall.
-- Herbst, J. Aircraft 17(8), 561-566, 1980 and 20(7), 594-598, 1983: what a post-stall turn gains.
-- Goman and Khrabrov, J. Aircraft 31(5), 1109-1115, 1994: the burst's lag behind the attack (not modelled: a gap to state).
-
-## 8 · Traps
-
-- `pilot()` calls `tvPilot` only while the mode is on: a recovery after it is switched off needs the call too.
-- Below the burst the arithmetic must be the old one, not merely equal: no new term added as `+ 0 * x`.
-- `test_invariants.cpp`'s `forcesOn` restates the force model with `oc::liftDrag`: a new force goes there too.
-- Euler angles flip past the vertical: judge a figure by attack and the nose's direction, not by pitch and bank.
-- `cd` outside the repository resets the shell's folder: use absolute paths.
+1. The gate on the merged head: `ctest --test-dir build -j3`, `ctest --test-dir build-wasm -j3`, every page test one file at a
+   time. As of 22:30 UTC: native running and nothing failed; WebAssembly building.
+2. A subagent is attacking the work (asked at 22:05): fix what it finds, with a test for each.
+3. The first report to `@parent`, under 300 words. To pass on:
+   - `core/autoland.cpp`'s own `airPush` rebuilds the force from `liftDrag`; past the burst or 20 degrees of slip it should call
+     `airForce`, as the plant now does;
+   - the crew's own take-off dips the bells' lips 0.6 m into the runway at rotation (old, GV6);
+   - craft-fx: with `gimbalRoll` the two bells differ (left minus, right plus); `core.tv` has pitch, yaw and roll;
+   - touched outside the lane: internal.h, orbit_core.h (`OC_AUTO_SHOW`), orbit_core.cpp's deriv, rateLoop, stepOnce and
+     oc_auto, test_invariants.cpp, web/src/fd-view.js, core.js (`AUTO.show`), features.js, input.js (three rows of help), README,
+     INVARIANTS, docs/provenance.md.
+4. Then: fly it by hand on the page for feel, on a phone's stick too; the display through the tour, if the owner of the tour
+   wants it.

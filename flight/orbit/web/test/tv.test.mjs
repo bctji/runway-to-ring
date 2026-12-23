@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { AUTO, Core, START } from '../src/core.js';
 import { bodyAxes, dot, length, scale, unit } from '../src/frames.js';
 import {
-  BURST_DEG, CATCH, GIMBAL_DEG, THROTTLE_IN, TV_NO, TV_OUT, Trail, lookAlong, slideOf, tvLines, tvSays, tvState, tvStatus, wayInBody,
+  BURST_DEG, CATCH, GIMBAL_DEG, SOON, THROTTLE_IN, TV_NO, TV_OUT, Trail, groundIn, lookAlong, slideOf, tvLines, tvSays, tvState, tvStatus, wayInBody,
 } from '../src/tv-hud.js';
 
 const here = dirname(fileURLToPath(import.meta.url)), core = join(here, '..', '..', 'core');
@@ -30,7 +30,7 @@ test('its numbers are the core\'s own', () => {
 });
 
 const T = (o = {}) => ({ ...Object.fromEntries(TV_OUT.map((n) => [n, 0])), on: 1, hover: 0.62, grip: 1, ...o });
-const S = (o = {}) => ({ auto: AUTO.off, crashed: 0, tas: 100, alt: 2000, throttle: 0.9, g: 1.5, ...o });
+const S = (o = {}) => ({ auto: AUTO.off, crashed: 0, tas: 100, alt: 2000, vs: 0, onGround: 0, throttle: 0.9, g: 1.5, ...o });
 
 test('the line and the hint say what the mode is doing, and what to do next', () => {
   assert.equal(tvStatus(T({ on: 0 }), S()), null, 'off: the flight\'s own line');
@@ -57,6 +57,17 @@ test('the line and the hint say what the mode is doing, and what to do next', ()
     const st = tvStatus(t, S({ tas: 40 }), true);
     assert.ok(!/[`=]|\b[SWADQE]\b[: ]/.test(st.hint), st.hint);
   }
+});
+
+test('it warns of the ground while there is something to be done about it, and not of a height, a climb or a landing', () => {
+  assert.equal(groundIn(S({ alt: 300, vs: -60 })), 5);
+  assert.equal(groundIn(S({ alt: 2000, vs: -60 })), 0, 'thirty seconds off');
+  assert.equal(groundIn(S({ alt: 30, vs: -5 })), 0, 'a landing');
+  assert.equal(groundIn(S({ alt: 30, vs: 40 })), 0);
+  assert.ok(groundIn(S({ alt: 1, vs: -200 })) >= 1 && SOON > 5);
+  assert.match(tvStatus(T({ flying: 1 }), S({ alt: 300, vs: -60 })).line, /GROUND IN 5 S/);
+  assert.match(tvStatus(T({ flying: 1 }), S({ alt: 300, vs: -60 })).hint, /throttle open, nose up/);
+  assert.match(tvStatus(T({ flying: 1, back: 1, why: TV_NO.thrust }), S({ alt: 300, vs: -60 })).line, /BRINGING IT BACK · GROUND IN 5 S/);
 });
 
 test('it speaks when the mode changes, once, and says why it let go', () => {

@@ -12,7 +12,8 @@ import * as THREE from 'three';
 import { AUTO } from './core.js';
 import { add, scale, sub, three, unit } from './frames.js';
 import { fixed, fmtDistance } from './hud.js';
-import { BURST_DEG, CATCH, GIMBAL_DEG, STILL, TV_OUT, Trail, lookAlong, slideOf, tvLines, tvSays, tvState, tvStatus, wayInBody } from './tv-hud.js';
+import { Coach } from './tv-coach.js';
+import { BURST_DEG, CATCH, GIMBAL_DEG, STILL, TV_OUT, Trail, groundIn, lookAlong, slideOf, tvLines, tvSays, tvState, tvStatus, wayInBody } from './tv-hud.js';
 
 const D2R = Math.PI / 180;
 const INK = 'rgba(236, 242, 248, 0.94)', DIM = 'rgba(176, 192, 208, 0.9)', FAINT = 'rgba(236, 242, 248, 0.28)', GLASS = 'rgba(5, 8, 13, 0.7)', EDGE = 'rgba(170, 200, 230, 0.26)';
@@ -94,12 +95,13 @@ function drawPanel(g, x, y, m, small) {
   const R = small ? 40 : 56, w = small ? 214 : 424, h = small ? 112 : 158;
   g.save();
   g.textBaseline = 'alphabetic';
-  g.fillStyle = GLASS; g.strokeStyle = m.state === 'stands' ? 'rgba(124, 199, 255, 0.6)' : m.state === 'returns' ? 'rgba(255, 179, 92, 0.6)' : EDGE; g.lineWidth = 1;
+  g.fillStyle = GLASS; g.strokeStyle = m.soon ? LOST : m.state === 'stands' ? 'rgba(124, 199, 255, 0.6)' : m.state === 'returns' ? 'rgba(255, 179, 92, 0.6)' : EDGE; g.lineWidth = 1;
   g.beginPath(); g.roundRect(x, y, w, h, 8); g.fill(); g.stroke();
   const cx = x + R + 30, cy = y + (small ? 60 : 88);
   words(g, 'TV', x + 11, y + (small ? 19 : 21), WAY, `700 ${small ? 14 : 17}px ${MONO}`);
   const what = { stands: m.speed > STILL ? 'COMING TO A STAND' : 'STANDING ON THE THRUST', returns: 'BRINGING IT BACK' }[m.state] || (m.view === 'top' && m.attack > 20 ? 'FROM ABOVE' : '');
-  if (what && !small) words(g, what, x + 38, y + 20, m.state === 'returns' ? WARN : DIM, `600 10px ${SANS}`);
+  if (m.soon) words(g, `GROUND IN ${m.soon} S`, x + (small ? 36 : 40), y + (small ? 18 : 21), LOST, `700 ${small ? 11 : 13}px ${SANS}`);
+  else if (what && !small) words(g, what, x + 38, y + 20, m.state === 'returns' ? WARN : DIM, `600 10px ${SANS}`);
   drawDial(g, cx, cy, R, m);
   const colour = m.still || m.attack < BURST_DEG[0] ? INK : m.attack < BURST_DEG[1] ? WARN : LOST;
   const tx = cx + R + 28;
@@ -218,6 +220,7 @@ export const tv = {
     this.g = this.canvas.getContext('2d');
     this.touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
     this.trail = new Trail();
+    this.coach = new Coach();
     this.was = 'off';
     this.look = null;
     if (buttons) {
@@ -239,6 +242,7 @@ export const tv = {
 
   command(c, ctx) {
     if (c !== 'tv') return false;
+    if (Math.round(ctx.core.s.auto) === AUTO.show) { ctx.command('show'); return true; }   // in the middle of the display: the craft, with the mode already under it
     const m = ctx.core.m, t = ctx.core.tv;
     m._oc_tv(t.on > 0.5 ? 0 : 1);
     ctx.core.read();
@@ -259,6 +263,8 @@ export const tv = {
       this.was = state;
     }
     this.said = false;
+    const flown = Math.round(s.auto) === AUTO.off ? this.coach.feed(s, t) : '';   // a word on what a person has just flown
+    if (flown) ctx.say(flown);
     if (this.button) this.button.setAttribute('aria-pressed', String(t.on > 0.5));
     const flying = state === 'flies' || state === 'stands' || state === 'returns';
     if (flying) this.trail.push(s.t, s.tas); else this.trail.clear();
@@ -310,7 +316,7 @@ export const tv = {
     const slide = still ? { view: 'side', attack: 0, angle: s.pitch * D2R } : slideOf(s.alpha, s.beta, this.slide || 'side');
     this.slide = slide.view;
     const m = {
-      ...slide, state, still, attack: still ? 0 : t.attack, pitch: s.pitch, height: s.alt, g: s.g, speed: s.tas, rate: this.trail.rate(), trail: this.trail.at, span: this.trail.secs,
+      ...slide, state, still, soon: groundIn(s), attack: still ? 0 : t.attack, pitch: s.pitch, height: s.alt, g: s.g, speed: s.tas, rate: this.trail.rate(), trail: this.trail.at, span: this.trail.secs,
       thrust: s.throttle, lever: Math.round(s.auto) === AUTO.off ? ctx.input.hands.throttle : s.throttle, hover: s.alt < 60000 ? t.hover : 1, gimbalPitch: t.gimbalPitch, gimbalYaw: t.gimbalYaw, gimbalRoll: t.gimbalRoll, swivel: t.swivel,
     };
     const small = w < 700 || this.touch, pw = small ? 214 : 424, ph = small ? 112 : 158;
