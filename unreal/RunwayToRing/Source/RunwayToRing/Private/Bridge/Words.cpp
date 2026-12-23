@@ -41,6 +41,8 @@ const char* pick(const char* const (&list)[N], int i, const char* otherwise = ""
 
 constexpr double PROP_FULL = 30000;   // kg at the start (internal.h, M_PROP0)
 
+std::string coach(const Snapshot& s, const Hands& hands);
+
 // ---- docking ----
 
 std::string portDistance(double m) {
@@ -133,7 +135,8 @@ bool homeStatus(const Snapshot& s, const Seat& seat, Status* o) {
         const bool air = s.out[OC_AIR_LAW] > 0.5;
         static const char* const HOLDS[] = {"HOLD", "PROGRADE", "RETROGRADE", "TARGET", "PORT", "DECK"};
         *o = {say({"HAND" T_DOT, air ? "AIR LAW: pitch and bank hold" : std::string("RATE + ") + pick(HOLDS, whole(s.out[OC_SAS]))}), "Space: the crew flies home from here"};
-        if (seat.hands.brake > 0 && s.out[OC_ON_GROUND] > 0.5) o->hint = "B: let the brakes go";
+        const std::string next = coach(s, seat.hands);
+        if (!next.empty()) o->hint = next;
         return true;
     }
     if (flier != OC_AUTO_RETURN) return false;
@@ -417,6 +420,25 @@ std::vector<std::string> walkLines(const Snapshot& s, double warp) {
 
 // ---- the flight ----
 
+// What a pilot on the runway or near it does next, one thing at a time (hud.js, coach): the brakes, the power, the nose up at
+// the speed the crew lifts it at, the gear; and on the way in the gear and the brakes. Empty where nothing is due.
+std::string coach(const Snapshot& s, const Hands& hands) {
+    constexpr double LIFT_MS = 95, ROLL_POWER = 0.6;
+    const double *o = s.out, power = hands.throttle;
+    if (o[OC_ON_GROUND] > 0.5) {
+        if (hands.brake > 0 && (o[OC_TAS] < 5 || power > 0.1)) return "B: let the brakes go";   // held, the throttle alone does not move the craft
+        if (power <= 0.1 && o[OC_TAS] >= 5) return hands.brake > 0 ? "" : "B: brakes, to slow down";
+        if (power < ROLL_POWER) return "hold = for power";
+        if (o[OC_TAS] >= LIFT_MS) return "hold S: lift the nose";
+        return "Q E: keep to the centre line" T_DOT "at " + num(LIFT_MS, 0) + " m/s, S lifts the nose";
+    }
+    if (!(o[OC_ALT] < 3000)) return "";
+    if (o[OC_GEAR] > 0.5 && o[OC_VS] > 1) return "G: gear up";
+    if (o[OC_GEAR] < 0.5 && o[OC_VS] < -1 && o[OC_ALT] < 700 && o[OC_TAS] < 160) return "G: gear down";
+    if (o[OC_GEAR] < 0.5 && o[OC_VS] > 1) return "fly it, or Space: the crew goes on from here";
+    return "";
+}
+
 Status flightStatus(const Snapshot& s, const Seat& seat) {
     static const char* const PHASES[] = {"HOLD", "TAKE-OFF ROLL", "ROTATE", "CLIMB", "ASCENT", "INSERTION", "ORBIT"};
     static const char* const HOLDS[] = {"HOLD", "PROGRADE", "RETROGRADE", "TARGET", "PORT", "DECK"};
@@ -439,8 +461,7 @@ Status flightStatus(const Snapshot& s, const Seat& seat) {
         return {say({"APPROACH" T_DOT, distance(o[OC_PORT_RANGE]), " to the hold point"}), take};
     }
     const std::string law = o[OC_AIR_LAW] > 0.5 ? "AIR LAW: pitch and bank hold" : std::string("RATE + ") + pick(HOLDS, whole(o[OC_SAS]));
-    const bool braked = seat.hands.brake > 0 && o[OC_ON_GROUND] > 0.5 && flier == OC_AUTO_OFF;
-    return {"HAND" T_DOT + law, braked ? "B: let the brakes go" : ""};
+    return {"HAND" T_DOT + law, flier == OC_AUTO_OFF ? coach(s, seat.hands) : ""};
 }
 
 }   // namespace
@@ -530,7 +551,7 @@ const char* dockRefusal(int why) {
 }
 const char* deckRefusal(int why) {
     static const char* const W[] = {"", "docked at the hub", "crashed", "not in orbit", "more than 50 km from the Ring", "passing the Ring faster than 50 m/s", "on the deck already", "too little propellant for it",
-        "turning with the Ring but not over the deck: fly over it first", "moving along the deck too fast to stop before the bulkhead", "not on the deck, nor hovering low over it", "no plan from here"};
+        "turning with the Ring but not over the deck: fly over it first", "moving along the deck too fast to stop before its end", "not on the deck, nor hovering low over it", "no plan from here"};
     return pick(W, why, "the core gave no reason");
 }
 const char* autolandRefusal(int why) {
@@ -543,7 +564,7 @@ const char* autolandRefusal(int why) {
 }
 const char* deckPhaseWords(int phase) {
     static const char* const W[] = {"", "to the hold point", "out into the Ring", "coasting while the pad comes round", "on the final burn", "hovering over the pad", "descending", "on the deck", "lifting off",
-        "climbing out through the roof's gap", "coasting in to the hold point", "stopping at the hold point"};
+        "climbing out of the Ring", "coasting in to the hold point", "stopping at the hold point"};
     return pick(W, phase, "on its way");
 }
 const char* dockPhaseWords(int phase) {
@@ -552,7 +573,7 @@ const char* dockPhaseWords(int phase) {
 }
 const char* directorLabel(int phase) {
     static const char* const W[] = {"", "HOLD", "TAKE-OFF ROLL", "ROTATE", "CLIMB", "ASCENT", "INSERTION", "ORBIT", "LEAVING THE RING", "WAITING FOR THE PASS", "DE-ORBIT BURN", "FALLING TO THE AIR", "ENTRY", "TERMINAL AREA",
-        "APPROACH", "FLARE", "ROLLOUT", "STOPPED"};
+        "APPROACH", "FLARE", "ROLLOUT", "STOPPED", "CAPTURE", "FINAL", "CONVERT", "DESCEND"};
     return pick(W, phase);
 }
 const char* sceneName(int scene) {

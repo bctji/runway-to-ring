@@ -20,6 +20,7 @@
 #include "orbit_return.h"
 #include "orbit_ring_air.h"
 #include "orbit_scene.h"
+#include "orbit_show.h"
 #include "orbit_sky.h"
 #include "orbit_tv.h"
 #include "orbit_walk.h"
@@ -44,6 +45,7 @@ struct Snapshot {
     double ringAir[OC_RA_COUNT] = {};
     double autoland[OC_AL_COUNT] = {};
     double tv[OC_TV_COUNT] = {};
+    double show[OC_SHOW_COUNT] = {};
     double boom[OC_BOOM_COUNT] = {};
     double ears[OC_BOOM_EARS * OC_BOOM_EAR_COUNT] = {};   // the sonic boom's listeners, one after another (orbit_boom.h)
     double parts[OC_CRAFT_COUNT] = {};                    // what the craft's own surfaces and thrusters are doing (orbit_craft.h)

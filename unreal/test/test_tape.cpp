@@ -56,7 +56,7 @@ bool sameReadouts(const Snapshot& a, const Snapshot& b) {
     return a.step == b.step && std::memcmp(a.out, b.out, sizeof a.out) == 0 && std::memcmp(a.dock, b.dock, sizeof a.dock) == 0 && std::memcmp(a.deck, b.deck, sizeof a.deck) == 0 &&
            std::memcmp(a.ret, b.ret, sizeof a.ret) == 0 && std::memcmp(a.sky, b.sky, sizeof a.sky) == 0 && std::memcmp(a.wind, b.wind, sizeof a.wind) == 0 &&
            std::memcmp(a.ringAir, b.ringAir, sizeof a.ringAir) == 0 && std::memcmp(a.autoland, b.autoland, sizeof a.autoland) == 0 && std::memcmp(a.tv, b.tv, sizeof a.tv) == 0 &&
-           std::memcmp(a.boom, b.boom, sizeof a.boom) == 0 && std::memcmp(a.walk, b.walk, sizeof a.walk) == 0 && std::memcmp(a.r, b.r, sizeof a.r) == 0 && std::memcmp(a.v, b.v, sizeof a.v) == 0;
+           std::memcmp(a.show, b.show, sizeof a.show) == 0 && std::memcmp(a.boom, b.boom, sizeof a.boom) == 0 && a.walking == b.walking && (!a.walking || std::memcmp(a.walk, b.walk, sizeof a.walk) == 0) && std::memcmp(a.r, b.r, sizeof a.r) == 0 && std::memcmp(a.v, b.v, sizeof a.v) == 0;
 }
 
 bool sameMarks(const Tape& a, const Tape& b) {
