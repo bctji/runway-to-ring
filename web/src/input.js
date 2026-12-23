@@ -29,6 +29,7 @@ export const HELP = [
   ['9', 'graphics: auto, low, medium, high, ultra (also GFX)'],
   ['` (~)', 'thrust vectoring, on / off: the stick turns the craft on its own thrust'],
   ['\\', 'start at: ten places to begin, from the runway to the Ring and home'],
+  ['F4, SHOW', 'the display: thrust vectoring\'s figures over the field, and a landing; a hand on the stick takes over'],
   ['F2', 'the frame meter: frame rate and time, the tier, what is drawn (to measure your machine)'],
   ['drag, wheel', 'look around the craft, zoom'],
   ['H', 'this help'],
@@ -54,6 +55,9 @@ export const HELP_TOUCH = [
   ['RETURN', 'the crew flies home to KDFW; again: skip the wait'],
   ['HOLD', 'attitude hold, prograde, retrograde, the Ring, the hub\'s port, the deck (hover), in turn'],
   ['GEAR, BRAKES', 'the gear; the brakes'],
+  ['TV', 'thrust vectoring, on / off: the stick turns the craft on its own thrust'],
+  ['YAW', 'with TV: slide it to swing the nose flat, or to turn on the spot'],
+  ['SHOW', 'the display: thrust vectoring\'s figures over the field, and a landing; the stick takes over'],
   ['GFX', 'graphics: auto, low, medium, high, ultra'],
   ['MAP', 'the orbit, the Ring close up, the ground track'],
   ['SOUND', 'sound off / on'],
@@ -82,6 +86,7 @@ export class Input {
     this.commands = [];
     this.hands = { pitch: 0, roll: 0, yaw: 0, throttle: 0, tx: 0, ty: 0, tz: 0, gear: true, brake: 1 };
     this.touch = { pitch: 0, roll: 0, active: false };
+    this.touchYaw = 0;   // the yaw strip's (tv-yaw.js), -1 to 1
     this.look = { az: 0, el: 0.2, dist: 70, dragging: false };
     this.pads = [];
     window.addEventListener('keydown', (e) => this.key(e, true));
@@ -167,6 +172,7 @@ export class Input {
     // tab whatever a page asks, and Shift alone with no Ctrl to pair it would be half a throttle (2026-11-21).
     let throttleRate = (on('=', '+') ? 0.6 : 0) - (on('-') ? 0.6 : 0);
     if (this.touch.active) { pitch += this.touch.pitch; roll += this.touch.roll; }
+    yaw += this.touchYaw;
     let pads = [];
     try { pads = navigator.getGamepads ? navigator.getGamepads() : []; } catch { pads = []; }   // a frame may refuse gamepads
     for (const pad of pads) {
