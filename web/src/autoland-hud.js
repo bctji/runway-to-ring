@@ -63,19 +63,25 @@ export function wavedText(waved) {
     case AL_WO.path: return 'too far off the glide path, up or down';
     case AL_WO.line: return 'too far to one side of the pad\'s line';
     case AL_WO.speed: return 'too fast, or too slow, for the place';
-    case AL_WO.pad: return 'the pad is not clear';
+    case AL_WO.pad: return 'called off';   // the core sees no other craft: this one is asked for (oc_autoland_waveoff)
     default: return '';
   }
 }
 
-// What AUTOLAND does from here, and what the page says: 'engage'; 'open', the Ring to be opened first and then engage; or
-// nothing ('none'), saying why. The core judges the same things and refuses on its own as well.
+// What AUTOLAND does from here, and what the page says: 'engage'; 'open', the Ring to be opened first and then engage; asked
+// again while it flies, 'pad', the next pad, or on the final 'waveoff'; or nothing ('none'), saying why. The core judges the
+// same things and refuses on its own as well.
 // ra: the open Ring's readouts (ring-air.js); dock, deck: docking's and the deck's; touch: a phone's words, its buttons for keys.
 export function autolandCommand(s, al, ra, dock, deck, touch = false) {
   const none = (no, extra = '') => ({ action: 'none', say: refusedText(no, { s, al, touch }) + extra });
   if (s.crashed > 0) return none(DECK_NO.crashed);
   if (dock && dock.docked > 0.5) return none(DECK_NO.docked);
-  if (round(s.auto) === AUTO.autoland) return { action: 'none', say: `The autoland has it: ${DOING[round(al.phase)] || 'on its way'}` };
+  if (round(s.auto) === AUTO.autoland) {   // asked again: another pad while it is on its way, and on the approach the wave-off
+    const phase = round(al.phase);
+    if (phase >= AL_PH.transfer && phase <= AL_PH.capture) return { action: 'pad', say: '' };
+    if (phase === AL_PH.final || phase === AL_PH.convert) return { action: 'waveoff', say: '' };
+    return { action: 'none', say: `The autoland has it: ${DOING[phase] || 'on its way'}` };
+  }
   if (deck && deck.onDeck > 0.5) return none(DECK_NO.landed);
   const within = s.ringRange < WITHIN_M;   // near enough to fly with the Ring: the craft's own orbit says little there (deck-hud.js)
   if (!within && s.peri < 150000) return none(DECK_NO.low);
@@ -102,6 +108,16 @@ export function engagedText(s, al, { opened = false, touch = false } = {}) {
   }
 }
 
+// What the page says of a change of pad: got is the pad the core flies to now, asked the one asked for.
+export const padText = (asked, got) => (got === asked ? `Autoland to ${padName(got)}` : `It stays with ${padName(got)}: the push onto the path is too near to change it now`);
+
+// A person's place on the approach, in the autoland's phases, for the instrument: the core gives a pilot no phase.
+export function phaseOf(s, al) {
+  if (!byHand(s, al)) return round(al.phase);
+  if (Math.abs(al.toGo) < 30 && Math.abs(al.speed) < 6) return al.height < 17 ? AL_PH.descend : AL_PH.hover;
+  return al.height > AUTOLAND.decide || al.toGo > 800 ? AL_PH.final : AL_PH.convert;
+}
+
 // Whether the approach is what matters on the page now: the autoland flying it, or a person flying it on its cues, or the
 // moments on the pad after. s, al, ra as above. The deck's own display and view give way to the autoland's while it is.
 export function onApproach(s, al) {
@@ -116,19 +132,19 @@ export const fmtTime = (t) => (t >= 0 && Number.isFinite(t) ? `${Math.floor(Math
 
 // The status line while the autoland flies, or a person flies its path; null leaves the others' lines. d: the deck's readouts.
 export function autolandStatus(s, al, d, touch = false) {
-  const take = touch ? 'CREW: take the controls' : 'Space: take the controls';
+  const take = touch ? 'CREW: take the controls' : 'Space: take the controls', again = touch ? 'AUTOLAND' : 'Shift-C';
   if (s.crashed > 0) return null;   // a crash is docking's to say: it keeps the record of what hit what
   const phase = round(al.phase), pad = padName(round(al.pad)), left = al.time > 0 ? ` · ${fmtTime(al.time)}` : '';
   if (byHand(s, al)) {
-    return { line: `HAND · ON THE APPROACH · ${pad} ${fmtDistance(Math.abs(al.toGo))}`, hint: touch ? 'the stick: faster, slower, across; THR: the sink' : 'W faster, let go slows · A D across · = − the sink · Shift-C: the autoland' };
+    return { line: `HAND · ON THE APPROACH · ${pad} ${fmtDistance(Math.abs(al.toGo))}`, hint: touch ? 'the stick: faster, across; let go, it slows; THR: the sink · CREW: the autoland' : 'W faster, let go slows · A D across · = − the sink · Space: the autoland' };
   }
   if (round(s.auto) !== AUTO.autoland) return null;
   switch (phase) {
     case AL_PH.transfer: return { line: `AUTOLAND · ${fmtDistance(s.portRange)} to the hold point`, hint: `${take} · ${touch ? 'TIME +' : '.'}: faster` };
-    case AL_PH.depart: return { line: `AUTOLAND · OUT INTO THE WHEEL · ${pad}`, hint: take };
-    case AL_PH.capture: return { line: `AUTOLAND · CAPTURE · ${pad} · the floor passing at ${Math.abs(d.along).toFixed(0)} m/s`, hint: take };
-    case AL_PH.final: return { line: `AUTOLAND · FINAL · ${pad} ${fmtDistance(al.toGo)}${left}`, hint: take };
-    case AL_PH.convert: return { line: `AUTOLAND · CONVERT · ${pad} ${fmtDistance(al.toGo)}${left}`, hint: take };
+    case AL_PH.depart: return { line: `AUTOLAND · OUT INTO THE WHEEL · ${pad}`, hint: `${take} · ${again}: another pad` };
+    case AL_PH.capture: return { line: `AUTOLAND · CAPTURE · ${pad} · the floor passing at ${Math.abs(d.along).toFixed(0)} m/s`, hint: `${take} · ${again}: another pad` };
+    case AL_PH.final: return { line: `AUTOLAND · FINAL · ${pad} ${fmtDistance(al.toGo)}${left}`, hint: `${take} · ${again}: wave off` };
+    case AL_PH.convert: return { line: `AUTOLAND · CONVERT · ${pad} ${fmtDistance(al.toGo)}${left}`, hint: `${take} · ${again}: wave off` };
     case AL_PH.hover: return { line: `AUTOLAND · HOVER over ${pad} · ${al.height.toFixed(1)} m`, hint: take };
     case AL_PH.descend: return { line: `AUTOLAND · DOWN onto ${pad} · ${Math.max(0, al.height - 3).toFixed(1)} m · ${Math.abs(al.sink).toFixed(2)} m/s`, hint: take };
     case AL_PH.waveoff: return { line: `AUTOLAND · WAVE-OFF · ${wavedText(al.waved) || 'off the approach'}`, hint: `it goes to the pad from a hover over the air · ${take}` };

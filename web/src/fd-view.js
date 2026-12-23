@@ -246,7 +246,7 @@ export const fd = {
   update(ctx) {
     this.sync(ctx);
     const s = ctx.s;
-    const shown = fdShown(s, this.mode);
+    const shown = fdShown(s, this.mode) && !ctx.onApproach;   // on the way into the Ring the autoland's instrument has the cues (autoland-view.js)
     const dev = ilsDeviation(this.geometry, ctx.P, s.alt);
     const flying = Math.round(s.auto) === AUTO.off || (Math.round(s.auto) === AUTO.return && s.alt < 8000) || this.mode === 'always';
     const ils = this.mode !== 'off' && flying && ilsShown(s, dev, this.geometry) ? dev : null;

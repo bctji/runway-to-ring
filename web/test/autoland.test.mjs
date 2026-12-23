@@ -5,7 +5,7 @@
 // (rehearsal.mjs); the core's own is held to the same path in autoland-core.test.mjs. MIT.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AL_NO, AL_PH, AL_WO, AUTOLAND, DOT, STEPS, autolandCommand, autolandLines, autolandStatus, byHand, engagedText, onApproach, phaseLabel, refusedText, wavedText } from '../src/autoland-hud.js';
+import { AL_NO, AL_PH, AL_WO, AUTOLAND, DOT, STEPS, autolandCommand, autolandLines, autolandStatus, byHand, engagedText, onApproach, padText, phaseLabel, phaseOf, refusedText, wavedText } from '../src/autoland-hud.js';
 import {
   DECIDE_OUT, EYE, FIX_OUT, GATE, ROUND, SLOPE, approachEye, cockpitLook, gateCorners, gateList, leftToGo, overPad, padAngle, pathHeight, standEye, waysAt, wheelView,
 } from '../src/autoland-math.js';
@@ -202,7 +202,7 @@ test('the instrument reads what the readouts say: the pull grows to one g, the a
     if (r.autoland.height >= AIR_TOP_M) { assert.equal(x.air.sigma, 0); assert.equal(x.air.text, '0'); assert.match(x.air.under, /^\d+ m below$/); }
     else { assert.ok(x.air.sigma > 0); assert.match(x.air.under, /kPa$/); }
     assert.ok(x.gate.ok && x.speed.ok, 'on the path');
-    const f = through(r.autoland);
+    const f = through(r.autoland.phase, r.autoland);
     assert.ok(f >= 0 && f <= 1);
   }
   near(pull, 1, 0.01, 'at the touch');
@@ -287,7 +287,12 @@ test('AUTOLAND engages in the open Ring, opens a roofed one first from far enoug
   no({ ...S, vrelE: 60, vrelN: 30 }, OPEN, /Passing the Ring at 67 m\/s/);
   no({ ...S, crashed: 1 }, OPEN, /crashed/);
   no(S, OPEN, /On the deck already/, null, { ...D, onDeck: 1 });
-  no({ ...S, auto: AUTO.autoland }, OPEN, /^The autoland has it: on the final approach$/, null, D, { ...A, phase: AL_PH.final });
+  no({ ...S, auto: AUTO.autoland }, OPEN, /^The autoland has it: descending$/, null, D, { ...A, phase: AL_PH.descend });
+  // asked again while it flies: another pad on the way in, the wave-off on the approach
+  const again = (phase) => autolandCommand({ ...S, auto: AUTO.autoland }, { ...A, phase }, OPEN, null, D).action;
+  assert.deepEqual([AL_PH.transfer, AL_PH.depart, AL_PH.capture, AL_PH.final, AL_PH.convert, AL_PH.waveoff].map(again), ['pad', 'pad', 'pad', 'waveoff', 'waveoff', 'none']);
+  assert.equal(padText(2, 2), 'Autoland to pad 3');
+  assert.match(padText(2, 1), /^It stays with pad 2: the push onto the path is too near/);
   // a refusal for another reason comes before the Ring is opened for it
   no({ ...S, ringRange: 80000 }, ROOFED, /80\.0 km away/);
   assert.equal(autolandCommand({ ...S, peri: -300000, ringRange: 4990, vrelE: 221 }, A, OPEN, null, D).action, 'engage', 'riding with the Ring its own orbit is not asked about');
@@ -321,10 +326,16 @@ test('the status line and the HUD follow the phases, and a person flying the pat
   assert.equal(autolandStatus(crew, { ...A, phase: AL_PH.final, toGo: 1312, time: 74.4 }, D).line, 'AUTOLAND · FINAL · pad 2 1.31 km · 1:14');
   assert.equal(autolandStatus(crew, { ...A, phase: AL_PH.descend, height: 7.5, sink: 0.92 }, D).line, 'AUTOLAND · DOWN onto pad 2 · 4.5 m · 0.92 m/s');
   assert.match(autolandStatus(crew, { ...A, phase: AL_PH.waveoff, waved: AL_WO.speed }, D).line, /WAVE-OFF · too fast/);
+  assert.match(autolandStatus(crew, { ...A, phase: AL_PH.waveoff, waved: AL_WO.pad }, D).line, /WAVE-OFF · called off$/);
   const hand = { ...S, auto: AUTO.off, sas: SAS.deck }, flying = { ...A, phase: AL_PH.none, toGo: 1312, fdValid: 1 };
   assert.ok(byHand(hand, flying) && onApproach(hand, flying) && !onApproach(hand, { ...flying, fdValid: 0 }));
   assert.equal(autolandStatus(hand, flying, D).line, 'HAND · ON THE APPROACH · pad 2 1.31 km');
-  assert.match(autolandStatus(hand, flying, D).hint, /Shift-C: the autoland/);
+  assert.match(autolandStatus(hand, flying, D).hint, /Space: the autoland/);
+  assert.match(autolandStatus(crew, { ...A, phase: AL_PH.final, toGo: 1312 }, D).hint, /Shift-C: wave off/);
+  assert.match(autolandStatus(crew, { ...A, phase: AL_PH.capture }, D, true).hint, /AUTOLAND: another pad/);
+  // a person has no phase from the core: the instrument's is where they are
+  assert.deepEqual([[3000, 180, 75], [500, 46, 38], [4, 20, 0.5], [1, 9, 1.5]].map(([toGo, height, speed]) => phaseOf(hand, { ...flying, toGo, height, speed })), [AL_PH.final, AL_PH.convert, AL_PH.hover, AL_PH.descend]);
+  assert.equal(phaseOf(crew, { ...A, phase: AL_PH.capture }), AL_PH.capture);
   assert.ok(!onApproach(crew, { ...A, phase: AL_PH.transfer }) && onApproach(crew, { ...A, phase: AL_PH.depart }));
   assert.deepEqual(autolandLines(S, A), []);
   assert.match(autolandLines(crew, { ...A, phase: AL_PH.final, toGo: 900, propUsed: 512 })[0], /^ALND FINAL {5}pad 2 {2}900 m to go {3}propellant used 512 kg$/);

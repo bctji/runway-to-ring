@@ -220,7 +220,7 @@ function drawHead(g, w, R, al, { hand, flash, warp }) {
   STEPS.forEach((p, i) => {
     const sx = 14 + i * (sw + gap);
     g.fillStyle = 'rgba(170, 200, 230, 0.18)'; box(g, sx, 29, sw, 2.5, 1.2); g.fill();
-    const f = now < 0 ? 0 : i < now ? 1 : i === now ? through(al) : 0;
+    const f = now < 0 ? 0 : i < now ? 1 : i === now ? through(R.phase, al) : 0;
     if (f > 0) { g.fillStyle = i === now ? CYAN : 'rgba(124, 199, 255, 0.5)'; box(g, sx, 29, Math.max(2.5, sw * f), 2.5, 1.2); g.fill(); }
   });
 }
