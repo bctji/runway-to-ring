@@ -43,4 +43,5 @@ import { walk } from './walk-view.js';
 // comes next, for the others read its block. Those that may move the camera (the deck, the autoland, thrust vectoring,
 // and last the sound barrier's shake) come before the flight director and the effects, so that what those draw is drawn
 // from where the eye is.
-export const FEATURES = [tour, ringAir, ringView, sky, dock, ret, walk, map, deck, autoland, tv, showing, boom, scenes, pads, fd, fx, sound, perf];
+// tv before ret: its line stands for the hand's while the mode is on, on the way home too; and showing after sky, for the lens.
+export const FEATURES = [tour, ringAir, ringView, sky, dock, tv, showing, ret, walk, map, deck, autoland, boom, scenes, pads, fd, fx, sound, perf];

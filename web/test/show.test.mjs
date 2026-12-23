@@ -98,6 +98,9 @@ test('in a browser: SHOW begins it, seen from beside the runway; a hand on the s
     await wait(() => window.orbitSketch.ctx.camera.fov < 20);   // the long lens
     const eye = await p.evaluate(() => { const { ctx, core } = window.orbitSketch; return { off: Math.hypot(ctx.cam[0] - core.show.centreE, ctx.cam[1] - core.show.centreN), up: ctx.cam[2], far: Math.hypot(ctx.cam[0] - ctx.P[0], ctx.cam[1] - ctx.P[1], ctx.cam[2] - ctx.P[2]) }; });
     assert.ok(eye.off < 600 && eye.up > 2 && eye.up < 30 && eye.far > 300, JSON.stringify(eye));
+    // the Earth, the field and the craft all drawn from there
+    const apart = await p.evaluate(`(() => { const { ctx, earth } = window.orbitSketch, A = ctx.airport.group.position, E = earth.uniforms.uEarthC.value, C = ctx.craft.group.position, D = [ctx.P[0] - ctx.cam[0], ctx.P[2] - ctx.cam[2], ctx.cam[1] - ctx.P[1]]; return Math.max(Math.hypot(E.x - A.x, E.y - (A.y - ctx.RE), E.z - A.z), Math.hypot(C.x - D[0], C.y - D[1], C.z - D[2])); })()`);
+    assert.ok(apart < 1, `the ground is drawn ${apart.toFixed(0)} m from where the field stands`);
     // on, by the core's own step, into the cobra; then a hand on the stick
     await p.evaluate(() => { const c = window.orbitSketch.core; let n = 0; while (!(Math.round(c.show.figure) === 4 && c.show.setting < 0.5 && c.tv.attack > 60) && n++ < 20000) c.step(1); });
     await wait(() => window.orbitSketch.ctx.camera.fov === 60);   // from behind the craft, on the page's own lens
