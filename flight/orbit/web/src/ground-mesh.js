@@ -213,6 +213,9 @@ const FRAGMENT = /* glsl */ `
   }
 
   void main() {
+  #ifdef WALLS
+    if (uMirror < 0.5 && distance(vPos, uNear) > uNearM.w) discard;      // further off they are the land's from the air
+  #endif
     vec3 n = normalize(gl_FrontFacing ? vN : -vN), v = normalize(uEye - vPos), up = upAt(vPos);
     float d = distance(uEye, vPos), ao = vLook.x, own = vLook.y, vis = vLook.z, sunUp = dot(up, uSun), night = dusk(vis, sunUp);
     vec3 albedo = vTint.rgb, emit = vec3(0.0), shine_ = vec3(0.0), base = n;
@@ -294,9 +297,9 @@ const CAST_VERTEX = /* glsl */ `
 
 // The material and its depth-only twin, for things drawn where they were built and for things drawn many times
 export function stuffMaterials(uniforms, defines) {
-  const make = (many, back) => new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, defines: many ? { ...defines, MANY: 1 } : { ...defines }, uniforms: { ...uniforms }, side: back ? THREE.BackSide : THREE.FrontSide });
+  const make = (many, more = {}) => new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, defines: many ? { ...defines, ...more, MANY: 1 } : { ...defines }, uniforms: { ...uniforms }, side: THREE.FrontSide });
   const cast = (many) => new THREE.ShaderMaterial({ vertexShader: CAST_VERTEX, fragmentShader: 'void main() { gl_FragColor = vec4(1.0); }', defines: many ? { MANY: 1 } : {}, uniforms: { ...uniforms, uMirror: { value: 0 } }, side: THREE.DoubleSide, colorWrite: false });
-  return { one: make(false), many: make(true), castOne: cast(false), castMany: cast(true), dispose() { for (const k of ['one', 'many', 'castOne', 'castMany']) this[k].dispose(); } };
+  return { one: make(false), many: make(true), walls: make(true, { WALLS: 1 }), castOne: cast(false), castMany: cast(true), dispose() { for (const k of ['one', 'many', 'walls', 'castOne', 'castMany']) this[k].dispose(); } };
 }
 
 // A mesh in the scene and its twin among the casters, moving together. parent: where the mesh goes; both sides: whether
