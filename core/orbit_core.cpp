@@ -343,7 +343,14 @@ Deriv deriv(const State& s, double t, V3 r, V3 v, Q q, V3 w, double prop) {
     }
     // the drive and the small thrusters
     const double thrust = prop > 0 ? s.thr * T_MAX * (1 + s.deck.dThrust) : 0;   // the drive as it is, not as asked (oc_deck_disturb; 0 unless a test says)
-    fBody = fBody + (s.nozzle != 0 ? thrustAxis(s.nozzle) * thrust : V3{thrust, 0, 0}) + s.rcs * mass;
+    if (s.tv.flying) {   // thrust vectoring: the drive pushes where its bells point, on their arm (tv.cpp)
+        V3 push, turn;
+        tvDrive(s, thrust, &push, &turn);
+        fBody = fBody + push + s.rcs * mass;
+        mom = mom + turn;
+    } else {
+        fBody = fBody + (s.nozzle != 0 ? thrustAxis(s.nozzle) * thrust : V3{thrust, 0, 0}) + s.rcs * mass;
+    }
     acc = acc + rot(q, fBody) * (1.0 / mass);
 
     const GearLoad gl = gearLoad(s, r, v, q, w);
@@ -528,6 +535,15 @@ int crewPhaseFor(const State& s, const Local& L) {
     return OC_PH_INSERT;
 }
 
+// The crew picks up where the craft is, not where it last left off.
+void crewTakesUp(State& s, const Local& L) {
+    s.phase = crewPhaseFor(s, L);
+    if (!s.onGround && L.alt > 40) s.gear = 0;
+    s.thetaT = L.pitch;
+    s.phiT = L.roll;
+    s.pegValid = 0;
+}
+
 void crew(State& s, const Local& L, double* throttle) {
     const double t = timeOf(s);
     s.brake = 0;
@@ -623,6 +639,16 @@ void approach(State& s, const Local& L, double* throttle) {
 
 // ---- the pilot ----------------------------------------------------------------------------------
 
+V3 holdRates(State& s, const Local& L, Q hold, double gain, double limit) {
+    Q target = hold;
+    const double t = timeOf(s);
+    if (s.sas == OC_SAS_PROGRADE) target = attitudeToward(s.v, L.up, 0, s.q);
+    else if (s.sas == OC_SAS_RETROGRADE) target = attitudeToward(s.v * -1.0, L.up, 0, s.q);
+    else if (s.sas == OC_SAS_TARGET && ring.valid) target = attitudeToward(ringPos(t) - s.r, L.up, 0, s.q);
+    const V3 wc = ratesToward(s, target, gain, limit);
+    return s.sas == OC_SAS_PORT && ring.valid ? dockHoldRates(s) : wc;   // lined up on the port, turning with it (dock.cpp)
+}
+
 void pilot(State& s, const Local& L, double* throttle) {
     *throttle = clampd(hands.throttle, 0, 1);
     // The gear comes up only with no weight on it: on the runway or the deck its squat switches lock it down,
@@ -631,8 +657,11 @@ void pilot(State& s, const Local& L, double* throttle) {
     s.gear = hands.gearDown || (s.gear && (s.onGround || s.deck.onDeck)) ? 1 : 0;
     s.brake = clampd(hands.brake, 0, 1);
     s.steer = clampd(hands.yaw, -1, 1) * 30 * D2R / (1 + L.tas / 15);
-    if (s.sas == OC_SAS_DECK && deckPilot(s, L, throttle)) return;   // jet-borne, on the deck's terms (deck.cpp)
-    if (s.tv.on && tvPilot(s, L, throttle)) return;   // thrust vectoring: the stick asks for body rates (tv.cpp)
+    if (s.sas == OC_SAS_DECK && deckPilot(s, L, throttle)) {   // jet-borne, on the deck's terms (deck.cpp)
+        if (s.tv.on || s.tv.flying) tvYield(s, OC_TV_NO_DECK);
+        return;
+    }
+    if ((s.tv.on || s.tv.flying) && tvPilot(s, L, throttle)) return;   // thrust vectoring, or the way back from it (tv.cpp)
     const bool air = s.onGround || L.qbar > (s.atmoLaw ? 200 : 400);
     V3 wc;
     if (air) {
@@ -650,13 +679,7 @@ void pilot(State& s, const Local& L, double* throttle) {
             s.holdValid = 0;
         } else {
             if (!s.holdValid) { s.hold = s.q; s.holdValid = 1; }
-            Q target = s.hold;
-            const double t = timeOf(s);
-            if (s.sas == OC_SAS_PROGRADE) target = attitudeToward(s.v, L.up, 0, s.q);
-            else if (s.sas == OC_SAS_RETROGRADE) target = attitudeToward(s.v * -1.0, L.up, 0, s.q);
-            else if (s.sas == OC_SAS_TARGET && ring.valid) target = attitudeToward(ringPos(t) - s.r, L.up, 0, s.q);
-            wc = ratesToward(s, target, 1.0, 0.25);
-            if (s.sas == OC_SAS_PORT && ring.valid) wc = dockHoldRates(s);   // lined up on the port, turning with it (dock.cpp)
+            wc = holdRates(s, L, s.hold, 1.0, 0.25);
         }
     }
     s.rcs = V3{clampd(hands.tx, -1, 1), clampd(hands.ty, -1, 1), clampd(hands.tz, -1, 1)} * RCS_ACC;
@@ -674,7 +697,16 @@ void stepOnce(State& s) {
     s.nozzleCmd = 0;   // a law that does not swivel the drive flies with it aft
     double throttle = 0;
     fdBefore(s, L);   // the flight director: the crew's guidance on a copy of the state (fd.cpp)
-    if (s.autoMode == OC_AUTO_CREW) crew(s, L, &throttle);
+    // A crew called while the craft is past the stall waits for it to be brought back to flying (tv.cpp), and the one to
+    // orbit picks up from there.
+    bool waits = false;
+    if (s.autoMode != OC_AUTO_OFF && s.tv.flying) {
+        throttle = 1;
+        waits = tvBack(s, L, &throttle);
+        if (!waits) { throttle = 0; s.nozzleCmd = 0; if (s.autoMode == OC_AUTO_CREW) crewTakesUp(s, L); }
+    }
+    if (waits) {}
+    else if (s.autoMode == OC_AUTO_CREW) crew(s, L, &throttle);
     else if (s.autoMode == OC_AUTO_APPROACH) approach(s, L, &throttle);
     else if (s.autoMode == OC_AUTO_RETURN) returnCrew(s, L, &throttle);   // return.cpp
     else if (s.autoMode == OC_AUTO_DOCK) dockCrew(s, L, &throttle);       // dock.cpp
@@ -693,6 +725,9 @@ void stepOnce(State& s) {
     const double alt = norm(s.r) - RE;
     if (gl.contact && !s.onGround && vsBefore < -8) s.crashed = 1;
     if (alt < 0.4 || (!s.gear && alt < 2.0)) s.crashed = 1;
+    // The tail, for a craft that stands on its thrust too near the ground. It is let 3 m under before it counts: the crew's
+    // own rotation dips the bells 0.6 m into the runway, and one flown by hand in the tests a metre.
+    if (alt < 20 && alt + dot(rot(s.q, {TAIL_X, 0, 0}), unit(s.r)) < -3) s.crashed = 1;
     s.onGround = gl.contact;
     returnAfterStep(s);
     dockAfterStep(s);
@@ -908,13 +943,7 @@ void oc_auto(int mode) {
     if (g.autoMode == was) { g.atmoLaw = atmoLaw; g.holdValid = holdValid; writeOut(); return; }
     fdHanded(g, was);   // the flight director takes up the guidance afresh (fd.cpp)
     if (g.autoMode != OC_AUTO_CREW) { writeOut(); return; }
-    // The crew picks up where the craft is, not where it last left off.
-    const Local L = localOf(g);
-    g.phase = crewPhaseFor(g, L);
-    if (!g.onGround && L.alt > 40) g.gear = 0;
-    g.thetaT = L.pitch;
-    g.phiT = L.roll;
-    g.pegValid = 0;
+    crewTakesUp(g, localOf(g));
     writeOut();
 }
 
