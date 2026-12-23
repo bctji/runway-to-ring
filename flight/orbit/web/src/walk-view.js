@@ -646,8 +646,8 @@ export const walk = {
         // the flight's commands wait until the walk is over; said, rather than nothing, for those that are not
         // also the walk's own keys (Space, Enter, F and G are its jump, use and ball)
         if (!WALK_KEYS.has(c)) {
-          const touch = ctx.hud && ctx.hud.touch, use = touch ? 'USE' : 'E', where = v.core.o.craft > 0.5 ? 'at the craft\'s ladder' : 'at the hatch';
-          say(ctx, `Out of the craft: the flight's ${touch ? 'buttons wait' : 'keys wait'} until you are back aboard (${use} ${where})`);
+          const touch = ctx.hud && ctx.hud.touch, use = touch ? 'USE' : 'E', out = v.core.o.craft > 0.5;
+          say(ctx, `${out ? 'Out of the craft' : 'Aboard the Ring'}: the flight's ${touch ? 'buttons wait' : 'keys wait'} until you are back aboard (${use} at the ${out ? 'craft\'s ladder' : 'hatch'})`);
         }
         break;
     }
