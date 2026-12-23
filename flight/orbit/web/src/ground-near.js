@@ -79,8 +79,7 @@ export class NearWorld {
     this.mapped = null;                      // and where the maps from above were last drawn about
     this.exposure = null;
     this.inverse = new THREE.Matrix4();
-    // the land from the air leaves the walker's surroundings to this
-    if (open.light.uNearM) open.light.uNearM.value.set(q.reach, q.housesNear, q.treesMid);
+    this.glow = open.light.uGlow.value.clone();   // the lamps' light as the flight sees it
   }
 
   // Whoever stands at eye (the Ring's frame), with `at` { s, c } under them: what is near is built again where it is too far
@@ -120,7 +119,11 @@ export class NearWorld {
     this.things.move(sky.t);
     this.life.move(this.place, this.frame.matrix, this.at.s, this.at.c, sky.t, { s: at.s, c: at.c, h: at.h || 0, turn: Math.atan2(a.z, a.x), speed: at.speed || 0, step: at.step || 0 });
     this.trees.sort(e.toArray(), a.toArray(), cos, q.shades[q.shades.length - 1][0]);
-    if (this.far.light.uNear) this.far.light.uNear.value.set(...eye);
+    // the land from the air leaves the walker's surroundings to this, for this frame; and an eye opened to the evening finds
+    // its lamps brighter than one in the sky does
+    this.far.light.uNear.value.set(...eye);
+    this.far.light.uNearM.value.set(q.reach, q.housesNear, q.treesMid);
+    this.far.light.uGlow.value.copy(this.glow).multiplyScalar(0.5);
     this.light(eye, at, sky, dt);
   }
 
@@ -141,7 +144,7 @@ export class NearWorld {
     // the far side's day is this one's night: the lit land overhead, a tenth of a steradian of it
     this.own.uOverhead.value.copy(L).multiply(new THREE.Vector3(0.9, 1, 0.8)).multiplyScalar(0.03 * Math.max(0, -sunUp));
     this.own.uWind.value.set(0.9, 0.5, 0.045, sky.t);
-    const want = exposureFor(brightness(vis, sunUp, lit ? 1 : 0));
+    const E = this.far.light.uEarthLight.value, O = this.own.uOverhead.value, want = exposureFor(brightness(vis, sunUp, lit ? 1 : 0, 0.6 * (E.y + O.y)));
     this.exposure = settle(this.exposure, want, dt);
     this.now = { vis, sunUp, up, at };
   }
@@ -168,11 +171,17 @@ export class NearWorld {
     return this.alone;
   }
 
+  // The frame is drawn: the Ring's land is whole again, and its lamps the flight's
+  giveBack() {
+    this.far.light.uNearM.value.set(0, 0, 0);
+    this.far.light.uGlow.value.copy(this.glow);
+  }
+
   // Whether something near is still to be built
   get busy() { return this.town.waiting.length > 0; }
 
   dispose() {
-    if (this.far.light.uNearM) this.far.light.uNearM.value.set(0, 0, 0);
+    this.giveBack();
     for (const k of ['ground', 'water', 'things', 'life', 'grass', 'town', 'trees', 'ways', 'waysNear', 'over', 'shades', 'stuff', 'mats']) this[k].dispose();
     this.field.texture.dispose();
     this.scene.remove(this.group);

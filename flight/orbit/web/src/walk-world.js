@@ -914,6 +914,8 @@ export class WalkWorld {
     this.smallFar = Infinity;
     this.scene = new THREE.Scene();
     this.lights = walkLights(this.scene);
+    // the last slice of a frame is the near one: what the near world has borrowed for the frame goes back then
+    this.scene.onAfterRender = (renderer, scene, camera) => { if (this.near && camera === this.camera && camera.near < 1) this.near.giveBack(); };
     this.band = new THREE.Group();          // the rim floor and all that stands in the band
     this.sectors = [];
     if (!this.open) {
