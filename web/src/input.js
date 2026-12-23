@@ -23,6 +23,7 @@ export const HELP = [
   ['O', 'skip ahead to orbit (crew)'],
   [', .', 'time slower / faster'],
   ['V', 'view: chase, cockpit, from the Ring'],
+  ['Shift-V', 'after an approach into the open Ring: the landing again, from the bridge, the wing, a gate and the pad'],
   ['N', 'the map: orbit, the Ring close up, the ground track (Shift-N to switch)'],
   ['F', 'the Moon through a telescope, and back'],
   ['Y', 'sound off / on (it starts with your first key or tap)'],
@@ -46,6 +47,7 @@ export const HELP_TOUCH = [
   ['THR', 'right thumb: the throttle, slid up and down'],
   ['TO ORBIT', 'skip ahead to orbit (the crew)'],
   ['VIEW', 'chase, cockpit, from the Ring'],
+  ['REPLAY', 'on the score, after an approach: the landing again, by other cameras'],
   ['TIME + −', 'time faster / slower'],
   ['MORE', 'the rest of the buttons; any of them closes it'],
   ['APPROACH', 'in orbit: the crew flies the approach'],
@@ -125,7 +127,7 @@ export class Input {
         1: 'sas0', 2: 'sas1', 3: 'sas2', 4: 'sas3', 5: 'sas4', 6: 'sas5', 7: 'takeoff', c: 'deck', z: 'full', x: 'cut', Backspace: 'reset', p: 'dock', r: 'return', Enter: 'walk',
         f: 'moon', 9: 'quality', 8: 'fd', '`': 'tv', '~': 'tv', '\\': 'scenes',
       };
-      const c = e.shiftKey && k === 'c' ? 'autoland' : map[k] ?? (e.code === 'Backquote' ? 'tv' : e.shiftKey && SHIFTED[e.code] ? map[SHIFTED[e.code]] : undefined);   // Shift held, for + or from habit
+      const c = e.shiftKey && k === 'c' ? 'autoland' : e.shiftKey && k === 'v' ? 'replay' : map[k] ?? (e.code === 'Backquote' ? 'tv' : e.shiftKey && SHIFTED[e.code] ? map[SHIFTED[e.code]] : undefined);   // Shift held, for + or from habit
       if (c !== undefined) this.commands.push(c);
     }
     if (down) this.held.add(k);
