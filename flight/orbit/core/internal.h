@@ -209,6 +209,7 @@ struct Local {
     int inRing;      // 1 in the open Ring's air (ring_air.cpp): then the air data above, vAirBody to beta and air, are that air's
     V3 airTurn;      // rad/s, body axes: how the air itself turns among the stars, with the Ring; nought over the Earth
     double pull;     // m/s2: what a bank turns the craft against in the hand-flying law: g0, or over the Ring's floor what holds it down there
+    int wheels;      // 1 on its wheels on the open Ring's floor, in its air: there the hand-flying law flies as on the runway
 };
 Local localOf(const State& s);
 
@@ -319,16 +320,22 @@ extern long long windCalls;
 // velocity among the stars into vAir, which is the Ring's turning there (it is set in vacuum too). False, and the
 // fields nil, where there is no air of the Ring's: in the roofed world always.
 // ringSuck is the jets' suck-down, N, ECI, for a craft at r and q whose drive gives `thrust` N through the swivel; and
-// ringPush what the Ring's air does to a craft at r, moving at v, turned to q, giving that thrust at time t: its push and
-// the suck-down, m/s2, ECI: what the deck's laws take off the force they ask of the drive (deck.cpp, vectored), as the
-// air's own law has it. Both nought in the roofed world. ringFloor is the
+// ringPush what the Ring's air does to a craft at r, moving at v, turned to q, giving that thrust at time t, in a wind of
+// `wind` m/s, ECI: its push and the suck-down, m/s2, ECI: what the deck's laws take off the force they ask of the drive
+// (deck.cpp, lessAir), as the air's own law has it. ringWind is the wind over the floor at r and t, ECI, as air data
+// against navigation tell it to a craft there. All nought in the roofed world. ringFloor is the
 // craft's air data with its attitude over the Ring's floor in place of the Earth's, for the hand-flying law in that air,
 // and into turn how fast, rad/s, ECI, that floor's level turns among the stars under the craft.
 inline bool ringOpen(const State& s) { return s.ringAir.open == OC_WORLD_OPEN; }
 bool ringAirAt(const State& s, double t, V3 r, double* air, V3* vAir);
 V3 ringSuck(const State& s, double t, V3 r, Q q, double thrust);
-V3 ringPush(const State& s, double t, V3 r, V3 v, Q q, double thrust);
+V3 ringPush(const State& s, double t, V3 r, V3 v, Q q, double thrust, V3 wind);
+V3 ringWind(const State& s, double t, V3 r);
 Local ringFloor(const State& s, Local L, V3* turn);
+// ring_wind.cpp: the wind over the open floor (oc_ring_wind), m/s: its parts along the floor (+ spinward), across (toward
+// +axis) and up at the angle th about the axis (the spokes' convention), c across and h up, at time t; nought with none
+// set. ringAirAt adds it to the air's velocity, and nothing else asks for it but its readouts.
+V3 ringWindAt(const RingAirState& w, double th, double c, double h, double t);
 void ringAirReset(State& s);                       // at oc_reset: what is the flight's own; the world stays
 void ringAirWriteOut(const State& s);
 void ringAirHash(const State& s, unsigned& h);     // folds nothing in while the Ring is roofed, so the hash is what it was
