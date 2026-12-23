@@ -38,6 +38,10 @@ const double GATE_H = OC_DECK_GATE_M, GATE_SINK = 1.5;   // a landing plan's end
 const double OFF_PLAN_R = 10, OFF_PLAN_V = 2.0;   // m and m/s off the plan in a burn that make it again, at most once a second
 const double TAU_LEAD = 0.4;         // s: the throttle's lag (orbit_core.cpp), by which the plan's force is fed forward
 const double DESCENT_BOX = 1.0;      // m from the pad's centre within which the descent goes on from the gate
+const double A_DESCENT = 0.45;       // m/s2: the descent from the gate eases its sink steadily to V_TD, H_AIM over the floor
+const double H_AIM = 3.75;           // m: the centre of mass where the descent has eased to V_TD, 0.75 m over the legs' touch: the
+                                     // navigation's error in height (README: 0.3 m in the Monte Carlo) is taken at V_TD
+const double V_TD = 0.3;             // m/s
 const double SIGMA_BURN = 1.0;       // m/s2: a plan's interval at more than this is a burn
 const double K_TRACK_P = 0.5, K_TRACK_D = 1.3;    // the tracking: a second-order loop at 0.71 rad/s, nine tenths of critical
 

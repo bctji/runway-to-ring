@@ -33,6 +33,10 @@ namespace deck {   // what the deck's crews share (deck_internal.h), and this fi
 
 double padAngle(int k) { return A0 + (k - (OC_DECK_PADS - 1) / 2.0) * OC_DECK_PAD_SPACING_M / R; }
 
+// Whether a point of the Ring's frame stands over a floor the gear lands on and the rest of the craft strikes: the
+// deck's open sector, and in the open world (oc_world; handoff/RING_AIR_SPEC.md, D1) the band's floor all the way round.
+bool overFloor(const State& s, V3 p) { return std::fabs(p.y) < W2 && (ringOpen(s) || std::fabs(wrap(std::atan2(p.x, p.z) - A0)) < BETA); }
+
 // ---- chosen (and in deck_internal.h) ----------------------------------------------------------------
 
 const double V_TOUCH = 0.25, K_DESCENT = 0.15, V_DESCENT_MAX = 2.0;   // the pilot's ease near the deck: 2 m/s easing to 0.25 at the touch
@@ -61,14 +65,12 @@ const double GATE_BOX = 4.0, GATE_DRIFT = 1.5;   // m off the gate and m/s acros
 const double V_SETTLE = 0.5;         // m/s across the deck, at most, while the descent holds its height to settle over the pad
 const double CONE_CLEAR = 40;        // m the cone's edge passes over a bulkhead's top and a rim wall's
 const double HALF_SPAN = 9;          // m: the craft's wingtip from its centre line
+const double YOKE_ROOM = 60;         // m: a take-off's spot stays this far outside where its cone clears a yoke (the open world's)
+const double SPOKE_NEAR = 1500;      // m: a take-off's spot with a spoke this near antispinward of it leaves the spokes' plane at once
 const double T_SIDE = 15;            // s: a landing leaves its side of the Ring's plane in its last T_SIDE, a climb out after its first
 const double T_POINT = 20;           // s near the deck in which a plan's thrust does not point at the deck
 const double LEVEL_END = 10 * D2R;   // the thrust's lean in the last (or first) T_LEVEL s of a plan, where it meets (or leaves) the deck
 const double T_LEVEL = 3;
-const double A_DESCENT = 0.45;       // m/s2: the descent from the gate eases its sink steadily to V_TD, H_AIM over the floor
-const double H_AIM = 3.75;           // m: the centre of mass where the descent has eased to V_TD, 0.75 m over the legs' touch: the
-                                     // navigation's error in height (README: 0.3 m in the Monte Carlo) is taken at V_TD
-const double V_TD = 0.3;             // m/s
 const double NAV_TAU = 2.0;          // s: the navigation's errors' correlation
 
 // The craft's hard points (body: x forward, y right wing, z down), after its drawing (web/src/craft.js): the
@@ -265,6 +267,56 @@ Pad padOf(int k) {
     return p;
 }
 
+// In the open world (oc_world) the crew takes off from wherever on the floor the craft is, not from a pad only: its
+// spot, the angle about the axis and the place across, kept in the state from the asking. Under a yoke, or nearer one
+// than a climb past it wants, the spot is beside it, on the nearer side: the lift goes there first.
+double fromYoke(double th) { const double step = 2 * PI / OC_RING_SPOKES; return th - std::round(th / step) * step; }   // from the nearest yoke, which stands where its spoke does
+
+double spotAngle(double th) {
+    const double off = fromYoke(th), least = (OC_YOKE_HALF_M + CONE_CLEAR + YOKE_ROOM) / R;
+    return std::fabs(off) < least ? wrap(th - off + (off > 0 ? least : -least)) : th;
+}
+
+// The least propellant the crew takes off from there with: what a climb out from beside a spoke takes, and the lift's
+// hover to the spot, holding the craft up at the floor's pull as it goes.
+double spotProp(const State& s, const Over& o) {
+    return OC_DECK_SPOT_PROP_MIN + std::fabs(arcTo(o, spotAngle(o.th))) / V_HOVER_MAX * (M_DRY + s.prop) * W * W * R / (ISP * G0);
+}
+
+// Whether the spot has a spoke close antispinward of it, SPOKE_NEAR of the floor's arc: shedding the floor's speed the
+// climb goes that way, and meets the spoke's angle before T_SIDE has it out of the spokes' plane, so there its plan
+// keeps to its side from the start. (Found by flying the take-off from every 2 degrees of the floor: from 175 to 700 m
+// spinward of a spoke, on the centreline or toward +axis of it, the climb struck the spoke at 30 s.)
+bool spokeBehind(const DeckState& k) {
+    const double step = 2 * PI / OC_RING_SPOKES;
+    return k.spot && R * (k.spotTh - std::floor(k.spotTh / step) * step) < SPOKE_NEAR;
+}
+
+double aimAngle(const DeckState& k) { return k.spot ? k.spotTh : padAngle(k.pad); }   // what the crew hovers over: its pad, or its spot
+double aimAcross(const DeckState& k) { return k.spot ? k.spotC : 0; }
+
+// The spot as a pad. The cone over it passes CONE_CLEAR over the top of the yoke ahead and of the one behind, and as far
+// to the side of each, since close by one the craft climbs along its face, its nose 18 m ahead of the centre of mass;
+// and across the band, over the top of the rim wall the climb leaves by, the one on the hold point's side.
+Pad siteOf(const DeckState& k) {
+    if (!k.spot) return padOf(k.pad);
+    Pad p;
+    const V3 out{std::sin(k.spotTh), 0, std::cos(k.spotTh)};
+    p.at = out * R + V3{0, k.spotC, 0};
+    p.up = out * -1.0;
+    p.spin = {std::cos(k.spotTh), 0, -std::sin(k.spotTh)};
+    const double rc = OC_YOKE_R0_M - CONE_CLEAR, step = 2 * PI / OC_RING_SPOKES, half = (OC_YOKE_HALF_M + CONE_CLEAR) / OC_YOKE_R0_M;
+    const double behind = std::floor(k.spotTh / step) * step;
+    auto slope = [&](double edge) {
+        const V3 d = V3{std::sin(edge), 0, std::cos(edge)} * rc - out * R;
+        return dot(d, p.up) / std::fabs(dot(d, p.spin));
+    };
+    p.tanS = slope(behind + step - half);
+    p.tanA = slope(behind + half);
+    p.tanC = (R - OC_RING_RIM_M + CONE_CLEAR) / (W2 + k.spotC - HALF_SPAN);
+    return p;
+}
+
 // ---- the crew's plans ----------------------------------------------------------------------------------
 
 // The specific force that keeps a craft at r moving at v in the Ring's turning frame (deck_plan.h): against the
@@ -292,7 +344,7 @@ Start startNow(const State& s, double t) {
 // share: the part of the drive the plan may ask for.
 bool planFrom(const State& s, const Start& st, double tf, const double* zRef, double share, PlanResult& res) {
     const DeckState& k = s.deck;
-    const Pad pad = padOf(k.pad);
+    const Pad pad = siteOf(k);
     PlanSpec sp;
     sp.t0 = st.t;
     sp.r0 = st.r;
@@ -334,7 +386,7 @@ bool planFrom(const State& s, const Start& st, double tf, const double* zRef, do
         sp.rN = V3{0, -(OC_HUB_PORT_M + OC_STANDOFF_M), 0};   // the hold point, at rest
         sp.vN = V3{0, 0, 0};
         sp.tOrient = 0;
-        sp.sideFrom = k.burnt ? 0 : T_SIDE;
+        sp.sideFrom = k.burnt || spokeBehind(k) ? 0 : T_SIDE;
         sp.sideTo = tf;
         sp.pointFrom = 0;
         sp.pointTo = k.burnt ? 0 : T_POINT;
@@ -516,8 +568,8 @@ void offPlan(const DeckState& k, const Over& o, double t, double* dr, double* dv
 // faster than vMax.
 void hover(State& s, const Local& L, const Frame& f, const Over& o, V3 tide, double height, double sink, double vMax, double kp, double* throttle) {
     DeckState& k = s.deck;
-    const double sp = arcTo(o, padAngle(k.pad));
-    const double ws = -clampd(kp * sp, -vMax, vMax), wc = -clampd(kp * o.c, -vMax, vMax);
+    const double sp = arcTo(o, aimAngle(k));
+    const double ws = -clampd(kp * sp, -vMax, vMax), wc = -clampd(kp * (o.c - aimAcross(k)), -vMax, vMax);
     const double wh = sink >= 0 ? -sink : -clampd(K_HP * (o.h - height), -V_HOVER_MAX, V_HOVER_MAX);
     const double sdd = clampd(K_HV_H * (ws * R / std::fmax(o.rho, 1.0) - o.sd), -A_HOVER_H, A_HOVER_H);
     // The descent's own easing, fed forward: down the profile sink(h) = sqrt(V_TD^2 + 2 A (h - H_AIM)) the sink
@@ -535,6 +587,15 @@ double descentRate(double h) { return clampd(K_DESCENT * (h - H_CONTACT) + V_TOU
 // across the deck no faster than will touch down still, 0.1 m/s at the touch and 0.05 m/s more a metre up.
 double crewDescent(double h) { return std::fmin(V_DESCENT_MAX, std::sqrt(V_TD * V_TD + 2 * A_DESCENT * std::fmax(h - H_AIM, 0.0))); }
 double descentDrift(double h) { return clampd(0.1 + 0.05 * (h - H_CONTACT), 0.1, V_HOVER_MAX); }
+
+// How far over the floor stands what a craft sinking straight down would meet: 0, the floor itself, over the deck's
+// open sector; elsewhere the roof. In the open world the floor all the way round, but for a yoke when the craft is
+// over it, or would touch it with a wing or its tail on the way down; beside the band, the rim walls' tops.
+double topUnder(const State& s, const Over& o) {
+    if (!ringOpen(s)) return std::fabs(wrap(o.th - A0)) < BETA && std::fabs(o.c) < W2 ? 0 : R - OC_RING_ROOF_M;
+    if (std::fabs(o.c) >= W2) return R - OC_RING_RIM_M;
+    return o.h > R - OC_YOKE_R1_M && std::fabs(o.rho * std::sin(fromYoke(o.th))) < OC_YOKE_HALF_M + CONE_CLEAR ? R - OC_YOKE_R0_M : 0;
+}
 
 }   // namespace deck
 
@@ -584,7 +645,7 @@ GearLoad deckGearLoad(const State& s, double t, V3 r, V3 v, Q q, V3 w) {
         const V3 pe = r + rot(q, GEAR[i]) - f.c;
         const V3 p = toRing(f, pe);
         const double rho = std::hypot(p.x, p.z), depth = rho - R;
-        if (depth <= 0 || std::fabs(p.y) >= W2 || std::fabs(wrap(std::atan2(p.x, p.z) - A0)) >= BETA) continue;
+        if (depth <= 0 || !overFloor(s, p)) continue;
         const V3 up = fromRing(f, V3{p.x, 0, p.z} * (-1.0 / rho));
         const V3 vp = v + rot(q, cross(w, GEAR[i])) - f.vc - cross(spin, pe);
         const double nrm = GEAR_K[i] * depth - GEAR_C[i] * dot(vp, up);
@@ -620,7 +681,7 @@ void tyres(State& s, const Frame& f) {
         const V3 pe = s.r + rot(s.q, GEAR[i]) - f.c;
         const V3 p = toRing(f, pe);
         const double rho = std::hypot(p.x, p.z);
-        const bool on = s.gear && rho > R && std::fabs(p.y) < W2 && std::fabs(wrap(std::atan2(p.x, p.z) - A0)) < BETA;
+        const bool on = s.gear && rho > R && overFloor(s, p);
         if (!on) { k.stuck[i] = 0; continue; }
         const V3 up = fromRing(f, V3{p.x, 0, p.z} * (-1.0 / rho));
         const V3 vp = s.v + rot(s.q, cross(s.w, GEAR[i])) - f.vc - cross(spin, pe);
@@ -707,6 +768,8 @@ void deck::freshPlan(DeckState& k, int kind) {
     k.v1 = 0;
     k.search = 0;
     k.tryNext = 0;
+    k.spot = 0;
+    k.spotTh = k.spotC = 0;
 }
 
 namespace {
@@ -817,17 +880,24 @@ void deckTakeoff(State& s) {
     const Frame f = frameAt(t);
     const Over o = navOf(s, f);
     const bool riding = ring.valid && std::fabs(o.us) < 0.1 * W * o.rho;
-    const bool low = std::fabs(wrap(o.th - A0)) < BETA && std::fabs(o.c) < W2 - 30 && o.h < 100;
+    const bool low = overFloor(s, o.p) && std::fabs(o.c) < W2 - 30 && o.h < 100;
+    const int pad = nearestPad(o);
+    const bool offPad = ringOpen(s) && std::hypot(arcTo(o, padAngle(pad)), o.c) > OC_DECK_PAD_RADIUS_M;   // then up from where it is
     if (s.dock.held == 1) no = OC_DECK_NO_DOCKED;
     else if (s.crashed) no = OC_DECK_NO_CRASHED;
     else if (!ring.valid || !(k.onDeck || (riding && low))) no = OC_DECK_NO_NOT_DOWN;
-    else if (s.prop < OC_DECK_TAKEOFF_PROP_MIN) no = OC_DECK_NO_PROP;
+    else if (s.prop < (offPad ? spotProp(s, o) : OC_DECK_TAKEOFF_PROP_MIN)) no = OC_DECK_NO_PROP;
     k.refused = no;
     if (no) { s.autoMode = k.autoBefore; return; }
     k.prop0 = s.prop;
     k.still = 0;
     freshPlan(k, 1);
-    k.pad = nearestPad(o);
+    k.pad = pad;
+    if (offPad) {
+        k.spot = 1;
+        k.spotTh = spotAngle(o.th);
+        k.spotC = clampd(o.c, -(W2 - 60), W2 - 60);   // and a little in from the walls
+    }
     k.side = -1;   // out to the hold point's side of the Ring's plane
     k.phase = OC_DECK_PH_LIFT;
     s.brake = 0;
@@ -877,7 +947,7 @@ void deckCrew(State& s, const Local& L, double* throttle) {
     if (k.phase == OC_DECK_PH_LIFT) {   // straight up off the pad, then the plan out
         s.gear = 1;
         hover(s, L, f, o, tide, H_LIFT, -1, V_HOVER_MAX, K_HP_H, throttle);
-        if (o.h > H_LIFT - 5 && std::fabs(o.hd) < 1.0) beginSearch(s, t, TF_LO_UP, TF_HI_UP);
+        if (o.h > H_LIFT - 5 && std::fabs(o.hd) < 1.0 && (!k.spot || std::fabs(arcTo(o, k.spotTh)) < 5)) beginSearch(s, t, TF_LO_UP, TF_HI_UP);
         return;
     }
     const bool landing = k.phase == OC_DECK_PH_DEPART || k.phase == OC_DECK_PH_WAIT || k.phase == OC_DECK_PH_GLIDE;
@@ -1007,9 +1077,9 @@ bool deckPilot(State& s, const Local& L, double* throttle) {
     if (climb != 0) k.holdingH = 0;
     else if (!k.holdingH && std::fabs(o.hd) < 0.3) { k.holdingH = 1; k.holdH = o.h; }
     if (climb == 0) wh = k.holdingH ? -clampd(K_HP * (o.h - k.holdH), -3, 3) : 0;
-    // near the deck the sink is eased to a touchdown's; over the roof, to a stop 15 m above it
-    const bool overDeck = std::fabs(wrap(o.th - A0)) < BETA && std::fabs(o.c) < W2;
-    const double ease = overDeck ? descentRate(o.h) : K_DESCENT * std::fmax(0.0, o.h - (R - OC_RING_ROOF_M) - 15);
+    // near the deck the sink is eased to a touchdown's; over the roof (in the open world, a yoke), to a stop 15 m above it
+    const double top = topUnder(s, o);
+    const double ease = top == 0 ? descentRate(o.h) : K_DESCENT * std::fmax(0.0, o.h - top - 15);
     if (o.h < 1000 && wh < -ease) wh = -ease;
     k.setH = wh;
     const double sdd = clampd(K_HV_H * (ws * R / std::fmax(o.rho, 1.0) - o.sd), -A_HOVER_H, A_HOVER_H);
@@ -1025,7 +1095,7 @@ bool deckPilot(State& s, const Local& L, double* throttle) {
 void deckAfterStep(State& s) {
     DeckState& k = s.deck;
     navigate(k);
-    const bool crew = s.autoMode == OC_AUTO_DECK || s.autoMode == OC_AUTO_TAKEOFF;
+    const bool crew = s.autoMode == OC_AUTO_DECK || s.autoMode == OC_AUTO_TAKEOFF || s.autoMode == OC_AUTO_AUTOLAND;
     // what the drive gives, learnt while the crew or the deck hold flies it and nothing else pushes: not on the deck,
     // whose gear the model does not know
     if (ring.valid && (crew || (s.autoMode == OC_AUTO_OFF && s.sas == OC_SAS_DECK)) && !s.crashed && !k.onDeck) learnDrive(s, frameAt(timeOf(s)));
@@ -1053,14 +1123,14 @@ void deckAfterStep(State& s) {
     }
     const Frame f = frameAt(t);
     const Over o = overOf(s.r, s.v, f);
-    k.near = o.h < 80 && o.h > -40 && std::fabs(wrap(o.th - A0)) < BETA + 0.02 && std::fabs(o.c) < W2 + 30;
+    k.near = o.h < 80 && o.h > -40 && (ringOpen(s) || std::fabs(wrap(o.th - A0)) < BETA + 0.02) && std::fabs(o.c) < W2 + 30;
     if (!k.near) { k.onDeck = 0; k.still = 0; k.stuck[0] = k.stuck[1] = k.stuck[2] = 0; k.lastValid = 0; if (k.phase == OC_DECK_PH_LANDED) k.phase = OC_DECK_PH_NONE; return; }
     // what the next step's touchdown, if it comes, is judged from: this step's sink, its rate, the lowest leg's
     // height over the floor of the sector, the drift
     double low = 1e30;
     for (int i = 0; i < 3 && s.gear; ++i) {
         const V3 p = toRing(f, s.r + rot(s.q, GEAR[i]) - f.c);
-        if (std::fabs(p.y) < W2 && std::fabs(wrap(std::atan2(p.x, p.z) - A0)) < BETA) low = std::fmin(low, R - std::hypot(p.x, p.z));
+        if (overFloor(s, p)) low = std::fmin(low, R - std::hypot(p.x, p.z));
     }
     const double sinkWas = k.sinkLast, rateWas = k.sinkRate, legWas = k.legLast, driftWas = k.driftLast;
     const int validWas = k.lastValid;
@@ -1084,7 +1154,7 @@ void deckAfterStep(State& s) {
         const double back = OC_DT * (pieces - j) / pieces;
         for (int i = 0; i < NHARD; ++i) {
             const V3 p = now[i] - vel[i] * back;
-            if (std::hypot(p.x, p.z) > R && std::fabs(p.y) < W2 && std::fabs(wrap(std::atan2(p.x, p.z) - A0)) < BETA) {
+            if (std::hypot(p.x, p.z) > R && overFloor(s, p)) {
                 k.verdict = OC_DECK_V_CRASHED;
                 k.tdT = t - back;
                 dockWreck(s, OC_DOCK_HIT_DECK, HARD[i].part, back);
@@ -1098,7 +1168,7 @@ void deckAfterStep(State& s) {
     if (s.gear) {
         for (int i = 0; i < 3; ++i) {
             const V3 p = toRing(f, s.r + rot(s.q, GEAR[i]) - f.c);
-            if (std::hypot(p.x, p.z) > R && std::fabs(p.y) < W2 && std::fabs(wrap(std::atan2(p.x, p.z) - A0)) < BETA) ++legs;
+            if (std::hypot(p.x, p.z) > R && overFloor(s, p)) ++legs;
         }
     }
     if (legs && !k.onDeck) {   // the touchdown: the centre of mass's motion against the deck as the first leg meets it
@@ -1141,7 +1211,7 @@ void deckAfterStep(State& s) {
     else if (!legs) k.still = 0;
     if (k.still >= 50 && legs == 3 && s.autoMode != OC_AUTO_TAKEOFF) {   // at rest on the deck: the crew's landing is done, and the pilot has it
         k.phase = OC_DECK_PH_LANDED;
-        if (s.autoMode == OC_AUTO_DECK) {
+        if (s.autoMode == OC_AUTO_DECK || s.autoMode == OC_AUTO_AUTOLAND) {
             s.autoMode = OC_AUTO_OFF;
             s.sas = OC_SAS_DECK;
             s.holdValid = 0;
@@ -1239,6 +1309,7 @@ void deckHash(const State& s, unsigned& h) {
                         k.sv0.x, k.sv0.y, k.sv0.z, k.sm0, k.su0.x, k.su0.y, k.su0.z, (double)k.tryNext,
                         k.kT, k.uPrev.x, k.uPrev.y, k.uPrev.z, k.aPrev.x, k.aPrev.y, k.aPrev.z, k.dPrev.x, k.dPrev.y, k.dPrev.z, (double)k.estValid};
     hashDoubles(h, v, sizeof v / sizeof v[0]);
+    if (k.spot) { const double at[] = {1, k.spotTh, k.spotC}; hashDoubles(h, at, 3); }   // set in the open world only: the roofed one's hash is as it was
     // the plan's nodes and forces
     hashDoubles(h, k.plan.t, PLAN_MAX + 1);
     hashDoubles(h, &k.plan.r[0][0], 3 * (PLAN_MAX + 1));
