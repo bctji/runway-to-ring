@@ -92,26 +92,34 @@ Report at the first handover, at each later milestone worth merging, at once if 
 after a compaction. Scripts that measure should finish in about a minute; run independent slow checks side by side
 (four cores); never skip a check to save time.
 
-## 2 · State (2026-12-23 22:30 UTC)
+## 2 · State (2026-12-23 23:15 UTC)
 
 **Built, tested and pushed.** Everything the brief lists, and both stretch goals:
 
 - the air past the burst (`core/orbit_core.cpp`: `burstShare`, `stalledNormal`, `liftDrag`, `airForce`, `surfaceGrip`,
   `airMoment`; its constants after `CN_BETA` in `core/internal.h`);
-- the law (`core/tv.cpp`, `tv_state.h`, `orbit_tv.h`; `tv_internal.h` lends its parts to the display's crew), 22 tests in
+- the law (`core/tv.cpp`, `tv_state.h`, `orbit_tv.h`; `tv_internal.h` lends its parts to the display's crew), 26 tests in
   `test/test_tv.cpp`;
-- the page's instrument, camera and words (`web/src/tv-hud.js`, `tv-view.js`), and a phone's yaw (`tv-yaw.js`, two lines in input.js), 11 tests in `web/test/tv.test.mjs`;
+- the page's instrument, camera and words (`web/src/tv-hud.js`, `tv-view.js`), and a phone's yaw (`tv-yaw.js`, two lines in
+  input.js), 11 tests in `web/test/tv.test.mjs`;
 - the display, F4 or SHOW (`core/show.cpp`, `show_state.h`, `orbit_show.h`; `web/src/tv-show.js`, `tv-figures.js`), 6 tests in
   `test/test_show.cpp` and 5 in `web/test/show.test.mjs`;
 - the coach (`web/src/tv-coach.js`), 3 tests in `web/test/coach.test.mjs`;
-- README "Thrust vectoring", INVARIANTS V1 to V7 and GV1 to GV9, docs/provenance.md §1h "Thrust vectoring".
+- README "Thrust vectoring", INVARIANTS V1 to V8 and GV1 to GV10, docs/provenance.md §1h "Thrust vectoring".
 
-Merged with origin/orbit-sketch at a2eb90a (ring-air, pads-scenes, craft-fx, sonic-boom, ring-scenery, earth). There the hash
-is 7b2cae00 and `orbit_fingerprint` identical, byte for byte, to what it was before this lane.
+Merged with origin/orbit-sketch at a2eb90a (ring-air, pads-scenes, craft-fx, sonic-boom, ring-scenery, earth); nothing newer
+there at 23:10. The hash is 7b2cae00 and `orbit_fingerprint` identical to what it was before this lane.
 
-**The gate, on that merge.** Native: section 6 says how far it has got. WebAssembly and the page's tests: likewise.
+**The attack** (a subagent, 22:05 to 22:38) found eleven faults, seven of which lost the craft or broke a promise. All are
+fixed, each with a test that fails with the fault put back: R in the middle of a figure crashed one time in three; no way back
+over 18 km; a steep climb handed over with the throttle shut; 19 g with two keys, 18 at Mach 4; the stand flickering, and
+sliding for good if left banked; the ground left behind by the mode's camera; a bell at 28 degrees; two keys making a third at
+a low throttle; the Earth's up used in the Ring's air. INVARIANTS V3 to V8 tell each.
 
-Not reported to the integrating session yet as of this writing.
+**The gate.** On d1e8590 (before those fixes): native 300 of 300, WebAssembly 300 of 300, page 46 files of 48; the two were
+`tv` (the page not rebuilt) and `earth-half`, which fails on orbit-sketch a2eb90a itself (told to the integrating session at
+22:41, with a status; **the handover report itself is not sent yet**). On the fixed head: native and WebAssembly running at
+23:15, then the page's.
 
 ## 3 · Facts that were measured before any change
 
@@ -136,11 +144,14 @@ out, by choice: the flight home's entry flies at 32 to 40 degrees at Mach 4.25 a
 **The drive.** Two bells 16.3 m aft and 1.35 m either side, 20 degrees each way at 80 degrees a second; a real push where they
 point, and its moment; with the swivel out, the lift nozzle 10 m ahead balances them.
 
-**The law.** `fly`: stick to body rates (180 roll, 60 pitch and yaw, on stops the craft can halt from in 30 and 15 degrees); a
-dynamic inversion shared out by authority; let go, a held attitude led by the stick, so a tap ends where it says. Limiters
-only ever take away: 9 g on the wing, and the sideslip the roll control can hold. The swivel works against a sink only. The
-hang: throttle near the weight, nose high and slow, the law stands the craft on its thrust and holds the height; yaw then turns
-it about the vertical. `bringBack`: from anywhere to level flight, on the drive if it is lit, by a dive if it is not.
+**The law.** `fly`: stick to body rates (180 roll, 60 pitch and yaw, on stops the craft can halt from in 30 and 15 degrees,
+less what the air's own moment would add); a dynamic inversion shared out by authority; let go, a held attitude led by the
+stick, so a tap ends where it says. The yaw alone goes about the vertical up to 100 m/s and fades to the craft's axis by 150.
+`answered` holds two fast rates back to what can answer the moment they make; `bounded` keeps 9 g and the sideslip the roll
+control can hold; they only ever take away. The swivel works against a sink only. The hang: throttle near the weight, nose high
+and slow, the law stands the craft on its thrust and holds the height; judged by the attitude it keeps, not the one it leans to.
+`bringBack`: from anywhere under 60 km to level flight, on the drive if it is lit, by a dive if it is not, down first where the
+air is too thin; and handed over only at a pitch the throttle can hold (`keeps`), for the normal law keeps the one it is given.
 
 **The display.** `showCrew` flies the same stick, all the way or not at all, by what it sees. Parts of a figure: 0 brought to
 where it starts (`bring`), 1 up the figure's own; -1 settling (`bringBack`), -2 and -3 turned back over the top and underneath.
@@ -149,31 +160,27 @@ where it starts (`bring`), 1 up the figure's own; -1 settling (`bringBack`), -2 
 
 **Letters.** V and GV rows in INVARIANTS.md, so as not to clash with the other lanes' (pads-scenes has O19, G21 to G23).
 
-## 5 · Measured, by the tests (45 t unless said; `build/test_tv`, `build/test_show`, each test by name)
+## 5 · Measured
 
-- Cobra 97 degrees: past 85 in 1.9 s, 2.1 s beyond it, 100 to 57 m/s. Nose reversed in 3.0 s inside 284 m, the normal law
-  10.6 s and 774 m. Flat turn 360 degrees in 7.5 s, wings within 8, 63 m lost. Stands within 0.01 m for ten seconds; from 110 m/s
-  it comes to a stand after 17 s and 916 m. Flat spin stopped in 0.7 s and out of in 13.5 s and 180 m.
-- The way back, 80 upsets: lit 834 m at most, 319 for nine in ten, none for half; shut 1,743, 1,449, 681.
-- Load 9.0 g at most. In orbit 90 degrees in 2.4 s, the thrusters 6.7.
-- The display: 243 s, within 2,536 m of the middle, 8.5 g; home at 0.7 m/s. 9 of 9 begun in the air, 3 of 3 through winds, 30 of
-  30 taken over.
-- Deliberate breakages: 34 of 35 caught in the mode (the 35th was a poor one), 13 of 13 in the display (two of them only
-  after its tests were made to bite). The scripts lived in the scratchpad: each copies core/, changes one line, links the one
-  test that should see it, and runs it.
+README.md, "Thrust vectoring", has every number, taken from the tests on this head; `build/test_tv <name>` and
+`build/test_show <name>` print them again. Deliberate breakages: 54 of the mode, 13 of the display and 19 of the page's modules,
+all caught. The scripts lived in the scratchpad: each copies core/ (or web/), changes one line, builds the one test that should
+see it, and runs it.
 
 ## 6 · Next
 
-1. The gate on the merged head: `ctest --test-dir build -j3`, `ctest --test-dir build-wasm -j3`, every page test one file at a
-   time. As of 22:30 UTC: native running and nothing failed; WebAssembly building.
-2. A subagent is attacking the work (asked at 22:05): fix what it finds, with a test for each.
-3. The first report to `@parent`, under 300 words. To pass on:
+1. The gate on the fixed head: `ctest --test-dir build -j3`, `ctest --test-dir build-wasm -j3`, every page test one file at a
+   time (those with a browser in one line, the rest in another).
+2. The handover report to `@parent`, under 300 words. To pass on:
    - `core/autoland.cpp`'s own `airPush` rebuilds the force from `liftDrag`; past the burst or 20 degrees of slip it should call
      `airForce`, as the plant now does;
    - the crew's own take-off dips the bells' lips 0.6 m into the runway at rotation (old, GV6);
    - craft-fx: with `gimbalRoll` the two bells differ (left minus, right plus); `core.tv` has pitch, yaw and roll;
+   - to check, then tell: sky.js puts the page's lens back every frame after boom-view.js's `pose` has narrowed it, so the view of
+     the sound barrier from the ground may be drawn at 60 degrees;
    - touched outside the lane: internal.h, orbit_core.h (`OC_AUTO_SHOW`), orbit_core.cpp's deriv, rateLoop, stepOnce and
-     oc_auto, test_invariants.cpp, web/src/fd-view.js, core.js (`AUTO.show`), features.js, input.js (three rows of help), README,
+     oc_auto, test_invariants.cpp, web/src/fd-view.js, core.js (`AUTO.show`), features.js (tv and showing, before ret), input.js
+     (the yaw strip's two lines, three rows of help), scenes-cards.js (F4 on the runway's card), alive.test.mjs (one row), README,
      INVARIANTS, docs/provenance.md.
-4. Then: fly it by hand on the page for feel, on a phone's stick too; the display through the tour, if the owner of the tour
-   wants it.
+3. Then: a second attack, on the page's side (the display, the coach, the phone), which the first did not reach.
+4. Then: the display offered in the tour, if the tour's owner wants it.
