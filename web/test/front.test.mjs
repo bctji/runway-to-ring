@@ -75,7 +75,7 @@ test('the key a button shows gives the same command, and is in the help', () => 
     input.held.clear();
     return input.commands.splice(0);
   };
-  const own = { tour: '0', map: 'n', sound: 'y' };   // kept by their own parts (tour.js, map.js, sound.js)
+  const own = { tour: '0', map: 'n', sound: 'y', replay: '[' };   // kept by their own parts (tour.js, map.js, sound.js, replay-view.js)
   const caps = HELP.flatMap(([k]) => k.split(/[\s,]+/)).concat(',', '.', '/');
   for (const [c, key] of Object.entries(KEYS)) {
     if (own[c]) assert.equal(key.toLowerCase(), own[c]);
@@ -210,6 +210,14 @@ test('under a phone\'s thumbs: five, of buttons there are; CREW, VIEW and TIME +
   assert.ok(here['in orbit'].includes('dock') && here['in orbit'].includes('deck'));
   assert.deepEqual(here.docked.slice(0, 3), ['walk', 'return', 'dock']);
   assert.ok(here['on the deck'].includes('takeoff'));
+  // a landing just made is one tap from being watched again; in the air it is not in the way
+  PLACES['on the deck'](c);
+  c.read();
+  const on = offers(c.s, { dock: c.dock, deck: c.deck });
+  assert.equal(thumbs(c.s, on, { deck: c.deck, there, again: true })[1], 'replay');
+  PLACES['over Dallas'](c);
+  c.read();
+  assert.ok(!thumbs(c.s, offers(c.s, { dock: c.dock, deck: c.deck }), { deck: c.deck, there, again: true }).includes('replay'));
 });
 
 test('the hint line teaches the take-off: a person who does only what it says is flying within 25 s, and the crew can go on to orbit', { skip: noCore }, async () => {

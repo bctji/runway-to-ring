@@ -29,6 +29,7 @@ import { front } from './front-view.js';
 import { fx } from './fx.js';
 import { map } from './map.js';
 import { pads } from './pads-view.js';
+import { replay } from './replay-view.js';
 import { ret } from './return-view.js';
 import { ringAir } from './ring-air.js';
 import { ringView } from './ring-view.js';
@@ -44,4 +45,4 @@ import { walk } from './walk-view.js';
 // before the others, so anyone's command can end it. The open Ring's air comes next, for the others read its block. Those
 // that may move the camera (the deck, the autoland, thrust vectoring, and last the sound barrier's shake) come before the
 // flight director and the effects, so that what those draw is drawn from where the eye is.
-export const FEATURES = [front, tour, ringAir, ringView, sky, dock, ret, walk, map, deck, autoland, tv, boom, challenges, scenes, pads, fd, fx, sound, perf];
+export const FEATURES = [front, tour, ringAir, ringView, sky, dock, ret, walk, map, deck, autoland, tv, boom, replay, challenges, scenes, pads, fd, fx, sound, perf];

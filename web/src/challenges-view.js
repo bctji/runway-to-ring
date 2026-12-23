@@ -35,7 +35,7 @@ const CSS = `
   #score .lost { margin: 12px 0 16px; font: 400 17px/1.45 var(--sans); color: #ffd9d3; }
   #score dl { margin: 0 0 16px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 16px; text-align: left; font-size: 13px; line-height: 1.4; }
   #score dt { color: #cfd9e4; } #score dd { margin: 0; text-align: right; font: 13px/1.4 var(--mono); font-variant-numeric: tabular-nums; } #score dd small { color: var(--dim); font: inherit; font-size: 11px; }
-  #score .ways { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  #score .ways { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
   #score .ways button { font: 600 12px/1.2 var(--sans); letter-spacing: 0.04em; color: var(--ink); background: rgba(190, 214, 240, 0.09); border: 1px solid rgba(170, 200, 230, 0.28); border-radius: 6px; padding: 10px 6px; min-height: 42px; cursor: pointer; }
   #score .ways button:first-child { background: rgba(124, 199, 255, 0.17); border-color: rgba(124, 199, 255, 0.65); }
   #score .ways button:hover { border-color: var(--vector); } #score .ways button:focus-visible { outline: 2px solid var(--vector); outline-offset: 1px; }
@@ -204,7 +204,8 @@ export const challenges = {
         el('p', { className: `medal ${m}`, textContent: [m && m[0].toUpperCase() + m.slice(1), said].filter(Boolean).join(' · ') }),
         el('dl', {}, ...r.parts.flatMap(([words, n, most]) => [el('dt', { textContent: words }), el('dd', {}, String(n), el('small', { textContent: most ? ` /${most}` : '' }))])));
     }
-    card.append(el('div', { className: 'ways' }, way('reset', 'AGAIN', 'Backspace'), way('challenges', 'OTHERS', '\\'), way('task-on', 'FLY ON', 'Esc')));
+    const watch = ctx.replay && ctx.replay.touch && ctx.replay.touch.t > this.judge.run.t0 ? [way('replay', 'WATCH IT', '[')] : [];   // the landing from outside; then the card again
+    card.append(el('div', { className: 'ways' }, way('reset', 'AGAIN', 'Backspace'), ...watch, way('challenges', 'OTHERS', '\\'), way('task-on', 'FLY ON', 'Esc')));
     this.card.replaceChildren(card);
     this.card.classList.add('shown');
     if (!this.touch) card.querySelector('.ways button').focus({ preventScroll: true });

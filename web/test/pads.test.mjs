@@ -6,6 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AXES, DEFAULTS, Finder, HOLDS, PRESSES, Pads, STORE, fromText, guess, hatOf, kindOf, labelOf, load, nameOf, place, save, shape, toText } from '../src/pads.js';
+import { Rumble } from '../src/rumble.js';
 
 const DT = 1 / 60;
 const button = (pressed = false, value = pressed ? 1 : 0) => ({ pressed, value });
@@ -354,4 +355,56 @@ test('everything that can be bound has a name, and asks to be moved in words', (
   for (const [k, a] of Object.entries(AXES)) assert.ok(a.label && a.ask, k);
   for (const does of [...Object.keys(PRESSES), ...Object.keys(HOLDS)]) assert.ok(labelOf(does), does);
   assert.equal(new Set([...Object.keys(PRESSES), ...Object.keys(HOLDS), ...Object.keys(AXES)]).size, Object.keys(PRESSES).length + Object.keys(HOLDS).length + Object.keys(AXES).length, 'one word for two things');
+});
+
+// ---- rumble.js ------------------------------------------------------------------------------------------------------
+
+test('a pad shakes with what happens, as hard as it was, and is still when nothing does', () => {
+  const r = new Rumble(), s = { t: 100, crashed: 0, mach: 0.5, qbar: 9000, onGround: 0, tas: 125, alpha: 6, throttle: 0.2 };
+  const ret = { tdT: -1, touched: 0, tdSink: 0, glow: 0 }, deck = { tdT: -1, onDeck: 0, tdSink: 0 }, dock = { cT: 0, cSpeed: 0 }, now = { s, ret, deck, dock };
+  const step = (more = {}, dt = 0.02) => { Object.assign(s, { t: s.t + dt }, more); return r.feel(now, dt); };
+  assert.equal(step(), null);
+  assert.equal(step(), null, 'level flight');
+  // down on the runway, gently and hard: once each, and then the roll's hum, less as it slows, and nothing at rest
+  Object.assign(ret, { tdT: 100.05, touched: 1, tdSink: 0.6 });
+  const soft = step({ onGround: 1 });
+  assert.ok(soft.strong > 0.3 && soft.strong < 0.5 && soft.s < 0.3, JSON.stringify(soft));
+  const hums = [];
+  for (let i = 0; i < 100; i++) { const f = step(); if (f) hums.push(f); }
+  assert.ok(hums.length >= 15 && hums.length <= 22 && hums.every((f) => f.weak > 0.2 && f.weak < 0.35 && f.strong < 0.1), `${hums.length} hums, ${JSON.stringify(hums[3])}`);
+  assert.ok(hums.every((f) => f.s > 0.1), 'each a little longer than the wait for the next');
+  Object.assign(s, { tas: 0, throttle: 0 });
+  for (let i = 0; i < 30; i++) assert.equal(step(), null, 'at rest');
+  Object.assign(deck, { tdT: 103, tdSink: 2.9 });
+  assert.ok(step().strong > 0.9, 'a hard one');
+  // through Mach 1, either way, in air there is something of; not in the thin
+  Object.assign(s, { onGround: 0, tas: 340, mach: 0.99 });
+  for (let i = 0; i < 40; i++) step();
+  assert.ok(step({ mach: 1.01 }).strong > 0.7);
+  for (let i = 0; i < 40; i++) step();
+  assert.ok(step({ mach: 0.99 }));
+  for (let i = 0; i < 40; i++) step({ qbar: 100 });
+  assert.equal(step({ mach: 1.02 }), null);
+  // the wing past what it will bear
+  Object.assign(s, { qbar: 9000, alpha: 30 });
+  for (let i = 0; i < 10; i++) step();
+  assert.ok(Array.from({ length: 10 }, () => step()).some((f) => f && f.weak > 0.4));
+  // the flight waiting, and a clock that jumps, are not felt
+  Object.assign(ret, { tdT: 500 });
+  assert.equal(r.feel(now, 0.02), null, 'paused');
+  s.t = 900;
+  Object.assign(deck, { tdT: 899 });
+  assert.equal(r.feel(now, 0.02), null, 'skipped ahead over it');
+});
+
+test('only what has motors is shaken, not what was told to keep still, and a refusal is no fault', () => {
+  const asked = [], motor = (id) => ({ playEffect: (kind, e) => { asked.push([id, kind, e.duration, e.strongMagnitude, e.weakMagnitude]); return Promise.reject(new Error('not now')); } });
+  const pad = (id, more) => ({ id, index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array(17).fill({ pressed: false, value: 0 }), ...more });
+  const P = new Pads(), old = pad('Old', { hapticActuators: [{ pulse: (v, ms) => { asked.push(['old', v, ms]); throw new Error('no'); } }] });
+  P.read([pad('One', { vibrationActuator: motor('one') }), pad('Two', { vibrationActuator: motor('two') }), pad('Plain', {}), old], 0.02);
+  P.change('Two', (p) => { p.still = true; });
+  P.shake({ strong: 0.5, weak: 0.25, s: 0.2 });
+  assert.deepEqual(asked, [['one', 'dual-rumble', 200, 0.5, 0.25], ['old', 0.5, 200]]);
+  assert.equal(fromText(toText(P.saved)).devices.Two.still, true, 'kept with the rest');
+  assert.equal(fromText(toText({ X: { kind: 'pad', axes: {}, buttons: {}, hats: {}, still: 'yes' } })).devices.X.still, undefined);
 });
