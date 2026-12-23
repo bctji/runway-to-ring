@@ -41,6 +41,31 @@ second figure is given.
 | V5 | **The attack is the pilot's; the wing's load and the turns are kept.** The stick held back never pulls more than 9 g on the wing (0.3 more in passing); no stick turns an axis it was not given by more than 12°/s; let go, the craft stops within 25° in pitch and yaw. | The load limit is on how fast the attack may grow toward the angle that bears it, less how fast the path turns by itself; the moment two turns make about the third is in the torque asked for. | `the_wing_bears_no_more`: 8.5, 8.9 and 9.0 g from 180, 250 and 320 m/s. `each_stick_its_own_axis`: 5.6°/s astray at most over 18 pairs. `any_stick_at_all`: 9.2 g and 179°/s at most in ten minutes of a stick thrown about, and no readout that is not a number. Shown able to fail: a limit of 14 g; the spin's own moment left out; a craft let turn as fast as it can stop in 60°. |
 | V6 | **The mode replays.** Every field of its state is in the hash while it is on; a flight through it, stopped anywhere and flown on, ends where the straight one does. | It keeps nothing outside `s.tv`, and reads no clock and no random number. | `hash_covers_the_mode`: 18 of 18 fields, changed one at a time. `the_same_twice_and_resumed`: a minute of figures, letting go and taking up again, stopped at 7 places. Shown able to fail: a field left out of the hash; a memory kept in a static. |
 
+### The open Ring's picture
+
+What the drawing of the open world promises (README, "The open Ring, as a place"). Each is shown able to fail by the change named.
+
+| # | Invariant | Why it holds | Enforced by |
+|---|---|---|---|
+| S1 | **One plan.** What the page paints at a place is what `placeAt` answers there, and the same every time. | Both ask the same columns of the plan (`ring-land.js`, `Column`); every random number is seeded. | `web/test/ring-land.test.mjs`, "a place is answered as it is painted": 20,000 places, five kinds, no disagreement; and every house within a sample of its place on the map of heights, as tall as it is. Able to fail: a painter whose water is 3 m wider. |
+| S2 | **Nothing outside the flight deck stands more than 25 m over the floor**, and under the way in, within 60 m of its line, nothing within 30 m of a 3° glide path to the nearest pad. | The plan caps each tree by the ground under it; the Long Water lies under the approach. | The same file, "nothing outside the flight deck…" (every house, hall, bridge and tree, and 20,000 places) and "the way in is clear". Able to fail: a mast of 31 m; a hall under the path. |
+| S3 | **The open ground is the core's floor**, within 0.76 m: hills only under woods. | The hills are scaled by how wooded the ground is. | "open ground is as flat as the core's floor": 30,000 places. Able to fail: hills let out of the woods. |
+| S4 | **One water goes the whole way round**, broken only by the deck, and the plan closes on itself at the seam. | The river is a closed curve; the noise is laid on a whole number of cells. | "one water goes the whole way round" floods the plan from one end of the deck and must reach the other; "the plan closes on itself". Able to fail: 60 m of dry bed; noise that does not wrap. |
+| S5 | **The Sun reaches just where a straight line to it is clear** of the walls and the yokes, softened over its own width. | `sunOver` finds where the line leaves the band and where it crosses the yokes' two faces. | "the Sun reaches just where…": some 2,000 places and Suns against the line walked in 1.5 m steps through the solid shapes. It found the far wall's outer edge left out. Able to fail: no yokes; one wall only. On the screen, `web/test/ring-open.test.mjs`: grass under the Sun's wall under three quarters as bright as grass across from it. |
+| S6 | **Falling water leans as the turning frame says.** | `fallLean` is the straight line seen from outside. | Against the frame's own equations stepped finely, to 3 mm, from 2, 16 and 20 m (1.20 m, as `RING_AIR_SPEC.md` 3.2 has it). Able to fail: a fall straight down. |
+| S7 | **The open world is drawn when the core says so and only then**, and the roofed one is then drawn part for part as it was. | `ring-view.js` asks the core each frame; the Ring is rebuilt when the answer changes. | `web/test/ring-open.test.mjs`, there and back at 25 km. By hand on 2026-12-23: the roofed Ring from four places at medium, against the page of febed09 at the same instant, differs in 10 to 442 of 921,600 pixels, its blinking lamps. |
+| S8 | **What moves keeps to its own ground**: launches afloat by 3 m or more at every hour, trams on their way, birds under 30 m. | Their rounds are chosen by the plan's own water. | "what moves keeps to its own ground": every 37 s of 7,000 s. It found a launch crossing an island. Able to fail: rounds not checked; birds 32 m up. |
+| S9 | **No shader leans on what GLSL leaves undefined**: a `smoothstep` from high to low, a power of what may be under nought. | Written so. | A scan of the sources. It would have found the wakes that were not drawn. |
+
+Known gaps:
+
+- **GS1.** The core's floor runs to 500 m from the Ring's plane and its walls stand there; the drawn walls stand at 470 m, their
+  terraces from 434, all round but at the deck. A craft flown low into them goes through the picture before it meets a wall.
+- **GS2.** Nothing the land carries is solid in the core: houses, trees and bridges can be flown through and landed in.
+- **GS3.** The shaders' `sunReach` and the plain numbers' `sunOver` are written twice, term for term; one screen test compares them at
+  four places, not everywhere.
+- **GS4.** The spokes' shadow is a lattice's average (two fifths of the light) round a solid lift tube, not each member's.
+
 ## The tolerances, and where they come from
 
 - **Rounding.** A step rounds r and v to doubles, a unit roundoff u = 2⁻⁵³ of each (`unit-roundoff`).
