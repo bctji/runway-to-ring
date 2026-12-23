@@ -41,7 +41,7 @@ export const CREW = [
 export const TRUCKS = [
   { type: 'power', wait: [3.4, 52], to: [6.5, 13.5], look: Math.PI / 2, late: 5, speed: 3.2 },    // its cart of power and air, by the right side
   { type: 'tanker', wait: [-13, 54], to: [-4.5, 17.5], look: Math.PI / 2 + 0.25, late: 12, speed: 3.6 },
-  { type: 'bus', wait: [18, 55], to: [20.5, -12.5], look: 2.3, late: 20, speed: 4.2 },            // for whoever gets out
+  { type: 'bus', wait: [18, 55], to: [18.5, 15.5], look: 0.12, late: 20, speed: 4.2 },            // for whoever gets out
 ];
 export const FIRE_TRUCK = { type: 'fire', wait: [24.5, 49.5], turn: -2.2 };                       // stands by with its lamps going, and never needs to come
 
@@ -69,7 +69,9 @@ export function padCrew(pad, g, craft, lit = false) {
     return { s: a.s, c: a.c, turn: there ? craft.heading + q.look : lit ? a.turn + Math.PI : a.turn, go: there ? 0 : speed, there: there ? 1 : 0 };
   };
   for (const q of CREW) out.people.push({ ...one(q, WALK), what: q.what });
-  for (const q of TRUCKS) out.trucks.push({ ...one({ ...q, turn: -Math.PI / 2 }, q.speed), type: q.type });
+  // the trucks keep to the side they came in from, whichever way round the craft stands
+  const own = ch >= 0 ? 1 : -1;
+  for (const q of TRUCKS) out.trucks.push({ ...one({ ...q, to: [q.to[0], own * q.to[1]], look: own * q.look, turn: -Math.PI / 2 }, q.speed), type: q.type });
   out.trucks.push({ s: p + FIRE_TRUCK.wait[0], c: FIRE_TRUCK.wait[1], turn: FIRE_TRUCK.turn, go: 0, type: FIRE_TRUCK.type, there: 0 });
   return out;
 }

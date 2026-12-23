@@ -79,25 +79,25 @@ const FRAGMENT = /* glsl */ `
   // What stands behind an open mouth: a hall 62 m deep, by where the look into it ends. q: where it goes in, m from the mouth's middle and up; e: its way, z inward.
   vec3 hangar(vec2 q, vec3 e, float half_, float tall, vec4 b, float px) {
     float deep = 62.0, tx = (sign(e.x) * half_ - q.x) / (abs(e.x) > 1e-4 ? e.x : 1e-4), ty = e.y > 0.0 ? (tall - q.y) / max(e.y, 1e-4) : -q.y / min(e.y, -1e-4), tz = deep / e.z, t = min(tx, min(ty, tz));
-    vec3 w = vec3(q, 0.0) + e * t, warm = vec3(1.0, 0.8, 0.54), room;
+    vec3 w = vec3(q, 0.0) + e * t, warm = vec3(1.0, 0.66, 0.32), room;
     float pz = px * (1.0 + 0.02 * w.z) / max(abs(e.z), 0.15);
     if (t == ty && e.y > 0.0) {                                               // the roof: trusses across it, lamps in rows between
       float rows = lineAt(w.x + 6.0, 13.0, 1.0, px) * lineAt(w.z, 7.75, 1.9, pz);
-      room = vec3(0.1, 0.095, 0.085) + warm * 5.5 * rows;
+      room = vec3(0.075, 0.062, 0.045) + warm * 4.2 * rows;
       room *= 1.0 - 0.6 * lineAt(w.z + 3.9, 7.75, 0.35, pz);
     } else if (t == ty) {                                                       // the floor: pale, polished, the lamps lying in it
       float shine = smoothstep(0.35, 0.0, abs(e.y));
-      room = vec3(0.36, 0.33, 0.28) * (0.85 + 0.15 * step(0.5, fract(w.x / 13.0)));
+      room = vec3(0.3, 0.235, 0.155) * (0.85 + 0.15 * step(0.5, fract(w.x / 13.0)));
       room += warm * 0.7 * shine * lineAt(w.x + 6.0, 13.0, 1.6, px);
       room = mix(room, vec3(0.75, 0.47, 0.06), lineAt(w.x + 13.0, 26.0, 0.2, px) * 0.8);
     } else if (t == tz) {                                                       // the back: a gallery with a lit window along it, doors under
-      room = vec3(0.4, 0.37, 0.32) * (0.72 + 0.28 * smoothstep(0.0, 24.0, w.y));
+      room = vec3(0.3, 0.23, 0.145) * (0.62 + 0.5 * smoothstep(0.0, 27.0, w.y));
       float win = step(abs(w.y - 17.0), 1.9) * step(abs(w.x), 31.0);
       room = mix(room, warm * 1.5 * (0.6 + 0.4 * hash12(floor(vec2(w.x / 3.1, b.w * 90.0)))), win * (1.0 - lineAt(w.x, 3.1, 0.2, px)));
       room = mix(room, vec3(0.13, 0.12, 0.11), step(w.y, 7.0) * step(abs(abs(w.x) - 20.0), 5.0));
       room *= 1.0 - 0.35 * lineAt(w.y, 6.2, 0.25, px);
     } else {                                                                    // its sides: racks, a stripe at the height of a wing
-      room = vec3(0.38, 0.35, 0.3) * (0.7 + 0.3 * smoothstep(0.0, 20.0, w.y)) * (1.0 - 0.4 * lineAt(w.z, 7.75, 0.4, pz));
+      room = vec3(0.29, 0.22, 0.14) * (0.6 + 0.5 * smoothstep(0.0, 27.0, w.y)) * (1.0 - 0.4 * lineAt(w.z, 7.75, 0.4, pz));
       room = mix(room, vec3(0.72, 0.42, 0.05), step(abs(w.y - 4.0), 0.35));
     }
     room *= mix(1.0, 0.72, smoothstep(0.0, deep, w.z));
@@ -125,10 +125,10 @@ const FRAGMENT = /* glsl */ `
   // The hall where people come in: three floors of galleries behind one sheet of glass, warm as a station is at dusk; people on every floor.
   vec3 arrivals(vec2 q, vec3 e, float px) {
     float tall = 27.0, deep = 34.0, ty = e.y > 0.0 ? (tall - q.y) / max(e.y, 1e-4) : -q.y / min(e.y, -1e-4), tz = deep / e.z, t = min(ty, tz);
-    vec3 w = vec3(q, 0.0) + e * t, warm = vec3(1.0, 0.74, 0.44), room;
-    if (t == ty && e.y > 0.0) room = warm * (0.35 + 2.4 * lineAt(w.x, 9.0, 0.5, px) * step(3.0, w.z));
-    else if (t == ty) room = vec3(0.5, 0.42, 0.32) * (0.8 + 0.2 * step(0.5, fract((w.x + w.z) / 4.0))) + warm * 0.4 * smoothstep(0.3, 0.0, abs(e.y));
-    else room = vec3(0.62, 0.5, 0.36) * (0.8 + 0.25 * lineAt(w.x, 9.0, 2.6, px)) + warm * 0.5 * step(abs(fract(w.y / 9.0) - 0.62), 0.05);
+    vec3 w = vec3(q, 0.0) + e * t, warm = vec3(1.0, 0.6, 0.27), room;
+    if (t == ty && e.y > 0.0) room = warm * (0.22 + 2.4 * lineAt(w.x, 9.0, 0.5, px) * step(3.0, w.z));
+    else if (t == ty) room = vec3(0.34, 0.225, 0.12) * (0.8 + 0.2 * step(0.5, fract((w.x + w.z) / 4.0))) + warm * 0.4 * smoothstep(0.3, 0.0, abs(e.y));
+    else room = vec3(0.42, 0.265, 0.13) * (0.8 + 0.25 * lineAt(w.x, 9.0, 2.6, px)) + warm * 0.5 * step(abs(fract(w.y / 9.0) - 0.62), 0.05);
     for (int i = 1; i >= 0; i--) {                                             // two galleries across it, each a slab with its rail and its lamps under
       float y = i == 0 ? 9.0 : 18.0, z = i == 0 ? 15.0 : 21.0, tt = z / e.z;
       if (tt > t) continue;
@@ -192,8 +192,8 @@ const FRAGMENT = /* glsl */ `
       if (abs(nx) < 9.0 && h > 8.0 && h < 34.0) {
         float d = numeral(vec2((side > 0.0 ? -nx : nx) / 5.2, (h - 21.0) / 8.0), pk) - 0.13;
         float ink = edge(d, p1 / 6.0), mine = (1.0 - step(0.5, abs(pk - uYours.x))) * uYours.y;
-        albedo = mix(albedo, vec3(0.7), ink);
-        emit += ink * mix(vec3(0.5, 0.68, 1.0) * 0.5, vec3(0.5, 1.0, 0.62) * 2.6, mine) * mix(0.4, 1.0, night);
+        albedo = mix(albedo, vec3(0.5), ink);
+        emit += ink * mix(vec3(0.4, 0.62, 1.0) * 0.4, vec3(0.2, 1.0, 0.42) * 1.5, mine) * mix(0.4, 1.0, night);
       }
       shade *= 1.0;
     } else if (part < 1.5) {

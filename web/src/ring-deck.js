@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { airTexture, openLight } from './ring-light.js';
 import { builtMaterial, builtMesh } from './ring-deck-built.js';
-import { floorMesh } from './ring-deck-floor.js';
+import { bakePlates, floorMesh } from './ring-deck-floor.js';
 import { shafts, spray } from './ring-deck-haze.js';
 import { BEAT, MovingLamps, deckUniforms, lampPoints } from './ring-deck-lamps.js';
 import { Life } from './ring-deck-life.js';
@@ -55,10 +55,10 @@ export class FlightDeck {
     this.deck = {
       ...deckUniforms(),
       uLit: { value: map(baked(`deck ${q.lit}`, () => bakeDeck(...q.lit)), ...q.lit, { anisotropy: quality.anisotropy || 4 }) },
-      uMast: { value: map(baked(`mast ${q.mast}`, () => bakeMast(q.mast)), q.mast, q.mast, { mips: false, one: true }) },
+      uMast: { value: map(baked(`mast ${q.mast}`, () => bakeMast(q.mast, !q.level)), q.mast, q.mast, { mips: false, one: true }) },
       uCraft: { value: new THREE.Vector3(0, 1e6, 0) }, uNose: { value: new THREE.Vector3(1, 0, 0) }, uWing: { value: new THREE.Vector3(0, 1, 0) },
       uFire: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 1e6, 0, 1)) }, uFireLight: { value: [0, 1, 2].map(() => new THREE.Vector3()) },
-      uHot: { value: new THREE.Vector2() }, uWet: { value: this.open ? 1 : 0 },
+      uHot: { value: new THREE.Vector2() }, uWet: { value: this.open ? 1 : 0 }, uPlates: { value: null },
     };
     this.pixel = { uPixelRatio: pixelRatio, uPixel: { value: 0.0015 } };
     const uniforms = { ...this.light, ...this.deck };
@@ -133,7 +133,7 @@ export class FlightDeck {
     const [s, c, h] = onDeck(this.eye.toArray());
     this.life.group.visible = Math.hypot(Math.max(0, Math.abs(s) - 750), Math.max(0, Math.abs(c) - 500), h) < 2600;
     if (!this.life.group.visible) { this.moving.points.visible = false; return; }
-    this.life.update(crew, t, { s, c, h }, this.q.level ? 900 : 300);
+    this.life.update(crew, t, { s, c, h }, this.q.level ? 900 : 300, { night: this.night ?? 1, floods: this.deck.uPad.value.toArray() });
     const L = this.moving;
     L.begin();
     for (const b of this.life.beacons) {
@@ -147,6 +147,11 @@ export class FlightDeck {
 
   // The Sun's shadows, drawn before the picture is: only by day, and only from where the deck is seen.
   before(renderer) {
+    if (!this.q.level && !this.plates) { this.plates = bakePlates(renderer, this.floor.material.uniforms); this.deck.uPlates.value = this.plates.texture; }   // at low the plating is painted once, for the view from the air
+    {
+      const sun = this.light.uSun.value, mid = 0.5 * -sun.x - Math.cos(Math.PI / 6) * sun.z;      // how high it stands over the deck's middle
+      this.deck.uDay.value = this.light.uSunLight.value.x > 0.01 && mid > -0.2 ? 1 : 0;
+    }
     if (!this.shade) return;
     const sun = this.light.uSun.value, [s, c, h] = onDeck(this.eye.toArray()), a = Math.atan2(this.eye.x, this.eye.z);
     const up = new THREE.Vector3(-Math.sin(a), 0, -Math.cos(a)), day = this.light.uSunLight.value.x > 0.05 && sun.dot(up) > 0.03;
@@ -159,6 +164,7 @@ export class FlightDeck {
     for (const m of [this.floor, this.walls, this.things, this.points, ...this.air]) { m.geometry.dispose(); m.material.dispose(); }
     this.life.dispose();
     this.moving.dispose();
+    this.plates?.dispose();
     this.deck.uLit.value.dispose();
     this.deck.uMast.value.dispose();
     this.shade?.dispose();

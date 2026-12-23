@@ -29,7 +29,9 @@ export const DECK_SUN = /* glsl */ `
     float soft = 0.6 + ${f(SUN_HALF)} * t;
     return smoothstep(-soft, soft, ${f(RING.roof)} - length(q.xz));
   }
+  uniform float uDay;          // 0 while no Sun can reach the deck at all: then nothing is asked about it
   float deckReach(vec3 p) {
+    if (uDay < 0.5) return 0.0;
   #if OPEN == 1
     return sunReach(p, HALF);
   #else

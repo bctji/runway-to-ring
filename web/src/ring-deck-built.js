@@ -240,7 +240,7 @@ function walkway(G, w, tier) {
   G.ink('paint', TONE.white).box(-b, b, c1, c0, F - 0.5, F, 'sSCh');
   // glass over it: a low vault, its walls drawn with the people who go along inside
   const arc = (i) => { const t = (i / n) * Math.PI; return [-b * Math.cos(t), F + 1.7 + (T - 1.7) * Math.sin(t)]; };
-  G.ink('room', [1.0, 0.72, 0.42], 0.8);
+  G.ink('room', [1.0, 0.6, 0.28], 0.8);
   G.quad([b, c1, F], [b, c0, F], [b, c0, F + 1.7], [b, c1, F + 1.7], [1, 0, 0], c1, 0);
   G.quad([-b, c0, F], [-b, c1, F], [-b, c1, F + 1.7], [-b, c0, F + 1.7], [-1, 0, 0], -c0, 0);
   G.ink('glass', [0.7, 0.52, 0.32], 0.5);
@@ -254,7 +254,7 @@ function walkway(G, w, tier) {
     if (tier) G.tube([[-1.32, c, 1.6, 0.07], [1.02, c, F - 1, 0.07]], 4), G.tube([[1.32, c, 1.6, 0.07], [-1.02, c, F - 1, 0.07]], 4);
   }
   // where people come down to the deck: a stair and a lift in a glass house, its door to the pad
-  G.ink('room', [1.0, 0.76, 0.48], 0.6);
+  G.ink('room', [1.0, 0.62, 0.3], 0.6);
   const H = F + T + 0.1;
   G.quad([3, c0, 0], [-3, c0, 0], [-3, c0, H], [3, c0, H], [0, 1, 0]);
   G.quad([3, c0 - 6.5, 0], [3, c0, 0], [3, c0, H], [3, c0 - 6.5, H], [1, 0, 0]);
@@ -362,6 +362,9 @@ export const STAND_LIGHT = /* glsl */ `
     vec3 light = lit.rgb * (0.5 + 0.42 * nu) * mix(1.0, 0.08, smoothstep(6.5, 9.5, h));
     best = up;
     float level = padLevel(k), most = 0.0;
+  #if TIER == 0
+    if (abs(q.x) < 110.0 && abs(q.y) < 110.0) light += FLOOD * level * mastAt(q) * (0.55 + 0.45 * nu) * (1.0 - smoothstep(18.0, 24.0, h));
+  #else
     if (h < ${f(MAST.tall - 2)} && abs(q.x) < 110.0 && abs(q.y) < 110.0) {
       for (int i = 0; i < 4; i++) {
         vec2 g = vec2(i < 2 ? 1.0 : -1.0, i == 0 || i == 2 ? 1.0 : -1.0), hd = g * vec2(${f(MAST.headAlong)}, ${f(MAST.headAcross)});
@@ -376,6 +379,7 @@ export const STAND_LIGHT = /* glsl */ `
         if (b > most) { most = b; best = way; }
       }
     }
+  #endif
     light *= night;
     for (int i = 0; i < 3; i++) {
       vec3 d = uFire[i].xyz - p;
@@ -482,7 +486,7 @@ export const BUILT_FRAGMENT = /* glsl */ `
       }
       float bar = max(lineAt(u.x, own > 0.7 ? 2.75 : 2.0, own > 0.5 ? 0.06 : 0.05, px), edge(min(u.y, tall - u.y) - 0.08, py));
       glass = 1.0 - bar;
-      emit = room * glass * mix(0.5, 1.0, night) * (own > 0.5 ? 0.85 : 1.0);
+      emit = room * glass * mix(0.4, 1.0, night) * (own > 0.5 ? 0.72 : 1.0);
       albedo = mix(vec3(0.02), vec3(0.45, 0.45, 0.43), bar);
       rough = 0.1;
     } else if (what < 8.5) {                                      // a signal: green for the pad that is yours, red for one that is not
@@ -501,16 +505,20 @@ export const BUILT_FRAGMENT = /* glsl */ `
     float open_ = mix(litAt(sc).a, 1.0, smoothstep(0.5, 5.0, h));
     vec3 light = uSunLight * max(dot(n, uSun), 0.0) * vis + fillLight(vPos, n) * open_ * (0.75 + 0.25 * dot(n, up)) + lamps;
     // the lit plating gives some back, onto what faces down and stands low
+  #if TIER > 0
     light += (litAt(sc).rgb * night + FLOOD * padLevel(nearestPad(sc.x)) * night * mastAt(abs(vec2(sc.x - padS(nearestPad(sc.x)), sc.y))) * 2.0) * 0.1 * (0.6 - 0.4 * dot(n, up)) * exp(-h * 0.12);
+  #endif
     vec3 colour = albedo * light * (1.0 - 0.5 * metal);
     // a sheen: the Sun's, and the nearest flood's
     vec3 f0 = mix(vec3(0.04), albedo, metal), r = reflect(-v, n);
     float a = rough * rough, a2 = a * a, nv = max(dot(n, v), 0.03);
+  #if TIER > 0
     for (int i = 0; i < 2; i++) {
       vec3 l = i == 0 ? uSun : best, hh = normalize(l + v), e = i == 0 ? uSunLight * vis : lamps;
       float nl = max(dot(n, l), 0.0), nh = max(dot(n, hh), 0.0), d = nh * nh * (a2 - 1.0) + 1.0;
       colour += e * f0 * nl * min(a2 / (d * d), 60.0) * 0.25 / (max(nl, nv) * 0.5 + 0.1);
     }
+  #endif
     if (glass > 0.0) {
       float fres = 0.05 + 0.85 * pow(1.0 - max(dot(v, n), 0.0), 5.0);
       vec3 seen = uEarthLight * vec3(0.55, 0.75, 1.0) * 1.2 * smoothstep(0.32, 0.45, dot(r, uEarth)) + vec3(0.06) * (uLamp * 3.0 + uSunLight * max(sunUp, 0.0) * 0.5) * (1.0 - smoothstep(-0.2, 0.3, dot(r, up)));

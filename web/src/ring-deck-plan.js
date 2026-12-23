@@ -44,7 +44,7 @@ export function mayStand(s, c) {
 export const LIGHT = {             // the lamps' colours, linear: chosen
   pad: [1.0, 0.85, 0.64],          // the floods over the pads: a warm white
   road: [1.0, 0.62, 0.3],          // the lamps along the roads, as the town's are
-  mouth: [1.0, 0.73, 0.42],        // the hangars
+  mouth: [1.0, 0.68, 0.34],        // the hangars
   cool: [0.74, 0.88, 1.0],         // over the stands
 };
 

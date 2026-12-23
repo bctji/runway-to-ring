@@ -17,12 +17,19 @@ const f = (x) => { const t = Number(x).toFixed(5).replace(/0+$/, ''); return t.e
 const STEP = PADS.length > 1 ? PADS[1] - PADS[0] : 1000, MID = (PADS.length - 1) / 2;
 
 const VERTEX = /* glsl */ `
+  ${RING_LIGHT}
   attribute vec2 aAt;          // m along the deck from its middle, and across it
   varying vec3 vPos;
   varying vec2 vAt;
+  varying vec4 vAir;           // at low: the air before it, and what falls on it from all round, both slow to change over the deck
+  varying vec3 vFill;
   void main() {
     vPos = position;
     vAt = aAt;
+  #if TIER == 0
+    vFill = fillLight(position, upAt(position));
+    vAir = OPEN == 1 ? airLight(position, 0.5) : vec4(0.0, 0.0, 0.0, 1.0);
+  #endif
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   }
 `;
@@ -59,8 +66,7 @@ export const DECK_LIGHT = /* glsl */ `
     float level = padLevel(k), v = 0.0;
     if (abs(q.x) > ${f(PAD_MAP)} || abs(q.y) > ${f(PAD_MAP)}) return 0.0;
   #if TIER == 0
-    vec2 a = abs(q);
-    return level * (mastAt(vec2(a.x, a.y)) + mastAt(vec2(-a.x, a.y)) + mastAt(vec2(a.x, -a.y)) + mastAt(vec2(-a.x, -a.y)));
+    return level * mastAt(q);                          // at low the map holds the four together (bakeMast)
   #else
     for (int i = 0; i < 4; i++) {
       vec2 g = vec2(i < 2 ? 1.0 : -1.0, i == 0 || i == 2 ? 1.0 : -1.0);
@@ -80,65 +86,27 @@ export const DECK_LIGHT = /* glsl */ `
 // The hangars' mouths as the wet deck mirrors them: how each bay shines, and how far up it is open.
 const MOUTH_GLSL = (side) => { const list = MOUTHS.filter((m) => m.side === side); return `float mouth${side > 0 ? 'A' : 'B'}(float i, out float top) { top = 0.0; ${list.map((m, i) => `if (i < ${i + 0.5}) { top = ${f(mouthTop(m))}; return ${f(mouthShines(m))}; }`).join(' ')} return 0.0; }`; };
 
-const FRAGMENT = /* glsl */ `
-  ${RING_LIGHT}
-  ${DECK_SUN}
-  ${LAMP_LEVELS}
-  ${DECK_LIGHT}
-  ${MOUTH_GLSL(1)}
-  ${MOUTH_GLSL(-1)}
-  uniform float uWet;          // 1 where the deck is washed: in the open Ring; a vacuum holds no water
-  uniform vec4 uFire[3];       // the drive's fire, as lights: where, and how large
-  uniform vec3 uFireLight[3];
-  uniform vec2 uHot;           // how hot each of the pads' two gratings is, 0 to 1: spinward, antispinward
-  varying vec3 vPos;
-  varying vec2 vAt;
-
-  float edge(float d, float px) { return 1.0 - smoothstep(-0.75 * px, 0.75 * px, d); }                         // 1 inside, d metres to an edge
-  float cell(float x, float w) { return (fract(x / w) - 0.5) * w; }                                             // metres from the middle of its bay
-  float lineAt(float x, float period, float w, float px) {                                                      // a line's share of a pixel, faded to its mean
-    float d = abs(cell(x + 0.5 * period, period));
-    return mix(edge(d - w, px), min(1.0, 2.0 * w / period), smoothstep(period * 0.3, period, px));
-  }
-  float seg(vec2 p, vec2 a, vec2 b) { vec2 e = b - a, d = p - a; return length(d - e * clamp(dot(d, e) / dot(e, e), 0.0, 1.0)); }
-  float boxAt(vec2 p, vec2 b) { vec2 d = abs(p) - b; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0); }
-  // A numeral, 1 to 3, of this deck's own cut: straight strokes and clipped corners, twice as tall as wide (y from -1 to 1), the distance to its middle line.
-  float numeral(vec2 p, float k) {
-    if (k < 0.5) return min(seg(p, vec2(0.06, -1.0), vec2(0.06, 1.0)), seg(p, vec2(0.06, 1.0), vec2(-0.32, 0.62)));
-    if (k < 1.5) return min(min(seg(p, vec2(-0.46, 0.62), vec2(-0.2, 1.0)), seg(p, vec2(-0.2, 1.0), vec2(0.2, 1.0))), min(min(seg(p, vec2(0.2, 1.0), vec2(0.46, 0.66)), seg(p, vec2(0.46, 0.66), vec2(0.46, 0.3))), min(seg(p, vec2(0.46, 0.3), vec2(-0.46, -1.0)), seg(p, vec2(-0.46, -1.0), vec2(0.5, -1.0)))));
-    return min(min(seg(p, vec2(-0.44, 1.0), vec2(0.44, 1.0)), seg(p, vec2(0.44, 1.0), vec2(0.0, 0.22))), min(min(seg(p, vec2(0.0, 0.22), vec2(0.2, 0.22)), seg(p, vec2(0.2, 0.22), vec2(0.46, -0.08))), min(min(seg(p, vec2(0.46, -0.08), vec2(0.46, -0.66)), seg(p, vec2(0.46, -0.66), vec2(0.2, -1.0))), min(seg(p, vec2(0.2, -1.0), vec2(-0.2, -1.0)), seg(p, vec2(-0.2, -1.0), vec2(-0.46, -0.7))))));
-  }
-
-  float ggx(float nh, float a) { float a2 = a * a, d = nh * nh * (a2 - 1.0) + 1.0; return a2 / (3.14159 * d * d); }
-  // What a rough surface gives back of a light of strength v (as a white wall square to it would show it), from the way l.
-  vec3 glint(vec3 n, vec3 v, vec3 l, float a, vec3 f0) {
-    float nl = dot(n, l), nv = max(dot(n, v), 0.02);
-    if (nl <= 0.0) return vec3(0.0);
-    vec3 h = normalize(l + v);
-    float k = 0.5 * a, vis = 0.25 / ((nl * (1.0 - k) + k) * (nv * (1.0 - k) + k));
-    return (f0 + (1.0 - f0) * pow(1.0 - max(dot(l, h), 0.0), 5.0)) * (3.14159 * nl * min(ggx(max(dot(n, h), 0.0), a), 4.0e3) * vis);
-  }
-
-  void main() {
-    vec2 sc = vAt;
-    float s = sc.x, c = sc.y, px = max(fwidth(s), 1e-4), py = max(fwidth(c), 1e-4), p1 = max(px, py);
-    vec3 up = upAt(vPos), spin = vec3(-up.z, 0.0, up.x), v = uEye - vPos;
-    float far = length(v);
-    v /= far;
-    float vis = deckReach(vPos), sunUp = dot(up, uSun), night = dusk(vis, sunUp);                              // the lamps answer to the walls' shadow, not to a mast's
-    if (vis > 0.0 && sunUp > 0.0) vis *= pastCraft(vPos, vPos + uSun * 6000.0, 0.0047 * 6000.0) * deckShade(vPos);
-    float fine = 1.0 - smoothstep(0.006, 0.05, p1), near1 = 1.0 - smoothstep(0.04, 0.3, p1), mid = 1.0 - smoothstep(0.4, 2.2, p1);
-
+// The plating itself: its colour, how rough, how wet, how it leans, at sc with a pixel px by py m. Of the deck's place alone, so that at low it
+// can be painted once into a texture (bakePlates).
+const SURFACE = /* glsl */ `
     // ---- the plates: strakes 4 m wide along the deck, 12 m to a plate, each strake's joints set off from its neighbour's
     float strake = floor(c / 4.0), shift = 12.0 * hash12(vec2(strake, 3.0)), col = floor((s + shift) / 12.0);
     vec2 id = vec2(col, strake), in_ = vec2(cell(s + shift, 12.0), cell(c, 4.0));
-    float tone = hash12(id + 17.0), tone2 = hash12(id * 1.7 + 5.0), tone3 = hash12(id + 91.0);
-    float worn = 0.6 * vnoise(vec2(s * 0.011, c * 0.045)) + 0.4 * vnoise(vec2(s * 0.06, c * 0.19) + 7.0), blot = vnoise(sc * 0.31 + 3.0);
+    tone = hash12(id + 17.0);
+    float tone2 = hash12(id * 1.7 + 5.0), tone3 = hash12(id + 91.0);
+    float worn = 0.6 * vnoise(vec2(s * 0.011, c * 0.045)) + 0.4 * vnoise(vec2(s * 0.06, c * 0.19) + 7.0);
+  #if TIER > 0
+    float blot = vnoise(sc * 0.31 + 3.0);
+  #else
+    float blot = mid > 0.0 ? mix(0.5, vnoise(sc * 0.31 + 3.0), mid) : 0.5;
+  #endif
     float lot = hash12(vec2(floor(s / 48.0), floor((c + 20.0) / 40.0)) + 61.0);                                  // each stretch between the great joints was laid and coated at one time
-    vec3 albedo = vec3(0.168, 0.175, 0.184) * (0.62 + 0.72 * worn) * (0.88 + 0.24 * lot) * (1.0 + 0.1 * (tone - 0.5) * (0.25 + 0.75 * mid));
+    albedo = vec3(0.168, 0.175, 0.184) * (0.62 + 0.72 * worn) * (0.88 + 0.24 * lot) * (1.0 + 0.1 * (tone - 0.5) * (0.25 + 0.75 * mid));
+  #if TIER > 0
     albedo *= mix(vec3(1.0), vec3(1.07, 0.99, 0.9), smoothstep(0.55, 0.9, vnoise(sc * 0.047 + 50.0)));          // a little rust in it
-    float rough = 0.62 + 0.12 * (tone2 - 0.5) - 0.1 * worn, metal = 0.0;
-    vec2 tilt = (vec2(tone, tone2) - 0.5) * 0.007;                                                              // no plate lies quite level
+  #endif
+    rough = 0.62 + 0.12 * (tone2 - 0.5) - 0.1 * worn;
+    tilt = (vec2(tone, tone2) - 0.5) * 0.007;                                                              // no plate lies quite level
     // a plate laid new here and there, and one worn to the steel
     float fresh = step(0.985, tone3), bare = step(tone3, 0.012);
     albedo = mix(albedo, albedo * 0.7, fresh * 0.8);
@@ -157,31 +125,28 @@ const FRAGMENT = /* glsl */ `
     albedo = mix(albedo, vec3(0.012), joint);
 
     // where wheels have gone and jets have been: long rubs along the way and to the hangars; soot
-    float rub = smoothstep(0.55, 0.8, vnoise(vec2(s * 0.016, c * 0.85 + 11.0))) * (1.0 - smoothstep(14.0, 34.0, abs(c)));
+    float rub = abs(c) < 34.0 ? smoothstep(0.55, 0.8, vnoise(vec2(s * 0.016, c * 0.85 + 11.0))) * (1.0 - smoothstep(14.0, 34.0, abs(c))) : 0.0;
     albedo *= 1.0 - 0.34 * rub;
     rough -= 0.08 * rub;
 
-    // ---- the nearest pad
-    float k = nearestPad(s), side = c < 0.0 ? -1.0 : 1.0;
-    vec2 q = vec2(s - padS(k), c);
-    float r = length(q), ang = atan(q.y, q.x), emberless = 1.0;
-    vec3 emit = vec3(0.0);
-    float rays = vnoise(vec2(ang * 9.0, r * 0.05)) * vnoise(vec2(ang * 31.0, r * 0.11)) * 2.0;
+    // ---- soot, thrown out from the pads
+    float rays = r < 90.0 ? vnoise(vec2(ang * 9.0, r * 0.05)) * vnoise(vec2(ang * 31.0, r * 0.11)) * 2.0 : 0.0;
     float soot = 0.55 * exp(-pow((r - 25.0) / 17.0, 2.0)) * rays + 0.18 * exp(-r * r / 1800.0);                 // thrown out over the rim in rays
     vec2 jet = vec2(abs(q.x) - 17.6, q.y);
-    soot = max(soot, 1.05 * exp(-dot(jet, jet) / 70.0) * (0.6 + 0.6 * vnoise(q * 0.8)));
+    if (r < 60.0) soot = max(soot, 1.05 * exp(-dot(jet, jet) / 70.0) * (0.6 + 0.6 * vnoise(q * 0.8)));
 
     // ---- wet: where it has been hosed about the pads and along the way, gathered in the hollows of the plates
-    float wetness = 0.0, pool = 0.0;
     if (uWet > 0.0) {
+    #if TIER > 0
       float field = 0.52 * vnoise(sc * 0.021 + 31.0) + 0.3 * vnoise(sc * 0.083 + 5.0) + 0.18 * vnoise(sc * 0.37);
+    #else
+      float field = 0.6 * vnoise(sc * 0.021 + 31.0) + 0.22 * blot + 0.18 * worn;
+    #endif
       field += 0.13 * exp(-pow((r - 42.0) / 24.0, 2.0)) + 0.035 * (1.0 - smoothstep(24.0, 60.0, abs(c))) - 0.1 + 0.035 * dot(in_ / vec2(6.0, 2.0), sign(tilt)) + 0.04 * scar;
       wetness = smoothstep(0.42, 0.7, field) * uWet * smoothstep(22.0, 34.0, r);
-      pool = smoothstep(0.585, 0.655, field) * uWet * smoothstep(${f(RIM_R + 1.4)}, ${f(RIM_R + 5)}, r);
+      pool = smoothstep(0.575, 0.69, field) * uWet * smoothstep(${f(RIM_R + 1.4)}, ${f(RIM_R + 5)}, r);
     }
 
-    float relief = 0.0;
-    vec2 lean = vec2(0.0);
     if (r < ${f(RIM_R + 2.0)}) {
       // the pad: three rings of ceramic plate, pale and scorched, about a hub of steel; a steel rim with the lamps in it; a drain round that
       float ring = r < 5.6 ? 0.0 : r < 11.6 ? 1.0 : r < 18.2 ? 2.0 : 3.0, n = ring < 0.5 ? 6.0 : ring < 1.5 ? 12.0 : ring < 2.5 ? 18.0 : 24.0;
@@ -218,7 +183,6 @@ const FRAGMENT = /* glsl */ `
 
     // ---- paint: laid on in one coat, chipped at the joints, thin where wheels have crossed it, dulled by soot
     float white = 0.0, yellow = 0.0, black = 0.0;
-    float a = abs(c), clear_ = smoothstep(32.6, 33.0, r);
     white = edge(abs(a - ${f(WAY)}) - 0.3, py) * step(abs(s), 738.0);                                            // the way's edges
     white = max(white, edge(max(abs(cell(s + 7.5, 30.0)) - 6.0, a - 0.45), p1) * step(108.0, max(r, 108.0 * step(q.x, 0.0) * step(33.0, r))) * step(abs(s), 726.0));   // its middle, dashed
     // before each pad, on the side a landing comes from: its number, 34 m long to be read from low down, and chevrons that point to it
@@ -259,13 +223,15 @@ const FRAGMENT = /* glsl */ `
       float slot = boxAt(vec2(abs(q.x) - 17.6, q.y), vec2(4.7, 4.3) - 0.8) - 0.8;                                  // a line about each grating
       yellow = max(yellow, edge(abs(slot - 0.75) - 0.12, p1));
     }
-    float chip = smoothstep(0.62, 0.8, 0.55 * vnoise(sc * 1.7 + 2.0) + 0.3 * vnoise(sc * 6.3) + 0.2 * worn + 0.12 * scar), coat = 1.0 - (0.75 * chip + 0.35 * rub) * (0.5 + 0.5 * near1);
-    white *= coat; yellow *= coat; black *= coat;
+    if (white + yellow + black > 0.0) {
+      float chip = smoothstep(0.62, 0.8, 0.55 * vnoise(sc * 1.7 + 2.0) + 0.3 * vnoise(sc * 6.3) + 0.2 * worn + 0.12 * scar), coat = 1.0 - (0.75 * chip + 0.35 * rub) * (0.5 + 0.5 * near1);
+      white *= coat; yellow *= coat; black *= coat;
+    }
     vec3 dirt = vec3(1.0 - 0.5 * clamp(soot, 0.0, 1.0)) * (0.82 + 0.25 * blot);
     albedo = mix(albedo, vec3(0.02, 0.021, 0.023), black);
     albedo = mix(albedo, vec3(0.6, 0.6, 0.57) * dirt, white);
     albedo = mix(albedo, vec3(0.62, 0.37, 0.035) * dirt, yellow);
-    float paint = max(white, max(yellow, black));
+    paint = max(white, max(yellow, black));
     rough = mix(rough, 0.5, paint);
     metal *= 1.0 - paint;
 
@@ -300,26 +266,116 @@ const FRAGMENT = /* glsl */ `
       float grit = vnoise(sc * 23.0), grit2 = fine > 0.0 ? vnoise(sc * 95.0) : 0.5;
       float rubbed = 1.0 - 0.7 * max(paint * 0.6, pool);
       albedo *= 1.0 + near1 * rubbed * (0.34 * (grit - 0.5) + 0.5 * fine * (grit2 - 0.5));
+    #if TIER > 0
       vec2 e = vec2(0.02, 0.0);
-      lean += near1 * rubbed * 0.55 * (1.0 - smoothstep(0.008, 0.07, p1)) * vec2(vnoise((sc + e.xy) * 23.0) - grit, vnoise((sc + e.yx) * 23.0) - grit);
+      lean += near1 * rubbed * 0.2 * (1.0 - smoothstep(0.004, 0.035, p1)) * vec2(vnoise((sc + e.xy) * 23.0) - grit, vnoise((sc + e.yx) * 23.0) - grit);
       float scratch = smoothstep(0.9, 0.97, vnoise(vec2(s * 0.7 + c * 0.3, c * 19.0 - s * 1.1)));
       albedo *= 1.0 + 0.35 * scratch * near1 * (1.0 - pool);
+    #endif
     }
 
     // ---- wet: darker, smoother; in the pools level and still
-    albedo *= 1.0 - 0.52 * wetness * (1.0 - 0.5 * paint);
+    albedo *= 1.0 - 0.5 * wetness * (1.0 - 0.5 * paint) * (1.0 - 0.62 * smoothstep(0.12, 0.9, p1));              // from the air a wet deck is a sheen, not a stain
     rough = mix(rough, mix(0.3, 0.2, tone), wetness);
     rough = mix(rough, mix(0.05, 0.16, smoothstep(0.15, 1.2, p1)), pool);
     metal *= 1.0 - 0.7 * wetness;
+`;
+
+const HEAD = /* glsl */ `
+  ${RING_LIGHT}
+  ${DECK_SUN}
+  ${LAMP_LEVELS}
+  ${DECK_LIGHT}
+  ${MOUTH_GLSL(1)}
+  ${MOUTH_GLSL(-1)}
+  uniform float uWet;          // 1 where the deck is washed: in the open Ring; a vacuum holds no water
+  uniform vec4 uFire[3];       // the drive's fire, as lights: where, and how large
+  uniform vec3 uFireLight[3];
+  uniform sampler2D uPlates;   // at low: the plating as bakePlates paints it: its colour's root, how wet
+  uniform vec2 uHot;           // how hot each of the pads' two gratings is, 0 to 1: spinward, antispinward
+  varying vec3 vPos;
+  varying vec2 vAt;
+  varying vec4 vAir;
+  varying vec3 vFill;
+
+  float edge(float d, float px) { return 1.0 - smoothstep(-0.75 * px, 0.75 * px, d); }                         // 1 inside, d metres to an edge
+  float cell(float x, float w) { return (fract(x / w) - 0.5) * w; }                                             // metres from the middle of its bay
+  float lineAt(float x, float period, float w, float px) {                                                      // a line's share of a pixel, faded to its mean
+    float d = abs(cell(x + 0.5 * period, period));
+    return mix(edge(d - w, px), min(1.0, 2.0 * w / period), smoothstep(period * 0.3, period, px));
+  }
+  float seg(vec2 p, vec2 a, vec2 b) { vec2 e = b - a, d = p - a; return length(d - e * clamp(dot(d, e) / dot(e, e), 0.0, 1.0)); }
+  float boxAt(vec2 p, vec2 b) { vec2 d = abs(p) - b; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0); }
+  // A numeral, 1 to 3, of this deck's own cut: straight strokes and clipped corners, twice as tall as wide (y from -1 to 1), the distance to its middle line.
+  float numeral(vec2 p, float k) {
+    if (k < 0.5) return min(seg(p, vec2(0.06, -1.0), vec2(0.06, 1.0)), seg(p, vec2(0.06, 1.0), vec2(-0.32, 0.62)));
+    if (k < 1.5) return min(min(seg(p, vec2(-0.46, 0.62), vec2(-0.2, 1.0)), seg(p, vec2(-0.2, 1.0), vec2(0.2, 1.0))), min(min(seg(p, vec2(0.2, 1.0), vec2(0.46, 0.66)), seg(p, vec2(0.46, 0.66), vec2(0.46, 0.3))), min(seg(p, vec2(0.46, 0.3), vec2(-0.46, -1.0)), seg(p, vec2(-0.46, -1.0), vec2(0.5, -1.0)))));
+    return min(min(seg(p, vec2(-0.44, 1.0), vec2(0.44, 1.0)), seg(p, vec2(0.44, 1.0), vec2(0.0, 0.22))), min(min(seg(p, vec2(0.0, 0.22), vec2(0.2, 0.22)), seg(p, vec2(0.2, 0.22), vec2(0.46, -0.08))), min(min(seg(p, vec2(0.46, -0.08), vec2(0.46, -0.66)), seg(p, vec2(0.46, -0.66), vec2(0.2, -1.0))), min(seg(p, vec2(0.2, -1.0), vec2(-0.2, -1.0)), seg(p, vec2(-0.2, -1.0), vec2(-0.46, -0.7))))));
+  }
+
+  float ggx(float nh, float a) { float a2 = a * a, d = nh * nh * (a2 - 1.0) + 1.0; return a2 / (3.14159 * d * d); }
+  // What a rough surface gives back of a light of strength v (as a white wall square to it would show it), from the way l.
+  vec3 glint(vec3 n, vec3 v, vec3 l, float a, vec3 f0) {
+    float nl = dot(n, l), nv = max(dot(n, v), 0.02);
+    if (nl <= 0.0) return vec3(0.0);
+    vec3 h = normalize(l + v);
+    float k = 0.5 * a, vis = 0.25 / ((nl * (1.0 - k) + k) * (nv * (1.0 - k) + k));
+    return (f0 + (1.0 - f0) * pow(1.0 - max(dot(l, h), 0.0), 5.0)) * (3.14159 * nl * min(ggx(max(dot(n, h), 0.0), a), 4.0e3) * vis);
+  }
+
+`;
+
+const FRAGMENT = /* glsl */ `
+  ${HEAD}
+  void main() {
+    vec2 sc = vAt;
+    float s = sc.x, c = sc.y, px = max(fwidth(s), 1e-4), py = max(fwidth(c), 1e-4), p1 = max(px, py);
+    vec3 up = upAt(vPos), spin = vec3(-up.z, 0.0, up.x), v = uEye - vPos;
+    float far = length(v);
+    v /= far;
+    float vis = uDay > 0.5 ? deckReach(vPos) : 0.0, sunUp = dot(up, uSun), night = uDay > 0.5 ? dusk(vis, sunUp) : 1.0;                              // the lamps answer to the walls' shadow, not to a mast's
+    if (vis > 0.0 && sunUp > 0.0) vis *= pastCraft(vPos, vPos + uSun * 6000.0, 0.0047 * 6000.0) * deckShade(vPos);
+    float fine = 1.0 - smoothstep(0.006, 0.05, p1), near1 = 1.0 - smoothstep(0.04, 0.3, p1), mid = 1.0 - smoothstep(0.4, 2.2, p1);
+
+    // the nearest pad, and where this is from its middle
+    float k = nearestPad(s), side = c < 0.0 ? -1.0 : 1.0, a = abs(c);
+    vec2 q = vec2(s - padS(k), c);
+    float r = length(q), ang = atan(q.y, q.x);
+    vec3 albedo, emit = vec3(0.0);
+    float rough, metal = 0.0, tone = 0.5, wetness = 0.0, pool = 0.0, relief = 0.0, paint = 0.0;
+    vec2 tilt = vec2(0.0), lean = vec2(0.0);
+  #if TIER == 0 && !defined(BAKE)
+    if (p1 > 0.22) {                                                                                              // from the air, at low: the plating painted once (bakePlates)
+      vec4 kept = texture2D(uPlates, vec2(s * ${f(0.5 / HALF_S)} + 0.5, c * ${f(0.5 / HALF_C)} + 0.5));
+      albedo = kept.rgb * kept.rgb;
+      wetness = kept.a;
+      rough = mix(0.6, 0.28, wetness);
+    } else {
+  #endif
+    ${SURFACE}
+  #if TIER == 0 && !defined(BAKE)
+    }
+  #endif
+  #if TIER > 0
     vec2 wave = (vec2(vnoise(sc * 0.4 + 4.0), vnoise(sc * 0.4 + 19.0)) - 0.5) * 0.011 * (0.4 + 0.6 * mid);
+  #else
+    vec2 wave = vec2(0.0);
+  #endif
     lean = (lean + tilt + wave * (1.0 - 0.6 * wetness)) * (1.0 - pool);
+  #if TIER > 0
     if (pool > 0.0) lean += pool * 0.0016 * (vec2(vnoise(sc * 0.7 + uTime * 0.5), vnoise(sc * 0.7 + 40.0 - uTime * 0.45)) - 0.5);
+  #endif
     vec3 n = normalize(up + spin * lean.x + vec3(0.0, lean.y, 0.0));
 
     // ---- its light
     vec4 lit = litAt(sc);
     float open_ = lit.a, flood = floods(vPos, q, k);
-    vec3 lamps = lit.rgb * night, amb = fillLight(vPos, n) * open_;
+    vec3 lamps = lit.rgb * night;
+  #if TIER == 0
+    vec3 amb = vFill * open_;
+  #else
+    vec3 amb = fillLight(vPos, n) * open_;
+  #endif
     // the lamps sunk in it, each a lens in a steel cup and the light about it
     vec3 round_ = vec3(0.0);
     {
@@ -377,7 +433,9 @@ const FRAGMENT = /* glsl */ `
         vec3 l = d / sqrt(l2), e = uFireLight[i] / (l2 + uFire[i].w * uFire[i].w);
         float cut = 1.0 - smoothstep(60000.0, 160000.0, l2);
         fire += e * max(dot(n, l), 0.0) * cut;
+      #if TIER > 0
         shineOut += e * cut * glint(n, v, l, clamp(a2 + 0.5 * uFire[i].w / sqrt(l2), 0.0, 1.0), f0);
+      #endif
       }
     }
 
@@ -407,10 +465,21 @@ const FRAGMENT = /* glsl */ `
     vec3 ref = reflect(-v, n);
     float nv = max(dot(n, v), 0.0), fres = pow(1.0 - nv, 5.0);
     vec3 fr = (f0 + (max(vec3(1.0 - rough), f0) - f0) * fres) * (1.0 - 0.55 * smoothstep(0.25, 0.7, rough));
+  #if TIER == 0
+    float tw = 0.0, wh = 500.0;
+    if (wetness > 0.04) {                                                                                           // where it is wet, the walls as one glow, the hangars' brighter
+      float ry = abs(ref.y) > 1e-4 ? ref.y : 1e-4;
+      tw = (HALF * sign(ry) - vPos.y) / ry;
+      wh = tw * dot(ref, up);
+      float x = abs(fract((s + tw * dot(ref, spin)) / ${f(BAY)} + 0.5) - 0.5) * ${f(BAY)}, blur = 0.6 + rough * rough * tw * 1.4;
+      float hole = (1.0 - smoothstep(39.0 - blur, 39.0 + blur, x)) * (1.0 - smoothstep(24.0 - blur, 24.0 + blur, wh));
+      shineOut += fr * (1.0 - smoothstep(330.0, 420.0, wh)) * night * (vec3(1.0, 0.66, 0.32) * 0.6 * hole + uGlow * 0.11 * smoothstep(55.0, 75.0, wh));
+    }
+  #else
     float ry = abs(ref.y) > 1e-4 ? ref.y : 1e-4, tw = (HALF * sign(ry) - vPos.y) / ry;
     vec3 w = vPos + tw * ref;
     float wr = length(w.xz), wh = RF - wr;
-    if (tw > 0.0 && wh > -30.0 && wh < 460.0) {
+    if (tw > 0.0 && wh > -30.0 && wh < 460.0 && fr.g > 0.012) {
       float ws = (atan(w.x, w.z) - ${f(DECK_ANGLE)}) * RF, blur = 0.6 + rough * rough * tw * 1.4;
       float bay = floor(ws / ${f(BAY)} + ${f(MOUTHS.length / 4)}), top, m = ry > 0.0 ? mouthA(bay, top) : mouthB(bay, top);
       float x = abs(cell(ws + ${f(BAY / 2)}, ${f(BAY)}) );
@@ -421,21 +490,62 @@ const FRAGMENT = /* glsl */ `
       float grid = (1.0 - smoothstep(1.2, 5.0, blur)) * (1.0 - smoothstep(0.12, 0.6, p1)), gy = wh - 66.0 - 74.0 * floor((wh - 66.0) / 74.0), wx = ws + ${f(DECK_ANGLE * RF)};
       float soft = clamp(blur * 0.35, 0.05, 0.6), fy = abs(fract((gy - 1.5) / 4.875) - 0.58), panes = smoothstep(7.6 + soft, 7.2 - soft, abs(cell(wx, 21.8166))) * smoothstep(0.46 + 0.1 * soft, 0.34 - 0.2 * soft, fy) * smoothstep(0.0, 1.5 + soft, gy) * smoothstep(61.0 + soft, 59.0 - soft, gy);
       wall += uGlow * 0.55 * wallGlow(wx, wh) * nightW * mix(1.0, panes * 1.75, grid);
-      wall = mix(wall, vec3(1.0, 0.73, 0.42) * m * 1.5, hole * mix(0.4, 1.0, nightW));
+      wall = mix(wall, vec3(1.0, 0.66, 0.32) * m * 0.95, hole * mix(0.4, 1.0, nightW));
       shineOut += fr * there * wall * mix(1.0, open_, 0.6);
     }
+  #endif
     vec3 seen = uEarthLight * vec3(0.55, 0.75, 1.0) * 1.3 * smoothstep(0.34, 0.42, dot(ref, uEarth));
     shineOut += fr * seen * smoothstep(380.0, 420.0, tw > 0.0 ? wh : 500.0);
     colour += shineOut + emit;
+  #if TIER == 0
+    gl_FragColor = vec4(colour * vAir.a + vAir.rgb, 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  #else
     ${DECK_AIR}
+  #endif
   }
 `;
+
+// The plating painted once, for the low tier: its colour's root and how wet it is, over the whole deck, w by h.
+export function bakePlates(renderer, uniforms, w = 2048, h = 1366) {
+  const target = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 2 });
+  const m = new THREE.ShaderMaterial({
+    uniforms, defines: { TIER: 0, OPEN: uniforms.uWet.value ? 1 : 0, BAKE: 1 }, depthTest: false, depthWrite: false,
+    vertexShader: `varying vec3 vPos; varying vec2 vAt; varying vec4 vAir; varying vec3 vFill; void main() { vPos = vec3(0.0); vAir = vec4(0.0); vFill = vec3(0.0); vAt = position.xy * vec2(${f(HALF_S)}, ${f(HALF_C)}); gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+    fragmentShader: `${HEAD}
+      void main() {
+        vec2 sc = vAt;
+        float s = sc.x, c = sc.y, px = ${f((2 * HALF_S) / w)}, py = ${f((2 * HALF_C) / h)}, p1 = max(px, py);
+        float fine = 0.0, near1 = 0.0, mid = 1.0 - smoothstep(0.4, 2.2, p1);
+        vec3 up = vec3(0.0, 1.0, 0.0), v = up;
+        float k = nearestPad(s), side = c < 0.0 ? -1.0 : 1.0, a = abs(c);
+        vec2 q = vec2(s - padS(k), c);
+        float r = length(q), ang = atan(q.y, q.x);
+        vec3 albedo, emit = vec3(0.0);
+        float rough, metal = 0.0, tone = 0.5, wetness = 0.0, pool = 0.0, relief = 0.0, paint = 0.0;
+        vec2 tilt = vec2(0.0), lean = vec2(0.0);
+        ${SURFACE}
+        gl_FragColor = vec4(sqrt(albedo), max(wetness, pool));
+      }`,
+  });
+  const scene = new THREE.Scene(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m), was = renderer.getRenderTarget();
+  quad.frustumCulled = false;
+  scene.add(quad);
+  renderer.setRenderTarget(target);
+  renderer.render(scene, new THREE.Camera());
+  renderer.setRenderTarget(was);
+  quad.geometry.dispose();
+  m.dispose();
+  return target;
+}
 
 const N = 128;   // lengths of plating along the deck: each lies within 4 mm of the round floor
 export function floorMesh(uniforms, tier, open) {
   const pos = [], at = [], idx = [];
-  for (let i = 0; i <= N; i++) for (const c of [-HALF_C, HALF_C]) { const s = -HALF_S + (2 * HALF_S * i) / N; pos.push(...inRing(s, c, 0)); at.push(s, c); }
-  for (let i = 0; i < N; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  const M = tier ? 1 : 16;   // across: at low the light is worked out at the corners
+  for (let i = 0; i <= N; i++) for (let j = 0; j <= M; j++) { const s = -HALF_S + (2 * HALF_S * i) / N, c = -HALF_C + (2 * HALF_C * j) / M; pos.push(...inRing(s, c, 0)); at.push(s, c); }
+  for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const a = i * (M + 1) + j, b = a + M + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
   // its ends: the deck's edge, down past the water
   for (const s of [-HALF_S, HALF_S]) { const o = pos.length / 3; for (const [c, h] of [[-HALF_C, 0], [HALF_C, 0], [HALF_C, -5], [-HALF_C, -5]]) { pos.push(...inRing(s, c, h)); at.push(s, c); } idx.push(o, o + 1, o + 2, o, o + 2, o + 3); }
   const g = new THREE.BufferGeometry();

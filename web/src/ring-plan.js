@@ -128,7 +128,7 @@ export function structure(settings, open = false) {
   // ribs on the outer faces of the end walls, and stringers along the hull between them
   for (let j = 0; j < settings.ribs; j++) {
     const a = ((j + 0.5) / settings.ribs) * TAU, e = round(a);
-    for (const side of [-1, 1]) out.ribs.push(member(at(RING.rim + 4, a, side * (HALF + 5)), at(RING.hull - 4, a, side * (HALF + 5)), 6, 10, e, 0.95));
+    for (const side of [-1, 1]) out.ribs.push(member(at(RING.rim + 4, a, side * (HALF + 6.5)), at(RING.hull - 4, a, side * (HALF + 6.5)), 6, 10, e, 0.95));   // clear of the band's face, which over the deck is the wall's own
     out.stringers.push(member(at(RING.hull + 3, a, -HALF + 2), at(RING.hull + 3, a, HALF - 2), 6, 6, e, 0.9));
   }
   // the hub: the collar's gussets to each spoke, the radiators between the spokes
