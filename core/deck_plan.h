@@ -148,6 +148,7 @@ struct RampSpec : PlanSpec {
     double softFrom = 1e30, softJerk = 0;
     const V3* way = nullptr;
     double turn = 0;   // rad/s
+    double leastFrom = 1e30, least = 0;   // s, m/s2: from then on, the least push along those ways, so that it does not sag on its way to the end's
 };
 bool planRamped(const RampSpec& spec, PlanResult& out);
 
