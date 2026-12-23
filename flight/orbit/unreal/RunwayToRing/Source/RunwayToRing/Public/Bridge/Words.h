@@ -1,7 +1,7 @@
 // Words.h - what the screen says: the status line, its hint and the readouts, from a Snapshot.
 //
 // The page's words (web/src/hud.js, dock-hud.js, deck-hud.js, return-view.js, walk-math.js), so that whoever has flown
-// the page can read the game; flight/orbit/unreal/tools/words.test.mjs runs both over the same flights and holds them
+// the page can read the game; flight/orbit/unreal/test/words.test.mjs runs both over the same flights and holds them
 // equal, letter for letter. The autoland's, the Ring's air's and the director's are the bridge's own, to
 // handoff/RING_AIR_SPEC.md, 5.1. Text is UTF-8 in a std::string. MIT.
 #pragma once
