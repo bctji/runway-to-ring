@@ -17,7 +17,7 @@ const unit = (v) => { const l = Math.hypot(...v) || 1; return v.map((x) => x / l
 
 // One tree a metre tall, its foot at the origin, into a Kit. fine: 0 for near the eye, 1 for the middle distance.
 export function growTree(name, seed, fine = 0) {
-  const k = KINDS[name], r = rng(seed), kit = new Kit(4096), row = SPECIES.indexOf(name), wood = [k.pale ? 0.62 : 0.3, k.pale ? 0.6 : 0.255, k.pale ? 0.55 : 0.21];
+  const k = KINDS[name], r = rng(seed), kit = new Kit(4096), row = SPECIES.indexOf(name), wood = k.pale ? [0.62, 0.6, 0.56] : [0.25, 0.245, 0.23];
   const balls = Array.from({ length: k.balls }, () => { const [x, y, z] = k.at(r); return { x, y, z, r: k.r[0] + (k.r[1] - k.r[0]) * r() }; });
   let low = 1, high = 0;
   for (const b of balls) { low = Math.min(low, b.y - b.r); high = Math.max(high, b.y + b.r); }
@@ -67,15 +67,15 @@ export function growTree(name, seed, fine = 0) {
 
   // the leaves: cards about each clump, turned every way but mostly out, each corner lit as the crown's round face is
   const mid = (low + high) / 2, hang = name === 'willow';
-  const each = fine ? (k.balls > 75 ? 2 : 3) : name === 'pine' ? 7 : 9;
+  const each = fine ? (k.balls > 75 ? 2 : 3) : name === 'pine' ? 15 : name === 'shrub' ? 16 : 21;
   for (const b of balls) {
     const count = Math.max(1, Math.round(each * (0.7 + 0.6 * r()))), tone = r();
     for (let c = 0; c < count; c++) {
       let d;
       do d = [r() * 2 - 1, r() * 2 - 1, r() * 2 - 1]; while (Math.hypot(...d) > 1 || Math.hypot(...d) < 0.05);
       d = unit(d);
-      const out = fine ? 0.35 + 0.4 * r() : 0.5 + 0.55 * r(), x = b.x + d[0] * b.r * out, y = b.y + d[1] * b.r * out, z = b.z + d[2] * b.r * out;
-      const size = b.r * (fine ? 1.35 + 0.5 * r() : 0.62 + 0.4 * r()) * (hang ? 1.15 : 1);
+      const out = fine ? 0.35 + 0.4 * r() : 0.42 + 0.68 * r(), x = b.x + d[0] * b.r * out, y = b.y + d[1] * b.r * out, z = b.z + d[2] * b.r * out;
+      const size = b.r * (fine ? 1.3 + 0.5 * r() : 0.4 + 0.24 * r()) * (hang ? 1.25 : 1);
       // the card's own two ways: across a random line in the plane square to a way mostly outward
       const face = unit([d[0] + (r() - 0.5) * 1.3, d[1] * 0.7 + 0.25 + (r() - 0.5) * 1.1, d[2] + (r() - 0.5) * 1.3]);
       let u = hang ? unit([-face[2], 0, face[0]]) : unit([face[1] * (r() - 0.5) - face[2] * (r() - 0.5), face[2] * (r() - 0.5) - face[0] * (r() - 0.5), face[0] * (r() - 0.5) - face[1] * (r() - 0.5)]);
@@ -130,14 +130,14 @@ export function growClump(name, seed = 5) {
 
 // How wide a leaf is at t of its length, 0 its stalk's end to 1 its tip, half its width over its length
 const LEAF = {
-  oak: { wide: 0.3, long: 0.105, n: 300, at: (t) => Math.pow(Math.sin(Math.PI * Math.pow(t, 0.75)), 0.7) * (0.76 + 0.24 * Math.cos(t * 26)) },
-  lime: { wide: 0.42, long: 0.09, n: 330, at: (t) => Math.pow(Math.sin(Math.PI * Math.pow(t, 0.5)), 0.8) },
-  poplar: { wide: 0.44, long: 0.075, n: 400, at: (t) => Math.min(1, t * 3.4) * Math.pow(1 - t, 0.8) * 1.15 },
+  oak: { wide: 0.3, long: 0.085, n: 420, at: (t) => Math.pow(Math.sin(Math.PI * Math.pow(t, 0.75)), 0.7) * (0.76 + 0.24 * Math.cos(t * 26)) },
+  lime: { wide: 0.42, long: 0.07, n: 520, at: (t) => Math.pow(Math.sin(Math.PI * Math.pow(t, 0.5)), 0.8) },
+  poplar: { wide: 0.44, long: 0.06, n: 620, at: (t) => Math.min(1, t * 3.4) * Math.pow(1 - t, 0.8) * 1.15 },
   pine: { needles: true, n: 120, long: 0.24 },
-  birch: { wide: 0.38, long: 0.066, n: 380, at: (t) => Math.min(1, t * 3.4) * (1 - t) * 1.25 },
-  blossom: { petals: true, n: 190, long: 0.062 },
-  willow: { wide: 0.1, long: 0.15, n: 330, at: (t) => Math.sin(Math.PI * Math.pow(t, 0.8)) },
-  shrub: { wide: 0.36, long: 0.07, n: 430, at: (t) => Math.pow(Math.sin(Math.PI * Math.pow(t, 0.8)), 0.7) },
+  birch: { wide: 0.38, long: 0.052, n: 600, at: (t) => Math.min(1, t * 3.4) * (1 - t) * 1.25 },
+  blossom: { petals: true, n: 260, long: 0.05 },
+  willow: { wide: 0.1, long: 0.12, n: 480, at: (t) => Math.sin(Math.PI * Math.pow(t, 0.8)) },
+  shrub: { wide: 0.36, long: 0.055, n: 700, at: (t) => Math.pow(Math.sin(Math.PI * Math.pow(t, 0.8)), 0.7) },
 };
 
 // The sheets, size texels square each, one after another: r how light the leaf is there, g its hue's lean to yellow, b how

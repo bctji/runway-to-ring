@@ -4,10 +4,11 @@
 
 import * as THREE from 'three';
 import { NEAR_LIGHT, Shades, brightness, exposureFor, nearLight, settle } from './ground-light.js';
-import { Field, NearGround, OverMap, WayMap, floorFrame } from './ground-land.js';
+import { Field, NearGround, OverMap, WayMap, floorFrame, waysUniforms } from './ground-land.js';
 import { stuffMaterials } from './ground-mesh.js';
 import { paintMaterials } from './ground-paint.js';
 import { OpenPlace, along, wrapS } from './ground-plan.js';
+import { NearThings } from './ground-things.js';
 import { NearTown } from './ground-town.js';
 import { NearTrees } from './ground-trees.js';
 import { NearWater } from './ground-water.js';
@@ -26,11 +27,12 @@ export { NEAR_LIGHT };
 //   treesNear, treesMid   m to which trees are drawn with all their limbs, and with fewer; most*: how many at once
 //   treeKinds    how many of each kind are grown; leafSize: a leaf sheet's side, texels
 //   housesNear   m to which houses are built in full; greenFar, mostClumps: how far off their green is drawn, and how much
+//   thingsFar    m to which lamps, benches, boats, bridges and the quays' walls are drawn
 //   mirror       the size of the bank's picture in the water, as a share of the picture's own
 export const NEAR_TIERS = {
-  medium: { level: 1, reach: 130, stuff: 512, shades: [[26, 1024], [120, 1024]], soft: 4, ways: 1024, wayM: 340, over: 512, gridFine: 2, gridInner: 48, gridCoarse: 8, treesNear: 26, treesMid: 90, mostNear: 24, mostMid: 160, mostCast: 160, treeKinds: 1, leafSize: 128, mirror: 0.25, housesNear: 60, greenFar: 45, mostClumps: 1200 },
-  high: { level: 2, reach: 200, stuff: 1024, shades: [[20, 2048], [80, 2048], [230, 2048]], soft: 8, ways: 2048, wayM: 480, over: 1024, gridFine: 2, gridInner: 80, gridCoarse: 8, treesNear: 48, treesMid: 170, mostNear: 60, mostMid: 700, mostCast: 700, treeKinds: 2, leafSize: 256, mirror: 0.5, housesNear: 120, greenFar: 90, mostClumps: 4000 },
-  ultra: { level: 3, reach: 230, stuff: 1024, shades: [[14, 4096], [48, 4096], [130, 4096], [260, 4096]], soft: 12, ways: 2048, wayM: 520, over: 1024, gridFine: 2, gridInner: 96, gridCoarse: 8, treesNear: 80, treesMid: 230, mostNear: 160, mostMid: 1200, mostCast: 1200, treeKinds: 3, leafSize: 512, mirror: 0.75, housesNear: 180, greenFar: 140, mostClumps: 9000 },
+  medium: { level: 1, reach: 130, stuff: 512, shades: [[26, 1024], [120, 1024]], soft: 4, ways: 1024, wayM: 340, over: 512, gridFine: 2, gridInner: 48, gridCoarse: 8, treesNear: 26, treesMid: 90, mostNear: 24, mostMid: 160, mostCast: 160, treeKinds: 1, leafSize: 128, mirror: 0.25, housesNear: 60, thingsFar: 80, greenFar: 45, mostClumps: 1200 },
+  high: { level: 2, reach: 200, stuff: 1024, shades: [[20, 2048], [80, 2048], [230, 2048]], soft: 8, ways: 2048, wayM: 480, over: 1024, gridFine: 2, gridInner: 80, gridCoarse: 8, treesNear: 48, treesMid: 170, mostNear: 60, mostMid: 700, mostCast: 700, treeKinds: 2, leafSize: 256, mirror: 0.5, housesNear: 120, thingsFar: 150, greenFar: 90, mostClumps: 4000 },
+  ultra: { level: 3, reach: 230, stuff: 1024, shades: [[14, 4096], [48, 4096], [130, 4096], [260, 4096]], soft: 12, ways: 2048, wayM: 520, over: 1024, gridFine: 2, gridInner: 96, gridCoarse: 8, treesNear: 80, treesMid: 230, mostNear: 160, mostMid: 1200, mostCast: 1200, treeKinds: 3, leafSize: 512, mirror: 0.75, housesNear: 180, thingsFar: 210, greenFar: 140, mostClumps: 9000 },
 };
 
 export class NearWorld {
@@ -50,10 +52,11 @@ export class NearWorld {
     this.stuff = paintMaterials(r, q.stuff, aniso);
     this.field = new Field(this.place);
     this.ways = new WayMap(q.ways, q.wayM);
+    this.waysNear = new WayMap(q.ways, 72);
     this.over = new OverMap(q.over, q.wayM);
     this.own = nearLight(this.shades);
     this.uniforms = {
-      ...open.light, ...this.own, ...this.field.uniforms, ...this.ways.uniforms, ...this.over.uniforms,
+      ...open.light, ...this.own, ...this.field.uniforms, ...waysUniforms(this.ways, this.waysNear), ...this.over.uniforms,
       uStuff: { value: this.stuff.colour }, uRelief: { value: this.stuff.relief }, uColour: { value: open.maps.colour }, uDetail: { value: open.maps.detail }, uMirror: { value: 0 },
     };
     this.defines = { TIER: q.level, SHADES: q.shades.length, SOFT: q.soft };
@@ -64,6 +67,7 @@ export class NearWorld {
     this.water = new NearWater({ ...this.uniforms, uGridAt: this.ground.uniforms.uGridAt, uReach: this.ground.uniforms.uReach }, q, this.defines);
     this.group.add(this.water.mesh);
     this.town = new NearTown(this.group, this.shades.casters, this.mats, q);
+    this.things = new NearThings(this.group, this.shades.casters, this.mats, q);
     this.frame = new THREE.Object3D();       // the floor's frame about the walker, that near things are put down in
     this.at = null;                          // where that is: s, c
     this.mapped = null;                      // and where the maps from above were last drawn about
@@ -82,23 +86,30 @@ export class NearWorld {
     const G = this.ground.stand(at.s, at.c);
     this.field.uniforms.uFieldAt.value.set(along(G.s, this.field.s0), G.c + 472);
     this.water.stand(G.s, G.c);
-    this.ways.uniforms.uWaysAt.value.set(along(this.mapped.s, G.s) - this.ways.side / 2, this.mapped.c - G.c - this.ways.side / 2, 1 / this.ways.side);
-    this.over.uniforms.uOverAt.value.copy(this.ways.uniforms.uWaysAt.value);
+    this.waysNear.draw(this.ctx.renderer, this.place, at.s, at.c, 12);
+    this.ways.from(G);
+    this.waysNear.from(G);
+    this.over.uniforms.uOverAt.value.copy(this.ways.at);
     if (!this.at || Math.abs(along(at.s, this.at.s)) > 6 || Math.abs(at.c - this.at.c) > 6) {
       this.at = { s: wrapS(at.s), c: at.c };
       floorFrame(this.frame, at.s, at.c);
       this.inverse.copy(this.frame.matrix).invert();
       this.trees.gather(this.place, at.s, at.c, this.frame.matrix);
       this.town.gather(this.place, at.s, at.c, all);
+      this.things.gather(this.place, this.field, at.s, at.c, all);
       this.green = true;
     } else if (this.town.next(this.place)) this.green = true;
     if (this.green) {
       const lists = {};
       this.town.greens(lists, this.at.s, this.at.c);
+      // the street's own is in the frame it was gathered in, which is not always this one
+      const T = this.things.at, dx = along(T.s, this.at.s), dz = T.c - this.at.c;
+      for (const [kind, list] of Object.entries(this.things.greens)) (lists[kind] || (lists[kind] = [])).push(...list.map((q) => { const x = q[0] + dx; return [x, q[1] + (x * x - q[0] * q[0]) / 10000, q[2] + dz, q[3], q[4], q[5], q[6], q[7]]; }));
       this.trees.green(lists, this.frame.matrix);
       this.green = false;
     }
     this.town.sort(eye);
+    this.things.move(sky.t);
     const e = new THREE.Vector3(...eye).applyMatrix4(this.inverse), a = new THREE.Vector3(...ahead).transformDirection(this.inverse);
     this.trees.sort(e.toArray(), a.toArray(), cos, q.shades[q.shades.length - 1][0]);
     if (this.far.light.uNear) this.far.light.uNear.value.set(...eye);
@@ -153,7 +164,7 @@ export class NearWorld {
 
   dispose() {
     if (this.far.light.uNearM) this.far.light.uNearM.value.set(0, 0, 0);
-    for (const k of ['ground', 'water', 'town', 'trees', 'ways', 'over', 'shades', 'stuff', 'mats']) this[k].dispose();
+    for (const k of ['ground', 'water', 'things', 'town', 'trees', 'ways', 'waysNear', 'over', 'shades', 'stuff', 'mats']) this[k].dispose();
     this.field.texture.dispose();
     this.scene.remove(this.group);
   }

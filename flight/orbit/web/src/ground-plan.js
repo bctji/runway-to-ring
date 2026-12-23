@@ -58,6 +58,13 @@ export class OpenPlace {
     h.stands = { house: h, turn: side[0] <= side[1] ? h.a : h.a + Math.PI, town: h.tone === 0 && this.quayAt(h.s, h.c) || h.tone === 4 && !h.big && this.quayAt(h.s, h.c), ground: Math.max(0, this.groundAt(h.s, h.c)) - 0.03 };
     return h.stands;
   }
+  // Which way the nearest way runs at (s, c), rad from along the band
+  wayTurn(s, c) {
+    const segs = this.land.at.segs, n = segs.length, i = Math.floor(wrapS(s) / 64);
+    let best = Infinity, turn = 0;
+    for (let j = -1; j <= 1; j++) for (const q of segs[(i + j + n) % n]) { const d = toSegment(q, s, c) - q.p.half; if (d < best) { best = d; turn = Math.atan2(q.c1 - q.c0, along(q.s1, q.s0)); } }
+    return turn;
+  }
   bridgesNear(s, c, m) { return this.land.bridges.filter((b) => inSpan(b.s0, s, m + 40) && Math.abs((b.c0 + b.c1) / 2 - c) < m + 40); }
   piersNear(s, c, m) { return this.land.piers.filter((b) => inSpan(b.s0, s, m + 20) && Math.abs((b.c0 + b.c1) / 2 - c) < m + 20); }
   civicNear(s, c, m) { return this.land.civic.filter((h) => inSpan(h.s, s, m + 60) && Math.abs(h.c - c) < m + 60); }
@@ -111,16 +118,13 @@ function spanOf(p) {
 export function runsNear(p, s, m) {
   const out = [], pts = p.pts;
   let run = null, u = 0;
-  for (let i = 0; i < pts.length; i++) {
-    const [a, c] = pts[i];
-    if (i > 0) u += Math.hypot(a - pts[i - 1][0], c - pts[i - 1][1]);
-    const x = along(a, s), near = Math.abs(x) < m;
-    const next = i + 1 < pts.length && Math.abs(along(pts[i + 1][0], s)) < m, last = i > 0 && Math.abs(along(pts[i - 1][0], s)) < m;
-    if (near || next || last) {
-      if (!run) out.push(run = []);
-      run.push([x, c, u]);
-      if (!near && !next) run = null;
-    } else run = null;
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const [a, c] = pts[i], [b, e] = pts[i + 1], l = Math.hypot(b - a, e - c), x = along(a, s), y = x + (b - a);
+    if (Math.max(x, y) < -m || Math.min(x, y) > m) { run = null; u += l; continue; }   // a stretch is near if any of it is, not only its ends
+    const n = Math.max(1, Math.ceil(l / 16));
+    if (!run) out.push(run = [[x, c, u]]);
+    for (let k = 1; k <= n; k++) { const t = k / n; run.push([x + (b - a) * t, c + (e - c) * t, u + l * t]); }
+    u += l;
   }
   for (const r of out) {   // and u from the multiple of twelve nearest the middle of what is near
     let best = r[0];
@@ -128,5 +132,5 @@ export function runsNear(p, s, m) {
     const from = Math.round(best[2] / 12) * 12;
     for (const q of r) q[2] -= from;
   }
-  return out.filter((r) => r.length > 1);
+  return out;
 }

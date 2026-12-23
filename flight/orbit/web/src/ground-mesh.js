@@ -211,10 +211,10 @@ const FRAGMENT = /* glsl */ `
       float on = step(own, 0.62) * night;
       vec3 inside = room(vUv, in_, max(vTint.rg * 4.0, vec2(0.4)), own, on);
       // a little of each pane out of true, as old glass is
-      vec2 wob = (vec2(vnoise(vUv * 3.0 + own * 60.0), vnoise(vUv * 3.0 + own * 90.0 + 5.0)) - 0.5) * 0.02;
+      vec2 wob = (vec2(vnoise(vUv * 1.6 + own * 60.0), vnoise(vUv * 1.6 + own * 90.0 + 5.0)) - 0.5) * 0.012;
       vec3 rn = normalize(n + W[0] * wob.x + W[1] * wob.y), r = reflect(-v, rn);
       float fres = 0.05 + 0.95 * pow(1.0 - max(dot(v, rn), 0.0), 5.0);
-      vec3 seen = farAway(vPos, r) + uSunLight * vis * nearSun(vPos, base) * 30.0 * pow(max(dot(r, uSun), 0.0), 3000.0);
+      vec3 seen = farAway(vPos, r) + uSunLight * vis * nearSun(vPos, base) * 14.0 * pow(max(dot(r, uSun), 0.0), 2200.0);
       seen = mix(seen, vec3(0.05, 0.07, 0.04) * (uSunLight * max(sunUp, 0.0) * vis + uLamp), smoothstep(0.02, -0.1, dot(r, up)));
       vec3 colour = mix(inside, seen, fres);
       vec4 air = nearAir(vPos, vis);

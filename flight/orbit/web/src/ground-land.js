@@ -99,10 +99,19 @@ export class WayMap {
     this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ vertexShader: FLAT_VERTEX, fragmentShader: WAY_FRAGMENT, uniforms: { uFrame: this.frame }, side: THREE.DoubleSide, blending: THREE.NoBlending }));
     this.mesh.frustumCulled = false;
     this.scene.add(this.mesh);
-    this.uniforms = { uWays: { value: this.target.texture }, uWaysAt: { value: new THREE.Vector3(0, 0, 1 / side) } };   // the map's corner from the grid's origin, one over its side
+    this.at = new THREE.Vector3(0, 0, 1 / side);   // the map's corner from the grid's origin, one over its side
+    this.middle = null;                            // what it was last drawn about
   }
 
-  draw(renderer, place, s, c) {
+  // Its corner from the grid's origin G
+  from(G) { this.at.set(along(this.middle.s, G.s) - this.side / 2, this.middle.c - G.c - this.side / 2, 1 / this.side); }
+
+  // Drawn about (s, c), if it is `far` m from what it was drawn about
+  draw(renderer, place, s, c, far = 0) {
+    if (this.middle && far && Math.abs(along(s, this.middle.s)) < far && Math.abs(c - this.middle.c) < far) return false;
+    s = Math.round(s / 4) * 4;
+    c = Math.round(c / 4) * 4;
+    this.middle = { s, c };
     const pos = [], way = [], idx = [], m = this.side / 2;
     for (const p of place.waysNear(s, m + 20)) {
       const id = WAY[p.kind] || 1, h = p.half;
@@ -124,9 +133,12 @@ export class WayMap {
     this.mesh.geometry = g;
     this.frame.value.set(0, c, 1 / m);
     flat(renderer, this.target, this.scene, this.camera);
+    return true;
   }
   dispose() { this.target.dispose(); this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
 }
+// Two of them, a fine one at the feet within a wide one
+export const waysUniforms = (wide, fine) => ({ uWays: { value: wide.target.texture }, uWaysAt: { value: wide.at }, uWaysNear: { value: fine.target.texture }, uWaysNearAt: { value: fine.at } });
 
 // Draw a flat scene into a target from a clear start, and put the renderer back as it was
 function flat(renderer, target, scene, camera, clear = 0x000000, alpha = 0) {
@@ -221,16 +233,22 @@ export class OverMap {
 export const MAPS = /* glsl */ `
   uniform sampler2D uWays;
   uniform vec3 uWaysAt;
+  uniform sampler2D uWaysNear;
+  uniform vec3 uWaysNearAt;
   uniform sampler2D uOver;
   uniform vec3 uOverAt;
   vec4 overAt(vec2 m) { return textureLod(uOver, (m - uOverAt.xy) * uOverAt.z, 0.0); }
   // The way at m: x m along it, y m across from its middle, z which (0 none), w half its width. Which and how wide are the
   // nearest sample's, the rest is in between.
-  vec4 wayAt(vec2 m) {
-    vec2 uv = (m - uWaysAt.xy) * uWaysAt.z;
-    vec4 w = textureLod(uWays, uv, 0.0), k = texelFetch(uWays, ivec2(uv * vec2(textureSize(uWays, 0))), 0);
-    if (abs(w.x - k.x) > 1.5 || abs(w.y - k.y) > 1.5) w.xy = k.xy;    // where two ways meet there is nothing between them
+  vec4 wayIn(sampler2D map, vec2 uv) {
+    vec4 w = textureLod(map, uv, 0.0), k = texelFetch(map, ivec2(uv * vec2(textureSize(map, 0))), 0);
+    if (abs(w.x - k.x) > 1.0 || abs(w.y - k.y) > 1.0) w.xy = k.xy;    // where two ways meet there is nothing between them
     return vec4(w.xy, k.zw);
+  }
+  vec4 wayAt(vec2 m) {
+    vec2 near = (m - uWaysNearAt.xy) * uWaysNearAt.z;
+    if (all(greaterThan(near, vec2(0.005))) && all(lessThan(near, vec2(0.995)))) return wayIn(uWaysNear, near);
+    return wayIn(uWays, (m - uWaysAt.xy) * uWaysAt.z);
   }
 `;
 
