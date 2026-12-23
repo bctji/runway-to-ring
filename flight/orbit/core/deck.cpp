@@ -1163,7 +1163,8 @@ void deckAfterStep(State& s) {
         const double mass = M_DRY + s.prop;
         const V3 a = rot(s.q, thrustAxis(s.nozzle)) * (s.prop > 0 ? s.thr * T_MAX * (1 + k.dThrust) / mass : 0) + rot(s.q, s.rcs);
         k.v1 += norm(a) * OC_DT;
-    } else {
+    }
+    if (!(s.autoMode == OC_AUTO_DECK || s.autoMode == OC_AUTO_TAKEOFF)) {
         k.autoBefore = s.autoMode;
         if (k.phase != OC_DECK_PH_LANDED) k.phase = OC_DECK_PH_NONE;   // the crew let go
     }
