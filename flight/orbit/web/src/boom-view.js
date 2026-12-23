@@ -79,7 +79,7 @@ export const boom = {
   // Three.js's things, made the first time they are wanted, so that the page starts no slower for them.
   things(ctx) {
     if (this.fronts) return;
-    const steps = { low: 16, medium: 24, high: 36 }[ctx.quality.name] || 16, fine = ctx.quality.name === 'low';
+    const steps = { low: 16, medium: 24, high: 36, ultra: 48 }[ctx.quality.name] || 16, fine = ctx.quality.name === 'low';
     this.copy = new FrameCopy();
     this.fronts = new Fronts(fine ? { rings: 34, around: 41 } : {});
     this.ripple = new Ripple();

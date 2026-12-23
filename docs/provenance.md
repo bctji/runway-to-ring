@@ -333,6 +333,25 @@ and published numbers only; no code or data file is taken.
 
 The wind is a sketch's: shaped like the specification's and an atmosphere's, it describes no real day.
 
+#### The sound barrier
+
+`flight/orbit/core/boom.cpp`, `boom_ray.cpp`, `boom_ray.h`, `boom_state.h`, `orbit_boom.h`, `test/test_boom.cpp`,
+`web/src/boom-*.js` and their tests are ours, MIT. Methods, formulae and published numbers only; no code, chart or
+data file is taken, and no sound or picture is anyone's: the waves are made from the formulae.
+
+| source | licence | what is taken |
+|---|---|---|
+| H. W. Carlson, *Simplified sonic-boom prediction*, NASA TP-1122 (1978) | public domain, a work of the US government | the shape factor: the area due to lift added to the craft's own, its greatest and the one half way there, and figure 2's curve, worked out here in closed form from the area law he states for it; equations (1) and (2) for the overpressure and the duration; the ground's reflection taken as 2; the effective Mach number. His charts of the atmosphere's factors (figures 7(a) to 7(e)), read off the page, and his three worked examples are the tests'; none of their numbers is in the core but the third example's exhaust (14,700 m² over 160 m at Mach 4.08 and 490 Pa), which scales this craft's |
+| G. B. Whitham, "The flow pattern of a supersonic projectile", *Communications on Pure and Applied Mathematics* 5 (1952), 301–348 | the paper's result | the F-function, the far field of a slender body, and the equal-area rule for where a shock stands and how strong it is |
+| D. I. Blokhintzev, *Acoustics of a Nonhomogeneous Moving Medium* (1946; NACA TM 1399, 1956); W. D. Hayes, R. C. Haefeli and H. E. Kulsrud, *Sonic boom propagation in a stratified atmosphere, with computer program*, NASA CR-1299 (1969) | the results, as textbooks give them; no code read or copied | the invariant that says how a sound thins along a ray tube in moving air, and the age that says how far a wave has steepened |
+| A. D. Pierce, *Acoustics: An Introduction to Its Physical Principles and Applications* (1981), §8-1 | textbook | the ray equations in a moving medium, which the test integrates by Runge and Kutta, apart from the core's own way, to time a listener's boom |
+| D. J. Maglieri, P. J. Bobbitt, K. J. Plotkin, K. P. Shepherd, P. G. Coen and D. M. Richwine, *Sonic Boom: Six Decades of Research*, NASA SP-2014-622 (2014) | a NASA publication; two facts | that a focus of a craft speeding up is "on the order of two to five" times the boom beyond it; that the strongest boom measured is 144 lb/ft², under an F-4E at Mach 1.2 and 95 ft |
+| J. B. Lonzaga, J. A. Page, R. S. Downs et al., *PCBoom Version 7 Technical Reference*, NASA/TM–20220007177 (2022), §3.3.1.3 (after K. J. Plotkin and G. I. Taylor) and §3.3.3 | a NASA publication; one formula and one fact | a shock's rise, (1 + tanh t/T) / 2 with T 1 ms at 1 lb/ft² and inversely as its strength, for the sound; and that the lower air's turbulence leaves random spikes behind the shocks, the crackle |
+| The Magnus formula for the vapour pressure of saturated air, with the World Meteorological Organization's constants (17.62, 243.12 °C, 611.2 Pa) | a formula | how much water cold air can hold, for the cloud over the wings |
+| the index of refraction of air, 1 + 2.77 × 10⁻⁴ at sea level's density; Snell's law; G. S. Settles, *Schlieren and Shadowgraph Techniques* (2001), for how such pictures look | textbook facts | how much a shock bends the light behind it, and the dark and the bright side of its line |
+| R. Bristow-Johnson, *Cookbook formulae for audio EQ biquad filter coefficients*; G. Marsaglia, "Xorshift RNGs", *Journal of Statistical Software* 8(14), 2003 | published formulae | the two filters and the noise the boom's waves are made with |
+| this project | — | the buffet's shape and strength; the water in the air (7.5 g/kg at the ground, falling by e in 2.2 km), the speed over the wings and the drops' size; the hull's low modes and what they do to an eye; how much stronger than life the light is bent (400 times) and the rims' light and shade; the crackle, the low blow, the echoes and every level; the camera's part, the words, the spectator's places and lens; how a boom's loudness follows its pressure |
+
 #### The flight home
 
 `core/return.cpp`, `web/src/return-view.js`. Methods only: no code or data file is taken from any of
