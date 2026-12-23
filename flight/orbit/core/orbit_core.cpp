@@ -726,13 +726,19 @@ void stepOnce(State& s) {
     s.nozzleCmd = 0;   // a law that does not swivel the drive flies with it aft
     double throttle = 0;
     fdBefore(s, L);   // the flight director: the crew's guidance on a copy of the state (fd.cpp)
-    // A crew called while the craft is past the stall waits for it to be brought back to flying (tv.cpp), and the one to
-    // orbit picks up from there.
+    // A crew called while the craft is past the stall waits for it to be brought back to flying (tv.cpp), and takes up from
+    // there, not from where it was called: the attack it met then may have been any, and its guidance starts from it.
     bool waits = false;
     if (s.autoMode != OC_AUTO_OFF && s.autoMode != OC_AUTO_SHOW && s.tv.flying) {
         throttle = 1;
         waits = tvBack(s, L, &throttle);
-        if (!waits) { throttle = 0; s.nozzleCmd = 0; if (s.autoMode == OC_AUTO_CREW) crewTakesUp(s, L); }
+        if (!waits) {
+            throttle = 0;
+            s.nozzleCmd = 0;
+            if (s.autoMode == OC_AUTO_CREW) crewTakesUp(s, L);
+            else if (s.autoMode == OC_AUTO_RETURN) returnEngage(s);
+            fdHanded(s, s.autoMode);
+        }
     }
     if (waits) {}
     else if (s.autoMode == OC_AUTO_CREW) crew(s, L, &throttle);

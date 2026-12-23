@@ -92,6 +92,7 @@ export const HELP_TOUCH_PAGES = [
     ['BRAKES', 'brakes on / off'],
     ['HOLD', 'what the craft holds to by itself, in turn: attitude, prograde, retrograde, the Ring, the hub\'s port, the deck (hover)'],
     ['TV', 'thrust vectoring, on / off: the stick turns the craft on its own thrust'],
+    ['YAW', 'with TV: slide it to swing the nose flat, or to turn on the spot'],
   ] },
   { name: 'The crew does it for you', rows: [
     ['APPROACH', 'in orbit: to 300 m off the hub'],
@@ -142,6 +143,7 @@ export class Input {
     this.commands = [];
     this.hands = { pitch: 0, roll: 0, yaw: 0, throttle: 0, tx: 0, ty: 0, tz: 0, gear: true, brake: 1 };
     this.touch = { pitch: 0, roll: 0, active: false };
+    this.touchYaw = 0;   // the yaw strip's (tv-yaw.js), -1 to 1
     this.look = { az: 0, el: 0.2, dist: 70, dragging: false };
     this.pads = new Pads(load(() => window.localStorage));
     this.padsRefused = false;   // the page's host may forbid it to read them
@@ -231,6 +233,7 @@ export class Input {
     // tab whatever a page asks, and Shift alone with no Ctrl to pair it would be half a throttle (2026-11-21).
     let throttleRate = (on('=', '+') ? 0.6 : 0) - (on('-') ? 0.6 : 0);
     if (this.touch.active) { pitch += this.touch.pitch; roll += this.touch.roll; }
+    yaw += this.touchYaw;
     let list = [];
     try { list = navigator.getGamepads ? navigator.getGamepads() : []; this.padsRefused = false; } catch { this.padsRefused = true; }   // a frame may refuse gamepads
     const c = this.hands;

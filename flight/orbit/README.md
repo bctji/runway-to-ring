@@ -1789,15 +1789,15 @@ wheels are ten metres up), and S at 95 m/s. Then:
 
 - **Pull.** Hold S. The nose goes up past the vertical while the craft slides on, belly to the wind, and the speed falls
   away; W puts it back. Hold S through it all and it is a somersault every six and a half seconds.
-- **Look back.** Under about 130 m/s hold E or Q: the nose goes right round the horizon, the wings level, while the craft
+- **Look back.** Under about 150 m/s hold E or Q: the nose goes right round the horizon, the wings level, while the craft
   carries on. Let go when it looks where you came from and the drive takes you back there.
 - **Stand.** Nose up, and the throttle to the green mark (STAND, on the instrument): the craft comes to a stand on its
-  thrust and keeps its height. Q and E turn it on the spot; W and S lean the nose down to 28° over the horizon while it
-  goes on standing. Throttle up to leave.
+  thrust and keeps its height for as long as there is propellant. Q and E turn it on the spot; W and S lean the nose, as
+  low as 30° over the horizon. Throttle up to leave, or hold W on past that.
 - **Or watch first.** F4, or SHOW, has a crew fly all of it over the field; a hand on any flying key takes the craft from
   them in the middle of whatever it is doing.
 - **Go home.** `` ` `` again at any moment, whatever the craft is doing: it brings itself back to level flight and hands
-  it over.
+  it over. Or R: the crew that flies home waits for that, and lands it.
 
 **Past the stall** (`liftDrag`, `airForce`, `airMoment`, `surfaceGrip` in `core/orbit_core.cpp`). The air does not know
 the mode is there, so this holds in every flight. A slender wing's lift past ten degrees or so is its vortices', and they
@@ -1823,25 +1823,33 @@ Decided openly:
   guidance and its tests were built on the air they have.
 
 **The drive on its gimbals** (`core/tv.cpp`). In the normal law the gimbal is a torque of 0.35 rad/s². In this mode it is
-what it is: two bells 16.3 m behind the centre of mass and 1.35 m to each side, each turning 20° any way at 80°/s, as
-hardware that has flown does, and pushing where they point. At full thrust that is 1.57 rad/s² in pitch, 1.41 in yaw and,
+what it is: two bells 16.3 m behind the centre of mass and 1.35 m to each side, each turning 20° off its axis, whichever
+way, at 80°/s, as hardware that has flown does, and pushing where they point. At full thrust that is 1.57 rad/s² in pitch, 1.41 in yaw and,
 the bells set apart, 0.82 in roll; and to lift the nose they push the tail down, so the craft sinks a little before it
-climbs. The bells, the surfaces and the small thrusters share each moment by what each can give. The deck's swivel, up to
+climbs. The bells, the surfaces and the small thrusters share each moment by what each can give, and a quarter of the bells'
+travel is kept for the roll. The deck's swivel, up to
 60°, carries what the wings cannot while the craft is slow and sinking.
 
 **The law.** 60 °/s in pitch and yaw, 180 in roll, and no faster than the craft can stop within 15° (30 in roll). A key is
 all or nothing, so it comes on over a tenth of a second, and a tap turns the nose 3°, to where it was asked for exactly;
-let go at full rate, the nose stops 16 to 20° on. Hands off, the craft keeps the attitude it was left in. Two limits are
-left. The wing bears 9 g: from 250 m/s the stick held back pulls over 7 for four seconds, 8.9 at most, and as the speed goes the nose runs
-on past the stall by itself. And the sideslip stops where the roll can still be held against the fins, which under some
-130 m/s, at full thrust, is nowhere. Slow and the right way up, the yaw turns the craft about the vertical and not its own
-axis, or a nose held high would come round below the horizon.
+let go at full rate, the nose stops 16 to 20° on. Hands off, the craft keeps the attitude it was left in. By itself, slow and
+the right way up, the yaw turns the craft about the vertical and not its own axis, or a nose held high would come round below
+the horizon.
+
+Three things hold the stick back, and only ever take away. The wing bears 9 g: from 250 m/s the stick held back pulls over 7
+for four seconds and more, 8.4 at most, and as the speed goes the nose runs on past the stall by itself. The sideslip stops
+where the roll can still be held against the fins, which under some 120 m/s, at full thrust, is nowhere. And two fast rates at
+once make a third of themselves, the craft being long and narrow, so at a low throttle, with little to answer that with, both
+are slower.
 
 **Letting go.** Under 0.2 of the throttle, on the ground, with no propellant, to the deck's hold or to a crew, the mode lets
-go by itself and says why; it takes up again from 0.25. If the craft is past the stall then, or too slow for its wings, it
-first brings it back, whoever is to have it next: with the drive lit, level at full thrust, the swivel carrying the weight
-while the speed builds; without, the nose to the wind, and out of the dive when the wings bite. A crew called in the middle
-of a somersault waits for that.
+go by itself and says why; it takes up again from 0.25. If the craft is past the stall then, too slow for its
+wings, or climbing more steeply than the throttle can keep up, it first brings it back, whoever is to have it next: with the
+drive lit, level at full thrust, the swivel carrying the weight while the speed builds; without, the nose to the wind, and out
+of the dive when the wings bite. Where the air is too thin to carry it at any speed it will soon have, over some 25 km, it
+comes down first. What it hands over is a pitch that the throttle can hold: the normal law keeps the one it is given, and at an
+idle the craft cannot glide with its nose higher than 2° under the horizon. A crew called in the middle of a somersault waits
+for all of that, and takes the craft up from there.
 
 **In space** there is nothing but the drive and the small thrusters. With the drive lit the mode turns the craft on its
 bells, 90° in 2.4 s where the thrusters take 6.7, and hands off keeps the nose where the hold points it.
@@ -1852,7 +1860,8 @@ from above when it slips), over the arc where its wing flies (green), where the 
 does not fly (red); its bells and its plume; the attack and the load; the speed, with its last twelve seconds; and on the
 throttle's scale the band where the craft stands. Standing, the dial is the horizon's. An arrow at the screen's edge points
 the way the craft goes when that is off it, as from the cockpit past the stall it nearly always is. Falling with seven
-seconds to the ground or fewer, it counts them, in red.
+seconds to the ground or fewer, it counts them, in red. A phone's stick is pitch and bank and nothing else, so on a touch
+screen the mode brings a strip to yaw with (`tv-yaw.js`).
 
 **The display** (`core/show.cpp`, `orbit_show.h`; `web/src/tv-show.js`, `tv-figures.js`). F4, or SHOW: a crew flies nine
 figures over 17C, one after another, and the crew that flies home lands the craft on it. Straight up off the runway; to a
@@ -1869,36 +1878,43 @@ too dry, it is refused and says why; asked again it starts from the runway.
 **The coach** (`web/src/tv-coach.js`). When a person has flown something past the stall and is flying again, the page says what
 it was, by what the thing is and with what it cost: "A 97° cobra, held for 2.4 s: 125 to 72 m/s". It knows nine things (the
 cobra, somersaults, right round, back the way you came, the tail slide, the flat spin, rolls, a stand, and merely past the
-stall) from the readouts alone, and says nothing of ordinary flight.
+stall) from the readouts alone, and says nothing of ordinary flight, of the way back, or in space.
 
-From the tests (`test/test_tv.cpp`, 22; `web/test/tv.test.mjs`, 8), the figures flown by a script that looks where the nose
+From the tests (`test/test_tv.cpp`, 26; `web/test/tv.test.mjs`, 11), the figures flown by a script that looks where the nose
 points and holds a key or does not, 45 t, 1 to 4 km up:
 
 | | thrust vectoring | the normal law, the same stick |
 |---|---|---|
 | from 100 m/s, the nose pulled up | past 85° of attack in 1.9 s, 97 at most, over 85 for 2.1 s; the speed to 57 m/s and back; no height lost | 21° at most |
 | the nose turned back the way it came | 3.0 s, 284 m | its best of 60 ways: 10.6 s, 774 m |
-| the path turned back | inside 464 m | its best of 60 ways: 770 m |
-| the yaw held at 100 m/s | right round in 7.5 s, the wings and the nose within 8° of level, 63 m lower | 15° round in 9 s |
+| the path turned back | inside 463 m | its best of 60 ways: 770 m |
+| the yaw held at 100 m/s | right round in 7.7 s, the wings within 2° of level and the nose within 8, 68 m lower | 15° round in 9 s |
 | ten seconds on the thrust, hands off | the height within a centimetre, 0.6 m astray, the nose over 88° up | a kilometre of height |
-| a flat spin | in, two turns at 88° of attack, and out: the turn stopped 0.7 s after the stick is let go and the throttle opened, flying again after 13.5 s, 180 m lower | never past the stall |
+| a flat spin | in, two turns at 88° of attack, and out: the turn stopped 0.7 s after the stick is let go and the throttle opened, flying again after 8.0 s, 142 m lower | never past the stall |
 
 | | |
 |---|---|
-| the way back, from 80 upsets (any attitude, tumbling, to 160 m/s any way, light and heavy; and light, fast and going steeply up) | all of them. With the drive lit it cost 834 m of height at most, under 319 for nine in ten, none for half; with the throttle shut 1,743, 1,449 and 681 |
+| the way back, from 80 upsets (any attitude, tumbling, to 160 m/s any way, light and heavy; and light, fast and going steeply up) | all of them, and hands off for a minute more all still flying. With the drive lit it cost 741 m of height at most, under 322 for nine in ten, none for half, in 18 s at most; with the throttle shut 1,788, 1,486 and 721, in 33 |
+| the way back from 12, 19, 32 and 55 km, the throttle open, part open and shut, 96 upsets | all of them, likewise; 49, 65, 86 and 117 s at most |
+| the wing's load: any keys held, 220 to 320 m/s; held back or forward, Mach 1.6 to 3.5; 200 flights of keys at random, 200 to 400 m/s | 9.4 g at most; 9.2; 9.4 |
+| two keys held, 768 flights, a quarter of the throttle and up, any mass, 1 to 15 km | the third axis past 12 °/s in 11 of them, 19 at most |
+| let go after 1 to 6 s, 1,152 flights of the same | the nose more than 25° on in 26; at full throttle 25 at most. At a quarter, heavy and flying backward, the air has it, by 76° at the worst |
+| 240 ways into the stand by hand, turned aside and banked | 135 stand, none on and off as it settles, and a minute on none moves at 0.03 m/s; the rest fly on |
+| left standing | ten minutes and 16 t of propellant, the height within a centimetre |
 | left climbing straight up at 110 m/s, the throttle on the mark | standing after 17 s and 916 m |
 | Space in the middle of a somersault | the crew has the craft 6 s later and reaches a 500 by 500 km orbit |
-| what the bells say against what the craft does, a minute of stick in orbit | the moment to 120 N m in 3.9 million, the push to 1 mm/s² |
-| the display (`test/test_show.cpp`, 6; `web/test/show.test.mjs`, 5) | nine figures in 243 s, never more than 2.6 km from the middle of the field nor, the take-off past, under 520 m; 8.5 g on the wing at most; then down on 17C at 0.7 m/s. Each held to its name: 101° of attack in the cobra, 357° over the tail, the wings within 2° of level right round, the tail slide from a stand at 172° of attack |
-| the display begun in the air, light to heavy and any way; through three winds; taken over | 9 of 9; 3 of 3; at 30 moments, the stick answering at once and the craft brought back from every one |
-| the coach (`web/test/coach.test.mjs`, 2) | six figures flown on the page's core and each named, once, at 50 frames a second and at 10 |
+| R in the middle of 16 figures, 3.5 to 9 km up | landed on 17C, all 16 |
+| what the bells say against what the craft does, a minute of stick in orbit | the moment to 90 N m in 3.9 million, the push to 1 mm/s²; neither bell over 20.0° off its axis nor faster than 80.0 °/s |
+| the display (`test/test_show.cpp`, 6; `web/test/show.test.mjs`, 5) | nine figures in 248 s, never more than 2.8 km from the middle of the field nor, the take-off past, under 360 m; 8.0 g on the wing at most; then down on 17C at 0.7 m/s. Each held to its name: 101° of attack in the cobra, 358° over the tail, the wings within 9° of level right round, the tail slide from a stand at 172° of attack |
+| the display begun in the air, light to heavy and any way; through six winds; taken over | 9 of 9, within 3.5 km; 6 of 6, within 5.3; at 30 moments, the stick answering at once and the craft brought back from every one |
+| the coach (`web/test/coach.test.mjs`, 3) | ten things flown on the page's core and each named, once, at 50 frames a second and at 10 |
 
 What it does not do is bring the path round sooner. The craft has to stop on its thrust and start again: 12.4 s to be going
 back at 50 m/s, against 9.9 for the normal law's best of 728 ways, which never slowed down.
 
 It is a sketch's idea of the thing: no real craft's aerodynamics are in it, and it is kinder than a real one. Its vortices
 burst at once and the same on both sides; a real wing's lag the nose, and a real nose at 50° pulls to one side by itself
-(`INVARIANTS.md`, GV1 to GV9).
+(`INVARIANTS.md`, GV1 to GV10).
 
 ### Rigour
 
