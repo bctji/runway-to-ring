@@ -351,6 +351,20 @@ data file is taken, and no sound or picture is anyone's: the waves are made from
 | the index of refraction of air, 1 + 2.77 × 10⁻⁴ at sea level's density; Snell's law; G. S. Settles, *Schlieren and Shadowgraph Techniques* (2001), for how such pictures look | textbook facts | how much a shock bends the light behind it, and the dark and the bright side of its line |
 | R. Bristow-Johnson, *Cookbook formulae for audio EQ biquad filter coefficients*; G. Marsaglia, "Xorshift RNGs", *Journal of Statistical Software* 8(14), 2003 | published formulae | the two filters and the noise the boom's waves are made with |
 | this project | — | the buffet's shape and strength; the water in the air (7.5 g/kg at the ground, falling by e in 2.2 km), the speed over the wings and the drops' size; the hull's low modes and what they do to an eye; how much stronger than life the light is bent (400 times) and the rims' light and shade; the crackle, the low blow, the echoes and every level; the camera's part, the words, the spectator's places and lens; how a boom's loudness follows its pressure |
+#### The open Ring's air
+
+`flight/orbit/core/ring_air.cpp`, `orbit_ring_air.h`, `ring_air_state.h` and `test/test_ring_air.cpp` are ours, MIT, as is
+the design (`flight/orbit/handoff/RING_AIR_SPEC.md`). What is taken below is taken as facts and relations; no code is
+copied.
+
+| source | licence | what is taken |
+|---|---|---|
+| a gas at rest in a turning frame, hydrostatic balance and the ideal gas | textbook | the plateau's fall of pressure with height, and that still air there moves at ω × r among the stars |
+| U.S. Standard Atmosphere, 1976 (above) | public domain, a work of the US government | the floor's density, pressure and temperature, and the gas constant |
+| R. E. Kuhn and J. Eshleman, *Ground Effects on V/STOL and STOL Aircraft: A Survey*, NASA TM-86825 (1985) | public domain, a work of the US government | why a hovering jet's suck-down goes as the inverse square of the height |
+| R. E. Kuhn, D. C. Bellavia, D. A. Wardwell and V. R. Corsiglia, *On the Anomalies in Single-Jet Hover Suckdown Data*, NASA TM-102261 (1991), which gives L. A. Wyatt's correlation (Ministry of Aviation, CP 749, 1962) | public domain, a work of the US government; the correlation is a fact | the measured suck-down of a flat plate with a jet at its middle, to say how gentle the sketch's chosen one is; none of its numbers is in the core |
+| P. Hrycak, D. T. Lee, J. W. Gauntner and J. N. B. Livingood, *Experimental Flow Characteristics of a Single Turbulent Jet Impinging on a Flat Plate*, NASA TN D-5690 (1970) | public domain, a work of the US government | the length of a turbulent jet's core, 6.0 to 6.7 of its diameters, and the fall of its wash along a plate it strikes, 1.4 (D/r)^1.12 of its speed at the nozzle |
+| this project | — | the skin and its field, every size of the layer, the suck-down's constants and its cap, the jet's effective diameter, how it fans out in vacuum, the wash that lifts dust, and the yokes |
 
 #### The flight home
 

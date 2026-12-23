@@ -62,6 +62,17 @@ enum {
     OC_RA_AIRSPEED,        /* m/s, the craft's speed through the Ring's air (its speed in the turning frame, less any wind there) */
     OC_RA_QBAR,            /* Pa, that speed's dynamic pressure */
     OC_RA_SUCK,            /* N, the jets' suck-down: toward the floor (RING_AIR_SPEC.md, 3.3) */
+    /* where the drive's jet strikes the floor, and how hard: for the dust, the glow on the plating and the sound.
+       Nothing here pushes on anything. All nought unless OC_RA_JET_ON */
+    OC_RA_JET_ON,          /* 1 while it does: the drive lit and turned toward the floor, the band's floor in its way within 300 m */
+    OC_RA_JET_S,           /* m along the floor from the deck's centre to the middle of the strike, + spinward, as OC_DECK_SECTOR_S */
+    OC_RA_JET_C,           /* m across, along the Ring's axis, as OC_DECK_C */
+    OC_RA_JET_RANGE,       /* m, the nozzle to there */
+    OC_RA_JET_SLANT_DEG,   /* how far the jet leans from square to the floor: 0 straight down */
+    OC_RA_JET_RADIUS,      /* m from the middle to where it presses half as hard: wide while it comes through vacuum, tight in air */
+    OC_RA_JET_PRESSURE,    /* Pa on the floor at its middle, over the air's own */
+    OC_RA_JET_WASH,        /* m/s, how fast it comes at the floor, and sweeps out along it at its fastest */
+    OC_RA_JET_DUST,        /* m from the middle to where that wash falls under 10 m/s: the dust it lifts */
     OC_RA_COUNT
 };
 const double* oc_ring_air_out(void);

@@ -3,7 +3,8 @@
 // walk all have the one air and none of them its formula. MIT.
 
 // orbit_ring_air.h's, held equal to it by a test
-export const RING_AIR_OUT = ['open', 'height', 'inside', 'sigma', 'pressure', 'nozzleSigma', 'nozzlePressure', 'nozzleHeight', 'airspeed', 'qbar', 'suck'];
+export const RING_AIR_OUT = ['open', 'height', 'inside', 'sigma', 'pressure', 'nozzleSigma', 'nozzlePressure', 'nozzleHeight', 'airspeed', 'qbar', 'suck',
+  'jetOn', 'jetS', 'jetC', 'jetRange', 'jetSlant', 'jetRadius', 'jetPressure', 'jetWash', 'jetDust'];
 export const AIR = { rho: 0, pressure: 1, temp: 2, sound: 3, sigma: 4 };
 export const WORLD = { roofed: 0, open: 1 };
 export const AIR_TOP_M = 50, AIR_PLATEAU_M = 30, WORLD_CLEAR_M = 8000;
