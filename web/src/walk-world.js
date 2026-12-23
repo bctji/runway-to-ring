@@ -12,6 +12,7 @@ import { BOX, WALK, WHERE } from './walk-core.js';
 import { DECK, DECK_A, DECK_DOOR, DECK_HALF, DECK_WALL } from './ring-plan.js';
 import { openSkyWindow, walkLights } from './ground-light.js';
 import { NEAR_TIERS, NearWorld } from './ground-near.js';
+import { LowLand } from './ground-low.js';
 import { OpenSolids } from './ground-solid.js';
 import { BULKHEADS, DECK_LEN, DECK_MID, HALF, RF, RIM_R, ROOF_R, SEALED, SECTOR, STREET, WALK_TIERS, fromDeck, outward, spinward } from './walk-math.js';
 
@@ -908,6 +909,7 @@ export class WalkWorld {
     this.tier = null;
     this.earthAt = new THREE.Vector3();
     this.camera = null;                     // the walker's (walk-view.js)
+    this.low = null;                        // at the low tier, a plainer ground than the flight's
     this.near = null;                       // what is drawn within a couple of hundred metres (ground-near.js)
     this.exposure = undefined;              // how bright the picture is, once the near world says; else the page's own
     this.dt = 0;
@@ -915,7 +917,7 @@ export class WalkWorld {
     this.scene = new THREE.Scene();
     this.lights = walkLights(this.scene);
     // the last slice of a frame is the near one: what the near world has borrowed for the frame goes back then
-    this.scene.onAfterRender = (renderer, scene, camera) => { if (this.near && camera === this.camera && camera.near < 1) this.near.giveBack(); };
+    this.scene.onAfterRender = (renderer, scene, camera) => { if (camera !== this.camera || camera.near >= 1) return; if (this.near) this.near.giveBack(); if (this.low) this.low.giveBack(); };
     this.band = new THREE.Group();          // the rim floor and all that stands in the band
     this.sectors = [];
     if (!this.open) {
@@ -988,12 +990,15 @@ export class WalkWorld {
     if (ring.open) ring.open.camera = this.camera;   // it learns its camera from what it draws near the eye, and there is nothing yet
     if (this.near && this.near.far !== ring.open) { this.near.dispose(); this.near = null; }   // built again since, for another tier
     const q = NEAR_TIERS[this.tier];
+    if (this.low && (this.tier !== 'low' || this.low.open !== ring.open)) { this.low.dispose(); this.low = null; }
+    if (!this.low && this.tier === 'low' && ring.open) this.low = new LowLand(ring.open);
     if (!this.near && q && ring.open && this.ctx.pipeline && this.ctx.pipeline.canFloat) this.near = new NearWorld(this.scene, this.ctx, q, ring.open);
   }
 
   // What a frame needs before its own passes, the camera being where it will be drawn from: what stands near built and
   // sorted, and the Sun's own views of it for the shadows.
   before(renderer, camera) {
+    if (this.low) this.low.take();
     if (!this.near || !this.sky) return;
     const e = camera.matrixWorld.elements, eye = [e[12], e[13], e[14]], ahead = [-e[8], -e[9], -e[10]], t = Math.tan((camera.fov * Math.PI) / 360);
     const s = Math.atan2(eye[0], eye[2]) * RF, cos = Math.cos(Math.min(1.5, Math.atan(t * Math.hypot(1, camera.aspect)) + 0.08));
@@ -1006,6 +1011,8 @@ export class WalkWorld {
   get far() { return this.open && this.ctx.ring ? this.ctx.ring.open : null; }            // the land seen from the air, and its light
 
   dispose() {   // for good: the other world is to be walked in, and this one with it
+    if (this.low) this.low.dispose();
+    this.low = null;
     if (this.near) this.near.dispose();
     this.near = null;
     this.scene.traverse((o) => { if (o.geometry && !(this.ctx.ring && within(o, this.ctx.ring.group))) o.geometry.dispose(); });

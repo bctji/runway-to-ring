@@ -72,17 +72,17 @@ const FRAGMENT = /* glsl */ `
     vec2 s = ripple(q, uWind.w, foot);
     // a slow swell's worth of unevenness, so that a long reflection wavers
     vec3 n = normalize(up - spin * s.x - vec3(0.0, s.y, 0.0));
-    float cs = max(dot(v, n), 0.0), fres = 0.02 + 0.98 * pow(1.0 - cs, 5.0), sunUp = dot(up, uSun);
+    float cs = max(dot(v, n), 0.0), fres = 0.035 + 0.965 * pow(max(1.0 - cs, 0.0), 4.2), sunUp = dot(up, uSun);
     float sun = vReach > 0.001 ? vReach * nearSun(vPos, up) : 0.0;
 
     // through the surface: how far to the bed along the way one looks, and what comes back up
-    float deep = max(0.05, quay > 0.5 ? 2.2 : 0.25 + max(wet, 0.0) * 0.12) + (quay > 0.5 ? 0.0 : smoothstep(0.0, -1.4, wet) * -0.24);
+    float deep = max(0.05, quay > 0.5 ? 2.2 : 0.25 + max(wet, 0.0) * 0.12) + (quay > 0.5 ? 0.0 : (1.0 - smoothstep(-1.4, 0.0, wet)) * -0.24);
     vec3 dir = refract(-v, n, 0.75);
     float path = max(deep, 0.0) / max(-dot(dir, up), 0.25);
     vec2 at = q + vec2(dot(dir, spin), dir.y) * path;
     vec3 bed = mix(vec3(0.16, 0.135, 0.09), vec3(0.09, 0.115, 0.05), smoothstep(0.35, 0.7, vnoise(at * 0.8))) * (0.6 + 0.8 * vnoise(at * 5.0));
     float wave = 0.0;                                         // the Sun's net on the bed
-    if (path < 3.0 && sun > 0.0) { vec2 u = at * 2.2; wave = pow(1.0 - abs(vnoise(u + uWind.w * 0.5) - vnoise(u * 1.3 - uWind.w * 0.4 + 9.0)) * 2.2, 6.0); }
+    if (path < 3.0 && sun > 0.0) { vec2 u = at * 2.2; wave = pow(max(1.0 - abs(vnoise(u + uWind.w * 0.5) - vnoise(u * 1.3 - uWind.w * 0.4 + 9.0)) * 2.2, 0.0), 6.0); }
     vec3 fill = nearFill(vPos, up, 1.0), down = uSunLight * max(sunUp, 0.0) * sun;
     vec3 let_ = exp(-vec3(0.75, 0.3, 0.38) * path);
     vec3 body = vec3(0.022, 0.1, 0.078) * (down + fill) * (vec3(1.0) - let_) + bed * let_ * let_ * (down * (0.7 + 1.1 * wave) + fill);
