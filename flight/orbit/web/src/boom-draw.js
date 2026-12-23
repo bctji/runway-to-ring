@@ -9,7 +9,7 @@
 // where it is seen edge on, and nothing at all where it is faced square.
 
 import * as THREE from 'three';
-import { FIN } from './craft-shape.js';
+import { FIN, finLeading, finTrailing } from './craft-shape.js';
 import { MAGNIFIED, draw, frontGrid, strikes } from './boom-math.js';
 import { RE, length, sub, three } from './frames.js';
 
@@ -247,9 +247,11 @@ export class Ripple {
 // taken as an oval of its own width and depth at each station, its fins as the flat plates they are.
 export class Vapour {
   constructor(steps = 14) {
-    const o = FIN.outline, fin = (side) => {   // the plate's plane and its own axes
+    // a fin's edges as straight lines from its foot to its tip: the leading one without the curve it leaves the back by
+    const lead = [finLeading(0.42) + (finLeading(0.42) - finLeading(1)) * (0.42 / 0.58), finLeading(1)], trail = [finTrailing(0), finTrailing(1)];
+    const fin = (side) => {   // the plate's plane and its own axes
       const c = Math.cos(FIN.cant), s = Math.sin(FIN.cant) * side;
-      return { n: new THREE.Vector3(0, -s, c), up: new THREE.Vector3(0, c, s), root: new THREE.Vector3(0, 1.45, FIN.z * side) };
+      return { n: new THREE.Vector3(0, -s, c), up: new THREE.Vector3(0, c, s), root: new THREE.Vector3(0, FIN.foot[0], FIN.foot[1] * side) };
     };
     const L = fin(-1), R = fin(1);
     this.uniforms = {
@@ -287,8 +289,8 @@ export class Vapour {
           if (abs(k) < 1e-4) return 1e6;
           float t = dot(root - o, n) / k;
           vec3 q = o + d * t - root;
-          float y = dot(q, up), f = y / ${o[1][1].toFixed(2)};
-          float le = mix(${o[0][0].toFixed(2)}, ${o[1][0].toFixed(2)}, f), te = mix(${o[3][0].toFixed(2)}, ${o[2][0].toFixed(2)}, f), x = o.x + d.x * t;
+          float y = dot(q, up), f = y / ${FIN.height.toFixed(2)};
+          float le = mix(${lead[0].toFixed(2)}, ${lead[1].toFixed(2)}, f), te = mix(${trail[0].toFixed(2)}, ${trail[1].toFixed(2)}, f), x = o.x + d.x * t;
           return t > 0.0 && f > -0.2 && f < 1.0 && x < le && x > te ? t : 1e6;
         }
         void main() {
