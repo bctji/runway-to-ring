@@ -65,6 +65,7 @@ const double GATE_BOX = 4.0, GATE_DRIFT = 1.5;   // m off the gate and m/s acros
 const double V_SETTLE = 0.5;         // m/s across the deck, at most, while the descent holds its height to settle over the pad
 const double CONE_CLEAR = 40;        // m the cone's edge passes over a bulkhead's top and a rim wall's
 const double HALF_SPAN = 9;          // m: the craft's wingtip from its centre line
+const double ROLL_IN = 20;           // m/s along the open floor from which a touchdown is a roll in on the wings, nose up, and its tilt the bank's
 const double YOKE_ROOM = 60;         // m: a take-off's spot stays this far outside where its cone clears a yoke (the open world's)
 const double SPOKE_NEAR = 1500;      // m: a take-off's spot with a spoke this near antispinward of it leaves the spokes' plane at once
 const double T_SIDE = 15;            // s: a landing leaves its side of the Ring's plane in its last T_SIDE, a climb out after its first
@@ -658,6 +659,13 @@ int deckBand(V3 p, double r) {
 // spot is the state's (deckAfterStep), fixed through the step. A rolling friction alone would let any small
 // push roll a braked craft a little: the Earth's tide on the Ring, a hundredth of a metre a second squared
 // at its rim, would rock it by a centimetre.
+// The way a wheel rolls over the floor, whose upward normal is up, for a craft whose nose points along xb: the nose's,
+// and on the open Ring's floor, where a person may roll the craft as on a runway, the nose wheel's turned with the pedals.
+static V3 rollsAlong(const State& s, int leg, V3 xb, V3 up) {
+    const V3 fwd = unit(xb - up * dot(xb, up));
+    return leg == 0 && s.steer != 0 && ringOpen(s) && s.autoMode == OC_AUTO_OFF ? rotateAbout(fwd, up, -s.steer) : fwd;
+}
+
 GearLoad deckGearLoad(const State& s, double t, V3 r, V3 v, Q q, V3 w) {
     GearLoad gl{{0, 0, 0}, {0, 0, 0}, 0};
     if (!s.gear || !s.deck.near || !ring.valid) return gl;
@@ -674,7 +682,7 @@ GearLoad deckGearLoad(const State& s, double t, V3 r, V3 v, Q q, V3 w) {
         const double nrm = GEAR_K[i] * depth - GEAR_C[i] * dot(vp, up);
         if (nrm <= 0) continue;
         gl.contact = 1;
-        const V3 fwd = unit(xb - up * dot(xb, up)), left = cross(up, fwd);
+        const V3 fwd = rollsAlong(s, i, xb, up), left = cross(up, fwd);
         const double vf = dot(vp, fwd), vl = dot(vp, left);
         const bool braked = i != 0 && s.brake >= 0.5;
         double roll = (0.02 + 0.5 * s.brake * (i == 0 ? 0 : 1)) * nrm * std::tanh(vf / 0.5);
@@ -697,6 +705,15 @@ namespace {
 
 // After a step: each tyre on the deck that has come to rest against it sticks where it is; one held past what
 // friction holds slips, its spot dragged after it; one moving again, or off the deck, lets go.
+// How fast the craft moves over the floor in a way its wheels do not roll. In the roofed world, where it comes straight
+// down or not at all, any way; in the open one, where it may come in on its wings and roll, the way across its nose.
+double driftAcross(const State& s, const Frame& f, const Over& o) {
+    if (!ringOpen(s)) return std::hypot(o.us, o.u.y);
+    const V3 nose = toRing(f, rot(s.q, {1, 0, 0})), flat = nose - o.out * dot(nose, o.out);
+    const double n = norm(flat);
+    return n > 1e-6 ? std::fabs(dot(o.u, cross(o.out, flat * (1 / n)))) : std::hypot(o.us, o.u.y);
+}
+
 void tyres(State& s, const Frame& f) {
     DeckState& k = s.deck;
     const V3 spin = f.y * W, xb = rot(s.q, {1, 0, 0});
@@ -716,7 +733,7 @@ void tyres(State& s, const Frame& f) {
         }
         if (norm(vt) > 0.3) { k.stuck[i] = 0; continue; }
         const double nrm = std::fmax(0.0, GEAR_K[i] * (rho - R) - GEAR_C[i] * dot(vp, up));
-        const V3 fwd = unit(xb - up * dot(xb, up)), left = cross(up, fwd);
+        const V3 fwd = rollsAlong(s, i, xb, up), left = cross(up, fwd);
         const V3 e = fromRing(f, spot - k.anchor[i]);
         const bool braked = i != 0 && s.brake >= 0.5;
         const V3 et = left * dot(e, left) + (braked ? fwd * dot(e, fwd) : V3{0, 0, 0});
@@ -1179,7 +1196,7 @@ void deckAfterStep(State& s) {
     k.sinkRate = validWas ? (-o.hd - sinkWas) / OC_DT : 0;
     k.sinkLast = -o.hd;
     k.legLast = low;
-    k.driftLast = std::hypot(o.us, o.u.y);
+    k.driftLast = driftAcross(s, f, o);
     k.lastValid = 1;
     const V3 spin = f.y * W;
     // the hard points: each along its path over the step, in pieces of half a metre
@@ -1219,10 +1236,11 @@ void deckAfterStep(State& s) {
         // as a fall at a steady pull is; never less than the end shows. The drift no less than the step before's.
         // (Found by the audit of 599e051: judged at the step's end, a 3.13 m/s touch read 2.90, firm, and a softer
         // 3.04 a crash, by where in its step the touch fell.)
-        double sink = -o.hd, drift = std::hypot(o.us, o.u.y);
+        double sink = -o.hd, drift = driftAcross(s, f, o);
         if (validWas && legWas > 0 && legWas < 3.0) sink = std::fmax(sink, std::sqrt(std::fmax(0.0, sinkWas * sinkWas + 2 * rateWas * legWas)));
         if (validWas) drift = std::fmax(drift, driftWas);
-        const double tilt = std::acos(clampd(dot(fromRing(f, o.out), rot(s.q, {0, 0, 1})), -1, 1));
+        double tilt = std::acos(clampd(dot(fromRing(f, o.out), rot(s.q, {0, 0, 1})), -1, 1));
+        if (ringOpen(s) && std::hypot(o.us, o.u.y) > ROLL_IN) tilt = std::fabs(std::asin(clampd(dot(fromRing(f, o.out), rot(s.q, {0, 1, 0})), -1, 1)));   // rolling in on its wings, nose up: the bank's
         int pad = 0;
         double offPad = 1e30;
         for (int i = 0; i < OC_DECK_PADS; ++i) {

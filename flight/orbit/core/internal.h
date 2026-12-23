@@ -186,6 +186,7 @@ struct Local {
     int inRing;      // 1 in the open Ring's air (ring_air.cpp): then the air data above, vAirBody to beta and air, are that air's
     V3 airTurn;      // rad/s, body axes: how the air itself turns among the stars, with the Ring; nought over the Earth
     double pull;     // m/s2: what a bank turns the craft against in the hand-flying law: g0, or over the Ring's floor what holds it down there
+    int wheels;      // 1 on its wheels on the open Ring's floor, in its air: there the hand-flying law flies as on the runway
 };
 Local localOf(const State& s);
 
