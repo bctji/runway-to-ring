@@ -126,7 +126,7 @@ export function autolandStatus(s, al, d, touch = false) {
   switch (phase) {
     case AL_PH.transfer: return { line: `AUTOLAND · ${fmtDistance(s.portRange)} to the hold point`, hint: `${take} · ${touch ? 'TIME +' : '.'}: faster` };
     case AL_PH.depart: return { line: `AUTOLAND · OUT INTO THE WHEEL · ${pad}`, hint: take };
-    case AL_PH.capture: return { line: `AUTOLAND · CAPTURE · ${pad} · the floor by at ${Math.abs(d.along).toFixed(0)} m/s`, hint: take };
+    case AL_PH.capture: return { line: `AUTOLAND · CAPTURE · ${pad} · the floor passing at ${Math.abs(d.along).toFixed(0)} m/s`, hint: take };
     case AL_PH.final: return { line: `AUTOLAND · FINAL · ${pad} ${fmtDistance(al.toGo)}${left}`, hint: take };
     case AL_PH.convert: return { line: `AUTOLAND · CONVERT · ${pad} ${fmtDistance(al.toGo)}${left}`, hint: take };
     case AL_PH.hover: return { line: `AUTOLAND · HOVER over ${pad} · ${al.height.toFixed(1)} m`, hint: take };
