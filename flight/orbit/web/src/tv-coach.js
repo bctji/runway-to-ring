@@ -7,6 +7,7 @@ import { bodyAxes, cross, dot, length, scale, sub, unit } from './frames.js';
 
 const STALL = 45, FLYING = 27;    // degrees of attack: a figure has begun; and it may be over
 const ENOUGH = 0.5;               // s of flying again, to be sure
+const AIR = 30e3;                 // m: over this there is too little of it to be a figure in
 const ROUND = 325;                // degrees that count as once round on the spot or in a roll: a frame's readouts are samples, and a hand lets go early
 const THROUGH = 300;              // and past the stall, with the nose seen to pass right behind
 const STILL = 12;                 // degrees a second of pitch and yaw: slower than this the craft is not turning
@@ -23,17 +24,21 @@ export class Coach {
   // s, t: the readouts of the flight and of the mode. What to say, or ''.
   feed(s, t) {
     const now = this.see(s), was = this.was;
-    this.was = now;
-    if (!(t.flying > 0.5) || t.back > 0.5 || s.crashed > 0 || !was || now.t < was.t || now.t - was.t > 1) {   // not the pilot's, or a gap: nothing is known of it
-      if (!(t.flying > 0.5) || t.back > 0.5 || s.crashed > 0) { this.reset(); }
+    // not the pilot's doing, or out of the air, where a nose may point anywhere and no wing stalls; or a gap, with what was
+    // flown in it not seen: whatever had begun is forgotten
+    if (!(t.flying > 0.5) || t.back > 0.5 || s.crashed > 0 || s.alt > AIR || !was || now.t < was.t || now.t - was.t > 1) {
+      this.reset();
+      this.was = now;
       return '';
     }
+    this.was = now;
     const dt = now.t - was.t;
     if (dt <= 0) return '';
-    // what comes before a figure and belongs to it: the turning since the craft last flew straight
+    // what comes before a figure and belongs to it: the turning since the craft last flew straight. Until it has been seen to,
+    // nothing begins: a figure half over is not known by its other half
     if (!this.figure) {
-      if (!this.lead || (t.attack < FLYING && Math.hypot(t.pitchRate, t.yawRate) < STILL)) this.lead = { from: now, pitch: 0, round: 0 };
-      else { this.lead.pitch += t.pitchRate * dt; this.lead.round += Coach.round(was, now); }
+      if (t.attack < FLYING && Math.hypot(t.pitchRate, t.yawRate) < STILL) this.lead = { from: now, pitch: 0, round: 0 };
+      else if (this.lead) { this.lead.pitch += t.pitchRate * dt; this.lead.round += Coach.round(was, now); }
     }
     return this.standing(s, t, now, dt) || this.rolling(t, now, dt) || this.past(s, t, now, dt);
   }
@@ -59,7 +64,8 @@ export class Coach {
       this.stand.secs += dt;
       this.stand.round += Coach.round(this.stand.last, now);
       this.stand.last = now;
-      this.figure = this.lead = null;   // whatever brought it here ended in a stand
+      this.figure = null;   // whatever brought it here ended in a stand, and what comes next begins from it
+      this.lead = { from: now, pitch: 0, round: 0 };
       return '';
     }
     const k = this.stand;
@@ -89,7 +95,7 @@ export class Coach {
   past(s, t, now, dt) {
     let k = this.figure;
     if (!k) {
-      if (t.attack < STALL || s.tas < 12) return '';
+      if (t.attack < STALL || s.tas < 12 || !this.lead) return '';
       const { from, pitch, round } = this.lead;   // this frame's turning in it already
       k = this.figure = { from, pitch, round, most: 0, held: 0, bank: 0, slowest: 1e9, tail: 0, sink: 0, wide: 0, noseBack: 0, last: now };
       this.calm = 0;
