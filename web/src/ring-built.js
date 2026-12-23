@@ -3,7 +3,7 @@
 // round garden's dome, the turn clock's mast, the bridges, the jetties), one mesh for all of them. MIT.
 
 import * as THREE from 'three';
-import { RF, WATER_M, bridgeRise, civicTall, heightAt, land, waterAt, wrapS } from './ring-land.js';
+import { RF, ROUND, WATER_M, bridgeRise, civicTall, heightAt, land, wrapS } from './ring-land.js';
 import { roofOf } from './ring-land-paint.js';
 import { RING_LIGHT, RING_OUT } from './ring-light.js';
 
@@ -245,9 +245,38 @@ class Shapes {
   }
 }
 
-// fine: how finely round things are cut (OPEN_TIERS' `round`)
-export function oneOffs(light, fine, tier) {
-  const G = new Shapes(), L = land(), TAU = 2 * Math.PI;
+// fine: how finely round things are cut (OPEN_TIERS' `round`). They are made in SECTORS parts round the band, a mesh
+// each, and only those near the eye are drawn (refresh).
+const SECTORS = 24;
+export class OneOffs {
+  constructor(light, q, tier) {
+    this.far = q.houseFar;
+    this.group = new THREE.Group();
+    this.material = new THREE.ShaderMaterial({ vertexShader: ONE_VERTEX, fragmentShader: ONE_FRAGMENT, defines: { TIER: tier }, side: THREE.DoubleSide, uniforms: { ...light } });
+    const step = ROUND / SECTORS, L = land(), mine = (k, s) => Math.floor(wrapS(s) / step) === k;
+    for (let k = 0; k < SECTORS; k++) {
+      const G = shapesOf({ civic: L.civic.filter((h) => mine(k, h.s)), bridges: L.bridges.filter((b) => mine(k, (b.s0 + b.s1) / 2)), piers: L.piers.filter((b) => mine(k, (b.s0 + b.s1) / 2)) }, q.round, tier);
+      if (!G.idx.length) continue;
+      const m = new THREE.Mesh(G.geometry(), this.material), a = ((k + 0.5) * step) / RF;
+      m.frustumCulled = false;
+      m.name = 'open.oneoffs';
+      m.userData.mid = [RF * Math.sin(a), RF * Math.cos(a)];
+      this.group.add(m);
+    }
+  }
+
+  refresh(eye) {
+    for (const m of this.group.children) { const [x, z] = m.userData.mid; m.visible = Math.hypot(eye.x - x, eye.y, eye.z - z) < this.far + 700; }
+  }
+
+  dispose() {
+    for (const m of this.group.children) m.geometry.dispose();
+    this.material.dispose();
+  }
+}
+
+function shapesOf(L, fine, tier) {
+  const G = new Shapes(), TAU = 2 * Math.PI;
   for (const h of L.civic) {
     const F = G.frame(h.s, h.c, h.a, Math.max(0, heightAt(h.s, h.c)));
     if (h.type === 'hall') {   // a round hall: a colonnade, a drum of windows over it, a low dome
@@ -277,6 +306,7 @@ export function oneOffs(light, fine, tier) {
     G.sheet(F, look, n, 1, (u, v) => { const x = from + u * len; return { p: [x, (v - 0.5) * 2 * w, crown(x) + 0.06], n: [2 * rise * 4 * x / (len * len), 0, 1], look: [x, v * w * 2] }; });
     for (const g of [-1, 1]) {
       G.sheet(F, look, n, 1, (u, v) => { const x = from + u * len, h0 = soffit(x); return { p: [x, g * w, h0 + v * (crown(x) + 1.05 - h0)], n: [0, g, 0], look: [x, v * 3] }; });
+      if (!tier) continue;
       G.sheet(F, look, n, 1, (u, v) => { const x = from + u * len; return { p: [x, g * (w - 0.35), crown(x) + v * 1.05], n: [0, -g, 0], look: [x, v] }; });
       G.sheet(F, look, n, 1, (u, v) => { const x = from + u * len; return { p: [x, g * (w - 0.35 * v), crown(x) + 1.05], n: [0, 0, 1], look: [x, v] }; });
     }
@@ -286,9 +316,5 @@ export function oneOffs(light, fine, tier) {
     G.box(F, 2, -len / 2, len / 2, -b.half, b.half, 0.15, 0.45);
     for (let x = -len / 2 + 2; x < len / 2; x += 6) for (const g of [-1, 1]) G.box(F, 2, x - 0.15, x + 0.15, g * b.half - 0.15, g * b.half + 0.15, -3, 1.1);
   }
-  const m = new THREE.Mesh(G.geometry(), new THREE.ShaderMaterial({ vertexShader: ONE_VERTEX, fragmentShader: ONE_FRAGMENT, defines: { TIER: tier }, side: THREE.DoubleSide, uniforms: { ...light } }));
-  m.frustumCulled = false;
-  m.name = 'open.oneoffs';
-  return m;
+  return G;
 }
-export { waterAt };

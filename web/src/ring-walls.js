@@ -36,7 +36,7 @@ const FRAGMENT = /* glsl */ `
   const float BAY = ${f(BAY)};
   const float LEAF = 0.62;     // how much of the arcades is grown over (chosen)
 
-  float edge(float d, float px) { return smoothstep(0.75 * px, -0.75 * px, d); }              // 1 inside, d metres to an edge
+  float edge(float d, float px) { return 1.0 - smoothstep(-0.75 * px, 0.75 * px, d); }        // 1 inside, d metres to an edge
   float cell(float x, float w) { return (fract(x / w) - 0.5) * w; }                            // metres from the middle of its bay
   float arch(vec2 q, float w, float spring) { return q.y < spring ? abs(q.x) - w : length(vec2(q.x, q.y - spring)) - w; }
   float lineAt(float x, float period, float w, float px) {                                     // a line's share of a pixel, faded to its mean
@@ -77,7 +77,7 @@ const FRAGMENT = /* glsl */ `
         float reach = edge(arch(l, 7.4, 11.5), p1 + 0.6);
         float grown = smoothstep(0.35, 0.75, vnoise(vec2(x * 0.21, h * 0.16)) + LEAF - 0.5 + 0.25 * smoothstep(0.0, 12.0, q.y));
         albedo = mix(albedo, mix(stone * 0.5, vec3(0.05, 0.095, 0.028), 0.75), in_);
-        leaf = max(in_ * 0.8, (1.0 - in_) * grown * smoothstep(9.0, 0.5, a) * step(4.0, q.y));
+        leaf = max(in_ * 0.8, (1.0 - in_) * grown * (1.0 - smoothstep(0.5, 9.0, a)) * step(4.0, q.y));
         shade = mix(1.0, reach, in_);
         emit += uGlow * night * in_ * 0.5 * exp(-abs(q.y - 3.0) * 0.16);
       } else if (h < ${f(AIR_TOP)}) {
@@ -101,18 +101,24 @@ const FRAGMENT = /* glsl */ `
         vec2 l = q + slide * 3.5;
         float reach = edge(max(abs(l.x) - w, max(1.5 - l.y, l.y - 60.0)), p1 + 0.5);
         float mull = lineAt(q.x, 2.0 * w / 4.0, 0.22, px), floor_ = lineAt(q.y - 1.5, 4.875, 0.5, py), bar = max(mull, floor_);
-        vec2 room = vec2(id * 4.0 + floor((q.x + w) / (2.0 * w / 4.0)), floor((q.y - 1.5) / 4.875) + g * 20.0);
-        float fine = 1.0 - smoothstep(1.2, 4.0, p1);
-        // each gallery bay is one tall hall, lit as a lantern is: evenly, a little more at each floor's ceiling, a room
-        // here and there brighter or dark; every sixth bay of the top one a winter garden, green behind its glass
-        float garden = step(1.5, g) * step(mod(id + 3.0, 6.0), 0.5);
-        float who = hash12(room + 11.0), hall = hash12(vec2(id, g * 7.0) + 5.0);
-        float on = 0.2 + 0.34 * hall + 0.1 * vnoise(vec2(x * 0.004, g * 3.0));
-        on *= mix(1.0, (0.72 + 0.56 * fract((q.y - 1.5) / 4.875)) * (who < 0.2 ? 0.3 : who > 0.9 ? 1.9 : 0.8 + 0.5 * fract(who * 7.0)), fine);
-        vec3 tint = mix(uGlow, vec3(1.0, 0.8, 0.56), 0.25 + 0.5 * hall);
-        tint = mix(tint, vec3(0.5, 0.72, 0.34), garden * 0.75);
-        pane = in_ * (1.0 - bar);
+        // Each gallery bay is one tall hall of twelve floors. By night whole stretches of the wall are lit, floor upon
+        // floor, each floor its own level, brighter at its ceiling, what stands in it dark against the light; between
+        // them are halls with one floor in six lit. Every sixth bay of the top gallery is a winter garden.
+        float fine = 1.0 - smoothstep(1.2, 4.0, p1), garden = step(1.5, g) * step(mod(id + 3.0, 6.0), 0.5);
+        float storey = floor((q.y - 1.5) / 4.875), fy = fract((q.y - 1.5) / 4.875), pan = floor((q.x + w) / (0.5 * w));
+        float hall = hash12(vec2(id, g * 7.0) + 5.0), level = hash12(vec2(id * 3.0 + g, storey + g * 13.0) + 2.0);
+        float busy = busyHall(id, g, hall);
+        float lit_ = mix(step(0.86, level), step(0.14, level), step(0.5, busy)) * (0.35 + 0.95 * fract(level * 23.0));
+        lit_ *= 0.5 + 0.8 * fy * fy + 0.25 * step(0.86, fy);
+        lit_ *= 1.0 - 0.6 * (1.0 - smoothstep(0.18, 0.42, fy)) * step(0.42, vnoise(vec2(x * 0.9, storey * 7.0 + g * 50.0)));
+        lit_ *= 0.82 + 0.36 * hash12(vec2(id * 4.0 + pan, storey + g * 20.0));
+        float on = mix(mix(0.07, 0.48, busy), lit_, fine);
+        vec3 tint = mix(vec3(1.25, 0.64, 0.24), vec3(1.2, 0.84, 0.47), mix(0.5, fract(level * 71.0), fine));
+        tint = mix(tint, vec3(0.42, 0.68, 0.27), garden * 0.8);
+        on = mix(on, max(on, 0.4), garden);
+        pane = in_ * (1.0 - mull) * (1.0 - floor_);
         emit += tint * pane * on * night;
+        emit += vec3(1.2, 0.74, 0.36) * (1.0 - in_) * exp(-max(d, 0.0) * 0.7) * mix(0.02, 0.1, busy) * night;      // and spills on the stone about it
         albedo = mix(albedo * mix(1.0, 1.08, grand), mix(vec3(0.03, 0.036, 0.042), mix(vec3(0.24, 0.235, 0.225), vec3(0.06, 0.1, 0.035), step(g, 0.5) * floor_ * 0.7), bar), in_);
         albedo = mix(albedo, vec3(0.045, 0.08, 0.028), pane * garden * 0.6);
         shade = mix(1.0, reach, in_);
@@ -126,6 +132,8 @@ const FRAGMENT = /* glsl */ `
         albedo = mix(albedo, vec3(0.6, 0.59, 0.56), edge(366.0 - h, py));
         emit += vec3(0.8, 0.9, 1.0) * edge(${f(TALL - 1.4)} - h, py) * 1.1;
       }
+      // up every fourth pier a line of light, for the eye to measure the wheel's bend by
+      emit += vec3(0.62, 0.78, 1.0) * grand * edge(abs(abs(bx) - ${f(BAY / 2)}) - 0.3, px) * smoothstep(66.0, 72.0, h) * (1.0 - smoothstep(352.0, 362.0, h)) * night * mix(1.6, 0.0, smoothstep(2.0, 9.0, px));
       // the lifts, down the wall from the yoke at each spoke: a shaft of glass, lit, and its cars
       float sx = abs(x - ${f(SPOKE_S)} * floor(x / ${f(SPOKE_S)} + 0.5));
       if (sx < 26.0 && h < 342.0) {
@@ -163,14 +171,26 @@ const FRAGMENT = /* glsl */ `
       float w = ${f(DECK.arc / 14)}, id = floor(x / w);
       vec2 q = vec2(cell(x, w), h);
       float d = max(abs(q.x) - 36.0, q.y - 30.0), in_ = edge(d, p1), who = hash12(vec2(id, n.y * 3.0));
-      float ajar = who < 0.4 ? 22.0 : 0.0, gap = edge(max(abs(q.x) - ajar, q.y - 29.0), p1);
+      float ajar = who < 0.42 ? 27.0 : 0.0, gap = edge(max(abs(q.x) - ajar, q.y - 27.0), p1) * step(0.5, ajar);
       albedo = vec3(0.34, 0.34, 0.33) * (0.92 + 0.12 * vnoise(vec2(x * 0.06, h * 0.2)));
       albedo *= 1.0 - 0.2 * max(lineAt(x, 13.4, 0.15, px), lineAt(h, 8.0, 0.15, py)) * (1.0 - in_);
       vec3 door = vec3(0.25, 0.265, 0.28) * (1.0 - 0.3 * max(lineAt(q.x, 9.0, 0.2, px), lineAt(h, 3.0, 0.08, py)));
       door = mix(door, vec3(0.5, 0.36, 0.05), edge(q.y - 1.6, py) * step(0.5, fract((q.x + q.y) / 3.2)) * (1.0 - smoothstep(0.8, 2.5, p1)));
       albedo = mix(albedo, door, in_);
-      albedo = mix(albedo, vec3(0.05), gap);
-      emit += vec3(0.95, 0.97, 1.0) * gap * (0.5 + 0.5 * exp(-abs(q.y - 24.0) * 0.2)) * mix(0.35, 0.8, night) * (0.6 + 0.4 * lineAt(q.x, 7.0, 1.6, px));
+      if (gap > 0.0) {   // through an open door: the hall behind it, 54 m deep, by the way the eye looks into it
+        vec3 e = vec3(dot(-v, spin), dot(-v, up), max(dot(-v, -n), 0.02)), a0 = vec3(q.x, q.y, 0.0);
+        vec3 t3 = vec3(((e.x > 0.0 ? 35.0 : -35.0) - a0.x) / (abs(e.x) > 1e-4 ? e.x : 1e-4), ((e.y > 0.0 ? 27.5 : 0.0) - a0.y) / (abs(e.y) > 1e-4 ? e.y : 1e-4), 54.0 / e.z);
+        float t = min(t3.x, min(t3.y, t3.z));
+        vec3 w3 = a0 + e * t;                                          // where the look ends, in the hall
+        vec3 room;
+        float bay3 = smoothstep(0.0, 0.8, abs(fract(w3.z / 9.0) - 0.5) - 0.42);
+        if (t == t3.y && e.y > 0.0) room = vec3(0.12, 0.125, 0.13) + vec3(2.6, 2.7, 2.8) * (1.0 - smoothstep(0.0, 0.1, abs(fract(w3.z / 9.0) - 0.5) - 0.05)) * step(abs(abs(w3.x) - 14.0), 9.0);
+        else if (t == t3.y) room = vec3(0.2, 0.205, 0.21) * (0.8 + 0.2 * step(0.5, fract(w3.x / 12.0)));
+        else if (t == t3.z) room = mix(vec3(0.28, 0.29, 0.3), vec3(0.75, 0.82, 0.9), step(abs(w3.x), 20.0) * step(abs(w3.y - 18.0), 2.2) * step(0.12, fract(w3.x / 4.0))) * (1.0 - 0.5 * step(abs(w3.x - 8.0), 9.0) * step(w3.y, 11.0));
+        else room = mix(vec3(0.3, 0.31, 0.32), vec3(0.52, 0.36, 0.06), step(abs(w3.y - 3.0), 0.5)) * (1.0 - 0.35 * bay3);
+        albedo = mix(albedo, vec3(0.0), gap);
+        emit += gap * room * (1.0 - 0.55 * smoothstep(0.0, 54.0, w3.z)) * mix(0.5, 0.95, night);
+      }
       emit += vec3(1.0, 0.8, 0.5) * edge(abs(d - 0.9) - 0.35, p1) * mix(0.3, 2.6, night);          // the frame's light
       float win = edge(max(abs(q.y - 40.0) - 2.0, abs(q.x) - 44.0), p1) * (1.0 - lineAt(x, 3.4, 0.35, px));
       albedo = mix(albedo, vec3(0.035, 0.045, 0.05), win);
@@ -202,14 +222,14 @@ const FRAGMENT = /* glsl */ `
       nn = normalize(nn + (vec3(0.0, 0.0, 0.0) + way * (vnoise(vec2(x * 1.3 + 5.0, h * 1.3)) - 0.5) + up * (g - 0.35)) * k * 0.9);
     }
     float lit = vis * shade;
-    vec3 colour = albedo * (uSunLight * max(dot(nn, uSun), 0.0) * lit + fillLight(vPos, nn) * (0.55 + 0.45 * shade)) + emit;
+    vec3 colour = albedo * (uSunLight * max(dot(nn, uSun), 0.0) * lit + fillLight(vPos, nn) * (0.55 + 0.45 * shade) * mix(0.62, 1.0, max(1.0 - night, step(0.5, part) * step(part, 2.5)))) + emit;
     if (part < 0.5 || part > 1.5) colour += albedo * uGlow * night * 0.12 * exp(-max(h - (part < 0.5 ? 24.0 : 0.0), 0.0) * 0.06);
     if (glass > 0.0) {   // what the glass mirrors: the Sun in one pane after another, the Earth, the lit land below
       vec2 tilt = (hash22(floor(vec2(x / 3.8, h / 4.875)) + 0.5) - 0.5) * 0.012;
       vec3 r = reflect(-v, normalize(n + way * tilt.x + up * tilt.y));
       float fres = 0.05 + 0.75 * pow(1.0 - max(dot(v, n), 0.0), 5.0);
       vec3 seen = uEarthLight * vec3(0.55, 0.75, 1.0) * 1.2 * smoothstep(0.32, 0.45, dot(r, uEarth));
-      seen += vec3(0.1, 0.13, 0.07) * smoothstep(0.1, -0.4, dot(r, up)) * (uSunLight * max(sunUp, 0.0) * 0.6 + uLamp);
+      seen += vec3(0.1, 0.13, 0.07) * (1.0 - smoothstep(-0.4, 0.1, dot(r, up))) * (uSunLight * max(sunUp, 0.0) * 0.6 + uLamp);
       colour += glass * fres * seen + glass * uSunLight * lit * (18.0 * pow(max(dot(r, uSun), 0.0), 2600.0) + 0.5 * pow(max(dot(r, uSun), 0.0), 90.0));
     }
     ${RING_OUT}
@@ -246,7 +266,7 @@ export function wallMesh(light, around, tier) {
     const inward = [0, -side, 0], up = (s) => [-Math.sin(s / RF), 0, -Math.cos(s / RF)];
     const upright = (a, b, y, h0, h1, part, base = 0) => G.quad([P(a, y, h0), P(b, y, h0), P(b, y, h1), P(a, y, h1)], inward, [[a, h0 - base, part], [b, h0 - base, part], [b, h1 - base, part], [a, h1 - base, part]]);
     strip(DECK_S1, DECK_S1 + land, Math.round(around * (land / ROUND)), (a, b) => upright(a, b, side * EDGE, STEPS * STEP_M - 1, TALL, PART.wall));
-    strip(DECK_S1, DECK_S1 + land, Math.round(around * 0.6 * (land / ROUND)), (a, b) => {
+    strip(DECK_S1, DECK_S1 + land, Math.round(around * (tier ? 0.6 : 0.36) * (land / ROUND)), (a, b) => {
       for (let k = 0; k < STEPS; k++) {
         const y0 = side * (LAND + k * STEP_W), y1 = side * (LAND + (k + 1) * STEP_W), h = STEP_M * (k + 1);
         upright(a, b, y0, k ? h - STEP_M - 0.6 : -2.5, h + 0.9, PART.riser, h - STEP_M);
@@ -288,7 +308,7 @@ const DECK_FRAGMENT = /* glsl */ `
   varying vec3 vPos;
   varying vec3 vN;
   varying vec3 vAt;
-  float edge(float d, float px) { return smoothstep(0.75 * px, -0.75 * px, d); }
+  float edge(float d, float px) { return 1.0 - smoothstep(-0.75 * px, 0.75 * px, d); }
   float cell(float x, float w) { return (fract(x / w) - 0.5) * w; }
   float lineAt(float x, float period, float w, float px) {
     float d = abs(cell(x + 0.5 * period, period));
@@ -343,7 +363,7 @@ const DECK_FRAGMENT = /* glsl */ `
     }
     albedo = mix(albedo, vec3(0.5, 0.36, 0.05), yellow * 0.85);
     // the way in, a darker strip down the middle between two white lines
-    albedo *= 1.0 - 0.22 * smoothstep(63.0, 57.0, abs(c));
+    albedo *= 1.0 - 0.22 * (1.0 - smoothstep(57.0, 63.0, abs(c)));
     albedo = mix(albedo, vec3(0.55), edge(abs(abs(c) - 60.0) - 0.35, py) * step(abs(s), 712.0) * 0.8);
     // before the hangars, a lighter apron with bays marked out
     float apron = smoothstep(405.0, 408.0, abs(c));
@@ -356,10 +376,10 @@ const DECK_FRAGMENT = /* glsl */ `
     float cs = max(dot(v, n), 0.0), fres = 0.02 + 0.3 * pow(1.0 - cs, 5.0), rough = 0.6 + 0.8 * worn;
     float tw = (HALF * sign(r.y) - vPos.y) / (abs(r.y) > 1e-4 ? r.y : 1e-4);
     vec3 w = vPos + tw * r;
-    float wh = RF - length(w.xz), show = smoothstep(0.0, 60.0, wh) * smoothstep(${f(TALL + 120)}, ${f(TALL - 160)}, wh);
-    if (tw > 0.0 && show > 0.0) {
+    float wh = RF - length(w.xz), show = smoothstep(-40.0, 120.0, wh) * (1.0 - smoothstep(${f(TALL - 320)}, ${f(TALL + 420)}, wh));
+    if (tw > 0.0 && show > 0.0 && length(w.xz) > 1.0) {
       vec3 wall = vec3(0.3) * (uSunLight * max(-sign(r.y) * uSun.y, 0.0) * wallReach(w, HALF) + fillLight(w, vec3(0.0, -sign(r.y), 0.0)));
-      wall += uGlow * 0.2 * dusk(wallReach(w, HALF), sunUp);
+      wall += uGlow * 0.5 * wallGlow(atan(w.x, w.z) * RF, wh) * dusk(wallReach(w, HALF), sunUp);
       colour += fres * rough * show * wall;
     }
     colour += uSunLight * vis * (0.02 + fres) * rough * 2.0 * pow(max(dot(r, uSun), 0.0), 40.0);

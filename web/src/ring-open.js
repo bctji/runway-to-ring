@@ -4,7 +4,7 @@
 // ring.js makes one when the core says the Ring is open, and lets go of it when it is not. MIT.
 
 import * as THREE from 'three';
-import { Houses, oneOffs } from './ring-built.js';
+import { Houses, OneOffs } from './ring-built.js';
 import { Ground } from './ring-ground.js';
 import { LandMaps, plant } from './ring-land-paint.js';
 import { lampPoints } from './ring-lamps.js';
@@ -17,9 +17,9 @@ import { deckMesh, wallMesh } from './ring-walls.js';
 // the most drawn at once, treeFar and houseFar how far off, treeSize the side of a tree's picture, spacing the woods'
 // trees, m; lamps: one in so many of the ways' lamps; round: how finely round things are cut.
 export const OPEN_TIERS = {
-  low: { level: 0, map: [4096, 128], ground: [[14, 14], [6, 6], [3, 2]], groundFar: [450, 1500], trees: 1100, treeFar: 620, treeSize: 48, spacing: 12, houses: 160, houseFar: 900, lamps: 2, along: 360, round: 8 },
-  medium: { level: 1, map: [8192, 256], ground: [[36, 30], [14, 12], [5, 4]], groundFar: [600, 1700], trees: 7000, treeFar: 1300, treeSize: 64, spacing: 9, houses: 620, houseFar: 2000, lamps: 1, along: 720, round: 16 },
-  high: { level: 2, map: [8192, 512], ground: [[64, 60], [28, 24], [8, 6]], groundFar: [700, 2000], trees: 16000, treeFar: 1900, treeSize: 96, spacing: 8.5, houses: 996, houseFar: 5000, lamps: 1, along: 1440, round: 24 },
+  low: { level: 0, map: [4096, 128], ground: [[14, 12], [6, 5], [2, 1]], groundFar: [400, 1300], trees: 1100, treeFar: 620, treeSize: 48, spacing: 12, houses: 160, houseFar: 900, lamps: 2, along: 360, round: 8 },
+  medium: { level: 1, map: [8192, 256], ground: [[36, 30], [14, 12], [4, 3]], groundFar: [600, 1700], trees: 7000, treeFar: 1300, treeSize: 64, spacing: 9, houses: 620, houseFar: 2000, lamps: 1, along: 720, round: 16 },
+  high: { level: 2, map: [8192, 512], ground: [[44, 38], [20, 16], [6, 5]], groundFar: [600, 1800], trees: 16000, treeFar: 1900, treeSize: 96, spacing: 8.5, houses: 996, houseFar: 5000, lamps: 1, along: 1440, round: 24 },
 };
 
 function mapTexture(bytes, w, h, srgb, anisotropy) {
@@ -50,8 +50,9 @@ export class OpenRing {
     this.ground = new Ground(this.light, this.maps, q, tier);
     this.trees = new Trees(this.light, plant(maps, { spacing: q.spacing }), q, tier);
     this.houses = new Houses(this.light, q, tier);
-    this.still = [wallMesh(this.light, around, tier), deckMesh(this.light, this.ground.craft, around, tier), oneOffs(this.light, q.round, tier), lampPoints(this.light, pixelRatio, { every: q.lamps, along: q.along })];
-    this.group.add(this.ground.group, this.trees.mesh, this.houses.mesh, ...this.still);
+    this.ones = new OneOffs(this.light, q, tier);
+    this.still = [wallMesh(this.light, around, tier), deckMesh(this.light, this.ground.craft, around, tier), lampPoints(this.light, pixelRatio, { every: q.lamps, along: q.along })];
+    this.group.add(this.ground.group, this.trees.mesh, this.houses.mesh, this.ones.group, ...this.still);
     // Where the eye is in the Ring's frame is asked as the picture is about to be drawn: others move the camera, by
     // moving the Ring, after ring.update has placed it (deck-view.js). three.js calls this first of all in a render.
     const own = this.group.updateMatrixWorld.bind(this.group);
@@ -79,6 +80,7 @@ export class OpenRing {
     this.ground.refresh(this.eye);
     this.trees.refresh(this.eye, ahead, cos);
     this.houses.refresh(this.eye);
+    this.ones.refresh(this.eye);
   }
 
   // sun, earth: the unit ways to them in the Ring's frame; daylight: 1 in the Sun, 0 in the Earth's shadow; t: s of the
@@ -102,6 +104,7 @@ export class OpenRing {
     this.ground.dispose();
     this.trees.dispose();
     this.houses.dispose();
+    this.ones.dispose();
     for (const m of this.still) { m.geometry.dispose(); m.material.dispose(); }
     for (const t of Object.values(this.maps)) t.dispose();
     this.air.dispose();
