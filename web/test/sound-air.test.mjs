@@ -41,7 +41,7 @@ test('a sound goes as the square root of the air where it is made and where it i
 test('coming down: exactly nothing outside until the plume is in the air, then the roar over the skin\'s twenty metres, never falling back', { skip }, async () => {
   const core = await make(), at = (h, cam) => run({ ...DOWN, rho: 1.225 * airAt(core, h).sigma, jetAir: airAt(core, h).sigma, earAir: airAt(core, cam).sigma });
   // someone on the deck, the craft over them: its drive full on in the vacuum
-  for (const h of [200, 80, 50.01, 50]) { const m = at(h, 1.7); assert.equal(m.roar * m.out + m.crack * m.out + m.wash, 0, `${h} m up`); }
+  for (const h of [200, 80, 50.01, 50]) { const m = at(h, 1.7); assert.equal((m.roar + m.tear + m.crack + m.wash + m.hullAir + m.cabinAir + m.knocksAir) * m.out + m.hallOut * m.roar, 0, `${h} m up`); assert.ok(m.out > 0, 'and the listener is in the air'); }
   let last = 0;
   const level = [];
   for (let h = 49.9; h >= 25; h -= 0.1) { const m = at(h, 1.7), v = m.roar * m.out; assert.ok(v >= last, `at ${h.toFixed(1)} m`); last = v; level.push([h, v]); }
