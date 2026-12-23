@@ -18,11 +18,16 @@ export function boats(seed = 5151) {
       let ok = true;
       for (let u = 0; u < TAU && ok; u += 0.02) { const [s, c] = at(f, u); ok = waterAt(wrapS(s), c) > 14; }
       if (!ok) continue;
-      let len = 0;
-      for (let u = 0, a = at(f, 0); u < TAU; u += 0.02) { const b = at(f, u + 0.02); len += Math.hypot(b[0] - a[0], b[1] - a[1]); a = b; }
+      // its length, and the turn reached at each of N equal parts of it, so that a launch keeps its speed round the ends
+      const N = 256, turns = new Float64Array(N + 1);
+      const steps = [0];
+      for (let u = 0, p = at(f, 0); u < 2048; u++) { const q = at(f, ((u + 1) / 2048) * TAU); steps.push(steps[u] + Math.hypot(q[0] - p[0], q[1] - p[1])); p = q; }
+      const len = steps[2048];
+      for (let i = 1, k = 0; i <= N; i++) { const want = (i / N) * len; while (k < 2048 && steps[k + 1] < want) k++; turns[i] = Math.min(1, (k + (want - steps[k]) / Math.max(1e-9, steps[Math.min(2048, k + 1)] - steps[k])) / 2048) * TAU; }
+      const turnAt = (x) => { const y = (((x / len) % 1) + 1) % 1 * N, i = Math.floor(y); return turns[i] + (turns[Math.min(N, i + 1)] - turns[i]) * (y - i); };
       for (let i = 0; i < n; i++) {
-        const speed = 2.4 + 2.2 * r(), way = (k + i) % 2 ? -1 : 1, from = r() * TAU;
-        out.push({ speed, at: (t) => { const u = from + (way * speed * t * TAU) / len, [s, c] = at(f, u), dx = -lake.a * Math.sin(u) * way, dy = lake.b * Math.cos(u) * way; return [wrapS(s), c, Math.atan2(dy, dx)]; } });
+        const speed = 2.4 + 2.2 * r(), way = (k + i) % 2 ? -1 : 1, from = r() * len;
+        out.push({ speed, at: (t) => { const u = turnAt(from + way * speed * t), [s, c] = at(f, u), dx = -lake.a * Math.sin(u) * way, dy = lake.b * Math.cos(u) * way; return [wrapS(s), c, Math.atan2(dy, dx)]; } });
       }
       return;
     }

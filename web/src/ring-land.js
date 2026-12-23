@@ -305,22 +305,12 @@ function make() {
   L.walkAt = (s, side) => { const x = wrapS(s) / ds, i = Math.floor(x) % N, t = x - Math.floor(x); return side * lerp(bank[side][i], bank[side][(i + 1) % N], t); };
 
   const path = (kind, half, pts, more = {}) => { const p = { kind, half, pts, ...more }; L.paths.push(p); return p; };
-  const off = (s, m = 0) => s > DECK_S0 - m && s < DECK_S1 + m;   // over the deck
-  // a run of points along the band, broken at the deck
-  const runs = (from, to, step, at) => {
-    const out = [];
-    let run = [];
-    for (let s = from; s <= to + 1e-6; s += step) {
-      if (off(wrapS(s), 6)) { if (run.length > 1) out.push(run); run = []; continue; }
-      run.push([s, at(s)]);
-    }
-    if (run.length > 1) out.push(run);
-    return out;
-  };
+  // a way the whole length of the band, from the deck's one end round to its other, a point about every `step` metres
+  const round = (step, at) => { const from = DECK_S1 + 3, to = DECK_S0 - 3 + ROUND, n = Math.round((to - from) / step); return Array.from({ length: n + 1 }, (_, i) => { const s = lerp(from, to, i / n); return [s, at(wrapS(s))]; }); };
   for (const side of [-1, 1]) {
-    for (const run of runs(0, ROUND, 16, (s) => L.walkAt(s, side))) path('walk', 2.6, run, { lamps: 42, side });
-    for (const run of runs(0, ROUND, 32, () => side * WALL_LANE)) path('lane', 3, run, { lamps: 64 });
-    for (const run of runs(0, ROUND, 32, () => side * TRAM_C)) path('tram', 1.4, run, {});
+    path('walk', 2.6, round(16, (s) => L.walkAt(s, side)), { lamps: 42, side });
+    path('lane', 3, round(32, () => side * WALL_LANE), { lamps: 64 });
+    path('tram', 1.4, round(32, () => side * TRAM_C), {});
   }
 
   // The lanes across the band, from wall to wall, each on a bridge where it meets narrow water and stopping at the
