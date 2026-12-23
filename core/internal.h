@@ -95,6 +95,12 @@ const double GEAR_K[3] = {1.3e6, 2.0e6, 2.0e6}, GEAR_C[3] = {2.0e5, 3.0e5, 3.0e5
 
 void liftDrag(double alpha, double mach, double* cl, double* cd);
 V3 airMoment(double qbar, double tas, double alpha, double beta, V3 w);   // body axes, N m
+// The air's push on the craft, body axes, for its velocity vb through the air and its turn w against it: the force, N,
+// into force, and the moment, N m, added to moment. None in next to no air, nor at `still` m/s and under: over the Earth
+// half a metre a second, as this model has always had it; in the open Ring's air nought, since a hover there is flown at a
+// few centimetres a second, and a push that went out with a step at a half would be felt.
+const double STILL = 0.5;
+void airPush(V3 vb, const Air& air, V3 w, double still, V3* force, V3* moment);
 
 // ---- the flight's fixed numbers (chosen) --------------------------------------------------------
 
@@ -177,6 +183,9 @@ struct Local {
     V3 vAirBody;
     double tas, mach, qbar, alpha, beta, vs;
     Air air;
+    int inRing;      // 1 in the open Ring's air (ring_air.cpp): then the air data above, vAirBody to beta and air, are that air's
+    V3 airTurn;      // rad/s, body axes: how the air itself turns among the stars, with the Ring; nought over the Earth
+    double pull;     // m/s2: what a bank turns the craft against in the hand-flying law: g0, or over the Ring's floor what holds it down there
 };
 Local localOf(const State& s);
 
@@ -281,8 +290,17 @@ extern long long windCalls;
 // ringAirAt says what air is at r (ECI) at time t: oc_ring_air's fields into air (OC_AIR_*), and the air's own
 // velocity among the stars into vAir, which is the Ring's turning there (it is set in vacuum too). False, and the
 // fields nil, where there is no air of the Ring's: in the roofed world always.
+// ringSuck is the jets' suck-down, N, ECI, for a craft at r and q whose drive gives `thrust` N through the swivel; and
+// ringPush what the Ring's air does to a craft at r, moving at v, turned to q, giving that thrust at time t: its push and
+// the suck-down, m/s2, ECI: what the deck's laws take off the force they ask of the drive (deck.cpp, vectored), as the
+// air's own law has it. Both nought in the roofed world. ringFloor is the
+// craft's air data with its attitude over the Ring's floor in place of the Earth's, for the hand-flying law in that air,
+// and into turn how fast, rad/s, ECI, that floor's level turns among the stars under the craft.
 inline bool ringOpen(const State& s) { return s.ringAir.open == OC_WORLD_OPEN; }
 bool ringAirAt(const State& s, double t, V3 r, double* air, V3* vAir);
+V3 ringSuck(const State& s, double t, V3 r, Q q, double thrust);
+V3 ringPush(const State& s, double t, V3 r, V3 v, Q q, double thrust);
+Local ringFloor(const State& s, Local L, V3* turn);
 void ringAirReset(State& s);                       // at oc_reset: what is the flight's own; the world stays
 void ringAirWriteOut(const State& s);
 void ringAirHash(const State& s, unsigned& h);     // folds nothing in while the Ring is roofed, so the hash is what it was

@@ -112,7 +112,35 @@ V3 airMoment(double qbar, double tas, double alpha, double beta, V3 w) {
             qbar * S_REF * SPAN * (CN_BETA * beta + CN_R * w.z * SPAN * k)};
 }
 
+void airPush(V3 vb, const Air& air, V3 w, double still, V3* force, V3* moment) {
+    const double tas = norm(vb);
+    if (!(tas > still)) return;
+    const double qbar = 0.5 * air.rho * tas * tas;
+    if (!(qbar > 1e-6)) return;
+    const double alpha = std::atan2(vb.z, vb.x), beta = std::asin(clampd(vb.y / tas, -1, 1));
+    double cl, cd;
+    liftDrag(alpha, tas / air.sound, &cl, &cd);
+    const V3 vhat = vb * (1.0 / tas);
+    const V3 lhat = unit(cross(V3{0, 1, 0}, vhat));   // lift: across the wind, in the plane of symmetry
+    *force = (vhat * (-cd) + lhat * cl + V3{0, CY_BETA * beta, 0}) * (qbar * S_REF);
+    *moment = *moment + airMoment(qbar, tas, alpha, beta, w);
+}
+
 // ---- air data and local angles ------------------------------------------------------------------
+
+// The open Ring's air at r and t, if the craft moving at v is in it: the air, the craft's velocity through it, and the
+// air's own turn, ECI. In it the Ring's air stands in place of the Earth's, whose last trace up there is 4 parts in
+// 10^13 of it; the air of a Ring that is roofed touches no flight.
+static bool inRingAir(const State& s, double t, V3 r, V3 v, Air* air, V3* vAir, V3* turn) {
+    if (!ringOpen(s)) return false;
+    double a[OC_AIR_FIELDS];
+    V3 moves;
+    if (!ringAirAt(s, t, r, a, &moves)) return false;
+    *air = {a[OC_AIR_RHO], a[OC_AIR_PRESSURE], a[OC_AIR_TEMP], a[OC_AIR_SOUND]};
+    *vAir = v - moves;
+    *turn = ring.axis * RING_SPIN;
+    return true;
+}
 
 Local localOf(const State& s) {
     Local L;
@@ -127,9 +155,14 @@ Local localOf(const State& s) {
     L.roll = std::atan2(-dot(yb, L.up), -dot(zb, L.up));
     V3 vAir = s.v - cross(V3{0, 0, WE}, s.r);
     if (s.wind.strength > 0) vAir = vAir - windAt(s.wind, s.r, timeOf(s));   // the air's own motion (wind.cpp)
+    Air there{};
+    V3 turn{0, 0, 0};
+    L.inRing = inRingAir(s, timeOf(s), s.r, s.v, &there, &vAir, &turn) ? 1 : 0;   // the open Ring's instead, in it (ring_air.cpp)
+    L.airTurn = L.inRing ? irot(s.q, turn) : turn;
+    L.pull = G0;
     L.vAirBody = irot(s.q, vAir);
     L.tas = norm(vAir);
-    L.air = atmosphere(L.alt);
+    L.air = L.inRing ? there : atmosphere(L.alt);
     L.mach = L.tas / L.air.sound;
     L.qbar = 0.5 * L.air.rho * L.tas * L.tas;
     L.alpha = L.tas > 1 ? std::atan2(L.vAirBody.z, L.vAirBody.x) : 0;
@@ -241,26 +274,16 @@ Deriv deriv(const State& s, double t, V3 r, V3 v, Q q, V3 w, double prop) {
     // the air
     V3 vAir = v - cross(V3{0, 0, WE}, r);
     if (s.wind.strength > 0) vAir = vAir - windAt(s.wind, r, t);   // the air's own motion at the stage (wind.cpp)
-    const V3 vb = irot(q, vAir);
-    const double tas = norm(vb);
+    Air there{};
+    V3 turn{0, 0, 0};
+    const bool inRing = inRingAir(s, t, r, v, &there, &vAir, &turn);   // the open Ring's instead, in it (ring_air.cpp)
     V3 fBody{0, 0, 0};
-    if (tas > 0.5) {
-        const Air air = atmosphere(rm - RE);
-        const double qbar = 0.5 * air.rho * tas * tas;
-        if (qbar > 1e-6) {
-            const double alpha = std::atan2(vb.z, vb.x), beta = std::asin(clampd(vb.y / tas, -1, 1));
-            double cl, cd;
-            liftDrag(alpha, tas / air.sound, &cl, &cd);
-            const V3 vhat = vb * (1.0 / tas);
-            const V3 lhat = unit(cross(V3{0, 1, 0}, vhat));   // lift: across the wind, in the plane of symmetry
-            fBody = (vhat * (-cd) + lhat * cl + V3{0, CY_BETA * beta, 0}) * (qbar * S_REF);
-            mom = mom + airMoment(qbar, tas, alpha, beta, w);
-        }
-    }
+    airPush(irot(q, vAir), inRing ? there : atmosphere(rm - RE), inRing ? w - irot(q, turn) : w, inRing ? 0 : STILL, &fBody, &mom);
     // the drive and the small thrusters
     const double thrust = prop > 0 ? s.thr * T_MAX * (1 + s.deck.dThrust) : 0;   // the drive as it is, not as asked (oc_deck_disturb; 0 unless a test says)
     fBody = fBody + (s.nozzle != 0 ? thrustAxis(s.nozzle) * thrust : V3{thrust, 0, 0}) + s.rcs * mass;
     acc = acc + rot(q, fBody) * (1.0 / mass);
+    if (ringOpen(s)) acc = acc + ringSuck(s, t, r, q, thrust) * ((1 + s.ringAir.suckOff) / mass);   // the jets near the open Ring's floor (ring_air.cpp)
 
     const GearLoad gl = gearLoad(s, r, v, q, w);
     acc = acc + gl.force * (1.0 / mass);
@@ -342,7 +365,7 @@ void rateLoop(State& s, const Local& L, V3 wc) {
     // Dynamic inversion: the torque that gives the wanted angular acceleration, less what the air and
     // the spin already give. The law knows the craft exactly; a real one would not.
     const double gain = 4.0;
-    const V3 air = L.tas > 0.5 && L.qbar > 1e-6 ? airMoment(L.qbar, L.tas, L.alpha, L.beta, s.w) : V3{0, 0, 0};
+    const V3 air = L.tas > 0.5 && L.qbar > 1e-6 ? airMoment(L.qbar, L.tas, L.alpha, L.beta, s.w - L.airTurn) : V3{0, 0, 0};
     const V3 gyro = cross(s.w, V3{IXX * s.w.x, IYY * s.w.y, IZZ * s.w.z});
     const V3 need = V3{IXX * gain * (wc.x - s.w.x), IYY * gain * (wc.y - s.w.y), IZZ * gain * (wc.z - s.w.z)} + gyro - air;
     s.torque = {clampd(need.x, -lim[0], lim[0]), clampd(need.y, -lim[1], lim[1]), clampd(need.z, -lim[2], lim[2])};
@@ -353,7 +376,7 @@ V3 airLaw(State& s, const Local& L, double yawRate) {
     aim = {1, 1, s.q, s.thetaT, s.phiT};
     const double thetaDot = 1.5 * (s.thetaT - L.pitch), phiDot = 2.0 * wrap(s.phiT - L.roll);
     const double vh = std::fmax(40.0, L.tas * std::cos(L.pitch));
-    double psiDot = s.onGround ? 0 : clampd(G0 * std::tan(clampd(L.roll, -1.2, 1.2)) / vh, -0.3, 0.3);
+    double psiDot = s.onGround ? 0 : clampd(L.pull * std::tan(clampd(L.roll, -1.2, 1.2)) / vh, -0.3, 0.3);
     psiDot += yawRate;
     const double sp = std::sin(L.roll), cp = std::cos(L.roll), st = std::sin(L.pitch), ct = std::cos(L.pitch);
     return {phiDot - psiDot * st, thetaDot * cp + psiDot * ct * sp, -thetaDot * sp + psiDot * ct * cp + (s.onGround ? 0 : 1.0 * L.beta)};
@@ -551,12 +574,15 @@ void pilot(State& s, const Local& L, double* throttle) {
     const bool air = s.onGround || L.qbar > (s.atmoLaw ? 200 : 400);
     V3 wc;
     if (air) {
-        if (!s.atmoLaw) { s.thetaT = L.pitch; s.phiT = L.roll; }
+        V3 turn{0, 0, 0};
+        const Local A = L.inRing ? ringFloor(s, L, &turn) : L;   // in the open Ring's air the horizon is its floor's (ring_air.cpp)
+        if (!s.atmoLaw) { s.thetaT = A.pitch; s.phiT = A.roll; }
         s.atmoLaw = 1;
         s.holdValid = 0;
         s.thetaT = clampd(s.thetaT + hands.pitch * 12 * D2R * OC_DT, -80 * D2R, 80 * D2R);
         s.phiT = s.onGround ? 0 : clampd(s.phiT + hands.roll * 45 * D2R * OC_DT, -75 * D2R, 75 * D2R);
-        wc = airLaw(s, L, hands.yaw * 6 * D2R);
+        wc = airLaw(s, A, hands.yaw * 6 * D2R);
+        if (L.inRing) wc = wc + irot(s.q, turn);   // which turns under the craft as it goes round the Ring
     } else {
         s.atmoLaw = 0;
         const bool moving = std::fabs(hands.pitch) > 0.02 || std::fabs(hands.roll) > 0.02 || std::fabs(hands.yaw) > 0.02;
