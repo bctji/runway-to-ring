@@ -115,9 +115,9 @@
     #readouts { font-size: 10px; line-height: 1.35; }
     #buttons { left: calc(var(--edge-l) + 140px); right: calc(var(--edge-r) + 58px); max-width: 360px; margin: 0 auto;
       grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    /* six across, or the last row (RESTART, LESS) falls off a landscape phone's 342 px; and it scrolls, should it still */
+    /* as many across as there is room for, or the last row (RESTART, LESS) falls off a landscape phone's 342 px; and it scrolls, should it still */
     #buttons.open { bottom: var(--edge-b); top: calc(var(--edge-t) + 58px); align-content: start; max-width: none;
-      grid-template-columns: repeat(6, minmax(0, 1fr)); overflow-y: auto; }
+      grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); overflow-y: auto; }
   }
   @media (max-width: 520px) {
     #statusline { font-size: 12px; }
