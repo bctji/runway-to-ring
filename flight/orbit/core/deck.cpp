@@ -154,34 +154,35 @@ V3 forceFor(const Over& o, const Frame& f, double sdd, double hdd, double cdd, V
 // small thrusters for what the drive cannot give. The attitude is the level one (nose along `nose`, the belly
 // away from `up`) turned as little as will put the force in the plane the swivel sweeps: banked or yawed to
 // bring it square to the wings, then the swivel set to its angle from the nose, and the nose pitched for what
-// the swivel cannot reach (up past straight down, down before aft). In the open Ring's air the force asked is first
-// less what that air gives by itself, its push on the craft and the jets' suck-down, by the air's own law, which the
-// crew knows (RING_AIR_SPEC.md, 3.1): a law that calls this does not take it off again. No further than `tilt` from level. Under
+// the swivel cannot reach (up past straight down, down before aft). No further than `tilt` from level. Under
 // F_DRIVE the small thrusters do it and the craft stays level. spin: how fast the level attitude turns among
 // the stars (ECI), fed forward to the rates. The mass is the guidance's, which a test may make wrong, and the
-// drive's thrust for a throttle the nominal one scaled by what the crew has learnt of it in flight (estimate).
+// drive's thrust for a throttle the nominal one scaled by what the crew has learnt of it in flight (estimate). The open
+// Ring's air is taken off the force here (lessAir), once: a law that calls this does not take it off itself.
 void vectored(State& s, const Local& L, V3 fs, V3 nose, V3 up, V3 spin, double tilt, double* throttle) {
-    const Share want = lessAir(s, fs, spin);
-    const Jet jet = allocate(s, want.drive, nose, up, tilt);
-    push(s, want, jet.nozzle, throttle);
+    const Asked a = lessAir(s, fs, spin);
+    const Jet jet = allocate(s, a.drive, nose, up, tilt);
+    push(s, a, jet.nozzle, throttle);
     rateLoop(s, L, ratesToward(s, jet.attitude, 2.5, 0.4) + irot(s.q, spin));
 }
 
-// What is left of the force fs (ECI) for the drive and the small thrusters to give, with the craft's level turning at spin:
-// all of it in the roofed world.
-Share lessAir(const State& s, V3 fs, V3 spin) {
+// What the open Ring's air gives the craft, or takes, its push and the jets' suck-down, is not the drive's and the small
+// thrusters' to give: taken off the force fs asked of them, by the air's own law, which the crew knows (RING_AIR_SPEC.md,
+// 3.1), where and as fast as the navigation has the craft. The drive answers through a lag of TAU_LEAD, so it is asked for
+// what is wanted now and TAU_LEAD times how fast that is changing, which undoes the lag: the air's push a tenth of a
+// second on, the craft gone on as it is asked to and turned with the level (spin), less its push now. The small thrusters
+// make up what is wanted now. (Taken off as it is now alone, the push fading as the craft slows through the skin left the
+// drive 0.6 m/s2 behind, and the crew touched down at 0.59 m/s.) The force as asked in the roofed world.
+Asked lessAir(const State& s, V3 fs, V3 spin) {
     if (!ringOpen(s)) return {fs, fs};
-    // What the open Ring's air gives the craft, or takes, is not theirs to give. The drive answers through a lag of
-    // TAU_LEAD, so it is asked for what is wanted now and TAU_LEAD times how fast that is changing, which undoes the
-    // lag: the air's push a tenth of a second on, the craft gone on as it is asked to and turned with the level, less
-    // its push now. The small thrusters make up what is wanted now. (Taken off as it is now alone, the push fading as
-    // the craft slows through the skin left the drive 0.6 m/s2 behind, and the crew touched down at 0.59 m/s.)
     const double t = timeOf(s), on = 0.1, turned = norm(spin) * on, thrust = s.prop > 0 ? s.thr * T_MAX : 0;
+    const DeckState& k = s.deck;
+    const Frame f = frameAt(t);
+    const V3 r = s.r + fromRing(f, V3{k.noise[0], k.noise[1], k.noise[2]}), v = s.v + fromRing(f, V3{k.noise[3], k.noise[4], k.noise[5]});   // as navOf
     const V3 a = fs + pull(s.r), ax = turned > 0 ? spin * (std::sin(turned / 2) / norm(spin)) : V3{0, 0, 0};
-    const V3 air = ringPush(s, t, s.r, s.v, s.q, thrust);
-    const V3 next = ringPush(s, t + on, s.r + s.v * on + a * (on * on / 2), s.v + a * on, qunit(qmul(Q{std::cos(turned / 2), ax.x, ax.y, ax.z}, s.q)), thrust);
-    const V3 now = fs - air;
-    return {now - (next - air) * (TAU_LEAD / on), now};
+    const V3 air = ringPush(s, t, r, v, s.q, thrust);
+    const V3 next = ringPush(s, t + on, r + v * on + a * (on * on / 2), v + a * on, qunit(qmul(Q{std::cos(turned / 2), ax.x, ax.y, ax.z}, s.q)), thrust);
+    return {fs - air - (next - air) * (TAU_LEAD / on), fs - air};
 }
 
 // The attitude and the swivel for the force, as above.
@@ -222,22 +223,21 @@ Jet allocate(const State& s, V3 fs, V3 nose, V3 up, double tilt) {
     return {fromAxes(xb, yb, zb), delta};
 }
 
-// The swivel to delta; the throttle for as much of the drive's force as lies along it, and the small thrusters for the rest
-// of what is wanted now.
-void push(State& s, const Share& want, double delta, double* throttle) {
-    const V3 fs = want.drive;
+// The swivel to delta; the throttle for as much of the drive's force as lies along it, and the small thrusters for the
+// rest of what is wanted now.
+void push(State& s, const Asked& a, double delta, double* throttle) {
     const double mass = (M_DRY + s.prop) * (1 + s.deck.dMass) / (1 + s.deck.kT);   // the drive's thrust as learnt (estimate)
-    const double fm = norm(fs);
+    const double fm = norm(a.drive);
     s.nozzleCmd = delta;
     // the drive along its axis as it will be over the step: the swivel moved at its rate, the attitude as it is
     const double nozzleNext = s.nozzle + clampd(delta - s.nozzle, -NOZZLE_RATE * OC_DT, NOZZLE_RATE * OC_DT);
     const V3 axis = rot(s.q, thrustAxis(nozzleNext));
-    const double along = dot(fs, axis);
+    const double along = dot(a.drive, axis);
     double cmd = 0;
     if (along > 0 && s.prop > 0 && fm >= F_DRIVE * 0.5) cmd = clampd(along * mass / T_MAX, 0, 1);
     *throttle = cmd;
     const double thrNext = (cmd == 0 && s.thr + (cmd - s.thr) * (OC_DT / 0.4) < 1e-3) ? 0 : s.thr + (cmd - s.thr) * (OC_DT / 0.4);
-    const V3 rest = irot(s.q, want.now - axis * (s.prop > 0 ? thrNext * T_MAX / mass : 0));
+    const V3 rest = irot(s.q, a.now - axis * (s.prop > 0 ? thrNext * T_MAX / mass : 0));
     s.rcs = {clampd(rest.x, -RCS_ACC, RCS_ACC), clampd(rest.y, -RCS_ACC, RCS_ACC), clampd(rest.z, -RCS_ACC, RCS_ACC)};
 }
 
@@ -763,7 +763,7 @@ void learnDrive(State& s, const Frame& f) {
     const Over o = navOf(s, f);
     const V3 drive = driveNominal(s, f), rcs = toRing(f, rot(s.q, s.rcs)), tide = toRing(f, pull(s.r) - pull(f.c));
     V3 model = drive + rcs + tide + V3{W * W * o.p.x - 2 * W * o.u.z, 0, W * W * o.p.z + 2 * W * o.u.x};   // as deck_plan.cpp's motion
-    if (ringOpen(s)) model = model + toRing(f, ringPush(s, timeOf(s), s.r, s.v, s.q, s.prop > 0 ? s.thr * T_MAX : 0));   // and the open Ring's air, which is no error of the drive's
+    if (ringOpen(s)) model = model + toRing(f, ringPush(s, timeOf(s), f.c + fromRing(f, o.p), s.v + fromRing(f, V3{k.noise[3], k.noise[4], k.noise[5]}), s.q, s.prop > 0 ? s.thr * T_MAX : 0));   // and the open Ring's air, which is no error of the drive's
     if (k.estValid) {
         const V3 seen = (o.u - k.uPrev) * (1 / OC_DT), expect = (model + k.aPrev) * 0.5, d = (drive + k.dPrev) * 0.5;
         const double d2 = dot(d, d);
@@ -1145,7 +1145,8 @@ void deckAfterStep(State& s) {
         const double mass = M_DRY + s.prop;
         const V3 a = rot(s.q, thrustAxis(s.nozzle)) * (s.prop > 0 ? s.thr * T_MAX * (1 + k.dThrust) / mass : 0) + rot(s.q, s.rcs);
         k.v1 += norm(a) * OC_DT;
-    } else {
+    }
+    if (!(s.autoMode == OC_AUTO_DECK || s.autoMode == OC_AUTO_TAKEOFF)) {
         k.autoBefore = s.autoMode;
         if (k.phase != OC_DECK_PH_LANDED) k.phase = OC_DECK_PH_NONE;   // the crew let go
     }
