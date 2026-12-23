@@ -3,9 +3,10 @@
 // that a wave of lights runs round the wheel after the Sun. One draw. MIT.
 
 import * as THREE from 'three';
-import { DECK_S0, DECK_S1, RF, ROUND, heightAt } from './ring-land.js';
+import { DECK_S0, DECK_S1, RF, ROUND, WATER_M, heightAt, waterAt } from './ring-land.js';
 import { lamps } from './ring-land-paint.js';
 import { EDGE, LAMP_R, RING_LIGHT } from './ring-light.js';
+import { rng } from './paint.js';
 
 const VERTEX = /* glsl */ `
   ${RING_LIGHT}
@@ -55,6 +56,17 @@ export function lampPoints(light, pixelRatio, { every = 1, along = 720 }) {
     lamp.push(3.4 * k, 2.05 * k, 0.95 * k, l.kind === 'lane' || l.kind === 'walk' ? 1.25 : 1.5);
     always.push(0);
   });
+  // two rows of buoys on the Long Water, either side of the way in, and lanterns afloat on the towns' basins
+  const W = RF - WATER_M;
+  for (let d = 60; d < 1080; d += 60) for (const side of [-1, 1]) { P(DECK_S1 + d, side * 46, W - 1.1); lamp.push(1.9, 2.5, 2.7, 1.9); always.push(0); }
+  const r = rng(606);
+  for (const [s, c, R, n] of [[1735, 0, 108, 46], [17050, 0, 122, 60], [28600, 0, 150, 40]]) for (let i = 0; i < n; i++) {
+    const a = r() * 2 * Math.PI, q = R * (0.5 + 0.5 * Math.sqrt(r())), x = s + q * Math.cos(a), y = c + q * Math.sin(a);
+    if (waterAt(x, y) < 5) continue;
+    P(x, y, W - 0.3);
+    lamp.push(3.6, 1.75, 0.6, 1.35);
+    always.push(0);
+  }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('aLamp', new THREE.Float32BufferAttribute(lamp, 4));

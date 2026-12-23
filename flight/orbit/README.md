@@ -14,8 +14,9 @@ a simulation of any real vehicle and is fit for nothing but a look.
 ## Open it
 
 Build it (below) and open `flight/orbit/build-web/index.html`. It runs from `file://` and fetches
-nothing. Add `?at=775` to the address to start in orbit, or any number of seconds into the crew's
-flight.
+nothing. **START AT** (or `\`) opens ten places to begin, from the runway to the Ring and home; add
+`?scene=hover` to the address to begin at one ("Start points", below), or `?at=775` for any number of
+seconds into the crew's flight.
 
 The crew holds the brakes for 20 s, then flies the whole ascent: 12½ minutes to orbit. Time can be
 run faster (`.` or TIME +), or **TO ORBIT** skips ahead. Take the controls whenever you like
@@ -44,7 +45,8 @@ run faster (`.` or TIME +), or **TO ORBIT** skips ahead. Take the controls whene
 | 8 | | the flight director: shown while you fly, while the crew flies too, off |
 | 9 | | graphics: auto, low, medium, high, ultra (also GFX) |
 | drag, wheel | | look round the craft, zoom |
-| H, Backspace | | help, start again |
+| \\ | | START AT: ten places to begin; then a number, a click, or the arrows and Enter |
+| H, Backspace | | help; start again, at the start point last chosen |
 | N | | the map: the orbit, the Ring close to, the ground track; shift-N the next of them |
 | Y | | sound off, on (it starts on the first key or tap) |
 | 0 | | the tour: the whole loop flown by the crew, with words; any key or button takes over |
@@ -100,10 +102,62 @@ holding off its hub reads about 0.7 m/s there.
 The core is one program in parts, each with its own header, readouts and tests: `core/orbit_core.cpp`
 (the flight, the crew to orbit, the approach), `return.cpp` (the flight home), `dock.cpp` (docking and
 contact with the Ring), `deck.cpp` (the flight deck, and the craft as a jet), `fd.cpp` (the flight
-director), `wind.cpp` (the wind), `walk.cpp` (a person inside the Ring); `internal.h` is what they share. The
+director), `wind.cpp` (the wind), `walk.cpp` (a person inside the Ring), `scene.cpp` (the start points);
+`internal.h` is what they share. The
 page is the same: `web/src/main.js` flies and draws, and each further part is a module of its own
 (`web/src/features.js` lists them and says what each may do). The Ring's shape is one set of numbers,
 in `orbit_core.h`, that the core and the drawing both use.
+
+### Start points
+
+A landing need not wait for a climb. `oc_scene(n)` (`orbit_scene.h`, `core/scene.cpp`) starts the flight again and
+leaves the craft somewhere worth flying from; the page's START AT shows a card for each, and `?scene=` in the
+address takes its name. Choosing one is instant: the core takes 0.1 ms for most, 4 ms for the deck (its legs left to
+settle), 20 ms for the edge of space and 60 for the orbit, which it flies to. The flight waits while the menu is
+open, and starting again (Backspace, RESTART) comes back to the place last chosen.
+
+| `?scene=` | where | who flies | to try first |
+|---|---|---|---|
+| `runway` | on 17C, as every flight starts | the crew | Space takes it; O skips to orbit |
+| `aerobatics` | over Dallas, 3,000 m up, 17 km from the field and flying at it, 200 m/s, 15 t in the tank: thrust 1.6 times the weight | you | loops and rolls; R, or Space: the crew lands it |
+| `edge` | 100 km up, climbing at 733 m/s, the drive at full power, 299 s into the crew's climb | the crew | Space, then the director's cues to orbit |
+| `orbit` | the crew's own orbit 40 s after its engine stops, the Ring 25.0 km ahead | the crew | P docks, C lands on the deck |
+| `port` | 300 m off the hub's port, lined up and turning with it | you, in the hold on the port | I and K |
+| `approach` | on the glide path into the open Ring | | not built yet |
+| `hover` | 20 m over pad 2, still, on the swivelled drive | you, in the deck hold, the lever in its middle | = and −; W S A D; C lands it |
+| `deck` | on pad 2, the drive idle, the brakes on | you, in the deck hold | 7 takes off |
+| `entry` | 115.4 km up at 7,542 m/s, 11,015 km from the runway, 13 s before the air begins to glow | the crew | time faster; Space |
+| `final` | 14.9 km from 17C and in line, level at 752 m, the gear down, 900 m short of the glide path's start | you | the magenta gates; R: the crew lands it |
+
+**How they are made.** The edge of space and the orbit are the crew's own climb, stopped: flown on from the edge, the
+crew ends in the orbit's state to the last bit. The rest are set: the clock, the place, the velocity, the attitude
+and the turn, the drive already giving what the first step asks of it, and the hands where they would have to be. In
+the air that is steady flight, solved for: the attack, the thrust and the twentieth of a degree of bank that the
+Earth's turn wants. At the Ring it is riding with the Ring. The entry is the crew's own flight home (RETURN at 800 s)
+as it stood at 4,780 s, written down. The times are chosen for the light, on the sketch's own date: the deck's begin
+14 s after the deck's sunrise, the final and Dallas in the last two hours of the afternoon.
+
+From the tests (`test/test_scene.cpp`, 13; `web/test/scenes.test.mjs`), each shown able to fail by breaking the core
+one way at a time (18 ways, none unnoticed):
+
+| | |
+|---|---|
+| the same every time | chosen after another flight with a wind, thrust vectoring on and the deck's instruments made wrong: the same state and every readout, to the last bit |
+| hands off for ten seconds | over Dallas +0.02 m and +0.003 m/s, within 0.0007 of one g; on final +0.05 m, 0.02 m off the line; off the port 5 cm of drift, which is the orbit's; over the pad 0.3 mm |
+| the crews take it, and finish | docked from the orbit in 1,058 s and from the port in 333; on a pad from the orbit in 868 s, from the port in 118, from the hover in 18; off the pad and at the hold point in 119 s, 734 kg |
+| the crew flies it home | from Dallas down in 408 s, from final in 137, from the entry in 2,883; 432 to 484 m past the threshold, 0.02 m off the line, sinking 0.73 to 0.77 m/s |
+| by hand | the final flown by the director's cues 0.3 s late: down in 135 s, 310 m past the threshold, 0.02 m off the line, never more than 18 m off the path; docked from the port on the thrusters' keys in 239 s; let down from the hover with the throttle shut, 0.31 m/s |
+| replay | from every scene, 3,000 steps of hands and crews: stepped in one go, in sevens with everything read between, and after another flight, the same at 13 marks |
+
+Two things were found on the way and mended. The flight home, handed the craft inside 14 km of the threshold, flew its
+whole 31 km circle first, however well lined up, and the director's cues led a pilot off the glide path the same way:
+lined up on final it now goes straight in (`return.cpp`, `straightIn`; tried from 63 places down the path, a little
+high, low and to either side). And the crew to orbit does not look at its tank: asked for from Dallas, on half of one,
+it runs dry on the way up, so the page says so instead (TO ORBIT).
+
+**The pictures** (`web/src/scenes-art.js`) are drawn by code when the menu first opens, in 2 to 12 ms each: the
+craft's own skin (`craft-shape.js`) and the Ring's own sizes put through a small camera and painted far to near, over
+painted skies.
 
 ### Docking
 
@@ -907,6 +961,94 @@ dark glass with shadowed text, legible over a bright sky.
 **Depth**: the near pass runs from half a metre to 360 km, and at 25 km a 24-bit depth buffer cannot tell
 apart surfaces less than about 75 m from each other. Where the Ring and the near things lie at depths of
 their own, each is drawn in a slice of its own (`web/src/slices.js`).
+
+### The open Ring, as a place
+
+In the open world (`?world=open` in the address; `orbit_ring_air.h`) the Ring has no roof and no bulkheads, and what is
+inside the band is another land altogether: a valley with no ends, 31.4 km round and 940 m between its walls, under open
+sky. The roofed world draws as it always did.
+
+**The plan** (`web/src/ring-land.js`) is plain numbers, so that the picture, the map, the walk and the sound can ask one
+thing what is at a place: `placeAt(s, c)`, s metres round the floor from spoke 0 as the walk counts them, c along the axis,
+gives its kind (water, wood, town, path, field, house, ...), its name, the ground's height and what stands there. The design:
+
+- **One water goes the whole way round**: a canal through the towns, a river through the fields, a chain of lakes, a culvert
+  under the flight deck. It cannot run downhill for ever, so at each spoke's foot the pumps lift it again, and what they lift
+  past the floor falls down the rim walls' terraces, 16 m, landing 0.9 m antispinward of its lip because the floor has
+  turned on under it.
+- **Six countries**, one between each two spokes, so that the wheel can be read from the hub like a dial: the Landing, the
+  Lakes, the Fields, the Round Town, the Woods, the Gardens. Each has its colour in a band of tile along the walls.
+- **The town by the deck is a theatre.** Its streets are arcs about the basin at the deck's antispinward edge. On a floor that
+  rises as it goes away, every row of houses sees over the one before, and the show is the landing.
+- **On the deck's other side, under the approach, is open water**, the Long Water, with two rows of buoys along the way in and
+  nothing tall: everything within 60 m of the path's line stands at least 30 m below a 3° glide path.
+- **The Round Town** stands overhead from the deck, ten kilometres up and beside the hub, a wheel of streets about a round
+  basin, by night a wheel of lights.
+- **The rim walls** are a street elevation 380 m high: three planted terraces on arcades in the open air; over them an arcade of
+  gardens to a lit cornice 50 m up, which marks the top of the air; above it, where there is none, three galleries of glass
+  between piers, and a ribbed parapet with the lamps along its top. Along the deck they stand back 30 m and hold its hangars.
+- Nothing outside the deck stands more than 25 m over the floor, since the air is ordinary only to 30 m; the open ground is as
+  flat as the core's floor (within 0.76 m), so that a craft down on a meadow stands on it, and the hills, to 8.5 m, are under
+  the woods.
+- For those who look twice (`web/src/ring-games.js`): **the turn clock** by the deck, a sundial for a place whose day is 142 s. A
+  sundial's style lies along its world's axis, so that its shadow keeps time on every date, and the Ring's axis lies level across
+  the band: so it is a level bar 21 m up, and its shadow walks along the floor over lines five seconds apart, 21 m × tan(ωt) from
+  the noon line. Beside the way in, a walk laid out as the involute of a circle, the path that anything let go takes over a floor
+  that turns under it. A hedge maze, a round garden in beds, pitches, courts and two running tracks.
+
+**The light** (`web/src/ring-light.js`; the Sun's part in plain numbers in `web/src/ring-sun.js`). The Sun stands where it is, and
+the Ring turns under it once in 142 s, so its light comes in over one wall's top and sweeps along the band, and the shadows of
+that wall, of the yokes and of the spokes go round with it. They are worked out for each pixel, not mapped, soft by the Sun's
+width at their distance; and so are the shadows of trees, houses and hills, by a short walk toward the Sun over a map of
+heights. For most of a turn the light is the Ring's own: cool lamps along the walls' tops, warm ones by the ways and in the
+windows, which go out in the Sun and come on again behind the shadow, so that a wave of lights runs round the wheel after it.
+Besides: the Earth's light, by how much of the face toward the Ring is lit; the wall across giving back what falls on it; and the
+lakes, which mirror the far side of the wheel, the walls and the Earth going by.
+
+**The air** is the core's own (`airTable`, `web/src/ring-air.js`: a table filled from `oc_ring_air` once, and no formula for it in
+any shader): a haze lit where the Sun is on it, with a faint sheet where the skin thins out, so that the layer's top can be seen
+from inside it. How much light it scatters is chosen, that of a hazy morning.
+
+**What moves** (`web/src/ring-moves.js`): launches on the lakes and the canals, trams along the walls' feet, sheep, birds over the
+water. Where each is comes from the flight's clock and a seed, so a flight flown again meets the same boats. The craft's own
+shadow runs over the land under it.
+
+**How it is drawn.** The plan is painted once into three maps round the whole band (`web/src/ring-land-paint.js`): colour and
+lamplight; metres to the shore and to a way's edge, the height of what stands there and of the ground; the slope, the rows, the
+woods. Distances stay sharp between two samples 4 m apart where a painted edge would smear. The land is one shader over patches
+drawn fine near the eye and coarse far off, three draws in all; the trees near by, of some 143,000 planted, are two triangles each,
+painted by code from six heights of the eye and lit leaf by leaf (`web/src/ring-trees.js`); the houses are one shape drawn many times.
+
+| | low | medium | high | ultra |
+|---|---|---|---|---|
+| the land's maps, round by across | 4,096 × 128 | 8,192 × 256 | 8,192 × 512 | the same |
+| trees drawn at once, and how far off | 1,100, 620 m | 7,000, 1.3 km | 16,000, 1.9 km | 30,000, 2.6 km |
+| houses, and how far off | 160, 900 m | 620, 2 km | all, 5 km | the same |
+| steps toward the Sun for the shadows on the land | 1 | 5 | 9 | 9 |
+| samples of the air on each line of sight | 2, at the corners of the land's pieces | 4 | 7, each with its own shadow | the same |
+
+What it costs, against the roofed Ring from the same seven places (2026-12-23, 1,280 × 720, the page of febed09 and this one run
+in turn, twice each, the lower kept; a frame's time from the pipeline's start to a one-pixel read that waits for it, in
+SwiftShader, so the times compare the two with each other and say nothing of a graphics card):
+
+| draws; triangles, thousands; ms | low, before → now | medium | high |
+|---|---|---|---|
+| 25 km out | 44 → 44; 37 → 39; 135 → 116 | 57 → 55; 135 → 114; 444 → 444 | 57 → 55; 196 → 187; 643 → 590 |
+| beside the hub, down a spoke | 31 → 31; 34 → 36; 103 → 94 | 43 → 42; 131 → 111; 218 → 200 | 44 → 66; 193 → 206; 285 → 249 |
+| 900 m over the band, along it | 20 → 26; 26 → 24; 162 → 152 | 33 → 42; 123 → 114; 613 → 513 | 33 → 48; 185 → 221; 735 → 702 |
+| the way in at 200 m | 29 → 36; 33 → 34; 159 → 146 | 41 → 50; 130 → 144; 343 → 363 | 41 → 55; 192 → 256; 447 → 400 |
+| the way in at 60 m | 27 → 32; 31 → 29; 183 → 146 | 40 → 48; 129 → 118; 417 → 277 | 40 → 53; 191 → 207; 544 → 325 |
+| hovering over the pad | 27 → 31; 31 → 29; 172 → 156 | 40 → 47; 129 → 118; 450 → 280 | 40 → 53; 191 → 208; 565 → 365 |
+| from the deck, up at the far side | 42 → 47; 36 → 40; 139 → 141 | 55 → 62; 134 → 129; 625 → 616 | 55 → 68; 195 → 217; 837 → 754 |
+
+Over the seven places that is 10 % less time at low, 13 % at medium and 17 % at high: no glass roof is drawn over the whole band any
+more, and the land is three draws. Making the open Ring when the page starts in it, or when the world is changed, takes about
+three seconds of one processor at medium, the plan and its maps two of them.
+
+**What is not here**: doors that open, people, the craft's lights on the land, rain. The core's floor runs to the band's edge,
+500 m from the plane, and its walls stand there; the drawn walls stand at 470 m and their terraces from 434, all round but at
+the deck, so a craft flown into them goes through the picture before it meets the core's wall. The walk at eye level is another
+drawing (`web/src/walk-world.js`).
 
 ### The map and the sound
 

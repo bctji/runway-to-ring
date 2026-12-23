@@ -73,6 +73,10 @@ export const RING_LIGHT = /* glsl */ `
     q += dot(q, q.yzx + 33.33);
     return fract((q.xx + q.yz) * q.zy);
   }
+  float sq(float x) { return x * x; }
+  // Fresnel's rise toward a grazing look, c the cosine to the surface's own facing. (pow() of a number a hair under
+  // nought is undefined: every base here is held to nought or more.)
+  float graze(float c) { float m = clamp(1.0 - c, 0.0, 1.0); return m * m * m * m * m; }
   float vnoise(vec2 p) {
     vec2 i = floor(p), u = fract(p);
     u = u * u * (3.0 - 2.0 * u);
@@ -204,8 +208,8 @@ export const RING_LIGHT = /* glsl */ `
   // gallery, own the hall's own number; and what the walls at (s, h) shine with, seen from afar, in the water.
   float busyHall(float id, float g, float own) { return smoothstep(0.5, 0.64, vnoise(vec2(id * 0.19 + g * 17.0, g * 3.1)) + 0.2 * (own - 0.5)); }
   float wallGlow(float s, float h) {
-    float y = (h - 66.0) / 74.0, g = floor(y);
-    return y < 0.0 || y > 2.81 ? 0.0 : (0.06 + 0.4 * busyHall(floor(s / 21.8166), g, 0.5)) * (1.0 - step(0.81, y - g));
+    float y = (h - 66.0) / 74.0, g = floor(clamp(y, 0.0, 2.0)), u = y - g;
+    return (0.06 + 0.4 * busyHall(s / 21.8166, g, 0.5)) * smoothstep(-0.08, 0.1, u) * (1.0 - smoothstep(0.7, 0.92, u));
   }
 `;
 
