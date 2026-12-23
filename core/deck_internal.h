@@ -68,7 +68,11 @@ V3 forceFor(const Over& o, const Frame& f, double sdd, double hdd, double cdd, V
 
 // ---- the craft as a jet -------------------------------------------------------------------------------
 
-void vectored(State& s, const Local& L, V3 fs, V3 nose, V3 up, V3 spin, double tilt, double* throttle);
+struct Jet { Q attitude; double nozzle; };   // how the craft gives a force: its attitude, and the drive's swivel
+
+Jet allocate(const State& s, V3 fs, V3 nose, V3 up, double tilt);
+void push(State& s, V3 fs, double nozzle, double* throttle);
+void vectored(State& s, const Local& L, V3 fs, V3 nose, V3 up, V3 spin, double tilt, double* throttle);   // both, and the turn to it
 void idle(State& s, double* throttle);
 V3 noseOver(const Over& o, const Frame& f, double heading);
 

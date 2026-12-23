@@ -157,7 +157,13 @@ V3 forceFor(const Over& o, const Frame& f, double sdd, double hdd, double cdd, V
 // the stars (ECI), fed forward to the rates. The mass is the guidance's, which a test may make wrong, and the
 // drive's thrust for a throttle the nominal one scaled by what the crew has learnt of it in flight (estimate).
 void vectored(State& s, const Local& L, V3 fs, V3 nose, V3 up, V3 spin, double tilt, double* throttle) {
-    const double mass = (M_DRY + s.prop) * (1 + s.deck.dMass) / (1 + s.deck.kT);   // the drive's thrust as learnt (estimate)
+    const Jet jet = allocate(s, fs, nose, up, tilt);
+    push(s, fs, jet.nozzle, throttle);
+    rateLoop(s, L, ratesToward(s, jet.attitude, 2.5, 0.4) + irot(s.q, spin));
+}
+
+// The attitude and the swivel for the force, as above.
+Jet allocate(const State& s, V3 fs, V3 nose, V3 up, double tilt) {
     V3 x0 = nose - up * dot(nose, up);
     if (norm(x0) < 1e-9) x0 = rot(s.q, {1, 0, 0}) - up * dot(rot(s.q, {1, 0, 0}), up);
     x0 = unit(x0);
@@ -191,8 +197,14 @@ void vectored(State& s, const Local& L, V3 fs, V3 nose, V3 up, V3 spin, double t
             delta = clampd(std::atan2(-dot(t, z0), dot(t, x0)), 0, NOZZLE_MAX);
         }   // under that, the swivel stays where it is: the small thrusters alone
     }
+    return {fromAxes(xb, yb, zb), delta};
+}
+
+// The swivel to delta; the throttle for as much of the force as lies along the drive, and the small thrusters for the rest.
+void push(State& s, V3 fs, double delta, double* throttle) {
+    const double mass = (M_DRY + s.prop) * (1 + s.deck.dMass) / (1 + s.deck.kT);   // the drive's thrust as learnt (estimate)
+    const double fm = norm(fs);
     s.nozzleCmd = delta;
-    const Q target = fromAxes(xb, yb, zb);
     // the drive along its axis as it will be over the step: the swivel moved at its rate, the attitude as it is
     const double nozzleNext = s.nozzle + clampd(delta - s.nozzle, -NOZZLE_RATE * OC_DT, NOZZLE_RATE * OC_DT);
     const V3 axis = rot(s.q, thrustAxis(nozzleNext));
@@ -203,7 +215,6 @@ void vectored(State& s, const Local& L, V3 fs, V3 nose, V3 up, V3 spin, double t
     const double thrNext = (cmd == 0 && s.thr + (cmd - s.thr) * (OC_DT / 0.4) < 1e-3) ? 0 : s.thr + (cmd - s.thr) * (OC_DT / 0.4);
     const V3 rest = irot(s.q, fs - axis * (s.prop > 0 ? thrNext * T_MAX / mass : 0));
     s.rcs = {clampd(rest.x, -RCS_ACC, RCS_ACC), clampd(rest.y, -RCS_ACC, RCS_ACC), clampd(rest.z, -RCS_ACC, RCS_ACC)};
-    rateLoop(s, L, ratesToward(s, target, 2.5, 0.4) + irot(s.q, spin));
 }
 
 // Nothing asked of the drive or the small thrusters, and no torque: on the deck, the gear holds the craft.
