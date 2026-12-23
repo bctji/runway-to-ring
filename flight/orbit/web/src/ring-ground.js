@@ -42,6 +42,28 @@ export const LAND_REACH = /* glsl */ `
   }
 `;
 
+// The craft's own shadow on the land and the deck. After RING_LIGHT.
+export const CRAFT_REACH = /* glsl */ `
+  uniform vec3 uCraft;         // where the craft is, and its nose and right wing, in the Ring's frame
+  uniform vec3 uNose;
+  uniform vec3 uWing;
+  // The craft's shadow: the Sun's ray from p, how near it passes, in the craft's own plan, a delta 34 m by 18.
+  float craftReach(vec3 p) {
+    vec3 d = uCraft - p;
+    float t = dot(d, uSun);
+    if (t < 0.0 || t > 6000.0) return 1.0;
+    vec3 m = p + t * uSun - uCraft;
+    if (dot(m, m) > 900.0) return 1.0;
+    vec3 roof = cross(uWing, uNose);
+    float k = dot(uSun, roof);
+    m -= uSun * (dot(m, roof) / (abs(k) > 0.15 ? k : 0.15 * sign(k + 1e-6)));    // onto the plane of the wings
+    float x = dot(m, uNose), y = abs(dot(m, uWing)), soft = 0.25 + 0.0047 * t;
+    float half_ = mix(9.0, 1.2, clamp((x + 14.0) / 30.0, 0.0, 1.0));              // the wing's half-width there
+    float in_ = min(min(half_ - y, x + 17.0), 17.0 - x);
+    return 1.0 - 0.92 * smoothstep(-soft, soft, in_);
+  }
+`;
+
 const VERTEX = /* glsl */ `
   #if TIER == 0
   ${RING_LIGHT}
@@ -75,31 +97,13 @@ const FRAGMENT = /* glsl */ `
   ${RING_LIGHT}
   ${LAND_REACH}
   uniform sampler2D uDetail;
-  uniform vec3 uCraft;         // the craft, for its own shadow on the land, and its nose and right wing
-  uniform vec3 uNose;
-  uniform vec3 uWing;
+  ${CRAFT_REACH}
   varying vec2 vPlan;
   varying vec3 vPos;
   #if TIER == 0
   varying vec4 vHaze;
   varying vec3 vFill;
   #endif
-
-  // The craft's shadow: the Sun's ray from p, how near it passes, in the craft's own plan, a delta 34 m by 18.
-  float craftReach(vec3 p) {
-    vec3 d = uCraft - p;
-    float t = dot(d, uSun);
-    if (t < 0.0 || t > 6000.0) return 1.0;
-    vec3 m = p + t * uSun - uCraft;
-    if (dot(m, m) > 900.0) return 1.0;
-    vec3 roof = cross(uWing, uNose);
-    float k = dot(uSun, roof);
-    m -= uSun * (dot(m, roof) / (abs(k) > 0.15 ? k : 0.15 * sign(k + 1e-6)));    // onto the plane of the wings
-    float x = dot(m, uNose), y = abs(dot(m, uWing)), soft = 0.25 + 0.0047 * t;
-    float half_ = mix(9.0, 1.2, clamp((x + 14.0) / 30.0, 0.0, 1.0));              // the wing's half-width there
-    float in_ = min(min(half_ - y, x + 17.0), 17.0 - x);
-    return 1.0 - 0.92 * smoothstep(-soft, soft, in_);
-  }
 
   // A line of half-width w every period along x, filtered to a pixel b wide.
   float bars(float x, float period, float w, float b) {
@@ -181,7 +185,7 @@ const FRAGMENT = /* glsl */ `
         float under = 1.0 - smoothstep(RF - 34.0, RF - 24.0, hr);
         vec3 stone = mix(vec3(0.05, 0.09, 0.03), vec3(0.3, 0.29, 0.27), under);
         seen = stone * (uSunLight * max(-side * uSun.y, 0.0) * wallReach(h, EDGE) + fillLight(h, vec3(0.0, -side, 0.0)));
-        seen += (uGlow * 1.5 * wallGlow(atan(h.x, h.z) * RF, RF - hr) + vec3(0.34, 0.25, 0.15) * (1.0 - smoothstep(2.0, 20.0, abs(RF - hr - 44.0)))) * dusk(wallReach(h, EDGE), dot(upAt(h), uSun));
+        seen += (uGlow * 1.5 * wallGlow(atan(h.x, h.z) * RF, RF - hr, side) + vec3(0.34, 0.25, 0.15) * (1.0 - smoothstep(2.0, 20.0, abs(RF - hr - 44.0)))) * dusk(dot(upAt(h), uSun));
       }
     }
   #endif
@@ -204,7 +208,7 @@ const FRAGMENT = /* glsl */ `
     float rows = E.b * 2.0 - 1.0, wood = E.a;
 
     float sunUp = dot(up, uSun), vis = sunReach(vPos, EDGE);
-    vec3 glow = uGlow * C.a * 1.15 * dusk(vis, sunUp);   // the lamps answer to the walls' and the yokes' shadow, not to a house's or a tree's
+    vec3 glow = uGlow * C.a * 1.15 * dusk(sunUp);
     vec3 colour;
 
     float shore = max(across * 0.75, 0.15);
