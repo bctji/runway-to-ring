@@ -15,13 +15,13 @@ export const GROUPS = {
   crew: ['crew', 'orbit', 'approach', 'dock', 'autoland', 'deck', 'takeoff', 'return', 'walk'],
   craft: ['gear', 'brake', 'sas-next', 'tv'],
   view: ['view', 'map', 'slower', 'faster'],
-  page: ['help', 'sound', 'pads', 'reset', 'quality', 'more'],
+  page: ['help', 'sound', 'pads', 'clear', 'reset', 'quality', 'more'],
 };
 
 // The key that does what the button does, shown on it where there is a keyboard, so that pressing it teaches the key.
 export const KEYS = {
   tour: '0', 'tour-landing': 'Shift-0', scenes: '\\', show: 'F4', crew: 'Space', orbit: 'O', approach: 'T', dock: 'P', deck: 'C', autoland: 'Shift-C', takeoff: '7', return: 'R', walk: 'Enter',
-  replay: '[', gear: 'G', brake: 'B', 'sas-next': '1–6', tv: '`', view: 'V', map: 'N', slower: ',', faster: '.', help: 'H', sound: 'Y', quality: '9', pads: '/', reset: 'Backspace',
+  replay: '[', gear: 'G', brake: 'B', 'sas-next': '1–6', tv: '`', view: 'V', map: 'N', slower: ',', faster: '.', help: 'H', sound: 'Y', quality: '9', pads: '/', clear: ']', reset: 'Backspace',
 };
 
 // The jobs of the crew's own, each with the mode that is it being done.
