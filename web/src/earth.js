@@ -86,6 +86,7 @@ const FRAGMENT = /* glsl */ `
   uniform float uNear;
   uniform float uFar;
   uniform float uGain;       // the exposure of the natural light
+  uniform float uVeil;       // the share of the air's veil kept looking straight down from above it
   uniform vec4 uLook;        // the print's: colour, the middle grey, the scale's steepness under it and over it
   uniform float uSunE;       // the Sun's irradiance, as three.js's Sun lights the craft
   uniform float uCityGain;
@@ -139,8 +140,15 @@ const FRAGMENT = /* glsl */ `
     if (cE > 0.0 && b < 0.0 && discE > 0.0) tEarth = cE / (-b + sqrt(discE));
     float nu = dot(d, uSun), hidden = 0.0;
     vec3 T, light = uSunE * skyLight(d, tEarth > 0.0, nu, T);   // the air's light along the ray, and what comes through it
-    vec3 natural, lamps = vec3(0.0);
-    if (tEarth > 0.0) {
+    // looking down through the air from above it, less of its veil than there is, as a photographer's filter takes it,
+    // so that the land keeps its colours; all of it toward the horizon and from low down
+    if (tEarth > 0.0) light *= mix(1.0, uVeil, smoothstep(2500.0, 30000.0, uAlt) * smoothstep(0.06, 0.4, dot(d, uEarthC) / (RE + uAlt)));
+    vec3 natural = vec3(0.0), lamps = vec3(0.0);
+    // the clouds first: what they add, and how much of what is behind they hide
+    WHEN(tEarth > 0.0 || uAlt < AIR_TOP * 0.5 || b * b > dot(o, o) - (RE + 20000.0) * (RE + 20000.0)) {
+      natural = cloudsOver(vec3(0.0), o, d, b, tEarth, nu, light, T, hidden);
+    }
+    WHEN(tEarth > 0.0) {
       vec3 P = o + d * tEarth;
       vec3 n = normalize(P);
       vec3 e = uToEcef * n, q = e * RE, sunE = uToEcef * uSun;
@@ -154,17 +162,17 @@ const FRAGMENT = /* glsl */ `
       if (mask > 0.02 && mask < 0.98) land = smoothstep(0.36, 0.64, mask + 0.3 * (textureLod(uGrain, q / 26000.0, grainLod(foot, 26000.0)).r - 0.5));
       vec3 sun = airSun(0.0, mus), sky = airSky(mus);
       #if CLOUD_SHADOWS
-        if (mus > -0.02) sun *= cloudShade(e, sunE, mus, foot);
+        WHEN(mus > -0.02 && hidden < 0.985) sun *= cloudShade(e, sunE, mus, foot);
       #endif
       vec3 back = vec3(0.0), albedo = vec3(0.0);
-      if (land > 0.0) {
+      WHEN(land > 0.0 && hidden < 0.985) {
         Ground G = landAt(e, q, uv, foot, east, north);
         albedo = G.albedo;
         // the ground's own slope takes the Sun; where the level ground is past sunset the high slopes still catch it
         float ndl = max(dot(G.normal, sunE), 0.0) * smoothstep(-0.06, 0.02, mus);
         back = land * albedo * (sun * ndl + sky) / PI;
       }
-      if (land < 1.0) {
+      WHEN(land < 1.0 && hidden < 0.985) {
         // the sea: its own colour, the sky in it, more of it toward the horizon, and the Sun's glint off its waves' slopes
         vec4 shape = textureLod(uShape, uv, log2(max(foot / uMapTexel.y, 1.0)));
         vec3 water = seaColour(q, shape.a, foot);
@@ -183,20 +191,19 @@ const FRAGMENT = /* glsl */ `
         vec3 sea = water * (sun * max(mus, 0.0) + sky) / PI + sky / PI * fres * mix(1.0, 2.0, pow(1.0 - cv, 3.0)) + sun * glint;
         // the polar seas' ice: floes thickening poleward from the season's edge
         float icy = max(smoothstep(uIceEdge.x, uIceEdge.x + 0.035, e.z), smoothstep(uIceEdge.y, uIceEdge.y + 0.035, -e.z));
-        if (icy > 0.0) {
+        WHEN(icy > 0.0) {
           float floe = smoothstep(1.0 - icy - 0.08, 1.0 - icy + 0.08, textureLod(uGrain, q / 210000.0, grainLod(foot, 210000.0)).b * 0.7 + 0.3 * textureLod(uGrain, q / 31000.0, grainLod(foot, 31000.0)).b);
           sea = mix(sea, vec3(0.62, 0.68, 0.74) * (sun * max(mus, 0.0) + sky) / PI, floe);
         }
         back += (1.0 - land) * sea;
         albedo = mix(water, albedo, land);
       }
-      natural = uSunE * back * T + light;
-      natural = cloudsOver(natural, o, d, b, tEarth, nu, light, T, hidden);
+      natural += (uSunE * back * T + light) * (1.0 - hidden);
       // the towns' lights, out of the Sun; a speckle of streets where a pixel is smaller than a town
       float night = smoothstep(0.06, -0.1, mus);
-      if (night > 0.0) {
+      WHEN(night > 0.0) {
         float town = textureLod(uCities, uv, log2(max(foot / uCityTexel, 1.0))).r;
-        if (town > 0.0) {
+        WHEN(town > 0.0) {
           vec4 g = textureLod(uGrain, q / 14000.0, grainLod(foot, 14000.0));
           vec3 tint = mix(vec3(1.0, 0.62, 0.3), vec3(1.0, 0.86, 0.66), g.g);
           lamps = uCityGain * tint * town * town * (0.3 + 1.4 * smoothstep(0.35, 0.8, g.r)) * night * (1.0 - 0.9 * hidden) * T;
@@ -206,22 +213,20 @@ const FRAGMENT = /* glsl */ `
       if (uDebug == 2) natural = light;
       if (uDebug == 3) natural = vec3(mask, land, hidden);
       if (uDebug == 4) natural = uSunE * back;
-      tHit = tEarth;
-      return vec4(print(natural) + lamps, 0.0);
     }
+    tHit = tEarth;
+    if (tEarth > 0.0) return vec4(print(natural) + lamps, 0.0);
     float behind = 0.04 * pow(max(nu, 0.0), 800.0);   // a little glare round the Sun
     #if !SMOOTH_ONLY
       // the Sun's disc, darker toward its limb
       float r = sqrt(max(0.0, 1.0 - nu * nu)) / 0.00465;
       behind += (1.0 - smoothstep(0.9, 1.05, r)) * (0.6 + 0.4 * sqrt(max(0.0, 1.0 - min(r, 1.0) * min(r, 1.0)))) * 1800.0 * step(0.0, nu);
     #endif
-    natural = light + T * uSunE * behind;
-    if (uAlt < AIR_TOP * 0.5 || dot(o + d * max(-b, 0.0), o + d * max(-b, 0.0)) < (RE + 20000.0) * (RE + 20000.0)) natural = cloudsOver(natural, o, d, b, -1.0, nu, light, T, hidden);
+    natural += (light + T * uSunE * behind) * (1.0 - hidden);
     vec3 colour = print(natural);
     #if !SMOOTH_ONLY
       colour += airglow(o, d, b);
     #endif
-    tHit = -1.0;
     return vec4(colour, dot(T, vec3(0.333)) * (1.0 - hidden));
   }
 
@@ -368,7 +373,8 @@ export class Earth {
       uNear: { value: 1 },
       uFar: { value: 1e8 },
       uGain: { value: 1 },
-      uLook: { value: new THREE.Vector4(1.28, 0.2, 0.24, 0.42) },
+      uLook: { value: new THREE.Vector4(1.3, 0.2, 0.26, 0.42) },
+      uVeil: { value: 0.55 },
       uSunE: { value: 3.2 },
       uCityGain: { value: 0.09 },
       uDebug: { value: 0 },
@@ -577,7 +583,7 @@ export class Earth {
     this.paint(q);
     this.sky.setSize(q.skyWidth, q.skyRows, q.viewSteps);
     const costs = {
-      BANDS: q.bands, CLOUD_SHADOWS: q.cloudShadows ? 1 : 0, GLITTER: q.glitter ? 1 : 0, RELIEF_BROAD: '5.0', RELIEF_FINE: '1.25',
+      BANDS: q.bands, CLOUD_SHADOWS: q.cloudShadows ? 1 : 0, GLITTER: q.glitter ? 1 : 0, RELIEF_BROAD: '8.0', RELIEF_FINE: '4.6',
     };
     for (const m of [this.material, this.composite, this.bandMaterial, this.low]) {
       const pass = m.defines.EARTH_PASS;
@@ -603,7 +609,7 @@ export class Earth {
       const b = this.blocks = noiseBlocks(q.grain);
       for (const [name, data] of [['uGrain', b.grain], ['uBump', b.bump]]) {
         const t = new THREE.Data3DTexture(data, b.n, b.n, b.n);
-        Object.assign(t, { format: THREE.RGBAFormat, type: THREE.UnsignedByteType, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, wrapR: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, unpackAlignment: 1 });
+        Object.assign(t, { format: THREE.RGBAFormat, type: THREE.UnsignedByteType, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, wrapR: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapNearestFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, unpackAlignment: 1 });
         t.needsUpdate = true;
         put(name, t);
       }

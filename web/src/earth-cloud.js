@@ -18,30 +18,34 @@ export const CLOUD_GLSL = /* glsl */ `
 
   float grainLod(float foot, float size) { return log2(max(foot * uGrainN / size, 1.0)); }
 
-  // How thick low cloud is at q, 0 none to 1: puffs a few kilometres across in clumps, or a sheet in cells tens of
-  // kilometres wide with clear lanes between, by the map's kind, where the noise stands over the share left clear.
+  // How far low cloud stands over the bare share of the sky at q: under nought there is none, and the more over it
+  // the thicker. Puffs a few kilometres across that gather in clumps with clear lanes between, or a sheet in cells
+  // tens of kilometres wide, by the map's kind.
   float lowAt(vec3 q, vec4 w, float foot) {
-    if (w.r < 0.01) return 0.0;
-    vec4 a = textureLod(uGrain, q / 118000.0 + 0.13, grainLod(foot, 118000.0));
-    vec4 b = textureLod(uGrain, TURN * q / 17500.0 + 0.07 * a.g, grainLod(foot, 17500.0));
-    float puffs = 0.34 * a.r + 0.24 * a.b + 0.42 * b.b, sheet = puffs;
+    if (w.r < 0.01) return -1.0;
+    vec4 a = textureLod(uGrain, q / 131000.0 + 0.13, grainLod(foot, 131000.0));
+    vec4 b = textureLod(uGrain, TURN * q / 16500.0 + 0.09 * a.rgb, grainLod(foot, 16500.0));
+    float share = w.r * mix(0.3 + 1.4 * a.g, 1.0, max(w.g, smoothstep(0.55, 0.95, w.r)));
+    float puffs = 0.26 * a.r + 0.22 * a.b + 0.52 * b.b, sheet = puffs;
     if (w.g > 0.05) {
-      vec4 c = textureLod(uGrain, q / 330000.0 + 0.41 + 0.05 * (a.rgb - 0.5), grainLod(foot, 330000.0));
-      sheet = 0.55 * c.b + 0.2 * a.b + 0.25 * b.r;
+      vec4 c = textureLod(uGrain, q / 356000.0 + 0.41 + 0.06 * (a.rgb - 0.5), grainLod(foot, 356000.0));
+      sheet = 0.42 * c.b + 0.26 * a.b + 0.2 * b.b + 0.12 * a.r;
     }
-    float n = clamp((mix(puffs, sheet, w.g) - 0.5) * 1.75 + 0.5, 0.0, 1.0), t = 1.0 - w.r;
-    return smoothstep(t - 0.03, t + mix(0.42, 0.5, w.g), n + 0.05 * w.r);
+    float n = clamp((mix(puffs, sheet, w.g) - 0.5) * 1.8 + 0.5, 0.0, 1.0);
+    return n - 1.0 + share;
   }
-  // And high cloud: fibres drawn out along the parallels, and over storms a white shield with a broken edge.
+  // And high cloud: fibres drawn out along the winds, and over storms a white shield with a broken edge.
   float highAt(vec3 q, vec4 w, float foot) {
-    if (w.b < 0.02) return 0.0;
-    vec4 a = textureLod(uGrain, q * vec3(1.0, 1.0, 2.6) / 520000.0 + 0.6, grainLod(foot, 260000.0));
-    vec4 b = textureLod(uGrain, (q + 21000.0 * (a.rgb - 0.5)) * vec3(1.0, 1.0, 3.4) / 88000.0, grainLod(foot, 33000.0));
-    float n = clamp((0.5 * a.r + 0.5 * b.r - 0.5) * 1.6 + 0.5, 0.0, 1.0), t = 1.0 - w.b;
-    float wisps = smoothstep(t - 0.1, t + 0.75, n) * 0.72;
-    float tower = w.a > 0.02 ? smoothstep(1.0 - w.a - 0.05, 1.0 - w.a + 0.3, clamp((0.5 * a.b + 0.5 * b.b - 0.5) * 1.7 + 0.5, 0.0, 1.0)) : 0.0;
-    return max(wisps, tower);
+    if (w.b < 0.02) return -1.0;
+    vec4 a = textureLod(uGrain, q * vec3(1.0, 1.0, 1.7) / 640000.0 + 0.6, grainLod(foot, 400000.0));
+    vec4 b = textureLod(uGrain, (q + 15000.0 * (a.rgb - 0.5)) * vec3(1.0, 1.0, 4.6) / 163000.0, grainLod(foot, 36000.0));
+    float n = clamp((0.6 * a.r + 0.4 * b.g - 0.5) * 1.5 + 0.5, 0.0, 1.0), wisps = 0.5 * (n - 1.0 + w.b);
+    if (w.a < 0.02) return wisps;
+    vec4 c = textureLod(uGrain, TURN * q / 74000.0 + 0.05 * a.rgb, grainLod(foot, 74000.0));
+    return max(wisps, clamp((0.35 * a.b + 0.65 * c.b - 0.5) * 1.5 + 0.5, 0.0, 1.0) - 1.0 + min(1.0, w.a * 1.15));
   }
+  float lowCover(float h) { return h <= 0.0 ? 0.0 : 1.0 - exp(-h * (4.0 + 26.0 * h)); }
+  float highCover(float h, float storm) { return h <= 0.0 ? 0.0 : 1.0 - exp(-h * mix(1.9 + 1.5 * h, 9.0 + 14.0 * h, smoothstep(0.05, 0.4, storm))); }
 
   // The distance along the ray to the shell at height h, or -1: from o (b = o.d, the eye alt over the sphere).
   float shellAt(float b, float h) {
@@ -51,15 +55,15 @@ export const CLOUD_GLSL = /* glsl */ `
     return c > 0.0 ? (b < 0.0 ? c / (-b + s) : -1.0) : -b + s;
   }
 
-  // A cloud's light: d how thick it is here, sunward how thick a step toward the Sun; mus the Sun's height there; nu
-  // the ray's angle from the Sun; h its height. For sunlight of 1.
-  vec3 cloudLight(float d, float sunward, float mus, float nu, float h, vec3 sun, vec3 sky) {
-    float side = clamp(0.62 + 1.25 * (d - sunward), 0.12, 1.15);
-    float body = mix(0.55, 1.0, smoothstep(0.0, 0.55, d));
+  // A cloud's light: h how far it stands up here, sunward how far a step toward the Sun; mus the Sun's height there;
+  // nu the ray's angle from the Sun. For sunlight of 1.
+  vec3 cloudLight(float h, float sunward, float mus, float nu, vec3 sun, vec3 sky) {
+    float thin = exp(-6.0 * h), low = 1.0 - smoothstep(0.1, 0.6, mus);
+    float side = clamp(0.74 + mix(1.35, 2.6, low) * (h - sunward), 0.16, 1.12) * mix(1.0, 0.72, thin);
     // the sides of a billow face a low Sun that the ground under it only grazes
-    float falls = max(0.0, 0.78 * mus + 0.22 * smoothstep(-0.02, 0.2, mus)) + 0.05 * smoothstep(-0.05, 0.05, mus);
-    float through = (1.0 - d) * 0.9 * airPhaseM(nu) * smoothstep(-0.05, 0.03, mus);   // the silver lining
-    return sun * (0.92 / PI * side * body * falls + through) + sky * (0.86 / PI) * mix(0.7, 1.0, body);
+    float falls = max(0.0, 0.76 * mus + 0.24 * smoothstep(-0.02, 0.2, mus)) + 0.05 * smoothstep(-0.05, 0.05, mus);
+    float through = thin * 0.5 * airPhaseM(nu) * smoothstep(-0.05, 0.03, mus);   // the silver lining
+    return sun * (0.95 / PI * side * falls + through) + sky * (0.88 / PI) * mix(0.62, 1.0, clamp(side, 0.0, 1.0));
   }
 
   // Both layers over what is behind them. o, d: the ray in three.js's axes; tEnd: how far it goes before the ground, or
@@ -77,46 +81,45 @@ export const CLOUD_GLSL = /* glsl */ `
       vec3 p = o + d * t, n = normalize(p), e = uToEcef * n;
       float cosv = abs(dot(n, d)), foot = t * uPixelAngle / sqrt(max(cosv, 0.02));
       vec4 w = weatherAt(e, foot);
-      if (isLow ? w.r < 0.01 : w.b < 0.02) continue;
+      WHEN(isLow ? w.r >= 0.01 : w.b >= 0.02) {
       vec3 q = e * RE, toward = sunE - e * dot(sunE, e);
       float reach = max(isLow ? 1500.0 : 9000.0, foot * 1.5), mus = dot(n, uSun);
       vec3 q2 = q + normalize(toward + 1e-5) * reach;
       float thick = isLow ? lowAt(q, w, foot) : highAt(q, w, foot);
-      if (thick <= 0.002) continue;
+      WHEN(thick > 0.0) {
       #if CLOUD_SHADOWS
         float sunward = isLow ? lowAt(q2, w, foot) : highAt(q2, w, foot);
       #else
-        float sunward = thick * 0.8;
+        float sunward = 0.75 * thick;
       #endif
       vec3 sun = airSun(h, mus);
       // the high cloud's shadow on the low
       #if CLOUD_SHADOWS
-        if (isLow && mus > 0.02) {
-          vec3 es = normalize(e + sunE * ((HIGH_AT - LOW_AT) / RE) / max(mus, 0.12));
-          vec4 ws = weatherAt(es, foot);
-          sun *= 1.0 - 0.6 * highAt(es * RE, ws, foot);
+        if (isLow) {
+          vec4 ws = weatherAt(normalize(e + sunE * ((HIGH_AT - LOW_AT) / RE) / max(mus, 0.12)), foot);
+          sun *= 1.0 - 0.7 * smoothstep(0.25, 0.95, max(ws.b * 0.7, ws.a));
         }
       #endif
-      vec3 lit = uSunE * cloudLight(thick, sunward, mus, nu, h, sun, airSky(mus));
-      float alpha = isLow ? 1.0 - exp(-5.5 * thick) : 1.0 - exp(-(2.2 + 4.0 * w.a) * thick);
+      vec3 lit = uSunE * cloudLight(thick, sunward, mus, nu, sun, airSky(mus));
+      float alpha = isLow ? lowCover(thick) : highCover(thick, w.a);
       // the air before the cloud: its share of the whole ray's light, by what each lets through
       float up = dot(-d, n);
       vec3 Tc = uAlt > h ? (uAlt > AIR_TOP ? airT(h, up) : clamp(airT(h, up) / max(airT(uAlt, -b / (RE + uAlt)), vec3(1e-3)), 0.0, 1.0)) : clamp(airT(uAlt, b / (RE + uAlt)) / max(airT(h, -up), vec3(1e-3)), 0.0, 1.0);
       vec3 before = light * clamp((1.0 - Tc) / max(1.0 - through, vec3(1e-3)), 0.0, 1.0);
       float fade = smoothstep(0.004, 0.03, cosv);   // edge on, a layer has no depth here: let it go
       alpha *= fade;
-      c = mix(c, lit * Tc + before, alpha);
+      c = c * (1.0 - alpha) + (lit * Tc + before) * alpha;
       hidden = hidden + (1.0 - hidden) * alpha;
+      } }
     }
     return c;
   }
 
-  // How much of the Sun the clouds let down to the ground at e.
+  // How much of the Sun the clouds let down to the ground at e: the low cloud's own shapes, the high one's by its map.
   float cloudShade(vec3 e, vec3 sunE, float mus, float foot) {
     float k = 1.0 / max(mus, 0.1);
-    vec3 el = normalize(e + sunE * (LOW_AT / RE) * k), eh = normalize(e + sunE * (HIGH_AT / RE) * k);
-    vec4 wl = weatherAt(el, foot), wh = weatherAt(eh, foot);
-    float a = lowAt(el * RE, wl, foot * 1.4), b = highAt(eh * RE, wh, foot * 2.0);
-    return (1.0 - 0.8 * (1.0 - exp(-4.0 * a))) * (1.0 - 0.6 * b);
+    vec3 el = normalize(e + sunE * (LOW_AT / RE) * k);
+    vec4 wl = weatherAt(el, foot), wh = weatherAt(normalize(e + sunE * (HIGH_AT / RE) * k), foot);
+    return (1.0 - 0.82 * lowCover(lowAt(el * RE, wl, foot * 1.4))) * (1.0 - 0.6 * smoothstep(0.25, 0.95, max(wh.b * 0.7, wh.a)));
   }
 `;

@@ -12,6 +12,9 @@ export const GROUND_GLSL = /* glsl */ `
   uniform highp sampler3D uGrain;
   uniform highp sampler3D uBump;
   uniform float uGrainN;       // the blocks' side, texels
+  // Done once where the condition holds. A loop and not an if: software GL, and some GPUs, work out both sides of an
+  // if at every pixel, and a loop that no pixel of a group enters costs nothing
+  #define WHEN(c) for (int once = 0; once < 1 && (c); once++)
   uniform vec2 uMapTexel;      // m a texel at the equator: the land's maps, the shape's
   uniform vec2 uIceEdge;       // the sine of the latitude where the sea's ice begins, north and south
 
@@ -70,7 +73,7 @@ export const GROUND_GLSL = /* glsl */ `
     // snow lies on the heights first, and slides off the steepest sides
     float ts = mix(1.12, -0.12, bare.a) - 0.5;
     float snow = smoothstep(ts - 0.1, ts + 0.1, mix(n * 0.7, ridge * 0.9 + n * 0.25, rough));
-    G.albedo = mix(G.albedo, vec3(0.78, 0.83, 0.88) * (1.0 + 0.12 * tone), snow);
+    G.albedo = mix(G.albedo, vec3(0.62, 0.67, 0.73) * (1.0 + 0.2 * tone), snow);
     // the slopes: the map's own, steepened as a relief globe's are, and the ridges it is too coarse to hold
     vec3 across = fall - e * dot(fall, e);
     G.normal = normalize(e - RELIEF_BROAD * (steepE * east + steepN * north) - RELIEF_FINE * rough * across);
