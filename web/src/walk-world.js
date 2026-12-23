@@ -11,6 +11,7 @@ import { RING } from './core.js';
 import { BOX, WALK, WHERE } from './walk-core.js';
 import { DECK, DECK_A, DECK_DOOR, DECK_HALF, DECK_WALL } from './ring-plan.js';
 import { walkLights } from './ground-light.js';
+import { NEAR_TIERS, NearWorld } from './ground-near.js';
 import { BULKHEADS, DECK_LEN, DECK_MID, HALF, RF, RIM_R, ROOF_R, SEALED, SECTOR, STREET, WALK_TIERS, fromDeck, outward, spinward } from './walk-math.js';
 
 const SECTORS = WALK.streets;         // the floor in sixty parts, each centred on its cross street
@@ -905,6 +906,9 @@ export class WalkWorld {
     this.tier = null;
     this.earthAt = new THREE.Vector3();
     this.camera = null;                     // the walker's (walk-view.js)
+    this.near = null;                       // what is drawn within a couple of hundred metres (ground-near.js)
+    this.exposure = undefined;              // how bright the picture is, once the near world says; else the page's own
+    this.dt = 0;
     this.smallFar = Infinity;
     this.scene = new THREE.Scene();
     this.lights = walkLights(this.scene);
@@ -978,7 +982,24 @@ export class WalkWorld {
     ring.scene = { earth: this.earthAt.set(...earth), t, craft: null };
     ring.update([0, 0, 0], [0, 1, 0], [1, 0, 0], t, sun, lit ? 1 : 0, this.ctx.renderer.getPixelRatio());
     if (ring.open) ring.open.camera = this.camera;   // it learns its camera from what it draws near the eye, and there is nothing yet
+    if (this.near && this.near.far !== ring.open) { this.near.dispose(); this.near = null; }   // built again since, for another tier
+    const q = NEAR_TIERS[this.tier];
+    if (!this.near && q && ring.open && this.ctx.pipeline && this.ctx.pipeline.canFloat) this.near = new NearWorld(this.scene, this.ctx, q, ring.open);
   }
+
+  // What a frame needs before its own passes, the camera being where it will be drawn from: what stands near built and
+  // sorted, and the Sun's own views of it for the shadows.
+  before(camera) {
+    if (!this.near || !this.sky) return;
+    const e = camera.matrixWorld.elements, eye = [e[12], e[13], e[14]], ahead = [-e[8], -e[9], -e[10]], t = Math.tan((camera.fov * Math.PI) / 360);
+    const s = Math.atan2(eye[0], eye[2]) * RF, cos = Math.cos(Math.min(1.5, Math.atan(t * Math.hypot(1, camera.aspect)) + 0.08));
+    this.near.update(eye, { s: s < 0 ? s + 2 * Math.PI * RF : s, c: eye[1] }, ahead, cos, this.dt, this.sky);
+    this.near.before(eye, this.sky, camera, this.jumped);
+    this.exposure = this.near.exposure;
+    this.jumped = false;
+  }
+  // The eye has been put somewhere else at once: nothing carries over from where it was.
+  jump() { this.jumped = true; if (this.near) this.near.exposure = null; }
 
   // settings: a graphics tier's (quality.js); the walk takes its name. Rebuilds the shaders when it changes.
   setQuality(settings) {
@@ -1003,6 +1024,7 @@ export class WalkWorld {
   // what blinks
   update(o, dt, eye = null, t = 0) {
     this.light.uTime.value = t;
+    this.dt = dt;
     this.borrow();
     if (eye) {
       for (const sector of this.sectors) {

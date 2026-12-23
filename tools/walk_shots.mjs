@@ -125,7 +125,16 @@ export async function shoot({ world, tier, shots, out, size, pagePath, time = fa
     const page = await browser.page(), errors = [];
     await page.send('Runtime.enable');
     page.on('Runtime.exceptionThrown', (e) => errors.push(e.exceptionDetails?.exception?.description ?? e.exceptionDetails?.text));
-    page.on('Runtime.consoleAPICalled', (e) => { if (e.type === 'error' || e.type === 'warning' || e.type === 'log') log(`  [${e.type}] ${e.args.map((a) => a.value ?? a.description ?? '').join(' ').slice(0, 1800)}`); });
+    // a shader that does not compile ends the run: nothing after it is worth the wait
+    let broken;
+    const failed = new Promise((_, no) => { broken = no; });
+    failed.catch(() => {});
+    page.on('Runtime.consoleAPICalled', (e) => {
+      const text = e.args.map((a) => a.value ?? a.description ?? '').join(' ');
+      if (/GPU stall/.test(text)) return;
+      if (e.type === 'error' || e.type === 'warning' || e.type === 'log') log(`  [${e.type}] ${text.slice(0, 1800)}`);
+      if (/Shader Error/.test(text)) broken(new Error('a shader does not compile'));
+    });
     await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, LONG);
     await page.goto(`${pathToFileURL(pagePath).href}?q=${tier}&res=fixed&walk=floor${world === 'open' ? '&world=open' : ''}`, LONG);
     for (const end = Date.now() + LONG; ;) {
@@ -138,8 +147,8 @@ export async function shoot({ world, tier, shots, out, size, pagePath, time = fa
     await page.evaluate(`${HELPER} shots.still(); ${evaluate}`, LONG);
     for (const [name, shot] of Object.entries(shots)) {
       const t0 = Date.now(), hour = typeof shot.hour === 'string' ? HOURS[shot.hour] : shot.hour ?? 0;
-      await page.evaluate(`shots.stand(${JSON.stringify({ ...shot, hour })})`, LONG);
-      const frames = await page.evaluate('shots.settle()', LONG);
+      await Promise.race([page.evaluate(`shots.stand(${JSON.stringify({ ...shot, hour })})`, LONG), failed]);
+      const frames = await Promise.race([page.evaluate('shots.settle()', LONG), failed]);
       const { data } = await page.send('Page.captureScreenshot', { format: 'png' }, LONG);
       const file = join(out, `${name}.png`);
       writeFileSync(file, Buffer.from(data, 'base64'));
