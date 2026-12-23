@@ -102,6 +102,7 @@ export class Craft {
     this.envMap = null;
     this.state = { ...REST };
     this.plumes = [];   // the drive's plumes are fx.js's
+    this.swivels = true;   // it has its own swivelling ducts, jets and probe: deck-view.js and dock-view.js need add none
     // light thrown on the craft from its own frame: place, size of the source, colour times power (W/sr-like, chosen
     // against the scene's Sun of 3.2); fx.js sets them each frame
     this.lamps = Array.from({ length: 4 }, () => ({ p: new THREE.Vector3(), size: 1, colour: new THREE.Vector3() }));

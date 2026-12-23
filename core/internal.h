@@ -306,6 +306,9 @@ void boomReset(State& s);
 void boomSee(State& s, const Local& L);            // at the start of each step the craft flies
 void boomWriteOut(const State& s);
 
+// craft.cpp: what the craft's own parts are doing (orbit_craft.h), read from the state; it too only observes.
+void craftWriteOut(const State& s);
+
 void writeOut();   // orbit_core.cpp: every readouts block, from the state as it stands
 
 // sky.cpp: where the Sun and the Moon are, for the flight's date and time (orbit_sky.h); sets sunEci
