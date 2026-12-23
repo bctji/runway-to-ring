@@ -92,6 +92,7 @@ export class OpenStage {
     // the hangar and the rest, and the light on them
     const light = lightOn(world, this.hallAt, { sun, lit, litPart, earth });
     this.yard.light({ ...light, eye: view.eye, sun, t: o.t, tube: this.tube });
+    this.yard.tubeNear(view.eye);
     this.room = Math.min(1, 0.4 + 0.25 * light.sunLight[1] * Math.max(0, light.sunUp));
     const level = light.sunLight[1] * Math.max(0, light.sunUp);
     this.shade.both.uSun.value.set(...sun);
