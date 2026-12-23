@@ -185,7 +185,7 @@ export class LandMaps {
         const [x, y] = local(h, s, c), d = Math.min(h.l / 2 - Math.abs(x), h.w / 2 - Math.abs(y)), a = Math.min(1, Math.max(0, 0.5 + d / texel));
         if (a <= 0) return;
         lay(k, roof, a);
-        if (a > 0.4) { this.top[k] = Math.max(this.top[k], g + h.h + h.ridge * 0.55); this.kind[k] = KIND.house; this.wood[k] = 0; this.path[k] = Math.min(this.path[k], -1); this.rows[k] = 0; }
+        if (a > 0.4) { this.top[k] = g + h.h + h.ridge * 0.55; this.kind[k] = KIND.house; this.wood[k] = 0; this.path[k] = Math.min(this.path[k], -1); this.rows[k] = 0; }
       });
       // its windows' light on the ground about it
       this.each(h.s - m, h.s + m, h.c - m, h.c + m, 7, (k, s, c) => { const [x, y] = local(h, s, c), d = Math.hypot(Math.max(0, Math.abs(x) - h.l / 2), Math.max(0, Math.abs(y) - h.w / 2)); if (d > 0 && d < 9) this.lamp[k] = Math.max(this.lamp[k], 0.3 * (1 - d / 9)); });
@@ -288,13 +288,13 @@ export function plant(maps, { spacing = 9 } = {}) {
   const r = rng(90210), cells = Math.ceil(ROUND / CELL), bins = Array.from({ length: cells }, () => []);
   const L = land();
   const add = (s, c, tall, kind) => {
-    s = wrapS(s);
+    s = Math.fround(wrapS(s));   // as it will be kept, so that it is counted in the cell it is kept in
     const k = maps.index(s, c), g = Math.max(0, maps.ground[k]);
     const h = Math.min(tall, TOP_M - 0.5 - g);
     bins[Math.min(cells - 1, Math.floor(s / CELL))].push([s, c, g, h, kind, r()]);
   };
   // whether a tree may stand at (s, c): on dry open ground, clear of ways and houses
-  const free = (s, c, m) => { const k = maps.index(s, c); return maps.water[k] < -1.5 && maps.path[k] < -m && maps.kind[k] !== KIND.house && maps.kind[k] !== KIND.deck && maps.kind[k] !== KIND.sport; };
+  const free = (s, c, m) => { const k = maps.index(s, c); return maps.water[k] < -1.5 && (maps.water[k] < -9 || waterAt(wrapS(s), c) < -1.5) && maps.path[k] < -m && maps.kind[k] !== KIND.house && maps.kind[k] !== KIND.deck && maps.kind[k] !== KIND.sport; };
   // the woods, the parks' clumps, single trees in the meadows and the gardens
   const across = Math.floor((2 * LAND) / spacing), round = Math.floor(ROUND / spacing);
   for (let i = 0; i < round; i++) for (let j = 0; j < across; j++) {
@@ -327,7 +327,7 @@ export function plant(maps, { spacing = 9 } = {}) {
         if (!p.trees && r() < 0.45) continue;
         const m = side * (p.half + 1.7), s = pts[i][0] - ((b[1] - a[1]) / l) * m, c = pts[i][1] + ((b[0] - a[0]) / l) * m, k = maps.index(s, c);
         if (s > DECK_S0 - 20 && s < DECK_S1 + 20) continue;
-        if (maps.water[k] > -1 || maps.kind[k] === KIND.house || maps.path[k] > 0.4 || Math.abs(c) > LAND - 4) continue;
+        if (waterAt(wrapS(s), c) > -1 || maps.kind[k] === KIND.house || maps.path[k] > 0.4 || Math.abs(c) > LAND - 4) continue;
         add(s, c, p.trees ? (p.kind === 'quay' ? 9 : 10) + r() * 1.5 : 7 + 5 * r(), kind);
       }
     }
@@ -350,7 +350,8 @@ export function plant(maps, { spacing = 9 } = {}) {
   // the terraces along the walls' feet: small trees on the first two, shrubs and hanging green on the last
   for (const side of [-1, 1]) for (let t = 0; t < 3; t++) {
     const every = t === 2 ? 5.5 : 9.5, h = STEP_M * (t + 1);
-    for (let s = r() * every; s < ROUND; s += every * (0.75 + 0.5 * r())) {
+    for (let at = r() * every; at < ROUND; at += every * (0.75 + 0.5 * r())) {
+      const s = Math.fround(at);
       if (s > DECK_S0 - 8 && s < DECK_S1 + 8) continue;
       if (L.falls.some((f) => f.side === side && Math.abs(along(s, f.s)) < f.w)) continue;
       const c = side * (LAND + t * STEP_W + 3.2 + r() * 4), cell = Math.min(cells - 1, Math.floor(s / CELL));

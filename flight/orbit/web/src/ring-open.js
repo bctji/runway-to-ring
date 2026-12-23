@@ -19,7 +19,7 @@ import { deckMesh, wallMesh } from './ring-walls.js';
 export const OPEN_TIERS = {
   low: { level: 0, map: [4096, 128], ground: [[14, 12], [6, 5], [2, 1]], groundFar: [400, 1300], trees: 1100, treeFar: 620, treeSize: 48, spacing: 12, houses: 160, houseFar: 900, lamps: 2, along: 360, round: 8 },
   medium: { level: 1, map: [8192, 256], ground: [[36, 30], [14, 12], [4, 3]], groundFar: [600, 1700], trees: 7000, treeFar: 1300, treeSize: 64, spacing: 9, houses: 620, houseFar: 2000, lamps: 1, along: 720, round: 16 },
-  high: { level: 2, map: [8192, 512], ground: [[64, 60], [28, 24], [8, 6]], groundFar: [700, 2000], trees: 16000, treeFar: 1900, treeSize: 96, spacing: 8.5, houses: 996, houseFar: 5000, lamps: 1, along: 1440, round: 24 },
+  high: { level: 2, map: [8192, 512], ground: [[44, 38], [20, 16], [6, 5]], groundFar: [600, 1800], trees: 16000, treeFar: 1900, treeSize: 96, spacing: 8.5, houses: 996, houseFar: 5000, lamps: 1, along: 1440, round: 24 },
 };
 
 function mapTexture(bytes, w, h, srgb, anisotropy) {

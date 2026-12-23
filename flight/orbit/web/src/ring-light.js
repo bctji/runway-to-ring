@@ -2,60 +2,18 @@
 // a rim wall's top and cut by the yokes and the spokes, so that their shadows go round the floor once a turn; the
 // light the wall across gives back; the two lines of lamps along the walls' tops, which are all the light there is
 // for most of a turn; the Earth's; and the layer of air on the floor, by the core's own density (ring-air.js's
-// table: no formula for it here). The same rules in plain numbers (sunOver) for the tests and for the rest of the
-// page. Everything is in the Ring's frame: y the axis, a point at angle a and radius r at (r sin a, y, r cos a). MIT.
+// table: no formula for it here). The Sun's way in, in plain numbers, is ring-sun.js's. Everything is in the Ring's frame: y the axis, a point at angle a and radius r at (r sin a, y, r cos a). MIT.
 
 import * as THREE from 'three';
-import { HUB_PORT_M, RING } from './core.js';
+import { RING } from './core.js';
+import { EDGE, HALF, STEP, SUN, YOKE } from './ring-sun.js';
 
-export const EDGE = RING.width / 2 - 30;   // m: the rim walls' inner faces, from the Ring's plane (over the deck, HALF)
-export const HALF = RING.width / 2;
-// The yoke across the band at each spoke's end (orbit_core.h's, by way of core.js): from r0 to r1 from the axis,
-// `half` metres each way round from the spoke's line.
-export const YOKE = { r0: RING.rim, r1: RING.roof, half: 32, ...(RING.yoke || {}) };
-const SUN = 0.00465;                       // rad: half the Sun's width, which softens a shadow's edge by its distance
-const STEP = (2 * Math.PI) / RING.spokes;
+export { EDGE, HALF, YOKE };
 export const LAMP_R = RING.rim + 4;        // m from the axis: the lamps along the walls' tops
 export const AIR_TOP = 50;                 // m: the table's reach (OC_AIR_TOP_M)
 
 const f = (x) => { const t = Number(x).toFixed(6).replace(/0+$/, ''); return t.endsWith('.') ? `${t}0` : t; };
-
-// ---- in plain numbers ---------------------------------------------------------------------------
-
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-function offSpoke(x, z, k = Math.round(Math.atan2(x, z) / STEP)) { const a = Math.atan2(x, z) - k * STEP; return [Math.atan2(Math.sin(a), Math.cos(a)), k]; }
-
-// How much of the Sun reaches the point p in the band, d the unit way to the Sun: over the wall's top on the Sun's
-// side, past the yokes (solid) and the spokes (a lattice round a lift tube: two fifths of the light). As the
-// shaders' sunReach, term for term; a test holds the shadows to the straight lines they are.
-export function sunOver(p, d, edge = EDGE) {
-  const side = d[1] < 0 ? -1 : 1, ay = Math.max(Math.abs(d[1]), 1e-3), t = (edge - side * p[1]) / ay;
-  const x = p[0] + t * d[0], z = p[2] + t * d[2], soft = 1 + SUN * t;
-  const v = smoothstep(-soft, soft, RING.rim - Math.hypot(x, z));
-  return v > 0 ? v * (1 - frameShade(p, d)) : 0;
-}
-export function frameShade(p, d) {
-  let shade = 0;
-  const a = d[0] * d[0] + d[2] * d[2], b = p[0] * d[0] + p[2] * d[2], rr = p[0] * p[0] + p[2] * p[2];
-  const D1 = b * b - a * (rr - YOKE.r1 * YOKE.r1), D0 = b * b - a * (rr - YOKE.r0 * YOKE.r0);
-  if (b < 0 && D1 > 0 && rr > YOKE.r1 * YOKE.r1) {
-    const t1 = (-b - Math.sqrt(D1)) / a, t0 = D0 > 0 ? (-b - Math.sqrt(D0)) / a : -b / a;
-    const [o1, k] = offSpoke(p[0] + t1 * d[0], p[2] + t1 * d[2]), [o0] = offSpoke(p[0] + t0 * d[0], p[2] + t0 * d[2], k);
-    const s1 = o1 * YOKE.r1, s0 = o0 * YOKE.r0, soft = 0.5 + SUN * t1;
-    if (Math.abs(p[1] + t1 * d[1]) < HALF) shade = smoothstep(-soft, soft, Math.min(Math.max(s0, s1), YOKE.half) - Math.max(Math.min(s0, s1), -YOKE.half));
-  }
-  const ts = -p[1] / (Math.abs(d[1]) > 1e-4 ? d[1] : 1e-4);
-  if (ts > 0) {
-    const x = p[0] + ts * d[0], z = p[2] + ts * d[2], r = Math.hypot(x, z), [o, k] = offSpoke(x, z);
-    if (r * Math.cos(o) > RING.collar.r && r < YOKE.r0) {
-      const across = Math.abs(d[0] * Math.cos(k * STEP) - d[2] * Math.sin(k * STEP)), slide = ((RING.spoke / 2) * across) / Math.max(Math.abs(d[1]), 0.05);
-      const soft = 1 + SUN * ts, m = Math.abs(r * Math.sin(o)), h = RING.spoke / 2 + slide;
-      shade = Math.max(shade, 0.42 * smoothstep(h + soft, h - soft, m), 0.9 * smoothstep(9 + soft, 9 - soft, m));
-    }
-  }
-  return shade;
-}
 
 // ---- the uniforms, shared by every material of the open Ring --------------------------------------
 
@@ -123,12 +81,15 @@ export const RING_LIGHT = /* glsl */ `
 
   vec3 upAt(vec3 p) { float r = length(p.xz); return r > 0.01 ? vec3(-p.x, 0.0, -p.z) / r : vec3(0.0, 1.0, 0.0); }
 
-  // Over the wall's top on the Sun's side, edge metres from the plane.
+  // Over the wall's top on the Sun's side, its inner edge edge metres from the plane, which cuts light on its way in
+  // toward the axis; light on its way out is cut by the outer one.
   float wallReach(vec3 p, float edge) {
-    float side = uSun.y < 0.0 ? -1.0 : 1.0;
-    float t = (edge - side * p.y) / max(abs(uSun.y), 1e-3);
+    float side = uSun.y < 0.0 ? -1.0 : 1.0, ay = max(abs(uSun.y), 1e-3);
+    float t = (edge - side * p.y) / ay;
+    vec2 q = p.xz + t * uSun.xz;
+    if (dot(q, uSun.xz) > 0.0) { t += (HALF - edge) / ay; q = p.xz + t * uSun.xz; }
     float soft = 1.0 + ${f(SUN)} * t;
-    return smoothstep(-soft, soft, RIM - length(p.xz + t * uSun.xz));
+    return smoothstep(-soft, soft, RIM - length(q));
   }
   // The yokes' and the spokes' shadow at p: where the light crosses the yokes' two faces, how far round it is from
   // the spoke's line; where it crosses the spokes' plane, how far from the nearest one.
@@ -238,7 +199,14 @@ export const RING_LIGHT = /* glsl */ `
     return albedo * (uSunLight * max(dot(n, uSun), 0.0) * vis + fillLight(p, n) + glow);
   }
   // Lamps and windows are out while the Sun is on them, and come on as it leaves.
-  float dusk(float vis, float sunUp) { return 1.0 - 0.94 * smoothstep(0.02, 0.5, vis * smoothstep(-0.02, 0.12, sunUp)); }
+  float dusk(float vis, float sunUp) { return 1.0 - 0.975 * smoothstep(0.02, 0.5, vis * smoothstep(-0.02, 0.12, sunUp)); }
+  // Which stretches of the walls' galleries are lit from top to bottom at night (ring-walls.js), 0 to 1: id the bay, g the
+  // gallery, own the hall's own number; and what the walls at (s, h) shine with, seen from afar, in the water.
+  float busyHall(float id, float g, float own) { return smoothstep(0.5, 0.64, vnoise(vec2(id * 0.19 + g * 17.0, g * 3.1)) + 0.2 * (own - 0.5)); }
+  float wallGlow(float s, float h) {
+    float y = (h - 66.0) / 74.0, g = floor(y);
+    return y < 0.0 || y > 2.81 ? 0.0 : (0.06 + 0.4 * busyHall(floor(s / 21.8166), g, 0.5)) * (1.0 - step(0.81, y - g));
+  }
 `;
 
 // The end of every fragment shader of the open Ring: through the air, and out.
@@ -248,5 +216,3 @@ export const RING_OUT = /* glsl */ `
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
 `;
-
-export { HUB_PORT_M };
