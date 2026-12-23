@@ -470,7 +470,7 @@ function draw(ctx, o, f) {
   }
   aimWalk(eye, view.fwd, lean, fov, aspect);
   if (open) v.play.seen(eye);
-  if (v.world.before) v.world.before(v.cam);   // what it draws for itself first: its shadows, its mirrors
+  if (v.world.before) v.world.before(renderer, v.cam);   // what it draws for itself first: its shadows, its mirrors
   // an eye that opens in the dark: as the near world has it out of doors, and further in the hangar
   const indoors = open ? inHall(o.s, o.c) : 0;
   v.hall += (indoors - v.hall) * (v.hall < 0 ? 1 : 1 - Math.exp(-ctx.dt / 0.9));

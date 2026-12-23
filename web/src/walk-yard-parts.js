@@ -423,7 +423,7 @@ export function endWall(boxes, end) {
     P.box(at - out * half - 0.02, at - out * half + 0.02, b.c0, b.c1, 0.0, 0.22, { stuff: STUFF.paint, tint: YELLOW, own: 1, ao: 0.9 }, out > 0 ? 's' : 'S');   // on the deck's side, the deck's warning along its foot
   }
   const steel = { stuff: STUFF.steel, tint: [0.1, 0.17, 0.2], ao: [0.8, 1] }, words = { stuff: STUFF.paint, tint: WHITE, ao: 1 };
-  const gates = [-WALK.gateC, 0, WALK.gateC];
+  const gates = end < 0 ? [WALK.gateA0, 0, WALK.gateA1] : [WALK.gateB0, 0, WALK.gateB1];
   gates.forEach((c, k) => {
     for (const side of [-1, 1]) {   // a post each side, a lamp on it
       const p = c + side * (WALK.gate / 2 + 0.16);
@@ -432,7 +432,7 @@ export function endWall(boxes, end) {
     }
     P.box(at - 0.12, at + 0.12, c - WALK.gate / 2, c + WALK.gate / 2, 3.0, 3.62, steel, 'sSud');
     // the way each side leads
-    const name = ['GATE 1', 'GATE 2', 'GATE 3'][k], size = 0.32, toLand = `${name}  THE LAND`, toDeck = `${name}  FLIGHT DECK`;
+    const name = `GATE ${(end < 0 ? 1 : 4) + k}`, size = 0.32, toLand = `${name}  THE LAND`, toDeck = `${name}  FLIGHT DECK`;
     const lay = (text, dir) => { const l = wordsLong(text, size); P.letters(text, [at + dir * 0.125, c + (dir > 0 ? 1 : -1) * (l / 2), 3.15], [0, dir > 0 ? -1 : 1, 0], [0, 0, 1], size, words); };
     lay(toLand, -out);
     lay(toDeck, out);
