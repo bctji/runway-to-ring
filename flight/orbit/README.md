@@ -1802,7 +1802,7 @@ and its noise is as low as it is wide: the roar deepens on the climb as it goes.
 | an entry | the fire's roar and spit as loud as the stagnation heating (Sutton and Graves: as √ρ v³) |
 | thrust vectoring | the gimbal's actuators, as fast as it swings; the plume's note falling as it is bent; outside, the drive louder and duller by turns as its plume swings across the camera (a jet is loudest 30 to 60 degrees off its axis and 15 dB down ahead of the nozzle); the buffet beating slower as the speed bleeds off; the airframe groaning as its load changes |
 | the gear | tyres and joints, the brakes, a thud and a chirp at touchdown as hard as the sink rate (back down within 2 s, a bounce: softer, no chirp), the legs' motor and lock |
-| the drive | a thump and a knock as it lights and as it stops: lit from 1 % of thrust until under 0.3 %, so the approach's throttle, held near 5 %, lights it once. Then its pumps run down, and its bells tick as they cool, twice a second at first and sparser for minutes (Newton's cooling, 75 s to 1/e) |
+| the drive | a thump and a knock as it lights and as it stops, the last as hard as it still burnt half a second before, so that a drive that tails off goes out softly: lit from 1 % of thrust until under 0.3 %, so the approach's throttle, held near 5 %, lights it once. Then its pumps run down, and its bells tick as they cool, twice a second at first and sparser for minutes (Newton's cooling, 75 s to 1/e) |
 | docking | a clunk, four latches, the winch that draws the craft in, a hiss as the pressures meet, the last heavy knock as it is home; and from then on the wheel's own turning, through the port. A bang on a hard contact, found from a jolt with nothing pushing |
 | the roofed Ring's deck | in vacuum, so all of it the structure's: below |
 | the open Ring's | in vacuum until the last fifty metres, and then in air: below |
@@ -1816,9 +1816,10 @@ thinned as 1 / r, its high notes taken by the distance first, and from where the
 (HRTF); and the lowest of it once more off the ground, a few milliseconds later, so that notes come and go as the
 craft leaves the runway. Past the speed of sound only a camera inside the drive's Mach cone hears it, and in the
 crew's steep climb the chase camera, trailing level behind, is outside it. What it still hears is its own rush: it
-goes through the air as fast as the craft does, and that thins to nothing by itself. Mach 1 is the sound
-barrier's own part's (`web/src/boom-sound.js`); without it a thump aboard and an N-wave (`conePassed`, `nwave`)
-stand in. Time run faster is played 3 dB quieter at each doubling and not at all from 50×, and the moments only
+goes through the air as fast as the craft does, and that thins to nothing by itself. Mach 1, and the cone going over a
+listener, are the sound barrier's own part's ("The sound barrier", above), which plays through this engine's hull,
+limiter and volume (`boom-sound.js`); the engine's own simpler ones, a thump aboard and an N-wave (`nwave`, a rule of
+scale), sound only where that part is not. Time run faster is played 3 dB quieter at each doubling and not at all from 50×, and the moments only
 near real time.
 
 **The open Ring's air** (`handoff/RING_AIR_SPEC.md`, 3.4 and 5.2). How thick the air is anywhere is the core's to
@@ -1835,13 +1836,19 @@ say (`ctx.core.ringAir`, `airAt`), never the sound's.
 
 So the approach is silent outside, with only the structure's voices in the cockpit; at 50 m the plume meets the
 air and the roar comes up from under hearing, climbing as the air closes round the plume, all but the last
-decibel of it in the 7 s the autoland takes over the skin's first 15 m. Two things send it back. The deck's
-plating does, late by the way down and up, and more so the higher the craft is: the notes that this takes out sweep
-upward as it settles. And so does the top of the air: a sound cannot go on where there is nothing to carry it, and
-a surface that cannot hold a pressure returns a wave upside down. The band has no roof, and its sky answers. Under
-thirty metres the plume tears the air along the deck too. When the drive stops, its own sound comes back from the
-rim walls 470 m to either side, 2.7 s later and again at 5.5, and then, over the few seconds ears take after
-something loud, the place: the breeze, water let down the walls' terraces, leaves, the town at the deck's
+decibel of it in the 7 s the autoland takes over the skin's first 15 m. (The chase view looks down on the deck from
+25 m over the craft, out of the air until the craft is nearly down: its ear goes no higher than the craft.) Two things
+send it back. The deck's plating does, late by the way down and up, and more so the higher the craft is: the notes that
+this takes out sweep upward as it settles. And so does the top of the air: a sound cannot go on where there is nothing to
+carry it, and a surface that cannot hold a pressure returns a wave upside down. The band has no roof, and its sky
+answers, a better mirror than any roof: it takes 0.2 dB of a note at 1 kHz each time, 0.8 at 2 kHz and 4 at 4 kHz, worked
+out from the core's own air as it thins. Under thirty metres the plume tears the air along the deck too.
+
+A band as long as the wheel is round is no room that a sound fills. What comes back to the craft is a list
+(`sheetImages`): the sky and the plating between them, again and again, each 0.3 s after the last; and the rim walls,
+470 m to either side, 2.8 s late, and once more at 5.5. So when the drive stops its roar is still coming back from half a
+kilometre off for three seconds, ten decibels down, and out of the end of that, over the few seconds ears take after
+something loud, comes the place: the breeze, water let down the walls' terraces, leaves, the town at the deck's
 edge, the craft ticking as it cools, the wheel turning under it.
 
 What lies about the listener is asked of the land's own plan (`web/src/ring-land.js`), four times a second, at 80
@@ -1850,8 +1857,9 @@ sound goes round the band and not up, and falls as a line's does, 3 dB each time
 thirds of what is heard of a town's murmur comes from over a hundred metres off, and on the bare middle of the flight
 deck, 750 m from anything, the country is still there. Leaves are heard only near by, for the air takes their high
 notes. A bell stands at each spoke's foot and is struck once a turn, as the Sun comes over it, so that they are struck
-one after another round the wheel, 23.6 s apart; a bell is heard late by its way, 7.6 s from the pads, and
-swims, because it comes by the sky as well, up to four times up and down.
+one after another round the wheel, 23.6 s apart; a bell is heard late by its way, 7.7 s from the pads for the two nearest, 23 for the
+next two (the far side's are thirteen kilometres off, and not heard), and swims, because it comes by the sky as well, up to
+four times up and down.
 
 **The roofed Ring's flight deck.** Over it the craft is in vacuum, the deck's roof being open, so a camera outside
 hears nothing and the cockpit hears only what the structure carries; the deck's moments are found from its
@@ -1878,18 +1886,22 @@ that each octave dies away at its own time; its level against a sound at a metre
 | room | volume | reverberation time, 125 Hz, 1 kHz, 4 kHz | critical distance | what else |
 |---|---|---|---|---|
 | the roofed band, floor to roof, wall to wall, but for the deck's sector | 8.7 km³ | 109, 26, 5.3 s | 1,040 m | the roof's glass 298 m over the ear answers 1.74 s after any sound, with more energy than the band's whole diffuse answer, then the floor and the roof again at 3.49 s |
-| the open band, its air as deep as if it were all as thick as at the floor, 38 m | 1.2 km³ | 18, 5.9, 2.7 s | 810 m | the sky, 0.28 s after any sound, and again each 0.29 s, fainter and turned over each time; the walls at 2.7 s |
 | the hub's lobby, a drum 300 m across and 80 m long | 5.7 million m³ | 18, 4.5, 3.3 s | 64 m | its far side, a concave mirror, sends a sound back focused, 1.75 s on |
 | a lift's car, 10 m square, 3 m high, its ceiling lined | 300 m³ | 1.0, 0.44, 0.54 s | 1.5 m | boxy |
 
-So a footstep is nearly dry in the band and roomy in a car. At its diffuse field's own level the band's answer
+The open band is none of these: there a sound comes back by the images above, the sky's 0.29 s after it, 40 dB under
+what it was at a metre, upside down and whole, for the top of the air is smooth; what has met the land comes drawn out, by as
+much as the land is uneven.
+
+So a footstep is nearly dry in the bands and roomy in a car. At its diffuse field's own level the roofed band's answer
 to a footstep is 56 dB under it, deep under the band's own hum: it is lifted 20 dB (`ROOMS.band.lift`), and the
-open band's 14, as the Moon's earthshine is lifted, so that the band's size is heard at all; even so they stay the
-driest. A room's answer is made the first time the ear is in it: a tenth of a second's work for the band.
+open band's 8, as the Moon's earthshine is lifted, so that their size is heard at all; even so they stay the
+driest. The answers are a tenth of a second's work or two each: like the beds they are made between frames, and asked for
+while the Ring is still 300 km off, or the rooms' while the craft is at the port or on the deck.
 
 | | what is heard |
 |---|---|
-| the roofed band | its air and the town's murmur, all its far sounds together; the air handling |
+| the roofed band | its air and the town's murmur, all its far sounds together; the air handling; and there as in the lobby and the lifts, the wheel's own turning |
 | the canal | its water, lapping in slow lumps, and its bubbles, each ringing at Minnaert's frequency for its size (3.26 m/s over the radius) and rising; a line of sound, so 3 dB less each time the distance doubles, not a point's 6, heard from the nearest open water and muffled where a street or a plaza decks it over |
 | the open band | its leaves, its water, its towns, its falls, the wheel, the bells: above. All of it as thick as the air at the walker's head, so that who climbs out of the air climbs into silence |
 | footsteps | one a stride: the cadence 1.87 steps a second at a walk and 2.85 running at one g, and, the Froude number's similarity, as g to the 0.3 at a given speed, so in the lobby's 0.03 g a walk is a slow bound; as hard as the weight's and the speed's square roots; on what the plan says is under the foot: grass (soft, dark), paving (a sharp heel), tarmac, gravel (a crunch), a bridge's hollow deck, the lobby's grip floor, a car's steel |
@@ -1897,7 +1909,7 @@ driest. A room's answer is made the first time the ear is in it: a tenth of a se
 | the ball | each bounce from where it is, as hard as the fastest it fell before it turned back |
 | the lifts | the doors sliding and stopping, the brakes setting and letting go, from where they are; aboard a moving car its motor, the air in the tube and the rails' rumble rising with its speed |
 | a draught | at an open lift door: a spoke's tube is a chimney 4.7 km tall, and the least difference of warmth between its air and the band's draws a wind through a door left open in it |
-| the hub's lobby | near-silence: its vents, a low hum, no town |
+| the hub's lobby | near-silence: its vents, the wheel, no town |
 | the hatch | its latches, the seal's breath, its weight swinging shut, going in and coming back aboard |
 
 **What the craft tells its pilot**, by a voice without words (a buzz shaped by two resonances, as a mouth shapes
@@ -1924,9 +1936,9 @@ seconds of each moment, at the volume the page starts with (70 %), held within 1
 |---|---|---|---|---|---|---|
 | the take-off | −20 | −16.5 | | an entry at its hottest | −21.5 | nothing: outside its cone |
 | the climb at Mach 0.8 | −21.5 | | | the landing roll on 17C | −22.5 | −21 |
-| full power above the air | −25.5 | nothing | | down to the open Ring's deck | −22 | −20 |
+| full power above the air | −25.5 | nothing | | down to the open Ring's deck | −24 | −21.5 |
 | coasting in orbit | −42 | nothing | | on that deck, the drive stopped | −37 | −37 |
-| docking | −29 | nothing | | the roofed band; its lobby | −36; −45.5 | |
+| docking | −29 | nothing | | the roofed band; its lobby | −36; −41.5 | |
 | the roofed Ring's deck | −26 | nothing | | a street in the open Ring's town | −33 | |
 
 The same tests hold that no moment's true peak passes −3 dBFS (the take-off's is −7), that moving the ear from
@@ -1954,8 +1966,9 @@ long and a simpler ceiling, and is slower than this machine by its own measure:
 
 (Each the best of four six-second renders, the old instrument and the new by turns.) The beds are worked out from when the
 page is there, about 4 ms of work in a turn, so that by the first key they are ready: for the flight's ten, half a second
-in all the first time, the longest turn 25 ms (node, the same machine). A room's answer is made when the ear first comes
-into it.
+in all the first time, the longest turn 25 ms (node, the same machine). Giving a finished answer to the browser's convolver
+takes it 36 ms, once. Played on a real clock, docking and landing hold up no frame for more than 33 ms, and each knock is
+on time.
 
 Other parts play their moments through `ctx.sound`:
 
@@ -1972,13 +1985,16 @@ bells ticking), the deck's and the walk's are found from the readouts and need n
 frame its readouts are the sound's, from the sound's own frame (the walk calls the other parts' updates for the sky,
 and the sound leaves those to it).
 
+A fault in the sound is said in the status line and does not stop the flight; after the third the sound is off.
+
 What is weak. The rooms are statistical (Eyring's diffuse field), not traced: the band's nearer buildings,
 its spokes and the deck's bulkheads give no early reflections of their own, and its low notes ring for a
 minute or two where its answer is cut at 8 s. The materials stand for what the drawing shows. The open band's
-answer is made for an ear in its middle, wherever the ear is. The top of the air is taken for a flat mirror that loses
-a tenth of a wave's pressure; the skin under it, twenty metres deep, would bend and spread the longest waves. Far
-sounds are given louder than they would be, the more so the fainter they are (`FAR`), since a loudspeaker has not an
-ear's range. Nobody has yet listened with instruments to a real craft of this kind: the drive is a fiction, and its
+answer is made for an ear in its middle, wherever the ear is, and the craft's for one ten metres up. The top of the air is
+taken for a flat mirror at fifty metres; the skin under it, twenty metres deep, would turn the longest waves back lower.
+Far sounds are given louder than they would be, the more so the fainter they are (`FAR`), and the walls' answer to the
+drive two and a half times what it is, since a loudspeaker has not an ear's range. The walk's sounds come from the
+walker's spoke's lift only, and a ball bounces only off floors (not the blocks' walls). Nobody has yet listened with instruments to a real craft of this kind: the drive is a fiction, and its
 levels and notes are chosen where they are not worked out. The sound was made by measurement and by looking, not by ear.
 
 ### The tour

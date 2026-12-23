@@ -22,13 +22,14 @@ async function shared(jobs, pages = 4) {   // several pages at once, each taking
 // loudest thing there is; the coast after it the quietest; between them each is where its moment asks for it.
 const SET = [
   ['takeoff', 'chase', 30, -16.5], ['takeoff', 'cockpit', 30, -20], ['climb', 'cockpit', 15, -21.5], ['vacuum', 'cockpit', 10, -25.5],
-  ['cutoff', 'cockpit', 20, -36.5], ['docking', 'cockpit', 22, -29], ['deck', 'cockpit', 25, -26], ['entry', 'cockpit', 12, -21.5],
-  ['landing', 'cockpit', 45, -22.5], ['landing', 'chase', 45, -21], ['openRing', 'chase', 50, -20], ['openRing', 'cockpit', 50, -22],
-  ['band', 'cockpit', 10, -36], ['openBand', 'cockpit', 10, -33], ['lobby', 'cockpit', 8, -45.5], ['vectoring', 'cockpit', 14, -20.5],
+  ['cutoff', 'cockpit', 20, -38.5], ['docking', 'cockpit', 22, -29], ['deck', 'cockpit', 25, -26], ['entry', 'cockpit', 12, -21.5],
+  ['landing', 'cockpit', 45, -22.5], ['landing', 'chase', 45, -21], ['openRing', 'chase', 56, -19.5, { from: 52 }], ['openRing', 'cockpit', 56, -24, { from: 52 }],
+  ['openRing', 'from the Ring', 56, -18, { from: 52 }],   // beside the pad
+  ['band', 'cockpit', 10, -36], ['openBand', 'cockpit', 10, -33], ['lobby', 'cockpit', 8, -41.5], ['vectoring', 'cockpit', 12, -20],
 ];
 
 test('each moment of the flight is as loud as it was set to be, and none reaches full scale', { skip, timeout }, async () => {
-  const got = await shared(SET.map(([moment, view, seconds]) => ({ moment, view, seconds }))), lines = [];
+  const got = await shared(SET.map(([moment, view, seconds, , args]) => ({ moment, view, seconds, args }))), lines = [];
   SET.forEach(([moment, view, , set], k) => {
     const m = got[k].measures;
     lines.push(`${moment} (${view}): ${m.shortTerm.toFixed(1)} LUFS, peak ${db(m.truePeak).toFixed(1)} dBFS`);
@@ -42,7 +43,7 @@ test('each moment of the flight is as loud as it was set to be, and none reaches
 test('in vacuum the camera outside is given exactly nothing: over the roofed Ring\'s deck, in orbit under the drive, and on the way down to the open Ring until the air', { skip, timeout }, async () => {
   const [deck, vacuum, cutoff, down] = await shared([{ moment: 'deck', view: 'chase', seconds: 25 }, { moment: 'vacuum', view: 'chase', seconds: 4 }, { moment: 'cutoff', view: 'chase', seconds: 10 }, { moment: 'openRing', view: 'chase', seconds: 14, samples: true }]);
   for (const [name, r] of Object.entries({ deck, vacuum, cutoff })) assert.equal(r.measures.peak, 0, name);
-  // down the autoland's path from 58 m: silence, and then the roar, from the first of it to within 6 dB of all it is up there
+  // down the autoland's path from 62 m: silence, and then the roar, rising out of nothing
   const [l] = down.channels, first = l.findIndex((v) => v !== 0) / 48000;
   assert.ok(first > 1.5 && first < 9, `the first sound at ${first.toFixed(1)} s`);
   const at = (t) => down.curve.find((c) => c.t >= t).lufs;
