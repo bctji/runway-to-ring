@@ -28,6 +28,8 @@ export function openLight() {
     uGlow: { value: new THREE.Vector3(1.0, 0.62, 0.3) },    // the lamps along the ways, and the windows
     uAir: { value: null },                                  // the air's density over the floor's, by height: 0 to AIR_TOP across the texture
     uTime: { value: 0 },
+    uNear: { value: new THREE.Vector3() },                  // someone on foot (ground-near.js): where they are,
+    uNearM: { value: new THREE.Vector3(0, 0, 0) },          // and how far from them the ground, the houses and the trees are theirs to draw, m
   };
 }
 
@@ -62,6 +64,8 @@ export const RING_LIGHT = /* glsl */ `
   uniform vec3 uGlow;
   uniform sampler2D uAir;
   uniform float uTime;
+  uniform vec3 uNear;
+  uniform vec3 uNearM;
 
   float hash12(vec2 p) {
     vec3 q = fract(vec3(p.xyx) * 0.1031);

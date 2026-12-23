@@ -1,0 +1,232 @@
+// The walk's near world in plain numbers (ground-*.js): that its shapes are whole and face outward, that its houses keep
+// to the plan and the air's height, that what stops a walker is what they see, that shores, ways, people and light do
+// what they say. Runs with flight/web's three.js for the two modules that need it. MIT.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { register } from 'node:module';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { Kit, MAT, archEdge, turned } from '../src/ground-kit.js';
+import { buildHouse, castHouse, houseSolids } from '../src/ground-house.js';
+import { birds, figure, walkers } from '../src/ground-folk.js';
+import { OpenPlace, along, runsNear } from '../src/ground-plan.js';
+import { OpenSolids } from '../src/ground-solid.js';
+import { SHAPES, buildBridge, buildPier, paced, quayWall, shoreLines } from '../src/ground-street.js';
+import { growClump, growTree } from '../src/ground-tree-shape.js';
+import { SPECIES } from '../src/ring-land-paint.js';
+import { TOP_M } from '../src/ring-land.js';
+import { solidsOf, TILE_S } from '../src/walk-land.js';
+import { WALK } from '../src/walk-core.js';
+
+const here = dirname(fileURLToPath(import.meta.url)), three = join(here, '..', '..', '..', 'web', 'node_modules', 'three', 'build', 'three.module.js');
+const why = !existsSync(three) && 'three.js is not installed: npm ci in flight/web';
+let light = null, near = null;
+if (!why) {
+  register(`data:text/javascript,export async function resolve(s, c, next) { return s === 'three' ? { url: ${JSON.stringify(pathToFileURL(three).href)}, shortCircuit: true } : next(s, c); }`);
+  light = await import('../src/ground-light.js');
+  near = await import('../src/ground-near.js');
+}
+const place = new OpenPlace(), plan = new OpenSolids(place);
+
+// How much of a shape's faces, by area, are wound against the way their corners say they face; and its corners' bounds
+function look(k) {
+  let bad = 0, all = 0;
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < k.nv * 3; i++) { const v = k.pos[i]; assert.ok(Number.isFinite(v), 'a corner that is somewhere'); lo[i % 3] = Math.min(lo[i % 3], v); hi[i % 3] = Math.max(hi[i % 3], v); }
+  for (let t = 0; t < k.ni; t += 3) {
+    const [a, b, c] = [k.idx[t], k.idx[t + 1], k.idx[t + 2]], P = (i) => [k.pos[i * 3], k.pos[i * 3 + 1], k.pos[i * 3 + 2]], A = P(a), B = P(b), C = P(c);
+    const e = B.map((v, i) => v - A[i]), f = C.map((v, i) => v - A[i]), n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]], area = Math.hypot(...n) / 2;
+    const m = [0, 1, 2].map((i) => k.nor[a * 4 + i] + k.nor[b * 4 + i] + k.nor[c * 4 + i]);
+    all += area;
+    if (n[0] * m[0] + n[1] * m[1] + n[2] * m[2] < -1e-9) bad += area;
+  }
+  return { bad: bad / Math.max(all, 1e-9), lo, hi };
+}
+
+test('every face of the kit\'s shapes is wound the way it faces, and a closed one holds the volume it should', () => {
+  const box = new Kit();
+  box.box(-1, 2, 0, 4, -0.5, 0.5, 'lrudfb');
+  assert.equal(look(box).bad, 0);
+  let vol = 0;
+  for (let t = 0; t < box.ni; t += 3) { const P = [0, 1, 2].map((j) => { const i = box.idx[t + j] * 3; return [box.pos[i], box.pos[i + 1], box.pos[i + 2]]; }); vol += (P[0][0] * (P[1][1] * P[2][2] - P[1][2] * P[2][1]) - P[0][1] * (P[1][0] * P[2][2] - P[1][2] * P[2][0]) + P[0][2] * (P[1][0] * P[2][1] - P[1][1] * P[2][0])) / 6; }
+  assert.ok(Math.abs(vol - 12) < 1e-5, `a box of 3 x 4 x 1 holds ${vol}: all its faces outward`);
+  const tube = new Kit();
+  tube.tube(0, 0, 0, 0.3, 2, 0.1, 0.2, 0.1, 9, { cap: true });
+  assert.equal(look(tube).bad, 0, 'a tube and its cap');
+  const turnedBox = new Kit();
+  turnedBox.F = turned(3, 1, -2, 0.7);
+  turnedBox.box(0, 1, 0, 1, 0, 1, 'lrudfb');
+  assert.equal(look(turnedBox).bad, 0, 'in a frame of its own');
+  const arch = archEdge(0, 2, 2.1, 8);
+  assert.ok(Math.abs(arch[4][1] - 3.1) < 1e-9 && Math.abs(arch[0][1] - 2.1) < 1e-9, 'an arch springs where it is told and rises half its width');
+});
+
+test('the street\'s shapes, the trees, the people, the bridges: none with its faces inside out', () => {
+  for (const [name, make] of Object.entries(SHAPES)) assert.ok(look(make()).bad < 0.02, `${name}: ${(100 * look(make()).bad).toFixed(1)} % of it faces in`);
+  for (const kind of [0, 1, 2]) {
+    const { kit, bones } = figure(kind), l = look(kit);
+    assert.ok(l.bad < 0.01, `figure ${kind}`);
+    assert.equal(bones.length, kit.nv, 'a bone to each corner');
+    assert.ok(l.lo[1] >= -0.01 && l.hi[1] > 1.65 && l.hi[1] < 1.85, `a person stands ${l.hi[1].toFixed(2)} m tall on the ground`);
+  }
+  for (const s of SPECIES) for (const fine of [0, 1]) { const k = growTree(s, 5, fine), l = look(k); assert.ok(l.hi[1] > 0.7 && l.hi[1] < 1.35 && l.lo[1] > -0.4, `${s}: a metre tall, more or less: ${l.lo[1].toFixed(2)} to ${l.hi[1].toFixed(2)}`); assert.ok(k.triangles > 60, s); }
+  for (const g of ['ivy', 'ivyUp', 'trail', 'bloom', 'tuft', 'bush', 'reed']) assert.ok(growClump(g).triangles >= 12, g);
+  for (const b of place.land.bridges.slice(0, 20)) assert.ok(look(buildBridge(b)).bad < 0.02, `a bridge at ${b.s0.toFixed(0)}`);
+  for (const b of place.land.piers.slice(0, 5)) assert.equal(look(buildPier(b)).bad, 0, 'a jetty');
+  // seeds, not chance: the same tree twice
+  assert.deepEqual(growTree('oak', 7).pos.slice(0, 600), growTree('oak', 7).pos.slice(0, 600));
+});
+
+test('a house stands on its own plot, under the top of the thick air, and is the same house each time', () => {
+  const all = place.land.houses, some = all.filter((_, i) => i % 23 === 0);
+  let most = 0;
+  for (const h of some) {
+    const w = place.standing(h), { kit } = buildHouse(h, { town: w.town }), l = look(kit);
+    assert.ok(l.bad < 0.02, `${(100 * l.bad).toFixed(1)} % of the house at ${h.s.toFixed(0)} faces in`);
+    most = Math.max(most, w.ground + l.hi[1]);
+    assert.ok(l.lo[0] > -h.l / 2 - 1.2 && l.hi[0] < h.l / 2 + 1.2 && l.lo[2] > -h.w / 2 - 1.2 && l.hi[2] < h.w / 2 + 3.2, `the house at ${h.s.toFixed(0)} keeps to its plot and what is before its door`);
+    const cast = new Kit();
+    castHouse(cast, h, w.town);
+    assert.ok(cast.triangles < 400 && Math.abs(look(cast).hi[1] - (h.h + h.ridge)) < 0.05, 'the plain shape that throws its shadow is as tall');
+  }
+  assert.ok(most <= TOP_M, `the tallest, ${most.toFixed(1)} m, is under ${TOP_M}`);
+  const a = buildHouse(some[0], { town: true }), b = buildHouse(some[0], { town: true });
+  assert.deepEqual([a.kit.nv, a.plants.length], [b.kit.nv, b.plants.length]);
+  assert.deepEqual(a.kit.pos.slice(0, 3000), b.kit.pos.slice(0, 3000));
+});
+
+// The nearest thing a level ray from (x, z) along (dx, dz) at height y meets: in a kit's triangles, or in boxes
+function meets(kit, x, y, z, dx, dz) {
+  let best = Infinity;
+  for (let t = 0; t < kit.ni; t += 3) {
+    const P = [0, 1, 2].map((j) => { const i = kit.idx[t + j] * 3; return [kit.pos[i], kit.pos[i + 1], kit.pos[i + 2]]; });
+    if (Math.max(P[0][1], P[1][1], P[2][1]) < y || Math.min(P[0][1], P[1][1], P[2][1]) > y) continue;
+    const e = [0, 1, 2].map((i) => P[1][i] - P[0][i]), f = [0, 1, 2].map((i) => P[2][i] - P[0][i]), h = [-dz * f[1], dz * f[0] - dx * f[2], dx * f[1]], a = e[0] * h[0] + e[1] * h[1] + e[2] * h[2];
+    if (Math.abs(a) < 1e-9) continue;
+    const s = [x - P[0][0], y - P[0][1], z - P[0][2]], u = (s[0] * h[0] + s[1] * h[1] + s[2] * h[2]) / a;
+    if (u < 0 || u > 1) continue;
+    const q = [s[1] * e[2] - s[2] * e[1], s[2] * e[0] - s[0] * e[2], s[0] * e[1] - s[1] * e[0]], v = (dx * q[0] + dz * q[2]) / a;
+    if (v < 0 || u + v > 1) continue;
+    const d = (f[0] * q[0] + f[1] * q[1] + f[2] * q[2]) / a;
+    if (d > 0 && d < best) best = d;
+  }
+  return best;
+}
+const meetsBox = (boxes, x, y, z, dx, dz) => boxes.reduce((best, [x0, x1, y0, y1, z0, z1]) => {
+  if (y < y0 || y > y1) return best;
+  const tx = [(x0 - x) / (dx || 1e-12), (x1 - x) / (dx || 1e-12)].sort((a, b) => a - b), tz = [(z0 - z) / (dz || 1e-12), (z1 - z) / (dz || 1e-12)].sort((a, b) => a - b), t0 = Math.max(tx[0], tz[0]), t1 = Math.min(tx[1], tz[1]);
+  return t1 > Math.max(t0, 0) ? Math.min(best, Math.max(t0, 0)) : best;
+}, Infinity);
+
+test('what stops a walker at a house is what they see: a level ray at the chest meets the walls and the solids at one place', () => {
+  const town = place.land.houses.filter((h) => place.standing(h).town), some = [town[3], town[40], town[111], town[200], town[260]];
+  let met = 0, far = 0, under = 0;
+  for (const h of some) {
+    const { kit } = buildHouse(h, { town: true }), boxes = houseSolids(h, true).filter((b) => b[3] > 1.3);
+    for (let i = 0; i < 60; i++) {
+      const x = (i / 59 - 0.5) * (h.l - 1), front = i % 3 !== 0, z = (front ? 1 : -1) * (h.w / 2 + 6), dz = front ? -1 : 1;
+      const seen = meets(kit, x, 1.25, z, 0, dz), solid = meetsBox(boxes, x, 1.25, z, 0, dz);
+      assert.ok(Number.isFinite(seen) && Number.isFinite(solid), 'both meet the house');
+      met++;
+      if (Math.abs(seen - solid) > 0.42) far++;     // a shutter, a sill, a window's depth
+      if (solid > 6 + 2) under++;
+    }
+  }
+  assert.ok(far < met * 0.04, `${far} of ${met} rays meet the wall and the solid more than 0.42 m apart`);
+  assert.ok(under > 20, `${under} of them go in under an arcade before they are stopped`);
+});
+
+test('no tile of the open land has more solid things than the walk\'s core holds, and none of them is nowhere', () => {
+  let most = 0;
+  for (let i = 0; i < WALK.tilesRound; i += 5) {
+    const list = plan.solids(i * TILE_S - 1, (i + 1) * TILE_S + 1);
+    for (const q of list) for (const k of ['s', 'c', 'h0', 'h1']) assert.ok(Number.isFinite(q[k]), `${q.kind}'s ${k}`);
+    for (let j = 0; j < WALK.tilesAcross; j++) { const { n, left } = solidsOf(list, i, j); most = Math.max(most, n + left); }
+  }
+  assert.ok(most > 20 && most <= WALK.tileSolids, `${most} at the most, of ${WALK.tileSolids}`);
+  // from the place alone: asked for in one piece or in two, the same things stand there
+  const key = (q) => `${q.kind} ${q.s.toFixed(3)} ${q.c.toFixed(3)} ${q.h1.toFixed(3)}`, whole = new Set(plan.solids(1400, 1520).map(key)), parts = new Set([...plan.solids(1400, 1460), ...plan.solids(1460, 1520)].map(key));
+  assert.deepEqual([...parts].sort(), [...whole].sort());
+});
+
+const field = { at: (s, c, which) => (which === 1 ? place.wetAt(s, c) : which === 2 ? (place.quayAt(s, c) ? 1 : 0) : place.groundAt(s, c)) };
+test('a shore is one line with the land on its left; a quay\'s wall stands along it and its coping over the ground', () => {
+  const lines = shoreLines(field, 700, 0, 60);
+  assert.ok(lines.length >= 2, 'both banks of the canal');
+  let n = 0;
+  for (const line of lines) for (const [x, z, dx, dz] of paced(line, 3)) {
+    assert.ok(place.wetAt(700 + x - dz * 1.5, z + dx * 1.5) < 0, 'dry on the left');
+    assert.ok(place.wetAt(700 + x + dz * 1.5, z - dx * 1.5) > 0, 'wet on the right');
+    n++;
+  }
+  assert.ok(n > 60, `${n} places along it`);
+  const k = new Kit();
+  for (const line of lines) quayWall(k, line, 700, 0);
+  const l = look(k);
+  assert.equal(l.bad, 0, 'the wall faces the water, the coping up');
+  assert.ok(l.hi[1] > 0.12 && l.lo[1] <= -2, 'from over the ground to under the water');
+});
+
+test('a way is found near a place its points are far from, and its paving stays put as one walks', () => {
+  const quay = place.land.paths.find((p) => p.kind === 'quay' && p.pts.length === 5 && p.pts[0][1] > 0);
+  const gaps = quay.pts.slice(1).map((q, i) => Math.abs(q[0] - quay.pts[i][0]));
+  assert.ok(Math.max(...gaps) > 200, 'its points are hundreds of metres apart');
+  const at = (s) => { const [run] = runsNear(quay, s, 40); assert.ok(run, `found at ${s}`); for (let i = 0; i + 1 < run.length; i++) { const [x0, , u0] = run[i], [x1, , u1] = run[i + 1]; if ((x0 - 0) * (x1 - 0) <= 0) return u0 + ((u1 - u0) * (0 - x0)) / (x1 - x0); } return NaN; };
+  // along the way at one place, asked for from two middles: a whole number of dozens apart
+  const s = 1455, find = (mid) => { const [run] = runsNear(quay, mid, 60), x = along(s, mid); for (let i = 0; i + 1 < run.length; i++) { const [x0, , u0] = run[i], [x1, , u1] = run[i + 1]; if ((x - x0) * (x - x1) <= 0) return u0 + ((u1 - u0) * (x - x0)) / (x1 - x0); } return NaN; };
+  const a = find(1450), b = find(1489), off = (a - b) / 12;
+  assert.ok(Math.abs(off - Math.round(off)) < 1e-6, `${a.toFixed(3)} and ${b.toFixed(3)}`);
+  assert.ok(Math.abs(at(1455)) < 8, 'small near the middle, where the paving is looked at');
+});
+
+test('people keep to their ways, go at a walk, and are where they were asked again', () => {
+  const a = walkers(place, 1500, 26, 120, 400, 300), again = walkers(place, 1500, 26, 120, 400, 300), later = walkers(place, 1500, 26, 125, 400.1, 400);
+  assert.ok(a.length > 30, `${a.length} out by the basin`);
+  assert.deepEqual(a, again);
+  let turns = 0;
+  for (const w of a) {
+    const near_ = later.filter((q) => q.own === w.own && q.kind === w.kind && q.scale === w.scale), d = Math.min(...near_.map((q) => Math.hypot(along(q.s, w.s), q.c - w.c)));
+    if (d > 0.35) turns++;    // one who has turned about at the end of their stretch
+    assert.ok(place.waysNear(w.s, 4).some((p) => place.offWay(p, w.s, w.c) < 0.7), `someone off every way at ${w.s.toFixed(0)}, ${w.c.toFixed(0)}`);
+  }
+  assert.ok(turns <= 2, `${turns} moved more than a tenth of a second's walk`);
+  const flock = birds(1500, 26, 300, 50);
+  assert.ok(flock.every((b) => b.h > 3 && b.h < 30), 'birds keep to the thick air');
+});
+
+test('the light: the eye settles toward what it sees and not all the way, and the Sun\'s map holds still under a walker', { skip: why }, () => {
+  const { brightness, exposureFor, settle, sunView } = light;
+  const day = exposureFor(brightness(1, 0.9, 1)), shade = exposureFor(brightness(0, 0.9, 1)), night = exposureFor(brightness(0, -1, 0));
+  assert.ok(day < shade && shade <= night, `${day} ${shade} ${night}`);
+  assert.ok(night / day < 1 / (brightness(0, -1, 0) / brightness(1, 0.9, 1)), 'night still looks darker than day');
+  let e = day;
+  for (let i = 0; i < 600; i++) { const n = settle(e, night, 1 / 30); assert.ok(n >= e && n <= night + 1e-9, 'without a swing'); e = n; }
+  assert.ok(Math.abs(e - night) < 0.02 * night, 'settled in twenty seconds');
+  assert.equal(settle(null, 2, 0.1), 2, 'at once, the first time');
+  const up = [0, 0, -1], sun = [0.6, -0.4, -0.69282], v = sunView([12.3, -4.5, 4998.2], sun, up, 20, 2048), step = 40 / 2048;
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  for (const [a, b] of [[v.x, v.y], [v.y, v.z], [v.z, v.x]]) assert.ok(Math.abs(dot(a, b)) < 1e-6, 'square');
+  const w = sunView([12.3 + 0.004, -4.5, 4998.2], sun, up, 20, 2048), moved = [0, 1, 2].map((i) => w.at[i] - v.at[i]);
+  for (const a of [v.x, v.y]) { const k = dot(moved, a) / step; assert.ok(Math.abs(k - Math.round(k)) < 1e-3, 'it moves by whole texels'); }
+});
+
+test('no tier of the near world draws less than the one below it; none is asked for at low', { skip: why }, () => {
+  const { NEAR_TIERS } = near, names = ['medium', 'high', 'ultra'];
+  assert.equal(NEAR_TIERS.low, undefined, 'low has the land seen from the air alone');
+  for (let i = 1; i < names.length; i++) {
+    const a = NEAR_TIERS[names[i - 1]], b = NEAR_TIERS[names[i]];
+    for (const k of Object.keys(a)) if (typeof a[k] === 'number' && !k.startsWith('grid')) assert.ok(b[k] >= a[k], `${names[i]}.${k}: ${b[k]} against ${a[k]}`);
+    assert.ok(b.shades.length >= a.shades.length && b.grass.length >= a.grass.length);
+  }
+});
+
+test('nothing of the near world is by chance, by the clock, or by a formula for the air', () => {
+  const src = join(here, '..', 'src');
+  for (const f of readdirSync(src).filter((n) => n.startsWith('ground-'))) {
+    const text = readFileSync(join(src, f), 'utf8');
+    assert.ok(!/Math\.random|Date\.now|performance\.now/.test(text), `${f} asks chance or the clock`);
+    assert.ok(!/8429|287\.05|101325|1\.225/.test(text), `${f} knows the air's numbers`);
+  }
+});
+export { MAT };
