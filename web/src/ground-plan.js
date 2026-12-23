@@ -44,6 +44,20 @@ export class OpenPlace {
   // The ways any part of which is within m of (s, c) along the band: { kind, half, pts } as ring-land.js has them
   waysNear(s, m) { return this.land.paths.filter((p) => spanOf(p).some(([a, b]) => along(a, s) < m && along(b, s) > -m)); }
   housesNear(s, c, m) { return this.land.houses.filter((h) => inSpan(h.s, s, m + h.l / 2) && Math.abs(h.c - c) < m + h.l / 2); }
+  // How a house stands: turned so that its front, +z of its own frame, is to the way it is on; whether in a town's street;
+  // the ground at its middle; { house, turn, town, ground }
+  standing(h) {
+    if (h.stands) return h.stands;
+    const segs = this.land.at.segs, n = segs.length, i = Math.floor(wrapS(h.s) / 64), side = [0, 0], nx = -Math.sin(h.a), ny = Math.cos(h.a);
+    for (const [k, g] of [[0, 1], [1, -1]]) {
+      const s = h.s + g * nx * (h.w / 2 + 3), c = h.c + g * ny * (h.w / 2 + 3);
+      let best = Infinity;
+      for (let j = -1; j <= 1; j++) for (const q of segs[(i + j + n) % n]) { const d = toSegment(q, s, c) - q.p.half - (q.p.kind === 'street' || q.p.kind === 'quay' ? 0 : -6); if (d < best) best = d; }
+      side[k] = best;
+    }
+    h.stands = { house: h, turn: side[0] <= side[1] ? h.a : h.a + Math.PI, town: h.tone === 0 && this.quayAt(h.s, h.c) || h.tone === 4 && !h.big && this.quayAt(h.s, h.c), ground: Math.max(0, this.groundAt(h.s, h.c)) - 0.03 };
+    return h.stands;
+  }
   bridgesNear(s, c, m) { return this.land.bridges.filter((b) => inSpan(b.s0, s, m + 40) && Math.abs((b.c0 + b.c1) / 2 - c) < m + 40); }
   piersNear(s, c, m) { return this.land.piers.filter((b) => inSpan(b.s0, s, m + 20) && Math.abs((b.c0 + b.c1) / 2 - c) < m + 20); }
   civicNear(s, c, m) { return this.land.civic.filter((h) => inSpan(h.s, s, m + 60) && Math.abs(h.c - c) < m + 60); }

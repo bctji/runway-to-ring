@@ -9,6 +9,9 @@ import { KINDS } from './ring-tree-paint.js';
 import { SPECIES } from './ring-land-paint.js';
 
 export const WOOD = 200;                 // aLook.x of a limb, where a leaf's is its kind's number
+// The leaves there are, past the trees': each { sheet: which tree's leaves it is drawn with, leaf: its colour }
+export const GREENS = { ivy: { sheet: 'lime', leaf: [0.04, 0.085, 0.022] }, trail: { sheet: 'willow', leaf: [0.075, 0.13, 0.05] }, bloom: { sheet: 'blossom', leaf: [0.5, 0.2, 0.22] }, tuft: { sheet: 'willow', leaf: [0.12, 0.17, 0.09] }, bush: { sheet: 'shrub', leaf: [0.06, 0.11, 0.03] }, reed: { sheet: 'willow', leaf: [0.17, 0.19, 0.07] } };
+export const LEAVES = [...SPECIES, ...Object.keys(GREENS)];
 
 const unit = (v) => { const l = Math.hypot(...v) || 1; return v.map((x) => x / l); };
 
@@ -91,6 +94,34 @@ export function growTree(name, seed, fine = 0) {
       kit.tri(base, base + 1, base + 2);
       kit.tri(base, base + 2, base + 3);
     }
+  }
+  return kit;
+}
+
+// A clump of green a metre or so across, for what grows on houses and in pots and at the water: ivy flat on a wall (facing
+// +z) or lying over a frame (up), strands that hang from the origin, tufts and reeds that stand on it, bushes and flowers.
+export function growClump(name, seed = 5) {
+  const r = rng(seed), kit = new Kit(256), kind = LEAVES.indexOf(name === 'ivyUp' ? 'ivy' : name), card = (x, y, z, face, up, sx, sy, n, open, sway) => {
+    const d = up[0] * face[0] + up[1] * face[1] + up[2] * face[2], w = unit([0, 1, 2].map((i) => up[i] - d * face[i])), u = [w[1] * face[2] - w[2] * face[1], w[2] * face[0] - w[0] * face[2], w[0] * face[1] - w[1] * face[0]], N = unit(n), own = Math.round(255 * r());
+    kit.room(4, 6);
+    const base = kit.nv;
+    [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, e]) => {
+      const v = kit.vertex(x + u[0] * a * sx + w[0] * e * sy, y + u[1] * a * sx + w[1] * e * sy, z + u[2] * a * sx + w[2] * e * sy, N[0], N[1], N[2], a * 0.5 + 0.5, e * 0.5 + 0.5, Math.round(255 * open));
+      kit.look[v * 4] = kind; kit.look[v * 4 + 2] = own; kit.look[v * 4 + 3] = Math.round(255 * sway * (name === 'trail' ? (e < 0 ? 1 : 0) : e > 0 ? 1 : name === 'reed' || name === 'tuft' ? 0 : 0.5));
+    });
+    kit.tri(base, base + 1, base + 2); kit.tri(base, base + 2, base + 3);
+  };
+  const any = (k) => (r() - 0.5) * 2 * k;
+  if (name === 'ivy' || name === 'ivyUp') {
+    for (let i = 0; i < 9; i++) {
+      const a = r() * 6.283, d = 0.62 * Math.sqrt(r()), out = 0.1 + 0.3 * r(), face = name === 'ivy' ? unit([any(0.6), any(0.5) + 0.2, 1]) : unit([any(0.5), 1, any(0.5)]);
+      if (name === 'ivy') card(d * Math.cos(a), d * Math.sin(a), out, face, [any(0.6), -1, 0], 0.55, 0.55, [any(0.4), 0.35, 1], 0.55 + 0.4 * out, 0.05); else card(d * Math.cos(a), out - 0.2, d * Math.sin(a), face, [any(1), 0, any(1)], 0.6, 0.6, [any(0.5), 1, any(0.5)], 0.6 + 0.4 * out, 0.05);
+    }
+  } else if (name === 'trail') for (let i = 0; i < 6; i++) { const a = any(1.2); card(any(0.35), -0.85 - 0.3 * r(), 0.1 + 0.2 * r(), unit([Math.sin(a), 0.15, Math.cos(a)]), [any(0.12), 1, 0], 0.42, 1.0, [Math.sin(a), 0.5, 1], 0.8, 0.12); }
+  else if (name === 'tuft' || name === 'reed') for (let i = 0; i < 7; i++) { const a = r() * 6.283, l = name === 'reed' ? 1.1 : 0.7; card(any(0.25), l * 0.92, any(0.25), unit([Math.sin(a), 0.1, Math.cos(a)]), [any(0.35), 1, any(0.35)], l * 0.42, -l, [Math.sin(a) * 0.4, 1, Math.cos(a) * 0.4], 0.85, 0.2); }
+  else for (let i = 0, n = name === 'bush' ? 22 : 13; i < n; i++) {   // bushes and flowers: a ball of cards
+    const p = unit([any(1), any(1) * 0.8 + 0.25, any(1)]), d = 0.45 + 0.25 * r();
+    card(p[0] * d, p[1] * d * 0.85, p[2] * d, unit([p[0] + any(0.5), p[1] + any(0.4) + 0.2, p[2] + any(0.5)]), [any(1), any(1) + 0.3, any(1)], 0.46, 0.46, [p[0], p[1] + 0.35, p[2]], 0.45 + 0.4 * (p[1] * 0.5 + 0.5) + 0.15, 0.06);
   }
   return kit;
 }
