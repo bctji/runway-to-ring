@@ -26,7 +26,7 @@ const VERTEX = /* glsl */ `
   varying vec3 vShade;         // the Sun's reach, the lamps' on this tree, its own tone
   void main() {
     vec3 up = upAt(aFoot);
-    float d = distance(uEye, aFoot), tall = aTree.x * smoothstep(1.0, 0.86, d / (uFar * (0.55 + 0.45 * aTree.z)));
+    float d = distance(uEye, aFoot), tall = aTree.x * (1.0 - smoothstep(0.86, 1.0, d / (uFar * (0.55 + 0.45 * aTree.z))));
     vec3 mid = aFoot + up * tall * 0.5, v = normalize(uEye - mid);
     float el = asin(clamp(dot(v, up), 0.0, 1.0)) / 1.5707963;   // how high over it the eye is: 0 level, 1 straight above
     float col = clamp(floor(el * ${f(COLUMNS - 1)} + 0.5 + (aTree.z - 0.5) * 0.5), 0.0, ${f(COLUMNS - 1)});
