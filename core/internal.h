@@ -14,6 +14,7 @@
 #include "orbit_return.h"
 #include "orbit_ring_air.h"
 #include "orbit_scene.h"
+#include "orbit_show.h"
 #include "orbit_tv.h"
 
 #include <cmath>
@@ -80,6 +81,19 @@ const double CY_BETA = -0.6;
 const double CM_ALPHA = -0.30, CM_Q = -2.0, CM_CTRL = 0.25;
 const double CL_BETA = -0.08, CL_P = -0.35, CL_CTRL = 0.08;
 const double CN_BETA = 0.12, CN_R = -0.25, CN_CTRL = 0.04;
+// Past the burst, where a slender wing's vortices break up and it flies as a stalled plate (liftDrag, airForce,
+// airMoment and surfaceGrip in orbit_core.cpp). The two angles are read off Wentz and Kohlman's measured wings for this
+// craft's edge, swept some 73 degrees (web/src/craft-shape.js), and the plate's push is Viterna and Corrigan's; the rest is
+// chosen, and docs/provenance.md, 1h, says by what. The Mach numbers are a choice made openly: README, "Past the stall".
+const double ALPHA_BURST = 34 * D2R;           // the burst has come up from the wake to the trailing edge
+const double ALPHA_APEX = 51 * D2R;            // and now it is at the apex: no vortex is left whole
+const double MACH_BURST = 1.0, MACH_WHOLE = 1.5;   // it counts in full up to the first, and not at all from the second
+const double CN_PLATE = 1.11 + 0.018 * SPAN * SPAN / S_REF;   // 1.149: a stalled plate broadside to the air
+const double CN_SWIRL = 0.35;                  // the share more that the burst vortices still give, by the cosine of the attack
+const double CD_TAIL = 0.08;                   // flying backward, the blunt tail's
+const double ARM_PLATE = 0.25, ARM_WALK = 0.125;   // chords the plate's push stands behind the centre of mass: broadside, and less nose-on
+const double CM_Q_PLATE = -0.8, CL_P_PLATE = -0.19, CL_P_BURST = 0.20;   // the pitch damping left, the roll's, and what the burst crossing the wing takes off it
+const double CL_BETA_PLATE = -0.03;            // the fins' own part, a quarter of the yaw they make, for they stand 3 m over the centre of mass and 12 behind; the wing's goes with its vortices
 const double RCS_ANG[3] = {0.15, 0.10, 0.10};   // rad/s2 the thrusters can give, about x, y, z
 const double TVC_ANG = 0.35;                    // rad/s2 the gimballed drive gives in pitch and yaw
 // Jet-borne (deck.cpp): the drive swivels from aft to straight down through the centre of mass, and in its
@@ -90,11 +104,15 @@ const double NOZZLE_MAX = 90 * D2R;
 const double NOZZLE_RATE = OC_DECK_SWIVEL_DPS * D2R;   // rad/s
 const double ROLL_POST_ANG = 0.40;              // rad/s2 about x
 const double LIFT_JET_ANG = 0.14;               // rad/s2 about y
+const double TAIL_X = -18.3;                    // m: the bells' mouths, the craft's hindmost (web/src/craft-shape.js)
 const V3 GEAR[3] = {{10.0, 0, 3.0}, {-3.0, -3.5, 3.0}, {-3.0, 3.5, 3.0}};   // nose, left, right; body
 const double GEAR_K[3] = {1.3e6, 2.0e6, 2.0e6}, GEAR_C[3] = {2.0e5, 3.0e5, 3.0e5};
 
 void liftDrag(double alpha, double mach, double* cl, double* cd);
-V3 airMoment(double qbar, double tas, double alpha, double beta, V3 w);   // body axes, N m
+V3 airForce(double alpha, double beta, double mach, V3 along);   // the air's push over qbar S, body axes; along: the unit way through it
+V3 airMoment(double qbar, double tas, double alpha, double beta, double mach, V3 w);   // body axes, N m
+V3 surfaceGrip(double alpha, double beta, double mach);   // what the surfaces have left of their power about x, y and z: 1 below the burst
+double burstShare(double alpha, double mach);   // 0 to 1: how much of the wing's vortex flow has burst
 // The air's push on the craft, body axes, for its velocity vb through the air and its turn w against it: the force, N,
 // into force, and the moment, N m, added to moment. None in next to no air, nor at `still` m/s and under: over the Earth
 // half a metre a second, as this model has always had it; in the open Ring's air nought, since a hover there is flown at a
@@ -124,6 +142,7 @@ struct Controls { double pitch, roll, yaw, throttle, tx, ty, tz; int gearDown; d
 #include "ring_air_state.h" // oc::RingAirState: ring_air.cpp's own
 #include "autoland_state.h" // oc::AutolandState: autoland.cpp's own
 #include "tv_state.h"       // oc::TvState: tv.cpp's own
+#include "show_state.h"     // oc::ShowState: show.cpp's own
 #include "boom_state.h"     // oc::BoomState: boom.cpp's own
 
 namespace oc {
@@ -161,6 +180,7 @@ struct State {
     RingAirState ringAir;
     AutolandState autoland;
     TvState tv;
+    ShowState show;
     BoomState boom;
 };
 
@@ -215,6 +235,7 @@ Q attitudeToward(V3 dir, V3 up, double roll, Q fallback);   // nose along dir, b
 V3 ratesToward(const State& s, Q target, double gain, double limit);
 void rateLoop(State& s, const Local& L, V3 wc);           // body rates in, torque out (sets s.torque)
 V3 airLaw(State& s, const Local& L, double yawRate);      // hold s.thetaT and s.phiT, turn in balance
+V3 holdRates(State& s, const Local& L, Q hold, double gain, double limit);   // hands off, above the air's law: toward hold, or what the pilot's hold points at (s.sas)
 V3 alongTrack(const State& s, const Local& L);
 V3 point(const State& s, const Local& L, V3 dir, double gain, double limit);
 void pegSolve(State& s, const Local& L);   // the crew's insertion guidance: sets pegF0, pegF1, pegT, pegAt
@@ -315,10 +336,23 @@ void autolandWriteOut(const State& s);
 void autolandHash(const State& s, unsigned& h);    // folds nothing in until it is first asked for
 
 // tv.cpp: thrust vectoring for a pilot (orbit_tv.h). pilot() asks it before its own laws; true, and it flew the step.
+// While it flies, the drive pushes where its bells point: tvDrive gives the push, N, and its moment about the centre of
+// mass, N m, in the body, for deriv's stages. When the mode ends with the craft past the stall, whoever is to fly next
+// waits while tvBack, true as long as it flies, brings it to level flight.
 void tvReset(State& s);
 bool tvPilot(State& s, const Local& L, double* throttle);
+bool tvBack(State& s, const Local& L, double* throttle);
+void tvYield(State& s, int why);   // another law flies: nothing of the mode is left but the switch, and why it waits (OC_TV_NO_*)
+void tvDrive(const State& s, double thrust, V3* push, V3* turn);
 void tvWriteOut(const State& s);
 void tvHash(const State& s, unsigned& h);          // folds nothing in with the mode off
+
+// show.cpp: the display (OC_AUTO_SHOW; orbit_show.h), flown by thrust vectoring's law (tv_internal.h).
+void showReset(State& s);
+void showEngage(State& s, int was);                // oc_auto(OC_AUTO_SHOW); refused, it sets s.autoMode back to was and says why
+void showCrew(State& s, const Local& L, double* throttle);   // a step's commands
+void showWriteOut(const State& s);
+void showHash(const State& s, unsigned& h);        // folds nothing in but while the display is on
 
 // boom.cpp: the sound barrier (orbit_boom.h). It is shown each step's air data and writes only s.boom, which is in
 // no hash: it observes.
