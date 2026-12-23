@@ -354,6 +354,13 @@ function hands(ctx, dt) {
     if (!y && was && v.wind && v.wind.pad) { letGo(); toss = v.throwAt; v.throwAt = 0; }
     v.was[`pad${pad.index}y`] = y;
   }
+  // a flight stick, as input.js reads it: over and back to walk, its twist and its hat to turn and look; its buttons do here
+  // what the same keys do (Space the crew's and a jump, G the gear and a throw)
+  const st = ctx.input.stick, given = ctx.input.given || [];
+  if (st) { right += st.roll; fwd -= st.pitch; turn += st.yaw + st.lookX; tilt += st.lookY; }
+  jump = jump || given.includes('crew');
+  use = use || given.includes('brake') || given.includes('walk');
+  toss = toss || given.includes('gear');
   v.look.heading += turn * TURN_RATE * dt;
   v.look.pitch = clamp(v.look.pitch + tilt * TURN_RATE * 0.7 * dt, -1.45, 1.45);
   v.look.heading -= Math.round(v.look.heading / (2 * Math.PI)) * 2 * Math.PI;
