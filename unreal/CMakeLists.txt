@@ -42,6 +42,10 @@ endforeach()
 add_executable(rtr_glb_info test/glb_info.cpp)
 target_link_libraries(rtr_glb_info PRIVATE rtr_bridge)
 
+# What the bridge says, over whole flights, for test/words.test.mjs to put the page's words beside.
+add_executable(rtr_words_dump test/words_dump.cpp)
+target_link_libraries(rtr_words_dump PRIVATE rtr_bridge)
+
 # The core's files are brought into the plugin's module one by one (Private/Core); a new part of the core wants a new one.
 add_test(NAME unreal.wrappers COMMAND ${CMAKE_COMMAND} -DCHECK=ON -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/wrap-core.cmake)
 
@@ -109,3 +113,4 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/../../web/node_modules/three)
 endif()
 add_test(NAME unreal.export COMMAND ${CMAKE_COMMAND} -E env RTR_GLB_INFO=$<TARGET_FILE:rtr_glb_info> ${RTR_NODE} --test ${CMAKE_CURRENT_SOURCE_DIR}/test/export.test.mjs)
 set_tests_properties(unreal.export PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP three.js is not installed")
+add_test(NAME unreal.words COMMAND ${CMAKE_COMMAND} -E env RTR_WORDS_DUMP=$<TARGET_FILE:rtr_words_dump> ${RTR_NODE} --test ${CMAKE_CURRENT_SOURCE_DIR}/test/words.test.mjs)
