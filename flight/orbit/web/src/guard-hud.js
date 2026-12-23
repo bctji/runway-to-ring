@@ -43,9 +43,12 @@ export function doingText(doing) {
 
 const byHand = (s) => Math.round(s.auto) === AUTO.off && !(s.crashed > 0);
 
+// It has the craft: from a person's hands, or for the crew they have just called, who has to wait.
+const has = (g, s) => g.flying > 0.5 && !(s.crashed > 0);
+
 // The readouts' line: on, off, or flying; nothing while a crew flies, or where there is no ground to fly into.
 export function guardLines(g, s, narrow = false) {
-  if (!byHand(s)) return [];
+  if (!byHand(s) && !has(g, s)) return [];
   const no = Math.round(g.silent);
   if (!(g.on > 0.5)) return s.alt < 45000 ? [narrow ? 'GUARD off' : 'GUARD off: the ground is real'] : [];
   if (no === GUARD_NO.high || no === GUARD_NO.wreck) return [];
@@ -56,8 +59,9 @@ export function guardLines(g, s, narrow = false) {
 
 // The status line and its hint while it has the craft, or null for the flight's own.
 export function guardStatus(g, s, touch = false) {
-  if (!byHand(s) || !(g.flying > 0.5)) return null;
+  if (!has(g, s)) return null;
   const off = `${touch ? 'GUARD' : 'Shift-G'}: off`;
+  if (!byHand(s) && !(g.hopeless > 0.5)) return { line: `GUARD · ${doingText(g.doing).toUpperCase()}`, hint: 'the crew has it as soon as it is clear of the ground' };
   if (g.hopeless > 0.5) return { line: 'GUARD · TOO LOW TO BE SURE', hint: 'it flies the best there is from here' };
   if (s.prop <= 0) return { line: `GUARD · NO PROPELLANT · ${doingText(g.doing).toUpperCase()}`, hint: 'the softest arrival there is from here: without thrust it cannot save everything' };
   return { line: `GUARD · ${doingText(g.doing).toUpperCase()}`, hint: `yours again as soon as it is clear of the ground · ${off}` };

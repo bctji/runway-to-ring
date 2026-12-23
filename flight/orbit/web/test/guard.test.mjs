@@ -43,7 +43,8 @@ test('the readouts say on, off or flying; nothing under a crew, nor where there 
 
 test('the status line is the guard\'s only while it has the craft, and says when it cannot be sure', () => {
   assert.equal(guardStatus(G, S), null);
-  assert.equal(guardStatus({ ...G, flying: 1, doing: 2 }, { ...S, auto: AUTO.crew }), null);
+  assert.equal(guardStatus({ ...G, flying: 1, doing: 2 }, { ...S, crashed: 1 }), null);
+  assert.match(guardStatus({ ...G, flying: 1, doing: 2 }, { ...S, auto: AUTO.crew }).hint, /the crew has it as soon as/);   // called in a dive, it waits
   for (const doing of Object.values(GUARD_DO).slice(1)) {
     const st = guardStatus({ ...G, flying: 1, doing }, S);
     assert.match(st.line, /^GUARD · [A-Z: ]+$/);
