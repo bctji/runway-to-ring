@@ -6,6 +6,7 @@
 // would. Pure (no page, no drawing), so a test can run it on made-up states. MIT.
 
 import { AL_PH, wavedText } from './autoland-hud.js';
+import { deckNoon } from './autoland-math.js';
 import { AUTO } from './core.js';
 import { DECK_PH } from './deck-hud.js';
 import { DPH } from './dock-hud.js';
@@ -32,7 +33,7 @@ export function snapshot(core, walking, wall, extra = {}) {
     deckPhase: Math.round(k.phase || 0), deckHeight: k.height ?? 0, deckG: k.apparentG ?? 0, nozzle: k.nozzle ?? 0,
     deckAlong: k.along ?? 0, deckSink: k.tdSink ?? 0, deckOff: k.tdOff ?? 0, deckVerdict: Math.round(k.tdVerdict || 0),
     alPhase: Math.round(a.phase || 0), alPad: Math.round(a.pad ?? -1), alToGo: a.toGo ?? 0, alHeight: a.height ?? 0, alSpeed: a.speed ?? 0, alSink: a.sink ?? 0,
-    alPull: a.pull ?? 0, alUsed: a.propUsed ?? 0, alWaved: Math.round(a.waved || 0), open: o.open > 0.5, sigma: o.sigma ?? 0, kPa: (o.pressure ?? 0) / 1000,
+    alPull: a.pull ?? 0, alUsed: a.propUsed ?? 0, alWaved: Math.round(a.waved || 0), open: o.open > 0.5, noon: Number.isFinite(s.sunE) && Number.isFinite(s.ringAxE) ? deckNoon(s) : 0, sigma: o.sigma ?? 0, kPa: (o.pressure ?? 0) / 1000,
     walking, wall, skipping: !!extra.skipping,   // the flight home skipping ahead to its burn (return-view.js)
     touch: !!extra.touch,                        // a touch screen: the buttons' names in the captions
   };
@@ -55,6 +56,13 @@ export function landingWarp(s) {
     default: return 1;
   }
 }
+// When to ask for it: so that the day comes up on the deck while the craft is on the path, and the touch is well inside it. From
+// the hold point the craft meets the path at about 126 s and touches at about 220 (flown); the deck's noon is wanted MORNING
+// seconds after the asking, so its sunrise 35 s before that; let go from the port, the way to the hold point first is TRANSFER
+// more. A tour waits for it, the time run faster: a day and a night on the deck are only the Ring's turn, 142 s.
+export const MORNING = 205, TRANSFER = 18, TURN = 142;
+export const morningCome = (s, ahead) => { const late = (((ahead - s.noon) % TURN) + TURN) % TURN; return late < 9; };   // just past the moment
+
 // What is strange about it and why, in plain words, with the numbers of the moment: a title and a text.
 export function landingCaption(s) {
   const pull = `${s.alPull.toFixed(2)} g`;
@@ -155,7 +163,8 @@ export const STAGES = {
     enter: { walk: 'floor' },
     title: 'The floor, 5 km from the axis',
     text: () => 'One g, from the turn alone, after a lift ride of five and a half minutes (skipped). The floor rises ahead and behind, and meets itself overhead.',
-    next: (s, m) => (m.wall > 15 ? 'deck' : null),
+    warp: (s, m) => (m.wall > 15 ? 6 : 1),   // read; then the days and nights go by until it is time to let go
+    next: (s, m) => (m.wall > 15 && morningCome(s, MORNING + TRANSFER) || m.wall > 42 ? 'deck' : null),
   },
   // Back aboard and let go of the port, the autoland takes the craft out into the wheel, onto the glide path and down it to
   // a pad. Should the core refuse it, the deck crew lands, by its plan of least propellant, and the tour goes on.
@@ -248,14 +257,15 @@ function byDeckCrew(s) { return s.alPhase === AL_PH.none && (s.auto === AUTO.dec
 // point for that (scenes.js); without one it skips to orbit, and the autoland goes the long way.
 Object.assign(STAGES, {
   port: {
-    enter: { commands: ['reset', 'world-open', 'scene-port'], warp: 1, view: 'chase' },
+    enter: { commands: ['reset', 'world-open', 'scene-port'], view: 'chase' },
     title: 'At the hub',
+    warp: (s) => (s.ringRange < 2000 ? 12 : 1),   // the Ring's turn seen, while the deck's morning comes round
     act(s, m) {
       if (m.wall > 1 && s.ringRange > 10000 && s.phase < 6 && !m.skipped) { m.skipped = true; return ['orbit']; }
       return [];
     },
-    text: (s) => (s.ringRange > 10000 ? 'On the way to the Ring.' : 'The Ring, 10 km across, turning once in 142 s: one g at its floor. The craft waits on its axis, off the hub, where nothing weighs anything.'),
-    next: (s, m) => (m.wall > 0 && (s.ringRange < 2000 && m.wall > 9 || s.phase >= 6 && s.ringRange > 10000 && s.ringRange < 50000) ? 'approach' : null),
+    text: (s) => (s.ringRange > 10000 ? 'On the way to the Ring.' : 'The Ring, 10 km across, turning once in 142 s: one g at its floor. The craft waits on its axis, off the hub, where nothing weighs anything, for morning on the deck.'),
+    next: (s, m) => (m.wall > 0 && (s.ringRange < 2000 && (m.wall > 8 && morningCome(s, MORNING) || m.wall > 24) || s.phase >= 6 && s.ringRange > 10000 && s.ringRange < 50000) ? 'approach' : null),
   },
   approach: {
     enter: { commands: ['autoland'], view: 'chase' },

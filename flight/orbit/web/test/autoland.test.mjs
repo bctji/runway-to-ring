@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AL_NO, AL_PH, AL_WO, AUTOLAND, DOT, STEPS, autolandCommand, autolandLines, autolandStatus, byHand, engagedText, onApproach, padText, phaseLabel, phaseOf, refusedText, wavedText } from '../src/autoland-hud.js';
 import {
-  DECIDE_OUT, EYE, FIX_OUT, GATE, ROUND, SLOPE, approachEye, cockpitLook, gateCorners, gateList, leftToGo, overPad, padAngle, pathHeight, standEye, waysAt, wheelView,
+  DECIDE_OUT, EYE, FIX_OUT, GATE, ROUND, SLOPE, approachEye, cockpitLook, deckNoon, gateCorners, gateList, leftToGo, overPad, padAngle, pathHeight, standEye, waysAt, wheelView,
 } from '../src/autoland-math.js';
 import { EVERY_M, Flown, LENS, PARTS, lensFor, offCentre, placePanel, readings, through } from '../src/autoland-score.js';
 import { AUTO, PH, RING, SAS } from '../src/core.js';
@@ -213,6 +213,16 @@ test('the instrument reads what the readouts say: the pull grows to one g, the a
   assert.equal(x.speed.ok, false);
   assert.equal(x.prop.spare, 3000 - AUTOLAND.reserve - 1200);
   assert.equal(readings(S, { ...A, phase: AL_PH.landed, speed: -0.01 }, OPEN).speed.text, '0.0', 'never minus nought');
+});
+
+test('the deck\'s noon is when its up is nearest the Sun, and it comes round with the wheel', () => {
+  const turned = (t) => { const a = RING.spin * t; return { ringE: 0, ringN: 0, ringU: 0, ringAxE: 0, ringAxN: 0, ringAxU: 1, ringRefE: Math.cos(a), ringRefN: Math.sin(a), ringRefU: 0, sunE: 0.6, sunN: 0.7, sunU: -0.39 }; };
+  const sun = (s) => { const a = padAngle(1), z = cross([s.ringRefE, s.ringRefN, 0], [0, 0, 1]), up = [0, 1, 2].map((i) => -([s.ringRefE, s.ringRefN, 0][i] * Math.sin(a) + z[i] * Math.cos(a))); return dot(up, [s.sunE, s.sunN, s.sunU]); };
+  for (const t of [0, 31, 77, 140]) {
+    const wait = deckNoon(turned(t));
+    assert.ok(wait >= 0 && wait < 142);
+    for (const off of [-20, -3, 3, 20, 70]) assert.ok(sun(turned(t + wait)) > sun(turned(t + wait + off)), `noon at ${wait.toFixed(1)} s from ${t}`);
+  }
 });
 
 test('to the craft\'s right is the side the instrument says: the made-up craft\'s right wing is toward -axis', () => {

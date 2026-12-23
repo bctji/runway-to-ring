@@ -25,7 +25,7 @@ const SCORE_S = 40;      // s the score stays up, unless a command or a lift-off
 // the readouts draw in to their first line: the instrument has the numbers that matter, and the view is what is flown by.
 const CSS = `
 body.approach #fpm, body.approach #target { display: none !important; }
-body.approach #readouts { height: 34px; line-height: 34px; padding-top: 0; padding-bottom: 0; max-width: 34ch; }
+body.approach #readouts { height: 34px; line-height: 34px; padding-top: 0; padding-bottom: 0; max-width: 38ch; }
 @media (pointer: coarse) { body.approach #readouts { max-width: 21ch; } }
 @media (pointer: coarse) and (orientation: landscape) { body.approach #readouts { display: none; } }
 #al-pad i { position: absolute; left: -15px; top: -11px; width: 28px; height: 20px; border: solid #ff7ad9; border-width: 0 1.5px; border-radius: 3px; filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.9)); }
@@ -163,6 +163,7 @@ export const autoland = {
     const ratio = ctx.renderer.getPixelRatio(), over = phase >= AL_PH.hover && phase <= AL_PH.landed;
     this.path.update({
       at: al.toGo, shown: this.shown, t: ctx.now / 1000, ratio, pixel: ((2 * Math.tan((ctx.camera.fov * Math.PI) / 360)) / Math.max(1, ctx.renderer.domElement.height)) * ratio,
+      close: (22 * Math.tan(Math.PI / 6)) / Math.tan((ctx.camera.fov * Math.PI) / 360),   // the same on the screen by any lens
       near: over ? Math.max(0.4, 1 - smooth(DECK.gate, DECK.hover, al.height)) : 0,
     });
     this.mark(ctx, { F, place, velocity, pad, flying, hand });
@@ -199,23 +200,35 @@ export const autoland = {
   place() {
     const W = window.innerWidth, H = window.innerHeight, touch = this.touch;
     const rect = (id) => { const e = document.getElementById(id), r = e && e.getBoundingClientRect(); return r && r.width > 0 && r.height > 0 ? r : null; };
+    const caption = document.getElementById('tour-caption'), told = caption && caption.classList.contains('shown') ? rect('tour-caption') : null;   // the tour's words, over the view
     const top = rect('top'), list = rect('readouts'), stick = rect('stick'), throttle = rect('throttle'), buttons = rect('buttons');
-    const foot = Math.max(top ? top.bottom + 6 : 60, touch && list ? list.bottom + 6 : 0), least = (...rs) => Math.min(H - 12, ...rs.filter(Boolean).map((r) => r.top));
+    const foot = Math.max(top ? top.bottom + 6 : 60, touch && list ? list.bottom + 6 : 0, told ? told.bottom + 6 : 0), least = (...rs) => Math.min(H - 12, ...rs.filter(Boolean).map((r) => r.top));
     const panel = !touch ? placePanel(W, H, { top: foot, left: list ? list.right : 0 })
       : W > H ? placePanel(W, H, { top: foot, low: least(stick), under: least(buttons), right: throttle ? throttle.left : W, touch })
         : placePanel(W, H, { top: foot, low: least(stick, throttle), touch });
-    return { panel, W, H, lens: lensFor(H, panel.free) };
+    const lens = lensFor(H, panel.free);
+    return { panel, W, H, lens, off: offCentre(W, H, panel.free, lens) };
+  },
+
+  // The lens and the aim that suit what is free, gone over to in about a second when that changes: a caption, a turned phone.
+  settle(dt) {
+    const to = this.placed, a = this.aim || (this.aim = { lens: to.lens, right: to.off.right, up: to.off.up }), k = 1 - Math.exp(-dt / 0.5);
+    a.lens += (to.lens - a.lens) * k;
+    a.right += (to.off.right - a.right) * k;
+    a.up += (to.off.up - a.up) * k;
+    return a;
   },
 
   // The eye, by the view asked for (V): behind the craft, in the cockpit, or from the deck beside the pad.
   view(ctx, { F, place, velocity, pad, watching, dt }) {
     const s = ctx.s, al = this.o, view = ctx.VIEWS[ctx.state.view], look = ctx.input.look;
     this.share = step(this.share, watching ? 1 : 0, dt / GLIDE_S);
+    if (this.share === 0) this.aim = null;   // begun afresh next time
     if (this.share === 0 || sky.telescope || s.crashed > 0) return;
-    const share = smooth(0, 1, this.share), at = (e) => [F.point(e.eye), F.point(e.target), F.fromRing(e.up)];
+    const share = smooth(0, 1, this.share), at = (e) => [F.point(e.eye), F.point(e.target), F.fromRing(e.up)], aim = this.settle(dt);
     if (view === 'chase') {
-      const lens = ctx.camera.fov + (this.placed.lens - ctx.camera.fov) * share, off = offCentre(this.placed.W, this.placed.H, this.placed.panel.free, lens);   // sky.js puts the page's own lens back each frame before this
-      if (lens !== ctx.camera.fov) { ctx.camera.fov = lens; ctx.camera.updateProjectionMatrix(); }
+      const lens = ctx.camera.fov + (aim.lens - ctx.camera.fov) * share, off = aim;   // sky.js puts the page's own lens back each frame before this
+      if (Math.abs(lens - ctx.camera.fov) > 1e-3) { ctx.camera.fov = lens; ctx.camera.updateProjectionMatrix(); }
       moveEye(ctx, ...at(approachEye({ place, velocity, pad, toGo: al.toGo, aspect: ctx.camera.aspect, off }, look)), share);
     } else if (view === 'from the Ring') {
       const e = standEye({ place, pad }, look);
