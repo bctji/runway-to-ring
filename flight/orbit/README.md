@@ -14,12 +14,14 @@ a simulation of any real vehicle and is fit for nothing but a look.
 ## Open it
 
 Build it (below) and open `flight/orbit/build-web/index.html`. It runs from `file://` and fetches
-nothing. **START AT** (or `\`) opens ten places to begin, from the runway to the Ring and home; add
-`?scene=hover` to the address to begin at one ("Start points", below), or `?at=775` for any number of
-seconds into the crew's flight.
+nothing. It opens on a title with three ways in: **watch it flown** (0: the tour), **take the controls**
+(Space: the line at the top left then says what to do next, a step at a time, until you are flying), or
+**start somewhere else** (`\`, START AT: ten places, from the runway to the Ring and home). Add
+`?scene=hover` to the address to begin at one of them ("Start points", below), `?at=775` for any number of
+seconds into the crew's flight, or `?bare` to go without the title.
 
-The crew holds the brakes for 20 s, then flies the whole ascent: 12½ minutes to orbit. Time can be
-run faster (`.` or TIME +), or **TO ORBIT** skips ahead. Take the controls whenever you like
+Left alone, the crew holds the brakes for 20 s, then flies the whole ascent: 12½ minutes to orbit. Time
+can be run faster (`.` or TIME +), or **TO ORBIT** skips ahead. Take the controls whenever you like
 (**Space** or CREW), and hand them back the same way: the crew picks up from wherever the craft is.
 
 | keys | gamepad | does |
@@ -46,15 +48,18 @@ run faster (`.` or TIME +), or **TO ORBIT** skips ahead. Take the controls whene
 | 8 | | the flight director: shown while you fly, while the crew flies too, off |
 | 9 | | graphics: auto, low, medium, high, ultra (also GFX) |
 | drag, wheel | | look round the craft, zoom |
-| \\ | | START AT: ten places to begin; then a number, a click, or the arrows and Enter |
-| H, Backspace | | help; start again, at the start point last chosen |
+| \\ | | START AT: ten places to begin; then a number, a click, or the arrows and Enter; C there: the challenges |
+| [ | | the last landing or docking again, from outside (REPLAY) |
+| / | | STICKS: every stick, throttle, pedal and game pad connected, moving as you move it, and what does what |
+| H, Backspace | | help, which stops the flight while it is read; start again, at the start point last chosen |
 | N | | the map: the orbit, the Ring close to, the ground track; shift-N the next of them |
 | Y | | sound off, on (it starts on the first key or tap) |
 | 0 | | the tour: the whole loop flown by the crew, with words; any key or button takes over |
 | Shift-0 | | the landing (THE LANDING): the approach into the open Ring and the landing alone, flown and told, two and a half minutes; `?tour=landing` in the address starts it, `?tour` the whole one |
 | F2 | | the frame meter: the frame rate and time, the tier, the picture's size and the draws in a frame; `?perf` shows it at the start |
 
-On a touch screen: a stick under the left thumb, a throttle under the right, and the buttons.
+On a touch screen: a stick under the left thumb, a throttle under the right, and between them the buttons that
+matter now; MORE opens the rest. The gamepad column is where the page starts; STICKS changes it.
 
 In the air the stick moves pitch and bank targets that the flight law holds, turning in balance, much as
 a fly-by-wire airliner's law does. Above the air (dynamic pressure under 400 Pa) it commands rates
@@ -131,6 +136,7 @@ open, and starting again (Backspace, RESTART) comes back to the place last chose
 | `deck` | on pad 2, the drive idle, the brakes on | you, in the deck hold | 7 takes off |
 | `entry` | 115.4 km up at 7,542 m/s, 11,015 km from the runway, 13 s before the air begins to glow | the crew | time faster; Space |
 | `final` | 14.9 km from 17C and in line, level at 752 m, the gear down, 900 m short of the glide path's start | you | the magenta gates; R: the crew lands it |
+| `glide` | 12 km from 17C and in line, 2,700 m up at 122 m/s, the gear up and nothing in the tank | you | a challenge's (below), with no card of its own: it glides 5.7 m for each it sinks |
 
 **How they are made.** The edge of space and the orbit are the crew's own climb, stopped: flown on from the edge, the
 crew ends in the orbit's state to the last bit. The rest are set: the clock, the place, the velocity, the attitude
@@ -146,7 +152,7 @@ one way at a time (18 ways, none unnoticed):
 | | |
 |---|---|
 | the same every time | chosen after another flight with a wind, thrust vectoring on and the deck's instruments made wrong: the same state and every readout, to the last bit |
-| hands off for ten seconds | over Dallas +0.02 m and +0.003 m/s, within 0.0007 of one g; on final +0.05 m, 0.02 m off the line; off the port 5 cm of drift, which is the orbit's; over the pad 0.3 mm |
+| hands off for ten seconds | over Dallas +0.02 m and +0.003 m/s, within 0.0007 of one g; on final +0.05 m, 0.02 m off the line; off the port 5 cm of drift, which is the orbit's; over the pad 0.3 mm; gliding, −0.09 m/s, 5.76 m along for each down where 5.74 was set |
 | the crews take it, and finish | docked from the orbit in 1,058 s and from the port in 333; on a pad from the orbit in 868 s, from the port in 118, from the hover in 18; off the pad and at the hold point in 119 s, 734 kg |
 | the crew flies it home | from Dallas down in 408 s, from final in 137, from the entry in 2,883; 432 to 484 m past the threshold, 0.02 m off the line, sinking 0.73 to 0.77 m/s |
 | by hand | the final flown by the director's cues 0.3 s late: down in 135 s, 310 m past the threshold, 0.02 m off the line, never more than 18 m off the path; docked from the port on the thrusters' keys in 239 s; let down from the hover with the throttle shut, 0.31 m/s |
@@ -161,6 +167,90 @@ it runs dry on the way up, so the page says so instead (TO ORBIT).
 **The pictures** (`web/src/scenes-art.js`) are drawn by code when the menu first opens, in 2 to 12 ms each: the
 craft's own skin (`craft-shape.js`) and the Ring's own sizes put through a small camera and painted far to near, over
 painted skies.
+
+### Challenges
+
+Four things to fly by hand against a mark, each on a start point: CHALLENGES, or `C` in the START AT menu, or
+`?challenge=<name>` in the address. A judge (`challenges.js`) reads the flight and changes nothing in it, says how it goes,
+and when it is over what it was worth, part by part, out of 1,000: gold from 900, silver from 700, bronze from 450. The best
+of each is kept in the browser. Starting again is another go; a crew given the craft ends it. The marks were chosen, then
+tried by made-up pilots who read what is on the screen and move what a hand moves (`challenges.test.mjs`):
+
+| `?challenge=` | what to do | what counts | a made-up pilot's |
+|---|---|---|---|
+| `dock` | from 300 m off, touch the port in its middle at 0.1 m/s | the touch 400, the middle 300, the time 300 (all of it within 240 s) | 991: 0.09 m/s, 2 cm off, 4:06 |
+| `pad` | from over pad 2, the length of the deck to pad 3, and down in its middle | the middle 400, the sink 200, the drift 100, the time 300 (within 60 s) | 958: on its middle, 0.30 m/s, 1:17 |
+| `glide` | 17C with the tank dry: down 300 to 600 m past the threshold, and stop on the runway | where 400, how softly 300, the line 200, the stop 100 | 972: 461 m, 0.5 m/s, turning from side to side to be rid of the height |
+| `slalom` | seven rings, 140 m across, from over Dallas to the runway's numbers | the rings 500, the time from the first 500 (all of it within 58 s) | all seven: 786 at 170 m/s, 880 at 200, 946 at 225, 999 at 250 and 2.3 g |
+
+### The last landing again
+
+After a landing on 17C, a landing on the deck or a docking, REPLAY (or `[`) shows it from outside, three shots of each: from
+the grass by the runway with a long lens, riding by the main wheels at a quarter of the speed, and following it down; from
+beside the pad, under the wing, and round it from above; from the hub's face, over the cockpit onto the probe, and against the
+Earth. `replay.js` keeps a tape of everything the core reads out, up to thirty times a second for the last 1,500 marks (50 s
+at one to one), and cuts the touch from it. While a replay runs the core takes not a step: it hands the page the tape's
+readouts in place of its own, so the page draws, and sounds, as it did. Between marks the deck's landing is given back within
+10 mm of where it was (`replay.test.mjs`, at every step). Any key goes back, and the flight is as it stood, to the bit: its
+state, the hands, the time and the view. A touch gone through at a high warp, or skipped over, has no replay: the tape did
+not see it.
+
+### The page's front
+
+A person who has never seen this should know within ten seconds what it is, and have three good things to press. The
+title is there before the core has loaded: the name, two sentences (33 words; 42 with the names of the three ways),
+the three ways each with its key, and what happens if none is taken. A way chosen while the page still loads is taken
+once it has. Any key that does something puts the title away as it does it, and so does the crew when it lets the
+brakes go.
+
+**Taking the controls teaches the take-off.** From the title the craft stands off its brakes, and the hint under the
+status line, said aloud as it changes, is the next thing to do and no more: hold = for power; at 95 m/s hold S; G; then
+fly it, or give it back. Flown by a made-up person who does only what the line says, and 0.3, 0.7 or 1.5 s behind it
+(`front.test.mjs`): off the ground 13.5 to 15.9 s from the start, through 3,000 m within 56 s, and the crew, handed it
+after a minute, goes on to orbit.
+
+**The buttons** stand in five named panels: go; the crew flies; the craft; view and time; this page. Each shows the key
+that does the same. Of the crew's jobs only those are shown that would be taken from where the craft is, by the rules
+that answer the key (`front.js`, `offers`), and the one being done is lit: on the runway CREW and TO ORBIT; in orbit by
+the Ring APPROACH, DOCK, LAND DECK and RETURN; docked DOCK (let go), RETURN and WALK. Tried at eleven places by asking the
+core for each: none shown was refused. A new part's button goes to the panel `GROUPS` names for its command, wherever
+its part put it. On a phone six lie between the stick and the throttle: CREW, VIEW, TIME + and MORE always in the same
+places, and two that go with the flight (BRAKES and TO ORBIT standing on the runway, DOCK and LAND DECK by the Ring).
+
+**The help** is seven pages of keys side by side, by what a pilot looks for at one time, whole on a 1280 × 720 screen; the
+flight waits while it is read, and a key pressed there does what it says. Every key that gives a command is on it, and
+every button on the phone's, which a test holds.
+
+Each promise was shown able to fail: the rules broken 30 ways, the built page 13, none unnoticed.
+
+### Sticks, throttles, pedals and game pads
+
+Plugged in, a flight stick, a throttle and pedals fly at once. A browser lists each as a "gamepad": a row of axes and
+buttons with no word of which is which. So `web/src/pads.js` guesses, from the name, from how many axes there are, and
+then from how they behave in the hand: a lever stays where it is left, a twist springs back. The page says what it took
+each for, and **STICKS** (or `/`) shows it: every axis and button moving on the screen as it moves, a small craft doing
+what the hands ask, and beside each what it does. The flight waits, and nothing moved there reaches it.
+
+- **Bind by moving.** SET IT UP BY MOVING IT asks for one thing after another ("Push the stick to the right, and let go") and takes
+  whatever moved, the way it moved; each can be bound alone or chosen from a list. TUNE draws an axis's curve with where
+  it stands on it while its dead zone, curve, detent and way round are changed, and LEARN ITS ENDS takes the ends from a
+  full sweep.
+- **The lever is a place**, not a rate: the throttle is where it stands, shut through the first 5 % of its travel. It takes
+  the throttle once it has moved 3 % from where it stood, and gives it up to a key, the screen or a crew; then the readouts
+  say where it stands until it is moved again.
+- **Nothing fights.** What springs back (keys, stick, pedals, the screen's stick) adds up to no more than full. The hat
+  glances and the eye comes back. The toes brake as hard as they press, and let the parking brake go with them. The deck's
+  hold, thrust vectoring and the walk take the stick as the air does.
+- **Pulled out** in the middle of a turn, a device lets go of the craft, and the page says so; back, it is as it was.
+- **It shakes**, where a game pad has motors: a knock for the wheels, the port and the sound barrier, as hard as each was,
+  and a hum for the roll, the air breaking up over the wing past 16° of attack, and the drive against the brakes
+  (`rumble.js`; how strong each is was chosen, and nobody here has felt it). SHAKES on the page of sticks turns it off.
+- **Kept** by device in the browser, or carried as text where a page may keep nothing (AS TEXT). In a frame that
+  refuses the page its game controllers, STICKS says that instead.
+
+An ordinary game pad flies as the table above says. Nobody here has any of these devices: all of it was tried on made-up
+ones, in the two layouts browsers are written to give (`pads.test.mjs`, 22; `input.test.mjs`, 13; `pads-page.test.mjs`, four
+flights in a browser), and broken 29 ways, none unnoticed. Real ones will differ; that is what STICKS is for.
 
 ### Docking
 
@@ -1940,10 +2030,6 @@ Ring's orbit decaying, the Earth's oblateness. Propellant for the small thruster
 
 On the owner's list, none of it built yet:
 
-- **A joystick and a throttle.** The page reads game pads now (the triggers are the throttle). A HOTAS
-  shows up as a pad with more axes: the throttle's lever as the throttle's position, not its rate; the
-  stick's twist or the pedals as yaw; a button for thrust vectoring; a page to bind them. The
-  keyboard keeps = and − for the throttle (not Shift or Ctrl: Ctrl with W, a flying key, closes the tab).
 - **A departure to match the autoland's approach**: up off the pad and out along the curve, in the open Ring; and a
   tighter, faster way in, as onto a carrier, for whoever asks for it.
 
