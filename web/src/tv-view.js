@@ -242,6 +242,7 @@ export const tv = {
 
   command(c, ctx) {
     if (c !== 'tv') return false;
+    if (Math.round(ctx.core.s.auto) === AUTO.show) { ctx.command('show'); return true; }   // in the middle of the display: the craft, with the mode already under it
     const m = ctx.core.m, t = ctx.core.tv;
     m._oc_tv(t.on > 0.5 ? 0 : 1);
     ctx.core.read();
