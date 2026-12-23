@@ -42,6 +42,7 @@ run faster (`.` or TIME +), or **TO ORBIT** skips ahead. Take the controls whene
 | O | Start | skip ahead to orbit |
 | , . | bumpers | time slower, faster (up to 100×) |
 | V | B | view: chase, cockpit, from the Ring (on the autoland's approach: from beside the pad) |
+| Shift-V | | after an approach into the open Ring: the landing again, by five cameras (REPLAY, on the score) |
 | F | | the Moon through a telescope, and back |
 | 8 | | the flight director: shown while you fly, while the crew flies too, off |
 | 9 | | graphics: auto, low, medium, high, ultra (also GFX) |
@@ -1309,6 +1310,16 @@ its height, its side and its speed in dots; 40 for the touch (sink 14, distance 
 all of each inside what the deck calls good. It is the same at 8 frames a second as at 144. It shows the two traces, the gates,
 and in a line what cost the most and what to do about it. Of a path a person took over part of the way down, only their
 part is judged.
+
+**The landing again.** REPLAY, on the score, or Shift-V, plays the last approach as a film of 68 s (`web/src/autoland-film.js`,
+its tape and its cameras in `autoland-replay.js`): from under the bridge as the craft passes below, from the wing, at a gate as
+it comes through, from the deck past the pad, and low before the nose for the touch, slower than it was. While the approach is
+flown the page keeps every readout it has, up to seventeen times a second; the film writes them back over the core's, so that
+all that is drawn and heard from them is again, and the core stands still, its hash the same before and after. Read back at any
+moment the craft is within a millimetre of where it was over the floor (over the 90 s from the fix; 6.5 cm from a tape with two
+rows a second, as a slow page's), since its place is taken between two rows in the wheel's own turning frame. V goes on to the
+next camera; any other key, or a tap, goes back, and does nothing else. Where the system asks for less motion only the two
+cameras that stand still are cut.
 
 **On the map** (N), while the craft is on the deck's business the Ring's view is the wheel, seen down its axis and turning
 with it: the pads and the path stand still, the craft's track winds in to them, and beside it is the arc still to go

@@ -4,7 +4,7 @@
 // the next camera, and any other key, or a tap, back to the craft where it stands. MIT.
 
 import { Flown } from './autoland-score.js';
-import { AFTER_S, Tape, craftIn, cutFilm, filmAt } from './autoland-replay.js';
+import { AFTER_S, Tape, craftIn, cutFilm, filmAt, lensOn } from './autoland-replay.js';
 import { HAND_KEYS } from './tour.js';
 
 const CSS = `
@@ -96,10 +96,11 @@ export class Film {
     return true;
   }
 
-  // The eye, from the craft as the tape has it now (P its place, axes its body's, F ringFrame's of the readouts).
-  pose(F, P, axes) {
+  // The eye, from the craft as the tape has it now (P its place, axes its body's, F ringFrame's of the readouts), on a screen
+  // of this shape.
+  pose(F, P, axes, aspect) {
     const e = this.now.shot.eye(craftIn(F, P, axes), this.film.pad);
-    return { eye: F.point(e.eye), target: F.point(e.target), up: F.fromRing(e.up), fov: e.fov };
+    return { eye: F.point(e.eye), target: F.point(e.target), up: F.fromRing(e.up), fov: lensOn(e.fov, aspect) };
   }
 
   // Each frame it plays: the clock on, the gates lit as they are gone through, the words.
