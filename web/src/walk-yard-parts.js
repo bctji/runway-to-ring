@@ -134,8 +134,9 @@ export function hangar(boxes) {
   P.face([S1, m1, lip], [0, m0 - m1, 0], [0, 0, 2], { ...clad, tint: DEEP, ao: 1 });
   // its inside
   P.face([inS0, inC1, 0], [0, inC0 - inC1, 0], [0, 0, TALL], lining);
-  P.face([inS0, inC0, 0], [inS1 - inS0, 0, 0], [0, 0, TALL], lining);
-  P.face([inS1, inC1, 0], [inS0 - inS1, 0, 0], [0, 0, TALL], lining);
+  P.face([inS0, inC0, 0], [inS1 - inS0, 0, 0], [0, 0, TALL + 0.3], lining);
+  P.face([inS1, inC1, 0], [inS0 - inS1, 0, 0], [0, 0, TALL + 0.3], lining);
+  // (up past the walls' tops, to where the vault is over them)
   P.face([inS1, inC0, 0], [0, m0 - inC0, 0], [0, 0, TALL], lining);
   P.face([inS1, m1, 0], [0, inC1 - m1, 0], [0, 0, TALL], lining);
   P.face([inS1, m0, lip], [0, m1 - m0, 0], [0, 0, 2], lining);
@@ -440,6 +441,50 @@ export function endWall(boxes, end) {
     P.box(Math.min(s, s + out * 0.06), Math.max(s, s + out * 0.06), leaf, leaf + WALK.gate, 0.1, 2.05, { stuff: STUFF.steel, tint: [0.4, 0.42, 0.42], own: 0.6, ao: [0.75, 1] }, 'sScCu');
     P.box(Math.min(s, s + out * 0.08), Math.max(s, s + out * 0.08), c - WALK.gate / 2 - 0.4, leaf + WALK.gate + 0.2, 2.06, 2.13, steel, 'sSud');
   });
+  return P;
+}
+
+// ---- the deck's paint, for the feet --------------------------------------------------------------
+
+// Flat pieces (deck-view.js, quads: four corners each, the top's two and then the foot's, in the ring's frame), made for the
+// air, each a step over the floor and as flat as it is long, laid along the floor's curve: cut into pieces no longer than
+// three metres, every corner PAINT over the floor. at: their corners; uv: where each is on its picture; indices: how many the
+// shape has. Returns { at, normal, uv, index }, or null for a shape that is not made of such pieces.
+export const PAINT = 0.018;   // m: over the deck's plates, which are drawn within 0.010 of the floor
+export function onTheFloor(at, uv, indices) {
+  const n = at.length / 12, r = RF - PAINT, out = { at: [], normal: [], uv: [], index: [] };
+  if (!n || n % 1 || indices !== n * 6) return null;
+  for (let q = 0; q < n; q++) {
+    const c = [0, 1, 2, 3].map((k) => { const i = q * 4 + k; return [at[i * 3], at[i * 3 + 1], at[i * 3 + 2], uv ? uv[i * 2] : 0, uv ? uv[i * 2 + 1] : 0]; });
+    const pieces = (a, b) => Math.max(1, Math.ceil(Math.hypot(c[a][0] - c[b][0], c[a][1] - c[b][1], c[a][2] - c[b][2]) / 3)), nu = pieces(0, 1), nv = pieces(0, 2), first = out.at.length / 3;
+    for (let j = 0; j <= nv; j++) {
+      for (let i = 0; i <= nu; i++) {
+        const u = i / nu, v = j / nv, p = c[0].map((_, k) => (c[0][k] * (1 - u) + c[1][k] * u) * (1 - v) + (c[2][k] * (1 - u) + c[3][k] * u) * v), l = Math.hypot(p[0], p[2]);
+        out.at.push((p[0] * r) / l, p[1], (p[2] * r) / l);
+        out.normal.push(-p[0] / l, 0, -p[2] / l);
+        out.uv.push(p[3], p[4]);
+      }
+    }
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = first + j * (nu + 1) + i, d = a + nu + 1; out.index.push(a, d, a + 1, d, d + 1, a + 1); }
+  }
+  return out;
+}
+
+// ---- the lamps let into the deck -----------------------------------------------------------------
+
+// Cast rings a hand high with a glass in each, at: [{ x, y, z, tint }], places in the ring's frame.
+export function lamps(at) {
+  const P = new Part('lamps', WALK.hangarS1 + 518, 0), r = 0.17, sides = 10;
+  for (const { x, y, z, tint } of at) {
+    let s = Math.atan2(x, z) * RF;
+    if (s < 0) s += 2 * Math.PI * RF;
+    const ring = (rad, h) => Array.from({ length: sides + 1 }, (_, k) => { const a = (k / sides) * 2 * Math.PI; return [s + rad * Math.cos(a), y + rad * Math.sin(a), h]; });
+    const cast = { stuff: STUFF.steel, tint: [0.33, 0.3, 0.2], ao: 1 }, glass = { stuff: STUFF.lamp, tint, ao: 1, own: 3 };
+    for (const [r0, h0, r1, h1, look] of [[r, 0, r * 0.86, 0.075, cast], [r * 0.86, 0.075, r * 0.58, 0.085, cast], [r * 0.58, 0.085, r * 0.5, 0.125, glass], [r * 0.5, 0.125, 0.001, 0.14, glass]]) {
+      const a = ring(r0, h0), b = ring(r1, h1);
+      for (let k = 0; k < sides; k++) P.face(a[k + 1], a[k].map((v, i) => v - a[k + 1][i]), b[k + 1].map((v, i) => v - a[k + 1][i]), look);
+    }
+  }
   return P;
 }
 

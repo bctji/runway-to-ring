@@ -103,8 +103,8 @@ export class BallPlay {
     this.scene = new THREE.Scene();              // the ring's frame, as the walk's near world is
     this.here = new THREE.Group();               // from where the ball was let go
     this.flown = new Ribbon({ colour: [1.6, 0.62, 0.12], width: 2.2 });
-    this.earth = new Ribbon({ colour: [0.72, 0.84, 1.0], width: 1.5, dash: 0.55, opacity: 0.75 });
-    this.marks = [ring([1.6, 0.62, 0.12]), ring([0.72, 0.84, 1.0])];
+    this.earth = new Ribbon({ colour: [0.35, 0.78, 1.5], width: 2.0, dash: 0.6, opacity: 0.9 });
+    this.marks = [ring([1.6, 0.62, 0.12]), ring([0.35, 0.78, 1.5])];
     this.here.add(this.flown.mesh, this.earth.mesh, ...this.marks);
     // the ball itself, where the near world does not draw it
     this.ball = new THREE.Mesh(new THREE.SphereGeometry(0.11, 20, 14), new THREE.MeshBasicMaterial({ color: 0xff7a1a }));
@@ -182,6 +182,11 @@ export class BallPlay {
     this.earth.fade(k);
     for (const m of this.marks) m.material.opacity = 0.9 * k;
     if (k <= 0) { this.here.visible = false; }
+  }
+
+  // Before each picture: the rings as large as they need to be to be seen from the eye (ring frame).
+  seen(eye) {
+    for (const m of this.marks) if (m.visible) { const p = m.position, o = this.origin, far = Math.hypot(p.x + o[0] - eye[0], p.y + o[1] - eye[1], p.z + o[2] - eye[2]); m.scale.setScalar(Math.max(1, far / 9)); }
   }
 
   // A ring on the floor d metres spinward and c along from under where the ball was let go, h over the floor.
