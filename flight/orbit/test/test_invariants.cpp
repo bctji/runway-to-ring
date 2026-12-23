@@ -1643,7 +1643,8 @@ void hashCoversTheReturn() {
 // pilot flies, the flight home's whole state in its shadow, and the step's command. oc_hash holds it; the
 // flight's hash, oc_flight_hash, leaves it out, and the flight director changes nothing it holds.
 void hashCoversTheFd() {
-    static_assert(sizeof(oc::FdState) == 728, "fd_state.h has changed: list its fields below");
+    // (its shadow's autoland, `land`, is held by the hash the autoland itself is: test_autoland's hash_covers_the_autoland)
+    static_assert(sizeof(oc::FdState) - sizeof(oc::AutolandState) == 728, "fd_state.h has changed: list its fields below");
     if (!homeInTheEntry()) { CHECK(false, "not in the entry"); return; }
     oc::FdState& F = oc::g.fd;
     CHECK(F.on == 1 && F.source == 2 && F.valid == 1, "the flight director is not shadowing the flight home: on %d, source %d, valid %d", F.on, F.source, F.valid);
