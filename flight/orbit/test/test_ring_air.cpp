@@ -28,6 +28,9 @@
 // TEST: the_hold_keeps_the_craft_at_speed
 // TEST: the_wings_ride_the_skin
 // TEST: a_banked_turn_is_balanced
+// TEST: once_round_on_the_wings
+// TEST: on_its_wheels
+// TEST: what_a_touchdown_takes
 // TEST: replays_in_the_ring_s_air
 // TEST: hash_covers_the_ring_air
 // TEST: the_wind_is_a_flow
@@ -951,6 +954,156 @@ void aBankedTurnIsBalanced() {
     }
 }
 
+// ---- on the wheels (README, "The open Ring, and its air") --------------------------------------------------------
+
+// The Ring flown as an aeroplane's circuit, by the pilot's controls alone (oc_controls and the plain hold): from rest on
+// the deck, nose against the spin, down the floor on the wheels and off it on the wings; once round, 31 km under the
+// yokes, 28 m up at 100 m/s; and onto the floor again on the wheels, to a stop, on the centre line. On the way round it
+// feels the pull its motion gives it, 0.30 g, and its wings alone carry that: the drive makes up the drag.
+void onceRoundOnTheWings() {
+    if (!overTheRing(OC_WORLD_OPEN)) return;
+    placeOver(37, 0, 2.95, 0, 0, 0, oc::PI);
+    oc::State& s = oc::g;
+    s.thr = 0;
+    s.nozzle = s.nozzleCmd = 0;
+    oc_sas(OC_SAS_DECK);
+    oc_step(150);
+    oc_sas(OC_SAS_HOLD);
+    enum { ROLL, ROUND, DOWN, STOP } leg = ROLL;
+    const double prop = get(OC_PROP), start = get(OC_T);
+    double way = 0, was = dk(OC_DECK_SECTOR_S), trim = 0, offAt = 0, offSpeed = 0, lo = 1e9, hi = 0, side = 0, felt = 0, pull = 0, thrust = 0, tookOff = 0, downAt = 0, downSpeed = 0, sink = 0, drift = 0;
+    int n = 0, verdict = 0;
+    while (get(OC_T) - start < 600 && get(OC_CRASHED) == 0) {
+        V3 turn;
+        const oc::Local L = oc::ringFloor(s, oc::localOf(s), &turn);
+        const double v = -dk(OC_DECK_ALONG), h = dk(OC_DECK_HEIGHT), climb = dk(OC_DECK_VERTICAL), c = dk(OC_DECK_C), cd = dk(OC_DECK_ACROSS), now = dk(OC_DECK_SECTOR_S);
+        way -= R * oc::wrap((now - was) / R);
+        was = now;
+        const double left = 2 * oc::PI * R - way;   // to where it stood
+        double pitch = 0, throttle = 0, brake = 0;
+        if (leg == ROLL) {
+            throttle = 0.5;
+            pitch = v > 78 ? 6 * DEG : 0;
+            if (dk(OC_DECK_ON_DECK) == 0 && h > 5) { leg = ROUND; offAt = way; offSpeed = v; tookOff = get(OC_T); }
+        } else if (leg == ROUND || leg == DOWN) {   // the height by the nose, the speed by the throttle
+            const double want = leg == DOWN ? -std::fmax(0.25, std::fmin(2.0, 0.25 + 0.2 * (h - 4.5))) : std::fmax(-2.0, std::fmin(3.0, 0.2 * ((left < 1500 ? 12 : 28) - h)));
+            trim = std::fmax(-0.05, std::fmin(0.14, trim + (want - climb) * (leg == DOWN ? 0.0003 : 0.00008)));
+            pitch = std::fmax(-0.05, std::fmin(0.125, 0.05 + trim + (leg == DOWN ? 0.03 : 0.02) * (want - climb)));
+            throttle = leg == DOWN && h < 6 ? 0 : std::fmax(0.0, std::fmin(0.4, 0.025 + 0.02 * ((left < 2500 ? 82 : 100) - v)));
+            if (left < 150) leg = DOWN;
+            if (leg == DOWN && dk(OC_DECK_ON_DECK) == 1) {
+                leg = STOP;
+                downAt = way; downSpeed = v; sink = dk(OC_DECK_TD_SINK); drift = dk(OC_DECK_TD_DRIFT); verdict = (int)dk(OC_DECK_TD_VERDICT);
+            }
+            if (leg == ROUND && get(OC_T) - tookOff > 40 && left > 3000) {
+                lo = std::fmin(lo, h); hi = std::fmax(hi, h); side = std::fmax(side, std::fabs(c));
+                felt += get(OC_G) * oc::G0; pull += L.pull; thrust += get(OC_THROTTLE); ++n;
+            }
+        } else {
+            brake = L.pitch < 0.03 ? 1 : 0;
+            if (v < 0.02) break;
+        }
+        // to the centre line: a bank in the air (nose against the spin, a left one goes toward +axis), the pedals on the wheels
+        const double bank = -std::atan2(std::fmax(-1.2, std::fmin(1.2, -0.08 * c - 0.45 * cd)), L.pull);
+        const bool wheels = leg == ROLL || leg == STOP, law = get(OC_AIR_LAW) == 1;
+        auto stick = [](double off, double rate) { return std::fmax(-1.0, std::fmin(1.0, 0.2 * off / (rate * DEG * OC_DT))); };
+        oc_controls(stick(pitch - (law ? s.thetaT : L.pitch), 12), wheels ? 0 : stick(bank - (law ? s.phiT : 0), 45), wheels ? std::fmax(-1.0, std::fmin(1.0, 0.02 * c + 0.1 * cd)) : 0, throttle, 0, 0, 0, h < 6 || left < 4000 || wheels, brake);
+        oc_step(1);
+    }
+    std::printf("  off the floor after %.0f m at %.0f m/s; round at %.2f to %.2f m, %.2f m off the line at most, feeling %.4f g against a pull of %.4f, at %.1f %% of the drive\n", offAt, offSpeed, lo, hi, side, felt / n / oc::G0, pull / n / oc::G0, 100 * thrust / n);
+    std::printf("  down %.0f m on at %.0f m/s, sinking %.2f m/s, across %.3f, verdict %d; stopped in %.0f m, %.2f m off the line; %.0f s, %.0f kg\n", downAt, downSpeed, sink, drift, verdict, way - downAt, dk(OC_DECK_C), get(OC_T) - start, prop - get(OC_PROP));
+    CHECK(get(OC_CRASHED) == 0 && leg == STOP && dk(OC_DECK_ON_DECK) == 1, "leg %d, struck %s", leg, hitName(hit()));
+    CHECK(offAt < 600 && offSpeed > 60 && offSpeed < 110, "off after %.0f m at %.0f m/s", offAt, offSpeed);
+    CHECK(n > 10000 && lo > 27.5 && hi < 28.5 && side < 1, "round between %.2f and %.2f m, %.2f off the line", lo, hi, side);
+    CHECK(std::fabs(felt / pull - 1) < 0.01 && pull / n < 0.31 * oc::G0 && thrust / n < 0.05, "it feels %.4f of the pull, at %.3f of the drive", felt / pull, thrust / n);
+    CHECK(verdict == OC_DECK_V_OFF_PAD && drift < 0.1 && std::fabs(dk(OC_DECK_C)) < 1, "verdict %d, across at %.2f m/s, stopped %.2f m off the line", verdict, drift, dk(OC_DECK_C));
+    CHECK(prop - get(OC_PROP) < 700, "%.0f kg", prop - get(OC_PROP));
+}
+
+// On its wheels on the open floor the craft is one on a runway. In the plain hold it stays where it stands, level with a
+// floor that turns, and asks little of its thrusters, in still air and in the strongest wind; the stick over,
+// at 80 m/s with the ailerons biting, does not bank it; the pedals turn the nose wheel, which steers it as the wheels'
+// places say, its speed times the wheel's angle's tangent over the wheel base; and the brakes hold by the weight there is.
+void onItsWheels() {
+    for (double wind : {0.0, OC_RING_WIND_MAX}) {
+        if (!overTheRing(OC_WORLD_OPEN)) return;
+        oc_ring_wind(5, wind);
+        placeOver(100, 50, 2.95, 0, 0, 0, 1.0);
+        oc::g.thr = 0;
+        oc_step(250);
+        const double s0 = dk(OC_DECK_SECTOR_S), c0 = dk(OC_DECK_C), nose0 = dk(OC_DECK_HEADING_DEG);
+        double moved = 0, turned = 0, tilt = 0, asked = 0;
+        for (int i = 0; i < 15000; ++i) {   // five minutes, two turns of the Ring
+            oc_step(1);
+            moved = std::fmax(moved, std::hypot(R * oc::wrap((dk(OC_DECK_SECTOR_S) - s0) / R), dk(OC_DECK_C) - c0));
+            turned = std::fmax(turned, std::fabs(oc::wrap((dk(OC_DECK_HEADING_DEG) - nose0) * DEG)) / DEG);
+            V3 turn;
+            const oc::Local L = oc::ringFloor(oc::g, oc::localOf(oc::g), &turn);
+            tilt = std::fmax(tilt, std::hypot(L.pitch, L.roll) / DEG);
+            asked += oc::norm(V3{oc::g.torque.x / oc::IXX, oc::g.torque.y / oc::IYY, oc::g.torque.z / oc::IZZ}) / 15000;
+        }
+        std::printf("  parked in the plain hold five minutes, the wind at strength %.0f: moved %.1e m, turned %.3f deg, %.2f off level at most; the thrusters turning it at %.1e rad/s2 on the mean\n", wind, moved, turned, tilt, asked);
+        CHECK(dk(OC_DECK_ON_DECK) == 1 && moved < 0.05 && turned < 0.1 && tilt < 1 && asked < 0.03, "moved %.3g m, turned %.3g deg, %.2f off level, %.3g rad/s2 asked", moved, turned, tilt, asked);
+    }
+    for (double pedal : {0.5, -1.0}) {
+        if (!overTheRing(OC_WORLD_OPEN)) return;
+        placeOver(100, 0, 2.95, 8, 0, 0, 0);
+        oc::g.thr = 0;
+        oc::g.nozzle = 0;
+        oc_controls(0, 0, pedal, 0, 0, 0, 0, 1, 0);
+        oc_step(150);   // into the turn
+        const double nose0 = dk(OC_DECK_HEADING_DEG), v0 = std::hypot(dk(OC_DECK_ALONG), dk(OC_DECK_ACROSS));
+        oc_step(50);
+        const double v = (v0 + std::hypot(dk(OC_DECK_ALONG), dk(OC_DECK_ACROSS))) / 2, rate = oc::wrap((dk(OC_DECK_HEADING_DEG) - nose0) * DEG), base = oc::GEAR[0].x - oc::GEAR[1].x;
+        const double want = v * std::tan(pedal * 30 * DEG / (1 + v / 15)) / base;
+        std::printf("  rolling at %.1f m/s, the pedals at %.1f: turning at %.3f rad/s; by the wheel base, %.1f m, %.3f\n", v, pedal, rate, base, want);
+        CHECK(dk(OC_DECK_ON_DECK) == 1 && std::fabs(rate / want - 1) < 0.1, "%.4f rad/s against %.4f", rate, want);
+    }
+    for (double along : {-80.0, 40.0}) {
+        if (!overTheRing(OC_WORLD_OPEN)) return;
+        placeOver(100, 0, 2.95, along, 0, 0, along < 0 ? oc::PI : 0);
+        oc::g.thr = 0;
+        oc::g.nozzle = 0;
+        oc_controls(0, 0.9, 0, 0, 0, 0, 0, 1, 1);   // braking, and the stick over
+        oc_step(50);
+        V3 turn;
+        const double v0 = std::fabs(dk(OC_DECK_ALONG)), pull = oc::ringFloor(oc::g, oc::localOf(oc::g), &turn).pull, q = get(OC_QBAR);
+        oc_step(50);
+        const double slowed = v0 - std::fabs(dk(OC_DECK_ALONG));
+        double cl, cd;
+        oc::liftDrag(get(OC_ALPHA_DEG) * DEG, get(OC_MACH), &cl, &cd);
+        const double air = cd * q * oc::S_REF / get(OC_MASS);
+        std::printf("  braking from %.0f m/s %s the spin, held down at %.1f m/s2: slowing at %.2f m/s2, %.2f of it the air's\n", std::fabs(along), along < 0 ? "against" : "with", pull, slowed, air);
+        CHECK(slowed - air > 0.3 * pull && slowed - air < 0.6 * pull, "%.2f m/s2 of braking under a pull of %.2f", slowed - air, pull);
+        const double bank = oc::ringFloor(oc::g, oc::localOf(oc::g), &turn).roll / DEG;
+        CHECK(get(OC_CRASHED) == 0 && std::fabs(bank) < 1, "banked %.1f deg on its wheels", bank);
+    }
+}
+
+// What a touchdown on the open floor takes: a roll in along the nose at any speed the wings fly at, and slow or at rest
+// what the deck takes; what trips a tyre or strikes a wing is a crash as ever: 3 m/s across the wheels, however fast it
+// rolls, 4 m/s down, twelve degrees of bank. And in the roofed Ring, where no craft comes in on its wings, a touch at
+// 10 m/s along the deck is the crash it was.
+void whatATouchdownTakes() {
+    const struct { const char* what; int world; double along, across, down, bank; bool crash; } touches[] = {
+        {"rolling in at 80 m/s against the spin", 1, -80, 0, 0.5, 0, false}, {"at 60 with it", 1, 60, 0, 0.5, 0, false}, {"at 10", 1, 10, 0, 0.5, 0, false},
+        {"straight down", 1, 0, 0, 0.5, 0, false}, {"at 80, 3 m/s across the wheels", 1, -80, 3, 0.5, 0, true}, {"3 m/s across, not rolling", 1, 0, 3, 0.5, 0, true},
+        {"at 80, 4 m/s down", 1, -80, 0, 4, 0, true}, {"at 80, banked 12 degrees", 1, -80, 0, 0.5, 12, true}, {"roofed, at 10 m/s", 0, 10, 0, 0.5, 0, true},
+    };
+    for (const auto& k : touches) {
+        if (!overTheRing(k.world ? OC_WORLD_OPEN : OC_WORLD_ROOFED)) return;
+        placeOver(k.world ? 100 : OC_DECK_ANGLE_DEG, 0, k.bank ? 4.6 : 3.15, k.along, -k.down, k.across, k.along < 0 ? oc::PI : 0);
+        oc::State& s = oc::g;
+        s.thr = 0;
+        s.nozzle = 0;
+        s.q = oc::qmul(s.q, oc::Q{std::cos(k.bank * DEG / 2), std::sin(k.bank * DEG / 2), 0, 0});
+        s.deck.near = 1;
+        for (int i = 0; i < 100 && get(OC_CRASHED) == 0 && dk(OC_DECK_ON_DECK) == 0; ++i) oc_step(1);
+        CHECK((get(OC_CRASHED) == 1) == k.crash && hit() == (k.crash ? OC_DOCK_HIT_DECK : OC_DOCK_HIT_NONE), "%s: struck %s, verdict %.0f, sink %.2f, across %.2f, off level %.1f", k.what, hitName(hit()), dk(OC_DECK_TD_VERDICT), dk(OC_DECK_TD_SINK),
+              dk(OC_DECK_TD_DRIFT), dk(OC_DECK_TD_TILT_DEG));
+    }
+}
+
 // A flight through the Ring's air replays: the deck landing, a wind over the floor and the suck-down off what the crew
 // reckons, in one call between marks and in pieces of seven steps, and taken up again from where it was parked in the
 // skin: hash for hash.
@@ -1224,6 +1377,9 @@ const Test tests[] = {
     {"the_hold_keeps_the_craft_at_speed", theHoldKeepsTheCraftAtSpeed},
     {"the_wings_ride_the_skin", theWingsRideTheSkin},
     {"a_banked_turn_is_balanced", aBankedTurnIsBalanced},
+    {"once_round_on_the_wings", onceRoundOnTheWings},
+    {"on_its_wheels", onItsWheels},
+    {"what_a_touchdown_takes", whatATouchdownTakes},
     {"replays_in_the_ring_s_air", replaysInTheRingsAir},
     {"hash_covers_the_ring_air", hashCoversTheRingAir},
     {"the_wind_is_a_flow", theWindIsAFlow},
