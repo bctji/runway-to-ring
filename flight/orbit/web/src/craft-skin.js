@@ -43,8 +43,10 @@ const FRAG_HEAD = /* glsl */ `
   uniform vec3 uFlow;                // the entry's glowing air: which way it comes from, view space
   uniform vec3 uFlowColour;
   uniform vec3 uFill;                // light from below and about where the sky's is none (a deck's lamps)
+  uniform vec3 uSunAt;               // the way to the Sun, the craft's frame
+  uniform vec3 uCabin;               // the panel's own light on the cabin round it
   uniform float uNight;              // 0 in the Sun, 1 out of it: the fins' floodlights
-  uniform vec4 uScreen;              // the panel's: pitch, roll (rad), throttle, a clock (s)
+  uniform sampler2D uPanel;          // what the panel's three displays show, side by side (craft-panel.js)
 
   float hash(vec2 p) { return fract(sin(dot(p, vec2(41.317, 289.173))) * 45758.547); }
   float noise(vec2 p) {
@@ -89,7 +91,7 @@ const PAINT = /* glsl */ `
       float az = abs(vAt.z), cap = vAt.x - 14.75 + 0.35 * az;
       float ahead = vAt.x - 13.5;   // the glare panel: waisted, and flared to meet the cap
       float glare = min(0.40 + ahead * ahead * (ahead > 0.0 ? 0.42 : 0.12) - az, vAt.x - 12.25);
-      float visor = min(min(vMark.x + 0.01, max((vAt.x - 11.17) * 0.8, 1.475 - vAt.y)), (vAt.x - 8.95) * 0.8);
+      float visor = min(min(vMark.x + 0.01, max((vAt.x - 10.84) * 0.8, 1.475 - vAt.y)), (vAt.x - 8.95) * 0.8);
       dark = max(inside(cap), max(inside(glare), inside(visor)));
       float edge = (min(max(1.95 + 0.229 * (9.5 - vAt.x), 4.7 + 0.4526 * (-2.5 - vAt.x)), 9.0) - az) * 0.91;
       float slash = max(min(edge - 0.72, 1.12 - edge), min(edge - 1.27, 1.37 - edge));
@@ -198,6 +200,8 @@ const PAINT = /* glsl */ `
       float tread = line(near(z - 0.06, 0.075), 0.007, max(fwidth(z), 1e-4));
       paint *= 1.0 - 0.5 * tread;
     #endif
+  } else if (vZone == 8) {
+    paint = vec3(0.012);   // a display's face, dark glass: its corner's colour is which of the three it is
   } else if (vZone == 7) {
     // a well: frames across it, pipes along it, darker the deeper
     paint *= 0.62 + 0.38 * step(0.13, near(vAt.x, 0.52)) - 0.25 * line(near(vAt.z + 0.1, 0.34) - 0.03, 0.02, max(fwidth(vAt.z), 1e-4));
@@ -213,7 +217,8 @@ const SHINE = /* glsl */ `
     float share = fract(vSurf.z + 0.001);
     if (which > 0) {
       vec3 g = uGlowTint[which] * uGlow[which] * share * share;
-      if (vZone == 8) g = screenLight(vPaint, vTone.r) * uGlow[which];
+      if (vZone == 8) g = texture2D(uPanel, vec2((vTone.r - 1.0 + vPaint.x) / 3.0, vPaint.y)).rgb * uGlow[which] * share;
+      if (vZone == 9) g = vTone * uGlow[which] * share;
       totalEmissiveRadiance += g;
     }
     if (uHot.x > 700.0 && vZone <= 3) {
@@ -221,39 +226,6 @@ const SHINE = /* glsl */ `
       if (carbon) totalEmissiveRadiance += hotLight(mix(uHot.y, uHot.x, smoothstep(9.0, 15.0, vAt.x)) * (0.90 + 0.10 * smoothstep(0.2, -0.9, vUp.y)) * (1.0 - 0.02 * seen));
       else if (vZone == 2) totalEmissiveRadiance += hotLight(uHot.z * (0.90 + 0.13 * smoothstep(-13.0, 14.0, vAt.x) + 0.035 * hash(floor(vPaint / 0.30)) + 0.05 * seen)) * smoothstep(0.1, -0.6, vUp.y);
     }
-  }
-`;
-
-const SCREENS = /* glsl */ `
-  // The panel's three pictures: the engine and the air, the horizon, the way to the Ring. p from 0 to 1.
-  vec3 screenLight(vec2 p, float kind) {
-    vec2 w = max(fwidth(p), vec2(0.004));
-    float edge = step(0.03, p.x) * step(p.x, 0.97) * step(0.04, p.y) * step(p.y, 0.96);
-    vec3 c = vec3(0.012, 0.03, 0.04);
-    if (kind > 1.5 && kind < 2.5) {
-      vec2 d = (p - 0.5) * vec2(1.15, 1.0);
-      float cr = cos(uScreen.y), sr = sin(uScreen.y);
-      d = vec2(d.x * cr + d.y * sr, -d.x * sr + d.y * cr);
-      float h = d.y + uScreen.x * 0.55;
-      c = mix(vec3(0.16, 0.075, 0.02), vec3(0.03, 0.16, 0.42), clamp(h / (w.y * 1.5) + 0.5, 0.0, 1.0));
-      c += vec3(0.9) * line(h, 0.006, w.y);
-      c += vec3(0.7) * line(near(h, 0.09), 0.003, w.y) * step(abs(d.x), 0.10);
-      c += vec3(1.2, 0.85, 0.1) * line(p.y - 0.5, 0.010, w.y) * step(0.07, abs(p.x - 0.5)) * step(abs(p.x - 0.5), 0.24);
-    } else if (kind < 1.5) {
-      for (int i = 0; i < 4; i++) {
-        float x = 0.16 + 0.225 * float(i), level = i == 0 ? uScreen.z : 0.35 + 0.3 * hash(vec2(float(i), floor(uScreen.w * 0.5)));
-        float bar = step(abs(p.x - x), 0.055) * step(0.12, p.y);
-        c += bar * mix(vec3(0.02, 0.09, 0.09), i == 0 ? vec3(1.1, 0.55, 0.08) : vec3(0.1, 0.85, 0.7), step(p.y, 0.12 + 0.74 * level));
-      }
-    } else {
-      vec2 d = (p - 0.5) * vec2(1.15, 1.0);
-      float r = length(d);
-      c += vec3(0.1, 0.75, 0.9) * (line(r - 0.36, 0.006, w.y) + 0.5 * line(r - 0.2, 0.004, w.y));
-      c += vec3(0.05, 0.3, 0.36) * (line(d.x, 0.003, w.x) + line(d.y, 0.003, w.y)) * step(r, 0.36);
-      float sweep = fract(atan(d.y, d.x) / 6.2832 - uScreen.w * 0.12);
-      c += vec3(0.05, 0.5, 0.45) * pow(sweep, 7.0) * step(r, 0.36);
-    }
-    return c * edge;
   }
 `;
 
@@ -274,6 +246,23 @@ const RELIEF = /* glsl */ `
 const LIGHT = /* glsl */ `
   {
     vec3 at = -vViewPosition, own = diffuseColor.rgb * RECIPROCAL_PI;
+    if (vZone == 9 || vZone == 8) {
+      // under the canopy: the Sun only where its ray comes in by a window (the windscreen's sloping plane, or a side's), and
+      // of the sky what the windows let in
+      vec3 s = uSunAt;
+      float t = (1.05 + (12.4 - vAt.x) * 0.45 - vAt.y) / max(s.y + 0.45 * s.x, 1e-3);
+      vec3 w = vAt + s * t;
+      float in_ = s.y + 0.45 * s.x > 0.02 ? smoothstep(0.62, 0.55, abs(w.z)) * smoothstep(10.88, 10.98, w.x) * smoothstep(12.45, 12.32, w.x) : 0.0;
+      if (abs(s.z) > 0.05) {
+        vec3 e = vAt + s * ((sign(s.z) * 0.98 - vAt.z) / s.z);
+        in_ = max(in_, smoothstep(1.06, 1.14, e.y) * smoothstep(1.50, 1.40, e.y) * smoothstep(9.45, 9.55, e.x) * smoothstep(12.0, 11.85, e.x));
+      }
+      reflectedLight.directDiffuse *= in_;
+      reflectedLight.directSpecular *= in_;
+      reflectedLight.indirectDiffuse *= 0.30 + 0.35 * smoothstep(0.7, 1.4, vAt.y);
+      reflectedLight.indirectSpecular *= 0.25;
+      reflectedLight.indirectDiffuse += own * uCabin;
+    }
     for (int i = 0; i < 4; i++) {
       vec3 to = uLamp[i].xyz - at;
       float d2 = dot(to, to), w = uLamp[i].w;
@@ -281,7 +270,8 @@ const LIGHT = /* glsl */ `
       reflectedLight.directDiffuse += own * uLampColour[i] * facing / (d2 + w * w);
     }
     float windward = dot(normal, uFlow) * 0.62 + 0.38;
-    reflectedLight.directDiffuse += own * uFlowColour * max(windward, 0.0) * max(windward, 0.0);
+    if (vZone == 9 || vZone == 8) reflectedLight.indirectDiffuse += own * uFlowColour * 0.10 * smoothstep(0.5, 1.5, vAt.y);   // under the canopy: what its windows let in
+    else reflectedLight.directDiffuse += own * uFlowColour * max(windward, 0.0) * max(windward, 0.0);
     reflectedLight.indirectDiffuse += own * uFill * (0.6 - 0.4 * vUp.y);
     if (vZone == 4) reflectedLight.directDiffuse += own * vec3(1.0, 0.95, 0.86) * uNight * 1.7 * smoothstep(5.2, 0.6, vPaint.y);
   }
@@ -307,11 +297,13 @@ export function craftMaterial(detail) {
   marks.magFilter = marks.minFilter = THREE.LinearFilter;
   marks.unpackAlignment = 1;
   marks.needsUpdate = true;
+  const blank = new THREE.DataTexture(new Uint8Array([4, 10, 12, 255]), 1, 1);   // the displays, dark, until something draws them
+  blank.needsUpdate = true;
   const uniforms = {
     uMarks: { value: marks }, uGlow: { value: new Float32Array(8) }, uGlowTint: { value: Array.from({ length: 8 }, () => new THREE.Vector3(1, 1, 1)) },
     uHot: { value: new THREE.Vector3(0, 0, 0) }, uLamp: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, -1e4, 1)) },
     uLampColour: { value: Array.from({ length: 4 }, () => new THREE.Vector3()) }, uFlow: { value: new THREE.Vector3(0, -1, 0) }, uFlowColour: { value: new THREE.Vector3() },
-    uFill: { value: new THREE.Vector3() }, uNight: { value: 0 }, uScreen: { value: new THREE.Vector4() },
+    uFill: { value: new THREE.Vector3() }, uNight: { value: 0 }, uPanel: { value: blank }, uSunAt: { value: new THREE.Vector3(0, 1, 0) }, uCabin: { value: new THREE.Vector3() },
   };
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 1 });
   m.defines = { ...m.defines, DETAIL: detail };
@@ -327,7 +319,7 @@ export function craftMaterial(detail) {
       vSurf = surf;
       vZone = int(tone.a + 0.5);`);
     shader.vertexShader = v;
-    let f = replace(shader.fragmentShader, '#include <common>', `#include <common>\n${FRAG_HEAD}\n${SCREENS}`);
+    let f = replace(shader.fragmentShader, '#include <common>', `#include <common>\n${FRAG_HEAD}`);
     f = replace(f, '#include <map_fragment>', PAINT);
     f = replace(f, '#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(rough, 0.05, 1.0);');
     f = replace(f, '#include <metalnessmap_fragment>', 'float metalnessFactor = metal;');
@@ -337,7 +329,7 @@ export function craftMaterial(detail) {
     shader.fragmentShader = f;
   };
   m.customProgramCacheKey = () => `craft-${detail}`;
-  return { material: m, uniforms, textures: [marks] };
+  return { material: m, uniforms, textures: [marks, blank] };
 }
 
 // The windows: dark, clear seen square on, a mirror at a glance; the reflection is laid over whatever is behind.

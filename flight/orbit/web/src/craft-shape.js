@@ -207,6 +207,9 @@ export function thrusters() {
   return out;
 }
 
+// The pilot's eye, on the centreline ahead of the other two seats, and the foot of the stick between their knees.
+export const EYE = [10.50, 1.45, 0], STICK = [10.98, 0.62, 0];
+
 // ---- what moves -------------------------------------------------------------------------------------
 
 const names = ['body'];
@@ -214,7 +217,7 @@ for (const s of ['L', 'R']) names.push(`elevonIn${s}`, `elevonOut${s}`, `rudder$
 for (const s of ['L', 'R']) for (let k = 0; k < DUCT.joints; k++) names.push(`duct${s}${k}`);
 for (const g of ['N', 'L', 'R']) names.push(`leg${g}`, `piston${g}`, `wheel${g}`);
 for (const s of ['L', 'R']) names.push(`noseDoor${s}`, `innerDoor${s}`, `legDoor${s}`, `jetTop${s}`, `jetLow${s}`, `post${s}`);
-names.push('probe', 'probeDoor');
+names.push('probe', 'probeDoor', 'pilot', 'stick', 'lever');
 export const BONES = names;
 export const BONE = Object.fromEntries(names.map((n, i) => [n, i]));
 
@@ -224,6 +227,7 @@ export const DOORS = {
   jetTop: { x: [5.45, 7.55], z: 0.74 }, jetLow: { x: [5.65, 7.3], z: 0.55 }, post: { x: [-6.55, -5.65], z: [4.15, 4.85] },
 };
 export const REST = {
+  aboard: 0, stick: [0, 0], lever: 0,   // aboard: the eye is the pilot's, who is then not seen; the stick back and to the right, and the throttle, by share
   gear: 1, compress: [0, 0, 0], spin: [0, 0, 0], steer: 0, elevon: [0, 0, 0, 0], rudder: [0, 0], swivel: 0, gimbalPitch: 0, gimbalYaw: 0, jet: 0, probe: 0,
 };
 
@@ -289,6 +293,9 @@ export function pose(state) {
   set('legN', noseLeg);
   set('pistonN', nosePiston);
   set('wheelN', times(nosePiston, turn([N.x, GROUND + N.wheel, 0], Z, s.spin[0])));
+  if (s.aboard) set('pilot', new Array(12).fill(0));   // folded to a point
+  set('stick', times(turn(STICK, Z, 0.24 * s.stick[0]), turn(STICK, X, 0.24 * s.stick[1])));
+  set('lever', shift([0.26 * s.lever, 0, 0]));
   set('probe', shift([-2.85 * (1 - s.probe), 0, 0]));
   set('probeDoor', turn([15.32, 0.21, 0], Z, 1.9 * smooth(0, 0.35, s.probe)));
   return m;

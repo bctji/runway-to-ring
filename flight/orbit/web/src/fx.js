@@ -6,6 +6,7 @@
 
 import * as THREE from 'three';
 import { CRAFT_OUT, Motion } from './craft-motion.js';
+import { PanelScreens } from './craft-panel.js';
 import { LAMPS } from './craft-shape.js';
 import { add, dot, inSight, length, scale, sub, three } from './frames.js';
 import { Sheath } from './fx-entry.js';
@@ -41,6 +42,7 @@ export const fx = {
     this.airAt = this.airReader(ctx.core);
     ctx.fx = this;   // for whoever wants the craft's depth or the mist's numbers, and for the tests
     this.last = { t: null, compress: [0, 0, 0], shed: 0, dust: 0, wash: 0 };
+    this.panel = typeof document === 'undefined' ? null : new PanelScreens(ctx.quality.craft.detail > 0 ? 1200 : 600);
     this.build(ctx);
   },
 
@@ -105,7 +107,14 @@ export const fx = {
     this.group.position.copy(craft.group.position);
     this.group.quaternion.copy(craft.group.quaternion);
     this.group.updateMatrixWorld(true);
-    const inside = !craft.group.visible, eye = this.group.worldToLocal(new THREE.Vector3(0, 0, 0)).toArray();
+    // from the cockpit the craft is drawn too, all but the pilot whose eye it is; main.js has put it out of sight, so that
+    // the depth is shared out as if it were not there, and nothing after this asks. Not through the telescope.
+    const inside = ctx.VIEWS[ctx.state.view] === 'cockpit', drawn = !inside || (s.crashed < 0.5 && ctx.camera.fov > 30);
+    if (inside && drawn) craft.group.visible = true;
+    const pilot = Math.round(s.auto) === ctx.AUTO.off, h = ctx.input.hands;
+    craft.move({ aboard: inside ? 1 : 0, lever: s.throttle, stick: pilot ? [h.pitch, h.roll] : [core.craft.turnY, core.craft.turnX] });
+    this.depth.uniforms.uClear.value = inside ? 2.6 : 0;
+    const eye = this.group.worldToLocal(new THREE.Vector3(0, 0, 0)).toArray();
     const slab = floor ? { up: upCraft, w: -floor.height } : null, near = s.ringRange < 12000 ? 24 : 1.5;   // by the Ring the picture starts further off (slices.js)
 
     // the exhaust, and the light of it
@@ -123,7 +132,7 @@ export const fx = {
     const heat = ret ? ret.heat : 0, glow = sheath(heat, s.tas), hot = ret && ret.temp > 0 ? ret.temp : air.T, want = [hot, 200 + 0.80 * hot, 200 + 0.62 * hot];
     for (let i = 0; i < 3; i++) this.skin[i] = jumped ? want[i] : follow(this.skin[i], Math.max(want[i], 200), lived);
     craft.uniforms.uHot.value.set(...this.skin);
-    p.sheath.update(glow, flow, t, eye, near);
+    p.sheath.update(glow, flow, t, eye, near, inside);
     craft.flow.set(-flow[0], -flow[1], -flow[2]);
     craft.uniforms.uFlowColour.value.set(...glow.core).multiplyScalar(5.5 * glow.strength * glow.strength * flicker);
 
@@ -144,7 +153,7 @@ export const fx = {
 
     // the craft's own depth, for whatever is looked through this frame; low goes without
     const through = [p.plumes.mesh, p.sheath.mesh, p.mist?.mesh].some((m) => m && m.visible);
-    if (through && !inside && this.tier.craft.detail > 0) this.depth.draw(ctx.renderer, craft, ctx.camera, ctx.renderer.domElement.width, ctx.renderer.domElement.height);
+    if (through && drawn && this.tier.craft.detail > 0) this.depth.draw(ctx.renderer, craft, ctx.camera, ctx.renderer.domElement.width, ctx.renderer.domElement.height);
     else this.depth.uniforms.uCraftOn.value = 0;
 
     this.strands(ctx, { t, air, damp, gas, mist, glow, day, inRing, lived });
@@ -156,13 +165,20 @@ export const fx = {
     g[2] = 5 * jet; tint[2].set(1.0, 0.66, 0.42);
     g[3] = 4 * jet; tint[3].set(1.0, 0.6, 0.35);
     g[4] = 1; tint[4].set(...brakes);
-    g[5] = 0.55 + 0.35 * night;
+    g[5] = 1.5 - 0.6 * night;   // turned down in the dark, as a pilot would
     g[6] = s.gear > 0.5 && pose.gear > 0.9 && s.crashed < 0.5 ? 9 : 0; tint[6].set(1, 0.95, 0.86);
     g[7] = 0.9 * night; tint[7].set(0.62, 1.0, 0.55);
     craft.uniforms.uNight.value = night;
     const lampsUp = onDeck && floor.height < 120 ? 1 - floor.height / 120 : 0;
     craft.uniforms.uFill.value.set(0.34, 0.37, 0.42).multiplyScalar(lampsUp * (inRing || !lit ? 1 : 0.8));
-    craft.uniforms.uScreen.value.set(s.pitch * D2R, s.roll * D2R, s.throttle, t % 1000);
+    craft.uniforms.uSunAt.value.set(...sunCraft);
+    craft.uniforms.uCabin.value.set(0.10, 0.16, 0.19).multiplyScalar(0.35 + 0.65 * night);
+    if (this.panel) {   // painted ten times a second for a pilot, twice for whoever looks in from near by, else not at all
+      const far = craft.group.position.length();
+      this.panel.brake = core.craft.brake;
+      if (inside || far < 60) this.panel.update(ctx.now / 1000, inside ? 0.1 : 0.5, s, { deck, ret, dock: core.dock });
+      craft.uniforms.uPanel.value = this.panel.texture;
+    }
     p.haze.update(inside ? [] : jets, s.throttle, dense, t, craft.group);
     ctx.pipeline.eye = ctx.camera;
     lt.t = t;
