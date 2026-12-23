@@ -102,6 +102,7 @@ export const RAY = /* glsl */ `
   varying vec3 vHere;           // the volume's surface, its own frame, m
   varying vec3 vView;           // the same in the camera's
   flat varying vec3 vEye;       // the eye in the volume's frame
+  float sq(float x) { return x * x; }
   // Each pixel starts its steps a different part of one along, in an order that spreads over every 8 by 8 of them (Bayer's),
   // so that what is left of the banding is a fine even screen and not grain.
   float speck() {

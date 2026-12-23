@@ -51,6 +51,7 @@ const FRAG_HEAD = /* glsl */ `
   uniform float uNight;              // 0 in the Sun, 1 out of it: the fins' floodlights
   uniform sampler2D uPanel;          // what the panel's three displays show, side by side (craft-panel.js)
 
+  float sq(float x) { return x * x; }
   float hash(vec2 p) { return fract(sin(dot(p, vec2(41.317, 289.173))) * 45758.547); }
   float noise(vec2 p) {
     vec2 i = floor(p), f = fract(p);
@@ -58,7 +59,7 @@ const FRAG_HEAD = /* glsl */ `
     return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
   }
   // The share of a pixel, px wide, that a line of half width w covers, d from its middle.
-  float line(float d, float w, float px) { return clamp((w - abs(d)) / px + 0.5, 0.0, 1.0) * min(1.0, 2.0 * w / px) * smoothstep(9.0 * w, 4.0 * w, px); }   // and gone where it would only dot
+  float line(float d, float w, float px) { return clamp((w - abs(d)) / px + 0.5, 0.0, 1.0) * min(1.0, 2.0 * w / px) * (1.0 - smoothstep(4.0 * w, 9.0 * w, px)); }   // and gone where it would only dot
   float inside(float d) { return clamp(d / max(fwidth(d), 1e-5) + 0.5, 0.0, 1.0); }
   // The share of a pixel that a band from a to b covers, e being where the pixel's middle is: right however thin the band is
   // against the pixel, as it is seen along the wing.
@@ -107,7 +108,7 @@ const PAINT = /* glsl */ `
       float edge = (min(max(1.95 + 0.229 * (9.5 - vAt.x), 4.7 + 0.4526 * (-2.5 - vAt.x)), 9.0) - az) * 0.91;
       accent = max(band(edge, 0.72, 1.12), band(edge, 1.27, 1.37)) * inside(-3.3 - vAt.x - 0.45 * edge);
       // the wing's greyer white, from a line along the body's foot
-      float foot = 2.40 + 0.95 * smoothstep(0.0, -13.4, vAt.x) - 0.28 * smoothstep(1.0, 9.5, vAt.x);
+      float foot = 2.40 + 0.95 * (1.0 - smoothstep(-13.4, 0.0, vAt.x)) - 0.28 * smoothstep(1.0, 9.5, vAt.x);
       paint = mix(paint, paint * vec3(0.80, 0.815, 0.835), max(vMark.y, inside(az - foot)));
     } else {
       float top = (q.y - 3.62) - 0.42 * (vAt.x + 14.0);
@@ -138,14 +139,14 @@ const PAINT = /* glsl */ `
           seen = max(seen, line(max(d.x, d.y), 0.005, max(px.x, px.y)) * 0.8);
         }
         float rivet = length(vec2(near(q.x + shift, 0.09), near(q.y, tall) - 0.035));
-        seen = max(seen, clamp((0.008 - rivet) / max(px.x, px.y) + 0.5, 0.0, 1.0) * smoothstep(0.03, 0.01, max(px.x, px.y)) * 0.5);
+        seen = max(seen, clamp((0.008 - rivet) / max(px.x, px.y) + 0.5, 0.0, 1.0) * (1.0 - smoothstep(0.01, 0.03, max(px.x, px.y))) * 0.5);
       #endif
       float streak = noise(vec2(q.x * 0.5, q.y * 5.0 + own)) * noise(vec2(q.x * 0.11, q.y * 1.3));
       paint *= 1.0 - 0.13 * streak;
       rough += 0.10 * streak;
     #endif
     // soot toward the tail and up the fins' roots, laid on by the drive
-    float soot = smoothstep(-11.5, -15.8, vAt.x) * (0.35 + 0.65 * noise(vAt.xz * vec2(0.9, 2.6))) * (vZone == 4 ? smoothstep(3.4, 0.4, q.y) : 1.0);
+    float soot = (1.0 - smoothstep(-15.8, -11.5, vAt.x)) * (0.35 + 0.65 * noise(vAt.xz * vec2(0.9, 2.6))) * (vZone == 4 ? (1.0 - smoothstep(0.4, 3.4, q.y)) : 1.0);
     paint = mix(paint, vec3(0.15, 0.145, 0.14), (vZone == 4 ? 0.32 : 0.50) * soot);
     paint = mix(paint, vec3(0.86, 0.17, 0.02), accent);
     // the lettering: the name on each flank, the number and the emblem on the wings and the fins
@@ -237,7 +238,7 @@ const SHINE = /* glsl */ `
       // by where a point is, whatever it is painted: hottest at the nose, along the edges and under the belly, falling off
       // smoothly on to the white; a brighter light than Planck's alone, for a camera set to see it (chosen: four times)
       float az = abs(vAt.z), away = max(0.0, (min(max(1.95 + 0.229 * (9.5 - vAt.x), 4.7 + 0.4526 * (-2.5 - vAt.x)), 9.0) - az) * 0.91), nose = max(0.0, 15.9 - vAt.x);
-      float low_ = smoothstep(0.15, -0.55, vUp.y), T = 0.0;
+      float low_ = (1.0 - smoothstep(-0.55, 0.15, vUp.y)), T = 0.0;
       T = max(T, uHot.x * (1.02 - 0.055 * nose - 0.10 * max(0.0, vUp.y)) * step(nose, 9.0));
       T = max(T, uHot.y * (1.0 - 0.34 * max(0.0, away - 0.25) - 0.004 * (16.0 - vAt.x)) * step(vAt.y, 0.9));
       T = max(T, uHot.z * (0.92 + 0.12 * smoothstep(-13.0, 14.0, vAt.x) + 0.04 * hash(floor(vPaint / 0.17)) + 0.05 * seen) * low_);
@@ -268,10 +269,10 @@ const CABIN = /* glsl */ `
       vec3 s = uSunAt;
       float t = (1.05 + (12.4 - vAt.x) * 0.45 - vAt.y) / max(s.y + 0.45 * s.x, 1e-3);
       vec3 w = vAt + s * t;
-      float in_ = s.y + 0.45 * s.x > 0.02 ? smoothstep(0.62, 0.55, abs(w.z)) * smoothstep(10.88, 10.98, w.x) * smoothstep(12.45, 12.32, w.x) : 0.0;
+      float in_ = s.y + 0.45 * s.x > 0.02 ? (1.0 - smoothstep(0.55, 0.62, abs(w.z))) * smoothstep(10.88, 10.98, w.x) * (1.0 - smoothstep(12.32, 12.45, w.x)) : 0.0;
       if (abs(s.z) > 0.05) {
         vec3 e = vAt + s * ((sign(s.z) * 0.98 - vAt.z) / s.z);
-        in_ = max(in_, smoothstep(1.06, 1.14, e.y) * smoothstep(1.50, 1.40, e.y) * smoothstep(9.45, 9.55, e.x) * smoothstep(12.0, 11.85, e.x));
+        in_ = max(in_, smoothstep(1.06, 1.14, e.y) * (1.0 - smoothstep(1.40, 1.50, e.y)) * smoothstep(9.45, 9.55, e.x) * (1.0 - smoothstep(11.85, 12.0, e.x)));
       }
       reflectedLight.directDiffuse *= in_;
       reflectedLight.directSpecular *= in_;
@@ -294,7 +295,7 @@ const LIGHT = /* glsl */ `
     if (vZone == 9 || vZone == 8) reflectedLight.indirectDiffuse += own * uFlowColour * 0.16 * smoothstep(0.5, 1.5, vAt.y);   // under the canopy: what its windows let in
     else reflectedLight.directDiffuse += own * uFlowColour * max(windward, 0.0) * max(windward, 0.0);
     reflectedLight.indirectDiffuse += own * uFill * (0.6 - 0.4 * vUp.y);
-    if (vZone == 4) reflectedLight.directDiffuse += own * vec3(1.0, 0.95, 0.86) * uNight * 1.7 * smoothstep(5.2, 0.6, vPaint.y);
+    if (vZone == 4) reflectedLight.directDiffuse += own * vec3(1.0, 0.95, 0.86) * uNight * 1.7 * (1.0 - smoothstep(0.6, 5.2, vPaint.y));
   }
 `;
 

@@ -4,7 +4,7 @@
 // thrusters that give what is asked and nothing besides. No browser and no three.js. MIT.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { BELL, thrusters } from '../src/craft-shape.js';
 import {
   CHAMBER, CP, DROP, EXIT_MACH, GAMMA, LATENT, R_AIR, R_VAPOUR, SIGMA, TURN_MOST, areaAt, brakeTemp, bulk, burstAt, condensed, contrail, exhaust, follow, hotLight, humidity, leeMist,
@@ -222,4 +222,24 @@ test('jets: two aft; and jet-borne the lift jet and the posts as well, the one u
   assert.ok(hover.every((j) => j.d[1] < -0.999), 'all down');
   const [left, right] = hover.slice(3);
   assert.ok(left.p[2] < 0 && right.p[2] > 0 && right.power > left.power, 'asked to roll left, the right post pushes that wing up');
+});
+
+// What GLSL leaves undefined, found in a source: a smoothstep whose first edge is the higher, and a square written as a power,
+// which is not a number where what is squared is negative. A card may give anything for either.
+function undefinedGlsl(text) {
+  const found = [];
+  for (const m of text.matchAll(/(?<![.\w])smoothstep\(\s*(-?[0-9.]+)\s*,\s*(-?[0-9.]+)\s*,/g)) if (Number(m[1]) >= Number(m[2])) found.push(m[0]);
+  for (const m of text.matchAll(/(?<![.\w])pow\(/g)) {
+    let i = m.index + m[0].length, depth = 1, comma = i;
+    for (; depth; i++) { const c = text[i]; depth += (c === '(') - (c === ')'); if (c === ',' && depth === 1) comma = i; }
+    if (/^\s*[0-9]*[02468]\.0\s*$/.test(text.slice(comma + 1, i - 1)) && !/^\s*(max|smoothstep|abs|0\.5 \+ 0\.5)/.test(text.slice(m.index + m[0].length, comma))) found.push(text.slice(m.index, i));
+  }
+  return found;
+}
+
+test('no shader of the craft\'s or its effects\' leans on what GLSL leaves undefined', () => {
+  const src = new URL('../src/', import.meta.url), files = readdirSync(src).filter((f) => /^(craft|fx|glow|pipeline)/.test(f));
+  assert.ok(files.length >= 20, `${files.length} files`);
+  for (const f of files) assert.deepEqual(undefinedGlsl(readFileSync(new URL(f, src), 'utf8')), [], f);
+  assert.deepEqual(undefinedGlsl('smoothstep(1.0, 0.5, x) + pow(a - b, 2.0) + pow(max(0.0, a - b), 2.0) + smoothstep(0.5, 1.0, x)'), ['smoothstep(1.0, 0.5,', 'pow(a - b, 2.0)'], 'the scan sees both, and lets the sound ones by');
 });
