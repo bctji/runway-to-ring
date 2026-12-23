@@ -17,35 +17,11 @@ export const PLAN = /* glsl */ `
   vec2 planUv(vec2 sc) { return vec2(sc.x * ${f(1 / ROUND)}, sc.y * ${f(1 / (2 * EDGE))} + 0.5); }
 `;
 
-const VERTEX = /* glsl */ `
-  attribute vec4 aAt;          // the patch: its s and c, and the sine and cosine of its angle round the Ring
-  uniform vec2 uPatch;         // its length and width
-  varying vec2 vPlan;
-  varying vec3 vPos;
-  ${PLAN}
-  void main() {
-    vec2 sc = aAt.xy + position.xy * uPatch;
-    vec4 D = textureLod(uDistance, planUv(sc), 0.0);
-    float wet = ${decode(CODE.water, 'D.r')}, g = ${decode(CODE.ground, 'D.a')};
-    float h = mix(g, WATER, smoothstep(-1.0, 1.0, wet)) - 7.0 * position.z;   // position.z: 1 along the skirt that hides the cracks between a fine patch and a coarse one
-    float da = position.x * uPatch.x / ${f(RF)}, sn = sin(da), cs = cos(da), r = ${f(RF)} - h;
-    vPlan = sc;
-    vPos = vec3(r * (aAt.z * cs + aAt.w * sn), sc.y, r * (aAt.w * cs - aAt.z * sn));
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(vPos, 1.0);
-  }
-`;
-
-const FRAGMENT = /* glsl */ `
-  ${RING_LIGHT}
+// What another surface laid on the land needs to stand in the land's own shadows and lamplight: the maps, and the walk
+// toward the Sun over the heights in them. After RING_LIGHT.
+export const LAND_REACH = /* glsl */ `
   ${PLAN}
   uniform sampler2D uColour;
-  uniform sampler2D uDetail;
-  uniform vec3 uCraft;         // the craft, for its own shadow on the land, and its nose and right wing
-  uniform vec3 uNose;
-  uniform vec3 uWing;
-  varying vec2 vPlan;
-  varying vec3 vPos;
-
   // How much of the Sun what stands on the land lets by: a walk toward the Sun over the map of heights, as far as the
   // tallest thing there could throw a shadow. el: the Sun's climb over the floor for a metre along it; way: which way.
   float landReach(vec2 sc, float h, float el, vec2 way, float lod) {
@@ -64,6 +40,37 @@ const FRAGMENT = /* glsl */ `
     }
     return 1.0 - 0.9 * dim;
   }
+`;
+
+const VERTEX = /* glsl */ `
+  attribute vec4 aAt;          // the patch: its s and c, and the sine and cosine of its angle round the Ring
+  uniform vec2 uPatch;         // its length and width
+  varying vec2 vPlan;
+  varying vec3 vPos;
+  ${PLAN}
+  void main() {
+    vec2 sc = aAt.xy + position.xy * uPatch;
+    vec4 D = textureLod(uDistance, planUv(sc), 0.0);
+    float wet = ${decode(CODE.water, 'D.r')}, g = ${decode(CODE.ground, 'D.a')};
+    float h = mix(g, WATER, smoothstep(-1.0, 1.0, wet)) - 7.0 * position.z;   // position.z: 1 along the skirt that hides the cracks between a fine patch and a coarse one
+    // The angle past the patch's own, a sixteenth of a radian at most, by its series: a graphics card owes sin() and
+    // cos() to 1 part in 2,048 only, which 5 km from the axis is over two metres, and the lawns would float.
+    float da = position.x * uPatch.x / ${f(RF)}, d2 = da * da, sn = da * (1.0 - d2 / 6.0 * (1.0 - d2 / 20.0)), cs = 1.0 - d2 * 0.5 * (1.0 - d2 / 12.0 * (1.0 - d2 / 30.0)), r = ${f(RF)} - h;
+    vPlan = sc;
+    vPos = vec3(r * (aAt.z * cs + aAt.w * sn), sc.y, r * (aAt.w * cs - aAt.z * sn));
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(vPos, 1.0);
+  }
+`;
+
+const FRAGMENT = /* glsl */ `
+  ${RING_LIGHT}
+  ${LAND_REACH}
+  uniform sampler2D uDetail;
+  uniform vec3 uCraft;         // the craft, for its own shadow on the land, and its nose and right wing
+  uniform vec3 uNose;
+  uniform vec3 uWing;
+  varying vec2 vPlan;
+  varying vec3 vPos;
 
   // The craft's shadow: the Sun's ray from p, how near it passes, in the craft's own plan, a delta 34 m by 18.
   float craftReach(vec3 p) {
@@ -158,6 +165,7 @@ const FRAGMENT = /* glsl */ `
   }
 
   void main() {
+    if (uNearM.x > 0.0 && distance(vPos, uNear) < uNearM.x) discard;
     vec2 sc = vPlan;
     float r = length(vPos.xz);
     vec3 up = vec3(-vPos.x, 0.0, -vPos.z) / r, spin = vec3(vPos.z, 0.0, -vPos.x) / r;
