@@ -10,7 +10,7 @@
 
 import * as THREE from 'three';
 import { FIN } from './craft-shape.js';
-import { MAGNIFIED, draw, frontGrid, strikes } from './boom-math.js';
+import { MAGNIFIED, draw, frontGrid, strikes, widest } from './boom-math.js';
 import { RE, length, sub, three } from './frames.js';
 
 const NOISE = /* glsl */ `
@@ -113,25 +113,84 @@ const SHEET_FRAG = /* glsl */ `
     float rough = noise3((vW + uDrift) * 0.11) - 0.5 + 0.5 * (noise3((vW + uDrift) * 0.37) - 0.5);
     n = normalize(n + 0.06 * rough * vec3(0.6, 1.0, 0.3));
     float c = dot(n, v), s = sqrt(max(0.0, 1.0 - c * c)), slant = min(s / max(abs(c), 0.02), 22.0);
-    // the front folds at its widest, and there the rays run together: the wave is strongest on that ring
-    float fold = vRim * vRim, bend = uIndex * vDp * slant * (1.0 + 0.6 * rough) * (0.55 + 2.2 * fold);   // rad, as drawn
+    float bend = uIndex * vDp * slant * (1.0 + 0.6 * rough) * (0.55 + 0.6 * vRim);   // rad, as drawn
     vec2 way = n.xy * sign(c);
     way /= max(length(way), 1e-4);
     float px = bend * uFocal, most = 0.022 * uSize.y;
     px = most * (1.0 - exp(-px / most));
     float edge = smoothstep(1.2, 9.0, slant);
-    float shown = uFade * smoothstep(0.0, 3.0, vHigh) * exp(-vAge * 0.16) * smoothstep(1.0, 5.0, far) * clamp(smoothstep(0.25, 3.0, px) * edge * edge * (0.16 + 0.84 * smoothstep(0.02, 0.6, vRim)) + 0.85 * fold, 0.0, 1.0);
+    float shown = uFade * smoothstep(0.0, 3.0, vHigh) * exp(-vAge * 0.16) * smoothstep(1.0, 5.0, far) * smoothstep(0.25, 3.0, px) * edge * edge * (0.16 + 0.5 * smoothstep(0.02, 0.6, vRim));
     if (shown < 0.004) discard;
     vec2 at = clamp((gl_FragCoord.xy + way * px) / uSize, vec2(0.001), vec2(0.999));
     vec3 col = texture2D(uFrame, at).rgb;
     // light is bent out of one side of the sheet and into the other: a dark line and a bright one, as schlieren has them
     float side = dot(way, normalize(vec2(0.35, 0.94)));
     col *= 1.0 + 0.30 * edge * side * smoothstep(0.5, 5.0, px);
-    col += uWhite * fold * (0.10 + 0.16 * max(0.0, side)) * min(1.0, vDp / 700.0 + 0.25);
     // and it catches the Sun where the eye looks through it toward it
-    col += uWhite * 0.14 * (0.3 * edge + fold) * pow(max(0.0, dot(-v, uSun)), 24.0);
+    col += uWhite * 0.05 * edge * pow(max(0.0, dot(-v, uSun)), 24.0);
     gl_FragColor = vec4(col, shown);
   }`;
+
+// The front folds where it is widest, and there its rays run together: that ring is where it is strongest, and all that a
+// camera makes of a front seen from inside. It is drawn as a line of light and shade, as a schlieren picture has it: a ribbon
+// that faces the eye, a few pixels wide however far off, the picture behind it drawn aside.
+const RIM_VERT = /* glsl */ `
+  attribute vec3 along;
+  attribute float side;
+  attribute float dp;
+  attribute float high;
+  uniform vec2 uSize;
+  uniform float uFocal;
+  varying float vSide;
+  varying float vDp;
+  varying float vHigh;
+  varying float vFar;
+  varying vec2 vOut;
+  varying vec3 vEye;
+  varying vec3 vW;
+  void main() {
+    vW = position;
+    vec4 mv = modelViewMatrix * vec4(position, 1.0), mn = modelViewMatrix * vec4(position + along, 1.0);
+    vec3 t = normalize(mn.xyz - mv.xyz), v = normalize(-mv.xyz), w = normalize(cross(t, v) + vec3(1e-5, 0.0, 0.0));
+    float far = length(mv.xyz), half_ = max(0.75, 0.0042 * uSize.y * far / uFocal);     // m: a metre and a half across, or eight thousandths of the picture
+    vOut = normalize(w.xy + vec2(1e-5));
+    mv.xyz += w * side * half_;
+    vSide = side;
+    vDp = dp;
+    vHigh = high;
+    vFar = far;
+    vEye = v;
+    gl_Position = projectionMatrix * mv;
+  }`;
+const RIM_FRAG = /* glsl */ `
+  uniform sampler2D uFrame;
+  uniform vec2 uSize;
+  uniform float uFocal, uIndex, uFade, uWhite;
+  uniform vec3 uSun;
+  varying float vSide;
+  varying float vDp;
+  varying float vHigh;
+  varying float vFar;
+  varying vec2 vOut;
+  varying vec3 vEye;
+  varying vec3 vW;
+  uniform vec3 uDrift;
+  ${NOISE}
+  void main() {
+    if (vHigh < 0.0) discard;
+    // the air the front has come through is uneven: here the ring is sharp, there it has frayed
+    float frayed = 0.25 + 1.1 * noise3((vW + uDrift) * 0.045) * (0.55 + 0.9 * noise3((vW + uDrift) * 0.19));
+    float bell = exp(-vSide * vSide * 5.0), px = min(uIndex * vDp * 9.0 * uFocal, 0.014 * uSize.y);
+    vec3 col = texture2D(uFrame, clamp((gl_FragCoord.xy + vOut * px * vSide * bell * 2.4) / uSize, vec2(0.001), vec2(0.999))).rgb;
+    float light = exp(-pow((vSide - 0.16) * 5.0, 2.0)), shade = exp(-pow((vSide + 0.40) * 3.4, 2.0)), hard = clamp(vDp / 1400.0 + 0.10, 0.0, 1.0) * frayed;
+    // it has no light of its own: what was behind it, gathered and thinned, and near the Sun's way a glint of it
+    float glint = pow(max(0.0, dot(-vEye, uSun)), 10.0);
+    col = col * (1.0 + 0.55 * light * hard - 0.42 * shade * hard) + uWhite * (0.022 + 0.30 * glint) * light * hard;
+    float a = uFade * min(1.0, 1.5 * hard) * smoothstep(1.0, 0.5, abs(vSide)) * smoothstep(0.0, 4.0, vHigh) * smoothstep(1.5, 9.0, vFar);
+    if (a < 0.004) discard;
+    gl_FragColor = vec4(col, a);
+  }`;
+const RIM_N = 160;
 
 export class Fronts {
   constructor({ rings = 44, around = 49 } = {}) {
@@ -154,8 +213,33 @@ export class Fronts {
       mesh.frustumCulled = false;
       mesh.renderOrder = i;
       this.scene.add(mesh);
-      return { which, data, g, mesh };
+      return { which, data, g, mesh, rim: this.rimOf() };
     });
+  }
+
+  rimOf() {
+    const n = 2 * (RIM_N + 1), g = new THREE.BufferGeometry(), data = { position: new Float32Array(3 * n), along: new Float32Array(3 * n), side: new Float32Array(n), dp: new Float32Array(n), high: new Float32Array(n) }, idx = [];
+    for (let i = 0; i <= RIM_N; i++) { data.side[2 * i] = -1; data.side[2 * i + 1] = 1; if (i < RIM_N) idx.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2); }
+    for (const [k, a] of Object.entries(data)) g.setAttribute(k, new THREE.BufferAttribute(a, a.length / n).setUsage(THREE.DynamicDrawUsage));
+    g.setIndex(idx);
+    const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: RIM_VERT, fragmentShader: RIM_FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 5;
+    this.scene.add(mesh);
+    return { data, g, mesh };
+  }
+
+  // The widest ring of a front, asked for finely: { c, r, u, v, dp }, or null where the front has none (a steady cone runs on).
+  setRim(rim, w, cam) {
+    rim.mesh.visible = Boolean(w);
+    if (!w) return;
+    const { position, along, dp, high } = rim.data;
+    for (let i = 0; i <= RIM_N; i++) {
+      const a = (2 * Math.PI * i) / RIM_N, c = Math.cos(a), s = Math.sin(a), p = [0, 1, 2].map((k) => w.c[k] + (c * w.u[k] + s * w.v[k]) * w.r), t = [0, 1, 2].map((k) => -s * w.u[k] + c * w.v[k]);
+      const h = p[2] + (p[0] * p[0] + p[1] * p[1]) / (2 * RE), q = three(sub(p, cam)), d = three(t);
+      for (const j of [2 * i, 2 * i + 1]) { position.set(q, 3 * j); along.set(d, 3 * j); dp[j] = w.dp; high[j] = h; }
+    }
+    for (const a of Object.values(rim.g.attributes)) a.needsUpdate = true;
   }
 
   // Set the fronts of now, seen from cam (site frame). Returns whether there is anything to draw.
@@ -163,6 +247,7 @@ export class Fronts {
     let any = false;
     for (const s of this.sheets) {
       const got = frontGrid(flown, t, s.which, near, up, cam, this.rings, this.around, s.data);
+      this.setRim(s.rim, got ? widest(flown, t, s.which, near, up) : null, cam);
       s.mesh.visible = got > 0;
       if (!got) continue;
       any = true;
