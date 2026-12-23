@@ -103,7 +103,7 @@ The core is one program in parts, each with its own header, readouts and tests: 
 (the flight, the crew to orbit, the approach), `return.cpp` (the flight home), `dock.cpp` (docking and
 contact with the Ring), `deck.cpp` (the flight deck, and the craft as a jet), `fd.cpp` (the flight
 director), `wind.cpp` (the wind), `ring_air.cpp` (the open Ring's air), `walk.cpp` (a person inside the Ring),
-`scene.cpp` (the start points); `internal.h` is what they share. The
+`ring_wind.cpp` (a wind over its floor), `scene.cpp` (the start points); `internal.h` is what they share. The
 page is the same: `web/src/main.js` flies and draws, and each further part is a module of its own
 (`web/src/features.js` lists them and says what each may do). The Ring's shape is one set of numbers,
 in `orbit_core.h`, that the core and the drawing both use.
@@ -486,6 +486,16 @@ that tightens under it:
 | how fast it comes at the floor, and sweeps out | 5 m/s | 29 m/s | 80 m/s | 191 m/s | 294 m/s |
 | dust lifted out to (a wash over 10 m/s) | none | 34 m | 46 m | 51 m | 53 m |
 
+**A wind** blows over the floor when one is set, and none does by default (`oc_ring_wind(seed, strength)`,
+`ring_wind.cpp`; nothing on the page sets it yet). The seed picks the day, the strength scales it: at 1 a breeze along the
+band, one way round or the other, some 3 m/s 10 m up and less near the ground, wandering between the walls in bends of
+one to six kilometres that drift and change over tens of minutes, with gusts of half a metre a second in eddies from
+300 m down to 12 m; at 3, the most, three times that. It is a flow the layer could have: as much air comes to any place as
+leaves it, none goes through the floor or a wall, and it meets itself after once round. It moves the layer's air in the
+Ring's frame, and so moves whatever that air pushes; over the skin nothing feels it. `oc_ring_wind_at` gives it anywhere on
+the floor, for dust, smoke and flags. The craft measures it, as its airspeed against its speed over the floor, and its
+crews and the hold reckon with it.
+
 **Flying in it.** The deck's crews and the pilot's hold know the air's law and take what it gives, or takes, off the
 force they ask of the drive (`deck_internal.h`, `lessAir`), led by the drive's 0.4 s lag; and what they learn of
 their drive in flight they learn less it. That matters: unaware of the air the crew touches down at 0.69 m/s, a firm
@@ -516,7 +526,12 @@ From the tests (`test/test_ring_air.cpp`; `invariants.open_ring_ledger`, `invari
 | the hold along the floor to 80 m/s, 3.9 kPa | its 20 m kept to 13 mm; let go, the craft brakes nose high, on its wings, off its height by 2.7 m at most, and comes back to it |
 | on the wings from 100 m/s against the spin, 50 s | 34 to 38 m up, its pitch held over a floor whose level turned 73°; it feels 0.330 g against a pull of 0.331 |
 | banked 15° and 30° there | the path bends at the pull times the bank's tangent to 8 %; the sideslip under 0.12° |
-| a run through the skin, in pieces, and taken up again from inside it | the same, hash for hash |
+| the wind, 60 days of it at 12,000 places | as much air comes as goes to 3 × 10⁻⁷ /s, among gradients of 0.04 /s; through a wall or the floor, 2 × 10⁻¹⁴ m/s |
+| 200 days of it at strength 1 | 1.9 m/s on the mean at a person's head, 2.9 at 10 m, 3.5 at 30 m; gusts of 0.45, 0.52 and 0.46 m/s along, across and up; never over 8.5; 106 of the 200 spinward |
+| the crew's landing in 24 winds, at strengths 1 and 3, to 16 m/s | all inside every tolerance: 0.30 m/s, 0.97 m off the centre, drift to 0.07 m/s |
+| the hold, hands off for a minute 20 m up in six winds of strength 3 | within 3 mm of its place (1.8 m if it knew nothing of the wind) |
+| no wind set, or one of strength 0 | the same flight, bit for bit |
+| a run through the skin in a wind, in pieces, and taken up again from inside it | the same, hash for hash |
 | docking and leaving, in either world | the same flight, bit for bit |
 
 Every number of the layer is chosen, and the skin is a fiction; what the air then does is not.
