@@ -6,37 +6,32 @@ up to date at each milestone; the newest state is under **Now**. When the push i
 
 ## Now
 
-*2026-12-23, 22:55 UTC. If you are the integrating session with your memory summarised: read this whole file, then `git log
+*2026-12-23, 23:20 UTC. If you are the integrating session with your memory summarised: read this whole file, then `git log
 --oneline -15`, `git status`, `ReadNotifications` until none remain, and the lanes' heads; then go on at **Next**.*
 
-**The owner is waiting for a link to an updated page** and asked for it three times, "max quality". It goes out as soon as the
-merge below is green and has been looked at: publish `build-web/index.html` with `mcp__claude-artifacts__publish_files` as
-`index.html`, slug and base version under **Then, 3**, after putting `<meta name="claude:search" content="...">` behind the
-title in `web/index.html`; say what is new and what is known to be wrong; then keep it updated as lanes land.
+**The owner has the first updated page** (artifact version 1798067595-a16e, 23:13, made from ae738b7) and has been told what is
+new and what is known to be wrong. Update it after every merge round that is green and has been looked at.
 
-Where `orbit-sketch` stands on this machine (102 commits and more ahead of what is pushed at a2eb90a; push when green):
-
-- In: the contracts; ring-air 7738b2d (the open shape, its air, the suck-down, a wind); autoland c7937e2 and its display and tour
-  c97f6b1; thrust-vectoring d1e8590 (**its session asked not to be merged before its next message: eleven faults found by its
-  own review, among them R pressed in the middle of a figure crashing one time in three; its fixed head must follow**);
-  sonic-boom b94794c; craft-fx 70b5fc4; earth 4065d4c; ring-scenery 2150156; sound 7a88c91; walk 9f27d51; pads-scenes 9215699
-  (START AT, sticks, the new front page); the ultra tier; `alive.test.mjs` (the built page flown everywhere); `shaders.test.mjs`
-  (no texture read without its level inside a loop, for Direct3D).
-- Not in yet: ring-ground (the Ring at eye level), flight-deck, guard, manual, unreal, and what the others have pushed since.
-- The crew's flight ends with hash 7b2cae00 throughout. Native ctest has 343 tests and takes six minutes at `-j2`.
-- Known red or wrong: `earth-half.test.mjs` (the phone tier's Earth at half size: with the Earth lane); `fx-mist.js` line 40, a
-  comment that swallowed code, so the mist's shader does not compile (reported by the Earth lane; page tests did not see it:
-  `alive.test.mjs` must fail on console errors too); the sound barrier's level against the new sound engine (`boom-sound`,
-  `sound-beds`: with those two lanes); clouds built of small blocks at medium and high (Earth lane).
+- `orbit-sketch` at ae738b7, pushed: the contracts; ring-air 7738b2d; autoland c7937e2 and its display and tours c97f6b1;
+  thrust-vectoring d1e8590 (**its session asked not to be merged before its next message: eleven faults found by its own review,
+  among them R pressed in the middle of a figure crashing one time in three; its fixed head must follow**); sonic-boom b94794c;
+  craft-fx 70b5fc4; earth 4065d4c; ring-scenery 2150156; sound 7a88c91; walk 9f27d51; pads-scenes 9215699 (START AT, sticks, the
+  front page); the ultra tier; the open Ring as the page's default world; `alive.test.mjs` (the built page flown everywhere,
+  failing on console errors too); `shaders.test.mjs` (no texture read without its level inside a loop, for Direct3D).
+- Native ctest 343 of 343 (six minutes at `-j2`); 75 of 77 page files green; the crew's flight ends with hash 7b2cae00.
+- Known red, both with their lanes: `boom-sound.test.mjs` (Mach 1's rumble against the new sound engine), `earth-half.test.mjs`
+  (the phone tier's Earth at half size). Known wrong and not red: clouds built of small blocks at medium and high, and crumbs
+  from orbit; the Ring grey from 25 km; the floor on foot still the old paving (ring-ground is not in).
+- Not in yet: ring-ground, flight-deck, guard, manual, unreal, and what the others have pushed since.
+- `integration/wip` on GitHub is this session's backup of work not yet green.
 
 **Next**
 
-1. Results of the two suites on the eleven-lane merge (`pages.sh`, ctest); fix what the merge itself broke, send the rest back.
-2. Make the open Ring the page's default (`web/src/ring-air.js`, `init`; `?world=roofed` and OPEN RING for the other). Decided;
-   the manual builds on it. Look at the deck, the walk and the Ring from orbit in it first.
-3. Fix the mist, make `alive.test.mjs` fail on shader errors, push, publish the page, tell the owner.
-4. Then merge ring-ground, flight-deck, guard, thrust-vectoring's fixes, the rest; test, look, push, publish again.
-5. Tell the manual the commit for its final plates; second wave of fresh eyes.
+1. Merge as they come: thrust-vectoring's fixes, guard, ring-ground, flight-deck, then the rest; build, both suites, look
+   (`moments.mjs`, the `.cjs` files), push, update the page, tell the owner in a few lines.
+2. Try hard to crash the craft with the guard on, by hands of every kind, before it goes to the owner: promised to them.
+3. Tell the manual the commit for its final plates (open Ring: told).
+4. A second wave of fresh eyes on the merged build: physics audit, play-test, speed per tier, a look at every picture.
 
 Tools of the integrating session, kept in `.lane/integration/` (their paths point at a scratchpad: set `S` and `R` at their top):
 `trial.sh "<lanes>"` merges lanes in a throwaway worktree and builds; `m.sh` defines `m <lane> <words>`, which merges for good;
@@ -126,8 +121,8 @@ walk after ring-ground; sound; the manual last.
 2. Decide whether the open Ring is the page's default (the core's stays roofed, so its hashes stand).
 3. Release: README, the pull request's text (https://github.com/bochen2029-pixel/a32x-cbt/pull/1, a draft: never merged
    without the owner's word), the hosted page (https://claude.ai/artifact/PB6pcca87oqNiikJSXQRbo, slug
-   b3921353-b829-4240-ae83-b213319c961a, last published version 1795285200-35be: read the live version before publishing over
-   it, and never while a key on the page answers "not built yet"), the manual's final plates and PDF,
+   b3921353-b829-4240-ae83-b213319c961a, base version for the next update 1798067595-a16e; never while a key on the page answers
+   "not built yet"), the manual's final plates and PDF,
    `node flight/orbit/tools/standalone.mjs --force` and `orbit-standalone`, the handoff zip (its canon file,
    `ARCHITECTURE.md`, is only in the zip the owner has).
 
