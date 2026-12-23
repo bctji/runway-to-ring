@@ -117,9 +117,10 @@ int main(int argc, char** argv) {
     o.still = Still::Near;
     Desk desk(&link, o);
 
-    std::vector<Shape> hull, gear, page = load(glb, "craft.glb"), wheels = load(glb, "gear.glb"), doors = load(glb, "doors.glb"), band = load(glb, "ring.glb"), mast = load(glb, "mast.glb"), arrays = load(glb, "arrays.glb");
-    if (!page.empty() && !wheels.empty()) { hull = page; gear = wheels; }
-    else for (const Shape& s : plainCraft()) (s.name == "gear" || s.name == "tyres" ? gear : hull).push_back(s);
+    std::vector<Shape> hull, gear, page = load(glb, "craft.glb"), band = load(glb, "ring.glb"), mast = load(glb, "mast.glb"), arrays = load(glb, "arrays.glb");
+    std::vector<Shape> bones[BONES];   // the page's craft, by its moving parts
+    for (const Shape& s : page) { const int k = boneNamed(s.node.c_str()); if (k >= 0) bones[k].push_back(s); }
+    if (page.empty()) for (const Shape& s : plainCraft()) (s.name == "gear" || s.name == "tyres" ? gear : hull).push_back(s);
     if (band.empty()) band = plainRing(false);
     else for (const Shape& s : plainRing(false)) if (s.name == "pads" || s.name == "key") band.push_back(s);   // as RtrRing.cpp does
     if (mast.empty()) mast = plainMast();
@@ -147,8 +148,9 @@ int main(int argc, char** argv) {
         for (const Pose& a : p.arrays) c.draw(arrays, {p.mast.at + rotate(p.mast.turn, a.at), p.mast.turn * a.turn});
         if (p.craftShown) {
             c.draw(hull, p.craft);
-            c.draw(p.gearDown ? gear : doors, p.craft);
-            if (p.plume.throttle > 0.01) for (int side : {-1, 1}) { const PlumePlace a = plumePlace(p.plume, side); c.draw({cone}, {p.craft.at + rotate(p.craft.turn, a.at.at), p.craft.turn * a.at.turn}, a.stretch, true); }
+            if (p.gearDown) c.draw(gear, p.craft);
+            for (int k = 0; k < BONES; ++k) c.draw(bones[k], {p.craft.at + rotate(p.craft.turn, p.bones[k].at), p.craft.turn * p.bones[k].turn});
+            if (p.plume.throttle > 0.01) for (const PlumePlace& a : p.plumes) c.draw({cone}, {p.craft.at + rotate(p.craft.turn, a.at.at), p.craft.turn * a.at.turn}, a.stretch, true);
             if (p.sketch) c.lines(craftL, p.craft);
         }
         if (p.sketch) { c.lines(ringL, p.ring); if (p.height < 2e5) c.lines(fieldL, {p.field, {}}); }

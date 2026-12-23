@@ -411,15 +411,22 @@ void thePagesOwnShapesAreDrawn() {
     Play p;
     p.until([&] { return p.sim->GetPicture() && p.now().out[OC_T] > 5; }, 5000);
     CHECK(errors() == 0, "%d errors", errors());
-    CHECK(p.craft->Hull->Sections.size() > 20 && p.craft->Gear->Sections.size() > 2 && !p.craft->Doors->Sections.empty() && p.ring->Band->Sections.size() > 12, "%zu, %zu, %zu and %zu parts: the plain shapes?", p.craft->Hull->Sections.size(), p.craft->Gear->Sections.size(), p.craft->Doors->Sections.size(), p.ring->Band->Sections.size());
-    CHECK(p.craft->Gear->IsVisible() && !p.craft->Doors->IsVisible(), "on the runway with the gear's doors shut");
-    const FTransform gear = p.craft->Gear->GetComponentTransform();
-    double low = 1e9;
+    int moving = 0;
+    for (const auto& part : p.craft->Parts) moving += !part->Sections.empty();
+    CHECK(p.craft->Hull->Sections.empty() && p.craft->Gear->Sections.empty() && moving == rtr::BONES && p.ring->Band->Sections.size() > 12, "%d moving parts and %zu of the Ring: the plain shapes?", moving, p.ring->Band->Sections.size());
     size_t corners = 0;
-    for (const auto& s : p.craft->Gear->Sections) for (const FVector& v : s.Vertices) low = std::fmin(low, gear.TransformPosition(v).Z);
+    const auto lowest = [&] {   // of the whole craft, each part where the engine has it, in the craft's own axes, cm
+        double z = 1e9;
+        const FTransform body = p.craft->Body->GetComponentTransform();
+        for (const auto& part : p.craft->Parts) { const FTransform stands = part->GetComponentTransform(); for (const auto& s : part->Sections) for (const FVector& v : s.Vertices) z = std::fmin(z, body.Rotation.Inverse().RotateVector(stands.TransformPosition(v) - body.Translation).Z); }
+        return z;
+    };
+    const double low = p.craft->Body->GetComponentTransform().Translation.Z + lowest();
     for (const auto& s : p.ring->Band->Sections) corners += (size_t)s.Triangles.Num();
     std::printf("  its wheels %.1f cm into the ground; the Ring of %zu parts and %zu triangles\n", -low, p.ring->Band->Sections.size(), corners / 3);
-    CHECK(low > -15 && low < 1, "its wheels are at %.1f cm", low);
+    CHECK(low > -3 && low < 1, "its wheels are at %.1f cm", low);   // pressed in as the floor presses them, the page's legs reach just to it
+    p.until([&] { return p.now().out[OC_T] > 65; }, 6000);
+    CHECK(p.now().out[OC_GEAR] < 0.5 && lowest() > -135, "climbing, with its gear up, it reaches %.1f cm down", lowest());
     CHECK(logged("glass"), "nobody says that the glass is left out");
 }
 

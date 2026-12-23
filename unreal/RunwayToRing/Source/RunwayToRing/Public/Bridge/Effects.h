@@ -32,12 +32,12 @@ constexpr double RATIO_OPEN = 1e6;           // what `ratio` reads where there i
 RTR_API Plume plume(const Snapshot& s);
 
 // Where a cone that stands for the plume goes (coneShape, Shapes.h: along -X, a metre long and a metre in radius at its
-// mouth), in the craft's actor: at the bell to the left (side -1) or the right (1), blowing the way the swivel has it.
+// mouth), in the craft's actor: at a duct's mouth (Rig.h, ductMouth), blowing the way it points.
 struct PlumePlace {
     Pose at;
     Vec3 stretch;      // along the cone, and across it
 };
-RTR_API PlumePlace plumePlace(const Plume& p, int side);
+inline PlumePlace plumePlace(const Plume& p, const Pose& mouth) { return {mouth, {p.length, p.radius, p.radius}}; }
 
 // The loudness of each voice, 0 to about 1, and the pitches that move. `aboard` 1: the ear is in the cabin, and hears
 // the structure; 0: a camera outside, which hears only what the air carries to it.

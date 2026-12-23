@@ -58,6 +58,11 @@ is typed nowhere here. The new parts' readouts (the autoland's, the Ring's air's
 sonic boom's) are in the snapshot whole, by the names their headers give them. The start points are taken by
 number.
 
+**The craft's moving parts** are worked out here as well (`Bridge/Rig.h`): forty of them, the page's bones, from the
+core's readouts by the page's own rules. The elevons and rudders take the share of the control that each step used, the
+ducts swivel, the legs swing and are pressed in by the floor. The page's craft, exported, has a node for each by name,
+and the pawn a component for each.
+
 ## What is checked, and what each check cannot show
 
 `ctest --test-dir ../build -R unreal`, from the sketch's own build. What needs node, PowerShell or the .NET SDK is
@@ -71,6 +76,8 @@ left out, and said, where there is none.
 | `unreal.link` | nothing lost, nothing twice; the game waits no longer than it says. Its tests were also run once under ThreadSanitizer and AddressSanitizer, by hand, without a report | Unreal's threads |
 | `unreal.effects`, `unreal.shapes` | the numbers for particles and sound; the shapes stand where the core has weight on, docks and lands, and are wound one way | that the way is the engine's front: no page was found that says (`rtr.Flip`) |
 | `unreal.words` | the page's lines, letter for letter, over 2,441 moments of five flights, but for one hint that means to differ; 20,000 numbers written as JavaScript writes them | the lines that are the plugin's own: the autoland's, the Ring's air's, the vectoring's, the director's |
+| `unreal.rig` | the craft's forty moving parts are where the page has them, to the last bits, over 4,360 moments that use every one | |
+| `unreal.readouts` | no block of the core's readouts is missing from the snapshot | |
 | `unreal.proof` | the proof an engine's build is asked for holds here | |
 | `unreal.engine` | the whole module compiled as C++20 with no exceptions and no run-time types, against `mock/`, and played: runway to Ring, tapes, a second world, no thread | **that Unreal takes it.** A stand-in is what its author believed of the engine |
 | `unreal.headers` | the classes' marks, by rules from Epic's pages and a few conventions | the real header tool |
@@ -96,6 +103,7 @@ On four cores of a 2.1 GHz Xeon, g++ 13.3 at `-O3`. The tests print most of thes
 | the Ring's frame against the core's own deck readouts | 4 nm |
 | the picture's movement between two steps, against the craft's speed, at 30 to 240 frames a second | within 0.02 % |
 | parked on the deck, against the drawn floor, while both go 29 km | 0.5 mm |
+| the page's craft on 17C, its legs pressed in, its wheels against the drawn ground | 4 mm |
 | the craft's farthest from the engine's origin on the way to orbit, `rtr.Still 1` | 315 km |
 | the open Ring's air table against the core, at worst | a ten-thousandth of the floor's density |
 | a flight of 24,001 steps by hand | a tape of 2.3 MB; the same hash flown again in frames of 1, 7, 5,000 or any number of steps |

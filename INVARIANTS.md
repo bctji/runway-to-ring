@@ -51,6 +51,7 @@ show. Its gaps are UG1 to UG8, under "Not yet enforced".
 | U6 | **What is drawn stands where the core has it:** the wheels where it has weight on, the port where the probe docks, the pads where it lands, the ground on its sphere. | The shapes are made from the core's header. | `unreal.shapes.*`, `unreal.engine.the_wheels_are_drawn_on_the_ground`; the page's exported shapes, `unreal.export` |
 | U7 | **The game says what the page says,** letter for letter, in every line the page has. | The words were written after the page's. | `unreal.words`: 2,441 moments of five flights, and 20,000 numbers |
 | U8 | **One core, one copy.** The plugin compiles `core/`'s files from where they stand, or from a copy a script made, and refuses to build without one or with a part of it left out. | Two includes for each file; the build rules look for both. | `unreal.wrappers`, `unreal.build_rules` |
+| U9 | **The craft's parts move as the page's do.** The forty bones, the ducts' mouths and every actuator are where the page has them, given the same readouts. | The page's rules, written again in the bridge; both go by the flight's clock. | `unreal.rig`: 4,360 moments of five flights that use every part, 1.3e-15 at worst |
 
 ## The tolerances, and where they come from
 

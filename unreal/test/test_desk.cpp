@@ -134,6 +134,13 @@ void betweenTwoStepsNothingJumps() {
         went = 2 * std::acos(clamp(std::fabs(dot(p.craft.turn, began)), 0, 1));
     }
     CHECK(went > 0.1, "it was to be turned with the Ring, and went %.4f rad", went);
+    // over the deck the chase view is the deck's: its up toward the axis, the craft from ahead of its nose (deck-view.js)
+    {
+        const Picture& p = g.desk->picture();
+        const Vec3 up = rotate(p.camera.turn, {0, 0, 1}), in = unit(p.ring.at - p.craft.at), ahead = rotate(p.camera.turn, {1, 0, 0}), nose = rotate(p.craft.turn, {1, 0, 0});
+        CHECK(dot(up, in) > 0.9, "on the deck the view's up is not the deck's: %.2f", dot(up, in));
+        CHECK(dot(ahead, nose) < -0.8, "it does not look at the nose: %.2f", dot(ahead, nose));
+    }
     CHECK(turned < 1e-5, "drawn between two steps it is turned by %.2g rad on a floor it does not turn on", turned);
     std::printf("  parked on the deck, and carried %.0f km in four seconds, the craft keeps its place on the drawn floor to %.2f mm\n", moved / 1e5, 10 * length(high - low));
     CHECK(length(high - low) < 0.1, "it shakes by %.2f mm", 10 * length(high - low));

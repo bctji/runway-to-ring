@@ -25,8 +25,12 @@ ARtrCraft::ARtrCraft()
 	Hull->SetupAttachment(Body);
 	Gear = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Gear"));
 	Gear->SetupAttachment(Body);
-	Doors = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Doors"));
-	Doors->SetupAttachment(Body);
+	for (int32 Bone = 0; Bone < rtr::BONES; ++Bone)
+	{
+		UProceduralMeshComponent* Part = CreateDefaultSubobject<UProceduralMeshComponent>(FName(*FString::Printf(TEXT("Part_%s"), *rtr::ToText(rtr::boneName(Bone)))));
+		Part->SetupAttachment(Body);
+		Parts.Add(Part);
+	}
 	LeftPlume = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("LeftPlume"));
 	LeftPlume->SetupAttachment(Body);
 	RightPlume = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("RightPlume"));
@@ -63,23 +67,30 @@ void ARtrCraft::BeginPlay()
 
 	if (bMadeByCode)
 	{
-		std::vector<rtr::Shape> HullShapes, GearShapes, DoorShapes;
-		if (!rtr::Load(TEXT("craft.glb"), &HullShapes) || !rtr::Load(TEXT("gear.glb"), &GearShapes))
+		std::vector<rtr::Shape> Shapes;
+		if (rtr::Load(TEXT("craft.glb"), &Shapes))
 		{
-			HullShapes.clear();
-			GearShapes.clear();
-			for (const rtr::Shape& Each : rtr::plainCraft())
+			std::vector<std::vector<rtr::Shape>> ByBone(static_cast<size_t>(rtr::BONES));
+			for (const rtr::Shape& Each : Shapes)
 			{
-				(Each.name == "gear" || Each.name == "tyres" ? GearShapes : HullShapes).push_back(Each);
+				const int Bone = rtr::boneNamed(Each.node.c_str());
+				ByBone[static_cast<size_t>(Bone >= 0 ? Bone : 0)].push_back(Each);   // what moves with nothing goes with the body
+			}
+			for (int32 Bone = 0; Bone < Parts.Num(); ++Bone)
+			{
+				rtr::Build(Parts[Bone], ByBone[static_cast<size_t>(Bone)]);
 			}
 		}
 		else
 		{
-			rtr::Load(TEXT("doors.glb"), &DoorShapes);
+			std::vector<rtr::Shape> HullShapes, GearShapes;
+			for (const rtr::Shape& Each : rtr::plainCraft())
+			{
+				(Each.name == "gear" || Each.name == "tyres" ? GearShapes : HullShapes).push_back(Each);
+			}
+			rtr::Build(Hull, HullShapes);
+			rtr::Build(Gear, GearShapes);
 		}
-		rtr::Build(Hull, HullShapes);
-		rtr::Build(Gear, GearShapes);
-		rtr::Build(Doors, DoorShapes);
 		rtr::BuildGlowing(LeftPlume, rtr::coneShape(), rtr::Vec3{0.55, 0.75, 1.0});
 		rtr::BuildGlowing(RightPlume, rtr::coneShape(), rtr::Vec3{0.55, 0.75, 1.0});
 	}
@@ -99,23 +110,24 @@ void ARtrCraft::Draw(const rtr::Picture& Picture)
 	const bool bCode = bMadeByCode && Picture.craftShown;
 	Hull->SetVisibility(bCode, false);
 	Gear->SetVisibility(bCode && Picture.gearDown, false);
-	Doors->SetVisibility(bCode && !Picture.gearDown, false);
+	for (int32 Bone = 0; Bone < Parts.Num() && Bone < rtr::BONES; ++Bone)
+	{
+		Parts[Bone]->SetVisibility(bCode, false);
+		Parts[Bone]->SetRelativeLocationAndRotation(rtr::ToUnreal(Picture.bones[Bone].at), rtr::ToUnreal(Picture.bones[Bone].turn), false, nullptr, ETeleportType::None);
+	}
 
 	const bool bLit = bCode && Picture.plume.throttle > 0.01;
-	for (int32 Side = -1; Side <= 1; Side += 2)
+	for (int32 Side = 0; Side < 2; ++Side)
 	{
-		UProceduralMeshComponent* Plume = Side < 0 ? LeftPlume : RightPlume;
+		UProceduralMeshComponent* Plume = Side == 0 ? LeftPlume : RightPlume;
+		const rtr::PlumePlace& Place = Picture.plumes[Side];
 		Plume->SetVisibility(bLit, false);
-		if (bLit)
-		{
-			const rtr::PlumePlace Place = rtr::plumePlace(Picture.plume, Side);
-			Plume->SetRelativeLocationAndRotation(rtr::ToUnreal(Place.at.at), rtr::ToUnreal(Place.at.turn), false, nullptr, ETeleportType::None);
-			Plume->SetRelativeScale3D(rtr::ToUnreal(Place.stretch));
-		}
+		Plume->SetRelativeLocationAndRotation(rtr::ToUnreal(Place.at.at), rtr::ToUnreal(Place.at.turn), false, nullptr, ETeleportType::None);
+		Plume->SetRelativeScale3D(rtr::ToUnreal(Place.stretch));
 	}
-	// the particles' plume starts between the bells, and blows the same way
-	const rtr::PlumePlace Middle = rtr::plumePlace(Picture.plume, 0);
-	Effects->SetRelativeLocationAndRotation(rtr::ToUnreal(Middle.at.at), rtr::ToUnreal(Middle.at.turn), false, nullptr, ETeleportType::None);
+	// the particles' plume starts midway between the ducts' mouths, and blows as they do
+	const FVector Middle = (rtr::ToUnreal(Picture.plumes[0].at.at) + rtr::ToUnreal(Picture.plumes[1].at.at)) * 0.5;
+	Effects->SetRelativeLocationAndRotation(Middle, rtr::ToUnreal(Picture.plumes[0].at.turn), false, nullptr, ETeleportType::None);
 	Effects->Draw(Picture);
 
 	if (Picture.sketch && Picture.craftShown)

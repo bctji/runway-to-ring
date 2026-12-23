@@ -31,23 +31,25 @@ const run = (name, bytes) => {
 before(() => {
   if (skip) return;
   T = mkdtempSync(join(tmpdir(), 'rtr-export-'));
-  for (const [name, parts] of Object.entries(shapes(P, 'low'))) { made[name] = parts; read[name] = run(name, glb(name, parts)); }
+  for (const [name, nodes] of Object.entries(shapes(P, 'low'))) { made[name] = nodes; read[name] = run(name, glb(nodes)); }
 });
 after(() => { if (T) rmSync(T, { recursive: true, force: true }); });
 
 const close = (a, b, d, what) => assert.ok(Math.abs(a - b) <= d, `${what}: ${a}, not ${b}`);
 
+const only = (nodes, keep) => nodes.map((n) => ({ ...n, parts: n.parts.filter((p) => keep(n.name, p.material.name)) })).filter((n) => n.parts.length);
+
 test('the craft stands on the core\'s wheels, its nose along X and its roof along Z', { skip }, () => {
-  const gear = read.gear.whole, craft = read.craft.whole, doors = read.doors.whole;
-  close(gear.low[2], -3, 0.02, 'the wheels reach down to');   // a wheel is cut in flats, coarsest at this tier, and need not have a corner at its foot
-  assert.ok(gear.high[0] > 10 && gear.high[0] < 12, 'the nose leg is ahead');
-  assert.ok(gear.low[0] > -5 && gear.low[0] < -3.5, 'the main legs are aft');
-  close(craft.high[0], 16, 0.01, 'the nose is');
+  const craft = read.craft.whole, wheels = run('wheels', glb(only(made.craft, (bone) => /^wheel/.test(bone)))).whole;
+  close(wheels.low[2], -3, 0.02, 'the wheels reach down to');   // a wheel is cut in flats, coarsest at this tier, and need not have a corner at its foot
+  close((wheels.high[0] + wheels.low[0]) / 2, (10.45 - 3.55) / 2, 0.05, 'the wheels stand, fore and aft,');
+  assert.ok(wheels.high[1] > 3.5 && wheels.low[1] < -3.5, 'the main legs are to the sides');
+  close(craft.high[0], 16, 2.1, 'the nose, or the probe out of it, is');
   close(craft.low[0], -18.3, 0.02, 'the drive\'s mouths are');
   close(craft.high[1], 9, 0.08, 'the right wingtip is');
   close(craft.low[1], -9, 0.08, 'and the left');
-  assert.ok(doors.low[2] > -1.2 && doors.high[2] < -0.5, 'shut, the gear\'s doors lie in the belly');
-  assert.ok(craft.high[2] > 4 && craft.low[2] > -1.5, 'the fins stand up');
+  assert.ok(craft.high[2] > 4 && craft.low[2] >= -3.01, 'the fins stand up');
+  assert.deepEqual(made.craft.map((n) => n.name), [...P.BONES], 'a part for each bone');
 });
 
 test('the Ring is the core\'s: its hull, its width, its port toward -Z', { skip }, () => {
@@ -57,7 +59,7 @@ test('the Ring is the core\'s: its hull, its width, its port toward -Z', { skip 
   const names = parts.map((p) => p.shape);
   for (const n of ['hull', 'end walls', 'town', 'glass', 'deck', 'bulkheads', 'hub', 'port']) assert.ok(names.includes(n), `no ${n} among ${names.join(', ')}`);
   assert.ok(parts.find((p) => p.shape === 'glass').alpha < 1, 'the roof cannot be seen through');
-  const port = run('port', glb('port', made.ring.filter((p) => p.material.name === 'port'))).whole;
+  const port = run('port', glb(only(made.ring, (_, m) => m === 'port'))).whole;
   close(port.low[2], -K.OC_HUB_PORT_M - 1, 6.1, 'the port\'s ring is');
   assert.ok(port.high[2] < 0, 'the port is on the far side');
   const mast = read.mast.whole;
@@ -74,11 +76,11 @@ test('the faces look out', { skip }, () => {
 
 test('the same page gives the same bytes', { skip }, () => {
   const again = shapes(P, 'low');
-  for (const name of ['craft', 'arrays']) assert.ok(glb(name, again[name]).equals(glb(name, made[name])), name);
+  for (const name of ['craft', 'arrays']) assert.ok(glb(again[name]).equals(glb(made[name])), name);
 });
 
 test('painted, the pictures are the page\'s, and an arrow for each axis says what an importer does', { skip }, () => {
-  const hull = made.ring.filter((p) => p.material.name === 'hull'), bytes = glb('hull', hull, { painted: true });
+  const nodes = only(made.ring, (_, m) => m === 'hull'), hull = nodes[0].parts, bytes = glb(nodes, { painted: true });
   const length = bytes.readUInt32LE(12), json = JSON.parse(bytes.subarray(20, 20 + length)), bin = bytes.subarray(28 + length), pbr = json.materials[0].pbrMetallicRoughness;
   const picture = (t) => { const v = json.bufferViews[json.images[json.textures[t.index].source].bufferView]; return bin.subarray(v.byteOffset, v.byteOffset + v.byteLength); };
   const p = picture(pbr.baseColorTexture), width = p.readUInt32BE(16), height = p.readUInt32BE(20), map = hull[0].material.map;
@@ -87,6 +89,6 @@ test('painted, the pictures are the page\'s, and an arrow for each axis says wha
   for (const [x, y] of [[0, 0], [width - 1, 3], [17, height - 1]]) for (let k = 0; k < 3; ++k) assert.equal(rows[y * (1 + 3 * width) + 1 + 3 * x + k], map.data[4 * (y * width + x) + k], `the texel at ${x}, ${y}`);
   assert.ok(pbr.metallicRoughnessTexture, 'no roughness');
   assert.equal(run('painted', bytes).whole.triangles, hull[0].index.length / 3, 'the plugin reads the painted one as well');
-  const a = run('axes', glb('axes', axes(P.THREE))).whole;
+  const a = run('axes', glb(axes(P.THREE))).whole;
   assert.deepEqual(a.high.map((v) => Math.round(v)), [1, 3, 2], 'glTF\'s x, y, z are the plugin\'s X, Z, Y');
 });

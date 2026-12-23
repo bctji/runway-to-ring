@@ -23,6 +23,7 @@ struct Vec2 {
 
 struct Shape {
     std::string name;
+    std::string node;             // in a file: the node it hangs from, which for the page's craft is one of its bones (Rig.h)
     std::vector<Vec3> at;         // cm
     std::vector<Vec3> normal;     // unit
     std::vector<Vec2> uv;

@@ -50,6 +50,10 @@ target_link_libraries(rtr_preview PRIVATE rtr_bridge)
 add_executable(rtr_words_dump test/words_dump.cpp)
 target_link_libraries(rtr_words_dump PRIVATE rtr_bridge)
 
+# The craft's moving parts, over flights that use them, for test/rig.test.mjs to put the page's beside.
+add_executable(rtr_rig_dump test/rig_dump.cpp)
+target_link_libraries(rtr_rig_dump PRIVATE rtr_bridge)
+
 # The core's files are brought into the plugin's module one by one (Private/Core); a new part of the core wants a new one.
 add_test(NAME unreal.wrappers COMMAND ${CMAKE_COMMAND} -DCHECK=ON -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/wrap-core.cmake)
 
@@ -119,3 +123,4 @@ endif()
 add_test(NAME unreal.export COMMAND ${CMAKE_COMMAND} -E env RTR_GLB_INFO=$<TARGET_FILE:rtr_glb_info> ${RTR_NODE} --test ${CMAKE_CURRENT_SOURCE_DIR}/test/export.test.mjs)
 set_tests_properties(unreal.export PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP three.js is not installed")
 add_test(NAME unreal.words COMMAND ${CMAKE_COMMAND} -E env RTR_WORDS_DUMP=$<TARGET_FILE:rtr_words_dump> ${RTR_NODE} --test ${CMAKE_CURRENT_SOURCE_DIR}/test/words.test.mjs)
+add_test(NAME unreal.rig COMMAND ${CMAKE_COMMAND} -E env RTR_RIG_DUMP=$<TARGET_FILE:rtr_rig_dump> ${RTR_NODE} --test ${CMAKE_CURRENT_SOURCE_DIR}/test/rig.test.mjs)
