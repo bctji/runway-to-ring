@@ -15,7 +15,7 @@ import { FEATURES } from './features.js';
 import { NO, PLACE, USE, WALK, WALK_OUT, WHERE, WalkCore } from './walk-core.js';
 import { LandTeller } from './walk-land.js';
 import {
-  DOWN_S, RF, W, airWords, between, clamp, feltUp, ladderView, moving, outside, outward, ringDirToSite, ringFrame, ringToSite, siteDirToRing, skyWindow, spinward,
+  DOWN_S, RF, W, airWords, between, clamp, feltUp, inHall, ladderView, moving, outside, outward, ringDirToSite, ringFrame, ringToSite, siteDirToRing, skyWindow, spinward,
   readingFov, sunFor, surfaceAt, surfaceOn, throwSpeed, viewAxes, walkLines, walkLinesNarrow, walkStatus, wayOut,
 } from './walk-math.js';
 import { OpenStage } from './walk-open.js';
@@ -117,6 +117,7 @@ const v = {
   // the open world's: where this walk began; the way down the ladder still to be seen, s; the land and who tells the core
   // of it; its frame; the ball's path; a throw being wound up; what was last said of the air
   began: null, down: null, land: null, stage: null, play: null, wind: null, airSaid: '', place: null, throwAt: 0,
+  hall: -1,             // how far the eye has settled to the hangar's light, 0 to 1; under nought, not yet
   terminal: null, readingOn: false, reading: 0, useHeld: false, worldOpen: false,   // the hangar's screen, and how far the eye has leant in to it
 };
 
@@ -167,9 +168,10 @@ function start(ctx, place) {
   v.look = { heading: o.heading, pitch: o.pitch };
   v.prev = { ...v.core.o };
   v.cur = { ...v.core.o };
-  Object.assign(v, { on: true, debt: 0, warp: 1, lean: null, ballMark: null, began: place, wind: null, airSaid: '', readingOn: false, reading: 0 });
+  Object.assign(v, { on: true, debt: 0, warp: 1, lean: null, ballMark: null, began: place, wind: null, airSaid: '', readingOn: false, reading: 0, hall: -1 });
   v.down = place === PLACE.craft && !stillness() ? { t: 0 } : null;
   if (v.world.markAt) v.world.markAt(null);
+  if (v.world.jump) v.world.jump();   // the eye is somewhere else at once: nothing it had settled to carries over
   if (!v.saved) {
     const help = document.getElementById('help'), button = document.querySelector('#buttons button[data-cmd="walk"]');
     v.saved = { look: { ...ctx.input.look }, hands: { ...ctx.input.hands }, fov: ctx.camera.fov, exposure: ctx.renderer.toneMappingExposure, help: help ? help.innerHTML : '', label: button ? button.textContent : '' };
@@ -430,7 +432,6 @@ function draw(ctx, o, f) {
   const open = outside(o) || (o.open > 0.5 && Math.round(o.where) === WHERE.lift && o.liftR > WALK.lobby + 1);
   const t = v.core.o.t - DT * (1 - f);   // the walk's own clock, at the drawn moment
   v.world.update(o, ctx.dt, eye, ctx.now / 1000, { open, sun, sunLit: lit ? 1 : 0, earth, earthLit: litPart, F, breeze: (sm, c) => v.core.breeze(t, sm, c) });
-  if (v.saved) renderer.toneMappingExposure = Number.isFinite(v.world.exposure) ? v.world.exposure : v.saved.exposure;   // an eye that opens in the dark
 
   const where = Math.round(o.where), enclosed = where === WHERE.hub || (where === WHERE.lift && o.liftR < WALK.lobby + 1);
   const camera = ctx.camera, rel = (p) => fr.three(fr.sub(p, eyeSite)), alt = fr.heightOf(eyeSite);
@@ -459,7 +460,13 @@ function draw(ctx, o, f) {
     aimSky();   // as it was, should the sky have turned it (its telescope is the flight's)
   }
   aimWalk(eye, view.fwd, lean, fov, aspect);
-  if (v.world.before) v.world.before(renderer, v.cam);   // what it draws for itself first: its shadows, its mirrors
+  if (open) v.play.seen(eye);
+  if (v.world.before) v.world.before(v.cam);   // what it draws for itself first: its shadows, its mirrors
+  // an eye that opens in the dark: as the near world has it out of doors, and further in the hangar
+  const indoors = open ? inHall(o.s, o.c) : 0;
+  v.hall += (indoors - v.hall) * (v.hall < 0 ? 1 : 1 - Math.exp(-ctx.dt / 0.9));
+  if (v.hall < 0) v.hall = indoors;
+  if (v.saved) renderer.toneMappingExposure = (Number.isFinite(v.world.exposure) ? v.world.exposure : v.saved.exposure) * (1 + 0.75 * v.hall);
   // the passes, through the page's pipeline: at low straight to the canvas, above it into a multisampled
   // half-float picture that glows where it is brighter than white and is tone-mapped once (pipeline.js)
   const passes = () => { drawPasses(ctx, { open, near, enclosed, camera, rel, alt, eye, sunSite, fov, aspect }); };
@@ -535,8 +542,8 @@ function drawPasses(ctx, { open, near, enclosed, camera, rel, alt, eye, sunSite,
     cam.far = to;
     cam.updateProjectionMatrix();
     if (!open || near) renderer.render(v.world.scene, cam);
-    else v.stage.render(renderer, cam);
     if (!open) continue;
+    v.stage.render(renderer, cam, from === NEAR_SPLIT);
     renderer.render(v.play.scene, cam);
     if (v.terminal) renderer.render(v.terminal.scene, cam);
   }
@@ -581,9 +588,10 @@ function again(ctx) {
   v.prev = { ...v.core.o };
   v.cur = { ...v.core.o };
   v.look = { heading: v.core.o.heading, pitch: 0 };
-  Object.assign(v, { down: null, readingOn: false, reading: 0, wind: null, ballMark: null });
+  Object.assign(v, { down: null, readingOn: false, reading: 0, wind: null, ballMark: null, hall: -1 });
   if (v.play) v.play.clear();
   if (v.world.markAt) v.world.markAt(null);
+  if (v.world.jump) v.world.jump();
   say(ctx, began === PLACE.craft ? 'Back at the craft\'s ladder' : 'Back at the hatch');
 }
 
