@@ -55,7 +55,7 @@ export const CLOUD_GLSL = /* glsl */ `
   // The noise is averaged over a far pixel before it is held against the share, and an average of puffs and gaps seldom
   // reaches it: half the cloud would go by four kilometres a pixel. So its edge is let out by as much as makes a pixel
   // hide what the puffs in it do (measured on the point functions of earth-below.js, 60 m to 8 km a pixel).
-  float lowOver(float h, float foot) { float b = 0.16 * (1.0 - exp(-foot / 2200.0)); return 0.5 * (h + sqrt(h * h + b * b)); }
+  float lowOver(float h, float foot) { float b = 0.135 * (1.0 - exp(-foot / 2300.0)); return 0.5 * (h + sqrt(h * h + b * b)); }
   float highCover(float h, float storm) { return h <= 0.0 ? 0.0 : 1.0 - exp(-h * mix(1.9 + 1.5 * h, 9.0 + 14.0 * h, smoothstep(0.05, 0.4, storm))); }
 
   // The distance along the ray to the shell at height h, or -1: from o (b = o.d, the eye alt over the sphere).
