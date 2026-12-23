@@ -210,15 +210,16 @@ test('no shader of the Ring\'s leans on what GLSL leaves undefined: a smoothstep
   const dir = new URL('../src/', import.meta.url), found = [];
   const check = (name, source) => {
     const text = source.replace(/\/\/.*$/gm, '');   // what a comment says is not run
-    for (const m of text.matchAll(/smoothstep\(\s*(-?[0-9.]+)\s*,\s*(-?[0-9.]+)\s*,/g)) if (Number(m[1]) >= Number(m[2])) found.push(`${name}: ${m[0]}`);
+    const sum = (t) => Function(`return ${t}`)();    // the two edges, where they are numbers or sums of them
+    for (const m of text.matchAll(/smoothstep\(\s*([-+*/. 0-9()]+?)\s*,\s*([-+*/. 0-9()]+?)\s*,/g)) if (sum(m[1]) >= sum(m[2])) found.push(`${name}: ${m[0]}`);
     // pow(base, e): the base a max(…, 0.0), or a quotient of a distance held above nought, or a name on the list of those that are
     for (const m of text.matchAll(/(?<!Math\.)\bpow\(([^;]*?)/g)) {
       const rest = text.slice(m.index + 4);
       if (!/^(max\(|abs\(|hot,|[0-9.]+ \/ d,)/.test(rest)) found.push(`${name}: pow(${rest.slice(0, 40)}`);
     }
   };
-  for (const f of readdirSync(dir).filter((x) => /^ring-(light|ground|walls|trees|built|life|lamps|games)\.js$/.test(x))) check(f, readFileSync(new URL(f, dir), 'utf8'));
+  for (const f of readdirSync(dir).filter((x) => /^ring-.*\.js$/.test(x))) check(f, readFileSync(new URL(f, dir), 'utf8'));
   assert.deepEqual(found, []);
-  check('made up', 'smoothstep(1.0, 0.5, x) + pow(1.0 - c, 5.0)');
-  assert.equal(found.length, 2, 'the check finds one of each');
+  check('made up', 'smoothstep(1.0, 0.5, x) + smoothstep(120.0, 6.0 * 0.5 + 1.0, x) + pow(1.0 - c, 5.0)');
+  assert.equal(found.length, 3, 'the check finds each of them');
 });
