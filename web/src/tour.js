@@ -19,6 +19,8 @@ const CSS = `
 /* on a phone, while a tour flies: its words a little smaller, three lines at the most; the few buttons that have to do with it; and the thumbs' controls faint, to leave the view room */
 @media (pointer: coarse) {
   #tour-caption { font-size: 13px; line-height: 1.38; padding: 8px 12px; }
+  body.touring.approach #top { display: none; }   /* on the approach the instrument says what the status line does, and the words have its place */
+  body.touring.approach #tour-caption { top: calc(env(safe-area-inset-top, 0px) + 10px); }
   body.touring #stick, body.touring #throttle { opacity: 0.35; }
   body.touring #buttons:not(.open) button { display: none; }
   body.touring #buttons:not(.open) :is(#btn-crew, #btn-view, #btn-more), body.touring:not(.landing) #buttons:not(.open) #btn-tour, body.touring.landing #buttons:not(.open) #btn-tour-landing { display: block; }
@@ -110,17 +112,27 @@ export const tour = {
     };
     this.raf = requestAnimationFrame(loop);
     if (ctx.walk && ctx.walk.v.on) ctx.walk.stop(landing ? 'The tour starts at the hub' : 'The tour starts on the runway');
-    (landing ? this.landingButton : this.button)?.setAttribute('aria-pressed', 'true');
+    this.lit(landing ? this.landingButton : this.button);
     document.body.classList.add('touring');
     document.body.classList.toggle('landing', landing);
     document.getElementById('help')?.classList.remove('shown');   // the view is the tour's; H shows the help again
     // what the tour is, said once its first commands (the start on the runway) have said theirs (tick)
   },
 
+  // The button of the tour that flies, lit, and what a press of it does now.
+  lit(on) {
+    for (const b of [this.button, this.landingButton]) {
+      if (!b) continue;
+      if (!b.dataset.name) b.dataset.name = b.textContent;
+      b.setAttribute('aria-pressed', String(b === on));
+      b.textContent = b === on ? 'END TOUR' : b.dataset.name;
+    }
+  },
+
   stop(ctx, why) {
     this.on = false;
     if (this.raf) cancelAnimationFrame(this.raf);
-    for (const b of [this.button, this.landingButton]) b?.setAttribute('aria-pressed', 'false');
+    this.lit(null);
     document.body.classList.remove('touring', 'landing');
     this.box.classList.remove('shown');
     delete this.box.dataset.title;

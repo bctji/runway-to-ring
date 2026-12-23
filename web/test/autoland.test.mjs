@@ -7,9 +7,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AL_NO, AL_PH, AL_WO, AUTOLAND, DOT, STEPS, autolandCommand, autolandLines, autolandStatus, byHand, engagedText, onApproach, padText, phaseLabel, phaseOf, refusedText, wavedText } from '../src/autoland-hud.js';
 import {
-  DECIDE_OUT, EYE, FIX_OUT, GATE, ROUND, SLOPE, approachEye, cockpitLook, deckNoon, gateCorners, gateList, leftToGo, overPad, padAngle, pathHeight, standEye, waysAt, wheelView,
+  DECIDE_OUT, EYE, FIX_OUT, GATE, ROUND, SLOPE, approachEye, behindYoke, cockpitLook, deckNoon, gateCorners, gateList, leftToGo, overPad, padAngle, pathHeight, standEye, waysAt, wheelView,
 } from '../src/autoland-math.js';
-import { EVERY_M, Flown, LENS, PARTS, lensFor, offCentre, offText, placePanel, readings, through } from '../src/autoland-score.js';
+import { EVERY_M, Flown, LENS, PARTS, goText, lensFor, offCentre, offText, placePanel, readings, through } from '../src/autoland-score.js';
 import { AUTO, PH, RING, SAS } from '../src/core.js';
 import { DECK, DECK_NO, DECK_OUT, DECK_V } from '../src/deck-hud.js';
 import { between } from '../src/eye.js';
@@ -70,7 +70,7 @@ function screens() {
   const SIZES = [
     { name: 'a desktop', W: 1280, H: 720, at: { top: 66, left: 262 } }, { name: 'a large one', W: 1920, H: 1080, at: { top: 66, left: 262 } }, { name: 'a small window', W: 900, H: 600, at: { top: 66, left: 262 } },
     { name: 'a window whose buttons come down to the panel', W: 1000, H: 640, at: { top: 66, left: 262, right: 804 } }, { name: 'the tour\'s words over it', W: 1280, H: 720, at: { top: 66, told: 156, left: 262 } },
-    { name: 'a phone', W: 390, H: 664, at: { top: 62, low: 490, touch: true } }, { name: 'a phone with the tour\'s words', W: 390, H: 664, at: { top: 62, told: 172, low: 490, touch: true } }, { name: 'a phone on its side', W: 750, H: 342, at: { top: 60, low: 200, under: 252, right: 690, touch: true } },
+    { name: 'a phone', W: 390, H: 664, at: { top: 62, low: 490, touch: true } }, { name: 'a phone with the tour\'s words', W: 390, H: 664, at: { top: 8, told: 103, low: 490, touch: true } }, { name: 'a phone on its side', W: 750, H: 342, at: { top: 60, low: 200, under: 252, right: 690, touch: true } },
   ];
   return SIZES.map(({ name, W, H, at }) => { const panel = placePanel(W, H, at), lens = lensFor(H, panel.free); return { name, W, H, at, panel, lens, off: offCentre(W, H, panel.free, lens) }; });
 }
@@ -175,23 +175,40 @@ test('the drag and the wheel turn the eye round the craft and bring it nearer', 
   near(length(sub(eyeAt(r, s, { ...look, dist: 140 }).eye, r.place)) / length(sub(home.eye, r.place)), 2, 1e-6, 'twice as far');
 });
 
-test('from the deck the lens holds the craft at one size while it is far, and is wide again as it lands', () => {
-  let last = null;
+test('from the deck the lens holds the craft at one size while it is far, and as it comes near has the pad in the picture too', () => {
+  let last = null, both = 0;
   for (let t = 0; t < LAND.touchAt(); t += 1) {
-    const r = rehearse(t), e = standEye({ place: r.place, pad: 1 }), away = length(sub(r.place, e.eye)), wide = 9 / away / Math.tan(e.fov / 2 / R2D);
+    const r = rehearse(t), e = standEye({ place: r.place, pad: 1 }), away = length(sub(r.place, e.eye)), wide = 9 / away / Math.tan(e.fov / 2 / R2D), view = { W: 1280, H: 720, lens: e.fov };
     assert.ok(e.fov >= 5 - 1e-9 && e.fov <= 58 + 1e-9, `${e.fov} degrees`);
-    if (e.fov > 5.01 && e.fov < 57.9) near(wide, 1 / 5.5, 0.004, `${t} s: the craft's span over the picture's height`);
-    if (last) assert.ok(e.fov >= last - 1e-9, 'it only widens as the craft comes');
+    if (e.fov > 5.01 && away > 730) near(wide, 1 / 5.5, 0.004, `${t} s: the craft's span over the picture's height`);
+    if (last) assert.ok(e.fov >= last - 1e-9, `${t} s: it only widens as the craft comes`);
     last = e.fov;
+    const at = onScreen(e, r.place, view), pad = onScreen(e, overPad(1, 0, 0), view), inside = (p) => p && p[0] > 60 && p[0] < 1220 && p[1] > 20 && p[1] < 700;
+    assert.ok(inside(at), `${t} s: the craft at ${at && at.map(Math.round)}`);
+    if (away < 330) { both++; assert.ok(inside(pad), `${t} s, ${away.toFixed(0)} m off: the pad's middle at ${pad && pad.map(Math.round)}`); assert.ok(wide > 0.05, `${t} s: and the craft no speck, ${wide.toFixed(3)} of the picture's height`); }
   }
-  near(last, 58, 1e-9, 'at the touch');
-  // whatever the lens, the craft is where it is asked to be: a tenth of the picture's height right of its middle and a fifth up
-  for (const t of [0, 40, 70]) {
+  assert.ok(both > 20 && last > 30, `${both} looks with both, the lens ${last} degrees at the touch`);
+  // whatever the lens, a craft far off is where it is asked to be: a tenth of the picture's height right of its middle and a fifth up
+  for (const t of [0, 20]) {
     const r = rehearse(t), e = standEye({ place: r.place, pad: 1, off: { right: 0.2, up: 0.4 } }), p = onScreen(e, add(r.place, waysAt(r.place).up), { W: 1000, H: 1000, lens: e.fov });
     near(p[0], 600, 6, `${t} s: across`);
     near(p[1], 300, 6, `${t} s: up`);
   }
   near(RING.floor - Math.hypot(...[0, 2].map((i) => standEye({ place: rehearse(0).place, pad: 1 }).eye[i])), 2.4, 1e-6, 'a person\'s height up');
+});
+
+test('the pad\'s name fades while one of the Ring\'s bridges stands before it', () => {
+  // the spokes stand every 60 degrees and the pads by the one at 30, half way between two: the bridge in the way is spinward, 2.6 km out
+  const at = (deg, h) => { const a = deg / R2D, r = RING.floor - h; return [Math.sin(a) * r, 0, Math.cos(a) * r]; };
+  assert.equal(behindYoke(at(57, 330), at(63, 330)), true, 'straight through one');
+  assert.equal(behindYoke(at(57, 200), at(63, 200)), false, 'under it: the glide path goes there');
+  assert.equal(behindYoke(at(57, 420), at(63, 420)), false, 'over it');
+  assert.equal(behindYoke(at(10, 100), at(50, 100)), false, 'between two');
+  // on the way down, from the approach's eye: hidden behind the bridge ahead at first, and from there on seen
+  const s = screens()[0], hidden = (t) => { const r = rehearse(t); return behindYoke(eyeAt(r, s).eye, overPad(1, 0, 0)); };
+  let last = -1;
+  for (let t = 0; t < LAND.hoverAt(); t += 0.5) if (hidden(t)) last = t;
+  assert.ok(last > 1 && last < 25, `hidden until ${last} s`);
 });
 
 test('the cockpit\'s eye follows the pad down under the nose, and no further than a neck bends', () => {
@@ -251,7 +268,7 @@ test('the instrument reads what the readouts say: the pull grows to one g, the a
     const r = rehearse(t, { sigmaAt }), x = readings({ ...S, ...r.flight }, r.autoland, r.ringAir);
     assert.ok(x.pull.value >= pull - 1e-3, 'it only grows');
     pull = x.pull.value;
-    if (r.autoland.height >= AIR_TOP_M) { assert.equal(x.air.sigma, 0); assert.equal(x.air.text, '0'); assert.match(x.air.under, /^\d+ m below$/); }
+    if (r.autoland.height >= AIR_TOP_M) { assert.equal(x.air.sigma, 0); assert.equal(x.air.text, '0'); assert.match(x.air.under, /^(begins \d+ m below|at the wheels)$/); }
     else { assert.ok(x.air.sigma > 0); assert.match(x.air.under, /kPa$/); }
     assert.ok(x.gate.ok && x.speed.ok, 'on the path');
     const f = through(r.autoland.phase, r.autoland);
@@ -262,9 +279,13 @@ test('the instrument reads what the readouts say: the pull grows to one g, the a
   assert.equal(x.off, '7.2 m high  12 m right');       // toward -axis: the right wing's side, the nose against the spin
   assert.equal(offText({ gs: -0.4, loc: 0.3 }), 'on the path');
   assert.equal(offText({ gs: -3, loc: 0.3 }), '3.0 m low', 'what is on it is left out');
+  assert.equal(goText({ gs: 7.2, loc: -12 }), '↓ 7.2 m   ← 12 m', 'a person flying is told which way to go: down, and left');
+  assert.equal(goText({ gs: -3, loc: 2 }), '↑ 3.0 m   → 2.0 m');
   assert.ok(x.gate.x < 0 && x.gate.y < 0 && !x.gate.ok, 'so the gate is to the left of the craft and under it');
   assert.equal(x.speed.ok, false);
-  assert.equal(x.prop.spare, 3000 - AUTOLAND.reserve - 1200);
+  assert.equal(x.prop.left, 3000 - 1200, 'what is in the tank once it is down');
+  assert.equal(x.prop.ok, 1800 > AUTOLAND.reserve);
+  assert.equal(readings({ ...S, prop: 2600 }, { ...A, phase: AL_PH.final, propNeed: 1200 }, OPEN).prop.ok, false, 'and whether that is enough to leave on');
   assert.equal(readings(S, { ...A, phase: AL_PH.landed, speed: -0.01 }, OPEN).speed.text, '0.0', 'never minus nought');
 });
 
@@ -300,7 +321,8 @@ test('an approach flown on the path scores all but full marks, through every gat
   assert.equal(r.gates.clean, gateList().length);
   assert.ok(r.score >= 96, `${r.score}`);
   near(r.at.length, Math.floor(FIX_OUT / EVERY_M) - 3, 2, 'judged every ten metres');
-  assert.match(r.say, /^Within 0\.1 of a dot of the path all the way, and down softly$/);
+  assert.equal(r.say, 'On the path all the way, and down softly');
+  assert.equal(fly(30, (t) => ({ gs: t > 30 && t < 40 ? 3.4 : 0, loc: 0, fast: 0 })).f.result(TOUCH).say, 'Never more than 4 m from the path, and down softly');
   assert.equal(Object.values(PARTS).reduce((a, b) => a + b, 0), 100);
 });
 
