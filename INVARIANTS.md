@@ -343,7 +343,7 @@ From building the open Ring (`handoff/RING_AIR_SPEC.md`, A1, A2, A4 and D1), 202
   a craft skimming it on its wings a little more, and no wake or gust from the walls.
 From the autoland on the page, 2026-12-23:
 
-- **G40.** The tours' daylight rests on flown times: from the hold point the autoland touches down 192 to 241 s after it
+- **G40.** The tours' daylight rests on flown times: from the hold point the autoland touches down 192 to 235 s after it
   is asked for, by how the wheel stands to the spokes (seven moments tried), and the tours take 212. A change of the
   capture's plan moves it, and `tour-core.test.mjs` then says so: it holds the touch to within 32 s of the deck's noon.
 - **G41.** By hand the instrument gives no time to the touch: the core reckons it only for its own crew. And a person's
