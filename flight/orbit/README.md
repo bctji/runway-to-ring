@@ -82,9 +82,9 @@ From the tests (`test/test_orbit.cpp`), the crew's flight:
 | the Earth | a sphere of 6,371 km, its gravity a point mass's, turning once a sidereal day; the ground level to the local plumb line, so a parked craft stays parked | ours |
 | the air | the 1976 standard atmosphere to 86 km; above it, exponentials through the standard's densities at 86, 120, 200 and 500 km (within 20 %) | the standard's, to 86 km; ours above |
 | the wind | none unless set (`oc_wind`, "The wind" below): a field of height, place and time from a seed, the mean wind of MIL-F-8785C's log law near the ground up to a jet stream 10 to 12 km up, and von Kármán's gusts at that specification's intensities and lengths near the ground, its lengths above (the intensity there is the sketch's) | MIL-F-8785C; von Kármán; Kraichnan's random Fourier modes |
-| the craft | 60 t, half of it propellant; a delta lifting body, 150 m², 18 m span; Polhamus's lift for a slender delta, blending to Newtonian impact from Mach 1.5 to 5; static and damping derivatives; three gear legs | ours; Polhamus's method |
+| the craft | 60 t, half of it propellant; a delta lifting body, 150 m², 18 m span; Polhamus's lift for a slender delta, blending to Newtonian impact from Mach 1.5 to 5; past 34° of attack at low speed the vortices burst and it is a stalled plate ("Thrust vectoring", below); static and damping derivatives; three gear legs | ours; Polhamus's method; Wentz and Kohlman's burst |
 | the drive | 1.2 × the take-off weight, 706 kN, at 2,000 s of specific impulse: **the one fiction**. At 450 s, the best of chemical rockets, half the craft's mass in propellant would buy 3 km/s, a third of what orbit takes. Thrust follows the throttle with a 0.4 s lag | ours |
-| control | a rate loop by dynamic inversion, inside what the surfaces (by dynamic pressure), the small thrusters and the drive's gimbal can give | ours |
+| control | a rate loop by dynamic inversion, inside what the surfaces (by dynamic pressure), the small thrusters and the drive's gimbal can give; for a pilot who asks for it, thrust vectoring | ours |
 | the crew | take-off, climb, a pitch schedule through the air, then a cut-down version of the Shuttle's powered explicit guidance: the sine of the thrust's elevation linear in time, solved each step so that the burn ends at the Ring's height with no climb left and a round orbit's speed | ours, after the Shuttle's method |
 | the Ring | 5 km in radius, a 1 km band, spinning at 0.0443 rad/s for 1 g at the floor; a roof 300 m above it, six spokes, a hub with its port 350 m out along the axis. In a round 500 km orbit in the crew's plane, 25 km ahead of where the crew arrives: the core flies the crew once at reset to find that place. Its axis is fixed among the stars, as a spinning wheel's is | ours |
 | the Sun, the Moon and the stars | where they really are on 12 November 2026 from 19:00 UTC, one in the afternoon at KDFW, or on another date; they move with the flight's clock. The Moon's face painted from the real maria and craters; 8,615 real stars ("The Sun and the Moon", below) | Meeus's methods; the IAU's Gazetteer; Wikidata |
@@ -100,7 +100,7 @@ holding off its hub reads about 0.7 m/s there.
 The core is one program in parts, each with its own header, readouts and tests: `core/orbit_core.cpp`
 (the flight, the crew to orbit, the approach), `return.cpp` (the flight home), `dock.cpp` (docking and
 contact with the Ring), `deck.cpp` (the flight deck, and the craft as a jet), `fd.cpp` (the flight
-director), `wind.cpp` (the wind), `walk.cpp` (a person inside the Ring); `internal.h` is what they share. The
+director), `wind.cpp` (the wind), `tv.cpp` (thrust vectoring), `walk.cpp` (a person inside the Ring); `internal.h` is what they share. The
 page is the same: `web/src/main.js` flies and draws, and each further part is a module of its own
 (`web/src/features.js` lists them and says what each may do). The Ring's shape is one set of numbers,
 in `orbit_core.h`, that the core and the drawing both use.
@@ -1167,6 +1167,106 @@ where the crew lands at 0.74. The director follows the crew to orbit unless a fl
 a hand-flown circuit back to 17C from a take-off gets the climb's cues; the ILS is there for it. The
 localizer's antenna and coverage are a textbook ILS's, not KDFW's published one.
 
+### Thrust vectoring
+
+The owner's idea: a key at the keyboard's top left that brings a heavy, polite spaceplane to life. `` ` `` (or TV)
+switches it, for whoever flies by hand with the drive lit. The stick then asks for the craft's own turning and nothing
+holds the nose back: it goes where the stick says, past the stall, on the drive, while the craft slides on the way it was
+going. Off, nothing of it touches any flight.
+
+To try it, from the runway: Space for the controls, B for the brakes, Z for the throttle, `` ` `` (it waits until the
+wheels are ten metres up), and S at 95 m/s. Then:
+
+- **Pull.** Hold S. The nose goes up past the vertical while the craft slides on, belly to the wind, and the speed falls
+  away; W puts it back. Hold S through it all and it is a somersault every six and a half seconds.
+- **Look back.** Under about 130 m/s hold E or Q: the nose goes right round the horizon, the wings level, while the craft
+  carries on. Let go when it looks where you came from and the drive takes you back there.
+- **Stand.** Nose up, and the throttle to the green mark (STAND, on the instrument): the craft comes to a stand on its
+  thrust and keeps its height. Q and E turn it on the spot; W and S lean the nose down to 28° over the horizon while it
+  goes on standing. Throttle up to leave.
+- **Go home.** `` ` `` again at any moment, whatever the craft is doing: it brings itself back to level flight and hands
+  it over.
+
+**Past the stall** (`liftDrag`, `airForce`, `airMoment`, `surfaceGrip` in `core/orbit_core.cpp`). The air does not know
+the mode is there, so this holds in every flight. A slender wing's lift past ten degrees or so is its vortices', and they
+burst: the burst comes up from the wake, crosses the trailing edge at 34° of attack and is at the apex by 51°, read off
+Wentz and Kohlman's measured wings for this craft's edge, swept some 73°. Ahead of the burst the wing keeps the lift it
+had, in proportion to the square of how far back the burst stands, for the flow is conical; behind it the wing is a
+stalled plate, square to which the air pushes with 1.15 of its pressure broadside, and with a fifth more just past the
+burst, from what is left of the swirl. So the lift is at its most, 1.70, at 34°, and is 0.67 by 60°. The push stands further aft
+the more broadside the craft is, so the air always turns the nose back to the wind: there is no attack at which the craft
+locks. The fins are in the body's shadow; the roll damping all but goes while the burst crosses the wing; the surfaces keep
+a fifth of their power in roll and three tenths in pitch, the rudders a tenth. Flying backward, or sideways past 45°, the wing
+lifts again at small angles, with the same slope and no vortices.
+
+Decided openly:
+
+- Below 34° the arithmetic is what it was, to the bit, and with no wind blowing no existing flight goes past it below
+  Mach 1.5: every one is unchanged. In a wind a craft standing on the runway, or starting to roll, does meet the air from
+  the side or from behind, and there the new air is another: the crew's three climbs through severe winds reach the same
+  orbits to the digits printed, their highest dynamic pressure 1 to 32 Pa different in some 36,000.
+- One existing flight does go past 34° below Mach 5: the flight home's entry, 32 to 40° between Mach 4.25 and 5. It keeps
+  the old air. The burst fades out from Mach 1 to 1.5, by choice: a burst has been seen at Mach 2, but where the flow square
+  to the wing's edge is itself supersonic, as on the entry, the rolled-up vortex that bursts does not form, and the entry's
+  guidance and its tests were built on the air they have.
+
+**The drive on its gimbals** (`core/tv.cpp`). In the normal law the gimbal is a torque of 0.35 rad/s². In this mode it is
+what it is: two bells 16.3 m behind the centre of mass and 1.35 m to each side, each turning 20° any way at 80°/s, as
+hardware that has flown does, and pushing where they point. At full thrust that is 1.57 rad/s² in pitch, 1.41 in yaw and,
+the bells set apart, 0.82 in roll; and to lift the nose they push the tail down, so the craft sinks a little before it
+climbs. The bells, the surfaces and the small thrusters share each moment by what each can give. The deck's swivel, up to
+60°, carries what the wings cannot while the craft is slow and sinking.
+
+**The law.** 60 °/s in pitch and yaw, 180 in roll, and no faster than the craft can stop within 15° (30 in roll). A key is
+all or nothing, so it comes on over a tenth of a second, and a tap turns the nose 3°, to where it was asked for exactly;
+let go at full rate, the nose stops 16 to 20° on. Hands off, the craft keeps the attitude it was left in. Two limits are
+left. The wing bears 9 g: from 250 m/s the stick held back pulls over 7 for four seconds, 8.9 at most, and as the speed goes the nose runs
+on past the stall by itself. And the sideslip stops where the roll can still be held against the fins, which under some
+130 m/s, at full thrust, is nowhere. Slow and the right way up, the yaw turns the craft about the vertical and not its own
+axis, or a nose held high would come round below the horizon.
+
+**Letting go.** Under 0.2 of the throttle, on the ground, with no propellant, to the deck's hold or to a crew, the mode lets
+go by itself and says why; it takes up again from 0.25. If the craft is past the stall then, or too slow for its wings, it
+first brings it back, whoever is to have it next: with the drive lit, level at full thrust, the swivel carrying the weight
+while the speed builds; without, the nose to the wind, and out of the dive when the wings bite. A crew called in the middle
+of a somersault waits for that.
+
+**In space** there is nothing but the drive and the small thrusters. With the drive lit the mode turns the craft on its
+bells, 90° in 2.4 s where the thrusters take 6.7, and hands off keeps the nose where the hold points it.
+
+**On the page** (`web/src/tv-view.js`, `tv-hud.js`). While the mode flies, the chase camera looks along the way the craft
+goes, not behind its nose. The instrument at the foot of the screen shows the craft against that way (from the side, or
+from above when it slips), over the arc where its wing flies (green), where the vortices are bursting (amber) and where it
+does not fly (red); its bells and its plume; the attack and the load; the speed, with its last twelve seconds; and on the
+throttle's scale the band where the craft stands. Standing, the dial is the horizon's. An arrow at the screen's edge points
+the way the craft goes when that is off it, as from the cockpit past the stall it nearly always is.
+
+From the tests (`test/test_tv.cpp`, 22; `web/test/tv.test.mjs`, 8), the figures flown by a script that looks where the nose
+points and holds a key or does not, 45 t, 1 to 4 km up:
+
+| | thrust vectoring | the normal law, the same stick |
+|---|---|---|
+| from 100 m/s, the nose pulled up | past 85° of attack in 1.9 s, 97 at most, over 85 for 2.1 s; the speed to 57 m/s and back; no height lost | 21° at most |
+| the nose turned back the way it came | 3.0 s, 284 m | its best of 60 ways: 10.6 s, 774 m |
+| the path turned back | inside 464 m | its best of 60 ways: 770 m |
+| the yaw held at 100 m/s | right round in 7.5 s, the wings and the nose within 8° of level, 63 m lower | 15° round in 9 s |
+| ten seconds on the thrust, hands off | the height within a centimetre, 0.6 m astray, the nose over 88° up | a kilometre of height |
+| a flat spin | in, two turns at 88° of attack, and out: the turn stopped 0.7 s after the stick is let go and the throttle opened, flying again after 13.5 s, 180 m lower | never past the stall |
+
+| | |
+|---|---|
+| the way back, from 60 upsets (any attitude, tumbling, to 160 m/s any way, light and heavy) | all of them. With the drive lit it cost 834 m of height at most, under 434 for nine in ten, under 10 for half; with the throttle shut 1,743, 1,469 and 906 |
+| left climbing straight up at 110 m/s, the throttle on the mark | standing after 17 s and 916 m |
+| Space in the middle of a somersault | the crew has the craft 6 s later and reaches a 500 by 500 km orbit |
+| what the bells say against what the craft does, a minute of stick in orbit | the moment to 120 N m in 3.9 million, the push to 1 mm/s² |
+
+What it does not do is bring the path round sooner. The craft has to stop on its thrust and start again: 12.4 s to be going
+back at 50 m/s, against 9.9 for the normal law's best of 728 ways, which never slowed down.
+
+It is a sketch's idea of the thing: no real craft's aerodynamics are in it, and it is kinder than a real one. Its vortices
+burst at once and the same on both sides; a real wing's lag the nose, and a real nose at 50° pulls to one side by itself
+(`INVARIANTS.md`, GV1 to GV8).
+
 ### Rigour
 
 `INVARIANTS.md` writes down what the core promises, in the owner's manner from Subsim: each rule with
@@ -1191,24 +1291,9 @@ Ring's orbit decaying, the Earth's oblateness. Propellant for the small thruster
 
 On the owner's list, none of it built yet:
 
-- **Thrust vectoring, on the tilde's key** (the owner's, 2026-11-21, after DID's *F-22* of 1998, where
-  that key put the jet into a thrust-vectoring mode for near-acrobatic flying). The craft already has the
-  parts: a gimballed drive (`TVC_ANG`, 0.35 rad/s² in pitch and yaw at full thrust) and the deck's swivel,
-  0 to 90° at 15°/s. In the air the pilot's law holds a pitch and a bank, moves them at 12 and 45 °/s,
-  turns in balance and keeps the nose within 80° of the horizon. The mode would trade that for the stick
-  as body rates (about 60 °/s in pitch and yaw, 180 °/s in roll), no turn co-ordination, the gimbal
-  widened for it (TVC_ANG about 1.0) and the swivel free in pitch, so that the nose can be pointed past the
-  stall and held there on thrust: a post-stall turn, a flat spin recovered, the nose pointed at a target
-  while the craft flies on. What it needs first: the aerodynamics checked from 30° to 90° of attack at low
-  speed (Polhamus's analogy does not model the vortices bursting, which ends a real slender delta's lift
-  somewhere past 30°: the model must add it), the HUD's mode word
-  (TV) and its attack angle, an automatic return to the normal law under 0.2 throttle or on the ground,
-  and tests: the mode off changes nothing (the hashes, as O16 holds for the wind), a held 90° nose-up at
-  100 m/s that the drive holds and the normal law refuses, and a recovery from it. The key: ` (Backquote,
-  the key under Esc that also gives ~); the frame meter it used to show is on F2 (`?perf` still shows it).
 - **A joystick and a throttle.** The page reads game pads now (the triggers are the throttle). A HOTAS
   shows up as a pad with more axes: the throttle's lever as the throttle's position, not its rate; the
-  stick's twist or the pedals as yaw; a button for the thrust-vectoring mode; a page to bind them. The
+  stick's twist or the pedals as yaw; a button for thrust vectoring; a page to bind them. The
   keyboard keeps = and − for the throttle (not Shift or Ctrl: Ctrl with W, a flying key, closes the tab).
 - **The open Ring's air and the autoland into it**, specified for the Unreal version
   (`handoff/RING_AIR_SPEC.md`); its §8 builds it core first, and can show it in this page behind a flag
