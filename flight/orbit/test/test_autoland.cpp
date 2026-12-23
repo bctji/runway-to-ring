@@ -1175,7 +1175,7 @@ void ontoACarrier() {
         CHECK(oc_autoland_manner(-1) == OC_AL_CARRIER, "not kept");
     }
     // off the path, and by hand
-    const struct { double at, up, side, sink; int why; } shoves[] = {{8, -18, 0, 0, OC_AL_WO_PATH}, {30, 0, 25, 0, OC_AL_WO_LINE}, {42, -16, 0, 3, OC_AL_WO_PATH}};
+    const struct { double at, up, side, sink; int why; } shoves[] = {{8, -18, 0, 0, OC_AL_WO_PATH}, {30, 0, 25, 0, OC_AL_WO_LINE}, {36, -16, 0, 2, OC_AL_WO_PATH}};
     for (const auto& s : shoves) {
         if (!toOrbit(PROP)) return;
         oc_autoland_manner(OC_AL_CARRIER);
