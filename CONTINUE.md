@@ -6,31 +6,50 @@ up to date at each milestone; the newest state is under **Now**. When the push i
 
 ## Now
 
-*2026-12-23, 23:20 UTC. If you are the integrating session with your memory summarised: read this whole file, then `git log
+*2026-12-23, 23:25 UTC. If you are the integrating session with your memory summarised: read this whole file, then `git log
 --oneline -15`, `git status`, `ReadNotifications` until none remain, and the lanes' heads; then go on at **Next**.*
 
-**The owner has the first updated page** (artifact version 1798067595-a16e, 23:13, made from ae738b7) and has been told what is
-new and what is known to be wrong. Update it after every merge round that is green and has been looked at.
+**The owner has the first updated page** (https://claude.ai/artifact/PB6pcca87oqNiikJSXQRbo, version 1798067595-a16e, 23:13, made
+from ae738b7) and has been told, in plain words, what is new, what to try, and what is wrong with it. They want it kept
+updated, "max quality", and this file kept current (asked five times; the last at 23:20).
 
-- `orbit-sketch` at ae738b7, pushed: the contracts; ring-air 7738b2d; autoland c7937e2 and its display and tours c97f6b1;
-  thrust-vectoring d1e8590 (**its session asked not to be merged before its next message: eleven faults found by its own review,
-  among them R pressed in the middle of a figure crashing one time in three; its fixed head must follow**); sonic-boom b94794c;
-  craft-fx 70b5fc4; earth 4065d4c; ring-scenery 2150156; sound 7a88c91; walk 9f27d51; pads-scenes 9215699 (START AT, sticks, the
-  front page); the ultra tier; the open Ring as the page's default world; `alive.test.mjs` (the built page flown everywhere,
-  failing on console errors too); `shaders.test.mjs` (no texture read without its level inside a loop, for Direct3D).
+**The hotfix is out** (23:20, version 1798068008-7699, the base for the next update): the page's core had 64 KB of stack and went 52
+KB deep and more; it has a megabyte now (`CMakeLists.txt`). In hand now: the merge round of the table below, from fa909ce on.
+
+- `orbit-sketch` at fa909ce and after, pushed. In it: the contracts; ring-air 7738b2d; autoland c7937e2 and its display and tours c97f6b1;
+  thrust-vectoring d1e8590; sonic-boom b94794c; craft-fx 70b5fc4; earth 4065d4c; ring-scenery 2150156; sound 7a88c91; walk 9f27d51;
+  pads-scenes 9215699; the ultra tier; the open Ring as the page's default; `alive.test.mjs`; `shaders.test.mjs`.
 - Native ctest 343 of 343 (six minutes at `-j2`); 75 of 77 page files green; the crew's flight ends with hash 7b2cae00.
-- Known red, both with their lanes: `boom-sound.test.mjs` (Mach 1's rumble against the new sound engine), `earth-half.test.mjs`
-  (the phone tier's Earth at half size). Known wrong and not red: clouds built of small blocks at medium and high, and crumbs
-  from orbit; the Ring grey from 25 km; the floor on foot still the old paving (ring-ground is not in).
-- Not in yet: ring-ground, flight-deck, guard, manual, unreal, and what the others have pushed since.
+- Known red, both with their lanes: `boom-sound.test.mjs`, `earth-half.test.mjs`. Known wrong and not red: clouds in small blocks at
+  medium and high, crumbs from orbit; the Ring grey from 25 km; the floor on foot still the old paving; R pressed in the middle
+  of a thrust-vectoring figure crashes one time in three (fixed in the lane's newer head); no ground guard yet.
 - `integration/wip` on GitHub is this session's backup of work not yet green.
+
+**Handovers waiting to be merged** (each lane's own gate green but for `earth-half`; heads as seen at 23:15)
+
+| lane | head | what is new, and what to mind |
+|---|---|---|
+| ring-air | 81a110b | nine defects from its review fixed (the deck hold flew into the floor backward or askew; walls and terraces solid where drawn; no false boom at the top of the Ring's air). INVARIANTS: keep its O20 to O23 |
+| autoland | 16a0413 | flies in a wind; a plan made again is looked at too |
+| autoland-display | 84b27fa | the stack; a scripted hand-flown landing scores 97; AUTOLAND 220 s, 1,370 kg, 0.25 m/s |
+| thrust-vectoring | 6d855e3 | the eleven faults, R in a figure among them; wait for its message, or take it if its log says done |
+| pads-scenes | 02a6375 | challenges, a replay, rumble |
+| sonic-boom | 3a9ba9e | the area tables for the new craft; a redrawn event is coming |
+| ring-scenery | 632b55d | not gated: walls as arches, the Ring from outside; it asks to be taken at its next report. `smoothstep` with reversed edges to be cured in boom-draw.js:411, fx-light.js:39, fx-puffs.js:52, fx-ribbons.js:36 |
+| craft-fx | a8e5848 | the craft lit as the Earth is, the exhaust and the entry's fire drawn anew |
+| earth | 58ac940 | shadows of trees and houses |
+| sound | 237a699 | levels with the boom |
+| walk, ring-ground | 753e322, 6d6a82b | they have merged each other: take both together |
+| flight-deck | 4409348 | tested; asked to hand over |
+| guard | 61ffdb5 | works in thrust vectoring already; not handed over |
+| unreal | da20156 | fit to merge: 74 of its tests; a new `core/*.cpp` turns `unreal.wrappers` red until `cmake -P flight/orbit/unreal/tools/wrap-core.cmake`; new readouts go into `Bridge/Readouts.h` |
+| manual | 530530b | second edition being written; knows that the page opens on the open Ring |
 
 **Next**
 
-1. Merge as they come: thrust-vectoring's fixes, guard, ring-ground, flight-deck, then the rest; build, both suites, look
-   (`moments.mjs`, the `.cjs` files), push, update the page, tell the owner in a few lines.
+1. Merge the table, in about its order, with `m.sh` and `res.py`; build, both suites, look; push; update the page; tell the owner.
 2. Try hard to crash the craft with the guard on, by hands of every kind, before it goes to the owner: promised to them.
-3. Tell the manual the commit for its final plates (open Ring: told).
+3. Tell the manual the commit for its final plates.
 4. A second wave of fresh eyes on the merged build: physics audit, play-test, speed per tier, a look at every picture.
 
 Tools of the integrating session, kept in `.lane/integration/` (their paths point at a scratchpad: set `S` and `R` at their top):
@@ -121,7 +140,7 @@ walk after ring-ground; sound; the manual last.
 2. Decide whether the open Ring is the page's default (the core's stays roofed, so its hashes stand).
 3. Release: README, the pull request's text (https://github.com/bochen2029-pixel/a32x-cbt/pull/1, a draft: never merged
    without the owner's word), the hosted page (https://claude.ai/artifact/PB6pcca87oqNiikJSXQRbo, slug
-   b3921353-b829-4240-ae83-b213319c961a, base version for the next update 1798067595-a16e; never while a key on the page answers
+   b3921353-b829-4240-ae83-b213319c961a, base version for the next update 1798068008-7699; never while a key on the page answers
    "not built yet"), the manual's final plates and PDF,
    `node flight/orbit/tools/standalone.mjs --force` and `orbit-standalone`, the handoff zip (its canon file,
    `ARCHITECTURE.md`, is only in the zip the owner has).
