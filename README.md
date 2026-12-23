@@ -654,7 +654,8 @@ bringing the craft to rest; this Ring's deck, under its roof, is in a vacuum.
 | the craft | solid: its three legs, its belly 2 m over the deck (a jump under it stops at 0.200 m), its wings, fins, bells and ladder, where the flight's own readouts have it |
 | the hangar | 60 by 52 m and 12 m to its eaves, its mouth 44 m wide, antispinward of the pads; a bench, racking, crates, a travelling crane; an old screen left on in the back corner |
 | the mast | 48 m, its ladder climbed at 0.8 m/s, gratings at 20 m (25.0 s up, 0.9964 g there) and at 40 m. Going up, Coriolis pushes 0.07 m/s² to one side |
-| the deck's ends | a wall 2.2 m tall with three gates 8 m wide in it: through one is the land |
+| the deck's ends | a wall 2.2 m tall with three gates 8 m wide in it: the middle one opens on the quay of the basin there, the others on the land's footpaths, 101 m to each side at the antispinward end, 73 and 81 m at the spinward |
+| the lifts | the walk's own (above), 334 s from the hub to the land: past the Earth beside the spoke, by the yoke's end, down between the lit walls in an open lattice to the street by the river on each spoke's line, where the ground is level for 40 m round. So the way from the hub to the land, or back, is open on foot |
 | the air at the head | `oc_ring_air`'s, the same the craft flies in: 101.30 kPa on the deck, 70 kPa with the feet 34.2 m up the mast, 23.7 kPa on the higher grating, 6.3 kPa at 44 m |
 | thin air | under 70 kPa the breath goes, the cube of what is missing: a good while at 60 kPa, 22 s on the higher grating. The page says so and the picture closes in; short of breath the hands go no higher, and with none left they bring the walker down. Nobody is hurt |
 | a ball let go 20 m up | with no air, 2.025 s and 1.198 m antispinward (the specification's RA7: 2.03 s and 1.20 m, to a centimetre); in the air and the breeze, 2.201 s, 0.917 m antispinward and 0.135 m across |
@@ -685,7 +686,9 @@ lattice gas's caricature of a wind tunnel and not one: on a square lattice momen
 column by itself, the pressure depends on the direction, and there is no Reynolds number to speak of.
 
 On the page the craft stands in the ring's frame as the flight has it, under a Sun that reaches it only when it reaches the
-deck there (`walk-open.js`). The hangar, the mast and the gates are built from the core's own boxes: a test asks 3,106
+deck there (`walk-open.js`). Its hatch is cut to the skin of the hull as `craft-shape.js` has it (`walk-hatch.js`), its
+cabin seen through it from wherever one stands, and its light falls on the plates at the ladder's foot; its drive's mouths
+are still red from the landing and go dark in a minute or two. The hangar, the mast and the gates are built from the core's own boxes: a test asks 3,106
 places on the sides of what stops a walker for something drawn there, and every drawn corner between a step's height and a
 head's for something solid within a body's half-width (`walk-open.test.mjs`). They are 19,736 triangles in one material and
 four draws. The hall's light
@@ -705,8 +708,11 @@ Most of that is the Ring seen from inside; the hangar, the mast, the gates and t
 triangles of it, and in SwiftShader, software and so relative only, 12 % of the frame from inside the hangar at low, nothing
 that shows at medium and 16 % at high.
 
-Not in it yet: the lifts still come down their tubes at c 48 as they do under the roof; nobody works on the deck; the water
-is waded, not swum; the hangar, the mast and the walls stop a walker and a ball but not a craft (INVARIANTS.md).
+What is round the walker on the land, the ground, the water, the houses, the trees and the people, is the near world's
+(`walk-world.js`, `ground-*.js`), which also says what of it is solid (`ground-solid.js`).
+
+Not in it yet: nobody works on the deck; the water is waded, not swum; the hangar, the mast and the walls stop a walker and
+a ball but not a craft (INVARIANTS.md).
 
 ### The wind
 
