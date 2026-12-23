@@ -187,7 +187,7 @@ export const VERTEX_LIGHT = /* glsl */ `
     ${Array.from({ length: MOST_SHADES }, (_, i) => `
   #if SHADES > ${i}
     q = (uShadeM${i} * vec4(p, 1.0)).xyz;
-    if (within(q, 0.01)) return texture(uShade${i}, q - vec3(0.0, 0.0, 0.05 / uShadeK[${i}].w));
+    if (within(q, 0.01)) return textureLod(uShade${i}, q - vec3(0.0, 0.0, 0.05 / uShadeK[${i}].w), 0.0);
   #endif`).join('')}
   #endif
     return 1.0;
@@ -205,12 +205,12 @@ export const NEAR_LIGHT = /* glsl */ `
   // One map's answer about the point at q in it: 1 in the Sun. wide: how far round to ask, in texels.
   float ask(highp sampler2DShadow map, vec3 q, float texel, float wide, float turn) {
   #if SOFT < 2
-    return texture(map, q);
+    return textureLod(map, q, 0.0);
   #else
     float sum = 0.0;
     for (int i = 0; i < SOFT; i++) {
       float r = sqrt((float(i) + 0.5) / float(SOFT)) * wide, a = float(i) * 2.39996 + turn;
-      sum += texture(map, vec3(q.xy + texel * r * vec2(cos(a), sin(a)), q.z));
+      sum += textureLod(map, vec3(q.xy + texel * r * vec2(cos(a), sin(a)), q.z), 0.0);
     }
     return sum / float(SOFT);
   #endif
