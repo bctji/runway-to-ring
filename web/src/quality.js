@@ -29,7 +29,7 @@ export const CHOICES = ['auto', ...TIERS];
 //   earth.map            the painted land's width: its tones, growth and snow
 //   earth.weather        the weather's map's width
 //   earth.grain          side of the noise blocks the globe's detail is cut from, texels
-//   earth.country        side of each of the four maps of the country round the start (earth-country.js)
+//   earth.country        side of each of the five maps of the country round the start (earth-country.js)
 //   earth.skyWidth, skyRows   the sky's table, drawn each frame: angles round from the Sun, heights from the horizon
 //   earth.viewSteps      samples of the air along each of its rays
 //   earth.bands          bands of detail on the ground, each seven times as fine as the last
@@ -38,6 +38,7 @@ export const CHOICES = ['auto', ...TIERS];
 //   earth.cumulusSteps   steps through the low clouds near a low eye, drawn with their depth (0: flat, as from orbit)
 //   earth.cumulusShare   the share of the picture's size they are drawn at
 //   earth.lights         the share of the towns' and the start's lamps drawn by night
+//   earth.homes          how far round a low eye the houses and trees stand up, m (0: painted only; earth-standing.js)
 //   earth.resolution     the share of the picture's size, each way, at which the air and the ground are
 //                        worked out, the rest brought up to full size by the composite (earth.js)
 //   ring.around          segments round the Ring
@@ -58,7 +59,7 @@ export const SETTINGS = {
     pixelRatio: 1.5, pixels: 1.3e6,
     msaa: 0, hdr: false, bloom: 0, bloomDivide: 4,
     shadowMap: 0, envMap: 0, envEvery: 0, anisotropy: 2, stars: 2500,
-    earth: { mask: 2048, cities: 2048, map: 1024, weather: 512, grain: 32, country: 768, skyWidth: 48, skyRows: 80, viewSteps: 16, bands: 3, cloudShadows: 0, glitter: false, cumulusSteps: 0, cumulusShare: 0.33, lights: 0.2, resolution: 0.5 },
+    earth: { mask: 2048, cities: 2048, map: 1024, weather: 512, grain: 32, country: 768, skyWidth: 48, skyRows: 80, viewSteps: 16, bands: 3, cloudShadows: 0, glitter: false, cumulusSteps: 0, cumulusShare: 0.33, lights: 0.2, homes: 0, resolution: 0.5 },
     ring: { around: 192, texture: 512, normalMaps: false, struts: false, bay: 280, rimBay: 240, ribs: 120, lights: 180, lightRings: 2, city: 1 },
     craft: { detail: 0, plumeSteps: 5 },
   },
@@ -67,7 +68,7 @@ export const SETTINGS = {
     pixelRatio: 2, pixels: 2.4e6,
     msaa: 4, hdr: true, bloom: 0.4, bloomDivide: 2,
     shadowMap: 0, envMap: 64, envEvery: 45, anisotropy: 8, stars: 5000,
-    earth: { mask: 4096, cities: 4096, map: 2048, weather: 1024, grain: 64, country: 1024, skyWidth: 64, skyRows: 128, viewSteps: 24, bands: 5, cloudShadows: 1, glitter: true, cumulusSteps: 40, cumulusShare: 0.5, lights: 0.6, resolution: 1 },
+    earth: { mask: 4096, cities: 4096, map: 2048, weather: 1024, grain: 64, country: 1024, skyWidth: 64, skyRows: 128, viewSteps: 24, bands: 5, cloudShadows: 1, glitter: true, cumulusSteps: 40, cumulusShare: 0.5, lights: 0.6, homes: 1900, resolution: 1 },
     ring: { around: 384, texture: 1024, normalMaps: true, struts: true, bay: 140, rimBay: 120, ribs: 240, lights: 360, lightRings: 4, city: 2 },
     craft: { detail: 1, plumeSteps: 14 },
   },
@@ -76,7 +77,7 @@ export const SETTINGS = {
     pixelRatio: 2, pixels: 6.0e6,
     msaa: 4, hdr: true, bloom: 0.5, bloomDivide: 1,
     shadowMap: 2048, envMap: 128, envEvery: 15, anisotropy: 16, stars: 9000,
-    earth: { mask: 8192, cities: 4096, map: 2048, weather: 1024, grain: 64, country: 1536, skyWidth: 96, skyRows: 192, viewSteps: 32, bands: 6, cloudShadows: 1, glitter: true, cumulusSteps: 64, cumulusShare: 0.5, lights: 1, resolution: 1 },
+    earth: { mask: 8192, cities: 4096, map: 2048, weather: 1024, grain: 64, country: 1536, skyWidth: 96, skyRows: 192, viewSteps: 32, bands: 6, cloudShadows: 1, glitter: true, cumulusSteps: 64, cumulusShare: 0.6, lights: 1, homes: 2600, resolution: 1 },
     ring: { around: 512, texture: 2048, normalMaps: true, struts: true, bay: 70, rimBay: 60, ribs: 240, lights: 720, lightRings: 5, city: 2 },
     craft: { detail: 2, plumeSteps: 26 },
   },
@@ -89,7 +90,7 @@ SETTINGS.ultra = {
   name: 'ultra', label: 'ULTRA', device: 'the fastest desktop cards',
   pixels: 8.9e6,   // every pixel of a 4K screen
   msaa: 8, shadowMap: 4096, envMap: 256, envEvery: 6, stars: 14000,
-  earth: { ...SETTINGS.high.earth },
+  earth: { ...SETTINGS.high.earth, country: 2048, skyWidth: 128, skyRows: 256, viewSteps: 48, bands: 7, cumulusSteps: 160, cumulusShare: 0.75, homes: 3800 },
   ring: { ...SETTINGS.high.ring },
   craft: { ...SETTINGS.high.craft, plumeSteps: 40 },
 };
