@@ -268,8 +268,12 @@ void startsInBalance() {
     oc_scene(OC_SCENE_ENTRY);
     double worstAttack = 0;
     for (int i = 0; i < 500; ++i) { oc_step(1); worstAttack = std::fmax(worstAttack, std::fabs(get(OC_ALPHA_DEG) - 40)); }
-    std::printf("  the entry's first 10 s: the attack within %.2f degrees of 40\n", worstAttack);
+    std::printf("  the entry's first 10 s: the attack within %.2f degrees of 40", worstAttack);
     CHECK(worstAttack < 0.2, "the attack %.2f degrees off", worstAttack);
+    CHECK(ret(OC_RET_GLOW) == 0, "the air glows already");
+    while (ret(OC_RET_GLOW) == 0 && get(OC_T) < 4900) oc_step(1);
+    std::printf("; the air begins to glow at %.1f s\n", get(OC_T) - 4780);
+    CHECK(std::fabs(get(OC_T) - 4780 - 13) < 1, "the card says thirteen seconds: %.1f", get(OC_T) - 4780);
 }
 
 // The edge of space and the orbit are the crew's own climb from the runway, bit for bit, but for the hands, which are
