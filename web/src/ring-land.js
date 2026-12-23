@@ -496,7 +496,8 @@ function trails(L, path) {
       const pts = [];
       for (let s = a; s <= b; s += 14) {
         const lo = Math.abs(L.walkAt(s, side)) + 18, hi = WALL_LANE - 16;
-        if (hi - lo < 60 || (side > 0 && Math.abs(s - 4060) < 84)) {   // no room, or the involute walk in the way: the trail ends at it if (pts.length > 4) path('trail', 1.3, pts.splice(0), {}); else pts.length = 0; continue; }
+        // no room between the water and the wall, or the involute walk in the way: the trail ends there
+        if (hi - lo < 60 || (side > 0 && Math.abs(s - 4060) < 84)) { if (pts.length > 4) path('trail', 1.3, pts.splice(0), {}); else pts.length = 0; continue; }
         const u = 0.5 + 0.42 * Math.sin((s - a) / 105 + k) * (0.6 + 0.4 * Math.sin((s - a) / 331 + 2 * k));
         pts.push([s, side * lerp(lo, hi, u)]);
       }
