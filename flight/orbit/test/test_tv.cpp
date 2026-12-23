@@ -9,6 +9,7 @@
 // TEST: below_the_burst_the_old_air
 // TEST: the_air_past_the_burst
 // TEST: the_bells_push_on_their_arm
+// TEST: each_stick_its_own_axis
 // TEST: the_nose_to_ninety_and_back
 // TEST: turned_back_in_less_room
 // TEST: right_round_on_the_level
@@ -35,6 +36,7 @@
 #include <cstring>
 #include <functional>
 #include <limits>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -76,6 +78,9 @@ void offChangesNothing() {
     }
     CHECK(get(OC_ALT) > 500 && get(OC_CRASHED) == 0, "not flying: %g m", get(OC_ALT));
     CHECK(hash[0] == hash[1] && std::memcmp(flown[0], flown[1], sizeof flown[0]) == 0, "%08x against %08x", hash[0], hash[1]);
+    unsigned h = 1998;
+    oc::tvHash(oc::g, h);
+    CHECK(h == 1998, "off, it still puts something in the hash");
 }
 
 // On, with the crew flying: the mode is the pilot's, so the crew's flight is the same, and the readout says who flies.
@@ -310,6 +315,46 @@ void theBellsPushOnTheirArm() {
     CHECK(worstPush < 0.02, "%.4f m/s2 that nothing made", worstPush);
     CHECK(most < 20.001 * D2R && fastest < 80.001 * D2R, "%.2f degrees, %.2f a second", most * R2D, fastest * R2D);
     CHECK(most > 15 * D2R && fastest > 70 * D2R, "the stick never worked the bells: %.1f, %.1f", most * R2D, fastest * R2D);
+}
+
+// The stick's three ways turn the craft its three ways, at the rates promised where the air helps, and two of them held
+// together do not make the third: a fast roll and a pull at once throw a heavy craft sideways if the law does not answer
+// for it. A key tapped for a tenth of a second is a few degrees and no more; let go of at full rate, the craft has stopped
+// inside 30 degrees.
+void eachStickItsOwnAxis() {
+    double rate[3] = {0, 0, 0}, stray = 0, ran = 0;
+    for (double speed : {100.0, 160.0, 240.0}) for (double throttle : {0.3, 0.6, 1.0}) for (int two = 0; two < 2; ++two) {
+        aloft(speed, throttle, 4000);
+        oc_tv(1);
+        hold({two ? 0.0 : 1.0, 1, two ? 1.0 : 0.0}, throttle, 3, nullptr, [&] {
+            rate[0] = std::fmax(rate[0], tv(OC_TV_ROLL_RATE_DEG));
+            rate[1] = std::fmax(rate[1], tv(OC_TV_PITCH_RATE_DEG));
+            rate[2] = std::fmax(rate[2], tv(OC_TV_YAW_RATE_DEG));
+            stray = std::fmax(stray, std::fabs(tv(two ? OC_TV_PITCH_RATE_DEG : OC_TV_YAW_RATE_DEG)));
+        });
+    }
+    std::printf("  roll to %.0f degrees a second, pitch to %.0f, yaw to %.0f; with two held together, the third to %.1f\n", rate[0], rate[1], rate[2], stray);
+    CHECK(rate[0] > 170 && rate[0] < 190 && rate[1] > 57 && rate[1] < 63 && rate[2] > 55 && rate[2] < 63, "%.0f, %.0f, %.0f", rate[0], rate[1], rate[2]);
+    CHECK(stray < 12, "%.1f degrees a second that nobody asked for", stray);
+    for (int axis = 0; axis < 3; ++axis) for (double speed : {100.0, 7600.0}) {
+        const Stick k{axis == 1 ? 1.0 : 0, axis == 0 ? 1.0 : 0, axis == 2 ? 1.0 : 0};
+        const int out = OC_TV_ROLL_RATE_DEG + axis;
+        auto turnedBy = [&](double secs, double after) {   // degrees about the axis: while it is held, and from letting go
+            double sum = 0, run = 0;
+            aloft(speed, 0.8, speed > 1000 ? 500000 : 3000);
+            oc_tv(1);
+            hold(k, 0.8, secs, nullptr, [&] { sum += tv(out) * OC_DT; });
+            hold({0, 0, 0}, 0.8, after, nullptr, [&] { run += tv(out) * OC_DT; });
+            return std::pair<double, double>{sum, run};
+        };
+        const auto tap = turnedBy(0.1, 2), again = turnedBy(0.1, 6), turn = turnedBy(1.5, 2);
+        const double nudge = tap.first + tap.second;
+        ran = std::fmax(ran, axis == 0 ? 0 : turn.second);
+        std::printf("  %s at %.0f m/s: a tap turns it %.1f degrees; let go at full rate it runs on %.0f\n", axis == 0 ? "roll" : axis == 1 ? "pitch" : "yaw", speed, nudge, turn.second);
+        CHECK(nudge > 1.5 && nudge < 10 && std::fabs(again.first + again.second - nudge) < 0.6, "a tap: %.1f degrees, %.1f in the end", nudge, again.first + again.second);
+        CHECK(turn.second < (axis == 0 ? 40 : 25), "it runs on %.0f degrees", turn.second);
+    }
+    CHECK(ran > 5, "it stops dead: %.1f degrees", ran);   // it has a mass
 }
 
 // ---- the figures --------------------------------------------------------------------------------
@@ -615,13 +660,15 @@ void aCrewCalledInAFigure() {
     hold({0, 1, 0}, 1, 0.6);
     CHECK(attack() > 60, "%.0f degrees: not in a figure", attack());
     oc_auto(OC_AUTO_CREW);
-    double low = get(OC_ALT), waited = 0;
+    double low = get(OC_ALT), waited = 0, thrown = 0;
     for (int i = 0; i < 40000 && get(OC_PHASE) != OC_PH_ORBIT && !get(OC_CRASHED); ++i) {
         oc_step(1);
         if (tv(OC_TV_FLYING)) waited = i * OC_DT;
+        else if (i * OC_DT < waited + 10) thrown = std::fmax(thrown, std::fabs(tv(OC_TV_PITCH_RATE_DEG)));   // as the crew takes it
         low = std::fmin(low, get(OC_ALT));
     }
-    std::printf("  the crew waited %.1f s, never under %.0f m, and reached an orbit of %.0f by %.0f km with %.0f kg left\n", waited, low, get(OC_APO) / 1000, get(OC_PERI) / 1000, get(OC_PROP));
+    std::printf("  the crew waited %.1f s, never under %.0f m, took it at %.0f degrees a second of pitch at most, and reached an orbit of %.0f by %.0f km with %.0f kg left\n", waited, low, thrown, get(OC_APO) / 1000, get(OC_PERI) / 1000, get(OC_PROP));
+    CHECK(thrown < 15, "the crew threw the nose about at %.0f degrees a second as it took the craft", thrown);
     CHECK(waited > 0.5 && waited < 20 && low > 1200, "waited %.1f s, down to %.0f m", waited, low);
     CHECK(get(OC_PHASE) == OC_PH_ORBIT && get(OC_PERI) > 400000 && get(OC_CRASHED) == 0, "phase %.0f, periapsis %.0f m", get(OC_PHASE), get(OC_PERI));
 }
@@ -656,7 +703,7 @@ void turnedByItsBellsInSpace() {
 }
 
 // A craft stands on its thrust with sixteen metres of itself below its middle: let down until they are in the ground, it is
-// wrecked. The crew's own take-off, which dips the tail at the rotation, is not.
+// wrecked. A take-off that dips its tail at the rotation, the crew's or a hard one by hand, is not.
 void tooLowToStand() {
     aloft(0, 0.62, 60, 15000, 88);
     oc_tv(1);
@@ -665,9 +712,19 @@ void tooLowToStand() {
     CHECK(!hold({0, 0, 0}, tv(OC_TV_HOVER) - 0.2, 20, [] { return get(OC_ALT) < 5; }), "it stands with its tail in the ground");
     std::printf("  wrecked %.1f m up, the nose at %.0f degrees\n", get(OC_ALT), noseUp());
     CHECK(get(OC_CRASHED) == 1 && get(OC_ALT) > 8 && get(OC_ALT) < 19, "crashed %.0f at %.1f m", get(OC_CRASHED), get(OC_ALT));
-    oc_reset(LAT, LON, HDG);
-    oc_step(3000);
-    CHECK(!get(OC_CRASHED) && get(OC_ALT) > 100, "the crew's take-off: crashed %.0f at %.0f m", get(OC_CRASHED), get(OC_ALT));
+    double tail = 1e9;
+    for (int crew = 1; crew >= 0; --crew) {
+        oc_reset(LAT, LON, HDG);
+        if (!crew) oc_auto(OC_AUTO_OFF);
+        for (int i = 0; i < 3500 && !get(OC_CRASHED) && get(OC_ALT) < 60; ++i) {
+            if (crew) oc_step(1);
+            else step({get(OC_TAS) > 80 ? 1.0 : 0, 0, 0}, 1);
+            tail = std::fmin(tail, get(OC_ALT) + oc::dot(oc::rot(oc::g.q, {oc::TAIL_X, 0, 0}), oc::unit(oc::g.r)));
+        }
+        CHECK(!get(OC_CRASHED) && get(OC_ALT) > 59, "%s: crashed %.0f at %.0f m", crew ? "the crew's take-off" : "a hard one by hand", get(OC_CRASHED), get(OC_ALT));
+    }
+    std::printf("  a take-off pulled hard by hand puts the bells' mouths %.1f m under and flies on\n", -tail);
+    CHECK(tail < -0.5, "the take-offs never put the tail to the ground (%.1f m): nothing is shown", tail);
 }
 
 // ---- replay -------------------------------------------------------------------------------------
@@ -798,6 +855,7 @@ const Test tests[] = {
     {"below_the_burst_the_old_air", belowTheBurstTheOldAir},
     {"the_air_past_the_burst", theAirPastTheBurst},
     {"the_bells_push_on_their_arm", theBellsPushOnTheirArm},
+    {"each_stick_its_own_axis", eachStickItsOwnAxis},
     {"the_nose_to_ninety_and_back", theNoseToNinetyAndBack},
     {"turned_back_in_less_room", turnedBackInLessRoom},
     {"right_round_on_the_level", rightRoundOnTheLevel},

@@ -726,7 +726,7 @@ void stepOnce(State& s) {
     if (gl.contact && !s.onGround && vsBefore < -8) s.crashed = 1;
     if (alt < 0.4 || (!s.gear && alt < 2.0)) s.crashed = 1;
     // The tail, for a craft that stands on its thrust too near the ground. It is let 3 m under before it counts: the crew's
-    // own rotation dips the bells 0.6 m into the runway, and one flown by hand in the tests a metre.
+    // own rotation dips the bells 0.6 m into the runway, and one pulled hard by hand 1.7 (test_tv.cpp).
     if (alt < 20 && alt + dot(rot(s.q, {TAIL_X, 0, 0}), unit(s.r)) < -3) s.crashed = 1;
     s.onGround = gl.contact;
     returnAfterStep(s);
