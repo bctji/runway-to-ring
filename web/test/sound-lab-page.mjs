@@ -1,51 +1,23 @@
 // The browser's half of the sound's laboratory (sound-lab.mjs): the page's own sound part (sound.js, all of it: what
 // it listens to, the mix, the instrument, the moments), driven frame by frame as main.js drives it, over the core's
-// own flight or over made-up readouts, onto an OfflineAudioContext. The camera is main.js's. MIT.
+// own flight or over made-up readouts, onto an OfflineAudioContext. The camera is the page's (sound-camera.mjs). MIT.
 
 import { AL_PH, AUTOLAND, AUTOLAND_OUT } from '../src/autoland-hud.js';
 import { BOOM_OUT } from '../src/boom-hud.js';
-import { AUTO, Core, DT, HUB_PORT_M, PH, RING, SAS, START } from '../src/core.js';
+import { AUTO, Core, DT, PH, RING, SAS, START } from '../src/core.js';
 import { DECK_OUT, DECK_PH } from '../src/deck-hud.js';
 import { DOCK_OUT } from '../src/dock-hud.js';
-import { RE, add, bodyAxes, cross, dot, length, scale, sub, three, unit } from '../src/frames.js';
+import { RE, add, bodyAxes, unit } from '../src/frames.js';
 import { SETTINGS } from '../src/quality.js';
 import { RING_AIR_OUT, WORLD, airAt } from '../src/ring-air.js';
 import { sound } from '../src/sound.js';
 import { TV_OUT } from '../src/tv-hud.js';
-import { keepAbove } from '../src/view-math.js';
 import { PLACE, WHERE, WalkCore } from '../src/walk-core.js';
 import { FS, loudnessCurve, measure } from './loudness.mjs';
+import { cameraPose, viewMatrix } from './sound-camera.mjs';
 import { MOMENTS } from './sound-moments.mjs';
 
 const VIEWS = ['chase', 'cockpit', 'from the Ring'];
-
-// main.js's camera: where the eye is (site frame), what it looks at, which way is up.
-function cameraPose(L, s, axes, P, up) {
-  const { look } = L.ctx.input, view = VIEWS[L.ctx.state.view];
-  if (L.eye) return L.eye(s, axes, P, up);   // a camera of the moment's own: someone standing on the deck
-  if (view === 'cockpit') {
-    const bodyUp = scale(axes.down, -1), eye = add(add(P, scale(axes.fwd, 11.6)), scale(bodyUp, 1.85));
-    return { eye, target: add(eye, add(axes.fwd, scale(bodyUp, -0.12))), up: bodyUp };
-  }
-  if (view === 'from the Ring') {
-    const eye = sub([s.ringE, s.ringN, s.ringU], scale([s.ringAxE, s.ringAxN, s.ringAxU], HUB_PORT_M + 120));
-    return { eye, target: P, up: unit(add(eye, [0, 0, RE])) };
-  }
-  let h = sub(axes.fwd, scale(up, dot(axes.fwd, up)));
-  if (length(h) < 0.2 && L.heading) h = L.heading;
-  h = unit(h);
-  L.heading = h;
-  const side = cross(h, up), dir = add(scale(h, Math.cos(look.az)), scale(side, Math.sin(look.az)));
-  const back = add(scale(dir, -Math.cos(look.el)), scale(up, Math.sin(look.el)));
-  return { eye: keepAbove(add(P, scale(back, look.dist)), up), target: add(P, scale(up, 2.5)), up };
-}
-
-// three.js's matrixWorldInverse for a camera at the origin looking from eye to target, in its column order: only its
-// turn, which is all the sound reads.
-function viewMatrix({ eye, target, up }) {
-  const z = unit(three(sub(eye, target))), x = unit(cross(three(up), z)), y = cross(z, x);
-  return [x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, 0, 0, 0, 1];
-}
 
 let built = null;
 async function freshCore() {
