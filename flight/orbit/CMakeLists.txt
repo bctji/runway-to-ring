@@ -19,7 +19,8 @@ endif()
 # core/, its exports in core/exports/ and its tests in test/test_<part>.cpp.
 set(ORBIT_CORE_SOURCES
   core/orbit_core.cpp core/return.cpp core/dock.cpp core/deck.cpp core/deck_plan.cpp core/socp.cpp core/fd.cpp
-  core/walk.cpp core/sky.cpp core/wind.cpp core/ring_air.cpp core/autoland.cpp core/tv.cpp core/boom.cpp core/scene.cpp)
+  core/walk.cpp core/sky.cpp core/wind.cpp core/ring_air.cpp core/autoland.cpp core/tv.cpp core/boom.cpp core/scene.cpp
+  core/boom_ray.cpp)
 
 add_library(orbit_core STATIC ${ORBIT_CORE_SOURCES})
 target_include_directories(orbit_core PUBLIC core)
