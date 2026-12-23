@@ -4,7 +4,7 @@ Not part of the product: a working file of this branch. The integrating session 
 (this lane removes it before its last handover). **On resuming, or after a compaction: read this file first,
 then `git log --oneline -15`, `git status`, `git fetch origin`, and the message box (ReadNotifications).**
 
-Last brought up to date: 2026-12-23 21:25 UTC.
+Last brought up to date: 2026-12-23 22:05 UTC, at 304922b.
 
 ## The task, in short
 
@@ -38,42 +38,45 @@ file at a time; a README section; INVARIANTS rows with the known gaps; an attack
 
 ## Where it stands
 
-- [x] Setup, both builds, baseline green (203 of 203).
-- [ ] The "contracts: ..." commit on origin/orbit-sketch: not there at 21:23. Rebase onto it before touching shared
-      files; adapt the stand-in names (`s.world`, `openWorld()`, `OC_YOKE_INNER_M/OUTER_M/WIDTH_M`, `OC_DOCK_HIT_YOKE`).
-- [x] Drafted in the working tree: `touchOpenBand` (dock.cpp), `overFloor`, `topUnder`, the take-off from any spot
-      (`spotFrom`, `siteOf`, `spokeBehind`; deck.cpp, deck_state.h: `spot`, `spotTh`, `spotC`).
-- [x] Drafted in `dev/`: `ring_air.cpp`, the force in `deriv` (`airPush` factored out), the air data in `localOf`, the
-      suck-down, the feed-forward (`ringPush` in `vectored` and `learnDrive`), the pilot's air law over the Ring's floor
-      (`overRingFloor`).
-- [ ] Fit to the contract, tests, push the shape, message the integrating session.
+- [x] D1, the open world's shape: pushed at bb412a9, merged into orbit-sketch by the integrating session.
+- [x] A2 and A4, the air's force, the air data, the suck-down, the feed-forward, the hand-flying law: 225f66a.
+- [x] orbit-sketch merged back (304922b): the crews' hands live in `core/deck_internal.h`; the feed-forward is `lessAir`.
+- [ ] The whole gate on the merged tree: native (running 22:03), WebAssembly, the page's tests one file at a time.
+- [ ] README section, INVARIANTS rows (O19 onward; the gaps, G21 onward), UNREAL/spec notes where the core differs.
+- [ ] An attack by a fresh subagent; fix what it finds; report the first handover.
+- [ ] Stretch: the jet's strike on the floor (readouts); a wind and gusts in the Ring's frame; fast flight checked.
 
 ## Decisions taken
 
 - In the layer the Ring's air stands in place of the Earth's (4e-13 of it at 500 km), so RA5 is exact. Above 50 m the
   air data is the Earth's, as before: TAS steps from about 7,100 m/s to the Ring's at the skin.
-- Pressure is p0 times sigma, so that p(0) is 101,325 exactly (rho Rs T is 1.5e-8 of itself off).
-- `vectored()` takes the Ring's push off the force it is asked for, so every deck law gets the feed-forward: **the
-  autoland must not take it off again.** `learnDrive`'s model has it too, or the crew learns the air as its drive's error.
-- The damping moment is against the air's own turn (`w` less the Ring's), in `deriv` and `rateLoop` alike.
-- L.up, pitch, roll and heading stay the Earth's in the readouts; the hand-flying air law alone uses the floor's horizon.
-- The deck crew keeps its refusals at the sector's ends in the open world (nothing hovers low through the town).
-- Take-off from off a pad: straight up where the craft is; under a yoke, moved to its antispinward side; with a spoke
+- The push fades to nothing in the Ring's air; over the Earth the model's old threshold of 0.5 m/s stays (bit for bit).
+- The suck-down is the specification's less its value at 30 m, so that it begins from nothing (0.4 % of itself less).
+- `lessAir` (deck_internal.h) takes the push off once for every deck law, led by the throttle's lag; `ringPush` is the
+  crew's reckoning, `ringSuck` the jets'; both in `ring_air.cpp`. The autoland uses `lessAir` or it is wrong.
+- The damping moment is against the air's own turn, in `deriv` and `rateLoop` alike.
+- L.up, pitch, roll and heading stay the Earth's in the readouts; the hand-flying air law alone uses the floor's horizon
+  (`ringFloor`), which turns, and the pull there.
+- The deck crew keeps its refusals at the sector's ends in the open world.
+- Take-off from off a pad: straight up where the craft is; under a yoke, from beside it on the nearer side; with a spoke
   within 1,500 m antispinward the plan keeps out of the spokes' plane from the start.
+- The context setting the integrating session asked for was made by the owner in this session itself; nothing to do.
 
-## Measured (native, drafts)
+## Measured (native)
 
 | what | number |
 |---|---|
-| the crew's landing from the hold point, roofed / open, no air | 118.8 s, 711.3 kg, sink 0.296 m/s, the same to the digit |
-| the same with the air and no feed-forward | sink 0.456 m/s without suck-down, 0.685 (firm) with it, 0.903 doubled |
-| with the feed-forward | 118.5 s, 703.2 kg, sink 0.299 m/s, 0.99 m off; 0.301 doubled |
-| take-offs from every 2 deg of the floor at 5 places across (150) | none crashed; mean 862 kg, most 1,531 (under a yoke) |
-| hand landings at 10 angles, under yokes and by the walls | all down at 0.308 m/s |
-| wing-borne, 100 m/s antispinward, 4 deg nose up, 5 % thrust | climbs to the skin and rides it at 39 m, level, 0.26 g |
+| roofed | orbit_run 7b2cae00; orbit_fingerprint md5 4add6647b94a52c502dc90c39898ac97, as at febed09 |
+| the contact against a separate model | 2,000,000 points, none different |
+| take-offs from every 2 deg of the floor at 5 places across (150, 4 t of propellant) | none touched anything; 844 kg on the mean, about 1,500 from under a yoke |
+| the crew's landing, the same 200 draws | roofed 198 (one firm, one crash: draw 40062), open 197 (two firm, the same crash); sink 0.312 / 0.318 m/s on the mean |
+| without the feed-forward / without its lead | 5 of 40 / 38 of 40 |
+| the turning frame's energy over a 12 s glide | falls by the drag's work to 2 parts in 10^7 |
+| the hold at 80 m/s, 3.9 kPa | 20 m kept to 13 mm; braking, off by 2.7 m at most (21 without the feed-forward) |
+| on the wings, 100 m/s against the spin | 0.33 g, rides the skin at 34 to 38 m |
+| mutations | mut_shape.py 17 of 17, mut_air.py 24 of 24 caught |
 
-## Next
+## Tools here
 
-1. Contracts: fetch, rebase, adapt, build, `ctest`, fingerprint against the baseline, commit, push, message.
-2. The air for real, with tests RA1 to RA6, RA14, RA16 in the contract's test file.
-3. The stretch list.
+`quick.sh "test_x name" ...` builds the working tree in a side copy and runs tests side by side; `exp.sh name args` builds
+an experiment of `exp/` (kept in the scratchpad's exp/) against it; `mutate.py file` runs a mutation file over four copies.
