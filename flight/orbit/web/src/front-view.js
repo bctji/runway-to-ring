@@ -30,6 +30,8 @@ export const front = {
       this.touch ? 'The flight waits. A tap puts this away.' : 'The flight waits. Press any of these and it happens; H or Esc goes back.');
     this.help.addEventListener('click', () => this.help.classList.remove('shown'));
     window.addEventListener('keydown', (e) => this.key(ctx, e), true);
+    this.ctx = ctx;
+    this.pressed(ctx.renderer.domElement);
     if (document.body.classList.contains('first')) this.open(ctx, document.getElementById('first'));
     queueMicrotask(() => this.show(ctx));   // the parts after this one add their buttons as they start
   },
@@ -46,11 +48,25 @@ export const front = {
       if (way) { e.stopPropagation(); ctx.input.commands.push(way.dataset.first); }
     });
     if (title.dataset.asked) ctx.input.commands.push(title.dataset.asked);   // chosen while the page loaded
-    // beside it, a drag looks about as ever; a click or a tap that is no drag puts it away
-    const view = ctx.renderer.domElement;
+  },
+
+  // On the view, beside everything, a drag looks about as ever. A click or a tap that is no drag puts the title away, and
+  // brings the panels back.
+  pressed(view) {
     let from = null;
     view.addEventListener('pointerdown', (e) => { from = [e.clientX, e.clientY]; });
-    view.addEventListener('pointerup', (e) => { if (this.first && from && Math.hypot(e.clientX - from[0], e.clientY - from[1]) < 6) this.leave(); from = null; });
+    view.addEventListener('pointerup', (e) => {
+      if (from && Math.hypot(e.clientX - from[0], e.clientY - from[1]) < 6) { this.leave(); this.clear(false); }
+      from = null;
+    });
+  },
+
+  // The view alone: every panel, mark and display put away, and what the page says and the tour tells left. The same key, or a
+  // click on the view, brings them back, and so does anything that has a page of its own to show.
+  clear(on) {
+    if (on === document.body.classList.contains('clear')) return;
+    document.body.classList.toggle('clear', on);
+    if (on) this.ctx.say(`The view alone: ${this.touch ? 'a tap on it' : '], or a click on it,'} brings the panels back`);
   },
 
   leave() {
@@ -69,7 +85,8 @@ export const front = {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'Escape') {
       if (this.help.classList.contains('shown')) this.help.classList.remove('shown');
-      else this.leave();
+      else if (this.first) this.leave();
+      else this.clear(false);
       return;
     }
     if (!this.first) return;
@@ -106,6 +123,8 @@ export const front = {
       this.leave();
     }
     if (c !== 'help') this.help.classList.remove('shown');   // what was read is being done
+    if (c === 'clear') { this.clear(!document.body.classList.contains('clear')); return true; }
+    if (['help', 'scenes', 'challenges', 'pads', 'map', 'reset'].includes(c)) this.clear(false);
     return false;
   },
 

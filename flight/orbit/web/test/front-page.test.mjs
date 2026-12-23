@@ -91,6 +91,23 @@ test('the title first, then the controls and what to do with them; the help hold
     await p.keyboard.press('Escape');
     await p.waitForFunction((was) => window.orbitSketch.core.s.t > was && window.orbitSketch.state.warp === 1, t, WAIT);
 
+    // the view alone, and back by the same key, by Esc, and by a click on it; a drag looks about and leaves it alone
+    const panels = () => p.$$eval('#readouts, #buttons .group, #top', (all) => all.filter((e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden').length);
+    assert.ok(await panels() > 5);
+    for (const back of [() => p.keyboard.press(']'), () => p.keyboard.press('Escape'), () => p.mouse.click(500, 330)]) {
+      await p.keyboard.press(']');
+      await p.waitForFunction(() => document.body.classList.contains('clear'), null, WAIT);
+      assert.equal(await panels(), 0);
+      await p.mouse.move(400, 300);
+      await p.mouse.down();
+      await p.mouse.move(460, 300);
+      await p.mouse.up();
+      assert.equal(await panels(), 0, 'a drag looks about');
+      await back();
+      await p.waitForFunction(() => !document.body.classList.contains('clear'), null, WAIT);
+      assert.ok(await panels() > 5);
+    }
+
     // the crew again, and a hand on the stick's keys: nothing comes of it, and the page says why
     await p.keyboard.press(' ');
     await p.waitForFunction(() => Math.round(window.orbitSketch.core.s.auto) === 1, null, WAIT);
