@@ -8,6 +8,7 @@
 // TEST: a_mesh_stands_where_its_shape_does
 // TEST: the_floor_goes_spinward
 // TEST: the_line_of_sight
+// TEST: a_light_shines_along_its_own_x
 
 #include "Bridge/Frames.h"
 #include "check.h"
@@ -206,6 +207,16 @@ void theLineOfSight() {
     CHECK(std::fabs(heightOf({0, 0, 1234}) - 1234) < 1e-6 && std::fabs(heightOf(groundUnder({3e6, 1e6, 4e6}))) < 1e-6, "the ground is not on the sphere");
 }
 
+void aLightShinesAlongItsOwnX() {
+    std::mt19937 r(5);
+    std::normal_distribution<double> g;
+    for (int i = 0; i < 1000; ++i) {
+        const Vec3 to = i == 0 ? Vec3{0, 0, 1} : i == 1 ? Vec3{0, 0, -1} : i == 2 ? Vec3{0, 1, 0} : unit(Vec3{g(r), g(r), g(r)});
+        const Quat q = along(to * 3);
+        CHECK(length(rotate(q, {1, 0, 0}) - to) < 1e-14 && std::fabs(dot(q, q) - 1) < 1e-14, "toward (%.3f, %.3f, %.3f) it goes elsewhere", to.x, to.y, to.z);
+    }
+}
+
 }   // namespace
 
 int main(int argc, char** argv) {
@@ -217,6 +228,7 @@ int main(int argc, char** argv) {
         {"a_mesh_stands_where_its_shape_does", aMeshStandsWhereItsShapeDoes},
         {"the_floor_goes_spinward", theFloorGoesSpinward},
         {"the_line_of_sight", theLineOfSight},
+        {"a_light_shines_along_its_own_x", aLightShinesAlongItsOwnX},
     };
     return check::main(TESTS, argc, argv);
 }

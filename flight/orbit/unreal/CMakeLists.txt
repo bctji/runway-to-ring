@@ -23,7 +23,7 @@ else()
 endif()
 
 # One test program for each part, its tests named in lines that read "// TEST: <name>", as the core's are.
-foreach(part frames clock tape link desk effects shapes)
+foreach(part frames clock tape link desk effects shapes proof)
   set(src ${CMAKE_CURRENT_SOURCE_DIR}/test/test_${part}.cpp)
   if(NOT EXISTS ${src})
     continue()
@@ -36,4 +36,45 @@ foreach(part frames clock tape link desk effects shapes)
     string(REGEX REPLACE "^// TEST: " "" t "${line}")
     add_test(NAME unreal.${part}.${t} COMMAND rtr_test_${part} ${t})
   endforeach()
+endforeach()
+
+# The core's files are brought into the plugin's module one by one (Private/Core); a new part of the core wants a new one.
+add_test(NAME unreal.wrappers COMMAND ${CMAKE_COMMAND} -DCHECK=ON -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/wrap-core.cmake)
+
+# The whole module as Unreal's build tool would compile it, engine side and all, against this project's own stand-ins for
+# the engine's headers (mock/README.md): it finds what a compiler finds, and test/test_engine.cpp plays the result. It is
+# no proof that the engine will take it. Node reads the classes' marks, as Unreal's own tool does.
+find_program(RTR_NODE node)
+if(MSVC OR NOT RTR_NODE)
+  message(STATUS "Unreal plugin: its engine side is not checked here (that wants node, and g++ or clang++)")
+  return()
+endif()
+set(GEN ${CMAKE_CURRENT_BINARY_DIR}/generated)
+file(GLOB_RECURSE RTR_SOURCES CONFIGURE_DEPENDS ${RTR}/Private/*.cpp)
+file(GLOB_RECURSE RTR_HEADERS CONFIGURE_DEPENDS ${RTR}/*.h)
+file(GLOB_RECURSE RTR_MOCKS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/mock/*.h)
+execute_process(COMMAND ${RTR_NODE} ${CMAKE_CURRENT_SOURCE_DIR}/mock/uht.mjs ${RTR} ${GEN} OUTPUT_QUIET ERROR_VARIABLE RTR_WRONG RESULT_VARIABLE RTR_BAD)
+if(RTR_BAD)   # the headers are there to be written again when they are right; what is wrong with them is a test's to say
+  message(STATUS "Unreal plugin: ${RTR_WRONG}")
+endif()
+add_custom_command(OUTPUT ${GEN}/all.gen.cpp.done
+  COMMAND ${RTR_NODE} ${CMAKE_CURRENT_SOURCE_DIR}/mock/uht.mjs ${RTR} ${GEN}
+  COMMAND ${CMAKE_COMMAND} -E touch ${GEN}/all.gen.cpp.done
+  DEPENDS ${RTR_HEADERS} ${CMAKE_CURRENT_SOURCE_DIR}/mock/uht.mjs)
+add_custom_target(rtr_headers DEPENDS ${GEN}/all.gen.cpp.done)
+
+add_executable(rtr_test_engine test/test_engine.cpp mock/Engine.cpp ${GEN}/all.gen.cpp ${RTR_SOURCES} ${RTR_MOCKS})
+set_source_files_properties(${GEN}/all.gen.cpp PROPERTIES GENERATED TRUE)
+add_dependencies(rtr_test_engine rtr_headers)
+target_include_directories(rtr_test_engine PRIVATE mock mock/Engine ${GEN} ${RTR}/Public ${RTR}/Private ${CMAKE_CURRENT_SOURCE_DIR}/../core)
+target_compile_definitions(rtr_test_engine PRIVATE RUNWAYTORING_API= RTR_ENGINE_TESTS=1 RTR_PLUGIN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/RunwayToRing")
+target_compile_features(rtr_test_engine PRIVATE cxx_std_20)
+# shadowing is an error to the engine's build, so it is one here
+target_compile_options(rtr_test_engine PRIVATE -Wall -Wextra -Wshadow -Werror=shadow -Wno-unused-parameter -fno-exceptions -fno-rtti)
+target_link_libraries(rtr_test_engine PRIVATE Threads::Threads)
+file(STRINGS test/test_engine.cpp lines REGEX "^// TEST: [a-z0-9_]+$")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/test/test_engine.cpp)
+foreach(line ${lines})
+  string(REGEX REPLACE "^// TEST: " "" t "${line}")
+  add_test(NAME unreal.engine.${t} COMMAND rtr_test_engine ${t})
 endforeach()

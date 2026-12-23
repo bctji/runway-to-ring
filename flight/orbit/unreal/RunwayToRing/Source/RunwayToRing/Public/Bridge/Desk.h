@@ -54,14 +54,16 @@ struct Picture {
     Pose craft, ring, mast, ground, moon, stars, camera;   // ground: on the sphere under the eye, Z up. stars: the J2000.0 axes, y mirrored as the world's is
     Vec3 earthCentre;            // cm
     Vec3 field;                  // the start point, cm
-    double wingTilt = 0;         // degrees: the solar arrays about their spars
+    Pose arrays[OC_ARRAYS];      // the solar arrays, on the mast and in its axes: about their spars, to face the Sun
     Vec3 sun{0, 0, 1};           // unit, toward it
+    Quat sunlight;               // the turn of a light that shines along its own X, from the Sun
     bool sunlit = true;          // the craft out of the Earth's shadow
     double height = 0;           // the eye's over the sphere, m
 
     View view = View::Chase;
     bool walking = false, craftShown = true;
     bool gearDown = true;
+    bool open = false;           // the Ring has no roof (orbit_ring_air.h): another shape
     double lift[OC_RING_SPOKES] = {};   // m from the axis
 
     Mark way, station, nose, director, port, pad;   // where the craft goes, the Ring, the nose, the director's nose, the hub's port, the deck's pad

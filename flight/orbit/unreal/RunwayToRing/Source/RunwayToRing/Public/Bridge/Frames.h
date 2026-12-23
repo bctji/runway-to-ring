@@ -28,6 +28,7 @@ namespace rtr {
 constexpr double CM = 100.0;           // Unreal's units in a metre
 constexpr double EARTH_M = 6371000.0;  // the core's sphere (internal.h, RE)
 constexpr Vec3 EARTH_CENTRE{0, 0, -EARTH_M};   // in the site frame
+constexpr double MOON_M = 1737400.0;   // the Moon's mean radius (web/src/sky-model.js)
 
 // A place and a turn in Unreal's world: centimetres, and a quaternion whose x, y, z, w are FQuat's X, Y, Z, W.
 struct Pose {
@@ -53,6 +54,12 @@ inline Quat craftToSite(Quat q) { return {q.x, q.w, -q.z, -q.y}; }   // the shuf
 
 // The turn of an actor whose local X, Y and Z axes point along these directions of the world.
 inline Quat actorTurn(Vec3 x, Vec3 y, Vec3 z) { return fromAxes(x, y, z); }
+// The turn of one whose local X points along `ahead`, whichever way round it lies: a light, a plume.
+inline Quat along(Vec3 ahead) {
+    const Vec3 x = unit(ahead, {1, 0, 0}), aside = std::fabs(x.z) < 0.9 ? Vec3{0, 0, 1} : Vec3{0, 1, 0};
+    const Vec3 y = unit(cross(aside, x));
+    return actorTurn(x, y, cross(x, y));
+}
 
 // A point of a shape given right-handed, y up, metres (the page's craft and Ring; a glTF file) in the actor's own axes.
 inline Vec3 toMesh(Vec3 m) { return {m.x * CM, m.z * CM, m.y * CM}; }

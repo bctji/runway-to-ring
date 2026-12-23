@@ -16,6 +16,8 @@
 #if defined(__clang__)
 #pragma STDC FP_CONTRACT OFF
 #pragma clang diagnostic ignored "-Wshadow"
+#elif defined(__GNUC__)
+#pragma GCC diagnostic ignored "-Wshadow"
 #elif defined(_MSC_VER)
 #pragma fp_contract(off)
 #pragma warning(disable : 4456 4457 4458 4459)   // hides a local, a parameter, a member, a global

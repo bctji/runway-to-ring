@@ -41,6 +41,20 @@ public class RunwayToRing : ModuleRules
 			"Projects",                   // IPluginManager: where the plugin's Shapes folder is
 			"SlateCore",                  // the HUD's font
 		});
+
+		// The engine's tests of the plugin (Private/Tests). 0 leaves them out.
+		PrivateDefinitions.Add("RTR_ENGINE_TESTS=1");
+
+		// The page's own craft and Ring, where tools/export-shapes.mjs has made them: read as files, so a packaged game has
+		// to be given them as files.
+		string Shapes = Path.Combine(PluginDirectory, "Shapes");
+		if (Directory.Exists(Shapes))
+		{
+			foreach (string Shape in Directory.GetFiles(Shapes, "*.glb"))
+			{
+				RuntimeDependencies.Add(Shape);
+			}
+		}
 	}
 
 	// The core is not copied into the repository's plugin: it stands beside it, in flight/orbit/core, one copy. In order:

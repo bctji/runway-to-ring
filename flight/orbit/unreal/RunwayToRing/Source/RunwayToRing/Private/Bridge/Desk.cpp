@@ -337,7 +337,7 @@ void Desk::flightTakes(Press p) {
     case Press::Orbit:
         if (ridingDeck(s)) say("Riding with the Ring's deck: the crew to orbit would let go of it. Lift off and clear the Ring first");
         else if (skip_ == Skip::Orbit) { endSkip(); say("Stopped skipping"); }
-        else if (s.out[OC_PHASE] < OC_PH_ORBIT || who != OC_AUTO_CREW) {
+        else if (whole(s.out[OC_PHASE]) < OC_PH_ORBIT || who != OC_AUTO_CREW) {
             if (who != OC_AUTO_CREW) ask(command(Call::Auto, OC_AUTO_CREW), Asked::Crew, 1);
             skip_ = Skip::Orbit;
             say("Skipping ahead to orbit" T_MORE);
@@ -690,6 +690,7 @@ void Desk::draw(double seconds, double f) {
     p.craftShown = p.walking || view_ != View::Cockpit;
     p.gearDown = s.out[OC_GEAR] > 0.5;
     p.ring = ringPose(m.ring, p.zero);
+    p.open = s.ringAir[OC_RA_OPEN] > 0.5;
 
     // The mast stands still among the stars, but for turning about the axis to keep the arrays' plane on the Sun; and
     // the arrays tilt about their spars the rest of the way (web/src/ring.js, update).
@@ -697,7 +698,8 @@ void Desk::draw(double seconds, double f) {
     const double flat = std::hypot(sun.x, sun.z), az = std::atan2(sun.x, sun.z);
     const Vec3 mx{std::cos(az), 0, -std::sin(az)}, mz{std::sin(az), 0, std::cos(az)};
     p.mast = {p.ring.at, actorTurn(dirToWorld(m.ring.dirOut(mx)), dirToWorld(m.ring.dirOut(mz)), dirToWorld(m.ring.y))};
-    p.wingTilt = std::atan2(sun.y, flat) / RAD;
+    const double tilt = std::atan2(sun.y, flat);
+    for (int k = 0; k < OC_ARRAYS; ++k) p.arrays[k] = {Vec3{0, 0, OC_ARRAY_FIRST_M + k * OC_ARRAY_STEP_M} * CM, Quat{std::cos(tilt / 2), std::sin(tilt / 2), 0, 0}};
 
     // the ground under the eye, its X the way the site's east goes there
     const Vec3 up = verticalAt(c.eye), across = std::fabs(up.x) < 0.95 ? Vec3{1, 0, 0} : Vec3{0, 1, 0};
@@ -707,6 +709,7 @@ void Desk::draw(double seconds, double f) {
     p.field = toWorld(Vec3{}, p.zero);
 
     p.sun = dirToWorld(m.sun);
+    p.sunlight = along(-p.sun);
     p.sunlit = inSight(m.craft + m.sun * 2e7, m.craft, 0);
     const Vec3 mpz = m.moonPole, mpx = unit(m.moonFace - mpz * dot(m.moonFace, mpz));
     p.moon = {toWorld(m.moon, p.zero), actorTurn(dirToWorld(mpx), dirToWorld(-cross(mpz, mpx)), dirToWorld(mpz))};
