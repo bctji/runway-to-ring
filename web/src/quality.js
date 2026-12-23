@@ -19,7 +19,8 @@ export const CHOICES = ['auto', ...TIERS];
 //   hdr                  draw into a half-float target and tone-map once at the end; bloom needs it
 //   bloom                strength of the glow round the Sun, the lights and the plume (0: none)
 //   bloomDivide          the glow is blurred at 1/bloomDivide of the picture's size (smaller costs more)
-//   shadowMap            side of the Sun's shadow map round the craft, texels (0: none)
+//   shadowMap            side of the Sun's shadow map round the craft, texels (0: none; under 2048 only the craft takes
+//                        shadow from it)
 //   envMap               side of the reflected sky's cube faces, texels (0: no reflections)
 //   envEvery             frames between redrawing it (smaller costs more)
 //   anisotropy           texture filtering at glancing angles
@@ -49,6 +50,7 @@ export const CHOICES = ['auto', ...TIERS];
 //   ring.lights          lights round each ring of them on the end walls
 //   ring.lightRings      rings of lights on each end wall
 //   ring.city            the town under the roof: 1 painted, 2 with its buildings standing
+//   edges                the finished picture's edges gone over once more (pipeline.js, SMOOTH): 0 no, 1 yes
 //   craft.detail         how finely the craft is made and painted: 0 plain, 1 its panels, tiles and relief and the
 //                        cockpit's fittings, 2 the smallest things too (craft-parts.js, DETAIL; craft-skin.js)
 //   craft.plumeSteps     samples through each plume
@@ -56,25 +58,25 @@ export const SETTINGS = {
   low: {
     name: 'low', label: 'LOW', device: 'phones, integrated graphics',
     pixelRatio: 1.5, pixels: 1.3e6,
-    msaa: 0, hdr: false, bloom: 0, bloomDivide: 4,
+    msaa: 0, edges: 0, hdr: false, bloom: 0, bloomDivide: 4,
     shadowMap: 0, envMap: 0, envEvery: 0, anisotropy: 2, stars: 2500,
-    earth: { mask: 2048, cities: 2048, map: 1024, weather: 512, grain: 32, country: 768, skyWidth: 48, skyRows: 80, viewSteps: 16, bands: 3, cloudShadows: 0, glitter: false, cumulusSteps: 0, cumulusShare: 0.33, lights: 0.3, resolution: 0.5 },
+    earth: { mask: 2048, cities: 2048, map: 1024, weather: 512, grain: 32, country: 768, skyWidth: 48, skyRows: 80, viewSteps: 16, bands: 3, cloudShadows: 0, glitter: false, cumulusSteps: 0, cumulusShare: 0.33, lights: 0.2, resolution: 0.5 },
     ring: { around: 192, texture: 512, normalMaps: false, struts: false, bay: 280, rimBay: 240, ribs: 120, lights: 180, lightRings: 2, city: 1 },
     craft: { detail: 0, plumeSteps: 5 },
   },
   medium: {
     name: 'medium', label: 'MEDIUM', device: 'a recent laptop, an older card',
     pixelRatio: 2, pixels: 2.4e6,
-    msaa: 4, hdr: true, bloom: 0.4, bloomDivide: 2,
-    shadowMap: 0, envMap: 64, envEvery: 45, anisotropy: 8, stars: 5000,
-    earth: { mask: 4096, cities: 4096, map: 2048, weather: 1024, grain: 64, country: 1024, skyWidth: 64, skyRows: 128, viewSteps: 24, bands: 5, cloudShadows: 1, glitter: true, cumulusSteps: 40, cumulusShare: 0.5, lights: 0.7, resolution: 1 },
+    msaa: 4, edges: 1, hdr: true, bloom: 0.4, bloomDivide: 2,
+    shadowMap: 1024, envMap: 64, envEvery: 45, anisotropy: 8, stars: 5000,
+    earth: { mask: 4096, cities: 4096, map: 2048, weather: 1024, grain: 64, country: 1024, skyWidth: 64, skyRows: 128, viewSteps: 24, bands: 5, cloudShadows: 1, glitter: true, cumulusSteps: 40, cumulusShare: 0.5, lights: 0.6, resolution: 1 },
     ring: { around: 384, texture: 1024, normalMaps: true, struts: true, bay: 140, rimBay: 120, ribs: 240, lights: 360, lightRings: 4, city: 2 },
     craft: { detail: 1, plumeSteps: 14 },
   },
   high: {
     name: 'high', label: 'HIGH', device: 'a desktop card',
     pixelRatio: 2, pixels: 6.0e6,
-    msaa: 4, hdr: true, bloom: 0.5, bloomDivide: 1,
+    msaa: 4, edges: 1, hdr: true, bloom: 0.5, bloomDivide: 1,
     shadowMap: 2048, envMap: 128, envEvery: 15, anisotropy: 16, stars: 9000,
     earth: { mask: 8192, cities: 4096, map: 2048, weather: 1024, grain: 64, country: 1536, skyWidth: 96, skyRows: 192, viewSteps: 32, bands: 6, cloudShadows: 1, glitter: true, cumulusSteps: 64, cumulusShare: 0.5, lights: 1, resolution: 1 },
     ring: { around: 512, texture: 2048, normalMaps: true, struts: true, bay: 70, rimBay: 60, ribs: 240, lights: 720, lightRings: 5, city: 2 },

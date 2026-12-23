@@ -6,7 +6,8 @@
 // the rules. MIT.
 
 import { AUTO } from './core.js';
-import { AXES, DEFAULTS, Finder, HATS, HOLDS, KINDS, PRESSES, copy, fromText, guessWords, hatOf, labelOf, nameOf, place, save, shape, toText } from './pads.js';
+import { AXES, DEFAULTS, Finder, HATS, HOLDS, KINDS, PRESSES, copy, fromText, guessWords, hatOf, labelOf, motorsOf, nameOf, place, save, shape, toText } from './pads.js';
+import { Rumble } from './rumble.js';
 import { drawHands } from './scenes-art.js';
 
 const CSS = `
@@ -87,6 +88,7 @@ export const pads = {
   open: false,
   tuned: null,     // the axis being tuned: { key, axis }
   finding: null,   // what is being bound: { does, finder, steps, at, results }
+  rumble: new Rumble(),
 
   init(ctx) {
     this.ctx = ctx;
@@ -121,6 +123,8 @@ export const pads = {
   // Each frame of the flight: what the devices have to say, said; and a stick moved while a crew flies, answered.
   update(ctx) {
     const p = ctx.input.pads;
+    const felt = this.rumble.feel(ctx.core, ctx.dt);
+    if (felt && !p.quiet) p.shake(felt);
     ctx.input.glance.way = ctx.VIEWS[ctx.state.view] === 'cockpit' ? -1 : 1;
     if (p.notes.length && !this.open) {
       const n = p.notes[p.notes.length - 1];
@@ -250,7 +254,10 @@ export const pads = {
   device(d) {
     const P = this.ctx.input.pads, p = d.profile, forget = el('button', { type: 'button', className: 'small', textContent: 'GUESS AGAIN' });
     forget.addEventListener('click', () => { P.forget(d.key); this.tuned = null; this.kept(`${d.name}: guessed at afresh`); });
-    const head = el('h3', {}, d.name, el('span', { className: `tag ${p.guessed ? 'guess' : 'mine'}`, textContent: p.guessed ? 'A GUESS' : 'YOURS' }), ...(p.guessed ? [] : [forget]));
+    const still = el('button', { type: 'button', className: 'small', textContent: p.still ? 'SHAKES: OFF' : 'SHAKES: ON', title: 'Whether it shakes in the hand: a landing, the port, the air breaking up over the wing' });
+    still.setAttribute('aria-pressed', String(!p.still));
+    still.addEventListener('click', () => { P.change(d.key, (x) => { if (x.still) delete x.still; else x.still = true; }); this.kept(); if (!d.profile.still) P.shake({ strong: 0.6, weak: 0.6, s: 0.25 }); });
+    const head = el('h3', {}, d.name, el('span', { className: `tag ${p.guessed ? 'guess' : 'mine'}`, textContent: p.guessed ? 'A GUESS' : 'YOURS' }), ...(p.guessed ? [] : [forget]), ...(motorsOf(d.pad) ? [still] : []));
     const words = el('p', { textContent: p.guessed ? `${guessWords(d).replace(/^t/, 'T')}. Wrong? Set it up by moving it, or change it here.` : `${KINDS[d.kind].replace(/^a/, 'A').replace(/^[pb]/, (c) => c.toUpperCase())}, as you bound it.` });
     const axes = el('div', { className: 'axes' }), hatted = new Set(Object.keys(p.hats).flatMap((k) => k.split(',')));
     // Those that do nothing and have not moved are only counted: some browsers give every device ten.

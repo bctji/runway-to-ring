@@ -22,14 +22,14 @@
 //   master    a limiter, a soft ceiling, the volume
 
 import { SAYINGS } from './sound-alerts.js';
-import { BEDS, Bakery, fillNoise, rng } from './sound-beds.js';
-import { HULL, MAX_DELAY, SHEAR_RATIO } from './sound-mix.js';
-import { GIVES_BACK, TOP_M } from './sound-ring.js';
-import { C_RING, ROOMS, roomIR } from './sound-rooms.js';
+import { BEDS, Bakery, PLACE_BEDS, fillNoise, rng } from './sound-beds.js';
+import { FAR, HULL, MAX_DELAY, SHEAR_RATIO } from './sound-mix.js';
+import { C_OPEN, GIVES_BACK, TOP_M, inBand } from './sound-ring.js';
+import { C_RING, ROOMS, answerOf } from './sound-rooms.js';
 
 // A voice asked for 1 comes out of the instrument at REF_LUFS, ahead of the volume, by its ordinary way to the ear: the
 // drive at full power as the chase view hears it. TRIM is each voice's gain to make that so, measured by rendering the
-// voice alone (test/sound-voices.test.mjs holds every one of them to it).
+// voice alone (test/sound-render.test.mjs holds every one of them to it).
 export const REF_LUFS = -16;
 export const TRIM = {
   // the drive, outside
@@ -46,7 +46,7 @@ export const TRIM = {
   strikeAir: 0.0791, rollAir: 0.16, brakeAir: 0.4,
   // moments, by their peaks
   strike: 56.8, joint: 2.69, thump: 0.451, screech: 3.83, motor: 0.0242, hiss: 0.228, step: 0.299, door: 1.1,
-  pad: 0.271, puff: 0.516, boom: 1.77, chime: 0.0291, ball: 0.151, clunk: 0.168, tick: 0.12, creak: 0.35, bell: 0.55, speak: 0.35,
+  pad: 0.271, puff: 0.516, boom: 1.77, chime: 0.0291, ball: 0.151, clunk: 0.168, tick: 0.12, creak: 0.35, bell: 0.072, speak: 0.35,
 };
 
 // What a steady note gives the hull's modes. A note is felt through the structure directly; the modes are
@@ -196,6 +196,8 @@ export class Engine {
     this.shots = 0;
     this.roomsBuilt = false;
     this.openBuilt = false;
+    this.hallAsked = false;
+    this.asked = new Set();   // the rooms whose answers are asked for
 
     // a second of noise that each moment plays a piece of, through nodes made for it and let go after
     this.noiseBuf = ac.createBuffer(1, Math.floor(2.3 * ac.sampleRate), ac.sampleRate);
@@ -209,10 +211,12 @@ export class Engine {
     this.hullIn = gainOf(ac, 1); this.hullOut = gainOf(ac, 1); this.jet = gainOf(ac, 1); this.skin = gainOf(ac, 1); this.cabin = gainOf(ac, 1);
     this.hullIn.channelCount = 1; this.hullIn.channelCountMode = 'explicit';   // one structure: its modes are rung by what both sides shake
     const hullIn = this.rest(this.hullIn), hullOut = this.rest(this.hullOut), jet = this.rest(this.jet), skin = this.rest(this.skin), cabin = this.rest(this.cabin);
-    const aboard = gainOf(ac, 1), ext = gainOf(ac, 1), life = gainOf(ac, 1), mixBus = gainOf(ac, 1);
+    // (around: what stands about a camera or a walker, and the breeze at the ear: beside ext, the craft's way to that ear, which the
+    // sound barrier's part shuts while someone on the ground is listening)
+    const aboard = gainOf(ac, 1), ext = gainOf(ac, 1), around = gainOf(ac, 1), life = gainOf(ac, 1), mixBus = gainOf(ac, 1);
     // what a knock, a thump or the tyres send out through the air to a camera: as much as there is air to carry it
     const knocks = gainOf(ac, 1);
-    this.mixBus = mixBus; this.ext = ext; this.aboard = aboard; this.life = life; this.knocks = knocks;
+    this.mixBus = mixBus; this.ext = ext; this.around = around; this.aboard = aboard; this.life = life; this.knocks = knocks;
 
     // ---- the hull: the structure's modes, and under them the push itself. Under the drive's load each mode's
     // q, and with it its gain at its own note, rises by hullQ: the hull rings, and when the drive stops it rings
@@ -271,7 +275,7 @@ export class Engine {
     wire(gWind, filter(ac, 'bandpass', 2100, 0.45), gainOf(ac, 0.3), cabin);
     this.follow('windRate', this.loop('wind').playbackRate);
     this.voice('windLow', this.loop('rumble', 'windLow', 1.4), hullIn);
-    this.voice('eyeWind', this.loop('wind', 'eyeWind'), this.rest(ext));
+    this.voice('eyeWind', this.loop('wind', 'eyeWind'), this.rest(around));
     this.follow('eyeWindRate', this.loop('wind', 'eyeWind').playbackRate);
     const gBuffet = this.voice('buffet', this.loop('buffet'), hullIn);
     wire(gBuffet, gainOf(ac, 0.5), hullOut);
@@ -409,6 +413,7 @@ export class Engine {
     this.join('out', [[outIn, low]]);
     wire(aboard, life, mixBus);
     ext.connect(life);
+    around.connect(life);
     this.follow('life', life.gain);
 
     // ---- master: a limiter for the moments, a soft ceiling, the volume. Beside it the page's own tones (the
@@ -498,10 +503,11 @@ export class Engine {
     return src;
   }
 
-  // The open Ring's: built the first time it is wanted. Its answer to the drive goes back to wherever the drive is heard
-  // from; its place, beds that the mix sets by what is near the ear, each from its side, straight to an ear outside or
+  // The open Ring's: built the first time it is wanted. Its answer to the drive (open: the roofed one has none) goes back to wherever
+  // the drive is heard from; its place, beds that the mix sets by what is near the ear, each from its side, straight to an ear outside or
   // through the cabin's wall; and the wheel's own turning, through the structure to a craft that stands on it.
-  openAir() {
+  openAir(open = true) {
+    if (open && !this.hallAsked) { this.hallAsked = true; this.openAir(false); this.answer(this.hallRoom, 'hall'); }
     if (this.openBuilt) return;
     this.openBuilt = true;
     const ac = this.ac;
@@ -517,7 +523,7 @@ export class Engine {
     const gWheel = gainOf(ac);
     gWheel.connect(this.rest(this.hullOut));
     this.follow('wheel', gWheel.gain, TRIM.wheel, [[this.loop('wheel'), gWheel]]);
-    gPlace.connect(this.rest(this.ext));
+    gPlace.connect(this.rest(this.around));
     gInside.connect(this.rest(this.wall));
     this.follow('place', gPlace.gain, 1, [[place, gPlace]]);
     this.follow('placeAboard', gInside.gain, 1, [[place, gInside]]);
@@ -530,7 +536,6 @@ export class Engine {
     this.follow('hallOut', gHallOut.gain);
     this.follow('hallAboard', gHallAboard.gain, 1 / TRIM.out);
     this.hallRoom = conv;
-    this.answer(conv, ROOMS.hall);
   }
 
   // The Ring's rooms, built the first time one is wanted. Their air: everything far off in the roofed band, the
@@ -580,26 +585,44 @@ export class Engine {
       this.follow(key, send.gain, 1, [[wet, send]]);
       this.rooms[name] = conv;
     }
+    // the wheel itself, turning, in the roofed ones (in the open band it is among the place's)
+    const gTurning = gainOf(ac);
+    gTurning.connect(near);
+    this.follow('turning', gTurning.gain, TRIM.wheel, [[this.loop('wheel'), gTurning]]);
     near.connect(out);
     wire(out, gRing, this.rest(this.mixBus));
     this.follow('ring', gRing.gain);
   }
 
-  // The room the ear is in, for a scene (1 the band, 2 the hub's lobby, 3 a car), its answer made if it is not yet:
-  // a tenth of a second's work for the band, done once.
+  // The room the ear is in, for a scene (1 the band, 2 the hub's lobby, 3 a car), its answer made if it is not yet: a tenth of a
+  // second's work or two, done once, in a page between its frames; until it is there the room is dry.
   roomFor(scene, open = false) {
     const name = ['', open ? 'open' : 'band', 'hub', 'car'][Math.round(scene)];
     if (!name) return;
     this.ring();
     if (name === 'open') this.openAir();
-    if (!this.rooms[name].buffer) this.answer(this.rooms[name], ROOMS[name]);
+    if (!this.asked.has(name)) { this.asked.add(name); this.answer(this.rooms[name], name); }
   }
 
   // A room's answer into its convolver: on a phone the first half of it, which is all but a decibel of it.
-  answer(conv, room) {
-    const ac = this.ac, seconds = room.seconds * (this.fine || room.seconds < 2 ? 1 : 0.5), ir = ac.createBuffer(2, Math.floor(seconds * ac.sampleRate), ac.sampleRate);
-    roomIR(ir.getChannelData(0), ir.getChannelData(1), ac.sampleRate, room);
-    conv.buffer = ir;
+  answer(conv, name) {
+    const ac = this.ac, key = this.answerOf(name), put = (made) => {
+      const ir = ac.createBuffer(2, made.channels[0].length, made.fs);
+      made.channels.forEach((x, c) => ir.getChannelData(c).set(x));
+      conv.buffer = ir;
+    };
+    if (this.wait) this.bakery.get(key, put); else put(this.bakery.now(key));
+  }
+  // Its name among the bakery's: made once for each length and sample rate.
+  answerOf(name) {
+    const room = ROOMS[name], fs = this.ac.sampleRate, n = Math.floor(room.seconds * (this.fine || room.seconds < 2 ? 1 : 0.5) * fs);
+    return this.bakery.add(`${name}'s answer, ${n} at ${fs}`, { fs, make: () => answerOf(new Float32Array(n), new Float32Array(n), fs, room) });
+  }
+  // What a craft near the Ring will want before long, asked for now: the open band's answer or none, and the place's beds; and what someone
+  // who has landed or docked will walk into.
+  soon(open, walk) {
+    this.openAir(open);
+    this.bakery.want([...Object.keys(PLACE_BEDS), ...(walk ? ['hub', 'car', open ? 'open' : 'band'].map((n) => this.answerOf(n)) : [])]);
   }
 
   // ---- the others' voices (sound-bus.js says what each part of a bus is for)
@@ -878,7 +901,7 @@ export class Engine {
   // The airframe taking a load: a joint sticks and slips, a run of small knocks close enough to be a groan, its pitch their pace,
   // sounding through the frames about it.
   creak(t, strength = 0.5) {
-    const ac = this.ac, k = Math.min(1, Math.max(0.1, strength)), len = 0.16 + 0.3 * this.random(), pace = 26 + 34 * this.random(), o = ac.createOscillator(), g = gainOf(ac), body = 300 + 420 * this.random();
+    const ac = this.ac, k = fin(strength, 0.5, 0.1), len = 0.16 + 0.3 * this.random(), pace = 26 + 34 * this.random(), o = ac.createOscillator(), g = gainOf(ac), body = 300 + 420 * this.random();
     o.type = 'sawtooth';
     o.frequency.setValueAtTime(pace, t);
     o.frequency.exponentialRampToValueAtTime(pace * (this.random() < 0.5 ? 1.7 : 0.62), t + len);
@@ -894,21 +917,23 @@ export class Engine {
 
   // A bell a long way off in the open Ring, d m from the ear and to one side: struck at t, heard when the sound has come. It comes
   // straight, and by the top of the air, up and down again more times the later: each way longer, each weaker, upside down
-  // every other time. That is what makes a far bell swim. Its high notes stay behind.
+  // every other time. That is what makes a far bell swim. Its high notes stay behind. How loud: by the band's own law (inBand), and what is
+  // far nearer the level of what is near than it is, as with all the place's sounds (sound-mix.js, FAR).
   bell(t, ratio = 1, d = 1000, pan = 0, strength = 1) {
-    this.openAir();
+    this.openAir(false);
     const ac = this.ac, make = (bed) => {
       let buf = this.buffers.get('bell');
       if (!buf) { buf = ac.createBuffer(1, bed.channels[0].length, bed.fs); buf.getChannelData(0).set(bed.channels[0]); this.buffers.set('bell', buf); }
       const far = filter(ac, 'lowpass', Math.min(9000, 9000 * Math.pow(300 / Math.max(300, d), 0.85)), 0.6), side = panner(ac, Math.max(-0.9, Math.min(0.9, pan)));
       wire(far, side, this.place);
-      const at = Math.max(t, ac.currentTime + 0.01);
-      for (let n = 0; n < 5; n++) {
-        const way = Math.hypot(d, 2 * n * TOP_M), s = ac.createBufferSource(), g = gainOf(ac, strength * TRIM.bell * (GIVES_BACK.sky ** n) * (BELL_M / Math.max(BELL_M, way)));
+      const at = Math.max(t, ac.currentTime + 0.01), near = Math.max(BELL_M, d), ways = [0, 1, 2, 3, 4].map((n) => Math.hypot(near, 2 * n * TOP_M)), by = ways.map((w, n) => GIVES_BACK.sky ** n * (near / w));
+      const loud = (strength * TRIM.bell * Math.pow(inBand(near, BELL_M), FAR)) / Math.sqrt(by.reduce((a, v) => a + v * v, 0));   // all its ways together
+      for (const [n, way] of ways.entries()) {
+        const s = ac.createBufferSource(), g = gainOf(ac, loud * by[n]);
         s.buffer = buf;
         s.playbackRate.value = ratio;
         wire(s, g, far);
-        s.start(at + way / C_RING);
+        s.start(at + way / C_OPEN);
       }
     };
     if (this.wait) this.bakery.get('bell', make); else make(this.bakery.now('bell'));

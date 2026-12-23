@@ -87,6 +87,18 @@ test('flown, the effects come when the flight calls for them and go when it does
     await p.evaluate(async () => { const o = window.orbitSketch; while (o.core.s.t < 101) o.core.step(50); await window.fly(4, 10); });
     s = await now(p);
     assert.ok(s.gear === 0 && s.trail > 8 && s.ribbons, `a trail at 10 km: ${JSON.stringify(s)}`);
+    // the flyby: its own lens and its own place, and the chase camera's own again after it
+    const lens = await p.evaluate(async () => {
+      const o = window.orbitSketch, v = o.ctx.VIEWS.indexOf('flyby'), out = {};
+      o.state.view = v;
+      await window.fly(1.5, 1);
+      out.fov = o.ctx.camera.fov; out.far = o.craft.group.position.length();
+      o.state.view = 0;
+      await window.frame_();
+      out.back = o.ctx.camera.fov; out.chase = o.craft.group.position.length();
+      return out;
+    });
+    assert.ok(lens.fov < 50 && lens.far > 60 && lens.back === 60 && Math.abs(lens.chase - 70) < 8, JSON.stringify(lens));
     await p.evaluate(async () => { const o = window.orbitSketch; while (o.core.s.t < 330) o.core.step(100); await window.frame_(); });
     s = await now(p);
     assert.ok(s.plumes && s.bent === 0 && !s.mist && s.trail === 0, `above the air: ${JSON.stringify(s)}`);

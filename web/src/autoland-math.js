@@ -86,7 +86,7 @@ export function velocityOver(p, d) {
 // the page's readouts, and over the pad sinks to a few metres over the deck, to watch the legs meet it. Worked out from where
 // the craft is and nothing else, so that it is the same at any frame rate; look (the drag and the wheel, input.js) turns it
 // round the craft.
-export const EYE = { back: 78, rise: 15, near: 60, high: 13, low: 5, swing: 38 * D2R, share: 0.42, most: 16 * D2R, coming: 5 * D2R, craft: 7.5 * D2R };
+export const EYE = { back: 78, rise: 15, near: 66, high: 13, low: 5, swing: 38 * D2R, share: 0.42, most: 16 * D2R, coming: 5 * D2R, craft: 7.5 * D2R };
 
 // place, velocity: the craft's, in the Ring's frame; pad: the pad's number; toGo: m of floor to it; aspect: the picture's, a
 // narrow one swinging less. off: { right, up }, the angles from the picture's middle to the middle of what is free of panels,
@@ -124,13 +124,17 @@ export function aside(mid, up, off) {
   return unit(sub(sub(mid, scale(right, Math.tan(off.right))), scale(top, Math.tan(off.up))));
 }
 
-// From the deck, beside the pad, a little past it: a person's height up, watching the craft come down the wheel toward them
-// through its gates, near by the lens while it is far. look.az walks the eye round the pad.
-export const STAND = { across: 34, past: 36, up: 2.4, fills: 5.5, wide: 58, long: 5 };
+// From the deck, beside the way in and past the pad: a person's height up, watching the craft come down the wheel toward them
+// through its gates, near by the lens while it is far, and then over the pad, which comes into the picture before it. look.az
+// walks the eye round the pad.
+export const STAND = { across: 28, past: 66, up: 2.4, fills: 5.5, wide: 58, long: 5, pad: 39, both: 0.52 };
 export function standEye({ place, pad, side = -1, off = { right: 0, up: 0 } }, look = { az: 0, el: 0.2, dist: 70 }) {
   const p = pad < 0 ? 1 : pad, a = Math.atan2(STAND.across * side, -STAND.past) + look.az, far = Math.hypot(STAND.across, STAND.past) * clamp(look.dist / 70, 0.7, 6);
   const eye = overPad(p, far * Math.cos(a), STAND.up + Math.max(0, look.el - 0.2) * far, far * Math.sin(a)), up = waysAt(overPad(p, 0, 0)).up;
-  const v = waysAt(place), to = sub(add(place, scale(v.up, 1)), eye), away = length(to), fov = clamp((2 * Math.atan((9 * STAND.fills) / away)) / D2R, STAND.long, STAND.wide);
+  const v = waysAt(place), craft = sub(add(place, scale(v.up, 1)), eye), away = length(craft), middle = sub(overPad(p, 0, 1), eye);
+  // the lens for the craft alone, and as it comes near, one that has the pad's middle in the picture too, looked at between them
+  const pull = smooth(720, 330, away), alone = (2 * Math.atan((9 * STAND.fills) / away)) / D2R, fov = clamp(Math.max(alone, mix(alone, STAND.pad, pull)), STAND.long, STAND.wide);
+  const to = add(scale(unit(craft), 1 - pull * (1 - STAND.both)), scale(unit(middle), pull * (1 - STAND.both)));
   // off: as tangents of the picture's own height, since the lens changes; the craft is in the middle of what is free by any
   const half = Math.tan((fov * D2R) / 2);
   return { eye, target: add(eye, scale(aside(unit(to), up, { right: Math.atan(off.right * half), up: Math.atan(off.up * half) }), 100)), up, fov };
@@ -144,6 +148,23 @@ export function cockpitLook(fwd, up, toPad, toGo) {
   const under = Math.atan2(-dot(toPad, up), dot(toPad, fwd));                               // the pad, under the nose
   const want = clamp(under - 6 * D2R, rest, NECK.most), a = mix(rest, want, 1 - smooth(150, 900, Math.abs(toGo)));
   return add(scale(fwd, Math.cos(a)), scale(up, -Math.sin(a)));
+}
+
+// Whether one of the open Ring's yokes, the bridges across the band at its spokes' ends, stands between two points of the
+// Ring's frame: each a beam from wall to wall, as thick as it is deep, cut here by the plane square to the axis.
+export function behindYoke(from, to) {
+  for (let j = 0; j < RING.spokes; j++) {
+    const a = (j / RING.spokes) * 2 * Math.PI, across = (p) => p[0] * Math.cos(a) - p[2] * Math.sin(a), out = (p) => p[0] * Math.sin(a) + p[2] * Math.cos(a);
+    let t0 = 0, t1 = 1;
+    for (const [p, q, lo, hi] of [[across(from), across(to), -RING.yoke.half, RING.yoke.half], [out(from), out(to), RING.yoke.r0, RING.yoke.r1]]) {
+      if (Math.abs(q - p) < 1e-9) { if (p < lo || p > hi) t1 = -1; continue; }
+      const u = (lo - p) / (q - p), v = (hi - p) / (q - p);
+      t0 = Math.max(t0, Math.min(u, v));
+      t1 = Math.min(t1, Math.max(u, v));
+    }
+    if (t0 < t1) return true;
+  }
+  return false;
 }
 
 // ---- the wheel from its side ------------------------------------------------------------------------------------

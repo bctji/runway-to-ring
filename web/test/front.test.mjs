@@ -75,7 +75,7 @@ test('the key a button shows gives the same command, and is in the help', () => 
     input.held.clear();
     return input.commands.splice(0);
   };
-  const own = { tour: '0', 'tour-landing': 'shift-0', show: 'f4', map: 'n', sound: 'y' };   // kept by their own parts (tour.js, tv-show.js, map.js, sound.js)
+  const own = { tour: '0', 'tour-landing': 'shift-0', show: 'f4', map: 'n', sound: 'y', replay: '[' };   // kept by their own parts (tour.js, tv-show.js, map.js, sound.js, replay-view.js)
   const caps = HELP.flatMap(([k]) => k.split(/[\s,]+/)).concat(',', '.', '/');
   for (const [c, key] of Object.entries(KEYS)) {
     if (own[c]) assert.equal(key.toLowerCase(), own[c]);
@@ -151,6 +151,8 @@ test('what the crew can do from here is shown, and nothing it would refuse: at e
       // where the page is stricter than the core: it does not set out for home from the runway (canReturn), nor fly a docked craft (dock-view.js)
       if (!offered.has(job) && (job === 'return' || docked)) continue;
       assert.equal(offered.has(job), Math.round(c.s.auto) === mode, `${place}: ${job} is ${offered.has(job) ? 'shown, and the core refuses it' : 'taken by the core, and not shown'}`);
+      // while it is done it stays, lit
+      if (offered.has(job)) assert.ok(offers(c.s, { dock: c.dock, deck: c.deck }).has(job) && lit(c.s, { brake: 0 }, { dock: c.dock }).has(job), `${place}: ${job} goes from the panel as it starts`);
     }
   }
   // and what a person would look for there
@@ -163,6 +165,10 @@ test('what the crew can do from here is shown, and nothing it would refuse: at e
   assert.deepEqual(shown.docked.sort(), ['dock', 'return', 'walk']);
   has('on the deck', 'takeoff');
   has('coming home', 'return');
+  // in orbit with the Ring far off, or passing it fast, nothing of the Ring's: the way home alone
+  PLACES['in orbit'](c);
+  c.read();
+  for (const away of [{ ringRange: 228700 }, { vrelE: 713 }]) assert.deepEqual([...offers({ ...c.s, ...away }, { dock: c.dock, deck: c.deck, home: true })], ['crew', 'return'], JSON.stringify(away));
 });
 
 test('crashed, or walking, only what still makes sense is shown', () => {
@@ -204,6 +210,14 @@ test('under a phone\'s thumbs: five, of buttons there are; CREW, VIEW and TIME +
   assert.ok(here['in orbit'].includes('dock') && here['in orbit'].includes('deck'));
   assert.deepEqual(here.docked.slice(0, 3), ['walk', 'return', 'dock']);
   assert.ok(here['on the deck'].includes('takeoff'));
+  // a landing just made is one tap from being watched again; in the air it is not in the way
+  PLACES['on the deck'](c);
+  c.read();
+  const on = offers(c.s, { dock: c.dock, deck: c.deck });
+  assert.equal(thumbs(c.s, on, { deck: c.deck, there, again: true })[1], 'replay');
+  PLACES['over Dallas'](c);
+  c.read();
+  assert.ok(!thumbs(c.s, offers(c.s, { dock: c.dock, deck: c.deck }), { deck: c.deck, there, again: true }).includes('replay'));
 });
 
 test('the hint line teaches the take-off: a person who does only what it says is flying within 25 s, and the crew can go on to orbit', { skip: noCore }, async () => {

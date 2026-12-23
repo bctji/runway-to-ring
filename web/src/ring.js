@@ -151,6 +151,29 @@ function paintHub(T, seed) {
   return p;
 }
 
+// The same in the open world, where the hub hangs over a lit land and is looked up at from it: plate in even courses, a
+// belt of windows, a ring in the port's blue. The same measures as paintHub's.
+function paintHubOpen(T, seed) {
+  const w = T / 2, h = T / 2, scale = w / ((TAU * RING.hub) / 8), r = rng(seed), V = (m) => (m / 175) * h;
+  const p = new Paint(w, h, { base: grey(0.66), rough: 0.5, metal: 0.12 });
+  for (let i = 0; i < 12; i++) for (let j = 0; j < 14; j++) {
+    const x = (i / 12) * w, y = (j / 14) * h, k = 0.63 + 0.06 * r();
+    p.rect(x, y, x + w / 12, y + h / 14, { albedo: grey(k, 0.02), height: 0.1 + 0.06 * r(), rough: 0.42 + 0.16 * r() });
+    p.seam(x, y, x + w / 12, y + h / 14, Math.max(1, Math.round(scale * 0.2)), 0.55, 0.5);
+    if (r() < 0.16) p.rect(x + w / 48, y + h / 56, x + w / 20, y + h / 28, { tint: 0.72, raise: 0.25, rough: 0.6 });   // a hatch
+  }
+  p.rect(0, V(8), w, V(13), { albedo: [0.07, 0.3, 0.36], rough: 0.4, metal: 0.1, raise: 0.2 });          // the port's blue
+  for (const y of [6.2, 13.4]) p.rect(0, V(y), w, V(y + 1.2), { albedo: grey(0.82), raise: 0.3 });
+  p.rect(0, V(92), w, V(122), { albedo: grey(0.3), rough: 0.35, metal: 0.25, height: -0.2 });             // the belt of windows, five decks of it
+  for (let j = 0; j < 5; j++) for (let x = 0; x < w; x += scale * 4.2) {
+    const lit = r() < 0.55 ? 0.45 + 0.55 * r() : 0.04;
+    p.rect(x + scale * 0.5, V(94 + j * 5.4), x + scale * 3.6, V(97.6 + j * 5.4), { albedo: [0.03, 0.04, 0.05], glow: lit, rough: 0.08, metal: 0, height: -0.35 });
+  }
+  for (let k = 0; k < 6; k++) p.rect(((k + 0.5) / 6) * w - scale, V(126), ((k + 0.5) / 6) * w + scale, V(172), { albedo: grey(0.45), raise: 0.5, metal: 0.5 });   // the frames that carry it
+  p.grain(r, 0.02, 0.03);
+  return p;
+}
+
 // Radiator panels: white, with the coolant's tubes standing proud along them.
 function paintRadiator(T, seed) {
   const w = Math.max(32, T / 8), h = T / 2, r = rng(seed);
@@ -652,11 +675,11 @@ export class Ring {
     const S = this.shared, T = q.texture, segs = q.around;
     const add = (g, m, parent = this.body) => { const mesh = new THREE.Mesh(g, m); parent.add(mesh); this.owned.push(mesh); return mesh; };
 
-    const hull = textures(paintHull(T, 11), q, aniso, { normal: 2 });
-    const wall = textures(paintWall(T, 12), q, aniso, { normal: 2.5 });
-    const open = Boolean(this.air);
+    const open = Boolean(this.air);   // whose hull and walls, inside and out, are ring-open.js's
+    const hull = open ? {} : textures(paintHull(T, 11), q, aniso, { normal: 2 });
+    const wall = open ? {} : textures(paintWall(T, 12), q, aniso, { normal: 2.5 });
     const inner = open ? {} : textures(paintInner(T, 13), q, aniso, { normal: 2 });
-    const hub = textures(paintHub(T, 14), q, aniso, { normal: 2 });
+    const hub = textures(open ? paintHubOpen(T, 14) : paintHub(T, 14), q, aniso, { normal: 2 });
     const rad = textures(paintRadiator(T, 15), q, aniso, { normal: 3 });
     const cells = textures(paintArray(T, 16), q, aniso, { normal: 1 });
     const plan = open ? null : town();
@@ -678,13 +701,13 @@ export class Ring {
     this.materials = [hullM, wallM, innerM, hubM, floorM, metal, plain, dark, radM, cellM, glassM, lightM];
 
     // the band: hull, end walls inside and out, the rims' inner faces, the floor, the glazed roof
-    add(cylinder({ r: RING.hull, y0: -HALF, y1: HALF, segs, uTiles: 120 }), hullM);
+    if (!open) add(cylinder({ r: RING.hull, y0: -HALF, y1: HALF, segs, uTiles: 120 }), hullM);
     // Over the deck's open sector the walls stand at the band's faces, where the core's deck, its gear and
     // its rim wall end (HALF); elsewhere they are WALL thick, their inner faces at INNER.
     const [thick] = wallFaces();   // (not `town`: that is the plan's, imported)
-    for (const side of [-1, 1]) {
+    for (const side of open ? [] : [-1, 1]) {
       add(annulus({ r0: RING.rim, r1: RING.hull, y: side * HALF, segs, facing: side, uTiles: 120 }), wallM);
-      if (!open) for (const f of wallFaces()) add(annulus({ r0: RING.rim, r1: RING.floor, y: side * f.y, segs, facing: -side, uTiles: 120, a0: f.a0, a1: f.a1 }), innerM);
+      for (const f of wallFaces()) add(annulus({ r0: RING.rim, r1: RING.floor, y: side * f.y, segs, facing: -side, uTiles: 120, a0: f.a0, a1: f.a1 }), innerM);
       add(cylinder({ r: RING.rim, y0: side > 0 ? INNER : -HALF, y1: side > 0 ? HALF : -INNER, segs, inward: true, uTiles: 240, vTiles: 0.12, a0: thick.a0, a1: thick.a1 }), hullM);   // the thick walls' lips
     }
     if (open) this.buildOpen(quality);
@@ -714,7 +737,9 @@ export class Ring {
       tower.translate(...dir.clone().multiplyScalar((RING.floor + RING.roof) / 2).toArray());
       towers.push(tower);
     }
-    add(mergeGeometries(tubes.map(strip)), dark);
+    const pale = new THREE.MeshStandardMaterial({ color: 0xa9aeb4, roughness: 0.42, metalness: 0.35 });   // the open world's lift tubes: seen against the dark from the land under them
+    this.materials.push(pale);
+    add(mergeGeometries(tubes.map(strip)), open ? pale : dark);
     if (towers.length) add(mergeGeometries(towers.map(strip)), plain);
     // the lift cars, two a spoke, one going each way: one mesh drawn twelve times, each where update() puts it
     this.cars = [];

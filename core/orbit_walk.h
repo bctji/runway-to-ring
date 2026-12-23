@@ -88,7 +88,7 @@ extern "C" {
 /* The deck's own things. A hangar beside pad 1, its mouth spinward, toward the pad; a mast by it, up through the top of
    the air (orbit_ring_air.h, OC_AIR_TOP_M), with a ladder on its side toward the deck's middle and a grating round it to
    stand on at two heights; and along each of the deck's ends, from rim wall to rim wall, a low wall of glass against the
-   jets, with three gates in it, one in the middle and one OC_WALK_GATE_C_M to each side. In the hangar's back corner, a
+   jets, with three gates in it, one in the middle and two on the footpaths of the land outside. In the hangar's back corner, a
    screen. S is m of floor from spoke 0, C m along the axis, as everywhere here. */
 #define OC_WALK_HANGAR_S0_M 2040.0   /* its back wall, */
 #define OC_WALK_HANGAR_S1_M 2100.0   /*   and its mouth */
@@ -109,7 +109,10 @@ extern "C" {
 #define OC_WALK_END_TALL_M 2.2       /* the end walls */
 #define OC_WALK_END_WALL_M 0.3
 #define OC_WALK_GATE_M 8.0           /* a gate's width */
-#define OC_WALK_GATE_C_M 300.0
+#define OC_WALK_GATE_A0_M -101.0     /* and where they are: at the antispinward end, one in the middle and two on the land's footpaths; */
+#define OC_WALK_GATE_A1_M 101.0
+#define OC_WALK_GATE_B0_M -73.0      /* at the spinward end, the same */
+#define OC_WALK_GATE_B1_M 81.0
 
 /* The land between the deck's ends, all the way round, is another part's plan (web/src/ring-land.js, which the Ring is
    drawn from), and the walk is told it rather than keeping a second: oc_walk_tile. The floor is cut into tiles,

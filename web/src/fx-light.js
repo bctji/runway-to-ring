@@ -39,10 +39,10 @@ export class Pool {
           for (int i = 0; i < uCount; i++) {
             vec3 to = uLamp[i].xyz - vAt;
             float d2 = dot(to, to), d = sqrt(d2), in_ = 1.0;
-            if (uBeam[i].w > -1.5) in_ = smoothstep(uBeam[i].w, mix(uBeam[i].w, 1.0, 0.75), dot(-to / d, uBeam[i].xyz));
+            if (uBeam[i].w > -1.5) { float c = max(0.0, (dot(-to / d, uBeam[i].xyz) - uBeam[i].w) / (1.0 - uBeam[i].w)); in_ = c * c * c; }   // a hot middle, and no edge to it
             e += uColour[i] * in_ * max(to.y, 0.0) / d / (d2 + uLamp[i].w * uLamp[i].w);
           }
-          gl_FragColor = vec4(e * uAlbedo * 0.3183 * smoothstep(1.0, 0.8, max(abs(vEdge.x), abs(vEdge.y))), 1.0);
+          gl_FragColor = vec4(e * uAlbedo * 0.3183 * (1.0 - smoothstep(0.8, 1.0, max(abs(vEdge.x), abs(vEdge.y)))), 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,

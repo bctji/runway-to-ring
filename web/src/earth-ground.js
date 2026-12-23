@@ -72,7 +72,7 @@ export const GROUND_GLSL = /* glsl */ `
     G.albedo = mix(soil, leaf, hides);
     // snow lies on the heights first, and slides off the steepest sides
     float ts = mix(1.12, -0.12, bare.a) - 0.5;
-    float snow = smoothstep(ts - 0.1, ts + 0.1, mix(n * 0.7, ridge * 0.9 + n * 0.25, rough));
+    float snow = smoothstep(ts - 0.17, ts + 0.17, mix(n * 0.8, ridge * 1.1 + n * 0.3, rough));
     G.albedo = mix(G.albedo, vec3(0.62, 0.67, 0.73) * (1.0 + 0.2 * tone), snow);
     // the slopes: the map's own, steepened as a relief globe's are, and the ridges it is too coarse to hold
     vec3 across = fall - e * dot(fall, e);
