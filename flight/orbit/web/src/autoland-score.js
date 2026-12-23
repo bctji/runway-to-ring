@@ -101,8 +101,13 @@ export class Flown {
   // A frame's place on the path. Returns the gates flown since the last: [{ i, ok }]. Going round again starts afresh.
   see(al, hand = false) {
     const now = { s: al.toGo, gs: al.gs, loc: al.loc, fast: al.speed - al.speedRef, hand }, was = this.last, out = [];
-    if (was && now.s > was.s + 400) { this.fresh(); this.last = now; return out; }   // back up the path: another approach
-    if (!was || was.s <= now.s) { if (!was) { this.last = now; this.next = Math.floor(Math.min(now.s, FIX_OUT) / EVERY_M) * EVERY_M; } return out; }
+    if (!was || now.s > was.s + 400) {   // the first look, or back up the path: an approach begins here
+      this.fresh();
+      this.last = now;
+      this.next = Math.floor(Math.min(now.s, FIX_OUT) / EVERY_M) * EVERY_M;
+      return out;
+    }
+    if (was.s <= now.s) return out;      // drifting back: judged once
     const between = (s) => { const f = (was.s - s) / (was.s - now.s); return { s, gs: was.gs + f * (now.gs - was.gs), loc: was.loc + f * (now.loc - was.loc), fast: was.fast + f * (now.fast - was.fast), hand }; };
     for (; this.next >= Math.max(now.s, LAST_M); this.next -= EVERY_M) if (this.next <= was.s) this.at.push(between(this.next));
     this.gates.forEach((g, i) => {

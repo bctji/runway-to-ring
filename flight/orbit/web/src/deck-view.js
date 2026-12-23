@@ -389,7 +389,7 @@ export const deck = {
     }
     if (phase !== this.seen.phase) {
       if (phase === DECK_PH.lift && auto === AUTO.takeoff) ctx.say('Lifting off: the drive straight down, the brakes off');
-      if (phase === DECK_PH.climb && auto === AUTO.takeoff) ctx.say('Climbing out through the roof\'s gap, the swivel going aft');
+      if (phase === DECK_PH.climb && auto === AUTO.takeoff) ctx.say('Climbing out of the Ring, the swivel going aft');
       if (phase === DECK_PH.landed && auto === AUTO.off) {
         ctx.input.hands.throttle = 0.5;   // the deck hold's middle: stay down until the pilot opens it
         ctx.input.hands.brake = 1;
