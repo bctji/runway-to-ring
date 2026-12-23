@@ -8,6 +8,7 @@
 // TEST: a_skip_ahead_is_the_same_flight
 // TEST: the_crews_at_the_ring_replay
 // TEST: a_walk_replays
+// TEST: a_flight_from_a_start_point_replays
 // TEST: a_pilot_takes_a_tape_over
 // TEST: text_comes_back
 // TEST: a_spoilt_tape_is_refused
@@ -291,6 +292,37 @@ void theCrewsAtTheRingReplay() {
     CHECK(f.partedAt == -1 && hash == flown && sameReadouts(f.now, last), "flown again it is another flight");
 }
 
+// A flight begun at a start point has it on its tape, and the world and the sky it began in: by hand from the hover, in
+// the open Ring; and the crew home from the edge of the air. Flown again from another flight, in another world.
+void aFlightFromAStartPointReplays() {
+    for (int scene : {OC_SCENE_HOVER, OC_SCENE_ENTRY}) {
+        Game g;
+        g.frame(0.02);
+        const bool open = scene == OC_SCENE_HOVER;
+        if (open) { g.desk->press(Press::World); g.frame(0.02); g.frame(0.02); }
+        g.desk->scene(scene);
+        Sticks k;
+        std::mt19937 r(7);
+        std::uniform_real_distribution<double> u(-0.4, 0.4);
+        for (int i = 0; i < 70 * 60 && g.now().out[OC_CRASHED] == 0; ++i) {
+            if (open && i % 40 == 0) { k[Axis::Pitch] = u(r); k[Axis::Roll] = u(r); }
+            g.frame(1.0 / 60, k);
+        }
+        CHECK(g.now().step > 1500 && (g.now().ringAir[OC_RA_OPEN] > 0.5) == open, "%s: %lld steps", sceneName(scene), g.now().step);
+        const Snapshot last = g.now();
+        const Tape t = parsed(g.tape());
+        const unsigned flown = oc_hash();
+        g.desk.reset();
+        g.link.reset();
+        oc_reset(0, 0, 90);
+        oc_world(open ? OC_WORLD_ROOFED : OC_WORLD_OPEN);
+        unsigned hash = 0;
+        const Frame f = replay(t, 7, &hash);
+        std::printf("  %-36s %lld steps, %zu rows, flown again: %08x against %08x\n", sceneName(scene), t.end, t.rows.size(), hash, flown);
+        CHECK(f.partedAt == -1 && hash == flown && sameReadouts(f.now, last), "%s: flown again it is another flight", sceneName(scene));
+    }
+}
+
 void aWalkReplays() {
     Game g;
     g.frame(0.02);
@@ -413,6 +445,7 @@ int main(int argc, char** argv) {
         {"a_skip_ahead_is_the_same_flight", aSkipAheadIsTheSameFlight},
         {"the_crews_at_the_ring_replay", theCrewsAtTheRingReplay},
         {"a_walk_replays", aWalkReplays},
+        {"a_flight_from_a_start_point_replays", aFlightFromAStartPointReplays},
         {"a_pilot_takes_a_tape_over", aPilotTakesATapeOver},
         {"text_comes_back", textComesBack},
         {"a_spoilt_tape_is_refused", aSpoiltTapeIsRefused},

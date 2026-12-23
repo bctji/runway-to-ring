@@ -119,15 +119,22 @@ void betweenTwoStepsNothingJumps() {
     CHECK(g.run(100, 20000, [&] { return g.now().deck[OC_DECK_ON_DECK] > 0.5 && g.now().out[OC_AUTO] == OC_AUTO_OFF; }), "no landing: %s", g.said().c_str());
     for (int i = 0; i < 120; ++i) g.frame();
     Vec3 low{1e9, 1e9, 1e9}, high{-1e9, -1e9, -1e9};
-    double moved = 0;
+    double moved = 0, turned = 0, went = 0;
     const Vec3 first = g.frame().craft.at;
+    const auto onRing = [&] { const Picture& p = g.desk->picture(); return conj(p.ring.turn) * p.craft.turn; };
+    const Quat sat = onRing(), began = g.desk->picture().craft.turn;
     for (int i = 0; i < 600; ++i) {
         const Picture& p = g.frame(1.0 / 144);
         const Vec3 on = rotate(conj(p.ring.turn), p.craft.at - p.ring.at);   // the craft in the Ring's actor, cm
         low = {std::fmin(low.x, on.x), std::fmin(low.y, on.y), std::fmin(low.z, on.z)};
         high = {std::fmax(high.x, on.x), std::fmax(high.y, on.y), std::fmax(high.z, on.z)};
         moved = apart(p.craft.at, first);
+        // and its turn goes with the floor's, between steps as at them: 0.05 degrees a step, if it waited for the step
+        turned = std::fmax(turned, 2 * std::acos(clamp(std::fabs(dot(onRing(), sat)), 0, 1)));
+        went = 2 * std::acos(clamp(std::fabs(dot(p.craft.turn, began)), 0, 1));
     }
+    CHECK(went > 0.1, "it was to be turned with the Ring, and went %.4f rad", went);
+    CHECK(turned < 1e-5, "drawn between two steps it is turned by %.2g rad on a floor it does not turn on", turned);
     std::printf("  parked on the deck, and carried %.0f km in four seconds, the craft keeps its place on the drawn floor to %.2f mm\n", moved / 1e5, 10 * length(high - low));
     CHECK(length(high - low) < 0.1, "it shakes by %.2f mm", 10 * length(high - low));
 }
