@@ -23,6 +23,7 @@
 // TEST: roofed_the_deck_is_in_vacuum
 // TEST: docking_is_the_same_in_either_world
 // TEST: the_jets_pull_down_near_the_floor
+// TEST: the_jet_strikes_where_it_points
 // TEST: the_crew_lands_in_the_air
 // TEST: the_hold_keeps_the_craft_at_speed
 // TEST: the_wings_ride_the_skin
@@ -714,6 +715,63 @@ void theJetsPullDown() {
     CHECK(std::fabs(share(5) / four - 1.5) < 1e-9, "made half as much again it is %.4f times", share(5) / four);
 }
 
+// Where the jet strikes the floor, and how hard (OC_RA_JET_*). It strikes where the drive points: under a craft that
+// hovers level, off to the side by the height times the lean's tangent when it leans, and where the nozzle, the way of
+// the thrust and the round floor say. It presses the floor with its thrust, however wide it has spread, by the lean's
+// cosine; coming down through the skin its fan closes, so it presses harder all the way and never widens; and the dust
+// it lifts reaches further, to about 50 m. Shut, turned aft, from outside the walls or from over 300 m, it strikes nothing.
+void theJetStrikesWhereItPoints() {
+    if (!overTheRing(OC_WORLD_OPEN)) return;
+    auto pressed = [&]() { return ra(OC_RA_JET_PRESSURE) * oc::PI * ra(OC_RA_JET_RADIUS) * ra(OC_RA_JET_RADIUS) / std::log(2.0) / std::cos(ra(OC_RA_JET_SLANT_DEG) * DEG); };   // N: a bell's, spread out by the lean
+    double wider = 1e9, harder = 0, dustier = -1;
+    int wrong = 0;
+    for (double h = 290; h > 2.5; h -= 0.25) {
+        placeOver(50, 30, h);
+        const double thrust = oc::g.thr * oc::T_MAX;
+        wrong += ra(OC_RA_JET_ON) != 1 || std::fabs(ra(OC_RA_JET_S) - dk(OC_DECK_SECTOR_S)) > 1e-4 || std::fabs(ra(OC_RA_JET_C) - 30) > 1e-6 || std::fabs(ra(OC_RA_JET_RANGE) - (h - 1)) > 1e-4 || ra(OC_RA_JET_SLANT_DEG) > 1e-4;
+        wrong += std::fabs(pressed() / thrust - 1) > 1e-9;
+        wrong += ra(OC_RA_JET_RADIUS) > wider + 1e-9 || ra(OC_RA_JET_PRESSURE) < harder - 1e-9 || ra(OC_RA_JET_DUST) < dustier - 1e-9;
+        wider = ra(OC_RA_JET_RADIUS);
+        harder = ra(OC_RA_JET_PRESSURE);
+        dustier = ra(OC_RA_JET_DUST);
+        if (h == 200 || h == 60 || h == 40 || h == 20 || h == 3)
+            std::printf("  hovering %3.0f m up: %.1f m to half, %.2f kPa at its middle, %.0f m/s, dust to %.0f m\n", h, wider, harder / 1000, ra(OC_RA_JET_WASH), dustier);
+    }
+    CHECK(wrong == 0, "%d of the hovers wrong", wrong);
+    CHECK(wider < 1.2 && harder > 40000 && dustier > 45 && dustier < 60, "with the legs down: %.2f m, %.0f Pa, dust to %.1f m", wider, harder, dustier);
+    // leaning: turned about the nose, the wings banked, and swivelled half way aft
+    for (int k = 0; k < 40; ++k) {
+        placeOver(k * 9.0, draw(-200, 200), draw(5, 60), draw(-30, 30), 0, 0, draw(0, 6.28));
+        oc::State& s = oc::g;
+        const double roll = draw(-0.5, 0.5), swivel = draw(1.1, oc::NOZZLE_MAX);
+        s.q = oc::qmul(s.q, oc::Q{std::cos(roll / 2), std::sin(roll / 2), 0, 0});
+        s.nozzle = swivel;
+        oc::writeOut();
+        // the strike, found again by walking down the jet's way until it is through the floor
+        const double t = oc::timeOf(s);
+        const V3 way = oc::rot(s.q, oc::thrustAxis(swivel)) * -1.0, x = oc::ringRef(t), y = oc::ring.axis, z = oc::cross(x, y);
+        const V3 from = s.r + oc::rot(s.q, V3{-17.8 * std::cos(swivel), 0, std::sin(swivel)}) - oc::ringPos(t);
+        double lo = 0, hi = 300;
+        for (int i = 0; i < 60; ++i) { const double m = (lo + hi) / 2; const V3 p = from + way * m; (std::hypot(oc::dot(p, x), oc::dot(p, z)) < R ? lo : hi) = m; }
+        const V3 at = from + way * lo;
+        const double along = R * oc::wrap(std::atan2(oc::dot(at, x), oc::dot(at, z)) - OC_DECK_ANGLE_DEG * DEG);
+        CHECK(ra(OC_RA_JET_ON) == 1 && std::fabs(ra(OC_RA_JET_RANGE) - lo) < 1e-5 && std::fabs(ra(OC_RA_JET_S) - along) < 1e-5 && std::fabs(ra(OC_RA_JET_C) - oc::dot(at, y)) < 1e-5, "off by %.3g m, %.3g along, %.3g across",
+              ra(OC_RA_JET_RANGE) - lo, ra(OC_RA_JET_S) - along, ra(OC_RA_JET_C) - oc::dot(at, y));
+        const double lean = std::cos(ra(OC_RA_JET_SLANT_DEG) * DEG);
+        CHECK(std::fabs(pressed() / (s.thr * oc::T_MAX * lean) - 1) < 1e-9, "leaning %.0f deg it presses with %.4f of its thrust's part", ra(OC_RA_JET_SLANT_DEG), pressed() / (s.thr * oc::T_MAX * lean));
+    }
+    auto nothing = [&](const char* when) {
+        oc::writeOut();
+        for (int i = OC_RA_JET_ON; i <= OC_RA_JET_DUST; ++i) CHECK(ra(i) == 0, "%s, readout %d is %g", when, i, ra(i));
+    };
+    placeOver(90, 0, 310); nothing("310 m up");
+    placeOver(90, 0, 10); oc::g.thr = 0; nothing("the drive shut");
+    placeOver(90, 0, 10); oc::g.nozzle = 0; nothing("the swivel aft");
+    placeOver(90, 520, 10); nothing("outside a wall");
+    placeOver(90, 0, 10); oc::g.q = oc::qmul(oc::g.q, oc::Q{0, 1, 0, 0}); nothing("upside down");
+    placeOver(90, 0, 10); oc::g.prop = 0; nothing("the tank empty");
+}
+
 // RA16, the crew: from the hold point, with the deck's own disturbances (test_deck.cpp's drawOf: the drive 2 % out, the
 // mass 2 %, the swivel lagging up to 0.3 s, the navigation 0.3 m and 0.05 m/s out an axis, the start 50 m and 0.5 m/s off)
 // and the suck-down up to a quarter off what the crew reckons it is, either way, the deck's crew comes down through the
@@ -972,6 +1030,7 @@ const Test tests[] = {
     {"roofed_the_deck_is_in_vacuum", roofedTheDeckIsInVacuum},
     {"docking_is_the_same_in_either_world", dockingIsTheSameInEitherWorld},
     {"the_jets_pull_down_near_the_floor", theJetsPullDown},
+    {"the_jet_strikes_where_it_points", theJetStrikesWhereItPoints},
     {"the_crew_lands_in_the_air", theCrewLandsInTheAir},
     {"the_hold_keeps_the_craft_at_speed", theHoldKeepsTheCraftAtSpeed},
     {"the_wings_ride_the_skin", theWingsRideTheSkin},

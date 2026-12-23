@@ -302,10 +302,15 @@ From the audit of `60e2582`, and found while making its fixes:
 
 From building the open Ring (`handoff/RING_AIR_SPEC.md`, A1, A2, A4 and D1), 2026-12-23:
 
-- **G21.** The suck-down's constants are chosen, and no hover correlation has been read yet (`handoff/SOURCES.md`, V1).
-  The crew knows the law as the core has it; a quarter off, either way, it still lands (O22), and with the suck-down not
-  reckoned at all it lands firm. It pulls at the centre of mass: no pitching moment, no fountain between jets, no
-  recirculation of the hot gas.
+- **G21.** The suck-down's constants are chosen (`handoff/RING_AIR_SPEC.md`, 3.3), and they are gentle. Its shape is the
+  published one, the height's inverse square (measured, the power 2.3), but for a flat plate of the craft's planform, 16.3 m
+  across on the mean by its hard points, with one 2 m jet at its middle, Wyatt's correlation (1962, as NASA TM-102261
+  gives it) takes 1.9 % of the thrust with the centre of mass 13 m up, 4.9 % at 9 m and 26 % at 5 m, twenty times what is
+  chosen here and more, and with the legs down, nearer than it was measured, more than the drive has. An aircraft made to
+  hover gets most of that back, by the fountain between its jets and by strakes that catch it; how much this one does is
+  the 5 % cap, a choice. The crew knows the law as the core has it: a quarter off, either way, it still lands (O22), and
+  with the suck-down not reckoned at all it lands firm. It pulls at the centre of mass: no pitching moment, no recirculation
+  of the hot gas.
 - **G22.** The deck crew's own, in either world, and older than the open Ring: of 200 draws made by `test_ring_air`'s
   generator, roofed, 93 touches down at 0.576 m/s, a firm landing, and 40062 crashes. There (the drive 3.7 % strong, the
   craft 0.4 % light, the swivel lagging 0.03 s) the final's plan stops the craft 105 m up, climbs to 185 and comes down
