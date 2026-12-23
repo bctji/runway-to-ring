@@ -40,7 +40,7 @@ run faster (`.` or TIME +), or **TO ORBIT** skips ahead. Take the controls whene
 | 7 | | on the deck: the crew takes off, out through the roof's gap to the hold point (TAKE OFF) |
 | O | Start | skip ahead to orbit |
 | , . | bumpers | time slower, faster (up to 100×) |
-| V | B | view: chase, cockpit, from the Ring |
+| V | B | view: chase, cockpit, from the Ring, from the ground (someone by the runway, or under the path where the boom will come down) |
 | F | | the Moon through a telescope, and back |
 | 8 | | the flight director: shown while you fly, while the crew flies too, off |
 | 9 | | graphics: auto, low, medium, high, ultra (also GFX) |
@@ -557,6 +557,77 @@ From the tests (`test/test_wind.cpp`; `invariants.windy_ledger`, `invariants.win
 
 The field's numbers are the specification's where it gives them and this sketch's elsewhere (the jet, the
 upper wind, the Ekman turn's size, the wander); it describes no real day's weather.
+
+### The sound barrier
+
+Mach 1 is the speed of sound where the craft is, and sound's speed goes with the square root of the air's
+temperature: 340 m/s at 15 °C on the runway, 310 at −33 °C where the crew's climb goes through it, 295 in the
+cold at 11 km. `core/boom.cpp` and `boom_ray.cpp` (`orbit_boom.h`) watch the flight and work out the rest;
+they push on nothing, and nothing of theirs is in the flight's hash.
+
+**What the core works out.** Mach through the wind and the air's temperature, the cone, and each passing of
+Mach 1 with its place, height and air. The buffet of the first shocks on the wings: from Mach 0.85, worst
+from 0.94 to 1.0, gone by 1.1, in proportion to the dynamic pressure. The bow and tail shocks' jumps near by,
+by Whitham's equal-area rule. And the boom on the ground:
+
+- **Rays.** Shocks leave square to the Mach cone and are carried down through the standard atmosphere and the
+  day's mean wind, bent by both (Snell's law in moving layers, on a round Earth). Under the cut-off Mach number,
+  and past the edge of the carpet, no ray comes down.
+- **Strength and length.** H. W. Carlson's simplified prediction (NASA TP-1122, 1978): the craft's area and its
+  lift made into his one shape factor, K_S. In place of his charts of the atmosphere, this flight's own ray
+  tubes: Blokhintzev's invariant for the thinning, and the second derivative of the arrival over the leaving
+  for what the craft's own motion does to it, so that a focus comes out where a craft speeds up or turns.
+  High up the exhaust swells to a body bigger than the craft and makes the stronger boom, scaled from his
+  Apollo sample.
+- **Listeners** ("ears"). For each the core follows when the sound leaving the craft now will arrive. While that
+  hour goes forward the craft is slower toward them than its own sound; where it stands still a shock comes. So
+  nothing is heard until the cone sweeps over, and a craft speeding up is heard twice: the cone's N-wave, and the
+  wave that left earlier and folded at its focus. One stands beside 17C from the start; `oc_boom_ear` puts two
+  more anywhere.
+
+**What a player gets.** The first time in a flight, everything. Time comes down to one to one before Mach 0.90,
+however fast it ran, and is given back eight seconds after (TIME + in between lets it go). The buffet shakes the
+eye and the instruments in five low modes of the hull. The air over the wings, cooled by its own speed, drops its
+water: a solid white fist round the craft at 300 m, a thin veil at 10 km. At Mach 1 come the words, with the
+height, the temperature and the speed of sound there, and two blows on the hull. The shock begins as a disc
+about the craft that grows and folds back into the cone. The chase camera has drawn level with the nose; a
+moment later it lets go and hangs in the air, so that both shocks go over it, bow and tail, and then it catches
+up. (A hand on the view, or the cockpit, keeps its own eye; a system that asks for less motion gets an eighth of
+the shake and no such flight of the camera.) From the cockpit it goes strangely quiet: the drive's roar cannot
+catch the craft up. Later crossings are true and brief. Low down the shocks strike the ground in a line that
+races along under the craft and raises dust.
+
+**From the ground** (V). Someone 1.7 m tall, with a long lens: beside 17C while the craft is near it, ahead of a
+low pass, or where the shocks leaving now will come down. They see the craft go over in silence while the caption
+counts down to the core's hour; then two cracks at once, the ground jumps, the lens opens on the dust, and only
+behind it comes the drive, from where the craft was when that sound left it.
+
+From the tests and runs (`test/test_boom.cpp`, `web/test/boom*.test.mjs`; native, no wind unless said):
+
+| | |
+|---|---|
+| the crew's climb | up through Mach 1 at 98.88 s, 7,455 m, −33 °C, 310.4 m/s, 27.0 kPa, the nose 51° up; the buffet 0.095 g rms at its worst, at 92 s |
+| what the ground hears of it | nothing for 100 s more: it climbs so steeply that its shocks go up and forward. The first ray down leaves at 199.5 s, Mach 2.10, 41.8 km up, and lands 100 km on at 553 s; the nearest comes to 85 km, where the two families of rays meet |
+| a pilot at 300 m over Dallas | through Mach 1 38 s after letting the brakes go, the buffet 0.21 g; 2.3 kPa on the ground at Mach 1.1 (48 lb/ft²; the strongest ever measured is 144, an F-4 at 95 ft), 0.15 s from bow to tail |
+| the flight home | down through Mach 1 23.2 km up, 78 km from the field. In still air no boom reaches the runway: the last ray grazes the ground 25 km short of it. On five of six days of light to severe wind a faint one does, 0.2 to 5.7 Pa, from the north-west, 7 to 8½ minutes before the touchdown |
+| the ray tubes against TP-1122's charts, 10 to 40 km | the pressure's factor within 3 % (6 % at an effective Mach number of 1.2, where the curve climbs like a wall), the duration's within 3 %, the distance's within 2.5 %. His program's atmosphere was the 1962 standard; no number of his is in ours |
+| TP-1122's worked examples | 76.1 Pa and 0.168 s against his 74 and 0.17; the Apollo launch vehicle 188.6 Pa and 3.90 s against 184 and 3.90; a bomber 30 km off its track 39.0 Pa and 0.192 s by his recipe and 32.5 and 0.188 straight through the tubes, against 36.1 and 0.19 (that ray grazes: his presumption that a ray to the side spreads as a level flight's of the same slope is 10 % out there) |
+| rays in two layers and in a gradient | the closed forms, to 10⁻¹⁰ and 4 × 10⁻⁴; the cut-off in a wind layer by layer to 10⁻³ |
+| a listener's hour against the ray equations integrated by Runge and Kutta | 0.1 ms off in still air, 0.6 ms through a wind, after 45 to 49 s on the way |
+| the focus of a craft speeding up at 5 m/s² at Mach 1.3 | at a² M β² / A, 20.7 km along the ray, 3.6 times as strong (flights: "on the order of two to five", NASA SP-2014-622) |
+| the front the page draws, over a listener under a low pass | 5 ms and 5 % from the core's own boom |
+| the first crossing in the page, time set to 50× | held at 1× throughout; the bow shock over the camera 2.28 s after Mach 1, the tail's 0.28 s later, 1.6 kPa each |
+| the boom rendered | nothing above −60 dBFS before the shock, with the craft gone over; two shocks 131.0 ms apart for a wave of 131; −4.6 dBFS at its peak for 2.3 kPa, −14.7 for 34 Pa; aboard, 12 dB quieter in the seconds after Mach 1 than before the buffet |
+
+**What is stronger than life.** A shock bends light by a hundred-thousandth of a radian, a hundredth of a pixel:
+the sheets are drawn bending it 400 times as much, and the light and shade along their rims are drawn by eye. The
+shake is what a hull this size might do, made large enough to see. The low note under each crack stands for the
+infrasound no loudspeaker gives. Aboard a real craft Mach 1 is hardly felt at all; the two blows are the page's.
+
+**What it does not do.** Only the direct rays: none that go up, turn in the stratosphere or the thermosphere and come
+down as a second, far, faint boom; no sound creeping into the shadow past the carpet's edge, which is silent here;
+the gusts carry no ray, only the mean wind does. A focus is held by a cube-root law with one chosen length, not
+solved. The craft has no measured aerodynamics: its area is the drawing's, its boom a sketch's.
 
 ### The flight home
 
@@ -1088,16 +1159,9 @@ through the skin, late by the time the sound takes (a chase camera 70 m behind h
 thinned as 1 / r, its high notes taken by the distance first, and from where the drive is, through a head
 (HRTF). Past the speed of sound only a camera inside the drive's Mach cone hears it: in the crew's steep
 climb the chase camera, trailing level behind, is outside it. The cone's surface passing the camera is
-the boom, an N-wave (a sharp rise, a fall through nothing to as far below, a sharp return) heard there and
-then, as strong as the distance to the −¾ (Whitham's far field) and the air's density's square root, 1 at
-70 m at sea level: a peak of −8 dBFS. It is found for any camera, still or riding along: `carried()` with
-the craft's velocity is the wait for what a listener hears now wherever it stands, and the cone has passed
-when it first finds one. Flying the crew's return, the chase camera crosses the cone three times between
-Mach 3.3 and 3.1 as the craft banks, a faint boom each in the thin air at 34 km, and a listener at the
-threshold of 17C would hear the cone arrive when the craft is 91 km off at 25 km, at Mach 1.14 (at
-−54 dBFS), by straight rays at one speed of sound; in a real atmosphere, whose sound runs faster in the warm
-air near the ground, rays from Mach 1.14 at that height bend back up before they reach it (the Mach cut-off),
-and the listener might hear nothing: the model cannot tell. Above the air nothing comes through the air at all. Time run faster is played 3 dB quieter at
+the boom: its strength, its hour and its shape are the sound barrier's part's ("The sound barrier", above), which
+plays through this engine's hull, limiter and volume (`boom-sound.js`); the engine's own simpler one (`nwave`, a rule of
+scale) sounds only where that part is not. Above the air nothing comes through the air at all. Time run faster is played 3 dB quieter at
 each doubling and not at all from 50×, and the moments only near real time.
 
 **The flight deck.** Over the deck the craft is in vacuum, the deck's roof being open, so a camera outside
@@ -1176,8 +1240,7 @@ What is weak. The rooms are statistical (Eyring's diffuse field), not traced: th
 its spokes and the deck's bulkheads give no early reflections of their own, and its low notes ring for a
 minute or two where its answer is cut at 8 s. The materials stand for what the drawing shows. The walk's
 sounds come from the walker's spoke's lift only, and a ball bounces only off floors (not the blocks'
-walls). The boom's strength is a rule of scale, not Carlson's whole method, and no view yet stands on the
-ground to hear the flight home's.
+walls).
 
 ### The tour
 
