@@ -86,12 +86,13 @@ export function velocityOver(p, d) {
 // the page's readouts, and over the pad sinks to a few metres over the deck, to watch the legs meet it. Worked out from where
 // the craft is and nothing else, so that it is the same at any frame rate; look (the drag and the wheel, input.js) turns it
 // round the craft.
-export const EYE = { back: 78, rise: 15, near: 60, high: 13, low: 5, swing: 38 * D2R, share: 0.42, most: 16 * D2R, coming: 5 * D2R };
+export const EYE = { back: 78, rise: 15, near: 60, high: 13, low: 5, swing: 38 * D2R, share: 0.42, most: 16 * D2R, coming: 5 * D2R, craft: 7.5 * D2R };
 
 // place, velocity: the craft's, in the Ring's frame; pad: the pad's number; toGo: m of floor to it; aspect: the picture's, a
 // narrow one swinging less. off: { right, up }, the angles from the picture's middle to the middle of what is free of panels,
-// where the craft and the pad are to be. Returns the eye, a point to look at and the up, all in the Ring's frame.
-export function approachEye({ place, velocity, pad, toGo, aspect = 1.6, off = { right: 0, up: 0 } }, look = { az: 0, el: 0.2, dist: 70 }) {
+// where the craft and the pad are to be, room: half the height of what is free, as an angle: where it is too low for both, the
+// craft is the one kept in it, whole. Returns the eye, a point to look at and the up, all in the Ring's frame.
+export function approachEye({ place, velocity, pad, toGo, aspect = 1.6, off = { right: 0, up: 0 }, room = 1 }, look = { az: 0, el: 0.2, dist: 70 }) {
   const v = waysAt(place), height = R - Math.hypot(place[0], place[2]);
   // the way it is going, over the wheel; near a hover, the way it came: against the spin
   const going = add(velocity, scale(v.spin, -25)), level = sub(going, scale(v.up, dot(going, v.up)));
@@ -110,23 +111,28 @@ export function approachEye({ place, velocity, pad, toGo, aspect = 1.6, off = { 
   const apart = Math.acos(clamp(dot(toCraft, toPad), -1, 1));
   // looked at from the front or the side the pad has no place in the view: the craft alone
   // on the way in from the hub the craft is on its tail or its side, and long in the view: it is kept nearer the middle
-  const most = mix(EYE.most, EYE.coming, smooth(3800, 6500, leftToGo(toGo)));
+  const most = Math.max(0, Math.min(mix(EYE.most, EYE.coming, smooth(3800, 6500, leftToGo(toGo))), room - EYE.craft));
   const share = Math.min(EYE.share, most / Math.max(apart, 1e-6)) * smooth(0.2, 0.9, Math.cos(look.az)) * (1 - smooth(1.4, 2.2, apart));
-  const mid = unit(add(scale(toCraft, 1 - share), scale(toPad, share)));
-  // the picture's middle, so that this way lies in the middle of what is free
-  const right = unit(cross(mid, v.up)), top = cross(right, mid);
-  const way = unit(sub(sub(mid, scale(right, Math.tan(off.right))), scale(top, Math.tan(off.up))));
+  const way = aside(unit(add(scale(toCraft, 1 - share), scale(toPad, share))), v.up, off);
   return { eye, target: add(eye, scale(way, 100)), up: v.up, ahead, near, down };
+}
+
+// The way the picture's middle is to look, for mid to lie in the middle of what is free of panels: off's angles from it.
+export function aside(mid, up, off) {
+  const right = unit(cross(mid, up)), top = cross(right, mid);
+  return unit(sub(sub(mid, scale(right, Math.tan(off.right))), scale(top, Math.tan(off.up))));
 }
 
 // From the deck, beside the pad, a little past it: a person's height up, watching the craft come down the wheel toward them
 // through its gates, near by the lens while it is far. look.az walks the eye round the pad.
 export const STAND = { across: 34, past: 36, up: 2.4, fills: 5.5, wide: 58, long: 5 };
-export function standEye({ place, pad, side = -1 }, look = { az: 0, el: 0.2, dist: 70 }) {
+export function standEye({ place, pad, side = -1, off = { right: 0, up: 0 } }, look = { az: 0, el: 0.2, dist: 70 }) {
   const p = pad < 0 ? 1 : pad, a = Math.atan2(STAND.across * side, -STAND.past) + look.az, far = Math.hypot(STAND.across, STAND.past) * clamp(look.dist / 70, 0.7, 6);
   const eye = overPad(p, far * Math.cos(a), STAND.up + Math.max(0, look.el - 0.2) * far, far * Math.sin(a)), up = waysAt(overPad(p, 0, 0)).up;
-  const v = waysAt(place), target = add(place, scale(v.up, 1)), away = length(sub(target, eye));
-  return { eye, target, up, fov: clamp((2 * Math.atan((9 * STAND.fills) / away)) / D2R, STAND.long, STAND.wide) };
+  const v = waysAt(place), to = sub(add(place, scale(v.up, 1)), eye), away = length(to), fov = clamp((2 * Math.atan((9 * STAND.fills) / away)) / D2R, STAND.long, STAND.wide);
+  // off: as tangents of the picture's own height, since the lens changes; the craft is in the middle of what is free by any
+  const half = Math.tan((fov * D2R) / 2);
+  return { eye, target: add(eye, scale(aside(unit(to), up, { right: Math.atan(off.right * half), up: Math.atan(off.up * half) }), 100)), up, fov };
 }
 
 // The cockpit's eye follows the pad down as it sinks under the nose, by up to `most`: what a pilot does with their neck.
