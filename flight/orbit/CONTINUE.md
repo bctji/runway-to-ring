@@ -6,11 +6,17 @@ up to date at each milestone; the newest state is under **Now**. When the push i
 
 ## Now
 
-*2026-12-23, 21:45 UTC.*
+*2026-12-23, 21:55 UTC.*
 
-- `orbit-sketch` is at 1f248fd and green (native 225 of 225; as WebAssembly the page's contract, core, dock and deck tests;
-  the whole page suite last run at 8acf1c7): the contracts; the autoland's groundwork (`core/deck_internal.h`; the glide path
-  at 3°, 3,435 m out, under the yoke); the open Ring's shape, solid, from ring-air. The crew's flight ends with hash 7b2cae00.
+- `orbit-sketch` has the contracts, the autoland's groundwork, the open Ring's solid shape and a fourth graphics tier, ultra
+  (504b9a6: high's settings and more, for the fastest cards; the lanes have been told to spend it).
+- Tried at 21:43, in a throwaway worktree: all twelve lanes that had pushed, merged one after another, no conflict. It builds
+  without a warning, the crew's flight ends with hash 7b2cae00, native 257 of 257, and the page flies (once the sonic boom's
+  new readouts are named in `web/src/boom-hud.js`, which that lane has to do). Not merged yet: work in progress.
+- The owner is waiting for a page to fly, and gets one as soon as these are in: the plume back on the new craft (craft-fx), the
+  land back under the final approach (earth: a flat brown sheet at 450 m in that trial), the start points' menu (pads-scenes).
+  Publish `build-web/index.html` with `publish_files` as `index.html`, base version 1795285200-35be, with a
+  `<meta name="claude:search">` after the title.
 - Fourteen lanes run; none has handed over its first version yet. Said to them and not to be forgotten: ring-air will put the
   air's and the suck-down's feed-forward in the shared allocator, so the autoland must not take them off again; pads-scenes
   makes the open world's scenes, the approach from a function of the autoland's; the walk's drawing went from walk to
