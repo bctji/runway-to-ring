@@ -254,7 +254,7 @@ export const tv = {
   update(ctx) {
     const t = ctx.core.tv, s = ctx.s, state = s.crashed > 0 ? 'off' : tvState(t);
     if (state !== this.was) {
-      const word = this.said ? '' : tvSays(this.was, state, t);
+      const word = this.said || Math.round(s.auto) === AUTO.show ? '' : tvSays(this.was, state, t);   // the display has its own words
       if (word) ctx.say(word);
       this.was = state;
     }
@@ -311,15 +311,16 @@ export const tv = {
     this.slide = slide.view;
     const m = {
       ...slide, state, still, attack: still ? 0 : t.attack, pitch: s.pitch, height: s.alt, g: s.g, speed: s.tas, rate: this.trail.rate(), trail: this.trail.at, span: this.trail.secs,
-      thrust: s.throttle, lever: ctx.input.hands.throttle, hover: s.alt < 60000 ? t.hover : 1, gimbalPitch: t.gimbalPitch, gimbalYaw: t.gimbalYaw, gimbalRoll: t.gimbalRoll, swivel: t.swivel,
+      thrust: s.throttle, lever: Math.round(s.auto) === AUTO.off ? ctx.input.hands.throttle : s.throttle, hover: s.alt < 60000 ? t.hover : 1, gimbalPitch: t.gimbalPitch, gimbalYaw: t.gimbalYaw, gimbalRoll: t.gimbalRoll, swivel: t.swivel,
     };
     const small = w < 700 || this.touch, pw = small ? 214 : 424, ph = small ? 112 : 158;
     const readouts = document.getElementById('readouts')?.getBoundingClientRect();
     let x = (w - pw) / 2, y = h - ph - 14;
     if (this.touch) y = h - ph - 178;   // above the stick and the throttle
     else if (readouts && readouts.right + 14 > x) x = Math.min(w - pw - 14, readouts.right + 14);
-    if (s.tas > 5 && s.qbar > 20 && ctx.VIEWS[ctx.state.view] !== 'from the Ring') {
-      drawInView(g, ctx, way, t.attack, w, h, { left: 40, right: w - (small ? 40 : 225), head: small ? 90 : 78, foot: y - 26 });
+    const shown = Math.round(s.auto) === AUTO.show;   // the display: its caption over the view, and seen from beside the runway neither the nose nor the way points anywhere
+    if (s.tas > 5 && s.qbar > 20 && ctx.VIEWS[ctx.state.view] !== 'from the Ring' && !(shown && ctx.camera.fov < 49)) {
+      drawInView(g, ctx, way, t.attack, w, h, { left: 40, right: w - (small ? 40 : 225), head: small ? 90 : shown ? 176 : 78, foot: y - 26 });
     }
     drawPanel(g, x, y, m, small);
     this.drawn = true;
