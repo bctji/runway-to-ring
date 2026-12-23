@@ -29,6 +29,7 @@ struct Shape {
     std::vector<int> triangles;   // three to a triangle
     Vec3 colour{0.5, 0.5, 0.5};   // linear
     double roughness = 0.6, metallic = 0;
+    double alpha = 1;             // under 1, it is to be seen through: glass
     Vec3 glow;                    // light of its own, linear
 };
 

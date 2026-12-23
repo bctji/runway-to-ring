@@ -208,6 +208,7 @@ bool part(const File& f, const Json& mesh, const Json& p, const Place& place, st
     s.name = m["name"].kind == Json::Text ? m["name"].text : mesh["name"].text;
     const Json &pbr = m["pbrMetallicRoughness"], &colour = pbr["baseColorFactor"], &glow = m["emissiveFactor"];
     s.colour = colour.is() ? Vec3{colour.at(0).num(1), colour.at(1).num(1), colour.at(2).num(1)} : Vec3{0.8, 0.8, 0.8};
+    if (m["alphaMode"].text == "BLEND") s.alpha = colour.at(3).num(1);
     s.roughness = pbr["roughnessFactor"].num(1);
     s.metallic = pbr["metallicFactor"].num(m.is() ? 1 : 0);
     if (glow.is()) s.glow = Vec3{glow.at(0).num(0), glow.at(1).num(0), glow.at(2).num(0)} * m["extensions"]["KHR_materials_emissive_strength"]["emissiveStrength"].num(1);
