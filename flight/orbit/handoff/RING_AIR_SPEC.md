@@ -24,7 +24,7 @@ native core. What is chosen is the sketch's own, and describes no real vehicle o
 ### As built (2026-12-23)
 
 D1, and §8's A1, A2 and A4, are in the sketch's core; the README's "The open Ring, and its air" has what they measure, and
-`INVARIANTS.md` O19 to O22 what they promise. Where the core differs from this text, the core is what was built and tested:
+`INVARIANTS.md` O20 to O23 what they promise. Where the core differs from this text, the core is what was built and tested:
 
 - the yokes are 40 m deep, 300 to 340 m over the floor, and 70 m along the arc (`OC_YOKE_*`), between the walls and not on
   their tops;

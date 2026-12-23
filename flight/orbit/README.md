@@ -14,8 +14,9 @@ a simulation of any real vehicle and is fit for nothing but a look.
 ## Open it
 
 Build it (below) and open `flight/orbit/build-web/index.html`. It runs from `file://` and fetches
-nothing. Add `?at=775` to the address to start in orbit, or any number of seconds into the crew's
-flight.
+nothing. **START AT** (or `\`) opens ten places to begin, from the runway to the Ring and home; add
+`?scene=hover` to the address to begin at one ("Start points", below), or `?at=775` for any number of
+seconds into the crew's flight.
 
 The crew holds the brakes for 20 s, then flies the whole ascent: 12½ minutes to orbit. Time can be
 run faster (`.` or TIME +), or **TO ORBIT** skips ahead. Take the controls whenever you like
@@ -44,7 +45,8 @@ run faster (`.` or TIME +), or **TO ORBIT** skips ahead. Take the controls whene
 | 8 | | the flight director: shown while you fly, while the crew flies too, off |
 | 9 | | graphics: auto, low, medium, high, ultra (also GFX) |
 | drag, wheel | | look round the craft, zoom |
-| H, Backspace | | help, start again |
+| \\ | | START AT: ten places to begin; then a number, a click, or the arrows and Enter |
+| H, Backspace | | help; start again, at the start point last chosen |
 | N | | the map: the orbit, the Ring close to, the ground track; shift-N the next of them |
 | Y | | sound off, on (it starts on the first key or tap) |
 | 0 | | the tour: the whole loop flown by the crew, with words; any key or button takes over |
@@ -100,10 +102,62 @@ holding off its hub reads about 0.7 m/s there.
 The core is one program in parts, each with its own header, readouts and tests: `core/orbit_core.cpp`
 (the flight, the crew to orbit, the approach), `return.cpp` (the flight home), `dock.cpp` (docking and
 contact with the Ring), `deck.cpp` (the flight deck, and the craft as a jet), `fd.cpp` (the flight
-director), `wind.cpp` (the wind), `ring_air.cpp` (the open Ring's air), `walk.cpp` (a person inside the Ring); `internal.h` is what they share. The
+director), `wind.cpp` (the wind), `ring_air.cpp` (the open Ring's air), `walk.cpp` (a person inside the Ring),
+`scene.cpp` (the start points); `internal.h` is what they share. The
 page is the same: `web/src/main.js` flies and draws, and each further part is a module of its own
 (`web/src/features.js` lists them and says what each may do). The Ring's shape is one set of numbers,
 in `orbit_core.h`, that the core and the drawing both use.
+
+### Start points
+
+A landing need not wait for a climb. `oc_scene(n)` (`orbit_scene.h`, `core/scene.cpp`) starts the flight again and
+leaves the craft somewhere worth flying from; the page's START AT shows a card for each, and `?scene=` in the
+address takes its name. Choosing one is instant: the core takes 0.1 ms for most, 4 ms for the deck (its legs left to
+settle), 20 ms for the edge of space and 60 for the orbit, which it flies to. The flight waits while the menu is
+open, and starting again (Backspace, RESTART) comes back to the place last chosen.
+
+| `?scene=` | where | who flies | to try first |
+|---|---|---|---|
+| `runway` | on 17C, as every flight starts | the crew | Space takes it; O skips to orbit |
+| `aerobatics` | over Dallas, 3,000 m up, 17 km from the field and flying at it, 200 m/s, 15 t in the tank: thrust 1.6 times the weight | you | loops and rolls; R, or Space: the crew lands it |
+| `edge` | 100 km up, climbing at 733 m/s, the drive at full power, 299 s into the crew's climb | the crew | Space, then the director's cues to orbit |
+| `orbit` | the crew's own orbit 40 s after its engine stops, the Ring 25.0 km ahead | the crew | P docks, C lands on the deck |
+| `port` | 300 m off the hub's port, lined up and turning with it | you, in the hold on the port | I and K |
+| `approach` | on the glide path into the open Ring | | not built yet |
+| `hover` | 20 m over pad 2, still, on the swivelled drive | you, in the deck hold, the lever in its middle | = and −; W S A D; C lands it |
+| `deck` | on pad 2, the drive idle, the brakes on | you, in the deck hold | 7 takes off |
+| `entry` | 115.4 km up at 7,542 m/s, 11,015 km from the runway, 13 s before the air begins to glow | the crew | time faster; Space |
+| `final` | 14.9 km from 17C and in line, level at 752 m, the gear down, 900 m short of the glide path's start | you | the magenta gates; R: the crew lands it |
+
+**How they are made.** The edge of space and the orbit are the crew's own climb, stopped: flown on from the edge, the
+crew ends in the orbit's state to the last bit. The rest are set: the clock, the place, the velocity, the attitude
+and the turn, the drive already giving what the first step asks of it, and the hands where they would have to be. In
+the air that is steady flight, solved for: the attack, the thrust and the twentieth of a degree of bank that the
+Earth's turn wants. At the Ring it is riding with the Ring. The entry is the crew's own flight home (RETURN at 800 s)
+as it stood at 4,780 s, written down. The times are chosen for the light, on the sketch's own date: the deck's begin
+14 s after the deck's sunrise, the final and Dallas in the last two hours of the afternoon.
+
+From the tests (`test/test_scene.cpp`, 13; `web/test/scenes.test.mjs`), each shown able to fail by breaking the core
+one way at a time (18 ways, none unnoticed):
+
+| | |
+|---|---|
+| the same every time | chosen after another flight with a wind, thrust vectoring on and the deck's instruments made wrong: the same state and every readout, to the last bit |
+| hands off for ten seconds | over Dallas +0.02 m and +0.003 m/s, within 0.0007 of one g; on final +0.05 m, 0.02 m off the line; off the port 5 cm of drift, which is the orbit's; over the pad 0.3 mm |
+| the crews take it, and finish | docked from the orbit in 1,058 s and from the port in 333; on a pad from the orbit in 868 s, from the port in 118, from the hover in 18; off the pad and at the hold point in 119 s, 734 kg |
+| the crew flies it home | from Dallas down in 408 s, from final in 137, from the entry in 2,883; 432 to 484 m past the threshold, 0.02 m off the line, sinking 0.73 to 0.77 m/s |
+| by hand | the final flown by the director's cues 0.3 s late: down in 135 s, 310 m past the threshold, 0.02 m off the line, never more than 18 m off the path; docked from the port on the thrusters' keys in 239 s; let down from the hover with the throttle shut, 0.31 m/s |
+| replay | from every scene, 3,000 steps of hands and crews: stepped in one go, in sevens with everything read between, and after another flight, the same at 13 marks |
+
+Two things were found on the way and mended. The flight home, handed the craft inside 14 km of the threshold, flew its
+whole 31 km circle first, however well lined up, and the director's cues led a pilot off the glide path the same way:
+lined up on final it now goes straight in (`return.cpp`, `straightIn`; tried from 63 places down the path, a little
+high, low and to either side). And the crew to orbit does not look at its tank: asked for from Dallas, on half of one,
+it runs dry on the way up, so the page says so instead (TO ORBIT).
+
+**The pictures** (`web/src/scenes-art.js`) are drawn by code when the menu first opens, in 2 to 12 ms each: the
+craft's own skin (`craft-shape.js`) and the Ring's own sizes put through a small camera and painted far to near, over
+painted skies.
 
 ### Docking
 
@@ -417,7 +471,7 @@ craft's speed over the floor.
 Near the floor the jets **suck the craft down**, as a hovering jet's do: 4 % of the thrust that goes down, times
 the air's density over sea level's, times the square of 2 m over the nozzle's height (less that at 30 m, where it
 begins), never over 5 %. That is the shape measured for a jet blowing down through a plate; the constants are chosen,
-and gentle: a flat plate of the craft's shape would lose twenty times as much (`INVARIANTS.md`, G21).
+and gentle: a flat plate of the craft's shape would lose twenty times as much (`INVARIANTS.md`, G24).
 
 **Where its jet strikes the floor** is read out for the picture and the sound (`OC_RA_JET_*`): the place, how wide the
 jet has grown, how hard it presses, how fast it sweeps out and how far that lifts dust. It presses with its whole
@@ -458,7 +512,7 @@ From the tests (`test/test_ring_air.cpp`; `invariants.open_ring_ledger`, `invari
 | hung still among the stars in the layer | its turn is damped toward the air's, 0.051 rad/s² |
 | the suck-down | 3.98 % of the thrust with the legs on the floor, 0.98 % with the nozzle at 4 m, nothing from 30 m up or in vacuum |
 | the jet's strike, from 290 m up to the legs down and leaning any way | where the drive points, to 10 µm; it presses the floor with the thrust to 10⁻⁹ of it, by the lean's cosine |
-| the crew's landing, 200 draws of the deck's own disturbances, and the suck-down up to a quarter off what the crew reckons | 197 land inside every tolerance and one crashes; roofed, on the same draws, 198 and the same one (`INVARIANTS.md`, G22); 0.318 m/s on the mean against 0.312 |
+| the crew's landing, 200 draws of the deck's own disturbances, and the suck-down up to a quarter off what the crew reckons | 197 land inside every tolerance and one crashes; roofed, on the same draws, 198 and the same one (`INVARIANTS.md`, G25); 0.318 m/s on the mean against 0.312 |
 | the hold along the floor to 80 m/s, 3.9 kPa | its 20 m kept to 13 mm; let go, the craft brakes nose high, on its wings, off its height by 2.7 m at most, and comes back to it |
 | on the wings from 100 m/s against the spin, 50 s | 34 to 38 m up, its pitch held over a floor whose level turned 73°; it feels 0.330 g against a pull of 0.331 |
 | banked 15° and 30° there | the path bends at the pull times the bank's tangent to 8 %; the sideslip under 0.12° |
