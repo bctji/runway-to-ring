@@ -17,14 +17,17 @@
 //   the Ring  its air, its far hum, the canal, the lifts, a walker's footsteps and a ball, each in its room:
 //             the band, the hub's lobby or a car, whose answers are made from their sizes (built when first
 //             entered)
+//   the others' voices   another part of the page (the sound barrier's) plays on a bus of its own, and may have
+//             everything the mix keeps sounding step back while it does (sound-bus.js)
 //   master    a limiter, a soft ceiling, the volume
 
 import {
-  C0, C_RING, HULL, MAX_DELAY, NOZZLE_AFT, ROOMS, SHEAR_RATIO, airOf, bodyRates, boomStrength, canalHeard, carried, conePassed,
+  C0, C_RING, HULL, MAX_DELAY, NOZZLE_AFT, RHO0, ROOMS, SHEAR_RATIO, airOf, bodyRates, boomStrength, canalHeard, carried, conePassed,
   crackleCurve, detect, detectDeck, detectWalk, draughtAt, fillNoise, jetBorne, jetWork, joints, liftHeard, mix, newDeckEvents, newDeckMemory,
   newEvents, newInputs, newMemory, newMix, newWalkEvents, newWalkMemory, roomIR, thrusting, toCamera, toListener, turnRate, turning, underfoot,
 } from './sound-mix.js';
 import { RING } from './core.js';
+import { joinSound, joined, onJoin, taken } from './sound-bus.js';
 import { WALK } from './walk-core.js';
 import { viewAxes } from './walk-math.js';
 
@@ -182,13 +185,18 @@ export class Engine {
     this.noiseBuf = ac.createBuffer(1, Math.floor(2.3 * ac.sampleRate), ac.sampleRate);
     fillNoise(this.noiseBuf.getChannelData(0), 0x5eed5, 0.5);
 
-    // ---- buses
-    const hullIn = gainOf(ac, 1), hullOut = gainOf(ac, 1), jet = gainOf(ac, 1), skin = gainOf(ac, 1), cabin = gainOf(ac, 1);
+    // ---- buses. What the mix keeps sounding goes into each through a gate that duck() draws down; the moments and
+    // the others' voices (bus) go past it, into the same places.
+    this.ducked = [];
+    const rest = (into) => { const g = gainOf(ac, 1); g.connect(into); this.ducked.push(g.gain); return g; };
+    this.rest = rest;
+    this.hullIn = gainOf(ac, 1); this.hullOut = gainOf(ac, 1); this.jet = gainOf(ac, 1); this.skin = gainOf(ac, 1); this.cabin = gainOf(ac, 1);
+    const hullIn = rest(this.hullIn), hullOut = rest(this.hullOut), jet = rest(this.jet), skin = rest(this.skin), cabin = rest(this.cabin);
     const aboard = gainOf(ac, 1), ext = gainOf(ac, 1), life = gainOf(ac, 1), mixBus = gainOf(ac, 1);
     // what a knock, a thump or the tyres send out through the air to a camera: as much as there is air to carry it
     const knocks = gainOf(ac, 1), gKnocksAir = gainOf(ac);
     follow('knocksAir', gKnocksAir.gain);
-    this.hullIn = hullIn; this.hullOut = hullOut; this.cabin = cabin; this.mixBus = mixBus; this.ext = ext;
+    this.mixBus = mixBus; this.ext = ext;
 
     // ---- the hull: the structure's modes, and under them the push itself. Under the drive's load each mode's
     // q, and with it its gain at its own note, rises by hullQ: the hull rings, and when the drive stops it rings
@@ -196,15 +204,15 @@ export class Engine {
     const left = panner(ac, -0.25), right = panner(ac, 0.25);
     for (const m of HULL) {
       const bp = filter(ac, 'bandpass', m.hz, m.q), g = gainOf(ac, m.gain);
-      wire(hullIn, bp, g, m.pan < 0 ? left : right);
+      wire(this.hullIn, bp, g, m.pan < 0 ? left : right);
       follow('hullQ', bp.Q, m.q);
       follow('hullQ', g.gain, m.gain);
     }
-    left.connect(hullOut);
-    right.connect(hullOut);
-    wire(hullIn, filter(ac, 'lowpass', 150, 0.6), gainOf(ac, 0.05), hullOut);
+    left.connect(this.hullOut);
+    right.connect(this.hullOut);
+    wire(this.hullIn, filter(ac, 'lowpass', 150, 0.6), gainOf(ac, 0.05), this.hullOut);
     const gHullView = gainOf(ac);
-    wire(hullOut, gHullView, aboard);
+    wire(this.hullOut, gHullView, aboard);
     follow('hullView', gHullView.gain);
 
     // ---- the drive, through the air: a roar that brightens with the throttle, a bright edge, the crackle
@@ -338,7 +346,7 @@ export class Engine {
     wire(air, filter(ac, 'bandpass', 480, 0.5), gFans, cabin);
     wire(oscillator(ac, 'sine', 400), gElec, cabin);
     wire(oscillator(ac, 'sine', 1200), gainOf(ac, 0.25), gElec);
-    wire(cabin, gCabinView, aboard);
+    wire(this.cabin, gCabinView, aboard);
     level('fans', gFans.gain);
     level('elec', gElec.gain);
     follow('cabinView', gCabinView.gain);
@@ -347,53 +355,53 @@ export class Engine {
     this.strikes = [];
     for (let k = 0; k < 4; k++) {
       const f = filter(ac, 'lowpass', 600, 0.7), g = gainOf(ac);
-      wire(nB, f, g, hullIn);
+      wire(nB, f, g, this.hullIn);
       wire(g, gainOf(ac, TRIM.strikeAir), knocks);   // to a camera outside, the knock itself; aboard, the hull's ring
       this.strikes.push({ f, g });
     }
     this.thumps = [];
     for (let k = 0; k < 3; k++) {
       const o = oscillator(ac, 'sine', 60), g = gainOf(ac);
-      wire(o, g, hullOut);
+      wire(o, g, this.hullOut);
       wire(g, gainOf(ac, 0.7), knocks);
       this.thumps.push({ o, g });
     }
     this.bumps = [];   // the runway's joints under the wheels: a dull knock each, felt more than heard
     for (let k = 0; k < 4; k++) {
       const g = gainOf(ac);
-      wire(nB, filter(ac, 'lowpass', 140, 0.8), g, hullOut);
-      wire(g, gainOf(ac, TOUCH), hullIn);
+      wire(nB, filter(ac, 'lowpass', 140, 0.8), g, this.hullOut);
+      wire(g, gainOf(ac, TOUCH), this.hullIn);
       this.bumps.push(g);
     }
     this.nextBump = 0;
     this.screechBP = filter(ac, 'bandpass', 1000, 7);
     this.gScreech = gainOf(ac);
     wire(nA, this.screechBP, this.gScreech, knocks);
-    wire(this.gScreech, gainOf(ac, 0.4), hullOut);
+    wire(this.gScreech, gainOf(ac, 0.4), this.hullOut);
     this.motor = oscillator(ac, 'sawtooth', 150);
     this.gMotor = gainOf(ac);
-    wire(this.motor, filter(ac, 'lowpass', 520, 0.8), this.gMotor, hullOut);
-    wire(this.gMotor, gainOf(ac, TOUCH), hullIn);
+    wire(this.motor, filter(ac, 'lowpass', 520, 0.8), this.gMotor, this.hullOut);
+    wire(this.gMotor, gainOf(ac, TOUCH), this.hullIn);
     this.hissBP = filter(ac, 'bandpass', 2400, 1);
     this.gHiss = gainOf(ac);
-    wire(nA, this.hissBP, this.gHiss, cabin);
+    wire(nA, this.hissBP, this.gHiss, this.cabin);
 
     // ---- where the ear is. Aboard: the cabin's wall takes the high notes from what the air brings.
     const gJetAboard = gainOf(ac), gSkinAboard = gainOf(ac), wall = filter(ac, 'lowpass', 420, 0.6);
-    wire(jet, gJetAboard, wall, aboard);
-    wire(skin, gSkinAboard, wall);
+    wire(this.jet, gJetAboard, wall, aboard);
+    wire(this.skin, gSkinAboard, wall);
     follow('jetAboard', gJetAboard.gain);
     follow('skinAboard', gSkinAboard.gain);
     // Outside: what the air carries to the camera, late by the way there, thinned by it, and from where the
     // drive is: the drive, and the hull and the cabin as they sound through the skin.
     const delay = ac.createDelay(MAX_DELAY + 0.5), absorb = filter(ac, 'lowpass', 18000, 0.5), gOut = gainOf(ac), where = placer(ac);
     delay.delayTime.value = 0.2;
-    jet.connect(delay);
-    skin.connect(delay);
+    this.jet.connect(delay);
+    this.skin.connect(delay);
     wire(knocks, gKnocksAir, delay);
     const gHullAir = gainOf(ac), gCabinAir = gainOf(ac);
-    wire(hullOut, gHullAir, delay);
-    wire(cabin, gCabinAir, delay);
+    wire(this.hullOut, gHullAir, delay);
+    wire(this.cabin, gCabinAir, delay);
     follow('hullAir', gHullAir.gain);
     follow('cabinAir', gCabinAir.gain);
     wire(delay, absorb, gOut, where.node, ext);
@@ -491,8 +499,40 @@ export class Engine {
       this.rooms[name] = conv;
     }
     near.connect(out);
-    wire(out, gRing, this.mixBus);
+    wire(out, gRing, this.rest(this.mixBus));
     follow('ring', gRing.gain);
+  }
+
+  // ---- the others' voices (sound-bus.js says what each part of a bus is for)
+
+  // Everything the mix keeps sounding steps back by depth dB from t, holds and comes back. A second one before the
+  // first has come back takes over from it.
+  duck({ t = this.ac.currentTime, depth = 12, attack = 0.02, hold = 0.2, release = 0.8 } = {}) {
+    const to = Math.pow(10, -fin(depth, 12, 0, 60) / 20), a = fin(attack, 0.02, 0.002, 2), h = fin(hold, 0.2, 0, 10), r = fin(release, 0.8, 0.02, 10);
+    for (const p of this.ducked) {
+      p.cancelScheduledValues(t);
+      p.setTargetAtTime(to, t, a / 3);
+      p.setTargetAtTime(1, t + a + h, r / 3);
+    }
+  }
+
+  // A bus for a joined voice. where: what tells it where the ear is.
+  bus(name, where = () => null) {
+    const ac = this.ac, gains = [], input = (into) => { const g = gainOf(ac, 1); g.connect(into); gains.push(g.gain); return g; };
+    const ear = input(this.ext);
+    return {
+      name, ac, where, ear, hull: input(this.hullIn), body: input(this.hullOut), cabin: input(this.cabin), skin: input(this.skin),
+      now: () => ac.currentTime + 0.005,
+      at: (dir) => {
+        const g = gainOf(ac, 1), p = placer(ac), d = unitDir(dir, [0, 0, -1]);
+        if (p.x) { p.x.value = d[0]; p.y.value = d[1]; p.z.value = d[2]; }
+        wire(g, p.node, ear);
+        return g;
+      },
+      level: (v, seconds = 0.05) => { for (const g of gains) g.setTargetAtTime(fin(v, 1, 0, 4), ac.currentTime, fin(seconds, 0.05, 0.005, 5) / 3); },
+      duck: (how) => this.duck(how),
+      noise: (t, seconds) => this.noise(t, fin(seconds, 0.5, 0.005, 2)),
+    };
   }
 
   // The room the ear is in, for a scene (1 the band, 2 the hub's lobby, 3 a car), its answer made if it is not yet:
@@ -862,6 +902,7 @@ const st = {
   updatedAt: -1e9,     // when update() last ran, ms: a frame another part draws does not call it
   stepAt: 0, stepSide: 1, sleep: 0, meter: null, scratch: null, warned: {},
   walking: false, ticked: false, canal: new Float64Array(2), liftOut: new Float64Array(2), ear: new Float64Array(3), bubbleDebt: 0,
+  buses: new Map(),    // each joined voice's bus, by its name; null for one that failed
 };
 
 function say(text) { if (st.ctx) st.ctx.say(text); }
@@ -886,6 +927,7 @@ function start() {
   try {
     st.ac = new AC({ latencyHint: 'interactive' });
     st.engine = new Engine(st.ac);
+    for (const v of joined()) seat(v);
     st.ac.onstatechange = showState;
     requestAnimationFrame(tick);
   } catch (e) {
@@ -896,6 +938,28 @@ function start() {
   }
   showState();
 }
+
+// Where the ear is, for the others' voices.
+function where() {
+  const i = st.inputs, ring = i.scene > 0.5;
+  return { aboard: !ring && !(i.outside > 0.5), outside: !ring && i.outside > 0.5, ring, air: i.rho / RHO0, sound: i.sound, delay: i.delay, path: i.path, heard: i.heard, dir: [i.dirX, i.dirY, i.dirZ] };
+}
+
+// Give a joined voice its bus and let it build on it. One that fails says so and is left out; the rest sounds on.
+function seat(voice) {
+  if (!st.engine || st.buses.has(voice.name)) return;
+  const bus = st.engine.bus(voice.name, where);
+  st.buses.set(voice.name, bus);
+  if (voice.build) hearOut(voice, () => voice.build(bus));
+}
+function hearOut(voice, f) {
+  try { f(); } catch (e) {
+    st.buses.set(voice.name, null);
+    say(`Sound: ${voice.name} failed: ${e.message || e}`);
+    console.error(`sound: the voice "${voice.name}" failed`, e);
+  }
+}
+onJoin(seat);
 
 function wake() {
   clearTimeout(st.sleep);
@@ -1022,6 +1086,7 @@ function listen(ctx, owned) {
   i.scene = st.scene !== null ? st.scene : owned ? 1 : 0;
   i.lift = st.set.lift;
   i.car = 0; i.canal = 0; i.draught = 0;
+  i.barrier = taken('transonic') ? 0 : 1;
   i.warp = owned ? 1 : ctx.state.warp;
   i.skipping = ctx.state.skipping ? 1 : 0;
   i.volume = st.volume;
@@ -1044,8 +1109,8 @@ function play(ctx, owned) {
   const t = now + 0.005;
   if (ev.ignition) e.ignition(t, ev.ignition);
   if (ev.shutdown) e.shutdown(t, ev.shutdown);
-  if (ev.boom && !i.outside) e.boom(t, 1);
-  if (st.boomOut > 0) e.nwave(t, st.boomOut, st.boomSec);
+  if (ev.boom && !i.outside && !taken('boom')) e.boom(t, 1);
+  if (st.boomOut > 0 && !taken('nwave')) e.nwave(t, st.boomOut, st.boomSec);
   if (ev.gear) e.gear(t, ev.gear > 0);
   if (ev.touchdown) e.touchdown(t, ev.touchdown, ev.screech);
   if (ev.crash) e.crash(t);
@@ -1062,6 +1127,7 @@ function play(ctx, owned) {
     const n = joints(st.rolled0, st.rolled, st.jointAt), span = Math.min(0.1, Math.max(0, ctx.dt || 0));
     for (let k = 0; k < n; k++) e.bump(t + 0.02 + st.jointAt[k] * span, st.mix.joint * (0.8 + 0.2 * Math.random()));
   }
+  for (const v of joined()) { const bus = st.buses.get(v.name); if (bus && v.frame) hearOut(v, () => v.frame(bus, ctx)); }
 }
 
 // The walk, heard: the walker's place (the band, the hub's lobby, a car) from its readouts, the canal, the
@@ -1192,6 +1258,7 @@ const api = {
     st.scene = name === null ? null : SCENES[name];
     return true;
   },
+  join: joinSound,   // a voice of the caller's own, on a bus of its own (sound-bus.js)
   volume(v) { return v === undefined ? st.volume : setVolume(v); },
   mute(on = true) { want(!on); return !st.wanted; },
   get on() { return audible(); },
