@@ -51,6 +51,7 @@ const double V_CLIMB = 8.0;                  // m/s: the throttle's climb and si
 const double YAW_RATE = 12 * D2R;            // rad/s at full pedal
 const double HOLD_LEAD = V_TRC + 3;          // m/s: in the open Ring the speed the hold keeps runs no further ahead of the craft's than this
 const double HOLD_SHARE = 0.9, HOLD_LEAN = 27 * D2R;   // and for the way along it asks no more of the drive, nor more lean, than leaves the height its own
+const double HOLD_GRIP = 0.6;                // nor goes faster than leaves it this over what the air's moment takes to hold its attitude
 // the tyres at rest: a spring and a damper to their spot, as stiff as the legs' own (GEAR_K, GEAR_C), as far as
 // the runway's side grip, eight tenths of the load
 const double K_TYRE = 2.0e6, C_TYRE = 3.0e5, MU_TYRE = 0.8;
@@ -1101,6 +1102,23 @@ static V3 heightFirst(const State& s, const Over& o, V3 fs, V3 nose, V3 up) {
     return dot(need, up) < 0 ? fs : air + up * high + ahead * x + side * y;
 }
 
+// How fast through the open Ring's air the hold may take the craft, m/s, turned and moving as it is: to where the air's
+// turning moment on it is HOLD_GRIP of what the gimbal, the small thrusters and the jets at its ends can hold against,
+// since that moment goes as the speed's square. Tail first or askew the air wants the craft's nose about, and past some
+// 65 m/s it has it, whatever the drive has left. (Its surfaces are not counted: they lose their hold in a stall.)
+static double holdsAttitudeTo(const State& s, const Over& o, V3 wind) {
+    const Frame f = frameAt(timeOf(s));
+    double a[OC_AIR_FIELDS];
+    oc_ring_air(o.h, o.c, a);
+    const V3 vb = irot(s.q, fromRing(f, o.u) - wind);
+    V3 push{0, 0, 0}, turn{0, 0, 0};
+    airPush(vb, Air{a[OC_AIR_RHO], a[OC_AIR_PRESSURE], a[OC_AIR_TEMP], a[OC_AIR_SOUND]}, V3{0, 0, 0}, 0, &push, &turn);
+    const double jet = s.thr * std::sin(s.nozzle);
+    const double share = std::fmax(std::fabs(turn.x) / (IXX * (RCS_ANG[0] + ROLL_POST_ANG * jet)),
+                                   std::fmax(std::fabs(turn.y) / (IYY * (RCS_ANG[1] + TVC_ANG * s.thr + LIFT_JET_ANG * jet)), std::fabs(turn.z) / (IZZ * (RCS_ANG[2] + TVC_ANG * s.thr))));
+    return share > 1e-3 ? norm(vb) * std::sqrt(HOLD_GRIP / share) : 1e9;
+}
+
 bool deckPilot(State& s, const Local& L, double* throttle) {
     DeckState& k = s.deck;
     if (!ring.valid) return false;
@@ -1158,6 +1176,11 @@ bool deckPilot(State& s, const Local& L, double* throttle) {
     else if (!k.holding && std::fabs(o.us) < 0.3) { k.holding = 1; k.holdPos.x = o.p.x; k.holdPos.z = o.p.z; }
     if (tc != 0) k.holdingC = 0;
     else if (!k.holdingC && std::fabs(o.u.y) < 0.3) { k.holdingC = 1; k.holdPos.y = o.p.y; }
+    if (L.inRing) {   // and in the Ring's air no faster through it than the hold can keep the craft's attitude
+        const V3 blows = ringWind(s, t, s.r), w = toRing(f, blows);
+        const double ws0 = dot(w, o.spin), as = ws - ws0, ac = wc - w.y, asked = std::hypot(as, ac), most = holdsAttitudeTo(s, o, blows);
+        if (asked > most) { ws = ws0 + as * most / asked; wc = w.y + ac * most / asked; }
+    }
     if (k.holding) ws = -clampd(K_HP_H * R * wrap(o.th - std::atan2(k.holdPos.x, k.holdPos.z)), -3, 3);
     if (k.holdingC) wc = -clampd(K_HP_H * (o.c - k.holdPos.y), -3, 3);
     k.cmdS = ws;
