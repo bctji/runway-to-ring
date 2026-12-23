@@ -43,23 +43,23 @@ const FRAG = /* glsl */ `
     // the vortex over this side: out along the strake and the wing, then away with the air
     vec2 c = vec2(-0.35 + 0.30 * (s - 1.2) * up + past * uFlow.y / max(-uFlow.x, 0.25), s * mix(0.84, 0.70, up) - 0.02 * past);
     float rc = 0.10 + 0.135 * max(s - 1.7, 0.0) + 0.02 * past;
-    float from = mix(-60.0, 11.0, uMist.w), burst = smoothstep(from + 4.0, from - 5.0, q.x);
+    float from = mix(-60.0, 11.0, uMist.w), burst = 1.0 - smoothstep(from - 5.0, from + 4.0, q.x);
     rc *= 1.0 + 1.3 * burst;
     vec2 e = vec2(q.y - c.x, az - c.y);
-    float r = length(e), on = smoothstep(9.8, 7.5, q.x);
+    float r = length(e), on = (1.0 - smoothstep(7.5, 9.8, q.x));
     if (r < 2.6 * rc && on > 0.0) {
       float a = (q.x + run * 0.8) * 1.1 / (rc + 0.45);   // the sheet winds round the core as it goes
       vec2 w = vec2(e.x * cos(a) - e.y * sin(a), e.x * sin(a) + e.y * cos(a));
       vec2 n = grain(vec3(w * 0.13 / (0.35 + rc), (q.x + run) * 0.035));
-      float rope = exp(-pow(r / (0.20 * rc + 0.05), 2.0)) * (1.0 - 0.92 * burst);
-      float roll = exp(-pow((r - rc * 0.86) / (0.30 * rc), 2.0)) * smoothstep(0.30, 0.62, n.x + 0.2 * n.y);
+      float rope = exp(-sq(r / (0.20 * rc + 0.05))) * (1.0 - 0.92 * burst);
+      float roll = exp(-sq((r - rc * 0.86) / (0.30 * rc))) * smoothstep(0.30, 0.62, n.x + 0.2 * n.y);
       D += on * (uMist.x * rope + (0.30 * uMist.x + uMist.y) * 0.55 * roll * (1.0 - 0.5 * burst));
-      D += on * uMist.x * 0.35 * burst * exp(-pow(r / (1.3 * rc), 2.0)) * smoothstep(0.42, 0.75, n.x);
+      D += on * uMist.x * 0.35 * burst * exp(-sq(r / (1.3 * rc))) * smoothstep(0.42, 0.75, n.x);
     }
     // the haze over the upper side: thickest where the wing is, gone where the flow is brought back at the trailing edge
     if (uMist.y > 0.001 && q.x < 7.0 && q.x > -16.0) {
       float body = az < 2.1 ? 2.1 * sqrt(1.0 - az * az / 4.41) : 0.0, h = q.y + 0.35 - body;
-      float on2 = smoothstep(0.0, 1.0, s - 0.7 - az) * smoothstep(7.0, 0.0, q.x) * smoothstep(-15.4, -13.4, q.x);
+      float on2 = smoothstep(0.0, 1.0, s - 0.7 - az) * (1.0 - smoothstep(0.0, 7.0, q.x)) * smoothstep(-15.4, -13.4, q.x);
       if (h > -0.3 && on2 > 0.0) {
         float n = grain(vec3(q.z * 0.10, h * 0.13, (q.x + run) * 0.022)).r;
         D += uMist.y * 0.45 * on2 * exp(-max(h, 0.0) / 0.55) * smoothstep(0.28, 0.72, n);
@@ -73,15 +73,15 @@ const FRAG = /* glsl */ `
         float edge = min(spanAt(p.x) - abs(p.z), p.x + 15.6) + 0.02 * t;
         vec2 n = grain((q - uFlow * run) * 0.036), f = grain((q - uFlow * run * 1.15) * 0.11);
         float body = smoothstep(-1.2 - 0.12 * t, 1.6, edge) * exp(-t / 13.0) * smoothstep(0.0, 1.0, t);
-        D += uMist.z * body * smoothstep(0.38 + 0.012 * t, 0.80, n.x * 0.72 + f.x * 0.42);
+        D += uMist.z * body * smoothstep(min(0.38 + 0.012 * t, 0.78), 0.80, n.x * 0.72 + f.x * 0.42);
       }
     }
-    return D * tail * smoothstep(uHigh.y, uHigh.y - 5.0, q.y);
+    return D * tail * (1.0 - smoothstep(uHigh.y - 5.0, uHigh.y, q.y));
   }
   void main() {
     vec3 o = vEye, d = normalize(vHere - o), inv = 1.0 / (d + vec3(1e-7));
     vec3 a = (uLow - o) * inv, b = (uHigh - o) * inv, lo = min(a, b), hi = max(a, b);
-    float t0 = max(0.0, max(lo.x, max(lo.y, lo.z))), t1 = min(min(hi.x, min(hi.y, hi.z)), min(toCraft(), toFloor(o, d, uFloor)));
+    float t0 = max(uClear, max(lo.x, max(lo.y, lo.z))), t1 = min(min(hi.x, min(hi.y, hi.z)), min(toCraft(), toFloor(o, d, uFloor)));
     if (t1 <= t0) discard;
     float dt = (t1 - t0) / float(STEPS), t = t0 + dt * speck(), clear = 1.0;
     float glance = dot(d, uSun);
