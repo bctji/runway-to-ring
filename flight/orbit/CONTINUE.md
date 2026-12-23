@@ -13,13 +13,10 @@ up to date at each milestone; the newest state is under **Now**. When the push i
 from ae738b7) and has been told, in plain words, what is new, what to try, and what is wrong with it. They want it kept
 updated, "max quality", and this file kept current (asked five times; the last at 23:20).
 
-**In hand at this moment: a hotfix of that page.** Its WebAssembly core has Emscripten's default 64 KB of stack; `oc::State` is
-17 KB and the page was seen 52 KB deep, two tests over the end: it may corrupt a flight. The cure is one line in
-`flight/orbit/CMakeLists.txt`, `add_link_options(-sSTACK_SIZE=1048576)` (taken from lane/autoland-display). Build wasm and page,
-run `core contracts scenes autoland-page alive`, commit, push, update the artifact (base version 1798067595-a16e), tell the
-owner to reload.
+**The hotfix is out** (23:20, version 1798068008-7699, the base for the next update): the page's core had 64 KB of stack and went 52
+KB deep and more; it has a megabyte now (`CMakeLists.txt`). In hand now: the merge round of the table below, from fa909ce on.
 
-- `orbit-sketch` at c35b89d, pushed. In it: the contracts; ring-air 7738b2d; autoland c7937e2 and its display and tours c97f6b1;
+- `orbit-sketch` at fa909ce and after, pushed. In it: the contracts; ring-air 7738b2d; autoland c7937e2 and its display and tours c97f6b1;
   thrust-vectoring d1e8590; sonic-boom b94794c; craft-fx 70b5fc4; earth 4065d4c; ring-scenery 2150156; sound 7a88c91; walk 9f27d51;
   pads-scenes 9215699; the ultra tier; the open Ring as the page's default; `alive.test.mjs`; `shaders.test.mjs`.
 - Native ctest 343 of 343 (six minutes at `-j2`); 75 of 77 page files green; the crew's flight ends with hash 7b2cae00.
@@ -50,11 +47,10 @@ owner to reload.
 
 **Next**
 
-1. Finish the hotfix above.
-2. Merge the table, in about its order, with `m.sh` and `res.py`; build, both suites, look; push; update the page; tell the owner.
-3. Try hard to crash the craft with the guard on, by hands of every kind, before it goes to the owner: promised to them.
-4. Tell the manual the commit for its final plates.
-5. A second wave of fresh eyes on the merged build: physics audit, play-test, speed per tier, a look at every picture.
+1. Merge the table, in about its order, with `m.sh` and `res.py`; build, both suites, look; push; update the page; tell the owner.
+2. Try hard to crash the craft with the guard on, by hands of every kind, before it goes to the owner: promised to them.
+3. Tell the manual the commit for its final plates.
+4. A second wave of fresh eyes on the merged build: physics audit, play-test, speed per tier, a look at every picture.
 
 Tools of the integrating session, kept in `.lane/integration/` (their paths point at a scratchpad: set `S` and `R` at their top):
 `trial.sh "<lanes>"` merges lanes in a throwaway worktree and builds; `m.sh` defines `m <lane> <words>`, which merges for good;
@@ -144,7 +140,7 @@ walk after ring-ground; sound; the manual last.
 2. Decide whether the open Ring is the page's default (the core's stays roofed, so its hashes stand).
 3. Release: README, the pull request's text (https://github.com/bochen2029-pixel/a32x-cbt/pull/1, a draft: never merged
    without the owner's word), the hosted page (https://claude.ai/artifact/PB6pcca87oqNiikJSXQRbo, slug
-   b3921353-b829-4240-ae83-b213319c961a, base version for the next update 1798067595-a16e; never while a key on the page answers
+   b3921353-b829-4240-ae83-b213319c961a, base version for the next update 1798068008-7699; never while a key on the page answers
    "not built yet"), the manual's final plates and PDF,
    `node flight/orbit/tools/standalone.mjs --force` and `orbit-standalone`, the handoff zip (its canon file,
    `ARCHITECTURE.md`, is only in the zip the owner has).
