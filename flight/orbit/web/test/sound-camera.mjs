@@ -1,6 +1,9 @@
 // Where the eye is, for the sound's laboratory (sound-lab-page.mjs, in a browser) and for the page stood in for (sound-stand.mjs, in
-// node): main.js's camera and, over the Ring's deck, deck-view.js's. Pure. Not a test itself. MIT.
+// node): main.js's camera; over the Ring's deck deck-view.js's; and on the autoland's approach autoland-view.js's, behind the craft or
+// beside the pad. Pure. Not a test itself. MIT.
 
+import { AL_PH, onApproach } from '../src/autoland-hud.js';
+import { approachEye, ringFrame, standEye, velocityOver } from '../src/autoland-math.js';
 import { AUTO, HUB_PORT_M, SAS } from '../src/core.js';
 import { DECK_PH } from '../src/deck-hud.js';
 import { RE, add, cross, dot, length, scale, sub, three, unit } from '../src/frames.js';
@@ -14,11 +17,17 @@ export function cameraPose(L, s, axes, P, up) {
     const bodyUp = scale(axes.down, -1), eye = add(add(P, scale(axes.fwd, 11.6)), scale(bodyUp, 1.85));
     return { eye, target: add(eye, add(axes.fwd, scale(bodyUp, -0.12))), up: bodyUp };
   }
+  const al = L.core.autoland, d = L.core.deck;
+  if (al && (onApproach(s, al) || (Math.round(al.phase) === AL_PH.landed && d.onDeck > 0.5)) && !(s.crashed > 0)) {   // autoland-view.js, pose()
+    const F = ringFrame(s), place = F.place(P), pad = al.pad >= 0 ? Math.round(al.pad) : 1;
+    const e = view === 'chase' ? approachEye({ place, velocity: velocityOver(place, d), pad, toGo: al.toGo }, look) : standEye({ place, pad }, look);
+    return { eye: F.point(e.eye), target: F.point(e.target), up: F.fromRing(e.up) };
+  }
   if (view === 'from the Ring') {
     const eye = sub([s.ringE, s.ringN, s.ringU], scale([s.ringAxE, s.ringAxN, s.ringAxU], HUB_PORT_M + 120));
     return { eye, target: P, up: unit(add(eye, [0, 0, RE])) };
   }
-  if (overDeck(s, L.core.deck)) return deckPose(s, P, look);
+  if (overDeck(s, d)) return deckPose(s, P, look);
   let h = sub(axes.fwd, scale(up, dot(axes.fwd, up)));
   if (length(h) < 0.2 && L.heading) h = L.heading;
   h = unit(h);
@@ -28,11 +37,11 @@ export function cameraPose(L, s, axes, P, up) {
   return { eye: keepAbove(add(P, scale(back, look.dist)), up), target: add(P, scale(up, 2.5)), up };
 }
 
-// deck-view.js, view(): when the chase view is the deck's, and what it is then: behind the craft on its track over the deck, and some
-// way over it, looking along the deck. The autoland's own view, wherever it comes to be drawn, stands likewise.
+// deck-view.js, pose(): when the chase view is the deck's, and what it is then: behind the craft on its track over the deck, and some
+// way over it, looking along the deck.
 function overDeck(s, d) {
   const auto = Math.round(s.auto);
-  return (auto === AUTO.deck && Math.round(d.phase) >= DECK_PH.depart) || auto === AUTO.takeoff || auto === AUTO.autoland || d.onDeck > 0.5 || (auto === AUTO.off && Math.round(s.sas) === SAS.deck && s.ringRange < 9000);
+  return (auto === AUTO.deck && Math.round(d.phase) >= DECK_PH.depart) || auto === AUTO.takeoff || d.onDeck > 0.5 || (auto === AUTO.off && Math.round(s.sas) === SAS.deck && s.ringRange < 9000);
 }
 function deckPose(s, P, look) {
   const axis = [s.ringAxE, s.ringAxN, s.ringAxU], rel = sub(P, [s.ringE, s.ringN, s.ringU]), out = unit(sub(rel, scale(axis, dot(rel, axis))));
