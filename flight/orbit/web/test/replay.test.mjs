@@ -33,8 +33,8 @@ const paper = () => ({ s: Object.fromEntries(OUT.map((n) => [n, 0])), blocks: [{
 
 test('the tape gives back what was read out: at a mark as it was, between two on the way, and what is counted when it changed', () => {
   const c = paper(), tape = new Tape(c), put = (t, more, deck) => { Object.assign(c.s, { t, qw: 1, ...more }); Object.assign(c.deck, deck); tape.keep(c); };
-  put(10, { alt: 100.5, hdg: 350, phase: 3 }, { phase: 5, height: 20.25 });
-  put(10.04, { alt: 104.5, hdg: 10, phase: 4, qw: -Math.SQRT1_2, qz: -Math.SQRT1_2 }, { phase: 6, height: 18.25 });
+  put(10, { alt: 100.5, hdg: 350.5, phase: 3 }, { phase: 5, height: 20.25 });
+  put(10.04, { alt: 104.5, hdg: 10.5, phase: 4, qw: -Math.SQRT1_2, qz: -Math.SQRT1_2 }, { phase: 6, height: 18.25 });
   put(10.05, { alt: 999 }, {});                             // too soon after: not kept
   const clip = tape.cut(0, 99), into = paper();
   assert.equal(clip.marks.length, 2);
@@ -42,7 +42,7 @@ test('the tape gives back what was read out: at a mark as it was, between two on
   assert.ok(Math.abs(into.s.alt - 102.5) < 1e-9 && Math.abs(into.deck.height - 19.25) < 1e-9 && Math.abs(into.s.t - 10.02) < 1e-12);
   assert.equal(into.s.phase, 3, 'a phase is not half of the next');
   assert.equal(into.deck.phase, 5);
-  assert.equal(into.s.hdg, 350, 'from 350 to 10 degrees is not by way of 180');
+  assert.equal(into.s.hdg, 350.5, 'from 350 to 10 degrees is not by way of 180');
   // half way between level and a quarter turn, though it was kept with the other sign: an eighth, and a whole quaternion
   assert.ok(Math.abs(Math.hypot(into.s.qw, into.s.qx, into.s.qy, into.s.qz) - 1) < 1e-12);
   assert.ok(Math.abs((2 * Math.acos(Math.abs(into.s.qw)) * 180) / Math.PI - 45) < 0.1, `${into.s.qw}`);
@@ -65,15 +65,23 @@ test('the tape is as long as it is: the oldest marks give way, however long the 
   assert.equal(tape.marks.length, 1500);
   assert.ok(tape.marks[0].t > 2499 * EVERY && tape.marks.at(-1).t === 3999 * EVERY);
   assert.equal(tape.cut(0, 1), null, 'gone');
+  // a clip is its own: what is kept after it, in the places its marks had on the tape, is not in it
+  c.s.alt = 7;
+  c.s.t += EVERY;
+  tape.keep(c);
+  const clip = tape.cut(c.s.t - 2, c.s.t), into = paper();
+  c.s.alt = 8;
+  for (let i = 0; i < 1600; i++) { c.s.t += EVERY; tape.keep(c); }
+  assert.equal(clip.at(clip.to, into).s.alt, 7);
   // whether it saw a thing happen: with marks close on either side and a while before
-  const end = 3999 * EVERY;
+  const end = c.s.t;
   assert.ok(tape.saw(end - 5));
   assert.ok(!tape.saw(10), 'worn away');
   assert.ok(!tape.saw(end + 0.1), 'not come to yet');
   assert.ok(!tape.saw(tape.marks[0].t + 1), 'no run up to it');
   c.s.t = end + 20;
   tape.keep(c);
-  assert.ok(!tape.saw(end + 10), 'skipped over');
+  assert.ok(!tape.saw(end + 0.5) && !tape.saw(end + 10), 'skipped over');
 });
 
 test('the touch shown is the last there was, and a crash is none', () => {
@@ -131,7 +139,7 @@ test('every camera has the craft in its frame and stands clear of it, the ground
         else {
           const r = ringOf(s).of(cam.eye);
           if (kind === 'deck') assert.ok(r.h > 1 && r.h < 60 && Math.abs(r.c) < RING.width / 2 - 20, `${say}: ${r.h.toFixed(1)} m over the floor`);
-          else assert.ok(r.c < -HUB_PORT_M + 3 || Math.hypot(...sub(cam.eye, ringOf(s).R)) > HUB_PORT_M, `${say}: inside the hub`);
+          else assert.ok(r.c < -HUB_PORT_M + 3, `${say}: in the hub, or behind it`);
         }
         // and it does not jump: no camera moves against the craft by more than its flight does
         if (last) assert.ok(length(sub(sub(cam.eye, P), last)) < 8, `${say}: jumps ${length(sub(sub(cam.eye, P), last)).toFixed(1)} m`);

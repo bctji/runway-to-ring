@@ -144,7 +144,10 @@ test('each is lost the ways it says', { skip: noCore }, async () => {
   await lose('dock', (n, h) => { h.tx = 1; }, /struck|hit/i);
   await lose('pad', (n, h) => { h.throttle = 0; }, /^That is pad 2: pad 3 is the one$/);
   await lose('glide', (n, h) => { h.pitch = -0.4; }, /^Into the ground/);
-  await lose('slalom', (n, h) => { h.pitch = n.s.roll > 40 ? 0.4 : 0; h.roll = n.s.roll < 50 ? 0.5 : 0; h.throttle = 0.5; }, /missed|never over|Into the ground/);
+  await lose('slalom', (n, h) => { h.pitch = -0.5; }, /^Into the ground$/);
+  // the glide let down too soon: a touch short of the threshold is no landing on the runway, however soft
+  const short = await fly('glide', { speed: 122, keep: 200 }, c);
+  assert.match(short.lost || told(short), /^Down \d+ m short of the runway$/);
   // and handed to a crew, any of them
   for (const [id, mode] of [['dock', AUTO.dock], ['pad', AUTO.deck], ['slalom', AUTO.return]]) {
     const r = await fly(id, { hands: (n, h, o) => { if (o.judge.run.t0 + 1 < n.s.t) c.auto(mode); } }, c);
@@ -159,6 +162,20 @@ test('the rings: the way is cut where it crosses a ring\'s plane, forwards only,
   assert.equal(through(g, along(10), along(-30)), null, 'backwards');
   assert.equal(through(g, along(-30), along(-10)), null, 'not there yet');
   assert.equal(GATES.length, 7);
+  // from one side of the line to the other, the second to the right of whoever flies in
+  assert.deepEqual(GATES.map(({ at, way }) => Math.sign(Math.round((at[0] * way[1] - at[1] * way[0]) / 10))), [0, 1, -1, 1, -1, 1, 0]);
+  // through all but two of them, straight from each to the next: five sevenths of the rings, and the time's own part
+  const task = challengeOf('slalom'), s = { t: 0, auto: 0, crashed: 0, siteE: 0, siteN: 0, siteU: 0 }, judge = new Judge(task, { s });
+  GATES.forEach((ring, i) => {
+    for (const d of [-40, 40]) {
+      const side = i === 3 ? GATE_R + 5 : i === 5 ? -GATE_R - 60 : GATE_R - 5, p = ring.at.map((x, k) => x + ring.way[k] * d + (k === 2 ? side : 0));
+      Object.assign(s, { t: s.t + (d < 0 ? 8 : 2), siteE: p[0], siteN: p[1], siteU: p[2] });
+      judge.watch({ s });
+    }
+  });
+  assert.deepEqual(judge.run.passed, [true, true, true, false, true, false, true]);
+  assert.deepEqual(judge.over.parts[0], ['5 rings of 7', 357, 500]);
+  assert.match(judge.over.parts[1][0], /^in 1:00\.0$/);   // from the first ring's plane to the last's: six tens
   // over 17C's numbers at the last, and each within 150 m of the line, 2.4 km and more from the one before
   const last = GATES.at(-1).at;
   assert.ok(Math.hypot(last[0], last[1]) < 60 && Math.abs(last[2] - 160) < 1, `${last}`);
