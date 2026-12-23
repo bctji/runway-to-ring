@@ -116,7 +116,7 @@ const FRAGMENT = /* glsl */ `
       vec2 o = q.yz + t * r.yz;
       c += uDay * 1.3 * smoothstep(-b, b, MOUTH.x - o.x) * smoothstep(-b, b, MOUTH.y - abs(o.y));
     }
-    if (r.y > 1e-3) {
+    if (r.y > 1e-3 && q.y < LAMPS_Y) {
       float t = (LAMPS_Y - q.y) / r.y, b = 0.04 + rough * t;
       vec2 o = q.xz + t * r.xz;
       float z = abs(o.y - LAMPS_Z * clamp(floor(o.y / LAMPS_Z + 0.5), -1.0, 1.0)), x = abs(every(o.x + 26.0, ${f(HALL.every)}));

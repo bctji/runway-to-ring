@@ -83,7 +83,8 @@ export class OpenStage {
     this.scene.add(this.sun, this.sun.target, this.sky, this.yard.group);
     this.shade = new Shade();
     floorAxes(HALL.s, HALL.c, this.shade.hangar.matrix);
-    this.scene.add(this.shade.craft, this.shade.hangar);
+    this.shade.spill.matrix.copy(this.shade.hangar.matrix);
+    this.scene.add(...this.shade.all);
     this.lamps = null;       // the pads' lamps as they are from beside them
     this.ladder = ladder();
     this.tube = [0, 0, 0];   // the light of the hangar's screen, and how light it is about it: walk-view.js
@@ -118,6 +119,7 @@ export class OpenStage {
       this.scene.add(ctx.ring.group);
       ctx.ring.group.visible = true;
     }
+    this.sinkRing(ctx);
     this.dressMarks(ctx);
     // the hangar and the rest, and the light on them
     const light = lightOn(world, this.hallAt, { sun, lit, litPart, earth });
@@ -129,11 +131,13 @@ export class OpenStage {
     this.castInto(world, ctx.craft);
     // the craft, on its legs: where the flight's readouts have it at the step's end, which on the ring is where it is
     const craft = ctx.craft;
-    craft.group.visible = this.shade.craft.visible = o.craft > 0.5;
+    craft.group.visible = this.shade.craft.visible = this.shade.hatch.visible = o.craft > 0.5;
     this.scene.add(craft.group);
     if (!(o.craft > 0.5)) return;
     floorAxes(o.craftS, o.craftC, this.shade.craft.matrix);
-    this.shade.craft.material.uniforms.uTurn.value.set(Math.cos(o.craftTurn), Math.sin(o.craftTurn));
+    const ch = Math.cos(o.craftTurn), sh = Math.sin(o.craftTurn), lx = WALK.ladderX - 0.1, ly = -WALK.ladderY - 0.2;
+    this.shade.craft.material.uniforms.uTurn.value.set(ch, sh);
+    floorAxes(o.craftS + lx * ch - ly * sh, o.craftC + lx * sh + ly * ch, this.shade.hatch.matrix);   // under the open hatch
     const B = fr.bodyAxes([s.qw, s.qx, s.qy, s.qz]), at = siteDirToRing(F0, fr.sub([s.siteE, s.siteN, s.siteU], F0.centre));
     const fwd = siteDirToRing(F0, B.fwd), up = siteDirToRing(F0, fr.scale(B.down, -1)), right = siteDirToRing(F0, B.right);
     craft.update(at, fwd, up, right, s, now, pr, up);
@@ -150,6 +154,17 @@ export class OpenStage {
     const over = Math.max(0, -(at[0] * earth[0] + at[2] * earth[2]) / Math.hypot(at[0], at[2]));   // how high the Earth stands over the deck
     this.sky.position.set(...up);
     this.sky.intensity = 0.3 + 0.45 * litPart * over;
+  }
+
+  // The Ring's plates are flat facets between lines on the floor, so between them they stand over it: by 10 mm at the most,
+  // under the paint and the hangar's floor, but by 41 mm as the low tier cuts them (measured). There the drawing is let out by
+  // as much, so that nothing the walker stands on is under it; its marks are laid by the floor and are brought back.
+  sinkRing(ctx) {
+    const spin = ctx.ring && ctx.ring.spin;
+    if (!spin) return;
+    const k = 1 + (ctx.quality && ctx.quality.name === 'low' ? 0.045 : 0) / RING.floor, marks = spin.getObjectByName('deck-marks');
+    ctx.ring.group.scale.setScalar(k);
+    if (marks) marks.scale.setScalar(1 / k);
   }
 
   // The deck's marks, made for the air (deck-view.js), as somebody on foot has them: its paint laid on the plates along the
@@ -239,6 +254,8 @@ export class OpenStage {
     if (this.casters) for (const t of this.yard.casters) this.casters.remove(t);
     this.casters = null;
     const marks = ctx.ring && ctx.ring.spin.getObjectByName('deck-marks');
+    if (ctx.ring) ctx.ring.group.scale.setScalar(1);
+    if (marks) marks.scale.setScalar(1);
     for (const { m, was } of this.paint || []) m.geometry = was;
     if (marks) for (const g of marks.children) if (g.isInstancedMesh) g.visible = true;
     for (const [m, was] of this.flames || []) m.visible = was;
