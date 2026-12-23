@@ -70,9 +70,23 @@ export const DRAWN = /* glsl */ `
   float hangarOpen(float id, float side) { float who = hash12(vec2(id + 3.0, side * 3.0 + 7.0)); return who < 0.5 ? 27.0 : who < 0.62 ? 11.0 : 0.0; }
 `;
 
+// Each reach's own colour, for the bands of tile along the walls, inside and out. After RING_LIGHT.
+export const REACH_TILE = /* glsl */ `
+  vec3 reachTile(float s) {   // each reach's own colour, for the band of tile over the arcade: one runs into the next at the spokes
+    float x = s / ${f(SPOKE_S)}, k = floor(x), t = smoothstep(0.96, 1.0, fract(x));
+    vec3 c[6];
+    c[0] = vec3(0.42, 0.13, 0.06); c[1] = vec3(0.05, 0.17, 0.32); c[2] = vec3(0.45, 0.28, 0.05);
+    c[3] = vec3(0.07, 0.27, 0.23); c[4] = vec3(0.05, 0.15, 0.07); c[5] = vec3(0.26, 0.09, 0.28);
+    vec3 a = c[0], b = c[1];
+    for (int i = 0; i < 6; i++) { if (abs(mod(k, 6.0) - float(i)) < 0.5) a = c[i]; if (abs(mod(k + 1.0, 6.0) - float(i)) < 0.5) b = c[i]; }
+    return mix(a, b, t);
+  }
+`;
+
 const FRAGMENT = /* glsl */ `
   ${RING_LIGHT}
   ${DRAWN}
+  ${REACH_TILE}
   varying vec3 vPos;
   varying vec3 vN;
   varying vec3 vAt;
@@ -85,15 +99,6 @@ const FRAGMENT = /* glsl */ `
   const float LEAF = 0.62;     // how much of the arcades is grown over (chosen)
 
   float arch(vec2 q, float w, float spring) { return q.y < spring ? abs(q.x) - w : length(vec2(q.x, q.y - spring)) - w; }
-  vec3 reachTile(float s) {   // each reach's own colour, for the band of tile over the arcade: one runs into the next at the spokes
-    float x = s / ${f(SPOKE_S)}, k = floor(x), t = smoothstep(0.96, 1.0, fract(x));
-    vec3 c[6];
-    c[0] = vec3(0.42, 0.13, 0.06); c[1] = vec3(0.05, 0.17, 0.32); c[2] = vec3(0.45, 0.28, 0.05);
-    c[3] = vec3(0.07, 0.27, 0.23); c[4] = vec3(0.05, 0.15, 0.07); c[5] = vec3(0.26, 0.09, 0.28);
-    vec3 a = c[0], b = c[1];
-    for (int i = 0; i < 6; i++) { if (abs(mod(k, 6.0) - float(i)) < 0.5) a = c[i]; if (abs(mod(k + 1.0, 6.0) - float(i)) < 0.5) b = c[i]; }
-    return mix(a, b, t);
-  }
   // A garden behind glass, floors tall metres apart from foot up: trees standing on each, and the lamps under the floor over
   // them. rgb its colour, a how brightly its leaves are lit by night. Far off, its mean.
   vec4 garden(float x, float h, float tall, float seed, float px) {

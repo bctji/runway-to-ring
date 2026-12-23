@@ -170,6 +170,8 @@ test('what moves keeps to its own ground, and is where the clock says: launches 
   assert.ok(fleet.length > 25, `${fleet.length} launches`);
   for (let t = 0; t < 7000; t += 37) {
     for (const b of fleet) { const [s, c] = b.at(t); assert.ok(waterAt(s, c) > 3, `a launch ${waterAt(s, c).toFixed(1)} m from the shore at ${s.toFixed(0)}, ${c.toFixed(0)}, ${t} s`); }
+    const where = fleet.map((b) => b.at(t));
+    for (let i = 0; i < where.length; i++) for (let j = 0; j < i; j++) { const d = Math.hypot(along(where[i][0], where[j][0]), where[i][1] - where[j][1]); assert.ok(d > 7, `launches ${i} and ${j} are ${d.toFixed(1)} m apart at ${t} s`); }
     for (const [s, side] of trams(t)) assert.ok((s > DECK_S0 - 4 && s < DECK_S1 + 4) || (placeAt(s, side * 421.5).kind === 'path' || placeAt(s, side * 421.5).kind === 'water') && onTramway(s, side * 421.5), 'a tram off its way');
   }
   // a launch goes at its own speed, bow first
