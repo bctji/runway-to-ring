@@ -269,6 +269,15 @@ test('on the page: chosen from the menu, flown, scored on a card, the best kept 
     assert.equal(await p.evaluate(() => window.orbitSketch.ctx.near.children.filter((m) => m.geometry && m.geometry.type === 'TorusGeometry' && m.visible).length), 3);
     await p.keyboard.press(' ');
     await until(() => /The crew has it: these are flown by hand/.test(document.querySelector('#score').innerText));
+    // on the glide there is nothing for a crew to fly with: it says so, and the glide goes on
+    await p.keyboard.press('Escape');
+    await p.evaluate(() => window.orbitSketch.command('task-glide'));
+    await until(() => / : 1 of its 5\.7$/.test(document.querySelector('#task em').textContent) && window.orbitSketch.core.s.prop === 0);
+    assert.doesNotMatch(await text('#hint'), /the crew flies home/);
+    await p.keyboard.press(' ');
+    await until(() => /^Nothing in the tank/.test(document.querySelector('#say').textContent));
+    assert.equal(await p.evaluate(() => Math.round(window.orbitSketch.core.s.auto)), AUTO.off);
+    assert.ok(await p.evaluate(() => document.querySelector('#task').classList.contains('shown')));
     // a visit later the best is still there
     const q = await context.newPage();
     await q.goto(`${page.href}?q=low&challenge=pad`, { timeout: 240000 });

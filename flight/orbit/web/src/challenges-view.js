@@ -5,8 +5,10 @@
 
 import * as THREE from 'three';
 import { CHALLENGES, GATES, GATE_R, Judge, challengeOf, fmtTime, keepBest, loadBests, medal } from './challenges.js';
+import { AUTO } from './core.js';
 import { fd } from './fd-view.js';
 import { three } from './frames.js';
+import { ret } from './return-view.js';
 import { scenes } from './scenes.js';
 
 const SETTLE = 1.6;   // s of flight between the end and the card, to see it happen
@@ -91,6 +93,9 @@ export const challenges = {
     this.task = task;
     // The flight director has another way in mind: round to the field over Dallas, and on the glide one that wants a drive.
     this.quiet = id === 'glide' || id === 'slalom';
+    // and the status line would offer the crew the way home at every moment; asked for, they still get it (command)
+    this.home = ret.homeward;
+    ret.homeward = false;
     this.judge = new Judge(task, this.now(ctx));
     this.title.textContent = task.name;
     this.goal.textContent = task.goal;
@@ -104,6 +109,8 @@ export const challenges = {
     this.task = this.judge = null;
     if (this.director) { fd.mode = this.director; this.director = ''; }   // as the pilot had it
     this.quiet = false;
+    if (this.home) ret.homeward = true;
+    this.home = false;
     this.closeCard();
     this.panel.classList.remove('shown');
     this.mark.style.display = 'none';
@@ -121,6 +128,14 @@ export const challenges = {
     if (c === 'reset') { this.start(ctx, this.task.id); return true; }
     if (c === 'scenes' && this.shown) c = 'challenges';                       // from the card, the others
     if (c === 'challenges') { this.closeCard(); scenes.show(ctx, true, 'challenges'); return true; }
+    if (c === 'crew' && this.home && Math.round(ctx.core.s.auto) === AUTO.off) {
+      if (ctx.core.s.prop > 0) {
+        ret.homeward = true;
+        ctx.core.auto(AUTO.return);
+        ctx.say('The crew has it: home to KDFW 17C from here');
+      } else ctx.say('Nothing in the tank: the crew has no drive to fly it with. It is yours to land');
+      return true;
+    }
     if (c === 'tour' || c.startsWith('scene-')) this.end();
     else if (this.shown && c !== 'help' && c !== 'quality') this.end();       // flown on: the card has been read
     return false;
