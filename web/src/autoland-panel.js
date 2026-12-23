@@ -239,11 +239,19 @@ function drawHead(g, w, R, al, { hand, flash, warp, tight = false, names = true 
 }
 
 const kg = (v) => Math.round(v).toLocaleString('en'), metres = (h) => `${h < 100 ? h.toFixed(1) : h.toFixed(0)} m`;
+// Which way a wind blows, by the craft's own nose, up the panel.
+function drawWay(g, x, y, way) {
+  const at = (f, r) => [x + f * Math.sin(way) + r * Math.cos(way), y - f * Math.cos(way) + r * Math.sin(way)];
+  g.strokeStyle = CYAN; g.fillStyle = CYAN; g.lineWidth = 1.5;
+  poly(g, [at(-5.5, 0), at(2, 0)]); g.stroke();
+  poly(g, [at(6, 0), at(0.5, 3.2), at(0.5, -3.2)], true); g.fill();
+}
 function drawFoot(g, w, y, R) {
   let x = 14;
   const put = (name, value) => { x += label(g, name, x, y, { size: 9.5 }) + 5; x += text(g, value, x, y, { size: 11, weight: 500 }) + 14; };
   put('HEIGHT', metres(R.height));
   put('SINK', `${Math.abs(R.sink).toFixed(1)} m/s`);
+  if (R.wind) { const at = x; put('WIND', `  ${R.wind.text}`); drawWay(g, at + 40, y - 4, R.wind.way); }
   const left = R.prop.left > 0 ? `${kg(R.prop.used)} kg used, ${kg(R.prop.left)} left once down` : `${kg(R.prop.used)} kg used: not enough to get down`;
   const vw = text(g, left, w - 14, y, { size: 11, align: 'right', weight: 500, colour: R.prop.ok ? INK : AMBER });
   label(g, 'PROPELLANT', w - 14 - vw - 6, y, { size: 9.5, align: 'right' });
@@ -309,7 +317,7 @@ export class Panel {
     if (this.key !== key) { this.key = key; Object.assign(this.el.style, { left: `${at.x | 0}px`, top: `${at.y | 0}px`, width: `${at.w | 0}px`, height: `${at.h | 0}px` }); }
     const w = at.w | 0, h = at.h | 0, W = Math.round(w * dpr), H = Math.round(h * dpr);
     if (this.canvas.width !== W || this.canvas.height !== H) { this.canvas.width = W; this.canvas.height = H; }
-    const g = this.g, R = readings(s, al, ra);
+    const g = this.g, R = readings(s, al, ra, more.wind);
     if (R.phase !== this.phase) { this.flash = this.phase < 0 ? 0 : 1; this.phase = R.phase; }
     this.flash = Math.max(0, this.flash - more.dt / 5);   // a new phase is boxed for five seconds, as an airliner's is
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -343,6 +351,7 @@ export class Panel {
         const v = `${Math.abs(R.sink).toFixed(1)} m/s`, vw = text(g, v, w - 14, top + gh + 13, { size: 10.5, align: 'right', weight: 500 }), sx = w - 14 - vw - 5, sw = label(g, 'SINK', sx, top + gh + 13, { size: 9, align: 'right' });
         const hx = sx - sw - 14, hw = text(g, metres(R.height), hx, top + gh + 13, { size: 10.5, align: 'right', weight: 500 });
         label(g, 'HEIGHT', hx - hw - 5, top + gh + 13, { size: 9, align: 'right' });
+        if (R.wind) { const wx = 14 + gw + 2 + label(g, 'WIND', 14 + gw + 2, top + gh + 13, { size: 9 }); drawWay(g, wx + 9, top + gh + 9, R.wind.way); text(g, R.wind.text.replace(' m/s', ''), wx + 18, top + gh + 13, { size: 10, weight: 500 }); }
       }
       speed({ x: 14, y, w: cols, h: 36 }, big);
       weight({ x: 14 + step, y, w: cols, h: 36 }, big);

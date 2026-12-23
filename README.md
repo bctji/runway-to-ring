@@ -1527,6 +1527,13 @@ A colour means one thing: pink the path and what the guidance wants, blue what i
 is not as it should be. While it is up, the page's readouts draw in to their first line, the marks for the hub and the orbit's
 velocity go, and the buttons fold away behind a word, MENU, until the mouse is over it.
 
+**A wind.** WIND, beside OPEN RING, goes through calm, a breeze, fresh and strong (`?wind=0` to `3`, or the name): the core's
+wind over the open floor (`oc_ring_wind`, at strengths 0 to 3), one seed, so the same wind every time it is asked for. Over
+50 m there is none. The instrument has it at its foot, how fast and which way it blows by the craft's own nose: over the pad
+until the craft is in the air itself, and then where it is. In the strongest the autoland met 9.8 m/s on the way from the fix,
+and touched at 0.25 m/s on the pad's centre as in a calm; a scripted person on the cues, in the fresh one, at 0.27 m/s, 0.7 m
+off, and scored 98 (`test/autoland-core.test.mjs`).
+
 **By hand.** Space takes the craft on the approach, on the deck's hold, with the throttle where it asks for the sink the
 craft has; Space again gives it back. The instrument stays, and two marks come up in the view: a blue ring, the way the craft
 is going over the wheel, and a pink one, the way the autoland's guidance would go. Put the blue in the pink, through the gates.

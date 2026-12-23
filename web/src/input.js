@@ -80,6 +80,7 @@ export const HELP_TOUCH_PAGES = [
     ['START AT', 'ten places to begin, from the runway to the Ring and home'],
     ['SHOW', 'the display: thrust vectoring\'s figures over the field, and a landing; the stick takes over'],
     ['OPEN RING', 'the Ring with no roof over its band, or with one: from 8 km off'],
+    ['WIND', 'over the open Ring\'s floor: calm, a breeze, fresh, strong'],
     ['CREW', 'take the controls; give them back to the crew'],
     ['TO ORBIT', 'skip ahead to orbit, the crew flying'],
     ['TIME + −', 'time faster / slower (slower than 1× stops it)'],

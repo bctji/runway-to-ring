@@ -15,7 +15,7 @@ import { DECK, DECK_NO, DECK_OUT, DECK_V } from '../src/deck-hud.js';
 import { between } from '../src/eye.js';
 import { add, cross, dot, length, scale, sub, unit } from '../src/frames.js';
 import { HELP } from '../src/input.js';
-import { AIR_TOP_M, WORLD_CLEAR_M, worldText } from '../src/ring-air.js';
+import { AIR_TOP_M, WINDS, WORLD_CLEAR_M, windAsked, windSeen, windText, worldText } from '../src/ring-air.js';
 import { LAND, rehearse } from './rehearsal.mjs';
 
 const R2D = 180 / Math.PI, near = (a, b, eps, what = '') => assert.ok(Math.abs(a - b) <= eps, `${what} ${a} is not ${b} within ${eps}`);
@@ -396,6 +396,21 @@ test('every refusal says why in words of its own, a phone\'s with its buttons\' 
   // refused by the core after all: engagedText says so; taken: what it does first
   assert.equal(engagedText(S, { ...A, refused: AL_NO.reserve }), refusedText(AL_NO.reserve, { s: S, al: A }));
   assert.equal(engagedText({ ...S, auto: AUTO.autoland }, { ...A, phase: AL_PH.transfer }, { opened: true }), 'The Ring is open. Autoland to pad 2: first to the hold point, 24.3 km away');
+});
+
+test('a wind is asked for by its number or its name, and said; and the instrument has it as the pilot meets it', () => {
+  assert.deepEqual(['?wind=2', '?q=low&wind=FRESH', '?wind=0', '?q=low', '?wind=gale', '?wind=4', '?wind='].map(windAsked), [2, 2, 0, undefined, null, null, null]);
+  assert.equal(new Set(WINDS.map((_, i) => windText(i, true))).size, WINDS.length, 'each in words of its own');
+  assert.match(windText(2, false), /vacuum.*OPEN RING/);
+  // coming in against the spin, a wind that goes round with it is in the face, and one toward +axis from the right
+  const way = (w) => windSeen(w).way * R2D;
+  near(Math.abs(way({ along: 5, across: 0 })), 180, 1e-9, 'a head wind blows toward the tail');
+  near(way({ along: -5, across: 0 }), 0, 1e-9, 'a tail wind ahead');
+  near(way({ along: 0, across: 4 }), -90, 1e-9, 'toward +axis, to the left');
+  near(windSeen({ along: 3, across: -4 }).speed, 5, 1e-12);
+  assert.equal(readings(S, { ...A, phase: AL_PH.final }, OPEN, { speed: 5.23, way: 1 }).wind.text, '5.2 m/s');
+  assert.equal(readings(S, { ...A, phase: AL_PH.final }, OPEN, { speed: 0.1, way: 1 }).wind, null, 'none worth a word');
+  assert.equal(readings(S, { ...A, phase: AL_PH.final }, OPEN).wind, null);
 });
 
 test('the Ring says which it is, or why it will not change', () => {
