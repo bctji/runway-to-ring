@@ -269,7 +269,7 @@ export const boom = {
       if (wet && view !== 'cockpit') {
         this.vapour.set({
           at: ctx.rel(ctx.P), fwd: three(ctx.axes.fwd), up: three(scale(ctx.axes.down, -1)), right: three(ctx.axes.right), mist: Math.min(2.6, m) * shape.on * clamp(puff, 0.15, 1.3),
-          shape: { ...shape, shock: -5.5 - 10 * smooth(0.93, 1.0, b.mach) }, time: t, sun: three(ctx.sunSite), light: [1.32 * day, 1.27 * day, 1.2 * day], sky: [0.15 * day + 0.01, 0.19 * day + 0.012, 0.26 * day + 0.016],
+          shape, time: t, sun: three(ctx.sunSite), light: [1.32 * day, 1.27 * day, 1.2 * day], sky: [0.15 * day + 0.01, 0.19 * day + 0.012, 0.26 * day + 0.016],
         });
       }
     }

@@ -9,6 +9,7 @@
 // grows outward and folds back into a cone, closed behind by the wave of the first moment, and nobody has to draw that: it
 // comes out. One that slows below Mach 1 lets go of its front, which runs on ahead without it. MIT.
 
+import * as Craft from './craft-shape.js';
 import { RE, add, cross, dot, length, scale, sub, unit } from './frames.js';
 
 const GAMMA = 1.4, R_AIR = 287.05287;
@@ -228,10 +229,33 @@ export function condense(z, mach, T, p, q = water(z)) {
 }
 
 // When there is a cone at all, and how far it reaches out from the craft: from the first pocket at Mach 0.90, growing as Mach 1
-// nears and the pocket spreads, to its widest there; then the shock has gone to the tail and it is blown off by Mach 1.06.
+// nears and the pocket spreads, to its widest there, while the shock that ends it walks back along the wing, from its shoulder
+// to two thirds of the way at Mach 1 and the trailing edge just past it, where the cloud is blown off by Mach 1.06.
 export function coneShape(mach) {
   const on = smooth(0.90, 0.965, mach) * (1 - smooth(1.012, 1.06, mach)), near = clamp(1 - Math.abs(mach - 1) / 0.1, 0, 1);
-  return { on, wide: 10.5 + 7 * near * near, sweep: lerp(0.05, 0.45, smooth(0.985, 1.05, mach)) };   // m, how wide at the back; how far the back leans
+  return { on, wide: 10.5 + 7 * near * near, sweep: lerp(0.05, 0.45, smooth(0.985, 1.05, mach)), shock: -1.5 - 7.5 * smooth(0.92, 1.0, mach) - 5.5 * smooth(1.0, 1.045, mach) };   // m, how wide at the back; how far the back leans; where on the craft it is, m ahead of its middle
+}
+
+// The craft as the cloud's shader takes it, read off the shape that is drawn. Each metre from the nose: the body's middle, up
+// from the centreline, its half depth and half width, and the wing's half span; past the tail, the two bells.
+export const SECTIONS = 36, WING_Y = -0.6;   // m: the wing's plate
+export function sections() {
+  return Array.from({ length: SECTIONS }, (_, i) => {
+    const x = NOSE - i;
+    if (x < Craft.MOUTH) return [0, 0, 0, 0];
+    if (x < Craft.TAIL) return [Craft.ENGINES[1].y, Craft.BELL.exit, Craft.ENGINES[1].z + Craft.BELL.exit, 0];
+    const h = Craft.surfaces(x, 0);
+    return [(h.top + h.bottom) / 2, (h.top - h.bottom) / 2, Craft.fuselageWidth(x), Craft.halfSpan(x)];
+  });
+}
+// Its fins as flat plates, each by its square, its own way up, its foot and its edges' x at foot and tip: the leading edge as the
+// straight line it is over most of its height, without the curve it leaves the back by.
+export function finPlates() {
+  const lead = [Craft.finLeading(0.42) + (Craft.finLeading(0.42) - Craft.finLeading(1)) * (0.42 / 0.58), Craft.finLeading(1)], trail = [Craft.finTrailing(0), Craft.finTrailing(1)];
+  return [-1, 1].map((side) => {
+    const c = Math.cos(Craft.FIN.cant), s = Math.sin(Craft.FIN.cant) * side;
+    return { n: [0, -s, c], up: [0, c, s], root: [0, Craft.FIN.foot[0], Craft.FIN.foot[1] * side], height: Craft.FIN.height, lead, trail };
+  });
 }
 
 // ---- the shake --------------------------------------------------------------------------------------
