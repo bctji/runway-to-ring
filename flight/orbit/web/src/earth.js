@@ -24,8 +24,9 @@ import { COUNTRY_GLSL, Country, REACH } from './earth-country.js';
 import { CUMULUS_GLSL, CUMULUS_MAIN, CumulusPass, VOLUME } from './earth-cumulus.js';
 import { GROUND_GLSL } from './earth-ground.js';
 import { paintLand, paintShape, temperature } from './earth-map.js';
+import { Night } from './earth-night.js';
 import { noiseBlocks } from './earth-noise.js';
-import { SKY_VIEW_GLSL, SkyView, airUniforms } from './earth-sky.js';
+import { PRINT_GLSL, SKY_VIEW_GLSL, SkyView, airUniforms } from './earth-sky.js';
 import { paintWeather } from './earth-weather.js';
 import { RE } from './frames.js';
 import { maskBytes, paintLights } from './land.js';
@@ -87,9 +88,7 @@ const SHARED = /* glsl */ `
   uniform float uPixelAngle;
   uniform float uNear;
   uniform float uFar;
-  uniform float uGain;       // the exposure of the natural light
   uniform float uVeil;       // the share of the air's veil kept looking straight down from above it
-  uniform vec4 uLook;        // the print's: colour, the middle grey, the scale's steepness under it and over it
   uniform float uSunE;       // the Sun's irradiance, as three.js's Sun lights the craft
   uniform float uCityGain;
   uniform int uDebug;
@@ -111,23 +110,24 @@ const SHARED = /* glsl */ `
     return normalize(mat3(uCamWorld) * (v.xyz / v.w));
   }
 
-  // The natural light as a print shows it: the exposure, a little more colour than three wavelengths give, and a
-  // steeper scale about a middle grey, as film and every camera's own processing have, so that the air's veil from
-  // orbit lies back and white cloud stands out. Chosen by eye; what shines by itself (towns, airglow) is added after.
-  vec3 print(vec3 c) {
-    c *= uGain;
-    float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-    c = max(vec3(0.0), l + uLook.x * (c - l));
-    float k = max(l, 1e-6) / uLook.y;
-    return min(c * (k < 1.0 ? pow(k, uLook.z) : min(pow(k, uLook.w), 2.2)), vec3(400.0));
-  }
+  ${PRINT_GLSL}
 
-  // The airglow: a thin green shell 95 km up, seen edge-on at the limb, plain on the night side.
+  // The airglow: oxygen's green in a thin shell 95 km up and a faint red haze round 250, seen edge-on at the limb; seen
+  // where the Sun is well under the horizon.
   vec3 airglow(vec3 o, vec3 d, float b) {
-    float tc = max(-b, 0.0);
-    float hc = length(o + d * tc) - RE;
-    vec3 pt = o + d * tc;
-    return vec3(0.08, 0.32, 0.12) * 0.035 * exp(-pow((hc - 95000.0) / 6000.0, 2.0)) * smoothstep(0.05, -0.25, dot(normalize(pt), uSun));
+    vec3 pt = o + d * max(-b, 0.0);
+    float r = length(pt), hc = (r - RE) * 0.001, dark = smoothstep(0.05, -0.28, dot(pt / r, uSun));
+    float shell = exp(-(hc - 95.0) * (hc - 95.0) / 26.0) + 0.16 * smoothstep(60.0, 95.0, hc) * smoothstep(135.0, 98.0, hc) + 0.05 * smoothstep(0.0, 60.0, hc) * smoothstep(100.0, 95.0, hc);
+    float haze = exp(-(hc - 245.0) * (hc - 245.0) / 5200.0);
+    return dark * step(uAlt, 1.2e6) * (vec3(0.10, 0.34, 0.13) * 0.115 * shell + vec3(0.30, 0.07, 0.05) * 0.020 * haze);
+  }
+  // What the night sky sheds: airglow and starlight, blue-grey, so that cloud and coast show faintly under it; and
+  // near the start the towns' light in the haze, warm, thickest at the horizon.
+  vec3 nightLight(float mus) { return vec3(0.0021, 0.0029, 0.0042) * smoothstep(0.02, -0.2, mus); }
+  vec3 cityGlow(vec3 d, bool ground) {
+    float low = exp(-uAlt / 2600.0) * smoothstep(90000.0, 30000.0, length(uEyeSite)) * smoothstep(0.0, -0.12, uSun.y);
+    float rise = -dot(d, uEarthC) / (RE + uAlt);
+    return ground ? vec3(0.0) : vec3(0.030, 0.021, 0.014) * low * exp(-max(rise, 0.0) * 6.5) + vec3(0.0030, 0.0036, 0.0052) * low;
   }
 
   #if EARTH_PASS != 2 && EARTH_PASS != 4
@@ -197,6 +197,7 @@ const SHARED = /* glsl */ `
         // the ground's own slope takes the Sun; where the level ground is past sunset the high slopes still catch it
         float ndl = max(dot(normalize(mix(G.normal, e, ours)), sunE), 0.0) * smoothstep(-0.06, 0.02, mus);
         back = land * albedo * (sun * ndl + sky) / PI;
+        lamps += land * albedo * nightLight(mus) * 2.2;
       }
       WHEN(land < 1.0 && hidden < 0.985) {
         // the sea: its own colour, the sky in it, more of it toward the horizon, and the Sun's glint off its waves' slopes
@@ -225,6 +226,7 @@ const SHARED = /* glsl */ `
         albedo = mix(water, albedo, land);
       }
       natural += (uSunE * back * T + light) * (1.0 - hidden);
+      lamps = lamps * (1.0 - hidden) + nightLight(mus) * hidden * 0.9;
       // the towns' lights, out of the Sun; a speckle of streets where a pixel is smaller than a town
       float night = smoothstep(0.06, -0.1, mus);
       WHEN(night > 0.0) {
@@ -232,7 +234,7 @@ const SHARED = /* glsl */ `
         WHEN(town > 0.0) {
           vec4 g = textureLod(uGrain, q / 14000.0, grainLod(foot, 14000.0));
           vec3 tint = mix(vec3(1.0, 0.62, 0.3), vec3(1.0, 0.86, 0.66), g.g);
-          lamps = uCityGain * tint * town * town * (0.3 + 1.4 * smoothstep(0.35, 0.8, g.r)) * night * (1.0 - 0.9 * hidden) * T;
+          lamps += uCityGain * tint * town * town * (0.3 + 1.4 * smoothstep(0.35, 0.8, g.r)) * night * (1.0 - 0.9 * hidden) * T;
         }
       }
       if (uDebug == 1) natural = albedo * 3.0;
@@ -249,7 +251,7 @@ const SHARED = /* glsl */ `
       behind += (1.0 - smoothstep(0.9, 1.05, r)) * (0.6 + 0.4 * sqrt(max(0.0, 1.0 - min(r, 1.0) * min(r, 1.0)))) * 1800.0 * step(0.0, nu);
     #endif
     natural += (light + T * uSunE * behind) * (1.0 - hidden);
-    vec3 colour = print(natural);
+    vec3 colour = print(natural) + cityGlow(d, false) * (1.0 - 0.4 * hidden) + nightLight(uSun.y * 2.0) * hidden;
     #if !SMOOTH_ONLY
       colour += airglow(o, d, b);
     #endif
@@ -342,7 +344,7 @@ const MAIN = /* glsl */ `
 
 const FRAGMENT = SHARED + MAIN;
 
-const DEFAULT = { mask: 4096, cities: 4096, map: 2048, weather: 1024, grain: 64, country: 1024, skyWidth: 64, skyRows: 128, viewSteps: 24, bands: 5, cloudShadows: 1, glitter: true, cumulusSteps: 40, cumulusShare: 0.5 };
+const DEFAULT = { mask: 4096, cities: 4096, map: 2048, weather: 1024, grain: 64, country: 1024, skyWidth: 64, skyRows: 128, viewSteps: 24, bands: 5, cloudShadows: 1, glitter: true, cumulusSteps: 40, cumulusShare: 0.5, lights: 0.7 };
 const DAY = 316;   // 12 November, the day the flight has unless another is asked for
 const RA = RE + RA_HEIGHT;
 
@@ -411,7 +413,7 @@ export class Earth {
       uLook: { value: new THREE.Vector4(1.22, 0.17, 0.2, 0.4) },
       uVeil: { value: 0.55 },
       uSunE: { value: 3.2 },
-      uCityGain: { value: 0.09 },
+      uCityGain: { value: 0.035 },   // the glow round the points (earth-night.js)
       uDebug: { value: 0 },
       uGround: { value: null },
       uGrowth: { value: null },
@@ -509,6 +511,11 @@ export class Earth {
       this.setBand(renderer);
     };
     this.mesh.addEventListener('added', () => this.hook(this.mesh.parent));
+    // what shines by night: drawn after the globe, the far part with it, the near part in the page's near scene (sky.js)
+    this.night = new Night(this.uniforms, this.start);
+    this.mesh.add(this.night.far);
+    this.time = 0;      // the flight's clock, s, and the device's pixels a CSS pixel: sky.js keeps them
+    this.ratio = 1;
     this.cumulus.take(this.uniforms);   // now that every table and map has its place in them
     this.setQuality(quality || { earth: { ...DEFAULT, mask: maskWidth } });
   }
@@ -525,6 +532,7 @@ export class Earth {
       this.sky.draw(renderer);
       this.country.draw(renderer, this.uniforms.uGrain, this.uniforms.uGrainN);
       const cube = Boolean(target && target.isWebGLCubeRenderTarget);
+      this.night.far.visible = !cube;
       if (cube) this.uniforms.uVolumeOn.value = 0;   // the reflected sky takes the flat clouds
       else {
         this.setCamera(camera, this.viewportHeight);
@@ -632,6 +640,7 @@ export class Earth {
     this.paint(q);
     this.sky.setSize(q.skyWidth, q.skyRows, q.viewSteps);
     this.country.setSize(q.country);
+    this.night.setQuality(q);
     const costs = {
       BANDS: q.bands, CLOUD_SHADOWS: q.cloudShadows ? 1 : 0, GLITTER: q.glitter ? 1 : 0, RELIEF_BROAD: '8.0', RELIEF_FINE: '4.6',
     };
@@ -687,6 +696,7 @@ export class Earth {
     if (made.weather !== q.weather || made.day !== this.day) {
       const m = paintWeather({ w: q.weather, day: this.day, blocks: this.blocks, start: this.start });
       this.weather = m;
+      this.night.setWeather(m);
       put('uWeather', flat(m.data, m.w, m.h, false));
       u.uWeatherTexel.value = round / m.w;
       made.weather = q.weather;
@@ -729,6 +739,7 @@ export class Earth {
     u.uToEcef.value.set(m.x[0], m.y[0], m.z[0], m.x[1], m.y[1], m.z[1], m.x[2], m.y[2], m.z[2]);
     this.up.copy(u.uEarthC.value).normalize().negate();
     this.sky.set(alt, this.up, u.uSun.value);
+    this.night.update(camera, viewportHeight, this.ratio, this.time, [earthCentre[0], earthCentre[1] + RE, earthCentre[2]], alt, sun[1]);
     this.country.look(-earthCentre[0], earthCentre[2], alt);   // the start frame's east and north of the eye
     u.uGain.value = exposure(airTables(), alt, this.up.toArray(), sun, u.uCamFwd.value.toArray());
   }

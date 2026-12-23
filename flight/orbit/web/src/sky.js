@@ -171,6 +171,7 @@ export const sky = {
     // the seasons, the snow and the weather go by the flight's date
     if (ctx.earth && ctx.earth.setDay) ctx.earth.setDay(dayOfYear(this.k.jd));
     // the airfield's own flat square of grass gives way to the globe's country, which goes on under it and past it
+    if (ctx.earth && ctx.earth.night) ctx.near.add(ctx.earth.night.near);   // the lamps and towers round the start
     const grass = ctx.airport && ctx.airport.group.children.find((m) => m.isMesh);
     if (grass) grass.visible = false;
 
@@ -286,6 +287,7 @@ export const sky = {
     this.seen = { moon: seen, alpha, up };
 
     // the airfield's lights, turned down by day as they are: at one brightness they flare on a sunlit field
+    if (ctx.earth) { ctx.earth.time = ctx.s.t; ctx.earth.ratio = ctx.renderer.getPixelRatio(); }
     const up0 = dot(sunSite, [0, 0, 1]), lamps = ctx.airport && ctx.airport.material.uniforms.uLightGain;
     if (lamps) lamps.value = 0.16 + 0.84 * clamp01((0.1 - up0) / 0.16);
 
