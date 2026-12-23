@@ -109,6 +109,16 @@ void ARtrHud::DrawHUD()
 	{
 		SayInTheMiddle(rtr::ToText(Picture->say), Canvas->ClipY * 0.2f, 14, Amber);
 	}
+	if (!Picture->caption.title.empty())
+	{
+		float Down = Canvas->ClipY - 176.0f;
+		SayInTheMiddle(rtr::ToText(Picture->caption.title), Down, 16, Green);
+		for (const std::string& Line : rtr::inLines(Picture->caption.text, 96))
+		{
+			Down += 26.0f;
+			SayInTheMiddle(rtr::ToText(Line), Down, 12, Ink);
+		}
+	}
 	SayInTheMiddle(rtr::ToText(Picture->status.line), Canvas->ClipY - 74.0f, 14, Ink);
 	SayInTheMiddle(rtr::ToText(Picture->status.hint), Canvas->ClipY - 44.0f, 10, Dim);
 	// The picture is carried on over a step that is late, for a tenth of a second (Bridge/Moment.h): past that it stands,

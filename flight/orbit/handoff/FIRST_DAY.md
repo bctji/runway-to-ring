@@ -94,13 +94,17 @@ here; its `.gitignore` is written.
 
    **That is the first day's aim: the craft climbing out of DFW.** The rest is more of the same.
 4. Press `O` to skip ahead to orbit, or `\` to go round the starting places: over Dallas, long final, the edge
-   of space, in orbit, off the port, hovering, on a pad, coming home.
+   of space, in orbit, off the port, on the glide path into the open Ring, hovering, on a pad, coming home.
 
    ![In orbit, the Ring 25 km ahead](first-day/orbit.png)
 
-   Then `P` and the crew docks, `Enter` goes aboard to walk, `C` lands on the deck, `7` takes off again, `R`
-   flies home. `Space` gives you the controls at any point and gives them back. `V` changes the view, the
-   mouse looks round, `9` puts the white lines away, `H` shows every key.
+   Then `P` and the crew docks, `Enter` goes aboard to walk, `Shift-C` flies the autoland down a glide path into
+   the open Ring, `Enter` on the pad goes down the ladder, `7` takes off again, `R` flies home. `Space` gives
+   you the controls at any point and gives them back. `V` changes the view, the mouse looks round, `9` puts the
+   white lines away, `H` shows every key.
+
+   For a show without leaving the field: `F4` on the runway. A crew flies the thrust vectoring's figures over it,
+   told in words and seen by turns from the grass, and lands. A hand on the stick takes the craft out of any of them.
 
    ![At the hold point, 300 m off the hub's port, from the cockpit](first-day/port.png)
 5. Press `F6`, and look in `C:\Flight\RingFlight\Saved\Tapes`: a text file, the flight as what was asked of

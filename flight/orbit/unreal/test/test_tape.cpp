@@ -8,6 +8,7 @@
 // TEST: a_skip_ahead_is_the_same_flight
 // TEST: the_crews_at_the_ring_replay
 // TEST: a_walk_replays
+// TEST: the_way_in_replays
 // TEST: a_flight_from_a_start_point_replays
 // TEST: a_pilot_takes_a_tape_over
 // TEST: text_comes_back
@@ -18,6 +19,7 @@
 
 #include <cstdint>
 #include <random>
+#include <set>
 
 using namespace rtr;
 
@@ -292,6 +294,53 @@ void theCrewsAtTheRingReplay() {
     CHECK(f.partedAt == -1 && hash == flown && sameReadouts(f.now, last), "flown again it is another flight");
 }
 
+// The way into the open Ring with everything a player can do on it: another pad, the path flown by hand and given back, a
+// wave-off, the landing; and out down the ladder onto the deck, with a ball.
+void theWayInReplays() {
+    Options o;
+    o.start.world = OC_WORLD_OPEN;
+    Game g(o);
+    g.frame(0.02);
+    g.desk->scene(OC_SCENE_PORT);
+    g.frame(0.02);
+    g.frame(0.02);
+    const auto until = [&](int phase) { for (int i = 0; i < 60000 && whole(g.now().autoland[OC_AL_PHASE]) != phase && !(g.now().out[OC_CRASHED] > 0); ++i) { g.desk->setWarp(20); g.frame(0.016); } };
+    const auto go = [&](int frames, const Sticks& k = {}) { g.desk->setWarp(1); for (int i = 0; i < frames; ++i) g.frame(0.016, k); };
+    g.desk->press(Press::Autoland);
+    go(90);
+    g.desk->press(Press::Autoland);
+    until(OC_AL_PH_FINAL);
+    g.desk->press(Press::Crew);
+    Sticks k;
+    k[Axis::Pitch] = -0.3;
+    go(60, k);
+    g.desk->press(Press::Crew);
+    go(60);
+    g.desk->press(Press::Autoland);
+    until(OC_AL_PH_LANDED);
+    go(200);
+    g.desk->press(Press::Cut);
+    go(300);
+    g.desk->press(Press::Walk);
+    k[Axis::Pitch] = -1;
+    go(100, k);
+    g.desk->press(Press::Gear);   // a throw
+    go(200, k);
+    const Snapshot last = g.now();
+    CHECK(last.walking && last.walk[OC_WALK_WALKED] > 5 && last.deck[OC_DECK_ON_DECK] > 0.5, "nobody walks on the deck");
+    const Tape t = parsed(g.tape());
+    std::set<int> asked;
+    for (const TapeRow& r : t.rows) asked.insert((int)r.what.call);
+    for (Call c : {Call::AutolandPad, Call::Waveoff, Call::WalkFrom, Call::WalkBall}) CHECK(asked.count((int)c), "%s is not on the tape", nameOf(c));
+    const unsigned flown = oc_hash();
+    g.desk.reset();
+    g.link.reset();
+    unsigned hash = 0;
+    const Frame f = replay(t, 11, &hash);
+    std::printf("  %lld steps and %zu rows flown again: %08x against %08x\n", t.end, t.rows.size(), hash, flown);
+    CHECK(f.partedAt == -1 && hash == flown && sameReadouts(f.now, last), "flown again it is another flight");
+}
+
 // A flight begun at a start point has it on its tape, and the world and the sky it began in: by hand from the hover, in
 // the open Ring; and the crew home from the edge of the air. Flown again from another flight, in another world.
 void aFlightFromAStartPointReplays() {
@@ -445,6 +494,7 @@ int main(int argc, char** argv) {
         {"a_skip_ahead_is_the_same_flight", aSkipAheadIsTheSameFlight},
         {"the_crews_at_the_ring_replay", theCrewsAtTheRingReplay},
         {"a_walk_replays", aWalkReplays},
+        {"the_way_in_replays", theWayInReplays},
         {"a_flight_from_a_start_point_replays", aFlightFromAStartPointReplays},
         {"a_pilot_takes_a_tape_over", aPilotTakesATapeOver},
         {"text_comes_back", textComesBack},

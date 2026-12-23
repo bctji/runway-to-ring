@@ -21,6 +21,7 @@ const Known KNOWN[] = {
     {"start", 5}, {"scene", 1}, {"controls", 9}, {"auto", 1}, {"sas", 1}, {"undock", 0}, {"director", 1}, {"vectoring", 1},
     {"wind", 2}, {"world", 1}, {"epoch", 1}, {"walk", 1}, {"walk-from", 1}, {"walk-put", 2}, {"walk-controls", 7}, {"walk-ball", 2},
     {"deck-disturb", 6}, {"return-disturb", 4}, {"return-model", 5},
+    {"autoland-pad", 1}, {"autoland-waveoff", 0}, {"ring-wind", 2},
 };
 static_assert(sizeof KNOWN / sizeof KNOWN[0] == (size_t)Call::Count, "every Call has a name");
 
@@ -63,11 +64,11 @@ int give(const Command& c) {
     switch (c.call) {
     case Call::Start: ok = fits(a[4]); break;
     case Call::Controls: ok = fits(a[7]); break;
-    case Call::Wind: ok = fitsUnsigned(a[0]); break;
+    case Call::Wind: case Call::RingWind: ok = fitsUnsigned(a[0]); break;
     case Call::WalkControls: ok = fits(a[4]) && fits(a[5]) && fits(a[6]); break;
     case Call::DeckDisturb: ok = fitsUnsigned(a[5]); break;
     case Call::ReturnDisturb: ok = fitsUnsigned(a[2]); break;
-    case Call::Scene: case Call::Auto: case Call::Sas: case Call::Director: case Call::Vectoring: case Call::World: case Call::WalkFrom: ok = fits(a[0]); break;
+    case Call::Scene: case Call::Auto: case Call::Sas: case Call::Director: case Call::Vectoring: case Call::World: case Call::WalkFrom: case Call::AutolandPad: ok = fits(a[0]); break;
     default: break;
     }
     if (!ok) return 0;
@@ -88,13 +89,20 @@ int give(const Command& c) {
     case Call::World: return oc_world((int)a[0]) == (int)a[0];
     case Call::Epoch: return oc_sky_set_epoch(a[0]);
     case Call::Walk: return 1;   // the Flight's own (Flight.cpp)
-    case Call::WalkFrom: oc_walk_reset((int)a[0]); return (int)a[0] >= OC_WALK_AT_HATCH && (int)a[0] <= OC_WALK_AT_FLOOR;
+    case Call::WalkFrom: {
+        const bool can = oc_walk_refusal((int)a[0]) == OC_WALK_NO_NONE;
+        oc_walk_reset((int)a[0]);
+        return can;
+    }
     case Call::WalkPut: return oc_walk_put(a[0], a[1]);
     case Call::WalkControls: oc_walk_controls(a[0], a[1], a[2], a[3], (int)a[4], (int)a[5], (int)a[6]); return 1;
     case Call::WalkBall: oc_walk_ball(a[0], a[1]); return 1;
     case Call::DeckDisturb: oc_deck_disturb(a[0], a[1], a[2], a[3], a[4], (unsigned)a[5]); return 1;
     case Call::ReturnDisturb: oc_return_disturb(a[0], a[1], (unsigned)a[2], a[3]); return 1;
     case Call::ReturnModel: oc_return_model_error(a[0], a[1], a[2], a[3], a[4]); return 1;
+    case Call::AutolandPad: return oc_autoland_pad((int)a[0]) == (int)a[0];
+    case Call::Waveoff: return oc_autoland_waveoff();
+    case Call::RingWind: oc_ring_wind((unsigned)a[0], a[1]); return a[1] >= 0 && a[1] <= OC_RING_WIND_MAX;
     case Call::Count: break;
     }
     return 0;

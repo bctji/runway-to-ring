@@ -4,6 +4,9 @@
 // TEST: between_two_steps_nothing_jumps
 // TEST: a_late_step_is_carried_over
 // TEST: the_keys_do_what_the_page_does
+// TEST: the_autoland_is_asked_again
+// TEST: the_display_is_watched_and_taken
+// TEST: out_of_the_craft_on_the_pad
 // TEST: the_start_points_are_there
 // TEST: a_landing_handed_over_stays_down
 // TEST: home_is_the_pilots_and_the_crews
@@ -200,7 +203,7 @@ void theKeysDoWhatThePageDoes() {
     g.press(Press::Deck, "The deck landing starts in orbit");
     g.press(Press::Approach, "The approach starts in orbit");
     g.press(Press::Return, "The flight home starts in orbit");
-    g.press(Press::Walk, "The walk starts at the hub");
+    g.press(Press::Walk, "The walk starts docked at the hub");
     g.press(Press::Hold4, "The hold on the port is for docking");
     CHECK(g.now().out[OC_AUTO] == OC_AUTO_CREW, "a refusal changed who flies");
 
@@ -252,6 +255,126 @@ void theKeysDoWhatThePageDoes() {
     g.press(Press::Restart);
     CHECK(g.now().ringAir[OC_RA_OPEN] == 1, "a restart roofed the Ring");
     g.press(Press::World, "The roofed Ring");
+}
+
+// The autoland, asked for from a Ring that has a roof, opens it if the craft is clear of it, and goes; asked again on the way
+// it takes another pad, and on the path it waves off. A pilot who takes the controls there, and gives them back, changes
+// nothing about how the craft is going. Too near a roofed Ring, it says why not.
+void theAutolandIsAskedAgain() {
+    Game g;
+    g.toOrbit();
+    CHECK(!g.desk->picture().open, "the Ring is open already");
+    g.press(Press::Autoland);
+    g.frame();
+    CHECK(g.said().find("The Ring is open. Autoland to pad") == 0 && whole(g.now().out[OC_AUTO]) == OC_AUTO_AUTOLAND && g.desk->picture().open, "from 25 km: \"%s\"", g.said().c_str());
+    CHECK(g.run(100, 40000, [&] { return whole(g.now().autoland[OC_AL_PHASE]) == OC_AL_PH_CAPTURE; }), "it never gets into the wheel");
+    g.run(1, 60, [] { return false; });
+    const int pad = whole(g.now().autoland[OC_AL_PAD]);
+    g.press(Press::Autoland);
+    g.frame();
+    CHECK(whole(g.now().autoland[OC_AL_PAD]) == (pad + 1) % OC_DECK_PADS ? g.said() == "Autoland to pad " + std::to_string((pad + 1) % OC_DECK_PADS + 1) : g.said().find("It stays with pad") == 0, "asked for another pad than %d: \"%s\"", pad + 1, g.said().c_str());
+    CHECK(g.run(20, 40000, [&] { return whole(g.now().autoland[OC_AL_PHASE]) == OC_AL_PH_FINAL && g.now().autoland[OC_AL_TO_GO] < 2500; }), "it never comes to the path");
+    // the pilot's, for two seconds, and back
+    const double sink = g.now().autoland[OC_AL_SINK], speed = g.now().autoland[OC_AL_SPEED];
+    g.press(Press::Crew, "Your controls: down the path");
+    g.run(1, 30, [] { return false; });
+    CHECK(whole(g.now().out[OC_AUTO]) == OC_AUTO_OFF && approachByHand(g.now()), "not on the path by hand");
+    CHECK(std::fabs(g.now().autoland[OC_AL_SINK] - sink) < 0.7 && std::fabs(g.now().autoland[OC_AL_SPEED] - speed) < 4, "handed over, it sinks at %.1f m/s for %.1f and goes %.1f for %.1f", g.now().autoland[OC_AL_SINK], sink, g.now().autoland[OC_AL_SPEED], speed);
+    g.press(Press::Crew, "The autoland has it, from here");
+    CHECK(whole(g.now().out[OC_AUTO]) == OC_AUTO_AUTOLAND, "it is not given back");
+    g.run(1, 60, [] { return false; });
+    g.press(Press::Autoland);
+    g.frame();
+    CHECK(g.said().find("Waved off: called off") == 0 && whole(g.now().autoland[OC_AL_PHASE]) == OC_AL_PH_WAVEOFF, "waved off: \"%s\"", g.said().c_str());
+    CHECK(g.run(20, 60000, [&] { return whole(g.now().deck[OC_DECK_TD_VERDICT]) != OC_DECK_V_NONE; }) && whole(g.now().deck[OC_DECK_TD_VERDICT]) == OC_DECK_V_LANDED, "waved off, it does not land after all");
+
+    // too near a Ring with a roof
+    g.press(Press::Restart);
+    g.press(Press::World, "The roofed Ring");
+    g.desk->scene(OC_SCENE_PORT);
+    g.frame();
+    g.frame();
+    g.press(Press::Autoland, "The autoland needs the open Ring");
+    CHECK(whole(g.now().out[OC_AUTO]) != OC_AUTO_AUTOLAND && g.said().find("only while the craft is clear of it, 8 km") != std::string::npos, "by the port of a roofed Ring: \"%s\"", g.said().c_str());
+}
+
+// The display is watched from by the runway with a long lens, or from behind, figure by figure, until the viewer chooses; and a
+// hand on the stick has the craft in the middle of it.
+void theDisplayIsWatchedAndTaken() {
+    Game g;
+    g.press(Press::Show, "The display: ");
+    const Picture& p = g.desk->picture();
+    CHECK(whole(g.now().out[OC_AUTO]) == OC_AUTO_SHOW && p.caption.title == "The take-off" && p.status.line.find("DISPLAY") == 0, "%s; %s", p.caption.title.c_str(), p.status.line.c_str());
+    std::set<std::string> field, chase;
+    double least = 90, most = 0;
+    bool stands = true;
+    Vec3 stood;
+    g.run(5, 60 * 60, [&] {
+        const int f = whole(g.now().show[OC_SHOW_FIGURE]);
+        if (whole(g.now().out[OC_AUTO]) != OC_AUTO_SHOW || f == OC_SHOW_SLIDE) return true;
+        (p.lens > 0 ? field : chase).insert(figureName(f));
+        if (p.lens > 0) {   // by the runway, a man's height or so over the grass, and there he stands
+            const Vec3 eye = p.zero + Vec3{p.camera.at.x, -p.camera.at.y, p.camera.at.z} * (1 / CM);
+            if (length(stood) > 0) stands = stands && length(eye - stood) < 1;
+            stood = eye;
+            least = std::fmin(least, p.lens);
+            most = std::fmax(most, p.lens);
+            CHECK(p.height > 8 && p.height < 10 && p.lens >= 3.2 && p.lens <= 48, "the eye stands %.1f m up, with a lens of %.1f degrees", p.height, p.lens);
+        }
+        return false;
+    });
+    std::printf("  from the field, through lenses of %.1f to %.1f degrees:", least, most);
+    for (const std::string& f : field) std::printf(" %s;", f.c_str());
+    std::printf("\n");
+    CHECK(stands && field.count("The take-off") && field.count("The somersault") && chase.count("The stand") && chase.count("Right round"), "each figure is not seen from its own seat");
+    // the viewer's choice, for good
+    g.press(Press::NextView);
+    CHECK(p.view == View::Cockpit && p.lens == 0, "V during the display: %s", nameOf(p.view));
+    // a hand on the stick
+    Sticks k;
+    k[Axis::Pitch] = 1;
+    g.frame(1.0 / 60, k);
+    CHECK(g.said().find("Yours, in the middle of the tail slide") == 0, "a hand on the stick: \"%s\"", g.said().c_str());
+    g.frame(1.0 / 60, k);
+    g.frame(1.0 / 60, k);
+    CHECK(whole(g.now().out[OC_AUTO]) == OC_AUTO_OFF && p.caption.title.empty(), "the display goes on");
+    // refused in orbit, and from the runway when it is asked for again
+    g.press(Press::Restart);
+    g.toOrbit();
+    g.press(Press::Show, "The display is flown low over the field. F4 again starts it from the runway");
+    g.press(Press::Show, "The display: ");
+    CHECK(g.now().out[OC_ON_GROUND] == 1 && whole(g.now().out[OC_AUTO]) == OC_AUTO_SHOW, "it does not start from the runway");
+}
+
+// On a pad of the open Ring one gets out down the ladder, once the drive is off, and in again; and the flight has waited.
+void outOfTheCraftOnThePad() {
+    Options o;
+    o.start.world = OC_WORLD_OPEN;
+    Game g(o);
+    g.desk->scene(OC_SCENE_DECK);
+    g.frame();
+    g.frame();
+    if (g.now().out[OC_THROTTLE] > 0) g.press(Press::Walk, "The drive is lit");
+    g.press(Press::Cut);
+    g.run(1, 400, [&] { return g.now().walkRefusal == OC_WALK_NO_NONE; });
+    g.press(Press::Walk, "Down on the deck, in the open air");
+    CHECK(g.desk->picture().walking && g.now().walk[OC_WALK_OPEN] == 1 && g.now().walk[OC_WALK_CRAFT] == 1, "nobody is on the deck");
+    CHECK(g.desk->picture().craftShown && g.desk->picture().status.line.find("WALK \xC2\xB7 THE DECK") == 0, "%s", g.desk->picture().status.line.c_str());
+    // the eye is a person's, over the drawn floor, its up toward the axis
+    const Picture& p = g.desk->picture();
+    const Vec3 eye = rotate(conj(p.ring.turn), p.camera.at - p.ring.at) * (1 / CM);
+    CHECK(std::fabs(OC_RING_FLOOR_M - std::hypot(eye.x, eye.y) - OC_WALK_EYE_M) < 0.05, "the eye is %.2f m over the floor", OC_RING_FLOOR_M - std::hypot(eye.x, eye.y));
+    Sticks k;
+    k[Axis::Pitch] = -1;
+    for (int i = 0; i < 300; ++i) g.frame(1.0 / 60, k);
+    CHECK(g.now().walk[OC_WALK_WALKED] > 4, "five seconds of W walked %.1f m", g.now().walk[OC_WALK_WALKED]);
+    g.press(Press::Return, "keys wait until you are back aboard (E at the craft's ladder)");
+    g.press(Press::Restart);
+    g.frame();
+    CHECK(g.said() == "Back at the craft's ladder" && g.now().walk[OC_WALK_WALKED] < 1, "\"%s\"", g.said().c_str());
+    g.press(Press::Walk);
+    for (int i = 0; i < 5; ++i) g.frame();
+    CHECK(!g.desk->picture().walking && g.said() == "Back aboard the craft" && g.now().deck[OC_DECK_ON_DECK] == 1, "\"%s\"", g.said().c_str());
 }
 
 // Every start point the core has is one press on from the last, round and round; the flight there goes on from the first
@@ -446,6 +569,9 @@ int main(int argc, char** argv) {
         {"between_two_steps_nothing_jumps", betweenTwoStepsNothingJumps},
         {"a_late_step_is_carried_over", aLateStepIsCarriedOver},
         {"the_keys_do_what_the_page_does", theKeysDoWhatThePageDoes},
+        {"the_autoland_is_asked_again", theAutolandIsAskedAgain},
+        {"the_display_is_watched_and_taken", theDisplayIsWatchedAndTaken},
+        {"out_of_the_craft_on_the_pad", outOfTheCraftOnThePad},
         {"the_start_points_are_there", theStartPointsAreThere},
         {"a_landing_handed_over_stays_down", aLandingHandedOverStaysDown},
         {"home_is_the_pilots_and_the_crews", homeIsThePilotsAndTheCrews},

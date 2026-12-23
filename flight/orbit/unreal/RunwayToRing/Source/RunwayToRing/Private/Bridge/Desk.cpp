@@ -128,6 +128,9 @@ void Desk::hold(double seconds, const Sticks& k) {
     hands_.throttle = clamp(hands_.throttle + k[Axis::Throttle] * seconds, 0, 1);
     for (Axis a : {Axis::Pitch, Axis::Roll, Axis::Yaw, Axis::Throttle, Axis::ThrustX, Axis::ThrustY, Axis::ThrustZ})
         if (std::fabs(k[a]) > 0.2) pushed_ = true;
+    if (flier() == OC_AUTO_SHOW && expect_ < 0)
+        for (Axis a : {Axis::Pitch, Axis::Roll, Axis::Yaw, Axis::Throttle})
+            if (std::fabs(k[a]) > 0.5) { takeDisplay(); break; }
     const bool mine = (expect_ >= 0 ? expect_ : flier()) == OC_AUTO_OFF;
     next_.hasHands = 1;
     next_.hands = mine ? hands_ : atRest();
@@ -137,6 +140,24 @@ bool Desk::crewFlies() {
     if ((expect_ >= 0 ? expect_ : flier()) == OC_AUTO_OFF) return false;
     say("The crew has the controls: Space takes them");
     return true;
+}
+
+// The hands on the deck's hold, from the craft as it is. The throttle's middle holds the height.
+void Desk::toDeckHold(const char* words, double throttle) {
+    hands_ = found();
+    hands_.throttle = throttle;
+    hands_.brake = now().deck[OC_DECK_ON_DECK] > 0.5 ? 1 : 0;
+    ask(command(Call::Auto, OC_AUTO_OFF));
+    ask(command(Call::Sas, OC_SAS_DECK));
+    help_ = false;
+    say(words);
+}
+
+void Desk::takeDisplay() {
+    std::string f = figureName(whole(now().show[OC_SHOW_FIGURE]));
+    if (!f.empty() && f[0] >= 'A' && f[0] <= 'Z') f[0] = (char)(f[0] - 'A' + 'a');
+    handOver();
+    say("Yours, in the middle of " + (f.compare(0, 3, "the") == 0 || f.compare(0, 3, "two") == 0 ? f : "\"" + f + "\"") + ": the stick turns the craft, and N brings it back to level flight");
 }
 
 void Desk::handOver() {
@@ -156,6 +177,7 @@ void Desk::press(Press p) {
     case Press::Lines: sketch_ = !sketch_; say(sketch_ ? "The shapes as lines: on" : "The shapes as lines: off"); return;
     case Press::SaveTape: next_.wantTape = 1; return;
     case Press::NextView:
+        showLooks_ = fromField_ = false;   // the viewer's own choice from here on
         if (!now().walking) setView((View)(((int)view_ + 1) % (int)View::Count));
         return;
     case Press::Slower: case Press::Faster: {
@@ -169,7 +191,7 @@ void Desk::press(Press p) {
     }
     default: break;
     }
-    if (walkTakes(p) || dockTakes(p) || homeTakes(p) || deckTakes(p)) return;
+    if (walkTakes(p) || dockTakes(p) || homeTakes(p) || deckTakes(p) || showTakes(p)) return;
     flightTakes(p);
 }
 
@@ -251,8 +273,18 @@ bool Desk::homeTakes(Press p) {
 bool Desk::walkTakes(Press p) {
     if (!now().walking) {
         if (p != Press::Walk) return false;
-        if (whole(now().dock[OC_DOCK_PHASE]) != OC_DOCK_PH_DOCKED) { say("The walk starts at the hub: dock there first"); return true; }
-        ask(command(Call::WalkFrom, OC_WALK_AT_HATCH));
+        // docked, through the hatch; on a pad of the open Ring, down the ladder (walk-math.js, wayOut)
+        const int no = now().walkRefusal;
+        if (now().dock[OC_DOCK_DOCKED] > 0.5) walkFrom_ = OC_WALK_AT_HATCH;
+        else if (no == OC_WALK_NO_NONE && flier() == OC_AUTO_OFF) walkFrom_ = OC_WALK_AT_CRAFT;
+        else {
+            say(no == OC_WALK_NO_NONE    ? "The crew is still bringing the craft to rest"
+                : no == OC_WALK_NO_DRIVE ? "The drive is lit: shut it down first, then step out (X)"
+                : no == OC_WALK_NO_AIR   ? "This Ring's deck is in a vacuum: nobody steps out onto it. The open Ring has air on its floor (F7, before you fly there)"
+                                         : "The walk starts docked at the hub, or standing on the open Ring's deck with the drive off");
+            return true;
+        }
+        ask(command(Call::WalkFrom, walkFrom_));
         ask(command(Call::Walk, 1), Asked::Walk);
         clock_.setWarp(1);
         return true;
@@ -262,9 +294,9 @@ bool Desk::walkTakes(Press p) {
     case Press::Walk: use_ = true; break;
     case Press::Ball: ask(command(Call::WalkBall, 1.5, 0)); break;
     case Press::Gear: ask(command(Call::WalkBall, 1.5, 9)); break;   // G throws
-    case Press::Restart: ask(command(Call::WalkFrom, OC_WALK_AT_HATCH), Asked::Walk); say("Back at the hatch"); break;
+    case Press::Restart: ask(command(Call::WalkFrom, walkFrom_), Asked::Walk, 1); break;
     case Press::Hold0: case Press::Hold1: case Press::Hold2: case Press::Hold3: case Press::Hold4: case Press::Hold5: case Press::Full: case Press::Cut: break;
-    default: say("Aboard the Ring: the flight's keys wait until you are back aboard (E at the hatch)"); break;
+    default: say(walkFrom_ == OC_WALK_AT_CRAFT ? "Out of the craft: the flight's keys wait until you are back aboard (E at the craft's ladder)" : "Out of the craft: the flight's keys wait until you are back aboard (E at the hatch)"); break;
     }
     return true;
 }
@@ -274,15 +306,6 @@ bool Desk::deckTakes(Press p) {
     const double* d = s.deck;
     const int who = flier(), sas = whole(s.out[OC_SAS]);
     const bool held = s.dock[OC_DOCK_DOCKED] > 0.5, down = d[OC_DECK_ON_DECK] > 0.5, crashed = s.out[OC_CRASHED] > 0, over = overDeck(s) && !held && !crashed;
-    const auto toHold = [&](const char* words) {
-        hands_ = found();
-        hands_.throttle = 0.5;   // the middle holds the height
-        hands_.brake = down ? 1 : 0;
-        ask(command(Call::Auto, OC_AUTO_OFF));
-        ask(command(Call::Sas, OC_SAS_DECK));
-        help_ = false;
-        say(words);
-    };
     const auto land = [&] {
         const double prop = s.out[OC_PROP];
         if (crashed) say("Crashed: start again");
@@ -297,7 +320,7 @@ bool Desk::deckTakes(Press p) {
     };
     switch (p) {
     case Press::Deck: land(); return true;
-    case Press::Autoland: ask(command(Call::Auto, OC_AUTO_AUTOLAND), Asked::Autoland); return true;
+    case Press::Autoland: autoland(); return true;
     case Press::Takeoff: {
         const bool low = d[OC_DECK_HEIGHT] < 100 && std::fabs(d[OC_DECK_SECTOR_S]) < OC_DECK_ARC_M / 2 && std::fabs(d[OC_DECK_C]) < OC_RING_WIDTH_M / 2 - 30 && overDeck(s) && std::fabs(d[OC_DECK_ALONG]) < 20;
         if (crashed) say("Crashed: start again");
@@ -310,21 +333,80 @@ bool Desk::deckTakes(Press p) {
     }
     case Press::Hold5:
         if (!over) say("The deck hold is for flying over the deck: within the Ring's reach");
-        else toHold("Deck hold: the stick flies against the deck, the throttle climbs and sinks, the middle holds");
+        else toDeckHold("Deck hold: the stick flies against the deck, the throttle climbs and sinks, the middle holds");
         return true;
     case Press::NextHold:
-        if (sas == OC_SAS_PORT && over) { toHold("Deck hold: the stick flies against the deck, the throttle climbs and sinks, the middle holds"); return true; }
+        if (sas == OC_SAS_PORT && over) { toDeckHold("Deck hold: the stick flies against the deck, the throttle climbs and sinks, the middle holds"); return true; }
         if (sas != OC_SAS_DECK) return false;
         if (ridingDeck(s)) { say("The deck hold keeps the craft up over the deck: C lands it, 7 climbs out"); return true; }
         ask(command(Call::Sas, OC_SAS_HOLD));
         say("Hold: attitude");
         return true;
     case Press::Crew:
-        if (who == OC_AUTO_DECK || who == OC_AUTO_TAKEOFF || (who == OC_AUTO_AUTOLAND && overDeck(s))) { toHold("Your controls: the deck hold, the throttle's middle holds the height"); return true; }
+        if (who == OC_AUTO_AUTOLAND && whole(s.autoland[OC_AL_PHASE]) >= OC_AL_PH_CAPTURE) {
+            // the throttle where the hold asks for the sink the craft has now, so that nothing changes at the hand-over (deck.cpp,
+            // deckPilot: 8 m/s at its stops, none within 12 % of its middle)
+            const double up = clamp(d[OC_DECK_VERTICAL], -8, 8), lever = std::fabs(up) < 0.2 ? 0 : std::copysign(0.12 + 0.88 * std::fabs(up) / 8, up);
+            toDeckHold("Your controls: down the path. W is faster, let go it slows; = and - set the sink", 0.5 + lever / 2);
+            return true;
+        }
+        if (approachByHand(s)) { ask(command(Call::Auto, OC_AUTO_AUTOLAND), Asked::Autoland, 2); return true; }
+        if (who == OC_AUTO_DECK || who == OC_AUTO_TAKEOFF || (who == OC_AUTO_AUTOLAND && overDeck(s))) { toDeckHold("Your controls: the deck hold, the throttle's middle holds the height"); return true; }
         if (who == OC_AUTO_OFF && overDeck(s) && !crashed && (sas == OC_SAS_DECK || down)) { land(); return true; }
         return false;
     default: return false;
     }
+}
+
+// From the first press to the pad (autoland-hud.js, autolandCommand): asked for, it opens the Ring if it must and may, and
+// goes; asked again it takes another pad while it is on its way, and on the path it waves off.
+void Desk::autoland() {
+    const Snapshot& s = now();
+    const int phase = whole(s.autoland[OC_AL_PHASE]);
+    const auto no = [&](int why) { say(autolandRefusal(why, s)); };
+    if (s.out[OC_CRASHED] > 0) return no(OC_DECK_NO_CRASHED);
+    if (s.dock[OC_DOCK_DOCKED] > 0.5) return no(OC_DECK_NO_DOCKED);
+    if (flier() == OC_AUTO_AUTOLAND) {
+        if (phase >= OC_AL_PH_TRANSFER && phase <= OC_AL_PH_CAPTURE) {
+            const int next = (std::max(0, whole(s.autoland[OC_AL_PAD])) + 1) % OC_DECK_PADS;
+            ask(command(Call::AutolandPad, next), Asked::Pad, next);
+        } else if (phase == OC_AL_PH_FINAL || phase == OC_AL_PH_CONVERT) ask(command(Call::Waveoff), Asked::Waveoff);
+        else say(std::string("The autoland has it: ") + (autolandDoing(phase)[0] ? autolandDoing(phase) : "on its way"));
+        return;
+    }
+    if (s.deck[OC_DECK_ON_DECK] > 0.5) return no(OC_DECK_NO_LANDED);
+    const bool within = overDeck(s);   // near enough to fly with the Ring: the craft's own orbit says little there
+    if (!within && s.out[OC_PERI] < 150000) return no(OC_DECK_NO_LOW);
+    if (s.out[OC_RING_RANGE] > OC_DOCK_ENGAGE_M) return say("The Ring is " + distance(s.out[OC_RING_RANGE]) + " away: the autoland starts from within 50 km");
+    if (!within && passing(s) > OC_DOCK_ENGAGE_SPEED) return say("Passing the Ring at " + num(passing(s), 0) + " m/s: the autoland starts from under 50 m/s");
+    const bool open = s.ringAir[OC_RA_OPEN] > 0.5;
+    if (!open && s.out[OC_RING_RANGE] < OC_WORLD_CLEAR_M) return say(autolandRefusal(OC_AL_NO_ROOFED, s) + ". " + worldText(true, false, s));
+    if (!open) ask(command(Call::World, OC_WORLD_OPEN));
+    ask(command(Call::Auto, OC_AUTO_AUTOLAND), Asked::Autoland, open ? 0 : 1);
+}
+
+bool Desk::showTakes(Press p) {
+    const bool on = flier() == OC_AUTO_SHOW;
+    if (p == Press::Vectoring && on) p = Press::Show;   // in the middle of the display: the craft, with the mode already under it
+    if (p != Press::Show) return false;
+    if (on) { takeDisplay(); return true; }
+    if (showRefused_) toRunway();
+    showRefused_ = false;
+    ask(command(Call::Auto, OC_AUTO_SHOW), Asked::Show);
+    return true;
+}
+
+void Desk::toRunway() {
+    options_.start.world = now().ringAir[OC_RA_OPEN] > 0.5 ? OC_WORLD_OPEN : OC_WORLD_ROOFED;   // a new flight, in the world there is
+    ask(command(options_.start));
+    scene_ = OC_SCENE_RUNWAY;
+    expect_ = OC_AUTO_CREW;
+    hands_ = Hands{};
+    skip_ = Skip::None;
+    clock_.setWarp(1);
+    clock_.settle();
+    view_ = View::Chase;
+    look_ = Look{};
 }
 
 void Desk::flightTakes(Press p) {
@@ -384,15 +466,7 @@ void Desk::flightTakes(Press p) {
     case Press::NextScene: sceneTries_ = 0; nextScene(scene_); break;
     case Press::Restart:
         if (scene_ != OC_SCENE_RUNWAY) { scene(scene_); break; }   // at the start point last chosen
-        options_.start.world = s.ringAir[OC_RA_OPEN] > 0.5 ? OC_WORLD_OPEN : OC_WORLD_ROOFED;   // a new flight, in the world there is
-        ask(command(options_.start));
-        expect_ = OC_AUTO_CREW;
-        hands_ = Hands{};
-        skip_ = Skip::None;
-        clock_.setWarp(1);
-        clock_.settle();
-        view_ = View::Chase;
-        look_ = Look{};
+        toRunway();
         say("Back on 17C");
         break;
     case Press::Tour: say("The tour is not built here yet"); break;
@@ -456,7 +530,26 @@ void Desk::answered(const Pending& p, int yes) {
         else if (p.detail) ask(command(Call::Auto, OC_AUTO_CREW), Asked::Crew);   // no way home from here: then the crew to orbit
         else say("The flight home cannot start here");
         break;
-    case Asked::Autoland: say(yes ? "The autoland: down the glide path onto " + padName(s.autoland[OC_AL_PAD]) : std::string("No autoland: ") + autolandRefusal(whole(s.autoland[OC_AL_REFUSED]))); break;
+    case Asked::Autoland:
+        if (yes) say(p.detail == 2 ? "The autoland has it, from here" : autolandEngaged(s, p.detail == 1));
+        else {
+            if (p.detail == 1) ask(command(Call::World, OC_WORLD_ROOFED));   // the Ring as it was
+            const std::string why = autolandRefusal(whole(s.autoland[OC_AL_REFUSED]), s);
+            say(why.empty() ? "The core did not take the autoland, and gave no reason" : why);
+        }
+        break;
+    case Asked::Pad: say(yes ? "Autoland to " + padName(p.detail) : "It stays with " + padName(s.autoland[OC_AL_PAD]) + ": the push onto the path is too near to change it now"); break;
+    case Asked::Waveoff: if (!yes) say("No wave-off from here: it is over the pad already"); break;
+    case Asked::Show:
+        if (!yes) { showRefused_ = true; say(showRefusal(whole(s.show[OC_SHOW_WHY]))); break; }
+        showLooks_ = fromField_ = true;
+        figure_ = -1;
+        view_ = View::Chase;
+        skip_ = Skip::None;
+        clock_.setWarp(1);
+        clock_.settle();
+        say("The display: " + num(s.show[OC_SHOW_OF], 0) + " figures over the field, and a landing");
+        break;
     case Asked::Scene:
         if (yes) {
             const SceneView& v = SCENE_VIEWS[p.detail];
@@ -478,15 +571,22 @@ void Desk::answered(const Pending& p, int yes) {
         else say(std::string("Not built yet: a start ") + sceneName(p.detail));
         break;
     case Asked::World:
-        if (!yes) say("The Ring changes only while the craft is clear of it, " + num(OC_WORLD_CLEAR_M / 1000, 0) + " km off and more");
-        else say(p.detail == OC_WORLD_OPEN ? "The open Ring: no roof, and 50 m of air on its floor" : "The roofed Ring");
+        say(worldText(p.detail == OC_WORLD_OPEN, yes != 0, s));
         break;
-    case Asked::Vectoring: say(s.tv[OC_TV_ON] > 0.5 ? "Thrust vectoring on" : "Thrust vectoring off"); break;
+    case Asked::Vectoring: {
+        const Vectoring is = vectoring(s);
+        if (!(s.tv[OC_TV_ON] > 0.5)) say(is == Vectoring::Returns ? "Thrust vectoring off: bringing the craft back to level flight first" : "Thrust vectoring off");
+        else if (flier() != OC_AUTO_OFF) say("Thrust vectoring on, for when the craft is yours: Space takes it");
+        else if (is == Vectoring::Waits && whole(s.tv[OC_TV_WHY]) != OC_TV_NO_NONE) say(std::string("Thrust vectoring on. It waits: ") + vectoringWhy(whole(s.tv[OC_TV_WHY])));
+        else say("Thrust vectoring: the stick turns the craft");
+        break;
+    }
     case Asked::Walk:
         look_.heading = s.walk[OC_WALK_HEADING];
         look_.pitch = 0;
         lean_ = Vec3{};
-        say("Aboard the Ring: the hub's lobby, at three hundredths of a g. The lifts are ahead.");
+        if (p.detail) say(walkFrom_ == OC_WALK_AT_CRAFT ? "Back at the craft's ladder" : "Back at the hatch");
+        else say(walkFrom_ == OC_WALK_AT_CRAFT ? "Down on the deck, in the open air. The ladder, and E, take you back aboard" : "Aboard the Ring: the hub's lobby, at three hundredths of a g. The lifts are ahead.");
         break;
     case Asked::Nothing: break;
     }
@@ -537,6 +637,20 @@ void Desk::notice(const Snapshot& was) {
         if (phase == OC_DECK_PH_LIFT && who == OC_AUTO_TAKEOFF) say("Lifting off: the drive straight down, the brakes off");
         if (phase == OC_DECK_PH_CLIMB && who == OC_AUTO_TAKEOFF) say("Climbing out of the Ring, the swivel going aft");
         if (phase == OC_DECK_PH_LANDED && who == OC_AUTO_OFF) say("On " + padName(s.deck[OC_DECK_PAD]) + ": the drive idle, the brakes on. Yours, held on the deck");
+    }
+    if (whole(s.autoland[OC_AL_PHASE]) == OC_AL_PH_WAVEOFF && whole(was.autoland[OC_AL_PHASE]) != OC_AL_PH_WAVEOFF) {
+        const std::string why = autolandWaved(whole(s.autoland[OC_AL_WAVED]));
+        say("Waved off: " + (why.empty() ? "off the approach" : why) + ". It stops over the air, and takes the pad from there");
+    }
+    if (who != OC_AUTO_SHOW && before != OC_AUTO_SHOW && !(s.out[OC_CRASHED] > 0)) {   // the display has its own words; and a key's, said after this, stand
+        const std::string words = vectoringSays(vectoring(was), vectoring(s), s);
+        if (!words.empty()) say(words);
+    }
+    // the display's figures, each from its own seat, taken as it begins; the craft brought to the next is seen from the last one's
+    if (who != OC_AUTO_SHOW) { showLooks_ = fromField_ = false; figure_ = -1; }
+    else if (whole(s.show[OC_SHOW_FIGURE]) != figure_ && s.show[OC_SHOW_SETTING] < 0.5) {
+        figure_ = whole(s.show[OC_SHOW_FIGURE]);
+        if (showLooks_) fromField_ = figureFromField(figure_);
     }
     if (s.boom[OC_BOOM_CROSS_T] != was.boom[OC_BOOM_CROSS_T] && s.boom[OC_BOOM_CROSS_UP] > 0.5 && skip_ == Skip::None)
         say("Through Mach 1 at " + distance(s.boom[OC_BOOM_CROSS_ALT]) + ", " + num(s.boom[OC_BOOM_CROSS_TAS], 0) + " m/s");
@@ -664,6 +778,7 @@ void Desk::draw(double seconds, double f) {
     Camera c;
     int place = 0;
     if (p.walking) { c = walker(m, s, look_, seconds, &lean_); place = 1; }
+    else if (fromField_ && view_ == View::Chase && flier() == OC_AUTO_SHOW) { c = fromField(m, s.show[OC_SHOW_CENTRE_E], s.show[OC_SHOW_CENTRE_N], s.show[OC_SHOW_LINE_DEG]); place = 6; }
     else if (view_ == View::Cockpit) { c = cockpit(m, look_.az); place = 2; }
     else if (view_ == View::FromRing) { c = fromRing(m); place = 3; }
     else if (deckView(s)) { c = deckChase(m, look_); place = 4; }
@@ -686,6 +801,11 @@ void Desk::draw(double seconds, double f) {
     place_ = place;
     p.flight = s.flight;
 
+    if (place % 10 == 6) {   // a hand on the zoom, not a cut
+        const double to = lensFor(length(m.craft - c.eye));
+        lens_ = lens_ > 0 ? lens_ + (to - lens_) * std::fmin(1, 2.5 * std::fmin(0.1, seconds)) : to;
+    } else lens_ = 0;
+    p.lens = lens_;
     p.camera = toWorld(c, p.zero);
     p.height = heightOf(c.eye);
     p.craft = {toWorld(m.craft, p.zero), craftToWorld(m.turn)};
@@ -733,6 +853,7 @@ void Desk::draw(double seconds, double f) {
     p.slowest = slowest_;
     p.sketch = sketch_;
     p.say = say_;
+    p.caption = showCaption(s);
     if ((wordsIn_ -= seconds) <= 0 || p.cut) {
         wordsIn_ = SAY_WORDS_S;
         const Seat at = seat();

@@ -23,6 +23,7 @@ void read(Snapshot* s) {
     std::memcpy(s->ears, oc_boom_ears_out(), sizeof s->ears);
     std::memcpy(s->parts, oc_craft_out(), sizeof s->parts);
     std::memcpy(s->walk, oc_walk_out(), sizeof s->walk);
+    s->walkRefusal = oc_walk_refusal(OC_WALK_AT_CRAFT);
     oc_eci(s->r, s->v);
 }
 

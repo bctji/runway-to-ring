@@ -31,6 +31,9 @@ enum class Call : int {
     DeckDisturb,    // oc_deck_disturb: what makes the deck crew's flight harder, for tests; six numbers
     ReturnDisturb,  // oc_return_disturb: the same for the flight home; four
     ReturnModel,    // oc_return_model_error: five
+    AutolandPad,    // oc_autoland_pad: the pad to land on, or -1 for the crew's choice
+    Waveoff,        // oc_autoland_waveoff
+    RingWind,       // oc_ring_wind: the wind over the open Ring's floor: the seed, the strength
     Count
 };
 

@@ -22,6 +22,8 @@ RTR_API std::string fixed(double v, int decimals);
 RTR_API std::string withSign(double v, int decimals);   // +0.02, -1.50, +0.00
 RTR_API std::string distance(double m);                 // 812 m, 4.52 km, 25.0 km, 1204 km
 RTR_API std::string clockTime(double seconds);          // 12:33, 1:04:09
+// A sentence broken between words into lines no longer than `most` letters.
+RTR_API std::vector<std::string> inLines(const std::string& text, size_t most);
 RTR_API std::string wait(double seconds);               // 45 s, 3:20, 2 h 05 min
 
 struct Status {
@@ -50,11 +52,36 @@ RTR_API std::string padName(double pad);
 // Why a crew refused, by its own number.
 RTR_API const char* dockRefusal(int why);
 RTR_API const char* deckRefusal(int why);
-RTR_API const char* autolandRefusal(int why);
+RTR_API std::string autolandRefusal(int why, const Snapshot& s);   // OC_AL_NO_*, or the deck's: a sentence, with the numbers
 RTR_API const char* deckPhaseWords(int phase);
 RTR_API const char* dockPhaseWords(int phase);
 RTR_API const char* directorLabel(int phase);           // OC_FD_PH_*
 RTR_API const char* sceneName(int scene);               // OC_SCENE_*
+
+// The autoland: what it does from here once it is asked for (opened: the Ring was opened for it just now), what it is
+// doing, why it waved off; and whether a person is flying its path, on its cues.
+RTR_API std::string autolandEngaged(const Snapshot& s, bool opened);
+RTR_API const char* autolandDoing(int phase);
+RTR_API std::string autolandWaved(int why);
+RTR_API bool approachByHand(const Snapshot& s);
+
+// Thrust vectoring: off; on, and another law flies; flying; standing on its thrust; bringing the craft back to level flight.
+enum class Vectoring : int { Off, Waits, Flies, Stands, Returns };
+RTR_API Vectoring vectoring(const Snapshot& s);
+RTR_API const char* vectoringWhy(int why);
+RTR_API std::string vectoringSays(Vectoring was, Vectoring is, const Snapshot& s);
+
+// The display: each figure's name, whether it is best seen from the field, and what is said of it as it goes.
+struct Caption {
+    std::string title, text;     // nothing, both empty
+};
+RTR_API const char* figureName(int figure);
+RTR_API bool figureFromField(int figure);
+RTR_API Caption showCaption(const Snapshot& s);
+RTR_API std::string showRefusal(int why);
+
+// What is said when the Ring is asked to open or close: which it is now, or why it will not.
+RTR_API std::string worldText(bool open, bool done, const Snapshot& s);
 
 // How near the Ring the approach and docking begin (orbit_dock.h), and riding with its deck.
 RTR_API bool inReach(const Snapshot& s);

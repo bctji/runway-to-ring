@@ -32,6 +32,11 @@ static TAutoConsoleVariable<int32> CVarRtrStill(
 	TEXT("What stands still in the engine's world. 1: what is near (the runway low down, the Ring within 200 km of it, else the craft), so that shadows and light kept from frame to frame stay good. 0: the runway, always."),
 	ECVF_Default);
 
+static TAutoConsoleVariable<int32> CVarRtrOpen(
+	TEXT("rtr.Open"), 1,
+	TEXT("1: the flight begins in the world where the Ring has no roof, and air on its floor. 0: in the roofed one, as the core by itself does. Read when Play begins; F7 changes it, clear of the Ring."),
+	ECVF_Default);
+
 // ---- the core's thread ----
 
 // https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Core/FRunnableThread?application_version=5.8
@@ -40,7 +45,7 @@ class FRtrCoreThread : public FRunnable
 public:
 	explicit FRtrCoreThread(rtr::Link* InLink) : Link(InLink) {}
 
-	// The core's deepest use of its stack, measured in its own tests, is 16 KB; half a megabyte is plenty.
+	// The deepest the core was seen to go, over every crew's flight, is 57 KB (g++ -O3): half a megabyte is plenty.
 	bool Begin()
 	{
 		Thread = FRunnableThread::Create(this, TEXT("RunwayToRing core"), 512 * 1024, TPri_Normal, FGenericPlatformAffinity::GetNoAffinityMask(), EThreadCreateFlags::None);
@@ -128,6 +133,7 @@ bool URtrSim::Open(bool bOwnThread)
 	}
 	rtr::Options Options;
 	Options.still = CVarRtrStill.GetValueOnGameThread() != 0 ? rtr::Still::Near : rtr::Still::Field;
+	Options.start.world = CVarRtrOpen.GetValueOnGameThread() != 0 ? OC_WORLD_OPEN : OC_WORLD_ROOFED;
 	Desk = std::make_unique<rtr::Desk>(Link.get(), Options);
 	return true;
 }

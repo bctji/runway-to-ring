@@ -17,6 +17,11 @@
 
 #include "Quiet.h"
 
+namespace
+{
+	constexpr float OwnLens = 90.0f;   // degrees across; the page's 60 upright, on a 16:9 screen, is 91.5
+}
+
 ARtrCraft::ARtrCraft()
 {
 	PrimaryActorTick.bCanEverTick = false;   // it is drawn when there is a Picture, not when it is ticked
@@ -45,7 +50,7 @@ ARtrCraft::ARtrCraft()
 	Camera->SetUsingAbsoluteLocation(true);
 	Camera->SetUsingAbsoluteRotation(true);
 	Camera->bUsePawnControlRotation = false;   // the desk turns it
-	Camera->SetFieldOfView(90.0f);             // across; the page's 60 degrees upright, on a 16:9 screen, is 91.5
+	Camera->SetFieldOfView(OwnLens);
 
 	// The sun is set to 10 lux (RtrEarth.cpp), and the eye may open and close only as far as such a sun asks: left to
 	// itself it would open for the black of space until the craft was white. In EV100, chosen: a white face in that sun
@@ -108,6 +113,12 @@ void ARtrCraft::Draw(const rtr::Picture& Picture)
 {
 	SetActorLocationAndRotation(rtr::ToUnreal(Picture.craft.at), rtr::ToUnreal(Picture.craft.turn), false, nullptr, ETeleportType::None);
 	Camera->SetWorldLocationAndRotation(rtr::ToUnreal(Picture.camera.at), rtr::ToUnreal(Picture.camera.turn), false, nullptr, ETeleportType::None);
+
+	const float Lens = Picture.lens > 0.0 ? static_cast<float>(rtr::lensAcross(Picture.lens, 16.0 / 9.0)) : OwnLens;
+	if (Lens != Camera->FieldOfView)
+	{
+		Camera->SetFieldOfView(Lens);
+	}
 
 	const bool bCode = bMadeByCode && Picture.craftShown;
 	Hull->SetVisibility(bCode, false);

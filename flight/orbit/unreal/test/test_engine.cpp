@@ -218,7 +218,7 @@ void theKeysReachTheFlight() {
     p.Tap(EKeys::C, DT);
     held.clear();
     p.run(3);
-    CHECK(c.find("deck landing") != std::string::npos && p.pic().say.find("No autoland") != std::string::npos, "C: \"%s\"; Shift-C: \"%s\"", c.c_str(), p.pic().say.c_str());
+    CHECK(c.find("deck landing") != std::string::npos && p.pic().say.find("The autoland starts") != std::string::npos, "C: \"%s\"; Shift-C: \"%s\"", c.c_str(), p.pic().say.c_str());
     // held, a key asks once
     held[EKeys::V] = 1;
     p.run(10);
@@ -245,11 +245,15 @@ void theCrewGoesToTheRing() {
         CHECK(still ? p.ring->Wheel->GetComponentTransform().Translation.Size() < 1 : p.ring->Wheel->GetComponentTransform().Translation.Size() > 1e8, "what stands still is not what was asked for");
         CHECK(!p.craft->Gear->IsVisible(), "in orbit with its gear drawn");
         CHECK(p.Says("RING"), "the Ring is not marked, 25 km ahead");
-        // the roof off, by its key: the band is made again, and stays the band
-        const size_t roofed = p.ring->Band->Sections.size();
+        // it is open, as the page's is; a roof over it, by its key, and off again: the band is made anew each time, and stays the band
+        CHECK(p.pic().open, "the flight does not begin in the open world");
+        const size_t open = p.ring->Band->Sections.size();
         p.Tap(EKeys::F7, DT);
         p.run(10);
-        CHECK(p.pic().open && p.ring->Band->Sections.size() != 0, "the open Ring is not made (%zu sections, %zu before)", p.ring->Band->Sections.size(), roofed);
+        CHECK(!p.pic().open && p.ring->Band->Sections.size() != 0, "the roofed Ring is not made (%zu sections, %zu before)", p.ring->Band->Sections.size(), open);
+        p.Tap(EKeys::F7, DT);
+        p.run(10);
+        CHECK(p.pic().open && p.ring->Band->Sections.size() == open, "the open Ring is not made again (%zu sections, %zu before)", p.ring->Band->Sections.size(), open);
         CHECK(errors() == 0, "%d errors", errors());
     }
     MockConsole()[L"rtr.Still"](1);
@@ -455,6 +459,7 @@ void thePagesOwnShapesAreDrawn() {
     const char* at = std::getenv("RTR_SHAPES");
     if (!at) { std::printf("  not run: RTR_SHAPES is not set\n"); CHECK(!alone, "asked for by name, it was not run"); return; }
     Mock::PluginDir = at;
+    MockConsole()[L"rtr.Open"](0);
     Play p;
     p.until([&] { return p.sim->GetPicture() && p.now().out[OC_T] > 5; }, 5000);
     CHECK(errors() == 0, "%d errors", errors());

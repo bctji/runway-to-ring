@@ -50,6 +50,7 @@ struct Snapshot {
     double ears[OC_BOOM_EARS * OC_BOOM_EAR_COUNT] = {};   // the sonic boom's listeners, one after another (orbit_boom.h)
     double parts[OC_CRAFT_COUNT] = {};                    // what the craft's own surfaces and thrusters are doing (orbit_craft.h)
     double walk[OC_WALK_COUNT] = {};
+    int walkRefusal = 0;           // OC_WALK_NO_*: what stands in the way of stepping out of the craft onto the deck now
     double r[3] = {}, v[3] = {};   // the place and velocity among the stars, m and m/s
 
     // the ones the View asks for most, in the site's axes: east, north, up at the start point, metres

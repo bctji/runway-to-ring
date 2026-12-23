@@ -60,6 +60,7 @@ struct Picture {
     Quat sunlight;               // the turn of a light that shines along its own X, from the Sun
     bool sunlit = true;          // the craft out of the Earth's shadow
     double height = 0;           // the eye's over the sphere, m
+    double lens = 0;             // how much the eye takes in, degrees top to bottom; 0: the engine's own camera's
 
     View view = View::Chase;
     bool walking = false, craftShown = true;
@@ -79,6 +80,7 @@ struct Picture {
     std::vector<std::string> lines;     // the readouts
     Status status;
     std::string say;                    // the last thing said, while it is fresh
+    Caption caption;                    // what is being shown, and why: a title and a sentence, while something is
     std::vector<std::string> help;      // the keys, while they are asked for
     bool sketch = true;                 // draw the shapes as lines (Sketch.h)
 
@@ -125,7 +127,7 @@ public:
 
 private:
     // what a command was asked for, so that its answer can be put into words
-    enum class Asked : int { Nothing, Crew, Approach, Dock, Deck, Takeoff, Home, HomeAgain, Autoland, Scene, World, Vectoring, Walk };
+    enum class Asked : int { Nothing, Crew, Approach, Dock, Deck, Takeoff, Home, HomeAgain, Autoland, Pad, Waveoff, Show, Scene, World, Vectoring, Walk };
     struct Pending {
         int serial;
         Asked what;
@@ -143,11 +145,16 @@ private:
     bool crewFlies();
     void endSkip();
     void nextScene(int after);
+    void toRunway();                                   // another flight, from its start
+    void toDeckHold(const char* words, double throttle = 0.5);
+    void autoland();                                   // Shift-C, from wherever the craft is
+    void takeDisplay();                                // the pilot's, in the middle of a figure
 
     bool dockTakes(Press p);
     bool homeTakes(Press p);
     bool walkTakes(Press p);
     bool deckTakes(Press p);
+    bool showTakes(Press p);
     void flightTakes(Press p);
 
     void hold(double seconds, const Sticks& sticks);   // the hands from the sticks
@@ -183,6 +190,12 @@ private:
     double engagedAt_ = 0;
     int lastDeckCrew_ = OC_AUTO_DECK;
     int scene_ = OC_SCENE_RUNWAY, sceneTries_ = 0;   // the start point last chosen, where a restart goes back to
+    int walkFrom_ = OC_WALK_AT_HATCH;
+
+    // the display: refused once, it is asked for again from the runway; and while it chooses where to look from, the seat
+    bool showRefused_ = false, showLooks_ = false, fromField_ = false;
+    int figure_ = -1;
+    double lens_ = 0;
 
     bool cut_ = true, help_ = false, sketch_ = true;
     int place_ = 0;                   // which camera, and what stood still, in the last picture: another is a cut
