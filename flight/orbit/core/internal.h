@@ -14,6 +14,7 @@
 #include "orbit_return.h"
 #include "orbit_ring_air.h"
 #include "orbit_scene.h"
+#include "orbit_show.h"
 #include "orbit_tv.h"
 
 #include <cmath>
@@ -141,6 +142,7 @@ struct Controls { double pitch, roll, yaw, throttle, tx, ty, tz; int gearDown; d
 #include "ring_air_state.h" // oc::RingAirState: ring_air.cpp's own
 #include "autoland_state.h" // oc::AutolandState: autoland.cpp's own
 #include "tv_state.h"       // oc::TvState: tv.cpp's own
+#include "show_state.h"     // oc::ShowState: show.cpp's own
 #include "boom_state.h"     // oc::BoomState: boom.cpp's own
 
 namespace oc {
@@ -178,6 +180,7 @@ struct State {
     RingAirState ringAir;
     AutolandState autoland;
     TvState tv;
+    ShowState show;
     BoomState boom;
 };
 
@@ -342,6 +345,13 @@ void tvYield(State& s, int why);   // another law flies: nothing of the mode is 
 void tvDrive(const State& s, double thrust, V3* push, V3* turn);
 void tvWriteOut(const State& s);
 void tvHash(const State& s, unsigned& h);          // folds nothing in with the mode off
+
+// show.cpp: the display (OC_AUTO_SHOW; orbit_show.h), flown by thrust vectoring's law (tv_internal.h).
+void showReset(State& s);
+void showEngage(State& s, int was);                // oc_auto(OC_AUTO_SHOW); refused, it sets s.autoMode back to was and says why
+void showCrew(State& s, const Local& L, double* throttle);   // a step's commands
+void showWriteOut(const State& s);
+void showHash(const State& s, unsigned& h);        // folds nothing in but while the display is on
 
 // boom.cpp: the sound barrier (orbit_boom.h). It is shown each step's air data and writes only s.boom, which is in
 // no hash: it observes.

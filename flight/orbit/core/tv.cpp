@@ -2,7 +2,7 @@
 // and holds nothing else back, the hang on the thrust, and the way back to ordinary flight. The air past the stall is
 // orbit_core.cpp's and does not know this mode is there. Every number is chosen unless it says otherwise. MIT.
 
-#include "internal.h"
+#include "tv_internal.h"
 
 #include <cmath>
 #include <cstring>
@@ -319,6 +319,47 @@ void fly(State& s, const Local& L, const Controls& h, double* throttle) {
 
 }   // namespace
 
+// ---- under another hand (tv_internal.h) ----------------------------------------------------------
+
+namespace tv {
+
+static void has(State& s) {   // the mode's law flies this step, whoever's stick it is
+    s.tv.flying = 1;
+    s.tv.back = 0;
+    s.tv.why = OC_TV_NO_NONE;
+    s.tv.step = s.n;
+    s.atmoLaw = 0;
+    s.holdValid = 0;
+}
+
+void fly(State& s, const Local& L, const Controls& h, double* throttle) {
+    has(s);
+    oc::fly(s, L, h, throttle);
+}
+
+void steer(State& s, const Local& L, V3 rates, double load) {
+    has(s);
+    s.tv.hang = s.tv.held = 0;
+    s.tv.stick = {0, 0, 0};
+    const Reach r = reachOf(s, L);
+    const V3 most = fastest(r);
+    s.nozzleCmd = swivelFor(s, L, gravity(s) + clampd(-0.6 * L.vs, -gravity(s), 5) - wingsGive(s, L, 12 * D2R));
+    rates = {clampd(rates.x, -most.x, most.x), clampd(rates.y, -most.y, most.y), clampd(rates.z, -most.z, most.z)};
+    vectorLoop(s, L, r, bounded(s, L, r, pullsOn(s, L), rates, load));
+}
+
+bool bringBack(State& s, const Local& L, double* throttle) {
+    if (!oc::bringBack(s, L, throttle)) return false;
+    has(s);
+    s.tv.hang = s.tv.held = 0;
+    return true;
+}
+
+double wingsGive(const State& s, const Local& L, double alpha) { return oc::wingsGive(s, L, alpha); }
+double hover(const State& s) { return (M_DRY + s.prop) * gravity(s) / T_MAX; }
+
+}   // namespace tv
+
 void tvDrive(const State& s, double thrust, V3* push, V3* turn) {
     const double cs = std::cos(s.tv.side), ss = std::sin(s.tv.side);
     const double fwd = thrust * std::cos(s.nozzle), down = thrust * std::sin(s.nozzle), dn = BELL_DOWN * down, F = std::hypot(fwd, dn);
@@ -397,7 +438,7 @@ void tvWriteOut(const State& s) {
     out[OC_TV_BACK] = flying && k.back;
     out[OC_TV_GIMBAL_ROLL_DEG] = k.twist * R2D;
     out[OC_TV_SWIVEL_DEG] = s.nozzle * R2D;
-    out[OC_TV_HOVER] = (M_DRY + s.prop) * gravity(s) / T_MAX;
+    out[OC_TV_HOVER] = tv::hover(s);
     out[OC_TV_LOAD] = L.tas > 1 ? -airForce(L.alpha, L.beta, L.mach, L.vAirBody * (1 / L.tas)).z * L.qbar * S_REF / ((M_DRY + s.prop) * G0) : 0;
 }
 
