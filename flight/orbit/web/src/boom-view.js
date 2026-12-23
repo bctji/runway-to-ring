@@ -30,7 +30,7 @@ const HOLD_FROM = 0.90, HOLD_FOR = 8;    // the first crossing at one to one: fr
 // shoulder; and out where the whole craft and its shocks are in the picture. It then falls behind at `lose` m/s, in `ease` s.
 const CLOSE = { along: 11, out: 31, up: 5 }, WIDE = { along: 27, out: 50, up: 11 };
 const FALL = { lose: 140, ease: 0.35 };
-const WET_GROUND = [0.62, 0.66, 0.68], DUSTY = [0.52, 0.43, 0.31];
+const WET_GROUND = [0.78, 0.82, 0.84], DUSTY = [0.74, 0.65, 0.50];   // spray, and dust in the Sun
 
 const CSS = `
 #mach { position: absolute; left: 6%; bottom: 9%; text-align: left; transform-origin: 0 100%; pointer-events: none; opacity: 0; color: #f6f9ff; text-shadow: 0 0 22px rgba(110, 165, 255, 0.45), 0 1px 4px rgba(0, 0, 0, 0.85); white-space: nowrap; }
@@ -41,11 +41,13 @@ const CSS = `
 #mach span { display: block; min-height: 1.5em; margin-top: 8px; font: 300 min(3.6vw, 21px)/1.4 var(--sans); letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
 @media (pointer: coarse) { #mach, #mach.right { left: auto; right: calc(var(--edge-r) + 60px); bottom: auto; top: calc(var(--edge-t) + 62px); text-align: right; transform-origin: 100% 0; } #mach b { font-size: min(9vw, 52px); } #mach span { font-size: min(3.4vw, 15px); } }
 #hud > * { transition: opacity 0.9s; }
-#hud.hush > *:not(#mach):not(#ground-note):not(#tour-caption) { opacity: 0; }
-#hud.hush.flown > #fpm, #hud.hush.flown > #touch { opacity: 0.6; }
+#hud.hush > :where(:not(#mach, #ground-note, #tour-caption)) { opacity: 0; }
+#hud.hush.flown > #fpm, #hud.hush.flown > #touch, #hud.hush.cabin > #readouts, #hud.hush.cabin > #top, #hud.hush.cabin > #fpm { opacity: 0.6; }
 #hud > #mach { transition: none; }
-#ground-note { position: absolute; left: 50%; top: var(--edge-t); transform: translateX(-50%); font: 400 14px/1.5 var(--sans); color: var(--ink); text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9), 0 0 12px rgba(0, 0, 0, 0.6); text-align: center; white-space: pre; pointer-events: none; font-variant-numeric: tabular-nums; }
-#ground-note b { display: block; font: 300 30px/1.25 var(--sans); }
+#hud.field > #readouts, #hud.field > #fpm, #hud.field > #target { opacity: 0; }
+#ground-note { position: absolute; left: 6%; bottom: 9%; text-align: left; font: 300 min(3.4vw, 17px)/1.5 var(--sans); color: #f6f9ff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85), 0 0 16px rgba(0, 0, 0, 0.4); white-space: pre; pointer-events: none; font-variant-numeric: tabular-nums; }
+#ground-note b { display: block; font: 200 min(6vw, 44px)/1.2 var(--sans); letter-spacing: 0.04em; }
+@media (pointer: coarse) { #ground-note { left: auto; right: calc(var(--edge-r) + 60px); bottom: auto; top: calc(var(--edge-t) + 62px); text-align: right; } }
 #ground-note:empty { display: none; }
 `;
 
@@ -72,7 +74,7 @@ export const boom = {
     document.head.appendChild(style);
     const box = (id) => { const e = document.createElement('div'); e.id = id; document.getElementById('hud').appendChild(e); return e; };
     this.words = box('mach');
-    this.hushed = false;
+    this.hushed = this.afield = false;
     this.note = box('ground-note');
   },
 
@@ -172,7 +174,7 @@ export const boom = {
     const eye = add(add(add(P, scale(dir, along)), scale(r, out * e.side)), scale(u, high));
     // where it looks: at the craft while it keeps up; as it falls behind it turns after it by less than half, so that the craft
     // goes across the picture; and then after it all the way. The craft a little over the middle: the words are under it.
-    const turn = Math.atan2(-along, out), after = 1 - 0.55 * smooth(-0.6, 0.1, x) * (1 - smooth(0.62, 1.25, x)), a = turn * after;
+    const turn = Math.atan2(-along, out), after = 1 - 0.55 * smooth(-0.6, 0.1, x) * (1 - smooth(0.62, 1.25, x)), a = turn * after + 0.08;   // the nose a little away from the words' corner
     const way = add(add(scale(dir, Math.sin(a)), scale(r, -e.side * Math.cos(a))), scale(u, -0.92 * (high / Math.hypot(out, along)) - 0.05));
     const target = add(scale(base.target, 1 - k), scale(add(eye, scale(unit(way), Math.hypot(out, along))), k));
     let where = add(scale(base.eye, 1 - k), scale(eye, k));
@@ -230,20 +232,22 @@ export const boom = {
     const eye = this.spot.p, look = ctx.input.look, to = sub(P, eye), dist = length(to), up = unit(add(eye, [0, 0, RE])), deg = 180 / Math.PI;
     const level = (v) => { const h = sub(v, scale(up, dot(v, up))); return length(h) > 1e-3 ? unit(h) : [0, 1, 0]; };
     const el = Math.asin(clamp(dot(unit(to), up), -1, 1)) * deg, V = this.last ? this.last.v : [0, 0, 0], v = length(V);
-    // The lens is a wide one, with the horizon in it for as long as the craft is not too high for both: then it grows as it comes and is
-    // seen to cross. Far off it is a longer one, to have the craft at all; and wide again before its boom comes down.
+    // The lens is as long as leaves the horizon in the picture with the craft, for as long as the craft is not too high for both, and as
+    // wide as three of its lengths: so it grows as it comes, and is seen to cross. High and far off it is a long one, to have the craft
+    // at all; and wide again before its boom comes down.
     const h = this.heard, due = h && h.waiting > 0 ? h.nextT - s.t : 99, hit = h && h.lastT > 0 ? s.t - h.lastT : 99;
-    const wide = clamp(el + 17, 38, 58), far = clamp(2 * Math.atan(420 / Math.max(dist, 1)) * deg, 7, wide), open = Math.max(smooth(7, 4.5, due), 1 - smooth(4, 6, hit), 1 - smooth(3500, 11000, dist));
+    const wide = clamp(Math.max(1.25 * el + 12, 3 * deg * (34.3 / Math.max(dist, 30)), due < 7 || hit < 6 ? 38 : 0), 18, 60), far = clamp(2 * Math.atan(420 / Math.max(dist, 1)) * deg, 7, wide), open = Math.max(smooth(7, 4.5, due), 1 - smooth(4, 6, hit), 1 - smooth(3500, 11000, dist));
     this.fov = clamp((far + (wide - far) * open) * (look.dist / 70) ** 0.8, 1.2, 75);
     // Toward the craft; but as it goes by, more toward where it is nearest, so that it goes across the picture and does not hang in
-    // the middle of it.
+    // the middle of it: never so far that it leaves the picture.
     let flat = level(to);
     if (v > 60) {
       const f = scale(V, 1 / v), s0 = dot(to, f), near = level(sub(to, scale(f, s0))), tca = -s0 / v, w = tca > 0 ? 0.62 * smooth(4.2, 1.4, tca) : 0.62 * (1 - smooth(1.5, 3.4, -tca));
-      if (dist < 4000) flat = unit(add(scale(flat, 1 - w), scale(near, w)));
+      const half = Math.atan(Math.tan(this.fov / deg / 2) * ctx.camera.aspect), off = Math.atan2(dot(cross(flat, near), up), dot(flat, near)), turn = clamp(w * off, -0.42 * half, 0.42 * half);
+      if (dist < 4000) flat = add(scale(flat, Math.cos(turn)), scale(cross(up, flat), Math.sin(turn)));
     }
-    // The horizon an eighth of the way up; a craft too high for that takes the picture up with it.
-    const aim = (Math.max(0.375 * this.fov, el - 0.36 * this.fov) / deg) * (el < 0 ? 0.5 : 1);
+    // The horizon a fifth of the way up, with the field before it; a craft too high for that takes the picture up with it.
+    const aim = (Math.max(0.29 * this.fov, el - 0.38 * this.fov) / deg) * (el < 0 ? 0.5 : 1);
     const a = look.az * 0.6, side = cross(up, flat), d = add(add(scale(flat, Math.cos(aim) * Math.cos(a)), scale(side, Math.cos(aim) * Math.sin(a))), scale(up, Math.sin(aim)));
     return { eye, target: add(eye, d), up };
   },
@@ -299,7 +303,7 @@ export const boom = {
       this.things(ctx);
       const colour = this.soil(ctx), day = clamp(dot(ctx.sunSite, up) * 3 + 0.15, 0.03, 1);
       if (dt > 0) this.ground.raise(this.flown, Math.max(fast.from, t - dt), Math.min(fast.to, t), this.near, up, heightOver, SEED);
-      this.line.set(this.trace(fast, t, up), cam, 3.2, day);
+      this.line.set(this.trace(fast, t, up), cam, view === GROUND_VIEW ? 11 : 3.2, day * (view === GROUND_VIEW ? 0.8 : 1));   // over the grass at one's feet it is a gust, not a line
       this.ground.set({ t, cam, up, colour, light: 1.05 * day });
     } else if (this.ground) {
       this.line.mesh.visible = false;
@@ -338,7 +342,7 @@ export const boom = {
         uniforms: { uSize: { value: 6 }, uLight: { value: new THREE.Color() } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
         vertexShader: 'uniform float uSize; void main() { gl_PointSize = uSize; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
         fragmentShader: `uniform vec3 uLight; void main() { vec2 p = gl_PointCoord * 2.0 - 1.0; float r = dot(p, p); if (r > 1.0) discard;
-          gl_FragColor = vec4(uLight * (exp(-r * 14.0) + 0.16 * exp(-r * 3.0)), 1.0);
+          gl_FragColor = vec4(uLight * (exp(-r * 22.0) + 0.05 * exp(-r * 4.0)), 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
@@ -348,12 +352,12 @@ export const boom = {
       ctx.near.add(this.star);
     }
     const s = ctx.s, far = length(sub(ctx.P, ctx.cam)), high = ctx.renderer.domElement.height, px = (34 / far) * (high / 2) / Math.tan((ctx.camera.fov * Math.PI) / 360);
-    const lit = s.throttle > 0.05 ? 1.6 * s.throttle : 0.42 * clamp(dot(ctx.sunSite, ctx.up) * 6 + 0.4, 0, 1), k = clamp(1.6 - px / 26, 0, 1);
+    const lit = s.throttle > 0.05 ? 1.6 * s.throttle : 0.42 * clamp(dot(ctx.sunSite, ctx.up) * 6 + 0.4, 0, 1), k = clamp(1.35 - px / 9, 0, 1);
     this.star.visible = k > 0 && far < 250000 && far > 300;
     if (!this.star.visible) return;
     this.star.position.set(...ctx.rel(ctx.P));
-    this.star.material.uniforms.uSize.value = clamp(10 + 3 * lit, 8, 16) * ctx.renderer.getPixelRatio();
-    this.star.material.uniforms.uLight.value.setRGB(...(s.throttle > 0.05 ? [2.2, 2.4, 2.9] : [1.9, 1.8, 1.65])).multiplyScalar(lit * k);
+    this.star.material.uniforms.uSize.value = clamp((9 + 3 * lit) * (high / 720), 6, 26);
+    this.star.material.uniforms.uLight.value.setRGB(...(s.throttle > 0.05 ? [2.2, 2.4, 2.9] : [1.9, 1.8, 1.65])).multiplyScalar(0.7 * lit * k);
   },
 
   // The ground's colour under the front: dust over the land, spray over the sea (the Earth's own mask, where the page has it).
@@ -467,7 +471,7 @@ export const boom = {
     const { renderer, pipeline, camera } = ctx;
     if (near && this.fronts.set(this.flown, t, this.near, ctx.up, ctx.cam)) {
       const p = ctx.s.qbar / (0.7 * b.mach * b.mach), rho = (1.4 * p) / (b.sound * b.sound);
-      this.fronts.draw(renderer, camera, this.copy.take(renderer, pipeline), { index: indexStep(1, p, rho), fade, white: pipeline.target ? 3 : 1, hard: view === GROUND_VIEW ? 1.5 : 1, open: view !== GROUND_VIEW, going: three(fast ? this.flown.newest.dir : [1, 0, 0]), drift: three(ctx.cam), sun: three(ctx.sunSite) });
+      this.fronts.draw(renderer, camera, this.copy.take(renderer, pipeline), { index: indexStep(1, p, rho), fade, white: pipeline.target ? 3 : 1, hard: (view === GROUND_VIEW ? 1.5 : 1) * (pipeline.target ? 1.25 : 1), open: view !== GROUND_VIEW, going: three(fast ? this.flown.newest.dir : [1, 0, 0]), drift: three(ctx.cam), sun: three(ctx.sunSite) });
     }
     if (hits.length) this.ripple.draw(renderer, this.copy.take(renderer, pipeline), hits);
   },
@@ -492,9 +496,10 @@ export const boom = {
     }
     // the instruments step back for the moment itself, and for whoever stands in a field, who has none
     const soon = view === GROUND_VIEW && h && ((h.waiting > 0 && h.nextT - t < 9) || (down >= 0 && down < 5));
-    const hush = !this.calm && (soon || (view === 'chase' && (kind === 'count' ? b.mach > 0.975 : kind === 'one' && x < 5.4))), hud = document.getElementById('hud');
+    const hush = !this.calm && (soon || ((view === 'chase' || view === 'cockpit') && (kind === 'count' ? b.mach > 0.975 : kind === 'one' && x < 5.4))), hud = document.getElementById('hud');
     if (this.hushed !== hush) { hud.classList.toggle('hush', hush); this.hushed = hush; }
-    if (hush) hud.classList.toggle('flown', s.auto < 0.5);
+    if (hush) { hud.classList.toggle('flown', s.auto < 0.5); hud.classList.toggle('cabin', view === 'cockpit'); }   // aboard they stay, and shake
+    if (this.afield !== (view === GROUND_VIEW)) { this.afield = view === GROUND_VIEW; hud.classList.toggle('field', this.afield); }
     if (on > 0) {
       const line = lines.find((q) => hit >= q[0] && hit < q[1]), say = line ? line[2] : '', right = view === 'cockpit' || (view === 'chase' && this.eye && this.eye.side > 0), key = `${kind} ${title} ${say} ${right}`;
       if (this.shown !== key) {
