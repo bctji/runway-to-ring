@@ -12,8 +12,8 @@
 // from the hub like a dial: the Landing, the Lakes, the Fields, the Round Town, the Woods, the Gardens. The
 // town by the deck is laid out as a theatre is, its streets in arcs about the basin at the deck's edge: on a
 // floor that rises as it goes away every row sees over the one before, and the show is the landing. On the
-// deck's other side, under the approach, is open water and nothing tall. The Round Town stands opposite the
-// deck, ten kilometres overhead, a ring of streets about a round basin. Nothing outside the deck stands more
+// deck's other side, under the approach, is open water and nothing tall. The Round Town stands almost opposite the
+// deck, ten kilometres overhead beside the hub, a ring of streets about a round basin. Nothing outside the deck stands more
 // than TOP_M over the floor: the air is ordinary only to 30 m.
 
 import { RING } from './core.js';
@@ -44,7 +44,7 @@ export const REACHES = [
   { name: 'the Landing', about: 'the flight deck, the town laid out like a theatre round it, and the open water under the approach' },
   { name: 'the Lakes', about: 'two lakes and their islands, a village along the shore' },
   { name: 'the Fields', about: 'farms, orchards and water meadows along a winding river' },
-  { name: 'the Round Town', about: 'streets in rings about a round basin, opposite the deck' },
+  { name: 'the Round Town', about: 'streets in rings about a round basin, overhead from the deck' },
   { name: 'the Woods', about: 'forest, tarns, and a heath in the middle' },
   { name: 'the Gardens', about: 'glasshouses, flower fields, a lake, the games ground' },
 ];
@@ -114,7 +114,7 @@ const RIVER = [
   [0, 0, 15], [700, 0, 15], [1400, 0, 15], [1700, 0, 15], [2618, 0, 15], [3500, 0, 40], [4300, -6, 44], [4640, -46, 24], [4900, -92, 19], [5110, -44, 17], [5236, 0, 17],
   [5520, 84, 19], [5830, 120, 24], [6150, 40, 36], [7050, -30, 60], [8010, -10, 34], [8330, 96, 20], [8650, 60, 19], [8950, 30, 30], [9330, 40, 50], [9800, 6, 26], [10140, -74, 18], [10472, 0, 16],
   [10800, 104, 13], [11210, 212, 13], [11650, 60, 12], [12050, -128, 13], [12490, -226, 13], [12950, -66, 14], [13400, 134, 13], [13840, 214, 13], [14300, 44, 13], [14790, -168, 14], [15260, -104, 15], [15708, 0, 15],
-  [16080, 60, 17], [16480, -40, 20], [16950, -30, 16], [17400, 0, 14], [18326, 0, 14], [19250, 0, 14], [19620, 40, 17], [20020, 128, 20], [20440, 26, 20], [20944, 0, 16],
+  [16000, 0, 14], [16500, 0, 14], [17050, 0, 14], [17760, 0, 14], [18100, 30, 17], [18560, -60, 19], [19100, -20, 17], [19620, 60, 17], [20020, 128, 20], [20440, 26, 20], [20944, 0, 16],
   [21290, -112, 13], [21700, -214, 13], [22150, -84, 15], [22600, 132, 13], [23050, 238, 13], [23500, 96, 15], [23950, -98, 13], [24400, -196, 13], [24850, -24, 15], [25300, 138, 13], [25750, 70, 15], [26180, 0, 16],
   [26500, -70, 16], [26900, -164, 17], [27350, -66, 17], [27800, 84, 21], [28600, 0, 60], [29260, -44, 23], [29700, -146, 17], [30150, -46, 16], [30610, 102, 16], [31030, 60, 15],
 ];
@@ -127,8 +127,8 @@ export const LAKES = [
   { name: 'Broad Lake', s: 7050, c: -34, a: 1010, b: 262, p: 2.3, wob: 44 },
   { name: 'Little Lake', s: 9340, c: 40, a: 470, b: 196, p: 2.2, wob: 36 },
   { name: 'the mill pond', s: 13070, c: -210, a: 74, b: 46, p: 2, wob: 10 },
-  { name: 'the park lake', s: 16640, c: 170, a: 210, b: 92, p: 2.2, wob: 22 },
-  { name: 'the round basin', s: 18326, c: 0, a: 132, b: 132, p: 2, wob: 0, quay: true },
+  { name: 'the park lake', s: 18560, c: 176, a: 210, b: 92, p: 2.2, wob: 22 },
+  { name: 'the round basin', s: 17050, c: 0, a: 132, b: 132, p: 2, wob: 0, quay: true },
   { name: 'the east water', s: 20120, c: -190, a: 170, b: 80, p: 2, wob: 22 },
   { name: 'a tarn', s: 22370, c: -262, a: 104, b: 66, p: 2, wob: 18 },
   { name: 'a tarn', s: 23180, c: -90, a: 128, b: 74, p: 2, wob: 20 },
@@ -139,7 +139,7 @@ export const LAKES = [
 export const ISLANDS = [
   { s: 6730, c: 52, a: 168, b: 58, p: 2, wob: 16 }, { s: 7440, c: -92, a: 122, b: 70, p: 2, wob: 16 }, { s: 7170, c: 118, a: 44, b: 28, p: 2, wob: 7 },
   { s: 6440, c: -110, a: 54, b: 34, p: 2, wob: 8 }, { s: 7840, c: 36, a: 60, b: 30, p: 2, wob: 9 }, { s: 9420, c: 34, a: 72, b: 44, p: 2, wob: 11 },
-  { s: 18326, c: 0, a: 50, b: 50, p: 2, wob: 0, quay: true }, { s: 28480, c: 26, a: 86, b: 46, p: 2, wob: 10 },
+  { s: 17050, c: 0, a: 50, b: 50, p: 2, wob: 0, quay: true }, { s: 28480, c: 26, a: 86, b: 46, p: 2, wob: 10 },
 ];
 
 const RIVER_STEP = 4, RIVER_N = Math.round(ROUND / RIVER_STEP), RIVER_DS = ROUND / RIVER_N;
@@ -186,8 +186,9 @@ export const THEATRE = {
   s: 1735, c: 0, radii: [196, 262, 332, 406, 486, 572, 664, 762, 866, 978, 1096, 1220, 1348], half: 402,
   radials: [18, 36, 54, 72], late: [9, 27], lateFrom: 486,
 };
-// The Round Town: rings about the round basin, twelve streets out from it, two wedges of park between them.
-export const ROUND_TOWN = { s: 18326, c: 0, radii: [170, 234, 300, 368, 436, 512, 592, 676], half: 402, streets: 12, parks: [[52, 98], [232, 278]] };
+// The Round Town: rings about the round basin, twelve streets out from it, two wedges of park between them. Not quite
+// opposite the deck: there the hub would hide it from the pads. Here it stands clear of the hub and its radiators.
+export const ROUND_TOWN = { s: 17050, c: 0, radii: [170, 234, 300, 368, 436, 512, 592, 676], half: 402, streets: 12, parks: [[52, 98], [232, 278]] };
 
 export const GAMES = [   // the games grounds: { type, s, c, turn: rad from along the band, and its half sizes }
   { type: 'track', s: 30060, c: 246, turn: 0, a: 88, b: 46 },
@@ -195,7 +196,7 @@ export const GAMES = [   // the games grounds: { type, s, c, turn: rad from alon
   { type: 'courts', s: 30230, c: 262, turn: 0, a: 38, b: 38 },
   { type: 'pitch', s: 4712, c: 214, turn: 0.1, a: 52, b: 34 }, { type: 'pitch', s: 4726, c: 296, turn: 0.1, a: 52, b: 34 },
   { type: 'courts', s: 4826, c: 262, turn: 0.1, a: 38, b: 38 },
-  { type: 'pitch', s: 16260, c: -230, turn: 0.2, a: 52, b: 34 }, { type: 'track', s: 16440, c: -262, turn: 0, a: 88, b: 46 },
+  { type: 'pitch', s: 18180, c: -230, turn: 0.2, a: 52, b: 34 }, { type: 'track', s: 18400, c: -290, turn: 0, a: 88, b: 46 },
   { type: 'dial', s: 1560, c: 246, turn: 0, a: 52, b: 52 },          // the turn clock: a mast whose shadow goes round with the Ring
   { type: 'maze', s: 27960, c: -262, turn: 0, a: 46, b: 46 },        // a hedge maze
   { type: 'rose', s: 28120, c: 268, turn: 0, a: 64, b: 64 },         // a round garden in beds
@@ -300,7 +301,7 @@ function make() {
   // shore, with a jetty, where it is wide. At each spoke's foot a broad one, the way in from the lifts in the walls.
   const crossAt = [];
   for (let k = 0; k < RING.spokes; k++) crossAt.push({ s: k * SPOKE_S, spoke: true, lean: 0 });
-  for (const s of [4680, 5760, 6200, 8180, 8620, 8900, 9900, 10200, 10960, 11420, 12110, 12680, 13160, 13620, 14130, 14640, 15160, 16040, 16420, 16960, 19560, 19980, 20420, 21420, 21960, 22560, 22900, 23640, 24140, 24620, 25060, 25620,
+  for (const s of [4680, 5760, 6200, 8180, 8620, 8900, 9900, 10200, 10960, 11420, 12110, 12680, 13160, 13620, 14130, 14640, 15160, 16160, 17960, 18330, 18800, 19200, 19560, 19980, 20420, 21420, 21960, 22560, 22900, 23640, 24140, 24620, 25060, 25620,
     26440, 27060, 27700, 27960, 29260, 29560, 29960, 30420, 30860]) crossAt.push({ s, lean: (noise(s, 0, 900, 5) - 0.5) * 150 });
   for (const x of crossAt) {
     const pts = [], bend = (noise(x.s, 200, 700, 6) - 0.5) * 60;
@@ -362,8 +363,8 @@ function town(L, path) {
     for (const side of [-1, 1]) {
       const depth = 10 + r() * 1.5, rr = rho + side * (4.5 + 3 + depth / 2);
       for (let phi = from + 3 / rr; phi < to; ) {
-        const l = 22 + r() * 26, mid = phi + l / 2 / rr;
-        const gap = r() < 0.2 ? 14 + r() * 16 : 4;
+        const l = 18 + r() * 24, mid = phi + l / 2 / rr;
+        const gap = r() < 0.14 ? 10 + r() * 12 : 3;
         if (mid + l / 2 / rr < to) {
           const [s, c] = at(mid, rr);
           const ends = [phi, phi + l / rr].map((p) => at(p, rr));
@@ -397,7 +398,7 @@ function town(L, path) {
         path('street', i === 0 ? 6 : 4, pts, { lamps: 30, trees: i % 3 === 0 ? 13 : 0 });
         const far = i / (T.radii.length - 1);
         rows(rho, from + 6 / rho, lim, (p, q) => at(g * p, q), (p) => Math.PI / 2 - g * p, (q) => 4.3 - 2.2 * far,
-          (p, q, l) => !radials.some((x) => q > x.from - 20 && q < x.to + 20 && Math.abs(g * p - x.phi) * q < l / 2 + 7), 0, 0.04 + 0.4 * far * far);
+          (p, q, l) => !radials.some((x) => q > x.from - 20 && q < x.to + 20 && Math.abs(g * p - x.phi) * q < l / 2 + 7), 0, 0.02 + 0.26 * far * far);
       }
     });
     // over the canal, a bridge where each arc street comes to it
@@ -464,7 +465,7 @@ function villages(L, path) {
 
 // The paths that wander: between one lane across and the next, through the woods and the gardens.
 function trails(L, path) {
-  const spots = [[5300, 6100], [8060, 9000], [16000, 16960], [19560, 20500], [21000, 22200], [22200, 23500], [23500, 24900], [24900, 26150], [26240, 27700], [27760, 29500], [29500, 31300], [3420, 4600]];
+  const spots = [[5300, 6100], [8060, 9000], [17860, 19300], [19560, 20500], [21000, 22200], [22200, 23500], [23500, 24900], [24900, 26150], [26240, 27700], [27760, 29500], [29500, 31300], [3420, 4600]];
   let k = 0;
   for (const [a, b] of spots) {
     for (const side of [-1, 1]) {
@@ -521,7 +522,7 @@ export const FALL_M = 2 * STEP_M;   // m: from the second terrace to the floor
 function falls() {
   const out = [];
   for (let k = 0; k < RING.spokes; k++) for (const side of [-1, 1]) for (const d of [-64, 64]) out.push({ s: wrapS(k * SPOKE_S + d), side, w: 9, h: FALL_M });
-  for (const [s, side] of [[3600, 1], [3600, -1], [4180, 1], [4180, -1], [1180, 1], [1180, -1], [6900, -1], [7500, -1], [9340, 1], [11600, -1], [13300, 1], [16700, 1], [18326, 1], [18326, -1], [20120, -1], [22400, -1], [23700, 1], [24720, 1],
+  for (const [s, side] of [[3600, 1], [3600, -1], [4180, 1], [4180, -1], [1180, 1], [1180, -1], [6900, -1], [7500, -1], [9340, 1], [11600, -1], [13300, 1], [18560, 1], [17050, 1], [17050, -1], [20120, -1], [22400, -1], [23700, 1], [24720, 1],
     [25330, -1], [27000, -1], [28600, 1], [28600, -1], [30300, -1]]) out.push({ s, side, w: 6, h: FALL_M });
   return out;
 }
@@ -601,11 +602,11 @@ export class Column {
     this.woody = across(WOODED, 0.07);
     this.hilly = across(HILLS, 0.1) * smooth(0, 220, Math.min(Math.abs(along(s, DECK_S0)), Math.abs(along(s, DECK_S1))));
     this.level = s > DECK_S0 - 6 && s < DECK_S1 + 6;
-    this.heath = near(s, 23600, 700);
+    this.heath = near(s, 23600, 800);
     this.clear = near(s, 23600, 520);
-    this.common = near(s, 16500, 560) > 0.1 || near(s, 19900, 620) > 0.1;
-    this.under = s > DECK_S1 && s < DECK_S1 + 1500;    // under the approach
-    this.apron = Math.abs(along(s, DECK_S)) < DECK.arc / 2 + 70;
+    this.common = Math.max(near(s, 18480, 900), near(s, 19900, 760));
+    this.under = along(s, DECK_S1) > 0 ? smooth(1750, 1350, along(s, DECK_S1)) : 0;   // under the approach
+    this.apron = smooth(210, 50, Math.abs(along(s, DECK_S)) - DECK.arc / 2);       // at the deck's ends
     this.theatre = THEATRE.s - s;                       // from the towns' middles, along the band
     this.round = along(s, ROUND_TOWN.s);
     this.parcels = null;
@@ -657,11 +658,13 @@ export class Column {
       return p.crop === 'orchard' ? KIND.orchard : p.crop === 'flowers' ? KIND.garden : KIND.field;
     }
     if (water > -12 && water > -(3 + 9 * N.shore.at(c)) && N.strand.at(c) > 0.56) return KIND.beach;
-    if ((this.under && a < 190) || this.apron) return KIND.meadow;   // nothing tall under the approach, nor at the deck's ends
-    // a wandering field of woods, more of them by the walls' feet, and the heath open in the forest's middle
-    if (N.wood.at(c) * 0.62 + N.copse.at(c) * 0.38 - 0.56 + this.woody + 0.2 * smooth(300, 400, a) - (this.clear ? 0.5 * this.clear * smooth(380, 250, a) : 0) > 0) return KIND.wood;
-    if (this.reach === 4 && this.heath > 0.05) return KIND.heath;
-    if (this.common || (this.reach === 5 && N.park.at(c) > 0.42)) return KIND.park;
+    // a wandering field of woods, more of them by the walls' feet; none under the approach nor at the deck's ends, and
+    // the heath open in the forest's middle
+    const bare = Math.max(this.under * smooth(330, 165, a), this.apron, this.clear * 0.8 * smooth(380, 250, a));
+    if (bare < 0.95 && N.wood.at(c) * 0.62 + N.copse.at(c) * 0.38 - 0.56 + this.woody + 0.2 * smooth(300, 400, a) - 0.62 * bare > 0) return KIND.wood;
+    const wild = N.park.at(c);   // where one kind of open ground gives way to another, nowhere in a straight line
+    if (this.heath > 0 && this.heath + 0.9 * (wild - 0.5) > 0.5) return KIND.heath;
+    if ((this.common > 0 && this.common + 0.9 * (wild - 0.5) > 0.5) || (this.reach === 5 && wild > 0.42)) return KIND.park;
     return KIND.meadow;
   }
 

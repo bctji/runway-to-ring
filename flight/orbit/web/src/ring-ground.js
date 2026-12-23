@@ -117,7 +117,8 @@ const FRAGMENT = /* glsl */ `
     w += slow * 0.035 * vec2(vnoise(q2 + e.xy) - b0, vnoise(q2 + e.yx) - b0) / e.x;
     vec3 n = normalize(up - spin * w.x - vec3(0.0, w.y, 0.0));
     float cs = max(dot(v, n), 0.0), fres = 0.02 + 0.98 * pow(1.0 - cs, 5.0);
-    vec3 body = mix(vec3(0.075, 0.2, 0.165), vec3(0.008, 0.062, 0.078), smoothstep(0.5, 11.0, d));
+    float deep = d + 22.0 * (vnoise(q * 0.0085) - 0.5) * smoothstep(4.0, 30.0, d) + 5.0 * (vnoise(q * 0.05) - 0.5);        // the bed is not level
+    vec3 body = mix(vec3(0.085, 0.19, 0.145), mix(vec3(0.014, 0.07, 0.08), vec3(0.0035, 0.019, 0.033), smoothstep(5.0, 30.0, deep)), smoothstep(0.3, 8.0, deep + 2.0));
     vec3 light = body * (uSunLight * max(dot(up, uSun), 0.0) * vis + fillLight(p, up) + 0.4 * glow);
     vec3 r = reflect(-v, n);
     r = normalize(r + up * max(0.0, 0.02 - dot(r, up)));
@@ -135,7 +136,7 @@ const FRAGMENT = /* glsl */ `
       vec3 h = p + tw * r;
       float hr = length(h.xz);
       if (hr > RIM) {
-        float under = smoothstep(RF - 24.0, RF - 34.0, hr);
+        float under = 1.0 - smoothstep(RF - 34.0, RF - 24.0, hr);
         vec3 stone = mix(vec3(0.05, 0.09, 0.03), vec3(0.3, 0.29, 0.27), under);
         seen = stone * (uSunLight * max(-side * uSun.y, 0.0) * wallReach(h, EDGE) + fillLight(h, vec3(0.0, -side, 0.0)));
         seen += uGlow * 0.1 * under * dusk(wallReach(h, EDGE), dot(upAt(h), uSun));
@@ -169,7 +170,8 @@ const FRAGMENT = /* glsl */ `
     if (vis > 0.0 && sunUp > 0.0) {
       vec2 way2 = vec2(dot(uSun, spin), uSun.y);
       float l = max(length(way2), 1e-3);
-      vis *= landReach(sc, max(h, WATER), sunUp / l, way2 / l, clamp(log2(max(foot, 0.1) / 3.8), 0.0, 5.0)) * craftReach(vPos);
+      float stands = max(${decode(CODE.top, 'D.b')}, max(h, WATER));                         // from the top of what is here: a crown is not in its own shade
+      vis *= landReach(sc, stands, sunUp / l, way2 / l, clamp(log2(max(foot, 0.1) / 3.8), 0.0, 5.0)) * craftReach(vPos);
     }
     glow *= dusk(vis, sunUp);
 
