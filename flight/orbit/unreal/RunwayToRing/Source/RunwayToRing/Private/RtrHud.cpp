@@ -10,6 +10,8 @@
 #include "RtrConvert.h"
 #include "RtrSim.h"
 
+#include "Quiet.h"
+
 namespace
 {
 	const FLinearColor Ink(0.85f, 0.92f, 1.0f, 1.0f), Dim(0.55f, 0.65f, 0.75f, 1.0f), Amber(1.0f, 0.72f, 0.25f, 1.0f), Green(0.3f, 1.0f, 0.5f, 1.0f), Magenta(1.0f, 0.3f, 0.9f, 1.0f);

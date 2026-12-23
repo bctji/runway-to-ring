@@ -7,6 +7,8 @@
 #include <cstring>
 #include <utility>
 
+#include "../Quiet.h"
+
 namespace rtr {
 
 namespace {

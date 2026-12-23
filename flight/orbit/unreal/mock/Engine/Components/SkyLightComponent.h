@@ -6,5 +6,5 @@
 class USkyLightComponent : public USceneComponent
 {
 	MOCK_CLASS(USkyLightComponent, USceneComponent)
-	bool bRealTimeCapture = false;
+	bool bRealTimeCapture = false, bLowerHemisphereIsBlack = true;
 };

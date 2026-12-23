@@ -7,6 +7,8 @@
 #include <cstdio>
 #include <cstring>
 
+#include "../Quiet.h"
+
 #define T_DOT " \xC2\xB7 "          /* a middle dot between spaces */
 #define T_DEG "\xC2\xB0"            /* degrees */
 #define T_TIMES "\xC3\x97"          /* the multiplication sign */

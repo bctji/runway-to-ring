@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <cstdio>
 
+#include "../Quiet.h"
+
 #define T_DOT " \xC2\xB7 "
 #define T_TIMES "\xC3\x97"
 #define T_MORE "\xE2\x80\xA6"

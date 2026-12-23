@@ -2,6 +2,8 @@
 
 #include "Bridge/Effects.h"
 
+#include "../Quiet.h"
+
 namespace rtr {
 
 namespace {

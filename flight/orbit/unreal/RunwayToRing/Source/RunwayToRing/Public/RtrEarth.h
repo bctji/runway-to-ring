@@ -71,4 +71,6 @@ public:
 
 private:
 	std::vector<rtr::Line> Lines;
+	FVector SkyAt = FVector(0.0, 0.0, 0.0);   // where the sky was last looked at from
+	bool bSkyPlaced = false;
 };

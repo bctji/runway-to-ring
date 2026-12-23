@@ -11,6 +11,7 @@
 // TEST: a_second_world_is_told_why_not
 // TEST: what_is_missing_is_done_without
 // TEST: another_controller_flies_all_the_same
+// TEST: the_first_picture_is_lit
 // TEST: effects_are_told_the_numbers
 // TEST: the_engines_own_tests_pass
 // TEST: a_blueprint_can_ask
@@ -20,6 +21,7 @@
 
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Components/SkyLightComponent.h"
 #include "Components/AudioComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
@@ -328,9 +330,48 @@ void whatIsMissingIsDoneWithout() {
         p.run(10);
         const auto& s = p.earth->Ground->Sections[0];
         const FVector a = s.Vertices[s.Triangles[0]], u = s.Vertices[s.Triangles[1]] - a, v = s.Vertices[s.Triangles[2]] - a;
-        CHECK(u.X * v.Y - u.Y * v.X < 0, "rtr.Flip changes nothing");
+        CHECK(u.X * v.Y - u.Y * v.X > 0, "rtr.Flip changes nothing");
     }
     MockConsole()[L"rtr.Flip"](0);
+}
+
+// What a reader of the engine's pages found would have spoiled the first picture: every face turned away, the ground in the
+// shadow of the sky's own planet, and a sky's light that saw no sky.
+void theFirstPictureIsLit() {
+    Play p;
+    p.until([&] { return p.sim->GetPicture() != nullptr; }, 2000);
+    // the engine's fronts: the cross product of a triangle's corners goes against its normals
+    long long fronts = 0, backs = 0;
+    std::vector<const UProceduralMeshComponent*> all = {p.earth->Ground, p.earth->Field, p.earth->Moon, p.ring->Band, p.ring->Mast, p.craft->Hull, p.craft->Gear, p.craft->LeftPlume};
+    for (const auto& a : p.ring->Arrays) all.push_back(a);
+    for (const UProceduralMeshComponent* m : all) for (const auto& s : m->Sections) for (int32 i = 0; i + 2 < s.Triangles.Num(); i += 3) {
+        const FVector a = s.Vertices[s.Triangles[i]], u = s.Vertices[s.Triangles[i + 1]] - a, v = s.Vertices[s.Triangles[i + 2]] - a, n = s.Normals[s.Triangles[i]] + s.Normals[s.Triangles[i + 1]] + s.Normals[s.Triangles[i + 2]];
+        ((u.Y * v.Z - u.Z * v.Y) * n.X + (u.Z * v.X - u.X * v.Z) * n.Y + (u.X * v.Y - u.Y * v.X) * n.Z < 0 ? fronts : backs)++;
+    }
+    std::printf("  %lld triangles with their fronts out, %lld with their backs\n", fronts, backs);
+    CHECK(fronts > 60000 && backs == 0, "%lld triangles show the engine their backs", backs);
+    // the sky's planet lies under the drawn ground, as far as orbit sees
+    double least = 1e9;
+    for (const auto& s : p.earth->Ground->Sections) for (int32 i = 0; i + 2 < s.Triangles.Num(); i += 3) {
+        const FVector m = (s.Vertices[s.Triangles[i]] + s.Vertices[s.Triangles[i + 1]] + s.Vertices[s.Triangles[i + 2]]) * (1.0 / 3) - FVector(0, 0, -rtr::EARTH_M * rtr::CM);
+        if (std::acos(rtr::clamp(m.Z / m.Size(), -1, 1)) * rtr::EARTH_M < 2.9e6) least = std::fmin(least, m.Size() / rtr::CM / 1000 - (double)p.earth->Air->BottomRadius);
+    }
+    std::printf("  the drawn ground clears the sky's planet by %.0f m at least, out to 2,900 km\n", 1000 * least);
+    CHECK(least > 0.1 && least < 5, "the ground is %.0f m over the sky's planet", 1000 * least);
+    const double down = rtr::EARTH_M / 1000 - (double)p.earth->Air->BottomRadius;
+    CHECK(std::fabs(p.earth->Air->MieScatteringScale * std::exp(-down / 1.2) - 0.004) < 1e-5 && std::fabs(p.earth->Air->RayleighScatteringScale * std::exp(-down / 8) - 0.0331) < 1e-5, "over the ground the air is not what it was");
+    CHECK(p.earth->Air->BottomRadius + p.earth->Air->AtmosphereHeight > 6470, "the air reaches %.0f km", p.earth->Air->BottomRadius + p.earth->Air->AtmosphereHeight);
+    // and the sky is looked at from where the eye is, and again as it goes
+    int looks = 0;
+    double off = 0;
+    p.until([&] {
+        off = std::fmax(off, (p.earth->Sky->GetComponentTransform().Translation - rtr::ToUnreal(p.pic().camera.at)).Size());
+        looks = p.earth->Sky->Dirtied;
+        return p.now().out[OC_T] > 150;
+    }, 20000);
+    CHECK(off < 5.1e5, "the sky is looked at from %.1f km off", off / 1e5);
+    CHECK(looks >= 3 && looks < 200, "in the climb it was looked at %d times", looks);
+    CHECK(!p.earth->Sky->bLowerHemisphereIsBlack, "half the sky is left black");
 }
 
 void anotherControllerFliesAllTheSame() {
@@ -448,6 +489,7 @@ int main(int argc, char** argv) {
         {"a_second_world_is_told_why_not", aSecondWorldIsToldWhyNot},
         {"what_is_missing_is_done_without", whatIsMissingIsDoneWithout},
         {"another_controller_flies_all_the_same", anotherControllerFliesAllTheSame},
+        {"the_first_picture_is_lit", theFirstPictureIsLit},
         {"effects_are_told_the_numbers", effectsAreToldTheNumbers},
         {"the_engines_own_tests_pass", theEnginesOwnTestsPass},
         {"a_blueprint_can_ask", aBlueprintCanAsk},

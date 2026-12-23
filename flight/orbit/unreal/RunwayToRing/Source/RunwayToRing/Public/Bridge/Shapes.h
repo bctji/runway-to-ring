@@ -6,7 +6,8 @@
 // Ring, exported to .glb files by flight/orbit/unreal/tools/export-shapes.mjs, read here without the engine's importer.
 //
 // Every Shape is in its actor's own axes, in centimetres, its triangles wound so that cross(b - a, c - a), worked out in
-// components, points out of the face: clockwise to whoever sees the front, in Unreal's left-handed axes. MIT.
+// components, points out of the face. The engine takes the other side for the front, so it is given each of them turned
+// over (Private/RtrShapes.cpp). MIT.
 #pragma once
 
 #include "Api.h"
@@ -60,7 +61,7 @@ RTR_API Shape ballShape(double radiusM, int around = 48);
 // animation, no compression).
 RTR_API bool readGlb(const unsigned char* bytes, size_t size, std::vector<Shape>* shapes, std::string* why);
 
-// Turned inside out: every triangle the other way round. For an engine found to draw them so.
+// Turned inside out: every triangle the other way round, as the engine wants them.
 RTR_API void turnOut(Shape* s);
 
 // ---- the same as lines, for a debug drawing ----

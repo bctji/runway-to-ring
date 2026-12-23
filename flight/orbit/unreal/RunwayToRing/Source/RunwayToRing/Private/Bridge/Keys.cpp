@@ -5,6 +5,8 @@
 #include <cstddef>
 #include <cstring>
 
+#include "../Quiet.h"
+
 namespace rtr {
 
 namespace {

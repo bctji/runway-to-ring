@@ -2,6 +2,8 @@
 
 #include "Bridge/Frames.h"
 
+#include "../Quiet.h"
+
 namespace rtr {
 
 RingFrame ringFrame(Vec3 centre, Vec3 axis, Vec3 ref) {

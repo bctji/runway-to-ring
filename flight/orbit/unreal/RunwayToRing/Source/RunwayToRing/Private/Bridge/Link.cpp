@@ -6,6 +6,8 @@
 #include <thread>
 #include <utility>
 
+#include "../Quiet.h"
+
 namespace rtr {
 
 Link::Link(std::unique_ptr<Flight> flight, bool ownThread) : flight_(std::move(flight)), own_(ownThread), build_(flight_->build()) {}

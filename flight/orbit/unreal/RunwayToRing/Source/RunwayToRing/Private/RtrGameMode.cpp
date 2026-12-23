@@ -15,6 +15,8 @@
 #include "RtrRing.h"
 #include "RtrSim.h"
 
+#include "Quiet.h"
+
 ARtrGameMode::ARtrGameMode()
 {
 	DefaultPawnClass = ARtrCraft::StaticClass();

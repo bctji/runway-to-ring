@@ -9,6 +9,8 @@
 #include <cmath>
 #include <cstdio>
 
+#include "../Quiet.h"
+
 namespace rtr {
 
 namespace {

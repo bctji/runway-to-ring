@@ -153,7 +153,9 @@ from.
 | Play, and the middle of the screen says why there is no flight | the core is in use: two players, or a second Play window | one player: *Play* menu, *Number of Players* 1 |
 | Play, and no readouts, no craft | the level has another game mode | *Window, World Settings*: *GameMode Override*, `RtrGameMode` |
 | Play, and no key does anything | the view has not the keyboard, or the input classes are others | click in the view; the log says *No keys* if it is the classes: compare `Config\DefaultInput.ini` |
-| the craft looks **hollow**: its far side seen through its near side | triangles face the other way than this plugin took them to | in the console (`~`): `rtr.Flip 1`, then Play again. Tell whoever keeps the plugin: it is one line |
+| the craft looks **hollow**: its far side seen through its near side | the engine draws the other side of a triangle than its page says | in the console (`~`): `rtr.Flip 1`, then Play again. Tell whoever keeps the plugin: it is one line |
+| the ground is black, or black in the distance | it lies under the surface of the sky's own planet, which gets no sunlight | in `RtrEarth.cpp`, `BottomRadius`: some kilometres less |
+| what the Sun does not reach is quite black | the sky's light sees no sky | `RtrEarth.cpp`, *Sky*: it is to stand at the eye, and be made again as that moves |
 | everything black but the lines | the light or the exposure | the white lines show where things are. `ShowFlag.Lighting 0` in the console shows the shapes without light; then look at the Sun in `RtrEarth.cpp` and the exposure in `RtrCraft.cpp` |
 | the whole picture white | the exposure's limits were not taken | the same place in `RtrCraft.cpp` |
 | the view shakes or lags behind the craft | the order things happen in a frame | `rtr.Still 0` and `1` in turn, and say which is better |

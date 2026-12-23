@@ -17,6 +17,8 @@
 
 #include <utility>
 
+#include "Quiet.h"
+
 // ---- what can be changed at the console ----
 
 // https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Core/TAutoConsoleVariable?application_version=5.8

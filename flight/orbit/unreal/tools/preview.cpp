@@ -1,10 +1,10 @@
 // preview - what the plugin tells an engine to draw, drawn here without one: the desk's Picture, the shapes made by code
 // (or the page's, exported), the lines and the marks, on a plain software canvas. For looking at: whether the craft is in
 // the picture, the right way up and not in a mirror, the Ring where it should be, no face missing. The projection, the
-// axes and which side of a triangle is its front are taken as Unreal is taken to have them (Bridge/Frames.h, Shapes.h);
+// axes are Unreal's (Bridge/Frames.h), and a triangle's front is the side its normals are on (Bridge/Shapes.h);
 // the light is a sum and the sky a colour, and neither is what Unreal's will look like. MIT.
 //
-//     rtr_preview <folder> [<a folder with craft.glb, gear.glb, ring.glb ...>]       writes a .ppm for each scene
+//     rtr_preview <folder> [<a folder with craft.glb, ring.glb ...>]       writes a .ppm for each scene
 
 #include "Bridge/Desk.h"
 #include "Bridge/Shapes.h"

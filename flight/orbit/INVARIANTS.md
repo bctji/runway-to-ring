@@ -378,8 +378,8 @@ From the Unreal plugin, 2026-12-23:
   written from Epic's documentation for 5.8 and, where no page was found, from memory; it compiles and plays against
   stand-ins of our own (`unreal/mock`), which can only be as right as their author. The first build on the owner's PC
   is the test.
-- **UG2.** Open. Which side of a triangle Unreal takes for its front was on no page that was found. The shapes are wound
-  clockwise to the eye; `rtr.Flip 1` turns them over.
+- **UG2.** Which side of a triangle Unreal draws was first taken the wrong way round; it is now as Epic's page on
+  `EFaceWindingOrder` has it. Nobody has seen it on a screen yet: `rtr.Flip 1` turns the shapes over again.
 - **UG3.** Open. The hash in an Unreal build is not known. Another compiler's library of functions can differ in the last
   bit, so it need not be 7b2cae00; what is asked of it is that two runs agree and that the orbit is the README's
   (`Bridge/Proof.h`).

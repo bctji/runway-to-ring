@@ -2,6 +2,8 @@
 
 #include "Bridge/Cameras.h"
 
+#include "../Quiet.h"
+
 namespace rtr {
 
 namespace {
