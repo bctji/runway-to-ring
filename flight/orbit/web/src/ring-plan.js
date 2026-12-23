@@ -126,8 +126,10 @@ export function structure(settings, open = false) {
     }
   }
   // ribs on the outer faces of the end walls, and stringers along the hull between them
-  for (let j = 0; j < settings.ribs; j++) {
-    const a = ((j + 0.5) / settings.ribs) * TAU, e = round(a);
+  // (in the open world on whole degrees, a rib to every second or third of the great arches' piers inside)
+  const ribs = open ? (settings.ribs > 180 ? 180 : 120) : settings.ribs, first = open ? 0 : 0.5;
+  for (let j = 0; j < ribs; j++) {
+    const a = ((j + first) / ribs) * TAU, e = round(a);
     for (const side of [-1, 1]) out.ribs.push(member(at(RING.rim + 4, a, side * (HALF + 5)), at(RING.hull - 4, a, side * (HALF + 5)), 6, 10, e, 0.95));
     out.stringers.push(member(at(RING.hull + 3, a, -HALF + 2), at(RING.hull + 3, a, HALF - 2), 6, 6, e, 0.9));
   }
