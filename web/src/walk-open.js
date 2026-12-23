@@ -1,13 +1,13 @@
-// walk-open.js — out in the open world, what the walk borrows from the flight's picture: the Ring as the flight sees it
-// (ring.js) and the craft where it stands on its pad (craft.js), placed for the walker's eye and lit by the Sun that
-// reaches them there; and the craft's ladder, down, with its hatch open over it. walk-view.js draws them in its two
-// passes, with what the walk has of the near world. While a walk is on they stand in a scene of this file's; the flight's
-// next frame takes them back. MIT.
+// walk-open.js — out in the open world, what the walk borrows from the flight's picture: the craft where it stands on its
+// pad (craft.js), lit by the Sun that reaches it there, its ladder down and its hatch open over it. It stands in the
+// ring's frame, where nothing of the ring moves, in the near world's scene (walk-world.js) if that will have it, so that
+// it throws its shadow there; else in a scene of this file's, with the Ring as the flight sees it (ring.js) round it.
+// The flight's next frame takes both back. MIT.
 
 import * as THREE from 'three';
 import { RING } from './core.js';
 import { WALK } from './walk-core.js';
-import { carried, cooling, ringDirToSite, siteDirToRing, sunReach } from './walk-math.js';
+import { cooling, siteDirToRing, sunReach } from './walk-math.js';
 
 const SUN = 3.2;                  // as main.js lights the craft above the air
 const MARKS = RING.floor - 0.35;  // m from the axis: where the deck's painted marks are drawn (deck-view.js), a step over the floor
@@ -53,6 +53,8 @@ export class OpenStage {
     this.scene.add(this.sun, this.sun.target, this.sky);
     this.ladder = ladder();
     this.shadow = -1;
+    this.turn = new THREE.Matrix4();
+    this.euler = new THREE.Euler();
   }
 
   // The Sun's shadow on the craft, as the flight has it at this tier (main.js, setShadows).
@@ -70,54 +72,58 @@ export class OpenStage {
     L.shadow.radius = 2;
   }
 
-  // Everything put where it is for this eye. view: walk-view.js's viewNow; sun, earth: unit, ring frame; lit: the Sun not
-  // behind the Earth; o: the walk's readouts.
-  place(ctx, view, { sun, lit, litPart, earth, o }) {
-    const fr = ctx.frames, s = ctx.core.s, { F0, F } = view, { rel } = ctx, now = ctx.now / 1000, pr = ctx.renderer.getPixelRatio();
+  // Everything put where it is, in the ring's frame. view: walk-view.js's viewNow; sun, earth: unit, ring frame; lit: the
+  // Sun not behind the Earth; o: the walk's readouts; world: the near world's, or null where it does not draw the open one.
+  place(ctx, view, { sun, lit, litPart, earth, o, world }) {
+    const fr = ctx.frames, s = ctx.core.s, { F0, F } = view, now = ctx.now / 1000, pr = ctx.renderer.getPixelRatio();
+    const home = world && world.scene ? world.scene : this.scene;
     this.shadows(ctx.quality ? ctx.quality.shadowMap : 0);
-    const sunSite = fr.three(ringDirToSite(F, sun));
-    // the Ring
-    ctx.ring.update(rel(F.centre), fr.three(F.y), fr.three(F.x), now, sunSite, lit ? 1 : 0, pr);
-    this.ring = ctx.ring.group;
-    this.scene.add(this.ring);
-    this.ring.visible = true;
-    const marks = ctx.ring.spin.getObjectByName('deck-marks');
-    if (marks) { const k = (RING.floor - 0.012) / MARKS; marks.scale.set(k, 1, k); }   // the paint down on the plating, under the feet
-    // the craft, on its legs
+    if (home === this.scene) {   // the Ring, still, about the frame's own axes
+      ctx.ring.update([0, 0, 0], [0, 1, 0], [1, 0, 0], now, sun, lit ? 1 : 0, pr);
+      this.scene.add(ctx.ring.group);
+      ctx.ring.group.visible = true;
+      const marks = ctx.ring.spin.getObjectByName('deck-marks');
+      if (marks) { const k = (RING.floor - 0.012) / MARKS; marks.scale.set(k, 1, k); }   // the paint down on the plating, under the feet
+    }
+    // the craft, on its legs: where the flight's readouts have it at the step's end, which on the ring is where it is
     const craft = ctx.craft;
     craft.group.visible = o.craft > 0.5;
-    this.scene.add(craft.group);
-    if (o.craft > 0.5) {
-      const B = fr.bodyAxes([s.qw, s.qx, s.qy, s.qz]);
-      const at = carried(F0, F, [s.siteE, s.siteN, s.siteU], [B.fwd, fr.scale(B.down, -1), B.right]), here = rel(at.P);
-      craft.update(here, fr.three(at.axes[0]), fr.three(at.axes[1]), fr.three(at.axes[2]), s, now, pr, fr.three(at.axes[1]));
-      if ('hatch' in craft) craft.hatch = 1;
-      else if (this.ladder.parent !== craft.group) craft.group.add(this.ladder);
-      if (craft.heat === undefined && craft.bellHeat) craft.bellHeat.uniforms.uHeat.value = cooling(s.t - (ctx.core.deck ? ctx.core.deck.tdT : NaN));   // the bells, cooling since it came down
-      // its light: the Sun as far as it gets in over the walls to there, and the Earth's and the lamps' from up
-      const p = siteDirToRing(F, fr.sub(at.P, F.centre)), up = fr.three(at.axes[1]);
-      this.sun.intensity = lit ? SUN * sunReach(p, sun, true) : 0;
-      this.sun.target.position.set(...here);
-      this.sun.position.set(here[0] + sunSite[0] * 600, here[1] + sunSite[1] * 600, here[2] + sunSite[2] * 600);
-      const over = Math.max(0, -(p[0] * earth[0] + p[2] * earth[2]) / Math.hypot(p[0], p[2]));   // how high the Earth stands over the deck
-      this.sky.position.set(...up);
-      this.sky.intensity = 0.3 + 0.45 * litPart * over;
-    }
+    home.add(craft.group);
+    if (!(o.craft > 0.5)) return;
+    const B = fr.bodyAxes([s.qw, s.qx, s.qy, s.qz]), at = siteDirToRing(F0, fr.sub([s.siteE, s.siteN, s.siteU], F0.centre));
+    const fwd = siteDirToRing(F0, B.fwd), up = siteDirToRing(F0, fr.scale(B.down, -1)), right = siteDirToRing(F0, B.right);
+    craft.update(at, fwd, up, right, s, now, pr, up);
+    if ('hatch' in craft) craft.hatch = 1;
+    else if (this.ladder.parent !== craft.group) craft.group.add(this.ladder);
+    if (craft.heat === undefined && craft.bellHeat) craft.bellHeat.uniforms.uHeat.value = cooling(s.t - (ctx.core.deck ? ctx.core.deck.tdT : NaN));   // the bells, cooling since it came down
+    // what its skin reflects was drawn about the site's axes (main.js, updateEnv): turned into the ring's
+    this.turnReflections(craft, F, fr);
+    // its light: the Sun as far as it gets in over the walls to there, and the Earth's and the lamps' from up
+    this.sun.intensity = lit ? SUN * sunReach(at, sun, true) : 0;
+    this.sun.target.position.set(...at);
+    this.sun.position.set(at[0] + sun[0] * 600, at[1] + sun[1] * 600, at[2] + sun[2] * 600);
+    const over = Math.max(0, -(at[0] * earth[0] + at[2] * earth[2]) / Math.hypot(at[0], at[2]));   // how high the Earth stands over the deck
+    this.sky.position.set(...up);
+    this.sky.intensity = 0.3 + 0.45 * litPart * over;
   }
 
-  // near: the pass from the eye out; whole: the near world is drawn by another, which has the Ring's part of it too.
-  render(renderer, camera, near, whole) {
-    const ring = this.ring, hide = near && whole && ring;
-    if (hide) ring.visible = false;
-    renderer.render(this.scene, camera);
-    if (hide) ring.visible = true;
+  // The ring's frame into three.js's site axes, for whatever reads the reflected sky by its direction. three.js looks a
+  // reflection up through the inverse of its material's envMapRotation (WebGLMaterials.js), so that is what it is given.
+  turnReflections(craft, F, fr) {
+    const m = this.turn.makeBasis(new THREE.Vector3(...fr.three(F.x)), new THREE.Vector3(...fr.three(F.y)), new THREE.Vector3(...fr.three(F.z)));
+    this.euler.setFromRotationMatrix(m.transpose());
+    this.reflecting = craft.group;
+    craft.group.traverse((o) => { if (o.material && o.material.envMapRotation) o.material.envMapRotation.copy(this.euler); });
   }
+
+  render(renderer, camera) { renderer.render(this.scene, camera); }
 
   // The walk is over: the flight's things as the flight has them.
   leave(ctx) {
     const marks = ctx.ring && ctx.ring.spin.getObjectByName('deck-marks');
     if (marks) marks.scale.set(1, 1, 1);
     this.ladder.parent?.remove(this.ladder);
+    if (this.reflecting) this.reflecting.traverse((o) => { if (o.material && o.material.envMapRotation) o.material.envMapRotation.set(0, 0, 0); });
     if (ctx.craft && 'hatch' in ctx.craft) ctx.craft.hatch = 0;
   }
 }

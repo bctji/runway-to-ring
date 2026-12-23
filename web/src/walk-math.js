@@ -229,14 +229,6 @@ export function wayOut({ refusal, docked, settling = false, touch = false }) {
   return { say: 'The walk starts docked at the hub, or standing on the open Ring\'s deck with the drive off' };
 }
 
-// A thing standing in the Ring, moved from the frame its readouts were given in to another moment's: P, its place (site
-// frame), and axes of it (unit, site frame), in frame a; where they are in frame b. The craft on its pad turns with
-// the ring between two steps, and the walk draws between two steps.
-export function carried(a, b, P, axes) {
-  const p = ringToSite(b, siteDirToRing(a, [P[0] - a.centre[0], P[1] - a.centre[1], P[2] - a.centre[2]]));
-  return { P: p, axes: axes.map((v) => ringDirToSite(b, siteDirToRing(a, v))) };
-}
-
 // The way down the craft's ladder, as the eye sees it: from its sill, over DOWN_S seconds, to the foot, where the core
 // already has the walker. Only the view moves. t: s since the walk began; returns the eye's place over where it stands
 // and in toward the craft, m, and how far the way is done, 0 to 1.
