@@ -391,7 +391,7 @@ const FRAGMENT = /* glsl */ `
       way *= 1.0 - 0.5 * line;
       // moss and grass in the joints toward the edges, and where it is always shaded
       float grown = (1.0 - smoothstep(0.05, 0.55, edge)) * 0.8 + (1.0 - smoothstep(0.45, 0.85, O.r)) * 0.35;
-      way = mix(way, vec3(0.075, 0.105, 0.028) * (0.7 + 0.6 * T.a), clamp(grown * (1.0 - smoothstep(0.2, 0.55, P.a + 0.3 * (mid - 0.5))), 0.0, 0.9));
+      way = mix(way, vec3(0.082, 0.1, 0.038) * (0.7 + 0.6 * T.a), clamp(grown * (1.0 - smoothstep(0.2, 0.55, P.a + 0.3 * (mid - 0.5))), 0.0, 0.8));
       albedo = mix(albedo, way, on);
       slope = mix(slope, a * N.x + g * N.y, on);
       hollow = mix(hollow, N.a, on);

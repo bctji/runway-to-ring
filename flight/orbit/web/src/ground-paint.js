@@ -65,11 +65,11 @@ const LAYERS = {
     r = 0.88;`,
   plaster: `
     float a = fb(uv, 5.0, 1.0), b = fb(uv, 22.0, 2.0), c = fb(uv + 0.03 * vec2(a, b), 9.0, 3.0), g = fb(uv, 90.0, 5.0);
-    float crack = (1.0 - smoothstep(0.0, 0.035, abs(fb(uv, 6.0, 9.0) - 0.5))) * smoothstep(0.55, 0.7, fb(uv, 4.0, 12.0));
-    h = 0.35 * a + 0.3 * c + 0.2 * b + 0.12 * g - 0.25 * crack;
+    float crack = (1.0 - smoothstep(0.0, 0.012, abs(fb(uv, 5.0, 9.0) - 0.5))) * smoothstep(0.62, 0.74, fb(uv, 4.0, 12.0));
+    h = 0.35 * a + 0.3 * c + 0.2 * b + 0.12 * g - 0.12 * crack;
     col = vec3(0.92, 0.9, 0.87) * (0.86 + 0.16 * a + 0.1 * c) * (0.96 + 0.08 * g);
     col = mix(col, col * vec3(0.93, 0.9, 0.84), smoothstep(0.5, 0.75, c));
-    col *= 1.0 - 0.35 * crack;
+    col *= 1.0 - 0.18 * crack;
     r = 0.93;`,
   setts: `
     // small stones laid in shallow arcs
@@ -85,7 +85,7 @@ const LAYERS = {
     vec3 stone = mix(vec3(0.30, 0.285, 0.265), vec3(0.44, 0.39, 0.32), smoothstep(0.35, 1.0, who));
     stone = mix(stone, vec3(0.23, 0.225, 0.23), step(0.86, hash(id + 3.0)));
     col = stone * (0.8 + 0.4 * hash(id + 9.0)) * (0.82 + 0.36 * g);
-    vec3 joint = mix(vec3(0.16, 0.14, 0.105), vec3(0.085, 0.12, 0.035), smoothstep(0.48, 0.62, fb(uv, 6.0, 8.0)));
+    vec3 joint = mix(vec3(0.15, 0.132, 0.105), vec3(0.092, 0.105, 0.05), 0.85 * smoothstep(0.55, 0.72, fb(uv, 6.0, 8.0)));
     col = mix(joint * (0.6 + 0.8 * g), col, face);
     r = mix(0.95, 0.68, face);`,
   flags: `
@@ -105,7 +105,7 @@ const LAYERS = {
     col = mix(col, vec3(0.40, 0.385, 0.36), 0.7 * step(0.82, hash(id + 13.0)));
     col *= (0.84 + 0.32 * g) * (0.88 + 0.24 * cloud);
     col = mix(col, vec3(0.62, 0.61, 0.52), 0.5 * smoothstep(0.66, 0.74, fb(uv, 14.0, 21.0)));      // lichen
-    vec3 joint = mix(vec3(0.17, 0.15, 0.115), vec3(0.09, 0.13, 0.035), smoothstep(0.45, 0.6, fb(uv, 5.0, 8.0)));
+    vec3 joint = mix(vec3(0.17, 0.15, 0.12), vec3(0.1, 0.115, 0.055), 0.85 * smoothstep(0.52, 0.7, fb(uv, 5.0, 8.0)));
     col = mix(joint * (0.6 + 0.8 * g), col, face);
     r = mix(0.95, 0.74, face);`,
   gravel: `
