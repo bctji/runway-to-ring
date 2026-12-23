@@ -50,7 +50,7 @@ export class OpenRing {
     this.air = airTexture(air);
     this.light.uAir.value = this.air;
     const maps = new LandMaps(...q.map).paint(), aniso = quality.anisotropy || 4;
-    this.maps = { colour: mapTexture(maps.colourBytes(), maps.w, maps.h, true, aniso), distance: mapTexture(maps.distanceBytes(), maps.w, maps.h, false, aniso), detail: mapTexture(maps.detailBytes(), maps.w, maps.h, false, aniso) };
+    this.maps = { colour: mapTexture(maps.colourBytes(), maps.w, maps.h, true, aniso), distance: mapTexture(maps.distanceBytes(), maps.w, maps.h, false, tier ? aniso : 1), detail: mapTexture(maps.detailBytes(), maps.w, maps.h, false, tier ? aniso : 1) };
     this.ground = new Ground(this.light, this.maps, q, tier);
     this.trees = new Trees(this.light, plant(maps, { spacing: q.spacing }), q, tier);
     this.houses = new Houses(this.light, q, tier);
