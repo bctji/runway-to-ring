@@ -18,11 +18,12 @@ target_link_libraries(rtr_bridge PUBLIC orbit_core Threads::Threads)
 if(MSVC)
   target_compile_options(rtr_bridge PRIVATE /W4)
 else()
-  target_compile_options(rtr_bridge PRIVATE -Wall -Wextra -Wshadow -pedantic -fno-exceptions -fno-rtti)
+  # -pedantic-errors: what only this compiler takes, Microsoft's will not, and it is not here to say so
+  target_compile_options(rtr_bridge PRIVATE -Wall -Wextra -Wshadow -pedantic-errors -Wvla -fno-exceptions -fno-rtti)
 endif()
 
 # One test program for each part, its tests named in lines that read "// TEST: <name>", as the core's are.
-foreach(part frames clock tape link desk effects)
+foreach(part frames clock tape link desk effects shapes)
   set(src ${CMAKE_CURRENT_SOURCE_DIR}/test/test_${part}.cpp)
   if(NOT EXISTS ${src})
     continue()
