@@ -105,3 +105,23 @@ export function measure(channels) {
     shortTerm: loudest(loudnessCurve(channels, 3)), truePeak: truePeak(channels),
   };
 }
+
+// The hardest step in a sound, against how rough it is about there: the largest second difference in each 64 samples over the
+// median of those within a fifth of a second. Noise stays under about 4; a click, a jump in a sound that has none, goes
+// far over. { ratio, at (s) }.
+export function hardest(channels) {
+  let worst = { ratio: 0, at: 0 };
+  for (const x of channels) {
+    const n = Math.floor(x.length / 64), rough = new Float64Array(n);
+    for (let k = 0; k < n; k++) {
+      let m = 0;
+      for (let i = Math.max(2, 64 * k); i < 64 * (k + 1); i++) m = Math.max(m, Math.abs(x[i] - 2 * x[i - 1] + x[i - 2]));
+      rough[k] = m;
+    }
+    for (let k = 1; k < n; k++) {
+      const about = Array.from(rough.subarray(Math.max(1, k - 75), Math.min(n, k + 75))).sort((a, b) => a - b), middle = about[about.length >> 1];
+      if (middle > 1e-9 && rough[k] / middle > worst.ratio) worst = { ratio: rough[k] / middle, at: (64 * k) / FS };
+    }
+  }
+  return worst;
+}

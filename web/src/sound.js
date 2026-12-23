@@ -17,7 +17,7 @@ import {
   C0, NOZZLE_AFT, RHO0, airOf, bodyRates, boomStrength, carried, conePassed, creakRate, detect, detectDeck, heatOf, jetBorne, jetWork, joints, mix,
   newDeckEvents, newDeckMemory, newEvents, newInputs, newMemory, newMix, thrusting, tickRate, toCamera, turnRate, turning,
 } from './sound-mix.js';
-import { BELLS, BELL_C, GIVES_BACK, arcTo, bellArc, bellsStruck, inRing, mirrors, sunSpoke, throughRing } from './sound-ring.js';
+import { BELLS, BELL_C, GIVES_BACK, arcTo, bellArc, bellsStruck, breezeAt, inRing, mirrors, sunSpoke, throughRing } from './sound-ring.js';
 import { canalHeard, detectWalk, draughtAt, liftHeard, newWalkEvents, newWalkMemory, toListener, underfoot } from './sound-walk.js';
 import { WALK } from './walk-core.js';
 import { viewAxes } from './walk-math.js';
@@ -50,6 +50,7 @@ const st = {
   gimbal: new Float64Array(2), gimbalRate: 0,   // degrees, pitch and yaw, last frame; and how fast it swings, smoothed
   // the open Ring's air: its table (from the core, once), the ear's and the craft's places in the Ring, the ways by the
   // deck and the sky, the velocity through it; what the land about the ear sounds like, and when it was last asked
+  camWas: new Float64Array(3), earWas: { h: 0, y: 0, arc: 0 }, earSpeed: 0,   // where the ear was, and how fast it goes through the air
   table: null, airSound: C0, earAt: { h: 0, y: 0, arc: 0 }, ways: new Float64Array(4), through: new Float64Array(3), mirrorsOf: 0,
   plan: PLAIN, place: newPlace(), placeAt: -1e9, right: new Float64Array(2),
   atOnce: false,       // the beds made when they are wanted, not between frames
@@ -265,6 +266,14 @@ function listen(ctx, owned) {
     carried(dx, dy, dz, vx, vy, vz, i.sound, st.hear);
     i.range = Math.hypot(dx, dy, dz);
     i.delay = st.hear.delay; i.path = st.hear.path; i.heard = st.hear.heard;
+    // how fast the camera itself goes through the air it is in: a jump from one place to another is no speed
+    let went = 0;
+    if (i.open) went = Math.hypot(st.earAt.h - st.earWas.h, st.earAt.y - st.earWas.y, arcTo(st.earWas.arc, st.earAt.arc));
+    else went = Math.hypot(cam[0] - st.camWas[0], cam[1] - st.camWas[1], cam[2] - st.camWas[2]);
+    st.camWas[0] = cam[0]; st.camWas[1] = cam[1]; st.camWas[2] = cam[2];
+    Object.assign(st.earWas, st.earAt);
+    if (lived && ctx.state.view === st.viewBefore && went < 9000 * dt) st.earSpeed += (went / dt - st.earSpeed) * Math.min(1, dt / 0.15);
+    i.earSpeed = i.outside ? st.earSpeed : 0;
     // the ways by the ground or the deck, and by the top of the Ring's air
     if (gives > 0 && Number.isFinite(i.path)) mirrors(i.path, hJet, hEar, top, gives, st.ways); else st.ways.fill(0);
     i.floorM = st.ways[0]; i.floorGives = st.ways[1]; i.skyM = st.ways[2]; i.skyGives = st.ways[3];
@@ -287,7 +296,7 @@ function listen(ctx, owned) {
     if (view) {
       toCamera(-dx, -dy, -dz, view, st.dir);
       i.dirX = st.dir[0]; i.dirY = st.dir[1]; i.dirZ = st.dir[2];
-      if (i.open) landFor(st.earAt.arc, st.earAt.y, st.earAt.h, rightHand(s, view, st.earAt.arc), 1.1, i);
+      if (i.open) landFor(st.earAt.arc, st.earAt.y, st.earAt.h, rightHand(s, view, st.earAt.arc), breezeAt(s.t, st.earAt.arc), i);
     }
   }
   st.machBefore = i.mach;
@@ -424,7 +433,7 @@ function playWalk(ctx, walk) {
   const ra = ctx.core.ringAir, open = scene === 1 && ra && ra.open > 0.5;
   i.open = open ? 1 : 0;
   i.earAir = open ? airAbove(ctx, o) : 1;
-  if (open) landFor(o.s, o.c, o.h + WALK.eye, walkersRight(v.look.heading), Number.isFinite(o.windS) ? Math.hypot(o.windS, o.windC) : 1.1, i);
+  if (open) landFor(o.s, o.c, o.h + WALK.eye, walkersRight(v.look.heading), Number.isFinite(o.windS) ? Math.hypot(o.windS, o.windC) : breezeAt(ctx.s.t, o.s), i);
   canalHeard(o.s, o.c, v.look.heading, st.canal);
   i.canal = where === 2 ? st.canal[0] : 0;
   i.canalPan = st.canal[1];
