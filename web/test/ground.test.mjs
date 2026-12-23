@@ -160,6 +160,11 @@ test('the walls\' terraces: each shape whole, inside its own bay, clear of whoev
     assert.ok(l.bad < 1e-3, `${kind} ${form}: ${(100 * l.bad).toFixed(2)} % of its faces are wound the wrong way`);
     assert.ok(l.lo[0] > -half - 0.95 && l.hi[0] < half + 0.8, `${kind}: ${l.lo[0].toFixed(2)} to ${l.hi[0].toFixed(2)} along a bay of ${(2 * half).toFixed(2)}`);
     for (const g of greens) assert.ok(g.slice(1).every(Number.isFinite), `${kind}: green that is nowhere`);
+    if (kind === 'stars' && make === buildRiser) {   // the passage is seen from within
+      let in_ = 0, all = 0;
+      for (let i = 0; i < kit.nv; i++) { const x = kit.pos[i * 3], y = kit.pos[i * 3 + 1] - 2.35; if (kit.pos[i * 3 + 2] > -1.2 || kit.look[i * 4] !== MAT.plaster || Math.abs(Math.hypot(x, y) - 1.95) > 0.01) continue; all++; if (x * kit.nor[i * 4] + y * kit.nor[i * 4 + 1] < 0) in_++; }
+      assert.ok(all > 100 && in_ === all, `${in_} of ${all} of its corners face the way through`);
+    }
     if (make === buildRiser) {
       let out = 0;
       for (let i = 0; i < kit.nv; i++) if (kit.pos[i * 3 + 1] < 1.9) out = Math.max(out, kit.pos[i * 3 + 2]);
