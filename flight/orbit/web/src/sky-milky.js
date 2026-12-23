@@ -48,7 +48,8 @@ export function paintMilkyWay(blocks, w = 1536) {
       const glow = 0.12 * light * smooth(0.7, 0.95, g(9, 0.3, 2)) * gauss(b, 5);   // hydrogen's red here and there
       r += glow;
       for (const [ol, ob, s, k] of outliers) { const d = Math.hypot(wrap(l - ol) * Math.cos(B), b - ob) / s; if (d < 3) { const v = k * Math.exp(-d * d) * (0.6 + 0.7 * fine); r += v * 0.9; gr += v * 0.92; bl += v; } }
-      const edge = 1 - smooth(HALF - 9, HALF - 1, Math.abs(b));
+      // nothing under a floor, eased, so that the drawing can leave the empty sky out (sky.js) without an edge
+      const edge = (1 - smooth(HALF - 9, HALF - 1, Math.abs(b))) * smooth(0.04, 0.1, gr);
       data[i] = Math.round(255 * Math.sqrt(Math.min(1, r * edge)));
       data[i + 1] = Math.round(255 * Math.sqrt(Math.min(1, gr * edge)));
       data[i + 2] = Math.round(255 * Math.sqrt(Math.min(1, bl * edge)));
