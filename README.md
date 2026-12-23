@@ -47,7 +47,8 @@ can be run faster (`.` or TIME +), or **TO ORBIT** skips ahead. Take the control
 | 8 | | the flight director: shown while you fly, while the crew flies too, off |
 | 9 | | graphics: auto, low, medium, high, ultra (also GFX) |
 | drag, wheel | | look round the craft, zoom |
-| \\ | | START AT: ten places to begin; then a number, a click, or the arrows and Enter |
+| \\ | | START AT: ten places to begin; then a number, a click, or the arrows and Enter; C there: the challenges |
+| [ | | the last landing or docking again, from outside (REPLAY) |
 | / | | STICKS: every stick, throttle, pedal and game pad connected, moving as you move it, and what does what |
 | H, Backspace | | help, which stops the flight while it is read; start again, at the start point last chosen |
 | N | | the map: the orbit, the Ring close to, the ground track; shift-N the next of them |
@@ -132,6 +133,7 @@ open, and starting again (Backspace, RESTART) comes back to the place last chose
 | `deck` | on pad 2, the drive idle, the brakes on | you, in the deck hold | 7 takes off |
 | `entry` | 115.4 km up at 7,542 m/s, 11,015 km from the runway, 13 s before the air begins to glow | the crew | time faster; Space |
 | `final` | 14.9 km from 17C and in line, level at 752 m, the gear down, 900 m short of the glide path's start | you | the magenta gates; R: the crew lands it |
+| `glide` | 12 km from 17C and in line, 2,700 m up at 122 m/s, the gear up and nothing in the tank | you | a challenge's (below), with no card of its own: it glides 5.7 m for each it sinks |
 
 **How they are made.** The edge of space and the orbit are the crew's own climb, stopped: flown on from the edge, the
 crew ends in the orbit's state to the last bit. The rest are set: the clock, the place, the velocity, the attitude
@@ -147,7 +149,7 @@ one way at a time (18 ways, none unnoticed):
 | | |
 |---|---|
 | the same every time | chosen after another flight with a wind, thrust vectoring on and the deck's instruments made wrong: the same state and every readout, to the last bit |
-| hands off for ten seconds | over Dallas +0.02 m and +0.003 m/s, within 0.0007 of one g; on final +0.05 m, 0.02 m off the line; off the port 5 cm of drift, which is the orbit's; over the pad 0.3 mm |
+| hands off for ten seconds | over Dallas +0.02 m and +0.003 m/s, within 0.0007 of one g; on final +0.05 m, 0.02 m off the line; off the port 5 cm of drift, which is the orbit's; over the pad 0.3 mm; gliding, −0.09 m/s, 5.76 m along for each down where 5.74 was set |
 | the crews take it, and finish | docked from the orbit in 1,058 s and from the port in 333; on a pad from the orbit in 868 s, from the port in 118, from the hover in 18; off the pad and at the hold point in 119 s, 734 kg |
 | the crew flies it home | from Dallas down in 408 s, from final in 137, from the entry in 2,883; 432 to 484 m past the threshold, 0.02 m off the line, sinking 0.73 to 0.77 m/s |
 | by hand | the final flown by the director's cues 0.3 s late: down in 135 s, 310 m past the threshold, 0.02 m off the line, never more than 18 m off the path; docked from the port on the thrusters' keys in 239 s; let down from the hover with the throttle shut, 0.31 m/s |
@@ -162,6 +164,33 @@ it runs dry on the way up, so the page says so instead (TO ORBIT).
 **The pictures** (`web/src/scenes-art.js`) are drawn by code when the menu first opens, in 2 to 12 ms each: the
 craft's own skin (`craft-shape.js`) and the Ring's own sizes put through a small camera and painted far to near, over
 painted skies.
+
+### Challenges
+
+Four things to fly by hand against a mark, each on a start point: CHALLENGES, or `C` in the START AT menu, or
+`?challenge=<name>` in the address. A judge (`challenges.js`) reads the flight and changes nothing in it, says how it goes,
+and when it is over what it was worth, part by part, out of 1,000: gold from 900, silver from 700, bronze from 450. The best
+of each is kept in the browser. Starting again is another go; a crew given the craft ends it. The marks were chosen, then
+tried by made-up pilots who read what is on the screen and move what a hand moves (`challenges.test.mjs`):
+
+| `?challenge=` | what to do | what counts | a made-up pilot's |
+|---|---|---|---|
+| `dock` | from 300 m off, touch the port in its middle at 0.1 m/s | the touch 400, the middle 300, the time 300 (all of it within 240 s) | 991: 0.09 m/s, 2 cm off, 4:06 |
+| `pad` | from over pad 2, the length of the deck to pad 3, and down in its middle | the middle 400, the sink 200, the drift 100, the time 300 (within 60 s) | 958: on its middle, 0.30 m/s, 1:17 |
+| `glide` | 17C with the tank dry: down 300 to 600 m past the threshold, and stop on the runway | where 400, how softly 300, the line 200, the stop 100 | 972: 461 m, 0.5 m/s, turning from side to side to be rid of the height |
+| `slalom` | seven rings, 140 m across, from over Dallas to the runway's numbers | the rings 500, the time from the first 500 (all of it within 58 s) | all seven: 786 at 170 m/s, 880 at 200, 946 at 225, 999 at 250 and 2.3 g |
+
+### The last landing again
+
+After a landing on 17C, a landing on the deck or a docking, REPLAY (or `[`) shows it from outside, three shots of each: from
+the grass by the runway with a long lens, riding by the main wheels at a quarter of the speed, and following it down; from
+beside the pad, under the wing, and round it from above; from the hub's face, over the cockpit onto the probe, and against the
+Earth. `replay.js` keeps a tape of everything the core reads out, up to thirty times a second for the last 1,500 marks (50 s
+at one to one), and cuts the touch from it. While a replay runs the core takes not a step: it hands the page the tape's
+readouts in place of its own, so the page draws, and sounds, as it did. Between marks the deck's landing is given back within
+10 mm of where it was (`replay.test.mjs`, at every step). Any key goes back, and the flight is as it stood, to the bit: its
+state, the hands, the time and the view. A touch gone through at a high warp, or skipped over, has no replay: the tape did
+not see it.
 
 ### The page's front
 
@@ -210,11 +239,14 @@ what the hands ask, and beside each what it does. The flight waits, and nothing 
   glances and the eye comes back. The toes brake as hard as they press, and let the parking brake go with them. The deck's
   hold, thrust vectoring and the walk take the stick as the air does.
 - **Pulled out** in the middle of a turn, a device lets go of the craft, and the page says so; back, it is as it was.
+- **It shakes**, where a game pad has motors: a knock for the wheels, the port and the sound barrier, as hard as each was,
+  and a hum for the roll, the air breaking up over the wing past 16° of attack, and the drive against the brakes
+  (`rumble.js`; how strong each is was chosen, and nobody here has felt it). SHAKES on the page of sticks turns it off.
 - **Kept** by device in the browser, or carried as text where a page may keep nothing (AS TEXT). In a frame that
   refuses the page its game controllers, STICKS says that instead.
 
 An ordinary game pad flies as the table above says. Nobody here has any of these devices: all of it was tried on made-up
-ones, in the two layouts browsers are written to give (`pads.test.mjs`, 20; `input.test.mjs`, 13; `pads-page.test.mjs`, four
+ones, in the two layouts browsers are written to give (`pads.test.mjs`, 22; `input.test.mjs`, 13; `pads-page.test.mjs`, four
 flights in a browser), and broken 29 ways, none unnoticed. Real ones will differ; that is what STICKS is for.
 
 ### Docking
