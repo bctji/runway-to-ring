@@ -271,7 +271,7 @@ export class Engine {
     wire(gWind, filter(ac, 'bandpass', 2100, 0.45), gainOf(ac, 0.3), cabin);
     this.follow('windRate', this.loop('wind').playbackRate);
     this.voice('windLow', this.loop('rumble', 'windLow', 1.4), hullIn);
-    this.voice('eyeWind', this.loop('wind', 'eyeWind'), this.rest(mixBus));
+    this.voice('eyeWind', this.loop('wind', 'eyeWind'), this.rest(ext));
     this.follow('eyeWindRate', this.loop('wind', 'eyeWind').playbackRate);
     const gBuffet = this.voice('buffet', this.loop('buffet'), hullIn);
     wire(gBuffet, gainOf(ac, 0.5), hullOut);

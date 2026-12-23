@@ -11,6 +11,8 @@
 // long, three times at most; then it is quiet until the reason has been gone for a while. Two never speak at once, and
 // the one that kills soonest speaks first (the order above).
 
+import { ilsDeviation, ilsShown } from './fd-hud.js';
+
 const num = (v) => (Number.isFinite(v) ? v : 0);
 
 export const ALERTS = {
@@ -25,6 +27,19 @@ export const GAP = 1.4;            // s: at least this from one alert to the nex
 export const PROP_LOW = 1500, PROP_LAST = 500;   // kg: enough to take off from the deck and fly home (orbit_autoland.h, OC_AL_RESERVE_KG); the least a take-off is let start with (orbit_deck.h, OC_DECK_TAKEOFF_PROP_MIN)
 export const ATTACK_DEG = 22;      // the buffet has begun (sound-mix.js), the lift is at its last
 export const DOTS = 1.6, HELD = 0.8;   // the glide path's needle: lost past the first, once it has been inside the second
+
+// The glide path's needle that a person flying follows, in dots, + above it, or NaN with none up. To the Ring's pad, by hand:
+// the autoland's (al, orbit_autoland.h: m off its path). To the field: the ILS's to the runway (field: ilsGeometry's), while the
+// flight director's display is on to show it. Neither near the ground: there a pilot looks out, a flare leaves the path on
+// purpose, and an angle's needle swings at nothing. P: the craft's place in the site frame.
+const DOT_M = 5, PAD_LOW = 25, FIELD_LOW = 60;   // m a dot, on the way down to the Ring (RING_AIR_SPEC.md, 5.1); m up, for each
+export function needleOf(s, P, al, field) {
+  if (num(s.onGround) > 0.5) return NaN;
+  if (al && al.fdValid > 0.5 && al.toGo > 0) return al.height > PAD_LOW ? al.gs / DOT_M : NaN;
+  if (!field || !P || !(s.fdOn > 0.5) || !(s.alt < 3000)) return NaN;
+  const dev = ilsDeviation(field, P, s.alt);
+  return dev.gs.valid && dev.gs.height > FIELD_LOW && ilsShown(s, dev, field) ? dev.gs.dots : NaN;
+}
 
 export function newWatch() {
   const w = { t: -1, last: -1e9, held: 0, propSaid: Infinity, saying: '' };

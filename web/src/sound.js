@@ -5,11 +5,14 @@
 // of the page ctx.sound, through which another part plays a moment of its own. The sound only listens: it reads the
 // readouts and writes nothing back. MIT.
 
+import KDFW from '../../../web/data/kdfw.json' with { type: 'json' };
+import { validateAirport } from '../../../web/src/airport-layout.js';
 import { RING } from './core.js';
+import { ilsGeometry } from './fd-hud.js';
 import { heightOf } from './frames.js';
 import { AIR_TOP_M, airAt, airTable, sigmaIn } from './ring-air.js';
 import { LAND_PLAN, landHeard, newPlace } from './sound-land.js';
-import { newWatch, watchFor } from './sound-alerts.js';
+import { needleOf, newWatch, watchFor } from './sound-alerts.js';
 import { rng } from './sound-beds.js';
 import { joinSound, joined, onJoin, taken } from './sound-bus.js';
 import { CUES, Engine, FIRST_BEDS, SHARED, fin } from './sound-engine.js';
@@ -62,7 +65,7 @@ const st = {
   buses: new Map(),    // each joined voice's bus, by its name; null for one that failed
   hot: 0, g: 1, dg: 0, passed: 0,        // the drive's bells, 0..1; the load factor and how fast it changes; s lived since the last frame
   struck: NaN, rung: [],                 // the spoke the Sun stood over (bells), and which were struck
-  watch: newWatch(), needle: { deck: null, tv: null, dots: NaN },
+  watch: newWatch(), needle: { deck: null, tv: null, dots: NaN }, field: null,
   random: rng(0x50),   // what varies from one moment to the next, the same in every run
 };
 
@@ -409,14 +412,12 @@ function bells(s, arc, y, right, t) {
   st.struck = now;
 }
 
-// The glide path's needle a pilot is following, in dots, + above it, or NaN with none: the autoland's by hand, or the field's.
-const DOT_M = 5;   // m a dot, on the way down to the Ring (RING_AIR_SPEC.md, 5.1)
+// What the alerts read beside the core's own readouts: the deck's, thrust vectoring's, and the needle of the path being followed.
 function needles(ctx) {
-  const n = st.needle, al = ctx.core.autoland, s = ctx.s;
+  const n = st.needle;
   n.deck = ctx.core.deck || null;
   n.tv = ctx.core.tv || null;
-  n.dots = al && al.fdValid > 0.5 && al.toGo > 0 && al.height > 25 ? al.gs / DOT_M : Number.isFinite(st.set.path) ? st.set.path : NaN;
-  if (s.onGround > 0.5) n.dots = NaN;
+  n.dots = Number.isFinite(st.set.path) ? st.set.path : needleOf(ctx.s, ctx.P, ctx.core.autoland, st.field);
   return n;
 }
 
@@ -626,6 +627,7 @@ export const sound = {
       (help ? help.parentNode : grid).insertBefore(b, help);
       st.button = b;
     }
+    st.field = ilsGeometry(validateAirport(KDFW), '17C', ctx.START);   // the runway home, for its glide path's needle
     SHARED.want(FIRST_BEDS);
     if (!st.atOnce) setTimeout(bake, 200);
     for (const type of GESTURES) window.addEventListener(type, gesture, { capture: true, passive: true });
