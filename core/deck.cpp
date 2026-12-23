@@ -65,10 +65,6 @@ const double T_SIDE = 15;            // s: a landing leaves its side of the Ring
 const double T_POINT = 20;           // s near the deck in which a plan's thrust does not point at the deck
 const double LEVEL_END = 10 * D2R;   // the thrust's lean in the last (or first) T_LEVEL s of a plan, where it meets (or leaves) the deck
 const double T_LEVEL = 3;
-const double A_DESCENT = 0.45;       // m/s2: the descent from the gate eases its sink steadily to V_TD, H_AIM over the floor
-const double H_AIM = 3.75;           // m: the centre of mass where the descent has eased to V_TD, 0.75 m over the legs' touch: the
-                                     // navigation's error in height (README: 0.3 m in the Monte Carlo) is taken at V_TD
-const double V_TD = 0.3;             // m/s
 const double NAV_TAU = 2.0;          // s: the navigation's errors' correlation
 
 // The craft's hard points (body: x forward, y right wing, z down), after its drawing (web/src/craft.js): the
@@ -1025,7 +1021,7 @@ bool deckPilot(State& s, const Local& L, double* throttle) {
 void deckAfterStep(State& s) {
     DeckState& k = s.deck;
     navigate(k);
-    const bool crew = s.autoMode == OC_AUTO_DECK || s.autoMode == OC_AUTO_TAKEOFF;
+    const bool crew = s.autoMode == OC_AUTO_DECK || s.autoMode == OC_AUTO_TAKEOFF || s.autoMode == OC_AUTO_AUTOLAND;
     // what the drive gives, learnt while the crew or the deck hold flies it and nothing else pushes: not on the deck,
     // whose gear the model does not know
     if (ring.valid && (crew || (s.autoMode == OC_AUTO_OFF && s.sas == OC_SAS_DECK)) && !s.crashed && !k.onDeck) learnDrive(s, frameAt(timeOf(s)));
@@ -1141,7 +1137,7 @@ void deckAfterStep(State& s) {
     else if (!legs) k.still = 0;
     if (k.still >= 50 && legs == 3 && s.autoMode != OC_AUTO_TAKEOFF) {   // at rest on the deck: the crew's landing is done, and the pilot has it
         k.phase = OC_DECK_PH_LANDED;
-        if (s.autoMode == OC_AUTO_DECK) {
+        if (s.autoMode == OC_AUTO_DECK || s.autoMode == OC_AUTO_AUTOLAND) {
             s.autoMode = OC_AUTO_OFF;
             s.sas = OC_SAS_DECK;
             s.holdValid = 0;
