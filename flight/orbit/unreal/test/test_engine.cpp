@@ -14,6 +14,9 @@
 // TEST: effects_are_told_the_numbers
 // TEST: the_engines_own_tests_pass
 // TEST: a_blueprint_can_ask
+//
+// and, where flight/web's three.js is installed, for CMakeLists.txt to run once the page's shapes have been exported:
+// the_pages_own_shapes_are_drawn
 
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
@@ -57,6 +60,7 @@
 namespace {
 
 constexpr float DT = 1.0f / 60;
+bool alone = false;   // one test was asked for by its name
 
 template <class T>
 T* find(const FMockPlay& p) {
@@ -398,6 +402,26 @@ void aBlueprintCanAsk() {
     CHECK(logged("rtr.Press wants a name"), "rtr.Press alone says nothing");
 }
 
+// Exported (RTR_SHAPES: a folder with a Shapes folder in it), the page's craft and Ring are drawn and the plain ones are not;
+// its wheels still stand on the ground, and its glass is left out.
+void thePagesOwnShapesAreDrawn() {
+    const char* at = std::getenv("RTR_SHAPES");
+    if (!at) { std::printf("  not run: RTR_SHAPES is not set\n"); CHECK(!alone, "asked for by name, it was not run"); return; }
+    Mock::PluginDir = at;
+    Play p;
+    p.until([&] { return p.sim->GetPicture() && p.now().out[OC_T] > 5; }, 5000);
+    CHECK(errors() == 0, "%d errors", errors());
+    CHECK(p.craft->Hull->Sections.size() == 6 && p.craft->Gear->Sections.size() == 3 && p.ring->Band->Sections.size() > 12, "%zu, %zu and %zu parts: the plain shapes?", p.craft->Hull->Sections.size(), p.craft->Gear->Sections.size(), p.ring->Band->Sections.size());
+    const FTransform gear = p.craft->Gear->GetComponentTransform();
+    double low = 1e9;
+    size_t corners = 0;
+    for (const auto& s : p.craft->Gear->Sections) for (const FVector& v : s.Vertices) low = std::fmin(low, gear.TransformPosition(v).Z);
+    for (const auto& s : p.ring->Band->Sections) corners += (size_t)s.Triangles.Num();
+    std::printf("  its wheels %.1f cm into the ground; the Ring of %zu parts and %zu triangles\n", -low, p.ring->Band->Sections.size(), corners / 3);
+    CHECK(low > -15 && low < 1, "its wheels are at %.1f cm", low);
+    CHECK(logged("glass"), "nobody says that the glass is left out");
+}
+
 }   // namespace
 
 int main(int argc, char** argv) {
@@ -413,7 +437,9 @@ int main(int argc, char** argv) {
         {"effects_are_told_the_numbers", effectsAreToldTheNumbers},
         {"the_engines_own_tests_pass", theEnginesOwnTestsPass},
         {"a_blueprint_can_ask", aBlueprintCanAsk},
+        {"the_pages_own_shapes_are_drawn", thePagesOwnShapesAreDrawn},
     };
-    Mock::PluginDir = RTR_PLUGIN_DIR;
+    Mock::PluginDir = "no plugin's folder";   // so that these do not depend on whether somebody has exported the shapes
+    alone = argc > 1;
     return check::main(TESTS, argc, argv);
 }

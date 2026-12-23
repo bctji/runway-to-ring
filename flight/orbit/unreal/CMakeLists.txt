@@ -38,6 +38,10 @@ foreach(part frames clock tape link desk effects shapes proof)
   endforeach()
 endforeach()
 
+# What the plugin's reader makes of a .glb file, for test/export.test.mjs.
+add_executable(rtr_glb_info test/glb_info.cpp)
+target_link_libraries(rtr_glb_info PRIVATE rtr_bridge)
+
 # The core's files are brought into the plugin's module one by one (Private/Core); a new part of the core wants a new one.
 add_test(NAME unreal.wrappers COMMAND ${CMAKE_COMMAND} -DCHECK=ON -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/wrap-core.cmake)
 
@@ -67,7 +71,7 @@ add_executable(rtr_test_engine test/test_engine.cpp mock/Engine.cpp ${GEN}/all.g
 set_source_files_properties(${GEN}/all.gen.cpp PROPERTIES GENERATED TRUE)
 add_dependencies(rtr_test_engine rtr_headers)
 target_include_directories(rtr_test_engine PRIVATE mock mock/Engine ${GEN} ${RTR}/Public ${RTR}/Private ${CMAKE_CURRENT_SOURCE_DIR}/../core)
-target_compile_definitions(rtr_test_engine PRIVATE RUNWAYTORING_API= RTR_ENGINE_TESTS=1 RTR_PLUGIN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/RunwayToRing")
+target_compile_definitions(rtr_test_engine PRIVATE RUNWAYTORING_API= RTR_ENGINE_TESTS=1)
 target_compile_features(rtr_test_engine PRIVATE cxx_std_20)
 # shadowing is an error to the engine's build, so it is one here
 target_compile_options(rtr_test_engine PRIVATE -Wall -Wextra -Wshadow -Werror=shadow -Wno-unused-parameter -fno-exceptions -fno-rtti)
@@ -96,3 +100,12 @@ if(RTR_DOTNET)
 else()
   message(STATUS "Unreal plugin: its build rules are not tested here (no .NET SDK)")
 endif()
+# The page's own shapes, exported and drawn, where the page's three.js is installed (npm ci in flight/web).
+if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/../../web/node_modules/three)
+  add_test(NAME unreal.export_for_play COMMAND ${RTR_NODE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/export-shapes.mjs --tier low --out ${CMAKE_CURRENT_BINARY_DIR}/plugin/Shapes)
+  add_test(NAME unreal.engine.the_pages_own_shapes_are_drawn COMMAND ${CMAKE_COMMAND} -E env RTR_SHAPES=${CMAKE_CURRENT_BINARY_DIR}/plugin $<TARGET_FILE:rtr_test_engine> the_pages_own_shapes_are_drawn)
+  set_tests_properties(unreal.export_for_play PROPERTIES FIXTURES_SETUP rtr_shapes)
+  set_tests_properties(unreal.engine.the_pages_own_shapes_are_drawn PROPERTIES FIXTURES_REQUIRED rtr_shapes)
+endif()
+add_test(NAME unreal.export COMMAND ${CMAKE_COMMAND} -E env RTR_GLB_INFO=$<TARGET_FILE:rtr_glb_info> ${RTR_NODE} --test ${CMAKE_CURRENT_SOURCE_DIR}/test/export.test.mjs)
+set_tests_properties(unreal.export PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP three.js is not installed")

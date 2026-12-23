@@ -88,6 +88,12 @@ void rtr::Build(UProceduralMeshComponent* Mesh, const std::vector<Shape>& Shapes
 	int32 Index = 0;
 	for (const Shape& Each : Shapes)
 	{
+		if (Each.alpha < 0.99)
+		{
+			// this material cannot be seen through, and what is behind is worth more
+			UE_LOG(LogRunwayToRing, Log, TEXT("%s: %s is glass, and is left out"), *Mesh->GetName(), *ToText(Each.name));
+			continue;
+		}
 		// a shape with light of its own is shown in that colour: this material has nothing to shine with
 		const Vec3 Colour = length(Each.glow) > length(Each.colour) ? Each.glow : Each.colour;
 		Section(Mesh, Index, Each, ToColour(Colour));
