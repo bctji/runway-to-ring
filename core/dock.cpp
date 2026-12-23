@@ -309,9 +309,10 @@ V3 dockHoldRates(const State& s) {
 // axis the ring is a band from the rim walls' lips out to the hull, 1 km long; the way round goes out
 // past the hull and down its outside. Inside the rim it leaves along the axis by the nearer end, and
 // that crosses the spokes' plane with no eye for the spokes: the one case it does not make safe.
-V3 dockSafeAim(const State& s, V3 goal) {
+V3 dockSafeAim(const State& s, V3 goal) { return dockSafeAim(s.r, timeOf(s), goal); }
+V3 dockSafeAim(V3 r, double t, V3 goal) {
     if (!ring.valid) return goal;
-    const V3 c = ringPos(timeOf(s)), a = ring.axis, d = s.r - c;
+    const V3 c = ringPos(t), a = ring.axis, d = r - c;
     const double y = dot(d, a);
     const V3 lat = d - a * y;
     const double rho = norm(lat);
