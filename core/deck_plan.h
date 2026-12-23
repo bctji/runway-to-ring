@@ -149,6 +149,9 @@ struct RampSpec : PlanSpec {
     const V3* way = nullptr;
     double turn = 0;   // rad/s
     double leastFrom = 1e30, least = 0;   // s, m/s2: from then on, the least push along those ways, so that it does not sag on its way to the end's
+    double inner = 0;   // m: no further from the axis than this as long as the side is kept (elastic with it): inside the open Ring's yokes; 0: none
+    double coastFrom = 0, coastTo = 0, coastMost = 0;   // s, m/s2: between them no more than the small thrusters can give, any way, with the craft as it is
+    double turningMost = 0;   // m/s2: and in the first tOrient seconds, while it turns; nothing, unless given
 };
 bool planRamped(const RampSpec& spec, PlanResult& out);
 

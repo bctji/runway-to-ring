@@ -531,7 +531,8 @@ bool planRamped(const RampSpec& sp, PlanResult& out) {
         P.G.add(X(k, 6), m2);
         P.G.endRow();
         P.h.push_back(m2 * (1 + z0[k]));
-        if (tn[k] <= sp.tOrient + 1e-9 && sp.tOrient > 0) { P.G.add(U(k, 3), 1); P.G.endRow(); P.h.push_back(0); }
+        if (tn[k] <= sp.tOrient + 1e-9 && sp.tOrient > 0) { P.G.add(U(k, 3), 1); P.G.endRow(); P.h.push_back(sp.turningMost / AU); }
+        if (tn[k] > sp.coastFrom + 1e-9 && tn[k] < sp.coastTo - 1e-9) { P.G.add(U(k, 3), 1); P.G.endRow(); P.h.push_back(sp.coastMost / AU); }
         if (k < N) {
             P.G.add(J(k), 1);
             P.G.endRow();
@@ -561,6 +562,14 @@ bool planRamped(const RampSpec& sp, PlanResult& out) {
         P.h.push_back(0);
         for (int i = 0; i < 3; ++i) { P.G.add(U(k + 1, i), -1); P.G.add(U(k, i), 1); P.G.endRow(); P.h.push_back(0); }
         P.q.push_back(4);
+    }
+    for (int k = 1; k <= N && sp.inner > 0; ++k) {   // |(x, z)| <= inner + S while the side is kept: past the last yoke only after it
+        if (sAt[k] < 0) continue;
+        P.G.add(sAt[k], -1);
+        P.G.endRow();
+        P.h.push_back(sp.inner / LU);
+        for (int i = 0; i < 3; i += 2) { P.G.add(X(k, i), -1); P.G.endRow(); P.h.push_back(0); }
+        P.q.push_back(3);
     }
     // the force's turn: with e its way at the node, a and b square to it, and u' the next node's force as it stands
     // among the stars seen from this node's axes, |(a . u', b . u')| <= turn dt (e . (u + u') / 2)
