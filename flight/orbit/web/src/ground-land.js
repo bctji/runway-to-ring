@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { MAT } from './ground-kit.js';
 import { MATERIAL } from './ground-paint.js';
-import { NEAR_LIGHT, RING_LIGHT } from './ground-light.js';
+import { NEAR_LIGHT, VERTEX_LIGHT } from './ground-light.js';
 import { EDGE, RF, ROUND, WAY, WATER_M, along, runsNear, wrapS } from './ground-plan.js';
 
 const half = THREE.DataUtils.toHalfFloat;
@@ -283,7 +283,14 @@ const VERTEX = /* glsl */ `
   varying vec2 vPlan;
   varying vec3 vPos;
   varying vec3 vSlope;         // the ground's slope along the band and across it; the Sun's reach over the walls
-  ${RING_LIGHT}
+  uniform mediump sampler2DArray uStuff;
+  flat varying vec3 vMeanT;    // the turf's own colour over all of its layer, and the soil's
+  flat varying vec3 vMeanS;
+  ${VERTEX_LIGHT}
+  #if TIER < 2
+  varying vec3 vFill;          // at the medium tier, by the corner: the light that is not the Sun's, and the air
+  varying vec4 vAir;
+  #endif
   ${FIELD}
   float heightAt(vec2 m) {
     vec4 q = fieldAt(m);
@@ -302,6 +309,13 @@ const VERTEX = /* glsl */ `
     vPlan = m;
     vPos = (modelMatrix * vec4(p, 1.0)).xyz;
     vSlope = vec3((heightAt(m + vec2(2.0, 0.0)) - heightAt(m - vec2(2.0, 0.0))) * 0.25, (heightAt(m + vec2(0.0, 2.0)) - heightAt(m - vec2(0.0, 2.0))) * 0.25, sunReach(vPos + upAt(vPos) * 0.5, EDGE));
+    vMeanT = textureLod(uStuff, vec3(0.5, 0.5, ${f(MAT.grass)}), 12.0).rgb;
+    vMeanS = textureLod(uStuff, vec3(0.5, 0.5, ${f(MAT.soil)}), 12.0).rgb;
+    vMeanT *= vMeanT; vMeanS *= vMeanS;
+  #if TIER < 2
+    vFill = nearFill(vPos, normalize(upAt(vPos)), 1.0);
+    vAir = nearAir(vPos, vSlope.z);
+  #endif
     gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
   }
 `;
@@ -318,6 +332,12 @@ const FRAGMENT = /* glsl */ `
   varying vec2 vPlan;
   varying vec3 vPos;
   varying vec3 vSlope;
+  flat varying vec3 vMeanT;
+  flat varying vec3 vMeanS;
+  #if TIER < 2
+  varying vec3 vFill;
+  varying vec4 vAir;
+  #endif
 
   vec2 farUv(vec2 m) { return vec2((uGridAt.x + m.x) * ${f(1 / ROUND)}, (uGridAt.y + m.y) * ${f(1 / (2 * EDGE))} + 0.5); }
   void main() {
@@ -335,15 +355,17 @@ const FRAGMENT = /* glsl */ `
 
     // the open ground: turf in the land's own colour, soil under trees and where it is worn
     vec4 T = stuffAt(${MAT.grass}, world), S = stuffAt(${MAT.soil}, world);
-    vec3 meanT = textureLod(uStuff, vec3(0.5, 0.5, ${f(MAT.grass)}), 12.0).rgb, meanS = textureLod(uStuff, vec3(0.5, 0.5, ${f(MAT.soil)}), 12.0).rgb;
-    meanT *= meanT; meanS *= meanS;
     float litter = 1.0 - O.b, bare = clamp(litter * 1.15 + smoothstep(0.3, 0.8, wood) * 0.6 + (1.0 - green) * 0.7 + (mid - 0.62) * 0.7, 0.0, 1.0);
     float strand = smoothstep(-2.2, -0.3, F.y);
     float toSoil = smoothstep(-0.15, 0.15, bare - 0.45 + 0.4 * (S.a - T.a));
-    vec3 turf = T.rgb / meanT * C.rgb * mix(vec3(1.0), vec3(1.12, 1.02, 0.78), smoothstep(0.45, 0.8, big) * 0.5) * (0.82 + 0.36 * mid);
-    vec3 soil = S.rgb / meanS * mix(vec3(0.15, 0.108, 0.066), C.rgb * 0.75 + vec3(0.02, 0.014, 0.006), 0.35);
+    vec3 turf = T.rgb / vMeanT * C.rgb * mix(vec3(1.0), vec3(1.12, 1.02, 0.78), smoothstep(0.45, 0.8, big) * 0.5) * (0.82 + 0.36 * mid);
+    vec3 soil = S.rgb / vMeanS * mix(vec3(0.15, 0.108, 0.066), C.rgb * 0.75 + vec3(0.02, 0.014, 0.006), 0.35);
     vec3 albedo = mix(turf, soil, max(toSoil, strand * 0.8));
+  #if TIER < 2
+    vec4 R = vec4(0.0, 0.0, 0.95, 0.55 + 0.45 * smoothstep(0.0, 0.45, mix(T.a, S.a, toSoil)));
+  #else
     vec4 R = mix(reliefAt(${MAT.grass}, world), reliefAt(${MAT.soil}, world), toSoil);
+  #endif
     vec2 slope = R.xy;
     float hollow = R.a, rough = 0.95;
     albedo *= 1.0 - 0.45 * strand;                              // wet at the water's edge
@@ -384,13 +406,21 @@ const FRAGMENT = /* glsl */ `
 
     float calm = 1.0 - smoothstep(60.0, 220.0, d);
     vec3 n = normalize(up - spin * (vSlope.x + slope.x * calm) - axis * (vSlope.y + slope.y * calm));
-    n = normalize(mix(n, up, 0.0));
     float open_ = O.r, vis = vSlope.z, sun = vis > 0.001 ? vis * nearSun(vPos, normalize(up - spin * vSlope.x - axis * vSlope.y)) : 0.0;
     float night = dusk(vis, dot(up, uSun));
-    vec3 light = uSunLight * max(dot(n, uSun), 0.0) * sun + nearFill(vPos, n, open_ * mix(1.0, hollow, calm)) + uGlow * night * mix(2.3 * (1.0 - O.a) + 0.15 * C.a, 1.15 * C.a, smoothstep(0.55 * uReach, 0.95 * uReach, d));
+  #if TIER < 2
+    vec3 fill = vFill * open_ * mix(1.0, hollow, calm);
+  #else
+    vec3 fill = nearFill(vPos, n, open_ * mix(1.0, hollow, calm));
+  #endif
+    vec3 light = uSunLight * max(dot(n, uSun), 0.0) * sun + fill + uGlow * night * mix(2.3 * (1.0 - O.a) + 0.15 * C.a, 1.15 * C.a, smoothstep(0.55 * uReach, 0.95 * uReach, d));
     vec3 colour = albedo * light;
+  #if TIER < 2
+    vec4 air = vAir;
+  #else
     if (sun > 0.0) colour += uSunLight * sun * glint(n, v, max(rough, 0.35), 0.035) * 0.35;
     vec4 air = nearAir(vPos, vis);
+  #endif
     gl_FragColor = vec4(colour * air.a + air.rgb, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -431,6 +461,7 @@ export class NearGround {
     this.mesh = new THREE.Mesh(gridGeometry(q.gridFine, q.gridInner, q.gridCoarse, Math.ceil((q.reach + 2 * q.gridCoarse) / q.gridCoarse) * q.gridCoarse), this.material);
     this.mesh.frustumCulled = false;
     this.mesh.name = 'near.ground';
+    this.mesh.renderOrder = 3;                       // after all that stands on it, which hides much of it
     this.at = { s: 0, c: 0 };
   }
 

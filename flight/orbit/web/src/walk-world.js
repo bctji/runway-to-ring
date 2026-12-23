@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { RING } from './core.js';
 import { BOX, WALK, WHERE } from './walk-core.js';
 import { DECK, DECK_A, DECK_DOOR, DECK_HALF, DECK_WALL } from './ring-plan.js';
-import { openSkyWindow, walkLights } from './ground-light.js';
+import { EDGE, openSkyWindow, walkLights } from './ground-light.js';
 import { NEAR_TIERS, NearWorld } from './ground-near.js';
 import { LowLand } from './ground-low.js';
 import { OpenSolids } from './ground-solid.js';
@@ -917,7 +917,15 @@ export class WalkWorld {
     this.scene = new THREE.Scene();
     this.lights = walkLights(this.scene);
     // the last slice of a frame is the near one: what the near world has borrowed for the frame goes back then
-    this.scene.onAfterRender = (renderer, scene, camera) => { if (camera !== this.camera || camera.near >= 1) return; if (this.near) this.near.giveBack(); if (this.low) this.low.giveBack(); };
+    this.scene.onBeforeRender = (renderer, scene, camera) => { if (camera === this.camera) this.leaveOut(camera); };
+    this.scene.onAfterRender = (renderer, scene, camera) => {
+      for (const m of this.left) m.visible = true;
+      this.left.length = 0;
+      if (camera !== this.camera || camera.near >= 1) return;
+      if (this.near) this.near.giveBack();
+      if (this.low) this.low.giveBack();
+    };
+    this.left = [];                         // what the slice being drawn leaves out
     this.band = new THREE.Group();          // the rim floor and all that stands in the band
     this.sectors = [];
     if (!this.open) {
@@ -997,8 +1005,7 @@ export class WalkWorld {
 
   // What a frame needs before its own passes, the camera being where it will be drawn from: what stands near built and
   // sorted, and the Sun's own views of it for the shadows.
-  before(...args) {   // (camera), or (renderer, camera)
-    const camera = args[args.length - 1];
+  before(renderer, camera) {
     if (this.low) this.low.take();
     if (!this.near || !this.sky) return;
     const e = camera.matrixWorld.elements, eye = [e[12], e[13], e[14]], ahead = [-e[8], -e[9], -e[10]], t = Math.tan((camera.fov * Math.PI) / 360);
@@ -1007,6 +1014,20 @@ export class WalkWorld {
     this.near.before(eye, this.sky, camera, this.jumped);
     this.exposure = this.near.exposure;
     this.jumped = false;
+  }
+  // The walk's picture is drawn in two slices, what is past forty metres and then what is before it (walk-view.js). What
+  // cannot be in the one at hand is left out of it: of the open Ring, close to, only what stands by the walker is
+  // there to be seen, the ground, the houses and the trees being the near world's.
+  leaveOut(camera) {
+    const ring = this.far && this.ctx.ring, off = (m) => { if (m && m.visible) { m.visible = false; this.left.push(m); } };
+    if (!ring) return;
+    if (camera.near >= 1) { if (this.near) this.near.past(camera.near, off); return; }
+    const e = camera.matrixWorld.elements, s = Math.atan2(e[12], e[14]) * RF, pitch = SECTOR * RF, m = camera.far + 20, O = ring.open;
+    const spoke = Math.abs(s - Math.round(s / pitch) * pitch) < m, wall = Math.abs(e[13]) > EDGE - m;
+    if (this.near && this.near.q.housesNear > camera.far && this.near.q.treesMid > camera.far) { for (const g of O.ground.levels) off(g); off(O.trees.mesh); off(O.houses.mesh); }
+    if (!spoke && !wall) off(ring.body);
+    if (!wall) off(O.still[0]);
+    if (this.near) this.near.before40(camera.far);
   }
   skyWindow(eye, axes, fov, aspect) { return openSkyWindow(eye, axes, fov, aspect); }   // where in the picture the sky is seen
   get far() { return this.open && this.ctx.ring ? this.ctx.ring.open : null; }            // the land seen from the air, and its light

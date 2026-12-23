@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { BONE, DYE, birds, ferries, figure, sitters, walkers } from './ground-folk.js';
 import { NEAR_LIGHT, RING_LIGHT } from './ground-light.js';
 import { LAMPLIGHT, onFloor } from './ground-land.js';
-import { PLACE, manyGeometry, meshGeometry, putMany, stand } from './ground-mesh.js';
+import { PLACE, manyGeometry, meshGeometry, putMany, share, stand } from './ground-mesh.js';
 import { EDGE, along } from './ground-plan.js';
 import { SHAPES } from './ground-street.js';
 
@@ -137,7 +137,7 @@ export class NearLife {
     this.material = new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, defines: { ...defines, MANY: 1 }, uniforms: { ...uniforms }, side: THREE.DoubleSide });
     this.cast = new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: 'void main() { gl_FragColor = vec4(1.0); }', defines: { MANY: 1 }, uniforms: { ...uniforms, uMirror: { value: 0 } }, side: THREE.DoubleSide, colorWrite: false });
     this.figures = [0, 1, 2].map((kind) => {
-      const { kit, bones } = figure(kind), one = meshGeometry(kit);
+      const { kit, bones } = figure(kind, q.folkFine), one = meshGeometry(kit);
       one.setAttribute('aBone', new THREE.Float32BufferAttribute(bones, 1));
       const m = stand(parent, casters, manyGeometry(one, q.folk), this.material, this.cast);
       m.name = 'near.folk';
@@ -166,8 +166,9 @@ export class NearLife {
     const p = [0, 0, 0], lists = [[], [], []], put = (w) => { const y = Math.max(0, place.groundAt(w.s, w.c)); onFloor(w.s, w.c, y, s, c, p); lists[w.kind].push([p[0], p[1], p[2], w.turn, w.scale, w.phase % 6.28319, w.pace, w.own]); };
     for (const w of walkers(place, s, c, this.q.folkFar, t, this.q.folk)) if (!bridgeAt(place, w)) put(w);
     for (const w of this.seats) if (Math.abs(along(w.s, s)) < this.q.folkFar && Math.abs(w.c - c) < this.q.folkFar) put(w);
-    this.figures.forEach((m, i) => { m.visible = putMany(m.geometry, lists[i]) > 0; this.frame(m, frame); });
     onFloor(me.s, me.c, me.h, s, c, p);
+    for (const list of lists) { for (const q of list) q.d = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) - 2; list.sort((a, b) => a.d - b.d); }
+    this.figures.forEach((m, i) => { m.visible = putMany(m.geometry, lists[i]) > 0; m.userData.d = lists[i].map((q) => q.d); this.frame(m, frame); });
     putMany(this.self.geometry, [[p[0], p[1], p[2], me.turn, 1.06, me.step, me.speed, 0.3]]);
     this.frame(this.self, frame);
     const flock = birds(s, c, this.q.folkFar * 1.6, t).map((b) => { onFloor(b.s, b.c, b.h, s, c, p); return [p[0], p[1], p[2], b.turn, 1, b.phase, b.bank, 0]; });
@@ -177,6 +178,7 @@ export class NearLife {
     this.boats.visible = putMany(this.boats.geometry, plying) > 0;
     this.frame(this.boats, frame);
   }
+  share(to) { for (const m of this.figures) share(m, to); }   // of the people, those within `to` m, or all of them (0)
   frame(m, frame) { m.matrix.copy(frame); m.matrixWorldNeedsUpdate = true; const twin = m.userData.twin; if (twin) { twin.matrix.copy(frame); twin.matrixWorldNeedsUpdate = true; twin.visible = m.visible; } }
 
   dispose() {
