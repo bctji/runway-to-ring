@@ -115,6 +115,7 @@ const FRAGMENT = /* glsl */ `
 
   void main() {
     float x = vAt.x, h = vAt.y, part = vAt.z;
+    if (uNearM.w > 0.0 && part < 2.5 && (part > 0.5 || h < FOOT) && distance(vPos, uNear) < uNearM.w) discard;   // the terraces and the arcade by someone on foot: ground-walls.js has them
     vec3 n = normalize(vN), up = upAt(vPos), spin = vec3(-up.z, 0.0, up.x), v = normalize(uEye - vPos);
     vec3 way = abs(n.y) > 0.5 ? spin : vec3(0.0, 1.0, 0.0);                                       // along the face
     float px = max(length(vec2(dFdx(x), dFdy(x))), 1e-3), py = max(length(vec2(dFdx(h), dFdy(h))), 1e-3), p1 = max(px, py);

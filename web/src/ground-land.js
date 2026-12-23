@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { MAT } from './ground-kit.js';
 import { MATERIAL } from './ground-paint.js';
 import { NEAR_LIGHT, VERTEX_LIGHT } from './ground-light.js';
-import { EDGE, RF, ROUND, WAY, WATER_M, along, runsNear, wrapS } from './ground-plan.js';
+import { EDGE, LAND, RF, ROUND, WAY, WATER_M, along, runsNear, wrapS } from './ground-plan.js';
 
 const half = THREE.DataUtils.toHalfFloat;
 const f = (x) => { const t = Number(x).toFixed(8).replace(/0+$/, ''); return t.endsWith('.') ? `${t}0` : t; };
@@ -270,7 +270,9 @@ export const LAMPLIGHT = /* glsl */ `
     m.x -= ${f(ROUND)} * floor(m.x * ${f(1 / ROUND)} + 0.5);
     vec3 up = upAt(p);
     m += vec2(dot(n, vec3(-up.z, 0.0, up.x)), n.y) * 0.9;
-    float h = max(RF - length(p.xz), 0.0);
+    float h = RF - length(p.xz), in_ = abs(p.y) - ${f(LAND)};
+    if (in_ > 0.0) h -= 8.0 * (min(floor(in_ / 12.0), 2.0) + 1.0);         // on the terraces, over the level one is on
+    h = max(h, 0.0);
     return 2.0 * (1.0 - textureLod(uOver, (m - uOverAt.xy) * uOverAt.z, 0.0).a) * (h < 4.5 ? 1.0 : exp((4.5 - h) * 0.45)) * (0.72 + 0.28 * abs(dot(n, up)));
   }
 `;
@@ -342,8 +344,8 @@ const FRAGMENT = /* glsl */ `
   vec2 farUv(vec2 m) { return vec2((uGridAt.x + m.x) * ${f(1 / ROUND)}, (uGridAt.y + m.y) * ${f(1 / (2 * EDGE))} + 0.5); }
   void main() {
     float d = distance(vPos, uEye);
-    if (d > uReach) discard;
     vec2 m = vPlan;
+    if (d > uReach || abs(uGridAt.y + m.y) > ${f(LAND + 0.3)}) discard;     // past there it is the walls' terraces
     vec4 F = fieldAt(m);
     if ((F.y > 0.02 && F.z > 0.5) || F.z > 1.02) discard;    // a quay's edge: the water is a wall's height down; and the flight deck's
     vec2 px = dFdx(m), py = dFdy(m);
