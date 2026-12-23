@@ -234,7 +234,7 @@ void startsInBalance() {
     double alt = get(OC_ALT), tas = get(OC_TAS), hdg = get(OC_HDG_DEG), worstG = 0;
     for (int i = 0; i < 500; ++i) { oc_step(1); worstG = std::fmax(worstG, std::fabs(get(OC_G) - 1)); }
     std::printf("  over Dallas, 10 s hands off: %+.3f m, %+.3f m/s, %+.3f degrees of heading, within %.4f of one g\n", get(OC_ALT) - alt, get(OC_TAS) - tas, get(OC_HDG_DEG) - hdg, worstG);
-    CHECK(std::fabs(get(OC_ALT) - alt) < 1 && std::fabs(get(OC_TAS) - tas) < 0.2 && std::fabs(get(OC_HDG_DEG) - hdg) < 0.1 && worstG < 0.01, "%+.2f m, %+.2f m/s, %.3f g", get(OC_ALT) - alt, get(OC_TAS) - tas, worstG);
+    CHECK(std::fabs(get(OC_ALT) - alt) < 1 && std::fabs(get(OC_TAS) - tas) < 0.2 && std::fabs(get(OC_HDG_DEG) - hdg) < 0.02 && worstG < 0.01, "%+.2f m, %+.2f m/s, %.3f g", get(OC_ALT) - alt, get(OC_TAS) - tas, worstG);
 
     oc_scene(OC_SCENE_FINAL);
     alt = get(OC_ALT);
@@ -243,7 +243,7 @@ void startsInBalance() {
         const V3 p{get(OC_SITE_E), get(OC_SITE_N), get(OC_SITE_U)};
         const double across = p.x * std::cos(HDG * D2R) - p.y * std::sin(HDG * D2R);
         std::printf("  on final, 10 s hands off: %+.2f m of height, %+.2f m off the line\n", get(OC_ALT) - alt, across);
-        CHECK(std::fabs(get(OC_ALT) - alt) < 1 && std::fabs(across) < 1, "%+.2f m of height, %+.2f m off the line", get(OC_ALT) - alt, across);
+        CHECK(std::fabs(get(OC_ALT) - alt) < 1 && std::fabs(across) < 0.2, "%+.2f m of height, %+.2f m off the line", get(OC_ALT) - alt, across);
     }
 
     oc_scene(OC_SCENE_PORT);

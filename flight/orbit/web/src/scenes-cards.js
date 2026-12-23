@@ -134,6 +134,14 @@ export function sceneAsked(query) {
 }
 export const sceneNames = () => Object.keys(SCENE).join(', ');
 
+// Whether what is in the tank takes the craft to orbit from here, by the crew's climb: the rocket equation's delta-v against
+// the speed still to gain, a tenth more for the steering, and 900 m/s of gravity's and the air's. The crew itself does not
+// look: from over Dallas on half a tank it runs dry on the way up. orbit_core's drive: 2,000 s, 30 t dry.
+export function reachesOrbit(s) {
+  const dv = 2000 * 9.80665 * Math.log(s.mass / (s.mass - s.prop));
+  return dv > 1.1 * (7617 - s.vorb) + (s.alt < 60000 ? 900 : 0);
+}
+
 // The hands a scene starts with, from the craft as the core has it there: the lever where the drive is, or in the deck
 // hold's middle, which holds; the gear as it is; the brakes on a craft that sits.
 export function handsFor(s, deck, SAS) {

@@ -13,7 +13,7 @@ import { DECK_OUT } from '../src/deck-hud.js';
 import { DOCK_OUT } from '../src/dock-hud.js';
 import { HELP, HELP_TOUCH } from '../src/input.js';
 import { ART, drawArt } from '../src/scenes-art.js';
-import { CARDS, SCENE, cardOf, handsFor, sceneAsked } from '../src/scenes-cards.js';
+import { CARDS, SCENE, cardOf, handsFor, reachesOrbit, sceneAsked } from '../src/scenes-cards.js';
 
 const here = dirname(fileURLToPath(import.meta.url)), require = createRequire(import.meta.url);
 const built = resolve(process.env.ORBIT_CORE || join(here, '..', '..', 'build-wasm', 'orbit_core.js'));
@@ -97,6 +97,19 @@ test('the hands start where the craft is: left alone, nothing jumps', { skip: no
     assert.ok(Math.abs(c.s.throttle - thr) < 0.02, `${card.name}: the drive went from ${thr} to ${c.s.throttle}`);
     assert.equal(c.deck.onDeck, on, card.name);
     if (card.scene !== SCENE.runway) assert.ok(Math.abs(c.s.g - g) < 0.05, `${card.name}: from ${g} g to ${c.s.g}`);
+  }
+});
+
+test('TO ORBIT is refused where the tank would run dry on the way, and only there', { skip: noCore }, async () => {
+  const c = await core();
+  for (const [scene, reaches] of [[SCENE.runway, true], [SCENE.edge, true], [SCENE.aerobatics, false], [SCENE.final, false]]) {
+    c.m._oc_scene(scene);
+    c.read();
+    assert.equal(reachesOrbit(c.s), reaches, nameOf(scene));
+    // and flown: the crew gets there, or the tank is dry first
+    c.auto(AUTO.crew);
+    while (c.s.phase < 6 && c.s.crashed === 0 && c.s.t < 12000) { c.step(50); if (reaches) assert.ok(reachesOrbit(c.s) || c.s.peri > 0, `refused at ${c.s.t.toFixed(0)} s of a climb that gets there`); }
+    assert.equal(c.s.prop > 0 && c.s.peri > 150000, reaches, `${nameOf(scene)}: ${c.s.prop.toFixed(0)} kg left, the low point ${(c.s.peri / 1000).toFixed(0)} km`);
   }
 });
 

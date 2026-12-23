@@ -30,7 +30,7 @@ const double AERO_T = 9900, AERO_BEARING = 126 * D2R, AERO_RANGE = 17000, AERO_A
 // down. Inside those 14 km the flight home, asked, would fly its whole circle first.
 const double FINAL_T = 9300, FINAL_RANGE = 14900, FINAL_SPEED = 125, FINAL_PATH = 14000, FINAL_SLOPE = 3 * D2R, FINAL_OVER = 18, FINAL_PROP = 4150;
 
-const double EDGE_ALT = 100000;   // m: the crew's climb, stopped here: 100 km, the height the world's air-sports body calls space
+const double EDGE_ALT = 100000;   // m: the crew's climb, stopped here, where space is commonly said to begin
 const double ORBIT_SETTLE = 40;   // s after the engine stops: its thrust run down and the nose come round to the Ring
 
 // At the Ring: with what the crew's climb leaves in the tank, less what the way from there takes (README.md: the
