@@ -74,8 +74,17 @@ V3 forceFor(const Over& o, const Frame& f, double sdd, double hdd, double cdd, V
 
 struct Jet { Q attitude; double nozzle; };   // how the craft gives a force: its attitude, and the drive's swivel
 
+// A force to be given, m/s2, ECI: `drive` what the attitude, the swivel and the throttle are set for, the drive answering
+// through its lag; `now` what the small thrusters make the drive's up to at once. lessAir is that for a force fs asked of
+// the craft with what the open Ring's air gives it by itself taken off, its push and the jets' suck-down; in the roofed
+// world both are fs. A law takes the air off once: vectored does it, and one that calls allocate and push itself does it
+// with lessAir, allocates for `drive` and hands push the pair.
+struct Asked { V3 drive, now; };
+Asked lessAir(const State& s, V3 fs, V3 spin);   // spin: how fast the attitude flown turns among the stars, ECI
+
 Jet allocate(const State& s, V3 fs, V3 nose, V3 up, double tilt);
-void push(State& s, V3 fs, double nozzle, double* throttle);
+void push(State& s, const Asked& a, double nozzle, double* throttle);
+inline void push(State& s, V3 fs, double nozzle, double* throttle) { push(s, Asked{fs, fs}, nozzle, throttle); }
 void vectored(State& s, const Local& L, V3 fs, V3 nose, V3 up, V3 spin, double tilt, double* throttle);   // both, and the turn to it
 void idle(State& s, double* throttle);
 V3 noseOver(const Over& o, const Frame& f, double heading);
