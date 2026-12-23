@@ -274,7 +274,7 @@ export function wallMesh(light, around, tier) {
         G.quad([P(a, y0, h), P(b, y0, h), P(b, y1, h), P(a, y1, h)], up((a + b) / 2), [[a, 0, PART.tread], [b, 0, PART.tread], [b, STEP_W, PART.tread], [a, STEP_W, PART.tread]]);
       }
     });
-    strip(DECK_S0, DECK_S1, Math.max(8, Math.round(around / 12)), (a, b) => upright(a, b, side * HALF, 0, TALL, PART.hangar));
+    strip(DECK_S0, DECK_S1, Math.max(8, Math.round(around / 12)), (a, b) => upright(a, b, side * HALF, FOOT, TALL, PART.hangar));   // the first of it is the flight deck's own (ring-deck-walls.js)
     for (const [s, g] of [[DECK_S0, 1], [DECK_S1, -1]]) {   // the ends: the wall's 30 m, and the terraces' steps, seen from the deck
       const t = s / RF, n = [Math.cos(t) * g, 0, -Math.sin(t) * g], end = (y0, y1, h1) => G.quad([P(s, side * y0, -2), P(s, side * y1, -2), P(s, side * y1, h1), P(s, side * y0, h1)], n,
         [[y0 - EDGE, 0, PART.end], [y1 - EDGE, 0, PART.end], [y1 - EDGE, h1, PART.end], [y0 - EDGE, h1, PART.end]]);

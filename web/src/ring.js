@@ -657,7 +657,7 @@ export class Ring {
     const [thick] = wallFaces();   // (not `town`: that is the plan's, imported)
     for (const side of [-1, 1]) {
       add(annulus({ r0: RING.rim, r1: RING.hull, y: side * HALF, segs, facing: side, uTiles: 120 }), wallM);
-      if (!open) for (const f of wallFaces()) add(annulus({ r0: RING.rim, r1: RING.floor, y: side * f.y, segs, facing: -side, uTiles: 120, a0: f.a0, a1: f.a1 }), innerM);
+      if (!open) for (const f of [thick]) add(annulus({ r0: RING.rim, r1: RING.floor, y: side * f.y, segs, facing: -side, uTiles: 120, a0: f.a0, a1: f.a1 }), innerM);
       add(cylinder({ r: RING.rim, y0: side > 0 ? INNER : -HALF, y1: side > 0 ? HALF : -INNER, segs, inward: true, uTiles: 240, vTiles: 0.12, a0: thick.a0, a1: thick.a1 }), hullM);   // the thick walls' lips
     }
     if (open) this.buildOpen(quality);
@@ -789,19 +789,7 @@ export class Ring {
     add(cylinder({ r: RING.floor, y0: -INNER, y1: INNER, segs, inward: true, uTiles: TILES, a0: DECK_A + open, a1: DECK_A - open + TAU }), floorM);
     const roof = add(cylinder({ r: RING.roof, y0: -INNER, y1: INNER, segs: segs * 2, inward: true, uTiles: Math.round((TAU * RING.roof) / 50), vTiles: (2 * INNER) / 94, a0: DECK_A + DECK_HALF, a1: DECK_A - DECK_HALF + TAU }), glassM);
     roof.renderOrder = 1;
-    // the bulkheads that seal the town from the flight deck (the deck itself is ring-deck.js's)
-    const door = textures(paintBulkhead(T, 20), q, aniso, { normal: 2 });
-    this.textures.push(...[door.map, door.normalMap, door.mask].filter(Boolean));
-    const doorM = surface({ maps: door, shared: S });
-    this.materials.push(doorM);
-    for (const b of bulkheads()) {
-      // the face toward the deck, with its door: a quad standing radially, across the band
-      const f = b.face, n = [-b.side * Math.cos(f), 0, b.side * Math.sin(f)];
-      const P = (radius, y) => [radius * Math.sin(f), y, radius * Math.cos(f)];
-      const pos = [...P(b.r0, -INNER), ...P(b.r0, INNER), ...P(b.r1, INNER), ...P(b.r1, -INNER)];
-      const g = build(pos, [...n, ...n, ...n, ...n], [0, 0, 1, 0, 1, 1, 0, 1], b.side > 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]);
-      add(g, doorM);
-    }
+    // the bulkheads that seal the town from the flight deck: their faces toward the deck, and the deck, are ring-deck.js's
     // the bulkheads' bodies, standing a few metres back from the door faces so the two do not fight
     const bodies = bulkheads().map((b) => {
       const a = b.face + b.side * (12 / RING.floor), rm = (b.r0 + b.r1) / 2;

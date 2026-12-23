@@ -1,7 +1,7 @@
 // The Ring's flight deck, in either of its two worlds: ring.js makes one and puts it in the band. In the open Ring it lies in the
 // land under the open sky, with air on it; in the roofed one it is a room open to space between two bulkheads. Its parts
 // are modules of their own: the plan (ring-deck-plan.js), the lamps' light worked out from it (ring-deck-light.js), the plating
-// (ring-deck-floor.js), what stands on it (ring-deck-built.js), its lamps (ring-deck-lamps.js), the Sun's shadows
+// (ring-deck-floor.js), the walls about it (ring-deck-walls.js), what stands on it (ring-deck-built.js), its lamps (ring-deck-lamps.js), the Sun's shadows
 // (ring-deck-shade.js). What the flight does to it comes from ring-deck-view.js, each frame. MIT.
 
 import * as THREE from 'three';
@@ -12,6 +12,7 @@ import { BEAT, deckUniforms, lampPoints } from './ring-deck-lamps.js';
 import { bakeDeck, bakeMast } from './ring-deck-light.js';
 import { SIGNAL, WALK_MAST, inRing, onDeck } from './ring-deck-plan.js';
 import { Shade } from './ring-deck-shade.js';
+import { wallsMesh } from './ring-deck-walls.js';
 
 // What each graphics tier (quality.js) draws of it. lit, mast: the light's maps, samples; shade: the Sun's shadows' map, 0 for none.
 export const DECK_TIERS = {
@@ -64,9 +65,10 @@ export class FlightDeck {
     this.built = builtMaterial(uniforms, q.level, this.open);
     this.floor = floorMesh(uniforms, q.level, this.open);
     this.things = builtMesh(this.built, q.level);
-    if (this.shade) { for (const m of [this.built, this.floor.material]) m.defines.SHADE = 1; this.shade.add(this.things); }
+    this.walls = wallsMesh(uniforms, q.level, this.open);
+    if (this.shade) { for (const m of [this.built, this.floor.material, this.walls.material]) m.defines.SHADE = 1; this.shade.add(this.things); }
     this.points = lampPoints(this.light, this.deck, this.pixel, fixedLamps());
-    this.group.add(this.floor, this.things, this.points);
+    this.group.add(this.floor, this.walls, this.things, this.points);
     this.inverse = new THREE.Matrix4();
     this.eye = new THREE.Vector3(0, 0, 0);
     this.ahead = new THREE.Vector3(1, 0, 0);
@@ -125,7 +127,7 @@ export class FlightDeck {
   }
 
   dispose() {
-    for (const m of [this.floor, this.things, this.points]) { m.geometry.dispose(); m.material.dispose(); }
+    for (const m of [this.floor, this.walls, this.things, this.points]) { m.geometry.dispose(); m.material.dispose(); }
     this.deck.uLit.value.dispose();
     this.deck.uMast.value.dispose();
     this.shade?.dispose();

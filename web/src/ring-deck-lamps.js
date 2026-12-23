@@ -48,7 +48,7 @@ export const LAMP_LEVELS = /* glsl */ `
     if (kind < 3.5) return LAMP_WHITE * mix(0.06, 0.25 + 1.4 * runAt(padS(k) + at), mine * uYours.y * (1.0 - uYours.z));
     if (kind < 4.5) return LAMP_BLUE * 0.62;
     if (kind < 5.5) return LAMP_BLUE * 0.4;
-    return LAMP_TAXI * mix(0.13, 0.6 + 0.5 * exp(-3.0 * fract(uBeat * 0.5 - at / 96.0)), mine * uYours.z);   // the taxi way of the pad you stand on, running to the hangars
+    return LAMP_TAXI * mix(0.07, 0.6 + 0.5 * exp(-3.0 * fract(uBeat * 0.5 - at / 96.0)), mine * uYours.z);   // the taxi way of the pad you stand on, running to the hangars
   }
 `;
 
@@ -67,14 +67,15 @@ const VERTEX = /* glsl */ `
     vec3 light;
     float size = aLamp.w, low = clamp(dot(normalize(uEye - p), up), 0.0, 1.0);
     if (kind < 6.5) {
-      light = lampLevel(kind, aLamp.y, aLamp.z) * 7.0;
+      light = lampLevel(kind, aLamp.y, aLamp.z) * 6.0;
       light *= 0.35 + 0.65 * smoothstep(0.0, 0.03, low);                                  // sunk in the plating: less of it from the very side
+      light *= smoothstep(22.0, 75.0, d);                                                 // near by the plating draws the lens itself
     } else if (kind < 7.5) {
       vec3 level = uPad;
       float k = aLamp.y < 0.5 ? level.x : aLamp.y < 1.5 ? level.y : level.z;
       light = vec3(1.0, 0.86, 0.66) * (0.6 + 13.0 * k) * night;
     } else light = aTint * mix(1.0, night, step(8.5, kind) < 0.5 ? 1.0 : 0.0);
-    mv.xyz *= 1.0 - min(0.5, (0.12 + 0.003 * d) / d);
+    mv.xyz *= kind < 6.5 ? 0.94 : 1.0 - min(0.5, (0.12 + 0.003 * d) / d);                  // a flush one well clear of the plating, that would cut it in half
     // as large as it is near by; from far a few pixels, giving less the further off
     float own = size / (d * uPixel), seen = max(own, uPixelRatio * clamp(1.5 * pow(700.0 / d, 0.3), 1.2, 3.0));
     vColour = light * clamp(pow(2200.0 / d, 0.75), 0.12, 1.0);
@@ -101,7 +102,7 @@ export function lampPoints(light, deck, pixel, more = []) {
   const put = (s, c, h, kind, pad, at, size, colour = [0, 0, 0]) => { pos.push(...inRing(s, c, h)); lamp.push(kind, pad, at, size); tint.push(...colour); };
   for (const l of flush()) put(l.s, l.c, 0.06, l.kind, l.pad, l.at, l.kind === FLUSH.taxi || l.kind === FLUSH.far ? 0.3 : 0.42);
   for (const m of MASTS) put(m.head[0], m.head[1], m.head[2], 7, m.pad, 0, 2.6);
-  for (const l of lamps()) if (l.post) put(l.s, l.c, l.h, 8, 0, 0, 0.9, l.colour.map((v) => v * (l.h > 10 ? 6 : 3.6)));
+  for (const l of lamps()) if (l.post) put(l.s, l.c, l.h, 8, 0, 0, 0.7, l.colour.map((v) => v * (l.h > 10 ? 5 : 2.6)));
   for (const l of more) put(...l.at, l.always ? 9 : 8, 0, 0, l.size, l.colour);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
