@@ -35,9 +35,9 @@ export const TRIM = {
   // the drive, outside
   roar: 0.1, tear: 0.107, crack: 0.0993, wash: 0.1,
   // through the structure
-  vib: 0.423, hum: 0.163, shear: 0.272, spool: 0.165, kick: 18.5, windLow: 0.582, buffet: 0.27, rcs: 3.23, hover: 0.276, duct: 0.657, whine: 0.0886, posts: 1.58, actuator: 0.234, roll: 0.706, brake: 7.97, wheel: 0.22,
+  vib: 0.404, hum: 0.163, shear: 0.272, spool: 0.165, kick: 17.7, windLow: 0.547, eyeWind: 0.129, buffet: 0.268, rcs: 3.23, hover: 0.276, duct: 0.644, whine: 0.0886, posts: 1.58, actuator: 0.234, roll: 0.682, brake: 7.97, wheel: 0.22,
   // the air at the skin, and the cabin
-  wind: 0.115, plasma: 0.0984, plasCrack: 0.0975, cabin: 0.108, rattle: 0.0785,
+  wind: 0.115, plasma: 0.0982, plasCrack: 0.0975, cabin: 0.108, rattle: 0.0785,
   // the open Ring's place, and the rooms
   leaves: 0.0813, water: 0.108, falls: 0.104, town: 0.12, room: 0.141, airy: 0.11, canal: 0.16, draught: 0.17, rush: 0.144, lift: 0.186,
   // the ways to the ear: through the cabin's wall, to a camera outside; the limiter's own gain taken off
@@ -61,7 +61,7 @@ const FOLLOW = {
   kick: [0.01, 0.16], rcs: [0.006, 0.05], rcsPan: [0.03, 0.03], master: [0.12, 0.12], life: [0.3, 0.6], hullQ: [0.4, 1.6],
   spool: [0.35, 2.6], spoolHz: [0.5, 2.4],
   outX: [0.08, 0.08], outY: [0.08, 0.08], outZ: [0.08, 0.08],
-  wind: [0.25, 0.25], windLow: [0.25, 0.25], buffet: [0.12, 0.2], plasma: [0.3, 0.3], plasCrack: [0.3, 0.3], rattle: [0.2, 0.2],
+  wind: [0.25, 0.25], windLow: [0.25, 0.25], eyeWind: [0.25, 0.25], buffet: [0.12, 0.2], plasma: [0.3, 0.3], plasCrack: [0.3, 0.3], rattle: [0.2, 0.2],
   hullView: [0.15, 0.15], cabinView: [0.15, 0.15], jetAboard: [0.15, 0.15], skinAboard: [0.15, 0.15], out: [0.15, 0.15],
   floorOut: [0.15, 0.15], skyOut: [0.15, 0.15], knocksAir: [0.3, 0.3], outDelay: [0.12, 0.12], floorDelay: [0.12, 0.12], skyDelay: [0.12, 0.12], outHz: [0.15, 0.15],
   hall: [0.1, 0.1], hallOut: [0.15, 0.15], hallAboard: [0.15, 0.15], place: [3.2, 0.3], placeAboard: [3.2, 0.3],
@@ -271,6 +271,8 @@ export class Engine {
     wire(gWind, filter(ac, 'bandpass', 2100, 0.45), gainOf(ac, 0.3), cabin);
     this.follow('windRate', this.loop('wind').playbackRate);
     this.voice('windLow', this.loop('rumble', 'windLow', 1.4), hullIn);
+    this.voice('eyeWind', this.loop('wind', 'eyeWind'), this.rest(ext));
+    this.follow('eyeWindRate', this.loop('wind', 'eyeWind').playbackRate);
     const gBuffet = this.voice('buffet', this.loop('buffet'), hullIn);
     wire(gBuffet, gainOf(ac, 0.5), hullOut);
     this.follow('buffetRate', this.loop('buffet').playbackRate);

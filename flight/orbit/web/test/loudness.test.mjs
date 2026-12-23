@@ -2,7 +2,7 @@
 // own calibration, the gates, and a peak between two samples. MIT.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FS, db, integrated, kWeighted, loudest, loudnessCurve, measure, truePeak } from './loudness.mjs';
+import { FS, db, hardest, integrated, kWeighted, loudest, loudnessCurve, measure, truePeak } from './loudness.mjs';
 
 const near = (a, b, tol, what = '') => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} is not ${b} within ${tol}`);
 const sine = (hz, amp, seconds, phase = 0) => Float32Array.from({ length: Math.round(seconds * FS) }, (_, i) => amp * Math.sin((2 * Math.PI * hz * i) / FS + phase));
@@ -39,4 +39,14 @@ test('a peak between the samples is found: a quarter of the sample rate, its cre
   const m = measure([x, x]);
   assert.ok(m.truePeak > 1.35 * m.peak && m.bad === 0);
   assert.ok(measure([Float32Array.of(0, NaN, 1)]).bad === 1);
+});
+
+test('a click is found in a noise and in a note, and neither is one by itself', () => {
+  let x = 7;
+  const noise = Float32Array.from({ length: 2 * FS }, () => { x = (x * 48271) % 2147483647; return 0.02 * ((2 * x) / 2147483647 - 1); }), note = sine(220, 0.1, 2);
+  assert.ok(hardest([noise]).ratio < 3 && hardest([note]).ratio < 3);
+  for (const clean of [noise, note]) {
+    const cut = Float32Array.from(clean, (v, i) => (i === FS ? v + 0.12 : v)), h = hardest([cut]);
+    assert.ok(h.ratio > 4 && Math.abs(h.at - 1) < 0.01, `${h.ratio.toFixed(1)} at ${h.at.toFixed(3)} s`);
+  }
 });

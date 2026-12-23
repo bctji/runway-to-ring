@@ -175,6 +175,11 @@ export const MOMENTS = {
   terminal: { seconds: 40, start: (L) => { L.toOrbit(); L.core.auto(L.AUTO.return); L.until((s) => s.alt < 300000 && s.vs < 0); L.until((s) => s.mach < 1.25, 25); } },
   landing: { seconds: 58, start: (L) => { L.toOrbit(); L.core.auto(L.AUTO.return); L.until((s) => s.alt < 300000 && s.vs < 0); L.until((s) => s.alt < 180, 10); } },
   parked: { seconds: 8, start: (L) => L.until((s) => s.t >= 5, 10) },
+  // the ear moved about while little sounds: from the cockpit to the chase view and back, muted and not; parked, and coasting in orbit
+  about: { seconds: 9, start: (L) => { if (L.args.orbit) { L.toOrbit(); L.until((s) => s.t >= L.core.s.t + 20); } else L.until((s) => s.t >= 5, 10); },
+    before: (L, t) => { const v = t < 1.5 || (t > 3 && t < 4.5) || t > 6 ? 1 : 0; L.ctx.state.view = v; if (t > 7 && !L.off) { L.off = true; L.ctx.sound.mute(true); } if (t > 7.6 && !L.back) { L.back = true; L.ctx.sound.mute(false); } } },
+  // the throttle stepped from nothing to full and back, on the hold's brakes
+  steps: { seconds: 10, start: (L) => { L.until((s) => s.t >= 5, 10); L.core.auto(L.AUTO.off); }, before: (L, t) => { L.ctx.input.hands.throttle = (t > 1 && t < 3) || (t > 5 && t < 5.4) ? 1 : 0; } },
   // the autoland into the open Ring, by the core's own crew where it has one: from over the air to a while after the touch
   autoland: { seconds: 70, start: (L) => {
     L.toOrbit();

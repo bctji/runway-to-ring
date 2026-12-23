@@ -215,7 +215,7 @@ function* buffet(n, fs, seed) {
   const [l, rr] = yield* noiseOf(n, fs, seed, (f) => hump(f, 36, 1.6, 2.2) + 0.05 * hump(f, 150, 2, 2.4), together(180));
   const r = rng(seed + 1), env = new Float32Array(n), mean = fs / BUFFET_HZ, count = Math.round(n / mean);
   for (let k = 0; k < count; k++) {
-    const at = Math.floor((((k + 0.5 * (r() - 0.5)) * n) / count + n) % n), strong = Math.exp(0.45 * gauss(r)), rise = 0.09 * mean, fall = 0.3 * mean, len = Math.min(n, Math.ceil(3 * mean));
+    const at = Math.floor((((k + 0.34 * (r() - 0.5)) * n) / count + n) % n), strong = Math.exp(0.3 * gauss(r)), rise = 0.09 * mean, fall = 0.3 * mean, len = Math.min(n, Math.ceil(3 * mean));
     for (let i = 0; i < len; i++) { const j = (at + i) % n; env[j] += strong * (1 - Math.exp(-i / rise)) * Math.exp(-i / fall); }
   }
   yield;
