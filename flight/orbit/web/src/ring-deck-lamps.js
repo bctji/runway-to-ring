@@ -108,11 +108,37 @@ export function lampPoints(light, deck, pixel, more = []) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('aLamp', new THREE.Float32BufferAttribute(lamp, 4));
   g.setAttribute('aTint', new THREE.Float32BufferAttribute(tint, 3));
-  const m = new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...light, ...deck, ...pixel }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
-  const p = new THREE.Points(g, m);
+  const p = new THREE.Points(g, lampMaterial(light, deck, pixel));
   p.frustumCulled = false;
   p.renderOrder = 3;
   p.name = 'deck.lamps';
   return p;
+}
+const lampMaterial = (light, deck, pixel) => new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...light, ...deck, ...pixel }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+
+// The lamps that go about: the trucks' head lamps and their turning ones, put where they are each frame.
+export class MovingLamps {
+  constructor(material, most = 120) {
+    const g = new THREE.BufferGeometry(), at = (k) => new THREE.BufferAttribute(new Float32Array(most * k), k).setUsage(THREE.DynamicDrawUsage);
+    this.at = { position: at(3), aLamp: at(4), aTint: at(3) };
+    for (const [k, a] of Object.entries(this.at)) g.setAttribute(k, a);
+    this.most = most;
+    this.points = new THREE.Points(g, material);
+    this.points.frustumCulled = false;
+    this.points.renderOrder = 3;
+    this.points.name = 'deck.moving';
+    this.n = 0;
+  }
+  begin() { this.n = 0; }
+  // at (s, c, h), of this colour, size m; always: lit by day as by night
+  put(s, c, h, colour, size, always = false) {
+    if (this.n >= this.most) return;
+    this.at.position.array.set(inRing(s, c, h), this.n * 3);
+    this.at.aLamp.array.set([always ? 9 : 8, 0, 0, size], this.n * 4);
+    this.at.aTint.array.set(colour, this.n * 3);
+    this.n++;
+  }
+  end() { this.points.geometry.setDrawRange(0, this.n); this.points.visible = this.n > 0; for (const a of Object.values(this.at)) a.needsUpdate = true; }
+  dispose() { this.points.geometry.dispose(); }
 }
 export { THREAD_STEP };

@@ -114,7 +114,7 @@ export const CLUTTER = (() => {
   for (const p of PADS) for (const j of [-1, 1]) {
     for (let n = 0; n < 9; n++) {                               // behind the fences
       const a = (r() - 0.5) * 1.15, rr = FENCE.r + 5 + r() * 7;
-      if (Math.abs(a) < 0.16) continue;
+      if (Math.abs(a) < 0.16 || (j > 0 && Math.abs(a) < 0.5)) continue;                        // on the plus-c side the pad's crew wait and come through (ring-deck-crew.js)
       put(p + rr * Math.sin(a), j * rr * Math.cos(a), 0.9 + r() * 1.8, 0.8 + r() * 0.9, 0.7 + r() * 1.1, Math.floor(r() * 5));
     }
   }

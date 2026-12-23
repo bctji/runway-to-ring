@@ -8,7 +8,9 @@ import * as THREE from 'three';
 import { airTexture, openLight } from './ring-light.js';
 import { builtMaterial, builtMesh } from './ring-deck-built.js';
 import { floorMesh } from './ring-deck-floor.js';
-import { BEAT, deckUniforms, lampPoints } from './ring-deck-lamps.js';
+import { shafts, spray } from './ring-deck-haze.js';
+import { BEAT, MovingLamps, deckUniforms, lampPoints } from './ring-deck-lamps.js';
+import { Life } from './ring-deck-life.js';
 import { bakeDeck, bakeMast } from './ring-deck-light.js';
 import { SIGNAL, WALK_MAST, inRing, onDeck } from './ring-deck-plan.js';
 import { Shade } from './ring-deck-shade.js';
@@ -68,7 +70,13 @@ export class FlightDeck {
     this.walls = wallsMesh(uniforms, q.level, this.open);
     if (this.shade) { for (const m of [this.built, this.floor.material, this.walls.material]) m.defines.SHADE = 1; this.shade.add(this.things); }
     this.points = lampPoints(this.light, this.deck, this.pixel, fixedLamps());
-    this.group.add(this.floor, this.walls, this.things, this.points);
+    this.life = new Life(uniforms, q.level, this.open, this.shade);
+    this.moving = new MovingLamps(this.points.material);
+    this.group.add(this.floor, this.walls, this.things, this.points, this.life.group, this.moving.points);
+    // where there is air, what the light and the blast make of it
+    this.strike = { uStrike: { value: new THREE.Vector4(0, 0, 0, 0) }, uSteam: { value: new THREE.Vector4(0, 0, 0, 0) } };
+    this.air = this.open ? [...(q.level ? [shafts(uniforms, q.level)] : []), spray(uniforms, this.strike, q.level)] : [];
+    this.group.add(...this.air);
     this.inverse = new THREE.Matrix4();
     this.eye = new THREE.Vector3(0, 0, 0);
     this.ahead = new THREE.Vector3(1, 0, 0);
@@ -105,8 +113,12 @@ export class FlightDeck {
   }
 
   // What the flight does here (ring-deck-view.js): { craft: { at, nose, wing } in the Ring's frame or null, yours: [pad, how much it is looked for,
-  // down, s since], floods: [three levels], fire: [{ at, size, light }], hot: [two], sway: [four] }
-  setFlight({ craft, yours, floods, fire, hot, sway }) {
+  // down, s since], floods: [three levels], fire: [{ at, size, light }], hot: [two], sway: [four], strike: [s, c, how hard, how high],
+  // steam: [s, c, how much], crew: ring-deck-crew.js's, t: the flight's clock }
+  setFlight({ craft, yours, floods, fire, hot, sway, strike, steam, crew, t }) {
+    this.strike.uStrike.value.set(...strike);
+    this.strike.uSteam.value.set(...steam, 0);
+    this.crew(crew, t);
     const d = this.deck;
     if (craft) { d.uCraft.value.copy(craft.at); d.uNose.value.copy(craft.nose); d.uWing.value.copy(craft.wing); } else d.uCraft.value.set(0, 1e6, 0);
     d.uYours.value.set(...yours);
@@ -114,6 +126,23 @@ export class FlightDeck {
     for (let i = 0; i < 3; i++) { const l = fire[i]; if (l) { d.uFire.value[i].set(l.at.x, l.at.y, l.at.z, l.size); d.uFireLight.value[i].set(...l.light); } else d.uFireLight.value[i].set(0, 0, 0); }
     d.uHot.value.set(...hot);
     d.uSway.value.set(...sway);
+  }
+
+  // The people and the trucks where they are at t, and the trucks' lamps.
+  crew(crew, t) {
+    const [s, c, h] = onDeck(this.eye.toArray());
+    this.life.group.visible = Math.hypot(Math.max(0, Math.abs(s) - 750), Math.max(0, Math.abs(c) - 500), h) < 2600;
+    if (!this.life.group.visible) { this.moving.points.visible = false; return; }
+    this.life.update(crew, t, { s, c, h }, this.q.level ? 900 : 300);
+    const L = this.moving;
+    L.begin();
+    for (const b of this.life.beacons) {
+      const turn = ((t * (b.fire ? 1.5 : 0.9) + b.phase) % 1) * 2 * Math.PI, to = Math.atan2(c - b.c, s - b.s), flash = Math.max(0, Math.cos(turn - to)) ** 14 + 0.06;   // a lamp that turns: bright as it comes round to the eye
+      L.put(b.s, b.c, b.h, b.fire ? [11 * flash, 0.9 * flash, 0.4 * flash] : [12 * flash, 5.4 * flash, 0.7 * flash], 0.5, true);
+      const cs = Math.cos(b.turn), sn = Math.sin(b.turn), ahead = Math.max(0, (cs * (s - b.s) + sn * (c - b.c)) / Math.max(1, Math.hypot(s - b.s, c - b.c, h))) ** 3;
+      for (const g of [-0.9, 0.9]) L.put(b.s + 2.7 * cs - g * sn, b.c + 2.7 * sn + g * cs, 0.85, [5 * ahead + 0.25, 4.7 * ahead + 0.23, 4 * ahead + 0.2], 0.45);
+    }
+    L.end();
   }
 
   // The Sun's shadows, drawn before the picture is: only by day, and only from where the deck is seen.
@@ -127,7 +156,9 @@ export class FlightDeck {
   }
 
   dispose() {
-    for (const m of [this.floor, this.walls, this.things, this.points]) { m.geometry.dispose(); m.material.dispose(); }
+    for (const m of [this.floor, this.walls, this.things, this.points, ...this.air]) { m.geometry.dispose(); m.material.dispose(); }
+    this.life.dispose();
+    this.moving.dispose();
     this.deck.uLit.value.dispose();
     this.deck.uMast.value.dispose();
     this.shade?.dispose();

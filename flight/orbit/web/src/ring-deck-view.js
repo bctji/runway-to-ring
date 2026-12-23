@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { AUTO, SAS } from './core.js';
 import { DECK_PH, WITHIN_M } from './deck-hud.js';
 import { RE } from './frames.js';
+import { crewClock, dayCrew, longest, padCrew } from './ring-deck-crew.js';
 import { PADS, onDeck } from './ring-deck-plan.js';
 import { ringAxes } from './ring-view.js';
 
@@ -38,6 +39,8 @@ export const deckView = {
     this.pad = -1;
     this.looked = 0;
     this.down = 0;
+    this.work = 0;                              // s into the pad crew's work (ring-deck-crew.js)
+    this.last = { s: 0, c: 0, heading: 0 };     // where the craft they worked about stood
   },
 
   update(ctx) {
@@ -83,7 +86,16 @@ export const deckView = {
       else this.hot[i] = Math.max(on, this.hot[i] * Math.exp(-dt / COOL_S));
       if (on > 0.05) this.hot[i] = Math.min(1, Math.max(this.hot[i], toward(this.hot[i], Math.min(1, on * 1.5), dt, 2.5)));
     }
-    deck.setFlight({ craft: near && h < 3000 && ctx.craft.group.visible !== false ? c : near ? c : null, yours: [this.pad, this.looked, this.down, mine.down ? s.t - d.tdT : 0], floods: this.floods, fire, hot: this.hot, sway });
+    // the pad's crew: in when the drive is out, clear when it is lit
+    const lit = thrust > 0.03, stood = mine.down ? s.t - d.tdT : 0;
+    if (mine.down) this.last = { s: d.sectorS, c: d.c, heading: d.heading * D2R };
+    this.work = jumped ? (mine.down && !lit ? Math.min(stood, longest() + 30) : 0) : crewClock(this.work, dt, { down: mine.down > 0, lit });
+    const day = dayCrew(s.t, mine.pad), crew = this.pad >= 0 ? padCrew(this.pad, this.work, this.last, lit) : { people: [], trucks: [] };
+    const people = [...crew.people, ...day.people], trucks = [...crew.trucks, ...day.trucks];
+    for (let k = 0; k < PADS.length; k++) if (k !== this.pad) { const w = padCrew(k, 0, { s: PADS[k], c: 0, heading: 0 }); trucks.push(w.trucks[0], w.trucks[1]); people.push(w.people[1], w.people[2], w.people[7]); }   // the other pads' own, waiting
+
+    const grate = this.hot[0] > this.hot[1] ? 0 : 1, steam = [pad + (grate ? -17.6 : 17.6), 0, mine.pad >= 0 ? Math.max(this.hot[0], this.hot[1]) * (1 - Math.min(1, 4 * strike)) : 0];
+    deck.setFlight({ strike: [along, cc, strike, h], steam, crew: { people, trucks }, t: s.t, craft: near && h < 3000 && ctx.craft.group.visible !== false ? c : near ? c : null, yours: [this.pad, this.looked, this.down, mine.down ? s.t - d.tdT : 0], floods: this.floods, fire, hot: this.hot, sway });
     deck.before(ctx.renderer);
     void sc;
   },
