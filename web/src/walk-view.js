@@ -16,7 +16,7 @@ import { NO, PLACE, USE, WALK, WALK_OUT, WHERE, WalkCore } from './walk-core.js'
 import { LandTeller } from './walk-land.js';
 import {
   DOWN_S, RF, W, airWords, between, clamp, feltUp, ladderView, moving, outside, outward, ringDirToSite, ringFrame, ringToSite, siteDirToRing, skyWindow, spinward,
-  sunFor, surfaceAt, surfaceOn, throwSpeed, viewAxes, walkLines, walkLinesNarrow, walkStatus, wayOut,
+  readingFov, sunFor, surfaceAt, surfaceOn, throwSpeed, viewAxes, walkLines, walkLinesNarrow, walkStatus, wayOut,
 } from './walk-math.js';
 import { OpenStage } from './walk-open.js';
 import { airAt } from './ring-air.js';
@@ -156,7 +156,7 @@ function start(ctx, place) {
     v.toEcef = ctx.frames.threeToEcef(ctx.START.lat, ctx.START.lon);
   }
   if (open) {
-    if (!v.stage) v.stage = new OpenStage();
+    if (!v.stage) v.stage = new OpenStage(v.core.boxes());
     if (!v.play) v.play = new BallPlay();
     if (!v.terminal) v.terminal = new Terminal();
     v.play.clear();
@@ -403,7 +403,7 @@ function draw(ctx, o, f) {
   const renderer = ctx.renderer, canvas = renderer.domElement, aspect = canvas.width / Math.max(1, canvas.height);
   const s = ctx.core.s, view = viewNow(ctx, o, f), { F, eye, lean } = view;
   const wide = Math.min(100, Math.max(60, (2 * Math.atan(Math.tan((37.5 * Math.PI) / 180) / aspect) * 180) / Math.PI));
-  const fov = v.reading > 0 ? wide + (38 - wide) * v.reading : wide;
+  const fov = v.reading > 0 ? wide + (readingFov(aspect) - wide) * v.reading : wide;
   // the light: the Sun in the ring's frame, and whether the Earth hides it
   const fr = ctx.frames, eyeSite = ringToSite(F, eye), sunSite = [s.sunE, s.sunN, s.sunU];
   const sun = siteDirToRing(F, sunSite);
@@ -640,8 +640,9 @@ export const walk = {
     if (v.down && (v.down.t += dt) >= DOWN_S) v.down = null;
     const c = hands(ctx, dt);
     // the hangar's screen: E leans in to it, E again leans out
-    if (c.use && !v.useHeld && (v.readingOn || Math.round(wc.o.use) === USE.screen)) { lean(ctx); c.use = false; }
-    v.useHeld = c.use;
+    const using = c.use;   // held: one press leans in or out once
+    if (using && !v.useHeld && (v.readingOn || Math.round(wc.o.use) === USE.screen)) { lean(ctx); c.use = false; }
+    v.useHeld = using;
     if (v.readingOn) Object.assign(c, { fwd: 0, right: 0, jump: false, use: false, drop: false, toss: 0 });
     v.reading = clamp((v.reading || 0) + (v.readingOn ? dt : -dt) / 0.7, 0, 1);
     wc.controls(c);
@@ -666,7 +667,7 @@ export const walk = {
       v.cur = { ...o };
       if (v.play && outside(o)) v.play.watch(o, (text) => say(ctx, text));
     }
-    if (v.terminal) v.terminal.update(dt, v.reading);
+    if (v.terminal && v.stage) { v.terminal.update(dt, v.reading, v.stage.room); v.stage.tube = v.terminal.shine(); }
     if (wc.o.aboard > 0.5) {
       stop(ctx, wc.o.craft > 0.5 ? 'Back aboard, and the craft is as you left it' : 'Back aboard the craft');
       return;
@@ -700,7 +701,7 @@ function letBallGo(speed) {
   const wc = v.core;
   wc.ball(1.5, speed);
   const o = wc.o, where = Math.round(o.where);
-  if (outside(o)) { v.play.launch(o, { speed, air: (h) => airAt({ m: wc.m }, h).rho, wind: [o.windS, o.windC] }); v.ballMark = null; return; }
+  if (outside(o)) { v.play.launch(o, { speed, air: (h) => airAt(wc, h).rho, wind: [o.windS, o.windC] }); v.ballMark = null; return; }
   if (where === WHERE.lift) return;
   // straight below where it was let go, on the floor it fell toward
   const p = [o.ballX, o.ballY, o.ballZ], th = Math.atan2(p[0], p[2]), R = where === WHERE.hub ? WALK.lobby : RF;

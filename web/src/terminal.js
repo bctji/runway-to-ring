@@ -224,7 +224,7 @@ const PAPER = /* glsl */ `
 `;
 
 // The words on the tape, as a texture: a felt pen's strokes, wider where the hand slows.
-function tapeInk(w = 1024, h = 72) {
+function tapeInk(w = 768, h = 80) {
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
@@ -265,11 +265,45 @@ function keys() {
   return { list: out, r: 13 + 4, space: 13 + 13 + 13 + 12 + 2 };   // R is the fifth key of the second row
 }
 
-// A box with its long edges cut, for a case: w by h by d about (x, y, z), each face's corners its own.
+// A box with its long edges cut, for a small part: w by h by d about (x, y, z).
 function slab(w, h, d, x = 0, y = 0, z = 0, cut = 0.012) {
   const shape = new THREE.Shape(), a = w / 2 - cut, b = h / 2 - cut;
   shape.moveTo(-a, -h / 2); shape.lineTo(a, -h / 2); shape.lineTo(w / 2, -b); shape.lineTo(w / 2, b); shape.lineTo(a, h / 2); shape.lineTo(-a, h / 2); shape.lineTo(-w / 2, b); shape.lineTo(-w / 2, -b); shape.lineTo(-a, -h / 2);
   return new THREE.ExtrudeGeometry(shape, { depth: d - 2 * cut, bevelEnabled: true, bevelThickness: cut, bevelSize: 0, bevelSegments: 1 }).translate(x, y, z - d / 2 + cut);
+}
+
+// A moulding: rounded rectangles one behind another, each { z, w, h, y, r } (r its corners'), skinned from the first to
+// the last; round its corners it is smooth, and from one to the next it has an edge. shut: the last is closed over.
+function moulding(rings, shut = true, per = 6) {
+  const round = ({ z, w, h, y = 0, r }) => {
+    const out = [];
+    for (const [cx, cy, from] of [[w / 2 - r, h / 2 - r, 0], [r - w / 2, h / 2 - r, 1], [r - w / 2, r - h / 2, 2], [w / 2 - r, r - h / 2, 3]]) {
+      for (let k = 0; k <= per; k++) { const a = ((from + k / per) * Math.PI) / 2; out.push([cx + r * Math.cos(a), y + cy + r * Math.sin(a), z, Math.cos(a), Math.sin(a)]); }
+    }
+    return out;
+  };
+  const at = [], n = [], idx = [], all = rings.map(round), m = all[0].length;
+  for (let j = 0; j + 1 < all.length; j++) {
+    const a = all[j], b = all[j + 1], base = at.length / 3;
+    for (let k = 0; k < m; k++) {
+      // the slope between the two, along the way out at this corner
+      const out = (b[k][0] - a[k][0]) * a[k][3] + (b[k][1] - a[k][1]) * a[k][4], deep = b[k][2] - a[k][2], l = Math.hypot(out, deep) || 1;
+      const nx = (-deep / l) * a[k][3], ny = (-deep / l) * a[k][4], nz = out / l;
+      for (const q of [a[k], b[k]]) { at.push(q[0], q[1], q[2]); n.push(nx, ny, nz); }
+    }
+    for (let k = 0; k < m; k++) { const p = base + 2 * k, q = base + 2 * ((k + 1) % m); idx.push(p, p + 1, q, q, p + 1, q + 1); }
+  }
+  if (shut) {
+    const last = all[all.length - 1], base = at.length / 3;
+    for (const q of last) { at.push(q[0], q[1], q[2]); n.push(0, 0, -1); }
+    for (let k = 1; k + 1 < m; k++) idx.push(base, base + k + 1, base + k);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((at.length / 3) * 2), 2));
+  g.setIndex(idx);
+  return g;
 }
 
 export class Terminal {
@@ -292,26 +326,27 @@ export class Terminal {
     const beige = shaded([0.55, 0.52, 0.43]), dark = shaded([0.05, 0.052, 0.05]), steel = shaded([0.2, 0.205, 0.21]);
     const add = (g, m) => { const mesh = new THREE.Mesh(g, m); this.group.add(mesh); return mesh; };
     const W = SCREEN.wide, H = SCREEN.tall;
-    // the case: a frame round the glass, the deep box behind it, a foot; vents along its top
-    const rim = 0.036, chin = 0.062;
-    add(slab(W + 2 * rim, rim, 0.075, 0, H / 2 + rim / 2, 0.004), beige);
-    add(slab(W + 2 * rim, chin, 0.075, 0, -H / 2 - chin / 2, 0.004), beige);
-    for (const s of [-1, 1]) add(slab(rim, H + 0.004, 0.075, s * (W + rim) / 2, 0, 0.004), beige);
-    add(slab(W + 0.02, H + 0.05, 0.24, 0, -0.01, -0.15), beige);
-    add(slab(0.27, 0.2, 0.1, 0, -0.02, -0.31), beige);
-    for (let k = 0; k < 9; k++) add(new THREE.BoxGeometry(0.2, 0.004, 0.006).translate(0, H / 2 + 0.0165, -0.07 - k * 0.018), dark);
+    // the case, one moulding from the glass's edge out over the frame and back to where the tube's neck ends; vents, a foot
+    const rim = 0.034, chin = 0.064, up = (rim - chin) / 2, w1 = W + 2 * rim, h1 = H + rim + chin, front = 0.044;
+    add(moulding([
+      { z: 0.0, w: W + 0.002, h: H + 0.002, r: 0.012 }, { z: front - 0.006, w: W + 0.014, h: H + 0.014, r: 0.015 }, { z: front, w: W + 0.024, h: H + 0.024, r: 0.018 },
+      { z: front, w: w1 - 0.012, h: h1 - 0.012, y: up, r: 0.018 }, { z: front - 0.006, w: w1, h: h1, y: up, r: 0.022 }, { z: -0.04, w: w1, h: h1, y: up, r: 0.022 },
+      { z: -0.042, w: w1 - 0.014, h: h1 - 0.014, y: up, r: 0.018 }, { z: -0.17, w: w1 - 0.03, h: h1 - 0.03, y: up, r: 0.02 },
+      { z: -0.3, w: 0.27, h: 0.22, y: -0.02, r: 0.02 }, { z: -0.36, w: 0.25, h: 0.2, y: -0.02, r: 0.02 },
+    ]), beige);
+    for (let k = 0; k < 6; k++) add(new THREE.BoxGeometry(0.22, 0.003, 0.0065).translate(0, h1 / 2 + up - 0.0105 - k * 0.0011, -0.062 - k * 0.018), dark);
     add(new THREE.BoxGeometry(W + 0.004, H + 0.004, 0.01).translate(0, 0, -0.012), dark);   // behind the glass's edge
-    add(slab(0.28, 0.07, 0.2, 0, -H / 2 - chin - 0.035, -0.13, 0.008), steel);
+    add(slab(0.26, 0.085, 0.2, 0, -H / 2 - chin - 0.032, -0.11, 0.008), steel);
     // two knobs and a lamp in the chin, at its right end
-    for (const q of [0.135, 0.165]) add(new THREE.CylinderGeometry(0.0095, 0.0105, 0.014, 18).rotateX(Math.PI / 2).translate(q, -H / 2 - 0.045, 0.046), dark);
-    this.lamp = add(new THREE.CircleGeometry(0.0035, 14).translate(0.19, -H / 2 - 0.045, 0.0425), new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 0.5, 0.12) }));
+    for (const q of [0.135, 0.165]) add(new THREE.CylinderGeometry(0.0095, 0.0105, 0.014, 18).rotateX(Math.PI / 2).translate(q, -H / 2 - 0.044, 0.05), dark);
+    this.lamp = add(new THREE.CircleGeometry(0.0035, 14).translate(0.19, -H / 2 - 0.044, front + 0.0006), new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 0.5, 0.12) }));
     // the glass, bowed out
     const glass = new THREE.PlaneGeometry(W, H, 24, 18), at = glass.attributes.position;
     for (let i = 0; i < at.count; i++) { const u = at.getX(i) / (W / 2), v = at.getY(i) / (H / 2); at.setZ(i, 0.014 * (1 - u * u) * (1 - v * v) + 0.003); }
     glass.computeVertexNormals();
     this.glass = add(glass, new THREE.ShaderMaterial({ uniforms: { ...shared, uDots: { value: this.dots } }, vertexShader: VERTEX, fragmentShader: GLASS }));
     // the tape, across the chin under the glass, stuck on by hand
-    this.tape = add(new THREE.PlaneGeometry(0.295, 0.0208).rotateZ(0.012).translate(-0.05, -H / 2 - 0.0195, 0.0425), new THREE.ShaderMaterial({ uniforms: { ...shared, uInk: { value: tapeInk() } }, vertexShader: VERTEX, fragmentShader: PAPER }));
+    this.tape = add(new THREE.PlaneGeometry(0.2, 0.0208).rotateZ(0.014).translate(-0.082, -H / 2 - 0.034, front + 0.0006), new THREE.ShaderMaterial({ uniforms: { ...shared, uInk: { value: tapeInk() } }, vertexShader: VERTEX, fragmentShader: PAPER }));
     // the keyboard, flat on the bench in front, turned out of the case's tilt
     const board = new THREE.Group();
     board.position.set(0.0, -H / 2 - chin - 0.062, 0.115);
@@ -357,6 +392,9 @@ export class Terminal {
       this.cap.instanceMatrix.needsUpdate = true;
     }
   }
+
+  // The light it gives the bench about it: [r, g, b].
+  shine() { const u = this.shared, k = u.uOn.value * (0.35 + 1.4 * u.uMean.value); return u.uGlow.value.toArray().map((x) => x * k); }
 
   // The status line, leant in.
   status(touch) {
