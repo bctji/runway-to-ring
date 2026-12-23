@@ -16,9 +16,7 @@
 // the Ring's centre falling a little differently, are fed forward as they are, a few thousandths of a metre a
 // second squared at 5 km. The crew's plans are the same motion in Cartesian form (deck_plan.h).
 
-#include "internal.h"
-
-#include "deck_plan.h"
+#include "deck_internal.h"
 
 #include <cmath>
 #include <cstring>
@@ -29,32 +27,20 @@ namespace {
 
 double out[OC_DECK_COUNT];
 
-// ---- the deck's shape (orbit_core.h) ----------------------------------------------------------------
+}   // namespace
 
-const double R = OC_RING_FLOOR_M;
-const double W2 = OC_RING_WIDTH_M / 2;
-const double A0 = OC_DECK_ANGLE_DEG * D2R;               // the sector's centre, in the spokes' convention
-const double BETA = OC_DECK_ARC_M / 2 / OC_RING_FLOOR_M;  // its half angle: 0.15 rad, 8.6 degrees
-const double W = RING_SPIN;
+namespace deck {   // what the deck's crews share (deck_internal.h), and this file's own
 
 double padAngle(int k) { return A0 + (k - (OC_DECK_PADS - 1) / 2.0) * OC_DECK_PAD_SPACING_M / R; }
 
-// ---- chosen -----------------------------------------------------------------------------------------
+// ---- chosen (and in deck_internal.h) ----------------------------------------------------------------
 
-const double H_HOVER = OC_DECK_HOVER_M;
-const double H_CONTACT = 3.0;    // m: the centre of mass over the floor with the legs just touching (orbit_core.cpp's GEAR)
-// the hover: the height in a place loop at 0.3 /s inside a velocity loop at 1.0 /s, which the throttle alone
-// serves; along and across slower, at 0.15 /s and 0.6 /s, critically damped, since a push sideways waits on a
-// bank that takes the craft about a second, and at most 3 m/s2 (17 degrees of bank)
-const double K_HP = 0.3, K_HV = 1.0, V_HOVER_MAX = 6;
-const double K_HP_H = 0.15, K_HV_H = 0.6, A_HOVER_H = 3.0;
 const double V_TOUCH = 0.25, K_DESCENT = 0.15, V_DESCENT_MAX = 2.0;   // the pilot's ease near the deck: 2 m/s easing to 0.25 at the touch
 // the pilot's deck hold
 const double V_TRC = 10.0, V_NUDGE = 1.0;    // m/s at the stick's stop, and at a small thruster's key
 const double A_STICK = 1.5, A_HOLD = 2.0;    // m/s2: the speed a stick held at its stop winds up, and how fast it runs down let go
 const double V_CLIMB = 8.0;                  // m/s: the throttle's climb and sink at its stops; centred, the height held
 const double YAW_RATE = 12 * D2R;            // rad/s at full pedal
-const double F_DRIVE = 0.6;                  // m/s2: under this the small thrusters do it, and the attitude stays level
 // the tyres at rest: a spring and a damper to their spot, as stiff as the legs' own (GEAR_K, GEAR_C), as far as
 // the runway's side grip, eight tenths of the load
 const double K_TYRE = 2.0e6, C_TYRE = 3.0e5, MU_TYRE = 0.8;
@@ -69,17 +55,10 @@ const double ARRIVE_SHARE = 0.4, T_ARRIVE = 30;   // a climb out's last 30 s ask
 const double PLAN_PRICE = 0.5;       // m/s of delta-v a second of flight is worth, choosing a plan's length (0.87 kg/s at 34 t)
 const double TF_LO = 40, TF_HI = 220;   // s: the lengths a landing's plan is chosen among, by golden section
 const double TF_LO_UP = 30, TF_HI_UP = 200;   // and a climb out's
-const double T_ORIENT = 6;           // s a plan from rest leaves the craft to turn for its first burn
-const double GATE_H = OC_DECK_GATE_M, GATE_SINK = 1.5;   // a landing plan's end: the centre of mass over the pad, sinking
 const double H_LIFT = 30;            // m: the take-off's straight lift, before its plan
 const double REPLAN_COAST = 8, REPLAN_NEAR = 3, REPLAN_LAST = 4;   // s between plans coasting, and with a burn 12 s ahead; none in the last 4 s
-const double OFF_PLAN_R = 10, OFF_PLAN_V = 2.0;   // m and m/s off the plan in a burn that make it again, at most once a second
-const double TAU_LEAD = 0.4;         // s: the throttle's lag (orbit_core.cpp), by which the plan's force is fed forward
 const double GATE_BOX = 4.0, GATE_DRIFT = 1.5;   // m off the gate and m/s across the deck within which the descent follows the plan
-const double DESCENT_BOX = 1.0;      // m from the pad's centre within which the descent goes on from the gate
 const double V_SETTLE = 0.5;         // m/s across the deck, at most, while the descent holds its height to settle over the pad
-const double SIGMA_BURN = 1.0;       // m/s2: a plan's interval at more than this is a burn
-const double K_TRACK_P = 0.5, K_TRACK_D = 1.3;    // the tracking: a second-order loop at 0.71 rad/s, nine tenths of critical
 const double CONE_CLEAR = 40;        // m the cone's edge passes over a bulkhead's top and a rim wall's
 const double HALF_SPAN = 9;          // m: the craft's wingtip from its centre line
 const double T_SIDE = 15;            // s: a landing leaves its side of the Ring's plane in its last T_SIDE, a climb out after its first
@@ -117,8 +96,6 @@ const int NHARD = sizeof HARD / sizeof HARD[0];
 
 // ---- the Ring's frame, and the craft over the deck -------------------------------------------------
 
-struct Frame { V3 c, vc, x, y, z; };
-
 Frame frameAt(double t) {
     Frame f;
     f.c = ringPos(t);
@@ -128,20 +105,6 @@ Frame frameAt(double t) {
     f.z = cross(f.x, f.y);
     return f;
 }
-
-V3 toRing(const Frame& f, V3 v) { return {dot(v, f.x), dot(v, f.y), dot(v, f.z)}; }
-V3 fromRing(const Frame& f, V3 v) { return f.x * v.x + f.y * v.y + f.z * v.z; }
-V3 pull(V3 r) { const double m = norm(r); return r * (-MU / (m * m * m)); }
-
-struct Over {
-    V3 p, u;            // place and velocity in the turning frame, the Ring's axes
-    double rho, th;     // from the axis; the angle about it, the spokes' convention
-    V3 out, spin;       // outward and spinward at the craft, the Ring's axes
-    double h, c;        // over the floor, across
-    double us;          // the velocity against the deck along: spinward
-    double sd, hd, cd;  // the rates of the floor's arc, the height and across
-    double psid;        // the craft's turn about the axis among the stars
-};
 
 Over overOf(V3 r, V3 v, const Frame& f) {
     Over o;
@@ -174,8 +137,6 @@ Over navOf(const State& s, const Frame& f) {
     if (k.dPos == 0 && k.dVel == 0) return overOf(s.r, s.v, f);
     return overOf(s.r + fromRing(f, V3{k.noise[0], k.noise[1], k.noise[2]}), s.v + fromRing(f, V3{k.noise[3], k.noise[4], k.noise[5]}), f);
 }
-
-double arcTo(const Over& o, double angle) { return R * wrap(o.th - angle); }   // the floor's arc from angle to the craft, + spinward
 
 // The thrust's specific force (ECI) that gives the deck's coordinates the accelerations sdd, hdd and cdd.
 V3 forceFor(const Over& o, const Frame& f, double sdd, double hdd, double cdd, V3 tide) {
@@ -275,8 +236,6 @@ int nearestPad(const Over& o) {
 // cone over it. The cone's edge passes CONE_CLEAR over the top of each bulkhead (the roof's edge at the sector's
 // ends: tanS spinward, tanA antispinward) and over the rim walls' tops beside the deck, the craft's half-span in
 // from them (tanC).
-struct Pad { V3 at, up, spin; double tanS, tanA, tanC; };
-
 Pad padOf(int k) {
     Pad p;
     const double a = padAngle(k);
@@ -297,8 +256,6 @@ Pad padOf(int k) {
 
 // ---- the crew's plans ----------------------------------------------------------------------------------
 
-V3 v3(const double* a) { return {a[0], a[1], a[2]}; }
-
 // The specific force that keeps a craft at r moving at v in the Ring's turning frame (deck_plan.h): against the
 // centrifugal pull and the Coriolis, w^2 (x, 0, z) and -2 W x v; the tide, a few thousandths of that, left out.
 V3 steadyForce(V3 r, V3 v) { return {-W * W * r.x + 2 * W * v.z, 0, -W * W * r.z - 2 * W * v.x}; }
@@ -313,8 +270,6 @@ V3 forceNow(const State& s, const Frame& f) { return driveNominal(s, f) * (1 + s
 
 // Where a plan starts: when; the craft's place and velocity in the Ring's frame, as the navigation has them; its
 // mass, as the guidance takes it; and the force the drive and the small thrusters give.
-struct Start { double t; V3 r, v; double m; V3 u; };
-
 Start startNow(const State& s, double t) {
     const Frame f = frameAt(t);
     const Over o = navOf(s, f);
@@ -570,7 +525,9 @@ double descentRate(double h) { return clampd(K_DESCENT * (h - H_CONTACT) + V_TOU
 double crewDescent(double h) { return std::fmin(V_DESCENT_MAX, std::sqrt(V_TD * V_TD + 2 * A_DESCENT * std::fmax(h - H_AIM, 0.0))); }
 double descentDrift(double h) { return clampd(0.1 + 0.05 * (h - H_CONTACT), 0.1, V_HOVER_MAX); }
 
-}   // namespace
+}   // namespace deck
+
+using namespace deck;
 
 // ---- the band round the open sector (dock.cpp's touch asks) ------------------------------------------
 
@@ -726,8 +683,10 @@ void learnDrive(State& s, const Frame& f) {
     k.estValid = 1;
 }
 
+}   // namespace
+
 // The crew begins again, a landing or a take-off: nothing planned, nothing flown.
-void freshPlan(DeckState& k, int kind) {
+void deck::freshPlan(DeckState& k, int kind) {
     k.plan = Flown{};
     k.planKind = kind;
     k.planEnd = k.planNext = 0;
@@ -738,6 +697,8 @@ void freshPlan(DeckState& k, int kind) {
     k.search = 0;
     k.tryNext = 0;
 }
+
+namespace {
 
 // No plan to be had from here: the crew says so and gives the craft back, at the hold point to the approach's crew,
 // hovering over the pad to the pilot's deck hold.
