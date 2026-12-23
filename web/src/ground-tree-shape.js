@@ -16,8 +16,9 @@ export const SHEETS = [...SPECIES, 'reed', 'ivy', 'grass', 'flower'];   // the p
 
 const unit = (v) => { const l = Math.hypot(...v) || 1; return v.map((x) => x / l); };
 
-// One tree a metre tall, its foot at the origin, into a Kit. fine: 0 for near the eye, 1 for the middle distance.
-export function growTree(name, seed, fine = 0) {
+// One tree a metre tall, its foot at the origin, into a Kit. fine: 0 for near the eye, 1 for the middle distance; cards:
+// how many pieces its leaves are in, each a picture of some hundreds of them.
+export function growTree(name, seed, fine = 0, cards = fine ? 210 : 1350) {
   const k = KINDS[name], r = rng(seed), kit = new Kit(4096), row = SPECIES.indexOf(name), wood = k.pale ? [0.62, 0.6, 0.56] : [0.25, 0.245, 0.23];
   const balls = Array.from({ length: k.balls }, () => { const [x, y, z] = k.at(r); return { x, y, z, r: k.r[0] + (k.r[1] - k.r[0]) * r() }; });
   let low = 1, high = 0;
@@ -32,7 +33,7 @@ export function growTree(name, seed, fine = 0) {
     // then a way out to each clump, the nearest first, from whatever limb it is easiest to reach from: below it, and near
     const order = balls.map((b, i) => i).sort((a, b) => Math.hypot(balls[a].x, balls[a].z, balls[a].y - leader) - Math.hypot(balls[b].x, balls[b].z, balls[b].y - leader));
     for (const i of order) {
-      if (fine && i % 2) continue;
+      if (fine ? i % Math.ceil(balls.length / 34) : i % Math.ceil(balls.length / 130)) continue;   // a limb to every so many of them
       const b = balls[i];
       let best = 0, cost = Infinity;
       for (let j = 2; j < P.length; j++) {
@@ -68,15 +69,16 @@ export function growTree(name, seed, fine = 0) {
 
   // the leaves: cards about each clump, turned every way but mostly out, each corner lit as the crown's round face is
   const mid = (low + high) / 2, hang = name === 'willow';
-  const each = fine ? (name === 'blossom' ? 7 : k.balls > 75 ? 2 : 3) : name === 'pine' ? 15 : name === 'shrub' ? 16 : 21;
+  // as many to a clump as its share of the crown, and of a size that the crown is as closely covered however many there are
+  const area = balls.reduce((a, b) => a + b.r * b.r, 0), most = cards * (name === 'blossom' ? (fine ? 1.9 : 1.1) : name === 'pine' ? 1.1 : name === 'shrub' ? 0.5 : 1), half = Math.sqrt(((fine ? (name === 'blossom' ? 5.2 : 7.2) : 5.4) * area) / most);
   for (const b of balls) {
-    const count = Math.max(1, Math.round(each * (0.7 + 0.6 * r()))), tone = r();
+    const count = Math.max(1, Math.round(((most * b.r * b.r) / area) * (0.7 + 0.6 * r()))), tone = r();
     for (let c = 0; c < count; c++) {
       let d;
       do d = [r() * 2 - 1, r() * 2 - 1, r() * 2 - 1]; while (Math.hypot(...d) > 1 || Math.hypot(...d) < 0.05);
       d = unit(d);
       const out = fine ? 0.35 + 0.4 * r() : 0.42 + 0.68 * r(), x = b.x + d[0] * b.r * out, y = b.y + d[1] * b.r * out, z = b.z + d[2] * b.r * out;
-      const size = b.r * (fine ? (name === 'blossom' ? 0.75 + 0.35 * r() : 1.3 + 0.5 * r()) : 0.4 + 0.24 * r()) * (hang ? 1.25 : 1);
+      const size = half * (0.8 + 0.4 * r()) * (hang ? 1.25 : 1);
       // the card's own two ways: across a random line in the plane square to a way mostly outward
       const face = unit([d[0] + (r() - 0.5) * 1.3, d[1] * 0.7 + 0.25 + (r() - 0.5) * 1.1, d[2] + (r() - 0.5) * 1.3]);
       let u = hang ? unit([-face[2], 0, face[0]]) : unit([face[1] * (r() - 0.5) - face[2] * (r() - 0.5), face[2] * (r() - 0.5) - face[0] * (r() - 0.5), face[0] * (r() - 0.5) - face[1] * (r() - 0.5)]);
