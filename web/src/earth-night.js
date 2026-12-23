@@ -317,6 +317,11 @@ export class Night {
     const near = Math.hypot(...start) < 2.6e5 && alt < 1.6e5;
     this.near.visible = near;
     for (const c of this.near.children) if (c.name === 'home') c.visible = dark > 0.01;
-    for (const c of this.far.children) if (c.name === 'aurora') c.visible = alt > 2000;
+    // nothing is sent to be drawn that cannot show: the lamps and the storms with no night in sight, the curtains with neither
+    // pole's oval over the horizon
+    const dip = Math.acos(Math.min(1, RE / (RE + Math.max(0, alt)))), e = this.uniforms, up = e.uEarthC.value.clone().normalize().negate();
+    const night = Math.asin(Math.min(1, Math.max(-1, up.dot(e.uDay.value)))) < dip + 0.03;
+    const here = up.applyMatrix3(e.uToEcef.value), off = Math.min(...POLES.map(([la, lo]) => here.angleTo(dir(la, lo))));
+    for (const c of this.far.children) c.visible = c.name === 'aurora' ? alt > 2000 && off < dip + 0.75 : night;
   }
 }

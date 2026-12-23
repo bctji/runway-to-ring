@@ -18,7 +18,7 @@
 import * as THREE from 'three';
 import { STARS } from '../data/stars.js';
 import { dayOfYear } from './earth-map.js';
-import { RE, add, dot, inSight, scale, sub, three, unit } from './frames.js';
+import { RE, add, dot, inSight, length, scale, sub, three, unit } from './frames.js';
 import { ALBEDO_SCALE, paintMoon } from './moon-face.js';
 import { HALF, galactic, paintMilkyWay } from './sky-milky.js';
 import {
@@ -193,6 +193,8 @@ export const sky = {
     if (ctx.earth && ctx.earth.night) ctx.near.add(ctx.earth.night.near);   // the lamps and towers round the start
     const grass = ctx.airport && ctx.airport.group.children.find((m) => m.isMesh);
     if (grass) grass.visible = false;
+    this.grass = grass;
+    this.fieldFar = null;
 
     // the Moon
     const phone = Math.min(window.innerWidth, window.innerHeight) < 600;
@@ -344,6 +346,18 @@ export const sky = {
     if (ctx.earth) { ctx.earth.time = ctx.s.t; ctx.earth.ratio = ctx.renderer.getPixelRatio(); ctx.earth.moon = { dir: three(seen.dir), lit: k.moonLit }; }
     const up0 = dot(sunSite, [0, 0, 1]), lamps = ctx.airport && ctx.airport.material.uniforms.uLightGain;
     if (lamps) lamps.value = 0.16 + 0.84 * clamp01((0.1 - up0) / 0.16);
+
+    // the field's flat drawing gives way to the globe's own painting of it once the eye is well off, where cloud may come
+    // between them, which nothing drawn after the globe can go behind; its lights stay
+    const far = length(cam) > 15000;
+    if (ctx.airport && far !== this.fieldFar) { this.fieldFar = far; for (const m of ctx.airport.group.children) if (m.isMesh && m !== this.grass) m.visible = !far; }
+    // the haze over the near things, and the white-out inside a heap of cloud, in the globe's own air
+    if (ctx.near.fog && ctx.earth && ctx.earth.farAir && ctx.axes) {
+      const s = ctx.s, inside = ctx.alt < 3000 ? ctx.earth.insideCloud(s.lat, s.lon, s.alt) : 0, fwd = camera.getWorldDirection(this.fwd || (this.fwd = new THREE.Vector3())).toArray();
+      const c = ctx.earth.farAir(fwd, inside);
+      ctx.near.fog.color.setRGB(c[0], c[1], c[2]);
+      ctx.near.fog.density = 5.6e-5 * Math.exp(-ctx.alt / 6500) + 0.017 * inside * inside;
+    }
 
     // the stars: their J2000.0 axes from the core, faded by day as earth.js's were
     const X = three([k.j2000Xe, k.j2000Xn, k.j2000Xu]), Y = three([k.j2000Ye, k.j2000Yn, k.j2000Yu]), Z = three([k.j2000Ze, k.j2000Zn, k.j2000Zu]);
