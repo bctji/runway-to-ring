@@ -5,13 +5,14 @@
 // autoland-score.js's; the path is drawn by autoland-path.js and the instrument by autoland-panel.js. MIT.
 
 import * as THREE from 'three';
-import { AUTO } from './core.js';
-import { AL_PH, AUTOLAND_OUT, autolandCommand, autolandLines, autolandStatus, byHand, engagedText, onApproach, refusedText, wavedText } from './autoland-hud.js';
-import { approachEye, cockpitLook, overPad, ringFrame, smooth, standEye, velocityOver, waysAt } from './autoland-math.js';
+import { AUTO, RING } from './core.js';
+import { AL_PH, AUTOLAND_OUT, autolandCommand, autolandLines, autolandStatus, byHand, engagedText, onApproach, padText, phaseOf, refusedText, wavedText } from './autoland-hud.js';
+import { FIX_OUT, approachEye, cockpitLook, overPad, ringFrame, smooth, standEye, velocityOver, waysAt } from './autoland-math.js';
 import { PANEL_CSS, Panel } from './autoland-panel.js';
 import { SkyPath } from './autoland-path.js';
 import { Flown, lensFor, offCentre, placePanel } from './autoland-score.js';
 import { DECK, DECK_V, padName } from './deck-hud.js';
+import { deck } from './deck-view.js';
 import { moveEye } from './eye.js';
 import { add, dot, length, scale, sub, unit } from './frames.js';
 import { WORLD, airTable, ringAir, sigmaIn } from './ring-air.js';
@@ -86,9 +87,27 @@ export const autoland = {
   command(c, ctx) {
     if (this.score && c !== 'view' && c !== 'help' && c !== 'sound' && c !== 'quality') this.score = null;   // looked at, and done with
     if (c === 'reset') this.flown.fresh();
+    const core = ctx.core, now = core.read();
+    if (c === 'crew') {   // the controls handed over on the approach, and handed back: from the path to the path
+      if (Math.round(now.auto) === AUTO.autoland && Math.round(this.o.phase) >= AL_PH.capture) { this.take(ctx); return true; }
+      if (!byHand(now, this.o)) return false;
+      return this.engage(ctx, 'The autoland has it, from here');
+    }
     if (c !== 'autoland') return false;
-    const core = ctx.core, s = core.read(), act = autolandCommand(s, this.o, core.ringAir, core.dock, core.deck, this.touch);
+    const s = now, act = autolandCommand(s, this.o, core.ringAir, core.dock, core.deck, this.touch);
     if (act.action === 'none') { ctx.say(act.say); return true; }
+    if (act.action === 'pad') {
+      if (typeof core.m._oc_autoland_pad !== 'function') { ctx.say('This core lands on the nearest pad'); return true; }
+      const next = (Math.max(0, Math.round(this.o.pad)) + 1) % RING.deck.pads, got = core.m._oc_autoland_pad(next);
+      core.read();
+      ctx.say(padText(next, got));
+      return true;
+    }
+    if (act.action === 'waveoff') {
+      if (typeof core.m._oc_autoland_waveoff !== 'function' || core.m._oc_autoland_waveoff() !== 1) ctx.say('No wave-off from here: it is over the pad already');
+      core.read();
+      return true;
+    }
     const opened = act.action === 'open' && ringAir.set(ctx, WORLD.open);
     core.auto(AUTO.autoland);
     if (Math.round(core.s.auto) !== AUTO.autoland) {   // refused: the Ring as it was, and why
@@ -103,6 +122,22 @@ export const autoland = {
     return true;
   },
 
+  // Handed back to the autoland by a person on the approach.
+  engage(ctx, say) {
+    const core = ctx.core;
+    core.auto(AUTO.autoland);
+    ctx.say(Math.round(core.s.auto) === AUTO.autoland ? say : refusedText(this.o.refused, { s: core.s, al: this.o, touch: this.touch }) || 'The core did not take the autoland, and gave no reason');
+    return true;
+  },
+
+  // Taken by a person: the deck's hold, its speed the craft's own, and the throttle where it asks for the sink the craft has
+  // now, so that nothing changes at the hand-over (deck.cpp, deckPilot: 8 m/s at the lever's stops, the middle's 12 % none).
+  take(ctx) {
+    const d = ctx.core.deck, up = Math.max(-8, Math.min(8, d.vertical)), lever = Math.abs(up) < 0.2 ? 0 : Math.sign(up) * (0.12 + (0.88 * Math.abs(up)) / 8);
+    deck.toHold(ctx, this.touch ? 'Your controls: through the gates. The stick up is faster, let go it slows; THR sets the sink' : 'Your controls: through the gates. W is faster, let go it slows; = and − set the sink');
+    ctx.input.hands.throttle = 0.5 + lever / 2;
+  },
+
   // Whether the approach is what is looked at: being flown, or just landed by.
   watching(ctx) {
     const d = ctx.core.deck;
@@ -110,7 +145,7 @@ export const autoland = {
   },
 
   update(ctx) {
-    const s = ctx.s, al = this.o, d = ctx.core.deck, dt = ctx.dt, phase = Math.round(al.phase), hand = byHand(s, al), flying = onApproach(s, al), watching = this.watching(ctx);
+    const s = ctx.s, al = this.o, d = ctx.core.deck, dt = ctx.dt, phase = phaseOf(s, al), hand = byHand(s, al), flying = onApproach(s, al), watching = this.watching(ctx);
     if (phase !== this.seen.phase) {
       if (phase === AL_PH.waveoff) ctx.say(`Waved off: ${wavedText(al.waved) || 'off the approach'}. It stops over the air, and takes the pad from there`);
       this.seen.phase = phase;
@@ -148,7 +183,8 @@ export const autoland = {
     const s = ctx.s, al = this.o, d = ctx.core.deck, phase = Math.round(al.phase);
     if (flying && !this.seen.flying && al.toGo > 200) { this.flown.fresh(); this.path.fresh(); }
     this.seen.flying = flying;
-    if (flying && (hand || phase === AL_PH.final || phase === AL_PH.convert)) {
+    const coming = phase === AL_PH.capture && al.toGo > 0 && al.toGo < FIX_OUT + 400;   // to the fix, whose gate is the first
+    if (flying && (hand || coming || phase === AL_PH.final || phase === AL_PH.convert)) {
       this.score = null;
       for (const g of this.flown.see(al, hand)) this.path.light(g.i, g.ok ? 1 : 2);
     }

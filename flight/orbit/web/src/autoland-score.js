@@ -1,7 +1,7 @@
 // autoland-score.js — what the autoland's instrument reads and where it stands on the screen, and how well an approach was
 // flown, without a browser. autoland-panel.js draws them. MIT.
 
-import { AL_PH, AUTOLAND, DOT, fmtTime, phaseLabel } from './autoland-hud.js';
+import { AL_PH, AUTOLAND, DOT, fmtTime, phaseLabel, phaseOf } from './autoland-hud.js';
 import { DECIDE_OUT, FIX_OUT, gateList, leftToGo } from './autoland-math.js';
 import { DECK, DECK_V, padName } from './deck-hud.js';
 import { fixed, fmtDistance } from './hud.js';
@@ -12,7 +12,7 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v)), round = Math.round;
 // ---- the instrument's readings -----------------------------------------------------------------------------------
 export const SPEED_FULL = 90;    // m/s: the speed's bar, end to end
 export function readings(s, al, ra) {
-  const phase = round(al.phase), onPath = phase === AL_PH.final || phase === AL_PH.convert, slow = al.speed - al.speedRef;
+  const phase = phaseOf(s, al), onPath = phase === AL_PH.final || phase === AL_PH.convert, slow = al.speed - al.speedRef;
   const over = al.height - AIR_TOP_M, sigma = ra ? ra.sigma : 0;
   const spare = s.prop - AUTOLAND.reserve - al.propNeed, coming = phase === AL_PH.depart || phase === AL_PH.capture;
   return {
@@ -37,8 +37,8 @@ export function readings(s, al, ra) {
 }
 
 // How far through its present phase the approach is, 0 to 1, for the row of phases.
-export function through(al) {
-  switch (round(al.phase)) {
+export function through(phase, al) {
+  switch (phase) {
     case AL_PH.capture: return clamp(1 - Math.max(0, al.height - AUTOLAND.fix) / 4400, 0, 1);
     case AL_PH.final: return clamp((FIX_OUT - al.toGo) / (FIX_OUT - DECIDE_OUT), 0, 1);
     case AL_PH.convert: return clamp(1 - al.toGo / DECIDE_OUT, 0, 1);

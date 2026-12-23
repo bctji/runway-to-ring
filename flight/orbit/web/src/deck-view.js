@@ -10,6 +10,7 @@
 // the bulkheads, the deck's surface) is the Ring's drawing's. MIT.
 
 import * as THREE from 'three';
+import { byHand } from './autoland-hud.js';
 import { AUTO, RING, SAS } from './core.js';
 import { add, cross, dot, scale, sub, three, unit } from './frames.js';
 import {
@@ -358,7 +359,7 @@ export const deck = {
     if (c === 'crew') {
       // over the deck, the pilot's hands go to the deck hold and the crew's to the deck landing
       if (auto === AUTO.deck || auto === AUTO.takeoff) { this.toHold(ctx, 'Your controls: the deck hold, the throttle\'s middle holds the height'); return true; }
-      const near = s.ringRange < WITHIN_M && (sas === SAS.deck || d.onDeck > 0.5) && s.crashed === 0;
+      const near = s.ringRange < WITHIN_M && (sas === SAS.deck || d.onDeck > 0.5) && s.crashed === 0 && !(ctx.core.autoland && byHand(s, ctx.core.autoland));   // on the approach, the autoland's (autoland-view.js)
       if (auto === AUTO.off && near) {
         const act = deckCommand(s, d, dock);
         if (act.action !== 'engage') { ctx.say(act.say); return true; }
@@ -498,8 +499,11 @@ export const deck = {
     this.drawn = true;
   },
 
-  hud(ctx) { return deckLines(ctx.s, this.d, window.innerWidth < 560, this.lastCrew); },
+  // A person flying the autoland's path has the deck's hold, and the approach's words (autoland-view.js), not the deck's.
+  approach(ctx) { return Boolean(ctx.core.autoland) && byHand(ctx.s, ctx.core.autoland); },
 
-  status(ctx) { return deckStatus(ctx.s, this.d, this.touch); },
+  hud(ctx) { return this.approach(ctx) ? [] : deckLines(ctx.s, this.d, window.innerWidth < 560, this.lastCrew); },
+
+  status(ctx) { return this.approach(ctx) ? null : deckStatus(ctx.s, this.d, this.touch); },
 };
 
