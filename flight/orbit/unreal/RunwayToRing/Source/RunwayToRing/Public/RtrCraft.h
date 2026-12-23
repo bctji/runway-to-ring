@@ -58,6 +58,10 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Runway to Ring")
 	TObjectPtr<UProceduralMeshComponent> Gear;
 
+	// The gear's doors shut, for when it is up. The plain craft has none.
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Runway to Ring")
+	TObjectPtr<UProceduralMeshComponent> Doors;
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Runway to Ring")
 	TObjectPtr<UProceduralMeshComponent> LeftPlume;
 

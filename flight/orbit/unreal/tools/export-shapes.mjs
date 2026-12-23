@@ -4,15 +4,15 @@
 //     (cd flight/web && npm ci)                                        once: it is the page's three.js that builds them
 //     node flight/orbit/unreal/tools/export-shapes.mjs [--out <folder>] [--tier low|medium|high|ultra] [--painted]
 //
-// Writes craft.glb, gear.glb, ring.glb, mast.glb and arrays.glb. Without --out they go to the plugin's Shapes folder, which
+// Writes craft.glb, gear.glb (down), doors.glb (shut), ring.glb, mast.glb and arrays.glb. Without --out they go to the plugin's Shapes folder, which
 // git ignores: they are made, not written, and the plugin draws them where it finds them (Private/RtrShapes.cpp, Load).
 // With --painted the page's painted textures go in as well, for Unreal's importer; the plugin's own reader wants none, and
 // without it each material has the average of its paint. Then axes.glb is written too: arrows of 1, 2 and 3 m along the
 // file's x, y and z, to see what an importer makes of them before trusting it with anything else.
 //
-// The shapes are the page's classes (web/src/craft.js, ring.js) built in Node, each part where it stands, in metres, x
+// The shapes are the page's own (web/src/craft-parts.js, ring.js) built in Node, each part where it stands, in metres, x
 // forward, y up, z right for the craft, and y the axis for the Ring. Left out are what only a shader draws: the plume, the
-// lamps' glow, the glass's frames. glTF 2.0 is written here by hand (the Khronos Group's specification); node's built-ins
+// lamps' glow, the glass's frames, the lettering and the tiles' lines on the craft. glTF 2.0 is written here by hand (the Khronos Group's specification); node's built-ins
 // and three.js, nothing else. MIT.
 
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -43,8 +43,8 @@ export async function page() {
     globalThis.document = { createElement: () => ({ width: 1, height: 1, canvas: true, getContext: () => pen }) };
   }
   const at = (f) => import(pathToFileURL(join(web, f)).href);
-  const [THREE, craft, ring, quality] = [await import('three'), await at('craft.js'), await at('ring.js'), await at('quality.js')];
-  return { THREE, Craft: craft.Craft, Ring: ring.Ring, SETTINGS: quality.SETTINGS };
+  const [THREE, parts, shape, mesh, ring, quality] = [await import('three'), await at('craft-parts.js'), await at('craft-shape.js'), await at('craft-mesh.js'), await at('ring.js'), await at('quality.js')];
+  return { THREE, buildCraft: parts.buildCraft, ZONE: parts.ZONE, BONES: shape.BONES, pose: shape.pose, moved: mesh.moved, turned: mesh.turned, Ring: ring.Ring, SETTINGS: quality.SETTINGS };
 }
 
 const CANVASED = { colour: [0.05, 0.055, 0.06], roughness: 0.6, metallic: 0.55 };
@@ -87,11 +87,10 @@ function material(THREE, m, shared) {
   return o;
 }
 
-// What the page's materials are, in the order its two classes list them (craft.js and ring.js, setQuality), for the names in
-// the files. Where the lists are not as long as this expects they have changed, and the parts are numbered instead.
-function namesOf(craft, ring, q) {
+// What the Ring's materials are, in the order its class lists them (ring.js, build), for the names in the files. Where the
+// list is not as long as this expects it has changed, and the parts are numbered instead.
+function namesOf(ring, q) {
   const names = new Map(), give = (list, of) => { if (list.length === of.length) of.forEach((m, i) => names.set(m, list[i])); };
-  give(['skin', 'base', 'bells', 'windows', 'dark', 'struts', 'tyres', 'heat', 'plume', 'lamps'], craft.materials.filter((m) => m !== craft.contact?.material));
   give(['hull', 'end walls', 'inner walls', 'hub', 'town', 'metal', 'plain', 'dark', 'radiators', 'cells', 'glass', 'lamps', 'deck', 'bulkheads',
     ...(q.city >= 2 ? ['facades', 'roofs'] : []), ...(q.struts ? [] : ['lattice']), 'lifts', 'port', 'port mouth'], ring.materials);
   return names;
@@ -219,13 +218,54 @@ export function glb(name, parts, { painted = false } = {}) {
 
 // ---- which parts go in which file ----
 
-/** Every file's parts: { craft, gear, ring, mast, arrays }. */
-export function shapes({ THREE, Craft, Ring, SETTINGS }, tier = 'medium') {
-  const craft = new Craft(SETTINGS[tier]), ring = new Ring(SETTINGS[tier]), out = {}, names = namesOf(craft, ring, SETTINGS[tier].ring);
-  const plumes = new Set([...craft.plumes, craft.contact].filter(Boolean));
-  out.craft = partsOf(THREE, craft.group, { skip: (o) => plumes.has(o) || o === craft.gear || o.isPoints, names });
-  out.gear = partsOf(THREE, craft.gear, { names });
-  const wings = new Set(ring.wings);
+/**
+ * The craft: one skin on forty bones (craft-parts.js, buildCraft), each corner on one of them. It is cut in three here, each
+ * posed as craft-shape.js poses it: what is there whatever the gear does; the gear down, its doors as they stand then; and
+ * those doors shut, for when it is up. A material for each look the page gives a corner: its colour, how rough, how metal.
+ */
+function craftParts({ buildCraft, ZONE, BONES, pose, moved, turned }, detail) {
+  const built = buildCraft(detail), zones = Object.fromEntries(Object.entries(ZONE).map(([n, z]) => [z, n]));
+  const down = pose({ gear: 1 }), up = pose({ gear: 0 }), legs = /^(leg|piston|wheel)[NLR]$/, doors = /^(noseDoor|innerDoor|legDoor)[LR]$/;
+  const take = (shape, which, bones, glass) => {
+    const looks = new Map(), out = [];
+    for (let i = 0; i < shape.idx.length; i += 3) {
+      const k = shape.idx[i];
+      if (!which(BONES[shape.bone[k]])) continue;
+      const [r, g, b, zone] = shape.tone.slice(4 * k, 4 * k + 4), [rough, metal] = shape.surf.slice(3 * k, 3 * k + 2), key = [r, g, b, zone, rough, metal].join();
+      if (!looks.has(key)) {
+        const name = glass ? 'glass' : zones[zone], same = out.filter((p) => p.material.name.split(' ')[0] === name).length;
+        const p = { material: { name: same ? `${name} ${same + 1}` : name, colour: [r, g, b], alpha: glass ? 0.3 : 1, roughness: rough, metallic: metal, glow: [0, 0, 0], doubleSided: false, blend: glass }, position: [], normal: [], uv: [], colour: [], index: [], seen: new Map() };
+        looks.set(key, p);
+        out.push(p);
+      }
+      const p = looks.get(key);
+      for (let j = 0; j < 3; ++j) {
+        const c = shape.idx[i + j];
+        if (!p.seen.has(c)) {
+          const m = bones[shape.bone[c]];
+          p.seen.set(c, p.seen.size);
+          p.position.push(...moved(m, shape.at(c)));
+          p.normal.push(...turned(m, shape.normal(c)));
+          p.uv.push(shape.uv[2 * c], shape.uv[2 * c + 1]);
+        }
+        p.index.push(p.seen.get(c));
+      }
+    }
+    return out;
+  };
+  const gear = (n) => legs.test(n) || doors.test(n);
+  return {
+    craft: [...take(built.craft, (n) => !gear(n), up, false), ...take(built.glass, () => true, up, true)],
+    gear: take(built.craft, gear, down, false),
+    doors: take(built.craft, (n) => doors.test(n), up, false),
+  };
+}
+
+/** Every file's parts: { craft, gear, doors, ring, mast, arrays }. */
+export function shapes(P, tier = 'medium') {
+  const { THREE, Ring, SETTINGS } = P, ring = new Ring(SETTINGS[tier]), out = craftParts(P, SETTINGS[tier].craft.detail);
+  if (ring.stale) ring.build();   // it is made when it is first placed (ring.js)
+  const names = namesOf(ring, SETTINGS[tier].ring), wings = new Set(ring.wings);
   out.ring = partsOf(THREE, ring.spin, { skip: (o) => o.isPoints, shared: ring.shared, names });
   out.mast = partsOf(THREE, ring.mast, { skip: (o) => wings.has(o) || o.isPoints, names });
   // one pair of the arrays, about the origin and untilted: the plugin draws it three times

@@ -117,7 +117,7 @@ int main(int argc, char** argv) {
     o.still = Still::Near;
     Desk desk(&link, o);
 
-    std::vector<Shape> hull, gear, page = load(glb, "craft.glb"), wheels = load(glb, "gear.glb"), band = load(glb, "ring.glb"), mast = load(glb, "mast.glb"), arrays = load(glb, "arrays.glb");
+    std::vector<Shape> hull, gear, page = load(glb, "craft.glb"), wheels = load(glb, "gear.glb"), doors = load(glb, "doors.glb"), band = load(glb, "ring.glb"), mast = load(glb, "mast.glb"), arrays = load(glb, "arrays.glb");
     if (!page.empty() && !wheels.empty()) { hull = page; gear = wheels; }
     else for (const Shape& s : plainCraft()) (s.name == "gear" || s.name == "tyres" ? gear : hull).push_back(s);
     if (band.empty()) band = plainRing(false);
@@ -147,7 +147,7 @@ int main(int argc, char** argv) {
         for (const Pose& a : p.arrays) c.draw(arrays, {p.mast.at + rotate(p.mast.turn, a.at), p.mast.turn * a.turn});
         if (p.craftShown) {
             c.draw(hull, p.craft);
-            if (p.gearDown) c.draw(gear, p.craft);
+            c.draw(p.gearDown ? gear : doors, p.craft);
             if (p.plume.throttle > 0.01) for (int side : {-1, 1}) { const PlumePlace a = plumePlace(p.plume, side); c.draw({cone}, {p.craft.at + rotate(p.craft.turn, a.at.at), p.craft.turn * a.at.turn}, a.stretch, true); }
             if (p.sketch) c.lines(craftL, p.craft);
         }

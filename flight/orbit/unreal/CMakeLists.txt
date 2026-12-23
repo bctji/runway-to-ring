@@ -93,6 +93,7 @@ endforeach()
 
 # The checks that want something more than a C++ compiler: node (here already), PowerShell, the .NET SDK. One that is not
 # on a machine is said, not passed over in silence.
+add_test(NAME unreal.readouts COMMAND ${RTR_NODE} --test ${CMAKE_CURRENT_SOURCE_DIR}/test/readouts.test.mjs)
 add_test(NAME unreal.headers COMMAND ${RTR_NODE} --test ${CMAKE_CURRENT_SOURCE_DIR}/test/uht.test.mjs)
 find_program(RTR_POWERSHELL NAMES pwsh powershell)
 if(RTR_POWERSHELL)

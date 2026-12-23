@@ -411,7 +411,8 @@ void thePagesOwnShapesAreDrawn() {
     Play p;
     p.until([&] { return p.sim->GetPicture() && p.now().out[OC_T] > 5; }, 5000);
     CHECK(errors() == 0, "%d errors", errors());
-    CHECK(p.craft->Hull->Sections.size() == 6 && p.craft->Gear->Sections.size() == 3 && p.ring->Band->Sections.size() > 12, "%zu, %zu and %zu parts: the plain shapes?", p.craft->Hull->Sections.size(), p.craft->Gear->Sections.size(), p.ring->Band->Sections.size());
+    CHECK(p.craft->Hull->Sections.size() > 20 && p.craft->Gear->Sections.size() > 2 && !p.craft->Doors->Sections.empty() && p.ring->Band->Sections.size() > 12, "%zu, %zu, %zu and %zu parts: the plain shapes?", p.craft->Hull->Sections.size(), p.craft->Gear->Sections.size(), p.craft->Doors->Sections.size(), p.ring->Band->Sections.size());
+    CHECK(p.craft->Gear->IsVisible() && !p.craft->Doors->IsVisible(), "on the runway with the gear's doors shut");
     const FTransform gear = p.craft->Gear->GetComponentTransform();
     double low = 1e9;
     size_t corners = 0;
