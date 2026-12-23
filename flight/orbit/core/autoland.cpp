@@ -60,8 +60,10 @@ const double WAVE_H = 60;            // m: the hover a wave-off comes to, 10 m o
 const double OFF_UP = 15, OFF_SIDE = 20, OFF_SPEED = 10;
 const double DP_UP = 5, DP_SIDE = 10, DP_SPEED = 5;
 // comfort: what a passenger is asked to take. A lift's jerk is about 1 to 2 m/s3, a train's braking under 1.
-const double EASE_JERK = 0.6;        // m/s3: taking up a new path is spread over long enough to keep about to this
-const double EASE_T_MIN = 3, EASE_T_MAX = 8;   // s
+// taking up a new path, along, up and across: m/s3 and m/s2 at most, and the slowing onto it; across, no more than the
+// small thrusters give, so that the wings stay level
+const double EASE_JERK[3] = {0.8, 0.8, 0.3}, EASE_PULL[3] = {1.0, 1.0, 0.3}, EASE_SLOW[3] = {0.6, 0.6, 0.2};
+const double EASE_FAST = 12, EASE_K = 1.0 / 3;   // m/s, 1/s: the speed across to it, at most, and for each metre near it
 const double FB_JERK[3] = {0.6, 1.0, 0.4};     // m/s3: the feedback's, along, up, across
 const double A_SINK = 0.5;           // m/s2: the descent from the hover begins no harder than this
 const double TURN_RATE = 5 * D2R, TURN_ACC = 3 * D2R, K_TURN = 2;   // rad/s, rad/s2, 1/s: the cabin's turns
@@ -69,17 +71,18 @@ const double A_SIDE = 0.35;          // m/s2 sideways that the small thrusters g
 const double THRUST_MOST = 0.9;      // of the drive
 const double SEAT = 2 * D2R;         // how far forward of straight up through the seats the push is held: the swivel's room
 // the capture's plan
-const double PUSH_MOST = 9.0;        // m/s2: about a passenger's own weight
+const double PUSH_MOST = 9.0, PUSH_LEAST = 3.0;   // m/s2: about a passenger's own weight; and in the last T_IN s, no less than a third
 const double JERK = 1.0, JERK_IN = 0.6, T_IN = 18;   // m/s3, and in the last T_IN s, where the push swings up
 const double TURN = 4 * D2R;         // rad/s: the push's own turn
 const double PRICE = 1.0;            // m/s of delta-v a second of flight is worth (1.7 kg/s): what it costs is flat for a minute round the least
 const double LEN_LO = 85, LEN_HI = 165;   // s, besides the turn before it: the lengths it is chosen among
-const int SEARCH = 9;                // plans in the choice: to 2 % of the bracket; then once more about its own ways
+const int SEARCH = 7, AGAIN = 3;     // plans in the choice, to 6 % of the bracket; then made again with its turn held
 const double T_OUT = 16, T_DOWN = 36;     // s: the pushes' parts of the plan, where its nodes are close
 const double SIDE_M = 85;            // m off the Ring's plane among the spokes: 30 m and a half span past their faces, and room
 const double T_CLEAR = 24;           // s before the fix: past the last spoke, in over the pads' line
-const double LIT = 0.8;              // m/s2: a plan's push from which its way counts
-const double REPLAN = 8, REPLAN_SOON = 3, T_SOON = 12, REPLAN_END = 6;   // s: as the deck crew's; none in the last REPLAN_END
+const double LIT = 2, T_DIM = 4;     // m/s2: a plan's push from which its way counts; and s to either side in which it holds
+const double REPLAN = 8, REPLAN_SOON = 3, T_SOON = 14, REPLAN_END = 6;   // s: as the deck crew's; none in the last REPLAN_END
+const double T_SETTLED = 8;          // s before the push: the plan is not made again, so that the cabin is where it will want it
 const double K_P = 0.16, K_D = 0.8, FB_JERK_PLAN = 1.0;   // the tracking: critically damped at 0.4 rad/s
 
 // ---- the schedule ---------------------------------------------------------------------------------------
@@ -154,38 +157,44 @@ Want wantNow(const AutolandState& k) {
     return w;
 }
 
-// A step on: the clock, and the offset, which goes to nothing as three equal lags in a row do (its place, rate and
-// acceleration are all whatever they were at the start), exactly.
+// How fast an offset of x metres is to shrink, m/s: in proportion near nothing, and further out as fast as it can go and
+// still slow, at `slow`, to that.
+double easing(double x, double slow) {
+    const double near = slow / (EASE_K * EASE_K), d = std::fabs(x);
+    const double v = d < near ? EASE_K * d : std::sqrt(2 * slow * (d - near / 2));
+    return std::copysign(std::fmin(v, EASE_FAST), -x);
+}
+
+// A step on: the clock, and the offset, which is flown to nothing as a craft would fly it: a speed for its size, an
+// acceleration for the speed it lacks, a jerk for the acceleration it lacks, the last two bounded. So whatever it is taken
+// up with (sinking, falling, far off) what the craft is asked to do about it changes no faster than EASE_JERK. Near nothing
+// it goes as three equal lags of a second in a row do. (Flown first as those lags alone, their time stretched to keep
+// the jerk down, a craft taken up accelerating toward the floor went on doing so for that long, into it.)
 void tick(AutolandState& k) {
     k.tau = std::fmax(0.0, k.tau - OC_DT);
-    const double b = 1 / k.offT, e = std::exp(-b * OC_DT), t = OC_DT;
-    for (int i = 0; i < 3; ++i) {   // x = (c0 + c1 t + c2 t^2) e^-bt
-        const double c0 = k.off[i], c1 = k.offV[i] + b * c0, c2 = (k.offA[i] + 2 * b * k.offV[i] + b * b * c0) / 2;
-        const double p = c0 + t * (c1 + t * c2), pd = c1 + 2 * c2 * t, pdd = 2 * c2;
-        k.off[i] = p * e;
-        k.offV[i] = (pd - b * p) * e;
-        k.offA[i] = (pdd - 2 * b * pd + b * b * p) * e;
+    const double t = OC_DT;
+    for (int i = 0; i < 3; ++i) {
+        const double a = clampd(easing(k.off[i], EASE_SLOW[i]) - k.offV[i], -EASE_PULL[i], EASE_PULL[i]);
+        const double j = clampd(3 * (a - k.offA[i]), -EASE_JERK[i], EASE_JERK[i]);
+        k.off[i] += t * (k.offV[i] + t * (k.offA[i] / 2 + t * j / 6));
+        k.offV[i] += t * (k.offA[i] + t * j / 2);
+        k.offA[i] += t * j;
     }
 }
 
 // The reference taken up from the craft as it is: its place, its velocity and the acceleration last asked of it, all
-// against the path, to be eased to nothing slowly enough that the jerk of it stays about EASE_JERK.
+// against the path.
 void takeUp(AutolandState& k, const Over& o) {
     const Want w = pathNow(k);
     const double fr = dot(k.last, o.out), ft = dot(k.last, o.spin);
     const double at[3] = {arcTo(o, padAngle(k.pad)), o.h, o.c}, rate[3] = {o.sd, o.hd, o.cd};
     const double acc[3] = {(ft + 2 * o.hd * o.psid) * R / std::fmax(o.rho, 1.0), -fr - o.rho * o.psid * o.psid, k.last.y};   // forceFor turned round
-    double T = EASE_T_MIN;
     for (int i = 0; i < 3; ++i) {
         k.off[i] = at[i] - w.at[i];
         k.offV[i] = rate[i] - w.rate[i];
         k.offA[i] = acc[i] - w.acc[i];
         k.fb[i] = 0;
-        // the jerk it starts with is 3 a / T + 3 v / T^2 + x / T^3: each part of it no more than a third of EASE_JERK
-        T = std::fmax(T, std::fmax(std::cbrt(3 * std::fabs(k.off[i]) / EASE_JERK),
-                                   std::fmax(std::sqrt(9 * std::fabs(k.offV[i]) / EASE_JERK), 9 * std::fabs(k.offA[i]) / EASE_JERK)));
     }
-    k.offT = std::fmin(T, EASE_T_MAX);
 }
 
 // ---- the craft ------------------------------------------------------------------------------------------
@@ -319,8 +328,23 @@ bool captureFrom(const AutolandState& k, const Start& st, double tf, double quie
             // its way out points at where the fix will be: later there, the Ring has turned so much further
             if (norm(u) > LIT) way[i] = last ? unit(u) : turned(unit(u), W * ((tf - nodes[i]) - (about->tf - then)));
         }
+        // Where that plan hardly pushed, its way means nothing, but a push coming up, or dying away, must not point anywhere
+        // either: for T_DIM seconds next to a node that is lit it has that node's way, as it stands among the stars. (Left
+        // free, a plan's push came up through 50 degrees in its first seconds, and the cabin after it at 17 a second.) Deep
+        // in the coast there is no push to have a way, and nodes there are left alone: held too, their cones have
+        // no inside, and the solver stalls.
+        bool lit[PLAN_MAX];
+        for (int i = 0; i <= n; ++i) lit[i] = norm(way[i]) > 0.5;
+        for (int i = 0; i <= n; ++i) {
+            int near = -1;
+            for (int j = 0; j <= n && !lit[i]; ++j)
+                if (lit[j] && std::fabs(nodes[j] - nodes[i]) < T_DIM && (near < 0 || std::fabs(nodes[j] - nodes[i]) < std::fabs(nodes[near] - nodes[i]))) near = j;
+            if (near >= 0) way[i] = turned(way[near], W * (nodes[near] - nodes[i]));
+        }
         sp.way = way;
         sp.turn = TURN;
+        sp.leastFrom = tf - T_IN;
+        sp.least = PUSH_LEAST;
     }
     const Fix fix = fixOf(k.pad);
     sp.t0 = st.t; sp.r0 = st.r; sp.v0 = st.v; sp.m0 = st.m;
@@ -334,7 +358,9 @@ bool captureFrom(const AutolandState& k, const Start& st, double tf, double quie
     sp.side = k.side; sp.ySide = SIDE_M; sp.sideFrom = 0; sp.sideTo = tf - T_CLEAR;
     sp.padAt = fix.at; sp.padUp = fix.up; sp.padSpin = fix.spin;   // over the path's last seconds, and no further to a side than ten of its height
     sp.tanS = 0.9 * SLOPE; sp.tanC = 0.1; sp.tLast = 10;
-    return planRamped(sp, res);
+    // Solved, and a plan: its sigma the size of its push. (Stalled, the solver has handed back one with 6 m/s2 of sigma
+    // where nothing pushed, within its looser tolerance; made again about that, no plan was ever found.)
+    return planRamped(sp, res) && res.lossless < 0.1;
 }
 
 // The plan's next push at t or after it: when it is lit, and its way then, in the Ring's frame. False if none is to come.
@@ -375,7 +401,7 @@ void beginCapture(State& s, double t) {
     AutolandState& k = s.autoland;
     const Start st = startNow(s, t);
     k.phase = OC_AL_PH_DEPART;
-    k.search = SEARCH + 1;
+    k.search = SEARCH + AGAIN;
     k.gsA = LEN_LO;
     k.gsB = LEN_HI;
     k.gsC = LEN_HI - 0.6180339887498949 * (LEN_HI - LEN_LO);
@@ -390,50 +416,48 @@ void beginCapture(State& s, double t) {
     k.coasted = 0;
 }
 
-// One plan of the choice, tf seconds besides the turn before it: kept if it is the best so far.
-double tryLength(State& s, double len) {
+// A plan of the choice, len seconds long besides the turn before it; kept if it is the best so far, or whatever it costs
+// when it is the chosen one made again (held: its push's turn held about the ways of the one before). What it costs, or
+// a great deal if there is none.
+double tryLength(State& s, double len, bool held) {
     AutolandState& k = s.autoland;
     const Start st{k.st0, k.sr0, k.sv0, k.sm0, {0, 0, 0}};
-    PlanResult res;
-    if (k.plan.n == 0) {   // the first: to find its ways, before it is made about them
-        ++k.planSolves;
-        if (captureFrom(k, st, len + 20, 20, nullptr, 0, res) && storeRamped(res, k.plan)) k.quiet = 20;
-    }
+    // the turn out depends on the way out, which depends on when the craft arrives, and so on the turn: once round is enough
     const double quiet = quietFor(s, len + quietFor(s, len + k.quiet)), tf = len + quiet;
+    PlanResult res;
     ++k.planSolves;
-    const bool ok = captureFrom(k, st, tf, quiet, &k.plan, k.quiet, res);
+    const bool ok = captureFrom(k, st, tf, quiet, held ? &k.plan : nullptr, k.quiet, res);
     k.planStatus = res.status;
     const double j = ok ? res.cost + PRICE * tf : 1e300;
-    if (j < k.gsBest && storeRamped(res, k.plan)) { k.gsBest = j; k.gsAt = len; k.quiet = quiet; }
+    if (ok && (held || j < k.gsBest) && storeRamped(res, k.plan)) { k.gsBest = j; k.gsAt = len; k.quiet = quiet; }
     return j;
 }
 
 // The choice of the plan's length, a golden section, one plan a step: 0 while it goes on; at its last, 1 with the plan in
-// the state, or -1 if there is none. The last plan is the best one made once more about its own ways.
+// the state, or -1 if there is none. The lengths are tried with the push's turn free, for held about the ways of
+// another length's plan it costs a few m/s more or less by which plan that was, and the search, whose cost is flat to
+// that for half a minute, stopped wherever it began. The one chosen is then made AGAIN times with the turn held.
 int chooseLength(State& s, double t) {
     AutolandState& k = s.autoland;
     const double PHI = 0.6180339887498949;
-    const int done = SEARCH + 1 - k.search;
-    if (k.search == 1) {
-        k.search = 0;
-        if (k.gsBest >= 1e300) { k.plan = Flown{}; return -1; }
-        k.gsBest = 1e300;
-        const Flown kept = k.plan;
-        const double quiet = k.quiet;
-        if (tryLength(s, k.gsAt) >= 1e300) { k.plan = kept; k.quiet = quiet; }
-        k.planEnd = k.plan.t0 + k.plan.tf;
-        k.planNext = t + REPLAN;
-        return 1;
+    const int done = SEARCH + AGAIN - k.search;
+    if (k.search > AGAIN) {
+        double len;
+        bool atC;
+        if (done == 0) { len = k.gsC; atC = true; }
+        else if (done == 1) { len = k.gsD; atC = false; }
+        else if (k.gsJc < k.gsJd) { k.gsB = k.gsD; k.gsD = k.gsC; k.gsJd = k.gsJc; k.gsC = k.gsB - PHI * (k.gsB - k.gsA); len = k.gsC; atC = true; }
+        else { k.gsA = k.gsC; k.gsC = k.gsD; k.gsJc = k.gsJd; k.gsD = k.gsA + PHI * (k.gsB - k.gsA); len = k.gsD; atC = false; }
+        (atC ? k.gsJc : k.gsJd) = tryLength(s, len, false);
+        --k.search;
+        return 0;
     }
-    double len;
-    bool atC;
-    if (done == 0) { len = k.gsC; atC = true; }
-    else if (done == 1) { len = k.gsD; atC = false; }
-    else if (k.gsJc < k.gsJd) { k.gsB = k.gsD; k.gsD = k.gsC; k.gsJd = k.gsJc; k.gsC = k.gsB - PHI * (k.gsB - k.gsA); len = k.gsC; atC = true; }
-    else { k.gsA = k.gsC; k.gsC = k.gsD; k.gsJc = k.gsJd; k.gsD = k.gsA + PHI * (k.gsB - k.gsA); len = k.gsD; atC = false; }
-    (atC ? k.gsJc : k.gsJd) = tryLength(s, len);
-    --k.search;
-    return 0;
+    if (k.gsBest >= 1e300) { k.search = 0; k.plan = Flown{}; return -1; }
+    tryLength(s, k.gsAt, true);   // failing, the one before is flown
+    if (--k.search > 0) return 0;
+    k.planEnd = k.plan.t0 + k.plan.tf;
+    k.planNext = t + REPLAN;
+    return 1;
 }
 
 // The plan made again from where the craft is, to the same end at the same time, its push going on from the one the craft
@@ -482,24 +506,31 @@ void flyPlan(State& s, const Local& L, const Frame& f, const Over& o, double t, 
     k.fb[0] = fb.x; k.fb[1] = fb.y; k.fb[2] = fb.z;
     double at = t;
     V3 way;
-    if (pushing) {
-        const bool lit = norm(ul) > LIT;
-        V3 w = unit(ul), rate = f.y * W;
-        if (lit) rate = rate + fromRing(f, cross(ul, dul) * (1 / dot(ul, ul)));   // the push's own turn, and the Ring's
-        else if (nextPush(k.plan, t, &at, &way) && at - t < 5) w = way;            // still coming up: the way it will have
-        const V3 to = fromRing(f, w);
+    const bool soon = nextPush(k.plan, t, &at, &way);
+    if (pushing && norm(ul) > LIT) {
+        const V3 own = cross(ul, dul) * (1 / dot(ul, ul));   // the push's own turn; the Ring's besides
+        const V3 to = fromRing(f, unit(ul)), rate = f.y * W + fromRing(f, own * std::fmin(1.0, 2 * TURN / std::fmax(norm(own), 1e-9)));
         const Seat seat = k.coasted ? seatIn(to, f.y) : seatOut(k, to, f.y);
         give(s, L, f, o, fromRing(f, ul + fb), seat.nose, seat.top, rate, throttle);
         return;
     }
-    // coasting, or turning for the first push: the attitude the next one will want, among the stars where it will want it
-    const V3 body = irot(s.q, fromRing(f, fb));
-    s.rcs = {clampd(body.x, -RCS_ACC, RCS_ACC), clampd(body.y, -RCS_ACC, RCS_ACC), clampd(body.z, -RCS_ACC, RCS_ACC)};
-    s.nozzleCmd = NOZZLE_MAX - SEAT;
+    if (pushing) {   // coming up, or dying away: too little of a push to turn the cabin for. It has the way of the one coming up, or stays
+        const Frame then = frameAt(at);
+        const V3 to = fromRing(then, way);
+        const bool up = soon && at - t < T_DIM;
+        k.last = ul + fb;
+        push(s, fromRing(f, ul + fb), NOZZLE_MAX - SEAT, throttle);
+        turnTo(s, L, up ? attitudeOf(k.coasted ? seatIn(to, then.y) : seatOut(k, to, then.y)) : k.att, {0, 0, 0});
+        return;
+    }
+    // coasting, or turning for the first push: the small thrusters hold it to the plan and make up for what is left of the
+    // drive's thrust as it dies; the cabin turns to the attitude the next push will want, among the stars where it will want it
+    const double small = norm(fb), hush = F_DRIVE * 0.45;   // under what would light the drive
+    push(s, fromRing(f, small > hush ? fb * (hush / small) : fb), NOZZLE_MAX - SEAT, throttle);
     k.last = fb;
     Q want = k.att;
     double rate = TURN_RATE;
-    if (nextPush(k.plan, t, &at, &way)) {
+    if (soon) {
         const Frame then = frameAt(at);
         want = attitudeOf(k.coasted ? seatIn(fromRing(then, way), then.y) : seatOut(k, fromRing(then, way), then.y));
         if (k.coasted) rate = clampd(1.3 * angleTo(k.att, want) / std::fmax(at - t - 6, 1), 0.5 * D2R, TURN_RATE);   // there 6 s before it
@@ -598,7 +629,6 @@ void autolandFinal(State& s) { beginFinal(s.autoland, navOf(s, frameAt(timeOf(s)
 void autolandReset(State& s) {
     s.autoland = AutolandState{};
     s.autoland.pad = -1;
-    s.autoland.offT = EASE_T_MIN;
 }
 
 // What it will take from here to the pad, kg: the capture (its plan's delta-v, or before there is one a little over what the
@@ -635,7 +665,6 @@ void autolandEngage(State& s, int was) {
     const Over o = navOf(s, f);
     const bool riding = ridingWith(o), over = std::fabs(wrap(o.th - A0)) < BETA && std::fabs(o.c) < W2 - 30 && o.h > 0;
     AutolandState n{};   // as it would begin
-    n.offT = EASE_T_MIN;
     n.chosen = k.chosen;
     n.pad = k.chosen ? k.chosen - 1 : nearestPad(o);
     n.side = o.c <= 0 ? -1 : 1;
@@ -699,12 +728,13 @@ void autolandCrew(State& s, const Local& L, double* throttle) {
             double at;
             V3 way;
             if (!k.coasted && t > k.plan.t0 + k.quiet + 2 && !pushing) { k.coasted = 1; k.phase = OC_AL_PH_CAPTURE; k.planNext = t; }
-            // made again coasting, more often with the push near; and in the push only if the craft is off it
+            // made again coasting, more often with the push near, but not once it is about to come; and in the push only
+            // if the craft is off it
             if (k.coasted && t >= k.planNext) {
-                const bool off = norm(r - o.p) > OFF_PLAN_R || norm(v - o.u) > OFF_PLAN_V;
-                if (!pushing || off) {
+                const bool off = norm(r - o.p) > OFF_PLAN_R || norm(v - o.u) > OFF_PLAN_V, soon = nextPush(k.plan, t, &at, &way);
+                if (off || (!pushing && soon && at - t > T_SETTLED)) {
                     captureAgain(s, t);
-                    k.planNext = t + (pushing ? 1 : nextPush(k.plan, t, &at, &way) && at - t < T_SOON ? REPLAN_SOON : REPLAN);
+                    k.planNext = t + (pushing ? 1 : at - t < T_SOON ? REPLAN_SOON : REPLAN);
                 }
             }
             flyPlan(s, L, f, o, t, throttle);
@@ -792,7 +822,7 @@ void autolandHash(const State& s, unsigned& h) {
     const AutolandState& k = s.autoland;
     if (!k.flown && !k.chosen) return;
     const double v[] = {(double)k.phase, (double)k.refused, (double)k.flown, (double)k.pad, (double)k.chosen, (double)k.waved, (double)k.calm, k.prop0, k.tau, k.level,
-                        k.off[0], k.off[1], k.off[2], k.offV[0], k.offV[1], k.offV[2], k.offA[0], k.offA[1], k.offA[2], k.offT, k.fb[0], k.fb[1], k.fb[2],
+                        k.off[0], k.off[1], k.off[2], k.offV[0], k.offV[1], k.offV[2], k.offA[0], k.offA[1], k.offA[2], k.fb[0], k.fb[1], k.fb[2],
                         k.last.x, k.last.y, k.last.z, k.att.w, k.att.x, k.att.y, k.att.z, k.turn.x, k.turn.y, k.turn.z, (double)k.turning,
                         (double)k.plan.n, k.plan.t0, k.plan.tf, k.plan.cost, k.planEnd, k.planNext, k.quiet, (double)k.side, (double)k.coasted,
                         (double)k.planSolves, (double)k.planFails, (double)k.planStatus, (double)k.search, k.gsA, k.gsB, k.gsC, k.gsD, k.gsJc, k.gsJd,

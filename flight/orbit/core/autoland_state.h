@@ -17,7 +17,6 @@ struct AutolandState {
     double tau;    // s to go to the hover point, as the schedule has it; it stops at nought there
     double level;  // m over the pad: what the path comes down to, the hover's height or a wave-off's
     double off[3], offV[3], offA[3];   // m, m/s, m/s2
-    double offT;   // s: how slowly it is eased
     double fb[3];  // m/s2: the feedback's part of the acceleration as last asked, whose changes are held to a rate
     V3 last;       // m/s2: all the craft was last asked to push with, in the Ring's frame: the next phase takes up from it
     // the cabin's turn: the attitude asked for, which follows the one wanted at a held rate, and how fast it is turning
