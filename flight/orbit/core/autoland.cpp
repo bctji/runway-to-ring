@@ -34,6 +34,13 @@
 // slowly, in the coast, from the way it left to the way it will be pushed; is pushed belly first; and as the push swings
 // up from along the floor to away from it, the nose comes down to the final's 15 degrees with the deck ahead.
 
+//
+// The way out (oc_autoland_depart) is the way in seen in a mirror and run backward: straight up off the deck to the hover's
+// height; along the same line, away from the pad and up, against the spin again, on the same schedule with the clock running
+// the other way, for the frame's equations are the same in that mirror; and from its end by a plan to the approach's hold
+// point. Only the cabin is not the way in's: it is nose up a little, the drive leaning by its swivel alone, which comes aft as
+// the speed does, so that a passenger is pushed from behind, as in a take-off, and not hung nose down.
+
 #include "autoland_internal.h"
 #include "deck_internal.h"
 
@@ -110,6 +117,20 @@ const double T_SETTLED = 8;          // s before the push: the plan is not made 
 const double BACK_MOST = 2.5;        // m/s2: and no more than this from it, however far off
 const double K_P = 0.16, K_D = 0.8, FB_JERK_PLAN = 1.0;   // the tracking: critically damped at 0.4 rad/s
 
+// the way out
+const double OUT_CABIN = 6 * D2R;    // nose up, once under way
+const double OUT_ALONG = 12;         // m: from this height it goes along the path, the nose within OUT_TRUE of it
+const double OUT_TRUE = 5 * D2R;
+const double OUT_TURN = 10 * D2R, OUT_LEAD = 0.3;   // rad/s: the nose turned about the vertical in the lift; and rad ahead of it that its aim runs
+const double OUT_GEAR = 40;          // m: the gear comes up
+const double OUT_LO = 70, OUT_HI = 150;   // s: the lengths its plan is chosen among
+const double OUT_PUSH = 36, OUT_STOP = 28;   // s: that plan's pushes' parts of it
+const double OUT_KEEP = 14;          // s: and in the first of those the push does not fall away under PUSH_LEAST as it swings from up to along: left to
+                                     // itself the plan let it nearly go and took it up again the new way, and the craft sank 10 m
+const double OUT_SOFT = 2;           // m/s2: short of its weight, the push the drive starts with under a craft on its legs
+const double OUT_CHOICE = 0.7;       // s before the path's end, the choice is begun
+const double OUT_PLAN = 200, OUT_AWAY = 118;   // m/s and s: that plan's, before there is one
+
 // ---- the schedule ---------------------------------------------------------------------------------------
 
 double smooth(double x) { x = clampd(x, 0, 1); return x * x * (3 - 2 * x); }
@@ -179,14 +200,19 @@ struct Want { double at[3], rate[3], acc[3]; double cabin, cabinRate; };   // al
 // The path as the clock has it: where the craft should be on it, with nothing of the offset.
 Want pathNow(const AutolandState& k) {
     const Schedule p = autolandSchedule(k.tau);
+    const double way = k.out ? -1 : 1, up = k.out ? OUT_CABIN : CABIN;   // the way out: the other side of the pad, the clock running up, the speed coming
     Want w;
-    w.at[0] = p.s;          w.rate[0] = -p.u;          w.acc[0] = p.a;
-    w.at[1] = k.level + SLOPE * p.s; w.rate[1] = -SLOPE * p.u; w.acc[1] = SLOPE * p.a;
+    w.at[0] = way * p.s;    w.rate[0] = -p.u;          w.acc[0] = way * p.a;
+    w.at[1] = k.level + SLOPE * p.s; w.rate[1] = -way * SLOPE * p.u; w.acc[1] = SLOPE * p.a;
     w.at[2] = 0;            w.rate[2] = 0;             w.acc[2] = 0;
-    w.cabin = CABIN * smooth(k.tau / EASE);
-    w.cabinRate = -CABIN * smoothRate(k.tau / EASE) / EASE;
+    w.cabin = up * smooth(k.tau / EASE);
+    w.cabinRate = -way * up * smoothRate(k.tau / EASE) / EASE;
     return w;
 }
+// The angle about the axis its path is measured from: the pad's, or where the way out began.
+double origin(const AutolandState& k) { return k.out ? k.from : padAngle(k.pad); }
+double pathTime() { return autolandToGo(autolandFixOut()); }   // s: how long the path is, from the fix to the hover or from the lift to its end
+
 Want wantNow(const AutolandState& k) {
     Want w = pathNow(k);
     for (int i = 0; i < 3; ++i) { w.at[i] += k.off[i]; w.rate[i] += k.offV[i]; w.acc[i] += k.offA[i]; }
@@ -217,7 +243,7 @@ double easing(double x, double slow) {
 void tick(AutolandState& k) {
     const Want now = wantNow(k);
     const double hard = hardness(now.at[1], -now.rate[1]);
-    k.tau = std::fmax(0.0, k.tau - OC_DT);
+    if (k.phase != OC_AL_PH_LIFT) k.tau = k.out ? std::fmin(pathTime(), k.tau + OC_DT) : std::fmax(0.0, k.tau - OC_DT);
     const double t = OC_DT;
     for (int i = 0; i < 3; ++i) {
         const double a = clampd(easing(k.off[i], EASE_SLOW[i]) - k.offV[i], -EASE_PULL[i], EASE_PULL[i] * (i == 1 ? std::sqrt(hard) : 1));
@@ -233,7 +259,7 @@ void tick(AutolandState& k) {
 void takeUp(AutolandState& k, const Over& o) {
     const Want w = pathNow(k);
     const double fr = dot(k.last, o.out), ft = dot(k.last, o.spin);
-    const double at[3] = {arcTo(o, padAngle(k.pad)), o.h, o.c}, rate[3] = {o.sd, o.hd, o.cd};
+    const double at[3] = {arcTo(o, origin(k)), o.h, o.c}, rate[3] = {o.sd, o.hd, o.cd};
     const double acc[3] = {(ft + 2 * o.hd * o.psid) * R / std::fmax(o.rho, 1.0), -fr - o.rho * o.psid * o.psid, k.last.y};   // forceFor turned round
     for (int i = 0; i < 3; ++i) {
         k.off[i] = at[i] - w.at[i];
@@ -267,18 +293,19 @@ void turnTo(State& s, const Local& L, Q want, V3 rate, double most_rate = TURN_R
 // What is asked of the drive, and what is wanted now, which the small thrusters make up (deck.cpp, lessAir), in the attitude
 // that has nose and top as they are given but for what the swivel cannot reach and a bank for what the small thrusters
 // cannot give sideways; the cabin turned toward that, itself turning at rate.
-void give(State& s, const Local& L, Asked want, V3 nose, V3 top, V3 rate, double* throttle) {
+void give(State& s, const Local& L, Asked want, V3 nose, V3 top, V3 rate, double* throttle, double fast = TURN_RATE) {
     const double most = THRUST_MOST * T_MAX / (M_DRY + s.prop), much = norm(want.drive);
     if (much > most) want.drive = want.drive * (most / much);
     const V3 side = cross(top, nose);
     const Jet jet = allocate(s, want.drive - side * clampd(dot(want.drive, side), -A_SIDE, A_SIDE), nose, top, 15 * D2R);
     push(s, want, jet.nozzle, throttle);
-    turnTo(s, L, jet.attitude, rate);
+    turnTo(s, L, jet.attitude, rate, fast);
 }
 
 // The step's commands on the path: the reference's accelerations with the feedback fbWant asks for, slewed; the force
-// that gives them in the turning frame; the cabin nose up by the reference's angle and wings level.
-void ride(State& s, const Local& L, const Frame& f, const Over& o, V3 tide, const Want& w, const double* fbWant, double* throttle) {
+// that gives them in the turning frame; the cabin nose up by the reference's angle and wings level, the nose along `ahead`,
+// which lies level and square to the way up, turned there no faster than `fast`.
+void ride(State& s, const Local& L, const Frame& f, const Over& o, V3 tide, const Want& w, const double* fbWant, double* throttle, V3 ahead, double fast = TURN_RATE) {
     AutolandState& k = s.autoland;
     double acc[3];
     for (int i = 0; i < 3; ++i) {
@@ -286,11 +313,11 @@ void ride(State& s, const Local& L, const Frame& f, const Over& o, V3 tide, cons
         k.fb[i] += clampd(fbWant[i] - k.fb[i], -FB_JERK[i] * OC_DT, jerk * OC_DT);
         acc[i] = w.acc[i] + k.fb[i];
     }
-    const V3 up = fromRing(f, o.out * -1.0), ahead = fromRing(f, o.spin * -1.0);
+    const V3 up = fromRing(f, o.out * -1.0);
     const double c = std::cos(w.cabin), sn = std::sin(w.cabin);
     const V3 all = forceFor(o, f, acc[0], acc[1], acc[2], tide), rate = f.y * (o.psid - w.cabinRate);   // nose up is a turn against the Ring's
     k.last = toRing(f, all);
-    give(s, L, lessAir(s, all, rate), ahead * c + up * sn, up * c - ahead * sn, rate, throttle);
+    give(s, L, lessAir(s, all, rate), ahead * c + up * sn, up * c - ahead * sn, rate, throttle, fast);
 }
 
 // The feedback that holds the craft to the reference: the deck crew's hover's (deck.cpp), a place loop inside a velocity
@@ -348,32 +375,45 @@ Fix fixOf(int pad) {
             outward * (-SLOPE * p.a - rho * psid * psid) + spin * (rho * p.a / R + 2 * SLOPE * p.u * psid), outward * -1.0, spin};
 }
 
+// And where the way out's path ends, having begun at the angle `from`: the same in the mirror, and climbing.
+Fix endOf(double from) {
+    const double so = autolandFixOut(), th = from - so / R, rho = R - (H_HOVER + SLOPE * so);
+    const Schedule p = autolandSchedule(autolandToGo(so));
+    const V3 outward{std::sin(th), 0, std::cos(th)}, spin{std::cos(th), 0, -std::sin(th)};
+    const double psid = W - p.u / R;
+    return {outward * rho, spin * (-p.u * rho / R) - outward * (SLOPE * p.u),
+            outward * (-SLOPE * p.a - rho * psid * psid) - spin * (rho * p.a / R + 2 * SLOPE * p.u * psid), outward * -1.0, spin};
+}
+const V3 HOLD_AT{0, -(OC_HUB_PORT_M + OC_STANDOFF_M), 0};   // the approach's hold point, in the Ring's frame (holdPoint)
+
 V3 turned(V3 v, double a) { return {std::cos(a) * v.x + std::sin(a) * v.z, v.y, std::cos(a) * v.z - std::sin(a) * v.x}; }   // about the axis, the way the Ring turns
 
-// The plan to the fix from st, tf long, its first `quiet` seconds left for turning (none once the first push is over).
+// The plan to the fix, or on the way out to the hold point, from st, tf long, its first `quiet` seconds left for turning (none once the first push is over).
 // about: a plan made before, whose ways the push's turn is held about; aboutQuiet: that one's quiet; front: how much sooner
 // than that one's this one's last push may begin.
 bool captureFrom(const AutolandState& k, const Start& st, double tf, double quiet, const Flown* about, double aboutQuiet, double front, PlanResult& res) {
     RampSpec sp;
-    double nodes[PLAN_MAX], coastTo = tf - T_DOWN;
+    double nodes[PLAN_MAX], coastFrom = k.out && !k.coasted ? OUT_PUSH : quiet > 0 ? quiet + T_OUT : 0, coastTo = tf - T_DOWN;
     V3 way[PLAN_MAX];
     int n = 0;
     nodes[0] = 0;
     auto run = [&](double to, int m) { const double from = nodes[n]; for (int i = 1; i <= m; ++i) nodes[++n] = from + (to - from) * i / m; };
-    if (tf < T_DOWN + 4) run(tf, (int)clampd(tf / 0.8, 2, PLAN_MAX - 1));
+    const bool whole = k.out && !k.coasted;   // the way out's from the path's end, its great push first
+    if (whole) { run(OUT_PUSH, 20); run(tf - OUT_STOP, 5); run(tf, PLAN_MAX - 1 - n); coastTo = tf - OUT_STOP; }
+    else if (tf < T_DOWN + 4) run(tf, (int)clampd(tf / 0.8, 2, PLAN_MAX - 1));
     else if (quiet > 0) { run(std::fmin(1.0, quiet / 3), 1); run(quiet, 2); run(quiet + T_OUT, 8); run(tf - T_DOWN, 5); run(tf, PLAN_MAX - 1 - n); }
     else { run(tf - T_DOWN, 6); run(tf, PLAN_MAX - 1 - n); }
     nodes[n] = tf;
     if (about && about->n > 0) {
         for (int i = 0; i <= n; ++i) {   // the same push of the plan before: from its end for the last, from its start for the first
-            const bool last = quiet <= 0 || nodes[i] > tf / 2;
+            const bool last = whole ? nodes[i] > tf / 2 : quiet <= 0 || nodes[i] > tf / 2;
             const double then = last ? about->tf - (tf - nodes[i]) : nodes[i] - quiet + aboutQuiet;
             way[i] = {0, 0, 0};
             if (then < 0 || then > about->tf) continue;
             V3 r, v, u, du;
             rampedAt(*about, about->t0 + then, &r, &v, &u, &du);
             // its way out points at where the fix will be: later there, the Ring has turned so much further
-            if (norm(u) > LIT) way[i] = last ? unit(u) : turned(unit(u), W * ((tf - nodes[i]) - (about->tf - then)));
+            if (norm(u) > LIT) way[i] = last || k.out ? unit(u) : turned(unit(u), W * ((tf - nodes[i]) - (about->tf - then)));
         }
         // Where that plan hardly pushed, its way means nothing, but a push coming up, or dying away, must not point anywhere
         // either: for T_DIM seconds next to a node that is lit (front, before the last push) it has that node's way, as it stands
@@ -386,7 +426,7 @@ bool captureFrom(const AutolandState& k, const Start& st, double tf, double quie
         for (int i = 0; i <= n; ++i) {
             int near = -1;
             for (int j = 0; j <= n && !lit[i]; ++j)
-                if (lit[j] && std::fabs(nodes[j] - nodes[i]) < (j > i && nodes[j] > tf / 2 ? front : T_DIM) && (near < 0 || std::fabs(nodes[j] - nodes[i]) < std::fabs(nodes[near] - nodes[i]))) near = j;
+                if (lit[j] && std::fabs(nodes[j] - nodes[i]) < ((whole ? j < i && nodes[j] < tf / 2 : j > i && nodes[j] > tf / 2) ? front : T_DIM) && (near < 0 || std::fabs(nodes[j] - nodes[i]) < std::fabs(nodes[near] - nodes[i]))) near = j;
             if (near >= 0) way[i] = turned(way[near], W * (nodes[near] - nodes[i]));
         }
         // So the coast lasts until the last push has a way. (Bounded only as far as T_DOWN, a plan made again put a small push
@@ -395,12 +435,16 @@ bool captureFrom(const AutolandState& k, const Start& st, double tf, double quie
         int before = n;
         while (before > 0 && dot(way[before], way[before]) > 0.5) --before;
         if (before < n) coastTo = std::fmax(coastTo, nodes[before]);
+        int after = 0;
+        while (whole && after < n && dot(way[after], way[after]) > 0.5) ++after;
+        if (after > 0 && after < n) coastFrom = std::fmin(coastFrom, nodes[after]);
         sp.way = way;
         sp.turn = TURN;
-        sp.leastFrom = tf - T_IN;
         sp.least = PUSH_LEAST;
+        if (!k.out) sp.leastFrom = tf - T_IN;
+        else if (whole) { sp.leastFrom = 0; sp.leastTo = OUT_KEEP; }
     }
-    const Fix fix = fixOf(k.pad);
+    const Fix fix = k.out ? Fix{HOLD_AT, {0, 0, 0}, {0, 0, 0}, {0, -1, 0}, {1, 0, 0}} : fixOf(k.pad);
     sp.t0 = st.t; sp.r0 = st.r; sp.v0 = st.v; sp.m0 = st.m;
     sp.tf = tf; sp.n = n; sp.nodes = nodes;
     sp.rN = fix.at; sp.vN = fix.v; sp.uEnd = fix.push;
@@ -408,12 +452,12 @@ bool captureFrom(const AutolandState& k, const Start& st, double tf, double quie
     sp.thrustMax = std::fmin(PUSH_MOST * st.m, 0.85 * T_MAX);
     sp.tOrient = quiet; sp.turningMost = SLIP;
     sp.jerk = JERK; sp.softFrom = tf - T_IN; sp.softJerk = JERK_IN;
-    sp.coastFrom = quiet > 0 ? quiet + T_OUT : 0; sp.coastTo = coastTo; sp.coastMost = COAST_PUSH;
+    sp.coastFrom = coastFrom; sp.coastTo = coastTo; sp.coastMost = COAST_PUSH;
     sp.smooth = SMOOTH;
-    sp.side = k.side; sp.ySide = SIDE_M; sp.sideFrom = 0; sp.sideTo = tf - T_CLEAR;
+    sp.side = k.side; sp.ySide = SIDE_M; sp.sideFrom = whole ? T_CLEAR : 0; sp.sideTo = k.out ? tf : tf - T_CLEAR;
     sp.inner = OC_YOKE_R0_M - OVER_YOKE;
     sp.padAt = fix.at; sp.padUp = fix.up; sp.padSpin = fix.spin;   // over the path's last seconds, and no further to a side than ten of its height
-    sp.tanS = 0.9 * SLOPE; sp.tanC = 0.1; sp.tLast = 10;
+    sp.tanS = 0.9 * SLOPE; sp.tanC = 0.1; sp.tLast = k.out ? 0 : 10;
     // Solved, and a plan: its sigma the size of its push. (Stalled, the solver has handed back one with 6 m/s2 of sigma
     // where nothing pushed, within its looser tolerance; made again about that, no plan was ever found.)
     return planRamped(sp, res) && res.lossless < 0.1;
@@ -458,8 +502,15 @@ Q shortestTo(Q att, V3 way) {
     ax = unit(ax) * std::sin(angle / 2);
     return qunit(qmul(Q{std::cos(angle / 2), ax.x, ax.y, ax.z}, att));
 }
-// Coming in, it looks the way the craft goes over the floor.
-Seat seatIn(V3 way, V3 axis) { return seatFor(way, cross(axis, way)); }
+// Coming in, it looks the way the craft goes over the floor; stopping at the hold point, at the hub.
+Seat seatIn(V3 way, V3 axis, int out) { return seatFor(way, out ? axis : cross(axis, way)); }
+// Going away from the floor on the way out, it stays as it left it: nose against the spin, level but for OUT_CABIN, where the
+// craft is (its place in the Ring's frame), while the drive swings aft under it.
+Seat seatOut(const Frame& f, V3 at) {
+    const double rho = std::fmax(std::hypot(at.x, at.z), 1.0), c = std::cos(OUT_CABIN), sn = std::sin(OUT_CABIN);
+    const V3 up = fromRing(f, V3{-at.x / rho, 0, -at.z / rho}), ahead = fromRing(f, V3{-at.z / rho, 0, at.x / rho});
+    return {ahead * c + up * sn, up * c - ahead * sn};
+}
 
 double turnTime(double angle) { return angle / TURN_RATE + TURN_RATE / TURN_ACC + 2; }   // s, with two to settle
 double angleTo(Q from, Q to) { const Q e = qmul(to, qconj(from)); return 2 * std::atan2(std::sqrt(e.x * e.x + e.y * e.y + e.z * e.z), std::fabs(e.w)); }
@@ -480,11 +531,19 @@ bool turnable(const State& s, const Flown& p) {
     double at, ends, at2, ends2;
     V3 way, way2;
     if (!nextPush(p, p.t0, &at, &way, &ends)) return false;
-    const Q att = s.autoland.turning ? s.autoland.att : s.q, out = shortestTo(att, fromRing(frameAt(at), way));
-    if (angleTo(att, out) > TURN_RATE * (at - p.t0 - 1)) return false;
+    Q out;
+    if (s.autoland.out) {   // the first needs none, being as the path left it
+        V3 r, v, u, du;
+        rampedAt(p, ends, &r, &v, &u, &du);
+        out = attitudeOf(seatOut(frameAt(ends), r));
+    } else {
+        const Q att = s.autoland.turning ? s.autoland.att : s.q;
+        out = shortestTo(att, fromRing(frameAt(at), way));
+        if (angleTo(att, out) > TURN_RATE * (at - p.t0 - 1)) return false;
+    }
     if (!nextPush(p, ends, &at2, &way2, &ends2)) return true;   // the one push is all there is
     const Frame f = frameAt(at2);
-    return angleTo(out, attitudeOf(seatIn(fromRing(f, way2), f.y))) < TURN_RATE * (at2 - ends - TURN_RATE / TURN_ACC);
+    return angleTo(out, attitudeOf(seatIn(fromRing(f, way2), f.y, s.autoland.out))) < TURN_RATE * (at2 - ends - TURN_RATE / TURN_ACC);
 }
 
 // How fast a plan's push turns among the stars at the most, where there is one to turn with.
@@ -523,13 +582,28 @@ bool planClear(const State& s, const Flown& p) {
     return true;
 }
 
+// A choice of a plan from st begun, of a length between lo and hi.
+void freshChoice(AutolandState& k, const Start& st, double lo, double hi) {
+    k.search = SWEEP + SEARCH + AGAIN;
+    k.tries = 0;
+    k.gsA = lo;
+    k.gsB = hi;
+    k.gsC = k.gsD = k.gsJc = k.gsJd = 0;
+    k.gsBest = 1e300;
+    k.gsAt = 0;
+    k.st0 = st.t; k.sr0 = st.r; k.sv0 = st.v; k.sm0 = st.m;
+    k.plan = Flown{};
+    k.planEnd = k.planNext = 0;
+    k.quiet = 0;
+    k.coasted = 0;
+}
+
 void beginCapture(State& s, double t) {
     AutolandState& k = s.autoland;
     k.phase = OC_AL_PH_DEPART;
-    k.search = SWEEP + SEARCH + AGAIN;
-    k.tries = 0;
+    k.out = 0;
     // From where the craft, falling free, will be when the choice is made.
-    const double on = k.search * OC_DT;
+    const double on = (SWEEP + SEARCH + AGAIN) * OC_DT;
     const Frame f = frameAt(t);
     const Over o = navOf(s, f);
     const V3 at = f.c + fromRing(f, o.p), fall = pull(at), v = f.vc + fromRing(f, o.u + V3{o.p.z, 0, -o.p.x} * W);
@@ -538,18 +612,16 @@ void beginCapture(State& s, double t) {
     // From the axis one arrival is as good as another, the Ring being round; from far out the best is when the fix comes by
     // near the craft, once in a turn. So there the lengths swept are a whole turn's.
     const double far = farOut(st.r);
-    k.gsA = LEN_LO;
-    k.gsB = LEN_HI + far * (k.gsA + 2 * PI / W - LEN_HI);
-    k.gsC = k.gsD = k.gsJc = k.gsJd = 0;
-    k.gsBest = 1e300;
-    k.gsAt = 0;
-    k.st0 = st.t; k.sr0 = st.r; k.sv0 = st.v; k.sm0 = st.m;
+    freshChoice(k, st, LEN_LO, LEN_HI + far * (LEN_LO + 2 * PI / W - LEN_HI));
     k.side = st.r.y <= 0 ? -1 : 1;
-    k.plan = Flown{};
-    k.planEnd = k.planNext = 0;
-    k.quiet = 0;
-    k.coasted = 0;
     k.fb[0] = k.fb[1] = k.fb[2] = 0;
+}
+
+// The way out's plan, from where its path will end, chosen before the craft is there.
+void beginAway(AutolandState& k, double t, double mass) {
+    const Fix e = endOf(k.from);
+    freshChoice(k, Start{t + pathTime() - k.tau, e.at, e.v, mass, e.push}, OUT_LO, OUT_HI);
+    k.side = -1;   // the hold point's
 }
 
 // A plan of the choice, len seconds long besides the turn before it; kept if it is the best so far. Or, whatever it costs, the
@@ -557,9 +629,9 @@ void beginCapture(State& s, double t) {
 // great deal if there is none.
 double tryLength(State& s, double len, int again) {
     AutolandState& k = s.autoland;
-    const Start st{k.st0, k.sr0, k.sv0, k.sm0, {0, 0, 0}};
+    const Start st{k.st0, k.sr0, k.sv0, k.sm0, k.out ? endOf(k.from).push : V3{0, 0, 0}};
     // the turn out depends on the way out, which depends on when the craft arrives, and so on the turn: once round is enough
-    double quiet = quietFor(s, len + quietFor(s, len + k.quiet));
+    double quiet = k.out ? 0 : quietFor(s, len + quietFor(s, len + k.quiet));
     // Made again, it has no less time to turn than it had. (Its push begun sooner for that went another way, for which the next was
     // begun later, which went the first way: from among the spokes the choice ended on whichever came last, half of them no plan
     // the craft could turn for.)
@@ -572,7 +644,7 @@ double tryLength(State& s, double len, int again) {
     Flown p;
     if (!ok || !storeRamped(res, p)) return 1e300;
     // One the craft cannot be turned for in time counts for a great deal, though better than none while there is no other.
-    const double j = res.cost + (PRICE + (PRICE_FAR - PRICE) * farOut(k.sr0)) * tf + (turnable(s, p) ? 0 : 1e3);
+    const double j = res.cost + (k.out ? PRICE : PRICE + (PRICE_FAR - PRICE) * farOut(k.sr0)) * tf + (turnable(s, p) ? 0 : 1e3);
     if (again >= 0 || j < k.gsBest) { k.plan = p; k.gsBest = j; k.gsAt = len; k.quiet = quiet; }
     return j;
 }
@@ -718,9 +790,11 @@ void flyPlan(State& s, const Local& L, const Frame& f, const Over& o, double t, 
     const bool soon = nextPush(k.plan, t, &at, &way, &ends);
     if (pushing && norm(ul) > LIT) {
         const V3 own = cross(ul, dul) * (1 / dot(ul, ul));   // the push's own turn; the Ring's besides
-        const V3 to = fromRing(f, unit(ul)), rate = f.y * W + fromRing(f, own * std::fmin(1.0, 2 * TURN / std::fmax(norm(own), 1e-9)));
-        Seat seat = seatIn(to, f.y);
-        if (!k.coasted) { const Q att = shortestTo(k.att, to); seat = {rot(att, {1, 0, 0}), rot(att, {0, 0, -1})}; }
+        const V3 to = fromRing(f, unit(ul));
+        V3 rate = f.y * W + fromRing(f, own * std::fmin(1.0, 2 * TURN / std::fmax(norm(own), 1e-9)));
+        Seat seat = seatIn(to, f.y, k.out);
+        if (!k.coasted && k.out) { seat = seatOut(f, o.p); rate = f.y * o.psid; }
+        else if (!k.coasted) { const Q att = shortestTo(k.att, to); seat = {rot(att, {1, 0, 0}), rot(att, {0, 0, -1})}; }
         // Lit only with the drive pointed about the way it is to push: further off than ASKEW it would push the craft somewhere else.
         const Asked want{fromRing(f, ul + fb), fromRing(f, u + fb)};   // led for the drive's lag, not for the small thrusters
         if (dot(rot(s.q, thrustAxis(s.nozzle)), to) < std::cos(ASKEW)) { k.last = V3{0, 0, 0}; nudge(s, want.now, throttle); turnTo(s, L, attitudeOf(seat), rate); return; }
@@ -734,8 +808,8 @@ void flyPlan(State& s, const Local& L, const Frame& f, const Over& o, double t, 
         const bool up = soon && at - t < T_DIM;
         k.last = u + fb;
         const Asked want{fromRing(f, ul + fb), fromRing(f, k.last)};
-        push(s, want, NOZZLE_MAX - SEAT, throttle);
-        turnTo(s, L, !up ? k.att : k.coasted ? attitudeOf(seatIn(to, then.y)) : shortestTo(k.att, to), {0, 0, 0});
+        push(s, want, k.out && !k.coasted ? s.nozzleCmd : NOZZLE_MAX - SEAT, throttle);
+        turnTo(s, L, !up ? k.att : k.coasted ? attitudeOf(seatIn(to, then.y, k.out)) : shortestTo(k.att, to), {0, 0, 0});
         return;
     }
     // coasting, or turning for the first push: the small thrusters hold it to the plan and make up for what is left of the
@@ -746,10 +820,96 @@ void flyPlan(State& s, const Local& L, const Frame& f, const Over& o, double t, 
     double rate = TURN_RATE;
     if (soon) {
         const Frame then = frameAt(at);
-        want = k.coasted ? attitudeOf(seatIn(fromRing(then, way), then.y)) : shortestTo(k.att, fromRing(then, way));
+        want = k.coasted ? attitudeOf(seatIn(fromRing(then, way), then.y, k.out)) : shortestTo(k.att, fromRing(then, way));
         if (k.coasted) rate = clampd(1.3 * angleTo(k.att, want) / std::fmax(at - t - 6, 1), 0.5 * D2R, TURN_RATE);   // there 6 s before it
     }
     turnTo(s, L, want, {0, 0, 0}, rate);
+}
+
+// ---- the way out --------------------------------------------------------------------------------------------
+
+// The craft left to the approach's crew, which takes it to the hold point from wherever it is, and holds it there.
+void toApproach(State& s, int why) {
+    AutolandState& k = s.autoland;
+    k.refused = why;
+    k.phase = OC_AL_PH_NONE;
+    k.turning = 0;
+    k.search = 0;
+    s.autoMode = OC_AUTO_APPROACH;
+    s.holdValid = 0;
+}
+
+// A plan flown, made again on the way: false once it is over.
+bool alongPlan(State& s, const Local& L, const Frame& f, const Over& o, double t, double* throttle) {
+    AutolandState& k = s.autoland;
+    if (t >= k.planEnd) return false;
+    V3 r, v, u, du;
+    rampedAt(k.plan, t, &r, &v, &u, &du);
+    const bool pushing = driving(k, t, norm(u));
+    double at, ends;
+    V3 way;
+    if (!k.coasted && t > k.plan.t0 + k.quiet + 2 && !pushing) {
+        k.coasted = 1;
+        k.planNext = t;
+        if (!k.out) k.phase = OC_AL_PH_CAPTURE;
+    }
+    // made again coasting, more often with the push near, but not once it is about to come; and in the push only
+    // if the craft is off it
+    if (k.coasted && t >= k.planNext) {
+        const bool off = norm(r - o.p) > OFF_PLAN_R || norm(v - o.u) > OFF_PLAN_V, soon = nextPush(k.plan, t, &at, &way, &ends);
+        if (off || (!pushing && soon && at - t > T_SETTLED)) {
+            // Off its plan in the coast with none to be had to the same end: chosen afresh, as from anywhere inside the wheel; on
+            // the way out it is the approach's crew's.
+            if (!captureAgain(s, t) && off && !pushing && k.planEnd - t > T_DOWN) {
+                if (k.out) toApproach(s, OC_DECK_NO_PLAN);
+                else beginCapture(s, t);
+                return true;
+            }
+            k.planNext = t + (pushing ? 1 : at - t < T_SOON ? REPLAN_SOON : REPLAN);
+        }
+    }
+    flyPlan(s, L, f, o, t, throttle);
+    return true;
+}
+
+// Up off the deck, out along the path, and away: all of the way out.
+void wayOut(State& s, const Local& L, const Frame& f, const Over& o, V3 tide, double* throttle) {
+    AutolandState& k = s.autoland;
+    const double t = timeOf(s);
+    const V3 up = fromRing(f, o.out * -1.0), along = fromRing(f, o.spin * -1.0);
+    s.gear = o.h < OUT_GEAR;
+    if (k.phase == OC_AL_PH_CLIMB) {   // the plan on from the path's end, a plan a step, just before the craft is there
+        if (k.search == 0 && k.plan.n == 0 && pathTime() - k.tau < OUT_CHOICE) beginAway(k, t, (M_DRY + s.prop) * (1 + s.deck.dMass));
+        if (k.search > 0 && chooseLength(s, t) < 0) { toApproach(s, OC_DECK_NO_PLAN); return; }
+        if (k.tau >= pathTime() && k.search == 0) k.phase = OC_AL_PH_AWAY;
+    }
+    if (k.phase == OC_AL_PH_AWAY) {
+        if (!alongPlan(s, L, f, o, t, throttle)) toApproach(s, OC_AL_NO_NONE);   // there
+        return;
+    }
+    V3 ahead = along;
+    double fast = TURN_RATE;
+    if (k.phase == OC_AL_PH_LIFT) {
+        const V3 has = rot(k.turning ? k.att : s.q, {1, 0, 0}), nose = unit(has - up * dot(has, up));
+        if (!k.calm && s.deck.onDeck) {   // on its legs: the push comes up under it, as slowly as any of its changes, until they let go
+            const double more[3] = {0, 10, 0};
+            k.turning = 0;
+            ride(s, L, f, o, tide, Want{}, more, throttle, nose);
+            return;
+        }
+        if (!k.calm) { k.calm = 1; takeUp(k, o); }
+        // The nose stays as it is until the legs are well clear, and is then turned steadily the way the craft will go: the
+        // swivel and the small thrusters are set for a nose never more than OUT_LEAD from where it is.
+        const double left = std::atan2(dot(cross(nose, along), up), dot(nose, along));
+        ahead = o.h > H_CONTACT + 2 ? rotateAbout(nose, up, clampd(left, -OUT_LEAD, OUT_LEAD)) : nose;
+        fast = OUT_TURN;
+        if (o.h > OUT_ALONG && std::fabs(left) < OUT_TRUE) k.phase = OC_AL_PH_CLIMB;
+    }
+    const Want w = wantNow(k);
+    double fb[3];
+    hold(w, o, arcTo(o, k.from), fb);
+    ride(s, L, f, o, tide, w, fb, throttle, ahead, fast);
+    tick(k);
 }
 
 // ---- what is left -----------------------------------------------------------------------------------------
@@ -771,7 +931,25 @@ double easeTime(const AutolandState& k) {
 // the clock stands on it; a moment's hover; and the descent, all the while holding up the craft's weight at the floor. Not
 // known, 0 s, before there is a plan.
 struct Left { double time, dv; };
+Left leftOfPlan(const AutolandState& k, double t, Left L) {   // and the plan's own, from now to its end
+    L.time += std::fmax(0.0, k.planEnd - t);
+    for (int i = 0; i < k.plan.n; ++i) {
+        const double t0 = std::fmax(k.plan.t[i], t), t1 = k.plan.t[i + 1];
+        if (t1 <= t0) continue;
+        const double s0 = k.plan.sigma[i] + (k.plan.sigma[i + 1] - k.plan.sigma[i]) * (t0 - k.plan.t[i]) / (t1 - k.plan.t[i]);
+        L.dv += (s0 + k.plan.sigma[i + 1]) / 2 * (t1 - t0);
+    }
+    return L;
+}
 Left leftOf(const AutolandState& k, double t, double h) {
+    if (k.out) {
+        const double end = pathTime(), all = autolandSchedule(end).dv, rise = std::fmax(0.0, H_HOVER - h);
+        Left L{0, 0};
+        if (k.phase == OC_AL_PH_LIFT) { L.time += 3 + rise / 3; L.dv += (3 + rise / 3) * W * W * R; }
+        if (k.phase <= OC_AL_PH_CLIMB) { L.time += end - k.tau; L.dv += all - autolandSchedule(k.tau).dv; }
+        if (k.plan.n == 0 || k.search > 0) { L.time += OUT_AWAY; L.dv += OUT_PLAN; return L; }
+        return leftOfPlan(k, t, L);
+    }
     const double pull = W * W * R, settle = 1, down = downTime(std::fmin(h, k.phase == OC_AL_PH_DESCEND || k.phase == OC_AL_PH_HOVER ? h : k.level > 0 ? k.level : H_HOVER));
     Left L{down, pull * down};
     if (k.phase == OC_AL_PH_DESCEND) return L;
@@ -786,14 +964,7 @@ Left leftOf(const AutolandState& k, double t, double h) {
     const double tau = autolandToGo(autolandFixOut());
     L.time += tau; L.dv += autolandSchedule(tau).dv;
     if (k.plan.n == 0 || k.search > 0) return {0, L.dv + 240};
-    L.time += std::fmax(0.0, k.planEnd - t);
-    for (int i = 0; i < k.plan.n; ++i) {
-        const double t0 = std::fmax(k.plan.t[i], t), t1 = k.plan.t[i + 1];
-        if (t1 <= t0) continue;
-        const double s0 = k.plan.sigma[i] + (k.plan.sigma[i + 1] - k.plan.sigma[i]) * (t0 - k.plan.t[i]) / (t1 - k.plan.t[i]);
-        L.dv += (s0 + k.plan.sigma[i + 1]) / 2 * (t1 - t0);
-    }
-    return L;
+    return leftOfPlan(k, t, L);
 }
 double propFor(const State& s, double dv) { return (M_DRY + s.prop) * (1 - std::exp(-dv / (ISP * G0))); }
 
@@ -970,8 +1141,48 @@ bool swept(const Over& o) {
     return std::fabs(o.c) + SLIP * t * t / 2 < half;
 }
 
+// The way out, asked for by oc_autoland_depart.
+void leaveDeck(State& s, int was) {
+    AutolandState& k = s.autoland;
+    const double t = timeOf(s);
+    const Frame f = frameAt(t);
+    const Over o = navOf(s, f);
+    const bool over = ring.valid && std::fabs(wrap(o.th - A0)) < BETA && std::fabs(o.c) < W2 - 30 && o.h < 100 && o.h > 0;
+    AutolandState n{};
+    n.chosen = k.chosen;
+    n.out = 1;
+    n.from = o.th;
+    n.pad = nearestPad(o);
+    n.side = -1;
+    n.phase = OC_AL_PH_LIFT;
+    n.level = H_HOVER;
+    int no = OC_AL_NO_NONE;
+    if (!ringOpen(s)) no = OC_AL_NO_ROOFED;
+    else if (s.dock.held == 1) no = OC_DECK_NO_DOCKED;
+    else if (s.crashed) no = OC_DECK_NO_CRASHED;
+    else if (!over || !(s.deck.onDeck || norm(o.u) < V_HOVER_MAX)) no = OC_DECK_NO_NOT_DOWN;
+    else if (s.prop - propFor(s, leftOf(n, t, o.h).dv) < OC_AL_HOME_KG) no = OC_AL_NO_RESERVE;
+    k.refused = no;
+    if (no) { s.autoMode = was; return; }
+    k = n;
+    k.flown = 1;
+    k.prop0 = s.prop;
+    s.deck.pad = k.pad;
+    s.deck.refused = OC_DECK_NO_NONE;
+    s.deck.phase = OC_DECK_PH_NONE;
+    s.deck.still = 0;
+    s.deck.v1 = 0;
+    s.deck.prop0 = s.prop;
+    s.brake = 0;
+    if (s.deck.onDeck) { k.fb[1] = -OUT_SOFT; return; }
+    k.calm = 1;
+    k.last = forceNow(s, f) + toRing(f, ringPush(s, t, s.r, s.v, s.q, s.prop > 0 ? s.thr * T_MAX : 0));
+    takeUp(k, o);
+}
+
 void autolandEngage(State& s, int was) {
     AutolandState& k = s.autoland;
+    if (k.leaving) { leaveDeck(s, was); return; }
     int no = ringOpen(s) ? landingBarred(s) : OC_AL_NO_ROOFED;
     const double t = timeOf(s);
     const Frame f = frameAt(t);
@@ -1036,6 +1247,7 @@ void autolandCrew(State& s, const Local& L, double* throttle) {
     const Frame f = frameAt(timeOf(s));
     const Over o = navOf(s, f);
     const V3 tide = pull(s.r) - pull(f.c);
+    if (k.out && ringOpen(s)) { wayOut(s, L, f, o, tide, throttle); return; }
     if (s.deck.onDeck) {   // down: the drive to idle, the brakes on; the gear takes the weight as the thrust runs down
         s.brake = 1;
         s.gear = 1;
@@ -1061,26 +1273,7 @@ void autolandCrew(State& s, const Local& L, double* throttle) {
             if (got > 0 && s.prop - propFor(s, leftOf(k, t, o.h).dv) < OC_AL_RESERVE_KG) { k.refused = OC_AL_NO_RESERVE; giveUp(s, t); return; }
             if (got == 0) { turnTo(s, L, k.turning ? k.att : s.q, {0, 0, 0}); return; }
         }
-        if (t < k.planEnd) {
-            V3 r, v, u, du;
-            rampedAt(k.plan, t, &r, &v, &u, &du);
-            const bool pushing = driving(k, t, norm(u));
-            double at, ends;
-            V3 way;
-            if (!k.coasted && t > k.plan.t0 + k.quiet + 2 && !pushing) { k.coasted = 1; k.phase = OC_AL_PH_CAPTURE; k.planNext = t; }
-            // made again coasting, more often with the push near, but not once it is about to come; and in the push only
-            // if the craft is off it
-            if (k.coasted && t >= k.planNext) {
-                const bool off = norm(r - o.p) > OFF_PLAN_R || norm(v - o.u) > OFF_PLAN_V, soon = nextPush(k.plan, t, &at, &way, &ends);
-                if (off || (!pushing && soon && at - t > T_SETTLED)) {
-                    // Off its plan in the coast with none to be had to the same end: chosen afresh, as from anywhere inside the wheel.
-                    if (!captureAgain(s, t) && off && !pushing && k.planEnd - t > T_DOWN) { beginCapture(s, t); return; }
-                    k.planNext = t + (pushing ? 1 : at - t < T_SOON ? REPLAN_SOON : REPLAN);
-                }
-            }
-            flyPlan(s, L, f, o, t, throttle);
-            return;
-        }
+        if (alongPlan(s, L, f, o, t, throttle)) return;
         // At its end the craft is at the fix. If it is nowhere near, nothing it could do from there is an approach: the pilot is
         // given it, on the deck's hold, and told that no plan was found.
         const Off e = offPath(o, arcTo(o, padAngle(k.pad)));
@@ -1136,7 +1329,7 @@ void autolandCrew(State& s, const Local& L, double* throttle) {
         fb[0] = K_HV_H * (-clampd(kp * so, -most, most) - o.sd) - w.acc[0];
         fb[2] = K_HV_H * (-clampd(kp * o.c, -most, most) - o.cd) - w.acc[2];
     }
-    ride(s, L, f, o, tide, w, fb, throttle);
+    ride(s, L, f, o, tide, w, fb, throttle, fromRing(f, o.spin * -1.0));
     tick(k);
 }
 
@@ -1162,6 +1355,24 @@ void autolandWriteOut(const State& s) {
     const Over o = overOf(s.r, s.v, frameAt(t));
     // the path's numbers are for the pad it is flying to; with a person flying, for the pad their way in is to; else none
     const bool flying = k.phase != OC_AL_PH_NONE && k.phase != OC_AL_PH_LANDED;
+    if (flying && k.out) {   // the way out: the path's numbers as far as the path goes, and the pad it leaves
+        const double gone = -arcTo(o, k.from), c = std::cos(GLIDE), sn = std::sin(GLIDE);
+        const Left l = leftOf(k, t, o.h);
+        out[OC_AL_TO_GO] = -gone;
+        out[OC_AL_HEIGHT] = o.h;
+        out[OC_AL_SINK] = -o.hd;
+        out[OC_AL_SPEED] = -o.us * c + o.hd * sn;
+        out[OC_AL_PULL] = o.rho > 1 ? (o.us + W * o.rho) * (o.us + W * o.rho) / (o.rho * G0) : 0;
+        out[OC_AL_TIME] = l.time;
+        out[OC_AL_PROP_NEED] = propFor(s, l.dv);
+        if (k.phase != OC_AL_PH_AWAY) {
+            const Schedule p = autolandSchedule(autolandToGo(gone));
+            out[OC_AL_GS_M] = k.phase == OC_AL_PH_LIFT ? 0 : o.h - (H_HOVER + SLOPE * std::fmax(gone, 0.0));
+            out[OC_AL_LOC_M] = o.c;
+            out[OC_AL_SPEED_REF] = p.u * (o.rho / R * c + SLOPE * sn);
+        }
+        return;
+    }
     const int pad = flying ? k.pad : cuePad(k, o);
     Cue q;
     const bool cue = cueAt(s, o, pad, &q);
@@ -1195,7 +1406,7 @@ void autolandWriteOut(const State& s) {
 void autolandHash(const State& s, unsigned& h) {
     const AutolandState& k = s.autoland;
     if (!k.flown && !k.chosen) return;
-    const double v[] = {(double)k.phase, (double)k.refused, (double)k.flown, (double)k.pad, (double)k.chosen, (double)k.waved, (double)k.calm, k.prop0, k.tau, k.level,
+    const double v[] = {(double)k.phase, (double)k.refused, (double)k.flown, (double)k.pad, (double)k.chosen, (double)k.waved, (double)k.calm, (double)k.out, (double)k.leaving, k.from, k.prop0, k.tau, k.level,
                         k.off[0], k.off[1], k.off[2], k.offV[0], k.offV[1], k.offV[2], k.offA[0], k.offA[1], k.offA[2], k.fb[0], k.fb[1], k.fb[2],
                         k.last.x, k.last.y, k.last.z, k.att.w, k.att.x, k.att.y, k.att.z, k.turn.x, k.turn.y, k.turn.z, (double)k.turning,
                         (double)k.plan.n, k.plan.t0, k.plan.tf, k.plan.cost, k.planEnd, k.planNext, k.quiet, (double)k.side, (double)k.coasted,
@@ -1223,6 +1434,16 @@ int oc_autoland_waveoff(void) {
     oc::waveOff(k, oc::navOf(s, oc::frameAt(oc::timeOf(s))), OC_AL_WO_PAD);
     oc::writeOut();
     return 1;
+}
+
+int oc_autoland_depart(void) {
+    oc::AutolandState& k = oc::g.autoland;
+    k.leaving = 1;
+    if (oc::g.autoMode == OC_AUTO_AUTOLAND) oc::autolandEngage(oc::g, OC_AUTO_AUTOLAND);   // it has the craft: from its hover, say
+    else oc_auto(OC_AUTO_AUTOLAND);
+    k.leaving = 0;
+    oc::writeOut();
+    return oc::g.autoMode == OC_AUTO_AUTOLAND && k.out && k.phase == OC_AL_PH_LIFT ? 1 : 0;
 }
 
 int oc_autoland_pad(int pad) {

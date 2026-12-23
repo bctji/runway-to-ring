@@ -11,6 +11,9 @@ struct AutolandState {
     int chosen;    // the pad asked for (oc_autoland_pad), plus one; 0: the crew's choice
     int waved;     // OC_AL_WO_*: why it last waved off
     int calm;      // steps the hover has been settled over the pad
+    int out;       // 1 on the way out (oc_autoland_depart), 0 on the way in
+    int leaving;   // 1 only while oc_autoland_depart asks for the craft: what the asking is for
+    double from;   // rad about the Ring's axis: where the way out began
     double prop0;  // kg when it was asked for
     // The reference it flies: a clock on the schedule, the path that schedule is flown down, and where the reference is
     // against the path, which is eased to nothing (autoland.cpp). Along the deck, up, across it.
