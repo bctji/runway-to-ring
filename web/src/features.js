@@ -19,6 +19,7 @@
 import { autoland } from './autoland-view.js';
 import { boom } from './boom-view.js';
 import { deck } from './deck-view.js';
+import { deckView } from './ring-deck-view.js';
 import { dock } from './dock-view.js';
 import { fd } from './fd-view.js';
 import { fx } from './fx.js';
@@ -39,4 +40,4 @@ import { walk } from './walk-view.js';
 // comes next, for the others read its block. Those that may move the camera (the deck, the autoland, thrust vectoring,
 // and last the sound barrier's shake) come before the flight director and the effects, so that what those draw is drawn
 // from where the eye is.
-export const FEATURES = [tour, ringAir, ringView, sky, dock, ret, walk, map, deck, autoland, tv, boom, scenes, pads, fd, fx, sound, perf];
+export const FEATURES = [tour, ringAir, ringView, deckView, sky, dock, ret, walk, map, deck, autoland, tv, boom, scenes, pads, fd, fx, sound, perf];
