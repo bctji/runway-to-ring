@@ -87,6 +87,8 @@ const double KEEP = 3.0, KEEP_OF_LOST = 0.03, KEEP_OF_SLOW = 0.05;   // m betwee
 const double SLACK = 1.0;                        // m a recovery may fall short of what it promised before another is taken instead, and that one must gain as much
 const double WHEELS_UP = 4.0;                    // m under the wheels before they are let fold
 const double KEEP_WIND = 0.15, KEEP_WIND_OF_LOST = 0.004;   // and more of both for each m/s of wind it feels: where there is a wind there are gusts, and those it cannot know
+const double LEVEL_LEAN = 0.6;                   // the cosine of the lean a crew is handed the craft at, or better
+const int EDGE = 8;                              // steps: how far along the pilot's own path it looks for a fork
 const int ALONE_MOST = 30;                       // steps: the longest it goes without a look within reach of the ground, and the longest usedUp was measured over
 const double TOP = 45000;                        // m: above it there is no air to pull on, and nothing near to hit
 
@@ -627,7 +629,7 @@ bool good(const Look& l, const Sky& a, double floor) { return l.touched ? l.touc
 
 struct Verdict { Look look; int plan, way, round; bool good; double spare, keep; };   // spare: m of clearance more than it needs; keep: what it needs
 
-Verdict judgeAs(Ride b, Sky a, double floor) {
+Verdict judgeAs(Ride b, Sky a, double floor, bool best) {   // best: not the first of its ways that will do, but the best of them
     const double over = b.at.z - groundUnder(b, a);
     const Feel f = feel(b, a);
     a.plan = planFor(b, f, a.gear);
@@ -658,30 +660,32 @@ Verdict judgeAs(Ride b, Sky a, double floor) {
         const Look o = lookAhead(b, a);
         if (o.low > l.low) { l = o; way = by; round = side; }
     };
-    if (l.round && !good(l, a, floor)) tries(0, -l.round);   // nearly upside down: the other way round
-    for (int other = 1; other < 3 && l.kind == SLOW && !good(l, a, floor); ++other) tries(other, 0);
+    const int side = l.round, kind = l.kind;
+    if (side && (best || !good(l, a, floor))) tries(0, -side);   // nearly upside down: the other way round
+    for (int other = 1; other < 3 && kind == SLOW && (best || !good(l, a, floor)); ++other) tries(other, 0);
     return {l, OUT, way, round, good(l, a, floor), l.low - std::fmin(floor, keepOf(l, a)), keepOf(l, a)};
 }
 
 // The tank's last seconds are not counted on. From RESERVE of them on, a state is safe if the craft could be landed from it with
 // the drive already dead; if it could not, what is left is burned at once to bring it to where it can.
-Verdict judge(const Ride& b, const Sky& a, double floor) {
-    if (b.left <= 0 || b.left > RESERVE) return judgeAs(b, a, floor);
+Verdict judge(const Ride& b, const Sky& a, double floor, bool best = false) {
+    if (b.left <= 0 || b.left > RESERVE) return judgeAs(b, a, floor, best);
     Ride dead = b;
     dead.left = dead.thr = 0;
-    Verdict v = judgeAs(dead, a, floor);
+    Verdict v = judgeAs(dead, a, floor, best);
     if (v.good) return v;
-    v = judgeAs(b, a, floor);
+    v = judgeAs(b, a, floor, best);
     v.good = false;
     return v;
 }
-Verdict judge(const State& s, const Local& L, double floor) { return judge(rideOf(s, L), skyOf(s, L), floor); }
+Verdict judge(const State& s, const Local& L, double floor, bool best = false) { return judge(rideOf(s, L), skyOf(s, L), floor, best); }
 
-// The pilot's step, but that the wheels do not fold while the ground is this near under them.
+// The step of whoever flies, the pilot or a crew they have called; but that the pilot's lever does not fold the wheels while the
+// ground is this near under them.
 void pilotFlies(State& s, const Local& L, double* throttle) {
     const int lever = hands.gearDown;
     if (s.gear && !lever && L.alt < 25 && L.alt - groundHeight(V3{0, 0, 0}) + wheels(irot(s.q, L.up)) < WHEELS_UP) hands.gearDown = 1;
-    pilot(s, L, throttle);
+    whoFlies(s, L, throttle);
     hands.gearDown = lever;
 }
 
@@ -710,7 +714,7 @@ bool pilotLands(State s, double sink, double bells) {
 
 int silentFor(const State& s, const Local& L) {
     if (s.crashed || s.dock.held) return OC_GUARD_NO_WRECK;
-    if (s.autoMode != OC_AUTO_OFF) return OC_GUARD_NO_CREW;
+    if (s.autoMode != OC_AUTO_OFF && !s.guard.minds) return OC_GUARD_NO_CREW;
     if (s.onGround || s.deck.onDeck) return OC_GUARD_NO_GROUND;
     if (s.sas == OC_SAS_DECK && s.deck.armed) return OC_GUARD_NO_DECK;
     if (L.alt > TOP) return OC_GUARD_NO_HIGH;
@@ -737,7 +741,7 @@ void giveBack(State& s, const Local& L) {
     k.since = s.n;
     k.next = 0;
     k.hopeless = 0;
-    if (!s.tv.on) tvYield(s, OC_TV_NO_NONE);   // the bells back to the normal law, which does not turn on them; thrust vectoring has them as they are
+    if (!s.tv.on || s.autoMode != OC_AUTO_OFF) tvYield(s, OC_TV_NO_NONE);   // the bells back to the normal law, which does not turn on them; thrust vectoring has them as they are
     // The pilot's own law holds a pitch and a bank: from here on, those the craft is about to have, so that it is asked at
     // first for the very rates it is turning at, and nothing jumps.
     s.thetaT = L.pitch;
@@ -765,6 +769,14 @@ void rollOn(State& s, const Local& L, double* throttle) {
     hands = asked;
 }
 
+// A crew's laws begin from the pitch and the bank they are handed, and hold them at first: they are handed a craft that flies
+// on its wing, the right way up, not going down, and turning little.
+bool crewCanHave(const State& s, const Local& L) {
+    if (s.tv.flying) return false;
+    const V3 up = irot(s.q, L.up);
+    return L.vs > 0 && L.pitch > 0 && -up.z > LEVEL_LEAN && norm(s.w) < 0.5 && feel(rideOf(s, L), skyOf(s, L)).wing > WING_FLIES;
+}
+
 // The craft is safe to give back once the pull has gone out of it, the right way up and fast enough to fly on its wing: going
 // away, once it climbs; gliding, on its path again and with twice the flare's height under it; landing, once the pilot's own
 // hands would put it down well.
@@ -777,20 +789,21 @@ bool recovered(const State& s, const Local& L, const Ride& b, const Sky& a, cons
 }
 
 // What a recovery promised rested on a model of the craft and on the wind it felt when it began. So it is looked at again as it
-// is flown, ten times a second, and if it no longer keeps what it promised the best there is from here takes its place.
+// is flown, ten times a second, and if another has become clearly the better one from here, or this one no longer ends as it
+// should, that takes its place. Each such change gains height, so that it cannot go to and fro between two.
 void thinkAgain(State& s, const Local& L) {
     GuardState& k = s.guard;
     if (k.plan == GLIDE || (s.n - k.since) % 5 != 0) return;
     const Ride b = rideOf(s, L);
     Sky a = skyOf(s, L);
-    const Verdict v = judge(b, a, 1e9);
+    const Verdict v = judge(b, a, 1e9, true);
     a.plan = k.plan;
     a.gear = a.plan != OUT || a.gear;
     a.way = k.way;
     a.round = k.round;
     const Look l = lookAhead(b, a);
-    const bool holds = l.touched ? l.touched > 0 : l.low >= std::fmin(k.keep, k.low) - SLACK;
-    if (!holds && (v.look.touched ? v.look.touched > 0 : v.look.low > l.low + SLACK)) {
+    const bool holds = l.touched ? l.touched > 0 : l.low >= std::fmin(k.keep, k.low) - SLACK, lands = v.look.touched > 0;
+    if (holds ? k.plan == OUT && v.plan == OUT && v.look.low > l.low + 3 * SLACK : lands || (!v.look.touched && v.look.low > l.low + SLACK)) {
         k.plan = v.plan;
         k.way = v.way;
         k.round = v.round;
@@ -832,19 +845,34 @@ int guardFly(State& s, const Local& L, double* throttle) {
 
 void guardPilot(State& s, const Local& L, double* throttle) {
     GuardState& k = s.guard;
+    const bool called = s.autoMode != OC_AUTO_OFF;   // a crew a person has called: watched as they were, until the ground is out of its reach
+    if (!called) k.minds = 1;
     k.silent = silentFor(s, L);
+    if (called && (k.silent || (!k.flying && L.alt - groundHeight(V3{0, 0, 0}) > worstLoss(s, L)))) {
+        if (k.flying) giveBack(s, L);
+        k.minds = 0;
+        k.silent = OC_GUARD_NO_CREW;
+        if (s.tv.flying) { if (tvBack(s, L, throttle)) return; takesUpAfresh(s, L); }
+        whoFlies(s, L, throttle);
+        return;
+    }
     if (k.silent) {
         if (k.flying) giveBack(s, L);
         k.next = 0;
         if (k.silent == OC_GUARD_NO_GROUND) rollOn(s, L, throttle);
-        else pilot(s, L, throttle);
+        else whoFlies(s, L, throttle);
         return;
+    }
+    if (called && k.minds == 1 && !k.flying) {   // called in a dive, upside down or past the stall, it waits until that is over
+        if (crewCanHave(s, L)) k.minds = 2;
+        else take(s, judge(s, L, 1e9, true));
     }
     if (k.flying) {
         const State was = s;
         if (!guardFly(s, L, throttle)) return;
         s = was;
         giveBack(s, L);
+        if (called) { k.minds = 2; takesUpAfresh(s, L); }
     }
     const int vectored = s.tv.on || s.tv.flying;
     const bool lever = hands.gearDown != s.gear;   // moved: a landing is a dive with this step, or a dive a landing
@@ -877,18 +905,33 @@ void guardPilot(State& s, const Local& L, double* throttle) {
     const State was = s;
     pilotFlies(s, L, throttle);
     State then = s;
-    driveFollows(then, *throttle);
-    integrate(then);
-    ++then.n;
-    const Local M = localOf(then);
-    if (judge(then, M, floor).good || (then.gear && pilotLands(then, HARD, SCRAPE))) return;
+    double power = *throttle;
+    const auto on = [&] { driveFollows(then, power); integrate(then); ++then.n; };
+    on();
+    Local M = localOf(then);
+    bool safe = judge(then, M, floor).good;
+    if (!safe && then.gear && pilotLands(then, HARD, SCRAPE)) return;
+    // Tumbling, a hair decides which way round a recovery goes, and one that starts right at such an edge may go the other way
+    // than it was judged by. There the hands are followed a little further, and the craft is taken before the edge.
+    if (safe && vectored && now.look.kind != CALM) {
+        for (int i = 1; i < EDGE; ++i) {
+            then.rcs = {0, 0, 0};
+            then.nozzleCmd = 0;
+            power = 0;
+            pilotFlies(then, M, &power);
+            on();
+            M = localOf(then);
+        }
+        safe = judge(then, M, floor).good;
+    }
+    if (safe) return;
     s = was;
     k.hopeless = !good(now.look, a, floor);
-    take(s, now);
+    take(s, now.look.kind == SLOW ? judge(b, a, 1e9, true) : now);
     guardFly(s, L, throttle);
 }
 
-void guardTake(State& s, const Local& L) { take(s, judge(s, L, 1e9)); }
+void guardTake(State& s, const Local& L) { take(s, judge(s, L, 1e9, true)); }
 
 void guardReset(State& s) { s.guard = GuardState{}; }
 
@@ -943,7 +986,7 @@ void guardWriteOut(const State& s) {
 void guardHash(const State& s, unsigned& h) {
     const GuardState& k = s.guard;
     if (!k.on) return;
-    const double v[] = {(double)k.on, (double)k.flying, (double)k.doing, (double)k.silent, (double)k.hopeless, (double)k.saves, (double)k.vectored, (double)k.plan, (double)k.way, (double)k.round, (double)k.next, (double)k.since, k.low, k.keep, k.load};
+    const double v[] = {(double)k.on, (double)k.flying, (double)k.doing, (double)k.silent, (double)k.hopeless, (double)k.saves, (double)k.vectored, (double)k.minds, (double)k.plan, (double)k.way, (double)k.round, (double)k.next, (double)k.since, k.low, k.keep, k.load};
     hashDoubles(h, v, sizeof v / sizeof v[0]);
 }
 
