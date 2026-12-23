@@ -153,7 +153,7 @@ const MILKY_FRAGMENT = /* glsl */ `
   varying vec2 vAt;
   void main() {
     vec3 c = texture2D(uMap, vAt).rgb;
-    gl_FragColor = vec4(c * c * uSeen, 1.0);
+    gl_FragColor = vec4(c * c * (0.35 + 0.9 * c.g) * uSeen, 1.0);   // its bright clouds stand out of the faint
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
@@ -203,6 +203,8 @@ export const sky = {
     const grass = ctx.airport && ctx.airport.group.children.find((m) => m.isMesh);
     if (grass) grass.visible = false;
     this.grass = grass;
+    // KDFW's runways are of pale concrete, which stands out from the grass a long way off; earth-country.js's TONES are these
+    for (const m of ctx.airport ? ctx.airport.group.children : []) if (m.isMesh && m !== grass && m.material.map) m.material.color.multiplyScalar(1.35);
     this.fieldFar = null;
 
     // the Moon
@@ -354,7 +356,8 @@ export const sky = {
     // the airfield's lights, turned down by day as they are: at one brightness they flare on a sunlit field
     if (ctx.earth) { ctx.earth.time = ctx.s.t; ctx.earth.ratio = ctx.renderer.getPixelRatio(); ctx.earth.moon = { dir: three(seen.dir), lit: k.moonLit }; }
     const up0 = dot(sunSite, [0, 0, 1]), lamps = ctx.airport && ctx.airport.material.uniforms.uLightGain;
-    if (lamps) lamps.value = 0.16 + 0.84 * clamp01((0.1 - up0) / 0.16);
+    // and from the air by day they are hardly seen: a thousand of them, a pixel each, would draw the taxiways in neon
+    if (lamps) { const night = clamp01((0.1 - up0) / 0.16), high = clamp01((ctx.alt - 250) / 2200); lamps.value = night + (1 - night) * 0.16 * (1 - 0.86 * high); }
 
     // the field's flat drawing gives way to the globe's own painting of it once the eye is well off, where cloud may come
     // between them, which nothing drawn after the globe can go behind; its lights stay
@@ -373,7 +376,11 @@ export const sky = {
     basis(this.stars.matrix, X, Y, Z, 1, [0, 0, 0]);
     this.stars.matrixWorldNeedsUpdate = true;
     for (const m of [this.milky, this.planets]) if (m) { m.matrix.copy(this.stars.matrix); m.matrixWorldNeedsUpdate = true; m.visible = dark > 0.01; }
-    if (this.milky) this.milkyUniforms.uSeen.value = 0.13 * dark * dark;
+    // the Milky Way only to an eye with no Sun and no sunlit ground to dazzle it: a trace by day in orbit, all of it by night
+    if (this.milky) {
+      const dip = Math.acos(Math.min(1, RE / (RE + Math.max(0, ctx.alt)))), high = Math.asin(Math.max(-1, Math.min(1, dot(sunSite, up)))) + dip;
+      this.milkyUniforms.uSeen.value = 0.15 * dark * dark * (0.1 + 0.9 * clamp01(-high / 0.12));
+    }
     if (this.planetsAt === null || Math.abs(k.jd - this.planetsAt) > 0.02) {   // where they are, every half hour of the flight's clock
       this.planetsAt = k.jd;
       const p = this.planets.geometry.attributes;
