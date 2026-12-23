@@ -137,7 +137,7 @@ export const boom = {
 
   pose(ctx, base, { axes, P, up }) {
     const view = ctx.VIEWS[ctx.state.view], c = ctx.camera;
-    this.fov = 60;
+    this.fov = base.fov || 60;   // another feature's lens, where it has placed the eye (features.js, pose)
     const eye = view === GROUND_VIEW ? this.fromTheGround(ctx, P) : view === 'chase' ? this.fromTheFlank(ctx, base, axes, P, up) : null;
     if (c.fov !== this.fov) { c.fov = this.fov; c.updateProjectionMatrix(); }
     return eye;

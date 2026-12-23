@@ -128,7 +128,7 @@ const SHEET_FRAG = /* glsl */ `
     float px = most * (1.0 - exp(-uIndex * vDp * slant * uFocal / most)) * exp(-off / 9.0);   // as far as the light is bent, as drawn
     // Edge on, and only there, the light that crosses it is turned enough to leave a dark line where the shock is and a bright one
     // just within, which is what a shadowgraph shows; about them the sheet is a breath on the picture, and square on it is nothing.
-    float dark = exp(-off * off / 1.6), light = exp(-pow((off - 2.5) / 1.3, 2.0)), breath = 0.11 * smoothstep(0.42, 0.0, edge) * (1.0 - 0.5 * dark);
+    float dark = exp(-off * off / 1.6), light = exp(-(off - 2.5) * (off - 2.5) / 1.7), breath = 0.11 * (1.0 - smoothstep(0.0, 0.42, edge)) * (1.0 - 0.5 * dark);
     float hard = uHard * sqrt(clamp(vDp / 1300.0, 0.0, 1.0)) * (1.0 + 0.7 * rough) * exp(-vAge * 0.10);
     float shade = hard * (0.50 * light + breath - 0.62 * dark), seen = uFade * vHere * smoothstep(0.0, 3.0, vHigh) * smoothstep(1.0, 6.0, far) * (1.0 - uOpen * smoothstep(0.45, 0.85, vSide));
     float shown = seen * clamp(5.0 * abs(shade) + 0.5 * smoothstep(0.6, 2.0, px), 0.0, 1.0);
@@ -296,9 +296,9 @@ export class Vapour {
           vec2 a = vec2(q.y - ${n1(MID)}, q.z), b = vec2(q.y - h.x, q.z);
           float r = length(a), skin = r / max(length(b / max(h.yz, vec2(0.05))), 1e-3), u = (${n1(SHOULDER)} - q.x) / (${n1(SHOULDER)} - shockAt(r));
           if (u <= 0.0 || u > 1.0) return vec3(0.0, 0.0, uWide);
-          float flank = skin + 0.35 + (uWide - skin) * pow(u, 0.68), out_ = (r - skin) / max(flank - skin, 0.3);
+          float flank = skin + 0.35 + (uWide - skin) * pow(max(u, 0.0), 0.68), out_ = (r - skin) / max(flank - skin, 0.3);
           // the air it runs through is drawn out along the way and is never evenly damp
-          vec2 n = texture(uNoise, vec3((q.x + uRun) * 0.010, a * 0.043)).rg;
+          vec2 n = textureLod(uNoise, vec3((q.x + uRun) * 0.010, a * 0.043), 0.0).rg;
           float in_ = 1.0 - smoothstep(mix(0.30, 0.80, u), 1.02, out_ + 0.34 * (n.x - 0.5) + 0.12 * (n.y - 0.5));
           // colder over the back, where the wing lifts, than under the belly; and a little less by the skin
           float lift = mix(0.50, 1.0, smoothstep(-0.7, 0.5, a.x / max(r, 0.1)));
@@ -324,7 +324,7 @@ export class Vapour {
           for (int i = 0; i < STEPS; i++, t += dt) {
             vec3 q = o + d * t, c = cloud(q);
             if (c.x < 0.004) continue;
-            vec4 m = texture2D(uDrops, vec2((c.y * ${(TABLE.across - 1).toFixed(1)} + 0.5) / ${TABLE.across.toFixed(1)}, row));
+            vec4 m = textureLod(uDrops, vec2((c.y * ${(TABLE.across - 1).toFixed(1)} + 0.5) / ${TABLE.across.toFixed(1)}, row), 0.0);
             float k = m.a * c.x * uOn, take = 1.0 - exp(-k * dt);
             // how much cloud is between it and the Sun: along the chord of a round as wide as the cloud there
             vec2 a = vec2(q.y - ${n1(MID)}, q.z);
@@ -437,7 +437,7 @@ export class Ground {
         ${NOISE}
         void main() {
           float r = length(vQ), n = noise3(vec3(vQ.x * 3.4, vQ.y * 1.6, vSeed * 40.0)) * 0.6 + noise3(vec3(vQ.x * 8.0, vQ.y * 3.0, vSeed * 71.0)) * 0.4;
-          float a = 0.55 * vA * smoothstep(1.0, 0.1, r + 0.6 * (n - 0.5)) * (0.25 + 1.0 * n);
+          float a = 0.55 * vA * (1.0 - smoothstep(0.1, 1.0, r + 0.6 * (n - 0.5))) * (0.25 + 1.0 * n);
           if (a < 0.004) discard;
           gl_FragColor = vec4(uColour * uLight * (0.75 + 0.35 * vQ.y), 1.0);
           #include <tonemapping_fragment>
@@ -512,7 +512,7 @@ export class GroundLine {
         uniform float uLight;
         varying vec2 v;
         void main() {   // across it: bright ahead, dark behind, as a shadowgraph's shock is
-          float up = exp(-pow((v.x - 0.35) * 5.5, 2.0)), down = exp(-pow((v.x + 0.15) * 4.0, 2.0));
+          float a = (v.x - 0.35) * 5.5, b = (v.x + 0.15) * 4.0, up = exp(-a * a), down = exp(-b * b);
           vec3 c = vec3(1.0) * uLight * up;
           gl_FragColor = vec4(c, 1.0);
           #include <tonemapping_fragment>
@@ -619,7 +619,7 @@ export class Struck {
         ${NOISE}
         void main() {
           float n = noise3(vec3(vQ.x * 3.0, vQ.y * 1.4, vSeed * 40.0)) * 0.6 + noise3(vec3(vQ.x * 9.0, vQ.y * 3.0, vSeed * 71.0)) * 0.4;
-          float a = 0.80 * vA * smoothstep(1.0, 0.15, length(vQ) + 0.7 * (n - 0.5)) * (0.2 + 1.1 * n);
+          float a = 0.80 * vA * (1.0 - smoothstep(0.15, 1.0, length(vQ) + 0.7 * (n - 0.5))) * (0.2 + 1.1 * n);
           if (a < 0.004) discard;
           gl_FragColor = vec4(uColour * uLight * (0.8 + 0.3 * vQ.y), 1.0);
           #include <tonemapping_fragment>
