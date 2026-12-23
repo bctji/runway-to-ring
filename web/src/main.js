@@ -11,6 +11,7 @@ import { origin } from '../../../web/src/scene-math.js';
 import KDFW from '../../../web/data/kdfw.json' with { type: 'json' };
 import { AUTO, DT, HUB_PORT_M, PH, SAS, START, loadCore } from './core.js';
 import { Craft } from './craft.js';
+import { EYE } from './craft-shape.js';
 import { ridingDeck } from './dock-hud.js';
 import { FEATURES } from './features.js';
 import * as frames from './frames.js';
@@ -344,7 +345,7 @@ async function main() {
     const look = input.look;
     if (VIEWS[state.view] === 'cockpit') {
       const bodyUp = scale(axes.down, -1);
-      const eye = add(add(P, scale(axes.fwd, 11.6)), scale(bodyUp, 1.85));
+      const eye = add(add(P, scale(axes.fwd, EYE[0])), scale(bodyUp, EYE[1]));   // the pilot's, in the seat (craft-shape.js)
       const ahead = add(axes.fwd, scale(bodyUp, -0.12));
       const yawed = add(scale(ahead, Math.cos(look.az)), scale(axes.right, -Math.sin(look.az)));
       return { eye, target: add(eye, yawed), up: bodyUp };

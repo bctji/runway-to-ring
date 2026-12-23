@@ -43,7 +43,7 @@ export function noiseBlock() {
 // volumes to stop at.
 export class CraftDepth {
   constructor() {
-    this.uniforms = { uCraftDepth: { value: null }, uCraftRange: { value: new THREE.Vector2(1, 400) }, uCraftOn: { value: 0 }, uPicture: { value: new THREE.Vector2(1, 1) } };
+    this.uniforms = { uCraftDepth: { value: null }, uCraftRange: { value: new THREE.Vector2(1, 400) }, uCraftOn: { value: 0 }, uPicture: { value: new THREE.Vector2(1, 1) }, uClear: { value: 0 } };   // uClear: from the seat, how far off the canopy is, m: what glows or hides begins outside it
     this.material = new THREE.MeshBasicMaterial({ colorWrite: false });
     this.material.onBeforeCompile = (shader) => { shader.vertexShader = oneBone(shader.vertexShader); };
     this.material.customProgramCacheKey = () => 'craft-depth';
@@ -61,7 +61,7 @@ export class CraftDepth {
       u.uCraftDepth.value = this.target.depthTexture;
     }
     const far = craft.group.position.length() + 60, c = this.camera;
-    Object.assign(c, { fov: camera.fov, aspect: camera.aspect, near: Math.max(0.5, far - 120), far });
+    Object.assign(c, { fov: camera.fov, aspect: camera.aspect, near: far < 80 ? 0.15 : Math.max(0.5, far - 120), far });
     c.position.copy(camera.position);
     c.quaternion.copy(camera.quaternion);
     c.updateProjectionMatrix();
@@ -96,7 +96,7 @@ export const RAY = /* glsl */ `
   precision highp sampler3D;
   uniform sampler2D uCraftDepth;
   uniform vec2 uCraftRange, uPicture;
-  uniform float uCraftOn;
+  uniform float uCraftOn, uClear;
   uniform sampler3D uNoise;
   uniform float uClock;         // the flight's, s
   varying vec3 vHere;           // the volume's surface, its own frame, m

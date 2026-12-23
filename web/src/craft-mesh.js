@@ -172,6 +172,31 @@ export function cut(polys, outline) {
   return { inside, outside };
 }
 
+// Polygons that meet along a line but not at the same corners: on a curved surface the one's straight edge and the
+// other's bent one leave a sliver of nothing between them. So every corner of any of the lists that lies on an edge of
+// another polygon is put into that edge too. Takes lists of polygons and gives back the same lists, stitched.
+export function stitch(lists) {
+  const cell = 0.5, near = new Map(), at = (x, y) => `${x},${y}`, seen = new Set();
+  for (const p of lists.flat()) for (const q of p) {
+    if (seen.has(key(q))) continue;
+    seen.add(key(q));
+    const k = at(Math.floor(q[0] / cell), Math.floor(q[1] / cell));
+    if (!near.has(k)) near.set(k, []);
+    near.get(k).push(q);
+  }
+  const edge = (a, b) => {
+    const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy, on = [];
+    if (L2 < 1e-9) return on;
+    const e = 1e-4, lo = [Math.min(a[0], b[0]) - e, Math.min(a[1], b[1]) - e], hi = [Math.max(a[0], b[0]) + e, Math.max(a[1], b[1]) + e];
+    for (let i = Math.floor(lo[0] / cell); i <= Math.floor(hi[0] / cell); i++) for (let j = Math.floor(lo[1] / cell); j <= Math.floor(hi[1] / cell); j++) for (const q of near.get(at(i, j)) || []) {
+      const t = ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / L2;
+      if (t * t * L2 > e * e && (1 - t) * (1 - t) * L2 > e * e && t > 0 && t < 1 && Math.hypot(q[0] - a[0] - dx * t, q[1] - a[1] - dy * t) < e) on.push([t, q]);
+    }
+    return on.sort((u, v) => u[0] - v[0]).map(([, q]) => q);
+  };
+  return lists.map((list) => list.map((p) => p.flatMap((a, i) => [a, ...edge(a, p[(i + 1) % p.length])])));
+}
+
 const key = (q) => `${Math.round(q[0] * 2e4)},${Math.round(q[1] * 2e4)}`;
 
 // The outline of a set of polygons: the edges that only one of them has, each [a, b].

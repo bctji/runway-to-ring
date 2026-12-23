@@ -10,7 +10,7 @@ import { cross3, dot3, len3, moved, sub3, turned } from '../src/craft-mesh.js';
 import { CRAFT_OUT, Motion, THROW, TIMES, pressed } from '../src/craft-motion.js';
 import { DETAIL, ZONE, buildCraft } from '../src/craft-parts.js';
 import {
-  BELLY, BONE, BONES, DOORS, GEAR, GROUND, LENGTH, MOUTH, NOSE, PROBE, SPAN, gearTravel, lowY, mouth, navLights, pose, section, thrusters, topY,
+  BELLY, BONE, BONES, DOORS, EYE, GEAR, GROUND, LENGTH, MOUTH, NOSE, PROBE, SPAN, gearTravel, lowY, mouth, navLights, pose, section, thrusters, topY,
 } from '../src/craft-shape.js';
 
 const core = (name) => readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'core', name), 'utf8');
@@ -109,6 +109,34 @@ test('from outside, nothing of the skin is seen from behind: it has no hole', ()
   assert.equal(behind, 0, `${behind} of ${hits} rays met the back of something, at ${seen.slice(0, 4)}`);
 });
 
+test('from the pilot\'s seat the outside is seen by the windows and no other way', () => {
+  const { craft, glass } = built[1], m = pose({ gear: 0, probe: 0, aboard: 1 }), T = [], cabin = new Set([ZONE.cabin, ZONE.screen]);
+  for (const s of [craft, glass]) {
+    const at = Array.from({ length: s.corners }, (_, i) => moved(m[s.bone[i]], s.at(i)));
+    for (let i = 0; i < s.idx.length; i += 3) { const k = s.idx[i], [a, b, c] = [at[k], at[s.idx[i + 1]], at[s.idx[i + 2]]]; if (len3(sub3(a, EYE)) < 7) T.push([a, sub3(b, a), sub3(c, a), s === glass ? 'pane' : cabin.has(s.tone[4 * k + 3]) ? 'cabin' : 'else']); }
+  }
+  let out = 0, panes = 0;
+  const seen = [], n = 2500;
+  for (let k = 0; k < n; k++) {
+    const y = 1 - (2 * (k + 0.5)) / n, r = Math.sqrt(1 - y * y), a = k * 2.399963, d = [r * Math.cos(a), y, r * Math.sin(a)];
+    let best = 1e9, what = 'nothing', pane = false;
+    for (const [o, e1, e2, kind] of T) {
+      const h = cross3(d, e2), det = dot3(e1, h);
+      if (Math.abs(det) < 1e-12) continue;
+      const s = sub3(EYE, o), u = dot3(s, h) / det;
+      if (u < 0 || u > 1) continue;
+      const q = cross3(s, e1), v = dot3(d, q) / det, t = dot3(e2, q) / det;
+      if (v < 0 || u + v > 1 || t <= 0) continue;
+      if (kind === 'pane') pane = true;
+      else if (det > 0 && t < best) { best = t; what = kind; }   // a face seen from behind is not drawn
+    }
+    if (what === 'cabin' && best < 3) continue;
+    if (pane) panes++; else { out++; seen.push(d.map((v) => v.toFixed(2)).join(' ')); }
+  }
+  assert.ok(panes > 0.1 * n, `only ${panes} of ${n} ways are out of a window`);
+  assert.equal(out, 0, `${out} of ${n} ways lead out by no window, toward ${seen.slice(0, 4).join(' | ')}`);
+});
+
 test('the gear stows inside the skin, its doors open before a leg moves, and the big ones shut again behind it', () => {
   const { craft } = built[1], at = posed(craft, { gear: 0 }), stowed = new Set(['legN', 'pistonN', 'wheelN', 'legL', 'pistonL', 'wheelL', 'legR', 'pistonR', 'wheelR'].map((n) => BONE[n]));
   let out = 0;
@@ -116,6 +144,7 @@ test('the gear stows inside the skin, its doors open before a leg moves, and the
   assert.ok(out === 0, `something of the gear stands ${out.toFixed(2)} m out of the skin`);
   at.forEach((p, k) => {   // and each wheel in its bay, clear of the walls the doors shut in
     const n = BONES[craft.bone[k]], z = Math.abs(p[2]);
+    if (/N$/.test(n) && /^(leg|piston|wheel)/.test(n)) assert.ok(p[1] < 0.1, `${n} through the bay's roof at ${p}: into the cockpit`);
     if (n === 'wheelN') assert.ok(p[0] > DOORS.nose.x[0] && p[0] < DOORS.nose.x[1] && z < DOORS.nose.z, `the nose wheel at ${p}`);
     if (n === 'wheelL' || n === 'wheelR') assert.ok(p[0] > DOORS.inner.x[0] && p[0] < DOORS.inner.x[1] && z > DOORS.inner.z[0] && z < DOORS.inner.z[1], `${n} at ${p}`);
   });

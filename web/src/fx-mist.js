@@ -81,7 +81,7 @@ const FRAG = /* glsl */ `
   void main() {
     vec3 o = vEye, d = normalize(vHere - o), inv = 1.0 / (d + vec3(1e-7));
     vec3 a = (uLow - o) * inv, b = (uHigh - o) * inv, lo = min(a, b), hi = max(a, b);
-    float t0 = max(0.0, max(lo.x, max(lo.y, lo.z))), t1 = min(min(hi.x, min(hi.y, hi.z)), min(toCraft(), toFloor(o, d, uFloor)));
+    float t0 = max(uClear, max(lo.x, max(lo.y, lo.z))), t1 = min(min(hi.x, min(hi.y, hi.z)), min(toCraft(), toFloor(o, d, uFloor)));
     if (t1 <= t0) discard;
     float dt = (t1 - t0) / float(STEPS), t = t0 + dt * speck(), clear = 1.0;
     float glance = dot(d, uSun);

@@ -34,7 +34,7 @@ const FRAG = /* glsl */ `
   ${RAY}
   ${SPAN_AT}
   uniform vec3 uFlow, uHot, uRim;
-  uniform float uStrength, uFar;
+  uniform float uStrength, uFar, uAboard;   // uAboard: 1 for an eye in the cockpit
   // The craft as a slab, near enough for its glow: how far out of it q is, and the way out.
   vec4 offCraft(vec3 q) {
     float s = spanAt(clamp(q.x, -15.4, 15.99)), side = abs(q.z) - s, fore = q.x - 15.9, aft = -15.4 - q.x;
@@ -46,7 +46,7 @@ const FRAG = /* glsl */ `
   }
   void main() {
     vec3 o = vEye, d = normalize(vHere - o);
-    float up = max(uFlow.y, 0.12), t0 = 0.0, t1 = toCraft(), start = speck();
+    float up = max(uFlow.y, 0.12), t0 = uClear, t1 = toCraft(), start = speck();
     // the ray in the carried axes, where it is a straight line too: cut to the hull
     float b0 = (o.y + 0.5) / up, b1 = d.y / up;
     vec2 p0 = o.xz - uFlow.xz * b0, p1 = d.xz - uFlow.xz * b1;
@@ -85,7 +85,7 @@ const FRAG = /* glsl */ `
       for (int i = 0; i < WAKE; i++, t += dt) {
         float back = b0 + b1 * t;
         vec2 p = p0 + p1 * t;
-        float edge = min(min(spanAt(p.x) - abs(p.y), (p.x + 15.6) * up), 16.0 - p.x), draw_ = 0.105 * back;
+        float edge = min(min(spanAt(p.x) - sqrt(p.y * p.y + 0.4), (p.x + 15.6) * up), 16.0 - p.x), draw_ = 0.105 * back;
         vec3 along = vec3(back * 0.0060 + p.x * uFlow.x * 0.006 - run, p.x * 0.030, p.y * 0.046);
         #if WAKE > 8
           float ribs = smoothstep(0.32, 0.80, texture(uNoise, along).r * 0.75 + texture(uNoise, along * vec3(2.1, 2.2, 1.9)).r * 0.35);
@@ -95,10 +95,17 @@ const FRAG = /* glsl */ `
         float sheet = exp(-pow((edge - draw_) / (0.40 + 0.05 * back), 2.0));
         float middle = smoothstep(draw_ - 0.5, draw_ + 5.0, edge) * smoothstep(14.0, 40.0, back) * 0.42;
         float wake = (sheet * (0.30 + 0.30 * smoothstep(0.0, 16.0, back)) + middle) * ribs * exp(-back / 30.0) * smoothstep(3.0, 13.0, back + 5.0 * sheet) * smoothstep(uFar, uFar - 16.0, back);
+        if (uAboard > 0.5) {
+          // from the seat it is close overhead: threads of it no wider than a hand, racing back, that gather and break
+          float fine = texture(uNoise, vec3(back * 0.011 - uClock * 2.3, p.x * 0.16, p.y * 0.19)).g * texture(uNoise, vec3(back * 0.017 - uClock * 3.1, p.y * 0.41, p.x * 0.33)).g;
+          wake *= 0.03 + 6.5 * pow(smoothstep(0.16, 0.50, fine), 1.6);
+        }
         sum += (uRim + uHot * 0.9 * exp(-back / 9.0)) * wake * dt;
       }
     }
     float quiver = 1.0 + 0.10 * (texture(uNoise, vec3(uClock * 0.9, 0.3, uClock * 0.37)).r - 0.5);
+    // and now and then a flash: the wake behind lighting up at once, a few times a second, never twice alike
+    if (uAboard > 0.5) quiver *= 0.72 + 1.5 * smoothstep(0.60, 0.80, texture(uNoise, vec3(uClock * 0.41, 0.71, uClock * 0.23)).g);
     gl_FragColor = vec4(sum * uStrength * quiver, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -123,7 +130,7 @@ export class Sheath {
   constructor(steps, depth) {
     this.uniforms = {
       ...depth.uniforms, uNoise: { value: noiseBlock() }, uClock: { value: 0 }, uFar: { value: 40 },
-      uFlow: { value: new THREE.Vector3(-1, 0, 0) }, uHot: { value: new THREE.Vector3() }, uRim: { value: new THREE.Vector3() }, uStrength: { value: 0 },
+      uFlow: { value: new THREE.Vector3(-1, 0, 0) }, uHot: { value: new THREE.Vector3() }, uRim: { value: new THREE.Vector3() }, uStrength: { value: 0 }, uAboard: { value: 0 },
     };
     this.volume = new Volume(prism(), { vertexShader: VERT, fragmentShader: FRAG, uniforms: this.uniforms, defines: steps < 10 ? { LAYER: 4, WAKE: 4 } : { LAYER: Math.min(18, Math.round(steps * 0.8) + 2), WAKE: Math.min(24, Math.round(steps * 1.15) + 1) }, order: 4 });
     this.mesh = this.volume.mesh;
@@ -131,8 +138,8 @@ export class Sheath {
   }
 
   // glow: sheath's; flow: the air's way past the craft, the craft's frame; eye: in that frame; near: how close to the
-  // eye the picture starts, m.
-  update(glow, flow, clock, eye, near = 1) {
+  // eye the picture starts, m; aboard: whether it is in the cockpit.
+  update(glow, flow, clock, eye, near = 1, aboard = false) {
     this.mesh.visible = glow.strength > 0.004;
     if (!this.mesh.visible) return;
     const u = this.uniforms, far = (14 + 44 * glow.strength) * this.reach, up = Math.max(flow[1], 0.12), back = (eye[1] + 0.5) / up;   // far: how far back the wake is drawn
@@ -143,6 +150,7 @@ export class Sheath {
     u.uHot.value.set(...glow.core).multiplyScalar(2.0);
     u.uRim.value.set(...glow.edge).multiplyScalar(0.85);
     u.uStrength.value = glow.strength;
+    u.uAboard.value = aboard ? 1 : 0;
     this.volume.within(back > AHEAD - near / up && back < far + near / up && HULL.every(([a, b, c]) => a * x + b * z < c + 1.6 * near));
   }
 
