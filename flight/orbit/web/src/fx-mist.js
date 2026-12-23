@@ -35,7 +35,7 @@ const FRAG = /* glsl */ `
   uniform float uSpeed;     // m/s
   uniform vec3 uSun, uSunLight, uSkyLight;
   uniform vec4 uFloor;
-  vec2 grain(vec3 p) { return texture(uNoise, p).rg; }
+  vec2 grain(vec3 p) { return textureLod(uNoise, p, 0.0).rg; }
   float mist(vec3 q) {
     float D = 0.0, run = uClock * uSpeed, tail = smoothstep(uLow.x, uLow.x + 0.6 * (-15.0 - uLow.x) + 1.0, q.x);   // handed on to the strands behind up = clamp(uFlow.y * 2.2, 0.15, 1.0), az = abs(q.z);
     float s = spanAt(max(q.x, -15.0)), past = max(0.0, -15.0 - q.x);

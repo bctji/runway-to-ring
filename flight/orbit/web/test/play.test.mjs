@@ -53,7 +53,7 @@ test('on a desktop, by keys and clicks: one key does one thing, the tour, the wa
     await p.waitForFunction((v) => window.orbitSketch.state.view !== v, view, WAIT);
     assert.equal(await p.evaluate(() => document.activeElement && document.activeElement.tagName), 'BODY');
     await p.keyboard.press('Enter');
-    await heard(p, /dock there first/);
+    await heard(p, /The walk starts docked at the hub/);
     assert.equal(await p.evaluate(() => window.orbitSketch.state.view), (view + 1) % 3, 'Enter left the view alone');
 
     // the controls handed back on the way home go to the crew flying home, not to the crew to orbit
@@ -106,7 +106,7 @@ test('on a desktop, by keys and clicks: one key does one thing, the tour, the wa
     // a flight's key while walking says why it waits, rather than nothing
     await forget(p);
     await p.keyboard.press('v');
-    await heard(p, /^Aboard the Ring: the flight's keys wait/);
+    await heard(p, /^Out of the craft: the flight's keys wait/);
     await p.evaluate(() => window.orbitSketch.ctx.walk.stop(null));
 
     // a start again puts the telescope away, and the camera back behind the craft
