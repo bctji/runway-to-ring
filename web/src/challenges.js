@@ -123,7 +123,7 @@ export const CHALLENGES = [
       };
     },
     line: (run, { s, ret }) => (run.down ? `down: brakes, and straight · ${s.tas.toFixed(0)} m/s`
-      : `${fmtDistance(Math.hypot(s.siteE, s.siteN))} to the threshold · ${fmtDistance(s.alt)} up · needs ${s.alt > 20 ? (Math.hypot(s.siteE, s.siteN) / s.alt).toFixed(1) : '–'} to 1, it glides 5.8`),
+      : `${fmtDistance(Math.hypot(s.siteE, s.siteN))} to go · ${fmtDistance(s.alt)} up · needs ${s.alt > 20 ? (Math.hypot(s.siteE, s.siteN) / s.alt).toFixed(1) : '–'} : 1 of its 5.7`),
   },
   {
     id: 'slalom', name: 'Seven rings to 17C', scene: SCENE.aerobatics, par: 58, art: 'rings',

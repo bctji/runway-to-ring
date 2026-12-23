@@ -125,7 +125,7 @@ export const CARDS = [
 export const OFF_MENU = [
   {
     scene: SCENE.glide, name: 'The tank dry', where: '12 km from 17C, 2.7 km up',
-    view: 'chase', look: { az: 0, el: 0.2, dist: 62 }, homeward: true,
+    view: 'chase', look: { az: 0, el: 0.37, dist: 62 }, homeward: true,   // high enough to see the runway over the fins, all the way down
     say: 'Gliding, 12 km from 17C, and nothing in the tank. Your controls',
   },
 ];
