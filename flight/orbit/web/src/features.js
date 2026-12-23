@@ -5,7 +5,8 @@
 //   init(ctx)            once, when the scene is built
 //   command(name, ctx)   a page command, from a key or a button; true if it took it
 //   slow(ctx)            the most the time may run at now, before the core steps (Infinity: as it is set)
-//   pose(ctx, base, { axes, P, up })   the eye placed by the feature: { eye, target, up } (site frame), or null to leave base
+//   pose(ctx, base, { axes, P, up })   the eye placed by the feature: { eye, target, up } (site frame), and fov, degrees, where
+//                        its lens is not the page's; or null to leave base, which may be an earlier feature's
 //   update(ctx)          each frame, after the core has stepped and the camera is placed, before drawing
 //   over(ctx)            drawn over the finished scenes, before the glow and the tone curve
 //   hud(ctx)             more readout lines: an array of strings
@@ -38,6 +39,7 @@ import { sky } from './sky.js';
 import { perf } from './perf.js';
 import { sound } from './sound.js';
 import { tour } from './tour.js';
+import { showing } from './tv-show.js';
 import { tv } from './tv-view.js';
 import { walk } from './walk-view.js';
 
@@ -45,4 +47,4 @@ import { walk } from './walk-view.js';
 // before the others, so anyone's command can end it. The open Ring's air comes next, for the others read its block. Those
 // that may move the camera (the deck, the autoland, thrust vectoring, and last the sound barrier's shake) come before the
 // flight director and the effects, so that what those draw is drawn from where the eye is.
-export const FEATURES = [front, tour, ringAir, ringView, sky, dock, ret, walk, map, deck, autoland, tv, boom, replay, challenges, scenes, pads, fd, fx, sound, perf];
+export const FEATURES = [front, tour, ringAir, ringView, sky, dock, ret, walk, map, deck, autoland, tv, showing, boom, replay, challenges, scenes, pads, fd, fx, sound, perf];

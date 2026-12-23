@@ -84,13 +84,14 @@ export const challenges = {
     }
   },
 
-  now(ctx) { const { s, dock, deck, ret } = ctx.core; return { s, dock, deck, ret }; },
+  now(ctx) { const { s, dock, deck, ret, autoland: al } = ctx.core; return { s, dock, deck, ret, al }; },
 
   start(ctx, id, more) {
     const task = challengeOf(id);
     this.end();
     if (!task || !scenes.go(ctx, task.scene, more)) return;
     this.task = task;
+    if (id === 'path' && ctx.autoland && ctx.autoland.take) ctx.autoland.take(ctx);   // its start point has the autoland flying: handed over as on any approach
     // The flight director has another way in mind: round to the field over Dallas, and on the glide one that wants a drive.
     this.quiet = id === 'glide' || id === 'slalom';
     // and the status line would offer the crew the way home at every moment; asked for, they still get it (command)
@@ -102,7 +103,7 @@ export const challenges = {
     this.panel.classList.add('shown');
     document.body.classList.add('tasked');
     const best = this.bests[id];
-    ctx.say(best === undefined ? `${task.name}: by hand, and the clock is running` : `${task.name}: ${best} to beat`);
+    if (id !== 'path') ctx.say(best === undefined ? `${task.name}: by hand, and the clock is running` : `${task.name}: ${best} to beat`);
   },
 
   end() {

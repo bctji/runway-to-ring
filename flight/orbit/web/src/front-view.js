@@ -172,7 +172,8 @@ export const front = {
     if (all.length !== this.count) this.arrange([...all]);
     const { s, dock, deck, ret } = ctx.core, hands = ctx.input.hands, skipping = ctx.state.skipping;
     const waits = Math.round(s.auto) === AUTO.return && ret && [RET_PH.wait, RET_PH.depart].includes(Math.round(ret.phase));
-    const offered = offers(s, { dock, deck, home: !!ret && canReturn(s, ret, deck).ok, skips: !!waits, walking: !!(ctx.walk && ctx.walk.v.on) });
+    const offered = offers(s, { dock, deck, home: !!ret && canReturn(s, ret, deck).ok, skips: !!waits,
+      stepOut: !!deck && deck.onDeck > 0.5 && Math.round(s.auto) === AUTO.off && !!ctx.core.ringAir && ctx.core.ringAir.open > 0.5, walking: !!(ctx.walk && ctx.walk.v.on) });
     const on = lit(s, hands, { dock, skipping }), five = thumbs(s, offered, { deck, hands, there: (c) => this.there.has(c), again: !!(ctx.replay && ctx.replay.button && !ctx.replay.button.hidden) });
     for (const b of all) {
       const c = b.dataset.cmd, at = c === 'more' ? five.length : five.indexOf(c);
