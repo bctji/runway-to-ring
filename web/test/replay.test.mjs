@@ -10,11 +10,11 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AUTOLAND_OUT } from '../src/autoland-hud.js';
 import { overPad, pathHeight, ringFrame, waysAt } from '../src/autoland-math.js';
-import { AFTER_S, EVERY_S, Tape, bridgeEye, bridgeOut, craftIn, cutFilm, filmAt, inPicture } from '../src/autoland-replay.js';
+import { AFTER_S, EVERY_S, Tape, bridgeEye, bridgeOut, craftIn, cutFilm, filmAt, inPicture, lensOn } from '../src/autoland-replay.js';
 import { AUTO, Core, DT, RING } from '../src/core.js';
 import { DECK_OUT } from '../src/deck-hud.js';
 import { DOCK_OUT } from '../src/dock-hud.js';
-import { bodyAxes, dot, length, sub } from '../src/frames.js';
+import { add, bodyAxes, dot, length, scale, sub } from '../src/frames.js';
 import { RING_AIR_OUT } from '../src/ring-air.js';
 import { SCENE } from '../src/scenes-cards.js';
 
@@ -95,7 +95,7 @@ test('the film: a camera on for every moment from the fix to after the touch, ab
     const now = filmAt(film, clock);
     tape.put(now.t, core);
     const craft = seen(core.s), e = now.shot.eye(craft, film.pad), h = RING.floor - Math.hypot(e.eye[0], e.eye[2]);
-    if (was !== null && now.t < was) assert.fail(`the flight goes back at ${clock} s`);
+    if (was !== null) assert.ok(now.t > was && now.t - was < 2.6 / 30 + 1e-6, `at ${clock.toFixed(2)} s, ${now.shot.name}: the flight goes on, ${(now.t - was).toFixed(3)} s in a frame, across a cut as within a shot`);
     was = now.t;
     assert.ok(h > 1, `${now.shot.name}: the eye ${h.toFixed(2)} m over the floor`);
     assert.ok(Math.abs(e.eye[1]) < RING.width / 2 - 20, 'and between the walls');
@@ -104,6 +104,10 @@ test('the film: a camera on for every moment from the fix to after the touch, ab
     if (now.shot.name === 'AT A GATE' && !gone) { const g = inPicture(e, overPad(film.pad, 1035, pathHeight(1035)), W, H); assert.ok(g && g[0] > 100 && g[0] < W - 100 && g[1] > 60 && g[1] < H - 60, `the gate in the picture with it: ${g && g.map(Math.round)}`); }
     if (!inside && !gone) out.push(`${now.shot.name} ${(now.shot.to - now.t).toFixed(1)} s before its end: ${p && p.map(Math.round)}`);
     if (now.i !== cut) cut = now.i;
+    // on a phone held upright too, and at the touch the whole of it, nose to tail
+    const tall = { ...e, fov: lensOn(e.fov, 390 / 664) }, q = inPicture(tall, craft.place, 390, 664);
+    if (!gone) assert.ok(q && q[0] > 0 && q[0] < 390 && q[1] > 0 && q[1] < 664, `${now.shot.name} on a phone: the craft at ${q && q.map(Math.round)}`);
+    if (now.shot.name === 'THE TOUCH') for (const end of [-13, 14]) { const x = inPicture(tall, add(craft.place, scale(craft.fwd, end)), 390, 664); assert.ok(x && x[0] > 0 && x[0] < 390, `the touch on a phone: ${end} m along it at ${x && x.map(Math.round)}`); }
   }
   assert.deepEqual(out.slice(0, 5), [], `${out.length} looks without the craft`);
   assert.equal(filmAt(film, film.length + 0.01), null, 'and then it is over');

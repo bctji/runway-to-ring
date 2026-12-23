@@ -101,6 +101,10 @@ export class Tape {
 // The lens for the craft to fill `fills` of the picture's height across its wings, between two bounds, degrees.
 const lens = (away, fills, long, wide) => clamp((2 * Math.atan((9 * fills) / Math.max(away, 1))) / D2R, long, wide);
 
+// A camera's lens on a screen of this shape (width over height): wider up and down on a phone held upright, or a craft that
+// fills a wide picture would be cut off at both ends.
+export const lensOn = (fov, aspect) => Math.min(Math.max(fov, 84), (2 * Math.atan(Math.tan((fov * D2R) / 2) * Math.max(1, 1.45 / aspect) ** 0.75)) / D2R);
+
 // Where the open Ring's bridge on the way in stands: m of floor from the pad. The pads are between two spokes, and the craft
 // comes from spinward, under the next one's yoke.
 export function bridgeOut(pad) {
