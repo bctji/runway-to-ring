@@ -46,4 +46,44 @@ export async function wall() {
   const r = measure(ch.map((x) => x.subarray(FS / 2)));
   return { ...r, off: REF_LUFS - r.lufs };
 }
+
+// A scene by its inputs, 5 s of it: { over, fine, only: one voice kept, moments: the deck's played in it }.
+export async function scene({ over, fine = true, only = '', moments = false }) {
+  const ch = await play(5, (e) => {
+    const i = Object.assign(newInputs(), { volume: 0.7 }, over), m = mix(i, newMix());
+    if (i.open || i.onRing) e.openAir();
+    if (i.scene > 0.5) e.roomFor(i.scene, i.open > 0.5);
+    if (only) for (const k of VOICES) if (k !== only) m[k] = 0;
+    e.apply(m, 0, true);
+    if (moments) { e.pad(0.6, 1, 2); e.puff(0.8, 1, -1); e.swivelStop(1, 1); e.tick(1.2, 1); e.creak(1.4, 1); }
+  }, null, fine);
+  return measure(ch);
+}
+
+// A cue alone, in the quiet of its own place.
+export async function cue(name) {
+  const ring = ['step', 'land', 'ball', 'door', 'brake', 'hatch', 'bubble'].includes(name), far = name === 'bell';
+  const over = ring ? { scene: 1 } : far ? { open: 1, onGround: 0, outside: 1, delay: 0.2, path: 70 } : name === 'nwave' ? { outside: 1, heard: 0, onGround: 0 } : {};
+  return measure(await play(far ? 6 : 2.5, (e) => {
+    const i = Object.assign(newInputs(), { volume: 0.7 }, over), m = mix(i, newMix());
+    if (i.open) e.openAir();
+    if (i.scene) e.roomFor(i.scene);
+    for (const k of VOICES) m[k] = 0;
+    e.apply(m, 0, true);
+    CUES[name](e, 0.3, {});
+  }));
+}
+
+export async function steps(surface) {
+  const [l, r] = await play(1.5, (e) => { const m = mix(Object.assign(newInputs(), { volume: 0.7, scene: 1 }), newMix()); e.roomFor(1); for (const k of VOICES) m[k] = 0; e.apply(m, 0, true); for (let k = 0; k < 3; k++) e.step(0.2 + 0.4 * k, surface, 1, 1); });
+  let d2 = 0, e2 = 0;   // the share of the energy in its highest notes, by a first difference
+  for (let i = 1; i < l.length; i++) { d2 += (l[i] - l[i - 1]) ** 2; e2 += l[i] * l[i]; }
+  return { ...measure([l, r]), bright: d2 / e2 };
+}
+
+// The cockpit at full power, everything drawn down by `depth` dB from the start and held there.
+export async function ducked(depth) {
+  const ch = await play(5, (e) => { e.apply(mix(Object.assign(newInputs(), { volume: 0.35, thr: 0.5, onGround: 0, rho: 0 }), newMix()), 0, true); if (depth > 0) e.duck({ t: 0, depth, attack: 0.01, hold: 10, release: 0.1 }); });
+  return measure(ch.map((x) => x.subarray(2 * FS)));
+}
 export { CUES, LEVEL, REF_LUFS, TRIM };

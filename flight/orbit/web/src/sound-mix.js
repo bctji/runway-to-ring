@@ -49,10 +49,10 @@ export const LEVEL = {
   shear: 0.04,         // and its metallic shear
   spool: 0.022,        // and its pumps, which run down slowly when it stops
   kick: 0.3,           // the throttle moving: the hull is struck by the change
-  wind: 0.6,           // the air over the skin at the highest dynamic pressure of the ascent
-  windLow: 0.4,        // the same, through the skin
-  buffet: 0.85,        // a wing past its smooth angle
-  plasma: 0.75,        // an entry at its hottest
+  wind: 0.5,           // the air over the skin at the highest dynamic pressure of the ascent
+  windLow: 0.34,       // the same, through the skin
+  buffet: 0.64,        // a wing past its smooth angle
+  plasma: 0.66,        // an entry at its hottest
   plasmaCrackle: 0.25,
   rcs: 0.16,           // the small thrusters, full on
   roll: 0.4,           // the tyres at take-off speed
@@ -270,6 +270,7 @@ export function newInputs() {
     gimbal: 0,       // degrees the plume is swung off the craft's own line, thrust vectoring
     gimbalRate: 0,   // degrees a second
     burst: 0,        // 0..1, how much of the wing's vortex lift has burst away
+    drawing: 0,      // 1 while the port's latches draw the craft in
     posts: 0,        // 0..1, the roll posts working (jetWork)
     postsSide: 0,    // -1 the left post, 1 the right
     liftJet: 0,      // 0..1, the nose's lift jet working
@@ -403,8 +404,9 @@ export function mix(i, out) {
   out.postsPan = 0.6 * clamp(num(i.postsSide), -1, 1);
   // the actuators: the swivel's, slow and heavy, or the gimbal's, quick and higher; whichever works harder
   const turn = sat(Math.abs(num(i.nozzleRate)) / SWIVEL_DPS), flick = sat(Math.abs(num(i.gimbalRate)) / GIMBAL_DPS);
-  out.actuator = LEVEL.actuator * Math.max(turn, Math.sqrt(flick));
-  out.actuatorHz = flick > turn ? 560 + 640 * flick : 150 + 90 * turn;
+  const winch = num(i.drawing) > 0.5 ? 0.45 : 0;
+  out.actuator = LEVEL.actuator * Math.max(turn, Math.sqrt(flick), winch);
+  out.actuatorHz = flick > turn ? 560 + 640 * flick : winch > turn ? 96 : 150 + 90 * turn;
 
   // inside the Ring: the roofed band's air and its far sounds, the canal, the lifts; quieter in the hub's lobby, and
   // in a car its own sounds. Each place answers what is played in it with its own reverb (sound-rooms.js, ROOMS).
@@ -480,7 +482,7 @@ export function mix(i, out) {
 
 // ---- moments ------------------------------------------------------------------------------------
 
-export const EVENT_KEYS = ['ignition', 'shutdown', 'boom', 'gear', 'touchdown', 'screech', 'crash', 'capture', 'release', 'contact', 'rcsOn', 'rcsOff'];
+export const EVENT_KEYS = ['ignition', 'shutdown', 'boom', 'gear', 'touchdown', 'screech', 'crash', 'capture', 'seated', 'release', 'contact', 'rcsOn', 'rcsOff'];
 
 export function newEvents() {
   const e = {};
@@ -490,7 +492,7 @@ export function newEvents() {
 
 // What the last frame is remembered by.
 export function newMemory() {
-  return { t: -1, thr: 0, lit: 0, mach: 0, gear: 1, onGround: 1, crashed: 0, docked: 0, vs: 0, g: 0, rcs: 0, touched: -1e9, valid: 0 };
+  return { t: -1, thr: 0, lit: 0, mach: 0, gear: 1, onGround: 1, crashed: 0, docked: 0, hard: 0, vs: 0, g: 0, rcs: 0, touched: -1e9, valid: 0 };
 }
 
 // The drive is lit from when its thrust passes 1 % until it falls under 0.3 %: so the approach's low throttle,
@@ -506,7 +508,7 @@ export function detect(mem, s, extra, out) {
   for (const k of EVENT_KEYS) out[k] = 0;
   const t = num(s.t), dt = t - mem.t;
   const thr = sat(num(s.throttle)), mach = num(s.mach), gear = num(s.gear) > 0.5 ? 1 : 0, onGround = num(s.onGround) > 0.5 ? 1 : 0;
-  const crashed = num(s.crashed) > 0.5 ? 1 : 0, docked = num(extra.docked) > 0.5 ? 1 : 0, g = num(s.g), rcs = num(extra.rcs);
+  const crashed = num(s.crashed) > 0.5 ? 1 : 0, docked = num(extra.docked) > 0.5 ? 1 : 0, hard = num(extra.hard) > 0.5 ? 1 : 0, g = num(s.g), rcs = num(extra.rcs);
   const lit = thr >= LIGHT ? 1 : thr < OUT ? 0 : mem.lit;
   if (mem.valid && dt > 0 && dt <= 1.0) {
     if (!mem.lit && lit) out.ignition = 0.7;
@@ -521,6 +523,7 @@ export function detect(mem, s, extra, out) {
     }
     if (!mem.crashed && crashed) out.crash = 1;
     if (!mem.docked && docked) out.capture = 1;
+    if (!mem.hard && hard && mem.docked) out.seated = 1;
     if (mem.docked && !docked) out.release = 1;
     // something pushed the craft that was neither the drive nor the thrusters nor the air nor the ground
     const quiet = thr < 0.01 && num(s.qbar) < 1 && !onGround && !docked && !mem.docked && !crashed;
@@ -529,7 +532,7 @@ export function detect(mem, s, extra, out) {
     if (mem.rcs >= 0.08 && rcs < 0.08) out.rcsOff = sat(mem.rcs);
   }
   mem.t = t; mem.thr = thr; mem.lit = lit; mem.mach = mach; mem.gear = gear; mem.onGround = onGround; mem.crashed = crashed;
-  mem.docked = docked; mem.vs = num(s.vs); mem.g = g; mem.rcs = rcs; mem.valid = 1;
+  mem.docked = docked; mem.hard = hard; mem.vs = num(s.vs); mem.g = g; mem.rcs = rcs; mem.valid = 1;
   return out;
 }
 
@@ -588,6 +591,19 @@ export const RCS_ROLL_ACC = 0.15, RCS_PITCH_ACC = 0.10;
 
 // The thrust through the swivel, 0..1 of full: what holds the craft up over the deck.
 export function jetBorne(throttle, nozzleDeg) { return sat(num(throttle)) * Math.sin(clamp(num(nozzleDeg), 0, 90) * D2R); }
+
+// ---- what goes on ticking, and what groans -----------------------------------------------------------
+// The drive's bells heat while it burns and cool when it stops, and ticks come from metal drawing in: as often as it
+// cools fast, which is as it is hot (Newton's cooling), so thick at first and sparser for a minute or two. hot, 0..1, after
+// dt seconds at this throttle; and ticks a second.
+export function heatOf(hot, thr, dt) {
+  const t = sat(num(thr)), to = t > OUT ? Math.pow(t, 0.4) : 0, tau = to > hot ? 14 : 75, d = Math.max(0, num(dt));
+  return to + (sat(num(hot)) - to) * Math.exp(-d / tau);
+}
+export function tickRate(hot, thr) { return num(thr) > OUT ? 0 : 2.2 * Math.max(0, sat(num(hot)) - 0.04); }
+// Groans a second from an airframe whose load factor is g and changes by dg a second: as its joints are worked, and a little
+// as they stand strained.
+export function creakRate(g, dg) { return Math.min(3, 0.55 * Math.max(0, Math.abs(num(dg)) - 0.35) + 0.22 * Math.max(0, Math.abs(num(g)) - 2)); }
 
 // The body's angular velocity from two attitudes dt apart, rad/s about its own axes (x forward, y right, z
 // down: roll, pitch, yaw), into out. Quaternions [w, x, y, z], body to site.

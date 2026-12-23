@@ -40,7 +40,7 @@ test('a bus reaches the ear by every way the craft\'s own sounds have, and in va
   for (const way of ['hull', 'body', 'cabin', 'skin', 'ear']) assert.ok(reach(bus[way], ac.destination) > 0, `${way} in the cockpit`);
   assert.ok(reach(bus.at([0, 0, 1]), ac.destination) > 0, 'from behind');
   e.apply(run({ thr: 1, onGround: 0, rho: 0, tas: 7600, outside: 1, heard: 1, delay: 0.2, path: 70 }), 1, true);
-  for (const way of ['hull', 'body', 'cabin', 'skin']) assert.equal(reach(bus[way], ac.destination), way === 'skin' ? reach(e.skin, ac.destination) : 0, `${way} outside in vacuum`);
+  for (const way of ['hull', 'body', 'cabin', 'skin']) assert.equal(reach(bus[way], ac.destination), 0, `${way} outside in vacuum`);
   assert.ok(reach(bus.ear, ac.destination) > 0, 'what the voice itself says has reached the ear');
   // a crash ends it with everything else
   e.apply(run({ thr: 0, crashed: 1 }), 2, true);
@@ -52,7 +52,13 @@ test('a bus reaches the ear by every way the craft\'s own sounds have, and in va
 test('while a voice has the rest step back, everything the mix keeps sounding does, and the moments and the voice do not', () => {
   const { ac, sent } = fakeAudio(), e = new Engine(ac), bus = e.bus('boom');
   e.ring();
-  e.apply(run({ thr: 0.8, nozzle: 60, nozzleRate: 5, onGround: 0, rho: 1, tas: 300, mach: 0.98, qbar: 36000, alpha: 25, rcs: 0.5, heat: 0.5 }), 0, true);
+  e.openAir();
+  // everything at once: every voice led to something, so that every one is joined to its loops
+  const m = run({ thr: 0.8, nozzle: 60, nozzleRate: 5, onGround: 0, rho: 1, tas: 300, mach: 0.5, qbar: 36000, alpha: 25, rcs: 0.5, heat: 0.5 });
+  for (const k of Object.keys(LEVEL)) m[KEY[k] || k] = 0.5;
+  for (const k of ['ring', 'place', 'placeAboard', 'out', 'jetAboard']) m[k] = 1;
+  e.apply(m, 0, true);
+  for (const k of Object.keys(LEVEL)) if (k !== 'joint') assert.ok(reach(voice(e, KEY[k] || k), ac.destination) > 0, `${k} sounds`);
   for (const p of e.ducked) p.value = 0;   // all the way down
   for (const k of Object.keys(LEVEL)) {
     if (k === 'joint') continue;           // a moment: one knock at each joint
@@ -60,7 +66,7 @@ test('while a voice has the rest step back, everything the mix keeps sounding do
     assert.ok(v, `the voice ${k}`);
     assert.equal(reach(v, ac.destination), 0, `${k} does not step back`);
   }
-  for (const [name, node] of [['a knock', e.strikes[0].f], ['a thump', e.thumps[0].o], ['the hull', bus.hull], ['the ear', bus.ear]]) {
+  for (const [name, node] of [['a knock', e.strikes[0].f], ['a thump', e.thumps[0].g], ['the hull', bus.hull], ['the ear', bus.ear]]) {
     for (const s of e.strikes) s.g.gain.value = 1;
     for (const s of e.thumps) s.g.gain.value = 1;
     assert.ok(reach(node, ac.destination) > 0, `${name} steps back too`);
