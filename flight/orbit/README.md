@@ -14,12 +14,14 @@ a simulation of any real vehicle and is fit for nothing but a look.
 ## Open it
 
 Build it (below) and open `flight/orbit/build-web/index.html`. It runs from `file://` and fetches
-nothing. **START AT** (or `\`) opens ten places to begin, from the runway to the Ring and home; add
-`?scene=hover` to the address to begin at one ("Start points", below), or `?at=775` for any number of
-seconds into the crew's flight.
+nothing. It opens on a title with three ways in: **watch it flown** (0: the tour), **take the controls**
+(Space: the line at the top left then says what to do next, a step at a time, until you are flying), or
+**start somewhere else** (`\`, START AT: ten places, from the runway to the Ring and home). Add
+`?scene=hover` to the address to begin at one of them ("Start points", below), `?at=775` for any number of
+seconds into the crew's flight, or `?bare` to go without the title.
 
-The crew holds the brakes for 20 s, then flies the whole ascent: 12½ minutes to orbit. Time can be
-run faster (`.` or TIME +), or **TO ORBIT** skips ahead. Take the controls whenever you like
+Left alone, the crew holds the brakes for 20 s, then flies the whole ascent: 12½ minutes to orbit. Time
+can be run faster (`.` or TIME +), or **TO ORBIT** skips ahead. Take the controls whenever you like
 (**Space** or CREW), and hand them back the same way: the crew picks up from wherever the craft is.
 
 | keys | gamepad | does |
@@ -46,13 +48,15 @@ run faster (`.` or TIME +), or **TO ORBIT** skips ahead. Take the controls whene
 | 9 | | graphics: auto, low, medium, high, ultra (also GFX) |
 | drag, wheel | | look round the craft, zoom |
 | \\ | | START AT: ten places to begin; then a number, a click, or the arrows and Enter |
-| H, Backspace | | help; start again, at the start point last chosen |
+| / | | STICKS: every stick, throttle, pedal and game pad connected, moving as you move it, and what does what |
+| H, Backspace | | help, which stops the flight while it is read; start again, at the start point last chosen |
 | N | | the map: the orbit, the Ring close to, the ground track; shift-N the next of them |
 | Y | | sound off, on (it starts on the first key or tap) |
 | 0 | | the tour: the whole loop flown by the crew, with words; any key or button takes over |
 | F2 | | the frame meter: the frame rate and time, the tier, the picture's size and the draws in a frame; `?perf` shows it at the start |
 
-On a touch screen: a stick under the left thumb, a throttle under the right, and the buttons.
+On a touch screen: a stick under the left thumb, a throttle under the right, and between them the buttons that
+matter now; MORE opens the rest. The gamepad column is where the page starts; STICKS changes it.
 
 In the air the stick moves pitch and bank targets that the flight law holds, turning in balance, much as
 a fly-by-wire airliner's law does. Above the air (dynamic pressure under 400 Pa) it commands rates
@@ -158,6 +162,60 @@ it runs dry on the way up, so the page says so instead (TO ORBIT).
 **The pictures** (`web/src/scenes-art.js`) are drawn by code when the menu first opens, in 2 to 12 ms each: the
 craft's own skin (`craft-shape.js`) and the Ring's own sizes put through a small camera and painted far to near, over
 painted skies.
+
+### The page's front
+
+A person who has never seen this should know within ten seconds what it is, and have three good things to press. The
+title is there before the core has loaded: the name, two sentences (33 words; 42 with the names of the three ways),
+the three ways each with its key, and what happens if none is taken. A way chosen while the page still loads is taken
+once it has. Any key that does something puts the title away as it does it, and so does the crew when it lets the
+brakes go.
+
+**Taking the controls teaches the take-off.** From the title the craft stands off its brakes, and the hint under the
+status line, said aloud as it changes, is the next thing to do and no more: hold = for power; at 95 m/s hold S; G; then
+fly it, or give it back. Flown by a made-up person who does only what the line says, and 0.3, 0.7 or 1.5 s behind it
+(`front.test.mjs`): off the ground 13.5 to 15.9 s from the start, through 3,000 m within 56 s, and the crew, handed it
+after a minute, goes on to orbit.
+
+**The buttons** stand in five named panels: go; the crew flies; the craft; view and time; this page. Each shows the key
+that does the same. Of the crew's jobs only those are shown that would be taken from where the craft is, by the rules
+that answer the key (`front.js`, `offers`), and the one being done is lit: on the runway CREW and TO ORBIT; in orbit by
+the Ring APPROACH, DOCK, LAND DECK and RETURN; docked DOCK (let go), RETURN and WALK. Tried at eleven places by asking the
+core for each: none shown was refused. A new part's button goes to the panel `GROUPS` names for its command, wherever
+its part put it. On a phone six lie between the stick and the throttle: CREW, VIEW, TIME + and MORE always in the same
+places, and two that go with the flight (BRAKES and TO ORBIT standing on the runway, DOCK and LAND DECK by the Ring).
+
+**The help** is seven pages of keys side by side, by what a pilot looks for at one time, whole on a 1280 × 720 screen; the
+flight waits while it is read, and a key pressed there does what it says. Every key that gives a command is on it, and
+every button on the phone's, which a test holds.
+
+Each promise was shown able to fail: the rules broken 30 ways, the built page 13, none unnoticed.
+
+### Sticks, throttles, pedals and game pads
+
+Plugged in, a flight stick, a throttle and pedals fly at once. A browser lists each as a "gamepad": a row of axes and
+buttons with no word of which is which. So `web/src/pads.js` guesses, from the name, from how many axes there are, and
+then from how they behave in the hand: a lever stays where it is left, a twist springs back. The page says what it took
+each for, and **STICKS** (or `/`) shows it: every axis and button moving on the screen as it moves, a small craft doing
+what the hands ask, and beside each what it does. The flight waits, and nothing moved there reaches it.
+
+- **Bind by moving.** SET IT UP BY MOVING IT asks for one thing after another ("Push the stick to the right, and let go") and takes
+  whatever moved, the way it moved; each can be bound alone or chosen from a list. TUNE draws an axis's curve with where
+  it stands on it while its dead zone, curve, detent and way round are changed, and LEARN ITS ENDS takes the ends from a
+  full sweep.
+- **The lever is a place**, not a rate: the throttle is where it stands, shut through the first 5 % of its travel. It takes
+  the throttle once it has moved 3 % from where it stood, and gives it up to a key, the screen or a crew; then the readouts
+  say where it stands until it is moved again.
+- **Nothing fights.** What springs back (keys, stick, pedals, the screen's stick) adds up to no more than full. The hat
+  glances and the eye comes back. The toes brake as hard as they press, and let the parking brake go with them. The deck's
+  hold, thrust vectoring and the walk take the stick as the air does.
+- **Pulled out** in the middle of a turn, a device lets go of the craft, and the page says so; back, it is as it was.
+- **Kept** by device in the browser, or carried as text where a page may keep nothing (AS TEXT). In a frame that
+  refuses the page its game controllers, STICKS says that instead.
+
+An ordinary game pad flies as the table above says. Nobody here has any of these devices: all of it was tried on made-up
+ones, in the two layouts browsers are written to give (`pads.test.mjs`, 20; `input.test.mjs`, 13; `pads-page.test.mjs`, four
+flights in a browser), and broken 29 ways, none unnoticed. Real ones will differ; that is what STICKS is for.
 
 ### Docking
 
@@ -1260,10 +1318,6 @@ On the owner's list, none of it built yet:
   and tests: the mode off changes nothing (the hashes, as O16 holds for the wind), a held 90° nose-up at
   100 m/s that the drive holds and the normal law refuses, and a recovery from it. The key: ` (Backquote,
   the key under Esc that also gives ~); the frame meter it used to show is on F2 (`?perf` still shows it).
-- **A joystick and a throttle.** The page reads game pads now (the triggers are the throttle). A HOTAS
-  shows up as a pad with more axes: the throttle's lever as the throttle's position, not its rate; the
-  stick's twist or the pedals as yaw; a button for the thrust-vectoring mode; a page to bind them. The
-  keyboard keeps = and − for the throttle (not Shift or Ctrl: Ctrl with W, a flying key, closes the tab).
 - **The open Ring's air and the autoland into it**, specified for the Unreal version
   (`handoff/RING_AIR_SPEC.md`); its §8 builds it core first, and can show it in this page behind a flag
   before Unreal does.
