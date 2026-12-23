@@ -69,7 +69,7 @@ const FRAG = /* glsl */ `
     }
     float w = bulk(x), life = x / uGas.z;
     #if STEPS > 8
-      vec2 n = texture(uNoise, vec3(q.xy * 0.13 / vJet.x, x * 0.045 - uClock * 1.9)).rg - 0.5;   // it streams: the pattern goes down the jet
+      vec2 n = textureLod(uNoise, vec3(q.xy * 0.13 / vJet.x, x * 0.045 - uClock * 1.9), 0.0).rg - 0.5;   // it streams: the pattern goes down the jet
     #else
       vec2 n = vec2(0.22 * sin(x * 1.7 - uClock * 71.0 + q.x), 0.0);
     #endif
@@ -83,22 +83,22 @@ const FRAG = /* glsl */ `
       // where the shocks cross on the axis the gas is squeezed hot again: a lens, blunt ahead and drawn out behind, each
       // fainter than the last; and faintly the oblique shocks that run between them
       float R = min(uGas.x, w), ph = x / uGas.y - 0.62, k = floor(ph + 0.5), u = ph - k, fade = exp(-max(k, 0.0) * 0.16) * step(-0.5, k) * uShocks.x * mix(1.0, burn, 0.9);
-      float lens = exp(-u * u * (u < 0.0 ? 90.0 : 30.0) - pow(r / (0.56 * R * max(0.08, 1.0 - 1.7 * abs(u))), 2.0));
-      light = light * (1.0 - 0.38 * uShocks.x * exp(-pow((abs(u) - 0.5) * 4.0, 2.0))) + uKnot * fade * lens / (0.35 + 0.65 * w * w);   // and dimmer half way, where it has cooled
+      float lens = exp(-u * u * (u < 0.0 ? 90.0 : 30.0) - sq(r / (0.56 * R * max(0.08, 1.0 - 1.7 * abs(u)))));
+      light = light * (1.0 - 0.38 * uShocks.x * exp(-sq((abs(u) - 0.5) * 4.0))) + uKnot * fade * lens / (0.35 + 0.65 * w * w);   // and dimmer half way, where it has cooled
       #if STEPS > 8
-        light += mix(uCore, uSheath, 0.6) * fade * 0.30 * exp(-pow((r / R - 1.85 * abs(u)) * 3.4, 2.0)) * step(r, w);
+        light += mix(uCore, uSheath, 0.6) * fade * 0.30 * exp(-sq((r / R - 1.85 * abs(u)) * 3.4)) * step(r, w);
       #endif
     }
     #if STEPS > 8
       if (uEdge.y > 0.0 && uShocks.z > 0.02 && r < 1.15 * rim(x)) {
         // thin air: the jet swells off the lip to an edge of its own, a shell of shocked gas round a hollow, streaked from the lip
         float B = rim(x), g = r / B, a = atan(q.y, q.x);
-        vec2 st = texture(uNoise, vec3(a * 0.95, g * 0.25, x * 0.012 - uClock * 0.8)).rg - 0.5;
-        float shell = exp(-pow((g - 0.94) / 0.13, 2.0)) * (1.0 + 2.2 * st.x) + 0.16 * smoothstep(1.0, 0.0, g);
+        vec2 st = textureLod(uNoise, vec3(a * 0.95, g * 0.25, x * 0.012 - uClock * 0.8), 0.0).rg - 0.5;
+        float shell = exp(-sq((g - 0.94) / 0.13)) * (1.0 + 2.2 * st.x) + 0.16 * (1.0 - smoothstep(0.0, 1.0, g));
         light += uSheath * uShell * shell * exp(-x / uGas.z) * far * 1.15 / (0.55 + B) * smoothstep(0.0, 0.7, x);
         // and where the two ducts' jets run into each other, a sheet, brighter than either
         float mid = dot(q.xy, vTwin.xy) - vTwin.z;
-        light += (uCore * 0.35 + uSheath) * uShocks.z * exp(-pow(mid / (0.12 + 0.035 * x), 2.0)) * exp(-e * e * 0.8) / w * exp(-x / (0.42 * uGas.z)) * smoothstep(0.6, 3.0, x) * 0.55 * (1.0 - 0.75 * uShocks.z * uShocks.z);
+        light += (uCore * 0.35 + uSheath) * uShocks.z * exp(-sq(mid / (0.12 + 0.035 * x))) * exp(-e * e * 0.8) / w * exp(-x / (0.42 * uGas.z)) * smoothstep(0.6, 3.0, x) * 0.55 * (1.0 - 0.75 * uShocks.z * uShocks.z);
       }
     #endif
     return light * vJet.y;
@@ -132,7 +132,7 @@ const FRAG = /* glsl */ `
       // squashed to half its height)
       if (uLands > 0.5) {
         float wall = min(uBox.y, max(2.75 * bulk(max(q.z, 0.0)), 1.12 * rim(max(q.z, 0.0))));   // gone before the volume's own edge
-        light += gasLight(q - (1.0 + 2.1) * (dot(vFloor.xyz, q) - vFloor.w) * vFloor.xyz) * 1.4 * smoothstep(1.0, 0.55, length(q.xy) / wall);
+        light += gasLight(q - (1.0 + 2.1) * (dot(vFloor.xyz, q) - vFloor.w) * vFloor.xyz) * 1.4 * (1.0 - smoothstep(0.55, 1.0, length(q.xy) / wall));
       }
       sum += light * dt;
     }
