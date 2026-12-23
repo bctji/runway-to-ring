@@ -100,7 +100,7 @@ holding off its hub reads about 0.7 m/s there.
 The core is one program in parts, each with its own header, readouts and tests: `core/orbit_core.cpp`
 (the flight, the crew to orbit, the approach), `return.cpp` (the flight home), `dock.cpp` (docking and
 contact with the Ring), `deck.cpp` (the flight deck, and the craft as a jet), `fd.cpp` (the flight
-director), `wind.cpp` (the wind), `walk.cpp` (a person inside the Ring); `internal.h` is what they share. The
+director), `wind.cpp` (the wind), `ring_air.cpp` (the open Ring's air), `walk.cpp` (a person inside the Ring); `internal.h` is what they share. The
 page is the same: `web/src/main.js` flies and draws, and each further part is a module of its own
 (`web/src/features.js` lists them and says what each may do). The Ring's shape is one set of numbers,
 in `orbit_core.h`, that the core and the drawing both use.
@@ -378,6 +378,80 @@ certified in `evidence/`):
 
 Every number here is chosen to make a landing that can be flown from a keyboard and shows the physics.
 None of them describes a real aircraft, ship or station.
+
+### The open Ring, and its air
+
+There are two Rings, one at a time. The **roofed** one is the default: a glazed roof over the band, and the
+flight deck an open sector of it in vacuum, behind bulkheads. The **open** one has no roof and no bulkheads:
+the band lies open to space all the way round, and a shallow layer of air lies on its floor
+(`handoff/RING_AIR_SPEC.md` is the design). `?world=open` on the page's address asks for it, and `oc_world` in
+the core; it is refused while the craft is docked, on the deck or within 8 km, where the walls would move under
+it, and kept until it is asked otherwise. Roofed, nothing here touches any flight.
+
+**What stands** (`dock.cpp`, `orbit_core.h`). The rim walls, the hull, the spokes, the hub and its fittings as
+before, and where each spoke ends a yoke, a beam 40 m deep and 70 m along the arc from wall to wall, its underside
+300 m over the floor, where the roof was. Under 300 m the band is clear all the way round. The floor is as solid and
+as landable as the deck, everywhere between the walls: the same gear, the same tyres, the same touchdown limits,
+the same crash on anything else. The deck's crew lands on the pads as it does roofed, and refuses what it refuses
+there; the pilot's hold (6) works anywhere over the floor, eases a sink to a touchdown on it, and onto a yoke to
+a stop 15 m over it. The crew's take-off (7), which roofed knows only the deck, lifts the craft from wherever it
+stands: straight up, from beside a yoke when it is under one, and out of the spokes' plane at once where a spoke
+stands close antispinward, which is the way a craft goes as it sheds the floor's speed.
+
+**The air** (`ring_air.cpp`, `orbit_ring_air.h`). One function of the height over the floor: sea-level air up to
+30 m, held by the spin exactly as the Earth's is by its weight (dp/dh = −ρω²r); then a 20 m skin in which a field
+holds the air down, the one fiction; and vacuum, exactly, from 50 m. It turns with the Ring. Whatever feels it
+asks that function (`ring-air.test.mjs` finds no second copy of it in the core, the page or the tools).
+
+| over the floor | 0 | 20 m | 30 m | 35 m | 40 m | 45 m | 50 m |
+|---|---|---|---|---|---|---|---|
+| density, of sea level's | 1 | 0.998 | 0.996 | 0.768 | 0.348 | 0.085 | 0 |
+
+**What it does to the craft.** In the layer the craft's airspeed, Mach number, dynamic pressure, attack and
+sideslip are that air's, and so are the lift, the drag and the damping, by the same coefficients as over the Earth
+(`orbit_core.cpp`, `airPush`). A craft at rest over the floor feels nothing, though among the stars it goes at
+221 m/s; one at rest among the stars has a 221 m/s wind on it, Mach 0.65. Over 50 m the air data are the Earth's
+last trace again, as anywhere in orbit, so the airspeed read out steps at the skin from some 7,100 m/s to the
+craft's speed over the floor.
+
+Near the floor the jets **suck the craft down**, as a hovering jet's do: 4 % of the thrust that goes down, times
+the air's density over sea level's, times the square of 2 m over the nozzle's height (less that at 30 m, where it
+begins), never over 5 %. The shape follows the published hover correlations; the constants are chosen, and no
+correlation has been read yet (`handoff/SOURCES.md`, V1).
+
+**Flying in it.** The deck's crews and the pilot's hold know the air's law and take what it gives, or takes, off the
+force they ask of the drive (`deck_internal.h`, `lessAir`), led by the drive's 0.4 s lag; and what they learn of
+their drive in flight they learn less it. That matters: unaware of the air the crew touches down at 0.69 m/s, a firm
+landing. The hold flies the craft jet-borne at any speed, and the air law does not take it over when the dynamic
+pressure rises; asked for (1), that law flies the craft on its wings by the floor's own horizon, which turns under
+it as it goes round, and turns it by the pull there.
+
+And the wings do carry it. Against the spin the craft weighs less, (ωr − u)²/r: at 100 m/s, 0.3 g. At a fixed
+nose-up attitude and a little thrust it climbs to the skin and rides it, since higher the air is too thin to hold it
+and lower it is carried up: a stone skipping on the air's surface, round and round the Ring.
+
+From the tests (`test/test_ring_air.cpp`; `invariants.open_ring_ledger`, `invariants.open_ring_finite`):
+
+| | |
+|---|---|
+| what stands, against a model of it written apart | the same at 2,000,000 points in and round the band, for spheres of 0.15 and 5 m |
+| driven at the floor, or a wall, at 50 m/s to 7 km/s | wrecked at its face, 140 m a step or not |
+| let down by hand at eleven places round the floor, under yokes and by the walls | down at 0.31 m/s, and 0.2 mm in a minute after |
+| the crew, from the hold point and back | on the pad in 119 s for 707 kg, 0.298 m/s, 0.94 m from its centre (roofed 711 kg, 0.296 m/s, 0.96 m); off it and at the hold point in 123 s for 734 kg (730) |
+| the crew's take-off from every 2° of the floor at five places across the band, 150 in all | nothing touched; 844 kg on the mean, about 1,500 from under a yoke; from off a pad refused with less than 1,300 kg, and more under a yoke |
+| at rest over the floor, at 2,000 places in the layer, turned any way | 2 × 10⁻¹¹ m/s through the air, and no push at all |
+| twelve seconds' glide from 110 m/s | the energy in the turning frame falls by the drag's work to 2 parts in 10⁷: the lift, 0.43 g of it, does none, as it must on air that turns with the Ring |
+| the work and the energy, down through the skin to the deck, and ten seconds on the wings | the ledger closes to 8 × 10⁻³ J/kg of 10⁵, all of it in the step that crosses the skin's top, and to 10⁻⁶ of 4 × 10⁴; blind to the Ring's air it misses by 7,000 and 16,000 |
+| hung still among the stars in the layer | its turn is damped toward the air's, 0.051 rad/s² |
+| the suck-down | 3.98 % of the thrust with the legs on the floor, 0.98 % with the nozzle at 4 m, nothing from 30 m up or in vacuum |
+| the crew's landing, 200 draws of the deck's own disturbances, and the suck-down up to a quarter off what the crew reckons | 197 land inside every tolerance and one crashes; roofed, on the same draws, 198 and the same one (`INVARIANTS.md`, G22); 0.318 m/s on the mean against 0.312 |
+| the hold along the floor to 80 m/s, 3.9 kPa | its 20 m kept to 13 mm; let go, the craft brakes nose high, on its wings, off its height by 2.7 m at most, and comes back to it |
+| on the wings from 100 m/s against the spin, 50 s | 34 to 38 m up, its pitch held over a floor whose level turned 73°; it feels 0.330 g against a pull of 0.331 |
+| banked 15° and 30° there | the path bends at the pull times the bank's tangent to 8 %; the sideslip under 0.12° |
+| a run through the skin, in pieces, and taken up again from inside it | the same, hash for hash |
+| docking and leaving, in either world | the same flight, bit for bit |
+
+Every number of the layer is chosen, and the skin is a fiction; what the air then does is not.
 
 ### The walk
 
