@@ -49,22 +49,25 @@ export function through(phase, al) {
 }
 
 // ---- where it stands -----------------------------------------------------------------------------------------------
-// At the foot of a desktop's screen, in its middle; on a phone held up, over the stick and the throttle; on its side, at the
-// left under the status line. free is what is left for the view: the eye is aimed so that the craft and the pad are in the
-// middle of that, and the panel is never in it. W, H: the window; top: the status line's foot; low: the top of what stands
-// at the foot of the screen (a phone's stick, a desktop's nothing); left, right: what the page's other parts leave at its sides.
-export function placePanel(W, H, { top = 60, low = H - 12, under = low, left = 0, right = W, touch = false } = {}) {
+// At the foot of a desktop's screen, in its middle or as near it as the readouts and the buttons leave; on a phone held up,
+// over the stick and the throttle; on its side, at the left under the status line. free is what is left for the view: the eye
+// is aimed so that the craft and the pad are in the middle of that, and the panel is never in it. W, H: the window; top: the
+// status line's foot; low: the top of what stands at the foot of the screen (a phone's stick, a desktop's nothing); left,
+// right: what the page's other parts leave at its sides; told: the foot of the tour's words over the view, where there are any.
+export const SIZE = { most: 660, least: 500, h: 150, tall: 146 };
+export function placePanel(W, H, { top = 60, low = H - 12, under = low, left = 0, right = W, told = 0, touch = false } = {}) {
+  const seen = Math.max(top, told);
   if (touch && W > H) {   // under: the foot of what is free beside it, which on a phone on its side is lower than the stick's top
     const w = Math.min(336, W * 0.45), x = 12, y = top + 2, h = clamp(low - y - 6, 112, 136);
-    return { kind: 'side', x, y, w, h, free: { x: x + w + 8, y: top, w: Math.max(80, right - x - w - 16), h: Math.max(40, under - top) } };
+    return { kind: 'side', x, y, w, h, free: { x: x + w + 8, y: seen, w: Math.max(80, right - x - w - 16), h: Math.max(40, under - seen) } };
   }
   if (touch || W < 620) {
-    const w = Math.min(W - 24, 460), h = 146, x = (W - w) / 2, y = Math.max(top + 8, low - h - 8);
-    return { kind: 'tall', x, y, w, h, free: { x: 0, y: top, w: W, h: Math.max(40, y - top) } };
+    const w = Math.min(W - 24, 460), h = SIZE.tall, x = (W - w) / 2, y = Math.max(top + 8, low - h - 8);
+    return { kind: 'tall', x, y, w, h, free: { x: 0, y: seen, w: W, h: Math.max(40, y - seen) } };
   }
-  const h = 150, gap = 14, room = W - 2 * Math.max(left + gap, 12);   // centred, clear of the readouts
-  const w = clamp(room, 500, 660), x = room >= 500 ? (W - w) / 2 : Math.min(W - w - 12, Math.max(12, left + gap)), y = low - h;
-  return { kind: 'wide', x, y, w: Math.min(w, W - x - 12), h, free: { x: 0, y: top, w: right, h: Math.max(40, y - top) } };
+  const from = Math.max(12, left + 14), to = Math.min(W - 12, right - 14), room = Math.max(330, to - from), wide = room >= SIZE.least;
+  const w = Math.min(SIZE.most, room), h = wide ? SIZE.h : SIZE.tall, x = clamp((W - w) / 2, from, Math.max(from, to - w)), y = low - h;
+  return { kind: wide ? 'wide' : 'tall', x, y, w, h, free: { x: 0, y: seen, w: W, h: Math.max(40, y - seen) } };
 }
 
 // The lens for what is free: the page's own, or wider where that is too low to hold the craft and the pad, 14 degrees either
@@ -75,10 +78,11 @@ export function lensFor(H, free) {
   return clamp((Math.atan(need) * 360) / Math.PI, LENS.own, LENS.most);
 }
 
-// The angles, right and up, from the middle of the screen to the middle of what is free of it, for a camera of this field.
+// The angles, right and up, from the middle of the screen to the middle of what is free of it, for a camera of this field, and
+// half its height as one (room).
 export function offCentre(W, H, free, fovDeg) {
   const t = Math.tan((fovDeg * Math.PI) / 360), cx = free.x + free.w / 2 - W / 2, cy = H / 2 - (free.y + free.h / 2);
-  return { right: Math.atan((cx / (H / 2)) * t), up: Math.atan((cy / (H / 2)) * t) };
+  return { right: Math.atan((cx / (H / 2)) * t), up: Math.atan((cy / (H / 2)) * t), room: Math.atan((free.h / H) * t) };
 }
 
 // ---- how it was flown --------------------------------------------------------------------------------------------------

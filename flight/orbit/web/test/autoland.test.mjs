@@ -12,7 +12,7 @@ import {
 import { EVERY_M, Flown, LENS, PARTS, lensFor, offCentre, placePanel, readings, through } from '../src/autoland-score.js';
 import { AUTO, PH, RING, SAS } from '../src/core.js';
 import { DECK, DECK_NO, DECK_OUT, DECK_V } from '../src/deck-hud.js';
-import { cross, dot, length, sub, unit } from '../src/frames.js';
+import { add, cross, dot, length, sub, unit } from '../src/frames.js';
 import { HELP } from '../src/input.js';
 import { AIR_TOP_M, WORLD_CLEAR_M, worldText } from '../src/ring-air.js';
 import { LAND, rehearse } from './rehearsal.mjs';
@@ -68,7 +68,8 @@ test('the floor curves up under the path: at the fix the pad is above the craft\
 function screens() {
   const SIZES = [
     { name: 'a desktop', W: 1280, H: 720, at: { top: 66, left: 262 } }, { name: 'a large one', W: 1920, H: 1080, at: { top: 66, left: 262 } }, { name: 'a small window', W: 900, H: 600, at: { top: 66, left: 262 } },
-    { name: 'a phone', W: 390, H: 664, at: { top: 108, low: 502, touch: true } }, { name: 'a phone on its side', W: 750, H: 342, at: { top: 60, low: 200, under: 252, right: 690, touch: true } },
+    { name: 'a window whose buttons come down to the panel', W: 1000, H: 640, at: { top: 66, left: 262, right: 804 } }, { name: 'the tour\'s words over it', W: 1280, H: 720, at: { top: 66, told: 156, left: 262 } },
+    { name: 'a phone', W: 390, H: 664, at: { top: 62, low: 490, touch: true } }, { name: 'a phone with the tour\'s words', W: 390, H: 664, at: { top: 62, told: 172, low: 490, touch: true } }, { name: 'a phone on its side', W: 750, H: 342, at: { top: 60, low: 200, under: 252, right: 690, touch: true } },
   ];
   return SIZES.map(({ name, W, H, at }) => { const panel = placePanel(W, H, at), lens = lensFor(H, panel.free); return { name, W, H, at, panel, lens, off: offCentre(W, H, panel.free, lens) }; });
 }
@@ -76,7 +77,7 @@ function onScreen(e, p, { W, H, lens }) {
   const f = unit(sub(e.target, e.eye)), right = unit(cross(f, e.up)), up = cross(right, f), d = sub(p, e.eye), z = dot(d, f), k = H / 2 / Math.tan(lens / 2 / R2D);
   return z <= 0 ? null : [W / 2 + (dot(d, right) / z) * k, H / 2 - (dot(d, up) / z) * k];
 }
-const eyeAt = (r, s, look) => approachEye({ place: r.place, velocity: r.velocity, pad: 1, toGo: r.autoland.toGo, aspect: s.W / s.H, off: s.off }, look);
+const eyeAt = (r, s, look) => approachEye({ place: r.place, velocity: r.velocity, pad: 1, toGo: r.autoland.toGo, aspect: s.W / s.H, off: s.off, room: s.off.room }, look);
 
 test('the eye keeps the craft, whole, and the pad in the part of the screen that is free, from the fix to the pad, on every screen', () => {
   for (const s of screens()) {
@@ -84,7 +85,8 @@ test('the eye keeps the craft, whole, and the pad in the part of the screen that
     for (let t = 0; t <= LAND.touchAt() + 1; t += 0.5) {
       const r = rehearse(t), e = eyeAt(r, s), c = onScreen(e, r.place, s), p = onScreen(e, overPad(1, 0, 0), s);
       assert.ok(c && c[0] > x && c[0] < x + w && c[1] > y && c[1] < y + h, `${s.name}, ${t} s: the craft at ${c && c.map(Math.round)}, free ${[x, y, w, h].map(Math.round)}`);
-      assert.ok(p && p[0] > x && p[0] < x + w && p[1] > y - 2 && p[1] < y + h, `${s.name}, ${t} s: the pad at ${p && p.map(Math.round)}`);
+      const [over, under] = s.at.told && s.at.touch ? [s.at.top, y + h + 12] : [y, y + h];   // on a phone the tour's words leave too little for both: the craft is kept, the pad may go under them
+      assert.ok(p && p[0] > x && p[0] < x + w && p[1] > over - 2 && p[1] < under, `${s.name}, ${t} s: the pad at ${p && p.map(Math.round)}`);
       // its nose, its wingtips and the tops of its fins clear of the panel
       for (const [a, b, u] of [[16, 0, 0], [-14, 9, 0], [-14, -9, 0], [-14.6, 3.9, 5.1]]) {
         const q = onScreen(e, [0, 1, 2].map((i) => r.place[i] + r.fwd[i] * a + r.right[i] * b - r.down[i] * u), s), pn = s.panel;
@@ -141,6 +143,12 @@ test('from the deck the lens holds the craft at one size while it is far, and is
     last = e.fov;
   }
   near(last, 58, 1e-9, 'at the touch');
+  // whatever the lens, the craft is where it is asked to be: a tenth of the picture's height right of its middle and a fifth up
+  for (const t of [0, 40, 70]) {
+    const r = rehearse(t), e = standEye({ place: r.place, pad: 1, off: { right: 0.2, up: 0.4 } }), p = onScreen(e, add(r.place, waysAt(r.place).up), { W: 1000, H: 1000, lens: e.fov });
+    near(p[0], 600, 6, `${t} s: across`);
+    near(p[1], 300, 6, `${t} s: up`);
+  }
   near(RING.floor - Math.hypot(...[0, 2].map((i) => standEye({ place: rehearse(0).place, pad: 1 }).eye[i])), 2.4, 1e-6, 'a person\'s height up');
 });
 
@@ -159,9 +167,11 @@ test('the panel stands clear of the page\'s other parts and leaves the view more
     const p = s.panel;
     assert.ok(p.x >= 8 && p.x + p.w <= s.W - 8 && p.y + p.h <= s.H - 8, `${s.name}: on the screen, ${JSON.stringify(p)}`);
     if (s.at.left) assert.ok(p.x >= s.at.left + 8, `${s.name}: clear of the readouts`);
+    if (s.at.right && p.kind !== 'side') assert.ok(p.x + p.w <= s.at.right - 8, `${s.name}: clear of the buttons, ${p.x + p.w}`);
+    if (s.at.told) assert.ok(p.free.y >= s.at.told, `${s.name}: the view under the words`);
     if (s.at.low) assert.ok(p.y + p.h <= s.at.low + 6, `${s.name}: over the stick, ${p.y + p.h}`);
     assert.ok(p.y >= s.at.top, `${s.name}: under the status line`);
-    assert.ok(p.kind === 'side' ? p.free.w > s.W * 0.42 && p.free.h > s.H * 0.5 : p.free.h > s.H * 0.33, `${s.name}: ${Math.round(p.free.h)} px left for the view`);
+    assert.ok(p.kind === 'side' ? p.free.w > s.W * 0.42 && p.free.h > s.H * 0.5 : p.free.h > s.H * (s.at.told ? 0.24 : 0.33), `${s.name}: ${Math.round(p.free.h)} px left for the view`);
     assert.ok(s.lens >= LENS.own && s.lens <= LENS.most);
     // the middle of what is free is where the eye is aimed: off the screen's middle by just that much
     const k = s.H / 2 / Math.tan(s.lens / 2 / R2D);

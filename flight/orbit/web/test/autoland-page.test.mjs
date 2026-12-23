@@ -54,8 +54,10 @@ const look = (p) => p.evaluate(() => {
   const o = window.orbitSketch, a = o.ctx.autoland, P = document.getElementById('autoland-panel').getBoundingClientRect(), hits = [];
   const seen = (e) => { const c = getComputedStyle(e), r = e.getBoundingClientRect(); return c.display !== 'none' && c.visibility !== 'hidden' && Number(c.opacity) > 0 && r.width > 1 && r.height > 1 ? r : null; };
   for (const e of [...document.querySelectorAll('#top, #readouts, #stick, #throttle, #buttons button, #tour-caption')]) { const r = seen(e); if (r && r.left < P.right - 1 && r.right > P.left + 1 && r.top < P.bottom - 1 && r.bottom > P.top + 1) hits.push(e.id || e.textContent); }
-  const s = o.core.s, at = (q) => a.screen(o.ctx, q);
+  const s = o.core.s, at = (q) => a.screen(o.ctx, q), c = at([s.siteE, s.siteN, s.siteU]) || [-1, -1], over = [];
+  for (const e of [...document.querySelectorAll('#top, #readouts, #stick, #throttle, #buttons button, #tour-caption')]) { const r = seen(e); if (r && c[0] > r.left && c[0] < r.right && c[1] > r.top && c[1] < r.bottom) over.push(e.id || e.textContent); }
   return {
+    over,
     hits, panel: [P.left, P.top, P.right, P.bottom].map(Math.round), craft: at([s.siteE, s.siteN, s.siteU]), path: a.path.group.visible, approach: document.body.classList.contains('approach'),
     marks: ['fpm', 'target'].map((id) => getComputedStyle(document.getElementById(id)).display), label: document.getElementById('al-pad').textContent, labelShown: document.getElementById('al-pad').style.display !== 'none',
     readouts: Math.round(document.getElementById('readouts').getBoundingClientRect().height), inside: P.left >= 0 && P.top >= 0 && P.right <= innerWidth && P.bottom <= innerHeight, fov: o.ctx.camera.fov, status: document.getElementById('statusline').textContent,
@@ -64,6 +66,7 @@ const look = (p) => p.evaluate(() => {
 const clear = (v, what) => {
   assert.deepEqual(v.hits, [], `${what}: the panel lies over`);
   assert.ok(v.inside, `${what}: the panel at ${v.panel}`);
+  assert.deepEqual(v.over, [], `${what}: over the craft`);
   assert.ok(v.craft && !(v.craft[0] > v.panel[0] && v.craft[0] < v.panel[2] && v.craft[1] > v.panel[1] && v.craft[1] < v.panel[3]), `${what}: the craft at ${v.craft}, the panel at ${v.panel}`);
 };
 
@@ -105,9 +108,10 @@ test('a made-up approach on a desktop: the instrument, the gates, the three view
     await p.keyboard.press('v');
     await p.waitForFunction(() => window.orbitSketch.state.view === 2, null, WAIT);
     await frames(p, 2);
-    const far = await p.evaluate(() => ({ cam: window.orbitSketch.ctx.cam, fov: window.orbitSketch.ctx.camera.fov, craft: window.orbitSketch.ctx.autoland.screen(window.orbitSketch.ctx, [window.orbitSketch.core.s.siteE, window.orbitSketch.core.s.siteN, window.orbitSketch.core.s.siteU]) }));
+    const far = await p.evaluate(() => ({ free: window.orbitSketch.ctx.autoland.placed.panel.free, cam: window.orbitSketch.ctx.cam, fov: window.orbitSketch.ctx.camera.fov, craft: window.orbitSketch.ctx.autoland.screen(window.orbitSketch.ctx, [window.orbitSketch.core.s.siteE, window.orbitSketch.core.s.siteN, window.orbitSketch.core.s.siteU]) }));
     assert.ok(Math.hypot(...far.cam.map((x, i) => x - chase[i])) > 1200, 'from beside the pad');
-    assert.ok(far.fov < 20 && Math.abs(far.craft[0] - 500) < 30 && Math.abs(far.craft[1] - 320) < 30, `by a long lens, the craft in the middle: ${JSON.stringify(far)}`);
+    const mid = [far.free.x + far.free.w / 2, far.free.y + far.free.h / 2];
+    assert.ok(far.fov < 20 && Math.abs(far.craft[0] - mid[0]) < 30 && Math.abs(far.craft[1] - mid[1]) < 30, `by a long lens, the craft in the middle of what is free: ${JSON.stringify(far)}`);
     await p.keyboard.press('v');
     await p.waitForFunction(() => window.orbitSketch.state.view === 0, null, WAIT);
     // off the approach, the page is as it was
@@ -131,6 +135,19 @@ test('on a phone, upright and on its side, the instrument is clear of the stick,
         await p.evaluate((t) => { window.at = t; }, t);
         await frames(p, 4);
         clear(await look(p), `${w} by ${h}, ${t} s`);
+        // and with the tour's words over it, as long as they come
+        await p.evaluate(() => {
+          const e = document.getElementById('tour-caption');
+          e.innerHTML = '<b>From the cockpit</b>The craft comes in against the spin, so it goes round slower than the floor and weighs less: 0.47 g. The slower it goes over the floor, the faster it goes round with it, and its weight grows to one g.';
+          e.classList.add('shown');
+          document.body.classList.add('touring', 'landing');
+          window.orbitSketch.ctx.autoland.placedAt = -1e9;
+        });
+        await p.waitForFunction(() => { const e = document.getElementById('tour-caption'); return Number(getComputedStyle(e).opacity) > 0.9; }, null, WAIT);
+        await frames(p, 12);   // the lens and the aim gone over
+        clear(await look(p), `${w} by ${h}, ${t} s, with the tour's words`);
+        await p.evaluate(() => { document.getElementById('tour-caption').classList.remove('shown'); document.body.classList.remove('touring', 'landing'); });
+        await p.waitForFunction(() => Number(getComputedStyle(document.getElementById('tour-caption')).opacity) < 0.02, null, WAIT);
       }
     }
     assert.deepEqual(errors, []);

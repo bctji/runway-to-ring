@@ -37,10 +37,11 @@ run faster (`.` or TIME +), or **TO ORBIT** skips ahead. Take the controls whene
 | Enter | | docked: go aboard the Ring and walk (WALK) |
 | R | | the crew flies home to KDFW 17C (RETURN); again, skip the wait for a pass |
 | C | | in orbit near the Ring: the crew lands on the Ring's flight deck |
-| 7 | | on the deck: the crew takes off, out through the roof's gap to the hold point (TAKE OFF) |
+| Shift-C | | the autoland (AUTOLAND): down a glide path into the open Ring, which it opens if the craft is far enough; again on the way in, another pad; again on the final, wave off |
+| 7 | | on the deck: the crew takes off, out of the Ring to the hold point (TAKE OFF) |
 | O | Start | skip ahead to orbit |
 | , . | bumpers | time slower, faster (up to 100×) |
-| V | B | view: chase, cockpit, from the Ring |
+| V | B | view: chase, cockpit, from the Ring (on the autoland's approach: from beside the pad) |
 | F | | the Moon through a telescope, and back |
 | 8 | | the flight director: shown while you fly, while the crew flies too, off |
 | 9 | | graphics: auto, low, medium, high, ultra (also GFX) |
@@ -50,6 +51,7 @@ run faster (`.` or TIME +), or **TO ORBIT** skips ahead. Take the controls whene
 | N | | the map: the orbit, the Ring close to, the ground track; shift-N the next of them |
 | Y | | sound off, on (it starts on the first key or tap) |
 | 0 | | the tour: the whole loop flown by the crew, with words; any key or button takes over |
+| Shift-0 | | the landing (THE LANDING): the approach into the open Ring and the landing alone, flown and told, two and a half minutes; `?tour=landing` in the address starts it, `?tour` the whole one |
 | F2 | | the frame meter: the frame rate and time, the tier, the picture's size and the draws in a frame; `?perf` shows it at the start |
 
 On a touch screen: a stick under the left thumb, a throttle under the right, and the buttons.
@@ -970,7 +972,7 @@ times a second and only while shown; shift-N or its tabs change what it shows.
 | view | shows |
 |---|---|
 | ORBIT | the orbit seen from above the Ring's plane, north up: the Earth with its coastlines, turned as it has turned; the Ring's round orbit; the craft's conic, dim where it runs under the ground, with its highest and lowest points and their heights; KDFW where the Earth has carried it |
-| RING | the rendezvous in the frame that turns with the Ring's orbit, ahead to the right and up to the top: the Ring's band as it stands to that frame, the hold point off its hub, the craft and its path over the next revolution, the nearest it comes and when. Its scale steps from 1 to 5,000 km across |
+| RING | the rendezvous in the frame that turns with the Ring's orbit, ahead to the right and up to the top: the Ring's band as it stands to that frame, the hold point off its hub, the craft and its path over the next revolution, the nearest it comes and when. Its scale steps from 1 to 5,000 km across. On the way to the Ring's deck, from it or on it: the wheel down its axis, turning with it, with the glide path ("The autoland on the page") |
 | GROUND | the coastlines on an equirectangular map: the track flown, the next one and a half revolutions with the Earth turning under them, the Ring's track, KDFW |
 
 Beside each view are the numbers a pilot flies by: the time to apoapsis, apoapsis and periapsis, the
@@ -1115,18 +1117,87 @@ ground to hear the flight home's.
 For whoever has no stick, or wants to see the whole of it first: TOUR (or 0) flies the loop by the crew's
 own modes, as a person pressing the buttons would, with a caption for each part (and a soft tone as it
 first shows) and the time warp and the view set for it:
-1. The take-off from 17C at one to one, and the climb through the air.
+1. The take-off from 17C at one to one, and the climb through the air. The Ring is opened here, while the
+   craft is far from it.
 2. The guidance above the air, and orbit.
 3. Docking at the hub, seen from the Ring for the last of it.
 4. A look round the hub's lobby, and a moment on the floor.
-5. Back aboard and let go of the port, the crew's landing on the flight deck: out over the open sector, a
-   coast while the pad comes round, the final burn down through the roof's gap, and the hover onto a pad.
-6. Off the deck again: straight up off the pad, out through the roof's gap, and on to the hold point.
+5. Back aboard and let go of the port, to the hold point; and from there the autoland ("The autoland on the
+   page", below), told in plain words: why nothing weighs anything on the way out, why the pull grows, why the
+   path climbs ahead, when the air comes. It is watched from behind the craft, for a third of the final from the
+   cockpit, then from beside the pad by a long lens, and from behind again for the landing.
+6. Off the deck again: straight up off the pad, out of the Ring, and on to the hold point.
 7. The way home, skipping the wait for a pass, through entry, to a stop on 17C.
 
-It takes about twelve minutes on a desktop. Any command but one that only changes what is shown ends it
-and takes over from there. `tour-plan.js` is the plan, pure and tested on made-up states;
-`tour.js` is the button, the caption and the commands.
+It takes 13.7 minutes. THE LANDING (Shift-0, `?tour=landing`) is the fifth part alone, from the hold point: 153 s. Should
+the core refuse the autoland, the deck crew lands instead and the tour goes on. Any command but one that only changes what
+is shown ends either and takes over from there.
+
+The deck has a day of 71 s and a night of 71, the Ring's turn, and at 2,199 s of the tour's flight the Ring goes into the
+Earth's shadow. So the tours choose when to ask: the short one waits at the hold point, the time twelve times faster and the
+wheel seen turning, until the deck's noon is 205 s off; the whole one goes on at once where the touch will be by day as it
+is. Flown, the touch comes 24 s after the deck's noon in the short tour, and 11 s before it, at 2,126 s, in the whole one.
+
+`tour-plan.js` is the plan, pure and tested on made-up states; `tour.js` is the buttons, the caption and the commands.
+`test/tour-core.test.mjs` flies both whole on the core in node, giving the commands and running the time as the page would.
+
+### The autoland on the page
+
+The autoland itself is the core's (`orbit_autoland.h`): the craft flies into the open Ring as an airliner flies an approach,
+down a glide path of 3° that stands still in the wheel, from a fix 200 m over the floor and 3,435 m out to a hover over the
+pad, and lands upright. Because the floor curves, the pad stands 16° *above* the craft's horizon at the fix, and the path
+climbs ahead of it.
+
+**What asks for it.** AUTOLAND, or Shift-C, in orbit within 50 km of the Ring, or on the way in by hand. It needs the open
+Ring: with a roofed one and the craft 8 km off or more, it opens it first and says so (OPEN RING does that by itself), and
+if the core then refuses, puts it back. Asked again on the way out into the wheel it goes to the next pad; on the final it
+waves off. Every refusal of the core's is said in words, with the numbers where there are any (`refusedText`).
+
+**The path in the sky** (`web/src/autoland-path.js`). A gate every 200 m, each one dot of deviation each way: 20 m wide and
+10 m tall, for a craft 18 m across. The fix's gate is blue and the decision point's amber, both double. Two rails run along
+their feet, and show the curve. A gate lights green as the craft goes through it, amber if it goes by outside, and is gone 40 m
+behind. Over the pad, a mark at the hover point with a line down from it; on the deck, a ring round the pad and lights that
+run to it twice a second from the decision point. It hangs on what turns with the Ring, and is the core's own path: over the
+core's flight of the final and the conversion the two are within a centimetre at every look (`test/autoland-core.test.mjs`).
+
+**The view.** Behind the craft and above it, its up the wheel's, so that the floor lies level and rises ahead, over the pad
+and on round overhead. The view is aimed between the craft and the pad, at the middle of what the page's panels leave free,
+and the lens widens on a screen that leaves little. As the craft slows, the eye swings 38° to its left, so that the pad is
+seen past it and not behind it, and over the pad comes down to 5 m over the deck for the touch. It is worked out from where
+the craft is and nothing else. V: the cockpit, where the eye follows the pad down as it sinks under the nose, by 24° at the
+most; and from beside the pad, at a person's height, by a lens that keeps the craft one size until it is near. The drag and
+the wheel turn and draw in the first and the last.
+
+**The instrument** (`web/src/autoland-panel.js`; its readings and its place in `autoland-score.js`), at the foot of a
+desktop's screen, over the thumbs' controls on a phone, beside them on a phone on its side:
+
+| part | shows |
+|---|---|
+| the head | the phase, boxed for five seconds when it changes; the pad; the way to go and the time; the six phases as a line filling |
+| the gate | the next gate and the craft from behind, at one scale: keep the one in the other. A dot is 5 m up and down and 10 m to a side, two dots its edges. Over the pad, the pad from above and the drift |
+| the wheel | the Ring from its side, to scale: the arc of floor still to go, from the whole wheel by the hub to the pad and 74 m over it at the end; the path, the gates, the air as dense as it is, the craft as it is pitched, and its weight as an arrow |
+| the numbers | the speed with its schedule's bug; the pull, 0.38 g at the fix to 1.00; the air, nothing and how far below it begins, then the count up through the last 50 m, with its pressure |
+| the foot | the sink, the height, the propellant used and how much is spare over the 1,500 kg reserve |
+
+While it is up, the page's readouts draw in to their first line, and the marks for the hub and the orbit's velocity go.
+
+**By hand.** Space takes the craft on the approach, on the deck's hold, with the throttle where it asks for the sink the
+craft has; Space again gives it back. The instrument stays, and two marks come up in the view: the way the craft is going
+over the wheel, and the way the autoland's guidance would go (a magenta ring). Put the one in the other, through the gates.
+W goes faster and let go it slows, by itself, at 2 m/s²; = and − set the sink; A and D go across.
+
+**The score**, once down, for a person or the crew: 60 for the path, judged every ten metres of the way as the worst of
+its height, its side and its speed in dots; 40 for the touch (sink 14, distance from the centre 12, drift 8, level 6), nearly
+all of each inside what the deck calls good. It is the same at 8 frames a second as at 144. It shows the two traces, the gates,
+and in a line what cost the most and what to do about it. Of a path a person took over part of the way down, only their
+part is judged.
+
+**On the map** (N), while the craft is on the deck's business the Ring's view is the wheel, seen down its axis and turning
+with it: the pads and the path stand still, the craft's track winds in to them, and beside it is the arc still to go
+(`web/src/map-ring.js`).
+
+What it costs: 4 draws, 678 triangles and 101 points a frame, and 1.2 ms of the page's own code at the median on the machine it
+was built on, at 1280 × 720.
 
 ### The flight director
 

@@ -58,7 +58,7 @@ test('the path drawn is the path the core flies, the eye keeps the craft in the 
     }
     if (phase >= AL_PH.capture) flown.see(al, false);
     if (phase >= AL_PH.capture) {
-      const e = approachEye({ place, velocity: velocityOver(place, d), pad: Math.round(al.pad), toGo: al.toGo, aspect: W / H, off }), f = unit(sub(e.target, e.eye)), right = unit(cross(f, e.up)), up = cross(right, f), q = sub(place, e.eye), z = dot(q, f);
+      const e = approachEye({ place, velocity: velocityOver(place, d), pad: Math.round(al.pad), toGo: al.toGo, aspect: W / H, off, room: off.room }), f = unit(sub(e.target, e.eye)), right = unit(cross(f, e.up)), up = cross(right, f), q = sub(place, e.eye), z = dot(q, f);
       const at = [W / 2 + (dot(q, right) / z) * k, H / 2 - (dot(q, up) / z) * k];
       assert.ok(z > 0 && at[0] > 0 && at[0] < W && at[1] > panel.free.y && at[1] < panel.y, `phase ${phase}, ${al.toGo.toFixed(0)} m to go: the craft at ${at.map(Math.round)}`);
       if (was) turn = Math.max(turn, (Math.acos(Math.min(1, dot(f, was))) * 180) / Math.PI / 0.1);   // against the wheel: its frame

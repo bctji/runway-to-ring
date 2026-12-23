@@ -11,11 +11,18 @@ import { PLACE } from './walk-core.js';
 
 const CSS = `
 #tour-caption { position: fixed; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top, 0px) + 76px);
-  max-width: min(640px, calc(100vw - 32px)); padding: 10px 14px; border-radius: 6px; background: rgba(8, 12, 18, 0.72);
+  width: max-content; box-sizing: border-box; max-width: min(640px, calc(100vw - 24px)); padding: 10px 14px; border-radius: 6px; background: rgba(8, 12, 18, 0.72);
   color: #e8eef6; font: 14px/1.4 system-ui, sans-serif; pointer-events: none; opacity: 0; transition: opacity 0.4s; z-index: 5; }
 #tour-caption.shown { opacity: 1; }
 #tour-caption b { display: block; font: 600 11px/1.6 system-ui, sans-serif; letter-spacing: 0.12em; text-transform: uppercase; color: #9fc4ff; }
 #buttons button[data-cmd^="tour"][aria-pressed="true"] { border-color: #9fc4ff; color: #9fc4ff; }
+/* on a phone, while a tour flies: the few buttons that have to do with it, and the thumbs' controls faint, to leave the view room */
+@media (pointer: coarse) {
+  body.touring #stick, body.touring #throttle { opacity: 0.35; }
+  body.touring #buttons:not(.open) button { display: none; }
+  body.touring #buttons:not(.open) :is(#btn-crew, #btn-view, #btn-more), body.touring:not(.landing) #buttons:not(.open) #btn-tour, body.touring.landing #buttons:not(.open) #btn-tour-landing { display: block; }
+}
+@media (pointer: coarse) and (orientation: landscape) { body.touring #buttons:not(.open) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 #btn-tour-landing { white-space: nowrap; padding-left: 4px !important; padding-right: 4px !important; }
 `;
 
@@ -102,6 +109,8 @@ export const tour = {
     this.raf = requestAnimationFrame(loop);
     if (ctx.walk && ctx.walk.v.on) ctx.walk.stop(landing ? 'The tour starts at the hub' : 'The tour starts on the runway');
     (landing ? this.landingButton : this.button)?.setAttribute('aria-pressed', 'true');
+    document.body.classList.add('touring');
+    document.body.classList.toggle('landing', landing);
     document.getElementById('help')?.classList.remove('shown');   // the view is the tour's; H shows the help again
     // what the tour is, said once its first commands (the start on the runway) have said theirs (tick)
   },
@@ -110,6 +119,7 @@ export const tour = {
     this.on = false;
     if (this.raf) cancelAnimationFrame(this.raf);
     for (const b of [this.button, this.landingButton]) b?.setAttribute('aria-pressed', 'false');
+    document.body.classList.remove('touring', 'landing');
     this.box.classList.remove('shown');
     delete this.box.dataset.title;
     if (why) ctx.say(why);
