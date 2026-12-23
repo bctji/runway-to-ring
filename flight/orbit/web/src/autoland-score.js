@@ -25,8 +25,7 @@ export function readings(s, al, ra) {
     // on the way in there is no path to be on yet: what is felt instead
     meets: !(coming && (Math.abs(al.gs) > 3 * DOT.gs || Math.abs(al.loc) > 3 * DOT.loc)), felt: s.g < 0.02 ? 'weightless' : `pushed at ${s.g.toFixed(2)} g`,
     gate: { x: al.loc / DOT.loc, y: -al.gs / DOT.gs, ok: Math.abs(al.loc) <= DOT.loc && Math.abs(al.gs) <= DOT.gs },
-    up: Math.abs(al.gs) < 0.5 ? 'on the path' : `${Math.abs(al.gs).toFixed(Math.abs(al.gs) < 9.95 ? 1 : 0)} m ${al.gs > 0 ? 'high' : 'low'}`,
-    side: Math.abs(al.loc) < 0.5 ? 'on the line' : `${Math.abs(al.loc).toFixed(Math.abs(al.loc) < 9.95 ? 1 : 0)} m ${al.loc > 0 ? 'left' : 'right'}`,
+    off: offText(al),
     speed: { value: al.speed, text: fixed(al.speed, 1), share: clamp(al.speed / SPEED_FULL, 0, 1), ref: onPath ? clamp(al.speedRef / SPEED_FULL, 0, 1) : null, ok: !onPath || Math.abs(slow) <= 5 },
     sink: al.sink, height: al.height,
     pull: { value: al.pull, share: clamp(al.pull, 0, 1) },
@@ -34,6 +33,13 @@ export function readings(s, al, ra) {
     air: { sigma, text: sigma > 0 && sigma < 0.0995 ? (sigma * 100).toFixed(1) : (sigma * 100).toFixed(0), under: sigma > 0 ? `${(ra.pressure / 1000).toFixed(ra.pressure < 9950 ? 1 : 0)} kPa` : over < 2000 ? `${over.toFixed(0)} m below` : 'far below' },
     prop: { used: al.propUsed, need: al.propNeed, spare, ok: spare > 0 },
   };
+}
+
+// Where the craft is from the path, in words: a tenth of a metre while it is near, what is within half a metre left out.
+export function offText(al) {
+  const m = (v) => Math.abs(v).toFixed(Math.abs(v) < 9.95 ? 1 : 0);
+  const off = [Math.abs(al.gs) < 0.5 ? '' : `${m(al.gs)} m ${al.gs > 0 ? 'high' : 'low'}`, Math.abs(al.loc) < 0.5 ? '' : `${m(al.loc)} m ${al.loc > 0 ? 'left' : 'right'}`].filter(Boolean);
+  return off.length ? off.join('  ') : 'on the path';
 }
 
 // How far through its present phase the approach is, 0 to 1, for the row of phases.

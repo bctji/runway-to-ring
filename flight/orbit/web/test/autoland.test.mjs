@@ -9,7 +9,7 @@ import { AL_NO, AL_PH, AL_WO, AUTOLAND, DOT, STEPS, autolandCommand, autolandLin
 import {
   DECIDE_OUT, EYE, FIX_OUT, GATE, ROUND, SLOPE, approachEye, cockpitLook, deckNoon, gateCorners, gateList, leftToGo, overPad, padAngle, pathHeight, standEye, waysAt, wheelView,
 } from '../src/autoland-math.js';
-import { EVERY_M, Flown, LENS, PARTS, lensFor, offCentre, placePanel, readings, through } from '../src/autoland-score.js';
+import { EVERY_M, Flown, LENS, PARTS, lensFor, offCentre, offText, placePanel, readings, through } from '../src/autoland-score.js';
 import { AUTO, PH, RING, SAS } from '../src/core.js';
 import { DECK, DECK_NO, DECK_OUT, DECK_V } from '../src/deck-hud.js';
 import { between } from '../src/eye.js';
@@ -252,8 +252,9 @@ test('the instrument reads what the readouts say: the pull grows to one g, the a
   }
   near(pull, 1, 0.01, 'at the touch');
   const x = readings({ ...S, prop: 3000 }, { ...A, phase: AL_PH.final, gs: 7.2, loc: -12, speed: 61, speedRef: 55, propNeed: 1200, propUsed: 800 }, OPEN);
-  assert.equal(x.up, '7.2 m high');
-  assert.equal(x.side, '12 m right');       // toward -axis: the right wing's side, the nose against the spin
+  assert.equal(x.off, '7.2 m high  12 m right');       // toward -axis: the right wing's side, the nose against the spin
+  assert.equal(offText({ gs: -0.4, loc: 0.3 }), 'on the path');
+  assert.equal(offText({ gs: -3, loc: 0.3 }), '3.0 m low', 'what is on it is left out');
   assert.ok(x.gate.x < 0 && x.gate.y < 0 && !x.gate.ok, 'so the gate is to the left of the craft and under it');
   assert.equal(x.speed.ok, false);
   assert.equal(x.prop.spare, 3000 - AUTOLAND.reserve - 1200);
