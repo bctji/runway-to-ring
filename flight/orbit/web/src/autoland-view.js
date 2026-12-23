@@ -10,10 +10,10 @@ import { AL_PH, AUTOLAND_OUT, autolandCommand, autolandLines, autolandStatus, by
 import { FIX_OUT, approachEye, aside, cockpitLook, overPad, ringFrame, smooth, standEye, velocityOver, waysAt } from './autoland-math.js';
 import { PANEL_CSS, Panel } from './autoland-panel.js';
 import { SkyPath } from './autoland-path.js';
-import { Flown, SIZE, lensFor, offCentre, placePanel } from './autoland-score.js';
+import { Flown, LENS, SIZE, lensFor, offCentre, placePanel } from './autoland-score.js';
 import { DECK, DECK_V, padName } from './deck-hud.js';
 import { deck } from './deck-view.js';
-import { moveEye } from './eye.js';
+import { between } from './eye.js';
 import { add, dot, length, scale, sub, unit } from './frames.js';
 import { WORLD, airTable, ringAir, sigmaIn } from './ring-air.js';
 import { sky } from './sky.js';
@@ -153,10 +153,8 @@ export const autoland = {
     this.judge(ctx, { flying, hand });
     document.body.classList.toggle('approach', watching);
     ctx.onApproach = watching || !!this.score;   // the deck's own display (deck-view.js) gives way while it is
-    // where the craft is over the wheel
-    const F = ringFrame(s), place = F.place(ctx.P), pad = al.pad >= 0 ? Math.round(al.pad) : 1, velocity = velocityOver(place, d);
-    if (ctx.now - this.placedAt > 700) { this.placed = this.place(); this.placedAt = ctx.now; }
-    this.view(ctx, { F, place, velocity, pad, watching, dt });
+    const { F, place, velocity, pad } = this.where;   // worked out as the eye was placed
+    if (this.lens && Math.abs(ctx.camera.fov - this.lens) > 1e-3) { ctx.camera.fov = this.lens; ctx.camera.updateProjectionMatrix(); }   // sky.js puts the page's own back each frame before this
     // the path in the sky
     this.shown = step(this.shown, flying && phase !== AL_PH.waveoff ? 1 : 0, dt / 1.5);
     this.path.aim(pad);
@@ -219,26 +217,25 @@ export const autoland = {
     return a;
   },
 
-  // The eye, by the view asked for (V): behind the craft, in the cockpit, or from the deck beside the pad.
-  view(ctx, { F, place, velocity, pad, watching, dt }) {
+  // The eye, by the view asked for (V): behind the craft, in the cockpit, or from the deck beside the pad. main.js asks for it
+  // before it places the scene, so that the Ring's detail and the slices of its depth are worked out for this eye, and what
+  // comes after draws from it. It goes over from the page's own, and back, in GLIDE_S.
+  pose(ctx, base, { axes, P }) {
     const s = ctx.s, al = this.o, view = ctx.VIEWS[ctx.state.view], look = ctx.input.look;
-    this.share = step(this.share, watching ? 1 : 0, dt / GLIDE_S);
+    const F = ringFrame(s), place = F.place(P), pad = al.pad >= 0 ? Math.round(al.pad) : 1, velocity = velocityOver(place, ctx.core.deck);
+    this.where = { F, place, velocity, pad };
+    if (ctx.now - this.placedAt > 700) { this.placed = this.place(); this.placedAt = ctx.now; }
+    this.share = step(this.share, this.watching(ctx) ? 1 : 0, ctx.dt / GLIDE_S);
+    this.lens = 0;
     if (this.share === 0) this.aim = null;   // begun afresh next time
-    if (this.share === 0 || sky.telescope || s.crashed > 0) return;
-    const share = smooth(0, 1, this.share), at = (e) => [F.point(e.eye), F.point(e.target), F.fromRing(e.up)], aim = this.settle(dt);
-    if (view === 'chase') {
-      const lens = ctx.camera.fov + (aim.lens - ctx.camera.fov) * share, off = aim;   // sky.js puts the page's own lens back each frame before this
-      if (Math.abs(lens - ctx.camera.fov) > 1e-3) { ctx.camera.fov = lens; ctx.camera.updateProjectionMatrix(); }
-      moveEye(ctx, ...at(approachEye({ place, velocity, pad, toGo: al.toGo, aspect: ctx.camera.aspect, off, room: off.room }, look)), share);
-    } else if (view === 'from the Ring') {
-      const e = standEye({ place, pad, off: this.placed.share }, look);
-      moveEye(ctx, ...at(e), 1);
-      ctx.camera.fov = e.fov;
-      ctx.camera.updateProjectionMatrix();
-    } else if (Math.abs(look.az) < 0.02) {   // the cockpit, looking where the pilot has not turned it
-      const up = scale(ctx.axes.down, -1), way = aside(cockpitLook(ctx.axes.fwd, up, unit(sub(F.point(overPad(pad, 0, 0)), ctx.cam)), al.toGo), up, aim);
-      moveEye(ctx, ctx.cam, add(ctx.cam, scale(way, 100)), up, share);
-    }
+    if (this.share === 0 || sky.telescope || s.crashed > 0) return null;
+    const share = smooth(0, 1, this.share), off = this.settle(ctx.dt), site = (e) => ({ eye: F.point(e.eye), target: F.point(e.target), up: F.fromRing(e.up) });
+    const seen = (pose, lens) => { this.lens = lens; return { ...pose, fov: lens }; };
+    if (view === 'chase') return seen(between(base, site(approachEye({ place, velocity, pad, toGo: al.toGo, aspect: ctx.camera.aspect, off, room: off.room }, look)), share), LENS.own + (off.lens - LENS.own) * share);
+    if (view === 'from the Ring') { const e = standEye({ place, pad, off: this.placed.share }, look); return seen(site(e), e.fov); }
+    if (view !== 'cockpit' || Math.abs(look.az) > 0.02) return null;   // the cockpit, looking where the pilot has not turned it
+    const up = scale(axes.down, -1), way = aside(cockpitLook(axes.fwd, up, unit(sub(F.point(overPad(pad, 0, 0)), base.eye)), al.toGo), up, off);
+    return between(base, { eye: base.eye, target: add(base.eye, scale(way, 100)), up }, share);
   },
 
   // The marks in the view: the pad, by name, until it is near; which way the craft is going over the wheel, in the cockpit and

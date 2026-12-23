@@ -47,6 +47,16 @@ async function lay(p) {
   });
   await p.waitForFunction(() => document.getElementById('autoland-panel').style.display === 'block' && window.orbitSketch.ctx.autoland.share === 1, null, WAIT);
 }
+// The panel placed for what the page shows now, the tour's words or none, and the lens and the aim gone over to what suits it.
+const settled = async (p, told) => {
+  await p.evaluate(() => { window.orbitSketch.ctx.autoland.placedAt = -1e9; });
+  await frames(p, 2);
+  await p.waitForFunction((told) => {
+    const a = window.orbitSketch.ctx.autoland, to = a.placed, words = document.getElementById('tour-caption').classList.contains('shown');
+    return words === told && to.W === innerWidth && a.aim && Math.abs(a.aim.lens - to.lens) < 0.2 && ['right', 'up', 'room'].every((k) => Math.abs(a.aim[k] - to.off[k]) < 0.003);
+  }, told, WAIT);
+  await frames(p, 2);
+};
 const frames = (p, n) => p.evaluate((n) => new Promise((done) => { let k = n; const f = () => (--k > 0 ? requestAnimationFrame(f) : done(true)); requestAnimationFrame(f); }), n);
 
 // What of the page the panel lies over, and where the craft and the pad are on the screen.
@@ -112,8 +122,10 @@ test('a made-up approach on a desktop: the instrument, the gates, the three view
     assert.ok(Math.hypot(...far.cam.map((x, i) => x - chase[i])) > 1200, 'from beside the pad');
     const mid = [far.free.x + far.free.w / 2, far.free.y + far.free.h / 2];
     assert.ok(far.fov < 20 && Math.abs(far.craft[0] - mid[0]) < 30 && Math.abs(far.craft[1] - mid[1]) < 30, `by a long lens, the craft in the middle of what is free: ${JSON.stringify(far)}`);
-    await p.keyboard.press('v');
-    await p.waitForFunction(() => window.orbitSketch.state.view === 0, null, WAIT);
+    for (let i = 2, n = await p.evaluate(() => window.orbitSketch.ctx.VIEWS.length); i < n; i++) {   // on through whatever views others have, and round to the first
+      await p.keyboard.press('v');
+      await p.waitForFunction((v) => window.orbitSketch.state.view === v, (i + 1) % n, WAIT);
+    }
     // off the approach, the page is as it was
     await p.evaluate(() => { window.at = null; window.orbitSketch.core.read(); });
     await p.waitForFunction(() => !document.body.classList.contains('approach') && document.getElementById('autoland-panel').style.display === 'none', null, WAIT);
@@ -133,7 +145,7 @@ test('on a phone, upright and on its side, the instrument is clear of the stick,
       await p.evaluate(() => { window.orbitSketch.ctx.autoland.placedAt = -1e9; });
       for (const t of [2, 60]) {
         await p.evaluate((t) => { window.at = t; }, t);
-        await frames(p, 4);
+        await settled(p, false);
         clear(await look(p), `${w} by ${h}, ${t} s`);
         // and with the tour's words over it, as long as they come
         await p.evaluate(() => {
@@ -144,7 +156,7 @@ test('on a phone, upright and on its side, the instrument is clear of the stick,
           window.orbitSketch.ctx.autoland.placedAt = -1e9;
         });
         await p.waitForFunction(() => { const e = document.getElementById('tour-caption'); return Number(getComputedStyle(e).opacity) > 0.9; }, null, WAIT);
-        await frames(p, 12);   // the lens and the aim gone over
+        await settled(p, true);
         clear(await look(p), `${w} by ${h}, ${t} s, with the tour's words`);
         await p.evaluate(() => { document.getElementById('tour-caption').classList.remove('shown'); document.body.classList.remove('touring', 'landing'); });
         await p.waitForFunction(() => Number(getComputedStyle(document.getElementById('tour-caption')).opacity) < 0.02, null, WAIT);
