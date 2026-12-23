@@ -26,7 +26,7 @@ export function snapshot(core, walking, wall, extra = {}) {
   const s = core.s, d = core.dock || {}, r = core.ret || {}, k = core.deck || {}, a = core.autoland || {}, o = core.ringAir || {};
   return {
     t: s.t, phase: Math.round(s.phase), auto: Math.round(s.auto), crashed: s.crashed > 0.5, onGround: s.onGround > 0.5,
-    alt: s.alt, tas: s.tas, mach: s.mach, qbar: s.qbar, g: s.g, vorb: s.vorb, apo: s.apo, peri: s.peri, ringRange: s.ringRange,
+    alt: s.alt, tas: s.tas, mach: s.mach, qbar: s.qbar, g: s.g, vorb: s.vorb, apo: s.apo, peri: s.peri, ringRange: s.ringRange, portRange: s.portRange ?? 1e9,
     docked: d.docked > 0.5, dockPhase: Math.round(d.phase || 0), dockRange: d.range ?? 1e9, closing: d.closing ?? 0,
     retPhase: Math.round(r.phase || 0), dv: r.dv ?? 0, togo: r.togo ?? 0, heat: r.heat ?? 0, heatPeak: r.heatPeak ?? 0,
     load: r.load ?? 0, tdAlong: r.tdAlong ?? 0, tdSink: r.tdSink ?? 0, tdOff: r.tdOff ?? 0, stopAlong: r.stopAlong ?? 0,
@@ -56,11 +56,17 @@ export function landingWarp(s) {
     default: return 1;
   }
 }
-// When to ask for it: so that the day comes up on the deck while the craft is on the path, and the touch is well inside it. From
-// the hold point the craft meets the path at about 126 s and touches at about 220 (flown); the deck's noon is wanted MORNING
-// seconds after the asking, so its sunrise 35 s before that; let go from the port, the way to the hold point first is TRANSFER
-// more. A tour waits for it, the time run faster: a day and a night on the deck are only the Ring's turn, 142 s.
-export const MORNING = 205, TRANSFER = 18, TURN = 142;
+// When to ask for it, waiting at the hold point: so that the day comes up on the deck while the craft is on the path, and the
+// touch is well inside it. From there the craft meets the path at about 126 s and touches at about 220 (flown); the deck's noon
+// is wanted MORNING seconds after the asking, so its sunrise 35 s before that. (Asked for from the port, how long the way takes
+// goes with how the wheel stands.) The tours wait with time run faster: a day and a night there are only the Ring's turn, 142 s.
+// Where the touch would be by day as it is, the whole tour goes on at once: at 2,199 s of its flight the Ring goes into the
+// Earth's shadow, and it is night all the way round.
+export const MORNING = 205, TURN = 142, WAITING = 12, LASTS = 212, DAY = 32;
+// How long after the deck's noon the touch would be, s, were the autoland asked for now; within DAY of it, it is by day.
+export const lightAt = (s) => { const r = (((LASTS - s.noon) % TURN) + TURN) % TURN; return r > TURN / 2 ? r - TURN : r; };
+const WAIT_CAPTION = ['Waiting for morning', 'The Ring, 10 km across, turning once in 142 s: that is one g at its floor, and a day there 71 s long and a night the same. The craft waits off the hub, on the axis, where nothing weighs anything, for morning on the deck.'];
+const atHold = (s) => s.portRange < 6 && s.ringRange < 2000;
 export const morningCome = (s, ahead) => { const late = (((ahead - s.noon) % TURN) + TURN) % TURN; return late < 9; };   // just past the moment
 
 // What is strange about it and why, in plain words, with the numbers of the moment: a title and a text.
@@ -84,7 +90,7 @@ export function landingCaption(s) {
       return ['Over the pad', `Standing on the drive at ${pull}, ${Math.max(0, s.alHeight - 3).toFixed(1)} m up. Seen from the stars, the craft and the pad go round together at 221 m/s.`];
     case AL_PH.landed: return ['On the Ring', `Down at ${s.deckSink.toFixed(2)} m/s, ${Math.abs(s.deckOff).toFixed(1)} m from the middle of the pad, on ${s.alUsed.toFixed(0)} kg of propellant. The weight in the legs is the turn, and nothing else.`];
     case AL_PH.waveoff: return ['Waved off', `The crew breaks off: ${wavedText(s.alWaved) || 'off the approach'}. It stops over the air, and takes the pad from the hover.`];
-    default: return ['The flight deck', 'Letting go of the port, the crew asks for the autoland.'];
+    default: return ['To the deck', 'Let go of the port, the crew backs off to the hold point, 300 m out along the axis. The way down starts there.'];
   }
 }
 
@@ -163,22 +169,25 @@ export const STAGES = {
     enter: { walk: 'floor' },
     title: 'The floor, 5 km from the axis',
     text: () => 'One g, from the turn alone, after a lift ride of five and a half minutes (skipped). The floor rises ahead and behind, and meets itself overhead.',
-    warp: (s, m) => (m.wall > 15 ? 6 : 1),   // read; then the days and nights go by until it is time to let go
-    next: (s, m) => (m.wall > 15 && morningCome(s, MORNING + TRANSFER) || m.wall > 42 ? 'deck' : null),
+    next: (s, m) => (m.wall > 15 ? 'deck' : null),
   },
-  // Back aboard and let go of the port, the autoland takes the craft out into the wheel, onto the glide path and down it to
-  // a pad. Should the core refuse it, the deck crew lands, by its plan of least propellant, and the tour goes on.
+  // Back aboard and let go of the port, to the hold point; and there, when it will come down by daylight, the autoland: out into
+  // the wheel, onto the glide path and down it to a pad. Should the core refuse it, the deck crew lands, by its plan of least
+  // propellant, and the tour goes on.
   deck: {
-    enter: { walk: 'stop', view: 'chase', commands: ['dock', 'autoland'], warp: 100 },
-    title: (s) => (byDeckCrew(s) ? 'The flight deck' : landingCaption(s)[0]),
+    enter: { walk: 'stop', view: 'chase', commands: ['dock', 'approach'], warp: 100 },
+    title: (s, m) => (byDeckCrew(s) ? 'The flight deck' : !m.asked && atHold(s) ? WAIT_CAPTION[0] : landingCaption(s)[0]),
     act(s, m) {
-      if (m.wall > 1.5 && !m.asked && s.auto !== AUTO.autoland && s.deckPhase !== DECK_PH.landed) { m.asked = true; return ['deck']; }
+      if (!m.asked) {
+        if (atHold(s) && m.heldAt === undefined) { m.heldAt = m.wall; m.light = Math.abs(lightAt(s)) <= DAY; }   // by day as it is: on at once
+        if (m.light || (m.heldAt !== undefined ? m.wall > m.heldAt + 6 && morningCome(s, MORNING) || m.wall > m.heldAt + 20 : m.wall > 40)) { m.asked = m.wall; return ['autoland']; }
+      } else if (m.wall > m.asked + 1.5 && !m.crew && s.auto !== AUTO.autoland && s.deckPhase !== DECK_PH.landed) { m.crew = true; return ['deck']; }
       return [];
     },
-    warp: (s) => (!byDeckCrew(s) ? landingWarp(s) : s.deckPhase === DECK_PH.glide ? 5 : s.deckPhase === DECK_PH.hover || s.deckPhase === DECK_PH.descend ? 2 : s.deckPhase === DECK_PH.landed ? 1 : 100),
+    warp: (s, m) => (!m.asked ? (atHold(s) ? WAITING : 100) : !byDeckCrew(s) ? landingWarp(s) : s.deckPhase === DECK_PH.glide ? 5 : s.deckPhase === DECK_PH.hover || s.deckPhase === DECK_PH.descend ? 2 : s.deckPhase === DECK_PH.landed ? 1 : 100),
     view: (s) => (byDeckCrew(s) ? null : landingView(s)),
-    text(s) {
-      if (!byDeckCrew(s)) return landingCaption(s)[1];
+    text(s, m) {
+      if (!byDeckCrew(s)) return !m.asked && atHold(s) ? WAIT_CAPTION[1] : landingCaption(s)[1];
       switch (s.deckPhase) {
         case DECK_PH.glide: return `The final burn, down onto a runway that is the inside of a wheel: ${Math.abs(s.deckAlong).toFixed(0)} m/s against the deck, the drive swivelled ${s.nozzle.toFixed(0)}° down as the weight comes on: ${s.deckG.toFixed(2)} g.`;
         case DECK_PH.hover: return `Zero-zero over the pad, ${s.deckHeight.toFixed(0)} m up, at the Ring's one g.`;
@@ -258,21 +267,21 @@ function byDeckCrew(s) { return s.alPhase === AL_PH.none && (s.auto === AUTO.dec
 Object.assign(STAGES, {
   port: {
     enter: { commands: ['reset', 'world-open', 'scene-port'], view: 'chase' },
-    title: 'At the hub',
-    warp: (s) => (s.ringRange < 2000 ? 12 : 1),   // the Ring's turn seen, while the deck's morning comes round
+    title: (s, m) => (s.ringRange > 10000 && m.wall > 1 ? 'To the Ring' : WAIT_CAPTION[0]),   // the first step's state is from before the start point
+    warp: (s) => (s.ringRange < 2000 ? WAITING : 1),   // the Ring's turn seen, while the deck's morning comes round
     act(s, m) {
       if (m.wall > 1 && s.ringRange > 10000 && s.phase < 6 && !m.skipped) { m.skipped = true; return ['orbit']; }
       return [];
     },
-    text: (s) => (s.ringRange > 10000 ? 'On the way to the Ring.' : 'The Ring, 10 km across, turning once in 142 s: one g at its floor. The craft waits on its axis, off the hub, where nothing weighs anything, for morning on the deck.'),
+    text: (s, m) => (s.ringRange > 10000 && m.wall > 1 ? 'On the way to the Ring.' : WAIT_CAPTION[1]),
     next: (s, m) => (m.wall > 0 && (s.ringRange < 2000 && (m.wall > 8 && morningCome(s, MORNING) || m.wall > 24) || s.phase >= 6 && s.ringRange > 10000 && s.ringRange < 50000) ? 'approach' : null),
   },
   approach: {
     enter: { commands: ['autoland'], view: 'chase' },
-    title: (s) => landingCaption(s)[0],
+    title: (s) => (s.alPhase === AL_PH.none ? WAIT_CAPTION : landingCaption(s))[0],
     warp: landingWarp,
     view: landingView,
-    text: (s) => landingCaption(s)[1],
+    text: (s) => (s.alPhase === AL_PH.none ? WAIT_CAPTION : landingCaption(s))[1],
     watch(s, m) {
       if (s.alPhase === AL_PH.landed && m.landedAt === undefined && m.wall > 1) m.landedAt = m.wall;
       if (s.auto === AUTO.autoland) m.flown = true;
