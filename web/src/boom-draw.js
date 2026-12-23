@@ -9,8 +9,7 @@
 // where it is seen edge on, and nothing at all where it is faced square.
 
 import * as THREE from 'three';
-import { FIN } from './craft-shape.js';
-import { MAGNIFIED, draw, frontGrid, strikes, widest } from './boom-math.js';
+import { MAGNIFIED, NOSE, SECTIONS, WING_Y, draw, finPlates, frontGrid, sections, strikes, widest } from './boom-math.js';
 import { RE, length, sub, three } from './frames.js';
 
 const NOISE = /* glsl */ `
@@ -328,18 +327,16 @@ export class Ripple {
 // ---- the vapour --------------------------------------------------------------------------------------
 
 // The cloud in the cold air over the wings: marched through, a body-shaped cone from the shoulders back to the shock, which
-// ends it like a knife. In the craft's own axes (x forward, y up, z right). The craft hides what is behind it: its fuselage is
-// taken as an oval of its own width and depth at each station, its wing and its fins as the flat plates they are.
+// ends it like a knife. In the craft's own axes (x forward, y up, z right). The craft hides what is behind it: its body is
+// taken as an oval of its own width and depth at each metre, its wing and its fins as the flat plates they are, all of them
+// read off the shape that is drawn.
 export class Vapour {
   constructor(steps = 14) {
-    const o = FIN.outline, fin = (side) => {   // the plate's plane and its own axes
-      const c = Math.cos(FIN.cant), s = Math.sin(FIN.cant) * side;
-      return { n: new THREE.Vector3(0, -s, c), up: new THREE.Vector3(0, c, s), root: new THREE.Vector3(0, 1.45, FIN.z * side) };
-    };
-    const L = fin(-1), R = fin(1);
+    const v3 = (v) => `vec3(${v.map((x) => x.toFixed(4)).join(',')})`, n1 = (x) => x.toFixed(3), fins = finPlates();
     this.uniforms = {
       uMist: { value: 0 }, uWide: { value: 15 }, uSweep: { value: 0.2 }, uTime: { value: 0 }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunLight: { value: new THREE.Color(1, 1, 1) },
       uSky: { value: new THREE.Color(0.3, 0.4, 0.55) }, uEye: { value: new THREE.Vector3() }, uShock: { value: -9 },
+      uShape: { value: sections().map((v) => new THREE.Vector4(...v)) },
     };
     const material = new THREE.ShaderMaterial({
       uniforms: this.uniforms, defines: { STEPS: steps }, transparent: true, depthWrite: false, depthTest: false, side: THREE.BackSide,
@@ -348,16 +345,17 @@ export class Vapour {
       fragmentShader: /* glsl */ `
         uniform float uMist, uWide, uSweep, uTime, uShock;
         uniform vec3 uSun, uSunLight, uSky, uEye;
+        uniform vec4 uShape[${SECTIONS}];
         varying vec3 vP;
         ${NOISE}
-        vec2 halves(float x) { float k = sqrt(clamp((16.0 - x) / 9.0, 0.0, 1.0)); return vec2(1.45, 2.6) * k; }   // half the fuselage's depth and width at x, m
-        float wing(float x) { return 2.7 + clamp((9.0 - x) / 21.6, 0.0, 1.0) * 6.3; }                             // half the span there
-        float body(vec3 q) { vec2 h = halves(q.x); return length(vec2((q.y - 0.4) / max(h.x, 0.05), q.z / max(h.y, 0.05))); }
+        vec4 craft(float x) { float s = clamp(${NOSE.toFixed(1)} - x, 0.0, ${(SECTIONS - 1.001).toFixed(3)}); int i = int(s); return mix(uShape[i], uShape[i + 1], s - float(i)); }   // sections(), above
+        float body(vec3 q) { vec4 h = craft(q.x); return length(vec2((q.y - h.x) / max(h.y, 0.05), q.z / max(h.z, 0.05))); }
         // how thick the mist is at q: nothing ahead of the shoulders; over the wing it fills the cold air out to a round
         // cone's flank, thickest there and at the back; and the shock, which warms the air again, ends it like a knife
         float thick(vec3 q) {
-          vec2 h = halves(q.x), a = vec2(q.y - 0.4, q.z);
-          float r = length(a), skin = r / max(length(a / max(h, vec2(0.05))), 1e-3);
+          vec4 h = craft(q.x);
+          vec2 a = vec2(q.y - h.x, q.z);
+          float r = length(a), skin = r / max(length(a / max(h.yz, vec2(0.05))), 1e-3);
           float shock = uShock - uSweep * r, u = (6.5 - q.x) / (6.5 - shock);
           if (u <= 0.0 || u >= 1.0 || r < skin - 0.15) return 0.0;
           float flank = mix(skin + 0.5, uWide, pow(u, 0.62)), out_ = (r - skin) / max(flank - skin, 0.4);
@@ -371,26 +369,25 @@ export class Vapour {
           if (abs(k) < 1e-4) return 1e6;
           float t = dot(root - o, n) / k;
           vec3 q = o + d * t - root;
-          float y = dot(q, up), f = y / ${o[1][1].toFixed(2)};
-          float le = mix(${o[0][0].toFixed(2)}, ${o[1][0].toFixed(2)}, f), te = mix(${o[3][0].toFixed(2)}, ${o[2][0].toFixed(2)}, f), x = o.x + d.x * t;
+          float y = dot(q, up), f = y / ${n1(fins[0].height)};
+          float le = mix(${fins[0].lead.map(n1).join(', ')}, f), te = mix(${fins[0].trail.map(n1).join(', ')}, f), x = o.x + d.x * t;
           return t > 0.0 && f > -0.2 && f < 1.0 && x < le && x > te ? t : 1e6;
         }
         void main() {
           vec3 o = uEye, d = normalize(vP - uEye);
           // through a drum as wide as the cone and as long: between its ends, and inside its wall
           float back_ = uShock - uSweep * uWide - 0.2, xa = (6.5 - o.x) / d.x, xb = (back_ - o.x) / d.x;
-          float t0 = max(0.0, min(xa, xb)), t1 = max(xa, xb), R = uWide + 0.6;
+          float t0 = max(0.0, min(xa, xb)), t1 = max(xa, xb), R = uWide + 1.0;
           vec2 p2 = vec2(o.y - 0.4, o.z), d2 = d.yz;
           float A = max(dot(d2, d2), 1e-6), B = dot(p2, d2), C = dot(p2, p2) - R * R, D = B * B - A * C;
           if (D <= 0.0) discard;
           t0 = max(t0, (-B - sqrt(D)) / A);
           t1 = min(t1, (-B + sqrt(D)) / A);
-          t1 = min(t1, plate(o, d, vec3(${L.n.toArray().map((x) => x.toFixed(4)).join(',')}), vec3(${L.up.toArray().map((x) => x.toFixed(4)).join(',')}), vec3(${L.root.toArray().map((x) => x.toFixed(3)).join(',')})));
-          t1 = min(t1, plate(o, d, vec3(${R.n.toArray().map((x) => x.toFixed(4)).join(',')}), vec3(${R.up.toArray().map((x) => x.toFixed(4)).join(',')}), vec3(${R.root.toArray().map((x) => x.toFixed(3)).join(',')})));
+          ${fins.map((f) => `t1 = min(t1, plate(o, d, ${v3(f.n)}, ${v3(f.up)}, ${v3(f.root)}));`).join('\n          ')}
           // the wing is a thin plate: what is under it is behind it from above, and what is over it from below
-          float tw = (-0.62 - o.y) / (abs(d.y) < 1e-4 ? 1e-4 : d.y);
+          float tw = (${WING_Y.toFixed(2)} - o.y) / (abs(d.y) < 1e-4 ? 1e-4 : d.y);
           vec3 qw = o + d * tw;
-          if (tw > 0.0 && qw.x < 9.0 && qw.x > -16.0 && abs(qw.z) < wing(qw.x)) t1 = min(t1, tw);
+          if (tw > 0.0 && abs(qw.z) < craft(qw.x).w) t1 = min(t1, tw);
           if (t1 <= t0) discard;
           float dt = (t1 - t0) / float(STEPS), jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
           vec3 light = vec3(0.0);
