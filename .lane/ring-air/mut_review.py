@@ -7,7 +7,7 @@ MUTATIONS = [
  ('the nose turned under the terraces\' tops', K, '(o.h > OC_TERRACES * OC_TERRACE_TALL_M + 1 || std::fabs(o.c) < OC_RING_LAND_M - 60)', 'true', T + 'off_from_beside_a_terrace'),
  ('no clamp on the spot across', K, 'k.spotC = clampd(o.c, -(OC_RING_LAND_M - 20), OC_RING_LAND_M - 20);', 'k.spotC = o.c;', T + 'off_from_beside_a_terrace'),
  ('no wall under the hold', K, 'if (c > wall - CONE_CLEAR && c < W2 + CONE_CLEAR && o.h > R - OC_RING_RIM_M) return R - OC_RING_RIM_M;', '', T + 'from_high_over_the_floor'),
- ('down at 2 m/s from a kilometre', K, '(ringOpen(s) ? descentOpen(o.h) : descentRate(o.h))', 'descentRate(o.h)', T + 'from_high_over_the_floor'),
+ ('down at 2 m/s from a kilometre', K, 'const double down = ringOpen(s) ? clampd(K_DESCENT * (o.h - H_CONTACT) + V_TOUCH, V_TOUCH, V_CLIMB) : descentRate(o.h);', 'const double down = descentRate(o.h);', T + 'from_high_over_the_floor'),
  ('a floor out past the walls', K, '(ringOpen(s) && c < OC_RING_LAND_M)', '(ringOpen(s) && c < OC_RING_LAND_M + 100)', T + 'the_floor_ends_at_the_terraces'),
  ('the open contact awake outside the walls', K, '(ringOpen(s) && std::fabs(o.c) < W2)', 'ringOpen(s)', T + 'beside_the_walls_the_worlds_are_one'),
  ('the wall\'s top all the way out', K, 'if (c >= W2) return R - OC_RING_ROOF_M;', 'if (c >= W2) return R - OC_RING_RIM_M;', T + 'beside_the_walls_the_worlds_are_one'),

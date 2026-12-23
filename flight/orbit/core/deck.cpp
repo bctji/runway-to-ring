@@ -43,7 +43,6 @@ bool overFloor(const State& s, V3 p) {
 
 // ---- chosen (and in deck_internal.h) ----------------------------------------------------------------
 
-const double A_EASE = 1.0;           // m/s2: and over the open floor, how hard a faster sink is braked to that
 const double V_TOUCH = 0.25, K_DESCENT = 0.15, V_DESCENT_MAX = 2.0;   // the pilot's ease near the deck: 2 m/s easing to 0.25 at the touch
 // the pilot's deck hold
 const double V_TRC = 10.0, V_NUDGE = 1.0;    // m/s at the stick's stop, and at a small thruster's key
@@ -615,12 +614,6 @@ void hover(State& s, const Local& L, const Frame& f, const Over& o, V3 tide, dou
 }
 
 double descentRate(double h) { return clampd(K_DESCENT * (h - H_CONTACT) + V_TOUCH, V_TOUCH, V_DESCENT_MAX); }   // the pilot's ease
-// Over the open floor, as fast as the lever asks until there is only the height left to brake in, at A_EASE; and from
-// 15 m the same ease. (At 2 m/s from a kilometre up a craft ran its tank dry on the way: the review of e63320a.)
-double descentOpen(double h) {
-    const double low = H_CONTACT + (V_DESCENT_MAX - V_TOUCH) / K_DESCENT;
-    return h > low ? std::sqrt(V_DESCENT_MAX * V_DESCENT_MAX + 2 * A_EASE * (h - low)) : descentRate(h);
-}
 
 // The crew's descent from the gate: the sink eased steadily, at A_DESCENT, to V_TD as the legs meet the deck; and
 // across the deck no faster than will touch down still, 0.1 m/s at the touch and 0.05 m/s more a metre up.
@@ -1176,7 +1169,10 @@ bool deckPilot(State& s, const Local& L, double* throttle) {
     if (climb == 0) wh = k.holdingH ? -clampd(K_HP * (o.h - k.holdH), -3, 3) : 0;
     // near the deck the sink is eased to a touchdown's; over the roof (in the open world, a yoke), to a stop 15 m above it
     const double top = topUnder(s, o);
-    const double ease = top == 0 ? (ringOpen(s) ? descentOpen(o.h) : descentRate(o.h)) : K_DESCENT * std::fmax(0.0, o.h - top - 15);
+    // Over the open Ring's floor, where a pilot comes down a glide path at more than the 2 m/s the ease has at any height
+    // under the roof's gap (orbit_autoland.h), it goes on up with the height, to the lever's own stop.
+    const double down = ringOpen(s) ? clampd(K_DESCENT * (o.h - H_CONTACT) + V_TOUCH, V_TOUCH, V_CLIMB) : descentRate(o.h);
+    const double ease = top == 0 ? down : K_DESCENT * std::fmax(0.0, o.h - top - 15);
     if (o.h < 1000 && wh < -ease) wh = -ease;
     k.setH = wh;
     const double sdd = clampd(K_HV_H * (ws * R / std::fmax(o.rho, 1.0) - o.sd), -A_HOVER_H, A_HOVER_H);
