@@ -132,7 +132,7 @@ open, and starting again (Backspace, RESTART) comes back to the place last chose
 | `edge` | 100 km up, climbing at 733 m/s, the drive at full power, 299 s into the crew's climb | the crew | Space, then the director's cues to orbit |
 | `orbit` | the crew's own orbit 40 s after its engine stops, the Ring 25.0 km ahead | the crew | P docks, C lands on the deck |
 | `port` | 300 m off the hub's port, lined up and turning with it | you, in the hold on the port | I and K |
-| `approach` | on the glide path into the open Ring | | not built yet |
+| `approach` | in the open Ring at the autoland's fix, 200 m up on the glide path to pad 2 and 80 m/s down it, the gear down, 3.95 t in the tank | the autoland, which lands it 87 s on | nothing: watch it down; Space takes it, on the display's cues |
 | `hover` | 20 m over pad 2, still, on the swivelled drive | you, in the deck hold, the lever in its middle | = and −; W S A D; C lands it |
 | `deck` | on pad 2, the drive idle, the brakes on | you, in the deck hold | 7 takes off |
 | `entry` | 115.4 km up at 7,542 m/s, 11,015 km from the runway, 13 s before the air begins to glow | the crew | time faster; Space |

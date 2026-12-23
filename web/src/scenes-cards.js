@@ -11,8 +11,8 @@ export const SCENE = { runway: 0, aerobatics: 1, final: 2, edge: 3, orbit: 4, po
 // What to press first. key: as a keyboard has it; touch: the same on a screen, null where a screen has no such thing; does:
 // what it does (doesTouch where a screen's words differ). For a test to press it: cmd, the page's command where it is one, and auto, who then flies; or hands, what
 // the hands ask. The first is the one to press.
-// homeward: a flight home is under way, so that the crew handed the craft lands it. built: false while the core has no such
-// scene yet.
+// homeward: a flight home is under way, so that the crew handed the craft lands it. built: false would say that the core has
+// no such scene yet.
 //
 // The cards are in the order of the journey: out, at the Ring, and home.
 export const CARDS = [
@@ -72,10 +72,11 @@ export const CARDS = [
     scene: SCENE.approach, name: 'Into the Ring', where: 'the glide path along the band', part: 'ring',
     text: 'Two hundred metres over a town that curves up ahead, coming down against the spin. The weight comes on as you slow: under half a g, then one.',
     press: [
-      { key: 'Shift-C', touch: 'AUTOLAND', does: 'the autoland flies it down', cmd: 'autoland', auto: AUTO.autoland },
+      { key: 'Space', touch: 'CREW', does: 'take it, and fly the gates', cmd: 'crew', auto: AUTO.off },
+      { key: 'Shift-C', touch: 'AUTOLAND', does: 'another pad; or go round', cmd: 'autoland' },
     ],
     view: 'chase', look: { az: 0, el: 0.2, dist: 70 },
-    say: 'On the approach into the open Ring',
+    say: 'The autoland has it: a minute and a half to the pad',
   },
   {
     scene: SCENE.hover, name: 'Over the deck', where: 'hovering, 20 m up', part: 'ring',
