@@ -60,6 +60,9 @@ const FRAG_HEAD = /* glsl */ `
   // The share of a pixel, px wide, that a line of half width w covers, d from its middle.
   float line(float d, float w, float px) { return clamp((w - abs(d)) / px + 0.5, 0.0, 1.0) * min(1.0, 2.0 * w / px) * smoothstep(9.0 * w, 4.0 * w, px); }   // and gone where it would only dot
   float inside(float d) { return clamp(d / max(fwidth(d), 1e-5) + 0.5, 0.0, 1.0); }
+  // The share of a pixel that a band from a to b covers, e being where the pixel's middle is: right however thin the band is
+  // against the pixel, as it is seen along the wing.
+  float band(float e, float a, float b) { float w = max(fwidth(e), 1e-5); return clamp((min(e + 0.5 * w, b) - max(e - 0.5 * w, a)) / w, 0.0, 1.0); }
   // The distance to the nearest of a set of evenly spaced lines, and which of them is the one below.
   float near(float x, float step) { return (0.5 - abs(fract(x / step) - 0.5)) * step; }
   // Ink from the sheet: p from 0 to 1 over the cell, h the cell's height, m.
@@ -102,14 +105,13 @@ const PAINT = /* glsl */ `
       float visor = min(min(under, roof), min((vAt.x - 9.02 + (vAt.y - 1.2) * 0.75) * 0.8, 1.55 - az));
       dark = max(inside(cap), max(inside(glare), inside(visor)));
       float edge = (min(max(1.95 + 0.229 * (9.5 - vAt.x), 4.7 + 0.4526 * (-2.5 - vAt.x)), 9.0) - az) * 0.91;
-      float slash = max(min(edge - 0.72, 1.12 - edge), min(edge - 1.27, 1.37 - edge));
-      accent = inside(min(slash, -3.3 - vAt.x - 0.45 * edge));
+      accent = max(band(edge, 0.72, 1.12), band(edge, 1.27, 1.37)) * inside(-3.3 - vAt.x - 0.45 * edge);
       // the wing's greyer white, from a line along the body's foot
       float foot = 2.40 + 0.95 * smoothstep(0.0, -13.4, vAt.x) - 0.28 * smoothstep(1.0, 9.5, vAt.x);
       paint = mix(paint, paint * vec3(0.80, 0.815, 0.835), max(vMark.y, inside(az - foot)));
     } else {
       float top = (q.y - 3.62) - 0.42 * (vAt.x + 14.0);
-      accent = max(inside(top), inside(min(top + 0.36, -top - 0.22)));
+      accent = max(inside(top), band(top, -0.36, -0.22));
       dark = inside(vMark.x);
     }
     // white: panels in rows along the body, each a shade of its own, their seams, and the wear on them

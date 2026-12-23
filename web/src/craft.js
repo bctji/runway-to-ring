@@ -142,8 +142,9 @@ export class Craft {
     this.body.add(mesh, this.glass);
     this.owned.push(mesh, this.glass);
 
-    // the shade under it; where the tier has a shadow map the Sun's is the map's, and only the sky's is drawn
-    this.mapped = quality.shadowMap > 0;
+    // the shade under it; where the tier's shadow map is large enough for the ground too, the Sun's is the map's, and only the
+    // sky's is drawn (main.js, setShadows)
+    this.mapped = quality.shadowMap >= 2048;
     const plan = planTexture(), shade = shadeMaterial(plan);
     this.textures.push(plan);
     this.materials.push(shade);

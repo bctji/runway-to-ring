@@ -44,6 +44,10 @@ export const SHOTS = {
   'cockpit-runway': start("guide.look('cockpit');"),
   'cockpit-climb': { from: 'climb', at: 105, run: "guide.look('cockpit');" },
   'cockpit-side': { from: 'climb', at: 105, run: "guide.look('cockpit', -0.7);" },
+  // the flyby, as it goes by: on the runway, in the climb, in orbit
+  'flyby-roll': { from: 'flyby', at: 34, run: ["guide.look('flyby', 0, 0.2, 70);", { fly: 2.9 }] },
+  'flyby-climb': { from: 'flyby2', at: 100, run: ["guide.look('flyby', 0, 0.2, 70);", { fly: 2.7 }] },
+  'flyby-orbit': { from: 'flyby3', at: 775, run: ["guide.look('flyby', 0, 0.2, 70);", { fly: 2.8 }] },
   'orbit-sun': orbit("guide.look('chase', 0.6, 0.25, 48);"),
   'orbit-front': orbit("guide.look('chase', 2.5, 0.15, 42);"),
   'orbit-below': orbit("guide.look('chase', 0.9, -0.5, 45);"),

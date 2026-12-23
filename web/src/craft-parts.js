@@ -25,7 +25,7 @@ const ORANGE = [0.86, 0.17, 0.02], SUIT = [0.085, 0.092, 0.105];
 // segments round a turned part, and whether the small parts and the cockpit's inside are made at all.
 export const DETAIL = [
   { every: 3, body: 8, wing: 2, round: 12, edge: 4, fine: 0 },
-  { every: 2, body: 16, wing: 5, round: 20, edge: 6, fine: 1 },
+  { every: 2, body: 16, wing: 5, round: 18, edge: 6, fine: 1 },
   { every: 1, body: 22, wing: 7, round: 32, edge: 8, fine: 2 },
 ];
 
@@ -67,7 +67,13 @@ function across(x, D) {
     while (i < n - 1 && s[i + 1] < want) i++;
     out.push(j === D.body ? foot : (foot * (i + (want - s[i]) / Math.max(1e-9, s[i + 1] - s[i]))) / n);
   }
-  if (x > HINGE - 1e-6 || x === HINGE) for (let j = 1; j <= D.wing; j++) out.push(lerp(foot, si, j / D.wing));
+  if (x > HINGE - 1e-6) {
+    // over the wing: evenly to a metre and a half off the strip, then lines that run along it, close where the surface
+    // turns down to the edge, so that no facet crosses the stripe painted there
+    const w = si - foot, near = D.fine ? [Math.min(1.5, 0.62 * w), Math.min(0.95, 0.42 * w), Math.min(0.5, 0.24 * w), Math.min(0.18, 0.1 * w)] : [Math.min(1.2, 0.5 * w)], n = D.wing - (D.fine ? 2 : 1);
+    for (let j = 1; j <= n; j++) out.push(lerp(foot, si - near[0], j / n));
+    for (const e of [...near.slice(1), 0]) out.push(si - e);
+  }
   return out;
 }
 

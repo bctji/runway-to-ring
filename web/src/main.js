@@ -160,6 +160,7 @@ async function main() {
   function setShadows(settings) {
     const L = nearLights.sun;
     L.castShadow = settings.shadowMap > 0;
+    airport.group.traverse((m) => { if (m.isMesh) m.receiveShadow = settings.shadowMap >= 2048; });   // a small map is for the craft's own shadow on itself: the field's is drawn (craft.js, shade)
     if (L.shadow.map) { L.shadow.map.dispose(); L.shadow.map = null; }
     L.shadow.mapSize.set(settings.shadowMap || 512, settings.shadowMap || 512);
     Object.assign(L.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 200, far: 1000 });

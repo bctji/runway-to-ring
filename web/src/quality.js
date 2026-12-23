@@ -19,7 +19,8 @@ export const CHOICES = ['auto', ...TIERS];
 //   hdr                  draw into a half-float target and tone-map once at the end; bloom needs it
 //   bloom                strength of the glow round the Sun, the lights and the plume (0: none)
 //   bloomDivide          the glow is blurred at 1/bloomDivide of the picture's size (smaller costs more)
-//   shadowMap            side of the Sun's shadow map round the craft, texels (0: none)
+//   shadowMap            side of the Sun's shadow map round the craft, texels (0: none; under 2048 only the craft takes
+//                        shadow from it)
 //   envMap               side of the reflected sky's cube faces, texels (0: no reflections)
 //   envEvery             frames between redrawing it (smaller costs more)
 //   anisotropy           texture filtering at glancing angles
@@ -66,7 +67,7 @@ export const SETTINGS = {
     name: 'medium', label: 'MEDIUM', device: 'a recent laptop, an older card',
     pixelRatio: 2, pixels: 2.4e6,
     msaa: 4, edges: 1, hdr: true, bloom: 0.4, bloomDivide: 2,
-    shadowMap: 0, envMap: 64, envEvery: 45, anisotropy: 8, stars: 5000,
+    shadowMap: 1024, envMap: 64, envEvery: 45, anisotropy: 8, stars: 5000,
     earth: { mask: 4096, cities: 4096, map: 2048, weather: 1024, grain: 64, country: 1024, skyWidth: 64, skyRows: 128, viewSteps: 24, bands: 5, cloudShadows: 1, glitter: true, cumulusSteps: 40, cumulusShare: 0.5, resolution: 1 },
     ring: { around: 384, texture: 1024, normalMaps: true, struts: true, bay: 140, rimBay: 120, ribs: 240, lights: 360, lightRings: 4, city: 2 },
     craft: { detail: 1, plumeSteps: 14 },
