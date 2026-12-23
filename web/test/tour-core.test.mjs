@@ -38,6 +38,7 @@ async function fly(first, limit) {
     if (c === 'reset') core.reset();
     else if (c === 'world-open') { assert.equal(core.m._oc_world(WORLD.open), WORLD.open, 'the Ring opens, the craft far from it'); core.read(); }
     else if (c === 'dock') { if (core.dock.docked > 0.5) { core.m._oc_undock(); core.read(); } else core.auto(AUTO.dock); }
+    else if (c === 'approach') core.auto(AUTO.approach);
     else if (c === 'autoland') core.auto(AUTO.autoland);
     else if (c === 'deck') core.auto(AUTO.deck);
     else if (c === 'takeoff') core.auto(AUTO.takeoff);
@@ -83,7 +84,7 @@ test('the whole tour flies: runway, orbit, the hub, the floor, down into the ope
   assert.equal(Math.round(r.touch.tdVerdict), DECK_V.landed, 'and landed on a pad on the way');
   const autoland = Math.round(r.core.autoland.refused) !== AL_NO.built;
   if (autoland) {
-    assert.ok(Math.abs(r.touch.noon) < 30, `it touches down by day: the deck's noon ${(-r.touch.noon).toFixed(0)} s before`); assert.ok(!r.commands.includes('deck'), 'by the autoland'); for (const v of ['chase', 'cockpit', 'from the Ring']) assert.ok(r.views.has(v), v); assert.ok(r.titles.includes('Into the air')); }
+    assert.ok(Math.abs(r.touch.noon) < 32 && r.touch.sunlit, `it touches down by day, before the Ring goes into the Earth's shadow: at ${r.touch.tdT.toFixed(0)} s, the deck's noon ${(-r.touch.noon).toFixed(0)} s before`); assert.ok(!r.commands.includes('deck'), 'by the autoland'); for (const v of ['chase', 'cockpit', 'from the Ring']) assert.ok(r.views.has(v), v); assert.ok(r.titles.includes('Into the air')); }
   else assert.ok(r.commands.includes('deck'), 'the autoland not built, by the deck crew');
   t.diagnostic(`${(r.wall / 60).toFixed(1)} minutes, the touch at ${r.touch.tdT.toFixed(0)} s, the deck's noon ${(-r.touch.noon).toFixed(0)} s before it, ${r.touch.sunlit ? 'out of' : 'in'} the Earth's shadow, landed on the Ring by ${autoland ? 'the autoland' : 'the deck crew (the autoland is not built)'}: ${r.titles.join(' · ')}`);
 });
