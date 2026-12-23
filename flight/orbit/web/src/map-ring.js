@@ -3,7 +3,7 @@
 // way it has come; and beside it the arc of floor there is still to go, drawn as large as it will go. The same picture as
 // the autoland's instrument has (autoland-math.js, wheelView), with room for its names. It draws with map.js's own hands. MIT.
 
-import { AL_PH, AUTOLAND, byHand } from './autoland-hud.js';
+import { AL_PH, byHand, wheelsUp } from './autoland-hud.js';
 import { DECIDE_OUT, FIX_OUT, arcOf, gateList, leftToGo, padAngle, pathHeight, ringFrame, wheelView } from './autoland-math.js';
 import { AUTO, RING, SAS } from './core.js';
 import { WITHIN_M, padName } from './deck-hud.js';
@@ -88,7 +88,7 @@ export function drawWheelMap(g, area, { s, al, deck, ra, track }, c, { text, mar
         polyline(g, [[gx - ((hx - gx) / n) * half, gy - ((hy - gy) / n) * half], [gx + ((hx - gx) / n) * half, gy + ((hy - gy) / n) * half]], q.kind === 'gate' ? PATH : c.ink, q.kind === 'gate' ? 1 : 1.5);
       }
       const name = (q, str) => { const [nx, ny] = to2(q, pathHeight(q)); if (nx > B.x + 6 && ny > B.y + 16) text(g, str, nx + 6, ny - 9, c.dim, 'left', 9.5); };
-      if (v.k > 0.03) { name(FIX_OUT, `the fix, ${AUTOLAND.fix} m`); name(DECIDE_OUT, `decide, ${AUTOLAND.decide} m`); }
+      if (v.k > 0.03) { name(FIX_OUT, 'the fix'); name(DECIDE_OUT, 'decide'); }
     }
     polyline(g, track.map((q) => to2(q.s + off, q.h)), c.vector, 1.3, null, 0.7);
     polyline(g, arc(-RING.deck.padRadius, RING.deck.padRadius, 0), GREEN, 4);
@@ -100,12 +100,12 @@ export function drawWheelMap(g, area, { s, al, deck, ra, track }, c, { text, mar
     text(g, fmtDistance(span), B.x + 10 + w / 2, B.y + 13, c.ink, 'center', 9.5);
     g.restore();
   }
-  const over = me.h, sigma = ra ? ra.sigma : 0;
+  const over = wheelsUp({ height: me.h }), sigma = ra ? ra.sigma : 0, inbound = phase === AL_PH.capture || phase === AL_PH.depart;
   return [
-    ['pad', `${padName(pad)}   ${fmtDistance(phase === AL_PH.capture || phase === AL_PH.depart ? leftToGo(al.toGo) : Math.abs(me.s))} ${me.s >= 0 ? 'to go' : 'past'}`],
+    ['pad', inbound ? `${padName(pad)}   ${fmtDistance(leftToGo(al.toGo))} to go, round the wheel` : `${padName(pad)}   ${fmtDistance(Math.abs(me.s))} ${me.s >= 0 ? 'to go' : 'past it'}`],
     ['height', `${fmtDistance(over)} over the floor${approach && phase >= AL_PH.final && phase <= AL_PH.convert ? `   ${fixed(Math.abs(al.gs), 1)} m ${Math.abs(al.gs) < 0.05 ? 'off' : al.gs > 0 ? 'over' : 'under'} the path` : ''}`],
     ['moving', `${fixed(Math.hypot(deck.along, deck.across), 1)} m/s over the floor   ${deck.vertical <= 0 ? 'sinking' : 'climbing'} ${fixed(Math.abs(deck.vertical), 1)}`],
-    ['pull', `${fixed(deck.apparentG, 2)} g of the floor's one`],
-    ['air', !(ra && ra.open > 0.5) ? 'the Ring is roofed: vacuum over the deck' : sigma > 0 ? `${fixed(sigma * 100)} % of the floor's` : `none: it begins ${fmtDistance(Math.max(0, over - AIR_TOP_M))} below`],
+    ['weight', `${fixed(deck.apparentG, 2)} g, where the floor's is 1`],
+    ['air', !(ra && ra.open > 0.5) ? 'the Ring is roofed: vacuum over the deck' : sigma > 0 ? `${fixed(sigma * 100)} % of the floor's` : `none yet: it begins ${fmtDistance(Math.max(0, over - AIR_TOP_M))} below`],
   ];
 }

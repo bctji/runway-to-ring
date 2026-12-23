@@ -53,7 +53,7 @@ const FRAG = /* glsl */ `
     #else
       vec2 n = texture(uNoise, vSeed).rg - 0.5;
     #endif
-    float thick = smoothstep(1.0, 0.25, r + n.x * 0.95 + n.y * 0.35) * smoothstep(0.0, 0.35 * vSize, vHeight);
+    float thick = (1.0 - smoothstep(0.25, 1.0, r + n.x * 0.95 + n.y * 0.35)) * smoothstep(0.0, 0.35 * vSize, vHeight);
     float a = vTint.a * thick;
     if (a < 0.004) discard;
     vec3 round_ = vec3(vQuad, sqrt(1.0 - r * r) * 0.8 + n.x);   // lit as a ball is, softly, light coming through it

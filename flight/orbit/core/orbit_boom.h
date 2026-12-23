@@ -60,13 +60,13 @@ enum {
     OC_BOOM_KS,           /* Carlson's shape factor, for the shape, the lift and the exhaust as they are, straight down; 0 below Mach 1 */
     OC_BOOM_CUTOFF,       /* Mach: flying level this way at this height, slower than this is not heard on the ground */
     OC_BOOM_EFFECTIVE,    /* the level flight's Mach number that would send the lowest ray down as steeply; 0 if it goes up */
-    OC_BOOM_REACHES,      /* 1: the lowest ray leaving now comes down on the ground, */
+    OC_BOOM_REACHES,      /* 1: rays leaving now come down on the ground, the lowest of them */
     OC_BOOM_GROUND_LAT_DEG,   /* here, */
     OC_BOOM_GROUND_LON_DEG,
     OC_BOOM_GROUND_T,     /* then, */
     OC_BOOM_GROUND_DP,    /* this hard, Pa, */
     OC_BOOM_GROUND_DUR,   /* this long from bow to tail shock, s, */
-    OC_BOOM_GROUND_FOCUS, /* this many times harder than from a craft flying straight and steady, */
+    OC_BOOM_GROUND_FOCUS, /* this many times harder than from a craft flying straight and steady the same way, */
     OC_BOOM_GROUND_RANGE, /* this far from under the craft, m */
     OC_BOOM_CARPET_LEFT,  /* m to the left and the right of the track on the ground that the shocks leaving now still reach; 0 none */
     OC_BOOM_CARPET_RIGHT,

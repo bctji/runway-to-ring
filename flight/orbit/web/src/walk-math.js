@@ -226,7 +226,7 @@ export function wayOut({ refusal, docked, settling = false, touch = false }) {
   if (refusal === NO.none) return settling ? { say: 'The crew is still bringing the craft to rest' } : { place: PLACE.craft };
   if (refusal === NO.drive) return { say: `The drive is lit: shut it down first, then step out (${touch ? 'THR right down' : 'X'})` };
   if (refusal === NO.air) return { say: 'This Ring\'s deck is in a vacuum: nobody steps out onto it. The open Ring has air on its floor (?world=open in the address, before you fly)' };
-  return { say: 'The walk starts docked at the hub, or standing on the open Ring\'s deck with the drive off' };
+  return { say: `The walk starts at the Ring's hub: dock there first (${touch ? 'APPROACH, then DOCK' : 'T, then P'}); or on a pad of the open Ring, the drive off` };
 }
 
 // The way down the craft's ladder, as the eye sees it: from its sill, over DOWN_S seconds, to the foot, where the core
@@ -513,7 +513,7 @@ export function walkLinesNarrow(lines, most = 6) {
   const head = lines.slice(0, 3);
   const tried = lines.filter((l) => /^(AIR|LIFT|JUMP|BALL) /.test(l));
   const rest = lines.filter((l) => /^(SPEED|CORIOLIS) /.test(l));
-  return [...head, ...tried, ...rest].slice(0, most).map((l) => l.replace(/ {2,}/g, ' '));
+  return [...head, ...tried, ...rest].slice(0, most).map((l) => l.replace(/ {2,}/g, ' ').replace(/^(AIR .* kPa), \d+% of the floor's/, '$1 ·'));
 }
 
 export { clamp, length };

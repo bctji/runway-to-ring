@@ -73,7 +73,10 @@ export function watchFor(watch, s, d, flying) {
   const t = num(s.t), dt = t - watch.t;
   watch.t = t;
   watch.saying = '';
-  if (!(dt >= 0) || dt > 1) { const fresh = newWatch(); Object.assign(watch, fresh, { t }); return ''; }   // a restart, a skip: nothing of before counts
+  if (!(dt >= 0) || dt > 1) {   // a restart, a skip, the sound put off for a while: nothing that was waiting counts. Only that the tank is low is not said again, unless time went back
+    Object.assign(watch, newWatch(), { t, propSaid: dt >= 0 ? watch.propSaid : Infinity });
+    return '';
+  }
   const now = reasons(s, d, watch);
   if (!flying) { for (const k of ORDER) Object.assign(watch[k], { since: NaN, clear: NaN, said: 0, next: 0 }); return ''; }
   for (const k of ORDER) {

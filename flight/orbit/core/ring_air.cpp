@@ -176,10 +176,11 @@ Local ringFloor(const State& s, Local L, V3* turn) {
     return L;
 }
 
-void ringAirReset(State& s) { s.ringAir = RingAirState{s.ringAir.open, 0, 0, 0}; }   // the world is kept (oc_reset), and nothing else
+void ringAirReset(State& s) { s.ringAir = RingAirState{s.ringAir.open, 0, 0, 0, OC_RING_NO_NONE}; }   // the world is kept (oc_reset), and nothing else
 
 void ringAirWriteOut(const State& s) {
     std::memset(out, 0, sizeof out);
+    out[OC_RA_REFUSED] = s.ringAir.refused;
     if (!ring.valid) return;
     const double t = timeOf(s);
     out[OC_RA_HEIGHT] = placeOf(t, s.r).h;
@@ -234,10 +235,11 @@ using namespace oc;
 extern "C" {
 
 int oc_world(int world) {
-    if (world != OC_WORLD_ROOFED && world != OC_WORLD_OPEN) return g.ringAir.open;   // no such world
     // The walls do not move under a craft: not docked, not on the deck, not near.
     const bool near = ring.valid && norm(g.r - ringPos(timeOf(g))) < OC_WORLD_CLEAR_M;
-    if (!g.dock.held && !g.deck.onDeck && !near) g.ringAir.open = world;
+    g.ringAir.refused = world != OC_WORLD_ROOFED && world != OC_WORLD_OPEN ? OC_RING_NO_SUCH
+                      : g.dock.held ? OC_RING_NO_DOCKED : g.deck.onDeck ? OC_RING_NO_ON_DECK : near ? OC_RING_NO_NEAR : OC_RING_NO_NONE;
+    if (g.ringAir.refused == OC_RING_NO_NONE) g.ringAir.open = world;
     writeOut();
     return g.ringAir.open;
 }

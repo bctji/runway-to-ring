@@ -26,6 +26,7 @@ using tv::GIMBAL_RATE;
 // the rest, so that the two together push through the centre of mass, as deck.cpp has it: the bells' share of the down part.
 using tv::BELL_DOWN;
 using tv::LIFT_AHEAD;
+using tv::TWIST_KEPT;
 const double CARRY_MAX = 60 * D2R;   // the furthest the swivel goes in this mode: past it the bells no longer turn the craft
 
 // ---- the law's numbers --------------------------------------------------------------------------
@@ -41,6 +42,7 @@ const double CLEAR_M = 13.0;                   // m of height before it takes up
 const double AIR_TOP = 60000;                  // m: above this there is too little air to fall out of
 const double HOLDS_SOON = 500;                 // m/s: the way back, on the drive, waits for the wings to carry the craft level if they will by this
 
+const double ANSWER = 0.9;                     // of the moment two rates make together, the part of what there is to answer it that it may take
 const double LEAD = 0.10;                      // s: the limits look this far ahead at how fast the craft is coming up to them, for it answers an eighth of a second late
 
 double slew(double from, double to, double by) { return from + clampd(to - from, -by, by); }
@@ -71,6 +73,16 @@ V3 fastest(const Reach& r) {
             std::fmin(RATE_Z, std::sqrt(2 * HALT_YZ * r.all.z / IZZ))};
 }
 
+// The same for the way a stick asks to turn, against the air: a moment of its own that way would carry the nose on, and
+// what stops the turn is what is left after it. A quarter of the reach is counted on however hard it pushes.
+V3 fastest(const Reach& r, const Local& L, V3 way) {
+    const V3 air = L.tas > 1 ? airMoment(L.qbar, L.tas, L.alpha, L.beta, L.mach, V3{0, 0, 0}) : V3{0, 0, 0};
+    auto left = [](double reach, double air, double way) { return std::fmax(0.25 * reach, reach - std::fmax(0.0, way > 0 ? air : way < 0 ? -air : 0.0)); };
+    Reach has = r;
+    has.all = {left(r.all.x, air.x, way.x), left(r.all.y, air.y, way.y), left(r.all.z, air.z, way.z)};
+    return fastest(has);
+}
+
 // A moment in; the bells, the surfaces and the thrusters out. The bells take the share of it that they have of the whole, so
 // that nothing is spent before the rest; they move at their own rate, and the others make up what they have not reached.
 void shareOut(State& s, const Reach& r, V3 need) {
@@ -84,11 +96,14 @@ void shareOut(State& s, const Reach& r, V3 need) {
         const double cs = std::cos(k.side);
         side = std::asin(clampd(b.z / (BELL_AFT * F), -std::sin(GIMBAL_MAX), std::sin(GIMBAL_MAX)));
         up = clampd(out0 - std::asin(clampd((dn - b.y / BELL_AFT) / (F * cs), -1, 1)), -GIMBAL_MAX, GIMBAL_MAX);
-        const double off = std::hypot(up, side), in = off > GIMBAL_MAX ? GIMBAL_MAX / off : 1;   // each bell goes no further than GIMBAL_MAX off its axis, whichever way
+        twist = std::asin(clampd(b.x / (BELL_OUT * F * cs * std::fmax(0.2, std::cos(out0 - k.up))), -1, 1));
+        // Each bell goes no further than GIMBAL_MAX off its axis, whichever way: the pitch and the yaw have all of that but what
+        // the roll wants, up to TWIST_KEPT; and it has what they leave.
+        const double off = std::hypot(up, side), room = GIMBAL_MAX - std::fmin(std::fabs(twist), TWIST_KEPT), in = off > room ? room / off : 1;
         up *= in;
         side *= in;
-        const double left = std::fmax(0.0, std::sqrt(GIMBAL_MAX * GIMBAL_MAX - side * side) - std::fabs(up));   // the pitch and the yaw first: what is left of the travel sets the bells apart
-        twist = clampd(std::asin(clampd(b.x / (BELL_OUT * F * cs * std::fmax(0.2, std::cos(out0 - k.up))), -1, 1)), -left, left);
+        const double left = std::sqrt(GIMBAL_MAX * GIMBAL_MAX - side * side) - std::fabs(up);
+        twist = clampd(twist, -left, left);
     }
     // nor, the one of them that has further to go, faster than GIMBAL_RATE
     const double dUp = up - k.up, dSide = side - k.side, dTwist = twist - k.twist, far = std::hypot(std::fabs(dUp) + std::fabs(dTwist), dSide);
@@ -153,12 +168,25 @@ void takeOff(double* rate, double lever, double* over) {
     *over -= cut;
 }
 
+// Two fast rates at once make a moment about the third axis, for the craft is long and narrow. What of it the bells and the
+// surfaces cannot answer turns it that way unasked: so at a low throttle, with little to answer with, both are held back.
+void answered(const Reach& r, V3* wc) {
+    auto hold = [](double* a, double* b, double inertia, double reach) {
+        const double makes = std::fabs(inertia * *a * *b);
+        if (makes <= ANSWER * reach) return;
+        const double k = std::sqrt(ANSWER * reach / makes);
+        *a *= k;
+        *b *= k;
+    };
+    hold(&wc->x, &wc->y, IYY - IXX, r.all.z);
+    hold(&wc->x, &wc->z, IZZ - IXX, r.all.y);
+    hold(&wc->y, &wc->z, IZZ - IYY, r.all.x);
+}
+
 // The attack is the pilot's to choose; two things are not. The wing bears LOAD_MAX: above about 150 m/s near the ground the
 // stick held back pulls that, and as the speed goes the attack runs on past the stall by itself. And the sideslip stops
 // where the roll and the yaw can still be held against the fins. Each takes away from what the stick asks before it asks
-// for anything itself, and neither ever asks for a roll. (Two fast rates at once are not a third: the moment they make about
-// the other axis is in the torque asked for, and what is left of it when the bells are at their stops turned the craft at
-// most 10 degrees a second, measured; held to what they could answer in full, it rolled at 108 for 144.)
+// for anything itself, and neither ever asks for a roll.
 V3 bounded(const State& s, const Local& L, const Reach& r, const Pulls& a, V3 wc, double load) {
     if (L.tas < 30) return wc;
     const double mass = M_DRY + s.prop, kq = L.qbar * S_REF;
@@ -309,7 +337,7 @@ void fly(State& s, const Local& L, const Controls& h, double* throttle) {
         k.held = 2 * std::asin(clampd(std::sqrt(off.x * off.x + off.y * off.y + off.z * off.z), 0, 1)) < NUDGE ? 1 : 0;
     }
     const Reach r = reachOf(s, L);
-    const V3 most = fastest(r);
+    const V3 most = fastest(r, L, k.stick);
     const Pulls pulls = pullsOn(s, L);
     const V3 up = irot(s.q, L.up);
     // The yaw turns the craft about its own upright axis; by itself, slow and the right way up, about the vertical instead, or
@@ -329,8 +357,13 @@ void fly(State& s, const Local& L, const Controls& h, double* throttle) {
     const V3 keep = was && k.held == 1 ? irot(k.hold, L.up) : up;   // standing, by the attitude it keeps: it leans from that by itself, to stop its drift
     const double straight = std::atan2(-keep.z, keep.x), hover = mass * g0 / T_MAX;   // the swivel that points the thrust up; the throttle that carries the weight
     const bool slow = L.tas < (was ? 70 : 55) || (k.held == 1 && straight < 30 * D2R && L.tas < 160);
-    k.hang = heavy && slow && straight > -14 * D2R && straight < CARRY_MAX + 2 * D2R && std::fabs(keep.y) < 0.26 && std::fabs(*throttle - hover) < (was ? 0.16 : 0.12) ? 1 : 0;
+    // Once standing, two things do not end it: the lever left where it was, though the weight has gone down from under it with
+    // the propellant; and the nose let go a little too low to stand by, on its way to where the stick had sent it.
+    const double furthest = CARRY_MAX + (was && handsOff ? 15 : 2) * D2R;
+    const bool weighs = std::fabs(*throttle - hover) < (was ? 0.16 : 0.12) || (was && std::fabs(*throttle - k.lever) < 0.03);
+    k.hang = heavy && slow && straight > -14 * D2R && straight < furthest && std::fabs(keep.y) < 0.26 && weighs ? 1 : 0;
     if (k.hang) {
+        if (!was) k.lever = *throttle;
         const V3 going = rot(s.q, L.vAirBody), drift = going - L.up * dot(going, L.up);
         if (!was || std::fabs(L.vs) > 6) k.hangAlt = L.alt;
         const double climb = clampd(clampd(0.5 * (k.hangAlt - L.alt), -4, 4) - L.vs, -8, 5);
@@ -341,8 +374,8 @@ void fly(State& s, const Local& L, const Controls& h, double* throttle) {
         *throttle = clampd(mass * dot(a, L.up) / std::fmax(0.5, dot(thrustAxis(s.nozzle), up)) / T_MAX, THROTTLE_IN, 1);
         wc = V3{k.stick.x * std::fmin(most.x, 2 * RATE_HANG), k.stick.y * std::fmin(most.y, RATE_HANG), 0} + up * (-k.stick.z * std::fmin(most.z, RATE_HANG));
         if (k.held == 1) {   // the attitude it was left in, leaned up to 14 degrees to put the thrust where it is wanted
-            // Left with a bank, or its nose past the vertical, no swivel points the thrust straight up, and leaning from there it
-            // would slide off for ever: so what it keeps comes round, over a few seconds, to where one does.
+            // Left with a bank, its nose past the vertical or too low, no swivel points the thrust straight up, and leaning from
+            // there it would slide off for ever: so what it keeps comes round, over a few seconds, to where one does.
             const V3 u = irot(k.hold, L.up), round = cross(thrustAxis(clampd(std::atan2(-u.z, u.x), 0, CARRY_MAX)), u) * (0.5 * OC_DT / 2);
             k.hold = qunit(qmul(k.hold, Q{1, round.x, round.y, round.z}));
             const V3 d = unit(irot(k.hold, a));
@@ -361,6 +394,7 @@ void fly(State& s, const Local& L, const Controls& h, double* throttle) {
         if (k.held == 1) wc = heavy ? ratesToward(s, k.hold, GAIN_HOLD, quick) : holdRates(s, L, k.hold, GAIN_HOLD, quick);
         else if (!k.held && norm(s.w) < 0.06) { k.hold = s.q; k.held = 1; }
     }
+    answered(r, &wc);
     wc = bounded(s, L, r, pulls, wc, LOAD_MAX);
     if (k.held == 2) k.hold = qunit(qmul(k.hold, Q{1, wc.x * OC_DT / 2, wc.y * OC_DT / 2, wc.z * OC_DT / 2}));
     if (L.inRing) {   // in the open Ring's air everything turns with the Ring: so does the attitude to keep, and the craft with it
@@ -507,7 +541,7 @@ void tvHash(const State& s, unsigned& h) {
     const TvState& k = s.tv;
     if (!k.on && !k.flying) return;
     const double v[] = {(double)k.on, (double)k.flying, (double)k.why, (double)k.back, (double)k.hang, (double)k.held, (double)k.step, k.up, k.side, k.twist,
-                        k.stick.x, k.stick.y, k.stick.z, k.hold.w, k.hold.x, k.hold.y, k.hold.z, k.hangAlt};
+                        k.stick.x, k.stick.y, k.stick.z, k.hold.w, k.hold.x, k.hold.y, k.hold.z, k.hangAlt, k.lever};
     hashDoubles(h, v, sizeof v / sizeof v[0]);
 }
 

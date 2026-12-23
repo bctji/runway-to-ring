@@ -52,9 +52,9 @@ export function tvStatus(t, s, touch = false) {
     return { line: `TV · BRINGING IT BACK${soon ? ` · GROUND IN ${soon} S` : ' TO LEVEL FLIGHT'}`, hint: `${t.on > 0.5 && !crew ? `${whyText(t.why)} · ` : ''}${again}` };
   }
   if (state === 'waits') {
+    if (Math.round(t.why) === TV_NO.deck) return null;   // the deck hold's own line says more: its height and its speed
     const how = {
-      [TV_NO.ground]: 'it takes up ten metres off the runway', [TV_NO.thrust]: `it takes up over ${THROTTLE_IN * 100}% throttle`,
-      [TV_NO.prop]: 'the drive is out', [TV_NO.deck]: touch ? 'HOLD: another hold' : '1: the plain hold',
+      [TV_NO.ground]: 'it takes up ten metres off the runway', [TV_NO.thrust]: `it takes up over ${THROTTLE_IN * 100}% throttle`, [TV_NO.prop]: 'the drive is out',
     }[Math.round(t.why)] || '';
     return { line: `HAND · TV WAITS: ${whyText(t.why)}`, hint: [how, off].filter(Boolean).join(' · ') };
   }

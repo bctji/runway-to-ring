@@ -346,6 +346,12 @@ test('the approach and the landing: a drive held low lights once and does not st
   assert.ok(again.touchdown > 0 && again.touchdown < first && again.screech === 0, 'softly, the tyres already turning');
 });
 
+test('a drive cut from full power goes out with a knock; one that tails off, hardly', () => {
+  const ends = (thrAt) => { const mem = newMemory(), ev = newEvents(); for (let t = 0; t < 12; t += 0.02) { const k = detect(mem, { t, throttle: thrAt(t), onGround: 0, qbar: 0, gear: 0, tas: 7000 }, { docked: 0, rcs: 0 }, ev).shutdown; if (k) return k; } return 0; };
+  const cut = ends((t) => (t < 4 ? 1 : 0)), tail = ends((t) => 0.5 * Math.exp(-Math.max(0, t - 4) / 0.4));
+  assert.ok(cut > 0.65 && tail > 0 && tail < 0.3 * cut, `cut ${cut.toFixed(2)}, tailed off ${tail.toFixed(2)}`);
+});
+
 test('the small thrusters are heard when they push: the pilot\'s hands, or the crew\'s, felt above the air', () => {
   const hands = { tx: 0, ty: -0.5, tz: 0 }, orbit = { onGround: 0, crashed: 0, throttle: 0, qbar: 0, g: 0 };
   assert.equal(thrusting(orbit, hands, true), 0.5);

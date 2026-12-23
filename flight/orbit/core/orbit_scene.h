@@ -19,6 +19,7 @@ enum {
     OC_SCENE_HOVER = 7,       /* hovering over the deck */
     OC_SCENE_DECK = 8,        /* on a pad */
     OC_SCENE_ENTRY = 9,       /* coming home: the edge of the air, tail burnt, belly down */
+    OC_SCENE_GLIDE = 10,      /* in line with 17C, high, the tank dry: a glide, and one try */
     OC_SCENE_COUNT
 };
 int oc_scene(int scene);   /* 1 when the craft is there; 0, and nothing changed, for a scene there is not (yet) */

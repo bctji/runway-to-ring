@@ -6,7 +6,7 @@
 import { AUTO } from './core.js';
 
 // orbit_scene.h's, held equal to it by a test
-export const SCENE = { runway: 0, aerobatics: 1, final: 2, edge: 3, orbit: 4, port: 5, approach: 6, hover: 7, deck: 8, entry: 9 };
+export const SCENE = { runway: 0, aerobatics: 1, final: 2, edge: 3, orbit: 4, port: 5, approach: 6, hover: 7, deck: 8, entry: 9, glide: 10 };
 
 // What to press first. key: as a keyboard has it; touch: the same on a screen, null where a screen has no such thing; does:
 // what it does (doesTouch where a screen's words differ). For a test to press it: cmd, the page's command where it is one, and auto, who then flies; or hands, what
@@ -22,6 +22,7 @@ export const CARDS = [
     press: [
       { key: 'Space', touch: 'CREW', does: 'take the controls', cmd: 'crew', auto: AUTO.off },
       { key: 'O', touch: 'TO ORBIT', does: 'skip ahead to orbit', cmd: 'orbit', auto: AUTO.crew },
+      { key: 'F4', touch: 'SHOW', does: 'a display, flown over the field', cmd: 'show', auto: AUTO.show },
     ],
     view: 'chase', look: { az: 0, el: 0.2, dist: 70 },
     say: 'On 17C',
@@ -71,11 +72,12 @@ export const CARDS = [
   {
     scene: SCENE.approach, name: 'Into the Ring', where: 'the glide path along the band', part: 'ring',
     text: 'Two hundred metres over a town that curves up ahead, coming down against the spin. The weight comes on as you slow: under half a g, then one.',
-    press: [
-      { key: 'Shift-C', touch: 'AUTOLAND', does: 'the autoland flies it down', cmd: 'autoland', auto: AUTO.autoland },
+    press: [   // the autoland is flying it; asked for again it would wave off
+      { key: 'Space', touch: 'CREW', does: 'take it; fly through the gates', cmd: 'crew', auto: AUTO.off },
+      { key: 'V', touch: 'VIEW', does: 'the cockpit; from the pad', cmd: 'view' },
     ],
     view: 'chase', look: { az: 0, el: 0.2, dist: 70 },
-    say: 'On the approach into the open Ring',
+    say: 'On the glide path into the open Ring, the autoland flying',
   },
   {
     scene: SCENE.hover, name: 'Over the deck', where: 'hovering, 20 m up', part: 'ring',
@@ -121,7 +123,16 @@ export const CARDS = [
   },
 ];
 
-export const cardOf = (scene) => CARDS.find((c) => c.scene === scene) || null;
+// The start points with no card of their own: a challenge's (challenges.js), reached from there or by ?scene=.
+export const OFF_MENU = [
+  {
+    scene: SCENE.glide, name: 'The tank dry', where: '12 km from 17C, 2.7 km up',
+    view: 'chase', look: { az: 0, el: 0.37, dist: 62 }, homeward: true,   // high enough to see the runway over the fins, all the way down
+    say: 'Gliding, 12 km from 17C, and nothing in the tank. Your controls',
+  },
+];
+
+export const cardOf = (scene) => [...CARDS, ...OFF_MENU].find((c) => c.scene === scene) || null;
 
 // ?scene= in the address: a scene's name as above, or its number in the header. undefined when it is not asked for, null
 // when there is none of that name.

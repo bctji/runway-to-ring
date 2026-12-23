@@ -4,14 +4,18 @@
 // go, it springs back to nothing. input.js adds what it gives to the keys' and the pad's. MIT.
 
 const CSS = `
-#yaw { display: none; position: absolute; left: calc(var(--edge-l) + 138px); right: calc(var(--edge-r) + 56px); bottom: calc(var(--edge-b) + 127px); height: 40px; box-sizing: border-box;
+#yaw { display: none; position: absolute; left: calc(var(--edge-l) + 138px); right: calc(var(--edge-r) + 56px); bottom: calc(var(--edge-b) + 170px); height: 40px; box-sizing: border-box;
   border-radius: 20px; border: 1px solid var(--line); background: var(--glass); pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
 #yaw.shown { display: block; }
 #yaw::before { content: "YAW"; position: absolute; inset: 0; text-align: center; font: 600 10px/38px var(--sans); letter-spacing: 0.08em; color: var(--dim); }
 #yaw::after { content: ""; position: absolute; left: 14px; right: 14px; top: 50%; height: 0; border-top: 1px dashed var(--line); opacity: 0.6; }
 #yaw i { position: absolute; left: calc(50% - 16px); top: 3px; width: 32px; height: 32px; box-sizing: border-box; border-radius: 50%; background: rgba(124, 199, 255, 0.35); border: 2px solid var(--vector); z-index: 1; opacity: 0.75; }
 #yaw.held i { opacity: 1; }
-@media (pointer: coarse) and (orientation: landscape) { #yaw { left: calc(var(--edge-l) + 140px); right: calc(var(--edge-r) + 58px); max-width: 360px; margin: 0 auto; bottom: calc(var(--edge-b) + 86px); } }
+/* on its side: short of the instrument at the right (tv-view.js), and what the readouts would say under it is left off */
+@media (pointer: coarse) and (orientation: landscape) {
+  #yaw { left: calc(var(--edge-l) + 140px); right: calc(var(--edge-r) + 222px); max-width: 320px; margin: 0 auto; bottom: calc(var(--edge-b) + 86px); }
+  body.yawing #readouts { max-height: 88px; box-sizing: border-box; overflow: hidden; }
+}
 `;
 
 // How far across the strip a thumb is, -1 to 1: nothing for the middle's few pixels, and all of it a little before the end.
@@ -38,6 +42,7 @@ export class YawStrip {
     this.knob = document.createElement('i');
     strip.append(this.knob);
     under.append(strip);
+    window.addEventListener('resize', () => { if (this.shown) this.place(); });
     const move = (e) => { const r = strip.getBoundingClientRect(); this.set(slid(e.clientX, r.left, r.width), r.width / 2 - 20); };
     strip.addEventListener('pointerdown', (e) => {
       if (this.held !== null) return;   // another thumb has it
@@ -67,7 +72,17 @@ export class YawStrip {
     if (on === this.shown) return;
     this.shown = on;
     this.strip.classList.toggle('shown', on);
-    if (!on) this.release();   // taken away from under a thumb, it gives nothing
+    document.body.classList.toggle('yawing', on);
+    if (on) this.place();
+    else this.release();   // taken away from under a thumb, it gives nothing
+  }
+
+  // Just over the buttons under the thumbs, however many rows of them there are.
+  place() {
+    const buttons = document.getElementById('buttons');
+    if (!buttons || buttons.classList.contains('open')) return;
+    const top = buttons.getBoundingClientRect().top;
+    if (top > 0) this.strip.style.bottom = `${(window.innerHeight - top + 7).toFixed(0)}px`;
   }
 
   // px over the foot of the screen that it and what is under it take, so that the instrument can stand clear of it

@@ -43,6 +43,34 @@ const corePath = option('--core');
 const out = resolve(option('--out', join(web, '..', 'build-web')));
 mkdirSync(out, { recursive: true });
 
+// The shaders' text is a string to esbuild, which cannot make it smaller: every template marked /* glsl */ goes into the
+// page without its comments, its indentation and its empty lines. Lines are kept, since GLSL's # directives need theirs;
+// what stands in ${...} is code and is left alone.
+export function thinShaders(js) {
+  let out = '', at = 0;
+  for (;;) {
+    const mark = js.indexOf('/* glsl */ `', at);
+    if (mark < 0) return out + js.slice(at);
+    const from = mark + '/* glsl */ `'.length;
+    let to = from, depth = 0, text = '', plain = from;
+    const thin = (t) => t.replace(/\/\/[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/[ \t]*\n[ \t]*/g, '\n').replace(/\n{2,}/g, '\n').replace(/[ \t]+/g, ' ');
+    for (; to < js.length; to++) {
+      const c = js[to];
+      if (depth === 0 && c === '\\') { to++; continue; }
+      if (depth === 0 && c === '`') break;
+      if (depth === 0 && c === '$' && js[to + 1] === '{') { text += thin(js.slice(plain, to)); plain = to; depth = 1; to++; continue; }
+      if (depth > 0) { if (c === '{') depth++; else if (c === '}' && --depth === 0) { text += js.slice(plain, to + 1); plain = to + 1; } }
+    }
+    text += thin(js.slice(plain, to));
+    out += `${js.slice(at, mark)}\`${text}\``;
+    at = to + 1;
+  }
+}
+const shaders = {
+  name: 'thin-shaders',
+  setup(build) { build.onLoad({ filter: /[\\/]orbit[\\/]web[\\/]src[\\/].*\.js$/ }, (args) => ({ contents: thinShaders(readFileSync(args.path, 'utf8')), loader: 'js' })); },
+};
+
 const page = await esbuild.build({
   entryPoints: [join(web, 'src', 'main.js')],
   bundle: true,
@@ -51,6 +79,7 @@ const page = await esbuild.build({
   target: 'es2022',
   minify: true,
   legalComments: 'eof',
+  plugins: [shaders],
   nodePaths: [join(flightWeb, 'node_modules')],
   write: false,
   logLevel: 'warning',
