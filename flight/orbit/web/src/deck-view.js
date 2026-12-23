@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { byHand } from './autoland-hud.js';
 import { AUTO, RING, SAS } from './core.js';
 import { add, cross, dot, scale, sub, unit } from './frames.js';
+import { Lamps } from './lamps.js';
 import {
   DECK, DECK_OUT, DECK_PH, DECK_V, WITHIN_M, approachLayout, deckCommand, deckHoldMakesSense, deckLines, deckStatus, engagedText, padName, takeoffCommand,
   takeoffText, touchdownText,
@@ -87,10 +88,10 @@ function quads(list) {
 // The deck's markings, in the Ring's turning frame: the pads with lights round them, the centreline dashed
 // from end to end, the edges along the rim walls, hazard stripes at the bulkheads' feet, and a row of lead-in
 // lights from the spinward end to the pads that flash in sequence toward them, the way the craft comes in. Drawn
-// in seven draws (2026-11-21: 455 before, one a quad or a lamp): the pads painted side by side on one texture and
-// laid as one geometry; the white marks, the yellow stripes and the black as one geometry each; the pads' edge
-// lights as one instanced sphere, their colours each its own; the lead-in lights as one instanced sphere, dim, and
-// the one lit drawn over its place.
+// in five draws (2026-11-21: 455 before, one a quad or a lamp): the pads painted side by side on one texture and
+// laid as one geometry; the white marks, the yellow stripes and the black as one geometry each; and every lamp a
+// point of light (lamps.js).
+const EDGE = 16, GREEN_LAMP = [0.16, 0.85, 0.36], CHOSEN_LAMP = [0.5, 1.0, 0.66], WHITE_LAMP = [1.0, 0.96, 0.88], LEAD_LAMP = [0.42, 0.37, 0.25];
 function deckMarks() {
   const group = new THREE.Group();
   group.name = 'deck-marks';
@@ -115,17 +116,13 @@ function deckMarks() {
   });
   group.add(new THREE.Mesh(quads(pads), paint));
   // the pads' edge lights, sixteen a pad: green, the one toward the craft's coming white
-  const EDGE = 16, place = new THREE.Matrix4(), colour = new THREE.Color();
-  const edges = new THREE.InstancedMesh(new THREE.SphereGeometry(0.35, 10, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), D.pads * EDGE);
+  const lamps = [];
   for (let k = 0; k < D.pads; k++) {
     for (let j = 0; j < EDGE; j++) {
-      const b = (j / EDGE) * Math.PI * 2, along = Math.cos(b) * (PAD_R + 0.8), across = Math.sin(b) * (PAD_R + 0.8);
-      edges.setMatrixAt(k * EDGE + j, place.makeTranslation(at(padAngle(k) + along / RING.floor, FLOOR - 0.2, across)));
-      edges.setColorAt(k * EDGE + j, colour.setHex(j === 0 ? 0xffffff : 0x5dff8a));
+      const b = (j / EDGE) * Math.PI * 2, along = Math.cos(b) * (PAD_R + 0.8), across = Math.sin(b) * (PAD_R + 0.8), p = at(padAngle(k) + along / RING.floor, FLOOR - 0.2, across);
+      lamps.push({ p: [p.x, p.y, p.z], colour: j === 0 ? WHITE_LAMP : GREEN_LAMP, run: -1, size: 2.6 });
     }
   }
-  edges.computeBoundingSphere();
-  group.add(edges);
   const white = [], yellow = [], black = [];
   const half = D.arc / 2;
   for (let s = -half + 15; s < half - 10; s += 30) {   // the centreline, dashed, clear of the pads
@@ -143,19 +140,15 @@ function deckMarks() {
   group.add(new THREE.Mesh(quads(white), new THREE.MeshBasicMaterial({ color: 0xe9edf1 })));
   group.add(new THREE.Mesh(quads(yellow), new THREE.MeshBasicMaterial({ color: 0xffd23f })));
   group.add(new THREE.Mesh(quads(black), new THREE.MeshBasicMaterial({ color: 0x15181c })));
-  const lead = [];   // lead-in lights: from the spinward end toward the pads
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 14; i++) {   // the lead-in lights: from the spinward end toward the pads
     const s = half - 30 - i * 25;
     if (s < (D.pads - 1) / 2 * D.padSpacing + PAD_R + 20) break;
-    lead.push(at(D.angle * D2R + s / RING.floor, FLOOR - 0.4, 0));
+    const p = at(D.angle * D2R + s / RING.floor, FLOOR - 0.4, 0);
+    lamps.push({ p: [p.x, p.y, p.z], colour: LEAD_LAMP, run: i / 18, size: 3.2 });   // and a pause, four lamps long, before it runs again
   }
-  const dim = new THREE.InstancedMesh(new THREE.SphereGeometry(0.6, 10, 6), new THREE.MeshBasicMaterial({ color: 0xfff1c2, transparent: true, opacity: 0.25 }), lead.length);
-  lead.forEach((p, i) => dim.setMatrixAt(i, place.makeTranslation(p)));
-  dim.computeBoundingSphere();
-  const lit = new THREE.Mesh(new THREE.SphereGeometry(0.61, 10, 6), new THREE.MeshBasicMaterial({ color: 0xfff1c2, transparent: true }));   // over the dim one
-  lit.visible = false;
-  group.add(dim, lit);
-  return { group, edges, edgesPerPad: EDGE, chosen: null, lead, lit };
+  const lit = new Lamps(lamps, 8 / 18);
+  group.add(lit.points);
+  return { group, lamps: lit, chosen: null };
 }
 
 // The craft's jet-borne parts, in its drawing's frame (x forward, y up, z right): a swivelling duct behind
@@ -425,14 +418,12 @@ export const deck = {
     // the deck's lights: the pads' steady, the chosen pad's brighter; the lead-in lights running toward the pads
     const m = this.marks, chosen = Math.round(d.pad);
     if (chosen !== m.chosen) {
-      const c = new THREE.Color();
-      for (let i = 0; i < m.edges.count; i++) m.edges.setColorAt(i, c.setHex(Math.floor(i / m.edgesPerPad) === chosen ? 0x9dffb8 : 0x3fbf63));
-      m.edges.instanceColor.needsUpdate = true;
+      const c = m.lamps.points.geometry.attributes.colour;
+      for (let i = 0; i < D.pads * EDGE; i++) if (i % EDGE) c.setXYZ(i, ...(Math.floor(i / EDGE) === chosen ? CHOSEN_LAMP : GREEN_LAMP));
+      c.needsUpdate = true;
       m.chosen = chosen;
     }
-    const run = Math.floor(now * 8) % (m.lead.length + 4);
-    m.lit.visible = run < m.lead.length;
-    if (m.lit.visible) m.lit.position.copy(m.lead[run]);
+    m.lamps.update(ctx, now);
     this.display(ctx);
   },
 
