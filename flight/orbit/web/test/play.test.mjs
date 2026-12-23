@@ -130,6 +130,8 @@ test('on a phone, by taps: MORE closes, the help is the buttons\' and on top, th
   try {
     const phone = { ...devices['iPhone 13'], deviceScaleFactor: 1 };   // its layout and its touch, a third of its pixels to draw in software
     const { p, context, errors } = await open(browser, '?q=low', phone);
+    await p.touchscreen.tap(195, 330);   // on the view, beside the title's buttons: it goes, and the instruments come
+    await p.waitForFunction(() => !document.body.classList.contains('first') && !document.querySelector('#first'), null, WAIT);
     // MAP, a feature's button, closes MORE as the page's own buttons do; MORE was left open over the map
     await p.tap('#btn-more', TAP);
     await p.waitForFunction(() => document.querySelector('#buttons').classList.contains('open'), null, WAIT);
@@ -156,9 +158,8 @@ test('on a phone, by taps: MORE closes, the help is the buttons\' and on top, th
 
     // the brakes: a phone's pilot handed the craft parked can let them go (no B key; no button before)
     await p.tap('#btn-crew', TAP);
-    await p.waitForFunction(() => /MORE, BRAKES/.test(document.querySelector('#hint').textContent), null, WAIT);
-    await p.tap('#btn-more', TAP);
-    await p.tap('#btn-brake', TAP);
+    await p.waitForFunction(() => /^BRAKES: let them go/.test(document.querySelector('#hint').textContent), null, WAIT);
+    await p.tap('#btn-brake', TAP);   // under the thumb while the craft stands
     await p.waitForFunction(() => window.orbitSketch.ctx.input.hands.brake === 0, null, WAIT);
 
     // walking: the walk's four round buttons clear of the page's, and a tap on JUMP, shorter than a frame, jumps
