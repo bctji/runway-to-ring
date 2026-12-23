@@ -3,6 +3,7 @@
 
 export const HELP = [
   ['0, TOUR', 'the tour: the whole loop flown by the crew, with words; any key takes over'],
+  ['Shift-0', 'the landing: the hub, the glide path and the pad, flown and told in two and a half minutes'],
   ['Space', 'crew on / take the controls'],
   ['W S / ↑ ↓', 'pitch down / up'],
   ['A D / ← →', 'bank left / right'],
@@ -14,9 +15,9 @@ export const HELP = [
   ['T', 'in orbit: the crew flies the approach'],
   ['P', 'the crew docks at the hub; docked: let go'],
   ['C', 'the crew lands on the Ring\'s flight deck'],
-  ['Shift-C', 'the autoland: down a glide path into the open Ring'],
+  ['Shift-C', 'the autoland: down a glide path into the open Ring; again: another pad, or a wave-off'],
   ['6, on the deck', 'hover: W S A D fly against the deck, let go to hold; = − climb, sink (the middle holds)'],
-  ['7', 'on the deck: the crew takes off, out through the roof\'s gap to the hold point (then R flies home)'],
+  ['7', 'on the deck: the crew takes off, out of the Ring to the hold point (then R flies home)'],
   ['R', 'the crew flies home to KDFW'],
   ['Enter', 'docked: go aboard the Ring and walk'],
   ['O', 'skip ahead to orbit (crew)'],
@@ -38,6 +39,7 @@ export const HELP = [
 // The same on a touch screen, by what is under the thumbs and the buttons' names.
 export const HELP_TOUCH = [
   ['TOUR', 'the whole loop flown by the crew, with words; any button takes over'],
+  ['THE LANDING', 'the hub, the glide path and the pad, flown and told in two and a half minutes'],
   ['START AT', 'ten places to begin, from the runway to the Ring and home'],
   ['CREW', 'the crew on / take the controls'],
   ['the stick', 'left thumb: pitch and bank'],
@@ -49,6 +51,8 @@ export const HELP_TOUCH = [
   ['APPROACH', 'in orbit: the crew flies the approach'],
   ['DOCK', 'the crew docks at the hub; docked: let go'],
   ['LAND DECK', 'the crew lands on the Ring\'s flight deck'],
+  ['AUTOLAND', 'down a glide path into the open Ring; again: another pad, or a wave-off'],
+  ['OPEN RING', 'the Ring with no roof over its band, or with one: from 8 km off'],
   ['TAKE OFF', 'on the deck: the crew takes off, to the hub'],
   ['WALK', 'docked: go aboard the Ring and walk'],
   ['RETURN', 'the crew flies home to KDFW; again: skip the wait'],
