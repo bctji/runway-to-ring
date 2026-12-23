@@ -143,6 +143,8 @@
       grid-template-columns: repeat(6, minmax(0, 1fr)); overflow-y: auto; }
     #buttons.open .group:not(.bare)::before { display: none; }
   }
+  /* the view alone (front-view.js, clear): what the page says is left, and the pages that open over everything */
+  body.clear #hud > :not(#say, #scenes, #sticks, #help, #score, #replay) { visibility: hidden !important; }
   @media (max-width: 520px) {
     #statusline { font-size: 12px; }
     #hint { font-size: 11px; }
@@ -151,7 +153,7 @@
      the wheel, turning as slowly as the Ring does, hangs over the other side and fades toward the horizon */
   #first { position: fixed; inset: 0; z-index: 3; display: none; flex-direction: column; align-items: flex-start; pointer-events: none; overflow: hidden; transition: opacity 0.5s;
     padding: calc(max(26px, 9vh) + env(safe-area-inset-top, 0px)) clamp(20px, 6vw, 110px) calc(max(16px, 4.5vh) + env(safe-area-inset-bottom, 0px));
-    background: linear-gradient(to bottom, rgba(3, 8, 18, 0.72), rgba(3, 8, 18, 0.4) 34%, rgba(3, 8, 18, 0) 54%, rgba(3, 8, 18, 0) 66%, rgba(3, 8, 18, 0.55)); }
+    background: linear-gradient(to bottom, rgba(3, 8, 18, 0.58), rgba(3, 8, 18, 0.3) 32%, rgba(3, 8, 18, 0) 50%, rgba(3, 8, 18, 0) 70%, rgba(3, 8, 18, 0.45)); }
   body.first #first, #first.going { display: flex; }
   #first.going { opacity: 0; } #first.going * { pointer-events: none !important; }
   body.first #readouts, body.first #buttons, body.first #touch, body.first #top, body.first .mark, body.first #hud > canvas { visibility: hidden; }
@@ -219,6 +221,7 @@
     <div class="group" role="group" data-group="page" data-name="THIS PAGE">
       <button type="button" id="btn-help" data-cmd="help">HELP</button>
       <button type="button" id="btn-quality" data-cmd="quality">GFX</button>
+      <button type="button" id="btn-clear" data-cmd="clear">CLEAR VIEW</button>
       <button type="button" id="btn-reset" data-cmd="reset">RESTART</button>
       <button type="button" id="btn-more" class="quick" data-cmd="more" aria-expanded="false" aria-controls="buttons">MORE</button>
     </div>

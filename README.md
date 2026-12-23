@@ -51,6 +51,7 @@ can be run faster (`.` or TIME +), or **TO ORBIT** skips ahead. Take the control
 | drag, wheel | | look round the craft, zoom |
 | \\ | | START AT: ten places to begin; then a number, a click, or the arrows and Enter; C there: the challenges |
 | [ | | the last landing or docking again, from outside (REPLAY) |
+| ] | | the view alone: every panel put away (CLEAR VIEW); again, Esc or a click on the view brings them back |
 | / | | STICKS: every stick, throttle, pedal and game pad connected, moving as you move it, and what does what |
 | H, Backspace | | help, which stops the flight while it is read; start again, at the start point last chosen |
 | N | | the map: the orbit, the Ring close to, the ground track; shift-N the next of them |
@@ -132,7 +133,7 @@ open, and starting again (Backspace, RESTART) comes back to the place last chose
 | `edge` | 100 km up, climbing at 733 m/s, the drive at full power, 299 s into the crew's climb | the crew | Space, then the director's cues to orbit |
 | `orbit` | the crew's own orbit 40 s after its engine stops, the Ring 25.0 km ahead | the crew | P docks, C lands on the deck |
 | `port` | 300 m off the hub's port, lined up and turning with it | you, in the hold on the port | I and K |
-| `approach` | in the open Ring, at the fix on the glide path to pad 2: 3,435 m out, 200 m up, 80 m/s, weighing 0.37 g; 88 s from the pad | the autoland | Space: down the path yourself; Shift-C hands it back |
+| `approach` | in the open Ring at the autoland's fix, 200 m up on the glide path to pad 2 and 80 m/s down it, the gear down, 3.95 t in the tank | the autoland, which lands it 87 s on | nothing: watch it down; Space takes it, on the display's cues |
 | `hover` | 20 m over pad 2, still, on the swivelled drive | you, in the deck hold, the lever in its middle | = and −; W S A D; C lands it |
 | `deck` | on pad 2, the drive idle, the brakes on | you, in the deck hold | 7 takes off |
 | `entry` | 115.4 km up at 7,542 m/s, 11,015 km from the runway, 13 s before the air begins to glow | the crew | time faster; Space |
@@ -171,7 +172,7 @@ painted skies.
 
 ### Challenges
 
-Four things to fly by hand against a mark, each on a start point: CHALLENGES, or `C` in the START AT menu, or
+Five things to fly by hand against a mark, each on a start point: CHALLENGES, or `C` in the START AT menu, or
 `?challenge=<name>` in the address. A judge (`challenges.js`) reads the flight and changes nothing in it, says how it goes,
 and when it is over what it was worth, part by part, out of 1,000: gold from 900, silver from 700, bronze from 450. The best
 of each is kept in the browser. Starting again is another go; a crew given the craft ends it. The marks were chosen, then
@@ -180,7 +181,8 @@ tried by made-up pilots who read what is on the screen and move what a hand move
 | `?challenge=` | what to do | what counts | a made-up pilot's |
 |---|---|---|---|
 | `dock` | from 300 m off, touch the port in its middle at 0.1 m/s | the touch 400, the middle 300, the time 300 (all of it within 240 s) | 991: 0.09 m/s, 2 cm off, 4:06 |
-| `pad` | from over pad 2, the length of the deck to pad 3, and down in its middle | the middle 400, the sink 200, the drift 100, the time 300 (within 60 s) | 958: on its middle, 0.30 m/s, 1:17 |
+| `path` | take the approach from the autoland at the fix and fly the glide path's gates down to the pad, on the display's cues | the path 600, the touch 400, as the display judges any approach (by place, not time) | 965: 17 gates of 17, never 0.8 of a dot off, 0.27 m/s |
+| `pad` | from over pad 2, the length of the deck to pad 3, and down in its middle | the middle 400, the sink 200, the drift 100, the time 300 (within 60 s) | 961: on its middle, 0.30 m/s, 1:16; 958 in the roofed Ring |
 | `glide` | 17C with the tank dry: down 300 to 600 m past the threshold, and stop on the runway | where 400, how softly 300, the line 200, the stop 100 | 972: 461 m, 0.5 m/s, turning from side to side to be rid of the height |
 | `slalom` | seven rings, 140 m across, from over Dallas to the runway's numbers | the rings 500, the time from the first 500 (all of it within 58 s) | all seven: 786 at 170 m/s, 880 at 200, 946 at 225, 999 at 250 and 2.3 g |
 
@@ -200,8 +202,10 @@ not see it.
 
 A person who has never seen this should know within ten seconds what it is, and have three good things to press. The
 title is there before the core has loaded: the name, two sentences (33 words; 42 with the names of the three ways),
-the three ways each with its key, and what happens if none is taken. A way chosen while the page still loads is taken
-once it has. Any key that does something puts the title away as it does it, and so does the crew when it lets the
+the three ways each with its key, and what happens if none is taken. Behind it the eye opens off the craft's nose, close
+and low, and comes round its side to behind it as the crew counts down, there when the brakes go (never over 11° a
+second; not at all for whoever asks their system for less motion). A way chosen while the page still loads is taken once
+it has. Any key that does something puts the title away as it does it, and so does the crew when it lets the
 brakes go.
 
 **Taking the controls teaches the take-off.** From the title the craft stands off its brakes, and the hint under the
