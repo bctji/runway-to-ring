@@ -302,7 +302,7 @@ const FRAGMENT = /* glsl */ `
     if (d > uReach) discard;
     vec2 m = vPlan;
     vec4 F = fieldAt(m);
-    if (F.y > 0.02 && F.z > 0.5) discard;                     // a quay's edge: the water is a wall's height down
+    if ((F.y > 0.02 && F.z > 0.5) || F.z > 1.02) discard;    // a quay's edge: the water is a wall's height down; and the flight deck's
     vec2 px = dFdx(m), py = dFdy(m);
     float foot = max(length(px), length(py));
     vec3 up = upAt(vPos), spin = vec3(-up.z, 0.0, up.x), axis = vec3(0.0, 1.0, 0.0), v = normalize(uEye - vPos);

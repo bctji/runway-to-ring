@@ -10,8 +10,9 @@ import * as THREE from 'three';
 import { RING } from './core.js';
 import { BOX, WALK, WHERE } from './walk-core.js';
 import { DECK, DECK_A, DECK_DOOR, DECK_HALF, DECK_WALL } from './ring-plan.js';
-import { walkLights } from './ground-light.js';
+import { openSkyWindow, walkLights } from './ground-light.js';
 import { NEAR_TIERS, NearWorld } from './ground-near.js';
+import { OpenSolids } from './ground-solid.js';
 import { BULKHEADS, DECK_LEN, DECK_MID, HALF, RF, RIM_R, ROOF_R, SEALED, SECTOR, STREET, WALK_TIERS, fromDeck, outward, spinward } from './walk-math.js';
 
 const SECTORS = WALK.streets;         // the floor in sixty parts, each centred on its cross street
@@ -896,6 +897,7 @@ export class WalkWorld {
     this.ctx = ctx;
     this.open = Boolean(ctx.core && ctx.core.ringAir && ctx.core.ringAir.open > 0.5);
     this.light = makeLight();
+    this.plan = this.open ? new OpenSolids() : null;   // what the walker's core is told of the land (walk-land.js)
     const mats = {
       floor: material(FLOOR_FRAGMENT, this.light),
       box: material(BOX_FRAGMENT, this.light),
@@ -989,7 +991,7 @@ export class WalkWorld {
 
   // What a frame needs before its own passes, the camera being where it will be drawn from: what stands near built and
   // sorted, and the Sun's own views of it for the shadows.
-  before(camera) {
+  before(renderer, camera) {
     if (!this.near || !this.sky) return;
     const e = camera.matrixWorld.elements, eye = [e[12], e[13], e[14]], ahead = [-e[8], -e[9], -e[10]], t = Math.tan((camera.fov * Math.PI) / 360);
     const s = Math.atan2(eye[0], eye[2]) * RF, cos = Math.cos(Math.min(1.5, Math.atan(t * Math.hypot(1, camera.aspect)) + 0.08));
@@ -998,6 +1000,16 @@ export class WalkWorld {
     this.exposure = this.near.exposure;
     this.jumped = false;
   }
+  skyWindow(eye, axes, fov, aspect) { return openSkyWindow(eye, axes, fov, aspect); }   // where in the picture the sky is seen
+  get far() { return this.open && this.ctx.ring ? this.ctx.ring.open : null; }            // the land seen from the air, and its light
+
+  dispose() {   // for good: the other world is to be walked in, and this one with it
+    if (this.near) this.near.dispose();
+    this.near = null;
+    this.scene.traverse((o) => { if (o.geometry && !(this.ctx.ring && within(o, this.ctx.ring.group))) o.geometry.dispose(); });
+    for (const m of Object.values(this.mats)) m.dispose();
+  }
+
   // The eye has been put somewhere else at once: nothing carries over from where it was.
   jump() { this.jumped = true; if (this.near) { this.near.exposure = null; this.near.at = null; } }
   busy() { return Boolean(this.near && this.near.busy); }
@@ -1071,4 +1083,5 @@ export class WalkWorld {
   }
 }
 
+function within(o, group) { for (let p = o; p; p = p.parent) if (p === group) return true; return false; }
 function approach(v, target, step) { return v < target ? Math.min(target, v + step) : Math.max(target, v - step); }
