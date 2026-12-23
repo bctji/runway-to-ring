@@ -376,8 +376,9 @@ void craftWriteOut(const State& s);
 double groundHeight(V3 place);
 void guardReset(State& s);
 void guardPilot(State& s, const Local& L, double* throttle);   // a step's commands, the pilot's or its own
-double guardLook(const State& s, int way = 0);                 // m: the least clearance of its recovery flown from s, by its model; way: which of its three
+double guardLook(const State& s);                              // m: the least clearance of the best of its recoveries flown from s, by its model
 double guardReach(const State& s, const Local& L);             // m of height from which up no recovery can reach the ground, so that it need not look
+void guardTake(State& s, const Local& L);                      // has it take the craft here and now, by the best of its ways: for tests
 int guardFly(State& s, const Local& L, double* throttle);      // a step's commands of that recovery; 1 once the craft can be given back
 extern long long guardLooks, guardSteps;   // recoveries looked at, and the model's steps in them: for tests, nothing in flight reads them
 void guardWriteOut(const State& s);
