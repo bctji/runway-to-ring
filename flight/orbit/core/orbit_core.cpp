@@ -2,7 +2,8 @@
 // get a craft to orbit on a page, not a measurement of anything. docs/provenance.md, 1h, says where the
 // rest come from. What the core's parts share is in internal.h; the flight home is return.cpp, docking
 // dock.cpp, the flight deck deck.cpp, the walk walk.cpp, the open Ring's air ring_air.cpp, the autoland into it
-// autoland.cpp, thrust vectoring tv.cpp, the sound barrier boom.cpp, the start points scene.cpp.
+// autoland.cpp, thrust vectoring tv.cpp, the sound barrier boom.cpp, the start points scene.cpp, the guard against flying
+// into the ground guard.cpp.
 
 #include "internal.h"
 
@@ -580,6 +581,13 @@ void pilot(State& s, const Local& L, double* throttle) {
 
 // ---- one step -----------------------------------------------------------------------------------
 
+void driveFollows(State& s, double throttle) {
+    s.thr += (throttle - s.thr) * (OC_DT / 0.4);
+    if ((throttle == 0 && s.thr < 1e-3) || s.prop <= 0) s.thr = 0;   // shut down, not idling forever
+    const double swivelTo = s.deck.dLag > 0 ? (s.deck.lagged += (clampd(s.nozzleCmd, 0, NOZZLE_MAX) - s.deck.lagged) * std::fmin(1.0, OC_DT / s.deck.dLag)) : s.nozzleCmd;
+    s.nozzle += clampd(clampd(swivelTo, 0, NOZZLE_MAX) - s.nozzle, -NOZZLE_RATE * OC_DT, NOZZLE_RATE * OC_DT);   // the swivel at its rate, after its lag if a test gives it one
+}
+
 void stepOnce(State& s) {
     if (dockRide(s)) { ++s.n; return; }   // docked, or wrecked on the ring: the ring carries the craft (dock.cpp)
     if (s.crashed) { ++s.n; return; }
@@ -595,12 +603,10 @@ void stepOnce(State& s) {
     else if (s.autoMode == OC_AUTO_DOCK) dockCrew(s, L, &throttle);       // dock.cpp
     else if (s.autoMode == OC_AUTO_DECK || s.autoMode == OC_AUTO_TAKEOFF) deckCrew(s, L, &throttle);   // deck.cpp
     else if (s.autoMode == OC_AUTO_AUTOLAND) autolandCrew(s, L, &throttle);   // autoland.cpp
+    else if (s.guard.on) guardPilot(s, L, &throttle);   // the pilot, kept out of the ground (guard.cpp)
     else pilot(s, L, &throttle);
     fdAfter(s, L, throttle);
-    s.thr += (throttle - s.thr) * (OC_DT / 0.4);
-    if ((throttle == 0 && s.thr < 1e-3) || s.prop <= 0) s.thr = 0;   // shut down, not idling forever
-    const double swivelTo = s.deck.dLag > 0 ? (s.deck.lagged += (clampd(s.nozzleCmd, 0, NOZZLE_MAX) - s.deck.lagged) * std::fmin(1.0, OC_DT / s.deck.dLag)) : s.nozzleCmd;
-    s.nozzle += clampd(clampd(swivelTo, 0, NOZZLE_MAX) - s.nozzle, -NOZZLE_RATE * OC_DT, NOZZLE_RATE * OC_DT);   // the swivel at its rate, after its lag if a test gives it one
+    driveFollows(s, throttle);
     const double vsBefore = L.vs;
     integrate(s);
     ++s.n;
@@ -709,6 +715,7 @@ void writeOut() {
     autolandWriteOut(s);
     tvWriteOut(s);
     boomWriteOut(s);
+    guardWriteOut(s);
 }
 
 // FNV-1a over the doubles that are the state, then the features' own; the flight director's apart (oc_hash)
@@ -728,6 +735,7 @@ unsigned flightHash() {
     ringAirHash(g, h);    // nothing while the Ring is roofed
     autolandHash(g, h);   // nothing until it is asked for
     tvHash(g, h);         // nothing with the mode off
+    guardHash(g, h);      // nothing with the guard off
     return h;
 }
 
@@ -758,6 +766,7 @@ void oc_reset(double lat_deg, double lon_deg, double heading_deg) {
     autolandReset(g);
     tvReset(g);     // off: oc_tv sets it
     boomReset(g);
+    guardReset(g);  // off: oc_guard sets it
     hands.gearDown = 1;
     hands.brake = 1;
     const V3 fwd = site.e * std::sin(site.hdg) + site.n * std::cos(site.hdg);
