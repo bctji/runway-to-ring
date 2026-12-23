@@ -699,11 +699,11 @@ void hashCoversTheGuard() {
     const unsigned was = oc_hash();
     const auto differs = [&](const char* name) { CHECK(oc_hash() != was, "%s is not in the hash", name); };
     struct I { const char* n; int* p; };
-    for (const I& f : {I{"flying", &k.flying}, I{"doing", &k.doing}, I{"plan", &k.plan}, I{"silent", &k.silent}, I{"hopeless", &k.hopeless}, I{"saves", &k.saves}}) { ++*f.p; differs(f.n); --*f.p; }
+    for (const I& f : {I{"flying", &k.flying}, I{"doing", &k.doing}, I{"plan", &k.plan}, I{"way", &k.way}, I{"round", &k.round}, I{"silent", &k.silent}, I{"hopeless", &k.hopeless}, I{"saves", &k.saves}, I{"vectored", &k.vectored}}) { ++*f.p; differs(f.n); --*f.p; }
     struct N { const char* n; long long* p; };
     for (const N& f : {N{"next", &k.next}, N{"since", &k.since}}) { ++*f.p; differs(f.n); --*f.p; }
     struct D { const char* n; double* p; };
-    for (const D& f : {D{"low", &k.low}, D{"keep", &k.keep}, D{"load", &k.load}, D{"wing", &k.wing}}) { const double v = *f.p; *f.p = v + 1e-9 * std::fmax(1.0, std::fabs(v)); differs(f.n); *f.p = v; }
+    for (const D& f : {D{"low", &k.low}, D{"keep", &k.keep}, D{"load", &k.load}}) { const double v = *f.p; *f.p = v + 1e-9 * std::fmax(1.0, std::fabs(v)); differs(f.n); *f.p = v; }
     CHECK(oc_hash() == was, "the state was not put back");
     k.on = 0;
     differs("on");
