@@ -289,13 +289,21 @@ export const TREE = Object.fromEntries(SPECIES.map((k, i) => [k, i]));
 export const STRIDE = 6;   // s, c, the ground's height, its own height, its species, a number 0..1 of its own
 export const CELL = 64;
 export function plant(maps, { spacing = 9 } = {}) {
-  const r = rng(90210), cells = Math.ceil(ROUND / CELL), bins = Array.from({ length: cells }, () => []);
+  const r = rng(90210), cells = Math.ceil(ROUND / CELL);
+  // the trees as they are planted, one after another, and which cell each falls in; put in order at the end
+  let room = 1 << 17, seeds = new Float32Array(room * STRIDE), cellOf = new Uint16Array(room), many = 0;
+  const put = (cell, s, c, g, h, kind, own) => {
+    if (many === room) { room *= 2; const a = new Float32Array(room * STRIDE), b = new Uint16Array(room); a.set(seeds); b.set(cellOf); seeds = a; cellOf = b; }
+    const o = many * STRIDE;
+    seeds[o] = s; seeds[o + 1] = c; seeds[o + 2] = g; seeds[o + 3] = h; seeds[o + 4] = kind; seeds[o + 5] = own;
+    cellOf[many++] = cell;
+  };
   const L = land();
   const add = (s, c, tall, kind) => {
     s = Math.fround(wrapS(s));   // as it will be kept, so that it is counted in the cell it is kept in
     const k = maps.index(s, c), g = Math.max(0, maps.ground[k]);
     const h = Math.min(tall, TOP_M - 0.5 - g);
-    bins[Math.min(cells - 1, Math.floor(s / CELL))].push([s, c, g, h, kind, r()]);
+    put(Math.min(cells - 1, Math.floor(s / CELL)), s, c, g, h, kind, r());
   };
   // whether a tree may stand at (s, c): on dry open ground, clear of ways and houses
   const free = (s, c, m) => { const k = maps.index(s, c); return maps.water[k] < -1.5 && (maps.water[k] < -9 || waterAt(wrapS(s), c) < -1.5) && maps.path[k] < -m && maps.kind[k] !== KIND.house && maps.kind[k] !== KIND.deck && maps.kind[k] !== KIND.sport; };
@@ -304,9 +312,9 @@ export function plant(maps, { spacing = 9 } = {}) {
   for (let i = 0; i < round; i++) for (let j = 0; j < across; j++) {
     const s = (i + 0.15 + 0.7 * r()) * spacing, c = -LAND + (j + 0.15 + 0.7 * r()) * spacing, k = maps.index(s, c), kind = maps.kind[k], u = r();
     if (s > DECK_S0 - 40 && s < DECK_S1 + 40) continue;
-    const reach = reachAt(s), slow = noise(s, c, 240, 71);
     if (kind === KIND.wood) {
       if (!free(s, c, 2.5)) continue;
+      const reach = reachAt(s), slow = noise(s, c, 240, 71);
       const pine = reach === 4 ? slow < 0.47 : slow < 0.28, birch = slow > 0.7;
       add(s, c, (woodTall(s, c) + 1) * (0.72 + 0.36 * r()), pine ? TREE.pine : birch ? TREE.birch : u < 0.62 ? TREE.oak : TREE.lime);
     } else if (kind === KIND.park) {
@@ -359,18 +367,15 @@ export function plant(maps, { spacing = 9 } = {}) {
       if (s > DECK_S0 - 8 && s < DECK_S1 + 8) continue;
       if (L.falls.some((f) => f.side === side && Math.abs(along(s, f.s)) < f.w)) continue;
       const c = side * (LAND + t * STEP_W + 3.2 + r() * 4), cell = Math.min(cells - 1, Math.floor(s / CELL));
-      bins[cell].push([s, c, h, t === 2 ? 0.9 : t === 1 ? 4 + 3 * r() : 5 + 5 * r(), t === 2 ? TREE.shrub : r() < 0.4 ? TREE.poplar : r() < 0.5 ? TREE.blossom : TREE.lime, r()]);
+      put(cell, s, c, h, t === 2 ? 0.9 : t === 1 ? 4 + 3 * r() : 5 + 5 * r(), t === 2 ? TREE.shrub : r() < 0.4 ? TREE.poplar : r() < 0.5 ? TREE.blossom : TREE.lime, r());
     }
   }
-  let n = 0;
-  for (const b of bins) n += b.length;
-  const data = new Float32Array(n * STRIDE), from = new Uint32Array(cells + 1);
-  let k = 0;
-  bins.forEach((b, i) => {
-    from[i] = k;
-    for (let j = b.length - 1; j > 0; j--) { const q = Math.floor(r() * (j + 1)), t = b[j]; b[j] = b[q]; b[q] = t; }   // in no order
-    for (const t of b) { data.set(t, k * STRIDE); k++; }
-  });
-  from[cells] = k;
+  const n = many, data = new Float32Array(n * STRIDE), from = new Uint32Array(cells + 1), order = new Uint32Array(n);
+  for (let i = 0; i < n; i++) from[cellOf[i] + 1]++;
+  for (let i = 0; i < cells; i++) from[i + 1] += from[i];
+  const next = from.slice(0, cells);
+  for (let i = 0; i < n; i++) order[next[cellOf[i]]++] = i;
+  for (let i = 0; i < cells; i++) for (let a = from[i], j = from[i + 1] - a - 1; j > 0; j--) { const q = Math.floor(r() * (j + 1)), t = order[a + j]; order[a + j] = order[a + q]; order[a + q] = t; }   // in no order
+  for (let i = 0; i < n; i++) data.set(seeds.subarray(order[i] * STRIDE, order[i] * STRIDE + STRIDE), i * STRIDE);
   return { data, from, count: n };
 }

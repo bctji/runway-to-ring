@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { CODE } from './ring-land-paint.js';
 import { DECK_S0, DECK_S1, EDGE, LAND, RF, ROUND, WATER_M } from './ring-land.js';
 import { RING_LIGHT, RING_OUT } from './ring-light.js';
+import { MIST } from './ring-mist.js';
 
 const f = (x) => { const t = Number(x).toFixed(8).replace(/0+$/, ''); return t.endsWith('.') ? `${t}0` : t; };
 const decode = (code, v) => `(${v} * ${f(code.span)} + ${f(code.from)})`;
@@ -95,6 +96,7 @@ const VERTEX = /* glsl */ `
 
 const FRAGMENT = /* glsl */ `
   ${RING_LIGHT}
+  ${MIST}
   ${LAND_REACH}
   uniform sampler2D uDetail;
   ${CRAFT_REACH}

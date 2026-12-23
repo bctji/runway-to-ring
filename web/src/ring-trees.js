@@ -143,23 +143,28 @@ function sheet(bytes, w, h, srgb, anisotropy) {
   return t;
 }
 
+// Which of the planted trees (ring-land-paint.js's plant()) stand by themselves, and so are given a shadow: in a wood the
+// ground is dark already. 1, or -1 for a narrow one. maps: the LandMaps they were planted by.
+export function standingAlone(planted, maps) {
+  const out = new Int8Array(planted.count), D = planted.data;
+  for (let i = 0, o = 0; i < planted.count; i++, o += STRIDE) if (D[o + 3] > 3.2 && maps.wood[maps.index(D[o], D[o + 1])] < 0.6 && D[o + 2] < 1.5) out[i] = D[o + 4] === TREE.poplar ? -1 : 1;
+  return out;
+}
+export function treeSheets(size) {
+  const P = paintTrees(size);
+  return [sheet(P.colour, P.w, P.h, true, 1), sheet(P.facing, P.w, P.h, false, 1)];
+}
+
 export class Trees {
-  // planted: ring-land-paint.js's plant(), maps: the LandMaps it was planted by; q: the tier's (OPEN_TIERS): trees (how many at
-  // once), treeFar, treeSize, treeShades (how many shadows)
-  constructor(light, planted, maps, q, tier) {
-    this.planted = planted;
+  // land: ring-open.js's: { planted, alone, trees: the two sheets }; q: the tier's (OPEN_TIERS): trees (how many at
+  // once), treeFar, treeShades (how many shadows)
+  constructor(light, land, q, tier) {
+    this.planted = land.planted;
+    this.lone = land.alone;
     this.q = q;
-    // which of them stand by themselves, and so are given a shadow: in a wood the ground is dark already
-    this.lone = new Int8Array(planted.count);
-    for (let i = 0; i < planted.count; i++) {
-      const o = i * STRIDE, D = planted.data, k = maps.index(D[o], D[o + 1]), kind = D[o + 4];
-      if (D[o + 3] > 3.2 && maps.wood[k] < 0.6 && D[o + 2] < 1.5) this.lone[i] = kind === TREE.poplar ? -1 : 1;
-    }
-    const P = paintTrees(q.treeSize);
-    this.sheets = [sheet(P.colour, P.w, P.h, true, 1), sheet(P.facing, P.w, P.h, false, 1)];
     this.material = new THREE.ShaderMaterial({
       vertexShader: VERTEX, fragmentShader: FRAGMENT, defines: { TIER: Math.min(tier, 1) }, side: THREE.DoubleSide,
-      uniforms: { ...light, uFar: { value: q.treeFar }, uTrees: { value: this.sheets[0] }, uLeaves: { value: this.sheets[1] } },
+      uniforms: { ...light, uFar: { value: q.treeFar }, uTrees: { value: land.trees[0] }, uLeaves: { value: land.trees[1] } },
     });
     const g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
@@ -229,6 +234,5 @@ export class Trees {
     this.shade.geometry.dispose();
     this.material.dispose();
     this.shades.dispose();
-    for (const t of this.sheets) t.dispose();
   }
 }
