@@ -20,6 +20,8 @@
 // worked out in full (bandAngles says where).
 
 import * as THREE from 'three';
+import { AIR_GLSL, airTables, exposure } from './earth-air.js';
+import { SKY_VIEW_GLSL, SkyView, airUniforms } from './earth-sky.js';
 import { RE } from './frames.js';
 import { maskBytes, paintLights } from './land.js';
 
@@ -81,7 +83,8 @@ const FRAGMENT = /* glsl */ `
   uniform float uNear;
   uniform float uFar;
   uniform float uClouds;
-  uniform float uGain;       // a camera's exposure for the Earth
+  uniform float uGain;       // the exposure of the natural light
+  uniform vec4 uLook;        // the print's: colour, the middle grey, the scale's steepness under it and over it
   uniform float uSunE;       // the Sun's irradiance, as three.js's Sun lights the craft
   uniform float uCityGain;
   uniform int uDebug;
@@ -92,11 +95,8 @@ const FRAGMENT = /* glsl */ `
   const float RA = ${(RE + RA_HEIGHT).toFixed(1)};
   const float RC = ${(RE + 3000).toFixed(1)};     // the cloud layer
   const float PI = 3.14159265;
-  const vec3 BR = vec3(5.8e-6, 13.5e-6, 33.1e-6);
-  const float BM = 21e-6;
-  const vec3 BO = vec3(0.65e-6, 1.881e-6, 0.085e-6);   // ozone's absorption at its densest
-  const float HR = 8000.0;
-  const float HM = 1200.0;
+  ${AIR_GLSL}
+  ${SKY_VIEW_GLSL}
 
   float hash(vec3 p) {
     p = fract(p * 0.3183099 + vec3(0.71, 0.113, 0.419));
@@ -123,27 +123,6 @@ const FRAGMENT = /* glsl */ `
     return smoothstep(b.x - soft, b.x + soft, lat) * (1.0 - smoothstep(b.y - soft, b.y + soft, lat))
          * smoothstep(b.z - soft, b.z + soft, lon) * (1.0 - smoothstep(b.w - soft, b.w + soft, lon));
   }
-
-  // Densities at height h: Rayleigh, Mie, ozone (a layer from 10 to 40 km, densest at 25).
-  vec3 density(float h) {
-    #if OZONE
-      return vec3(exp(-h / HR), exp(-h / HM), max(0.0, 1.0 - abs(h - 25000.0) / 15000.0));
-    #else
-      return vec3(exp(-h / HR), exp(-h / HM), 0.0);
-    #endif
-  }
-  // Optical depth from p (from the Earth's centre) toward the Sun; large in the Earth's shadow.
-  vec3 sunDepth(vec3 p) {
-    float b = dot(p, uSun), pp = dot(p, p);
-    float dE = b * b - (pp - RE * RE);
-    if (b < 0.0 && dE > 0.0) return vec3(1e9);
-    float tTop = -b + sqrt(max(b * b - (pp - RA * RA), 0.0));
-    vec3 od = vec3(0.0);
-    float ds = tTop / float(SUN_STEPS);
-    for (int i = 0; i < SUN_STEPS; i++) od += density(length(p + uSun * (ds * (float(i) + 0.5))) - RE) * ds;
-    return od;
-  }
-  vec3 extinction(vec3 od) { return exp(-(BR * od.x + BM * 1.1 * od.y + BO * od.z)); }
 
   // Noise finer than a pixel is faded to its mean, so far ground does not shimmer into stripes.
   float detail(vec3 q, float size, float foot, int octaves) {
@@ -216,6 +195,17 @@ const FRAGMENT = /* glsl */ `
     return normalize(mat3(uCamWorld) * (v.xyz / v.w));
   }
 
+  // The natural light as a print shows it: the exposure, a little more colour than three wavelengths give, and a
+  // steeper scale about a middle grey, as film and every camera's own processing have, so that the air's veil from
+  // orbit lies back and white cloud stands out. Chosen by eye; what shines by itself (towns, airglow) is added after.
+  vec3 print(vec3 c) {
+    c *= uGain;
+    float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    c = max(vec3(0.0), l + uLook.x * (c - l));
+    float k = max(l, 1e-6) / uLook.y;
+    return min(c * (k < 1.0 ? pow(k, uLook.z) : min(pow(k, uLook.w), 2.2)), vec3(400.0));
+  }
+
   // The airglow: a thin green shell 95 km up, seen edge-on at the limb, plain on the night side.
   vec3 airglow(vec3 o, vec3 d, float b) {
     float tc = max(-b, 0.0);
@@ -236,56 +226,8 @@ const FRAGMENT = /* glsl */ `
     float discE = b * b - cE;
     float tEarth = -1.0;
     if (cE > 0.0 && b < 0.0 && discE > 0.0) tEarth = cE / (-b + sqrt(discE));
-    float cA = (uAlt - (RA - RE)) * (RE + RA + uAlt);
-    float discA = b * b - cA;
-    float SUN = uSunE;
-
-    vec3 inscatter = vec3(0.0), T = vec3(1.0);
-    if (discA > 0.0) {
-      float sq = sqrt(discA);
-      float t0 = max(0.0, -b - sq), t1 = -b + sq;
-      if (tEarth > 0.0) t1 = tEarth;
-      if (t1 > t0) {
-        float L = t1 - t0;
-        vec3 od = vec3(0.0);
-        vec3 sumR = vec3(0.0), sumM = vec3(0.0);
-        // the samples packed toward where the air is: near the eye from low down, near the ground when
-        // looking down from above most of it (air.js holds the same two lines to a fine reference)
-        bool deep = tEarth > 0.0 && uAlt > HR;
-        // from above most of the air, a ray along the limb that misses the ground is densest at its lowest
-        // point, tc: the chord split there, each half packed toward it (air.js's 'limb')
-        float tc = -b;
-        bool limb = tEarth <= 0.0 && uAlt > HR && tc > t0 && tc < t1;
-        for (int i = 0; i < VIEW_STEPS; i++) {
-          float t, ds;
-          if (limb) {
-            bool first = i < VIEW_STEPS / 2;
-            float m = float(first ? VIEW_STEPS / 2 : VIEW_STEPS - VIEW_STEPS / 2), k = float(first ? i : i - VIEW_STEPS / 2);
-            float s0 = k / m, s1 = (k + 1.0) / m, A = first ? t0 : tc, Lh = first ? tc - t0 : t1 - tc;
-            float a0 = first ? 1.0 - (1.0 - s0) * (1.0 - s0) : s0 * s0, a1 = first ? 1.0 - (1.0 - s1) * (1.0 - s1) : s1 * s1;
-            t = A + Lh * 0.5 * (a0 + a1);
-            ds = Lh * (a1 - a0);
-          } else {
-            float s0 = float(i) / float(VIEW_STEPS), s1 = float(i + 1) / float(VIEW_STEPS);
-            float a0 = deep ? 1.0 - (1.0 - s0) * (1.0 - s0) : s0 * s0, a1 = deep ? 1.0 - (1.0 - s1) * (1.0 - s1) : s1 * s1;
-            t = t0 + L * 0.5 * (a0 + a1);
-            ds = L * (a1 - a0);
-          }
-          vec3 p = o + d * t;
-          vec3 dens = density(max(length(p) - RE, 0.0));
-          od += dens * ds * 0.5;
-          vec3 att = extinction(od + sunDepth(p));
-          od += dens * ds * 0.5;
-          sumR += dens.x * ds * att;
-          sumM += dens.y * ds * att;
-        }
-        float mu = dot(d, uSun), g = 0.76;
-        float phR = 3.0 / (16.0 * PI) * (1.0 + mu * mu);
-        float phM = 3.0 / (8.0 * PI) * ((1.0 - g * g) * (1.0 + mu * mu)) / ((2.0 + g * g) * pow(1.0 + g * g - 2.0 * g * mu, 1.5));
-        inscatter = SUN * (1.7 * sumR * BR * phR + 1.2 * sumM * BM * phM);   // 1.7, 1.2: the light scattered more than once, roughly
-        T = extinction(od);
-      }
-    }
+    float SUN = uSunE, nu = dot(d, uSun);
+    vec3 T, inscatter = SUN * skyLight(d, tEarth > 0.0, nu, T);
 
     vec3 colour;
     float alpha;
@@ -324,11 +266,11 @@ const FRAGMENT = /* glsl */ `
         }
       #endif
       vec3 albedo = mix(mix(vec3(0.004, 0.017, 0.04), vec3(0.012, 0.055, 0.075), smoothstep(0.02, 0.6, shelf)), landColour(latD, lonD, q, foot), land);
-      vec3 sunT = extinction(sunDepth(P + n * 2.0));
-      float lit = smoothstep(-0.02, 0.06, dot(n, uSun));
-      // the sky's own light on the ground: blue by day, a dim violet through the twilight after sunset
-      vec3 skyL = SUN * (vec3(0.035, 0.06, 0.12) * smoothstep(-0.1, 0.35, dot(n, uSun)) + vec3(0.006, 0.005, 0.012) * smoothstep(-0.2, 0.0, dot(n, uSun)));
-      vec3 ground = albedo * (SUN * sunT * max(ndl, 0.0) * lit / PI + skyL);
+      float mus = dot(n, uSun), lit = smoothstep(-0.02, 0.06, mus);
+      vec3 sunT = airSun(0.0, mus);
+      // the sky's own light on the ground, from the whole sky at this Sun
+      vec3 skyL = SUN * airSky(mus) / PI;
+      vec3 ground = albedo * (SUN * sunT * max(ndl, 0.0) / PI + skyL);
       // the sea: the sky in it, more of it toward the horizon, and the Sun's glint off its waves' slopes
       float cv = max(dot(-d, n), 0.02);
       float fres = 0.02 + 0.98 * pow(1.0 - cv, 5.0);
@@ -342,7 +284,7 @@ const FRAGMENT = /* glsl */ `
         float facet = noise(q / 18.0 + vec3(0.0, 0.0, uSiteUp.x));
         glint *= mix(1.0, 4.0 * smoothstep(0.62, 0.8, facet), 1.0 - smoothstep(20.0, 160.0, foot));
       #endif
-      vec3 sea = (1.0 - land) * (skyL * fres * 6.0 + SUN * sunT * lit * glint);
+      vec3 sea = (1.0 - land) * (skyL * fres * 1.6 + SUN * sunT * glint);
       ground += sea;
       // clouds: a layer 3 km up, seen from above it (from below, the day is clear)
       float cloud = 0.0;
@@ -364,35 +306,36 @@ const FRAGMENT = /* glsl */ `
           float self = 0.0;
         #endif
         float thick = mix(0.55, 0.82, cl.y) * (1.0 - 0.45 * self);
-        vec3 cloudLit = vec3(thick) * (SUN * sunT * max(dot(n, uSun), 0.0) * lit / PI + skyL * 1.6);
+        vec3 cloudLit = vec3(thick) * (SUN * airSun(3000.0, mus) * max(mus, 0.0) / PI + skyL);
         ground = mix(ground, cloudLit, cloud);
       }
       // the towns' lights, out of the Sun; a speckle of streets where a pixel is smaller than a town
       float night = smoothstep(0.06, -0.1, dot(n, uSun));
+      vec3 lamps = vec3(0.0);
       if (night > 0.0) {
         float clod = log2(max(foot / uCityTexel, 1.0));
         float town = textureLod(uCities, uv, clod).r;
         if (town > 0.0) {
           float streets = mix(0.35 + 1.3 * smoothstep(0.42, 0.7, noise(q / 1600.0)), 1.0, smoothstep(1500.0, 6000.0, foot));
           vec3 tint = mix(vec3(1.0, 0.62, 0.3), vec3(1.0, 0.86, 0.66), noise(q / 9000.0));
-          ground += uCityGain * tint * town * town * streets * night * (1.0 - 0.85 * cloud);
+          lamps = uCityGain * tint * town * town * streets * night * (1.0 - 0.85 * cloud);
         }
       }
-      colour = ground * T + inscatter;
+      colour = print(ground * T + inscatter) + lamps * T;
       if (uDebug == 1) colour = albedo * 3.0;
       if (uDebug == 2) colour = inscatter;
       if (uDebug == 3) colour = vec3(mask, land, cloud);
       if (uDebug == 4) colour = ground;
       alpha = 0.0;
     } else {
-      float mu = dot(d, uSun);
+      float mu = nu;
       #if SMOOTH_ONLY
-        colour = inscatter + T * SUN * 0.04 * pow(max(mu, 0.0), 800.0);
+        colour = print(inscatter + T * SUN * 0.04 * pow(max(mu, 0.0), 800.0));
       #else
         // the Sun's disc, darker toward its limb, and a little glare round it
         float r = sqrt(max(0.0, 1.0 - mu * mu)) / 0.00465;
         float disc = (1.0 - smoothstep(0.9, 1.05, r)) * (0.6 + 0.4 * sqrt(max(0.0, 1.0 - min(r, 1.0) * min(r, 1.0))));
-        colour = inscatter + T * SUN * (disc * 1800.0 * step(0.0, mu) + 0.04 * pow(max(mu, 0.0), 800.0));
+        colour = print(inscatter + T * SUN * (disc * 1800.0 * step(0.0, mu) + 0.04 * pow(max(mu, 0.0), 800.0)));
         colour += airglow(o, d, b);
       #endif
       alpha = dot(T, vec3(0.333));
@@ -463,7 +406,7 @@ const FRAGMENT = /* glsl */ `
       #endif
     #endif
     #if EARTH_PASS == 1
-      gl_FragColor = c;   // the pass at a fraction of the size: linear, its gain and depth the composite's
+      gl_FragColor = c;   // the pass at a fraction of the size: linear, its depth the composite's
     #else
       if (tHit > 0.0) {
         float zv = max(tHit * dot(d, uCamFwd), uNear);
@@ -471,7 +414,7 @@ const FRAGMENT = /* glsl */ `
       } else {
         gl_FragDepth = 1.0;
       }
-      gl_FragColor = vec4(c.rgb * uGain, c.a);
+      gl_FragColor = c;
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     #endif
@@ -544,11 +487,15 @@ export class Earth {
       uFar: { value: 1e8 },
       uClouds: { value: 0 },
       uGain: { value: 1 },
+      uLook: { value: new THREE.Vector4(1.28, 0.2, 0.24, 0.42) },
       uSunE: { value: 3.2 },
       uCityGain: { value: 0.09 },
       uDebug: { value: 0 },
       uSiteUp: { value: new THREE.Vector3(...siteUp) },
     };
+    this.sky = new SkyView();
+    Object.assign(this.uniforms, airUniforms(), this.sky.reads);
+    this.up = new THREE.Vector3(0, 1, 0);
     const triangle = () => new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
     const drawn = (pass, uniforms, vertexShader = VERTEX) => new THREE.ShaderMaterial({
       vertexShader,
@@ -636,6 +583,7 @@ export class Earth {
     const before = scene.onBeforeRender;
     scene.onBeforeRender = (renderer, sc, camera, target) => {
       before.call(scene, renderer, sc, camera, target);
+      this.sky.draw(renderer);
       const half = this.resolution < 1 && !(target && target.isWebGLCubeRenderTarget) && !this.bandFills(camera);
       this.full.visible = !half;
       this.comp.visible = this.strip.visible = half;
@@ -742,9 +690,13 @@ export class Earth {
       m.defines = { ...costs, EARTH_PASS: pass, SMOOTH_ONLY: pass === 1 ? 1 : 0 };
       m.needsUpdate = true;
     }
+    this.sky.setSize(...(q.sky || [64, 96]), q.viewSteps);
     this.quality = q;
     this.setResolution(q.resolution ?? 1);
   }
+
+  // The tables drawn afresh with the next picture (for measuring).
+  dirty() { this.sky.stale = true; }
 
   // The camera's part of the uniforms: its rays, its depth range, how wide a pixel is.
   setCamera(camera, viewportHeight) {
@@ -769,7 +721,9 @@ export class Earth {
     const m = toEcef;
     u.uToEcef.value.set(m.x[0], m.y[0], m.z[0], m.x[1], m.y[1], m.z[1], m.x[2], m.y[2], m.z[2]);
     u.uClouds.value = Math.min(1, Math.max(0, (alt - 3200) / 800));   // the layer is 3 km up: seen from above it only
-    u.uGain.value = 1;
+    this.up.copy(u.uEarthC.value).normalize().negate();
+    this.sky.set(alt, this.up, u.uSun.value);
+    u.uGain.value = exposure(airTables(), alt, this.up.toArray(), sun, u.uCamFwd.value.toArray());
   }
 
   // Bytes the textures hold, for the page's report (with their mipmaps, a third more).
