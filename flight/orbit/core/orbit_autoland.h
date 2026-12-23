@@ -31,6 +31,14 @@ extern "C" {
 #define OC_AL_PAD_LATE_S 12.0
 int oc_autoland_pad(int pad);
 
+/* How it is flown: as an airliner, for passengers, which is what every number above is of; or as onto a carrier: down the same
+   path and by the same rules, but tighter and faster, for a crew strapped in: it comes to the fix faster than OC_AL_FIX_SPEED
+   and slows harder, nose higher, is pushed harder and turned quicker on the way there, and goes down as soon as it is over
+   the pad. OC_AL_SPEED_REF is its own. Kept for the next time, until oc_reset; not changed once it has begun its way out into
+   the wheel. Returns the one it has. The way out (oc_autoland_depart) and the cues for a person are always the airliner's. */
+enum { OC_AL_AIRLINER = 0, OC_AL_CARRIER = 1 };
+int oc_autoland_manner(int manner);
+
 /* where the autoland stands */
 enum {
     OC_AL_PH_NONE = 0,      /* not flying it */

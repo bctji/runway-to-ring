@@ -28,6 +28,8 @@
 // TEST: refused_to_leave_changes_nothing
 // TEST: the_way_out_replays
 // TEST: departs_with_everything_wrong
+// TEST: onto_a_carrier
+// TEST: onto_a_carrier_with_everything_wrong
 // TEST: hash_covers_the_autoland
 // TEST: monte_carlo_development
 // TEST: monte_carlo_held_out
@@ -175,7 +177,10 @@ struct Flight {
     double hoverAt = 0;                  // m: where the hover began
 };
 const double SLOPE = std::tan(OC_AL_GLIDE_DEG * D2R);
-double scheduled(double s) { return oc::autolandSchedule(oc::autolandToGo(s)).u; }
+double scheduled(double s) {   // in the manner it is being flown
+    const int how = g.autoMode == OC_AUTO_AUTOLAND && !g.autoland.out ? g.autoland.manner : (int)OC_AL_AIRLINER;
+    return oc::autolandSchedule(oc::autolandToGo(s, how), how).u;
+}
 
 Flight fly(double limit = 1200) {
     Flight F;
@@ -1140,13 +1145,70 @@ void theWayOutReplays() {
     }
 }
 
+// Asked for as onto a carrier it comes down the same path tighter and faster, for a crew strapped in: to each pad inside every
+// tolerance, a minute sooner than an airliner and on three quarters of the propellant, under a g and a half; it waves off as the
+// other does and lands from there; taken over by hand its pilot is given the airliner's cues; and it is kept until it is changed,
+// which it cannot be on the way.
+void ontoACarrier() {
+    if (!toHold(PROP)) return;
+    static oc::State hold;
+    hold = g;
+    oc_auto(OC_AUTO_AUTOLAND);
+    const Flight slow = fly();
+    for (int pad = 0; pad < OC_DECK_PADS; ++pad) {
+        g = hold;
+        oc_autoland_pad(pad);
+        CHECK(oc_autoland_manner(OC_AL_CARRIER) == OC_AL_CARRIER && oc_autoland_manner(7) == OC_AL_CARRIER, "not taken");
+        oc_auto(OC_AUTO_AUTOLAND);
+        oc_step(100);
+        CHECK(oc_autoland_manner(OC_AL_AIRLINER) == OC_AL_CARRIER, "changed on the way");
+        const double said = 2 + al(OC_AL_TIME), need = al(OC_AL_PROP_NEED), had = g.prop;
+        const Flight F = fly();
+        const double jerk = *std::max_element(F.jerk, F.jerk + 10), turn = *std::max_element(F.turn, F.turn + 10);
+        say("as onto a carrier", F);
+        std::printf("    at the fix after %.0f s, %.2f m and %.2f m/s off it; on the final within %.2f m, %.2f m/s; it said %.0f s and %.0f kg\n", 2 + F.at[OC_AL_PH_FINAL], std::hypot(F.fixUp, F.fixSide), F.fixFast, F.up, F.fast, said, need);
+        CHECK(F.landed && F.pad == pad && F.waved == 0, "pad %d: verdict %d, waved off %d", pad, F.verdict, F.waved);
+        CHECK(F.took + 2 < slow.took - 50 && F.prop < 0.8 * slow.prop, "%.0f s and %.0f kg against %.0f and %.0f", F.took + 2, F.prop, slow.took, slow.prop);
+        CHECK(F.push < 1.5 && jerk < 3 && turn < 13 && F.seat < 8 && F.bank < 1.5, "%.2f g, %.2f m/s3, %.1f deg/s, %.1f deg off the seats, the wings %.2f", F.push, jerk, turn, F.seat, F.bank);
+        CHECK(F.up < 3 && F.side < 3 && F.fast < 3, "off the path by %.2f m, %.2f m, %.2f m/s", F.up, F.side, F.fast);
+        CHECK(std::fabs(said - (F.took + 2)) < 4 && std::fabs(need / (had - g.prop) - 1) < 0.05, "it said %.1f s and %.0f kg, and took %.1f and %.0f", said, need, F.took + 2, had - g.prop);
+        CHECK(oc_autoland_manner(-1) == OC_AL_CARRIER, "not kept");
+    }
+    // off the path, and by hand
+    const struct { double at, up, side, sink; int why; } shoves[] = {{8, -18, 0, 0, OC_AL_WO_PATH}, {30, 0, 25, 0, OC_AL_WO_LINE}, {42, -16, 0, 3, OC_AL_WO_PATH}};
+    for (const auto& s : shoves) {
+        if (!toOrbit(PROP)) return;
+        oc_autoland_manner(OC_AL_CARRIER);
+        CHECK(oc::autolandAtFix(g, 1), "not at the fix");
+        oc_step((int)(s.at / OC_DT));
+        const Where w = where();
+        g.r = g.r - w.out * s.up + oc::ring.axis * s.side;
+        g.v = g.v + w.out * s.sink;
+        double low = 1e9;
+        while (phase() != OC_AL_PH_HOVER && !g.crashed && g.autoMode == OC_AUTO_AUTOLAND) { oc_step(1); low = std::fmin(low, where().h); }
+        const Flight F = fly();
+        std::printf("  shoved off it %2.0f s past the fix: waved off for %d, no lower than %.0f m, %s\n", s.at, F.waved, low, F.landed ? "down" : "NOT DOWN");
+        CHECK(F.waved == s.why && F.landed && low > 15, "waved off for %d, down to %.0f m, verdict %d", F.waved, low, F.verdict);
+    }
+    if (!toOrbit(PROP)) return;
+    oc_autoland_manner(OC_AL_CARRIER);
+    oc::autolandAtFix(g, 1);
+    oc_step(500);
+    const double ref = al(OC_AL_SPEED_REF);
+    oc_controls(0, 0, 0, 0.5, 0, 0, 0, 1, 0);
+    oc_auto(OC_AUTO_OFF);
+    oc_sas(OC_SAS_DECK);
+    oc_step(1);
+    CHECK(al(OC_AL_FD_VALID) == 1 && al(OC_AL_SPEED_REF) < ref - 10 && -al(OC_AL_FD_ALONG) < ref - 10, "by hand it is asked for %.1f m/s, the carrier's being %.1f", al(OC_AL_SPEED_REF), ref);
+}
+
 // Every field of the autoland's state is in the hash (autoland_state.h), and so in the replay: changed alone by the least that
 // changes it, the hash moves. And of the director's copy of it, while it flies the capture on.
 struct Field { const char* name; double* d; int* i; };
 void fieldsOf(oc::AutolandState& k, std::vector<Field>& f) {
     auto D = [&](const char* n, double* p) { f.push_back({n, p, nullptr}); };
     auto I = [&](const char* n, int* p) { f.push_back({n, nullptr, p}); };
-    I("phase", &k.phase); I("refused", &k.refused); I("pad", &k.pad); I("chosen", &k.chosen); I("waved", &k.waved); I("calm", &k.calm); I("out", &k.out); I("leaving", &k.leaving); D("from", &k.from); D("prop0", &k.prop0); D("tau", &k.tau); D("level", &k.level);
+    I("phase", &k.phase); I("refused", &k.refused); I("pad", &k.pad); I("chosen", &k.chosen); I("waved", &k.waved); I("calm", &k.calm); I("out", &k.out); I("leaving", &k.leaving); I("manner", &k.manner); D("from", &k.from); D("prop0", &k.prop0); D("tau", &k.tau); D("level", &k.level);
     for (int j = 0; j < 3; ++j) { D("off", &k.off[j]); D("offV", &k.offV[j]); D("offA", &k.offA[j]); D("fb", &k.fb[j]); }
     D("last.x", &k.last.x); D("last.y", &k.last.y); D("last.z", &k.last.z); D("att.w", &k.att.w); D("att.x", &k.att.x); D("att.y", &k.att.y); D("att.z", &k.att.z);
     D("turn.x", &k.turn.x); D("turn.y", &k.turn.y); D("turn.z", &k.turn.z); I("turning", &k.turning);
@@ -1275,6 +1337,41 @@ void departsWithEverythingWrong() {
     CHECK(there == n && clear >= 30 && path < 6 && jerk < 2 && turn < 7, "%d of %d", there, n);
 }
 
+// The carrier's way in with the pools' errors, and a wind of any strength besides.
+void ontoACarrierWithEverythingWrong() {
+    if (!toHold(PROP)) return;
+    static oc::State hold;
+    hold = g;
+    Pool P;
+    for (int id = 1; id <= 40; ++id) {
+        g = hold;
+        Mix m{(unsigned long long)id * 7919u + 13};
+        oc_step((int)(m.u() * 7100));
+        const double thrust = m.normal(0.02), mass = m.normal(0.02), lag = 0.3 * m.u();
+        g.r = g.r + V3{m.in(50), m.in(50), m.in(50)};
+        g.v = g.v + V3{m.in(0.5), m.in(0.5), m.in(0.5)};
+        g.prop = PROP + m.in(300);
+        oc_autoland_pad(id % OC_DECK_PADS);
+        oc_autoland_manner(OC_AL_CARRIER);
+        oc_deck_disturb(thrust, mass, lag, 0.3, 0.05, (unsigned)id);
+        oc_ring_wind((unsigned)id, OC_RING_WIND_MAX * m.u());
+        oc_auto(OC_AUTO_AUTOLAND);
+        const Flight F = fly();
+        ++P.n;
+        P.landed += F.landed;
+        P.crashed += g.crashed != 0;
+        P.waved += F.waved != 0;
+        P.kg += F.prop; P.s += F.took; P.sMost = std::fmax(P.sMost, F.took);
+        P.up = std::fmax(P.up, F.up); P.side = std::fmax(P.side, F.side); P.fast = std::fmax(P.fast, F.fast); P.sink = std::fmax(P.sink, F.sink); P.off = std::fmax(P.off, F.off);
+        P.push = std::fmax(P.push, F.push); P.jerk = std::fmax(P.jerk, *std::max_element(F.jerk, F.jerk + 10)); P.turn = std::fmax(P.turn, *std::max_element(F.turn, F.turn + 10));
+        if (!F.landed) std::printf("  draw %d NOT LANDED: verdict %d, crashed %d, waved off %d, sink %.2f, %.2f m off, in %s\n", id, F.verdict, g.crashed, F.waved, F.sink, F.off, phaseName(phase()));
+    }
+    std::printf("  %d of %d land, %d wave off; %.0f kg and %.0f s on the mean, %.0f s at most; on the final %.2f m, %.2f m across, %.2f m/s off; the touch at %.2f m/s, %.2f m off; %.2f m/s3, %.1f deg/s, %.2f g\n", P.landed, P.n, P.waved, P.kg / P.n, P.s / P.n, P.sMost,
+                P.up, P.side, P.fast, P.sink, P.off, P.jerk, P.turn, P.push);
+    CHECK(P.landed == P.n && P.crashed == 0, "%d of %d", P.landed, P.n);
+    CHECK(P.up < 6 && P.side < 6 && P.fast < 6 && P.push < 1.7, "%.2f m, %.2f m, %.2f m/s, %.2f g", P.up, P.side, P.fast, P.push);
+}
+
 // RA8 in the pools: the development pool, which the autoland was tuned on.
 void monteCarloDevelopment() { judge(flyPool(1, 100)); }
 // And one held out: draws no pool of the sketch's had flown, flown once, with the autoland settled, and reported as they came
@@ -1309,6 +1406,8 @@ const Test tests[] = {
     {"refused_to_leave_changes_nothing", refusedToLeaveChangesNothing},
     {"the_way_out_replays", theWayOutReplays},
     {"departs_with_everything_wrong", departsWithEverythingWrong},
+    {"onto_a_carrier", ontoACarrier},
+    {"onto_a_carrier_with_everything_wrong", ontoACarrierWithEverythingWrong},
     {"hash_covers_the_autoland", hashCoversTheAutoland},
     {"monte_carlo_development", monteCarloDevelopment},
     {"monte_carlo_held_out", monteCarloHeldOut},
