@@ -111,7 +111,8 @@ export function approachEye({ place, velocity, pad, toGo, aspect = 1.6, off = { 
   const apart = Math.acos(clamp(dot(toCraft, toPad), -1, 1));
   // looked at from the front or the side the pad has no place in the view: the craft alone
   // on the way in from the hub the craft is on its tail or its side, and long in the view: it is kept nearer the middle
-  const most = Math.max(0, Math.min(mix(EYE.most, EYE.coming, smooth(3800, 6500, leftToGo(toGo))), room - EYE.craft));
+  const coming = smooth(3800, 6500, leftToGo(toGo)) * (1 - near);   // by the pad, a hair past its middle is not a whole turn to go
+  const most = Math.max(0, Math.min(mix(EYE.most, EYE.coming, coming), room - EYE.craft));
   const share = Math.min(EYE.share, most / Math.max(apart, 1e-6)) * smooth(0.2, 0.9, Math.cos(look.az)) * (1 - smooth(1.4, 2.2, apart));
   const way = aside(unit(add(scale(toCraft, 1 - share), scale(toPad, share))), v.up, off);
   return { eye, target: add(eye, scale(way, 100)), up: v.up, ahead, near, down };

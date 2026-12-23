@@ -123,6 +123,16 @@ test('the eye never jumps: from out by the hub to the pad it moves with the craf
   }
   assert.ok(worst.turn < 12, `it turns at ${worst.turn.toFixed(1)} degrees a second`);
   assert.ok(worst.slip < 14, `and moves against the craft at ${worst.slip.toFixed(1)} m/s`);
+  // nor as the craft drifts over the pad's middle, or a person flies on past it: a hair past is not a whole turn of the wheel to go
+  const step = 0.05;   // m
+  let last = null, most = 0;
+  for (let toGo = 30; toGo > -900; toGo -= step) {
+    const place = overPad(1, toGo, 20), v = waysAt(place), e = approachEye({ place, velocity: [0, 0, 0], pad: 1, toGo, aspect: s.W / s.H, off: s.off, room: s.off.room }), way = unit(sub(e.target, e.eye));
+    const seen = [dot(way, v.spin), dot(way, v.axis), dot(way, v.up)];
+    if (last) most = Math.max(most, (Math.acos(Math.min(1, dot(seen, last))) * R2D) / step);
+    last = seen;
+  }
+  assert.ok(most < 1, `over the pad and on, it turns ${most.toFixed(2)} degrees a metre`);
 });
 
 test('the drag and the wheel turn the eye round the craft and bring it nearer', () => {
