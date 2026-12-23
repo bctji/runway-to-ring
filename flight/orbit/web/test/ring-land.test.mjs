@@ -10,6 +10,7 @@ import {
   groundAt, heightAt, land, local, placeAt, reachAt, riverAt, waterAt, wrapS,
 } from '../src/ring-land.js';
 import { LandMaps, STRIDE, CELL, lamps, plant } from '../src/ring-land-paint.js';
+import { boats, flocks, onTramway, sheep, trams } from '../src/ring-moves.js';
 import { EDGE, HALF, YOKE, frameShade, sunOver } from '../src/ring-sun.js';
 
 const D = Math.PI / 180;
@@ -164,6 +165,20 @@ test('the water that falls down the walls leans antispinward by what the turning
   for (const f of land().falls) assert.ok(!overDeck(f.s) && f.h === FALL_M, 'none on the deck');
 });
 
+test('what moves keeps to its own ground, and is where the clock says: launches afloat, trams off the deck, birds in the air', () => {
+  const fleet = boats(), birds = flocks();
+  assert.ok(fleet.length > 25, `${fleet.length} launches`);
+  for (let t = 0; t < 7000; t += 37) {
+    for (const b of fleet) { const [s, c] = b.at(t); assert.ok(waterAt(s, c) > 3, `a launch ${waterAt(s, c).toFixed(1)} m from the shore at ${s.toFixed(0)}, ${c.toFixed(0)}, ${t} s`); }
+    for (const [s, side] of trams(t)) assert.ok((s > DECK_S0 - 4 && s < DECK_S1 + 4) || (placeAt(s, side * 421.5).kind === 'path' || placeAt(s, side * 421.5).kind === 'water') && onTramway(s, side * 421.5), 'a tram off its way');
+  }
+  // a launch goes at its own speed, bow first
+  for (const b of fleet) { const [s0, c0, a] = b.at(1000), [s1, c1] = b.at(1000.5), ds = along(s1, s0), dc = c1 - c0; assert.ok(Math.abs(Math.hypot(ds, dc) / 0.5 - b.speed) < 0.35 * b.speed, `${(Math.hypot(ds, dc) / 0.5).toFixed(2)} m/s, not ${b.speed.toFixed(2)}`); assert.ok(ds * Math.cos(a) + dc * Math.sin(a) > 0.85 * Math.hypot(ds, dc), 'bow first'); }
+  for (const f of birds) for (const o of f.own) assert.ok(f.up + o[2] - 2 > 3 && f.up + o[2] + 2 < 30, 'the birds keep to the thick air, under 30 m');
+  assert.ok(sheep().length > 100 && sheep().every(([s, c]) => placeAt(s, c).crop === 'pasture'), 'the sheep on their pastures');
+  assert.deepEqual(boats().map((b) => b.at(500)), fleet.map((b) => b.at(500)), 'the same launches every time');
+});
+
 test('the Sun reaches just where a straight line to it is clear of the walls and the yokes', () => {
   // the line walked in short steps, against the solid shapes themselves
   const blocked = (p, d) => {
@@ -191,11 +206,19 @@ test('the Sun reaches just where a straight line to it is clear of the walls and
   assert.ok(lit > 600 && dark > 400 && yoke > 8, `${lit} lit, ${dark} dark, ${yoke} of them by a yoke, ${soft} at an edge`);
 });
 
-test('no shader of the Ring\'s asks smoothstep for a step from high to low, which GLSL leaves undefined', () => {
-  const dir = new URL('../src/', import.meta.url), bad = [];
-  const check = (name, text) => { for (const m of text.matchAll(/smoothstep\(\s*(-?[0-9.]+)\s*,\s*(-?[0-9.]+)\s*,/g)) if (Number(m[1]) >= Number(m[2])) bad.push(`${name}: ${m[0]}`); };
-  for (const f of readdirSync(dir).filter((x) => /^ring.*\.js$/.test(x))) check(f, readFileSync(new URL(f, dir), 'utf8'));
-  assert.deepEqual(bad, []);
-  check('made up', 'smoothstep(1.0, 0.5, x)');
-  assert.equal(bad.length, 1, 'the check finds one');
+test('no shader of the Ring\'s leans on what GLSL leaves undefined: a smoothstep from high to low, a power of what may be under nought', () => {
+  const dir = new URL('../src/', import.meta.url), found = [];
+  const check = (name, source) => {
+    const text = source.replace(/\/\/.*$/gm, '');   // what a comment says is not run
+    for (const m of text.matchAll(/smoothstep\(\s*(-?[0-9.]+)\s*,\s*(-?[0-9.]+)\s*,/g)) if (Number(m[1]) >= Number(m[2])) found.push(`${name}: ${m[0]}`);
+    // pow(base, e): the base a max(…, 0.0), or a quotient of a distance held above nought, or a name on the list of those that are
+    for (const m of text.matchAll(/(?<!Math\.)\bpow\(([^;]*?)/g)) {
+      const rest = text.slice(m.index + 4);
+      if (!/^(max\(|abs\(|hot,|[0-9.]+ \/ d,)/.test(rest)) found.push(`${name}: pow(${rest.slice(0, 40)}`);
+    }
+  };
+  for (const f of readdirSync(dir).filter((x) => /^ring-(light|ground|walls|trees|built|life|lamps)\.js$/.test(x))) check(f, readFileSync(new URL(f, dir), 'utf8'));
+  assert.deepEqual(found, []);
+  check('made up', 'smoothstep(1.0, 0.5, x) + pow(1.0 - c, 5.0)');
+  assert.equal(found.length, 2, 'the check finds one of each');
 });
