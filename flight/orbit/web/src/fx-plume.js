@@ -54,17 +54,28 @@ const FRAG = /* glsl */ `
     in0 = max(in0, 0.0);
     out0 = min(out0, min(toCraft() / vJet.x, toFloor(o, d, vFloor)));
     if (out0 <= in0) discard;
-    // the samples go where the light is: about where the ray passes the axis, as wide as the gas is there
-    float mid = a > 1e-5 ? clamp(-b / a, in0, out0) : 0.5 * (in0 + out0);
-    float half_ = 2.5 * bulk(clamp(o.z + d.z * mid, 0.0, uBox.x)) / sqrt(max(a, 0.004));
-    float t0 = max(in0, mid - half_), t1 = min(out0, mid + half_), dt = (t1 - t0) / float(STEPS), jitter = speck();
+    // within the cone the gas widens in, 2.6 times its bulk: past that there is nothing to see
+    float s_ = uGas.x <= 1.0 ? 0.045 : uGas.w + 0.02, K = 6.8, h0 = 1.0 + s_ * o.z, A = a - K * s_ * s_ * d.z * d.z, B = b - K * h0 * s_ * d.z, C = dot(o.xy, o.xy) - K * h0 * h0, D2 = B * B - A * C;
+    if (A > 0.0) {
+      if (D2 <= 0.0) discard;
+      float q = sqrt(D2);
+      in0 = max(in0, (-B - q) / A); out0 = min(out0, (-B + q) / A);
+    } else if (D2 > 0.0 && A < -1e-9) {
+      float q = sqrt(D2), r1 = (-B + q) / A, r2 = (-B - q) / A;   // r1 < r2: inside before the one or after the other
+      if (d.z > 0.0) in0 = max(in0, r2); else out0 = min(out0, r1);
+    }
+    if (out0 <= in0) discard;
+    // the samples evenly in angle as seen from the mouth, so that they crowd where the light is, close to it (Kulla and
+    // Fajardo's equi-angular sampling)
+    float mid = -dot(o, d), away = max(0.35, length(o + d * mid)), g0 = atan((in0 - mid) / away), g1 = atan((out0 - mid) / away), jitter = speck();
     vec3 sum = vec3(0.0);
     for (int i = 0; i < STEPS; i++) {
-      vec3 q = o + d * (t0 + (float(i) + jitter) * dt);
+      float run = away * tan(mix(g0, g1, (float(i) + jitter) / float(STEPS))), dt = (away * away + run * run) / away * (g1 - g0) / float(STEPS);
+      vec3 q = o + d * (mid + run);
       float x = max(q.z, 0.0), w = bulk(x), r = length(q.xy);
       vec2 n = texture(uNoise, vec3(q.xy * 0.13 / vJet.x, x * 0.045 - uClock * 1.9)).rg - 0.5;   // it streams: the pattern goes down the jet
-      float rough = 1.0 + uShocks.y * (n.x * 1.7 + n.y * 0.7) * smoothstep(0.3, 3.0, x);
-      float e = r * rough / w, burn = exp(-x / uGas.z);
+      float rough = 1.0 + uShocks.y * (n.x * 1.5 + n.y * 0.6) * smoothstep(0.02, 0.9, x / (uGas.z * 1.6));   // clean at the mouth, ragged as the air mixes in
+      float e = r * rough / w, burn = exp(-x / uGas.z) * (1.0 - smoothstep(0.55, 1.0, q.z / uBox.x)) * (1.0 - smoothstep(0.62, 1.0, r / uBox.y));
       float gas = exp(-e * e * 1.25) / (w * w);
       float mantle = exp(-e * e * 0.42) / (w * w) * smoothstep(0.0, 1.2, x);
       vec3 light = mix(uCore, uSheath, smoothstep(0.0, 0.85, x / uGas.z)) * gas * burn + uSheath * mantle * burn * 0.16;
@@ -72,9 +83,10 @@ const FRAG = /* glsl */ `
         // the diamonds: a bright double cone where the shocks cross on the axis, blunt ahead and drawn out behind, each
         // fainter than the last, and the oblique shocks between them
         float ph = x / uGas.y - 0.62, k = floor(ph + 0.5), u = ph - k, fade = exp(-max(k, 0.0) * 0.26) * step(-0.5, k) * burn;
-        float cone = 1.0 - abs(u) / (u < 0.0 ? 0.17 : 0.34) - r / (0.78 * min(uGas.x, w));
-        light += uKnot * uShocks.x * fade * smoothstep(0.0, 0.5, cone);
-        light += uSheath * uShocks.x * fade * 0.5 * exp(-pow((r / min(uGas.x, w) - 1.7 * abs(u)) * 5.0, 2.0)) * step(r, w);
+        float cone = 1.0 - abs(u) / (u < 0.0 ? 0.19 : 0.42) - r / (1.12 * min(uGas.x, w));
+        light *= 1.0 - 0.45 * uShocks.x * exp(-pow((abs(u) - 0.5) * 4.0, 2.0));   // dimmer between them, where the gas has cooled
+        light += uKnot * uShocks.x * fade * smoothstep(0.0, 0.75, cone);
+        light += uSheath * uShocks.x * fade * 0.7 * exp(-pow((r / min(uGas.x, w) - 1.8 * abs(u)) * 5.0, 2.0)) * step(r, w);
       }
       sum += light * dt;
     }
@@ -130,9 +142,9 @@ export class Plumes {
     u.uShocks.value.set(e.cell > 0 ? e.diamonds * (1 - Math.min(1, Math.max(0, (e.cell - 14) / 60))) * Math.min(1, e.throttle * 1.6) : 0, 1 - 0.75 * thin);
     // blue-white, and a paler, more violet light where it is thin; brighter than white, so that it blooms
     const t = Math.pow(e.throttle, 0.85);
-    u.uCore.value.set(2.6, 3.7, 6.2).multiplyScalar(t * (1 + 0.5 * thin));
-    u.uSheath.value.set(0.34 + 0.25 * thin, 0.72, 2.3).multiplyScalar(t * (1 + 0.9 * thin));
-    u.uKnot.value.set(6.4, 6.0, 7.6).multiplyScalar(t);
+    u.uCore.value.set(1.9, 3.0, 5.9).multiplyScalar(t * (1 + 0.4 * thin));
+    u.uSheath.value.set(0.26 + 0.30 * thin, 0.62, 2.4).multiplyScalar(t * (1 + 0.9 * thin));
+    u.uKnot.value.set(8.6, 7.4, 8.2).multiplyScalar(t);
     const f = floor ? [...floor.up, floor.w] : [0, 1, 0, -1e6];
     u.uFloor.value.set(...f);
     return e;

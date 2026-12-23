@@ -1,7 +1,7 @@
 // What the effects drawn as volumes share. Each is a box or a cylinder round some glowing or misty air, and every pixel
 // of it looks along its own ray through that air, adding up what it passes. Three things make that sit right in the
-// picture: where the craft stands in the way (its depth, drawn on its own at half size just before, a draw call paid
-// only while an effect asks for it), where the floor does (a plane), and whether the eye is inside the volume. The
+// picture: where the craft stands in the way (its depth, drawn on its own just before, a draw call paid only
+// while an effect asks for it), where the floor does (a plane), and whether the eye is inside the volume. The
 // noise in them is a small block of it made once, from a seed, that tiles in all three directions. MIT.
 
 import * as THREE from 'three';
@@ -38,7 +38,8 @@ export function noiseBlock() {
   return block;
 }
 
-// The craft's depth, alone, at half the picture's size, for the volumes to stop at.
+// The craft's depth, alone, at the picture's own size (at half of it the volumes' edges step along the wings), for the
+// volumes to stop at.
 export class CraftDepth {
   constructor() {
     this.uniforms = { uCraftDepth: { value: null }, uCraftRange: { value: new THREE.Vector2(1, 400) }, uCraftOn: { value: 0 }, uPicture: { value: new THREE.Vector2(1, 1) } };
@@ -48,7 +49,7 @@ export class CraftDepth {
   }
 
   draw(renderer, craft, camera, width, height) {
-    const w = Math.max(1, width >> 1), h = Math.max(1, height >> 1), u = this.uniforms;
+    const w = Math.max(1, width), h = Math.max(1, height), u = this.uniforms;
     if (!this.target || this.target.width !== w || this.target.height !== h) {
       this.target?.dispose();
       this.target = new THREE.WebGLRenderTarget(w, h, { depthBuffer: true, stencilBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
@@ -98,7 +99,14 @@ export const RAY = /* glsl */ `
   varying vec3 vHere;           // the volume's surface, its own frame, m
   varying vec3 vView;           // the same in the camera's
   flat varying vec3 vEye;       // the eye in the volume's frame
-  float speck() { return fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453); }
+  // Each pixel starts its steps a different part of one along, in an order that spreads over every 8 by 8 of them (Bayer's),
+  // so that what is left of the banding is a fine even screen and not grain.
+  float speck() {
+    ivec2 p = ivec2(gl_FragCoord.xy);
+    int v = 0;
+    for (int i = 0; i < 3; i++) { int x = (p.x >> i) & 1, y = (p.y >> i) & 1; v = v * 4 + ((x ^ y) * 2 + y); }
+    return (float(v) + 0.5) / 64.0;
+  }
   // How far along the ray the craft is, m; far off where it is not. vView's length is the way to vHere.
   float toCraft() {
     if (uCraftOn < 0.5) return 1e9;

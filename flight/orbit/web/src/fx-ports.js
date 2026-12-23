@@ -40,7 +40,7 @@ export class Ports {
         varying vec3 vFire;
         void main() {
           float r = length(vAt + vec2(0.12, 0.0)), c = (vAt.x + 0.12) / r;
-          float fan = pow(max(0.0, c), 9.0) / (0.10 + 1.7 * r * r);                    // as a free jet thins, off its axis and away
+          float fan = max(0.0, pow(max(0.0, c), 9.0) - 0.24) / (0.10 + 1.7 * r * r);   // as a free jet thins, off its axis and away
           float lit = smoothstep(vFire.y + 0.6, vFire.y - 0.9, r) * smoothstep(vFire.z - 0.4, vFire.z + 0.5, r + 0.4) * smoothstep(${LONG.toFixed(1)}, 4.0, r);
           gl_FragColor = vec4(uTint * vFire.x * fan * lit, 1.0);
           #include <tonemapping_fragment>

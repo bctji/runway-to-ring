@@ -62,8 +62,8 @@ export class Haze {
     this.place.needsUpdate = this.way.needsUpdate = true;
     this.mesh.geometry.instanceCount = 2;
     this.uniforms.uClock.value = clock % 1000;
-    this.uniforms.uBend.value = 0.012 * amount;
-    this.uniforms.uLong.value = 14 + 34 * throttle;
+    this.uniforms.uBend.value = 0.0065 * amount;
+    this.uniforms.uLong.value = 12 + 26 * throttle;
   }
 
   dispose() { this.mesh.parent?.remove(this.mesh); this.mesh.geometry.dispose(); this.mesh.material.dispose(); }

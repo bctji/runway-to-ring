@@ -36,9 +36,9 @@ export class Motion {
   // i: { t, gear, alpha, qbar, onFloor, height, up, speed, throttle, swivel, gimbalPitch, gimbalYaw (rad, or null for the
   // share of the turn), turnX, turnY, turnZ, brake, steer (rad), probe }. Returns the pose's state (craft-shape.js, REST).
   step(i) {
-    const s = this.state, first = this.t === null, dt = first ? 0 : i.t - this.t, set = first || dt < 0 || dt > JUMP;
+    const s = this.state, first = this.t === null, dt = first ? 0 : i.t - this.t, set = first || dt < -1e-6 || dt > JUMP;
     this.t = i.t;
-    const d = set ? 0 : dt;
+    const d = set ? 0 : Math.max(0, dt);
     s.gear = set ? i.gear : toward(s.gear, i.gear, d / TIMES.gear);
     s.probe = set ? i.probe : toward(s.probe, i.probe, d / TIMES.probe);
     const jet = Math.sin(i.swivel) > 0.05 ? 1 : 0;

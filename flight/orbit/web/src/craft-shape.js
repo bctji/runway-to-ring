@@ -20,8 +20,8 @@ export const BELLY = -1.0;                        // m, the flat underside, belo
 // forward and z down; here x forward, y up, z right.
 export const GEAR = [
   { x: 10, z: 0, wheel: 0.45, trunnion: -0.42 },
-  { x: -3, z: -3.5, wheel: 0.55, trunnion: -0.38 },
-  { x: -3, z: 3.5, wheel: 0.55, trunnion: -0.38 },
+  { x: -3, z: -3.5, wheel: 0.55, trunnion: -0.47 },
+  { x: -3, z: 3.5, wheel: 0.55, trunnion: -0.47 },
 ];
 export const GROUND = -3;                         // m: where the wheels touch, below the centre of mass
 
