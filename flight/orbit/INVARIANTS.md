@@ -54,6 +54,13 @@ second figure is given.
 | V5 | **The attack is the pilot's; the wing's load and the turns are kept.** The stick held back never pulls more than 9 g on the wing (0.3 more in passing); no stick turns an axis it was not given by more than 12°/s; let go, the craft stops within 25° in pitch and yaw. | The load limit is on how fast the attack may grow toward the angle that bears it, less how fast the path turns by itself; the moment two turns make about the third is in the torque asked for. | `the_wing_bears_no_more`: 8.5, 8.9 and 9.0 g from 180, 250 and 320 m/s. `each_stick_its_own_axis`: 5.6°/s astray at most over 18 pairs. `any_stick_at_all`: 9.2 g and 179°/s at most in ten minutes of a stick thrown about, and no readout that is not a number. Shown able to fail: a limit of 14 g; the spin's own moment left out; a craft let turn as fast as it can stop in 60°. |
 | V6 | **The mode replays.** Every field of its state is in the hash while it is on; a flight through it, stopped anywhere and flown on, ends where the straight one does. | It keeps nothing outside `s.tv`, and reads no clock and no random number. | `hash_covers_the_mode`: 18 of 18 fields, changed one at a time. `the_same_twice_and_resumed`: a minute of figures, letting go and taking up again, stopped at 7 places. Shown able to fail: a field left out of the hash; a memory kept in a static. |
 | V7 | **The display is flown on a person's stick, and is a person's to take.** Every figure is what its name says, over the field and never near the ground; the crew commands nothing the mode's law would not give a person; whoever takes over in the middle of one has that law at the next step; refused, it changes nothing but why; and it replays. | `showCrew` hands `tv::fly` a stick at its stops or let go, and a lever; between figures, body rates inside the same limits. Its state is in the hash while it is on, and none of it after. | `test_show`, 6 tests: the names held to the readouts alone, from the runway, from nine starts in the air, through three winds; taken over at 30 moments; refused in five; 15 of 15 fields in the hash; stopped at 8 places. |
+| W1 | **Off, the guard changes nothing; and a crew that begins its own flight never meets it.** The core starts with it off, and nothing of it is in the state's hash. On, with a crew flying from the start, the flight is the same to the last bit. | Off, `stepOnce` calls the same laws in the same order. On, it stands only in a person's place, or a crew's a person has called (W6). | `test_guard` `off_changes_nothing`, `the_crew_flies_on` (to orbit; and home to the runway). `orbit_run 10 760` ends with 7b2cae00, and `orbit_fingerprint`'s 3,985 lines are the same to the byte. |
+| W2 | **A safe state is followed by a safe one.** A state is safe if the guard's recovery, flown from it, keeps clear of the ground. While a person flies, a recovery from where the craft is always does, however long ago the guard last looked. | The pilot's step is taken only if it leads to a safe state; else the recovery's is, along a path already found clear. The recovery takes nothing from the hands, so nothing they do can change it once begun. Between looks it waits no longer than hands could take to use up what is left (`usedUp`, measured). | `the_recovery_is_always_there`: 255,633 steps of the pilot's, in both laws; 2.77 m kept at the thinnest. `never_more_height_than_that`: 40,000 states; at most 0.67 of the height above which it does not look. |
+| W3 | **Nobody can fly the craft into the ground while it is on**, begun in time and with thrust to fly on: by any stick, lever, gear lever or switch of the mode, at any warp, in any wind the core has. With the tank empty it is landed as softly as it can be, and the page says that this is not promised. | W2, with the clearance kept over what the model can be wrong by (W4). | `nobody_can_fly_it_into_the_ground` (1,270 flights), `nor_in_thrust_vectoring` (1,000), `in_a_wind` (120), `ten_minutes_of_stick_forward`, `until_the_tank_is_dry` (40 of ten minutes): none crashed, nothing of the craft but its wheels touched the ground. `from_any_upset`: of 2,100, one that another way would have saved was not. |
+| W4 | **What the look says, the craft does.** The recovery flown by the core comes no lower than the guard's fast model of it said, by more than the clearance kept for that. | The model has the force model's own expressions, the bells' travel and rate, the drive's and the swivel's lags; and a recovery is looked at again as it is flown. | `the_model_is_the_core`: 3,600 upsets, fast, slow and tumbling: none; 9.4 m short at the most, where more is kept. |
+| W5 | **A good pilot never meets it, and a landing is not a crash.** Low flying, pull-outs, banked passes, approaches, flares, firm touches and hard take-offs are flown to the bit as without it. A touch the gear would not bear is made one it does; a dive on its wheels is still a dive. | It acts only when the pilot's step would leave no recovery: never on height or speed alone. With the wheels down it asks whether the touch the pilot is flying to is one the gear bears. | `a_good_pilot_never_meets_it` (33), `a_landing_made_softer` (8 that crash without it), `a_dive_on_its_wheels_is_a_dive`, `rolling_out` (80), `what_the_gear_bears`, `back_without_a_jerk`. |
+| W6 | **A crew called in trouble has the craft once it can fly it**, and is watched as the pilot was until the ground is out of its reach. | A crew's laws begin from the attitude they are handed. The guard first flies its recovery, and hands the craft on climbing, upright and on its wing. | `a_crew_called_in_trouble`: 1,294 calls in 300 flights, none crashed, against 69 of 100 without it; from ordinary flight 12 of 12 land at home and are never taken over. |
+| W7 | **The guard replays.** Every field of its state is in the hash while it is on; a flight stopped inside a recovery and flown on ends where the straight one does. | It keeps nothing outside `s.guard`, reads no clock and no random number, and its looks write nothing. | `hash_covers_the_guard`, `the_same_twice_and_resumed`. |
 
 ### The open Ring's picture
 
@@ -223,7 +230,8 @@ From the audit of `c56d77b`, suspected and not yet settled:
   nothing touched. Each sphere's path is now cut into pieces of half its own radius, at most 0.8 m, the
   earliest touch of any taken; the probe strikes the rim wall, its head stopped 13 cm short of the plate,
   and 5 cm short of its reach nothing touches. The other spheres' pieces are as they were.
-- **G9.** A crash on the ground is judged by the centre of mass's height and the sink rate alone. A
+- **G9.** A crash on the ground is judged by the centre of mass's height and the sink rate, and by the tail 3 m under
+  (GV6). The guard, while it is on, lets no wing, nose or fin touch either (W3); the crash itself still knows nothing of them. A
   wingtip reaches the ground at about 25° of bank on the gear, and nothing checks a tail strike, nor the
   side load of a touchdown crabbed into a crosswind (the flight home lands crabbed: it does not de-crab;
   `OC_RET_TD_CRAB_DEG` reports the crab).
@@ -375,6 +383,23 @@ From thrust vectoring (V1 to V6):
 - **GV8.** Nine g is a number for the wing. What the crew bears, or the gear left down, is not reckoned.
 - **GV9.** In the open Ring's air the mode turns the craft and keeps its attitude against the Ring, but neither carries it nor
   stands it on its thrust: which way is up there is the deck hold's to know (6), and the air is fifty metres deep.
+
+From the guard (W1 to W7):
+
+- **GW1.** Open. A gust it cannot know: it takes the wind it feels for the wind it will meet, and keeps 0.15 m more for each
+  metre a second of it. In winds of strength 3 that left 8.7 m at the least; it is measured, not derived.
+- **GW2.** Open. Slow and tumbling, a hair decides which way round a recovery goes. The hands are followed eight steps
+  further there, and the recovery is judged again ten times a second; what is left of it is a matter of how many flights are
+  flown: none of 2,548 in thrust vectoring touched.
+- **GW3.** Open. With no propellant not everything can be saved: a craft with neither height nor speed left to trade comes
+  down as softly as it can. 7 of 24 that ran dry were not standing on their wheels at the end; none had crashed.
+- **GW4.** Open. The ground is asked for at one function, `groundHeight`, which is nought everywhere. The recovery turns away
+  upward only: before a cliff it would have to turn aside, and does not know how.
+- **GW5.** Open. The Ring is not guarded: in its air or near it a pilot can still fly into the floor, a wall or a spoke.
+- **GW6.** Open. The cost near the ground in thrust vectoring: some 56 µs a step where the step alone is 4. It is 3 ms of work
+  in a second of flight, and thirteen times a step's own.
+- **GW7.** Open. Above 45 km it does not watch. Nothing is near there, but a craft falling from orbit by hand meets its first
+  look at that height, at whatever speed it has.
 
 - **G29.** Open. A shock that is heard has gone straight down. Rays that leave upward, turn in the stratosphere or
   the thermosphere and come down hundreds of kilometres on, as a faint second boom, are not traced; nor does sound
