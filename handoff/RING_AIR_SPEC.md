@@ -38,6 +38,10 @@ D1, and §8's A1, A2 and A4, are in the sketch's core; the README's "The open Ri
   pull there, which this text does not mention;
 - the crew takes off from anywhere on the open floor, not from the pads only.
 
+And it has two things this text does not: where the drive's jet strikes the floor and how hard, as readouts
+(`OC_RA_JET_*`), and a wind over the floor, off unless set (`oc_ring_wind`). Whatever else feels the air asks both:
+`oc_ring_air` for what air there is, `oc_ring_wind_at` for how it moves.
+
 ## 2. The air: one function
 
 ### 2.1 Definition

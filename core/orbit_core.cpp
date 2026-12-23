@@ -244,6 +244,7 @@ Local localOf(const State& s) {
     L.inRing = inRingAir(s, timeOf(s), s.r, s.v, &there, &vAir, &turn) ? 1 : 0;   // the open Ring's instead, in it (ring_air.cpp)
     L.airTurn = L.inRing ? irot(s.q, turn) : turn;
     L.pull = G0;
+    L.wheels = L.inRing && s.deck.onDeck ? 1 : 0;
     L.vAirBody = irot(s.q, vAir);
     L.tas = norm(vAir);
     L.air = L.inRing ? there : atmosphere(L.alt);
@@ -468,10 +469,11 @@ V3 airLaw(State& s, const Local& L, double yawRate) {
     aim = {1, 1, s.q, s.thetaT, s.phiT};
     const double thetaDot = 1.5 * (s.thetaT - L.pitch), phiDot = 2.0 * wrap(s.phiT - L.roll);
     const double vh = std::fmax(40.0, L.tas * std::cos(L.pitch));
-    double psiDot = s.onGround ? 0 : clampd(L.pull * std::tan(clampd(L.roll, -1.2, 1.2)) / vh, -0.3, 0.3);
+    const bool wheels = s.onGround || L.wheels;
+    double psiDot = wheels ? 0 : clampd(L.pull * std::tan(clampd(L.roll, -1.2, 1.2)) / vh, -0.3, 0.3);
     psiDot += yawRate;
     const double sp = std::sin(L.roll), cp = std::cos(L.roll), st = std::sin(L.pitch), ct = std::cos(L.pitch);
-    return {phiDot - psiDot * st, thetaDot * cp + psiDot * ct * sp, -thetaDot * sp + psiDot * ct * cp + (s.onGround ? 0 : 1.0 * L.beta)};
+    return {phiDot - psiDot * st, thetaDot * cp + psiDot * ct * sp, -thetaDot * sp + psiDot * ct * cp + (wheels ? 0 : 1.0 * L.beta)};
 }
 
 // ---- the scripted crew --------------------------------------------------------------------------
@@ -685,7 +687,8 @@ void pilot(State& s, const Local& L, double* throttle) {
         return;
     }
     if ((s.tv.on || s.tv.flying) && tvPilot(s, L, throttle)) return;   // thrust vectoring, or the way back from it (tv.cpp)
-    const bool air = s.onGround || L.qbar > (s.atmoLaw ? 200 : 400);
+    const bool wheels = s.onGround || L.wheels;   // on the runway, or on the open Ring's floor
+    const bool air = wheels || L.qbar > (s.atmoLaw ? 200 : 400);
     V3 wc;
     if (air) {
         V3 turn{0, 0, 0};
@@ -694,7 +697,7 @@ void pilot(State& s, const Local& L, double* throttle) {
         s.atmoLaw = 1;
         s.holdValid = 0;
         s.thetaT = clampd(s.thetaT + hands.pitch * 12 * D2R * OC_DT, -80 * D2R, 80 * D2R);
-        s.phiT = s.onGround ? 0 : clampd(s.phiT + hands.roll * 45 * D2R * OC_DT, -75 * D2R, 75 * D2R);
+        s.phiT = wheels ? 0 : clampd(s.phiT + hands.roll * 45 * D2R * OC_DT, -75 * D2R, 75 * D2R);
         wc = airLaw(s, A, hands.yaw * 6 * D2R);
         if (L.inRing) wc = wc + irot(s.q, turn);   // which turns under the craft as it goes round the Ring
     } else {
