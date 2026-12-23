@@ -658,17 +658,22 @@ export class Column {
       return p.crop === 'orchard' ? KIND.orchard : p.crop === 'flowers' ? KIND.garden : KIND.field;
     }
     if (water > -12 && water > -(3 + 9 * N.shore.at(c)) && N.strand.at(c) > 0.56) return KIND.beach;
-    // a wandering field of woods, more of them by the walls' feet; none under the approach nor at the deck's ends, and
-    // the heath open in the forest's middle
-    const bare = Math.max(this.under * smooth(330, 165, a), this.apron, this.clear * 0.8 * smooth(380, 250, a));
-    if (bare < 0.95 && N.wood.at(c) * 0.62 + N.copse.at(c) * 0.38 - 0.56 + this.woody + 0.2 * smooth(300, 400, a) - 0.62 * bare > 0) return KIND.wood;
+    if (this.wooded(c) > 0) return KIND.wood;
     const wild = N.park.at(c);   // where one kind of open ground gives way to another, nowhere in a straight line
     if (this.heath > 0 && this.heath + 0.9 * (wild - 0.5) > 0.5) return KIND.heath;
     if ((this.common > 0 && this.common + 0.9 * (wild - 0.5) > 0.5) || (this.reach === 5 && wild > 0.42)) return KIND.park;
     return KIND.meadow;
   }
 
-  // How high the ground lies: hills by the reach, none in the towns, by the water or by the deck; the water's bed.
+  // How wooded the ground wants to be, over nought for a wood: a wandering field, more of it by the walls' feet; none
+  // under the approach nor at the deck's ends, and the heath open in the forest's middle.
+  wooded(c) {
+    const a = Math.abs(c), N = this.noise, bare = Math.max(this.under * smooth(330, 165, a), this.apron, this.clear * 0.8 * smooth(380, 250, a));
+    return bare > 0.95 ? -1 : N.wood.at(c) * 0.62 + N.copse.at(c) * 0.38 - 0.56 + this.woody + 0.2 * smooth(300, 400, a) - 0.62 * bare;
+  }
+
+  // How high the ground lies. The open land is flat: the core's floor is, and a craft may come down anywhere on it. The
+  // hills are where the woods are, higher toward each wood's middle; and the water has its bed and its banks.
   height(c, water = this.water(c)) {
     if (this.level) return 0;
     if (water > 0) return Math.max(-3.2, WATER_M - 0.25 - water * 0.12);
@@ -676,7 +681,9 @@ export class Column {
     if (water > -6) return -bank;
     const flat = Math.min(smooth(6, 70, -water), smooth(LAND, LAND - 46, Math.abs(c)),
       Math.abs(this.theatre) < 1600 ? smooth(1392, 1560, Math.hypot(this.theatre, c)) : 1, Math.abs(this.round) < 900 ? smooth(712, 860, Math.hypot(this.round, c)) : 1);
-    return this.hilly * smooth(0.25, 0.95, N.hill.at(c) * 0.68 + N.knoll.at(c) * 0.32) * flat - bank;
+    if (flat <= 0) return -bank;
+    const wood = smooth(0, 0.17, this.wooded(c));
+    return wood > 0 ? this.hilly * smooth(0.1, 0.8, N.hill.at(c) * 0.68 + N.knoll.at(c) * 0.32) * flat * wood - bank : -bank;
   }
 
   // How tall a wood stands: 8 to 14 m, so that on the highest ground its crowns are still under TOP_M.
