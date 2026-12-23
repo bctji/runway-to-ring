@@ -238,6 +238,11 @@ export function ladderView(t) {
   return { up: 2.55 * (1 - k) + rung, in: 0.85 * (1 - smooth(0, 0.35, u)), done: u };
 }
 
+// How far into the hangar a place is, 0 out of it to 1 ten metres in: how far the eye settles to its light.
+export function inHall(s, c) {
+  return c > WALK.hangarC0 && c < WALK.hangarC1 && s > WALK.hangarS0 ? smooth(2, 10, WALK.hangarS1 - s) : 0;
+}
+
 // Where the hangar's screen is and how it is read: its face's middle, the way it faces, and the eye of whoever leans in to
 // it, ring frame. It stands on the bench against the back wall and faces spinward, tipped back a little; the eye is a
 // little below the glass's middle, so that what is stuck on under the glass is in the picture with it.
