@@ -262,6 +262,7 @@ export function newInputs() {
     rcsSide: 0,      // -1 left .. 1 right, where that is heard from
     att: 0,          // 0..1, the small thrusters turning
     heat: NaN,       // 0..1 to stand for the entry's heating; NaN: derived from the air and the speed
+    barrier: 1,      // 1 while the mix makes the rumble round Mach 1 itself; 0 when a joined voice does (sound-bus.js)
     outside: 0,      // 1 when the camera is outside the craft
     range: 70,       // m, the camera from the drive
     dirX: 0, dirY: 0, dirZ: -1,   // the drive from the camera, a unit vector in the camera's axes (toCamera)
@@ -333,7 +334,7 @@ export function mix(i, out) {
 
   // the air over the skin
   const qn = Math.min(1.3, q / Q_REF);
-  const transonic = Math.exp(-(((mach - 1) / 0.12) ** 2)) * Math.min(1, q / 15000);
+  const transonic = num(i.barrier) > 0.5 ? Math.exp(-(((mach - 1) / 0.12) ** 2)) * Math.min(1, q / 15000) : 0;
   const gearOut = !grounded && num(i.gear) > 0.5 ? Math.min(1, q / 6000) : 0;   // the legs in the stream
   out.wind = LEVEL.wind * Math.min(1, Math.pow(qn, 0.6) + 0.25 * gearOut);
   out.windHz = 280 + 520 * Math.min(1, mach) + 240 * Math.min(1, mach / 4);
