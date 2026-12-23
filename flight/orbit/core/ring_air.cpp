@@ -124,7 +124,17 @@ bool ringAirAt(const State& s, double t, V3 r, double* air, V3* vAir) {
     const Place p = placeOf(t, r);
     airOf(p.h, p.y, air);
     *vAir = ringVel(t) + cross(ring.axis * RING_SPIN, p.fromCentre);   // the air turns with the Ring
+    if (s.ringAir.wind > 0) *vAir = *vAir + ringWind(s, t, r);         // and blows over its floor (ring_wind.cpp)
     return air[OC_AIR_SIGMA] > 0;
+}
+
+V3 ringWind(const State& s, double t, V3 r) {
+    if (!ringOpen(s) || !ring.valid || !(s.ringAir.wind > 0)) return {0, 0, 0};
+    const Place p = placeOf(t, r);
+    if (!(p.h < OC_AIR_TOP_M)) return {0, 0, 0};
+    const V3 x = ringRef(t), out = (p.fromCentre - ring.axis * p.y) * (1 / (R - p.h));
+    const V3 w = ringWindAt(s.ringAir, std::atan2(dot(out, x), dot(out, cross(x, ring.axis))), p.y, p.h, t);
+    return cross(ring.axis, out) * w.x + ring.axis * w.y - out * w.z;
 }
 
 // (the law's own, which the crew knows; as it is, in the force model and the readout, 1 + suckOff of it)
@@ -141,10 +151,12 @@ V3 ringSuck(const State& s, double t, V3 r, Q q, double thrust) {
     return up * (-down * std::fmin(SUCK_MOST, SUCK_K * a[OC_AIR_SIGMA] * (near * near - first * first)));
 }
 
-V3 ringPush(const State& s, double t, V3 r, V3 v, Q q, double thrust) {
+V3 ringPush(const State& s, double t, V3 r, V3 v, Q q, double thrust, V3 wind) {
     double a[OC_AIR_FIELDS];
     V3 moves, f{0, 0, 0}, m{0, 0, 0};
-    if (ringAirAt(s, t, r, a, &moves)) airPush(irot(q, v - moves), Air{a[OC_AIR_RHO], a[OC_AIR_PRESSURE], a[OC_AIR_TEMP], a[OC_AIR_SOUND]}, V3{0, 0, 0}, 0, &f, &m);
+    const bool in = ringAirAt(s, t, r, a, &moves);
+    if (s.ringAir.wind > 0) moves = moves - ringWind(s, t, r) + wind;   // the wind it is told, not the field's there and then
+    if (in) airPush(irot(q, v - moves), Air{a[OC_AIR_RHO], a[OC_AIR_PRESSURE], a[OC_AIR_TEMP], a[OC_AIR_SOUND]}, V3{0, 0, 0}, 0, &f, &m);
     return (rot(q, f) + ringSuck(s, t, r, q, thrust)) * (1.0 / (M_DRY + s.prop));
 }
 
@@ -164,7 +176,7 @@ Local ringFloor(const State& s, Local L, V3* turn) {
     return L;
 }
 
-void ringAirReset(State& s) { s.ringAir.suckOff = 0; }   // the world is kept (oc_reset)
+void ringAirReset(State& s) { s.ringAir = RingAirState{s.ringAir.open, 0, 0, 0}; }   // the world is kept (oc_reset), and nothing else
 
 void ringAirWriteOut(const State& s) {
     std::memset(out, 0, sizeof out);
@@ -179,6 +191,15 @@ void ringAirWriteOut(const State& s) {
     out[OC_RA_SIGMA] = a[OC_AIR_SIGMA];
     out[OC_RA_PRESSURE] = a[OC_AIR_PRESSURE];
     out[OC_RA_AIRSPEED] = norm(s.v - vAir);
+    out[OC_RA_WIND] = s.ringAir.wind;
+    if (out[OC_RA_INSIDE] > 0 && s.ringAir.wind > 0) {
+        const Place p = placeOf(t, s.r);
+        const V3 x = ringRef(t), lat = p.fromCentre - ring.axis * p.y;
+        const V3 w = ringWindAt(s.ringAir, std::atan2(dot(lat, x), dot(lat, cross(x, ring.axis))), p.y, p.h, t);
+        out[OC_RA_WIND_ALONG] = w.x;
+        out[OC_RA_WIND_ACROSS] = w.y;
+        out[OC_RA_WIND_UP] = w.z;
+    }
     out[OC_RA_QBAR] = 0.5 * a[OC_AIR_RHO] * out[OC_RA_AIRSPEED] * out[OC_RA_AIRSPEED];
     const V3 nozzle = s.r + rot(s.q, nozzleAt(s.nozzle));
     ringAirAt(s, t, nozzle, a, &vAir);
@@ -202,8 +223,8 @@ void ringAirWriteOut(const State& s) {
 
 void ringAirHash(const State& s, unsigned& h) {
     if (!ringOpen(s)) return;
-    const double v[] = {(double)s.ringAir.open, s.ringAir.suckOff};
-    hashDoubles(h, v, 2);
+    const double v[] = {(double)s.ringAir.open, s.ringAir.suckOff, s.ringAir.wind, (double)s.ringAir.windSeed};
+    hashDoubles(h, v, 4);
 }
 
 }   // namespace oc
