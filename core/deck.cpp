@@ -168,10 +168,10 @@ void vectored(State& s, const Local& L, V3 fs, V3 nose, V3 up, V3 spin, double t
 
 // What the open Ring's air gives the craft, or takes, its push and the jets' suck-down, is not the drive's and the small
 // thrusters' to give: taken off the force fs asked of them, by the air's own law, which the crew knows (RING_AIR_SPEC.md,
-// 3.1), where and as fast as the navigation has the craft. The drive answers through a lag of TAU_LEAD, so it is asked for
-// what is wanted now and TAU_LEAD times how fast that is changing, which undoes the lag: the air's push a tenth of a
-// second on, the craft gone on as it is asked to and turned with the level (spin), less its push now. The small thrusters
-// make up what is wanted now. (Taken off as it is now alone, the push fading as the craft slows through the skin left the
+// 3.1), where and as fast as the navigation has the craft, in the wind its air data find there. The drive answers through
+// a lag of TAU_LEAD, so it is asked for what is wanted now and TAU_LEAD times how fast that is changing, which undoes the
+// lag: the air's push a tenth of a second on, the craft gone on as it is asked to and turned with the level (spin), the
+// wind as it is, less its push now. The small thrusters make up what is wanted now. (Taken off as it is now alone, the push fading as the craft slows through the skin left the
 // drive 0.6 m/s2 behind, and the crew touched down at 0.59 m/s.) The force as asked in the roofed world.
 Asked lessAir(const State& s, V3 fs, V3 spin) {
     if (!ringOpen(s)) return {fs, fs};
@@ -180,8 +180,9 @@ Asked lessAir(const State& s, V3 fs, V3 spin) {
     const Frame f = frameAt(t);
     const V3 r = s.r + fromRing(f, V3{k.noise[0], k.noise[1], k.noise[2]}), v = s.v + fromRing(f, V3{k.noise[3], k.noise[4], k.noise[5]});   // as navOf
     const V3 a = fs + pull(s.r), ax = turned > 0 ? spin * (std::sin(turned / 2) / norm(spin)) : V3{0, 0, 0};
-    const V3 air = ringPush(s, t, r, v, s.q, thrust);
-    const V3 next = ringPush(s, t + on, r + v * on + a * (on * on / 2), v + a * on, qunit(qmul(Q{std::cos(turned / 2), ax.x, ax.y, ax.z}, s.q)), thrust);
+    const V3 wind = ringWind(s, t, s.r);
+    const V3 air = ringPush(s, t, r, v, s.q, thrust, wind);
+    const V3 next = ringPush(s, t + on, r + v * on + a * (on * on / 2), v + a * on, qunit(qmul(Q{std::cos(turned / 2), ax.x, ax.y, ax.z}, s.q)), thrust, wind);
     return {fs - air - (next - air) * (TAU_LEAD / on), fs - air};
 }
 
@@ -763,7 +764,7 @@ void learnDrive(State& s, const Frame& f) {
     const Over o = navOf(s, f);
     const V3 drive = driveNominal(s, f), rcs = toRing(f, rot(s.q, s.rcs)), tide = toRing(f, pull(s.r) - pull(f.c));
     V3 model = drive + rcs + tide + V3{W * W * o.p.x - 2 * W * o.u.z, 0, W * W * o.p.z + 2 * W * o.u.x};   // as deck_plan.cpp's motion
-    if (ringOpen(s)) model = model + toRing(f, ringPush(s, timeOf(s), f.c + fromRing(f, o.p), s.v + fromRing(f, V3{k.noise[3], k.noise[4], k.noise[5]}), s.q, s.prop > 0 ? s.thr * T_MAX : 0));   // and the open Ring's air, which is no error of the drive's
+    if (ringOpen(s)) model = model + toRing(f, ringPush(s, timeOf(s), f.c + fromRing(f, o.p), s.v + fromRing(f, V3{k.noise[3], k.noise[4], k.noise[5]}), s.q, s.prop > 0 ? s.thr * T_MAX : 0, ringWind(s, timeOf(s), s.r)));   // and the open Ring's air, which is no error of the drive's
     if (k.estValid) {
         const V3 seen = (o.u - k.uPrev) * (1 / OC_DT), expect = (model + k.aPrev) * 0.5, d = (drive + k.dPrev) * 0.5;
         const double d2 = dot(d, d);
