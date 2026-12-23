@@ -8,8 +8,8 @@ import {
   Shape, add3, ball, box, cut, draw, grid, heightfield, lathe, lerp, look, mul3, panel, plate, rod, skin, smooth, unit3, well,
 } from './craft-mesh.js';
 import {
-  BELL, BONE, DOORS, DUCT, ENGINES, FIN, GEAR, GROUND, HINGE, LAMPS, NOSE, PROBE, SPAN, TAIL, canopyProud, edgeAt, finAt, fuselageWidth, halfSpan,
-  innerSpan, inset, lowY, navLights, thrusters, topY, trailing,
+  BELL, BONE, DOORS, DUCT, ENGINES, FIN, GEAR, GROUND, HINGE, LAMPS, NOSE, PROBE, SPAN, TAIL, canopyProud, edgeAt, finAt, finLeading, finTrailing, fuselageWidth, halfSpan,
+  innerSpan, inset, lowY, navLights, thrusters, topY, trailing, wingOut,
 } from './craft-shape.js';
 
 // The zones the paint knows (craft-skin.js): what pattern, if any, a corner's surface is given.
@@ -19,14 +19,14 @@ export const GLOW = { bell: 1, liftJet: 2, posts: 3, brakes: 4, screens: 5, lamp
 
 const WHITE = [0.80, 0.80, 0.775], BLACK = [0.035, 0.036, 0.04], CARBON = [0.05, 0.05, 0.054], TILE = [0.05, 0.05, 0.052];
 const STEEL = [0.42, 0.43, 0.45], DARK = [0.055, 0.057, 0.062], CHROME = [0.62, 0.63, 0.65], RUBBER = [0.018, 0.018, 0.019], WELL = [0.20, 0.215, 0.20];
-const ORANGE = [0.86, 0.19, 0.025], SUIT = [0.78, 0.2, 0.035];
+const ORANGE = [0.86, 0.17, 0.02], SUIT = [0.62, 0.63, 0.64];
 
 // How finely each tier's craft is made: the stations kept along the body, lines across the body and the wing,
 // segments round a turned part, and whether the small parts and the cockpit's inside are made at all.
 export const DETAIL = [
-  { every: 3, body: 7, wing: 3, round: 12, edge: 4, fine: 0 },
-  { every: 2, body: 11, wing: 5, round: 20, edge: 6, fine: 1 },
-  { every: 1, body: 16, wing: 7, round: 32, edge: 8, fine: 2 },
+  { every: 3, body: 9, wing: 3, round: 12, edge: 4, fine: 0 },
+  { every: 2, body: 16, wing: 5, round: 20, edge: 6, fine: 1 },
+  { every: 1, body: 22, wing: 7, round: 32, edge: 8, fine: 2 },
 ];
 
 // Stations along the skin. Those in KEEP are kept whatever the tier: a seam, a crank or a turn of the outline.
@@ -35,29 +35,14 @@ const MORE = [
   15.93, 15.65, 15.1, 14.9, 14.3, 14, 13.7, 13.2, 12.75, 12.65, 12.35, 12.2, 12.1, 11.85, 11.7, 11.3, 11.15, 10.8, 10.6, 10, 9.75, 9.2, 8.4, 7.6, 7, 6.4, 5.7, 4.2, 3.4, 2.6, 1.8, 0.2,
   -0.5, -1.6, -2, -3, -3.5, -4.7, -5.4, -6.2, -7.8, -8.6, -9.3, -10.6, -11.1, -12, -12.65,
 ];
-const stations = (every) => [...KEEP, ...MORE.filter((_, i) => i % every === 0)].sort((a, b) => b - a);
+// Every one of them ahead of the canopy's tail, where the paint's edges and the glass are, but at low.
+const stations = (every) => [...KEEP, ...MORE.filter((x, i) => i % every === 0 || (every < 3 && x > 9))].sort((a, b) => b - a);
 const AFT = [HINGE, -14, -14.6, -15.1, TAIL];
 const SIDE = 2.72;                                 // m: the body's side aft of the hinge, where the elevons begin
 
-// ---- the paint's marks --------------------------------------------------------------------------------
-
-// The dark areas of the top, m inside (negative out): the nose's carbon cap; the glare panel from the windscreen
-// to it, narrowing forward; the canopy's visor, all of its windscreen and its flanks up to the roof line.
-function darkTop(x, z) {
-  const az = Math.abs(z), y = topY(x, z);
-  const cap = x - 14.75 + 0.35 * az;
-  const glare = Math.min(0.62 * Math.sqrt(Math.max(0, (15.6 - x) / 3.1)) - az, x - 12.3, 14.9 - x + 0.4);
-  const visor = Math.min(canopyProud(x, z) + 0.012, Math.max((x - 11.17) * 0.8, 1.475 - y), (x - 8.95) * 0.8);
-  return Math.max(cap, glare, visor);
-}
-// The accent on the top: a slash across each outer wing, square to nothing but the leading edge.
-function accentTop(x, z) {
-  const az = Math.abs(z), d = (halfSpan(x) - az) * 0.91;
-  const band = (from, wide) => Math.min(d - from, from + wide - d);
-  return Math.min(Math.max(band(0.62, 0.34), band(1.12, 0.1)), -2.9 - x, az - fuselageWidth(x) - 0.55);
-}
-
-const paintTop = (x, z) => look(WHITE, ZONE.skin, 0.36, 0, 0, [darkTop(x, z), accentTop(x, z)]);
+// What the top's paint is told at each corner: how far the canopy stands over the body there, and how far out on
+// the wing it is; the paint's edges are drawn from them (craft-skin.js).
+const paintTop = (x, z) => look(WHITE, ZONE.skin, 0.36, 0, 0, [Math.max(-1, canopyProud(x, z)), wingOut(x, z)]);
 const paintLow = () => look(TILE, ZONE.tiles, 0.75, 0, 0);
 const darkMetal = look(DARK, ZONE.plain, 0.55, 0.4), steel = look(STEEL, ZONE.plain, 0.38, 0.75), chrome = look(CHROME, ZONE.plain, 0.16, 0.95);
 const inside = look(WELL, ZONE.well, 0.7, 0.1), black = look(BLACK, ZONE.plain, 0.7, 0);
@@ -123,7 +108,7 @@ function hull(out, glass, D) {
     draw(out, low, LOW, paintLow, o);
     // the wells, each with its floor, and the doors over them
     well(out, holes.nose, LOW, () => 0.1, inside, o);
-    well(out, holes.inner, LOW, () => 0.12, inside, o);
+    well(out, holes.inner, LOW, (x, z) => Math.min(0.12, topY(x, z) - 0.14), inside, o);
     well(out, holes.leg, LOW, (x, z) => topY(x, z) - 0.14, inside, o);
     well(out, holes.jetLow, LOW, () => -0.2, look(DARK, ZONE.well, 0.5, 0.6), o);
     well(out, holes.post, LOW, () => -0.62, look(DARK, ZONE.well, 0.5, 0.6), o);
@@ -188,7 +173,7 @@ function base(out, D, s) {
 function elevon(out, D, z0, z1, bone, mirror, s) {
   const at = (u, z) => lerp(HINGE - 0.02, trailing(z), u), us = [0, 0.3, 0.65, 1], zs = [z0, lerp(z0, z1, 0.5), z1];
   const face = (y, up, uv) => { const F = heightfield(y, up, uv); return { at: (u, z) => F.at(at(u, z), z), normal: (u, z) => F.normal(at(u, z), z), uv: (u, z) => F.uv(at(u, z), z) }; };
-  draw(out, grid(us, zs), face(topY, 1, (x, z) => [x, 8 + z]), (u, z) => look(WHITE, ZONE.skin, 0.36, 0, 0, [-9, accentTop(at(u, z), z)]), { bone, mirror });
+  draw(out, grid(us, zs), face(topY, 1, (x, z) => [x, 8 + z]), look(WHITE, ZONE.skin, 0.36, 0, 0, [-1, 1]), { bone, mirror });
   draw(out, grid(us, zs), face(lowY, -1, (x, z) => [x, z]), paintLow(), { bone, mirror });
   const nose = { ...skin((a, z) => { const x = HINGE - 0.02, t = topY(x, z), b = lowY(x, z), h = (t - b) / 2; return [x + h * Math.sin(a), (t + b) / 2 + h * Math.cos(a), z]; }, () => [1, 0, 0]) };
   draw(out, grid([0, 0.8, 1.57, 2.34, Math.PI], zs), nose, darkMetal, { bone, mirror });
@@ -207,11 +192,8 @@ function elevon(out, D, z0, z1, bone, mirror, s) {
 // A fin: two faces with the rudder cut out of them, the rudder on its own bone, a sharp dark edge ahead, a flat
 // one aft and a cap; the accent over the tip, raked with the leading edge.
 function fin(out, D, bone, mirror, s) {
-  const cs = [0, 0.03, 0.09, 0.2, 0.38, 0.55, FIN.hinge, 0.85, 1], hs = D.fine ? [0, 0.1, FIN.rudder[0], 0.3, 0.45, 0.6, 0.72, FIN.rudder[1], 0.94, 1] : [0, FIN.rudder[0], 0.45, FIN.rudder[1], 1];
-  const paint = (c, h) => {
-    const x = finAt(c, h)[0], dark = 0.16 - c * (9 - 6 * h) * 0.55, band = (h - 0.80) * FIN.height * 0.8 + (c - 0.5) * 0.9, thin = Math.min(band + 0.42, -band - 0.28);
-    return look(WHITE, ZONE.fin, 0.36, 0, 0, [Math.max(dark, -9), Math.max(band, thin) + 0 * x]);
-  };
+  const cs = [0, 0.03, 0.09, 0.2, 0.38, 0.55, FIN.hinge, 0.85, 1], hs = D.fine ? [0, 0.03, 0.06, 0.1, FIN.rudder[0], 0.2, 0.26, 0.33, 0.45, 0.6, 0.72, FIN.rudder[1], 0.94, 1] : [0, 0.06, FIN.rudder[0], 0.27, 0.45, FIN.rudder[1], 1];
+  const paint = (c, h) => look(WHITE, ZONE.fin, 0.36, 0, 0, [0.15 - c * (finLeading(h) - finTrailing(h)), 0]);   // the dark edge ahead
   const cells = grid(cs, hs), gap = 0.006;
   const rudder = cut(cells, [[FIN.hinge, FIN.rudder[0]], [1.01, FIN.rudder[0]], [1.01, FIN.rudder[1]], [FIN.hinge, FIN.rudder[1]]]);
   for (const f of [1, -1]) {
@@ -252,7 +234,7 @@ function drive(out, D) {
       const at = [DUCT.at - k * DUCT.step, e.y, e.z], r = DUCT.ball - 0.012 * (DUCT.joints - k), prof = [];
       const a0 = k === 0 ? -0.2 : -0.38, a1 = 0.38;
       for (let j = 0; j <= 4; j++) { const a = lerp(a0, a1, j / 4); prof.push([r * Math.sin(a), r * Math.cos(a)]); }
-      lathe(out, at, aftward, prof, look([0.17, 0.165, 0.165], ZONE.nozzle, 0.42, 0.85), { n, bone: BONE[`duct${S}${k}`] });
+      lathe(out, at, aftward, prof, look([0.115, 0.108, 0.105], ZONE.nozzle, 0.48, 0.85), { n, bone: BONE[`duct${S}${k}`] });
     }
     // the nozzle: sixteen petals, waisted and opening again, dark rings where the petals hinge, and the bell within
     const bone = BONE[`duct${S}${DUCT.joints - 1}`], at = [BELL.at, e.y, e.z];
@@ -264,7 +246,7 @@ function drive(out, D) {
     const bell = [];
     for (let j = 0; j <= 8; j++) { const t = j / 8; bell.push([lerp(-0.45, L, t), BELL.throat + (BELL.exit - BELL.throat) * Math.pow(t, 0.6)]); }
     lathe(out, at, aftward, bell, null, { n, bone, inside: true, lookAt: (a) => { const t = (a + 0.45) / (L + 0.45); return look([0.16, 0.15, 0.15], ZONE.nozzle, 0.55, 0.7, GLOW.bell + 0.95 * Math.pow(1 - t, 1.3) + 0.03); } });
-    lathe(out, at, aftward, [[-0.45, 0], [-0.44, BELL.throat]], look([0.2, 0.18, 0.17], ZONE.plain, 0.6, 0.5, GLOW.bell + 0.99), { n, bone, flat: true });
+    lathe(out, at, aftward, [[-0.44, BELL.throat], [-0.45, 0]], look([0.2, 0.18, 0.17], ZONE.plain, 0.6, 0.5, GLOW.bell + 0.99), { n, bone, flat: true });
   }
 }
 
@@ -352,16 +334,33 @@ function cockpit(out, D) {
   }
 }
 
+// A thruster's port on whatever skin is at its place: an oval laid on the skin, longer the more the jet leans.
+function port(out, t, n) {
+  const [x, y, z] = t.p, s = Math.sign(z), az = Math.abs(z), up = Math.abs(topY(x, az) - y) < 0.02 && x > TAIL;
+  const normal = up ? unit3((({ normal: f }) => { const q = f(x, az); return [q[0], q[1], q[2] * s]; })(TOP)) : x <= TAIL ? [-1, 0, 0] : x < -14 ? [0, 0, s] : unit3([0, y + 0.55, s * 0.12]);
+  const lean = Math.min(1, Math.max(0.62, normal[0] * t.d[0] + normal[1] * t.d[1] + normal[2] * t.d[2]));
+  const a = unit3(add3(t.d, mul3(normal, -(normal[0] * t.d[0] + normal[1] * t.d[1] + normal[2] * t.d[2])))), flat = Math.hypot(...a) > 0.5 && lean < 0.985 ? a : [1, 0, 0];
+  const b = unit3([normal[1] * flat[2] - normal[2] * flat[1], normal[2] * flat[0] - normal[0] * flat[2], normal[0] * flat[1] - normal[1] * flat[0]]);
+  const at = (r, th, lift) => {
+    const q = add3(add3(t.p, mul3(flat, (Math.cos(th) * r) / lean)), mul3(b, Math.sin(th) * r));
+    return add3(up ? [q[0], topY(q[0], q[2]), q[2]] : q, mul3(normal, lift));
+  };
+  const rings = [[0, 0.004, [0.006, 0.006, 0.007]], [0.085, 0.004, [0.02, 0.02, 0.022]], [0.105, 0.010, [0.30, 0.29, 0.28]], [0.135, 0.004, [0.20, 0.19, 0.18]]];
+  let was = null;
+  for (const [r, lift, c] of rings) {
+    const l = look(c, ZONE.plain, 0.45, 0.6), k = [];
+    for (let j = 0; j <= n; j++) k.push(out.corner(at(r, (j / n) * Math.PI * 2, lift), normal, [0, 0], l));
+    if (was) for (let j = 0; j < n; j++) { out.tri(was[j], k[j], k[j + 1]); out.tri(was[j], k[j + 1], was[j + 1]); }
+    was = k;
+  }
+}
+
 // ---- the rest: ports, probe, lamps, strips, small things ------------------------------------------------------
 
 function fittings(out, D) {
   const n = D.fine > 1 ? 12 : 8;
-  // the thrusters' ports: a lip and a dark cone sunk in the skin
-  for (const t of thrusters()) {
-    const back = add3(t.p, mul3(t.d, -0.10));
-    lathe(out, back, t.d, [[0, 0.15], [0.125, 0.145], [0.13, 0.105]], look([0.21, 0.21, 0.22], ZONE.plain, 0.45, 0.6), { n, flat: true });
-    lathe(out, back, t.d, [[0.0, 0.02], [0.13, 0.108]], look([0.03, 0.03, 0.032], ZONE.plain, 0.6, 0.4), { n, inside: true, flat: true });
-  }
+  // the thrusters' ports, cut off flush with the skin as a hot craft's are: a worn metal rim round a dark throat
+  for (const t of thrusters()) port(out, t, n);
   // the probe: a boom, a head with three guide petals, and the port it comes out of, with its lid
   const sleeve = look([0.24, 0.245, 0.25], ZONE.plain, 0.4, 0.7), boom = BONE.probe, ahead = [1, 0, 0];
   lathe(out, [14.6, 0, 0], ahead, [[0, 0.24], [0.68, 0.215], [0.72, 0.185], [0.70, 0.17]], sleeve, { n: n + 6, flat: true });
@@ -387,17 +386,17 @@ function fittings(out, D) {
   // the lamps' housings: a red and a green lens in the tips, the strobes' in the fins' caps
   for (const [i, l] of navLights().entries()) {
     const c = i === 0 ? [0.5, 0.02, 0.01] : i === 1 ? [0.01, 0.35, 0.08] : i < 5 ? [0.7, 0.7, 0.7] : [0.5, 0.03, 0.01];
-    ball(out, l.p, i > 4 ? 0.11 : 0.085, look(c, ZONE.plain, 0.12), { n: 10, squash: i < 2 ? [2.4, 0.8, 0.6] : [1.3, 1, 1] });
+    ball(out, i > 4 ? add3(l.p, [0, i === 5 ? -0.12 : 0.1, 0]) : l.p, i > 4 ? 0.1 : 0.075, look(c, ZONE.plain, 0.12), { n: 10, squash: i < 2 ? [2.4, 0.8, 0.6] : [1.5, 0.9, 1] });
   }
   if (!D.fine) return;
   // formation strips, which glow a little when it is dark: along each flank and across each fin
-  const glow = look([0.62, 0.85, 0.55], ZONE.plain, 0.5, 0, GLOW.strips + 0.9);
+  const glow = look([0.50, 0.53, 0.44], ZONE.plain, 0.5, 0, GLOW.strips + 0.9);
   for (const [mirror] of [[false], [true]]) {
-    draw(out, grid([8.7, 8.2, 7.7], [fuselageWidth(8.2) * 0.90, fuselageWidth(8.2) * 0.925]), TOP, glow, { mirror, lift: 0.012 });
-    draw(out, grid([-6.4, -7.2, -8], [1.86, 1.90]), TOP, glow, { mirror, lift: 0.012 });
+    draw(out, grid([8.5, 8.1, 7.7, 7.3], [fuselageWidth(7.9) * 0.900, fuselageWidth(7.9) * 0.914]), TOP, glow, { mirror, lift: 0.008 });
+    draw(out, grid([-5.4, -5.9, -6.4], [1.70, 1.725]), TOP, glow, { mirror, lift: 0.008 });
     for (const f of [1, -1]) {
       const F = skin((c, h) => finAt(c, h, f), () => [0, -Math.sin(FIN.cant) * f, Math.cos(FIN.cant) * f], undefined, 0.004);
-      draw(out, grid([0.24, 0.42, 0.6], [0.655, 0.675]), F, glow, { mirror, lift: 0.012 });
+      draw(out, grid([0.30, 0.45, 0.6], [0.245, 0.256]), F, glow, { mirror, lift: 0.008 });
     }
   }
   // a low ridge along the spine to the beacon and on, blade aerials, the actuators' fairings under the hinge, vents
@@ -420,7 +419,7 @@ function fittings(out, D) {
     plate(out, [-12.9, y + 0.02, s * z], [1, 0, 0], [0, -1, 0], [[1.05, 0], [0.35, 0.17], [-0.5, 0.15], [-1.0, 0]], 0.15, look(TILE, ZONE.plain, 0.8));
   }
   for (const s of [-1, 1]) for (let k = 0; k < 4; k++) {   // vents on the shoulders: dark slots
-    const x = 3.6 - k * 0.22, z = 1.32;
+    const x = -5.2 - k * 0.24, z = 0.86;
     out.quad([[x, topY(x, z) + 0.006, s * z], [x - 0.09, topY(x - 0.09, z) + 0.006, s * z], [x - 0.09, topY(x - 0.09, z + 0.3) + 0.006, s * (z + 0.3)], [x, topY(x, z + 0.3) + 0.006, s * (z + 0.3)]], [0, 1, 0], black);
   }
 }

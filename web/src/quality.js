@@ -44,9 +44,8 @@ export const CHOICES = ['auto', ...TIERS];
 //   ring.lights          lights round each ring of them on the end walls
 //   ring.lightRings      rings of lights on each end wall
 //   ring.city            the town under the roof: 1 painted, 2 with its buildings standing
-//   craft.stations, craft.around   the fuselage's loft
-//   craft.texture        the tiles' and panels' texture side
-//   craft.normalMaps     relief of the tiles and panel lines
+//   craft.detail         how finely the craft is made and painted: 0 plain, 1 its panels, tiles and relief and the
+//                        cockpit's fittings, 2 the smallest things too (craft-parts.js, DETAIL; craft-skin.js)
 //   craft.plumeSteps     samples through each plume
 export const SETTINGS = {
   low: {
@@ -56,7 +55,7 @@ export const SETTINGS = {
     shadowMap: 0, envMap: 0, envEvery: 0, anisotropy: 2, stars: 2500,
     earth: { mask: 2048, cities: 2048, viewSteps: 6, sunSteps: 3, octaves: 3, cloudShadows: 0, relief: false, ozone: false, glitter: false, resolution: 0.5 },
     ring: { around: 192, texture: 512, normalMaps: false, struts: false, bay: 280, rimBay: 240, ribs: 120, lights: 180, lightRings: 2, city: 1 },
-    craft: { stations: 28, around: 20, texture: 256, normalMaps: false, plumeSteps: 6 },
+    craft: { detail: 0, plumeSteps: 6 },
   },
   medium: {
     name: 'medium', label: 'MEDIUM', device: 'a recent laptop, an older card',
@@ -65,7 +64,7 @@ export const SETTINGS = {
     shadowMap: 0, envMap: 64, envEvery: 45, anisotropy: 8, stars: 5000,
     earth: { mask: 4096, cities: 4096, viewSteps: 10, sunSteps: 4, octaves: 5, cloudShadows: 1, relief: true, ozone: true, glitter: true, resolution: 1 },
     ring: { around: 384, texture: 1024, normalMaps: true, struts: true, bay: 140, rimBay: 120, ribs: 240, lights: 360, lightRings: 4, city: 2 },
-    craft: { stations: 44, around: 32, texture: 512, normalMaps: true, plumeSteps: 12 },
+    craft: { detail: 1, plumeSteps: 14 },
   },
   high: {
     name: 'high', label: 'HIGH', device: 'a desktop card',
@@ -74,7 +73,7 @@ export const SETTINGS = {
     shadowMap: 2048, envMap: 128, envEvery: 15, anisotropy: 16, stars: 9000,
     earth: { mask: 8192, cities: 4096, viewSteps: 16, sunSteps: 6, octaves: 6, cloudShadows: 1, relief: true, ozone: true, glitter: true, resolution: 1 },
     ring: { around: 512, texture: 2048, normalMaps: true, struts: true, bay: 70, rimBay: 60, ribs: 240, lights: 720, lightRings: 5, city: 2 },
-    craft: { stations: 64, around: 48, texture: 1024, normalMaps: true, plumeSteps: 24 },
+    craft: { detail: 2, plumeSteps: 26 },
   },
 };
 

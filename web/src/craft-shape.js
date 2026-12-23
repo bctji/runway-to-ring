@@ -99,16 +99,20 @@ function wingTop(x, az) {
   return lerp(edgeY(x) + edgeHalf(x), TE + 0.03, t) + wingDepth(az) * f;
 }
 
-// How far the canopy stands over the body round it at (x, z), m; negative where it is under the skin.
+// The canopy's own top at (x, z): it goes on down outside its half-width, so that where it passes under the body
+// is a clean line.
 function canopyY(x, az) {
-  const top = canopyTop(x), u = az / canopyHalf(x);
-  return x > 12.95 || x < 7.4 || u >= 1 ? -9 : 0.55 + (top - 0.55) * arch(u, 3, 2.2);
+  const w = canopyHalf(x), u = az / w;
+  return u >= 1 ? 0.55 - 4 * (az - w) : 0.55 + (canopyTop(x) - 0.55) * arch(u, 3, 2.2);
 }
 function bodyY(x, az) {
   const low = edgeY(x) + edgeHalf(x), w = fuselageWidth(x), u = w > 0 ? az / w : 1;
   return u >= 1 ? low - 3 * (az - w) : low + (spine(x) - low) * arch(u, lerp(2.5, 2.1, smooth(3, 14, x)), lerp(1.95, 1.75, smooth(3, 14, x)));
 }
+// How far the canopy stands over the body round it at (x, z), m; negative where it is under the skin.
 export function canopyProud(x, z) { return canopyY(x, Math.abs(z)) - bodyY(x, Math.abs(z)); }
+// How far out on the wing (x, z) is from the body's foot, m; negative on the body.
+export function wingOut(x, z) { return Math.abs(z) - fuselageWidth(x) - 0.02 - 0.5 * smooth(-7, -10, x); }
 
 // The top of the craft at (x, z).
 export function topY(x, z) {
@@ -149,7 +153,7 @@ export function edgeAt(x, a) {
 
 const CANT = (24 * Math.PI) / 180;
 export const FIN = { foot: [0.6, 1.95], height: 4.93, cant: CANT, hinge: 0.7, rudder: [0.15, 0.86] };   // foot: y, z of the root's line
-export const finLeading = (h) => lerp(-6.9, -13.5, h) + 2.3 * Math.pow(clamp(1 - h / 0.3, 0, 1), 2);
+export const finLeading = (h) => lerp(-6.9, -13.5, h) + 2.3 * Math.pow(clamp(1 - h / 0.42, 0, 1), 2.6);
 export const finTrailing = (h) => lerp(-15.4, -16.2, h);
 const finHalf = (c, h) => (lerp(0.36, 0.13, h) / 2) * (c < 0.35 ? Math.pow(Math.sin((Math.PI / 2) * (c / 0.35)), 0.8) : 1 - 0.86 * Math.pow((c - 0.35) / 0.65, 1.5));
 
@@ -189,16 +193,15 @@ export function thrusters() {
   const out = [];
   for (const s of [-1, 1]) {
     const at = (x, z, d) => out.push({ p: [x, topY(x, z), s * z], d: unit3([d[0], d[1], s * d[2]]) });
-    const edge = (x, a, d) => { const p = edgeAt(x, a); out.push({ p: [p[0], p[1], s * p[2]], d: unit3([d[0], d[1], s * d[2]]) }); };
     at(13.05, 0.40, [0, 1, 0.12]);                 // up, at the nose
     at(13.75, 0.72, [0, 0.25, 1]);                 // out
     at(13.40, 0.80, [0, 0.25, 1]);
-    edge(12.9, 2.2, [0, -0.85, 0.53]);             // down and out, clear of the belly's tiles
+    at(12.72, 0.93 * innerSpan(12.72), [0, -0.62, 0.78]);   // down and out, clear of the belly's tiles
     at(14.55, 0.34, [0.93, 0.35, 0.1]);            // forward
     at(-14.55, 1.75, [0, 1, 0.12]);                // up, at the tail
     out.push({ p: [-14.25, 0.12, s * 2.60], d: unit3([0, 0.05, s]) });   // out
     out.push({ p: [-14.65, 0.12, s * 2.62], d: unit3([0, 0.05, s]) });
-    out.push({ p: [-15.52, -0.62, s * 2.52], d: unit3([-0.32, -0.94, s * 0.1]) });   // down
+    out.push({ p: [-15.52, -0.62, s * 2.42], d: unit3([-0.32, -0.94, s * 0.1]) });   // down
     out.push({ p: [-15.52, 0.35, s * 2.50], d: [-1, 0, 0] });            // aft
   }
   return out;
