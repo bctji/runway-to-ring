@@ -4,7 +4,7 @@ Not part of the product: a working file of this branch. The integrating session 
 (this lane removes it before its last handover). **On resuming, or after a compaction: read this file first,
 then `git log --oneline -15`, `git status`, `git fetch origin`, and the message box (ReadNotifications).**
 
-Last brought up to date: 2026-12-23 22:05 UTC, at 304922b.
+Last brought up to date: 2026-12-23 22:25 UTC, after 2b8e55c (the wind).
 
 ## The task, in short
 
@@ -38,13 +38,26 @@ file at a time; a README section; INVARIANTS rows with the known gaps; an attack
 
 ## Where it stands
 
-- [x] D1, the open world's shape: pushed at bb412a9, merged into orbit-sketch by the integrating session.
-- [x] A2 and A4, the air's force, the air data, the suck-down, the feed-forward, the hand-flying law: 225f66a.
-- [x] orbit-sketch merged back (304922b): the crews' hands live in `core/deck_internal.h`; the feed-forward is `lessAir`.
-- [ ] The whole gate on the merged tree: native (running 22:03), WebAssembly, the page's tests one file at a time.
-- [ ] README section, INVARIANTS rows (O19 onward; the gaps, G21 onward), UNREAL/spec notes where the core differs.
-- [ ] An attack by a fresh subagent; fix what it finds; report the first handover.
-- [ ] Stretch: the jet's strike on the floor (readouts); a wind and gusts in the Ring's frame; fast flight checked.
+- [x] D1, the open world's shape (bb412a9), and A2/A4, the air's force, air data, suck-down, feed-forward (304922b):
+      both merged into orbit-sketch by the integrating session.
+- [x] README, INVARIANTS (O20 to O23, G24 to G28), provenance, "As built" in the specification.
+- [x] The jet's strike on the floor, `OC_RA_JET_*` (9374fae); the sources read (NASA TM-86825, TM-102261, TN D-5690).
+- [x] A wind over the open floor, `ring_wind.cpp`, off unless set (2b8e55c); 19 of 19 mutations caught.
+- [x] Gate at e63320a: native 239, WebAssembly 239 (at 893e56e), all 39 page test files, one at a time.
+- [ ] A fresh subagent's attack on the work (started 22:03): fix what it finds, then report the first handover.
+- [ ] Told the integrating session (22:20): `boomSee` counts a false boom at the skin's top; the sonic-boom lane's to fix.
+- [ ] Next, the wheels in the open Ring (see below), then the gate again and a second report.
+
+## The wheels in the open Ring (in progress)
+
+Found by trying: a take-off run on the wheels along the open floor, against the spin, already works by the physics alone
+(half throttle, 85 m/s after 9 s and some 400 m, and the wings carry a third of a g). What it wants, open world only, the
+roofed one bit for bit:
+1. `Local::wheels` (localOf: `s.onGround || (L.inRing && s.deck.onDeck)`) in place of `s.onGround` in `airLaw` and `pilot()`,
+   so that on the floor the hand-flying law flies by the floor's level from a standstill and does not weathercock.
+2. The nose wheel steers in `deckGearLoad` and `tyres` (as `gearLoad`'s does), pilot only.
+3. The touchdown judged as a runway's when the wheels roll: the drift across the wheels' way, the tilt the bank's.
+4. Tests: a take-off run, a flight on the wings, a landing on the wheels to a stop, by `oc_controls` alone.
 
 ## Decisions taken
 
@@ -58,6 +71,7 @@ file at a time; a README section; INVARIANTS rows with the known gaps; an attack
 - L.up, pitch, roll and heading stay the Earth's in the readouts; the hand-flying air law alone uses the floor's horizon
   (`ringFloor`), which turns, and the pull there.
 - The deck crew keeps its refusals at the sector's ends in the open world.
+- In a wind the crew reckons with the wind at the craft, now (its air data against its navigation), not the field ahead.
 - Take-off from off a pad: straight up where the craft is; under a yoke, from beside it on the nearer side; with a spoke
   within 1,500 m antispinward the plan keeps out of the spokes' plane from the start.
 - The context setting the integrating session asked for was made by the owner in this session itself; nothing to do.
@@ -74,7 +88,9 @@ file at a time; a README section; INVARIANTS rows with the known gaps; an attack
 | the turning frame's energy over a 12 s glide | falls by the drag's work to 2 parts in 10^7 |
 | the hold at 80 m/s, 3.9 kPa | 20 m kept to 13 mm; braking, off by 2.7 m at most (21 without the feed-forward) |
 | on the wings, 100 m/s against the spin | 0.33 g, rides the skin at 34 to 38 m |
-| mutations | mut_shape.py 17 of 17, mut_air.py 24 of 24 caught |
+| mutations | mut_shape.py 17 of 17, mut_air.py 24 of 24, mut_wind.py 19 of 19 caught |
+| the hover's jet, 200 / 60 / 40 / 20 / 3 m up | 68 / 12 / 4.3 / 1.8 / 1.2 m to half its pressure; 17 Pa to 53 kPa; dust to 0 / 34 / 46 / 51 / 53 m |
+| 24 landings in winds to 16 m/s; the hold in the strongest | all inside every tolerance; within 3 mm for a minute (1.8 m blind to it) |
 
 ## Tools here
 
