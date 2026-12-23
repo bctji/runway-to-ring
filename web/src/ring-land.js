@@ -31,7 +31,9 @@ export const WATER_M = -0.9;                      // m: the water's level (chose
 // from the plane. What is between is the land.
 export const STEPS = 3, STEP_M = 8, STEP_W = 12;
 export const LAND = EDGE - STEPS * STEP_W;        // 434 m
-export const WALL_LANE = 416;                     // m: the lane along each wall's foot
+export const WALL_LANE = 415;                     // m: the lane along each wall's foot
+export const TRAM_C = 421.5;                      // m: and the tramway beside it (ring-life.js)
+export const POOL = { c: 428.4, b: 4.9 };         // m: the pools the walls' falls come down in: their middles, and half their width
 
 const DECK = RING.deck;
 export const DECK_S = ((DECK.angle * Math.PI) / 180) * RF;   // the flight deck's middle
@@ -142,6 +144,24 @@ export const ISLANDS = [
   { s: 17050, c: 0, a: 50, b: 50, p: 2, wob: 0, quay: true }, { s: 28480, c: 26, a: 86, b: 46, p: 2, wob: 10 },
 ];
 
+// Water let down the rim walls: off the second terrace into a pool at the first's foot. More of it at the
+// spokes, where the pumps are. lean: how far antispinward of its lip it lands, in this turning frame (fallLean).
+export const FALL_M = 2 * STEP_M;   // m: from the second terrace to the floor
+export const FALLS = (() => {
+  const out = [];
+  for (let k = 0; k < RING.spokes; k++) for (const side of [-1, 1]) for (const d of [-64, 64]) out.push({ s: wrapS(k * SPOKE_S + d), side, w: 9, h: FALL_M });
+  for (const [s, side] of [[3600, 1], [3600, -1], [4180, 1], [4180, -1], [1180, 1], [1180, -1], [6900, -1], [7500, -1], [9340, 1], [11600, -1], [13300, 1], [18560, 1], [17050, 1], [17050, -1], [20120, -1], [22400, -1], [23700, 1], [24720, 1],
+    [25330, -1], [27000, -1], [28600, 1], [28600, -1], [30300, -1]]) out.push({ s, side, w: 6, h: FALL_M });
+  return out;
+})();
+// A thing let go h over the floor, at rest in the Ring's frame, lands this far antispinward of straight below:
+// outside, it goes straight at the speed of the radius it left, and the floor has turned further meanwhile.
+export function fallLean(h, R = RF) {
+  const r0 = R - h, run = Math.sqrt(R * R - r0 * r0);   // its way to the floor; the angle turned is run / r0
+  return R * (run / r0 - Math.atan2(run, r0));
+}
+for (const f of FALLS) LAKES.push({ name: 'a pool', s: wrapS(f.s - fallLean(f.h - WATER_M)), c: f.side * POOL.c, a: f.w * 0.62 + 2.4, b: POOL.b, p: 2.6, wob: 0, quay: true });
+
 const RIVER_STEP = 4, RIVER_N = Math.round(ROUND / RIVER_STEP), RIVER_DS = ROUND / RIVER_N;
 const river = (() => {   // the curve tabled every 4 m: where it is, how wide, and the cosine of its slant to the band
   const c = new Float64Array(RIVER_N), w = new Float64Array(RIVER_N), k = new Float64Array(RIVER_N);
@@ -177,7 +197,7 @@ function inBlob(b, s, c) {
 }
 const blobAt = (b, s, c, wander) => Math.min(inBlob(b, s, c) + (b.wob ? b.wob * wander : 0), b.cut !== undefined ? along(s, b.cut) : Infinity);
 const NEAR = 40;   // m: how far round a blob its distance is asked for
-const reaches = (b, s, m = NEAR) => Math.abs(along(s, b.s)) < b.a + b.wob + m;
+const reaches = (b, s, m = NEAR) => Math.abs(along(s, b.s)) < b.a + b.wob + (b.a < 20 ? Math.min(m, 12) : m);
 
 // ---- the towns, the farms, the games: shapes laid down in order ---------------------------------
 
@@ -190,14 +210,15 @@ export const THEATRE = {
 // opposite the deck: there the hub would hide it from the pads. Here it stands clear of the hub and its radiators.
 export const ROUND_TOWN = { s: 17050, c: 0, radii: [170, 234, 300, 368, 436, 512, 592, 676], half: 402, streets: 12, parks: [[52, 98], [232, 278]] };
 
+export const CLOCK_M = 21;   // m: how high the turn clock's bar stands over its dial
 export const GAMES = [   // the games grounds: { type, s, c, turn: rad from along the band, and its half sizes }
   { type: 'track', s: 30060, c: 246, turn: 0, a: 88, b: 46 },
-  { type: 'pitch', s: 29800, c: 236, turn: Math.PI / 2, a: 52, b: 34 }, { type: 'pitch', s: 29715, c: 236, turn: Math.PI / 2, a: 52, b: 34 },
+  { type: 'pitch', s: 29806, c: 246, turn: Math.PI / 2, a: 56, b: 37 }, { type: 'pitch', s: 29722, c: 246, turn: Math.PI / 2, a: 56, b: 37 },
   { type: 'courts', s: 30230, c: 262, turn: 0, a: 38, b: 38 },
-  { type: 'pitch', s: 4712, c: 214, turn: 0.1, a: 52, b: 34 }, { type: 'pitch', s: 4726, c: 296, turn: 0.1, a: 52, b: 34 },
-  { type: 'courts', s: 4826, c: 262, turn: 0.1, a: 38, b: 38 },
-  { type: 'pitch', s: 18180, c: -230, turn: 0.2, a: 52, b: 34 }, { type: 'track', s: 18400, c: -290, turn: 0, a: 88, b: 46 },
-  { type: 'dial', s: 1560, c: 246, turn: 0, a: 52, b: 52 },          // the turn clock: a mast whose shadow goes round with the Ring
+  { type: 'pitch', s: 4790, c: 200, turn: 0.1, a: 56, b: 37 }, { type: 'pitch', s: 4806, c: 284, turn: 0.1, a: 56, b: 37 },
+  { type: 'courts', s: 4918, c: 252, turn: 0.1, a: 38, b: 38 },
+  { type: 'pitch', s: 18160, c: -230, turn: 0.2, a: 56, b: 37 }, { type: 'track', s: 18400, c: -290, turn: 0, a: 88, b: 46 },
+  { type: 'dial', s: 1788, c: 272, turn: 0, a: 54, b: 24 },          // the turn clock: a sundial for a day of 142 s (ring-games.js)
   { type: 'maze', s: 27960, c: -262, turn: 0, a: 46, b: 46 },        // a hedge maze
   { type: 'rose', s: 28120, c: 268, turn: 0, a: 64, b: 64 },         // a round garden in beds
   { type: 'bowl', s: 27180, c: 196, turn: -Math.PI / 2, a: 46, b: 40 },   // an open-air theatre
@@ -255,7 +276,7 @@ export function land() {
 }
 
 function make() {
-  const L = { paths: [], bridges: [], houses: [], civic: [], parcels: [], piers: [], falls: falls(), games: GAMES };
+  const L = { paths: [], bridges: [], houses: [], civic: [], parcels: [], piers: [], falls: FALLS, games: GAMES };
 
   // The river walks, one on each bank, 9 m from the water, lakes and all: the furthest shore from the plane, let
   // rise and fall no steeper than a path may turn.
@@ -285,21 +306,12 @@ function make() {
   L.walkAt = (s, side) => { const x = wrapS(s) / ds, i = Math.floor(x) % N, t = x - Math.floor(x); return side * lerp(bank[side][i], bank[side][(i + 1) % N], t); };
 
   const path = (kind, half, pts, more = {}) => { const p = { kind, half, pts, ...more }; L.paths.push(p); return p; };
-  const off = (s, m = 0) => s > DECK_S0 - m && s < DECK_S1 + m;   // over the deck
-  // a run of points along the band, broken at the deck
-  const runs = (from, to, step, at) => {
-    const out = [];
-    let run = [];
-    for (let s = from; s <= to + 1e-6; s += step) {
-      if (off(wrapS(s), 6)) { if (run.length > 1) out.push(run); run = []; continue; }
-      run.push([s, at(s)]);
-    }
-    if (run.length > 1) out.push(run);
-    return out;
-  };
+  // a way the whole length of the band, from the deck's one end round to its other, a point about every `step` metres
+  const round = (step, at) => { const from = DECK_S1 + 3, to = DECK_S0 - 3 + ROUND, n = Math.round((to - from) / step); return Array.from({ length: n + 1 }, (_, i) => { const s = lerp(from, to, i / n); return [s, at(wrapS(s))]; }); };
   for (const side of [-1, 1]) {
-    for (const run of runs(0, ROUND, 16, (s) => L.walkAt(s, side))) path('walk', 2.6, run, { lamps: 42, side });
-    for (const run of runs(0, ROUND, 32, () => side * WALL_LANE)) path('lane', 3, run, { lamps: 64 });
+    path('walk', 2.6, round(16, (s) => L.walkAt(s, side)), { lamps: 42, side });
+    path('lane', 3, round(32, () => side * WALL_LANE), { lamps: 64 });
+    path('tram', 1.4, round(32, () => side * TRAM_C), {});
   }
 
   // The lanes across the band, from wall to wall, each on a bridge where it meets narrow water and stopping at the
@@ -317,6 +329,13 @@ function make() {
     crossing(L, path, pts, x.spoke ? 5 : 2.4, x.spoke ? 'street' : 'lane', x.spoke ? 24 : 56);
   }
 
+  // On the way in, a walk laid out as the involute of a circle: the path that whatever is let go takes over a floor that
+  // turns under it, five times round, with lamps along it.
+  {
+    const a = 2.3, turns = [];
+    for (let t = 1.5; t < 5 * TAU; t += 2.4 / Math.max(3, a * t)) turns.push([4060 + a * (Math.cos(t) + t * Math.sin(t)), 292 + a * (Math.sin(t) - t * Math.cos(t))]);
+    path('walk', 1.2, turns, { lamps: 24, bare: true });
+  }
   town(L, path);
   villages(L, path);
   trails(L, path);
@@ -477,7 +496,8 @@ function trails(L, path) {
       const pts = [];
       for (let s = a; s <= b; s += 14) {
         const lo = Math.abs(L.walkAt(s, side)) + 18, hi = WALL_LANE - 16;
-        if (hi - lo < 60) { if (pts.length > 4) path('trail', 1.3, pts.splice(0), {}); else pts.length = 0; continue; }
+        // no room between the water and the wall, or the involute walk in the way: the trail ends there
+        if (hi - lo < 60 || (side > 0 && Math.abs(s - 4060) < 84)) { if (pts.length > 4) path('trail', 1.3, pts.splice(0), {}); else pts.length = 0; continue; }
         const u = 0.5 + 0.42 * Math.sin((s - a) / 105 + k) * (0.6 + 0.4 * Math.sin((s - a) / 331 + 2 * k));
         pts.push([s, side * lerp(lo, hi, u)]);
       }
@@ -513,29 +533,12 @@ function farms(L) {
 }
 
 function glasshouses(L) {   // the Gardens' and the farms': glass over beds, long and low
-  for (const [s, c, a, l, w, h] of [[28040, 262, 0, 58, 26, 13], [28210, 300, 0, 40, 22, 11], [28120, 362, 0, 96, 24, 14],
+  for (const [s, c, a, l, w, h] of [[28010, 262, 0, 58, 26, 13], [28226, 262, 0, 58, 26, 13], [28120, 362, 0, 96, 24, 14],
     [11330, -330, 0, 90, 18, 7], [11330, -356, 0, 90, 18, 7], [11330, -382, 0, 90, 18, 7], [14980, 300, 0, 80, 18, 7], [14980, 326, 0, 80, 18, 7]]) {
     L.civic.push({ type: 'glasshouse', s, c, a, l, w, h });
   }
   L.civic.push({ type: 'dome', s: 28120, c: 268, a: 0, r: 17 });   // in the round garden's middle
-  L.civic.push({ type: 'mast', s: 1560, c: 246, a: 0, h: 24 });    // the turn clock's
-}
-
-// Water let down the rim walls: off the second terrace into a pool at the first's foot. More of it at the
-// spokes, where the pumps are. lean: how far antispinward of its lip it lands, in this turning frame (fallLean).
-export const FALL_M = 2 * STEP_M;   // m: from the second terrace to the floor
-function falls() {
-  const out = [];
-  for (let k = 0; k < RING.spokes; k++) for (const side of [-1, 1]) for (const d of [-64, 64]) out.push({ s: wrapS(k * SPOKE_S + d), side, w: 9, h: FALL_M });
-  for (const [s, side] of [[3600, 1], [3600, -1], [4180, 1], [4180, -1], [1180, 1], [1180, -1], [6900, -1], [7500, -1], [9340, 1], [11600, -1], [13300, 1], [18560, 1], [17050, 1], [17050, -1], [20120, -1], [22400, -1], [23700, 1], [24720, 1],
-    [25330, -1], [27000, -1], [28600, 1], [28600, -1], [30300, -1]]) out.push({ s, side, w: 6, h: FALL_M });
-  return out;
-}
-// A thing let go h over the floor, at rest in the Ring's frame, lands this far antispinward of straight below:
-// outside, it goes straight at the speed of the radius it left, and the floor has turned further meanwhile.
-export function fallLean(h, R = RF) {
-  const r0 = R - h, run = Math.sqrt(R * R - r0 * r0);   // its way to the floor; the angle turned is run / r0
-  return R * (run / r0 - Math.atan2(run, r0));
+  L.civic.push({ type: 'clock', s: 1788, c: 272, a: 0, l: 1.6, w: 41, h: CLOCK_M + 0.7 });   // the turn clock's style: a level bar along the Ring's axis, on two posts
 }
 
 // Points every `step` metres along a polyline.

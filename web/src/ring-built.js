@@ -3,7 +3,7 @@
 // round garden's dome, the turn clock's mast, the bridges, the jetties), one mesh for all of them. MIT.
 
 import * as THREE from 'three';
-import { RF, ROUND, WATER_M, bridgeRise, civicTall, heightAt, land, wrapS } from './ring-land.js';
+import { LAND, RF, ROUND, STEP_W, WATER_M, bridgeRise, civicTall, heightAt, land, wrapS } from './ring-land.js';
 import { roofOf } from './ring-land-paint.js';
 import { RING_LIGHT, RING_OUT } from './ring-light.js';
 
@@ -202,7 +202,7 @@ const ONE_FRAGMENT = /* glsl */ `
       bar = mix(0.19, bar, fine);
       albedo = mix(vec3(0.07, 0.12, 0.06), vec3(0.55, 0.56, 0.54), bar);
       vec3 r = reflect(-v, n);
-      float fres = 0.05 + 0.6 * pow(1.0 - max(dot(v, n), 0.0), 4.0);
+      float fres = 0.05 + 0.6 * graze(max(dot(v, n), 0.0));
       emit = (1.0 - bar) * (fres * (uEarthLight * smoothstep(0.3, 0.45, dot(r, uEarth)) + uLamp * 2.0) + uSunLight * vis * 9.0 * pow(max(dot(r, uSun), 0.0), 500.0));
       emit += (1.0 - bar) * night * mix(uGlow, vec3(0.85, 0.9, 0.55), 0.55) * 0.75;                 // grown under lamps at night
     } else if (vLook.x < 2.5) albedo = vec3(0.2, 0.145, 0.095) * (0.8 + 0.4 * hash12(floor(vLook.yy / 0.2)));
@@ -255,7 +255,7 @@ export class OneOffs {
     this.material = new THREE.ShaderMaterial({ vertexShader: ONE_VERTEX, fragmentShader: ONE_FRAGMENT, defines: { TIER: tier }, side: THREE.DoubleSide, uniforms: { ...light } });
     const step = ROUND / SECTORS, L = land(), mine = (k, s) => Math.floor(wrapS(s) / step) === k;
     for (let k = 0; k < SECTORS; k++) {
-      const G = shapesOf({ civic: L.civic.filter((h) => mine(k, h.s)), bridges: L.bridges.filter((b) => mine(k, (b.s0 + b.s1) / 2)), piers: L.piers.filter((b) => mine(k, (b.s0 + b.s1) / 2)) }, q.round, tier);
+      const G = shapesOf({ civic: L.civic.filter((h) => mine(k, h.s)), bridges: L.bridges.filter((b) => mine(k, (b.s0 + b.s1) / 2)), piers: L.piers.filter((b) => mine(k, (b.s0 + b.s1) / 2)), falls: L.falls.filter((f) => mine(k, f.s)) }, q.round, tier);
       if (!G.idx.length) continue;
       const m = new THREE.Mesh(G.geometry(), this.material), a = ((k + 0.5) * step) / RF;
       m.frustumCulled = false;
@@ -293,9 +293,10 @@ function shapesOf(L, fine, tier) {
       G.sheet(F, 1, 1, 10, (u, v) => { const e = v * Math.PI, y = -W * Math.cos(e), z = H * Math.pow(Math.sin(e), 0.8); return { p: [(u - 0.5) * h.l, y, z], n: [0, -Math.cos(e) * 1.1, Math.sin(e)], look: [(u - 0.5) * h.l, v * W * 3] }; });
       for (const g of [-1, 1]) G.sheet(F, 1, 10, 1, (u, v) => { const e = u * Math.PI, y = -W * Math.cos(e), z = v * H * Math.pow(Math.sin(e), 0.8); return { p: [g * h.l / 2, y, z], n: [g, 0, 0], look: [y, z] }; });
       G.box(F, 0, -h.l / 2 - 0.3, h.l / 2 + 0.3, -W - 0.3, W + 0.3, -1, 0.7);
-    } else if (h.type === 'mast') {   // the turn clock's: a tapering needle, its shadow the hand
-      G.sheet(F, 3, 8, 1, (u, v) => { const a = u * TAU, r = 1.1 - 0.95 * v; return { p: [r * Math.cos(a), r * Math.sin(a), v * h.h], n: [Math.cos(a), Math.sin(a), 0.04], look: [a, v * h.h] }; });
-      G.box(F, 0, -3, 3, -3, 3, -0.5, 0.9);
+    } else if (h.type === 'clock') {   // the turn clock's bar, level along the Ring's axis, on two raked posts: its shadow is the hand
+      const H = h.h - 0.7, y = h.w / 2;
+      G.box(F, 3, -0.7, 0.7, -y, y, H - 0.7, H + 0.7);
+      for (const g of [-1, 1]) G.sheet(F, 3, 8, 1, (u, v) => { const a = u * TAU, r = 1 - 0.55 * v; return { p: [r * Math.cos(a), g * (y - 1.2 + 1.6 * (1 - v)) + r * Math.sin(a), -0.5 + v * (H - 0.1)], n: [Math.cos(a), Math.sin(a), 0], look: [a, v * H] }; });
     }
   }
   // the bridges: a cambered deck on one low arch, a parapet on each side
@@ -310,6 +311,11 @@ function shapesOf(L, fine, tier) {
       G.sheet(F, look, n, 1, (u, v) => { const x = from + u * len; return { p: [x, g * (w - 0.35), crown(x) + v * 1.05], n: [0, -g, 0], look: [x, v] }; });
       G.sheet(F, look, n, 1, (u, v) => { const x = from + u * len; return { p: [x, g * (w - 0.35 * v), crown(x) + 1.05], n: [0, 0, 1], look: [x, v] }; });
     }
+  }
+  for (const f of L.falls) {   // the stone channel each fall leaves the second terrace by, out past the first
+    const F = G.frame(f.s, 0, 0), y0 = f.side * (LAND + STEP_W + 1), y1 = f.side * (LAND - 1.5), lo = Math.min(y0, y1), hi = Math.max(y0, y1);
+    G.box(F, 0, -f.w / 2 - 0.9, f.w / 2 + 0.9, lo, hi, f.h - 1.1, f.h + 0.25);
+    for (const g of [-1, 1]) G.box(F, 0, g * (f.w / 2 + 0.55) - 0.35, g * (f.w / 2 + 0.55) + 0.35, lo, hi, f.h + 0.2, f.h + 0.95);
   }
   for (const b of L.piers) {   // a jetty: a deck of boards on posts
     const ds = b.s1 - b.s0, dc = b.c1 - b.c0, len = Math.hypot(ds, dc), F = G.frame(wrapS((b.s0 + b.s1) / 2), (b.c0 + b.c1) / 2, Math.atan2(dc, ds));
