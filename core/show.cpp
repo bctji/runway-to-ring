@@ -16,6 +16,7 @@ double out[OC_SHOW_COUNT];
 
 const int SETTLING = -1, BACK_OVER = -2, BACK_UNDER = -3;
 const double OUT_M = 1500;       // m past the middle and still going away: the craft turns back before the next figure
+const double ASIDE_M = 800;      // m off the line: further than this it leans back toward it
 const double LONGEST = 40;       // s: a part that has not come to its end by then is over
 
 // Where each figure starts: from a height, m, and up to so much more; and the speed, m/s. None for those that go on from
@@ -35,8 +36,9 @@ Start startOf(int figure) {
 }
 
 // What the crew sees: how high the nose points, degrees over the horizon; how far it points along the line it is flying,
-// from 1 to -1, and the belly; the attack; and how far past the display's middle it is, m, going the way it goes.
-struct Eye { double up, ahead, belly, attack, past; V3 dir; };
+// from 1 to -1; the attack; and how far past the display's middle it is, going the way it goes, and to the right of the
+// line, m.
+struct Eye { double up, ahead, attack, past, aside; V3 dir; };
 Eye look(const State& s, const Local& L) {
     const ShowState& k = s.show;
     Eye e;
@@ -45,10 +47,10 @@ Eye look(const State& s, const Local& L) {
     const V3 nose = rot(s.q, {1, 0, 0});
     e.up = std::asin(clampd(dot(nose, L.up), -1, 1)) * R2D;
     e.ahead = dot(nose, e.dir);
-    e.belly = dot(rot(s.q, {0, 0, 1}), e.dir);
     e.attack = L.tas > 1 ? std::atan2(std::hypot(L.vAirBody.y, L.vAirBody.z), L.vAirBody.x) * R2D : 0;
     const V3 p = sitePos(s.r, timeOf(s)) - k.centre;
     e.past = (p.x * std::sin(h) + p.y * std::cos(h)) * k.way;
+    e.aside = (p.x * std::cos(h) - p.y * std::sin(h)) * k.way;
     return e;
 }
 
@@ -70,7 +72,11 @@ void figure(State& s, int f) {
 // Brought to where the figure starts, along the line, wings level, on the bells. True once it is there and steady.
 bool bring(State& s, const Local& L, const Eye& e, Start want, double* throttle) {
     const double g0 = MU / dot(s.r, s.r), least = want.height + s.show.floor, most = least + want.more;
-    const double off = wrap(std::atan2(dot(e.dir, L.east), dot(e.dir, L.north)) - L.heading);
+    const V3 ground = s.v - cross(V3{0, 0, WE}, s.r), over = ground - L.up * dot(ground, L.up);   // by its way over the ground, which the wind has a part in, not by its nose
+    const double course = norm(over) > 30 ? std::atan2(dot(over, L.east), dot(over, L.north)) : L.heading;
+    const double along = wrap(std::atan2(dot(e.dir, L.east), dot(e.dir, L.north)) - course);
+    const double lean = std::copysign(clampd((std::fabs(e.aside) - ASIDE_M) / 1500, 0, 0.6), e.aside);   // rad
+    const double off = wrap(along - lean);
     const double climb = clampd(0.25 * (clampd(L.alt, least + 30, most - 60) - L.alt), -40, 25);
     const double path = std::asin(clampd(climb / std::fmax(40.0, L.tas), -0.35, 0.3));
     double lo = 0, hi = 16 * D2R;
@@ -80,7 +86,8 @@ bool bring(State& s, const Local& L, const Eye& e, Start want, double* throttle)
     s.phiT = clampd(1.4 * off, -50 * D2R, 50 * D2R);
     *throttle = clampd(0.22 + 0.03 * (want.speed - L.tas) + (climb > 0 ? climb * 0.02 : 0), 0.05, 1);
     tv::steer(s, L, airLaw(s, L, 0), 5);
-    return std::fabs(off) < 4 * D2R && std::fabs(L.roll) < 5 * D2R && L.alt > least - 30 && L.alt < most + 30 && std::fabs(want.speed - L.tas) < 18 && std::fabs(L.vs) < 25 && secsIn(s) > 1;
+    const double near = (4 + clampd(1.5 * (secsIn(s) - 6), 0, 28)) * D2R;   // along the line to four degrees; or, working back to it against a wind, as near as it has come after a while
+    return std::fabs(along) < near && std::fabs(L.roll) < std::fmin(10 * D2R, near + 1 * D2R) && L.alt > least - 30 && L.alt < most + 30 && std::fabs(want.speed - L.tas) < 18 && std::fabs(L.vs) < 25 && secsIn(s) > 1;
 }
 
 // Turned back the way it came, for want of field: over the top where there is height to gain, and underneath, rolled on
@@ -96,7 +103,7 @@ bool turnBack(State& s, const Local& L, const Eye& e, Controls* h, double* lever
         if (over) { h->roll = 1; if (std::fabs(L.roll) < 34 * D2R) k.mark = 2; }
         else { h->pitch = 1; if (e.ahead < 0 && e.up > -26) k.mark = 2; }
         if (k.mark == 2) k.way = -k.way;
-    } else { *lever = 1; return dot(rot(s.q, L.vAirBody), e.dir) > 60; }   // the way has turned: e.dir is the new one
+    } else { *lever = 1; return dot(rot(s.q, L.vAirBody), e.dir) > 60 || L.tas > 140; }   // the way has turned: e.dir is the new one
     return secsIn(s) > LONGEST;
 }
 
@@ -140,7 +147,7 @@ bool fly(State& s, const Local& L, const Eye& e, Controls* h, double* lever) {
         return done;
     }
     case OC_SHOW_ROUND:
-        if (k.part == 1) { h->yaw = 1; k.turned += s.w.z * OC_DT; if (turned > 345) part(s, 2); }
+        if (k.part == 1) { h->yaw = 1; k.turned += dot(rot(s.q, s.w), L.up) * OC_DT; if (turned > 345) part(s, 2); }
         else return t > 1;
         break;
     case OC_SHOW_ROLLS:
@@ -276,7 +283,7 @@ void showCrew(State& s, const Local& L, double* throttle) {
             return;
         }
         if (want.speed == 0) part(s, 1);   // it goes on from the last
-        else if (e.past > OUT_M && e.ahead > 0.5 && L.tas > 80) part(s, L.alt > want.height + want.more + k.floor && L.alt > 900 + k.floor ? BACK_UNDER : BACK_OVER);
+        else if (e.past > OUT_M && e.ahead > 0.9 && L.tas > 80) part(s, L.alt > want.height + want.more + k.floor && L.alt > 900 + k.floor ? BACK_UNDER : BACK_OVER);
         else if (bring(s, L, e, want, throttle) || secsIn(s) > LONGEST) part(s, 1);
         else return;
     }

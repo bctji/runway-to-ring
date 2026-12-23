@@ -61,13 +61,13 @@ export function tvStatus(t, s, touch = false) {
   if (state === 'stands') {
     return {
       line: s.tas > STILL ? 'TV · COMING TO A STAND ON THE THRUST' : 'TV · STANDING ON THE THRUST',
-      hint: touch ? 'the stick leans the nose · THR up: away · TV: off' : `Q E: turn on the spot · W S: lean the nose · =: climb away · ${off}`,
+      hint: touch ? 'YAW: turn on the spot · stick: lean the nose · THR up: away' : `Q E: turn on the spot · W S: lean the nose · =: climb away · ${off}`,
     };
   }
   const slow = s.tas < 75 && s.alt < 60000 && Math.abs(s.throttle - t.hover) > CATCH;
   return {
     line: 'TV · THE STICK TURNS THE CRAFT',
-    hint: touch ? `the stick: nose and roll · nose high, slow, THR at ${stand}: it stands · ${off}`
+    hint: touch ? `stick: nose, roll · YAW: swing it · nose high, THR ${stand}: it stands`
       : slow ? `nose high and the throttle at ${stand}: it stands on its thrust · ${off}` : `S: pull, past the stall · Q E: swing the nose · A D: roll · ${off}`,
   };
 }
