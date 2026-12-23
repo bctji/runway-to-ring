@@ -9,7 +9,7 @@ import { BREEZE, PLACE, manyGeometry, meshGeometry, putMany, stand } from './gro
 import { MATERIAL } from './ground-paint.js';
 import { EDGE } from './ground-plan.js';
 import { GREENS, LEAVES, WOOD, growClump, growTree, paintLeaves } from './ground-tree-shape.js';
-import { onFloor } from './ground-land.js';
+import { LAMPLIGHT, onFloor } from './ground-land.js';
 import { SPECIES } from './ring-land-paint.js';
 import { KINDS } from './ring-tree-paint.js';
 
@@ -57,6 +57,7 @@ const COVER = /* glsl */ `
 const FRAGMENT = /* glsl */ `
   ${NEAR_LIGHT}
   ${MATERIAL}
+  ${LAMPLIGHT}
   ${COVER}
   uniform mediump sampler2DArray uLeaves;
   flat varying int vKind;
@@ -80,7 +81,7 @@ const FRAGMENT = /* glsl */ `
       vec3 albedo = T.rgb * vWood * 2.6, side = normalize(cross(up, n));
       n = normalize(n + side * R.x + up * R.y * 0.6);
       float sn = max(dot(n, uSun), 0.0), sun = vis > 0.001 && sn > 0.0 ? vis * nearSun(vPos, normalize(vN)) : 0.0;
-      colour = albedo * (uSunLight * sn * sun + nearFill(vPos, n, open_ * R.a) + uGlow * dusk(vis, dot(up, uSun)) * 0.09 * exp(-0.3 * max(RF - length(vPos.xz), 0.0)));
+      colour = albedo * (uSunLight * sn * sun + nearFill(vPos, n, open_ * R.a) + uGlow * dusk(vis, dot(up, uSun)) * 0.9 * (lampAt(vPos, n) + 0.02));
     } else {
       vec4 t = texture(uLeaves, vec3(vUv, SHEET[vKind]));
       cover = coverAt(t.a, vUv);
@@ -91,11 +92,12 @@ const FRAGMENT = /* glsl */ `
       leaf *= vec3(1.0 + 0.55 * warm, 1.0 + 0.08 * warm, 1.0 - 0.4 * warm);
       // light comes through a leaf, yellower than it went in; a leaf's own face shines a little
       float l = dot(n, uSun), ahead = max(dot(-v, uSun), 0.0), sun = vis > 0.001 ? vis * nearSun(vPos + uSun * 0.12, uSun) : 0.0;
-      float face = max(l, 0.0) * 0.8 + 0.2 * smoothstep(-0.5, 0.5, l), back = (0.32 * smoothstep(0.35, -0.8, l) + 0.85 * pow(ahead, 5.0)) * (1.0 - 0.7 * t.b);
+      float face = max(l, 0.0) * 0.8 + 0.2 * smoothstep(-0.5, 0.5, l), back = (0.32 * (1.0 - smoothstep(-0.8, 0.35, l)) + 0.85 * pow(ahead, 5.0)) * (1.0 - 0.7 * t.b);
       vec3 through = leaf * vec3(1.35, 1.25, 0.55);
       colour = uSunLight * sun * (leaf * face * (0.45 + 0.55 * open_) * 1.15 + through * back);
       colour += leaf * nearFill(vPos, n, open_ * open_ * 0.75 + 0.25 * open_) * 1.1;
-      colour += leaf * uGlow * dusk(vis, dot(up, uSun)) * 0.11 * exp(-0.18 * max(RF - length(vPos.xz) - 2.0, 0.0)) * (1.15 - open_);
+      float night = dusk(vis, dot(up, uSun));
+      if (night > 0.02) colour += leaf * uGlow * night * 1.6 * (lampAt(vPos, vec3(0.0)) + 0.02) * (1.15 - 0.6 * open_);   // lamps stand under the crowns, and light them from below
       vec3 flat_ = normalize(cross(dFdx(vPos), dFdy(vPos)));
       if (sun > 0.0) colour += uSunLight * sun * glint(dot(flat_, v) < 0.0 ? -flat_ : flat_, v, 0.45, 0.04) * 0.35 * (1.0 - t.b);
     }

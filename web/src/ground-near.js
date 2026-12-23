@@ -60,7 +60,7 @@ export class NearWorld {
     this.over = new OverMap(q.over, q.wayM);
     this.own = nearLight(this.shades);
     this.uniforms = {
-      ...open.light, ...this.own, ...this.field.uniforms, ...waysUniforms(this.ways, this.waysNear), ...this.over.uniforms,
+      uGridAt: { value: new THREE.Vector2() }, ...open.light, ...this.own, ...this.field.uniforms, ...waysUniforms(this.ways, this.waysNear), ...this.over.uniforms,
       uStuff: { value: this.stuff.colour }, uRelief: { value: this.stuff.relief }, uColour: { value: open.maps.colour }, uDetail: { value: open.maps.detail }, uMirror: { value: 0 },
     };
     this.defines = { TIER: q.level, SHADES: q.shades.length, SOFT: q.soft };
@@ -68,18 +68,19 @@ export class NearWorld {
     this.group.add(this.ground.mesh);
     this.trees = new NearTrees(this.group, this.shades.casters, this.uniforms, q, this.defines);
     this.mats = stuffMaterials(this.uniforms, this.defines);
-    this.water = new NearWater({ ...this.uniforms, uGridAt: this.ground.uniforms.uGridAt, uReach: this.ground.uniforms.uReach }, q, this.defines);
+    this.water = new NearWater({ ...this.uniforms, uReach: this.ground.uniforms.uReach }, q, this.defines);
     this.group.add(this.water.mesh);
     this.town = new NearTown(this.group, this.shades.casters, this.mats, q);
     this.things = new NearThings(this.group, this.shades.casters, this.mats, q);
     this.life = new NearLife(this.group, this.shades.casters, this.uniforms, this.mats, q, this.defines);
-    this.grass = new NearGrass(this.group, { ...this.uniforms, uGridAt: this.ground.uniforms.uGridAt }, q, this.defines);
+    this.grass = new NearGrass(this.group, this.uniforms, q, this.defines);
     this.frame = new THREE.Object3D();       // the floor's frame about the walker, that near things are put down in
     this.at = null;                          // where that is: s, c
     this.mapped = null;                      // and where the maps from above were last drawn about
     this.exposure = null;
     this.inverse = new THREE.Matrix4();
-    this.glow = open.light.uGlow.value.clone();   // the lamps' light as the flight sees it
+    this.glow = open.light.uGlow.value.clone();   // the lamps' light as the flight sees it: those by the ways,
+    this.high = open.light.uLamp.value.clone();   // and those along the walls' tops
   }
 
   // Whoever stands at eye (the Ring's frame), with `at` { s, c } under them: what is near is built again where it is too far
@@ -119,11 +120,12 @@ export class NearWorld {
     this.things.move(sky.t);
     this.life.move(this.place, this.frame.matrix, this.at.s, this.at.c, sky.t, { s: at.s, c: at.c, h: at.h || 0, turn: Math.atan2(a.z, a.x), speed: at.speed || 0, step: at.step || 0 });
     this.trees.sort(e.toArray(), a.toArray(), cos, q.shades[q.shades.length - 1][0]);
-    // the land from the air leaves the walker's surroundings to this, for this frame; and an eye opened to the evening finds
-    // its lamps brighter than one in the sky does
+    // the land from the air leaves the walker's surroundings to this, for this frame; and for someone on
+    // foot the evening is darker than for a craft in the sky, whose picture has the whole lit wheel in it (chosen)
     this.far.light.uNear.value.set(...eye);
     this.far.light.uNearM.value.set(q.reach, q.housesNear, q.treesMid);
-    this.far.light.uGlow.value.copy(this.glow).multiplyScalar(0.5);
+    this.far.light.uGlow.value.copy(this.glow).multiplyScalar(0.7);
+    this.far.light.uLamp.value.copy(this.high).multiplyScalar(0.62);
     this.light(eye, at, sky, dt);
   }
 
@@ -133,7 +135,8 @@ export class NearWorld {
     this.mapped = { s, c };
     this.ways.draw(r, this.place, s, c);
     const trees = this.place.treesNear(s, c, m).map((t) => ({ s: t.s, c: t.c, r: t.h * CROWN[t.kind] }));
-    this.over.draw(r, s, c, this.place.housesNear(s, c, m), trees);
+    const lamps = this.place.lampsNear(s, c, m).map((l) => ({ s: l.s, c: l.c, h: l.kind === 'quay' || l.kind === 'street' ? 5 : 3.4 }));
+    this.over.draw(r, s, c, this.place.housesNear(s, c, m), trees, lamps);
   }
 
   // What the light here is made of, from where the Sun and the Earth stand
@@ -175,6 +178,7 @@ export class NearWorld {
   giveBack() {
     this.far.light.uNearM.value.set(0, 0, 0);
     this.far.light.uGlow.value.copy(this.glow);
+    this.far.light.uLamp.value.copy(this.high);
   }
 
   // Whether something near is still to be built
