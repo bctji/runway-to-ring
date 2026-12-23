@@ -88,21 +88,21 @@ export const ROOMS = {
 // that shape gives, for an ear near the floor in the middle: straight up and back, the sky's, n times; from each wall,
 // and from each wall by way of the sky, n times over. Two of them: `open`, what a walker's own sounds come back as; and
 // `hall`, a landing craft's, over plating, without the first of the sky's, which the instrument gives it by itself as it
-// comes down (mirrors). Each is lifted, 14 dB and 8, as the roofed band's is 20: at their own level neither would be noticed
-// under the place's own sounds. OVER is the air's depth if it were all as thick as at the floor: its column over the floor's
+// comes down (mirrors). Each is lifted, as the roofed band's is by 20 dB: the walker's by 14, the walls' answer to the drive by
+// 11, so that when the drive stops its own sound is heard to come back from half a kilometre off, once and again. OVER is the air's depth if it were all as thick as at the floor: its column over the floor's
 // density.
 const OVER = 47.11 / 1.225, SHEET = 2 * Math.PI * RING.floor * RING.width, WALL_M = 470;
-function images(floor, from) {
+function images(floor, from, walls = 1) {   // walls: how much more of them than there is, as pressure (chosen)
   const keepSky = GIVES_BACK.sky ** 2, keepFloor = 1 - MATERIALS[floor][4], keepWall = 1 - MATERIALS.terrace[4], out = [];
   for (let n = from; n <= 5; n++) out.push({ path: 2 * n * TOP_M - 3, keep: keepSky ** n * keepFloor ** (n - 1), sky: n });
   for (let m = 1; m <= 2; m++) for (let n = 0; n <= 5; n++) for (const side of [-1, 1]) {
-    out.push({ path: Math.hypot(2 * m * WALL_M, 2 * n * TOP_M) * (1 + 0.006 * side), keep: keepWall ** m * keepSky ** n * keepFloor ** Math.max(0, n - 1), sky: n, side });   // the two walls never quite as far
+    out.push({ path: Math.hypot(2 * m * WALL_M, 2 * n * TOP_M) * (1 + 0.006 * side), keep: walls ** 2 * keepWall ** m * keepSky ** n * keepFloor ** Math.max(0, n - 1), sky: n, side });   // the two walls never quite as far
   }
   return out;
 }
 const SHEETS = [['grass', 0.5 * SHEET], ['wood', 0.2 * SHEET], ['town', 0.2 * SHEET], ['water', 0.1 * SHEET], ['sky', SHEET], ['terrace', 2 * TOP_M * 2 * Math.PI * RING.floor]];
 ROOMS.open = { volume: SHEET * OVER, surfaces: SHEETS, lift: 5, seconds: 6.5, predelay: 0.1, onset: 0.6, echoes: images('grass', 1).map((e) => ({ ...e, every: 0, again: 1, n: 1 })) };
-ROOMS.hall = { volume: SHEET * OVER, surfaces: SHEETS, lift: 2.5, seconds: 6.5, predelay: 0.3, onset: 0.8, echoes: images('steel', 2).map((e) => ({ ...e, every: 0, again: 1, n: 1 })) };
+ROOMS.hall = { volume: SHEET * OVER, surfaces: SHEETS, lift: 1.2, seconds: 6.5, predelay: 0.3, onset: 0.8, echoes: images('steel', 2, 3).map((e) => ({ ...e, every: 0, again: 1, n: 1 })) };
 
 // A room's equivalent absorption area in octave k, m2: its surfaces' by Eyring's law, and its air's.
 export function absorptionArea(room, k) {

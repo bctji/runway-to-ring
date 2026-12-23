@@ -51,6 +51,7 @@ export const LEVEL = {
   kick: 0.3,           // the throttle moving: the hull is struck by the change
   wind: 0.5,           // the air over the skin at the highest dynamic pressure of the ascent
   windLow: 0.34,       // the same, through the skin
+  eyeWind: 0.3,        // the air going by the ear itself, where the ear is a camera flying along outside
   buffet: 0.64,        // a wing past its smooth angle
   plasma: 0.66,        // an entry at its hottest
   plasmaCrackle: 0.25,
@@ -67,11 +68,11 @@ export const LEVEL = {
   actuator: 0.09,      // the swivel's actuators at their full rate, or the gimbal's
   room: 0.12,          // the Ring's interior: the band's air, all its far sounds together
   airy: 0.05,          // its air handling
-  leaves: 0.13,        // the open Ring: among trees, in its breeze
+  leaves: 0.1,         // the open Ring: among trees, in its breeze
   water: 0.13,         // at the water's edge
-  falls: 0.32,         // at the foot of a fall
-  town: 0.09,          // in a street
-  wheel: 0.075,        // the wheel's own turning, through whatever stands on it
+  falls: 0.3,          // at the foot of a fall
+  town: 0.12,          // in a street
+  wheel: 0.055,        // the wheel's own turning, through whatever stands on it
   draught: 0.06,       // the wind where a lift's doors stand open
   rush: 0.1,           // a lift's car at its cruise: the air in the tube, the rails
   lift: 0.12,          // a spoke's lift, moving: its motor, aboard the car
@@ -116,9 +117,9 @@ export function heatFlux(rho, tas) {
 // hullQ(throttle), which falls back slowly when the drive stops, so the hull rings down (after ASTRA-7's
 // hull modes, whose damping falls as the drive rises; docs/provenance.md).
 export const HULL = [
-  { hz: 37.0, q: 24, gain: 1.0, pan: -0.25 },
-  { hz: 58.6, q: 30, gain: 0.9, pan: 0.25 },
-  { hz: 92.1, q: 38, gain: 0.75, pan: -0.25 },
+  { hz: 37.0, q: 13, gain: 0.75, pan: -0.25 },
+  { hz: 58.6, q: 18, gain: 0.75, pan: 0.25 },
+  { hz: 92.1, q: 28, gain: 0.7, pan: -0.25 },
   { hz: 149, q: 46, gain: 0.6, pan: 0.25 },
   { hz: 241, q: 52, gain: 0.46, pan: -0.25 },
   { hz: 388, q: 56, gain: 0.34, pan: 0.25 },
@@ -256,6 +257,7 @@ export function newInputs() {
     heat: NaN,       // 0..1 to stand for the entry's heating; NaN: derived from the air and the speed
     barrier: 1,      // 1 while the mix makes the rumble round Mach 1 itself; 0 when a joined voice does (sound-bus.js)
     outside: 0,      // 1 when the camera is outside the craft
+    earSpeed: 0,     // m/s, how fast that camera itself goes through the air
     range: 70,       // m, the camera from the drive
     dirX: 0, dirY: 0, dirZ: -1,   // the drive from the camera, a unit vector in the camera's axes (toCamera)
     plumeDeg: 14,    // degrees between the way the plume goes and the way to the camera
@@ -278,6 +280,7 @@ export function newInputs() {
     open: 0,         // 1 in the open Ring's air, flying or walking: its echo, and its place
     onRing: 0,       // 1 while the craft stands on the Ring: the wheel's own turning is felt through its legs
     leaves: 0, leavesPan: 0, water: 0, waterPan: 0, falls: 0, fallsPan: 0, town: 0, townPan: 0,   // 0..1 each, as near as the ear is (sound-land.js)
+    breeze: 0,       // m/s, the air moving over the floor where the ear is
     lift: 0,         // 0..1, a lift's motor under load, as near it as the ear is
     car: 0,          // 0..1, the speed of the car the ear rides in, of its cruise
     canal: 0,        // 0..1, the roofed band's canal, as heard from here (canalHeard)
@@ -292,7 +295,7 @@ export function newInputs() {
 
 export const MIX_KEYS = [
   'roar', 'roarRate', 'tear', 'tearRate', 'crack', 'crackRate', 'wash', 'vib', 'hum', 'humHz', 'shear', 'shearHz', 'shearDev', 'spool', 'spoolHz', 'hullQ', 'kick',
-  'wind', 'windRate', 'windLow', 'buffet', 'buffetRate', 'plasma', 'plasmaRate', 'plasCrack',
+  'wind', 'windRate', 'windLow', 'eyeWind', 'eyeWindRate', 'buffet', 'buffetRate', 'plasma', 'plasmaRate', 'plasCrack',
   'rcs', 'rcsPan', 'roll', 'rollRate', 'joint', 'brake', 'cabin', 'rattle',
   'hover', 'hoverHz', 'duct', 'whine', 'whineHz', 'posts', 'postsPan', 'actuator', 'actuatorHz',
   'room', 'airy', 'canal', 'canalPan', 'draught', 'rush', 'rushHz', 'lift', 'liftHz', 'verbBand', 'verbHub', 'verbCar', 'verbOpen',
@@ -311,6 +314,7 @@ export function newMix() {
 // What the cabin's wall lets in of what the air brings to it, the high notes gone (sound.js's `wall`): the drive's, and the
 // place's when the craft stands in one.
 export const WALL = { jet: 0.5, place: 0.4 };
+export const FAR = 0.45;
 export const OUTSIDE = 0.75;       // what a camera outside is given of it all: the ground sends the drive's sound to it twice
 
 // The air as a carrier of sound, its density over sea level's: none under NO_AIR, about 120 km up, where a molecule flies
@@ -366,6 +370,14 @@ export function mix(i, out) {
   out.windLow = LEVEL.windLow * Math.min(1, 0.6 * Math.pow(qn, 0.72) + 0.8 * transonic + 0.4 * gearOut);
   out.buffet = LEVEL.buffet * stall * Math.min(1, Math.pow(q / 8000, 0.45));
   out.buffetRate = clamp(tas / 100, 0.35, 2.2);
+
+  // A camera that keeps up with the craft goes through the air as fast, and has a rush of its own: the one thing it still
+  // hears past the speed of sound, when it is out of the drive's cone, and it thins with the air to nothing
+  const own = Math.max(0, num(i.earSpeed)), ownQ = 0.5 * RHO0 * earAir * own * own;
+  // (and in the open Ring, standing still, the breeze on the ear)
+  const breath = open && (outside || !flight) ? 0.05 * rEar * Math.pow(Math.max(0, num(i.breeze)) / 1.1, 1.5) : 0;
+  out.eyeWind = Math.max(flight && outside ? LEVEL.eyeWind * Math.min(1.1, Math.pow(ownQ / Q_REF, 0.6)) : 0, Math.min(0.1, breath));
+  out.eyeWindRate = 0.4 + 0.5 * Math.min(1.3, own / 330);
 
   // an entry: the shock's hot gas over the skin, as loud as the heating
   const heat = Number.isFinite(i.heat) ? sat(i.heat) : Math.min(1.2, heatFlux(rho, tas) / HEAT_REF);
@@ -460,13 +472,14 @@ export function mix(i, out) {
   // hear small things again: the place comes back slowly (sound.js follows it so), which is when it is noticed.
   const drive = Math.max(out.roar, out.wash) * (outside ? out.out : out.jetAboard) + (outside ? 0 : 0.6 * out.vib);
   const hushed = 1 - 0.9 * smooth(0.03, 0.35, drive), there = open && (flight || land) ? 1 : 0;
-  out.leaves = there * LEVEL.leaves * sat(num(i.leaves));
+  // (A loudspeaker has not an ear's range: what is far is given nearer the level of what is near than it is, FAR.)
+  out.leaves = there * LEVEL.leaves * Math.pow(sat(num(i.leaves)), FAR);
   out.leavesPan = clamp(num(i.leavesPan), -1, 1);
-  out.water = there * LEVEL.water * sat(num(i.water));
+  out.water = there * LEVEL.water * Math.pow(sat(num(i.water)), FAR);
   out.waterPan = clamp(num(i.waterPan), -1, 1);
-  out.falls = there * LEVEL.falls * sat(num(i.falls));
+  out.falls = there * LEVEL.falls * Math.pow(sat(num(i.falls)), FAR);
   out.fallsPan = clamp(num(i.fallsPan), -1, 1);
-  out.town = there * LEVEL.town * sat(num(i.town));
+  out.town = there * LEVEL.town * Math.pow(sat(num(i.town)), FAR);
   out.townPan = clamp(num(i.townPan), -1, 1);
   out.wheel = LEVEL.wheel * (inRing || num(i.onRing) > 0.5 ? 1 : 0);
   out.place = there && (outside || land) ? rEar * hushed : 0;

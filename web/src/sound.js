@@ -5,11 +5,14 @@
 // of the page ctx.sound, through which another part plays a moment of its own. The sound only listens: it reads the
 // readouts and writes nothing back. MIT.
 
+import KDFW from '../../../web/data/kdfw.json' with { type: 'json' };
+import { validateAirport } from '../../../web/src/airport-layout.js';
 import { RING } from './core.js';
+import { ilsGeometry } from './fd-hud.js';
 import { heightOf } from './frames.js';
 import { AIR_TOP_M, airAt, airTable, sigmaIn } from './ring-air.js';
-import { PLAIN, landHeard, newPlace } from './sound-land.js';
-import { newWatch, watchFor } from './sound-alerts.js';
+import { LAND_PLAN, landHeard, newPlace } from './sound-land.js';
+import { needleOf, newWatch, watchFor } from './sound-alerts.js';
 import { rng } from './sound-beds.js';
 import { joinSound, joined, onJoin, taken } from './sound-bus.js';
 import { CUES, Engine, FIRST_BEDS, SHARED, fin } from './sound-engine.js';
@@ -17,7 +20,7 @@ import {
   C0, NOZZLE_AFT, RHO0, airOf, bodyRates, boomStrength, carried, conePassed, creakRate, detect, detectDeck, heatOf, jetBorne, jetWork, joints, mix,
   newDeckEvents, newDeckMemory, newEvents, newInputs, newMemory, newMix, thrusting, tickRate, toCamera, turnRate, turning,
 } from './sound-mix.js';
-import { BELLS, BELL_C, GIVES_BACK, arcTo, bellArc, bellsStruck, inRing, mirrors, sunSpoke, throughRing } from './sound-ring.js';
+import { BELLS, BELL_C, GIVES_BACK, arcTo, bellArc, bellsStruck, breezeAt, inRing, mirrors, sunSpoke, throughRing } from './sound-ring.js';
 import { canalHeard, detectWalk, draughtAt, liftHeard, newWalkEvents, newWalkMemory, toListener, underfoot } from './sound-walk.js';
 import { WALK } from './walk-core.js';
 import { viewAxes } from './walk-math.js';
@@ -50,8 +53,9 @@ const st = {
   gimbal: new Float64Array(2), gimbalRate: 0,   // degrees, pitch and yaw, last frame; and how fast it swings, smoothed
   // the open Ring's air: its table (from the core, once), the ear's and the craft's places in the Ring, the ways by the
   // deck and the sky, the velocity through it; what the land about the ear sounds like, and when it was last asked
+  camWas: new Float64Array(3), earWas: { h: 0, y: 0, arc: 0 }, earSpeed: 0,   // where the ear was, and how fast it goes through the air
   table: null, airSound: C0, earAt: { h: 0, y: 0, arc: 0 }, ways: new Float64Array(4), through: new Float64Array(3), mirrorsOf: 0,
-  plan: PLAIN, place: newPlace(), placeAt: -1e9, right: new Float64Array(2),
+  place: newPlace(), placeAt: -1e9, right: new Float64Array(2),
   atOnce: false,       // the beds made when they are wanted, not between frames
   scene: null,         // a scene another part asked for, or null: found from who draws the frame
   set: { heat: NaN, lift: 0, walk: NaN, surface: 'grass', path: NaN },
@@ -61,7 +65,7 @@ const st = {
   buses: new Map(),    // each joined voice's bus, by its name; null for one that failed
   hot: 0, g: 1, dg: 0, passed: 0,        // the drive's bells, 0..1; the load factor and how fast it changes; s lived since the last frame
   struck: NaN, rung: [],                 // the spoke the Sun stood over (bells), and which were struck
-  watch: newWatch(), needle: { deck: null, tv: null, dots: NaN },
+  watch: newWatch(), needle: { deck: null, tv: null, dots: NaN }, field: null,
   random: rng(0x50),   // what varies from one moment to the next, the same in every run
 };
 
@@ -265,6 +269,14 @@ function listen(ctx, owned) {
     carried(dx, dy, dz, vx, vy, vz, i.sound, st.hear);
     i.range = Math.hypot(dx, dy, dz);
     i.delay = st.hear.delay; i.path = st.hear.path; i.heard = st.hear.heard;
+    // how fast the camera itself goes through the air it is in: a jump from one place to another is no speed
+    let went = 0;
+    if (i.open) went = Math.hypot(st.earAt.h - st.earWas.h, st.earAt.y - st.earWas.y, arcTo(st.earWas.arc, st.earAt.arc));
+    else went = Math.hypot(cam[0] - st.camWas[0], cam[1] - st.camWas[1], cam[2] - st.camWas[2]);
+    st.camWas[0] = cam[0]; st.camWas[1] = cam[1]; st.camWas[2] = cam[2];
+    Object.assign(st.earWas, st.earAt);
+    if (lived && ctx.state.view === st.viewBefore && went < 9000 * dt) st.earSpeed += (went / dt - st.earSpeed) * Math.min(1, dt / 0.15);
+    i.earSpeed = i.outside ? st.earSpeed : 0;
     // the ways by the ground or the deck, and by the top of the Ring's air
     if (gives > 0 && Number.isFinite(i.path)) mirrors(i.path, hJet, hEar, top, gives, st.ways); else st.ways.fill(0);
     i.floorM = st.ways[0]; i.floorGives = st.ways[1]; i.skyM = st.ways[2]; i.skyGives = st.ways[3];
@@ -287,7 +299,7 @@ function listen(ctx, owned) {
     if (view) {
       toCamera(-dx, -dy, -dz, view, st.dir);
       i.dirX = st.dir[0]; i.dirY = st.dir[1]; i.dirZ = st.dir[2];
-      if (i.open) landFor(st.earAt.arc, st.earAt.y, st.earAt.h, rightHand(s, view, st.earAt.arc), 1.1, i);
+      if (i.open) landFor(st.earAt.arc, st.earAt.y, st.earAt.h, rightHand(s, view, st.earAt.arc), breezeAt(s.t, st.earAt.arc), i);
     }
   }
   st.machBefore = i.mach;
@@ -333,9 +345,10 @@ function landFor(arc, y, h, right, breeze, i) {
   const now = st.ac.currentTime;
   if (!(now - st.placeAt < 0.25) || now < st.placeAt) {
     st.placeAt = now;
-    landHeard(st.plan, arc, y, Math.max(0, h), right, breeze, st.place);
+    landHeard(LAND_PLAN, arc, y, Math.max(0, h), right, breeze, st.place);
   }
   Object.assign(i, st.place);
+  i.breeze = breeze;
 }
 
 // One frame of sound: the mix onto the instrument, and the moments that happened since the last.
@@ -399,14 +412,12 @@ function bells(s, arc, y, right, t) {
   st.struck = now;
 }
 
-// The glide path's needle a pilot is following, in dots, + above it, or NaN with none: the autoland's by hand, or the field's.
-const DOT_M = 5;   // m a dot, on the way down to the Ring (RING_AIR_SPEC.md, 5.1)
+// What the alerts read beside the core's own readouts: the deck's, thrust vectoring's, and the needle of the path being followed.
 function needles(ctx) {
-  const n = st.needle, al = ctx.core.autoland, s = ctx.s;
+  const n = st.needle;
   n.deck = ctx.core.deck || null;
   n.tv = ctx.core.tv || null;
-  n.dots = al && al.fdValid > 0.5 && al.toGo > 0 && al.height > 25 ? al.gs / DOT_M : Number.isFinite(st.set.path) ? st.set.path : NaN;
-  if (s.onGround > 0.5) n.dots = NaN;
+  n.dots = Number.isFinite(st.set.path) ? st.set.path : needleOf(ctx.s, ctx.P, ctx.core.autoland, st.field);
   return n;
 }
 
@@ -424,7 +435,7 @@ function playWalk(ctx, walk) {
   const ra = ctx.core.ringAir, open = scene === 1 && ra && ra.open > 0.5;
   i.open = open ? 1 : 0;
   i.earAir = open ? airAbove(ctx, o) : 1;
-  if (open) landFor(o.s, o.c, o.h + WALK.eye, walkersRight(v.look.heading), Number.isFinite(o.windS) ? Math.hypot(o.windS, o.windC) : 1.1, i);
+  if (open) landFor(o.s, o.c, o.h + WALK.eye, walkersRight(v.look.heading), Number.isFinite(o.windS) ? Math.hypot(o.windS, o.windC) : breezeAt(ctx.s.t, o.s), i);
   canalHeard(o.s, o.c, v.look.heading, st.canal);
   i.canal = where === 2 ? st.canal[0] : 0;
   i.canalPan = st.canal[1];
@@ -554,8 +565,6 @@ const api = {
     return true;
   },
   join: joinSound,   // a voice of the caller's own, on a bus of its own (sound-bus.js)
-  // The land's plan, for what is heard about a listener in the open Ring (sound-land.js, landHeard, says what it is asked).
-  land(plan) { st.plan = plan && plan.kindAt && plan.waterAt && plan.falls ? plan : PLAIN; return st.plan === plan; },
   // For the sound's laboratory: every bed made when it is wanted, whatever the frame waits.
   atOnce() { st.atOnce = true; },
   volume(v) { return v === undefined ? st.volume : setVolume(v); },
@@ -563,6 +572,7 @@ const api = {
   get on() { return audible(); },
   get state() { return st.failed ? `failed: ${st.failed}` : !st.ac ? (st.wanted ? 'waiting for a key or a tap' : 'off') : st.wanted ? st.ac.state : 'muted'; },
   get context() { return st.ac; },
+  get making() { return { left: SHARED.queue.length, longest: SHARED.longest }; },   // the beds still to be made, and the longest a frame waited for one, ms
   get engine() { return st.engine; },   // the instrument, for the page's tests to watch
   get targets() { return st.mix; },
   // The level leaving the instrument, root mean square over the last few milliseconds: for a test to see that it sounds.
@@ -617,6 +627,7 @@ export const sound = {
       (help ? help.parentNode : grid).insertBefore(b, help);
       st.button = b;
     }
+    st.field = ilsGeometry(validateAirport(KDFW), '17C', ctx.START);   // the runway home, for its glide path's needle
     SHARED.want(FIRST_BEDS);
     if (!st.atOnce) setTimeout(bake, 200);
     for (const type of GESTURES) window.addEventListener(type, gesture, { capture: true, passive: true });

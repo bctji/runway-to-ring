@@ -47,6 +47,8 @@ test('a bus reaches the ear by every way the craft\'s own sounds have, and in va
   for (const way of ['hull', 'body', 'cabin', 'skin', 'ear']) assert.equal(reach(bus[way], ac.destination), 0, `${way} after a crash`);
   bus.level(0.5, 0.01);
   for (const way of ['hull', 'body', 'cabin', 'skin', 'ear']) assert.equal(bus[way].gain.value, 0.5, 'the whole bus has one level');
+  bus.level(NaN);
+  for (const way of ['hull', 'body', 'cabin', 'skin', 'ear']) assert.equal(bus[way].gain.value, 1, 'what is not a level is as it was made');
 });
 
 test('while a voice has the rest step back, everything the mix keeps sounding does, and the moments and the voice do not', () => {

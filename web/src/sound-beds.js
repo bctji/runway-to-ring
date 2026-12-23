@@ -215,7 +215,7 @@ function* buffet(n, fs, seed) {
   const [l, rr] = yield* noiseOf(n, fs, seed, (f) => hump(f, 36, 1.6, 2.2) + 0.05 * hump(f, 150, 2, 2.4), together(180));
   const r = rng(seed + 1), env = new Float32Array(n), mean = fs / BUFFET_HZ, count = Math.round(n / mean);
   for (let k = 0; k < count; k++) {
-    const at = Math.floor((((k + 0.5 * (r() - 0.5)) * n) / count + n) % n), strong = Math.exp(0.45 * gauss(r)), rise = 0.09 * mean, fall = 0.3 * mean, len = Math.min(n, Math.ceil(3 * mean));
+    const at = Math.floor((((k + 0.34 * (r() - 0.5)) * n) / count + n) % n), strong = Math.exp(0.3 * gauss(r)), rise = 0.09 * mean, fall = 0.3 * mean, len = Math.min(n, Math.ceil(3 * mean));
     for (let i = 0; i < len; i++) { const j = (at + i) % n; env[j] += strong * (1 - Math.exp(-i / rise)) * Math.exp(-i / fall); }
   }
   yield;
@@ -316,7 +316,7 @@ export function makeBed(name) {
 // The beds as a page wants them: ask for one and be told when it is there; each is made once, a few milliseconds of
 // its work at a time (work), or at once if nothing is to wait (now).
 export class Bakery {
-  constructor() { this.done = new Map(); this.queue = []; this.waiting = new Map(); this.at = null; }
+  constructor() { this.done = new Map(); this.queue = []; this.waiting = new Map(); this.at = null; this.longest = 0; }   // longest: ms the longest spell of work took
 
   // Put these on the list, in this order, behind what is there.
   want(names) { for (const n of names) if (!this.done.has(n) && !this.queue.includes(n)) this.queue.push(n); }
@@ -330,7 +330,8 @@ export class Bakery {
 
   // Work for about `ms` milliseconds; false when there is nothing left to do. clock: what tells the time.
   work(ms, clock) {
-    const until = clock() + ms;
+    if (!this.queue.length) return false;
+    const from = clock(), until = from + ms;
     while (this.queue.length) {
       const name = this.queue[0], b = BEDS[name] || PLACE_BEDS[name];
       if (!this.at) this.at = b.make();
@@ -340,6 +341,7 @@ export class Bakery {
       } while (clock() < until);
       if (clock() >= until) break;
     }
+    this.longest = Math.max(this.longest, clock() - from);
     return this.queue.length > 0;
   }
 
