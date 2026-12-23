@@ -92,6 +92,7 @@ test('the title first, then the controls and what to do with them; the help hold
     await p.waitForFunction((was) => window.orbitSketch.core.s.t > was && window.orbitSketch.state.warp === 1, t, WAIT);
 
     // the view alone, and back by the same key, by Esc, and by a click on it; a drag looks about and leaves it alone
+    const gates = () => p.evaluate(() => { const { camera, near, autoland } = window.orbitSketch.ctx; return [near.getObjectByName('glide path'), autoland.path.lines].map((g) => camera.layers.test(g.layers)); });
     const panels = () => p.$$eval('#readouts, #buttons .group, #top', (all) => all.filter((e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden').length);
     assert.ok(await panels() > 5);
     for (const back of [() => p.keyboard.press(']'), () => p.keyboard.press('Escape'), () => p.mouse.click(500, 330)]) {
@@ -103,9 +104,11 @@ test('the title first, then the controls and what to do with them; the help hold
       await p.mouse.move(460, 300);
       await p.mouse.up();
       assert.equal(await panels(), 0, 'a drag looks about');
+      assert.deepEqual(await gates(), [false, false], 'nor the gates in the air');
       await back();
       await p.waitForFunction(() => !document.body.classList.contains('clear'), null, WAIT);
       assert.ok(await panels() > 5);
+      assert.deepEqual(await gates(), [true, true]);
     }
 
     // the crew again, and a hand on the stick's keys: nothing comes of it, and the page says why
@@ -126,10 +129,12 @@ test('a way chosen while the page loads is taken once it has; left alone, the ti
   try {
     const small = { viewport: { width: 640, height: 400 } };
     const early = () => document.addEventListener('DOMContentLoaded', () => document.querySelector('[data-first="tour"]').click());
-    const [one, two, three] = await Promise.all([open(browser, '?q=low', small, early), open(browser, '?q=low', small), open(browser, '?q=low&at=60', small)]);
+    const titled = () => document.addEventListener('DOMContentLoaded', () => { window.titled = !!document.querySelector('#first'); });   // before the flight has loaded
+    const [one, two, three] = await Promise.all([open(browser, '?q=low', small, early), open(browser, '?q=low', small, titled), open(browser, '?q=low&at=60', small, titled)]);
     await one.p.waitForFunction(() => /^KDFW, runway 17C/.test(document.querySelector('#tour-caption').textContent) && !document.querySelector('#first'), null, WAIT);
 
     assert.ok(await two.p.isVisible('#first'));
+    assert.equal(await two.p.evaluate(() => window.titled), true, 'there from the first moment');
     // whoever moves the eye has it: a drag, and the title's own way round is over
     await two.p.evaluate(() => { window.orbitSketch.ctx.input.look.az = 0.7; });
     await frames(two.p, 5);
@@ -139,8 +144,9 @@ test('a way chosen while the page loads is taken once it has; left alone, the ti
     assert.ok(await two.p.isVisible('#readouts'));
     assert.equal(await two.p.evaluate(() => Math.round(window.orbitSketch.core.s.auto)), 1, 'the crew flies on');
 
-    // an address that says where to begin has no title
+    // an address that says where to begin has no title, nor while it loads
     assert.equal(await three.p.$('#first'), null);
+    assert.equal(await three.p.evaluate(() => window.titled), false);
     assert.ok(await three.p.isVisible('#buttons'));
     for (const x of [one, two, three]) assert.deepEqual(x.errors, []);
   } finally {

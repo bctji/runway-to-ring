@@ -103,7 +103,7 @@ export const challenges = {
     this.panel.classList.add('shown');
     document.body.classList.add('tasked');
     const best = this.bests[id];
-    if (id !== 'path') ctx.say(best === undefined ? `${task.name}: by hand, and the clock is running` : `${task.name}: ${best} to beat`);
+    if (id !== 'path') ctx.say(best === undefined ? `${task.name}: by hand${task.par ? ', and the clock is running' : ''}` : `${task.name}: ${best} to beat`);   // the handing over says its own
   },
 
   end() {
@@ -157,7 +157,8 @@ export const challenges = {
     if (run.said) { ctx.say(run.said); run.said = ''; this.cue(ctx); }
     // the panel
     const from = this.task.id === 'slalom' ? run.from : run.t0;
-    const clock = over ? '' : from === null ? '0:00.0' : fmtTime(s.t - from), how = this.judge.line(now);
+    // the clock where it counts; where it does not, the best so far
+    const best = this.bests[this.task.id], clock = over ? '' : !this.task.par ? (best === undefined ? '' : `best ${best}`) : from === null ? '0:00.0' : fmtTime(s.t - from), how = this.judge.line(now);
     if (this.clock.textContent !== clock) this.clock.textContent = clock;
     if (this.how.textContent !== how) this.how.textContent = how;
     if (ctx.now > (this.laidAt || 0) + 250) {   // under the status line, however many lines it takes
