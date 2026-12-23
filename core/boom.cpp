@@ -28,7 +28,7 @@ static_assert(sizeof(BoomState::ear) / sizeof(BoomEar) == OC_BOOM_EARS, "boom_st
 const double MACH_ONSET = 0.85, MACH_FULL = 0.94, MACH_ONE = 1.0, MACH_SMOOTH = 1.10;   // the buffet's rise, its worst, and its end
 const double BUFFET_CN = 0.012;          // its force, rms, over the dynamic pressure and the wing: 0.2 g low down, heavy buffet; 0.06 g at 10 km
 const double Q_ONE = 0.5 * 1.4 * 101325; // Pa: the dynamic pressure of Mach 1 at sea level, where the buffet reads 1
-const double CLEAR = 0.01;               // of Mach: past this from Mach 1, the next passing of it counts at once; short of it, a gust's flutter
+const double CLEAR = 0.02;               // of Mach: past this from Mach 1, the next passing of it counts at once; short of it, a gust's flutter
 const int LOOK = 5;                      // steps between an ear's looks, 0.1 s; every step with the craft within NEAR_M
 const double NEAR_M = 3000;
 const double NOSE_M = 16;                // m from the centre of mass: the shocks' sound is counted from the nose (craft-shape.js)

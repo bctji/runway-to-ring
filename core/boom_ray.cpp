@@ -82,7 +82,7 @@ void add(Carried& c, const PathPoint& k, const Local2& o, double dz) {
     const double a2 = k.a * k.a, m2 = k.m * k.m / o.q * dz;
     c.x += k.m * o.px * dz;
     c.y += k.m * o.py * dz;
-    c.t += o.u / (a2 * o.q) * dz;
+    c.fall += o.q * dz;
     c.dxx += m2 * (1 - k.we * k.we / a2 + o.px * o.px);
     c.dxy += m2 * (-k.we * k.wn / a2 + o.px * o.py);
     c.dyy += m2 * (1 - k.wn * k.wn / a2 + o.py * o.py);
@@ -135,13 +135,17 @@ bool pathDown(const Column& c, double zTop, double zLow, Path* out) {
 }
 
 Carried carry(const Path& p, double sx, double sy) {
-    Carried c{0, 0, 0, 0, 0, 0, false};
+    Carried c{0, 0, 0, 0, 0, 0, 0, false};
     Local2 o;
     if (!inAir(p.top, sx, sy, &o) || !inAir(p.low, sx, sy, &o)) return c;
     for (int i = 0; i < p.n; ++i) {
         if (!inAir(p.k[i], sx, sy, &o)) return c;
         add(c, p.k[i], o, p.k[i].dz);
     }
+    // the time is the slowness times the way, along and down: s x + the integral of q. Counted so, and not by the sum of
+    // u / (a^2 q), a ray's time to a given place is right to the square of what the slowness is off by (Fermat), and has
+    // no 1 / q in it to go wrong where the ray grazes
+    c.t = sx * c.x + sy * c.y + c.fall;
     c.through = true;
     return c;
 }
@@ -174,7 +178,7 @@ bool aimAt(const Path& p, double x, double y, double* sx, double* sy, Carried* o
             continue;
         }
         const double ex = x - c.x, ey = y - c.y;
-        if (std::hypot(ex, ey) < tol) { *sx = s0; *sy = s1; *out = c; return true; }
+        if (std::hypot(ex, ey) < tol) { *sx = s0; *sy = s1; *out = c; out->t += s0 * ex + s1 * ey; return true; }
         const double det = c.dxx * c.dyy - c.dxy * c.dxy;
         double n0 = s0 + (c.dyy * ex - c.dxy * ey) / det, n1 = s1 + (c.dxx * ey - c.dxy * ex) / det;
         const double n = std::hypot(n0, n1);
@@ -360,7 +364,7 @@ Heard hear(const Column& c, const Path& p, const Source& s, double sx, double sy
     // the age: from the craft down, the tube's width grown a slice at a time
     const double P1 = p1 * GAMMA * h.mach * h.mach * std::sqrt(h.mach * k1.a / 2);
     double lambda = 0, hi = p.zTop;
-    Carried d{0, 0, 0, 0, 0, 0, true};
+    Carried d{0, 0, 0, 0, 0, 0, 0, true};
     const int SLICES = 24;
     for (int i = c.nKinks; i >= 0 && hi > p.zLow; --i) {
         const double lo = i > 0 && c.kinks[i - 1] > p.zLow ? c.kinks[i - 1] : p.zLow;
