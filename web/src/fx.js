@@ -160,7 +160,8 @@ export const fx = {
     g[7] = 0.9 * night; tint[7].set(0.62, 1.0, 0.55);
     craft.uniforms.uNight.value = night;
     const lampsUp = onDeck && floor.height < 120 ? 1 - floor.height / 120 : 0;
-    craft.uniforms.uFill.value.set(0.34, 0.37, 0.42).multiplyScalar(lampsUp * (inRing || !lit ? 1 : 0.8));
+    if (ctx.deckBounce) craft.uniforms.uFill.value.set(...ctx.deckBounce);                     // what the Ring's lit plating gives back (ring-deck-view.js)
+    else craft.uniforms.uFill.value.set(0.34, 0.37, 0.42).multiplyScalar(lampsUp * (inRing || !lit ? 1 : 0.8));
     craft.uniforms.uScreen.value.set(s.pitch * D2R, s.roll * D2R, s.throttle, t % 1000);
     p.haze.update(inside ? [] : jets, s.throttle, dense, t, craft.group);
     ctx.pipeline.eye = ctx.camera;

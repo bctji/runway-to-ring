@@ -38,8 +38,9 @@ const FRAG_HEAD = /* glsl */ `
   uniform float uGlow[8];
   uniform vec3 uGlowTint[8];
   uniform vec3 uHot;                 // K: the nose's carbon, the leading edges', the belly's tiles
-  uniform vec4 uLamp[4];             // light thrown on the craft: view space place, and the size of its source, m
-  uniform vec3 uLampColour[4];
+  uniform vec4 uLamp[6];             // light thrown on the craft: view space place, and the size of its source, m (two the plumes', four a deck's floods)
+  uniform vec3 uLampColour[6];
+  uniform float uSunIn;              // how much of the Sun gets in to where it stands: over the Ring's walls, on its deck
   uniform vec3 uFlow;                // the entry's glowing air: which way it comes from, view space
   uniform vec3 uFlowColour;
   uniform vec3 uFill;                // light from below and about where the sky's is none (a deck's lamps)
@@ -273,12 +274,18 @@ const RELIEF = /* glsl */ `
 
 const LIGHT = /* glsl */ `
   {
-    vec3 at = -vViewPosition, own = diffuseColor.rgb * RECIPROCAL_PI;
-    for (int i = 0; i < 4; i++) {
+    vec3 at = -vViewPosition, own = diffuseColor.rgb * RECIPROCAL_PI, eyeWay = normalize(vViewPosition), mirror = mix(vec3(0.04), diffuseColor.rgb, metalnessFactor);
+    reflectedLight.directDiffuse *= uSunIn;
+    reflectedLight.directSpecular *= uSunIn;
+    for (int i = 0; i < 6; i++) {
+      if (uLampColour[i].r + uLampColour[i].b <= 0.0) continue;
       vec3 to = uLamp[i].xyz - at;
-      float d2 = dot(to, to), w = uLamp[i].w;
-      float facing = max(0.0, dot(normal, to) / sqrt(d2 + 1e-4) * 0.75 + 0.25);   // a broad source lights a little round the corner
-      reflectedLight.directDiffuse += own * uLampColour[i] * facing / (d2 + w * w);
+      float d2 = dot(to, to), w = uLamp[i].w, away = sqrt(d2 + 1e-4);
+      float facing = i < 2 ? max(0.0, dot(normal, to) / away * 0.75 + 0.25) : max(0.0, dot(normal, to) / away);   // a broad source lights a little round the corner
+      vec3 light = uLampColour[i] / (d2 + w * w), halfway = normalize(to / away + eyeWay);
+      reflectedLight.directDiffuse += own * light * facing;
+      float nl = max(dot(normal, to) / away, 0.0), nh = max(dot(normal, halfway), 0.0), a = min(1.0, roughnessFactor * roughnessFactor + 0.02 + 0.5 * w / away), dip = nh * nh * (a * a - 1.0) + 1.0;
+      reflectedLight.directSpecular += light * mirror * (nl * min(a * a / (3.1416 * dip * dip), 60.0) * 0.25 / (0.5 * max(nl, 0.05) + 0.2));
     }
     float windward = dot(normal, uFlow) * 0.62 + 0.38;
     reflectedLight.directDiffuse += own * uFlowColour * max(windward, 0.0) * max(windward, 0.0);
@@ -301,8 +308,8 @@ export function craftMaterial(detail) {
   marks.needsUpdate = true;
   const uniforms = {
     uMarks: { value: marks }, uGlow: { value: new Float32Array(8) }, uGlowTint: { value: Array.from({ length: 8 }, () => new THREE.Vector3(1, 1, 1)) },
-    uHot: { value: new THREE.Vector3(0, 0, 0) }, uLamp: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, -1e4, 1)) },
-    uLampColour: { value: Array.from({ length: 4 }, () => new THREE.Vector3()) }, uFlow: { value: new THREE.Vector3(0, -1, 0) }, uFlowColour: { value: new THREE.Vector3() },
+    uHot: { value: new THREE.Vector3(0, 0, 0) }, uLamp: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, -1e4, 1)) },
+    uLampColour: { value: Array.from({ length: 6 }, () => new THREE.Vector3()) }, uSunIn: { value: 1 }, uFlow: { value: new THREE.Vector3(0, -1, 0) }, uFlowColour: { value: new THREE.Vector3() },
     uFill: { value: new THREE.Vector3() }, uNight: { value: 0 }, uScreen: { value: new THREE.Vector4() },
   };
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 1 });

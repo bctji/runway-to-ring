@@ -13,8 +13,8 @@ const TAU = 2 * Math.PI;
 class Own extends Shapes {
   constructor() { super(); this.limb = []; this.part = 0; }
   vertex(p, n, u, v) {
-    this.pos.push(...p);
-    this.nor.push(...n);
+    this.pos.push(p[0], p[1], p[2]);   // a tube's points carry a radius too
+    this.nor.push(n[0], n[1], n[2]);
     this.kind.push(this.stuff, u, v, 0);
     this.tint.push(this.colour[0], this.colour[1], this.colour[2], this.own);
     this.limb.push(this.part);

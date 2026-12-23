@@ -49,8 +49,8 @@ export function shafts(uniforms, tier) {
         float night = dusk(wallReach(vPos, HALF), dot(up, uSun));
         float strong = pow(face, 1.6) * airAt(h) * (0.16 / (0.1 + vAt.x) + 0.12) * smoothstep(1.0, 0.72, vAt.x) * smoothstep(0.0, 0.03, vAt.x);
         strong *= 0.75 + 0.5 * vnoise(vPos.xy * 0.045 + uTime * 0.05) ;
-        strong *= smoothstep(2.0, 16.0, l);
-        gl_FragColor = vec4(vec3(1.0, 0.86, 0.66) * strong * level * night * 0.11, 1.0);
+        strong *= smoothstep(6.0, 60.0, l);                                                       // not a veil before one's own eyes
+        gl_FragColor = vec4(vec3(1.0, 0.86, 0.66) * strong * level * night * 0.075, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }

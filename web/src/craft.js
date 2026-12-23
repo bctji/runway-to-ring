@@ -105,7 +105,7 @@ export class Craft {
     this.swivels = true;   // it has its own swivelling ducts, jets and probe: deck-view.js and dock-view.js need add none
     // light thrown on the craft from its own frame: place, size of the source, colour times power (W/sr-like, chosen
     // against the scene's Sun of 3.2); fx.js sets them each frame
-    this.lamps = Array.from({ length: 4 }, () => ({ p: new THREE.Vector3(), size: 1, colour: new THREE.Vector3() }));
+    this.lamps = Array.from({ length: 6 }, () => ({ p: new THREE.Vector3(), size: 1, colour: new THREE.Vector3() }));
     this.flow = new THREE.Vector3(0, -1, 0);   // the way the entry's air comes from, the craft's frame
     this.setQuality(quality || { craft: { detail: 1 }, anisotropy: 8 });
   }

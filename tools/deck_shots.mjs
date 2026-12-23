@@ -148,7 +148,7 @@ async function session(browser, { page, world, tier, hour, names, shots, out, w,
         const o = window.orbitSketch, m = window.shots;
         if (x.when === 'pad') m.until('k.phase === 7 && s.auto === 0', 10); else if (x.when) m.until(x.when, 2);
         m.shot = x;
-        o.state.view = x.view ? o.ctx.VIEWS.indexOf(x.view) : 3;
+        o.state.view = x.view ? o.ctx.VIEWS.indexOf(x.view) : 99;   // no view of the page's own: its chase eye, which the hook then moves
         Object.assign(o.ctx.input.look, { az: x.view ? 0 : 0.5, el: 0.2, dist: 70 });
         if (x.view) { o.ctx.camera.fov = 60; o.ctx.camera.updateProjectionMatrix(); }
         const e = document.getElementById('say'); if (e) e.textContent = '';
