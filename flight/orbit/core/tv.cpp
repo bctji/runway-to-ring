@@ -70,7 +70,7 @@ V3 fastest(const Reach& r) {
 // so that nothing is spent before the rest; they move at their own rate, and the others make up what they have not reached.
 void vectorLoop(State& s, const Local& L, const Reach& r, V3 wc) {
     TvState& k = s.tv;
-    const V3 air = L.tas > 0.5 && L.qbar > 1e-6 ? airMoment(L.qbar, L.tas, L.alpha, L.beta, L.mach, s.w) : V3{0, 0, 0};
+    const V3 air = L.tas > 0.5 && L.qbar > 1e-6 ? airMoment(L.qbar, L.tas, L.alpha, L.beta, L.mach, s.w - L.airTurn) : V3{0, 0, 0};
     const V3 gyro = cross(s.w, V3{IXX * s.w.x, IYY * s.w.y, IZZ * s.w.z});
     const V3 need = V3{IXX * GAIN * (wc.x - s.w.x), IYY * GAIN * (wc.y - s.w.y), IZZ * GAIN * (wc.z - s.w.z)} + gyro - air;
     const V3 m{clampd(need.x, -r.all.x, r.all.x), clampd(need.y, -r.all.y, r.all.y), clampd(need.z, -r.all.z, r.all.z)};
@@ -103,7 +103,8 @@ Pulls pullsOn(const State& s, const Local& L) {
     p.air = L.tas > 1 ? airForce(L.alpha, L.beta, L.mach, L.vAirBody * (1 / L.tas)) * (L.qbar * S_REF / mass) : V3{0, 0, 0};
     V3 push, turn;
     tvDrive(s, thrustNow(s), &push, &turn);
-    p.all = p.air + push * (1 / mass) - irot(s.q, L.up) * gravity(s);
+    p.all = p.air + push * (1 / mass);
+    if (!L.inRing) p.all = p.all - irot(s.q, L.up) * gravity(s);   // the Ring's air falls round the Earth as the craft does
     return p;
 }
 
@@ -308,6 +309,11 @@ void fly(State& s, const Local& L, const Controls& h, double* throttle) {
     }
     wc = bounded(s, L, r, pulls, wc, LOAD_MAX);
     if (k.held == 2) k.hold = qunit(qmul(k.hold, Q{1, wc.x * OC_DT / 2, wc.y * OC_DT / 2, wc.z * OC_DT / 2}));
+    if (L.inRing) {   // in the open Ring's air everything turns with the Ring: so does the attitude to keep, and the craft with it
+        const V3 turn = rot(s.q, L.airTurn) * (OC_DT / 2);
+        k.hold = qunit(qmul(Q{1, turn.x, turn.y, turn.z}, k.hold));
+        wc = wc + L.airTurn;
+    }
     vectorLoop(s, L, r, wc);
 }
 
