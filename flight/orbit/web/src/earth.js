@@ -19,6 +19,7 @@
 
 import * as THREE from 'three';
 import { AIR_GLSL, airTables, exposure } from './earth-air.js';
+import { below, insideCloud } from './earth-below.js';
 import { CLOUD_GLSL } from './earth-cloud.js';
 import { COUNTRY_GLSL, Country, REACH } from './earth-country.js';
 import { CUMULUS_GLSL, CUMULUS_MAIN, CumulusPass, VOLUME } from './earth-cumulus.js';
@@ -199,7 +200,8 @@ const SHARED = /* glsl */ `
         albedo = mix(G.albedo, home.rgb, ours);
         // the ground's own slope takes the Sun; where the level ground is past sunset the high slopes still catch it
         float ndl = max(dot(normalize(mix(G.normal, e, ours)), sunE), 0.0) * smoothstep(-0.06, 0.02, mus);
-        back = land * albedo * (sun * ndl + sky) / PI;
+        // by dusk the ground is lifted a little against the sky, as a landscape photographer's graduated glass does it
+        back = land * albedo * (sun * ndl + sky) / PI * (1.0 + 1.6 * smoothstep(0.12, -0.03, mus) * smoothstep(30000.0, 3000.0, uAlt));
         lamps += land * albedo * nightLight(dot(n, uDay)) * 2.2;
       }
       WHEN(land < 1.0 && hidden < 0.985) {
@@ -721,6 +723,27 @@ export class Earth {
     if (day === this.day) return;
     this.day = day;
     this.paint(this.quality);
+  }
+
+  // What lies under a place, and how thick the cloud is at a point (earth-below.js), in the day's own weather.
+  world() { return { weather: this.weather, blocks: this.blocks, start: this.uniforms.uSiteUp.value.toArray() }; }
+  below(lat, lon) { return below(this.world(), lat, lon); }
+  insideCloud(lat, lon, height) { return insideCloud(this.world(), lat, lon, height); }
+
+  // The colour of the far air the way the eye looks, as the picture has it, for whatever is drawn before the globe and must
+  // fade into it; cloud: how much of it is cloud's own white-grey instead (0 to 1).
+  farAir(fwd, cloud = 0) {
+    const A = airTables(), u = this.uniforms, alt = u.uAlt.value, up = this.up.toArray(), sun = u.uSun.value.toArray(), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const mus = Math.max(-1, Math.min(1, dot(up, sun))), f = fwd.map((x, i) => x - up[i] * dot(fwd, up)), n = Math.hypot(...f) || 1, h = Math.max(1, alt);
+    const mh = -Math.sqrt(h * (2 * RE + h)) / (RE + h) + 0.012, level = f.map((x, i) => (x / n) * Math.sqrt(1 - mh * mh) + up[i] * mh);
+    const far = A.ray(h, mh, mus, Math.min(0.97, dot(level, sun)), 10), S = A.sun(Math.min(h, 90000), mus, [0, 0, 0]), E = A.skyLight(mus);
+    const c = far.map((x, i) => x * (1 - cloud) + cloud * (0.16 * S[i] * Math.max(0, mus) + 0.2 * E[i])), k = u.uLook.value;
+    // print(), as earth-sky.js has it
+    let v = c.map((x) => x * u.uSunE.value * u.uGain.value);
+    const l = 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+    v = v.map((x) => Math.max(0, l + k.x * (x - l)));
+    const t = Math.max(l, 1e-6) / k.y, by = t < 1 ? t ** k.z : Math.min(t ** k.w, 2.2);
+    return v.map((x) => x * by);
   }
 
   // The tables drawn afresh with the next picture (for measuring).
