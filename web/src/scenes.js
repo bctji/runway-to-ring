@@ -4,7 +4,7 @@
 // starting again (Backspace, RESTART) goes back to the start point last chosen. The flight waits while the menu is open.
 // MIT.
 
-import { CARDS, SCENE, cardOf, handsFor, sceneAsked, sceneNames } from './scenes-cards.js';
+import { CARDS, SCENE, cardOf, handsFor, reachesOrbit, sceneAsked, sceneNames } from './scenes-cards.js';
 import { drawArt } from './scenes-art.js';
 import { ret } from './return-view.js';
 import { tour } from './tour.js';
@@ -110,6 +110,11 @@ export const scenes = {
       this.show(ctx, false);
       if (scene === undefined) ctx.say(`No start point called ${c.slice(6)}`);
       else this.go(ctx, scene);
+      return true;
+    }
+    // TO ORBIT with too little in the tank to get there: said, rather than flown until it is dry and falls
+    if (c === 'orbit' && ctx.core.s.peri < 150000 && ctx.core.s.crashed === 0 && !(ctx.core.deck && ctx.core.deck.onDeck > 0.5) && !reachesOrbit(ctx.core.s)) {
+      ctx.say(`${(ctx.core.s.prop / 1000).toFixed(1)} t of propellant will not reach orbit from here: ${this.touch ? 'RETURN' : 'R'} flies home`);
       return true;
     }
     // start again: at the start point the flight began from; the tour's own restart is the runway's
