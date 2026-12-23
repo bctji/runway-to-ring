@@ -12,7 +12,8 @@ import {
 import { EVERY_M, Flown, LENS, PARTS, lensFor, offCentre, placePanel, readings, through } from '../src/autoland-score.js';
 import { AUTO, PH, RING, SAS } from '../src/core.js';
 import { DECK, DECK_NO, DECK_OUT, DECK_V } from '../src/deck-hud.js';
-import { add, cross, dot, length, sub, unit } from '../src/frames.js';
+import { between } from '../src/eye.js';
+import { add, cross, dot, length, scale, sub, unit } from '../src/frames.js';
 import { HELP } from '../src/input.js';
 import { AIR_TOP_M, WORLD_CLEAR_M, worldText } from '../src/ring-air.js';
 import { LAND, rehearse } from './rehearsal.mjs';
@@ -133,6 +134,30 @@ test('the eye never jumps: from out by the hub to the pad it moves with the craf
     last = seen;
   }
   assert.ok(most < 1, `over the pad and on, it turns ${most.toFixed(2)} degrees a metre`);
+});
+
+test('the eye goes over from the page\'s own view to the approach\'s without a jump, a somersault or a tilt, even where the one\'s up is the other\'s down', () => {
+  const page = { eye: [0, 0, 0], target: [0, 50, -5], up: [0, 0, 1] }, square = ([f, u]) => near(dot(f, u), 0, 1e-9, 'its up is square to its way');
+  const ways = (p) => [unit(sub(p.target, p.eye)), unit(p.up)];
+  assert.equal(between(page, page, 0), page);
+  // over the deck, the wheel's up at every angle to the Earth's
+  for (let deg = 0; deg <= 180; deg += 15) {
+    const a = deg / R2D, deck = { eye: [40, 10, 30], target: [40 - 100 * Math.cos(a), 10, 30 + 100 * Math.sin(a)], up: [Math.sin(a), 0, Math.cos(a)] };
+    const from = ways(page), to = ways(between(page, deck, 1));
+    near(length(sub(to[0], ways(deck)[0])), 0, 1e-12, 'there at the end');
+    // one turn, evenly: each hundredth of the way turns the view as far as any other, and all of them as far as the one from end to end
+    let was = null, most = 0, least = 9;
+    for (let i = 1; i <= 100; i++) {
+      const p = between(page, deck, i / 100), now = ways(p);
+      square(now);
+      near(length(sub(p.eye, scale(deck.eye, i / 100))), 0, 1e-9, 'the eye on the line');
+      if (was) { const turn = Math.acos(Math.min(1, (dot(now[0], was[0]) + dot(now[1], was[1]) + dot(cross(...now), cross(...was)) - 1) / 2)) * R2D; most = Math.max(most, turn); least = Math.min(least, turn); }
+      was = now;
+    }
+    const whole = Math.acos((dot(from[0], to[0]) + dot(unit(sub(from[1], scale(from[0], dot(from[0], from[1])))), to[1]) + dot(unit(cross(...from)), cross(...to)) - 1) / 2) * R2D;
+    near(most, whole / 100, 0.01, `${deg} degrees: an even turn`);
+    near(least, whole / 100, 0.01, `${deg} degrees: an even turn`);
+  }
 });
 
 test('the drag and the wheel turn the eye round the craft and bring it nearer', () => {
