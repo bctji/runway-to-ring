@@ -16,8 +16,9 @@ const CSS = `
 #tour-caption.shown { opacity: 1; }
 #tour-caption b { display: block; font: 600 11px/1.6 system-ui, sans-serif; letter-spacing: 0.12em; text-transform: uppercase; color: #9fc4ff; }
 #buttons button[data-cmd^="tour"][aria-pressed="true"] { border-color: #9fc4ff; color: #9fc4ff; }
-/* on a phone, while a tour flies: the few buttons that have to do with it, and the thumbs' controls faint, to leave the view room */
+/* on a phone, while a tour flies: its words a little smaller, three lines at the most; the few buttons that have to do with it; and the thumbs' controls faint, to leave the view room */
 @media (pointer: coarse) {
+  #tour-caption { font-size: 13px; line-height: 1.38; padding: 8px 12px; }
   body.touring #stick, body.touring #throttle { opacity: 0.35; }
   body.touring #buttons:not(.open) button { display: none; }
   body.touring #buttons:not(.open) :is(#btn-crew, #btn-view, #btn-more), body.touring:not(.landing) #buttons:not(.open) #btn-tour, body.touring.landing #buttons:not(.open) #btn-tour-landing { display: block; }

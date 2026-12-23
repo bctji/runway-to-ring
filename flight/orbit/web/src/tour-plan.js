@@ -88,7 +88,7 @@ export function landingCaption(s) {
       return ['Into the air', `Sea level\'s air, ${pull}, ${s.alSpeed.toFixed(0)} m/s: slower is heavier, all the way to the hover.`];
     case AL_PH.hover: case AL_PH.descend:
       return ['Over the pad', `Standing on the drive at ${pull}, ${Math.max(0, s.alHeight - 3).toFixed(1)} m up. Seen from the stars, the craft and the pad go round together at 221 m/s.`];
-    case AL_PH.landed: return ['On the Ring', `Down at ${s.deckSink.toFixed(2)} m/s, ${Math.abs(s.deckOff).toFixed(1)} m from the middle of the pad, on ${s.alUsed.toFixed(0)} kg of propellant. The weight in the legs is the turn, and nothing else.`];
+    case AL_PH.landed: return ['On the Ring', `Down at ${s.deckSink.toFixed(2)} m/s, ${Math.abs(s.deckOff).toFixed(1)} m from the middle of the pad, on ${Math.round(s.alUsed).toLocaleString('en')} kg of propellant. The weight in the legs is the turn, and nothing else.`];
     case AL_PH.waveoff: return ['Waved off', `The crew breaks off: ${wavedText(s.alWaved) || 'off the approach'}. It stops over the air, and takes the pad from the hover.`];
     default: return ['To the deck', 'Let go of the port, the crew backs off to the hold point, 300 m out along the axis. The way down starts there.'];
   }
