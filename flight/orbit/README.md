@@ -608,15 +608,15 @@ From the tests and runs (`test/test_boom.cpp`, `web/test/boom*.test.mjs`; native
 |---|---|
 | the crew's climb | up through Mach 1 at 98.88 s, 7,455 m, −33 °C, 310.4 m/s, 27.0 kPa, the nose 51° up; the buffet 0.095 g rms at its worst, at 92 s |
 | what the ground hears of it | nothing for 100 s more: it climbs so steeply that its shocks go up and forward. The first ray down leaves at 199.5 s, Mach 2.10, 41.8 km up, and lands 100 km on at 553 s; the nearest comes to 85 km, where the two families of rays meet |
-| a pilot at 300 m over Dallas | through Mach 1 38 s after letting the brakes go, the buffet 0.21 g; 2.3 kPa on the ground at Mach 1.1 (48 lb/ft²; the strongest ever measured is 144, an F-4 at 95 ft), 0.15 s from bow to tail |
-| the flight home | down through Mach 1 23.2 km up, 78 km from the field. In still air no boom reaches the runway: the last ray grazes the ground 25 km short of it. On five of six days of light to severe wind a faint one does, 0.2 to 5.7 Pa, from the north-west, 7 to 8½ minutes before the touchdown |
+| a pilot at 300 m over Dallas | through Mach 1 38 s after letting the brakes go, the buffet 0.21 g; 2.4 kPa on the ground in the focus just past it, 1.8 at Mach 1.1 (38 lb/ft²; the strongest ever measured is 144, an F-4 at 95 ft), 0.145 s from bow to tail |
+| the flight home | down through Mach 1 23.2 km up, 78 km from the field. In still air no boom reaches the runway: the last ray grazes the ground 25 km short of it; under its path, at Mach 2.5 to 1.5 and 30 km up, 36 to 39 Pa and 0.4 s. On five of six days of light to severe wind a faint one does, 0.2 to 5.1 Pa, from the north-west, 7 to 8½ minutes before the touchdown |
 | the ray tubes against TP-1122's charts, 10 to 40 km | the pressure's factor within 3 % (6 % at an effective Mach number of 1.2, where the curve climbs like a wall), the duration's within 3 %, the distance's within 2.5 %. His program's atmosphere was the 1962 standard; no number of his is in ours |
 | TP-1122's worked examples | 76.1 Pa and 0.168 s against his 74 and 0.17; the Apollo launch vehicle 188.6 Pa and 3.90 s against 184 and 3.90; a bomber 30 km off its track 39.0 Pa and 0.192 s by his recipe and 32.5 and 0.188 straight through the tubes, against 36.1 and 0.19 (that ray grazes: his presumption that a ray to the side spreads as a level flight's of the same slope is 10 % out there) |
 | rays in two layers and in a gradient | the closed forms, to 10⁻¹⁰ and 4 × 10⁻⁴; the cut-off in a wind layer by layer to 10⁻³ |
 | a listener's hour against the ray equations integrated by Runge and Kutta | 0.1 ms off in still air, 0.6 ms through a wind, after 45 to 49 s on the way |
 | the focus of a craft speeding up at 5 m/s² at Mach 1.3 | at a² M β² / A, 20.7 km along the ray, 3.6 times as strong (flights: "on the order of two to five", NASA SP-2014-622) |
-| the front the page draws, over a listener under a low pass | 5 ms and 5 % from the core's own boom |
-| the first crossing in the page, time set to 50× | held at 1× throughout; the bow shock over the camera 2.28 s after Mach 1, the tail's 0.28 s later, 1.6 kPa each |
+| the front the page draws, over a listener under a low pass | 6 ms and 5 % from the core's own boom |
+| the first crossing in the page, time set to 50× | held at 1× throughout; the bow shock over the camera 2.31 s after Mach 1, the tail's 0.25 s later, 1.3 kPa each |
 | the boom rendered | nothing above −60 dBFS before the shock, with the craft gone over; two shocks 131.0 ms apart for a wave of 131; −4.6 dBFS at its peak for 2.3 kPa, −14.7 for 34 Pa; aboard, 12 dB quieter in the seconds after Mach 1 than before the buffet |
 
 **What is stronger than life.** A shock bends light by a hundred-thousandth of a radian, a hundredth of a pixel:

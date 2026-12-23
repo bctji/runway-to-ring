@@ -216,9 +216,9 @@ station that is off; make the tables again as that test reckons them, then measu
   100 km on at 553 s; the nearest at 85 km, where the two families meet, 1.7 times as strong. As Apollo's (TP-1122's sample 3).
 - The flight home goes down through Mach 1 at 6,902.8 s, 23.2 km up and 78 km from the field. In still air the last ray grazes
   the ground 24.6 km short of the field (left at Mach 1.05, 11 Pa): **the runway hears no boom**, which is not what the brief
-  supposed. On five of six windy days (seeds 3, 5, 33 at strength 1, 7 at 2, 11 at 3; not 21 at 2) a faint one does: 0.2 to 5.7 Pa,
-  0.32 s, from the north-west, 411 to 509 s before the touchdown. So the spectator of the way home stands under the path,
-  where 34 Pa and 0.37 s come down (at Mach 1.5 to 2.5, 30 km up).
+  supposed. On five of six windy days (seeds 3, 5, 33 at strength 1, 7 at 2, 11 at 3; not 21 at 2) a faint one does: 0.2 to 5.1 Pa,
+  0.30 s, from the north-west, 411 to 509 s before the touchdown. So the spectator of the way home stands under the path,
+  where 36 to 39 Pa and 0.4 s come down (at Mach 1.5 to 2.5, 30 km up).
 
 ## 9. Log and next step
 
