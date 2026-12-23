@@ -73,7 +73,7 @@ const FRAG = /* glsl */ `
       float run = away * tan(mix(g0, g1, (float(i) + jitter) / float(STEPS))), dt = (away * away + run * run) / away * (g1 - g0) / float(STEPS);
       vec3 q = o + d * (mid + run);
       float x = max(q.z, 0.0), w = bulk(x), r = length(q.xy);
-      vec2 n = texture(uNoise, vec3(q.xy * 0.13 / vJet.x, x * 0.045 - uClock * 1.9)).rg - 0.5;   // it streams: the pattern goes down the jet
+      vec2 n = textureLod(uNoise, vec3(q.xy * 0.13 / vJet.x, x * 0.045 - uClock * 1.9), 0.0).rg - 0.5;   // it streams: the pattern goes down the jet
       float rough = 1.0 + uShocks.y * (n.x * 1.5 + n.y * 0.6) * smoothstep(0.02, 0.9, x / (uGas.z * 1.6));   // clean at the mouth, ragged as the air mixes in
       float e = r * rough / w, burn = exp(-x / uGas.z) * (1.0 - smoothstep(0.55, 1.0, q.z / uBox.x)) * (1.0 - smoothstep(0.62, 1.0, r / uBox.y));
       float gas = exp(-e * e * 1.25) / (w * w);

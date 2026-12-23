@@ -57,7 +57,7 @@ const FRAG = /* glsl */ `
         vec3 p = q - uFlow * back;
         float edge = min(min(spanAt(p.x) - abs(p.z), (p.x + 15.6) * up), (16.0 - p.x)), draw_ = 0.105 * back;   // it closes in as it goes
         vec3 along = vec3(dot(q, uFlow) * 0.0060 - run * 0.0060, p.x * 0.030, p.z * 0.046);
-        vec2 n = texture(uNoise, along).rg, f = texture(uNoise, along * vec3(2.1, 2.2, 1.9)).rg;
+        vec2 n = textureLod(uNoise, along, 0.0).rg, f = textureLod(uNoise, along * vec3(2.1, 2.2, 1.9), 0.0).rg;
         float ribs = smoothstep(0.32, 0.80, n.x * 0.75 + f.x * 0.35);
         float sheet = exp(-pow((edge - draw_) / (0.40 + 0.05 * back), 2.0));
         // close behind the craft its own body keeps the lee dark; the two sheets meet some way back
