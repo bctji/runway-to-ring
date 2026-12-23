@@ -42,6 +42,28 @@ export const LAND_REACH = /* glsl */ `
   }
 `;
 
+// The craft's own shadow on the land and the deck. After RING_LIGHT.
+export const CRAFT_REACH = /* glsl */ `
+  uniform vec3 uCraft;         // where the craft is, and its nose and right wing, in the Ring's frame
+  uniform vec3 uNose;
+  uniform vec3 uWing;
+  // The craft's shadow: the Sun's ray from p, how near it passes, in the craft's own plan, a delta 34 m by 18.
+  float craftReach(vec3 p) {
+    vec3 d = uCraft - p;
+    float t = dot(d, uSun);
+    if (t < 0.0 || t > 6000.0) return 1.0;
+    vec3 m = p + t * uSun - uCraft;
+    if (dot(m, m) > 900.0) return 1.0;
+    vec3 roof = cross(uWing, uNose);
+    float k = dot(uSun, roof);
+    m -= uSun * (dot(m, roof) / (abs(k) > 0.15 ? k : 0.15 * sign(k + 1e-6)));    // onto the plane of the wings
+    float x = dot(m, uNose), y = abs(dot(m, uWing)), soft = 0.25 + 0.0047 * t;
+    float half_ = mix(9.0, 1.2, clamp((x + 14.0) / 30.0, 0.0, 1.0));              // the wing's half-width there
+    float in_ = min(min(half_ - y, x + 17.0), 17.0 - x);
+    return 1.0 - 0.92 * smoothstep(-soft, soft, in_);
+  }
+`;
+
 const VERTEX = /* glsl */ `
   #if TIER == 0
   ${RING_LIGHT}
@@ -75,31 +97,13 @@ const FRAGMENT = /* glsl */ `
   ${RING_LIGHT}
   ${LAND_REACH}
   uniform sampler2D uDetail;
-  uniform vec3 uCraft;         // the craft, for its own shadow on the land, and its nose and right wing
-  uniform vec3 uNose;
-  uniform vec3 uWing;
+  ${CRAFT_REACH}
   varying vec2 vPlan;
   varying vec3 vPos;
   #if TIER == 0
   varying vec4 vHaze;
   varying vec3 vFill;
   #endif
-
-  // The craft's shadow: the Sun's ray from p, how near it passes, in the craft's own plan, a delta 34 m by 18.
-  float craftReach(vec3 p) {
-    vec3 d = uCraft - p;
-    float t = dot(d, uSun);
-    if (t < 0.0 || t > 6000.0) return 1.0;
-    vec3 m = p + t * uSun - uCraft;
-    if (dot(m, m) > 900.0) return 1.0;
-    vec3 roof = cross(uWing, uNose);
-    float k = dot(uSun, roof);
-    m -= uSun * (dot(m, roof) / (abs(k) > 0.15 ? k : 0.15 * sign(k + 1e-6)));    // onto the plane of the wings
-    float x = dot(m, uNose), y = abs(dot(m, uWing)), soft = 0.25 + 0.0047 * t;
-    float half_ = mix(9.0, 1.2, clamp((x + 14.0) / 30.0, 0.0, 1.0));              // the wing's half-width there
-    float in_ = min(min(half_ - y, x + 17.0), 17.0 - x);
-    return 1.0 - 0.92 * smoothstep(-soft, soft, in_);
-  }
 
   // A line of half-width w every period along x, filtered to a pixel b wide.
   float bars(float x, float period, float w, float b) {
@@ -124,23 +128,41 @@ const FRAGMENT = /* glsl */ `
     return vec4(-at * 1.5, smoothstep(0.35, 0.8, r), hash12(who + 3.0));
   }
 
+  // What a ray that leaves the water sees of a rim wall at (s, h), side which: by day its arches and its blocks in the Sun or
+  // out of it, by night their windows; spread the metres of it one look takes in.
+  vec3 wallSeen(float s, float h, float side, vec3 at, float spread) {
+    vec4 k = textureLod(uSkyline, vec2(s / ${f(ROUND)}, 0.5), clamp(log2(spread / 15.0), 0.0, 4.0));
+    vec2 sky = side > 0.0 ? k.ba : k.rg;
+    float x = abs(fract(s / ${f(ROUND / 360)}) - 0.5) * ${f(ROUND / 360)}, e = 2.0 + spread, up_ = smoothstep(66.0 - e, 66.0 + e, h) * (1.0 - smoothstep(300.0 - e, 322.0 + e, h));
+    float arch_ = up_ * mix(1.0 - smoothstep(35.5 - min(e, 35.0), 35.5 + e, x), 0.8, smoothstep(12.0, 40.0, spread));
+    float block = 1.0 - smoothstep(sky.x * 400.0 - e, sky.x * 400.0 + e, h);
+    vec3 stone = mix(vec3(0.55, 0.51, 0.43), vec3(0.2, 0.215, 0.225), arch_);
+    stone = mix(stone, vec3(0.44, 0.42, 0.37), block * step(52.0, h));
+    stone = mix(vec3(0.07, 0.12, 0.04), stone, smoothstep(22.0 - 0.5 * e, 34.0 + 0.5 * e, h));                    // the terraces
+    vec3 seen = stone * (uSunLight * max(-side * uSun.y, 0.0) * wallReach(at, EDGE, 8.0) + fillLight(at, vec3(0.0, -side, 0.0)));
+    return seen + (uGlow * 2.1 * wallGlow(s, h, side, clamp(log2(spread / 15.0), 0.0, 4.0)) + vec3(0.5, 0.36, 0.21) * (1.0 - smoothstep(2.0, 18.0 + spread, abs(h - 44.0)))) * dusk(dot(upAt(at), uSun));
+  }
+
   // Water at p, d metres from its shore: its own colour lit through it, and what it mirrors: the walls, the other side
-  // of the wheel ten kilometres up, the Earth going by, the Sun.
+  // of the wheel ten kilometres up, the Earth going by, the Sun. The ripples that are wider than a pixel turn the mirror;
+  // those that are not make it rough, and what it shows runs together by as much.
   vec3 waterLight(vec3 p, vec3 up, vec3 spin, float d, float quay, float vis, vec3 glow, float foot) {
     vec3 v = normalize(uEye - p);
     vec2 q = vPlan, w = vec2(0.0);
-    float t = uTime, fine = 1.0 - smoothstep(0.4, 3.0, foot), slow = 1.0 - smoothstep(3.0, 26.0, foot);
+    float t = uTime, fine = 1.0 - smoothstep(0.35, 1.6, foot), slow = 1.0 - smoothstep(1.4, 5.0, foot);
     vec2 e = vec2(0.35, 0.0);
     vec2 q1 = q * 0.55 + vec2(t * 0.35, -t * 0.22), q2 = q * 0.19 + vec2(-t * 0.1, t * 0.13);
+    // cat's-paws: where the air has touched it, and where it lies like glass
+    float paws = vnoise(q * vec2(0.013, 0.021) + t * 0.01), calm = mix(0.35, 1.25, smoothstep(0.25, 0.75, paws));
   #if TIER == 0
     float a0 = 0.5, b0 = vnoise(q2);
   #else
     float a0 = vnoise(q1), b0 = vnoise(q2);
   #endif
   #if TIER > 0
-    w += fine * 0.042 * vec2(vnoise(q1 + e.xy) - a0, vnoise(q1 + e.yx) - a0) / e.x;
+    w += fine * 0.036 * vec2(vnoise(q1 + e.xy) - a0, vnoise(q1 + e.yx) - a0) / e.x;
   #endif
-    w += slow * 0.03 * vec2(vnoise(q2 + e.xy) - b0, vnoise(q2 + e.yx) - b0) / e.x;
+    w += slow * 0.028 * vec2(vnoise(q2 + e.xy) - b0, vnoise(q2 + e.yx) - b0) / e.x;
   #if TIER > 0
     float close = 1.0 - smoothstep(0.08, 0.9, foot);                                          // and small ones over them, close to
     if (close > 0.0) {
@@ -149,13 +171,15 @@ const FRAGMENT = /* glsl */ `
       w += close * (0.02 * vec2(vnoise(q3 + e.xy) - c0, vnoise(q3 + e.yx) - c0) + 0.011 * vec2(vnoise(q4 + e.xy) - d0, vnoise(q4 + e.yx) - d0)) / e.x;
     }
   #endif
+    w *= calm;
+    float rough = calm * (0.012 + 0.02 * (1.0 - fine) + 0.022 * (1.0 - slow));                  // rad: the slopes too small to draw
     vec3 n = normalize(up - spin * w.x - vec3(0.0, w.y, 0.0));
-    float cs = max(dot(v, n), 0.0), fres = 0.02 + 0.98 * graze(cs);
+    float cs = max(dot(v, n), 0.0), fres = 0.02 + 0.98 * graze(cs + 0.6 * rough);
     float deep = d + 14.0 * quay + 22.0 * (vnoise(q * 0.0085) - 0.5) * smoothstep(4.0, 30.0, d);        // the bed is not level
   #if TIER > 0
     deep += 5.0 * (vnoise(q * 0.05) - 0.5);
   #endif
-    vec3 body = mix(vec3(0.085, 0.19, 0.145), mix(vec3(0.014, 0.07, 0.08), vec3(0.0035, 0.019, 0.033), smoothstep(5.0, 30.0, deep)), smoothstep(0.3, 8.0, deep + 2.0));
+    vec3 body = mix(vec3(0.085, 0.19, 0.145), mix(vec3(0.014, 0.07, 0.08), vec3(0.0035, 0.022, 0.036), smoothstep(5.0, 30.0, deep)), smoothstep(0.3, 8.0, deep + 2.0));
   #if TIER == 0
     vec3 fill = vFill;
   #else
@@ -164,25 +188,22 @@ const FRAGMENT = /* glsl */ `
     vec3 light = body * (uSunLight * max(dot(up, uSun), 0.0) * vis + fill + 0.4 * glow);
     vec3 r = reflect(-v, n);
     r = normalize(r + up * max(0.0, 0.02 - dot(r, up)));
-    // the Earth, 136 degrees wide
-    vec3 seen = uEarthLight * vec3(0.55, 0.75, 1.0) * 1.3 * smoothstep(0.34, 0.42, dot(r, uEarth));
+    // over the wall, the Earth, 136 degrees wide
+    vec3 seen = uEarthLight * vec3(0.55, 0.75, 1.0) * 1.3 * smoothstep(0.34 - rough, 0.42 + rough, dot(r, uEarth));
   #if TIER > 0
-    // the far side of the band, or a wall on the way to it
-    float rr = max(dot(r.xz, r.xz), 1e-4), far = -2.0 * dot(p.xz, r.xz) / rr, side = r.y < 0.0 ? -1.0 : 1.0;
-    float tw = (EDGE * side - p.y) / (abs(r.y) > 1e-4 ? r.y : 1e-4 * side);
-    if (far < tw) {
-      vec3 h = p + far * r, hu = upAt(h);
-      vec3 land = textureLod(uColour, planUv(vec2(atan(h.x, h.z) * RF, h.y)), 2.0).rgb;
-      seen = land * (uSunLight * max(dot(hu, uSun), 0.0) * wallReach(h, EDGE) + uLamp * 0.8);
-    } else {
+    if (fres > 0.03) {
+      // where the look meets the wall's plane, and how high over the floor it is there: over the wall, on it, or past the far side of the band first
+      float side = r.y < 0.0 ? -1.0 : 1.0, tw = min((EDGE * side - p.y) / (abs(r.y) > 1e-4 ? r.y : 1e-4 * side), 2.0 * RF);
       vec3 h = p + tw * r;
-      float hr = length(h.xz);
-      if (hr > RIM) {
-        float under = 1.0 - smoothstep(RF - 34.0, RF - 24.0, hr);
-        vec3 stone = mix(vec3(0.05, 0.09, 0.03), vec3(0.3, 0.29, 0.27), under);
-        seen = stone * (uSunLight * max(-side * uSun.y, 0.0) * wallReach(h, EDGE) + fillLight(h, vec3(0.0, -side, 0.0)));
-        seen += (uGlow * 1.5 * wallGlow(atan(h.x, h.z) * RF, RF - hr) + vec3(0.34, 0.25, 0.15) * (1.0 - smoothstep(2.0, 20.0, abs(RF - hr - 44.0)))) * dusk(wallReach(h, EDGE), dot(upAt(h), uSun));
+      float hr = RF - length(h.xz), s = clamp(tw * 2.0 * rough, 3.0, 200.0);
+      float land_ = 1.0 - smoothstep(-s, s, hr), wall_ = (1.0 - land_) * (1.0 - smoothstep(380.0 - s, 380.0 + s, hr));
+      if (land_ > 0.0) {
+        float rr = max(dot(r.xz, r.xz), 1e-4), far = -2.0 * dot(p.xz, r.xz) / rr;
+        vec3 g = p + far * r, hu = upAt(g);
+        vec3 land = textureLod(uColour, planUv(vec2(atan(g.x, g.z) * RF, clamp(g.y, -EDGE, EDGE))), clamp(log2(far * rough * 2.0 / 3.8), 1.0, 6.0)).rgb;
+        seen = mix(seen, land * (uSunLight * max(dot(hu, uSun), 0.0) * wallReach(g, EDGE, 10.0) + uLamp * 1.1), land_);
       }
+      if (wall_ > 0.0) seen = mix(seen, wallSeen(atan(h.x, h.z) * RF, clamp(hr, 0.0, 380.0), side, h, s), wall_);
     }
   #endif
     light = mix(light, seen, fres);
@@ -204,7 +225,7 @@ const FRAGMENT = /* glsl */ `
     float rows = E.b * 2.0 - 1.0, wood = E.a;
 
     float sunUp = dot(up, uSun), vis = sunReach(vPos, EDGE);
-    vec3 glow = uGlow * C.a * 1.15 * dusk(vis, sunUp);   // the lamps answer to the walls' and the yokes' shadow, not to a house's or a tree's
+    vec3 glow = uGlow * C.a * 1.15 * dusk(sunUp);
     vec3 colour;
 
     float shore = max(across * 0.75, 0.15);
