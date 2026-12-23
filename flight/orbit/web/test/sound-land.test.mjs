@@ -2,12 +2,23 @@
 // the alerts (sound-alerts.js) against made-up flying. Stated as what the ear should meet. MIT.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ALERTS, GAP, ORDER, PROP_LAST, PROP_LOW, SAYINGS, TIMES, newWatch, watchFor } from '../src/sound-alerts.js';
+import { existsSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { validateAirport } from '../../../web/src/airport-layout.js';
+import { AUTO, Core, START } from '../src/core.js';
+import { ilsDeviation, ilsGeometry } from '../src/fd-hud.js';
+import { SCENE } from '../src/scenes-cards.js';
+import { ALERTS, GAP, HELD, ORDER, PROP_LAST, PROP_LOW, SAYINGS, TIMES, needleOf, newWatch, watchFor } from '../src/sound-alerts.js';
 import { KINDS, POOL, SPOKE_S } from '../src/ring-land.js';
 import { LAND_PLAN, LEAFY, landHeard, newPlace, shares } from '../src/sound-land.js';
 import { Engine } from '../src/sound.js';
 import { fakeAudio } from './fake-audio.mjs';
 
+const here = dirname(fileURLToPath(import.meta.url));
+const built = resolve(process.env.ORBIT_CORE || join(here, '..', '..', 'build-wasm', 'orbit_core.js'));
+const skip = !existsSync(built) && `no module at ${built}: build it first`;
 const near = (a, b, tol, what = '') => assert.ok(Math.abs(a - b) <= tol, `${what} ${a} is not ${b} within ${tol}`);
 const FACING = { spinward: [0, 1], back: [0, -1] };   // the right hand, facing spinward: toward +c
 const all = (kind) => ({ kindAt: () => kind, waterAt: () => -2000, falls: [] });
@@ -119,6 +130,43 @@ test('the glide path: nothing until it has been held; then lost, low or high by 
   const { out } = fly(60, (t) => ({ dots: t < 10 ? 0.2 : t < 14 ? -2 : t < 30 ? 0.1 : 2 }));
   assert.equal(out[0][1], 'path low'); assert.ok(out[0][0] > 10 + ALERTS.path.hold - 0.1 && out[0][0] < 12.5);
   assert.ok(out.slice(1).every(([t, w]) => w === 'path high' && t > 30), JSON.stringify(out));
+});
+
+test('the path followed is the one shown: the ILS to 17C, on it and off it, and none on the ground, near it, or with the director\'s display off', () => {
+  const field = ilsGeometry(validateAirport(JSON.parse(readFileSync(join(here, '..', '..', '..', 'web', 'data', 'kdfw.json'), 'utf8'))), '17C', START);
+  // d metres short of the threshold on the course, the wheels so many dots off the three degrees
+  const at = (d, dots, over = {}) => {
+    const deg = field.glideDeg * (1 + 0.12 * dots), alt = 3 + (d + field.gpip) * Math.tan((deg * Math.PI) / 180);
+    const P = [field.threshold[0] - field.course[0] * d, field.threshold[1] - field.course[1] * d, alt];
+    return needleOf({ onGround: 0, fdOn: 1, crashed: 0, hdg: field.headingDeg, alt, ...over }, P, null, field);
+  };
+  near(at(8000, 0), 0, 0.01); near(at(8000, 1.6), 1.6, 0.02); near(at(5000, -1.6), -1.6, 0.02);
+  assert.ok(Number.isNaN(at(8000, 0, { onGround: 1 })) && Number.isNaN(at(8000, 0, { fdOn: 0 })) && Number.isNaN(at(800, 0)), 'on the ground, the display off, over the fence');
+  assert.ok(Number.isNaN(at(8000, 0, { hdg: field.headingDeg + 180 })), 'taking off the other way');
+  assert.ok(Number.isNaN(needleOf({ onGround: 0, fdOn: 1, alt: 500 }, null, null, null)), 'nothing to follow');
+  // and the Ring's own path, when the autoland shows one: five metres a dot, to its last twenty-five
+  const al = { fdValid: 1, toGo: 900, height: 80, gs: -9 };
+  near(needleOf({ onGround: 0 }, null, al, field), -1.8, 1e-12);
+  assert.ok(Number.isNaN(needleOf({ onGround: 0 }, null, { ...al, height: 20 }, field)));
+});
+
+test('the long final flown by hand and let go of: level flight goes through the path, and the pilot is told it is too high, three times', { skip }, async () => {
+  const core = new Core(await createRequire(import.meta.url)(built)());
+  core.reset(START);
+  assert.equal(core.m._oc_scene(SCENE.final), 1);
+  core.read();
+  const field = ilsGeometry(validateAirport(JSON.parse(readFileSync(join(here, '..', '..', '..', 'web', 'data', 'kdfw.json'), 'utf8'))), '17C', START), watch = newWatch(), out = [];
+  const hands = { pitch: 0, roll: 0, yaw: 0, throttle: core.s.throttle, tx: 0, ty: 0, tz: 0, gear: true, brake: 0 };
+  let held = NaN;
+  for (let i = 0; i < 75 * 50; i++) {
+    core.controls(hands);
+    const s = core.step(1), P = [s.siteE, s.siteN, s.siteU], dots = needleOf(s, P, null, field), said = watchFor(watch, s, { deck: null, tv: null, dots }, Math.round(s.auto) === AUTO.off);
+    near(dots, ilsDeviation(field, P, s.alt).gs.dots, 1e-12, 'the needle shown');
+    if (Math.abs(dots) < HELD) held = s.t;
+    if (said) out.push([s.t - held, said, dots]);
+  }
+  assert.deepEqual(out.map(([, w]) => w), ['path high', 'path high', 'path high']);
+  assert.ok(out[0][2] > 1.6 && out[0][2] < 2, `first said ${out[0][2].toFixed(2)} dots high`);
 });
 
 test('propellant: once when it is down to a flight home\'s, once at the last of it, and never again', () => {

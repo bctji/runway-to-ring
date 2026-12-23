@@ -9,7 +9,7 @@ import {
   spread, thrusting, tickRate, toCamera, turnRate, turning, warpDuck,
 } from '../src/sound-mix.js';
 import { CUES, Engine, REF_LUFS, TRIM } from '../src/sound.js';
-import { fakeAudio } from './fake-audio.mjs';
+import { fakeAudio, voice } from './fake-audio.mjs';
 
 const near = (a, b, tol, what = '') => assert.ok(Math.abs(a - b) <= tol, `${what} ${a} is not ${b} within ${tol}`);
 const run = (over = {}) => mix(Object.assign(newInputs(), over), newMix());
@@ -163,6 +163,17 @@ test('a jet is loudest back and to the side: a plume swung across a listener is 
   assert.ok(20 * Math.log10(aimed(35) / aimed(150)) > 10, 'and little ahead of the nozzle');
   for (let d = 0; d < 180; d += 0.5) assert.ok(Math.abs(20 * Math.log10(aimed(d + 0.5) / aimed(d))) < 0.4, `no step at ${d}`);
   near(aimed(14), 1, 1e-12, 'the chase view is the measure');
+});
+
+test('thrust vectoring: the actuators work as fast as the plume swings, its note falls as it is bent, and the rush dies and the buffet slows with the speed', () => {
+  const at = (over) => run({ thr: 0.9, onGround: 0, gear: 0, rho: 1, tas: 150, mach: 0.44, qbar: 11000, ...over });
+  const held = at({ gimbal: 20 }), slow = at({ gimbal: 20, gimbalRate: 20 }), quick = at({ gimbal: 20, gimbalRate: 80 });
+  assert.equal(held.actuator, 0, 'held, nothing moves');
+  assert.ok(slow.actuator > 0 && quick.actuator > 1.5 * slow.actuator && quick.actuatorHz > slow.actuatorHz);
+  const straight = at({}), bent = at({ gimbal: 40 });
+  assert.ok(bent.roarRate < 0.85 * straight.roarRate && bent.humHz < straight.humHz && bent.vib > straight.vib);
+  const fast = at({ alpha: 50, burst: 1 }), slowed = at({ alpha: 60, burst: 1, tas: 45, mach: 0.13, qbar: 1000 });
+  assert.ok(slowed.wind < 0.35 * fast.wind && slowed.buffetRate < 0.5 * fast.buffetRate && slowed.buffet < fast.buffet && slowed.buffet > 0);
 });
 
 test('the drive\'s bells tick as they cool: thick at first, sparser for minutes, never while it burns', () => {
@@ -390,4 +401,25 @@ test('the instrument follows every target the mix makes, and each moment and cue
   e.gear(3, false);
   assert.ok(sent.every(([, v, t]) => Number.isFinite(v) && Number.isFinite(t)), 'every moment a number');
   assert.ok(REF_LUFS < -10 && REF_LUFS > -24);
+});
+
+test('a voice is joined to its loops while it sounds and let go only when it has died away; and what it is told is followed, never jumped to', () => {
+  const { ac, sent } = fakeAudio(), e = new Engine(ac), gate = voice(e, 'wind'), loop = e.loop('wind'), joined = () => loop.to.includes(gate);
+  const flying = run({ onGround: 0, gear: 0, rho: 1, tas: 300, mach: 0.88, qbar: 36000 }), still = run({});
+  e.apply(still, 0);
+  assert.ok(!joined(), 'silent, it costs nothing');
+  e.apply(flying, 1);
+  assert.ok(joined());
+  sent.length = 0;
+  e.apply(still, 20);
+  const [, to, , pace] = sent.find(([, v, , tau]) => v === 0 && tau === 0.25);   // led to nothing, a quarter of a second to 1/e
+  assert.equal(to, 0);
+  e.apply(still, 20 + 6.9 * pace);
+  assert.ok(joined(), 'not cut before it is 60 dB down');
+  e.apply(still, 20 + 16 * pace);
+  assert.ok(!joined(), 'and then let go');
+  assert.ok(sent.every(([how]) => how === 'target'), 'a jump is a click');
+  // it comes back whole, and does not wait to be let go a second time if it comes back before
+  e.apply(flying, 30); e.apply(still, 40); e.apply(flying, 40.5); e.apply(still, 60); e.apply(still, 60.1);
+  assert.ok(joined());
 });

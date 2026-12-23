@@ -51,6 +51,9 @@ test('coming down: exactly nothing outside until the plume is in the air, then t
   // at the autoland's 2.2 m/s through the skin: from 40 dB down to within 1 in about the nine seconds the specification gives it
   const from = level.find(([, v]) => db(v / last) > -40)[0], to = level.find(([, v]) => db(v / last) > -1)[0];
   assert.ok((from - to) / 2.2 > 5 && (from - to) / 2.2 < 10, `${((from - to) / 2.2).toFixed(1)} s`);
+  // it is the plume's air that counts, not the craft's: the bells hang under it, or stand over it with the nose down
+  const hung = (craft, plume) => run({ ...DOWN, rho: 1.225 * airAt(core, craft).sigma, jetAir: airAt(core, plume).sigma, earAir: 1 }).roar;
+  assert.ok(hung(51, 47) > 0 && hung(49, 51) === 0);
   // the other way round, a camera left up in the vacuum hears nothing of a craft in the air under it
   const over = at(20, 60);
   assert.equal(over.out, 0);
@@ -110,6 +113,7 @@ test('the plume on the deck: from thirty metres down it tears at it, most at the
   assert.ok(run({ ...DOWN, rho: 1.225, nozzleHeight: 4 }).wash > 0.2);
   assert.equal(run({ ...DOWN, rho: 1.225, nozzleHeight: 4, nozzle: 0 }).wash, 0, 'blowing aft, it does not strike it');
   assert.equal(run({ ...DOWN, rho: 0, jetAir: 0, nozzleHeight: 4 }).wash, 0, 'in the roofed Ring\'s vacuum, nothing');
+  assert.equal(run({ ...DOWN, open: 0, rho: 1.225, nozzleHeight: 4 }).wash, 0, 'and none from a height that is not over the open Ring\'s deck');
 });
 
 test('where a place is in the Ring, and how fast a craft goes through its air, are what the core\'s own readouts say', { skip }, async () => {
@@ -180,4 +184,18 @@ test('the table the sound reads the ear\'s air from is the core\'s', { skip }, a
   const core = await make(), table = airTable(core);
   for (let h = 0; h < 55; h += 0.37) near(sigmaIn(table, h), airAt(core, h).sigma, 3e-4);
   assert.ok(AUTO.autoland === 7);
+});
+
+test('after a crash nothing that lasts is heard, whichever voice it is, aboard or outside, in the field\'s air or the Ring\'s', () => {
+  const { ac } = fakeAudio(), e = new Engine(ac);
+  e.openAir();
+  // everything going at once, the wind on the camera and the breeze with it
+  const all = { thr: 1, tas: 200, mach: 0.6, qbar: 24000, alpha: 25, heat: 1, rcs: 1, gimbalRate: 90, burst: 1, earSpeed: 200, breeze: 2, leaves: 1, water: 1, falls: 1, town: 1, onRing: 1, delay: 0.2, path: 70, rho: 1.225, jetAir: 1, earAir: 1 };
+  let t = 0;
+  for (const outside of [0, 1]) for (const open of [0, 1]) for (const crashed of [0, 1]) {
+    e.apply(run({ ...all, outside, open, onGround: 0, crashed }), (t += 60), true);
+    const loud = [...new Set(e.keys)].filter((k) => { const g = voice(e, k); return g && k !== 'ui' && k !== 'master' && reach(g, ac.destination) > 0; });
+    if (crashed) assert.deepEqual(loud, [], `outside ${outside}, open ${open}`);
+    else assert.ok(loud.length > 10 && loud.includes('eyeWind') === Boolean(outside), `${loud.length} voices before it`);
+  }
 });
