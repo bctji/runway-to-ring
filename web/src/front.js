@@ -83,6 +83,16 @@ export function thumbs(s, offered, { deck = NOWHERE, hands = { brake: 0 }, there
   return [first, follow[0], follow[1], 'view', 'faster'];
 }
 
+// The eye while the title stands: from off the craft's nose, close and low, round its side to behind it, where it flies from,
+// as the crew's count runs down; there when the brakes go. t: s of flight; narrow: a phone held up, whose picture is less wide
+// than the craft is long from so close. BEHIND is the page's own (main.js, reset).
+export const BEHIND = { az: 0, el: 0.2, dist: 70 };
+const OPENS = { az: 2.35, el: 0.09, dist: 43 }, COUNT_S = 20;
+export function titleEye(t, narrow = false) {
+  const p = Math.min(1, Math.max(0, t / COUNT_S)), k = p * p * (3 - 2 * p), at = (from, to) => from + (to - from) * k;
+  return { az: at(OPENS.az, BEHIND.az), el: at(OPENS.el, BEHIND.el), dist: at(OPENS.dist * (narrow ? 1.35 : 1), BEHIND.dist) };
+}
+
 // The line under the title: what happens if nothing is pressed.
 export function waitLine(s) {
   const left = Math.ceil(Math.max(0, s.window));

@@ -52,6 +52,13 @@ test('the title first, then the controls and what to do with them; the help hold
     assert.equal(await p.evaluate(() => document.activeElement.dataset.first), 'crew');
     await p.evaluate(() => document.activeElement.blur());
 
+    // the eye is off the craft's nose, going round behind it as the count runs down
+    const eye = () => p.evaluate(() => ({ ...window.orbitSketch.ctx.input.look }));
+    const began = await eye();
+    assert.ok(began.az > 1 && began.az < 2.4 && began.dist < 60, JSON.stringify(began));
+    await frames(p, 4);
+    assert.ok((await eye()).az < began.az, 'and it goes on');
+
     // the controls: by hand, off the brakes, told what to do; what the crew can do from here and no more; keys on the buttons
     await p.keyboard.press(' ');
     await p.waitForFunction(() => Math.round(window.orbitSketch.core.s.auto) === 0 && !document.querySelector('#first'), null, WAIT);
@@ -59,6 +66,7 @@ test('the title first, then the controls and what to do with them; the help hold
     assert.equal(await p.evaluate(() => window.orbitSketch.ctx.input.hands.brake), 0);
     await p.waitForFunction(() => document.querySelector('#hint').textContent === 'hold = for power', null, WAIT);
     assert.ok(await p.isVisible('#buttons'));
+    await p.waitForFunction(() => { const l = window.orbitSketch.ctx.input.look; return l.az === 0 && l.el === 0.2 && l.dist === 70; }, null, WAIT);   // behind it, to fly from
     assert.deepEqual(await crewPanel(p), ['CREW', 'TO ORBIT']);
     assert.deepEqual(await p.$$eval('#buttons .group', (g) => g.map((x) => x.dataset.group)), ['go', 'crew', 'craft', 'view', 'page']);
     assert.equal(await p.$eval('#btn-gear', (b) => `${b.dataset.key} ${b.getAttribute('aria-pressed')} ${b.title}`), 'G true Gear up / down · G');
@@ -105,6 +113,10 @@ test('a way chosen while the page loads is taken once it has; left alone, the ti
     await one.p.waitForFunction(() => /^KDFW, runway 17C/.test(document.querySelector('#tour-caption').textContent) && !document.querySelector('#first'), null, WAIT);
 
     assert.ok(await two.p.isVisible('#first'));
+    // whoever moves the eye has it: a drag, and the title's own way round is over
+    await two.p.evaluate(() => { window.orbitSketch.ctx.input.look.az = 0.7; });
+    await frames(two.p, 5);
+    assert.equal(await two.p.evaluate(() => window.orbitSketch.ctx.input.look.az), 0.7);
     await two.p.evaluate(() => { window.orbitSketch.core.step(1000); });
     await two.p.waitForFunction(() => !document.querySelector('#first') && !document.body.classList.contains('first'), null, WAIT);
     assert.ok(await two.p.isVisible('#readouts'));
