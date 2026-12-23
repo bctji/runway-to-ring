@@ -27,7 +27,8 @@ D1, and §8's A1, A2 and A4, are in the sketch's core; the README's "The open Ri
 `INVARIANTS.md` O20 to O23 what they promise. Where the core differs from this text, the core is what was built and tested:
 
 - the yokes are 40 m deep, 300 to 340 m over the floor, and 70 m along the arc (`OC_YOKE_*`), between the walls and not on
-  their tops;
+  their tops; the walls are 30 m thick off the deck, with terraces at their feet (`OC_RING_WALL_M`, `OC_TERRACES`), as the
+  sketch's landscape has them;
 - in the layer the Ring's air stands in place of the Earth's rather than adding to it (4 parts in 10¹³ of it), so that at
   rest there is no push at all (§3.1);
 - the pressure is p₀ σ, which is 101,325 Pa at the floor exactly; ρ R_s T is that to 2 parts in 10⁸ (§2.1);

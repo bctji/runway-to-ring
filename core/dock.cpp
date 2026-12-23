@@ -188,7 +188,8 @@ int touchMast(V3 p, double r, double sunAz, double sunEl) {
 }
 
 // The open world's band (oc_world; handoff/RING_AIR_SPEC.md, D1): no roof over the floor and no bulkheads across it.
-// What stands is the two rim walls, thin, from their tops out to the hull and met from either side; the floor's
+// What stands is the two rim walls, from their tops out to the hull and met from either side, thin along the flight deck
+// and OC_RING_WALL_M thick round the rest of the band, where the terraces stand at their feet inside; the floor's
 // structure, from the floor out to the hull; and a yoke across the band where each spoke ends, a beam from wall to
 // wall, square to the spoke, its underside at the roof's old level. The floor's upper face, all the way round, is
 // deck.cpp's contact, as the deck's is in the roofed world: the gear lands on it and the rest of the craft crashes on
@@ -198,6 +199,14 @@ int touchOpenBand(V3 p, double r, double rho, double ay) {
     if (rho < OC_RING_RIM_M - r) return OC_DOCK_HIT_NONE;
     const double side = ay - OC_RING_WIDTH_M / 2;
     if (std::hypot(side, std::fmax(std::fmax(OC_RING_RIM_M - rho, rho - OC_RING_HULL_M), 0.0)) < r) return OC_DOCK_HIT_RIM;
+    if (side < 0 && ay > OC_RING_LAND_M - r) {
+        const double in = OC_DECK_ARC_M / 2 / OC_RING_FLOOR_M - std::fabs(wrap(std::atan2(p.x, p.z) - OC_DECK_ANGLE_DEG * D2R));   // rad, how far inside the deck's sector
+        const double open = in > 0 ? rho * std::sin(std::fmin(in, PI / 2)) : 0;
+        for (int k = 0; k <= OC_TERRACES; ++k) {   // each terrace, and last the wall itself: a face, and a top
+            const double face = OC_RING_LAND_M + k * OC_TERRACE_WIDE_M, top = k < OC_TERRACES ? OC_RING_FLOOR_M - (k + 1) * OC_TERRACE_TALL_M : OC_RING_RIM_M;
+            if (std::hypot(std::hypot(std::fmax(face - ay, 0.0), std::fmax(std::fmax(top - rho, rho - OC_RING_HULL_M), 0.0)), open) < r) return OC_DOCK_HIT_RIM;
+        }
+    }
     const double mid = (OC_RING_FLOOR_M + OC_RING_HULL_M) / 2, half = (OC_RING_HULL_M - OC_RING_FLOOR_M) / 2;
     if (!(side < 0 && rho < mid) && outsideBox(std::fabs(rho - mid) - half, side) < r) return OC_DOCK_HIT_HULL;
     if (rho > OC_YOKE_R0_M - r - 1 && rho < OC_YOKE_R1_M + r + 1) {
@@ -467,6 +476,12 @@ void dockAfterStep(State& s) {
     const V3 sl = dirToRing(f, sunEci);
     const double sunAz = std::atan2(sl.x, sl.z), sunEl = std::atan2(sl.y, std::hypot(sl.x, sl.z));
     const bool open = ringOpen(s);
+    // Down onto the open floor faster than FAST its own contact (deck.cpp) may meet the craft when it is through: the body
+    // is stopped here at the floor's face, its belly on it. (Found by the review of e63320a: from 1,500 m/s some wrecks
+    // lay 20 m under the floor and were called the hull's.)
+    const double FAST = 100, BELLY = 1.2;
+    const V3 here = toRing(f, s.r);
+    const bool plunging = open && here.x * u.x + here.z * u.z > FAST * std::hypot(here.x, here.z);
     int hit = OC_DOCK_HIT_NONE, by = -1;
     double hitBack = -1;
     for (int i = 0; i < NBALLS; ++i) {
@@ -478,10 +493,15 @@ void dockAfterStep(State& s) {
             int what = touch(p, BALLS[i].r, open);
             if (i == 0 && what == OC_DOCK_HIT_HUB && atFace(p)) what = OC_DOCK_HIT_NONE;   // the head at the port: below
             if (!what) what = touchMast(p, BALLS[i].r, sunAz + RING_SPIN * back, sunEl);
+            if (!what && plunging && BALLS[i].part == OC_DOCK_PART_BODY && std::fabs(p.y) < OC_RING_WIDTH_M / 2 && std::hypot(p.x, p.z) > OC_RING_FLOOR_M - BELLY) what = OC_DOCK_HIT_DECK;
             if (what) { hit = what; by = i; hitBack = back; break; }
         }
     }
-    if (by >= 0) { wreck(s, f, hit, BALLS[by].part, hitBack); return; }
+    if (by >= 0) {
+        if (hit == OC_DOCK_HIT_DECK) { s.deck.verdict = OC_DECK_V_CRASHED; s.deck.tdT = timeOf(s) - hitBack; }
+        wreck(s, f, hit, BALLS[by].part, hitBack);
+        return;
+    }
 
     // The head at the port's face.
     const double pen = now[0].y + OC_HUB_PORT_M;   // how far through the face

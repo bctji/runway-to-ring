@@ -447,13 +447,15 @@ it, and kept until it is asked otherwise. Roofed, nothing here touches any fligh
 
 **What stands** (`dock.cpp`, `orbit_core.h`). The rim walls, the hull, the spokes, the hub and its fittings as
 before, and where each spoke ends a yoke, a beam 40 m deep and 70 m along the arc from wall to wall, its underside
-300 m over the floor, where the roof was. Under 300 m the band is clear all the way round. The floor is as solid and
-as landable as the deck, everywhere between the walls: the same gear, the same tyres, the same touchdown limits,
-the same crash on anything else. The deck's crew lands on the pads as it does roofed, and refuses what it refuses
-there; the pilot's hold (6) works anywhere over the floor, eases a sink to a touchdown on it, and onto a yoke to
-a stop 15 m over it. The crew's take-off (7), which roofed knows only the deck, lifts the craft from wherever it
-stands: straight up, from beside a yoke when it is under one, and out of the spokes' plane at once where a spoke
-stands close antispinward, which is the way a craft goes as it sheds the floor's speed.
+300 m over the floor, where the roof was. Under 300 m the band is clear all the way round. Off the flight deck the rim
+walls are 30 m thick, with three terraces of 8 m at their feet, as they are drawn, and the land between them, 434 m each
+way, is as solid and as landable as the deck: the same gear, the same tyres, the same touchdown limits, the same crash on
+anything else. The deck's crew lands on the pads as it does roofed, and refuses what it refuses there; the pilot's hold
+(6) works anywhere over the floor, sinks at up to 8 m/s until there is only the height left to brake in, and eases to a
+touchdown; onto a yoke, a terrace or a wall's top, to a stop 15 m over it. The crew's take-off (7), which roofed knows
+only the deck, lifts the craft from wherever it stands and whichever way it lies: straight up, turning the nose its own
+way only once it is over the terraces, from beside a yoke when it is under one, and out of the spokes' plane at once where
+a spoke stands close antispinward, which is the way a craft goes as it sheds the floor's speed.
 
 **The air** (`ring_air.cpp`, `orbit_ring_air.h`). One function of the height over the floor: sea-level air up to
 30 m, held by the spin exactly as the Earth's is by its weight (dp/dh = −ρω²r); then a 20 m skin in which a field
@@ -502,9 +504,11 @@ crews and the hold reckon with it.
 **Flying in it.** The deck's crews and the pilot's hold know the air's law and take what it gives, or takes, off the
 force they ask of the drive (`deck_internal.h`, `lessAir`), led by the drive's 0.4 s lag; and what they learn of
 their drive in flight they learn less it. That matters: unaware of the air the crew touches down at 0.69 m/s, a firm
-landing. The hold flies the craft jet-borne at any speed, and the air law does not take it over when the dynamic
-pressure rises; asked for (1), that law flies the craft on its wings by the floor's own horizon, which turns under
-it as it goes round, and turns it by the pull there.
+landing. The hold flies the craft jet-borne whichever way the stick is held, and keeps its height first and its speed
+after: tail first or askew the air presses the craft down, and wants its nose about, so there is a speed the hold does not
+pass, and the speed it keeps while the stick is held never runs on ahead of the craft's. The air law does not take the
+craft from it when the dynamic pressure rises; asked for (1), that law flies the craft on its wings by the floor's own
+horizon, which turns under it as it goes round, and turns it by the pull there.
 
 And the wings do carry it. Against the spin the craft weighs less, (ωr − u)²/r: at 100 m/s, 0.3 g. At a fixed
 nose-up attitude and a little thrust it climbs to the skin and rides it, since higher the air is too thin to hold it
@@ -525,10 +529,12 @@ From the tests (`test/test_ring_air.cpp`; `invariants.open_ring_ledger`, `invari
 | | |
 |---|---|
 | what stands, against a model of it written apart | the same at 2,000,000 points in and round the band, for spheres of 0.15 and 5 m |
-| driven at the floor, or a wall, at 50 m/s to 7 km/s | wrecked at its face, 140 m a step or not |
-| let down by hand at eleven places round the floor, under yokes and by the walls | down at 0.31 m/s, and 0.2 mm in a minute after |
+| driven at the floor, or at a wall, at 50 m/s to 7 km/s, 288 ways | wrecked at its face, to 1.5 m, and said to be: 140 m a step or not |
+| let down by hand at eleven places round the floor, under yokes and by the terraces | down at 0.31 m/s, and 0.2 mm in a minute after |
+| let down from 900 m over the floor, the throttle shut | on it in 128 s, sinking at 8 m/s at most and at 0.31 at the touch, 1.8 t left of 3.7 |
 | the crew, from the hold point and back | on the pad in 119 s for 707 kg, 0.298 m/s, 0.94 m from its centre (roofed 711 kg, 0.296 m/s, 0.96 m); off it and at the hold point in 123 s for 734 kg (730) |
-| the crew's take-off from every 2° of the floor at five places across the band, 150 in all | nothing touched; 844 kg on the mean, about 1,500 from under a yoke; from off a pad refused with less than 1,300 kg, and more under a yoke |
+| the crew's take-off from every 2° of the floor at five places across the band, 150 in all | nothing touched; 890 kg on the mean, about 1,420 from under a yoke; from off a pad refused with less than 1,300 kg, and more under a yoke |
+| and from right beside a terrace, whichever way it stands | 0.4 m nearer to it on the way up, at most, than it stood |
 | at rest over the floor, at 2,000 places in the layer, turned any way | 2 × 10⁻¹¹ m/s through the air, and no push at all |
 | twelve seconds' glide from 110 m/s | the energy in the turning frame falls by the drag's work to 2 parts in 10⁷: the lift, 0.43 g of it, does none, as it must on air that turns with the Ring |
 | the work and the energy, down through the skin to the deck, and ten seconds on the wings | the ledger closes to 8 × 10⁻³ J/kg of 10⁵, all of it in the step that crosses the skin's top, and to 10⁻⁶ of 4 × 10⁴; blind to the Ring's air it misses by 7,000 and 16,000 |
@@ -536,18 +542,19 @@ From the tests (`test/test_ring_air.cpp`; `invariants.open_ring_ledger`, `invari
 | the suck-down | 3.98 % of the thrust with the legs on the floor, 0.98 % with the nozzle at 4 m, nothing from 30 m up or in vacuum |
 | the jet's strike, from 290 m up to the legs down and leaning any way | where the drive points, to 10 µm; it presses the floor with the thrust to 10⁻⁹ of it, by the lean's cosine |
 | the crew's landing, 200 draws of the deck's own disturbances, and the suck-down up to a quarter off what the crew reckons | 197 land inside every tolerance and one crashes; roofed, on the same draws, 198 and the same one (`INVARIANTS.md`, G25); 0.318 m/s on the mean against 0.312 |
-| the hold along the floor to 80 m/s, 3.9 kPa | its 20 m kept to 13 mm; let go, the craft brakes nose high, on its wings, off its height by 2.7 m at most, and comes back to it |
+| the hold along the floor to 80 m/s, 3.9 kPa | its 20 m kept to 13 mm; let go, the craft brakes nose high, on its wings, off its height by 1.6 m at most, and comes back to it |
+| the hold whichever way the stick is held, the nose with the spin, against it and across, in still air and in the strongest wind: 48 ways | never more than 3.1 m off its height; to 98 m/s nose first, 83 tail first, 24 sideways; let go, stopped in 66 s at most |
 | on the wings from 100 m/s against the spin, 50 s | 34 to 38 m up, its pitch held over a floor whose level turned 73°; it feels 0.330 g against a pull of 0.331 |
 | banked 15° and 30° there | the path bends at the pull times the bank's tangent to 8 %; the sideslip under 0.12° |
 | the wind, 60 days of it at 12,000 places | as much air comes as goes to 3 × 10⁻⁷ /s, among gradients of 0.04 /s; through a wall or the floor, 2 × 10⁻¹⁴ m/s |
-| 200 days of it at strength 1 | 1.9 m/s on the mean at a person's head, 2.9 at 10 m, 3.5 at 30 m; gusts of 0.45, 0.52 and 0.46 m/s along, across and up; never over 8.5; 106 of the 200 spinward |
-| the crew's landing in 24 winds, at strengths 1 and 3, to 16 m/s | all inside every tolerance: 0.30 m/s, 0.97 m off the centre, drift to 0.07 m/s |
-| the hold, hands off for a minute 20 m up in six winds of strength 3 | within 3 mm of its place (1.8 m if it knew nothing of the wind) |
+| 200 days of it at strength 1 | 1.9 m/s on the mean at a person's head, 2.9 at 10 m, 3.5 at 30 m; gusts of 0.45, 0.52 and 0.45 m/s along, across and up; never over 7.9; 106 of the 200 spinward |
+| the crew's landing in 24 winds, at strengths 1 and 3, to 15 m/s | all inside every tolerance: 0.30 m/s, 0.97 m off the centre, drift under 0.01 m/s |
+| the hold, hands off for a minute 20 m up in six winds of strength 3 | within 4 mm of its place (1.8 m if it knew nothing of the wind) |
 | no wind set, or one of strength 0 | the same flight, bit for bit |
 | once round, by the pilot's controls alone | off the floor after 515 m at 101 m/s; the lap at 27.99 to 28.04 m up and 0.1 m off the centre line at most, feeling 0.2983 g against a pull of 0.2983, on 3.2 % of the drive; down at 79 m/s, sinking 0.44 m/s, and stopped in 1,465 m on the line; six minutes, 506 kg |
 | parked in the plain hold for five minutes, in still air and in a wind of strength 3 | moved 0.2 mm, and 8 mm |
 | rolling at 6 to 7 m/s, the pedals over | it turns as its wheel base says, to 7 % |
-| a run through the skin in a wind, in pieces, and taken up again from inside it | the same, hash for hash |
+| a run through the skin in a wind, and eighty seconds by hand in the hold, on the wheels and on the wings: in pieces, and taken up again on the way | the same, hash for hash |
 | docking and leaving, in either world | the same flight, bit for bit |
 
 Every number of the layer is chosen, and the skin is a fiction; what the air then does is not.
