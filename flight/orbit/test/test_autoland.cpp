@@ -17,12 +17,15 @@
 // TEST: from_all_over_the_wheel
 // TEST: looked_at_before_it_is_flown
 // TEST: joined_part_way
+// TEST: lands_in_a_wind
+// TEST: a_roof_put_back_ends_it
 // TEST: a_pad_by_choice
 // TEST: what_it_says_comes_true
 // TEST: flown_by_hand_on_the_cues
 // TEST: the_director_flies_the_capture_on
 // TEST: hash_covers_the_autoland
 // TEST: monte_carlo_development
+// TEST: monte_carlo_held_out
 
 #include "../core/autoland_internal.h"
 #include "../core/deck_internal.h"
@@ -732,6 +735,58 @@ void joinedPartWay() {
     }
 }
 
+// A wind over the floor (oc_ring_wind), which the craft comes into at 50 m going 43 m/s: it is held to its path and its pad through
+// it, whatever the day, and lands as in still air; in a breeze and in twice that nobody on board is thrown about.
+void landsInAWind() {
+    for (const double strength : {1.0, 2.0, OC_RING_WIND_MAX}) {
+        int landed = 0, waved = 0;
+        double sink = 0, off = 0, path = 0, jerk = 0, bank = 0, most = 0;
+        const int days = 12;
+        for (int day = 0; day < days; ++day) {
+            if (!toOrbit(PROP)) return;
+            oc_step(200 * day);
+            oc_ring_wind(100 + day, strength);
+            const int pad = day % OC_DECK_PADS;
+            CHECK(oc::autolandAtFix(g, pad), "not at the fix");
+            Cabin C;
+            for (const double t0 = now(); now() - t0 < 300 && !g.crashed && g.autoMode == OC_AUTO_AUTOLAND;) {
+                oc_step(1);
+                C.see();
+                if (g.deck.onDeck || now() - t0 < 0.5) continue;
+                const Where w = where();
+                const double s = toGo(w, pad);
+                if (phase() == OC_AL_PH_CONVERT && s > 1) path = std::fmax(path, std::hypot(w.h - OC_DECK_HOVER_M - SLOPE * s, w.c));
+                if (phase() < OC_AL_PH_DESCEND) jerk = std::fmax(jerk, C.jerk), bank = std::fmax(bank, std::fabs(C.bank));
+                most = std::fmax(most, std::hypot(oc_ring_air_out()[OC_RA_WIND_ALONG], oc_ring_air_out()[OC_RA_WIND_ACROSS]));
+            }
+            landed += !g.crashed && (int)dk(OC_DECK_TD_VERDICT) == OC_DECK_V_LANDED && (int)dk(OC_DECK_TD_PAD) == pad;
+            waved += g.autoland.waved != 0;
+            sink = std::fmax(sink, dk(OC_DECK_TD_SINK));
+            off = std::fmax(off, dk(OC_DECK_TD_OFF));
+        }
+        std::printf("  strength %.0f, %.1f m/s at the most it met: %d of %d days land, %d waved off; %.2f m off the path converting, the touch at %.2f m/s, %.2f m off; %.2f m/s3, the wings %.1f deg off level\n",
+                    strength, most, landed, days, waved, path, sink, off, jerk, bank);
+        CHECK(landed == days && waved == 0 && most > strength, "%d of %d, %d waved off, a wind of %.1f m/s", landed, days, waved, most);
+        CHECK(path < 1 && sink < 0.35 && off < 0.5, "%.2f m off the path, %.2f m/s, %.2f m off", path, sink, off);
+        if (strength < 2.5) CHECK(jerk < 1.6 && bank < 2, "%.2f m/s3, %.1f deg", jerk, bank);
+    }
+}
+
+// The roof can be put back on while the craft is still far off (oc_world). There is no way in then: the autoland says so and
+// leaves the craft to the approach's crew, which takes it to the hold point; it does not go on to fly into the roof.
+void aRoofPutBackEndsIt() {
+    if (!toOrbit(PROP)) return;
+    oc_auto(OC_AUTO_AUTOLAND);
+    oc_step(3000);
+    const double range = get(OC_PORT_RANGE);
+    CHECK(phase() == OC_AL_PH_TRANSFER && oc_world(OC_WORLD_ROOFED) == OC_WORLD_ROOFED, "in %s, the world %d", phaseName(phase()), oc_world(-1));
+    oc_step(1);
+    CHECK(g.autoMode == OC_AUTO_APPROACH && phase() == OC_AL_PH_NONE && (int)al(OC_AL_REFUSED) == OC_AL_NO_ROOFED, "flown by %d, in %s, for %.0f", g.autoMode, phaseName(phase()), al(OC_AL_REFUSED));
+    for (const double t0 = now(); now() - t0 < 1500 && !g.crashed && get(OC_PORT_RANGE) > 5;) oc_step(50);
+    CHECK(!g.crashed && get(OC_PORT_RANGE) < 5, "%.0f m off the hold point, crashed %d", get(OC_PORT_RANGE), g.crashed);
+    std::printf("  roofed %.1f km off, the approach's crew has it, and holds it %.1f m off the hold point\n", range / 1000, get(OC_PORT_RANGE));
+}
+
 // The pad asked for is the pad it lands on; changed in the coast it flies to the new one; and once the push is near the change
 // is refused, and says so by giving the pad it keeps.
 void aPadByChoice() {
@@ -984,6 +1039,9 @@ void judge(const Pool& P) {
 
 // RA8 in the pools: the development pool, which the autoland was tuned on.
 void monteCarloDevelopment() { judge(flyPool(1, 100)); }
+// And one held out: draws no pool of the sketch's had flown, flown once, with the autoland settled, and reported as they came
+// (README.md).
+void monteCarloHeldOut() { judge(flyPool(40001, 100)); }
 
 struct Test { const char* name; void (*fn)(); };
 const Test tests[] = {
@@ -1002,12 +1060,15 @@ const Test tests[] = {
     {"from_all_over_the_wheel", fromAllOverTheWheel},
     {"looked_at_before_it_is_flown", lookedAtBeforeItIsFlown},
     {"joined_part_way", joinedPartWay},
+    {"lands_in_a_wind", landsInAWind},
+    {"a_roof_put_back_ends_it", aRoofPutBackEndsIt},
     {"a_pad_by_choice", aPadByChoice},
     {"what_it_says_comes_true", whatItSaysComesTrue},
     {"flown_by_hand_on_the_cues", flownByHandOnTheCues},
     {"the_director_flies_the_capture_on", theDirectorFliesTheCaptureOn},
     {"hash_covers_the_autoland", hashCoversTheAutoland},
     {"monte_carlo_development", monteCarloDevelopment},
+    {"monte_carlo_held_out", monteCarloHeldOut},
 };
 
 }   // namespace

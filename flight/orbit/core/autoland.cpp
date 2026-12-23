@@ -599,7 +599,7 @@ int chooseLength(State& s, double t) {
 }
 
 // The plan made again from where the craft is, to the same end at the same time, its push going on from the one the craft
-// has. If none is found the plan flown goes on.
+// has. If none is found, or none that is clear of the Ring, the plan flown goes on, which was.
 bool captureAgain(State& s, double t) {
     AutolandState& k = s.autoland;
     const double tf = k.planEnd - t;
@@ -607,9 +607,13 @@ bool captureAgain(State& s, double t) {
     Start st = startNow(s, t);
     st.u = k.last;
     PlanResult res;
+    Flown p;
     ++k.planSolves;
-    const bool ok = captureFrom(k, st, tf, 0, &k.plan, 0, T_DIM, res) && storeRamped(res, k.plan);
-    if (ok) k.fb[0] = k.fb[1] = k.fb[2] = 0;   // what the feedback was giving is in the plan's first push now
+    const bool ok = captureFrom(k, st, tf, 0, &k.plan, 0, T_DIM, res) && storeRamped(res, p) && planClear(s, p);
+    if (ok) {
+        k.plan = p;
+        k.fb[0] = k.fb[1] = k.fb[2] = 0;   // what the feedback was giving is in the plan's first push now
+    }
     k.planStatus = res.status;
     if (!ok) ++k.planFails;
     return ok;
@@ -899,8 +903,6 @@ bool autolandAtFix(State& s, int pad) {
     return true;
 }
 
-void autolandFinal(State& s) { beginFinal(s.autoland, navOf(s, frameAt(timeOf(s)))); }
-
 int autolandByHand(State& c, const Local&, double* throttle) {
     const Frame f = frameAt(timeOf(c));
     const Over o = navOf(c, f);
@@ -1009,6 +1011,14 @@ void autolandCrew(State& s, const Local& L, double* throttle) {
         s.gear = 1;
         k.turning = 0;
         idle(s, throttle);
+        return;
+    }
+    if (!ringOpen(s)) {   // the roof put back on while the craft was still far off (oc_world): there is no way in any more
+        k.refused = OC_AL_NO_ROOFED;
+        k.phase = OC_AL_PH_NONE;
+        k.turning = 0;
+        s.autoMode = OC_AUTO_APPROACH;
+        s.holdValid = 0;
         return;
     }
     if (k.phase == OC_AL_PH_TRANSFER) { s.gear = 0; transfer(s, L, f, timeOf(s)); return; }

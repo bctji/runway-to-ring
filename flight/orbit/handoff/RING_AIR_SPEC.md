@@ -238,10 +238,15 @@ structures under 25 m or encloses what rises higher. The spoke lifts are sealed 
 The Elysium approach as an airliner flies one. The craft comes in along the band, antispinward, nose
 first, on a glide path fixed in the Ring's frame: a straight line in the floor's own coordinates, so seen
 from the stars it is a spiral, the craft in a steady turn about the Ring's axis, about 1.6° a second at
-the final approach fix (half a standard-rate turn), its pull growing from 0.39 g to 1 g as it slows. It
+the final approach fix (half a standard-rate turn), its pull growing from 0.37 g to 1 g as it slows. It
 decelerates down the path to a decision point just above the air, then converts as the F-35B does, the
 swivel going down as the speed goes, through the skin into the air, to a hover 20 m over the pad, and
-descends to the touch. The deck crew's hover, descent and touchdown are reused as they are.
+descends to the touch.
+
+*Built* in the sketch's core (`core/autoland.cpp`, `core/deck_plan.cpp`'s `planRamped`; tests RA8 to RA13
+and RA15 in `test/test_autoland.cpp`). This section says what was built. It was first written from a point
+mass flown along the path; the craft itself asked for something else in several places, and 4.9 says where
+and why. The numbers are the core's, native.
 
 ### 4.2 The frame and the coordinates
 
@@ -251,100 +256,133 @@ and their rates; y is the Ring's axis.
 
 The approach is antispinward: the craft comes from +s toward the pad. It costs least: the coast out from
 the hold point already moves antispinward in the Ring's frame (at rest among the stars, the floor sweeps
-past at 221.5 m/s), and the pull is lightest that way. Spinward, the same path would pull 1.77 g at the fix
-and ask 593 kN there, 0.84 of `T_MAX`, and cost about 0.74 t more: 575 kg for the capture and 1,117 kg
-from the fix to the hover point, against 314 and 635 (the estimate with the spin's sign turned over).
+past at 221.5 m/s), and the pull is lightest that way. Spinward, the same path would pull 1.8 g at the fix
+(from the frame's kinematics, (ω + u/R)²ρ; not flown).
 
 ### 4.3 The path
 
 | point | h | s (out from the pad) | speed along the path | what |
 |---|---|---|---|---|
-| FAF, the final approach fix | 200 m | 1,713 m | 80 m/s | the capture's end, on the path, established |
-| DP, the decision point | 60 m | 381 m | 30 m/s | 10 m over the air's top: continue or wave off |
-| HP, the hover point | 20 m | 0 | 0 | over the pad's centre: the deck crew's hover |
+| FAF, the final approach fix | 200 m | 3,435 m | 80 m/s | the capture's end, on the path, established |
+| DP, the decision point | 60 m | 763 m | 47.6 m/s | 10 m over the air's top: continue or wave off |
+| HP, the hover point | 20 m | 0 | 0 | over the pad's centre: the hover |
 
-- The glide path: h = 20 m + s · tan 6°, aimed at the hover point, not at the floor; `OC_AL_GLIDE_DEG` 6.0.
-  An airliner's is 3°; a VTOL's decelerating approach is steeper. At 6° the FAF is under the yokes'
-  300 m level, and for the farthest pad (the spinward one, 400 m from the deck's centre) it is 2,113 m
-  from the centre, 505 m short of the nearest spoke's yoke at 2,618 m: the capture comes down into the
-  band between spokes.
+- The glide path: h = 20 m + s · tan 3°, aimed at the hover point, not at the floor; `OC_AL_GLIDE_DEG` 3.0,
+  an airliner's. For the farthest pad (the spinward one, 400 m from the deck's centre) the fix is 3,835 m
+  from the centre, past the nearest spoke's yoke at 2,618 m: the final passes under that yoke with 120, 141
+  and 162 m to spare for the three pads, and the capture's push is over before it.
 - Laterally, on the pad's line, y = 0 (the pads are on the band's centre line).
-- The speed: scheduled by the distance to go along the path, d, at constant decelerations, the sketch's own
-  law from the booster lander (`docs/provenance.md` §1h): V = √(2 a_c d) inside the DP, and
-  V = √(V_DP² + 2 a_f (d − d_DP)) from the FAF to the DP, so a_f = 2.05 m/s² and a_c = 1.18 m/s².
-- The nose: along the path, antispinward, wings level to the floor; the deck crew's allocator
-  (`vectored`) sets the attitude and the swivel for the force asked (§4.5), as it does for the plans.
+- The speed is not looked up by place, and no deceleration is chosen. What is held is the thrust's lean back
+  from the vertical, 13°, and the cabin's 15° nose up; the slowing follows from the frame's own equations,
+  s̈ = (tan λ · ρψ̇² − 2 tan γ · ṡψ̇) / (ρ/R − tan γ tan λ), with λ the lean and γ the path's angle, and grows
+  from 0.64 m/s² at the fix to 2.08 as the weight comes on. In the last 8 s λ and the cabin go to nothing
+  together on a smoothstep, and the craft comes to rest level over the pad. The schedule is that worked back
+  from rest, once, as a table by the time to go: 72.2 s from the fix, 32.7 from the decision point.
+- The nose: along the path, antispinward, wings level to the floor.
 
 ### 4.4 The phases
 
 | phase | from | does | to the next when |
 |---|---|---|---|
-| TRANSFER, DEPART | the engage, as now | to the hold point if not near it; out into the wheel, as `OC_AUTO_DECK` does | out of the hub's neighbourhood |
-| CAPTURE (new) | DEPART's end | a plan of least propellant (`deck_plan`, lossless convexification) whose end is the FAF's state, not the gate: position on the path at 200 m, velocity along it at 80 m/s; coasting weightless meanwhile, as now | at the FAF, within 10 m and 2 m/s of it |
-| FINAL (new) | the FAF | tracks the path and the speed (§4.5); vacuum all the way | at the DP: continue if within the DP's window, else WAVE-OFF |
-| CONVERT (new) | the DP | the same law down the path's last 381 m, decelerating to the hover point; the swivel turns down with the speed; through the skin into the air (the air arrives at 50 m; the skin takes about 9 s, at 26 down to 15 m/s) | at the hover point, within 3 m and 1 m/s |
-| HOVER, DESCEND, LANDED | the hover point | the deck crew's own, unchanged, with the jets' suck-down now acting in air | as now |
-| WAVE-OFF (new) | FINAL, CONVERT | stop on the path and climb to 60 m; then the deck crew's own way when riding over the deck: hover to the pad, descend | the hover point reached |
+| TRANSFER | the engage, if no plan may start where the craft is (beside the hub, far off) or none is clear | to the hold point, on the small thrusters | there, still |
+| DEPART | the choice of a plan, 17 made in 0.34 s | turns for the plan's first push, and pushes out | that push is over |
+| CAPTURE | the coast | weightless, turning once for the push to come; then that push, whose end is the FAF's state, the force included; the plan made again every 8 s, then 3, until 8 s before the push | the plan's end: the FAF |
+| FINAL | the FAF | the path and the schedule (§4.5); vacuum all the way | at the DP: continue if within the DP's window, else WAVE-OFF |
+| CONVERT | the DP | the same law down the path's last 763 m; through the skin into the air (from 50 m, going 43 m/s, to 30 m, going 26, in 11 s) | at the hover point, within 3 m and 1 m/s |
+| HOVER, DESCEND, LANDED | the hover point | a second settled, then down: the deck crew's profile, to 0.25 m/s | as the deck crew's |
+| WAVE-OFF | FINAL, CONVERT | the same approach 40 m higher, on the same clock: to a hover over the pad at 60 m, over the air, and down from there | that hover |
 
 Waves off from FINAL or CONVERT: vertical error over 15 m (3 dots), lateral over 20 m (2 dots), speed off
-the schedule by more than 10 m/s, or the pad not clear. At the DP the window is tighter: 5 m vertical,
-10 m lateral, 5 m/s. A wave-off is the VTOL's missed approach: there is no runway to fly past, so it stops
-and hovers above the air, then takes the pad from the hover as the deck crew already does.
+the schedule by more than 10 m/s, or asked to (`oc_autoland_waveoff`: the pad not clear). At the DP the
+window is tighter: 5 m vertical, 10 m lateral, 5 m/s.
+
+It is engaged from wherever the deck crew can be: orbit within 50 km, the hub's port let go of, the hold
+point, inside the wheel, over the deck; and also part way down the path, within 60 m below or 120 above it,
+80 m to a side and 25 m/s of the schedule. The pad is the nearest or the one asked for (`oc_autoland_pad`),
+and may be changed in the coast until 12 s before the push.
 
 ### 4.5 The law
 
-In the floor's coordinates the craft is commanded accelerations, then the deck crew's own functions turn
-them into a force and the force into the attitude, swivel and throttle:
+**On the path.** A clock runs down the schedule. When a phase begins, what the craft is off the path by, in
+place, speed and acceleration, is carried in the reference, and eased to nothing there with its speed, its
+acceleration and its jerk bounded (12 m/s; 1, 1 and 0.3 m/s² along, up and across; 0.8, 0.8 and 0.3 m/s³): no
+phase begins with a step in what is asked. The feedback is the deck hover's, gain for gain (0.6 /s on the
+rate and 0.15 /s on the place along and across, 1.0 and 0.3 up), its own acceleration changing no faster than
+0.6, 1.0 and 0.4 m/s³. Then, as the deck's crew does:
 
-    s̈_cmd = s̈_ref + k_s (ṡ_ref − ṡ)                         along the path: speed by position, no place loop
-    ḧ_cmd = ḧ_ref + k_hp (h_ref(s) − h) + k_hv (ḣ_ref − ḣ)   on the glide path
-    ÿ_cmd = k_yp (0 − y) + k_yv (0 − ẏ)                      on the pad's line
-    f     = forceFor(over, frame, s̈_cmd, ḧ_cmd, ÿ_cmd, tide) − aero_est / m
-    vectored(state, local, f, nose_antispinward, up, spin, tilt ≤ 30°, &throttle)
+    f     = forceFor(over, frame, s̈, ḧ, ÿ, tide)
+    drive, now = lessAir(state, f, spin)          what the air gives taken off, once; led by the drive's lag
+    allocate(drive, nose, top, 15°)               the attitude and the swivel; up to 0.35 m/s² across is the small thrusters'
+    push(drive, now)                              the throttle, and the small thrusters for the rest
 
-`forceFor` carries the turning frame exactly (centrifugal and Coriolis, from the floor's rates) and the
-Earth's tide; nothing of the frame is approximated in the law. The gains are the hover's: k_hp 0.3 /s,
-k_hv 1.0 /s on height; k_yp 0.15 /s, k_yv 0.6 /s across, critically damped; k_s 0.5 /s along. The thrust
-asked stays under 0.9 of `T_MAX`, which leaves headroom: the most the path asks is at the hover point,
-332 kN for 33.4 t, 0.47 of `T_MAX`.
+and the cabin is turned to that attitude at no more than 5°/s and 3°/s². `forceFor` carries the turning frame
+exactly (centrifugal and Coriolis, from the floor's rates) and the Earth's tide; nothing of the frame is
+approximated in the law. The thrust asked stays under 0.9 of `T_MAX`; it is 0.46 at the most.
+
+**To the path.** The capture is a plan of least propellant, a second-order cone program as the deck crew's
+(lossless convexification), but for passengers. Its force runs straight from node to node (a first-order
+hold, `planRamped`), so its rate of change is bounded everywhere and not only between holds: 1 m/s³, and 0.6
+in the last 18 s. It is at most 9 m/s², and turns no faster than 4°/s among the stars, since the cabin turns
+with it and it comes through the seats: a cone about the way it has, known only from a plan made before, so
+the length is chosen with the turn free (ten across the bracket, four by golden section) and the one chosen
+made again three times about its own ways, its last push let begin 12, 8 and then 4 s sooner. Between the
+pushes no more than the small thrusters' 0.25 m/s²: a node left free at the end of the coast's long intervals
+is a push all along one. It keeps 85 m off the spokes' plane and 70 m inside the yokes until 24 s before the
+fix; and before it is flown its whole path is run through the core's own contact, 30 m clear of everything.
+
+**By hand**, the same path by place, with no clock: `OC_AL_FD_*`, and the director's shadow (§5).
 
 ### 4.6 The numbers
 
-A point mass of 34 t flown exactly along the path (the estimate of §5.5, not the core):
+From the hold point to the middle pad, flown on the core:
 
-| t | out | h | speed | pull | thrust | air |
-|---|---|---|---|---|---|---|
-| 0 s | 1,713 m | 200 m | 80.0 m/s | 0.39 g | 133 kN | 0 |
-| 5.4 s | 1,312 m | 158 m | 68.9 m/s | 0.46 g | 181 kN | 0 |
-| 11.9 s | 912 m | 116 m | 55.6 m/s | 0.55 g | 206 kN | 0 |
-| 20.5 s | 512 m | 74 m | 38.0 m/s | 0.68 g | 245 kN | 0 |
-| 26.7 s | 313 m | 53 m | 27.2 m/s | 0.76 g | 261 kN | 0 |
-| 36.0 s | 113 m | 32 m | 16.3 m/s | 0.85 g | 289 kN | 96 % |
-| 49.5 s | 0 | 20 m | 0 | 0.99 g | 332 kN | 100 % |
+| t | phase begins | out | h | along the floor | pull | drive | propellant used |
+|---|---|---|---|---|---|---|---|
+| 0 s | DEPART | | the hold point | 0 | 0 | | 0 |
+| 19.2 s | CAPTURE, the coast | | 4,632 m | 15 m/s | 0 | shut | 83 kg |
+| 93.9 s | its push | 7,731 m | 859 m | 184 m/s | | | |
+| 124.7 s | FINAL | 3,432 m | 199.9 m | 79.9 m/s | 0.374 g | 0.18 | 391 kg |
+| 164.3 s | CONVERT | 762 m | 59.9 m | 47.5 m/s | 0.606 g | 0.29 | 714 kg |
+| 193.6 s | HOVER | 1 m | 20.0 m | 1.0 m/s | 0.988 g | 0.46 | 1,065 kg |
+| 195.8 s | DESCEND | 0 | 20.0 m | 0 | 0.996 g | 0.46 | 1,100 kg |
+| 211.3 s | the touch | 0 | | 0 | 1 g | | 1,356 kg |
 
 ### 4.7 Propellant
 
-| part | time | propellant |
+| part | estimated by the point mass | flown |
 |---|---|---|
-| CAPTURE, from the hold point: out at 40 m/s, a 120 s coast, one burn of 140 m/s | about 130 s | 314 kg (274 to 359 for 20 to 60 m/s out) |
-| FINAL and CONVERT, the FAF to the hover point | 49.5 s | 635 kg |
-| HOVER 8 s and the descent | 20.2 s | 335 kg |
-| **the autoland** | **about 200 s** | **about 1.28 t** |
-| the least-propellant crew, measured in the tour at 7eccaf8 (from the hub's port, by way of the hold point) | 168 s | 692 kg |
+| CAPTURE, from the hold point | about 130 s, 314 kg | 125 s, 391 kg |
+| FINAL and CONVERT, the FAF to the hover point | 49.5 s, 635 kg | 69 s, 674 kg |
+| the hover and the descent | 20.2 s, 335 kg | 19 s, 297 kg |
+| **the autoland** | **about 200 s, about 1.28 t** | **213 s, 1.36 t** |
+| the least-propellant crew (`test_deck`'s, from the hold point) | | 119 s, 711 kg |
 
-The tour today: 4,388 kg at orbit, 3,696 on the pad, 2,966 back at the hold point, 2,554 at the stop on
-17C. With the autoland in place of the least-propellant landing, about 1.97 t at the stop. No refuelling
-is needed. The crew refuses the autoland if its estimate (the capture's plan, plus 1.0 t for the rest)
-would leave less than `OC_AL_RESERVE_KG`, 1,500 kg: enough to take off again and fly home.
+The crew refuses the autoland if it would land with less than `OC_AL_RESERVE_KG`, 1,500 kg: enough to take off
+again and fly home. It reckons that at the engage, and again with its plan made; from the hold point it takes the
+craft with 2,852 kg and no less.
 
 ### 4.8 Clearances
 
 From the FAF on, the craft is inside the band, under the yokes' level, where nothing stands but the
 floor, low buildings (under 25 m, §3.5) and the walls 500 m to either side. The path is over 60 m until
-the DP, and from the DP on it is over the deck itself, but for the spinward pad, whose DP is 31 m short of
-the deck's end, at 60 m. Before it, CAPTURE plans among the spokes as the deck crew already
-does (60 m off the Ring's plane, `OC_DECK_SIDE_M`), with the FAF as its end. A sweep over the whole flight
-holds every part of the Ring at least 30 m from the craft (RA10).
+the DP, which is 763 m out: for the spinward pad 413 m past the deck's end, over the land. Before the fix
+CAPTURE plans among the spokes, 85 m off the Ring's plane. A sweep over the whole flight holds every part of the
+Ring at least 30 m from the craft (RA10): 78 m at the least.
+
+### 4.9 What the craft changed, and why
+
+| the point mass had | it is | because |
+|---|---|---|
+| a 6° path | 3° | at 6°, slowing as the spec had it, the thrust must lean 31° back at the fix, where the craft weighs 0.39 g, and 11° at the DP; the swivel stops at straight down, so the cabin would rear up by that much, past the spec's own 30° |
+| two constant decelerations, 2.05 and 1.18 m/s² | a constant lean, 13° | they step by 0.87 m/s² at the DP, a jolt; a constant lean has no step anywhere, keeps the cabin still at 15° nose up and the push through the seats, and at 3° is an airliner's picture: the pad on the nose at the fix |
+| the FAF 1,713 m out, the DP at 30 m/s | 3,435 m, 47.6 m/s | what 200 m and 60 m come to at 3° on that schedule |
+| speed scheduled by the place | by a clock, the offset eased in the reference | near the hover the speed by place falls as the root of the distance, and turns a metre of error into a jolt; a phase taken up off the path would begin with a step |
+| at the DP, 30 m/s, and 26 into the skin | 47.6, and 43 into the skin | the longer path; the air is in the crew's own reckoning (`lessAir`). Without that the crew's model of its drive took the wing's lift for thrust, and it converted 4 m low |
+| WAVE-OFF: stop on the path, climb to 60 m, hover to the pad | the same approach 40 m higher | stopped up to 3 km short, the craft would hover the rest at 6 m/s, minutes at one g and tonnes of propellant |
+| `deck_plan`'s plan with another end | a plan whose force runs straight from node to node | the deck crew's holds its force over each interval and may step it by 5 m/s³; a passenger would feel each |
+| 60 m off the spokes' plane | 85 m, and 70 m inside the yokes | RA10's 30 m for the wings, too; and a straight way from far out in the wheel to the fix goes through a yoke |
+| nothing of the hub | every way looked at whole first | from beside the hub, 39 of 235 starts struck it, its radiators or its solar arrays |
+| the touch at the deck crew's 0.3 m/s | 0.25 m/s | the descent is slewed for comfort, and the navigation's error comes on top: 0.41 m/s at the worst of the pool |
 
 ## 5. What the pilot sees and hears
 
@@ -355,7 +393,7 @@ holds every part of the Ring at least 30 m from the craft (RA10).
 | the mode | AUTOLAND and the phase: CAPTURE, FINAL, CONVERT, HOVER, DESCEND, LANDED, WAVE-OFF |
 | the deviations | vertical, 1 dot = 5 m; lateral, 1 dot = 10 m; two dots full scale, as the sketch's ILS draws them for 17C (`fd-hud.js`) |
 | the speed | along the path, in the Ring's frame, with the schedule's bug; the sink |
-| the pull | in g: 0.39 at the FAF to 1.00 on the pad, the number that says the frame turns |
+| the pull | in g: 0.37 at the FAF to 1.00 on the pad, the number that says the frame turns |
 | the air | AIR and σ in percent with the pressure in kPa; 0 until 50 m, then counting up through the skin |
 | to go | the distance to the pad along the floor and the time |
 | the path | gates every 200 m along it, 20 m wide and 10 m tall, curving with the floor; the hover point marked over the pad |
@@ -368,7 +406,7 @@ the sketch's crews, and gives its cues on the same display.
 
 Silence outside the hull and the craft's structure-borne voices inside, through the capture and the
 final approach; at about 50 m the plume meets the skin and the roar fades in over the skin's
-nine seconds; in the hover the full sound of a jet in air over plating, its echo off the deck, and the dust.
+eleven seconds; in the hover the full sound of a jet in air over plating, its echo off the deck, and the dust.
 
 ### 5.3 The picture
 
@@ -379,18 +417,18 @@ limb looks. The plume closing from a fan to a column as it comes down through th
 ### 5.4 Why the order matters
 
 The approach is in vacuum until the last 50 m. That is the point of the fiction: the show (the air
-arriving, the sound, the dust, the plume) is concentrated in the last nine seconds of the conversion and
-the hover, after a long, quiet, precise approach in a turning frame.
+arriving, the sound, the dust, the plume) is concentrated in the end of the conversion and the hover, the
+last three quarters of a minute, after a long, quiet, precise approach in a turning frame.
 
 ### 5.5 How these numbers were made
 
-`node flight/orbit/tools/ring_air_estimate.mjs` prints them. A point mass flown exactly along the path in
-the Ring's turning frame: the specific force from the path's own accelerations and the frame's centrifugal and Coriolis terms, the mass falling at a specific impulse of
-2,000 s, from 34 t at the FAF; the hover and descent by the deck crew's descent law (2 m/s, easing at
-0.45 m/s² to 0.3 m/s at the touch); the capture as a radial departure, a coast and one burn. The tour's
-propellant from the native core at 7eccaf8, flying the tour's sequence (crew to orbit, dock, the deck
-landing, take-off, the flight home). The core's own flight of the autoland will differ; RA8 records what
-it measures.
+The flown ones are the core's: `test/test_autoland.cpp` prints them, but for 4.6's and 4.7's, which are the same flight
+as its `lands_on_each_pad` read phase by phase. The estimates that 4.7 and 4.9 set beside them were made before there was
+an autoland to fly: `node flight/orbit/tools/ring_air_estimate.mjs` prints them. A point mass flown exactly along the 6°
+path in the Ring's turning frame: the specific force from the path's own accelerations and the frame's centrifugal and
+Coriolis terms, the mass falling at a specific impulse of 2,000 s, from 34 t at the FAF; the hover and descent by the deck
+crew's descent law (2 m/s, easing at 0.45 m/s² to 0.3 m/s at the touch); the capture as a radial departure, a coast and
+one burn.
 
 ## 6. Acceptance tests
 
