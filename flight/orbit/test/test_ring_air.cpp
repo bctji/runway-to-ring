@@ -36,6 +36,7 @@
 // TEST: once_round_on_the_wings
 // TEST: on_its_wheels
 // TEST: what_a_touchdown_takes
+// TEST: the_skin_is_no_sound_barrier
 // TEST: replays_in_the_ring_s_air
 // TEST: replays_by_hand
 // TEST: hash_covers_the_ring_air
@@ -1253,6 +1254,36 @@ void whatATouchdownTakes() {
     }
 }
 
+// Coming out through the top of the Ring's air, or into it, the craft changes one air for another, and its Mach number with
+// them, from a few hundredths to 26; that is no passing of Mach 1, and nobody hears a boom. Flying faster than sound in the
+// Ring's air is.
+void theSkinIsNoSoundBarrier() {
+    auto boom = [](int i) { return oc_boom_out()[i]; };
+    if (!overTheRing(OC_WORLD_OPEN)) return;
+    placeOver(140, 0, 20);
+    oc_sas(OC_SAS_DECK);
+    oc_step(10);
+    const double up0 = boom(OC_BOOM_CROSSINGS), at0 = boom(OC_BOOM_CROSS_T);
+    double top = 0;
+    oc_controls(0, 0, 0, 1, 0, 0, 0, 1, 0);
+    for (int i = 0; i < 700; ++i) { oc_step(1); top = std::fmax(top, get(OC_MACH)); }
+    const double high = dk(OC_DECK_HEIGHT);
+    oc_controls(0, 0, 0, 0, 0, 0, 0, 1, 0);
+    oc_step(900);
+    CHECK(high > 80 && dk(OC_DECK_HEIGHT) < 40 && top > 20, "to %.0f m and back to %.0f, at Mach %.1f at most", high, dk(OC_DECK_HEIGHT), top);
+    CHECK(boom(OC_BOOM_CROSSINGS) == up0 && boom(OC_BOOM_CROSS_T) == at0, "%g passings of Mach 1, the last at %.1f m/s", boom(OC_BOOM_CROSSINGS) - up0, boom(OC_BOOM_CROSS_TAS));
+    if (!overTheRing(OC_WORLD_OPEN)) return;
+    placeOver(140, 0, 25, -330, 0, 0, oc::PI);
+    oc::g.nozzle = 0;
+    oc::g.gear = 0;
+    oc::g.thr = 1;
+    oc_controls(0, 0, 0, 1, 0, 0, 0, 0, 0);
+    const double up1 = boom(OC_BOOM_CROSSINGS);
+    for (int i = 0; i < 100 && ra(OC_RA_INSIDE) == 1 && get(OC_MACH) < 1.05; ++i) oc_step(1);
+    std::printf("  up through the skin and down again, Mach %.2f at most: no passing; along the floor to Mach %.2f: one, at %.1f m/s\n", top, get(OC_MACH), boom(OC_BOOM_CROSS_TAS));
+    CHECK(boom(OC_BOOM_CROSSINGS) == up1 + 1 && std::fabs(boom(OC_BOOM_CROSS_TAS) - 340.29) < 1, "%g passings, the last at %.1f m/s", boom(OC_BOOM_CROSSINGS) - up1, boom(OC_BOOM_CROSS_TAS));
+}
+
 // A flight through the Ring's air replays: the deck landing, a wind over the floor and the suck-down off what the crew
 // reckons, in one call between marks and in pieces of seven steps, and taken up again from where it was parked in the
 // skin: hash for hash.
@@ -1575,6 +1606,7 @@ const Test tests[] = {
     {"once_round_on_the_wings", onceRoundOnTheWings},
     {"on_its_wheels", onItsWheels},
     {"what_a_touchdown_takes", whatATouchdownTakes},
+    {"the_skin_is_no_sound_barrier", theSkinIsNoSoundBarrier},
     {"replays_in_the_ring_s_air", replaysInTheRingsAir},
     {"replays_by_hand", replaysByHand},
     {"hash_covers_the_ring_air", hashCoversTheRingAir},
