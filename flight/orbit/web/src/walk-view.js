@@ -116,7 +116,7 @@ const v = {
   // the open world's: where this walk began; the way down the ladder still to be seen, s; the land and who tells the core
   // of it; its frame; the ball's path; a throw being wound up; what was last said of the air
   began: null, down: null, land: null, stage: null, play: null, wind: null, airSaid: '', place: null, throwAt: 0,
-  terminal: null, readingOn: false, reading: 0, useHeld: false,   // the hangar's screen, and how far the eye has leant in to it
+  terminal: null, readingOn: false, reading: 0, useHeld: false, worldOpen: false,   // the hangar's screen, and how far the eye has leant in to it
 };
 
 // What the open land's plan says is where the walker is (walk-world.js's plan), or null.
@@ -142,11 +142,18 @@ function start(ctx, place) {
     return false;
   }
   const o = v.core.reset(place), open = o.open > 0.5;
+  if (v.world && v.worldOpen !== open) {   // the last walk was in the other world
+    if (v.world.dispose) v.world.dispose();
+    v.world = null;
+  }
   if (!v.world) {
-    v.world = new WalkWorld(v.core.boxes(), { open });
+    v.world = new WalkWorld(v.core.boxes(), ctx);
+    v.worldOpen = open;
+    v.quality = null;
     v.cam = new THREE.PerspectiveCamera(60, 1, 0.05, NEAR_SPLIT);
+    v.world.camera = v.cam;
     v.toEcef = ctx.frames.threeToEcef(ctx.START.lat, ctx.START.lon);
-  } else if (v.world.setOpen) v.world.setOpen(open, v.core.boxes());
+  }
   if (open) {
     if (!v.stage) v.stage = new OpenStage();
     if (!v.play) v.play = new BallPlay();
@@ -396,7 +403,8 @@ function draw(ctx, o, f) {
   // the Earth: where it is from the ring, and how much of the face it turns to the ring the Sun lights
   const toEarth = fr.unit(fr.sub([0, 0, -fr.RE], eyeSite)), litPart = 0.5 * (1 - fr.dot(sunSite, toEarth)), earth = siteDirToRing(F, toEarth);
   const L = v.world.light;
-  if (L && L.uSun) {
+  if (v.world.setLight) v.world.setLight({ sun, lit, earth, litPart, t: s.t });
+  else if (L && L.uSun) {
     L.uSun.value.set(...sun);
     L.uSunLight.value.set(...(lit ? [1.75, 1.65, 1.5] : [0, 0, 0]));
     L.uHaze.value.set(...(lit ? [0.34, 0.38, 0.44] : [0.2, 0.22, 0.26]));
@@ -428,14 +436,17 @@ function draw(ctx, o, f) {
   // its update is not called.
   const P = [s.siteE, s.siteN, s.siteU];
   Object.assign(ctx, { cam: eyeSite, rel, up: fr.unit(fr.add(eyeSite, [0, 0, fr.RE])), alt, sunSite, P, axes: fr.bodyAxes([s.qw, s.qx, s.qy, s.qz]) });
-  if (open) v.stage.place(ctx, view, { sun, lit, litPart, earth, o });
+  const near = open && v.world.open ? v.world : null;   // the near world, where it draws the open one
+  if (open) v.stage.place(ctx, view, { sun, lit, litPart, earth, o, world: near });
   if (!enclosed) {
     for (const feature of FEATURES) if (SEEN.has(feature.name) && feature.update) feature.update(ctx);
     aimSky();   // as it was, should the sky have turned it (its telescope is the flight's)
   }
+  aimWalk(eye, view.fwd, lean, fov, aspect);
+  if (v.world.before) v.world.before(renderer, v.cam);   // what it draws for itself first: its shadows, its mirrors
   // the passes, through the page's pipeline: at low straight to the canvas, above it into a multisampled
   // half-float picture that glows where it is brighter than white and is tone-mapped once (pipeline.js)
-  const passes = () => { drawPasses(ctx, { open, enclosed, camera, rel, alt, eye, sunSite, F, fwd: view.fwd, lean, fov, aspect }); };
+  const passes = () => { drawPasses(ctx, { open, near, enclosed, camera, rel, alt, eye, sunSite, fov, aspect }); };
   if (ctx.pipeline) ctx.pipeline.render(passes);
   else {
     renderer.setRenderTarget(null);
@@ -465,19 +476,26 @@ function scissored(renderer, win, fn) {
   }
 }
 
-function drawPasses(ctx, { open, enclosed, camera, rel, alt, eye, sunSite, F, fwd, lean, fov, aspect }) {
-  const renderer = ctx.renderer, canvas = renderer.domElement, fr = ctx.frames, s = ctx.core.s;
-  // the ring's inside, its camera first: where in the picture the sky can be seen is worked out along its axes
+// The walk's own camera, in the ring's frame.
+function aimWalk(eye, fwd, lean, fov, aspect) {
   const cam = v.cam;
   cam.position.set(...eye);
   cam.up.set(...lean);
   cam.lookAt(eye[0] + fwd[0], eye[1] + fwd[1], eye[2] + fwd[2]);
   cam.fov = fov;
   cam.aspect = aspect;
+  cam.near = 0.05;
+  cam.far = 16000;
+  cam.updateProjectionMatrix();
   cam.updateMatrixWorld();
-  const m = cam.matrixWorld.elements;
-  // under the roof the sky shows in a part of the picture; in the open it is over everything
-  const win = enclosed ? null : open ? WHOLE : skyWindow(eye, { right: [m[0], m[1], m[2]], up: [m[4], m[5], m[6]], fwd: [-m[8], -m[9], -m[10]] }, fov, aspect);
+}
+
+function drawPasses(ctx, { open, near, enclosed, camera, rel, alt, eye, sunSite, fov, aspect }) {
+  const renderer = ctx.renderer, canvas = renderer.domElement, fr = ctx.frames, s = ctx.core.s, cam = v.cam;
+  // where in the picture the sky can be seen is worked out along the walk's camera's axes: under the roof in a part of it,
+  // in the open over everything but where the near world says it is not
+  const m = cam.matrixWorld.elements, axes = { right: [m[0], m[1], m[2]], up: [m[4], m[5], m[6]], fwd: [-m[8], -m[9], -m[10]] };
+  const win = enclosed ? null : !open ? skyWindow(eye, axes, fov, aspect) : near && near.skyWindow ? near.skyWindow(eye, axes, fov, aspect) : WHOLE;
   v.skyWindow = win;
   // the sky, from the eye's place in the site frame, where it can be seen
   if (win) {
@@ -495,17 +513,14 @@ function drawPasses(ctx, { open, enclosed, camera, rel, alt, eye, sunSite, F, fw
     for (const g of hidden) g.visible = true;
   }
   // the ring's inside: far, then near
-  for (const [near, far] of [[NEAR_SPLIT, 16000], [0.05, NEAR_SPLIT + 0.5]]) {
+  for (const [from, to] of [[NEAR_SPLIT, 16000], [0.05, NEAR_SPLIT + 0.5]]) {
     renderer.clearDepth();
-    cam.near = near;
-    cam.far = far;
+    cam.near = from;
+    cam.far = to;
     cam.updateProjectionMatrix();
-    if (!open) { renderer.render(v.world.scene, cam); continue; }
-    camera.near = near;
-    camera.far = far;
-    camera.updateProjectionMatrix();
-    v.stage.render(renderer, camera, near < 1, !!v.world.opens);
-    if (v.world.opens) renderer.render(v.world.scene, cam);
+    if (!open || near) renderer.render(v.world.scene, cam);
+    else v.stage.render(renderer, cam);
+    if (!open) continue;
     renderer.render(v.play.scene, cam);
     if (v.terminal) renderer.render(v.terminal.scene, cam);
   }
