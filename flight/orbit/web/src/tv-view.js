@@ -320,7 +320,7 @@ export const tv = {
     const slide = still ? { view: 'side', attack: 0, angle: s.pitch * D2R } : slideOf(s.alpha, s.beta, this.slide || 'side');
     this.slide = slide.view;
     const m = {
-      ...slide, state, still, soon: groundIn(s), attack: still ? 0 : t.attack, pitch: s.pitch, height: s.alt, g: s.g, speed: s.tas, rate: this.trail.rate(), trail: this.trail.at, span: this.trail.secs,
+      ...slide, state, still, soon: ctx.core.guard && ctx.core.guard.flying > 0.5 ? 0 : groundIn(s), attack: still ? 0 : t.attack, pitch: s.pitch, height: s.alt, g: s.g, speed: s.tas, rate: this.trail.rate(), trail: this.trail.at, span: this.trail.secs,
       thrust: s.throttle, lever: Math.round(s.auto) === AUTO.off ? ctx.input.hands.throttle : s.throttle, hover: s.alt < 60000 ? t.hover : 1, gimbalPitch: t.gimbalPitch, gimbalYaw: t.gimbalYaw, gimbalRoll: t.gimbalRoll, swivel: t.swivel,
     };
     const small = w < 700 || this.touch, pw = small ? 214 : 424, ph = small ? 112 : 158;

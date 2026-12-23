@@ -50,7 +50,7 @@ export function guardLines(g, s, narrow = false) {
   if (!(g.on > 0.5)) return s.alt < 45000 ? [narrow ? 'GUARD off' : 'GUARD off: the ground is real'] : [];
   if (no === GUARD_NO.high || no === GUARD_NO.wreck) return [];
   if (g.flying > 0.5) return [`GUARD ${narrow ? 'FLIES' : `FLIES: ${doingText(g.doing)}`}  ${fixed(g.load, 1)} g`];
-  const near = no === GUARD_NO.none && g.low < 1000 ? (narrow ? ` ${fmtDistance(Math.max(0, g.low))}` : `   a pull-out from here clears the ground by ${fmtDistance(Math.max(0, g.low))}`) : '';
+  const near = no === GUARD_NO.none && g.low < 1000 ? (narrow ? ` ${fmtDistance(Math.max(0, g.low))}` : `   pulled out from here, clear by ${fmtDistance(Math.max(0, g.low))}`) : '';
   return [`GUARD on${near}`];
 }
 
