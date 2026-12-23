@@ -1272,6 +1272,8 @@ void theHangar() {
     press(false, true);
     oc_walk_step(1);
     CHECK(get(OC_WALK_ABOARD) == 0 && get(OC_WALK_CLIMBING) == 0 && get(OC_WALK_USE) == OC_USE_SCREEN, "looking at it moves nobody");
+    go(ANTI, 5);
+    CHECK(std::fabs(get(OC_WALK_S) - (OC_WALK_HANGAR_S0_M + OC_WALK_HANGAR_WALL_M + 0.8 + OC_WALK_RADIUS_M)) < 1e-6 && get(OC_WALK_USE) == OC_USE_SCREEN, "the bench it stands on stops them before it: s %.3f", get(OC_WALK_S));
     go(AXIS, 10);
     CHECK(get(OC_WALK_C) < OC_WALK_HANGAR_C1_M - OC_WALK_HANGAR_WALL_M, "the side wall holds: c %.2f", get(OC_WALK_C));
     // from outside, its side
@@ -1404,6 +1406,12 @@ void openDeterministic() {
     CHECK(a == b, "the same walk gave %08x and %08x", a, b);
     CHECK(a != c, "a different walk gave the same hash");
     CHECK(get(OC_WALK_CLIMBING) == 1 && get(OC_WALK_BREATH) < 1 && finite(), "and it ended up the mast, short of breath: %.3f", get(OC_WALK_BREATH));
+    // what the hash is made of holds the open world's own: a use asked for and not yet taken up, with nothing else changed
+    const unsigned at = oc_walk_hash();
+    oc_walk_controls(0, 0, get(OC_WALK_HEADING), get(OC_WALK_PITCH), 0, 0, 0);
+    const unsigned idle = oc_walk_hash();
+    oc_walk_controls(0, 0, get(OC_WALK_HEADING), get(OC_WALK_PITCH), 0, 0, 1);
+    CHECK(oc_walk_hash() != idle && idle != at, "what the walker means to do is left out of the hash: %08x, %08x, %08x", at, idle, oc_walk_hash());
     oc_world(OC_WORLD_ROOFED);
 }
 

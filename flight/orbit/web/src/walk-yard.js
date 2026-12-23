@@ -9,7 +9,7 @@
 
 import * as THREE from 'three';
 import { RING } from './core.js';
-import { HALL, MAST, STUFF, yard } from './walk-yard-parts.js';
+import { HALL, MAST, STUFF, lamps, yard } from './walk-yard-parts.js';
 import { SCREEN, outward, overFloor, spinward } from './walk-math.js';
 import { WALK } from './walk-core.js';
 
@@ -116,7 +116,7 @@ const FRAGMENT = /* glsl */ `
       vec2 o = q.yz + t * r.yz;
       c += uDay * 1.3 * smoothstep(-b, b, MOUTH.x - o.x) * smoothstep(-b, b, MOUTH.y - abs(o.y));
     }
-    if (r.y > 1e-3) {
+    if (r.y > 1e-3 && q.y < LAMPS_Y) {
       float t = (LAMPS_Y - q.y) / r.y, b = 0.04 + rough * t;
       vec2 o = q.xz + t * r.xz;
       float z = abs(o.y - LAMPS_Z * clamp(floor(o.y / LAMPS_Z + 0.5), -1.0, 1.0)), x = abs(every(o.x + 26.0, ${f(HALL.every)}));
@@ -184,8 +184,8 @@ const FRAGMENT = /* glsl */ `
       if (hash(vec2(own, 5.0)) > 0.35) albedo = mix(albedo, vec3(0.66, 0.65, 0.6), step(abs(l.x - 0.5), 0.13) * step(abs(l.y - 0.5), 0.12) * smoothstep(0.03, 0.01, b));
       gloss = 0.08;
     } else if (vStuff == ${S.lamp}) {
-      float on = own > 1.5 ? smoothstep(-0.2, 0.2, sin(uTime * 2.6)) : hall ? 1.0 : mix(0.12, 1.0, uNight);
-      emit = vTint * (own > 1.5 ? 7.0 : hall ? 6.0 : 7.5) * on;
+      float on = own > 2.5 ? 1.0 : own > 1.5 ? smoothstep(-0.2, 0.2, sin(uTime * 2.6)) : hall ? 1.0 : mix(0.12, 1.0, uNight);   // the pads' always; the mast's by turns; the rest at night
+      emit = vTint * (own > 2.5 ? mix(1.6, 5.0, uNight) : own > 1.5 ? 7.0 : hall ? 6.0 : 7.5) * on;
       albedo = vTint * 0.4;
     } else if (vStuff == ${S.grating}) {                 // bars one way, rods the other; from afar, their share of it
       float pitch = 0.05, blur = smoothstep(0.012, 0.03, b);
@@ -306,5 +306,14 @@ export class Yard {
     this.group.parent?.remove(this.group);
     for (const c of this.casters) c.parent?.remove(c);
   }
+}
+
+// The lamps let into the deck, from where they are in the ring's frame: [{ x, y, z, tint }].
+export function padLamps(at, material) {
+  const p = lamps(at), m = new THREE.Mesh(geometry(p), material);
+  m.name = 'walk.lamps';
+  m.matrixAutoUpdate = false;
+  floorAxes(p.s, p.c, m.matrix);
+  return m;
 }
 export { MAST };
