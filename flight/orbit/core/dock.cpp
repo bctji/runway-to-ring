@@ -190,21 +190,22 @@ int touchMast(V3 p, double r, double sunAz, double sunEl) {
 // The open world's band (oc_world; handoff/RING_AIR_SPEC.md, D1): no roof over the floor and no bulkheads across it.
 // What stands is the two rim walls, thin, from their tops out to the hull and met from either side; the floor's
 // structure, from the floor out to the hull; and a yoke across the band where each spoke ends, a beam from wall to
-// wall whose underside is the roof's old level. The floor itself, all the way round, is deck.cpp's contact, as the
-// deck's is in the roofed world: the gear lands on it and the rest of the craft crashes on it. So the structure
-// answers here only outside the band or half way through it, where a craft too fast for that contact would be.
+// wall, square to the spoke, its underside at the roof's old level. The floor's upper face, all the way round, is
+// deck.cpp's contact, as the deck's is in the roofed world: the gear lands on it and the rest of the craft crashes on
+// it. So the structure under it answers here only from outside the band, or past half way through, where a craft too
+// fast for that contact would be.
 int touchOpenBand(V3 p, double r, double rho, double ay) {
-    if (rho < OC_RING_RIM_M - r - 1) return OC_DOCK_HIT_NONE;
+    if (rho < OC_RING_RIM_M - r) return OC_DOCK_HIT_NONE;
     const double side = ay - OC_RING_WIDTH_M / 2;
     if (std::hypot(side, std::fmax(std::fmax(OC_RING_RIM_M - rho, rho - OC_RING_HULL_M), 0.0)) < r) return OC_DOCK_HIT_RIM;
     const double mid = (OC_RING_FLOOR_M + OC_RING_HULL_M) / 2, half = (OC_RING_HULL_M - OC_RING_FLOOR_M) / 2;
     if (!(side < 0 && rho < mid) && outsideBox(std::fabs(rho - mid) - half, side) < r) return OC_DOCK_HIT_HULL;
-    if (rho < OC_YOKE_OUTER_M + r + 1) {
+    if (rho > OC_YOKE_R0_M - r - 1 && rho < OC_YOKE_R1_M + r + 1) {
         const double step = 2 * PI / OC_RING_SPOKES, th = std::atan2(p.x, p.z);   // yoke k lies where spoke k does
         const double off = th - std::round(th / step) * step;
         const double along = rho * std::cos(off), across = rho * std::sin(off);
-        const double qx = std::fabs(along - (OC_YOKE_INNER_M + OC_YOKE_OUTER_M) / 2) - (OC_YOKE_OUTER_M - OC_YOKE_INNER_M) / 2;
-        if (outsideBox3(qx, side, std::fabs(across) - OC_YOKE_WIDTH_M / 2) < r) return OC_DOCK_HIT_YOKE;
+        const double qx = std::fabs(along - (OC_YOKE_R0_M + OC_YOKE_R1_M) / 2) - (OC_YOKE_R1_M - OC_YOKE_R0_M) / 2;
+        if (outsideBox3(qx, side, std::fabs(across) - OC_YOKE_HALF_M) < r) return OC_DOCK_HIT_YOKE;
     }
     return OC_DOCK_HIT_NONE;
 }
@@ -465,6 +466,7 @@ void dockAfterStep(State& s) {
     // meets them as they stood at its moment (orbit_core.h).
     const V3 sl = dirToRing(f, sunEci);
     const double sunAz = std::atan2(sl.x, sl.z), sunEl = std::atan2(sl.y, std::hypot(sl.x, sl.z));
+    const bool open = ringOpen(s);
     int hit = OC_DOCK_HIT_NONE, by = -1;
     double hitBack = -1;
     for (int i = 0; i < NBALLS; ++i) {
@@ -524,6 +526,8 @@ void dockAfterStep(State& s) {
     const V3 tq = irot(s.q, cross(g.head - s.r, push));
     s.w = s.w + V3{tq.x / IXX, tq.y / IYY, tq.z / IZZ} * OC_DT;
 }
+
+int dockTouches(const State& s, V3 p, double r) { return touch(p, r, ringOpen(s)); }
 
 // A crash elsewhere on the ring (deck.cpp's: the deck itself), recorded and left as docking's own are.
 void dockWreck(State& s, int what, int part, double back) {

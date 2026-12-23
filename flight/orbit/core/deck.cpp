@@ -41,7 +41,7 @@ double padAngle(int k) { return A0 + (k - (OC_DECK_PADS - 1) / 2.0) * OC_DECK_PA
 
 // Whether a point of the Ring's frame stands over a floor the gear lands on and the rest of the craft strikes: the
 // deck's open sector, and in the open world (oc_world; handoff/RING_AIR_SPEC.md, D1) the band's floor all the way round.
-bool overFloor(const State& s, V3 p) { return std::fabs(p.y) < W2 && (openWorld(s) || std::fabs(wrap(std::atan2(p.x, p.z) - A0)) < BETA); }
+bool overFloor(const State& s, V3 p) { return std::fabs(p.y) < W2 && (ringOpen(s) || std::fabs(wrap(std::atan2(p.x, p.z) - A0)) < BETA); }
 
 // ---- chosen -----------------------------------------------------------------------------------------
 
@@ -303,15 +303,18 @@ Pad padOf(int k) {
 
 // In the open world (oc_world) the crew takes off from wherever on the floor the craft is, not from a pad only: its
 // spot, the angle about the axis and the place across, kept in the state from the asking. Under a yoke, or nearer one
-// than a climb past it wants, the spot is moved along the floor to clear it, to its antispinward side, which the craft
-// leaves by, shedding the floor's speed: the lift goes there first.
+// than a climb past it wants, the spot is beside it, on the nearer side: the lift goes there first.
 double fromYoke(double th) { const double step = 2 * PI / OC_RING_SPOKES; return th - std::round(th / step) * step; }   // from the nearest yoke, which stands where its spoke does
 
-void spotFrom(DeckState& k, const Over& o) {
-    k.spot = 1;
-    k.spotC = clampd(o.c, -(W2 - 60), W2 - 60);
-    const double off = fromYoke(o.th), least = (OC_YOKE_WIDTH_M / 2 + CONE_CLEAR + YOKE_ROOM) / R;
-    k.spotTh = std::fabs(off) < least ? wrap(o.th - off - least) : o.th;
+double spotAngle(double th) {
+    const double off = fromYoke(th), least = (OC_YOKE_HALF_M + CONE_CLEAR + YOKE_ROOM) / R;
+    return std::fabs(off) < least ? wrap(th - off + (off > 0 ? least : -least)) : th;
+}
+
+// The least propellant the crew takes off from there with: what a climb out from beside a spoke takes, and the lift's
+// hover to the spot, holding the craft up at the floor's pull as it goes.
+double spotProp(const State& s, const Over& o) {
+    return OC_DECK_SPOT_PROP_MIN + std::fabs(arcTo(o, spotAngle(o.th))) / V_HOVER_MAX * (M_DRY + s.prop) * W * W * R / (ISP * G0);
 }
 
 // Whether the spot has a spoke close antispinward of it, SPOKE_NEAR of the floor's arc: shedding the floor's speed the
@@ -336,7 +339,7 @@ Pad siteOf(const DeckState& k) {
     p.at = out * R + V3{0, k.spotC, 0};
     p.up = out * -1.0;
     p.spin = {std::cos(k.spotTh), 0, -std::sin(k.spotTh)};
-    const double rc = OC_YOKE_INNER_M - CONE_CLEAR, step = 2 * PI / OC_RING_SPOKES, half = (OC_YOKE_WIDTH_M / 2 + CONE_CLEAR) / OC_YOKE_INNER_M;
+    const double rc = OC_YOKE_R0_M - CONE_CLEAR, step = 2 * PI / OC_RING_SPOKES, half = (OC_YOKE_HALF_M + CONE_CLEAR) / OC_YOKE_R0_M;
     const double behind = std::floor(k.spotTh / step) * step;
     auto slope = [&](double edge) {
         const V3 d = V3{std::sin(edge), 0, std::cos(edge)} * rc - out * R;
@@ -627,9 +630,9 @@ double descentDrift(double h) { return clampd(0.1 + 0.05 * (h - H_CONTACT), 0.1,
 // open sector; elsewhere the roof. In the open world the floor all the way round, but for a yoke when the craft is
 // over it, or would touch it with a wing or its tail on the way down; beside the band, the rim walls' tops.
 double topUnder(const State& s, const Over& o) {
-    if (!openWorld(s)) return std::fabs(wrap(o.th - A0)) < BETA && std::fabs(o.c) < W2 ? 0 : R - OC_RING_ROOF_M;
+    if (!ringOpen(s)) return std::fabs(wrap(o.th - A0)) < BETA && std::fabs(o.c) < W2 ? 0 : R - OC_RING_ROOF_M;
     if (std::fabs(o.c) >= W2) return R - OC_RING_RIM_M;
-    return o.h > R - OC_YOKE_OUTER_M && std::fabs(o.rho * std::sin(fromYoke(o.th))) < OC_YOKE_WIDTH_M / 2 + CONE_CLEAR ? R - OC_YOKE_INNER_M : 0;
+    return o.h > R - OC_YOKE_R1_M && std::fabs(o.rho * std::sin(fromYoke(o.th))) < OC_YOKE_HALF_M + CONE_CLEAR ? R - OC_YOKE_R0_M : 0;
 }
 
 }   // namespace
@@ -910,17 +913,23 @@ void deckTakeoff(State& s) {
     const Over o = navOf(s, f);
     const bool riding = ring.valid && std::fabs(o.us) < 0.1 * W * o.rho;
     const bool low = overFloor(s, o.p) && std::fabs(o.c) < W2 - 30 && o.h < 100;
+    const int pad = nearestPad(o);
+    const bool offPad = ringOpen(s) && std::hypot(arcTo(o, padAngle(pad)), o.c) > OC_DECK_PAD_RADIUS_M;   // then up from where it is
     if (s.dock.held == 1) no = OC_DECK_NO_DOCKED;
     else if (s.crashed) no = OC_DECK_NO_CRASHED;
     else if (!ring.valid || !(k.onDeck || (riding && low))) no = OC_DECK_NO_NOT_DOWN;
-    else if (s.prop < OC_DECK_TAKEOFF_PROP_MIN) no = OC_DECK_NO_PROP;
+    else if (s.prop < (offPad ? spotProp(s, o) : OC_DECK_TAKEOFF_PROP_MIN)) no = OC_DECK_NO_PROP;
     k.refused = no;
     if (no) { s.autoMode = k.autoBefore; return; }
     k.prop0 = s.prop;
     k.still = 0;
     freshPlan(k, 1);
-    k.pad = nearestPad(o);
-    if (openWorld(s) && std::hypot(arcTo(o, padAngle(k.pad)), o.c) > OC_DECK_PAD_RADIUS_M) spotFrom(k, o);   // off a pad: up from where it is
+    k.pad = pad;
+    if (offPad) {
+        k.spot = 1;
+        k.spotTh = spotAngle(o.th);
+        k.spotC = clampd(o.c, -(W2 - 60), W2 - 60);   // and a little in from the walls
+    }
     k.side = -1;   // out to the hold point's side of the Ring's plane
     k.phase = OC_DECK_PH_LIFT;
     s.brake = 0;
@@ -1146,7 +1155,7 @@ void deckAfterStep(State& s) {
     }
     const Frame f = frameAt(t);
     const Over o = overOf(s.r, s.v, f);
-    k.near = o.h < 80 && o.h > -40 && (openWorld(s) || std::fabs(wrap(o.th - A0)) < BETA + 0.02) && std::fabs(o.c) < W2 + 30;
+    k.near = o.h < 80 && o.h > -40 && (ringOpen(s) || std::fabs(wrap(o.th - A0)) < BETA + 0.02) && std::fabs(o.c) < W2 + 30;
     if (!k.near) { k.onDeck = 0; k.still = 0; k.stuck[0] = k.stuck[1] = k.stuck[2] = 0; k.lastValid = 0; if (k.phase == OC_DECK_PH_LANDED) k.phase = OC_DECK_PH_NONE; return; }
     // what the next step's touchdown, if it comes, is judged from: this step's sink, its rate, the lowest leg's
     // height over the floor of the sector, the drift
