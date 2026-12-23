@@ -20,7 +20,7 @@ FIRST THINGS TO TRY
 Space     take the controls (hold = for power, S to lift off)
 \         start somewhere else: ten places
 `         thrust vectoring: start "Over Dallas", press it, full power, hold S
-Shift-C   autoland into the Ring: start "Into the Ring", then press it
+\ then 6   the autoland flies you into the Ring: just watch, or Space to take over
 Enter     on the Ring's deck, engine off: climb out and walk
 /         joystick, throttle and pedals
 H         every key
