@@ -21,6 +21,8 @@ import { decodePoints } from './land.js';
 
 const D = Math.PI / 180;
 export const LEVELS = [640000, 190000, 56000, 17000, 5120];   // m across, coarsest first
+const TALL = 32;            // m: the tallest thing the maps can say stands there
+const SHADED = 30;          // m a texel: in a coarser map a tree's shadow is lost
 export const REACH = { full: 170000, none: 305000 };    // m from the start: where the country gives way to the globe
 
 // ---- the lines, in metres east and north of the start on the plane that touches the Earth there ---------------
@@ -68,7 +70,7 @@ const attr = (g, name, a, n) => g.setAttribute(name, new THREE.Float32BufferAttr
 const TONES = { asphalt: [0.331, 0.328, 0.304], taxiway: [0.277, 0.274, 0.254], apron: [0.304, 0.301, 0.277], shoulder: [0.145, 0.15, 0.125], white: [0.7, 0.69, 0.65], yellow: [0.5, 0.36, 0.05], roof: [0.42, 0.41, 0.39] };
 export function airfield(lat, lon) {
   const o = origin(lat, lon), ap = validateAirport(KDFW), at = [], tone = [];
-  const put = (pts, c, y) => { for (const [x, z] of pts) { at.push(x, -z, y); tone.push(...c); } };
+  const put = (pts, c, y) => { for (const [x, z] of pts) { at.push(x, -z, y); tone.push(...c, y === 4 ? 13 / TALL : 0); } };   // the terminals stand some 13 m
   for (const rw of ap.runways) {
     const f = runwayFrame(o, rw), h = f.headingDeg * D, c = Math.cos(h), s = Math.sin(h);
     const world = (x, z) => [f.x + x * c - z * s, f.z + x * s + z * c];   // the runway's frame turned to its heading
@@ -89,7 +91,7 @@ export function airfield(lat, lon) {
   if (b.spine) put([[b.spine.x0 - 16, b.spine.z0], [b.spine.x0 + 16, b.spine.z0], [b.spine.x0 + 16, b.spine.z1], [b.spine.x0 - 16, b.spine.z0], [b.spine.x0 + 16, b.spine.z1], [b.spine.x0 - 16, b.spine.z1]], TONES.taxiway, 0);
   // painted lowest first, by a stable sort of whole triangles
   const tri = [];
-  for (let i = 0; i < at.length; i += 9) tri.push({ y: at[i + 2], at: at.slice(i, i + 9), tone: tone.slice(i, i + 9) });
+  for (let i = 0; i < at.length; i += 9) tri.push({ y: at[i + 2], at: at.slice(i, i + 9), tone: tone.slice((i / 3) * 4, (i / 3) * 4 + 12) });
   tri.sort((p, q) => p.y - q.y);
   return { at: tri.flatMap((t) => [t.at[0], t.at[1], t.at[3], t.at[4], t.at[6], t.at[7]]), tone: tri.flatMap((t) => t.tone) };
 }
@@ -122,20 +124,24 @@ export const HASH_GLSL = /* glsl */ `
 `;
 
 // The noise is a block that repeats. A level slice of it would come round again every few kilometres, in rows like a
-// wallpaper's; a slice tilted at no whole-number slope never does.
+// wallpaper's; a slice tilted at no whole-number slope never does (of 6,000 slopes tried, the one that comes least near it
+// in 80 blocks east, north or between).
 const TILT_GLSL = /* glsl */ `
-  const mat2x3 TILT = mat2x3(0.6180, 0.5257, -0.5846, -0.5480, 0.8212, 0.1592);
+  const mat2x3 TILT = mat2x3(0.3787, 0.8029, -0.4603, 0.3578, -0.5857, -0.7273);
 `;
 
 const GROUND = /* glsl */ `
   precision highp float;
   precision highp int;
   precision highp sampler3D;
+  layout(location = 0) out vec4 outTone;   // the tone's root; how much of it is water
+  layout(location = 1) out vec4 outHigh;   // how high what stands there is, over TALL
+  const float TALL = ${TALL.toFixed(1)};
   uniform vec4 uAt;            // the map's middle, m east and north; half its side; a texel, m
   uniform sampler2D uMarks;    // red: towns; green: rivers' valleys; blue: highways' margins
   uniform highp sampler3D uGrain;
   uniform float uGrainN;
-  varying vec2 vNdc;
+  in vec2 vNdc;
   const float MILE = 1609.344;
   ${HASH_GLSL}${TILT_GLSL}
   float foot;
@@ -165,7 +171,8 @@ const GROUND = /* glsl */ `
   }
 
   // A town: arterial roads a mile apart, and between them half-mile tracts of houses or of big roofs or of open grass.
-  vec3 town(vec2 p, float near, vec3 grass, vec3 trees, float wood) {
+  vec3 town(vec2 p, float near, vec3 grass, vec3 trees, float wood, float crowns, out float tall) {
+    tall = 0.0;
     vec2 tract = floor(p / (0.5 * MILE)), f = p / (0.5 * MILE) - tract;
     float t = rnd(tract, 11.0), a = rnd(tract, 12.0);
     vec4 g = grain(p, 2400.0, 0.3);
@@ -180,8 +187,11 @@ const GROUND = /* glsl */ `
       float on = (1.0 - smoothstep(size.x - 0.04, size.x + 0.04, u.x)) * (1.0 - smoothstep(size.y - 0.04, size.y + 0.04, u.y));
       vec3 lot = mix(vec3(0.13, 0.13, 0.125), grass, step(0.78, rnd(cell, 15.0)));
       c = mix(vec3(0.172, 0.16, 0.134), mix(lot, roof, on), 1.0 - smoothstep(40.0, 130.0, foot));
+      tall = on * (6.0 + 6.0 * s);
     } else if (open) {
-      c = mix(grass * 0.9, trees, smoothstep(0.62, 0.72, g.b));
+      float park = smoothstep(0.62, 0.72, g.b);
+      c = mix(grass * 0.9, trees, park);
+      tall = park * (5.0 + 9.0 * crowns);
     } else {   // streets that curve a little, houses either side of them, yards and trees
       vec2 q = turn(a < 0.45 ? 0.0 : (a - 0.72) * 1.7) * p + 210.0 * (textureLod(uGrain, TILT * (p / 5200.0) + 0.7, max(2.0, log2(uGrainN / 16.0))).rg - 0.5);
       float row = floor(q.y / 76.0), y = q.y - (row + 0.5) * 76.0, lot = floor(q.x / 20.0), x = q.x - (lot + 0.5) * 20.0;
@@ -190,9 +200,10 @@ const GROUND = /* glsl */ `
       float street = max(1.0 - smoothstep(4.2, 6.5, 38.0 - abs(y)), 1.0 - smoothstep(4.2, 6.5, 115.0 - cross_));
       vec3 roof = r < 0.4 ? vec3(0.13, 0.115, 0.1) : r < 0.75 ? vec3(0.19, 0.165, 0.135) : vec3(0.085, 0.08, 0.078);
       float house = (1.0 - smoothstep(5.2 + 1.6 * r, 7.0 + 1.6 * r, abs(x + 1.5 * (s - 0.5)))) * (1.0 - smoothstep(5.0 + 2.0 * s, 6.6 + 2.0 * s, abs(abs(y) - 17.5))) * step(0.06, r);
-      float leafy = smoothstep(0.60 - 0.16 * wood, 0.72 - 0.16 * wood, grain(p, 118.0, 0.2).b);
+      float leafy = smoothstep(0.60 - 0.16 * wood, 0.72 - 0.16 * wood, grain(p, 118.0, 0.2).b) * (1.0 - 0.75 * street);
+      tall = max(4.8 * house, leafy * (3.0 + 6.0 * crowns)) * sharp;
       vec3 yard = mix(grass * 0.95, vec3(0.062, 0.088, 0.032), 0.65 * s);
-      c = mix(mix(mix(yard, roof, house), road * 0.85, street), trees * 1.25, leafy * (1.0 - 0.75 * street));
+      c = mix(mix(mix(yard, roof, house), road * 0.85, street), trees * 1.25, leafy);
       // from higher up the houses run together: each block of them its own shade, the streets between a light thread, the
       // older parts under their trees
       vec2 block = vec2(floor(q.x / 230.0), row);
@@ -205,6 +216,7 @@ const GROUND = /* glsl */ `
     vec2 m = abs(fract(p / MILE + 0.5) - 0.5) * MILE, at = floor(p / MILE + 0.5), run = floor(p / MILE);
     m += 1e5 * vec2(step(rnd(vec2(at.x, run.y), 23.0), 0.12), step(rnd(vec2(run.x, at.y), 24.0), 0.12));   // some were never joined up
     float wide = 10.0 + 0.5 * foot, d = min(m.x, m.y);
+    tall *= smoothstep(wide, wide + foot + 1.0, d);
     return mix(c, road * 0.92, (1.0 - smoothstep(wide - 0.5 * foot - 1.0, wide + 0.5 * foot + 1.0, d)) * min(1.0, 20.0 / max(20.0, foot)));
   }
 
@@ -229,7 +241,9 @@ const GROUND = /* glsl */ `
     vec3 field = fields(p, black, red, edge);
     vec3 pasture = mix(vec3(0.134, 0.120, 0.058), vec3(0.150, 0.120, 0.064), a.r) * (0.86 + 0.28 * c.r);
     vec3 trees = mix(mix(vec3(0.040, 0.043, 0.019), vec3(0.060, 0.048, 0.024), c.g), vec3(0.020, 0.034, 0.013), 0.75 * piney);
-    trees *= 0.8 + 0.5 * e.b;
+    // the crowns of the trees, where a texel is no wider than one
+    float crowns = foot < 12.0 ? grain(p, 150.0, 0.37).b : 0.5;
+    trees *= (0.8 + 0.5 * e.b) * (0.7 + 0.6 * crowns);
     // rough ground, where the plough does not go: near the creeks and in the timber
     float rough = smoothstep(0.42, 0.62, b.a * 0.45 + wood * 0.75);
     vec3 land = mix(field * (0.93 + 0.14 * e.r), pasture, rough);
@@ -250,7 +264,12 @@ const GROUND = /* glsl */ `
 
     float built = smoothstep(0.42, 0.58, marks.r + 0.22 * (c.g - 0.5));
     vec3 all = mix(land, trees, clamp(woods, 0.0, 1.0) * (1.0 - 0.75 * built));
-    if (built > 0.0) all = mix(all, town(p, marks.b, pasture * 0.95, trees, wood), built * (1.0 - 0.7 * strip_ * (1.0 - built * 0.4)));
+    float high = max(clamp(woods, 0.0, 1.0) * (1.0 - 0.75 * built) * (5.0 + 10.0 * crowns), 5.0 * hedge * (1.0 - rough));
+    if (built > 0.0) {
+      float tall, share = built * (1.0 - 0.7 * strip_ * (1.0 - built * 0.4));
+      all = mix(all, town(p, marks.b, pasture * 0.95, trees, wood, crowns, tall), share);
+      high = mix(high, tall, share);
+    }
     pond *= 1.0 - 0.8 * built;
     // the section roads, a light thread where the pixel is wide: some gravel, some paved, some never built
     vec2 line = floor(p / MILE + 0.5), m = abs(p - line * MILE), run = floor(p / MILE);
@@ -267,18 +286,19 @@ const GROUND = /* glsl */ `
     all = mix(all, lawn, mown);
     pond *= 1.0 - mown;
     all = mix(all * vec3(1.32, 1.2, 1.0), vec3(0.034, 0.042, 0.032), pond);
-    gl_FragColor = vec4(sqrt(clamp(all, 0.0, 1.0)), pond);
+    outTone = vec4(sqrt(clamp(all, 0.0, 1.0)), pond);
+    outHigh = vec4(high * (1.0 - mown) * (1.0 - pond) / TALL, 0.0, 0.0, 1.0);
   }
 `;
 const FULL_VERTEX = /* glsl */ `
-  varying vec2 vNdc;
+  out vec2 vNdc;
   void main() { vNdc = position.xy; gl_Position = vec4(position.xy, 0.0, 1.0); }
 `;
 const AREA_VERTEX = /* glsl */ `
   uniform vec4 uAt;
   #ifdef TONED
-    attribute vec3 tone;
-    varying vec3 vTone;
+    attribute vec4 tone;        // and how high it stands, over TALL
+    varying vec4 vTone;
   #endif
   void main() {
     #ifdef TONED
@@ -289,15 +309,19 @@ const AREA_VERTEX = /* glsl */ `
 `;
 const AREA_FRAGMENT = /* glsl */ `
   precision highp float;
+  layout(location = 0) out vec4 outTone;
+  layout(location = 1) out vec4 outHigh;
   uniform vec4 uTone;          // the tone, already its root; the water in it
   #ifdef TONED
-    varying vec3 vTone;
+    varying vec4 vTone;
   #endif
   void main() {
     #ifdef TONED
-      gl_FragColor = vec4(sqrt(vTone), 0.0);
+      outTone = vec4(sqrt(vTone.rgb), 0.0);
+      outHigh = vec4(vTone.a, 0.0, 0.0, 1.0);
     #else
-      gl_FragColor = uTone;
+      outTone = uTone;
+      outHigh = vec4(0.0, 0.0, 0.0, 1.0);
     #endif
   }
 `;
@@ -320,6 +344,8 @@ const LINE_VERTEX = /* glsl */ `
 `;
 const LINE_FRAGMENT = /* glsl */ `
   precision highp float;
+  layout(location = 0) out vec4 outTone;
+  layout(location = 1) out vec4 outHigh;
   uniform vec4 uAt;
   uniform int uSort;           // 0 marks a valley or a margin, 1 water, 2 a highway
   uniform vec4 uTone;
@@ -328,8 +354,8 @@ const LINE_FRAGMENT = /* glsl */ `
   float band(float x, float at, float half_) { float t = uAt.w * 0.6 + 0.4; return (1.0 - smoothstep(half_ - t, half_ + t, abs(x - at))) * min(1.0, half_ / t * 1.2); }
   void main() {
     float x = vAcross.x, w = vAcross.y;
-    if (uSort == 0) { gl_FragColor = uTone * (1.0 - smoothstep(0.35 * w, w, abs(x))); return; }
-    if (uSort == 1) { gl_FragColor = vec4(uTone.rgb, uTone.a) * vec4(1.0, 1.0, 1.0, 1.0); gl_FragColor.a = band(x, 0.0, w); return; }
+    if (uSort == 0) { outTone = uTone * (1.0 - smoothstep(0.35 * w, w, abs(x))); outHigh = vec4(0.0); return; }
+    if (uSort == 1) { outTone = vec4(uTone.rgb, band(x, 0.0, w)); outHigh = vec4(0.0, 0.0, 0.0, outTone.a); return; }
     // a highway: two carriageways of concrete with grass between, and a road along each side of it, as in Texas
     vec3 grass = sqrt(vec3(0.142, 0.132, 0.062)), concrete = sqrt(vec3(0.30, 0.29, 0.26)), tar = sqrt(vec3(0.115, 0.113, 0.108));
     float a;
@@ -343,7 +369,33 @@ const LINE_FRAGMENT = /* glsl */ `
       c = mix(grass, tar, way);
       a = max(way, 0.6 * band(x, 0.0, w));
     }
-    gl_FragColor = vec4(c, a);
+    outTone = vec4(c, a);
+    outHigh = vec4(0.0, 0.0, 0.0, a);   // nothing stands on a road
+  }
+`;
+
+// The painted map lit: what stands on it throws its shadow away from the Sun and turns a bright side to it. Baked into
+// the tone, and drawn again as the Sun moves; the globe's shader then lights the whole as level ground.
+const SHADE = /* glsl */ `
+  precision highp float;
+  layout(location = 0) out vec4 outTone;
+  uniform sampler2D uTones;
+  uniform sampler2D uHighs;
+  uniform vec4 uAt;
+  uniform vec4 uToSun;         // east, north, up; how much of its light is there to be shaded
+  in vec2 vNdc;
+  void main() {
+    vec2 uv = vNdc * 0.5 + 0.5;
+    vec4 c = texture(uTones, uv);
+    float h = texture(uHighs, uv).r, rise = max(uToSun.z, 0.1) / max(length(uToSun.xy), 1e-3) / ${TALL.toFixed(1)}, shade = 0.0;
+    vec2 to = uToSun.xy / max(length(uToSun.xy), 1e-3) / (2.0 * uAt.z);   // a metre toward the Sun, in the map
+    for (int i = 1; i <= 7; i++) {
+      float far = uAt.w * float(i) * (0.55 + 0.15 * float(i));
+      shade = max(shade, smoothstep(0.0, 0.03 + 0.5 * uAt.w * rise, texture(uHighs, uv + to * far).r - h - far * rise));
+    }
+    float turned = clamp((texture(uHighs, uv - to * uAt.w).r - texture(uHighs, uv + to * uAt.w).r) * ${(TALL / 2).toFixed(1)} / uAt.w * 0.45, -0.3, 0.34);
+    vec3 t = c.rgb * c.rgb * (1.0 - uToSun.w * 0.62 * shade) * (1.0 + uToSun.w * turned * (1.0 - shade));
+    outTone = vec4(sqrt(t), c.a);
   }
 `;
 
@@ -386,12 +438,13 @@ export class Country {
     this.drawn = LEVELS.map(() => null);
     this.wanted = LEVELS.map(() => null);
     this.redraws = 0;
+    this.toSun = [0, 0, 1, 0];   // east, north and up of the start toward what lights it, and how much there is to shade
   }
 
   // The scenes the maps are drawn from: made once, on first use.
   build(grain, grainN) {
     const mat = (fragmentShader, vertexShader, uniforms, extra = {}) => new THREE.ShaderMaterial({
-      fragmentShader, vertexShader, uniforms: { uAt: this.uAt, ...uniforms }, depthTest: false, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, blending: THREE.NoBlending, ...extra,
+      glslVersion: THREE.GLSL3, fragmentShader, vertexShader, uniforms: { uAt: this.uAt, ...uniforms }, depthTest: false, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, blending: THREE.NoBlending, ...extra,
     });
     const mesh = (scene, g, m, order) => { const x = new THREE.Mesh(g, m); x.frustumCulled = false; x.renderOrder = order; scene.add(x); return x; };
     const area = (rings) => { const a = areas(rings), v = new Float32Array((a.length / 2) * 3); for (let i = 0; i < a.length / 2; i++) { v[i * 3] = a[i * 2]; v[i * 3 + 1] = a[i * 2 + 1]; } return new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(v, 3)); };
@@ -418,25 +471,34 @@ export class Country {
     const field = airfield(this.lat, this.lon), g = new THREE.BufferGeometry(), v = [];
     for (let i = 0; i < field.at.length; i += 2) v.push(field.at[i], field.at[i + 1], 0);
     attr(g, 'position', v, 3);
-    attr(g, 'tone', field.tone, 3);
+    attr(g, 'tone', field.tone, 4);
     mesh(this.scene, g, mat(AREA_FRAGMENT, AREA_VERTEX, { uTone: { value: new THREE.Vector4() } }, { defines: { TONED: 1 } }), 4);
+    // and the light on it all
+    this.lit = new THREE.Scene();
+    this.shade = mesh(this.lit, tri, mat(SHADE, FULL_VERTEX, { uTones: { value: null }, uHighs: { value: null }, uToSun: { value: new THREE.Vector4(0, 0, 1, 0) } }), 0);
   }
 
   setSize(size) {
     if (this.size === size) return;
     this.target?.dispose();
     this.marksTarget?.dispose();
+    this.bare?.dispose();
     this.size = size;
     this.target = new THREE.WebGLArrayRenderTarget(size, size, LEVELS.length, { depthBuffer: false, stencilBuffer: false });
     Object.assign(this.target.texture, { name: 'orbit.country', format: THREE.RGBAFormat, type: THREE.UnsignedByteType, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping });
     this.marksTarget = new THREE.WebGLRenderTarget(size >> 1, size >> 1, { depthBuffer: false, stencilBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+    // a map before it is lit: its tones, and how high what stands on it is
+    this.bare = new THREE.WebGLRenderTarget(size, size, { count: 2, depthBuffer: false, stencilBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
+    this.bare.textures[1].format = THREE.RedFormat;
     this.reads.uCountry.value = this.target.texture;
     this.drawn.fill(null);
   }
 
-  // Where the eye is (m east and north of the start, and up): which maps are wanted, and where.
-  look(east, north, alt) {
+  // Where the eye is (m east and north of the start, and up): which maps are wanted, and where. toSun: toward the Sun or
+  // the Moon, whichever lights the ground, east, north and up of the start.
+  look(east, north, alt, toSun = [0, 0, -1]) {
     this.reads.uEyeSite.value.set(east, north);
+    this.toSun = [...toSun, Math.min(1, Math.max(0, (toSun[2] - 0.01) / 0.07))];
     const off = Math.hypot(east, north), on = alt < 2.5e6 && off < REACH.none + 3.6e6 && this.seen !== false;
     LEVELS.forEach((side, k) => {
       const texel = side / this.size, half = side / 2;
@@ -445,6 +507,8 @@ export class Country {
       if (!use) { this.wanted[k] = null; return; }
       if (k === 0) { this.wanted[k] = { x: 0, y: 0 }; return; }
       const was = this.drawn[k], step = side / 16;
+      // a map whose shadows the Sun has left more than two degrees behind is drawn again
+      if (was && texel < SHADED && was.lit && (was.lit[3] > 0 || this.toSun[3] > 0) && was.lit[0] * toSun[0] + was.lit[1] * toSun[1] + was.lit[2] * toSun[2] < 0.9994) { this.wanted[k] = { x: was.x, y: was.y, again: true }; return; }
       if (was && Math.max(Math.abs(east - was.x), Math.abs(north - was.y)) < step) { this.wanted[k] = was; return; }
       this.wanted[k] = { x: Math.round(east / texel / 8) * texel * 8, y: Math.round(north / texel / 8) * texel * 8 };
     });
@@ -458,7 +522,7 @@ export class Country {
     let touched = false;
     LEVELS.forEach((side, k) => {
       const w = this.wanted[k], d = this.drawn[k];
-      if (!w || (d && d.x === w.x && d.y === w.y)) return;
+      if (!w || (d && !w.again && d.x === w.x && d.y === w.y)) return;
       if (!touched) { renderer.autoClear = false; touched = true; }
       const texel = side / this.size;
       this.uAt.value.set(w.x, w.y, side / 2, texel);
@@ -467,10 +531,19 @@ export class Country {
       renderer.clear();
       renderer.render(this.marks, this.camera);
       this.ground.material.uniforms.uMarks.value = this.marksTarget.texture;
-      renderer.setRenderTarget(this.target, k);
+      const lit = texel < SHADED;
+      renderer.setRenderTarget(lit ? this.bare : this.target, lit ? 0 : k);
       renderer.render(this.scene, this.camera);
+      if (lit) {
+        const u = this.shade.material.uniforms;
+        u.uTones.value = this.bare.textures[0];
+        u.uHighs.value = this.bare.textures[1];
+        u.uToSun.value.set(...this.toSun);
+        renderer.setRenderTarget(this.target, k);
+        renderer.render(this.lit, this.camera);
+      }
       this.at[k].set(w.x, w.y, side / 2, texel);
-      this.drawn[k] = { x: w.x, y: w.y };
+      this.drawn[k] = this.wanted[k] = { x: w.x, y: w.y, lit: [...this.toSun] };
       this.redraws++;
     });
     if (touched) { renderer.setRenderTarget(was, face, mip); renderer.autoClear = auto; renderer.setClearColor(0x000000, 1); }
@@ -479,5 +552,5 @@ export class Country {
     this.reads.uCountryOn.value.x = n;
   }
 
-  bytes() { return this.size ? Math.round(this.size * this.size * LEVELS.length * 4 * (4 / 3)) + this.size * this.size : 0; }
+  bytes() { return this.size ? Math.round(this.size * this.size * LEVELS.length * 4 * (4 / 3)) + 6 * this.size * this.size : 0; }
 }

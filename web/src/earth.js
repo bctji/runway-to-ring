@@ -790,7 +790,7 @@ export class Earth {
     if (moonlit > 0) u.uSun.value.set(...this.moon.dir);
     this.sky.set(alt, this.up, u.uSun.value);
     this.night.update(camera, viewportHeight, this.ratio, this.time, [earthCentre[0], earthCentre[1] + RE, earthCentre[2]], alt, sun[1]);
-    this.country.look(-earthCentre[0], earthCentre[2], alt);   // the start frame's east and north of the eye
+    this.country.look(-earthCentre[0], earthCentre[2], alt, [u.uSun.value.x, -u.uSun.value.z, u.uSun.value.y]);   // the start frame's east and north of the eye
     u.uGain.value = moonlit > 0 ? 1 : exposure(airTables(), alt, up, sun, u.uCamFwd.value.toArray());
   }
 

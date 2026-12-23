@@ -29,7 +29,7 @@ these notes current and durable.
 - A test with each change, each shown able to fail. Never state a number that was not run.
 - No third-party source, image or model; data sets only if public domain or CC0, packed by a tool, with a row in
   `docs/provenance.md` 1h. No new runtime dependency. The page is one file, opens from `file://`, fetches nothing,
-  and stays under 4 MB (it was 2.53 MB).
+  and stays under 4 MB (it was 2.53 MB; 3.60 with this lane and the others merged so far).
 - The low tier must not get slower; medium and high may cost up to about a third more (the table below).
 - In files: "the owner", no personal names, addresses or AI model names. Comments say why, in plain English.
 - Push only to `lane/earth`, after every commit; no pull request; no screenshots committed.
@@ -87,17 +87,29 @@ Newest last. Each entry: what is in, what is known to be wrong, what comes next.
 - **22:50** The night: 440,000 town lights at full share with the roads between them, the metroplex's street grid and
   traffic, towers, aurora, lightning, airglow, the city's glow. *A group's `renderOrder` counts before its children's:
   what is drawn with the globe must sit in a group with order 10, or the globe paints over it.*
+- **23:00** Everything of the brief is in and pushed (`ad546a9`): the sky (Milky Way, planets, refraction, moonlight,
+  glare), `below()`, the near fog in the globe's own air, tests for all of it, each shown able to fail (a script that
+  breaks a copy of the code 26 ways; make it again if it is gone: copy `web/`, replace a string, run the one test).
+  The documents are written but for the timings (`@@TIMES@@`, `@@HALF@@` in the README). Learnt on the way:
+  - *Dump the map itself to look at it* (read the country's layer into a canvas): the noise block's repeat and the
+    ruler-straight belts were plain there and only a vague lattice in the pictures. A slice of a repeating 3D block must
+    be tilted (`TILT`), or it is wallpaper.
+  - *A stagger over 4 by 4 texels cancels only under an exact 4 by 4 average*: hence the cloud's own smoothing pass.
+  - *A mip-averaged threshold loses cloud with distance*: `lowOver` gives it back, by numbers measured on `below()`.
 
 ### To do, in order
 
-1. Sky: Milky Way, planets, the Sun flattened at the limb, moonlight on the night side.
-2. The pure function for the sonic-boom lane (`earth-below.js`: sea or land, height, cloud top), tested.
-3. The near things' haze and light from the same air (`near.fog`; fog when the craft is inside a heap).
-4. Low tier: at or under its old cost everywhere (the runway is about 1.15 times it); medium runway under 1.33.
-5. Trees and houses standing round the airfield; the airfield's flat meshes hidden past 15 km (its lights kept).
-6. Tests for every new part, each shown able to fail; `air.test`, `earth-half`, `quality`, `land` still hold.
-7. README, INVARIANTS, provenance (ETOPO 2022, MODIS land cover and NDVI, Blue Marble's bare ground, Natural Earth
-   1:10m, the papers), the before and after table, a cold review of the pictures, merge, report.
+1. The timings into the README and quality.js's comments; medium and high within a third more, low not slower.
+2. Merge `origin/orbit-sketch`; native and WebAssembly `ctest`; every page test, one file at a time.
+3. A fresh reviewer looks at the pictures cold; fix what they find.
+4. The report to the integrating session (under 300 words): `below()` named, outside edits listed (below).
+5. Then the stretch list: trees and houses standing round the field, contrails, wakes, the climbing trail's shadow,
+   lightning and moonlight looked at properly, the skyline by day.
+
+### Edits outside this lane's files, for the report
+
+`web/src/quality.js` (the globe's settings by tier), `web/test/earth-half.test.mjs` (limits by blocks), `web/test/`
+(new files). `sky.js` lightens the airfield's concrete and hides its grass at run time; `flight/web` is untouched.
 
 ### What goes where
 

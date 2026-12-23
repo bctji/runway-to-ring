@@ -832,7 +832,7 @@ second 99 % of the time.
 | the picture | each material tone-maps itself | kept in HDR: what is brighter than white (the Sun, the lights, the plume, the glint) glows; tone-mapped once | the same, the glow at full size |
 | reflections | none | the far scene in a 64-texel cube, every 45 frames, prefiltered | 128 texels, every 15 |
 | the Sun's shadow | a soft spot under the craft on the ground | the same | a 2,048 map round the craft: on itself, on the field, on the hub |
-| the Earth | coast 2,048 texels round, land 1,024, weather 512, noise blocks 32 a side, the country's four maps 768; the sky's table 48 × 80, 16 steps a ray; 3 bands of detail; 180,000 lamps; the low cloud flat; worked out at half the picture's size each way and brought up to full | 4,096, 2,048, 1,024, 64, 1,024; 64 × 128, 24 steps; 5 bands; 540,000 lamps; the clouds' shadows and dark sides, the glint's facets; heaps of cloud with a body, 40 steps at half size; in full, and at half while the picture is drawn smaller | 8,192, 2,048, 1,024, 64, 1,536; 96 × 192, 32 steps; 6 bands; 820,000; 64 steps; the same |
+| the Earth | coast 2,048 texels round, land 1,024, weather 512, noise blocks 32 a side, the country's five maps 768; the sky's table 48 × 80, 16 steps a ray; 3 bands of detail; 180,000 lamps; the low cloud flat; worked out at half the picture's size each way and brought up to full | 4,096, 2,048, 1,024, 64, 1,024; 64 × 128, 24 steps; 5 bands; 540,000 lamps; the clouds' shadows and dark sides, the glint's facets; heaps of cloud with a body, 40 steps at half size; in full, and at half while the picture is drawn smaller | 8,192, 2,048, 1,024, 64, 1,536; 96 × 192, 32 steps; 6 bands; 820,000; 64 steps; the same |
 | the Ring | 192 segments round; textures 512; no relief; the spokes a painted lattice; 120 ribs a wall; 2 rings of lights; the town painted | 384; 1,024; relief; trusses in 140 m bays; 240 ribs; 4 rings; the town's buildings standing | 512; 2,048; 70 m bays; 5 rings |
 | the craft | its loft 28 × 20; textures 256; no relief; the plume in 6 samples | 44 × 32; 512; relief; 12 | 64 × 48; 1,024; 24 |
 
@@ -949,7 +949,8 @@ place where one Earth gives way to another.
   usual 680, 550 and 440 ozone hardly touches the red, and the twilight came out purple. From straight above, clean
   air over a black sea sends back 0.028, 0.044 and 0.090 of the sunlight at 50°.
 - **The exposure** is the globe's own, set each frame from a dozen or so rays round the way the eye looks and three
-  more over the horizon toward the Sun, where dawn's band is: 1 by day, more as the light goes, to 900. Nothing is remembered, so the same
+  more over the horizon toward the Sun, where dawn's band is: between 1 and 2 by day (a third more low down than
+  from above the clouds, for the ground's sake), more as the light goes, to 900. Nothing is remembered, so the same
   place looks the same. The natural light then gets a print's contrast and a little more colour, and looking down from
   above the air a photographer's filter takes 45 % of its veil; these are choices, by eye. Lamps are not exposed.
 - **The land** (`earth-map.js`, `earth-ground.js`): heights and shoals from NOAA's ETOPO 2022, and the land's cover, its
@@ -964,15 +965,16 @@ place where one Earth gives way to another.
   lows with their fronts wound into them, tropical cyclones in their season with an eye. Two layers, 2 and 9.5 km up,
   that slide over each other, shade each other and the ground, and are lit through the air at their own height. Its
   day is fair over Texas, as a launch waits for.
-- **Clouds to climb through** (`earth-cumulus.js`): below 25 km the low cloud within 60 km has a body, heaps from 1,250 m
-  to as much as 2,650 m that stand exactly where the flat cloud is seen from orbit, lit by the Sun through what stands
-  in its way. There is none within 9 km of the field, since what is drawn after the globe, the runway, cannot go behind
+- **Clouds to climb through** (`earth-cumulus.js`): below 50 km the low cloud has a body, heaps from 1,250 m to as much as
+  2,650 m that stand exactly where the flat cloud is seen from orbit, lit by the Sun through what stands in its way:
+  out to 60 km for an eye among them and ever farther for one above, 270 km from 30 km up. They are walked through at
+  half the picture's size with 16 staggered starts, smoothed over exactly the block that holds one of each. There is none within 9 km of the field, since what is drawn after the globe, the runway, cannot go behind
   a cloud; past 15 km from the field its flat drawing gives way to the globe's own painting of it. Inside a heap the
   craft goes into the same white (`near.fog`).
 - **North Texas** (`earth-country.js`): out to 300 km, Natural Earth's lakes, rivers, highways and towns (47 KB,
   `tools/country.mjs`), and between them, from a seed, sections with their roads and fields, creeks and their woods, stock
   ponds, the belts of timber and black prairie from west to east, and in the towns arterials a mile apart with streets,
-  houses and big roofs between. Four square maps, 640 km across to 5 km, follow the eye and are drawn again by the
+  houses and big roofs between. Five square maps, 640 km across to 5 km, follow the eye and are drawn again by the
   graphics card as it moves. It is good to the kilometre those lines are, and claims no more.
 - **The night** (`earth-lights.js`, `earth-night.js`): each of 7,332 towns a cluster of lamps strewn along the roads that
   leave it, and strings of them along the roads between; round the start, street lamps along the very arterials drawn
