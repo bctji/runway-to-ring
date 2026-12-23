@@ -13,7 +13,7 @@ import { fakeAudio, voice } from './fake-audio.mjs';
 
 const near = (a, b, tol, what = '') => assert.ok(Math.abs(a - b) <= tol, `${what} ${a} is not ${b} within ${tol}`);
 const run = (over = {}) => mix(Object.assign(newInputs(), over), newMix());
-// what reaches an ear aboard, as power: each voice asked for 1 comes out at one loudness (sound-voices.test.mjs holds it so)
+// what reaches an ear aboard, as power: each voice asked for 1 comes out at one loudness (sound-render.test.mjs holds it so)
 const JET = ['roar', 'tear', 'crack', 'wash'], SKIN = ['wind', 'plasma', 'plasCrack'];
 const HULLV = ['vib', 'hum', 'shear', 'spool', 'kick', 'windLow', 'buffet', 'rcs', 'roll', 'brake', 'hover', 'duct', 'whine', 'posts', 'actuator', 'wheel'], CABIN = ['cabin', 'rattle'];
 const RING = ['room', 'airy', 'canal', 'draught', 'rush', 'lift'];
