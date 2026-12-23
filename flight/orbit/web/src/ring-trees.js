@@ -48,6 +48,7 @@ const VERTEX = /* glsl */ `
     vFill = fillLight(mid, up);
     vAir = airLight(mid, vis);
     gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+    if (uNearM.z > 0.0 && distance(aFoot, uNear) < uNearM.z) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
   }
 `;
 
