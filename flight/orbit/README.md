@@ -820,7 +820,7 @@ second 99 % of the time.
 | the drawing buffer | at most 1.5 device pixels a CSS pixel and 1.3 M pixels; the canvas multisampled; fewer, down to a quarter, while frames come slowly | 2 and 2.4 M, into a 4× multisampled half-float target; the same | 2 and 6 M; the same |
 | the picture | each material tone-maps itself | kept in HDR: what is brighter than white (the Sun, the lights, the plume, the glint) glows; tone-mapped once | the same, the glow at full size |
 | reflections | none | the far scene in a 64-texel cube, every 45 frames, prefiltered | 128 texels, every 15 |
-| the Sun's shadow | a soft spot under the craft on the ground | the same | a 2,048 map round the craft: on itself, on the field, on the hub |
+| the Sun's shadow | drawn under the craft on the ground, from its plan | the same, and a 1,024 map for the craft's own shadow on itself | a 2,048 map round the craft: on itself, on the field, on the hub |
 | the Earth | land mask 2,048 texels round, night lights 2,048; 6 samples of air, 3 toward the Sun; 3 octaves of detail; worked out at half the picture's size each way and brought up to full | 4,096 and 4,096; 10 and 4; 5 octaves; the clouds' shadows, relief, ozone, the glint's facets; in full, and at half while the picture is drawn smaller | 8,192 and 4,096; 16 and 6; 6 octaves; the same |
 | the Ring | 192 segments round; textures 512; no relief; the spokes a painted lattice; 120 ribs a wall; 2 rings of lights; the town painted | 384; 1,024; relief; trusses in 140 m bays; 240 ribs; 4 rings; the town's buildings standing | 512; 2,048; 70 m bays; 5 rings |
 | the craft and its effects | 9 k triangles, plain paint; the exhaust in 5 samples a pixel, no mist over the wing | 28 k; panels, tiles and relief; 14 samples; mist, heat haze | 39 k; the smallest things too; 26 samples; the Sun's shadow from it |
@@ -1046,6 +1046,13 @@ is a little less than its column says at low and at the entry. High has not been
 half (the roll at medium 57 to 42, the climb at low 25 to 11). The volumes are looked through along each pixel's ray, so they
 cost what they cover: each is drawn only over a shape close round its own gas, and stops at the craft, whose depth is drawn
 once more on its own while one is up (a draw call this table does not count).
+
+**The camera** (`fx-camera.js`) has a little weight in the chase view: a surge of two g leaves it a metre or two behind,
+and it gathers itself up again while the push goes on. The ride shakes it as it would the seat, a third as much from behind:
+the wheels on the concrete, a wing flown past its stall, an entry at its fiercest, a touchdown by how fast it sank; the sound
+barrier's own shake is `boom-view.js`'s, and a browser that asks for less motion gets less. A new view, the flyby (V, after
+the view from the ground), lets the craft come up, go by some 25 to 50 m off and draw away, again and again, from
+either side, through a lens that keeps it about half the picture.
 
 **Edges.** An edge against something brighter than the screen can show is a stair even when it is multisampled, for the
 samples are averaged before the picture is tone-mapped. At medium and up a last pass goes over such edges and nothing else

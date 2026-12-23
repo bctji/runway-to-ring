@@ -9,6 +9,8 @@ import { CRAFT_OUT, Motion } from './craft-motion.js';
 import { PanelScreens } from './craft-panel.js';
 import { LAMPS } from './craft-shape.js';
 import { add, dot, inSight, length, scale, sub, three } from './frames.js';
+import { shake } from './boom-math.js';
+import { Flyby, Weight, jolt, roughness } from './fx-camera.js';
 import { Sheath } from './fx-entry.js';
 import { Haze } from './fx-haze.js';
 import { Pool } from './fx-light.js';
@@ -25,6 +27,8 @@ import { CraftDepth } from './fx-volume.js';
 
 const D2R = Math.PI / 180, THRUST = 706e3;   // N, the drive's at full (orbit_core's T_MAX)
 const PLUME_LIGHT = [120, 160, 240], LAMP_LIGHT = [9000, 8600, 7700], RUNWAY = [0.21, 0.205, 0.19], DECK = [0.085, 0.09, 0.10];
+
+const FLYBY_VIEW = 'flyby';
 
 export const fx = {
   name: 'fx',
@@ -45,6 +49,44 @@ export const fx = {
     this.last = { t: null, compress: [0, 0, 0], shed: 0, dust: 0, wash: 0 };
     this.panel = typeof document === 'undefined' ? null : new PanelScreens(ctx.quality.craft.detail > 0 ? 1200 : 600);
     this.build(ctx);
+    if (!ctx.VIEWS.includes(FLYBY_VIEW)) ctx.VIEWS.push(FLYBY_VIEW);
+    this.weight = new Weight();
+    this.flyby = new Flyby();
+    this.jolts = [];
+  },
+
+  // The eye (main.js asks every feature in turn): the chase camera with a little weight, and the flyby. The sound barrier's
+  // own moves come first and are left alone (boom-view.js).
+  pose(ctx, base, { axes, P, up }) {
+    const s = ctx.s, view = ctx.VIEWS[ctx.state.view], calm = Boolean(ctx.boom && ctx.boom.calm);
+    if (view === 'chase' && s.crashed < 0.5) {
+      const x = this.weight.step(s.t, P);
+      if (calm || (ctx.boom && ctx.boom.eye)) return null;
+      return { ...base, eye: this.above(add(base.eye, x), up) };
+    }
+    this.weight.clear();
+    if (view !== FLYBY_VIEW) { this.flew = null; return null; }
+    const from = this.flew && s.t >= this.flew.t && s.t - this.flew.t < 60 ? this.flew : null, gone = from ? s.t - from.t : 0;
+    const moved = from && gone > 0 ? scale(sub(P, from.P), 1 / gone) : null, speed = moved ? length(moved) : from ? from.speed : 0;
+    const dir = speed > 3 && moved ? moved : from && from.speed > 3 ? from.dir : axes.fwd;
+    this.flew = { t: s.t, P: [...P], speed, dir };
+    // by the flight's clock, but no faster than the page's own when time is speeded up: it is someone's eye
+    const f = this.flyby.step(Math.min(gone, ctx.dt * 1.25), { P, dir, up, speed, wide: ctx.input.look.dist / 70, clear: (p) => this.above(p, up) });
+    if (ctx.camera.fov !== f.fov) { ctx.camera.fov = f.fov; ctx.camera.updateProjectionMatrix(); }
+    return { eye: f.eye, target: P, up };
+  },
+  above(p, up, least = 1.8) { const h = Math.hypot(p[0], p[1], p[2] + 6371000) - 6371000; return h < least ? add(p, scale(up, least - h)) : p; },
+
+  // The ride: the eye shaken as the seat is, as much in the cockpit as it is, a third of it from behind (boom-math.js, shake).
+  ride(ctx, { t, floor, dense, strength }) {
+    const s = ctx.s, view = ctx.VIEWS[ctx.state.view], share = view === 'cockpit' ? 1 : view === 'chase' ? 0.33 : 0;
+    this.jolts = this.jolts.filter((j) => t >= j.t && t - j.t < 6);
+    if (share === 0 || s.crashed > 0.5) return;
+    const g = roughness({ rolling: floor && this.motion.state.compress.some((c) => c > 0) ? floor.speed : 0, throttle: s.throttle, dense, attack: s.alpha, qbar: s.qbar, fire: strength });
+    if (!(g > 0.002) && !this.jolts.length) return;
+    const k = shake(t, { rms: g * share, blows: this.jolts.map((j) => ({ t: j.t, g: j.g * share })), calm: Boolean(ctx.boom && ctx.boom.calm), seed: 71 }), c = ctx.camera;
+    c.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(k.pitch, k.yaw, k.roll)));
+    c.updateMatrixWorld();
   },
 
   // The Earth's air at a height, the core's own (orbit_core.h, oc_atmosphere).
@@ -159,6 +201,8 @@ export const fx = {
       const share = portsFor([c.pushX, -c.pushZ, c.pushY], [c.turnX, -c.turnZ, c.turnY]);
       p.ports.update(Array.from(share, (v, i) => valve(v, t, i)), 1, t, day.sun.map((v, k) => 0.55 * v + [0.35, 0.42, 0.6][k]));
     } else p.ports.update(new Uint8Array(20), 0, t, [0, 0, 0]);
+
+    this.ride(ctx, { t, floor, dense, strength: glow.strength });
 
     // the craft's own depth, for whatever is looked through this frame; low goes without
     const through = [p.plumes.mesh, p.sheath.mesh, p.mist?.mesh].some((m) => m && m.visible);
@@ -295,6 +339,7 @@ export const fx = {
       }
       for (const k of [1, 2]) {   // a wheel spun up from rest
         if (pose.compress[k] > 0 && !(was[k] > 0) && floor.speed > 20) { this.last.shed = t + 0.5; this.sink = Math.max(0.2, -s.vs); }
+        if (pose.compress[k] > 0 && !(was[k] > 0) && dt > 0 && t - (this.jolts.at(-1)?.t ?? -9) > 0.3) this.jolts.push({ t, g: jolt(onDeck ? Math.abs(core.deck.vertical || 0) : -s.vs) });
         if (pose.compress[k] > 0 && t < this.last.shed) {
           const strong = tyreSmoke(floor.speed, this.sink || 0.5), many = Math.max(1, Math.round(dt * 70));
           for (let m = 0; m < many; m++) {

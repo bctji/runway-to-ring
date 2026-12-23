@@ -70,7 +70,7 @@ Medium: entry 44, 23.3 k; final 42, 26.9 k; deck-hover 76, 141 k; deck-down 60, 
 
 ## State
 
-- 2026-12-23, 23:50 UTC: second version. A subagent read the first version's pictures cold and wrote fifteen faults; all but
+- 2026-12-23, 23:05 UTC: second version. A subagent read the first version's pictures cold and wrote fifteen faults; all but
   the lens flares (sky.js, the earth lane's) and the split rudder are dealt with. New since the first: the cockpit
   (`craft-panel.js`), the craft's light printed as the Earth's is, the exhaust and the entry rewritten, the edge pass, the
   field lowered to the round ground (`main.js`), the exposure closing for an entry.
