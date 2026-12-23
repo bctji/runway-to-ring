@@ -438,8 +438,8 @@ copy of the state. What is taken below is taken as ideas and methods; no code is
 
 #### Thrust vectoring
 
-`flight/orbit/core/tv.cpp`, `orbit_tv.h`, `tv_state.h`, `test/test_tv.cpp`, the air past the burst in `core/orbit_core.cpp`, and
-`web/src/tv-view.js`, `tv-hud.js` and `web/test/tv.test.mjs` are ours, MIT, written fresh. Published methods and numbers only; no
+`flight/orbit/core/tv.cpp`, `orbit_tv.h`, `tv_state.h`, `tv_internal.h`, the display (`show.cpp`, `orbit_show.h`, `show_state.h`), their
+tests, the air past the burst in `core/orbit_core.cpp`, and the page's `web/src/tv-*.js` with their tests are ours, MIT, written fresh. Published methods and numbers only; no
 code, table or picture is taken. Figures marked "read off" were read from the report's own graphs by eye, to a degree or so.
 
 | source | licence | what is taken |
@@ -456,7 +456,7 @@ code, table or picture is taken. Figures marked "read off" were read from the re
 | S. A. Snell, D. F. Enns and W. L. Garrard, "Nonlinear inversion flight control for a supermaneuverable aircraft", *Journal of Guidance, Control, and Dynamics* 15(4) (1992), 976–984 | the paper's method; cited, not read past its abstract | that dynamic inversion, which the sketch's rate loop already was, is a way to fly past the stall |
 | W. B. Herbst, "Future fighter technologies", *Journal of Aircraft* 17(8) (1980), 561–566, and "Dynamics of air combat", 20(7) (1983), 594–598 | the papers' idea; cited, not read past their abstracts | that turning past the stall on thrust buys room; the test's comparison is ours |
 | M. Goman and A. Khrabrov, "State-space representation of aerodynamic characteristics of an aircraft at high angles of attack", *Journal of Aircraft* 31(5) (1994), 1109–1115 | the paper's method | not used: the lag we say we leave out (`INVARIANTS.md`, GV1) |
-| this project | — | the share of the wing a burst leaves, x²; how the push's arm walks; the damping past the stall; the fins' shadow; the surfaces' last fifth, third and tenth; the limits, the rates and gains, the hang and the way back; the page's instrument and camera |
+| this project | — | the share of the wing a burst leaves, x²; how the push's arm walks; the damping past the stall; the fins' shadow; the surfaces' last fifth, third and tenth; the limits, the rates and gains, the hang and the way back; the page's instrument and camera; the display's programme, its captions and the coach's words. The figures are called what they are; "cobra" and "tail slide" are common words for them, and no person's or programme's name is used |
 
 The craft is a sketch's. Nothing here is a real aircraft's data, and no claim is made for any.
 

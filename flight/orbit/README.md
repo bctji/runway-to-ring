@@ -102,7 +102,8 @@ holding off its hub reads about 0.7 m/s there.
 The core is one program in parts, each with its own header, readouts and tests: `core/orbit_core.cpp`
 (the flight, the crew to orbit, the approach), `return.cpp` (the flight home), `dock.cpp` (docking and
 contact with the Ring), `deck.cpp` (the flight deck, and the craft as a jet), `fd.cpp` (the flight
-director), `wind.cpp` (the wind), `tv.cpp` (thrust vectoring), `walk.cpp` (a person inside the Ring), `scene.cpp` (the start points);
+director), `wind.cpp` (the wind), `tv.cpp` (thrust vectoring),
+`show.cpp` (its display), `walk.cpp` (a person inside the Ring), `scene.cpp` (the start points);
 `internal.h` is what they share. The
 page is the same: `web/src/main.js` flies and draws, and each further part is a module of its own
 (`web/src/features.js` lists them and says what each may do). The Ring's shape is one set of numbers,
@@ -1238,6 +1239,8 @@ wheels are ten metres up), and S at 95 m/s. Then:
 - **Stand.** Nose up, and the throttle to the green mark (STAND, on the instrument): the craft comes to a stand on its
   thrust and keeps its height. Q and E turn it on the spot; W and S lean the nose down to 28° over the horizon while it
   goes on standing. Throttle up to leave.
+- **Or watch first.** F4, or SHOW, has a crew fly all of it over the field; a hand on any flying key takes the craft from
+  them in the middle of whatever it is doing.
 - **Go home.** `` ` `` again at any moment, whatever the craft is doing: it brings itself back to level flight and hands
   it over.
 
@@ -1293,7 +1296,25 @@ goes, not behind its nose. The instrument at the foot of the screen shows the cr
 from above when it slips), over the arc where its wing flies (green), where the vortices are bursting (amber) and where it
 does not fly (red); its bells and its plume; the attack and the load; the speed, with its last twelve seconds; and on the
 throttle's scale the band where the craft stands. Standing, the dial is the horizon's. An arrow at the screen's edge points
-the way the craft goes when that is off it, as from the cockpit past the stall it nearly always is.
+the way the craft goes when that is off it, as from the cockpit past the stall it nearly always is. Falling with seven
+seconds to the ground or fewer, it counts them, in red.
+
+**The display** (`core/show.cpp`, `orbit_show.h`; `web/src/tv-show.js`, `tv-figures.js`). F4, or SHOW: a crew flies nine
+figures over 17C, one after another, and the crew that flies home lands the craft on it. Straight up off the runway; to a
+stand, and once round on the spot; the cobra; the somersault; over the top and back; right round on the level; two rolls;
+the tail slide; the flat spin. It flies them on the stick a person has, all the way or not at all, by what it sees of the
+nose, the ground and the way the craft goes, so whatever it does a person can; and whoever takes the controls, with Space or
+a hand on the stick, has the same law under it. Between figures it brings the craft to where the next begins, along one line
+over the field and back, turning at its ends over the top where there is height to gain and underneath where there is height
+to lose. Begun at rest on the runway the craft is loaded light for it, 14 t of propellant; begun in the air it is flown with
+what it has, at the height it is at. Each figure has its name, a sentence and its own numbers as they come, and is watched
+from beside the runway with a long lens or from behind the craft; V takes the view. Too high, too fast, across the runway or
+too dry, it is refused and says why; asked again it starts from the runway.
+
+**The coach** (`web/src/tv-coach.js`). When a person has flown something past the stall and is flying again, the page says what
+it was, by what the thing is and with what it cost: "A 97° cobra, held for 2.4 s: 125 to 72 m/s". It knows nine things (the
+cobra, somersaults, right round, back the way you came, the tail slide, the flat spin, rolls, a stand, and merely past the
+stall) from the readouts alone, and says nothing of ordinary flight.
 
 From the tests (`test/test_tv.cpp`, 22; `web/test/tv.test.mjs`, 8), the figures flown by a script that looks where the nose
 points and holds a key or does not, 45 t, 1 to 4 km up:
@@ -1309,17 +1330,20 @@ points and holds a key or does not, 45 t, 1 to 4 km up:
 
 | | |
 |---|---|
-| the way back, from 60 upsets (any attitude, tumbling, to 160 m/s any way, light and heavy) | all of them. With the drive lit it cost 834 m of height at most, under 434 for nine in ten, under 10 for half; with the throttle shut 1,743, 1,469 and 906 |
+| the way back, from 80 upsets (any attitude, tumbling, to 160 m/s any way, light and heavy; and light, fast and going steeply up) | all of them. With the drive lit it cost 834 m of height at most, under 319 for nine in ten, none for half; with the throttle shut 1,743, 1,449 and 681 |
 | left climbing straight up at 110 m/s, the throttle on the mark | standing after 17 s and 916 m |
 | Space in the middle of a somersault | the crew has the craft 6 s later and reaches a 500 by 500 km orbit |
 | what the bells say against what the craft does, a minute of stick in orbit | the moment to 120 N m in 3.9 million, the push to 1 mm/s² |
+| the display (`test/test_show.cpp`, 6; `web/test/show.test.mjs`, 5) | nine figures in 243 s, never more than 2.6 km from the middle of the field nor, the take-off past, under 520 m; 8.5 g on the wing at most; then down on 17C at 0.7 m/s. Each held to its name: 101° of attack in the cobra, 357° over the tail, the wings within 2° of level right round, the tail slide from a stand at 172° of attack |
+| the display begun in the air, light to heavy and any way; through three winds; taken over | 9 of 9; 3 of 3; at 30 moments, the stick answering at once and the craft brought back from every one |
+| the coach (`web/test/coach.test.mjs`, 2) | six figures flown on the page's core and each named, once, at 50 frames a second and at 10 |
 
 What it does not do is bring the path round sooner. The craft has to stop on its thrust and start again: 12.4 s to be going
 back at 50 m/s, against 9.9 for the normal law's best of 728 ways, which never slowed down.
 
 It is a sketch's idea of the thing: no real craft's aerodynamics are in it, and it is kinder than a real one. Its vortices
 burst at once and the same on both sides; a real wing's lag the nose, and a real nose at 50° pulls to one side by itself
-(`INVARIANTS.md`, GV1 to GV8).
+(`INVARIANTS.md`, GV1 to GV9).
 
 ### Rigour
 
