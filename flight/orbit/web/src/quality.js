@@ -29,6 +29,7 @@ export const CHOICES = ['auto', ...TIERS];
 //   earth.map            the painted land's width: its tones, growth and snow
 //   earth.weather        the weather's map's width
 //   earth.grain          side of the noise blocks the globe's detail is cut from, texels
+//   earth.country        side of each of the four maps of the country round the start (earth-country.js)
 //   earth.skyWidth, skyRows   the sky's table, drawn each frame: angles round from the Sun, heights from the horizon
 //   earth.viewSteps      samples of the air along each of its rays
 //   earth.bands          bands of detail on the ground, each seven times as fine as the last
@@ -55,7 +56,7 @@ export const SETTINGS = {
     pixelRatio: 1.5, pixels: 1.3e6,
     msaa: 0, hdr: false, bloom: 0, bloomDivide: 4,
     shadowMap: 0, envMap: 0, envEvery: 0, anisotropy: 2, stars: 2500,
-    earth: { mask: 2048, cities: 2048, map: 1024, weather: 512, grain: 32, skyWidth: 48, skyRows: 80, viewSteps: 16, bands: 3, cloudShadows: 0, glitter: false, resolution: 0.5 },
+    earth: { mask: 2048, cities: 2048, map: 1024, weather: 512, grain: 32, country: 768, skyWidth: 48, skyRows: 80, viewSteps: 16, bands: 3, cloudShadows: 0, glitter: false, resolution: 0.5 },
     ring: { around: 192, texture: 512, normalMaps: false, struts: false, bay: 280, rimBay: 240, ribs: 120, lights: 180, lightRings: 2, city: 1 },
     craft: { stations: 28, around: 20, texture: 256, normalMaps: false, plumeSteps: 6 },
   },
@@ -64,7 +65,7 @@ export const SETTINGS = {
     pixelRatio: 2, pixels: 2.4e6,
     msaa: 4, hdr: true, bloom: 0.4, bloomDivide: 2,
     shadowMap: 0, envMap: 64, envEvery: 45, anisotropy: 8, stars: 5000,
-    earth: { mask: 4096, cities: 4096, map: 2048, weather: 1024, grain: 64, skyWidth: 64, skyRows: 128, viewSteps: 24, bands: 5, cloudShadows: 1, glitter: true, resolution: 1 },
+    earth: { mask: 4096, cities: 4096, map: 2048, weather: 1024, grain: 64, country: 1024, skyWidth: 64, skyRows: 128, viewSteps: 24, bands: 5, cloudShadows: 1, glitter: true, resolution: 1 },
     ring: { around: 384, texture: 1024, normalMaps: true, struts: true, bay: 140, rimBay: 120, ribs: 240, lights: 360, lightRings: 4, city: 2 },
     craft: { stations: 44, around: 32, texture: 512, normalMaps: true, plumeSteps: 12 },
   },
@@ -73,7 +74,7 @@ export const SETTINGS = {
     pixelRatio: 2, pixels: 6.0e6,
     msaa: 4, hdr: true, bloom: 0.5, bloomDivide: 1,
     shadowMap: 2048, envMap: 128, envEvery: 15, anisotropy: 16, stars: 9000,
-    earth: { mask: 8192, cities: 4096, map: 2048, weather: 1024, grain: 64, skyWidth: 96, skyRows: 192, viewSteps: 32, bands: 6, cloudShadows: 1, glitter: true, resolution: 1 },
+    earth: { mask: 8192, cities: 4096, map: 2048, weather: 1024, grain: 64, country: 1536, skyWidth: 96, skyRows: 192, viewSteps: 32, bands: 6, cloudShadows: 1, glitter: true, resolution: 1 },
     ring: { around: 512, texture: 2048, normalMaps: true, struts: true, bay: 70, rimBay: 60, ribs: 240, lights: 720, lightRings: 5, city: 2 },
     craft: { stations: 64, around: 48, texture: 1024, normalMaps: true, plumeSteps: 24 },
   },
