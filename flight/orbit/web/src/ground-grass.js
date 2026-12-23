@@ -53,7 +53,7 @@ const VERTEX = /* glsl */ `
     vec4 C = textureLod(uColour, uv, 0.0);
     if (C.g < C.r * 0.8 && F.w < 0.2) return;                      // a town's paved ground
     vec2 wide = uGridAt + m;
-    float lush = vnoise(wide * 0.32), tall = F.w * (0.45 + 0.95 * lush) * (0.6 + 0.65 * r2.x) * smoothstep(uTuft.w, uTuft.w * 0.72, d);
+    float lush = vnoise(wide * 0.32), tall = F.w * (0.45 + 0.95 * lush) * (0.6 + 0.65 * r2.x) * (1.0 - smoothstep(uTuft.w * 0.72, uTuft.w, d));
     tall *= mix(1.0, 1.5, smoothstep(-0.9, -0.15, edge) * step(W.z, 4.5));   // longer where the mower misses, by a path
 
     float c = cos(aBlade.z + r.x * 6.283), s = sin(aBlade.z + r.x * 6.283), t = position.y, high = tall * aBlade.w;

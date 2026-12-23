@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { BONE, DYE, birds, ferries, figure, sitters, walkers } from './ground-folk.js';
 import { NEAR_LIGHT, RING_LIGHT } from './ground-light.js';
-import { onFloor } from './ground-land.js';
+import { LAMPLIGHT, onFloor } from './ground-land.js';
 import { PLACE, manyGeometry, meshGeometry, putMany, stand } from './ground-mesh.js';
 import { EDGE, along } from './ground-plan.js';
 import { SHAPES } from './ground-street.js';
@@ -72,6 +72,7 @@ const VERTEX = /* glsl */ `
 `;
 const FRAGMENT = /* glsl */ `
   ${NEAR_LIGHT}
+  ${LAMPLIGHT}
   varying vec3 vPos;
   varying vec3 vN;
   varying vec4 vWear;
@@ -90,7 +91,7 @@ const FRAGMENT = /* glsl */ `
     else if (w < 4.5) albedo = mix(vec3(0.02, 0.014, 0.01), vec3(0.3, 0.19, 0.09), pow(fract(own * 11.3), 2.5));
     else albedo = vec3(0.05, 0.035, 0.025);
     float sn = max(dot(n, uSun), 0.0), sun = vis > 0.001 && sn > 0.0 ? vis * nearSun(vPos, n) : 0.0;
-    vec3 light = uSunLight * sn * sun + nearFill(vPos, n, vWear.w) + uGlow * dusk(vis, dot(up, uSun)) * 0.13;
+    vec3 light = uSunLight * sn * sun + nearFill(vPos, n, vWear.w) + uGlow * dusk(vis, dot(up, uSun)) * 1.25 * (lampAt(vPos, n) + 0.03);
     vec4 air = nearAir(vPos, vis);
     gl_FragColor = vec4(albedo * light * air.a + air.rgb, 1.0);
     #include <tonemapping_fragment>

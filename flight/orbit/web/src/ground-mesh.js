@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { MAT } from './ground-kit.js';
 import { MATERIAL, PAINTED } from './ground-paint.js';
+import { LAMPLIGHT } from './ground-land.js';
 import { NEAR_LIGHT, RING_LIGHT } from './ground-light.js';
 import { EDGE, RF, ROUND, WATER_M } from './ground-plan.js';
 
@@ -123,13 +124,13 @@ export const FAR_AWAY = /* glsl */ `
     if (far < tw) {
       vec3 h = p + max(far, 0.0) * r, hu = upAt(h);
       vec3 land = textureLod(uColour, vec2(atan(h.x, h.z) * ${f(RF / ROUND)}, h.y * ${f(1 / (2 * EDGE))} + 0.5), 2.0).rgb;
-      float near = smoothstep(1500.0, 200.0, far);
+      float near = (1.0 - smoothstep(200.0, 1500.0, far));
       seen = land * (uSunLight * max(dot(hu, uSun), 0.0) * wallReach(h, EDGE) + uLamp * 0.8) * mix(1.0, 0.7, near);
     } else {
       vec3 h = p + tw * r;
       float hr = length(h.xz);
       if (hr > RIM) {
-        float under = smoothstep(RF - 24.0, RF - 34.0, hr);
+        float under = 1.0 - smoothstep(RF - 34.0, RF - 24.0, hr);
         vec3 stone = mix(vec3(0.05, 0.09, 0.03), vec3(0.3, 0.29, 0.27), under);
         float reach = wallReach(h, EDGE);
         seen = stone * (uSunLight * max(-side * uSun.y, 0.0) * reach + fillLight(h, vec3(0.0, -side, 0.0)));
@@ -144,6 +145,7 @@ const FRAGMENT = /* glsl */ `
   ${NEAR_LIGHT}
   ${MATERIAL}
   ${FAR_AWAY}
+  ${LAMPLIGHT}
   uniform float uMirror;
   flat varying int vMat;
   varying vec3 vPos;
@@ -213,9 +215,9 @@ const FRAGMENT = /* glsl */ `
       // a little of each pane out of true, as old glass is
       vec2 wob = (vec2(vnoise(vUv * 1.6 + own * 60.0), vnoise(vUv * 1.6 + own * 90.0 + 5.0)) - 0.5) * 0.012;
       vec3 rn = normalize(n + W[0] * wob.x + W[1] * wob.y), r = reflect(-v, rn);
-      float fres = 0.05 + 0.95 * pow(1.0 - max(dot(v, rn), 0.0), 5.0);
+      float fres = 0.05 + 0.95 * pow(max(1.0 - max(dot(v, rn), 0.0), 0.0), 5.0);
       vec3 seen = farAway(vPos, r) + uSunLight * vis * nearSun(vPos, base) * 14.0 * pow(max(dot(r, uSun), 0.0), 2200.0);
-      seen = mix(seen, vec3(0.05, 0.07, 0.04) * (uSunLight * max(sunUp, 0.0) * vis + uLamp), smoothstep(0.02, -0.1, dot(r, up)));
+      seen = mix(seen, vec3(0.05, 0.07, 0.04) * (uSunLight * max(sunUp, 0.0) * vis + uLamp), (1.0 - smoothstep(-0.1, 0.02, dot(r, up))));
       vec3 colour = mix(inside, seen, fres);
       vec4 air = nearAir(vPos, vis);
       gl_FragColor = vec4(colour * air.a + air.rgb, 1.0);
@@ -233,8 +235,7 @@ const FRAGMENT = /* glsl */ `
 
     float sn = dot(n, uSun), sun = vis > 0.001 && (sn > 0.0 || through > 0.0) ? vis * nearSun(vPos, sn > 0.0 ? base : -base) : 0.0;
     vec3 light = uSunLight * sun * (max(sn, 0.0) + through * max(-sn, 0.0)) + nearFill(vPos, n, ao);
-    float hgt = max(RF - length(vPos.xz), 0.0);
-    light += uGlow * night * ao * 0.17 * exp(-hgt * 0.16) * (0.6 + 0.4 * abs(dot(n, up) - 1.0));   // the lamps along the ways, off the ground and the walls about
+    if (night > 0.02) light += uGlow * night * (0.4 + 0.6 * ao) * 1.25 * (lampAt(vPos, base) + 0.03);
     vec3 colour = albedo * light + emit;
     if (sun > 0.0 && sn > 0.0) colour += uSunLight * sun * glint(n, v, max(rough, 0.2), spec) * (vMat == ${MAT.metal} ? mix(vec3(1.0), vTint.rgb * 2.0, vTint.a) : vec3(1.0)) * 0.6;
     vec4 air = nearAir(vPos, vis);
