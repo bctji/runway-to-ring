@@ -270,6 +270,8 @@ test('taken over part of the way down, only what the person flew is judged; goin
   assert.equal(new Flown().result(TOUCH), null, 'nothing flown, nothing said');
   f.see({ ...A, toGo: 3000, gs: 0, loc: 0, speed: 70, speedRef: 70 });
   assert.equal(f.at.length, 0);
+  f.see({ ...A, toGo: 2000, gs: 1, loc: 0, speed: 65, speedRef: 65 });
+  assert.equal(f.at.length, 101, 'and the new one is judged from there');
 });
 
 // ---- the commands and the words -----------------------------------------------------------------------------------------------------------
