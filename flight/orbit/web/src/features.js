@@ -27,6 +27,7 @@ import { dock } from './dock-view.js';
 import { fd } from './fd-view.js';
 import { front } from './front-view.js';
 import { fx } from './fx.js';
+import { guard, guardSign } from './guard-view.js';
 import { map } from './map.js';
 import { pads } from './pads-view.js';
 import { ret } from './return-view.js';
@@ -45,5 +46,6 @@ import { walk } from './walk-view.js';
 // before the others, so anyone's command can end it. The open Ring's air
 // comes next, for the others read its block. Those that may move the camera (the deck, the autoland, thrust vectoring,
 // and last the sound barrier's shake) come before the flight director and the effects, so that what those draw is drawn
-// from where the eye is.
-export const FEATURES = [front, tour, ringAir, ringView, sky, dock, ret, walk, map, deck, autoland, tv, showing, boom, scenes, pads, fd, fx, sound, perf];
+// from where the eye is. The guard stands before the ways of flying, for while it has the craft the status line is its own; its
+// sign comes with the flight director's, over the view.
+export const FEATURES = [front, tour, ringAir, ringView, sky, dock, ret, walk, map, deck, guard, autoland, tv, showing, boom, scenes, pads, guardSign, fd, fx, sound, perf];

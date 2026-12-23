@@ -28,6 +28,7 @@ export const HELP_PAGES = [
     ['Z X', 'throttle full; shut'],
     ['G', 'gear up / down'],
     ['B', 'brakes on / off'],
+    ['Shift-G', 'the guard, on / off: it takes the craft at the last moment before the ground, and gives it straight back'],
     ['` ~', 'thrust vectoring, on / off: the stick turns the craft on its own thrust'],
   ] },
   { name: 'The crew does it for you', rows: [
@@ -90,6 +91,7 @@ export const HELP_TOUCH_PAGES = [
     ['THR', 'right thumb: the throttle, slid up and down'],
     ['GEAR', 'gear up / down'],
     ['BRAKES', 'brakes on / off'],
+    ['GUARD', 'the guard, on / off: it takes the craft at the last moment before the ground, and gives it straight back'],
     ['HOLD', 'what the craft holds to by itself, in turn: attitude, prograde, retrograde, the Ring, the hub\'s port, the deck (hover)'],
     ['TV', 'thrust vectoring, on / off: the stick turns the craft on its own thrust'],
     ['YAW', 'with TV: slide it to swing the nose flat, or to turn on the spot'],
@@ -187,7 +189,7 @@ export class Input {
         1: 'sas0', 2: 'sas1', 3: 'sas2', 4: 'sas3', 5: 'sas4', 6: 'sas5', 7: 'takeoff', c: 'deck', z: 'full', x: 'cut', Backspace: 'reset', p: 'dock', r: 'return', Enter: 'walk',
         f: 'moon', 9: 'quality', 8: 'fd', '`': 'tv', '~': 'tv', '\\': 'scenes', '/': 'pads', '?': 'pads',
       };
-      const c = e.shiftKey && k === 'c' ? 'autoland' : map[k] ?? (e.code === 'Backquote' ? 'tv' : e.shiftKey && SHIFTED[e.code] ? map[SHIFTED[e.code]] : undefined);   // Shift held, for + or from habit
+      const c = e.shiftKey && k === 'c' ? 'autoland' : e.shiftKey && k === 'g' ? 'guard' : map[k] ?? (e.code === 'Backquote' ? 'tv' : e.shiftKey && SHIFTED[e.code] ? map[SHIFTED[e.code]] : undefined);   // Shift held, for + or from habit
       if (c !== undefined) this.commands.push(c);
     }
     if (down) this.held.add(k);
