@@ -96,6 +96,36 @@ Known gaps:
   low one step only, so the far part of a long shadow is missing there.
 - **GS4.** The spokes' shadow is a lattice's average (two fifths of the light) round a solid lift tube, not each member's.
 
+### The walk's near world
+
+What is drawn within a couple of hundred metres of someone on foot in the open world promises (README, "The open Ring on foot").
+All in `web/test/ground.test.mjs`, but where another file is named. Each is shown able to fail by the change named.
+
+| # | Invariant | Why it holds | Enforced by |
+|---|---|---|---|
+| N1 | **What stops a walker is what they see.** | `houseSolids` and `buildHouse` ask the same fronts and the same furniture; the ground's heights and the water's edge are one function for the mesh and for the core. | "what stops a walker at a house…": 300 level rays at chest height meet the drawn wall and the solid within 0.42 m (a sill, a shutter), all but 4 % of them; some go in under an arcade first. Able to fail: arcades filled; walls moved 2 m. |
+| N2 | **No tile of the land has more solid things than the core holds**, and what stands in a stretch is a matter of the place alone. | 54 at most, of 96. | "no tile of the open land…", every fifth column of tiles, each stretch asked whole and in two. |
+| N3 | **Every face is wound the way it faces.** Nothing is inside out. | The kit's faces are wound from their corners. | Every shape, a house in 23, 20 bridges, against their own normals; a box's volume. Able to fail: a tube's or a box's side wound the other way. |
+| N4 | **Nothing built stands over 25 m**, and a house keeps to its plot and what is before its door. | The plan's own eaves and ridges, and stacks of a metre. | "a house stands on its own plot…". Able to fail: roofs raised. |
+| N5 | **A shore is one line with the land on its left**, and a quay's wall faces the water. | Marching squares over the plan's own distance to the water. | "a shore is one line…", every 3 m of both banks. Able to fail: a case turned about. |
+| N6 | **A way is there however far apart its points are, and its paving does not slide as one walks.** | Ways are cut by their stretches; the paving counts from a whole dozen of metres. | "a way is found near…". Able to fail: ways taken by their points; the count from anywhere. |
+| N7 | **The same moment has the same people, and none of them jumps.** | Where each is is worked out from the clock, not kept. | "people keep to their ways…". Able to fail: a pace forty times too fast. |
+| N8 | **The eye settles without a swing, and night looks darker than day.** | Exponential settling toward a compressed exposure. | "the light…". Able to fail: an eye that does not settle. |
+| N9 | **The shadows' maps move by whole texels**, so that an edge does not crawl under a walker. | `sunView` rounds its middle in the map's own axes. | "the light…". Able to fail: no rounding. |
+| N10 | **A tree's shadow lies where the Sun's line through it says.** | One Sun, from the readouts. | `ground-page.test.mjs`: the paving under a crown's shadow against the paving in the open, looked at from above. |
+| N11 | **The walk gives the Ring back whole.** The hole it cuts in the land from the air, its dimmer lamps and its exposure last a frame's drawing. | They are set before the frame and put back after its last slice. | `ground-page.test.mjs`, both tests. It found the hole left in the flight's Ring. |
+| N12 | **Nothing here is by chance, by the clock, or by a formula for the air**, and no shader leans on what GLSL leaves undefined. | Seeds, the flight's clock, `airTable`. | Two scans of the sources. |
+
+Known gaps:
+
+- **GN1.** Trees are not solid: where the plan's trees stand still differs with the graphics tier (their spacing), and the same walk must
+  be the same on every machine.
+- **GN2.** At low none of this is drawn: the walk has the land seen from the air alone, and a frame costs about half as much again as
+  the old picture did.
+- **GN3.** The terraces and the arcade at the walls' feet are still a shader's: no relief, and nothing to climb.
+- **GN4.** The roofed world is drawn as it was.
+- **GN5.** People walk through one another, and stop for nothing.
+
 ## The tolerances, and where they come from
 
 - **Rounding.** A step rounds r and v to doubles, a unit roundoff u = 2⁻⁵³ of each (`unit-roundoff`).
@@ -204,6 +234,31 @@ From the audit of `60e2582` (the third), fixed 2026-11-21, each with a test that
   moved the pitch a second later from 51.78° to 51.85°, and the director's cue jumped. Now only an accepted
   crew does either. Test: `test_fd`'s `refused_changes_nothing` (DECK, TAKEOFF and DOCK, each refused far
   from the Ring: the flight, every readout and the cue the same to the bit as when nothing was asked).
+
+## The walk in the open Ring
+
+| # | Invariant | Why it holds | Enforced by |
+|---|---|---|---|
+| W1 | **Under the roof the walk is what it was.** Nothing the open world added moves a walk in the roofed one by a bit. | Every new way is behind the walk's `open`, set at its start from the ring's; under the roof none of the new state is folded into the hash. | `test_walk`'s 21 older tests, whose printed numbers were the same to the digit before and after. By comparison when it was made, not by a stored hash. |
+| W2 | **A walk writes nothing of the flight's.** With somebody out of the craft the flight is the flight with nobody out, to the last bit, and back aboard the pilot's hands and view are as they were left. | `walk.cpp` reads the flight's state and never writes it; the page keeps the hands at the start and gives them back. | `the_flight_goes_on`: two minutes on the pad with a jump, a run and a ball thrown, the hash equal. `walk-open.test.mjs`: a walk of 128 m round the craft and back aboard, through the page's wrapper, the same. `walk-page.test.mjs`: the hands, the view, the exposure and the deck's marks on the built page. Shown able to fail: 10⁻⁹ kg taken from the tank by the walk. |
+| W3 | **A refusal changes nothing and says why.** Nobody is let out with the drive lit, away from the deck, or into the roofed deck's vacuum. | `oc_walk_refusal` is asked first by `oc_walk_reset` itself. | `step_out_refusals`; `walk-open.test.mjs`, the page's words for each. |
+| W4 | **What stops a walker on the deck is drawn, and what is drawn stops them.** | The page builds the hangar, the mast and the walls from `oc_walk_boxes()`. | `walk-open.test.mjs`: 3,106 places on the solid things' sides, each with something drawn there; every drawn corner between 0.5 and 1.8 m up within a body's half-width of something solid. Shown able to fail: a crate or a wall not drawn, a box drawn that is not solid. |
+| W8 | **The ways off the deck lead somewhere.** Each side gate opens on one of the land's footpaths, each gate and each lift on level ground, and nothing solid stands before a lift's door. | The gates' places (`OC_WALK_GATE_*`) were read off the land's plan; the plan keeps a clearing round each lift's foot (`ring-land.js`, `LIFT_C`). | `walk-open.test.mjs`, on the plan and the near world's solids: it fails if the land is laid out anew and the gates are not. |
+| W5 | **One air.** The pressure at the head, the breath it gives and the drag on a ball are `oc_ring_air`'s, which the craft flies in. | No other formula for it is in `walk.cpp` or on the page. | `air_at_the_head`, `thin_air`, `ball_in_the_air` (the fine integration outside takes its density from the same call). |
+| W6 | **The land is a matter of its place.** What a tile holds is worked out from the plan at that place alone, so the same walk is the same to the last bit whenever its tiles were told, and by whichever way they were come to. | `walk-land.js` asks the plan by place and keeps no clock; the core reads a tile only once it is told, and stops at one that is not. | `told_land`; `walk-open.test.mjs`: one walk with its land told all at once, a tile at a time, and after a look elsewhere. Shown able to fail: a tile's height that depended by 10⁻⁹ m on how many had been told before it. |
+| W7 | **The gas on the hangar's screen runs back exactly.** n steps on and n back are the same bits, and particles are neither made nor lost. | Its collision is its own inverse and its streaming is a shift; bits, not reals. | `terminal.test.mjs`: a million steps out and back; the count at every stage; the bit-parallel step held to the rules written a cell at a time. Shown able to fail: one particle moved by one cell. |
+
+Not enforced, or not so yet:
+
+- **The hangar, the mast and the walls at the deck's ends are not solid to the craft**, only to a walker and a ball: a craft
+  flown into them goes through. Their sizes are `orbit_walk.h`'s (`OC_WALK_HANGAR_*`, `OC_WALK_MAST_*`, `OC_WALK_END_*`);
+  the sweep that would meet them is `dock.cpp`'s.
+- The told tiles are not in the walk's hash: a walk stopped and resumed must be told the same land again, as a page that
+  asks the same plan does.
+- The walk's breeze is its own (`oc_walk_breeze`), and stirs nothing but the ball. A wind given to the craft in the open
+  Ring must become the same one.
+- The shadows on the plates are the craft's outline in slices and the hangar as a block with its vault's mean height; the
+  mast's, the walls' and the ladder's are only in the near world's shadow maps, where the tier has them.
 
 ## Not yet enforced
 

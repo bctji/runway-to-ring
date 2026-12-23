@@ -14,7 +14,7 @@ export const REACH = 0.62;             // half a picture's side, in the tree's o
 // leaf: colour, trunk: [radius, how far up], under: how dark its inside is }
 const inBall = (r) => { for (;;) { const p = [r() * 2 - 1, r() * 2 - 1, r() * 2 - 1]; if (p[0] * p[0] + p[1] * p[1] + p[2] * p[2] < 1) return p; } };
 const shell = (r, k = 0.55) => { const p = inBall(r), l = Math.hypot(...p) || 1, q = k + (1 - k) * r(); return p.map((v) => (v / l) * q); };
-const KINDS = {
+export const KINDS = {
   oak: { balls: 120, r: [0.06, 0.125], leaf: [0.056, 0.1, 0.022], trunk: [0.032, 0.5], at: (r) => { const p = shell(r), a = Math.atan2(p[2], p[0]), w = 0.375 + 0.028 * Math.sin(3 * a + 1) + 0.02 * Math.sin(5 * a); return [p[0] * w, 0.62 + p[1] * 0.27 + 0.025 * Math.sin(4 * a), p[2] * w]; } },
   lime: { balls: 110, r: [0.05, 0.105], leaf: [0.078, 0.138, 0.03], trunk: [0.024, 0.4], at: (r) => { const p = shell(r), w = 0.29 * (1.08 - 0.42 * p[1]); return [p[0] * w, 0.57 + p[1] * 0.35, p[2] * w]; } },
   poplar: { balls: 90, r: [0.032, 0.066], leaf: [0.06, 0.115, 0.03], trunk: [0.016, 0.25], at: (r) => { const y = r(), w = 0.105 * Math.sin(Math.PI * Math.min(1, 0.14 + 0.88 * y)), a = r() * 6.283; return [w * Math.cos(a), 0.1 + 0.84 * y, w * Math.sin(a)]; } },

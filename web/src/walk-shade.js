@@ -1,7 +1,8 @@
 // walk-shade.js — what the craft and the hangar keep off the deck's plates: the Sun, which goes round once in 142 s and
 // takes their shadows with it, and the light of the sky under and beside them. Worked out from their shapes on the plates
 // themselves (the craft's outline as craft-shape.js has it, at the heights its body stands; the hangar as a block), so that
-// it is there at every graphics tier and has no edges to crawl. A sheet of dark laid a finger's breadth over the deck. MIT.
+// it is there at every graphics tier and has no edges to crawl. A sheet of dark laid a finger's breadth over the deck. And
+// what they give it: the hall's light out of its mouth, and the cabin's down from the open hatch. MIT.
 
 import * as THREE from 'three';
 import { GEAR, NOSE, TAIL, halfSpan } from './craft-shape.js';
@@ -92,6 +93,31 @@ const HANGAR = /* glsl */ `
   }
 `;
 
+// Light laid on the plates: what falls there times what a dark plate gives back.
+const GLOW = /* glsl */ `
+  uniform vec3 uHall;         // how bright the hall is, as the mouth shows it
+  uniform vec3 uHatch;        // and the hatch
+  varying vec2 vQ;
+  void main() {
+  #ifdef HATCH
+    float d = length(vQ), e = 1.0 / (1.0 + d * d * 0.55);
+    vec3 light = uHatch * e * e * smoothstep(5.0, 3.0, d);
+  #else
+    // of a floor's view upward from x metres before a wall h high, half of (1 - x / sqrt(x x + h h)) is that wall; the mouth is so
+    // wide, and no wider
+    float x = vQ.x - ${f(HALL.long / 2)}, a = ${f(HALL.mouth / 2)} - vQ.y, b = ${f(HALL.mouth / 2)} + vQ.y, h = ${f(HALL.high)};
+    if (x < 0.4) discard;
+    float up = 0.5 * (1.0 - x / sqrt(x * x + h * h)), wide = 0.5 * (a / sqrt(a * a + x * x) + b / sqrt(b * b + x * x));
+    // and the lamps' own light, which gets out under the lintel along the floor
+    float lamps = 0.16 * smoothstep(60.0, 4.0, x);
+    vec3 light = uHall * max(wide, 0.0) * (up + lamps) * smoothstep(${f(46)}, ${f(30)}, x) * smoothstep(${f(HALL.wide / 2 + 46)}, ${f(HALL.wide / 2 + 20)}, abs(vQ.y));
+  #endif
+    gl_FragColor = vec4(light * vec3(0.062, 0.064, 0.068), 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }
+`;
+
 const sheet = (reach, half) => {
   const p = new Part('shade', 0, 0), S = half[0] + reach, C = half[1] + reach;
   p.face([-S, -C, LIFT], [0, 2 * C, 0], [2 * S, 0, 0], { stuff: 0, tint: [0, 0, 0] });
@@ -110,9 +136,12 @@ export class Shade {
     const half = Array.from({ length: N + 1 }, (_, i) => halfSpan(NOSE - ((NOSE - TAIL) * i) / N));
     this.craft = new THREE.Mesh(sheet(14, [18, 18]), material(CRAFT, { ...both, uHalf: { value: half }, uTurn: { value: new THREE.Vector2(1, 0) } }));
     this.hangar = new THREE.Mesh(sheet(46, [HALL.long / 2, HALL.wide / 2]), material(HANGAR, both));
-    for (const m of [this.craft, this.hangar]) { m.matrixAutoUpdate = false; m.renderOrder = 1; }
-    this.craft.name = 'walk.shade.craft';
-    this.hangar.name = 'walk.shade.hangar';
+    this.light = { uHall: { value: new THREE.Vector3(0.5, 0.55, 0.58) }, uHatch: { value: new THREE.Vector3(1.5, 0.98, 0.5) }, uSun: both.uSun };
+    const glow = (reach, half, defines) => new THREE.Mesh(sheet(reach, half), new THREE.ShaderMaterial({ uniforms: this.light, defines, vertexShader: VERTEX, fragmentShader: GLOW, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -14 }));
+    this.spill = glow(46, [HALL.long / 2, HALL.wide / 2], {});
+    this.hatch = glow(5, [0, 0], { HATCH: 1 });
+    this.all = [this.craft, this.hangar, this.spill, this.hatch];
+    this.all.forEach((m, i) => { m.matrixAutoUpdate = false; m.renderOrder = i < 2 ? 1 : 2; m.name = `walk.${['shade.craft', 'shade.hangar', 'spill', 'hatch'][i]}`; });
   }
-  dispose() { for (const m of [this.craft, this.hangar]) { m.geometry.dispose(); m.material.dispose(); m.parent?.remove(m); } }
+  dispose() { for (const m of this.all) { m.geometry.dispose(); m.material.dispose(); m.parent?.remove(m); } }
 }

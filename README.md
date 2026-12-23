@@ -36,7 +36,7 @@ can be run faster (`.` or TIME +), or **TO ORBIT** skips ahead. Take the control
 | G, B | Y | gear (it comes up only off the ground: with weight on it, on the runway or the deck, it stays locked down); brakes |
 | T | | in orbit: the crew flies the approach to the hub |
 | P | | in orbit near the Ring: the crew docks at the hub; docked, let go |
-| Enter | | docked: go aboard the Ring and walk (WALK) |
+| Enter | | docked: go aboard the Ring and walk (WALK); on a pad of the open Ring, the drive off: down the ladder and out |
 | R | | the crew flies home to KDFW 17C (RETURN); again, skip the wait for a pass |
 | C | | in orbit near the Ring: the crew lands on the Ring's flight deck |
 | Shift-C | | the autoland (AUTOLAND): down a glide path into the open Ring, which it opens if the craft is far enough; again on the way in, another pad; again on the final, wave off |
@@ -821,12 +821,90 @@ and 0.93 of what the walk took before it followed the tiers. Above low it is mor
 now draws through the pipeline's multisampled picture and its glow, which software pays for as dearly as the
 scene and a graphics card hardly at all; before, it drew those tiers with no multisampling.
 
-Not in the walk: people, furnishing, doors into the blocks (they are solid), water to swim in (the parapets
-keep the walker out), the flight deck itself, shadows of the blocks, the spokes and the hub on the floor, the
+Not in the walk under the roof: people, furnishing, doors into the blocks (they are solid), water to swim in (the
+parapets keep the walker out), the flight deck itself (a vacuum: the page says so), shadows of the blocks, the spokes and the hub on the floor, the
 way from the port to the hatch, the Earth's tide across the ring (six parts in ten thousand of a g). The town
 the walk is laid out on is its own (`walk.cpp`'s plan); the Ring drawn from outside paints another
 (`ring-plan.js`), and the two do not match. The Earth's light is in:
 where the Earth stands above the floor's level, the band takes a soft blue light from its sunlit part.
+
+### Out of the craft, in the open Ring
+
+With `?world=open` the Ring has no roof and its floor has air to breathe, the deck's too. Landed on a pad, the drive off,
+**Enter** lets the pilot out: down the ladder on the craft's left to the plates beside it, the hatch open over them and
+the bells still glowing as they cool. Everything the walk does under the roof it does here; besides, the craft can be
+walked round and under, the deck has a hangar, a mast and gates to the land, and the ball is thrown in air. **E** at the
+ladder's foot goes back aboard. `?world=open&walk=craft` starts there.
+
+The flight goes on underneath, on the same steps, and does not know: after two minutes on the pad its state is the same to
+the last bit with somebody out as with nobody (`the_flight_goes_on`), and the pilot's hands, the throttle's among them,
+are put back as they were left. Where it will not let anybody out the page says why: the drive is lit; the crew is still
+bringing the craft to rest; this Ring's deck, under its roof, is in a vacuum.
+
+| | |
+|---|---|
+| the craft | solid: its three legs, its belly 2 m over the deck (a jump under it stops at 0.200 m), its wings, fins, bells and ladder, where the flight's own readouts have it |
+| the hangar | 60 by 52 m and 12 m to its eaves, its mouth 44 m wide, antispinward of the pads; a bench, racking, crates, a travelling crane; an old screen left on in the back corner |
+| the mast | 48 m, its ladder climbed at 0.8 m/s, gratings at 20 m (25.0 s up, 0.9964 g there) and at 40 m. Going up, Coriolis pushes 0.07 m/s² to one side |
+| the deck's ends | a wall 2.2 m tall with three gates 8 m wide in it: the middle one opens on the quay of the basin there, the others on the land's footpaths, 101 m to each side at the antispinward end, 73 and 81 m at the spinward |
+| the lifts | the walk's own (above), 334 s from the hub to the land: past the Earth beside the spoke, by the yoke's end, down between the lit walls in an open lattice to the street by the river on each spoke's line, where the ground is level for 40 m round. So the way from the hub to the land, or back, is open on foot |
+| the air at the head | `oc_ring_air`'s, the same the craft flies in: 101.30 kPa on the deck, 70 kPa with the feet 34.2 m up the mast, 23.7 kPa on the higher grating, 6.3 kPa at 44 m |
+| thin air | under 70 kPa the breath goes, the cube of what is missing: a good while at 60 kPa, 22 s on the higher grating. The page says so and the picture closes in; short of breath the hands go no higher, and with none left they bring the walker down. Nobody is hurt |
+| a ball let go 20 m up | with no air, 2.025 s and 1.198 m antispinward (the specification's RA7: 2.03 s and 1.20 m, to a centimetre); in the air and the breeze, 2.201 s, 0.917 m antispinward and 0.135 m across |
+| a ball thrown at 12 m/s, 34° up | in the air, 12.30 m in 1.42 s spinward and 12.79 m in 1.62 s antispinward |
+| the breeze | 1.10 m/s spinward on the mean and 2.26 at most, never changing by more than 0.28 m/s in a second: a sum of slow waves carried round the ring, worked out from the place and the step, with no random number |
+
+Each fall is worked out again in the frame that does not turn, where there is no centrifugal pull and no Coriolis and only
+the air pushes, in steps of a fiftieth of the core's: the two part by 5.4 × 10⁻⁸ m at the most over six throws of up to 4.4 s
+(`ball_in_the_air`). Hold **G** to wind a throw up, to 24 m/s; the ball's way is drawn in orange as it flies, and beside
+it, broken and blue, the way the same throw would have gone on the Earth, in the same air and breeze over a floor that is
+flat and still. The page says how far apart they come down. Thrown along the ring, either way, it falls antispinward of
+the Earth's; thrown across it, spinward, since it keeps the floor's speed while it is up on a smaller circle.
+
+The land past the gates is told to the core by the page, a tile of 32 by 31 m at a time, two tiles ahead of the feet, from
+the plan the near world is drawn from (`walk-land.js`): the ground's height and the water's edge each metre, and up to 96
+solid things, boxes turned any way, posts and arched bridges. Feet go up and down its hills (within 0.1 cm of a hill 3 m
+high, at a run), stop at its walls, take a step of half a metre and a kerb in their stride, cross its bridges and wade its
+shallows to 0.95 m, slower as it deepens. A tile holds what its place holds, whenever it was told, so the same walk is the
+same walk to the last bit whichever way its land was come to; land not told yet is a fence.
+
+**The screen in the hangar** runs a wind tunnel of particles round the craft's outline, and runs it backwards. Lean in with
+E: Space scatters the letters it starts from and runs, R turns every particle round. It is Hardy, Pomeau and de Pazzis's
+lattice gas of 1973: 17,320 particles on 288 by 176 cells, at most one going each of the four ways in each, all moving a
+cell a step; two that meet head on, alone, go off at right angles, and one that meets the craft goes back the way it came.
+Every step can be undone, so however long it has run, run back it gathers itself into the letters again. A million steps
+out and a million back give the same bits, and the count never changes (`terminal.test.mjs`; about 10 µs a step). It is a
+lattice gas's caricature of a wind tunnel and not one: on a square lattice momentum is conserved along every row and
+column by itself, the pressure depends on the direction, and there is no Reynolds number to speak of.
+
+On the page the craft stands in the ring's frame as the flight has it, under a Sun that reaches it only when it reaches the
+deck there (`walk-open.js`). Its hatch is cut to the skin of the hull as `craft-shape.js` has it (`walk-hatch.js`), its
+cabin seen through it from wherever one stands, and its light falls on the plates at the ladder's foot; its drive's mouths
+are still red from the landing and go dark in a minute or two. The hangar, the mast and the gates are built from the core's own boxes: a test asks 3,106
+places on the sides of what stops a walker for something drawn there, and every drawn corner between a step's height and a
+head's for something solid within a body's half-width (`walk-open.test.mjs`). They are 19,736 triangles in one material and
+four draws. The hall's light
+is worked out from its shape: the Sun by whether the way to it leaves through the mouth, the day by how much of the mouth is
+seen, the rows of lamps, the one over the bench, and all of them again in the floor's polish. The shadows the craft and the
+hangar throw on the plates are worked out from their outlines on the plates themselves, so they are there at every tier.
+The deck's paint, laid for the air as flat pieces that dip 5 cm under the plates at their ends, is laid again on the
+floor's curve for the feet, and its lamps, balls of light from above, are the fittings they are.
+
+| a 1280 × 720 frame, draws and triangles | low | medium | high |
+|---|---|---|---|
+| by the craft | 81, 90 thousand | 95, 290 thousand | 117, 435 thousand |
+| in the hangar | 76, 90 thousand | 90, 290 thousand | 112, 435 thousand |
+| before the screen | 69, 88 thousand | 85, 286 thousand | 107, 431 thousand |
+
+Most of that is the Ring seen from inside; the hangar, the mast, the gates and their light are four draws and 18 thousand
+triangles of it, and in SwiftShader, software and so relative only, 12 % of the frame from inside the hangar at low, nothing
+that shows at medium and 16 % at high.
+
+What is round the walker on the land, the ground, the water, the houses, the trees and the people, is the near world's
+(`walk-world.js`, `ground-*.js`), which also says what of it is solid (`ground-solid.js`).
+
+Not in it yet: nobody works on the deck; the water is waded, not swum; the hangar, the mast and the walls stop a walker and
+a ball but not a craft (INVARIANTS.md).
 
 ### The wind
 
@@ -1595,6 +1673,58 @@ read through that as it goes to the screen. It is drawn by the frame's camera at
 something in it is visible, and not at low, where there is no picture to read back. The heat haze is in it (`fx-haze.js`).
 
 **To look at it**: `web/tools/shoot.mjs` flies the built page to named moments and takes pictures (`--list` names them).
+
+### The open Ring on foot
+
+The open Ring's land is drawn from the air by `ring-open.js`; step out onto it (`?walk=floor&world=open`, or land on the
+deck and get out) and everything within a couple of hundred metres is drawn again at a person's scale, from the same
+plan, in the same light, so that a tree is the same tree as one walks up to it and a roof the same colour. Past that the
+land from the air goes on, up the valley and overhead. The parts are modules of their own, each `web/src/ground-*.js`:
+
+- **Light** (`ground-light.js`). The Sun gets into the band as `ring-light.js` has it, over a wall's top and past the
+  yokes, and goes over in about fifty seconds of each turn. Near things throw their shadows by maps of the Sun's own view,
+  one within another (2 at medium, 3 at high, 4 at ultra), the nearest drawn again every frame because the Sun moves
+  two and a half degrees a second. What the Sun does not reach is lit by the walls' lamps, the Earth, the lit paving's
+  bounce and, by night, the far side's day ten kilometres up. Exposure follows what the eye stands in a third of the way
+  (chosen), quicker into the light than out of it. By night the lamps' light falls in pools, worked out as a point's at the
+  lamp's own height, on the paving, the walls, the undersides of the trees and whoever walks by.
+- **Materials** (`ground-paint.js`). Sixteen surfaces (cut stone, render, setts, flags, gravel, turf, soil, boards, barrel
+  tiles, slate, bark, metal, leaves, rubble, brick, moss), each a small program the GPU runs once when a walk starts, into
+  two texture arrays with mipmaps: colour with height, slope with roughness and hollows. No image, and nothing that
+  shimmers at two hundred metres.
+- **Ground** (`ground-land.js`). The land's heights and the metres to the water every 2 m, from the plan; the ways drawn
+  into a map that holds how far along and across its way each place is, so that a paving's joints and a path's edge come
+  from exact numbers and stay sharp at the feet; and a map of what stands over the ground, which darkens it under crowns
+  and at the feet of walls, thins the grass and holds the lamps' light.
+- **Trees** (`ground-tree-shape.js`, `ground-trees.js`). Each kind grown from a seed: a trunk that parts toward the clumps of
+  leaves its picture from the air has, every limb as thick as what it carries needs (da Vinci's rule), 1,400 to 4,300
+  triangles near and 250 to 700 further off, its leaves lit through, moving in the breeze. Vines, flowers, hanging green and
+  reeds are clumps of the same leaves. **Grass** (`ground-grass.js`) is blades: the GPU works out from a tuft's number alone
+  where the nearest place is that has it, so a field of them goes with the walker and each blade stays where it was, as
+  long as what the plan grows there and in its colour: lawns, meadows with flowers in them, standing wheat.
+- **Houses** (`ground-house.js`). A long house of the plan becomes a row of fronts, each its own wash and its own door, by
+  the same bays the land from the air has: arcades to walk under, shops with awnings and signs without words, windows set
+  deep with rooms behind the glass, shutters, balconies with green over the rail, dormers, vents, and on every flat roof a
+  garden. About 17,500 triangles and 4 ms each, built one a frame, ahead of need. The manner is this project's own.
+- **The street** (`ground-street.js`). The quays' walls with their coping, posts and steps, bridges with their arch stones, jetties,
+  benches, boats tied up, and lamps: a hoop with a globe at its hub, which is the wheel again.
+- **Water** (`ground-water.js`). Ripples of the breeze, clear to the bed at the edge. It mirrors the far side of the wheel,
+  the walls and the Earth, worked out ray by ray, and the bank from a picture of it turned over about the water. The
+  water is part of a cylinder, not a plane, so each thing is turned over about the water straight below it, which keeps
+  its foot at its reflection's foot all along a canal.
+- **People** (`ground-folk.js`, `ground-life.js`). They walk the ways at their own pace, some two by two, sit on the
+  benches; birds wheel over the water; boats go up and down it. Who is where follows from the plan, seeds and the flight's
+  clock, so the same moment has the same people in it. The walker has a shadow too.
+- **What is solid** (`ground-solid.js`) is told to the walk's core from the same decisions the meshes are built from: 27,217
+  things round the wheel, at most 54 to a tile of 32 m by 31 (the core holds 96).
+
+What it costs, 1,280 × 720 in software (SwiftShader, four cores; it compares, it does not say how fast a card is), the median
+of five frames, `tools/walk_shots.mjs --time`: draws / thousands of triangles, every pass counted / ms a frame.
+
+@@TABLE@@
+
+`node flight/orbit/tools/walk_shots.mjs` photographs the walk from any place at any hour of the Ring's turn, in either world,
+at any tier.
 
 ### The map and the sound
 

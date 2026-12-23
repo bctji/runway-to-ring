@@ -10,6 +10,10 @@ import * as THREE from 'three';
 import { RING } from './core.js';
 import { BOX, WALK, WHERE } from './walk-core.js';
 import { DECK, DECK_A, DECK_DOOR, DECK_HALF, DECK_WALL } from './ring-plan.js';
+import { EDGE, openSkyWindow, walkLights } from './ground-light.js';
+import { NEAR_TIERS, NearWorld } from './ground-near.js';
+import { LowLand } from './ground-low.js';
+import { OpenSolids } from './ground-solid.js';
 import { BULKHEADS, DECK_LEN, DECK_MID, HALF, RF, RIM_R, ROOF_R, SEALED, SECTOR, STREET, WALK_TIERS, fromDeck, outward, spinward } from './walk-math.js';
 
 const SECTORS = WALK.streets;         // the floor in sixty parts, each centred on its cross street
@@ -889,9 +893,12 @@ function sign(text, B, s, c, h, w) {
 // ---- the whole --------------------------------------------------------------------------------
 
 export class WalkWorld {
-  // boxes: the core's plan (WalkCore.boxes())
-  constructor(boxes) {
+  // boxes: the core's plan (WalkCore.boxes()); ctx: the page's (main.js): the Ring's own drawing and which world it is in
+  constructor(boxes, ctx = {}) {
+    this.ctx = ctx;
+    this.open = Boolean(ctx.core && ctx.core.ringAir && ctx.core.ringAir.open > 0.5);
     this.light = makeLight();
+    this.plan = this.open ? new OpenSolids() : null;   // what the walker's core is told of the land (walk-land.js)
     const mats = {
       floor: material(FLOOR_FRAGMENT, this.light),
       box: material(BOX_FRAGMENT, this.light),
@@ -900,19 +907,40 @@ export class WalkWorld {
     };
     this.mats = mats;
     this.tier = null;
+    this.earthAt = new THREE.Vector3();
+    this.camera = null;                     // the walker's (walk-view.js)
+    this.low = null;                        // at the low tier, a plainer ground than the flight's
+    this.near = null;                       // what is drawn within a couple of hundred metres (ground-near.js)
+    this.exposure = undefined;              // how bright the picture is, once the near world says; else the page's own
+    this.dt = 0;
     this.smallFar = Infinity;
     this.scene = new THREE.Scene();
+    this.lights = walkLights(this.scene);
+    // the last slice of a frame is the near one: what the near world has borrowed for the frame goes back then
+    this.scene.onBeforeRender = (renderer, scene, camera) => { if (camera === this.camera) this.leaveOut(camera); };
+    this.scene.onAfterRender = (renderer, scene, camera) => {
+      for (const m of this.left) m.visible = true;
+      this.left.length = 0;
+      if (camera !== this.camera || camera.near >= 1) return;
+      if (this.near) this.near.giveBack();
+      if (this.low) this.low.giveBack();
+    };
+    this.left = [];                         // what the slice being drawn leaves out
     this.band = new THREE.Group();          // the rim floor and all that stands in the band
     this.sectors = [];
-    for (let j = 0; j < SECTORS; j++) {
-      const sector = buildSector(j, boxes, mats);
-      this.sectors.push(sector);
-      this.band.add(sector);
+    if (!this.open) {
+      for (let j = 0; j < SECTORS; j++) {
+        const sector = buildSector(j, boxes, mats);
+        this.sectors.push(sector);
+        this.band.add(sector);
+      }
+      this.band.add(buildShafts(boxes, mats));
     }
-    this.band.add(buildShafts(boxes, mats));
     this.outside = new THREE.Group();       // what is seen from outside the hub: the spokes and tubes, the hub
-    for (let k = 0; k < RING.spokes; k++) this.outside.add(buildSpoke(k, mats));
-    this.outside.add(buildHub(mats));
+    if (!this.open) {
+      for (let k = 0; k < RING.spokes; k++) this.outside.add(buildSpoke(k, mats));
+      this.outside.add(buildHub(mats));
+    }
     this.lobby = buildLobby(boxes, mats);
     this.cars = [];
     this.doors = [];
@@ -943,6 +971,81 @@ export class WalkWorld {
     this.scene.add(this.band, this.outside, this.lobby, this.ball, this.mark);
   }
 
+  // Where the light comes from, the Ring's frame, each frame: sun, earth unit; lit: whether the Earth lets the Sun by;
+  // litPart: how much of the face the Earth turns this way is in the Sun; t: the flight's clock, s
+  setLight({ sun, lit, earth, litPart, t }) {
+    const L = this.light;
+    L.uSun.value.set(...sun);
+    L.uSunLight.value.set(...(lit ? [1.75, 1.65, 1.5] : [0, 0, 0]));
+    L.uHaze.value.set(...(lit ? [0.34, 0.38, 0.44] : [0.2, 0.22, 0.26]));
+    L.uEarth.value.set(...earth);
+    L.uEarthLight.value.set(...[0.10, 0.13, 0.19].map((x) => x * litPart));
+    this.sky = { sun, lit, earth, litPart, t };
+    this.lights.sun.position.set(...sun);
+    this.lights.sun.intensity = lit ? 3.2 : 0;
+  }
+
+  // The Ring itself, as ring.js draws it from outside, stood in the walk's own frame: its spokes, its hub and, in the
+  // open world, the whole of its land. main.js takes it back when the walk is over.
+  borrow() {
+    const ring = this.ctx.ring;
+    if (!ring || !this.open || !this.sky) return;
+    const { sun, lit, earth, t } = this.sky;
+    if (ring.group.parent !== this.scene) this.scene.add(ring.group);
+    ring.group.visible = true;
+    ring.scene = { earth: this.earthAt.set(...earth), t, craft: null };
+    ring.update([0, 0, 0], [0, 1, 0], [1, 0, 0], t, sun, lit ? 1 : 0, this.ctx.renderer.getPixelRatio());
+    if (ring.open) ring.open.camera = this.camera;   // it learns its camera from what it draws near the eye, and there is nothing yet
+    if (this.near && this.near.far !== ring.open) { this.near.dispose(); this.near = null; }   // built again since, for another tier
+    const q = NEAR_TIERS[this.tier];
+    if (this.low && (this.tier !== 'low' || this.low.open !== ring.open)) { this.low.dispose(); this.low = null; }
+    if (!this.low && this.tier === 'low' && ring.open) this.low = new LowLand(ring.open);
+    if (!this.near && q && ring.open && this.ctx.pipeline && this.ctx.pipeline.canFloat) this.near = new NearWorld(this.scene, this.ctx, q, ring.open);
+  }
+
+  // What a frame needs before its own passes, the camera being where it will be drawn from: what stands near built and
+  // sorted, and the Sun's own views of it for the shadows.
+  before(renderer, camera) {
+    if (this.low) this.low.take();
+    if (!this.near || !this.sky) return;
+    const e = camera.matrixWorld.elements, eye = [e[12], e[13], e[14]], ahead = [-e[8], -e[9], -e[10]], t = Math.tan((camera.fov * Math.PI) / 360);
+    const s = Math.atan2(eye[0], eye[2]) * RF, cos = Math.cos(Math.min(1.5, Math.atan(t * Math.hypot(1, camera.aspect)) + 0.08));
+    this.near.update(eye, { s: s < 0 ? s + 2 * Math.PI * RF : s, c: eye[1], h: RF - Math.hypot(eye[0], eye[2]) - WALK.eye, speed: this.pace, step: this.stride }, ahead, cos, this.dt, this.sky, this.jumped);
+    this.near.before(eye, this.sky, camera, this.jumped);
+    this.exposure = this.near.exposure;
+    this.jumped = false;
+  }
+  // The walk's picture is drawn in two slices, what is past forty metres and then what is before it (walk-view.js). What
+  // cannot be in the one at hand is left out of it: of the open Ring, close to, only what stands by the walker is
+  // there to be seen, the ground, the houses and the trees being the near world's.
+  leaveOut(camera) {
+    const ring = this.far && this.ctx.ring, off = (m) => { if (m && m.visible) { m.visible = false; this.left.push(m); } };
+    if (!ring) return;
+    if (camera.near >= 1) { if (this.near) this.near.past(camera.near, off); return; }
+    const e = camera.matrixWorld.elements, s = Math.atan2(e[12], e[14]) * RF, pitch = SECTOR * RF, m = camera.far + 20, O = ring.open;
+    const spoke = Math.abs(s - Math.round(s / pitch) * pitch) < m, wall = Math.abs(e[13]) > EDGE - m;
+    if (this.near && this.near.q.housesNear > camera.far && this.near.q.treesMid > camera.far) { for (const g of O.ground.levels) off(g); off(O.trees.mesh); off(O.houses.mesh); }
+    if (!spoke && !wall) off(ring.body);
+    if (!wall) off(O.still[0]);
+    if (this.near) this.near.before40(camera.far);
+  }
+  skyWindow(eye, axes, fov, aspect) { return openSkyWindow(eye, axes, fov, aspect); }   // where in the picture the sky is seen
+  get far() { return this.open && this.ctx.ring ? this.ctx.ring.open : null; }            // the land seen from the air, and its light
+
+  dispose() {   // for good: the other world is to be walked in, and this one with it
+    if (this.low) this.low.dispose();
+    this.low = null;
+    if (this.near) this.near.dispose();
+    this.near = null;
+    this.scene.traverse((o) => { if (o.geometry && !(this.ctx.ring && within(o, this.ctx.ring.group))) o.geometry.dispose(); });
+    for (const m of Object.values(this.mats)) m.dispose();
+  }
+
+  // The eye has been put somewhere else at once: nothing carries over from where it was.
+  jump() { this.jumped = true; if (this.near) { this.near.exposure = null; this.near.at = null; } }
+  busy() { return Boolean(this.near && this.near.busy); }
+  floorAt(s, c) { return this.near ? Math.max(0, this.near.place.groundAt(s, c)) : 0; }
+
   // settings: a graphics tier's (quality.js); the walk takes its name. Rebuilds the shaders when it changes.
   setQuality(settings) {
     const name = settings && WALK_TIERS[settings.name] ? settings.name : 'medium';
@@ -966,6 +1069,10 @@ export class WalkWorld {
   // what blinks
   update(o, dt, eye = null, t = 0) {
     this.light.uTime.value = t;
+    this.dt = dt;
+    this.pace = Math.min(1.6, o.speed || 0);              // for the walker's own shadow: how fast, and where in their stride
+    this.stride = ((this.stride || 0) + (this.pace * dt * Math.PI) / 0.72) % (2 * Math.PI);
+    this.borrow();
     if (eye) {
       for (const sector of this.sectors) {
         const small = sector.userData.small;
@@ -1007,4 +1114,5 @@ export class WalkWorld {
   }
 }
 
+function within(o, group) { for (let p = o; p; p = p.parent) if (p === group) return true; return false; }
 function approach(v, target, step) { return v < target ? Math.min(target, v + step) : Math.max(target, v - step); }
