@@ -232,6 +232,8 @@ struct GearLoad { V3 force, moment; int contact; };   // force in ECI, moment in
 GearLoad gearLoad(const State& s, V3 r, V3 v, Q q, V3 w);
 V3 thrustAxis(double nozzle);   // the drive's thrust, a unit vector in the body, with the swivel at nozzle
 void integrate(State& s);   // one RK4 step of OC_DT
+void whoFlies(State& s, const Local& L, double* throttle);   // a step's commands, the pilot's or the crew's that has been called
+void takesUpAfresh(State& s, const Local& L);                // a crew that had to wait begins from here
 void driveFollows(State& s, double throttle);   // the thrust and the swivel, a step of them, toward what the step's law asked
 void pilot(State& s, const Local& L, double* throttle);   // a step's commands from the pilot's hands
 double cd0(double mach);    // the drag coefficient at no lift

@@ -725,6 +725,24 @@ void driveFollows(State& s, double throttle) {
     s.nozzle += clampd(clampd(swivelTo, 0, NOZZLE_MAX) - s.nozzle, -NOZZLE_RATE * OC_DT, NOZZLE_RATE * OC_DT);   // the swivel at its rate, after its lag if a test gives it one
 }
 
+void whoFlies(State& s, const Local& L, double* throttle) {
+    if (s.autoMode == OC_AUTO_CREW) crew(s, L, throttle);
+    else if (s.autoMode == OC_AUTO_APPROACH) approach(s, L, throttle);
+    else if (s.autoMode == OC_AUTO_RETURN) returnCrew(s, L, throttle);   // return.cpp
+    else if (s.autoMode == OC_AUTO_DOCK) dockCrew(s, L, throttle);       // dock.cpp
+    else if (s.autoMode == OC_AUTO_DECK || s.autoMode == OC_AUTO_TAKEOFF) deckCrew(s, L, throttle);   // deck.cpp
+    else if (s.autoMode == OC_AUTO_AUTOLAND) autolandCrew(s, L, throttle);   // autoland.cpp
+    else if (s.autoMode == OC_AUTO_SHOW) showCrew(s, L, throttle);       // show.cpp
+    else pilot(s, L, throttle);
+}
+
+// The crew takes up from where the craft is now, not from where it was called.
+void takesUpAfresh(State& s, const Local& L) {
+    if (s.autoMode == OC_AUTO_CREW) crewTakesUp(s, L);
+    else if (s.autoMode == OC_AUTO_RETURN) returnEngage(s);
+    fdHanded(s, s.autoMode);
+}
+
 void stepOnce(State& s) {
     if (dockRide(s)) { ++s.n; return; }   // docked, or wrecked on the ring: the ring carries the craft (dock.cpp)
     if (s.crashed) { ++s.n; return; }
@@ -737,27 +755,14 @@ void stepOnce(State& s) {
     // A crew called while the craft is past the stall waits for it to be brought back to flying (tv.cpp), and takes up from
     // there, not from where it was called: the attack it met then may have been any, and its guidance starts from it.
     bool waits = false;
-    if (s.autoMode != OC_AUTO_OFF && s.autoMode != OC_AUTO_SHOW && s.tv.flying) {
+    if (s.autoMode != OC_AUTO_OFF && s.autoMode != OC_AUTO_SHOW && s.tv.flying && !(s.guard.on && s.guard.minds)) {   // or, with the guard on, by the guard
         throttle = 1;
         waits = tvBack(s, L, &throttle);
-        if (!waits) {
-            throttle = 0;
-            s.nozzleCmd = 0;
-            if (s.autoMode == OC_AUTO_CREW) crewTakesUp(s, L);
-            else if (s.autoMode == OC_AUTO_RETURN) returnEngage(s);
-            fdHanded(s, s.autoMode);
-        }
+        if (!waits) { throttle = 0; s.nozzleCmd = 0; takesUpAfresh(s, L); }
     }
     if (waits) {}
-    else if (s.autoMode == OC_AUTO_CREW) crew(s, L, &throttle);
-    else if (s.autoMode == OC_AUTO_APPROACH) approach(s, L, &throttle);
-    else if (s.autoMode == OC_AUTO_RETURN) returnCrew(s, L, &throttle);   // return.cpp
-    else if (s.autoMode == OC_AUTO_DOCK) dockCrew(s, L, &throttle);       // dock.cpp
-    else if (s.autoMode == OC_AUTO_DECK || s.autoMode == OC_AUTO_TAKEOFF) deckCrew(s, L, &throttle);   // deck.cpp
-    else if (s.autoMode == OC_AUTO_AUTOLAND) autolandCrew(s, L, &throttle);   // autoland.cpp
-    else if (s.autoMode == OC_AUTO_SHOW) showCrew(s, L, &throttle);       // show.cpp
-    else if (s.guard.on) guardPilot(s, L, &throttle);   // the pilot, kept out of the ground (guard.cpp)
-    else pilot(s, L, &throttle);
+    else if (s.guard.on && (s.autoMode == OC_AUTO_OFF || s.guard.minds)) guardPilot(s, L, &throttle);   // kept out of the ground (guard.cpp)
+    else whoFlies(s, L, &throttle);
     fdAfter(s, L, throttle);
     driveFollows(s, throttle);
     const double vsBefore = L.vs;

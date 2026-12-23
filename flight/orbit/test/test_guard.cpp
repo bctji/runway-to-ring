@@ -8,6 +8,8 @@
 // TEST: the_model_is_the_core
 // TEST: never_more_height_than_that
 // TEST: nobody_can_fly_it_into_the_ground
+// TEST: nor_in_thrust_vectoring
+// TEST: a_crew_called_in_trouble
 // TEST: from_any_upset
 // TEST: the_recovery_is_always_there
 // TEST: ten_minutes_of_stick_forward
@@ -26,6 +28,7 @@
 
 #include "../core/orbit_core.h"
 #include "../core/orbit_guard.h"
+#include "../core/orbit_tv.h"
 #include "../core/orbit_wind.h"
 #include "../core/internal.h"
 
@@ -138,6 +141,9 @@ void throwHands(Dice& d, int kind, bool lever, int k) {
     if (lever && d(0, 1) < 0.15) h.gearDown = !h.gearDown;
 }
 
+// The switch of thrust vectoring among the hands too, if it is to be.
+void throwSwitch(Dice& d, bool also, int k) { if (also && k % 10 == 0 && d(0, 1) < 0.03) oc_tv(!oc::g.tv.on); }
+
 struct Flown { double low, load, hardest; int touched, crashed, saves, downs; double flying, minutes; };   // low: m, the least clearance with the wheels up
 Flown& operator+=(Flown& a, const Flown& b) {
     a.low = std::fmin(a.low, b.low); a.load = std::fmax(a.load, b.load); a.hardest = std::fmax(a.hardest, b.hardest);
@@ -147,13 +153,14 @@ Flown& operator+=(Flown& a, const Flown& b) {
 const Flown NONE{1e9, 0, 0, 0, 0, 0, 0, 0, 0};
 
 // Flown from where it is put, so long, by hands of a kind.
-Flown thrown(Dice& d, int kind, bool lever, double secs) {
+Flown thrown(Dice& d, int kind, bool lever, double secs, bool toggled = false) {
     Flown f = NONE;
     State& s = oc::g;
     double sink = 0;
     const int before = s.guard.saves;
     for (int k = 0; k < (int)(secs * 50) && !s.crashed; ++k) {
         throwHands(d, kind, lever, k);
+        throwSwitch(d, toggled, k);
         const int down = s.onGround;
         oc::stepOnce(s);
         if (s.onGround && !down) { ++f.downs; f.hardest = std::fmax(f.hardest, sink); }
@@ -322,6 +329,79 @@ void nobodyCanFlyItIntoTheGround() {
     CHECK(all.load < OC_GUARD_LOAD_G + 1 && all.hardest < 8, "%.2f g, %.1f m/s", all.load, all.hardest);
 }
 
+void balanced(double h, double speed, double prop, double path, int gear);
+
+// The same in thrust vectoring, where nothing holds the attack down: the craft stood on its tail, thrown over backward, spun
+// flat, let go; the mode kept on, or switched on and off in the middle of it; the gear lever thrown; from 60 m and from 200.
+void norInThrustVectoring() {
+    Flown all = NONE;
+    int flights = 0;
+    struct Set { const char* what; double h; int mode; bool lever; int n; };   // mode: 1 on, 2 switched
+    for (const Set& set : {Set{"kept on, from 200 m", 200, 1, false, 300}, Set{"kept on, from 60 m", 60, 1, false, 300}, Set{"switched on and off, from 60 m", 60, 2, false, 200},
+                           Set{"switched, and the gear lever thrown, from 200 m", 200, 2, true, 200}}) {
+        Flown f = NONE;
+        Dice d(4000 + (int)set.h + set.mode + 10 * set.lever);
+        for (int i = 0; i < set.n; ++i) {
+            const double speed = d(70, 300);
+            put({set.h * d(0.5, 1.5), speed, 0, 0, 5 * D2R, 0, {0, 0, 0}, d(3000, 30000), 0.5, d(-3, 3)});
+            oc_guard(1);
+            oc_tv(set.mode == 1 || i % 2);
+            const Flown one = thrown(d, i % KINDS, set.lever, 60, set.mode == 2);
+            if (one.crashed) std::printf("  flight %d, %s: %.1f m, crashed\n", i, set.what, one.low);
+            f += one;
+        }
+        say(set.what, set.n, f);
+        all += f;
+        flights += set.n;
+        if (!set.lever) CHECK(f.touched == 0, "%s: %d touched", set.what, f.touched);   // with the wheels let down and folded again on the ground, the bells brush it
+    }
+    say("in all", flights, all);
+    CHECK(all.crashed == 0, "%d crashed", all.crashed);
+    CHECK(all.saves > 3000, "it was only needed %d times", all.saves);
+    CHECK(all.load < OC_GUARD_LOAD_G + 1 && all.hardest < 8, "%.2f g, %.1f m/s", all.load, all.hardest);
+}
+
+// A person in trouble near the ground presses the first key they find: a crew is called in a dive, upside down, past the
+// stall, in the middle of a recovery; and the craft taken back from it. A crew holds the attitude it is handed, so without the
+// guard that is a wreck as often as not. With it the crew waits until the craft flies, and is watched until it is clear.
+void aCrewCalledInTrouble() {
+    int crashed[2] = {0, 0}, calls = 0, home = 0, again = 0;
+    for (int on = 1; on >= 0; --on) {
+        Dice d(61);
+        for (int i = 0; i < (on ? 300 : 100); ++i) {
+            const double speed = d(70, 300);
+            put({250 * d(0.5, 1.5), speed, 0, 0, 5 * D2R, 0, {0, 0, 0}, d(6000, 30000), 0.5, d(-3, 3)});
+            oc_guard(on);
+            oc_tv(i % 2);
+            for (int k = 0; k < 40 * 50 && !oc::g.crashed; ++k) {
+                throwHands(d, ANYHOW, false, k);
+                if (k > 100 && k % 25 == 0 && d(0, 1) < 0.06) { oc_auto(d(0, 1) < 0.5 ? OC_AUTO_CREW : d(0, 1) < 0.5 ? OC_AUTO_RETURN : OC_AUTO_SHOW); calls += on; }
+                else if (oc::g.autoMode && k % 25 == 0 && d(0, 1) < 0.08) oc_auto(OC_AUTO_OFF);
+                oc::stepOnce(oc::g);
+            }
+            crashed[on] += oc::g.crashed;
+        }
+    }
+    // and a crew called from ordinary flight has the craft at once, to the end: home, down and stopped
+    Dice d(62);
+    for (int i = 0; i < 12; ++i) {
+        const double speed = d(110, 240), course = d(-3, 3);
+        balanced(d(120, 800), speed, d(9000, 25000), 1 * D2R, 0);
+        oc::hands.throttle = 0.5;
+        (void)course;
+        oc_guard(1);
+        oc::stepOnce(oc::g);
+        oc_auto(OC_AUTO_RETURN);
+        for (int k = 0; k < 900 * 50 && !oc::g.crashed && !(oc::g.onGround && oc::localOf(oc::g).tas < 1); ++k) oc::stepOnce(oc::g);
+        home += oc::g.onGround && !oc::g.crashed;
+        again += oc::g.guard.saves;
+    }
+    std::printf("  %d calls in 300 flights: %d crashed; without the guard, %d of 100 flights; from ordinary flight %d of 12 land at home, taken over %d times on the way\n", calls, crashed[1], crashed[0], home, again);
+    CHECK(crashed[1] == 0, "%d", crashed[1]);
+    CHECK(crashed[0] > 5, "%d: nothing to be saved from", crashed[0]);
+    CHECK(home == 12 && again <= 2, "%d home, taken over %d times", home, again);
+}
+
 // Handed the craft in any upset, at any height: if any recovery saves it, the guard has. The others tried, from the same
 // place and in the core: the guard's with the drive shut, the guard's without the swivel, and a pilot's under the normal law,
 // levelling the wings and pulling all it lets them, with the throttle open and shut.
@@ -370,8 +450,10 @@ void theRecoveryIsAlwaysThere() {
     for (int i = 0; i < 150; ++i) {
         put({d(100, 500), d(70, 320), 0, 0, 5 * D2R, 0, {0, 0, 0}, d(3000, 30000), 0.5, 0});
         oc_guard(1);
+        oc_tv(i % 2);
         for (int k = 0; k < 40 * 50 && !oc::g.crashed; ++k) {
             throwHands(d, i % KINDS, false, k);
+            throwSwitch(d, i % 4 > 1, k);
             oc::stepOnce(oc::g);
             if (oc::g.guard.flying) continue;
             const double low = oc::guardLook(oc::g), have = clearance(oc::g);
@@ -692,7 +774,7 @@ void looksNoMoreThanItMust() {
 // ---- the state -----------------------------------------------------------------------------------
 
 void hashCoversTheGuard() {
-    static_assert(sizeof(oc::GuardState) == 80, "guard_state.h has changed: list its fields below");
+    static_assert(sizeof(oc::GuardState) == 88, "guard_state.h has changed: list its fields below");
     put({400, 200, -30 * D2R, 0, 0, 0, {0, 0, 0}, 15000, 0.5, 0});
     oc_guard(1);
     oc_step(20);
@@ -700,7 +782,7 @@ void hashCoversTheGuard() {
     const unsigned was = oc_hash();
     const auto differs = [&](const char* name) { CHECK(oc_hash() != was, "%s is not in the hash", name); };
     struct I { const char* n; int* p; };
-    for (const I& f : {I{"flying", &k.flying}, I{"doing", &k.doing}, I{"plan", &k.plan}, I{"way", &k.way}, I{"round", &k.round}, I{"silent", &k.silent}, I{"hopeless", &k.hopeless}, I{"saves", &k.saves}, I{"vectored", &k.vectored}}) { ++*f.p; differs(f.n); --*f.p; }
+    for (const I& f : {I{"flying", &k.flying}, I{"doing", &k.doing}, I{"plan", &k.plan}, I{"way", &k.way}, I{"round", &k.round}, I{"silent", &k.silent}, I{"hopeless", &k.hopeless}, I{"saves", &k.saves}, I{"vectored", &k.vectored}, I{"minds", &k.minds}}) { ++*f.p; differs(f.n); --*f.p; }
     struct N { const char* n; long long* p; };
     for (const N& f : {N{"next", &k.next}, N{"since", &k.since}}) { ++*f.p; differs(f.n); --*f.p; }
     struct D { const char* n; double* p; };
@@ -755,6 +837,8 @@ const Test tests[] = {
     {"the_model_is_the_core", theModelIsTheCore},
     {"never_more_height_than_that", neverMoreHeightThanThat},
     {"nobody_can_fly_it_into_the_ground", nobodyCanFlyItIntoTheGround},
+    {"nor_in_thrust_vectoring", norInThrustVectoring},
+    {"a_crew_called_in_trouble", aCrewCalledInTrouble},
     {"from_any_upset", fromAnyUpset},
     {"the_recovery_is_always_there", theRecoveryIsAlwaysThere},
     {"ten_minutes_of_stick_forward", tenMinutesOfStickForward},
