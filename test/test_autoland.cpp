@@ -23,6 +23,11 @@
 // TEST: what_it_says_comes_true
 // TEST: flown_by_hand_on_the_cues
 // TEST: the_director_flies_the_capture_on
+// TEST: departs_from_each_pad
+// TEST: departs_however_it_stands
+// TEST: refused_to_leave_changes_nothing
+// TEST: the_way_out_replays
+// TEST: departs_with_everything_wrong
 // TEST: hash_covers_the_autoland
 // TEST: monte_carlo_development
 // TEST: monte_carlo_held_out
@@ -70,8 +75,8 @@ double dk(int i) { return oc_deck_out()[i]; }
 double now() { return oc::timeOf(g); }
 
 const char* phaseName(int p) {
-    static const char* n[] = {"none", "transfer", "depart", "capture", "final", "convert", "hover", "descend", "landed", "wave-off"};
-    return p >= 0 && p <= OC_AL_PH_WAVEOFF ? n[p] : "?";
+    static const char* n[] = {"none", "transfer", "depart", "capture", "final", "convert", "hover", "descend", "landed", "wave-off", "lift", "climb", "away"};
+    return p >= 0 && p <= OC_AL_PH_AWAY ? n[p] : "?";
 }
 
 double padAngle(int k) { return OC_DECK_ANGLE_DEG * D2R + (k - (OC_DECK_PADS - 1) / 2.0) * OC_DECK_PAD_SPACING_M / R; }
@@ -950,13 +955,198 @@ void theDirectorFliesTheCaptureOn() {
     CHECK(h[0] == h[1], "the flight is another with the director on");
 }
 
+// ---- the way out --------------------------------------------------------------------------------------------------
+
+struct Leave {
+    bool there = false;   // at the hold point, still, the approach's crew holding it
+    double took = 0, prop = 0, off = 0, speed = 0;
+    double at[OC_AL_PH_AWAY + 1], jerk[OC_AL_PH_AWAY + 1], turn[OC_AL_PH_AWAY + 1];
+    double push = 0, path = 0, fast = 0, sank = 0, clear = 200, least = 1e9;   // g; m and m/s off the path, the lift's easing over; m/s it sinks at the most once off; m; g
+    double fixUp = 0, fixFast = 0;   // at the path's end, off 200 m and 80 m/s
+};
+// From the deck to the hold point, watched as a landing is.
+Leave leave(double limit = 600) {
+    const V3 POINTS[] = {{17.5, 0, 0}, {0, 0, 1.25}, {-2, 0, -2.1}, {-17.8, 0, 1.05}, {-14, -9, 0.6}, {-14, 9, 0.6}, {-14.6, -3.9, -5.1}, {-14.6, 3.9, -5.1}, {10, 0, 3}};
+    Leave F;
+    for (int i = 0; i <= OC_AL_PH_AWAY; ++i) F.at[i] = -1, F.jerk[i] = F.turn[i] = 0;
+    const double t0 = now(), prop0 = g.prop, arc0 = where().arc;
+    int last = -1, n = 0;
+    Cabin C;
+    C.see();
+    while (now() - t0 < limit && !g.crashed && g.autoMode == OC_AUTO_AUTOLAND) {
+        const int p = phase();
+        if (p != last) {
+            F.at[p] = now() - t0;
+            if (p == OC_AL_PH_AWAY) { const Where w = where(); F.fixUp = w.h - OC_AL_FIX_M; F.fixFast = std::hypot(w.along * R / (R - w.h) * (R - w.h) / R, w.sink) - OC_AL_FIX_SPEED; }
+            last = p;
+        }
+        oc_step(1);
+        C.see();
+        const Where w = where();
+        const double gone = arc0 - w.arc, el = now() - t0;
+        if (p == OC_AL_PH_CLIMB && now() - t0 - F.at[p] > 20) {
+            F.path = std::fmax(F.path, std::hypot(w.h - OC_DECK_HOVER_M - SLOPE * gone, w.c));
+            F.fast = std::fmax(F.fast, std::fabs(-w.along * R / (R - w.h) - scheduled(gone)));
+        }
+        if (!g.deck.onDeck) F.sank = std::fmax(F.sank, w.sink);
+        if (el < 0.5) continue;
+        F.jerk[p] = std::fmax(F.jerk[p], C.jerk);
+        F.turn[p] = std::fmax(F.turn[p], C.turn);
+        F.push = std::fmax(F.push, C.push / G0);
+        if (++n % 5 == 0 && w.h > 45) {
+            const oc::RingFrame f = oc::ringFrameAt(now());
+            for (const V3& b : POINTS) {
+                const V3 d = g.r + oc::rot(g.q, b) - f.c, q{oc::dot(d, f.x), oc::dot(d, f.y), oc::dot(d, f.z)};
+                while (F.clear > 0 && oc::dockTouches(g, q, F.clear) != 0) F.clear -= 1;
+            }
+        }
+    }
+    F.took = now() - t0;
+    F.prop = prop0 - g.prop;
+    F.off = get(OC_PORT_RANGE);
+    F.speed = oc::norm(g.v - oc::ringVel(now()));
+    F.there = !g.crashed && g.autoMode == OC_AUTO_APPROACH && (int)al(OC_AL_REFUSED) == 0 && phase() == OC_AL_PH_NONE && F.off < 5 && F.speed < 0.2;
+    return F;
+}
+void say(const char* what, const Leave& F) {
+    std::printf("  %s: %s in %.0f s for %.0f kg, %.2f m off it at %.3f m/s; out along the path at %.0f s, away from its end at %.0f; at most %.2f m/s3, %.1f deg/s, %.2f g; %.0f m clear\n", what, F.there ? "at the hold point" : "NOT THERE",
+                F.took, F.prop, F.off, F.speed, F.at[OC_AL_PH_CLIMB], F.at[OC_AL_PH_AWAY], *std::max_element(F.jerk, F.jerk + OC_AL_PH_AWAY + 1), *std::max_element(F.turn, F.turn + OC_AL_PH_AWAY + 1), F.push, F.clear);
+}
+bool landedAt(int pad) {   // brought down by the autoland from the fix, and at rest
+    if (!toOrbit(PROP)) return false;
+    oc::autolandAtFix(g, pad);
+    fly();
+    oc_step(100);
+    CHECK(g.deck.onDeck && g.autoMode == OC_AUTO_OFF, "not down on pad %d", pad);
+    return g.deck.onDeck;
+}
+
+// The way out that matches the way in: off each pad and out along the approach's path in the mirror, the same height and speed at
+// its end, away from there to the hold point, and still there, the approach's crew holding it; as gently as it came, clear of
+// everything by 30 m, and never sinking on the way.
+void departsFromEachPad() {
+    for (int pad = 0; pad < OC_DECK_PADS; ++pad) {
+        if (!landedAt(pad)) return;
+        CHECK(oc_autoland_depart() == 1 && phase() == OC_AL_PH_LIFT && (int)al(OC_AL_PAD) == pad, "not taken: %.0f, in %s", al(OC_AL_REFUSED), phaseName(phase()));
+        const Leave F = leave();
+        char what[24];
+        std::snprintf(what, sizeof what, "from pad %d", pad);
+        say(what, F);
+        CHECK(F.there, "%.1f m off at %.2f m/s, mode %d, refused %.0f", F.off, F.speed, g.autoMode, al(OC_AL_REFUSED));
+        CHECK(F.path < 0.5 && F.fast < 0.5 && std::fabs(F.fixUp) < 1 && std::fabs(F.fixFast) < 0.5, "%.2f m and %.2f m/s off the path; at its end %+.2f m, %+.2f m/s", F.path, F.fast, F.fixUp, F.fixFast);
+        for (int p = OC_AL_PH_LIFT; p <= OC_AL_PH_AWAY; ++p) CHECK(F.at[p] >= 0 && F.jerk[p] < 1.25 && F.turn[p] < 6, "%s: at %.0f, %.2f m/s3, %.1f deg/s", phaseName(p), F.at[p], F.jerk[p], F.turn[p]);
+        CHECK(F.push < 1.15 && F.sank < 0.1, "%.2f g, sinking %.2f m/s", F.push, F.sank);
+        CHECK(F.clear >= 30, "%.0f m clear", F.clear);
+        CHECK(F.prop < 1400 && F.took < 220, "%.0f kg in %.0f s", F.prop, F.took);
+        oc_step(500);
+        CHECK(get(OC_PORT_RANGE) < 5 && g.autoMode == OC_AUTO_APPROACH, "not held there: %.1f m off", get(OC_PORT_RANGE));
+    }
+}
+
+// However it stands: landed by the deck's crew, its nose with the spin, it is turned about first, 20 m up; set down off the pads and
+// askew, or hovering over the deck, it goes from there. In a wind too.
+void departsHoweverItStands() {
+    if (!toHold(PROP)) return;
+    oc_auto(OC_AUTO_DECK);
+    for (int i = 0; i < 400 && g.autoMode == OC_AUTO_DECK && !g.crashed; ++i) oc_step(50);
+    CHECK(g.deck.onDeck, "the deck's crew is not down");
+    const oc::State down = g;
+    CHECK(oc_autoland_depart() == 1, "not taken: %.0f", al(OC_AL_REFUSED));
+    Leave F = leave();
+    say("landed by the deck's crew, nose with the spin", F);
+    CHECK(F.there && F.turn[OC_AL_PH_LIFT] < 11 && F.jerk[OC_AL_PH_LIFT] < 1.25, "%.1f m off, %.1f deg/s", F.off, F.turn[OC_AL_PH_LIFT]);
+    g = down;
+    oc_ring_wind(5, OC_RING_WIND_MAX);
+    CHECK(oc_autoland_depart() == 1, "in a wind, not taken: %.0f", al(OC_AL_REFUSED));
+    F = leave();
+    say("the same in the strongest wind", F);
+    CHECK(F.there, "%.1f m off", F.off);
+    const double at[][5] = {{-600, 30, 40, 0, 0}, {500, 18, -60, 0, 0}, {60, 60, 20, 4, 0}};   // from pad 1: along, up, across, going
+    for (const double* p : at) {
+        if (!toOrbit(3000)) return;
+        putOver(1, p[0], p[1], p[2], p[3], 0, 0);
+        oc_step(200);
+        CHECK(oc_autoland_depart() == 1, "hovering, not taken: %.0f", al(OC_AL_REFUSED));
+        F = leave();
+        say("from a hover over the deck", F);
+        CHECK(F.there && F.clear >= 30, "%.1f m off, %.0f m clear", F.off, F.clear);
+        CHECK(*std::max_element(F.jerk, F.jerk + OC_AL_PH_AWAY + 1) < 1.5, "%.2f m/s3", *std::max_element(F.jerk, F.jerk + OC_AL_PH_AWAY + 1));
+    }
+}
+
+// Refused, it changes nothing but the reason it gives, and the flight goes on bit for bit.
+void refusedToLeaveChangesNothing() {
+    struct Case { const char* what; int why; void (*set)(); };
+    const Case cases[] = {
+        {"on a pad of the roofed Ring", OC_AL_NO_ROOFED, [] { oc_reset(LAT, LON, HDG); oc_world(OC_WORLD_ROOFED); while (get(OC_PHASE) != OC_PH_ORBIT) oc_step(10); oc_step(250); oc_auto(OC_AUTO_DECK); for (int i = 0; i < 1500 && !g.deck.onDeck; ++i) oc_step(50); oc_step(200); }},
+        {"in orbit", OC_DECK_NO_NOT_DOWN, [] { toOrbit(PROP); }},
+        {"on the final", OC_DECK_NO_NOT_DOWN, [] { if (!toOrbit(PROP)) return; oc::autolandAtFix(g, 1); oc_step(500); }},
+        {"docked", OC_DECK_NO_DOCKED, [] { if (!toHold(PROP)) return; oc_auto(OC_AUTO_DOCK); for (int i = 0; i < 1500 && !g.dock.held; ++i) oc_step(50); oc_step(200); }},
+        {"on a pad with too little left", OC_AL_NO_RESERVE, [] { if (landedAt(1)) g.prop = 1500; }},
+        {"crashed", OC_DECK_NO_CRASHED, [] { oc_reset(LAT, LON, HDG); oc_world(OC_WORLD_OPEN); g.crashed = 1; oc_step(1); }},
+    };
+    for (const Case& c : cases) {
+        c.set();
+        static oc::State before, was;
+        static oc::Controls hands;
+        before = g;
+        hands = oc::hands;
+        for (int i = 0; i < 300; ++i) oc_step(1);
+        const unsigned end = oc_hash();
+        g = before;
+        oc::hands = hands;
+        CHECK(oc_autoland_depart() == 0 && (int)al(OC_AL_REFUSED) == c.why, "%s: taken, or for %.0f and not %d", c.what, al(OC_AL_REFUSED), c.why);
+        was = g;
+        was.autoland.refused = before.autoland.refused;
+        CHECK(std::memcmp(&was, &before, sizeof was) == 0, "%s: something else of the state changed", c.what);
+        g.autoland.refused = before.autoland.refused;
+        for (int i = 0; i < 300; ++i) oc_step(1);
+        CHECK(oc_hash() == end, "%s: another flight for having asked", c.what);
+    }
+    std::printf("  refused %d ways, each with its reason, and each flight goes on bit for bit\n", (int)(sizeof cases / sizeof cases[0]));
+}
+
+// Stopped and taken up again on its legs, on the path, choosing its plan, in the coast and stopping, it is the same flight.
+void theWayOutReplays() {
+    if (!landedAt(2)) return;
+    oc_deck_disturb(-0.01, 0.01, 0.1, 0.3, 0.05, 11);
+    CHECK(oc_autoland_depart() == 1, "not taken");
+    static oc::State stops[5];
+    size_t at[5];
+    const char* names[5] = {"on its legs", "on the path", "choosing its plan", "in the coast", "coming to its stop"};
+    bool did[5] = {};
+    std::vector<unsigned> hashes;
+    const double t0 = now();
+    while (now() - t0 < 600 && !g.crashed && g.autoMode == OC_AUTO_AUTOLAND) {
+        const int p = phase();
+        const bool is[5] = {p == OC_AL_PH_LIFT && g.deck.onDeck && now() - t0 > 1, p == OC_AL_PH_CLIMB && now() - t0 > 40, g.autoland.search > 3 && g.autoland.search < 9, p == OC_AL_PH_AWAY && g.autoland.coasted == 1,
+                            p == OC_AL_PH_AWAY && g.autoland.coasted == 1 && g.thr > 0.05};
+        for (int i = 0; i < 5; ++i) if (is[i] && !did[i]) { did[i] = true; stops[i] = g; at[i] = hashes.size(); }
+        oc_step(1);
+        hashes.push_back(oc_hash());
+    }
+    const oc::Controls hands = oc::hands;
+    for (int i = 0; i < 5; ++i) {
+        CHECK(did[i], "never %s", names[i]);
+        if (!did[i]) continue;
+        oc_reset(LAT, LON, HDG);
+        oc_step(2000 + 700 * i);
+        g = stops[i];
+        oc::hands = hands;
+        size_t same = 0;
+        for (size_t k = at[i]; k < hashes.size(); ++k) { oc_step(1); if (oc_hash() != hashes[k]) break; ++same; }
+        std::printf("  taken up %s, %zu of %zu steps the same\n", names[i], same, hashes.size() - at[i]);
+        CHECK(same == hashes.size() - at[i], "taken up %s it parts from the flight after %zu steps", names[i], same);
+    }
+}
+
 // Every field of the autoland's state is in the hash (autoland_state.h), and so in the replay: changed alone by the least that
 // changes it, the hash moves. And of the director's copy of it, while it flies the capture on.
 struct Field { const char* name; double* d; int* i; };
 void fieldsOf(oc::AutolandState& k, std::vector<Field>& f) {
     auto D = [&](const char* n, double* p) { f.push_back({n, p, nullptr}); };
     auto I = [&](const char* n, int* p) { f.push_back({n, nullptr, p}); };
-    I("phase", &k.phase); I("refused", &k.refused); I("pad", &k.pad); I("chosen", &k.chosen); I("waved", &k.waved); I("calm", &k.calm); D("prop0", &k.prop0); D("tau", &k.tau); D("level", &k.level);
+    I("phase", &k.phase); I("refused", &k.refused); I("pad", &k.pad); I("chosen", &k.chosen); I("waved", &k.waved); I("calm", &k.calm); I("out", &k.out); I("leaving", &k.leaving); D("from", &k.from); D("prop0", &k.prop0); D("tau", &k.tau); D("level", &k.level);
     for (int j = 0; j < 3; ++j) { D("off", &k.off[j]); D("offV", &k.offV[j]); D("offA", &k.offA[j]); D("fb", &k.fb[j]); }
     D("last.x", &k.last.x); D("last.y", &k.last.y); D("last.z", &k.last.z); D("att.w", &k.att.w); D("att.x", &k.att.x); D("att.y", &k.att.y); D("att.z", &k.att.z);
     D("turn.x", &k.turn.x); D("turn.y", &k.turn.y); D("turn.z", &k.turn.z); I("turning", &k.turning);
@@ -971,7 +1161,7 @@ void fieldsOf(oc::AutolandState& k, std::vector<Field>& f) {
     }
 }
 void hashCoversTheAutoland() {
-    static_assert(sizeof(oc::AutolandState) == 4360, "autoland_state.h has changed: list its fields in fieldsOf");
+    static_assert(sizeof(oc::AutolandState) == 4376, "autoland_state.h has changed: list its fields in fieldsOf");
     if (!toHold(PROP)) return;
     oc_auto(OC_AUTO_AUTOLAND);
     oc_step(3000);
@@ -1058,6 +1248,33 @@ void judge(const Pool& P) {
     CHECK(P.jerk < 2 && P.turn < 7 && P.push < 1.25, "comfort in the pools: %.2f m/s3, %.1f deg/s, %.2f g", P.jerk, P.turn, P.push);
 }
 
+// The way out with the drive, the mass, the swivel and the navigation wrong as in the pools, and a wind of any strength.
+void departsWithEverythingWrong() {
+    if (!landedAt(1)) return;
+    static oc::State down;
+    down = g;
+    int there = 0;
+    const int n = 40;
+    double off = 0, path = 0, jerk = 0, turn = 0, clear = 200, kg = 0, kgMost = 0, sank = 0;
+    for (int id = 1; id <= n; ++id) {
+        g = down;
+        Mix m{(unsigned long long)id * 7919u + 13};
+        oc_step((int)(m.u() * 7100));
+        const double thrust = m.normal(0.02), mass = m.normal(0.02), lag = 0.3 * m.u();
+        g.prop = 2600 + m.in(300);
+        oc_deck_disturb(thrust, mass, lag, 0.3, 0.05, (unsigned)id);
+        oc_ring_wind((unsigned)id, OC_RING_WIND_MAX * m.u());
+        if (oc_autoland_depart() != 1) { std::printf("  draw %d refused, %.0f\n", id, al(OC_AL_REFUSED)); continue; }
+        const Leave F = leave();
+        there += F.there;
+        if (!F.there) std::printf("  draw %d NOT THERE: %.1f m off at %.2f m/s, mode %d, refused %.0f, crashed %d\n", id, F.off, F.speed, g.autoMode, al(OC_AL_REFUSED), g.crashed);
+        off = std::fmax(off, F.off); path = std::fmax(path, F.path); clear = std::fmin(clear, F.clear); kg += F.prop; kgMost = std::fmax(kgMost, F.prop); sank = std::fmax(sank, F.sank);
+        for (int p = OC_AL_PH_LIFT; p <= OC_AL_PH_AWAY; ++p) jerk = std::fmax(jerk, F.jerk[p]), turn = std::fmax(turn, F.turn[p]);
+    }
+    std::printf("  %d of %d reach the hold point: %.1f m off it at the worst, %.2f m off the path, %.0f m clear, sinking %.2f m/s, %.2f m/s3, %.1f deg/s; %.0f kg on the mean and %.0f at most\n", there, n, off, path, clear, sank, jerk, turn, kg / n, kgMost);
+    CHECK(there == n && clear >= 30 && path < 6 && jerk < 2 && turn < 7, "%d of %d", there, n);
+}
+
 // RA8 in the pools: the development pool, which the autoland was tuned on.
 void monteCarloDevelopment() { judge(flyPool(1, 100)); }
 // And one held out: draws no pool of the sketch's had flown, flown once, with the autoland settled, and reported as they came
@@ -1087,6 +1304,11 @@ const Test tests[] = {
     {"what_it_says_comes_true", whatItSaysComesTrue},
     {"flown_by_hand_on_the_cues", flownByHandOnTheCues},
     {"the_director_flies_the_capture_on", theDirectorFliesTheCaptureOn},
+    {"departs_from_each_pad", departsFromEachPad},
+    {"departs_however_it_stands", departsHoweverItStands},
+    {"refused_to_leave_changes_nothing", refusedToLeaveChangesNothing},
+    {"the_way_out_replays", theWayOutReplays},
+    {"departs_with_everything_wrong", departsWithEverythingWrong},
     {"hash_covers_the_autoland", hashCoversTheAutoland},
     {"monte_carlo_development", monteCarloDevelopment},
     {"monte_carlo_held_out", monteCarloHeldOut},

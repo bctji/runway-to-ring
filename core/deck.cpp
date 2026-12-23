@@ -1343,7 +1343,7 @@ void deckAfterStep(State& s) {
     tyres(s, f);
     if (legs == 3 && norm(o.u) < 0.05) ++k.still;
     else if (!legs) k.still = 0;
-    if (k.still >= 50 && legs == 3 && s.autoMode != OC_AUTO_TAKEOFF) {   // at rest on the deck: the crew's landing is done, and the pilot has it
+    if (k.still >= 50 && legs == 3 && s.autoMode != OC_AUTO_TAKEOFF && !(s.autoMode == OC_AUTO_AUTOLAND && s.autoland.out)) {   // at rest on the deck: the crew's landing is done, and the pilot has it
         k.phase = OC_DECK_PH_LANDED;
         if (s.autoMode == OC_AUTO_DECK || s.autoMode == OC_AUTO_AUTOLAND) {
             s.autoMode = OC_AUTO_OFF;

@@ -42,7 +42,11 @@ enum {
     OC_AL_PH_HOVER = 6,     /* over the pad */
     OC_AL_PH_DESCEND = 7,   /* down onto it */
     OC_AL_PH_LANDED = 8,    /* on the deck, the drive idle, the brakes on */
-    OC_AL_PH_WAVEOFF = 9    /* off the path: stopping over the air, then the pad from the hover */
+    OC_AL_PH_WAVEOFF = 9,   /* off the path: stopping over the air, then the pad from the hover */
+    /* the way out (oc_autoland_depart) */
+    OC_AL_PH_LIFT = 10,     /* straight up off the deck, the nose turned the way it will go */
+    OC_AL_PH_CLIMB = 11,    /* up the path and along the curve, the swivel coming aft as the speed comes */
+    OC_AL_PH_AWAY = 12      /* the push on out into the wheel, a coast, weightless, and a stop at the approach's hold point */
 };
 
 /* why oc_auto(OC_AUTO_AUTOLAND) was refused; a refusal leaves whoever was flying in charge. 1 to 11 are the
@@ -68,6 +72,15 @@ enum {
 /* Call the wave-off: on the final or in the conversion it breaks off there and then, and comes to a hover over the pad
    above the air, from which it goes down. 1 if it has; 0, and nothing changed, at any other time. */
 int oc_autoland_waveoff(void);
+
+/* The way out that matches the way in: from the deck, standing on it or hovering low over it, straight up, and out along the
+   curve on the approach's own path seen in a mirror, against the spin, to 200 m and 80 m/s; and from there by a plan, as
+   gentle as the capture's, to the approach's hold point, whose crew then holds the craft. 1 if the autoland has the craft
+   (OC_AUTO_AUTOLAND, OC_AL_PH_LIFT); 0, and nothing changed but OC_AL_REFUSED, if not: the Ring roofed (OC_AL_NO_ROOFED), not
+   down on the deck nor low over it (OC_DECK_NO_NOT_DOWN), docked or crashed, or if it would come to the hold point with less
+   than OC_AL_HOME_KG (OC_AL_NO_RESERVE). On the way OC_AL_TO_GO is minus how far along the path the craft has come. */
+#define OC_AL_HOME_KG 500.0        /* kg: what the flight home from the hold point takes (the crew's: 413), and a little */
+int oc_autoland_depart(void);
 
 /* indices into oc_autoland_out() */
 enum {
