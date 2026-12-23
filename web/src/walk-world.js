@@ -993,7 +993,7 @@ export class WalkWorld {
     if (!this.near || !this.sky) return;
     const e = camera.matrixWorld.elements, eye = [e[12], e[13], e[14]], ahead = [-e[8], -e[9], -e[10]], t = Math.tan((camera.fov * Math.PI) / 360);
     const s = Math.atan2(eye[0], eye[2]) * RF, cos = Math.cos(Math.min(1.5, Math.atan(t * Math.hypot(1, camera.aspect)) + 0.08));
-    this.near.update(eye, { s: s < 0 ? s + 2 * Math.PI * RF : s, c: eye[1] }, ahead, cos, this.dt, this.sky, this.jumped);
+    this.near.update(eye, { s: s < 0 ? s + 2 * Math.PI * RF : s, c: eye[1], h: RF - Math.hypot(eye[0], eye[2]) - WALK.eye, speed: this.pace, step: this.stride }, ahead, cos, this.dt, this.sky, this.jumped);
     this.near.before(eye, this.sky, camera, this.jumped);
     this.exposure = this.near.exposure;
     this.jumped = false;
@@ -1027,6 +1027,8 @@ export class WalkWorld {
   update(o, dt, eye = null, t = 0) {
     this.light.uTime.value = t;
     this.dt = dt;
+    this.pace = Math.min(1.6, o.speed || 0);              // for the walker's own shadow: how fast, and where in their stride
+    this.stride = ((this.stride || 0) + (this.pace * dt * Math.PI) / 0.72) % (2 * Math.PI);
     this.borrow();
     if (eye) {
       for (const sector of this.sectors) {

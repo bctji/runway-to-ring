@@ -39,7 +39,8 @@ export class NearThings {
       const broad = l.kind === 'quay' || l.kind === 'street', ground = l.kind === 'bridge' ? l.h - 3.4 : Math.max(0, place.groundAt(l.s, l.c)) - 0.02;
       put(broad ? 'lamp' : 'lampLow', l.s, l.c, ground, place.wayTurn(l.s, l.c) + Math.PI / 2, 1, 0);
     }
-    for (const f of furniture(place, s, c, m)) {
+    this.furniture = furniture(place, s, c, m);
+    for (const f of this.furniture) {
       const g = place.groundAt(f.s, f.c);
       put(f.kind, f.s, f.c, g, f.turn, 1, f.own || 0);
       if (f.kind === 'trough') for (let i = 0; i < 6; i++) { const x = -0.65 + i * 0.26; onFloor(f.s + x * Math.cos(f.turn), f.c + x * Math.sin(f.turn), g + 0.72, s, c, p); greens[(i + f.own * 100) % 3 < 1 ? 'bush' : 'bloom'].push([p[0], p[1], p[2], i * 2, 0.27, 0.27, 0.27, (f.own * 37 + i * 0.03) % 1]); }
