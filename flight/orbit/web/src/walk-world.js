@@ -1001,6 +1001,7 @@ export class WalkWorld {
   // The eye has been put somewhere else at once: nothing carries over from where it was.
   jump() { this.jumped = true; if (this.near) { this.near.exposure = null; this.near.at = null; } }
   busy() { return Boolean(this.near && this.near.busy); }
+  floorAt(s, c) { return this.near ? Math.max(0, this.near.place.groundAt(s, c)) : 0; }
 
   // settings: a graphics tier's (quality.js); the walk takes its name. Rebuilds the shaders when it changes.
   setQuality(settings) {

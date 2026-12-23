@@ -5,13 +5,18 @@
 // A place is (s, c) as everywhere: s metres round the floor from spoke 0, spinward; c metres along the axis.
 
 import { CELL, STRIDE, lamps } from './ring-land-paint.js';
-import { Column, DECK_S0, DECK_S1, EDGE, LAND, RF, ROUND, WATER_M, along, bridgeRise, land, local, toSegment, wrapS } from './ring-land.js';
+import { Column, DECK_S0, DECK_S1, EDGE, KIND, LAND, RF, ROUND, WATER_M, along, bridgeRise, land, local, toSegment, wrapS } from './ring-land.js';
 
 export { DECK_S0, DECK_S1, EDGE, LAND, RF, ROUND, WATER_M, along, bridgeRise, local, toSegment, wrapS };
 
 // Ways laid over one another where they meet: the higher wins
 export const WAYS = ['trail', 'walk', 'lane', 'street', 'quay'];
 export const WAY = Object.fromEntries(WAYS.map((k, i) => [k, i + 1]));   // 0: no way there
+
+// How long what grows on each kind of ground is, m: a lawn is mown, a meadow is not
+const TURF_M = [];
+for (const [k, m] of Object.entries({ meadow: 0.3, water: 0, wood: 0.16, town: 0.075, path: 0, deck: 0, field: 0.3, orchard: 0.2, garden: 0.4, park: 0.1, heath: 0.34, sport: 0.035, terrace: 0.1, house: 0, beach: 0.12 })) TURF_M[KIND[k]] = m;
+const CROP_M = { wheat: 0.72, barley: 0.66, green: 0.34, ploughed: 0, rape: 0.85, lavender: 0.46, pasture: 0.14, vines: 0.12, orchard: 0.2, flowers: 0.42 };
 
 const inSpan = (s, at, m) => Math.abs(along(s, at)) < m;
 
@@ -25,7 +30,7 @@ export class OpenPlace {
     this.col = new Column();
   }
 
-  // The land at s, a column of it: [ground, water, quay, wood] at each c asked, into out from k on. ground carries on
+  // The land at s, a column of it: [ground, water, quay, turf] at each c asked, into out from k on. turf: how long what grows is, m; ground carries on
   // level over the water as if there were none, and what the water meets there is said by quay: 1 a wall, 0 a bank.
   column(s, c0, dc, n, out, k = 0) {
     const col = this.col.set(wrapS(s));
@@ -34,7 +39,8 @@ export class OpenPlace {
       out[k] = col.height(c, Math.min(water, 0));
       out[k + 1] = water;
       out[k + 2] = col.inTheatre(c) || col.inRound(c) ? 1 : 0;
-      out[k + 3] = 0;
+      const kind = water > -0.3 ? KIND.water : col.ground(c, water);
+      out[k + 3] = kind === KIND.field && col.parcel ? CROP_M[col.parcel.crop] ?? 0.2 : TURF_M[kind];
     }
   }
   groundAt(s, c) { const col = this.col.set(wrapS(s)); return col.height(c, Math.min(col.water(c), 0)); }
