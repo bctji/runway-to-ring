@@ -5,9 +5,10 @@
 // on the way it was going. Hands off, it keeps the attitude it was left in. Two limits are left: the wing's load, and the
 // sideslip the roll can be held in (tv.cpp, bounded).
 //
-// The hang: slow, the nose 28 degrees up or more and the throttle near the weight, the law takes the throttle, stands the
-// craft on its thrust, stops its drift and keeps its height; the yaw then turns it about the vertical. Moving the throttle
-// away ends it. The deck's swivel, up to 60 degrees of it, helps carry the weight whenever the craft is slow.
+// The hang: the throttle near the weight, and the craft slow with its nose 28 degrees up or more, or left with it 60 up at
+// any speed under 160 m/s: the law takes the throttle, brings the craft to a stand on its thrust, stops its drift and keeps
+// its height; the yaw then turns it about the vertical. Moving the throttle away ends it. The deck's swivel, up to 60
+// degrees of it, helps carry the weight whenever the craft is slow.
 //
 // It lets go by itself under OC_TV_THROTTLE_OUT, on the ground, with no propellant, and to a crew. Let go past the stall, or
 // switched off there, it first brings the craft back to level flight (OC_TV_BACK), and only then hands it over.

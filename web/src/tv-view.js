@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { AUTO } from './core.js';
 import { add, scale, sub, three, unit } from './frames.js';
 import { fixed, fmtDistance } from './hud.js';
-import { BURST_DEG, CATCH, GIMBAL_DEG, TV_OUT, Trail, lookAlong, slideOf, tvLines, tvSays, tvState, tvStatus, wayInBody } from './tv-hud.js';
+import { BURST_DEG, CATCH, GIMBAL_DEG, STILL, TV_OUT, Trail, lookAlong, slideOf, tvLines, tvSays, tvState, tvStatus, wayInBody } from './tv-hud.js';
 
 const D2R = Math.PI / 180;
 const INK = 'rgba(236, 242, 248, 0.94)', DIM = 'rgba(176, 192, 208, 0.9)', FAINT = 'rgba(236, 242, 248, 0.28)', GLASS = 'rgba(5, 8, 13, 0.7)', EDGE = 'rgba(170, 200, 230, 0.26)';
@@ -98,7 +98,7 @@ function drawPanel(g, x, y, m, small) {
   g.beginPath(); g.roundRect(x, y, w, h, 8); g.fill(); g.stroke();
   const cx = x + R + 30, cy = y + (small ? 60 : 88);
   words(g, 'TV', x + 11, y + (small ? 19 : 21), WAY, `700 ${small ? 14 : 17}px ${MONO}`);
-  const what = { stands: 'STANDING ON THE THRUST', returns: 'BRINGING IT BACK' }[m.state] || (m.view === 'top' && m.attack > 20 ? 'FROM ABOVE' : '');
+  const what = { stands: m.speed > STILL ? 'COMING TO A STAND' : 'STANDING ON THE THRUST', returns: 'BRINGING IT BACK' }[m.state] || (m.view === 'top' && m.attack > 20 ? 'FROM ABOVE' : '');
   if (what && !small) words(g, what, x + 38, y + 20, m.state === 'returns' ? WARN : DIM, `600 10px ${SANS}`);
   drawDial(g, cx, cy, R, m);
   const colour = m.still || m.attack < BURST_DEG[0] ? INK : m.attack < BURST_DEG[1] ? WARN : LOST;
@@ -306,7 +306,7 @@ export const tv = {
     }
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, h);
-    const t = ctx.core.tv, s = ctx.s, still = state === 'stands' && s.tas < 15;   // too slow for an attack to mean anything
+    const t = ctx.core.tv, s = ctx.s, still = state === 'stands' && s.tas < STILL;   // too slow for an attack to mean anything
     const slide = still ? { view: 'side', attack: 0, angle: s.pitch * D2R } : slideOf(s.alpha, s.beta, this.slide || 'side');
     this.slide = slide.view;
     const m = {
