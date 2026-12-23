@@ -142,6 +142,23 @@ V3 forceFor(const Over& o, const Frame& f, double sdd, double hdd, double cdd, V
     return fromRing(f, o.out * fr + o.spin * ft + V3{0, cdd, 0}) - tide;
 }
 
+// The Ring's air's push on the craft as the crew reckons it (m/s2, ECI): from the air's law, which it knows, its own
+// velocity against the floor, which the air turns with, and the craft's lift and drag. Nothing in the roofed world, or
+// over the air's top. What flies by it feeds it forward, so that the feedback need not find it.
+V3 airPush(const State& s, const Frame& f, const Over& o) {
+    if (!ringOpen(s)) return {0, 0, 0};
+    double air[OC_AIR_FIELDS];
+    oc_ring_air(o.h, o.c, air);
+    const V3 vb = irot(s.q, fromRing(f, o.u));
+    const double tas = norm(vb);
+    if (air[OC_AIR_RHO] <= 0 || tas < 0.5) return {0, 0, 0};
+    double cl, cd;
+    liftDrag(std::atan2(vb.z, vb.x), tas / air[OC_AIR_SOUND], &cl, &cd);
+    const V3 along = vb * (1 / tas), lift = unit(cross(V3{0, 1, 0}, along));   // as orbit_core.cpp's deriv has them
+    const V3 push = along * -cd + lift * cl + V3{0, CY_BETA * std::asin(clampd(vb.y / tas, -1, 1)), 0};
+    return rot(s.q, push * (0.5 * air[OC_AIR_RHO] * tas * tas * S_REF / (M_DRY + s.prop)));
+}
+
 // ---- the craft as a jet -------------------------------------------------------------------------------
 
 // The commands that give the specific force fs (ECI): the attitude, the swivel's angle, the throttle, and the
@@ -675,7 +692,8 @@ void learnDrive(State& s, const Frame& f) {
     DeckState& k = s.deck;
     const Over o = navOf(s, f);
     const V3 drive = driveNominal(s, f), rcs = toRing(f, rot(s.q, s.rcs)), tide = toRing(f, pull(s.r) - pull(f.c));
-    const V3 model = drive + rcs + tide + V3{W * W * o.p.x - 2 * W * o.u.z, 0, W * W * o.p.z + 2 * W * o.u.x};   // as deck_plan.cpp's motion
+    V3 model = drive + rcs + tide + V3{W * W * o.p.x - 2 * W * o.u.z, 0, W * W * o.p.z + 2 * W * o.u.x};   // as deck_plan.cpp's motion
+    if (ringOpen(s)) model = model + toRing(f, airPush(s, f, o));   // and the open Ring's air, lest its lift be learnt as the drive's
     if (k.estValid) {
         const V3 seen = (o.u - k.uPrev) * (1 / OC_DT), expect = (model + k.aPrev) * 0.5, d = (drive + k.dPrev) * 0.5;
         const double d2 = dot(d, d);

@@ -168,22 +168,6 @@ void takeUp(AutolandState& k, const Over& o) {
 
 // ---- the craft ------------------------------------------------------------------------------------------
 
-// The air's push on the craft as the crew reckons it (m/s2, ECI), from the air it knows the law of and its own
-// velocity against the floor; fed forward, so that the feedback need not find it.
-V3 airPush(const State& s, const Frame& f, const Over& o) {
-    if (!ringOpen(s)) return {0, 0, 0};
-    double air[OC_AIR_FIELDS];
-    oc_ring_air(o.h, o.c, air);
-    const V3 vb = irot(s.q, fromRing(f, o.u));
-    const double tas = norm(vb);
-    if (air[OC_AIR_RHO] <= 0 || tas < 0.5) return {0, 0, 0};
-    double cl, cd;
-    liftDrag(std::atan2(vb.z, vb.x), tas / air[OC_AIR_SOUND], &cl, &cd);
-    const V3 along = vb * (1 / tas), lift = unit(cross(V3{0, 1, 0}, along));
-    const V3 push = along * -cd + lift * cl + V3{0, CY_BETA * std::asin(clampd(vb.y / tas, -1, 1)), 0};
-    return rot(s.q, push * (0.5 * air[OC_AIR_RHO] * tas * tas * S_REF / (M_DRY + s.prop)));
-}
-
 // The cabin turned toward an attitude that itself turns at rate (rad/s, ECI): no faster than TURN_RATE besides, its rate
 // changing no faster than TURN_ACC, slowing in time to stop there.
 void turnTo(State& s, const Local& L, Q want, V3 rate) {
@@ -334,6 +318,8 @@ bool autolandAtFix(State& s, int pad) {
     beginFinal(k, o);
     return true;
 }
+
+void autolandFinal(State& s) { beginFinal(s.autoland, navOf(s, frameAt(timeOf(s)))); }
 
 // ---- the hooks ------------------------------------------------------------------------------------------
 
