@@ -6,12 +6,15 @@ up to date at each milestone; the newest state is under **Now**. When the push i
 
 ## Now
 
-*2026-12-23, 21:30 UTC.*
+*2026-12-23, 21:40 UTC.*
 
-- The contracts are on `orbit-sketch` (8acf1c7): the slots every lane builds in. Native ctest 218 of 218; the page suite
-  green file by file except `play.test.mjs`, not run since; the 81 affected tests green as WebAssembly; the crew's flight to
-  orbit ends with hash 7b2cae00.
-- All thirteen lanes run. None has reported yet. `lane/autoland` and `lane/ring-scenery` have pushed.
+- The contracts are on `orbit-sketch` (8acf1c7): the slots every lane builds in. Native ctest 218 of 218, the whole page
+  suite green file by file, the 81 affected tests green as WebAssembly; the crew's flight to orbit ends with hash 7b2cae00.
+- `tools/moments.mjs` photographs seventeen moments of the flight with the panels hidden, before beside after. The pictures
+  of the page as it was before the lanes are made again from 8acf1c7 (on the integrating machine: `build/moments/baseline`).
+- `lane/autoland`'s groundwork is merged (deck.cpp's helpers in `core/deck_internal.h`; the glide path at 3°, 3,435 m out).
+- Fourteen lanes run. The fourteenth, the Ring at eye level, was added when the owner saw the walk's picture and called it
+  bad. No lane has handed over yet.
 - Next: read the lanes' reports as they come (`ReadNotifications`), merge what passes its gate, look at it, push.
 
 ## What the owner asked for (2026-12-23)
@@ -25,7 +28,8 @@ up to date at each milestone; the newest state is under **Now**. When the push i
    and deep space, not the look of an airline's word-processed manual. In the spirit of, never copied from.
 5. A million tokens of context for every session, always, where possible (`autoCompactWindow` in each machine's
    `~/.claude/settings.json`; the lanes have been told).
-6. This file, kept current, so that nothing is lost when a session's memory is summarised or its machine goes.
+6. The walk on the Ring's floor looks bad and can be much better (said at 21:35, of the walk's baseline picture): lane 14.
+7. This file, kept current, so that nothing is lost when a session's memory is summarised or its machine goes.
 
 Still open from November: a public repository of its own, `runway-to-ring`. The owner said yes. Only the owner can create it,
 in a form that the `offer_new_repository` tool shows them; then push `orbit-standalone:main` to it.
@@ -45,10 +49,11 @@ Each has its own cloud machine and pushes only to its own branch. Sessions open 
 | 7 | autoland-display | `lane/autoland-display` | session_01E4nrb9JLqSwN4d6mFhN3Uo | the autoland's controls, display, gates, camera, tour, map | running |
 | 8 | pads-scenes | `lane/pads-scenes` | session_01E4nrbA6v29CCkPbjikqQbt | start points first, then stick and throttle, then the first ten seconds | running |
 | 9 | sound | `lane/sound` | session_01E4nrb9ZLjcwoCDTpYNsGpV | the Ring's air by ear, thrust vectoring, the whole flight, alerts | running |
-| 10 | walk | `lane/walk` | session_01E4nrb7xTUXuszxzTx8LkQH | stepping out on the deck, the near world, the terminal | running |
+| 10 | walk | `lane/walk` | session_01E4nrb7xTUXuszxzTx8LkQH | stepping out on the deck and boarding, the ball, the terminal | running |
 | 11 | unreal | `lane/unreal` | session_01E4nrbAnG99q7Nr5mTBbGnU | the Unreal plugin's first slice, its engine-free part tested | running |
 | 12 | sonic-boom | `lane/sonic-boom` | session_01E4nrb97s3Tc5VtX94nDMrR | Mach 1: the physics, the sound, the shake, the waves | running |
 | 13 | manual | `lane/manual` | session_01E4nrb6jMecBbKohFskD4im | the guide redesigned; its last plates wait for the merged build | running |
+| 14 | ring-ground | `lane/ring-ground` | session_01E4nrb7GX99GQTfLy2YDb4D | the Ring at eye level: light, shadows, materials, trees, water, the town | running |
 
 Who owns which file is in every lane's brief: ring-air has `core/ring_air.*`, `core/dock.cpp`, `deckBand()` and the gear's
 contact in `core/deck.cpp`, the air in `localOf` and `deriv`; autoland `core/autoland.*`, the rest of `core/deck.cpp`,
@@ -56,8 +61,8 @@ contact in `core/deck.cpp`, the air in `localOf` and `deriv`; autoland `core/aut
 ring-scenery `web/src/ring*.js` but `ring-air.js`, `paint.js`; craft-fx `craft*.js`, `glow.js`, `fx*.js`, `pipeline.js`,
 `quality.js`; earth `earth*.js`, `air.js`, `land.js`, `sky*.js`, `moon-face.js`, `web/data`; autoland-display `autoland-*.js`,
 `ring-air.js`, `deck-view.js`, `deck-hud.js`, `tour*.js`, `map*.js`, `fd-*.js`; pads-scenes `core/scene.*`, `input.js`,
-`pads*.js`, `scenes*.js`, `hud.js`, `index.html`; sound `sound*.js`, `score*.js`; walk `core/walk.cpp`, `walk-*.js`,
-`terminal*.js`; sonic-boom `core/boom.*`, `boom*.js`; manual `guide/`; unreal `unreal/`, `handoff/` but `RING_AIR_SPEC.md`.
+`pads*.js`, `scenes*.js`, `hud.js`, `index.html`; sound `sound*.js`, `score*.js`; walk `core/walk.cpp`, `walk-*.js`
+but `walk-world.js`, `terminal*.js`; ring-ground `walk-world.js`, `ground-*.js`; sonic-boom `core/boom.*`, `boom*.js`; manual `guide/`; unreal `unreal/`, `handoff/` but `RING_AIR_SPEC.md`.
 The integrating session has `main.js`, `core.js`, `features.js`, `CMakeLists.txt`, `internal.h`, `orbit_core.h` and this file.
 
 ## Merging a lane
@@ -77,8 +82,8 @@ The integrating session has `main.js`, `core.js`, `features.js`, `CMakeLists.txt
 5. Push `orbit-sketch`; tell the lanes it touches; update **Now** and the table.
 
 Order that costs least: ring-air, then autoland on it, then autoland-display; thrust-vectoring; pads-scenes' start points as
-soon as they come; sonic-boom; craft-fx before what draws on its pipeline; earth and ring-scenery on their own; sound; walk
-after ring-scenery; the manual last.
+soon as they come; sonic-boom; craft-fx before what draws on its pipeline; earth and ring-scenery on their own; ring-ground after ring-scenery,
+walk after ring-ground; sound; the manual last.
 
 ## Then
 
