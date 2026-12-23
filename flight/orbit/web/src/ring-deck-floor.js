@@ -135,7 +135,7 @@ const FRAGMENT = /* glsl */ `
     float tone = hash12(id + 17.0), tone2 = hash12(id * 1.7 + 5.0), tone3 = hash12(id + 91.0);
     float worn = 0.6 * vnoise(vec2(s * 0.011, c * 0.045)) + 0.4 * vnoise(vec2(s * 0.06, c * 0.19) + 7.0), blot = vnoise(sc * 0.31 + 3.0);
     float lot = hash12(vec2(floor(s / 48.0), floor((c + 20.0) / 40.0)) + 61.0);                                  // each stretch between the great joints was laid and coated at one time
-    vec3 albedo = vec3(0.142, 0.149, 0.158) * (0.62 + 0.72 * worn) * (0.88 + 0.24 * lot) * (1.0 + 0.1 * (tone - 0.5) * (0.25 + 0.75 * mid));
+    vec3 albedo = vec3(0.168, 0.175, 0.184) * (0.62 + 0.72 * worn) * (0.88 + 0.24 * lot) * (1.0 + 0.1 * (tone - 0.5) * (0.25 + 0.75 * mid));
     albedo *= mix(vec3(1.0), vec3(1.07, 0.99, 0.9), smoothstep(0.55, 0.9, vnoise(sc * 0.047 + 50.0)));          // a little rust in it
     float rough = 0.62 + 0.12 * (tone2 - 0.5) - 0.1 * worn, metal = 0.0;
     vec2 tilt = (vec2(tone, tone2) - 0.5) * 0.007;                                                              // no plate lies quite level
@@ -311,9 +311,9 @@ const FRAGMENT = /* glsl */ `
     rough = mix(rough, mix(0.3, 0.2, tone), wetness);
     rough = mix(rough, mix(0.05, 0.16, smoothstep(0.15, 1.2, p1)), pool);
     metal *= 1.0 - 0.7 * wetness;
-    vec2 wave = (vec2(vnoise(sc * 0.55 + 4.0), vnoise(sc * 0.55 + 19.0)) - 0.5) * 0.012 * (0.4 + 0.6 * mid);
+    vec2 wave = (vec2(vnoise(sc * 0.4 + 4.0), vnoise(sc * 0.4 + 19.0)) - 0.5) * 0.011 * (0.4 + 0.6 * mid);
     lean = (lean + tilt + wave * (1.0 - 0.6 * wetness)) * (1.0 - pool);
-    if (pool > 0.0) lean += pool * 0.004 * (vec2(vnoise(sc * 1.9 + uTime * 0.9), vnoise(sc * 1.9 + 40.0 - uTime * 0.8)) - 0.5);
+    if (pool > 0.0) lean += pool * 0.0016 * (vec2(vnoise(sc * 0.7 + uTime * 0.5), vnoise(sc * 0.7 + 40.0 - uTime * 0.45)) - 0.5);
     vec3 n = normalize(up + spin * lean.x + vec3(0.0, lean.y, 0.0));
 
     // ---- its light
@@ -419,8 +419,8 @@ const FRAGMENT = /* glsl */ `
       float there = smoothstep(-blur, blur * 0.5, wh) * (1.0 - smoothstep(380.0 - blur, 380.0 + blur, wh)), nightW = dusk(wallReach(w, HALF), dot(upAt(w), uSun));
       vec3 wall = vec3(0.24) * (uSunLight * max(-sign(ry) * uSun.y, 0.0) * wallReach(w, HALF) + fillLight(w, vec3(0.0, -sign(ry), 0.0)));
       float grid = (1.0 - smoothstep(1.2, 5.0, blur)) * (1.0 - smoothstep(0.12, 0.6, p1)), gy = wh - 66.0 - 74.0 * floor((wh - 66.0) / 74.0), wx = ws + ${f(DECK_ANGLE * RF)};
-      float panes = step(abs(cell(wx, 21.8166)), 7.4) * step(0.16, fract((gy - 1.5) / 4.875)) * step(0.1, fract(wx / 3.7)) * step(1.5, gy) * step(gy, 60.0);
-      wall += uGlow * 0.55 * wallGlow(wx, wh) * nightW * mix(1.0, panes * 1.9, grid);
+      float soft = clamp(blur * 0.35, 0.05, 0.6), fy = abs(fract((gy - 1.5) / 4.875) - 0.58), panes = smoothstep(7.6 + soft, 7.2 - soft, abs(cell(wx, 21.8166))) * smoothstep(0.46 + 0.1 * soft, 0.34 - 0.2 * soft, fy) * smoothstep(0.0, 1.5 + soft, gy) * smoothstep(61.0 + soft, 59.0 - soft, gy);
+      wall += uGlow * 0.55 * wallGlow(wx, wh) * nightW * mix(1.0, panes * 1.75, grid);
       wall = mix(wall, vec3(1.0, 0.73, 0.42) * m * 1.5, hole * mix(0.4, 1.0, nightW));
       shineOut += fr * there * wall * mix(1.0, open_, 0.6);
     }

@@ -8,7 +8,9 @@ import { AUTO, SAS } from './core.js';
 import { DECK_PH, WITHIN_M } from './deck-hud.js';
 import { RE } from './frames.js';
 import { crewClock, dayCrew, longest, padCrew } from './ring-deck-crew.js';
-import { PADS, onDeck } from './ring-deck-plan.js';
+import { POOL } from './ring-deck-light.js';
+import { HALF_C, LIGHT, MAST, MASTS, PADS, inRing, onDeck } from './ring-deck-plan.js';
+import { deckOver } from './ring-deck-sun.js';
 import { ringAxes } from './ring-view.js';
 
 const D2R = Math.PI / 180;
@@ -97,6 +99,35 @@ export const deckView = {
     const grate = this.hot[0] > this.hot[1] ? 0 : 1, steam = [pad + (grate ? -17.6 : 17.6), 0, mine.pad >= 0 ? Math.max(this.hot[0], this.hot[1]) * (1 - Math.min(1, 4 * strike)) : 0];
     deck.setFlight({ strike: [along, cc, strike, h], steam, crew: { people, trucks }, t: s.t, craft: near && h < 3000 && ctx.craft.group.visible !== false ? c : near ? c : null, yours: [this.pad, this.looked, this.down, mine.down ? s.t - d.tdT : 0], floods: this.floods, fire, hot: this.hot, sway });
     deck.before(ctx.renderer);
-    void sc;
+    this.lightCraft(ctx, { near, h, sc, cc, c, open: deck.open, thrust, floods: this.floods, daylight: ctx.ring.daylight });
+  },
+
+  // What the deck does to the craft's own light (craft-skin.js): how much of the Sun gets in to it, the four floods it stands under, and what the lit
+  // plating gives back from below. A flood's strength is what lays its pool on the plating (ring-deck-light.js), in the scene's own units.
+  lightCraft(ctx, { near, h, sc, cc, c, open, thrust, floods, daylight }) {
+    const craft = ctx.craft, u = craft.uniforms, over = near && h < 420 && h > -5 && Math.abs(cc) < HALF_C && (open || Math.abs(sc) < 752);
+    if (!u || !u.uSunIn) return;
+    const sun = ctx.ring.sunLocal, inside = over ? deckOver(c.at.toArray(), sun.toArray(), open) : 1, up = new THREE.Vector3(-c.at.x, 0, -c.at.z).normalize(), sunUp = up.dot(sun);
+    u.uSunIn.value = over ? inside * smooth(-0.04, 0.02, sunUp) : 1;
+    // the reflected sky (main.js) is the one outside the wheel, the Sun's bare disc in it: between the walls the skin mirrors none of it
+    const sky = over ? smooth(300, 420, h) : 1;
+    for (const m of craft.materials) if (m.isMeshStandardMaterial) m.envMapIntensity = sky;
+    const night = over ? 1 - 0.975 * smooth(0.02, 0.5, inside * daylight * smooth(-0.02, 0.12, sunUp)) : 0;
+    let pad = 0;
+    for (let k = 1; k < PADS.length; k++) if (Math.abs(sc - PADS[k]) < Math.abs(sc - PADS[pad])) pad = k;
+    const roof = new THREE.Vector3().crossVectors(c.wing, c.nose), mine = MASTS.filter((m) => m.pad === pad), d = new THREE.Vector3(), beam = Math.PI * POOL.on * (Math.hypot(MAST.headAlong, MAST.headAcross, MAST.tall) ** 3) / MAST.tall;
+    const off = Math.hypot(sc - PADS[pad], cc), under = over ? night * floods[pad] * (1 - smooth(POOL.wide * 0.9, POOL.long * 1.15, off)) * (1 - smooth(MAST.tall - 6, MAST.tall + 9, h)) : 0;
+    for (let i = 0; i < 4; i++) {
+      const l = craft.lamps[2 + i];
+      if (!l) break;
+      d.set(...inRing(...mine[i].head)).sub(c.at);
+      l.p.set(d.dot(c.nose), d.dot(roof), d.dot(c.wing));
+      l.size = 1.6;
+      l.colour.set(...LIGHT.pad).multiplyScalar(under * beam);
+    }
+    // from below: the pads' pool, the walls' lamps all night, the Sun off the plates by day
+    const low = 1 - smooth(8, 110, h), pool = night * floods[pad] * (1 - smooth(30, 80, off)) * low, day = daylight * inside * Math.max(0, sunUp) * low;
+    ctx.deckBounce = over ? [0, 1, 2].map((i) => 0.95 * pool * LIGHT.pad[i] + [0.13, 0.15, 0.19][i] + 0.6 * day * [1, 0.97, 0.92][i]) : null;
+    void thrust;
   },
 };

@@ -117,7 +117,7 @@ export const PAD_MAP = 112;   // m: the pad's map reaches this far from its midd
 // What the mast at (+along, +across) gives level plating at (x, y) from the pad's middle, nothing between: a long pool laid
 // over the pad from the mast's foot out past the far side, as such a head's own glasses shape it, so that the four cross on the
 // pad and their ends show beyond it; and a little that spills about the foot.
-export const POOL = { on: 0.62, long: 74, wide: 43, past: 7, spill: 130 };
+export const POOL = { on: 0.42, long: 66, wide: 38, past: 6, spill: 110 };
 export function mastLight(x, y) {
   const n = Math.hypot(MAST.headAlong, MAST.headAcross), ux = -MAST.headAlong / n, uy = -MAST.headAcross / n;
   const a = x * ux + y * uy - POOL.past, b = -x * uy + y * ux, e = Math.hypot(a / POOL.long, b / POOL.wide), dx = x - MAST.headAlong, dy = y - MAST.headAcross, h = MAST.tall - 0.7;
