@@ -24,6 +24,19 @@ struct AutolandState {
     Q att;
     V3 turn;
     int turning;   // 1 once they are set
+    // The capture: a plan to the fix (deck_plan.h, planRamped), flown, and made again on the way from where the craft is.
+    Flown plan;
+    double planEnd, planNext;   // s: when it ends; when to make it again
+    double quiet;               // s the plan leaves the craft to turn in before its first push
+    int side;                   // +1 or -1: the side of the Ring's plane it keeps among the spokes
+    int coasted;                // 1 once its first push is over
+    int planSolves, planFails, planStatus;   // plans made, and failed, since it was asked for; the last solve's
+    // the golden section choosing its length, one plan a step (deck_state.h has the deck crew's): the plans still to make,
+    // the bracket and its inner points with their costs, the best cost, and where every plan of it starts
+    int search;
+    double gsA, gsB, gsC, gsD, gsJc, gsJd, gsBest, gsAt;
+    double st0, sm0;
+    V3 sr0, sv0;
 };
 
 }   // namespace oc
