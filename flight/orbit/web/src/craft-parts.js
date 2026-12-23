@@ -8,8 +8,8 @@ import {
   Shape, add3, ball, box, cut, draw, grid, heightfield, lathe, lerp, look, mul3, panel, plate, rim, rod, skin, smooth, stitch, unit3, well,
 } from './craft-mesh.js';
 import {
-  BELL, BONE, DOORS, DUCT, ENGINES, FIN, GEAR, GROUND, HINGE, LAMPS, PROBE, SPAN, STICK, TAIL, canopyProud, edgeAt, finAt, finLeading, finTrailing, fuselageWidth, halfSpan,
-  innerSpan, inset, lowY, navLights, thrusters, topY, trailing, wingOut,
+  BELL, BONE, DOORS, DUCT, ENGINES, FIN, GEAR, GROUND, HINGE, LAMPS, PROBE, SPAN, STICK, TAIL, edgeAt, finAt, finLeading, finTrailing, fuselageWidth, halfSpan,
+  innerSpan, inset, lowY, navLights, thrusters, topY, trailing,
 } from './craft-shape.js';
 
 // The zones the paint knows (craft-skin.js): what pattern, if any, a corner's surface is given.
@@ -19,7 +19,7 @@ export const GLOW = { bell: 1, liftJet: 2, posts: 3, brakes: 4, screens: 5, lamp
 
 const WHITE = [0.80, 0.80, 0.775], BLACK = [0.035, 0.036, 0.04], CARBON = [0.05, 0.05, 0.054], TILE = [0.05, 0.05, 0.052];
 const STEEL = [0.42, 0.43, 0.45], DARK = [0.055, 0.057, 0.062], CHROME = [0.62, 0.63, 0.65], RUBBER = [0.018, 0.018, 0.019], WELL = [0.20, 0.215, 0.20];
-const ORANGE = [0.86, 0.17, 0.02], SUIT = [0.62, 0.63, 0.64];
+const ORANGE = [0.86, 0.17, 0.02], SUIT = [0.085, 0.092, 0.105];
 
 // How finely each tier's craft is made: the stations kept along the body, lines across the body and the wing,
 // segments round a turned part, and whether the small parts and the cockpit's inside are made at all.
@@ -40,9 +40,8 @@ const stations = (every) => [...KEEP, ...MORE.filter((x, i) => i % every === 0 |
 const AFT = [HINGE, -14, -14.6, -15.1, TAIL];
 const SIDE = 2.72;                                 // m: the body's side aft of the hinge, where the elevons begin
 
-// What the top's paint is told at each corner: how far the canopy stands over the body there, and how far out on
-// the wing it is; the paint's edges are drawn from them (craft-skin.js).
-const paintTop = (x, z) => look(WHITE, ZONE.skin, 0.36, 0, 0, [Math.max(-1, canopyProud(x, z)), wingOut(x, z)]);
+// The top's paint: its edges are worked out in the shader, from where a point is (craft-skin.js).
+const paintTop = look(WHITE, ZONE.skin, 0.36, 0, 0, [0, 0]);
 const paintLow = () => look(TILE, ZONE.tiles, 0.75, 0, 0);
 const darkMetal = look(DARK, ZONE.plain, 0.55, 0.4), steel = look(STEEL, ZONE.plain, 0.38, 0.75), chrome = look(CHROME, ZONE.plain, 0.16, 0.95);
 const inside = look(WELL, ZONE.well, 0.7, 0.1), black = look(BLACK, ZONE.plain, 0.7, 0);
@@ -132,20 +131,20 @@ function hull(out, glass, D) {
     let run = 0;
     const along = new Map(tip.map((x, i) => { if (i) run += Math.hypot(x - tip[i - 1], halfSpan(x) - halfSpan(tip[i - 1])); return [x, run]; }));
     const strip = { ...skin(edgeAt, (_, x, a) => [0, Math.cos(a), Math.sin(a)], (x, a) => [along.get(x) ?? 0, a / Math.PI]) };
-    draw(out, grid(tip, as), strip, look(CARBON, ZONE.carbon, 0.42, 0.1), o);
+    const carbon = look(CARBON, ZONE.carbon, 0.42, 0.1), outer = BONE['elevonOut' + S];   // aft of the hinge the tip turns with the outer elevon
+    draw(out, grid(tip.filter((x) => x >= HINGE), as), strip, carbon, o);
+    draw(out, grid(tip.filter((x) => x <= HINGE), as), strip, carbon, { mirror, bone: outer });
     // its end, at the trailing edge, and its inboard face beside the elevon
     const end = trailing(9), ring = as.map((a) => edgeAt(end, a)), mid = [end, ring[0][1] / 2 + ring[D.edge][1] / 2, innerSpan(end)];
-    const c0 = out.corner(side(mid, s), [-1, 0, 0], [0, 0], black), rk = ring.map((p) => out.corner(side(p, s), [-1, 0, 0], [0, 0], black));
+    const c0 = out.corner(side(mid, s), [-1, 0, 0], [0, 0], black, outer), rk = ring.map((p) => out.corner(side(p, s), [-1, 0, 0], [0, 0], black, outer));
     for (let i = 0; i < D.edge; i++) out.tri(c0, rk[i], rk[i + 1]);
-    const zi = innerSpan(-14) + 0.002;
-    wall(out, [HINGE, -14.2, end], (x) => [x, topY(x, zi), zi], (x) => [x, lowY(x, zi), zi], [0, 0, -1], black, s);
 
     // the body's side aft of the hinge, the coves the elevons turn in, and the tail's closing plate
     wall(out, AFT, (x) => [x, topY(x, SIDE), SIDE], (x) => [x, lowY(x, SIDE), SIDE], [0, 0, 1], look(WHITE, ZONE.plain, 0.5), s);
     const zs = [SIDE, 4, 5.4, 7, innerSpan(-13)];
     wall(out, zs, (z) => [HINGE + 0.24, topY(HINGE + 0.24, z) - 0.02, z], (z) => [HINGE + 0.24, lowY(HINGE + 0.24, z) + 0.02, z], [-1, 0, 0], black, s);
     base(out, D, s);
-    for (const [name, z0, z1] of [['elevonIn', SIDE + 0.05, 5.72], ['elevonOut', 5.79, innerSpan(-14) - 0.03]]) elevon(out, D, z0, z1, BONE[name + S], mirror, s);
+    for (const [name, z0, z1] of [['elevonIn', SIDE + 0.05, 5.72], ['elevonOut', 5.79, innerSpan(-14)]]) elevon(out, D, z0, z1, BONE[name + S], mirror, s);
     fin(out, D, BONE['rudder' + S], mirror, s);
     // the cabin's lining, a hand's breadth inside the canopy, and the windows' deep edges between the two
     if (D.fine) {
@@ -214,7 +213,12 @@ function fin(out, D, bone, mirror, s) {
   const cells = grid(cs, hs), gap = 0.006;
   const rudder = cut(cells, [[FIN.hinge, FIN.rudder[0]], [1.01, FIN.rudder[0]], [1.01, FIN.rudder[1]], [FIN.hinge, FIN.rudder[1]]]);
   for (const f of [1, -1]) {
-    const S = skin((c, h) => finAt(c, h, f), () => [0, -Math.sin(FIN.cant) * f, Math.cos(FIN.cant) * f], (c, h) => [finAt(c, h)[0], h * FIN.height], 0.004);
+    const S = skin((c, h) => finAt(Math.min(1, Math.max(0, c)), h, f), () => [0, -Math.sin(FIN.cant) * f, Math.cos(FIN.cant) * f], (c, h) => [finAt(c, h)[0], h * FIN.height], 0.004), side_ = S.normal;
+    S.normal = (c, h) => {   // the leading edge itself faces ahead, square to the way it runs
+      if (c > 1e-6) return side_(c, h);
+      const a = finAt(0, Math.max(0, h - 0.01)), b = finAt(0, Math.min(1, h + 0.01)), t = unit3(add3(b, mul3(a, -1)));
+      return unit3(add3([1, 0, 0], mul3(t, -t[0])));
+    };
     draw(out, rudder.outside, S, paint, { mirror });
     const R = { ...S, at: (c, h) => S.at(lerp(FIN.hinge + gap, 1, (c - FIN.hinge) / (1 - FIN.hinge)), h) };
     draw(out, rudder.inside, R, paint, { mirror, bone });
@@ -395,7 +399,7 @@ function port(out, t, n) {
   const b = unit3([normal[1] * flat[2] - normal[2] * flat[1], normal[2] * flat[0] - normal[0] * flat[2], normal[0] * flat[1] - normal[1] * flat[0]]);
   const at = (r, th, lift) => {
     const q = add3(add3(t.p, mul3(flat, (Math.cos(th) * r) / lean)), mul3(b, Math.sin(th) * r));
-    return add3(up ? [q[0], topY(q[0], q[2]), q[2]] : q, mul3(normal, lift));
+    return add3(up && normal[1] > 0.55 ? [q[0], topY(q[0], q[2]), q[2]] : q, mul3(normal, lift + (up && normal[1] <= 0.55 ? 0.012 : 0)));
   };
   const all = [[0, 0.004, [0.006, 0.006, 0.007]], [0.085, 0.004, [0.02, 0.02, 0.022]], [0.105, 0.010, [0.30, 0.29, 0.28]], [0.135, 0.004, [0.20, 0.19, 0.18]]];
   const rings = n > 6 ? all : [all[0], all[3]];
@@ -453,15 +457,10 @@ function fittings(out, D) {
     }
   }
   // a low ridge along the spine to the beacon and on, blade aerials, the actuators' fairings under the hinge, vents
-  const ridge = [5.2, 3.2, 0, -3, -6, -9, -12, -14.8];
+  const ridge = [5.2, 4.4, 3.2, 0, -3, -6, -9, -12, -13.6, -14.8], tall = (x) => 0.085 * smooth(5.2, 3.6, x) * smooth(-14.8, -12.6, x);
   for (let i = 0; i < ridge.length - 1; i++) {
-    const [a, b] = [ridge[i], ridge[i + 1]], w = 0.13, h = (x) => 0.075 * smooth(5.2, 4, x) * smooth(-14.8, -13, x) + 0.004;
-    for (const s of [-1, 1]) {
-      const p = [[a, topY(a, 0) + h(a), 0], [b, topY(b, 0) + h(b), 0], [b, topY(b, w) + h(b) * 0.5, s * w * 0.7], [a, topY(a, w) + h(a) * 0.5, s * w * 0.7]];
-      const q = [[a, topY(a, w) + h(a) * 0.5, s * w * 0.7], [b, topY(b, w) + h(b) * 0.5, s * w * 0.7], [b, topY(b, w * 1.1) - 0.01, s * w], [a, topY(a, w * 1.1) - 0.01, s * w]];
-      out.quad(p, [0, 1, 0], look(WHITE, ZONE.plain, 0.4));
-      out.quad(q, [0, 0.4, s], look([0.62, 0.62, 0.6], ZONE.plain, 0.5));
-    }
+    const [a, b] = [ridge[i], ridge[i + 1]], at = (x, z) => [x, topY(x, z) + tall(x) * (1 - (z / 0.34) ** 2) + 0.004, z];
+    for (const s of [-1, 1]) for (const [p, q] of [[0, 0.17], [0.17, 0.34]]) out.quad([at(a, s * p), at(b, s * p), at(b, s * q), at(a, s * q)], [0, 1, 0.3 * s], look(WHITE, ZONE.plain, 0.36));
   }
   for (const [x, z, h, up] of [[4.0, 0, 0.42, 1], [-1.4, 0, 0.30, 1], [4.6, 0, 0.30, -1], [-6.4, 0.6, 0.24, -1], [-6.4, -0.6, 0.24, -1]]) {
     const y = up > 0 ? topY(x, z) + 0.05 : lowY(x, z);

@@ -17,7 +17,7 @@ export const mul3 = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
 export const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 export const len3 = (a) => Math.hypot(a[0], a[1], a[2]);
-export const unit3 = (a) => { const n = len3(a); return n > 1e-12 ? [a[0] / n, a[1] / n, a[2] / n] : [0, 1, 0]; };
+export const unit3 = (a) => { const n = len3(a); if (Number.isNaN(n)) throw new Error('a direction that is not a number'); return n > 1e-12 ? [a[0] / n, a[1] / n, a[2] / n] : [0, 1, 0]; };
 
 // A curve through points (x falling or rising), monotone between them: no overshoot where the points are
 // level, so a drawn line keeps the height it was given (Fritsch and Carlson's limiter on a cubic Hermite).

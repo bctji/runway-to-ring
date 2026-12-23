@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { BELL, thrusters } from '../src/craft-shape.js';
 import {
   CHAMBER, CP, DROP, EXIT_MACH, GAMMA, LATENT, R_AIR, R_VAPOUR, SIGMA, TURN_MOST, areaAt, brakeTemp, bulk, burstAt, condensed, contrail, exhaust, follow, hotLight, humidity, leeMist,
-  machAt, plumeBox, plumeLamp, portsFor, saturation, seeded, sheath, splash, suction, tipPull, tyreSmoke, valve, veil,
+  machAt, plumeBox, plumeLamp, portsFor, rim, saturation, seeded, sheath, splash, stopDown, suction, tipPull, tyreSmoke, valve, veil,
 } from '../src/fx-math.js';
 import { flowPast, floorUnder, jetsNow } from '../src/fx-now.js';
 
@@ -34,6 +34,25 @@ test('the exhaust: narrower than its mouth in thick air, as wide where the press
   }
   assert.ok(last.turn > Math.PI / 2 && last.turn < TURN_MOST, 'into nothing it turns past square to the bell, and no further than a gas can');
   assert.ok(Math.abs(areaAt(machAt(CHAMBER / 101325)) * BELL.throat ** 2 - at(0).radius ** 2) < 1e-9, 'the stream\'s area is the one its Mach number needs');
+});
+
+test('in thin air the jet\'s edge leaves the lip at the angle the gas turns there, and bends round to run with the column', () => {
+  for (const h of [12000, 16000, 20000]) {
+    const e = exhaust(1, standard(h).p), step = 1e-4;
+    assert.ok(Math.abs(rim(e, 0) - BELL.exit) < 1e-9, 'from the lip');
+    assert.ok(Math.abs((rim(e, step) - rim(e, 0)) / step - Math.tan(e.turn)) < 0.01, `at ${h} m it leaves at ${((Math.atan((rim(e, step) - rim(e, 0)) / step) * 180) / Math.PI).toFixed(1)} degrees, and the gas turns ${((e.turn * 180) / Math.PI).toFixed(1)}`);
+    let last = 0;
+    for (let x = 0; x < 200; x += 0.5) { const r = rim(e, x); assert.ok(r >= last && r <= 1.35 * e.radius + 1e-9); last = r; }
+    assert.ok(last > 1.3 * e.radius, 'and comes to run beside it');
+  }
+  assert.equal(rim(exhaust(1, 101325), 7), bulk(exhaust(1, 101325), 7), 'squeezed, it has no edge but its own');
+});
+
+test('the camera closes down for a fire, and opens again: less light the fiercer, never none, and all of it when there is none', () => {
+  assert.equal(stopDown(0), 1);
+  let last = 1;
+  for (let s = 0; s <= 1; s += 0.05) { const e = stopDown(s); assert.ok(e <= last && e > 0.3); last = e; }
+  assert.ok(last < 0.5);
 });
 
 test('the diamonds: spaced by Pack\'s rule, strongest where the pressures differ most, none when the drive only idles', () => {

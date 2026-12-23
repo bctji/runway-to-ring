@@ -13,7 +13,7 @@ import { Sheath } from './fx-entry.js';
 import { Haze } from './fx-haze.js';
 import { Pool } from './fx-light.js';
 import {
-  brakeTemp, condensed, contrail, exhaust, follow, hotLight, humidity, leeMist, plumeLamp, portsFor, seeded, sheath, splash, tipPull, tyreSmoke, valve, veil,
+  brakeTemp, condensed, contrail, exhaust, follow, hotLight, humidity, leeMist, plumeLamp, portsFor, seeded, sheath, splash, stopDown, tipPull, tyreSmoke, valve, veil,
 } from './fx-math.js';
 import { Mist } from './fx-mist.js';
 import { alongCraft, atCraft, floorUnder, flowPast, jetsNow } from './fx-now.js';
@@ -24,7 +24,7 @@ import { Ribbons, Track } from './fx-ribbons.js';
 import { CraftDepth } from './fx-volume.js';
 
 const D2R = Math.PI / 180, THRUST = 706e3;   // N, the drive's at full (orbit_core's T_MAX)
-const PLUME_LIGHT = [44, 58, 84], LAMP_LIGHT = [9000, 8600, 7700], RUNWAY = [0.21, 0.205, 0.19], DECK = [0.085, 0.09, 0.10];
+const PLUME_LIGHT = [120, 160, 240], LAMP_LIGHT = [9000, 8600, 7700], RUNWAY = [0.21, 0.205, 0.19], DECK = [0.085, 0.09, 0.10];
 
 export const fx = {
   name: 'fx',
@@ -39,6 +39,7 @@ export const fx = {
     this.tips = [0, 1].map(() => new Track({ every: 0.04, apart: 4, life: 1.6, most: 70 }));
     this.ropes = [0, 1].map(() => new Track({ every: 0.04, apart: 4, life: 1.4, most: 70 }));
     this.fire = new Track({ every: 0.4, apart: 700, life: 42, most: 120 });
+    this.exposure = ctx.renderer.toneMappingExposure;   // the page's own, which an entry's fire closes down
     this.airAt = this.airReader(ctx.core);
     ctx.fx = this;   // for whoever wants the craft's depth or the mist's numbers, and for the tests
     this.last = { t: null, compress: [0, 0, 0], shed: 0, dust: 0, wash: 0 };
@@ -134,7 +135,15 @@ export const fx = {
     craft.uniforms.uHot.value.set(...this.skin);
     p.sheath.update(glow, flow, t, eye, near, inside);
     craft.flow.set(-flow[0], -flow[1], -flow[2]);
-    craft.uniforms.uFlowColour.value.set(...glow.core).multiplyScalar(5.5 * glow.strength * glow.strength * flicker);
+    craft.uniforms.uFlowColour.value.set(...glow.core).multiplyScalar(6 * glow.strength * glow.strength * flicker);
+    ctx.renderer.toneMappingExposure = this.exposure * stopDown(glow.strength);
+    // the Sun and the sky on the craft: the Earth's own exposure (earth.js), and its scale; less of the scene's plain sky
+    // light where the craft has the real one to reflect
+    const gain = ctx.earth.uniforms.uGain ? Math.min(2.2, Math.max(0.85, ctx.earth.uniforms.uGain.value)) : 1;
+    craft.uniforms.uPrint.value.x = 1 + (gain - 1) * (lit ? 1 : 0);
+    craft.uniforms.uSky.value = craft.envMap ? 0.35 : 1;
+    craft.uniforms.uSky2.value = 1 / (gain * 1.45);
+    craft.shared.uDaylight.value = 1 - night;
 
     // mist over the wing, and what of it streams on behind; threads off the tips
     const sunT = three(sunSite), day = this.daylight(ctx), burst = tv && tv.burst > 0 ? tv.burst : null;
@@ -208,9 +217,9 @@ export const fx = {
     };
     R.begin();
     for (const [i, side] of [[0, -1], [1, 1]]) {
-      strand(this.trails[i], at([-30, 0, 1.35 * side]), cold.forms * Math.min(1, s.throttle * 1.5), cold.lasts, { ragged: 1 }, (q, age) => {
+      strand(this.trails[i], at([-46, 0, 1.35 * side]), cold.forms * Math.min(1, s.throttle * 1.5), cold.lasts, { ragged: 1 }, (q, age) => {
         const f = Math.max(0, 1 - age / Math.max(q.extra || 0, 2));
-        return { wide: 0.9 + 2.1 * Math.sqrt(age) + 0.10 * age, tint: white, a: (0.66 * q.strength * Math.pow(f, 0.8) * Math.min(1, age * 5)) / (1 + age * 0.018) };
+        return { wide: 1.2 + 3.4 * Math.sqrt(age) + 0.35 * age, tint: white, a: (0.62 * q.strength * Math.pow(f, 0.8) * Math.min(1, age * 5)) / (1 + age * 0.03) };   // faint at first, then swelling and thinning
       });
       strand(this.tips[i], at([-14.4, -0.62, 9 * side]), Math.min(1, thread * 0.5), null, { ragged: 0.4 }, (q, age) => {
         const f = Math.max(0, 1 - age / 1.5);
@@ -247,14 +256,14 @@ export const fx = {
     const lamps = [];
     if (floor.height < 90) {
       const strong = PLUME_LIGHT.map((x) => x * lamp.power * flicker);
-      if (jets.length) for (const [k, share] of [[lamp.back * 0.6, 1.24], [lamp.back * 2.4 + 3, 0.76]]) {   // the two ducts' light as one, 2.7 m apart as they are
+      if (jets.length) for (const [k, share] of pressure > 2000 ? [[1.6, 0.9], [5.5, 0.9], [11, 0.6]] : [[lamp.back * 0.6, 1.24], [lamp.back * 2.4 + 3, 0.76]]) {   // a flame is long: a row of lamps, the two ducts' as one, 2.7 m apart as they are
         const c = onFloor([0, 1, 2].map((n) => (jets[0].p[n] + jets[1].p[n]) / 2 + jets[0].d[n] * k));
-        c[1] = Math.max(c[1], 0.7);
+        c[1] = Math.max(c[1], 1.5);
         lamps.push({ p: c, size: lamp.size, colour: strong.map((x) => x * share) });
       }
-      if (pose.gear > 0.9 && s.crashed < 0.5) {
+      if (pose.gear > 0.9 && s.crashed < 0.5 && (night || onDeck)) {
         const beam = turned([0.985, -0.174, 0]), n = Math.hypot(...beam);
-        lamps.push({ p: onFloor(LAMPS[0].p).map((x, k) => (k === 2 ? 0 : x)), size: 0.3, colour: LAMP_LIGHT.map((x) => x * (0.10 + 0.90 * night)), beam: [...beam.map((x) => x / n), 0.955] });
+        lamps.push({ p: onFloor(LAMPS[0].p).map((x, k) => (k === 2 ? 0 : x)), size: 0.3, colour: LAMP_LIGHT.map((x) => x * (0.25 + 0.75 * night)), beam: [...beam.map((x) => x / n), 0.93] });
       }
       if (night && (t % 1.2) / 1.2 < 0.06) lamps.push({ p: onFloor([-15, 5.2, 0]), size: 2, colour: [160, 165, 175] });
       else if (night) lamps.push({ p: onFloor([2, -1.2, 0]), size: 0.5, colour: [(t % 1) > 0.25 && (t % 1) < 0.4 ? 9 : 0, 0.3, 0.2] });
@@ -287,10 +296,10 @@ export const fx = {
       for (const k of [1, 2]) {   // a wheel spun up from rest
         if (pose.compress[k] > 0 && !(was[k] > 0) && floor.speed > 20) { this.last.shed = t + 0.5; this.sink = Math.max(0.2, -s.vs); }
         if (pose.compress[k] > 0 && t < this.last.shed) {
-          const strong = tyreSmoke(floor.speed, this.sink || 0.5), many = Math.max(1, Math.round(dt * 40));
+          const strong = tyreSmoke(floor.speed, this.sink || 0.5), many = Math.max(1, Math.round(dt * 70));
           for (let m = 0; m < many; m++) {
             const n = ++this.count, x = -3 - floor.speed * dt * seeded(n, 7);
-            puff([x - 0.4, -floor.height + 0.35, (k === 1 ? -3.5 : 3.5) + (seeded(n, 3) - 0.5) * 0.9], fwd.clone().multiplyScalar(floor.speed * 0.14).addScaledVector(U, 0.9).addScaledVector(side, (seeded(n, 4) - 0.5) * 3), { drag: 1.6, size: 0.55, grow: 1.9, life: 1.4 + 1.6 * seeded(n, 6), rise: 0.7, tint: [0.78, 0.79, 0.82], hide: 0.62 * strong }, n);
+            puff([x - 0.4, -floor.height + 0.35, (k === 1 ? -3.5 : 3.5) + (seeded(n, 3) - 0.5) * 0.9], fwd.clone().multiplyScalar(floor.speed * 0.14).addScaledVector(U, 0.9).addScaledVector(side, (seeded(n, 4) - 0.5) * 3), { drag: 1.6, size: 0.6, grow: 2.5, life: 1.5 + 2.0 * seeded(n, 6), rise: 0.8, tint: [0.74, 0.76, 0.80], hide: 0.5 * strong }, n);
           }
         }
       }
