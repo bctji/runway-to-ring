@@ -78,11 +78,14 @@ const MOON_FRAGMENT = /* glsl */ `
   }
 `;
 
+// A square about the Sun, half a radian and a little each way, and not the whole screen: past that there is no glare.
 const GLARE_VERTEX = /* glsl */ `
-  varying vec2 vNdc;
+  uniform vec3 uSunDir;
+  varying vec3 vRay;
   void main() {
-    vNdc = position.xy;
-    gl_Position = vec4(position.xy, 1.0, 1.0);
+    vec3 u = normalize(cross(uSunDir, abs(uSunDir.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0))), v = cross(uSunDir, u);
+    vRay = uSunDir + 0.62 * (position.x * u + position.y * v);
+    gl_Position = projectionMatrix * viewMatrix * vec4(vRay * 1.0e7, 1.0);
   }
 `;
 
@@ -92,21 +95,21 @@ const GLARE_VERTEX = /* glsl */ `
 // view's middle. Display values, added after the tone curve on the low tier (on medium and high the AgX pass takes them too).
 const GLARE_FRAGMENT = /* glsl */ `
   precision highp float;
-  uniform mat4 uInvProj;
-  uniform mat4 uCamWorld;
+  uniform mat4 uViewProj;
   uniform vec3 uSunDir;     // three.js axes
   uniform vec3 uTint;
   uniform float uStrength;
   uniform vec2 uSunNdc;     // where the Sun is on the screen; spikes and ghosts only when it is
   uniform float uOnScreen;
   uniform float uAspect;
-  varying vec2 vNdc;
+  varying vec3 vRay;
   void main() {
-    vec4 v = uInvProj * vec4(vNdc, 1.0, 1.0);
-    vec3 d = normalize(mat3(uCamWorld) * (v.xyz / v.w));
+    vec3 d = normalize(vRay);
+    vec4 at = uViewProj * vec4(d * 1.0e7, 1.0);
+    vec2 vNdc = at.xy / at.w;
     float th = 2.0 * asin(clamp(0.5 * length(d - uSunDir), 0.0, 1.0));   // rad from the Sun's centre
     float core = smoothstep(0.0072, 0.0042, th);
-    float glow = 0.85 * exp(-th / 0.0075) + 0.26 / (1.0 + (th / 0.021) * (th / 0.021)) + 0.075 * exp(-th / 0.07) + 0.012 * exp(-th / 0.3);
+    float glow = 0.85 * exp(-th / 0.0075) + 0.26 / (1.0 + (th / 0.021) * (th / 0.021)) + (0.075 * exp(-th / 0.07) + 0.014 * exp(-th / 0.2)) * smoothstep(0.55, 0.3, th);
     vec2 off = (vNdc - uSunNdc) * vec2(uAspect, 1.0);
     float ang = atan(off.y, off.x + 1e-6);
     // the eye's lashes and the lens's blades: six fine rays and a finer dozen between them
@@ -172,6 +175,12 @@ function basis(m, x, y, z, s, at) {   // a Matrix4 from three.js columns, a scal
   m.set(x[0] * s, y[0] * s, z[0] * s, at[0], x[1] * s, y[1] * s, z[1] * s, at[1], x[2] * s, y[2] * s, z[2] * s, at[2], 0, 0, 0, 1);
 }
 
+// Whether a piece of a map, u0 v0 du dv of it, has any light worth drawing: most of the sky has none.
+function lit({ w, h, data }, u0, v0, du, dv) {
+  for (let y = Math.floor(v0 * h); y < Math.min(h, Math.ceil((v0 + dv) * h)); y += 2) for (let x = Math.floor(u0 * w); x < Math.min(w, Math.ceil((u0 + du) * w)); x += 2) if (data[(y * w + x) * 4 + 1] > 52) return true;
+  return false;
+}
+
 function inAxes(v, a) { return [dot(v, a.x), dot(v, a.y), dot(v, a.z)]; }
 
 export const sky = {
@@ -226,15 +235,15 @@ export const sky = {
 
     // the Sun's glare
     this.glareUniforms = {
-      uInvProj: { value: new THREE.Matrix4() }, uCamWorld: { value: new THREE.Matrix4() }, uSunDir: { value: new THREE.Vector3(0, 1, 0) },
+      uViewProj: { value: new THREE.Matrix4() }, uSunDir: { value: new THREE.Vector3(0, 1, 0) },
       uTint: { value: new THREE.Color(1, 1, 1) }, uStrength: { value: 0 }, uSunNdc: { value: new THREE.Vector2() }, uOnScreen: { value: 0 },
       uAspect: { value: 1 },
     };
     const tri = new THREE.BufferGeometry();
-    tri.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+    tri.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
     this.glare = new THREE.Mesh(tri, new THREE.ShaderMaterial({
       vertexShader: GLARE_VERTEX, fragmentShader: GLARE_FRAGMENT, uniforms: this.glareUniforms,
-      transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, toneMapped: false,
+      transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide,
     }));
     this.glare.frustumCulled = false;
     this.glare.renderOrder = 20;   // over the Earth and its sky
@@ -267,12 +276,12 @@ export const sky = {
       const m = paintMilkyWay(blocks, phone ? 768 : 1536), t = new THREE.DataTexture(m.data, m.w, m.h, THREE.RGBAFormat, THREE.UnsignedByteType);
       Object.assign(t, { colorSpace: THREE.NoColorSpace, wrapS: THREE.RepeatWrapping, wrapT: THREE.ClampToEdgeWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true });
       t.needsUpdate = true;
-      const at = [], uvs = [], index = [], A = 96, B = 20;
+      const at = [], uvs = [], index = [], A = 120, B = 34;
       for (let j = 0; j <= B; j++) for (let i = 0; i <= A; i++) {
         const l = Math.PI - (2 * Math.PI * i) / A, b = (HALF - (2 * HALF * j) / B) * D2R, p = galactic(l, b);
         at.push(p[0] * STARS_AT, p[1] * STARS_AT, p[2] * STARS_AT);
         uvs.push(i / A, j / B);
-        if (i < A && j < B) { const k = j * (A + 1) + i; index.push(k, k + 1, k + A + 1, k + 1, k + A + 2, k + A + 1); }
+        if (i < A && j < B && lit(m, i / A, j / B, 1 / A, 1 / B)) { const k = j * (A + 1) + i; index.push(k, k + 1, k + A + 1, k + 1, k + A + 2, k + A + 1); }
       }
       const mg = new THREE.BufferGeometry();
       mg.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
@@ -401,8 +410,7 @@ export const sky = {
       g.uTint.value.setRGB(air[0] / top, (air[1] / top) * 0.97, (air[2] / top) * 0.92);
       g.uStrength.value = strength;
       camera.updateMatrixWorld();
-      g.uInvProj.value.copy(camera.projectionMatrixInverse);
-      g.uCamWorld.value.copy(camera.matrixWorld);
+      g.uViewProj.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       const p = new THREE.Vector3(...sun).applyMatrix4(camera.matrixWorldInverse);
       const ndc = new THREE.Vector3(...sun).multiplyScalar(1e6).project(camera);
       const on = p.z < 0 && Math.abs(ndc.x) < 1.3 && Math.abs(ndc.y) < 1.3;
