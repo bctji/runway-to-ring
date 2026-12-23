@@ -13,7 +13,7 @@ export const HELP_PAGES = [
     ['0', 'the tour: the whole loop flown by the crew, with words; any key takes over'],
     ['Shift-0', 'the landing: the hub, the glide path and the pad, flown and told in two and a half minutes'],
     ['\\', 'start at: ten places to begin, from the runway to the Ring and home; C there: challenges'],
-    ['F4', 'the display: thrust vectoring\'s figures over the field, and a landing; a hand on the stick takes over'],
+    ['F4', 'the display: thrust vectoring\'s figures, and a landing'],
     ['Space', 'take the controls; give them back to the crew'],
     ['O', 'skip ahead to orbit, the crew flying'],
     [', .', 'time slower / faster (slower than 1× stops it)'],
@@ -54,8 +54,8 @@ export const HELP_PAGES = [
     ['Shift-V', 'after a landing by the glide path: see it again, by five cameras'],
     ['N', 'the map: orbit, the Ring close up, the ground track (Shift-N: the next)'],
     ['F', 'the Moon through a telescope, and back'],
-    ['[', 'the last landing or docking again, from outside'],
-    ['8', 'the flight director: shown while you fly, while the crew flies too, off'],
+    ['[', 'the last landing again, from outside'],
+    ['8', 'the flight director: when it shows'],
   ] },
   { name: 'A game pad, unless you change it', rows: [
     ['left stick', 'fly; the right one yaws'],
@@ -66,10 +66,11 @@ export const HELP_PAGES = [
     ['the cross', 'small thrusters: ahead, back, left, right'],
   ] },
   { name: 'This page', rows: [
-    ['/', 'sticks, throttles and pedals: what is connected, and what does what'],
-    ['Y', 'sound off / on (it starts with your first key or tap)'],
+    ['/', 'sticks, throttles, pedals: what does what'],
+    ['Y', 'sound off / on'],
+    [']', 'the view alone, every panel put away'],
     ['9', 'graphics: auto, low, medium, high, ultra'],
-    ['F2', 'the frame meter: how fast this machine draws, and what'],
+    ['F2', 'the frame meter: how fast it draws'],
   ] },
 ];
 
@@ -79,7 +80,7 @@ export const HELP_TOUCH_PAGES = [
     ['TOUR', 'the whole loop flown by the crew, with words; any button takes over'],
     ['THE LANDING', 'the hub, the glide path and the pad, flown and told in two and a half minutes'],
     ['START AT', 'ten places to begin, from the runway to the Ring and home'],
-    ['CHALLENGES', 'four things to fly by hand, against a mark; the best of each is kept'],
+    ['CHALLENGES', 'five things to fly by hand, against a mark; the best of each is kept'],
     ['SHOW', 'the display: thrust vectoring\'s figures over the field, and a landing; the stick takes over'],
     ['OPEN RING', 'the Ring with no roof over its band, or with one: from 8 km off'],
     ['CREW', 'take the controls; give them back to the crew'],
@@ -114,6 +115,7 @@ export const HELP_TOUCH_PAGES = [
     ['REPLAY', 'the last landing or docking again, from outside'],
     ['SOUND', 'off / on'],
     ['STICKS', 'a game pad or a stick: what is connected, and what does what'],
+    ['CLEAR VIEW', 'every panel put away; a tap on the view brings them back'],
     ['GFX', 'graphics: auto, low, medium, high, ultra'],
   ] },
 ];
@@ -190,7 +192,7 @@ export class Input {
       const map = {
         ' ': 'crew', g: 'gear', b: 'brake', v: 'view', h: 'help', t: 'approach', o: 'orbit', ',': 'slower', '.': 'faster',
         1: 'sas0', 2: 'sas1', 3: 'sas2', 4: 'sas3', 5: 'sas4', 6: 'sas5', 7: 'takeoff', c: 'deck', z: 'full', x: 'cut', Backspace: 'reset', p: 'dock', r: 'return', Enter: 'walk',
-        f: 'moon', 9: 'quality', 8: 'fd', '`': 'tv', '~': 'tv', '\\': 'scenes', '/': 'pads', '?': 'pads',
+        f: 'moon', 9: 'quality', 8: 'fd', '`': 'tv', '~': 'tv', '\\': 'scenes', '/': 'pads', '?': 'pads', ']': 'clear',
       };
       const c = e.shiftKey && k === 'c' ? 'autoland' : e.shiftKey && k === 'v' ? 'replay' : map[k] ?? (e.code === 'Backquote' ? 'tv' : e.shiftKey && SHIFTED[e.code] ? map[SHIFTED[e.code]] : undefined);   // Shift held, for + or from habit
       if (c !== undefined) this.commands.push(c);
