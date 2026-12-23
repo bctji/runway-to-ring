@@ -3,3 +3,4 @@ oc_autoland_out_len
 oc_autoland_pad
 oc_autoland_waveoff
 oc_autoland_depart
+oc_autoland_manner

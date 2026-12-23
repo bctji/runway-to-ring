@@ -9,6 +9,7 @@ struct AutolandState {
     int flown;     // 1 once it has been taken in this flight: from then on what is here is in the hash
     int pad;       // the pad it is for, as DeckState's
     int chosen;    // the pad asked for (oc_autoland_pad), plus one; 0: the crew's choice
+    int manner;    // OC_AL_AIRLINER or OC_AL_CARRIER: how it is to be flown (oc_autoland_manner), kept as the pad is
     int waved;     // OC_AL_WO_*: why it last waved off
     int calm;      // steps the hover has been settled over the pad
     int out;       // 1 on the way out (oc_autoland_depart), 0 on the way in

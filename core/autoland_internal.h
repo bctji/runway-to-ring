@@ -3,14 +3,15 @@
 #pragma once
 
 #include "internal.h"
+#include "orbit_autoland.h"
 
 namespace oc {
 
-// The schedule at tau seconds to go to the hover point: metres of the floor's arc still to go, the rate that falls at
+// The schedule of a manner of flying it (OC_AL_AIRLINER, OC_AL_CARRIER) at tau seconds to go to the hover point: metres of the floor's arc still to go, the rate that falls at
 // (m/s), how fast that rate falls (m/s2), and the delta-v from there to the hover point (m/s).
 struct Schedule { double s, u, a, dv; };
-Schedule autolandSchedule(double tau);
-double autolandToGo(double s);   // the seconds to go where s metres of arc are left; 0 over the pad and past it
+Schedule autolandSchedule(double tau, int manner = OC_AL_AIRLINER);
+double autolandToGo(double s, int manner = OC_AL_AIRLINER);   // the seconds to go where s metres of arc are left; 0 over the pad and past it
 double autolandFixOut();         // m: the fix's distance from the pad, along the floor
 
 // The craft on the path at the fix for a pad, flying it as the autoland would, which has it (OC_AUTO_AUTOLAND, FINAL):
