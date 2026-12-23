@@ -42,6 +42,10 @@ endforeach()
 add_executable(rtr_glb_info test/glb_info.cpp)
 target_link_libraries(rtr_glb_info PRIVATE rtr_bridge)
 
+# The picture as the plugin gives it to an engine, drawn without one: tools/preview.cpp. For looking at.
+add_executable(rtr_preview tools/preview.cpp)
+target_link_libraries(rtr_preview PRIVATE rtr_bridge)
+
 # What the bridge says, over whole flights, for test/words.test.mjs to put the page's words beside.
 add_executable(rtr_words_dump test/words_dump.cpp)
 target_link_libraries(rtr_words_dump PRIVATE rtr_bridge)
