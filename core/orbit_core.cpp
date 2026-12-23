@@ -726,7 +726,7 @@ void stepOnce(State& s) {
     // A crew called while the craft is past the stall waits for it to be brought back to flying (tv.cpp), and the one to
     // orbit picks up from there.
     bool waits = false;
-    if (s.autoMode != OC_AUTO_OFF && s.tv.flying) {
+    if (s.autoMode != OC_AUTO_OFF && s.autoMode != OC_AUTO_SHOW && s.tv.flying) {
         throttle = 1;
         waits = tvBack(s, L, &throttle);
         if (!waits) { throttle = 0; s.nozzleCmd = 0; if (s.autoMode == OC_AUTO_CREW) crewTakesUp(s, L); }
@@ -738,6 +738,7 @@ void stepOnce(State& s) {
     else if (s.autoMode == OC_AUTO_DOCK) dockCrew(s, L, &throttle);       // dock.cpp
     else if (s.autoMode == OC_AUTO_DECK || s.autoMode == OC_AUTO_TAKEOFF) deckCrew(s, L, &throttle);   // deck.cpp
     else if (s.autoMode == OC_AUTO_AUTOLAND) autolandCrew(s, L, &throttle);   // autoland.cpp
+    else if (s.autoMode == OC_AUTO_SHOW) showCrew(s, L, &throttle);       // show.cpp
     else pilot(s, L, &throttle);
     fdAfter(s, L, throttle);
     s.thr += (throttle - s.thr) * (OC_DT / 0.4);
@@ -776,6 +777,7 @@ void startFlight() {
     ringAirReset(g);
     autolandReset(g);
     tvReset(g);     // off: oc_tv sets it
+    showReset(g);
     boomReset(g);
     hands.gearDown = 1;
     hands.brake = 1;
@@ -887,6 +889,7 @@ void writeOut() {
     ringAirWriteOut(s);
     autolandWriteOut(s);
     tvWriteOut(s);
+    showWriteOut(s);
     boomWriteOut(s);
 }
 
@@ -907,6 +910,7 @@ unsigned flightHash() {
     ringAirHash(g, h);    // nothing while the Ring is roofed
     autolandHash(g, h);   // nothing until it is asked for
     tvHash(g, h);         // nothing with the mode off
+    showHash(g, h);       // nothing but in the display
     return h;
 }
 
@@ -959,7 +963,7 @@ void oc_auto(int mode) {
     // it let go of the deck and struck a rim wall in its first step. From the deck the crew's take-off goes first.)
     if (mode == OC_AUTO_CREW && returnRefusal(g)) { writeOut(); return; }
     const bool known = mode == OC_AUTO_CREW || mode == OC_AUTO_APPROACH || mode == OC_AUTO_RETURN || mode == OC_AUTO_DOCK || mode == OC_AUTO_DECK || mode == OC_AUTO_TAKEOFF ||
-                       mode == OC_AUTO_AUTOLAND;
+                       mode == OC_AUTO_AUTOLAND || mode == OC_AUTO_SHOW;
     const int was = g.autoMode, atmoLaw = g.atmoLaw, holdValid = g.holdValid;
     g.autoMode = known ? mode : OC_AUTO_OFF;
     g.atmoLaw = 0;
@@ -969,6 +973,7 @@ void oc_auto(int mode) {
     if (g.autoMode == OC_AUTO_DECK) deckEngage(g);
     if (g.autoMode == OC_AUTO_TAKEOFF) deckTakeoff(g);
     if (g.autoMode == OC_AUTO_AUTOLAND) autolandEngage(g, was);
+    if (g.autoMode == OC_AUTO_SHOW) showEngage(g, was);
     // Refused by its crew (docking, the deck's landing or take-off, the autoland), the call changes nothing but the refusal's
     // readout: who was flying flies on, with their laws' memory and the flight director's. (The audit of 60e2582:
     // the director took up the guidance afresh before the refusal, and the pilot's pitch cue jumped 0.9 degrees.)
