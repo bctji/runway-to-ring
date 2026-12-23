@@ -25,10 +25,10 @@ namespace {
 // to fly round. Half a tank, so that the drive lifts the craft and six tenths of its weight more.
 const double AERO_T = 9900, AERO_BEARING = 126 * D2R, AERO_RANGE = 17000, AERO_ALT = 3000, AERO_SPEED = 200, AERO_PROP = 15000;
 
-// Long final: where the flight home's circle leaves the craft (return.cpp: FINAL_M, V_PATTERN), a little inside it, on
-// the glide path and in line, slowing not yet begun, the gear down. The path is the flight home's own: 3 degrees to
-// 15 m over the threshold at the wheels, the centre of mass 3 m higher.
-const double FINAL_T = 9300, FINAL_RANGE = 13900, FINAL_SPEED = 125, FINAL_SLOPE = 3 * D2R, FINAL_OVER = 18, FINAL_PROP = 4150;
+// Long final: as the flight home flies it (return.cpp: FINAL_M, V_PATTERN, glidePath), level at the height the glide
+// path has 14 km from the threshold and in line with the runway, 900 m short of where the path starts down, the gear
+// down. Inside those 14 km the flight home, asked, would fly its whole circle first.
+const double FINAL_T = 9300, FINAL_RANGE = 14900, FINAL_SPEED = 125, FINAL_PATH = 14000, FINAL_SLOPE = 3 * D2R, FINAL_OVER = 18, FINAL_PROP = 4150;
 
 const double EDGE_ALT = 100000;   // m: the crew's climb, stopped here: 100 km, the height the world's air-sports body calls space
 const double ORBIT_SETTLE = 40;   // s after the engine stops: its thrust run down and the nose come round to the Ring
@@ -80,7 +80,6 @@ V3 placeFrom(double bearing, double range, double alt, double t) {
     const V3 way = site.e * std::sin(bearing) + site.n * std::cos(bearing);
     return fromEarth(site.u * std::cos(range / RE) + way * std::sin(range / RE), t) * (RE + alt);
 }
-V3 placeOnFinal(double toGo, double alt, double t) { return placeFrom(site.hdg + PI, toGo, alt, t); }
 
 // The horizontal way at r toward the runway's threshold, and along a course.
 V3 towardField(V3 r, double t) {
@@ -92,26 +91,24 @@ V3 alongCourse(V3 r, double course) {
     return east * std::sin(course) + cross(up, east) * std::cos(course);
 }
 
-// Steady flight at r, the way given level and climbing at the angle climb, at speed through the still air: the angle
-// of attack, the bank and the throttle that hold it, and the turn that keeps the craft level round the Earth. What
-// has to be held up is what the craft weighs there, less what its path round the Earth takes, and the push of the
-// Earth's turn on what moves over it, which wants a twentieth of a degree of bank.
-void flyLevel(V3 r, V3 way, double climb, double speed, double t) {
-    (void)t;
-    const V3 up = unit(r);
-    const V3 dir = way * std::cos(climb) + up * std::sin(climb), v = dir * speed;   // over the turning Earth
-    const double rm = norm(r), level = speed * std::cos(climb);
-    // the acceleration of a point keeping this speed, course and climb: round the Earth's curve, and the Earth's turn
-    const V3 acc = up * (-level * level / rm) + way * (level * speed * std::sin(climb) / rm) + spinEarth(v) * 2 + spinEarth(spinEarth(r));
-    const V3 f = acc + r * (MU / (rm * rm * rm));                       // what the air and the drive must give, a kilogram
-    const double along = dot(f, dir);
-    const V3 across = f - dir * along;
+// Steady level flight at r, the way given, at speed through the still air: the angle of attack, the bank and the
+// throttle that hold it, and the turn that keeps the craft level round the Earth. What has to be held up is what the
+// craft weighs there, less what its path round the Earth takes, and the push of the Earth's turn on what moves over
+// it, which wants a few hundredths of a degree of bank.
+void flyLevel(V3 r, V3 way, double speed) {
+    const V3 up = unit(r), v = way * speed;   // over the turning Earth
+    const double rm = norm(r);
+    // the acceleration of a point keeping this speed and height: round the Earth's curve, and the Earth's own turn
+    const V3 acc = up * (-speed * speed / rm) + spinEarth(v) * 2 + spinEarth(spinEarth(r));
+    const V3 f = acc + r * (MU / (rm * rm * rm));   // what the air and the drive must give, a kilogram
+    const double along = dot(f, way);
+    const V3 across = f - way * along;
     const double hold = norm(across), mass = M_DRY + g.prop;
     const V3 lift = across * (1 / hold);
     const Air air = atmosphere(rm - RE);
     const double q = 0.5 * air.rho * speed * speed * S_REF;
     double alpha = 0, thrust = 0, cl, cd;
-    for (int i = 0; i < 40; ++i) {   // the lift for the attack, by halving, the thrust's own part taken off; it settles in a few
+    for (int i = 0; i < 40; ++i) {   // the attack that lifts it, by halving, less the thrust's own part; the two settle in a few
         double lo = 0, hi = 30 * D2R;
         for (int k = 0; k < 50; ++k) {
             alpha = (lo + hi) / 2;
@@ -121,7 +118,7 @@ void flyLevel(V3 r, V3 way, double climb, double speed, double t) {
         liftDrag(alpha, speed / air.sound, &cl, &cd);
         thrust = std::fmax(0.0, (mass * along + q * cd) / std::cos(alpha));
     }
-    const V3 x = dir * std::cos(alpha) + lift * std::sin(alpha), z = dir * std::sin(alpha) - lift * std::cos(alpha);
+    const V3 x = way * std::cos(alpha) + lift * std::sin(alpha), z = way * std::sin(alpha) - lift * std::cos(alpha);
     g.r = r;
     g.v = v + spinEarth(r);
     g.q = fromAxes(x, cross(z, x), z);
@@ -152,34 +149,32 @@ double padAngle(int k) { return OC_DECK_ANGLE_DEG * D2R + (k - (OC_DECK_PADS - 1
 void aerobatics() {
     startAt(AERO_T, OC_AUTO_OFF, OC_SAS_HOLD, OC_PH_ORBIT, AERO_PROP);
     const V3 r = placeFrom(AERO_BEARING, AERO_RANGE, AERO_ALT, AERO_T);
-    flyLevel(r, towardField(r, AERO_T), 0, AERO_SPEED, AERO_T);
+    flyLevel(r, towardField(r, AERO_T), AERO_SPEED);
     handsAt(g.thr, 0, 0);
     homeward();
 }
 
 void onFinal() {
     startAt(FINAL_T, OC_AUTO_OFF, OC_SAS_HOLD, OC_PH_ORBIT, FINAL_PROP);
-    const V3 r = placeOnFinal(FINAL_RANGE, FINAL_OVER + FINAL_RANGE * std::tan(FINAL_SLOPE), FINAL_T);
-    flyLevel(r, towardField(r, FINAL_T), -FINAL_SLOPE, FINAL_SPEED, FINAL_T);
+    const V3 r = placeFrom(site.hdg + PI, FINAL_RANGE, FINAL_OVER + FINAL_PATH * std::tan(FINAL_SLOPE), FINAL_T);
+    flyLevel(r, towardField(r, FINAL_T), FINAL_SPEED);
     handsAt(g.thr, 1, 0);
     homeward();
 }
 
 // The crew's own climb, as far as done says: from the runway, where startFlight leaves the craft. False if it did not
 // get there.
-bool climb(bool (*done)()) {
+bool climb(bool (*done)(), double settle) {
     const long long limit = std::llround(3000 / OC_DT);
     while (!done() && !g.crashed && g.n < limit) stepOnce(g);
-    return done() && !g.crashed;
-}
-
-bool edge() { return climb([] { return norm(g.r) - RE >= EDGE_ALT; }); }
-
-bool orbit() {
-    if (!climb([] { return g.phase == OC_PH_ORBIT; })) return false;
-    for (long long i = std::llround(ORBIT_SETTLE / OC_DT); i > 0; --i) stepOnce(g);
+    if (!done() || g.crashed) return false;
+    for (long long i = std::llround(settle / OC_DT); i > 0; --i) stepOnce(g);
+    handsAt(g.thr, g.gear, 0);   // the hands follow the craft, for whoever takes it from the crew
     return true;
 }
+
+bool edge() { return climb([] { return norm(g.r) - RE >= EDGE_ALT; }, 0); }
+bool orbit() { return climb([] { return g.phase == OC_PH_ORBIT; }, ORBIT_SETTLE); }
 
 void atThePort() {   // where the approach's crew holds, lined up on the port and turning with it, the pilot's
     startAt(PORT_T, OC_AUTO_OFF, OC_SAS_PORT, OC_PH_ORBIT, PORT_PROP);
@@ -205,7 +200,8 @@ void onTheDeck() {   // on the middle pad, as the crew's landing leaves it: the 
     const double weight = RING_SPIN * RING_SPIN * (OC_RING_FLOOR_M - GEAR[0].z) * (M_DRY + g.prop);
     const double nose = GEAR[0].x, main = -GEAR[1].x, press = weight * nose / (nose + main) / (GEAR_K[1] + GEAR_K[2]);
     rideDeck(padAngle(DECK_PAD), GEAR[0].z - press, DECK_T - DECK_SETTLE);
-    g.deck.near = g.deck.onDeck = 1;   // it is on the deck already: no touchdown to judge
+    g.nozzle = g.nozzleCmd = NOZZLE_MAX;   // the swivel still down from the landing: from aft, the take-off would wait on it
+    g.deck.near = g.deck.onDeck = 1;       // it is on the deck already: no touchdown to judge
     g.deck.pad = DECK_PAD;
     handsAt(0.5, 1, 1);
     for (long long i = std::llround(DECK_SETTLE / OC_DT); i > 0; --i) stepOnce(g);
@@ -223,6 +219,7 @@ void entry() {   // the crew flying it home
     g.w = irot(g.q, cross(up, g.v) * (1 / norm(g.r)));
     handsAt(0, 0, 0);
     oc_auto(OC_AUTO_RETURN);
+    g.dock.autoBefore = g.deck.autoBefore = OC_AUTO_RETURN;   // whoever refuses the craft hands it back to them
 }
 
 }   // namespace
