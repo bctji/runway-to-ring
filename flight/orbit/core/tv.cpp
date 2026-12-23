@@ -270,17 +270,19 @@ void fly(State& s, const Local& L, const Controls& h, double* throttle) {
     const V3 about = unit(V3{0, 0, 1} * (1 - level) + up * -level);
     V3 wc = V3{k.stick.x * most.x, k.stick.y * most.y, 0} + about * (k.stick.z * most.z);
 
-    // The hang. Slow, the nose high enough for the thrust to point straight up, and the throttle near the weight: then the
-    // law has the throttle, keeps the height, stops the drift and turns about the vertical for the yaw, so that a person on
-    // a keyboard can stand the craft on its thrust and look about with its nose. Moving the throttle away ends it.
+    // The hang. The nose high enough for the thrust to point straight up and the throttle near the weight, and the craft
+    // slow, or left with its nose up: then the law has the throttle, keeps the height, stops the drift and turns about the
+    // vertical for the yaw, so that a person on a keyboard can stand the craft on its thrust and look about with its nose.
+    // Left with its nose up it may be going fast yet: a thrust that is the weight would let it climb for ever, so the law
+    // brings it to a stand. Moving the throttle away ends it, and so, while it is still fast, does the stick.
     const double straight = std::atan2(-up.z, up.x), hover = mass * g0 / T_MAX;   // the swivel that points the thrust up; the throttle that carries the weight
     const bool was = k.hang != 0, heavy = L.alt < AIR_TOP;
-    k.hang = heavy && straight > -14 * D2R && straight < CARRY_MAX + 2 * D2R && std::fabs(up.y) < 0.26 && std::fabs(*throttle - hover) < (was ? 0.16 : 0.12) &&
-             L.tas < (was ? 70 : 55) ? 1 : 0;
+    const bool slow = L.tas < (was ? 70 : 55) || (k.held == 1 && straight < 30 * D2R && L.tas < 160);
+    k.hang = heavy && slow && straight > -14 * D2R && straight < CARRY_MAX + 2 * D2R && std::fabs(up.y) < 0.26 && std::fabs(*throttle - hover) < (was ? 0.16 : 0.12) ? 1 : 0;
     if (k.hang) {
         const V3 going = rot(s.q, L.vAirBody), drift = going - L.up * dot(going, L.up);
         if (!was || std::fabs(L.vs) > 6) k.hangAlt = L.alt;
-        const double climb = clampd(clampd(0.5 * (k.hangAlt - L.alt), -4, 4) - L.vs, -5, 5);
+        const double climb = clampd(clampd(0.5 * (k.hangAlt - L.alt), -4, 4) - L.vs, -8, 5);
         V3 back = drift * -0.45;
         if (norm(back) > 5) back = back * (5 / norm(back));
         const V3 a = L.up * (g0 + climb) + back - rot(s.q, pulls.air), body = irot(s.q, a);   // what is left for the thrust to give

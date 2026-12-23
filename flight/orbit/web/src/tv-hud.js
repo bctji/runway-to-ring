@@ -11,6 +11,7 @@ export const TV_OUT = ['on', 'flying', 'why', 'gimbalPitch', 'gimbalYaw', 'attac
 export const TV_NO = { none: 0, crew: 1, ground: 2, thrust: 3, prop: 4, deck: 5 };
 export const GIMBAL_DEG = 20, THROTTLE_IN = 0.25;   // orbit_tv.h's OC_TV_GIMBAL_DEG and OC_TV_THROTTLE_IN
 export const CATCH = 0.12;                          // how near the hover the throttle is for the hang to take it (tv.cpp)
+export const STILL = 15;                            // m/s: standing, and slower than this, an attack means nothing
 export const BURST_DEG = [34, 51];                  // where the wing's vortices begin to burst, and where they are gone (internal.h)
 
 export function whyText(why) {
@@ -50,7 +51,7 @@ export function tvStatus(t, s, touch = false) {
   }
   if (state === 'stands') {
     return {
-      line: 'TV · STANDING ON THE THRUST',
+      line: s.tas > STILL ? 'TV · COMING TO A STAND ON THE THRUST' : 'TV · STANDING ON THE THRUST',
       hint: touch ? 'the stick leans the nose · THR up: away · TV: off' : `Q E: turn on the spot · W S: lean the nose · =: climb away · ${off}`,
     };
   }
@@ -65,7 +66,7 @@ export function tvStatus(t, s, touch = false) {
 // What the page says as the mode changes state, or '' for nothing.
 export function tvSays(was, now, t) {
   if (was === now) return '';
-  if (now === 'stands') return 'Standing on the thrust: the height is held';
+  if (now === 'stands') return 'The throttle is on the weight: it stands on its thrust and keeps its height';
   if (now === 'returns') return t.on > 0.5 ? `TV let go: ${whyText(t.why)}. Bringing the craft back to level flight` : 'Thrust vectoring off: bringing the craft back to level flight first';
   if (was === 'returns' && now === 'off') return 'Level: the craft is yours';
   if (was === 'waits' && now === 'flies') return 'Thrust vectoring: the stick turns the craft';

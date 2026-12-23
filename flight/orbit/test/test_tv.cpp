@@ -14,6 +14,7 @@
 // TEST: turned_back_in_less_room
 // TEST: right_round_on_the_level
 // TEST: stands_on_its_thrust
+// TEST: left_climbing_it_stands
 // TEST: into_a_flat_spin_and_out
 // TEST: the_wing_bears_no_more
 // TEST: lets_go_and_says_why
@@ -507,6 +508,27 @@ void standsOnItsThrust() {
     }
 }
 
+// Left climbing straight up with the throttle on the weight, where nothing would ever slow it, the craft comes to a stand
+// and keeps the height it stops at; the throttle a fifth up, it goes on climbing as it was.
+void leftClimbingItStands() {
+    for (double more : {0.0, 0.2}) {
+        aloft(120, 0.64);
+        oc_tv(1);
+        const double hover = tv(OC_TV_HOVER) + more;
+        hold({1, 0, 0}, hover, 3, [] { return noseUp() > 70; });
+        hold({0, 0, 0}, hover, 1);
+        // the nose is up: now the way it goes, straight up at 110 m/s
+        oc::g.v = oc::cross(V3{0, 0, oc::WE}, oc::g.r) + oc::localOf(oc::g).up * 110;
+        const double t0 = get(OC_T), h0 = get(OC_ALT);
+        const bool stood = hold({0, 0, 0}, hover, 45, [] { return get(OC_TAS) < 2 && tv(OC_TV_HANG) == 1; });
+        const double took = get(OC_T) - t0, h1 = get(OC_ALT);
+        if (more > 0) { std::printf("  a fifth over it: after 45 s still climbing at %.0f m/s\n", get(OC_VS)); CHECK(!stood && get(OC_VS) > 60, "%.0f m/s", get(OC_VS)); continue; }
+        hold({0, 0, 0}, hover, 10);
+        std::printf("  from 110 m/s straight up, hands off: standing after %.0f s and %.0f m, and ten seconds later within %.2f m\n", took, h1 - h0, std::fabs(get(OC_ALT) - h1));
+        CHECK(stood && took < 35 && std::fabs(get(OC_ALT) - h1) < 3 && get(OC_TAS) < 1.5, "stood %d after %.0f s, then %.2f m off at %.1f m/s", stood, took, get(OC_ALT) - h1, get(OC_TAS));
+    }
+}
+
 // Flat, falling, and turning: the nose at the horizon, the belly to the wind and two turns round, the throttle too low to
 // carry the craft. Then out of it by hand: the stick let go and the throttle opened, no more. And out of it by the switch
 // alone, the way back flying. The normal law's nose is never far enough from its way for a spin to begin.
@@ -860,6 +882,7 @@ const Test tests[] = {
     {"turned_back_in_less_room", turnedBackInLessRoom},
     {"right_round_on_the_level", rightRoundOnTheLevel},
     {"stands_on_its_thrust", standsOnItsThrust},
+    {"left_climbing_it_stands", leftClimbingItStands},
     {"into_a_flat_spin_and_out", intoAFlatSpinAndOut},
     {"the_wing_bears_no_more", theWingBearsNoMore},
     {"lets_go_and_says_why", letsGoAndSaysWhy},
