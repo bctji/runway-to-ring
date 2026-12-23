@@ -82,7 +82,7 @@ const double CL_BETA = -0.08, CL_P = -0.35, CL_CTRL = 0.08;
 const double CN_BETA = 0.12, CN_R = -0.25, CN_CTRL = 0.04;
 // Past the burst, where a slender wing's vortices break up and it flies as a stalled plate (liftDrag, airForce,
 // airMoment and surfaceGrip in orbit_core.cpp). The two angles are read off Wentz and Kohlman's measured wings for this
-// craft's edge, swept 73.7 degrees (web/src/craft-shape.js), and the plate's push is Viterna and Corrigan's; the rest is
+// craft's edge, swept some 73 degrees (web/src/craft-shape.js), and the plate's push is Viterna and Corrigan's; the rest is
 // chosen, and docs/provenance.md, 1h, says by what. The Mach numbers are a choice made openly: README, "Past the stall".
 const double ALPHA_BURST = 34 * D2R;           // the burst has come up from the wake to the trailing edge
 const double ALPHA_APEX = 51 * D2R;            // and now it is at the apex: no vortex is left whole
