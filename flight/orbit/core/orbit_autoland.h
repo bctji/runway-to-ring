@@ -25,9 +25,9 @@ extern "C" {
 #define OC_AL_RESERVE_KG 1500.0    /* kg: the crew refuses if it would land with less: enough to lift off and fly home */
 
 /* The pad it is to land on: 0, 1 or 2, as OC_DECK_PAD, or -1 for the crew's choice, the nearest. Kept for the next
-   time it is asked for, until oc_reset; asked for already, it takes the change while it coasts and the push to the
-   fix is still OC_AL_PAD_LATE_S away, and not after. Returns the pad it is flying to, or would by choice; -1 when
-   that is still the crew's to choose. */
+   time it is asked for, until oc_reset. Flying already it takes another pad while it coasts, if there is a plan to it that
+   leaves OC_AL_PAD_LATE_S before the push to the fix; if not it keeps the one it has. Returns the pad it is flying to, or
+   would by choice; -1 when that is still the crew's to choose. */
 #define OC_AL_PAD_LATE_S 12.0
 int oc_autoland_pad(int pad);
 

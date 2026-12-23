@@ -69,14 +69,16 @@ Over navOf(const State& s, const Frame& f);   // as the crew's navigation has it
 double padAngle(int k);
 inline double arcTo(const Over& o, double angle) { return R * wrap(o.th - angle); }   // the floor's arc from angle to the craft, + spinward
 V3 forceFor(const Over& o, const Frame& f, double sdd, double hdd, double cdd, V3 tide);
-V3 airPush(const State& s, const Frame& f, const Over& o);   // the open Ring's air's push on the craft, as the crew reckons it
 
 // ---- the craft as a jet -------------------------------------------------------------------------------
 
 struct Jet { Q attitude; double nozzle; };   // how the craft gives a force: its attitude, and the drive's swivel
 
+struct Share { V3 drive, now; };             // of a force, what is asked of the drive, and what is wanted now, ECI: the same but in the open Ring's air
+
+Share lessAir(const State& s, V3 fs, V3 spin);
 Jet allocate(const State& s, V3 fs, V3 nose, V3 up, double tilt);
-void push(State& s, V3 fs, double nozzle, double* throttle);
+void push(State& s, const Share& want, double nozzle, double* throttle);
 void vectored(State& s, const Local& L, V3 fs, V3 nose, V3 up, V3 spin, double tilt, double* throttle);   // both, and the turn to it
 void idle(State& s, double* throttle);
 V3 noseOver(const Over& o, const Frame& f, double heading);
