@@ -148,6 +148,18 @@ export function frontGrid(flown, t, which, near, up, origin, rings, around, out)
   return rings;
 }
 
+// Where the front folds, its widest ring: { c, r, u, v (across the way), dp }; null if it has none, begun faster than sound. On
+// it the rays run together, and the wave is a focus's few times stronger (three, chosen: docs/provenance.md, 1h).
+export function widest(flown, t, which, near, up) {
+  const f = flown.fast();
+  if (!f || !f.begun) return null;
+  const end = Math.min(f.to, t), r = (te) => ringOf(flown.at(te), t, which, near).r;
+  let lo = f.from, hi = end;
+  for (let i = 0; i < 40; i++) { const a = lo + (hi - lo) / 3, b = hi - (hi - lo) / 3; if (r(a) > r(b)) hi = b; else lo = a; }
+  const s = flown.at((lo + hi) / 2), g = ringOf(s, t, which, near), { u, r: v } = across(s.dir, up);
+  return g.r > 0.5 ? { c: g.c, r: g.r, u, v, dp: 3 * g.dp } : null;
+}
+
 // The front over a place that itself may move. Sound that left at te is there at te + way / a. Off the cone that hour stands
 // still, at its least, for a moment inside the way flown past Mach 1: all that left about then is there at once, the shock.
 // (The first moment's own sound may be there sooner: it is no shock, the craft was no faster than it.) Returns how long ago
@@ -212,7 +224,7 @@ export function condense(z, mach, T, p, q = water(z)) {
   for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (m - Tc > LCP * (q - holds(m, pc))) hi = m; else lo = m; }
   // it has thirty milliseconds over the wing: near saturation few drops start, at three times it they all do (chosen)
   const share = smooth(1, 3, q / holds(Tc, pc)), rho = pc / (R_AIR * lo), liquid = rho * (q - holds(lo, pc)) * share;
-  return { T: lo, liquid, mist: (1.5 * liquid) / (1000 * 1e-6), dew: q / holds(T, p) };   // drops a micron across the radius
+  return { T: lo, liquid, mist: (1.5 * liquid) / (1000 * 2e-6), dew: q / holds(T, p) };   // drops of two microns' radius
 }
 
 // When there is a cone at all, and how far it reaches out from the craft: from the first pocket at Mach 0.90, growing as Mach 1

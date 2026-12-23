@@ -94,7 +94,7 @@ test('what is cold enough rains: a white cloud at the ground, a ghost at 10 km, 
   assert.ok(Math.abs(holds(288.15, 101325) - 0.0107) < 3e-4, `air at 15 C holds ${holds(288.15, 101325)}`);
   const low = at(300, 0.98), high = at(10000, 0.99);
   assert.ok(low.dew > 0.5 && low.dew < 0.9, `${low.dew} of what it holds`);
-  assert.ok(low.mist > 2 && high.mist < 0.06 && high.mist > 0.005, `a metre of it stops ${low.mist.toFixed(2)} low down, ${high.mist.toFixed(3)} at 10 km`);
+  assert.ok(low.mist > 1.5 && high.mist < 0.04 && high.mist > 0.004, `a metre of it stops ${low.mist.toFixed(2)} low down, ${high.mist.toFixed(3)} at 10 km`);
   let was = Infinity;
   for (let z = 0; z <= 11000; z += 500) { const m = at(z, 0.98).mist; assert.ok(m <= was, `thicker at ${z} m than below`); was = m; }
   assert.equal(at(300, 0.98, 0.0002).mist, 0, 'dry air rained');

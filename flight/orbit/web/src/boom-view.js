@@ -161,7 +161,7 @@ export const boom = {
     } else eye = beside(FLANK.along + (e.out !== null ? (FLANK.ahead - FLANK.along) * smooth(e.out - 1.2, e.out, s.t) : 0));   // it draws ahead of the nose first
     const inn = smooth(0, 3.2, s.t - e.from), out = e.back ? smooth(0, 1.7, s.t - e.back) : 0, k = inn * (1 - out);
     if (out >= 1) { this.eye = null; this.refused = at; return null; }
-    const target = add(scale(base.target, 1 - k), scale(add(P, scale(dir, -1)), k));
+    const target = add(scale(base.target, 1 - k), scale(add(add(P, scale(dir, -1)), scale(up, 4.5)), k));   // the craft a little low in the picture: the words are over it
     let where = add(scale(base.eye, 1 - k), scale(eye, k));
     const h = heightOf(where);
     if (h < 2) where = add(where, scale(up, 2 - h));
