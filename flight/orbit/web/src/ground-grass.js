@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { FIELD, MAPS } from './ground-land.js';
 import { RING_LIGHT, VERTEX_LIGHT } from './ground-light.js';
 import { BREEZE } from './ground-mesh.js';
-import { EDGE, RF, ROUND, wrapS } from './ground-plan.js';
+import { EDGE, LAND, RF, ROUND, wrapS } from './ground-plan.js';
 import { rng } from './paint.js';
 
 const f = (x) => { const t = Number(x).toFixed(8).replace(/0+$/, ''); return t.endsWith('.') ? `${t}0` : t; };
@@ -40,7 +40,7 @@ const VERTEX = /* glsl */ `
     float d = length(rel);
     if (d > uTuft.w || d < uInner * (0.85 + 0.3 * r2.x)) return;
     vec4 F = fieldAt(m);
-    if (F.w < 0.015 || F.y > -0.35 || F.z > 1.02) return;
+    if (F.w < 0.015 || F.y > -0.35 || F.z > 1.02 || abs(uGridAt.y + m.y) > ${f(LAND - 0.2)}) return;
     vec4 O = overAt(m), W = wayAt(m);
     float edge = W.z > 0.5 ? W.w - abs(W.y) : -9.0;
     if (edge > -0.05 - 0.25 * r2.y || r2.x > O.g * 1.15 || r2.y * 0.9 > O.b + 0.12) return;

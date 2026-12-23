@@ -41,7 +41,7 @@ const POSE = /* glsl */ `
     if (b == ${BONE.legL} || b == ${BONE.legR} || b == ${BONE.shinL} || b == ${BONE.shinR}) turnAt(p, n, vec3(0.0, 0.9, 0.0), -swing * sin(w) - 0.05 * go);
     if (b == ${BONE.foreL} || b == ${BONE.foreR}) turnAt(p, n, vec3(0.0, 1.13, 0.0), -(0.25 + 0.35 * go));
     if (b == ${BONE.armL} || b == ${BONE.armR} || b == ${BONE.foreL} || b == ${BONE.foreR}) turnAt(p, n, vec3(0.0, 1.4, 0.0), 0.62 * go * sin(w));
-    if (b == ${BONE.skirt} && p.y < 0.92) p.x += (0.92 - p.y) * 0.28 * go * sin(phase) * sign(p.z);
+    if (b == ${BONE.skirt} && p.y < 0.92) p.x += (0.92 - p.y) * 0.28 * go * sin(phase) * clamp(p.z * 14.0, -1.0, 1.0);
     p.y += 0.022 * go * abs(cos(phase)) - 0.012 * go;
     p.x += (p.y - 0.9) * 0.05 * go;
   }
@@ -52,6 +52,7 @@ const VERTEX = /* glsl */ `
   varying vec3 vPos;
   varying vec3 vN;
   varying vec4 vWear;          // which of their colours this is; their own number; the Sun's reach over the walls; how open
+  varying vec2 vUv;
   ${RING_LIGHT}
   ${PLACE}
   ${POSE}
@@ -66,6 +67,7 @@ const VERTEX = /* glsl */ `
     n = vec3(n.x * ct - n.y * st, n.x * st + n.y * ct, n.z);
     vPos = (modelMatrix * vec4(p, 1.0)).xyz;
     vN = mat3(modelMatrix) * n;
+    vUv = uv;
     vWear = vec4(floor(aTint.a * 10.2 + 0.5), aSize.w, sunReach(vPos, EDGE), aLook.y / 255.0);
     gl_Position = uMirror > 0.5 ? projectionMatrix * viewMatrix * vec4(mirrored(vPos), 1.0) : projectionMatrix * modelViewMatrix * vec4(p, 1.0);
   }
@@ -76,11 +78,14 @@ const FRAGMENT = /* glsl */ `
   varying vec3 vPos;
   varying vec3 vN;
   varying vec4 vWear;
-  // the colours people wear here: linen, madder, woad, weld, walnut, moss; and their own
+  varying vec2 vUv;
+  // the colours people wear here, washed and faded: linen, madder, woad, weld, walnut, moss, white, sea, heather; each its own shade
   vec3 dye(float k) {
-    k = fract(k) * 9.0;
-    return k < 1.0 ? vec3(0.62, 0.57, 0.47) : k < 2.0 ? vec3(0.42, 0.09, 0.06) : k < 3.0 ? vec3(0.07, 0.13, 0.24) : k < 4.0 ? vec3(0.52, 0.35, 0.07) : k < 5.0 ? vec3(0.15, 0.09, 0.055)
-      : k < 6.0 ? vec3(0.12, 0.17, 0.08) : k < 7.0 ? vec3(0.66, 0.63, 0.58) : k < 8.0 ? vec3(0.09, 0.22, 0.24) : vec3(0.38, 0.2, 0.26);
+    float own = fract(k * 7.7);
+    k = fract(k) * 11.0;
+    vec3 c = k < 2.0 ? vec3(0.44, 0.4, 0.33) : k < 3.0 ? vec3(0.3, 0.085, 0.06) : k < 4.5 ? vec3(0.06, 0.095, 0.16) : k < 5.3 ? vec3(0.33, 0.235, 0.085) : k < 6.6 ? vec3(0.125, 0.085, 0.06)
+      : k < 7.7 ? vec3(0.1, 0.125, 0.07) : k < 9.0 ? vec3(0.53, 0.5, 0.45) : k < 10.0 ? vec3(0.085, 0.155, 0.165) : vec3(0.225, 0.14, 0.17);
+    return mix(c, vec3(dot(c, vec3(0.3333))), 0.3 * own) * (0.75 + 0.5 * fract(own * 5.3));
   }
   void main() {
     vec3 n = normalize(gl_FrontFacing ? vN : -vN), v = normalize(uEye - vPos), up = upAt(vPos), albedo;
@@ -90,6 +95,10 @@ const FRAGMENT = /* glsl */ `
     else if (w < 3.5) albedo = dye(own * 29.0 + 0.4) * 0.62;
     else if (w < 4.5) albedo = mix(vec3(0.02, 0.014, 0.01), vec3(0.3, 0.19, 0.09), pow(fract(own * 11.3), 2.5));
     else albedo = vec3(0.05, 0.035, 0.025);
+    if (w > 1.5 && w < 3.5) {   // cloth hangs in folds, darker in them, and shows its weave close to
+      float fold = vnoise(vec2(vUv.x * 26.0 + own * 40.0, vUv.y * 3.5)) * 0.65 + vnoise(vec2(vUv.x * 60.0, vUv.y * 9.0 + own * 20.0)) * 0.35;
+      albedo *= 0.62 + 0.62 * fold;
+    } else if (w < 1.5) albedo = mix(albedo, albedo * vec3(1.12, 0.82, 0.78), 0.5 * vnoise(vUv * 30.0));
     float sn = max(dot(n, uSun), 0.0), sun = vis > 0.001 && sn > 0.0 ? vis * nearSun(vPos, n) : 0.0;
     vec3 light = uSunLight * sn * sun + nearFill(vPos, n, vWear.w) + uGlow * dusk(vis, dot(up, uSun)) * 1.25 * (lampAt(vPos, n) + 0.03);
     vec4 air = nearAir(vPos, vis);
