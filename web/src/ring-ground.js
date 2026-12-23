@@ -255,12 +255,17 @@ const FRAGMENT = /* glsl */ `
         albedo *= 1.0 - 0.42 * abs(rows) * furrow - 0.3 * abs(rows) * wheel;
       }
   #if TIER > 0
-      // the woods: crowns, their sunny sides and the dark between them
+      // the woods: from off, crowns, their sunny sides and the dark between them; close to, where the trees themselves are
+      // drawn (ring-trees.js), the floor under them: last year's leaves, moss, and what light comes through
       if (wood > 0.55 && near3 > 0.0) {
-        vec4 k = crowns(sc / 7.6);
-        float amount = near3 * smoothstep(0.55, 0.8, wood);
-        n = normalize(mix(n, up + spin * k.x + vec3(0.0, k.y, 0.0), 0.85 * amount));
-        albedo *= mix(1.0, (0.62 + 0.75 * k.w) * (1.0 - 0.72 * k.z), amount);
+        float from = smoothstep(0.22, 0.75, foot), amount = near3 * smoothstep(0.55, 0.8, wood);
+        if (from > 0.0) {
+          vec4 k = crowns(sc / 7.6);
+          n = normalize(mix(n, up + spin * k.x + vec3(0.0, k.y, 0.0), 0.85 * amount * from));
+          albedo *= mix(1.0, (0.62 + 0.75 * k.w) * (1.0 - 0.72 * k.z), amount * from);
+        }
+        vec3 litter = mix(vec3(0.075, 0.052, 0.03), vec3(0.045, 0.07, 0.022), smoothstep(0.35, 0.65, g0)) * (0.7 + 0.6 * g1);
+        albedo = mix(albedo, litter, amount * (1.0 - from));
         glow *= 0.4;
       }
   #endif
@@ -286,6 +291,23 @@ const FRAGMENT = /* glsl */ `
       vec3 land = shine(albedo, vPos, n, vis, glow);
   #endif
       colour = water > 0.0 ? mix(land, colour, water) : land;
+    }
+    if (wet > -22.0) {   // the mist that lies on it at dawn: the look's way down through it, at a few heights
+      float hour = mistHour(up, spin);
+      if (hour > 0.0) {
+        vec3 v = normalize(uEye - vPos);
+  #if TIER == 0
+        const int M = 1;
+  #elif TIER == 1
+        const int M = 3;
+  #else
+        const int M = 5;
+  #endif
+        float rise = max(dot(v, up), 0.045), tau = 0.0;
+        for (int i = 0; i < M; i++) { float h = 7.0 * (float(i) + 0.5) / float(M); tau += mistBank(sc + vec2(dot(v, spin), v.y) * min(h / rise, 160.0), h); }
+        tau *= hour * 0.11 * 7.0 / float(M) / rise * smoothstep(-22.0, 5.0, wet);
+        colour = mix(colour, mistLight(v, up, wallReach(vPos + up * 3.0, EDGE, 12.0)), 1.0 - exp(-min(tau, 3.0)));
+      }
     }
   #if TIER == 0
     gl_FragColor = vec4(colour * vHaze.a + vHaze.rgb, 1.0);

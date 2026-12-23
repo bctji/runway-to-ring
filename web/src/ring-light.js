@@ -64,9 +64,25 @@ export function skylineTexture(skylineAt, glowOf, n = 2048) {
 
 // ---- as GLSL. TIER is the graphics tier: 0 low, 1 medium, 2 high --------------------------------
 
+// A big plain surface at the low tier has what changes slowly over it, the air before it and all the light on it but the
+// Sun's, worked out at its corners: its shaders put AT_CORNERS before RING_LIGHT, its vertex shader calls atCorners(), and
+// AIR and FILL are then what came over; everywhere else they are airLight() and fillLight().
+export const AT_CORNERS = /* glsl */ `
+  #if TIER == 0
+  varying vec4 vHaze;
+  varying vec3 vFill;
+  #define AIR(p, vis) vHaze
+  #define FILL(p, n) vFill
+  #endif
+`;
+
 export const RING_LIGHT = /* glsl */ `
   #ifndef TIER
   #define TIER 1
+  #endif
+  #ifndef AIR
+  #define AIR(p, vis) airLight(p, vis)
+  #define FILL(p, n) fillLight(p, n)
   #endif
   const float RF = ${f(RING.floor)};
   const float RIM = ${f(RING.rim)};
@@ -230,6 +246,24 @@ export const RING_LIGHT = /* glsl */ `
     return vec4(S, dot(T, vec3(0.3333)));
   }
 
+  // Mist on the water, for life: it gathers in the last of the night, lies in banks a few metres deep, takes the first of the
+  // Sun and is gone by the middle of the morning, so that a belt of it goes round the wheel ahead of every dawn. How far on
+  // that is at a place, 0 to 1 (the floor turns spinward, so the Sun comes up antispinward); how thick the banks lie at
+  // (s, c) h m over the water; and what it sends to an eye that way, vis how much of the Sun is on it.
+  float mistHour(vec3 up, vec3 spin) {
+    float x = dot(up, uSun), y = -dot(spin, uSun), l = max(length(vec2(x, y)), 1e-3), dawn = x / l;
+    return y > 0.0 ? smoothstep(-0.85, -0.12, dawn) * (1.0 - smoothstep(0.12, 0.62, dawn)) : 0.0;
+  }
+  float mistBank(vec2 sc, float h) {
+    vec2 q = vec2(sc.x + uTime * 0.45, sc.y - uTime * 0.2);
+    float m = 0.62 * vnoise(q * 0.009 + 3.0) + 0.38 * vnoise(q * 0.034 + vec2(h * 0.11, 0.0));
+    return smoothstep(0.36, 0.74, m) * exp(-h * mix(0.75, 0.3, m));
+  }
+  vec3 mistLight(vec3 v, vec3 up, float vis) {
+    float ahead = max(dot(-v, uSun), 0.0);
+    return uSunLight * vis * (0.16 + 0.12 * ahead + 0.5 * ahead * ahead * ahead * ahead * ahead * ahead) + uLamp * 1.6 + uEarthLight * 0.5;
+  }
+
   // What a surface of this colour at p, facing n, sends to the eye: vis how much of the Sun reaches it, glow what
   // falls on it from the lamps by the ways.
   vec3 shine(vec3 albedo, vec3 p, vec3 n, float vis, vec3 glow) {
@@ -248,7 +282,7 @@ export const RING_LIGHT = /* glsl */ `
 
 // The end of every fragment shader of the open Ring: through the air, and out.
 export const RING_OUT = /* glsl */ `
-    vec4 air = airLight(vPos, vis);
+    vec4 air = AIR(vPos, vis);
     gl_FragColor = vec4(colour * air.a + air.rgb, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>

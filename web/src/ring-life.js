@@ -26,10 +26,6 @@ const VERTEX = /* glsl */ `
     vec3 up = upAt(aFoot.xyz), spin = vec3(-up.z, 0.0, up.x), axis = vec3(0.0, 1.0, 0.0);
     float c = cos(aFoot.w), s = sin(aFoot.w), kind = aSize.w;
     vec3 ahead = spin * c + axis * s, aside = axis * c - spin * s, q = position, n = normal;
-    if (kind > 2.5) {            // a sheep: a box with its corners off
-      q.xz *= 1.0 - 0.3 * abs(q.y - 0.55);
-      n = normalize(vec3(q.x, (q.y - 0.4) * 1.4, q.z) * 2.0 + n * 0.5);
-    }
     vec3 p = aFoot.xyz + ahead * (q.x * aSize.x) + aside * (q.z * aSize.y) + up * (q.y * aSize.z);
     vN = ahead * n.x + aside * n.z + up * n.y;
     vAt = vec4(q.x * aSize.x, q.y * aSize.z, kind, aTint.w);
@@ -55,11 +51,33 @@ const FRAGMENT = /* glsl */ `
       float win = step(1.1, vAt.y) * step(vAt.y, 2.5) * (1.0 - top) * step(0.12, fract(vAt.x / 1.7));
       albedo = mix(albedo, vec3(0.04, 0.05, 0.06), win);
       emit = vec3(1.2, 0.86, 0.52) * win * mix(0.05, 1.7, night);
+    } else {                                                                                        // a sheep: fleece, a dark face, dark legs
+      float dark = max(step(0.66, vAt.x), step(vAt.y, 0.34));
+      albedo = mix(albedo * (0.75 + 0.4 * hash12(floor(vec2(vAt.x, vAt.y) * 9.0) + vAt.w * 90.0)), vec3(0.05, 0.043, 0.037), dark);
+      albedo *= 0.55 + 0.45 * smoothstep(0.2, 0.9, vAt.y);
     }
     vec3 colour = albedo * (uSunLight * max(dot(n, uSun), 0.0) * vis + vFill + uGlow * night * 0.1) + emit;
     ${RING_OUT}
   }
 `;
+
+// A sheep, in lengths of itself: x -0.5 to 0.7 along it, y up from the grass in heights of itself, z across in widths.
+function sheepShape() {
+  const pos = [], nor = [], idx = [], N = 9, M = 6;
+  for (let j = 0; j <= M; j++) for (let i = 0; i <= N; i++) {
+    const a = (i / N) * TAU, e = (j / M - 0.5) * Math.PI, n = [Math.cos(e) * Math.cos(a), Math.sin(e), Math.cos(e) * Math.sin(a)];
+    pos.push(n[0] * 0.5, 0.64 + n[1] * 0.34, n[2] * 0.5); nor.push(...n);
+  }
+  for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i, b = a + 1, c = a + N + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
+  const box = (x0, x1, y0, y1, z0, z1) => { const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), o = pos.length / 3; pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); idx.push(...Array.from(g.index.array, (k) => k + o)); g.dispose(); };
+  box(0.44, 0.7, 0.68, 0.96, -0.2, 0.2);
+  for (const x of [-0.3, 0.28]) for (const z of [-0.28, 0.28]) box(x - 0.05, x + 0.05, 0, 0.4, z - 0.09, z + 0.09);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setIndex(idx);
+  return g;
+}
 
 // The launches: a slim hull with a sheer to it, a boarded deck, a cabin of varnished wood and glass with a pale roof, and an
 // awning on posts over the stern. One shape, 10 m long, scaled to each. Its faces: x along it, y up, z across, metres.
@@ -153,6 +171,8 @@ const BOAT_FRAGMENT = /* glsl */ `
     vec3 r = reflect(-v, n);
     vec3 colour = albedo * (uSunLight * max(dot(n, uSun), 0.0) * vis + vFill * ao * (0.65 + 0.35 * dot(n, up)) + uGlow * night * 0.1) + emit;
     colour += gloss * uSunLight * vis * (0.04 + 0.5 * graze(max(dot(n, v), 0.0))) * 6.0 * pow(max(dot(r, uSun), 0.0), 120.0);
+    float hour = mistHour(up, vec3(-up.z, 0.0, up.x));
+    if (hour > 0.0) colour = mix(colour, mistLight(v, up, vis), 0.55 * hour * exp(-max(vAt.y, 0.0) * 0.6));
     ${RING_OUT}
   }
 `;
@@ -247,10 +267,13 @@ export class Life {
     const instanced = (g, n, at) => { const o = new THREE.InstancedBufferGeometry(); o.setAttribute('position', g.attributes.position); if (g.attributes.normal) o.setAttribute('normal', g.attributes.normal); if (g.index) o.setIndex(g.index); for (const [k, a] of Object.entries(at)) o.setAttribute(k, a); o.instanceCount = 0; return o; };
     const mesh = (g, m, name) => { const x = new THREE.Mesh(g, m); x.frustumCulled = false; x.name = name; this.group.add(x); return x; };
 
-    // the boxes: three cars to a tram, a sheep
-    this.most = TRAMS * 2 * 3 + this.sheep.length;
-    this.at = { aFoot: buffer(this.most, 4), aSize: buffer(this.most, 4), aTint: buffer(this.most, 4) };
-    this.boxes = mesh(instanced(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), this.most, this.at), material({ vertexShader: VERTEX, fragmentShader: FRAGMENT }), 'open.movers');
+    // the trams, three cars each, and the sheep
+    this.most = TRAMS * 2 * 3;
+    const movers = material({ vertexShader: VERTEX, fragmentShader: FRAGMENT }), three = (n) => ({ aFoot: buffer(n, 4), aSize: buffer(n, 4), aTint: buffer(n, 4) });
+    this.at = three(this.most);
+    this.boxes = mesh(instanced(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), this.most, this.at), movers, 'open.movers');
+    this.herd = three(this.sheep.length);
+    this.flock = mesh(instanced(sheepShape(), this.sheep.length, this.herd), movers, 'open.sheep');
 
     this.boatAt = { aFoot: buffer(this.boats.length, 4), aHull: buffer(this.boats.length, 4), aTint: buffer(this.boats.length, 4) };
     const hull = boatShape(q.round);
@@ -330,7 +353,11 @@ export class Life {
       const p = P(s, side * TRAM_C, 0.35);
       if (near(p, 1.6)) put(p, way > 0 ? 0 : Math.PI, TRAM_CAR, 2.7, 3.3, BOX.tram, 0.62, 0.58, 0.5, 0);
     }
-    if (n < this.most) for (const q of this.sheep) if (near(q.p, 0.3) && n < this.most) put(q.p, q.a, 1.25, 0.65, 0.95, BOX.sheep, 0.6, 0.58, 0.52, 0);
+    let w = 0;
+    for (const q of this.sheep) if (near(q.p, 0.3)) { this.herd.aFoot.array.set([...q.p, q.a], w * 4); this.herd.aSize.array.set([1.15, 0.62, 0.92, BOX.sheep], w * 4); this.herd.aTint.array.set([0.6, 0.57, 0.5, (w * 0.618) % 1], w++ * 4); }
+    this.flock.geometry.instanceCount = w;
+    this.flock.visible = w > 0;
+    for (const a of Object.values(this.herd)) a.needsUpdate = true;
     this.boxes.geometry.instanceCount = n;
     this.boxes.visible = n > 0;
     for (const a of Object.values(this.at)) a.needsUpdate = true;
