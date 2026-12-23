@@ -14,7 +14,7 @@
 const num = (v) => (Number.isFinite(v) ? v : 0);
 
 export const ALERTS = {
-  gear: { hold: 0.6, again: 5, clear: 3 },
+  gear: { hold: 0.4, again: 5, clear: 3 },
   attack: { hold: 0.5, again: 4, clear: 2.5 },
   path: { hold: 1.5, again: 8, clear: 4 },
   prop: { hold: 1, again: Infinity, clear: 30 },
@@ -63,7 +63,8 @@ export function watchFor(watch, s, d, flying) {
   if (!flying) { for (const k of ORDER) Object.assign(watch[k], { since: NaN, clear: NaN, said: 0, next: 0 }); return ''; }
   for (const k of ORDER) {
     const a = ALERTS[k], w = watch[k], on = k === 'prop' ? now.prop > 0 && now.prop > (watch.propSaid === Infinity ? 0 : watch.propSaid) : now[k] !== 0;
-    if (!on) {   // the reason gone: forgotten once it has been gone a while
+    if (!on) {   // the reason gone: forgotten at once if nothing was said of it yet, else once it has been gone a while
+      if (w.said === 0) w.since = NaN;
       if (Number.isNaN(w.clear)) w.clear = t;
       if (t - w.clear > a.clear) { w.since = NaN; w.said = 0; w.next = 0; if (k === 'prop' && now.prop === 0) watch.propSaid = Infinity; }
       continue;

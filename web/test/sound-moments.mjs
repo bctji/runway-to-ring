@@ -175,6 +175,33 @@ export const MOMENTS = {
   terminal: { seconds: 40, start: (L) => { L.toOrbit(); L.core.auto(L.AUTO.return); L.until((s) => s.alt < 300000 && s.vs < 0); L.until((s) => s.mach < 1.25, 25); } },
   landing: { seconds: 58, start: (L) => { L.toOrbit(); L.core.auto(L.AUTO.return); L.until((s) => s.alt < 300000 && s.vs < 0); L.until((s) => s.alt < 180, 10); } },
   parked: { seconds: 8, start: (L) => L.until((s) => s.t >= 5, 10) },
+  // the autoland into the open Ring, by the core's own crew where it has one: from over the air to a while after the touch
+  autoland: { seconds: 70, start: (L) => {
+    L.toOrbit();
+    L.core.m._oc_world(L.WORLD.open);
+    L.core.auto(L.AUTO.autoland);
+    const al = L.core.autoland, d = L.core.deck;
+    if (Math.round(L.core.s.auto) !== L.AUTO.autoland) L.log(`refused: ${al.refused}`);
+    L.until(() => al.phase >= L.AL_PH.final, 50, 2e5);
+    L.until(() => d.height < (L.args.from || 62) && al.phase >= L.AL_PH.final, 5, 2e4);
+    L.log(`from ${d.height.toFixed(1)} m, phase ${al.phase}, ${al.speed.toFixed(1)} m/s`);
+  }, each: (L, t) => { if (L.args.trace && Math.round(t * 60) % 120 === 0) { const c = L.core, a = c.ringAir, d = c.deck; L.log(`t ${t.toFixed(0)} phase ${c.autoland.phase}/${d.phase} h ${d.height.toFixed(1)} v ${d.vertical.toFixed(2)} along ${d.along.toFixed(1)} thr ${c.s.throttle.toFixed(2)} nozzle ${d.nozzle.toFixed(0)} sigma ${a.sigma.toFixed(2)}/${a.nozzleSigma.toFixed(2)} alt ${c.s.tas.toFixed(1)} auto ${c.s.auto}`); } } },
+  // thrust vectoring flown by a script of the stick, where the core has its law
+  tumble: { seconds: 30, start: (L) => {
+    L.until((s) => s.t >= 62, 10);
+    L.core.auto(L.AUTO.off);
+    Object.assign(L.ctx.input.hands, { throttle: 0.25, gear: false, brake: 0 });
+    L.core.controls(L.ctx.input.hands);
+    L.until((s) => s.tas < 190, 10, 6000);
+    if (L.core.m._oc_tv) L.core.m._oc_tv(1);
+    L.core.read();
+  }, before: (L, t) => {
+    const h = L.ctx.input.hands, on = (a, b) => t >= a && t < b;
+    h.throttle = t < 1 ? 0.6 : 0.95;
+    h.pitch = on(2, 5.5) ? 1 : on(5.5, 6.2) ? -0.5 : on(12, 13.5) ? -1 : on(18, 20) ? 0.8 : 0;
+    h.roll = on(8, 9.5) ? 1 : on(15, 16) ? -1 : 0;
+    h.yaw = on(10, 11.5) ? 1 : 0;
+  }, each: (L, t) => { if (L.args.trace && Math.round(t * 60) % 60 === 0) { const s = L.core.s, v = L.core.tv; L.log(`t ${t.toFixed(0)} on ${v.on} fly ${v.flying} why ${v.why} tas ${s.tas.toFixed(0)} q ${s.qbar.toFixed(0)} att ${v.attack.toFixed(0)} burst ${v.burst.toFixed(2)} gim ${v.gimbalPitch.toFixed(1)}/${v.gimbalYaw.toFixed(1)} g ${s.g.toFixed(1)} alt ${s.alt.toFixed(0)}`); } } },
   // the pilot's alerts, one after another, over a quiet cabin
   alerts: { seconds: 12, start: (L) => L.until((s) => s.t >= 5, 10), each: (L, t) => { const all = ['gear', 'attack', 'path low', 'path high', 'prop', 'prop last'], k = Math.floor(t / 2); if (k !== L.said && all[k]) { L.said = k; L.ctx.sound.cue('speak', { what: all[k], delay: 0.3 }); } } },
   // made up

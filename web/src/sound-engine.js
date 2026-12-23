@@ -37,7 +37,7 @@ export const TRIM = {
   // through the structure
   vib: 0.423, hum: 0.163, shear: 0.272, spool: 0.165, kick: 18.5, windLow: 0.582, buffet: 0.27, rcs: 3.23, hover: 0.276, duct: 0.657, whine: 0.0886, posts: 1.58, actuator: 0.234, roll: 0.706, brake: 7.97, wheel: 0.22,
   // the air at the skin, and the cabin
-  wind: 0.112, plasma: 0.101, plasCrack: 0.1, cabin: 0.108, rattle: 0.0785,
+  wind: 0.115, plasma: 0.0984, plasCrack: 0.0975, cabin: 0.108, rattle: 0.0785,
   // the open Ring's place, and the rooms
   leaves: 0.0813, water: 0.108, falls: 0.104, town: 0.12, room: 0.141, airy: 0.11, canal: 0.16, draught: 0.17, rush: 0.144, lift: 0.186,
   // the ways to the ear: through the cabin's wall, to a camera outside; the limiter's own gain taken off
@@ -265,7 +265,10 @@ export class Engine {
     this.voice('kick', kickLP, hullIn, [[nB, kickLP]]);
 
     // ---- the air over the skin: wind, its rumble through the skin, buffet, an entry's fire
-    this.voice('wind', this.loop('wind'), skin);
+    // beside the windows, a hand's breadth from the pilot's head, the rush's own hiss comes in past the wall: it is by this that
+    // a speed is heard, over a drive whose noise is all low
+    const gWind = this.voice('wind', this.loop('wind'), skin);
+    wire(gWind, filter(ac, 'bandpass', 2100, 0.45), gainOf(ac, 0.3), cabin);
     this.follow('windRate', this.loop('wind').playbackRate);
     this.voice('windLow', this.loop('rumble', 'windLow', 1.4), hullIn);
     const gBuffet = this.voice('buffet', this.loop('buffet'), hullIn);
