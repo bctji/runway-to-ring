@@ -109,4 +109,10 @@ void ARtrHud::DrawHUD()
 	}
 	SayInTheMiddle(rtr::ToText(Picture->status.line), Canvas->ClipY - 74.0f, 14, Ink);
 	SayInTheMiddle(rtr::ToText(Picture->status.hint), Canvas->ClipY - 44.0f, 10, Dim);
+	// The picture is carried on over a step that is late, for a tenth of a second (Bridge/Moment.h): past that it stands,
+	// and whoever wonders why is told.
+	if (Picture->late > rtr::AHEAD_STEPS * FMath::Max(1.0, Picture->warp))
+	{
+		SayInTheMiddle(FString::Printf(TEXT("the core is %d steps behind; its slowest in this minute took %.0f ms"), static_cast<int32>(Picture->late), Picture->slowest * 1000.0), Canvas->ClipY - 22.0f, 9, Amber);
+	}
 }

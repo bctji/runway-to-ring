@@ -69,7 +69,7 @@ $Into = Join-Path (Join-Path $Root "Plugins") "RunwayToRing"
 
 Write-Host "Runway to Ring, into $Root"
 
-# Unreal's build makes paths some 150 letters longer than the project's, and Windows still stops many tools at 260.
+# Unreal's build makes paths well over a hundred letters longer than the project's, and Windows still stops many tools at 260.
 if ($Root.Length -gt 80) { Stop-Here "$Root is a long path ($($Root.Length) letters): the build's own files under it would go past the 260 that Windows allows. Take a short one, such as C:\Flight\RingFlight." }
 if ($Root -match "[^\x20-\x7e]") { Say "warning: the path has letters outside plain English in it, which not every tool of the build takes" }
 if ($Root -match "OneDrive") { Say "warning: this is inside OneDrive, which will try to keep some gigabytes of the build's own files. A folder outside it is better" }
