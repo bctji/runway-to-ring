@@ -509,6 +509,16 @@ And the wings do carry it. Against the spin the craft weighs less, (ωr − u)²
 nose-up attitude and a little thrust it climbs to the skin and rides it, since higher the air is too thin to hold it
 and lower it is carried up: a stone skipping on the air's surface, round and round the Ring.
 
+**As an aeroplane.** So the floor is a runway, 31 km long and closed on itself. In the plain hold (1) the craft stands and
+rolls on it as it does on 17C: the pedals turn the nose wheel, the brakes hold by the weight there is, and the hand-flying
+law keeps it level with a floor that turns. It can leave the Ring as it leaves Dallas: nose against the spin, which is the
+way a craft gets lighter, the throttle half open, the nose up at 80 m/s, off after half a kilometre; once round under the
+yokes in five minutes with a third of its weight on the wings; and down again on its wheels. A touchdown on the open floor
+is judged as a runway's is: by the drift across the wheels' way, not along it, and, rolling in, by the bank and not by the
+nose's height; 3 m/s across trips a tyre however fast it rolls. The brakes are weak while the craft weighs little: from
+79 m/s it takes a kilometre and a half to stop, out past the deck's end. With the spin it is the other way about: at
+80 m/s the craft weighs 1.85 g.
+
 From the tests (`test/test_ring_air.cpp`; `invariants.open_ring_ledger`, `invariants.open_ring_finite`):
 
 | | |
@@ -533,6 +543,9 @@ From the tests (`test/test_ring_air.cpp`; `invariants.open_ring_ledger`, `invari
 | the crew's landing in 24 winds, at strengths 1 and 3, to 16 m/s | all inside every tolerance: 0.30 m/s, 0.97 m off the centre, drift to 0.07 m/s |
 | the hold, hands off for a minute 20 m up in six winds of strength 3 | within 3 mm of its place (1.8 m if it knew nothing of the wind) |
 | no wind set, or one of strength 0 | the same flight, bit for bit |
+| once round, by the pilot's controls alone | off the floor after 515 m at 101 m/s; the lap at 27.99 to 28.04 m up and 0.1 m off the centre line at most, feeling 0.2983 g against a pull of 0.2983, on 3.2 % of the drive; down at 79 m/s, sinking 0.44 m/s, and stopped in 1,465 m on the line; six minutes, 506 kg |
+| parked in the plain hold for five minutes, in still air and in a wind of strength 3 | moved 0.2 mm, and 8 mm |
+| rolling at 6 to 7 m/s, the pedals over | it turns as its wheel base says, to 7 % |
 | a run through the skin in a wind, in pieces, and taken up again from inside it | the same, hash for hash |
 | docking and leaving, in either world | the same flight, bit for bit |
 
