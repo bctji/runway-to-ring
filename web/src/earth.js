@@ -20,6 +20,7 @@
 import * as THREE from 'three';
 import { AIR_GLSL, airTables, exposure } from './earth-air.js';
 import { CLOUD_GLSL } from './earth-cloud.js';
+import { COUNTRY_GLSL, Country, REACH } from './earth-country.js';
 import { GROUND_GLSL } from './earth-ground.js';
 import { paintLand, paintShape, temperature } from './earth-map.js';
 import { noiseBlocks } from './earth-noise.js';
@@ -100,6 +101,7 @@ const FRAGMENT = /* glsl */ `
 
   ${GROUND_GLSL}
   ${CLOUD_GLSL}
+  ${COUNTRY_GLSL}
 
   // The ray through a point of the picture (NDC), from the eye.
   vec3 rayDir(vec2 ndc) {
@@ -164,26 +166,48 @@ const FRAGMENT = /* glsl */ `
       #if CLOUD_SHADOWS
         WHEN(mus > -0.02 && hidden < 0.985) sun *= cloudShade(e, sunE, mus, foot);
       #endif
-      vec3 back = vec3(0.0), albedo = vec3(0.0);
+      vec3 back = vec3(0.0), albedo = vec3(0.0), shoal = vec3(0.0);
+      // round the start the country's own maps stand for the globe's, eased in over a hundred kilometres
+      float ours = 0.0;
+      vec2 site = uEyeSite + vec2(d.x, -d.z) * tEarth;   // m east and north of the start, from the eye's doubles
+      vec4 home = vec4(0.0);
+      WHEN(uCountryOn.x > 0.5 && hidden < 0.985 && dot(e, uSiteUp) > 0.99) {
+        ours = 1.0 - smoothstep(${REACH.full.toFixed(1)}, ${REACH.none.toFixed(1)}, length(site) + 90000.0 * (textureLod(uGrain, q / 260000.0, 0.0).g - 0.5));
+        WHEN(ours > 0.0) {
+          home = countryAt(site, foot);
+          // under the finest map's texel, the grass, the furrows and the leaves
+          WHEN(foot < 9.0) {
+            float g1 = textureLod(uGrain, vec3(site / 43.0, 0.3), grainLod(foot, 43.0)).r - 0.5, g2 = textureLod(uGrain, vec3(site / 5.9, 0.7), grainLod(foot, 5.9)).b - 0.5, g3 = textureLod(uGrain, vec3(site / 0.83, 0.1), grainLod(foot, 0.83)).r - 0.5;
+            home.rgb *= 1.0 + (1.0 - smoothstep(3.0, 9.0, foot)) * (0.34 * g1 + 0.3 * g2 + 0.3 * g3);
+          }
+          land *= 1.0 - home.a * ours;
+          shoal = home.rgb;
+        }
+      }
       WHEN(land > 0.0 && hidden < 0.985) {
-        Ground G = landAt(e, q, uv, foot, east, north);
-        albedo = G.albedo;
+        Ground G;
+        G.albedo = vec3(0.0);
+        G.normal = e;
+        G.rough = 0.0;
+        G.n = 0.0;
+        WHEN(ours < 0.995) G = landAt(e, q, uv, foot, east, north);
+        albedo = mix(G.albedo, home.rgb, ours);
         // the ground's own slope takes the Sun; where the level ground is past sunset the high slopes still catch it
-        float ndl = max(dot(G.normal, sunE), 0.0) * smoothstep(-0.06, 0.02, mus);
+        float ndl = max(dot(normalize(mix(G.normal, e, ours)), sunE), 0.0) * smoothstep(-0.06, 0.02, mus);
         back = land * albedo * (sun * ndl + sky) / PI;
       }
       WHEN(land < 1.0 && hidden < 0.985) {
         // the sea: its own colour, the sky in it, more of it toward the horizon, and the Sun's glint off its waves' slopes
         vec4 shape = textureLod(uShape, uv, log2(max(foot / uMapTexel.y, 1.0)));
-        vec3 water = seaColour(q, shape.a, foot);
-        float fres = 0.02 + 0.98 * pow(1.0 - cv, 5.0), s2 = seaSlopes(q, foot);
+        vec3 water = mix(seaColour(q, shape.a, foot), shoal, ours);
+        float fres = 0.02 + 0.98 * pow(1.0 - cv, 5.0), s2 = mix(seaSlopes(q, foot), 0.0045, ours);   // a lake lies stiller
         vec3 h = normalize(uSun - d);
         float ch = max(dot(n, h), 1e-3), t2 = (1.0 - ch * ch) / (ch * ch);
         float fsun = 0.02 + 0.98 * pow(1.0 - max(dot(h, uSun), 0.0), 5.0);
         float glint = fsun * exp(-t2 / s2) / (4.0 * PI * s2 * cv * ch * ch * ch * ch);
         #if GLITTER
           // close enough to see the waves, the glint breaks into the facets that catch the Sun
-          if (foot < 60.0) {
+          WHEN(foot < 60.0) {
             float facet = textureLod(uGrain, q / 90.0, grainLod(foot, 90.0)).r;
             glint *= mix(1.0, 5.0 * smoothstep(0.72, 0.95, facet), 1.0 - smoothstep(4.0, 60.0, foot));
           }
@@ -307,7 +331,7 @@ const FRAGMENT = /* glsl */ `
   }
 `;
 
-const DEFAULT = { mask: 4096, cities: 4096, map: 2048, weather: 1024, grain: 64, skyWidth: 64, skyRows: 128, viewSteps: 24, bands: 5, cloudShadows: 1, glitter: true };
+const DEFAULT = { mask: 4096, cities: 4096, map: 2048, weather: 1024, grain: 64, country: 1024, skyWidth: 64, skyRows: 128, viewSteps: 24, bands: 5, cloudShadows: 1, glitter: true };
 const DAY = 316;   // 12 November, the day the flight has unless another is asked for
 const RA = RE + RA_HEIGHT;
 
@@ -390,8 +414,11 @@ export class Earth {
       uWeatherTexel: { value: 1 },
     };
     this.day = DAY;
+    this.country = null;
     this.start = [Math.asin(siteUp[2]) * 180 / Math.PI, Math.atan2(siteUp[1], siteUp[0]) * 180 / Math.PI];
     this.held = 0;   // bytes of the painted maps
+    this.country = new Country(this.start[0], this.start[1]);
+    Object.assign(this.uniforms, this.country.reads, { uSiteUp: { value: new THREE.Vector3(...siteUp) } });
     this.sky = new SkyView();
     Object.assign(this.uniforms, airUniforms(), this.sky.reads);
     this.up = new THREE.Vector3(0, 1, 0);
@@ -483,6 +510,7 @@ export class Earth {
     scene.onBeforeRender = (renderer, sc, camera, target) => {
       before.call(scene, renderer, sc, camera, target);
       this.sky.draw(renderer);
+      this.country.draw(renderer, this.uniforms.uGrain, this.uniforms.uGrainN);
       const half = this.resolution < 1 && !(target && target.isWebGLCubeRenderTarget) && !this.bandFills(camera);
       this.full.visible = !half;
       this.comp.visible = this.strip.visible = half;
@@ -582,6 +610,7 @@ export class Earth {
     }
     this.paint(q);
     this.sky.setSize(q.skyWidth, q.skyRows, q.viewSteps);
+    this.country.setSize(q.country);
     const costs = {
       BANDS: q.bands, CLOUD_SHADOWS: q.cloudShadows ? 1 : 0, GLITTER: q.glitter ? 1 : 0, RELIEF_BROAD: '8.0', RELIEF_FINE: '4.6',
     };
@@ -678,12 +707,13 @@ export class Earth {
     u.uToEcef.value.set(m.x[0], m.y[0], m.z[0], m.x[1], m.y[1], m.z[1], m.x[2], m.y[2], m.z[2]);
     this.up.copy(u.uEarthC.value).normalize().negate();
     this.sky.set(alt, this.up, u.uSun.value);
+    this.country.look(-earthCentre[0], earthCentre[2], alt);   // the start frame's east and north of the eye
     u.uGain.value = exposure(airTables(), alt, this.up.toArray(), sun, u.uCamFwd.value.toArray());
   }
 
   // Bytes the textures hold, for the page's report (with their mipmaps, a third more).
   bytes() {
-    return Math.round(((this.maskWidth * this.maskWidth) / 2 + (this.citiesWidth * this.citiesWidth) / 2 + this.held) * (4 / 3) + this.sky.bytes());
+    return Math.round(((this.maskWidth * this.maskWidth) / 2 + (this.citiesWidth * this.citiesWidth) / 2 + this.held) * (4 / 3) + this.sky.bytes() + this.country.bytes());
   }
 }
 

@@ -17,6 +17,7 @@
 
 import * as THREE from 'three';
 import { STARS } from '../data/stars.js';
+import { dayOfYear } from './earth-map.js';
 import { RE, add, dot, inSight, scale, sub, three, unit } from './frames.js';
 import { ALBEDO_SCALE, paintMoon } from './moon-face.js';
 import {
@@ -167,6 +168,11 @@ export const sky = {
       m._oc_step(0);   // the readouts again, for the date
     }
     this.k = ctx.core.addBlock('sky', '_oc_sky_out', '_oc_sky_out_len', SKY);
+    // the seasons, the snow and the weather go by the flight's date
+    if (ctx.earth && ctx.earth.setDay) ctx.earth.setDay(dayOfYear(this.k.jd));
+    // the airfield's own flat square of grass gives way to the globe's country, which goes on under it and past it
+    const grass = ctx.airport && ctx.airport.group.children.find((m) => m.isMesh);
+    if (grass) grass.visible = false;
 
     // the Moon
     const phone = Math.min(window.innerWidth, window.innerHeight) < 600;
