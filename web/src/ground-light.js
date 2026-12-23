@@ -32,9 +32,10 @@ export const skySeen = (p, d) => Math.abs(d[1]) > 1e-4 && sunOver(p, d) > 0;
 
 // How bright what lies round the eye is, the Sun's light off a white wall square to it being 1: the Sun where it
 // reaches, and the fill that is always there. The exposure follows it, but not all the way: a shaded street should look
-// shaded, and a lamplit one like evening (chosen: a little over half the way, in stops). page: the page's own exposure.
-export const EYE = { follow: 0.5, key: 0.6, fill: 0.085, most: 3.2, least: 0.9, wake: 1.6, sleep: 3.2 };
-export function brightness(vis, sunUp, lit) { return lit * vis * clamp(sunUp, 0, 1) * 0.9 + EYE.fill; }
+// shaded, and a lamplit one like evening (chosen: a third of the way, in stops). page: the page's own exposure.
+export const EYE = { follow: 0.36, key: 0.62, fill: 0.085, most: 2.3, least: 0.9, wake: 1.6, sleep: 3.2 };
+// more: the other light there is, the Earth's and the far side's
+export function brightness(vis, sunUp, lit, more = 0) { return lit * vis * clamp(sunUp, 0, 1) * 0.9 + EYE.fill + more; }
 export function exposureFor(bright, page = 1.4) { return page * clamp(Math.pow(EYE.key / bright, EYE.follow), EYE.least, EYE.most); }
 // The eye settling from one exposure toward another in dt seconds: quicker into the light than out of it.
 export function settle(now, want, dt) {
