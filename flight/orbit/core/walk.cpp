@@ -1234,10 +1234,11 @@ void oc_walk_reset(int place) {
         park(w.car[0], OC_LIFT_AT_FLOOR);
         stand(OC_WALK_ON_FLOOR, 0, 0, CC + CAR + WALL + 3, PI / 2);
     }
-    if (place == OC_WALK_AT_CRAFT) {   // at the ladder's foot, a step out from it, looking away from the craft's side
+    if (place == OC_WALK_AT_CRAFT) {   // at the ladder's foot, a step out from it, looking along the band past the nose, a little off the craft
         const double ch = std::cos(w.craftTurn), sh = std::sin(w.craftTurn), x = OC_WALK_LADDER_X_M, y = -(OC_WALK_LADDER_Y_M + 0.7);
         const double th = w.craftTh + (x * ch - y * sh) / RF;
-        stand(OC_WALK_ON_FLOOR, nearestSpoke(th), th, w.craftC + x * sh + y * ch, wrapPi(w.craftTurn - PI / 2));
+        const double band = ch >= 0 ? 0 : PI;
+        stand(OC_WALK_ON_FLOOR, nearestSpoke(th), th, w.craftC + x * sh + y * ch, wrapPi(band - 0.12));
     }
     walkWriteOut();
 }

@@ -917,7 +917,8 @@ void stepOutAndBoard() {
         const double s0 = get(OC_WALK_S), c0 = get(OC_WALK_C);
         stepFor(60);
         CHECK(get(OC_WALK_S) == s0 && get(OC_WALK_C) == c0 && std::fabs(get(OC_WALK_G) - 1) < 0.005, "standing there for a minute it moved %.3e m; %.4f g", std::hypot(get(OC_WALK_S) - s0, get(OC_WALK_C) - c0), get(OC_WALK_G));
-        const double away = get(OC_WALK_HEADING);   // it starts looking away from the craft's side
+        CHECK(std::fabs(std::sin(get(OC_WALK_HEADING))) < 0.2 && std::cos(get(OC_WALK_HEADING)) * std::cos(get(OC_WALK_CRAFT_TURN)) > 0, "it starts looking along the band, past the nose: %.2f rad", get(OC_WALK_HEADING));
+        const double away = std::remainder(get(OC_WALK_CRAFT_TURN) - PI / 2, 2 * PI);
         go(away, 20);
         inCraft(&x, &y);
         CHECK(y < -25 && get(OC_WALK_USE) == OC_USE_NOTHING, "20 s away: %.1f m from the craft's middle", -y);
