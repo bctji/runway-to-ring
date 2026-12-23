@@ -6,16 +6,24 @@ up to date at each milestone; the newest state is under **Now**. When the push i
 
 ## Now
 
-*2026-12-23, 21:40 UTC.*
+*2026-12-23, 21:45 UTC.*
 
-- The contracts are on `orbit-sketch` (8acf1c7): the slots every lane builds in. Native ctest 218 of 218, the whole page
-  suite green file by file, the 81 affected tests green as WebAssembly; the crew's flight to orbit ends with hash 7b2cae00.
-- `tools/moments.mjs` photographs seventeen moments of the flight with the panels hidden, before beside after. The pictures
-  of the page as it was before the lanes are made again from 8acf1c7 (on the integrating machine: `build/moments/baseline`).
-- `lane/autoland`'s groundwork is merged (deck.cpp's helpers in `core/deck_internal.h`; the glide path at 3°, 3,435 m out).
-- Fourteen lanes run. The fourteenth, the Ring at eye level, was added when the owner saw the walk's picture and called it
-  bad. No lane has handed over yet.
-- Next: read the lanes' reports as they come (`ReadNotifications`), merge what passes its gate, look at it, push.
+- `orbit-sketch` is at 1f248fd and green (native 225 of 225; as WebAssembly the page's contract, core, dock and deck tests;
+  the whole page suite last run at 8acf1c7): the contracts; the autoland's groundwork (`core/deck_internal.h`; the glide path
+  at 3°, 3,435 m out, under the yoke); the open Ring's shape, solid, from ring-air. The crew's flight ends with hash 7b2cae00.
+- Fourteen lanes run; none has handed over its first version yet. Said to them and not to be forgotten: ring-air will put the
+  air's and the suck-down's feed-forward in the shared allocator, so the autoland must not take them off again; pads-scenes
+  makes the open world's scenes, the approach from a function of the autoland's; the walk's drawing went from walk to
+  ring-ground; the shock waves, the vapour cone and the camera's shake are sonic-boom's, not craft-fx's.
+- Seen in work in progress (21:40): the Earth's new sky and limb are a leap, its clouds still flat cut-outs, the night side
+  black; the new craft is a real design, its plume not back yet. Both lanes have the notes.
+- `tools/moments.mjs` photographs seventeen moments of the flight with the panels hidden, before beside after. The baseline is
+  made from 8acf1c7's page. To look at a lane before merging it: a worktree of its branch, flight/web's `node_modules` linked
+  in, its page built with this machine's `build-wasm`, and moments run on that page with `--before` the baseline.
+- `.lane/`, `handoff/*_LANE.md`, `web/NOTES-*.md` and `guide/CONTINUE.md` are the lanes' own notes: they come out with this
+  file at the very end, not before, so that merging back and forth does not delete them.
+- Next: read the lanes' reports as they come (`ReadNotifications`), merge what passes its gate, look at it, push; publish an
+  interim page for the owner once the start points, the new sky and the new craft are in together.
 
 ## What the owner asked for (2026-12-23)
 
