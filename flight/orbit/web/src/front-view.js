@@ -173,11 +173,10 @@ export const front = {
     const { s, dock, deck, ret } = ctx.core, hands = ctx.input.hands, skipping = ctx.state.skipping;
     const waits = Math.round(s.auto) === AUTO.return && ret && [RET_PH.wait, RET_PH.depart].includes(Math.round(ret.phase));
     const offered = offers(s, { dock, deck, home: !!ret && canReturn(s, ret, deck).ok, skips: !!waits, walking: !!(ctx.walk && ctx.walk.v.on) });
-    const on = lit(s, hands, { dock, skipping }), five = thumbs(s, offered, { deck, hands, there: (c) => this.there.has(c) });
+    const on = lit(s, hands, { dock, skipping }), five = thumbs(s, offered, { deck, hands, there: (c) => this.there.has(c), again: !!(ctx.replay && ctx.replay.button && !ctx.replay.button.hidden) });
     for (const b of all) {
       const c = b.dataset.cmd, at = c === 'more' ? five.length : five.indexOf(c);
-      const hide = GROUPS.crew.includes(c) && !offered.has(c);
-      if (b.hidden !== hide) b.hidden = hide;
+      if (GROUPS.crew.includes(c) && b.hidden === offered.has(c)) b.hidden = !offered.has(c);   // the others are their own parts' to hide
       if (SHOWS.includes(c) && b.getAttribute('aria-pressed') !== String(on.has(c))) b.setAttribute('aria-pressed', String(on.has(c)));
       if (b.classList.contains('quick') !== at >= 0) b.classList.toggle('quick', at >= 0);
       if (at >= 0 && b.dataset.at !== String(at)) { b.dataset.at = String(at); b.style.setProperty('--at', at); }

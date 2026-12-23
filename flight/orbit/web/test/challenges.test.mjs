@@ -222,7 +222,7 @@ test('on the page: chosen from the menu, flown, scored on a card, the best kept 
     // flown there and down by the module's pilot, the core stepped here without waiting for the frames
     await p.evaluate(`(() => { const c = window.orbitSketch.core, D = ${D}, clamp = ${clamp}, padAlong = () => ${padAlong(2)}, pilot = ({ ${String(PILOTS.pad)} }).pad;
       const h = { ...window.orbitSketch.ctx.input.hands }, was = c.deck.tdT;
-      while (c.deck.tdT === was && c.s.crashed === 0) { pilot({ s: c.s, deck: c.deck }, h, {}); c.controls(h); c.step(5); }
+      while (c.deck.tdT === was && c.s.crashed === 0) { pilot({ s: c.s, deck: c.deck }, h, {}); c.controls(h); c.step(5); window.orbitSketch.ctx.replay.tape.keep(c); }
       window.orbitSketch.ctx.input.hands.throttle = 0.4; })()`);
     await until(() => document.querySelector('#score').classList.contains('shown'));
     const points = Number((await text('#score .points')).match(/^\d+/)[0]);
@@ -230,6 +230,12 @@ test('on the page: chosen from the menu, flown, scored on a card, the best kept 
     assert.match(await text('#score .medal'), /Your first: the one to beat/);
     assert.equal(await p.evaluate(() => window.orbitSketch.state.warp), 0, 'the flight waits while the card is read');
     assert.equal(await p.evaluate((k) => JSON.parse(localStorage.getItem(k)).pad, STORE), points);
+    // the landing again from outside, and then the card again
+    assert.deepEqual(await p.$$eval('#score .ways button', (b) => b.map((x) => x.firstChild.textContent)), ['AGAIN', 'WATCH IT', 'OTHERS', 'FLY ON']);
+    await p.keyboard.press('[');
+    await until(() => document.body.classList.contains('replaying') && getComputedStyle(document.querySelector('#score')).visibility === 'hidden');
+    await p.keyboard.press('v');
+    await until(() => !document.body.classList.contains('replaying') && getComputedStyle(document.querySelector('#score')).visibility === 'visible' && window.orbitSketch.state.warp === 0);
     // another go: the same start point, the clock from nought; let down where it stands, it is the wrong pad
     await p.keyboard.press('Backspace');
     await until(() => !document.querySelector('#score').classList.contains('shown') && window.orbitSketch.core.s.t < 1127 && window.orbitSketch.state.warp === 1);

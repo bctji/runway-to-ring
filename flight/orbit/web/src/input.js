@@ -51,6 +51,7 @@ export const HELP_PAGES = [
     ['V', 'the view: from behind, from the cockpit, from the Ring'],
     ['N', 'the map: orbit, the Ring close up, the ground track (Shift-N: the next)'],
     ['F', 'the Moon through a telescope, and back'],
+    ['[', 'the last landing or docking again, from outside'],
     ['8', 'the flight director: shown while you fly, while the crew flies too, off'],
   ] },
   { name: 'A game pad, unless you change it', rows: [
@@ -102,6 +103,7 @@ export const HELP_TOUCH_PAGES = [
     ['drag', 'look round the craft'],
     ['VIEW', 'from behind, from the cockpit, from the Ring'],
     ['MAP', 'the orbit, the Ring close up, the ground track'],
+    ['REPLAY', 'the last landing or docking again, from outside'],
     ['SOUND', 'off / on'],
     ['STICKS', 'a game pad or a stick: what is connected, and what does what'],
     ['GFX', 'graphics: auto, low, medium, high, ultra'],
