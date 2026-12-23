@@ -178,7 +178,7 @@ function drawWheel(g, r, al, R, { sigmaAt, flown, pitch }) {
     poly(g, line(from, to, AIR_TOP_M)); g.stroke(); g.setLineDash([]);
     const y = at(from * 0.6, AIR_TOP_M)[1];
     if (y > r.y + 4) label(g, 'AIR', r.x + r.w - 7, y + 11, { colour: 'rgba(170, 220, 255, 0.95)', size: 8.5, align: 'right' });
-  } else label(g, 'THE WHEEL, TO SCALE', r.x + r.w - 8, r.y + 13, { size: 8, align: 'right', colour: 'rgba(163, 177, 192, 0.75)' });
+  } else label(g, v.whole ? 'TO SCALE' : 'THE WHEEL, TO SCALE', r.x + r.w - 8, r.y + 13, { size: 8, align: 'right', colour: 'rgba(163, 177, 192, 0.75)' });
   if (v.whole) { const [hx, hy] = at(0, 5000); g.strokeStyle = 'rgba(200, 220, 240, 0.5)'; g.lineWidth = 1; g.beginPath(); g.arc(hx, hy, 2.2, 0, 7); g.stroke(); }   // the hub
   g.restore();
 }
@@ -194,10 +194,10 @@ function drawNumber(g, r, name, value, unit, share, { ref = null, colour = CYAN,
   if (share > 0.004) { g.fillStyle = ok ? colour : AMBER; box(g, r.x, y - 2, Math.max(3, r.w * share), 4, 2); g.fill(); }
   g.fillStyle = 'rgba(5, 8, 13, 0.85)';
   for (let k = 1; k < ticks; k++) g.fillRect(r.x + (r.w * k) / ticks - 0.5, y - 2, 1, 4);
-  if (ref !== null) {   // the schedule's bug, over the bar
+  if (ref !== null) {   // the schedule's mark, under the bar and pointing at it: over it, it would stand among the figures
     const x = r.x + r.w * ref;
     g.fillStyle = PATH;
-    poly(g, [[x, y - 2.5], [x - 4, y - 8], [x + 4, y - 8]], true); g.fill();
+    poly(g, [[x, y + 2.5], [x - 4, y + 8], [x + 4, y + 8]], true); g.fill();
     g.fillRect(x - 0.75, y - 3, 1.5, 6);
   }
 }
@@ -310,8 +310,7 @@ export class Panel {
     if (at.kind === 'wide') {
       const nw = 178, gw = 124, top = 40;
       gate({ x: 14, y: top, w: gw, h: gw / 2 });
-      label(g, over ? `${Math.hypot(al.toGo, al.loc).toFixed(1)} m from its centre` : R.meets ? R.up : R.felt, 14, top + gw / 2 + 13, { font: MONO, size: 9.5, space: 0, weight: 500, colour: R.gate.ok || over || !R.meets ? DIM : AMBER });
-      if (!over && R.meets) label(g, R.side, 14, top + gw / 2 + 25, { font: MONO, size: 9.5, space: 0, weight: 500, colour: R.gate.ok ? DIM : AMBER });
+      label(g, over ? `${Math.hypot(al.toGo, al.loc).toFixed(1)} m from its centre` : R.meets ? R.off : R.felt, 14 + gw / 2, top + gw / 2 + 15, { font: MONO, size: 9.5, space: 0, weight: 500, align: 'center', colour: R.gate.ok || over || !R.meets ? DIM : AMBER });
       wheel({ x: 14 + gw + 14, y: top - 2, w: w - 28 - gw - nw - 32, h: h - top - 22 });
       const nx = w - 14 - nw;
       speed({ x: nx, y: top - 4, w: nw, h: 29 }, 16);

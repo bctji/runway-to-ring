@@ -27,6 +27,8 @@ const CSS = `
 body.approach #fpm, body.approach #target { display: none !important; }
 body.approach #readouts { height: 34px; line-height: 34px; padding-top: 0; padding-bottom: 0; max-width: 38ch; }
 @media (pointer: coarse) { body.approach #readouts { display: none; } }
+/* with a mouse, the buttons step back from the view until it is over them */
+@media (hover: hover) and (pointer: fine) { #buttons { transition: opacity 0.6s; } body.approach #buttons:not(:hover):not(:focus-within) { opacity: 0.4; } }
 @media (pointer: coarse) and (orientation: landscape) { body.approach #tour-caption { left: calc(24px + min(336px, 45vw)); right: 72px; top: 62px; width: auto; max-width: none; transform: none; } }
 #al-pad i { position: absolute; left: -15px; top: -11px; width: 28px; height: 20px; border: solid #ff7ad9; border-width: 0 1.5px; border-radius: 3px; filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.9)); }
 #al-pad span { position: absolute; left: 0; top: -31px; transform: translateX(-50%); font: 600 11px/1 var(--mono); letter-spacing: 0.06em; color: #ffd0f1; white-space: nowrap; text-shadow: var(--shadow); }
@@ -158,12 +160,8 @@ export const autoland = {
     // the path in the sky
     this.shown = step(this.shown, flying && phase !== AL_PH.waveoff ? 1 : 0, dt / 1.5);
     this.path.aim(pad);
-    const ratio = ctx.renderer.getPixelRatio(), over = phase >= AL_PH.hover && phase <= AL_PH.landed;
-    this.path.update({
-      at: al.toGo, shown: this.shown, t: ctx.now / 1000, ratio, pixel: ((2 * Math.tan((ctx.camera.fov * Math.PI) / 360)) / Math.max(1, ctx.renderer.domElement.height)) * ratio,
-      close: (22 * Math.tan(Math.PI / 6)) / Math.tan((ctx.camera.fov * Math.PI) / 360),   // the same on the screen by any lens
-      near: over ? Math.max(0.4, 1 - smooth(DECK.gate, DECK.hover, al.height)) : 0,
-    });
+    const over = phase >= AL_PH.hover && phase <= AL_PH.landed;
+    this.path.update(ctx, { at: al.toGo, shown: this.shown, near: over ? Math.max(0.4, 1 - smooth(DECK.gate, DECK.hover, al.height)) : 0 });
     this.mark(ctx, { F, place, velocity, pad, flying, hand });
     // the instrument
     if ((flying || watching || this.score) && s.crashed === 0) {
