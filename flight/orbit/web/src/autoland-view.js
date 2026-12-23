@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { AUTO, RING } from './core.js';
 import { AL_PH, AUTOLAND_OUT, autolandCommand, autolandLines, autolandStatus, byHand, engagedText, onApproach, padText, phaseOf, refusedText, wavedText } from './autoland-hud.js';
-import { FIX_OUT, approachEye, aside, behindYoke, cockpitLook, overPad, ringFrame, smooth, standEye, velocityOver, waysAt } from './autoland-math.js';
+import { FIX_OUT, approachEye, aside, behindYoke, cockpitLook, overPad, padAngle, ringFrame, smooth, standEye, velocityOver, waysAt } from './autoland-math.js';
 import { Film } from './autoland-film.js';
 import { PANEL_CSS, Panel } from './autoland-panel.js';
 import { SkyPath } from './autoland-path.js';
@@ -16,7 +16,7 @@ import { DECK, DECK_V, padName } from './deck-hud.js';
 import { deck } from './deck-view.js';
 import { between } from './eye.js';
 import { add, dot, length, scale, sub, unit } from './frames.js';
-import { WORLD, airTable, ringAir, sigmaIn } from './ring-air.js';
+import { WORLD, airTable, ringAir, sigmaIn, windAt, windSeen } from './ring-air.js';
 import { sky } from './sky.js';
 
 const GLIDE_S = 2.4;     // s of the watcher's time for the eye to go from one view's place to the approach's, and back
@@ -187,6 +187,7 @@ export const autoland = {
         dt, hand, score: this.score && !flying ? this.score : null, flown: this.flown.through, sigmaAt: (h) => sigmaIn(this.air, h),
         pitch: Math.asin(Math.max(-1, Math.min(1, dot(fwd, w.up)))), drift: { right: dot(velocity, right), ahead: dot(velocity, ahead) },
         cue: hand ? { right: -(al.fdAcross - d.across), up: al.fdVertical - d.vertical } : null,
+        wind: ctx.core.ringAir.wind > 0 ? windSeen(this.wind(ctx, pad, place)) : null,
         warp: ctx.state.warp !== 1 ? (ctx.state.warp === 0 ? 'PAUSED' : `TIME ${ctx.state.warp}×`) : '',
       });
     } else this.panel.hide();
@@ -201,6 +202,13 @@ export const autoland = {
     this.path.update(ctx, { at: this.o.toGo, shown: ctx.core.deck.onDeck > 0.5 ? 0.35 : 1, near: over ? Math.max(0.4, 1 - smooth(DECK.gate, DECK.hover, this.o.height)) : 0 });
     this.film.tick(ctx, ctx.dt);
     if (!this.film.on) { this.path.fresh(); this.shown = 0; if (this.score) this.scoreAt = ctx.now; }   // over: the score is up again
+  },
+
+  // The wind to reckon with: over the pad at the hover's height until the craft is in the air itself, and then where it is.
+  wind(ctx, pad, place) {
+    const ra = ctx.core.ringAir;
+    if (ra.inside > 0.5) return { along: ra.windAlong, across: ra.windAcross };
+    return windAt(ctx.core, (padAngle(pad) - (RING.deck.angle * Math.PI) / 180) * RING.floor, 0, DECK.hover);
   },
 
   // How the approach is flown, by place; and once down, its score.

@@ -11,7 +11,7 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v)), round = Math.round;
 
 // ---- the instrument's readings -----------------------------------------------------------------------------------
 export const SPEED_FULL = 90;    // m/s: the speed's bar, end to end
-export function readings(s, al, ra) {
+export function readings(s, al, ra, wind = null) {
   const phase = phaseOf(s, al), onPath = phase === AL_PH.final || phase === AL_PH.convert, slow = al.speed - al.speedRef;
   const up = wheelsUp(al), over = up - AIR_TOP_M, sigma = ra ? ra.sigma : 0;
   const left = s.prop - al.propNeed, coming = phase === AL_PH.depart || phase === AL_PH.capture;
@@ -31,6 +31,8 @@ export function readings(s, al, ra) {
     pull: { value: al.pull, share: clamp(al.pull, 0, 1) },
     // the air: how much of the floor's there is here, and its pressure; until there is any, how far below it begins
     air: { sigma, text: sigma > 0 && sigma < 0.0995 ? (sigma * 100).toFixed(1) : (sigma * 100).toFixed(0), under: sigma > 0 ? `${(ra.pressure / 1000).toFixed(ra.pressure < 9950 ? 1 : 0)} kPa` : over < 0.5 ? 'at the wheels' : over < 2000 ? `begins ${over.toFixed(0)} m below` : 'far below' },
+    // the wind it comes down into, or is in, as windSeen has it: null where there is none to speak of
+    wind: wind && wind.speed >= 0.3 ? { ...wind, text: `${wind.speed.toFixed(wind.speed < 9.95 ? 1 : 0)} m/s` } : null,
     // the propellant: what the way in has used, and what there will be in the tank once down, which is to be enough to leave on
     prop: { used: al.propUsed, need: al.propNeed, left, ok: left > AUTOLAND.reserve },
   };

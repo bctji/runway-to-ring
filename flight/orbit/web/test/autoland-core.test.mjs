@@ -15,7 +15,8 @@ import { AUTO, Core, PH, RING, SAS } from '../src/core.js';
 import { DECK_OUT, DECK_V } from '../src/deck-hud.js';
 import { DOCK_OUT } from '../src/dock-hud.js';
 import { cross, dot, length, sub, unit } from '../src/frames.js';
-import { RING_AIR_OUT, WORLD } from '../src/ring-air.js';
+import { RING_AIR_OUT, WIND_SEED, WINDS, WORLD } from '../src/ring-air.js';
+import { SCENE } from '../src/scenes-cards.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const built = resolve(process.env.ORBIT_CORE || join(here, '..', '..', 'build-wasm', 'orbit_core.js'));
@@ -140,4 +141,32 @@ test('handed back part of the way down, the autoland takes it from there; asked 
   while (!(d.onDeck > 0.5) && core.s.t - t0 < 400 && !core.s.crashed) core.step(25);
   assert.equal(Math.round(d.tdVerdict), DECK_V.landed);
   assert.equal(Math.round(d.tdPad), next);
+});
+
+test('in every wind the page offers the autoland comes down as softly, and in a fresh one so does a person on the cues', { skip: why }, async (t) => {
+  const { core, al, d, none } = await engaged();
+  if (none || core.m._oc_scene(SCENE.approach) !== 1) { t.skip(NONE); return; }
+  const said = [];
+  for (const [w, hand] of [[1, false], [2, false], [3, false], [2, true]]) {
+    core.m._oc_scene(SCENE.approach);   // a new flight each, and no wind until it is asked for
+    core.m._oc_ring_wind(WIND_SEED, WINDS[w].strength);
+    core.read();
+    if (hand) { core.auto(AUTO.off); core.sas(SAS.deck); }
+    const hands = hand ? person(core) : null, flown = new Flown(), t0 = core.s.t;
+    let met = 0, above = 0;
+    while (!(d.onDeck > 0.5) && core.s.t - t0 < 300 && !core.s.crashed) {
+      if (hands) hands();
+      core.step(1);
+      const v = Math.hypot(core.ringAir.windAlong, core.ringAir.windAcross);
+      if (core.ringAir.inside > 0.5) met = Math.max(met, v); else above = Math.max(above, v);
+      if (hand ? byHand(core.s, al) : [AL_PH.final, AL_PH.convert].includes(Math.round(al.phase))) flown.see(al, hand);
+    }
+    const r = flown.result(d);
+    assert.equal(core.s.crashed, 0, `${WINDS[w].name}, ${hand ? 'by hand' : 'the autoland'}`);
+    assert.equal(above, 0, 'none over the layer');
+    assert.ok(met > 2 * WINDS[w].strength, `${WINDS[w].name}: it met ${met.toFixed(1)} m/s`);
+    assert.ok(r.score >= (hand ? 70 : 95) && d.tdSink < (hand ? 1 : 0.5), `${WINDS[w].name}, ${hand ? 'by hand' : 'the autoland'}: scored ${r.score}, ${d.tdSink} m/s`);
+    said.push(`${WINDS[w].name}${hand ? ' by hand' : ''} (${met.toFixed(1)} m/s met): ${d.tdSink.toFixed(2)} m/s, ${d.tdOff.toFixed(2)} m off, scored ${r.score}`);
+  }
+  t.diagnostic(said.join('; '));
 });
