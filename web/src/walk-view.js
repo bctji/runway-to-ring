@@ -83,6 +83,11 @@ const CSS = `
   #walk-touch button { width: 62px; height: 62px; border-radius: 50%; font: 600 11px/1 var(--sans); letter-spacing: 0.06em; color: var(--ink);
     background: var(--glass); border: 1px solid var(--line); touch-action: none; -webkit-user-select: none; user-select: none; }
   #walk-touch button.on { border-color: var(--vector); color: var(--vector); }
+  @media (pointer: coarse) {   /* before the hangar's screen: its two keys, a way back, and nothing over the glass or under it */
+    body.walking.walk-reading #buttons, body.walking.walk-reading #stick, body.walking.walk-reading #walk-touch .ball, body.walking.walk-reading #walk-dot { display: none !important; }
+    body.walking.walk-reading #walk-touch { left: var(--edge-l); grid-template-columns: 2fr 1fr 1fr; }
+    body.walking.walk-reading #walk-touch button { width: auto; border-radius: 12px; }
+  }
   #walk-dot { display: none; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%;
     background: rgba(232, 238, 244, 0.75); box-shadow: 0 0 2px #000; }
   body.walking #walk-dot { display: block; }
@@ -198,6 +203,7 @@ function stop(ctx, text) {
     ctx.sound.set('walk', NaN);
   }
   document.body.classList.remove('walking');
+  relabel(false);
   for (const id of ['walk-power', 'walk-air']) { const el = document.getElementById(id); if (el) el.style.display = 'none'; }
   if (document.pointerLockElement) document.exitPointerLock();
   if (v.stage) v.stage.leave(ctx);
@@ -314,11 +320,21 @@ function bindTouch() {
   button('USE', () => { v.usePulse = true; });
   button('RUN', (b) => { if (atScreen('r')) return; v.touchRun = !v.touchRun; b.classList.toggle('on', v.touchRun); });
   // tapped, it drops a ball; held, it winds up a throw
-  button('BALL', () => { v.wind = { from: performance.now(), key: false }; }, () => {
+  const ball = button('BALL', () => { v.wind = { from: performance.now(), key: false }; }, () => {
     if (!v.wind || v.wind.key) return;
     if (performance.now() - v.wind.from < 220) { v.wind = null; v.touchBall = true; } else letGo();
   });
+  ball.className = 'ball';
   hud.appendChild(box);
+}
+
+// The touch screen's buttons as the hangar's screen has them, or as the walk does.
+const KEYS_THERE = { JUMP: 'SPACE', RUN: 'R', USE: 'BACK' };
+function relabel(reading) {
+  document.body.classList.toggle('walk-reading', reading);
+  for (const b of document.querySelectorAll('#walk-touch button')) {
+    for (const [walk, there] of Object.entries(KEYS_THERE)) if (b.textContent === (reading ? walk : there)) { b.textContent = reading ? there : walk; break; }
+  }
 }
 
 // What the walker means to do this frame: from the keys, a gamepad, the screen's stick and buttons.
@@ -582,6 +598,7 @@ function again(ctx) {
   v.cur = { ...v.core.o };
   v.look = { heading: v.core.o.heading, pitch: 0 };
   Object.assign(v, { down: null, readingOn: false, reading: 0, wind: null, ballMark: null, hall: -1 });
+  relabel(false);
   if (v.play) v.play.clear();
   if (v.world.markAt) v.world.markAt(null);
   if (v.world.jump) v.world.jump();
@@ -702,6 +719,7 @@ function lean(ctx) {
   v.readingOn = !v.readingOn;
   if (v.readingOn && document.pointerLockElement) document.exitPointerLock();
   if (v.readingOn && v.terminal) v.terminal.wake();
+  relabel(v.readingOn);
 }
 
 // A ball let go: dropped (speed nothing), or thrown.

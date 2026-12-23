@@ -513,7 +513,7 @@ export function walkLinesNarrow(lines, most = 6) {
   const head = lines.slice(0, 3);
   const tried = lines.filter((l) => /^(AIR|LIFT|JUMP|BALL) /.test(l));
   const rest = lines.filter((l) => /^(SPEED|CORIOLIS) /.test(l));
-  return [...head, ...tried, ...rest].slice(0, most).map((l) => l.replace(/ {2,}/g, ' '));
+  return [...head, ...tried, ...rest].slice(0, most).map((l) => l.replace(/ {2,}/g, ' ').replace(/^(AIR .* kPa), \d+% of the floor's/, '$1 ·'));
 }
 
 export { clamp, length };

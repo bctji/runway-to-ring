@@ -166,10 +166,41 @@ test('the open walk starts on every tier, and on a phone', { skip: why, timeout:
   try {
     for (const [q, size] of [['q=low', { width: 390, height: 664 }], ['q=high', { width: 640, height: 360 }]]) {
       const { p, errors } = await open(browser, `${q}&world=open&walk=craft`, size);
-      const r = await p.evaluate(() => { window.frames(100); const v = window.orbitSketch.ctx.walk.v; v.core.put(2090, 116); window.frames(3); return [v.on, window.line()]; });
+      const r = await p.evaluate(() => {
+        window.frames(100);
+        const o = window.orbitSketch, v = o.ctx.walk.v;
+        v.core.put(2090, 116);
+        window.frames(3);
+        // how high the Ring's plates stand as this tier draws them, against what is laid on them: rays down at the hangar's floor
+        const RF = 5000, tops = {};
+        const root = v.world.open ? v.world.scene : v.stage.scene, inv = (m) => m.clone().invert().elements;
+        v.stage.scene.updateMatrixWorld(true);
+        root.updateMatrixWorld(true);
+        const at = (e, [x, y, z], w) => [e[0] * x + e[4] * y + e[8] * z + e[12] * w, e[1] * x + e[5] * y + e[9] * z + e[13] * w, e[2] * x + e[6] * y + e[10] * z + e[14] * w];
+        const plates = [], sub = (a, b) => a.map((x, i) => x - b[i]), cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+        o.ctx.ring.group.traverse((m) => { if (m.isMesh && !m.isInstancedMesh && m.geometry.attributes.position) plates.push(m); });
+        for (let i = 0; i < 60; i++) {
+          const th = (2042 + i * 0.97) / RF, O = [(RF - 3) * Math.sin(th), 100 + (i % 7) * 5, (RF - 3) * Math.cos(th)], D = [Math.sin(th), 0, Math.cos(th)];
+          for (const m of plates) {
+            const e = inv(m.matrixWorld), a = at(e, O, 1), d = at(e, D, 0), P = m.geometry.attributes.position, I = m.geometry.index, n = I ? I.count : P.count, V = (k) => { const j = I ? I.getX(k) : k; return [P.getX(j), P.getY(j), P.getZ(j)]; };
+            for (let k = 0; k < n; k += 3) {
+              const A = V(k), E = sub(V(k + 1), A), F = sub(V(k + 2), A), p_ = cross(d, F), det = dot(E, p_);
+              if (Math.abs(det) < 1e-12) continue;
+              const q_ = sub(a, A), u = dot(q_, p_) / det;
+              if (u < 0 || u > 1) continue;
+              const r_ = cross(q_, E), w = dot(d, r_) / det;
+              if (w < 0 || u + w > 1) continue;
+              const t = dot(F, r_) / det;
+              if (t > 0 && t < 4) tops[i] = Math.max(tops[i] ?? -9, 3 - t);
+            }
+          }
+        }
+        return { on: v.on, line: window.line(), rays: Object.keys(tops).length, top: Math.max(...Object.values(tops)) };
+      });
       assert.deepEqual(errors, [], q);
-      assert.equal(r[0], true, q);
-      assert.match(r[1], /^WALK · THE HANGAR/, q);
+      assert.equal(r.on, true, q);
+      assert.match(r.line, /^WALK · THE HANGAR/, q);
+      assert.ok(r.rays > 50 && r.top < 0.012, `${q}: the Ring's plates stand ${(1000 * r.top).toFixed(1)} mm up through a floor laid at 12 (${r.rays} rays)`);
       await p.close();
     }
   } finally {

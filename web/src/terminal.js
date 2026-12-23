@@ -400,9 +400,9 @@ export class Terminal {
 
   // The status line, leant in.
   status(touch) {
-    const s = this.screen, back = touch ? 'USE' : 'E';
+    const s = this.screen;
     const line = `A SCREEN · STEP ${s.gas.steps.toLocaleString('en')}${s.home ? ' · HOME, TO THE LAST BIT' : ''}`;
-    return { line, hint: touch ? `JUMP: scatter and run · RUN: reverse · ${back}: step back` : `Space: scatter and run · R: reverse · ${back}: step back` };
+    return { line, hint: touch ? 'SPACE: scatter and run · R: reverse' : 'Space: scatter and run · R: reverse · E: step back' };
   }
 
   dispose() {
