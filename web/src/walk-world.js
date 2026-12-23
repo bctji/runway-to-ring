@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { RING } from './core.js';
 import { BOX, WALK, WHERE } from './walk-core.js';
 import { DECK, DECK_A, DECK_DOOR, DECK_HALF, DECK_WALL } from './ring-plan.js';
+import { walkLights } from './ground-light.js';
 import { BULKHEADS, DECK_LEN, DECK_MID, HALF, RF, RIM_R, ROOF_R, SEALED, SECTOR, STREET, WALK_TIERS, fromDeck, outward, spinward } from './walk-math.js';
 
 const SECTORS = WALK.streets;         // the floor in sixty parts, each centred on its cross street
@@ -889,8 +890,10 @@ function sign(text, B, s, c, h, w) {
 // ---- the whole --------------------------------------------------------------------------------
 
 export class WalkWorld {
-  // boxes: the core's plan (WalkCore.boxes())
-  constructor(boxes) {
+  // boxes: the core's plan (WalkCore.boxes()); ctx: the page's (main.js): the Ring's own drawing and which world it is in
+  constructor(boxes, ctx = {}) {
+    this.ctx = ctx;
+    this.open = Boolean(ctx.core && ctx.core.ringAir && ctx.core.ringAir.open > 0.5);
     this.light = makeLight();
     const mats = {
       floor: material(FLOOR_FRAGMENT, this.light),
@@ -900,19 +903,26 @@ export class WalkWorld {
     };
     this.mats = mats;
     this.tier = null;
+    this.earthAt = new THREE.Vector3();
+    this.camera = null;                     // the walker's (walk-view.js)
     this.smallFar = Infinity;
     this.scene = new THREE.Scene();
+    this.lights = walkLights(this.scene);
     this.band = new THREE.Group();          // the rim floor and all that stands in the band
     this.sectors = [];
-    for (let j = 0; j < SECTORS; j++) {
-      const sector = buildSector(j, boxes, mats);
-      this.sectors.push(sector);
-      this.band.add(sector);
+    if (!this.open) {
+      for (let j = 0; j < SECTORS; j++) {
+        const sector = buildSector(j, boxes, mats);
+        this.sectors.push(sector);
+        this.band.add(sector);
+      }
+      this.band.add(buildShafts(boxes, mats));
     }
-    this.band.add(buildShafts(boxes, mats));
     this.outside = new THREE.Group();       // what is seen from outside the hub: the spokes and tubes, the hub
-    for (let k = 0; k < RING.spokes; k++) this.outside.add(buildSpoke(k, mats));
-    this.outside.add(buildHub(mats));
+    if (!this.open) {
+      for (let k = 0; k < RING.spokes; k++) this.outside.add(buildSpoke(k, mats));
+      this.outside.add(buildHub(mats));
+    }
     this.lobby = buildLobby(boxes, mats);
     this.cars = [];
     this.doors = [];
@@ -943,6 +953,33 @@ export class WalkWorld {
     this.scene.add(this.band, this.outside, this.lobby, this.ball, this.mark);
   }
 
+  // Where the light comes from, the Ring's frame, each frame: sun, earth unit; lit: whether the Earth lets the Sun by;
+  // litPart: how much of the face the Earth turns this way is in the Sun; t: the flight's clock, s
+  setLight({ sun, lit, earth, litPart, t }) {
+    const L = this.light;
+    L.uSun.value.set(...sun);
+    L.uSunLight.value.set(...(lit ? [1.75, 1.65, 1.5] : [0, 0, 0]));
+    L.uHaze.value.set(...(lit ? [0.34, 0.38, 0.44] : [0.2, 0.22, 0.26]));
+    L.uEarth.value.set(...earth);
+    L.uEarthLight.value.set(...[0.10, 0.13, 0.19].map((x) => x * litPart));
+    this.sky = { sun, lit, earth, litPart, t };
+    this.lights.sun.position.set(...sun);
+    this.lights.sun.intensity = lit ? 3.2 : 0;
+  }
+
+  // The Ring itself, as ring.js draws it from outside, stood in the walk's own frame: its spokes, its hub and, in the
+  // open world, the whole of its land. main.js takes it back when the walk is over.
+  borrow() {
+    const ring = this.ctx.ring;
+    if (!ring || !this.open || !this.sky) return;
+    const { sun, lit, earth, t } = this.sky;
+    if (ring.group.parent !== this.scene) this.scene.add(ring.group);
+    ring.group.visible = true;
+    ring.scene = { earth: this.earthAt.set(...earth), t, craft: null };
+    ring.update([0, 0, 0], [0, 1, 0], [1, 0, 0], t, sun, lit ? 1 : 0, this.ctx.renderer.getPixelRatio());
+    if (ring.open) ring.open.camera = this.camera;   // it learns its camera from what it draws near the eye, and there is nothing yet
+  }
+
   // settings: a graphics tier's (quality.js); the walk takes its name. Rebuilds the shaders when it changes.
   setQuality(settings) {
     const name = settings && WALK_TIERS[settings.name] ? settings.name : 'medium';
@@ -966,6 +1003,7 @@ export class WalkWorld {
   // what blinks
   update(o, dt, eye = null, t = 0) {
     this.light.uTime.value = t;
+    this.borrow();
     if (eye) {
       for (const sector of this.sectors) {
         const small = sector.userData.small;

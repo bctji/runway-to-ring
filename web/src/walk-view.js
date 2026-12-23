@@ -14,6 +14,7 @@ import {
   walkLinesNarrow, walkStatus,
 } from './walk-math.js';
 import { helpHtml } from './input.js';
+import { openSkyWindow } from './ground-light.js';
 import { WalkWorld } from './walk-world.js';
 
 const WARPS = [1, 2, 5, 10, 25, 50];
@@ -117,8 +118,9 @@ function start(ctx, place) {
     if (!ctx.core.walk && ctx.core.addBlock) ctx.core.addBlock('walk', '_oc_walk_out', '_oc_walk_out_len', WALK_OUT);
   }
   if (!v.world) {
-    v.world = new WalkWorld(v.core.boxes());
+    v.world = new WalkWorld(v.core.boxes(), ctx);
     v.cam = new THREE.PerspectiveCamera(60, 1, 0.05, NEAR_SPLIT);
+    v.world.camera = v.cam;
     v.toEcef = ctx.frames.threeToEcef(ctx.START.lat, ctx.START.lon);
   }
   const o = v.core.reset(place);
@@ -288,14 +290,9 @@ function draw(ctx, o, f) {
   const sun = siteDirToRing(F, sunSite);
   v.sun = sun;
   const lit = fr.inSight(fr.add(eyeSite, fr.scale(sunSite, 2e7)), eyeSite, 0);
-  const L = v.world.light;
-  L.uSun.value.set(...sun);
-  L.uSunLight.value.set(...(lit ? [1.75, 1.65, 1.5] : [0, 0, 0]));
-  L.uHaze.value.set(...(lit ? [0.34, 0.38, 0.44] : [0.2, 0.22, 0.26]));
   // the Earth: where it is from the ring, and how much of the face it turns to the ring the Sun lights
   const toEarth = fr.unit(fr.sub([0, 0, -fr.RE], eyeSite)), litPart = 0.5 * (1 - fr.dot(sunSite, toEarth));
-  L.uEarth.value.set(...siteDirToRing(F, toEarth));
-  L.uEarthLight.value.set(...[0.10, 0.13, 0.19].map((x) => x * litPart));
+  v.world.setLight({ sun, lit, earth: siteDirToRing(F, toEarth), litPart, t: s.t });
   v.world.update(o, ctx.dt, eye, ctx.now / 1000);
 
   const where = Math.round(o.where), enclosed = where === WHERE.hub || (where === WHERE.lift && o.liftR < WALK.lobby + 1);
@@ -363,7 +360,7 @@ function drawPasses(ctx, { enclosed, camera, rel, alt, eye, eyeSite, sunSite, F,
   cam.aspect = aspect;
   cam.updateMatrixWorld();
   const m = cam.matrixWorld.elements;
-  const win = enclosed ? null : skyWindow(eye, { right: [m[0], m[1], m[2]], up: [m[4], m[5], m[6]], fwd: [-m[8], -m[9], -m[10]] }, fov, aspect);
+  const win = enclosed ? null : (v.world.open ? openSkyWindow : skyWindow)(eye, { right: [m[0], m[1], m[2]], up: [m[4], m[5], m[6]], fwd: [-m[8], -m[9], -m[10]] }, fov, aspect);
   v.skyWindow = win;
   // the sky, from the eye's place in the site frame, where it can be seen
   if (win) {
