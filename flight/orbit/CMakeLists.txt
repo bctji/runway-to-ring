@@ -19,7 +19,7 @@ endif()
 # core/, its exports in core/exports/ and its tests in test/test_<part>.cpp.
 set(ORBIT_CORE_SOURCES
   core/orbit_core.cpp core/return.cpp core/dock.cpp core/deck.cpp core/deck_plan.cpp core/socp.cpp core/fd.cpp
-  core/walk.cpp core/sky.cpp core/wind.cpp core/ring_air.cpp core/autoland.cpp core/tv.cpp core/boom.cpp core/scene.cpp)
+  core/walk.cpp core/sky.cpp core/wind.cpp core/ring_air.cpp core/autoland.cpp core/tv.cpp core/boom.cpp core/scene.cpp core/craft.cpp)
 
 add_library(orbit_core STATIC ${ORBIT_CORE_SOURCES})
 target_include_directories(orbit_core PUBLIC core)
@@ -37,7 +37,7 @@ target_link_libraries(orbit_fingerprint PRIVATE orbit_core)
 # One test program for each part of the core; each names its tests in lines of its own that read
 # "// TEST: <name>", and is registered here from them, so a part's tests change with its file.
 enable_testing()
-foreach(part orbit return dock deck fd walk sky wind ring_air autoland tv boom scene invariants socp)
+foreach(part orbit return dock deck fd walk sky wind ring_air autoland tv boom scene craft invariants socp)
   set(src ${CMAKE_CURRENT_SOURCE_DIR}/test/test_${part}.cpp)
   add_executable(test_${part} ${src})
   target_link_libraries(test_${part} PRIVATE orbit_core)
