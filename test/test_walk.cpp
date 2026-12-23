@@ -1241,7 +1241,7 @@ void outByTheGate() {
     for (const double end : {-1.0, 1.0}) {
         const double s = DECK_MID + end * DECK_HALF, way = end < 0 ? ANTI : SPIN;
         tellRound(s + end * 30, 0, level, dryAll);
-        for (const double c : {0.0, -OC_WALK_GATE_C_M, OC_WALK_GATE_C_M, OC_WALK_GATE_M / 2 - 0.35}) {
+        for (const double c : {0.0, end < 0 ? OC_WALK_GATE_A0_M : OC_WALK_GATE_B0_M, end < 0 ? OC_WALK_GATE_A1_M : OC_WALK_GATE_B1_M, OC_WALK_GATE_M / 2 - 0.35}) {
             tellRound(s + end * 30, c, level, dryAll);
             CHECK(oc_walk_put(s - end * 10, c) == 1, "on the deck before the gate at c %.0f", c);
             go(way, 14);
