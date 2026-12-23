@@ -29,6 +29,7 @@ import { fd } from './fd-view.js';
 import { front } from './front-view.js';
 import { fx } from './fx.js';
 import { map } from './map.js';
+import { opening } from './opening-view.js';
 import { pads } from './pads-view.js';
 import { replay } from './replay-view.js';
 import { ret } from './return-view.js';
@@ -49,4 +50,5 @@ import { walk } from './walk-view.js';
 // and last the sound barrier's shake) come before the flight director and the effects, so that what those draw is drawn
 // from where the eye is.
 // tv before ret: its line stands for the hand's while the mode is on, on the way home too; and showing after sky, for the lens.
-export const FEATURES = [front, tour, ringAir, ringView, sky, dock, tv, showing, ret, walk, map, deck, autoland, boom, replay, challenges, scenes, pads, fd, fx, sound, perf];
+// The opening's shot is the first of those that place the eye: all the others are for a craft that is on its way.
+export const FEATURES = [front, tour, ringAir, ringView, sky, dock, opening, tv, showing, ret, walk, map, deck, autoland, boom, replay, challenges, scenes, pads, fd, fx, sound, perf];
