@@ -61,7 +61,23 @@ void ARtrRing::Shape(bool bOpen)
 	if (bMadeByCode)
 	{
 		std::vector<rtr::Shape> Shapes;
-		rtr::Build(Band, rtr::Load(bOpen ? TEXT("ring-open.glb") : TEXT("ring.glb"), &Shapes) ? Shapes : rtr::plainRing(bOpen));
+		const std::vector<rtr::Shape> Plain = rtr::plainRing(bOpen);
+		if (rtr::Load(bOpen ? TEXT("ring-open.glb") : TEXT("ring.glb"), &Shapes))
+		{
+			// the page paints its pads and the port's key in other modules than the Ring's own, so they are not in the file
+			for (const rtr::Shape& Each : Plain)
+			{
+				if (Each.name == "pads" || Each.name == "key")
+				{
+					Shapes.push_back(Each);
+				}
+			}
+		}
+		else
+		{
+			Shapes = Plain;
+		}
+		rtr::Build(Band, Shapes);
 	}
 }
 
