@@ -568,9 +568,9 @@ jet, stops over the pad, and sets itself down. (`core/autoland.cpp`, `orbit_auto
 | | | out from the pad | over the floor | speed | what the craft weighs |
 |---|---|---|---|---|---|
 | the fix, where the path begins | 125 s | 3,435 m | 200 m | 80.0 m/s | 0.37 g |
-| the decision point: go on, or wave off | 164 s | 763 m | 60 m | 47.5 m/s | 0.61 g |
+| the decision point: go on, or wave off | 165 s | 763 m | 60 m | 47.5 m/s | 0.61 g |
 | the hover | 194 s | 0 | 20 m | 0 | 0.99 g |
-| on the pad | 211 s | 0 | | 0.25 m/s down | 1 g |
+| on the pad | 212 s | 0 | | 0.25 m/s down | 1 g |
 
 **The path.** In the floor's own coordinates, metres of arc out from the pad and metres up from the floor, it is a
 straight line down at 3°, as an airliner's is over flat ground. But the floor curves, and turns once in 142 s, and the
@@ -620,14 +620,30 @@ alone, with no clock to chase: the velocity wanted where the craft is, in the re
 shadow flies the capture on until the fix. In the open Ring the hold lets the craft down faster the higher it is, or the
 path could not be kept with it. Shift-C hands it back, from wherever on the path that is.
 
+**As onto a carrier** (`oc_autoland_manner`): the same path, the same rules and the same look at every way first, but
+tighter and faster, for a crew strapped in. The thrust leans back 22° and the cabin sits at 24°, so it can come to the fix
+at 99 m/s and slow at up to 3.7 m/s²; it is pushed at up to 13 m/s² on the way there, with changes of up to 2.5 m/s³; and it
+goes down as soon as it is over the pad. In the air's skin the wing, at 27° to the wind, carries most of it, and the drive
+runs down to a fourteenth of its thrust. 151 s from the hold point and 1,036 kg, against 213 s and 1,364 kg.
+
+**The way out** (`oc_autoland_depart`) matches the way in: it is the same path seen in a mirror and run backward. The frame's
+equations are the same in that mirror, so the same schedule serves with its clock running the other way: straight up off the
+deck, and out along the curve against the spin, away from the pad and up at 3°, to 200 m and 80 m/s after 79 s, the craft
+growing lighter all the way. Only the cabin is not the way in's: nose up 6°, the drive leaning by its swivel alone, which
+comes aft as the speed does, so that a passenger is pushed from behind, as in any take-off. From the path's end a plan as
+gentle as the capture's takes it on: one more push, up to nine tenths of a g, along and away from the floor; 55 s of coast,
+weightless, turning to face the hub; and a stop at the approach's hold point, whose crew then holds it. R flies home from
+there. It lifts from wherever over the deck the craft stands or hovers, and turns it about first if it faces the wrong way,
+as the deck's crew leaves it; and is refused if it would come to the hold point with under 500 kg.
+
 From the tests (`test/test_autoland.cpp`; the numbers are the tests' own, and not certified in `evidence/`):
 
 | | |
 |---|---|
-| from the hold point, to each of the three pads | 212 to 213 s, 1,363 kg; the touch at 0.25 m/s, 0.00 m off the centre, 0.04° off level. The specification's estimate was 200 s and 1.28 t; the deck crew's own way in, out of comfort's reach, takes 119 s and 711 kg |
-| what a passenger feels, all the way down | at most 1.06 g; the push within 3.7° of straight through the seats; no change of it faster than 1.02 m/s³ (a lift's is 1 to 2), and between the fix and the hover 0.59; the cabin turning at 5.4° a second at most; the wings within 0.2° of level from the fix to the hover |
+| from the hold point, to each of the three pads | 211 to 214 s, 1,363 to 1,367 kg; the touch at 0.25 m/s, 0.00 m off the centre, 0.04° off level. The specification's estimate was 200 s and 1.28 t; the deck crew's own way in, out of comfort's reach, takes 119 s and 711 kg |
+| what a passenger feels, all the way down | at most 1.06 g; the push within 3.4° of straight through the seats; no change of it faster than 1.02 m/s³ (a lift's is 1 to 2), and between the fix and the hover 0.59; the cabin turning at 5.5° a second at most; the wings within 0.2° of level from the fix to the hover |
 | on the path | nominally 2 cm off it at most from the fix to the decision point; the fix itself met to 2 cm and 0.01 m/s |
-| clear of the Ring | nothing but the floor nearer than 78 m to any part of the craft; under the yoke spinward of the deck by 120 to 162 m |
+| clear of the Ring | nothing but the floor nearer than 79 m to any part of the craft; under the yoke spinward of the deck by 120 to 162 m |
 | the air | none, exactly, until 49.96 m; the drive at 0.46 of its thrust at most in the conversion |
 | from orbit, 25 km off; let go from the port; from inside the wheel; from a hover over the deck | 942 s; 272 s; 203 to 282 s; 40 to 60 s |
 | from forty places all over the wheel | 30 taken, and all 30 land, as gently as from the hold point (1.02 m/s³, 5.9° a second); 10 refused, a spoke too near |
@@ -636,7 +652,11 @@ From the tests (`test/test_autoland.cpp`; the numbers are the tests' own, and no
 | shoved off the path eleven ways, and called off twice | waved off each time for the right reason, never under 20 m, a hover at 59 to 62 m, and landed |
 | the time and the propellant it says are left | right to 2.8 s and 3.0 % all the way from the plan to the touch |
 | by hand, on the cues, taken over at five places from the fix to 10 s from the hover | landed on the pad each time, at 0.27 m/s, at most 0.58 m off the path |
-| with as little propellant as it will take, 2,852 kg | lands with 1,537 |
+| with as little propellant as it will take from the hold point, 2,846 kg | lands with 1,530; and from a place among the spokes whose plan costs 34 m/s more than it first reckoned, 2,903 and 1,516 |
+| as onto a carrier, to each pad | 151 s, 1,036 kg; at the fix to 6 cm, on the path to 7 cm; the touch at 0.29 m/s; at most 1.30 g, 2.5 m/s³, 11.9° a second. With the pools' errors and a wind of any strength, 40 of 40 land, the hardest at 0.44 m/s |
+| the way out, from each pad | at the hold point in 191 s for 1,250 kg, 4 cm off it, still; at most 1.10 g, 1.06 m/s³, 4.4° a second; never sinking; 72 to 99 m clear |
+| the way out from where the deck's crew leaves the craft, facing the other way | 215 s, 1,636 kg: 370 kg of it to turn about over the pad, at 8° a second |
+| the way out with everything wrong, as in the pools, and a wind of any strength | 40 of 40 reach the hold point, 0.7 m off it at the worst; 1,233 kg on the mean |
 
 **The Monte Carlo** is drawn as the deck crew's is (the drive and the mass each 2 % wrong, the swivel late, the
 navigation 0.3 m and 0.05 m/s wrong an axis; up to 50 m and 0.5 m/s off the hold point on each axis), and besides at any
@@ -1488,9 +1508,6 @@ On the owner's list, none of it built yet:
   shows up as a pad with more axes: the throttle's lever as the throttle's position, not its rate; the
   stick's twist or the pedals as yaw; a button for the thrust-vectoring mode; a page to bind them. The
   keyboard keeps = and − for the throttle (not Shift or Ctrl: Ctrl with W, a flying key, closes the tab).
-- **A departure to match the autoland's approach**: up off the pad and out along the curve, in the open Ring; and a
-  tighter, faster way in, as onto a carrier, for whoever asks for it.
-
 ## Handoff to Unreal
 
 `handoff/README.md` starts a kit for building this sketch in Unreal Engine 5.8 from cold on another machine: what it settles against the canon, the port part by part, the first slice, the licence (settled: MIT), the open Ring's air and the autoland into it, specified (`handoff/RING_AIR_SPEC.md`), and the zip to carry.

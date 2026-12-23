@@ -285,7 +285,7 @@ past at 221.5 m/s), and the pull is lightest that way. Spinward, the same path w
 | phase | from | does | to the next when |
 |---|---|---|---|
 | TRANSFER | the engage, if no plan may start where the craft is (beside the hub, far off) or none is clear | to the hold point, on the small thrusters | there, still |
-| DEPART | the choice of a plan, 17 made in 0.34 s | turns for the plan's first push, and pushes out | that push is over |
+| DEPART | the choice of a plan, 17 made in 0.34 s (a few more if the one chosen has not settled) | turns for the plan's first push, and pushes out | that push is over |
 | CAPTURE | the coast | weightless, turning once for the push to come; then that push, whose end is the FAF's state, the force included; the plan made again every 8 s, then 3, until 8 s before the push | the plan's end: the FAF |
 | FINAL | the FAF | the path and the schedule (§4.5); vacuum all the way | at the DP: continue if within the DP's window, else WAVE-OFF |
 | CONVERT | the DP | the same law down the path's last 763 m; through the skin into the air (from 50 m, going 43 m/s, to 30 m, going 26, in 11 s) | at the hover point, within 3 m and 1 m/s |
@@ -339,27 +339,27 @@ From the hold point to the middle pad, flown on the core:
 | t | phase begins | out | h | along the floor | pull | drive | propellant used |
 |---|---|---|---|---|---|---|---|
 | 0 s | DEPART | | the hold point | 0 | 0 | | 0 |
-| 19.2 s | CAPTURE, the coast | | 4,632 m | 15 m/s | 0 | shut | 83 kg |
-| 93.9 s | its push | 7,731 m | 859 m | 184 m/s | | | |
-| 124.7 s | FINAL | 3,432 m | 199.9 m | 79.9 m/s | 0.374 g | 0.18 | 391 kg |
-| 164.3 s | CONVERT | 762 m | 59.9 m | 47.5 m/s | 0.606 g | 0.29 | 714 kg |
-| 193.6 s | HOVER | 1 m | 20.0 m | 1.0 m/s | 0.988 g | 0.46 | 1,065 kg |
-| 195.8 s | DESCEND | 0 | 20.0 m | 0 | 0.996 g | 0.46 | 1,100 kg |
-| 211.3 s | the touch | 0 | | 0 | 1 g | | 1,356 kg |
+| 21.8 s | CAPTURE, the coast | | 4,576 m | 16 m/s | 0 | shut | 84 kg |
+| 94.4 s | its push | 7,718 m | 865 m | 183 m/s | | | |
+| 125.2 s | FINAL | 3,433 m | 199.9 m | 79.9 m/s | 0.374 g | 0.18 | 393 kg |
+| 164.7 s | CONVERT | 762 m | 59.9 m | 47.5 m/s | 0.606 g | 0.29 | 716 kg |
+| 194.1 s | HOVER | 1 m | 20.0 m | 1.0 m/s | 0.988 g | 0.46 | 1,066 kg |
+| 196.2 s | DESCEND | 0 | 20.0 m | 0 | 0.996 g | 0.46 | 1,101 kg |
+| 211.8 s | the touch | 0 | | 0 | 1 g | | 1,358 kg |
 
 ### 4.7 Propellant
 
 | part | estimated by the point mass | flown |
 |---|---|---|
-| CAPTURE, from the hold point | about 130 s, 314 kg | 125 s, 391 kg |
-| FINAL and CONVERT, the FAF to the hover point | 49.5 s, 635 kg | 69 s, 674 kg |
-| the hover and the descent | 20.2 s, 335 kg | 19 s, 297 kg |
-| **the autoland** | **about 200 s, about 1.28 t** | **213 s, 1.36 t** |
+| CAPTURE, from the hold point | about 130 s, 314 kg | 125 s, 393 kg |
+| FINAL and CONVERT, the FAF to the hover point | 49.5 s, 635 kg | 69 s, 673 kg |
+| the hover and the descent | 20.2 s, 335 kg | 19 s, 298 kg |
+| **the autoland** | **about 200 s, about 1.28 t** | **213 s, 1.36 t** (as onto a carrier, 4.11, 151 s and 1.04 t) |
 | the least-propellant crew (`test_deck`'s, from the hold point) | | 119 s, 711 kg |
 
 The crew refuses the autoland if it would land with less than `OC_AL_RESERVE_KG`, 1,500 kg: enough to take off
 again and fly home. It reckons that at the engage, and again with its plan made; from the hold point it takes the
-craft with 2,852 kg and no less.
+craft with 2,846 kg and no less.
 
 ### 4.8 Clearances
 
@@ -367,7 +367,7 @@ From the FAF on, the craft is inside the band, under the yokes' level, where not
 floor, low buildings (under 25 m, §3.5) and the walls 500 m to either side. The path is over 60 m until
 the DP, which is 763 m out: for the spinward pad 413 m past the deck's end, over the land. Before the fix
 CAPTURE plans among the spokes, 85 m off the Ring's plane. A sweep over the whole flight holds every part of the
-Ring at least 30 m from the craft (RA10): 78 m at the least.
+Ring at least 30 m from the craft (RA10): 79 m at the least.
 
 ### 4.9 What the craft changed, and why
 
@@ -382,7 +382,36 @@ Ring at least 30 m from the craft (RA10): 78 m at the least.
 | `deck_plan`'s plan with another end | a plan whose force runs straight from node to node | the deck crew's holds its force over each interval and may step it by 5 m/s³; a passenger would feel each |
 | 60 m off the spokes' plane | 85 m, and 70 m inside the yokes | RA10's 30 m for the wings, too; and a straight way from far out in the wheel to the fix goes through a yoke |
 | nothing of the hub | every way looked at whole first | from beside the hub, 39 of 235 starts struck it, its radiators or its solar arrays |
-| the touch at the deck crew's 0.3 m/s | 0.25 m/s | the descent is slewed for comfort, and the navigation's error comes on top: 0.41 m/s at the worst of the pool |
+| the touch at the deck crew's 0.3 m/s | 0.25 m/s | the descent is slewed for comfort, and the navigation's error comes on top: 0.38 m/s at the worst of the pool |
+
+### 4.10 The way out, to match
+
+`oc_autoland_depart`, from the deck. Turn the frame's equations over in a mirror and run them backward and they are the
+same: the slowing a lean λ of the thrust gives a craft coming in is the gathering of speed the same lean, forward, gives
+one going out. So the way out is §4.3's path on the pad's other side, on §4.3's schedule with its clock running up.
+
+| phase | from | does | to the next when |
+|---|---|---|---|
+| LIFT | the deck, or a hover low over it | the push comes up under the craft from 2 m/s² short of its weight, at 1 m/s³, until its legs let go; up toward the hover's 20 m; the nose, if it is not against the spin, turned about the vertical at up to 10°/s once the legs are clear | 12 m up, the nose within 5° |
+| CLIMB | there | h = 20 m + s · tan 3° away from the pad, 13° of lean forward: 200 m up and 80 m/s after 72 s; the cabin 6° nose up, the swivel at 71° | the path's end |
+| AWAY | there | a plan (§4.5) chosen in the path's last 0.7 s, its great push first: at most 9 m/s², 1 m/s³ and 4°/s, and in its first 14 s not under 3 m/s² as it swings from up to along, or it all but lets go and the craft sinks 10 m; a coast; the stop | the approach's hold point, 0.04 m off it, still |
+
+Flown: 191 s and 1,250 kg from pad to hold point; 1.10 g, 1.06 m/s³ and 4.4°/s at the most. It is refused if it would
+come there with less than 500 kg (`OC_AL_HOME_KG`): the flight home takes 413.
+
+### 4.11 As onto a carrier
+
+`oc_autoland_manner(OC_AL_CARRIER)`: the same path, so the same gates and the same deviations, flown harder.
+
+| | the airliner's | the carrier's |
+|---|---|---|
+| the thrust's lean, the cabin, the last seconds they are eased off in | 13°, 15°, 8 s | 22°, 24°, 5 s |
+| at the FAF; at the DP; from the one to the hover | 80 m/s; 47.5 m/s; 69 s | 98.7 m/s; 60.6 m/s; 54 s |
+| the capture's push, its change, its turn | 9 m/s², 1 m/s³, 4°/s | 13 m/s², 2.5 m/s³, 8°/s |
+| the descent from the hover; the touch | 2 m/s; 0.25 m/s | 3.5 m/s; 0.29 m/s |
+| from the hold point | 213 s, 1,364 kg | 151 s, 1,036 kg |
+
+A person's cues are the airliner's in either: the deck hold cannot slow at the carrier's 3.7 m/s².
 
 ## 5. What the pilot sees and hears
 
