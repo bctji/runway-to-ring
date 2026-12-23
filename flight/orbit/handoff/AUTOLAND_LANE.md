@@ -144,48 +144,61 @@ at 10°/s; a State is 17 kB and WebAssembly's stack 64.
 | refusals, reserve, every readout, `oc_autoland_pad`, `oc_autoland_waveoff` | done |
 | the flight director's shadow (OC_FD_PH_AL_CAPTURE, FINAL, CONVERT, DESCEND) and the cues by place | done |
 | the start point at the fix (OC_SCENE_APPROACH, in pads-scenes' `core/scene.cpp`) | done |
-| `test/test_autoland.cpp`, 21 tests; the development pool, draws 1 to 100: 100 land, 1,371 kg and 216 s on the mean | done, native |
-| the held-out pool | **not flown**: draws 40001 to 40100, once, when the law is final |
-| WebAssembly, the page's tests, each test shown able to fail | to do |
-| README, INVARIANTS.md, the spec's changes; a fresh attack; the first report | to do |
+| stretch: the departure (`oc_autoland_depart`), any pad, taken part way down, the carrier's manner (`oc_autoland_manner`) | done |
+| `test/test_autoland.cpp`, 30 tests but one flown; the development pool, draws 1 to 100: 100 land | done, native |
+| each test shown able to fail: `.lane/autoland/mut_autoland.py`, 58 breakages | see §6 |
+| README, INVARIANTS.md (O26 to O29, O34, O35, G50 to G53), the spec's section 4 as built | done, but for the held-out pool's row |
+| an independent review of 16a0413 | asked for; its findings to be fixed (§6) |
+| the held-out pool | **not flown**: draws 40001 to 40100, once, when the law is final (`monte_carlo_held_out`) |
+| the gate on the final head, both builds and the page; the handover report | to do |
 
-Nominal, from the hold point, any pad: 213 s, 1,363 kg; the coast at 19 s, the fix at 125, the decision point at 164, the
-hover at 194; sink 0.25 m/s, 0.00 m off; at most 1.02 m/s³, 5.4°/s, 1.06 g, the push within 3.7° of the seats; 78 m clear.
+Nominal, from the hold point, any pad: 213 s, 1,364 kg; the coast at 22 s, the fix at 125, the decision point at 165, the
+hover at 194; sink 0.25 m/s, 0.00 m off; at most 1.02 m/s³, 5.5°/s, 1.06 g, the push within 3.4° of the seats; 79 m clear.
+The way out 191 s, 1,250 kg. As onto a carrier 151 s, 1,036 kg, 1.30 g.
 
-**Contracts changed, to tell the integrating session:** GLIDE and DECIDE_SPEED (told); `oc_autoland_pad(pad)`,
-`oc_autoland_waveoff()`, OC_AL_PAD_LATE_S; four OC_FD_PH_AL_* phases and their labels in `web/src/fd-hud.js`;
-`autolandAtFix` for the start point; the pilot's deck hold sinks faster from higher in the open world.
+**Contracts changed:** told to the integrating session on 23 December, but for the last line of these: GLIDE 3, DECIDE_SPEED
+47.6; `oc_autoland_pad(pad)`, `oc_autoland_waveoff()`, OC_AL_PAD_LATE_S; four OC_FD_PH_AL_* phases and their labels in
+`web/src/fd-hud.js`; the pilot's deck hold sinks faster from higher in the open world; OC_AL_REFUSED also says why a craft was
+given back. **And to tell:** `oc_autoland_depart()`, OC_AL_PH_LIFT, CLIMB, AWAY (10 to 12), OC_AL_HOME_KG;
+`oc_autoland_manner(manner)`, OC_AL_AIRLINER, OC_AL_CARRIER. The page has nothing that asks for either yet.
 
 **Files touched outside this lane's:** `core/scene.cpp`, `test/test_scene.cpp` (the start point at the fix),
-`core/dock.cpp` and `core/internal.h` (dockSafeAim from a place and a time), `web/src/autoland-hud.js` (two numbers),
-`web/src/fd-hud.js`, `web/test/fd.test.mjs` (the director's phases), `test/test_invariants.cpp` (FdState's size).
+`core/dock.cpp` and `core/internal.h` (dockSafeAim from a place and a time), `CMakeLists.txt` (WebAssembly's stack),
+`web/src/autoland-hud.js` (two numbers), `web/src/fd-hud.js`, `web/test/fd.test.mjs` (the director's phases),
+`web/src/scenes-cards.js` (the approach's card), `test/test_invariants.cpp` (FdState's size).
 
 ## 5. How to build, test and compare
 
 From `flight/orbit`: `bash tools/setup.sh` on a new machine; `cmake -S . -B build && cmake --build build -j4` (sources and
-tests are found by themselves, so configure again after adding one); `ctest --test-dir build -j4` (3.6 minutes; 296 tests);
-one test by name: `build/test_autoland comfort`. For WebAssembly `source ~/toolchains/emsdk/emsdk_env.sh`, then the same in
-`build-wasm`. The page's: `cd web; for f in test/*.test.mjs; do node --test --test-timeout=900000 "$f"; done`. Two things must
-never move: `build/orbit_run 10 760` ends with hash 7b2cae00, and `build/orbit_fingerprint` prints what it does at febed09
-(20 s): the deck crew's flights to the bit.
+tests are found by themselves, so configure again after adding one); `ctest --test-dir build -j4` (about 4 minutes; 319
+tests); one test by name: `build/test_autoland comfort`. For WebAssembly `source ~/toolchains/emsdk/emsdk_env.sh`, then the
+same in `build-wasm` (6 minutes); then the page, `node web/tools/build.mjs --core build-wasm/orbit_core.js --core-js
+build-wasm/orbit_core_plain.js`, and its tests: `cd web; for f in test/*.test.mjs; do node --test --test-timeout=900000 "$f";
+done` (7 minutes). Two things must never move: `build/orbit_run 10 760` ends with hash 7b2cae00, and `build/orbit_fingerprint`
+prints what it does at febed09 (20 s): the deck crew's flights to the bit. The mutations: `python3 .lane/ring-air/mutate.py
+.lane/autoland/mut_autoland.py <a scratch folder>` (10 minutes); a mutation's old text must stand in its file exactly once.
 
 ## 6. Next, in order
 
-1. Each test shown able to fail: a change to the core that it must catch, one at a time.
-2. WebAssembly's ctest and the page's tests.
-3. The README section, INVARIANTS.md rows and gaps, what changed in the spec (§4) and why.
-4. A fresh agent attacks the work with the brief; fix what it finds. Then the held-out pool, once. Then the first report.
-5. The stretch list: the departure to match (up off the pad and out along the curve); the "carrier" profile. Any pad by
-   choice and the autoland taken part way down are done.
+1. The review's findings: fix them, a test with each.
+2. The mutations again on what comes of that.
+3. The held-out pool, once; its row in the README (`@@POOLS@@`) and its place in O26 (`@@HELD@@`).
+4. Merge origin/orbit-sketch; the whole gate; the handover report to the integrating session, under 300 words.
+5. After that, as asked for: merges, what the page's lanes find, the page's commands for the departure and the manner if no
+   other lane has them.
 
-Seeds the deck's pools have used: 1 to 100, 9001 to 9100, 20001 to 20100, 30001 to 30100.
+Seeds the deck's pools have used: 1 to 100, 9001 to 9100, 20001 to 20100, 30001 to 30100. The autoland's tests use 1 to 100
+(and 1 to 40 of them with winds of the same number, for the way out and the carrier's).
+
+`web/test/earth-half.test.mjs` fails on origin/orbit-sketch at a2eb90a by itself, with its own core: not this lane's.
 
 ## 7. Found on the way
 
 - `deckAfterStep` counts the autoland as the crew: the drive learnt, the delta-v summed, the craft handed to the pilot on
-  the pad.
+  the pad, unless it is on its way out.
 - The deck hover's descent term (0.45 m/s² of easing) is on whenever the sink is over 0.3 m/s, so its steady 2 m/s
   is flown at 1.63. Left as it is for the deck crew; the autoland eases only while the profile does.
-- The deck's own crew, asked for from beside the hub or among the radiators, plans with no knowledge of them, as the
-  autoland did: it strikes them from some places there. Its flights must not move by a bit with the open world off, so that
-  is left, and is a gap for INVARIANTS.md.
+- The deck's own crew, asked for from beside the hub or among the radiators, plans with no knowledge of them: it struck
+  something in 19 of 123 starts there (G50). Its flights must not move by a bit with the open world off, so that is left.
+- `oc_auto(mode)` returns at once when that mode already flies: whatever is to be asked of the autoland while it has the
+  craft needs a call of its own.
