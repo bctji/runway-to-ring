@@ -1,14 +1,14 @@
-// The graphics tiers: what a phone, a laptop's own graphics and a desktop card each draw, and which of
-// the three a device gets from what it reports about itself. No three.js and no browser here, so the
+// The graphics tiers: what a phone, a laptop's own graphics, a desktop card and the fastest cards each draw, and
+// which of the four a device gets from what it reports about itself. No three.js and no browser here, so the
 // tests can read all of it. MIT.
 //
-// A tier is chosen from the device's report (chooseTier), overridden by ?q=low|medium|high in the
+// A tier is chosen from the device's report (chooseTier), overridden by ?q=low|medium|high|ultra in the
 // address or by the page's control (9, or the GFX button), which is remembered. Left to itself, the page
 // then holds its frame rate (adapt.js): it draws fewer pixels when frames come slowly and more again
 // when they come quickly, steps a tier down when half the pixels are not enough, and tries the tier above
 // after a minute with room.
 
-export const TIERS = ['low', 'medium', 'high'];
+export const TIERS = ['low', 'medium', 'high', 'ultra'];
 export const CHOICES = ['auto', ...TIERS];
 
 // What each tier sets. Every tier has every key (a test holds that), and no cost falls as the tier
@@ -49,9 +49,8 @@ export const CHOICES = ['auto', ...TIERS];
 //   ring.lights          lights round each ring of them on the end walls
 //   ring.lightRings      rings of lights on each end wall
 //   ring.city            the town under the roof: 1 painted, 2 with its buildings standing
-//   craft.stations, craft.around   the fuselage's loft
-//   craft.texture        the tiles' and panels' texture side
-//   craft.normalMaps     relief of the tiles and panel lines
+//   craft.detail         how finely the craft is made and painted: 0 plain, 1 its panels, tiles and relief and the
+//                        cockpit's fittings, 2 the smallest things too (craft-parts.js, DETAIL; craft-skin.js)
 //   craft.plumeSteps     samples through each plume
 export const SETTINGS = {
   low: {
@@ -61,7 +60,7 @@ export const SETTINGS = {
     shadowMap: 0, envMap: 0, envEvery: 0, anisotropy: 2, stars: 2500,
     earth: { mask: 2048, cities: 2048, map: 1024, weather: 512, grain: 32, country: 768, skyWidth: 48, skyRows: 80, viewSteps: 16, bands: 3, cloudShadows: 0, glitter: false, cumulusSteps: 0, cumulusShare: 0.33, lights: 0.3, resolution: 0.5 },
     ring: { around: 192, texture: 512, normalMaps: false, struts: false, bay: 280, rimBay: 240, ribs: 120, lights: 180, lightRings: 2, city: 1 },
-    craft: { stations: 28, around: 20, texture: 256, normalMaps: false, plumeSteps: 6 },
+    craft: { detail: 0, plumeSteps: 6 },
   },
   medium: {
     name: 'medium', label: 'MEDIUM', device: 'a recent laptop, an older card',
@@ -70,7 +69,7 @@ export const SETTINGS = {
     shadowMap: 0, envMap: 64, envEvery: 45, anisotropy: 8, stars: 5000,
     earth: { mask: 4096, cities: 4096, map: 2048, weather: 1024, grain: 64, country: 1024, skyWidth: 64, skyRows: 128, viewSteps: 24, bands: 5, cloudShadows: 1, glitter: true, cumulusSteps: 40, cumulusShare: 0.5, lights: 0.7, resolution: 1 },
     ring: { around: 384, texture: 1024, normalMaps: true, struts: true, bay: 140, rimBay: 120, ribs: 240, lights: 360, lightRings: 4, city: 2 },
-    craft: { stations: 44, around: 32, texture: 512, normalMaps: true, plumeSteps: 12 },
+    craft: { detail: 1, plumeSteps: 14 },
   },
   high: {
     name: 'high', label: 'HIGH', device: 'a desktop card',
@@ -79,8 +78,20 @@ export const SETTINGS = {
     shadowMap: 2048, envMap: 128, envEvery: 15, anisotropy: 16, stars: 9000,
     earth: { mask: 8192, cities: 4096, map: 2048, weather: 1024, grain: 64, country: 1536, skyWidth: 96, skyRows: 192, viewSteps: 32, bands: 6, cloudShadows: 1, glitter: true, cumulusSteps: 64, cumulusShare: 0.5, lights: 1, resolution: 1 },
     ring: { around: 512, texture: 2048, normalMaps: true, struts: true, bay: 70, rimBay: 60, ribs: 240, lights: 720, lightRings: 5, city: 2 },
-    craft: { stations: 64, around: 48, texture: 1024, normalMaps: true, plumeSteps: 24 },
+    craft: { detail: 2, plumeSteps: 26 },
   },
+};
+
+// The fastest cards' tier is high's settings with more of what a picture can use, written as what it changes: a
+// setting that high gains is ultra's too, until ultra is given its own.
+SETTINGS.ultra = {
+  ...SETTINGS.high,
+  name: 'ultra', label: 'ULTRA', device: 'the fastest desktop cards',
+  pixels: 8.9e6,   // every pixel of a 4K screen
+  msaa: 8, shadowMap: 4096, envMap: 256, envEvery: 6, stars: 14000,
+  earth: { ...SETTINGS.high.earth },
+  ring: { ...SETTINGS.high.ring },
+  craft: { ...SETTINGS.high.craft, plumeSteps: 40 },
 };
 
 // Settings where a smaller number is the dearer one.
@@ -90,6 +101,7 @@ const SOFTWARE = /swiftshader|llvmpipe|softpipe|software|basic render|lavapipe/i
 const PHONE_GPU = /adreno|mali|powervr|xclipse|immortalis|videocore|vivante|tegra|maleoon/i;
 const NVIDIA = /nvidia|geforce|quadro|\brtx\b|\bgtx\b/i;
 const NVIDIA_OLD = /\b(gt|mx)\s?\d{3,4}\b|\bgtx\s?[4-7]\d{2}\b|\bgtx\s?9[0-6]0\b|\bgtx\s?10[0-5]0\b|\b[89]\d{2}m\b|quadro\s?[kmp]?\d{3,4}\b/i;
+const FASTEST = /\brtx\s?(4080|4090|5070\s?ti|5080|5090)\b|\brx\s?(7900|9070)\b/i;   // these start at the top; the page steps down if it is slow there
 const RADEON_CARD = /\brx\s?(vega\s?)?\d{2,4}\b|radeon\s?vii\b/i;
 const RADEON_MIDDLE = /radeon\s?pro|firepro|\b\d{3}m\b|vangogh|custom gpu|\bw\d{4}\b|\br9\b/i;
 
@@ -105,16 +117,17 @@ export function chooseTier(report = {}) {
   const r = String(report.renderer || '');
   const phone = isPhone(report);
   const capped = (tier, why) => {
-    // above low the page draws into a half-float target and reads a 4096 mask; high wants memory too
+    // above low the page draws into a half-float target and reads a 4096 mask; high and ultra want memory too
     if (tier !== 'low' && report.halfFloat === false) return { tier: 'low', why: `${why}, no half-float target` };
     if (tier !== 'low' && report.maxTextureSize > 0 && report.maxTextureSize < 4096) return { tier: 'low', why: `${why}, small textures only` };
-    if (tier === 'high' && report.memory > 0 && report.memory < 8) return { tier: 'medium', why: `${why}, ${report.memory} GB of memory` };
+    if ((tier === 'high' || tier === 'ultra') && report.memory > 0 && report.memory < 8) return { tier: 'medium', why: `${why}, ${report.memory} GB of memory` };
     return { tier, why };
   };
   if (SOFTWARE.test(r)) return { tier: 'low', why: 'drawn in software' };
   if (PHONE_GPU.test(r)) return { tier: 'low', why: 'a phone\'s or tablet\'s graphics' };
   const silicon = r.match(/apple\s+m\d+(\s*(pro|max|ultra))?/i);
   if (silicon) return silicon[2] ? capped('high', 'Apple silicon, a Pro or better') : capped('medium', 'Apple silicon');
+  if (FASTEST.test(r)) return capped('ultra', 'one of the fastest cards');
   if (NVIDIA.test(r)) {
     const old = NVIDIA_OLD.test(r) && !/\brtx\b/i.test(r);
     return capped(old ? 'medium' : 'high', old ? 'an older NVIDIA card' : 'an NVIDIA card');
@@ -155,7 +168,7 @@ export function resolveTier({ query = null, saved = null, report = {} } = {}) {
   return { choice: 'auto', tier: auto.tier, why: auto.why };
 }
 
-// The control's next choice: auto, low, medium, high, and round again.
+// The control's next choice: auto, low, medium, high, ultra, and round again.
 export function nextChoice(choice) {
   return CHOICES[(Math.max(0, CHOICES.indexOf(choice)) + 1) % CHOICES.length];
 }
