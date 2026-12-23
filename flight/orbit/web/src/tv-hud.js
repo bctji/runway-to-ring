@@ -35,7 +35,7 @@ export function tvState(t) {
 // The status line and its hint while a person flies with the mode on, or null for the flight's own.
 export function tvStatus(t, s, touch = false) {
   const state = tvState(t);
-  if (state === 'off' || s.crashed > 0 || (Math.round(s.auto) !== AUTO.off && state !== 'returns')) return null;
+  if (state === 'off' || s.crashed > 0 || Math.round(s.auto) === AUTO.show || (Math.round(s.auto) !== AUTO.off && state !== 'returns')) return null;
   const off = touch ? 'TV: off' : '`: off', stand = `${(t.hover * 100).toFixed(0)}%`;
   if (state === 'returns') {
     const crew = Math.round(s.auto) !== AUTO.off;
