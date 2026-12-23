@@ -17,6 +17,7 @@ struct GuardState {
     double low;        // m: the least clearance of the recovery it would fly, when it last looked
     double keep;       // m: the clearance it kept then
     double load;       // g: the most it has pulled in this recovery
+    double wing;       // g the wing must be able to give to have the craft from the drive, as this recovery was judged with
 };
 
 }   // namespace oc
