@@ -178,9 +178,10 @@ cd <the repository>\flight\orbit\unreal\tools
 node export-shapes.mjs --out C:\Flight\RingFlight\Plugins\RunwayToRing\Shapes
 ```
 
-**Expect** six `.glb` files, and at the next Play the page's craft and Ring in place of the plain ones; the log
-names each file. Glass is left out, since the day-one material cannot be seen through. No import is needed: the
-plugin reads them itself.
+**Expect** four `.glb` files, and at the next Play the page's craft and Ring in place of the plain ones; the log
+names each file. The craft comes in its forty moving parts, and they move: the gear folds away behind its doors, the
+elevons and rudders work, the ducts swivel down for the hover. Glass is left out, since the day-one material cannot be
+seen through. No import is needed: the plugin reads the files itself.
 
 ![Climbing out, with the page's craft](first-day/climb-page-shapes.png)
 
@@ -199,7 +200,8 @@ the paint in (`export-shapes.mjs --painted --tier ultra --out <a folder>`), impo
 1, 2 and 3 m along the file's x, y and z: which way each points in the editor is what the importer does to
 everything, and Epic's pages do not say), then the rest, with *Build Nanite* ticked. Make a Blueprint of
 `ARtrCraft` and of `ARtrRing`, put the meshes on them, untick *Made By Code*, and name the Blueprints in one of
-`ARtrGameMode`. Cut the Ring's floor and hull into sectors: a single mesh ten kilometres across has a poor
+`ARtrGameMode`. The craft's forty meshes go on its forty *Parts*, which are named after the same bones and go on being
+moved. Cut the Ring's floor and hull into sectors: a single mesh ten kilometres across has a poor
 distance field and is never out of view.
 
 **2. Light in real units.** The Sun here is 10 lux, so that the plain plume shows. Once the plume is a real

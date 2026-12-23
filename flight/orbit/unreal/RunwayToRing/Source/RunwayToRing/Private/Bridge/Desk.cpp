@@ -717,7 +717,10 @@ void Desk::draw(double seconds, double f) {
     for (int k = 0; k < OC_RING_SPOKES; ++k) p.lift[k] = m.lift[k];
 
     p.view = view_;
+    p.actuators = motion_.step(s);
+    pose(p.actuators, p.bones);
     p.plume = plume(s);
+    for (int k = 0; k < 2; ++k) p.plumes[k] = plumePlace(p.plume, ductMouth(k ? 1 : -1, p.actuators));
     p.sound = sound(frame_.before, s, p.walking || view_ == View::Cockpit, skip_ == Skip::None ? clock_.warp() : 100);
     effectValues(p.plume, p.sound, p.effects);
     mark(m);

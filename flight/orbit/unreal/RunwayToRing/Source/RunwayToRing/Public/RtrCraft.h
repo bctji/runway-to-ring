@@ -58,9 +58,10 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Runway to Ring")
 	TObjectPtr<UProceduralMeshComponent> Gear;
 
-	// The gear's doors shut, for when it is up. The plain craft has none.
+	// The page's craft, where it has been exported: a component for each of its forty moving parts (Bridge/Rig.h, by the
+	// bones' names), in place of Hull and Gear. A mesh of your own can hang from one, and moves with it.
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Runway to Ring")
-	TObjectPtr<UProceduralMeshComponent> Doors;
+	TArray<TObjectPtr<UProceduralMeshComponent>> Parts;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Runway to Ring")
 	TObjectPtr<UProceduralMeshComponent> LeftPlume;

@@ -18,6 +18,7 @@
 #include "Keys.h"
 #include "Link.h"
 #include "Moment.h"
+#include "Rig.h"
 #include "Words.h"
 
 #include <string>
@@ -68,6 +69,9 @@ struct Picture {
 
     Mark way, station, nose, director, port, pad;   // where the craft goes, the Ring, the nose, the director's nose, the hub's port, the deck's pad
 
+    Pose bones[BONES];                  // the craft's moving parts, each from where it is drawn to where it is, in the craft's axes (Rig.h)
+    Actuators actuators;
+    PlumePlace plumes[2];               // a cone at each duct's mouth, left and right
     Plume plume;
     Sound sound;
     float effects[EFFECTS] = {};        // both, by effectNames()
@@ -185,6 +189,7 @@ private:
     std::string say_;
     double sayFor_ = 0, dropped_ = 0, slowest_ = 0, slowestFor_ = 0, wordsIn_ = 0;
     AirTable air_;
+    Motion motion_;
     Picture pic_;
 };
 

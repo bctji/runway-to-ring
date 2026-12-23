@@ -188,7 +188,7 @@ bool placeOf(const Json& n, const Place& parent, Place* out) {
     return std::isfinite(length(out->x) + length(out->y) + length(out->z) + length(out->at));
 }
 
-bool part(const File& f, const Json& mesh, const Json& p, const Place& place, std::vector<Shape>* shapes) {
+bool part(const File& f, const std::string& node, const Json& mesh, const Json& p, const Place& place, std::vector<Shape>* shapes) {
     if (p["mode"].whole(4) != 4) return f.no("a part that is not triangles");
     if (p["extensions"].is()) return f.no("a compressed part");
     std::vector<double> at, normal, uv, index;
@@ -205,6 +205,7 @@ bool part(const File& f, const Json& mesh, const Json& p, const Place& place, st
 
     Shape s;
     const Json& m = f.json["materials"].at((size_t)p["material"].whole(1 << 30));
+    s.node = node;
     s.name = m["name"].kind == Json::Text ? m["name"].text : mesh["name"].text;
     const Json &pbr = m["pbrMetallicRoughness"], &colour = pbr["baseColorFactor"], &glow = m["emissiveFactor"];
     s.colour = colour.is() ? Vec3{colour.at(0).num(1), colour.at(1).num(1), colour.at(2).num(1)} : Vec3{0.8, 0.8, 0.8};
@@ -250,7 +251,7 @@ bool walk(const File& f, int node, const Place& parent, int depth, std::vector<S
     if (n["mesh"].is()) {
         const Json& mesh = f.json["meshes"].at((size_t)n["mesh"].whole(1 << 30));
         if (mesh["primitives"].kind != Json::List) return f.no("a mesh with nothing in it");
-        for (const Json& p : mesh["primitives"].list) if (!part(f, mesh, p, place, shapes)) return false;
+        for (const Json& p : mesh["primitives"].list) if (!part(f, n["name"].text, mesh, p, place, shapes)) return false;
     }
     for (const Json& c : n["children"].list) if (!walk(f, c.whole(-1), place, depth + 1, shapes)) return false;
     return true;

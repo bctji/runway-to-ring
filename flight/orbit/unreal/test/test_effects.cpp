@@ -4,6 +4,7 @@
 // TEST: the_plume_opens_as_the_air_goes
 // TEST: a_vacuum_carries_no_sound
 // TEST: every_number_is_one
+// TEST: every_name_has_its_own_number
 
 #include "Bridge/Desk.h"
 #include "check.h"
@@ -122,6 +123,26 @@ void everyNumberIsOne() {
     std::printf("\n");
 }
 
+// An engine sets them by name, so a name must be its own number's and no other's.
+void everyNameHasItsOwnNumber() {
+    Plume p;
+    Sound s;
+    double* const fields[] = {&p.throttle, &p.vacuum, &p.length, &p.radius, &p.diamonds, &p.spacing, &p.swivel, &p.ratio, &p.dust, &p.heat,
+        &s.roar, &s.roarHz, &s.crackle, &s.rumble, &s.hum, &s.humHz, &s.wind, &s.windHz, &s.buffet, &s.plasma, &s.thrusters, &s.roll, &s.rollHz, &s.hover, &s.whine, &s.whineHz, &s.fans, &s.air, &s.master, &s.aboard};
+    const char* const names[] = {"PlumeThrottle", "PlumeVacuum", "PlumeLength", "PlumeRadius", "PlumeDiamonds", "PlumeSpacing", "PlumeSwivel", "PlumeRatio", "PlumeDust", "PlumeHeat",
+        "SoundRoar", "SoundRoarHz", "SoundCrackle", "SoundRumble", "SoundHum", "SoundHumHz", "SoundWind", "SoundWindHz", "SoundBuffet", "SoundPlasma", "SoundThrusters", "SoundRoll", "SoundRollHz", "SoundHover", "SoundWhine", "SoundWhineHz", "SoundFans", "SoundAir", "SoundMaster", "SoundAboard"};
+    static_assert(sizeof fields / sizeof fields[0] == EFFECTS && sizeof names / sizeof names[0] == EFFECTS, "all of them");
+    for (int i = 0; i < EFFECTS; ++i) *fields[i] = 100 + i;
+    float v[EFFECTS];
+    effectValues(p, s, v);
+    for (int i = 0; i < EFFECTS; ++i) {
+        int at = -1;
+        for (int k = 0; k < EFFECTS; ++k) if (std::strcmp(effectNames()[k], names[i]) == 0) at = k;
+        CHECK(at >= 0, "nothing is called %s", names[i]);
+        if (at >= 0) CHECK(v[at] == 100 + i, "%s is another's number", names[i]);
+    }
+}
+
 }   // namespace
 
 int main(int argc, char** argv) {
@@ -130,6 +151,7 @@ int main(int argc, char** argv) {
         {"the_plume_opens_as_the_air_goes", thePlumeOpensAsTheAirGoes},
         {"a_vacuum_carries_no_sound", aVacuumCarriesNoSound},
         {"every_number_is_one", everyNumberIsOne},
+        {"every_name_has_its_own_number", everyNameHasItsOwnNumber},
     };
     return check::main(TESTS, argc, argv);
 }

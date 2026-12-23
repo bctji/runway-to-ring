@@ -4,7 +4,7 @@
 //     (cd flight/web && npm ci)                                        once: it is the page's three.js that builds them
 //     node flight/orbit/unreal/tools/export-shapes.mjs [--out <folder>] [--tier low|medium|high|ultra] [--painted]
 //
-// Writes craft.glb, gear.glb (down), doors.glb (shut), ring.glb, mast.glb and arrays.glb. Without --out they go to the plugin's Shapes folder, which
+// Writes craft.glb, a node for each of its moving parts, ring.glb, mast.glb and arrays.glb. Without --out they go to the plugin's Shapes folder, which
 // git ignores: they are made, not written, and the plugin draws them where it finds them (Private/RtrShapes.cpp, Load).
 // With --painted the page's painted textures go in as well, for Unreal's importer; the plugin's own reader wants none, and
 // without it each material has the average of its paint. Then axes.glb is written too: arrows of 1, 2 and 3 m along the
@@ -43,8 +43,8 @@ export async function page() {
     globalThis.document = { createElement: () => ({ width: 1, height: 1, canvas: true, getContext: () => pen }) };
   }
   const at = (f) => import(pathToFileURL(join(web, f)).href);
-  const [THREE, parts, shape, mesh, ring, quality] = [await import('three'), await at('craft-parts.js'), await at('craft-shape.js'), await at('craft-mesh.js'), await at('ring.js'), await at('quality.js')];
-  return { THREE, buildCraft: parts.buildCraft, ZONE: parts.ZONE, BONES: shape.BONES, pose: shape.pose, moved: mesh.moved, turned: mesh.turned, Ring: ring.Ring, SETTINGS: quality.SETTINGS };
+  const [THREE, parts, shape, ring, quality] = [await import('three'), await at('craft-parts.js'), await at('craft-shape.js'), await at('ring.js'), await at('quality.js')];
+  return { THREE, buildCraft: parts.buildCraft, ZONE: parts.ZONE, BONES: shape.BONES, Ring: ring.Ring, SETTINGS: quality.SETTINGS };
 }
 
 const CANVASED = { colour: [0.05, 0.055, 0.06], roughness: 0.6, metallic: 0.55 };
@@ -148,9 +148,9 @@ export function png(width, height, channels, at) {
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', deflateSync(rows, { level: 9 })), chunk('IEND', Buffer.alloc(0))]);
 }
 
-/** The bytes of a .glb with these parts in it, one mesh; painted: with their pictures. */
-export function glb(name, parts, { painted = false } = {}) {
-  const bin = [], views = [], accessors = [], materials = [], images = [], textures = [], primitives = [];
+/** The bytes of a .glb: a node and a mesh for each of nodes ([{ name, parts }]); painted: with their pictures. */
+export function glb(nodes, { painted = false } = {}) {
+  const bin = [], views = [], accessors = [], materials = [], images = [], textures = [], meshes = [], made = new Map();
   let size = 0;
   const put = (buffer, target) => {
     const pad = (4 - (buffer.length % 4)) % 4;
@@ -171,8 +171,9 @@ export function glb(name, parts, { painted = false } = {}) {
     return { index: textures.length - 1 };
   };
   const used = new Set();
-  for (const p of parts) {
-    const m = p.material, whole = painted && m.map, colour = whole || !m.average ? m.colour : m.average;
+  const painting = (m) => {   // its place among the file's materials, made once however many parts wear it
+    if (made.has(m)) return made.get(m);
+    const whole = painted && m.map, colour = whole || !m.average ? m.colour : m.average;
     const g = {
       name: m.name,
       pbrMetallicRoughness: {
@@ -198,15 +199,20 @@ export function glb(name, parts, { painted = false } = {}) {
       if (strength > 1) { g.extensions = { KHR_materials_emissive_strength: { emissiveStrength: strength } }; used.add('KHR_materials_emissive_strength'); }
     }
     materials.push(g);
+    made.set(m, materials.length - 1);
+    return materials.length - 1;
+  };
+  for (const { name, parts } of nodes) meshes.push({ name, primitives: parts.map((p) => {
+    const material = painting(p.material);
     const attributes = { POSITION: floats(p.position, 'VEC3', true), NORMAL: floats(p.normal, 'VEC3'), TEXCOORD_0: floats(p.uv, 'VEC2') };
     if (p.colour.length === p.position.length) attributes.COLOR_0 = floats(p.colour, 'VEC3');
     const wide = p.position.length / 3 > 65535, idx = wide ? Uint32Array.from(p.index) : Uint16Array.from(p.index);
     accessors.push({ bufferView: put(Buffer.from(idx.buffer), 34963), componentType: wide ? 5125 : 5123, count: idx.length, type: 'SCALAR' });
-    primitives.push({ attributes, indices: accessors.length - 1, material: materials.length - 1, mode: 4 });
-  }
+    return { attributes, indices: accessors.length - 1, material, mode: 4 };
+  }) });
   const json = {
     asset: { version: '2.0', generator: 'flight/orbit/unreal/tools/export-shapes.mjs', copyright: 'MIT: flight/orbit/LICENSE' },
-    scene: 0, scenes: [{ nodes: [0] }], nodes: [{ name, mesh: 0 }], meshes: [{ name, primitives }], materials, accessors, bufferViews: views, buffers: [{ byteLength: size }],
+    scene: 0, scenes: [{ nodes: nodes.map((_, i) => i) }], nodes: nodes.map(({ name }, i) => ({ name, mesh: i })), meshes, materials, accessors, bufferViews: views, buffers: [{ byteLength: size }],
     ...(images.length ? { images, textures, samplers: [{ magFilter: 9729, minFilter: 9987, wrapS: 10497, wrapT: 10497 }] } : {}), ...(used.size ? { extensionsUsed: [...used] } : {}),
   };
   let text = Buffer.from(JSON.stringify(json));
@@ -219,59 +225,45 @@ export function glb(name, parts, { painted = false } = {}) {
 // ---- which parts go in which file ----
 
 /**
- * The craft: one skin on forty bones (craft-parts.js, buildCraft), each corner on one of them. It is cut in three here, each
- * posed as craft-shape.js poses it: what is there whatever the gear does; the gear down, its doors as they stand then; and
- * those doors shut, for when it is up. A material for each look the page gives a corner: its colour, how rough, how metal.
+ * The craft: one skin on forty bones (craft-parts.js, buildCraft), each corner on one of them. Each bone's part is a node of
+ * its own here, by the bone's name, as it is drawn, at rest: what moves it is the poses (craft-shape.js; in the plugin,
+ * Bridge/Rig.h). A material for each look the page gives a corner: its colour, how rough, how metal. { nodes: [{ name, parts }] }.
  */
-function craftParts({ buildCraft, ZONE, BONES, pose, moved, turned }, detail) {
-  const built = buildCraft(detail), zones = Object.fromEntries(Object.entries(ZONE).map(([n, z]) => [z, n]));
-  const down = pose({ gear: 1 }), up = pose({ gear: 0 }), legs = /^(leg|piston|wheel)[NLR]$/, doors = /^(noseDoor|innerDoor|legDoor)[LR]$/;
-  const take = (shape, which, bones, glass) => {
-    const looks = new Map(), out = [];
-    for (let i = 0; i < shape.idx.length; i += 3) {
-      const k = shape.idx[i];
-      if (!which(BONES[shape.bone[k]])) continue;
-      const [r, g, b, zone] = shape.tone.slice(4 * k, 4 * k + 4), [rough, metal] = shape.surf.slice(3 * k, 3 * k + 2), key = [r, g, b, zone, rough, metal].join();
-      if (!looks.has(key)) {
-        const name = glass ? 'glass' : zones[zone], same = out.filter((p) => p.material.name.split(' ')[0] === name).length;
-        const p = { material: { name: same ? `${name} ${same + 1}` : name, colour: [r, g, b], alpha: glass ? 0.3 : 1, roughness: rough, metallic: metal, glow: [0, 0, 0], doubleSided: false, blend: glass }, position: [], normal: [], uv: [], colour: [], index: [], seen: new Map() };
-        looks.set(key, p);
-        out.push(p);
-      }
-      const p = looks.get(key);
-      for (let j = 0; j < 3; ++j) {
-        const c = shape.idx[i + j];
-        if (!p.seen.has(c)) {
-          const m = bones[shape.bone[c]];
-          p.seen.set(c, p.seen.size);
-          p.position.push(...moved(m, shape.at(c)));
-          p.normal.push(...turned(m, shape.normal(c)));
-          p.uv.push(shape.uv[2 * c], shape.uv[2 * c + 1]);
-        }
-        p.index.push(p.seen.get(c));
-      }
+function craftNodes({ buildCraft, ZONE, BONES }, detail) {
+  const built = buildCraft(detail), zones = Object.fromEntries(Object.entries(ZONE).map(([n, z]) => [z, n])), looks = new Map(), used = new Map(), nodes = BONES.map((name) => ({ name, parts: [], by: new Map() }));
+  const look = (shape, k, glass) => {
+    const [r, g, b, zone] = shape.tone.slice(4 * k, 4 * k + 4), [rough, metal] = shape.surf.slice(3 * k, 3 * k + 2), key = [glass, r, g, b, zone, rough, metal].join();
+    if (!looks.has(key)) {
+      const name = glass ? 'glass' : zones[zone], n = (used.get(name) || 0) + 1;
+      used.set(name, n);
+      looks.set(key, { name: n > 1 ? `${name} ${n}` : name, colour: [r, g, b], alpha: glass ? 0.3 : 1, roughness: rough, metallic: metal, glow: [0, 0, 0], doubleSided: false, blend: glass });
     }
-    return out;
+    return looks.get(key);
   };
-  const gear = (n) => legs.test(n) || doors.test(n);
-  return {
-    craft: [...take(built.craft, (n) => !gear(n), up, false), ...take(built.glass, () => true, up, true)],
-    gear: take(built.craft, gear, down, false),
-    doors: take(built.craft, (n) => doors.test(n), up, false),
-  };
+  for (const [shape, glass] of [[built.craft, false], [built.glass, true]]) for (let i = 0; i < shape.idx.length; i += 3) {
+    const node = nodes[shape.bone[shape.idx[i]]], m = look(shape, shape.idx[i], glass);
+    if (!node.by.has(m)) { const p = { material: m, position: [], normal: [], uv: [], colour: [], index: [], seen: new Map() }; node.by.set(m, p); node.parts.push(p); }
+    const p = node.by.get(m);
+    for (let j = 0; j < 3; ++j) {
+      const c = shape.idx[i + j];
+      if (!p.seen.has(c)) { p.seen.set(c, p.seen.size); p.position.push(...shape.at(c)); p.normal.push(...shape.normal(c)); p.uv.push(shape.uv[2 * c], shape.uv[2 * c + 1]); }
+      p.index.push(p.seen.get(c));
+    }
+  }
+  return nodes.filter((n) => n.parts.length).map(({ name, parts }) => ({ name, parts }));
 }
 
-/** Every file's parts: { craft, gear, doors, ring, mast, arrays }. */
+/** Every file's nodes: { craft, ring, mast, arrays }, each [{ name, parts }]. */
 export function shapes(P, tier = 'medium') {
-  const { THREE, Ring, SETTINGS } = P, ring = new Ring(SETTINGS[tier]), out = craftParts(P, SETTINGS[tier].craft.detail);
+  const { THREE, Ring, SETTINGS } = P, ring = new Ring(SETTINGS[tier]), out = { craft: craftNodes(P, SETTINGS[tier].craft.detail) }, one = (name, parts) => [{ name, parts }];
   if (ring.stale) ring.build();   // it is made when it is first placed (ring.js)
   const names = namesOf(ring, SETTINGS[tier].ring), wings = new Set(ring.wings);
-  out.ring = partsOf(THREE, ring.spin, { skip: (o) => o.isPoints, shared: ring.shared, names });
-  out.mast = partsOf(THREE, ring.mast, { skip: (o) => wings.has(o) || o.isPoints, names });
+  out.ring = one('ring', partsOf(THREE, ring.spin, { skip: (o) => o.isPoints, shared: ring.shared, names }));
+  out.mast = one('mast', partsOf(THREE, ring.mast, { skip: (o) => wings.has(o) || o.isPoints, names }));
   // one pair of the arrays, about the origin and untilted: the plugin draws it three times
   const pair = new THREE.Group();
   for (const w of ring.wings) pair.add(new THREE.Mesh(w.geometry, w.material));
-  out.arrays = partsOf(THREE, pair, { shared: ring.shared, names });
+  out.arrays = one('arrays', partsOf(THREE, pair, { shared: ring.shared, names }));
   return out;
 }
 
@@ -283,7 +275,7 @@ export function axes(THREE) {
     shaft.translate(...[0, 1, 2].map((i) => (i === k ? long / 2 : 0)));
     root.add(new THREE.Mesh(shaft, m));
   });
-  return partsOf(THREE, root);
+  return [{ name: 'axes', parts: partsOf(THREE, root) }];
 }
 
 async function main() {
@@ -295,10 +287,10 @@ async function main() {
   mkdirSync(out, { recursive: true });
   const all = shapes(P, a.tier);
   if (a.painted) all.axes = axes(P.THREE);
-  for (const [name, parts] of Object.entries(all)) {
-    const bytes = glb(name, parts, { painted: a.painted });
+  for (const [name, nodes] of Object.entries(all)) {
+    const bytes = glb(nodes, { painted: a.painted }), parts = nodes.flatMap((n) => n.parts);
     writeFileSync(join(out, `${name}.glb`), bytes);
-    console.log(`${name}.glb: ${parts.length} materials, ${parts.reduce((n, p) => n + p.index.length / 3, 0)} triangles, ${(bytes.length / 1e6).toFixed(2)} MB`);
+    console.log(`${name}.glb: ${nodes.length > 1 ? `${nodes.length} moving parts, ` : ''}${new Set(parts.map((p) => p.material)).size} materials, ${parts.reduce((n, p) => n + p.index.length / 3, 0)} triangles, ${(bytes.length / 1e6).toFixed(2)} MB`);
   }
 }
 
