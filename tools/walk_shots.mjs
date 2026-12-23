@@ -34,7 +34,8 @@ export const SHOTS = {
     arcade: { s: 1540, c: 169, to: 150, up: 3, hour: 'morning' },
     quay: { s: 1500, c: 26, to: 178, up: 5, hour: 'day' },
     'quay-night': { s: 1500, c: 26, to: 178, up: 5, hour: 'night' },
-    trees: { s: 7000, c: 330, to: -140, up: 5, hour: 'morning' },
+    trees: { s: 6950, c: 262, to: -150, up: 3, hour: 'morning' },
+    meadow: { s: 3500, c: 260, to: -30, up: 2, hour: 'morning' },
     water: { s: 6890, c: -300, to: 60, up: 5, hour: 'evening' },
     wall: { s: 5000, c: 410, to: 60, up: 14, hour: 'day' },
     'wall-night': { s: 5000, c: 410, to: 60, up: 14, hour: 'night' },
@@ -80,6 +81,7 @@ const HELPER = `window.shots = {
     for (let n = 0; this.sun().lit === dark; n++) { if (n > 700) throw new Error('no ' + (dark ? 'shadow' : 'sunlight') + ' in 7000 s'); o.core.step(500); }
     const d = this.sun().d, now = Math.atan2(d[0], d[2]) - th - Math.PI, turn = (((now - hour * Math.PI / 180) % TAU) + TAU) % TAU;
     o.core.step(Math.round(turn / W / 0.02));
+    if (w.world.floorAt) h += w.world.floorAt(s, c);
     const r = 5000 - h, base = { ...w.core.o };
     const at = { ...base, where: 2, s: ((s % 31415.9265) + 31415.9265) % 31415.9265, c, h: h - 1.7, theta: th, upTheta: th, eyeX: r * Math.sin(th), eyeY: c, eyeZ: r * Math.cos(th),
       feltS: 0, feltC: 0, feltH: -9.81, r, ground: 1, speed: 0 };
