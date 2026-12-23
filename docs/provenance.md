@@ -431,6 +431,7 @@ drawn by code: no font, image or model is used. What is taken below is taken as 
 | G. Magnus's formula with D. Sonntag's constants (1990), over water and over ice | published constants | the pressure at which air is saturated: the mist over the wing (`saturation`, `condensed`) |
 | E. Schmidt (1941) and H. Appleman (1953), with U. Schumann's fit, "On conditions for contrail formation from aircraft exhausts", *Meteorologische Zeitschrift* 5 (1996) | the papers' result | the temperature under which a trail forms (`contrail`). That the drive burns as hydrogen would is chosen: it is a fiction |
 | Planck's law, in Wien's form, and Stefan and Boltzmann's | textbook | the colour and brightness of hot tiles, carbon and brakes, and how fast they cool (`hotLight`, `follow`) |
+| T. Lottes, *FXAA* (NVIDIA white paper, 2009) | the paper's idea | smoothing an edge in the finished picture by blending along it. The working is this project's: only beside what is brighter than the screen can show, along the slope's own right angle, and never on a thin line (`pipeline.js`, `SMOOTH`) |
 | photographs and accounts of slender deltas at high attack and of returning spacecraft | general knowledge; no image is copied or shipped | that vortices roll up off the leading edges and burst, and that an entry glows salmon and orange. The sizes of the suctions, the humidity by height and every colour are chosen |
 
 #### Graphics

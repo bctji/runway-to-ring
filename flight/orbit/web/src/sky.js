@@ -390,9 +390,10 @@ export const sky = {
       camera.up.set(...three(up));
       camera.lookAt(new THREE.Vector3(...three(seen.dir)));
       camera.fov = TELESCOPE_FOV;
+      this.narrowed = true;
       camera.updateMatrixWorld();
       if (ctx.craft) ctx.craft.group.visible = false;
-    } else if (camera.fov !== this.fov) camera.fov = this.fov;
+    } else if (this.narrowed) { camera.fov = this.fov; this.narrowed = false; }   // and widened again, once: the views have lenses of their own (boom-view.js, fx.js)
     camera.updateProjectionMatrix();
 
     // the Sun's glare: how much of its disc clears the Earth, how much air its light grazes, how high
