@@ -59,6 +59,9 @@ const double WAVE_H = 60;            // m: the hover a wave-off comes to, 10 m o
 // the windows (RING_AIR_SPEC.md, 4.4): past these it waves off; the decision point's are tighter
 const double OFF_UP = 15, OFF_SIDE = 20, OFF_SPEED = 10;
 const double DP_UP = 5, DP_SIDE = 10, DP_SPEED = 5;
+// how far off the path at most the autoland is taken part way down it (asked for there by a pilot), and how long before the
+// decision point it must be, to be on the path by then
+const double JOIN_SIDE = 80, JOIN_LOW = 60, JOIN_HIGH = 120, JOIN_FAST = 25, JOIN_TIME = 20, REACH = 1000;   // and how far out past the fix
 // comfort: what a passenger is asked to take. A lift's jerk is about 1 to 2 m/s3, a train's braking under 1.
 // taking up a new path, along, up and across: m/s3 and m/s2 at most, and the slowing onto it; across, no more than the
 // small thrusters give, so that the wings stay level
@@ -66,6 +69,8 @@ const double EASE_JERK[3] = {0.8, 0.8, 0.3}, EASE_PULL[3] = {1.0, 1.0, 0.3}, EAS
 const double EASE_FAST = 12, EASE_K = 1.0 / 3;   // m/s, 1/s: the speed across to it, at most, and for each metre near it
 const double FB_JERK[3] = {0.6, 1.0, 0.4};     // m/s3: the feedback's, along, up, across
 const double A_SINK = 0.5;           // m/s2: the descent from the hover begins no harder than this
+const double V_DOWN = 0.25;          // m/s: the sink the legs meet the deck at, half the tolerance: the navigation's error in it, 0.05 m/s
+                                     // in the Monte Carlo, comes on top (the deck crew's is 0.3)
 const double TURN_RATE = 5 * D2R, TURN_ACC = 3 * D2R, K_TURN = 2;   // rad/s, rad/s2, 1/s: the cabin's turns
 const double A_SIDE = 0.35;          // m/s2 sideways that the small thrusters give, before the craft banks for more
 const double THRUST_MOST = 0.9;      // of the drive
@@ -97,9 +102,20 @@ double slowing(double s, double u, double lean) {
     const double t = std::tan(lean), rho = R - (H_HOVER + SLOPE * s), psid = W - u / R;
     return (t * rho * psid * psid - 2 * SLOPE * u * psid) / (rho / R - SLOPE * t);
 }
-double pushOn(double s, double u, double a) {   // m/s2: the thrust per kilogram there
-    const double rho = R - (H_HOVER + SLOPE * s), psid = W - u / R;
-    return std::hypot(SLOPE * a + rho * psid * psid, rho * a / R + 2 * SLOPE * u * psid);
+// The thrust per kilogram it takes there, m/s2: what the path takes, less what the air gives the wing and the hull below
+// its top, with the cabin at its angle and the craft at the mass it has then, about 33 t.
+double pushOn(double s, double u, double a, double cabin) {
+    const double h = H_HOVER + SLOPE * s, rho = R - h, psid = W - u / R, v = std::hypot(rho * u / R, SLOPE * u);
+    double up = SLOPE * a + rho * psid * psid, back = rho * a / R + 2 * SLOPE * u * psid, air[OC_AIR_FIELDS];
+    oc_ring_air(h, 0, air);
+    if (air[OC_AIR_RHO] > 0 && v > 0.5) {
+        double cl, cd;
+        liftDrag(cabin + GLIDE, v / air[OC_AIR_SOUND], &cl, &cd);
+        const double q = 0.5 * air[OC_AIR_RHO] * v * v * S_REF / 33000;
+        up -= q * (cl * std::cos(GLIDE) + cd * std::sin(GLIDE));
+        back -= q * (cd * std::cos(GLIDE) - cl * std::sin(GLIDE));
+    }
+    return std::hypot(up, back);
 }
 double leanAt(double tau) { return LEAN * smooth(tau / EASE); }
 
@@ -120,10 +136,10 @@ Table build() {
             const double a2 = slowing(s + u1 * h / 2, u + a1 * h / 2, l1), u2 = u + a1 * h / 2;
             const double a3 = slowing(s + u2 * h / 2, u + a2 * h / 2, l1), u3 = u + a2 * h / 2;
             const double a4 = slowing(s + u3 * h, u + a3 * h, l2), u4 = u + a3 * h;
-            const double p0 = pushOn(s, u, a1);
+            const double p0 = pushOn(s, u, a1, CABIN * smooth(t / EASE));
             s += (u1 + 2 * u2 + 2 * u3 + u4) * h / 6;
             u += (a1 + 2 * a2 + 2 * a3 + a4) * h / 6;
-            dv += (p0 + pushOn(s, u, slowing(s, u, l2))) * h / 2;
+            dv += (p0 + pushOn(s, u, slowing(s, u, l2), CABIN * smooth((t + h) / EASE))) * h / 2;
         }
     }
     return T;
@@ -538,6 +554,102 @@ void flyPlan(State& s, const Local& L, const Frame& f, const Over& o, double t, 
     turnTo(s, L, want, {0, 0, 0}, rate);
 }
 
+// ---- what is left -----------------------------------------------------------------------------------------
+
+// The descent from h over the pad to the legs' touch, s: its beginning; from a wave-off's hover at 4 m/s easing to the 2 it
+// has from the hover's height; and the last 8 m as it eases to the touch.
+double downTime(double h) {
+    const double high = h > 40 ? (h - 40) / 4 + 10 * std::log(2.0) : h > H_HOVER ? 10 * std::log(1 + (h - H_HOVER) / 20) : 0;
+    return (h > 15 ? 1.6 : 0) + high + clampd(h - 8, 0, H_HOVER - 8) / 1.95 + clampd(h - H_CONTACT, 0, 5) * 1.35;
+}
+// And to ease away an offset of d metres, there and slowing: as EASE_PULL and EASE_SLOW have it, near enough.
+double easeTime(const AutolandState& k) {
+    const double d = std::fmax(std::fabs(k.off[0]), std::fmax(std::fabs(k.off[1]), std::fabs(k.off[2])));
+    return d > 1 ? 2 * std::sqrt(d / 0.65) : 0;
+}
+
+// What is left from here to the touchdown as the crew reckons it: the seconds, and the delta-v. From the capture's plan, or
+// before there is one a little over what the plans from the hold point come to; the schedule, from the fix or from where
+// the clock stands on it; a moment's hover; and the descent, all the while holding up the craft's weight at the floor. Not
+// known, 0 s, before there is a plan.
+struct Left { double time, dv; };
+Left leftOf(const AutolandState& k, double t, double h) {
+    const double pull = W * W * R, settle = 1, down = downTime(std::fmin(h, k.phase == OC_AL_PH_DESCEND || k.phase == OC_AL_PH_HOVER ? h : k.level > 0 ? k.level : H_HOVER));
+    Left L{down, pull * down};
+    if (k.phase == OC_AL_PH_DESCEND) return L;
+    L.time += settle; L.dv += pull * settle;
+    if (k.phase >= OC_AL_PH_FINAL) {   // to the hover point by the clock, or for as long as the offset takes if that is longer
+        const double late = k.phase == OC_AL_PH_FINAL || k.phase == OC_AL_PH_CONVERT ? 0 : std::fmax(0.0, easeTime(k) - k.tau);
+        L.time += k.tau + late;
+        L.dv += autolandSchedule(k.tau).dv + pull * late;
+        if (k.level > H_HOVER) L.dv += std::fmin(k.tau, 25.0);   // over the air's top, without what it would have carried: about 25 m/s of it
+        return L;
+    }
+    const double tau = autolandToGo(autolandFixOut());
+    L.time += tau; L.dv += autolandSchedule(tau).dv;
+    if (k.plan.n == 0 || k.search > 0) return {0, L.dv + 240};
+    L.time += std::fmax(0.0, k.planEnd - t);
+    for (int i = 0; i < k.plan.n; ++i) {
+        const double t0 = std::fmax(k.plan.t[i], t), t1 = k.plan.t[i + 1];
+        if (t1 <= t0) continue;
+        const double s0 = k.plan.sigma[i] + (k.plan.sigma[i + 1] - k.plan.sigma[i]) * (t0 - k.plan.t[i]) / (t1 - k.plan.t[i]);
+        L.dv += (s0 + k.plan.sigma[i + 1]) / 2 * (t1 - t0);
+    }
+    return L;
+}
+double propFor(const State& s, double dv) { return (M_DRY + s.prop) * (1 - std::exp(-dv / (ISP * G0))); }
+
+// ---- by place, for a person ---------------------------------------------------------------------------------
+
+// The velocity a person flying the path by hand is to have where the craft is, against the deck (along it, + spinward; up;
+// across), with no clock and no memory: down the path at the schedule's speed for the place, and back onto it as the
+// reference would be eased; over the pad, still, and then down as the craft settles there. How far on it is, OC_AL_PH_*.
+// The accelerations are the path's own there. False where there is no path to be on: the Ring roofed, the craft down, or
+// not in the way in to the pad.
+struct Cue { double rate[3], acc[3]; double cabin, cabinRate; int phase; };
+bool cueAt(const State& s, const Over& o, int pad, Cue* q) {
+    if (!ringOpen(s) || !ring.valid || pad < 0 || s.deck.onDeck || s.crashed || s.dock.held) return false;
+    const double so = arcTo(o, padAngle(pad));
+    if (so > autolandFixOut() + REACH || so < -400 || std::fabs(o.c) > 300 || o.h > 500 || o.h < 0) return false;
+    const double tau = autolandToGo(so), off = std::hypot(so, o.c), drift = std::hypot(o.sd, o.cd);
+    const Schedule p = autolandSchedule(tau);
+    q->phase = so > (OC_AL_DECIDE_M - H_HOVER) / SLOPE ? OC_AL_PH_FINAL : off > 3 || drift > 1 ? OC_AL_PH_CONVERT : OC_AL_PH_DESCEND;
+    // near the pad the schedule's speed for the place falls away as the hover's own law has it
+    q->rate[0] = so > 0 ? -std::fmax(p.u, std::fmin(K_HP_H * so, 1.0)) : clampd(-K_HP_H * so, 0, V_HOVER_MAX);
+    q->acc[0] = so > 0 ? p.a : 0;
+    const double over = q->phase == OC_AL_PH_DESCEND ? 0 : easing(o.h - (H_HOVER + SLOPE * std::fmax(so, 0.0)), EASE_SLOW[1]);
+    q->rate[1] = SLOPE * (so > 0 ? -p.u : 0) + over;
+    q->acc[1] = so > 0 ? SLOPE * p.a : 0;
+    if (q->phase == OC_AL_PH_DESCEND) q->rate[1] = -std::fmin(2.0, std::sqrt(V_DOWN * V_DOWN + 2 * A_DESCENT * std::fmax(o.h - H_AIM, 0.0))) * clampd(1.5 - 0.5 * off, 0, 1);
+    q->rate[2] = easing(o.c, EASE_SLOW[2]);
+    q->acc[2] = 0;
+    q->cabin = CABIN * smooth(tau / EASE);
+    q->cabinRate = -CABIN * smoothRate(tau / EASE) / EASE;
+    return true;
+}
+
+// The pad a person's way in is for: the autoland's, chosen or being flown; else the one whose path the craft is on best.
+int cuePad(const State& s, const Over& o) {
+    const AutolandState& k = s.autoland;
+    if (k.chosen) return k.chosen - 1;
+    if (k.phase != OC_AL_PH_NONE) return k.pad;
+    if (k.flown && k.pad >= 0) {   // taken from it on the way in: the way in is still that pad's
+        const double so = arcTo(o, padAngle(k.pad));
+        if (so > -200 && so < autolandFixOut() + REACH) return k.pad;
+    }
+    int best = -1;
+    double least = 1e30;
+    for (int i = 0; i < OC_DECK_PADS; ++i) {
+        const double so = arcTo(o, padAngle(i));
+        if (so < -200 || so > autolandFixOut() + REACH) continue;   // past it, or not there yet
+        const double e = std::fabs(o.h - (H_HOVER + SLOPE * std::fmax(so, 0.0))) / OFF_UP + std::fabs(-o.sd - autolandSchedule(autolandToGo(so)).u) / OFF_SPEED;
+        if (e < least) { least = e; best = i; }
+    }
+    return best;
+}
+
+// ---- the capture given up ------------------------------------------------------------------------------------
+
 // No plan to be had, or none it may fly: the crew says why. Elsewhere than at the hold point it goes there and tries again;
 // from there it gives the craft back to the approach's crew, which holds it.
 void giveUp(State& s, double t) {
@@ -624,37 +736,30 @@ bool autolandAtFix(State& s, int pad) {
 
 void autolandFinal(State& s) { beginFinal(s.autoland, navOf(s, frameAt(timeOf(s)))); }
 
+int autolandByHand(State& c, const Local&, double* throttle) {
+    const Frame f = frameAt(timeOf(c));
+    const Over o = navOf(c, f);
+    Cue q;
+    if (!cueAt(c, o, cuePad(c, o), &q)) return OC_AL_PH_NONE;
+    // toward the velocity wanted there, no harder than the crew's own easing onto the path
+    const double rate[3] = {o.sd, o.hd, o.cd}, gain[3] = {K_HV_H, K_HV, K_HV_H};
+    double acc[3];
+    for (int i = 0; i < 3; ++i) acc[i] = q.acc[i] + clampd(gain[i] * (q.rate[i] - rate[i]), -2 * EASE_PULL[i], 2 * EASE_PULL[i]);
+    const V3 up = fromRing(f, o.out * -1.0), ahead = fromRing(f, o.spin * -1.0);
+    const V3 want = forceFor(o, f, acc[0], acc[1], acc[2], pull(c.r) - pull(f.c)) - airPush(c, f, o);
+    const double cs = std::cos(q.cabin), sn = std::sin(q.cabin);
+    const Jet jet = allocate(c, want - f.y * clampd(dot(want, f.y), -A_SIDE, A_SIDE), ahead * cs + up * sn, up * cs - ahead * sn, 15 * D2R);
+    push(c, want, jet.nozzle, throttle);
+    c.gear = 1;
+    aim = {1, 0, jet.attitude, 0, 0};
+    return q.phase;
+}
+
 // ---- the hooks ------------------------------------------------------------------------------------------
 
 void autolandReset(State& s) {
     s.autoland = AutolandState{};
     s.autoland.pad = -1;
-}
-
-// What it will take from here to the pad, kg: the capture (its plan's delta-v, or before there is one a little over what the
-// plans from the hold point come to), the final from the fix or from where the craft is on it, the hover and the descent.
-double propNeed(const State& s, const Over& o) {
-    const AutolandState& k = s.autoland;
-    const double pull = W * W * R, hover = 3, descent = 15;   // m/s2 and s
-    double dv = pull * (k.phase == OC_AL_PH_DESCEND ? std::fmax(o.h - H_CONTACT, 0.0) : hover + descent);
-    if (k.phase == OC_AL_PH_FINAL || k.phase == OC_AL_PH_CONVERT || k.phase == OC_AL_PH_WAVEOFF) dv += autolandSchedule(k.tau).dv;
-    else if (k.phase <= OC_AL_PH_CAPTURE) {
-        dv += autolandSchedule(autolandToGo(autolandFixOut())).dv;
-        double left = 240;
-        if (k.plan.n > 0 && k.search == 0) {
-            left = 0;
-            const double t = timeOf(s);
-            for (int i = 0; i < k.plan.n; ++i) {
-                const double t0 = std::fmax(k.plan.t[i], t), t1 = k.plan.t[i + 1];
-                if (t1 <= t0) continue;
-                const double g0 = k.plan.sigma[i] + (k.plan.sigma[i + 1] - k.plan.sigma[i]) * (t0 - k.plan.t[i]) / (t1 - k.plan.t[i]);
-                left += (g0 + k.plan.sigma[i + 1]) / 2 * (t1 - t0);
-            }
-        }
-        dv += left;
-    }
-    if (k.phase == OC_AL_PH_WAVEOFF) dv += pull * 12;   // from the higher hover
-    return (M_DRY + s.prop) * (1 - std::exp(-dv / (ISP * G0)));
 }
 
 void autolandEngage(State& s, int was) {
@@ -670,13 +775,24 @@ void autolandEngage(State& s, int was) {
     n.side = o.c <= 0 ? -1 : 1;
     n.phase = OC_AL_PH_TRANSFER;
     if (!no && riding) {
-        if (over && norm(o.u) < 25) n.phase = OC_AL_PH_HOVER;   // over the deck and slow: to the nearest pad's hover from here
+        // Turning with the Ring: on the way in to a pad, near enough its path, it is taken from there; over the deck and
+        // slow, to a hover over the pad. Anywhere else no approach starts, and the pilot keeps the craft.
+        State as = s;
+        as.autoland = n;
+        as.autoland.phase = OC_AL_PH_NONE;
+        const int pad = cuePad(as, o);
+        const double so = pad < 0 ? -1 : arcTo(o, padAngle(pad)), fast = pad < 0 ? 0 : -o.sd - autolandSchedule(autolandToGo(so)).u;
+        const double up = pad < 0 ? 0 : o.h - (H_HOVER + SLOPE * std::fmax(so, 0.0));
+        if (so > 40 && so < autolandFixOut() + REACH && std::fabs(o.c) < JOIN_SIDE && up > -JOIN_LOW && up < JOIN_HIGH && std::fabs(fast) < JOIN_FAST && o.h > 25) {
+            n.pad = pad;
+            n.phase = OC_AL_PH_FINAL;
+        } else if (over && norm(o.u) < 25) n.phase = OC_AL_PH_HOVER;
         else no = over ? OC_DECK_NO_STOP : OC_DECK_NO_RIDING;
     }
     if (!no) {
-        State then = s;
-        then.autoland = n;
-        if (s.prop - propNeed(then, o) < OC_AL_RESERVE_KG) no = OC_AL_NO_RESERVE;
+        n.level = H_HOVER;
+        if (n.phase == OC_AL_PH_FINAL) n.tau = autolandToGo(arcTo(o, padAngle(n.pad)));
+        if (s.prop - propFor(s, leftOf(n, t, o.h).dv) < OC_AL_RESERVE_KG) no = OC_AL_NO_RESERVE;
     }
     k.refused = no;
     if (no) { s.autoMode = was; return; }   // refused: whoever was flying still is
@@ -689,11 +805,19 @@ void autolandEngage(State& s, int was) {
     s.deck.still = 0;
     s.deck.v1 = 0;
     s.deck.prop0 = s.prop;
+    if (k.phase == OC_AL_PH_TRANSFER) {
+        if (planFromHere(o)) beginCapture(s, t);
+        return;
+    }
+    k.last = forceNow(s, f);
     if (k.phase == OC_AL_PH_HOVER) {
         k.level = o.h > OC_AL_DECIDE_M - 15 ? WAVE_H : H_HOVER;   // over the air if it is over it now
-        k.last = forceNow(s, f);
         takeUp(k, o);
-    } else if (planFromHere(o)) beginCapture(s, t);
+        return;
+    }
+    beginFinal(k, o);
+    // too near the decision point to be on the path by then: to a hover over the pad above the air, and down from there
+    if (k.tau < autolandToGo(decideOut()) + JOIN_TIME && outside(offPath(o, arcTo(o, padAngle(k.pad))), DP_UP, DP_SIDE, DP_SPEED)) waveOff(k, o, OC_AL_WO_PATH);
 }
 
 void autolandCrew(State& s, const Local& L, double* throttle) {
@@ -718,7 +842,7 @@ void autolandCrew(State& s, const Local& L, double* throttle) {
         if (k.search > 0) {   // choosing the plan, a plan a step, the craft as it is meanwhile
             const int got = chooseLength(s, t);
             if (got < 0) { giveUp(s, t); return; }
-            if (got > 0 && s.prop - propNeed(s, o) < OC_AL_RESERVE_KG) { k.refused = OC_AL_NO_RESERVE; giveUp(s, t); return; }
+            if (got > 0 && s.prop - propFor(s, leftOf(k, t, o.h).dv) < OC_AL_RESERVE_KG) { k.refused = OC_AL_NO_RESERVE; giveUp(s, t); return; }
             if (got == 0) { turnTo(s, L, k.turning ? k.att : s.q, {0, 0, 0}); return; }
         }
         if (t < k.planEnd) {
@@ -744,8 +868,10 @@ void autolandCrew(State& s, const Local& L, double* throttle) {
     }
     const double so = arcTo(o, padAngle(k.pad));   // m of arc out from the pad
     if (k.phase == OC_AL_PH_FINAL || k.phase == OC_AL_PH_CONVERT) {
+        // How far off it is, less what the reference has yet to ease away (from where the final was taken up); at the decision
+        // point, all of it.
         const Off e = offPath(o, so);
-        int why = outside(e, OFF_UP, OFF_SIDE, OFF_SPEED);
+        int why = outside({e.up - k.off[1], e.side - k.off[2], e.fast + k.offV[0]}, OFF_UP, OFF_SIDE, OFF_SPEED);
         if (!why && k.phase == OC_AL_PH_FINAL && so <= decideOut()) {   // the decision point
             why = outside(e, DP_UP, DP_SIDE, DP_SPEED);
             if (!why) k.phase = OC_AL_PH_CONVERT;
@@ -773,9 +899,9 @@ void autolandCrew(State& s, const Local& L, double* throttle) {
         const bool low = o.h < GATE_H - 1;
         const bool down = (off < DESCENT_BOX && drift < 0.15) || (low && off < 2 * DESCENT_BOX);
         const double fast = 2 + clampd((o.h - H_HOVER) * 0.1, 0, 2);   // m/s: 2 from the hover, up to 4 from a wave-off's
-        const double profile = std::sqrt(V_TD * V_TD + 2 * A_DESCENT * std::fmax(o.h - H_AIM, 0.0));
+        const double profile = std::sqrt(V_DOWN * V_DOWN + 2 * A_DESCENT * std::fmax(o.h - H_AIM, 0.0));
         const double sink = down ? std::fmin(fast, profile) : clampd(K_HP * (o.h - GATE_H), -1, 2);
-        const double ease = down && profile < fast && sink > V_TD ? A_DESCENT * clampd(-o.hd / sink, 0, 1.5) : 0;
+        const double ease = down && profile < fast && sink > V_DOWN ? A_DESCENT * clampd(-o.hd / sink, 0, 1.5) : 0;
         fb[1] = clampd(K_HV * (-sink - o.hd) + ease, -A_SINK, 4) - w.acc[1];
         const double kp = low && down ? 0 : 2 * K_HP_H, most = down ? descentDrift(o.h) : 0.5;
         fb[0] = K_HV_H * (-clampd(kp * so, -most, most) - o.sd) - w.acc[0];
@@ -798,24 +924,43 @@ void autolandWriteOut(const State& s) {
     std::memset(out, 0, sizeof out);
     const AutolandState& k = s.autoland;
     out[OC_AL_PHASE] = k.phase;
-    out[OC_AL_PAD] = k.pad;
+    out[OC_AL_PAD] = k.phase != OC_AL_PH_NONE ? k.pad : k.chosen - 1;
     out[OC_AL_REFUSED] = k.refused;
     out[OC_AL_WAVED] = k.waved;
     out[OC_AL_PROP_USED] = k.flown ? k.prop0 - s.prop : 0;
-    if (!ring.valid || !k.flown) return;
-    const Frame f = frameAt(timeOf(s));
-    const Over o = overOf(s.r, s.v, f);
-    const double so = arcTo(o, padAngle(k.pad)), c = std::cos(GLIDE), sn = std::sin(GLIDE);
-    const Schedule p = autolandSchedule(autolandToGo(so));
-    const Off e = offPath(o, so);
-    out[OC_AL_TO_GO] = so;
-    out[OC_AL_GS_M] = e.up;
-    out[OC_AL_LOC_M] = e.side;
-    out[OC_AL_SPEED] = -o.us * c - o.hd * sn;
-    out[OC_AL_SPEED_REF] = p.u * (o.rho / R * c + SLOPE * sn);
-    out[OC_AL_HEIGHT] = o.h;
-    out[OC_AL_SINK] = -o.hd;
-    out[OC_AL_PULL] = o.rho > 1 ? (o.us + W * o.rho) * (o.us + W * o.rho) / (o.rho * G0) : 0;
+    if (!ring.valid || !ringOpen(s)) return;
+    const double t = timeOf(s);
+    const Over o = overOf(s.r, s.v, frameAt(t));
+    // the path's numbers are for the pad it is flying to; with a person flying, for the pad their way in is to; else none
+    const bool flying = k.phase != OC_AL_PH_NONE && k.phase != OC_AL_PH_LANDED;
+    const int pad = flying ? k.pad : cuePad(s, o);
+    Cue q;
+    const bool cue = cueAt(s, o, pad, &q);
+    if (pad >= 0 && (flying || cue || k.phase == OC_AL_PH_LANDED)) {
+        const double so = arcTo(o, padAngle(pad)), c = std::cos(GLIDE), sn = std::sin(GLIDE), scale = o.rho / R;
+        const Schedule p = autolandSchedule(autolandToGo(so));
+        const Off e = offPath(o, so);
+        out[OC_AL_PAD] = pad;
+        out[OC_AL_TO_GO] = so;
+        out[OC_AL_GS_M] = (flying ? k.phase : cue ? q.phase : (int)OC_AL_PH_LANDED) >= OC_AL_PH_DESCEND && k.phase != OC_AL_PH_WAVEOFF ? 0 : e.up;   // the path ends at the hover
+        out[OC_AL_LOC_M] = e.side;
+        out[OC_AL_SPEED] = -o.us * c - o.hd * sn;
+        out[OC_AL_SPEED_REF] = p.u * (scale * c + SLOPE * sn);
+        out[OC_AL_HEIGHT] = o.h;
+        out[OC_AL_SINK] = -o.hd;
+        if (cue) {
+            out[OC_AL_FD_VALID] = 1;
+            out[OC_AL_FD_ALONG] = q.rate[0] * scale;
+            out[OC_AL_FD_ACROSS] = q.rate[2];
+            out[OC_AL_FD_VERTICAL] = q.rate[1];
+        }
+    }
+    if (k.flown) out[OC_AL_PULL] = o.rho > 1 ? (o.us + W * o.rho) * (o.us + W * o.rho) / (o.rho * G0) : 0;
+    if (flying && k.phase != OC_AL_PH_TRANSFER && !s.deck.onDeck) {
+        const Left l = leftOf(k, t, o.h);
+        out[OC_AL_TIME] = l.time;
+        out[OC_AL_PROP_NEED] = propFor(s, l.dv);
+    }
 }
 
 void autolandHash(const State& s, unsigned& h) {
