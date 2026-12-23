@@ -114,6 +114,10 @@ void placed(const Play& p, const char* when) {
     };
     is(p.craft->Body, pic.craft, "the craft");
     is(p.craft->Camera, pic.camera, "the eye");
+    // and the eye to the bit: it hangs from the craft but not by it, so its place has not been worked out from the craft's and back
+    const FTransform eye = p.craft->Camera->GetComponentTransform();
+    const FVector meant = rtr::ToUnreal(pic.camera.at);
+    CHECK(eye.Translation.X == meant.X && eye.Translation.Y == meant.Y && eye.Translation.Z == meant.Z && eye.Rotation.W == pic.camera.turn.w && eye.Rotation.Z == pic.camera.turn.z, "%s: the eye is rounded off by %.2g cm", when, (eye.Translation - meant).Size());
     is(p.ring->Wheel, pic.ring, "the Ring");
     is(p.ring->Mast, pic.mast, "the mast");
     is(p.earth->Ground, pic.ground, "the ground");
@@ -369,6 +373,8 @@ void effectsAreToldTheNumbers() {
     CHECK(from.X < -1500 && std::fabs(from.Y) < 1, "the particles start at (%.0f, %.0f, %.0f) cm in the craft", from.X, from.Y, from.Z);
     CHECK(p.sim->GetEffect(TEXT("PlumeThrottle")) > 0.5f && p.sim->GetEffect(TEXT("SoundRoar")) > 0.1f && p.sim->GetEffect(TEXT("Nonsense")) == 0, "ten seconds into the roll, the drive says %.2f", p.sim->GetEffect(TEXT("PlumeThrottle")));
     CHECK(p.craft->LeftPlume->IsVisible() && p.craft->RightPlume->IsVisible(), "the drive is lit and has no plume");
+    const auto across = [&](const UProceduralMeshComponent* c) { const FTransform body = p.craft->Body->GetComponentTransform(); return body.Rotation.Inverse().RotateVector(c->GetComponentTransform().Translation - body.Translation).Y; };
+    CHECK(across(p.craft->LeftPlume) < -100 && across(p.craft->RightPlume) > 100, "the left plume is %.0f cm to the right, and the right one %.0f", across(p.craft->LeftPlume), across(p.craft->RightPlume));
     const FTransform cone = p.craft->LeftPlume->GetComponentTransform();
     const FVector blows = cone.TransformPosition(FVector(-100, 0, 0)) - cone.TransformPosition(FVector(0, 0, 0)), nose = p.craft->Body->GetComponentTransform().Rotation.RotateVector(FVector(1, 0, 0));
     CHECK(blows.X * nose.X + blows.Y * nose.Y + blows.Z * nose.Z < -0.99 * blows.Size() && std::fabs(blows.Size() / 100 - p.pic().plume.length) < 0.01, "the plume blows forward, or is %.1f m long", blows.Size() / 100);

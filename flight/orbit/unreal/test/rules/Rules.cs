@@ -78,7 +78,17 @@ public static class Rules
 			string None = Trouble(Moved);
 			Check(None.Contains("was not found") && None.Contains("Install-Plugin.ps1") && None.Contains("ORBIT_CORE_DIR"), "without a core it says: " + None);
 			Copy(Core, Inside);
-			Check(Make(Moved).PublicIncludePaths.Contains(Inside), "the copy inside is not found");
+			RunwayToRing Alone = Make(Moved);
+			Check(Alone.PublicIncludePaths.Contains(Inside), "the copy inside is not found");
+
+			// the page's shapes are read as files, so a packaged game is given them as files, where there are any
+			string Shapes = Path.Combine(Moved, "Shapes"), Craft = Path.Combine(Shapes, "craft.glb");
+			if (Directory.Exists(Shapes)) Directory.Delete(Shapes, true);
+			Check(Make(Moved).RuntimeDependencies.Paths.Count == 0, "with no shapes made, a package is told of some");
+			Directory.CreateDirectory(Shapes);
+			File.WriteAllText(Craft, "");
+			File.WriteAllText(Path.Combine(Shapes, "notes.txt"), "");
+			Check(Make(Moved).RuntimeDependencies.Paths.SequenceEqual(new[] { Craft }), "a packaged game would go without the page's shapes");
 
 			// by name, before either; and a name that is wrong is not passed over
 			string Elsewhere = Path.Combine(Temp, "elsewhere");
