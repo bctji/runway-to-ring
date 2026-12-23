@@ -37,8 +37,6 @@
 #include <functional>
 #include <vector>
 
-namespace oc { void stepOnce(State& s); }
-
 namespace {
 
 int failures = 0;
