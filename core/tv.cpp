@@ -18,11 +18,14 @@ double out[OC_TV_COUNT];
 // Each turns GIMBAL_MAX any way at GIMBAL_RATE; hardware that has flown does as much (docs/provenance.md, 1h). What they
 // give is the thrust's own moment on that arm: at full thrust 1.57 rad/s2 in pitch and 1.41 in yaw, against the
 // TVC_ANG of 0.35 the normal law allows itself, and, set apart, 0.82 in roll.
-const double BELL_AFT = 16.3, BELL_OUT = 1.35;
-const double GIMBAL_MAX = OC_TV_GIMBAL_DEG * D2R, GIMBAL_RATE = OC_TV_GIMBAL_DPS * D2R;
+using tv::BELL_AFT;
+using tv::BELL_OUT;
+using tv::GIMBAL_MAX;
+using tv::GIMBAL_RATE;
 // With the swivel out, the lift nozzle, LIFT_AHEAD in front, carries the part of the thrust that is down, and the bells
 // the rest, so that the two together push through the centre of mass, as deck.cpp has it: the bells' share of the down part.
-const double LIFT_AHEAD = 10.0, BELL_DOWN = LIFT_AHEAD / (LIFT_AHEAD + BELL_AFT);
+using tv::BELL_DOWN;
+using tv::LIFT_AHEAD;
 const double CARRY_MAX = 60 * D2R;   // the furthest the swivel goes in this mode: past it the bells no longer turn the craft
 
 // ---- the law's numbers --------------------------------------------------------------------------
@@ -68,14 +71,10 @@ V3 fastest(const Reach& r) {
             std::fmin(RATE_Z, std::sqrt(2 * HALT_YZ * r.all.z / IZZ))};
 }
 
-// Rates in; the bells, the surfaces and the thrusters out. The torque is what gives the wanted angular acceleration, less
-// what the air and the spin already give, as rateLoop has it. The bells take the share of it that they have of the whole,
-// so that nothing is spent before the rest; they move at their own rate, and the others make up what they have not reached.
-void vectorLoop(State& s, const Local& L, const Reach& r, V3 wc) {
+// A moment in; the bells, the surfaces and the thrusters out. The bells take the share of it that they have of the whole, so
+// that nothing is spent before the rest; they move at their own rate, and the others make up what they have not reached.
+void shareOut(State& s, const Reach& r, V3 need) {
     TvState& k = s.tv;
-    const V3 air = L.tas > 0.5 && L.qbar > 1e-6 ? airMoment(L.qbar, L.tas, L.alpha, L.beta, L.mach, s.w - L.airTurn) : V3{0, 0, 0};
-    const V3 gyro = cross(s.w, V3{IXX * s.w.x, IYY * s.w.y, IZZ * s.w.z});
-    const V3 need = V3{IXX * GAIN * (wc.x - s.w.x), IYY * GAIN * (wc.y - s.w.y), IZZ * GAIN * (wc.z - s.w.z)} + gyro - air;
     const V3 m{clampd(need.x, -r.all.x, r.all.x), clampd(need.y, -r.all.y, r.all.y), clampd(need.z, -r.all.z, r.all.z)};
     const double T = thrustNow(s);
     double up = 0, side = 0, twist = 0;
@@ -101,6 +100,14 @@ void vectorLoop(State& s, const Local& L, const Reach& r, V3 wc) {
     tvDrive(s, T, &push, &turn);
     const V3 rest = m - turn, most = r.fins + r.jets;
     s.torque = {clampd(rest.x, -most.x, most.x), clampd(rest.y, -most.y, most.y), clampd(rest.z, -most.z, most.z)};
+}
+
+// Rates in. The moment is what gives the wanted angular acceleration, less what the air and the spin already give, as
+// rateLoop has it.
+void vectorLoop(State& s, const Local& L, const Reach& r, V3 wc) {
+    const V3 air = L.tas > 0.5 && L.qbar > 1e-6 ? airMoment(L.qbar, L.tas, L.alpha, L.beta, L.mach, s.w - L.airTurn) : V3{0, 0, 0};
+    const V3 gyro = cross(s.w, V3{IXX * s.w.x, IYY * s.w.y, IZZ * s.w.z});
+    shareOut(s, r, V3{IXX * GAIN * (wc.x - s.w.x), IYY * GAIN * (wc.y - s.w.y), IZZ * GAIN * (wc.z - s.w.z)} + gyro - air);
 }
 
 // ---- what holds the stick back ------------------------------------------------------------------
@@ -393,6 +400,13 @@ void steer(State& s, const Local& L, V3 rates, double load) {
     s.nozzleCmd = swivelFor(s, L, gravity(s) + clampd(-0.6 * L.vs, -gravity(s), 5) - wingsGive(s, L, 12 * D2R));
     rates = {clampd(rates.x, -most.x, most.x), clampd(rates.y, -most.y, most.y), clampd(rates.z, -most.z, most.z)};
     vectorLoop(s, L, r, bounded(s, L, r, pullsOn(s, L), rates, load));
+}
+
+void turn(State& s, const Local& L, V3 moment) {
+    has(s);
+    s.tv.hang = s.tv.held = 0;
+    s.tv.stick = {0, 0, 0};
+    shareOut(s, reachOf(s, L), moment);
 }
 
 bool bringBack(State& s, const Local& L, double* throttle) {
