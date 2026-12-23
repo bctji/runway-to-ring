@@ -113,10 +113,18 @@ const FRAGMENT = /* glsl */ `
     vec2 e = vec2(0.35, 0.0);
     vec2 q1 = q * 0.55 + vec2(t * 0.35, -t * 0.22), q2 = q * 0.19 + vec2(-t * 0.1, t * 0.13);
     float a0 = vnoise(q1), b0 = vnoise(q2);
-    w += fine * 0.05 * vec2(vnoise(q1 + e.xy) - a0, vnoise(q1 + e.yx) - a0) / e.x;
-    w += slow * 0.035 * vec2(vnoise(q2 + e.xy) - b0, vnoise(q2 + e.yx) - b0) / e.x;
+    w += fine * 0.042 * vec2(vnoise(q1 + e.xy) - a0, vnoise(q1 + e.yx) - a0) / e.x;
+    w += slow * 0.03 * vec2(vnoise(q2 + e.xy) - b0, vnoise(q2 + e.yx) - b0) / e.x;
+  #if TIER > 0
+    float close = 1.0 - smoothstep(0.08, 0.9, foot);                                          // and small ones over them, close to
+    if (close > 0.0) {
+      vec2 q3 = q * 2.3 + vec2(t * 0.9, t * 0.7) + 3.0 * vec2(a0, b0), q4 = q * 5.9 - vec2(t * 1.4, t * 0.8);
+      float c0 = vnoise(q3), d0 = vnoise(q4);
+      w += close * (0.02 * vec2(vnoise(q3 + e.xy) - c0, vnoise(q3 + e.yx) - c0) + 0.011 * vec2(vnoise(q4 + e.xy) - d0, vnoise(q4 + e.yx) - d0)) / e.x;
+    }
+  #endif
     vec3 n = normalize(up - spin * w.x - vec3(0.0, w.y, 0.0));
-    float cs = max(dot(v, n), 0.0), fres = 0.02 + 0.98 * pow(1.0 - cs, 5.0);
+    float cs = max(dot(v, n), 0.0), fres = 0.02 + 0.98 * graze(cs);
     float deep = d + 14.0 * quay + 22.0 * (vnoise(q * 0.0085) - 0.5) * smoothstep(4.0, 30.0, d) + 5.0 * (vnoise(q * 0.05) - 0.5);        // the bed is not level
     vec3 body = mix(vec3(0.085, 0.19, 0.145), mix(vec3(0.014, 0.07, 0.08), vec3(0.0035, 0.019, 0.033), smoothstep(5.0, 30.0, deep)), smoothstep(0.3, 8.0, deep + 2.0));
     vec3 light = body * (uSunLight * max(dot(up, uSun), 0.0) * vis + fillLight(p, up) + 0.4 * glow);
@@ -139,7 +147,7 @@ const FRAGMENT = /* glsl */ `
         float under = 1.0 - smoothstep(RF - 34.0, RF - 24.0, hr);
         vec3 stone = mix(vec3(0.05, 0.09, 0.03), vec3(0.3, 0.29, 0.27), under);
         seen = stone * (uSunLight * max(-side * uSun.y, 0.0) * wallReach(h, EDGE) + fillLight(h, vec3(0.0, -side, 0.0)));
-        seen += (uGlow * 1.5 * wallGlow(atan(h.x, h.z) * RF, RF - hr) + vec3(1.0, 0.75, 0.45) * (1.0 - smoothstep(1.0, 5.0, abs(RF - hr - 47.0)))) * dusk(wallReach(h, EDGE), dot(upAt(h), uSun));
+        seen += (uGlow * 1.5 * wallGlow(atan(h.x, h.z) * RF, RF - hr) + vec3(0.34, 0.25, 0.15) * (1.0 - smoothstep(2.0, 20.0, abs(RF - hr - 44.0)))) * dusk(wallReach(h, EDGE), dot(upAt(h), uSun));
       }
     }
   #endif

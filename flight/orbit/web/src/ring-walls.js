@@ -227,7 +227,7 @@ const FRAGMENT = /* glsl */ `
     if (glass > 0.0) {   // what the glass mirrors: the Sun in one pane after another, the Earth, the lit land below
       vec2 tilt = (hash22(floor(vec2(x / 3.8, h / 4.875)) + 0.5) - 0.5) * 0.012;
       vec3 r = reflect(-v, normalize(n + way * tilt.x + up * tilt.y));
-      float fres = 0.05 + 0.75 * pow(1.0 - max(dot(v, n), 0.0), 5.0);
+      float fres = 0.05 + 0.75 * graze(max(dot(v, n), 0.0));
       vec3 seen = uEarthLight * vec3(0.55, 0.75, 1.0) * 1.2 * smoothstep(0.32, 0.45, dot(r, uEarth));
       seen += vec3(0.1, 0.13, 0.07) * (1.0 - smoothstep(-0.4, 0.1, dot(r, up))) * (uSunLight * max(sunUp, 0.0) * 0.6 + uLamp);
       colour += glass * fres * seen + glass * uSunLight * lit * (18.0 * pow(max(dot(r, uSun), 0.0), 2600.0) + 0.5 * pow(max(dot(r, uSun), 0.0), 90.0));
@@ -373,13 +373,13 @@ const DECK_FRAGMENT = /* glsl */ `
     vec3 colour = albedo * (uSunLight * max(sunUp, 0.0) * vis + fillLight(vPos, n) + vec3(0.9, 0.95, 1.0) * night * 0.1 * smoothstep(330.0, 480.0, abs(c)));
     // the plating has a sheen: the walls' lights and the Sun lie along it when it is seen low, blurred by its wear
     vec3 r = reflect(-v, n);
-    float cs = max(dot(v, n), 0.0), fres = 0.02 + 0.3 * pow(1.0 - cs, 5.0), rough = 0.6 + 0.8 * worn;
+    float cs = max(dot(v, n), 0.0), fres = 0.02 + 0.3 * graze(cs), rough = 0.6 + 0.8 * worn;
     float tw = (HALF * sign(r.y) - vPos.y) / (abs(r.y) > 1e-4 ? r.y : 1e-4);
     vec3 w = vPos + tw * r;
     float wh = RF - length(w.xz), show = smoothstep(-40.0, 120.0, wh) * (1.0 - smoothstep(${f(TALL - 320)}, ${f(TALL + 420)}, wh));
     if (tw > 0.0 && show > 0.0 && length(w.xz) > 1.0) {
       vec3 wall = vec3(0.3) * (uSunLight * max(-sign(r.y) * uSun.y, 0.0) * wallReach(w, HALF) + fillLight(w, vec3(0.0, -sign(r.y), 0.0)));
-      wall += uGlow * 0.5 * wallGlow(atan(w.x, w.z) * RF, wh) * dusk(wallReach(w, HALF), sunUp);
+      wall += uGlow * 0.11 * dusk(wallReach(w, HALF), sunUp);
       colour += fres * rough * show * wall;
     }
     colour += uSunLight * vis * (0.02 + fres) * rough * 2.0 * pow(max(dot(r, uSun), 0.0), 40.0);

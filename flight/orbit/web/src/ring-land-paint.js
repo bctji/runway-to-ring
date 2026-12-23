@@ -151,7 +151,7 @@ export class LandMaps {
   // What is built on it: ways, houses, bridges, lamps.
   build() {
     const L = land(), texel = Math.min(this.ds, this.dc), { colour } = this;
-    const tint = { walk: C.gravel, lane: C.gravel, street: C.paving, quay: C.quay, trail: C.earth };
+    const tint = { walk: C.gravel, lane: C.gravel, street: C.paving, quay: C.quay, trail: C.earth, tram: C.setts };
     const lay = (k, col, a) => { for (let q = 0; q < 3; q++) colour[k * 3 + q] += (col[q] - colour[k * 3 + q]) * a; };
     for (const p of L.paths) {
       const col = tint[p.kind];
@@ -164,7 +164,7 @@ export class LandMaps {
           this.path[k] = d;
           if (now > was && this.kind[k] !== KIND.deck && (this.water[k] < 0 || p.kind === 'street' || p.kind === 'quay')) {
             if (this.water[k] < 0.5) lay(k, col, now);
-            if (d > 0) { this.wood[k] = 0; this.top[k] = Math.max(this.ground[k], WATER_M); this.rows[k] = p.kind === 'street' || p.kind === 'quay' ? 1 : p.kind === 'walk' || p.kind === 'lane' ? 0 : -1; }   // on a way: how paved it is
+            if (d > 0) { this.wood[k] = 0; this.top[k] = Math.max(this.ground[k], WATER_M); this.rows[k] = p.kind === 'street' || p.kind === 'quay' || p.kind === 'tram' ? 1 : p.kind === 'walk' || p.kind === 'lane' ? 0 : -1; }   // on a way: how paved it is
           }
         });
       }
