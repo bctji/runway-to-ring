@@ -183,8 +183,13 @@ const SHARED = /* glsl */ `
           home = countryAt(site, foot);
           // under the finest map's texel, the grass, the furrows and the leaves
           WHEN(foot < 9.0) {
-            float g1 = textureLod(uGrain, vec3(site / 43.0, 0.3), grainLod(foot, 43.0)).r - 0.5, g2 = textureLod(uGrain, vec3(site / 5.9, 0.7), grainLod(foot, 5.9)).b - 0.5, g3 = textureLod(uGrain, vec3(site / 0.83, 0.1), grainLod(foot, 0.83)).r - 0.5;
-            home.rgb *= 1.0 + (1.0 - smoothstep(3.0, 9.0, foot)) * (0.34 * g1 + 0.3 * g2 + 0.3 * g3);
+            #if BANDS > 3
+              float g1 = textureLod(uGrain, vec3(site / 43.0, 0.3), grainLod(foot, 43.0)).r - 0.5, g2 = textureLod(uGrain, vec3(site / 5.9, 0.7), grainLod(foot, 5.9)).b - 0.5, g3 = textureLod(uGrain, vec3(site / 0.83, 0.1), grainLod(foot, 0.83)).r - 0.5;
+              home.rgb *= 1.0 + (1.0 - smoothstep(3.0, 9.0, foot)) * (0.34 * g1 + 0.3 * g2 + 0.3 * g3);
+            #else
+              vec4 g = textureLod(uGrain, vec3(site / 13.0, 0.3), grainLod(foot, 13.0));   // one look for three
+              home.rgb *= 1.0 + (1.0 - smoothstep(3.0, 9.0, foot)) * 0.34 * (g.r + g.b - 1.0);
+            #endif
           }
           land *= 1.0 - home.a * ours;
           shoal = home.rgb;

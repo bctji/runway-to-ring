@@ -166,6 +166,8 @@ const AURORA_FRAGMENT = /* glsl */ `
   varying float vOn;
   varying float vKm;
   void main() {
+    gl_FragColor = vec4(0.0);
+    if (vOn < 0.004) return;
     float a = vHang.x / 6.2831853, t = uTime * 0.004;
     float patch_ = textureLod(uGrain, vec3(a * 3.0, 0.13 * vHang.z, t * 0.4), 0.0).r, rays = textureLod(uGrain, vec3(a * 43.0, 0.31 * vHang.z + 0.02 * vHang.y, t * 3.0), 0.0).r, fine = textureLod(uGrain, vec3(a * 190.0, 0.7, t * 5.0), 0.0).g;
     float lit = smoothstep(0.3, 0.95, patch_) * (0.3 + 0.9 * rays * rays + 0.35 * fine);
