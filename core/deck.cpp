@@ -16,9 +16,7 @@
 // the Ring's centre falling a little differently, are fed forward as they are, a few thousandths of a metre a
 // second squared at 5 km. The crew's plans are the same motion in Cartesian form (deck_plan.h).
 
-#include "internal.h"
-
-#include "deck_plan.h"
+#include "deck_internal.h"
 
 #include <cmath>
 #include <cstring>
@@ -29,13 +27,9 @@ namespace {
 
 double out[OC_DECK_COUNT];
 
-// ---- the deck's shape (orbit_core.h) ----------------------------------------------------------------
+}   // namespace
 
-const double R = OC_RING_FLOOR_M;
-const double W2 = OC_RING_WIDTH_M / 2;
-const double A0 = OC_DECK_ANGLE_DEG * D2R;               // the sector's centre, in the spokes' convention
-const double BETA = OC_DECK_ARC_M / 2 / OC_RING_FLOOR_M;  // its half angle: 0.15 rad, 8.6 degrees
-const double W = RING_SPIN;
+namespace deck {   // what the deck's crews share (deck_internal.h), and this file's own
 
 double padAngle(int k) { return A0 + (k - (OC_DECK_PADS - 1) / 2.0) * OC_DECK_PAD_SPACING_M / R; }
 
@@ -43,22 +37,14 @@ double padAngle(int k) { return A0 + (k - (OC_DECK_PADS - 1) / 2.0) * OC_DECK_PA
 // deck's open sector, and in the open world (oc_world; handoff/RING_AIR_SPEC.md, D1) the band's floor all the way round.
 bool overFloor(const State& s, V3 p) { return std::fabs(p.y) < W2 && (ringOpen(s) || std::fabs(wrap(std::atan2(p.x, p.z) - A0)) < BETA); }
 
-// ---- chosen -----------------------------------------------------------------------------------------
+// ---- chosen (and in deck_internal.h) ----------------------------------------------------------------
 
-const double H_HOVER = OC_DECK_HOVER_M;
-const double H_CONTACT = 3.0;    // m: the centre of mass over the floor with the legs just touching (orbit_core.cpp's GEAR)
-// the hover: the height in a place loop at 0.3 /s inside a velocity loop at 1.0 /s, which the throttle alone
-// serves; along and across slower, at 0.15 /s and 0.6 /s, critically damped, since a push sideways waits on a
-// bank that takes the craft about a second, and at most 3 m/s2 (17 degrees of bank)
-const double K_HP = 0.3, K_HV = 1.0, V_HOVER_MAX = 6;
-const double K_HP_H = 0.15, K_HV_H = 0.6, A_HOVER_H = 3.0;
 const double V_TOUCH = 0.25, K_DESCENT = 0.15, V_DESCENT_MAX = 2.0;   // the pilot's ease near the deck: 2 m/s easing to 0.25 at the touch
 // the pilot's deck hold
 const double V_TRC = 10.0, V_NUDGE = 1.0;    // m/s at the stick's stop, and at a small thruster's key
 const double A_STICK = 1.5, A_HOLD = 2.0;    // m/s2: the speed a stick held at its stop winds up, and how fast it runs down let go
 const double V_CLIMB = 8.0;                  // m/s: the throttle's climb and sink at its stops; centred, the height held
 const double YAW_RATE = 12 * D2R;            // rad/s at full pedal
-const double F_DRIVE = 0.6;                  // m/s2: under this the small thrusters do it, and the attitude stays level
 // the tyres at rest: a spring and a damper to their spot, as stiff as the legs' own (GEAR_K, GEAR_C), as far as
 // the runway's side grip, eight tenths of the load
 const double K_TYRE = 2.0e6, C_TYRE = 3.0e5, MU_TYRE = 0.8;
@@ -73,17 +59,10 @@ const double ARRIVE_SHARE = 0.4, T_ARRIVE = 30;   // a climb out's last 30 s ask
 const double PLAN_PRICE = 0.5;       // m/s of delta-v a second of flight is worth, choosing a plan's length (0.87 kg/s at 34 t)
 const double TF_LO = 40, TF_HI = 220;   // s: the lengths a landing's plan is chosen among, by golden section
 const double TF_LO_UP = 30, TF_HI_UP = 200;   // and a climb out's
-const double T_ORIENT = 6;           // s a plan from rest leaves the craft to turn for its first burn
-const double GATE_H = OC_DECK_GATE_M, GATE_SINK = 1.5;   // a landing plan's end: the centre of mass over the pad, sinking
 const double H_LIFT = 30;            // m: the take-off's straight lift, before its plan
 const double REPLAN_COAST = 8, REPLAN_NEAR = 3, REPLAN_LAST = 4;   // s between plans coasting, and with a burn 12 s ahead; none in the last 4 s
-const double OFF_PLAN_R = 10, OFF_PLAN_V = 2.0;   // m and m/s off the plan in a burn that make it again, at most once a second
-const double TAU_LEAD = 0.4;         // s: the throttle's lag (orbit_core.cpp), by which the plan's force is fed forward
 const double GATE_BOX = 4.0, GATE_DRIFT = 1.5;   // m off the gate and m/s across the deck within which the descent follows the plan
-const double DESCENT_BOX = 1.0;      // m from the pad's centre within which the descent goes on from the gate
 const double V_SETTLE = 0.5;         // m/s across the deck, at most, while the descent holds its height to settle over the pad
-const double SIGMA_BURN = 1.0;       // m/s2: a plan's interval at more than this is a burn
-const double K_TRACK_P = 0.5, K_TRACK_D = 1.3;    // the tracking: a second-order loop at 0.71 rad/s, nine tenths of critical
 const double CONE_CLEAR = 40;        // m the cone's edge passes over a bulkhead's top and a rim wall's
 const double HALF_SPAN = 9;          // m: the craft's wingtip from its centre line
 const double YOKE_ROOM = 60;         // m: a take-off's spot stays this far outside where its cone clears a yoke (the open world's)
@@ -92,10 +71,6 @@ const double T_SIDE = 15;            // s: a landing leaves its side of the Ring
 const double T_POINT = 20;           // s near the deck in which a plan's thrust does not point at the deck
 const double LEVEL_END = 10 * D2R;   // the thrust's lean in the last (or first) T_LEVEL s of a plan, where it meets (or leaves) the deck
 const double T_LEVEL = 3;
-const double A_DESCENT = 0.45;       // m/s2: the descent from the gate eases its sink steadily to V_TD, H_AIM over the floor
-const double H_AIM = 3.75;           // m: the centre of mass where the descent has eased to V_TD, 0.75 m over the legs' touch: the
-                                     // navigation's error in height (README: 0.3 m in the Monte Carlo) is taken at V_TD
-const double V_TD = 0.3;             // m/s
 const double NAV_TAU = 2.0;          // s: the navigation's errors' correlation
 
 // The craft's hard points (body: x forward, y right wing, z down), after its drawing (web/src/craft.js): the
@@ -123,8 +98,6 @@ const int NHARD = sizeof HARD / sizeof HARD[0];
 
 // ---- the Ring's frame, and the craft over the deck -------------------------------------------------
 
-struct Frame { V3 c, vc, x, y, z; };
-
 Frame frameAt(double t) {
     Frame f;
     f.c = ringPos(t);
@@ -134,20 +107,6 @@ Frame frameAt(double t) {
     f.z = cross(f.x, f.y);
     return f;
 }
-
-V3 toRing(const Frame& f, V3 v) { return {dot(v, f.x), dot(v, f.y), dot(v, f.z)}; }
-V3 fromRing(const Frame& f, V3 v) { return f.x * v.x + f.y * v.y + f.z * v.z; }
-V3 pull(V3 r) { const double m = norm(r); return r * (-MU / (m * m * m)); }
-
-struct Over {
-    V3 p, u;            // place and velocity in the turning frame, the Ring's axes
-    double rho, th;     // from the axis; the angle about it, the spokes' convention
-    V3 out, spin;       // outward and spinward at the craft, the Ring's axes
-    double h, c;        // over the floor, across
-    double us;          // the velocity against the deck along: spinward
-    double sd, hd, cd;  // the rates of the floor's arc, the height and across
-    double psid;        // the craft's turn about the axis among the stars
-};
 
 Over overOf(V3 r, V3 v, const Frame& f) {
     Over o;
@@ -181,8 +140,6 @@ Over navOf(const State& s, const Frame& f) {
     return overOf(s.r + fromRing(f, V3{k.noise[0], k.noise[1], k.noise[2]}), s.v + fromRing(f, V3{k.noise[3], k.noise[4], k.noise[5]}), f);
 }
 
-double arcTo(const Over& o, double angle) { return R * wrap(o.th - angle); }   // the floor's arc from angle to the craft, + spinward
-
 // The thrust's specific force (ECI) that gives the deck's coordinates the accelerations sdd, hdd and cdd.
 V3 forceFor(const Over& o, const Frame& f, double sdd, double hdd, double cdd, V3 tide) {
     const double psid = o.sd / R + W;
@@ -197,28 +154,39 @@ V3 forceFor(const Over& o, const Frame& f, double sdd, double hdd, double cdd, V
 // small thrusters for what the drive cannot give. The attitude is the level one (nose along `nose`, the belly
 // away from `up`) turned as little as will put the force in the plane the swivel sweeps: banked or yawed to
 // bring it square to the wings, then the swivel set to its angle from the nose, and the nose pitched for what
-// the swivel cannot reach (up past straight down, down before aft). In the open Ring's air the force asked is first
-// less what that air gives by itself, its push on the craft and the jets' suck-down, by the air's own law, which the
-// crew knows (RING_AIR_SPEC.md, 3.1): a law that calls this does not take it off again. No further than `tilt` from level. Under
+// the swivel cannot reach (up past straight down, down before aft). No further than `tilt` from level. Under
 // F_DRIVE the small thrusters do it and the craft stays level. spin: how fast the level attitude turns among
 // the stars (ECI), fed forward to the rates. The mass is the guidance's, which a test may make wrong, and the
-// drive's thrust for a throttle the nominal one scaled by what the crew has learnt of it in flight (estimate).
+// drive's thrust for a throttle the nominal one scaled by what the crew has learnt of it in flight (estimate). The open
+// Ring's air is taken off the force here (lessAir), once: a law that calls this does not take it off itself.
 void vectored(State& s, const Local& L, V3 fs, V3 nose, V3 up, V3 spin, double tilt, double* throttle) {
-    V3 now = fs;   // what the drive and the small thrusters are to give between them over this step
-    if (ringOpen(s)) {
-        // What the open Ring's air gives the craft, or takes, is not theirs to give. The drive answers through a lag of
-        // TAU_LEAD, so it is asked for what is wanted now and TAU_LEAD times how fast that is changing, which undoes the
-        // lag: the air's push a tenth of a second on, the craft gone on as it is asked to and turned with the level, less
-        // its push now. The small thrusters make up what is wanted now. (Taken off as it is now alone, the push fading as
-        // the craft slows through the skin left the drive 0.6 m/s2 behind, and the crew touched down at 0.59 m/s.)
-        const double t = timeOf(s), on = 0.1, turned = norm(spin) * on, thrust = s.prop > 0 ? s.thr * T_MAX : 0;
-        const V3 a = fs + pull(s.r), ax = turned > 0 ? spin * (std::sin(turned / 2) / norm(spin)) : V3{0, 0, 0};
-        const V3 push = ringPush(s, t, s.r, s.v, s.q, thrust);
-        const V3 next = ringPush(s, t + on, s.r + s.v * on + a * (on * on / 2), s.v + a * on, qunit(qmul(Q{std::cos(turned / 2), ax.x, ax.y, ax.z}, s.q)), thrust);
-        now = fs - push;
-        fs = now - (next - push) * (TAU_LEAD / on);
-    }
-    const double mass = (M_DRY + s.prop) * (1 + s.deck.dMass) / (1 + s.deck.kT);   // the drive's thrust as learnt (estimate)
+    const Asked a = lessAir(s, fs, spin);
+    const Jet jet = allocate(s, a.drive, nose, up, tilt);
+    push(s, a, jet.nozzle, throttle);
+    rateLoop(s, L, ratesToward(s, jet.attitude, 2.5, 0.4) + irot(s.q, spin));
+}
+
+// What the open Ring's air gives the craft, or takes, its push and the jets' suck-down, is not the drive's and the small
+// thrusters' to give: taken off the force fs asked of them, by the air's own law, which the crew knows (RING_AIR_SPEC.md,
+// 3.1), where and as fast as the navigation has the craft. The drive answers through a lag of TAU_LEAD, so it is asked for
+// what is wanted now and TAU_LEAD times how fast that is changing, which undoes the lag: the air's push a tenth of a
+// second on, the craft gone on as it is asked to and turned with the level (spin), less its push now. The small thrusters
+// make up what is wanted now. (Taken off as it is now alone, the push fading as the craft slows through the skin left the
+// drive 0.6 m/s2 behind, and the crew touched down at 0.59 m/s.) The force as asked in the roofed world.
+Asked lessAir(const State& s, V3 fs, V3 spin) {
+    if (!ringOpen(s)) return {fs, fs};
+    const double t = timeOf(s), on = 0.1, turned = norm(spin) * on, thrust = s.prop > 0 ? s.thr * T_MAX : 0;
+    const DeckState& k = s.deck;
+    const Frame f = frameAt(t);
+    const V3 r = s.r + fromRing(f, V3{k.noise[0], k.noise[1], k.noise[2]}), v = s.v + fromRing(f, V3{k.noise[3], k.noise[4], k.noise[5]});   // as navOf
+    const V3 a = fs + pull(s.r), ax = turned > 0 ? spin * (std::sin(turned / 2) / norm(spin)) : V3{0, 0, 0};
+    const V3 air = ringPush(s, t, r, v, s.q, thrust);
+    const V3 next = ringPush(s, t + on, r + v * on + a * (on * on / 2), v + a * on, qunit(qmul(Q{std::cos(turned / 2), ax.x, ax.y, ax.z}, s.q)), thrust);
+    return {fs - air - (next - air) * (TAU_LEAD / on), fs - air};
+}
+
+// The attitude and the swivel for the force, as above.
+Jet allocate(const State& s, V3 fs, V3 nose, V3 up, double tilt) {
     V3 x0 = nose - up * dot(nose, up);
     if (norm(x0) < 1e-9) x0 = rot(s.q, {1, 0, 0}) - up * dot(rot(s.q, {1, 0, 0}), up);
     x0 = unit(x0);
@@ -252,19 +220,25 @@ void vectored(State& s, const Local& L, V3 fs, V3 nose, V3 up, V3 spin, double t
             delta = clampd(std::atan2(-dot(t, z0), dot(t, x0)), 0, NOZZLE_MAX);
         }   // under that, the swivel stays where it is: the small thrusters alone
     }
+    return {fromAxes(xb, yb, zb), delta};
+}
+
+// The swivel to delta; the throttle for as much of the drive's force as lies along it, and the small thrusters for the
+// rest of what is wanted now.
+void push(State& s, const Asked& a, double delta, double* throttle) {
+    const double mass = (M_DRY + s.prop) * (1 + s.deck.dMass) / (1 + s.deck.kT);   // the drive's thrust as learnt (estimate)
+    const double fm = norm(a.drive);
     s.nozzleCmd = delta;
-    const Q target = fromAxes(xb, yb, zb);
     // the drive along its axis as it will be over the step: the swivel moved at its rate, the attitude as it is
     const double nozzleNext = s.nozzle + clampd(delta - s.nozzle, -NOZZLE_RATE * OC_DT, NOZZLE_RATE * OC_DT);
     const V3 axis = rot(s.q, thrustAxis(nozzleNext));
-    const double along = dot(fs, axis);
+    const double along = dot(a.drive, axis);
     double cmd = 0;
     if (along > 0 && s.prop > 0 && fm >= F_DRIVE * 0.5) cmd = clampd(along * mass / T_MAX, 0, 1);
     *throttle = cmd;
     const double thrNext = (cmd == 0 && s.thr + (cmd - s.thr) * (OC_DT / 0.4) < 1e-3) ? 0 : s.thr + (cmd - s.thr) * (OC_DT / 0.4);
-    const V3 rest = irot(s.q, now - axis * (s.prop > 0 ? thrNext * T_MAX / mass : 0));
+    const V3 rest = irot(s.q, a.now - axis * (s.prop > 0 ? thrNext * T_MAX / mass : 0));
     s.rcs = {clampd(rest.x, -RCS_ACC, RCS_ACC), clampd(rest.y, -RCS_ACC, RCS_ACC), clampd(rest.z, -RCS_ACC, RCS_ACC)};
-    rateLoop(s, L, ratesToward(s, target, 2.5, 0.4) + irot(s.q, spin));
 }
 
 // Nothing asked of the drive or the small thrusters, and no torque: on the deck, the gear holds the craft.
@@ -297,8 +271,6 @@ int nearestPad(const Over& o) {
 // cone over it. The cone's edge passes CONE_CLEAR over the top of each bulkhead (the roof's edge at the sector's
 // ends: tanS spinward, tanA antispinward) and over the rim walls' tops beside the deck, the craft's half-span in
 // from them (tanC).
-struct Pad { V3 at, up, spin; double tanS, tanA, tanC; };
-
 Pad padOf(int k) {
     Pad p;
     const double a = padAngle(k);
@@ -369,8 +341,6 @@ Pad siteOf(const DeckState& k) {
 
 // ---- the crew's plans ----------------------------------------------------------------------------------
 
-V3 v3(const double* a) { return {a[0], a[1], a[2]}; }
-
 // The specific force that keeps a craft at r moving at v in the Ring's turning frame (deck_plan.h): against the
 // centrifugal pull and the Coriolis, w^2 (x, 0, z) and -2 W x v; the tide, a few thousandths of that, left out.
 V3 steadyForce(V3 r, V3 v) { return {-W * W * r.x + 2 * W * v.z, 0, -W * W * r.z - 2 * W * v.x}; }
@@ -385,8 +355,6 @@ V3 forceNow(const State& s, const Frame& f) { return driveNominal(s, f) * (1 + s
 
 // Where a plan starts: when; the craft's place and velocity in the Ring's frame, as the navigation has them; its
 // mass, as the guidance takes it; and the force the drive and the small thrusters give.
-struct Start { double t; V3 r, v; double m; V3 u; };
-
 Start startNow(const State& s, double t) {
     const Frame f = frameAt(t);
     const Over o = navOf(s, f);
@@ -651,7 +619,9 @@ double topUnder(const State& s, const Over& o) {
     return o.h > R - OC_YOKE_R1_M && std::fabs(o.rho * std::sin(fromYoke(o.th))) < OC_YOKE_HALF_M + CONE_CLEAR ? R - OC_YOKE_R0_M : 0;
 }
 
-}   // namespace
+}   // namespace deck
+
+using namespace deck;
 
 // ---- the band round the open sector (dock.cpp's touch asks) ------------------------------------------
 
@@ -793,7 +763,7 @@ void learnDrive(State& s, const Frame& f) {
     const Over o = navOf(s, f);
     const V3 drive = driveNominal(s, f), rcs = toRing(f, rot(s.q, s.rcs)), tide = toRing(f, pull(s.r) - pull(f.c));
     V3 model = drive + rcs + tide + V3{W * W * o.p.x - 2 * W * o.u.z, 0, W * W * o.p.z + 2 * W * o.u.x};   // as deck_plan.cpp's motion
-    if (ringOpen(s)) model = model + toRing(f, ringPush(s, timeOf(s), s.r, s.v, s.q, s.prop > 0 ? s.thr * T_MAX : 0));   // and the open Ring's air, which is no error of the drive's
+    if (ringOpen(s)) model = model + toRing(f, ringPush(s, timeOf(s), f.c + fromRing(f, o.p), s.v + fromRing(f, V3{k.noise[3], k.noise[4], k.noise[5]}), s.q, s.prop > 0 ? s.thr * T_MAX : 0));   // and the open Ring's air, which is no error of the drive's
     if (k.estValid) {
         const V3 seen = (o.u - k.uPrev) * (1 / OC_DT), expect = (model + k.aPrev) * 0.5, d = (drive + k.dPrev) * 0.5;
         const double d2 = dot(d, d);
@@ -808,8 +778,10 @@ void learnDrive(State& s, const Frame& f) {
     k.estValid = 1;
 }
 
+}   // namespace
+
 // The crew begins again, a landing or a take-off: nothing planned, nothing flown.
-void freshPlan(DeckState& k, int kind) {
+void deck::freshPlan(DeckState& k, int kind) {
     k.plan = Flown{};
     k.planKind = kind;
     k.planEnd = k.planNext = 0;
@@ -822,6 +794,8 @@ void freshPlan(DeckState& k, int kind) {
     k.spot = 0;
     k.spotTh = k.spotC = 0;
 }
+
+namespace {
 
 // No plan to be had from here: the crew says so and gives the craft back, at the hold point to the approach's crew,
 // hovering over the pad to the pilot's deck hold.
@@ -1144,7 +1118,7 @@ bool deckPilot(State& s, const Local& L, double* throttle) {
 void deckAfterStep(State& s) {
     DeckState& k = s.deck;
     navigate(k);
-    const bool crew = s.autoMode == OC_AUTO_DECK || s.autoMode == OC_AUTO_TAKEOFF;
+    const bool crew = s.autoMode == OC_AUTO_DECK || s.autoMode == OC_AUTO_TAKEOFF || s.autoMode == OC_AUTO_AUTOLAND;
     // what the drive gives, learnt while the crew or the deck hold flies it and nothing else pushes: not on the deck,
     // whose gear the model does not know
     if (ring.valid && (crew || (s.autoMode == OC_AUTO_OFF && s.sas == OC_SAS_DECK)) && !s.crashed && !k.onDeck) learnDrive(s, frameAt(timeOf(s)));
@@ -1260,7 +1234,7 @@ void deckAfterStep(State& s) {
     else if (!legs) k.still = 0;
     if (k.still >= 50 && legs == 3 && s.autoMode != OC_AUTO_TAKEOFF) {   // at rest on the deck: the crew's landing is done, and the pilot has it
         k.phase = OC_DECK_PH_LANDED;
-        if (s.autoMode == OC_AUTO_DECK) {
+        if (s.autoMode == OC_AUTO_DECK || s.autoMode == OC_AUTO_AUTOLAND) {
             s.autoMode = OC_AUTO_OFF;
             s.sas = OC_SAS_DECK;
             s.holdValid = 0;
