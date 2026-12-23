@@ -236,14 +236,13 @@ export class Input {
     // tab whatever a page asks, and Shift alone with no Ctrl to pair it would be half a throttle (2026-11-21).
     let throttleRate = (on('=', '+') ? 0.6 : 0) - (on('-') ? 0.6 : 0);
     if (this.touch.active) { pitch += this.touch.pitch; roll += this.touch.roll; }
-    yaw += this.touchYaw;
     let list = [];
     try { list = navigator.getGamepads ? navigator.getGamepads() : []; this.padsRefused = false; } catch { this.padsRefused = true; }   // a frame may refuse gamepads
     const c = this.hands;
     // the throttle set by another hand since the last frame, a key's (Z, X), the screen's, a crew's handing over: the lever lets go
     if (this.throttleWas !== undefined && c.throttle !== this.throttleWas) this.pads.letGo();
     const p = this.pads.read(list, dt);
-    pitch += p.pitch; roll += p.roll; yaw += p.yaw; tx += p.tx; ty += p.ty; tz += p.tz;
+    pitch += p.pitch; roll += p.roll; yaw += p.yaw + this.touchYaw; tx += p.tx; ty += p.ty; tz += p.tz;
     throttleRate += p.rate;
     this.commands.push(...p.commands);
     this.given = p.commands;
