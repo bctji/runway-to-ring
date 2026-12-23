@@ -170,7 +170,7 @@ test('on a phone, upright and on its side, the instrument is clear of the stick,
 test('the keys: Shift-C asks for the autoland, the Ring opened for it or left as it was; Shift-0 starts the short tour', { skip: why, timeout: 300000 }, async () => {
   const browser = await chromium.launch({ args: ARGS });
   try {
-    const { p, context, errors } = await open(browser, '?q=low&at=775', { viewport: { width: 640, height: 400 } });
+    const { p, context, errors } = await open(browser, '?q=low&at=775&world=roofed', { viewport: { width: 640, height: 400 } });
     await p.evaluate(() => { window.said = []; new MutationObserver(() => { const t = document.querySelector('#say').textContent; if (t) window.said.push(t); }).observe(document.querySelector('#say'), { childList: true, characterData: true, subtree: true }); });
     const world = () => p.evaluate(() => window.orbitSketch.core.ringAir.open);
     assert.equal(await world(), 0);

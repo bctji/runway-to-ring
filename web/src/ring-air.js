@@ -63,8 +63,9 @@ export const ringAir = {
       (grid.querySelector('.group') || grid).appendChild(b);
       this.button = b;
     }
+    // the page opens on the open Ring, which is the better place to come to; the core's own default stays the roofed one
     const asked = new URLSearchParams(location.search).get('world');
-    if (asked in WORLD) this.set(ctx, WORLD[asked]);
+    this.set(ctx, asked in WORLD ? WORLD[asked] : WORLD.open);
     this.show(ctx);
   },
 
