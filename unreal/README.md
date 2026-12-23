@@ -77,7 +77,7 @@ left out, and said, where there is none.
 | `unreal.effects`, `unreal.shapes` | the numbers for particles and sound; the shapes stand where the core has weight on, docks and lands, and are wound one way | that the way is the engine's front: no page was found that says (`rtr.Flip`) |
 | `unreal.words` | the page's lines, letter for letter, over 2,441 moments of five flights, but for one hint that means to differ; 20,000 numbers written as JavaScript writes them | the lines that are the plugin's own: the autoland's, the Ring's air's, the vectoring's, the director's |
 | `unreal.rig` | the craft's forty moving parts are where the page has them, to the last bits, over 4,360 moments that use every one | |
-| `unreal.readouts` | no block of the core's readouts is missing from the snapshot | |
+| `unreal.readouts` | no block of the core's readouts is missing from the snapshot, and the proof's hash is the one `INVARIANTS.md` gives | |
 | `unreal.proof` | the proof an engine's build is asked for holds here | |
 | `unreal.engine` | the whole module compiled as C++20 with no exceptions and no run-time types, against `mock/`, and played: runway to Ring, tapes, a second world, no thread | **that Unreal takes it.** A stand-in is what its author believed of the engine |
 | `unreal.headers` | the classes' marks, by rules from Epic's pages and a few conventions | the real header tool |
@@ -85,6 +85,10 @@ left out, and said, where there is none.
 | `unreal.install_scripts` | the PC's scripts, by PowerShell 7.7 on Linux, against a folder that stands for an engine | Windows, and its PowerShell 5.1 |
 | `unreal.wrappers` | every file of the core has its two includes | |
 | `unreal.export` | the page's craft and Ring, exported, stand on the core's numbers | what Unreal's importer makes of them (`axes.glb` is for that) |
+
+Whether these can fail was tried on 2026-12-23, once and by hand: the plugin's code, its build rules, its scripts and
+its exporter were broken in 83 places, one at a time, in a copy. Eight got by. Each of those has a test now, and all
+83 are caught. That says nothing about the places nobody thought to break.
 
 `tools/preview.cpp` draws the Picture without an engine, for a person to look at: whether the craft is in the
 picture, the right way up, and not in a mirror.

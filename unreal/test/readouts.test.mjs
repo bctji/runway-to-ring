@@ -1,5 +1,6 @@
-// Every block of readouts the core has is in the plugin's snapshot (Bridge/Readouts.h): a part added to the core brings a
-// header with an oc_..._out in it, and is otherwise missed in silence. MIT.
+// What the plugin says of the core in its own words is still so. Every block of readouts the core has is in the snapshot
+// (Bridge/Readouts.h): a part added to the core brings a header with an oc_..._out in it, and is otherwise missed in
+// silence. And the flight the proof is held to is the one the project promises. MIT.
 //
 //     node --test flight/orbit/unreal/test/readouts.test.mjs
 
@@ -28,4 +29,11 @@ test('every block of the core\'s is copied into the snapshot, and its length loo
 test('every header of the core\'s that has readouts is one the plugin includes', () => {
   const included = readFileSync(join(bridge, 'Public/Bridge/Readouts.h'), 'utf8');
   for (const [f] of headers) assert.ok(included.includes(`"${f}"`), `${f} is not in Readouts.h`);
+});
+
+test('the reference flight\'s hash is the one INVARIANTS.md gives', () => {
+  const [, given] = readFileSync(join(orbit, 'INVARIANTS.md'), 'utf8').match(/`orbit_run`'s hash at 760 s of the crew's flight is `([0-9a-f]{8})` natively/) || [];
+  const [, held] = readFileSync(join(bridge, 'Public/Bridge/Proof.h'), 'utf8').match(/REFERENCE_HASH = 0x([0-9a-f]{8});/) || [];
+  assert.ok(given, 'INVARIANTS.md no longer gives it where this looks (O12)');
+  assert.equal(held, given);
 });
