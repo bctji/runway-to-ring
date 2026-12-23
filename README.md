@@ -34,7 +34,7 @@ run faster (`.` or TIME +), or **TO ORBIT** skips ahead. Take the controls whene
 | G, B | Y | gear (it comes up only off the ground: with weight on it, on the runway or the deck, it stays locked down); brakes |
 | T | | in orbit: the crew flies the approach to the hub |
 | P | | in orbit near the Ring: the crew docks at the hub; docked, let go |
-| Enter | | docked: go aboard the Ring and walk (WALK) |
+| Enter | | docked: go aboard the Ring and walk (WALK); on a pad of the open Ring, the drive off: down the ladder and out |
 | R | | the crew flies home to KDFW 17C (RETURN); again, skip the wait for a pass |
 | C | | in orbit near the Ring: the crew lands on the Ring's flight deck |
 | 7 | | on the deck: the crew takes off, out through the roof's gap to the hold point (TAKE OFF) |
@@ -510,12 +510,84 @@ and 0.93 of what the walk took before it followed the tiers. Above low it is mor
 now draws through the pipeline's multisampled picture and its glow, which software pays for as dearly as the
 scene and a graphics card hardly at all; before, it drew those tiers with no multisampling.
 
-Not in the walk: people, furnishing, doors into the blocks (they are solid), water to swim in (the parapets
-keep the walker out), the flight deck itself, shadows of the blocks, the spokes and the hub on the floor, the
+Not in the walk under the roof: people, furnishing, doors into the blocks (they are solid), water to swim in (the
+parapets keep the walker out), the flight deck itself (a vacuum: the page says so), shadows of the blocks, the spokes and the hub on the floor, the
 way from the port to the hatch, the Earth's tide across the ring (six parts in ten thousand of a g). The town
 the walk is laid out on is its own (`walk.cpp`'s plan); the Ring drawn from outside paints another
 (`ring-plan.js`), and the two do not match. The Earth's light is in:
 where the Earth stands above the floor's level, the band takes a soft blue light from its sunlit part.
+
+### Out of the craft, in the open Ring
+
+With `?world=open` the Ring has no roof and its floor has air to breathe, the deck's too. Landed on a pad, the drive off,
+**Enter** lets the pilot out: down the ladder on the craft's left to the plates beside it, the hatch open over them and
+the bells still glowing as they cool. Everything the walk does under the roof it does here; besides, the craft can be
+walked round and under, the deck has a hangar, a mast and gates to the land, and the ball is thrown in air. **E** at the
+ladder's foot goes back aboard. `?world=open&walk=craft` starts there.
+
+The flight goes on underneath, on the same steps, and does not know: after two minutes on the pad its state is the same to
+the last bit with somebody out as with nobody (`the_flight_goes_on`), and the pilot's hands, the throttle's among them,
+are put back as they were left. Where it will not let anybody out the page says why: the drive is lit; the crew is still
+bringing the craft to rest; this Ring's deck, under its roof, is in a vacuum.
+
+| | |
+|---|---|
+| the craft | solid: its three legs, its belly 2 m over the deck (a jump under it stops at 0.200 m), its wings, fins, bells and ladder, where the flight's own readouts have it |
+| the hangar | 60 by 52 m and 12 m to its eaves, its mouth 44 m wide, antispinward of the pads; a bench, racking, crates, a travelling crane; an old screen left on in the back corner |
+| the mast | 48 m, its ladder climbed at 0.8 m/s, gratings at 20 m (25.0 s up, 0.9964 g there) and at 40 m. Going up, Coriolis pushes 0.07 m/s² to one side |
+| the deck's ends | a wall 2.2 m tall with three gates 8 m wide in it: through one is the land |
+| the air at the head | `oc_ring_air`'s, the same the craft flies in: 101.30 kPa on the deck, 70 kPa with the feet 34.2 m up the mast, 23.7 kPa on the higher grating, 6.3 kPa at 44 m |
+| thin air | under 70 kPa the breath goes, the cube of what is missing: a good while at 60 kPa, 22 s on the higher grating. The page says so and the picture closes in; short of breath the hands go no higher, and with none left they bring the walker down. Nobody is hurt |
+| a ball let go 20 m up | with no air, 2.025 s and 1.198 m antispinward (the specification's RA7: 2.03 s and 1.20 m, to a centimetre); in the air and the breeze, 2.201 s, 0.917 m antispinward and 0.135 m across |
+| a ball thrown at 12 m/s, 34° up | in the air, 12.30 m in 1.42 s spinward and 12.79 m in 1.62 s antispinward |
+| the breeze | 1.10 m/s spinward on the mean and 2.26 at most, never changing by more than 0.28 m/s in a second: a sum of slow waves carried round the ring, worked out from the place and the step, with no random number |
+
+Each fall is worked out again in the frame that does not turn, where there is no centrifugal pull and no Coriolis and only
+the air pushes, in steps of a fiftieth of the core's: the two part by 5.4 × 10⁻⁸ m at the most over six throws of up to 4.4 s
+(`ball_in_the_air`). Hold **G** to wind a throw up, to 24 m/s; the ball's way is drawn in orange as it flies, and beside
+it, broken and blue, the way the same throw would have gone on the Earth, in the same air and breeze over a floor that is
+flat and still. The page says how far apart they come down. Thrown along the ring, either way, it falls antispinward of
+the Earth's; thrown across it, spinward, since it keeps the floor's speed while it is up on a smaller circle.
+
+The land past the gates is told to the core by the page, a tile of 32 by 31 m at a time, two tiles ahead of the feet, from
+the plan the near world is drawn from (`walk-land.js`): the ground's height and the water's edge each metre, and up to 96
+solid things, boxes turned any way, posts and arched bridges. Feet go up and down its hills (within 0.1 cm of a hill 3 m
+high, at a run), stop at its walls, take a step of half a metre and a kerb in their stride, cross its bridges and wade its
+shallows to 0.95 m, slower as it deepens. A tile holds what its place holds, whenever it was told, so the same walk is the
+same walk to the last bit whichever way its land was come to; land not told yet is a fence.
+
+**The screen in the hangar** runs a wind tunnel of particles round the craft's outline, and runs it backwards. Lean in with
+E: Space scatters the letters it starts from and runs, R turns every particle round. It is Hardy, Pomeau and de Pazzis's
+lattice gas of 1973: 17,320 particles on 288 by 176 cells, at most one going each of the four ways in each, all moving a
+cell a step; two that meet head on, alone, go off at right angles, and one that meets the craft goes back the way it came.
+Every step can be undone, so however long it has run, run back it gathers itself into the letters again. A million steps
+out and a million back give the same bits, and the count never changes (`terminal.test.mjs`; about 10 µs a step). It is a
+lattice gas's caricature of a wind tunnel and not one: on a square lattice momentum is conserved along every row and
+column by itself, the pressure depends on the direction, and there is no Reynolds number to speak of.
+
+On the page the craft stands in the ring's frame as the flight has it, under a Sun that reaches it only when it reaches the
+deck there (`walk-open.js`). The hangar, the mast and the gates are built from the core's own boxes: a test asks 3,106
+places on the sides of what stops a walker for something drawn there, and every drawn corner between a step's height and a
+head's for something solid within a body's half-width (`walk-open.test.mjs`). They are 19,736 triangles in one material and
+four draws. The hall's light
+is worked out from its shape: the Sun by whether the way to it leaves through the mouth, the day by how much of the mouth is
+seen, the rows of lamps, the one over the bench, and all of them again in the floor's polish. The shadows the craft and the
+hangar throw on the plates are worked out from their outlines on the plates themselves, so they are there at every tier.
+The deck's paint, laid for the air as flat pieces that dip 5 cm under the plates at their ends, is laid again on the
+floor's curve for the feet, and its lamps, balls of light from above, are the fittings they are.
+
+| a 1280 × 720 frame, draws and triangles | low | medium | high |
+|---|---|---|---|
+| by the craft | 81, 90 thousand | 95, 290 thousand | 117, 435 thousand |
+| in the hangar | 76, 90 thousand | 90, 290 thousand | 112, 435 thousand |
+| before the screen | 69, 88 thousand | 85, 286 thousand | 107, 431 thousand |
+
+Most of that is the Ring seen from inside; the hangar, the mast, the gates and their light are four draws and 18 thousand
+triangles of it, and in SwiftShader, software and so relative only, 12 % of the frame from inside the hangar at low, nothing
+that shows at medium and 16 % at high.
+
+Not in it yet: the lifts still come down their tubes at c 48 as they do under the roof; nobody works on the deck; the water
+is waded, not swum; the hangar, the mast and the walls stop a walker and a ball but not a craft (INVARIANTS.md).
 
 ### The wind
 

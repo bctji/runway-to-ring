@@ -350,7 +350,7 @@ test('the words for a place in the open: the deck\'s own, the land\'s from its p
   assert.equal(surfaceOn(land, { kind: 'town', path: 'trail' }), 'gravel');
   assert.equal(airWords(w.o), '');
   assert.match(airWords({ breath: 0.9, pressure: 60000 }), /Thin air/);
-  assert.match(airWords({ breath: 0.3, pressure: 60000 }), /go down/);
+  assert.match(airWords({ breath: 0.3, pressure: 60000 }), /hands will not take you higher/);
   assert.match(airWords({ breath: 0, pressure: 9000 }), /bringing you down/);
   const lines = walkLines(w.o, 1, null, null);
   assert.ok(lines.some((l) => /^AIR .*kPa/.test(l)) && lines.some((l) => /^CRAFT /.test(l)), lines.join('\n'));

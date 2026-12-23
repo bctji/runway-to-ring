@@ -538,7 +538,7 @@ function drawPasses(ctx, { open, near, enclosed, camera, rel, alt, eye, sunSite,
     if (!open) continue;
     v.stage.render(renderer, cam, from === NEAR_SPLIT);
     renderer.render(v.play.scene, cam);
-    if (v.terminal) renderer.render(v.terminal.scene, cam);
+    if (v.terminal && from < NEAR_SPLIT && Math.hypot(...v.terminal.pose.at.map((x, i) => x - eye[i])) < NEAR_SPLIT) renderer.render(v.terminal.scene, cam);   // from further off it is a spot of light, which the bench has already
   }
 }
 const WHOLE = { x0: 0, x1: 1, y0: 0, y1: 1 };
