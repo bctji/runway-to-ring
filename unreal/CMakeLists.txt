@@ -78,3 +78,21 @@ foreach(line ${lines})
   string(REGEX REPLACE "^// TEST: " "" t "${line}")
   add_test(NAME unreal.engine.${t} COMMAND rtr_test_engine ${t})
 endforeach()
+
+# The checks that want something more than a C++ compiler: node (here already), PowerShell, the .NET SDK. One that is not
+# on a machine is said, not passed over in silence.
+add_test(NAME unreal.headers COMMAND ${RTR_NODE} --test ${CMAKE_CURRENT_SOURCE_DIR}/test/uht.test.mjs)
+find_program(RTR_POWERSHELL NAMES pwsh powershell)
+if(RTR_POWERSHELL)
+  add_test(NAME unreal.install_scripts COMMAND ${RTR_NODE} --test ${CMAKE_CURRENT_SOURCE_DIR}/test/install.test.mjs)
+else()
+  message(STATUS "Unreal plugin: the PC's scripts are not tested here (no PowerShell)")
+endif()
+find_program(RTR_DOTNET dotnet)
+if(RTR_DOTNET)
+  set(RULES ${CMAKE_CURRENT_BINARY_DIR}/rules)
+  add_test(NAME unreal.build_rules COMMAND ${CMAKE_COMMAND} -E env DOTNET_NOLOGO=1 DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_GENERATE_ASPNET_CERTIFICATE=false
+    ${CMAKE_COMMAND} -DDOTNET=${RTR_DOTNET} -DPROJECT=${CMAKE_CURRENT_SOURCE_DIR}/test/rules/rules.csproj -DOUT=${RULES} -DORBIT=${CMAKE_CURRENT_SOURCE_DIR}/.. -P ${CMAKE_CURRENT_SOURCE_DIR}/test/rules/run.cmake)
+else()
+  message(STATUS "Unreal plugin: its build rules are not tested here (no .NET SDK)")
+endif()
