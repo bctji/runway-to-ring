@@ -5,7 +5,7 @@
 // they lie there from west to east, and in the towns arterial roads a mile apart with streets, houses and yards
 // between them, and big flat roofs along the highways. It claims no more of the place than those lines give.
 //
-// Drawn from straight above into four square maps, each about five times as fine as the next, centred under the eye
+// Drawn from straight above into five square maps, each three times and more as fine as the last, centred under the eye
 // and drawn again as it moves: 640 km across at about 600 m a texel down to 5 km at about 5 m. A pixel takes the
 // finest map it lies in, eased into the next at its edge, so there is no line between them, and the graphics card's
 // own filtering keeps a field a hundred kilometres off from shimmering. Finer than the finest map, the globe's
@@ -20,7 +20,7 @@ import { RE } from './frames.js';
 import { decodePoints } from './land.js';
 
 const D = Math.PI / 180;
-export const LEVELS = [640000, 128000, 25600, 5120];   // m across, coarsest first
+export const LEVELS = [640000, 190000, 56000, 17000, 5120];   // m across, coarsest first
 export const REACH = { full: 170000, none: 305000 };    // m from the start: where the country gives way to the globe
 
 // ---- the lines, in metres east and north of the start on the plane that touches the Earth there ---------------
@@ -65,7 +65,7 @@ function areas(rings) {
 const attr = (g, name, a, n) => g.setAttribute(name, new THREE.Float32BufferAttribute(a, n));
 
 // KDFW as flat pieces of one tone each: [triangles' corners], tone. The same layout the airfield's meshes are made from.
-const TONES = { asphalt: [0.245, 0.243, 0.225], taxiway: [0.205, 0.203, 0.188], apron: [0.225, 0.223, 0.205], shoulder: [0.145, 0.15, 0.125], white: [0.7, 0.69, 0.65], yellow: [0.5, 0.36, 0.05], roof: [0.42, 0.41, 0.39] };
+const TONES = { asphalt: [0.331, 0.328, 0.304], taxiway: [0.277, 0.274, 0.254], apron: [0.304, 0.301, 0.277], shoulder: [0.145, 0.15, 0.125], white: [0.7, 0.69, 0.65], yellow: [0.5, 0.36, 0.05], roof: [0.42, 0.41, 0.39] };
 export function airfield(lat, lon) {
   const o = origin(lat, lon), ap = validateAirport(KDFW), at = [], tone = [];
   const put = (pts, c, y) => { for (const [x, z] of pts) { at.push(x, -z, y); tone.push(...c); } };
@@ -94,11 +94,37 @@ export function airfield(lat, lon) {
   return { at: tri.flatMap((t) => [t.at[0], t.at[1], t.at[3], t.at[4], t.at[6], t.at[7]]), tone: tri.flatMap((t) => t.tone) };
 }
 
+// Natural Earth's roads are good to a kilometre: none is let run over the airfield. Each is cut where it comes onto the
+// field and taken up where it leaves, by steps of 100 m, for a long straight piece can cross it with neither end on it.
+export function offField(lines) {
+  const on = (x, y) => Math.abs(x + 900) < 4300 && Math.abs(y + 1150) < 5200, out = [];
+  for (const { kind, line } of lines) {
+    let run = [];
+    const end = () => { if (run.length > 1) out.push({ kind, line: run }); run = []; };
+    line.forEach(([x, y], i) => {
+      const [u, v] = line[Math.max(0, i - 1)], n = Math.max(1, Math.ceil(Math.hypot(x - u, y - v) / 100));
+      const near = Math.min(x, u) < 3400 && Math.max(x, u) > -5200 && Math.min(y, v) < 4050 && Math.max(y, v) > -6350;
+      for (let k = i && near ? 1 : n; k <= n; k++) {
+        const a = u + ((x - u) * k) / n, b = v + ((y - v) * k) / n;
+        if (on(a, b)) end(); else run.push([a, b]);
+      }
+    });
+    end();
+  }
+  return out;
+}
+
 // ---- the shaders ---------------------------------------------------------------------------------------------
 // Hashes of whole numbers, the same on every graphics card.
 export const HASH_GLSL = /* glsl */ `
   uint mixed(uvec2 v) { v = v * uvec2(1597334677u, 3812015801u); uint n = (v.x ^ v.y) * 1597334677u; n ^= n >> 15; n *= 2246822519u; return n ^ (n >> 13); }
   float rnd(vec2 c, float k) { return float(mixed(uvec2(ivec2(c)) + uvec2(uint(k) * 7919u, uint(k) * 104729u))) * (1.0 / 4294967296.0); }
+`;
+
+// The noise is a block that repeats. A level slice of it would come round again every few kilometres, in rows like a
+// wallpaper's; a slice tilted at no whole-number slope never does.
+const TILT_GLSL = /* glsl */ `
+  const mat2x3 TILT = mat2x3(0.6180, 0.5257, -0.5846, -0.5480, 0.8212, 0.1592);
 `;
 
 const GROUND = /* glsl */ `
@@ -111,9 +137,9 @@ const GROUND = /* glsl */ `
   uniform float uGrainN;
   varying vec2 vNdc;
   const float MILE = 1609.344;
-  ${HASH_GLSL}
+  ${HASH_GLSL}${TILT_GLSL}
   float foot;
-  vec4 grain(vec2 p, float size, float z) { return textureLod(uGrain, vec3(p / size, z), log2(max(foot * uGrainN / size, 1.0))); }
+  vec4 grain(vec2 p, float size, float z) { return textureLod(uGrain, TILT * (p / size) + vec3(0.0, 0.0, z), log2(max(foot * uGrainN / size, 1.0))); }
   mat2 turn(float a) { float c = cos(a), s = sin(a); return mat2(c, s, -s, c); }
 
   // A section's fields: its tone, how near the nearest edge, m.
@@ -130,6 +156,8 @@ const GROUND = /* glsl */ `
     vec3 wheat = mix(vec3(0.052, 0.092, 0.026), vec3(0.075, 0.112, 0.034), v), straw = mix(vec3(0.225, 0.178, 0.100), vec3(0.180, 0.146, 0.084), v);
     float tilled = mix(0.2, 0.68, max(black, red * 0.8));
     vec3 tone = k > tilled ? pasture : k > tilled * 0.62 ? bare : k > tilled * 0.3 ? wheat : straw;
+    // where a texel is as wide as a field, most of the way to what they come to together, or they would be salt and pepper
+    tone = mix(tone, mix(vec3(0.125, 0.119, 0.053), 0.38 * bare + 0.32 * vec3(0.063, 0.102, 0.030) + 0.30 * vec3(0.202, 0.162, 0.092), tilled), 0.72 * smoothstep(230.0, 600.0, foot));
     // the plough's lines and the mower's, close to
     float rows = 1.0 - smoothstep(1.0, 4.0, foot);
     if (rows > 0.0) { vec2 q = turn(v < 0.5 ? 0.0 : 1.5708) * p; tone *= 1.0 + rows * (k > tilled ? 0.05 : 0.13) * sin(q.x * 6.2832 / (k > tilled ? 11.0 : 5.5)); }
@@ -143,19 +171,19 @@ const GROUND = /* glsl */ `
     vec4 g = grain(p, 2400.0, 0.3);
     vec3 road = vec3(0.235, 0.225, 0.2), c;
     bool works = t < 0.09 + 0.42 * near, open = !works && t > 0.9;
-    float sharp = 1.0 - smoothstep(5.0, 15.0, foot);
+    float sharp = 1.0 - smoothstep(6.0, 14.0, foot);
     if (works) {   // sheds, stores and their car parks
       vec2 q = p / (a < 0.4 ? 155.0 : a < 0.75 ? 235.0 : 340.0), cell = floor(q), u = abs(q - cell - 0.5) * 2.0;
       float r = rnd(cell, 13.0), s = rnd(cell, 14.0);
       vec2 size = vec2(0.45 + 0.38 * r, 0.4 + 0.4 * s);
-      vec3 roof = r < 0.34 ? vec3(0.40, 0.39, 0.37) * (0.7 + 0.5 * s) : r < 0.7 ? vec3(0.235, 0.22, 0.195) : vec3(0.15, 0.14, 0.13);
+      vec3 roof = r < 0.24 ? vec3(0.36, 0.35, 0.33) * (0.65 + 0.5 * s) : r < 0.66 ? vec3(0.215, 0.2, 0.177) : vec3(0.14, 0.13, 0.12);
       float on = (1.0 - smoothstep(size.x - 0.04, size.x + 0.04, u.x)) * (1.0 - smoothstep(size.y - 0.04, size.y + 0.04, u.y));
       vec3 lot = mix(vec3(0.13, 0.13, 0.125), grass, step(0.78, rnd(cell, 15.0)));
-      c = mix(vec3(0.225, 0.215, 0.195), mix(lot, roof, on), 1.0 - smoothstep(40.0, 130.0, foot));
+      c = mix(vec3(0.172, 0.16, 0.134), mix(lot, roof, on), 1.0 - smoothstep(40.0, 130.0, foot));
     } else if (open) {
       c = mix(grass * 0.9, trees, smoothstep(0.62, 0.72, g.b));
     } else {   // streets that curve a little, houses either side of them, yards and trees
-      vec2 q = turn(a < 0.45 ? 0.0 : (a - 0.72) * 1.7) * p + 210.0 * (textureLod(uGrain, vec3(p / 5200.0, 0.7), max(2.0, log2(uGrainN / 16.0))).rg - 0.5);
+      vec2 q = turn(a < 0.45 ? 0.0 : (a - 0.72) * 1.7) * p + 210.0 * (textureLod(uGrain, TILT * (p / 5200.0) + 0.7, max(2.0, log2(uGrainN / 16.0))).rg - 0.5);
       float row = floor(q.y / 76.0), y = q.y - (row + 0.5) * 76.0, lot = floor(q.x / 20.0), x = q.x - (lot + 0.5) * 20.0;
       vec2 id = vec2(lot, row * 2.0 + step(0.0, y));
       float r = rnd(id, 16.0), s = rnd(id, 17.0), cross_ = abs(fract(q.x / 230.0) - 0.5) * 230.0;
@@ -165,24 +193,36 @@ const GROUND = /* glsl */ `
       float leafy = smoothstep(0.60 - 0.16 * wood, 0.72 - 0.16 * wood, grain(p, 118.0, 0.2).b);
       vec3 yard = mix(grass * 0.95, vec3(0.062, 0.088, 0.032), 0.65 * s);
       c = mix(mix(mix(yard, roof, house), road * 0.85, street), trees * 1.25, leafy * (1.0 - 0.75 * street));
-      c = mix(vec3(0.118, 0.113, 0.077) * (0.85 + 0.3 * g.r), c, sharp);
+      // from higher up the houses run together: each block of them its own shade, the streets between a light thread, the
+      // older parts under their trees
+      vec2 block = vec2(floor(q.x / 230.0), row);
+      float old_ = smoothstep(0.35, 0.75, g.r), shade = rnd(block, 18.0);
+      vec3 from = mix(vec3(0.134, 0.124, 0.090), vec3(0.078, 0.079, 0.044), old_ * 0.8) * (0.78 + 0.44 * shade);
+      from = mix(from, road * 0.8, max(street, 1.0 - smoothstep(5.0, 6.0 + foot, 38.0 - abs(y))) * min(1.0, 7.0 / max(7.0, foot)) * (1.0 - 0.5 * old_));
+      c = mix(mix(vec3(0.112, 0.105, 0.071) * (1.12 - 0.3 * old_), from, 1.0 - smoothstep(24.0, 70.0, foot)), c, sharp);
     }
     // the arterial roads, along the miles
-    vec2 m = abs(fract(p / MILE + 0.5) - 0.5) * MILE;
-    float wide = 13.0 + 0.5 * foot, d = min(m.x, m.y);
-    return mix(c, road * 1.1, (1.0 - smoothstep(wide - 0.5 * foot - 1.0, wide + 0.5 * foot + 1.0, d)) * min(1.0, 26.0 / max(26.0, foot)));
+    vec2 m = abs(fract(p / MILE + 0.5) - 0.5) * MILE, at = floor(p / MILE + 0.5), run = floor(p / MILE);
+    m += 1e5 * vec2(step(rnd(vec2(at.x, run.y), 23.0), 0.12), step(rnd(vec2(run.x, at.y), 24.0), 0.12));   // some were never joined up
+    float wide = 10.0 + 0.5 * foot, d = min(m.x, m.y);
+    return mix(c, road * 0.92, (1.0 - smoothstep(wide - 0.5 * foot - 1.0, wide + 0.5 * foot + 1.0, d)) * min(1.0, 20.0 / max(20.0, foot)));
   }
 
   void main() {
     vec2 p = uAt.xy + vNdc * uAt.z;
     foot = uAt.w;
-    float east = p.x * 0.001 + 15.0 * (grain(p, 210000.0, 0.3).r - 0.5);   // km, the belts' edges wandering
+    vec4 far_ = grain(p, 330000.0, 0.3), mid_ = grain(p, 87000.0, 0.7);
+    float east = p.x * 0.001 + 46.0 * (far_.r - 0.5) + 17.0 * (mid_.r - 0.5) + 5.0 * (mid_.b - 0.5);   // km, the belts' edges wandering
     float black = smoothstep(-3.0, 9.0, east) * (1.0 - smoothstep(64.0, 88.0, east));
     float timber = smoothstep(-27.0, -17.0, east) * (1.0 - smoothstep(-7.0, 2.0, east)) + 0.75 * smoothstep(-185.0, -160.0, east) * (1.0 - smoothstep(-100.0, -78.0, east));
     float piney = smoothstep(78.0, 150.0, east), red = 1.0 - smoothstep(-215.0, -165.0, east);
     float wood = 0.1 * black + 0.55 * timber + 0.8 * piney + 0.2 * (1.0 - black) * (1.0 - timber) * (1.0 - piney);
 
-    vec4 a = grain(p, 61000.0, 0.11), b = grain(p + 900.0 * (a.gb - 0.5), 17000.0, 0.57), c = grain(p, 4300.0, 0.83), e = grain(p, 640.0, 0.21);
+    // once a texel is as wide as a small block's shapes that block is let go to its middle, and what it decided is let
+    // out by as much: woods and clearings come to a half-wooded tone, not to dots
+    float wide_ = smoothstep(90.0, 520.0, foot);
+    vec4 a = grain(p + 9000.0 * (mid_.gb - 0.5), 61000.0, 0.11), b = grain(p + 2500.0 * (a.gb - 0.5), 17000.0, 0.57);
+    vec4 c = mix(grain(p, 4300.0, 0.83), vec4(0.5), wide_), e = mix(grain(p, 640.0, 0.21), vec4(0.5), smoothstep(20.0, 110.0, foot));
     vec4 marks = textureLod(uMarks, vNdc * 0.5 + 0.5 + (b.rg - 0.5) * 900.0 / (2.0 * uAt.z), 0.0);
 
     float edge;
@@ -199,13 +239,14 @@ const GROUND = /* glsl */ `
     land = mix(land, trees, hedge * (1.0 - rough));
     // creeks along the noise's level lines, big ones and their branches, the woods along them wider in the timber
     float big = abs(a.r - 0.5) * 9000.0, small = abs(b.g - 0.5) * 2600.0;
-    float strip_ = max(1.0 - smoothstep(0.6, 1.0, big / (150.0 + 520.0 * wood + 260.0 * c.b)), (1.0 - smoothstep(0.55, 1.0, small / (38.0 + 150.0 * wood + 60.0 * c.b))) * smoothstep(0.75, 0.45, big / 9000.0 + 0.25));
-    float woods = max(strip_ * smoothstep(0.12, 0.3, e.b + 0.25 * wood), smoothstep(1.02 - wood * 0.95, 1.14 - wood * 0.95, 0.55 * c.b + 0.45 * b.r));
+    float branch = (1.0 - smoothstep(0.55, 1.0, small / (38.0 + 150.0 * wood + 60.0 * c.b))) * smoothstep(0.75, 0.45, big / 9000.0 + 0.25);
+    float strip_ = max(1.0 - smoothstep(0.6, 1.0, big / (150.0 + 520.0 * wood + 260.0 * c.b)), mix(branch, 0.05 + 0.12 * wood, wide_));
+    float woods = max(strip_ * smoothstep(0.12, 0.3, e.b + 0.25 * wood), smoothstep(1.02 - wood * 0.95 - 0.3 * wide_, 1.14 - wood * 0.95 + 0.26 * wide_, 0.55 * c.b + 0.45 * b.r));
     woods = max(woods, marks.g * smoothstep(0.35, 0.6, c.b + 0.2));
     // stock ponds in the grass
     vec2 cell = floor(p / 1150.0), at = (cell + 0.2 + 0.6 * vec2(rnd(cell, 6.0), rnd(cell, 7.0))) * 1150.0;
     float r = 16.0 + 62.0 * pow(rnd(cell, 8.0), 2.0), pond = rnd(cell, 9.0) < 0.42 ? 1.0 - smoothstep(r - 2.0, r + 2.0 + foot * 0.4, length((p - at) * vec2(1.0, 1.0 + 0.5 * rnd(cell, 10.0))) * (0.8 + 0.45 * e.r)) : 0.0;
-    pond *= min(1.0, r / max(r, foot));
+    pond *= min(1.0, r / max(r, foot)) * (1.0 - wide_);
 
     float built = smoothstep(0.42, 0.58, marks.r + 0.22 * (c.g - 0.5));
     vec3 all = mix(land, trees, clamp(woods, 0.0, 1.0) * (1.0 - 0.75 * built));
@@ -221,11 +262,11 @@ const GROUND = /* glsl */ `
     // the airfield's own grass, mown, and nothing planted or dug on it
     vec2 fieldAt = abs(p - vec2(-900.0, -1150.0)) - vec2(3500.0, 4300.0);
     float mown = 1.0 - smoothstep(-300.0, 250.0, max(fieldAt.x, fieldAt.y) + 500.0 * (b.b - 0.5));
-    vec3 lawn = mix(vec3(0.146, 0.133, 0.094), vec3(0.116, 0.118, 0.074), c.r) * (0.86 + 0.28 * e.r);
+    vec3 lawn = mix(vec3(0.160, 0.148, 0.095), vec3(0.120, 0.131, 0.074), c.r) * (0.88 + 0.24 * e.r);
     lawn *= 1.0 + 0.025 * (1.0 - smoothstep(2.0, 12.0, foot)) * sin(p.x * 6.2832 / 24.0);
     all = mix(all, lawn, mown);
     pond *= 1.0 - mown;
-    all = mix(all * 1.2, vec3(0.034, 0.042, 0.032), pond);
+    all = mix(all * vec3(1.32, 1.2, 1.0), vec3(0.034, 0.042, 0.032), pond);
     gl_FragColor = vec4(sqrt(clamp(all, 0.0, 1.0)), pond);
   }
 `;
@@ -308,7 +349,7 @@ const LINE_FRAGMENT = /* glsl */ `
 
 /** What the globe's shader reads the country with: countryAt(p, foot, share). */
 export const COUNTRY_GLSL = /* glsl */ `
-  precision highp sampler2DArray;
+  precision highp sampler2DArray;${TILT_GLSL}
   uniform highp sampler2DArray uCountry;
   uniform vec4 uCountryAt[${LEVELS.length}];   // each map's middle, m east and north of the start; half its side; a texel, m
   uniform vec2 uCountryOn;     // how many of them are drawn; nought: none
@@ -357,9 +398,7 @@ export class Country {
     const line = (lines) => { const s = strip(lines), g = new THREE.BufferGeometry(), v = []; for (let i = 0; i < s.at.length; i += 2) v.push(s.at[i], s.at[i + 1], 0); attr(g, 'position', v, 3); attr(g, 'side', s.side, 4); attr(g, 'kind', s.kind, 2); return g; };
     const tone = (c, a) => ({ value: new THREE.Vector4(Math.sqrt(c[0]), Math.sqrt(c[1]), Math.sqrt(c[2]), a) });
     const lakes = linesOf(LAKES, this.lat), towns = linesOf(TOWNS, this.lat), rivers = linesOf(RIVERS, this.lat), all = linesOf(ROADS, this.lat);
-    // Natural Earth's roads are good to a kilometre: none is let run over the airfield
-    const clear = ([x, y]) => Math.abs(x + 900) < 4300 && Math.abs(y + 1150) < 5200;
-    const roads = all.flatMap(({ kind, line: l }) => { const out = []; let run = []; for (const p of l) { if (clear(p)) { if (run.length > 1) out.push({ kind, line: run }); run = []; } else run.push(p); } if (run.length > 1) out.push({ kind, line: run }); return out; });
+    const roads = offField(all);
     const add = { blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor };
     // the marks: what the ground's shader must know of the lines
     this.marks = new THREE.Scene();

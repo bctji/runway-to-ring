@@ -90,7 +90,7 @@ From the tests (`test/test_orbit.cpp`), the crew's flight:
 | the crew | take-off, climb, a pitch schedule through the air, then a cut-down version of the Shuttle's powered explicit guidance: the sine of the thrust's elevation linear in time, solved each step so that the burn ends at the Ring's height with no climb left and a round orbit's speed | ours, after the Shuttle's method |
 | the Ring | 5 km in radius, a 1 km band, spinning at 0.0443 rad/s for 1 g at the floor; a roof 300 m above it, six spokes, a hub with its port 350 m out along the axis. In a round 500 km orbit in the crew's plane, 25 km ahead of where the crew arrives: the core flies the crew once at reset to find that place. Its axis is fixed among the stars, as a spinning wheel's is | ours |
 | the Sun, the Moon and the stars | where they really are on 12 November 2026 from 19:00 UTC, one in the afternoon at KDFW, or on another date; they move with the flight's clock. The Moon's face painted from the real maria and craters; 8,615 real stars ("The Sun and the Moon", below) | Meeus's methods; the IAU's Gazetteer; Wikidata |
-| the globe | drawn per pixel: each ray meets the sphere exactly, so it is as round from the runway as from orbit; Natural Earth's coastlines and lakes; a single-scattering atmosphere; land coloured by latitude and a few desert boxes, clouds made up, a clear day over Texas; the towns' lights at night | Natural Earth's coastlines and towns; the rest ours |
+| the globe | drawn per pixel: each ray meets the sphere exactly, so it is as round from the runway as from orbit; the real coastlines, heights, land cover and greenness, painted by code for the time of year; an air of its own with the light scattered more than once; a day's weather from a seed, with heaps of cloud to climb through over Texas; north Texas on real lakes, rivers, highways and towns; by night the towns and the roads between them, aurora, airglow and lightning ("The Earth", under Graphics) | Natural Earth; NOAA's ETOPO 2022; NASA's MODIS; the rest ours |
 | KDFW | `flight/web`'s drawing of the field, unchanged | `docs/provenance.md`, 1f |
 
 The readouts give the relative velocity to the Ring in the frame that turns with its orbit, so a craft
@@ -726,6 +726,18 @@ The page (`web/src/sky.js`):
 - **The stars**, 8,615 of them to magnitude 6.5, from Wikidata, at their places for J2000.0 and turned by
   the core's sidereal time, precession and nutation: Orion is where Orion is. Sized and tinted by their
   magnitude and spectral class; seen by night and above the air.
+- **The planets** an eye can see (`web/src/sky-planets.js`), by JPL's elements for approximate positions: within
+  5′ of Horizons on the flight's date, and within a quarter of a magnitude. That morning Mars and Jupiter stand a
+  degree and a half apart and Venus rises before the Sun at magnitude −4.6.
+- **The Milky Way** (`web/src/sky-milky.js`), painted by code in the galaxy's own coordinates: brightest toward
+  Sagittarius, split by its dark rift, with the Magellanic Clouds and Andromeda in their places.
+- **The air bends the Sun's light** (`sky-model.js`, `bending`): 0.59° at the horizon from the ground, twice that for a
+  ray that grazes the Earth and climbs out again. So the Sun shows a little before it is up, and from orbit it comes
+  up squashed flat against the air and rounds itself in a few seconds. The glare round it is six fine rays and a
+  glow, drawn in a square about it and not over the whole screen.
+- **Moonlight**: once the Sun is so far down that nothing in sight has any of its light, the Moon lights the clouds,
+  the land and the sea in its place, by its phase; a full one at a twentieth of the Sun's light, which is a choice, for
+  an eye used to the dark.
 - Two lines in the readouts: the date and time, UTC, and the Sun's and the Moon's height above the
   horizon with how much of the Moon is lit.
 
@@ -748,9 +760,8 @@ quarters of white (on medium and high the frame is kept in HDR and tone-mapped o
 Moon goes through that curve too: its highlands read about 0.77 in sRGB there, against 0.88 on low); its
 fall with phase is taken at the power 0.35, so a crescent is brighter than a camera would show it; and
 earthshine is lifted 250 times from its true ten-thousandth of sunlight, and shown only against a dark
-sky. What is not here: the planets; refraction, which lifts the Sun and the Moon half a degree at the
-horizon; the Earth's shadow on the Moon in a lunar eclipse and the Moon's on the Earth in a solar one;
-moonlight on the ground and in the night sky; the Moon's physical libration (0.04°). The plains' tones,
+sky. What is not here: the air's bending of the Moon's light and the stars'; the Earth's shadow on the Moon in a
+lunar eclipse and the Moon's on the Earth in a solar one; the Moon's physical libration (0.04°). The plains' tones,
 the craters' wear and the rays' directions are this project's; the maria's outlines and the craters'
 places are the Gazetteer's.
 
@@ -821,7 +832,7 @@ second 99 % of the time.
 | the picture | each material tone-maps itself | kept in HDR: what is brighter than white (the Sun, the lights, the plume, the glint) glows; tone-mapped once | the same, the glow at full size |
 | reflections | none | the far scene in a 64-texel cube, every 45 frames, prefiltered | 128 texels, every 15 |
 | the Sun's shadow | a soft spot under the craft on the ground | the same | a 2,048 map round the craft: on itself, on the field, on the hub |
-| the Earth | land mask 2,048 texels round, night lights 2,048; 6 samples of air, 3 toward the Sun; 3 octaves of detail; worked out at half the picture's size each way and brought up to full | 4,096 and 4,096; 10 and 4; 5 octaves; the clouds' shadows, relief, ozone, the glint's facets; in full, and at half while the picture is drawn smaller | 8,192 and 4,096; 16 and 6; 6 octaves; the same |
+| the Earth | coast 2,048 texels round, land 1,024, weather 512, noise blocks 32 a side, the country's four maps 768; the sky's table 48 × 80, 16 steps a ray; 3 bands of detail; 180,000 lamps; the low cloud flat; worked out at half the picture's size each way and brought up to full | 4,096, 2,048, 1,024, 64, 1,024; 64 × 128, 24 steps; 5 bands; 540,000 lamps; the clouds' shadows and dark sides, the glint's facets; heaps of cloud with a body, 40 steps at half size; in full, and at half while the picture is drawn smaller | 8,192, 2,048, 1,024, 64, 1,536; 96 × 192, 32 steps; 6 bands; 820,000; 64 steps; the same |
 | the Ring | 192 segments round; textures 512; no relief; the spokes a painted lattice; 120 ribs a wall; 2 rings of lights; the town painted | 384; 1,024; relief; trusses in 140 m bays; 240 ribs; 4 rings; the town's buildings standing | 512; 2,048; 70 m bays; 5 rings |
 | the craft | its loft 28 × 20; textures 256; no relief; the plume in 6 samples | 44 × 32; 512; relief; 12 | 64 × 48; 1,024; 24 |
 
@@ -924,35 +935,78 @@ cars and the solar mast's wings are each one mesh drawn many times, placed each 
 67 meshes to 22, the craft from 53 to 14, and the meshes casting the Sun's shadow at high from 30 to 7.
 (The flight deck's 456 markings are batched by the deck's own part.)
 
-**The Earth** (`web/src/earth.js`) adds ozone's absorption, a twilight on the ground past the terminator,
-the sea's reflection of the sky and the Sun's glint by its waves' slopes (Cox and Munk), broken into
-facets close up; a cloud layer 3 km up, swirled, that throws its shadow and is greyer on its side away from
-the Sun; a made-up relief in the great ranges; fields near enough to see; the country round KDFW the field's
-own olive grass; the airglow's green line at the night limb; and on the night side the towns' lights, from
-Natural Earth's populated places (`web/tools/places.mjs` makes `web/data/places.js`). The day stays clear
-over Texas, so the reference's cloud deck to climb through is not here.
+**The Earth** is one full-screen pass (`web/src/earth.js`) that looks things up rather than working them out, and the
+lamps, the aurora and the lightning drawn over it. From the runway to orbit and back it is one picture: there is no
+place where one Earth gives way to another.
 
-**The Earth at half the size.** Its full-screen pass is most of every frame, and most of what it works
-out (the air along each ray and toward the Sun, the ground's noise, the clouds) changes slowly across the
-picture. At low it is worked out at half the picture's size each way, a quarter of the pixels, into a
-target of its own, and two draws bring it to full size. Where the half-size samples cannot follow, a band
-round the limb and a square round the Sun's disc are worked out in full: from above the air, the band of
+- **The air** (`earth-air.js`, `earth-sky.js`): Rayleigh's and the haze's scattering, ozone, and the light scattered
+  more than once, after Bruneton and Neyret (2008) and Hillaire (2020). The fixed parts are three small tables made
+  on the processor in 0.2 s; each frame the graphics card fills one more, of the air's light for every direction from
+  the eye, and a pixel reads that three times where it used to take 24 to 96 samples of the air. What comes out by
+  itself: the sky's blue going to black by 30 km (under a twentieth of the ground's, looking 60° up), the blue band and
+  the orange one at an orbital sunrise, the blue overhead after sunset that ozone makes, and the Earth's shadow in the
+  east at dusk with the pink belt over it. The three colours are taken at 612, 549 and 464 nm, a display's own: at the
+  usual 680, 550 and 440 ozone hardly touches the red, and the twilight came out purple. From straight above, clean
+  air over a black sea sends back 0.028, 0.044 and 0.090 of the sunlight at 50°.
+- **The exposure** is the globe's own, set each frame from a dozen or so rays round the way the eye looks and three
+  more over the horizon toward the Sun, where dawn's band is: 1 by day, more as the light goes, to 900. Nothing is remembered, so the same
+  place looks the same. The natural light then gets a print's contrast and a little more colour, and looking down from
+  above the air a photographer's filter takes 45 % of its veil; these are choices, by eye. Lamps are not exposed.
+- **The land** (`earth-map.js`, `earth-ground.js`): heights and shoals from NOAA's ETOPO 2022, and the land's cover, its
+  greenness in its best month and the tone of its bare ground from NASA's MODIS, 399 KB of small numbers packed by
+  `tools/earth.mjs` with a coder of this project's (`earth-pack.js`). The colours are painted from them in the page for
+  the flight's day of the year: leaves, dry grass, stubble and snow come and go with the season and the height
+  (`?date=2026-07-01` and `?date=2027-01-15` are different Earths), and the polar seas freeze. Finer than the maps,
+  each pixel cuts through two repeating blocks of noise at up to six scales, so a cell half wooded is woods and
+  clearings, mountains catch the Sun on one side, and snow lies on the ridges.
+- **The weather** (`earth-weather.js`, `earth-cloud.js`): a made-up day from a seed, laid out as the Earth's is: storms
+  where the trade winds meet, sheets over the cold seas off California, Chile and Namibia, clear deserts, two dozen
+  lows with their fronts wound into them, tropical cyclones in their season with an eye. Two layers, 2 and 9.5 km up,
+  that slide over each other, shade each other and the ground, and are lit through the air at their own height. Its
+  day is fair over Texas, as a launch waits for.
+- **Clouds to climb through** (`earth-cumulus.js`): below 25 km the low cloud within 60 km has a body, heaps from 1,250 m
+  to as much as 2,650 m that stand exactly where the flat cloud is seen from orbit, lit by the Sun through what stands
+  in its way. There is none within 9 km of the field, since what is drawn after the globe, the runway, cannot go behind
+  a cloud; past 15 km from the field its flat drawing gives way to the globe's own painting of it. Inside a heap the
+  craft goes into the same white (`near.fog`).
+- **North Texas** (`earth-country.js`): out to 300 km, Natural Earth's lakes, rivers, highways and towns (47 KB,
+  `tools/country.mjs`), and between them, from a seed, sections with their roads and fields, creeks and their woods, stock
+  ponds, the belts of timber and black prairie from west to east, and in the towns arterials a mile apart with streets,
+  houses and big roofs between. Four square maps, 640 km across to 5 km, follow the eye and are drawn again by the
+  graphics card as it moves. It is good to the kilometre those lines are, and claims no more.
+- **The night** (`earth-lights.js`, `earth-night.js`): each of 7,332 towns a cluster of lamps strewn along the roads that
+  leave it, and strings of them along the roads between; round the start, street lamps along the very arterials drawn
+  by day, porches, car parks and moving traffic; three downtowns of made-up towers with lit windows. The aurora hangs in
+  curtains round both magnetic poles, green over 100 km with red above; lightning runs in the night's storms; the
+  airglow is a green line 95 km up under a faint red haze.
+
+What lies under a point, for whatever must meet it: `earth.below(lat, lon)` (`earth-below.js`), sea, land or ice, the
+cloud over it and its top, 4 µs a call, the same shapes as are drawn (held to the picture by `earth-page.test.mjs`).
+
+**What it costs**, the far scene alone (sky, stars, globe, clouds, lamps) at 1,440 × 810 in software on four cores, the
+page before this work (`febed09`) and after it in turn on a quiet machine, each the least of four or five frames, ms
+(`tools/time-earth.mjs`):
+
+@@TIMES@@
+
+Low was held to its old cost, and medium and high to about a third more. Two things about software drawing shaped the
+shader: it works out both sides of an `if` at every pixel, but a loop that no pixel of a group enters costs nothing, so
+every block that may not be wanted is a loop of one turn; and nothing is worked out for ground under solid cloud. How fast
+a graphics card runs it is for the frame meter (F2) to say.
+
+**The Earth at half the size.** At low the pass is worked out at half the picture's size each way, a quarter of the
+pixels, into a target of its own, and two draws bring it to full size. Where the half-size samples cannot follow, a
+band round the limb and a square round the Sun's disc are worked out in full: from above the air, the band of
 sky up to the air's top; the far ground's haze, where the ground's distance changes by more than 15 %
 across a sample; and two samples either side of the limb whatever. They are drawn as geometry, a strip
-between two cones round the direction of the Earth's centre, so only their pixels, 1.5 to 6 % of them,
+between two cones round the direction of the Earth's centre, so only their pixels, 2.4 to 5.6 % of them,
 pay for the full shading. Everywhere else a composite takes the four samples round each pixel bilinearly,
 all of them on its side of the limb, and works out for each pixel exactly which side that is and how far
 its ground is, so the limb, the horizon and the depth are as sharp as ever; the airglow's thin line is
-added at full size. The composite holds none of the full shading: software GL, and some GPUs, run both
-sides of a branch, and the first try, which branched to it, cost every pixel the whole price, 2.3 times
-the full pass. Against the Earth worked out in full, in the same frame (`web/test/earth-half.test.mjs`):
-the mean difference is 0.01 to 0.5 levels in 255, and under 0.6 % of the pixels differ by more than 8, at
-the softened edges of the fields close below and of a coast seen at a grazing angle. In software at
-1,440 × 810, frames of each in turn in one session, the Earth from half the size took 0.51 of its full
-time from the runway at low and 0.57 in orbit, 0.44 and 0.56 at medium, and 0.42 at high in orbit; the
-composite's own share is largest at low, where it tone-maps the picture as well. At medium and high
-the Earth is worked out in full, as before, unless the frame rate's controller has had to draw fewer
-pixels, when it is worked out at half too: on a slow machine the sky softens before the Ring does.
+added at full size. Against the Earth worked out in full, in the same frame (`web/test/earth-half.test.mjs`), it is
+the same picture, softer: averaged over blocks of 4 × 4 pixels the two differ by about one level in 255 in the mean;
+pixel by pixel, @@HALF@@. At medium and high the Earth is worked out in full unless the frame rate's controller has had to
+draw fewer pixels, when it is worked out at half too: on a slow machine the sky softens before the Ring does.
 
 **The page**: on a touch screen the six buttons used most sit between the stick and the throttle, under
 the thumbs, and **MORE** opens the rest; on a desktop the buttons stand in three groups. The panels are
@@ -1237,8 +1291,9 @@ where it cannot be; `evidence/INDEX.md` says what each receipt backs and lists t
 
 ## What is not
 
-The Ring's people, anything furnished. Terrain: the globe is smooth and the field flat. Weather but the
-wind: no cloud, rain or shear of a front, and the wind does not change the air's density or temperature. The
+The Ring's people, anything furnished. Terrain: the globe is smooth and the field flat; its mountains are light and
+shade. Weather that is felt: the clouds are only seen, and do not move; no rain, no shear of a front, and the wind does
+not change the air's density or temperature. The
 Ring's orbit decaying, the Earth's oblateness. Propellant for the small thrusters. VR, failures.
 
 ## What is coming
