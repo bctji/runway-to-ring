@@ -229,7 +229,31 @@ station that is off; make the tables again as that test reckons them, then measu
   this lane's bdd44b9. The core's area tables and the cloud's cut-outs made again for the new craft.
 - **WebAssembly's targets** are `orbit_core_js` and `orbit_core_plainjs` (not the files' names): a page built on a stale module
   says "failed" in its status line.
-- Two fresh reviewers were set on it (one on the physics, one on the frames).
-- **Next**: what the reviewers find; every page test on the merged head; the low tier's frame time and the core's cost of
-  watching; the README's numbers measured again with the new craft; the first report to the integrating session. Then: spray
-  over water and dust by the new country's ground (`earth-country.js`), the event at the high tier, later crossings.
+- 22:55: first report sent to the integrating session, for fb22c81.
+- **The cold review of the frames** (all taken up in the redrawing that follows): the fronts' rims read as gunsights and porcelain
+  hoops, for a real front is seen only where the eye looks along it; the cloud was inside out (real ones build softly over the wing and
+  end flat and sharp at the shock); the title sat on the action; the long lens cancelled the pass; the hanging camera ended dead
+  astern; dust stood on the horizon like trees; the small print was a data readout. So now: four shocks (nose, canopy, wing, tail) as
+  lines a pixel or two wide, only where edge on; drops that grow by diffusion (`condense`, `grown`, `mistTable`), cut by the craft's own
+  depth (`fx-volume.js`); a chase plane's camera that falls behind at 140 m/s so that the craft crosses the picture; the count 0.994 and
+  then the words in the lower corner, one line at a time, the instruments hushed; a spectator 1.6 heights to the side with a wide
+  fixed lens and the horizon in it; grit and a skin of dust at their feet (`Struck`).
+- **The review of the physics** (fresh, hostile; its programs in scratch `attack/`). Found right: the rays, the hours, the events, the
+  strength in moving air, the shape. To fix, each with a test (tick when done):
+  1. [ ] The hold at a focus uses `h.spread` for the distance: the climb's one focus is 42 % weak (57 for 98 Pa). Take the third
+     derivative by differencing t'' for the same place a moment later; test it in the standard air.
+  2. [ ] Folds of a steady flight (`steady` near 0) are not held at all: near the cut-off and in a steady climb the pressure runs away
+     (966 Pa at 1e-6 Mach over), and GROUND_FOCUS reads 1e-5. The same third derivative as the only cap, but near by (by distance).
+  3. [ ] Going in or out of the open Ring's air counts as crossing Mach 1: `b.valid = 0` where `L.inRing` changes, or not `watched`.
+  4. [ ] In wind the carpet's edge runs to thousands of km (the ray that hovers): call a ray lost that lies flatter than 2 degrees over the ground.
+  5. [ ] The cut-off in a cross wind leaves the cross part out: hypot(1/(m lim) - along, across)/a; REACHES from the best ray, not the lowest.
+  6. [ ] The exhaust takes over while smaller than the craft: take the stronger bow shock at the age heard, and only the plume's area beyond the mouths.
+  7. [ ] The suite is blind to most of the strength's terms (12 of 13 changes pass): add the same wave in air moving as a whole, t'' against
+     differences in the standard air, an angle of attack, the drive on, GROUND_* against a listener put there.
+  8. [ ] The age is 2.55 % low: the slice's tube is grown by half its height but the air asked at the cosine midpoint: split there.
+  9. [ ] README and the climb's test: "85 km, where the families meet" is wrong: they meet 126.6 km from the runway.
+  10. [ ] In a steep dive the carpet reads 0: take the largest offset, not the last.
+  11. [ ] One step's acceleration goes into t'': average it over about a second.
+  12. [ ] README: Apollo through the tubes is 198.2 Pa (+7.7 %), not said; boom-tone.js's "3 ms" and "20 microseconds" are two different measures.
+  And `shockOf` (boom-math.js) should scale the lead by the time since Mach 1, not the ring's age.
+- **Next**: the list above; the dust at the feet made visible; the tests of the redrawn page; every suite again; the second report.
