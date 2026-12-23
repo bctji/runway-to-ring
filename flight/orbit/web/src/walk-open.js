@@ -9,43 +9,11 @@ import { RING } from './core.js';
 import { WALK } from './walk-core.js';
 import { cooling, overFloor, siteDirToRing, sunReach } from './walk-math.js';
 import { HALL, onTheFloor } from './walk-yard-parts.js';
+import { hatchway } from './walk-hatch.js';
 import { Shade } from './walk-shade.js';
 import { Yard, floorAxes, padLamps } from './walk-yard.js';
 
 const SUN = 3.2;                  // as main.js lights the craft above the air
-
-// The craft's ladder, in the craft's own axes (x forward, y up, z to the right wing): from its sill by the cockpit down to
-// the deck, on the left; and the hatch it leaves by, open, a warm light in it. A stand-in: drawn only while the craft's own
-// drawing has no hatch to open (craft.hatch).
-function ladder() {
-  const g = new THREE.Group();
-  g.name = 'walk.ladder';
-  const metal = new THREE.MeshStandardMaterial({ color: 0xaeb4bb, roughness: 0.35, metalness: 0.75 });
-  const grip = new THREE.MeshStandardMaterial({ color: 0xd8a21c, roughness: 0.6, metalness: 0.1 });
-  const x = WALK.ladderX, foot = -WALK.ladderY, top = -1.95, y0 = -3, y1 = -0.05, half = 0.24;   // m
-  const lean = Math.atan2(top - foot, y1 - y0), long = Math.hypot(top - foot, y1 - y0);
-  const rails = [], rungs = [];
-  for (const side of [-1, 1]) rails.push(new THREE.CylinderGeometry(0.022, 0.022, long, 8).translate(side * half, long / 2, 0));
-  for (let k = 0; k < 9; k++) rungs.push(new THREE.BoxGeometry(2 * half, 0.03, 0.075).translate(0, 0.22 + (k * (long - 0.36)) / 8, 0));
-  const flight = new THREE.Group();
-  for (const r of rails) flight.add(new THREE.Mesh(r, metal));
-  for (const r of rungs) flight.add(new THREE.Mesh(r, grip));
-  for (const side of [-1, 1]) flight.add(new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.02, 0.16).translate(side * half, 0.01, 0), grip));   // its feet
-  // the flight's own x is along the craft, its y up the ladder
-  flight.position.set(x, y0, foot);
-  flight.rotation.x = lean;
-  g.add(flight);
-  // the hatch: a dark opening in the skin's side, a lit cabin wall within it, and the door swung up over it
-  const glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.15, 0.72) });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x14171b, roughness: 0.8, metalness: 0.2 });
-  const skin = new THREE.MeshStandardMaterial({ color: 0xcfd2d4, roughness: 0.45, metalness: 0.1 });
-  const box = (w, h, d, m, px, py, pz, rx = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(px, py, pz); b.rotation.x = rx; g.add(b); return b; };
-  box(0.98, 0.98, 0.06, dark, x, 0.42, -2.0, 0.16);
-  box(0.8, 0.8, 0.04, glow, x, 0.42, -2.035, 0.16);
-  box(0.98, 0.07, 0.9, skin, x, 1.06, -2.4, -0.45);
-  g.traverse((m) => { if (m.isMesh) { m.castShadow = m.receiveShadow = m.material !== glow; } });
-  return g;
-}
 
 // A mark's shape (deck-view.js) laid on the floor's curve for the feet, or null for one that is not made of flat pieces.
 function laidOut(g) {
@@ -86,7 +54,7 @@ export class OpenStage {
     this.shade.spill.matrix.copy(this.shade.hangar.matrix);
     this.scene.add(...this.shade.all);
     this.lamps = null;       // the pads' lamps as they are from beside them
-    this.ladder = ladder();
+    this.ladder = hatchway();
     this.tube = [0, 0, 0];   // the light of the hangar's screen, and how light it is about it: walk-view.js
     this.room = 0.35;
     this.shadow = -1;
@@ -144,7 +112,7 @@ export class OpenStage {
     this.quench(craft);
     if ('hatch' in craft) craft.hatch = 1;
     else if (this.ladder.parent !== craft.group) craft.group.add(this.ladder);
-    if (craft.heat === undefined && craft.bellHeat) craft.bellHeat.uniforms.uHeat.value = cooling(s.t - (ctx.core.deck ? ctx.core.deck.tdT : NaN));   // the bells, cooling since it came down
+    this.parked(craft, cooling(s.t - (ctx.core.deck ? ctx.core.deck.tdT : NaN)), level);
     // what its skin reflects was drawn about the site's axes (main.js, updateEnv): turned into the ring's
     this.turnReflections(craft, F, fr);
     // its light: the Sun as far as it gets in over the walls to there, and the Earth's and the lamps' from up
@@ -195,6 +163,23 @@ export class OpenStage {
       this.scene.add(this.lamps);
     }
     for (const g of marks.children) if (g.isInstancedMesh || (g.geometry && g.geometry.type === 'SphereGeometry')) g.visible = false;
+  }
+
+  // The craft standing by, as the flight's own effects (fx.js) would have it if they ran: its drive's mouths still red from
+  // the landing and going dark (hot, 0 to 1), its panels and the strips along it lit for the night, no lamp on its gear in
+  // anybody's eyes. day: how much of the Sun's light falls on the deck.
+  parked(craft, hot, day) {
+    const u = craft.uniforms;
+    if (!u || !u.uGlow || !u.uGlowTint) { if (craft.bellHeat) craft.bellHeat.uniforms.uHeat.value = hot; return; }
+    const night = 1 - Math.min(1, day / 0.25), g = u.uGlow.value;
+    g[1] = 2.6 * hot;
+    u.uGlowTint.value[1].set(1, 0.16 + 0.32 * hot, 0.03 + 0.12 * hot);
+    g[2] = g[3] = g[6] = 0;
+    g[5] = 0.55 + 0.35 * night;
+    g[7] = 0.9 * night;
+    u.uGlowTint.value[7].set(0.62, 1, 0.55);
+    if (u.uNight) u.uNight.value = night;
+    if (u.uFill) u.uFill.value.set(0.10, 0.11, 0.125).multiplyScalar(0.4 + 0.6 * night);
   }
 
   // No flame while somebody is out: the drive is off, or they would not have been let down (oc_walk_refusal); but its cones
