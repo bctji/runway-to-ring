@@ -17,6 +17,8 @@ void read(Snapshot* s) {
     std::memcpy(s->autoland, oc_autoland_out(), sizeof s->autoland);
     std::memcpy(s->tv, oc_tv_out(), sizeof s->tv);
     std::memcpy(s->boom, oc_boom_out(), sizeof s->boom);
+    std::memcpy(s->ears, oc_boom_ears_out(), sizeof s->ears);
+    std::memcpy(s->parts, oc_craft_out(), sizeof s->parts);
     std::memcpy(s->walk, oc_walk_out(), sizeof s->walk);
     oc_eci(s->r, s->v);
 }
@@ -34,6 +36,8 @@ bool blocksAgree(std::string* why) {
         {"oc_autoland_out", oc_autoland_out_len(), OC_AL_COUNT},
         {"oc_tv_out", oc_tv_out_len(), OC_TV_COUNT},
         {"oc_boom_out", oc_boom_out_len(), OC_BOOM_COUNT},
+        {"oc_boom_ears_out", oc_boom_ears_out_len(), OC_BOOM_EARS * OC_BOOM_EAR_COUNT},
+        {"oc_craft_out", oc_craft_out_len(), OC_CRAFT_COUNT},
         {"oc_walk_out", oc_walk_out_len(), OC_WALK_COUNT},
     };
     for (const Block& b : blocks) {

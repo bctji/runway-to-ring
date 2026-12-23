@@ -25,6 +25,8 @@ ARtrCraft::ARtrCraft()
 	Hull->SetupAttachment(Body);
 	Gear = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Gear"));
 	Gear->SetupAttachment(Body);
+	Doors = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Doors"));
+	Doors->SetupAttachment(Body);
 	LeftPlume = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("LeftPlume"));
 	LeftPlume->SetupAttachment(Body);
 	RightPlume = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("RightPlume"));
@@ -61,7 +63,7 @@ void ARtrCraft::BeginPlay()
 
 	if (bMadeByCode)
 	{
-		std::vector<rtr::Shape> HullShapes, GearShapes;
+		std::vector<rtr::Shape> HullShapes, GearShapes, DoorShapes;
 		if (!rtr::Load(TEXT("craft.glb"), &HullShapes) || !rtr::Load(TEXT("gear.glb"), &GearShapes))
 		{
 			HullShapes.clear();
@@ -71,8 +73,13 @@ void ARtrCraft::BeginPlay()
 				(Each.name == "gear" || Each.name == "tyres" ? GearShapes : HullShapes).push_back(Each);
 			}
 		}
+		else
+		{
+			rtr::Load(TEXT("doors.glb"), &DoorShapes);
+		}
 		rtr::Build(Hull, HullShapes);
 		rtr::Build(Gear, GearShapes);
+		rtr::Build(Doors, DoorShapes);
 		rtr::BuildGlowing(LeftPlume, rtr::coneShape(), rtr::Vec3{0.55, 0.75, 1.0});
 		rtr::BuildGlowing(RightPlume, rtr::coneShape(), rtr::Vec3{0.55, 0.75, 1.0});
 	}
@@ -92,6 +99,7 @@ void ARtrCraft::Draw(const rtr::Picture& Picture)
 	const bool bCode = bMadeByCode && Picture.craftShown;
 	Hull->SetVisibility(bCode, false);
 	Gear->SetVisibility(bCode && Picture.gearDown, false);
+	Doors->SetVisibility(bCode && !Picture.gearDown, false);
 
 	const bool bLit = bCode && Picture.plume.throttle > 0.01;
 	for (int32 Side = -1; Side <= 1; Side += 2)

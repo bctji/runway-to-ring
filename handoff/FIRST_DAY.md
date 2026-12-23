@@ -178,11 +178,13 @@ cd <the repository>\flight\orbit\unreal\tools
 node export-shapes.mjs --out C:\Flight\RingFlight\Plugins\RunwayToRing\Shapes
 ```
 
-**Expect** five `.glb` files, and at the next Play the page's craft and Ring in place of the plain ones; the log
-names each file. The glass roof is left out, since the day-one material cannot be seen through. No import is
-needed: the plugin reads them itself.
+**Expect** six `.glb` files, and at the next Play the page's craft and Ring in place of the plain ones; the log
+names each file. Glass is left out, since the day-one material cannot be seen through. No import is needed: the
+plugin reads them itself.
 
-![Hovering over pad 2, with the page's shapes](first-day/hover-page-shapes.png)
+![Climbing out, with the page's craft](first-day/climb-page-shapes.png)
+
+![Hovering over pad 2, with the page's craft and Ring](first-day/hover-page-shapes.png)
 
 If the packer of your zip had made them, they are in it already, and the plugin has them from the start.
 

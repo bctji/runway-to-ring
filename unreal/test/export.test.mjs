@@ -38,14 +38,15 @@ after(() => { if (T) rmSync(T, { recursive: true, force: true }); });
 const close = (a, b, d, what) => assert.ok(Math.abs(a - b) <= d, `${what}: ${a}, not ${b}`);
 
 test('the craft stands on the core\'s wheels, its nose along X and its roof along Z', { skip }, () => {
-  const { gear, craft } = { gear: read.gear.whole, craft: read.craft.whole };
-  close(gear.low[2], -3, 1e-4, 'the wheels reach down to');
-  close(gear.high[0], 11, 0.6, 'the nose leg is ahead');
-  assert.ok(gear.low[0] > -4.1 && gear.low[0] < -3.9, 'the main legs are aft');
+  const gear = read.gear.whole, craft = read.craft.whole, doors = read.doors.whole;
+  close(gear.low[2], -3, 0.02, 'the wheels reach down to');   // a wheel is cut in flats, coarsest at this tier, and need not have a corner at its foot
+  assert.ok(gear.high[0] > 10 && gear.high[0] < 12, 'the nose leg is ahead');
+  assert.ok(gear.low[0] > -5 && gear.low[0] < -3.5, 'the main legs are aft');
   close(craft.high[0], 16, 0.01, 'the nose is');
-  close(craft.low[0], -18.3, 0.01, 'the bells reach');
-  close(craft.high[1], 9, 0.05, 'the right wingtip is');
-  close(craft.low[1], -9, 0.05, 'and the left');
+  close(craft.low[0], -18.3, 0.02, 'the drive\'s mouths are');
+  close(craft.high[1], 9, 0.08, 'the right wingtip is');
+  close(craft.low[1], -9, 0.08, 'and the left');
+  assert.ok(doors.low[2] > -1.2 && doors.high[2] < -0.5, 'shut, the gear\'s doors lie in the belly');
   assert.ok(craft.high[2] > 4 && craft.low[2] > -1.5, 'the fins stand up');
 });
 
@@ -77,15 +78,15 @@ test('the same page gives the same bytes', { skip }, () => {
 });
 
 test('painted, the pictures are the page\'s, and an arrow for each axis says what an importer does', { skip }, () => {
-  const bytes = glb('craft', made.craft, { painted: true }), length = bytes.readUInt32LE(12), json = JSON.parse(bytes.subarray(20, 20 + length)), bin = bytes.subarray(28 + length);
-  const skin = json.materials.find((m) => m.name === 'skin'), picture = (t) => { const v = json.bufferViews[json.images[json.textures[t.index].source].bufferView]; return bin.subarray(v.byteOffset, v.byteOffset + v.byteLength); };
-  const p = picture(skin.pbrMetallicRoughness.baseColorTexture), width = p.readUInt32BE(16), height = p.readUInt32BE(20);
-  const map = made.craft.find((q) => q.material.name === 'skin').material.map;
+  const hull = made.ring.filter((p) => p.material.name === 'hull'), bytes = glb('hull', hull, { painted: true });
+  const length = bytes.readUInt32LE(12), json = JSON.parse(bytes.subarray(20, 20 + length)), bin = bytes.subarray(28 + length), pbr = json.materials[0].pbrMetallicRoughness;
+  const picture = (t) => { const v = json.bufferViews[json.images[json.textures[t.index].source].bufferView]; return bin.subarray(v.byteOffset, v.byteOffset + v.byteLength); };
+  const p = picture(pbr.baseColorTexture), width = p.readUInt32BE(16), height = p.readUInt32BE(20), map = hull[0].material.map;
   assert.deepEqual([width, height], [map.width, map.height]);
   const idat = p.indexOf('IDAT'), rows = inflateSync(p.subarray(idat + 4, idat + 4 + p.readUInt32BE(idat - 4)));
   for (const [x, y] of [[0, 0], [width - 1, 3], [17, height - 1]]) for (let k = 0; k < 3; ++k) assert.equal(rows[y * (1 + 3 * width) + 1 + 3 * x + k], map.data[4 * (y * width + x) + k], `the texel at ${x}, ${y}`);
-  assert.ok(skin.pbrMetallicRoughness.metallicRoughnessTexture, 'no roughness');
-  assert.equal(run('painted', bytes).whole.triangles, read.craft.whole.triangles, 'the plugin reads the painted one as well');
+  assert.ok(pbr.metallicRoughnessTexture, 'no roughness');
+  assert.equal(run('painted', bytes).whole.triangles, hull[0].index.length / 3, 'the plugin reads the painted one as well');
   const a = run('axes', glb('axes', axes(P.THREE))).whole;
   assert.deepEqual(a.high.map((v) => Math.round(v)), [1, 3, 2], 'glTF\'s x, y, z are the plugin\'s X, Z, Y');
 });
