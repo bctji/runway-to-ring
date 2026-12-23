@@ -18,4 +18,7 @@ double autolandFixOut();         // m: the fix's distance from the pad, along th
 // False, and nothing changed, where the autoland is refused: the Ring roofed, no such pad.
 bool autolandAtFix(State& s, int pad);
 
+// The final begun from the craft as it is, wherever on the way in: the reference taken up from its place and motion.
+void autolandFinal(State& s);
+
 }   // namespace oc

@@ -69,6 +69,7 @@ Over navOf(const State& s, const Frame& f);   // as the crew's navigation has it
 double padAngle(int k);
 inline double arcTo(const Over& o, double angle) { return R * wrap(o.th - angle); }   // the floor's arc from angle to the craft, + spinward
 V3 forceFor(const Over& o, const Frame& f, double sdd, double hdd, double cdd, V3 tide);
+V3 airPush(const State& s, const Frame& f, const Over& o);   // the open Ring's air's push on the craft, as the crew reckons it
 
 // ---- the craft as a jet -------------------------------------------------------------------------------
 
