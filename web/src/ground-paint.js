@@ -109,15 +109,14 @@ const LAYERS = {
     col = mix(joint * (0.6 + 0.8 * g), col, face);
     r = mix(0.95, 0.74, face);`,
   gravel: `
-    vec4 a = vor(uv, vec2(38.0), 0.95), b = vor(uv + 0.37, vec2(62.0), 0.95);
-    float sa = smoothstep(0.62, 0.2, a.x) * step(0.35, a.z), sb = smoothstep(0.6, 0.15, b.x);
-    float g = fb(uv, 50.0, 2.0);
-    h = max(sa * (0.6 + 0.4 * a.w), sb * 0.55 * (0.5 + 0.5 * b.w)) * 0.9 + 0.1 * g;
-    vec3 ca = mix(vec3(0.42, 0.355, 0.265), vec3(0.56, 0.52, 0.45), a.w), cb = mix(vec3(0.36, 0.30, 0.22), vec3(0.50, 0.44, 0.35), b.z);
-    ca = mix(ca, vec3(0.30, 0.28, 0.27), step(0.86, a.z));
-    col = mix(vec3(0.27, 0.215, 0.15), cb, sb);
-    col = mix(col, ca, smoothstep(0.1, 0.5, sa));
-    col *= 0.72 + 0.4 * h + 0.14 * g;
+    vec4 a = vor(uv, vec2(44.0), 0.95), b = vor(uv + 0.37, vec2(80.0), 0.95);
+    float sa = smoothstep(0.6, 0.2, a.x) * step(0.62, a.z), sb = smoothstep(0.62, 0.15, b.x);
+    float g = fb(uv, 50.0, 2.0), cloud = fb(uv, 6.0, 5.0);
+    h = max(sa * (0.55 + 0.4 * a.w), sb * 0.5 * (0.5 + 0.5 * b.w)) * 0.9 + 0.1 * g;
+    vec3 ca = mix(vec3(0.40, 0.345, 0.265), vec3(0.50, 0.46, 0.39), a.w), cb = mix(vec3(0.36, 0.305, 0.225), vec3(0.45, 0.395, 0.31), b.z);
+    col = mix(vec3(0.33, 0.275, 0.20), cb, 0.75 * sb);
+    col = mix(col, ca, 0.8 * smoothstep(0.1, 0.5, sa));
+    col *= (0.84 + 0.2 * h + 0.1 * g) * (0.88 + 0.24 * cloud);
     r = 0.95;`,
   grass: `
     // turf from above: blades lying every way, thick and thin

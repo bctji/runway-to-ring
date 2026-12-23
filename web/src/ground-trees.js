@@ -85,7 +85,7 @@ const FRAGMENT = /* glsl */ `
       vec4 t = texture(uLeaves, vec3(vUv, SHEET[vKind]));
       cover = coverAt(t.a, vUv);
       if (cover < 0.02) discard;
-      vec3 leaf = LEAF[vKind] * (t.r * 1.55) * (0.78 + 0.44 * vLook.y) * (0.82 + 0.36 * fract(vLook.z * 7.3));
+      vec3 leaf = LEAF[vKind] * (t.r * 1.9) * (0.78 + 0.44 * vLook.y) * (0.82 + 0.36 * fract(vLook.z * 7.3));
       if (vKind == ${LEAVES.indexOf('bloom')}) leaf = t.g > 0.6 ? vec3(0.06, 0.11, 0.03) * t.r * 1.5 : petals(vLook.z) * t.r * 1.5;
       float warm = (t.g - 0.45) * 0.5 + (fract(vLook.z * 3.7) - 0.5) * 0.45;
       leaf *= vec3(1.0 + 0.55 * warm, 1.0 + 0.08 * warm, 1.0 - 0.4 * warm);
