@@ -57,7 +57,7 @@ function groundColour(kind, col, c, water, v1, v2) {
     case KIND.garden: return BEDS[Math.round(col.parcel.seed * 7) % 7];
     case KIND.orchard: return mix(C.orchard, C.hay, v1 * 0.25);
     case KIND.field: { const p = col.parcel, k = C[p.crop]; return mix(k, mix(k, C.hay, 0.5), v1 * 0.5 + p.seed * 0.3); }
-    case KIND.town: return v2 > 0.52 ? mix(C.lawn, C.meadow, v1) : mix(C.setts, C.lawn, 0.35 + v1 * 0.4);
+    case KIND.town: return mix(mix(C.lawn, C.orchard, smooth(0.35, 0.7, v2)), C.hay, 0.18 * v1);   // gardens; the streets and the houses are laid on them
     case KIND.sport: return gameColour(col.game, col.s, c);
     case KIND.terrace: return C.wood;
     default: return mix(mix(C.meadow, C.hay, smooth(0.42, 0.8, v1)), C.flowers, smooth(0.62, 0.8, v2) * 0.45);
@@ -141,6 +141,7 @@ export class LandMaps {
           // hedges round a farm's parcels, and a strip of grass inside them
           if (col.edge < 2.4) { ink = C.wood; shade = 0.7 + 0.5 * v3; top = g + 2.2; this.wood[k] = 0.5; this.rows[k] = 0; } else if (col.edge < 4.6) ink = mix(ink, C.meadow, 0.6);
         } else if (p) this.rows[k] = 1;
+        if (water > -7 && (col.inTheatre(c) || col.inRound(c))) this.rows[k] = 1;   // a quay: deep at once, and stone (ring-ground.js)
         this.top[k] = top;
         colour[k * 3] = ink[0] * shade; colour[k * 3 + 1] = ink[1] * shade; colour[k * 3 + 2] = ink[2] * shade;
       }
@@ -163,7 +164,7 @@ export class LandMaps {
           this.path[k] = d;
           if (now > was && this.kind[k] !== KIND.deck && (this.water[k] < 0 || p.kind === 'street' || p.kind === 'quay')) {
             if (this.water[k] < 0.5) lay(k, col, now);
-            if (d > 0) { this.wood[k] = 0; this.top[k] = Math.max(this.ground[k], WATER_M); this.rows[k] = 0; }
+            if (d > 0) { this.wood[k] = 0; this.top[k] = Math.max(this.ground[k], WATER_M); this.rows[k] = p.kind === 'street' || p.kind === 'quay' ? 1 : p.kind === 'walk' || p.kind === 'lane' ? 0 : -1; }   // on a way: how paved it is
           }
         });
       }

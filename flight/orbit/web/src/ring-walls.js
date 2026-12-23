@@ -36,7 +36,7 @@ const FRAGMENT = /* glsl */ `
   const float BAY = ${f(BAY)};
   const float LEAF = 0.62;     // how much of the arcades is grown over (chosen)
 
-  float edge(float d, float px) { return smoothstep(0.75 * px, -0.75 * px, d); }              // 1 inside, d metres to an edge
+  float edge(float d, float px) { return 1.0 - smoothstep(-0.75 * px, 0.75 * px, d); }        // 1 inside, d metres to an edge
   float cell(float x, float w) { return (fract(x / w) - 0.5) * w; }                            // metres from the middle of its bay
   float arch(vec2 q, float w, float spring) { return q.y < spring ? abs(q.x) - w : length(vec2(q.x, q.y - spring)) - w; }
   float lineAt(float x, float period, float w, float px) {                                     // a line's share of a pixel, faded to its mean
@@ -77,7 +77,7 @@ const FRAGMENT = /* glsl */ `
         float reach = edge(arch(l, 7.4, 11.5), p1 + 0.6);
         float grown = smoothstep(0.35, 0.75, vnoise(vec2(x * 0.21, h * 0.16)) + LEAF - 0.5 + 0.25 * smoothstep(0.0, 12.0, q.y));
         albedo = mix(albedo, mix(stone * 0.5, vec3(0.05, 0.095, 0.028), 0.75), in_);
-        leaf = max(in_ * 0.8, (1.0 - in_) * grown * smoothstep(9.0, 0.5, a) * step(4.0, q.y));
+        leaf = max(in_ * 0.8, (1.0 - in_) * grown * (1.0 - smoothstep(0.5, 9.0, a)) * step(4.0, q.y));
         shade = mix(1.0, reach, in_);
         emit += uGlow * night * in_ * 0.5 * exp(-abs(q.y - 3.0) * 0.16);
       } else if (h < ${f(AIR_TOP)}) {
@@ -103,14 +103,18 @@ const FRAGMENT = /* glsl */ `
         float mull = lineAt(q.x, 2.0 * w / 4.0, 0.22, px), floor_ = lineAt(q.y - 1.5, 4.875, 0.5, py), bar = max(mull, floor_);
         vec2 room = vec2(id * 4.0 + floor((q.x + w) / (2.0 * w / 4.0)), floor((q.y - 1.5) / 4.875) + g * 20.0);
         float fine = 1.0 - smoothstep(1.2, 4.0, p1);
-        // each gallery bay is one tall hall, lit as a lantern is: evenly, a little more at each floor's ceiling, a room
-        // here and there brighter or dark; every sixth bay of the top one a winter garden, green behind its glass
+        // each gallery bay is one tall hall: whole stretches of them lit from top to bottom, as lanterns are, a little
+        // more at each floor's ceiling, and between them dark ones with a room lit here and there; every sixth bay of
+        // the top gallery a winter garden, green behind its glass
         float garden = step(1.5, g) * step(mod(id + 3.0, 6.0), 0.5);
         float who = hash12(room + 11.0), hall = hash12(vec2(id, g * 7.0) + 5.0);
-        float on = 0.2 + 0.34 * hall + 0.1 * vnoise(vec2(x * 0.004, g * 3.0));
-        on *= mix(1.0, (0.72 + 0.56 * fract((q.y - 1.5) / 4.875)) * (who < 0.2 ? 0.3 : who > 0.9 ? 1.9 : 0.8 + 0.5 * fract(who * 7.0)), fine);
-        vec3 tint = mix(uGlow, vec3(1.0, 0.8, 0.56), 0.25 + 0.5 * hall);
+        float busy = smoothstep(0.4, 0.62, vnoise(vec2(id * 0.21 + g * 17.0, g * 3.1)) + 0.16 * (hall - 0.5));
+        float full = (0.62 + 0.3 * hall) * mix(1.0, (0.74 + 0.5 * fract((q.y - 1.5) / 4.875)) * (who < 0.12 ? 0.35 : 0.85 + 0.3 * fract(who * 7.0)), fine);
+        float few = mix(0.13, who > 0.86 ? 0.85 : 0.025, fine);
+        float on = mix(few, full, busy);
+        vec3 tint = mix(vec3(1.25, 0.72, 0.32), vec3(1.2, 0.88, 0.55), hall);
         tint = mix(tint, vec3(0.5, 0.72, 0.34), garden * 0.75);
+        on = mix(on, max(on, 0.45), garden);
         pane = in_ * (1.0 - bar);
         emit += tint * pane * on * night;
         albedo = mix(albedo * mix(1.0, 1.08, grand), mix(vec3(0.03, 0.036, 0.042), mix(vec3(0.24, 0.235, 0.225), vec3(0.06, 0.1, 0.035), step(g, 0.5) * floor_ * 0.7), bar), in_);
@@ -202,14 +206,14 @@ const FRAGMENT = /* glsl */ `
       nn = normalize(nn + (vec3(0.0, 0.0, 0.0) + way * (vnoise(vec2(x * 1.3 + 5.0, h * 1.3)) - 0.5) + up * (g - 0.35)) * k * 0.9);
     }
     float lit = vis * shade;
-    vec3 colour = albedo * (uSunLight * max(dot(nn, uSun), 0.0) * lit + fillLight(vPos, nn) * (0.55 + 0.45 * shade)) + emit;
+    vec3 colour = albedo * (uSunLight * max(dot(nn, uSun), 0.0) * lit + fillLight(vPos, nn) * (0.55 + 0.45 * shade) * mix(0.62, 1.0, max(1.0 - night, step(0.5, part) * step(part, 2.5)))) + emit;
     if (part < 0.5 || part > 1.5) colour += albedo * uGlow * night * 0.12 * exp(-max(h - (part < 0.5 ? 24.0 : 0.0), 0.0) * 0.06);
     if (glass > 0.0) {   // what the glass mirrors: the Sun in one pane after another, the Earth, the lit land below
       vec2 tilt = (hash22(floor(vec2(x / 3.8, h / 4.875)) + 0.5) - 0.5) * 0.012;
       vec3 r = reflect(-v, normalize(n + way * tilt.x + up * tilt.y));
       float fres = 0.05 + 0.75 * pow(1.0 - max(dot(v, n), 0.0), 5.0);
       vec3 seen = uEarthLight * vec3(0.55, 0.75, 1.0) * 1.2 * smoothstep(0.32, 0.45, dot(r, uEarth));
-      seen += vec3(0.1, 0.13, 0.07) * smoothstep(0.1, -0.4, dot(r, up)) * (uSunLight * max(sunUp, 0.0) * 0.6 + uLamp);
+      seen += vec3(0.1, 0.13, 0.07) * (1.0 - smoothstep(-0.4, 0.1, dot(r, up))) * (uSunLight * max(sunUp, 0.0) * 0.6 + uLamp);
       colour += glass * fres * seen + glass * uSunLight * lit * (18.0 * pow(max(dot(r, uSun), 0.0), 2600.0) + 0.5 * pow(max(dot(r, uSun), 0.0), 90.0));
     }
     ${RING_OUT}
@@ -246,7 +250,7 @@ export function wallMesh(light, around, tier) {
     const inward = [0, -side, 0], up = (s) => [-Math.sin(s / RF), 0, -Math.cos(s / RF)];
     const upright = (a, b, y, h0, h1, part, base = 0) => G.quad([P(a, y, h0), P(b, y, h0), P(b, y, h1), P(a, y, h1)], inward, [[a, h0 - base, part], [b, h0 - base, part], [b, h1 - base, part], [a, h1 - base, part]]);
     strip(DECK_S1, DECK_S1 + land, Math.round(around * (land / ROUND)), (a, b) => upright(a, b, side * EDGE, STEPS * STEP_M - 1, TALL, PART.wall));
-    strip(DECK_S1, DECK_S1 + land, Math.round(around * 0.6 * (land / ROUND)), (a, b) => {
+    strip(DECK_S1, DECK_S1 + land, Math.round(around * (tier ? 0.6 : 0.36) * (land / ROUND)), (a, b) => {
       for (let k = 0; k < STEPS; k++) {
         const y0 = side * (LAND + k * STEP_W), y1 = side * (LAND + (k + 1) * STEP_W), h = STEP_M * (k + 1);
         upright(a, b, y0, k ? h - STEP_M - 0.6 : -2.5, h + 0.9, PART.riser, h - STEP_M);
@@ -288,7 +292,7 @@ const DECK_FRAGMENT = /* glsl */ `
   varying vec3 vPos;
   varying vec3 vN;
   varying vec3 vAt;
-  float edge(float d, float px) { return smoothstep(0.75 * px, -0.75 * px, d); }
+  float edge(float d, float px) { return 1.0 - smoothstep(-0.75 * px, 0.75 * px, d); }
   float cell(float x, float w) { return (fract(x / w) - 0.5) * w; }
   float lineAt(float x, float period, float w, float px) {
     float d = abs(cell(x + 0.5 * period, period));
@@ -343,7 +347,7 @@ const DECK_FRAGMENT = /* glsl */ `
     }
     albedo = mix(albedo, vec3(0.5, 0.36, 0.05), yellow * 0.85);
     // the way in, a darker strip down the middle between two white lines
-    albedo *= 1.0 - 0.22 * smoothstep(63.0, 57.0, abs(c));
+    albedo *= 1.0 - 0.22 * (1.0 - smoothstep(57.0, 63.0, abs(c)));
     albedo = mix(albedo, vec3(0.55), edge(abs(abs(c) - 60.0) - 0.35, py) * step(abs(s), 712.0) * 0.8);
     // before the hangars, a lighter apron with bays marked out
     float apron = smoothstep(405.0, 408.0, abs(c));
@@ -356,7 +360,7 @@ const DECK_FRAGMENT = /* glsl */ `
     float cs = max(dot(v, n), 0.0), fres = 0.02 + 0.3 * pow(1.0 - cs, 5.0), rough = 0.6 + 0.8 * worn;
     float tw = (HALF * sign(r.y) - vPos.y) / (abs(r.y) > 1e-4 ? r.y : 1e-4);
     vec3 w = vPos + tw * r;
-    float wh = RF - length(w.xz), show = smoothstep(0.0, 60.0, wh) * smoothstep(${f(TALL + 120)}, ${f(TALL - 160)}, wh);
+    float wh = RF - length(w.xz), show = smoothstep(0.0, 60.0, wh) * (1.0 - smoothstep(${f(TALL - 220)}, ${f(TALL + 160)}, wh));
     if (tw > 0.0 && show > 0.0) {
       vec3 wall = vec3(0.3) * (uSunLight * max(-sign(r.y) * uSun.y, 0.0) * wallReach(w, HALF) + fillLight(w, vec3(0.0, -sign(r.y), 0.0)));
       wall += uGlow * 0.2 * dusk(wallReach(w, HALF), sunUp);

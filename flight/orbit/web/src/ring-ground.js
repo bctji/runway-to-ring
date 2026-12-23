@@ -106,7 +106,7 @@ const FRAGMENT = /* glsl */ `
 
   // Water at p, d metres from its shore: its own colour lit through it, and what it mirrors: the walls, the other side
   // of the wheel ten kilometres up, the Earth going by, the Sun.
-  vec3 waterLight(vec3 p, vec3 up, vec3 spin, float d, float vis, vec3 glow, float foot) {
+  vec3 waterLight(vec3 p, vec3 up, vec3 spin, float d, float quay, float vis, vec3 glow, float foot) {
     vec3 v = normalize(uEye - p);
     vec2 q = vPlan, w = vec2(0.0);
     float t = uTime, fine = 1.0 - smoothstep(0.4, 3.0, foot), slow = 1.0 - smoothstep(3.0, 26.0, foot);
@@ -117,7 +117,7 @@ const FRAGMENT = /* glsl */ `
     w += slow * 0.035 * vec2(vnoise(q2 + e.xy) - b0, vnoise(q2 + e.yx) - b0) / e.x;
     vec3 n = normalize(up - spin * w.x - vec3(0.0, w.y, 0.0));
     float cs = max(dot(v, n), 0.0), fres = 0.02 + 0.98 * pow(1.0 - cs, 5.0);
-    float deep = d + 22.0 * (vnoise(q * 0.0085) - 0.5) * smoothstep(4.0, 30.0, d) + 5.0 * (vnoise(q * 0.05) - 0.5);        // the bed is not level
+    float deep = d + 14.0 * quay + 22.0 * (vnoise(q * 0.0085) - 0.5) * smoothstep(4.0, 30.0, d) + 5.0 * (vnoise(q * 0.05) - 0.5);        // the bed is not level
     vec3 body = mix(vec3(0.085, 0.19, 0.145), mix(vec3(0.014, 0.07, 0.08), vec3(0.0035, 0.019, 0.033), smoothstep(5.0, 30.0, deep)), smoothstep(0.3, 8.0, deep + 2.0));
     vec3 light = body * (uSunLight * max(dot(up, uSun), 0.0) * vis + fillLight(p, up) + 0.4 * glow);
     vec3 r = reflect(-v, n);
@@ -162,20 +162,19 @@ const FRAGMENT = /* glsl */ `
     float rows = E.b * 2.0 - 1.0, wood = E.a;
 
     float sunUp = dot(up, uSun), vis = sunReach(vPos, EDGE);
-    vec3 glow = uGlow * C.a * 1.15;
+    vec3 glow = uGlow * C.a * 1.15 * dusk(vis, sunUp);   // the lamps answer to the walls' and the yokes' shadow, not to a house's or a tree's
     vec3 colour;
 
     float shore = max(across * 0.75, 0.15);
-    float water = smoothstep(-shore, shore, wet);
+    float water = smoothstep(-shore, shore, wet), quay = wet > -6.0 ? smoothstep(0.55, 0.9, rows) : 0.0;
     if (vis > 0.0 && sunUp > 0.0) {
       vec2 way2 = vec2(dot(uSun, spin), uSun.y);
       float l = max(length(way2), 1e-3);
       float stands = max(${decode(CODE.top, 'D.b')}, max(h, WATER));                         // from the top of what is here: a crown is not in its own shade
       vis *= landReach(sc, stands, sunUp / l, way2 / l, clamp(log2(max(foot, 0.1) / 3.8), 0.0, 5.0)) * craftReach(vPos);
     }
-    glow *= dusk(vis, sunUp);
 
-    if (water > 0.0) colour = waterLight(vPos, up, spin, max(wet, 0.0), vis, glow, foot);
+    if (water > 0.0) colour = waterLight(vPos, up, spin, max(wet, 0.0), quay, vis, glow, foot);
     if (water < 1.0) {
       vec3 albedo = C.rgb;
       float near1 = 1.0 - smoothstep(0.25, 1.6, foot), near2 = 1.0 - smoothstep(1.2, 8.0, foot), near3 = 1.0 - smoothstep(4.0, 14.0, foot);
@@ -185,7 +184,7 @@ const FRAGMENT = /* glsl */ `
       float g0 = vnoise(sc * 0.31), g1 = near2 > 0.0 ? vnoise(sc * 1.1 + 9.0) : 0.5, g2 = near1 > 0.0 ? vnoise(sc * 4.3 + 3.0) : 0.5;
       albedo *= 1.0 + (0.34 * (g0 - 0.5) + 0.5 * near2 * (g1 - 0.5) + 0.7 * near1 * (g2 - 0.5)) * (0.4 + 0.6 * open_);
       // crops in their rows, vines and beds: along the band or across it
-      if (abs(rows) > 0.15) {
+      if (abs(rows) > 0.15 && wet < -6.0) {
         float x = rows > 0.0 ? sc.y : sc.x, furrow = bars(x, 2.6, 0.55, foot), wheel = bars(x, 18.0, 0.7, foot);
         albedo *= 1.0 - 0.42 * abs(rows) * furrow - 0.3 * abs(rows) * wheel;
       }
@@ -202,7 +201,7 @@ const FRAGMENT = /* glsl */ `
       // the ways: gravel, setts, stone, with a clean edge
       float edge = max(across * 0.75, 0.12), on = smoothstep(-edge, edge, way) * (1.0 - smoothstep(6.0, 30.0, foot));
       if (on > 0.0) {
-        float paved = smoothstep(0.35, 0.75, E.b);
+        float paved = smoothstep(-0.2, 0.7, rows);
         vec2 stone = vec2(sc.x, sc.y + 0.5 * floor(sc.x / 1.2));
         float joint = near1 * max(bars(sc.x, 1.2, 0.03, foot), bars(stone.y, 1.8, 0.03, foot));
         vec3 setts = vec3(0.35, 0.325, 0.285) * (0.86 + 0.28 * mix(0.5, hash12(floor(vec2(sc.x / 1.2, stone.y / 1.8))), near1)) * (1.0 - 0.4 * joint);
@@ -214,7 +213,7 @@ const FRAGMENT = /* glsl */ `
       }
       // the water's edge: stone in a town, mud and reed in the country
       float strand = smoothstep(-3.4, -0.4, wet) * (1.0 - on);
-      albedo = mix(albedo, mix(vec3(0.2, 0.17, 0.11), vec3(0.11, 0.13, 0.05), g1), strand * 0.85);
+      albedo = mix(albedo, mix(mix(vec3(0.2, 0.17, 0.11), vec3(0.11, 0.13, 0.05), g1), vec3(0.4, 0.37, 0.32), quay), strand * 0.85);
       vec3 land = shine(albedo, vPos, n, vis, glow);
       colour = water > 0.0 ? mix(land, colour, water) : land;
     }
@@ -222,10 +221,10 @@ const FRAGMENT = /* glsl */ `
   }
 `;
 
-// A patch, nx by ny cells over the unit square, with a skirt round it (z: 1 at the skirt's foot).
-function patch(nx, ny) {
-  const pos = [], idx = [], w = nx + 3, h = ny + 3;
-  for (let j = -1; j <= ny + 1; j++) for (let i = -1; i <= nx + 1; i++) {
+// A patch, nx by ny cells over the unit square, with a skirt round it (z: 1 at the skirt's foot) or without.
+function patch(nx, ny, skirt = 1) {
+  const pos = [], idx = [], w = nx + 1 + 2 * skirt, h = ny + 1 + 2 * skirt;
+  for (let j = -skirt; j <= ny + skirt; j++) for (let i = -skirt; i <= nx + skirt; i++) {
     const out = i < 0 || i > nx || j < 0 || j > ny;
     pos.push(Math.min(1, Math.max(0, i / nx)), Math.min(1, Math.max(0, j / ny)), out ? 1 : 0);
   }
@@ -252,8 +251,8 @@ export class Ground {
       vertexShader: VERTEX, fragmentShader: FRAGMENT, defines: { TIER: tier },
       uniforms: { ...light, ...this.craft, uColour: { value: maps.colour }, uDistance: { value: maps.distance }, uDetail: { value: maps.detail }, uPatch: { value: new THREE.Vector2(...PATCH) } },
     });
-    this.levels = q.ground.map(([nx, ny]) => {
-      const g = patch(nx, ny), at = new THREE.InstancedBufferAttribute(new Float32Array(LONG * WIDE * 4), 4);
+    this.levels = q.ground.map(([nx, ny], level) => {   // the last level needs no skirt: the one before it hides the crack between them
+      const g = patch(nx, ny, level < 2 ? 1 : 0), at = new THREE.InstancedBufferAttribute(new Float32Array(LONG * WIDE * 4), 4);
       at.setUsage(THREE.DynamicDrawUsage);
       g.setAttribute('aAt', at);
       g.instanceCount = 0;
