@@ -139,7 +139,7 @@ const FRAGMENT = /* glsl */ `
         float under = 1.0 - smoothstep(RF - 34.0, RF - 24.0, hr);
         vec3 stone = mix(vec3(0.05, 0.09, 0.03), vec3(0.3, 0.29, 0.27), under);
         seen = stone * (uSunLight * max(-side * uSun.y, 0.0) * wallReach(h, EDGE) + fillLight(h, vec3(0.0, -side, 0.0)));
-        seen += uGlow * 0.1 * under * dusk(wallReach(h, EDGE), dot(upAt(h), uSun));
+        seen += (uGlow * 1.5 * wallGlow(atan(h.x, h.z) * RF, RF - hr) + vec3(1.0, 0.75, 0.45) * (1.0 - smoothstep(1.0, 5.0, abs(RF - hr - 47.0)))) * dusk(wallReach(h, EDGE), dot(upAt(h), uSun));
       }
     }
   #endif

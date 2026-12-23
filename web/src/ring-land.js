@@ -212,8 +212,8 @@ const BEDDED = [[27200, 27680, -1], [29300, 29640, 1], [30480, 30840, 1]];   // 
 const TILLED = [...FARMS, ...BEDDED];
 export const CROPS = ['wheat', 'barley', 'green', 'ploughed', 'rape', 'lavender', 'pasture', 'orchard', 'vines', 'flowers'];
 
-// Where people live outside the two towns: streets with houses along them. { pts, set: m from the street to the
-// house's middle, gap: m from one to the next, side: 0 both, tone }.
+// Where people live outside the two towns: streets with houses along both sides. { pts: the street, gap: m from one
+// house to the next, tone: which colours its walls and roofs are of, big: halls rather than houses }.
 const VILLAGES = [
   { name: 'Northshore', pts: [[6380, 318], [6700, 338], [7060, 326], [7420, 336], [7720, 312]], gap: 21, tone: 1 },
   { name: 'Northshore', pts: [[6560, 376], [6900, 384], [7260, 382], [7560, 372]], gap: 24, tone: 1 },
@@ -232,6 +232,9 @@ const VILLAGES = [
   { name: 'Hubfoot', pts: [[30850, -210], [31000, -240], [31180, -230]], gap: 20, tone: 0 },
   { name: 'Lakehead', pts: [[8420, -120], [8560, -150], [8700, -140]], gap: 21, tone: 1 },
 ];
+
+// each village street's pieces, for the woods to keep clear of
+const STREETS = VILLAGES.flatMap((v) => v.pts.slice(1).map((b, i) => ({ s0: v.pts[i][0], c0: v.pts[i][1], s1: b[0], c1: b[1], lo: Math.min(v.pts[i][0], b[0]), hi: Math.max(v.pts[i][0], b[0]) })));
 
 // ---- made once ----------------------------------------------------------------------------------
 
@@ -610,6 +613,7 @@ export class Column {
     this.under = along(s, DECK_S1) > 0 ? smooth(1750, 1350, along(s, DECK_S1)) : 0;   // under the approach
     this.apron = smooth(210, 50, Math.abs(along(s, DECK_S)) - DECK.arc / 2);       // at the deck's ends
     this.tilled = [1, -1].map((side) => Math.max(0, ...TILLED.filter((f) => f[2] === side).map(([a, b]) => smooth(110, 20, Math.max(along(a, s), along(s, b))))));   // on the farms, each side
+    this.lived = STREETS.filter((g) => Math.min(along(s, g.lo), along(g.hi, s)) > -70);
     this.played = GAMES.filter((g) => Math.abs(along(s, g.s)) < g.a + g.b + 70);
     this.theatre = THEATRE.s - s;                       // from the towns' middles, along the band
     this.round = along(s, ROUND_TOWN.s);
@@ -670,11 +674,13 @@ export class Column {
   }
 
   // How wooded the ground wants to be, over nought for a wood: a wandering field, more of it by the walls' feet; none
-  // under the approach, at the deck's ends, on the farms or by the games, and the heath open in the forest's middle.
+  // under the approach, at the deck's ends, on the farms, by the games or along a village street, and the heath open in the
+  // forest's middle.
   wooded(c) {
     const a = Math.abs(c), N = this.noise;
     let bare = Math.max(this.under * smooth(330, 165, a), this.apron, this.tilled[c > 0 ? 0 : 1], this.clear * 0.8 * smooth(380, 250, a));
     for (const g of this.played) { const [x, y] = local(g, this.s, c, g.turn); bare = Math.max(bare, smooth(60, 8, Math.hypot(Math.max(0, Math.abs(x) - g.a), Math.max(0, Math.abs(y) - g.b)))); }
+    for (const g of this.lived) bare = Math.max(bare, smooth(66, 38, toSegment(g, this.s, c)));
     return bare > 0.95 ? -1 : N.wood.at(c) * 0.62 + N.copse.at(c) * 0.38 - 0.56 + this.woody + 0.2 * smooth(300, 400, a) - 0.62 * bare;
   }
 
