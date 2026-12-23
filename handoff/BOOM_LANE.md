@@ -240,20 +240,22 @@ station that is off; make the tables again as that test reckons them, then measu
   fixed lens and the horizon in it; grit and a skin of dust at their feet (`Struck`).
 - **The review of the physics** (fresh, hostile; its programs in scratch `attack/`). Found right: the rays, the hours, the events, the
   strength in moving air, the shape. To fix, each with a test (tick when done):
-  1. [ ] The hold at a focus uses `h.spread` for the distance: the climb's one focus is 42 % weak (57 for 98 Pa). Take the third
+  1. [x] The hold at a focus uses `h.spread` for the distance: the climb's one focus is 42 % weak (57 for 98 Pa). Take the third
      derivative by differencing t'' for the same place a moment later; test it in the standard air.
-  2. [ ] Folds of a steady flight (`steady` near 0) are not held at all: near the cut-off and in a steady climb the pressure runs away
+  2. [x] Folds of a steady flight (`steady` near 0) are not held at all: near the cut-off and in a steady climb the pressure runs away
      (966 Pa at 1e-6 Mach over), and GROUND_FOCUS reads 1e-5. The same third derivative as the only cap, but near by (by distance).
-  3. [ ] Going in or out of the open Ring's air counts as crossing Mach 1: `b.valid = 0` where `L.inRing` changes, or not `watched`.
-  4. [ ] In wind the carpet's edge runs to thousands of km (the ray that hovers): call a ray lost that lies flatter than 2 degrees over the ground.
-  5. [ ] The cut-off in a cross wind leaves the cross part out: hypot(1/(m lim) - along, across)/a; REACHES from the best ray, not the lowest.
-  6. [ ] The exhaust takes over while smaller than the craft: take the stronger bow shock at the age heard, and only the plume's area beyond the mouths.
-  7. [ ] The suite is blind to most of the strength's terms (12 of 13 changes pass): add the same wave in air moving as a whole, t'' against
+  3. [x] Going in or out of the open Ring's air counts as crossing Mach 1: `b.valid = 0` where `L.inRing` changes, or not `watched`.
+  4. [x] In wind the carpet's edge runs to thousands of km (the ray that hovers): call a ray lost that lies flatter than 2 degrees over the ground.
+  5. [x] The cut-off in a cross wind leaves the cross part out: hypot(1/(m lim) - along, across)/a; REACHES from the best ray, not the lowest.
+  6. [x] The exhaust takes over while smaller than the craft: take the stronger bow shock at the age heard, and only the plume's area beyond the mouths.
+  7. [x] The suite is blind to most of the strength's terms (12 of 13 changes pass): add the same wave in air moving as a whole, t'' against
      differences in the standard air, an angle of attack, the drive on, GROUND_* against a listener put there.
-  8. [ ] The age is 2.55 % low: the slice's tube is grown by half its height but the air asked at the cosine midpoint: split there.
-  9. [ ] README and the climb's test: "85 km, where the families meet" is wrong: they meet 126.6 km from the runway.
-  10. [ ] In a steep dive the carpet reads 0: take the largest offset, not the last.
-  11. [ ] One step's acceleration goes into t'': average it over about a second.
+  8. [x] The age is 2.55 % low: the slice's tube is grown by half its height but the air asked at the cosine midpoint: split there.
+  9. [x] README and the climb's test: "85 km, where the families meet" is wrong: they meet 126.6 km from the runway.
+  10. [x] In a steep dive the carpet reads 0: take the largest offset, not the last.
+  11. [x] One step's acceleration goes into t'': average it over about a second.
   12. [ ] README: Apollo through the tubes is 198.2 Pa (+7.7 %), not said; boom-tone.js's "3 ms" and "20 microseconds" are two different measures.
-  And `shockOf` (boom-math.js) should scale the lead by the time since Mach 1, not the ring's age.
+  And `shockOf` (boom-math.js) scales the lead by the time since Mach 1 (done), and the rings go at the mean speed of sound of their way (`lapse`).
+  Found on the way: a ray within half a degree of grazing had its tube too narrow (the 1/q^3 spike at the ground); taken out of the quadrature in closed
+  form (`Path.over`, `carry`). Scratch `work/mutate2.py` breaks the core 25 ways; all are caught.
 - **Next**: the list above; the dust at the feet made visible; the tests of the redrawn page; every suite again; the second report.

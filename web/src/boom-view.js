@@ -16,7 +16,7 @@
 import * as THREE from 'three';
 import { BOOM_OUT, EARS, KIND, ears } from './boom-hud.js';
 import {
-  Flown, SHOCKS, SHOULDER, across, blowOf, boomLines, clamp, coneShape, condense, draw, gone, heightOver, indexStep, machWords, nearShocks, reach, reached, shake, smooth, spread, strikes,
+  Flown, SHOCKS, SHOULDER, across, blowOf, boomLines, clamp, coneShape, condense, draw, gone, grownBy, heightOver, indexStep, machWords, nearShocks, reach, reached, shake, smooth, spread, strikes,
 } from './boom-math.js';
 import { FrameCopy, Fronts, Ground, GroundLine, LINE_N, Ripple, Struck, Vapour } from './boom-draw.js';
 import { BoomSound } from './boom-sound.js';
@@ -271,6 +271,7 @@ export const boom = {
 
     const fast = this.flown.fast(), low = heightOver(ctx.P);
     this.near = b.mach > 1 ? nearShocks(core) : this.near;
+    if (this.near) this.near.grown = fast && fast.begun ? grownBy(t - fast.from) : 1;
     this.crossings(ctx, view);
     this.ears(ctx, view);
     if (fast && this.near && view !== 'cockpit' && view !== GROUND_VIEW && length(sub(cam, ctx.P)) < 5000) this.passing(ctx, fast, cam, t);
