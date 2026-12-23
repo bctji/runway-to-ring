@@ -49,6 +49,8 @@ foreach(part orbit return dock deck fd walk sky wind ring_air autoland tv boom s
   endforeach()
 endforeach()
 
+add_subdirectory(unreal)   # the Unreal plugin's bridge and its tests; -DORBIT_UNREAL=OFF leaves them out
+
 # The page's module: the core as WebAssembly inside one JavaScript file (SINGLE_FILE), so the page opens
 # from file:// and fetches nothing. Built with Emscripten (docs/provenance.md, 2b):
 #
