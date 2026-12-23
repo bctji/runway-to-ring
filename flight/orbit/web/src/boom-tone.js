@@ -7,8 +7,8 @@ import { draw } from './boom-math.js';
 
 // A shock is not quite sudden: the pressure goes up as (1 + tanh(t / T)) / 2 (Taylor 1910), and T goes inversely as its strength.
 // 1 ms at a pound to the square foot, 47.9 Pa, is what NASA's PCBoom takes from the flights' measurements (its Technical
-// Reference, 2022, equation 29). So a wave from 30 km up comes with 3 ms of rise, a thud; a low pass's 2,300 Pa with 20
-// microseconds, a whip's crack.
+// Reference, 2022, equation 29). So for a wave of 35 Pa from 30 km up T is 1.4 ms, and it takes three from a tenth of its rise to nine: a
+// thud; for a low pass's 2,300 Pa T is 21 microseconds, a whip's crack.
 export const riseOf = (dp) => Math.min(0.004, 0.0479 / Math.max(dp, 1));   // s: T
 
 // How loud a wave of dp pascals is played, 0 to 1 at its peak: the ear's range is not a loudspeaker's, so 35 Pa, from 30 km up,
