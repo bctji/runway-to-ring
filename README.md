@@ -823,7 +823,7 @@ second 99 % of the time.
 | the Sun's shadow | a soft spot under the craft on the ground | the same | a 2,048 map round the craft: on itself, on the field, on the hub |
 | the Earth | land mask 2,048 texels round, night lights 2,048; 6 samples of air, 3 toward the Sun; 3 octaves of detail; worked out at half the picture's size each way and brought up to full | 4,096 and 4,096; 10 and 4; 5 octaves; the clouds' shadows, relief, ozone, the glint's facets; in full, and at half while the picture is drawn smaller | 8,192 and 4,096; 16 and 6; 6 octaves; the same |
 | the Ring | 192 segments round; textures 512; no relief; the spokes a painted lattice; 120 ribs a wall; 2 rings of lights; the town painted | 384; 1,024; relief; trusses in 140 m bays; 240 ribs; 4 rings; the town's buildings standing | 512; 2,048; 70 m bays; 5 rings |
-| the craft and its effects | 9 k triangles, plain paint; the exhaust in 5 samples a pixel, no mist over the wing | 26 k; panels, tiles and relief; 14 samples; mist, heat haze | 36 k; the smallest things too; 26 samples; the Sun's shadow from it |
+| the craft and its effects | 9 k triangles, plain paint; the exhaust in 5 samples a pixel, no mist over the wing | 28 k; panels, tiles and relief; 14 samples; mist, heat haze | 39 k; the smallest things too; 26 samples; the Sun's shadow from it |
 
 What the tiers cost when they were made (12 November), measured with Chromium drawing in software
 (SwiftShader) at 1,440 × 810, the GPU's own timer round each pass: the times compare the tiers and the
@@ -971,6 +971,7 @@ be about 28 m long; the core's hard points put its nose at 15.5 m and its ducts 
 | `craft-parts.js` | the parts built from them, at three finenesses |
 | `craft-skin.js`, `craft-marks.js` | one material for all of it, and the lettering and emblem, drawn by code |
 | `craft-motion.js` | the actuators, by the flight's clock |
+| `craft-panel.js` | the cockpit's displays |
 | `fx-math.js`, `fx-now.js` | the effects' sums, without a browser |
 | `fx.js` and the other `fx-*.js` | the effects, drawn |
 
@@ -1015,21 +1016,40 @@ by their own radiation from the core's skin temperature, so they redden after th
 that gives that and nothing else is found once, no port ever pushing backwards; a port is a valve, open for its share of the
 time.
 
-**What it costs**, against the page before it, in software at 960 × 540, the two pages in turn on an otherwise idle machine,
-the median of eight frames each, a one-pixel read to wait for the GPU process (good to about ±8 %):
+**Light.** The Sun's and the sky's light on the craft goes through the same exposure and scale that the Earth's does
+(`earth.js`, its print), so white paint and white cloud in one Sun are as bright as each other; the reflected Earth, printed
+already, is taken back first. What the drive and the entry throw on it comes after. An entry's fire closes the exposure down,
+to 0.42 of the day's at its peak: a camera set for cloud would show it as a pale veil.
 
-| the frame's time over the old page's (draw calls before → after) | low | medium | high |
-|---|---|---|---|
-| the take-off roll | 1.01 (45 → 29) | 1.12 (57 → 42) | 1.25 (63 → 43) |
-| the climb, 10 km | 1.07 (25 → 11) | 1.14 (37 → 25) | |
-| orbit, the Ring ahead | 0.84 (61 → 47) | 0.95 (74 → 59) | 1.18 (78 → 61) |
-| the entry's peak | 1.08 (32 → 16) | 0.93 (44 → 28) | 1.37 (48 → 29) |
-| over the deck, hovering | 1.04 (63 → 34) | 1.14 (76 → 47) | 1.22 (76 → 48) |
+**The cockpit.** The pilot's eye is in the seat (`EYE`), under a lined canopy, and sees the outside by the windows and no
+other way: 6,000 rays from it, none astray. Three displays, painted ten times a second from the readouts (`craft-panel.js`,
+`readings`): the drive, its swivel and the tank; the flight, with the crew's cue; the orbit round the Earth, or the field from
+above. The stick and the throttle move with whoever flies.
 
-(Low and medium are after the last trims; high was timed before the entry's samples were cut from 54 to 42 a ray and is
-to be timed again.) The volumes are looked through along each pixel's ray, so they cost what they cover: each is drawn
-only over a shape close round its own gas, and stops at the craft, whose depth is drawn once more on its own while one is
-up (a draw call this table does not count).
+**The field under the wheels.** The airfield is drawn flat and the ground is round: 2 km down the runway it lies 0.31 m under
+the drawing's level, which swallowed tyres and shadow. `main.js` lowers the field to meet the ground where the craft is.
+
+**What it costs.** In software at 960 × 540, two pages in turn on an otherwise idle machine, the median of eight frames
+each, a one-pixel read to wait for the GPU process (good to about ±8 %). The first version against the page before it; then
+this one, the cockpit, the light and the new fire in it, against the first in the main line's page of the same day (a2eb90a):
+
+| the frame's time, as a multiple | low, first | low, this | medium, first | medium, this | high, first |
+|---|---|---|---|---|---|
+| the take-off roll | 1.01 | 0.87 | 1.12 | 1.09 | 1.25 |
+| the climb, 10 km | 1.07 | 0.98 | 1.14 | 1.12 | |
+| orbit | 0.84 | 1.05 | 0.95 | 1.04 | 1.18 |
+| the entry's peak | 1.08 | 0.51 | 0.93 | 0.82 | 1.37 |
+| over the deck, hovering | 1.04 | | 1.14 | | 1.22 |
+
+The columns do not simply multiply: the main line's page had the first version before its last trims, so what this one cost
+is a little less than its column says at low and at the entry. High has not been timed again. Draw calls fell by a fifth to a
+half (the roll at medium 57 to 42, the climb at low 25 to 11). The volumes are looked through along each pixel's ray, so they
+cost what they cover: each is drawn only over a shape close round its own gas, and stops at the craft, whose depth is drawn
+once more on its own while one is up (a draw call this table does not count).
+
+**Edges.** An edge against something brighter than the screen can show is a stair even when it is multisampled, for the
+samples are averaged before the picture is tone-mapped. At medium and up a last pass goes over such edges and nothing else
+(`pipeline.js`, `SMOOTH`): a thin line or a letter is left to the bit.
 
 **Bending light.** `ctx.pipeline.bend` is a scene of its own for whatever bends light: a mesh in it writes, with additive
 blending, how far aside to look, x right and y up in shares of the picture's height (red and green), and the whole picture is

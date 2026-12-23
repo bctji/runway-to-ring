@@ -108,7 +108,7 @@ export const RAY = /* glsl */ `
     ivec2 p = ivec2(gl_FragCoord.xy);
     int v = 0;
     for (int i = 0; i < 3; i++) { int x = (p.x >> i) & 1, y = (p.y >> i) & 1; v = v * 4 + ((x ^ y) * 2 + y); }
-    return (float(v) + 0.5) / 64.0;
+    return fract((float(v) + 0.5) / 64.0 + floor(uClock * 50.0) * 0.6180340);   // and another part each step of the flight, so that in motion the eye blends them
   }
   // How far along the ray the craft is, m; far off where it is not. vView's length is the way to vHere.
   float toCraft() {

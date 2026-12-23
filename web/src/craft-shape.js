@@ -78,10 +78,10 @@ const edgeY = (x) => -0.6 + 0.3 * Math.pow(Math.max(0, (x - 8) / 8), 1.6);      
 const edgeHalf = (x) => Math.min(0.115 - 0.04 * smooth(-9, -13, x), 0.35 * halfSpan(x));   // and its half depth
 const spineLow = curve([[12.7, 0.97], [12, 1.11], [10, 1.40], [8, 1.64], [5, 1.84], [1, 1.98], [-3, 2.0], [-7, 1.86], [-10, 1.56], [-13, 1.14], [-15.5, 0.80]]);
 const spine = (x) => (x > 12.7 ? -0.3 + 1.27 * Math.pow(Math.max(0, (NOSE - x) / 3.3), 0.62) : spineLow(x));   // the body's top, the canopy apart
-const bodyLow = curve([[9.5, innerSpan(9.5)], [7, 1.88], [3, 1.97], [-1, 1.92], [-5, 1.95], [-9, 2.2], [-12, 2.5], [-15.5, 2.66]]);
+const bodyLow = curve([[9.5, innerSpan(9.5)], [7, 1.88], [3, 1.97], [-1, 1.93], [-5, 2.02], [-9, 2.26], [-12, 2.47], [-15.5, 2.66]]);
 const canopyTop = curve([[12.95, 0.78], [12.5, 1.05], [12, 1.33], [11.5, 1.56], [11, 1.71], [10.4, 1.79], [9.6, 1.80], [8.8, 1.74], [8, 1.60], [7.4, 1.4]]);
 const canopyHalf = curve([[12.95, 0.5], [12.5, 0.8], [12, 0.98], [11.3, 1.1], [10.4, 1.14], [9, 1.1], [8, 0.98], [7.4, 0.85]]);
-const humpHeight = curve([[-6, 0], [-8, 0.35], [-10, 0.95], [-12, 1.5], [-14, 1.84], [-15.5, 1.92]]);
+const humpHeight = curve([[-5, 0], [-8, 0.45], [-10, 0.95], [-12, 1.5], [-14, 1.84], [-15.5, 1.92]]);
 const bellyLine = (x) => BELLY + 0.7 * Math.pow(Math.max(0, (x - 8) / 8), 2.2) + 0.07 * smooth(-12.5, TAIL, x);
 const wingDepth = (az) => 0.62 - 0.3 * smooth(1.5, 4.7, az) - 0.2 * smooth(4.7, 9, az);
 
@@ -119,7 +119,7 @@ export function topY(x, z) {
   const az = Math.min(Math.abs(z), innerSpan(x)), edge = clamp((innerSpan(x) - az) / 0.5, 0, 1);   // no rounding where the strip begins
   const wing = wingTop(x, az);
   let y = smax(bodyY(x, az), wing, 0.42 * edge);
-  if (x < -6) y = smax(y, -0.55 + humpHeight(x) * arch(Math.min(1, Math.abs(az - 1.35) / 1.3), 2.6, 2), 0.26 * edge * smooth(-6, -9, x));
+  if (x < -5) { const u = Math.abs(az - 1.35) / (az > 1.35 ? 1.12 : 1.3); y = smax(y, -0.55 + humpHeight(x) * arch(Math.min(1, u), az > 1.35 ? 1.8 : 2.4, az > 1.35 ? 1.35 : 1.8) - 3 * Math.max(0, u - 1), 0.5 * edge * smooth(-5, -9, x)); }
   if (x < 12.95 && x > 7.4) y = smax(y, canopyY(x, az), 0.06);
   return y;
 }

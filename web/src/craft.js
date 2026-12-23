@@ -99,7 +99,7 @@ const V = (a) => new THREE.Vector3(a[0], a[1], a[2]);
 export class Craft {
   constructor(quality = null) {
     this.group = new THREE.Group();
-    this.shared = { uTime: { value: 0 }, uPixelRatio: { value: 1 }, uDaylight: { value: 1 } };
+    this.shared = { uTime: { value: 0 }, uPixelRatio: { value: 1 }, uDaylight: { value: 1 } };   // fx.js turns the lamps up when it is dark
     this.envMap = null;
     this.state = { ...REST };
     this.plumes = [];   // the drive's plumes are fx.js's
@@ -118,7 +118,7 @@ export class Craft {
     this.body.name = 'craft.body';
     this.group.add(this.body);
     const built = buildCraft(q.detail ?? 1);
-    const skin = craftMaterial(q.detail ?? 1), glass = glassMaterial();
+    const skin = craftMaterial(q.detail ?? 1), glass = glassMaterial(skin.uniforms);
     this.uniforms = skin.uniforms;
     this.materials.push(skin.material, glass);
     this.textures.push(...skin.textures);
@@ -156,7 +156,7 @@ export class Craft {
 
     const lightM = lightsMaterial(this.shared);
     this.materials.push(lightM);
-    this.navLights = lightPoints(navLights().map((l) => ({ ...l, size: 2.4 })), lightM);
+    this.navLights = lightPoints(navLights().map((l) => ({ ...l, size: 1.7, night: true })), lightM);
     this.group.add(this.navLights);
     this.owned.push(this.navLights);
 

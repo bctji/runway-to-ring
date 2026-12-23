@@ -109,6 +109,24 @@ test('from outside, nothing of the skin is seen from behind: it has no hole', ()
   assert.equal(behind, 0, `${behind} of ${hits} rays met the back of something, at ${seen.slice(0, 4)}`);
 });
 
+test('the skin\'s normals are its own: each within a right angle of the faces it belongs to, and the fins\' edges face ahead', () => {
+  const { craft } = built[1], shell = new Set([ZONE.skin, ZONE.tiles, ZONE.fin]);
+  let worst = 1, where = null, edges = 0;
+  for (let i = 0; i < craft.idx.length; i += 3) {
+    const k = craft.idx.slice(i, i + 3), [a, b, c] = k.map((j) => craft.at(j)), n = cross3(sub3(b, a), sub3(c, a)), area = len3(n);
+    const long = Math.max(len3(sub3(b, a)), len3(sub3(c, a)), len3(sub3(c, b)));
+    if (!shell.has(craft.tone[4 * k[0] + 3]) || area < 0.02 * long || area < 0.02 * long * long) continue;   // a sliver has no way of its own to face
+    for (const j of k) { const d = dot3(craft.normal(j), n) / area; if (d < worst) { worst = d; where = craft.at(j); } }
+  }
+  assert.ok(worst > 0.2, `a normal ${worst.toFixed(2)} off its face at ${where}`);
+  for (let i = 0; i < craft.corners; i++) {
+    const p = craft.at(i);
+    if (craft.tone[4 * i + 3] !== ZONE.fin || p[1] < 2 || p[1] > 5) continue;
+    if (Math.abs(craft.mark[2 * i] - 0.15) < 1e-9) { edges++; assert.ok(craft.normal(i)[0] > 0.4, `the fin's edge at ${p} faces ${craft.normal(i)}`); }
+  }
+  assert.ok(edges > 8, `${edges} corners on the fins' edges`);
+});
+
 test('from the pilot\'s seat the outside is seen by the windows and no other way', () => {
   const { craft, glass } = built[1], m = pose({ gear: 0, probe: 0, aboard: 1 }), T = [], cabin = new Set([ZONE.cabin, ZONE.screen]);
   for (const s of [craft, glass]) {

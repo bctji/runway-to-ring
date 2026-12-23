@@ -449,7 +449,10 @@ async function main() {
     const ringNear = length(ringRel) < NEAR;
     (ringNear ? near : far).add(ring.group);
     ring.group.visible = inSight(cam, R, -10000);
-    airport.group.position.set(...rel([0, 0, 0]));
+    // The field is drawn flat, level at the start point; the ground is round, and lies 0.3 m under that level 2 km down the
+    // runway: near the ground the field is lowered to meet it where the craft is, or wheels and shadow would sink in it.
+    const out2 = P[0] * P[0] + P[1] * P[1], low = Math.min(1, Math.max(0, (2000 - heightOf(P)) / 1400));
+    airport.group.position.set(...rel([0, 0, out2 < 1.5e8 ? low * (Math.sqrt(RE * RE - out2) - RE) : 0]));
     // the field, drawn without the air in front of it, gives way to the Earth's own ground well above it
     airport.group.visible = length(cam) < NEAR && heightOf(cam) < 15000 && inSight(cam, [0, 0, 0]);
     airport.update({ x: cam[0], y: cam[2], z: -cam[1] }, s.t);
