@@ -21,8 +21,10 @@
 //             everything the mix keeps sounding step back while it does (sound-bus.js)
 //   master    a limiter, a soft ceiling, the volume
 
+import { SAYINGS } from './sound-alerts.js';
 import { BEDS, Bakery, fillNoise, rng } from './sound-beds.js';
 import { HULL, MAX_DELAY, SHEAR_RATIO } from './sound-mix.js';
+import { GIVES_BACK, TOP_M } from './sound-ring.js';
 import { C_RING, ROOMS, roomIR } from './sound-rooms.js';
 
 // A voice asked for 1 comes out of the instrument at REF_LUFS, ahead of the volume, by its ordinary way to the ear: the
@@ -31,20 +33,20 @@ import { C_RING, ROOMS, roomIR } from './sound-rooms.js';
 export const REF_LUFS = -16;
 export const TRIM = {
   // the drive, outside
-  roar: 0.1, tear: 0.107, crack: 0.101, wash: 0.101,
+  roar: 0.1, tear: 0.107, crack: 0.0993, wash: 0.1,
   // through the structure
-  vib: 0.425, hum: 0.163, shear: 0.272, spool: 0.165, kick: 18.5, windLow: 0.582, buffet: 0.269, rcs: 3.23, hover: 0.279, duct: 0.656, whine: 0.0886, posts: 1.58, actuator: 0.234, roll: 0.704, brake: 7.96, wheel: 0.219,
+  vib: 0.423, hum: 0.163, shear: 0.272, spool: 0.165, kick: 18.5, windLow: 0.582, buffet: 0.27, rcs: 3.23, hover: 0.276, duct: 0.657, whine: 0.0886, posts: 1.58, actuator: 0.234, roll: 0.706, brake: 7.97, wheel: 0.22,
   // the air at the skin, and the cabin
-  wind: 0.151, plasma: 0.135, plasCrack: 0.135, cabin: 0.108, rattle: 0.0786,
+  wind: 0.112, plasma: 0.101, plasCrack: 0.1, cabin: 0.108, rattle: 0.0785,
   // the open Ring's place, and the rooms
-  leaves: 0.0813, water: 0.108, falls: 0.104, town: 0.12, room: 0.142, airy: 0.11, canal: 0.16, draught: 0.17, rush: 0.144, lift: 0.186,
+  leaves: 0.0813, water: 0.108, falls: 0.104, town: 0.12, room: 0.141, airy: 0.11, canal: 0.16, draught: 0.17, rush: 0.144, lift: 0.186,
   // the ways to the ear: through the cabin's wall, to a camera outside; the limiter's own gain taken off
-  wall: 1.35, out: 1, makeup: 0.74,
+  wall: 1.38, out: 1, makeup: 0.74,
   // what a knock, the tyres and the brakes send to a camera outside
   strikeAir: 0.0791, rollAir: 0.16, brakeAir: 0.4,
   // moments, by their peaks
   strike: 56.8, joint: 2.69, thump: 0.451, screech: 3.83, motor: 0.0242, hiss: 0.228, step: 0.299, door: 1.1,
-  pad: 0.271, puff: 0.516, boom: 1.77, chime: 0.0291, ball: 0.151, clunk: 0.168,
+  pad: 0.271, puff: 0.516, boom: 1.77, chime: 0.0291, ball: 0.151, clunk: 0.168, tick: 0.12, creak: 0.35, bell: 0.55, speak: 0.35,
 };
 
 // What a steady note gives the hull's modes. A note is felt through the structure directly; the modes are
@@ -70,6 +72,7 @@ const FOLLOW = {
   hullAir: [0.15, 0.15], cabinAir: [0.15, 0.15], canal: [0.4, 0.4], canalPan: [0.3, 0.3], draught: [0.6, 0.9], rush: [0.3, 0.3],
   verbBand: [0.5, 0.5], verbHub: [0.5, 0.5], verbCar: [0.15, 0.3], verbOpen: [0.5, 0.5],
 };
+const BELL_M = 9;        // m from a bell where it is as loud as TRIM.bell says
 const SLOWER = 0.8541;   // the second round's speed over the first's (twice)
 const QUIET = 9;   // a voice led to nothing is cut from its loops after this many of its falling times: 78 dB down
 
@@ -322,11 +325,12 @@ export class Engine {
     // ---- the gear on the runway: the tyres, the joints passing under them, the brakes
     const gRoll = this.voice('roll', this.loop('tyres'), hullIn);
     wire(gRoll, gainOf(ac, 0.12), hullOut);
-    wire(gRoll, gainOf(ac, TRIM.rollAir), knocks);
+    const tyresOut = this.rest(knocks);
+    wire(gRoll, gainOf(ac, TRIM.rollAir), tyresOut);
     this.follow('rollRate', this.loop('tyres').playbackRate);
     const brakeBP = filter(ac, 'bandpass', 210, 5), gBrake = this.voice('brake', brakeBP, hullOut, [[nB, brakeBP]]);
     wire(gBrake, gainOf(ac, 0.3), hullIn);
-    wire(gBrake, gainOf(ac, TRIM.brakeAir), knocks);
+    wire(gBrake, gainOf(ac, TRIM.brakeAir), tyresOut);
 
     // ---- the cabin
     this.voice('cabin', this.loop('cabin'), cabin);
@@ -413,12 +417,17 @@ export class Engine {
     const ceiling = new Float32Array(4097);
     for (let i = 0; i < ceiling.length; i++) ceiling[i] = 0.87 * Math.tanh(1.15 * 4 * ((2 * i) / (ceiling.length - 1) - 1));
     this.master = gainOf(ac);
+    this.limiter = comp;   // for a voice of another part's that is to be under the limiter and nothing else
     wire(mixBus, comp, gainOf(ac, 0.25 * TRIM.makeup), shaper(ac, ceiling, fine ? '2x' : 'none'), this.master, ac.destination);
     this.follow('master', this.master.gain);
     this.ui = gainOf(ac);
     this.ui.connect(ac.destination);
     this.follow('ui', this.ui.gain);
   }
+
+  // Plain noise in stereo, for a voice of another part's to cut its own sound from; made if one asks.
+  get bed() { return this.plainBed || (this.plainBed = noiseLoop(this.ac, 3.7, 2, 0x51ade, 1)); }
+  get air() { return this.plainAir || (this.plainAir = noiseLoop(this.ac, 5.3, 2, 0x0a1e, 1)); }
 
   // ---- the parts' own parts
 
@@ -851,6 +860,89 @@ export class Engine {
     src.start(t);
   }
 
+  // Metal cooling: something hot draws in, sticks, and lets go with a tick. In the structure, and to an ear outside through the
+  // air; or, for a walker by the craft, from where it stands (d m off, dir).
+  tick(t, strength = 0.5, d = 0, dir = null) {
+    const k = Math.min(1, Math.max(0.05, strength)), hz = 1500 + 2900 * this.random(), list = [{ tone: hz, peak: 0.5, attack: 0.0004, decay: 0.012 + 0.02 * this.random() }, { tone: 0.43 * hz, peak: 0.35, attack: 0.0005, decay: 0.02 },
+      { noise: 'bandpass', hz: 1.7 * hz, q: 1.5, peak: 0.5, attack: 0.0003, decay: 0.0025 }];
+    if (d > 0) { this.parts(t, list, this.placed(d, dir || [0, 0, -1]), k * TRIM.tick * 1.6); return; }
+    this.parts(t, list, this.hullOut, k * TRIM.tick * 0.4);
+    this.parts(t, list, this.knocks, k * TRIM.tick);
+  }
+
+  // The airframe taking a load: a joint sticks and slips, a run of small knocks close enough to be a groan, its pitch their pace,
+  // sounding through the frames about it.
+  creak(t, strength = 0.5) {
+    const ac = this.ac, k = Math.min(1, Math.max(0.1, strength)), len = 0.16 + 0.3 * this.random(), pace = 26 + 34 * this.random(), o = ac.createOscillator(), g = gainOf(ac), body = 300 + 420 * this.random();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(pace, t);
+    o.frequency.exponentialRampToValueAtTime(pace * (this.random() < 0.5 ? 1.7 : 0.62), t + len);
+    g.gain.setValueAtTime(0, t);
+    g.gain.setTargetAtTime(k * TRIM.creak, t, 0.02);
+    g.gain.setTargetAtTime(0, t + 0.7 * len, 0.12 * len);
+    for (const [ratio, a, q] of [[1, 1, 11], [1.63, 0.6, 13], [2.9, 0.3, 15]]) wire(o, filter(ac, 'bandpass', body * ratio, q), gainOf(ac, a), g);
+    g.connect(this.hullOut);
+    wire(g, gainOf(ac, TOUCH), this.hullIn);
+    o.start(t);
+    o.stop(t + len + 0.25);
+  }
+
+  // A bell a long way off in the open Ring, d m from the ear and to one side: struck at t, heard when the sound has come. It comes
+  // straight, and by the top of the air, up and down again more times the later: each way longer, each weaker, upside down
+  // every other time. That is what makes a far bell swim. Its high notes stay behind.
+  bell(t, ratio = 1, d = 1000, pan = 0, strength = 1) {
+    this.openAir();
+    const ac = this.ac, make = (bed) => {
+      let buf = this.buffers.get('bell');
+      if (!buf) { buf = ac.createBuffer(1, bed.channels[0].length, bed.fs); buf.getChannelData(0).set(bed.channels[0]); this.buffers.set('bell', buf); }
+      const far = filter(ac, 'lowpass', Math.min(9000, 9000 * Math.pow(300 / Math.max(300, d), 0.85)), 0.6), side = panner(ac, Math.max(-0.9, Math.min(0.9, pan)));
+      wire(far, side, this.place);
+      const at = Math.max(t, ac.currentTime + 0.01);
+      for (let n = 0; n < 5; n++) {
+        const way = Math.hypot(d, 2 * n * TOP_M), s = ac.createBufferSource(), g = gainOf(ac, strength * TRIM.bell * (GIVES_BACK.sky ** n) * (BELL_M / Math.max(BELL_M, way)));
+        s.buffer = buf;
+        s.playbackRate.value = ratio;
+        wire(s, g, far);
+        s.start(at + way / C_RING);
+      }
+    };
+    if (this.wait) this.bakery.get('bell', make); else make(this.bakery.now('bell'));
+  }
+
+  // The craft speaking to its pilot (sound-alerts.js, SAYINGS): over everything, at the volume.
+  speak(t, what, strength = 1) {
+    const ac = this.ac;
+    for (const y of SAYINGS[what] || []) {
+      const at = t + y.at, end = at + y.for, o = ac.createOscillator(), g = gainOf(ac), shake = ac.createOscillator(), shakeG = gainOf(ac, 0.012 * y.from);
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(y.from, at);
+      o.frequency.linearRampToValueAtTime(y.to, end);
+      shake.frequency.value = 5.4;
+      wire(shake, shakeG, o.frequency);
+      g.gain.setValueAtTime(0, at);
+      g.gain.setTargetAtTime(strength * TRIM.speak, at, 0.014);
+      g.gain.setTargetAtTime(0, end - 0.03, 0.028);
+      [[0, 1, 6], [1, 0.62, 8]].forEach(([k, a, q]) => {
+        const f = filter(ac, 'bandpass', y.mouth[0][k], q);
+        f.frequency.setValueAtTime(y.mouth[0][k], at);
+        f.frequency.linearRampToValueAtTime(y.mouth[1][k], end);
+        wire(o, f, gainOf(ac, a), g);
+      });
+      wire(o, filter(ac, 'lowpass', 500, 0.7), gainOf(ac, 0.18), g);
+      if (y.rough) {   // a growl: the voice let through in beats
+        const beat = ac.createOscillator(), depth = gainOf(ac, 0.45), gate = gainOf(ac, 0.55);
+        beat.frequency.value = y.rough;
+        wire(beat, depth, gate.gain);
+        wire(g, gate, this.ui);
+        beat.start(at); beat.stop(end + 0.3);
+      } else g.connect(this.ui);
+      for (const x of [o, shake]) { x.start(at); x.stop(end + 0.3); }
+    }
+  }
+
+  // The port's latches home, the craft hard against the hub: one heavy knock, and the whole of it one structure.
+  seated(t) { this.strike(t, 0.7, 420); this.thump(t, 0.75, 64, 34, 0.7); this.strike(t + 0.06, 0.35, 240); }
+
   // The tour's tone as a caption changes: two soft notes a fifth apart, heard over anything else at the volume.
   chime(t) {
     this.parts(t, [{ tone: 880, peak: 1, attack: 0.012, decay: 0.45 }, { tone: 1318.5, peak: 0.6, attack: 0.02, decay: 0.38 }, { tone: 1760, peak: 0.15, attack: 0.01, decay: 0.2 }],
@@ -974,5 +1066,10 @@ export const CUES = {
   brake: (e, t, p) => e.brake(t, p.aboard ?? true, fin(p.distance, 0, 0, 300), unitDir(p.dir, [0, -1, 0])),
   hatch: (e, t, p) => e.hatch(t, p.open ?? true),
   bubble: (e, t, p) => e.bubble(t, fin(p.radius, 0.005, 0.0015, 0.02), fin(p.strength, 1)),
+  tick: (e, t, p) => e.tick(t, fin(p.strength, 0.5), fin(p.distance, 0, 0, 300), unitDir(p.dir, [0, 0, -1])),
+  creak: (e, t, p) => e.creak(t, fin(p.strength, 0.5)),
+  bell: (e, t, p) => e.bell(t, fin(p.ratio, 1, 0.25, 4), fin(p.distance, 1000, 9, 20000), fin(p.pan, 0, -1, 1), fin(p.strength, 1)),
+  seated: (e, t) => e.seated(t),
+  speak: (e, t, p) => e.speak(t, Object.hasOwn(SAYINGS, p.what) ? p.what : 'prop', fin(p.strength, 1)),
   chime: (e, t) => e.chime(t),
 };

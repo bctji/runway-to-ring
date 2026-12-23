@@ -9,14 +9,15 @@ import { RING } from './core.js';
 import { heightOf } from './frames.js';
 import { AIR_TOP_M, airAt, airTable, sigmaIn } from './ring-air.js';
 import { PLAIN, landHeard, newPlace } from './sound-land.js';
+import { newWatch, watchFor } from './sound-alerts.js';
 import { rng } from './sound-beds.js';
 import { joinSound, joined, onJoin, taken } from './sound-bus.js';
 import { CUES, Engine, FIRST_BEDS, SHARED, fin } from './sound-engine.js';
 import {
-  C0, MAX_DELAY, NOZZLE_AFT, RHO0, airOf, bodyRates, boomStrength, carried, conePassed, detect, detectDeck, jetBorne, jetWork, joints, mix,
-  newDeckEvents, newDeckMemory, newEvents, newInputs, newMemory, newMix, thrusting, toCamera, turnRate, turning,
+  C0, NOZZLE_AFT, RHO0, airOf, bodyRates, boomStrength, carried, conePassed, creakRate, detect, detectDeck, heatOf, jetBorne, jetWork, joints, mix,
+  newDeckEvents, newDeckMemory, newEvents, newInputs, newMemory, newMix, thrusting, tickRate, toCamera, turnRate, turning,
 } from './sound-mix.js';
-import { GIVES_BACK, inRing, mirrors, throughRing } from './sound-ring.js';
+import { BELLS, BELL_C, GIVES_BACK, arcTo, bellArc, bellsStruck, inRing, mirrors, sunSpoke, throughRing } from './sound-ring.js';
 import { canalHeard, detectWalk, draughtAt, liftHeard, newWalkEvents, newWalkMemory, toListener, underfoot } from './sound-walk.js';
 import { WALK } from './walk-core.js';
 import { viewAxes } from './walk-math.js';
@@ -24,7 +25,7 @@ import { viewAxes } from './walk-math.js';
 export { CUES, Engine, REF_LUFS, TRIM } from './sound-engine.js';   // for the tests
 
 const SCENES = { flight: 0, ring: 1, hub: 2, car: 3 };
-const SETTABLE = ['heat', 'lift', 'walk', 'surface'];
+const SETTABLE = ['heat', 'lift', 'walk', 'surface', 'path'];
 const WALK_KEYS = ['w', 'a', 's', 'd', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
 // What a browser counts as the pilot acting: a key, a mouse button going down, a finger coming up.
 const GESTURES = ['keydown', 'mousedown', 'pointerup', 'touchend', 'click'];
@@ -53,11 +54,14 @@ const st = {
   plan: PLAIN, place: newPlace(), placeAt: -1e9, right: new Float64Array(2),
   atOnce: false,       // the beds made when they are wanted, not between frames
   scene: null,         // a scene another part asked for, or null: found from who draws the frame
-  set: { heat: NaN, lift: 0, walk: NaN, surface: 'grass' },
+  set: { heat: NaN, lift: 0, walk: NaN, surface: 'grass', path: NaN },
   updatedAt: -1e9,     // when update() last ran, ms: a frame another part draws does not call it
   stepAt: 0, stepSide: 1, sleep: 0, meter: null, scratch: null, warned: {},
   walking: false, ticked: false, canal: new Float64Array(2), liftOut: new Float64Array(2), ear: new Float64Array(3), bubbleDebt: 0,
   buses: new Map(),    // each joined voice's bus, by its name; null for one that failed
+  hot: 0, g: 1, dg: 0, passed: 0,        // the drive's bells, 0..1; the load factor and how fast it changes; s lived since the last frame
+  struck: NaN, rung: [],                 // the spoke the Sun stood over (bells), and which were struck
+  watch: newWatch(), needle: { deck: null, tv: null, dots: NaN },
   random: rng(0x50),   // what varies from one moment to the next, the same in every run
 };
 
@@ -292,14 +296,22 @@ function listen(ctx, owned) {
   i.scene = st.scene !== null ? st.scene : owned ? 1 : 0;
   i.lift = st.set.lift;
   i.car = 0; i.canal = 0; i.draught = 0;
-  i.barrier = taken('transonic') ? 0 : 1;
-  i.warp = owned ? 1 : ctx.state.warp;
+  i.barrier = taken('transonic') || ctx.boom ? 0 : 1;
+  i.warp = owned ? 1 : ctx.state.running ?? ctx.state.warp;   // as it runs: a part of the page may hold the time back
   i.skipping = ctx.state.skipping ? 1 : 0;
   i.volume = st.volume;
   i.muted = st.wanted ? 0 : 1;
   st.simT = s.t; st.thr = s.throttle; st.tas = s.tas;
   st.extra.docked = i.docked;
+  st.extra.hard = dock && Math.round(dock.phase) === 5 ? 1 : 0;   // orbit_dock.h's OC_DOCK_PH_DOCKED
+  i.drawing = i.docked && !st.extra.hard ? 1 : 0;
   st.extra.rcs = Math.max(i.rcs, 0.6 * i.att);
+  // what heats and cools, and what the load works
+  const passed = lived ? dt : 0;
+  st.hot = heatOf(st.hot, s.throttle, passed);
+  st.dg += ((lived ? (s.g - st.g) / dt : 0) - st.dg) * Math.min(1, passed / 0.12);
+  st.g = s.g;
+  st.passed = passed;
   return i;
 }
 
@@ -338,12 +350,14 @@ function play(ctx, owned) {
   const t = now + 0.005;
   if (ev.ignition) e.ignition(t, ev.ignition);
   if (ev.shutdown) e.shutdown(t, ev.shutdown);
-  if (ev.boom && !i.outside && !taken('boom')) e.boom(t, 1);
-  if (st.boomOut > 0 && !taken('nwave')) e.nwave(t, st.boomOut, st.boomSec);
+  // the sound barrier, where no other part of the page has it (boom-sound.js, by a joined voice or by itself)
+  if (ev.boom && !i.outside && !taken('boom') && !ctx.boom) e.boom(t, 1);
+  if (st.boomOut > 0 && !taken('nwave') && !ctx.boom) e.nwave(t, st.boomOut, st.boomSec);
   if (ev.gear) e.gear(t, ev.gear > 0);
   if (ev.touchdown) e.touchdown(t, ev.touchdown, ev.screech);
   if (ev.crash) e.crash(t);
   if (ev.capture) e.capture(t);
+  if (ev.seated) e.seated(t);
   if (ev.release) e.release(t);
   if (ev.contact) e.contact(t, 2 * ev.contact);
   if (ev.rcsOn) e.strike(t, 0.12 * ev.rcsOn, 900);
@@ -356,6 +370,13 @@ function play(ctx, owned) {
     const n = joints(st.rolled0, st.rolled, st.jointAt), span = Math.min(0.1, Math.max(0, ctx.dt || 0));
     for (let k = 0; k < n; k++) e.bump(t + 0.02 + st.jointAt[k] * span, st.mix.joint * (0.8 + 0.2 * st.random()));
   }
+  // by chance, as often as they come: the bells cooling, the airframe groaning under a load the air or the drive puts on it
+  if (st.random() < tickRate(st.hot, i.thr) * st.passed) e.tick(t + 0.02 * st.random(), 0.25 + 0.75 * st.random() ** 2);
+  if (st.random() < creakRate(ctx.s.g, st.dg) * st.passed && !(ctx.s.onGround > 0.5)) e.creak(t, Math.min(1, 0.25 + 0.12 * Math.abs(ctx.s.g) + 0.1 * Math.abs(st.dg)));
+  if (i.open > 0.5) bells(ctx.s, st.earAt.arc, st.earAt.y, st.right, t);
+  else st.struck = NaN;
+  const said = watchFor(st.watch, ctx.s, needles(ctx), Math.round(ctx.s.auto) === ctx.AUTO.off && !i.docked && !(i.crashed > 0.5));
+  if (said) e.speak(t, said);
   for (const v of joined()) { const bus = st.buses.get(v.name); if (bus && v.frame) hearOut(v, () => v.frame(bus, ctx)); }
 }
 
@@ -367,6 +388,27 @@ function airAbove(ctx, o) {
 }
 // A walker's right hand on the floor, [spinward, along the axis]: facing spinward, the axis is on the right.
 function walkersRight(heading) { st.right[0] = -Math.sin(heading); st.right[1] = Math.cos(heading); return st.right; }
+
+// The bells whose time has come (sound-ring.js, BELLS): each heard from its spoke's foot, late by the way.
+function bells(s, arc, y, right, t) {
+  const now = sunSpoke(s);
+  for (const k of bellsStruck(st.struck, now, st.rung)) {
+    const ds = arcTo(arc, bellArc(k)), dc = BELL_C - y, d = Math.hypot(ds, dc);
+    if (d < 9000) st.engine.bell(t, BELLS[k].hz / BELLS[0].hz, d, (0.85 * (ds * right[0] + dc * right[1])) / Math.max(1, d), 1);
+  }
+  st.struck = now;
+}
+
+// The glide path's needle a pilot is following, in dots, + above it, or NaN with none: the autoland's by hand, or the field's.
+const DOT_M = 5;   // m a dot, on the way down to the Ring (RING_AIR_SPEC.md, 5.1)
+function needles(ctx) {
+  const n = st.needle, al = ctx.core.autoland, s = ctx.s;
+  n.deck = ctx.core.deck || null;
+  n.tv = ctx.core.tv || null;
+  n.dots = al && al.fdValid > 0.5 && al.toGo > 0 && al.height > 25 ? al.gs / DOT_M : Number.isFinite(st.set.path) ? st.set.path : NaN;
+  if (s.onGround > 0.5) n.dots = NaN;
+  return n;
+}
 
 // The walk, heard: the walker's place (the band, the hub's lobby, a car) from its readouts, the canal, the
 // lifts, the draught at a door, and the walk's moments, each from where it happens. The walk draws its own
@@ -419,6 +461,15 @@ function playWalk(ctx, walk) {
     }
   }
   if (ev.hatch) e.hatch(t, true);
+  if (scene === 1) bells(ctx.s, o.s, o.c, walkersRight(v.look.heading), t); else st.struck = NaN;
+  // the craft beside the walker, cooling
+  const lived = st.simT >= 0 ? ctx.s.t - st.simT : 0, passed = lived > 0 && lived <= 1 ? lived : 0;
+  st.simT = ctx.s.t;
+  st.hot = heatOf(st.hot, 0, passed);
+  if (open && o.craft > 0.5 && st.random() < tickRate(st.hot, 0) * passed) {
+    const a = o.craftS / RING.floor, R = RING.floor - 2.5, d = toListener(R * Math.sin(a) - o.eyeX, o.craftC - o.eyeY, R * Math.cos(a) - o.eyeZ, axes, st.ear);
+    if (d < 120) e.tick(t, 0.25 + 0.75 * st.random() ** 2, d, [...st.ear]);
+  }
   // the canal's bubbles, a few a second at its bank, fewer further off
   st.bubbleDebt += 8 * i.canal * span * (0.5 + st.random());
   while (st.bubbleDebt >= 1) {

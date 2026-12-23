@@ -147,4 +147,5 @@ export function arcTo(a, b) {
   const round = 2 * Math.PI * RING.floor, d = (((b - a) % round) + round) % round;
   return d > round / 2 ? d - round : d;
 }
+export const BELL_C = -150;   // m along the axis: across the plaza from the lift, which comes down at +48
 export const bellArc = (k) => (k * 2 * Math.PI * RING.floor) / RING.spokes;

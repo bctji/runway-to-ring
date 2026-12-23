@@ -176,7 +176,10 @@ export const PLACE_BEDS = {
   town: { fs: 24000, make: () => breathe(noiseOf(LONG, 24000, 0x70e0, (f) => hump(f, 140, 1.2, 1.9) / (1 + (f / 1800) ** 2) + 0.004 * hump(f, 900, 3, 3), together(260)), [[slow(LONG, 24000, 0x70e1, 0.1, 0.8), 0.22]]) },
   // The wheel itself, turning: the lowest notes of the hull and its girders, coming and going against each other.
   wheel: { fs: 24000, make: () => wheel(LONG, 24000, 0x3e1) },
+  // A bell struck once, its strike note BELL_HZ as played at its own speed: not a loop, the one that is not.
+  bell: { fs: 24000, make: () => bell(7.5, 24000, 0xbe11) },
 };
+export const BELL_HZ = 196;
 
 // Shocklets: `rate` a second at random, each a jump up and an exponential fall with as much under the line after as over
 // it, its strength log-normal, so that a few stand far out; thicker and thinner by turns.
@@ -279,6 +282,26 @@ function* water(n, fs, seed, bubbles, lumps) {
 function* wheel(n, fs, seed) {
   const under = yield* noiseOf(n, fs, seed, (f) => hump(f, 31, 3, 4), together(300));
   return yield* tones(n, fs, seed + 1, [[33.4, 0.5], [49.9, 0.42], [66.1, 0.3], [89.3, 0.2], [118.7, 0.11], [163.2, 0.055]], under);
+}
+
+// A bell as founders tune one: under the note it is known by a hum an octave down, over it a minor third, a fifth, the octave and
+// more, each dying at its own pace, the high ones first, each a pair a little apart because no bell is quite round; and the clapper's
+// knock. (The ratios are the trade's; how strong and how long each is, chosen.)
+function* bell(seconds, fs, seed) {
+  const n = Math.floor(seconds * fs), x = new Float32Array(n), r = rng(seed);
+  for (const [ratio, a, life] of [[0.5, 0.55, 3.2], [1, 0.8, 2.3], [1.189, 0.7, 1.9], [1.498, 0.28, 1.5], [2, 1, 1.35], [2.51, 0.3, 0.8], [2.66, 0.26, 0.75], [3.01, 0.32, 0.65], [4.17, 0.2, 0.4], [5.43, 0.12, 0.25]]) {
+    for (const split of [-1, 1]) {
+      yield;
+      const w = (2 * Math.PI * BELL_HZ * ratio * (1 + split * (0.0006 + 0.0009 * r()))) / fs, c = 2 * Math.cos(w), fade = Math.exp(-1 / (life * fs)), p = 2 * Math.PI * r();
+      let y1 = Math.sin(p - w), y2 = Math.sin(p - 2 * w), e = 0.5 * a;
+      for (let i = 0; i < n; i++) { const y = c * y1 - y2; y2 = y1; y1 = y; x[i] += e * y; e *= fade; }
+    }
+  }
+  let lp = 0;
+  for (let i = 0; i < 0.03 * fs; i++) { lp += 0.45 * (2 * r() - 1 - lp); x[i] += 1.6 * lp * Math.exp(-i / (0.004 * fs)); }
+  for (let i = 0; i < 0.0025 * fs; i++) x[i] *= i / (0.0025 * fs);                             // no click at the start
+  for (let i = Math.floor(0.7 * n); i < n; i++) x[i] *= 0.5 + 0.5 * Math.cos((Math.PI * (i - 0.7 * n)) / (0.3 * n));   // nor at the end
+  return unit([x]);
 }
 
 // Every bed's samples, by name: { fs, channels }, made at once.

@@ -175,6 +175,8 @@ export const MOMENTS = {
   terminal: { seconds: 40, start: (L) => { L.toOrbit(); L.core.auto(L.AUTO.return); L.until((s) => s.alt < 300000 && s.vs < 0); L.until((s) => s.mach < 1.25, 25); } },
   landing: { seconds: 58, start: (L) => { L.toOrbit(); L.core.auto(L.AUTO.return); L.until((s) => s.alt < 300000 && s.vs < 0); L.until((s) => s.alt < 180, 10); } },
   parked: { seconds: 8, start: (L) => L.until((s) => s.t >= 5, 10) },
+  // the pilot's alerts, one after another, over a quiet cabin
+  alerts: { seconds: 12, start: (L) => L.until((s) => s.t >= 5, 10), each: (L, t) => { const all = ['gear', 'attack', 'path low', 'path high', 'prop', 'prop last'], k = Math.floor(t / 2); if (k !== L.said && all[k]) { L.said = k; L.ctx.sound.cue('speak', { what: all[k], delay: 0.3 }); } } },
   // made up
   openRing: openRing(),
   openHover: { ...openRing(12), start(L) { L.args = { from: 0, hold: 100, ...L.args }; openRing(12).start(L); } },
