@@ -50,6 +50,7 @@ can be run faster (`.` or TIME +), or **TO ORBIT** skips ahead. Take the control
 | drag, wheel | | look round the craft, zoom |
 | \\ | | START AT: ten places to begin; then a number, a click, or the arrows and Enter; C there: the challenges |
 | [ | | the last landing or docking again, from outside (REPLAY) |
+| ] | | the view alone: every panel put away (CLEAR VIEW); again, Esc or a click on the view brings them back |
 | / | | STICKS: every stick, throttle, pedal and game pad connected, moving as you move it, and what does what |
 | H, Backspace | | help, which stops the flight while it is read; start again, at the start point last chosen |
 | N | | the map: the orbit, the Ring close to, the ground track; shift-N the next of them |
@@ -200,8 +201,10 @@ not see it.
 
 A person who has never seen this should know within ten seconds what it is, and have three good things to press. The
 title is there before the core has loaded: the name, two sentences (33 words; 42 with the names of the three ways),
-the three ways each with its key, and what happens if none is taken. A way chosen while the page still loads is taken
-once it has. Any key that does something puts the title away as it does it, and so does the crew when it lets the
+the three ways each with its key, and what happens if none is taken. Behind it the eye opens off the craft's nose, close
+and low, and comes round its side to behind it as the crew counts down, there when the brakes go (never over 11° a
+second; not at all for whoever asks their system for less motion). A way chosen while the page still loads is taken once
+it has. Any key that does something puts the title away as it does it, and so does the crew when it lets the
 brakes go.
 
 **Taking the controls teaches the take-off.** From the title the craft stands off its brakes, and the hint under the
