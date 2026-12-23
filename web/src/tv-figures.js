@@ -17,7 +17,7 @@ export const FIGURES = {
     name: 'The stand', from: 'chase',
     text: (s, t, w) => (w.turned > 1 ? `Once round on the spot, on nothing but thrust: ${w.turned.toFixed(0)}°` : s.tas < 6 ? 'No airspeed at all. The drive carries the craft and its bells keep it upright' : `Slowing to nothing: ${s.tas.toFixed(0)} m/s`),
   },
-  [SHOW.cobra]: { name: 'The cobra', from: 'chase', text: (s, t) => `The nose past square to the wind, the craft flying on belly first, and back: ${t.attack.toFixed(0)}° of attack` },
+  [SHOW.cobra]: { name: 'The cobra', from: 'chase', text: (s, t) => `The nose past square to the wind and back, the craft flying on belly first: ${t.attack.toFixed(0)}° of attack` },
   [SHOW.somersault]: { name: 'The somersault', from: 'field', text: (s, t, w) => `Right over its own tail, and on the way it was going: ${w.turned.toFixed(0)}°` },
   [SHOW.over]: { name: 'Over the top', from: 'chase', text: () => 'The nose to the other horizon, rolled upright, and the drive takes it back the way it came' },
   [SHOW.round]: { name: 'Right round', from: 'chase', text: (s, t, w) => `The nose once round the horizon, the wings level, the craft flying on: ${w.turned.toFixed(0)}°` },

@@ -32,15 +32,24 @@ export function tvState(t) {
   return t.on > 0.5 ? 'waits' : 'off';
 }
 
+// Seconds to the ground at the rate it is falling, when they are few enough to matter: or 0.
+export const SOON = 7;
+export function groundIn(s) {
+  const secs = s.vs < -12 && s.onGround < 0.5 ? s.alt / -s.vs : 0;
+  return secs > 0 && secs < SOON ? Math.max(1, Math.ceil(secs)) : 0;
+}
+
 // The status line and its hint while a person flies with the mode on, or null for the flight's own.
 export function tvStatus(t, s, touch = false) {
   const state = tvState(t);
   if (state === 'off' || s.crashed > 0 || Math.round(s.auto) === AUTO.show || (Math.round(s.auto) !== AUTO.off && state !== 'returns')) return null;
   const off = touch ? 'TV: off' : '`: off', stand = `${(t.hover * 100).toFixed(0)}%`;
+  const soon = state === 'waits' ? 0 : groundIn(s);
+  if (soon && state !== 'returns') return { line: `TV · GROUND IN ${soon} S`, hint: `throttle open, nose up · ${touch ? 'TV' : '`'} brings it back to level flight, if there is the height` };
   if (state === 'returns') {
     const crew = Math.round(s.auto) !== AUTO.off;
     const again = crew ? 'then the crew has it' : t.on > 0.5 ? `throttle over ${THROTTLE_IN * 100}%: yours at once` : `${touch ? 'TV' : '`'}: yours at once`;
-    return { line: 'TV · BRINGING IT BACK TO LEVEL FLIGHT', hint: `${t.on > 0.5 && !crew ? `${whyText(t.why)} · ` : ''}${again}` };
+    return { line: `TV · BRINGING IT BACK${soon ? ` · GROUND IN ${soon} S` : ' TO LEVEL FLIGHT'}`, hint: `${t.on > 0.5 && !crew ? `${whyText(t.why)} · ` : ''}${again}` };
   }
   if (state === 'waits') {
     const how = {
