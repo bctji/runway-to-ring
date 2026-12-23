@@ -576,9 +576,10 @@ by Whitham's equal-area rule. And the boom on the ground:
 - **Strength and length.** H. W. Carlson's simplified prediction (NASA TP-1122, 1978): the craft's area and its
   lift made into his one shape factor, K_S. In place of his charts of the atmosphere, this flight's own ray
   tubes: Blokhintzev's invariant for the thinning, and the second derivative of the arrival over the leaving
-  for what the craft's own motion does to it, so that a focus comes out where a craft speeds up or turns.
-  High up the exhaust swells to a body bigger than the craft and makes the stronger boom, scaled from his
-  Apollo sample.
+  for what the craft's own motion does to it, so that a focus comes out where a craft speeds up, turns, climbs
+  steeply, or flies level a hair over the cut-off; there the third derivative holds it (the caustic's cube-root law).
+  High up the exhaust swells to a body bigger than the craft, from about 14 km at full drive, and makes the stronger
+  boom, scaled from his Apollo sample.
 - **Listeners** ("ears"). For each the core follows when the sound leaving the craft now will arrive. While that
   hour goes forward the craft is slower toward them than its own sound; where it stands still a shock comes. So
   nothing is heard until the cone sweeps over, and a craft speeding up is heard twice: the cone's N-wave, and the
@@ -587,40 +588,53 @@ by Whitham's equal-area rule. And the boom on the ground:
 
 **What a player gets.** The first time in a flight, everything. Time comes down to one to one before Mach 0.90,
 however fast it ran, and is given back eight seconds after (TIME + in between lets it go). The buffet shakes the
-eye and the instruments in five low modes of the hull. The air over the wings, cooled by its own speed, drops its
-water: a solid white fist round the craft at 300 m, a thin veil at 10 km. At Mach 1 come the words, with the
-height, the temperature and the speed of sound there, and two blows on the hull. The shock begins as a disc
-about the craft that grows and folds back into the cone. The chase camera has drawn level with the nose; a
-moment later it lets go and hangs in the air, so that both shocks go over it, bow and tail, and then it catches
-up. (A hand on the view, or the cockpit, keeps its own eye; a system that asks for less motion gets an eighth of
-the shake and no such flight of the camera.) From the cockpit it goes strangely quiet: the drive's roar cannot
-catch the craft up. Later crossings are true and brief. Low down the shocks strike the ground in a line that
-races along under the craft and raises dust.
+eye and the instruments in five low modes of the hull. The chase camera draws level, close by the shoulder; the
+Mach number counts up in the corner, 0.994, 0.995; the instruments step back. The air over the wings, cooled by
+its own speed, gives up its water: drops grow on the haze as they cross the wing, so the cloud begins as nothing at the
+shoulder, thickens, and ends flat at the shock, dense and white at 300 m, a veil at 7 km, a ghost at 10, with a
+corona's colours toward the Sun. At Mach 1 come two blows on the hull, and the words: the height and the
+temperature, and then the speed of sound there. Four shocks stand up on the craft, on its nose, its canopy, its
+wing and its bells, and grow outward: seen as lines, and only where the eye looks along them, as schlieren
+pictures have them. The camera eases out to 50 m, and then, as a chase plane must, stays under the speed of sound: the
+craft goes across the picture and out of it, and one after another the shocks go over the eye, each a line that
+stands clearest as it strikes. Then it catches up. (A hand on the view, or the cockpit, keeps its own eye; a system
+that asks for less motion gets an eighth of the shake and no such flight of the camera.) From the cockpit it goes
+strangely quiet: the drive's roar cannot catch the craft up. Later crossings are true and brief. Low down the shocks
+strike the ground in a line that races along under the craft and shakes a skin of dust loose.
 
-**From the ground** (V). Someone 1.7 m tall, with a long lens: beside 17C while the craft is near it, ahead of a
-low pass, or where the shocks leaving now will come down. They see the craft go over in silence while the caption
-counts down to the core's hour; then two cracks at once, the ground jumps, the lens opens on the dust, and only
-behind it comes the drive, from where the craft was when that sound left it.
+**From the ground** (V). Someone 1.7 m tall: beside 17C while the craft is near it; to the side of a low pass, by half as
+much again as it is high; or where the shocks leaving now will come down. Their lens keeps the horizon in the
+picture for as long as it can. The craft crosses in silence while the count runs down to the core's hour, its shocks
+raking down the sky and closing on them; then two cracks at once, the picture jolts, the grit jumps off the
+field and a skin of dust stands up behind the shock; and only after it comes the drive, from where the craft was
+when that sound left it.
 
-From the tests and runs (`test/test_boom.cpp`, `web/test/boom*.test.mjs`; native, no wind unless said):
+From the tests and runs (`test/test_boom.cpp`, 30 tests; `web/test/boom*.test.mjs`; native, no wind unless said):
 
 | | |
 |---|---|
 | the crew's climb | up through Mach 1 at 98.88 s, 7,455 m, −33 °C, 310.4 m/s, 27.0 kPa, the nose 51° up; the buffet 0.095 g rms at its worst, at 92 s |
-| what the ground hears of it | nothing for 100 s more: it climbs so steeply that its shocks go up and forward. The first ray down leaves at 199.5 s, Mach 2.10, 41.8 km up, and lands 100 km on at 553 s; the nearest comes to 85 km, where the two families of rays meet |
-| a pilot at 300 m over Dallas | through Mach 1 38 s after letting the brakes go, the buffet 0.21 g; 2.4 kPa on the ground in the focus just past it, 1.8 at Mach 1.1 (38 lb/ft²; the strongest ever measured is 144, an F-4 at 95 ft), 0.145 s from bow to tail |
-| the flight home | down through Mach 1 23.2 km up, 78 km from the field. In still air no boom reaches the runway: the last ray grazes the ground 25 km short of it; under its path, at Mach 2.5 to 1.5 and 30 km up, 36 to 39 Pa and 0.4 s. On five of six days of light to severe wind a faint one does, 0.2 to 5.1 Pa, from the north-west, 7 to 8½ minutes before the touchdown |
-| the ray tubes against TP-1122's charts, 10 to 40 km | the pressure's factor within 3 % (6 % at an effective Mach number of 1.2, where the curve climbs like a wall), the duration's within 3 %, the distance's within 2.5 %. His program's atmosphere was the 1962 standard; no number of his is in ours |
-| TP-1122's worked examples | 76.1 Pa and 0.168 s against his 74 and 0.17; the Apollo launch vehicle 188.6 Pa and 3.90 s against 184 and 3.90; a bomber 30 km off its track 39.0 Pa and 0.192 s by his recipe and 32.5 and 0.188 straight through the tubes, against 36.1 and 0.19 (that ray grazes: his presumption that a ray to the side spreads as a level flight's of the same slope is 10 % out there) |
-| rays in two layers and in a gradient | the closed forms, to 10⁻¹⁰ and 4 × 10⁻⁴; the cut-off in a wind layer by layer to 10⁻³ |
+| what the ground hears of it | nothing for 100 s more: it climbs so steeply that its shocks go up and forward. The first ray down leaves at 199.5 s, Mach 2.10, 41.8 km up, and lands 136 km from the runway at 553 s; those after it land nearer, back to 126.5 km, where the two families of rays meet: 90 Pa there, 2.9 times a steady craft's. Nobody hears anything nearer than that; 3 km farther they hear it twice |
+| a pilot at 300 m over Dallas | through Mach 1 38 s after letting the brakes go, the buffet 0.21 g; 2.3 kPa on the ground in the focus just past it, 1.8 at Mach 1.1 (38 lb/ft²; the strongest ever measured is 144, an F-4 at 95 ft), 0.146 s from bow to tail |
+| the flight home | down through Mach 1 23.2 km up, 78 km from the field. In still air no boom reaches the runway: the last ray grazes the ground 25 km short of it; under its path, at Mach 2.5 to 1.5 and 30 km up, 36 to 39 Pa and 0.4 s. On six of seven days of light to severe wind a faint one does, 0.2 to 5.0 Pa, from the north-west, 7 to 8½ minutes before the touchdown |
+| still, uniform air | Whitham's closed form for the age, the pressure and the length, to 2 × 10⁻¹⁵, from Mach 1.02 to 4 and 300 m to 15 km |
+| air that moves as a whole, 15 to 110 m/s | the same wave to 2 × 10⁻¹⁵ |
+| the ray tubes against TP-1122's charts, 10 to 40 km | the pressure's factor within 4.5 %, the duration's within 2.6 %, the distance's within 2.5 %. His program's atmosphere was the 1962 standard; no number of his is in ours |
+| TP-1122's worked examples | 75.5 Pa and 0.170 s against his 74 and 0.17; a bomber 30 km off its track 38.6 Pa and 0.194 s by his recipe and 32.1 and 0.190 straight through the tubes, against 36.1 and 0.19 (that ray grazes: his presumption that a ray to the side spreads as a level flight's of the same slope is 10 % out there); the Apollo launch vehicle 187.2 Pa and 3.93 s by his recipe and 196.7 and 3.92 through the tubes, against 184 and 3.90 (and the flight itself, by his own remark, had half that length) |
+| rays in two layers and in a gradient | the closed forms, to 10⁻¹⁰ and 6 × 10⁻⁷; the cut-off along a wind and across it, to 10⁻⁴ and 1.5 × 10⁻³ |
+| d(arriving) / d(leaving) and how it changes, 48 rays climbing, diving and turning through a wind | the hours' own differences, to 10⁻⁴ and 0.002 % |
 | a listener's hour against the ray equations integrated by Runge and Kutta | 0.1 ms off in still air, 0.6 ms through a wind, after 45 to 49 s on the way |
-| the focus of a craft speeding up at 5 m/s² at Mach 1.3 | at a² M β² / A, 20.7 km along the ray, 3.6 times as strong (flights: "on the order of two to five", NASA SP-2014-622) |
-| the front the page draws, over a listener under a low pass | 6 ms and 5 % from the core's own boom |
-| the first crossing in the page, time set to 50× | held at 1× throughout; the bow shock over the camera 2.31 s after Mach 1, the tail's 0.25 s later, 1.3 kPa each |
+| what the readouts say of the ground against a listener put there, 8 places, 4 windy | 0.1 ms, 0.2 % of the pressure, 0.1 % of the length |
+| a fold, held | flying level at 10 km, 246 Pa on the ground at 10⁻⁵, 10⁻⁶ and 10⁻⁷ of Mach over the cut-off, the cube-root law's 245 or 246; climbing at 37.14° at 40 km and Mach 2, 83 for 83. A craft speeding up at 5 m/s² at Mach 1.3: at a² M β² / A, 20.7 km along the ray, 3.0 times as strong (flights: "on the order of two to five", NASA SP-2014-622) |
+| the front the page draws, over a listener under a low pass | 1 ms and 4 % from the core's own boom |
+| the first crossing in the page, time set to 50× | held at 1× throughout; the nose's shock over the camera 2.62 s after Mach 1, the canopy's, the wing's and the bells' 0.15, 0.37 and 0.55 s later, 0.93 kPa the first and the last |
+| the cloud, 12 m of it, half as thick in the mean as at the shock | hides 98 % at 300 m, 32 % at 7,455 m, 9 % at 10 km; its drops 2.8, 0.8 and 0.4 µm in radius when the shock ends them |
 | the boom rendered | nothing above −60 dBFS before the shock, with the craft gone over; two shocks 131.0 ms apart for a wave of 131; −4.6 dBFS at its peak for 2.3 kPa, −14.7 for 34 Pa; aboard, 12 dB quieter in the seconds after Mach 1 than before the buffet |
+| what it costs | watching, 2 to 5 µs of a step of the core in the air; the readouts, once a call, 33 µs in still air and 104 in a wind while the boom comes down, under 2 while it does not; in the page's frame outside the event, 0.13 ms |
 
 **What is stronger than life.** A shock bends light by a hundred-thousandth of a radian, a hundredth of a pixel:
-the sheets are drawn bending it 400 times as much, and the light and shade along their rims are drawn by eye. The
+the sheets are drawn bending it 400 times as much, and the dark and the bright line of each, which a shadowgraph has and
+an eye seldom does, are drawn by eye. The canopy's and the wing's shocks are shares of the bow's, chosen. The
 shake is what a hull this size might do, made large enough to see. The low note under each crack stands for the
 infrasound no loudspeaker gives. Aboard a real craft Mach 1 is hardly felt at all; the two blows are the page's.
 

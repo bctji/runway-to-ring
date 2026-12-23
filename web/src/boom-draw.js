@@ -547,7 +547,7 @@ export class GroundLine {
 // Under the feet of whoever stands on the ground, as the shock comes over the field to them, by the core's own hour, from the side
 // it comes from: the grit jumps off the ground and falls back, and a thin skin of dust stands up behind it. Everything here
 // is a function of the time since the shock was at their feet (before it, that much is still to come).
-const GRIT = 1100, SKIN = 130;
+const GRIT = 1500, SKIN = 190;
 export class Struck {
   constructor() {
     this.group = new THREE.Group();
@@ -557,7 +557,7 @@ export class Struck {
     };
     const place = (i, from, to, seed) => { const a = 2 * Math.PI * draw(1947, i, seed), d = from + (to - from) * draw(1947, i, seed + 1) ** 1.6; return [d * Math.cos(a), 0, d * Math.sin(a)]; };
     const grit = new THREE.BufferGeometry();
-    grit.setAttribute('position', new THREE.BufferAttribute(new Float32Array(Array.from({ length: GRIT }, (_, i) => place(i, 1.6, 38, 30)).flat()), 3));
+    grit.setAttribute('position', new THREE.BufferAttribute(new Float32Array(Array.from({ length: GRIT }, (_, i) => place(i, 6, 75, 30)).flat()), 3));
     grit.setAttribute('go', new THREE.BufferAttribute(new Float32Array(Array.from({ length: GRIT }, (_, i) => [draw(1947, i, 33) - 0.5, 0.25 + draw(1947, i, 34) ** 2, draw(1947, i, 35) - 0.5, draw(1947, i, 36)]).flat()), 4));
     this.grit = new THREE.Points(grit, new THREE.ShaderMaterial({
       uniforms: this.uniforms, transparent: true, depthWrite: false,
@@ -567,12 +567,12 @@ export class Struck {
         uniform vec3 uWay, uAt, uUp;
         varying float vShade;
         void main() {
-          float t = uAge - dot(position, uWay) / uSpeed, up = 2.3 * uHard * go.y, h = up * t - 4.9 * t * t;
-          vShade = 0.35 + 0.75 * go.w;
+          float t = uAge - dot(position, uWay) / uSpeed, up = 2.6 * uHard * go.y, h = up * t - 4.9 * t * t;
+          vShade = 0.30 + 0.85 * go.x + 0.45 * go.w;
           if (t <= 0.0 || h < 0.0) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); gl_PointSize = 0.0; return; }
           vec4 mv = viewMatrix * vec4(uAt + position + uUp * (h + 0.01) + (uWay * 0.5 + go.xyz * vec3(1.0, 0.0, 1.0)) * uHard * t, 1.0);
           gl_Position = projectionMatrix * mv;
-          gl_PointSize = clamp((0.010 + 0.022 * go.w * go.w) * uPixels / max(0.5, -mv.z), 1.0, 7.0);
+          gl_PointSize = clamp((0.016 + 0.045 * go.w * go.w) * uPixels / max(0.5, -mv.z), 1.2, 7.0);
         }`,
       fragmentShader: /* glsl */ `
         uniform vec3 uColour;
@@ -589,7 +589,7 @@ export class Struck {
     const quad = new THREE.PlaneGeometry(1, 1), skin = new THREE.InstancedBufferGeometry();
     skin.index = quad.index;
     skin.setAttribute('position', quad.getAttribute('position'));
-    skin.setAttribute('where', new THREE.InstancedBufferAttribute(new Float32Array(Array.from({ length: SKIN }, (_, i) => place(i, 5, 230, 40)).flat()), 3));
+    skin.setAttribute('where', new THREE.InstancedBufferAttribute(new Float32Array(Array.from({ length: SKIN }, (_, i) => place(i, 9, 320, 40)).flat()), 3));
     skin.setAttribute('is', new THREE.InstancedBufferAttribute(new Float32Array(Array.from({ length: SKIN }, (_, i) => [draw(1947, i, 43), draw(1947, i, 44)]).flat()), 2));
     skin.instanceCount = SKIN;
     this.skin = new THREE.Mesh(skin, new THREE.ShaderMaterial({
@@ -606,7 +606,7 @@ export class Struck {
           vQ = position.xy * 2.0;
           vSeed = is.x;
           if (t <= 0.0) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); vA = 0.0; return; }
-          float wide = (3.0 + 0.09 * d) * (1.0 + is.y) * (1.0 + 0.5 * (1.0 - exp(-t))), tall = uHard * (0.30 + 0.9 * is.y * is.y) * (1.0 - exp(-t * 6.0)) + 0.22 * t;
+          float wide = (4.0 + 0.14 * d) * (1.0 + is.y) * (1.0 + 0.5 * (1.0 - exp(-t))), tall = uHard * (0.45 + 1.5 * is.y * is.y) * (1.0 - exp(-t * 6.0)) + 0.30 * t;
           vec3 at = uAt + where + uWay * (0.9 * uHard * (1.0 - exp(-t * 2.0))) + uUp * tall * 0.45, side = normalize(cross(at, uUp) + vec3(1e-5, 0.0, 0.0));
           vA = uHard * smoothstep(0.0, 0.06, t) * exp(-t * 0.6) * smoothstep(4.0, 9.0, d);
           gl_Position = projectionMatrix * viewMatrix * vec4(at + side * position.x * wide + uUp * position.y * tall, 1.0);
@@ -619,7 +619,7 @@ export class Struck {
         ${NOISE}
         void main() {
           float n = noise3(vec3(vQ.x * 3.0, vQ.y * 1.4, vSeed * 40.0)) * 0.6 + noise3(vec3(vQ.x * 9.0, vQ.y * 3.0, vSeed * 71.0)) * 0.4;
-          float a = 0.42 * vA * smoothstep(1.0, 0.15, length(vQ) + 0.7 * (n - 0.5)) * (0.2 + 1.1 * n);
+          float a = 0.80 * vA * smoothstep(1.0, 0.15, length(vQ) + 0.7 * (n - 0.5)) * (0.2 + 1.1 * n);
           if (a < 0.004) discard;
           gl_FragColor = vec4(uColour * uLight * (0.8 + 0.3 * vQ.y), 1.0);
           #include <tonemapping_fragment>
