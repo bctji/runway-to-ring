@@ -1,4 +1,4 @@
-// The open Ring's walls, its yokes and its flight deck. The rim walls are a street elevation 31 km long on each side
+// The open Ring's walls and its yokes. The rim walls are a street elevation 31 km long on each side
 // of the valley: at the foot three planted terraces on arcades, in the open air; over them an arcade of gardens, to a
 // lit cornice AIR_TOP metres up that marks the top of the air; above it, where there is none, sealed galleries of glass
 // between piers, a band of coloured tile to each reach of the land, and a ribbed parapet with the lamps along it. All
@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { DECK_S0, DECK_S1, EDGE, LAND, RF, ROUND, SPOKE_S, STEPS, STEP_M, STEP_W } from './ring-land.js';
 import { AIR_TOP, HALF, RING_LIGHT, RING_OUT, YOKE } from './ring-light.js';
 import { DECK } from './ring-plan.js';
+import { FOOT } from './ring-deck-plan.js';
 import { RING } from './core.js';
 
 const f = (x) => { const t = Number(x).toFixed(6).replace(/0+$/, ''); return t.endsWith('.') ? `${t}0` : t; };
@@ -296,110 +297,4 @@ export function wallMesh(light, around, tier) {
   m.frustumCulled = false;
   m.name = 'open.walls';
   return m;
-}
-
-// ---- the flight deck ----------------------------------------------------------------------------
-
-const DECK_FRAGMENT = /* glsl */ `
-  ${RING_LIGHT}
-  uniform vec3 uCraft;
-  uniform vec3 uNose;
-  uniform vec3 uWing;
-  varying vec3 vPos;
-  varying vec3 vN;
-  varying vec3 vAt;
-  float edge(float d, float px) { return 1.0 - smoothstep(-0.75 * px, 0.75 * px, d); }
-  float cell(float x, float w) { return (fract(x / w) - 0.5) * w; }
-  float lineAt(float x, float period, float w, float px) {
-    float d = abs(cell(x + 0.5 * period, period));
-    return mix(edge(d - w, px), 2.0 * w / period, smoothstep(period * 0.3, period, px));
-  }
-  float craftReach(vec3 p) {
-    vec3 d = uCraft - p;
-    float t = dot(d, uSun);
-    if (t < 0.0 || t > 6000.0) return 1.0;
-    vec3 m = p + t * uSun - uCraft;
-    if (dot(m, m) > 900.0) return 1.0;
-    vec3 roof = cross(uWing, uNose);
-    float k = dot(uSun, roof);
-    m -= uSun * (dot(m, roof) / (abs(k) > 0.15 ? k : 0.15 * sign(k + 1e-6)));
-    float x = dot(m, uNose), y = abs(dot(m, uWing)), soft = 0.25 + 0.0047 * t;
-    float half_ = mix(9.0, 1.2, clamp((x + 14.0) / 30.0, 0.0, 1.0));
-    return 1.0 - 0.92 * smoothstep(-soft, soft, min(min(half_ - y, x + 17.0), 17.0 - x));
-  }
-  void main() {
-    float s = vAt.x, c = vAt.y;                                      // from the deck's middle, along the band and across it
-    float px = max(fwidth(s), 1e-3), py = max(fwidth(c), 1e-3), p1 = max(px, py);
-    vec3 up = upAt(vPos), spin = vec3(-up.z, 0.0, up.x), v = normalize(uEye - vPos), n = up;
-    float vis = sunReach(vPos, HALF), sunUp = dot(up, uSun);
-    if (vis > 0.0) vis *= craftReach(vPos);
-    float night = dusk(vis, sunUp);
-    // dark plating, swept and worn: broad stains along the way the craft come, joints every 12 m by 6, and close to,
-    // the plates' own shades and the lashing points at every fourth metre
-    vec2 plate = vec2(floor(s / 12.0), floor((c + 3.0 * mod(floor(s / 12.0), 2.0)) / 6.0));
-    float tone = hash12(plate + 3.0), fine = 1.0 - smoothstep(0.08, 0.5, p1), mid = 1.0 - smoothstep(0.6, 2.4, p1);
-    float worn = vnoise(vec2(s * 0.009, c * 0.05)) * 0.6 + vnoise(vec2(s * 0.05, c * 0.21)) * 0.4;
-    vec3 albedo = vec3(0.058, 0.061, 0.066) * (0.72 + 0.56 * worn) * (1.0 + 0.14 * mid * (tone - 0.5));
-    float joint = max(lineAt(s, 12.0, 0.06, px), lineAt(c + 3.0 * mod(plate.x, 2.0), 6.0, 0.05, py));
-    albedo *= 1.0 - 0.45 * joint;
-    if (fine > 0.0) {
-      vec2 t = vec2(cell(s, 4.0), cell(c, 4.0));
-      albedo *= 1.0 - 0.5 * fine * edge(abs(length(t) - 0.16) - 0.05, p1);
-      albedo *= 1.0 + 0.4 * fine * (vnoise(vec2(s, c) * 6.0) - 0.5);
-    }
-    // where the jets have been: scorched round the pads, swept away antispinward
-    float burn = 0.0;
-    for (int k = 0; k < ${DECK.pads}; k++) {
-      vec2 q = vec2(s - (float(k) - ${f((DECK.pads - 1) / 2)}) * ${f(DECK.padSpacing)}, c);
-      q.x *= q.x < 0.0 ? 0.55 : 1.0;
-      burn = max(burn, exp(-dot(q, q) / 1500.0));
-    }
-    albedo *= 1.0 - 0.42 * burn * (0.6 + 0.8 * vnoise(vec2(s, c) * 0.13));
-    // the ways to the hangars, in yellow, one from each pad to each side, and along before the doors
-    float yellow = edge(abs(abs(c) - 392.0) - 0.28, py) * step(abs(s), 700.0);
-    for (int k = 0; k < ${DECK.pads}; k++) {
-      float x = s - (float(k) - ${f((DECK.pads - 1) / 2)}) * ${f(DECK.padSpacing)};
-      yellow = max(yellow, edge(abs(x) - 0.28, px) * step(34.0, abs(c)) * step(abs(c), 392.0));
-    }
-    albedo = mix(albedo, vec3(0.5, 0.36, 0.05), yellow * 0.85);
-    // the way in, a darker strip down the middle between two white lines
-    albedo *= 1.0 - 0.22 * (1.0 - smoothstep(57.0, 63.0, abs(c)));
-    albedo = mix(albedo, vec3(0.55), edge(abs(abs(c) - 60.0) - 0.35, py) * step(abs(s), 712.0) * 0.8);
-    // before the hangars, a lighter apron with bays marked out
-    float apron = smoothstep(405.0, 408.0, abs(c));
-    albedo = mix(albedo, vec3(0.13, 0.13, 0.128) * (0.8 + 0.4 * worn) * (1.0 - 0.4 * joint), apron * 0.8);
-    float bay = max(lineAt(s + ${f(DECK.arc / 28)}, ${f(DECK.arc / 14)}, 0.25, px) * apron, 0.0);
-    albedo = mix(albedo, vec3(0.62), bay * 0.8);
-    vec3 colour = albedo * (uSunLight * max(sunUp, 0.0) * vis + fillLight(vPos, n) + vec3(0.9, 0.95, 1.0) * night * 0.1 * smoothstep(330.0, 480.0, abs(c)));
-    // the plating has a sheen: the walls' lights and the Sun lie along it when it is seen low, blurred by its wear
-    vec3 r = reflect(-v, n);
-    float cs = max(dot(v, n), 0.0), fres = 0.02 + 0.3 * pow(1.0 - cs, 5.0), rough = 0.6 + 0.8 * worn;
-    float tw = (HALF * sign(r.y) - vPos.y) / (abs(r.y) > 1e-4 ? r.y : 1e-4);
-    vec3 w = vPos + tw * r;
-    float wh = RF - length(w.xz), show = smoothstep(-40.0, 120.0, wh) * (1.0 - smoothstep(${f(TALL - 320)}, ${f(TALL + 420)}, wh));
-    if (tw > 0.0 && show > 0.0 && length(w.xz) > 1.0) {
-      vec3 wall = vec3(0.3) * (uSunLight * max(-sign(r.y) * uSun.y, 0.0) * wallReach(w, HALF) + fillLight(w, vec3(0.0, -sign(r.y), 0.0)));
-      wall += uGlow * 0.5 * wallGlow(atan(w.x, w.z) * RF, wh) * dusk(wallReach(w, HALF), sunUp);
-      colour += fres * rough * show * wall;
-    }
-    colour += uSunLight * vis * (0.02 + fres) * rough * 2.0 * pow(max(dot(r, uSun), 0.0), 40.0);
-    ${RING_OUT}
-  }
-`;
-
-export function deckMesh(light, craft, around, tier) {
-  const G = new Faces(), n = Math.max(24, Math.round(around / 4));
-  for (let i = 0; i < n; i++) {
-    const a = DECK_S0 + ((DECK_S1 - DECK_S0) * i) / n, b = DECK_S0 + ((DECK_S1 - DECK_S0) * (i + 1)) / n, m = (DECK_S0 + DECK_S1) / 2, t = (a + b) / 2 / RF;
-    G.quad([P(a, -HALF, 0), P(b, -HALF, 0), P(b, HALF, 0), P(a, HALF, 0)], [-Math.sin(t), 0, -Math.cos(t)], [[a - m, -HALF, 0], [b - m, -HALF, 0], [b - m, HALF, 0], [a - m, HALF, 0]]);
-  }
-  // its ends: the deck's edge, down to the water
-  for (const [s, g] of [[DECK_S0, -1], [DECK_S1, 1]]) {
-    const t = s / RF;
-    G.quad([P(s, -HALF, 0), P(s, HALF, 0), P(s, HALF, -4), P(s, -HALF, -4)], [Math.cos(t) * g, 0, -Math.sin(t) * g], [[g * 750, -HALF, 0], [g * 750, HALF, 0], [g * 754, HALF, 0], [g * 754, -HALF, 0]]);
-  }
-  const mesh = new THREE.Mesh(G.geometry(), new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: DECK_FRAGMENT, defines: { TIER: tier }, side: THREE.DoubleSide, uniforms: { ...light, ...craft } }));
-  mesh.frustumCulled = false;
-  mesh.name = 'open.deck';
-  return mesh;
 }

@@ -1,5 +1,5 @@
-// The open Ring's inside: the land, what stands on it and moves about it, the rim walls that hold it, the yokes and
-// the flight deck, in the Ring's own frame, each part a module of its own (ring-ground.js, ring-trees.js,
+// The open Ring's inside: the land, what stands on it and moves about it, the rim walls that hold it and the
+// yokes, in the Ring's own frame, each part a module of its own (ring-ground.js, ring-trees.js,
 // ring-built.js, ring-walls.js, ring-lamps.js) and all by one light (ring-light.js) and one plan (ring-land.js).
 // ring.js makes one when the core says the Ring is open, and lets go of it when it is not. MIT.
 
@@ -10,7 +10,7 @@ import { LandMaps, plant } from './ring-land-paint.js';
 import { lampPoints } from './ring-lamps.js';
 import { airTexture, openLight } from './ring-light.js';
 import { Trees } from './ring-trees.js';
-import { deckMesh, wallMesh } from './ring-walls.js';
+import { wallMesh } from './ring-walls.js';
 
 // What each graphics tier (quality.js) draws of it. map: the land's maps, samples round the band by across it; ground:
 // a patch's cells along and across at its three levels, groundFar: where one gives way to the next, m; trees and houses:
@@ -51,7 +51,7 @@ export class OpenRing {
     this.trees = new Trees(this.light, plant(maps, { spacing: q.spacing }), q, tier);
     this.houses = new Houses(this.light, q, tier);
     this.ones = new OneOffs(this.light, q, tier);
-    this.still = [wallMesh(this.light, around, tier), deckMesh(this.light, this.ground.craft, around, tier), lampPoints(this.light, pixelRatio, { every: q.lamps, along: q.along })];
+    this.still = [wallMesh(this.light, around, tier), lampPoints(this.light, pixelRatio, { every: q.lamps, along: q.along })];
     this.group.add(this.ground.group, this.trees.mesh, this.houses.mesh, this.ones.group, ...this.still);
     // Where the eye is in the Ring's frame is asked as the picture is about to be drawn: others move the camera, by
     // moving the Ring, after ring.update has placed it (deck-view.js). three.js calls this first of all in a render.
