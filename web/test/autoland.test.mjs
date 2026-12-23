@@ -346,7 +346,7 @@ test('the status line and the HUD follow the phases, and a person flying the pat
   assert.equal(autolandStatus(crew, { ...A, phase: AL_PH.transfer }, D).line, 'AUTOLAND · 24.3 km to the hold point');
   assert.equal(autolandStatus(crew, { ...A, phase: AL_PH.capture }, { ...D, along: -154.2 }).line, 'AUTOLAND · CAPTURE · pad 2 · the floor passing at 154 m/s');
   assert.equal(autolandStatus(crew, { ...A, phase: AL_PH.final, toGo: 1312, time: 74.4 }, D).line, 'AUTOLAND · FINAL · pad 2 1.31 km · 1:14');
-  assert.equal(autolandStatus(crew, { ...A, phase: AL_PH.descend, height: 7.5, sink: 0.92 }, D).line, 'AUTOLAND · DOWN onto pad 2 · 4.5 m · 0.92 m/s');
+  assert.equal(autolandStatus(crew, { ...A, phase: AL_PH.descend, height: 7.5, sink: 0.92 }, D).line, 'AUTOLAND · DOWN · pad 2 · 4.5 m · 0.9 m/s');
   assert.match(autolandStatus(crew, { ...A, phase: AL_PH.waveoff, waved: AL_WO.speed }, D).line, /WAVE-OFF · too fast/);
   assert.match(autolandStatus(crew, { ...A, phase: AL_PH.waveoff, waved: AL_WO.pad }, D).line, /WAVE-OFF · called off$/);
   const hand = { ...S, auto: AUTO.off, sas: SAS.deck }, flying = { ...A, phase: AL_PH.none, toGo: 1312, fdValid: 1 };

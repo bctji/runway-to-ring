@@ -6,13 +6,13 @@
 // the time; under them the sink, the height and the propellant. Once down it shows how it was flown. What it reads and
 // where it stands are autoland-score.js's. MIT.
 
-import { AL_PH, DOT, STEPS, phaseLabel } from './autoland-hud.js';
-import { DECIDE_OUT, FIX_OUT, GATE, arcOf, gateList, pathHeight, wheelView } from './autoland-math.js';
-import { FAST_DOT, PARTS, readings, through } from './autoland-score.js';
+import { AL_PH, DOT, STEPS } from './autoland-hud.js';
+import { FIX_OUT, GATE, arcOf, gateList, wheelView } from './autoland-math.js';
+import { readings, through } from './autoland-score.js';
 import { DECK } from './deck-hud.js';
 import { AIR_TOP_M } from './ring-air.js';
 
-const INK = '#eef3f8', DIM = '#a3b1c0', FAINT = 'rgba(170, 200, 230, 0.22)', LINE = 'rgba(170, 200, 230, 0.16)';
+const INK = '#eef3f8', DIM = '#a3b1c0', LINE = 'rgba(170, 200, 230, 0.16)';
 const CYAN = '#7cc7ff', PATH = '#ff7ad9', GREEN = '#6fe08a', AMBER = '#ffb35c', AIR = [150, 210, 255];
 const MONO = 'ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace', SANS = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 const GATES = gateList();
@@ -268,7 +268,6 @@ function drawScore(g, w, h, res, kind) {
   else { label(g, 'TOUCH', 14, h - 33, { size: 8.5 }); text(g, rows[3][1], 58, h - 33, { size: 10.5, weight: 500 }); text(g, `${rows[0][1]} gates`, w - 14, h - 33, { size: 10.5, align: 'right', weight: 500 }); }
   text(g, res.say, 14, h - 13, { size: narrow ? 10.5 : 12, font: SANS, weight: 500, colour: INK });
 }
-void FAST_DOT; void PARTS; void phaseLabel; void DECIDE_OUT; void pathHeight; void FAINT;
 
 // ---- the panel ---------------------------------------------------------------------------------------------------------------
 export class Panel {
