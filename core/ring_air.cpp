@@ -1,7 +1,7 @@
 // ring_air.cpp — see orbit_ring_air.h. The open Ring's air: one function of the height over the floor, what it is at the
-// craft and at its nozzle, and what it does to the craft's jets near the floor. Its push on the craft is the Earth's air's,
-// with this air and the speed through it (orbit_core.cpp, airPush). handoff/RING_AIR_SPEC.md, sections 2 and 3, has the
-// reasons and the numbers. MIT.
+// craft and at its nozzle, what it does to the craft's jets near the floor, and where those strike it. Its push on the
+// craft is the Earth's air's, with this air and the speed through it (orbit_core.cpp, airPush). handoff/RING_AIR_SPEC.md,
+// sections 2 and 3, has the reasons and the numbers. MIT.
 
 #include "internal.h"
 
@@ -55,12 +55,63 @@ Place placeOf(double t, V3 r) {
 // deck with the legs on it).
 V3 nozzleAt(double swivel) { return {-17.8 * std::cos(swivel), 0, 1.0 * std::sin(swivel)}; }
 
-// The jets' suck-down (RING_AIR_SPEC.md, 3.3; chosen, after the shape of the published hover correlations, which are
-// not read yet): a jet blowing down at a floor in air drags the air under the craft along with it, and the pressure
-// that leaves pulls the craft down. K of the thrust that goes down, times the density there over the floor's, times the
+// The jets' suck-down (RING_AIR_SPEC.md, 3.3; the numbers chosen): a jet blowing down at a floor in air sweeps out along
+// it and drags the air under the craft along, and the pressure that leaves pulls the craft down; at half the height the
+// air under the craft is drawn in twice as fast, so the pull goes as the height's inverse square (Kuhn and Eshleman, NASA
+// TM-86825, 1985; the measured power, for a plate, is 2.3: Wyatt 1962, in NASA TM-102261. A plate of this craft's shape
+// would lose twenty times what is chosen here, and more: INVARIANTS.md, G21). K of the thrust that goes down, times the density there over the floor's, times the
 // square of the jet's effective diameter over the nozzle's height, less what that is at TOP, so that it begins there from
 // nothing and not with a step; never over MOST of the thrust.
 const double SUCK_K = 0.04, SUCK_JET = 2.0, SUCK_MOST = 0.05, SUCK_TOP = 30.0;
+
+// ---- where the jet strikes the floor ------------------------------------------------------------------------------
+
+// The jet as one of air with the drive's thrust and the suck-down's effective diameter. In air it is a free turbulent
+// jet: its middle keeps its speed for CORE diameters (Hrycak and others, NASA TN D-5690, 1970: 6.0 to 6.7) and slows as
+// one over the distance after, and since its momentum is kept its half-radius grows as fast: 0.095 m a metre. In vacuum
+// nothing holds it in, and it fans out at FAN (chosen); between, in the skin, by the share of the density there. Where it
+// meets the floor it is turned aside, and presses it with its whole thrust: at its middle by its dynamic pressure, and
+// from there out as it is spread. Then it sweeps out along the floor, slowing as WASH (D / r)^FALL of an air jet's speed
+// at its nozzle (the same report's equation 15), counted from where that is its speed at the strike.
+const double CORE = 6.2, FAN = 0.4, WASH = 1.4, FALL = 1.12, DUST = 10.0, STRIKE_FAR = 300.0;
+const double HALF0 = std::sqrt(2 * std::log(2.0)) * SUCK_JET / 2;   // m: the half-radius of a jet whose middle has not slowed yet
+
+struct Strike { double s, c, range, slant, radius, pressure, wash, dust; };
+
+bool strikeOf(const State& s, double t, double thrust, Strike* k) {
+    if (!(thrust > 0)) return false;
+    const V3 x = ringRef(t), y = ring.axis, z = cross(x, y);
+    const V3 d = s.r + rot(s.q, nozzleAt(s.nozzle)) - ringPos(t), j = rot(s.q, thrustAxis(s.nozzle)) * -1.0;
+    const V3 p{dot(d, x), dot(d, y), dot(d, z)}, way{dot(j, x), dot(j, y), dot(j, z)};   // the Ring's frame
+    const double a = way.x * way.x + way.z * way.z, b = p.x * way.x + p.z * way.z, rho2 = p.x * p.x + p.z * p.z;
+    if (a < 1e-6 || rho2 >= R * R || std::fabs(p.y) >= OC_RING_WIDTH_M / 2) return false;
+    auto reach = [&](double r) { return (-b + std::sqrt(b * b + a * (r * r - rho2))) / a; };   // from the nozzle to the cylinder r from the axis, round it
+    k->range = reach(R);
+    const V3 at = p + way * k->range;
+    const double square = (way.x * at.x + way.z * at.z) / R;   // the cosine of the lean
+    if (k->range > STRIKE_FAR || std::fabs(at.y) >= OC_RING_WIDTH_M / 2 || square < 0.17) return false;   // too far, past a wall, or all but along the floor
+    k->s = R * wrap(std::atan2(at.x, at.z) - OC_DECK_ANGLE_DEG * D2R);
+    k->c = at.y;
+    k->slant = std::acos(clampd(square, -1, 1));
+    // how wide it has grown: through the vacuum over the layer, and through the layer piece by piece
+    const double close = HALF0 / (CORE * SUCK_JET), top = R - OC_AIR_TOP_M, from = rho2 < top * top ? reach(top) : 0;
+    double wide = FAN * from;
+    const int pieces = 32;
+    for (int i = 0; i < pieces; ++i) {
+        const double step = (k->range - from) / pieces;
+        const V3 q = p + way * (from + (i + 0.5) * step);
+        double air[OC_AIR_FIELDS];
+        airOf(R - std::hypot(q.x, q.z), q.y, air);
+        wide += (close + (FAN - close) * (1 - air[OC_AIR_SIGMA])) * step;
+    }
+    k->radius = std::fmax(HALF0, wide);
+    const double fast = std::sqrt(4 * thrust / (PI * OC_AIR_FLOOR_RHO)) / SUCK_JET;   // m/s, the air jet's at its nozzle
+    k->wash = fast * HALF0 / k->radius;
+    k->pressure = 0.5 * OC_AIR_FLOOR_RHO * k->wash * k->wash * square * square;
+    auto out = [&](double v) { return SUCK_JET * std::pow(WASH * fast / v, 1 / FALL); };   // m, where the sweep has slowed to v
+    k->dust = k->wash > DUST ? out(DUST) - out(k->wash) : 0;
+    return true;
+}
 
 }   // namespace
 
@@ -134,7 +185,19 @@ void ringAirWriteOut(const State& s) {
     out[OC_RA_NOZZLE_SIGMA] = a[OC_AIR_SIGMA];
     out[OC_RA_NOZZLE_PRESSURE] = a[OC_AIR_PRESSURE];
     out[OC_RA_NOZZLE_HEIGHT] = placeOf(t, nozzle).h;
-    out[OC_RA_SUCK] = norm(ringSuck(s, t, s.r, s.q, s.prop > 0 ? s.thr * T_MAX * (1 + s.deck.dThrust) : 0)) * (1 + s.ringAir.suckOff);
+    const double thrust = s.prop > 0 ? s.thr * T_MAX * (1 + s.deck.dThrust) : 0;
+    out[OC_RA_SUCK] = norm(ringSuck(s, t, s.r, s.q, thrust)) * (1 + s.ringAir.suckOff);
+    Strike k;
+    if (!strikeOf(s, t, thrust, &k)) return;
+    out[OC_RA_JET_ON] = 1;
+    out[OC_RA_JET_S] = k.s;
+    out[OC_RA_JET_C] = k.c;
+    out[OC_RA_JET_RANGE] = k.range;
+    out[OC_RA_JET_SLANT_DEG] = k.slant * R2D;
+    out[OC_RA_JET_RADIUS] = k.radius;
+    out[OC_RA_JET_PRESSURE] = k.pressure;
+    out[OC_RA_JET_WASH] = k.wash;
+    out[OC_RA_JET_DUST] = k.dust;
 }
 
 void ringAirHash(const State& s, unsigned& h) {

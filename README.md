@@ -416,8 +416,21 @@ craft's speed over the floor.
 
 Near the floor the jets **suck the craft down**, as a hovering jet's do: 4 % of the thrust that goes down, times
 the air's density over sea level's, times the square of 2 m over the nozzle's height (less that at 30 m, where it
-begins), never over 5 %. The shape follows the published hover correlations; the constants are chosen, and no
-correlation has been read yet (`handoff/SOURCES.md`, V1).
+begins), never over 5 %. That is the shape measured for a jet blowing down through a plate; the constants are chosen,
+and gentle: a flat plate of the craft's shape would lose twenty times as much (`INVARIANTS.md`, G21).
+
+**Where its jet strikes the floor** is read out for the picture and the sound (`OC_RA_JET_*`): the place, how wide the
+jet has grown, how hard it presses, how fast it sweeps out and how far that lifts dust. It presses with its whole
+thrust, however wide it is. Through vacuum it fans out at 0.4 m a metre; in the air it is a free turbulent jet, 0.095,
+as measured; and the skin closes the one into the other, so that over the last 50 m the craft comes down on a column
+that tightens under it:
+
+| the hover, the centre of mass over the floor | 200 m | 60 m | 40 m | 20 m | 3 m, the legs down |
+|---|---|---|---|---|---|
+| from its middle to where it presses half as hard | 68 m | 12 m | 4.3 m | 1.8 m | 1.2 m |
+| the pressure at its middle | 17 Pa | 0.5 kPa | 3.9 kPa | 22 kPa | 53 kPa |
+| how fast it comes at the floor, and sweeps out | 5 m/s | 29 m/s | 80 m/s | 191 m/s | 294 m/s |
+| dust lifted out to (a wash over 10 m/s) | none | 34 m | 46 m | 51 m | 53 m |
 
 **Flying in it.** The deck's crews and the pilot's hold know the air's law and take what it gives, or takes, off the
 force they ask of the drive (`deck_internal.h`, `lessAir`), led by the drive's 0.4 s lag; and what they learn of
@@ -444,6 +457,7 @@ From the tests (`test/test_ring_air.cpp`; `invariants.open_ring_ledger`, `invari
 | the work and the energy, down through the skin to the deck, and ten seconds on the wings | the ledger closes to 8 × 10⁻³ J/kg of 10⁵, all of it in the step that crosses the skin's top, and to 10⁻⁶ of 4 × 10⁴; blind to the Ring's air it misses by 7,000 and 16,000 |
 | hung still among the stars in the layer | its turn is damped toward the air's, 0.051 rad/s² |
 | the suck-down | 3.98 % of the thrust with the legs on the floor, 0.98 % with the nozzle at 4 m, nothing from 30 m up or in vacuum |
+| the jet's strike, from 290 m up to the legs down and leaning any way | where the drive points, to 10 µm; it presses the floor with the thrust to 10⁻⁹ of it, by the lean's cosine |
 | the crew's landing, 200 draws of the deck's own disturbances, and the suck-down up to a quarter off what the crew reckons | 197 land inside every tolerance and one crashes; roofed, on the same draws, 198 and the same one (`INVARIANTS.md`, G22); 0.318 m/s on the mean against 0.312 |
 | the hold along the floor to 80 m/s, 3.9 kPa | its 20 m kept to 13 mm; let go, the craft brakes nose high, on its wings, off its height by 2.7 m at most, and comes back to it |
 | on the wings from 100 m/s against the spin, 50 s | 34 to 38 m up, its pitch held over a floor whose level turned 73°; it feels 0.330 g against a pull of 0.331 |
