@@ -189,11 +189,20 @@ sphere; distances measured on the ground).
 | file | what | state |
 |---|---|---|
 | `core/orbit_boom.h`, `core/boom_state.h`, `core/exports/boom.txt` | the contract (its first ten readouts are the contracts commit's), the state, the exports | built |
-| `core/boom_ray.h`, `core/boom_ray.cpp` | rays, ray tubes, the shape, the shocks; checked against TP-1122's charts | built |
+| `core/boom_ray.h`, `core/boom_ray.cpp` | rays, ray tubes, the shape, the shocks | built |
 | `core/boom.cpp` | the observer: Mach 1, the buffet, the ears, the footprint | built |
-| `core/wind.cpp`, `core/internal.h`, `CMakeLists.txt`, `test/test_invariants.cpp` | `windMean`, `boomHash`, the source's line, the digest (**not ours: list them**) | done |
-| `test/test_boom.cpp` | the physics' tests | next |
-| `web/src/boom*.js`, `web/test/boom*.test.mjs` | sound, shake, sheets, vapour, ground ring, view, words | to do |
+| `test/test_boom.cpp` | 22 tests, all green native | built; each still to be shown able to fail |
+| `web/src/boom-hud.js` | the readouts' names, the ears' block | built |
+| `web/src/boom-math.js` | the way flown, the fronts, the vapour, the shake, the words; no browser | built; its tests to write |
+| `web/src/boom-draw.js` | the fronts (refraction of a copy of the frame), the ripple, the vapour, the dust, the ground line | built, being tuned by eye |
+| `web/src/boom-view.js` | the event: time held, the flank camera that lets go, the spectator, the shake, the words | built, being tuned by eye |
+| `web/src/boom-tone.js`, `web/src/boom-sound.js` | the waves as numbers; the players | built |
+| `web/test/boom-sound.test.mjs` | the waves, and the renders measured (`BOOM_WAV=<folder>` keeps the wavs) | green |
+
+**Touched outside our ownership (list them in the report)**: `core/wind.cpp` and `internal.h` (`windMean`, `boomHash`);
+`CMakeLists.txt` (one line: `boom_ray.cpp`); `test/test_invariants.cpp` (the digest folds `boomHash`); `web/src/main.js`
+and `features.js` (three hooks: `slow(ctx)`, `pose(ctx, base, ...)`, `over(ctx)`; the shown time rate); `web/src/sound.js`
+(`this.limiter`, and its own boom only where `ctx.boom` is not).
 
 ## 8. What the flights do (measured, native, no wind)
 
@@ -209,7 +218,13 @@ sphere; distances measured on the ground).
 
 ## 9. Log and next step
 
-- 2026-12-23: TP-1122 read whole; the contracts commit (8acf1c7) brought in; the core built; `orbit_run 10 760` still
-  7b2cae00; the ray tubes give the report's Kp within 4 % and Kt within 3 % of its charts from 10 to 40 km.
-- **Next**: `test/test_boom.cpp` (list in section 2, Tests), then the page: `boom-math.js` (the wave fronts from the craft's
-  history), `boom-sound.js`, the shake, the sheets, the vapour cone, the ground ring, the ground view, the words.
+- 2026-12-23, 21:31: the core built; `orbit_run 10 760` still 7b2cae00. 21:40: its tests, ctest native 238 of 238.
+- 21:50: the page draws the event. First frames looked at (scratch only): the vapour cone, the two rings running out from
+  the bow and the tail as the camera lets go, the words. 22:05: the sound, rendered offline and measured.
+- **How the frames are shot** (scratch `work/shoot.cjs`, lost with the machine): Playwright, `?q=low&res=fixed&at=93`,
+  `orbitSketch.state.warp = 0`, then `orbitSketch.core.step(n)` and two animation frames for each drawn frame, a few steps at a
+  time so that the page's own history of the craft fills. A low pass: take the controls (`core.auto(0)`), full throttle, a
+  height and heading hold through `ctx.input.hands`; from 17C at 300 m it is through Mach 1 at 38 s.
+- **Next**: the ground view looked at and tuned; `web/test/boom.test.mjs` (area table against craft-shape.js, readouts'
+  names, the fronts against the core's ears, the vapour, the shake bounded, the time held); each core test shown able to
+  fail; ctest wasm; every page test; README, INVARIANTS, provenance; speed at low; the two subagents; the report.
