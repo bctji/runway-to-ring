@@ -962,6 +962,75 @@ dark glass with shadowed text, legible over a bright sky.
 apart surfaces less than about 75 m from each other. Where the Ring and the near things lie at depths of
 their own, each is drawn in a slice of its own (`web/src/slices.js`).
 
+### The open Ring, as a place
+
+In the open world (`?world=open` in the address; `orbit_ring_air.h`) the Ring has no roof and no bulkheads, and what is
+inside the band is another land altogether: a valley with no ends, 31.4 km round and 940 m between its walls, under open
+sky. The roofed world draws as it always did.
+
+**The plan** (`web/src/ring-land.js`) is plain numbers, so that the picture, the map, the walk and the sound can ask one
+thing what is at a place: `placeAt(s, c)`, s metres round the floor from spoke 0 as the walk counts them, c along the axis,
+gives its kind (water, wood, town, path, field, house, ...), its name, the ground's height and what stands there. The design:
+
+- **One water goes the whole way round**: a canal through the towns, a river through the fields, a chain of lakes, a culvert
+  under the flight deck. It cannot run downhill for ever, so at each spoke's foot the pumps lift it again, and what they lift
+  past the floor falls down the rim walls' terraces, 16 m, landing 0.9 m antispinward of its lip because the floor has
+  turned on under it.
+- **Six countries**, one between each two spokes, so that the wheel can be read from the hub like a dial: the Landing, the
+  Lakes, the Fields, the Round Town, the Woods, the Gardens. Each has its colour in a band of tile along the walls.
+- **The town by the deck is a theatre.** Its streets are arcs about the basin at the deck's antispinward edge. On a floor that
+  rises as it goes away, every row of houses sees over the one before, and the show is the landing.
+- **On the deck's other side, under the approach, is open water**, the Long Water, with two rows of buoys along the way in and
+  nothing tall: everything within 60 m of the path's line stands at least 30 m below a 3° glide path.
+- **The Round Town** stands overhead from the deck, ten kilometres up and beside the hub, a wheel of streets about a round
+  basin, by night a wheel of lights.
+- **The rim walls** are a street elevation 380 m high: three planted terraces on arcades in the open air; over them an arcade of
+  gardens to a lit cornice 50 m up, which marks the top of the air; above it, where there is none, three galleries of glass
+  between piers, and a ribbed parapet with the lamps along its top. Along the deck they stand back 30 m and hold its hangars.
+- Nothing outside the deck stands more than 25 m over the floor, since the air is ordinary only to 30 m; the open ground is as
+  flat as the core's floor (within 0.76 m), so that a craft down on a meadow stands on it, and the hills, to 8.5 m, are under
+  the woods.
+- For those who look twice: a turn clock by the basin, a 24 m mast whose shadow goes round its dial once in the Ring's turn of
+  142 s; a hedge maze; a round garden in beds; two running tracks.
+
+**The light** (`web/src/ring-light.js`; the Sun's part in plain numbers in `web/src/ring-sun.js`). The Sun stands where it is, and
+the Ring turns under it once in 142 s, so its light comes in over one wall's top and sweeps along the band, and the shadows of
+that wall, of the yokes and of the spokes go round with it. They are worked out for each pixel, not mapped, soft by the Sun's
+width at their distance; and so are the shadows of trees, houses and hills, by a short walk toward the Sun over a map of
+heights. For most of a turn the light is the Ring's own: cool lamps along the walls' tops, warm ones by the ways and in the
+windows, which go out in the Sun and come on again behind the shadow, so that a wave of lights runs round the wheel after it.
+Besides: the Earth's light, by how much of the face toward the Ring is lit; the wall across giving back what falls on it; and the
+lakes, which mirror the far side of the wheel, the walls and the Earth going by.
+
+**The air** is the core's own (`airTable`, `web/src/ring-air.js`: a table filled from `oc_ring_air` once, and no formula for it in
+any shader): a haze lit where the Sun is on it, with a faint sheet where the skin thins out, so that the layer's top can be seen
+from inside it. How much light it scatters is chosen, that of a hazy morning.
+
+**What moves** (`web/src/ring-moves.js`): launches on the lakes and the canals, trams along the walls' feet, sheep, birds over the
+water. Where each is comes from the flight's clock and a seed, so a flight flown again meets the same boats. The craft's own
+shadow runs over the land under it.
+
+**How it is drawn.** The plan is painted once into three maps round the whole band (`web/src/ring-land-paint.js`): colour and
+lamplight; metres to the shore and to a way's edge, the height of what stands there and of the ground; the slope, the rows, the
+woods. Distances stay sharp between two samples 4 m apart where a painted edge would smear. The land is one shader over patches
+drawn fine near the eye and coarse far off, three draws in all; the trees near by, of some 143,000 planted, are two triangles each,
+painted by code from six heights of the eye and lit leaf by leaf (`web/src/ring-trees.js`); the houses are one shape drawn many times.
+
+| | low | medium | high | ultra |
+|---|---|---|---|---|
+| the land's maps, round by across | 4,096 × 128 | 8,192 × 256 | 8,192 × 512 | the same |
+| trees drawn at once, and how far off | 1,100, 620 m | 7,000, 1.3 km | 16,000, 1.9 km | 30,000, 2.6 km |
+| houses, and how far off | 160, 900 m | 620, 2 km | all 1,202, 5 km | the same |
+| steps toward the Sun for the shadows on the land | 2 | 5 | 9 | 9 |
+| samples of the air on each pixel's line | 2 | 4 | 7, each with its own shadow | the same |
+
+MEASURED
+
+**What is not here**: doors that open, people, the craft's lights on the land, rain. The core's floor runs to the band's edge,
+500 m from the plane, and its walls stand there; the drawn walls stand at 470 m and their terraces from 434, all round but at
+the deck, so a craft flown into them goes through the picture before it meets the core's wall. The walk at eye level is another
+drawing (`web/src/walk-world.js`).
+
 ### The map and the sound
 
 **The map** (`web/src/map.js`; its arithmetic in `web/src/map-math.js`) shows with **N** or MAP, drawn ten
