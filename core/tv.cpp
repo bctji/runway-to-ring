@@ -482,7 +482,7 @@ void tvYield(State& s, int why) {
 void tvWriteOut(const State& s) {
     const TvState& k = s.tv;
     const Local L = localOf(s);
-    const bool flying = k.flying && k.step == s.n - 1;
+    const bool flying = k.flying && k.step == s.n - 1 && (k.on || !s.guard.flying);   // the guard turns the craft on its bells whether the mode is on or not
     std::memset(out, 0, sizeof out);
     out[OC_TV_ON] = k.on;
     out[OC_TV_FLYING] = flying;
