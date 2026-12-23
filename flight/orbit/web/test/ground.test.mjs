@@ -229,4 +229,15 @@ test('nothing of the near world is by chance, by the clock, or by a formula for 
     assert.ok(!/8429|287\.05|101325|1\.225/.test(text), `${f} knows the air's numbers`);
   }
 });
+
+test('no shader here leans on what GLSL leaves undefined: a smoothstep from high to low, a power of what may be under nought', () => {
+  const src = join(here, '..', 'src'), check = (text) => {
+    const code = text.replace(/\/\/.*$/gm, ''), found = [];
+    for (const m of code.matchAll(/smoothstep\(\s*(-?[0-9.]+)\s*,\s*(-?[0-9.]+)\s*,/g)) if (Number(m[1]) >= Number(m[2])) found.push(m[0]);
+    for (const m of code.matchAll(/(?<!Math\.)\bpow\(\s*(1\.0 -|sin|cos|dot)/g)) found.push(m[0]);
+    return found;
+  };
+  for (const f of readdirSync(src).filter((n) => n.startsWith('ground-'))) assert.deepEqual(check(readFileSync(join(src, f), 'utf8')), [], f);
+  assert.equal(check('smoothstep(1.0, 0.5, x) + pow(1.0 - c, 5.0)').length, 2, 'the check finds one of each');
+});
 export { MAT };

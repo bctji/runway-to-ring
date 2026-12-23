@@ -65,7 +65,7 @@ const LAYERS = {
     r = 0.88;`,
   plaster: `
     float a = fb(uv, 5.0, 1.0), b = fb(uv, 22.0, 2.0), c = fb(uv + 0.03 * vec2(a, b), 9.0, 3.0), g = fb(uv, 90.0, 5.0);
-    float crack = smoothstep(0.035, 0.0, abs(fb(uv, 6.0, 9.0) - 0.5)) * smoothstep(0.55, 0.7, fb(uv, 4.0, 12.0));
+    float crack = (1.0 - smoothstep(0.0, 0.035, abs(fb(uv, 6.0, 9.0) - 0.5))) * smoothstep(0.55, 0.7, fb(uv, 4.0, 12.0));
     h = 0.35 * a + 0.3 * c + 0.2 * b + 0.12 * g - 0.25 * crack;
     col = vec3(0.92, 0.9, 0.87) * (0.86 + 0.16 * a + 0.1 * c) * (0.96 + 0.08 * g);
     col = mix(col, col * vec3(0.93, 0.9, 0.84), smoothstep(0.5, 0.75, c));
@@ -80,7 +80,7 @@ const LAYERS = {
     vec2 s = vec2(0.42, 0.42) - 0.07 * hash2(id + 7.0);
     vec2 q = abs(f) - s + 0.13;
     float e = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.13 + 0.05 * (fb(uv, 60.0, 3.0) - 0.5);   // inside negative, cells
-    float face = smoothstep(0.03, -0.06, e), dome = smoothstep(0.02, -0.3, e), who = hash(id), g = fb(uv, 64.0, 1.0);
+    float face = (1.0 - smoothstep(-0.06, 0.03, e)), dome = (1.0 - smoothstep(-0.3, 0.02, e)), who = hash(id), g = fb(uv, 64.0, 1.0);
     h = face * (0.5 + 0.3 * dome + 0.12 * who + 0.08 * g) + (1.0 - face) * 0.25 * g;
     vec3 stone = mix(vec3(0.30, 0.285, 0.265), vec3(0.44, 0.39, 0.32), smoothstep(0.35, 1.0, who));
     stone = mix(stone, vec3(0.23, 0.225, 0.23), step(0.86, hash(id + 3.0)));
@@ -110,7 +110,7 @@ const LAYERS = {
     r = mix(0.95, 0.74, face);`,
   gravel: `
     vec4 a = vor(uv, vec2(44.0), 0.95), b = vor(uv + 0.37, vec2(80.0), 0.95);
-    float sa = smoothstep(0.6, 0.2, a.x) * step(0.62, a.z), sb = smoothstep(0.62, 0.15, b.x);
+    float sa = (1.0 - smoothstep(0.2, 0.6, a.x)) * step(0.62, a.z), sb = (1.0 - smoothstep(0.15, 0.62, b.x));
     float g = fb(uv, 50.0, 2.0), cloud = fb(uv, 6.0, 5.0);
     h = max(sa * (0.55 + 0.4 * a.w), sb * 0.5 * (0.5 + 0.5 * b.w)) * 0.9 + 0.1 * g;
     vec3 ca = mix(vec3(0.40, 0.345, 0.265), vec3(0.50, 0.46, 0.39), a.w), cb = mix(vec3(0.36, 0.305, 0.225), vec3(0.45, 0.395, 0.31), b.z);
@@ -132,7 +132,7 @@ const LAYERS = {
         float t = 6.2832 * hash(c + fk * 7.0 + 0.5), len = 0.55 + 0.45 * hash(c + 3.3 + fk);
         vec2 e = vec2(cos(t), sin(t));
         float along = dot(d, e), across = abs(dot(d, vec2(-e.y, e.x)) + 0.35 * along * along), w = 0.1 * (1.0 - clamp(along / len, 0.0, 1.0));
-        float on = step(0.0, along) * step(along, len) * smoothstep(w, w * 0.4, across);
+        float on = step(0.0, along) * step(along, len) * (1.0 - smoothstep(w * 0.4, max(w, 1e-4), across));
         float top = (0.25 + 0.15 * fk + 0.4 * along / len) * (0.55 + 0.6 * clump);
         if (on > 0.3 && top > h) {
           h = top;
@@ -147,13 +147,13 @@ const LAYERS = {
   soil: `
     float a = fb(uv, 8.0, 1.0), b = fb(uv, 40.0, 2.0);
     vec4 c = vor(uv, vec2(30.0), 0.9), l = vor(uv + 0.21, vec2(17.0), 0.9);
-    float crumb = smoothstep(0.55, 0.15, c.x) * step(0.4, c.z);
+    float crumb = (1.0 - smoothstep(0.15, 0.55, c.x)) * step(0.4, c.z);
     h = 0.35 * a + 0.3 * b + 0.3 * crumb * c.w;
     col = mix(vec3(0.10, 0.066, 0.04), vec3(0.19, 0.135, 0.085), a) * (0.7 + 0.5 * b);
     // fallen leaves
     float t = 6.2832 * l.z;
     vec2 q = fract((uv + 0.21) * 17.0) - 0.5;
-    float leaf = step(l.z, 0.5) * smoothstep(0.4, 0.3, l.x + 0.12 * sin(4.0 * atan(q.y, q.x) + t));
+    float leaf = step(l.z, 0.5) * (1.0 - smoothstep(0.3, 0.4, l.x + 0.12 * sin(4.0 * atan(q.y, q.x) + t)));
     col = mix(col, mix(vec3(0.26, 0.15, 0.055), vec3(0.16, 0.12, 0.05), l.w) * (0.8 + 0.4 * b), leaf * 0.85);
     h = mix(h, 0.7 + 0.1 * l.w, leaf);
     r = 0.95;`,
@@ -219,7 +219,7 @@ const LAYERS = {
         vec2 g = vec2(float(xx), float(yy)), c = mod(i + g, vec2(n)), o = hash2(c + fk * 13.0), d = f - g - o;
         float t = 1.5708 + 1.6 * (hash(c + fk * 5.0) - 0.5), cs = cos(t), sn = sin(t);
         d = vec2(d.x * cs + d.y * sn, d.y * cs - d.x * sn) / (0.55 + 0.25 * hash(c + 2.0));
-        float u = clamp(d.x + 0.5, 0.0, 1.0), wide = 0.42 * pow(sin(3.1416 * pow(u, 0.7)), 0.8) * (1.0 + 0.1 * sin(u * 30.0));
+        float u = clamp(d.x + 0.5, 0.0, 1.0), wide = 0.42 * pow(max(sin(3.1416 * pow(max(u, 0.0), 0.7)), 0.0), 0.8) * (1.0 + 0.1 * sin(u * 30.0));
         float in_ = step(abs(d.x), 0.5) * step(abs(d.y), wide);
         float top = 0.18 + 0.2 * fk + 0.18 * hash(c + 8.0) + 0.1 * (1.0 - abs(d.y) / max(wide, 0.01));
         if (in_ > 0.5 && top > h) {

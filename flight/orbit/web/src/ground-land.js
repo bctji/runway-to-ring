@@ -170,18 +170,24 @@ const OVER_VERTEX = /* glsl */ `
     gl_Position = vec4((vec2(q.x * k - q.y * n, q.x * n + q.y * k) + aAt.xy - uFrame.xy) * uFrame.z, 0.0, 1.0);
   }
 `;
-// Multiplied together: r how much of the sky the ground sees, g the grass left, b one less the litter under a crown
+// Multiplied together: r how much of the sky the ground sees, g the grass left, b one less the litter under a crown,
+// a one less the lamps' light on level ground, half of it being what falls straight under one, and the windows' before a house
 const OVER_FRAGMENT = /* glsl */ `
   varying vec2 vAt;
   varying vec4 vSize;
   varying float vKind;
   void main() {
     vec3 k = vec3(1.0);
-    if (vKind < 0.5) {
+    float lamp = 0.0;
+    if (vKind > 2.5) {           // a lamp: its light by its height (vSize.w) and how far off one is, as from a point
+      float h = vSize.w, d2 = dot(vAt, vAt), r = sqrt(d2) / (vSize.x + vSize.z);
+      lamp = 0.5 * h * h * h / pow(h * h + d2, 1.5) * (1.0 - smoothstep(0.7, 1.0, r));
+    } else if (vKind < 0.5) {
       vec2 q = abs(vAt) - vSize.xy;
       float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
-      k.r = 1.0 - vSize.w * pow(1.0 - clamp(d / vSize.z, 0.0, 1.0), 2.2);
+      k.r = 1.0 - vSize.w * pow(max(1.0 - clamp(d / vSize.z, 0.0, 1.0), 0.0), 2.2);
       k.g = smoothstep(0.1, 0.5, d);
+      lamp = 0.11 * exp(-max(d, 0.0) * 0.55) * step(-0.3, d);
     } else if (vKind < 1.5) {
       float d = length(vAt), r = clamp(d / (vSize.x + vSize.z), 0.0, 1.0);
       k.r = (1.0 - vSize.w * (1.0 - r * r) * (1.0 - r * r)) * (1.0 - 0.5 * exp(-d * 2.2));
@@ -191,7 +197,7 @@ const OVER_FRAGMENT = /* glsl */ `
       vec2 q = abs(vAt) - vSize.xy;
       k.g = smoothstep(-0.1, 0.15, length(max(q, 0.0)) + min(max(q.x, q.y), 0.0));
     }
-    gl_FragColor = vec4(k, 1.0);
+    gl_FragColor = vec4(k, 1.0 - lamp);
   }
 `;
 
@@ -212,12 +218,13 @@ export class OverMap {
     this.uniforms = { uOver: { value: this.target.texture }, uOverAt: { value: new THREE.Vector3(0, 0, 1 / side) } };
   }
 
-  // houses: { s, c, a, l, w }; trees: { s, c, r (a crown's radius) }; beds: { s, c, a, l, w }
-  draw(renderer, s, c, houses, trees, beds = []) {
-    const n = houses.length + trees.length + beds.length, at = new Float32Array(n * 4), size = new Float32Array(n * 4);
+  // houses: { s, c, a, l, w }; trees: { s, c, r (a crown's radius) }; lamps: { s, c, h (m over the ground) }; beds: { s, c, a, l, w }
+  draw(renderer, s, c, houses, trees, lamps = [], beds = []) {
+    const n = houses.length + trees.length + lamps.length + beds.length, at = new Float32Array(n * 4), size = new Float32Array(n * 4);
     let k = 0;
     for (const h of houses) { at.set([along(h.s, s), h.c, h.a, 0], k * 4); size.set([h.l / 2, h.w / 2, 5, 0.62], k++ * 4); }
     for (const t of trees) { at.set([along(t.s, s), t.c, 0, 1], k * 4); size.set([t.r, t.r, 0.6, 0.5], k++ * 4); }
+    for (const l of lamps) { at.set([along(l.s, s), l.c, 0, 3], k * 4); size.set([l.h * 3.4, l.h * 3.4, 0, l.h], k++ * 4); }
     for (const b of beds) { at.set([along(b.s, s), b.c, b.a, 2], k * 4); size.set([b.l / 2, b.w / 2, 0.3, 0], k++ * 4); }
     const g = this.mesh.geometry;
     g.setAttribute('aAt', new THREE.InstancedBufferAttribute(at, 4));
@@ -249,6 +256,22 @@ export const MAPS = /* glsl */ `
     vec2 near = (m - uWaysNearAt.xy) * uWaysNearAt.z;
     if (all(greaterThan(near, vec2(0.005))) && all(lessThan(near, vec2(0.995)))) return wayIn(uWaysNear, near);
     return wayIn(uWays, (m - uWaysAt.xy) * uWaysAt.z);
+  }
+`;
+
+// The lamps' light at a place over the ground, on a surface facing n: the map's, a little out from the surface, thinner up a
+// wall. 1 is what falls straight under a lamp.
+export const LAMPLIGHT = /* glsl */ `
+  uniform sampler2D uOver;
+  uniform vec3 uOverAt;
+  uniform vec2 uGridAt;
+  float lampAt(vec3 p, vec3 n) {
+    vec2 m = vec2(atan(p.x, p.z) * RF - uGridAt.x, p.y - uGridAt.y);
+    m.x -= ${f(ROUND)} * floor(m.x * ${f(1 / ROUND)} + 0.5);
+    vec3 up = upAt(p);
+    m += vec2(dot(n, vec3(-up.z, 0.0, up.x)), n.y) * 0.9;
+    float h = max(RF - length(p.xz), 0.0);
+    return 2.0 * (1.0 - textureLod(uOver, (m - uOverAt.xy) * uOverAt.z, 0.0).a) * (h < 4.5 ? 1.0 : exp((4.5 - h) * 0.45)) * (0.72 + 0.28 * abs(dot(n, up)));
   }
 `;
 
@@ -345,8 +368,8 @@ const FRAGMENT = /* glsl */ `
       if (kind == ${MAT.soil}) way = P.rgb * vec3(1.55, 1.4, 1.2);
       way *= 1.0 - 0.5 * line;
       // moss and grass in the joints toward the edges, and where it is always shaded
-      float grown = smoothstep(0.55, 0.05, edge) * 0.8 + smoothstep(0.85, 0.45, O.r) * 0.35;
-      way = mix(way, vec3(0.075, 0.105, 0.028) * (0.7 + 0.6 * T.a), clamp(grown * smoothstep(0.55, 0.2, P.a + 0.3 * (mid - 0.5)), 0.0, 0.9));
+      float grown = (1.0 - smoothstep(0.05, 0.55, edge)) * 0.8 + (1.0 - smoothstep(0.45, 0.85, O.r)) * 0.35;
+      way = mix(way, vec3(0.075, 0.105, 0.028) * (0.7 + 0.6 * T.a), clamp(grown * (1.0 - smoothstep(0.2, 0.55, P.a + 0.3 * (mid - 0.5))), 0.0, 0.9));
       albedo = mix(albedo, way, on);
       slope = mix(slope, a * N.x + g * N.y, on);
       hollow = mix(hollow, N.a, on);
@@ -364,7 +387,7 @@ const FRAGMENT = /* glsl */ `
     n = normalize(mix(n, up, 0.0));
     float open_ = O.r, vis = vSlope.z, sun = vis > 0.001 ? vis * nearSun(vPos, normalize(up - spin * vSlope.x - axis * vSlope.y)) : 0.0;
     float night = dusk(vis, dot(up, uSun));
-    vec3 light = uSunLight * max(dot(n, uSun), 0.0) * sun + nearFill(vPos, n, open_ * mix(1.0, hollow, calm)) + uGlow * C.a * 1.15 * night * (0.35 + 0.65 * open_);
+    vec3 light = uSunLight * max(dot(n, uSun), 0.0) * sun + nearFill(vPos, n, open_ * mix(1.0, hollow, calm)) + uGlow * night * mix(2.3 * (1.0 - O.a) + 0.15 * C.a, 1.15 * C.a, smoothstep(0.55 * uReach, 0.95 * uReach, d));
     vec3 colour = albedo * light;
     if (sun > 0.0) colour += uSunLight * sun * glint(n, v, max(rough, 0.35), 0.035) * 0.35;
     vec4 air = nearAir(vPos, vis);
@@ -402,7 +425,7 @@ function gridGeometry(fine, inner, coarse, outer) {
 export class NearGround {
   // uniforms: every one the shader reads that is not this module's; q: the tier's (NEAR_TIERS); defines: SHADES, SOFT, TIER
   constructor(uniforms, q, defines) {
-    this.uniforms = { uGridAt: { value: new THREE.Vector2() }, uCoarse: { value: q.gridCoarse }, uReach: { value: q.reach + 1.5 } };
+    this.uniforms = { uGridAt: uniforms.uGridAt, uCoarse: { value: q.gridCoarse }, uReach: { value: q.reach + 1.5 } };
     this.material = new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, defines, uniforms: { ...uniforms, ...this.uniforms } });
     this.step = q.gridCoarse;
     this.mesh = new THREE.Mesh(gridGeometry(q.gridFine, q.gridInner, q.gridCoarse, Math.ceil((q.reach + 2 * q.gridCoarse) / q.gridCoarse) * q.gridCoarse), this.material);

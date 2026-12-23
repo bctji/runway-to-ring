@@ -45,20 +45,50 @@ What the drawing of the open world promises (README, "The open Ring, as a place"
 | S2 | **Nothing outside the flight deck stands more than 25 m over the floor**, and under the way in, within 60 m of its line, nothing within 30 m of a 3° glide path to the nearest pad. | The plan caps each tree by the ground under it; the Long Water lies under the approach. | The same file, "nothing outside the flight deck…" (every house, hall, bridge and tree, and 20,000 places) and "the way in is clear". Able to fail: a mast of 31 m; a hall under the path. |
 | S3 | **The open ground is the core's floor**, within 0.76 m: hills only under woods. | The hills are scaled by how wooded the ground is. | "open ground is as flat as the core's floor": 30,000 places. Able to fail: hills let out of the woods. |
 | S4 | **One water goes the whole way round**, broken only by the deck, and the plan closes on itself at the seam. | The river is a closed curve; the noise is laid on a whole number of cells. | "one water goes the whole way round" floods the plan from one end of the deck and must reach the other; "the plan closes on itself". Able to fail: 60 m of dry bed; noise that does not wrap. |
-| S5 | **The Sun reaches just where a straight line to it is clear** of the walls and the yokes, softened over its own width. | `sunOver` finds where the line leaves the band and where it crosses the yokes' two faces. | "the Sun reaches just where…": some 2,000 places and Suns against the line walked in 1.5 m steps through the solid shapes. It found the far wall's outer edge left out. Able to fail: no yokes; one wall only. On the screen, `web/test/ring-open.test.mjs`: grass under the Sun's wall under three quarters as bright as grass across from it. |
+| S5 | **The Sun reaches just where a straight line to it is clear** of the walls and the yokes, softened over its own width. | `sunOver` finds where the line leaves the band and where it crosses the yokes' two faces. | "the Sun reaches just where…": some 2,000 places and Suns against the line walked in 1.5 m steps through the solid shapes. It found the far wall's outer edge left out. Able to fail: no yokes; one wall only. The shaders say the same: `web/test/ring-light.test.mjs` runs their own `sunReach` at 4,096 places and Suns, within 0.03 of the plain numbers at each; and on the screen (`ring-open.test.mjs`) grass under the Sun's wall is under three quarters as bright as grass across from it. |
 | S6 | **Falling water leans as the turning frame says.** | `fallLean` is the straight line seen from outside. | Against the frame's own equations stepped finely, to 3 mm, from 2, 16 and 20 m (1.20 m, as `RING_AIR_SPEC.md` 3.2 has it). Able to fail: a fall straight down. |
 | S7 | **The open world is drawn when the core says so and only then**, and the roofed one is then drawn part for part as it was. | `ring-view.js` asks the core each frame; the Ring is rebuilt when the answer changes. | `web/test/ring-open.test.mjs`, there and back at 25 km. By hand on 2026-12-23: the roofed Ring from four places at medium, against the page of febed09 at the same instant, differs in 10 to 442 of 921,600 pixels, its blinking lamps. |
 | S8 | **What moves keeps to its own ground**: launches afloat by 3 m or more at every hour, trams on their way, birds under 30 m. | Their rounds are chosen by the plan's own water. | "what moves keeps to its own ground": every 37 s of 7,000 s. It found a launch crossing an island. Able to fail: rounds not checked; birds 32 m up. |
-| S9 | **No shader leans on what GLSL leaves undefined**: a `smoothstep` from high to low, a power of what may be under nought. | Written so. | A scan of the sources. It would have found the wakes that were not drawn. |
+| S9 | **No shader leans on what GLSL leaves undefined or loose**: a `smoothstep` from high to low, a power of what may be under nought; and the ground's place does not hang on `sin()` and `cos()`, which a card owes to 1 part in 2,048 only, two metres at the floor's radius. | Written so; the ground turns by a series. | A scan of the sources for the first two (it would have found the wakes that were not drawn). The third by review: it was seen as a garden cut off along a patch's edge. |
 
 Known gaps:
 
 - **GS1.** The core's floor runs to 500 m from the Ring's plane and its walls stand there; the drawn walls stand at 470 m, their
   terraces from 434, all round but at the deck. A craft flown low into them goes through the picture before it meets a wall.
 - **GS2.** Nothing the land carries is solid in the core: houses, trees and bridges can be flown through and landed in.
-- **GS3.** The shaders' `sunReach` and the plain numbers' `sunOver` are written twice, term for term; one screen test compares them at
-  four places, not everywhere.
+- **GS3.** The shadows of trees, houses and hills come from a map with a sample every 4 m and a few steps along it: soft, and at
+  low one step only, so the far part of a long shadow is missing there.
 - **GS4.** The spokes' shadow is a lattice's average (two fifths of the light) round a solid lift tube, not each member's.
+
+### The walk's near world
+
+What is drawn within a couple of hundred metres of someone on foot in the open world promises (README, "The open Ring on foot").
+All in `web/test/ground.test.mjs`, but where another file is named. Each is shown able to fail by the change named.
+
+| # | Invariant | Why it holds | Enforced by |
+|---|---|---|---|
+| N1 | **What stops a walker is what they see.** | `houseSolids` and `buildHouse` ask the same fronts and the same furniture; the ground's heights and the water's edge are one function for the mesh and for the core. | "what stops a walker at a house…": 300 level rays at chest height meet the drawn wall and the solid within 0.42 m (a sill, a shutter), all but 4 % of them; some go in under an arcade first. Able to fail: arcades filled; walls moved 2 m. |
+| N2 | **No tile of the land has more solid things than the core holds**, and what stands in a stretch is a matter of the place alone. | 54 at most, of 96. | "no tile of the open land…", every fifth column of tiles, each stretch asked whole and in two. |
+| N3 | **Every face is wound the way it faces.** Nothing is inside out. | The kit's faces are wound from their corners. | Every shape, a house in 23, 20 bridges, against their own normals; a box's volume. Able to fail: a tube's or a box's side wound the other way. |
+| N4 | **Nothing built stands over 25 m**, and a house keeps to its plot and what is before its door. | The plan's own eaves and ridges, and stacks of a metre. | "a house stands on its own plot…". Able to fail: roofs raised. |
+| N5 | **A shore is one line with the land on its left**, and a quay's wall faces the water. | Marching squares over the plan's own distance to the water. | "a shore is one line…", every 3 m of both banks. Able to fail: a case turned about. |
+| N6 | **A way is there however far apart its points are, and its paving does not slide as one walks.** | Ways are cut by their stretches; the paving counts from a whole dozen of metres. | "a way is found near…". Able to fail: ways taken by their points; the count from anywhere. |
+| N7 | **The same moment has the same people, and none of them jumps.** | Where each is is worked out from the clock, not kept. | "people keep to their ways…". Able to fail: a pace forty times too fast. |
+| N8 | **The eye settles without a swing, and night looks darker than day.** | Exponential settling toward a compressed exposure. | "the light…". Able to fail: an eye that does not settle. |
+| N9 | **The shadows' maps move by whole texels**, so that an edge does not crawl under a walker. | `sunView` rounds its middle in the map's own axes. | "the light…". Able to fail: no rounding. |
+| N10 | **A tree's shadow lies where the Sun's line through it says.** | One Sun, from the readouts. | `ground-page.test.mjs`: the paving under a crown's shadow against the paving in the open, looked at from above. |
+| N11 | **The walk gives the Ring back whole.** The hole it cuts in the land from the air, its dimmer lamps and its exposure last a frame's drawing. | They are set before the frame and put back after its last slice. | `ground-page.test.mjs`, both tests. It found the hole left in the flight's Ring. |
+| N12 | **Nothing here is by chance, by the clock, or by a formula for the air**, and no shader leans on what GLSL leaves undefined. | Seeds, the flight's clock, `airTable`. | Two scans of the sources. |
+
+Known gaps:
+
+- **GN1.** Trees are not solid: where the plan's trees stand still differs with the graphics tier (their spacing), and the same walk must
+  be the same on every machine.
+- **GN2.** At low none of this is drawn: the walk has the land seen from the air alone, and a frame costs about half as much again as
+  the old picture did.
+- **GN3.** The terraces and the arcade at the walls' feet are still a shader's: no relief, and nothing to climb.
+- **GN4.** The roofed world is drawn as it was.
+- **GN5.** People walk through one another, and stop for nothing.
 
 ## The tolerances, and where they come from
 
