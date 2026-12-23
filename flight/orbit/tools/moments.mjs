@@ -28,7 +28,7 @@ const LONG = 300_000;   // a first frame in software compiles every shader; noth
 // What the moments' lines may call. until() steps the core until a test of its readouts holds: s the flight's, d
 // docking's, r the flight home's, k the deck's, a the open Ring's air's, l the autoland's. sunUp() is the sine of the
 // Sun's height over the horizon under the craft.
-const HELPER = `window.moments = {
+export const HELPER = `window.moments = {
   still() {
     const o = window.orbitSketch;
     for (const obj of [o.state, o.ctx.walk && o.ctx.walk.v]) {
