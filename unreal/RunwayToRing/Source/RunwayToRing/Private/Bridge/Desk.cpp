@@ -121,6 +121,7 @@ void Desk::handOver() {
 // ---- the keys ----
 
 void Desk::press(Press p) {
+    wordsIn_ = 0;   // what a key did shows in the next frame
     // what only changes what is shown
     switch (p) {
     case Press::Help: help_ = !help_; return;
@@ -567,7 +568,7 @@ const Picture& Desk::frame(double seconds, const Sticks& sticks) {
         for (const Pending& p : asked) {
             const int back = frame_.answers - p.serial;
             if (back < 0) rest.push_back(p);
-            else if (back < REQUEST_COMMANDS) answered(p, frame_.answer[back]);
+            else if (back < REQUEST_COMMANDS) { answered(p, frame_.answer[back]); wordsIn_ = 0; }
         }
         pending_.insert(pending_.begin(), rest.begin(), rest.end());
         if (skip_ != Skip::None && frame_.reached && outstanding_.empty()) {

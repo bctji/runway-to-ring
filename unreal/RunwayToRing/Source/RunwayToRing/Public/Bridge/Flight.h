@@ -74,7 +74,7 @@ struct Frame {
     long long tapeAt = 0, tapeEnd = 0;   // steps into the tape, and its length while it is replayed
     long long partedAt = -1;
     int reached = 0;                // 1 when `until` stopped the steps
-    int answers = 0;                // how many commands have been given since the Flight was claimed ...
+    int answers = 0;                // how many commands Requests have brought since the Flight was claimed ...
     int answer[REQUEST_COMMANDS] = {};   // ... and the core's answers to the last of them (Commands.h, give), the newest first
     double longestStep = 0;         // s of the machine's time that the last Request's slowest call of the core took, over its steps
 };
@@ -103,8 +103,9 @@ public:
 
 private:
     Flight();
-    void give(const Command& c, bool taped);
-    void begin(const Command& c);                 // a Start or a Scene: a flight, and a tape, begun
+    int give(const Command& c, bool taped);       // the core's answer
+    int begin(const Command& c);                  // a Start or a Scene: a flight, and a tape, begun
+    void answer(int a);
     void advance(int n);                          // n steps, the walk's with them, the marks made as they are passed
     void steps(int n, Until until, Frame* f);
     int nextStop(int n) const;                    // how many of n steps may be taken before something is due
