@@ -61,7 +61,8 @@ async function freshCore() {
 }
 
 // Play a moment and render it. spec: { moment (a name in MOMENTS), view ('chase', 'cockpit', 'from the Ring', 'deck'),
-// tier, seconds, volume, samples (give them back), args (the moment's own) }. Gives { measures, curve, said, log, seconds, ms }.
+// tier, seconds, volume, samples (give them back), args (the moment's own), deaf (fly it and leave the sound's part out) }.
+// Gives { measures, curve, said, log, seconds, ms, hash (the flight's, at its end) }.
 export async function render(spec) {
   const moment = MOMENTS[spec.moment];
   if (!moment) throw new Error(`no moment named ${spec.moment}: there are ${Object.keys(MOMENTS).join(', ')}`);
@@ -108,6 +109,7 @@ export async function render(spec) {
       const pose = cameraPose(L, s, axes, P, up);
       Object.assign(ctx, { cam: pose.eye, P, axes, up, alt: s.alt });
       ctx.camera.matrixWorldInverse.elements = viewMatrix(pose);
+      if (spec.deaf) return;
       sound.update(ctx);
       if (raf) { const f = raf; raf = null; f(ctx.now); }
     };
@@ -115,7 +117,7 @@ export async function render(spec) {
     for (let k = 1; k < Math.floor(seconds * fps); k++) ac.suspend(k / fps).then(() => { try { frame(k); } catch (e) { log.push(`frame ${k}: ${e.stack || e}`); } ac.resume(); });
     const t0 = performance.now(), buf = await ac.startRendering(), ms = performance.now() - t0;
     const channels = [buf.getChannelData(0), buf.getChannelData(1)];
-    const out = { measures: measure(channels), curve: loudnessCurve(channels, 0.4), short: loudnessCurve(channels, 3), said, log, seconds, ms, state: ctx.sound.state };
+    const out = { measures: measure(channels), curve: loudnessCurve(channels, 0.4), short: loudnessCurve(channels, 3), said, log, seconds, ms, state: ctx.sound.state, hash: core.hash() };
     if (spec.samples) out.samples = channels.map(base64);
     return out;
   } finally {
