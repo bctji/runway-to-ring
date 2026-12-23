@@ -26,7 +26,7 @@ export const WALK = {
   mastS: 2024, mastC: 176, mast: 48, mastW: 1, mastLow: 20, mastHigh: 40, grate: 2.5, climb: 0.8,
   endTall: 2.2, endWall: 0.3, gate: 8, gateC: 300,
   tilesRound: 980, tilesAcross: 32, tileN: 32, tileSolids: 96, land: 434, water: -0.9, bed: 0.25, bedFall: 0.12, bedLow: -3.2,
-  wade: 0.95, step: 0.45, rail: 0.35,
+  wade: 0.95, step: 0.5, rail: 0.35,
   ballKg: 0.43, ballCd: 0.47, ballHigh: 30, breeze: 1.1, breathPa: 70000, breathS: 7, breathBackS: 15, breathHands: 0.45,
 };
 

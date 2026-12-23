@@ -239,15 +239,18 @@ export function ladderView(t) {
 }
 
 // Where the hangar's screen is and how it is read: its face's middle, the way it faces, and the eye of whoever leans in to
-// it, ring frame. It stands on the bench against the back wall and faces spinward, tipped back a little.
-export const SCREEN = { high: 1.19, tip: 0.13, away: 0.5, wide: 0.4, tall: 0.3 };   // m, rad, m, m, m (chosen)
+// it, ring frame. It stands on the bench against the back wall and faces spinward, tipped back a little; the eye is a
+// little below the glass's middle, so that what is stuck on under the glass is in the picture with it.
+export const SCREEN = { high: 1.19, tip: 0.13, away: 0.57, below: 0.024, wide: 0.4, tall: 0.3 };   // m, rad, m, m, m, m (chosen)
 export function screenPose() {
   const th = WALK.screenS / RF, up = scale(outward(th), -1), sp = spinward(th);
   const face = add(scale(sp, Math.cos(SCREEN.tip)), scale(up, Math.sin(SCREEN.tip)));
   const top = add(scale(sp, -Math.sin(SCREEN.tip)), scale(up, Math.cos(SCREEN.tip)));
   const at = overFloor(th, 0, WALK.screenC, SCREEN.high);
-  return { at, face, top, eye: add(at, scale(face, SCREEN.away)) };
+  return { at, face, top, eye: add(add(at, scale(face, SCREEN.away)), scale(top, -SCREEN.below)) };
 }
+// The picture's height in degrees, leant in: the glass and the tape under it, and across it whole on a picture taller than wide.
+export const readingFov = (aspect) => (2 * Math.atan(Math.max(0.345, 0.225 / (SCREEN.away * aspect))) * 180) / Math.PI;
 
 // How hot the drive still is, 0 to 1, from when the craft came down (s): the glow it had, going as it cools.
 export const COOL_S = 80;

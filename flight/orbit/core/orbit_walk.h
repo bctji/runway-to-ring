@@ -129,7 +129,7 @@ extern "C" {
 #define OC_WALK_BED_FALL 0.12
 #define OC_WALK_BED_LOW_M -3.2
 #define OC_WALK_WADE_M 0.95
-#define OC_WALK_STEP_M 0.45       /* the highest step taken in the walker's stride: up it, or down it */
+#define OC_WALK_STEP_M 0.5        /* the highest step taken in the walker's stride: up it, or down it */
 #define OC_WALK_RAIL_M 0.35       /* how far a quay's rail keeps the walker's middle from its edge */
 
 /* The air. The ball is a football's weight and a smooth sphere's drag, in the air the Ring has at its height. A light
