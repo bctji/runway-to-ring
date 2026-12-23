@@ -975,7 +975,13 @@ place where one Earth gives way to another.
   `tools/country.mjs`), and between them, from a seed, sections with their roads and fields, creeks and their woods, stock
   ponds, the belts of timber and black prairie from west to east, and in the towns arterials a mile apart with streets,
   houses and big roofs between. Five square maps, 640 km across to 5 km, follow the eye and are drawn again by the
-  graphics card as it moves. It is good to the kilometre those lines are, and claims no more.
+  graphics card as it moves; the finer two also say how high what is on them stands, and are lit by that, so that sheds,
+  woods and houses throw their shadows as the Sun goes round. It is good to the kilometre those lines are, and claims no
+  more.
+- **What stands up** (`earth-standing.js`): sheds along the highways, houses along the suburbs' streets, trees, and copses
+  by the airfield's fence clear of every runway's line. Each is set on the very roof or canopy the map paints, for both
+  work its place out from the same whole numbers (over 90 % of the houses and 95 % of the sheds, on the graphics card); as
+  the eye climbs past 900 m the houses sink into the painting. Medium and high; low has the sheds and some trees.
 - **The night** (`earth-lights.js`, `earth-night.js`): each of 7,332 towns a cluster of lamps strewn along the roads that
   leave it, and strings of them along the roads between; round the start, street lamps along the very arterials drawn
   by day, porches, car parks and moving traffic; three downtowns of made-up towers with lit windows. The aurora hangs in

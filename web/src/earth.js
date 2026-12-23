@@ -26,6 +26,7 @@ import { CUMULUS_GLSL, CUMULUS_MAIN, CumulusPass, VOLUME } from './earth-cumulus
 import { GROUND_GLSL } from './earth-ground.js';
 import { paintLand, paintShape, temperature } from './earth-map.js';
 import { Night } from './earth-night.js';
+import { Standing } from './earth-standing.js';
 import { noiseBlocks } from './earth-noise.js';
 import { PRINT_GLSL, SKY_VIEW_GLSL, SkyView, airUniforms } from './earth-sky.js';
 import { paintWeather } from './earth-weather.js';
@@ -532,6 +533,8 @@ export class Earth {
     // what shines by night: drawn after the globe, the far part with it, the near part in the page's near scene (sky.js)
     this.night = new Night(this.uniforms, this.start);
     this.mesh.add(this.night.far);
+    this.standing = new Standing(this.uniforms, this.start);
+    this.night.near.add(this.standing.group);   // with the lamps and the towers, among the near things
     this.moon = null;   // { dir, lit }: where the Moon is (three.js axes) and how much of it is lit; sky.js keeps it
     this.time = 0;      // the flight's clock, s, and the device's pixels a CSS pixel: sky.js keeps them
     this.ratio = 1;
@@ -660,6 +663,7 @@ export class Earth {
     this.sky.setSize(q.skyWidth, q.skyRows, q.viewSteps);
     this.country.setSize(q.country);
     this.night.setQuality(q);
+    this.standing.set(this.blocks, q.lights);
     const costs = {
       BANDS: q.bands, CLOUD_SHADOWS: q.cloudShadows ? 1 : 0, GLITTER: q.glitter ? 1 : 0, RELIEF_BROAD: '8.0', RELIEF_FINE: '4.6',
     };
@@ -790,6 +794,7 @@ export class Earth {
     if (moonlit > 0) u.uSun.value.set(...this.moon.dir);
     this.sky.set(alt, this.up, u.uSun.value);
     this.night.update(camera, viewportHeight, this.ratio, this.time, [earthCentre[0], earthCentre[1] + RE, earthCentre[2]], alt, sun[1]);
+    this.standing.update(-earthCentre[0], earthCentre[2], alt);
     this.country.look(-earthCentre[0], earthCentre[2], alt, [u.uSun.value.x, -u.uSun.value.z, u.uSun.value.y]);   // the start frame's east and north of the eye
     u.uGain.value = moonlit > 0 ? 1 : exposure(airTables(), alt, up, sun, u.uCamFwd.value.toArray());
   }

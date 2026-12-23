@@ -126,8 +126,9 @@ export const HASH_GLSL = /* glsl */ `
 // The noise is a block that repeats. A level slice of it would come round again every few kilometres, in rows like a
 // wallpaper's; a slice tilted at no whole-number slope never does (of 6,000 slopes tried, the one that comes least near it
 // in 80 blocks east, north or between).
+export const TILT = [0.3787, 0.8029, -0.4603, 0.3578, -0.5857, -0.7273];   // where a step east goes in the block, and one north
 const TILT_GLSL = /* glsl */ `
-  const mat2x3 TILT = mat2x3(0.3787, 0.8029, -0.4603, 0.3578, -0.5857, -0.7273);
+  const mat2x3 TILT = mat2x3(${TILT.join(', ')});
 `;
 
 const GROUND = /* glsl */ `
@@ -147,6 +148,12 @@ const GROUND = /* glsl */ `
   float foot;
   vec4 grain(vec2 p, float size, float z) { return textureLod(uGrain, TILT * (p / size) + vec3(0.0, 0.0, z), log2(max(foot * uGrainN / size, 1.0))); }
   mat2 turn(float a) { float c = cos(a), s = sin(a); return mat2(c, s, -s, c); }
+
+  // How far p is from the nearest runway's line, run on past its ends, m: the five that lie north and south, and the two across.
+  float offRunways(vec2 p) {
+    float d = min(min(min(abs(p.x), abs(p.x + 365.0)), min(abs(p.x + 2310.0), abs(p.x + 2676.0))), abs(p.x - 1515.0));
+    return min(d, min(abs((p.x - 555.0) * 0.711 + (p.y + 479.0) * 0.703), abs((p.x + 5341.0) * 0.755 + (p.y + 676.0) * 0.656)));
+  }
 
   // A section's fields: its tone, how near the nearest edge, m.
   vec3 fields(vec2 p, float black, float red, out float edge) {
@@ -171,10 +178,12 @@ const GROUND = /* glsl */ `
   }
 
   // A town: arterial roads a mile apart, and between them half-mile tracts of houses or of big roofs or of open grass.
-  vec3 town(vec2 p, float near, vec3 grass, vec3 trees, float wood, float crowns, out float tall) {
+  // (earth-standing.js sets sheds, houses and trees up on the roofs and the canopy drawn here: change neither alone)
+  vec3 town(vec2 p, vec3 grass, vec3 trees, float wood, float crowns, out float tall) {
     tall = 0.0;
     vec2 tract = floor(p / (0.5 * MILE)), f = p / (0.5 * MILE) - tract;
-    float t = rnd(tract, 11.0), a = rnd(tract, 12.0);
+    // what a tract is goes by how near a highway its middle lies, so that it is one thing from side to side
+    float t = rnd(tract, 11.0), a = rnd(tract, 12.0), near = textureLod(uMarks, ((tract + 0.5) * 0.5 * MILE - uAt.xy) / (2.0 * uAt.z) + 0.5, 0.0).b;
     vec4 g = grain(p, 2400.0, 0.3);
     vec3 road = vec3(0.235, 0.225, 0.2), c;
     bool works = t < 0.09 + 0.42 * near, open = !works && t > 0.9;
@@ -267,7 +276,7 @@ const GROUND = /* glsl */ `
     float high = max(clamp(woods, 0.0, 1.0) * (1.0 - 0.75 * built) * (5.0 + 10.0 * crowns), 5.0 * hedge * (1.0 - rough));
     if (built > 0.0) {
       float tall, share = built * (1.0 - 0.7 * strip_ * (1.0 - built * 0.4));
-      all = mix(all, town(p, marks.b, pasture * 0.95, trees, wood, crowns, tall), share);
+      all = mix(all, town(p, pasture * 0.95, trees, wood, crowns, tall), share);
       high = mix(high, tall, share);
     }
     pond *= 1.0 - 0.8 * built;
@@ -283,11 +292,14 @@ const GROUND = /* glsl */ `
     float mown = 1.0 - smoothstep(-300.0, 250.0, max(fieldAt.x, fieldAt.y) + 500.0 * (b.b - 0.5));
     vec3 lawn = mix(vec3(0.160, 0.148, 0.095), vec3(0.120, 0.131, 0.074), c.r) * (0.88 + 0.24 * e.r);
     lawn *= 1.0 + 0.025 * (1.0 - smoothstep(2.0, 12.0, foot)) * sin(p.x * 6.2832 / 24.0);
+    // copses left to grow along its fence, out of the way of every runway (earth-standing.js, fence(), has the same)
+    float copse = mown > 0.0 ? smoothstep(-900.0, -700.0, max(fieldAt.x, fieldAt.y)) * smoothstep(0.62, 0.68, grain(p, 900.0, 0.45).b) * step(240.0, offRunways(p)) : 0.0;
+    lawn = mix(lawn, trees * 1.2, copse);
     all = mix(all, lawn, mown);
     pond *= 1.0 - mown;
     all = mix(all * vec3(1.32, 1.2, 1.0), vec3(0.034, 0.042, 0.032), pond);
     outTone = vec4(sqrt(clamp(all, 0.0, 1.0)), pond);
-    outHigh = vec4(high * (1.0 - mown) * (1.0 - pond) / TALL, 0.0, 0.0, 1.0);
+    outHigh = vec4(mix(high * (1.0 - pond), copse * (7.0 + 9.0 * crowns), mown) / TALL, 0.0, 0.0, 1.0);
   }
 `;
 const FULL_VERTEX = /* glsl */ `
