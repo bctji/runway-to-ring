@@ -360,7 +360,7 @@ const MAIN = /* glsl */ `
 
 const FRAGMENT = SHARED + MAIN;
 
-const DEFAULT = { mask: 4096, cities: 4096, map: 2048, weather: 1024, grain: 64, country: 1024, skyWidth: 64, skyRows: 128, viewSteps: 24, bands: 5, cloudShadows: 1, glitter: true, cumulusSteps: 40, cumulusShare: 0.5, lights: 0.7 };
+const DEFAULT = { mask: 4096, cities: 4096, map: 2048, weather: 1024, grain: 64, country: 1024, skyWidth: 64, skyRows: 128, viewSteps: 24, bands: 5, cloudShadows: 1, glitter: true, cumulusSteps: 40, cumulusShare: 0.5, lights: 0.7, homes: 1900 };
 const SUNLIGHT = 3.2;   // the irradiance three.js's own Sun has, for the craft and the Ring
 const DAY = 316;   // 12 November, the day the flight has unless another is asked for
 const RA = RE + RA_HEIGHT;
@@ -535,6 +535,7 @@ export class Earth {
     this.mesh.add(this.night.far);
     this.standing = new Standing(this.uniforms, this.start);
     this.night.near.add(this.standing.group);   // with the lamps and the towers, among the near things
+    this.gain = 1;      // the exposure of the view, uGain's value for all but the reflected sky
     this.moon = null;   // { dir, lit }: where the Moon is (three.js axes) and how much of it is lit; sky.js keeps it
     this.time = 0;      // the flight's clock, s, and the device's pixels a CSS pixel: sky.js keeps them
     this.ratio = 1;
@@ -555,6 +556,9 @@ export class Earth {
       this.country.draw(renderer, this.uniforms.uGrain, this.uniforms.uGrainN);
       const cube = Boolean(target && target.isWebGLCubeRenderTarget);
       this.night.far.visible = !cube;
+      // The reflected sky lights metal and glass, and those are lit by the scene's own lamps at a day's exposure: opened
+      // as far as an eye's at night, a glow along the limb would light the Ring's hull like a lamp.
+      this.uniforms.uGain.value = cube ? Math.min(this.gain, 1.5) : this.gain;
       if (cube) this.uniforms.uVolumeOn.value = 0;   // the reflected sky takes the flat clouds
       else {
         this.setCamera(camera, this.viewportHeight);
@@ -663,7 +667,7 @@ export class Earth {
     this.sky.setSize(q.skyWidth, q.skyRows, q.viewSteps);
     this.country.setSize(q.country);
     this.night.setQuality(q);
-    this.standing.set(this.blocks, q.lights);
+    this.standing.set(this.blocks, q.lights, q.homes);
     const costs = {
       BANDS: q.bands, CLOUD_SHADOWS: q.cloudShadows ? 1 : 0, GLITTER: q.glitter ? 1 : 0, RELIEF_BROAD: '8.0', RELIEF_FINE: '4.6',
     };
@@ -796,7 +800,7 @@ export class Earth {
     this.night.update(camera, viewportHeight, this.ratio, this.time, [earthCentre[0], earthCentre[1] + RE, earthCentre[2]], alt, sun[1]);
     this.standing.update(-earthCentre[0], earthCentre[2], alt);
     this.country.look(-earthCentre[0], earthCentre[2], alt, [u.uSun.value.x, -u.uSun.value.z, u.uSun.value.y]);   // the start frame's east and north of the eye
-    u.uGain.value = moonlit > 0 ? 1 : exposure(airTables(), alt, up, sun, u.uCamFwd.value.toArray());
+    u.uGain.value = this.gain = moonlit > 0 ? 1 : exposure(airTables(), alt, up, sun, u.uCamFwd.value.toArray());
   }
 
   // Bytes the textures hold, for the page's report (with their mipmaps, a third more).

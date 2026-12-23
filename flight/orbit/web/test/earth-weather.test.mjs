@@ -84,7 +84,7 @@ test('a heap is taller the thicker the cloud, and one is inside it only between 
   assert.ok(heapTop(0.1) < heapTop(0.3) && heapTop(1) <= FAIR.top && heapTop(0) >= FAIR.base);
   let found = 0;
   for (let i = 0; i < 6000 && found < 25; i++) {
-    const lat = 33.4 + ((i * 0.0137) % 1.4), lon = -98.6 + ((i * 0.0291) % 1.5), h = lowAt(world, direction(lat, lon), weatherAt(world, lat, lon));
+    const lat = 29 + ((i * 0.0137) % 2.4), lon = -98 + ((i * 0.0291) % 3.5), h = lowAt(world, direction(lat, lon), weatherAt(world, lat, lon));
     if (h < 0.3) continue;
     found++;
     assert.ok(insideCloud(world, lat, lon, 1700) > 0.2, `${lat}, ${lon}: ${insideCloud(world, lat, lon, 1700)} at 1,700 m where the cloud stands ${h.toFixed(2)}`);

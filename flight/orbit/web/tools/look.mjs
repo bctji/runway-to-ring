@@ -145,7 +145,8 @@ async function main() {
       p.on('pageerror', (e) => errs.push(e.message));
       p.on('console', (m) => { if ((m.type() === 'error' || m.type() === 'warning') && !/GPU stall/.test(m.text())) errs.push(m.text().slice(0, 1500)); });
       try {
-        const url = `${pathToFileURL(page0).href}?q=${q}&res=fixed${cfg.date ? `&date=${cfg.date}` : ''}${cfg.at ? `&at=${cfg.at}` : ''}${extra}`;
+        // (an `at` of any kind leaves out the page's title screen)
+        const url = `${pathToFileURL(page0).href}?q=${q}&res=fixed${cfg.date ? `&date=${cfg.date}` : ''}&at=${cfg.at || 1}${extra}`;
         await p.goto(url, { timeout: 180000 });
         await p.waitForFunction(() => window.orbitSketch || /^Failed/.test((document.querySelector('#status') || {}).textContent || ''), null, { timeout: 180000 });
         const st = await p.$eval('#status', (e) => e.textContent);
