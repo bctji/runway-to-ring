@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { AUTO, RING } from './core.js';
 import { AL_PH, AUTOLAND_OUT, autolandCommand, autolandLines, autolandStatus, byHand, engagedText, onApproach, padText, phaseOf, refusedText, wavedText } from './autoland-hud.js';
-import { FIX_OUT, approachEye, aside, cockpitLook, overPad, ringFrame, smooth, standEye, velocityOver, waysAt } from './autoland-math.js';
+import { FIX_OUT, approachEye, aside, behindYoke, cockpitLook, overPad, ringFrame, smooth, standEye, velocityOver, waysAt } from './autoland-math.js';
 import { PANEL_CSS, Panel } from './autoland-panel.js';
 import { SkyPath } from './autoland-path.js';
 import { Flown, LENS, SIZE, lensFor, offCentre, placePanel } from './autoland-score.js';
@@ -27,9 +27,18 @@ const CSS = `
 body.approach #fpm, body.approach #target { display: none !important; }
 body.approach #readouts { height: 34px; line-height: 34px; padding-top: 0; padding-bottom: 0; max-width: 38ch; }
 @media (pointer: coarse) { body.approach #readouts { display: none; } }
-@media (pointer: coarse) and (orientation: landscape) { body.approach #tour-caption { left: calc(24px + min(336px, 45vw)); right: 72px; top: 62px; width: auto; max-width: none; transform: none; } }
+/* with a mouse, the buttons go from the view on the approach, all but a word where they are, and come back as it reaches them */
+@media (hover: hover) and (pointer: fine) {
+  #buttons > .group { transition: opacity 0.4s; }
+  #buttons::before { content: "MENU"; position: absolute; right: 0; top: 0; padding: 9px 16px; border-radius: 6px; background: var(--glass); border: 1px solid var(--line); color: var(--ink); font: 600 11px/1 var(--sans);
+    letter-spacing: 0.08em; opacity: 0; pointer-events: none; transition: opacity 0.4s; }
+  body.approach #buttons:not(:hover):not(:focus-within) > .group { opacity: 0; }
+  body.approach #buttons:not(:hover):not(:focus-within)::before { opacity: 1; }
+}
+@media (pointer: coarse) and (orientation: landscape) { body.approach #tour-caption { left: calc(24px + min(336px, 45vw)); right: 72px; width: auto; max-width: none; transform: none; } }
 #al-pad i { position: absolute; left: -15px; top: -11px; width: 28px; height: 20px; border: solid #ff7ad9; border-width: 0 1.5px; border-radius: 3px; filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.9)); }
-#al-pad span { position: absolute; left: 0; top: -31px; transform: translateX(-50%); font: 600 11px/1 var(--mono); letter-spacing: 0.06em; color: #ffd0f1; white-space: nowrap; text-shadow: var(--shadow); }
+#al-pad span { position: absolute; left: 22px; top: -6px; font: 600 12px/1 var(--mono); letter-spacing: 0.06em; color: #ffd0f1; white-space: nowrap; text-shadow: var(--shadow); }
+#al-pad { transition: opacity 0.4s; }
 #al-way i, #al-fd i { position: absolute; left: -9px; top: -9px; width: 14px; height: 14px; border: 2px solid var(--vector); border-radius: 50%; box-shadow: 0 0 3px rgba(0, 0, 0, 0.8), inset 0 0 3px rgba(0, 0, 0, 0.6); }
 #al-way i::before, #al-way i::after { content: ""; position: absolute; top: 6px; width: 12px; height: 2px; background: var(--vector); box-shadow: 0 0 3px rgba(0, 0, 0, 0.8); }
 #al-way i::before { left: -14px; } #al-way i::after { right: -14px; }
@@ -158,12 +167,8 @@ export const autoland = {
     // the path in the sky
     this.shown = step(this.shown, flying && phase !== AL_PH.waveoff ? 1 : 0, dt / 1.5);
     this.path.aim(pad);
-    const ratio = ctx.renderer.getPixelRatio(), over = phase >= AL_PH.hover && phase <= AL_PH.landed;
-    this.path.update({
-      at: al.toGo, shown: this.shown, t: ctx.now / 1000, ratio, pixel: ((2 * Math.tan((ctx.camera.fov * Math.PI) / 360)) / Math.max(1, ctx.renderer.domElement.height)) * ratio,
-      close: (22 * Math.tan(Math.PI / 6)) / Math.tan((ctx.camera.fov * Math.PI) / 360),   // the same on the screen by any lens
-      near: over ? Math.max(0.4, 1 - smooth(DECK.gate, DECK.hover, al.height)) : 0,
-    });
+    const over = phase >= AL_PH.hover && phase <= AL_PH.landed;
+    this.path.update(ctx, { at: al.toGo, shown: this.shown, near: over ? Math.max(0.4, 1 - smooth(DECK.gate, DECK.hover, al.height)) : 0 });
     this.mark(ctx, { F, place, velocity, pad, flying, hand });
     // the instrument
     if ((flying || watching || this.score) && s.crashed === 0) {
@@ -200,7 +205,7 @@ export const autoland = {
     const rect = (id) => { const e = document.getElementById(id), r = e && e.getBoundingClientRect(); return r && r.width > 0 && r.height > 0 ? r : null; };
     const caption = document.getElementById('tour-caption'), words = caption && caption.classList.contains('shown') ? rect('tour-caption') : null;   // the tour's, over the view
     const top = rect('top'), list = rect('readouts'), stick = rect('stick'), throttle = rect('throttle'), buttons = rect('buttons');
-    const foot = top ? top.bottom + 6 : 60, told = words ? words.bottom + 6 : 0, least = (...rs) => Math.min(H - 12, ...rs.filter(Boolean).map((r) => r.top));
+    const foot = top ? top.bottom + 6 : 8, told = words ? words.bottom + 6 : 0, least = (...rs) => Math.min(H - 12, ...rs.filter(Boolean).map((r) => r.top));
     const beside = !touch && buttons && buttons.bottom > H - 12 - SIZE.h - 6 ? buttons.left : W;   // the buttons, where they come down as far as the panel
     const panel = !touch ? placePanel(W, H, { top: foot, told, left: list ? list.right : 0, right: beside })
       : W > H ? placePanel(W, H, { top: foot, told, low: least(stick), under: least(buttons), right: throttle ? throttle.left : W, touch })
@@ -246,6 +251,7 @@ export const autoland = {
     const far = (v) => this.screen(ctx, scale(unit(F.fromRing(v)), 1e4), true);
     const near = flying && phase >= AL_PH.capture && phase <= AL_PH.convert || hand;
     show('pad', near && !outside && al.toGo > 260 ? this.screen(ctx, F.point(overPad(pad, 0, 0))) : null);
+    this.marks.pad.style.opacity = behindYoke(F.place(ctx.cam), overPad(pad, 0, 0)) ? 0.25 : 1;   // on the bridge in the way it would stand like a sign of the bridge's
     if (this.named !== pad) { this.marks.pad.lastChild.textContent = padName(pad).toUpperCase(); this.named = pad; }
     const going = flying && !outside && (hand || view === 'cockpit') && phase !== AL_PH.waveoff && length(velocity) > 3;
     show('way', going ? far(velocity) : null);

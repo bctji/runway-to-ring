@@ -431,7 +431,7 @@ certified in `evidence/`):
 | what it costs, from the hold point | 711 kg of 4,388: 410 m/s of delta-v against the deck's own 221.5 m/s; the burn out 105 kg, the coast 2, the final burn 513, the descent from the gate 91 |
 | the take-off | straight up for 8.6 s, the climb out to 28.4 s, the coast to 108.1 s, at the hold point at 122.6 s: 730 kg; up through the roof's height 615 m from the sector's centre and never under it again; held 0.6 m off the hold point 20 s on |
 | from the pad, home | the take-off, then RETURN from the hold point: on 17C 1.65 h later, 430 m past the threshold, 0.02 m off the centreline, sinking 0.73 m/s; stopped 2,086 m along; 378 kW/m² at the most, 1.64 g; 413 kg for the flight home |
-| the deck's markings and lamps | seven draws: the pads on one texture, the white, yellow and black marks one geometry each, the 48 edge lights and the lead-in lights instanced (455 before); by the frame meter, on the low tier by the Ring, 576 draws a frame before and 128 after |
+| the deck's markings and lamps | five draws: the pads on one texture, the white, yellow and black marks one geometry each, and every lamp, the pads' 48 edge lights and the lead-in lights, a point of one (`web/src/lamps.js`; 455 before, seven until 2026-12-23); by the frame meter, on the low tier by the Ring, 576 draws a frame before and 128 after |
 
 Every number here is chosen to make a landing that can be flown from a keyboard and shows the physics.
 None of them describes a real aircraft, ship or station.
@@ -1637,25 +1637,27 @@ and on round overhead. The view is aimed between the craft and the pad, at the m
 and the lens widens on a screen that leaves little. As the craft slows, the eye swings 38° to its left, so that the pad is
 seen past it and not behind it, and over the pad comes down to 5 m over the deck for the touch. It is worked out from where
 the craft is and nothing else. V: the cockpit, where the eye follows the pad down as it sinks under the nose, by 24° at the
-most; and from beside the pad, at a person's height, by a lens that keeps the craft one size until it is near. The drag and
-the wheel turn and draw in the first and the last.
+most; and from the deck past the pad, at a person's height, by a lens that keeps the craft one size while it is far and then
+widens to have it and the pad in one picture. The drag and the wheel turn and draw in the first and the last.
 
 **The instrument** (`web/src/autoland-panel.js`; its readings and its place in `autoland-score.js`), at the foot of a
 desktop's screen, over the thumbs' controls on a phone, beside them on a phone on its side:
 
 | part | shows |
 |---|---|
-| the head | the phase, boxed for five seconds when it changes; the pad; the way to go and the time; the six phases as a line filling |
-| the gate | the next gate and the craft from behind, at one scale: keep the one in the other. A dot is 5 m up and down and 10 m to a side, two dots its edges. Over the pad, the pad from above and the drift |
-| the wheel | the Ring from its side, to scale: the arc of floor still to go, from the whole wheel by the hub to the pad and 74 m over it at the end; the path, the gates, the air as dense as it is, the craft as it is pitched, and its weight as an arrow |
-| the numbers | the speed with its schedule's bug; the pull, 0.38 g at the fix to 1.00; the air, nothing and how far below it begins, then the count up through the last 50 m, with its pressure |
-| the foot | the sink, the height, the propellant used and how much is spare over the 1,500 kg reserve |
+| the head | what the craft is doing in plain words, boxed for five seconds when it changes; the way to go and the time; under them the six phases by a pilot's names, a line each that fills |
+| the gate | the next gate and the craft from behind, at one scale: keep the one in the other. A dot is 5 m up and down and 10 m to a side, two dots its edges. Under it how far off, or for a person flying, which way to go. Over the pad, the pad from above and the drift |
+| the wheel | the Ring from its side, with its scale: the arc of floor still to go, from the whole wheel by the hub to the pad and 74 m over it at the end; the path, the gates, the air as dense as it is, the craft as it is pitched, and its weight as an arrow |
+| the numbers | the speed, with a mark where the schedule has it; the weight, 0.38 g at the fix to 1.00; the air, nothing and how far below it begins, then the count up through the last 50 m, with its pressure |
+| the foot | the height, from the wheels, as everywhere on the page; the sink; the propellant used, and what will be left in the tank once down, amber under the 1,500 kg it takes to leave |
 
-While it is up, the page's readouts draw in to their first line, and the marks for the hub and the orbit's velocity go.
+A colour means one thing: pink the path and what the guidance wants, blue what is measured, violet the weight, amber only what
+is not as it should be. While it is up, the page's readouts draw in to their first line, the marks for the hub and the orbit's
+velocity go, and the buttons fold away behind a word, MENU, until the mouse is over it.
 
 **By hand.** Space takes the craft on the approach, on the deck's hold, with the throttle where it asks for the sink the
-craft has; Space again gives it back. The instrument stays, and two marks come up in the view: the way the craft is going
-over the wheel, and the way the autoland's guidance would go (a magenta ring). Put the one in the other, through the gates.
+craft has; Space again gives it back. The instrument stays, and two marks come up in the view: a blue ring, the way the craft
+is going over the wheel, and a pink one, the way the autoland's guidance would go. Put the blue in the pink, through the gates.
 W goes faster and let go it slows, by itself, at 2 m/s²; = and − set the sink; A and D go across.
 
 **The score**, once down, for a person or the crew: 60 for the path, judged every ten metres of the way as the worst of
@@ -1667,6 +1669,11 @@ part is judged.
 **On the map** (N), while the craft is on the deck's business the Ring's view is the wheel, seen down its axis and turning
 with it: the pads and the path stand still, the craft's track winds in to them, and beside it is the arc still to go
 (`web/src/map-ring.js`).
+
+**Flown** on the core itself (`test/autoland-core.test.mjs`): from the hold point to the pad in 220 s on 1,370 kg, down at
+0.25 m/s on the pad's centre, and scored 99; 192 to 235 s from seven moments of the wheel's turn. By hand, a scripted person
+who has the fix, the two marks to look at five times a second and only the keys lands at 0.27 m/s, 0.7 m from the centre,
+through every gate, and scores 97.
 
 What it costs: 4 draws, 678 triangles and 101 points a frame, and 1.2 ms of the page's own code at the median on the machine it
 was built on, at 1280 × 720.
