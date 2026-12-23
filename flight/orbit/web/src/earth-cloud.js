@@ -5,11 +5,15 @@
 // the Sun and grey on the side away, thin edges glow when the Sun is behind them, and both layers throw their
 // shadows on whatever lies under. MIT.
 
-import { LAYERS } from './earth-weather.js';
+import { VOLUME } from './earth-cumulus.js';
+import { FAIR, LAYERS } from './earth-weather.js';
 
 export const CLOUD_GLSL = /* glsl */ `
   uniform sampler2D uWeather;   // low cloud's share and kind, high cloud's share, storms
   uniform float uWeatherTexel;  // m a texel at the equator
+  uniform vec3 uSiteUp;         // the start, Earth-fixed
+  uniform sampler2D uVolume;    // the low cloud near a low eye, drawn with its depth (earth-cumulus.js)
+  uniform float uVolumeOn;      // how much of it stands for the flat cloud here: 1 low down, 0 from 25 km up
   const float LOW_AT = ${LAYERS.low.toFixed(1)};
   const float HIGH_AT = ${LAYERS.high.toFixed(1)};
 
@@ -23,6 +27,8 @@ export const CLOUD_GLSL = /* glsl */ `
   // tens of kilometres wide, by the map's kind.
   float lowAt(vec3 q, vec4 w, float foot) {
     if (w.r < 0.01) return -1.0;
+    // none within some kilometres of the airfield, whose own drawing stands before the clouds
+    float open = smoothstep(${FAIR.clear.toFixed(1)}, ${(FAIR.clear * 1.7).toFixed(1)}, distance(q, uSiteUp * RE));
     vec4 a = textureLod(uGrain, q / 131000.0 + 0.13, grainLod(foot, 131000.0));
     vec4 b = textureLod(uGrain, TURN * q / 16500.0 + 0.09 * a.rgb, grainLod(foot, 16500.0));
     float share = w.r * mix(0.3 + 1.4 * a.g, 1.0, max(w.g, smoothstep(0.55, 0.95, w.r)));
@@ -32,7 +38,7 @@ export const CLOUD_GLSL = /* glsl */ `
       sheet = 0.42 * c.b + 0.26 * a.b + 0.2 * b.b + 0.12 * a.r;
     }
     float n = clamp((mix(puffs, sheet, w.g) - 0.5) * 1.8 + 0.5, 0.0, 1.0);
-    return n - 1.0 + share;
+    return n - 1.0 + share - 0.6 * (1.0 - open);
   }
   // And high cloud: fibres drawn out along the winds, and over storms a white shield with a broken edge.
   float highAt(vec3 q, vec4 w, float foot) {
@@ -76,6 +82,14 @@ export const CLOUD_GLSL = /* glsl */ `
     for (int k = 0; k < 2; k++) {
       // the farther layer first: from above the low one, from below the high
       bool isLow = (k == 0) == (uAlt > HIGH_AT || (uAlt > LOW_AT && b < 0.0));
+      if (isLow && uVolumeOn > 0.0) {
+        // four looks about the pixel: they average the walk's dither away, and leave a heap's own edge soft
+        vec2 px = 0.85 / vec2(textureSize(uVolume, 0));
+        vec4 v = 0.25 * uVolumeOn * (textureLod(uVolume, screenUV + px, 0.0) + textureLod(uVolume, screenUV - px, 0.0)
+          + textureLod(uVolume, screenUV + vec2(px.x, -px.y), 0.0) + textureLod(uVolume, screenUV + vec2(-px.x, px.y), 0.0));
+        c = c * (1.0 - v.a) + v.rgb;
+        hidden = hidden + (1.0 - hidden) * v.a;
+      }
       float h = isLow ? LOW_AT : HIGH_AT, t = shellAt(b, h);
       if (t <= 0.0 || (tEnd > 0.0 && t > tEnd)) continue;
       vec3 p = o + d * t, n = normalize(p), e = uToEcef * n;
@@ -107,7 +121,7 @@ export const CLOUD_GLSL = /* glsl */ `
       vec3 Tc = uAlt > h ? (uAlt > AIR_TOP ? airT(h, up) : clamp(airT(h, up) / max(airT(uAlt, -b / (RE + uAlt)), vec3(1e-3)), 0.0, 1.0)) : clamp(airT(uAlt, b / (RE + uAlt)) / max(airT(h, -up), vec3(1e-3)), 0.0, 1.0);
       vec3 before = light * clamp((1.0 - Tc) / max(1.0 - through, vec3(1e-3)), 0.0, 1.0);
       float fade = smoothstep(0.004, 0.03, cosv);   // edge on, a layer has no depth here: let it go
-      alpha *= fade;
+      alpha *= fade * (isLow ? 1.0 - uVolumeOn * (1.0 - smoothstep(${VOLUME.near.toFixed(1)}, ${VOLUME.far.toFixed(1)}, t)) : 1.0);
       c = c * (1.0 - alpha) + (lit * Tc + before) * alpha;
       hidden = hidden + (1.0 - hidden) * alpha;
       } }

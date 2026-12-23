@@ -142,20 +142,20 @@ const GROUND = /* glsl */ `
     float t = rnd(tract, 11.0), a = rnd(tract, 12.0);
     vec4 g = grain(p, 2400.0, 0.3);
     vec3 road = vec3(0.235, 0.225, 0.2), c;
-    bool works = t < 0.13 + 0.55 * near, open = !works && t > 0.9;
+    bool works = t < 0.09 + 0.42 * near, open = !works && t > 0.9;
     float sharp = 1.0 - smoothstep(5.0, 15.0, foot);
     if (works) {   // sheds, stores and their car parks
-      vec2 q = p / 210.0, cell = floor(q), u = abs(q - cell - 0.5) * 2.0;
+      vec2 q = p / (a < 0.4 ? 155.0 : a < 0.75 ? 235.0 : 340.0), cell = floor(q), u = abs(q - cell - 0.5) * 2.0;
       float r = rnd(cell, 13.0), s = rnd(cell, 14.0);
       vec2 size = vec2(0.45 + 0.38 * r, 0.4 + 0.4 * s);
-      vec3 roof = r < 0.55 ? vec3(0.42, 0.41, 0.39) * (0.75 + 0.5 * s) : r < 0.8 ? vec3(0.24, 0.225, 0.2) : vec3(0.15, 0.14, 0.13);
+      vec3 roof = r < 0.34 ? vec3(0.40, 0.39, 0.37) * (0.7 + 0.5 * s) : r < 0.7 ? vec3(0.235, 0.22, 0.195) : vec3(0.15, 0.14, 0.13);
       float on = (1.0 - smoothstep(size.x - 0.04, size.x + 0.04, u.x)) * (1.0 - smoothstep(size.y - 0.04, size.y + 0.04, u.y));
       vec3 lot = mix(vec3(0.13, 0.13, 0.125), grass, step(0.78, rnd(cell, 15.0)));
       c = mix(vec3(0.225, 0.215, 0.195), mix(lot, roof, on), 1.0 - smoothstep(40.0, 130.0, foot));
     } else if (open) {
       c = mix(grass * 0.9, trees, smoothstep(0.62, 0.72, g.b));
     } else {   // streets that curve a little, houses either side of them, yards and trees
-      vec2 q = turn(a < 0.45 ? 0.0 : (a - 0.72) * 1.7) * p + 46.0 * (grain(p, 900.0, 0.7).rg - 0.5);
+      vec2 q = turn(a < 0.45 ? 0.0 : (a - 0.72) * 1.7) * p + 210.0 * (textureLod(uGrain, vec3(p / 5200.0, 0.7), max(2.0, log2(uGrainN / 16.0))).rg - 0.5);
       float row = floor(q.y / 76.0), y = q.y - (row + 0.5) * 76.0, lot = floor(q.x / 20.0), x = q.x - (lot + 0.5) * 20.0;
       vec2 id = vec2(lot, row * 2.0 + step(0.0, y));
       float r = rnd(id, 16.0), s = rnd(id, 17.0), cross_ = abs(fract(q.x / 230.0) - 0.5) * 230.0;
@@ -221,11 +221,11 @@ const GROUND = /* glsl */ `
     // the airfield's own grass, mown, and nothing planted or dug on it
     vec2 fieldAt = abs(p - vec2(-900.0, -1150.0)) - vec2(3500.0, 4300.0);
     float mown = 1.0 - smoothstep(-300.0, 250.0, max(fieldAt.x, fieldAt.y) + 500.0 * (b.b - 0.5));
-    vec3 lawn = mix(vec3(0.158, 0.145, 0.070), vec3(0.128, 0.132, 0.056), c.r) * (0.9 + 0.2 * e.r);
-    lawn *= 1.0 + 0.045 * (1.0 - smoothstep(2.0, 12.0, foot)) * sin(p.x * 6.2832 / 24.0);
+    vec3 lawn = mix(vec3(0.146, 0.133, 0.094), vec3(0.116, 0.118, 0.074), c.r) * (0.86 + 0.28 * e.r);
+    lawn *= 1.0 + 0.025 * (1.0 - smoothstep(2.0, 12.0, foot)) * sin(p.x * 6.2832 / 24.0);
     all = mix(all, lawn, mown);
     pond *= 1.0 - mown;
-    all = mix(all, vec3(0.034, 0.042, 0.032), pond);
+    all = mix(all * 1.2, vec3(0.034, 0.042, 0.032), pond);
     gl_FragColor = vec4(sqrt(clamp(all, 0.0, 1.0)), pond);
   }
 `;
@@ -313,7 +313,6 @@ export const COUNTRY_GLSL = /* glsl */ `
   uniform vec4 uCountryAt[${LEVELS.length}];   // each map's middle, m east and north of the start; half its side; a texel, m
   uniform vec2 uCountryOn;     // how many of them are drawn; nought: none
   uniform vec2 uEyeSite;       // the eye, m east and north of the start
-  uniform vec3 uSiteUp;        // the start, Earth-fixed
   // The country at p: its tone, and in the last how much of it is water. finest first, each eased into the next.
   vec4 countryAt(vec2 p, float foot) {
     vec4 c = vec4(0.0);

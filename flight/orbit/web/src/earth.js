@@ -21,6 +21,7 @@ import * as THREE from 'three';
 import { AIR_GLSL, airTables, exposure } from './earth-air.js';
 import { CLOUD_GLSL } from './earth-cloud.js';
 import { COUNTRY_GLSL, Country, REACH } from './earth-country.js';
+import { CUMULUS_GLSL, CUMULUS_MAIN, CumulusPass, VOLUME } from './earth-cumulus.js';
 import { GROUND_GLSL } from './earth-ground.js';
 import { paintLand, paintShape, temperature } from './earth-map.js';
 import { noiseBlocks } from './earth-noise.js';
@@ -70,7 +71,7 @@ const VERTEX_BAND = /* glsl */ `
   }
 `;
 
-const FRAGMENT = /* glsl */ `
+const SHARED = /* glsl */ `
   precision highp float;
   uniform mat4 uInvProj;
   uniform mat4 uCamWorld;
@@ -99,6 +100,7 @@ const FRAGMENT = /* glsl */ `
   ${AIR_GLSL}
   ${SKY_VIEW_GLSL}
 
+  vec2 screenUV;             // the pixel's place in the picture, 0 to 1
   ${GROUND_GLSL}
   ${CLOUD_GLSL}
   ${COUNTRY_GLSL}
@@ -128,7 +130,7 @@ const FRAGMENT = /* glsl */ `
     return vec3(0.08, 0.32, 0.12) * 0.035 * exp(-pow((hc - 95000.0) / 6000.0, 2.0)) * smoothstep(0.05, -0.25, dot(normalize(pt), uSun));
   }
 
-  #if EARTH_PASS != 2
+  #if EARTH_PASS != 2 && EARTH_PASS != 4
   // All the light along a ray: its colour (before the camera's gain) and alpha, the sky's transmittance,
   // which the blending keeps of what is behind (0 on the ground); tHit: how far the ground is, or -1.
   // SMOOTH_ONLY leaves out the sky's two sharp things, the Sun's disc and the airglow's line, for the pass
@@ -144,7 +146,7 @@ const FRAGMENT = /* glsl */ `
     vec3 T, light = uSunE * skyLight(d, tEarth > 0.0, nu, T);   // the air's light along the ray, and what comes through it
     // looking down through the air from above it, less of its veil than there is, as a photographer's filter takes it,
     // so that the land keeps its colours; all of it toward the horizon and from low down
-    if (tEarth > 0.0) light *= mix(1.0, uVeil, smoothstep(2500.0, 30000.0, uAlt) * smoothstep(0.06, 0.4, dot(d, uEarthC) / (RE + uAlt)));
+    if (tEarth > 0.0) light *= mix(1.0, uVeil, smoothstep(600.0, 16000.0, uAlt) * smoothstep(0.06, 0.4, dot(d, uEarthC) / (RE + uAlt)));
     vec3 natural = vec3(0.0), lamps = vec3(0.0);
     // the clouds first: what they add, and how much of what is behind they hide
     WHEN(tEarth > 0.0 || uAlt < AIR_TOP * 0.5 || b * b > dot(o, o) - (RE + 20000.0) * (RE + 20000.0)) {
@@ -265,7 +267,7 @@ const FRAGMENT = /* glsl */ `
     return cE > 0.0 && b < 0.0 && discE > 0.0 ? cE / (-b + sqrt(discE)) : -1.0;
   }
 
-  #if EARTH_PASS >= 2
+  #if EARTH_PASS == 2 || EARTH_PASS == 3
     // The pixels worked out in full where the Earth is worked out at a fraction of the picture's size: the
     // band round the limb, between two cones round the direction of the Earth's centre, and round the Sun.
     // The composite (2) draws every pixel but these and the band (3) only these, each deciding by this same
@@ -290,6 +292,9 @@ const FRAGMENT = /* glsl */ `
     uniform sampler2D uLow;
   #endif
 
+`;
+
+const MAIN = /* glsl */ `
   void main() {
     #if EARTH_PASS >= 2
       vec3 d = pixelRay();
@@ -300,14 +305,18 @@ const FRAGMENT = /* glsl */ `
     #if EARTH_PASS == 2
       if (band) discard;
       float tHit = hitOf(d);
-      vec2 uv = (gl_FragCoord.xy - uViewport.xy) / uViewport.zw;
-      vec4 c = textureLod(uLow, uv, 0.0);   // bilinear; no mipmaps, and after a discard no derivatives to choose one by
+      vec4 c = textureLod(uLow, (gl_FragCoord.xy - uViewport.xy) / uViewport.zw, 0.0);   // bilinear; no mipmaps, and after a discard no derivatives to choose one by
       if (tHit > 0.0) c.a = 0.0;
       else c.rgb += airglow(-uEarthC, d, dot(-uEarthC, d));
       if (uDebug == 5) c = vec4(0.0, 0.0, 0.0, 0.0);   // what the band draws shows magenta; the rest black
     #else
       #if EARTH_PASS == 3
         if (!band) discard;
+      #endif
+      #if EARTH_PASS == 3
+        screenUV = (gl_FragCoord.xy - uViewport.xy) / uViewport.zw;
+      #else
+        screenUV = vNdc * 0.5 + 0.5;
       #endif
       float tHit;
       vec4 c = shade(d, tHit);
@@ -331,7 +340,9 @@ const FRAGMENT = /* glsl */ `
   }
 `;
 
-const DEFAULT = { mask: 4096, cities: 4096, map: 2048, weather: 1024, grain: 64, country: 1024, skyWidth: 64, skyRows: 128, viewSteps: 24, bands: 5, cloudShadows: 1, glitter: true };
+const FRAGMENT = SHARED + MAIN;
+
+const DEFAULT = { mask: 4096, cities: 4096, map: 2048, weather: 1024, grain: 64, country: 1024, skyWidth: 64, skyRows: 128, viewSteps: 24, bands: 5, cloudShadows: 1, glitter: true, cumulusSteps: 40, cumulusShare: 0.5 };
 const DAY = 316;   // 12 November, the day the flight has unless another is asked for
 const RA = RE + RA_HEIGHT;
 
@@ -397,7 +408,7 @@ export class Earth {
       uNear: { value: 1 },
       uFar: { value: 1e8 },
       uGain: { value: 1 },
-      uLook: { value: new THREE.Vector4(1.3, 0.2, 0.26, 0.42) },
+      uLook: { value: new THREE.Vector4(1.22, 0.17, 0.2, 0.4) },
       uVeil: { value: 0.55 },
       uSunE: { value: 3.2 },
       uCityGain: { value: 0.09 },
@@ -418,7 +429,8 @@ export class Earth {
     this.start = [Math.asin(siteUp[2]) * 180 / Math.PI, Math.atan2(siteUp[1], siteUp[0]) * 180 / Math.PI];
     this.held = 0;   // bytes of the painted maps
     this.country = new Country(this.start[0], this.start[1]);
-    Object.assign(this.uniforms, this.country.reads, { uSiteUp: { value: new THREE.Vector3(...siteUp) } });
+    this.cumulus = new CumulusPass();
+    Object.assign(this.uniforms, this.cumulus.reads, this.country.reads, { uSiteUp: { value: new THREE.Vector3(...siteUp) } });
     this.sky = new SkyView();
     Object.assign(this.uniforms, airUniforms(), this.sky.reads);
     this.up = new THREE.Vector3(0, 1, 0);
@@ -497,6 +509,7 @@ export class Earth {
       this.setBand(renderer);
     };
     this.mesh.addEventListener('added', () => this.hook(this.mesh.parent));
+    this.cumulus.take(this.uniforms);   // now that every table and map has its place in them
     this.setQuality(quality || { earth: { ...DEFAULT, mask: maskWidth } });
   }
 
@@ -511,6 +524,12 @@ export class Earth {
       before.call(scene, renderer, sc, camera, target);
       this.sky.draw(renderer);
       this.country.draw(renderer, this.uniforms.uGrain, this.uniforms.uGrainN);
+      const cube = Boolean(target && target.isWebGLCubeRenderTarget);
+      if (cube) this.uniforms.uVolumeOn.value = 0;   // the reflected sky takes the flat clouds
+      else {
+        this.setCamera(camera, this.viewportHeight);
+        this.cumulus.draw(renderer, camera, target, this.uniforms.uAlt.value, this.uniforms.uPixelAngle.value, this.scratch());
+      }
       const half = this.resolution < 1 && !(target && target.isWebGLCubeRenderTarget) && !this.bandFills(camera);
       this.full.visible = !half;
       this.comp.visible = this.strip.visible = half;
@@ -535,12 +554,14 @@ export class Earth {
     if (s >= 1 && this.lowTarget) { this.lowTarget.dispose(); this.lowTarget = null; }
   }
 
+  scratch() { return this.tmp || (this.tmp = { size: new THREE.Vector2(), cut: new THREE.Vector4(), view: new THREE.Vector4(), any: new THREE.Vector3(), sun: new THREE.Vector3() }); }
+
   get mode() { return this.resolution < 1 ? `composite ${this.resolution}` : 'full'; }
 
   // The band round the limb and the square round the Sun for the view about to be drawn (bandAngles).
   setBand(renderer) {
     const B = this.band, u = this.uniforms, A = EARTH_UPSAMPLE;
-    const tmp = this.tmp || (this.tmp = { size: new THREE.Vector2(), cut: new THREE.Vector4(), view: new THREE.Vector4(), any: new THREE.Vector3(), sun: new THREE.Vector3() });
+    const tmp = this.scratch();
     renderer.getCurrentViewport(tmp.view);
     B.uViewport.value.copy(tmp.view);
     const c = u.uEarthC.value;
@@ -619,6 +640,7 @@ export class Earth {
       m.defines = { ...costs, EARTH_PASS: pass, SMOOTH_ONLY: pass === 1 ? 1 : 0 };
       m.needsUpdate = true;
     }
+    this.cumulus.setQuality(VERTEX, SHARED + CUMULUS_GLSL + CUMULUS_MAIN, { ...costs, EARTH_PASS: 4, SMOOTH_ONLY: 1 }, q.cumulusSteps, q.cumulusShare);
     this.quality = q;
     this.setResolution(q.resolution ?? 1);
   }
@@ -713,7 +735,7 @@ export class Earth {
 
   // Bytes the textures hold, for the page's report (with their mipmaps, a third more).
   bytes() {
-    return Math.round(((this.maskWidth * this.maskWidth) / 2 + (this.citiesWidth * this.citiesWidth) / 2 + this.held) * (4 / 3) + this.sky.bytes() + this.country.bytes());
+    return Math.round(((this.maskWidth * this.maskWidth) / 2 + (this.citiesWidth * this.citiesWidth) / 2 + this.held) * (4 / 3) + this.sky.bytes() + this.country.bytes() + this.cumulus.bytes());
   }
 }
 
