@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import { BUILT_FRAGMENT, Shapes, TONE } from './ring-deck-built.js';
-import { DECK_ANGLE, MAST, MASTS, PADS, RF, SOCKS, STANDS } from './ring-deck-plan.js';
+import { DECK_ANGLE, MAST, MASTS, PADS, RF, SOCKS, STANDS, inRing } from './ring-deck-plan.js';
 
 const f = (x) => { const t = Number(x).toFixed(5).replace(/0+$/, ''); return t.endsWith('.') ? `${t}0` : t; };
 const TAU = 2 * Math.PI;
@@ -167,28 +167,30 @@ class Darks {
     const g = new THREE.InstancedBufferGeometry(), at = (k) => new THREE.InstancedBufferAttribute(new Float32Array(DARK * k), k).setUsage(THREE.DynamicDrawUsage);
     g.setAttribute('position', new THREE.Float32BufferAttribute([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0], 3));
     g.setIndex([0, 1, 2, 0, 2, 3]);
-    this.at = { aDark: at(4), aHow: at(4) };
+    this.at = { aDark: at(4), aLie: at(4), aHow: at(4) };
     for (const [k, a] of Object.entries(this.at)) g.setAttribute(k, a);
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
       uniforms, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.OneMinusSrcAlphaFactor, side: THREE.DoubleSide,
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6,
       vertexShader: /* glsl */ `
-        attribute vec4 aDark;        // where it starts: s, c; which way it lies, rad; how long, m
+        attribute vec4 aDark;        // where it starts, the Ring's frame, m; how long
+        attribute vec4 aLie;         // the sine and cosine of its angle round the Ring, and of which way it lies
         attribute vec4 aHow;         // half its width at the start and at the end, how dark, 1: a blot under a thing (its middle at the start)
         varying vec2 vAt;
         varying vec2 vHow;
         void main() {
-          float along = aHow.w > 0.5 ? (position.x - 0.5) * aDark.w : position.x * aDark.w, half_ = mix(aHow.x, aHow.y, position.x), cs = cos(aDark.z), sn = sin(aDark.z);
-          float s = aDark.x + along * cs - position.y * half_ * sn, c = aDark.y + along * sn + position.y * half_ * cs, a = ${f(DECK_ANGLE)} + s / ${f(RF)}, r = ${f(RF)} - 0.012;
+          float along = aHow.w > 0.5 ? (position.x - 0.5) * aDark.w : position.x * aDark.w, half_ = mix(aHow.x, aHow.y, position.x), sn = aLie.z, cs = aLie.w;
+          float s = along * cs - position.y * half_ * sn, h = 0.012 + s * s * ${f(0.5 / RF)};
+          vec3 at = aDark.xyz + vec3(s * aLie.y - h * aLie.x, along * sn + position.y * half_ * cs, -s * aLie.x - h * aLie.y);
           vAt = vec2(position.x, position.y);
           vHow = aHow.zw;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(r * sin(a), c, r * cos(a), 1.0);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(at, 1.0);
         }`,
       fragmentShader: /* glsl */ `
         varying vec2 vAt;
         varying vec2 vHow;
         void main() {
-          float across = 1.0 - smoothstep(0.35, 1.0, abs(vAt.y)), a = vHow.y > 0.5 ? across * smoothstep(0.0, 0.3, vAt.x) * smoothstep(1.0, 0.7, vAt.x) : across * (1.0 - 0.75 * vAt.x) * smoothstep(1.0, 0.8, vAt.x);
+          float across = 1.0 - smoothstep(0.35, 1.0, abs(vAt.y)), a = vHow.y > 0.5 ? across * smoothstep(0.0, 0.3, vAt.x) * (1.0 - smoothstep(0.7, 1.0, vAt.x)) : across * (1.0 - 0.75 * vAt.x) * (1.0 - smoothstep(0.8, 1.0, vAt.x));
           gl_FragColor = vec4(0.0, 0.0, 0.0, vHow.x * a);
         }`,
     }));
@@ -197,7 +199,7 @@ class Darks {
     this.mesh.name = 'deck.darks';
   }
   begin() { this.n = 0; }
-  put(s, c, turn, long, w0, w1, dark, blot = 0) { if (this.n >= DARK) return; this.at.aDark.array.set([s, c, turn, long], this.n * 4); this.at.aHow.array.set([w0, w1, dark, blot], this.n * 4); this.n++; }
+  put(s, c, turn, long, w0, w1, dark, blot = 0) { if (this.n >= DARK) return; const a = DECK_ANGLE + s / RF; this.at.aDark.array.set([...inRing(s, c, 0), long], this.n * 4); this.at.aLie.array.set([Math.sin(a), Math.cos(a), Math.sin(turn), Math.cos(turn)], this.n * 4); this.at.aHow.array.set([w0, w1, dark, blot], this.n * 4); this.n++; }
   end() { this.mesh.geometry.instanceCount = this.n; this.mesh.visible = this.n > 0; for (const a of Object.values(this.at)) a.needsUpdate = true; }
   dispose() { this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
 }
@@ -208,7 +210,8 @@ const MOVE_HEAD = /* glsl */ `
   attribute vec4 aKind;
   attribute vec4 aTint;
   attribute float aLimb;
-  attribute vec4 aPlace;       // s, c, h, and the turn: rad from spinward toward the axis
+  attribute vec3 aPlace;       // its foot, in the Ring's frame, m
+  attribute vec4 aWay;         // the sine and cosine of its angle round the Ring, and of its turn from spinward toward the axis (worked out on the page: a card's own are loose at 5 km)
   attribute vec4 aGait;        // how far the legs swing, rad; where in the stride; what the arms do; how large
   attribute vec3 aCoat;
   uniform float uTime;
@@ -242,10 +245,9 @@ const MOVE = /* glsl */ `
     p *= aGait.w;
   }
   void onDeck(vec3 p, vec3 n, out vec3 at, out vec3 way) {
-    float cs = cos(aPlace.w), sn = sin(aPlace.w), s = aPlace.x + p.x * cs - p.y * sn, c = aPlace.y + p.x * sn + p.y * cs, h = aPlace.z + p.z;
-    float a = ${f(DECK_ANGLE)} + s / ${f(RF)}, sa = sin(a), ca = cos(a), r = ${f(RF)} - h, ns = n.x * cs - n.y * sn, nc = n.x * sn + n.y * cs;
-    at = vec3(r * sa, c, r * ca);
-    way = vec3(ns * ca - n.z * sa, nc, -ns * sa - n.z * ca);
+    float sa = aWay.x, ca = aWay.y, sn = aWay.z, cs = aWay.w, s = p.x * cs - p.y * sn, h = p.z + s * s * ${f(0.5 / RF)}, ns = n.x * cs - n.y * sn;
+    at = aPlace + vec3(s * ca - h * sa, p.x * sn + p.y * cs, -s * sa - h * ca);
+    way = vec3(ns * ca - n.z * sa, n.x * sn + n.y * cs, -ns * sa - n.z * ca);
   }
 `;
 const LIFE_VERTEX = /* glsl */ `
@@ -284,7 +286,7 @@ export class Life {
     this.sets = {};
     const make = (name, shape, most) => {
       const g = shape.geometry(), at = (k) => new THREE.InstancedBufferAttribute(new Float32Array(most * k), k).setUsage(THREE.DynamicDrawUsage);
-      const a = { aPlace: at(4), aGait: at(4), aCoat: at(3) };
+      const a = { aPlace: at(3), aWay: at(4), aGait: at(4), aCoat: at(3) };
       for (const [k, v] of Object.entries(a)) g.setAttribute(k, v);
       g.instanceCount = 0;
       const m = new THREE.Mesh(g, this.material);
@@ -313,7 +315,9 @@ export class Life {
   put(name, s, c, h, turn, gait, coat) {
     const S = this.sets[name];
     if (S.n >= S.most) return;
-    S.at.aPlace.array.set([s, c, h, turn], S.n * 4);
+    const a = DECK_ANGLE + s / RF;
+    S.at.aPlace.array.set(inRing(s, c, h), S.n * 3);
+    S.at.aWay.array.set([Math.sin(a), Math.cos(a), Math.sin(turn), Math.cos(turn)], S.n * 4);
     S.at.aGait.array.set(gait, S.n * 4);
     S.at.aCoat.array.set(coat, S.n * 3);
     S.n++;

@@ -97,7 +97,7 @@ export const deckView = {
     for (let k = 0; k < PADS.length; k++) if (k !== this.pad) { const w = padCrew(k, 0, { s: PADS[k], c: 0, heading: 0 }); trucks.push(w.trucks[0], w.trucks[1]); people.push(w.people[1], w.people[2], w.people[7]); }   // the other pads' own, waiting
 
     const grate = this.hot[0] > this.hot[1] ? 0 : 1, steam = [pad + (grate ? -17.6 : 17.6), 0, mine.pad >= 0 ? Math.max(this.hot[0], this.hot[1]) * (1 - Math.min(1, 4 * strike)) : 0];
-    deck.setFlight({ strike: [along, cc, strike, h], steam, crew: { people, trucks }, t: s.t, craft: near && h < 3000 && ctx.craft.group.visible !== false ? c : near ? c : null, yours: [this.pad, this.looked, this.down, mine.down ? s.t - d.tdT : 0], floods: this.floods, fire, hot: this.hot, sway });
+    deck.setFlight({ strike: [along, cc, strike], steam, crew: { people, trucks }, t: s.t, craft: near && h < 3000 && ctx.craft.group.visible !== false ? c : near ? c : null, yours: [this.pad, this.looked, this.down, mine.down ? s.t - d.tdT : 0], floods: this.floods, fire, hot: this.hot, sway });
     deck.before(ctx.renderer);
     this.lightCraft(ctx, { near, h, sc, cc, c, open: deck.open, thrust, floods: this.floods, daylight: ctx.ring.daylight });
   },

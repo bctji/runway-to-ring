@@ -61,7 +61,7 @@ const FRAGMENT = /* glsl */ `
   }
   float person(vec2 p, float who) {
     p.y /= (1.62 + 0.2 * who) / 1.75;
-    return min(max(abs(p.x) - 0.21 * (1.0 - 0.35 * smoothstep(1.0, 0.1, p.y)), max(p.y - 1.47, -p.y)), length(p - vec2(0.0, 1.63)) - 0.115);
+    return min(max(abs(p.x) - 0.21 * (1.0 - 0.35 * (1.0 - smoothstep(0.1, 1.0, p.y))), max(p.y - 1.47, -p.y)), length(p - vec2(0.0, 1.63)) - 0.115);
   }
   // Craft seen end on or side on, as dark shapes with a lit back: a blunt lifting body on its legs. p from under its middle, m.
   float hull(vec2 p, float kind) {
@@ -86,7 +86,7 @@ const FRAGMENT = /* glsl */ `
       room = vec3(0.075, 0.062, 0.045) + warm * 4.2 * rows;
       room *= 1.0 - 0.6 * lineAt(w.z + 3.9, 7.75, 0.35, pz);
     } else if (t == ty) {                                                       // the floor: pale, polished, the lamps lying in it
-      float shine = smoothstep(0.35, 0.0, abs(e.y));
+      float shine = (1.0 - smoothstep(0.0, 0.35, abs(e.y)));
       room = vec3(0.3, 0.235, 0.155) * (0.85 + 0.15 * step(0.5, fract(w.x / 13.0)));
       room += warm * 0.7 * shine * lineAt(w.x + 6.0, 13.0, 1.6, px);
       room = mix(room, vec3(0.75, 0.47, 0.06), lineAt(w.x + 13.0, 26.0, 0.2, px) * 0.8);
@@ -127,7 +127,7 @@ const FRAGMENT = /* glsl */ `
     float tall = 27.0, deep = 34.0, ty = e.y > 0.0 ? (tall - q.y) / max(e.y, 1e-4) : -q.y / min(e.y, -1e-4), tz = deep / e.z, t = min(ty, tz);
     vec3 w = vec3(q, 0.0) + e * t, warm = vec3(1.0, 0.6, 0.27), room;
     if (t == ty && e.y > 0.0) room = warm * (0.22 + 2.4 * lineAt(w.x, 9.0, 0.5, px) * step(3.0, w.z));
-    else if (t == ty) room = vec3(0.34, 0.225, 0.12) * (0.8 + 0.2 * step(0.5, fract((w.x + w.z) / 4.0))) + warm * 0.4 * smoothstep(0.3, 0.0, abs(e.y));
+    else if (t == ty) room = vec3(0.34, 0.225, 0.12) * (0.8 + 0.2 * step(0.5, fract((w.x + w.z) / 4.0))) + warm * 0.4 * (1.0 - smoothstep(0.0, 0.3, abs(e.y)));
     else room = vec3(0.42, 0.265, 0.13) * (0.8 + 0.25 * lineAt(w.x, 9.0, 2.6, px)) + warm * 0.5 * step(abs(fract(w.y / 9.0) - 0.62), 0.05);
     for (int i = 1; i >= 0; i--) {                                             // two galleries across it, each a slab with its rail and its lamps under
       float y = i == 0 ? 9.0 : 18.0, z = i == 0 ? 15.0 : 21.0, tt = z / e.z;
@@ -230,7 +230,7 @@ const FRAGMENT = /* glsl */ `
       albedo = mix(vec3(0.03, 0.034, 0.04), vec3(0.4, 0.395, 0.38) * mean, max(bone, lace * 0.6));
       // through it: the town going up and away, its lamps and its windows, hazy; brighter low down
       vec2 w = vec2(x, h) + e.xy * (150.0 / e.z);
-      float low = smoothstep(250.0, 20.0, w.y), street = smoothstep(0.62, 0.85, vnoise(w * vec2(0.02, 0.035))), spark = 0.0;
+      float low = (1.0 - smoothstep(20.0, 250.0, w.y)), street = smoothstep(0.62, 0.85, vnoise(w * vec2(0.02, 0.035))), spark = 0.0;
       for (int i = 0; i < 2; i++) { float s2 = i == 0 ? 9.0 : 5.0; vec2 c2 = floor(w / s2), r2 = hash22(c2 + 3.0 * float(i)); float on = step(0.62, r2.x); spark += on * exp(-dot(w / s2 - c2 - 0.25 - 0.5 * r2, w / s2 - c2 - 0.25 - 0.5 * r2) * 40.0) * (0.4 + r2.y); }
       spark = mix(spark, 0.09, smoothstep(1.0, 5.0, p1));
       vec3 glow = vec3(1.0, 0.62, 0.32) * (0.05 + 0.34 * low * low + 0.16 * street * low) + vec3(1.0, 0.74, 0.44) * spark * (0.35 + 1.4 * low);
@@ -260,7 +260,7 @@ const FRAGMENT = /* glsl */ `
     if (glass > 0.0) {
       vec2 tilt = (hash22(floor(vec2(x / 3.8, h / 4.875)) + 0.5) - 0.5) * 0.012;
       vec3 r = reflect(-v, normalize(n + way * tilt.x + up * tilt.y));
-      float fres = 0.05 + 0.75 * pow(1.0 - max(dot(v, n), 0.0), 5.0);
+      float fres = 0.05 + 0.75 * graze(max(dot(v, n), 0.0));
       colour += glass * fres * uEarthLight * vec3(0.55, 0.75, 1.0) * 1.2 * smoothstep(0.32, 0.45, dot(r, uEarth));
       colour += glass * uSunLight * vis * (18.0 * pow(max(dot(r, uSun), 0.0), 2600.0) + 0.5 * pow(max(dot(r, uSun), 0.0), 90.0));
     }

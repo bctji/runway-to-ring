@@ -104,7 +104,7 @@ export const STANDS = (() => {
   return out;
 })();
 export const TANKS = [   // upright drums on skirts, in rows: { s, c, r, tall }
-  ...[0, 1, 2].map((i) => ({ s: 205 + i * 0, c: 172 + i * 17, r: 6.4, tall: 15 })),
+  ...[0, 1, 2].map((i) => ({ s: 238, c: 172 + i * 17, r: 6.4, tall: 15 })),
   ...[0, 1, 2, 3].map((i) => ({ s: -243 + (i % 2) * 17, c: -(190 + Math.floor(i / 2) * 17), r: 6.4, tall: 15 })),
 ];
 // Boxes about the fences and the sheds: { s, c, h0, l, w, tall, tone }: crates, power carts, drums of hose, a container.
@@ -225,11 +225,12 @@ export function standing() {
   return out;
 }
 let boxes = null;
-// How high what stands at a place is, m; 0 where the deck is bare.
-export function standsAt(s, c) {
+// How high what stands at a place is, m; 0 where the deck is bare. under: only what a thing so tall would meet, going by on the plating (the
+// signal house and the walkways stand over their roads).
+export function standsAt(s, c, under = Infinity) {
   boxes = boxes || standing();
   let h = 0;
-  for (const b of boxes) if (s >= b.s0 && s <= b.s1 && c >= b.c0 && c <= b.c1) h = Math.max(h, b.h1);
+  for (const b of boxes) if (b.h0 < under && s >= b.s0 && s <= b.s1 && c >= b.c0 && c <= b.c1) h = Math.max(h, b.h1);
   return h;
 }
 

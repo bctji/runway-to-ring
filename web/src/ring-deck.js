@@ -76,7 +76,7 @@ export class FlightDeck {
     // where there is air, what the light and the blast make of it
     this.strike = { uStrike: { value: new THREE.Vector4(0, 0, 0, 0) }, uSteam: { value: new THREE.Vector4(0, 0, 0, 0) } };
     this.air = this.open ? [...(q.level ? [shafts(uniforms, q.level)] : []), spray(uniforms, this.strike, q.level)] : [];
-    this.group.add(...this.air);
+    if (this.air.length) this.group.add(...this.air);
     this.inverse = new THREE.Matrix4();
     this.eye = new THREE.Vector3(0, 0, 0);
     this.ahead = new THREE.Vector3(1, 0, 0);
@@ -113,11 +113,11 @@ export class FlightDeck {
   }
 
   // What the flight does here (ring-deck-view.js): { craft: { at, nose, wing } in the Ring's frame or null, yours: [pad, how much it is looked for,
-  // down, s since], floods: [three levels], fire: [{ at, size, light }], hot: [two], sway: [four], strike: [s, c, how hard, how high],
+  // down, s since], floods: [three levels], fire: [{ at, size, light }], hot: [two], sway: [four], strike: [s, c, how hard],
   // steam: [s, c, how much], crew: ring-deck-crew.js's, t: the flight's clock }
   setFlight({ craft, yours, floods, fire, hot, sway, strike, steam, crew, t }) {
-    this.strike.uStrike.value.set(...strike);
-    this.strike.uSteam.value.set(...steam, 0);
+    this.strike.uStrike.value.set(...inRing(strike[0], strike[1], 0), strike[2]);
+    this.strike.uSteam.value.set(...inRing(steam[0], steam[1], 0), steam[2]);
     this.crew(crew, t);
     const d = this.deck;
     if (craft) { d.uCraft.value.copy(craft.at); d.uNose.value.copy(craft.nose); d.uWing.value.copy(craft.wing); } else d.uCraft.value.set(0, 1e6, 0);
