@@ -990,8 +990,11 @@ gives its kind (water, wood, town, path, field, house, ...), its name, the groun
 - Nothing outside the deck stands more than 25 m over the floor, since the air is ordinary only to 30 m; the open ground is as
   flat as the core's floor (within 0.76 m), so that a craft down on a meadow stands on it, and the hills, to 8.5 m, are under
   the woods.
-- For those who look twice: a turn clock by the basin, a 24 m mast whose shadow goes round its dial once in the Ring's turn of
-  142 s; a hedge maze; a round garden in beds; two running tracks.
+- For those who look twice (`web/src/ring-games.js`): **the turn clock** by the deck, a sundial for a place whose day is 142 s. A
+  sundial's style lies along its world's axis, so that its shadow keeps time on every date, and the Ring's axis lies level across
+  the band: so it is a level bar 21 m up, and its shadow walks along the floor over lines five seconds apart, 21 m × tan(ωt) from
+  the noon line. Beside the way in, a walk laid out as the involute of a circle, the path that anything let go takes over a floor
+  that turns under it. A hedge maze, a round garden in beds, pitches, courts and two running tracks.
 
 **The light** (`web/src/ring-light.js`; the Sun's part in plain numbers in `web/src/ring-sun.js`). The Sun stands where it is, and
 the Ring turns under it once in 142 s, so its light comes in over one wall's top and sweeps along the band, and the shadows of
@@ -1020,11 +1023,27 @@ painted by code from six heights of the eye and lit leaf by leaf (`web/src/ring-
 |---|---|---|---|---|
 | the land's maps, round by across | 4,096 × 128 | 8,192 × 256 | 8,192 × 512 | the same |
 | trees drawn at once, and how far off | 1,100, 620 m | 7,000, 1.3 km | 16,000, 1.9 km | 30,000, 2.6 km |
-| houses, and how far off | 160, 900 m | 620, 2 km | all 1,202, 5 km | the same |
-| steps toward the Sun for the shadows on the land | 2 | 5 | 9 | 9 |
-| samples of the air on each pixel's line | 2 | 4 | 7, each with its own shadow | the same |
+| houses, and how far off | 160, 900 m | 620, 2 km | all, 5 km | the same |
+| steps toward the Sun for the shadows on the land | 1 | 5 | 9 | 9 |
+| samples of the air on each line of sight | 2, at the corners of the land's pieces | 4 | 7, each with its own shadow | the same |
 
-MEASURED
+What it costs, against the roofed Ring from the same seven places (2026-12-23, 1,280 × 720, the page of febed09 and this one run
+in turn, twice each, the lower kept; a frame's time from the pipeline's start to a one-pixel read that waits for it, in
+SwiftShader, so the times compare the two with each other and say nothing of a graphics card):
+
+| draws; triangles, thousands; ms | low, before → now | medium | high |
+|---|---|---|---|
+| 25 km out | 44 → 44; 37 → 39; 135 → 116 | 57 → 55; 135 → 114; 444 → 444 | 57 → 55; 196 → 187; 643 → 590 |
+| beside the hub, down a spoke | 31 → 31; 34 → 36; 103 → 94 | 43 → 42; 131 → 111; 218 → 200 | 44 → 66; 193 → 206; 285 → 249 |
+| 900 m over the band, along it | 20 → 26; 26 → 24; 162 → 152 | 33 → 42; 123 → 114; 613 → 513 | 33 → 48; 185 → 221; 735 → 702 |
+| the way in at 200 m | 29 → 36; 33 → 34; 159 → 146 | 41 → 50; 130 → 144; 343 → 363 | 41 → 55; 192 → 256; 447 → 400 |
+| the way in at 60 m | 27 → 32; 31 → 29; 183 → 146 | 40 → 48; 129 → 118; 417 → 277 | 40 → 53; 191 → 207; 544 → 325 |
+| hovering over the pad | 27 → 31; 31 → 29; 172 → 156 | 40 → 47; 129 → 118; 450 → 280 | 40 → 53; 191 → 208; 565 → 365 |
+| from the deck, up at the far side | 42 → 47; 36 → 40; 139 → 141 | 55 → 62; 134 → 129; 625 → 616 | 55 → 68; 195 → 217; 837 → 754 |
+
+Over the seven places that is 10 % less time at low, 13 % at medium and 17 % at high: no glass roof is drawn over the whole band any
+more, and the land is three draws. Making the open Ring when the page starts in it, or when the world is changed, takes about
+three seconds of one processor at medium, the plan and its maps two of them.
 
 **What is not here**: doors that open, people, the craft's lights on the land, rain. The core's floor runs to the band's edge,
 500 m from the plane, and its walls stand there; the drawn walls stand at 470 m and their terraces from 434, all round but at
