@@ -641,6 +641,39 @@ void stepOnce(State& s) {
     autolandAfterStep(s);
 }
 
+// The flight as it begins, on the runway at the start point there is (site), the crew holding the brakes: all of it
+// that is not where the ring waits, which is the start point's and not the flight's.
+void startFlight() {
+    const int world = g.ringAir.open;   // the world is not the flight's: a new flight is flown in the one there is
+    std::memset(&g, 0, sizeof g);
+    std::memset(&hands, 0, sizeof hands);
+    g.ringAir.open = world;
+    returnReset(g);
+    dockReset(g);
+    deckReset(g);
+    fdReset(g);
+    windReset(g);   // no wind: oc_wind sets one
+    ringAirReset(g);
+    autolandReset(g);
+    tvReset(g);     // off: oc_tv sets it
+    boomReset(g);
+    hands.gearDown = 1;
+    hands.brake = 1;
+    const V3 fwd = site.e * std::sin(site.hdg) + site.n * std::cos(site.hdg);
+    const V3 down = site.u * -1.0;
+    g.q = fromAxes(fwd, cross(down, fwd), down);
+    g.r = site.u * (RE + 2.9);   // the wheels just touching
+    g.v = cross(V3{0, 0, WE}, g.r);
+    g.w = {0, 0, 0};
+    g.prop = M_PROP0;
+    g.gear = 1;
+    g.onGround = 1;
+    g.phase = OC_PH_HOLD;
+    g.autoMode = OC_AUTO_CREW;
+    g.sas = OC_SAS_HOLD;
+    skyReset(site);   // sky.cpp: the Sun (and the Moon) at the flight's date and time
+}
+
 // Where the ring waits. The core flies a copy of itself to orbit under the scripted crew and puts
 // the ring ahead of where the crew arrives, in the same orbit, facing the arrival. A real launch
 // window is the inverse problem, the ring given and the moment found; this sketch does not solve it.
@@ -735,6 +768,7 @@ void writeOut() {
     autolandWriteOut(s);
     tvWriteOut(s);
     boomWriteOut(s);
+    craftWriteOut(s);
 }
 
 // FNV-1a over the doubles that are the state, then the features' own; the flight director's apart (oc_hash)
@@ -771,34 +805,7 @@ void oc_reset(double lat_deg, double lon_deg, double heading_deg) {
     site.e = {-std::sin(lo), std::cos(lo), 0};
     site.n = cross(site.u, site.e);
     site.p0 = site.u * RE;
-    const int world = g.ringAir.open;   // the world is not the flight's: a new flight is flown in the one there is
-    std::memset(&g, 0, sizeof g);
-    std::memset(&hands, 0, sizeof hands);
-    g.ringAir.open = world;
-    returnReset(g);
-    dockReset(g);
-    deckReset(g);
-    fdReset(g);
-    windReset(g);   // no wind: oc_wind sets one
-    ringAirReset(g);
-    autolandReset(g);
-    tvReset(g);     // off: oc_tv sets it
-    boomReset(g);
-    hands.gearDown = 1;
-    hands.brake = 1;
-    const V3 fwd = site.e * std::sin(site.hdg) + site.n * std::cos(site.hdg);
-    const V3 down = site.u * -1.0;
-    g.q = fromAxes(fwd, cross(down, fwd), down);
-    g.r = site.u * (RE + 2.9);   // the wheels just touching
-    g.v = cross(V3{0, 0, WE}, g.r);
-    g.w = {0, 0, 0};
-    g.prop = M_PROP0;
-    g.gear = 1;
-    g.onGround = 1;
-    g.phase = OC_PH_HOLD;
-    g.autoMode = OC_AUTO_CREW;
-    g.sas = OC_SAS_HOLD;
-    skyReset(site);   // sky.cpp: the Sun (and the Moon) at the flight's date and time
+    startFlight();
     placeRing();
     writeOut();
 }

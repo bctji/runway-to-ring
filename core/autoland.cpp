@@ -258,7 +258,7 @@ void turnTo(State& s, const Local& L, Q want, V3 rate, double most_rate = TURN_R
 // What is asked of the drive, and what is wanted now, which the small thrusters make up (deck.cpp, lessAir), in the attitude
 // that has nose and top as they are given but for what the swivel cannot reach and a bank for what the small thrusters
 // cannot give sideways; the cabin turned toward that, itself turning at rate.
-void give(State& s, const Local& L, Share want, V3 nose, V3 top, V3 rate, double* throttle) {
+void give(State& s, const Local& L, Asked want, V3 nose, V3 top, V3 rate, double* throttle) {
     const double most = THRUST_MOST * T_MAX / (M_DRY + s.prop), much = norm(want.drive);
     if (much > most) want.drive = want.drive * (most / much);
     const V3 side = cross(top, nose);
@@ -618,7 +618,7 @@ void flyPlan(State& s, const Local& L, const Frame& f, const Over& o, double t, 
         Seat seat = seatIn(to, f.y);
         if (!k.coasted) { const Q att = shortestTo(k.att, to); seat = {rot(att, {1, 0, 0}), rot(att, {0, 0, -1})}; }
         // Lit only with the drive pointed about the way it is to push: further off than ASKEW it would push the craft somewhere else.
-        const Share want{fromRing(f, ul + fb), fromRing(f, u + fb)};   // led for the drive's lag, not for the small thrusters
+        const Asked want{fromRing(f, ul + fb), fromRing(f, u + fb)};   // led for the drive's lag, not for the small thrusters
         if (dot(rot(s.q, thrustAxis(s.nozzle)), to) < std::cos(ASKEW)) { k.last = V3{0, 0, 0}; nudge(s, want.now, throttle); turnTo(s, L, attitudeOf(seat), rate); return; }
         k.last = u + fb;
         give(s, L, want, seat.nose, seat.top, rate, throttle);
@@ -629,7 +629,7 @@ void flyPlan(State& s, const Local& L, const Frame& f, const Over& o, double t, 
         const V3 to = fromRing(then, way);
         const bool up = soon && at - t < T_DIM;
         k.last = u + fb;
-        const Share want{fromRing(f, ul + fb), fromRing(f, k.last)};
+        const Asked want{fromRing(f, ul + fb), fromRing(f, k.last)};
         push(s, want, NOZZLE_MAX - SEAT, throttle);
         turnTo(s, L, !up ? k.att : k.coasted ? attitudeOf(seatIn(to, then.y)) : shortestTo(k.att, to), {0, 0, 0});
         return;
@@ -840,7 +840,7 @@ int autolandByHand(State& c, const Local&, double* throttle) {
     double acc[3];
     for (int i = 0; i < 3; ++i) acc[i] = q.acc[i] + clampd(gain[i] * (q.rate[i] - rate[i]), -2 * EASE_PULL[i], 2 * EASE_PULL[i]);
     const V3 up = fromRing(f, o.out * -1.0), ahead = fromRing(f, o.spin * -1.0);
-    const Share share = lessAir(c, forceFor(o, f, acc[0], acc[1], acc[2], pull(c.r) - pull(f.c)), f.y * o.psid);
+    const Asked share = lessAir(c, forceFor(o, f, acc[0], acc[1], acc[2], pull(c.r) - pull(f.c)), f.y * o.psid);
     const V3 want = share.drive;
     const double cs = std::cos(q.cabin), sn = std::sin(q.cabin);
     const Jet jet = allocate(c, want - f.y * clampd(dot(want, f.y), -A_SIDE, A_SIDE), ahead * cs + up * sn, up * cs - ahead * sn, 15 * D2R);
