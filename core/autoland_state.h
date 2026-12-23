@@ -33,7 +33,7 @@ struct AutolandState {
     int planSolves, planFails, planStatus;   // plans made, and failed, since it was asked for; the last solve's
     // the golden section choosing its length, one plan a step (deck_state.h has the deck crew's): the plans still to make,
     // the bracket and its inner points with their costs, the best cost, and where every plan of it starts
-    int search;
+    int search, tries;   // tries: the lengths beside the one chosen that have been tried, because its plan had not settled
     double gsA, gsB, gsC, gsD, gsJc, gsJd, gsBest, gsAt;
     double st0, sm0;
     V3 sr0, sv0;
