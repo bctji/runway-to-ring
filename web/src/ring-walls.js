@@ -102,18 +102,19 @@ const FRAGMENT = /* glsl */ `
         float reach = edge(max(abs(l.x) - w, max(1.5 - l.y, l.y - 60.0)), p1 + 0.5);
         float mull = lineAt(q.x, 2.0 * w / 4.0, 0.22, px), floor_ = lineAt(q.y - 1.5, 4.875, 0.5, py), bar = max(mull, floor_);
         vec2 room = vec2(id * 4.0 + floor((q.x + w) / (2.0 * w / 4.0)), floor((q.y - 1.5) / 4.875) + g * 20.0);
-        float fine = 1.0 - smoothstep(1.4, 4.5, p1);
-        // each third bay of the top gallery a winter garden, green behind its glass
-        float garden = step(1.5, g) * step(mod(id, 3.0), 0.5);
-        float who = hash12(room + 11.0), flat_ = hash12(vec2(id, g * 7.0 + floor(room.y / 3.0)) + 5.0);
-        float on = mix(0.3, step(who, 0.16 + 0.42 * flat_), fine);
-        vec3 tint = mix(uGlow, vec3(1.0, 0.83, 0.62), 0.35 + 0.5 * fract(who * 7.0));
-        tint = mix(tint, vec3(0.62, 0.95, 0.42) * 0.7, garden);
-        on = mix(on, 0.8, garden);
+        float fine = 1.0 - smoothstep(1.2, 4.0, p1);
+        // each gallery bay is one tall hall, lit as a lantern is: evenly, a little more at each floor's ceiling, a room
+        // here and there brighter or dark; every sixth bay of the top one a winter garden, green behind its glass
+        float garden = step(1.5, g) * step(mod(id + 3.0, 6.0), 0.5);
+        float who = hash12(room + 11.0), hall = hash12(vec2(id, g * 7.0) + 5.0);
+        float on = 0.2 + 0.34 * hall + 0.1 * vnoise(vec2(x * 0.004, g * 3.0));
+        on *= mix(1.0, (0.72 + 0.56 * fract((q.y - 1.5) / 4.875)) * (who < 0.2 ? 0.3 : who > 0.9 ? 1.9 : 0.8 + 0.5 * fract(who * 7.0)), fine);
+        vec3 tint = mix(uGlow, vec3(1.0, 0.8, 0.56), 0.25 + 0.5 * hall);
+        tint = mix(tint, vec3(0.5, 0.72, 0.34), garden * 0.75);
         pane = in_ * (1.0 - bar);
-        emit += tint * pane * on * night * 0.95;
+        emit += tint * pane * on * night;
         albedo = mix(albedo * mix(1.0, 1.08, grand), mix(vec3(0.03, 0.036, 0.042), mix(vec3(0.24, 0.235, 0.225), vec3(0.06, 0.1, 0.035), step(g, 0.5) * floor_ * 0.7), bar), in_);
-        albedo = mix(albedo, vec3(0.05, 0.1, 0.03), pane * garden * 0.6);
+        albedo = mix(albedo, vec3(0.045, 0.08, 0.028), pane * garden * 0.6);
         shade = mix(1.0, reach, in_);
         glass = pane;
         albedo *= 1.0 - 0.18 * lineAt(h, 14.8, 0.12, py) * (1.0 - in_);
@@ -123,7 +124,7 @@ const FRAGMENT = /* glsl */ `
         nn = normalize(n + way * 0.75 * sin(r * 6.2831853) * fade);
         albedo = vec3(0.47, 0.46, 0.44) * (0.92 + 0.12 * grand) * (1.0 - 0.25 * lineAt(h - 290.0, 20.5, 0.25, py));
         albedo = mix(albedo, vec3(0.6, 0.59, 0.56), edge(366.0 - h, py));
-        emit += vec3(0.8, 0.9, 1.0) * edge(${f(TALL - 1.6)} - h, py) * night * 4.0;
+        emit += vec3(0.8, 0.9, 1.0) * edge(${f(TALL - 1.4)} - h, py) * 1.1;
       }
       // the lifts, down the wall from the yoke at each spoke: a shaft of glass, lit, and its cars
       float sx = abs(x - ${f(SPOKE_S)} * floor(x / ${f(SPOKE_S)} + 0.5));
@@ -180,14 +181,19 @@ const FRAGMENT = /* glsl */ `
       albedo = stone * 1.05 * (1.0 - 0.2 * lineAt(h, 12.0, 0.15, py));
       emit += vec3(0.8, 0.9, 1.0) * edge(abs(x - 15.0) - 0.6, px) * step(26.0, h) * night * 2.5;
     } else {
-      // a yoke: plated, two rows of windows along its sides, and lamps under it that light what it crosses
-      float side = step(abs(dot(n, up)), 0.5), under = step(dot(n, up), -0.5) ;
-      albedo = vec3(0.5, 0.5, 0.49) * (0.92 + 0.1 * vnoise(vec2(x * 0.05, h * 0.2))) * (1.0 - 0.25 * max(lineAt(x, 23.5, 0.2, px), lineAt(h, 10.0, 0.15, py)));
-      float win = side * edge(min(abs(h - 14.0), abs(h - 25.0)) - 2.2, py) * (1.0 - lineAt(x, 4.7, 0.5, px)) * step(abs(x), 440.0);
-      albedo = mix(albedo, vec3(0.035, 0.045, 0.05), win);
-      emit += vec3(1.0, 0.84, 0.6) * win * mix(0.05, 1.1, night) * mix(0.6, step(0.3, hash12(vec2(floor(x / 4.7), floor(h / 11.0)))), 1.0 - smoothstep(1.5, 4.7, px));
+      // a yoke: a bridge of glass between two plated booms, wall to wall, its floors lit, and rows of lamps under it
+      // that light what it crosses. x is across the band, h over its underside (or, under and on top, from its middle).
+      float nu = dot(n, up), side = step(abs(nu), 0.5), under = step(nu, -0.9), bev = (1.0 - side) * step(abs(nu), 0.9);
+      albedo = vec3(0.56, 0.555, 0.53) * (0.9 + 0.12 * vnoise(vec2(x * 0.05, h * 0.2))) * (1.0 - 0.22 * max(lineAt(x, 23.5, 0.16, px), lineAt(h, 8.0, 0.12, py)));
+      float deep = side * edge(abs(h - 20.0) - 9.5, py), brace = min(abs(cell(x + h * 0.0, 23.5)), 40.0);
+      float diag = abs(abs(cell(x, 47.0)) - (h - 10.5) * 1.18) * 0.65;                             // the web of the girder, before the glass
+      float web = max(edge(diag - 0.7, p1), max(edge(brace - 0.6, px), edge(abs(h - 20.0) - 0.35, py)));
+      float win = deep * (1.0 - web), who = hash12(vec2(floor(x / 4.7), floor((h - 10.5) / 4.75)));
+      albedo = mix(albedo, mix(vec3(0.035, 0.045, 0.05), vec3(0.5, 0.5, 0.48), web), deep);
+      emit += mix(uGlow, vec3(1.0, 0.86, 0.66), 0.6) * win * mix(0.06, 1.0, night) * mix(0.7, 0.35 + 0.75 * who, 1.0 - smoothstep(1.5, 4.7, px)) * (1.0 - 0.6 * lineAt(x, 4.7, 0.3, px));
       glass = win;
-      emit += under * vec3(1.0, 0.9, 0.74) * 5.0 * edge(length(vec2(cell(x, 23.5), abs(h) - 18.0)) - 1.6, max(px, py)) * mix(0.15, 1.0, night);
+      emit += under * vec3(1.0, 0.9, 0.74) * edge(length(vec2(cell(x, 11.75), abs(h) - 17.0)) - 1.1, max(px, py)) * mix(0.3, 7.0, night);
+      emit += bev * vec3(1.0, 0.86, 0.66) * edge(abs(fract(h / 8.0) - 0.5) * 8.0 - 0.3, py) * mix(0.0, 1.2, night) * step(nu, 0.0);
     }
 
     if (leaf > 0.0) {
@@ -308,17 +314,18 @@ const DECK_FRAGMENT = /* glsl */ `
     float vis = sunReach(vPos, HALF), sunUp = dot(up, uSun);
     if (vis > 0.0) vis *= craftReach(vPos);
     float night = dusk(vis, sunUp);
-    // plates laid in rows, 12 m by 8, no two of quite one grey; their joints, and the lashing points at their corners
-    vec2 plate = vec2(floor(s / 12.0), floor((c + 6.0 * mod(floor(s / 12.0), 2.0)) / 8.0));
-    float tone = hash12(plate + 3.0), fine = 1.0 - smoothstep(0.1, 0.6, p1);
-    vec3 albedo = vec3(0.098, 0.102, 0.108) * (0.84 + 0.32 * tone);
-    float joint = max(lineAt(s, 12.0, 0.07, px), lineAt(c + 6.0 * mod(plate.x, 2.0), 8.0, 0.07, py));
-    albedo *= 1.0 - 0.5 * joint;
-    albedo *= 0.88 + 0.24 * vnoise(vec2(s, c) * 0.045) * (0.7 + 0.6 * vnoise(vec2(s * 0.012, c * 0.2)));
+    // dark plating, swept and worn: broad stains along the way the craft come, joints every 12 m by 6, and close to,
+    // the plates' own shades and the lashing points at every fourth metre
+    vec2 plate = vec2(floor(s / 12.0), floor((c + 3.0 * mod(floor(s / 12.0), 2.0)) / 6.0));
+    float tone = hash12(plate + 3.0), fine = 1.0 - smoothstep(0.08, 0.5, p1), mid = 1.0 - smoothstep(0.6, 2.4, p1);
+    float worn = vnoise(vec2(s * 0.009, c * 0.05)) * 0.6 + vnoise(vec2(s * 0.05, c * 0.21)) * 0.4;
+    vec3 albedo = vec3(0.058, 0.061, 0.066) * (0.72 + 0.56 * worn) * (1.0 + 0.14 * mid * (tone - 0.5));
+    float joint = max(lineAt(s, 12.0, 0.06, px), lineAt(c + 3.0 * mod(plate.x, 2.0), 6.0, 0.05, py));
+    albedo *= 1.0 - 0.45 * joint;
     if (fine > 0.0) {
       vec2 t = vec2(cell(s, 4.0), cell(c, 4.0));
-      albedo *= 1.0 - 0.45 * fine * edge(abs(length(t) - 0.16) - 0.05, p1);
-      albedo *= 1.0 + 0.3 * fine * (vnoise(vec2(s, c) * 6.0) - 0.5);
+      albedo *= 1.0 - 0.5 * fine * edge(abs(length(t) - 0.16) - 0.05, p1);
+      albedo *= 1.0 + 0.4 * fine * (vnoise(vec2(s, c) * 6.0) - 0.5);
     }
     // where the jets have been: scorched round the pads, swept away antispinward
     float burn = 0.0;
@@ -335,24 +342,27 @@ const DECK_FRAGMENT = /* glsl */ `
       yellow = max(yellow, edge(abs(x) - 0.28, px) * step(34.0, abs(c)) * step(abs(c), 392.0));
     }
     albedo = mix(albedo, vec3(0.5, 0.36, 0.05), yellow * 0.85);
+    // the way in, a darker strip down the middle between two white lines
+    albedo *= 1.0 - 0.22 * smoothstep(63.0, 57.0, abs(c));
+    albedo = mix(albedo, vec3(0.55), edge(abs(abs(c) - 60.0) - 0.35, py) * step(abs(s), 712.0) * 0.8);
     // before the hangars, a lighter apron with bays marked out
     float apron = smoothstep(405.0, 408.0, abs(c));
-    albedo = mix(albedo, vec3(0.17, 0.17, 0.168) * (0.9 + 0.2 * tone) * (1.0 - 0.4 * joint), apron * 0.8);
+    albedo = mix(albedo, vec3(0.13, 0.13, 0.128) * (0.8 + 0.4 * worn) * (1.0 - 0.4 * joint), apron * 0.8);
     float bay = max(lineAt(s + ${f(DECK.arc / 28)}, ${f(DECK.arc / 14)}, 0.25, px) * apron, 0.0);
     albedo = mix(albedo, vec3(0.62), bay * 0.8);
     vec3 colour = albedo * (uSunLight * max(sunUp, 0.0) * vis + fillLight(vPos, n) + vec3(0.9, 0.95, 1.0) * night * 0.1 * smoothstep(330.0, 480.0, abs(c)));
-    // the plating has a sheen: the walls' lights and the Sun lie along it when it is seen low
-    vec3 r = reflect(-v, normalize(n + (spin * (tone - 0.5) + vec3(0.0, hash12(plate + 9.0) - 0.5, 0.0)) * 0.02));
-    float cs = max(dot(v, n), 0.0), fres = 0.03 + 0.5 * pow(1.0 - cs, 5.0);
+    // the plating has a sheen: the walls' lights and the Sun lie along it when it is seen low, blurred by its wear
+    vec3 r = reflect(-v, n);
+    float cs = max(dot(v, n), 0.0), fres = 0.02 + 0.3 * pow(1.0 - cs, 5.0), rough = 0.6 + 0.8 * worn;
     float tw = (HALF * sign(r.y) - vPos.y) / (abs(r.y) > 1e-4 ? r.y : 1e-4);
     vec3 w = vPos + tw * r;
-    float wh = RF - length(w.xz);
-    if (tw > 0.0 && wh > 0.0 && wh < ${f(TALL)}) {
+    float wh = RF - length(w.xz), show = smoothstep(0.0, 60.0, wh) * smoothstep(${f(TALL + 120)}, ${f(TALL - 160)}, wh);
+    if (tw > 0.0 && show > 0.0) {
       vec3 wall = vec3(0.3) * (uSunLight * max(-sign(r.y) * uSun.y, 0.0) * wallReach(w, HALF) + fillLight(w, vec3(0.0, -sign(r.y), 0.0)));
-      wall += uGlow * 0.45 * dusk(wallReach(w, HALF), sunUp) * smoothstep(0.0, 8.0, wh);
-      colour += fres * wall;
+      wall += uGlow * 0.2 * dusk(wallReach(w, HALF), sunUp);
+      colour += fres * rough * show * wall;
     }
-    colour += uSunLight * vis * (0.02 + fres) * 3.0 * pow(max(dot(r, uSun), 0.0), 70.0);
+    colour += uSunLight * vis * (0.02 + fres) * rough * 2.0 * pow(max(dot(r, uSun), 0.0), 40.0);
     ${RING_OUT}
   }
 `;

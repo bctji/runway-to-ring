@@ -87,12 +87,12 @@ export class OpenRing {
     const L = this.light;
     L.uTime.value = t;
     if (sun) L.uSun.value.copy(sun);
-    L.uSunLight.value.set(1, 0.985, 0.955).multiplyScalar(1.02 * daylight);   // as main.js's Sun gives a white wall: 3.2 over pi
+    L.uSunLight.value.set(1, 0.965, 0.905).multiplyScalar(1.3 * daylight);   // a quarter more than main.js's Sun gives a white wall (3.2 over pi), for an eye used to the lamps (chosen)
     if (earth) {
       L.uEarth.value.copy(earth);
-      // its face toward the Ring, by how much of it the Sun is on: a third of what falls on it comes back (chosen: 0.24 of the Sun's at full)
+      // its face toward the Ring, by how much of it the Sun is on: a third of what falls on it comes back; chosen: a tenth of the Sun's, at full
       const full = Math.min(1, Math.max(0, 0.5 - 0.62 * earth.dot(L.uSun.value)));
-      L.uEarthLight.value.set(0.8, 0.92, 1.1).multiplyScalar(0.23 * full * full);
+      L.uEarthLight.value.set(0.8, 0.92, 1.1).multiplyScalar(0.125 * full * full);
     }
     const c = this.ground.craft;
     if (craft) { c.uCraft.value.copy(craft.at); c.uNose.value.copy(craft.nose); c.uWing.value.copy(craft.wing); } else c.uCraft.value.set(0, 1e6, 0);

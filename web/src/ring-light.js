@@ -66,7 +66,7 @@ export function openLight() {
     uSunLight: { value: new THREE.Vector3(1, 1, 1) },       // its light off a white wall square to it; nothing in the Earth's shadow
     uEarth: { value: new THREE.Vector3(0, 0, -1) },         // toward the Earth's middle
     uEarthLight: { value: new THREE.Vector3(0, 0, 0) },     // and its light, by how much of the face toward us is in the Sun
-    uLamp: { value: new THREE.Vector3(0.062, 0.072, 0.088) },   // the lamps along the walls' tops, on level ground in the band's middle
+    uLamp: { value: new THREE.Vector3(0.078, 0.092, 0.115) },   // the lamps along the walls' tops, on level ground in the band's middle
     uGlow: { value: new THREE.Vector3(1.0, 0.62, 0.3) },    // the lamps along the ways, and the windows
     uAir: { value: null },                                  // the air's density over the floor's, by height: 0 to AIR_TOP across the texture
     uTime: { value: 0 },
@@ -123,6 +123,13 @@ export const RING_LIGHT = /* glsl */ `
 
   vec3 upAt(vec3 p) { float r = length(p.xz); return r > 0.01 ? vec3(-p.x, 0.0, -p.z) / r : vec3(0.0, 1.0, 0.0); }
 
+  // Over the wall's top on the Sun's side, edge metres from the plane.
+  float wallReach(vec3 p, float edge) {
+    float side = uSun.y < 0.0 ? -1.0 : 1.0;
+    float t = (edge - side * p.y) / max(abs(uSun.y), 1e-3);
+    float soft = 1.0 + ${f(SUN)} * t;
+    return smoothstep(-soft, soft, RIM - length(p.xz + t * uSun.xz));
+  }
   // The yokes' and the spokes' shadow at p: where the light crosses the yokes' two faces, how far round it is from
   // the spoke's line; where it crosses the spokes' plane, how far from the nearest one.
   float frameShade(vec3 p) {
@@ -152,13 +159,6 @@ export const RING_LIGHT = /* glsl */ `
     return shade;
   }
 
-  // Over the wall's top on the Sun's side, edge metres from the plane.
-  float wallReach(vec3 p, float edge) {
-    float side = uSun.y < 0.0 ? -1.0 : 1.0;
-    float t = (edge - side * p.y) / max(abs(uSun.y), 1e-3);
-    float soft = 1.0 + ${f(SUN)} * t;
-    return smoothstep(-soft, soft, RIM - length(p.xz + t * uSun.xz));
-  }
   // How much of the Sun reaches p.
   float sunReach(vec3 p, float edge) {
     float v = wallReach(p, edge);
@@ -172,13 +172,14 @@ export const RING_LIGHT = /* glsl */ `
     float r = length(p.xz);
     vec3 up = vec3(-p.x, 0.0, -p.z) / max(r, 1.0);
     float rise = r - ${f(LAMP_R)}, a = EDGE - p.y, b = -EDGE - p.y, nu = dot(n, up);
-    float da = rise * rise + a * a, db = rise * rise + b * b;
+    float da = rise * rise + a * a + 4900.0, db = rise * rise + b * b + 4900.0;   // a line of lamps spread over its rail: no point is at one
     float lamps = (max(nu * rise + n.y * a, 0.0) + 0.12 * sqrt(da)) / da + (max(nu * rise + n.y * b, 0.0) + 0.12 * sqrt(db)) / db;
     vec3 light = uLamp * lamps * 405.0;
     light += uEarthLight * (0.35 + 0.65 * max(dot(n, uEarth), 0.0)) * smoothstep(-0.3, 0.35, dot(up, uEarth));
     float side = uSun.y < 0.0 ? -1.0 : 1.0, high = max(dot(up, uSun), 0.0), ay = abs(uSun.y);
     float lit = clamp(2.0 * EDGE * high / (max(ay, 0.02) * (RF - RIM)), 0.0, 1.0);   // the share of that wall's height the Sun is on
     float x = EDGE + side * p.y;                                                    // m to it
+    light += uSunLight * vec3(0.11, 0.115, 0.07) * high * wallReach(p, EDGE) * (0.9 - 0.9 * nu);   // off the sunlit ground, onto what stands on it
     light += uSunLight * vec3(0.5, 0.46, 0.4) * ay * lit * (1.0 - x / sqrt(x * x + 144400.0)) * (0.55 + 0.45 * n.y * side) * (0.6 + 0.4 * nu);
     return light;
   }
@@ -187,7 +188,7 @@ export const RING_LIGHT = /* glsl */ `
   // through. The line is in the layer outside the cylinder at its top and between the walls: its first part, where
   // the eye is itself in the air, and its last. vis: the Sun's reach at p, for where the line is too short to sample.
   const float AIR_R = ${f(RING.floor - AIR_TOP)};
-  const vec3 AIR_B = vec3(0.00036, 0.00047, 0.00066);     // per metre of air as thick as the floor's (chosen: a hazy morning)
+  const vec3 AIR_B = vec3(0.00014, 0.00019, 0.00028);     // per metre of air as thick as the floor's (chosen: a hazy morning)
   float airAt(float h) { return texture2D(uAir, vec2(clamp(h / ${f(AIR_TOP)}, 0.004, 0.996), 0.5)).r; }
   vec4 airLight(vec3 p, float vis) {
     vec3 d = p - uEye;
@@ -202,7 +203,7 @@ export const RING_LIGHT = /* glsl */ `
     float ahead = dot(d / L, uSun);
     float phase = 0.55 + 0.45 * ahead * ahead + 0.9 * pow(max(ahead, 0.0), 8.0);        // brighter toward the Sun, as haze is
     vec3 up = upAt(p);
-    vec3 fill = uLamp * 1.1 + uEarthLight * 0.6 * smoothstep(-0.3, 0.35, dot(up, uEarth)) + uSunLight * 0.05 * smoothstep(-0.05, 0.3, dot(up, uSun));
+    vec3 fill = uLamp * 0.9 + uEarthLight * 0.6 * smoothstep(-0.3, 0.35, dot(up, uEarth)) + uSunLight * 0.05 * smoothstep(-0.05, 0.3, dot(up, uSun));
   #if TIER == 0
     const int N = 2;
   #elif TIER == 1

@@ -87,8 +87,12 @@ const FRAGMENT = /* glsl */ `
       albedo = vWash * (0.94 + 0.12 * vnoise(vPos.xy * 0.35));
       albedo *= 0.62 + 0.38 * smoothstep(-0.2, 2.2, vAt.y);                                 // darker at the foot
       albedo *= 1.0 - 0.3 * smoothstep(vAt.w - 0.9, vAt.w, vAt.y) * step(0.01, vAt.w);      // and under the eaves
+      // a frame round each window, and its shutters in the house's own colour
+      vec2 g = vec2(0.09, 0.05);
+      float frame_ = smoothstep(lo.x - g.x - e.x, lo.x - g.x + e.x, u.x) * (1.0 - smoothstep(hi.x + g.x - e.x, hi.x + g.x + e.x, u.x)) * smoothstep(lo.y - g.y - e.y, lo.y - g.y + e.y, u.y) * (1.0 - smoothstep(hi.y + g.y - e.y, hi.y + g.y + e.y, u.y)) * in_ * sharp;
+      albedo = mix(albedo, mix(vWash * 1.25, vRoof.rgb * 1.2 + 0.03, step(0.5, fract(vRoof.a * 5.0))), frame_ * 0.75);
       albedo = mix(albedo, vec3(0.035, 0.045, 0.055), cover);
-      float lamp = hash12(id + vec2(vRoof.a * 917.0, vAt.z * 31.0 + (vN.y > 0.0 ? 7.0 : 0.0)));
+      float lamp = hash12(id + floor(vec2(vRoof.a * 917.0, vAt.z * 31.0 + (vN.y > 0.0 ? 7.0 : 0.0)) + 0.5));   // whole numbers: a hash of a value a hair off from pixel to pixel is noise
       float on = mix(0.42, step(lamp, 0.5), sharp);
       vec3 tint = mix(uGlow, vec3(1.0, 0.8, 0.56), fract(lamp * 9.0) * 0.8);
       emit = tint * cover * on * night * mix(1.5, 1.9, fract(lamp * 5.0));
