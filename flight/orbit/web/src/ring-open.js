@@ -23,6 +23,7 @@ export const OPEN_TIERS = {
   medium: { level: 1, map: [8192, 256], ground: [[36, 30], [14, 12], [4, 3]], groundFar: [600, 1700], trees: 7000, treeFar: 1300, treeSize: 64, spacing: 9, houses: 620, houseFar: 2000, lamps: 1, along: 720, round: 16, lifeFar: 2600, birds: true },
   high: { level: 2, map: [8192, 512], ground: [[44, 38], [20, 16], [6, 5]], groundFar: [600, 1800], trees: 16000, treeFar: 1900, treeSize: 96, spacing: 8.5, houses: 996, houseFar: 5000, lamps: 1, along: 1440, round: 24, lifeFar: 4500, birds: true },
 };
+OPEN_TIERS.ultra = { ...OPEN_TIERS.high, ground: [[60, 52], [26, 22], [8, 6]], groundFar: [800, 2400], trees: 30000, treeFar: 2600, treeSize: 128, spacing: 8 };
 
 function mapTexture(bytes, w, h, srgb, anisotropy) {
   const t = new THREE.DataTexture(bytes, w, h, THREE.RGBAFormat, THREE.UnsignedByteType);
@@ -40,7 +41,7 @@ function mapTexture(bytes, w, h, srgb, anisotropy) {
 export class OpenRing {
   // quality: a tier's settings (quality.js); air: airTable's (ring-air.js); pixelRatio: a uniform, shared
   constructor(quality, air, pixelRatio) {
-    const q = OPEN_TIERS[quality.name] || OPEN_TIERS.medium, tier = q.level, around = (quality.ring || quality).around;
+    const q = OPEN_TIERS[quality.name] || OPEN_TIERS.high, tier = q.level, around = (quality.ring || quality).around;
     this.q = q;
     this.group = new THREE.Group();
     this.group.name = 'ring.open';

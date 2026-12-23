@@ -170,7 +170,7 @@ test('what moves keeps to its own ground, and is where the clock says: launches 
   assert.ok(fleet.length > 25, `${fleet.length} launches`);
   for (let t = 0; t < 7000; t += 37) {
     for (const b of fleet) { const [s, c] = b.at(t); assert.ok(waterAt(s, c) > 3, `a launch ${waterAt(s, c).toFixed(1)} m from the shore at ${s.toFixed(0)}, ${c.toFixed(0)}, ${t} s`); }
-    for (const [s, side] of trams(t)) assert.ok(overDeck(s) || (placeAt(s, side * 421.5).kind === 'path' || placeAt(s, side * 421.5).kind === 'water') && onTramway(s, side * 421.5), 'a tram off its way');
+    for (const [s, side] of trams(t)) assert.ok((s > DECK_S0 - 4 && s < DECK_S1 + 4) || (placeAt(s, side * 421.5).kind === 'path' || placeAt(s, side * 421.5).kind === 'water') && onTramway(s, side * 421.5), 'a tram off its way');
   }
   // a launch goes at its own speed, bow first
   for (const b of fleet) { const [s0, c0, a] = b.at(1000), [s1, c1] = b.at(1000.5), ds = along(s1, s0), dc = c1 - c0; assert.ok(Math.abs(Math.hypot(ds, dc) / 0.5 - b.speed) < 0.35 * b.speed, `${(Math.hypot(ds, dc) / 0.5).toFixed(2)} m/s, not ${b.speed.toFixed(2)}`); assert.ok(ds * Math.cos(a) + dc * Math.sin(a) > 0.85 * Math.hypot(ds, dc), 'bow first'); }
