@@ -14,6 +14,7 @@ import { add, scale, sub, three, unit } from './frames.js';
 import { fixed, fmtDistance } from './hud.js';
 import { Coach } from './tv-coach.js';
 import { BURST_DEG, CATCH, GIMBAL_DEG, STILL, TV_OUT, Trail, groundIn, lookAlong, slideOf, tvLines, tvSays, tvState, tvStatus, wayInBody } from './tv-hud.js';
+import { YawStrip } from './tv-yaw.js';
 
 const D2R = Math.PI / 180;
 const INK = 'rgba(236, 242, 248, 0.94)', DIM = 'rgba(176, 192, 208, 0.9)', FAINT = 'rgba(236, 242, 248, 0.28)', GLASS = 'rgba(5, 8, 13, 0.7)', EDGE = 'rgba(170, 200, 230, 0.26)';
@@ -223,6 +224,8 @@ export const tv = {
     this.coach = new Coach();
     this.was = 'off';
     this.look = null;
+    const thumbs = document.getElementById('touch');
+    this.yaw = this.touch && thumbs ? new YawStrip(thumbs, ctx.input) : null;
     if (buttons) {
       const style = document.createElement('style');
       style.textContent = '#buttons button[data-cmd="tv"][aria-pressed="true"] { border-color: #7cc7ff; color: #7cc7ff; }';
@@ -267,6 +270,7 @@ export const tv = {
     if (flown) ctx.say(flown);
     if (this.button) this.button.setAttribute('aria-pressed', String(t.on > 0.5));
     const flying = state === 'flies' || state === 'stands' || state === 'returns';
+    if (this.yaw) this.yaw.show((state === 'flies' || state === 'stands') && Math.round(s.auto) === AUTO.off);
     if (flying) this.trail.push(s.t, s.tas); else this.trail.clear();
     const body = wayInBody(s.alpha, s.beta), way = add(add(scale(ctx.axes.fwd, body[0]), scale(ctx.axes.right, body[1])), scale(ctx.axes.down, body[2]));
     this.view(ctx, flying, scale(way, s.tas));
@@ -322,7 +326,7 @@ export const tv = {
     const small = w < 700 || this.touch, pw = small ? 214 : 424, ph = small ? 112 : 158;
     const readouts = document.getElementById('readouts')?.getBoundingClientRect();
     let x = (w - pw) / 2, y = h - ph - 14;
-    if (this.touch) y = h - ph - 178;   // above the stick and the throttle
+    if (this.touch) y = h - ph - Math.max(178, this.yaw ? this.yaw.top() + 8 : 0);   // above the stick, the throttle and the yaw
     else if (readouts && readouts.right + 14 > x) x = Math.min(w - pw - 14, readouts.right + 14);
     const shown = Math.round(s.auto) === AUTO.show;   // the display: its caption over the view, and seen from beside the runway neither the nose nor the way points anywhere
     if (s.tas > 5 && s.qbar > 20 && ctx.VIEWS[ctx.state.view] !== 'from the Ring' && !(shown && ctx.camera.fov < 49)) {

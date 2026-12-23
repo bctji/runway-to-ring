@@ -100,10 +100,10 @@ after a compaction. Scripts that measure should finish in about a minute; run in
   `airMoment`; its constants after `CN_BETA` in `core/internal.h`);
 - the law (`core/tv.cpp`, `tv_state.h`, `orbit_tv.h`; `tv_internal.h` lends its parts to the display's crew), 22 tests in
   `test/test_tv.cpp`;
-- the page's instrument, camera and words (`web/src/tv-hud.js`, `tv-view.js`), tests in `web/test/tv.test.mjs`;
+- the page's instrument, camera and words (`web/src/tv-hud.js`, `tv-view.js`), and a phone's yaw (`tv-yaw.js`, two lines in input.js), 11 tests in `web/test/tv.test.mjs`;
 - the display, F4 or SHOW (`core/show.cpp`, `show_state.h`, `orbit_show.h`; `web/src/tv-show.js`, `tv-figures.js`), 6 tests in
   `test/test_show.cpp` and 5 in `web/test/show.test.mjs`;
-- the coach (`web/src/tv-coach.js`), 2 tests in `web/test/coach.test.mjs`;
+- the coach (`web/src/tv-coach.js`), 3 tests in `web/test/coach.test.mjs`;
 - README "Thrust vectoring", INVARIANTS V1 to V7 and GV1 to GV9, docs/provenance.md §1h "Thrust vectoring".
 
 Merged with origin/orbit-sketch at a2eb90a (ring-air, pads-scenes, craft-fx, sonic-boom, ring-scenery, earth). There the hash

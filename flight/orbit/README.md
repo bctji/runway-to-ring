@@ -1297,7 +1297,8 @@ from above when it slips), over the arc where its wing flies (green), where the 
 does not fly (red); its bells and its plume; the attack and the load; the speed, with its last twelve seconds; and on the
 throttle's scale the band where the craft stands. Standing, the dial is the horizon's. An arrow at the screen's edge points
 the way the craft goes when that is off it, as from the cockpit past the stall it nearly always is. Falling with seven
-seconds to the ground or fewer, it counts them, in red.
+seconds to the ground or fewer, it counts them, in red. A phone's stick is pitch and bank and nothing else, so on a touch
+screen the mode brings a strip to yaw with (`tv-yaw.js`).
 
 **The display** (`core/show.cpp`, `orbit_show.h`; `web/src/tv-show.js`, `tv-figures.js`). F4, or SHOW: a crew flies nine
 figures over 17C, one after another, and the crew that flies home lands the craft on it. Straight up off the runway; to a
@@ -1314,9 +1315,9 @@ too dry, it is refused and says why; asked again it starts from the runway.
 **The coach** (`web/src/tv-coach.js`). When a person has flown something past the stall and is flying again, the page says what
 it was, by what the thing is and with what it cost: "A 97° cobra, held for 2.4 s: 125 to 72 m/s". It knows nine things (the
 cobra, somersaults, right round, back the way you came, the tail slide, the flat spin, rolls, a stand, and merely past the
-stall) from the readouts alone, and says nothing of ordinary flight.
+stall) from the readouts alone, and says nothing of ordinary flight, of the way back, or in space.
 
-From the tests (`test/test_tv.cpp`, 22; `web/test/tv.test.mjs`, 8), the figures flown by a script that looks where the nose
+From the tests (`test/test_tv.cpp`, 22; `web/test/tv.test.mjs`, 11), the figures flown by a script that looks where the nose
 points and holds a key or does not, 45 t, 1 to 4 km up:
 
 | | thrust vectoring | the normal law, the same stick |
@@ -1336,7 +1337,7 @@ points and holds a key or does not, 45 t, 1 to 4 km up:
 | what the bells say against what the craft does, a minute of stick in orbit | the moment to 120 N m in 3.9 million, the push to 1 mm/s² |
 | the display (`test/test_show.cpp`, 6; `web/test/show.test.mjs`, 5) | nine figures in 243 s, never more than 2.6 km from the middle of the field nor, the take-off past, under 520 m; 8.5 g on the wing at most; then down on 17C at 0.7 m/s. Each held to its name: 101° of attack in the cobra, 357° over the tail, the wings within 2° of level right round, the tail slide from a stand at 172° of attack |
 | the display begun in the air, light to heavy and any way; through three winds; taken over | 9 of 9; 3 of 3; at 30 moments, the stick answering at once and the craft brought back from every one |
-| the coach (`web/test/coach.test.mjs`, 2) | six figures flown on the page's core and each named, once, at 50 frames a second and at 10 |
+| the coach (`web/test/coach.test.mjs`, 3) | ten things flown on the page's core and each named, once, at 50 frames a second and at 10 |
 
 What it does not do is bring the path round sooner. The craft has to stop on its thrust and start again: 12.4 s to be going
 back at 50 m/s, against 9.9 for the normal law's best of 728 ways, which never slowed down.

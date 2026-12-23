@@ -13,6 +13,7 @@ import { bodyAxes, dot, length, scale, unit } from '../src/frames.js';
 import {
   BURST_DEG, CATCH, GIMBAL_DEG, SOON, THROTTLE_IN, TV_NO, TV_OUT, Trail, groundIn, lookAlong, slideOf, tvLines, tvSays, tvState, tvStatus, wayInBody,
 } from '../src/tv-hud.js';
+import { slid } from '../src/tv-yaw.js';
 
 const here = dirname(fileURLToPath(import.meta.url)), core = join(here, '..', '..', 'core');
 const require = createRequire(import.meta.url);
@@ -68,6 +69,21 @@ test('it warns of the ground while there is something to be done about it, and n
   assert.match(tvStatus(T({ flying: 1 }), S({ alt: 300, vs: -60 })).line, /GROUND IN 5 S/);
   assert.match(tvStatus(T({ flying: 1 }), S({ alt: 300, vs: -60 })).hint, /throttle open, nose up/);
   assert.match(tvStatus(T({ flying: 1, back: 1, why: TV_NO.thrust }), S({ alt: 300, vs: -60 })).line, /BRINGING IT BACK · GROUND IN 5 S/);
+});
+
+test('the yaw strip gives as much as it is slid: nothing in the middle, all of it before the end, the same either way', () => {
+  const at = (x) => slid(x, 100, 200);   // its middle at 200
+  assert.equal(at(200), 0);
+  assert.equal(Math.abs(at(203)), 0, 'a thumb laid on the middle turns nothing');
+  assert.equal(at(296), 1);
+  assert.equal(at(1000), 1, 'slid off its end');
+  let was = -2;
+  for (let x = 100; x <= 300; x += 5) {
+    const v = at(x);
+    assert.ok(v >= was && Math.abs(v + at(400 - x)) < 1e-12 && Math.abs(v) <= 1, `${x}: ${v}`);
+    was = v;
+  }
+  assert.ok(at(240) > 0.3 && at(240) < 0.65, `half way: ${at(240)}`);
 });
 
 test('it speaks when the mode changes, once, and says why it let go', () => {
@@ -200,8 +216,8 @@ test('flown on the page\'s own core: past the stall and back, standing, let go, 
 // ---- in a browser -------------------------------------------------------------------------------------------
 
 const page = new URL('../../build-web/index.html', import.meta.url);
-let chromium = null;
-try { ({ chromium } = require('playwright')); } catch { /* not installed here */ }
+let chromium = null, devices = null;
+try { ({ chromium, devices } = require('playwright')); } catch { /* not installed here */ }
 const why = !existsSync(fileURLToPath(page)) ? 'no built page: run tools/build.mjs' : !chromium ? 'Playwright is not installed' : false;
 
 test('in a browser: the key and the button switch it, the instrument draws, the camera follows the way', { skip: why, timeout: 300000 }, async () => {
@@ -242,6 +258,36 @@ test('in a browser: the key and the button switch it, the instrument draws, the 
       return (way[0] * e[0] + way[1] * e[1]) / (l * m);
     });
     assert.ok(ahead > 0.8, `the camera is not behind the way it goes: ${ahead}`);
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
+test('on a phone: a strip to yaw with while it flies, under a finger; let go, it gives nothing; and it is gone with the mode', { skip: why, timeout: 300000 }, async () => {
+  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  try {
+    const context = await browser.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 1 }), p = await context.newPage(), errors = [];
+    p.on('pageerror', (e) => errors.push(e.message));
+    await p.goto(`${page.href}?q=low`, { timeout: 240000 });
+    const WAIT = { timeout: 90000, polling: 50 };
+    await p.waitForFunction(() => window.orbitSketch && window.orbitSketch.core.s.t > 0, null, { timeout: 240000 });
+    assert.equal(await p.isVisible('#yaw'), false, 'on the runway, the mode off');
+    await p.evaluate(() => { const o = window.orbitSketch; o.core.auto(1); for (let i = 0; i < 56; i++) o.core.step(50); o.core.auto(0); o.ctx.input.hands.throttle = 1; o.ctx.input.hands.brake = 0; o.ctx.input.hands.gear = false; o.ctx.command('tv'); });
+    await p.waitForSelector('#yaw', { state: 'visible', timeout: 90000 });
+    // over nothing else a thumb needs, and nothing over it
+    const box = await p.$eval('#yaw', (e) => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
+    const over = await p.evaluate((b) => ['#stick', '#throttle', '#buttons button.quick'].flatMap((q) => [...document.querySelectorAll(q)]).filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.left < b.x + b.w && r.right > b.x && r.top < b.y + b.h && r.bottom > b.y; }).map((e) => e.id), box);
+    assert.deepEqual(over, []);
+    const cdp = await context.newCDPSession(p), touch = (type, x) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: box.y + box.h / 2 }] });
+    await touch('touchStart', box.x + box.w / 2);
+    for (const k of [0.6, 0.75, 0.95]) await touch('touchMove', box.x + box.w * k);
+    await p.waitForFunction(() => window.orbitSketch.ctx.input.hands.yaw === 1 && window.orbitSketch.core.tv.yawRate > 25, null, WAIT);   // the nose swings right
+    await touch('touchEnd');
+    await p.waitForFunction(() => window.orbitSketch.ctx.input.hands.yaw === 0, null, WAIT);
+    // the instrument stands clear of it
+    const foot = await p.evaluate(() => { const c = document.getElementById('tv-display'), k = c.width / window.innerWidth, d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let y = c.height - 1; y >= 0; y--) for (let x = 0; x < c.width; x += 3) if (d[(y * c.width + x) * 4 + 3] > 0) return y / k; return 0; });
+    assert.ok(foot > 100 && foot < box.y, `drawn down to ${foot}, over the strip at ${box.y}`);
+    await p.evaluate(() => { window.orbitSketch.ctx.command('crew'); });   // the crew has it: no strip
+    await p.waitForSelector('#yaw', { state: 'hidden', timeout: 90000 });
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });
