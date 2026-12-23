@@ -15,6 +15,7 @@ export function deckUniforms() {
   return {
     uPad: { value: new THREE.Vector3(0.3, 0.3, 0.3) },      // each pad's floods, 0 to 1
     uYours: { value: new THREE.Vector4(-1, 0, 0, 0) },      // the pad that is yours (-1 none), how much it is looked for (0 to 1), whether the craft is down on it, s since
+    uDay: { value: 1 },                                     // whether the Sun can reach the deck now
     uBeat: { value: 0 },                                    // the flight's clock, s, over and over in BEAT
     uSway: { value: new THREE.Vector4(0, 0, 0, 0) },        // the masts' heads, swung by the blast: m along and across, at two of the four
   };

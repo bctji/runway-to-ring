@@ -124,14 +124,15 @@ export function mastLight(x, y) {
   const near = 1 + 0.35 * smooth(20, -50, a);                              // brighter toward the mast
   return POOL.on * near * (1 - smooth(0.42, 1, e)) + (POOL.spill * h) / (dx * dx + dy * dy + h * h) ** 1.5;
 }
-// The map: one channel, its root over MOST, n by n; the fences' slats in its way.
-export function bakeMast(n) {
+// The map: one channel, its root over MOST, n by n; the fences' slats in its way. all: the four masts together, for the low tier's one look-up.
+export function bakeMast(n, all = false) {
   const step = (2 * PAD_MAP) / n, out = new Uint8Array(n * n), l = { s: MAST.headAlong, c: MAST.headAcross, h: MAST.tall - 0.7 }, m = new Mask(-PAD_MAP, -PAD_MAP, n, n, step, step);
   for (const j of [-1, 1]) for (const g of [-1, 1]) for (let i = 0; i < FENCE.slats; i++) {
     const at = (k) => { const a = g * (FENCE.from + ((FENCE.to - FENCE.from) * k) / FENCE.slats); return [FENCE.r * Math.sin(a), j * FENCE.r * Math.cos(a)]; }, a = at(i), b = at(i + 1);
     m.shade(hull([a, b, thrown(l, ...a, FENCE.tall), thrown(l, ...b, FENCE.tall)]), 0.72, Math.max(step * 0.6, 0.35));
   }
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) out[j * n + i] = enc(mastLight((i + 0.5) * step - PAD_MAP, (j + 0.5) * step - PAD_MAP) * m.a[j * n + i]);
+  const one = (i, j) => mastLight((i + 0.5) * step - PAD_MAP, (j + 0.5) * step - PAD_MAP) * m.a[j * n + i], k = n - 1;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) out[j * n + i] = enc(all ? one(i, j) + one(k - i, j) + one(i, k - j) + one(k - i, k - j) : one(i, j));
   return out;
 }
 export { LIGHT, PADS };

@@ -240,6 +240,7 @@ const FRAGMENT = /* glsl */ `
       colour += glass * fres * seen + glass * uSunLight * lit * (18.0 * pow(max(dot(r, uSun), 0.0), 2600.0) + 0.5 * pow(max(dot(r, uSun), 0.0), 90.0));
     }
   #endif
+    if (part > 2.5 && part < 3.5) colour -= emit * 0.45 * night;                                  // over the flight deck its own lamps come first (ring-deck.js)
     ${RING_OUT}
   }
 `;

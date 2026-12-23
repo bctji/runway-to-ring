@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import { BUILT_FRAGMENT, Shapes, TONE } from './ring-deck-built.js';
-import { DECK_ANGLE, RF, SOCKS, STANDS } from './ring-deck-plan.js';
+import { DECK_ANGLE, MAST, MASTS, PADS, RF, SOCKS, STANDS } from './ring-deck-plan.js';
 
 const f = (x) => { const t = Number(x).toFixed(5).replace(/0+$/, ''); return t.endsWith('.') ? `${t}0` : t; };
 const TAU = 2 * Math.PI;
@@ -77,18 +77,21 @@ const lampsOn = (G, x0, x1, y, z) => {   // head lamps ahead, red behind
   G.ink('light', [4.2, 0.22, 0.1], 0.5); for (const g of [-1, 1]) G.box(x0 - 0.02, x0 + 0.02, g * y - 0.16, g * y + 0.16, z - 0.05, z + 0.05, 'sCcH');
 };
 const BEACON = [];   // where each truck's turning lamp is, by type: filled as they are made
+const SIZE = { tug: [0, 5.1, 1.15, 1.9], cart: [-3.4, 17, 1.0, 1.6], power: [-2, 9.2, 1.05, 2.0], tanker: [0, 10.4, 1.2, 2.9], bus: [0, 11.2, 1.4, 3.1], fire: [0, 10.9, 1.4, 3.0] };   // m: middle from its own, length, half width, height
 export const TRUCK_TYPES = ['tug', 'cart', 'power', 'tanker', 'bus', 'fire'];
 function truck(type, tier) {
   const G = new Own(), glass = [0.05, 0.06, 0.07];
   if (type === 'tug' || type === 'cart' || type === 'power') {
     G.ink('paint', TONE.yellow, 0.2);
-    pressed(G, [[-2.5, 0.42], [2.5, 0.42], [2.55, 0.95], [1.1, 1.05], [-2.5, 1.05]], 1.12);
-    G.ink('glass', glass, 0.1); pressed(G, [[-0.7, 1.05], [0.95, 1.05], [0.6, 1.92], [-0.6, 1.95]], 0.86);
-    G.ink('paint', TONE.white, 0.2).box(-0.72, 0.7, -0.92, 0.92, 1.92, 2.0);
+    pressed(G, [[-2.5, 0.36], [2.5, 0.36], [2.55, 0.86], [2.3, 0.98], [-2.3, 0.98], [-2.55, 0.86]], 1.16);
+    G.ink('paint', TONE.dark, 0.2).box(-2.2, 0.1, -0.8, 0.8, 0.98, 1.12);
+    G.ink('paint', TONE.yellow, 0.2).box(0.55, 1.95, -1.0, 1.0, 0.98, 1.2);
+    G.ink('glass', glass, 0.1); pressed(G, [[0.6, 1.2], [1.9, 1.2], [1.78, 2.02], [0.66, 2.02]], 0.94);
+    G.ink('paint', TONE.yellow, 0.2).box(0.52, 1.9, -1.02, 1.02, 2.02, 2.12);
     G.ink('stripe', TONE.yellow).box(-2.56, -2.5, -1.1, 1.1, 0.45, 0.9, 'sCcH');
     wheels(G, [-1.6, 1.6], 1.0, 0.44, tier);
     lampsOn(G, -2.57, 2.57, 0.8, 0.8);
-    BEACON[type === 'tug' ? 0 : type === 'cart' ? 1 : 2] = [0, 0, 2.12];
+    BEACON[type === 'tug' ? 0 : type === 'cart' ? 1 : 2] = [1.2, 0, 2.26];
     if (type === 'cart') for (let i = 0; i < 3; i++) { const x = -5.2 - i * 3.6; G.ink('paint', TONE.steel, 0.2).box(x - 1.5, x + 1.5, -0.95, 0.95, 0.5, 0.62, 'sScCHh'); G.ink('sheet', [TONE.blue, TONE.sand, TONE.green][i], 0.3).box(x - 1.3, x + 1.3, -0.8, 0.8, 0.62, 1.7); G.ink('paint', TONE.dark).tube([[x + 1.5, 0, 0.5, 0.05], [x + 2.1, 0, 0.5, 0.05]], 4); wheels(G, [x - 1.0, x + 1.0], 0.85, 0.25, tier); }
     if (type === 'power') { G.ink('paint', TONE.steel, 0.2).box(-6.6, -3.1, -1.05, 1.05, 0.5, 0.66, 'sScCHh'); G.ink('sheet', TONE.white, 0.3).box(-6.5, -3.2, -0.98, 0.98, 0.66, 2.15); G.ink('light', [0.5, 1.7, 1.0], 0.4).box(-3.6, -3.24, -1.0, -0.98, 1.2, 1.7, 'c'); G.ink('stripe', TONE.yellow).box(-6.52, -3.18, -1.0, 1.0, 0.66, 0.86); wheels(G, [-5.8, -3.9], 0.95, 0.36, tier); }
   } else if (type === 'tanker') {
@@ -100,7 +103,7 @@ function truck(type, tier) {
     wheels(G, [-4.1, -2.9, 3.8], 1.1, 0.52, tier); lampsOn(G, -5.22, 5.17, 1.0, 0.85); BEACON[3] = [3.4, 0, 2.88];
   } else if (type === 'bus') {
     G.ink('paint', TONE.white, 0.2).box(-5.6, 5.6, -1.4, 1.4, 0.4, 1.1, 'sScCh'); G.box(-5.6, 5.6, -1.4, 1.4, 2.9, 3.15);
-    G.ink('room', [1.0, 0.78, 0.5], 0.8);
+    G.ink('room', [1.0, 0.66, 0.34], 0.8);
     G.quad([5.6, 1.4, 1.1], [-5.6, 1.4, 1.1], [-5.6, 1.4, 2.9], [5.6, 1.4, 2.9], [0, 1, 0]); G.quad([-5.6, -1.4, 1.1], [5.6, -1.4, 1.1], [5.6, -1.4, 2.9], [-5.6, -1.4, 2.9], [0, -1, 0]);
     G.quad([5.6, -1.4, 1.1], [5.6, 1.4, 1.1], [5.6, 1.4, 2.9], [5.6, -1.4, 2.9], [1, 0, 0]); G.quad([-5.6, 1.4, 1.1], [-5.6, -1.4, 1.1], [-5.6, -1.4, 2.9], [-5.6, 1.4, 2.9], [-1, 0, 0]);
     G.ink('paint', TONE.blue, 0.2).box(-5.62, 5.62, -1.42, 1.42, 0.62, 0.82, 'sScC');
@@ -154,6 +157,49 @@ function sockCloth(tier) {
   for (let i = 0; i <= m; i++) { const u = i / m, r = 0.42 * (1 - 0.55 * u), row = []; G.ink('cloth', i % 2 ? TONE.orange : [0.75, 0.74, 0.7], 0.2); for (let k = 0; k <= n; k++) { const t = (k / n) * TAU; row.push(G.vertex([u * 2.9, r * Math.cos(t), r * Math.sin(t)], [0.15, Math.cos(t), Math.sin(t)], u * 2.9, k)); } rows.push(row); }
   for (let i = 0; i < m; i++) for (let k = 0; k < n; k++) { const a = rows[i][k], b = rows[i][k + 1], c = rows[i + 1][k], d = rows[i + 1][k + 1]; G.idx.push(a, b, c, b, d, c); }
   return G;
+}
+
+// ---- the dark that people and trucks lay on the plating: under each, and from each of the pad's four floods a long thin one ----------------
+// by night only; by day the Sun's are drawn (ring-deck-shade.js).
+const DARK = 640;
+class Darks {
+  constructor(uniforms) {
+    const g = new THREE.InstancedBufferGeometry(), at = (k) => new THREE.InstancedBufferAttribute(new Float32Array(DARK * k), k).setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute('position', new THREE.Float32BufferAttribute([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0], 3));
+    g.setIndex([0, 1, 2, 0, 2, 3]);
+    this.at = { aDark: at(4), aHow: at(4) };
+    for (const [k, a] of Object.entries(this.at)) g.setAttribute(k, a);
+    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
+      uniforms, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.OneMinusSrcAlphaFactor, side: THREE.DoubleSide,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6,
+      vertexShader: /* glsl */ `
+        attribute vec4 aDark;        // where it starts: s, c; which way it lies, rad; how long, m
+        attribute vec4 aHow;         // half its width at the start and at the end, how dark, 1: a blot under a thing (its middle at the start)
+        varying vec2 vAt;
+        varying vec2 vHow;
+        void main() {
+          float along = aHow.w > 0.5 ? (position.x - 0.5) * aDark.w : position.x * aDark.w, half_ = mix(aHow.x, aHow.y, position.x), cs = cos(aDark.z), sn = sin(aDark.z);
+          float s = aDark.x + along * cs - position.y * half_ * sn, c = aDark.y + along * sn + position.y * half_ * cs, a = ${f(DECK_ANGLE)} + s / ${f(RF)}, r = ${f(RF)} - 0.012;
+          vAt = vec2(position.x, position.y);
+          vHow = aHow.zw;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(r * sin(a), c, r * cos(a), 1.0);
+        }`,
+      fragmentShader: /* glsl */ `
+        varying vec2 vAt;
+        varying vec2 vHow;
+        void main() {
+          float across = 1.0 - smoothstep(0.35, 1.0, abs(vAt.y)), a = vHow.y > 0.5 ? across * smoothstep(0.0, 0.3, vAt.x) * smoothstep(1.0, 0.7, vAt.x) : across * (1.0 - 0.75 * vAt.x) * smoothstep(1.0, 0.8, vAt.x);
+          gl_FragColor = vec4(0.0, 0.0, 0.0, vHow.x * a);
+        }`,
+    }));
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 1;
+    this.mesh.name = 'deck.darks';
+  }
+  begin() { this.n = 0; }
+  put(s, c, turn, long, w0, w1, dark, blot = 0) { if (this.n >= DARK) return; this.at.aDark.array.set([s, c, turn, long], this.n * 4); this.at.aHow.array.set([w0, w1, dark, blot], this.n * 4); this.n++; }
+  end() { this.mesh.geometry.instanceCount = this.n; this.mesh.visible = this.n > 0; for (const a of Object.values(this.at)) a.needsUpdate = true; }
+  dispose() { this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
 }
 
 // ---- drawn --------------------------------------------------------------------------------------------------------------------
@@ -254,6 +300,8 @@ export class Life {
     make('hauler', parked(1, tier), 16);
     make('sock', sockCloth(tier), SOCKS.length);
     this.beacons = [];
+    this.darks = new Darks({});
+    this.group.add(this.darks.mesh);
     // what stands still, put down once
     this.begin(['tender', 'hauler', 'sock']);
     for (const k of STANDS) this.put(k.type ? 'hauler' : 'tender', k.s, k.c, 0, k.turn, [0, 0, 0, 1], [1, 1, 1]);
@@ -273,22 +321,37 @@ export class Life {
   end(names) { for (const k of names) { const S = this.sets[k]; S.mesh.geometry.instanceCount = S.n; S.mesh.visible = S.n > 0; for (const a of Object.values(S.at)) a.needsUpdate = true; } }
 
   // people and trucks: ring-deck-crew.js's, together; t: the flight's clock, s; near: how far from (s, c) a person is still drawn, m
-  update({ people, trucks }, t, eye = { s: 0, c: 0, h: 0 }, near = 700) {
-    const moving = ['people', ...TRUCK_TYPES];
+  // night: how much of the light is the lamps', 0 to 1; floods: how bright each pad's are.
+  update({ people, trucks }, t, eye = { s: 0, c: 0, h: 0 }, near = 700, { night = 0, floods = [0, 0, 0] } = {}) {
+    const moving = ['people', ...TRUCK_TYPES], D = this.darks;
     this.begin(moving);
+    D.begin();
+    // the dark a thing tall m high, half_ across, lays on the plating at (s, c), a way from each flood of the nearest pad
+    const thrown = (s, c, tall, half_) => {
+      if (night < 0.05 || Math.hypot(s - eye.s, c - eye.c, eye.h) > 260) return;
+      const k = PADS.reduce((b, p, i) => (Math.abs(s - p) < Math.abs(s - PADS[b]) ? i : b), 0), level = floods[k];
+      if (level < 0.1 || Math.hypot(s - PADS[k], c) > 78) return;
+      for (const m of MASTS) if (m.pad === k) { const ds = s - m.head[0], dc = c - m.head[1], l = Math.hypot(ds, dc), long = Math.min(9, (tall * l) / (MAST.tall - tall)); D.put(s, c, Math.atan2(dc, ds), long, half_, half_ * 1.25 + 0.05, 0.3 * night * Math.min(1, level * 1.2)); }
+    };
     people.forEach((q, i) => {
       if (Math.hypot(q.s - eye.s, q.c - eye.c, eye.h) > near) return;
       const seed = q.seed ?? (i * 0.377) % 1, stride = q.go > 0 ? 0.46 : 0, arms = q.what === 'wands' && q.there !== 0 ? 1 : q.there && (q.what === 'hands' || q.what === 'hose' || q.what === 'chock') ? 2 : 0;
       this.put('people', q.s, q.c, 0, q.turn, [stride, stride ? (q.go * t * TAU) / 1.5 + seed * 9 : seed * 6, arms, 0.95 + 0.1 * seed], COATS[Math.floor(seed * 97) % COATS.length]);
+      if (Math.hypot(q.s - eye.s, q.c - eye.c, eye.h) < 120) D.put(q.s, q.c, q.turn, 0.8, 0.3, 0.3, 0.5, 1);
+      thrown(q.s, q.c, 1.72, 0.17);
     });
     this.beacons.length = 0;
     trucks.forEach((q, i) => {
       this.put(q.type, q.s, q.c, 0, q.turn, [0, 0, 0, 1], [1, 1, 1]);
+      const [x, long, wide, tall] = SIZE[q.type];
+      D.put(q.s + x * Math.cos(q.turn), q.c + x * Math.sin(q.turn), q.turn, long + 1.6, wide + 0.55, wide + 0.55, 0.66, 1);
+      thrown(q.s, q.c, tall, wide * 0.9);
       const b = BEACON[TRUCK_TYPES.indexOf(q.type)];
       if (b) this.beacons.push({ s: q.s + b[0] * Math.cos(q.turn) - b[1] * Math.sin(q.turn), c: q.c + b[0] * Math.sin(q.turn) + b[1] * Math.cos(q.turn), h: b[2], phase: (i * 0.618) % 1, fire: q.type === 'fire', turn: q.turn });
     });
     this.end(moving);
+    D.end();
   }
 
-  dispose() { for (const S of Object.values(this.sets)) S.mesh.geometry.dispose(); this.material.dispose(); }
+  dispose() { for (const S of Object.values(this.sets)) S.mesh.geometry.dispose(); this.material.dispose(); this.darks.dispose(); }
 }

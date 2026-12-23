@@ -113,6 +113,7 @@ export const deckView = {
     const sky = over ? smooth(300, 420, h) : 1;
     for (const m of craft.materials) if (m.isMeshStandardMaterial) m.envMapIntensity = sky;
     const night = over ? 1 - 0.975 * smooth(0.02, 0.5, inside * daylight * smooth(-0.02, 0.12, sunUp)) : 0;
+    if (over && h < 60) ctx.ring.deck.night = night;
     let pad = 0;
     for (let k = 1; k < PADS.length; k++) if (Math.abs(sc - PADS[k]) < Math.abs(sc - PADS[pad])) pad = k;
     const roof = new THREE.Vector3().crossVectors(c.wing, c.nose), mine = MASTS.filter((m) => m.pad === pad), d = new THREE.Vector3(), beam = Math.PI * POOL.on * (Math.hypot(MAST.headAlong, MAST.headAcross, MAST.tall) ** 3) / MAST.tall;
