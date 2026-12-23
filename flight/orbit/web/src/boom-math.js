@@ -148,26 +148,27 @@ export function frontGrid(flown, t, which, near, up, origin, rings, around, out)
   return rings;
 }
 
-// When the front goes over a place that itself may move: gone(C, t) is by how long ago (s; below 0, how soon yet) the
-// earliest sound sent out past Mach 1 came to C, and on: whether it came off the cone, a shock, and not merely as the first
-// moment's sound; with the pressure it has there.
+// The front over a place that itself may move. Sound that left at te is there at te + way / a. Off the cone that hour stands
+// still, at its least, for a moment inside the way flown past Mach 1: all that left about then is there at once, the shock.
+// (The first moment's own sound may be there sooner: it is no shock, the craft was no faster than it.) Returns how long ago
+// that hour was (s; below 0, how soon yet), its pressure there, how far off the way, and when it left; null where no such
+// moment is: the place is outside the front's widest ring, or square ahead.
 export function gone(flown, C, t, which, near) {
   const f = flown.fast();
   if (!f) return null;
-  const to = Math.min(f.to, t);
-  const arrive = (te) => {
-    const s = flown.at(te), from = add(add(s.P, scale(s.fwd, which === 'bow' ? NOSE : TAIL)), scale(s.wind, t - te)), d = sub(C, from);
+  const end = which === 'bow' ? NOSE : TAIL, arrive = (te) => {
+    const s = flown.at(te), d = sub(C, add(add(s.P, scale(s.fwd, end)), scale(s.wind, t - te)));
     return te + length(d) / s.a;
   };
-  const N = 40;
-  let best = Infinity, at = 0;
-  for (let i = 0; i <= N; i++) { const te = f.from + ((to - f.from) * i) / N, x = arrive(te); if (x < best) { best = x; at = i; } }
-  let lo = f.from + ((to - f.from) * Math.max(0, at - 1)) / N, hi = f.from + ((to - f.from) * Math.min(N, at + 1)) / N;
+  const ts = moments(f.from, Math.min(f.to, t), 60).reverse(), x = ts.map(arrive);
+  let at = -1;
+  for (let i = 1; i < ts.length - 1; i++) if (x[i] <= x[i - 1] && x[i] < x[i + 1]) at = i;   // the latest, if there were two
+  if (at < 0) return null;
+  let lo = ts[at - 1], hi = ts[at + 1];
   for (let i = 0; i < 30; i++) { const a = lo + (hi - lo) / 3, b = hi - (hi - lo) / 3; if (arrive(a) < arrive(b)) hi = b; else lo = a; }
   const te = (lo + hi) / 2, s = flown.at(te), d = sub(C, add(s.P, scale(s.wind, t - te))), along = dot(d, s.dir), r = Math.sqrt(Math.max(0, dot(d, d) - along * along));
   const n = near.at(r), ahead = which === 'bow' ? n.lead : -Math.max(0, n.length - LENGTH - n.lead);
-  const inner = te > f.from + 1e-3 * (to - f.from) || !f.begun;   // the first moment's own sound is no shock: the craft was no faster than it
-  return { ago: t - arrive(te) + ahead / (s.a * Math.max(1, s.mach)), on: inner && te < to - 1e-6, dp: n.dp, r, left: te };
+  return { ago: t - arrive(te) + ahead / (s.a * Math.max(1, s.mach)), dp: n.dp, r, left: te };
 }
 
 // The trace of the front on level ground, h below: for the ground's ring of dust. A moment's rays to the ground, each with
@@ -281,7 +282,7 @@ export function machWords(b) {
   const kmh = b.crossTas * 3.6, c = b.crossTemp - 273.15;
   return {
     title: b.crossUp > 0.5 ? 'MACH 1' : 'BACK BELOW MACH 1',
-    lines: [`${thousands(b.crossAlt)} m up   ${c < 0 ? '−' : ''}${Math.abs(c).toFixed(0)} °C`, `sound goes ${b.crossTas.toFixed(0)} m/s here, ${thousands(kmh)} km/h; at the runway 340`],
+    lines: [`${thousands(b.crossAlt)} m up · ${c < 0 ? '−' : ''}${Math.abs(c).toFixed(0)} °C`, `sound goes ${b.crossTas.toFixed(0)} m/s here, ${thousands(kmh)} km/h · at the runway 340 m/s`],
   };
 }
 
