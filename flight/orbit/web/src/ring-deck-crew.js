@@ -13,20 +13,26 @@ export const WALK = 2.2, TROT = 4.2;   // m/s: going in, at a jog, and getting c
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v)), lerp = (a, b, t) => a + (b - a) * t;
 const near = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 
-// Along a run of points at a speed: where one is after going d metres, and which way they face.
-function along(pts, d) {
-  for (let i = 0; i + 1 < pts.length; i++) {
-    const [a, b] = [pts[i], pts[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    if (d < l || i + 2 === pts.length) { const f = l > 0 ? clamp(d / l, 0, 1) : 1; return { s: lerp(a[0], b[0], f), c: lerp(a[1], b[1], f), turn: Math.atan2(b[1] - a[1], b[0] - a[0]), done: d >= l }; }
-    d -= l;
-  }
-  return { s: pts[0][0], c: pts[0][1], turn: 0, done: true };
+// Along a run of points, d metres on: where one is and which way they face. axle: half the length that steers by them, m (a truck's fore and
+// hind wheels both keep to the line, so that it goes round a corner and is not turned on the spot).
+function along(pts, d, axle) {
+  const at = (x) => {
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [a, b] = [pts[i], pts[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-9;
+      if (x < l || i + 2 === pts.length) { const f = x / l; return [lerp(a[0], b[0], f), lerp(a[1], b[1], f)]; }   // before the first and past the last, straight on
+      x -= l;
+    }
+    return pts[0];
+  };
+  const fore = at(d + axle), hind = at(d - axle);
+  return { s: (fore[0] + hind[0]) / 2, c: (fore[1] + hind[1]) / 2, turn: Math.atan2(fore[1] - hind[1], fore[0] - hind[0]) };
 }
 const long = (pts) => pts.slice(1).reduce((t, b, i) => t + Math.hypot(b[0] - pts[i][0], b[1] - pts[i][1]), 0);
+const turned = (a, b, f) => a + near(b, a) * f;   // from one way of facing to another, the short way round
 
 // ---- the pad's own crew ------------------------------------------------------------------------------------------------
 // wait: where, from the pad's middle (s, c), on the plus-c side; to: their place about the craft, m ahead of its middle and to its right; look:
-// which way they face there, rad from its nose; late: s after the first; what: what they do
+// which way they face there, rad from its nose (by: placed by the deck, as the trucks below, and their look from spinward); late: s after the first; what: what they do
 export const CREW = [
   { wait: [6.5, 43.0], to: [21.5, 0.0], look: Math.PI, late: 0, what: 'wands' },              // before the nose, the lit wands
   { wait: [8.6, 43.4], to: [10.2, -4.6], look: 1.2, late: 1.5, what: 'ladder' },              // to the ladder, on the left by the cockpit
@@ -34,15 +40,19 @@ export const CREW = [
   { wait: [-6.4, 43.1], to: [-1.2, -5.4], look: 1.6, late: 2.4, what: 'chock' },              // to the wheels
   { wait: [-8.2, 43.6], to: [-1.6, 5.6], look: -1.6, late: 2.9, what: 'chock' },
   { wait: [-10.0, 42.4], to: [11.4, 1.9], look: -1.9, late: 4.4, what: 'chock' },
-  { wait: [12.6, 43.8], to: [2.4, 9.6], look: -1.5, late: 6.0, what: 'hose' },                // the hose, from the tanker
+  { wait: [12.6, 43.8], by: [[-25, 16], [-25, -8]], to: [-1, -10.4], look: 1.5, late: 6.0, what: 'hose' },   // the hose, from the tanker: placed by the deck, as the trucks are
   { wait: [-12.2, 43.9], to: [-20.4, 3.2], look: 0.2, late: 6.0, what: 'look' },              // round the tail, looking at the drive
   { wait: [14.6, 43.2], to: [13.6, -6.4], look: 2.4, late: 8.0, what: 'look' },
 ];
+// The trucks go by the deck and not by the craft, whichever way round it stands: to: from its middle, m spinward and across; by: places on the way
+// from the pad's middle. What is tall draws up on the far side from the autoland's eye, which stands spinward of the pad on the plus-c side (autoland-math.js).
 export const TRUCKS = [
-  { type: 'power', wait: [3.4, 52], to: [6.5, 13.5], look: Math.PI / 2, late: 5, speed: 3.2 },    // its cart of power and air, by the right side
-  { type: 'tanker', wait: [-13, 54], to: [-4.5, 17.5], look: Math.PI / 2 + 0.25, late: 12, speed: 3.6 },
-  { type: 'bus', wait: [18, 55], to: [18.5, 15.5], look: 0.12, late: 20, speed: 4.2 },            // for whoever gets out
+  { type: 'power', wait: [3.4, 52], by: [[-6.5, 24]], to: [-6.5, 13.5], late: 5, speed: 3.2 },                      // its cart of power and air
+  { type: 'tanker', wait: [-13, 54], by: [[-27, 18], [-27, -9], [-19, -15.5]], to: [2, -15.5], late: 12, speed: 3.8 },
+  { type: 'bus', wait: [18, 55], by: [[-28, 19]], to: [-30, -6], late: 20, speed: 4.2 },                              // for whoever gets out
 ];
+// each truck's middle, m ahead of where it is placed, its length, half its width, its height (ring-deck-life.js draws them so)
+export const SIZE = { tug: [0, 5.1, 1.15, 1.9], cart: [-3.4, 17, 1.0, 1.6], power: [-2, 9.2, 1.05, 2.0], tanker: [0, 10.4, 1.2, 2.9], bus: [0, 11.2, 1.4, 3.1], fire: [0, 10.9, 1.4, 3.0] };
 export const FIRE_TRUCK = { type: 'fire', wait: [24.5, 49.5], turn: -2.2 };                       // stands by with its lamps going, and never needs to come
 
 const GAP = [0, FENCE.r + 2.2];                                                                  // through the fence's middle
@@ -63,16 +73,14 @@ export function padCrew(pad, g, craft, lit = false) {
     pts.push(end);
     return pts;
   };
-  const one = (q, speed) => {
-    const pts = way(q.wait, q.to), total = long(pts), t = g - FIRST - q.late, d = t * speed;
-    if (t <= 0) return { s: pts[0][0], c: pts[0][1], turn: q.turn ?? -Math.PI / 2, go: 0, there: 0 };
-    const a = along(pts, d), there = d >= total;
-    return { s: a.s, c: a.c, turn: there ? craft.heading + q.look : lit ? a.turn + Math.PI : a.turn, go: there ? 0 : speed, there: there ? 1 : 0 };
+  const over = (q) => [[p + q.wait[0], q.wait[1]], [p + GAP[0], GAP[1]], ...q.by.map(([s, c]) => [p + s, c]), [craft.s + q.to[0], craft.c + q.to[1]]];   // by the deck
+  const one = (pts, late, speed, axle, look = null) => {
+    const total = long(pts), t = g - FIRST - late, d = clamp(t * speed, 0, total), there = t > 0 && t * speed >= total, a = along(pts, d, axle);
+    if (look !== null) a.turn = t <= 0 ? -Math.PI / 2 : there ? turned(a.turn, look, clamp((t - total / speed) / 0.9, 0, 1)) : lit ? a.turn + Math.PI : a.turn;   // a person faces about; a truck backs out as it came
+    return { ...a, go: t > 0 && !there ? speed : 0, there: there ? 1 : 0 };
   };
-  for (const q of CREW) out.people.push({ ...one(q, WALK), what: q.what });
-  // the trucks keep to the side they came in from, whichever way round the craft stands
-  const own = ch >= 0 ? 1 : -1;
-  for (const q of TRUCKS) out.trucks.push({ ...one({ ...q, to: [q.to[0], own * q.to[1]], look: own * q.look, turn: -Math.PI / 2 }, q.speed), type: q.type });
+  for (const q of CREW) out.people.push({ ...one(q.by ? over(q) : way(q.wait, q.to), q.late, WALK, 0.2, q.by ? q.look : craft.heading + q.look), what: q.what });
+  for (const q of TRUCKS) out.trucks.push({ ...one(over(q), q.late, q.speed, 2.6), type: q.type });
   out.trucks.push({ s: p + FIRE_TRUCK.wait[0], c: FIRE_TRUCK.wait[1], turn: FIRE_TRUCK.turn, go: 0, type: FIRE_TRUCK.type, there: 0 });
   return out;
 }

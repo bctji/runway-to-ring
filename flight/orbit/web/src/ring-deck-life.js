@@ -4,6 +4,7 @@
 
 import * as THREE from 'three';
 import { BUILT_FRAGMENT, Shapes, TONE } from './ring-deck-built.js';
+import { SIZE } from './ring-deck-crew.js';
 import { DECK_ANGLE, MAST, MASTS, PADS, RF, SOCKS, STANDS, inRing } from './ring-deck-plan.js';
 
 const f = (x) => { const t = Number(x).toFixed(5).replace(/0+$/, ''); return t.endsWith('.') ? `${t}0` : t; };
@@ -77,7 +78,6 @@ const lampsOn = (G, x0, x1, y, z) => {   // head lamps ahead, red behind
   G.ink('light', [4.2, 0.22, 0.1], 0.5); for (const g of [-1, 1]) G.box(x0 - 0.02, x0 + 0.02, g * y - 0.16, g * y + 0.16, z - 0.05, z + 0.05, 'sCcH');
 };
 const BEACON = [];   // where each truck's turning lamp is, by type: filled as they are made
-const SIZE = { tug: [0, 5.1, 1.15, 1.9], cart: [-3.4, 17, 1.0, 1.6], power: [-2, 9.2, 1.05, 2.0], tanker: [0, 10.4, 1.2, 2.9], bus: [0, 11.2, 1.4, 3.1], fire: [0, 10.9, 1.4, 3.0] };   // m: middle from its own, length, half width, height
 export const TRUCK_TYPES = ['tug', 'cart', 'power', 'tanker', 'bus', 'fire'];
 function truck(type, tier) {
   const G = new Own(), glass = [0.05, 0.06, 0.07];
