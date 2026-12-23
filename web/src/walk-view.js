@@ -21,6 +21,7 @@ import {
 import { OpenStage } from './walk-open.js';
 import { airAt } from './ring-air.js';
 import { BallPlay } from './walk-ball.js';
+import { Terminal } from './terminal.js';
 import { helpHtml } from './input.js';
 import { WalkWorld } from './walk-world.js';
 
@@ -157,6 +158,7 @@ function start(ctx, place) {
   if (open) {
     if (!v.stage) v.stage = new OpenStage();
     if (!v.play) v.play = new BallPlay();
+    if (!v.terminal) v.terminal = new Terminal();
     v.play.clear();
     v.land = new LandTeller(v.core, v.world.plan || null);
     v.land.round(o.s, o.c, Infinity);
@@ -165,7 +167,7 @@ function start(ctx, place) {
   v.look = { heading: o.heading, pitch: o.pitch };
   v.prev = { ...v.core.o };
   v.cur = { ...v.core.o };
-  Object.assign(v, { on: true, debt: 0, warp: 1, lean: null, ballMark: null, began: place, wind: null, airSaid: '' });
+  Object.assign(v, { on: true, debt: 0, warp: 1, lean: null, ballMark: null, began: place, wind: null, airSaid: '', readingOn: false, reading: 0 });
   v.down = place === PLACE.craft && !stillness() ? { t: 0 } : null;
   if (v.world.markAt) v.world.markAt(null);
   if (!v.saved) {
@@ -264,6 +266,13 @@ function bindKeys(ctx) {
   window.addEventListener('blur', () => { v.wind = null; });
 }
 
+// A key of the hangar's screen, pressed while leant in to it; false when not.
+function atScreen(k) {
+  if (!v.readingOn || !v.terminal) return false;
+  v.terminal.key(k);
+  return true;
+}
+
 // A throw let go: how hard, by how long it was wound up.
 function letGo() {
   if (v.wind) v.throwAt = throwSpeed((performance.now() - v.wind.from) / 1000);
@@ -299,9 +308,9 @@ function bindTouch() {
   };
   // held, it jumps again on landing, as Space held does; tapped, it jumps once, however short the tap was against
   // a frame (a tap shorter than a slow device's frame was lost)
-  button('JUMP', () => { v.touchJump = true; v.jumpTap = true; }, () => { v.touchJump = false; });
+  button('JUMP', () => { if (atScreen(' ')) return; v.touchJump = true; v.jumpTap = true; }, () => { v.touchJump = false; });
   button('USE', () => { v.usePulse = true; });
-  button('RUN', (b) => { v.touchRun = !v.touchRun; b.classList.toggle('on', v.touchRun); });
+  button('RUN', (b) => { if (atScreen('r')) return; v.touchRun = !v.touchRun; b.classList.toggle('on', v.touchRun); });
   // tapped, it drops a ball; held, it winds up a throw
   button('BALL', () => { v.wind = { from: performance.now(), key: false }; }, () => {
     if (!v.wind || v.wind.key) return;
