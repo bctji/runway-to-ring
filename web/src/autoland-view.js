@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { AUTO, RING } from './core.js';
 import { AL_PH, AUTOLAND_OUT, autolandCommand, autolandLines, autolandStatus, byHand, engagedText, onApproach, padText, phaseOf, refusedText, wavedText } from './autoland-hud.js';
 import { FIX_OUT, approachEye, aside, behindYoke, cockpitLook, overPad, ringFrame, smooth, standEye, velocityOver, waysAt } from './autoland-math.js';
+import { Film } from './autoland-film.js';
 import { PANEL_CSS, Panel } from './autoland-panel.js';
 import { SkyPath } from './autoland-path.js';
 import { Flown, LENS, SIZE, lensFor, offCentre, placePanel } from './autoland-score.js';
@@ -62,6 +63,7 @@ export const autoland = {
     const hud = document.getElementById('hud');
     if (!hud) throw new Error('the page has no #hud for the autoland\'s instrument');
     this.panel = new Panel(hud);
+    this.film = new Film(ctx, this.path, this.panel.el);
     this.marks = {};
     for (const [key, id, inside] of [['pad', 'al-pad', '<i></i><span></span>'], ['fd', 'al-fd', '<i></i>'], ['way', 'al-way', '<i></i>']]) {
       const m = document.createElement('div');
@@ -94,8 +96,11 @@ export const autoland = {
   },
 
   command(c, ctx) {
+    // the film of an approach into the open Ring; any other landing's is the page's replay's (replay-view.js), which is asked next
+    const later = ctx.replay && ctx.replay.touch ? ctx.replay.touch.t : -Infinity;   // the last landing of any kind
+    if (c === 'replay' && this.film.ready() && this.film.tape.touch > later - 1 && this.film.start(ctx)) return true;
     if (this.score && c !== 'view' && c !== 'help' && c !== 'sound' && c !== 'quality') this.score = null;   // looked at, and done with
-    if (c === 'reset') this.flown.fresh();
+    if (c === 'reset') { this.flown.fresh(); this.film.take(ctx, false, true); }
     const core = ctx.core, now = core.read();
     if (c === 'crew') {   // the controls handed over on the approach, and handed back: from the path to the path
       if (Math.round(now.auto) === AUTO.autoland && Math.round(this.o.phase) >= AL_PH.capture) { this.take(ctx); return true; }
@@ -153,7 +158,11 @@ export const autoland = {
     return onApproach(ctx.s, this.o) || (Math.round(this.o.phase) === AL_PH.landed && !!d && d.onDeck > 0.5 && ctx.s.crashed === 0);
   },
 
+  // While a replay plays the core stands still (main.js asks each frame).
+  slow() { return this.film.on ? 0 : Infinity; },
+
   update(ctx) {
+    if (this.film.on) { this.again(ctx); return; }
     const s = ctx.s, al = this.o, d = ctx.core.deck, dt = ctx.dt, phase = phaseOf(s, al), hand = byHand(s, al), flying = onApproach(s, al), watching = this.watching(ctx);
     if (phase !== this.seen.phase) {
       if (phase === AL_PH.waveoff) ctx.say(`Waved off: ${wavedText(al.waved) || 'off the approach'}. It stops over the air, and takes the pad from there`);
@@ -180,14 +189,27 @@ export const autoland = {
         warp: ctx.state.warp !== 1 ? (ctx.state.warp === 0 ? 'PAUSED' : `TIME ${ctx.state.warp}×`) : '',
       });
     } else this.panel.hide();
+    this.film.button.style.display = this.score && !flying && this.film.ready() ? 'block' : 'none';
+  },
+
+  // A frame of the replay: the path as it stood, by the film's lens.
+  again(ctx) {
+    ctx.onApproach = true;
+    if (Math.abs(ctx.camera.fov - this.lens) > 1e-3) { ctx.camera.fov = this.lens; ctx.camera.updateProjectionMatrix(); }
+    const phase = phaseOf(ctx.s, this.o), over = phase >= AL_PH.hover;
+    this.path.update(ctx, { at: this.o.toGo, shown: ctx.core.deck.onDeck > 0.5 ? 0.35 : 1, near: over ? Math.max(0.4, 1 - smooth(DECK.gate, DECK.hover, this.o.height)) : 0 });
+    this.film.tick(ctx, ctx.dt);
+    if (!this.film.on) { this.path.fresh(); this.shown = 0; if (this.score) this.scoreAt = ctx.now; }   // over: the score is up again
   },
 
   // How the approach is flown, by place; and once down, its score.
   judge(ctx, { flying, hand }) {
     const s = ctx.s, al = this.o, d = ctx.core.deck, phase = Math.round(al.phase);
-    if (flying && !this.seen.flying && al.toGo > 200) { this.flown.fresh(); this.path.fresh(); }
+    const fresh = flying && !this.seen.flying && al.toGo > 200;
+    if (fresh) { this.flown.fresh(); this.path.fresh(); }
     this.seen.flying = flying;
     const coming = phase === AL_PH.capture && al.toGo > 0 && al.toGo < FIX_OUT + 400;   // to the fix, whose gate is the first
+    this.film.take(ctx, flying && (hand || coming || phase >= AL_PH.final), fresh);
     if (flying && (hand || coming || phase === AL_PH.final || phase === AL_PH.convert)) {
       this.score = null;
       for (const g of this.flown.see(al, hand)) this.path.light(g.i, g.ok ? 1 : 2);
@@ -227,6 +249,7 @@ export const autoland = {
   // comes after draws from it. It goes over from the page's own, and back, in GLIDE_S.
   pose(ctx, base, { axes, P }) {
     const s = ctx.s, al = this.o, view = ctx.VIEWS[ctx.state.view], look = ctx.input.look;
+    if (this.film.on) { const e = this.film.pose(ringFrame(s), P, axes, ctx.camera.aspect); this.lens = e.fov; return e; }
     const F = ringFrame(s), place = F.place(P), pad = al.pad >= 0 ? Math.round(al.pad) : 1, velocity = velocityOver(place, ctx.core.deck);
     this.where = { F, place, velocity, pad };
     if (ctx.now - this.placedAt > 700) { this.placed = this.place(); this.placedAt = ctx.now; }

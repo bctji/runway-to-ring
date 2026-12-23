@@ -20,7 +20,7 @@ const VERTEX = /* glsl */ `
     float f = fract(uTime * uRate - run.x), flash = run.x < 0.0 ? 0.0 : exp(-f * 16.0) + exp(-(1.0 - f) * 60.0);
     float dim = min(1.0, 2200.0 / d);                         // past where it is a point it only grows fainter
     vColour = colour * (0.9 + 5.0 * flash) * uShown * dim * dim;
-    gl_PointSize = max(max(1.2, run.y * clamp(pow(900.0 / d, 0.45), 0.7, 4.5) * (1.0 + 0.9 * flash)) * uPixelRatio, min(0.55 * uFocal / d, 160.0));
+    gl_PointSize = max(max(1.2, run.y * clamp(pow(900.0 / d, 0.45), 0.7, 4.5) * (1.0 + 0.9 * flash)) * uPixelRatio, min(0.42 * uFocal / d, 120.0));
     gl_Position = projectionMatrix * mv;
     if (uShown * dim * dim < 0.01) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
   }`;

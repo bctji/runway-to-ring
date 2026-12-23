@@ -51,6 +51,7 @@ export const HELP_PAGES = [
   { name: 'Looking about', rows: [
     ['drag, wheel', 'look round the craft; nearer, farther'],
     ['V', 'the view: from behind, from the cockpit, from the Ring, from the ground'],
+    ['Shift-V', 'after a landing by the glide path: see it again, by five cameras'],
     ['N', 'the map: orbit, the Ring close up, the ground track (Shift-N: the next)'],
     ['F', 'the Moon through a telescope, and back'],
     ['[', 'the last landing or docking again, from outside'],
@@ -108,6 +109,7 @@ export const HELP_TOUCH_PAGES = [
   { name: 'Looking about, and this page', rows: [
     ['drag', 'look round the craft'],
     ['VIEW', 'from behind, from the cockpit, from the Ring'],
+    ['REPLAY', 'on the score, after a landing by the glide path: see it again, by five cameras'],
     ['MAP', 'the orbit, the Ring close up, the ground track'],
     ['REPLAY', 'the last landing or docking again, from outside'],
     ['SOUND', 'off / on'],
@@ -190,7 +192,7 @@ export class Input {
         1: 'sas0', 2: 'sas1', 3: 'sas2', 4: 'sas3', 5: 'sas4', 6: 'sas5', 7: 'takeoff', c: 'deck', z: 'full', x: 'cut', Backspace: 'reset', p: 'dock', r: 'return', Enter: 'walk',
         f: 'moon', 9: 'quality', 8: 'fd', '`': 'tv', '~': 'tv', '\\': 'scenes', '/': 'pads', '?': 'pads',
       };
-      const c = e.shiftKey && k === 'c' ? 'autoland' : map[k] ?? (e.code === 'Backquote' ? 'tv' : e.shiftKey && SHIFTED[e.code] ? map[SHIFTED[e.code]] : undefined);   // Shift held, for + or from habit
+      const c = e.shiftKey && k === 'c' ? 'autoland' : e.shiftKey && k === 'v' ? 'replay' : map[k] ?? (e.code === 'Backquote' ? 'tv' : e.shiftKey && SHIFTED[e.code] ? map[SHIFTED[e.code]] : undefined);   // Shift held, for + or from habit
       if (c !== undefined) this.commands.push(c);
     }
     if (down) this.held.add(k);
