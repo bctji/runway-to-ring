@@ -88,8 +88,8 @@ bool deckView(const Snapshot& s) {
     if (s.out[OC_CRASHED] > 0) return false;
     const int flier = whole(s.out[OC_AUTO]);
     const double within = std::hypot(OC_RING_FLOOR_M + 500, OC_RING_WIDTH_M / 2 + 1500);
-    return (flier == OC_AUTO_DECK && s.deck[OC_DECK_PHASE] >= OC_DECK_PH_DEPART) || flier == OC_AUTO_TAKEOFF ||
-           (flier == OC_AUTO_AUTOLAND && s.autoland[OC_AL_PHASE] >= OC_AL_PH_DEPART) || s.deck[OC_DECK_ON_DECK] > 0.5 ||
+    return (flier == OC_AUTO_DECK && whole(s.deck[OC_DECK_PHASE]) >= OC_DECK_PH_DEPART) || flier == OC_AUTO_TAKEOFF ||
+           (flier == OC_AUTO_AUTOLAND && whole(s.autoland[OC_AL_PHASE]) >= OC_AL_PH_DEPART) || s.deck[OC_DECK_ON_DECK] > 0.5 ||
            (flier == OC_AUTO_OFF && whole(s.out[OC_SAS]) == OC_SAS_DECK && s.out[OC_RING_RANGE] < within);
 }
 

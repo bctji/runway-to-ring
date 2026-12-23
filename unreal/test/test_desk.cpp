@@ -407,6 +407,7 @@ void everyKeyOnce() {
         asked.insert((int)keys[i].what);
     }
     for (int p = 0; p < (int)Press::Count; ++p) CHECK(asked.count(p), "no key for %s", nameOf((Press)p));
+    CHECK(withShift(Press::Deck) == Press::Autoland && withShift(Press::SaveTape) == Press::FlyTape && withShift(Press::Crew) == Press::Crew, "Shift is not what the table says");
     int m;
     const AxisKey* axes = axisKeys(&m);
     for (int i = 0; i < m; ++i) CHECK(seen.insert(axes[i].key).second, "%s is held and pressed", axes[i].key);
@@ -415,6 +416,12 @@ void everyKeyOnce() {
     CHECK(g.desk->picture().help.size() > 20, "no help");
     g.press(Press::Help);
     CHECK(g.desk->picture().help.empty(), "the help stays");
+    CHECK(!g.desk->picture().open, "the Ring is open");
+    g.press(Press::World);
+    CHECK(g.desk->picture().open, "opened, the Ring is drawn with its roof");
+    const Picture& p = g.desk->picture();
+    CHECK(length(rotate(p.sunlight, {1, 0, 0}) + p.sun) < 1e-12, "the sunlight does not come from the Sun");
+    for (const Pose& a : p.arrays) CHECK(dot(rotate(p.mast.turn, rotate(a.turn, {0, 1, 0})), p.sun) > 1 - 1e-12 && std::hypot(a.at.x, a.at.y) == 0 && a.at.z >= OC_HUB_PORT_M * CM, "a pair of solar arrays does not face the Sun");
 }
 
 }   // namespace

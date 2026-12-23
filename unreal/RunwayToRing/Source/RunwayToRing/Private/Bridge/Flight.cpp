@@ -219,6 +219,7 @@ void Flight::serve(const Request& q, Frame* f) {
     f->longestStep = longest_;
 }
 
+unsigned Flight::hash() const { return oc_hash(); }
 std::string Flight::text() const {
     Tape t = tape_;
     if (playing_ != Playing::Replaying) t.end = at_;
@@ -227,7 +228,7 @@ std::string Flight::text() const {
 
 bool reached(const Snapshot& s, Until until) {
     const int flier = whole(s.out[OC_AUTO]);
-    if (until == Until::Orbit) return s.out[OC_PHASE] >= OC_PH_ORBIT || s.out[OC_CRASHED] > 0 || flier != OC_AUTO_CREW;
+    if (until == Until::Orbit) return whole(s.out[OC_PHASE]) >= OC_PH_ORBIT || s.out[OC_CRASHED] > 0 || flier != OC_AUTO_CREW;
     if (until == Until::Burn) {
         const int phase = whole(s.ret[OC_RET_PHASE]), event = whole(s.ret[OC_RET_EVENT]);
         if (flier != OC_AUTO_RETURN || (phase != OC_RET_PH_WAIT && phase != OC_RET_PH_DEPART)) return true;

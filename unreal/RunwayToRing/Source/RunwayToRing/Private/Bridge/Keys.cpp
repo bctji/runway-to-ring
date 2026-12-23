@@ -3,6 +3,7 @@
 #include "Bridge/Keys.h"
 
 #include <cstddef>
+#include <cstring>
 
 namespace rtr {
 
@@ -93,6 +94,12 @@ const HelpRow HELP[] = {
 const PressKey* pressKeys(int* count) { *count = sizeof PRESSES / sizeof PRESSES[0]; return PRESSES; }
 const AxisKey* axisKeys(int* count) { *count = sizeof AXES / sizeof AXES[0]; return AXES; }
 const HelpRow* helpRows(int* count) { *count = sizeof HELP / sizeof HELP[0]; return HELP; }
+
+Press withShift(Press p) {
+    for (const PressKey& plain : PRESSES) if (plain.what == p && !plain.shift)
+        for (const PressKey& other : PRESSES) if (other.shift && std::strcmp(other.key, plain.key) == 0) return other.what;
+    return p;
+}
 
 const char* nameOf(Press p) {
     static const char* const N[] = {"Crew", "Approach", "Orbit", "Dock", "Deck", "Takeoff", "Return", "Autoland", "Gear", "Brake", "NextView", "Slower", "Faster", "Hold0", "Hold1", "Hold2", "Hold3", "Hold4", "Hold5",

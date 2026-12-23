@@ -99,6 +99,15 @@ Sound sound(const Snapshot& before, const Snapshot& now, bool aboard, double war
     return o;
 }
 
+PlumePlace plumePlace(const Plume& p, int side) {
+    const double a = p.swivel * RAD;
+    PlumePlace o;
+    o.at.at = Vec3{-18.3, side * 1.35, 0.05} * CM;   // the bells' mouths, as plainCraft and the page's craft have them
+    o.at.turn = along({std::cos(a), 0, std::sin(a)});   // away from where it blows: aft, or down
+    o.stretch = {p.length, p.radius, p.radius};
+    return o;
+}
+
 const char* const* effectNames() {
     static const char* const names[] = {
         "PlumeThrottle", "PlumeVacuum", "PlumeLength", "PlumeRadius", "PlumeDiamonds", "PlumeSpacing", "PlumeSwivel", "PlumeRatio", "PlumeDust", "PlumeHeat",

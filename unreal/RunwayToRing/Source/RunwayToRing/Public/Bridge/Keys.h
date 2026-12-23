@@ -41,6 +41,9 @@ struct HelpRow {
 RTR_API const PressKey* pressKeys(int* count);
 RTR_API const AxisKey* axisKeys(int* count);
 RTR_API const HelpRow* helpRows(int* count);
+// What p becomes with Shift held: the row of the table with p's key and Shift, if there is one, else p. An engine then
+// needs one action to a key, and asks about Shift when it is pressed.
+RTR_API Press withShift(Press p);
 RTR_API const char* nameOf(Press p);
 RTR_API const char* nameOf(Axis a);
 

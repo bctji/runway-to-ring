@@ -96,6 +96,8 @@ public:
     const Tape& tape() const { return tape_; }
     // The tape so far, as text.
     RTR_API std::string text() const;
+    // The core's hash of the whole flight as it stands (oc_hash).
+    RTR_API unsigned hash() const;
 
     // The hash of the crew's first minute from the default start, by this build of the core. Worked out once in a
     // process, by flying it: about a tenth of a second, before the first flight begins.
