@@ -37,6 +37,7 @@
 // TEST: on_its_wheels
 // TEST: what_a_touchdown_takes
 // TEST: replays_in_the_ring_s_air
+// TEST: replays_by_hand
 // TEST: hash_covers_the_ring_air
 // TEST: the_wind_is_a_flow
 // TEST: the_wind_is_gentle
@@ -1290,6 +1291,47 @@ void replaysInTheRingsAir() {
     std::printf("  %zu marks to the deck and a minute on it, parked in the skin at %d: the same\n", one.size(), parkedAt);
 }
 
+// A person's flight there replays too: in a wind, the hold with the stick here and there, down onto the floor, a roll along
+// it on the wheels with the pedals, off it on the wings and round in a bank, the controls changed each second as a tape
+// has them. In one call between changes, in pieces of seven steps, and taken up again from each quarter of it: the same.
+void replaysByHand() {
+    auto tape = [](int k) {   // what the hands do in second k
+        seedOf = 77 + k;
+        const double a = draw(-1, 1), b = draw(-1, 1);
+        if (k == 0 || k == 40) oc_sas(k ? OC_SAS_HOLD : OC_SAS_DECK);
+        if (k < 20) { oc_controls(k % 5 == 0 ? -1 : a, 0.5 * b, 0, 0.5 + 0.2 * b, 0, 0, 0, 1, 0); }
+        else if (k < 40) { oc_controls(0, 0, 0, 0, 0, 0, 0, 1, 1); }
+        else if (k < 55) { oc_controls(0, 0, 0.03 * a, 0.35, 0, 0, 0, 1, 0); }
+        else oc_controls(k == 55 ? 0.45 : 0.01 * a, k % 4 == 0 ? 0.1 : k % 4 == 2 ? -0.1 : 0, 0, 0.08, 0, 0, 0, 0, 0);
+    };
+    const int seconds = 80;
+    std::vector<unsigned> one, pieces;
+    oc::State parked[3];
+    oc::Controls hands[3];
+    for (int run = 0; run < 2; ++run) {
+        if (!overTheRing(OC_WORLD_OPEN)) return;
+        oc_ring_wind(12, 2);
+        placeOver(330, 0, 18, 0, 0, 0, oc::PI);
+        for (int k = 0; k < seconds; ++k) {
+            if (run == 0 && k > 0 && k % 20 == 0) { parked[k / 20 - 1] = oc::g; hands[k / 20 - 1] = oc::hands; }
+            tape(k);
+            if (run) { for (int i = 0; i < 7; ++i) oc_step(7); oc_step(1); }
+            else oc_step(50);
+            (run ? pieces : one).push_back(oc_hash());
+        }
+        if (run == 0) CHECK(get(OC_CRASHED) == 0 && get(OC_TAS) > 30, "the tape struck %s, or did not fly: %.0f m/s", hitName(hit()), get(OC_TAS));
+    }
+    CHECK(one == pieces, "in pieces it is another flight");
+    for (int j = 0; j < 3; ++j) {
+        oc::g = parked[j];
+        oc::hands = hands[j];
+        std::vector<unsigned> again;
+        for (int k = 20 * (j + 1); k < seconds; ++k) { tape(k); oc_step(50); again.push_back(oc_hash()); }
+        CHECK(std::equal(again.begin(), again.end(), one.begin() + 20 * (j + 1)), "taken up at %d s it is another flight", 20 * (j + 1));
+    }
+    std::printf("  %d s by hand, ending at %.0f m/s, %.0f m up: the same in pieces, and taken up again at 20, 40 and 60 s\n", seconds, get(OC_TAS), dk(OC_DECK_HEIGHT));
+}
+
 // The hash covers the part's state in the open world, every field of it (ring_air_state.h), each changed alone by its
 // least step; and in the roofed world folds none of it in, which is why the roofed world's hashes are what they were.
 void hashCoversTheRingAir() {
@@ -1534,6 +1576,7 @@ const Test tests[] = {
     {"on_its_wheels", onItsWheels},
     {"what_a_touchdown_takes", whatATouchdownTakes},
     {"replays_in_the_ring_s_air", replaysInTheRingsAir},
+    {"replays_by_hand", replaysByHand},
     {"hash_covers_the_ring_air", hashCoversTheRingAir},
     {"the_wind_is_a_flow", theWindIsAFlow},
     {"the_wind_is_gentle", theWindIsGentle},
