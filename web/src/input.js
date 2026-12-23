@@ -28,16 +28,17 @@ export const HELP = [
   ['8', 'the flight director: shown while you fly, while the crew flies too, off'],
   ['9', 'graphics: auto, low, medium, high (also GFX)'],
   ['` (~)', 'thrust vectoring, on / off: the stick turns the craft on its own thrust'],
-  ['\\', 'start at: the runway, the air, orbit, the Ring'],
+  ['\\', 'start at: ten places to begin, from the runway to the Ring and home'],
   ['F2', 'the frame meter: frame rate and time, the tier, what is drawn (to measure your machine)'],
   ['drag, wheel', 'look around the craft, zoom'],
   ['H', 'this help'],
-  ['Backspace', 'start again'],
+  ['Backspace', 'start again, at the start point last chosen'],
 ];
 
 // The same on a touch screen, by what is under the thumbs and the buttons' names.
 export const HELP_TOUCH = [
   ['TOUR', 'the whole loop flown by the crew, with words; any button takes over'],
+  ['START AT', 'ten places to begin, from the runway to the Ring and home'],
   ['CREW', 'the crew on / take the controls'],
   ['the stick', 'left thumb: pitch and bank'],
   ['THR', 'right thumb: the throttle, slid up and down'],
@@ -48,6 +49,7 @@ export const HELP_TOUCH = [
   ['APPROACH', 'in orbit: the crew flies the approach'],
   ['DOCK', 'the crew docks at the hub; docked: let go'],
   ['LAND DECK', 'the crew lands on the Ring\'s flight deck'],
+  ['TAKE OFF', 'on the deck: the crew takes off, to the hub'],
   ['WALK', 'docked: go aboard the Ring and walk'],
   ['RETURN', 'the crew flies home to KDFW; again: skip the wait'],
   ['HOLD', 'attitude hold, prograde, retrograde, the Ring, the hub\'s port, the deck (hover), in turn'],
@@ -56,7 +58,7 @@ export const HELP_TOUCH = [
   ['MAP', 'the orbit, the Ring close up, the ground track'],
   ['SOUND', 'sound off / on'],
   ['drag', 'look around the craft'],
-  ['RESTART', 'start again'],
+  ['RESTART', 'start again, at the start point last chosen'],
   ['', 'a tap on this help puts it away'],
 ];
 

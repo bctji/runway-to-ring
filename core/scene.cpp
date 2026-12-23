@@ -35,18 +35,18 @@ const double ORBIT_SETTLE = 40;   // s after the engine stops: its thrust run do
 
 // At the Ring: with what the crew's climb leaves in the tank, less what the way from there takes (README.md: the
 // approach takes none, the deck's landing 0.7 t). The deck's day is 72 s long, half a turn of the Ring: the hover and
-// the deck begin as the Sun has come up over it, behind the craft.
+// the deck begin 14 s after its sunrise, the Sun over the bulkhead behind the craft and 38 degrees up.
 const double PORT_T = 1100, PORT_PROP = 4380;
-const double HOVER_T = 1116, HOVER_PROP = 4300;
-const double DECK_T = 1116, DECK_PROP = 3680, DECK_SETTLE = 4;   // s on its legs before the scene begins
+const double HOVER_T = 1125, HOVER_PROP = 4300;
+const double DECK_T = 1125, DECK_PROP = 3680, DECK_SETTLE = 4;   // s on its legs before the scene begins
 const int DECK_PAD = 1;                                         // the middle one
 
-// The entry: the crew's flight home from its first orbit, RETURN pressed at 800 s, as it was at 4,800 s: 13 s before
-// the air begins to glow. Written down from that flight (its burn 127 m/s, 4,166 kg left; from here it lands on 17C),
-// as the craft's place from the runway (the bearing and the way over the ground), its height, and its velocity over
-// the turning Earth: the course, the speed, the climb.
-const double ENTRY_T = 4800, ENTRY_BEARING = -77.6063 * D2R, ENTRY_RANGE = 10867000, ENTRY_ALT = 111900;
-const double ENTRY_COURSE = 55.745 * D2R, ENTRY_SPEED = 7546.6, ENTRY_CLIMB = -170.3, ENTRY_PROP = 4166;
+// The entry: the crew's flight home from its first orbit, RETURN pressed at 800 s, as it was at 4,780 s: 13 s before
+// the air begins to glow (OC_RET_GLOW, at 4,793.3 s). Written down from that flight (its burn 127 m/s, 4,166 kg left;
+// from here it lands on 17C), as the craft's place from the runway (the bearing and the way over the ground), its height,
+// and its velocity over the turning Earth: the course, the speed, the climb.
+const double ENTRY_T = 4780, ENTRY_BEARING = -77.603603 * D2R, ENTRY_RANGE = 11015153, ENTRY_ALT = 115360;
+const double ENTRY_COURSE = 55.618117 * D2R, ENTRY_SPEED = 7542.50, ENTRY_CLIMB = -174.98, ENTRY_PROP = 4166;
 const double ENTRY_ATTACK = 40 * D2R;   // belly down, the nose this far over the way it goes: the entry's (return.cpp)
 
 // ---- the clock, and who flies ------------------------------------------------------------------------------------
