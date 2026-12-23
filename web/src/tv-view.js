@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { AUTO } from './core.js';
 import { add, scale, sub, three, unit } from './frames.js';
 import { fixed, fmtDistance } from './hud.js';
+import { Coach } from './tv-coach.js';
 import { BURST_DEG, CATCH, GIMBAL_DEG, STILL, TV_OUT, Trail, lookAlong, slideOf, tvLines, tvSays, tvState, tvStatus, wayInBody } from './tv-hud.js';
 
 const D2R = Math.PI / 180;
@@ -218,6 +219,7 @@ export const tv = {
     this.g = this.canvas.getContext('2d');
     this.touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
     this.trail = new Trail();
+    this.coach = new Coach();
     this.was = 'off';
     this.look = null;
     if (buttons) {
@@ -259,6 +261,8 @@ export const tv = {
       this.was = state;
     }
     this.said = false;
+    const flown = Math.round(s.auto) === AUTO.off ? this.coach.feed(s, t) : '';   // a word on what a person has just flown
+    if (flown) ctx.say(flown);
     if (this.button) this.button.setAttribute('aria-pressed', String(t.on > 0.5));
     const flying = state === 'flies' || state === 'stands' || state === 'returns';
     if (flying) this.trail.push(s.t, s.tas); else this.trail.clear();
