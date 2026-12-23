@@ -208,6 +208,8 @@ const FARMS = [
   [10560, 12060, 1, 2], [10560, 11900, -1, 3], [12160, 14060, -1, 2], [12160, 14100, 1, 3], [14200, 15560, 1, 2], [14200, 15500, -1, 2],
   [4860, 5150, -1, 2], [20480, 20860, 1, 2], [27420, 27760, -1, 2],
 ];
+const BEDDED = [[27200, 27680, -1], [29300, 29640, 1], [30480, 30840, 1]];   // the Gardens' flower fields, the same way
+const TILLED = [...FARMS, ...BEDDED];
 export const CROPS = ['wheat', 'barley', 'green', 'ploughed', 'rape', 'lavender', 'pasture', 'orchard', 'vines', 'flowers'];
 
 // Where people live outside the two towns: streets with houses along them. { pts, set: m from the street to the
@@ -502,7 +504,7 @@ function farms(L) {
     }
   }
   // the flower fields in the Gardens, in long beds of one colour each
-  for (const [from, to, side] of [[27200, 27680, -1], [29300, 29640, 1], [30480, 30840, 1]]) {
+  for (const [from, to, side] of BEDDED) {
     for (let s = from, i = 0; s < to; s += 22, i++) L.parcels.push({ s0: s, s1: s + 22, v0: 0.12, v1: 0.8, side, crop: 'flowers', across: true, seed: ((i * 2) % 7) / 7 });
   }
 }
@@ -607,6 +609,8 @@ export class Column {
     this.common = Math.max(near(s, 18480, 900), near(s, 19900, 760));
     this.under = along(s, DECK_S1) > 0 ? smooth(1750, 1350, along(s, DECK_S1)) : 0;   // under the approach
     this.apron = smooth(210, 50, Math.abs(along(s, DECK_S)) - DECK.arc / 2);       // at the deck's ends
+    this.tilled = [1, -1].map((side) => Math.max(0, ...TILLED.filter((f) => f[2] === side).map(([a, b]) => smooth(110, 20, Math.max(along(a, s), along(s, b))))));   // on the farms, each side
+    this.played = GAMES.filter((g) => Math.abs(along(s, g.s)) < g.a + g.b + 70);
     this.theatre = THEATRE.s - s;                       // from the towns' middles, along the band
     this.round = along(s, ROUND_TOWN.s);
     this.parcels = null;
@@ -666,9 +670,11 @@ export class Column {
   }
 
   // How wooded the ground wants to be, over nought for a wood: a wandering field, more of it by the walls' feet; none
-  // under the approach nor at the deck's ends, and the heath open in the forest's middle.
+  // under the approach, at the deck's ends, on the farms or by the games, and the heath open in the forest's middle.
   wooded(c) {
-    const a = Math.abs(c), N = this.noise, bare = Math.max(this.under * smooth(330, 165, a), this.apron, this.clear * 0.8 * smooth(380, 250, a));
+    const a = Math.abs(c), N = this.noise;
+    let bare = Math.max(this.under * smooth(330, 165, a), this.apron, this.tilled[c > 0 ? 0 : 1], this.clear * 0.8 * smooth(380, 250, a));
+    for (const g of this.played) { const [x, y] = local(g, this.s, c, g.turn); bare = Math.max(bare, smooth(60, 8, Math.hypot(Math.max(0, Math.abs(x) - g.a), Math.max(0, Math.abs(y) - g.b)))); }
     return bare > 0.95 ? -1 : N.wood.at(c) * 0.62 + N.copse.at(c) * 0.38 - 0.56 + this.woody + 0.2 * smooth(300, 400, a) - 0.62 * bare;
   }
 
