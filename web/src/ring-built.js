@@ -3,7 +3,7 @@
 // round garden's dome, the turn clock's mast, the bridges, the jetties), one mesh for all of them. MIT.
 
 import * as THREE from 'three';
-import { LAND, RF, ROUND, STEP_W, WATER_M, bridgeRise, civicTall, heightAt, land, wrapS } from './ring-land.js';
+import { EDGE, LAND, RF, ROUND, STEP_W, WATER_M, bridgeRise, civicTall, heightAt, land, wrapS } from './ring-land.js';
 import { BAY_M, STOREY_M, frontsOf, turnedAbout } from './ring-fronts.js';
 import { roofOf } from './ring-land-paint.js';
 import { RING_LIGHT, RING_OUT } from './ring-light.js';
@@ -125,8 +125,8 @@ const FRAGMENT = /* glsl */ `
   }
 `;
 
-// The shadow a house throws, worked out exactly from its walls and its roof, and the dark where it meets the ground: laid
-// over the ground, which it darkens to what is left there without the Sun.
+// The shadow a house throws, or any box, worked out exactly from its walls and its roof, and the dark where it meets the
+// ground: laid over the ground, which it darkens to what is left there without the Sun.
 const SHADE_VERTEX = /* glsl */ `
   ${RING_LIGHT}
   attribute vec4 aFoot;
@@ -172,7 +172,7 @@ const SHADE_FRAGMENT = /* glsl */ `
       for (int i = 0; i < 2; i++) { float gi = i == 0 ? g.x : g.y, ei = i == 0 ? e.x : e.y; if (gi > 1e-3) t1 = min(t1, ei / gi); else if (gi < -1e-3) t0 = max(t0, ei / gi); }
       shade = smoothstep(0.0, 0.25 + 0.5 * foot / max(length(u), 0.4), t1 - t0);
     }
-    float sun = max(dot(up, uSun), 0.0) * sunReach(vPos, EDGE), l = max(length(vWay.xy), 1e-3);
+    float sun = max(dot(up, uSun), 0.0) * sunReach(vPos, WALL), l = max(length(vWay.xy), 1e-3);
     float was = sun > 0.0 ? landReach(vSc, 0.0, vWay.z / l, vec2(dot(uSun, vec3(-up.z, 0.0, up.x)), uSun.y) / l, 0.0) : 1.0;
     vec3 fill = fillLight(vPos, up), before = uSunLight * sun * was + fill, after = uSunLight * sun * min(was, 1.0 - 0.94 * shade) + fill * open_;
     float keep = dot(after, vec3(0.3333)) / max(dot(before, vec3(0.3333)), 1e-4);
@@ -183,6 +183,22 @@ const SHADE_FRAGMENT = /* glsl */ `
     gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0 - keep);
   }
 `;
+
+// at: the instances' aFoot (the foot of its middle, its turn) and aSize (length, width, height to the eaves, the ridge over
+// them); wall: how far from the plane the rim walls stand there, m.
+export function boxShades(light, maps, tier, at, wall = EDGE) {
+  const g = new THREE.InstancedBufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], 3));
+  g.setIndex([0, 1, 2, 0, 2, 3]);
+  g.setAttribute('aFoot', at.aFoot);
+  g.setAttribute('aSize', at.aSize);
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
+    vertexShader: SHADE_VERTEX, fragmentShader: SHADE_FRAGMENT, defines: { TIER: tier, WALL: f(wall) }, side: THREE.DoubleSide, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8,
+    uniforms: { ...light, uDistance: { value: maps.distance }, uColour: { value: maps.colour } },
+  }));
+  m.frustumCulled = false;
+  return m;
+}
 
 // Each house's fronts as the shader takes them: a row to a house, two texels to a bay.
 const MOST_BAYS = 16;
@@ -236,17 +252,7 @@ export class Houses {
     this.mesh = new THREE.Mesh(g, this.material);
     this.mesh.frustumCulled = false;
     this.mesh.name = 'open.houses';
-    const flat_ = new THREE.InstancedBufferGeometry();
-    flat_.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], 3));
-    flat_.setIndex([0, 1, 2, 0, 2, 3]);
-    flat_.setAttribute('aFoot', this.at.aFoot);
-    flat_.setAttribute('aSize', this.at.aSize);
-    this.shades = new THREE.ShaderMaterial({
-      vertexShader: SHADE_VERTEX, fragmentShader: SHADE_FRAGMENT, defines: { TIER: tier }, side: THREE.DoubleSide, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8,
-      uniforms: { ...light, uDistance: { value: maps.distance }, uColour: { value: maps.colour } },
-    });
-    this.shade = new THREE.Mesh(flat_, this.shades);
-    this.shade.frustumCulled = false;
+    this.shade = boxShades(light, maps, tier, this.at);
     this.shade.name = 'open.shade.houses';
     // every house as the shader takes it, once
     this.all = list.map((h, i) => {
@@ -283,7 +289,7 @@ export class Houses {
     this.mesh.geometry.dispose();
     this.shade.geometry.dispose();
     this.material.dispose();
-    this.shades.dispose();
+    this.shade.material.dispose();
     this.fronts.dispose();
   }
 }
