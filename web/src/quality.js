@@ -55,7 +55,7 @@ export const SETTINGS = {
     shadowMap: 0, envMap: 0, envEvery: 0, anisotropy: 2, stars: 2500,
     earth: { mask: 2048, cities: 2048, viewSteps: 6, sunSteps: 3, octaves: 3, cloudShadows: 0, relief: false, ozone: false, glitter: false, resolution: 0.5 },
     ring: { around: 192, texture: 512, normalMaps: false, struts: false, bay: 280, rimBay: 240, ribs: 120, lights: 180, lightRings: 2, city: 1 },
-    craft: { detail: 0, plumeSteps: 6 },
+    craft: { detail: 0, plumeSteps: 5 },
   },
   medium: {
     name: 'medium', label: 'MEDIUM', device: 'a recent laptop, an older card',
