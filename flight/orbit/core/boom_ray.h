@@ -27,7 +27,7 @@ bool pathDown(const Column& c, double zTop, double zLow, Path* out);   // false 
 
 // A ray is its horizontal slowness, s/m, which every layer it crosses leaves as it was (Snell's law; counted on the
 // ground, where the Earth is round). What carries it: how far, how long, and how far more for a little more slowness.
-struct Carried { double x, y, t, dxx, dxy, dyy; bool through; };   // m, s, m2/s; through: false if it turns back up on the way
+struct Carried { double x, y, t, dxx, dxy, dyy, fall; bool through; };   // m, s, m2/s; fall: the time's part that is the way down; through: false if it turns back up
 Carried carry(const Path& p, double sx, double sy);
 double slownessLimit(const Path& p, double ex, double ey);   // the most along the unit vector (ex, ey) that still goes through
 bool aimAt(const Path& p, double x, double y, double* sx, double* sy, Carried* out);   // the ray that comes down x, y away; false in the sound's shadow
