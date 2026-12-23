@@ -29,7 +29,7 @@ const STROKE_VERTEX = /* glsl */ `
   uniform float uAt;         // the craft's own metres of floor to the pad
   uniform float uPixel;      // a pixel's size at a metre from the eye, m
   uniform float uShown;
-  uniform float uTime;
+  uniform float uClose;      // m from the eye within which a stroke goes: by a long lens, further
   varying vec3 vColour;
   varying float vAcross;
   varying float vBright;
@@ -52,7 +52,7 @@ const STROKE_VERTEX = /* glsl */ `
     } else {                                                         // the hover point's mark: once it is near enough to see, and out of the way of the craft on it
       b = 0.85 * smoothstep(2600.0, 1500.0, uAt) * smoothstep(8.0, 60.0, uAt);
     }
-    vBright = b * uShown * min(1.0, 0.45 + 0.55 * lay.z / least);
+    vBright = b * uShown * min(1.0, 0.45 + 0.55 * lay.z / least) * smoothstep(0.4 * uClose, uClose, far);
     vColour = what.y > 1.5 ? vec3(${WIDE.join(', ')}) : what.y > 0.5 ? vec3(${THROUGH.map((v) => v.toFixed(2)).join(', ')}) : colour;
     vAcross = lay.x * 3.4;
     gl_Position = projectionMatrix * p;
@@ -217,9 +217,9 @@ export class SkyPath {
     const { list, of } = pathStrokes(this.gates);
     this.of = of;
     const light = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
-    this.uniforms = { uAt: { value: 1e6 }, uPixel: { value: 0.001 }, uShown: { value: 0 }, uTime: { value: 0 }, uGain: { value: 1.3 }, uPixelRatio: { value: 1 }, uNear: { value: 0 }, uHalf: { value: PAD_HALF } };
+    this.uniforms = { uAt: { value: 1e6 }, uPixel: { value: 0.001 }, uShown: { value: 0 }, uTime: { value: 0 }, uClose: { value: 20 }, uGain: { value: 1.3 }, uPixelRatio: { value: 1 }, uNear: { value: 0 }, uHalf: { value: PAD_HALF } };
     const U = this.uniforms, pick = (...names) => Object.fromEntries(names.map((n) => [n, U[n]]));
-    this.lines = new THREE.Mesh(strokes(list), new THREE.ShaderMaterial({ ...light, side: THREE.DoubleSide, vertexShader: STROKE_VERTEX, fragmentShader: STROKE_FRAGMENT, uniforms: pick('uAt', 'uPixel', 'uShown', 'uTime', 'uGain') }));
+    this.lines = new THREE.Mesh(strokes(list), new THREE.ShaderMaterial({ ...light, side: THREE.DoubleSide, vertexShader: STROKE_VERTEX, fragmentShader: STROKE_FRAGMENT, uniforms: pick('uAt', 'uPixel', 'uShown', 'uClose', 'uGain') }));
     this.lamps = new THREE.Points(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ ...light, vertexShader: LAMP_VERTEX, fragmentShader: LAMP_FRAGMENT, uniforms: pick('uTime', 'uPixelRatio', 'uShown') }));
     const w = waysAt(overPad(LAID, 0, 0)), plane = new THREE.PlaneGeometry(2 * PAD_HALF, 2 * PAD_HALF);
     plane.applyMatrix4(new THREE.Matrix4().makeBasis(new THREE.Vector3(...scale(w.axis, -1)), new THREE.Vector3(...w.spin), new THREE.Vector3(...w.up)).setPosition(...overPad(LAID, 0, 0.55)));
@@ -252,11 +252,12 @@ export class SkyPath {
   }
 
   // at: the craft's metres of floor to the pad; shown: 0 to 1; t: seconds, for the lights; pixel: a pixel's size at a metre;
-  // ratio: the drawing buffer's pixels per CSS pixel; near: 1 when the craft is over the pad; gain: how bright the tier draws it.
-  update({ at, shown, t, pixel, ratio, near = 0, gain = 1.3 }) {
+  // ratio: the drawing buffer's pixels per CSS pixel; near: 1 when the craft is over the pad; close: m from the eye within which
+  // the strokes go; gain: how bright the tier draws it.
+  update({ at, shown, t, pixel, ratio, near = 0, close = 20, gain = 1.3 }) {
     this.group.visible = shown > 0.01;
     if (!this.group.visible) return;
     const U = this.uniforms;
-    U.uAt.value = at; U.uShown.value = shown; U.uTime.value = t; U.uPixel.value = pixel; U.uPixelRatio.value = ratio; U.uNear.value = near; U.uGain.value = gain;
+    U.uAt.value = at; U.uShown.value = shown; U.uTime.value = t; U.uPixel.value = pixel; U.uPixelRatio.value = ratio; U.uNear.value = near; U.uClose.value = close; U.uGain.value = gain;
   }
 }

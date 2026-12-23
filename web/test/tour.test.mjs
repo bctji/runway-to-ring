@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { AL_PH, AL_WO } from '../src/autoland-hud.js';
 import { AUTO } from '../src/core.js';
-import { CUTS, LANDING, ORDER, RET_PH, STAGES, landingCaption, landingView, landingWarp, snapshot, tourStep } from '../src/tour-plan.js';
+import { CUTS, LANDING, MORNING, ORDER, RET_PH, STAGES, TRANSFER, TURN, landingCaption, landingView, landingWarp, morningCome, snapshot, tourStep } from '../src/tour-plan.js';
 import { DECK_PH } from '../src/deck-hud.js';
 import { DPH } from '../src/dock-hud.js';
 import { LAND, rehearse } from './rehearsal.mjs';
@@ -26,7 +26,7 @@ const base = {
   ringRange: 25000, docked: false, dockPhase: 0, dockRange: 25000, closing: 0, retPhase: 0, dv: 0, togo: 0, heat: 0,
   heatPeak: 0, load: 0, tdAlong: 0, tdSink: 0, tdOff: 0, stopAlong: 0, walking: false, wall: 0,
   deckPhase: 0, deckHeight: 0, deckG: 0, nozzle: 0, deckAlong: 0, deckSink: 0, deckOff: 0, deckVerdict: 0,
-  alPhase: 0, alPad: -1, alToGo: 0, alHeight: 0, alSpeed: 0, alSink: 0, alPull: 0, alUsed: 0, alWaved: 0, open: true, sigma: 0, kPa: 0,
+  alPhase: 0, alPad: -1, alToGo: 0, alHeight: 0, alSpeed: 0, alSink: 0, alPull: 0, alUsed: 0, alWaved: 0, open: true, sigma: 0, kPa: 0, noon: MORNING,
 };
 
 // A tour driven by a script of states; returns every step's output.
@@ -68,7 +68,7 @@ test('the whole loop, stage by stage, with the commands a person would give', ()
     { ...base, docked: true, walking: true, wall: (w += 1) },                  // aboard: the walk at the hatch
     { ...base, docked: true, walking: true, wall: (w += 10) },                 // -> floor
     { ...base, docked: true, walking: true, wall: (w += 1) },                  // floor
-    { ...base, docked: true, walking: true, wall: (w += 16) },                 // -> deck
+    { ...base, docked: true, walking: true, wall: (w += 16), noon: MORNING + TRANSFER - 2 },                 // -> deck, the light right for it
     at({ onGround: false, auto: AUTO.dock }),                                  // deck: back aboard, let go, AUTOLAND: this step's state is from before them
     at({ onGround: false, auto: AUTO.autoland, alPhase: AL_PH.capture, alHeight: 2400, deckAlong: -154, g: 0 }),
     at({ onGround: false, auto: AUTO.autoland, alPhase: AL_PH.final, alToGo: 3100, alPull: 0.4 }),
@@ -162,6 +162,18 @@ test('the approach is watched from behind, from the cockpit and from the pad, ea
   }
   assert.equal(landingView({ ...base, alPhase: AL_PH.transfer }), null, 'and no view asked for on the way to the hold point');
   for (const p of [AL_PH.final, AL_PH.convert, AL_PH.hover, AL_PH.descend, AL_PH.landed]) assert.equal(landingWarp({ ...base, alPhase: p }), 1);
+});
+
+test('the tours ask for the autoland when it will come down in daylight, and never wait long for it', () => {
+  assert.ok(morningCome({ noon: MORNING }, MORNING) && morningCome({ noon: MORNING - 8 }, MORNING) && !morningCome({ noon: MORNING + 1 }, MORNING) && !morningCome({ noon: MORNING - 30 }, MORNING));
+  assert.ok(morningCome({ noon: (MORNING + TRANSFER) % TURN }, MORNING + TRANSFER), 'whichever turn of the Ring it is');
+  // a turn of the Ring goes by at the pace each waits at, in no more than the wait allowed
+  for (const [stage, from, most] of [['port', 8, 24], ['floor', 15, 42]]) {
+    const s = { ...base, ringRange: 650, walking: true }, warp = STAGES[stage].warp(s, { wall: 20 });
+    assert.ok(TURN / warp < most - from, `${stage}: a turn at ${warp}x takes ${(TURN / warp).toFixed(0)} s`);
+    assert.equal(STAGES[stage].next({ ...s, noon: 100 }, { wall: from + 1 }), null, 'not yet morning');
+    assert.notEqual(STAGES[stage].next({ ...s, noon: 100 }, { wall: most + 1 }), null, 'but not for ever');
+  }
 });
 
 test('every part of the autoland has a title and words, whole at any moment, none longer than a caption holds', () => {

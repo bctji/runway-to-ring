@@ -67,6 +67,12 @@ export function ringFrame(s) {
     point: (p) => add(o, add(add(scale(x, p[0]), scale(y, p[1])), scale(z, p[2]))),
   };
 }
+// Seconds until the Sun next stands highest over the deck: the Ring's turn gives its floor a day of 71 s and a night as long
+// (but in the Earth's shadow, where it is night all the way round). s: the core's readouts.
+export function deckNoon(s) {
+  const q = ringFrame(s).toRing([s.sunE, s.sunN, s.sunU]), turn = Math.atan2(-q[0], -q[2]) - D.angle * D2R, whole = 2 * Math.PI;
+  return (((turn % whole) + whole) % whole) / RING.spin;   // in the Ring's frame the Sun goes round against the spin
+}
 export function velocityOver(p, d) {
   const v = waysAt(p);
   return add(add(scale(v.spin, d.along), scale(v.axis, d.across)), scale(v.up, d.vertical));
@@ -80,7 +86,7 @@ export function velocityOver(p, d) {
 // the page's readouts, and over the pad sinks to a few metres over the deck, to watch the legs meet it. Worked out from where
 // the craft is and nothing else, so that it is the same at any frame rate; look (the drag and the wheel, input.js) turns it
 // round the craft.
-export const EYE = { back: 78, rise: 15, near: 60, high: 13, low: 5, swing: 38 * D2R, share: 0.42, most: 16 * D2R, coming: 9 * D2R };
+export const EYE = { back: 78, rise: 15, near: 60, high: 13, low: 5, swing: 38 * D2R, share: 0.42, most: 16 * D2R, coming: 5 * D2R };
 
 // place, velocity: the craft's, in the Ring's frame; pad: the pad's number; toGo: m of floor to it; aspect: the picture's, a
 // narrow one swinging less. off: { right, up }, the angles from the picture's middle to the middle of what is free of panels,

@@ -12,8 +12,10 @@ import { AL_NO, AL_PH, AUTOLAND_OUT } from '../src/autoland-hud.js';
 import { AUTO, Core, DT, PH } from '../src/core.js';
 import { DECK_OUT, DECK_V } from '../src/deck-hud.js';
 import { DOCK_OUT } from '../src/dock-hud.js';
+import { deckNoon } from '../src/autoland-math.js';
+import { inSight, scale, add } from '../src/frames.js';
 import { RING_AIR_OUT, WORLD } from '../src/ring-air.js';
-import { LANDING, ORDER, RET_PH, snapshot, tourStep } from '../src/tour-plan.js';
+import { LANDING, ORDER, RET_PH, TURN, snapshot, tourStep } from '../src/tour-plan.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const built = resolve(process.env.ORBIT_CORE || join(here, '..', '..', 'build-wasm', 'orbit_core.js'));
@@ -56,7 +58,10 @@ async function fly(first, limit) {
     stage = out.stage;
     memory = out.memory;
     if (stage !== seen.stages.at(-1)) seen.stages.push(stage);
-    if (!seen.touch && core.deck.onDeck > 0.5) seen.touch = { ...core.deck };
+    if (!seen.touch && core.deck.onDeck > 0.5) {
+      const s = core.s, P = [s.siteE, s.siteN, s.siteU], noon = deckNoon(s);
+      seen.touch = { ...core.deck, noon: noon > TURN / 2 ? noon - TURN : noon, sunlit: inSight(add(P, scale([s.sunE, s.sunN, s.sunU], 2e7)), P, 0) };
+    }
     if (out.ended) { seen.ended = true; break; }
     if (skip === 'orbit') { core.step(1500); if (core.s.phase >= PH.orbit) skip = null; } else if (skip === 'burn') {
       core.step(1500);
@@ -77,9 +82,10 @@ test('the whole tour flies: runway, orbit, the hub, the floor, down into the ope
   assert.ok(Math.abs(r.core.ret.stopOff) < 23, 'on the runway');
   assert.equal(Math.round(r.touch.tdVerdict), DECK_V.landed, 'and landed on a pad on the way');
   const autoland = Math.round(r.core.autoland.refused) !== AL_NO.built;
-  if (autoland) { assert.ok(!r.commands.includes('deck'), 'by the autoland'); for (const v of ['chase', 'cockpit', 'from the Ring']) assert.ok(r.views.has(v), v); assert.ok(r.titles.includes('Into the air')); }
+  if (autoland) {
+    assert.ok(Math.abs(r.touch.noon) < 30, `it touches down by day: the deck's noon ${(-r.touch.noon).toFixed(0)} s before`); assert.ok(!r.commands.includes('deck'), 'by the autoland'); for (const v of ['chase', 'cockpit', 'from the Ring']) assert.ok(r.views.has(v), v); assert.ok(r.titles.includes('Into the air')); }
   else assert.ok(r.commands.includes('deck'), 'the autoland not built, by the deck crew');
-  t.diagnostic(`${(r.wall / 60).toFixed(1)} minutes, landed on the Ring by ${autoland ? 'the autoland' : 'the deck crew (the autoland is not built)'}: ${r.titles.join(' · ')}`);
+  t.diagnostic(`${(r.wall / 60).toFixed(1)} minutes, the touch at ${r.touch.tdT.toFixed(0)} s, the deck's noon ${(-r.touch.noon).toFixed(0)} s before it, ${r.touch.sunlit ? 'out of' : 'in'} the Earth's shadow, landed on the Ring by ${autoland ? 'the autoland' : 'the deck crew (the autoland is not built)'}: ${r.titles.join(' · ')}`);
 });
 
 test('the short tour flies: the hub, the glide path, the pad', { skip: why }, async (t) => {
@@ -89,5 +95,6 @@ test('the short tour flies: the hub, the glide path, the pad', { skip: why }, as
   assert.deepEqual(r.stages, LANDING.slice(0, 2));
   assert.equal(Math.round(r.core.autoland.phase), AL_PH.landed);
   assert.equal(Math.round(r.touch.tdVerdict), DECK_V.landed);
-  t.diagnostic(`${r.wall.toFixed(0)} s: ${r.titles.join(' · ')}`);
+  assert.ok(Math.abs(r.touch.noon) < 30 && r.touch.sunlit, `it touches down by day: the deck's noon ${(-r.touch.noon).toFixed(0)} s before`);
+  t.diagnostic(`${r.wall.toFixed(0)} s, the deck's noon ${(-r.touch.noon).toFixed(0)} s before the touch: ${r.titles.join(' · ')}`);
 });
