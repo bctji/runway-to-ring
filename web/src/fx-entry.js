@@ -44,25 +44,28 @@ const FRAG = /* glsl */ `
     for (int i = 0; i < STEPS; i++, t += dt) {
       vec3 q = o + d * t;
       vec4 off = offCraft(q);
-      // the layer: square to the air it is hottest; it thickens back along the craft as the shock stands further off
-      float square_ = clamp(-dot(off.xyz, uFlow), 0.0, 1.0), thick = 0.34 + 0.030 * (16.0 - q.x);
-      float layer = exp(-off.w / (thick * (0.45 + 0.9 * square_))) * (0.02 + square_ * square_);
-      layer *= 1.0 + 1.6 * smoothstep(11.0, 16.0, q.x);
+      // the layer: hottest where the air is met square; the shock stands further off back along the craft, a brighter
+      // skin to it; and at the tail it does not end but is carried on down the air
+      float past = max(0.0, -15.4 - q.x), square_ = clamp((0.22 - dot(off.xyz, uFlow)) / 1.22, 0.0, 1.0);
+      float stand = 0.42 + 0.042 * (16.0 - max(q.x, -16.0));
+      float close_ = exp(-off.w / (stand * 0.42)), shock = exp(-pow((off.w - stand) / (0.30 * stand), 2.0));
+      float layer = (close_ + 0.34 * shock) * square_ * square_ * exp(-past / 5.0) * (1.0 + 2.2 * smoothstep(10.5, 16.0, q.x));
       // what streams away: this point carried back up the air to the plane of the wings
       float up = max(uFlow.y, 0.12), back = (q.y + 0.5) / up;
-      float wake = 0.0;
+      float wake = 0.0, tongue = 0.0;
       if (back > 0.0) {
         vec3 p = q - uFlow * back;
-        float edge = min(min(spanAt(p.x) - abs(p.z), (p.x + 15.6) * up), (16.0 - p.x)), draw_ = 0.115 * back;   // it closes in as it goes
-        vec3 along = vec3(dot(q, uFlow) * 0.0065 - run * 0.0060, p.x * 0.055, p.z * 0.075);
-        vec2 n = texture(uNoise, along).rg, f = texture(uNoise, along * vec3(2.7, 2.9, 2.6)).rg;
-        float ribs = smoothstep(0.30, 0.78, n.x * 0.75 + f.x * 0.35);
-        float sheet = exp(-pow((edge - draw_) / (0.55 + 0.045 * back), 2.0));
-        float middle = smoothstep(draw_ - 0.5, draw_ + 5.0, edge) * smoothstep(10.0, 34.0, back) * 0.32;
-        wake = (sheet * 0.55 + middle) * ribs * exp(-back / 40.0) * smoothstep(0.0, 1.5, back);
+        float edge = min(min(spanAt(p.x) - abs(p.z), (p.x + 15.6) * up), (16.0 - p.x)), draw_ = 0.105 * back;   // it closes in as it goes
+        vec3 along = vec3(dot(q, uFlow) * 0.0060 - run * 0.0060, p.x * 0.030, p.z * 0.046);
+        vec2 n = texture(uNoise, along).rg, f = texture(uNoise, along * vec3(2.1, 2.2, 1.9)).rg;
+        float ribs = smoothstep(0.32, 0.80, n.x * 0.75 + f.x * 0.35);
+        float sheet = exp(-pow((edge - draw_) / (0.40 + 0.05 * back), 2.0));
+        // close behind the craft its own body keeps the lee dark; the two sheets meet some way back
+        float middle = smoothstep(draw_ - 0.5, draw_ + 5.0, edge) * smoothstep(14.0, 40.0, back) * 0.42;
+        wake = (sheet * (0.30 + 0.30 * smoothstep(0.0, 16.0, back)) + middle) * ribs * exp(-back / 30.0) * smoothstep(3.0, 13.0, back + 5.0 * sheet);
+        tongue = wake * exp(-back / 9.0);
       }
-      float hot = layer * 1.15;
-      sum += (uHot * hot * (1.0 + hot) + uRim * (layer * 0.45 + wake)) * dt;
+      sum += (uHot * (layer * (1.0 + 0.6 * layer) + 0.9 * tongue) + uRim * (layer * 0.55 + wake)) * dt;
     }
     float quiver = 1.0 + 0.10 * (texture(uNoise, vec3(uClock * 0.9, 0.3, uClock * 0.37)).r - 0.5);
     gl_FragColor = vec4(sum * uStrength * quiver, 1.0);
@@ -84,15 +87,15 @@ export class Sheath {
   update(glow, flow, clock, eye) {
     this.mesh.visible = glow.strength > 0.004;
     if (!this.mesh.visible) return;
-    const u = this.uniforms, far = 16 + 52 * glow.strength;   // how far back the wake is drawn
+    const u = this.uniforms, far = 14 + 44 * glow.strength;   // how far back the wake is drawn
     const at = (k, lo, hi) => [Math.min(lo, lo + flow[k] * far), Math.max(hi, hi + flow[k] * far)];
     const x = at(0, -18, 17.5), y = at(1, -3.4, 3.2), z = at(2, -10.6, 10.6);
     u.uLow.value.set(x[0], y[0], z[0]);
     u.uHigh.value.set(x[1], y[1], z[1]);
     u.uFlow.value.set(...flow);
     u.uClock.value = clock % 1000;
-    u.uHot.value.set(...glow.core).multiplyScalar(1.7);
-    u.uRim.value.set(...glow.edge).multiplyScalar(0.95);
+    u.uHot.value.set(...glow.core).multiplyScalar(2.0);
+    u.uRim.value.set(...glow.edge).multiplyScalar(0.85);
     u.uStrength.value = glow.strength;
     this.volume.within(eye[0] > x[0] - 1 && eye[0] < x[1] + 1 && eye[1] > y[0] - 1 && eye[1] < y[1] + 1 && eye[2] > z[0] - 1 && eye[2] < z[1] + 1);
   }

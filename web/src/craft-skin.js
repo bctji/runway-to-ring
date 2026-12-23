@@ -68,7 +68,7 @@ const FRAG_HEAD = /* glsl */ `
   vec3 hotLight(float T) {
     if (T < 700.0) return vec3(0.0);
     const vec3 L = vec3(0.61, 0.55, 0.465);
-    return 5.68e5 * pow(L, vec3(-5.0)) * exp(-14388.0 / (L * T));
+    return 5.698e5 * pow(L, vec3(-5.0)) * exp(-14388.0 / (L * T));
   }
 `;
 

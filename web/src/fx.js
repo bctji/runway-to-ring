@@ -60,7 +60,7 @@ export const fx = {
     this.tier = ctx.quality;
     this.depth = new CraftDepth();
     this.parts = {
-      plumes: new Plumes(steps, this.depth), sheath: new Sheath(Math.round(steps * 1.5) + 1, this.depth), ports: new Ports(), pool: new Pool(),
+      plumes: new Plumes(steps, this.depth), sheath: new Sheath(Math.round(steps * 1.85), this.depth), ports: new Ports(), pool: new Pool(),
       ribbons: new Ribbons(), smoke: new Puffs(q.detail > 1 ? 320 : 200), spray: new Puffs(q.detail > 1 ? 320 : 200), haze: new Haze(),
       mist: q.detail > 0 ? new Mist(Math.round(steps * 1.6), this.depth) : null,
     };
@@ -156,7 +156,7 @@ export const fx = {
     g[3] = 4 * jet; tint[3].set(1.0, 0.6, 0.35);
     g[4] = 1; tint[4].set(...brakes);
     g[5] = 0.55 + 0.35 * night;
-    g[6] = s.gear > 0.5 && pose.gear > 0.9 && s.crashed < 0.5 ? 15 : 0; tint[6].set(1, 0.95, 0.86);
+    g[6] = s.gear > 0.5 && pose.gear > 0.9 && s.crashed < 0.5 ? 9 : 0; tint[6].set(1, 0.95, 0.86);
     g[7] = 0.9 * night; tint[7].set(0.62, 1.0, 0.55);
     craft.uniforms.uNight.value = night;
     const lampsUp = onDeck && floor.height < 120 ? 1 - floor.height / 120 : 0;
@@ -181,37 +181,33 @@ export const fx = {
   strands(ctx, { t, air, damp, gas, mist, glow, day, inRing, lived }) {
     const s = ctx.core.s, P = ctx.P, axes = ctx.axes, R = this.parts.ribbons, white = [0, 1, 2].map((k) => 0.27 * day.sun[k] + 0.32 * day.sky[k]);
     const cold = inRing ? { forms: 0, lasts: 0 } : contrail(air.T, air.p, damp), pull = tipPull(s.g, s.mass, air.rho, s.tas, air.p), thread = inRing ? 0 : veil(condensed(air.T, air.p, damp, 1 - pull));
-    for (const [i, z] of [[0, -1.35], [1, 1.35]]) {
-      this.trails[i].add(t, atCraft(P, axes, [-30, 0, z]), cold.forms * Math.min(1, s.throttle * 1.5), cold.lasts);
-      this.tips[i].add(t, atCraft(P, axes, [-14.4, -0.62, i ? 9 : -9]), Math.min(1, thread * 0.5));
-      this.ropes[i].add(t, atCraft(P, axes, [-17, 0.4, i ? 6.6 : -6.6]), Math.min(1, mist.core * 0.35) * (1 - mist.burst));
-    }
     const flow = flowPast(s.alpha, s.beta), away = add(add(scale(axes.fwd, flow[0]), scale(axes.down, -flow[1])), scale(axes.right, flow[2]));
-    this.fire.add(t, add(P, scale(away, 40)), glow.strength, glow);
+    const at = (p) => atCraft(P, axes, p), far = (q) => ctx.rel(q.p);
+    // lay each strand's newest point and take its points to draw; `make` turns one, by its age, into what is drawn
+    const strand = (track, p, strength, extra, how, make) => {
+      track.add(t, p, strength, extra);
+      const q = track.live(t, p, strength, extra);
+      if (q.length > 1) R.strand(q.map((x) => ({ p: far(x), along: q[0].along - x.along, ...make(x, t - x.t) })), how);
+    };
     R.begin();
-    const far = (q) => ctx.rel(q.p);
-    for (const track of this.trails) if (track.points.length > 1) {
-      const head = track.points[0].along;
-      R.strand(track.points.map((q) => {
-        const age = t - q.t, lasts = Math.max(q.extra || 0, 2), f = Math.max(0, 1 - age / lasts);
-        return { p: far(q), wide: 0.9 + 2.1 * Math.sqrt(age) + 0.10 * age, tint: white, a: 0.62 * q.strength * Math.pow(f, 0.8) * Math.min(1, age * 4 + 0.05) / (1 + age * 0.018), along: head - q.along };
-      }), { ragged: 1 });
+    for (const [i, side] of [[0, -1], [1, 1]]) {
+      strand(this.trails[i], at([-30, 0, 1.35 * side]), cold.forms * Math.min(1, s.throttle * 1.5), cold.lasts, { ragged: 1 }, (q, age) => {
+        const f = Math.max(0, 1 - age / Math.max(q.extra || 0, 2));
+        return { wide: 0.9 + 2.1 * Math.sqrt(age) + 0.10 * age, tint: white, a: (0.66 * q.strength * Math.pow(f, 0.8) * Math.min(1, age * 5)) / (1 + age * 0.018) };
+      });
+      strand(this.tips[i], at([-14.4, -0.62, 9 * side]), Math.min(1, thread * 0.5), null, { ragged: 0.4 }, (q, age) => {
+        const f = Math.max(0, 1 - age / 1.5);
+        return { wide: 0.12 + 0.35 * (1 - f), tint: white, a: 0.75 * q.strength * f };
+      });
+      strand(this.ropes[i], at([-16, 0.35, 6.7 * side]), Math.min(1, mist.core * 0.35) * (1 - mist.burst), null, { ragged: 0.8 }, (q, age) => {
+        const f = Math.max(0, 1 - age / 1.3);
+        return { wide: 0.45 + 1.3 * age, tint: white, a: 0.8 * q.strength * f * Math.min(1, 0.25 + age * 14) };
+      });
     }
-    for (const track of this.tips) if (track.points.length > 1) {
-      const head = track.points[0].along;
-      R.strand(track.points.map((q) => { const f = Math.max(0, 1 - (t - q.t) / 1.5); return { p: far(q), wide: 0.12 + 0.35 * (1 - f), tint: white, a: 0.75 * q.strength * f, along: head - q.along }; }), { ragged: 0.4 });
-    }
-    for (const track of this.ropes) if (track.points.length > 1) {
-      const head = track.points[0].along;
-      R.strand(track.points.map((q) => { const age = t - q.t, f = Math.max(0, 1 - age / 1.3); return { p: far(q), wide: 0.45 + 1.3 * age, tint: white, a: 0.8 * q.strength * f * Math.min(1, age * 14), along: head - q.along }; }), { ragged: 0.8 });
-    }
-    if (this.fire.points.length > 1) {
-      const head = this.fire.points[0].along;
-      R.strand(this.fire.points.map((q, i) => {
-        const age = t - q.t, f = Math.max(0, 1 - age / 42), g = q.extra, cool = Math.min(1, age / 9), d = length(sub(q.p, ctx.cam)), clear = Math.min(1, Math.max(0, (d - 60) / 240));
-        return { p: far(q), wide: 5 + 5.5 * Math.sqrt(age), tint: [0, 1, 2].map((k) => 1.5 * (g.core[k] * (1 - cool) + g.edge[k] * cool)), a: 0.85 * q.strength * Math.pow(f, 1.8) * clear * (i === 0 ? 0 : 1), along: head - q.along };
-      }), { light: 1, ragged: 0.7 });
-    }
+    strand(this.fire, add(P, scale(away, 34)), glow.strength, glow, { light: 1, ragged: 0.7 }, (q, age) => {
+      const f = Math.max(0, 1 - age / 42), g = q.extra, cool = Math.min(1, age / 9), clear = Math.min(1, Math.max(0, (length(sub(q.p, ctx.cam)) - 60) / 240));
+      return { wide: 5 + 5.5 * Math.sqrt(age), tint: [0, 1, 2].map((k) => 1.5 * (g.core[k] * (1 - cool) + g.edge[k] * cool)), a: 0.85 * q.strength * Math.pow(f, 1.8) * clear * Math.min(1, age * 6) };
+    });
     R.end(t);
   },
 
@@ -243,7 +239,7 @@ export const fx = {
       });
       if (pose.gear > 0.9 && s.crashed < 0.5) {
         const beam = turned([0.985, -0.174, 0]), n = Math.hypot(...beam);
-        lamps.push({ p: onFloor(LAMPS[0].p).map((x, k) => (k === 2 ? 0 : x)), size: 0.3, colour: LAMP_LIGHT.map((x) => x * (0.25 + 0.75 * night)), beam: [...beam.map((x) => x / n), 0.955] });
+        lamps.push({ p: onFloor(LAMPS[0].p).map((x, k) => (k === 2 ? 0 : x)), size: 0.3, colour: LAMP_LIGHT.map((x) => x * (0.10 + 0.90 * night)), beam: [...beam.map((x) => x / n), 0.955] });
       }
       if (night && (t % 1.2) / 1.2 < 0.06) lamps.push({ p: onFloor([-15, 5.2, 0]), size: 2, colour: [160, 165, 175] });
       else if (night) lamps.push({ p: onFloor([2, -1.2, 0]), size: 0.5, colour: [(t % 1) > 0.25 && (t % 1) < 0.4 ? 9 : 0, 0.3, 0.2] });
@@ -267,10 +263,10 @@ export const fx = {
         }
       });
       if (!onDeck && floor.height < 6 && s.throttle > 0.35 && swivel < 0.3) {   // the take-off's wash along the ground behind
-        this.last.wash += (s.throttle - 0.3) * dt * 26;
+        this.last.wash += (s.throttle - 0.3) * dt * 60;
         for (; this.last.wash > 1; this.last.wash -= 1) {
           const n = ++this.count, back = 26 + 26 * seeded(n, 2), z = (seeded(n, 3) - 0.5) * 9;
-          puff([-18 - back * 0.7, -floor.height + 0.4, z], fwd.clone().multiplyScalar(-(16 + 26 * seeded(n, 4))).addScaledVector(side, z * 1.1).addScaledVector(U, 0.8), { drag: 0.9, size: 1.2, grow: 2.9, life: 1.6 + 1.8 * seeded(n, 6), rise: 0.6, tint, hide: 0.13 }, n);
+          puff([-18 - back * 0.7, -floor.height + 0.4, z], fwd.clone().multiplyScalar(-(16 + 26 * seeded(n, 4))).addScaledVector(side, z * 1.1).addScaledVector(U, 0.8), { drag: 0.9, size: 1.4, grow: 3.2, life: 1.8 + 2.2 * seeded(n, 6), rise: 0.6, tint, hide: 0.20 }, n);
         }
       }
       for (const k of [1, 2]) {   // a wheel spun up from rest

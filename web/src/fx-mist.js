@@ -37,7 +37,7 @@ const FRAG = /* glsl */ `
   uniform vec4 uFloor;
   vec2 grain(vec3 p) { return texture(uNoise, p).rg; }
   float mist(vec3 q) {
-    float D = 0.0, run = uClock * uSpeed, up = clamp(uFlow.y * 2.2, 0.15, 1.0), az = abs(q.z);
+    float D = 0.0, run = uClock * uSpeed, tail = smoothstep(uLow.x, uLow.x + 0.6 * (-15.0 - uLow.x) + 1.0, q.x);   // handed on to the strands behind up = clamp(uFlow.y * 2.2, 0.15, 1.0), az = abs(q.z);
     float s = spanAt(max(q.x, -15.0)), past = max(0.0, -15.0 - q.x);
     // the vortex over this side: out along the strake and the wing, then away with the air
     vec2 c = vec2(-0.35 + 0.30 * (s - 1.2) * up + past * uFlow.y / max(-uFlow.x, 0.25), s * mix(0.84, 0.70, up) - 0.02 * past);
@@ -75,7 +75,7 @@ const FRAG = /* glsl */ `
         D += uMist.z * body * smoothstep(0.38 + 0.012 * t, 0.80, n.x * 0.72 + f.x * 0.42);
       }
     }
-    return D;
+    return D * tail * smoothstep(uHigh.y, uHigh.y - 5.0, q.y);
   }
   void main() {
     vec3 o = vEye, d = normalize(vHere - o), inv = 1.0 / (d + vec3(1e-7));

@@ -73,7 +73,7 @@ export function exhaust(throttle, pressure) {
 export function plumeBox(e) {
   if (e.throttle === 0) return { length: 0, width: 0 };
   const far = 1 / (1 / (1.6 * e.reach) + 1 / 170), length = (6 + far) * (0.45 + 0.55 * e.throttle);
-  return { length, width: Math.min(bulk(e, length) * 1.9 + 0.6, 46) };
+  return { length, width: Math.min(bulk(e, length) * 2.1 + 1, 60) };
 }
 // The bulk's radius x m down from the mouth: from the bell's own to the column's, the way it turns at the lip.
 export function bulk(e, x) {
@@ -206,11 +206,11 @@ export function follow(T, to, dt, hold = HOLD) {
 // 7.8 km/s the gas behind the shock is some 6,000 K, its light a pinkish white, at half that a dull orange (chosen,
 // from what crews and cameras have seen). heat: W/m2; speed: m/s. { strength 0..1, core, edge: colours }.
 export function sheath(heat, speed) {
-  const strength = smooth(0.02, 0.62, Math.sqrt(Math.max(0, heat) / 6e5)), hot = smooth(2500, 7600, speed);
+  const strength = smooth(0.16, 0.74, Math.sqrt(Math.max(0, heat) / 6e5)), hot = smooth(2500, 7600, speed);
   return {
     strength,
-    core: [1.0, lerp(0.42, 0.74, hot), lerp(0.16, 0.62, hot)],
-    edge: [lerp(0.95, 0.92, hot), lerp(0.20, 0.32, hot), lerp(0.05, 0.42, hot)],
+    core: [1.0, lerp(0.40, 0.62, hot), lerp(0.12, 0.34, hot)],
+    edge: [lerp(0.95, 1.0, hot), lerp(0.16, 0.23, hot), lerp(0.03, 0.16, hot)],
   };
 }
 

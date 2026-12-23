@@ -119,4 +119,12 @@ export class Track {
   }
 
   clear() { this.points = []; this.along = 0; }
+
+  // The points to draw now, youngest first: the last ones laid, and ahead of them where it is at this moment, so that a
+  // strand reaches the craft and not only the last place a point was laid.
+  live(t, p, strength, extra = null) {
+    const last = this.points[0];
+    if (!last || t - last.t > this.every * 6 + 1) return this.points;
+    return [{ t, p, strength: Math.max(0, strength), along: this.along + Math.hypot(p[0] - last.p[0], p[1] - last.p[1], p[2] - last.p[2]), extra: extra ?? last.extra }, ...this.points];
+  }
 }

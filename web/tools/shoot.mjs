@@ -18,7 +18,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
-// name: { from: the session, at: seconds into the crew's flight it starts at, run: page-side lines }
+// name: { from: the session, at: seconds into the crew's flight it starts at, run: page-side lines, or a list of them with
+// { fly: seconds, step: core steps a frame } between: the page then flies that long frame by frame, drawn small, so that
+// what the flight leaves behind it (a trail, smoke, a hot brake) has had its time }
 const start = (run, extra = {}) => ({ from: 'start', run, ...extra });
 const orbit = (run) => ({ from: 'orbit', at: 775, run });
 const home = (run) => ({ from: 'home', at: 775, run });
@@ -29,11 +31,16 @@ export const SHOTS = {
   'runway-far': start("guide.look('chase', 0.9, 0.1, 130);"),
   'runway-side': start("guide.look('chase', 1.57, 0.04, 40);"),
   'runway-top': start("guide.look('chase', 0.0, 1.2, 45);"),
-  rotate: { from: 'rotate', at: 38, run: "guide.look('chase', 0.55, 0.1, 55);" },
-  'rotate-side': { from: 'rotate', at: 38, run: "guide.look('chase', 1.5, 0.05, 60);" },
+  roll: { from: 'roll', at: 27, run: [{ fly: 2.4 }, "guide.look('chase', 0.42, 0.1, 58);"] },
+  rotate: { from: 'rotate', at: 36, run: [{ fly: 2 }, "guide.look('chase', 0.55, 0.1, 55);"] },
+  'rotate-side': { from: 'rotate', at: 36, run: "guide.look('chase', 1.5, 0.05, 60);" },
   mach1: { from: 'mach1', at: 95, run: "guide.until('s.mach > 1.0', 5); guide.look('chase', 0.9, 0.12, 60);" },
-  climb10: { from: 'climb', at: 110, run: "guide.look('chase', 0.35, 0.18, 70);" },
+  climb10: { from: 'climb', at: 105, run: [{ fly: 5, step: 5 }, "guide.look('chase', 0.35, 0.18, 70);"] },
+  'climb10-side': { from: 'climb', at: 105, run: "guide.look('chase', 1.3, 0.05, 160);" },
   high40: { from: 'high', at: 195, run: "guide.look('chase', 0.8, 0.15, 70);" },
+  // a hand on the stick, hard: the wing pulled to a high attack in damp air, from the crew's climb
+  pull: { from: 'pull', at: 66, run: ["o.core.auto(0); o.core.sas(0);", { fly: 1.6, hands: { pitch: 1, roll: 0, yaw: 0, throttle: 1, tx: 0, ty: 0, tz: 0, gear: false, brake: 0 } }, "guide.look('chase', 0.5, 0.35, 48);"] },
+  'pull-front': { from: 'pull', at: 66, run: "guide.look('chase', 2.5, 0.2, 46);" },
   'orbit-sun': orbit("guide.look('chase', 0.6, 0.25, 48);"),
   'orbit-front': orbit("guide.look('chase', 2.5, 0.15, 42);"),
   'orbit-below': orbit("guide.look('chase', 0.9, -0.5, 45);"),
@@ -41,10 +48,11 @@ export const SHOTS = {
   'entry-behind': home("guide.look('chase', 0, 0.2, 70);"),
   'entry-below': home("guide.look('chase', 1.9, -0.45, 55);"),
   final: home("guide.until('r.phase >= 7 && s.alt < 180', 5); guide.look('chase', 2.5, 0.08, 50);"),
-  touchdown: home("guide.until('r.touched > 0', 1); guide.step(12); guide.look('chase', 2.2, 0.08, 50);"),
+  touchdown: home(["guide.until('s.alt < 3.3', 1);", { fly: 1.1 }, "guide.look('chase', 2.2, 0.08, 50);"]),
+  braking: home([{ fly: 9, step: 5 }, "guide.look('chase', 1.9, 0.05, 30);"]),
   rollout: home("guide.until('r.phase === 10', 20); guide.look('chase', 0.6, 0.12, 45);"),
   'deck-burn': deck("window.orbitSketch.command('deck'); guide.until('k.phase >= 4', 250); guide.until('k.height < 220', 10); guide.look('chase', 0.5, 0.2, 60);"),
-  'deck-hover': deck("guide.until('k.height < 7', 2); guide.look('chase', 0.9, 0.08, 45);"),
+  'deck-hover': deck(["guide.until('k.height < 8', 2);", { fly: 1 }, "guide.look('chase', 0.9, 0.08, 45);"]),
   'deck-hover-front': deck("guide.look('chase', 2.4, 0.06, 40);"),
   'deck-down': deck("guide.until('k.phase === 7', 5); guide.until(\"guide.deckFacing('sun') > 0.5\", 25); guide.look('chase', 0.7, 0.16, 45);"),
 };
@@ -107,7 +115,20 @@ export async function shoot({ page, out, names, q = 'medium', width = 1280, heig
       for (const n of list) {
         const t = Date.now();
         try {
-          for (const step of [].concat(shots[n].run || [])) await p.evaluate(`(async () => { const o = window.orbitSketch; ${step} })()`);
+          for (const step of [].concat(shots[n].run || [])) {
+            if (typeof step === 'string') { await p.evaluate(`(async () => { const o = window.orbitSketch; ${step} })()`); continue; }
+            await p.setViewportSize({ width: 128, height: 72 });
+            await p.evaluate(async ({ fly, step: k = 2, hands = null }) => {
+              const o = window.orbitSketch;
+              for (let i = 0; i < Math.round((fly * 50) / k); i++) {
+                if (hands) Object.assign(o.ctx.input.hands, hands);
+                if (hands) o.core.controls(o.ctx.input.hands);
+                o.core.step(k);
+                await new Promise((done) => requestAnimationFrame(done));
+              }
+            }, step);
+            await p.setViewportSize({ width, height });
+          }
           await p.evaluate(() => { window.guide.quiet(); window.guide.hud(false); });
           const info = await p.evaluate((frames) => new Promise((done) => {
             let left = frames;

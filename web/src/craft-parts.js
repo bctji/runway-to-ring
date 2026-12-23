@@ -8,7 +8,7 @@ import {
   Shape, add3, ball, box, cut, draw, grid, heightfield, lathe, lerp, look, mul3, panel, plate, rod, skin, smooth, unit3, well,
 } from './craft-mesh.js';
 import {
-  BELL, BONE, DOORS, DUCT, ENGINES, FIN, GEAR, GROUND, HINGE, LAMPS, NOSE, PROBE, SPAN, TAIL, canopyProud, edgeAt, finAt, finLeading, finTrailing, fuselageWidth, halfSpan,
+  BELL, BONE, DOORS, DUCT, ENGINES, FIN, GEAR, GROUND, HINGE, LAMPS, PROBE, SPAN, TAIL, canopyProud, edgeAt, finAt, finLeading, finTrailing, fuselageWidth, halfSpan,
   innerSpan, inset, lowY, navLights, thrusters, topY, trailing, wingOut,
 } from './craft-shape.js';
 
@@ -30,7 +30,7 @@ export const DETAIL = [
 ];
 
 // Stations along the skin. Those in KEEP are kept whatever the tier: a seam, a crank or a turn of the outline.
-const KEEP = [15.98, 15.8, 15.4, 14.6, 13.4, 12.95, 12.5, 12, 11.5, 11, 10.4, 9.5, 8.8, 7.9, 5, 1, -1, -2.5, -4, -7, -10, -11.6, -12.3, -13, HINGE];
+const KEEP = [15.999, 15.98, 15.8, 15.4, 14.6, 13.4, 12.95, 12.5, 12, 11.5, 11, 10.4, 9.5, 8.8, 7.9, 5, 1, -1, -2.5, -4, -7, -10, -11.6, -12.3, -13, HINGE];
 const MORE = [
   15.93, 15.65, 15.1, 14.9, 14.3, 14, 13.7, 13.2, 12.75, 12.65, 12.35, 12.2, 12.1, 11.85, 11.7, 11.3, 11.15, 10.8, 10.6, 10, 9.75, 9.2, 8.4, 7.6, 7, 6.4, 5.7, 4.2, 3.4, 2.6, 1.8, 0.2,
   -0.5, -1.6, -2, -3, -3.5, -4.7, -5.4, -6.2, -7.8, -8.6, -9.3, -10.6, -11.1, -12, -12.65,
@@ -122,10 +122,10 @@ function hull(out, glass, D) {
     door(jetTop.inside, TOP, 'jetTop', look(WHITE, ZONE.skin, 0.36));
 
     // the leading edge's strip, nose to tip, one run of it round the nose
-    const as = Array.from({ length: D.edge + 1 }, (_, i) => (Math.PI * i) / D.edge), tip = [...xs.filter((x) => x < NOSE - 0.02), -13.9, -14.4, trailing(9)];
+    const as = Array.from({ length: D.edge + 1 }, (_, i) => (Math.PI * i) / D.edge), tip = [...xs, -13.9, -14.4, trailing(9)];
     let run = 0;
     const along = new Map(tip.map((x, i) => { if (i) run += Math.hypot(x - tip[i - 1], halfSpan(x) - halfSpan(tip[i - 1])); return [x, run]; }));
-    const strip = { ...skin(edgeAt, (p) => [0, p[1] + 0.6, p[2] - innerSpan(p[0]) + 0.05], (x, a) => [along.get(x) ?? 0, a / Math.PI]) };
+    const strip = { ...skin(edgeAt, (_, x, a) => [0, Math.cos(a), Math.sin(a)], (x, a) => [along.get(x) ?? 0, a / Math.PI]) };
     draw(out, grid(tip, as), strip, look(CARBON, ZONE.carbon, 0.42, 0.1), o);
     // its end, at the trailing edge, and its inboard face beside the elevon
     const end = trailing(9), ring = as.map((a) => edgeAt(end, a)), mid = [end, ring[0][1] / 2 + ring[D.edge][1] / 2, innerSpan(end)];
