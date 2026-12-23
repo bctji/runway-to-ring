@@ -61,6 +61,9 @@ export const DECK_LIGHT = /* glsl */ `
     float body = min(1.25 - y + 0.55 * smoothstep(-6.0, 2.0, x) * 0.5, min(x + 17.4, 0.32 * (17.0 - x) + 0.2)), wing = min(min(0.62 * (3.6 - x) + 1.2 - y, x + 13.6 + 0.18 * y), 9.0 - y);
     return 1.0 - 0.94 * smoothstep(-soft, soft, max(body, wing));
   }
+  // The way from p, on the plating or a little over it, to what stands ds along the deck from it, dc across and h over the floor. The floor rises as
+  // it goes: by ds squared over twice its radius. (No sine or cosine of a place at 5 km: a card owes those to 1 part in 2,048 only.)
+  vec3 wayTo(vec3 p, vec3 up, float ds, float dc, float h) { return vec3(-up.z, 0.0, up.x) * ds * (1.0 - h / RF) + vec3(0.0, dc, 0.0) + up * (h - (RF - length(p.xz)) + ds * ds / (2.0 * RF)); }
   // The four floods of the nearest pad on level plating at p, q metres from the pad's middle: each its own pool, its own shadow of the craft, its own sway.
   float floods(vec3 p, vec2 q, float k) {
     float level = padLevel(k), v = 0.0;
@@ -73,8 +76,7 @@ export const DECK_LIGHT = /* glsl */ `
       vec2 w = i == 0 || i == 3 ? uSway.xy : uSway.zw;
       float m = mastAt((q + w) * g);
       if (m > 0.004) {
-        float a = ${f(DECK_ANGLE)} + (padS(k) + g.x * ${f(MAST.headAlong)} - w.x) / RF, r = RF - ${f(MAST.tall - 0.7)};
-        m *= pastCraft(p, vec3(r * sin(a), g.y * ${f(MAST.headAcross)} - w.y, r * cos(a)), 0.035);
+        m *= pastCraft(p, p + wayTo(p, upAt(p), g.x * ${f(MAST.headAlong)} - w.x - q.x, g.y * ${f(MAST.headAcross)} - w.y - q.y, ${f(MAST.tall - 0.7)}), 0.035);
       }
       v += m;
     }
@@ -131,7 +133,7 @@ const SURFACE = /* glsl */ `
 
     // ---- soot, thrown out from the pads
     float rays = r < 90.0 ? vnoise(vec2(ang * 9.0, r * 0.05)) * vnoise(vec2(ang * 31.0, r * 0.11)) * 2.0 : 0.0;
-    float soot = 0.55 * exp(-pow((r - 25.0) / 17.0, 2.0)) * rays + 0.18 * exp(-r * r / 1800.0);                 // thrown out over the rim in rays
+    float soot = 0.55 * exp(-(r - 25.0) * (r - 25.0) / 289.0) * rays + 0.18 * exp(-r * r / 1800.0);                 // thrown out over the rim in rays
     vec2 jet = vec2(abs(q.x) - 17.6, q.y);
     if (r < 60.0) soot = max(soot, 1.05 * exp(-dot(jet, jet) / 70.0) * (0.6 + 0.6 * vnoise(q * 0.8)));
 
@@ -142,7 +144,7 @@ const SURFACE = /* glsl */ `
     #else
       float field = 0.6 * vnoise(sc * 0.021 + 31.0) + 0.22 * blot + 0.18 * worn;
     #endif
-      field += 0.13 * exp(-pow((r - 42.0) / 24.0, 2.0)) + 0.035 * (1.0 - smoothstep(24.0, 60.0, abs(c))) - 0.1 + 0.035 * dot(in_ / vec2(6.0, 2.0), sign(tilt)) + 0.04 * scar;
+      field += 0.13 * exp(-(r - 42.0) * (r - 42.0) / 576.0) + 0.035 * (1.0 - smoothstep(24.0, 60.0, abs(c))) - 0.1 + 0.035 * dot(in_ / vec2(6.0, 2.0), sign(tilt)) + 0.04 * scar;
       wetness = smoothstep(0.42, 0.7, field) * uWet * smoothstep(22.0, 34.0, r);
       pool = smoothstep(0.575, 0.69, field) * uWet * smoothstep(${f(RIM_R + 1.4)}, ${f(RIM_R + 5)}, r);
     }
@@ -250,7 +252,7 @@ const SURFACE = /* glsl */ `
       // it glows for a while after a craft has stood over it, bright in the middle, the shaft brighter than its bars
       float hot = (q.x > 0.0 ? uHot.x : uHot.y) * (abs(k - uYours.x) < 0.5 ? 1.0 : 0.0), t = hot * (1.15 - 0.055 * dot(vec2(abs(q.x) - 17.6, q.y), vec2(abs(q.x) - 17.6, q.y))) * (0.82 + 0.3 * vnoise(q * 1.3));
       t = clamp(t * mix(1.0, 0.72, solid), 0.0, 1.0);
-      emit += in2 * (vec3(1.0, 0.16, 0.02) * 2.4 * t * t + vec3(1.0, 0.55, 0.14) * 3.0 * pow(t, 5.0));
+      emit += in2 * (vec3(1.0, 0.16, 0.02) * 2.4 * t * t + vec3(1.0, 0.55, 0.14) * 3.0 * t * t * t * t * t);
     }
 
     // ---- close to: the lashing points, the grit of the coating, scratches
@@ -320,7 +322,7 @@ const HEAD = /* glsl */ `
     if (nl <= 0.0) return vec3(0.0);
     vec3 h = normalize(l + v);
     float k = 0.5 * a, vis = 0.25 / ((nl * (1.0 - k) + k) * (nv * (1.0 - k) + k));
-    return (f0 + (1.0 - f0) * pow(1.0 - max(dot(l, h), 0.0), 5.0)) * (3.14159 * nl * min(ggx(max(dot(n, h), 0.0), a), 4.0e3) * vis);
+    return (f0 + (1.0 - f0) * graze(max(dot(l, h), 0.0))) * (3.14159 * nl * min(ggx(max(dot(n, h), 0.0), a), 4.0e3) * vis);
   }
 
 `;
@@ -448,22 +450,20 @@ const FRAGMENT = /* glsl */ `
       float kn = k;
       for (int i = 0; i < 4; i++) {                                                                                 // the nearest pad's four
         vec2 g = vec2(i < 2 ? 1.0 : -1.0, i == 0 || i == 2 ? 1.0 : -1.0);
-        float aa = ${f(DECK_ANGLE)} + (padS(kn) + g.x * ${f(MAST.headAlong)}) / RF, rr = RF - ${f(MAST.tall - 0.7)};
-        vec3 h = vec3(rr * sin(aa), g.y * ${f(MAST.headAcross)}, rr * cos(aa)), d = h - vPos;
+        vec3 d = wayTo(vPos, up, g.x * ${f(MAST.headAlong)} - q.x, g.y * ${f(MAST.headAcross)} - q.y, ${f(MAST.tall - 0.7)});
         float l2 = dot(d, d);
         shineOut += FLOOD * night * padLevel(kn) * (900.0 / l2) * (1.0 - smoothstep(20000.0, 60000.0, l2)) * glint(n, v, d / sqrt(l2), clamp(a2 + 0.6 / sqrt(l2), 0.0, 1.0), f0);
       }
       float ps = floor(s / 40.0 + 0.5) * 40.0;                                                                       // and the two nearest lamps of the road
       for (int i = 0; i < 2; i++) {
-        float x = ps + (i == 0 ? 0.0 : (s > ps ? 40.0 : -40.0)), aa = ${f(DECK_ANGLE)} + x / RF, rr = RF - 7.4;
-        vec3 d = vec3(rr * sin(aa), side * 84.6, rr * cos(aa)) - vPos;
+        vec3 d = wayTo(vPos, up, ps + (i == 0 ? 0.0 : (s > ps ? 40.0 : -40.0)) - s, side * 84.6 - c, 7.4);
         float l2 = dot(d, d);
         shineOut += vec3(1.0, 0.62, 0.3) * night * (46.0 / l2) * (1.0 - smoothstep(2500.0, 8000.0, l2)) * glint(n, v, d / sqrt(l2), clamp(a2 + 0.25 / sqrt(l2), 0.0, 1.0), f0);
       }
     }
   #endif
     vec3 ref = reflect(-v, n);
-    float nv = max(dot(n, v), 0.0), fres = pow(1.0 - nv, 5.0);
+    float nv = max(dot(n, v), 0.0), fres = graze(nv);
     vec3 fr = (f0 + (max(vec3(1.0 - rough), f0) - f0) * fres) * (1.0 - 0.55 * smoothstep(0.25, 0.7, rough));
   #if TIER == 0
     float tw = 0.0, wh = 500.0;

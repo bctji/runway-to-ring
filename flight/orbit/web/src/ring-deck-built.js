@@ -410,7 +410,7 @@ export const BUILT_FRAGMENT = /* glsl */ `
   float person(vec2 p, float who) {
     float tall = 1.62 + 0.2 * who, w = 0.2 + 0.04 * fract(who * 7.0);
     p.y /= tall / 1.75;
-    float body = max(abs(p.x) - w * (1.0 - 0.35 * smoothstep(1.0, 0.1, p.y)), max(p.y - 1.47, -p.y)), head = length(p - vec2(0.0, 1.63)) - 0.115;
+    float body = max(abs(p.x) - w * (1.0 - 0.35 * (1.0 - smoothstep(0.1, 1.0, p.y))), max(p.y - 1.47, -p.y)), head = length(p - vec2(0.0, 1.63)) - 0.115;
     return min(body, head);
   }
   void main() {
@@ -520,7 +520,7 @@ export const BUILT_FRAGMENT = /* glsl */ `
     }
   #endif
     if (glass > 0.0) {
-      float fres = 0.05 + 0.85 * pow(1.0 - max(dot(v, n), 0.0), 5.0);
+      float fres = 0.05 + 0.85 * graze(max(dot(v, n), 0.0));
       vec3 seen = uEarthLight * vec3(0.55, 0.75, 1.0) * 1.2 * smoothstep(0.32, 0.45, dot(r, uEarth)) + vec3(0.06) * (uLamp * 3.0 + uSunLight * max(sunUp, 0.0) * 0.5) * (1.0 - smoothstep(-0.2, 0.3, dot(r, up)));
       colour = mix(colour, colour + seen * fres, glass) + glass * uSunLight * vis * 16.0 * pow(max(dot(r, uSun), 0.0), 1400.0);
     }

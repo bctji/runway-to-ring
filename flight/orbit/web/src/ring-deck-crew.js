@@ -9,7 +9,7 @@ import { rng } from './paint.js';
 import { CROSS, FENCE, HALF_C, HALF_S, PADS, ROAD, SHEDS, STANDS, WALKWAYS, WALKWAY } from './ring-deck-plan.js';
 
 export const FIRST = 8;                 // s after the drive has stopped before anyone goes in
-export const WALK = 1.45, TROT = 3.4;   // m/s: going in, and getting clear
+export const WALK = 2.2, TROT = 4.2;   // m/s: going in, at a jog, and getting clear
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v)), lerp = (a, b, t) => a + (b - a) * t;
 const near = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 
@@ -35,8 +35,8 @@ export const CREW = [
   { wait: [-8.2, 43.6], to: [-1.6, 5.6], look: -1.6, late: 2.9, what: 'chock' },
   { wait: [-10.0, 42.4], to: [11.4, 1.9], look: -1.9, late: 4.4, what: 'chock' },
   { wait: [12.6, 43.8], to: [2.4, 9.6], look: -1.5, late: 6.0, what: 'hose' },                // the hose, from the tanker
-  { wait: [-12.2, 43.9], to: [-20.4, 3.2], look: 0.2, late: 9.0, what: 'look' },              // round the tail, looking at the drive
-  { wait: [14.6, 43.2], to: [13.6, -6.4], look: 2.4, late: 12.0, what: 'look' },
+  { wait: [-12.2, 43.9], to: [-20.4, 3.2], look: 0.2, late: 6.0, what: 'look' },              // round the tail, looking at the drive
+  { wait: [14.6, 43.2], to: [13.6, -6.4], look: 2.4, late: 8.0, what: 'look' },
 ];
 export const TRUCKS = [
   { type: 'power', wait: [3.4, 52], to: [6.5, 13.5], look: Math.PI / 2, late: 5, speed: 3.2 },    // its cart of power and air, by the right side
@@ -46,7 +46,8 @@ export const TRUCKS = [
 export const FIRE_TRUCK = { type: 'fire', wait: [24.5, 49.5], turn: -2.2 };                       // stands by with its lamps going, and never needs to come
 
 const GAP = [0, FENCE.r + 2.2];                                                                  // through the fence's middle
-export function longest() { return Math.max(...CREW.map((p) => FIRST + p.late + 60 / WALK)); }
+const FAR = 100;                                                                                 // m: more than the longest way in, round the craft's nose or its tail
+export function longest() { return Math.max(...CREW.map((p) => FIRST + p.late + FAR / WALK)); }
 
 // The pad's crew g seconds into their work (0: all behind the fence). craft: { s, c, heading: rad from spinward toward the axis }, its
 // middle and the way its nose points. lit: whether they are getting clear. Returns { people, trucks }, each { s, c, turn, go: m/s, what | type, there }.

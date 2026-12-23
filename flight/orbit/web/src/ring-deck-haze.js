@@ -47,7 +47,7 @@ export function shafts(uniforms, tier) {
         vec3 n = normalize(cross(dFdx(vPos), dFdy(vPos)));
         float face = abs(dot(n, d / l)), h = RF - length(vPos.xz);
         float night = dusk(wallReach(vPos, HALF), dot(up, uSun));
-        float strong = pow(face, 1.6) * airAt(h) * (0.16 / (0.1 + vAt.x) + 0.12) * smoothstep(1.0, 0.72, vAt.x) * smoothstep(0.0, 0.03, vAt.x);
+        float strong = pow(face, 1.6) * airAt(h) * (0.16 / (0.1 + vAt.x) + 0.12) * (1.0 - smoothstep(0.72, 1.0, vAt.x)) * smoothstep(0.0, 0.03, vAt.x);
         strong *= 0.75 + 0.5 * vnoise(vPos.xy * 0.045 + uTime * 0.05) ;
         strong *= smoothstep(6.0, 60.0, l);                                                       // not a veil before one's own eyes
         gl_FragColor = vec4(vec3(1.0, 0.86, 0.66) * strong * level * night * 0.075, 1.0);
@@ -79,8 +79,8 @@ export function spray(uniforms, own, tier) {
     vertexShader: /* glsl */ `
       ${RING_LIGHT}
       attribute vec2 aWho;         // its number, 0 to 1; 0 spray, 1 steam
-      uniform vec4 uStrike;        // where the jets strike: s, c; how hard, 0 to 1; how high their mouths are
-      uniform vec4 uSteam;         // where the hot grating is: s, c; how much steam; -
+      uniform vec4 uStrike;        // where the jets strike, the Ring's frame, m; how hard, 0 to 1
+      uniform vec4 uSteam;         // where the hot grating is; how much steam
       varying vec2 vUv;
       varying float vThick;
       varying vec3 vPos;
@@ -89,21 +89,21 @@ export function spray(uniforms, own, tier) {
       void main() {
         float n = aWho.x * 977.0, life = aWho.y < 0.5 ? 1.7 + 1.5 * rnd(n) : 5.0 + 4.0 * rnd(n), clock = uTime / life + rnd(n + 3.0), turn = floor(clock), age = fract(clock);
         float seed = n + turn * 13.13, a = 6.2831853 * rnd(seed), size, s, c, h;
+        vec3 foot;
         if (aWho.y < 0.5) {
           float speed = 15.0 + 17.0 * rnd(seed + 1.0), t = age * life, out_ = 2.5 + speed / 1.05 * (1.0 - exp(-1.05 * t)), curl = smoothstep(14.0, 30.0, out_);
-          s = uStrike.x + cos(a) * out_; c = uStrike.y + sin(a) * out_;
+          foot = uStrike.xyz; s = cos(a) * out_; c = sin(a) * out_;
           h = 0.5 + 0.6 * t + curl * (1.6 + 2.6 * rnd(seed + 2.0)) * t * 0.5;
           size = 0.8 + 2.7 * t + 1.6 * curl;
-          vThick = uStrike.z * (1.0 - age) * smoothstep(0.0, 0.08, age) * (0.45 + 0.55 * rnd(seed + 4.0));
+          vThick = uStrike.w * (1.0 - age) * smoothstep(0.0, 0.08, age) * (0.45 + 0.55 * rnd(seed + 4.0));
         } else {
           float t = age * life;
-          s = uSteam.x + (rnd(seed) - 0.5) * 8.4 + 0.5 * t; c = uSteam.y + (rnd(seed + 5.0) - 0.5) * 7.6 + 0.25 * t * sin(seed);
+          foot = uSteam.xyz; s = (rnd(seed) - 0.5) * 8.4 + 0.5 * t; c = (rnd(seed + 5.0) - 0.5) * 7.6 + 0.25 * t * sin(seed);
           h = 0.2 + t * (0.75 + 0.5 * rnd(seed + 6.0));
           size = 0.5 + 0.62 * t;
-          vThick = uSteam.z * (1.0 - age) * smoothstep(0.0, 0.15, age) * 0.6;
+          vThick = uSteam.w * (1.0 - age) * smoothstep(0.0, 0.15, age) * 0.6;
         }
-        float an = ${f(DECK_ANGLE)} + s / ${f(RF)}, r = ${f(RF)} - h;
-        vec3 at = vec3(r * sin(an), c, r * cos(an));
+        vec3 up = upAt(foot), at = foot + vec3(-up.z, 0.0, up.x) * s + vec3(0.0, c, 0.0) + up * (h + s * s * ${f(0.5 / RF)});
         vec4 mv = modelViewMatrix * vec4(at, 1.0);
         float spin = seed * 6.0 + age * 0.8, cs = cos(spin), sn = sin(spin);
         vUv = position.xy;
