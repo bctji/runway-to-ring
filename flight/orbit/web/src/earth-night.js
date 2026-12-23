@@ -231,7 +231,7 @@ export class Night {
   constructor(uniforms, start) {
     this.start = start;
     this.own = { uPixel: { value: 1 }, uFocal: { value: 700 }, uTime: { value: 0 }, uDark: { value: 0 }, uPole: { value: POLES.map(([la, lo]) => { const v = dir(la, lo); return new THREE.Vector4(v.x, v.y, v.z, Math.sign(la)); }) } };
-    this.uniforms = { ...uniforms, ...this.own };
+    this.uniforms = { ...uniforms, ...this.own, uSun: uniforms.uDay };   // these go by the Sun itself, not by what lights the ground
     this.far = new THREE.Group();
     this.near = new THREE.Group();
     this.far.renderOrder = 10;   // a group's order counts before its children's: with the globe's own, and so after it
