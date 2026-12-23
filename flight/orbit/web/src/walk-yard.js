@@ -9,7 +9,7 @@
 
 import * as THREE from 'three';
 import { RING } from './core.js';
-import { HALL, MAST, STUFF, lamps, yard } from './walk-yard-parts.js';
+import { HALL, MAST, STUFF, lamps, liftTube, yard } from './walk-yard-parts.js';
 import { SCREEN, outward, overFloor, spinward } from './walk-math.js';
 import { WALK } from './walk-core.js';
 
@@ -280,6 +280,23 @@ export class Yard {
       twin.matrix.copy(m.matrix);
       this.casters.push(twin);
     }
+    this.tube = null;   // the lift's, of the spoke one is near: built when first come to
+  }
+
+  // The tube of the nearest spoke's lift, from about its own height across; further off it is a hair among the spoke's own.
+  // eye: ring frame.
+  tubeNear(eye) {
+    const sector = (2 * Math.PI) / RING.spokes, k = Math.round(Math.atan2(eye[0], eye[2]) / sector), th = k * sector, across = Math.hypot(eye[0] * Math.cos(th) - eye[2] * Math.sin(th), eye[1] - WALK.liftC);
+    if (across > 1600) { if (this.tube) this.tube.visible = false; return; }
+    if (!this.tube) {
+      this.tube = new THREE.Mesh(geometry(liftTube()), this.material);
+      this.tube.name = 'walk.tube';
+      this.tube.matrixAutoUpdate = false;
+      this.group.add(this.tube);
+      this.spoke = null;
+    }
+    this.tube.visible = true;
+    if (this.spoke !== k) { this.spoke = k; floorAxes(th * RING.floor, WALK.liftC, this.tube.matrix); this.tube.matrixWorldNeedsUpdate = true; }
   }
 
   // The light about it. eye, sun: ring frame; sunLight, fill, bounce: [r, g, b], the Sun's where it reaches the deck and
