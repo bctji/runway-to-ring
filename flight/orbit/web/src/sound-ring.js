@@ -113,6 +113,16 @@ export function inBand(d, near = 1) {
 // air along the deck as well as round itself, most at the touch. 0..1 by that height, m.
 export function washAt(nozzleHeight) { const t = sat((30 - num(nozzleHeight)) / 26); return t * t * (3 - 2 * t); }
 
+// ---- the breeze ------------------------------------------------------------------------------------
+
+// What air moves over the floor, m/s, at t s and arc m round it: BREEZE on the mean, coming and going in slow puffs that run
+// along the band (three waves of unlike lengths, chosen). For what the leaves do when no other part of the page says.
+export const BREEZE = 1.1;
+export function breezeAt(t, arc) {
+  const x = num(t), s = num(arc);
+  return BREEZE * Math.max(0.12, 1 + 0.42 * Math.sin(0.27 * x - s / 160) + 0.3 * Math.sin(0.113 * x - s / 430 + 1.7) + 0.24 * Math.sin(0.71 * x - s / 57 + 0.6));
+}
+
 // ---- the wheel's own clock ---------------------------------------------------------------------------
 
 // The Ring turns in 142 s, and in that time the Sun goes round the sky of anyone standing in it. The bells tell that
