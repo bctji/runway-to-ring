@@ -1202,8 +1202,8 @@ lifts again at small angles, with the same slope and no vortices.
 Decided openly:
 
 - Below 34° the arithmetic is what it was, to the bit, and with no wind blowing no existing flight goes past it below
-  Mach 1.5: every one is unchanged. In a wind a craft standing on the runway, or starting to roll, does meet the air from
-  the side or from behind, and there the new air is another: the crew's three climbs through severe winds reach the same
+  Mach 1.5: every one is unchanged. In a wind a craft standing on the runway, starting to roll or rolling out, does meet
+  the air from the side or from behind, and there the new air is another: the crew's three climbs through severe winds reach the same
   orbits to the digits printed, their highest dynamic pressure 1 to 32 Pa different in some 36,000.
 - One existing flight does go past 34° below Mach 5: the flight home's entry, 32 to 40° between Mach 4.25 and 5. It keeps
   the old air. The burst fades out from Mach 1 to 1.5, by choice: a burst has been seen at Mach 2, but where the flow square
