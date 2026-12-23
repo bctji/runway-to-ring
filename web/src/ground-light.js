@@ -33,7 +33,7 @@ export const skySeen = (p, d) => Math.abs(d[1]) > 1e-4 && sunOver(p, d) > 0;
 // How bright what lies round the eye is, the Sun's light off a white wall square to it being 1: the Sun where it
 // reaches, and the fill that is always there. The exposure follows it, but not all the way: a shaded street should look
 // shaded, and a lamplit one like evening (chosen: a little over half the way, in stops). page: the page's own exposure.
-export const EYE = { follow: 0.55, key: 0.42, fill: 0.075, most: 3.4, least: 0.8, wake: 1.6, sleep: 3.2 };
+export const EYE = { follow: 0.5, key: 0.6, fill: 0.085, most: 3.2, least: 0.9, wake: 1.6, sleep: 3.2 };
 export function brightness(vis, sunUp, lit) { return lit * vis * clamp(sunUp, 0, 1) * 0.9 + EYE.fill; }
 export function exposureFor(bright, page = 1.4) { return page * clamp(Math.pow(EYE.key / bright, EYE.follow), EYE.least, EYE.most); }
 // The eye settling from one exposure toward another in dt seconds: quicker into the light than out of it.
@@ -188,7 +188,7 @@ export const NEAR_LIGHT = /* glsl */ `
   vec3 nearFill(vec3 p, vec3 n, float ao) {
     vec3 up = upAt(p);
     float nu = dot(n, up);
-    return (fillLight(p, n) + uOverhead * (0.5 + 0.5 * nu)) * ao + uBounce * (0.5 - 0.5 * nu) * (0.35 + 0.65 * ao);
+    return (fillLight(p, n) + uOverhead * (0.5 + 0.5 * nu) + uBounce * 0.2) * ao + uBounce * (0.42 - 0.42 * nu) * (0.35 + 0.65 * ao);
   }
 
   // The air between the eye and a near thing at p, where the layer is as thick as at the floor: rgb what it sends, a what

@@ -39,16 +39,52 @@ export function frontsOf(h) {
   return out;
 }
 
+const arcaded = (f, town, storeys) => town && storeys > 1 && f.kind < 0.5, shopped = (f, town, storeys) => town && f.kind < 0.78 && !arcaded(f, town, storeys);
+const storeysOf = (h) => Math.max(1, Math.round((h.h - FOOT) / STOREY));
+
+// What is put out before a house's front: tables in front of the arcades, stalls under the awnings: { kind, f (the front's
+// number), x: m along the face from its left end, z: m out from it, w }. Decided here, for the drawing and for what is solid.
+export function outdoors(h, town = true) {
+  const r = rng(Math.floor(h.seed * 4e9) + 99), out = [], bays = Math.max(1, Math.floor(h.l / BAY)), bw = h.l / bays, storeys = storeysOf(h);
+  for (const f of frontsOf(h)) {
+    const xa = f.from * bw, xb = xa + f.n * bw;
+    if (arcaded(f, town, storeys) && r() < 0.6) { for (let b = 0; b < f.n; b++) if (r() < 0.7) out.push({ kind: 'table', f: f.u, x: xa + (b + 0.5) * bw + (r() - 0.5) * 0.5, z: 1.5 + r() * 0.5 }); }
+    else if (shopped(f, town, storeys) && r() < 0.75) out.push({ kind: 'stall', f: f.u, x: (xa + xb) / 2, z: 0.55, w: Math.min(2.6, (xb - xa) * 0.4) });
+  }
+  return out;
+}
+
+// What a walker meets of a house: boxes [x0, x1, y0, y1, z0, z1] in its own frame, its front toward +z
+export function houseSolids(h, town = true) {
+  const X = h.l / 2, Z = h.w / 2, H = h.h, bays = Math.max(1, Math.floor(h.l / BAY)), bw = h.l / bays, storeys = storeysOf(h), out = [], y1 = FOOT + STOREY;
+  const run = (a, b, under) => { if (under) out.push([a, b, 0, H, -Z, Z - DEEP], [a, b, y1 - 0.4, H, Z - DEEP, Z], [a, b, 0, 0.12, Z - DEEP, Z + 0.12]); else out.push([a, b, 0, H, -Z, Z]); };
+  let from = 0, under = null, at = 0;
+  const fronts = frontsOf(h);
+  for (const f of fronts) {
+    const u = arcaded(f, town, storeys);
+    if (under !== null && u !== under) { run(-X + from * bw, -X + at * bw, under); from = at; }
+    under = u;
+    at = f.from + f.n;
+    const xa = -X + f.from * bw;
+    if (u) for (let b = 0; b <= f.n; b++) { const x = xa + b * bw; out.push([Math.max(xa, x - PILLAR / 2), Math.min(xa + f.n * bw, x + PILLAR / 2), 0, y1, Z - PILLAR, Z]); } else {
+      const m = xa + (Math.floor(f.roll * 0.999 * f.n) + 0.5) * bw, y = shopped(f, town, storeys) ? 0.16 : FOOT, n = Math.max(1, Math.round(y / 0.17));   // the door's steps
+      for (let i = 0; i < n; i++) out.push([m - 0.64 - i * 0.06, m + 0.64 + i * 0.06, 0, y * (1 - i / n), Z + i * 0.3, Z + (i + 1) * 0.3]);
+    }
+  }
+  run(-X + from * bw, X, under);
+  for (const o of outdoors(h, town)) out.push(o.kind === 'table' ? [-X + o.x - 0.34, -X + o.x + 0.34, 0, 0.74, Z + o.z - 0.34, Z + o.z + 0.34] : [-X + o.x - o.w / 2, -X + o.x + o.w / 2, 0, 0.7, Z + o.z - 0.05, Z + o.z + 0.42]);
+  return out;
+}
+
 // The house, its middle's foot at the origin, x along it, y up, its front toward +z. town: whether it stands in a street of
-// a town (arcades and shops) or by itself. Returns { kit, cast, plants: [[kind, x, y, z, turn, size, own]], solids: boxes
-// [x0, x1, y0, y1, z0, z1] in the same frame }.
+// a town (arcades and shops) or by itself. Returns { kit, plants: [[kind, x, y, z, turn, size, own]] }.
 export function buildHouse(h, { town = true } = {}) {
-  const r = rng(Math.floor(h.seed * 4e9) + 7), k = new Kit(12000), solids = [], greens = [];
+  const r = rng(Math.floor(h.seed * 4e9) + 7), k = new Kit(12000), greens = [], put = outdoors(h, town);
   const plants = { push([kind, x, y, z, turn, size, own]) {   // put down in the frame in hand, kept in the house's own
     const F = k.F, p = point(F, x, y, z);
     greens.push([kind, p[0], p[1], p[2], turn + Math.atan2(F[5], F[3]), size, own]);
   } };
-  const L = h.l, W = h.w, X = L / 2, Z = W / 2, storeys = Math.max(1, Math.round((h.h - FOOT) / STOREY)), H = h.h, bays = Math.max(1, Math.floor(L / BAY)), bw = L / bays;
+  const L = h.l, W = h.w, X = L / 2, Z = W / 2, storeys = storeysOf(h), H = h.h, bays = Math.max(1, Math.floor(L / BAY)), bw = L / bays;
   const fronts = frontsOf(h), timber = h.tone === 3;
   const wallMat = timber ? MAT.planks : MAT.plaster, tint = (c, m = 1) => [c[0] * 0.56 * m, c[1] * 0.56 * m, c[2] * 0.56 * m];   // render's layer is nearly white, so half its colour is the wash
 
@@ -122,7 +158,7 @@ export function buildHouse(h, { town = true } = {}) {
   const steps = (x0, x1, y, z0) => {
     const n = Math.max(1, Math.round(y / 0.17));
     k.ink(MAT.ashlar, ...STONE, { ao: 0.8, top: 0.95 });
-    for (let i = 0; i < n; i++) { const t = y * (1 - i / n); k.box(x0 - i * 0.06, x1 + i * 0.06, 0, t, z0 + i * 0.3, z0 + (i + 1) * 0.3, 'lruf'); solids.push([x0 - i * 0.06, x1 + i * 0.06, 0, t, z0 + i * 0.3, z0 + (i + 1) * 0.3]); }
+    for (let i = 0; i < n; i++) { const t = y * (1 - i / n); k.box(x0 - i * 0.06, x1 + i * 0.06, 0, t, z0 + i * 0.3, z0 + (i + 1) * 0.3, 'lruf'); }
   };
 
   // A storey of wall from xa to xb, y0 to y1, with holes in it: [[x0, x1, y0, y1], ...] left to right
@@ -145,7 +181,7 @@ export function buildHouse(h, { town = true } = {}) {
       k.F = F;
       const trim = wash.map((v) => Math.min(0.85, v * 1.12 + 0.03)), frame = f.roll < 0.35 ? [0.72, 0.7, 0.64] : f.paint.map((v) => v * 1.4 + 0.02);
       const shutters = f.roll > 0.22 && !timber, how = { trim, frame, paint: f.paint, sill: true, head: f.roll < 0.6, shutters, box: street ? 0.55 : 0.25 };
-      const arcade = street && town && storeys > 1 && f.kind < 0.5, shop = street && town && !arcade && f.kind < 0.78;
+      const arcade = street && arcaded(f, town, storeys), shop = street && shopped(f, town, storeys);
       const y1 = FOOT + STOREY;
       // the ground floor
       if (arcade) {
@@ -157,7 +193,6 @@ export function buildHouse(h, { town = true } = {}) {
           k.box(x0, x1, 0, spring, -PILLAR, 0, 'lrfb');
           k.box(x0 - 0.05, x1 + 0.05, 0, 0.32, -PILLAR - 0.05, 0.05, 'lrufb');
           k.box(x0 - 0.05, x1 + 0.05, spring - 0.14, spring, -PILLAR - 0.05, 0.05, 'lrudfb');
-          solids.push(at(F, x0, x1, 0, y1, -PILLAR, 0));
         }
         for (let b = 0; b < f.n; b++) {
           const x0 = xa + b * bw + (b === 0 ? PILLAR * 0.375 : PILLAR / 2), x1 = xa + (b + 1) * bw - (b === f.n - 1 ? PILLAR * 0.375 : PILLAR / 2), pts = archEdge(x0, x1, spring, 10, rise);
@@ -187,7 +222,6 @@ export function buildHouse(h, { town = true } = {}) {
         for (let x = xa + 0.45; x < xb - 0.2; x += 0.85) k.box(x - 0.07, x + 0.07, y1 - 0.4, y1 - 0.2, -DEEP, -PILLAR, 'lrd');
         k.ink(MAT.flags, 0.5, 0.49, 0.46, { ao: 0.6, top: 0.85 });
         k.box(xa, xb, 0, 0.12, -DEEP, 0.12, 'uf');
-        solids.push(at(F, xa, xb, 0, 0.12, -DEEP, 0.12));
         // the inner wall
         const G = turned(0, 0, -DEEP, 0, F), holes = [];
         k.F = G;
@@ -199,11 +233,10 @@ export function buildHouse(h, { town = true } = {}) {
         pierced(xa, xb, 0, y1 - 0.2, holes, 115, 140);
         for (const [i, q] of holes.entries()) { if (i === Math.floor(f.roll * f.n)) door(...q, { paint: f.paint }); else window_(...q, { trim, frame, paint: f.paint, sill: true }); }
         k.F = F;
-        solids.push(at(F, xa, xb, 0, y1, -DEEP - 0.3, -DEEP));
         // a lantern hung in the middle arch, and tables out in front
         const lx = xa + (Math.floor(f.n / 2) + 0.5) * bw;
         lantern(k, lx, y1 - 0.42, -DEEP * 0.45, 0.5);
-        if (f.cloth && r() < 0.6) for (let b = 0; b < f.n; b++) if (r() < 0.7) table(k, plants, solids, F, xa + (b + 0.5) * bw + (r() - 0.5) * 0.5, 0, 1.5 + r() * 0.5, r, f.cloth);
+        for (const o of put) if (o.f === f.u && o.kind === 'table') table(k, plants, o.x, 0, o.z, r, f.cloth);
       } else {
         const holes = [], doorAt = Math.floor(f.roll * 0.999 * f.n);
         for (let b = 0; b < f.n; b++) {
@@ -232,7 +265,7 @@ export function buildHouse(h, { town = true } = {}) {
             k.quad(b, y - drop - 0.24, out + 0.01, a, y - drop - 0.24, out + 0.01, a, y - drop, out, b, y - drop, out);
           }
           sign(k, xa + 0.35, FOOT + 3.0, 0.02, r, f);
-          if (r() < 0.75) stall(k, plants, solids, F, (xa + xb) / 2, 0.55, Math.min(2.6, (xb - xa) * 0.4), r);
+          for (const o of put) if (o.f === f.u && o.kind === 'stall') stall(k, plants, o.x, o.z, o.w, r);
         }
       }
       // the storeys above
@@ -263,13 +296,11 @@ export function buildHouse(h, { town = true } = {}) {
       k.F = F;
     }
   };
-  const at = (F, x0, x1, y0, y1, z0, z1) => { const P = [[x0, z0], [x1, z0], [x0, z1], [x1, z1]].map(([x, z]) => [F[0] + F[3] * x + F[9] * z, F[2] + F[5] * x + F[11] * z]); return [Math.min(...P.map((p) => p[0])), Math.max(...P.map((p) => p[0])), y0, y1, Math.min(...P.map((p) => p[1])), Math.max(...P.map((p) => p[1]))]; };
-
   face(turned(-X, 0, Z, 0), true);
   face(turned(X, 0, -Z, Math.PI), false);
   // the ends
   for (const g of [-1, 1]) {
-    const F = g > 0 ? turned(X, 0, Z, -Math.PI / 2) : turned(-X, 0, -Z, Math.PI / 2), f = fronts[g > 0 ? fronts.length - 1 : 0], wash = f.wash, arcade = town && storeys > 1 && f.kind < 0.5;
+    const F = g > 0 ? turned(X, 0, Z, -Math.PI / 2) : turned(-X, 0, -Z, Math.PI / 2), f = fronts[g > 0 ? fronts.length - 1 : 0], wash = f.wash, arcade = arcaded(f, town, storeys);
     k.F = F;
     const nb = Math.max(1, Math.floor(W / 3.4)), w = W / nb, trim = wash.map((v) => Math.min(0.85, v * 1.12 + 0.03)), frame = [0.72, 0.7, 0.64];
     const inX = (x) => (g > 0 ? x : W - x);   // from the street's end of the gable, whichever way it faces
@@ -306,24 +337,12 @@ export function buildHouse(h, { town = true } = {}) {
     k.F = F;
   }
   k.F = turned(0, 0, 0, 0);
-  // what is solid of its body: all of it, or behind its arcades
-  solids.push(...bodies(fronts, bays, bw, X, Z, H, town && storeys > 1));
 
   // ---- the roof
   if (h.roof) gable(k, plants, h, r, X, Z, H, bw, bays);
-  else garden(k, plants, solids, h, r, X, Z, H, fronts, tint);
+  else garden(k, plants, h, r, X, Z, H, fronts, tint);
 
-  return { kit: k, plants: greens, solids };
-}
-
-// What is solid of the house itself, in runs of fronts with and without an arcade
-function bodies(fronts, bays, bw, X, Z, H, arcades) {
-  const out = [];
-  for (const f of fronts) {
-    const a = -X + f.from * bw, b = a + f.n * bw, under = arcades && f.kind < 0.5;
-    if (under) { out.push([a, b, 0, H, -Z, Z - DEEP]); out.push([a, b, FOOT + STOREY - 0.2, H, Z - DEEP, Z]); } else out.push([a, b, 0, H, -Z, Z]);
-  }
-  return out;
+  return { kit: k, plants: greens };
 }
 
 // The shape that throws its shadow, put down in the frame k has: walls and roof, and the arcades' depth
@@ -367,7 +386,7 @@ function pot(k, plants, x, y, z, r) {
   plants.push([r() < 0.45 ? 'bloom' : 'bush', x, y + H + R * 0.7, z, r() * 6.3, R * (1.5 + r()), r()]);
 }
 
-function table(k, plants, solids, F, x, y, z, r, cloth) {
+function table(k, plants, x, y, z, r, cloth) {
   k.ink(MAT.cloth, ...(r() < 0.5 ? cloth : [0.74, 0.7, 0.62]), { ao: 0.95 });
   const R = 0.36, T = 0.74;
   k.room(12, 30);
@@ -391,7 +410,7 @@ export function chair(k, x, y, z, a, d, tone = [0.36, 0.26, 0.17]) {
   k.F = F;
 }
 
-function stall(k, plants, solids, F, x, z, w, r) {   // crates of fruit and flowers under the awning
+function stall(k, plants, x, z, w, r) {   // crates of fruit and flowers under the awning
   const FRUIT = [[0.62, 0.2, 0.04], [0.55, 0.05, 0.03], [0.62, 0.45, 0.06], [0.2, 0.3, 0.05], [0.28, 0.08, 0.2]];
   for (let i = 0, n = Math.floor(w / 0.6); i < n; i++) {
     const a = x - w / 2 + i * 0.62, y = 0.55;
@@ -522,7 +541,7 @@ function dormer(k, plants, x, Z, H, R, mat, tone, r) {
 }
 
 // A flat roof is a garden: a parapet, beds, a pergola with a vine over it, chairs, a line of washing
-function garden(k, plants, solids, h, r, X, Z, H, fronts, tint) {
+function garden(k, plants, h, r, X, Z, H, fronts, tint) {
   k.ink(MAT.flags, 0.5, 0.49, 0.46, { ao: 0.85 });
   k.quad(-X, H, Z, X, H, Z, X, H, -Z, -X, H, -Z);
   const c = fronts[0].wash;
@@ -543,7 +562,7 @@ function garden(k, plants, solids, h, r, X, Z, H, fronts, tint) {
   for (const z of [-1.7, 1.7]) k.box(px - 0.3, px + pw + 0.3, H + 2.35, H + 2.52, z - 0.05, z + 0.05);
   for (let x = px - 0.1; x < px + pw + 0.2; x += 0.42) { k.box(x - 0.03, x + 0.03, H + 2.52, H + 2.66, -2.1, 2.1); if (r() < 0.75) for (let z = -1.9; z < 2; z += 0.55) if (r() < 0.72) plants.push(['ivyUp', x, H + 2.68, z + r() * 0.3, r() * 6.3, 0.34 + 0.2 * r(), r()]); }
   chair(k, px + 1.2, H, 0, 0.6, 0.7); chair(k, px + 1.2, H, 0, 3.4, 0.7);
-  table(k, plants, solids, k.F, px + 1.2, H, 0, r, fronts[0].cloth);
+  table(k, plants, px + 1.2, H, 0, r, fronts[0].cloth);
   if (X > 6) washing(k, r, px > 0 ? -X + 1.4 : X - 5.2, H, 0, 3.8);
 }
 

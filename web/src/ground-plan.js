@@ -5,7 +5,7 @@
 // A place is (s, c) as everywhere: s metres round the floor from spoke 0, spinward; c metres along the axis.
 
 import { CELL, STRIDE, lamps } from './ring-land-paint.js';
-import { Column, DECK_S0, DECK_S1, EDGE, KIND, LAND, RF, ROUND, WATER_M, along, bridgeRise, land, local, riverAt, toSegment, wrapS } from './ring-land.js';
+import { Column, DECK_S0, DECK_S1, EDGE, KIND, LAND, RF, ROUND, WATER_M, along, bridgeRise, land, local, placeAt, riverAt, toSegment, wrapS } from './ring-land.js';
 
 export { DECK_S0, DECK_S1, EDGE, LAND, RF, ROUND, WATER_M, along, bridgeRise, local, toSegment, wrapS };
 
@@ -27,6 +27,7 @@ export class OpenPlace {
     this.land = land();
     this.planted = planted;
     this.lampsByCell = null;
+    this.trunks = [];
     this.col = new Column();
   }
 
@@ -38,7 +39,7 @@ export class OpenPlace {
       const c = c0 + i * dc, water = col.water(c);
       out[k] = col.height(c, Math.min(water, 0));
       out[k + 1] = water;
-      out[k + 2] = col.inTheatre(c) || col.inRound(c) ? 1 : 0;
+      out[k + 2] = col.deck ? 2 : col.inTheatre(c) || col.inRound(c) ? 1 : 0;   // 2: the flight deck, whose plates are not this land's
       const kind = water > -0.3 ? KIND.water : col.ground(c, water);
       out[k + 3] = kind === KIND.field && col.parcel ? CROP_M[col.parcel.crop] ?? 0.2 : TURF_M[kind];
     }
@@ -49,7 +50,7 @@ export class OpenPlace {
 
   // The ways any part of which is within m of (s, c) along the band: { kind, half, pts } as ring-land.js has them
   waysNear(s, m) { return this.land.paths.filter((p) => spanOf(p).some(([a, b]) => along(a, s) < m && along(b, s) > -m)); }
-  housesNear(s, c, m) { return this.land.houses.filter((h) => inSpan(h.s, s, m + h.l / 2) && Math.abs(h.c - c) < m + h.l / 2); }
+  housesNear(s, c, m, mc = m) { return this.land.houses.filter((h) => inSpan(h.s, s, m + h.l / 2) && Math.abs(h.c - c) < mc + h.l / 2); }
   // How a house stands: turned so that its front, +z of its own frame, is to the way it is on; whether in a town's street;
   // the ground at its middle; { house, turn, town, ground }
   standing(h) {
@@ -65,6 +66,18 @@ export class OpenPlace {
     return h.stands;
   }
   riverAt(s) { return riverAt(s); }
+  placeAt(s, c) { return placeAt(s, c); }
+
+  // m outside a way's edge, inside negative
+  offWay(p, s, c) {
+    let best = Infinity;
+    for (let i = 0; i + 1 < p.pts.length; i++) {
+      const [a, e] = p.pts[i], [b, g] = p.pts[i + 1];
+      if (Math.max(along(a, s), along(b, s)) < -20 || Math.min(along(a, s), along(b, s)) > 20) continue;
+      best = Math.min(best, toSegment({ s0: a, c0: e, s1: b, c1: g }, s, c));
+    }
+    return best - p.half;
+  }
 
   // Which way the nearest way runs at (s, c), rad from along the band
   wayTurn(s, c) {
@@ -73,10 +86,16 @@ export class OpenPlace {
     for (let j = -1; j <= 1; j++) for (const q of segs[(i + j + n) % n]) { const d = toSegment(q, s, c) - q.p.half; if (d < best) { best = d; turn = Math.atan2(q.c1 - q.c0, along(q.s1, q.s0)); } }
     return turn;
   }
-  bridgesNear(s, c, m) { return this.land.bridges.filter((b) => inSpan(b.s0, s, m + 40) && Math.abs((b.c0 + b.c1) / 2 - c) < m + 40); }
-  piersNear(s, c, m) { return this.land.piers.filter((b) => inSpan(b.s0, s, m + 20) && Math.abs((b.c0 + b.c1) / 2 - c) < m + 20); }
-  civicNear(s, c, m) { return this.land.civic.filter((h) => inSpan(h.s, s, m + 60) && Math.abs(h.c - c) < m + 60); }
+  bridgesNear(s, c, m, mc = m) { return this.land.bridges.filter((b) => inSpan(b.s0, s, m + 40) && Math.abs((b.c0 + b.c1) / 2 - c) < mc + 40); }
+  piersNear(s, c, m, mc = m) { return this.land.piers.filter((b) => inSpan(b.s0, s, m + 20) && Math.abs((b.c0 + b.c1) / 2 - c) < mc + 20); }
+  civicNear(s, c, m, mc = m) { return this.land.civic.filter((h) => inSpan(h.s, s, m + 60) && Math.abs(h.c - c) < mc + 60); }
   fallsNear(s, m) { return this.land.falls.filter((f) => inSpan(f.s, s, m)); }
+
+  // Whether a thing `r` m about itself at (s, c) stands clear of every way: asked once for each, and kept
+  clear(thing, s, c, r) {
+    if (thing.clear === undefined) thing.clear = !this.waysNear(s, 6).some((p) => this.offWay(p, s, c) < r);
+    return thing.clear;
+  }
 
   // The trees within m of (s, c): [{ s, c, g, h, kind, own }], g the ground's height there, h its own
   treesNear(s, c, m) {
@@ -88,20 +107,21 @@ export class OpenPlace {
       for (let t = P.from[i]; t < P.from[i + 1]; t++) {
         const o = t * STRIDE, D = P.data;
         if (Math.abs(D[o + 1] - c) > m || Math.abs(along(D[o], s)) > m) continue;
+        if (!this.clear(this.trunks[t] || (this.trunks[t] = {}), D[o], D[o + 1], 0.35)) continue;
         out.push({ s: D[o], c: D[o + 1], g: D[o + 2], h: D[o + 3], kind: D[o + 4], own: D[o + 5], id: t });
       }
     }
     return out;
   }
 
-  lampsNear(s, c, m) {
+  lampsNear(s, c, m, mc = m) {
     if (!this.lampsByCell) {
       const cells = Math.ceil(ROUND / CELL);
       this.lampsByCell = Array.from({ length: cells }, () => []);
       for (const l of lamps()) this.lampsByCell[Math.min(cells - 1, Math.floor(wrapS(l.s) / CELL))].push(l);
     }
     const cells = this.lampsByCell.length, i0 = Math.floor((wrapS(s) - m) / CELL), out = [];
-    for (let k = 0, n = Math.ceil((2 * m) / CELL) + 1; k <= n; k++) for (const l of this.lampsByCell[((i0 + k) % cells + cells) % cells]) if (Math.abs(l.c - c) < m && Math.abs(along(l.s, s)) < m) out.push(l);
+    for (let k = 0, n = Math.ceil((2 * m) / CELL) + 1; k <= n; k++) for (const l of this.lampsByCell[((i0 + k) % cells + cells) % cells]) if (Math.abs(l.c - c) < mc && Math.abs(along(l.s, s)) < m && (l.kind === 'bridge' || this.clear(l, l.s, l.c, 0.1))) out.push(l);
     return out;
   }
 }

@@ -65,7 +65,7 @@ const FRAGMENT = /* glsl */ `
     vec2 m = vPlan;
     vec4 F = fieldAt(m);
     float wet = F.y, quay = F.z;
-    if (wet < (quay > 0.5 ? -0.6 : -2.5)) discard;
+    if (wet < (quay > 0.5 ? -0.6 : -2.5) || quay > 1.02) discard;
     vec2 q = uGridAt + m;
     float foot = max(length(dFdx(m)), length(dFdy(m)));
     vec3 up = upAt(vPos), spin = vec3(-up.z, 0.0, up.x), v = normalize(uEye - vPos);
@@ -85,7 +85,7 @@ const FRAGMENT = /* glsl */ `
     if (path < 3.0 && sun > 0.0) { vec2 u = at * 2.2; wave = pow(1.0 - abs(vnoise(u + uWind.w * 0.5) - vnoise(u * 1.3 - uWind.w * 0.4 + 9.0)) * 2.2, 6.0); }
     vec3 fill = nearFill(vPos, up, 1.0), down = uSunLight * max(sunUp, 0.0) * sun;
     vec3 let_ = exp(-vec3(0.75, 0.3, 0.38) * path);
-    vec3 body = vec3(0.012, 0.062, 0.05) * (down + fill) * (vec3(1.0) - let_) + bed * let_ * let_ * (down * (0.7 + 1.1 * wave) + fill);
+    vec3 body = vec3(0.022, 0.1, 0.078) * (down + fill) * (vec3(1.0) - let_) + bed * let_ * let_ * (down * (0.7 + 1.1 * wave) + fill);
 
     // off the surface: the bank's own picture where there is one, bent by the ripples, and else the world beyond
     vec3 r = reflect(-v, n);

@@ -15,7 +15,7 @@ export class NearTown {
     this.casters = casters;
     this.mats = mats;
     this.q = q;
-    this.built = new Map();                 // house -> { mesh, twin, plants, solids, at, x, y, z }
+    this.built = new Map();                 // house -> { mesh, twin, plants, turn, ground, x, y, z }
     this.waiting = [];
     this.shade = new THREE.Mesh(new THREE.BufferGeometry(), mats.castOne);
     this.shade.frustumCulled = false;
@@ -49,7 +49,7 @@ export class NearTown {
     this.parent.add(mesh);
     this.casters.add(twin);
     const e = mesh.matrix.elements;
-    this.built.set(h, { mesh, twin, plants: b.plants, solids: b.solids, turn: stands.turn, ground: stands.ground, x: e[12], y: e[13], z: e[14] });
+    this.built.set(h, { mesh, twin, plants: b.plants, turn: stands.turn, ground: stands.ground, x: e[12], y: e[13], z: e[14] });
   }
 
   // Seen from eye (the Ring's frame): which are drawn, and which throw their whole shape's shadow and not the plain one's

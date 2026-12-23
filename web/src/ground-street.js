@@ -272,9 +272,12 @@ export function buildPier(b) {
 
 // ---- what stands where --------------------------------------------------------------------------
 
-// Along the ways near (s, c), within m: benches facing the water or the way, posts and troughs. Each { kind, s, c, turn },
+// Whether (s, c) is on another of the ways than p: where two run side by side one keeps its middle clear of the other's
+const onOther = (place, p, s, c) => place.waysNear(s, 4).some((q) => q !== p && place.offWay(q, s, c) < -0.2);
+
+// Along the ways near (s, c), within m along the band and mc across it: benches facing the water or the way, posts and troughs. Each { kind, s, c, turn },
 // from the way's own metres.
-export function furniture(place, s, c, m) {
+export function furniture(place, s, c, m, mc = m) {
   const out = [], free = (x, z, d) => place.wetAt(x, z) < -d && !place.housesNear(x, z, 1).some((h) => { const a = Math.cos(h.a), b = Math.sin(h.a), X = along(x, h.s), Z = z - h.c; return Math.abs(X * a + Z * b) < h.l / 2 + 0.8 && Math.abs(Z * a - X * b) < h.w / 2 + 0.8; });
   for (const p of place.waysNear(s, m)) {
     if (p.kind !== 'quay' && p.kind !== 'walk' && p.kind !== 'street') continue;
@@ -286,10 +289,10 @@ export function furniture(place, s, c, m) {
       const dx = (b - a) / l, dz = (z1 - z0) / l;
       for (let q = Math.ceil(u / every); q * every < u + l; q++) {
         const t = q * every - u, x = a + dx * t, z = z0 + dz * t, id = Math.round(p.pts[0][0] * 7 + p.pts[0][1] * 13);
-        if (Math.abs(along(x, s)) > m || Math.abs(z - c) > m) continue;
+        if (Math.abs(along(x, s)) > m || Math.abs(z - c) > mc) continue;
         for (const g of [-1, 1]) {
           const roll = chance(q, id, g + 3), e = p.half - 0.55, sx = x - dz * g * e, sz = z + dx * g * e, face = Math.atan2(dz, dx) + (g > 0 ? Math.PI : 0);   // its back to the way's edge
-          if (p.kind === 'quay' ? roll < 0.3 : p.kind === 'walk' ? roll < 0.4 : roll < 0.12) { if (free(sx, sz, 1)) out.push({ kind: 'bench', s: wrapS(sx), c: sz, turn: face }); } else if (p.kind !== 'walk' && roll > 0.86 && free(sx, sz, 1)) out.push({ kind: 'trough', s: wrapS(sx), c: sz, turn: face, own: roll });
+          if (p.kind === 'quay' ? roll < 0.3 : p.kind === 'walk' ? roll < 0.4 : roll < 0.12) { if (free(sx, sz, 1) && !onOther(place, p, sx, sz)) out.push({ kind: 'bench', s: wrapS(sx), c: sz, turn: face }); } else if (p.kind !== 'walk' && roll > 0.86 && free(sx, sz, 1) && !onOther(place, p, sx, sz)) out.push({ kind: 'trough', s: wrapS(sx), c: sz, turn: face, own: roll });
         }
       }
       u += l;

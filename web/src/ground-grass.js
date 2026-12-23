@@ -23,6 +23,7 @@ const VERTEX = /* glsl */ `
   uniform float uInner;        // m within which a finer grass than this one stands
   varying vec3 vColour;
   varying vec3 vPos;
+  varying vec3 vHead;          // a flower's: where on its head, and whether it is one
   varying vec4 vLit;           // how far up the blade; the Sun's reach, over the walls and past what stands near; how open the place
   ${RING_LIGHT}
   ${FIELD}
@@ -44,7 +45,7 @@ const VERTEX = /* glsl */ `
     float d = length(rel);
     if (d > uTuft.w || d < uInner * (0.85 + 0.3 * r2.x)) return;
     vec4 F = fieldAt(m);
-    if (F.w < 0.015 || F.y > -0.35) return;
+    if (F.w < 0.015 || F.y > -0.35 || F.z > 1.02) return;
     vec4 O = overAt(m), W = wayAt(m);
     float edge = W.z > 0.5 ? W.w - abs(W.y) : -9.0;
     if (edge > -0.05 - 0.25 * r2.y || r2.x > O.g * 1.15 || r2.y * 0.9 > O.b + 0.12) return;
@@ -62,7 +63,8 @@ const VERTEX = /* glsl */ `
     float bow = (0.25 + 0.5 * r.y) * high * t * t, w = uTuft.z * (1.0 - t * t * 0.9) * (0.7 + 0.6 * r2.y) * (1.0 + 0.045 * d);
     vec3 q = vec3(at.x + c * bow - s * position.x * w, 0.0, at.y + s * bow + c * position.x * w);
     float h = high * t * (1.0 - 0.25 * t * r.y);
-    if (bloom > 0.5) { float k = 0.018 + 0.012 * r.y; q = vec3(at.x + c * bow + position.x * k, 0.0, at.y + s * bow + (position.z - 3.0) * k); h = high * 1.06 + position.x * k * 0.3; }
+    if (bloom > 0.5) { float k = 0.014 + 0.012 * r.y; q = vec3(at.x + c * bow + position.x * k, 0.0, at.y + s * bow + (position.z - 3.0) * k); h = high * 1.06 + position.x * k * 0.3; }
+    vHead = vec3(position.x, position.z - 3.0, step(0.5, bloom));
     float a = q.x / RF, R = RF - (F.x + h), hs = sin(0.5 * a);
     vec3 p = vec3(R * sin(a), F.x + h + 2.0 * R * hs * hs, q.z);
     vec4 world = modelMatrix * vec4(p, 1.0);
@@ -92,13 +94,20 @@ const FRAGMENT = /* glsl */ `
   uniform vec3 uOverhead;
   varying vec3 vColour;
   varying vec3 vPos;
+  varying vec3 vHead;
   varying vec4 vLit;
   void main() {
+    vec3 tint = vColour;
+    if (vHead.z > 0.5) {       // petals about an eye
+      float r = length(vHead.xy), a = atan(vHead.y, vHead.x);
+      if (r > 0.72 + 0.28 * cos(a * 6.0)) discard;
+      tint = r < 0.26 ? vec3(0.6, 0.42, 0.06) : vColour * (0.75 + 0.35 * r);
+    }
     vec3 up = upAt(vPos), v = normalize(uEye - vPos);
     float ahead = pow(max(dot(-v, uSun), 0.0), 4.0), l = max(dot(up, uSun), 0.0);
     vec3 light = uSunLight * vLit.z * (l * 0.85 + 0.18 + 0.9 * ahead * vLit.x) + (fillLight(vPos, up) + uOverhead) * vLit.w * mix(0.55, 1.0, vLit.x) + uBounce * 0.12;
     light += uGlow * dusk(vLit.y, dot(up, uSun)) * 0.05;
-    vec3 colour = vColour * light;
+    vec3 colour = tint * light;
     vec3 d = vPos - uEye;
     vec3 e = exp(-AIR_B * length(d));
     colour = colour * e + (1.0 - e) * (uSunLight * vLit.y * 0.35 + uLamp * 1.1);
