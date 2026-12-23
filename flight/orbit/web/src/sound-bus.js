@@ -32,9 +32,9 @@
 //   bus.where() where the ear is now: { aboard, outside, ring, air (the density at the craft over sea level's), sound (m/s
 //               there), delay (s, the craft's sound to the ear), path (m), heard (0..1), dir (to the craft, the ear's axes) }
 //
-// Levels: the drive's roar at full power on the runway is 0.1 root mean square at the ear (sound.js, REF), ahead of the
-// volume. A wave that goes into bus.ear with a peak of 1 leaves near full scale: the limiter starts to hold at about 0.4
-// and the ceiling is 0.87.
+// Levels, at the volume's 1 (measured, over silence): the drive's roar at full power on the runway leaves the instrument at 0.13
+// root mean square (REF_LUFS, sound-engine.js). A wave that goes into bus.ear leaves with the peak it has up to 0.3; from there the
+// limiter holds it: a peak of 0.5 leaves at 0.46, and one of 1 at 0.54.
 
 // What a joined voice may take over from the instrument: 'boom', the thump aboard going through Mach 1; 'nwave', the
 // shock passing a camera outside; 'transonic', the rumble through the skin round Mach 1.

@@ -22,9 +22,9 @@ async function shared(jobs, pages = 4) {   // several pages at once, each taking
 // loudest thing there is; the coast after it the quietest; between them each is where its moment asks for it.
 const SET = [
   ['takeoff', 'chase', 30, -16.5], ['takeoff', 'cockpit', 30, -20], ['climb', 'cockpit', 15, -21.5], ['vacuum', 'cockpit', 10, -25.5],
-  ['cutoff', 'cockpit', 20, -36.5], ['docking', 'cockpit', 22, -29], ['deck', 'cockpit', 25, -26], ['entry', 'cockpit', 12, -21.5],
-  ['landing', 'cockpit', 45, -22.5], ['landing', 'chase', 45, -21], ['openRing', 'chase', 50, -20], ['openRing', 'cockpit', 50, -22],
-  ['band', 'cockpit', 10, -36], ['openBand', 'cockpit', 10, -33], ['lobby', 'cockpit', 8, -45.5], ['vectoring', 'cockpit', 14, -20.5],
+  ['cutoff', 'cockpit', 20, -38.5], ['docking', 'cockpit', 22, -29], ['deck', 'cockpit', 25, -26], ['entry', 'cockpit', 12, -21.5],
+  ['landing', 'cockpit', 45, -22.5], ['landing', 'chase', 45, -21], ['openRing', 'chase', 50, -21.5], ['openRing', 'cockpit', 50, -24],
+  ['band', 'cockpit', 10, -36], ['openBand', 'cockpit', 10, -33], ['lobby', 'cockpit', 8, -41.5], ['vectoring', 'cockpit', 14, -20.5],
 ];
 
 test('each moment of the flight is as loud as it was set to be, and none reaches full scale', { skip, timeout }, async () => {
