@@ -997,7 +997,8 @@ export class WalkWorld {
 
   // What a frame needs before its own passes, the camera being where it will be drawn from: what stands near built and
   // sorted, and the Sun's own views of it for the shadows.
-  before(renderer, camera) {
+  before(...args) {   // (camera), or (renderer, camera)
+    const camera = args[args.length - 1];
     if (this.low) this.low.take();
     if (!this.near || !this.sky) return;
     const e = camera.matrixWorld.elements, eye = [e[12], e[13], e[14]], ahead = [-e[8], -e[9], -e[10]], t = Math.tan((camera.fov * Math.PI) / 360);
