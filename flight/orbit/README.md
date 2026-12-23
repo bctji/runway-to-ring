@@ -42,7 +42,7 @@ run faster (`.` or TIME +), or **TO ORBIT** skips ahead. Take the controls whene
 | V | B | view: chase, cockpit, from the Ring |
 | F | | the Moon through a telescope, and back |
 | 8 | | the flight director: shown while you fly, while the crew flies too, off |
-| 9 | | graphics: auto, low, medium, high (also GFX) |
+| 9 | | graphics: auto, low, medium, high, ultra (also GFX) |
 | drag, wheel | | look round the craft, zoom |
 | H, Backspace | | help, start again |
 | N | | the map: the orbit, the Ring close to, the ground track; shift-N the next of them |
@@ -706,13 +706,14 @@ inputs come from.
 
 ### Graphics, from a phone to a big card
 
-The page draws at one of three tiers: **low** for phones and integrated graphics, **medium** for a recent
-laptop or an older card, **high** for a desktop card. It places a device from what the device says of
+The page draws at one of four tiers: **low** for phones and integrated graphics, **medium** for a recent
+laptop or an older card, **high** for a desktop card, **ultra** for the fastest of them, where a picture may
+cost what looks right. It places a device from what the device says of
 itself (the renderer WebGL names, its largest texture, whether it can draw into a half-float target, the
 screen, a finger for a pointer, the memory) and then holds its frame rate, drawing fewer pixels when
 frames come slowly and stepping a tier down or up when fewer pixels are not enough or there is room
-(below). `?q=low|medium|high` in the address chooses a tier, as do **9** and **GFX** (auto, low, medium,
-high in turn; remembered). Changing tier rebuilds the Ring, the craft, the Earth's textures and the stars
+(below). `?q=low|medium|high|ultra` in the address chooses a tier, as do **9** and **GFX** (auto, low, medium,
+high, ultra in turn; remembered). Changing tier rebuilds the Ring, the craft, the Earth's textures and the stars
 in place, and the flight goes on. `web/src/quality.js` holds every tier's settings and the placing; its
 tests hold each tier complete and no cost lower at a dearer tier.
 
