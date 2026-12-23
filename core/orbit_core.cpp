@@ -91,10 +91,12 @@ double cd0(double mach) {
     return c[5];
 }
 
-// Lift and drag coefficients: a slender delta's below Mach 1.5, Newtonian impact above Mach 5. Polhamus's
-// normal force, KP sin a |cos a| + KV sin a |sin a|, pushes off the windward face at any angle, flying
+// ---- the wing, whole and burst ------------------------------------------------------------------
+
+// Lift and drag coefficients of the whole wing: a slender delta's below Mach 1.5, Newtonian impact above Mach 5.
+// Polhamus's normal force, KP sin a |cos a| + KV sin a |sin a|, pushes off the windward face at any angle, flying
 // forward or backward; lift is its cos a part and the drag it brings its sin a part.
-void liftDrag(double alpha, double mach, double* cl, double* cd) {
+static void wholeWing(double alpha, double mach, double* cl, double* cd) {
     const double sa = std::sin(alpha), ca = std::cos(alpha);
     const double cls = KP_LIFT * sa * ca * std::fabs(ca) + KV_LIFT * std::fabs(sa) * sa * ca;
     const double cds = KP_LIFT * sa * sa * std::fabs(ca) + KV_LIFT * std::fabs(sa * sa * sa);
@@ -104,12 +106,98 @@ void liftDrag(double alpha, double mach, double* cl, double* cd) {
     *cd = cd0(mach) + (1 - w) * cds + w * std::fabs(cn * sa);
 }
 
+// That lift past ten degrees or so is mostly the wing's vortices', and it ends where they burst. The burst comes up out
+// of the wake, reaches the trailing edge at ALPHA_BURST and the apex at ALPHA_APEX, and behind it the wing is a stalled
+// plate. The flow ahead of it is conical, its lift for each metre of chord growing with the distance from the apex, so a
+// burst x of the way back leaves the wing x squared of the whole wing's push. Until the first burst nothing here is
+// added to the old expressions, not even a nought: a flight that stays below ALPHA_BURST is what it was, to the bit.
+
+static double eased(double x) { x = clampd(x, 0, 1); return x * x * (3 - 2 * x); }
+
+// 1 where the burst counts in full, 0 from MACH_WHOLE up, where the wing is flown whole at any attack.
+static double burstMach(double mach) { return 1 - clampd((mach - MACH_BURST) / (MACH_WHOLE - MACH_BURST), 0, 1); }
+
+double burstShare(double alpha, double mach) {
+    const double x = clampd((ALPHA_APEX - std::fabs(alpha)) / (ALPHA_APEX - ALPHA_BURST), 0, 1);   // where it stands: 1 the trailing edge, 0 the apex
+    return (1 - x * x) * burstMach(mach);
+}
+
+// The push on the wing with no vortices, for the sine of the flow's angle to it: attached at a small angle, with the
+// slope it has flying forward (a wing turned about in the same stream keeps it: the reverse-flow theorem), and a
+// stalled plate's from 40 degrees. The craft flying backward or sideways.
+static double plainNormal(double sinI) {
+    sinI = clampd(std::fabs(sinI), 0, 1);
+    const double attached = KP_LIFT * sinI * std::sqrt(1 - sinI * sinI);
+    return attached + (CN_PLATE - attached) * eased((std::asin(sinI) - 20 * D2R) / (20 * D2R));
+}
+
+// The push on it once the burst has passed: with the nose ahead, what is left of the swirl on a stalled plate.
+static double stalledNormal(double alpha) {
+    const double ca = std::cos(alpha);
+    return ca >= 0 ? CN_PLATE * (1 + CN_SWIRL * ca) : plainNormal(std::sin(alpha));
+}
+
+// The share of the wing that no longer flies whole, and the push on that share. Past 20 degrees of sideslip it begins
+// to answer to the flow across it, not to alpha, and by 45 it has altogether.
+struct Lost { double share, normal; };
+static Lost lostAt(double alpha, double beta, double mach) {
+    const double burst = burstShare(alpha, mach), slip = eased((std::fabs(beta) - 20 * D2R) / (25 * D2R)) * burstMach(mach);
+    if (burst <= 0 && slip <= 0) return {0, 0};
+    const double share = burst + slip - burst * slip;
+    return {share, (burst * (1 - slip) * stalledNormal(alpha) + slip * plainNormal(std::sin(alpha) * std::cos(beta))) / share};
+}
+
+void liftDrag(double alpha, double mach, double* cl, double* cd) {
+    wholeWing(alpha, mach, cl, cd);
+    const double burst = burstShare(alpha, mach);
+    if (burst <= 0) return;
+    const double sa = std::sin(alpha), ca = std::cos(alpha), n = stalledNormal(alpha);
+    *cl += burst * (n * (sa < 0 ? -ca : ca) - *cl);
+    *cd += burst * (cd0(mach) + n * std::fabs(sa) + (ca < 0 ? CD_TAIL * ca * ca : 0) - *cd);
+}
+
+V3 airForce(double alpha, double beta, double mach, V3 along) {
+    double cl, cd;
+    wholeWing(alpha, mach, &cl, &cd);
+    const V3 lhat = unit(cross(V3{0, 1, 0}, along));   // lift: across the wind, in the plane of symmetry
+    const V3 whole = along * (-cd) + lhat * cl + V3{0, CY_BETA * beta, 0};
+    const Lost lost = lostAt(alpha, beta, mach);
+    if (lost.share <= 0) return whole;
+    // The rest pushes square to itself, whichever way the wind comes; along the wind there is only the skin's drag, and
+    // the blunt tail's flying backward.
+    const double tail = along.x < 0 ? CD_TAIL * along.x * along.x : 0;
+    const V3 stalled = along * (-cd0(mach) - tail) + V3{0, CY_BETA * along.y, along.z > 0 ? -lost.normal : lost.normal};
+    return whole + (stalled - whole) * lost.share;
+}
+
+V3 surfaceGrip(double alpha, double beta, double mach) {
+    const double lost = lostAt(alpha, beta, mach).share;
+    if (lost <= 0) return {1, 1, 1};
+    // Stalled, and standing in the wing's wake: a fifth of the roll control and a third of the pitch's; the rudders, in
+    // the body's shadow too, a tenth, but more the nearer the nose is to the wind. Tail first they meet the air before
+    // the rest of the craft does and have a little back.
+    const double c = std::cos(alpha) * std::cos(beta), c2 = c * c, back = c < 0 ? c2 : 0;
+    return {1 - lost * (0.80 - 0.15 * back), 1 - lost * (0.70 - 0.10 * back), 1 - lost * (c < 0 ? 0.90 - 0.25 * back : 0.90 * (1 - c2 * c2))};
+}
+
 // The air's moment on the craft, body axes: its static stability and its damping.
-V3 airMoment(double qbar, double tas, double alpha, double beta, V3 w) {
+V3 airMoment(double qbar, double tas, double alpha, double beta, double mach, V3 w) {
     const double k = 1.0 / (2 * tas);
-    return {qbar * S_REF * SPAN * (CL_BETA * beta + CL_P * w.x * SPAN * k),
-            qbar * S_REF * CHORD * (CM_ALPHA * std::sin(alpha) + CM_Q * w.y * CHORD * k),
-            qbar * S_REF * SPAN * (CN_BETA * beta + CN_R * w.z * SPAN * k)};
+    const V3 whole{qbar * S_REF * SPAN * (CL_BETA * beta + CL_P * w.x * SPAN * k),
+                   qbar * S_REF * CHORD * (CM_ALPHA * std::sin(alpha) + CM_Q * w.y * CHORD * k),
+                   qbar * S_REF * SPAN * (CN_BETA * beta + CN_R * w.z * SPAN * k)};
+    const Lost lost = lostAt(alpha, beta, mach);
+    if (lost.share <= 0) return whole;
+    // The stalled push stands behind the centre of mass, further aft the more of the tail meets the air first, so the
+    // nose is always turned toward the wind and no attack holds the craft by itself. The fins stand on the back, so a
+    // flow from below reaches them the less the more of it is square to the wing. The roll damping, a plate's in the
+    // end, all but goes while the burst crosses the wing.
+    const double vx = std::cos(alpha) * std::cos(beta), vy = std::sin(beta), vz = std::sin(alpha) * std::cos(beta);
+    const double arm = ARM_PLATE - ARM_WALK * vx, lit = vz > 0 ? 1 - vz * vz : 1;
+    const V3 stalled{qbar * S_REF * SPAN * (CL_BETA_PLATE * vy * lit + (CL_P_PLATE + CL_P_BURST * 4 * lost.share * (1 - lost.share)) * w.x * SPAN * k),
+                     qbar * S_REF * CHORD * ((vz > 0 ? -lost.normal : lost.normal) * arm + CM_Q_PLATE * w.y * CHORD * k),
+                     qbar * S_REF * SPAN * (CN_BETA * vy * lit + CN_R * (0.2 + 0.8 * lit) * w.z * SPAN * k)};
+    return whole + (stalled - whole) * lost.share;
 }
 
 // ---- air data and local angles ------------------------------------------------------------------
@@ -249,12 +337,8 @@ Deriv deriv(const State& s, double t, V3 r, V3 v, Q q, V3 w, double prop) {
         const double qbar = 0.5 * air.rho * tas * tas;
         if (qbar > 1e-6) {
             const double alpha = std::atan2(vb.z, vb.x), beta = std::asin(clampd(vb.y / tas, -1, 1));
-            double cl, cd;
-            liftDrag(alpha, tas / air.sound, &cl, &cd);
-            const V3 vhat = vb * (1.0 / tas);
-            const V3 lhat = unit(cross(V3{0, 1, 0}, vhat));   // lift: across the wind, in the plane of symmetry
-            fBody = (vhat * (-cd) + lhat * cl + V3{0, CY_BETA * beta, 0}) * (qbar * S_REF);
-            mom = mom + airMoment(qbar, tas, alpha, beta, w);
+            fBody = airForce(alpha, beta, tas / air.sound, vb * (1.0 / tas)) * (qbar * S_REF);
+            mom = mom + airMoment(qbar, tas, alpha, beta, tas / air.sound, w);
         }
     }
     // the drive and the small thrusters
@@ -336,13 +420,14 @@ void rateLoop(State& s, const Local& L, V3 wc) {
     const double tvc = s.onGround ? 0 : TVC_ANG * s.thr;
     const double rcsOn = s.onGround ? 0 : 1;
     const double jet = s.onGround ? 0 : s.thr * std::sin(s.nozzle);   // jet-borne: the roll posts and the lift jet
-    const double lim[3] = {kq * SPAN * CL_CTRL + IXX * (RCS_ANG[0] * rcsOn + ROLL_POST_ANG * jet),
-                           kq * CHORD * CM_CTRL + IYY * (RCS_ANG[1] * rcsOn + tvc + LIFT_JET_ANG * jet),
-                           kq * SPAN * CN_CTRL + IZZ * (RCS_ANG[2] * rcsOn + tvc)};
+    const V3 grip = surfaceGrip(L.alpha, L.beta, L.mach);   // all of it, below the burst
+    const double lim[3] = {kq * SPAN * CL_CTRL * grip.x + IXX * (RCS_ANG[0] * rcsOn + ROLL_POST_ANG * jet),
+                           kq * CHORD * CM_CTRL * grip.y + IYY * (RCS_ANG[1] * rcsOn + tvc + LIFT_JET_ANG * jet),
+                           kq * SPAN * CN_CTRL * grip.z + IZZ * (RCS_ANG[2] * rcsOn + tvc)};
     // Dynamic inversion: the torque that gives the wanted angular acceleration, less what the air and
     // the spin already give. The law knows the craft exactly; a real one would not.
     const double gain = 4.0;
-    const V3 air = L.tas > 0.5 && L.qbar > 1e-6 ? airMoment(L.qbar, L.tas, L.alpha, L.beta, s.w) : V3{0, 0, 0};
+    const V3 air = L.tas > 0.5 && L.qbar > 1e-6 ? airMoment(L.qbar, L.tas, L.alpha, L.beta, L.mach, s.w) : V3{0, 0, 0};
     const V3 gyro = cross(s.w, V3{IXX * s.w.x, IYY * s.w.y, IZZ * s.w.z});
     const V3 need = V3{IXX * gain * (wc.x - s.w.x), IYY * gain * (wc.y - s.w.y), IZZ * gain * (wc.z - s.w.z)} + gyro - air;
     s.torque = {clampd(need.x, -lim[0], lim[0]), clampd(need.y, -lim[1], lim[1]), clampd(need.z, -lim[2], lim[2])};
