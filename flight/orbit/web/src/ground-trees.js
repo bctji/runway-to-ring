@@ -8,7 +8,7 @@ import { NEAR_LIGHT, RING_LIGHT } from './ground-light.js';
 import { BREEZE, PLACE, manyGeometry, meshGeometry, putMany, stand } from './ground-mesh.js';
 import { MATERIAL } from './ground-paint.js';
 import { EDGE } from './ground-plan.js';
-import { WOOD, growTree, paintLeaves } from './ground-tree-shape.js';
+import { GREENS, LEAVES, WOOD, growClump, growTree, paintLeaves } from './ground-tree-shape.js';
 import { onFloor } from './ground-land.js';
 import { SPECIES } from './ring-land-paint.js';
 import { KINDS } from './ring-tree-paint.js';
@@ -65,7 +65,13 @@ const FRAGMENT = /* glsl */ `
   varying vec2 vUv;
   varying vec4 vLook;
   varying vec3 vWood;
-  const vec3 LEAF[${SPECIES.length}] = vec3[${SPECIES.length}](${SPECIES.map((k) => vec(KINDS[k].leaf)).join(', ')});
+  const vec3 LEAF[${LEAVES.length}] = vec3[${LEAVES.length}](${LEAVES.map((k) => vec((KINDS[k] || GREENS[k]).leaf)).join(', ')});
+  const float SHEET[${LEAVES.length}] = float[${LEAVES.length}](${LEAVES.map((k) => f(SPECIES.indexOf(GREENS[k] ? GREENS[k].sheet : k))).join(', ')});
+  // the flowers' colours, by a clump's own number
+  vec3 petals(float own) {
+    float k = floor(own * 6.0);
+    return k < 1.0 ? vec3(0.62, 0.09, 0.07) : k < 2.0 ? vec3(0.66, 0.42, 0.05) : k < 3.0 ? vec3(0.62, 0.6, 0.55) : k < 4.0 ? vec3(0.34, 0.14, 0.45) : k < 5.0 ? vec3(0.62, 0.2, 0.34) : vec3(0.18, 0.22, 0.55);
+  }
   void main() {
     vec3 v = normalize(uEye - vPos), n = normalize(vN), up = upAt(vPos), colour;
     float vis = vLook.w, open_ = vLook.x, cover = 1.0;
@@ -76,10 +82,11 @@ const FRAGMENT = /* glsl */ `
       float sn = max(dot(n, uSun), 0.0), sun = vis > 0.001 && sn > 0.0 ? vis * nearSun(vPos, normalize(vN)) : 0.0;
       colour = albedo * (uSunLight * sn * sun + nearFill(vPos, n, open_ * R.a) + uGlow * dusk(vis, dot(up, uSun)) * 0.09 * exp(-0.3 * max(RF - length(vPos.xz), 0.0)));
     } else {
-      vec4 t = texture(uLeaves, vec3(vUv, float(vKind)));
+      vec4 t = texture(uLeaves, vec3(vUv, SHEET[vKind]));
       cover = coverAt(t.a, vUv);
       if (cover < 0.02) discard;
       vec3 leaf = LEAF[vKind] * (t.r * 1.55) * (0.78 + 0.44 * vLook.y) * (0.82 + 0.36 * fract(vLook.z * 7.3));
+      if (vKind == ${LEAVES.indexOf('bloom')}) leaf = t.g > 0.6 ? vec3(0.06, 0.11, 0.03) * t.r * 1.5 : petals(vLook.z) * t.r * 1.5;
       float warm = (t.g - 0.45) * 0.5 + (fract(vLook.z * 3.7) - 0.5) * 0.45;
       leaf *= vec3(1.0 + 0.55 * warm, 1.0 + 0.08 * warm, 1.0 - 0.4 * warm);
       // light comes through a leaf, yellower than it went in; a leaf's own face shines a little
@@ -120,7 +127,7 @@ const CAST_FRAGMENT = /* glsl */ `
   varying vec2 vUv;
   flat varying int vKind;
   void main() {
-    if (vKind != ${WOOD} && texture(uLeaves, vec3(vUv, float(vKind))).a < 0.4) discard;
+    if (vKind != ${WOOD} && texture(uLeaves, vec3(vUv, float(vKind))).a < 0.4) discard;   // only trees are among the casters
     gl_FragColor = vec4(1.0);
   }
 `;
@@ -146,6 +153,21 @@ export class NearTrees {
       }
     });
     this.list = [];
+    // the small green of the town and the water's edge: one shape to a kind, put wherever it grows
+    this.clumps = {};
+    for (const name of [...Object.keys(GREENS), 'ivyUp']) {
+      const m = stand(parent, null, manyGeometry(meshGeometry(growClump(name)), q.mostClumps), this.material);
+      m.frustumCulled = false;
+      m.matrixAutoUpdate = false;
+      m.visible = false;
+      m.name = `near.${name}`;
+      this.clumps[name] = m;
+    }
+  }
+
+  // lists: { ivy: [[x, y, z, turn, sx, sy, sz, own], ...], ... } in the frame
+  green(lists, frame) {
+    for (const [name, m] of Object.entries(this.clumps)) { m.matrix.copy(frame); m.matrixWorldNeedsUpdate = true; m.visible = putMany(m.geometry, lists[name] || []) > 0; }
   }
 
   // The trees near (s0, c0), the frame's own origin; frame: its matrix
@@ -171,6 +193,7 @@ export class NearTrees {
 
   dispose() {
     for (const T of this.kinds) for (const k of ['near', 'mid', 'cast', 'castNear']) { T[k].parent?.remove(T[k]); T[k].geometry.dispose(); }
+    for (const m of Object.values(this.clumps)) { m.parent?.remove(m); m.geometry.dispose(); }
     this.material.dispose();
     this.cast.dispose();
     this.leaves.dispose();

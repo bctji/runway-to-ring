@@ -8,6 +8,7 @@ import { Field, NearGround, OverMap, WayMap, floorFrame } from './ground-land.js
 import { stuffMaterials } from './ground-mesh.js';
 import { paintMaterials } from './ground-paint.js';
 import { OpenPlace, along, wrapS } from './ground-plan.js';
+import { NearTown } from './ground-town.js';
 import { NearTrees } from './ground-trees.js';
 import { NearWater } from './ground-water.js';
 import { KINDS } from './ring-tree-paint.js';
@@ -24,11 +25,12 @@ export { NEAR_LIGHT };
 //   grid*        the ground's mesh: cells of gridFine m out to gridInner m, then gridCoarse
 //   treesNear, treesMid   m to which trees are drawn with all their limbs, and with fewer; most*: how many at once
 //   treeKinds    how many of each kind are grown; leafSize: a leaf sheet's side, texels
+//   housesNear   m to which houses are built in full; greenFar, mostClumps: how far off their green is drawn, and how much
 //   mirror       the size of the bank's picture in the water, as a share of the picture's own
 export const NEAR_TIERS = {
-  medium: { level: 1, reach: 130, stuff: 512, shades: [[26, 1024], [120, 1024]], soft: 4, ways: 1024, wayM: 340, over: 512, gridFine: 2, gridInner: 48, gridCoarse: 8, treesNear: 26, treesMid: 90, mostNear: 24, mostMid: 160, mostCast: 160, treeKinds: 1, leafSize: 128, mirror: 0.25 },
-  high: { level: 2, reach: 200, stuff: 1024, shades: [[20, 2048], [80, 2048], [230, 2048]], soft: 8, ways: 2048, wayM: 480, over: 1024, gridFine: 2, gridInner: 80, gridCoarse: 8, treesNear: 48, treesMid: 170, mostNear: 60, mostMid: 700, mostCast: 700, treeKinds: 2, leafSize: 256, mirror: 0.5 },
-  ultra: { level: 3, reach: 230, stuff: 1024, shades: [[14, 4096], [48, 4096], [130, 4096], [260, 4096]], soft: 12, ways: 2048, wayM: 520, over: 1024, gridFine: 2, gridInner: 96, gridCoarse: 8, treesNear: 80, treesMid: 230, mostNear: 160, mostMid: 1200, mostCast: 1200, treeKinds: 3, leafSize: 512, mirror: 0.75 },
+  medium: { level: 1, reach: 130, stuff: 512, shades: [[26, 1024], [120, 1024]], soft: 4, ways: 1024, wayM: 340, over: 512, gridFine: 2, gridInner: 48, gridCoarse: 8, treesNear: 26, treesMid: 90, mostNear: 24, mostMid: 160, mostCast: 160, treeKinds: 1, leafSize: 128, mirror: 0.25, housesNear: 60, greenFar: 45, mostClumps: 1200 },
+  high: { level: 2, reach: 200, stuff: 1024, shades: [[20, 2048], [80, 2048], [230, 2048]], soft: 8, ways: 2048, wayM: 480, over: 1024, gridFine: 2, gridInner: 80, gridCoarse: 8, treesNear: 48, treesMid: 170, mostNear: 60, mostMid: 700, mostCast: 700, treeKinds: 2, leafSize: 256, mirror: 0.5, housesNear: 120, greenFar: 90, mostClumps: 4000 },
+  ultra: { level: 3, reach: 230, stuff: 1024, shades: [[14, 4096], [48, 4096], [130, 4096], [260, 4096]], soft: 12, ways: 2048, wayM: 520, over: 1024, gridFine: 2, gridInner: 96, gridCoarse: 8, treesNear: 80, treesMid: 230, mostNear: 160, mostMid: 1200, mostCast: 1200, treeKinds: 3, leafSize: 512, mirror: 0.75, housesNear: 180, greenFar: 140, mostClumps: 9000 },
 };
 
 export class NearWorld {
@@ -61,18 +63,19 @@ export class NearWorld {
     this.mats = stuffMaterials(this.uniforms, this.defines);
     this.water = new NearWater({ ...this.uniforms, uGridAt: this.ground.uniforms.uGridAt, uReach: this.ground.uniforms.uReach }, q, this.defines);
     this.group.add(this.water.mesh);
+    this.town = new NearTown(this.group, this.shades.casters, this.mats, q);
     this.frame = new THREE.Object3D();       // the floor's frame about the walker, that near things are put down in
     this.at = null;                          // where that is: s, c
     this.mapped = null;                      // and where the maps from above were last drawn about
     this.exposure = null;
     this.inverse = new THREE.Matrix4();
     // the land from the air leaves the walker's surroundings to this
-    if (open.light.uNearM) open.light.uNearM.value.set(q.reach, 0, q.treesMid);
+    if (open.light.uNearM) open.light.uNearM.value.set(q.reach, q.housesNear, q.treesMid);
   }
 
   // Whoever stands at eye (the Ring's frame), with `at` { s, c } under them: what is near is built again where it is too far
   // from where it was. ahead: the way they look; cos: the cosine of the picture's half-angle to its corner
-  update(eye, at, ahead, cos, dt, sky) {
+  update(eye, at, ahead, cos, dt, sky, all = false) {
     const { q } = this;
     if (this.field.reach(at.s, q.reach + 12)) this.mapped = null;
     if (!this.mapped || Math.abs(along(at.s, this.mapped.s)) > 24 || Math.abs(at.c - this.mapped.c) > 24) this.map(at);
@@ -86,7 +89,16 @@ export class NearWorld {
       floorFrame(this.frame, at.s, at.c);
       this.inverse.copy(this.frame.matrix).invert();
       this.trees.gather(this.place, at.s, at.c, this.frame.matrix);
+      this.town.gather(this.place, at.s, at.c, all);
+      this.green = true;
+    } else if (this.town.next(this.place)) this.green = true;
+    if (this.green) {
+      const lists = {};
+      this.town.greens(lists, this.at.s, this.at.c);
+      this.trees.green(lists, this.frame.matrix);
+      this.green = false;
     }
+    this.town.sort(eye);
     const e = new THREE.Vector3(...eye).applyMatrix4(this.inverse), a = new THREE.Vector3(...ahead).transformDirection(this.inverse);
     this.trees.sort(e.toArray(), a.toArray(), cos, q.shades[q.shades.length - 1][0]);
     if (this.far.light.uNear) this.far.light.uNear.value.set(...eye);
@@ -136,9 +148,12 @@ export class NearWorld {
     return this.alone;
   }
 
+  // Whether something near is still to be built
+  get busy() { return this.town.waiting.length > 0; }
+
   dispose() {
     if (this.far.light.uNearM) this.far.light.uNearM.value.set(0, 0, 0);
-    for (const k of ['ground', 'water', 'trees', 'ways', 'over', 'shades', 'stuff', 'mats']) this[k].dispose();
+    for (const k of ['ground', 'water', 'town', 'trees', 'ways', 'over', 'shades', 'stuff', 'mats']) this[k].dispose();
     this.field.texture.dispose();
     this.scene.remove(this.group);
   }
