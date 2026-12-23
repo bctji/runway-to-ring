@@ -2,8 +2,8 @@
 //
 // Switched on, and flown by a person with the drive lit, the stick asks for body rates and nothing holds the attack down:
 // the drive's two bells, turned up to OC_TV_GIMBAL_DEG on their gimbals, turn the craft on its own thrust while it slides
-// on the way it was going. Hands off, it keeps the attitude it was left in. Three limits are left: the wing's load, the
-// sideslip the roll can be held in, and two fast rates at once (tv.cpp, bounded).
+// on the way it was going. Hands off, it keeps the attitude it was left in. Two limits are left: the wing's load, and the
+// sideslip the roll can be held in (tv.cpp, bounded).
 //
 // The hang: slow, the nose 28 degrees up or more and the throttle near the weight, the law takes the throttle, stands the
 // craft on its thrust, stops its drift and keeps its height; the yaw then turns it about the vertical. Moving the throttle

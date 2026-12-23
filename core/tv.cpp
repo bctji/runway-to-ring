@@ -123,17 +123,13 @@ void takeOff(double* rate, double lever, double* over) {
     *over -= cut;
 }
 
-// The attack is the pilot's to choose; three things are not. Two fast rates at once make a moment about the third axis,
-// and past what the craft can answer it tumbles. The wing bears LOAD_MAX: above about 150 m/s near the ground the stick
-// held back pulls that, and as the speed goes the attack runs on past the stall by itself. And the sideslip stops where
-// the roll and the yaw can still be held against the fins. Each takes away from what the stick asks before it asks for
-// anything itself, and none ever asks for a roll.
+// The attack is the pilot's to choose; two things are not. The wing bears LOAD_MAX: above about 150 m/s near the ground the
+// stick held back pulls that, and as the speed goes the attack runs on past the stall by itself. And the sideslip stops
+// where the roll and the yaw can still be held against the fins. Each takes away from what the stick asks before it asks
+// for anything itself, and neither ever asks for a roll. (Two fast rates at once are not a third: the moment they make about
+// the other axis is in the torque asked for, and what is left of it when the bells are at their stops turned the craft at
+// most 10 degrees a second, measured; held to what they could answer in full, it rolled at 108 for 144.)
 V3 bounded(const State& s, const Local& L, const Reach& r, const Pulls& a, V3 wc, double load) {
-    const double yaws = (IYY - IXX) * std::fabs(wc.x * wc.y), pitches = (IZZ - IXX) * std::fabs(wc.x * wc.z);
-    double k = 1;
-    if (yaws > 0.6 * r.all.z) k = std::fmin(k, std::sqrt(0.6 * r.all.z / yaws));
-    if (pitches > 0.6 * r.all.y) k = std::fmin(k, std::sqrt(0.6 * r.all.y / pitches));
-    wc = wc * k;
     if (L.tas < 30) return wc;
     const double mass = M_DRY + s.prop, kq = L.qbar * S_REF;
     const V3 v = L.vAirBody * (1 / L.tas), bend = (a.all - v * dot(a.all, v)) * (1 / L.tas);   // the way through the air, and how fast it turns by itself
