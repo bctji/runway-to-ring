@@ -15,6 +15,7 @@
 // TEST: waves_off_and_lands
 // TEST: from_anywhere
 // TEST: from_all_over_the_wheel
+// TEST: looked_at_before_it_is_flown
 // TEST: joined_part_way
 // TEST: a_pad_by_choice
 // TEST: what_it_says_comes_true
@@ -627,37 +628,87 @@ void fromAnywhere() {
     }
 }
 
+// Places drawn at random, from a seed.
+struct Draws {
+    unsigned long long x;
+    double operator()() { x += 0x9e3779b97f4a7c15ULL; unsigned long long z = x; z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ULL; z = (z ^ (z >> 27)) * 0x94d049bb133111ebULL; z ^= z >> 31; return ((z >> 11) + 0.5) / 9007199254740992.0; }
+};
+// The craft at rest among the stars at a place in the Ring's frame, and the autoland asked for. False if it did not take it.
+bool adriftAndAsked(V3 at) {
+    const oc::RingFrame f = oc::ringFrameAt(now());
+    g.r = f.c + f.x * at.x + f.y * at.y + f.z * at.z;
+    g.v = f.vc;
+    oc_step(1);
+    oc_auto(OC_AUTO_AUTOLAND);
+    return g.autoMode == OC_AUTO_AUTOLAND;
+}
+
 // Adrift inside the wheel, at rest among the stars while it turns round the craft, anywhere the deck's crew plans from: it is taken
-// and lands, or it is refused; a spoke, a yoke, a wall or the hub is never struck. Forty places drawn at random, a third of them in or
-// near the spokes' own plane, where one comes by every 23 s.
+// and lands, as gently as from the hold point, or it is refused; a spoke, a yoke, a wall or the hub is never struck. Forty places,
+// a third of them in or near the spokes' own plane, where one comes by every 23 s.
 void fromAllOverTheWheel() {
     if (!toHold(PROP)) return;
     static oc::State hold;
     hold = g;
-    int asked = 0, refused = 0, landed = 0, struck = 0;
-    double jerk = 0;
-    unsigned long long x = 20261223;
-    auto u = [&] { x += 0x9e3779b97f4a7c15ULL; unsigned long long z = x; z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ULL; z = (z ^ (z >> 27)) * 0x94d049bb133111ebULL; z ^= z >> 31; return ((z >> 11) + 0.5) / 9007199254740992.0; };
+    int asked = 0, refused = 0, landed = 0, struck = 0, failed = 0;
+    double jerk = 0, turn = 0;
+    Draws u{20261223};
     for (int i = 0; i < 40; ++i) {
         g = hold;
         const double rho = 500 + 3700 * u(), th = 2 * PI * u(), y = (2 * u() - 1) * (i % 3 ? 430 : 60);
-        const oc::RingFrame f = oc::ringFrameAt(now());
         const V3 at{rho * std::sin(th), y, rho * std::cos(th)};
         if (oc::dockTouches(g, at, 60)) continue;   // in a spoke or the hub, or as good as
-        g.r = f.c + f.x * at.x + f.y * at.y + f.z * at.z;
-        g.v = f.vc;
-        oc_step(1);
-        oc_auto(OC_AUTO_AUTOLAND);
-        if (g.autoMode != OC_AUTO_AUTOLAND) { ++refused; CHECK((int)al(OC_AL_REFUSED) == OC_DECK_NO_PLAN, "refused for %.0f", al(OC_AL_REFUSED)); continue; }
+        if (!adriftAndAsked(at)) { ++refused; CHECK((int)al(OC_AL_REFUSED) == OC_DECK_NO_PLAN, "refused for %.0f", al(OC_AL_REFUSED)); continue; }
         ++asked;
         const Flight F = fly(1500);
         landed += F.landed;
         struck += g.crashed != 0;
-        if (F.landed) jerk = std::fmax(jerk, *std::max_element(F.jerk + OC_AL_PH_DEPART, F.jerk + 10));
-        else std::printf("  from %.0f m out, %.0f deg, %.0f m off the plane: not down, in %s, crashed %d on %.0f\n", rho, th * R2D, y, phaseName(phase()), g.crashed, oc_dock_out()[OC_DOCK_HIT]);
+        failed += g.autoland.planFails;
+        if (!F.landed) std::printf("  from %.0f m out, %.0f deg, %.0f m off the plane: not down, in %s, crashed %d on %.0f\n", rho, th * R2D, y, phaseName(phase()), g.crashed, oc_dock_out()[OC_DOCK_HIT]);
+        for (int p = 0; p < 10; ++p) if (F.landed && p != OC_AL_PH_LANDED) jerk = std::fmax(jerk, F.jerk[p]), turn = std::fmax(turn, F.turn[p]);
     }
-    std::printf("  %d taken, %d refused, %d landed, %d struck; at most %.2f m/s3 from the first push on\n", asked, refused, landed, struck, jerk);
+    std::printf("  %d taken, %d refused, %d landed, %d struck; at most %.2f m/s3 and %.1f deg/s; %d plans made again failed\n", asked, refused, landed, struck, jerk, turn, failed);
     CHECK(asked >= 25 && landed == asked && struck == 0, "%d of %d", landed, asked);
+    CHECK(jerk < 1.3 && turn < 12, "%.2f m/s3 and %.1f deg/s", jerk, turn);
+}
+
+// Beside the hub, among its radiators and its solar arrays, all of which turn round the craft or stand in its way, and of which a
+// plan knows nothing: every way is looked at whole before it is flown. So from any place there the craft is refused, or given back
+// within a second without having moved, or flown out with nothing nearer to its middle than its own length.
+void lookedAtBeforeItIsFlown() {
+    if (!toHold(PROP)) return;
+    static oc::State hold;
+    hold = g;
+    int refused = 0, back = 0, flown = 0, struck = 0;
+    double near = 1e9;
+    Draws u{20261224};
+    for (int i = 0; i < 120; ++i) {
+        g = hold;
+        const double rho = 60 + 600 * u(), th = 2 * PI * u(), y = -250 + 800 * u();
+        const V3 at{rho * std::sin(th), y, rho * std::cos(th)};
+        if (oc::dockTouches(g, at, 30)) continue;
+        if (!adriftAndAsked(at)) { ++refused; CHECK((int)al(OC_AL_REFUSED) == OC_DECK_NO_PLAN, "refused for %.0f", al(OC_AL_REFUSED)); continue; }
+        const double t0 = now();
+        oc_step(50);
+        if (g.autoMode != OC_AUTO_AUTOLAND) {
+            ++back;
+            CHECK((int)al(OC_AL_REFUSED) == OC_DECK_NO_PLAN && g.autoMode == OC_AUTO_OFF && oc::norm(g.v - oc::ringVel(now())) < 0.1, "given back to %d for %.0f, moving", g.autoMode, al(OC_AL_REFUSED));
+            continue;
+        }
+        ++flown;
+        double least = 60;
+        while (now() - t0 < 90 && !g.crashed && g.autoMode == OC_AUTO_AUTOLAND) {
+            oc_step(5);
+            const oc::RingFrame f = oc::ringFrameAt(now());
+            const V3 d = g.r - f.c, p{oc::dot(d, f.x), oc::dot(d, f.y), oc::dot(d, f.z)};
+            while (least > 0 && oc::dockTouches(g, p, least)) least -= 1;
+        }
+        if (g.crashed) std::printf("  from %.0f m out, %.0f deg, %.0f m along the axis: struck %.0f\n", rho, th * R2D, y, oc_dock_out()[OC_DOCK_HIT]);
+        struck += g.crashed != 0;
+        near = std::fmin(near, least);
+    }
+    std::printf("  %d refused, %d given back, %d flown, %d struck; nothing nearer than %.0f m to the craft's middle\n", refused, back, flown, struck, near);
+    CHECK(flown >= 40 && refused + back > 0 && struck == 0 && near > 18, "%d flown, %d struck, %.0f m", flown, struck, near);
 }
 
 // Asked for part way down by a pilot who is off the path, it takes the craft from where it is and as it goes, without a jolt, and
@@ -949,6 +1000,7 @@ const Test tests[] = {
     {"waves_off_and_lands", wavesOffAndLands},
     {"from_anywhere", fromAnywhere},
     {"from_all_over_the_wheel", fromAllOverTheWheel},
+    {"looked_at_before_it_is_flown", lookedAtBeforeItIsFlown},
     {"joined_part_way", joinedPartWay},
     {"a_pad_by_choice", aPadByChoice},
     {"what_it_says_comes_true", whatItSaysComesTrue},

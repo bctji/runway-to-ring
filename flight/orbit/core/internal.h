@@ -249,6 +249,7 @@ void dockWriteOut(const State& s);
 void dockHash(const State& s, unsigned& h);
 V3 dockHoldRates(const State& s);                              // OC_SAS_PORT: lined up on the port, turning with it
 V3 dockSafeAim(const State& s, V3 goal);                       // goal, or the next corner of a way to it round the ring
+V3 dockSafeAim(V3 r, double t, V3 goal);                       // the same from a place r (ECI) at a time t
 void dockWreck(State& s, int what, int part, double back);     // a crash on the ring elsewhere: the wreck stays, carried
 int dockTouches(const State& s, V3 p, double r);               // what of the ring's turning structure a sphere of radius r at p, in the ring's frame, touches in this world: OC_DOCK_HIT_*, 0 nothing (the floor's upper face apart: deck.cpp's)
 
