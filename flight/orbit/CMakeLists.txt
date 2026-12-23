@@ -15,6 +15,13 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 
+# A step keeps copies of the whole state on the stack, 17 kB each and several deep where a crew looks ahead: more than
+# Emscripten's 64 kB, past which it went on over its own data, in one test with a trap and in another with nothing but
+# another flight. A megabyte, and a check that says so should that ever not do.
+if(EMSCRIPTEN)
+  add_link_options(-sSTACK_SIZE=1048576 -sSTACK_OVERFLOW_CHECK=1)
+endif()
+
 # The core is every core/*.cpp, for the library and the page's two modules alike: a part is its source there, its header
 # and state beside it, its exports in core/exports/ and its tests in test/test_<part>.cpp. Nothing here names it.
 file(GLOB ORBIT_CORE_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)
