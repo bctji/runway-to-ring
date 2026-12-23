@@ -27,16 +27,16 @@ int main(int argc, char** argv) {
     int n = 0;
     while (get(OC_T) - t0 < 600 && get(OC_CRASHED) == 0 && !(dk(OC_DECK_ON_DECK) == 1)) {
         oc_step(1);
-        if (dk(OC_DECK_HEIGHT) < 60 && dk(OC_DECK_PHASE) >= OC_DECK_PH_GLIDE && n++ % (int)(every / OC_DT) == 0) {
+        if (dk(OC_DECK_HEIGHT) < 400 && dk(OC_DECK_PHASE) >= OC_DECK_PH_GLIDE && n++ % (int)(every / OC_DT) == 0) {
             const oc::RingFrame f = oc::ringFrameAt(oc::timeOf(oc::g));
             const V3 out = oc::unit(V3{oc::dot(oc::g.r - f.c, f.x), 0, oc::dot(oc::g.r - f.c, f.z)});
             const double* e = oc::g.deck.noise;
             const double navh = -(e[0] * out.x + e[2] * out.z), navv = -(e[3] * out.x + e[5] * out.z);
             const V3 p = oc::ringPush(oc::g, oc::timeOf(oc::g), oc::g.r, oc::g.v, oc::g.q, oc::g.thr * oc::T_MAX);
             const double pu = -(oc::dot(p, f.x) * out.x + oc::dot(p, f.z) * out.z);
-            std::printf("t %6.2f ph %.0f h %6.2f hd %6.3f | nav err h %+.2f hd %+.3f | along %6.2f across %5.2f | thr %.3f nz %5.1f | push up %+.3f (suck %.3f) q %4.0f | kT %.4f (true %.4f)\n", get(OC_T) - t0, dk(OC_DECK_PHASE), dk(OC_DECK_HEIGHT), dk(OC_DECK_VERTICAL), navh, navv, dk(OC_DECK_ALONG), dk(OC_DECK_ACROSS),
-                        get(OC_THROTTLE), dk(OC_DECK_NOZZLE_DEG), pu, ra(OC_RA_SUCK) / get(OC_MASS), get(OC_QBAR), oc::g.deck.kT, (1 + thrust) * (1 + mass) - 1);
+            std::printf("t %6.2f ph %.0f h %6.2f hd %6.3f | nav err h %+.2f hd %+.3f | along %6.2f across %5.2f | thr %.3f nz %5.1f | push up %+.3f (suck %.3f) q %4.0f | kT %.4f (true %.4f) | gs %.1f loc %.1f plan %.1f s, %.0f solves, fails %d, tilt %.0f\n", get(OC_T) - t0, dk(OC_DECK_PHASE), dk(OC_DECK_HEIGHT), dk(OC_DECK_VERTICAL), navh, navv, dk(OC_DECK_ALONG), dk(OC_DECK_ACROSS),
+                        get(OC_THROTTLE), dk(OC_DECK_NOZZLE_DEG), pu, ra(OC_RA_SUCK) / get(OC_MASS), get(OC_QBAR), oc::g.deck.kT, (1 + thrust) * (1 + mass) - 1, dk(OC_DECK_GS_M), dk(OC_DECK_LOC_M), dk(OC_DECK_PLAN_TIME), dk(OC_DECK_PLAN_SOLVES), oc::g.deck.planFails, std::acos(oc::clampd(oc::dot(oc::rot(oc::g.q, V3{0,0,1}), f.x * out.x + f.z * out.z), -1, 1)) * oc::R2D);
         }
     }
-    std::printf("sink %.3f\n", dk(OC_DECK_TD_SINK));
+    std::printf("sink %.3f verdict %.0f crashed %.0f hit %.0f part %.0f; plans %.0f fails %d status %d\n", dk(OC_DECK_TD_SINK), dk(OC_DECK_TD_VERDICT), get(OC_CRASHED), oc_dock_out()[OC_DOCK_HIT], oc_dock_out()[OC_DOCK_HIT_PART], dk(OC_DECK_PLAN_SOLVES), oc::g.deck.planFails, oc::g.deck.planStatus);
 }

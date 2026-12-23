@@ -28,6 +28,7 @@ static_assert(sizeof(BoomState::ear) / sizeof(BoomEar) == OC_BOOM_EARS, "boom_st
 const double MACH_ONSET = 0.85, MACH_FULL = 0.94, MACH_ONE = 1.0, MACH_SMOOTH = 1.10;   // the buffet's rise, its worst, and its end
 const double BUFFET_CN = 0.012;          // its force, rms, over the dynamic pressure and the wing: 0.2 g low down, heavy buffet; 0.06 g at 10 km
 const double Q_ONE = 0.5 * 1.4 * 101325; // Pa: the dynamic pressure of Mach 1 at sea level, where the buffet reads 1
+const double RHO_LEAST = 1e-7;           // kg/m3: under this Mach 1 means nothing: some 110 km up, and over the open Ring's air
 const double CLEAR = 0.02;               // of Mach: past this from Mach 1, the next passing of it counts at once; short of it, a gust's flutter
 const int LOOK = 5;                      // steps between an ear's looks, 0.1 s; every step with the craft within NEAR_M
 const double NEAR_M = 3000;
@@ -198,6 +199,12 @@ void boomSee(State& s, const Local& L) {
     BoomState& b = s.boom;
     const Over o = overGround(s);
     const double t = timeOf(s);
+    // Where there is no air to speak of there is no sound to outrun: over some 110 km, and in the vacuum over the open
+    // Ring's own air (ring_air.cpp), where the craft's Mach number goes from the one air's to the other's at a stroke. What
+    // comes after is looked at afresh. (Lifting off through the skin of the Ring's air read as breaking the barrier, at
+    // 7,265 m/s.)
+    const bool thin = L.air.rho < RHO_LEAST;
+    if (thin) b.valid = 0;
     // Mach 1. In smooth air each passing of it counts, at the step it happens; in gusts the airspeed may flutter
     // about it, so after one the craft must have been CLEAR of it before the next counts at once, and else the
     // passing counts when it is CLEAR on the other side, with the hour it last went through.
@@ -221,7 +228,7 @@ void boomSee(State& s, const Local& L) {
     } else b.super = L.mach >= 1;
     b.machLast = L.mach;
     b.veLast = o.ve; b.vnLast = o.vn; b.vuLast = o.vu;
-    b.valid = 1;
+    b.valid = thin ? 0 : 1;
 
     const bool looks = watched(s, o.z) && !s.onGround;
     const Column c = standardColumn(s.wind, o.lat, o.lon, t);
