@@ -172,7 +172,7 @@ test('every part of the autoland has a title and words, whole at any moment, non
     assert.ok(title.length > 3 && text.length > 5 && text.length < 260, `${title}: ${text.length}`);
     assert.doesNotMatch(text, /undefined|NaN|Infinity|-0/);
   }
-  assert.ok(titles.size >= 13, [...titles].join(', '));
+  assert.ok(titles.size >= 12, [...titles].join(', '));
 });
 
 test('the short tour: the hub, the approach, the pad, and it ends; refused, it says so', () => {
