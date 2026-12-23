@@ -25,6 +25,20 @@ void text(const char* key, const std::string& s) {
     std::printf("\"");
 }
 
+Vectoring vectoringWas = Vectoring::Off;
+
+// A word for each number of a kind, as the core counts them.
+template <class F>
+void list(const char* key, int n, F word) {
+    std::printf(",\"%s\":[", key);
+    for (int i = 0; i < n; ++i) {
+        std::printf("%s\"", i ? "," : "");
+        for (char c : std::string(word(i))) std::printf(c == '"' || c == '\\' ? "\\%c" : "%c", c);
+        std::printf("\"");
+    }
+    std::printf("]");
+}
+
 void say(const char* flight, const Snapshot& s, const Seat& seat) {
     const Status st = status(s, seat);
     std::printf("{\"flight\":\"%s\",\"warp\":%g,\"skipping\":%d,\"brake\":%g,\"throttle\":%.17g,\"homeward\":%d,\"lastCrew\":%d,\"walking\":%d", flight, seat.warp, seat.skipping ? 1 : 0, seat.hands.brake, seat.hands.throttle, seat.homeward ? 1 : 0, seat.lastDeckCrew, s.walking);
@@ -34,6 +48,17 @@ void say(const char* flight, const Snapshot& s, const Seat& seat) {
     numbers("deck", s.deck, OC_DECK_COUNT);
     numbers("ret", s.ret, OC_RET_COUNT);
     numbers("walk", s.walk, OC_WALK_COUNT);
+    numbers("autoland", s.autoland, OC_AL_COUNT);
+    numbers("tv", s.tv, OC_TV_COUNT);
+    numbers("show", s.show, OC_SHOW_COUNT);
+    const Caption c = showCaption(s);
+    text("captionTitle", c.title);
+    text("captionText", c.text);
+    text("engaged", autolandEngaged(s, true));
+    text("world", worldText(true, false, s) + "|" + worldText(false, false, s));
+    text("vectoring", vectoringSays(vectoringWas, vectoring(s), s));
+    std::printf(",\"vectoringWas\":%d", (int)vectoringWas);
+    vectoringWas = vectoring(s);
     text("line", st.line);
     text("hint", st.hint);
     std::printf(",\"lines\":[");
@@ -137,6 +162,111 @@ int main() {
         }
         for (Press p : {Press::Slower, Press::Slower, Press::Slower, Press::Slower}) g.press(p);
     }
+    {   // into the open Ring: the autoland, another pad, a wave-off, the pilot on its path and back; out of the craft on the pad
+        Game g("the way in");
+        g.press(Press::World);
+        g.desk->scene(OC_SCENE_PORT);
+        g.run(1, 1, 10);
+        g.press(Press::Autoland);
+        g.run(5, 8, 5);
+        g.press(Press::Autoland);
+        const auto until = [&](int phase, double warp, int every) {
+            for (int i = 0; i < 60000 && whole(g.now().autoland[OC_AL_PHASE]) != phase && !(g.now().out[OC_CRASHED] > 0); ++i) { g.desk->setWarp(warp); g.desk->frame(1.0 / 60, {}); if (i % every == 0) say(g.name, g.now(), g.desk->seat()); }
+        };
+        until(OC_AL_PH_FINAL, 10, 10);
+        g.run(5, 12, 5);
+        g.press(Press::Crew);
+        g.run(1, 3, 10);
+        g.press(Press::Crew);
+        g.run(2, 4, 10);
+        g.press(Press::Autoland);
+        until(OC_AL_PH_LANDED, 5, 10);
+        g.run(1, 6, 10);
+        g.press(Press::Walk);
+        g.press(Press::Cut);
+        g.run(1, 20, 20);
+        g.press(Press::Walk);
+        Sticks walk;
+        walk[Axis::Pitch] = -1;
+        walk[Axis::Run] = 1;
+        g.press(Press::Ball);
+        g.run(1, 30, 8, walk);
+        g.press(Press::Crew);
+        for (int i = 0; i < 8; ++i) { walk[Axis::LookX] = i % 2 ? 0.02 : 0; g.run(4, 60, 6, walk); }
+    }
+    {   // on the mast by the pads, and up it out of the air
+        Game g("the mast");
+        g.press(Press::World);
+        g.desk->scene(OC_SCENE_DECK);
+        g.run(1, 20, 60);
+        g.press(Press::Walk);
+        Request q;
+        q.id = 1u << 30;
+        q.add(command(Call::WalkPut, OC_WALK_MAST_S_M, OC_WALK_MAST_C_M - OC_WALK_MAST_W_M - 0.6));   // at the foot of its ladder
+        g.link->post(q);
+        Frame f;
+        g.link->latest(&f, q.id, 1);
+        Sticks up;
+        g.run(1, 0.5, 2, up);
+        g.press(Press::Walk);
+        up[Axis::Pitch] = -1;
+        g.run(5, 60, 3, up);
+        g.press(Press::Walk);    // off it, onto the upper grating, where a breath runs out
+        g.run(1, 12, 6);
+    }
+    {   // on the stick with thrust vectoring: the waits, the stall, the stand, the way back
+        Game g("vectoring");
+        g.run(20, 75, 20);         // the crew up to a mile or so
+        g.press(Press::Vectoring); // on, for when the craft is the pilot's
+        g.press(Press::Crew);
+        g.press(Press::Cut);
+        g.run(1, 1, 5);
+        g.press(Press::Full);
+        std::mt19937 r(5);
+        std::uniform_real_distribution<double> u(-1, 1);
+        Sticks k;
+        for (int i = 0; i < 40; ++i) {
+            k[Axis::Pitch] = i % 5 == 0 ? 1 : u(r); k[Axis::Roll] = u(r) * 0.4; k[Axis::Yaw] = u(r); k[Axis::Throttle] = i % 7 == 3 ? -1 : i % 7 == 5 ? 1 : 0;
+            g.run(1, 1, 5, k);
+            if (i == 24 || i == 27 || i == 34) g.press(Press::Vectoring);
+            if (i == 31) { g.press(Press::Crew); g.run(1, 1, 5); g.press(Press::Crew); }
+        }
+    }
+    {
+        Game g("the display");
+        g.press(Press::Show);
+        g.run(10, 420, 6);
+    }
+    {   // and taken from its crew in the middle of the stand; then let fall
+        Game g("the stand");
+        g.press(Press::Show);
+        for (int i = 0; i < 60000 && !(whole(g.now().show[OC_SHOW_FIGURE]) == OC_SHOW_STAND && g.now().show[OC_SHOW_TURNED_DEG] > 90); ++i) { g.desk->setWarp(5); g.desk->frame(1.0 / 60, {}); }
+        g.press(Press::Show);
+        g.run(1, 8, 10);
+        Sticks k;
+        k[Axis::Throttle] = -1;
+        g.run(1, 0.7, 5, k);
+        g.run(1, 25, 5);
+    }
+    std::printf("{\"lists\":true");
+    list("deckRefusal", 12, deckRefusal);
+    list("deckPhase", 12, deckPhaseWords);
+    list("dockRefusal", 6, dockRefusal);
+    list("dockPhase", 6, dockPhaseWords);
+    list("director", OC_FD_PH_AL_DESCEND + 1, directorLabel);
+    list("autolandDoing", OC_AL_PH_WAVEOFF + 1, autolandDoing);
+    list("autolandWaved", OC_AL_WO_PAD + 1, autolandWaved);
+    list("vectoringWhy", OC_TV_NO_DECK + 1, vectoringWhy);
+    list("figures", OC_SHOW_HOME + 1, figureName);
+    list("fromField", OC_SHOW_HOME + 1, [](int f) { return figureFromField(f) ? "field" : "chase"; });
+    list("showRefusal", OC_SHOW_NO_CRAFT + 1, showRefusal);
+    {   // the autoland's refusals carry numbers: a craft with 1,712 kg that would want 1,204
+        Snapshot s;
+        s.out[OC_PROP] = 1712.4;
+        s.autoland[OC_AL_PROP_NEED] = 1203.6;
+        list("autolandRefusal", OC_AL_NO_BUILT + 1, [&](int why) { return autolandRefusal(why, s); });
+    }
+    std::printf("}\n");
     // numbers: at random, at every size, and on the edges that rounding turns on
     std::mt19937_64 r(3);
     std::uniform_real_distribution<double> u(0, 1);

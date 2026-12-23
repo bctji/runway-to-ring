@@ -39,6 +39,14 @@ RTR_API Camera chase(const Moment& m, const Look& look, Vec3* heading);
 // that the deck runs ahead and rises like a ramp.
 RTR_API Camera deckChase(const Moment& m, const Look& look);
 RTR_API Camera fromRing(const Moment& m);
+// Someone stands by the runway with a long lens, and follows the craft: to one side of the display's middle and a little
+// short of it (tv-figures.js, standAt). centre: the display's middle, east and north, m; line: its heading, degrees.
+RTR_API Camera fromField(const Moment& m, double centreE, double centreN, double line);
+// The lens, degrees top to bottom, that shows the craft a quarter of the screen's height long at this distance, m: never
+// longer than a photographer could hold still, nor wider than the eye's.
+RTR_API double lensFor(double distance);
+// A lens from top to bottom as one from side to side, which is how the engine has them, on a screen of this shape.
+inline double lensAcross(double lens, double aspect) { return 2 * std::atan(std::tan(lens * RAD / 2) * aspect) / RAD; }
 // The walker's: their eye, their look, and an up that leans a little toward what they feel as up. `lean` is kept by the
 // caller and eased over dt seconds.
 RTR_API Camera walker(const Moment& m, const Snapshot& now, const Look& look, double dt, Vec3* lean);

@@ -70,6 +70,19 @@ Camera fromRing(const Moment& m) {
     return camera(eye, m.craft - eye, verticalAt(eye));
 }
 
+Camera fromField(const Moment& m, double centreE, double centreN, double line) {
+    constexpr double ASIDE = 420, SHORT = 250, HEIGHT = 9;   // m
+    const double h = line * RAD;
+    const Vec3 along{std::sin(h), std::cos(h), 0}, aside{-std::cos(h), std::sin(h), 0};
+    const Vec3 stand = Vec3{centreE, centreN, 0} + aside * ASIDE - along * SHORT, up = verticalAt(stand);
+    const Vec3 eye = EARTH_CENTRE + up * (EARTH_M + HEIGHT);
+    return camera(eye, m.craft + up - eye, up);
+}
+double lensFor(double distance) {
+    constexpr double CRAFT_M = 34;
+    return clamp(2 * std::atan(0.5 * CRAFT_M / 0.25 / std::fmax(1, distance)) / RAD, 3.2, 48);
+}
+
 Camera walker(const Moment& m, const Snapshot& now, const Look& look, double dt, Vec3* lean) {
     // the look turns about the walker's own up, which is the inward radius at their angle (in a car, its spoke's); the
     // angle is taken from the eye drawn, between steps, and so goes on evenly

@@ -18,6 +18,7 @@ const PressKey PRESSES[] = {
     {Press::Dock, "P", false},
     {Press::Deck, "C", false},
     {Press::Autoland, "C", true},
+    {Press::Show, "F4", false},
     {Press::Takeoff, "Seven", false},
     {Press::Return, "R", false},
     {Press::Gear, "G", false},               {Press::Gear, "Gamepad_FaceButton_Top", false},
@@ -72,17 +73,18 @@ const HelpRow HELP[] = {
     {"G  B", "gear;  brakes"},
     {"T", "in orbit: the crew flies the approach"},
     {"P", "the crew docks at the hub; docked: let go"},
-    {"Enter", "docked: go aboard the Ring and walk (E: use, F: a ball)"},
+    {"Enter", "docked, go aboard the Ring and walk; on a pad of the open Ring, down the ladder (E: use, F: a ball)"},
     {"C", "the crew lands on the Ring's flight deck"},
-    {"Shift-C", "the autoland: down a glide path into the open Ring"},
-    {"7", "on the deck: the crew takes off, to the hold point"},
+    {"Shift-C", "the autoland: down a glide path into the open Ring; again: another pad, or a wave-off"},
+    {"7", "on the deck: the crew takes off, out of the Ring to the hold point"},
     {"R", "the crew flies home to KDFW; again: skip the wait"},
     {"O", "skip ahead to orbit (crew)"},
+    {"F4", "the display: thrust vectoring's figures over the field, and a landing; a hand on the stick takes over"},
     {", .", "time slower / faster"},
     {"V", "view: chase, cockpit, from the Ring"},
     {"mouse, wheel", "look round the craft, zoom"},
     {"8", "the flight director on / off"},
-    {"N", "thrust vectoring on / off"},
+    {"N", "thrust vectoring on / off: the stick turns the craft on its own thrust"},
     {"\\", "start at: ten places, from the runway to the Ring and home, in turn"},
     {"F7", "the Ring roofed / open, while clear of it"},
     {"F6, Shift-F6", "write this flight's tape;  fly the last one again"},
@@ -104,7 +106,7 @@ Press withShift(Press p) {
 }
 
 const char* nameOf(Press p) {
-    static const char* const N[] = {"Crew", "Approach", "Orbit", "Dock", "Deck", "Takeoff", "Return", "Autoland", "Gear", "Brake", "NextView", "Slower", "Faster", "Hold0", "Hold1", "Hold2", "Hold3", "Hold4", "Hold5",
+    static const char* const N[] = {"Crew", "Approach", "Orbit", "Dock", "Deck", "Takeoff", "Return", "Autoland", "Show", "Gear", "Brake", "NextView", "Slower", "Faster", "Hold0", "Hold1", "Hold2", "Hold3", "Hold4", "Hold5",
         "NextHold", "Full", "Cut", "Restart", "Director", "Vectoring", "World", "NextScene", "Tour", "Walk", "Ball", "Help", "Lines", "SaveTape", "FlyTape"};
     static_assert(sizeof N / sizeof N[0] == (size_t)Press::Count, "a name for every Press");
     return (int)p >= 0 && p < Press::Count ? N[(int)p] : "";

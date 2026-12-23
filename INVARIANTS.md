@@ -94,7 +94,7 @@ show. Its gaps are UG1 to UG8, under "Not yet enforced".
 | U4 | **Nothing drawn jumps between two steps,** and what is late is carried on, for five steps at most, and then stands. | The picture is drawn between the last two steps; two flights are never drawn between. | `unreal.desk.between_two_steps_nothing_jumps`, `a_late_step_is_carried_over`, `a_cut_is_said` |
 | U5 | **The game never waits for the core** longer than it says it will, 2 ms by default, however long a step takes. | The core has a thread; requests and frames cross by value through a ring and three slots; the one lock is held to move a pointer. | `unreal.link.*` |
 | U6 | **What is drawn stands where the core has it:** the wheels where it has weight on, the port where the probe docks, the pads where it lands, the ground on its sphere. | The shapes are made from the core's header. | `unreal.shapes.*`, `unreal.engine.the_wheels_are_drawn_on_the_ground`; the page's exported shapes, `unreal.export` |
-| U7 | **The game says what the page says,** letter for letter, in every line the page has. | The words were written after the page's. | `unreal.words`: 2,441 moments of five flights, and 20,000 numbers |
+| U7 | **The game says what the page says,** letter for letter, in every line the page has. | The words were written after the page's. | `unreal.words`: 5,915 moments of ten flights, 79 different status lines, and 20,000 numbers |
 | U8 | **One core, one copy.** The plugin compiles `core/`'s files from where they stand, or from a copy a script made, and refuses to build without one or with a part of it left out. | Two includes for each file; the build rules look for both. | `unreal.wrappers`, `unreal.build_rules` |
 | U9 | **The craft's parts move as the page's do.** The forty bones, the ducts' mouths and every actuator are where the page has them, given the same readouts. | The page's rules, written again in the bridge; both go by the flight's clock. | `unreal.rig`: 4,360 moments of five flights that use every part, 1.3e-15 at worst |
 
@@ -388,8 +388,10 @@ From the Unreal plugin, 2026-12-23:
   not on Windows, nor by PowerShell 5.1.
 - **UG6.** Open. By default what is near stands still in the engine's world, not the field, so that shadows and light kept
   from frame to frame stay good at the Ring. That they would not otherwise is an expectation from Epic's pages.
-- **UG7.** Open. The page's words are held for the parts it had on this date. The autoland's, the Ring's air's, the thrust
-  vectoring's and the director's lines are the plugin's own, and nothing compares them with the page's.
+- **UG7.** Open. The page's words are held for the parts it had on this date. The Ring's air's and the director's lines, and
+  the path's numbers, for which the page has an instrument, are the plugin's own, and nothing compares them with the page's.
+  A walker on the open land is told no place's name: the plan that knows them is the page's (`web/src/ring-land.js`), and
+  the plugin does not tell the core's walk the land (`oc_walk_tile`), so there it is bare floor.
 - **UG8.** Not built: the tour, the map, sound (its numbers are worked out and handed on), stars, terrain, clouds, VR.
 
 From thrust vectoring (V1 to V6):
