@@ -378,6 +378,25 @@ KDFW, to Horizons.
 | the IAU's radii: the Moon's mean 1,737.4 km; the Sun's nominal 695,700 km (IAU 2015 Resolution B3) | facts | the discs' sizes |
 | this project | — | the default epoch; Terrestrial Time taken as UTC + 69.184 s and UT1 as UTC; the range of dates taken, 1900 to 2100. On the page: the plains' tones and colours, the highlands' mottling, how worn each crater is, the rays (how many, how long, and their directions, a seeded draw but for Tycho's long ray to Bessel), the dark floors and the bright young craters, Reiner Gamma's swirl and the Aristarchus plateau's dark patch, and the outlines of Mare Frigoris and Mare Insularum, where the Gazetteer gives a box and a circle; the eye's adjustments (the Moon's own exposure with no tone curve, its fall with phase at the power 0.35, earthshine lifted 250 times); the Sun's glare; the stars' sizes, brightness and tints, and the spectral classes' B−V; the telescope's 1.4° |
 
+#### The craft and its effects
+
+`flight/orbit/core/craft.cpp`, `orbit_craft.h`, `web/src/craft*.js`, `web/src/fx*.js`, the bent light in `pipeline.js`,
+`web/tools/shoot.mjs` and their tests are ours, MIT. The craft is an original design, and its lettering and its emblem are
+drawn by code: no font, image or model is used. What is taken below is taken as formulas and methods; no code is copied.
+
+| source | licence | what is taken |
+|---|---|---|
+| one-dimensional nozzle flow and Prandtl and Meyer's turn, as any text on gas dynamics has them (e.g. H. W. Liepmann and A. Roshko, *Elements of Gasdynamics*, 1957) | textbook | the Mach number of a pressure ratio, a stream's area by its Mach number, how far it turns at the lip: the exhaust's shape (`fx-math.js`, `exhaust`). The chamber's pressure and the gas's ratio of heats are chosen |
+| D. C. Pack, "A note on Prandtl's formula for the wave-length of a supersonic gas jet", *Quarterly Journal of Mechanics and Applied Mathematics* 3 (1950) | the paper's result | the length of a shock cell, 1.306 D √(M² − 1): the diamonds' spacing |
+| J. C. Lau, P. J. Morris and M. J. Fisher, "Measurements in subsonic and supersonic free jets using a laser velocimeter", *Journal of Fluid Mechanics* 93 (1979) | the paper's result | the length of a jet's core, 4.2 + 1.1 M² widths: how far the glow lasts in air |
+| G. A. Simons, "Effect of nozzle boundary layers on rocket exhaust plumes", *AIAA Journal* 10 (1972) | the paper's idea | that in a vacuum the density falls off the axis as a high power of a cosine, so that a plume's bulk keeps well inside its edge |
+| C. Kulla and M. Fajardo, "Importance sampling techniques for path tracing in participating media", *Computer Graphics Forum* 31 (2012) | the paper's method | samples along a ray spaced evenly in angle as seen from a light, here the nozzle's mouth |
+| B. E. Bayer, "An optimum method for two-level rendition of continuous-tone pictures", 1973 | the paper's method | the order in which neighbouring pixels start their steps through a volume |
+| G. Magnus's formula with D. Sonntag's constants (1990), over water and over ice | published constants | the pressure at which air is saturated: the mist over the wing (`saturation`, `condensed`) |
+| E. Schmidt (1941) and H. Appleman (1953), with U. Schumann's fit, "On conditions for contrail formation from aircraft exhausts", *Meteorologische Zeitschrift* 5 (1996) | the papers' result | the temperature under which a trail forms (`contrail`). That the drive burns as hydrogen would is chosen: it is a fiction |
+| Planck's law, in Wien's form, and Stefan and Boltzmann's | textbook | the colour and brightness of hot tiles, carbon and brakes, and how fast they cool (`hotLight`, `follow`) |
+| photographs and accounts of slender deltas at high attack and of returning spacecraft | general knowledge; no image is copied or shipped | that vortices roll up off the leading edges and burst, and that an entry glows salmon and orange. The sizes of the suctions, the humidity by height and every colour are chosen |
+
 #### Graphics
 
 The tiers, the Ring's detail and its flight deck, the craft, the Earth's lighting and its night lights,

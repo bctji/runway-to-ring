@@ -769,7 +769,7 @@ second 99 % of the time.
 | the Sun's shadow | a soft spot under the craft on the ground | the same | a 2,048 map round the craft: on itself, on the field, on the hub |
 | the Earth | land mask 2,048 texels round, night lights 2,048; 6 samples of air, 3 toward the Sun; 3 octaves of detail; worked out at half the picture's size each way and brought up to full | 4,096 and 4,096; 10 and 4; 5 octaves; the clouds' shadows, relief, ozone, the glint's facets; in full, and at half while the picture is drawn smaller | 8,192 and 4,096; 16 and 6; 6 octaves; the same |
 | the Ring | 192 segments round; textures 512; no relief; the spokes a painted lattice; 120 ribs a wall; 2 rings of lights; the town painted | 384; 1,024; relief; trusses in 140 m bays; 240 ribs; 4 rings; the town's buildings standing | 512; 2,048; 70 m bays; 5 rings |
-| the craft | its loft 28 × 20; textures 256; no relief; the plume in 6 samples | 44 × 32; 512; relief; 12 | 64 × 48; 1,024; 24 |
+| the craft and its effects | 9 k triangles, plain paint; the exhaust in 5 samples a pixel, no mist over the wing | 26 k; panels, tiles and relief; 14 samples; mist, heat haze | 36 k; the smallest things too; 26 samples; the Sun's shadow from it |
 
 What the tiers cost when they were made (12 November), measured with Chromium drawing in software
 (SwiftShader) at 1,440 × 810, the GPU's own timer round each pass: the times compare the tiers and the
@@ -855,19 +855,13 @@ it, else the same in `ring-plan.js`): a sector 1,500 m of floor long at 30°, be
 space, dark plated, its edges lined and lit and its centreline left for the pads; a bulkhead 20 m thick
 at each end, from the floor past the roof's edge and wall to wall, with its hangar door and lights.
 
-**The craft** (`web/src/craft.js`, shaped by `web/src/craft-shape.js`): a blended delta lifting body,
-34.3 m from the nose to the bells' mouths and 18 m across; white above with its panel lines, black tiles
-below, carbon at the leading edges and the nose; the cockpit's windows; twin canted fins; two bells whose
-throats glow; the small thrusters' four quads; red, green and white lights. The plume is a volume marched
-along each ray: a hot core as wide as the bell's mouth, the shock diamonds in the air, spaced by how far the
-exhaust is from the pressure round it and fading as the air thins, and above the air a broad soft glow.
-The wheels still touch where the core's contact points are; a test holds them there.
+**The craft** and everything the flight does to it have a section of their own, below.
 
 **Fewer draw calls.** The Ring's and the craft's parts that stand still and share a material are merged,
 a mesh to each material and parent, each part's place baked into its copy of the geometry
 (`web/src/merge.js`; its test holds the merged meshes to the very triangles they drew before). The lift
 cars and the solar mast's wings are each one mesh drawn many times, placed each frame. The Ring went from
-67 meshes to 22, the craft from 53 to 14, and the meshes casting the Sun's shadow at high from 30 to 7.
+67 meshes to 22, the craft from 53 to 14 (and since to two, below), and the meshes casting the Sun's shadow at high from 30 to 7.
 (The flight deck's 456 markings are batched by the deck's own part.)
 
 **The Earth** (`web/src/earth.js`) adds ozone's absorption, a twilight on the ground past the terminator,
@@ -907,6 +901,88 @@ dark glass with shadowed text, legible over a bright sky.
 **Depth**: the near pass runs from half a metre to 360 km, and at 25 km a 24-bit depth buffer cannot tell
 apart surfaces less than about 75 m from each other. Where the Ring and the near things lie at depths of
 their own, each is drawn in a slice of its own (`web/src/slices.js`).
+
+### The craft, and what the flight does to it
+
+An original design: a slender double-delta lifting body, 34.3 m from the nose to the drive's mouths and 18 m across. A
+chine runs from the nose into a strake swept 77°, which breaks at a crank into an outer wing swept 66°; over it a waisted
+body with a spine, a glazed canopy standing proud of it with three people inside, a hump over each of the drive's two ducts
+and two canted fins. White above, a greyer white on the wings, tiles below, carbon at the nose and along the edges. It was to
+be about 28 m long; the core's hard points put its nose at 15.5 m and its ducts at −17.8 m, so 34 m it stays.
+
+| file | what |
+|---|---|
+| `craft-mesh.js` | a small modelling kit in plain numbers: surfaces over a flat domain, cut along straight lines into panels, doors and windows that are real openings; turned shapes; bones |
+| `craft-shape.js` | the design's numbers: the plan, the profiles, the fins, lights, ports, and where every moving part is for a state of the craft |
+| `craft-parts.js` | the parts built from them, at three finenesses |
+| `craft-skin.js`, `craft-marks.js` | one material for all of it, and the lettering and emblem, drawn by code |
+| `craft-motion.js` | the actuators, by the flight's clock |
+| `fx-math.js`, `fx-now.js` | the effects' sums, without a browser |
+| `fx.js` and the other `fx-*.js` | the effects, drawn |
+
+**One draw call.** Everything opaque is one mesh with forty bones, each corner carrying its zone (panels, tiles, carbon,
+hot metal, rubber, a screen), its colour and its bone. The patterns are drawn in the shader from the craft's own metres, a
+line as the share of a pixel it covers, so they are sharp close up and do not shimmer far off; painted edges are distances
+kept at the corners and cut at nought. Light the flight throws on the craft is worked out in that material too: a light added
+to the scene is paid for by every surface in it, and switching one on compiles every material again.
+
+**What moves, and by what.** `orbit_craft.h` (`oc_craft_out`) reads out the shares of its control that the step's law used,
+by one rule, the core's own limits: whatever can turn the craft about an axis works at the same share of its most. The
+elevons, the rudders, the gimbal and the small thrusters follow it. The gear takes 2.8 s, its doors first; a leg on the
+runway is pressed as far as the floor presses it, and its wheel turns as fast as it rolls. The ducts bend through five ball
+joints from aft to straight down with the deck's swivel; jet-borne, the lift jet's doors and the roll posts' open. The probe
+comes out above 90 km and is stowed in the air.
+
+**The exhaust** is gas dynamics (`exhaust`): a chamber at 1.4 MPa at full thrust and a bell that suits the air at 8.5 km,
+both chosen. Below that the air squeezes the stream narrower than the mouth; above, it swells; in a vacuum it turns 111°
+from the axis at its edge, its bulk within a third of that.
+
+| full thrust at | sea level | 8.5 km | 20 km | 40 km | orbit |
+|---|---|---|---|---|---|
+| the stream's Mach number | 2.35 | 2.99 | 4.03 | 6.00 | — |
+| its radius, m (the mouth's is 1) | 0.69 | 1.01 | 1.95 | 6.10 | without end |
+| from one shock diamond to the next, m | 3.8 | 7.4 | 19.8 | 94 | none |
+
+On the open Ring it goes from the fan to the column in the last 50 m, by the pressure the core gives at the nozzle
+(`ringAir.nozzlePressure`). It lights the craft, the runway and the deck, shakes the air behind it, and where it strikes a
+floor in air it throws up dust; in a vacuum there is none.
+
+**Water in the air.** The mist over a wing pulled hard is what the air can no longer hold: Magnus's formula for saturation,
+the air drawn down at once by the suction there, and the latent heat that holds some of the water back. Ropes from about 6°
+of attack at 20 kPa and 1.5 km; past the stall they burst (by thrust vectoring's own readout where it flies) into a torn wake.
+A trail forms where Schmidt and Appleman's criterion says, from 7 to 14 km in this page's autumn air, and lasts longest from
+8 to 11. The humidity by height is chosen.
+
+**The entry.** The glow's strength is the core's heating, its colour the speed's; the nose, the edges and the tiles are followed
+by their own radiation from the core's skin temperature, so they redden after the heating and fade by the fourth power: from
+1,600 K, 1,270 K after 15 s, 940 K after a minute. They shine by Planck's law.
+
+**The small thrusters.** Twenty ports. For each of the twelve things to ask of them (a push or a turn, either way) the mix
+that gives that and nothing else is found once, no port ever pushing backwards; a port is a valve, open for its share of the
+time.
+
+**What it costs**, against the page before it, in software at 960 × 540, the two pages in turn on an otherwise idle machine,
+the median of eight frames each, a one-pixel read to wait for the GPU process (good to about ±8 %):
+
+| the frame's time over the old page's (draw calls before → after) | low | medium | high |
+|---|---|---|---|
+| the take-off roll | 1.01 (45 → 29) | 1.12 (57 → 42) | 1.25 (63 → 43) |
+| the climb, 10 km | 1.07 (25 → 11) | 1.14 (37 → 25) | |
+| orbit, the Ring ahead | 0.84 (61 → 47) | 0.95 (74 → 59) | 1.18 (78 → 61) |
+| the entry's peak | 1.08 (32 → 16) | 0.93 (44 → 28) | 1.37 (48 → 29) |
+| over the deck, hovering | 1.04 (63 → 34) | 1.14 (76 → 47) | 1.22 (76 → 48) |
+
+(Low and medium are after the last trims; high was timed before the entry's samples were cut from 54 to 42 a ray and is
+to be timed again.) The volumes are looked through along each pixel's ray, so they cost what they cover: each is drawn
+only over a shape close round its own gas, and stops at the craft, whose depth is drawn once more on its own while one is
+up (a draw call this table does not count).
+
+**Bending light.** `ctx.pipeline.bend` is a scene of its own for whatever bends light: a mesh in it writes, with additive
+blending, how far aside to look, x right and y up in shares of the picture's height (red and green), and the whole picture is
+read through that as it goes to the screen. It is drawn by the frame's camera at a third of the picture's size, only while
+something in it is visible, and not at low, where there is no picture to read back. The heat haze is in it (`fx-haze.js`).
+
+**To look at it**: `web/tools/shoot.mjs` flies the built page to named moments and takes pictures (`--list` names them).
 
 ### The map and the sound
 
