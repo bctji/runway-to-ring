@@ -74,14 +74,19 @@ struct Play : FMockPlay {
     ~Play() { End(); }
     const rtr::Picture& pic() const { return sim->GetDesk()->picture(); }
     const rtr::Snapshot& now() const { return sim->GetDesk()->last().now; }
-    void run(int frames, float dt = DT) { for (int i = 0; i < frames; ++i) Frame(dt); }
-    // frames until `until`, giving the core's thread its turn
+    void run(int frames) { int n = 0; until([&] { return n++ >= frames; }, frames + 1); }
+    // Frames until `f`, each waited for until the core has flown it: frames here follow one another as fast as the
+    // machine makes them, not sixty to the second, and a busy machine may give the core's thread no turn between two.
+    // (What a late core looks like is for test_desk.cpp and test_link.cpp.)
     template <class F>
     bool until(F f, int frames = 200000) {
         for (int i = 0; i < frames; ++i) {
             if (f()) return true;
             Frame(DT);
-            if (pic().late > 0) std::this_thread::sleep_for(std::chrono::microseconds(200));
+            for (int wait = 0; sim->GetDesk() && pic().late > 0 && wait < 100000; ++wait) {
+                std::this_thread::sleep_for(std::chrono::microseconds(50));
+                Frame(0);   // no time goes by: only what the core has done since is taken
+            }
         }
         return f();
     }
@@ -241,8 +246,8 @@ void theCrewGoesToTheRing() {
 }
 
 void aTapeIsKeptAndFliesAgain() {
-    Mock::Saved = "rtr-test-saved";
-    std::filesystem::remove_all("rtr-test-saved/Tapes");
+    const std::filesystem::path saved = std::filesystem::temp_directory_path() / ("rtr-saved-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    Mock::Saved = saved.string();
     std::string file;
     {
         Play p;
@@ -253,14 +258,16 @@ void aTapeIsKeptAndFliesAgain() {
         p.Player->PlayerInput->Held.clear();
         p.Tap(EKeys::F6, DT);
         CHECK(p.until([&] { return p.pic().say.find("Saved/Tapes") != std::string::npos; }, 500), "no word of the tape: %s", p.pic().say.c_str());
-        for (const auto& e : std::filesystem::directory_iterator("rtr-test-saved/Tapes")) file = e.path().string();
+        for (const auto& e : std::filesystem::directory_iterator(saved / "Tapes")) file = e.path().string();
         CHECK(!file.empty() && std::filesystem::file_size(file) > 500, "no tape in Saved/Tapes");
         p.Player->PlayerInput->Held[EKeys::LeftShift] = 1;
         p.Tap(EKeys::F6, DT);
         p.Player->PlayerInput->Held.clear();
         CHECK(p.until([&] { return p.pic().playing == rtr::Playing::Replaying; }, 200), "Shift-F6 does not fly it: %s", p.pic().say.c_str());
         p.sim->SetTimeScale(100);
-        CHECK(p.until([&] { return p.pic().playing != rtr::Playing::Replaying; }, 5000) && p.pic().playing == rtr::Playing::Live, "the tape parted from the flight");
+        p.until([&] { return p.pic().playing != rtr::Playing::Replaying; }, 5000);
+        const rtr::Frame& f = p.sim->GetDesk()->last();
+        CHECK(f.playing == rtr::Playing::Live, "%s at step %lld, %lld of the tape's %lld flown: \"%s\"", f.playing == rtr::Playing::Parted ? "it parted" : "it still flies", f.partedAt, f.tapeAt, f.tapeEnd, p.pic().say.c_str());
         CHECK(errors() == 0, "%d errors", errors());
     }
     // and by the commandlet; a spoilt one is refused, and says so
@@ -268,6 +275,7 @@ void aTapeIsKeptAndFliesAgain() {
     CHECK(fly.Main(FString::Printf(TEXT("-tape=%s"), *rtr::ToText(file))) == 0, "the commandlet does not fly the tape");
     CHECK(fly.Main(TEXT("-tape=nowhere.tape")) == 1 && logged("There is no file"), "a tape that is not there");
     CHECK(fly.Main(TEXT("")) == 0 && logged("PROVED"), "the commandlet proves nothing");
+    std::filesystem::remove_all(saved);
 }
 
 void aSecondWorldIsToldWhyNot() {
