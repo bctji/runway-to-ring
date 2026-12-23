@@ -17,7 +17,13 @@ const CSS = `
 #show-caption.shown { opacity: 1; }
 #show-caption b { display: block; font: 600 21px/1.25 var(--sans); letter-spacing: 0.01em; }
 #show-caption.next b { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: #7cc7ff; }
-@media (pointer: coarse) { #show-caption { top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 300px); } }
+@media (pointer: coarse) { #show-caption { top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 306px); } }
+/* a phone on its side: over the buttons, between the readouts, cut short for it, and the instrument */
+@media (pointer: coarse) and (orientation: landscape) {
+  #show-caption { bottom: calc(env(safe-area-inset-bottom, 0px) + 136px); left: calc(50% - 40px); max-width: 330px; padding: 4px 10px 5px; font-size: 11px; line-height: 1.3; }
+  #show-caption b { font-size: 14px; }
+  body.captioned #readouts { max-height: 88px; box-sizing: border-box; overflow: hidden; }
+}
 @media (prefers-reduced-motion: reduce) { #show-caption { transition: none; } }
 #buttons button[data-cmd="show"][aria-pressed="true"] { border-color: #7cc7ff; color: #7cc7ff; }
 `;
@@ -118,6 +124,7 @@ export const showing = {
     if (this.button) this.button.setAttribute('aria-pressed', String(on));
     const caption = on && !(s.crashed > 0) ? captionOf(s, ctx.core.tv, w) : null;
     this.box.classList.toggle('shown', !!caption);
+    document.body.classList.toggle('captioned', !!caption);
     if (caption) {
       const [title, text] = this.box.children;
       this.box.classList.toggle('next', w.setting > 0.5);

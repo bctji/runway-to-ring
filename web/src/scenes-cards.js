@@ -22,6 +22,7 @@ export const CARDS = [
     press: [
       { key: 'Space', touch: 'CREW', does: 'take the controls', cmd: 'crew', auto: AUTO.off },
       { key: 'O', touch: 'TO ORBIT', does: 'skip ahead to orbit', cmd: 'orbit', auto: AUTO.crew },
+      { key: 'F4', touch: 'SHOW', does: 'a display, flown over the field', cmd: 'show', auto: AUTO.show },
     ],
     view: 'chase', look: { az: 0, el: 0.2, dist: 70 },
     say: 'On 17C',
