@@ -579,9 +579,12 @@ bool autolandAtFix(State& s, int pad) {
     s.autoMode = OC_AUTO_AUTOLAND;
     s.deck.pad = pad;
     AutolandState& k = s.autoland;
+    const int chosen = k.chosen;
     k = AutolandState{};
     k.flown = 1;
     k.pad = pad;
+    k.chosen = chosen;
+    k.side = -1;
     k.prop0 = s.prop;
     k.last = toRing(f, thrust);
     beginFinal(k, o);
@@ -633,7 +636,8 @@ void autolandEngage(State& s, int was) {
     const bool riding = ridingWith(o), over = std::fabs(wrap(o.th - A0)) < BETA && std::fabs(o.c) < W2 - 30 && o.h > 0;
     AutolandState n{};   // as it would begin
     n.offT = EASE_T_MIN;
-    n.pad = nearestPad(o);
+    n.chosen = k.chosen;
+    n.pad = k.chosen ? k.chosen - 1 : nearestPad(o);
     n.side = o.c <= 0 ? -1 : 1;
     n.phase = OC_AL_PH_TRANSFER;
     if (!no && riding) {
@@ -786,8 +790,8 @@ void autolandWriteOut(const State& s) {
 
 void autolandHash(const State& s, unsigned& h) {
     const AutolandState& k = s.autoland;
-    if (!k.flown) return;
-    const double v[] = {(double)k.phase, (double)k.refused, (double)k.flown, (double)k.pad, (double)k.waved, (double)k.calm, k.prop0, k.tau, k.level,
+    if (!k.flown && !k.chosen) return;
+    const double v[] = {(double)k.phase, (double)k.refused, (double)k.flown, (double)k.pad, (double)k.chosen, (double)k.waved, (double)k.calm, k.prop0, k.tau, k.level,
                         k.off[0], k.off[1], k.off[2], k.offV[0], k.offV[1], k.offV[2], k.offA[0], k.offA[1], k.offA[2], k.offT, k.fb[0], k.fb[1], k.fb[2],
                         k.last.x, k.last.y, k.last.z, k.att.w, k.att.x, k.att.y, k.att.z, k.turn.x, k.turn.y, k.turn.z, (double)k.turning,
                         (double)k.plan.n, k.plan.t0, k.plan.tf, k.plan.cost, k.planEnd, k.planNext, k.quiet, (double)k.side, (double)k.coasted,
@@ -807,4 +811,33 @@ void autolandHash(const State& s, unsigned& h) {
 extern "C" {
 const double* oc_autoland_out(void) { return oc::out; }
 int oc_autoland_out_len(void) { return OC_AL_COUNT; }
+
+int oc_autoland_waveoff(void) {
+    oc::State& s = oc::g;
+    oc::AutolandState& k = s.autoland;
+    if (s.autoMode != OC_AUTO_AUTOLAND || (k.phase != OC_AL_PH_FINAL && k.phase != OC_AL_PH_CONVERT)) return 0;
+    oc::waveOff(k, oc::navOf(s, oc::frameAt(oc::timeOf(s))), OC_AL_WO_PAD);
+    oc::writeOut();
+    return 1;
+}
+
+int oc_autoland_pad(int pad) {
+    oc::State& s = oc::g;
+    oc::AutolandState& k = s.autoland;
+    const bool flying = s.autoMode == OC_AUTO_AUTOLAND;
+    if (pad >= -1 && pad < OC_DECK_PADS) {
+        double at;
+        oc::V3 way;
+        const double t = oc::timeOf(s);
+        // while it flies, only a pad, and only with the plan's last push far enough ahead to be planned again
+        const bool may = !flying || k.phase == OC_AL_PH_TRANSFER ||
+                         (pad >= 0 && k.phase == OC_AL_PH_CAPTURE && k.search == 0 && oc::nextPush(k.plan, t, &at, &way) && at - t > OC_AL_PAD_LATE_S);
+        if (may) {
+            k.chosen = pad + 1;
+            if (flying && pad >= 0) { k.pad = pad; s.deck.pad = pad; k.planNext = std::fmin(k.planNext, t); }
+        }
+    }
+    oc::writeOut();
+    return flying ? k.pad : k.chosen - 1;
+}
 }

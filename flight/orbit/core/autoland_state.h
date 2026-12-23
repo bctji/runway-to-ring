@@ -8,6 +8,7 @@ struct AutolandState {
     int refused;   // OC_AL_NO_* or the deck's OC_DECK_NO_*: why it was last not taken; 0 once it is
     int flown;     // 1 once it has been taken in this flight: from then on what is here is in the hash
     int pad;       // the pad it is for, as DeckState's
+    int chosen;    // the pad asked for (oc_autoland_pad), plus one; 0: the crew's choice
     int waved;     // OC_AL_WO_*: why it last waved off
     int calm;      // steps the hover has been settled over the pad
     double prop0;  // kg when it was asked for
