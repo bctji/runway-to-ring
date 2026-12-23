@@ -635,7 +635,8 @@ void letsGoAndSaysWhy() {
 }
 
 // Wherever the mode leaves the craft, it brings it back: thrown into the air at any attitude, tumbling, at any speed to 160
-// m/s and any way, light or heavy, the mode switched off that instant. With the drive lit, and with the throttle shut.
+// m/s and any way, light or heavy, or light and climbing steeply at up to 260, the mode switched off that instant. With the
+// drive lit, and with the throttle shut.
 void backFromAnywhere() {
     struct Lost { double metres, secs; };
     const double ceiling = 4000;
@@ -645,16 +646,19 @@ void backFromAnywhere() {
         double bears = 0;
         std::uint32_t seed = 1998;
         auto U = [&](double lo, double hi) { seed = seed * 1664525u + 1013904223u; return lo + (hi - lo) * ((seed >> 8) / 16777216.0); };
-        for (int k = 0; k < 60; ++k) {
-            aloft(100, 1, ceiling, U(500, 30000));
+        for (int k = 0; k < 80; ++k) {
+            const bool climbing = k >= 60;   // the last twenty light, fast and going steeply up, where thrust to spare could carry them off
+            aloft(100, 1, ceiling, climbing ? U(500, 8000) : U(500, 30000));
             oc_tv(1);
             step({0, 0, 0}, 1);
             oc::State& s = oc::g;
             V3 d;
             do d = {U(-1, 1), U(-1, 1), U(-1, 1)}; while (oc::norm(d) > 1 || oc::norm(d) < 0.1);
-            s.v = oc::cross(V3{0, 0, oc::WE}, s.r) + oc::unit(d) * U(0, 160);
+            if (climbing) d = oc::localOf(s).up + oc::unit(d) * 0.4;
+            s.v = oc::cross(V3{0, 0, oc::WE}, s.r) + oc::unit(d) * (climbing ? U(100, 260) : U(0, 160));
             s.q = oc::qunit(oc::Q{U(-1, 1), U(-1, 1), U(-1, 1), U(-1, 1)});
             s.w = {U(-3, 3), U(-1.2, 1.2), U(-1.2, 1.2)};
+            if (climbing) { const V3 x = oc::unit(d), y = oc::unit(oc::cross(x, V3{0.3, 0.5, 0.8})); s.q = oc::fromAxes(x, y, oc::cross(x, y)); s.w = {0, 0, 0}; }
             const double h0 = get(OC_ALT);
             double low = h0;
             const double t0 = get(OC_T);

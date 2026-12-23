@@ -28,7 +28,7 @@ Start startOf(int figure) {
     case OC_SHOW_OVER: return {460, 400, 118};
     case OC_SHOW_ROUND: return {420, 320, 108};
     case OC_SHOW_ROLLS: return {300, 280, 145};
-    case OC_SHOW_SLIDE: return {320, 600, 150};
+    case OC_SHOW_SLIDE: return {320, 600, 120};
     case OC_SHOW_SPIN: return {1250, 700, 100};
     default: return {0, 0, 0};
     }
@@ -150,9 +150,9 @@ bool fly(State& s, const Local& L, const Eye& e, Controls* h, double* lever) {
         else return t > 0.8;
         break;
     case OC_SHOW_SLIDE:
-        if (k.part == 1) { h->pitch = 1; if (e.up > 71 || e.ahead < 0) part(s, 2); }
-        else if (k.part == 2) { if (t > 0.3) part(s, 3); }
-        else if (k.part == 3) { *lever = 0.27; if (L.vs < -13) part(s, 4); }                        // closed: it stops, and comes back down on its tail
+        if (k.part == 1) { h->pitch = 1; if (e.up > 70 || e.ahead < 0) part(s, 2); }
+        else if (k.part == 2) { *lever = hover; if (s.tv.hang && L.tas < 3) part(s, 3); }           // to a stand first, or it would slide off sideways
+        else if (k.part == 3) { *lever = 0.27; if (L.vs < -15) part(s, 4); }                        // closed on it: back down the way it came, on its tail
         else { *lever = 1; h->pitch = -1; return e.up < 30 && e.ahead > 0; }                        // and the nose falls through, forward
         break;
     case OC_SHOW_SPIN:
@@ -160,7 +160,7 @@ bool fly(State& s, const Local& L, const Eye& e, Controls* h, double* lever) {
         if (k.part == 1) { h->pitch = 1; if (e.attack > 72) part(s, 2); }
         else if (k.part == 2) { if (t > 1.6) part(s, 3); }
         else if (k.part == 3) { h->pitch = -1; if (e.up < 20 && e.ahead > 0) part(s, 4); }
-        else if (k.part == 4) { h->yaw = 1; k.turned += dot(rot(s.q, s.w), L.up) * OC_DT; if (turned > 706 || L.alt < 520 + k.floor) part(s, 5); }
+        else if (k.part == 4) { h->yaw = 1; k.turned += dot(rot(s.q, s.w), L.up) * OC_DT; if (turned > 526 || L.alt < 520 + k.floor) part(s, 5); }
         else { *lever = 1; return t > 1; }
         break;
     default: return true;
@@ -230,7 +230,7 @@ void showEngage(State& s, int was) {
         s.thetaT = L.pitch;
         s.phiT = 0;
     } else {
-        k.floor = clampd(L.alt - 1600, 0, OC_SHOW_CEILING_M);
+        k.floor = clampd(L.alt - 900, 0, OC_SHOW_CEILING_M);
         k.number = 2;       // no take-off to go straight up from, nor a stand to come to from it
         k.figure = OC_SHOW_COBRA;
         ++k.number;
