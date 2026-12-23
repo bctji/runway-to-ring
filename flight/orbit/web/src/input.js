@@ -11,7 +11,7 @@ import { Pads, load } from './pads.js';
 export const HELP_PAGES = [
   { name: 'To begin with', rows: [
     ['0', 'the tour: the whole loop flown by the crew, with words; any key takes over'],
-    ['\\', 'start at: ten places to begin, from the runway to the Ring and home'],
+    ['\\', 'start at: ten places to begin, from the runway to the Ring and home; C there: challenges'],
     ['Space', 'take the controls; give them back to the crew'],
     ['O', 'skip ahead to orbit, the crew flying'],
     [', .', 'time slower / faster (slower than 1× stops it)'],
@@ -74,6 +74,7 @@ export const HELP_TOUCH_PAGES = [
   { name: 'To begin with', rows: [
     ['TOUR', 'the whole loop flown by the crew, with words; any button takes over'],
     ['START AT', 'ten places to begin, from the runway to the Ring and home'],
+    ['CHALLENGES', 'four things to fly by hand, against a mark; the best of each is kept'],
     ['CREW', 'take the controls; give them back to the crew'],
     ['TO ORBIT', 'skip ahead to orbit, the crew flying'],
     ['TIME + −', 'time faster / slower (slower than 1× stops it)'],

@@ -30,6 +30,11 @@ const double AERO_T = 9900, AERO_BEARING = 126 * D2R, AERO_RANGE = 17000, AERO_A
 // down. Inside those 14 km the flight home, asked, would fly its whole circle first.
 const double FINAL_T = 9300, FINAL_RANGE = 14900, FINAL_SPEED = 125, FINAL_PATH = 14000, FINAL_SLOPE = 3 * D2R, FINAL_OVER = 18, FINAL_PROP = 4150;
 
+// Gliding at 17C with the tank dry: in line with it, 12 km out and 2,700 m over it, at the speed that takes the craft
+// farthest for its height, 5.8 m to the metre (README.md, "Start points"). That is a quarter more height than the straight
+// way in wants, for the pilot to be rid of. The gear is up, and the flight director off: what it shows wants a drive.
+const double GLIDE_T = 9500, GLIDE_RANGE = 12000, GLIDE_ALT = 2700, GLIDE_SPEED = 122;
+
 const double EDGE_ALT = 100000;   // m: the crew's climb, stopped here, where space is commonly said to begin
 const double ORBIT_SETTLE = 40;   // s after the engine stops: its thrust run down and the nose come round to the Ring
 
@@ -91,23 +96,25 @@ V3 alongCourse(V3 r, double course) {
     return east * std::sin(course) + cross(up, east) * std::cos(course);
 }
 
-// Steady level flight at r, the way given, at speed through the still air: the angle of attack, the bank and the
-// throttle that hold it, and the turn that keeps the craft level round the Earth. What has to be held up is what the
-// craft weighs there, less what its path round the Earth takes, and the push of the Earth's turn on what moves over
-// it, which wants a few hundredths of a degree of bank.
-void flyLevel(V3 r, V3 way, double speed) {
-    const V3 up = unit(r), v = way * speed;   // over the turning Earth
-    const double rm = norm(r);
-    // the acceleration of a point keeping this speed and height: round the Earth's curve, and the Earth's own turn
-    const V3 acc = up * (-speed * speed / rm) + spinEarth(v) * 2 + spinEarth(spinEarth(r));
+// Flight that goes on as it is: at r, at speed through the still air, the way given over the ground and down the slope given.
+// The angle of attack and the bank that hold it, the throttle that keeps the speed, and the turn that keeps the craft level
+// round the Earth. What has to be held up is what the craft weighs there, less what its path round the Earth takes, and the
+// push of the Earth's turn on what moves over it, which wants a few hundredths of a degree of bank. Sets the craft so, and
+// returns the push along the way that would keep the speed, N: what the drive gives, where it is lit.
+double flySteady(V3 r, V3 way, double speed, double slope, bool lit) {
+    const V3 up = unit(r);
+    const double rm = norm(r), over = speed * std::cos(slope), climb = -speed * std::sin(slope);
+    const V3 v = way * over + up * climb, to = v * (1 / speed);   // over the turning Earth
+    // the acceleration of a point keeping this speed and slope: round the Earth's curve, and the Earth's own turn
+    const V3 acc = up * (-over * over / rm) + way * (climb * over / rm) + spinEarth(v) * 2 + spinEarth(spinEarth(r));
     const V3 f = acc + r * (MU / (rm * rm * rm));   // what the air and the drive must give, a kilogram
-    const double along = dot(f, way);
-    const V3 across = f - way * along;
+    const double along = dot(f, to);
+    const V3 across = f - to * along;
     const double hold = norm(across), mass = M_DRY + g.prop;
     const V3 lift = across * (1 / hold);
     const Air air = atmosphere(rm - RE);
     const double q = 0.5 * air.rho * speed * speed * S_REF;
-    double alpha = 0, thrust = 0, cl, cd;
+    double alpha = 0, thrust = 0, wants = 0, cl, cd;
     for (int i = 0; i < 40; ++i) {   // the attack that lifts it, by halving, less the thrust's own part; the two settle in a few
         double lo = 0, hi = 30 * D2R;
         for (int k = 0; k < 50; ++k) {
@@ -116,14 +123,27 @@ void flyLevel(V3 r, V3 way, double speed) {
             (q * cl + thrust * std::sin(alpha) < mass * hold ? lo : hi) = alpha;
         }
         liftDrag(alpha, speed / air.sound, &cl, &cd);
-        thrust = std::fmax(0.0, (mass * along + q * cd) / std::cos(alpha));
+        wants = mass * along + q * cd;
+        if (lit) thrust = std::fmax(0.0, wants / std::cos(alpha));
     }
-    const V3 x = way * std::cos(alpha) + lift * std::sin(alpha), z = way * std::sin(alpha) - lift * std::cos(alpha);
+    const V3 x = to * std::cos(alpha) + lift * std::sin(alpha), z = to * std::sin(alpha) - lift * std::cos(alpha);
     g.r = r;
     g.v = v + spinEarth(r);
     g.q = fromAxes(x, cross(z, x), z);
     g.w = irot(g.q, V3{0, 0, WE} + cross(up, v) * (1 / rm));
     g.thr = clampd(thrust / T_MAX, 0, 1);
+    return wants;
+}
+
+void flyLevel(V3 r, V3 way, double speed) { flySteady(r, way, speed, 0, true); }
+
+// With no drive: down the slope on which the craft's own weight keeps the speed, found by halving.
+void glideDown(V3 r, V3 way, double speed) {
+    double lo = 0, hi = 45 * D2R;
+    for (int i = 0; i < 50; ++i) {
+        const double slope = (lo + hi) / 2;
+        (flySteady(r, way, speed, slope, false) > 0 ? lo : hi) = slope;
+    }
 }
 
 // A flight home is under way: the director shows the way to the runway, not to orbit (fd.cpp).
@@ -160,6 +180,15 @@ void onFinal() {
     flyLevel(r, towardField(r, FINAL_T), FINAL_SPEED);
     handsAt(g.thr, 1, 0);
     homeward();
+}
+
+void gliding() {
+    startAt(GLIDE_T, OC_AUTO_OFF, OC_SAS_HOLD, OC_PH_ORBIT, 0);
+    const V3 r = placeFrom(site.hdg + PI, GLIDE_RANGE, GLIDE_ALT, GLIDE_T);
+    glideDown(r, towardField(r, GLIDE_T), GLIDE_SPEED);
+    handsAt(0, 0, 0);
+    homeward();
+    oc_fd(0);
 }
 
 // The crew's own climb, as far as done says: from the runway, where startFlight leaves the craft. False if it did not
@@ -243,6 +272,7 @@ extern "C" int oc_scene(int scene) {
     case OC_SCENE_HOVER: hovering(); break;
     case OC_SCENE_DECK: onTheDeck(); break;
     case OC_SCENE_ENTRY: entry(); break;
+    case OC_SCENE_GLIDE: gliding(); break;
     default: break;   // the runway: as every flight starts
     }
     if (!there) { g = was; hands = handsWere; }   // the crew did not make the climb from this start point: nothing changed

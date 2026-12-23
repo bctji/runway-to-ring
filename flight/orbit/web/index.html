@@ -245,7 +245,7 @@
   // chosen meanwhile is remembered and taken once it has (hud.js, ready).
   (function () {
     var first = document.getElementById('first');
-    if (/[?&](at|scene|walk|sticks|bare)\b/.test(location.search)) { first.remove(); return; }
+    if (/[?&](at|scene|challenge|walk|sticks|bare)\b/.test(location.search)) { first.remove(); return; }
     document.body.classList.add('first');
     function ask(way) {
       if (!way || first.dataset.ready) return;
