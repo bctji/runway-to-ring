@@ -5,6 +5,25 @@ Ring, dock, and walk 100 m inside it. Everything else is walled off, and every w
 is your wave style: contracts first, a walking skeleton, parallel packets with owner directories,
 mechanical gates, and the points where you look. Tags point into `SOURCES.md`.
 
+## 0. What exists already (2026-12-23)
+
+This plan was written before any of the Unreal side was. Since then `orbit/unreal` has been: a plugin with the core
+inside it and a project to fly it in, written where there is no engine and **never compiled with one**. `FIRST_DAY.md`
+is how to find out what the engine makes of it. Where it holds, this is where wave 0 stands:
+
+| step | state |
+|---|---|
+| W0.2 scaffold, W0.5 the project as text | `Install-Plugin.ps1 -New` writes the project; `CLAUDE.md`, `DECISIONS.md` and the rest are still to write |
+| W0.3 the core under MSVC | inside the plugin, compiled by Unreal's build tool with precise floating point, not as a library beside it (`UNREAL_PORT.md`, "As built"); its own `ctest` under MSVC has still to be run |
+| W0.4 the contracts | the snapshot holds every block whole, by the headers' names and lengths, and refuses a core that disagrees; the frame mapping, the commands and the tape are written and tested without the engine |
+| W0.6 the walking skeleton | more than a cube: the craft, the Ring, the Earth and the runway as shapes made by code (or the page's own, exported), three views, the HUD, time warp. To be seen in the editor |
+| W0.7 the automation tests | the frame rates, the taped flight and the mapping are tested without the engine; three tests run in it, and a commandlet |
+| W0.8 the gates, W0.9 the packets | to do |
+
+Of wave 1, P-1-05 (input, cameras, HUD) is there in a plain form, and P-1-02 to P-1-04 have shapes to start from. The
+plugin puts up none of the walls of section 1: every part of the core can be flown from it, the flight home and the
+deck included. What it does not have is a View worthy of them: that is still waves 1 and 2.
+
 ## 1. What you can do in it
 
 1. Sit in the cockpit on 17C, brakes on, the HUD's lines as the page has them.

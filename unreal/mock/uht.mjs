@@ -1,6 +1,8 @@
 // uht.mjs — reads the plugin's headers as Unreal's own header tool would have to, and writes what the stand-in engine
 // needs for each class: its StaticClass. This project's own; nothing of Epic's is in it or in what it writes. What it
-// refuses is what the engine's pages say the real tool refuses, or what a compiler there would:
+// refuses is what a page of Epic's says the real tool refuses, where one is named, and otherwise what is known from use or
+// is only the custom there (a bool's b, a Blueprint's function being public). It is stricter than the real tool in places,
+// and knows less than it in most:
 //
 //   - a class marked UCLASS has GENERATED_BODY, its header includes <Header>.generated.h, and that is the last include
 //     ("Objects in Unreal Engine", 5.8);

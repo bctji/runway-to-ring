@@ -32,8 +32,8 @@ uninstall it in the launcher (Library, Fab) until it is fixed.
 
 ## 2. The project
 
-1. Unzip `orbit-handoff-<commit>.zip` to a **short** path: `C:\Flight`. Unreal's build makes paths some 150
-   letters longer than the project's own, and Windows stops many tools at 260.
+1. Unzip `orbit-handoff-<commit>.zip` to a **short** path: `C:\Flight`. Unreal's build makes paths well over a
+   hundred letters longer than the project's own, and Windows stops many tools at 260.
 2. Open PowerShell (the one Windows has will do) and look before anything is changed:
 
    ```powershell
@@ -49,8 +49,8 @@ uninstall it in the launcher (Library, Fab) until it is fixed.
    powershell -ExecutionPolicy Bypass -File .\Install-Plugin.ps1 -New C:\Flight\RingFlight -Build
    ```
 
-   **Expect** *the project: 10 files*, *the plugin:* some 75 files and the core's 38, then the build's own
-   lines, and at the end *built*. Nobody has timed it. The log is in
+   **Expect** a line for the project and one for the plugin and the core, with how many files each has, then the
+   build's own lines, and at the end *built*. Nobody has timed it. The log is in
    `C:\Flight\RingFlight\Saved\RunwayToRing-build.log`.
 
 What it made is an ordinary project with nothing of the zip's left outside it: the plugin in
@@ -93,7 +93,8 @@ here; its `.gitignore` is written.
    ![Climbing out, turning east](first-day/climb.png)
 
    **That is the first day's aim: the craft climbing out of DFW.** The rest is more of the same.
-4. Press `O` to skip ahead to orbit, or `\` to go round the ten starting places.
+4. Press `O` to skip ahead to orbit, or `\` to go round the starting places: over Dallas, long final, the edge
+   of space, in orbit, off the port, hovering, on a pad, coming home.
 
    ![In orbit, the Ring 25 km ahead](first-day/orbit.png)
 
@@ -116,8 +117,8 @@ powershell -ExecutionPolicy Bypass -File .\Test-Plugin.ps1 -Project C:\Flight\Ri
 **Expect** *PROVED: the crew flies to orbit in this build*, three lines that begin with *good* (the orbit, to
 the README's digits; the same hash twice; its tape flown again), three automation tests passed, and *All
 well*. It also prints the hash of the whole flight. On the machine the README's numbers come from that is
-`7b2cae00`. **Yours will most likely be another**, and that is no fault: sines and square roots come from each
-compiler's own library, and they differ in the last bit (`orbit/INVARIANTS.md`, O12). What must not happen is
+`7b2cae00`. **Yours will most likely be another**, and that is no fault: sines, logarithms and powers come from each
+compiler's own library, and they can differ in the last bit (`orbit/INVARIANTS.md`, O12). What must not happen is
 that two runs of one build differ.
 
 To compare with the core alone, built by the same Visual Studio (CMake is in its C++ workload):
@@ -133,7 +134,7 @@ Its last line has a hash too. If it is the plugin's, the engine's build of the c
 ## 5. When a step fails
 
 Take the **first** error, not the last. If Claude Code is with you, give it that line, the file it names and
-`orbit/unreal/README.md`: the engine side is some 1,500 lines, and each file names the pages it was written
+`orbit/unreal/README.md`: the engine side is some 2,000 lines, and each file names the pages it was written
 from.
 
 | what you see | what it is | what to do |
@@ -156,7 +157,7 @@ from.
 | everything black but the lines | the light or the exposure | the white lines show where things are. `ShowFlag.Lighting 0` in the console shows the shapes without light; then look at the Sun in `RtrEarth.cpp` and the exposure in `RtrCraft.cpp` |
 | the whole picture white | the exposure's limits were not taken | the same place in `RtrCraft.cpp` |
 | the view shakes or lags behind the craft | the order things happen in a frame | `rtr.Still 0` and `1` in turn, and say which is better |
-| *steps behind* in the corner, or it runs slow | the core's thread is starved | `rtr.Thread 0`, to compare |
+| *the core is ... steps behind* at the bottom, for more than a moment | its thread gets no turn: a plan takes it a tenth of a second, and no more | `rtr.Thread 0` before Play, to compare |
 | a tape *parts from the flight* | another build of the core wrote it | expected, after a change to the core or the compiler |
 
 ## 6. The console
