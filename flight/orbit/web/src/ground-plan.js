@@ -5,7 +5,7 @@
 // A place is (s, c) as everywhere: s metres round the floor from spoke 0, spinward; c metres along the axis.
 
 import { CELL, STRIDE, lamps } from './ring-land-paint.js';
-import { Column, DECK_S0, DECK_S1, EDGE, KIND, LAND, RF, ROUND, WATER_M, along, bridgeRise, land, local, toSegment, wrapS } from './ring-land.js';
+import { Column, DECK_S0, DECK_S1, EDGE, KIND, LAND, RF, ROUND, WATER_M, along, bridgeRise, land, local, riverAt, toSegment, wrapS } from './ring-land.js';
 
 export { DECK_S0, DECK_S1, EDGE, LAND, RF, ROUND, WATER_M, along, bridgeRise, local, toSegment, wrapS };
 
@@ -64,6 +64,8 @@ export class OpenPlace {
     h.stands = { house: h, turn: side[0] <= side[1] ? h.a : h.a + Math.PI, town: h.tone === 0 && this.quayAt(h.s, h.c) || h.tone === 4 && !h.big && this.quayAt(h.s, h.c), ground: Math.max(0, this.groundAt(h.s, h.c)) - 0.03 };
     return h.stands;
   }
+  riverAt(s) { return riverAt(s); }
+
   // Which way the nearest way runs at (s, c), rad from along the band
   wayTurn(s, c) {
     const segs = this.land.at.segs, n = segs.length, i = Math.floor(wrapS(s) / 64);

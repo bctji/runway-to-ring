@@ -11,6 +11,7 @@ import { OpenPlace, along, wrapS } from './ground-plan.js';
 import { NearThings } from './ground-things.js';
 import { NearTown } from './ground-town.js';
 import { NearGrass } from './ground-grass.js';
+import { NearLife } from './ground-life.js';
 import { NearTrees } from './ground-trees.js';
 import { NearWater } from './ground-water.js';
 import { KINDS } from './ring-tree-paint.js';
@@ -29,12 +30,13 @@ export { NEAR_LIGHT };
 //   treeKinds    how many of each kind are grown; leafSize: a leaf sheet's side, texels
 //   housesNear   m to which houses are built in full; greenFar, mostClumps: how far off their green is drawn, and how much
 //   thingsFar    m to which lamps, benches, boats, bridges and the quays' walls are drawn
+//   folk, folkFar   how many people at most, and how far off, m
 //   grass        the beds of grass about the feet, the finest first (ground-grass.js)
 //   mirror       the size of the bank's picture in the water, as a share of the picture's own
 export const NEAR_TIERS = {
-  medium: { level: 1, reach: 130, stuff: 512, shades: [[26, 1024], [120, 1024]], soft: 4, ways: 1024, wayM: 340, over: 512, gridFine: 2, gridInner: 48, gridCoarse: 8, treesNear: 26, treesMid: 90, mostNear: 24, mostMid: 160, mostCast: 160, treeKinds: 1, leafSize: 128, mirror: 0.25, housesNear: 60, thingsFar: 80, grass: [{ step: 0.3, side: 72, blades: 7, joints: 1, wide: 0.022, spread: 0.2 }], greenFar: 45, mostClumps: 1200 },
-  high: { level: 2, reach: 200, stuff: 1024, shades: [[20, 2048], [80, 2048], [230, 2048]], soft: 8, ways: 2048, wayM: 480, over: 1024, gridFine: 2, gridInner: 80, gridCoarse: 8, treesNear: 48, treesMid: 170, mostNear: 60, mostMid: 700, mostCast: 700, treeKinds: 2, leafSize: 256, mirror: 0.5, housesNear: 120, thingsFar: 150, grass: [{ step: 0.17, side: 120, blades: 7, joints: 2, wide: 0.009, spread: 0.13 }, { step: 0.45, side: 128, blades: 9, joints: 1, wide: 0.022, spread: 0.32 }], greenFar: 90, mostClumps: 4000 },
-  ultra: { level: 3, reach: 230, stuff: 1024, shades: [[14, 4096], [48, 4096], [130, 4096], [260, 4096]], soft: 12, ways: 2048, wayM: 520, over: 1024, gridFine: 2, gridInner: 96, gridCoarse: 8, treesNear: 80, treesMid: 230, mostNear: 160, mostMid: 1200, mostCast: 1200, treeKinds: 3, leafSize: 512, mirror: 0.75, housesNear: 180, thingsFar: 210, grass: [{ step: 0.12, side: 200, blades: 7, joints: 3, wide: 0.0065, spread: 0.1 }, { step: 0.3, side: 200, blades: 8, joints: 2, wide: 0.013, spread: 0.22 }, { step: 0.8, side: 160, blades: 10, joints: 1, wide: 0.03, spread: 0.55 }], greenFar: 140, mostClumps: 9000 },
+  medium: { level: 1, reach: 130, stuff: 512, shades: [[26, 1024], [120, 1024]], soft: 4, ways: 1024, wayM: 340, over: 512, gridFine: 2, gridInner: 48, gridCoarse: 8, treesNear: 26, treesMid: 90, mostNear: 24, mostMid: 160, mostCast: 160, treeKinds: 1, leafSize: 128, mirror: 0.25, housesNear: 60, thingsFar: 80, folk: 40, folkFar: 70, grass: [{ step: 0.3, side: 72, blades: 7, joints: 1, wide: 0.022, spread: 0.2 }], greenFar: 45, mostClumps: 1200 },
+  high: { level: 2, reach: 200, stuff: 1024, shades: [[20, 2048], [80, 2048], [230, 2048]], soft: 8, ways: 2048, wayM: 480, over: 1024, gridFine: 2, gridInner: 80, gridCoarse: 8, treesNear: 48, treesMid: 170, mostNear: 60, mostMid: 700, mostCast: 700, treeKinds: 2, leafSize: 256, mirror: 0.5, housesNear: 120, thingsFar: 150, folk: 120, folkFar: 140, grass: [{ step: 0.17, side: 120, blades: 7, joints: 2, wide: 0.009, spread: 0.13 }, { step: 0.45, side: 128, blades: 9, joints: 1, wide: 0.022, spread: 0.32 }], greenFar: 90, mostClumps: 4000 },
+  ultra: { level: 3, reach: 230, stuff: 1024, shades: [[14, 4096], [48, 4096], [130, 4096], [260, 4096]], soft: 12, ways: 2048, wayM: 520, over: 1024, gridFine: 2, gridInner: 96, gridCoarse: 8, treesNear: 80, treesMid: 230, mostNear: 160, mostMid: 1200, mostCast: 1200, treeKinds: 3, leafSize: 512, mirror: 0.75, housesNear: 180, thingsFar: 210, folk: 260, folkFar: 200, grass: [{ step: 0.12, side: 200, blades: 7, joints: 3, wide: 0.0065, spread: 0.1 }, { step: 0.3, side: 200, blades: 8, joints: 2, wide: 0.013, spread: 0.22 }, { step: 0.8, side: 160, blades: 10, joints: 1, wide: 0.03, spread: 0.55 }], greenFar: 140, mostClumps: 9000 },
 };
 
 export class NearWorld {
@@ -70,6 +72,7 @@ export class NearWorld {
     this.group.add(this.water.mesh);
     this.town = new NearTown(this.group, this.shades.casters, this.mats, q);
     this.things = new NearThings(this.group, this.shades.casters, this.mats, q);
+    this.life = new NearLife(this.group, this.shades.casters, this.uniforms, this.mats, q, this.defines);
     this.grass = new NearGrass(this.group, { ...this.uniforms, uGridAt: this.ground.uniforms.uGridAt }, q, this.defines);
     this.frame = new THREE.Object3D();       // the floor's frame about the walker, that near things are put down in
     this.at = null;                          // where that is: s, c
@@ -100,7 +103,7 @@ export class NearWorld {
       this.inverse.copy(this.frame.matrix).invert();
       this.trees.gather(this.place, at.s, at.c, this.frame.matrix);
       this.town.gather(this.place, at.s, at.c, all);
-      this.things.gather(this.place, this.field, at.s, at.c, all);
+      if (this.things.gather(this.place, this.field, at.s, at.c, all)) this.life.settle(this.things);
       this.green = true;
     } else if (this.town.next(this.place)) this.green = true;
     if (this.green) {
@@ -112,9 +115,10 @@ export class NearWorld {
       this.trees.green(lists, this.frame.matrix);
       this.green = false;
     }
+    const e = new THREE.Vector3(...eye).applyMatrix4(this.inverse), a = new THREE.Vector3(...ahead).transformDirection(this.inverse);
     this.town.sort(eye);
     this.things.move(sky.t);
-    const e = new THREE.Vector3(...eye).applyMatrix4(this.inverse), a = new THREE.Vector3(...ahead).transformDirection(this.inverse);
+    this.life.move(this.place, this.frame.matrix, this.at.s, this.at.c, sky.t, { s: at.s, c: at.c, h: at.h || 0, turn: Math.atan2(a.z, a.x), speed: at.speed || 0, step: at.step || 0 });
     this.trees.sort(e.toArray(), a.toArray(), cos, q.shades[q.shades.length - 1][0]);
     if (this.far.light.uNear) this.far.light.uNear.value.set(...eye);
     this.light(eye, at, sky, dt);
@@ -169,7 +173,7 @@ export class NearWorld {
 
   dispose() {
     if (this.far.light.uNearM) this.far.light.uNearM.value.set(0, 0, 0);
-    for (const k of ['ground', 'water', 'things', 'grass', 'town', 'trees', 'ways', 'waysNear', 'over', 'shades', 'stuff', 'mats']) this[k].dispose();
+    for (const k of ['ground', 'water', 'things', 'life', 'grass', 'town', 'trees', 'ways', 'waysNear', 'over', 'shades', 'stuff', 'mats']) this[k].dispose();
     this.field.texture.dispose();
     this.scene.remove(this.group);
   }
