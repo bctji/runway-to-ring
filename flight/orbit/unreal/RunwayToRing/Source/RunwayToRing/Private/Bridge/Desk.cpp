@@ -62,12 +62,38 @@ Hands Desk::atRest() const {
     return h;
 }
 
+namespace {
+
+// How the picture is set at each start point (web/src/scenes-cards.js): the view, the way the eye looks, and whether the
+// craft is on its way home, so that a crew handed it lands it. By OC_SCENE_*.
+struct SceneView {
+    View view;
+    double az, el, dist;
+    bool homeward;
+};
+const SceneView SCENE_VIEWS[] = {
+    {View::Chase, 0, 0.2, 70, false},        // the runway
+    {View::Chase, 0, 0.16, 62, true},        // over Dallas
+    {View::Chase, 0, 0.16, 62, true},        // long final
+    {View::Chase, 0.5, 0.12, 78, false},     // the edge of space
+    {View::Chase, 0, 0.1, 70, false},        // in orbit
+    {View::Cockpit, 0, 0.2, 70, false},      // off the port
+    {View::Chase, 0, 0.2, 70, false},        // into the open Ring
+    {View::Chase, PI_D, 0.2, 62, false},     // hovering: past the tail, the way it flies (the deck's own view looks at the nose)
+    {View::Chase, PI_D, 0.16, 62, false},    // on a pad
+    {View::Chase, 0.55, 0.18, 80, false},    // coming home
+};
+static_assert(sizeof SCENE_VIEWS / sizeof SCENE_VIEWS[0] == OC_SCENE_COUNT, "a view for each start point");
+
+}   // namespace
+
 Hands Desk::found() const {
     const Snapshot& s = now();
     Hands h;
-    h.throttle = clamp(s.out[OC_THROTTLE], 0, 1);
+    const bool down = s.deck[OC_DECK_ON_DECK] > 0.5;
+    h.throttle = whole(s.out[OC_SAS]) == OC_SAS_DECK ? 0.5 : clamp(s.out[OC_THROTTLE], 0, 1);   // the deck hold's middle keeps the height
     h.gear = s.out[OC_GEAR] > 0.5 ? 1 : 0;
-    h.brake = s.out[OC_ON_GROUND] > 0.5 && s.out[OC_TAS] < 1 ? 1 : 0;
+    h.brake = down || (s.out[OC_ON_GROUND] > 0.5 && s.out[OC_TAS] < 1) ? 1 : 0;
     return h;
 }
 
@@ -355,6 +381,7 @@ void Desk::flightTakes(Press p) {
     }
     case Press::NextScene: sceneTries_ = 0; nextScene(scene_); break;
     case Press::Restart:
+        if (scene_ != OC_SCENE_RUNWAY) { scene(scene_); break; }   // at the start point last chosen
         options_.start.world = s.ringAir[OC_RA_OPEN] > 0.5 ? OC_WORLD_OPEN : OC_WORLD_ROOFED;   // a new flight, in the world there is
         ask(command(options_.start));
         expect_ = OC_AUTO_CREW;
@@ -372,8 +399,8 @@ void Desk::flightTakes(Press p) {
 }
 
 void Desk::nextScene(int after) {
-    scene_ = after % (OC_SCENE_COUNT - 1) + 1;   // 1 to the last, round and round; the runway has a key of its own
-    ask(command(Call::Scene, scene_), Asked::Scene, scene_);
+    const int next = (after + 1) % OC_SCENE_COUNT;   // round and round, over any the core has not got
+    ask(command(Call::Scene, next), Asked::Scene, next);
 }
 
 void Desk::scene(int which) {
@@ -430,13 +457,23 @@ void Desk::answered(const Pending& p, int yes) {
     case Asked::Autoland: say(yes ? "The autoland: down the glide path onto " + padName(s.autoland[OC_AL_PAD]) : std::string("No autoland: ") + autolandRefusal(whole(s.autoland[OC_AL_REFUSED]))); break;
     case Asked::Scene:
         if (yes) {
+            const SceneView& v = SCENE_VIEWS[p.detail];
+            scene_ = p.detail;
             hands_ = found();
             skip_ = Skip::None;
             clock_.setWarp(1);
             clock_.settle();
+            view_ = v.view;
+            look_ = Look{};
+            look_.az = v.az;
+            look_.el = v.el;
+            look_.dist = v.dist;
+            homeward_ = v.homeward;
+            homePhase_ = 0;
+            help_ = false;
             say(std::string("Start: ") + sceneName(p.detail));
-        } else if (++sceneTries_ < OC_SCENE_COUNT - 1) nextScene(scene_);
-        else say(sceneTries_ > OC_SCENE_COUNT - 1 ? std::string("Not built yet: a start ") + sceneName(p.detail) : "The start points are not built yet");
+        } else if (++sceneTries_ < OC_SCENE_COUNT) nextScene(p.detail);
+        else say(std::string("Not built yet: a start ") + sceneName(p.detail));
         break;
     case Asked::World:
         if (!yes) say("The Ring changes only while the craft is clear of it, " + num(OC_WORLD_CLEAR_M / 1000, 0) + " km off and more");
@@ -526,9 +563,15 @@ const Picture& Desk::frame(double seconds, const Sticks& sticks) {
     seconds = seconds > 0 ? std::fmin(seconds, 0.25) : 0;
     hold(seconds, sticks);
 
-    // The time. A skip runs in pieces, two of them in the queue at most, and the clock stands meanwhile.
+    // The time. A skip runs in pieces, two of them in the queue at most, and the clock stands meanwhile. It stands as well
+    // while a start point is being fetched, which can take the core a few frames: a flight begins where its scene puts it.
     double part = 1;
-    if (skip_ != Skip::None) {
+    bool fetching = false;
+    for (const Pending& p : pending_) fetching = fetching || p.what == Asked::Scene;
+    if (fetching) {
+        clock_.settle();
+        next_.steps = 0;
+    } else if (skip_ != Skip::None) {
         clock_.settle();
         next_.steps = outstanding_.size() < 2 ? SKIP_STEPS : 0;
         next_.until = skip_ == Skip::Orbit ? Until::Orbit : Until::Burn;

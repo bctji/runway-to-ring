@@ -176,7 +176,7 @@ private:
     bool announce_ = false;
     double engagedAt_ = 0;
     int lastDeckCrew_ = OC_AUTO_DECK;
-    int scene_ = 0, sceneTries_ = 0;
+    int scene_ = OC_SCENE_RUNWAY, sceneTries_ = 0;   // the start point last chosen, where a restart goes back to
 
     bool cut_ = true, help_ = false, sketch_ = true;
     int place_ = 0;                   // which camera, and what stood still, in the last picture: another is a cut

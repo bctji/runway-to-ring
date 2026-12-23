@@ -1,7 +1,7 @@
 // Keys.h - what the player can ask for, and with which key: one table, for the engine's input, the help and the guide.
 //
-// The keys are the page's (web/src/input.js), so that nobody has to learn them twice. A key is named as Unreal names it
-// (EKeys, in InputCoreTypes.h: an FKey is made from its name), which is only text here. MIT.
+// The keys are the page's (web/src/input.js), so that nobody has to learn them twice, but for the two that the engine
+// keeps for itself. A key is named as Unreal's EKeys has its member (InputCoreTypes.h), which is only text here. MIT.
 #pragma once
 
 #include "Api.h"

@@ -29,16 +29,16 @@ const PressKey PRESSES[] = {
     {Press::Full, "Z", false},               {Press::Cut, "X", false},
     {Press::Restart, "BackSpace", false},
     {Press::Director, "Eight", false},
-    {Press::Vectoring, "Tilde", false},
+    {Press::Vectoring, "N", false},          // the nozzle. The page's is ~, which opens the engine's console
     {Press::NextScene, "Backslash", false},
     {Press::Tour, "Zero", false},
     {Press::Walk, "Enter", false},
     {Press::Ball, "F", false},
     {Press::Help, "H", false},
-    {Press::Lines, "F3", false},
+    {Press::Lines, "Nine", false},
     {Press::SaveTape, "F6", false},
     {Press::World, "F7", false},
-    {Press::FlyTape, "F9", false},
+    {Press::FlyTape, "F6", true},
 };
 
 // The signs are the core's: pitch up, roll and yaw right, thrust along body x, y and z (down). A stick's Y is up in
@@ -79,12 +79,12 @@ const HelpRow HELP[] = {
     {"V", "view: chase, cockpit, from the Ring"},
     {"mouse, wheel", "look round the craft, zoom"},
     {"8", "the flight director on / off"},
-    {"~", "thrust vectoring on / off"},
-    {"\\", "start at: the air, orbit, the Ring, in turn"},
+    {"N", "thrust vectoring on / off"},
+    {"\\", "start at: ten places, from the runway to the Ring and home, in turn"},
     {"F7", "the Ring roofed / open, while clear of it"},
-    {"F6  F9", "write this flight's tape;  fly the last one again"},
-    {"F3", "the shapes as lines"},
-    {"Backspace", "start again"},
+    {"F6, Shift-F6", "write this flight's tape;  fly the last one again"},
+    {"9", "the shapes as lines"},
+    {"Backspace", "start again, at the start point last chosen"},
     {"H", "this help"},
 };
 
