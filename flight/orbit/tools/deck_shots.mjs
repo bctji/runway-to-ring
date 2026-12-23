@@ -122,7 +122,7 @@ async function session(browser, { page, world, tier, hour, names, shots, out, w,
   p.setDefaultTimeout(LONG);
   p.on('pageerror', (e) => errors.push(e.message));
   p.on('console', (m) => { if (m.type() === 'error' || /THREE|WebGL|shader/i.test(m.text()) && !/ReadPixels/.test(m.text())) errors.push(m.text().slice(0, 3000)); });
-  await p.goto(`${pathToFileURL(page).href}?q=${tier}&res=fixed&at=775${world === 'open' ? '&world=open' : ''}`, { timeout: LONG });
+  await p.goto(`${pathToFileURL(page).href}?q=${tier}&res=fixed&at=775&world=${world}`, { timeout: LONG });
   await p.waitForFunction(() => window.orbitSketch || /^Failed/.test((document.querySelector('#status') || {}).textContent || ''), null, { timeout: LONG });
   const failed = await p.evaluate(() => { const e = document.getElementById('status'); return e && e.className === 'failed' ? e.textContent : ''; });
   if (failed) throw new Error(`the page failed to start: ${failed}\n${errors.join('\n')}`);

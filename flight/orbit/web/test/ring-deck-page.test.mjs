@@ -77,7 +77,7 @@ for (const [tier, world] of [['medium', 'open'], ['medium', 'roofed'], ['ultra',
   test(`at ${tier}, the ${world} Ring's deck: no shader complains, the plating is bright under the floods and dark without them`, { skip: why, timeout: 600000 }, async () => {
     const browser = await chromium.launch({ args: ARGS });
     try {
-      const { p, errors } = await open(browser, `q=${tier}${world === 'open' ? '&world=open' : ''}`, { width: 256, height: 144 });
+      const { p, errors } = await open(browser, `q=${tier}&world=${world}`, { width: 256, height: 144 });
       const r = await p.evaluate(async () => {
         const o = window.orbitSketch, R = o.renderer, gl = R.getContext(), out = {};
         o.command('approach'); window.until_('s.portRange < 5'); o.command('deck'); window.until_('k.phase === 7 && s.auto === 0');

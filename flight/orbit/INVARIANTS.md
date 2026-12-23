@@ -80,6 +80,31 @@ Known gaps:
   low one step only, so the far part of a long shadow is missing there.
 - **GS4.** The spokes' shadow is a lattice's average (two fifths of the light) round a solid lift tube, not each member's.
 
+### The flight deck's picture
+
+What the drawing of the flight deck promises (README, "The flight deck, as a place"). Each is shown able to fail by the change named, but where it says so.
+
+| # | Invariant | Why it holds | Enforced by |
+|---|---|---|---|
+| F1 | **Nothing drawn on the deck stands where craft fly**: nothing in the way or on a pad, nothing over 3.5 m within 48 m of the way's middle, nothing over 24.5 m but the walk's mast; and a craft on the 3° path and down onto any pad passes everything by 21 m, 15 m to a side of its line by 10. | One rule, `mayStand`, that the plan is held to. | `web/test/ring-deck.test.mjs`, "nothing stands in the way in…" (every half metre of all 501 things) and "a craft on its way down…" (the craft's ends, wingtips and fins along the path, both ways round: 23.9 m and 10.8 m measured). Able to fail: masts at 41 m; fences at 30. |
+| F2 | **What the core has on the deck is drawn where the core has it**: the deck, the pads, the walk's hangar and mast. | The plan takes them from `RING.deck` and from `orbit_walk.h`'s numbers. | The same file, "the deck is the core's" and "the walk's hangar and mast…", against the header. |
+| F3 | **Every pool of light has its lamp, and every thing in its way a shadow.** | One list of lamps is baked into the light's map and drawn as points and as posts. | "every pool of light lies under its lamp…": under each lone post what its power and height give; the way in dark; behind a shed darker than before it; "a pad's four floods cross on it…". Able to fail: shadows not cast. |
+| F4 | **While a drive is lit no one is nearer a pad's middle than its fence; and no one ever walks or drives through what stands there**, over every tenth of a second or so of the crew's work on each pad, both ways round, and a quarter of an hour of the deck's day. | Everyone's way is worked out from the plan. The crew's clock runs back while the drive is lit. | "the pad's crew wait behind the fence…" and "the rest of the deck's day…"; in the page, `ring-deck-page.test.mjs`. It found crew who never arrived, and tanks across a road. Able to fail: a crew that starts at once; trucks that do not wait. |
+| F5 | **The Sun reaches the deck just where a straight line to it is clear**, in either world, softened over its own width. | `deckOver`: the open Ring's own (S5), and in the roofed one the bulkheads' tops. | "the Sun reaches the deck…": 1,500 places and Suns in each world against the line walked in 2 m steps to the wheel's far side. Able to fail: no bulkheads. |
+| F6 | **A pad's floods are up for the craft on its way to it, and only then; the craft is lit by them.** | `yoursNow` reads the crew's landing, the autoland's, the pilot's hold. | `ring-deck-page.test.mjs`, a whole landing at low: a quarter before, full on the way, the others not; the plating under them at least half as bright again as without them, at medium in both worlds and at ultra. |
+| F7 | **No shader of the deck's leans on what GLSL leaves undefined or loose** (as S9), and none complains at any tier. | Written so; what moves is stepped off from places worked out on the page. | "no shader of the deck's leans…" scans the sources; the page's tests fail on any complaint. Able to fail: a `smoothstep` from high to low. |
+
+Known gaps:
+
+- **GF1.** What stands on the deck is not solid to a craft: flown by hand into a mast or a parked craft, it goes through the picture. To a person walking, only
+  the walk's own hangar, mast and end walls are solid (`standing()` in `ring-deck-plan.js` has the rest, as boxes, for the walk to take).
+- **GF2.** The craft's own shadow is worked out from a flat plan of it, not drawn: it has no gear, and it falls on the plating, not on the trucks.
+- **GF3.** Under the floods people and trucks throw soft dark shapes, not their own outlines; things that stand throw theirs only from the lamps that never move.
+- **GF4.** The hangars, the arrivals hall and the signal house are rooms worked out behind a flat face: from inside a mouth there is nothing there.
+- **GF5.** The craft's reflection in the wet plating is not drawn; its lamps', the floods' and the walls' are.
+- **GF6.** The gratings, the floods and the crew carry a state from frame to frame by the flight's clock; where that clock jumps (a start point, a skip) they are put where they
+  would be had the craft stood there since its last touchdown, not where the skipped minutes would have left them.
+
 ## The tolerances, and where they come from
 
 - **Rounding.** A step rounds r and v to doubles, a unit roundoff u = 2⁻⁵³ of each (`unit-roundoff`).
