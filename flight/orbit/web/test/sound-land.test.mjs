@@ -3,19 +3,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ALERTS, GAP, ORDER, PROP_LAST, PROP_LOW, SAYINGS, TIMES, newWatch, watchFor } from '../src/sound-alerts.js';
-import { LEAFY, PLAIN, landHeard, newPlace } from '../src/sound-land.js';
+import { KINDS, POOL, SPOKE_S } from '../src/ring-land.js';
+import { LAND_PLAN, LEAFY, landHeard, newPlace, shares } from '../src/sound-land.js';
 import { Engine } from '../src/sound.js';
 import { fakeAudio } from './fake-audio.mjs';
 
 const near = (a, b, tol, what = '') => assert.ok(Math.abs(a - b) <= tol, `${what} ${a} is not ${b} within ${tol}`);
 const FACING = { spinward: [0, 1], back: [0, -1] };   // the right hand, facing spinward: toward +c
-const all = (kind) => ({ kindAt: () => kind, waterAt: () => -1000, falls: [] });
+const all = (kind) => ({ kindAt: () => kind, waterAt: () => -2000, falls: [] });
 const hear = (plan, s = 1000, c = 0, h = 1.7, right = FACING.spinward, breeze = 1.1) => ({ ...landHeard(plan, s, c, h, right, breeze, newPlace()) });
 
 test('in the middle of a wood it is all leaves, in a street all town, and in a field hardly either', () => {
   const wood = hear(all('wood')), town = hear(all('town')), meadow = hear(all('meadow'));
-  assert.ok(wood.leaves > 0.95 && wood.town === 0);
-  assert.ok(town.town > 0.95 && town.leaves < 0.5);
+  assert.ok(wood.leaves > 0.85 && wood.town === 0);   // not quite all: past the rim walls there is no ground
+  assert.ok(town.town > 0.75 && town.leaves < 0.5);
   assert.ok(meadow.leaves < 0.45 && meadow.town === 0 && meadow.water === 0);
   near(wood.leavesPan, 0, 1e-9, 'from all round');
   assert.ok(hear(all('wood'), 1000, 0, 1.7, FACING.spinward, 0.4).leaves < 0.3 * wood.leaves, 'a still hour, still leaves');
@@ -24,9 +25,18 @@ test('in the middle of a wood it is all leaves, in a street all town, and in a f
 });
 
 test('a wood on one side is heard from that side, and from the other when the listener turns round', () => {
-  const plan = { kindAt: (s, c) => (c > 20 ? 'wood' : 'meadow'), waterAt: () => -1000, falls: [] };
+  const plan = { kindAt: (s, c) => (c > 20 ? 'wood' : 'meadow'), waterAt: () => -2000, falls: [] };
   const a = hear(plan), b = hear(plan, 1000, 0, 1.7, FACING.back);
   assert.ok(a.leavesPan > 0.3 && near(a.leavesPan, -b.leavesPan, 1e-9) === undefined, `${a.leavesPan}`);
+});
+
+test('in a sheet of air what is far away counts for more: a town half a kilometre off all round is most of its murmur, a wood\'s leaves not', () => {
+  const town = shares(10), leaves = shares(31), sum = (l, from) => l.slice(from).reduce((a, b) => a + b, 0);
+  near(sum(town, 0), 1, 1e-12); near(sum(leaves, 0), 1, 1e-12);
+  assert.ok(sum(town, 5) > 0.45 && sum(leaves, 5) < 0.15, `${sum(town, 5).toFixed(2)}, ${sum(leaves, 5).toFixed(2)}`);
+  // with nothing lost on the way, each ring past the air's depth is twice as wide and counts twice
+  const free = shares(0);
+  near(free[7] / free[6], 2, 0.01); near(free[1] / free[0], 1, 0.01, 'and near by all alike');
 });
 
 test('water: full at its edge, 3 dB less each time it is twice as far, from the side it is on', () => {
@@ -35,15 +45,31 @@ test('water: full at its edge, 3 dB less each time it is twice as far, from the 
   assert.ok(at(2).water > 0.95);
   near(20 * Math.log10(at(16).water / at(32).water), 3.01, 0.15);
   assert.ok(at(20).waterPan < -0.5 && hear(plan, 1000, -35).waterPan > 0.5, 'on +c, facing spinward, it is on the left');
-  assert.equal(at(500).water, 0);
+  assert.ok(at(450).water < 0.05);
 });
 
 test('a fall is heard a long way along the open band, louder as it is nearer, and from its side', () => {
-  const plan = { kindAt: () => 'meadow', waterAt: () => -1000, falls: [{ s: 1000, c: 440, w: 9 }] };
+  const plan = { kindAt: () => 'meadow', waterAt: () => -2000, falls: [{ s: 1000, c: 440, w: 9 }] };
   const near1 = hear(plan, 1000, 432), far = hear(plan, 1000, 0), farther = hear(plan, 1900, 0);
   assert.ok(near1.falls > 0.9 && far.falls < near1.falls && farther.falls < far.falls && farther.falls > 0.005, `${near1.falls}, ${far.falls}, ${farther.falls}`);
   assert.ok(far.fallsPan > 0.5);
-  assert.deepEqual(Object.keys(hear(PLAIN)).sort(), Object.keys(newPlace()).sort());
+});
+
+test('the Ring\'s own land sounds as it is drawn: its woods of leaves, its towns of streets, its lakes of water, the walls\' falls at their feet', () => {
+  const woods = [], towns = [], lakes = [];
+  for (let s = 4000; s < 31000; s += 130) for (const c of [-300, -150, 150, 300]) {
+    const kind = LAND_PLAN.kindAt(s, c);
+    if (kind === 'wood') woods.push(hear(LAND_PLAN, s, c)); else if (kind === 'town') towns.push(hear(LAND_PLAN, s, c)); else if (kind === 'water') lakes.push(hear(LAND_PLAN, s, c));
+  }
+  const mean = (list, k) => list.reduce((a, b) => a + b[k], 0) / list.length;
+  assert.ok(woods.length > 20 && towns.length > 10 && lakes.length > 5, `${woods.length} woods, ${towns.length} streets, ${lakes.length} on the water`);
+  assert.ok(mean(woods, 'leaves') > 1.6 * mean(towns, 'leaves') && mean(towns, 'town') > 3 * mean(woods, 'town'), 'leaves in the woods, streets in the towns');
+  assert.ok(mean(lakes, 'water') > 2 * mean(towns, 'water'));
+  assert.ok(hear(LAND_PLAN, SPOKE_S + 64, POOL.c - 6).falls > 0.8, 'at the foot of a fall by a spoke');
+  // in the middle of the flight deck nothing grows and nothing runs: what is heard is a way off
+  const deck = hear(LAND_PLAN, 2618, 0);
+  assert.ok(deck.leaves < 0.1 && deck.water < 0.1 && deck.town > 0.05 && deck.town < 0.5 && deck.falls > 0 && deck.falls < 0.2, JSON.stringify(deck));
+  for (const k of Object.keys(LEAFY)) assert.ok(KINDS.includes(k), `${k} is no kind of ground the plan has`);
 });
 
 // ---- the alerts ------------------------------------------------------------------------------------

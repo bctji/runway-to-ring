@@ -8,7 +8,7 @@
 import { RING } from './core.js';
 import { heightOf } from './frames.js';
 import { AIR_TOP_M, airAt, airTable, sigmaIn } from './ring-air.js';
-import { PLAIN, landHeard, newPlace } from './sound-land.js';
+import { LAND_PLAN, landHeard, newPlace } from './sound-land.js';
 import { newWatch, watchFor } from './sound-alerts.js';
 import { rng } from './sound-beds.js';
 import { joinSound, joined, onJoin, taken } from './sound-bus.js';
@@ -52,7 +52,7 @@ const st = {
   // deck and the sky, the velocity through it; what the land about the ear sounds like, and when it was last asked
   camWas: new Float64Array(3), earWas: { h: 0, y: 0, arc: 0 }, earSpeed: 0,   // where the ear was, and how fast it goes through the air
   table: null, airSound: C0, earAt: { h: 0, y: 0, arc: 0 }, ways: new Float64Array(4), through: new Float64Array(3), mirrorsOf: 0,
-  plan: PLAIN, place: newPlace(), placeAt: -1e9, right: new Float64Array(2),
+  place: newPlace(), placeAt: -1e9, right: new Float64Array(2),
   atOnce: false,       // the beds made when they are wanted, not between frames
   scene: null,         // a scene another part asked for, or null: found from who draws the frame
   set: { heat: NaN, lift: 0, walk: NaN, surface: 'grass', path: NaN },
@@ -342,9 +342,10 @@ function landFor(arc, y, h, right, breeze, i) {
   const now = st.ac.currentTime;
   if (!(now - st.placeAt < 0.25) || now < st.placeAt) {
     st.placeAt = now;
-    landHeard(st.plan, arc, y, Math.max(0, h), right, breeze, st.place);
+    landHeard(LAND_PLAN, arc, y, Math.max(0, h), right, breeze, st.place);
   }
   Object.assign(i, st.place);
+  i.breeze = breeze;
 }
 
 // One frame of sound: the mix onto the instrument, and the moments that happened since the last.
@@ -563,8 +564,6 @@ const api = {
     return true;
   },
   join: joinSound,   // a voice of the caller's own, on a bus of its own (sound-bus.js)
-  // The land's plan, for what is heard about a listener in the open Ring (sound-land.js, landHeard, says what it is asked).
-  land(plan) { st.plan = plan && plan.kindAt && plan.waterAt && plan.falls ? plan : PLAIN; return st.plan === plan; },
   // For the sound's laboratory: every bed made when it is wanted, whatever the frame waits.
   atOnce() { st.atOnce = true; },
   volume(v) { return v === undefined ? st.volume : setVolume(v); },
@@ -572,6 +571,7 @@ const api = {
   get on() { return audible(); },
   get state() { return st.failed ? `failed: ${st.failed}` : !st.ac ? (st.wanted ? 'waiting for a key or a tap' : 'off') : st.wanted ? st.ac.state : 'muted'; },
   get context() { return st.ac; },
+  get making() { return { left: SHARED.queue.length, longest: SHARED.longest }; },   // the beds still to be made, and the longest a frame waited for one, ms
   get engine() { return st.engine; },   // the instrument, for the page's tests to watch
   get targets() { return st.mix; },
   // The level leaving the instrument, root mean square over the last few milliseconds: for a test to see that it sounds.

@@ -70,8 +70,8 @@ export const LEVEL = {
   airy: 0.05,          // its air handling
   leaves: 0.1,         // the open Ring: among trees, in its breeze
   water: 0.13,         // at the water's edge
-  falls: 0.32,         // at the foot of a fall
-  town: 0.09,          // in a street
+  falls: 0.3,          // at the foot of a fall
+  town: 0.12,          // in a street
   wheel: 0.055,        // the wheel's own turning, through whatever stands on it
   draught: 0.06,       // the wind where a lift's doors stand open
   rush: 0.1,           // a lift's car at its cruise: the air in the tube, the rails
@@ -280,6 +280,7 @@ export function newInputs() {
     open: 0,         // 1 in the open Ring's air, flying or walking: its echo, and its place
     onRing: 0,       // 1 while the craft stands on the Ring: the wheel's own turning is felt through its legs
     leaves: 0, leavesPan: 0, water: 0, waterPan: 0, falls: 0, fallsPan: 0, town: 0, townPan: 0,   // 0..1 each, as near as the ear is (sound-land.js)
+    breeze: 0,       // m/s, the air moving over the floor where the ear is
     lift: 0,         // 0..1, a lift's motor under load, as near it as the ear is
     car: 0,          // 0..1, the speed of the car the ear rides in, of its cruise
     canal: 0,        // 0..1, the roofed band's canal, as heard from here (canalHeard)
@@ -313,6 +314,7 @@ export function newMix() {
 // What the cabin's wall lets in of what the air brings to it, the high notes gone (sound.js's `wall`): the drive's, and the
 // place's when the craft stands in one.
 export const WALL = { jet: 0.5, place: 0.4 };
+export const FAR = 0.45;
 export const OUTSIDE = 0.75;       // what a camera outside is given of it all: the ground sends the drive's sound to it twice
 
 // The air as a carrier of sound, its density over sea level's: none under NO_AIR, about 120 km up, where a molecule flies
@@ -372,7 +374,9 @@ export function mix(i, out) {
   // A camera that keeps up with the craft goes through the air as fast, and has a rush of its own: the one thing it still
   // hears past the speed of sound, when it is out of the drive's cone, and it thins with the air to nothing
   const own = Math.max(0, num(i.earSpeed)), ownQ = 0.5 * RHO0 * earAir * own * own;
-  out.eyeWind = flight && outside ? LEVEL.eyeWind * Math.min(1.1, Math.pow(ownQ / Q_REF, 0.6)) : 0;
+  // (and in the open Ring, standing still, the breeze on the ear)
+  const breath = open && (outside || !flight) ? 0.05 * rEar * Math.pow(Math.max(0, num(i.breeze)) / 1.1, 1.5) : 0;
+  out.eyeWind = Math.max(flight && outside ? LEVEL.eyeWind * Math.min(1.1, Math.pow(ownQ / Q_REF, 0.6)) : 0, Math.min(0.1, breath));
   out.eyeWindRate = 0.4 + 0.5 * Math.min(1.3, own / 330);
 
   // an entry: the shock's hot gas over the skin, as loud as the heating
@@ -468,13 +472,14 @@ export function mix(i, out) {
   // hear small things again: the place comes back slowly (sound.js follows it so), which is when it is noticed.
   const drive = Math.max(out.roar, out.wash) * (outside ? out.out : out.jetAboard) + (outside ? 0 : 0.6 * out.vib);
   const hushed = 1 - 0.9 * smooth(0.03, 0.35, drive), there = open && (flight || land) ? 1 : 0;
-  out.leaves = there * LEVEL.leaves * sat(num(i.leaves));
+  // (A loudspeaker has not an ear's range: what is far is given nearer the level of what is near than it is, FAR.)
+  out.leaves = there * LEVEL.leaves * Math.pow(sat(num(i.leaves)), FAR);
   out.leavesPan = clamp(num(i.leavesPan), -1, 1);
-  out.water = there * LEVEL.water * sat(num(i.water));
+  out.water = there * LEVEL.water * Math.pow(sat(num(i.water)), FAR);
   out.waterPan = clamp(num(i.waterPan), -1, 1);
-  out.falls = there * LEVEL.falls * sat(num(i.falls));
+  out.falls = there * LEVEL.falls * Math.pow(sat(num(i.falls)), FAR);
   out.fallsPan = clamp(num(i.fallsPan), -1, 1);
-  out.town = there * LEVEL.town * sat(num(i.town));
+  out.town = there * LEVEL.town * Math.pow(sat(num(i.town)), FAR);
   out.townPan = clamp(num(i.townPan), -1, 1);
   out.wheel = LEVEL.wheel * (inRing || num(i.onRing) > 0.5 ? 1 : 0);
   out.place = there && (outside || land) ? rEar * hushed : 0;
