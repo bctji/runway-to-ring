@@ -8,6 +8,7 @@ struct GuardState {
     int on;            // the pilot's switch (oc_guard): off at reset
     int flying;        // 1 while it has the craft
     int doing;         // OC_GUARD_DO_*: what it is doing with it
+    int plan;          // what the recovery is after, while it flies: away, a landing, a glide to one
     int silent;        // OC_GUARD_NO_*: why it is not watching, while it is on
     int hopeless;      // 1 while even its recovery does not clear the ground from here
     int saves;         // how often it has taken the craft since the flight began
