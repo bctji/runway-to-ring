@@ -228,7 +228,7 @@ test('the page says why it will not let somebody out, and where it will', { skip
   assert.match(words(open, { settling: true }).say, /crew/);
   const c = new Core(await require(built)());
   c.reset();
-  assert.match(wayOut({ refusal: new WalkCore(c.m).refusal(PLACE.craft), docked: false }).say, /docked at the hub, or standing on the open Ring/);
+  assert.match(wayOut({ refusal: new WalkCore(c.m).refusal(PLACE.craft), docked: false }).say, /dock there first.*on a pad of the open Ring/);
   assert.match(wayOut({ refusal: NO.drive, docked: false }).say, /drive is lit.*\(X\)/);
   assert.match(wayOut({ refusal: NO.drive, docked: false, touch: true }).say, /THR/);
   assert.deepEqual(wayOut({ refusal: NO.craft, docked: true }), { place: PLACE.hatch }, 'docked, the hub\'s own way in');
