@@ -15,6 +15,8 @@
 
 #include <string>
 
+#include "Quiet.h"
+
 ARtrCraft::ARtrCraft()
 {
 	PrimaryActorTick.bCanEverTick = false;   // it is drawn when there is a Picture, not when it is ticked

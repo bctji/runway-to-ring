@@ -4,6 +4,8 @@
 
 #include <cstring>
 
+#include "../Quiet.h"
+
 namespace rtr {
 
 void read(Snapshot* s) {

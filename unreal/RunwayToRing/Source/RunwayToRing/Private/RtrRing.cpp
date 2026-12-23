@@ -11,6 +11,8 @@
 #include "RtrShapes.h"
 #include "RtrSim.h"
 
+#include "Quiet.h"
+
 ARtrRing::ARtrRing()
 {
 	PrimaryActorTick.bCanEverTick = false;

@@ -2,6 +2,8 @@
 
 #include "Bridge/Moment.h"
 
+#include "../Quiet.h"
+
 namespace rtr {
 
 Moment moment(const Snapshot& a, const Snapshot& b, double f) {

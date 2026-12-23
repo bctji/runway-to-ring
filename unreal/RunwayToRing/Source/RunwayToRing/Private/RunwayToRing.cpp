@@ -7,6 +7,8 @@
 
 #include "RtrLog.h"
 
+#include "Quiet.h"
+
 DEFINE_LOG_CATEGORY(LogRunwayToRing);
 
 IMPLEMENT_MODULE(FDefaultModuleImpl, RunwayToRing);

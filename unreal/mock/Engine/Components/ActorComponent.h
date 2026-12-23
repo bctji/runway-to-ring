@@ -14,6 +14,8 @@ class UActorComponent : public UObject
 	virtual void Activate(bool bReset) { (void)bReset; bActive = true; }
 	virtual void Deactivate() { bActive = false; }
 	virtual void BeginPlay() {}
+	void MarkRenderStateDirty() { ++Dirtied; }
 
 	bool bRegistered = false, bActive = false;
+	int Dirtied = 0;   // how often it was asked to be made again for the renderer
 };

@@ -8,6 +8,8 @@
 #include "NiagaraSystem.h"
 #include "Sound/SoundBase.h"
 
+#include "Quiet.h"
+
 void URtrEffects::Draw(const rtr::Picture& Picture)
 {
 	if (Names.Num() == 0)

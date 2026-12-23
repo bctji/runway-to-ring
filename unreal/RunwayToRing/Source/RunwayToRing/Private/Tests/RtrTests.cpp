@@ -23,6 +23,8 @@
 #include "RtrConvert.h"
 #include "RtrPlayerController.h"
 
+#include "../Quiet.h"
+
 // The core, as this compiler made it, flies the flight it should: Bridge/Proof.h.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRtrCrewToOrbitTest, "RunwayToRing.CrewToOrbit", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FRtrCrewToOrbitTest::RunTest(const FString& Parameters)

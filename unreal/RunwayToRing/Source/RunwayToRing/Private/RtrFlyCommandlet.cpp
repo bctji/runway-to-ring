@@ -2,6 +2,7 @@
 
 #include "RtrFlyCommandlet.h"
 
+#include "HAL/FileManager.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 
@@ -12,6 +13,8 @@
 
 #include <memory>
 #include <string>
+
+#include "Quiet.h"
 
 int32 URtrFlyCommandlet::Main(const FString& Params)
 {

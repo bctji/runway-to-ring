@@ -13,6 +13,8 @@
 #include <cstring>
 #include <utility>
 
+#include "../Quiet.h"
+
 namespace rtr {
 
 namespace {
@@ -277,7 +279,8 @@ bool readGlb(const unsigned char* bytes, size_t size, std::vector<Shape>* shapes
         at += length;
     }
     if (json.empty() || !Reader(json.data(), json.size()).read(&f.json)) return f.no("its JSON does not read");
-    for (const Json& e : f.json["extensionsRequired"].list) return f.no("it needs " + e.text + ", which this does not read");
+    const std::vector<Json>& needs = f.json["extensionsRequired"].list;
+    if (!needs.empty()) return f.no("it needs " + needs[0].text + ", which this does not read");
     const Json& scene = f.json["scenes"].at((size_t)f.json["scene"].whole(0));
     if (!scene.is()) return f.no("no scene in it");
     for (const Json& n : scene["nodes"].list) if (!walk(f, n.whole(-1), Place{}, 0, shapes)) { shapes->clear(); return false; }

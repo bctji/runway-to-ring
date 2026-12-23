@@ -5,6 +5,7 @@
 #include "DrawDebugHelpers.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
+#include "HAL/FileManager.h"
 #include "HAL/IConsoleManager.h"
 #include "Interfaces/IPluginManager.h"
 #include "Materials/Material.h"
@@ -20,12 +21,17 @@
 
 #include <string>
 
-// Which way round a triangle's corners go when its front is seen is on no page of Epic's that was found. The bridge winds
-// them clockwise to the eye, as sample code for this component commonly does. If the craft looks hollow, its far side seen
-// through its near one, that was wrong: rtr.Flip 1, then Play again, turns every shape made by code inside out.
+#include "Quiet.h"
+
+// The bridge winds its triangles so that cross(b - a, c - a) points out of the face (Bridge/Shapes.h). The engine takes the
+// other side for the front: "cross product of consecutive face vertices opposes the stored normal direction (DirectX / UE
+// renderer convention)", says its page of
+// https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Plugins/RigLogicModule/EFaceWindingOrder?application_version=5.8
+// So every shape is turned over as it is handed to the engine. If the craft looks hollow all the same, its far side seen
+// through its near one: rtr.Flip 1, and Play again.
 static TAutoConsoleVariable<int32> CVarRtrFlip(
 	TEXT("rtr.Flip"), 0,
-	TEXT("1: the shapes made by code are turned inside out. For an engine found to draw their backs. Read when Play begins."),
+	TEXT("1: the shapes made by code are handed over the other way round. For an engine found to draw their backs. Read when Play begins."),
 	ECVF_Default);
 
 URtrPaint::URtrPaint()
@@ -46,7 +52,7 @@ namespace
 	void Section(UProceduralMeshComponent* Mesh, int32 Index, const rtr::Shape& Given, const FLinearColor& Colour)
 	{
 		rtr::Shape Shape = Given;
-		if (CVarRtrFlip.GetValueOnGameThread() != 0)
+		if (CVarRtrFlip.GetValueOnGameThread() == 0)
 		{
 			rtr::turnOut(&Shape);
 		}

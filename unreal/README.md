@@ -74,17 +74,31 @@ left out, and said, where there is none.
 | `unreal.clock`, `unreal.desk` | the steps do not depend on the frames; nothing jumps between two; a late core is carried over; the keys, the views, the start points | how it feels |
 | `unreal.tape` | the crew's flight ends with the core's hash at any frame rate; a flight by hand, the crews at the Ring and the walk fly again to the bit; a changed bit is found | that two compilers give the same: they need not (O12) |
 | `unreal.link` | nothing lost, nothing twice; the game waits no longer than it says. Its tests were also run once under ThreadSanitizer and AddressSanitizer, by hand, without a report | Unreal's threads |
-| `unreal.effects`, `unreal.shapes` | the numbers for particles and sound; the shapes stand where the core has weight on, docks and lands, and are wound one way | that the way is the engine's front: no page was found that says (`rtr.Flip`) |
+| `unreal.effects`, `unreal.shapes` | the numbers for particles and sound; the shapes stand where the core has weight on, docks and lands, and are wound one way | |
 | `unreal.words` | the page's lines, letter for letter, over 2,441 moments of five flights, but for one hint that means to differ; 20,000 numbers written as JavaScript writes them | the lines that are the plugin's own: the autoland's, the Ring's air's, the vectoring's, the director's |
 | `unreal.rig` | the craft's forty moving parts are where the page has them, to the last bits, over 4,360 moments that use every one | |
 | `unreal.readouts` | no block of the core's readouts is missing from the snapshot, and the proof's hash is the one `INVARIANTS.md` gives | |
 | `unreal.proof` | the proof an engine's build is asked for holds here | |
-| `unreal.engine` | the whole module compiled as C++20 with no exceptions and no run-time types, against `mock/`, and played: runway to Ring, tapes, a second world, no thread | **that Unreal takes it.** A stand-in is what its author believed of the engine |
+| `unreal.engine` | the whole module compiled as C++20 with no exceptions and no run-time types, against `mock/`, and played: runway to Ring, tapes, a second world, no thread; the first picture lit | **that Unreal takes it.** A stand-in is what its author believed of the engine |
 | `unreal.headers` | the classes' marks, by rules from Epic's pages and a few conventions | the real header tool |
 | `unreal.build_rules` | the C# rules compile against stand-in types and find the core in each place it may be | the real build tool |
 | `unreal.install_scripts` | the PC's scripts, by PowerShell 7.7 on Linux, against a folder that stands for an engine | Windows, and its PowerShell 5.1 |
 | `unreal.wrappers` | every file of the core has its two includes | |
 | `unreal.export` | the page's craft and Ring, exported, stand on the core's numbers | what Unreal's importer makes of them (`axes.glb` is for that) |
+
+**Read against the documentation.** On 2026-12-23 the engine side was read, class by class, against Epic's 5.8 pages by
+a reviewer who had not written it. Nothing was found that would surely not compile, and nothing that would crash. Three
+things would have spoiled the first picture, and are put right: every triangle showed the engine its back; the ground
+lay under the surface of the sky's own planet, where no sunlight comes; and the sky's light was taken from the middle
+of the Earth. `unreal.engine.the_first_picture_is_lit` holds all three as far as a stand-in can. One line would probably
+have stopped Microsoft's compiler.
+
+What no page was found for rests on memory, so it is the first place to look when something does not compile:
+`SetActorLocationAndRotation`, `GetWorldSettings`, `MarkRenderStateDirty`, `FindComponentByClass`, `TActorIterator`,
+`GetDefault`, `FPaths::FileExists`, `FDateTime::Now`, a delegate's `AddUObject` and `CreateStatic`, the default arguments
+that are left out, the C++ names of `EInputActionValueType`, `STATGROUP_Tickables`, `WITH_DEV_AUTOMATION_TESTS`; and three
+names of the engine's own assets: the basic shapes' material and its colour called *Color*, the *Mono* typeface,
+`/Engine/Maps/Entry`.
 
 Whether these can fail was tried on 2026-12-23, once and by hand: the plugin's code, its build rules, its scripts and
 its exporter were broken in 83 places, one at a time, in a copy. Eight got by. Each of those has a test now, and all

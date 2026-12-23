@@ -21,6 +21,8 @@
 
 #include <cstring>
 
+#include "Quiet.h"
+
 static TAutoConsoleVariable<float> CVarRtrMouse(
 	TEXT("rtr.Mouse"), 0.05f,
 	TEXT("How far the mouse turns the view: radians for one unit of the engine's mouse axis."),
