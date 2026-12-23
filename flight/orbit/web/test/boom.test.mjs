@@ -103,6 +103,8 @@ test('what is cold enough rains: a white cloud at the ground, a ghost at 10 km, 
   assert.equal(coneShape(0.85).on, 0);
   assert.equal(coneShape(1.1).on, 0);
   assert.ok(coneShape(0.99).on > 0.9 && coneShape(0.99).wide > coneShape(0.93).wide, 'widest at Mach 1');
+  let back = 0;
+  for (let M = 0.9; M < 1.06; M += 0.005) { const x = coneShape(M).shock; assert.ok(x <= back + 1e-9 && x > -16, `the shock went forward at Mach ${M.toFixed(3)}`); back = x; }
 });
 
 test('the shake is bounded whatever is put in, the same twice, rings down, and is an eighth for whoever asks for less', () => {
