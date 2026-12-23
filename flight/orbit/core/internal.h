@@ -80,6 +80,19 @@ const double CY_BETA = -0.6;
 const double CM_ALPHA = -0.30, CM_Q = -2.0, CM_CTRL = 0.25;
 const double CL_BETA = -0.08, CL_P = -0.35, CL_CTRL = 0.08;
 const double CN_BETA = 0.12, CN_R = -0.25, CN_CTRL = 0.04;
+// Past the burst, where a slender wing's vortices break up and it flies as a stalled plate (liftDrag, airForce,
+// airMoment and surfaceGrip in orbit_core.cpp). The two angles are read off Wentz and Kohlman's measured wings for this
+// craft's edge, swept 73.7 degrees (web/src/craft-shape.js), and the plate's push is Viterna and Corrigan's; the rest is
+// chosen, and docs/provenance.md, 1h, says by what. The Mach numbers are a choice made openly: README, "Past the stall".
+const double ALPHA_BURST = 34 * D2R;           // the burst has come up from the wake to the trailing edge
+const double ALPHA_APEX = 51 * D2R;            // and now it is at the apex: no vortex is left whole
+const double MACH_BURST = 1.0, MACH_WHOLE = 1.5;   // it counts in full up to the first, and not at all from the second
+const double CN_PLATE = 1.11 + 0.018 * SPAN * SPAN / S_REF;   // 1.149: a stalled plate broadside to the air
+const double CN_SWIRL = 0.35;                  // the share more that the burst vortices still give, by the cosine of the attack
+const double CD_TAIL = 0.08;                   // flying backward, the blunt tail's
+const double ARM_PLATE = 0.25, ARM_WALK = 0.125;   // chords the plate's push stands behind the centre of mass: broadside, and less nose-on
+const double CM_Q_PLATE = -0.8, CL_P_PLATE = -0.19, CL_P_BURST = 0.20;   // the pitch damping left, the roll's, and what the burst crossing the wing takes off it
+const double CL_BETA_PLATE = -0.05;            // the fins' own part: the wing's, from its sweep, goes with its vortices
 const double RCS_ANG[3] = {0.15, 0.10, 0.10};   // rad/s2 the thrusters can give, about x, y, z
 const double TVC_ANG = 0.35;                    // rad/s2 the gimballed drive gives in pitch and yaw
 // Jet-borne (deck.cpp): the drive swivels from aft to straight down through the centre of mass, and in its
@@ -94,7 +107,10 @@ const V3 GEAR[3] = {{10.0, 0, 3.0}, {-3.0, -3.5, 3.0}, {-3.0, 3.5, 3.0}};   // n
 const double GEAR_K[3] = {1.3e6, 2.0e6, 2.0e6}, GEAR_C[3] = {2.0e5, 3.0e5, 3.0e5};
 
 void liftDrag(double alpha, double mach, double* cl, double* cd);
-V3 airMoment(double qbar, double tas, double alpha, double beta, V3 w);   // body axes, N m
+V3 airForce(double alpha, double beta, double mach, V3 along);   // the air's push over qbar S, body axes; along: the unit way through it
+V3 airMoment(double qbar, double tas, double alpha, double beta, double mach, V3 w);   // body axes, N m
+V3 surfaceGrip(double alpha, double beta, double mach);   // what the surfaces have left of their power about x, y and z: 1 below the burst
+double burstShare(double alpha, double mach);   // 0 to 1: how much of the wing's vortex flow has burst
 
 // ---- the flight's fixed numbers (chosen) --------------------------------------------------------
 
