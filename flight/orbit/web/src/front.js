@@ -11,7 +11,7 @@ import { reachesOrbit } from './scenes-cards.js';
 // The buttons, by the command each gives, in the order they stand in. A button no group names (another part's, new) goes to
 // the end of the last, so none is lost.
 export const GROUPS = {
-  go: ['tour', 'tour-landing', 'scenes', 'show', 'world'],
+  go: ['tour', 'tour-landing', 'scenes', 'challenges', 'show', 'replay', 'world'],
   crew: ['crew', 'orbit', 'approach', 'dock', 'autoland', 'deck', 'takeoff', 'return', 'walk'],
   craft: ['gear', 'brake', 'sas-next', 'tv'],
   view: ['view', 'map', 'slower', 'faster'],
@@ -21,7 +21,7 @@ export const GROUPS = {
 // The key that does what the button does, shown on it where there is a keyboard, so that pressing it teaches the key.
 export const KEYS = {
   tour: '0', 'tour-landing': 'Shift-0', scenes: '\\', show: 'F4', crew: 'Space', orbit: 'O', approach: 'T', dock: 'P', deck: 'C', autoland: 'Shift-C', takeoff: '7', return: 'R', walk: 'Enter',
-  gear: 'G', brake: 'B', 'sas-next': '1–6', tv: '`', view: 'V', map: 'N', slower: ',', faster: '.', help: 'H', sound: 'Y', quality: '9', pads: '/', reset: 'Backspace',
+  replay: '[', gear: 'G', brake: 'B', 'sas-next': '1–6', tv: '`', view: 'V', map: 'N', slower: ',', faster: '.', help: 'H', sound: 'Y', quality: '9', pads: '/', reset: 'Backspace',
 };
 
 // The jobs of the crew's own, each with the mode that is it being done.
@@ -64,8 +64,8 @@ export const SHOWS = ['crew', 'orbit', ...Object.keys(JOBS), 'gear', 'brake'];
 
 // The five buttons between a phone's stick and its throttle, beside MORE: CREW, VIEW and TIME + always in the same places, so
 // that a thumb finds them unlooked, and two that go with the flight: what a pilot would reach for next. there: whether the
-// page has a button for a command.
-export function thumbs(s, offered, { deck = NOWHERE, hands = { brake: 0 }, there = () => true } = {}) {
+// page has a button for a command; again: a landing just made can be watched again (replay-view.js).
+export function thumbs(s, offered, { deck = NOWHERE, hands = { brake: 0 }, there = () => true, again = false } = {}) {
   const auto = Math.round(s.auto), byHand = auto === AUTO.off, near = s.peri > 150000 && s.ringRange < 50000;
   let next;
   if (s.crashed > 0) next = ['reset', 'scenes', 'tour'];
@@ -76,6 +76,7 @@ export function thumbs(s, offered, { deck = NOWHERE, hands = { brake: 0 }, there
   else if (auto === AUTO.return) next = ['return', 'map'];
   else if (near) next = ['dock', 'autoland', 'deck', 'return'];
   else next = ['orbit', 'return', 'map'];
+  if (again && s.crashed === 0 && (s.onGround > 0.5 || deck.onDeck > 0.5 || offered.has('walk'))) next.unshift('replay');
   const may = (c) => there(c) && (!GROUPS.crew.includes(c) || offered.has(c));
   const follow = [...next, 'scenes', 'map', 'sound'].filter((c, i, a) => may(c) && a.indexOf(c) === i);
   const first = offered.has('crew') ? 'crew' : follow.shift();

@@ -2,9 +2,9 @@
 // and their tallest tops the ray is walked, a step at a time, through heaps that stand where the globe's flat low
 // cloud lies (earth-cloud.js's lowAt), each the taller the thicker it is there, its sides broken into billows by the
 // noise blocks. So the field seen from orbit is the field flown through, and one goes into the other between 45 and 60 km
-// off, or as the eye climbs past 25 km. Drawn at a fraction of the picture's size into a texture of its own, which
-// the globe's shader lays over what it has drawn: cloud is soft, and a quarter of the pixels buys four times the
-// steps. MIT.
+// off, ever farther as the eye climbs over them, until past 50 km up there is only the flat. Drawn at a fraction of the picture's size
+// into a texture of its own, smoothed there, and laid by the globe's shader over what it has drawn: cloud is soft, and a
+// quarter of the pixels buys four times the steps. MIT.
 //
 // Lit as the flat cloud is, by the Sun through the air and by the sky; a heap's far side from the Sun is dark by what
 // stands between, its base grey, its thin edges bright against the light. Within, the near things take a fog of the
@@ -14,7 +14,16 @@ import * as THREE from 'three';
 import { FAIR } from './earth-weather.js';
 import { RE } from './frames.js';
 
-export const VOLUME = { near: 45000, far: 60000, low: 19000, high: 25000 };   // m: how far off the heaps give way to the flat cloud, and how high the eye
+// m: how far off the heaps give way to the flat cloud, for an eye among them; how much farther for each metre it stands
+// above `over`, whence a ray is through the layer in the fewer steps the higher the eye; and from how high it sees none.
+export const VOLUME = { near: 45000, far: 60000, more: 8, over: 4000, low: 38000, high: 52000 };
+export const REACH_GLSL = /* glsl */ `
+  // How much of the low cloud t off is a heap, and the rest of it flat.
+  float standing(float t) {
+    float more = ${VOLUME.more.toFixed(1)} * max(0.0, uAlt - ${VOLUME.over.toFixed(1)});
+    return 1.0 - smoothstep(${VOLUME.near.toFixed(1)} + 0.75 * more, ${VOLUME.far.toFixed(1)} + more, t);
+  }
+`;
 
 export const CUMULUS_GLSL = /* glsl */ `
   const float CU_BASE = ${FAIR.base.toFixed(1)};
@@ -52,28 +61,47 @@ export const CUMULUS_MAIN = /* glsl */ `
     if (uAlt > CU_TOP) { if (top.x > top.y || top.y < 0.0 || b >= 0.0) return; t0 = top.x; t1 = base.x < base.y ? base.x : top.y; }
     else if (uAlt > CU_BASE) { t0 = 0.0; t1 = base.x < base.y && b < 0.0 ? base.x : top.y; }
     else { if (ground > 0.0) return; t0 = base.y; t1 = top.y; }
-    t1 = min(t1, ${VOLUME.far.toFixed(1)});
+    t1 = min(t1, ${VOLUME.far.toFixed(1)} + ${VOLUME.more.toFixed(1)} * max(0.0, uAlt - ${VOLUME.over.toFixed(1)}));
     if (t0 >= t1) return;
     vec3 sunE = uToEcef * uSun, T, light = uSunE * skyLight(d, ground > 0.0, dot(d, uSun), T);
     float nu = dot(d, uSun), through = 1.0;
-    // a fixed dither, so that the steps show as grain and not as rings
-    float dither = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))));
-    float t = t0 + dither * (50.0 + 0.012 * t0), depth = 0.0, seen = 0.0, stride = 0.0;
+    // the start of the walk staggered over each block of 4 by 4 pixels, sixteen ways once each: the average over any such
+    // block, which the next pass takes (SMOOTH), has sixteen times the steps and nothing of the pattern
+    ivec2 at = ivec2(gl_FragCoord.xy) & 3;
+    int odd = at.x ^ at.y;
+    float dither = (float(((odd & 1) << 3) | ((at.y & 1) << 2) | (odd & 2) | (at.y >> 1)) + 0.5) / 16.0;
+    // no step so long that it could pass over the whole layer, looking steeply down through it
+    float longest = max(70.0, (t1 - t0) / 11.0);
+    float t = t0 + dither * min(longest, 55.0 + 0.0155 * t0), depth = 0.0, seen = 0.0, last = t0;   // last: where the ray was last in the clear
+    bool open_ = true;
     vec3 glow = vec3(0.0);
     vec4 w = vec4(0.0);
     for (int i = 0; i < CUMULUS_STEPS; i++) {
       if (t > t1 || through < 0.02) break;
-      float fine = 55.0 + 0.0155 * t, foot = t * uPixelAngle;
+      float fine = min(longest, 55.0 + 0.0155 * t), foot = t * uPixelAngle;
       vec3 p = o + d * t;
       float r = length(p), z = r - RE;
       vec3 e = uToEcef * (p / r), q = e * RE;
       if (i % 6 == 0) w = weatherAt(e, foot);
       float h = lowAt(q, w, max(foot, 60.0));
-      if (h < -0.09) { t += fine * 3.2; stride = 3.2; continue; }
-      if (h < 0.0) { t += fine * 1.4; stride = 1.4; continue; }
-      float dens = heap(q, z, h, foot) * smoothstep(${VOLUME.far.toFixed(1)}, ${VOLUME.near.toFixed(1)}, t);
-      // a long step has landed inside a heap: back to where it began, near enough, so that its side is met and not its middle
-      if (dens > 0.05 && stride > 1.0) { t -= fine * (stride - 0.6) * 0.75; stride = 0.0; continue; }
+      if (h < 0.0) { last = t; open_ = true; t += min(longest, fine * (h < -0.09 ? 3.2 : 1.4)); continue; }
+      float dens = heap(q, z, h, foot) * standing(t);
+      if (dens <= 0.004) { last = t; open_ = true; t += fine; continue; }
+      // come into a heap out of the clear: its face is found between the two places by halving, so that a heap has one
+      // clean side whatever the steps, and not a step's worth of teeth
+      if (open_) {
+        open_ = false;
+        float a = last, c = t;
+        for (int k = 0; k < 3; k++) {
+          float m = 0.5 * (a + c);
+          vec3 pm = o + d * m;
+          float rm = length(pm);
+          vec3 qm = uToEcef * (pm / rm) * RE;
+          if (heap(qm, rm - RE, lowAt(qm, w, max(foot, 60.0)), foot) > 0.02) c = m; else a = m;
+        }
+        t = c;
+        continue;
+      }
       if (dens > 0.004) {
         // the Sun's way in: how much cloud stands a little and a good way toward it
         float mus = dot(p / r, uSun);
@@ -101,6 +129,19 @@ export const CUMULUS_MAIN = /* glsl */ `
   }
 `;
 
+// The average over the 4 by 4 texels at and beside each one, by four looks each at a corner where four texels meet. Any
+// pattern that repeats every four texels goes out exactly, which four looks at the picture's own pixels, falling between
+// corners, do not do: they left a weave. It comes out half a texel along; cloudsOver, which reads it, looks there.
+const SMOOTH = /* glsl */ `
+  precision highp float;
+  uniform sampler2D uRaw;
+  void main() {
+    vec2 px = 1.0 / vec2(textureSize(uRaw, 0)), at = gl_FragCoord.xy * px;
+    gl_FragColor = 0.25 * (textureLod(uRaw, at + px * vec2(-0.5, -0.5), 0.0) + textureLod(uRaw, at + px * vec2(1.5, -0.5), 0.0)
+      + textureLod(uRaw, at + px * vec2(-0.5, 1.5), 0.0) + textureLod(uRaw, at + px * vec2(1.5, 1.5), 0.0));
+  }
+`;
+
 /** The pass: drawn into its own texture just before the globe, at `share` of the picture's size each way. */
 export class CumulusPass {
   constructor() {
@@ -113,7 +154,12 @@ export class CumulusPass {
     this.mesh = new THREE.Mesh(tri);
     this.mesh.frustumCulled = false;
     this.scene.add(this.mesh);
-    this.target = null;
+    this.smooth = new THREE.ShaderMaterial({
+      vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: SMOOTH, uniforms: { uRaw: { value: null } },
+      depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false,
+    });
+    this.raw = null;       // as walked, each texel from its own start
+    this.target = null;    // smoothed, which the globe reads
     this.share = 0.5;
     this.steps = 0;
   }
@@ -128,11 +174,14 @@ export class CumulusPass {
     this.material = steps > 0 ? new THREE.ShaderMaterial({
       vertexShader, fragmentShader, uniforms: this.uniforms, depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false, defines: { ...defines, CUMULUS_STEPS: steps },
     }) : null;
-    if (this.material) this.mesh.material = this.material;
-    else { this.target?.dispose(); this.target = null; }
+    if (!this.material) {
+      this.raw?.dispose();
+      this.target?.dispose();
+      this.raw = this.target = null;
+    }
   }
 
-  // How much of the heaps an eye at this height sees: all of them low down, none from 25 km up.
+  // How much of the heaps an eye at this height sees: all of them low down, none from 52 km up.
   static weight(alt) { return Math.min(1, Math.max(0, (VOLUME.high - alt) / (VOLUME.high - VOLUME.low))); }
 
   // Drawn for the view about to be drawn into `target` (null: the canvas) from an eye at alt.
@@ -143,19 +192,33 @@ export class CumulusPass {
     const size = target ? tmp.size.set(target.width, target.height) : renderer.getDrawingBufferSize(tmp.size);
     const w = Math.max(1, Math.ceil(size.x * this.share)), h = Math.max(1, Math.ceil(size.y * this.share));
     if (!this.target) {
-      this.target = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, stencilBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
-      this.target.texture.name = 'orbit.cumulus';
-    } else if (this.target.width !== w || this.target.height !== h) this.target.setSize(w, h);
+      const made = (name) => {
+        const t = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, stencilBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
+        t.texture.name = name;
+        return t;
+      };
+      this.raw = made('orbit.cumulus.raw');
+      this.target = made('orbit.cumulus');
+    } else if (this.target.width !== w || this.target.height !== h) {
+      this.raw.setSize(w, h);
+      this.target.setSize(w, h);
+    }
     this.pixel.value = pixelAngle / this.share;
     this.reads.uVolume.value = null;   // never read while it is drawn into
     const auto = renderer.autoClear;
     renderer.autoClear = false;
+    this.mesh.material = this.material;
+    renderer.setRenderTarget(this.raw);
+    renderer.render(this.scene, camera);
+    this.mesh.material = this.smooth;
+    this.smooth.uniforms.uRaw.value = this.raw.texture;
     renderer.setRenderTarget(this.target);
     renderer.render(this.scene, camera);
+    this.smooth.uniforms.uRaw.value = null;
     renderer.setRenderTarget(target);
     renderer.autoClear = auto;
     this.reads.uVolume.value = this.target.texture;
   }
 
-  bytes() { return this.target ? this.target.width * this.target.height * 8 : 0; }
+  bytes() { return this.target ? 2 * this.target.width * this.target.height * 8 : 0; }
 }

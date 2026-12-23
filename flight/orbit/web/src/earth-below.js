@@ -37,9 +37,9 @@ export function lowAt(world, e, w) {
   if (w[0] < 0.01) return -1;
   const q = e.map((c) => c * RE), s = world.start, off = Math.hypot(q[0] - s[0] * RE, q[1] - s[1] * RE, q[2] - s[2] * RE);
   const open = smooth(FAIR.clear, FAIR.clear * 1.7, off), at = (p, k, o, c) => grainAt(world.blocks, p[0] / k + o[0], p[1] / k + o[1], p[2] / k + o[2], c);
-  const A = [0, 1, 2].map((c) => at(q, 131000, [0.13, 0.13, 0.13], c)), t = turn(q), b = at(t, 16500, A.map((a) => 0.09 * a), 2);
+  const A = [0, 1, 2].map((c) => at(q, 131000, [0.13, 0.13, 0.13], c)), t = turn(q), [grain, b] = [0, 2].map((c) => at(t, 16500, A.map((a) => 0.09 * a), c));
   const share = w[0] * mix(0.3 + 1.4 * A[1], 1, Math.max(w[1], smooth(0.55, 0.95, w[0])));
-  const puffs = 0.26 * A[0] + 0.22 * A[2] + 0.52 * b;
+  const puffs = 0.25 * A[0] + 0.21 * A[2] + 0.4 * b + 0.14 * grain;
   const sheet = w[1] > 0.05 ? 0.42 * at(q, 356000, A.map((a) => 0.41 + 0.06 * (a - 0.5)), 2) + 0.26 * A[2] + 0.2 * b + 0.12 * A[0] : puffs;
   return clamp01((mix(puffs, sheet, w[1]) - 0.5) * 1.8 + 0.5) - 1 + share - 0.6 * (1 - open);
 }

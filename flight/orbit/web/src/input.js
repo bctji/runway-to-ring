@@ -12,7 +12,7 @@ export const HELP_PAGES = [
   { name: 'To begin with', rows: [
     ['0', 'the tour: the whole loop flown by the crew, with words; any key takes over'],
     ['Shift-0', 'the landing: the hub, the glide path and the pad, flown and told in two and a half minutes'],
-    ['\\', 'start at: ten places to begin, from the runway to the Ring and home'],
+    ['\\', 'start at: ten places to begin, from the runway to the Ring and home; C there: challenges'],
     ['F4', 'the display: thrust vectoring\'s figures over the field, and a landing; a hand on the stick takes over'],
     ['Space', 'take the controls; give them back to the crew'],
     ['O', 'skip ahead to orbit, the crew flying'],
@@ -53,6 +53,7 @@ export const HELP_PAGES = [
     ['V', 'the view: from behind, from the cockpit, from the Ring, from the ground'],
     ['N', 'the map: orbit, the Ring close up, the ground track (Shift-N: the next)'],
     ['F', 'the Moon through a telescope, and back'],
+    ['[', 'the last landing or docking again, from outside'],
     ['8', 'the flight director: shown while you fly, while the crew flies too, off'],
   ] },
   { name: 'A game pad, unless you change it', rows: [
@@ -77,6 +78,7 @@ export const HELP_TOUCH_PAGES = [
     ['TOUR', 'the whole loop flown by the crew, with words; any button takes over'],
     ['THE LANDING', 'the hub, the glide path and the pad, flown and told in two and a half minutes'],
     ['START AT', 'ten places to begin, from the runway to the Ring and home'],
+    ['CHALLENGES', 'four things to fly by hand, against a mark; the best of each is kept'],
     ['SHOW', 'the display: thrust vectoring\'s figures over the field, and a landing; the stick takes over'],
     ['OPEN RING', 'the Ring with no roof over its band, or with one: from 8 km off'],
     ['CREW', 'take the controls; give them back to the crew'],
@@ -92,6 +94,7 @@ export const HELP_TOUCH_PAGES = [
     ['BRAKES', 'brakes on / off'],
     ['HOLD', 'what the craft holds to by itself, in turn: attitude, prograde, retrograde, the Ring, the hub\'s port, the deck (hover)'],
     ['TV', 'thrust vectoring, on / off: the stick turns the craft on its own thrust'],
+    ['YAW', 'with TV: slide it to swing the nose flat, or to turn on the spot'],
   ] },
   { name: 'The crew does it for you', rows: [
     ['APPROACH', 'in orbit: to 300 m off the hub'],
@@ -106,6 +109,7 @@ export const HELP_TOUCH_PAGES = [
     ['drag', 'look round the craft'],
     ['VIEW', 'from behind, from the cockpit, from the Ring'],
     ['MAP', 'the orbit, the Ring close up, the ground track'],
+    ['REPLAY', 'the last landing or docking again, from outside'],
     ['SOUND', 'off / on'],
     ['STICKS', 'a game pad or a stick: what is connected, and what does what'],
     ['GFX', 'graphics: auto, low, medium, high, ultra'],
@@ -142,6 +146,7 @@ export class Input {
     this.commands = [];
     this.hands = { pitch: 0, roll: 0, yaw: 0, throttle: 0, tx: 0, ty: 0, tz: 0, gear: true, brake: 1 };
     this.touch = { pitch: 0, roll: 0, active: false };
+    this.touchYaw = 0;   // the yaw strip's (tv-yaw.js), -1 to 1
     this.look = { az: 0, el: 0.2, dist: 70, dragging: false };
     this.pads = new Pads(load(() => window.localStorage));
     this.padsRefused = false;   // the page's host may forbid it to read them
@@ -231,6 +236,7 @@ export class Input {
     // tab whatever a page asks, and Shift alone with no Ctrl to pair it would be half a throttle (2026-11-21).
     let throttleRate = (on('=', '+') ? 0.6 : 0) - (on('-') ? 0.6 : 0);
     if (this.touch.active) { pitch += this.touch.pitch; roll += this.touch.roll; }
+    yaw += this.touchYaw;
     let list = [];
     try { list = navigator.getGamepads ? navigator.getGamepads() : []; this.padsRefused = false; } catch { this.padsRefused = true; }   // a frame may refuse gamepads
     const c = this.hands;

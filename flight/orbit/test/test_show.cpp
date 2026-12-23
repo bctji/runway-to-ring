@@ -185,7 +185,7 @@ void fromTheAirAndInAWind() {
     }
     std::printf("  %d of 9 begun in the air: the longest %.0f s, %.0f m from the middle at most, every figure within %.0f m of the height it began at\n", flown, longest, far, off);
     int windy = 0;
-    for (unsigned seed : {3u, 8u, 21u}) {
+    for (unsigned seed : {3u, 5u, 8u, 9u, 15u, 21u}) {   // the slowest of forty among them
         oc_reset(LAT, LON, HDG);
         oc_wind(seed, 1.5);
         oc_auto(OC_AUTO_SHOW);
@@ -197,7 +197,7 @@ void fromTheAirAndInAWind() {
         if (failures == before) ++windy;
         far = std::fmax(far, r.far);
     }
-    std::printf("  %d of 3 through winds between a light day and a moderate one, %.0f m from the middle at most\n", windy, far);
+    std::printf("  %d of 6 through winds between a light day and a moderate one, %.0f m from the middle at most\n", windy, far);
 }
 
 // Space, at any moment of it: the stick is the person's, with the same law under it; and let alone, or with the mode
@@ -300,10 +300,10 @@ void hashCoversTheDisplay() {
     oc::g = was;
 }
 
-// Twice, the display is the same to the bit; and stopped at every second of it, with another display flown in between, it
+// Twice, the display is the same to the bit; and stopped three times in every second of it, another display flown in between, it
 // goes on as the straight one did, and from a few of them to where the straight one ends.
 void theSameTwiceAndResumed() {
-    const int N = 11000, EVERY = 50, ON = 150;
+    const int N = 11000, EVERY = 15, ON = 150;
     struct Stop { oc::State s; oc::Controls hands; };
     std::vector<Stop> stops;
     std::vector<unsigned> hashes;
@@ -335,7 +335,7 @@ void theSameTwiceAndResumed() {
         oc::hands = stops[k].hands;
         oc_step(ON);
         if (oc_hash() != hashes[k + ON / EVERY]) ++differ;
-        if (k % 37 != 5) continue;
+        if (k % 123 != 17) continue;
         oc_step(N - (int)k * EVERY - ON);
         ++far;
         if (oc_hash() != end[0] || std::memcmp(flown, oc_out(), sizeof flown) != 0) ++farDiffer;
