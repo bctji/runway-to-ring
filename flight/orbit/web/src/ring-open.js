@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { Houses, OneOffs } from './ring-built.js';
+import { gamesMesh } from './ring-games.js';
 import { Ground } from './ring-ground.js';
 import { Life } from './ring-life.js';
 import { LandMaps, plant } from './ring-land-paint.js';
@@ -55,7 +56,7 @@ export class OpenRing {
     this.houses = new Houses(this.light, q, tier);
     this.ones = new OneOffs(this.light, q, tier);
     this.life = new Life(this.light, q, tier);
-    this.still = [wallMesh(this.light, around, tier), deckMesh(this.light, this.ground.craft, around, tier), lampPoints(this.light, pixelRatio, { every: q.lamps, along: q.along })];
+    this.still = [wallMesh(this.light, around, tier), deckMesh(this.light, this.ground.craft, around, tier), gamesMesh(this.light, this.maps, tier), lampPoints(this.light, pixelRatio, { every: q.lamps, along: q.along })];
     this.group.add(this.ground.group, this.trees.mesh, this.houses.mesh, this.ones.group, this.life.group, ...this.still);
     // Where the eye is in the Ring's frame is asked as the picture is about to be drawn: others move the camera, by
     // moving the Ring, after ring.update has placed it (deck-view.js). three.js calls this first of all in a render.
