@@ -62,7 +62,7 @@ enum {
     OC_GUARD_SILENT,      /* OC_GUARD_NO_*: why it is not watching, while it is on */
     OC_GUARD_LOW_M,       /* the least clearance between the ground and any part of the craft, were it to recover now */
     OC_GUARD_KEEP_M,      /* the clearance it keeps: it takes the craft when LOW would come under this */
-    OC_GUARD_LEFT,        /* s until it takes the craft, if the craft goes on the way it is going; OC_GUARD_LEFT_MOST if not soon */
+    OC_GUARD_LEFT,        /* s until it takes the craft, if the craft goes on the way it is going; OC_GUARD_LEFT_MOST if nothing is closing */
     OC_GUARD_CLOSE,       /* 0 to 1: how far those seconds have run out, 0 at OC_GUARD_SHOW_S of them, 1 when it takes the craft */
     OC_GUARD_WAY_E,       /* the way it bends the path, or would: a unit vector, site axes */
     OC_GUARD_WAY_N,
