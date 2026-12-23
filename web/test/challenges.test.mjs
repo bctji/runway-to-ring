@@ -9,9 +9,11 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CHALLENGES, GATES, GATE_R, Judge, STORE, challengeOf, fmtTime, keepBest, loadBests, medal, padAlong, share, through } from '../src/challenges.js';
+import { AUTOLAND_OUT } from '../src/autoland-hud.js';
 import { AUTO, Core, RING, SAS } from '../src/core.js';
 import { DECK_OUT } from '../src/deck-hud.js';
 import { DOCK_OUT } from '../src/dock-hud.js';
+import { RING_AIR_OUT, WORLD } from '../src/ring-air.js';
 import { handsFor } from '../src/scenes-cards.js';
 
 const here = dirname(fileURLToPath(import.meta.url)), require = createRequire(import.meta.url);
@@ -27,6 +29,8 @@ async function core() {
   c.addBlock('deck', '_oc_deck_out', '_oc_deck_out_len', DECK_OUT);
   c.addBlock('dock', '_oc_dock_out', '_oc_dock_out_len', DOCK_OUT);
   c.addBlock('ret', '_oc_return_out', '_oc_return_out_len', RET_OUT);
+  c.addBlock('ringAir', '_oc_ring_air_out', '_oc_ring_air_out_len', RING_AIR_OUT);
+  c.addBlock('autoland', '_oc_autoland_out', '_oc_autoland_out_len', AUTOLAND_OUT);
   return c;
 }
 
@@ -38,6 +42,16 @@ const PILOTS = {
     h.tx = key(clamp(0.05 * d.gap, 0.1, 1.5) - d.closing);
     h.ty = key(clamp(-0.3 * d.offY, -0.5, 0.5) - d.rateY);
     h.tz = key(clamp(-0.3 * d.offZ, -0.5, 0.5) - d.rateZ);
+  },
+  // the glide path on the display's cues, by the keys, as autoland-core.test.mjs's person flies it: a look five times a second
+  path({ al, deck: d, s }, h, { m }) {
+    const lever = (v) => 0.5 + (Math.abs(v) < 0.05 ? 0 : Math.sign(v) * (0.12 + (0.88 * Math.min(8, Math.abs(v))) / 8)) / 2;
+    if (m.next === undefined) { h.throttle = lever(d.vertical); m.next = 0; }
+    if (s.t < m.next) return;
+    m.next = s.t + 0.2;
+    h.pitch = al.fdAlong - d.along < -1 ? -1 : 0;
+    h.roll = al.fdAcross - d.across > 0.6 ? -1 : al.fdAcross - d.across < -0.6 ? 1 : 0;
+    h.throttle += clamp(lever(al.fdVertical) - h.throttle, -0.12, 0.12);
   },
   // the deck's hold: along the line to pad 3, slower as it nears, and down once it is still
   pad({ deck: d }, h, { fast = 10 }) {
@@ -99,9 +113,12 @@ const PILOTS = {
 // Flies one, by its pilot, till the judge is done: steps of the core's own, the hands moved every fifth of them.
 async function fly(id, how = {}, shared = null) {
   const c = shared || await core(), task = challengeOf(id);
+  c.m._oc_scene(0);                                   // clear of the Ring, for its walls to be set
+  assert.equal(c.m._oc_world(how.world ?? WORLD.open), how.world ?? WORLD.open);   // as the page opens (ring-air.js), unless told
   assert.equal(c.m._oc_scene(task.scene), 1, `${id}: its start point`);
   c.read();
-  const h = handsFor(c.s, c.deck, SAS), now = { s: c.s, dock: c.dock, deck: c.deck, ret: c.ret }, judge = new Judge(task, now), o = { m: {}, ...how, judge };
+  if (id === 'path') { c.auto(AUTO.off); c.sas(SAS.deck); }   // taken from the autoland (autoland-view.js, take)
+  const h = handsFor(c.s, c.deck, SAS), now = { s: c.s, dock: c.dock, deck: c.deck, ret: c.ret, al: c.autoland }, judge = new Judge(task, now), o = { m: {}, ...how, judge };
   const from = c.s.t;
   let g = 0, said = '';
   while (!judge.watch(now) && c.s.t - from < 900) {
@@ -128,6 +145,8 @@ test('each is won by hand from its start point, and a better flight is worth mor
     assert.equal(r.parts.reduce((n, p) => n + p[1], 0), r.points, 'the parts are the whole');
     assert.ok(r.parts.reduce((n, p) => n + p[2], 0) === 1000, `${task.name}: worth ${r.parts.map((p) => p[2])}`);
   }
+  // the deck and the port in the roofed Ring too, in no air
+  for (const id of ['dock', 'pad']) { const r = await fly(id, { world: WORLD.roofed }, c); assert.ok(r.points >= 700, `${id}, roofed: ${told(r)}`); }
   // the same flight again: the same score, to the point; and a slower one less
   const again = await fly('pad', {}, c);
   assert.equal(again.points, won.pad);
@@ -234,7 +253,8 @@ test('on the page: chosen from the menu, flown, scored on a card, the best kept 
     await p.keyboard.press('c');
     assert.deepEqual(await p.$$eval('#scenes .cards:not([hidden]) .card b', (b) => b.map((x) => x.textContent)), CHALLENGES.map((c) => c.name));
     assert.ok((await p.$$eval('#scenes .best', (b) => b.map((x) => x.textContent))).every((t) => t === 'not flown yet'));
-    await p.keyboard.press('2');
+    const keyOf = (id) => String(CHALLENGES.findIndex((c) => c.id === id) + 1);
+    await p.keyboard.press(keyOf('pad'));
     await until(() => document.querySelector('#task').classList.contains('shown') && /^pad 3 400 m ahead/.test(document.querySelector('#task em').textContent));
     // flown there and down by the module's pilot, the core stepped here without waiting for the frames
     await p.evaluate(`(() => { const c = window.orbitSketch.core, D = ${D}, clamp = ${clamp}, padAlong = () => ${padAlong(2)}, pilot = ({ ${String(PILOTS.pad)} }).pad;
@@ -262,9 +282,9 @@ test('on the page: chosen from the menu, flown, scored on a card, the best kept 
     await p.keyboard.press('Escape');
     await until(() => !document.querySelector('#score').classList.contains('shown') && !document.querySelector('#task').classList.contains('shown') && window.orbitSketch.state.warp === 1);
     await p.click('#btn-challenges');
-    await until((n) => document.querySelectorAll('#scenes .best')[1].textContent === `your best ${n} of 1000`, points);
+    await until((n) => document.querySelector('[data-task="pad"] .best').textContent === `your best ${n} of 1000`, points);
     // the slalom: its rings in the sky, and the crew given the craft ends it
-    await p.keyboard.press('4');
+    await p.keyboard.press(keyOf('slalom'));
     await until(() => /^ring 1 of 7/.test(document.querySelector('#task em').textContent) && document.querySelector('#task-mark').style.display === 'block');
     assert.equal(await p.evaluate(() => window.orbitSketch.ctx.near.children.filter((m) => m.geometry && m.geometry.type === 'TorusGeometry' && m.visible).length), 3);
     await p.keyboard.press(' ');
@@ -278,6 +298,10 @@ test('on the page: chosen from the menu, flown, scored on a card, the best kept 
     await until(() => /^Nothing in the tank/.test(document.querySelector('#say').textContent));
     assert.equal(await p.evaluate(() => Math.round(window.orbitSketch.core.s.auto)), AUTO.off);
     assert.ok(await p.evaluate(() => document.querySelector('#task').classList.contains('shown')));
+    // the glide path starts under the autoland, and is the pilot's from the first moment, on its cues
+    await p.evaluate(() => window.orbitSketch.command('task-path'));
+    await until(() => /to go · \d+ m up · /.test(document.querySelector('#task em').textContent) && Math.round(window.orbitSketch.core.s.auto) === 0 && window.orbitSketch.core.autoland.fdValid > 0.5);
+    assert.equal(await p.evaluate(() => document.querySelector('#score').classList.contains('shown')), false, 'the autoland that began it is no crew given it');
     // a visit later the best is still there
     const q = await context.newPage();
     await q.goto(`${page.href}?q=low&challenge=pad`, { timeout: 240000 });

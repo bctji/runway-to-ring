@@ -11,7 +11,9 @@ import { Pads, load } from './pads.js';
 export const HELP_PAGES = [
   { name: 'To begin with', rows: [
     ['0', 'the tour: the whole loop flown by the crew, with words; any key takes over'],
+    ['Shift-0', 'the landing: the hub, the glide path and the pad, flown and told in two and a half minutes'],
     ['\\', 'start at: ten places to begin, from the runway to the Ring and home; C there: challenges'],
+    ['F4', 'the display: thrust vectoring\'s figures over the field, and a landing; a hand on the stick takes over'],
     ['Space', 'take the controls; give them back to the crew'],
     ['O', 'skip ahead to orbit, the crew flying'],
     [', .', 'time slower / faster (slower than 1× stops it)'],
@@ -31,11 +33,11 @@ export const HELP_PAGES = [
   { name: 'The crew does it for you', rows: [
     ['T', 'in orbit: the approach, to 300 m off the hub'],
     ['P', 'docks at the hub; docked, lets go'],
-    ['Shift-C', 'the autoland: down a glide path into the open Ring'],
+    ['Shift-C', 'the autoland: down a glide path into the open Ring; again: another pad, or a wave-off'],
     ['C', 'lands on the Ring\'s flight deck'],
-    ['7', 'on the deck: takes off, out through the roof\'s gap to the hold point'],
+    ['7', 'on the deck: takes off, out of the Ring to the hold point'],
     ['R', 'flies home to KDFW; again, skips the wait for a pass'],
-    ['Enter', 'docked: go aboard the Ring and walk'],
+    ['Enter', 'docked: go aboard the Ring and walk; on a pad of the open Ring: down the ladder'],
   ] },
   { name: 'In orbit, by hand', rows: [
     ['1', 'hold the attitude'],
@@ -48,7 +50,7 @@ export const HELP_PAGES = [
   ] },
   { name: 'Looking about', rows: [
     ['drag, wheel', 'look round the craft; nearer, farther'],
-    ['V', 'the view: from behind, from the cockpit, from the Ring'],
+    ['V', 'the view: from behind, from the cockpit, from the Ring, from the ground'],
     ['N', 'the map: orbit, the Ring close up, the ground track (Shift-N: the next)'],
     ['F', 'the Moon through a telescope, and back'],
     ['[', 'the last landing or docking again, from outside'],
@@ -74,8 +76,11 @@ export const HELP_PAGES = [
 export const HELP_TOUCH_PAGES = [
   { name: 'To begin with', rows: [
     ['TOUR', 'the whole loop flown by the crew, with words; any button takes over'],
+    ['THE LANDING', 'the hub, the glide path and the pad, flown and told in two and a half minutes'],
     ['START AT', 'ten places to begin, from the runway to the Ring and home'],
-    ['CHALLENGES', 'four things to fly by hand, against a mark; the best of each is kept'],
+    ['CHALLENGES', 'five things to fly by hand, against a mark; the best of each is kept'],
+    ['SHOW', 'the display: thrust vectoring\'s figures over the field, and a landing; the stick takes over'],
+    ['OPEN RING', 'the Ring with no roof over its band, or with one: from 8 km off'],
     ['CREW', 'take the controls; give them back to the crew'],
     ['TO ORBIT', 'skip ahead to orbit, the crew flying'],
     ['TIME + −', 'time faster / slower (slower than 1× stops it)'],
@@ -93,11 +98,11 @@ export const HELP_TOUCH_PAGES = [
   { name: 'The crew does it for you', rows: [
     ['APPROACH', 'in orbit: to 300 m off the hub'],
     ['DOCK', 'docks at the hub; docked, lets go'],
-    ['AUTOLAND', 'down a glide path into the open Ring'],
+    ['AUTOLAND', 'down a glide path into the open Ring; again: another pad, or a wave-off'],
     ['LAND DECK', 'lands on the Ring\'s flight deck'],
     ['TAKE OFF', 'on the deck: takes off, to the hub'],
     ['RETURN', 'flies home to KDFW; again, skips the wait for a pass'],
-    ['WALK', 'docked: go aboard the Ring and walk'],
+    ['WALK', 'docked: go aboard the Ring and walk; on a pad of the open Ring: down the ladder'],
   ] },
   { name: 'Looking about, and this page', rows: [
     ['drag', 'look round the craft'],

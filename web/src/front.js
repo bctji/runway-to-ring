@@ -11,7 +11,7 @@ import { reachesOrbit } from './scenes-cards.js';
 // The buttons, by the command each gives, in the order they stand in. A button no group names (another part's, new) goes to
 // the end of the last, so none is lost.
 export const GROUPS = {
-  go: ['tour', 'tour-landing', 'scenes', 'challenges', 'replay', 'world'],
+  go: ['tour', 'tour-landing', 'scenes', 'challenges', 'show', 'world', 'replay'],
   crew: ['crew', 'orbit', 'approach', 'dock', 'autoland', 'deck', 'takeoff', 'return', 'walk'],
   craft: ['gear', 'brake', 'sas-next', 'tv'],
   view: ['view', 'map', 'slower', 'faster'],
@@ -20,7 +20,7 @@ export const GROUPS = {
 
 // The key that does what the button does, shown on it where there is a keyboard, so that pressing it teaches the key.
 export const KEYS = {
-  tour: '0', scenes: '\\', crew: 'Space', orbit: 'O', approach: 'T', dock: 'P', deck: 'C', autoland: 'Shift-C', takeoff: '7', return: 'R', walk: 'Enter',
+  tour: '0', 'tour-landing': 'Shift-0', scenes: '\\', show: 'F4', crew: 'Space', orbit: 'O', approach: 'T', dock: 'P', deck: 'C', autoland: 'Shift-C', takeoff: '7', return: 'R', walk: 'Enter',
   replay: '[', gear: 'G', brake: 'B', 'sas-next': '1–6', tv: '`', view: 'V', map: 'N', slower: ',', faster: '.', help: 'H', sound: 'Y', quality: '9', pads: '/', reset: 'Backspace',
 };
 
@@ -31,8 +31,8 @@ const NOWHERE = { onDeck: 0, height: 1e9, sectorS: 1e9, c: 1e9, along: 1e9 };
 // What of the crew's can be asked for from here, by the same rules as answer the key (dock-hud.js, deck-hud.js, scenes.js,
 // return-view.js): a button that would only be refused is not shown. A job being done stays, lit.
 //   at: { dock, deck: their readouts; home: whether the flight home may start (canReturn); skips: whether TO ORBIT would skip
-//   the wait for the burn; walking }
-export function offers(s, { dock = { docked: 0, phase: 0 }, deck = NOWHERE, home = false, skips = false, walking = false } = {}) {
+//   the wait for the burn; stepOut: whether the ladder may be gone down from here (on a pad of the open Ring); walking }
+export function offers(s, { dock = { docked: 0, phase: 0 }, deck = NOWHERE, home = false, skips = false, stepOut = false, walking = false } = {}) {
   const out = new Set(), auto = Math.round(s.auto), offer = (c, may) => { if (may || (JOBS[c] !== undefined && JOBS[c] === auto)) out.add(c); };
   if (walking) return new Set(['walk']);
   if (s.crashed > 0) return out;
@@ -46,7 +46,7 @@ export function offers(s, { dock = { docked: 0, phase: 0 }, deck = NOWHERE, home
   offer('autoland', land);
   offer('takeoff', takeoffCommand(s, deck, dock).action === 'engage');
   offer('return', home);
-  offer('walk', held);
+  offer('walk', held || stepOut);
   return out;
 }
 
