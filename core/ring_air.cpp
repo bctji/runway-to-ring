@@ -59,7 +59,7 @@ V3 nozzleAt(double swivel) { return {-17.8 * std::cos(swivel), 0, 1.0 * std::sin
 // it and drags the air under the craft along, and the pressure that leaves pulls the craft down; at half the height the
 // air under the craft is drawn in twice as fast, so the pull goes as the height's inverse square (Kuhn and Eshleman, NASA
 // TM-86825, 1985; the measured power, for a plate, is 2.3: Wyatt 1962, in NASA TM-102261. A plate of this craft's shape
-// would lose twenty times what is chosen here, and more: INVARIANTS.md, G21). K of the thrust that goes down, times the density there over the floor's, times the
+// would lose twenty times what is chosen here, and more: INVARIANTS.md, G24). K of the thrust that goes down, times the density there over the floor's, times the
 // square of the jet's effective diameter over the nozzle's height, less what that is at TOP, so that it begins there from
 // nothing and not with a step; never over MOST of the thrust.
 const double SUCK_K = 0.04, SUCK_JET = 2.0, SUCK_MOST = 0.05, SUCK_TOP = 30.0;

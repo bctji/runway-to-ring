@@ -1499,7 +1499,7 @@ void overTheOpenFloor(double deg, double h, double along) {
     oc::writeOut();
 }
 
-// The ledger closes in the open Ring's air too (O3, O19): over the deck crew's last descent, from the vacuum 130 m over
+// The ledger closes in the open Ring's air too (O3, O20): over the deck crew's last descent, from the vacuum 130 m over
 // the pad down through the skin into the plateau, the air's push and the jets' suck-down as forcesOn states them, and
 // over ten seconds on the wings at 100 m/s against the spin, a third of a g of lift. Blind to that air it does not. In the
 // one step that crosses the skin's top the density begins, with a slope and no step, and there the bound is the

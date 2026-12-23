@@ -821,7 +821,7 @@ void theCrewLandsInTheAir() {
 }
 // The air costs the crew nothing it can measure: over 200 draws, half of them (40001 to 40100) drawn after its law was
 // settled and flown once, it lands in the open Ring as it does in the roofed one, to a draw or two, and crashes no more.
-// (Its own misses are its law's in either world: INVARIANTS.md, G22.)
+// (Its own misses are its law's in either world: INVARIANTS.md, G25.)
 void theCrewLandsInTheAirAsRoofed() {
     Pool sum[2];
     for (int world : {OC_WORLD_ROOFED, OC_WORLD_OPEN})
