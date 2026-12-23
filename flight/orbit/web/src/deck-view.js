@@ -29,7 +29,7 @@ const at = (a, r, c) => new THREE.Vector3(Math.sin(a) * r, c, Math.cos(a) * r);
 
 // A pad, painted: the deck's grey, a white circle at its edge, the touchdown zone's ring (the crew's tolerance),
 // a broad cross along and across the deck, and its number toward the antispinward end, upright to a craft that
-// comes in along the deck.
+// comes in along the deck, which it does antispinward.
 function paintPad(g, n, number) {
   const c = n / 2, m = c / PAD_R;
   const ring = (r, w, colour) => { g.beginPath(); g.arc(c, c, r * m, 0, Math.PI * 2); g.lineWidth = w * m; g.strokeStyle = colour; g.stroke(); };
@@ -42,6 +42,7 @@ function paintPad(g, n, number) {
   g.fillRect(c - 12 * m, c - 0.5 * m, 24 * m, 1.0 * m);   // across it
   g.save();
   g.translate(c, c + 12.5 * m);
+  g.rotate(Math.PI);
   g.fillStyle = '#ffd23f';
   g.font = `bold ${Math.round(9 * m)}px sans-serif`;
   g.textAlign = 'center';
