@@ -54,16 +54,22 @@ test('the near world stands about the walker at medium and at high, lit by the S
         const N0 = window.orbitSketch.ctx.walk.v.world.near, back = N0.giveBack.bind(N0);
         let hole = null;
         N0.giveBack = () => { hole = N0.far.light.uNearM.value.toArray(); back(); };   // as it is while the frame is drawn
+        // the two slices of the picture: what of the Ring each has
+        const W0 = window.orbitSketch.ctx.walk.v.world, ring = window.orbitSketch.ring, whole = W0.scene.onAfterRender, slices = [], there = () => [ring.open.ground.levels.every((m) => m.visible), ring.open.trees.mesh.visible, ring.body.visible];
+        W0.scene.onAfterRender = (r, s, c) => { if (c === W0.camera) slices.push([c.near < 1, ...there()]); whole(r, s, c); };
         window.orbitSketch.ctx.walk.frame(0);
+        W0.scene.onAfterRender = whole;
+        slices.push(['after', ...there()]);
         N0.giveBack = back;
         const N = window.orbitSketch.ctx.walk.v.world.near, L = window.orbitSketch.ring.open.light, drawn = [];
         N.group.traverse((m) => { if (m.isMesh && m.visible && (m.geometry.instanceCount ?? 1) > 0) drawn.push(m.name); });
-        return { drawn: [...new Set(drawn)], shades: N.shades.uniforms.uShades.value, hole, after: L.uNearM.value.toArray(), waiting: N.busy, houses: N.town.built.size };
+        return { slices, drawn: [...new Set(drawn)], shades: N.shades.uniforms.uShades.value, hole, after: L.uNearM.value.toArray(), waiting: N.busy, houses: N.town.built.size };
       });
       for (const part of ['near.ground', 'near.water', 'near.house', 'near.quays', 'near.lamp', 'near.folk', 'near.grass']) assert.ok(has.drawn.includes(part), `${q}: no ${part} (${has.drawn.join(' ')})`);
       assert.ok(has.shades >= 2 && !has.waiting && has.houses > 3, `${q}: ${JSON.stringify(has)}`);
       assert.ok(has.hole && has.hole[0] > 100 && has.hole[1] > 30, 'the land from the air leaves a hole for it while a frame is drawn');
       assert.deepEqual(has.after, [0, 0, 0], 'and is whole again after');
+      assert.deepEqual(has.slices, [[false, true, true, true], [true, false, false, false], ['after', true, true, true]], 'the far slice has the Ring, the near one what stands by the walker, and after them all is there again');
       const night = await p.evaluate(() => window.at({ s: 1500, c: 26, to: 178, up: -4, hour: 180 }));
       const off = await p.evaluate(() => window.orbitSketch.ctx.walk.v.world.near.shades.uniforms.uShades.value);
       assert.equal(off, 0, 'no Sun, no shadow maps');

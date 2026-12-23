@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import { FIELD, MAPS } from './ground-land.js';
-import { MOST_SHADES, RING_LIGHT } from './ground-light.js';
+import { RING_LIGHT, VERTEX_LIGHT } from './ground-light.js';
 import { BREEZE } from './ground-mesh.js';
 import { EDGE, RF, ROUND, wrapS } from './ground-plan.js';
 import { rng } from './paint.js';
@@ -25,16 +25,11 @@ const VERTEX = /* glsl */ `
   varying vec3 vPos;
   varying vec3 vHead;          // a flower's: where on its head, and whether it is one
   varying vec4 vLit;           // how far up the blade; the Sun's reach, over the walls and past what stands near; how open the place
-  ${RING_LIGHT}
+  varying vec3 vFill;          // the light that is not the Sun's
+  ${VERTEX_LIGHT}
   ${FIELD}
   ${MAPS}
   ${BREEZE}
-  #if SHADES > 0
-  uniform int uShades;
-  uniform vec4 uShadeK[${MOST_SHADES}];
-  uniform highp sampler2DShadow uShade0; uniform mat4 uShadeM0;
-  uniform highp sampler2DShadow uShade1; uniform mat4 uShadeM1;
-  #endif
   void main() {
     int N = int(uTuft.y + 0.5), id = gl_InstanceID;
     vec2 cell = vec2(float(id % N), float(id / N));
@@ -74,13 +69,8 @@ const VERTEX = /* glsl */ `
     vec3 up = upAt(vPos);
     float vis = sunReach(vPos, EDGE);
     vLit = vec4(t, vis, vis, O.r);
-  #if SHADES > 0
-    if (uShades > 0 && vis > 0.001) {
-      vec3 g = vPos + uSun * 0.05, s0 = (uShadeM0 * vec4(g, 1.0)).xyz, s1 = (uShadeM1 * vec4(g, 1.0)).xyz;
-      if (all(greaterThan(s0.xy, vec2(0.02))) && all(lessThan(s0.xy, vec2(0.98)))) vLit.z *= texture(uShade0, s0 - vec3(0.0, 0.0, 0.06 / uShadeK[0].w));
-      else if (all(greaterThan(s1.xy, vec2(0.02))) && all(lessThan(s1.xy, vec2(0.98)))) vLit.z *= texture(uShade1, s1 - vec3(0.0, 0.0, 0.1 / uShadeK[1].w));
-    }
-  #endif
+    if (vis > 0.001) vLit.z *= sunOnce(vPos + uSun * 0.05);
+    vFill = ((fillLight(vPos, up) + uOverhead) * mix(0.55, 1.0, t)) * O.r + uBounce * 0.12 + uGlow * dusk(vis, dot(up, uSun)) * 0.05;
     vec3 leaf = C.rgb * (0.75 + 0.6 * r.y) * mix(vec3(1.0), vec3(1.35, 1.18, 0.7), smoothstep(0.55, 0.9, r2.y) * 0.8);
     vColour = leaf * mix(0.42, 1.25, t);
     if (bloom > 0.5) { float k = fract(r.x * 7.0 + 0.4 * vnoise(wide * 0.06)); vColour = k < 0.42 ? vec3(0.72, 0.7, 0.64) : k < 0.62 ? vec3(0.7, 0.5, 0.05) : k < 0.8 ? vec3(0.62, 0.07, 0.04) : vec3(0.28, 0.2, 0.55); }
@@ -90,12 +80,11 @@ const VERTEX = /* glsl */ `
 
 const FRAGMENT = /* glsl */ `
   ${RING_LIGHT}
-  uniform vec3 uBounce;
-  uniform vec3 uOverhead;
   varying vec3 vColour;
   varying vec3 vPos;
   varying vec3 vHead;
   varying vec4 vLit;
+  varying vec3 vFill;
   void main() {
     vec3 tint = vColour;
     if (vHead.z > 0.5) {       // petals about an eye
@@ -105,8 +94,7 @@ const FRAGMENT = /* glsl */ `
     }
     vec3 up = upAt(vPos), v = normalize(uEye - vPos);
     float ahead = pow(max(dot(-v, uSun), 0.0), 4.0), l = max(dot(up, uSun), 0.0);
-    vec3 light = uSunLight * vLit.z * (l * 0.85 + 0.18 + 0.9 * ahead * vLit.x) + (fillLight(vPos, up) + uOverhead) * vLit.w * mix(0.55, 1.0, vLit.x) + uBounce * 0.12;
-    light += uGlow * dusk(vLit.y, dot(up, uSun)) * 0.05;
+    vec3 light = uSunLight * vLit.z * (l * 0.85 + 0.18 + 0.9 * ahead * vLit.x) + vFill;
     vec3 colour = tint * light;
     vec3 d = vPos - uEye;
     vec3 e = exp(-AIR_B * length(d));

@@ -91,16 +91,18 @@ export class Shades {
   }
 
   // The maps drawn again: the nearest each frame, the others in turn, since the Sun goes round two and a half degrees a
-  // second. at: what they are about; up: there; sun: toward it; `on` false: no Sun here, and no maps.
-  draw(renderer, at, up, sun, on, all = false) {
+  // second; with `every` over 1, only one of them in a frame, and the nearest once in so many. at: what they are about;
+  // up: there; sun: toward it; `on` false: no Sun here, and no maps.
+  draw(renderer, at, up, sun, on, all = false, every = 1) {
     this.uniforms.uShades.value = on ? this.maps.length : 0;
     if (!on || !this.maps.length) return 0;
-    const n = this.maps.length, turn = n > 1 ? 1 + (this.frame++ % (n - 1)) : 0;
+    const n = this.maps.length, k = this.frame++, other = n > 1 ? 1 + (Math.floor(k / every) % (n - 1)) : 0;
+    const due = all ? this.maps.map((m, i) => i) : every === 1 ? [0, other] : k % every === 0 ? [0] : k % every === 1 ? [other] : [];
     const was = { target: renderer.getRenderTarget(), auto: renderer.autoClear };
     renderer.autoClear = true;
     let drawn = 0;
     this.maps.forEach((m, i) => {
-      if (!all && i !== 0 && i !== turn && m.age < 8) { m.age++; return; }
+      if (!due.includes(i) && m.age < 8 * every) { m.age++; return; }
       m.age = 0;
       drawn++;
       const v = sunView(at, sun, up, m.r, m.texels), deep = m.r + 90, C = this.camera;
@@ -142,48 +144,17 @@ export function nearLight(shades) {
   };
 }
 
-// As GLSL. SOFT: how many samples soften a shadow's edge. All in the Ring's frame.
-export const NEAR_LIGHT = /* glsl */ `
-  ${RING_LIGHT}
-  #ifndef SOFT
-  #define SOFT 5
-  #endif
+// As GLSL, in parts: all in the Ring's frame. SHADES is how many maps there are; SOFT how many samples soften a shadow's
+// edge (1: the hardware's own four); TIER the graphics tier. The first part is for a vertex shader too.
+const SHADE_MAPS = /* glsl */ `
   uniform int uShades;
   uniform vec4 uShadeK[${MOST_SHADES}];
   ${Array.from({ length: MOST_SHADES }, (_, i) => `uniform highp sampler2DShadow uShade${i}; uniform mat4 uShadeM${i};`).join('\n  ')}
+  bool within(vec3 q, float m) { return all(greaterThan(q.xy, vec2(m))) && all(lessThan(q.xy, vec2(1.0 - m))) && q.z < 1.0; }
+`;
+const FILL = /* glsl */ `
   uniform vec3 uBounce;
   uniform vec3 uOverhead;
-
-  float dither(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
-  // One map's answer about the point at q in it: 1 in the Sun. wide: how far round to ask, in texels.
-  float ask(highp sampler2DShadow map, vec3 q, float texel, float wide, float turn) {
-    float sum = 0.0;
-    for (int i = 0; i < SOFT; i++) {
-      float r = sqrt((float(i) + 0.5) / float(SOFT)) * wide, a = float(i) * 2.39996 + turn;
-      sum += texture(map, vec3(q.xy + texel * r * vec2(cos(a), sin(a)), q.z));
-    }
-    return sum / float(SOFT);
-  }
-  bool within(vec3 q, float m) { return all(greaterThan(q.xy, vec2(m))) && all(lessThan(q.xy, vec2(1.0 - m))) && q.z < 1.0; }
-  // How much of the Sun near things let through to p, on a surface facing n.
-  float nearSun(vec3 p, vec3 n) {
-  #if SHADES > 0
-    if (uShades == 0) return 1.0;
-    float sn = clamp(dot(n, uSun), 0.0, 1.0), lift = 0.35 + 1.6 * sqrt(1.0 - sn * sn), turn = 6.2832 * dither(gl_FragCoord.xy);
-    vec3 q;
-    ${Array.from({ length: MOST_SHADES }, (_, i) => `
-  #if SHADES > ${i}
-    q = (uShadeM${i} * vec4(p + n * lift * uShadeK[${i}].x, 1.0)).xyz;
-    if (within(q, 0.01)) {
-      vec2 e = min(q.xy, 1.0 - q.xy);
-      float here = ask(uShade${i}, q - vec3(0.0, 0.0, 0.03 / uShadeK[${i}].w), uShadeK[${i}].y, max(1.3, 0.028 / uShadeK[${i}].x), turn);
-      ${i === MOST_SHADES - 1 ? 'return mix(1.0, here, smoothstep(0.01, 0.06, min(e.x, e.y)));' : `return SHADES > ${i + 1} ? here : mix(1.0, here, smoothstep(0.01, 0.06, min(e.x, e.y)));`}
-    }
-  #endif`).join('')}
-  #endif
-    return 1.0;
-  }
-
   // The light that is not the Sun's own on a surface near the walker, facing n, that sees \`ao\` of the sky: the band's
   // fill (ring-light.js), the lit ground's from below, the far land's from above.
   vec3 nearFill(vec3 p, vec3 n, float ao) {
@@ -201,6 +172,66 @@ export const NEAR_LIGHT = /* glsl */ `
     vec3 up = upAt(p), e = exp(-AIR_B * L * airAt(max(RF - length(p.xz), 0.0)));
     vec3 fill = uLamp * 1.1 + uEarthLight * 0.6 * smoothstep(-0.3, 0.35, dot(up, uEarth)) + uSunLight * 0.05 * smoothstep(-0.05, 0.3, dot(up, uSun));
     return vec4((1.0 - e) * (uSunLight * vis * phase * 0.62 + fill), dot(e, vec3(0.3333)));
+  }
+`;
+
+// For a vertex shader: the fill, the air, and whether near things let the Sun through to a point, asked once.
+export const VERTEX_LIGHT = /* glsl */ `
+  ${RING_LIGHT}
+  ${SHADE_MAPS}
+  ${FILL}
+  float sunOnce(vec3 p) {
+  #if SHADES > 0
+    if (uShades == 0) return 1.0;
+    vec3 q;
+    ${Array.from({ length: MOST_SHADES }, (_, i) => `
+  #if SHADES > ${i}
+    q = (uShadeM${i} * vec4(p, 1.0)).xyz;
+    if (within(q, 0.01)) return texture(uShade${i}, q - vec3(0.0, 0.0, 0.05 / uShadeK[${i}].w));
+  #endif`).join('')}
+  #endif
+    return 1.0;
+  }
+`;
+
+export const NEAR_LIGHT = /* glsl */ `
+  ${RING_LIGHT}
+  #ifndef SOFT
+  #define SOFT 5
+  #endif
+  ${SHADE_MAPS}
+  ${FILL}
+  float dither(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+  // One map's answer about the point at q in it: 1 in the Sun. wide: how far round to ask, in texels.
+  float ask(highp sampler2DShadow map, vec3 q, float texel, float wide, float turn) {
+  #if SOFT < 2
+    return texture(map, q);
+  #else
+    float sum = 0.0;
+    for (int i = 0; i < SOFT; i++) {
+      float r = sqrt((float(i) + 0.5) / float(SOFT)) * wide, a = float(i) * 2.39996 + turn;
+      sum += texture(map, vec3(q.xy + texel * r * vec2(cos(a), sin(a)), q.z));
+    }
+    return sum / float(SOFT);
+  #endif
+  }
+  // How much of the Sun near things let through to p, on a surface facing n.
+  float nearSun(vec3 p, vec3 n) {
+  #if SHADES > 0
+    if (uShades == 0) return 1.0;
+    float sn = clamp(dot(n, uSun), 0.0, 1.0), lift = 0.35 + 1.6 * sqrt(1.0 - sn * sn), turn = 6.2832 * dither(gl_FragCoord.xy);
+    vec3 q;
+    ${Array.from({ length: MOST_SHADES }, (_, i) => `
+  #if SHADES > ${i}
+    q = (uShadeM${i} * vec4(p + n * lift * uShadeK[${i}].x, 1.0)).xyz;
+    if (within(q, 0.01)) {
+      vec2 e = min(q.xy, 1.0 - q.xy);
+      float here = ask(uShade${i}, q - vec3(0.0, 0.0, 0.03 / uShadeK[${i}].w), uShadeK[${i}].y, max(1.3, 0.028 / uShadeK[${i}].x), turn);
+      ${i === MOST_SHADES - 1 ? 'return mix(1.0, here, smoothstep(0.01, 0.06, min(e.x, e.y)));' : `return SHADES > ${i + 1} ? here : mix(1.0, here, smoothstep(0.01, 0.06, min(e.x, e.y)));`}
+    }
+  #endif`).join('')}
+  #endif
+    return 1.0;
   }
 
   // A shine off a surface of roughness r, the Sun's: the usual microfacets (Trowbridge and Reitz's; Smith's joint shadowing, Schlick's edges)

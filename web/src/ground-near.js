@@ -23,20 +23,23 @@ export { NEAR_LIGHT };
 // What each graphics tier (quality.js) draws near the walker.
 //   reach        m from the eye to where the land seen from the air takes over
 //   stuff        the painted materials' side, texels
-//   shades       the shadow maps: [half a side in m, texels], the smallest first; soft: samples to an edge
+//   shades       the shadow maps: [half a side in m, texels], the smallest first; soft: samples to an edge; shadeEvery:
+//                1 to draw the nearest map each frame, or n for once in n, and the others between
+//   aniso        the painted materials' filtering at glancing angles, at most
 //   ways, wayM   the map of the ways: its side in texels, and in m; over: the map of what stands over the ground
 //   grid*        the ground's mesh: cells of gridFine m out to gridInner m, then gridCoarse
 //   treesNear, treesMid   m to which trees are drawn with all their limbs, and with fewer; most*: how many at once
 //   treeKinds    how many of each kind are grown; leafSize: a leaf sheet's side, texels
 //   housesNear   m to which houses are built in full; greenFar, mostClumps: how far off their green is drawn, and how much
 //   thingsFar    m to which lamps, benches, boats, bridges and the quays' walls are drawn
-//   folk, folkFar   how many people at most, and how far off, m
+//   twinFar      m within which a house throws its own shape's shadow, and past which a plain one's
+//   folk, folkFar   how many people at most, and how far off, m; folkFine: 1, or less for figures of fewer pieces
 //   grass        the beds of grass about the feet, the finest first (ground-grass.js)
 //   mirror       the size of the bank's picture in the water, as a share of the picture's own
 export const NEAR_TIERS = {
-  medium: { level: 1, reach: 130, stuff: 512, shades: [[26, 1024], [120, 1024]], soft: 4, ways: 1024, wayM: 340, over: 512, gridFine: 2, gridInner: 48, gridCoarse: 8, treesNear: 26, treesMid: 90, mostNear: 24, mostMid: 160, mostCast: 160, treeKinds: 1, leafSize: 128, mirror: 0.25, housesNear: 60, thingsFar: 80, folk: 40, folkFar: 70, grass: [{ step: 0.3, side: 72, blades: 7, joints: 1, wide: 0.022, spread: 0.2 }], greenFar: 45, mostClumps: 1200 },
-  high: { level: 2, reach: 200, stuff: 1024, shades: [[20, 2048], [80, 2048], [230, 2048]], soft: 8, ways: 2048, wayM: 480, over: 1024, gridFine: 2, gridInner: 80, gridCoarse: 8, treesNear: 48, treesMid: 170, mostNear: 60, mostMid: 700, mostCast: 700, treeKinds: 2, leafSize: 256, mirror: 0.5, housesNear: 120, thingsFar: 150, folk: 120, folkFar: 140, grass: [{ step: 0.17, side: 120, blades: 7, joints: 2, wide: 0.009, spread: 0.13 }, { step: 0.45, side: 128, blades: 9, joints: 1, wide: 0.022, spread: 0.32 }], greenFar: 90, mostClumps: 4000 },
-  ultra: { level: 3, reach: 230, stuff: 1024, shades: [[14, 4096], [48, 4096], [130, 4096], [260, 4096]], soft: 12, ways: 2048, wayM: 520, over: 1024, gridFine: 2, gridInner: 96, gridCoarse: 8, treesNear: 80, treesMid: 230, mostNear: 160, mostMid: 1200, mostCast: 1200, treeKinds: 3, leafSize: 512, mirror: 0.75, housesNear: 180, thingsFar: 210, folk: 260, folkFar: 200, grass: [{ step: 0.12, side: 200, blades: 7, joints: 3, wide: 0.0065, spread: 0.1 }, { step: 0.3, side: 200, blades: 8, joints: 2, wide: 0.013, spread: 0.22 }, { step: 0.8, side: 160, blades: 10, joints: 1, wide: 0.03, spread: 0.55 }], greenFar: 140, mostClumps: 9000 },
+  medium: { level: 1, reach: 130, stuff: 512, aniso: 4, shades: [[30, 1024], [120, 1024]], soft: 1, shadeEvery: 3, twinFar: 0, ways: 1024, wayM: 340, over: 512, gridFine: 2, gridInner: 48, gridCoarse: 8, treesNear: 14, treesMid: 90, mostNear: 12, mostMid: 160, mostCast: 160, treeKinds: 1, leafSize: 128, mirror: 0.25, housesNear: 60, thingsFar: 80, folk: 40, folkFar: 70, folkFine: 0.55, grass: [{ step: 0.3, side: 60, blades: 7, joints: 1, wide: 0.022, spread: 0.2 }], greenFar: 45, mostClumps: 1200 },
+  high: { level: 2, reach: 200, stuff: 1024, aniso: 16, twinFar: 45, shades: [[20, 2048], [80, 2048], [230, 2048]], soft: 8, shadeEvery: 1, ways: 2048, wayM: 480, over: 1024, gridFine: 2, gridInner: 80, gridCoarse: 8, treesNear: 48, treesMid: 170, mostNear: 60, mostMid: 700, mostCast: 700, treeKinds: 2, leafSize: 256, mirror: 0.5, housesNear: 120, thingsFar: 150, folk: 120, folkFar: 140, folkFine: 1, grass: [{ step: 0.17, side: 120, blades: 7, joints: 2, wide: 0.009, spread: 0.13 }, { step: 0.45, side: 128, blades: 9, joints: 1, wide: 0.022, spread: 0.32 }], greenFar: 90, mostClumps: 4000 },
+  ultra: { level: 3, reach: 230, stuff: 1024, aniso: 16, twinFar: 70, shades: [[14, 4096], [48, 4096], [130, 4096], [260, 4096]], soft: 12, shadeEvery: 1, ways: 2048, wayM: 520, over: 1024, gridFine: 2, gridInner: 96, gridCoarse: 8, treesNear: 80, treesMid: 230, mostNear: 160, mostMid: 1200, mostCast: 1200, treeKinds: 3, leafSize: 512, mirror: 0.75, housesNear: 180, thingsFar: 210, folk: 260, folkFar: 200, folkFine: 1, grass: [{ step: 0.12, side: 200, blades: 7, joints: 3, wide: 0.0065, spread: 0.1 }, { step: 0.3, side: 200, blades: 8, joints: 2, wide: 0.013, spread: 0.22 }, { step: 0.8, side: 160, blades: 10, joints: 1, wide: 0.03, spread: 0.55 }], greenFar: 140, mostClumps: 9000 },
 };
 
 export class NearWorld {
@@ -48,8 +51,9 @@ export class NearWorld {
     this.far = open;
     this.group = new THREE.Group();
     this.group.name = 'near';
+    this.group.renderOrder = -2;             // drawn before the land seen from the air, much of which it hides
     scene.add(this.group);
-    const r = ctx.renderer, aniso = Math.min(r.capabilities.getMaxAnisotropy(), (ctx.quality && ctx.quality.anisotropy) || 4);
+    const r = ctx.renderer, aniso = Math.min(r.capabilities.getMaxAnisotropy(), q.aniso);
     this.place = new OpenPlace(open.trees.planted);
     this.shades = new Shades();
     this.shades.set(q.shades);
@@ -156,7 +160,7 @@ export class NearWorld {
   before(eye, sky, camera, all = false) {
     const n = this.now, r = this.ctx.renderer;
     if (!n) return;
-    this.shades.draw(r, eye, n.up, sky.sun, sky.lit && n.sunUp > 0.02 && n.vis > 0.001, all);
+    this.shades.draw(r, eye, n.up, sky.sun, sky.lit && n.sunUp > 0.02 && n.vis > 0.001, all, this.q.shadeEvery);
     // only where there is water near enough to look into
     let wet = false;
     for (let i = 0; i < 24 && !wet; i++) { const a = i * 2.4, d = 4 + i * 5; wet = this.field.at(n.at.s + d * Math.cos(a), n.at.c + d * Math.sin(a), 1) > 0; }
@@ -173,6 +177,16 @@ export class NearWorld {
     this.alone.add(this.group);
     return this.alone;
   }
+
+  // The slice of the picture past `from` m: what ends nearer than that is left out of it (off), and all else is there
+  past(from, off) {
+    for (const b of this.grass.beds) if (b.side / 2 < from) off(b.mesh);
+    if (this.q.treesNear + 9 < from) for (const T of this.trees.kinds) off(T.near);
+    this.trees.share(0);
+    this.life.share(0);
+  }
+  // And the slice before `to` m: of what is drawn many times, the ones near enough, which come first
+  before40(to) { this.trees.share(to); this.life.share(to); }
 
   // The frame is drawn: the Ring's land is whole again, and its lamps the flight's
   giveBack() {

@@ -58,7 +58,7 @@ export class NearTown {
       const d = Math.hypot(b.x - eye[0], b.y - eye[1], b.z - eye[2]);
       b.d = d;
       b.mesh.visible = d < this.q.housesNear;
-      b.twin.visible = d < 45;
+      b.twin.visible = d < this.q.twinFar;
     }
   }
 

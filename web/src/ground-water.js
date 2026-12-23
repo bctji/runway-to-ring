@@ -47,7 +47,7 @@ const FRAGMENT = /* glsl */ `
     vec2 s = vec2(0.0), dir = normalize(uWind.xy + vec2(1e-3, 0.0)), across = vec2(-dir.y, dir.x);
     vec3 e = vec3(0.12, 0.0, 0.0);
     float puff = 0.45 + 0.9 * smoothstep(0.35, 0.75, vnoise(q * 0.045 - dir * t * 0.16));   // cat's-paws
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < (TIER < 2 ? 2 : 4); i++) {
       float k = i == 0 ? 0.42 : i == 1 ? 1.1 : i == 2 ? 2.7 : 6.1, a = i == 0 ? 0.03 : i == 1 ? 0.034 : i == 2 ? 0.032 : 0.026;
       float fade = 1.0 - smoothstep(0.25, 0.7, foot * k);
       if (fade <= 0.0) break;
@@ -82,7 +82,7 @@ const FRAGMENT = /* glsl */ `
     vec2 at = q + vec2(dot(dir, spin), dir.y) * path;
     vec3 bed = mix(vec3(0.16, 0.135, 0.09), vec3(0.09, 0.115, 0.05), smoothstep(0.35, 0.7, vnoise(at * 0.8))) * (0.6 + 0.8 * vnoise(at * 5.0));
     float wave = 0.0;                                         // the Sun's net on the bed
-    if (path < 3.0 && sun > 0.0) { vec2 u = at * 2.2; wave = pow(max(1.0 - abs(vnoise(u + uWind.w * 0.5) - vnoise(u * 1.3 - uWind.w * 0.4 + 9.0)) * 2.2, 0.0), 6.0); }
+    if (TIER > 1 && path < 3.0 && sun > 0.0) { vec2 u = at * 2.2; wave = pow(max(1.0 - abs(vnoise(u + uWind.w * 0.5) - vnoise(u * 1.3 - uWind.w * 0.4 + 9.0)) * 2.2, 0.0), 6.0); }
     vec3 fill = nearFill(vPos, up, 1.0), down = uSunLight * max(sunUp, 0.0) * sun;
     vec3 let_ = exp(-vec3(0.75, 0.3, 0.38) * path);
     vec3 body = vec3(0.022, 0.1, 0.078) * (down + fill) * (vec3(1.0) - let_) + bed * let_ * let_ * (down * (0.7 + 1.1 * wave) + fill);

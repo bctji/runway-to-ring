@@ -17,31 +17,31 @@ export const BONE = { body: 0, legL: 1, legR: 2, shinL: 3, shinR: 4, armL: 5, ar
 export const DYE = { none: 0, skin: 1, top: 2, legs: 3, hair: 4, shoes: 5 };
 
 // The figure, 1.7 m tall, its feet at the origin, facing +x. Three of them: trousers and a shirt, a long skirt, a coat
-// and a hat. Returns the kit, with bones: a number to a corner.
-export function figure(kind) {
-  const k = new Kit(1600), bones = [];
+// and a hat. fine: 1, or less for one made of fewer pieces. Returns the kit, with bones: a number to a corner.
+export function figure(kind, fine = 1) {
+  const k = new Kit(1600), bones = [], sides = (n) => Math.max(4, Math.round(n * fine)), tube = (...a) => { a[8] = sides(a[8]); k.tube(...a); };
   const part = (bone, dye, f) => { const n = k.nv; k.ink(dye === DYE.skin || dye === DYE.hair ? MAT.skin : MAT.cloth, 0.5, 0.5, 0.5, { ao: 0.85, top: 1 }); f(); for (let i = n; i < k.nv; i++) { bones[i] = bone; k.tint[i * 4 + 3] = dye * 25; } };
   // an egg, or a slice of one: middle, half its size each way
-  const egg = (x, y, z, a, b, c, from = 0, to = 1) => k.sheet(9, 6, (u, v) => { const t = -u * TAU, e = (from + (to - from) * v - 0.5) * Math.PI; return [x + a * Math.cos(e) * Math.cos(t), y + b * Math.sin(e), z + c * Math.cos(e) * Math.sin(t)]; });
+  const egg = (x, y, z, a, b, c, from = 0, to = 1) => k.sheet(sides(9), sides(6), (u, v) => { const t = -u * TAU, e = (from + (to - from) * v - 0.5) * Math.PI; return [x + a * Math.cos(e) * Math.cos(t), y + b * Math.sin(e), z + c * Math.cos(e) * Math.sin(t)]; });
   // a body of ovals from one height to the next: [y, half its depth, half its width, how far forward]
-  const loft = (rows, n = 10) => k.sheet(n, rows.length - 1, (u, v) => { const q = v * (rows.length - 1), i = Math.min(rows.length - 2, Math.floor(q)), f = q - i, r = rows[i], s = rows[i + 1], t = -u * TAU, L = (j) => r[j] + (s[j] - r[j]) * f; return [L(3) + L(1) * Math.cos(t), L(0), L(2) * Math.sin(t)]; });
+  const loft = (rows, n = 10) => k.sheet(sides(n), rows.length - 1, (u, v) => { const q = v * (rows.length - 1), i = Math.min(rows.length - 2, Math.floor(q)), f = q - i, r = rows[i], s = rows[i + 1], t = -u * TAU, L = (j) => r[j] + (s[j] - r[j]) * f; return [L(3) + L(1) * Math.cos(t), L(0), L(2) * Math.sin(t)]; });
   const coat = kind === 2, skirt = kind === 1;
   for (const g of [-1, 1]) {
     const L = g < 0;
-    part(L ? BONE.legL : BONE.legR, skirt ? DYE.skin : DYE.legs, () => k.tube(0, 0.5, g * 0.085, 0, 0.92, g * 0.09, 0.052, 0.078, 7));
-    part(L ? BONE.shinL : BONE.shinR, skirt ? DYE.skin : DYE.legs, () => k.tube(-0.01, 0.07, g * 0.085, 0, 0.51, g * 0.085, 0.036, 0.053, 7));
+    part(L ? BONE.legL : BONE.legR, skirt ? DYE.skin : DYE.legs, () => tube(0, 0.5, g * 0.085, 0, 0.92, g * 0.09, 0.052, 0.078, 7));
+    part(L ? BONE.shinL : BONE.shinR, skirt ? DYE.skin : DYE.legs, () => tube(-0.01, 0.07, g * 0.085, 0, 0.51, g * 0.085, 0.036, 0.053, 7));
     part(L ? BONE.shinL : BONE.shinR, DYE.shoes, () => { k.box(-0.075, 0.17, 0, 0.055, g * 0.085 - 0.042, g * 0.085 + 0.042); k.box(-0.075, 0.05, 0.05, 0.1, g * 0.085 - 0.038, g * 0.085 + 0.038); });
-    part(L ? BONE.armL : BONE.armR, DYE.top, () => k.tube(-0.01, 1.13, g * 0.225, 0, 1.4, g * 0.185, 0.037, 0.05, 6));
-    part(L ? BONE.foreL : BONE.foreR, coat || chance(kind, 3) < 0.5 ? DYE.top : DYE.skin, () => k.tube(0.0, 0.89, g * 0.235, -0.01, 1.14, g * 0.225, 0.028, 0.037, 6));
+    part(L ? BONE.armL : BONE.armR, DYE.top, () => tube(-0.01, 1.13, g * 0.225, 0, 1.4, g * 0.185, 0.037, 0.05, 6));
+    part(L ? BONE.foreL : BONE.foreR, coat || chance(kind, 3) < 0.5 ? DYE.top : DYE.skin, () => tube(0.0, 0.89, g * 0.235, -0.01, 1.14, g * 0.225, 0.028, 0.037, 6));
     part(L ? BONE.foreL : BONE.foreR, DYE.skin, () => egg(0.01, 0.84, g * 0.237, 0.03, 0.055, 0.02));
   }
   part(BONE.body, DYE.top, () => loft([[0.9, 0.098, 0.142, 0], [1.02, 0.094, 0.13, 0], [1.16, 0.108, 0.148, 0.005], [1.32, 0.112, 0.17, 0], [1.41, 0.082, 0.165, -0.008], [1.455, 0.05, 0.07, -0.01]]));
   if (skirt) part(BONE.skirt, DYE.legs, () => loft([[0.3, 0.2, 0.225, 0], [0.55, 0.165, 0.19, 0], [0.8, 0.125, 0.16, 0], [0.95, 0.1, 0.136, 0], [1.0, 0.09, 0.125, 0]], 14));
   else if (coat) part(BONE.skirt, DYE.top, () => loft([[0.52, 0.15, 0.19, 0], [0.75, 0.135, 0.175, 0], [0.95, 0.115, 0.155, 0], [1.05, 0.11, 0.15, 0]], 12));
   else part(BONE.body, DYE.legs, () => loft([[0.8, 0.085, 0.13, 0], [0.88, 0.1, 0.148, 0], [0.98, 0.098, 0.136, 0]]));
-  part(BONE.head, DYE.skin, () => { k.tube(0, 1.42, 0, 0.012, 1.53, 0, 0.044, 0.042, 7); egg(0.02, 1.6, 0, 0.088, 0.112, 0.073); k.box(0.095, 0.122, 1.575, 1.6, -0.011, 0.011, 'lrudfb'); });
+  part(BONE.head, DYE.skin, () => { tube(0, 1.42, 0, 0.012, 1.53, 0, 0.044, 0.042, 7); egg(0.02, 1.6, 0, 0.088, 0.112, 0.073); k.box(0.095, 0.122, 1.575, 1.6, -0.011, 0.011, 'lrudfb'); });
   part(BONE.head, DYE.hair, () => { egg(-0.006, 1.625, 0, 0.1, 0.108, 0.085, 0.42, 1); if (skirt) egg(-0.075, 1.56, 0, 0.055, 0.12, 0.075); });
-  if (coat) part(BONE.head, DYE.legs, () => { k.tube(0, 1.665, 0, 0, 1.68, 0, 0.16, 0.16, 12, { cap: true }); k.tube(0, 1.68, 0, 0, 1.765, 0, 0.094, 0.082, 12, { cap: true }); });
+  if (coat) part(BONE.head, DYE.legs, () => { tube(0, 1.665, 0, 0, 1.68, 0, 0.16, 0.16, 12, { cap: true }); tube(0, 1.68, 0, 0, 1.765, 0, 0.094, 0.082, 12, { cap: true }); });
   return { kit: k, bones };
 }
 

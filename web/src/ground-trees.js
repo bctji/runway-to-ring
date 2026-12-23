@@ -4,8 +4,8 @@
 
 import * as THREE from 'three';
 import { MAT } from './ground-kit.js';
-import { NEAR_LIGHT, RING_LIGHT } from './ground-light.js';
-import { BREEZE, PLACE, manyGeometry, meshGeometry, putMany, stand } from './ground-mesh.js';
+import { NEAR_LIGHT, VERTEX_LIGHT } from './ground-light.js';
+import { BREEZE, PLACE, manyGeometry, meshGeometry, putMany, share, stand } from './ground-mesh.js';
 import { MATERIAL } from './ground-paint.js';
 import { EDGE } from './ground-plan.js';
 import { GREENS, LEAVES, WOOD, growClump, growTree, paintLeaves } from './ground-tree-shape.js';
@@ -25,9 +25,14 @@ const VERTEX = /* glsl */ `
   varying vec2 vUv;
   varying vec4 vLook;          // how open, its own number, the tree's own, the Sun's reach over the walls
   varying vec3 vWood;
-  ${RING_LIGHT}
+  ${VERTEX_LIGHT}
   ${PLACE}
   ${BREEZE}
+  #if TIER < 2
+  varying vec4 vFill;          // at the medium tier, by the corner: the light that is not the Sun's, and how much of the Sun's comes
+  varying vec4 vAir;
+  ${LAMPLIGHT}
+  #endif
   void main() {
     vec3 p = position, n = normal;
     place(p, n);
@@ -39,7 +44,14 @@ const VERTEX = /* glsl */ `
     vN = mat3(modelMatrix) * n;
     vUv = vKind == ${WOOD} ? uv * vec2(tall, tall) : uv;
     vWood = aTint.rgb * aTint.rgb;
-    vLook = vec4(aLook.y / 255.0, own, aSize.w, sunReach(vPos, EDGE));
+    float vis = sunReach(vPos, EDGE);
+    vLook = vec4(aLook.y / 255.0, own, aSize.w, vis);
+  #if TIER < 2
+    vFill = vec4(nearFill(vPos, vN, 1.0), vis > 0.001 ? vis * sunOnce(vPos + uSun * 0.12) : 0.0);
+    float night = dusk(vis, dot(upAt(vPos), uSun));
+    if (night > 0.02) vFill.rgb += uGlow * night * 1.5 * (lampAt(vPos, vec3(0.0)) + 0.02);
+    vAir = nearAir(vPos, vis);
+  #endif
     if (uMirror > 0.5) gl_Position = projectionMatrix * viewMatrix * vec4(mirrored(vPos), 1.0);
     else gl_Position = projectionMatrix * (modelViewMatrix * vec4(p, 1.0) + viewMatrix * vec4(push, 0.0));
   }
@@ -66,6 +78,10 @@ const FRAGMENT = /* glsl */ `
   varying vec2 vUv;
   varying vec4 vLook;
   varying vec3 vWood;
+  #if TIER < 2
+  varying vec4 vFill;
+  varying vec4 vAir;
+  #endif
   const vec3 LEAF[${LEAVES.length}] = vec3[${LEAVES.length}](${LEAVES.map((k) => vec((KINDS[k] || GREENS[k]).leaf)).join(', ')});
   const float SHEET[${LEAVES.length}] = float[${LEAVES.length}](${LEAVES.map((k) => f(SPECIES.indexOf(GREENS[k] ? GREENS[k].sheet : k))).join(', ')});
   // the flowers' colours, by a clump's own number
@@ -77,11 +93,17 @@ const FRAGMENT = /* glsl */ `
     vec3 v = normalize(uEye - vPos), n = normalize(vN), up = upAt(vPos), colour;
     float vis = vLook.w, open_ = vLook.x, cover = 1.0;
     if (vKind == ${WOOD}) {
-      vec4 T = stuffAt(${MAT.bark}, vUv), R = reliefAt(${MAT.bark}, vUv);
-      vec3 albedo = T.rgb * vWood * 2.6, side = normalize(cross(up, n));
+      vec4 T = stuffAt(${MAT.bark}, vUv);
+      vec3 albedo = T.rgb * vWood * 2.6;
+  #if TIER < 2
+      colour = albedo * (uSunLight * max(dot(n, uSun), 0.0) * vFill.w + vFill.rgb * open_ * (0.4 + 0.6 * T.a));
+  #else
+      vec4 R = reliefAt(${MAT.bark}, vUv);
+      vec3 side = normalize(cross(up, n));
       n = normalize(n + side * R.x + up * R.y * 0.6);
       float sn = max(dot(n, uSun), 0.0), sun = vis > 0.001 && sn > 0.0 ? vis * nearSun(vPos, normalize(vN)) : 0.0;
       colour = albedo * (uSunLight * sn * sun + nearFill(vPos, n, open_ * R.a) + uGlow * dusk(vis, dot(up, uSun)) * 0.9 * (lampAt(vPos, n) + 0.02));
+  #endif
     } else {
       vec4 t = texture(uLeaves, vec3(vUv, SHEET[vKind]));
       cover = coverAt(t.a, vUv);
@@ -91,17 +113,30 @@ const FRAGMENT = /* glsl */ `
       float warm = (t.g - 0.45) * 0.5 + (fract(vLook.z * 3.7) - 0.5) * 0.45;
       leaf *= vec3(1.0 + 0.55 * warm, 1.0 + 0.08 * warm, 1.0 - 0.4 * warm);
       // light comes through a leaf, yellower than it went in; a leaf's own face shines a little
-      float l = dot(n, uSun), ahead = max(dot(-v, uSun), 0.0), sun = vis > 0.001 ? vis * nearSun(vPos + uSun * 0.12, uSun) : 0.0;
+      float l = dot(n, uSun), ahead = max(dot(-v, uSun), 0.0);
+  #if TIER < 2
+      float sun = vFill.w;
+  #else
+      float sun = vis > 0.001 ? vis * nearSun(vPos + uSun * 0.12, uSun) : 0.0;
+  #endif
       float face = max(l, 0.0) * 0.8 + 0.2 * smoothstep(-0.5, 0.5, l), back = (0.32 * (1.0 - smoothstep(-0.8, 0.35, l)) + 0.85 * pow(ahead, 5.0)) * (1.0 - 0.7 * t.b);
       vec3 through = leaf * vec3(1.35, 1.25, 0.55);
       colour = uSunLight * sun * (leaf * face * (0.45 + 0.55 * open_) * 1.15 + through * back);
+  #if TIER < 2
+      colour += leaf * vFill.rgb * (open_ * open_ * 0.75 + 0.25 * open_) * 1.1;
+  #else
       colour += leaf * nearFill(vPos, n, open_ * open_ * 0.75 + 0.25 * open_) * 1.1;
       float night = dusk(vis, dot(up, uSun));
       if (night > 0.02) colour += leaf * uGlow * night * 1.6 * (lampAt(vPos, vec3(0.0)) + 0.02) * (1.15 - 0.6 * open_);   // lamps stand under the crowns, and light them from below
       vec3 flat_ = normalize(cross(dFdx(vPos), dFdy(vPos)));
       if (sun > 0.0) colour += uSunLight * sun * glint(dot(flat_, v) < 0.0 ? -flat_ : flat_, v, 0.45, 0.04) * 0.35 * (1.0 - t.b);
+  #endif
     }
+  #if TIER < 2
+    vec4 air = vAir;
+  #else
     vec4 air = nearAir(vPos, vis);
+  #endif
     gl_FragColor = vec4(colour * air.a + air.rgb, cover);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -182,16 +217,20 @@ export class NearTrees {
   // Which are drawn, and how finely: eye and ahead in the frame, cos: the picture's half-angle's cosine
   sort(eye, ahead, cos, shadowFar) {
     const { q } = this, lists = this.kinds.map(() => ({ near: [], mid: [], cast: [], castNear: [] })), v = q.treeKinds;
+    for (const t of this.list) t.d = Math.hypot(t.x - eye[0], t.y + t.h * 0.5 - eye[1], t.z - eye[2]);
+    this.list.sort((a, b) => (a.d - a.h * 0.8) - (b.d - b.h * 0.8));   // the nearest first: the slice of the picture close to draws no more than those
     for (const t of this.list) {
-      const dx = t.x - eye[0], dy = t.y + t.h * 0.5 - eye[1], dz = t.z - eye[2], d = Math.hypot(dx, dy, dz);
+      const dx = t.x - eye[0], dy = t.y + t.h * 0.5 - eye[1], dz = t.z - eye[2], d = t.d;
       if (d > q.treesMid) continue;
       const L = lists[t.kind * v + Math.floor(t.own * 977) % v], put = [t.x, t.y, t.z, t.own * 6.283, t.h, t.h, t.h, t.own];
       const seen = d < t.h * 1.2 || dx * ahead[0] + dy * ahead[1] + dz * ahead[2] > d * cos - t.h * 0.8;
-      if (seen) (d < q.treesNear ? L.near : L.mid).push(put);
-      if (d < shadowFar + t.h * 3) (d < q.treesNear * 0.6 ? L.castNear : L.cast).push(put);
+      if (seen) { const on = d < q.treesNear ? L.near : L.mid; put.d = d - t.h * 0.8; on.push(put); }
+      if (d < shadowFar + t.h * 3) (d < q.treesNear * 0.6 && q.twinFar ? L.castNear : L.cast).push(put);
     }
-    this.kinds.forEach((T, i) => { for (const k of ['near', 'mid', 'cast', 'castNear']) T[k].visible = putMany(T[k].geometry, lists[i][k]) > 0; });
+    this.kinds.forEach((T, i) => { for (const k of ['near', 'mid', 'cast', 'castNear']) T[k].visible = putMany(T[k].geometry, lists[i][k]) > 0; for (const k of ['near', 'mid']) T[k].userData.d = lists[i][k].map((p) => p.d); });
   }
+  // Of the trees put down, those that reach within `to` m of the eye, or all of them (0)
+  share(to) { for (const T of this.kinds) for (const k of ['near', 'mid']) share(T[k], to); }
 
   dispose() {
     for (const T of this.kinds) for (const k of ['near', 'mid', 'cast', 'castNear']) { T[k].parent?.remove(T[k]); T[k].geometry.dispose(); }

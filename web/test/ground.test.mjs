@@ -216,9 +216,36 @@ test('no tier of the near world draws less than the one below it; none is asked 
   assert.equal(NEAR_TIERS.low, undefined, 'low has the land seen from the air alone');
   for (let i = 1; i < names.length; i++) {
     const a = NEAR_TIERS[names[i - 1]], b = NEAR_TIERS[names[i]];
-    for (const k of Object.keys(a)) if (typeof a[k] === 'number' && !k.startsWith('grid')) assert.ok(b[k] >= a[k], `${names[i]}.${k}: ${b[k]} against ${a[k]}`);
-    assert.ok(b.shades.length >= a.shades.length && b.grass.length >= a.grass.length);
+    for (const k of Object.keys(a)) if (typeof a[k] === 'number' && !k.startsWith('grid') && k !== 'shadeEvery') assert.ok(b[k] >= a[k], `${names[i]}.${k}: ${b[k]} against ${a[k]}`);
+    assert.ok(b.shades.length >= a.shades.length && b.grass.length >= a.grass.length && b.shadeEvery <= a.shadeEvery);
   }
+});
+
+test('the shadow maps are all there at once, and then take turns: the nearest each frame, or one map in a frame', { skip: why }, () => {
+  for (const [every, most] of [[1, 2], [3, 1]]) {
+    const S = new light.Shades(), drawn = [];
+    S.set([[20, 64], [80, 64], [230, 64]]);
+    const renderer = { autoClear: true, getRenderTarget: () => null, setRenderTarget: () => {}, render: () => drawn[drawn.length - 1].push(S.which) };
+    for (let i = 0; i < 25; i++) { drawn.push([]); S.draw(renderer, [0, 0, 4998], [0, 0, -1], [0, -0.4, -0.9165], true, false, every); }
+    assert.deepEqual(drawn[0], [0, 1, 2], 'every one of them, the first time');
+    const after = drawn.slice(1), of = (k) => after.filter((d) => d.includes(k)).length;
+    assert.ok(after.every((d) => d.length <= most), `at most ${most} in a frame`);
+    assert.equal(of(0), Math.round(24 / every), 'the nearest, once in so many frames');
+    assert.ok(of(1) >= 24 / every / 2 - 1 && of(2) >= 24 / every / 2 - 1, `the others by turns: ${of(1)}, ${of(2)}`);
+  }
+});
+
+test('of what is drawn many times, the slice of the picture close to has all that reach into it and no other', { skip: why }, async () => {
+  const { manyGeometry, putMany, share } = await import('../src/ground-mesh.js'), k = new Kit(8);
+  k.box(0, 1, 0, 1, 0, 1);
+  const g = manyGeometry(k, 50), D = Array.from({ length: 40 }, (_, i) => i * 2.5), mesh = { geometry: g, userData: { d: D } };
+  putMany(g, D.map((d) => [d, 0, 0, 0, 1, 1, 1, 0]));
+  share(mesh, 40);
+  assert.equal(g.instanceCount, D.filter((d) => d < 40).length);
+  share(mesh, 0);
+  assert.equal(g.instanceCount, 40, 'and past it, every one');
+  share(mesh, 1e-9);
+  assert.equal(g.instanceCount, 0 + D.filter((d) => d < 1e-9).length);
 });
 
 test('nothing of the near world is by chance, by the clock, or by a formula for the air', () => {

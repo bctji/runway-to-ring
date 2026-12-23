@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { MAT } from './ground-kit.js';
 import { MATERIAL, PAINTED } from './ground-paint.js';
 import { LAMPLIGHT } from './ground-land.js';
-import { NEAR_LIGHT, RING_LIGHT } from './ground-light.js';
+import { NEAR_LIGHT, VERTEX_LIGHT } from './ground-light.js';
 import { EDGE, RF, ROUND, WATER_M } from './ground-plan.js';
 
 const f = (x) => { const t = Number(x).toFixed(8).replace(/0+$/, ''); return t.endsWith('.') ? `${t}0` : t; };
@@ -43,6 +43,15 @@ export function putMany(g, list) {
   g.instanceCount = n;
   P.needsUpdate = S.needsUpdate = true;
   return n;
+}
+
+// Of a mesh's many, put down nearest first, only those within `to` m of the eye are drawn (0: all). userData.d: how far off each is
+export function share(mesh, to) {
+  const D = mesh.userData.d;
+  if (!D) return;
+  let n = Math.min(D.length, mesh.geometry.userData.most);
+  if (to > 0) { let lo = 0; while (n > lo) { const m = (lo + n) >> 1; if (D[m] < to) lo = m + 1; else n = m; } }
+  mesh.geometry.instanceCount = n;
 }
 
 // Where a corner goes: from the shape's own frame to the floor's, leaning as the floor does there; and, for the picture
@@ -89,7 +98,11 @@ const VERTEX = /* glsl */ `
   varying vec2 vUv;
   varying vec4 vTint;
   varying vec3 vLook;          // the sky it sees, its own number, the Sun's reach over the walls
-  ${RING_LIGHT}
+  #if TIER < 2
+  varying vec3 vFill;          // at the medium tier, by the corner: the light that is not the Sun's, and the air
+  varying vec4 vAir;
+  #endif
+  ${VERTEX_LIGHT}
   ${PLACE}
   ${BREEZE}
   void main() {
@@ -108,6 +121,10 @@ const VERTEX = /* glsl */ `
     vUv = uv;
     vTint = vec4(aTint.rgb * aTint.rgb, aTint.a);
     vLook = vec3(aLook.y / 255.0, own, sunReach(vPos + upAt(vPos) * 0.5, EDGE));
+  #if TIER < 2
+    vFill = nearFill(vPos, N, 1.0);
+    vAir = nearAir(vPos, vLook.z);
+  #endif
     if (uMirror > 0.5) gl_Position = projectionMatrix * viewMatrix * vec4(mirrored(vPos), 1.0);
     else gl_Position = projectionMatrix * (modelViewMatrix * vec4(p, 1.0) + viewMatrix * vec4(push, 0.0));
   }
@@ -153,6 +170,15 @@ const FRAGMENT = /* glsl */ `
   varying vec2 vUv;
   varying vec4 vTint;
   varying vec3 vLook;
+  #if TIER < 2
+  varying vec3 vFill;
+  varying vec4 vAir;
+  #define FILL_HERE(ao) (vFill * (ao))
+  #define AIR_HERE vAir
+  #else
+  #define FILL_HERE(ao) nearFill(vPos, n, ao)
+  #define AIR_HERE nearAir(vPos, vis)
+  #endif
 
   // The surface's two ways along its own metres, in the Ring's frame, from how both change across the picture
   mat3 ways(vec3 n) {
@@ -203,7 +229,12 @@ const FRAGMENT = /* glsl */ `
       if (vMat == ${MAT.leafy}) through = 0.35;
       // weather on a wall: grey and green at its foot, streaks down it
       if (abs(dot(base, up)) < 0.3 && (vMat == ${MAT.ashlar} || vMat == ${MAT.plaster} || vMat == ${MAT.brick} || vMat == ${MAT.rubble})) {
-        float streak = vnoise(vec2(vUv.x * 2.7, vUv.y * 0.16)) * 0.6 + vnoise(vec2(vUv.x * 9.0, vUv.y * 0.5 + 7.0)) * 0.4, foot = exp(-max(vUv.y, 0.0) * 1.5);
+  #if TIER < 2
+        float streak = vnoise(vec2(vUv.x * 2.7, vUv.y * 0.16));
+  #else
+        float streak = vnoise(vec2(vUv.x * 2.7, vUv.y * 0.16)) * 0.6 + vnoise(vec2(vUv.x * 9.0, vUv.y * 0.5 + 7.0)) * 0.4;
+  #endif
+        float foot = exp(-max(vUv.y, 0.0) * 1.5);
         albedo *= 1.0 - 0.16 * smoothstep(0.45, 0.8, streak) - 0.34 * foot;
         albedo = mix(albedo, albedo * vec3(0.72, 0.86, 0.55), foot * smoothstep(0.3, 0.7, streak));
       }
@@ -219,7 +250,7 @@ const FRAGMENT = /* glsl */ `
       vec3 seen = farAway(vPos, r) + uSunLight * vis * nearSun(vPos, base) * 14.0 * pow(max(dot(r, uSun), 0.0), 2200.0);
       seen = mix(seen, vec3(0.05, 0.07, 0.04) * (uSunLight * max(sunUp, 0.0) * vis + uLamp), (1.0 - smoothstep(-0.1, 0.02, dot(r, up))));
       vec3 colour = mix(inside, seen, fres);
-      vec4 air = nearAir(vPos, vis);
+      vec4 air = AIR_HERE;
       gl_FragColor = vec4(colour * air.a + air.rgb, 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -234,11 +265,13 @@ const FRAGMENT = /* glsl */ `
     } else if (vMat == ${MAT.skin}) rough = 0.8;
 
     float sn = dot(n, uSun), sun = vis > 0.001 && (sn > 0.0 || through > 0.0) ? vis * nearSun(vPos, sn > 0.0 ? base : -base) : 0.0;
-    vec3 light = uSunLight * sun * (max(sn, 0.0) + through * max(-sn, 0.0)) + nearFill(vPos, n, ao);
+    vec3 light = uSunLight * sun * (max(sn, 0.0) + through * max(-sn, 0.0)) + FILL_HERE(ao);
     if (night > 0.02) light += uGlow * night * (0.4 + 0.6 * ao) * 1.25 * (lampAt(vPos, base) + 0.03);
     vec3 colour = albedo * light + emit;
+  #if TIER > 1
     if (sun > 0.0 && sn > 0.0) colour += uSunLight * sun * glint(n, v, max(rough, 0.2), spec) * (vMat == ${MAT.metal} ? mix(vec3(1.0), vTint.rgb * 2.0, vTint.a) : vec3(1.0)) * 0.6;
-    vec4 air = nearAir(vPos, vis);
+  #endif
+    vec4 air = AIR_HERE;
     gl_FragColor = vec4(colour * air.a + air.rgb, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
