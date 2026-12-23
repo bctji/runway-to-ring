@@ -504,7 +504,7 @@ double keepOf(const Look& l, const Sky& a) {
 // the wheels down as a landing should.
 bool good(const Look& l, const Sky& a, double floor) { return l.touched ? l.touched > 0 : l.low >= std::fmin(floor, keepOf(l, a)); }
 
-struct Verdict { Look look; int plan; bool good; double spare, wing; };   // spare: m of clearance more than it needs; wing: Sky's
+struct Verdict { Look look; int plan; bool good; double spare, wing, keep; };   // spare: m of clearance more than it needs; wing: Sky's; keep: what it needs
 
 Verdict judgeAs(Ride b, Sky a, double floor) {
     const double over = b.at.z - groundUnder(b, a);
@@ -520,14 +520,14 @@ Verdict judgeAs(Ride b, Sky a, double floor) {
         Look l = lookAhead(b, a);
         l.high += hold + spare;
         l.low += hold + spare;
-        if (room && good(l, a, 0)) return {l, a.plan, true, spare, WING};
+        if (room && good(l, a, 0)) return {l, a.plan, true, spare, WING, KEEP};
         b.at.z += spare;
         l = lookAhead(b, a);
-        if (a.plan == GLIDE || good(l, a, 0)) return {{l.high + hold, l.low + hold, l.kind, l.touched, l.sink}, a.plan, room && good(l, a, 0), 0, WING};
+        if (a.plan == GLIDE || good(l, a, 0)) return {{l.high + hold, l.low + hold, l.kind, l.touched, l.sink}, a.plan, room && good(l, a, 0), 0, WING, KEEP};
         a.plan = OUT;      // not to be landed from here: round again, if that still works
         const Look round = lookAhead(b, a);
-        if (good(round, a, floor)) return {round, OUT, true, round.low - keepOf(round, a), WING};
-        return {l, LAND, false, 0, WING};
+        if (good(round, a, floor)) return {round, OUT, true, round.low - keepOf(round, a), WING, keepOf(round, a)};
+        return {l, LAND, false, 0, WING, KEEP};
     }
     Look l = lookAhead(b, a);
     double wing = a.wing;
@@ -537,7 +537,7 @@ Verdict judgeAs(Ride b, Sky a, double floor) {
             const Look o = lookAhead(b, a);
             if (o.low > l.low) { l = o; wing = other; }
         }
-    return {l, OUT, good(l, a, floor), l.low - std::fmin(floor, keepOf(l, a)), wing};
+    return {l, OUT, good(l, a, floor), l.low - std::fmin(floor, keepOf(l, a)), wing, keepOf(l, a)};
 }
 
 // The tank's last seconds are not counted on. From RESERVE of them on, a state is safe if the craft could be landed from it with
@@ -739,6 +739,15 @@ void guardPilot(State& s, const Local& L, double* throttle) {
 
 void guardReset(State& s) { s.guard = GuardState{}; }
 
+// The seconds until this much height is gone, sinking so and falling away so: how long the pilot has.
+double lasts(double height, double sink, double falls) {
+    if (height <= 0) return 0;
+    if (sink <= 0.5 && falls <= 0.5) return OC_GUARD_LEFT_MOST;
+    falls = std::fmax(0.0, falls);
+    const double t = falls > 0.05 ? (std::sqrt(std::fmax(0.0, sink * std::fabs(sink) + 2 * falls * height)) - sink) / falls : height / sink;
+    return clampd(t, 0, OC_GUARD_LEFT_MOST);
+}
+
 void guardWriteOut(const State& s) {
     const GuardState& k = s.guard;
     std::memset(out, 0, sizeof out);
@@ -750,11 +759,32 @@ void guardWriteOut(const State& s) {
     out[OC_GUARD_SILENT] = silentFor(s, L);
     out[OC_GUARD_LOW_M] = k.low;
     out[OC_GUARD_KEEP_M] = k.keep;
-    out[OC_GUARD_LEFT] = OC_GUARD_LEFT_MOST;
     out[OC_GUARD_LOAD] = k.load;
     out[OC_GUARD_SAVES] = k.saves;
     out[OC_GUARD_SINCE] = (s.n - k.since) * OC_DT;
     out[OC_GUARD_HOPELESS] = k.hopeless;
+    out[OC_GUARD_LEFT] = OC_GUARD_LEFT_MOST;
+    out[OC_GUARD_WAY_U] = 1;
+    if (out[OC_GUARD_SILENT] != OC_GUARD_NO_NONE) return;
+    // Which way it bends the path, or would, from here; and how long the pilot has if the craft goes on as it goes: until the
+    // recovery's least clearance has sunk to what is kept, or in a landing coming down too hard for the gear, until the flare.
+    const Ride b = rideOf(s, L);
+    Sky a = skyOf(s, L);
+    const Feel f = feel(b, a);
+    const double over = b.at.z - groundUnder(b, a);
+    if (k.flying) { a.plan = k.plan; a.wing = k.wing > 0 ? k.wing : WING; }
+    const V3 way = siteDir(rot(s.q, recovery(b, a, f, over, OC_DT).way), timeOf(s));
+    out[OC_GUARD_WAY_E] = way.x;
+    out[OC_GUARD_WAY_N] = way.y;
+    out[OC_GUARD_WAY_U] = way.z;
+    if (k.flying) { out[OC_GUARD_LEFT] = 0; out[OC_GUARD_CLOSE] = 1; return; }
+    if (over > worstLoss(s, L)) return;
+    const Verdict v = judge(b, a, 1e9);
+    const double sink = -b.v.z, falls = -speedsUp(b, a, f).z;
+    out[OC_GUARD_LOW_M] = v.look.low;
+    if (v.plan == OUT) out[OC_GUARD_LEFT] = lasts(v.look.low - v.keep, sink, falls);
+    else if (sink > HARD) out[OC_GUARD_LEFT] = lasts(over + wheels(f.up) - flareNeeds(sink), sink, falls);
+    out[OC_GUARD_CLOSE] = grab(1 - out[OC_GUARD_LEFT] / OC_GUARD_SHOW_S);
 }
 
 void guardHash(const State& s, unsigned& h) {
