@@ -144,6 +144,32 @@ From the audit of `60e2582` (the third), fixed 2026-11-21, each with a test that
   crew does either. Test: `test_fd`'s `refused_changes_nothing` (DECK, TAKEOFF and DOCK, each refused far
   from the Ring: the flight, every readout and the cue the same to the bit as when nothing was asked).
 
+## The walk in the open Ring
+
+| # | Invariant | Why it holds | Enforced by |
+|---|---|---|---|
+| W1 | **Under the roof the walk is what it was.** Nothing the open world added moves a walk in the roofed one by a bit. | Every new way is behind the walk's `open`, set at its start from the ring's; under the roof none of the new state is folded into the hash. | `test_walk`'s 21 older tests, whose printed numbers were the same to the digit before and after. By comparison when it was made, not by a stored hash. |
+| W2 | **A walk writes nothing of the flight's.** With somebody out of the craft the flight is the flight with nobody out, to the last bit, and back aboard the pilot's hands and view are as they were left. | `walk.cpp` reads the flight's state and never writes it; the page keeps the hands at the start and gives them back. | `the_flight_goes_on`: two minutes on the pad with a jump, a run and a ball thrown, the hash equal. `walk-open.test.mjs`: a walk of 128 m round the craft and back aboard, through the page's wrapper, the same. `walk-page.test.mjs`: the hands, the view, the exposure and the deck's marks on the built page. Shown able to fail: 10⁻⁹ kg taken from the tank by the walk. |
+| W3 | **A refusal changes nothing and says why.** Nobody is let out with the drive lit, away from the deck, or into the roofed deck's vacuum. | `oc_walk_refusal` is asked first by `oc_walk_reset` itself. | `step_out_refusals`; `walk-open.test.mjs`, the page's words for each. |
+| W4 | **What stops a walker on the deck is drawn, and what is drawn stops them.** | The page builds the hangar, the mast and the walls from `oc_walk_boxes()`. | `walk-open.test.mjs`: 3,106 places on the solid things' sides, each with something drawn there; every drawn corner between 0.5 and 1.8 m up within a body's half-width of something solid. Shown able to fail: a crate or a wall not drawn, a box drawn that is not solid. |
+| W5 | **One air.** The pressure at the head, the breath it gives and the drag on a ball are `oc_ring_air`'s, which the craft flies in. | No other formula for it is in `walk.cpp` or on the page. | `air_at_the_head`, `thin_air`, `ball_in_the_air` (the fine integration outside takes its density from the same call). |
+| W6 | **The land is a matter of its place.** What a tile holds is worked out from the plan at that place alone, so the same walk is the same to the last bit whenever its tiles were told, and by whichever way they were come to. | `walk-land.js` asks the plan by place and keeps no clock; the core reads a tile only once it is told, and stops at one that is not. | `told_land`; `walk-open.test.mjs`: one walk with its land told all at once, a tile at a time, and after a look elsewhere. Shown able to fail: a tile's height that depended by 10⁻⁹ m on how many had been told before it. |
+| W7 | **The gas on the hangar's screen runs back exactly.** n steps on and n back are the same bits, and particles are neither made nor lost. | Its collision is its own inverse and its streaming is a shift; bits, not reals. | `terminal.test.mjs`: a million steps out and back; the count at every stage; the bit-parallel step held to the rules written a cell at a time. Shown able to fail: one particle moved by one cell. |
+
+Not enforced, or not so yet:
+
+- **The hangar, the mast and the walls at the deck's ends are not solid to the craft**, only to a walker and a ball: a craft
+  flown into them goes through. Their sizes are `orbit_walk.h`'s (`OC_WALK_HANGAR_*`, `OC_WALK_MAST_*`, `OC_WALK_END_*`);
+  the sweep that would meet them is `dock.cpp`'s.
+- The told tiles are not in the walk's hash: a walk stopped and resumed must be told the same land again, as a page that
+  asks the same plan does.
+- The walk's breeze is its own (`oc_walk_breeze`), and stirs nothing but the ball. A wind given to the craft in the open
+  Ring must become the same one.
+- In the open world the lifts' tubes come straight down from the hub at c 48, as under the roof, where the open Ring's
+  drawing has its spokes end at the yokes.
+- The shadows on the plates are the craft's outline in slices and the hangar as a block with its vault's mean height; the
+  mast's, the walls' and the ladder's are only in the near world's shadow maps, where the tier has them.
+
 ## Not yet enforced
 
 - **G1.** Settled. The page's spokes were 70 m square by a literal in `web/src/ring.js`, not by `RING.spoke`.

@@ -9,6 +9,7 @@
 
 import * as THREE from 'three';
 import { NOSE, TAIL, halfSpan } from './craft-shape.js';
+import { mergeStatic } from './merge.js';
 import { rng } from './paint.js';
 import { Gas, TUNNEL, begin, planform } from './terminal-gas.js';
 import { dots, glyph, handwriting } from './terminal-type.js';
@@ -358,6 +359,7 @@ export class Terminal {
     K.list.forEach((k, i) => cap.setMatrixAt(i, m.makeScale(k.w, 1, k.d).setPosition(k.x, 0.004, k.z)));
     cap.computeBoundingSphere();
     board.add(cap);
+    mergeStatic(this.group.children.filter((m) => m.isMesh && m !== this.glass && m !== this.tape && m !== this.lamp));   // its case and what is on it: a draw a colour
     this.keysDown = { r: 0, ' ': 0 };
     this.cap = cap;
     this.K = K;
