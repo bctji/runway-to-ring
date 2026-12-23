@@ -285,6 +285,10 @@ export const sky = {
     u.uShine.value = (SUN_LIGHT / Math.PI) * earthshine(k) * EARTHSHINE_LIFT * dark * MOON_EXPOSURE;
     this.seen = { moon: seen, alpha, up };
 
+    // the airfield's lights, turned down by day as they are: at one brightness they flare on a sunlit field
+    const up0 = dot(sunSite, [0, 0, 1]), lamps = ctx.airport && ctx.airport.material.uniforms.uLightGain;
+    if (lamps) lamps.value = 0.16 + 0.84 * clamp01((0.1 - up0) / 0.16);
+
     // the stars: their J2000.0 axes from the core, faded by day as earth.js's were
     const X = three([k.j2000Xe, k.j2000Xn, k.j2000Xu]), Y = three([k.j2000Ye, k.j2000Yn, k.j2000Yu]), Z = three([k.j2000Ze, k.j2000Zn, k.j2000Zu]);
     basis(this.stars.matrix, X, Y, Z, 1, [0, 0, 0]);
