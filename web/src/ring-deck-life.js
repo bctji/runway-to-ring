@@ -1,0 +1,294 @@
+// What moves on the flight deck, and the craft parked on it: people in helmets and bright coats, the trucks, the wind socks. Where
+// each is comes from ring-deck-crew.js; here are their shapes, each drawn as often as it is wanted in one draw, their legs and wheels moved in the
+// vertex shader. Lit as everything on the deck is (ring-deck-built.js), and they cast the Sun's shadows as it does. MIT.
+
+import * as THREE from 'three';
+import { BUILT_FRAGMENT, Shapes, TONE } from './ring-deck-built.js';
+import { DECK_ANGLE, RF, SOCKS, STANDS } from './ring-deck-plan.js';
+
+const f = (x) => { const t = Number(x).toFixed(5).replace(/0+$/, ''); return t.endsWith('.') ? `${t}0` : t; };
+const TAU = 2 * Math.PI;
+
+// ---- shapes in their own axes: x ahead, y to the left of it as the deck's c runs, z up ------------------------------------
+class Own extends Shapes {
+  constructor() { super(); this.limb = []; this.part = 0; }
+  vertex(p, n, u, v) {
+    this.pos.push(...p);
+    this.nor.push(...n);
+    this.kind.push(this.stuff, u, v, 0);
+    this.tint.push(this.colour[0], this.colour[1], this.colour[2], this.own);
+    this.limb.push(this.part);
+    return this.pos.length / 3 - 1;
+  }
+  geometry() { const g = super.geometry(new THREE.InstancedBufferGeometry()); g.setAttribute('aLimb', new THREE.Float32BufferAttribute(this.limb, 1)); return g; }
+}
+
+// A person, 1.78 m tall: boots, trousers, a coat with two bright bands, gloves, a helmet with its visor. Parts: 1, 2 the legs, 3, 4 the arms (the shader swings them); 0 the rest.
+function person(tier) {
+  const G = new Own(), n = tier > 1 ? 10 : tier ? 7 : 5, COAT = [1, 1, 1];
+  const coat = () => G.ink('cloth', COAT, 0.97), dark = () => G.ink('cloth', [0.05, 0.055, 0.065], 0.2), band = () => G.ink('light', [0.62, 0.62, 0.55], 0.3);
+  for (const [k, y] of [[1, 0.1], [2, -0.1]]) {
+    G.part = k;
+    dark().tube([[0, y, 0.93, 0.092], [0.01, y, 0.72, 0.086], [0.015, y, 0.5, 0.066], [0.0, y, 0.3, 0.063], [-0.01, y, 0.12, 0.052]], n);
+    G.ink('rubber', TONE.dark).box(-0.09, 0.2, y - 0.052, y + 0.052, 0, 0.12);
+    if (tier) band().tube([[0.0, y, 0.36, 0.068], [0.0, y, 0.31, 0.067]], n);
+  }
+  G.part = 0;
+  coat();
+  // the body, broader than deep: a turned shape pressed flat
+  const rows = [[0.88, 0.17, 0.115], [0.98, 0.178, 0.12], [1.12, 0.17, 0.118], [1.28, 0.195, 0.13], [1.4, 0.205, 0.125], [1.47, 0.16, 0.1], [1.52, 0.075, 0.07]], sides = tier > 1 ? 14 : tier ? 10 : 6;
+  const ring = (z, a, b, i) => { const row = []; for (let k = 0; k <= sides; k++) { const t = (k / sides) * TAU, c = Math.cos(t), s = Math.sin(t), l = Math.hypot(c / b, s / a) || 1; row.push(G.vertex([b * c, a * s, z], [c / b / l, s / a / l, i === rows.length - 1 ? 0.6 : 0], (k / sides) * 1.1, z)); } return row; };
+  const join = (R) => { for (let i = 0; i + 1 < R.length; i++) for (let k = 0; k < sides; k++) { const a = R[i][k], b = R[i][k + 1], c = R[i + 1][k], d = R[i + 1][k + 1]; G.idx.push(a, b, c, b, d, c); } };
+  join(rows.map(([z, a, b], i) => ring(z, a, b, i)));
+  if (tier) { band(); join([[1.08, 0.176, 0.124], [1.14, 0.176, 0.124]].map(([z, a, b], i) => ring(z, a, b, i))); join([[1.24, 0.197, 0.136], [1.29, 0.202, 0.137]].map(([z, a, b], i) => ring(z, a, b, i))); }
+  // arms, hung a little out; gloves; the wands are lit only in the hands that hold them
+  for (const [k, y] of [[3, 0.235], [4, -0.235]]) {
+    const g = Math.sign(y);
+    G.part = k;
+    coat().tube([[0, y - 0.03 * g, 1.44, 0.062], [0, y, 1.38, 0.064], [0.0, y + 0.03 * g, 1.14, 0.05], [0.03, y + 0.035 * g, 0.92, 0.04]], n);
+    G.ink('rubber', TONE.dark).tube([[0.03, y + 0.035 * g, 0.93, 0.045], [0.045, y + 0.035 * g, 0.8, 0.042]], n, true);
+    G.part = k + 2;                                                       // 5, 6: a wand in the hand
+    G.ink('light', [9, 2.6, 0.35], 0.9).tube([[0.05, y + 0.035 * g, 0.82, 0.022], [0.09, y + 0.035 * g, 0.34, 0.019]], 6, true);
+  }
+  G.part = 0;
+  // the helmet: a shell, a dark visor, a lamp on its brow
+  const hc = 1.645, hr = 0.142;
+  G.ink('paint', COAT, 0.93);
+  const HN = tier > 1 ? 8 : 5, shell = Array.from({ length: HN + 1 }, (_, i) => { const a = -1.15 + (i / HN) * (Math.PI / 2 + 1.15); return [hr * Math.cos(a), hc + hr * 1.08 * Math.sin(a)]; });
+  G.turned(0, 0, shell, sides);
+  if (tier) {
+    G.ink('glass', [0.02, 0.022, 0.026], 0.1);
+    const v = 6, R2 = []; for (const z of [1.585, 1.64, 1.69]) { const row = [], rr = Math.sqrt(Math.max(0, hr * hr - ((z - hc) / 1.08) ** 2)) + 0.007; for (let k = 0; k <= v; k++) { const t = -1.05 + (2.1 * k) / v; row.push(G.vertex([rr * Math.cos(t), rr * Math.sin(t), z], [Math.cos(t), Math.sin(t), 0], k, z)); } R2.push(row); }
+    for (let i = 0; i < 2; i++) for (let k = 0; k < v; k++) { const a = R2[i][k], b = R2[i][k + 1], c = R2[i + 1][k], d = R2[i + 1][k + 1]; G.idx.push(a, b, c, b, d, c); }
+    G.ink('light', [3.2, 3.0, 2.6], 0.3).box(0.128, 0.15, -0.018, 0.018, 1.71, 1.735);
+  }
+  return G;
+}
+
+function wheels(G, xs, y, r, tier) { G.ink('rubber', TONE.dark); const n = tier > 1 ? 16 : tier ? 10 : 6; for (const x of xs) for (const g of [-1, 1]) { G.tube([[x, g * (y - 0.16), r, r], [x, g * (y + 0.16), r, r]], n); const o = G.vertex([x, g * (y + 0.165), r], [0, g, 0], 0, 0), row = []; for (let k = 0; k <= n; k++) { const t = (k / n) * TAU; row.push(G.vertex([x + r * Math.cos(t), g * (y + 0.16), r + r * Math.sin(t)], [0, g, 0], 0, 0)); } for (let k = 0; k < n; k++) G.idx.push(o, row[k], row[k + 1]); } }
+// A cab's glass and body from a side profile: [[x, z], ...] round it, half its width at each
+function pressed(G, pts, half, n = null) {
+  for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; G.quad([a[0], half, a[1]], [a[0], -half, a[1]], [b[0], -half, b[1]], [b[0], half, b[1]]); }
+  for (const g of [-1, 1]) { const m = [pts.reduce((t, p) => t + p[0], 0) / pts.length, pts.reduce((t, p) => t + p[1], 0) / pts.length], o = G.vertex([m[0], g * half, m[1]], [0, g, 0], m[0], m[1]), row = pts.map((p) => G.vertex([p[0], g * half, p[1]], [0, g, 0], p[0], p[1])); for (let i = 0; i < pts.length; i++) G.idx.push(o, row[i], row[(i + 1) % pts.length]); }
+  void n;
+}
+const lampsOn = (G, x0, x1, y, z) => {   // head lamps ahead, red behind
+  G.ink('light', [7, 6.6, 5.8], 0.5); for (const g of [-1, 1]) G.box(x1 - 0.02, x1 + 0.02, g * y - 0.16, g * y + 0.16, z - 0.08, z + 0.08, 'SCcH');
+  G.ink('light', [4.2, 0.22, 0.1], 0.5); for (const g of [-1, 1]) G.box(x0 - 0.02, x0 + 0.02, g * y - 0.16, g * y + 0.16, z - 0.05, z + 0.05, 'sCcH');
+};
+const BEACON = [];   // where each truck's turning lamp is, by type: filled as they are made
+export const TRUCK_TYPES = ['tug', 'cart', 'power', 'tanker', 'bus', 'fire'];
+function truck(type, tier) {
+  const G = new Own(), glass = [0.05, 0.06, 0.07];
+  if (type === 'tug' || type === 'cart' || type === 'power') {
+    G.ink('paint', TONE.yellow, 0.2);
+    pressed(G, [[-2.5, 0.42], [2.5, 0.42], [2.55, 0.95], [1.1, 1.05], [-2.5, 1.05]], 1.12);
+    G.ink('glass', glass, 0.1); pressed(G, [[-0.7, 1.05], [0.95, 1.05], [0.6, 1.92], [-0.6, 1.95]], 0.86);
+    G.ink('paint', TONE.white, 0.2).box(-0.72, 0.7, -0.92, 0.92, 1.92, 2.0);
+    G.ink('stripe', TONE.yellow).box(-2.56, -2.5, -1.1, 1.1, 0.45, 0.9, 'sCcH');
+    wheels(G, [-1.6, 1.6], 1.0, 0.44, tier);
+    lampsOn(G, -2.57, 2.57, 0.8, 0.8);
+    BEACON[type === 'tug' ? 0 : type === 'cart' ? 1 : 2] = [0, 0, 2.12];
+    if (type === 'cart') for (let i = 0; i < 3; i++) { const x = -5.2 - i * 3.6; G.ink('paint', TONE.steel, 0.2).box(x - 1.5, x + 1.5, -0.95, 0.95, 0.5, 0.62, 'sScCHh'); G.ink('sheet', [TONE.blue, TONE.sand, TONE.green][i], 0.3).box(x - 1.3, x + 1.3, -0.8, 0.8, 0.62, 1.7); G.ink('paint', TONE.dark).tube([[x + 1.5, 0, 0.5, 0.05], [x + 2.1, 0, 0.5, 0.05]], 4); wheels(G, [x - 1.0, x + 1.0], 0.85, 0.25, tier); }
+    if (type === 'power') { G.ink('paint', TONE.steel, 0.2).box(-6.6, -3.1, -1.05, 1.05, 0.5, 0.66, 'sScCHh'); G.ink('sheet', TONE.white, 0.3).box(-6.5, -3.2, -0.98, 0.98, 0.66, 2.15); G.ink('light', [0.5, 1.7, 1.0], 0.4).box(-3.6, -3.24, -1.0, -0.98, 1.2, 1.7, 'c'); G.ink('stripe', TONE.yellow).box(-6.52, -3.18, -1.0, 1.0, 0.66, 0.86); wheels(G, [-5.8, -3.9], 0.95, 0.36, tier); }
+  } else if (type === 'tanker') {
+    G.ink('paint', TONE.white, 0.2); pressed(G, [[2.7, 0.5], [5.1, 0.5], [5.15, 1.5], [4.6, 2.7], [2.7, 2.75]], 1.25);
+    G.ink('glass', glass, 0.1).box(4.0, 5.0, -1.27, 1.27, 1.55, 2.35, 'cC'); G.quad([5.17, -1.1, 1.5], [5.17, 1.1, 1.5], [4.68, 1.1, 2.6], [4.68, -1.1, 2.6]);
+    G.ink('paint', TONE.dark).box(-5.2, 2.7, -1.0, 1.0, 0.55, 0.8);
+    G.ink('sheet', TONE.white, 0.7).tube([[-5.1, 0, 1.95, 0.3], [-4.9, 0, 1.95, 1.05], [-4.6, 0, 1.95, 1.2], [2.0, 0, 1.95, 1.2], [2.3, 0, 1.95, 1.05], [2.5, 0, 1.95, 0.3]], tier > 1 ? 20 : 10);
+    G.ink('paint', TONE.orange, 0.2).tube([[-1.6, 0, 1.95, 1.21], [-0.9, 0, 1.95, 1.21]], tier > 1 ? 20 : 10);
+    wheels(G, [-4.1, -2.9, 3.8], 1.1, 0.52, tier); lampsOn(G, -5.22, 5.17, 1.0, 0.85); BEACON[3] = [3.4, 0, 2.88];
+  } else if (type === 'bus') {
+    G.ink('paint', TONE.white, 0.2).box(-5.6, 5.6, -1.4, 1.4, 0.4, 1.1, 'sScCh'); G.box(-5.6, 5.6, -1.4, 1.4, 2.9, 3.15);
+    G.ink('room', [1.0, 0.78, 0.5], 0.8);
+    G.quad([5.6, 1.4, 1.1], [-5.6, 1.4, 1.1], [-5.6, 1.4, 2.9], [5.6, 1.4, 2.9], [0, 1, 0]); G.quad([-5.6, -1.4, 1.1], [5.6, -1.4, 1.1], [5.6, -1.4, 2.9], [-5.6, -1.4, 2.9], [0, -1, 0]);
+    G.quad([5.6, -1.4, 1.1], [5.6, 1.4, 1.1], [5.6, 1.4, 2.9], [5.6, -1.4, 2.9], [1, 0, 0]); G.quad([-5.6, 1.4, 1.1], [-5.6, -1.4, 1.1], [-5.6, -1.4, 2.9], [-5.6, 1.4, 2.9], [-1, 0, 0]);
+    G.ink('paint', TONE.blue, 0.2).box(-5.62, 5.62, -1.42, 1.42, 0.62, 0.82, 'sScC');
+    wheels(G, [-3.8, 3.8], 1.22, 0.5, tier); lampsOn(G, -5.62, 5.62, 1.1, 0.75); BEACON[4] = [4.6, 0, 3.3];
+  } else {
+    G.ink('paint', TONE.red, 0.2); pressed(G, [[2.6, 0.6], [5.4, 0.6], [5.45, 1.8], [4.9, 3.2], [2.6, 3.2]], 1.4);
+    G.ink('glass', glass, 0.1).box(3.4, 5.0, -1.42, 1.42, 1.9, 2.8, 'cC'); G.quad([5.47, -1.2, 1.8], [5.47, 1.2, 1.8], [4.96, 1.2, 3.05], [4.96, -1.2, 3.05]);
+    G.ink('paint', TONE.red, 0.2).box(-5.4, 2.6, -1.4, 1.4, 0.7, 2.7); G.ink('paint', TONE.white, 0.2).box(-5.42, 2.62, -1.42, 1.42, 1.5, 1.75, 'sScC');
+    G.ink('sheet', TONE.steel, 0.3).box(-4.8, 2.0, -1.43, 1.43, 0.85, 1.4, 'cC');
+    G.ink('paint', TONE.steel, 0.2).tube([[1.2, 0, 2.7, 0.2], [1.2, 0, 3.2, 0.18], [2.6, 0, 3.75, 0.11], [4.6, 0, 3.7, 0.09]], 8, true);
+    for (const y of [-0.5, 0.5]) G.tube([[-5.0, y, 2.85, 0.05], [1.0, y, 2.85, 0.05]], 4);
+    wheels(G, [-4.0, -2.6, 3.9], 1.25, 0.62, tier); lampsOn(G, -5.42, 5.47, 1.1, 1.0); BEACON[5] = [3.6, 0.7, 3.4];
+  }
+  return G;
+}
+
+// Another craft, parked: a hull lofted from rings, wings, fins, its legs. type 0 a tender: short, blunt, high-shouldered; 1 a hauler: a long
+// boxed waist with its drums, four bells behind.
+function parked(type, tier) {
+  const G = new Own(), n = tier > 1 ? 24 : tier ? 14 : 8;
+  const loft = (st, sq) => {   // stations: [x, half width, half height, middle's height]
+    const R = st.map(([x, a, b, z], i) => { const row = [], p = st[Math.max(0, i - 1)], q = st[Math.min(st.length - 1, i + 1)], dx = q[0] - p[0], da = (q[1] + q[2] - p[1] - p[2]) / 2; for (let k = 0; k <= n; k++) { const t = (k / n) * TAU, c = Math.cos(t), s = Math.sin(t), e = sq, y = Math.sign(c) * Math.abs(c) ** e * a, h = Math.sign(s) * Math.abs(s) ** e * b, l = Math.hypot(c, s, da / (Math.abs(dx) || 1)); row.push(G.vertex([x, y, z + h], [(-da / (dx || 1)) / l, c / l, s / l], (k / n) * TAU * (a + b) / 2, x)); } return row; });
+    for (let i = 0; i + 1 < R.length; i++) for (let k = 0; k < n; k++) { const a = R[i][k], b = R[i][k + 1], c = R[i + 1][k], d = R[i + 1][k + 1]; G.idx.push(a, b, c, b, d, c); }
+  };
+  const wing = (pts, t) => { for (const g of [-1, 1]) { const [a, b, c, d] = pts.map(([x, y, z]) => [x, y * g, z]); G.quad(a, b, c, d); const o = (p) => [p[0], p[1], p[2] - t]; G.quad(o(a), o(b), o(c), o(d)); G.quad(a, o(a), o(b), b); G.quad(b, o(b), o(c), c); G.quad(c, o(c), o(d), d); } };
+  const leg = (x, y, h, r) => { G.ink('paint', TONE.steel, 0.2).tube([[x, y, 0.4, 0.09], [x, y * 0.85, h, 0.13]], 6); G.ink('rubber', TONE.dark).tube([[x, y - 0.2, r, r], [x, y + 0.2, r, r]], n / 2, true); };
+  if (!type) {
+    G.ink('paint', TONE.white, 0.4); loft([[11.4, 0.1, 0.1, 2.9], [10.6, 0.9, 0.7, 2.95], [8.6, 1.7, 1.25, 3.1], [4, 2.25, 1.6, 3.3], [-3, 2.4, 1.65, 3.4], [-8, 2.2, 1.45, 3.5], [-9.4, 1.9, 1.2, 3.55]], 0.85);
+    G.ink('paint', TONE.dark, 0.2); loft([[-9.4, 1.9, 1.2, 3.55], [-9.3, 1.2, 0.8, 3.55], [-8.6, 0.2, 0.2, 3.55]], 0.85);
+    G.ink('glass', [0.03, 0.035, 0.04], 0.1); loft([[10.1, 0.7, 0.3, 3.55], [8.9, 1.15, 0.55, 3.9], [7.2, 1.2, 0.6, 4.25], [6.2, 0.8, 0.2, 4.55]], 0.9);
+    G.ink('paint', TONE.white, 0.5); wing([[2, 2.0, 2.7], [-6.8, 2.0, 2.8], [-8.6, 8.6, 3.5], [-5.6, 8.6, 3.5]], 0.28);
+    G.ink('paint', TONE.orange, 0.5); wing([[-4.8, 1.5, 4.6], [-9.2, 1.4, 4.6], [-10.6, 2.9, 7.8], [-8.4, 2.9, 7.8]], 0.2);
+    G.ink('paint', TONE.steel, 0.2); for (const y of [-0.9, 0.9]) G.tube([[-9.2, y, 3.5, 0.62], [-10.6, y, 3.5, 0.78]], n / 2);
+    leg(7.6, 0, 2.2, 0.36); leg(-3.8, 2.4, 2.4, 0.46); leg(-3.8, -2.4, 2.4, 0.46);
+  } else {
+    G.ink('paint', [0.5, 0.42, 0.3], 0.4); loft([[14.2, 0.2, 0.2, 3.4], [13.4, 1.4, 1.0, 3.4], [11.4, 2.3, 1.7, 3.6], [8.4, 2.5, 1.9, 3.7], [8.2, 1.2, 1.2, 3.7]], 0.6);
+    G.ink('glass', [0.03, 0.035, 0.04], 0.1); loft([[13.0, 1.1, 0.35, 4.2], [11.9, 1.9, 0.6, 4.6], [10.4, 2.0, 0.55, 5.1], [9.8, 1.6, 0.2, 5.4]], 0.6);
+    G.ink('paint', TONE.steel, 0.2); for (const y of [-1.0, 1.0]) for (const z of [2.7, 4.7]) G.tube([[8.4, y, z, 0.16], [-8.4, y, z, 0.16]], 6);
+    for (let i = 0; i < 3; i++) for (const g of [-1, 1]) { G.ink('sheet', [TONE.white, TONE.blue, TONE.sand][(i + (g > 0)) % 3], 0.6).tube([[6.9 - i * 5, g * 2.2, 3.7, 0.4], [6.6 - i * 5, g * 2.2, 3.7, 1.35], [3.0 - i * 5, g * 2.2, 3.7, 1.35], [2.7 - i * 5, g * 2.2, 3.7, 0.4]], n / 2 + 4); }
+    G.ink('paint', [0.5, 0.42, 0.3], 0.4); loft([[-8.2, 2.4, 1.9, 3.7], [-11.4, 2.6, 2.0, 3.7], [-12.2, 2.2, 1.7, 3.7]], 0.6);
+    G.ink('paint', TONE.dark, 0.2); for (const y of [-1.2, 1.2]) for (const z of [2.75, 4.65]) G.tube([[-12.0, y, z, 0.5], [-13.8, y, z, 0.85]], n / 2);
+    wing([[-8.6, 2.2, 5.2], [-12.0, 2.2, 5.2], [-13.0, 6.2, 7.6], [-11.2, 6.2, 7.6]], 0.2);
+    for (const [x, y] of [[10.6, 2.6], [10.6, -2.6], [-10, 3.2], [-10, -3.2]]) leg(x, y, 2.4, 0.42);
+  }
+  return G;
+}
+
+// A wind sock: a cone of cloth hung from a hoop at the head of its post; the shader hangs it dead or stands it in the wind.
+function sockCloth(tier) {
+  const G = new Own(), n = tier > 1 ? 14 : 8, m = 8, rows = [];
+  for (let i = 0; i <= m; i++) { const u = i / m, r = 0.42 * (1 - 0.55 * u), row = []; G.ink('cloth', i % 2 ? TONE.orange : [0.75, 0.74, 0.7], 0.2); for (let k = 0; k <= n; k++) { const t = (k / n) * TAU; row.push(G.vertex([u * 2.9, r * Math.cos(t), r * Math.sin(t)], [0.15, Math.cos(t), Math.sin(t)], u * 2.9, k)); } rows.push(row); }
+  for (let i = 0; i < m; i++) for (let k = 0; k < n; k++) { const a = rows[i][k], b = rows[i][k + 1], c = rows[i + 1][k], d = rows[i + 1][k + 1]; G.idx.push(a, b, c, b, d, c); }
+  return G;
+}
+
+// ---- drawn --------------------------------------------------------------------------------------------------------------------
+
+const MOVE_HEAD = /* glsl */ `
+  attribute vec4 aKind;
+  attribute vec4 aTint;
+  attribute float aLimb;
+  attribute vec4 aPlace;       // s, c, h, and the turn: rad from spinward toward the axis
+  attribute vec4 aGait;        // how far the legs swing, rad; where in the stride; what the arms do; how large
+  attribute vec3 aCoat;
+  uniform float uTime;
+  uniform float uAirborne;     // 1 where there is air to stand a wind sock
+`;
+const MOVE = /* glsl */ `
+  vec3 bend(vec3 p, float at, float a) { float c = cos(a), s = sin(a); p.z -= at; return vec3(p.x * c + p.z * s, p.y, p.z * c - p.x * s + at); }
+  void moved(out vec3 p, out vec3 n) {
+    p = position; n = normal;
+    if (aGait.z > 5.5) {                                                                         // cloth: along x from its hoop, lifted as far as the air will
+      float u = p.x / 2.9, wind = uAirborne * (0.78 + 0.14 * sin(uTime * 0.7 + aGait.y) + 0.06 * sin(uTime * 2.3 + aGait.y)), droop = mix(1.5, 0.16, wind) + 0.12 * wind * sin(u * 5.0 - uTime * 5.0 + aGait.y);
+      p = vec3(p.x * cos(droop), p.y * mix(0.35, 1.0, wind) + 0.12 * wind * u * sin(u * 6.0 - uTime * 6.3), p.z * mix(0.5, 1.0, wind) * cos(droop) - p.x * sin(droop));
+      n = normalize(vec3(n.x * cos(droop) + n.z * sin(droop), n.y, n.z * cos(droop)));
+    } else if (aLimb > 0.5) {
+      float w = aGait.x, ph = aGait.y, left = mod(aLimb, 2.0) > 0.5 ? 1.0 : -1.0, a = 0.0;
+      if (aLimb < 2.5) {
+        float sw = sin(ph) * left, knee = w * max(0.0, 0.25 - cos(ph) * left) * 1.3;
+        if (p.z < 0.5) { p = bend(p, 0.5, -knee); n = bend(n + vec3(0.0, 0.0, 0.5), 0.5, -knee) - vec3(0.0, 0.0, 0.5); n = normalize(n); }
+        a = w * sw;
+        p = bend(p, 0.93, a); n = normalize(bend(n, 0.0, a));
+      } else {
+        bool wands = aGait.z > 0.5 && aGait.z < 1.5;
+        if (aLimb > 4.5 && !wands) { p = vec3(0.0, 0.0, 1.2); }                                    // no wands in these hands
+        a = -w * 0.8 * sin(ph) * left;
+        if (wands) a = 2.35 + 0.42 * sin(uTime * 2.6) * 1.0;                                      // both raised, beckoning
+        else if (aGait.z > 1.5 && aGait.z < 2.5) a = 1.15 + 0.1 * sin(uTime * 1.7 + ph + left);      // hands at work before the chest
+        p = bend(p, 1.42, -a); n = normalize(bend(n, 0.0, -a));
+      }
+    }
+    if (aGait.z < 5.5) p.z += abs(sin(aGait.y)) * aGait.x * 0.045;
+    p *= aGait.w;
+  }
+  void onDeck(vec3 p, vec3 n, out vec3 at, out vec3 way) {
+    float cs = cos(aPlace.w), sn = sin(aPlace.w), s = aPlace.x + p.x * cs - p.y * sn, c = aPlace.y + p.x * sn + p.y * cs, h = aPlace.z + p.z;
+    float a = ${f(DECK_ANGLE)} + s / ${f(RF)}, sa = sin(a), ca = cos(a), r = ${f(RF)} - h, ns = n.x * cs - n.y * sn, nc = n.x * sn + n.y * cs;
+    at = vec3(r * sa, c, r * ca);
+    way = vec3(ns * ca - n.z * sa, nc, -ns * sa - n.z * ca);
+  }
+`;
+const LIFE_VERTEX = /* glsl */ `
+  ${MOVE_HEAD}
+  varying vec3 vPos;
+  varying vec3 vN;
+  varying vec3 vKind;
+  varying vec4 vTint;
+  ${MOVE}
+  void main() {
+    vec3 p, n;
+    moved(p, n);
+    onDeck(p, n, vPos, vN);
+    vKind = aKind.xyz;
+    vTint = aTint;
+    if (aTint.a > 0.9 && aTint.r > 0.99) vTint = vec4(aTint.a > 0.95 ? aCoat : mix(aCoat, vec3(0.7), 0.55), 0.1);      // a person's coat, and their helmet
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(vPos, 1.0);
+  }
+`;
+const DEPTH_VERTEX = /* glsl */ `
+  ${MOVE_HEAD}
+  ${MOVE}
+  void main() { vec3 p, n, at, way; moved(p, n); onDeck(p, n, at, way); gl_Position = projectionMatrix * modelViewMatrix * vec4(at, 1.0); }
+`;
+
+export const COATS = [[0.85, 0.24, 0.02], [0.62, 0.66, 0.03], [0.85, 0.24, 0.02], [0.05, 0.2, 0.5], [0.62, 0.05, 0.03], [0.7, 0.7, 0.66]];
+
+export class Life {
+  // uniforms: the deck's; tier: its level; open: whether there is air; shade: the Sun's shadows (ring-deck-shade.js), or null
+  constructor(uniforms, tier, open, shade) {
+    this.group = new THREE.Group();
+    this.own = { uAirborne: { value: open ? 1 : 0 } };
+    const all = { ...uniforms, ...this.own };
+    this.material = new THREE.ShaderMaterial({ vertexShader: LIFE_VERTEX, fragmentShader: BUILT_FRAGMENT, defines: { TIER: tier, OPEN: open ? 1 : 0, ...(shade ? { SHADE: 1 } : {}) }, side: THREE.DoubleSide, uniforms: all });
+    this.depth = shade ? new THREE.ShaderMaterial({ vertexShader: DEPTH_VERTEX, fragmentShader: 'void main() { gl_FragColor = vec4(1.0); }', side: THREE.DoubleSide, uniforms: { uTime: uniforms.uTime, uAirborne: this.own.uAirborne } }) : null;
+    this.sets = {};
+    const make = (name, shape, most) => {
+      const g = shape.geometry(), at = (k) => new THREE.InstancedBufferAttribute(new Float32Array(most * k), k).setUsage(THREE.DynamicDrawUsage);
+      const a = { aPlace: at(4), aGait: at(4), aCoat: at(3) };
+      for (const [k, v] of Object.entries(a)) g.setAttribute(k, v);
+      g.instanceCount = 0;
+      const m = new THREE.Mesh(g, this.material);
+      m.frustumCulled = false;
+      m.name = `deck.${name}`;
+      this.group.add(m);
+      if (shade) shade.add(m, this.depth);
+      this.sets[name] = { mesh: m, at: a, n: 0, most };
+    };
+    make('people', person(tier), 140);
+    for (const t of TRUCK_TYPES) make(t, truck(t, tier), t === 'fire' ? 3 : 24);
+    make('tender', parked(0, tier), 16);
+    make('hauler', parked(1, tier), 16);
+    make('sock', sockCloth(tier), SOCKS.length);
+    this.beacons = [];
+    // what stands still, put down once
+    this.begin(['tender', 'hauler', 'sock']);
+    for (const k of STANDS) this.put(k.type ? 'hauler' : 'tender', k.s, k.c, 0, k.turn, [0, 0, 0, 1], [1, 1, 1]);
+    SOCKS.forEach((k, i) => this.put('sock', k.s, k.c, k.tall, 2.6 + 0.3 * i, [0, i * 2.1, 6, 1], [1, 1, 1]));
+    this.end(['tender', 'hauler', 'sock']);
+  }
+
+  begin(names) { for (const k of names) this.sets[k].n = 0; }
+  put(name, s, c, h, turn, gait, coat) {
+    const S = this.sets[name];
+    if (S.n >= S.most) return;
+    S.at.aPlace.array.set([s, c, h, turn], S.n * 4);
+    S.at.aGait.array.set(gait, S.n * 4);
+    S.at.aCoat.array.set(coat, S.n * 3);
+    S.n++;
+  }
+  end(names) { for (const k of names) { const S = this.sets[k]; S.mesh.geometry.instanceCount = S.n; S.mesh.visible = S.n > 0; for (const a of Object.values(S.at)) a.needsUpdate = true; } }
+
+  // people and trucks: ring-deck-crew.js's, together; t: the flight's clock, s; near: how far from (s, c) a person is still drawn, m
+  update({ people, trucks }, t, eye = { s: 0, c: 0, h: 0 }, near = 700) {
+    const moving = ['people', ...TRUCK_TYPES];
+    this.begin(moving);
+    people.forEach((q, i) => {
+      if (Math.hypot(q.s - eye.s, q.c - eye.c, eye.h) > near) return;
+      const seed = q.seed ?? (i * 0.377) % 1, stride = q.go > 0 ? 0.46 : 0, arms = q.what === 'wands' && q.there !== 0 ? 1 : q.there && (q.what === 'hands' || q.what === 'hose' || q.what === 'chock') ? 2 : 0;
+      this.put('people', q.s, q.c, 0, q.turn, [stride, stride ? (q.go * t * TAU) / 1.5 + seed * 9 : seed * 6, arms, 0.95 + 0.1 * seed], COATS[Math.floor(seed * 97) % COATS.length]);
+    });
+    this.beacons.length = 0;
+    trucks.forEach((q, i) => {
+      this.put(q.type, q.s, q.c, 0, q.turn, [0, 0, 0, 1], [1, 1, 1]);
+      const b = BEACON[TRUCK_TYPES.indexOf(q.type)];
+      if (b) this.beacons.push({ s: q.s + b[0] * Math.cos(q.turn) - b[1] * Math.sin(q.turn), c: q.c + b[0] * Math.sin(q.turn) + b[1] * Math.cos(q.turn), h: b[2], phase: (i * 0.618) % 1, fire: q.type === 'fire', turn: q.turn });
+    });
+    this.end(moving);
+  }
+
+  dispose() { for (const S of Object.values(this.sets)) S.mesh.geometry.dispose(); this.material.dispose(); }
+}
