@@ -244,7 +244,7 @@ export const autoland = {
   // The marks in the view: the pad, by name, until it is near; which way the craft is going over the wheel, in the cockpit and
   // for a person flying it; and for them the way the director would go. Fly the one onto the other, through the gates.
   mark(ctx, { F, place, velocity, pad, flying, hand }) {
-    const al = this.o, d = ctx.core.deck, phase = Math.round(al.phase), view = ctx.VIEWS[ctx.state.view], outside = view === 'from the Ring';
+    const al = this.o, phase = Math.round(al.phase), view = ctx.VIEWS[ctx.state.view], outside = view === 'from the Ring';
     const show = (key, p) => { const e = this.marks[key]; if (!p) { e.style.display = 'none'; return; } e.style.display = 'block'; e.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px)`; };
     const far = (v) => this.screen(ctx, scale(unit(F.fromRing(v)), 1e4), true);
     const near = flying && phase >= AL_PH.capture && phase <= AL_PH.convert || hand;
@@ -254,7 +254,6 @@ export const autoland = {
     show('way', going ? far(velocity) : null);
     const w = waysAt(place), want = add(add(scale(w.spin, al.fdAlong), scale(w.axis, al.fdAcross)), scale(w.up, al.fdVertical));
     show('fd', hand && !outside && length(want) > 3 ? far(want) : null);
-    void d;
   },
 
   // A site-frame point, or a direction, on the screen: CSS pixels, or null behind the eye or off it.

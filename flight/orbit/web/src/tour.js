@@ -24,6 +24,7 @@ const CSS = `
 }
 @media (pointer: coarse) and (orientation: landscape) { body.touring #buttons:not(.open) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 #btn-tour-landing { white-space: nowrap; padding-left: 4px !important; padding-right: 4px !important; }
+@media (pointer: coarse) { #btn-tour-landing { font-size: 10px !important; letter-spacing: 0.01em; } }
 `;
 
 // commands that only change what is shown: they leave the tour running
