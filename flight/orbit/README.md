@@ -1398,7 +1398,7 @@ something in it is visible, and not at low, where there is no picture to read ba
 The open Ring's land is drawn from the air by `ring-open.js`; step out onto it (`?walk=floor&world=open`, or land on the
 deck and get out) and everything within a couple of hundred metres is drawn again at a person's scale, from the same
 plan, in the same light, so that a tree is the same tree as one walks up to it and a roof the same colour. Past that the
-land from the air goes on, up the valley and overhead. The parts are modules of their own, each `web/src/ground-*.js`:
+land from the air goes on, up the valley and overhead. The parts are modules of their own, each `web/src/ground-*.js`, put together by `ground-near.js`:
 
 - **Light** (`ground-light.js`). The Sun gets into the band as `ring-light.js` has it, over a wall's top and past the
   yokes, and goes over in about fifty seconds of each turn. Near things throw their shadows by maps of the Sun's own view,
@@ -1416,15 +1416,16 @@ land from the air goes on, up the valley and overhead. The parts are modules of 
   from exact numbers and stay sharp at the feet; and a map of what stands over the ground, which darkens it under crowns
   and at the feet of walls, thins the grass and holds the lamps' light.
 - **Trees** (`ground-tree-shape.js`, `ground-trees.js`). Each kind grown from a seed: a trunk that parts toward the clumps of
-  leaves its picture from the air has, every limb as thick as what it carries needs (da Vinci's rule), 1,400 to 4,300
-  triangles near and 250 to 700 further off, its leaves lit through, moving in the breeze. Vines, flowers, hanging green and
+  leaves its picture from the air has, every limb as thick as what it carries needs (da Vinci's rule), 3,000 to 5,100
+  triangles near (a shrub 1,300) and 240 to 1,030 further off, its leaves lit through, moving in the breeze. Vines, flowers, hanging green and
   reeds are clumps of the same leaves. **Grass** (`ground-grass.js`) is blades: the GPU works out from a tuft's number alone
   where the nearest place is that has it, so a field of them goes with the walker and each blade stays where it was, as
   long as what the plan grows there and in its colour: lawns, meadows with flowers in them, standing wheat.
 - **Houses** (`ground-house.js`). A long house of the plan becomes a row of fronts, each its own wash and its own door, by
   the same bays the land from the air has: arcades to walk under, shops with awnings and signs without words, windows set
   deep with rooms behind the glass, shutters, balconies with green over the rail, dormers, vents, and on every flat roof a
-  garden. About 17,500 triangles and 4 ms each, built one a frame, ahead of need. The manner is this project's own.
+  garden. About 16,700 triangles and 5 ms each, built one a frame, ahead of need. Some have a sundial on
+  the gable, and the Sun, round again in 142 s, goes round it while one watches. The manner is this project's own.
 - **The street** (`ground-street.js`). The quays' walls with their coping, posts and steps, bridges with their arch stones, jetties,
   benches, boats tied up, and lamps: a hoop with a globe at its hub, which is the wheel again.
 - **Water** (`ground-water.js`). Ripples of the breeze, clear to the bed at the edge. It mirrors the far side of the wheel,
