@@ -228,7 +228,7 @@ export const DOORS = {
 };
 export const REST = {
   aboard: 0, stick: [0, 0], lever: 0,   // aboard: the eye is the pilot's, who is then not seen; the stick back and to the right, and the throttle, by share
-  gear: 1, compress: [0, 0, 0], spin: [0, 0, 0], steer: 0, elevon: [0, 0, 0, 0], rudder: [0, 0], swivel: 0, gimbalPitch: 0, gimbalYaw: 0, jet: 0, probe: 0,
+  gear: 1, compress: [0, 0, 0], spin: [0, 0, 0], steer: 0, elevon: [0, 0, 0, 0], rudder: [0, 0], swivel: 0, gimbalPitch: 0, gimbalYaw: 0, gimbalRoll: 0, jet: 0, probe: 0,
 };
 
 // The gear's travel, e from 0, up and shut, to 1, down and locked: the doors open first, the legs swing, and the
@@ -241,14 +241,15 @@ export function gearTravel(e) {
 const SHRINK = 0.32;   // m: a leg draws itself in by this much to fit its bay
 
 // A duct's joints, posed: matrix k carries what is fixed to joint k. The swivel, 0 aft to pi/2 down, is shared
-// between the joints; the gimbal is the last one's: up (+) and to the right (+), the way the exhaust goes.
-export function ductPose(side, { swivel = 0, gimbalPitch = 0, gimbalYaw = 0 } = {}) {
+// between the joints; the gimbal is the last one's: up (+) and to the right (+), the way the exhaust goes; and the two
+// bells set apart, + the right one's up and the left one's down, which rolls the craft to the right.
+export function ductPose(side, { swivel = 0, gimbalPitch = 0, gimbalYaw = 0, gimbalRoll = 0 } = {}) {
   const e = ENGINES[side < 0 ? 0 : 1], out = [];
   let m = still();
   for (let k = 0; k < DUCT.joints; k++) {
     const p = [DUCT.at - k * DUCT.step, e.y, e.z];
     m = times(m, turn(p, [0, 0, 1], swivel / DUCT.joints));
-    if (k === DUCT.joints - 1) m = times(times(m, turn(p, [0, 0, 1], -gimbalPitch)), turn(p, [0, 1, 0], gimbalYaw));
+    if (k === DUCT.joints - 1) m = times(times(m, turn(p, [0, 0, 1], -(gimbalPitch + side * gimbalRoll))), turn(p, [0, 1, 0], gimbalYaw));
     out.push(m);
   }
   return out;
