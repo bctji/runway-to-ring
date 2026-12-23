@@ -308,6 +308,8 @@ void boomSee(State& s, const Local& L);            // at the start of each step 
 void boomWriteOut(const State& s);
 
 void writeOut();   // orbit_core.cpp: every readouts block, from the state as it stands
+void startFlight();   // orbit_core.cpp: the flight as it begins, on the runway at the start point there is; oc_reset's, and a scene's (scene.cpp)
+void stepOnce(State& s);   // orbit_core.cpp: one step, OC_DT, whoever flies
 
 // sky.cpp: where the Sun and the Moon are, for the flight's date and time (orbit_sky.h); sets sunEci
 // at oc_reset and, with its own readouts block, whenever the readouts are written.
