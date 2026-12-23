@@ -150,6 +150,7 @@ const FRAGMENT = /* glsl */ `
   }
 
   void main() {
+    if (uNearM.x > 0.0 && distance(vPos, uNear) < uNearM.x) discard;
     vec2 sc = vPlan;
     float r = length(vPos.xz);
     vec3 up = vec3(-vPos.x, 0.0, -vPos.z) / r, spin = vec3(vPos.z, 0.0, -vPos.x) / r;

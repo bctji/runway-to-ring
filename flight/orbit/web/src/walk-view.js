@@ -131,7 +131,7 @@ function start(ctx, place) {
   v.world.markAt(null);
   if (!v.saved) {
     const help = document.getElementById('help'), button = document.querySelector('#buttons button[data-cmd="walk"]');
-    v.saved = { look: { ...ctx.input.look }, fov: ctx.camera.fov, help: help ? help.innerHTML : '', label: button ? button.textContent : '' };
+    v.saved = { look: { ...ctx.input.look }, fov: ctx.camera.fov, exposure: ctx.renderer.toneMappingExposure, help: help ? help.innerHTML : '', label: button ? button.textContent : '' };
     if (help) help.innerHTML = helpHtml(ctx.hud && ctx.hud.touch ? HELP_WALK_TOUCH : HELP_WALK);
     if (button) button.textContent = 'USE';
   }
@@ -151,6 +151,7 @@ function stop(ctx, text) {
   if (v.saved) {
     Object.assign(ctx.input.look, v.saved.look, { dragging: false });
     ctx.camera.fov = v.saved.fov;
+    ctx.renderer.toneMappingExposure = v.saved.exposure;
     ctx.camera.updateProjectionMatrix();
     const help = document.getElementById('help'), button = document.querySelector('#buttons button[data-cmd="walk"]');
     if (help) help.innerHTML = v.saved.help;
@@ -359,6 +360,8 @@ function drawPasses(ctx, { enclosed, camera, rel, alt, eye, eyeSite, sunSite, F,
   cam.fov = fov;
   cam.aspect = aspect;
   cam.updateMatrixWorld();
+  v.world.before(cam);
+  renderer.toneMappingExposure = v.world.exposure || v.saved.exposure;
   const m = cam.matrixWorld.elements;
   const win = enclosed ? null : (v.world.open ? openSkyWindow : skyWindow)(eye, { right: [m[0], m[1], m[2]], up: [m[4], m[5], m[6]], fwd: [-m[8], -m[9], -m[10]] }, fov, aspect);
   v.skyWindow = win;

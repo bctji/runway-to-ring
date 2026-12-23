@@ -52,6 +52,7 @@ const VERTEX = /* glsl */ `
     vVis = sunReach(p + up * 0.5, EDGE);
     vFill = fillLight(p, vN);
     gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+    if (uNearM.y > 0.0 && distance(aFoot.xyz, uNear) < uNearM.y) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
   }
 `;
 

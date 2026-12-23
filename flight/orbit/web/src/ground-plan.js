@@ -1,0 +1,118 @@
+// What is near a place on the Ring's floor, asked by everything the walk draws and by the walker's own core
+// (ground-solid.js): the lie of the land, the water, the ways, the houses, the trees, the lamps. The open world's is
+// ring-land.js's plan, the same the land seen from the air is painted from. No three.js here. MIT.
+//
+// A place is (s, c) as everywhere: s metres round the floor from spoke 0, spinward; c metres along the axis.
+
+import { CELL, STRIDE, lamps } from './ring-land-paint.js';
+import { Column, DECK_S0, DECK_S1, EDGE, LAND, RF, ROUND, WATER_M, along, bridgeRise, land, local, toSegment, wrapS } from './ring-land.js';
+
+export { DECK_S0, DECK_S1, EDGE, LAND, RF, ROUND, WATER_M, along, bridgeRise, local, toSegment, wrapS };
+
+// Ways laid over one another where they meet: the higher wins
+export const WAYS = ['trail', 'walk', 'lane', 'street', 'quay'];
+export const WAY = Object.fromEntries(WAYS.map((k, i) => [k, i + 1]));   // 0: no way there
+
+const inSpan = (s, at, m) => Math.abs(along(s, at)) < m;
+
+export class OpenPlace {
+  // planted: ring-land-paint.js's plant(): the trees, as the land from the air has them
+  constructor(planted = null) {
+    this.open = true;
+    this.land = land();
+    this.planted = planted;
+    this.lampsByCell = null;
+    this.col = new Column();
+  }
+
+  // The land at s, a column of it: [ground, water, quay, wood] at each c asked, into out from k on. ground carries on
+  // level over the water as if there were none, and what the water meets there is said by quay: 1 a wall, 0 a bank.
+  column(s, c0, dc, n, out, k = 0) {
+    const col = this.col.set(wrapS(s));
+    for (let i = 0; i < n; i++, k += 4) {
+      const c = c0 + i * dc, water = col.water(c);
+      out[k] = col.height(c, Math.min(water, 0));
+      out[k + 1] = water;
+      out[k + 2] = col.inTheatre(c) || col.inRound(c) ? 1 : 0;
+      out[k + 3] = 0;
+    }
+  }
+  groundAt(s, c) { const col = this.col.set(wrapS(s)); return col.height(c, Math.min(col.water(c), 0)); }
+  wetAt(s, c) { return this.col.set(wrapS(s)).water(c); }
+  quayAt(s, c) { const col = this.col.set(wrapS(s)); return col.inTheatre(c) || col.inRound(c); }
+
+  // The ways any part of which is within m of (s, c) along the band: { kind, half, pts } as ring-land.js has them
+  waysNear(s, m) { return this.land.paths.filter((p) => spanOf(p).some(([a, b]) => along(a, s) < m && along(b, s) > -m)); }
+  housesNear(s, c, m) { return this.land.houses.filter((h) => inSpan(h.s, s, m + h.l / 2) && Math.abs(h.c - c) < m + h.l / 2); }
+  bridgesNear(s, c, m) { return this.land.bridges.filter((b) => inSpan(b.s0, s, m + 40) && Math.abs((b.c0 + b.c1) / 2 - c) < m + 40); }
+  piersNear(s, c, m) { return this.land.piers.filter((b) => inSpan(b.s0, s, m + 20) && Math.abs((b.c0 + b.c1) / 2 - c) < m + 20); }
+  civicNear(s, c, m) { return this.land.civic.filter((h) => inSpan(h.s, s, m + 60) && Math.abs(h.c - c) < m + 60); }
+  fallsNear(s, m) { return this.land.falls.filter((f) => inSpan(f.s, s, m)); }
+
+  // The trees within m of (s, c): [{ s, c, g, h, kind, own }], g the ground's height there, h its own
+  treesNear(s, c, m) {
+    const P = this.planted, out = [];
+    if (!P) return out;
+    const cells = P.from.length - 1, i0 = Math.floor((wrapS(s) - m) / CELL), n = Math.ceil((2 * m) / CELL) + 1;
+    for (let k = 0; k <= n; k++) {
+      const i = ((i0 + k) % cells + cells) % cells;
+      for (let t = P.from[i]; t < P.from[i + 1]; t++) {
+        const o = t * STRIDE, D = P.data;
+        if (Math.abs(D[o + 1] - c) > m || Math.abs(along(D[o], s)) > m) continue;
+        out.push({ s: D[o], c: D[o + 1], g: D[o + 2], h: D[o + 3], kind: D[o + 4], own: D[o + 5], id: t });
+      }
+    }
+    return out;
+  }
+
+  lampsNear(s, c, m) {
+    if (!this.lampsByCell) {
+      const cells = Math.ceil(ROUND / CELL);
+      this.lampsByCell = Array.from({ length: cells }, () => []);
+      for (const l of lamps()) this.lampsByCell[Math.min(cells - 1, Math.floor(wrapS(l.s) / CELL))].push(l);
+    }
+    const cells = this.lampsByCell.length, i0 = Math.floor((wrapS(s) - m) / CELL), out = [];
+    for (let k = 0, n = Math.ceil((2 * m) / CELL) + 1; k <= n; k++) for (const l of this.lampsByCell[((i0 + k) % cells + cells) % cells]) if (Math.abs(l.c - c) < m && Math.abs(along(l.s, s)) < m) out.push(l);
+    return out;
+  }
+}
+
+// The stretch of the band a way runs over, as one or two spans of s (two where it crosses spoke 0's line)
+const spans = new WeakMap();
+function spanOf(p) {
+  let r = spans.get(p);
+  if (!r) {
+    let lo = Infinity, hi = -Infinity;
+    for (const [s] of p.pts) { lo = Math.min(lo, s); hi = Math.max(hi, s); }
+    r = [];
+    if (hi - lo > ROUND * 0.5) for (let a = lo; a < hi; a += 2000) r.push([a, Math.min(hi, a + 2000)]);   // the walks go all the way round: in pieces, or a span would be longer than half the wheel
+    else r.push([lo, hi]);
+    spans.set(p, r);
+  }
+  return r;
+}
+
+// A way's points within m of s, as runs [[x, c, u], ...]: x its s from `s` (so that near numbers are small), u the metres
+// along the way from a whole dozen of them, chosen to be small near s: the paving's patterns repeat within a dozen.
+export function runsNear(p, s, m) {
+  const out = [], pts = p.pts;
+  let run = null, u = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const [a, c] = pts[i];
+    if (i > 0) u += Math.hypot(a - pts[i - 1][0], c - pts[i - 1][1]);
+    const x = along(a, s), near = Math.abs(x) < m;
+    const next = i + 1 < pts.length && Math.abs(along(pts[i + 1][0], s)) < m, last = i > 0 && Math.abs(along(pts[i - 1][0], s)) < m;
+    if (near || next || last) {
+      if (!run) out.push(run = []);
+      run.push([x, c, u]);
+      if (!near && !next) run = null;
+    } else run = null;
+  }
+  for (const r of out) {   // and u from the multiple of twelve nearest the middle of what is near
+    let best = r[0];
+    for (const q of r) if (Math.abs(q[0]) < Math.abs(best[0])) best = q;
+    const from = Math.round(best[2] / 12) * 12;
+    for (const q of r) q[2] -= from;
+  }
+  return out.filter((r) => r.length > 1);
+}

@@ -9,7 +9,7 @@ import { MATS } from './ground-kit.js';
 
 export const PAINTED = 16;                       // the first of MATS that have a layer
 // m of surface in one repeat of each layer
-export const TILE_M = { ashlar: 3, plaster: 4, setts: 2, flags: 3, gravel: 1.6, grass: 3, soil: 2.5, planks: 2, tiles: 2.4, slate: 2.4, bark: 1.4, metal: 2, leafy: 1.7, rubble: 3, brick: 1.5, moss: 2 };
+export const TILE_M = { ashlar: 3, plaster: 4, setts: 2, flags: 3, gravel: 1.5, grass: 3, soil: 3, planks: 2, tiles: 2.4, slate: 2.4, bark: 1.5, metal: 2, leafy: 1.5, rubble: 3, brick: 1.5, moss: 2 };
 // how deep each one's relief is, m from its lowest to its highest
 const RELIEF = { ashlar: 0.014, plaster: 0.008, setts: 0.03, flags: 0.012, gravel: 0.03, grass: 0.07, soil: 0.035, planks: 0.01, tiles: 0.055, slate: 0.02, bark: 0.05, metal: 0.002, leafy: 0.09, rubble: 0.06, brick: 0.012, moss: 0.03 };
 
