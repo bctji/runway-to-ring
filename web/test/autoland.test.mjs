@@ -158,6 +158,13 @@ test('the eye goes over from the page\'s own view to the approach\'s without a j
     near(most, whole / 100, 0.01, `${deg} degrees: an even turn`);
     near(least, whole / 100, 0.01, `${deg} degrees: an even turn`);
   }
+  // and half a turn to the hair, about any of the axes: to a side, not through the floor or on its back at once
+  for (const up of [[0, 0, 1], [1, 0, 0], [0.6, 0, 0.8]]) {
+    const a = { eye: [0, 0, 0], target: [0, 1, 0], up }, mid = ways(between(a, { eye: [0, 0, 0], target: [0, -1, 0], up }, 0.5));
+    near(dot(mid[0], up), 0, 1e-9, 'level');
+    near(dot(mid[0], [0, 1, 0]), 0, 1e-9, 'half way round');
+    near(dot(mid[1], up), 1, 1e-9, 'the right way up');
+  }
 });
 
 test('the drag and the wheel turn the eye round the craft and bring it nearer', () => {
