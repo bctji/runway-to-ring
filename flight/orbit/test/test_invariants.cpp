@@ -1376,12 +1376,13 @@ void overTheDeckForAbuse(Scan& scan) { overTheDeck(scan); }
 // among them. Over the deck, each changed alone by the least that changes it changes the hash. (Found by the audit
 // of 599e051: the swivel could be dropped from the hash and no test saw it.)
 void hashCoversTheDeck() {
-    static_assert(sizeof(oc::DeckState) == 4672, "deck_state.h has changed: list its fields below");
+    static_assert(sizeof(oc::DeckState) == 4688, "deck_state.h has changed: list its fields below");
     Scan scan;
     if (!overTheDeck(scan)) { CHECK(false, "not over the deck"); return; }
     oc_step(100);
     oc::State& g = oc::g;
     oc::DeckState& k = g.deck;
+    k.spot = 1;   // the open world's take-off from off a pad: folded in only while there is one
     struct F { const char* name; double* d; int* i; unsigned long long* u; };
     std::vector<F> fields = {
         {"nozzle", &g.nozzle, nullptr, nullptr}, {"nozzleCmd", &g.nozzleCmd, nullptr, nullptr},
@@ -1392,6 +1393,7 @@ void hashCoversTheDeck() {
         {"anchor1x", &k.anchor[1].x, nullptr, nullptr}, {"anchor1y", &k.anchor[1].y, nullptr, nullptr}, {"anchor1z", &k.anchor[1].z, nullptr, nullptr},
         {"anchor2x", &k.anchor[2].x, nullptr, nullptr}, {"anchor2y", &k.anchor[2].y, nullptr, nullptr}, {"anchor2z", &k.anchor[2].z, nullptr, nullptr},
         {"still", nullptr, &k.still, nullptr}, {"calm", nullptr, &k.calm, nullptr}, {"side", nullptr, &k.side, nullptr},
+        {"spot", nullptr, &k.spot, nullptr}, {"spotTh", &k.spotTh, nullptr, nullptr}, {"spotC", &k.spotC, nullptr, nullptr},
         {"prop0", &k.prop0, nullptr, nullptr},
         {"plan.n", nullptr, &k.plan.n, nullptr}, {"plan.t0", &k.plan.t0, nullptr, nullptr}, {"plan.tf", &k.plan.tf, nullptr, nullptr},
         {"plan.cost", &k.plan.cost, nullptr, nullptr},
