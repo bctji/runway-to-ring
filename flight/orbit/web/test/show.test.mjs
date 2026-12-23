@@ -121,3 +121,22 @@ test('in a browser: SHOW begins it, seen from beside the runway; a hand on the s
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });
+
+test('in a browser: a view with a long lens of its own is drawn with it, the telescope and the display put theirs away', { skip: why, timeout: 300000 }, async () => {
+  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  try {
+    const p = await (await browser.newContext({ viewport: { width: 480, height: 270 } })).newPage(), errors = [];
+    p.on('pageerror', (e) => errors.push(e.message));
+    await p.goto(`${page.href}?q=low&at=97`, { timeout: 240000 });   // on the way up, near Mach 1
+    await p.waitForFunction(() => window.orbitSketch && window.orbitSketch.core.s.mach > 0.8, null, { timeout: 240000 });
+    // the lens each frame's far scene is drawn with, whoever set it
+    await p.evaluate(() => { const o = window.orbitSketch, render = o.renderer.render.bind(o.renderer); window.lenses = []; o.renderer.render = (s, c) => { if (s === o.ctx.far) window.lenses.push(c.fov); return render(s, c); }; });
+    const drawn = async (set) => { await p.evaluate(set); const n = await p.evaluate(() => window.lenses.length); await p.waitForFunction((k) => window.lenses.length > k + 3, n, { timeout: 90000, polling: 50 }); return p.evaluate(() => window.lenses[window.lenses.length - 1]); };
+    const ground = await drawn(() => { const o = window.orbitSketch; o.state.view = o.ctx.VIEWS.indexOf('from the ground'); });
+    assert.ok(ground < 30, `the view from the ground, kilometres off, is drawn at ${ground} degrees`);
+    assert.equal(await drawn(() => { window.orbitSketch.state.view = 0; }), 60);
+    assert.ok(await drawn(() => { window.orbitSketch.command('moon'); }) < 20, 'the telescope');
+    assert.equal(await drawn(() => { window.orbitSketch.command('moon'); }), 60, 'the telescope left its lens behind');
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});

@@ -303,9 +303,13 @@ export const sky = {
       camera.up.set(...three(up));
       camera.lookAt(new THREE.Vector3(...three(seen.dir)));
       camera.fov = TELESCOPE_FOV;
+      this.narrowed = true;
       camera.updateMatrixWorld();
       if (ctx.craft) ctx.craft.group.visible = false;
-    } else if (camera.fov !== this.fov) camera.fov = this.fov;
+    } else if (this.narrowed) {   // back to the page's lens, once: another part's long one, set with its eye, is not the sky's to undo
+      this.narrowed = false;
+      camera.fov = this.fov;
+    }
     camera.updateProjectionMatrix();
 
     // the Sun's glare: how much of its disc clears the Earth, how much air its light grazes, how high
