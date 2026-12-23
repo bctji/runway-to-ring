@@ -107,7 +107,7 @@ test('a far pixel hides as much as the puffs in it do together, though its noise
       for (let k = 0; k < 36; k++) { const v = lowAt(world, direction(lat + (((k % 6) + 0.5) / 6 - 0.5) * foot / 111200, lon + ((Math.floor(k / 6) + 0.5) / 6 - 0.5) * foot / 93400), w); h += v / 36; c += cover(v) / 36; }
       all += c; drawn += cover(let_(h, foot)); plain += cover(h);
     }
-    assert.ok(Math.abs(drawn / all - 1) < 0.25, `${foot} m a pixel: ${(drawn / all).toFixed(2)} of the cloud`);
+    assert.ok(Math.abs(drawn / all - 1) < 0.1, `${foot} m a pixel: ${(drawn / all).toFixed(2)} of the cloud`);
     if (foot === 4000) assert.ok(plain / all < 0.7, `without it ${(plain / all).toFixed(2)}`);
   }
 });
