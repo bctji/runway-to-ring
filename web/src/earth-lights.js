@@ -105,7 +105,7 @@ export function townMask(lat0, half = 80000, side = 640) {
 export function homeLights(lat0, share = 1, seed = 1974) {
   const r = rand3(seed + 5), at = [], light = [], way = [], town = townMask(lat0), H = 72000;
   const field = (x, y) => Math.abs(x + 900) < 3300 && Math.abs(y + 1150) < 4100;
-  const put = (x, y, z, b, tint, speed = 0, run = 0, wx = 0, wy = 0) => { at.push(x, y, z); light.push(b, tint, speed, run); way.push(wx, wy); };
+  const put = (x, y, z, b, tint, speed = 0, run = 0, wx = 0, wy = 0) => { if (field(x, y)) return; at.push(x, y, z); light.push(b, tint, speed, run); way.push(wx, wy); };
   // lamps along the arterial roads, which lie on the miles (earth-country.js, town())
   const miles = Math.floor(H / MILE), step = 62 / share;
   for (let i = -miles; i <= miles; i++) {

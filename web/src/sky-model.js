@@ -155,7 +155,7 @@ export function grazingLight(height) {
 // twice that; the ray that climbs at once, less, by Chapman's function, here in a form good to a few hundredths.
 const BEND = 2.9e-4 * Math.sqrt((Math.PI * RE) / (2 * 8000));
 export function bending(alt, mu) {
-  const u = Math.sqrt(RE / 16000) * Math.abs(mu), out = 2 / (Math.sqrt(Math.PI) * (u + Math.sqrt(u * u + 4 / Math.PI))), here = Math.exp(-Math.max(0, alt) / 8000) * out;
+  const u = Math.sqrt(RE / 16000) * Math.abs(mu), out = (2 * Math.sqrt(1 - mu * mu)) / (Math.sqrt(Math.PI) * (u + Math.sqrt(u * u + 4 / Math.PI))), here = Math.exp(-Math.max(0, alt) / 8000) * out;
   if (mu >= 0) return BEND * here;
   const low = (RE + alt) * Math.sqrt(1 - mu * mu) - RE;
   return BEND * (2 * Math.exp(-Math.max(0, low) / 8000) - here);
