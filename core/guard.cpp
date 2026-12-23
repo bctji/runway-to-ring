@@ -719,6 +719,8 @@ int silentFor(const State& s, const Local& L) {
 
 void take(State& s, const Verdict& v) {
     GuardState& k = s.guard;
+    k.low = v.look.low;
+    k.keep = v.keep;
     k.flying = 1;
     k.plan = v.plan;
     k.way = v.way;
@@ -797,16 +799,12 @@ void thinkAgain(State& s, const Local& L) {
 
 }   // namespace
 
-double guardLook(const State& s, int way) {
-    const Local L = localOf(s);
-    Sky a = skyOf(s, L);
-    a.way = way;
-    return lookAhead(rideOf(s, L), a).low;
-}
+double guardLook(const State& s) { return judge(s, localOf(s), 1e9).look.low; }
 
 double guardReach(const State& s, const Local& L) { return worstLoss(s, L); }
 
 int guardFly(State& s, const Local& L, double* throttle) {
+    thinkAgain(s, L);
     const Ride b = rideOf(s, L);
     Sky a = skyOf(s, L);
     const Feel f = feel(b, a);
@@ -843,14 +841,14 @@ void guardPilot(State& s, const Local& L, double* throttle) {
         return;
     }
     if (k.flying) {
-        thinkAgain(s, L);
         const State was = s;
         if (!guardFly(s, L, throttle)) return;
         s = was;
         giveBack(s, L);
     }
     const int vectored = s.tv.on || s.tv.flying;
-    if (hands.gearDown != s.gear || vectored != k.vectored) k.next = 0;   // the lever moved, and a landing is a dive now or a dive a landing; or other hands have it, that can do more
+    const bool lever = hands.gearDown != s.gear;   // moved: a landing is a dive with this step, or a dive a landing
+    if (lever || vectored != k.vectored) k.next = 0;   // or other hands have it, that can do more
     k.vectored = vectored;
     if (s.n < k.next) { pilotFlies(s, L, throttle); return; }
     const Ride b = rideOf(s, L);
@@ -869,7 +867,7 @@ void guardPilot(State& s, const Local& L, double* throttle) {
     k.low = now.look.low;
     k.keep = std::fmin(floor, keepOf(now.look, a));   // a craft lower than that already, climbing away or let down by a careful hand, is only kept from going lower
     k.hopeless = 0;
-    const long long alone = now.good ? leftAlone(now.spare, now.look.kind, vectored, L) : 0;
+    const long long alone = now.good && !lever ? leftAlone(now.spare, now.look.kind, vectored, L) : 0;
     if (alone > 0) {   // far enough: whatever the hands do, the recovery still works when it looks again
         k.next = s.n + alone;
         pilotFlies(s, L, throttle);
@@ -889,6 +887,8 @@ void guardPilot(State& s, const Local& L, double* throttle) {
     take(s, now);
     guardFly(s, L, throttle);
 }
+
+void guardTake(State& s, const Local& L) { take(s, judge(s, L, 1e9)); }
 
 void guardReset(State& s) { s.guard = GuardState{}; }
 

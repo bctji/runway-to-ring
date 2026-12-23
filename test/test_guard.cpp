@@ -177,7 +177,8 @@ void say(const char* what, int flights, const Flown& f) {
 double recover(State s, int* done = nullptr, int without = 0) {   // without: 1 the drive, 2 the swivel
     double low = clearance(s);
     int over = 0;
-    s.guard.on = s.guard.flying = 1;
+    s.guard.on = 1;
+    oc::guardTake(s, oc::localOf(s));
     for (int k = 0; k < 60 * 50 && !over; ++k) {
         const oc::Local L = oc::localOf(s);
         double throttle = 0;
