@@ -2,7 +2,7 @@ D, K, A, C = 'core/dock.cpp', 'core/deck.cpp', 'core/ring_air.cpp', 'core/orbit_
 T = 'test_ring_air '
 MUTATIONS = [
  ('the way first, the height after', K, 'heightFirst(s, o, forceFor(o, f, sdd, hdd, cdd, pull(s.r) - pull(f.c)), nose, up)', 'forceFor(o, f, sdd, hdd, cdd, pull(s.r) - pull(f.c))', T + 'the_hold_keeps_its_height_every_way'),
- ('the kept speed running on', K, 'if (far > HOLD_LEAD) {', 'if (false) {', T + 'the_hold_keeps_its_height_every_way'),
+ ('the kept speed running on', K, 'if (far > HOLD_LEAD && ', 'if (false && ', T + 'the_hold_keeps_its_height_every_way'),
  ('the nose turned at once on lifting off', K, 'k.spot && k.phase == OC_DECK_PH_LIFT ? k.heading : ', '', T + 'off_from_beside_a_terrace'),
  ('the nose turned under the terraces\' tops', K, '(o.h > OC_TERRACES * OC_TERRACE_TALL_M + 1 || std::fabs(o.c) < OC_RING_LAND_M - 60)', 'true', T + 'off_from_beside_a_terrace'),
  ('no clamp on the spot across', K, 'k.spotC = clampd(o.c, -(OC_RING_LAND_M - 20), OC_RING_LAND_M - 20);', 'k.spotC = o.c;', T + 'off_from_beside_a_terrace'),

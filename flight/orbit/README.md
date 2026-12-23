@@ -551,7 +551,7 @@ From the tests (`test/test_ring_air.cpp`; `invariants.open_ring_ledger`, `invari
 | once round, by the pilot's controls alone | off the floor after 515 m at 101 m/s; the lap at 27.99 to 28.04 m up and 0.1 m off the centre line at most, feeling 0.2983 g against a pull of 0.2983, on 3.2 % of the drive; down at 79 m/s, sinking 0.44 m/s, and stopped in 1,465 m on the line; six minutes, 506 kg |
 | parked in the plain hold for five minutes, in still air and in a wind of strength 3 | moved 0.2 mm, and 8 mm |
 | rolling at 6 to 7 m/s, the pedals over | it turns as its wheel base says, to 7 % |
-| a run through the skin in a wind, in pieces, and taken up again from inside it | the same, hash for hash |
+| a run through the skin in a wind, and eighty seconds by hand in the hold, on the wheels and on the wings: in pieces, and taken up again on the way | the same, hash for hash |
 | docking and leaving, in either world | the same flight, bit for bit |
 
 Every number of the layer is chosen, and the skin is a fiction; what the air then does is not.

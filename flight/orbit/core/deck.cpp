@@ -1161,8 +1161,9 @@ bool deckPilot(State& s, const Local& L, double* throttle) {
             // In the Ring's air there is a speed past which the craft cannot follow, and what is kept must not run on past
             // it: let go, the craft would fly on until that had run down again. (Found by the review of e63320a: sideways
             // the craft made 25 m/s, the hold kept 60, and it struck a wall 20 s after the stick was let go.)
-            const double ds = k.setS + (fwd * ch - rgt * sh) * V_TRC - o.us, dc = k.setC + (fwd * sh + rgt * ch) * V_TRC - o.u.y, far = std::hypot(ds, dc);
-            if (far > HOLD_LEAD) { k.setS -= ds * (1 - HOLD_LEAD / far); k.setC -= dc * (1 - HOLD_LEAD / far); }
+            const double as = fwd * ch - rgt * sh, ac = fwd * sh + rgt * ch;   // the stick's way
+            const double ds = k.setS + as * V_TRC - o.us, dc = k.setC + ac * V_TRC - o.u.y, far = std::hypot(ds, dc);
+            if (far > HOLD_LEAD && k.setS * as + k.setC * ac > 0) { k.setS -= ds * (1 - HOLD_LEAD / far); k.setC -= dc * (1 - HOLD_LEAD / far); }
         }
     } else {
         const double kept = std::hypot(k.setS, k.setC), left = std::fmax(0.0, kept - A_HOLD * OC_DT);
