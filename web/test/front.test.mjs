@@ -151,6 +151,8 @@ test('what the crew can do from here is shown, and nothing it would refuse: at e
       // where the page is stricter than the core: it does not set out for home from the runway (canReturn), nor fly a docked craft (dock-view.js)
       if (!offered.has(job) && (job === 'return' || docked)) continue;
       assert.equal(offered.has(job), Math.round(c.s.auto) === mode, `${place}: ${job} is ${offered.has(job) ? 'shown, and the core refuses it' : 'taken by the core, and not shown'}`);
+      // while it is done it stays, lit
+      if (offered.has(job)) assert.ok(offers(c.s, { dock: c.dock, deck: c.deck }).has(job) && lit(c.s, { brake: 0 }, { dock: c.dock }).has(job), `${place}: ${job} goes from the panel as it starts`);
     }
   }
   // and what a person would look for there
@@ -163,6 +165,10 @@ test('what the crew can do from here is shown, and nothing it would refuse: at e
   assert.deepEqual(shown.docked.sort(), ['dock', 'return', 'walk']);
   has('on the deck', 'takeoff');
   has('coming home', 'return');
+  // in orbit with the Ring far off, or passing it fast, nothing of the Ring's: the way home alone
+  PLACES['in orbit'](c);
+  c.read();
+  for (const away of [{ ringRange: 228700 }, { vrelE: 713 }]) assert.deepEqual([...offers({ ...c.s, ...away }, { dock: c.dock, deck: c.deck, home: true })], ['crew', 'return'], JSON.stringify(away));
 });
 
 test('crashed, or walking, only what still makes sense is shown', () => {
