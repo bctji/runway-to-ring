@@ -238,7 +238,7 @@ void boomSee(State& s, const Local& L) {
     }
     b.machLast = L.mach;
     b.veLast = o.ve; b.vnLast = o.vn; b.vuLast = o.vu;
-    b.valid = thin ? 0 : 1;
+    b.valid = 1;
 
     const bool looks = watched(s, o.z) && !s.onGround;
     const Column c = standardColumn(s.wind, o.lat, o.lon, t);
