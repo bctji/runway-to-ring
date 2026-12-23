@@ -328,8 +328,8 @@ export class Ripple {
 // ---- the vapour --------------------------------------------------------------------------------------
 
 // The cloud in the cold air over the wings: marched through, a body-shaped cone from the shoulders back to the shock, which
-// ends it like a knife. In the craft's own axes (x forward, y up, z right). The craft hides what is behind it: its body is
-// taken as an oval of its own width and depth at each station, its fins as the flat plates they are.
+// ends it like a knife. In the craft's own axes (x forward, y up, z right). The craft hides what is behind it: its fuselage is
+// taken as an oval of its own width and depth at each station, its wing and its fins as the flat plates they are.
 export class Vapour {
   constructor(steps = 14) {
     const o = FIN.outline, fin = (side) => {   // the plate's plane and its own axes
@@ -350,10 +350,8 @@ export class Vapour {
         uniform vec3 uSun, uSunLight, uSky, uEye;
         varying vec3 vP;
         ${NOISE}
-        vec2 halves(float x) {   // half the body's depth and width at x, m
-          float w = x > 7.0 ? 2.7 * sqrt(max(0.0, (16.0 - x) / 9.0)) : 2.7 + clamp((9.0 - x) / 21.6, 0.0, 1.0) * 6.3;
-          return vec2(1.5 * sqrt(clamp((16.0 - x) / 9.0, 0.0, 1.0)), w);
-        }
+        vec2 halves(float x) { float k = sqrt(clamp((16.0 - x) / 9.0, 0.0, 1.0)); return vec2(1.45, 2.6) * k; }   // half the fuselage's depth and width at x, m
+        float wing(float x) { return 2.7 + clamp((9.0 - x) / 21.6, 0.0, 1.0) * 6.3; }                             // half the span there
         float body(vec3 q) { vec2 h = halves(q.x); return length(vec2((q.y - 0.4) / max(h.x, 0.05), q.z / max(h.y, 0.05))); }
         // how thick the mist is at q: nothing ahead of the shoulders; over the wing it fills the cold air out to a round
         // cone's flank, thickest there and at the back; and the shock, which warms the air again, ends it like a knife
@@ -363,9 +361,10 @@ export class Vapour {
           float shock = uShock - uSweep * r, u = (6.5 - q.x) / (6.5 - shock);
           if (u <= 0.0 || u >= 1.0 || r < skin - 0.15) return 0.0;
           float flank = mix(skin + 0.5, uWide, pow(u, 0.62)), out_ = (r - skin) / max(flank - skin, 0.4);
-          float curls = noise3(vec3(q.x * 0.30 + uTime * 40.0, a * 0.42)) * 0.6 + noise3(vec3(q.x * 0.9 + uTime * 80.0, a * 1.1)) * 0.4;
-          float in_ = 1.0 - smoothstep(0.80, 1.0, out_ + 0.22 * (curls - 0.5));
-          return in_ * smoothstep(0.0, 0.42, u) * (1.0 - smoothstep(0.975, 1.0, u)) * (0.30 + 0.70 * smoothstep(0.15, 0.9, out_) + 0.55 * smoothstep(0.7, 1.0, u)) * (0.62 + 0.76 * curls);
+          // drawn out along the flow, as the air is: long streaks, few lumps
+          float curls = noise3(vec3(q.x * 0.16 + uTime * 30.0, a * 0.50)) * 0.62 + noise3(vec3(q.x * 0.42 + uTime * 60.0, a * 1.5)) * 0.38;
+          float in_ = 1.0 - smoothstep(0.80, 1.0, out_ + 0.13 * (curls - 0.5));
+          return in_ * smoothstep(0.0, 0.42, u) * (1.0 - smoothstep(0.975, 1.0, u)) * (0.30 + 0.70 * smoothstep(0.15, 0.9, out_) + 0.55 * smoothstep(0.7, 1.0, u)) * (0.72 + 0.56 * curls);
         }
         float plate(vec3 o, vec3 d, vec3 n, vec3 up, vec3 root) {   // where the ray meets a fin, or far off
           float k = dot(d, n);
@@ -388,19 +387,31 @@ export class Vapour {
           t1 = min(t1, (-B + sqrt(D)) / A);
           t1 = min(t1, plate(o, d, vec3(${L.n.toArray().map((x) => x.toFixed(4)).join(',')}), vec3(${L.up.toArray().map((x) => x.toFixed(4)).join(',')}), vec3(${L.root.toArray().map((x) => x.toFixed(3)).join(',')})));
           t1 = min(t1, plate(o, d, vec3(${R.n.toArray().map((x) => x.toFixed(4)).join(',')}), vec3(${R.up.toArray().map((x) => x.toFixed(4)).join(',')}), vec3(${R.root.toArray().map((x) => x.toFixed(3)).join(',')})));
+          // the wing is a thin plate: what is under it is behind it from above, and what is over it from below
+          float tw = (-0.62 - o.y) / (abs(d.y) < 1e-4 ? 1e-4 : d.y);
+          vec3 qw = o + d * tw;
+          if (tw > 0.0 && qw.x < 9.0 && qw.x > -16.0 && abs(qw.z) < wing(qw.x)) t1 = min(t1, tw);
           if (t1 <= t0) discard;
           float dt = (t1 - t0) / float(STEPS), jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
           vec3 light = vec3(0.0);
           float clear = 1.0, g = dot(d, uSun);
           // drops this small throw light on, forward most: bright rimmed against the Sun
           float phase = 0.55 + 0.45 * g * g + 1.9 * pow(max(0.0, g), 10.0);
-          for (int i = 0; i < STEPS; i++) {
-            vec3 q = o + d * (t0 + (float(i) + jitter) * dt);
-            if (body(q) < 0.90) break;                                 // the craft is in the way from here on
+          bool met = false;
+          for (int i = 0; i < STEPS && !met; i++) {
+            float at = t0 + (float(i) + jitter) * dt, len = dt;
+            vec3 q = o + d * at;
+            if (body(q) < 0.94) {                                      // the craft is in the way from here on: up to its very skin, and no further
+              float in0 = at - dt, in1 = at;
+              for (int j = 0; j < 5; j++) { float m = 0.5 * (in0 + in1); if (body(o + d * m) < 0.94) in1 = m; else in0 = m; }
+              len = max(0.0, in0 - (at - 0.5 * dt));
+              q = o + d * (in0 - 0.5 * len);
+              met = true;
+            }
             float k = thick(q) * uMist;
             if (k < 1e-4) continue;
             float shade = exp(-0.55 * uMist * (thick(q + uSun * 1.6) * 1.6 + thick(q + uSun * 4.5) * 2.9));
-            float part = 1.0 - exp(-k * dt);
+            float part = 1.0 - exp(-k * len);
             light += clear * part * (uSunLight * phase * (0.18 + 0.82 * shade) + uSky);
             clear *= 1.0 - part;
           }

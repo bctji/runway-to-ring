@@ -228,10 +228,11 @@ export function condense(z, mach, T, p, q = water(z)) {
 }
 
 // When there is a cone at all, and how far it reaches out from the craft: from the first pocket at Mach 0.90, growing as Mach 1
-// nears and the pocket spreads, to its widest there; then the shock has gone to the tail and it is blown off by Mach 1.06.
+// nears and the pocket spreads, to its widest there, while the shock that ends it walks back along the wing, from its shoulder
+// to two thirds of the way at Mach 1 and the trailing edge just past it, where the cloud is blown off by Mach 1.06.
 export function coneShape(mach) {
   const on = smooth(0.90, 0.965, mach) * (1 - smooth(1.012, 1.06, mach)), near = clamp(1 - Math.abs(mach - 1) / 0.1, 0, 1);
-  return { on, wide: 10.5 + 7 * near * near, sweep: lerp(0.05, 0.45, smooth(0.985, 1.05, mach)) };   // m, how wide at the back; how far the back leans
+  return { on, wide: 10.5 + 7 * near * near, sweep: lerp(0.05, 0.45, smooth(0.985, 1.05, mach)), shock: -1.5 - 7.5 * smooth(0.92, 1.0, mach) - 5.5 * smooth(1.0, 1.045, mach) };   // m, how wide at the back; how far the back leans; where on the craft it is, m ahead of its middle
 }
 
 // ---- the shake --------------------------------------------------------------------------------------
