@@ -15,6 +15,13 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 
+# A WebAssembly program's stack is 64 KB unless it asks for more, and one that runs over writes on into what lies beside it
+# and says nothing. The core's state is 17 KB, and is copied on the stack by a crew that looks ahead and by a start point that
+# may have to be put back: on 2026-12-23 what the page flies went 52 KB deep, measured, and two tests' own copies went over.
+if(EMSCRIPTEN)
+  add_link_options(-sSTACK_SIZE=1048576)
+endif()
+
 # The core is every core/*.cpp, for the library and the page's two modules alike: a part is its source there, its header
 # and state beside it, its exports in core/exports/ and its tests in test/test_<part>.cpp. Nothing here names it.
 file(GLOB ORBIT_CORE_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)

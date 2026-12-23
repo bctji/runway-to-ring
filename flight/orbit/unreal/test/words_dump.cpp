@@ -27,7 +27,7 @@ void text(const char* key, const std::string& s) {
 
 void say(const char* flight, const Snapshot& s, const Seat& seat) {
     const Status st = status(s, seat);
-    std::printf("{\"flight\":\"%s\",\"warp\":%g,\"skipping\":%d,\"brake\":%g,\"homeward\":%d,\"lastCrew\":%d,\"walking\":%d", flight, seat.warp, seat.skipping ? 1 : 0, seat.hands.brake, seat.homeward ? 1 : 0, seat.lastDeckCrew, s.walking);
+    std::printf("{\"flight\":\"%s\",\"warp\":%g,\"skipping\":%d,\"brake\":%g,\"throttle\":%.17g,\"homeward\":%d,\"lastCrew\":%d,\"walking\":%d", flight, seat.warp, seat.skipping ? 1 : 0, seat.hands.brake, seat.hands.throttle, seat.homeward ? 1 : 0, seat.lastDeckCrew, s.walking);
     text("view", seat.view);
     numbers("out", s.out, OC_COUNT);
     numbers("dock", s.dock, OC_DOCK_COUNT);

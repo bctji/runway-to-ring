@@ -33,7 +33,7 @@ const named = (names, list) => { assert.equal(names.length, list.length, 'the pa
 
 // what the page would show, put together as its main loop does: the first of its parts that has a status, else the flight's
 function page(m) {
-  const s = named(OUT, m.out), d = named(DOCK_OUT, m.dock), k = named(DECK_OUT, m.deck), r = named(R.RET_OUT, m.ret), hands = { brake: m.brake };
+  const s = named(OUT, m.out), d = named(DOCK_OUT, m.dock), k = named(DECK_OUT, m.deck), r = named(R.RET_OUT, m.ret), hands = { brake: m.brake, throttle: m.throttle };
   if (m.walking) {
     const o = named(WALK_OUT, m.walk), st = walkStatus(o, m.warp);
     // the one difference meant: the mouse is always the walker's look in the game, with nothing to drag or click

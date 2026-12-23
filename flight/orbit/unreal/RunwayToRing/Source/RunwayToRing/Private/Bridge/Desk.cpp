@@ -439,7 +439,7 @@ void Desk::answered(const Pending& p, int yes) {
         break;
     }
     case Asked::Takeoff:
-        if (yes) say("The crew takes off from " + padName(s.deck[OC_DECK_PAD]) + ": straight up, then out through the roof's gap to the hold point");
+        if (yes) say("The crew takes off from " + padName(s.deck[OC_DECK_PAD]) + ": straight up, then out of the Ring to the hold point");
         else say(std::string("Take-off refused: ") + deckRefusal(whole(s.deck[OC_DECK_REFUSED])));
         break;
     case Asked::Home:
@@ -533,7 +533,7 @@ void Desk::notice(const Snapshot& was) {
     if (before == OC_AUTO_TAKEOFF && who == OC_AUTO_APPROACH) say("At the hold point: the approach's crew holds the craft there. R flies home");
     if (phase != whole(was.deck[OC_DECK_PHASE])) {
         if (phase == OC_DECK_PH_LIFT && who == OC_AUTO_TAKEOFF) say("Lifting off: the drive straight down, the brakes off");
-        if (phase == OC_DECK_PH_CLIMB && who == OC_AUTO_TAKEOFF) say("Climbing out through the roof's gap, the swivel going aft");
+        if (phase == OC_DECK_PH_CLIMB && who == OC_AUTO_TAKEOFF) say("Climbing out of the Ring, the swivel going aft");
         if (phase == OC_DECK_PH_LANDED && who == OC_AUTO_OFF) say("On " + padName(s.deck[OC_DECK_PAD]) + ": the drive idle, the brakes on. Yours, held on the deck");
     }
     if (s.boom[OC_BOOM_CROSS_T] != was.boom[OC_BOOM_CROSS_T] && s.boom[OC_BOOM_CROSS_UP] > 0.5 && skip_ == Skip::None)

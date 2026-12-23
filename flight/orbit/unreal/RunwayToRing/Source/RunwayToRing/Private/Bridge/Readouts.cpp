@@ -16,6 +16,7 @@ void read(Snapshot* s) {
     std::memcpy(s->ringAir, oc_ring_air_out(), sizeof s->ringAir);
     std::memcpy(s->autoland, oc_autoland_out(), sizeof s->autoland);
     std::memcpy(s->tv, oc_tv_out(), sizeof s->tv);
+    std::memcpy(s->show, oc_show_out(), sizeof s->show);
     std::memcpy(s->boom, oc_boom_out(), sizeof s->boom);
     std::memcpy(s->ears, oc_boom_ears_out(), sizeof s->ears);
     std::memcpy(s->parts, oc_craft_out(), sizeof s->parts);
@@ -35,6 +36,7 @@ bool blocksAgree(std::string* why) {
         {"oc_ring_air_out", oc_ring_air_out_len(), OC_RA_COUNT},
         {"oc_autoland_out", oc_autoland_out_len(), OC_AL_COUNT},
         {"oc_tv_out", oc_tv_out_len(), OC_TV_COUNT},
+        {"oc_show_out", oc_show_out_len(), OC_SHOW_COUNT},
         {"oc_boom_out", oc_boom_out_len(), OC_BOOM_COUNT},
         {"oc_boom_ears_out", oc_boom_ears_out_len(), OC_BOOM_EARS * OC_BOOM_EAR_COUNT},
         {"oc_craft_out", oc_craft_out_len(), OC_CRAFT_COUNT},
