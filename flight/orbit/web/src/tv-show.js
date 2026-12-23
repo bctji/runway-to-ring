@@ -4,9 +4,8 @@
 // screen's stick, takes the craft in the middle of whatever it is doing, with the same law under it. tv-figures.js has the
 // words, without a browser. MIT.
 
-import * as THREE from 'three';
 import { AUTO } from './core.js';
-import { add, scale, sub, three, unit } from './frames.js';
+import { add, length, scale, sub, unit } from './frames.js';
 import { FIGURES, SHOW, SHOW_OUT, captionOf, lensFor, nameOf, refusedText, showStatus, standAt, STAND_M } from './tv-figures.js';
 
 const FLYING_KEYS = new Set(['w', 'a', 's', 'd', 'q', 'e', '=', '+', '-', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);   // held, not pressed (input.js)
@@ -40,6 +39,7 @@ export const showing = {
     this.seat = null;        // where it is watched from: 'field', 'chase', or null once the viewer has chosen a view
     this.figure = -1;
     this.lens = 0;
+    this.watching = false;
     this.asked = false;      // the last asking was refused: the next starts from the runway
     const beside = document.getElementById('btn-tv'), buttons = document.getElementById('buttons');
     if (buttons) {
@@ -95,8 +95,26 @@ export const showing = {
     this.lens = 0;
   },
 
+  // Whether it is watched from the field now. Each figure has its own seat, taken as it begins: the craft brought to the next
+  // is seen from the last one's.
+  fromTheField(ctx) {
+    const w = ctx.core.show, f = Math.round(w.figure);
+    if (!this.on(ctx)) { this.seat = null; this.figure = -1; return false; }
+    if (this.seat && f !== this.figure && w.setting < 0.5) { this.figure = f; this.seat = (FIGURES[f] || { from: 'chase' }).from; }
+    return this.seat === 'field' && ctx.VIEWS[ctx.state.view] === 'chase';
+  },
+
+  // By the runway, standing still, looking at the craft: the eye, before anything is drawn from it.
+  pose(ctx, base, { P, up }) {
+    this.watching = this.fromTheField(ctx);
+    if (!this.watching) return null;
+    const [e, n] = standAt(ctx.core.show), up0 = unit([e, n, ctx.RE]), ground = scale(up0, ctx.RE + STAND_M.height), eye = [ground[0], ground[1], ground[2] - ctx.RE];
+    this.distance = length(sub(P, eye));
+    return { eye, target: add(P, scale(up, 1)), up: up0 };
+  },
+
   update(ctx) {
-    const s = ctx.s, on = this.on(ctx), w = ctx.core.show, f = Math.round(w.figure);
+    const s = ctx.s, on = this.on(ctx), w = ctx.core.show;
     if (this.button) this.button.setAttribute('aria-pressed', String(on));
     const caption = on && !(s.crashed > 0) ? captionOf(s, ctx.core.tv, w) : null;
     this.box.classList.toggle('shown', !!caption);
@@ -106,27 +124,14 @@ export const showing = {
       if (title.textContent !== caption.title) title.textContent = caption.title;
       if (text.textContent !== caption.text) text.textContent = caption.text;
     }
-    if (!on) { this.free(ctx); this.seat = null; this.figure = -1; return; }
-    // each figure from its own seat, taken as it begins; the craft brought to the next is seen from the last one's
-    if (this.seat && f !== this.figure && w.setting < 0.5) { this.figure = f; this.seat = (FIGURES[f] || { from: 'chase' }).from; }
-    if (this.seat === 'field' && ctx.VIEWS[ctx.state.view] === 'chase') this.watch(ctx, w); else this.free(ctx);
-  },
-
-  // By the runway: standing still, the long lens on the craft.
-  watch(ctx, w) {
-    const [e, n] = standAt(w), up0 = unit([e, n, ctx.RE]), ground = scale(up0, ctx.RE + STAND_M.height), eye = [ground[0], ground[1], ground[2] - ctx.RE];
-    const to = sub(ctx.P, eye), distance = Math.hypot(...to), camera = ctx.camera;
-    if (!this.lens) { this.wide = camera.fov; this.lens = lensFor(distance); }
-    this.lens += (lensFor(distance) - this.lens) * Math.min(1, 2.5 * Math.min(0.1, ctx.dt || 0.016));   // a hand on the zoom, not a cut
-    const shift = three(sub(ctx.cam, eye));
-    for (const o of [ctx.craft.group, ctx.ring.group, ctx.airport.group]) o.position.add(new THREE.Vector3(...shift));
-    ctx.cam = eye;
-    ctx.rel = (p) => three(sub(p, eye));
+    if (!this.watching) { this.free(ctx); return; }
+    // the long lens on the craft, a hand on its zoom; here and not with the eye, for the telescope and the sound barrier's view
+    // each put the page's lens back before this
+    const camera = ctx.camera, want = lensFor(this.distance);
+    if (!this.lens) { this.wide = camera.fov; this.lens = want; }
+    this.lens += (want - this.lens) * Math.min(1, 2.5 * Math.min(0.1, ctx.dt || 0.016));
     camera.fov = this.lens;
     camera.updateProjectionMatrix();
-    camera.up.set(...three(up0));
-    camera.lookAt(new THREE.Vector3(...ctx.rel(add(ctx.P, scale(up0, 1)))));
-    camera.updateMatrixWorld();
   },
 
   status(ctx) { return showStatus(ctx.s, ctx.core.show, this.touch); },

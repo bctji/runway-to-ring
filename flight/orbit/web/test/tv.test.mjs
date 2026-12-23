@@ -40,6 +40,7 @@ test('the line and the hint say what the mode is doing, and what to do next', ()
   for (const [name, no] of Object.entries(TV_NO)) {
     if (name === 'none' || name === 'crew') continue;
     const st = tvStatus(T({ why: no }), S());
+    if (name === 'deck') { assert.equal(st, null, 'the deck hold flying: its own line'); continue; }
     assert.match(st.line, /TV WAITS: \w/, name);
     assert.ok(st.hint.length > 10, `${name}: ${st.hint}`);
   }
@@ -54,7 +55,7 @@ test('the line and the hint say what the mode is doing, and what to do next', ()
   assert.match(tvStatus(T({ on: 0, flying: 1, back: 1 }), S()).hint, /yours at once/, 'switched off past the stall it still flies, and says so');
   assert.match(tvStatus(T({ flying: 1, back: 1 }), S({ auto: AUTO.crew })).hint, /then the crew has it/);
   // a phone has no keys: none is named to it
-  for (const t of [T({ flying: 1 }), T({ flying: 1, hang: 1 }), T({ why: TV_NO.deck }), T({ on: 0, flying: 1, back: 1 })]) {
+  for (const t of [T({ flying: 1 }), T({ flying: 1, hang: 1 }), T({ why: TV_NO.thrust }), T({ on: 0, flying: 1, back: 1 })]) {
     const st = tvStatus(t, S({ tas: 40 }), true);
     assert.ok(!/[`=]|\b[SWADQE]\b[: ]/.test(st.hint), st.hint);
   }
@@ -218,6 +219,8 @@ test('flown on the page\'s own core: past the stall and back, standing, let go, 
 const page = new URL('../../build-web/index.html', import.meta.url);
 let chromium = null, devices = null;
 try { ({ chromium, devices } = require('playwright')); } catch { /* not installed here */ }
+// how far apart the Earth, the field and the craft are drawn, m, from where they would be from one eye
+const FROM_ONE_EYE = `(() => { const { ctx, earth } = window.orbitSketch, A = ctx.airport.group.position, E = earth.uniforms.uEarthC.value, C = ctx.craft.group.position, D = [ctx.P[0] - ctx.cam[0], ctx.P[2] - ctx.cam[2], ctx.cam[1] - ctx.P[1]]; return Math.max(Math.hypot(E.x - A.x, E.y - (A.y - ctx.RE), E.z - A.z), Math.hypot(C.x - D[0], C.y - D[1], C.z - D[2])); })()`;
 const why = !existsSync(fileURLToPath(page)) ? 'no built page: run tools/build.mjs' : !chromium ? 'Playwright is not installed' : false;
 
 test('in a browser: the key and the button switch it, the instrument draws, the camera follows the way', { skip: why, timeout: 300000 }, async () => {
@@ -258,6 +261,12 @@ test('in a browser: the key and the button switch it, the instrument draws, the 
       return (way[0] * e[0] + way[1] * e[1]) / (l * m);
     });
     assert.ok(ahead > 0.8, `the camera is not behind the way it goes: ${ahead}`);
+    // the nose swung off to the side, and the eye with it still behind the way: the Earth, the field and the craft all drawn from there
+    await p.keyboard.down('e');
+    await p.waitForFunction(() => { const { ctx, core } = window.orbitSketch, h = ctx.state.heading, e = [ctx.P[0] - ctx.cam[0], ctx.P[1] - ctx.cam[1]]; return core.tv.flying > 0.5 && (h[0] * e[0] + h[1] * e[1]) / Math.hypot(...e) < 0.7; }, null, WAIT);
+    const apart = await p.evaluate(FROM_ONE_EYE);
+    await p.keyboard.up('e');
+    assert.ok(apart < 1, `the ground is drawn ${apart.toFixed(0)} m from where the field stands`);
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });
@@ -267,12 +276,15 @@ test('on a phone: a strip to yaw with while it flies, under a finger; let go, it
   try {
     const context = await browser.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 1 }), p = await context.newPage(), errors = [];
     p.on('pageerror', (e) => errors.push(e.message));
-    await p.goto(`${page.href}?q=low`, { timeout: 240000 });
+    await p.goto(`${page.href}?q=low&scene=aerobatics`, { timeout: 240000 });   // over Dallas, where a person would
     const WAIT = { timeout: 90000, polling: 50 };
-    await p.waitForFunction(() => window.orbitSketch && window.orbitSketch.core.s.t > 0, null, { timeout: 240000 });
-    assert.equal(await p.isVisible('#yaw'), false, 'on the runway, the mode off');
-    await p.evaluate(() => { const o = window.orbitSketch; o.core.auto(1); for (let i = 0; i < 56; i++) o.core.step(50); o.core.auto(0); o.ctx.input.hands.throttle = 1; o.ctx.input.hands.brake = 0; o.ctx.input.hands.gear = false; o.ctx.command('tv'); });
+    await p.waitForFunction(() => window.orbitSketch && window.orbitSketch.core.s.alt > 1000, null, { timeout: 240000 });
+    assert.equal(await p.isVisible('#yaw'), false, 'the mode off');
+    await p.click('#btn-more');
+    await p.click('#btn-tv');
+    await p.evaluate(() => { window.orbitSketch.ctx.input.hands.throttle = 1; });
     await p.waitForSelector('#yaw', { state: 'visible', timeout: 90000 });
+    await p.waitForFunction(() => /^TV · THE STICK/.test(document.getElementById('statusline').textContent), null, WAIT);   // the mode's own line, on a flight that is on its way home
     // over nothing else a thumb needs, and nothing over it
     const box = await p.$eval('#yaw', (e) => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
     const over = await p.evaluate((b) => ['#stick', '#throttle', '#buttons button.quick'].flatMap((q) => [...document.querySelectorAll(q)]).filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.left < b.x + b.w && r.right > b.x && r.top < b.y + b.h && r.bottom > b.y; }).map((e) => e.id), box);
