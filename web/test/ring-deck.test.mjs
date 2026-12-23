@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { AUTOLAND } from '../src/autoland-hud.js';
 import { RING } from '../src/core.js';
-import { CREW, FIRST, TROT, WALK, crewClock, dayCrew, longest, padCrew } from '../src/ring-deck-crew.js';
+import { CREW, FIRST, SIZE, TROT, WALK, crewClock, dayCrew, longest, padCrew } from '../src/ring-deck-crew.js';
+import { approachEye } from '../src/autoland-math.js';
 import { MOST, PAD_MAP, POOL, bakeDeck, bakeMast, dec, mastLight, mouthLight } from '../src/ring-deck-light.js';
 import {
   CLUTTER, FENCE, FLUSH, HALF_C, HALF_S, MAST, MASTS, PADS, PAD_R, ROUND_PAD, SHEDS, WALK_HANGAR, WALK_MAST, WAY, flush, inRing, lamps, mayStand, onDeck, standing, standsAt,
@@ -115,7 +116,10 @@ test('the pad\'s crew wait behind the fence while a drive is lit, then each come
     const there = padCrew(pad, longest(), craft);
     assert.ok(there.people.every((q) => q.there), 'all at their places in the end');
     for (let i = 0; i < there.people.length; i++) for (let j = i + 1; j < there.people.length; j++) assert.ok(Math.hypot(there.people[i].s - there.people[j].s, there.people[i].c - there.people[j].c) > 0.6, 'and no two in one');
-    for (const q of there.trucks) { const ch = Math.cos(heading), sh = Math.sin(heading), x = (q.s - craft.s) * ch + (q.c - craft.c) * sh, y = -(q.s - craft.s) * sh + (q.c - craft.c) * ch; assert.ok(Math.abs(y) > 9 + 1.4 || Math.abs(x) > 18, `the ${q.type} stands clear of the wing: ${x.toFixed(1)}, ${y.toFixed(1)}`); assert.ok(q.c > 0, 'on the side it came in from'); }
+    for (const q of there.trucks) { const ch = Math.cos(heading), sh = Math.sin(heading), x = (q.s - craft.s) * ch + (q.c - craft.c) * sh, y = -(q.s - craft.s) * sh + (q.c - craft.c) * ch; assert.ok(Math.abs(y) > 9 + 1.4 || Math.abs(x) > 18, `the ${q.type} stands clear of the wing: ${x.toFixed(1)}, ${y.toFixed(1)}`); }
+    // a truck goes round its corners: it never turns by more than its wheels could have it, nor jumps
+    let last = padCrew(pad, 0, craft).trucks;
+    for (let g = 0.1; g < longest() + 5; g += 0.1) { const now = padCrew(pad, g, craft).trucks; now.forEach((q, i) => { const by = Math.abs(Math.atan2(Math.sin(q.turn - last[i].turn), Math.cos(q.turn - last[i].turn))); assert.ok(by < 0.16 && Math.hypot(q.s - last[i].s, q.c - last[i].c) < 0.6, `the ${q.type} at ${g.toFixed(1)} s turns ${(by * 57.3).toFixed(0)} degrees in a tenth of a second`); }); last = now; }
   }
   // the clock of it: on while the drive is out, back when it is lit, and never before the start
   let g = 0;
@@ -125,6 +129,21 @@ test('the pad\'s crew wait behind the fence while a drive is lit, then each come
   assert.equal(g, 0, 'all out again');
   assert.ok(longest() < 65 && longest() / (TROT / WALK) < 35, `at work within ${longest().toFixed(0)} s, clear within ${(longest() / (TROT / WALK)).toFixed(0)}`);
   assert.equal(CREW.length, 9);
+});
+
+test('once the crew are at work no truck stands between the autoland\'s eye and the craft', () => {
+  for (let pad = 0; pad < PADS.length; pad++) for (const [heading, off] of [[Math.PI, 0], [Math.PI, 1.5], [0, 0]]) {
+    const craft = { s: PADS[pad] + off, c: off, heading }, place = inRing(craft.s, craft.c, 2.2), e = onDeck(approachEye({ place, velocity: [0, 0, 0], pad, toGo: 0 }).eye);
+    assert.ok(e[0] > craft.s + 25 && e[1] > 15 && e[2] < 9, `the eye stands spinward of the craft and to its plus-c side, low: ${e.map((v) => v.toFixed(0))}`);
+    // seen from there, each by the angles it fills: one that shares any with the craft stands beyond it
+    const D = 180 / Math.PI, way = (s, c) => Math.atan2(c - e[1], s - e[0]), span = (pts) => { const at = way(craft.s, craft.c), a = pts.map(([s, c]) => Math.atan2(Math.sin(way(s, c) - at), Math.cos(way(s, c) - at)) * D); return [Math.min(...a), Math.max(...a)]; };
+    const ch = Math.cos(heading), own = span([[17, 0], [-17.6, 0], [-9, 9], [-9, -9]].map(([x, y]) => [craft.s + x * ch, craft.c + y]));
+    for (const q of padCrew(pad, longest(), craft).trucks) {
+      const [mid, l, w] = SIZE[q.type], sn = Math.sin(q.turn), cs = Math.cos(q.turn), corners = [[mid - l / 2, -w], [mid + l / 2, -w], [mid - l / 2, w], [mid + l / 2, w]].map(([x, y]) => [q.s + x * cs - y * sn, q.c + x * sn + y * cs]), its = span(corners);
+      const shared = Math.min(own[1], its[1]) - Math.max(own[0], its[0]), nearer = Math.min(...corners.map(([s, c]) => Math.hypot(s - e[0], c - e[1]))) < Math.hypot(craft.s - e[0], craft.c - e[1]);
+      assert.ok(!(shared > 0.5 && nearer), `the ${q.type}, ${its.map((v) => v.toFixed(0))} degrees, before the craft, ${own.map((v) => v.toFixed(0))}`);
+    }
+  }
 });
 
 test('the rest of the deck\'s day keeps off the pads and the way, and out of a landing\'s', () => {
