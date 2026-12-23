@@ -47,8 +47,11 @@ public:
     unsigned build() const { return build_; }
     bool ownThread() const { return own_; }
 
-    // ---- the core's side: the thread whose body this is; back when closed, what was posted before that served ----
+    // ---- the core's side: one thread ----
+    // The body of that thread. Back when the Link is closed, with what was posted before that served.
     RTR_API void run();
+    // One Request, if there is one waiting; false if not. What run() does over and over.
+    RTR_API bool serveNext();
 
 private:
     void serve(const Request& q);

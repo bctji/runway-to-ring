@@ -55,7 +55,7 @@ void Flight::look(Snapshot* s) const {
 }
 
 // A flight begun: from the ground, or at a start point. It has a tape of its own, unless it is a tape's.
-void Flight::begin(const Command& c) {
+int Flight::begin(const Command& c) {
     Command start = c;
     if (c.call == Call::Scene) {
         // what the scene starts from, should there be one: this flight's field, and the sky and the world as they are now
@@ -64,14 +64,13 @@ void Flight::begin(const Command& c) {
         start.a[4] = oc_ring_air_out()[OC_RA_OPEN];
     }
     const int taken = rtr::give(c);
-    answer_[0] = taken;
-    if (c.call == Call::Scene && !taken) return;   // no such scene (yet): the flight there was goes on
+    if (c.call == Call::Scene && !taken) return 0;   // no such scene (yet): the flight there was goes on
     ++flight_;
     step_ = 0;
     walking_ = 0;
     last_ = Hands{};                            // as oc_reset leaves them
     handsKnown_ = c.call == Call::Start;        // a scene may have set its own
-    if (playing_ == Playing::Replaying) return;
+    if (playing_ == Playing::Replaying) return taken;
     at_ = 0;
     playing_ = Playing::Live;
     partedAt_ = -1;
@@ -79,18 +78,25 @@ void Flight::begin(const Command& c) {
     tape_.build = build_;
     tape_.rows.push_back({0, start});
     if (c.call == Call::Scene) tape_.rows.push_back({0, c});
+    return taken;
 }
 
-void Flight::give(const Command& c, bool taped) {
+int Flight::give(const Command& c, bool taped) {
+    if (c.call == Call::Start || c.call == Call::Scene) return begin(c);
+    int answer = 1;
+    if (c.call == Call::Walk) walking_ = c.a[0] > 0.5;
+    else answer = rtr::give(c);
+    if (taped) tape_.rows.push_back({at_, c});   // refused or not: asked again, it is refused again
+    return answer;
+}
+
+// The answers are to the commands of the game's Requests, one each and in their order, whether the core was given them or
+// not: the game counts what it has sent and finds its answer by the count. What a tape gives, and the hands, are no
+// command of the game's and have none.
+void Flight::answer(int a) {
     ++answers_;
     std::memmove(answer_ + 1, answer_, sizeof answer_ - sizeof answer_[0]);
-    answer_[0] = 0;
-    if (c.call == Call::Start || c.call == Call::Scene) { begin(c); return; }
-    if (c.call == Call::Walk) {
-        walking_ = c.a[0] > 0.5;
-        answer_[0] = 1;
-    } else answer_[0] = rtr::give(c);
-    if (taped) tape_.rows.push_back({at_, c});   // refused or not: asked again, it is refused again
+    answer_[0] = a;
 }
 
 int Flight::nextStop(int n) const {
@@ -184,10 +190,10 @@ void Flight::serve(const Request& q, Frame* f) {
         tape_.cut(at_, row_);
         handsKnown_ = false;
     }
+    const int n = q.commands < REQUEST_COMMANDS ? q.commands : REQUEST_COMMANDS;
+    for (int i = 0; i < n; ++i) answer(playing_ != Playing::Replaying ? give(q.command[i], true) : 0);
+    asked = asked || n > 0;
     if (playing_ != Playing::Replaying) {
-        const int n = q.commands < REQUEST_COMMANDS ? q.commands : REQUEST_COMMANDS;
-        for (int i = 0; i < n; ++i) give(q.command[i], true);
-        asked = asked || n > 0;
         if (q.hasHands && (!handsKnown_ || std::memcmp(&last_, &q.hands, sizeof last_) != 0)) {
             last_ = q.hands;
             handsKnown_ = true;

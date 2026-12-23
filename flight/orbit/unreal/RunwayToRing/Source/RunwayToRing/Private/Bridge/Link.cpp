@@ -77,16 +77,21 @@ void Link::close() {
     wake_.notify_all();
 }
 
+bool Link::serveNext() {
+    const unsigned k = taken_.load(std::memory_order_relaxed);
+    if (k == written_.load(std::memory_order_acquire)) return false;
+    serve(queue_[k % QUEUE]);
+    taken_.store(k + 1, std::memory_order_release);
+    return true;
+}
+
 void Link::run() {
     for (;;) {
-        const unsigned k = taken_.load(std::memory_order_relaxed);
-        if (k == written_.load(std::memory_order_acquire)) {
-            std::unique_lock<std::mutex> hold(sleep_);
-            wake_.wait(hold, [&] { return closed_ || k != written_.load(std::memory_order_acquire); });
-            if (k == written_.load(std::memory_order_acquire)) return;   // closed, and nothing left to serve
-        }
-        serve(queue_[k % QUEUE]);
-        taken_.store(k + 1, std::memory_order_release);
+        if (serveNext()) continue;
+        std::unique_lock<std::mutex> hold(sleep_);
+        const auto waiting = [&] { return taken_.load(std::memory_order_relaxed) != written_.load(std::memory_order_acquire); };
+        wake_.wait(hold, [&] { return closed_ || waiting(); });
+        if (!waiting()) return;   // closed, and nothing left to serve
     }
 }
 
