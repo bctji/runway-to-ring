@@ -96,7 +96,7 @@ extern "C" {
 #define OC_WALK_HANGAR_C1_M 142.0
 #define OC_WALK_HANGAR_TALL_M 12.0   /* to its roof */
 #define OC_WALK_HANGAR_WALL_M 0.5
-#define OC_WALK_SCREEN_S_M 2041.4    /* the screen's middle, on the bench along the back wall */
+#define OC_WALK_SCREEN_S_M 2041.0    /* the screen's middle, on the bench along the back wall */
 #define OC_WALK_SCREEN_C_M 138.2
 #define OC_WALK_MAST_S_M 2024.0
 #define OC_WALK_MAST_C_M 176.0
