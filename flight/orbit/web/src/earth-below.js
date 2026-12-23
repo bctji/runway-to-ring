@@ -10,6 +10,7 @@
 //                   drawn as a smooth sphere and its ground is met at 0
 //   under.cloud     null under a clear sky, else { layer: 'low' or 'high', base, top (m), cover (0 to 1, how much it hides) },
 //                   the highest that hides a tenth or more
+//   under.covers    { low, high }: how much each layer hides there, 0 to 1
 //   under.top       the height of the first thing drawn that is met on the way down, m over the sphere: the cloud's top, or 0
 
 import { landGrids, readGrid } from './earth-map.js';
@@ -57,15 +58,16 @@ const lowCover = (h) => (h <= 0 ? 0 : 1 - Math.exp(-h * (4 + 26 * h)));
 const highCover = (h, storm) => (h <= 0 ? 0 : 1 - Math.exp(-h * mix(1.9 + 1.5 * h, 9 + 14 * h, smooth(0.05, 0.4, storm))));
 
 /** What lies under a place. world: { weather (paintWeather's map), blocks (noiseBlocks), start (the start's direction) }. */
-export function below(world, lat, lon) {
-  const G = landGrids(), u = (((lon + 180) % 360) + 360) % 360 / 360, v = (90 - lat) / 180;
+export function below(world, lat, longitude) {
+  const G = landGrids(), lon = ((((longitude + 180) % 360) + 360) % 360) - 180, u = (lon + 180) / 360, v = (90 - lat) / 180;
   const kind = G.kinds[Math.min(G.kh - 1, Math.floor(v * G.kh)) * G.kw + Math.min(G.kw - 1, Math.floor(u * G.kw))];
   const surface = kind === 0 ? 'sea' : kind === 11 ? 'ice' : 'land', height = surface === 'sea' ? 0 : Math.max(0, readGrid(G.height, G.hw, G.hh, u, v));
   const e = direction(lat, lon), w = weatherAt(world, lat, lon), hh = highAt(world, e, w), hl = lowAt(world, e, w);
+  const covers = { low: lowCover(hl), high: highCover(hh, w[3]) };
   let cloud = null;
-  if (highCover(hh, w[3]) >= 0.1) cloud = { layer: 'high', base: w[3] > 0.3 ? 1200 : LAYERS.high - 700, top: LAYERS.high + 2500 * smooth(0.3, 0.9, w[3]), cover: highCover(hh, w[3]) };
-  else if (lowCover(hl) >= 0.1) cloud = { layer: 'low', base: FAIR.base, top: heapTop(hl), cover: lowCover(hl) };
-  return { surface, height, cloud, top: cloud ? cloud.top : 0 };
+  if (covers.high >= 0.1) cloud = { layer: 'high', base: w[3] > 0.3 ? 1200 : LAYERS.high - 700, top: LAYERS.high + 2500 * smooth(0.3, 0.9, w[3]), cover: covers.high };
+  else if (covers.low >= 0.1) cloud = { layer: 'low', base: FAIR.base, top: heapTop(hl), cover: covers.low };
+  return { surface, height, cloud, covers, top: cloud ? cloud.top : 0 };
 }
 
 // How tall a heap stands where the flat cloud's h is (earth-cumulus.js's dome, before its billows are taken off).

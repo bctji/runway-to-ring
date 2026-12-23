@@ -258,7 +258,7 @@ const SHARED = /* glsl */ `
     #if !SMOOTH_ONLY
       // the Sun's disc, darker toward its limb: each ray bent by the air as sky-model.js's bending() has it, so a low Sun is
       // flattened, and from orbit squashed flat against the air as it goes
-      float mu0 = dot(d, uUp), bu = ${Math.sqrt(RE / 16000).toFixed(4)} * abs(mu0), here = exp(-uAlt / 8000.0) * 2.0 / (1.7724539 * (bu + sqrt(bu * bu + 1.2732395)));
+      float mu0 = dot(d, uUp), bu = ${Math.sqrt(RE / 16000).toFixed(4)} * abs(mu0), here = exp(-uAlt / 8000.0) * 2.0 * sqrt(max(0.0, 1.0 - mu0 * mu0)) / (1.7724539 * (bu + sqrt(bu * bu + 1.2732395)));
       float bent = ${(2.9e-4 * Math.sqrt((Math.PI * RE) / 16000)).toFixed(7)} * (mu0 >= 0.0 ? here : 2.0 * exp(-max(0.0, (RE + uAlt) * sqrt(1.0 - mu0 * mu0) - RE) / 8000.0) - here);
       vec3 past = normalize(d - bent * normalize(uUp - d * mu0));
       float r = 2.0 * asin(clamp(0.5 * length(past - uDay), 0.0, 1.0)) / 0.00465;
@@ -498,7 +498,7 @@ export class Earth {
     this.lowScene.add(this.lowMesh);
     this.lowTarget = null;
     this.resolution = 1;
-    this.footScale = 1;   // the pass at a fraction of the size fades the ground's detail as the full picture's pixels would
+    this.footScale = 1.35;   // the pass at a fraction of the size averages the grain over somewhat wider pixels than the picture's: nearest the full one, of 1 to 2
     this.viewportHeight = 1;
     // what the page adds to its far scene: the three meshes, of which the scene's hook shows the ones each
     // draw wants (in full for the reflected sky's cube, whatever the size)
