@@ -17,10 +17,14 @@ const CSS = `
 #show-caption.shown { opacity: 1; }
 #show-caption b { display: block; font: 600 21px/1.25 var(--sans); letter-spacing: 0.01em; }
 #show-caption.next b { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: #7cc7ff; }
-@media (pointer: coarse) { #show-caption { top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 306px); } }
+/* a phone upright: the screen's width, under the readouts (place) and over the craft */
+@media (pointer: coarse) and (orientation: portrait) {
+  #show-caption { left: 12px; right: 12px; transform: none; max-width: none; top: 224px; padding: 5px 12px 7px; font-size: 12px; line-height: 1.35; }
+  #show-caption b { font-size: 16px; }
+}
 /* a phone on its side: over the buttons, between the readouts, cut short for it, and the instrument */
 @media (pointer: coarse) and (orientation: landscape) {
-  #show-caption { bottom: calc(env(safe-area-inset-bottom, 0px) + 136px); left: calc(50% - 40px); max-width: 330px; padding: 4px 10px 5px; font-size: 11px; line-height: 1.3; }
+  #show-caption { top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 136px); left: calc(50% - 40px); max-width: 330px; padding: 4px 10px 5px; font-size: 11px; line-height: 1.3; }
   #show-caption b { font-size: 14px; }
   body.captioned #readouts { max-height: 88px; box-sizing: border-box; overflow: hidden; }
 }
@@ -90,8 +94,13 @@ export const showing = {
     this.figure = -1;
     ctx.state.view = 0;
     if (ctx.state.warp !== 1) { ctx.state.warp = 1; ctx.state.debt = 0; }
-    ctx.say(`The display: ${ctx.core.show.of.toFixed(0)} figures over the field, and a landing`);
     return true;
+  },
+
+  place() {   // on a phone upright, just under the readouts, as many lines of them as there are
+    const over = window.innerHeight > window.innerWidth ? document.getElementById('readouts')?.getBoundingClientRect().bottom : 0;
+    const top = over > 0 ? `${(over + 6).toFixed(0)}px` : '';
+    if (this.box.style.top !== top) this.box.style.top = top;
   },
 
   free(ctx) {   // the page's own lens again
@@ -130,6 +139,7 @@ export const showing = {
       this.box.classList.toggle('next', w.setting > 0.5);
       if (title.textContent !== caption.title) title.textContent = caption.title;
       if (text.textContent !== caption.text) text.textContent = caption.text;
+      if (this.touch) this.place();
     }
     if (!this.watching) { this.free(ctx); return; }
     // the long lens on the craft, a hand on its zoom; here and not with the eye, for the telescope and the sound barrier's view
