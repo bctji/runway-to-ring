@@ -176,6 +176,10 @@ V3 airPush(const State& s, const Frame& f, const Over& o) {
 // the stars (ECI), fed forward to the rates. The mass is the guidance's, which a test may make wrong, and the
 // drive's thrust for a throttle the nominal one scaled by what the crew has learnt of it in flight (estimate).
 void vectored(State& s, const Local& L, V3 fs, V3 nose, V3 up, V3 spin, double tilt, double* throttle) {
+    if (ringOpen(s)) {   // in the open Ring's air, what the air does not give
+        const Frame f = frameAt(timeOf(s));
+        fs = fs - airPush(s, f, navOf(s, f));
+    }
     const Jet jet = allocate(s, fs, nose, up, tilt);
     push(s, fs, jet.nozzle, throttle);
     rateLoop(s, L, ratesToward(s, jet.attitude, 2.5, 0.4) + irot(s.q, spin));
@@ -1112,7 +1116,10 @@ bool deckPilot(State& s, const Local& L, double* throttle) {
     if (climb == 0) wh = k.holdingH ? -clampd(K_HP * (o.h - k.holdH), -3, 3) : 0;
     // near the deck the sink is eased to a touchdown's; over the roof (in the open world, a yoke), to a stop 15 m above it
     const double top = topUnder(s, o);
-    const double ease = top == 0 ? descentRate(o.h) : K_DESCENT * std::fmax(0.0, o.h - top - 15);
+    // Over the open Ring's floor, where a pilot comes down a glide path at more than the 2 m/s the ease has at any height
+    // under the roof's gap (orbit_autoland.h), it goes on up with the height, to the lever's own stop.
+    const double down = ringOpen(s) ? clampd(K_DESCENT * (o.h - H_CONTACT) + V_TOUCH, V_TOUCH, V_CLIMB) : descentRate(o.h);
+    const double ease = top == 0 ? down : K_DESCENT * std::fmax(0.0, o.h - top - 15);
     if (o.h < 1000 && wh < -ease) wh = -ease;
     k.setH = wh;
     const double sdd = clampd(K_HV_H * (ws * R / std::fmax(o.rho, 1.0) - o.sd), -A_HOVER_H, A_HOVER_H);

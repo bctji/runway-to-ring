@@ -21,4 +21,9 @@ bool autolandAtFix(State& s, int pad);
 // The final begun from the craft as it is, wherever on the way in: the reference taken up from its place and motion.
 void autolandFinal(State& s);
 
+// For the flight director, on a copy of the state: the path flown by hand. What the autoland would have the craft do where
+// it is, by its place alone, with no clock and nothing remembered: the attitude (into aim), the throttle, the swivel. The
+// phase it is guidance for, OC_AL_PH_*, or OC_AL_PH_NONE, and nothing set, where there is no path to follow.
+int autolandByHand(State& c, const Local& L, double* throttle);
+
 }   // namespace oc
