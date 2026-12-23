@@ -3,7 +3,7 @@
 // screen. MIT.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { HELP, HELP_TOUCH, Input, helpHtml } from '../src/input.js';
+import { HELP, HELP_TOUCH, Input } from '../src/input.js';
 import { readFileSync } from 'node:fs';
 
 // Input listens on the window and the canvas; neither is needed to press its keys here.
@@ -55,7 +55,6 @@ test('the help has a list for a touch screen, by its buttons, with no keyboard\'
   for (const b of ['TOUR', 'CREW', 'TO ORBIT', 'MORE', 'DOCK', 'WALK', 'RETURN', 'HOLD', 'BRAKES', 'MAP', 'RESTART']) assert.match(keys, new RegExp(b));
   assert.doesNotMatch(keys, /Shift|Ctrl|Space|Backspace/);
   assert.ok(HELP.length > 20);
-  assert.equal(helpHtml([['<b>', 'a & b']]), '<div><b>&lt;b&gt;</b><span>a &amp; b</span></div>');
 });
 
 test('the throttle on = and − (and +), held; Shift and Ctrl move it no more, so no flying hand rests on Ctrl', () => {

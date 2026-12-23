@@ -6,80 +6,126 @@
 
 import { Pads, load } from './pads.js';
 
-export const HELP = [
-  ['0, TOUR', 'the tour: the whole loop flown by the crew, with words; any key takes over'],
-  ['Shift-0', 'the landing: the hub, the glide path and the pad, flown and told in two and a half minutes'],
-  ['Space', 'crew on / take the controls'],
-  ['W S / ↑ ↓', 'pitch down / up'],
-  ['A D / ← →', 'bank left / right'],
-  ['Q E', 'yaw (nose wheel on the ground)'],
-  ['= −', 'throttle up / down, held (+ and the keypad\'s + − too);  Z full, X cut'],
-  ['I K  J L  U M', 'small thrusters: fore/aft, left/right, up/down'],
-  ['1 2 3 4 5 6', 'attitude hold, prograde, retrograde, the Ring, the hub\'s port, the deck (hover)'],
-  ['G  B', 'gear;  brakes'],
-  ['T', 'in orbit: the crew flies the approach'],
-  ['P', 'the crew docks at the hub; docked: let go'],
-  ['C', 'the crew lands on the Ring\'s flight deck'],
-  ['Shift-C', 'the autoland: down a glide path into the open Ring; again: another pad, or a wave-off'],
-  ['6, on the deck', 'hover: W S A D fly against the deck, let go to hold; = − climb, sink (the middle holds)'],
-  ['7', 'on the deck: the crew takes off, out of the Ring to the hold point (then R flies home)'],
-  ['R', 'the crew flies home to KDFW'],
-  ['Enter', 'docked: go aboard the Ring and walk'],
-  ['O', 'skip ahead to orbit (crew)'],
-  [', .', 'time slower / faster'],
-  ['V', 'view: chase, cockpit, from the Ring'],
-  ['N', 'the map: orbit, the Ring close up, the ground track (Shift-N to switch)'],
-  ['F', 'the Moon through a telescope, and back'],
-  ['Y', 'sound off / on (it starts with your first key or tap)'],
-  ['8', 'the flight director: shown while you fly, while the crew flies too, off'],
-  ['9', 'graphics: auto, low, medium, high, ultra (also GFX)'],
-  ['` (~)', 'thrust vectoring, on / off: the stick turns the craft on its own thrust'],
-  ['\\', 'start at: ten places to begin, from the runway to the Ring and home'],
-  ['F4, SHOW', 'the display: thrust vectoring\'s figures over the field, and a landing; a hand on the stick takes over'],
-  ['/', 'sticks, throttles and pedals: what is connected, and what does what'],
-  ['F2', 'the frame meter: frame rate and time, the tier, what is drawn (to measure your machine)'],
-  ['drag, wheel', 'look around the craft, zoom'],
-  ['H', 'this help'],
-  ['Backspace', 'start again, at the start point last chosen'],
+// The help: pages, each what a pilot looks for at one time, their rows a key and what it does. HELP and HELP_TOUCH are the
+// rows alone.
+export const HELP_PAGES = [
+  { name: 'To begin with', rows: [
+    ['0', 'the tour: the whole loop flown by the crew, with words; any key takes over'],
+    ['Shift-0', 'the landing: the hub, the glide path and the pad, flown and told in two and a half minutes'],
+    ['\\', 'start at: ten places to begin, from the runway to the Ring and home'],
+    ['F4', 'the display: thrust vectoring\'s figures over the field, and a landing; a hand on the stick takes over'],
+    ['Space', 'take the controls; give them back to the crew'],
+    ['O', 'skip ahead to orbit, the crew flying'],
+    [', .', 'time slower / faster (slower than 1× stops it)'],
+    ['Backspace', 'start again, at the start point last chosen'],
+    ['H', 'this help'],
+  ] },
+  { name: 'In your hands', rows: [
+    ['W S / ↑ ↓', 'nose down / up'],
+    ['A D / ← →', 'bank left / right'],
+    ['Q E', 'yaw left / right; on the ground, the nose wheel'],
+    ['= −', 'throttle up / down, held (+ and the keypad\'s + − too)'],
+    ['Z X', 'throttle full; shut'],
+    ['G', 'gear up / down'],
+    ['B', 'brakes on / off'],
+    ['` ~', 'thrust vectoring, on / off: the stick turns the craft on its own thrust'],
+  ] },
+  { name: 'The crew does it for you', rows: [
+    ['T', 'in orbit: the approach, to 300 m off the hub'],
+    ['P', 'docks at the hub; docked, lets go'],
+    ['Shift-C', 'the autoland: down a glide path into the open Ring; again: another pad, or a wave-off'],
+    ['C', 'lands on the Ring\'s flight deck'],
+    ['7', 'on the deck: takes off, out of the Ring to the hold point'],
+    ['R', 'flies home to KDFW; again, skips the wait for a pass'],
+    ['Enter', 'docked: go aboard the Ring and walk; on a pad of the open Ring: down the ladder'],
+  ] },
+  { name: 'In orbit, by hand', rows: [
+    ['1', 'hold the attitude'],
+    ['2 3', 'hold the nose the way it goes; the other way (prograde, retrograde)'],
+    ['4 5', 'hold the nose on the Ring; on the hub\'s port, turning with it'],
+    ['6', 'hover over the Ring\'s deck: W S A D fly against it, let go to hold; = − climb, sink'],
+    ['I K', 'small thrusters: ahead, back'],
+    ['J L', 'small thrusters: left, right'],
+    ['U M', 'small thrusters: up, down'],
+  ] },
+  { name: 'Looking about', rows: [
+    ['drag, wheel', 'look round the craft; nearer, farther'],
+    ['V', 'the view: from behind, from the cockpit, from the Ring, from the ground'],
+    ['N', 'the map: orbit, the Ring close up, the ground track (Shift-N: the next)'],
+    ['F', 'the Moon through a telescope, and back'],
+    ['8', 'the flight director: shown while you fly, while the crew flies too, off'],
+  ] },
+  { name: 'A game pad, unless you change it', rows: [
+    ['left stick', 'fly; the right one yaws'],
+    ['triggers', 'throttle: right up, left down'],
+    ['A B X Y', 'crew; view; next hold; gear'],
+    ['LB RB', 'time slower; faster'],
+    ['Back Start', 'brakes; to orbit'],
+    ['the cross', 'small thrusters: ahead, back, left, right'],
+  ] },
+  { name: 'This page', rows: [
+    ['/', 'sticks, throttles and pedals: what is connected, and what does what'],
+    ['Y', 'sound off / on (it starts with your first key or tap)'],
+    ['9', 'graphics: auto, low, medium, high, ultra'],
+    ['F2', 'the frame meter: how fast this machine draws, and what'],
+  ] },
 ];
 
 // The same on a touch screen, by what is under the thumbs and the buttons' names.
-export const HELP_TOUCH = [
-  ['TOUR', 'the whole loop flown by the crew, with words; any button takes over'],
-  ['THE LANDING', 'the hub, the glide path and the pad, flown and told in two and a half minutes'],
-  ['START AT', 'ten places to begin, from the runway to the Ring and home'],
-  ['CREW', 'the crew on / take the controls'],
-  ['the stick', 'left thumb: pitch and bank'],
-  ['THR', 'right thumb: the throttle, slid up and down'],
-  ['TO ORBIT', 'skip ahead to orbit (the crew)'],
-  ['VIEW', 'chase, cockpit, from the Ring'],
-  ['TIME + −', 'time faster / slower'],
-  ['MORE', 'the rest of the buttons; any of them closes it'],
-  ['APPROACH', 'in orbit: the crew flies the approach'],
-  ['DOCK', 'the crew docks at the hub; docked: let go'],
-  ['LAND DECK', 'the crew lands on the Ring\'s flight deck'],
-  ['AUTOLAND', 'down a glide path into the open Ring; again: another pad, or a wave-off'],
-  ['OPEN RING', 'the Ring with no roof over its band, or with one: from 8 km off'],
-  ['TAKE OFF', 'on the deck: the crew takes off, to the hub'],
-  ['WALK', 'docked: go aboard the Ring and walk'],
-  ['RETURN', 'the crew flies home to KDFW; again: skip the wait'],
-  ['HOLD', 'attitude hold, prograde, retrograde, the Ring, the hub\'s port, the deck (hover), in turn'],
-  ['GEAR, BRAKES', 'the gear; the brakes'],
-  ['TV', 'thrust vectoring, on / off: the stick turns the craft on its own thrust'],
-  ['SHOW', 'the display: thrust vectoring\'s figures over the field, and a landing; the stick takes over'],
-  ['GFX', 'graphics: auto, low, medium, high, ultra'],
-  ['MAP', 'the orbit, the Ring close up, the ground track'],
-  ['SOUND', 'sound off / on'],
-  ['STICKS', 'a game pad or a stick: what is connected, and what does what'],
-  ['drag', 'look around the craft'],
-  ['RESTART', 'start again, at the start point last chosen'],
-  ['', 'a tap on this help puts it away'],
+export const HELP_TOUCH_PAGES = [
+  { name: 'To begin with', rows: [
+    ['TOUR', 'the whole loop flown by the crew, with words; any button takes over'],
+    ['THE LANDING', 'the hub, the glide path and the pad, flown and told in two and a half minutes'],
+    ['START AT', 'ten places to begin, from the runway to the Ring and home'],
+    ['SHOW', 'the display: thrust vectoring\'s figures over the field, and a landing; the stick takes over'],
+    ['OPEN RING', 'the Ring with no roof over its band, or with one: from 8 km off'],
+    ['CREW', 'take the controls; give them back to the crew'],
+    ['TO ORBIT', 'skip ahead to orbit, the crew flying'],
+    ['TIME + −', 'time faster / slower (slower than 1× stops it)'],
+    ['MORE', 'the rest of the buttons; any of them closes it'],
+    ['RESTART', 'start again, at the start point last chosen'],
+  ] },
+  { name: 'In your hands', rows: [
+    ['the stick', 'left thumb: down lifts the nose, to a side banks'],
+    ['THR', 'right thumb: the throttle, slid up and down'],
+    ['GEAR', 'gear up / down'],
+    ['BRAKES', 'brakes on / off'],
+    ['HOLD', 'what the craft holds to by itself, in turn: attitude, prograde, retrograde, the Ring, the hub\'s port, the deck (hover)'],
+    ['TV', 'thrust vectoring, on / off: the stick turns the craft on its own thrust'],
+  ] },
+  { name: 'The crew does it for you', rows: [
+    ['APPROACH', 'in orbit: to 300 m off the hub'],
+    ['DOCK', 'docks at the hub; docked, lets go'],
+    ['AUTOLAND', 'down a glide path into the open Ring; again: another pad, or a wave-off'],
+    ['LAND DECK', 'lands on the Ring\'s flight deck'],
+    ['TAKE OFF', 'on the deck: takes off, to the hub'],
+    ['RETURN', 'flies home to KDFW; again, skips the wait for a pass'],
+    ['WALK', 'docked: go aboard the Ring and walk; on a pad of the open Ring: down the ladder'],
+  ] },
+  { name: 'Looking about, and this page', rows: [
+    ['drag', 'look round the craft'],
+    ['VIEW', 'from behind, from the cockpit, from the Ring'],
+    ['MAP', 'the orbit, the Ring close up, the ground track'],
+    ['SOUND', 'off / on'],
+    ['STICKS', 'a game pad or a stick: what is connected, and what does what'],
+    ['GFX', 'graphics: auto, low, medium, high, ultra'],
+  ] },
 ];
+export const HELP = HELP_PAGES.flatMap((p) => p.rows), HELP_TOUCH = HELP_TOUCH_PAGES.flatMap((p) => p.rows);
 
-// The help's rows as the panel shows them: a key, and what it does.
-export function helpHtml(rows) {
-  const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  return rows.map(([k, v]) => `<div><b>${esc(k)}</b><span>${esc(v)}</span></div>`).join('');
+// The help as the page shows it: under a line of its own (words), pages of keys, each key in its cap, and what they do.
+// pages: as above, or one page's rows alone (the walk's).
+const CAPS = new Set(['Space', 'Enter', 'Esc', 'Shift', 'Shift-C', 'Backspace', 'LB', 'RB', 'Back', 'Start']);
+const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+function caps(keys) {
+  const bare = (k) => (k.length > 1 ? k.replace(/,$/, '') : k), each = keys.split(/\s+/);
+  if (each.length < 2 || !each.every((k) => bare(k).length === 1 || CAPS.has(bare(k)))) return keys ? `<kbd>${esc(keys)}</kbd>` : '';
+  return each.map((k) => (k === '/' ? '<i>or</i>' : `<kbd>${esc(bare(k))}</kbd>`)).join('');
+}
+export function helpHtml(pages, title = 'CONTROLS', words = '') {
+  const all = Array.isArray(pages[0]) ? [{ name: '', rows: pages }] : pages;
+  const page = (p) => `<section>${p.name ? `<h3>${esc(p.name)}</h3>` : ''}<dl>${p.rows.map(([k, v]) => `<dt>${caps(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl></section>`;
+  return `<div class="top"><h2>${esc(title)}</h2><p>${esc(words)}</p></div><div class="pages${all.length === 1 ? ' one' : ''}">${all.map(page).join('')}</div>`;
 }
 
 // The command keys (key()'s map) by the physical key, for when Shift, held for + (the throttle's key with Shift on
