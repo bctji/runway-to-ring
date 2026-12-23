@@ -256,6 +256,7 @@ test('on the page: chosen from the menu, flown, scored on a card, the best kept 
     const keyOf = (id) => String(CHALLENGES.findIndex((c) => c.id === id) + 1);
     await p.keyboard.press(keyOf('pad'));
     await until(() => document.querySelector('#task').classList.contains('shown') && /^pad 3 400 m ahead/.test(document.querySelector('#task em').textContent));
+    assert.match(await text('#task i'), /^0:0\d\.\d$/, 'the clock runs where time counts');
     // flown there and down by the module's pilot, the core stepped here without waiting for the frames
     await p.evaluate(`(() => { const c = window.orbitSketch.core, D = ${D}, clamp = ${clamp}, padAlong = () => ${padAlong(2)}, pilot = ({ ${String(PILOTS.pad)} }).pad;
       const h = { ...window.orbitSketch.ctx.input.hands }, was = c.deck.tdT;
@@ -291,6 +292,7 @@ test('on the page: chosen from the menu, flown, scored on a card, the best kept 
     await until(() => /The crew has it: these are flown by hand/.test(document.querySelector('#score').innerText));
     // on the glide there is nothing for a crew to fly with: it says so, and the glide goes on
     await p.keyboard.press('Escape');
+    await until(() => !document.querySelector('#score').classList.contains('shown'));   // a frame on: else it ends what is begun next
     await p.evaluate(() => window.orbitSketch.command('task-glide'));
     await until(() => / : 1 of its 5\.7$/.test(document.querySelector('#task em').textContent) && window.orbitSketch.core.s.prop === 0);
     assert.doesNotMatch(await text('#hint'), /the crew flies home/);
@@ -302,6 +304,7 @@ test('on the page: chosen from the menu, flown, scored on a card, the best kept 
     await p.evaluate(() => window.orbitSketch.command('task-path'));
     await until(() => /to go · \d+ m up · /.test(document.querySelector('#task em').textContent) && Math.round(window.orbitSketch.core.s.auto) === 0 && window.orbitSketch.core.autoland.fdValid > 0.5);
     assert.equal(await p.evaluate(() => document.querySelector('#score').classList.contains('shown')), false, 'the autoland that began it is no crew given it');
+    assert.equal(await text('#task i'), '', 'no clock where it does not');
     // a visit later the best is still there
     const q = await context.newPage();
     await q.goto(`${page.href}?q=low&challenge=pad`, { timeout: 240000 });
