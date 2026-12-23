@@ -1351,7 +1351,7 @@ listens: it reads the readouts and writes nothing back.
 | `sound-mix.js` | what is heard, as numbers: a level, a note or a side for every voice, from the readouts |
 | `sound-engine.js` | the instrument those numbers play |
 | `sound-beds.js` | the noises it is heard in: each a loop of 5 to 11 s worked out once, with the spectrum it should have and a slow life of its own, closing on itself without a seam |
-| `sound-ring.js`, `sound-land.js` | the open Ring's air, and its land about a listener |
+| `sound-ring.js`, `sound-land.js`, `sound-life.js` | the open Ring's air, its land about a listener, and what lives and moves there |
 | `sound-rooms.js`, `sound-walk.js` | the Ring's rooms, as acoustics; a person walking in them |
 | `sound-alerts.js` | what the craft tells its pilot |
 | `sound-bus.js` | how another part of the page plays in the sound |
@@ -1430,7 +1430,14 @@ places out to 1.6 km. The air is a sheet fifty metres deep between the land and 
 sound goes round the band and not up, and falls as a line's does, 3 dB each time the distance doubles: two
 thirds of what is heard of a town's murmur comes from over a hundred metres off, and on the bare middle of the flight
 deck, 750 m from anything, the country is still there. Leaves are heard only near by, for the air takes their high
-notes. A bell stands at each spoke's foot and is struck once a turn, as the Sun comes over it, so that they are struck
+notes. What moves there is the drawing's own (`web/src/ring-moves.js`), asked by the same clock, so that where one is seen it is
+heard: the trams along the walls' feet, a sixteenth higher as they come and lower as they go (21 m/s); the launches on the water;
+sheep; the flocks over the lakes, calling. In the trees sing birds too small to be drawn, one here and there, always the same one
+in the same tree with the same song (`sound-life.js`). The Ring turns in 142 s and in that time the Sun goes once round
+anyone's sky: so there is a dawn every two minutes and twenty-two seconds, and most of them sing it up; and a night, 71 s
+long, of crickets.
+
+A bell stands at each spoke's foot and is struck once a turn, as the Sun comes over it, so that they are struck
 one after another round the wheel, 23.6 s apart; a bell is heard late by its way, 7.7 s from the pads for the two nearest, 23 for the
 next two (the far side's are thirteen kilometres off, and not heard), and swims, because it comes by the sky as well, up to
 four times up and down.
@@ -1477,8 +1484,9 @@ while the Ring is still 300 km off, or the rooms' while the craft is at the port
 |---|---|
 | the roofed band | its air and the town's murmur, all its far sounds together; the air handling; and there as in the lobby and the lifts, the wheel's own turning |
 | the canal | its water, lapping in slow lumps, and its bubbles, each ringing at Minnaert's frequency for its size (3.26 m/s over the radius) and rising; a line of sound, so 3 dB less each time the distance doubles, not a point's 6, heard from the nearest open water and muffled where a street or a plaza decks it over |
-| the open band | its leaves, its water, its towns, its falls, the wheel, the bells: above. All of it as thick as the air at the walker's head, so that who climbs out of the air climbs into silence |
-| footsteps | one a stride: the cadence 1.87 steps a second at a walk and 2.85 running at one g, and, the Froude number's similarity, as g to the 0.3 at a given speed, so in the lobby's 0.03 g a walk is a slow bound; as hard as the weight's and the speed's square roots; on what the plan says is under the foot: grass (soft, dark), paving (a sharp heel), tarmac, gravel (a crunch), a bridge's hollow deck, the lobby's grip floor, a car's steel |
+| the open band | its leaves, its water, its towns, its falls, what lives there, the wheel, the bells: above. All of it as thick as the air at the walker's head |
+| out of the air | up the mast by the flight deck there is a rung every 0.3 m, and the place thins away below; and then, as the breath goes (`orbit_walk.h`), one's own breath, 17 to 42 a minute, and one's own heart, 76 to 154, and nothing else |
+| footsteps | one a stride: the cadence 1.87 steps a second at a walk and 2.85 running at one g, and, the Froude number's similarity, as g to the 0.3 at a given speed, so in the lobby's 0.03 g a walk is a slow bound; as hard as the weight's and the speed's square roots; on what the plan says is under the foot, in the open world the land's: grass (soft, dark), paving (a sharp heel), tarmac, gravel (a crunch), a bridge's or a jetty's hollow deck and the flight deck's plates, the lobby's grip floor, a car's steel; and in the shallows a splash, as heavy as the water is deep |
 | a jump | both feet and the body coming down, as hard as the fall: √(2 a h) |
 | the ball | each bounce from where it is, as hard as the fastest it fell before it turned back |
 | the lifts | the doors sliding and stopping, the brakes setting and letting go, from where they are; aboard a moving car its motor, the air in the tube and the rails' rumble rising with its speed |
@@ -1510,7 +1518,7 @@ seconds of each moment, at the volume the page starts with (70 %), held within 1
 |---|---|---|---|---|---|---|
 | the take-off | −20 | −16.5 | | an entry at its hottest | −21.5 | nothing: outside its cone |
 | the climb at Mach 0.8 | −21.5 | | | the landing roll on 17C | −22.5 | −21 |
-| full power above the air | −25.5 | nothing | | down to the open Ring's deck | −24 | −21.5 |
+| full power above the air | −25.5 | nothing | | down to the open Ring's deck; from beside the pad | −24 | −19.5; −18 |
 | coasting in orbit | −42 | nothing | | on that deck, the drive stopped | −37 | −37 |
 | docking | −29 | nothing | | the roofed band; its lobby | −36; −41.5 | |
 | the roofed Ring's deck | −26 | nothing | | a street in the open Ring's town | −33 | |
@@ -1548,7 +1556,7 @@ Other parts play their moments through `ctx.sound`:
 
 | call | does |
 |---|---|
-| `cue(name, params)` | plays a moment: `strike` {strength, hz}, `thump` {strength, from, to, seconds}, `contact` {speed m/s}, `latch` {n}, `capture`, `seated`, `release`, `hiss` {seconds, strength}, `boom` {n}, `nwave` {strength, seconds}, `ignition`, `shutdown`, `gear` {down}, `touchdown` {strength, screech}, `pad` {strength, sink}, `liftoff`, `swivel` {strength}, `puff` {strength, side}, `crash`, `tick` {strength, distance, dir}, `creak` {strength}, `step` {surface, side, weight}, `land` {surface, strength}, `ball` {strength, distance, dir, surface}, `door` {open, distance, dir}, `brake` {aboard, distance, dir}, `hatch` {open}, `bubble` {radius, strength}, `bell` {ratio, distance, pan, strength}, `speak` {what: `gear`, `attack`, `path low`, `path high`, `prop`, `prop last`}, `chime`; each also takes `delay` (s). What is not a number in its range gets its default. An unknown name is refused and said once |
+| `cue(name, params)` | plays a moment: `strike` {strength, hz}, `thump` {strength, from, to, seconds}, `contact` {speed m/s}, `latch` {n}, `capture`, `seated`, `release`, `hiss` {seconds, strength}, `boom` {n}, `nwave` {strength, seconds}, `ignition`, `shutdown`, `gear` {down}, `touchdown` {strength, screech}, `pad` {strength, sink}, `liftoff`, `swivel` {strength}, `puff` {strength, side}, `crash`, `tick` {strength, distance, dir}, `creak` {strength}, `step` {surface, side, weight}, `land` {surface, strength}, `ball` {strength, distance, dir, surface}, `door` {open, distance, dir}, `brake` {aboard, distance, dir}, `hatch` {open}, `bubble` {radius, strength}, `breathe` {draw, strength, seconds}, `heart` {strength}, `sing`, `cry`, `bleat` {whose 0–1, distance, pan}, `bell` {ratio, distance, pan, strength}, `speak` {what: `gear`, `attack`, `path low`, `path high`, `prop`, `prop last`}, `chime`; each also takes `delay` (s). What is not a number in its range gets its default. An unknown name is refused and said once |
 | `join(voice)` | a voice of the caller's own on a bus of its own: five ways to the ear (the hull's modes, the structure, the cabin, the craft's skin, the ear itself), a place through a head, a level, and `duck()`, which has everything the mix keeps sounding step back while it plays. `sound-bus.js` has the agreement |
 | `set(name, value)` | a standing condition: `heat` 0–1 (the entry's heating, in place of the one derived; NaN derives it again), `path` (the glide path's needle, dots, + above it, for an approach the sound does not know of; NaN: none), `lift` 0–1 (a lift's motor, beside the walk's own), `walk` m/s and `surface` (footsteps at that speed, on that, in a frame another part draws where no walk runs: the walk's own come from its readouts) |
 | `scene(name)` | where the ear is: `flight`, `ring` (the band), `hub`, `car`, or null to follow the walk's readouts, or the flight |
