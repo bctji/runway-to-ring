@@ -423,13 +423,14 @@ V3 speedsUp(const Ride& b, const Sky& a, const Feel& f) {   // m/s2, level axes
 }
 
 // The bells for a moment on the craft, as shares of all they turn: the part of it that they have of the whole, the pitch and the
-// yaw before the roll (tv.cpp, shareOut).
+// yaw before the roll but for a little kept for it (tv.cpp, shareOut).
 V3 bellsFor(V3 moment, const Feel& f) {
+    const double x = clampd(moment.x / (f.can.x + f.bells.x), -1, 1);
     double y = clampd(moment.y / (f.can.y + f.bells.y), -1, 1), z = clampd(moment.z / (f.can.z + f.bells.z), -1, 1);
-    const double off = y * y + z * z;
-    if (off > 1) { const double in = 1 / std::sqrt(off); y *= in; z *= in; }
-    const double room = std::fmax(0.0, std::sqrt(std::fmax(0.0, 1 - z * z)) - std::fabs(y));
-    return {clampd(moment.x / (f.can.x + f.bells.x), -room, room), y, z};
+    const double off = std::sqrt(y * y + z * z), room = 1 - std::fmin(std::fabs(x), tv::TWIST_KEPT / tv::GIMBAL_MAX);
+    if (off > room) { y *= room / off; z *= room / off; }
+    const double left = std::sqrt(1 - z * z) - std::fabs(y);
+    return {clampd(x, -left, left), y, z};
 }
 double farthest(V3 way) { return std::hypot(std::fabs(way.y) + std::fabs(way.x), way.z); }   // of the two bells, the one that has further to go
 V3 swung(V3 bells, V3 to, double time) {

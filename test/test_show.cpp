@@ -300,10 +300,10 @@ void hashCoversTheDisplay() {
     oc::g = was;
 }
 
-// Twice, the display is the same to the bit; and stopped at every second of it, with another display flown in between, it
+// Twice, the display is the same to the bit; and stopped three times in every second of it, another display flown in between, it
 // goes on as the straight one did, and from a few of them to where the straight one ends.
 void theSameTwiceAndResumed() {
-    const int N = 11000, EVERY = 50, ON = 150;
+    const int N = 11000, EVERY = 15, ON = 150;
     struct Stop { oc::State s; oc::Controls hands; };
     std::vector<Stop> stops;
     std::vector<unsigned> hashes;
@@ -335,7 +335,7 @@ void theSameTwiceAndResumed() {
         oc::hands = stops[k].hands;
         oc_step(ON);
         if (oc_hash() != hashes[k + ON / EVERY]) ++differ;
-        if (k % 37 != 5) continue;
+        if (k % 123 != 17) continue;
         oc_step(N - (int)k * EVERY - ON);
         ++far;
         if (oc_hash() != end[0] || std::memcmp(flown, oc_out(), sizeof flown) != 0) ++farDiffer;

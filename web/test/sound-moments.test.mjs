@@ -62,3 +62,12 @@ test('the same flight sounds the same: two renders, sample for sample', { skip, 
   a.channels.forEach((x, c) => x.forEach((v, i) => { most = Math.max(most, Math.abs(v - b.channels[c][i])); }));
   assert.ok(most < 1e-5, `they part by ${most}`);
 });
+
+test('the sound only listens: heard or not, the flight ends in the same state, to the last bit', { skip, timeout }, async () => {
+  const jobs = [['takeoff', 'chase', 12], ['docking', 'cockpit', 12], ['deck', 'cockpit', 8], ['landing', 'chase', 8]].flatMap(([moment, view, seconds]) => [false, true].map((deaf) => ({ moment, view, seconds, deaf })));
+  const got = await shared(jobs);
+  for (let k = 0; k < jobs.length; k += 2) {
+    assert.ok(got[k].measures.peak > 0 && got[k + 1].measures.peak === 0, `${jobs[k].moment}: heard, and then not`);
+    assert.equal(got[k].hash, got[k + 1].hash, `${jobs[k].moment}: the flight's hash`);
+  }
+});

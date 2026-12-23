@@ -35,6 +35,8 @@ const int LOOK = 5;                      // steps between an ear's looks, 0.1 s;
 const double NEAR_M = 3000;
 const double NOSE_M = 16;                // m from the centre of mass: the shocks' sound is counted from the nose (craft-shape.js)
 const double EAR0_ALONG = 1800, EAR0_ASIDE = 130, EAR0_H = 1.7;   // m: beside the runway, from its start along it and to its left; standing
+const double PUSH_S = 0.4;               // s: over how long the craft's acceleration is smoothed before a focus is made of it: sound that leaves within about a second adds up, and a gust's jerk cannot focus it
+const double FLAT = 2 * D2R;             // rad: a ray lying flatter than this somewhere over the ground is lost (TP-1122's program stops there too)
 const double REFLECTED_BELOW = 10;       // m: an ear lower than this hears the ground's reflection with the wave: twice the pressure (Carlson's K_R)
 
 double smooth(double a, double b, double x) { const double t = clampd((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
@@ -107,14 +109,14 @@ void queue(BoomEar& e, const BoomArrival& a) {   // the soonest first; full, the
 }
 
 struct Glance { bool lit; double sx, sy; Carried r; Heard h; };
-Glance glance(const Column& c, const Source& src, const BoomEar& e, double x, double y, double sx, double sy) {
+Glance glance(const Column& c, const Source& src, const BoomEar& e, double x, double y, double sx, double sy, bool loud = false) {
     Glance g{};
     Path p;
     if (!pathDown(c, src.z, e.h, &p)) return g;
     g.sx = sx;
     g.sy = sy;
     if (!aimAt(p, x, y, &g.sx, &g.sy, &g.r)) return g;
-    g.h = hear(c, p, src, g.sx, g.sy, g.r);
+    g.h = hear(c, p, src, g.sx, g.sy, g.r, loud);
     g.lit = g.h.spread > 0;
     return g;
 }
@@ -133,12 +135,13 @@ void look(BoomEar& e, const Column& c, const Source& src, const Over& o, double 
         const double dt = t - e.t;
         Source at = src;
         Glance k = g;
-        double f = 1;
+        double f = 1, px = x, py = y;
         for (int i = 0; i < 12; ++i) {
             f = f0 + (f1 - f0) * clampd(c0 / (c0 - c1), 0.02, 0.98);
             const double f2 = f * f, f3 = f2 * f, a = 2 * f3 - 3 * f2 + 1, b = f3 - 2 * f2 + f, cc = -2 * f3 + 3 * f2, d = f3 - f2;
             const double m = RE / (RE + src.z);
-            const double px = a * e.x + b * dt * (-e.ve * m) + cc * x + d * dt * (-src.ve * m), py = a * e.y + b * dt * (-e.vn * m) + cc * y + d * dt * (-src.vn * m);
+            px = a * e.x + b * dt * (-e.ve * m) + cc * x + d * dt * (-src.ve * m);
+            py = a * e.y + b * dt * (-e.vn * m) + cc * y + d * dt * (-src.vn * m);
             at.z = a * e.z + b * dt * e.vu + cc * src.z + d * dt * src.vu;
             at.ve = e.ve + (src.ve - e.ve) * f;
             at.vn = e.vn + (src.vn - e.vn) * f;
@@ -148,6 +151,7 @@ void look(BoomEar& e, const Column& c, const Source& src, const Over& o, double 
             if (std::fabs(k.h.close) < 1e-9) break;
             if ((k.h.close < 0) == (c0 < 0)) { f0 = f; c0 = k.h.close; } else { f1 = f; c1 = k.h.close; }
         }
+        if (k.lit) k = glance(c, at, e, px, py, k.sx, k.sy, true);   // and how hard it is
         if (k.lit && k.h.dp > 0) {
             BoomArrival a{};
             a.left = e.t + f * dt;
@@ -201,6 +205,11 @@ void boomSee(State& s, const Local& L) {
     BoomState& b = s.boom;
     const Over o = overGround(s);
     const double t = timeOf(s);
+    // Another air is another sound: flying into the open Ring's, or out of it, or down into the Earth's from where there is
+    // none to speak of, passes no barrier, whatever the Mach numbers on either side.
+    const int air = L.inRing ? 2 : o.z < OC_BOOM_TOP_M ? 1 : 0;
+    if (air != b.air || air == 0) b.valid = 0;
+    b.air = air;
     // Mach 1. In smooth air each passing of it counts, at the step it happens; in gusts the airspeed may flutter
     // about it, so after one the craft must have been CLEAR of it before the next counts at once, and else the
     // passing counts when it is CLEAR on the other side, with the hour it last went through.
@@ -218,10 +227,14 @@ void boomSee(State& s, const Local& L) {
         b.crossLon = b.pass[4]; b.crossTemp = b.pass[5]; b.crossSound = b.pass[6]; b.crossQbar = b.pass[7];
     }
     if (b.valid) {
-        b.ae = (o.ve - b.veLast) / OC_DT;
-        b.an = (o.vn - b.vnLast) / OC_DT;
-        b.au = (o.vu - b.vuLast) / OC_DT;
-    } else b.super = L.mach >= 1;
+        const double k = 1 / PUSH_S;
+        b.ae += (o.ve - b.veLast - b.ae * OC_DT) * k;
+        b.an += (o.vn - b.vnLast - b.an * OC_DT) * k;
+        b.au += (o.vu - b.vuLast - b.au * OC_DT) * k;
+    } else {
+        b.super = L.mach >= 1;
+        b.ae = b.an = b.au = 0;
+    }
     b.machLast = L.mach;
     b.veLast = o.ve; b.vnLast = o.vn; b.vuLast = o.vu;
     b.valid = 1;
@@ -320,8 +333,8 @@ void boomWriteOut(const State& s) {
     if (!pathDown(c, o.z, 0, &p)) return;
     const double vh = std::hypot(o.ve, o.vn);
     if (vh > 1) {   // flying level this way: its shocks' slowness along the ground is one over its ground speed
-        const double ex = o.ve / vh, ey = o.vn / vh;
-        out[OC_BOOM_CUTOFF] = (1 / (p.top.m * slownessLimit(p, ex, ey)) - (ex * p.top.we + ey * p.top.wn)) / p.top.a;
+        const double ex = o.ve / vh, ey = o.vn / vh, along = ex * p.top.we + ey * p.top.wn, across = ex * p.top.wn - ey * p.top.we;
+        out[OC_BOOM_CUTOFF] = std::hypot(1 / (p.top.m * slownessLimit(p, ex, ey)) - along, across) / p.top.a;
     }
     if (!(L.mach > 1)) return;
     const Source src = sourceOf(s, L, o);
@@ -331,14 +344,50 @@ void boomWriteOut(const State& s) {
         const V3 x = w * (1 / air), down = V3{0, 0, -1} - x * dot(V3{0, 0, -1}, x);
         const V3 side = norm(down) > 1e-6 ? unit(down) : V3{0, 1, 0};
         const double toward = -(side.x * src.lift[0] + side.y * src.lift[1] + side.z * src.lift[2]);
-        out[OC_BOOM_KS] = shapeFactor(craftShape(mach, L.qbar, toward, src.thrust, L.air.p), OC_BOOM_LENGTH_M);
+        BoomShape exhaust;   // far off the larger impulse makes the stronger shock
+        const double jet = exhaustShape(src.thrust, L.air.p, &exhaust) ? shapeFactor(exhaust, OC_BOOM_LENGTH_M) : 0;
+        out[OC_BOOM_KS] = std::fmax(shapeFactor(craftShape(mach, L.qbar, toward), OC_BOOM_LENGTH_M), jet);
     }
     double sx, sy;
-    if (!coneRay(c, src, 0, &sx, &sy)) return;
-    const double sn = std::hypot(sx, sy) * p.top.m, u = 1 - (sx * p.top.we + sy * p.top.wn) * p.top.m;
-    out[OC_BOOM_EFFECTIVE] = sn > 0 ? u / (p.top.a * sn) : 0;   // one over the wave front's horizontal part (Carlson's M_e)
-    const Carried r = carry(p, sx, sy);
-    if (!r.through) return;
+    if (coneRay(c, src, 0, &sx, &sy)) {
+        const double sn = std::hypot(sx, sy) * p.top.m, u = 1 - (sx * p.top.we + sy * p.top.wn) * p.top.m;
+        out[OC_BOOM_EFFECTIVE] = sn > 0 ? u / (p.top.a * sn) : 0;   // one over the wave front's horizontal part (Carlson's M_e)
+    }
+    // Every ray of the cone, by its angle from straight down: whether it comes down, and how far to the right of the track
+    struct Ray { bool down; double sx, sy, right; Carried r; };
+    auto ray = [&](double around) {
+        Ray k{};
+        if (!coneRay(c, src, around, &k.sx, &k.sy)) return k;
+        k.r = carry(p, k.sx, k.sy);
+        k.down = k.r.through && flattest(p, k.sx, k.sy) > FLAT;
+        k.right = vh > 1 ? (k.r.x * o.vn - k.r.y * o.ve) / vh : 0;
+        return k;
+    };
+    // The one that is told of is the one straight under, if it comes down. In a cross wind another may where that does not: the
+    // one that is farthest from turning back, by its slowness against the most there is a way through for (the golden section)
+    const double STEP = 10 * D2R;
+    Ray mid = ray(0);
+    double at = 0;
+    if (!mid.down && c.wind.strength > 0) {
+        auto turning = [&](double around) {   // under 1 it comes down
+            double x, y;
+            if (!coneRay(c, src, around, &x, &y)) return 1e9;
+            const double n = std::hypot(x, y);
+            return n > 0 ? n / slownessLimit(p, x / n, y / n) : 0;
+        };
+        const double G = 0.6180339887498949;
+        double lo = -70 * D2R, hi = 70 * D2R, a = hi - G * (hi - lo), b = lo + G * (hi - lo), fa = turning(a), fb = turning(b);
+        for (int i = 0; i < 22; ++i) {
+            if (fa < fb) { hi = b; b = a; fb = fa; a = hi - G * (hi - lo); fa = turning(a); }
+            else { lo = a; a = b; fa = fb; b = lo + G * (hi - lo); fb = turning(b); }
+        }
+        at = 0.5 * (lo + hi);
+        mid = ray(at);
+    }
+    if (!mid.down) return;
+    const Carried r = mid.r;
+    sx = mid.sx;
+    sy = mid.sy;
     const Heard h = hear(c, p, src, sx, sy, r);
     out[OC_BOOM_REACHES] = 1;
     const double way = std::hypot(r.x, r.y), an = way / RE;
@@ -350,26 +399,32 @@ void boomWriteOut(const State& s) {
     out[OC_BOOM_GROUND_DUR] = h.dur;
     out[OC_BOOM_GROUND_FOCUS] = h.focus;
     out[OC_BOOM_GROUND_RANGE] = way;
-    // the carpet's edges: the farthest ray to each side that still comes down, and how far off the track it does
-    if (vh > 1) for (int side = 0; side < 2; ++side) {
-        double lo = 0, hi = PI, off = 0;
-        for (int i = 0; i < 24; ++i) {
-            const double mid = 0.5 * (lo + hi);
-            double ax, ay;
-            Carried k{};
-            if (coneRay(c, src, side ? mid : -mid, &ax, &ay)) k = carry(p, ax, ay);
-            if (!k.through) { hi = mid; continue; }
-            lo = mid;
-            off = (k.x * o.vn - k.y * o.ve) / vh;   // to the right of the track
+    // the carpet's edges: how far to each side of the track any ray still comes down. Mostly that is the last to come down
+    // before they stay up; in a steep dive it is one before it
+    if (vh > 1) for (int side = -1; side <= 1; side += 2) {
+        double far = std::fmax(0.0, side * mid.right), lo = at, hi = 1e9;
+        for (int i = 1; i * STEP <= PI + 1e-9; ++i) {
+            const double a = at + side * i * STEP;
+            const Ray k = ray(a);
+            if (!k.down) { hi = a; break; }
+            lo = a;
+            far = std::fmax(far, side * k.right);
         }
-        out[side ? OC_BOOM_CARPET_RIGHT : OC_BOOM_CARPET_LEFT] = side ? off : -off;
+        for (int i = 0; i < 14 && hi < 1e8; ++i) {
+            const double m = 0.5 * (lo + hi);
+            const Ray k = ray(m);
+            if (!k.down) { hi = m; continue; }
+            lo = m;
+            far = std::fmax(far, side * k.right);
+        }
+        out[side > 0 ? OC_BOOM_CARPET_RIGHT : OC_BOOM_CARPET_LEFT] = far;
     }
 }
 
 void boomHash(const State& s, unsigned& h) {
     const BoomState& b = s.boom;
     auto d = [&](std::initializer_list<double> v) { hashDoubles(h, v.begin(), (int)v.size()); };
-    d({(double)b.valid, b.machLast, b.veLast, b.vnLast, b.vuLast, b.ae, b.an, b.au, (double)b.super, (double)b.armed, (double)b.crossings, (double)b.downs, (double)b.crossUp,
+    d({(double)b.valid, (double)b.air, b.machLast, b.veLast, b.vnLast, b.vuLast, b.ae, b.an, b.au, (double)b.super, (double)b.armed, (double)b.crossings, (double)b.downs, (double)b.crossUp,
        b.crossT, b.crossAlt, b.crossTas, b.crossLat, b.crossLon, b.crossTemp, b.crossSound, b.crossQbar});
     hashDoubles(h, b.pass, 8);
     auto wave = [&](const BoomArrival& a) { d({a.t, a.dur, a.dp, a.lead, a.focus, a.left, a.az, a.el, (double)a.kind}); };
@@ -409,14 +464,16 @@ void oc_boom_near(double r, double* out4) {
     if (!(r >= 1) || !std::isfinite(r) || !(L.mach > 1) || !(L.qbar > 0)) return;
     double cl, cd;
     liftDrag(L.alpha, L.mach, &cl, &cd);
-    const BoomShape b = craftShape(L.mach, L.qbar, cl * L.qbar * S_REF, g.prop > 0 ? g.thr * T_MAX : 0, L.air.p);
+    const BoomShape b = craftShape(L.mach, L.qbar, cl * L.qbar * S_REF);
+    BoomShape exhaust;
+    const bool blows = exhaustShape(g.prop > 0 ? g.thr * T_MAX : 0, L.air.p, &exhaust);
     // Whitham's cylinder: k sqrt(r) of age, and the pressure p gamma M^2 F / sqrt(2 beta r)
     const double m2 = L.mach * L.mach, beta = std::sqrt(m2 - 1), age = 2.4 / std::sqrt(2.0) * m2 * m2 / std::pow(beta, 1.5) * std::sqrt(r);
-    const Shocks k = shocksOf(b, age, OC_BOOM_LENGTH_M);
+    const Shocks k = loudest(b, blows ? &exhaust : nullptr, age, OC_BOOM_LENGTH_M);
     out4[0] = L.air.p * 1.4 * m2 * k.bow / std::sqrt(2 * beta * r);
     out4[1] = k.length;
     out4[2] = k.lead;
-    out4[3] = shapeFactor(b, OC_BOOM_LENGTH_M);
+    out4[3] = std::fmax(shapeFactor(b, OC_BOOM_LENGTH_M), blows ? shapeFactor(exhaust, OC_BOOM_LENGTH_M) : 0);
 }
 
 unsigned oc_boom_hash(void) {

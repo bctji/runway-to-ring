@@ -12,6 +12,7 @@ namespace tv {
 const double BELL_AFT = 16.3, BELL_OUT = 1.35;
 const double GIMBAL_MAX = OC_TV_GIMBAL_DEG * D2R, GIMBAL_RATE = OC_TV_GIMBAL_DPS * D2R;
 const double LIFT_AHEAD = 10.0, BELL_DOWN = LIFT_AHEAD / (LIFT_AHEAD + BELL_AFT);
+const double TWIST_KEPT = 5 * D2R;   // of a bell's travel, for the roll
 
 void fly(State& s, const Local& L, const Controls& h, double* throttle);   // a step of the pilot's law for this stick, the lever in throttle
 void steer(State& s, const Local& L, V3 rates, double load);               // a step at these body rates, within this load, g, on the wing

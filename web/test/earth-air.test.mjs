@@ -89,9 +89,9 @@ test('the Sun goes in over its own width', () => {
   for (let u = 0; u <= 1; u += 0.1) assert.ok(Math.abs(sunU(sunOfU(u)) - u) < 1e-9);
 });
 
-test('the exposure is one by day, opens as the light goes, never burns out the dawn, and remembers nothing', () => {
+test('the exposure is one to two by day, opens as the light goes, never burns out the dawn, and remembers nothing', () => {
   const up = [0, 1, 0], at = (alt, sunEl, az = 180, tilt = 0) => exposure(A, alt, up, [Math.cos(sunEl * D), Math.sin(sunEl * D), 0], [Math.cos(tilt) * Math.cos(az * D), Math.sin(tilt), Math.cos(tilt) * Math.sin(az * D)]);
-  assert.ok(at(3, 38) > 0.8 && at(3, 38) < 1.6, `noon ${at(3, 38)}`);
+  for (const [alt, tilt] of [[3, 0], [3000, -0.2], [1e4, -0.2], [5e5, -0.5]]) { const e = at(alt, 38, 180, tilt); assert.ok(e > 0.84 && e < 2.1, `noon from ${alt} m: ${e}`); }
   let last = 0;
   for (const el of [30, 10, 3, 0, -2, -4, -6, -8]) { const e = at(3, el); assert.ok(e >= last * 0.999, `${el} deg: ${e} after ${last}`); last = e; }
   assert.ok(last <= EXPOSE.most && last > 50);
