@@ -12,7 +12,7 @@ import { Life } from './ring-life.js';
 import { LandMaps, plant } from './ring-land-paint.js';
 import { lampPoints } from './ring-lamps.js';
 import { airTexture, openLight, skylineTexture } from './ring-light.js';
-import { Trees } from './ring-trees.js';
+import { Trees, standingAlone, treeSheets } from './ring-trees.js';
 import { deckMesh } from './ring-deck.js';
 import { skylineAt } from './ring-wall-plan.js';
 import { wallMesh } from './ring-walls.js';
@@ -43,6 +43,25 @@ function mapTexture(bytes, w, h, srgb, anisotropy) {
   return t;
 }
 
+// The land itself, painted and planted, and the trees' pictures: what takes a second or two to make, and what a change of
+// tier need not make again. It is kept from one open Ring to the next, and does for any tier that asks no finer map than
+// it has round the band, nor twice as fine a one across it; forgetLand lets it go, when the roofed Ring is back.
+let kept = null;
+function landFor(q, tier, anisotropy) {
+  if (kept && kept.w >= q.map[0] && 2 * kept.h >= q.map[1] && 1.4 * kept.treeSize >= q.treeSize) return kept;
+  forgetLand();
+  const maps = new LandMaps(...q.map).paint(), planted = plant(maps, { spacing: q.spacing }), { w, h } = maps;
+  kept = {
+    w, h, treeSize: q.treeSize, planted, alone: standingAlone(planted, maps), trees: treeSheets(q.treeSize),
+    maps: { colour: mapTexture(maps.colourBytes(), w, h, true, anisotropy), distance: mapTexture(maps.distanceBytes(), w, h, false, tier ? anisotropy : 1), detail: mapTexture(maps.detailBytes(), w, h, false, tier ? anisotropy : 1) },
+  };
+  return kept;
+}
+export function forgetLand() {
+  if (kept) for (const t of [...Object.values(kept.maps), ...kept.trees]) t.dispose();
+  kept = null;
+}
+
 export class OpenRing {
   // quality: a tier's settings (quality.js); air: airTable's (ring-air.js); pixelRatio: a uniform, shared
   constructor(quality, air, pixelRatio) {
@@ -55,10 +74,10 @@ export class OpenRing {
     this.light.uAir.value = this.air;
     this.skyline = skylineTexture(skylineAt, (c) => (c.depth > 0 ? 0.16 + 0.3 * ((c.own * 7.31) % 1) : 0.05));   // about what the shader's rooms add up to (ring-walls.js, busy)
     this.light.uSkyline.value = this.skyline;
-    const maps = new LandMaps(...q.map).paint(), aniso = quality.anisotropy || 4;
-    this.maps = { colour: mapTexture(maps.colourBytes(), maps.w, maps.h, true, aniso), distance: mapTexture(maps.distanceBytes(), maps.w, maps.h, false, tier ? aniso : 1), detail: mapTexture(maps.detailBytes(), maps.w, maps.h, false, tier ? aniso : 1) };
+    const land = landFor(q, tier, quality.anisotropy || 4);
+    this.maps = land.maps;
     this.ground = new Ground(this.light, this.maps, q, tier);
-    this.trees = new Trees(this.light, plant(maps, { spacing: q.spacing }), maps, q, tier);
+    this.trees = new Trees(this.light, land, q, tier);
     this.houses = new Houses(this.light, this.maps, q, tier);
     this.ones = new OneOffs(this.light, q, tier);
     this.life = new Life(this.light, q, tier);
@@ -122,7 +141,6 @@ export class OpenRing {
     this.life.dispose();
     this.yard.dispose();
     for (const m of this.still) { m.geometry.dispose(); m.material.dispose(); }
-    for (const t of Object.values(this.maps)) t.dispose();
     this.air.dispose();
     this.skyline.dispose();
     this.group.parent?.remove(this.group);

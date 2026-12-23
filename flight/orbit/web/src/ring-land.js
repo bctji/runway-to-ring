@@ -191,8 +191,8 @@ function inBlob(b, s, c) {
   let x = along(s, b.s) / b.a, y = (c - b.c) / b.b;
   const ax = Math.abs(x), ay = Math.abs(y), p = b.p;
   if (ax < 1e-9 && ay < 1e-9) return Math.min(b.a, b.b);
-  const f = Math.pow(Math.pow(ax, p) + Math.pow(ay, p), 1 / p);
-  const g = Math.pow(f, 1 - p), gx = (g * Math.pow(ax, p - 1)) / b.a, gy = (g * Math.pow(ay, p - 1)) / b.b;
+  const X = Math.pow(ax, p - 1), Y = Math.pow(ay, p - 1), S = X * ax + Y * ay, f = Math.pow(S, 1 / p);
+  const g = f / S, gx = (g * X) / b.a, gy = (g * Y) / b.b;   // f^(1 - p), since S is f^p
   return (1 - f) / Math.hypot(gx, gy);
 }
 const blobAt = (b, s, c, wander) => Math.min(inBlob(b, s, c) + (b.wob ? b.wob * wander : 0), b.cut !== undefined ? along(s, b.cut) : Infinity);
@@ -584,28 +584,52 @@ const near = (s, at, m) => 1 - smooth(m * 0.6, m, Math.abs(along(s, at)));
 
 // Everything about one s that a place there asks for, worked out once: a painter goes across the band a column at
 // a time, and what is at one place (waterAt, placeAt) is asked through the same column, so the two cannot differ.
+const GROUNDS = ['wood', 'copse', 'hill', 'knoll', 'shore', 'strand', 'park', 'tall'];   // the noises the ground asks, the water's apart
+const tallAt = (layer, c) => 8 + 6 * layer.at(c), TALL = ['tall', 90, 61];
+// The lakes and the islands that any place in this stretch of 64 m may be near, found once: most have none.
+const stills = [];
+function still(s) {
+  const i = Math.floor(wrapS(s) / 64);
+  return stills[i] || (stills[i] = [LAKES, ISLANDS].map((list) => list.filter((l) => reaches(l, i * 64 + 32, NEAR + 34) || reaches(l, i * 64 + 32) || Math.abs(along(i * 64 + 32, l.s)) < l.a + l.b + 90)));
+}
 export class Column {
   constructor() {
     const N = this.noise = {};
     for (const [k, size, seed] of [['wander', 130, 31], ['ripple', 47, 32], ['wood', 330, 11], ['copse', 118, 12], ['hill', 340, 21], ['knoll', 126, 22],
-      ['shore', 60, 41], ['strand', 210, 42], ['park', 260, 51], ['tall', 90, 61]]) N[k] = new Layer(size, seed);
+      ['shore', 60, 41], ['strand', 210, 42], ['park', 260, 51], TALL]) N[k] = new Layer(size, seed);
     this.s = NaN;
   }
 
   set(s) {
     if (s === this.s) return this;
     this.s = s;
-    for (const l of Object.values(this.noise)) l.set(s);
+    this.told = false;
+    this.c = NaN;
+    this.noise.wander.set(s);
+    this.noise.ripple.set(s);
     this.dry = s > DECK_S0 - 15 && s < DECK_S1 + 16;   // over the flight deck, the culvert
     this.deck = s >= DECK_S0 && s <= DECK_S1;
     this.rc = tabled(river.c, s);
     this.rw = tabled(river.w, s);
     this.rk = tabled(river.k, s);
     this.wild = smooth(13.5, 17, this.rw) * 3;         // a canal's banks are straight, a river's are not
-    this.lakes = LAKES.filter((l) => reaches(l, s));
-    this.islands = ISLANDS.filter((l) => reaches(l, s));
+    const [lakes, islands] = still(s);
+    this.lakes = lakes.length ? lakes.filter((l) => reaches(l, s)) : lakes;
+    this.islands = islands.length ? islands.filter((l) => reaches(l, s)) : islands;
+    this.reach = reachAt(s);
+    this.theatre = THEATRE.s - s;                       // from the towns' middles, along the band
+    this.round = along(s, ROUND_TOWN.s);
+    return this;
+  }
+
+  // What the ground here is asked for besides, worked out when it first is: whoever wants only the water does not wait for it.
+  tell() {
+    if (this.told) return;
+    this.told = true;
+    const s = this.s, N = this.noise;
+    for (const k of GROUNDS) N[k].set(s);
     this.games = GAMES.filter((g) => Math.abs(along(s, g.s)) < g.a + g.b + 8);
-    const reach = this.reach = reachAt(s), next = (reach + 1) % 6, last = (reach + 5) % 6, u = (s - reach * SPOKE_S) / SPOKE_S;
+    const reach = this.reach, next = (reach + 1) % 6, last = (reach + 5) % 6, u = (s - reach * SPOKE_S) / SPOKE_S;
     const across = (t, m) => lerp(t[last], lerp(t[reach], t[next], smooth(1 - m, 1 + m, u)), smooth(-m, m, u));   // from one reach to the next
     this.woody = across(WOODED, 0.07);
     this.hilly = across(HILLS, 0.1) * smooth(0, 220, Math.min(Math.abs(along(s, DECK_S0)), Math.abs(along(s, DECK_S1))));
@@ -618,10 +642,7 @@ export class Column {
     this.tilled = [1, -1].map((side) => Math.max(0, ...TILLED.filter((f) => f[2] === side).map(([a, b]) => smooth(110, 20, Math.max(along(a, s), along(s, b))))));   // on the farms, each side
     this.lived = STREETS.filter((g) => Math.min(along(s, g.lo), along(g.hi, s)) > -70);
     this.played = GAMES.filter((g) => Math.abs(along(s, g.s)) < g.a + g.b + 70);
-    this.theatre = THEATRE.s - s;                       // from the towns' middles, along the band
-    this.round = along(s, ROUND_TOWN.s);
     this.parcels = null;
-    return this;
   }
 
   // m of water from here to its shore: positive in the water, negative on the land.
@@ -639,6 +660,7 @@ export class Column {
 
   // The ground's kind, without its paths and houses: a number of KIND. parcel and game: which it is, where it is one.
   ground(c, water = this.water(c)) {
+    this.tell();
     const s = this.s, a = Math.abs(c), N = this.noise;
     this.parcel = this.game = null;
     if (this.deck) return KIND.deck;
@@ -680,16 +702,20 @@ export class Column {
   // under the approach, at the deck's ends, on the farms, by the games or along a village street, and the heath open in the
   // forest's middle.
   wooded(c) {
+    if (c === this.c) return this.w;                    // the ground's kind asks it, and then its height
+    this.tell();
+    this.c = c;
     const a = Math.abs(c), N = this.noise;
     let bare = Math.max(this.under * smooth(330, 165, a), this.apron, this.tilled[c > 0 ? 0 : 1], this.clear * 0.8 * smooth(380, 250, a));
     for (const g of this.played) { const [x, y] = local(g, this.s, c, g.turn); bare = Math.max(bare, smooth(60, 8, Math.hypot(Math.max(0, Math.abs(x) - g.a), Math.max(0, Math.abs(y) - g.b)))); }
     for (const g of this.lived) bare = Math.max(bare, smooth(66, 38, toSegment(g, this.s, c)));
-    return bare > 0.95 ? -1 : N.wood.at(c) * 0.62 + N.copse.at(c) * 0.38 - 0.56 + this.woody + 0.2 * smooth(300, 400, a) - 0.62 * bare;
+    return this.w = bare > 0.95 ? -1 : N.wood.at(c) * 0.62 + N.copse.at(c) * 0.38 - 0.56 + this.woody + 0.2 * smooth(300, 400, a) - 0.62 * bare;
   }
 
   // How high the ground lies. The open land is flat: the core's floor is, and a craft may come down anywhere on it. The
   // hills are where the woods are, higher toward each wood's middle; and the water has its bed and its banks.
   height(c, water = this.water(c)) {
+    this.tell();
     if (this.level) return 0;
     if (water > 0) return Math.max(-3.2, WATER_M - 0.25 - water * 0.12);
     const N = this.noise, bank = this.inTheatre(c) || this.inRound(c) ? 0 : 0.75 * smooth(9, 0, -water);   // a town meets its water at a wall, the country at a bank
@@ -702,14 +728,15 @@ export class Column {
   }
 
   // How tall a wood stands: 8 to 14 m, so that on the highest ground its crowns are still under TOP_M.
-  tall(c) { return 8 + 6 * this.noise.tall.at(c); }
+  tall(c) { this.tell(); return tallAt(this.noise.tall, c); }
 }
 
 const here = new Column();   // the column asked through by one place at a time
 export const waterAt = (s, c) => here.set(s).water(c);
 export const heightAt = (s, c) => here.set(s).height(c);
 export const groundAt = (s, c) => here.set(s).ground(c);
-export const woodTall = (s, c) => here.set(s).tall(c);
+const tallness = new Layer(TALL[1], TALL[2]);
+export const woodTall = (s, c) => { tallness.set(s); return tallAt(tallness, c); };   // asked for every tree of every wood: by itself
 
 // ---- asked for by others ------------------------------------------------------------------------
 

@@ -13,7 +13,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { HUB_PORT_M } from './core.js';
 import { lightPoints, lightsMaterial } from './glow.js';
 import { mergeStatic } from './merge.js';
-import { OpenRing } from './ring-open.js';
+import { OpenRing, forgetLand } from './ring-open.js';
 import { Paint, rng } from './paint.js';
 import {
   ARRAYS, CANAL, COLLAR, DECK, DECK_A, DECK_DOOR, DECK_HALF, DECK_WALL, FOOT, HALF, INNER, MAST, PORT, QUAY, RING, SQUARE, SQUARES,
@@ -658,6 +658,7 @@ export class Ring {
   setOpen(air) {
     if (Boolean(air) === Boolean(this.air)) return;
     this.air = air;
+    if (!air) forgetLand();
     this.setQuality(this.tier);
   }
 
