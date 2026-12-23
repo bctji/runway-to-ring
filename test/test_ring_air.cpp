@@ -17,6 +17,21 @@
 // TEST: the_floor_takes_the_gear_all_the_way_round
 // TEST: the_deck_crew_flies_the_open_ring
 // TEST: the_crew_takes_off_from_anywhere
+// TEST: still_air_turns_with_the_ring
+// TEST: the_lift_does_no_work_in_the_ring
+// TEST: the_air_damps_against_its_own_turn
+// TEST: roofed_the_deck_is_in_vacuum
+// TEST: docking_is_the_same_in_either_world
+// TEST: the_jets_pull_down_near_the_floor
+// TEST: the_crew_lands_in_the_air
+// TEST: the_hold_keeps_the_craft_at_speed
+// TEST: the_wings_ride_the_skin
+// TEST: a_banked_turn_is_balanced
+// TEST: replays_in_the_ring_s_air
+// TEST: hash_covers_the_ring_air
+//
+// By name only, ctest does not run them: the_crew_lands_in_the_air_100 and the_crew_lands_in_the_air_held_out, the
+// pools the README's numbers are from, a minute each.
 
 #include "../core/orbit_core.h"
 #include "../core/orbit_deck.h"
@@ -24,9 +39,11 @@
 #include "../core/orbit_ring_air.h"
 #include "../core/internal.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
 #include <limits>
 #include <vector>
 
@@ -325,7 +342,7 @@ void noRoofAndNoBulkheads() {
         const double h = dk(OC_DECK_HEIGHT);
         std::printf("  %s, sinking from 340 m: %s at %.1f m over the floor\n", world ? "open" : "roofed", down ? hitName(hit()) : "nothing", h);
         CHECK(down == 1 && hit() == (world ? OC_DOCK_HIT_DECK : OC_DOCK_HIT_ROOF), "struck %s", hitName(hit()));
-        CHECK(world ? h < 5 : h > 300 && h < 320, "%.1f m over the floor", h);
+        CHECK(world ? h < 10 : h > 300 && h < 320, "%.1f m over the floor", h);
         if (!overTheRing(world)) return;
         placeOver(OC_DECK_ANGLE_DEG, 0, 150, 60);
         oc_sas(OC_SAS_DECK);
@@ -503,7 +520,418 @@ void takesOffFromAnywhere() {
     }
 }
 
-struct Test { const char* name; void (*fn)(); };
+// ---- what the air does (RING_AIR_SPEC.md, 3) ------------------------------------------------------------------------
+
+unsigned long long seedOf = 1;
+double draw(double lo, double hi) {   // splitmix64
+    unsigned long long z = (seedOf += 0x9e3779b97f4a7c15ULL);
+    z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ULL;
+    z = (z ^ (z >> 27)) * 0x94d049bb133111ebULL;
+    return lo + (hi - lo) * ((z ^ (z >> 31)) >> 11) / 9007199254740992.0;
+}
+
+// The craft in the Ring's turning frame: where it is from the centre, its velocity there, its distance from the axis.
+struct Turning { V3 d, u; double rho; };
+Turning turning() {
+    const oc::State& s = oc::g;
+    const double t = oc::timeOf(s);
+    const V3 d = s.r - oc::ringPos(t), ax = oc::ring.axis;
+    return {d, s.v - oc::ringVel(t) - oc::cross(ax * W, d), oc::norm(d - ax * oc::dot(d, ax))};
+}
+
+// RA5: still air is still in the Ring's frame. A craft at rest there, anywhere in the layer and turned any way, has no
+// airspeed and nothing pushes on it, though among the stars it goes at 211 to 222 m/s; one at rest among the stars
+// has the whole of that for its airspeed.
+void stillAirTurnsWithTheRing() {
+    if (!overTheRing(OC_WORLD_OPEN)) return;
+    double fastest = 0, felt = 0, stars = 0;
+    seedOf = 5;
+    for (int i = 0; i < 2000; ++i) {
+        placeOver(draw(0, 360), draw(-499, 499), draw(0, 50));
+        oc::g.thr = 0;
+        oc::g.gear = 0;
+        oc::g.q = oc::qunit(oc::Q{draw(-1, 1), draw(-1, 1), draw(-1, 1), draw(-1, 1)});
+        oc::writeOut();
+        CHECK(ra(OC_RA_INSIDE) == 1, "not in the layer");
+        fastest = std::fmax(fastest, get(OC_TAS));
+        felt = std::fmax(felt, get(OC_G));
+        stars = std::fmax(stars, oc::norm(oc::g.v - oc::ringVel(oc::timeOf(oc::g))));
+        CHECK(get(OC_QBAR) < 1e-9 && ra(OC_RA_AIRSPEED) < 1e-6, "%g Pa", get(OC_QBAR));
+    }
+    std::printf("  at rest in the layer at 2000 places: %.1e m/s through the air at most, %.1f among the stars; felt %g g\n", fastest, stars, felt);
+    CHECK(fastest < 1e-6 && felt == 0, "%.3g m/s, %.3g g", fastest, felt);
+    placeOver(90, 0, 20);
+    oc::g.v = oc::ringVel(oc::timeOf(oc::g));
+    oc::writeOut();
+    CHECK(std::fabs(get(OC_TAS) - W * (R - 20)) < 1e-6 && std::fabs(get(OC_MACH) - W * (R - 20) / 340.294) < 1e-5, "at rest among the stars: %.6f m/s against %.6f", get(OC_TAS), W * (R - 20));
+    CHECK(std::fabs(get(OC_QBAR) - 0.5 * 1.225 * sigma(20) * std::pow(W * (R - 20), 2)) < 1e-3, "%.3f Pa", get(OC_QBAR));
+}
+
+// The air being still in the turning frame, the lift, square to the craft's way through it, does no work there, and the
+// drag all of it: over a glide through the layer the turning frame's energy, u^2 / 2 less w^2 rho^2 / 2, falls by the
+// drag's work (and the tide's small one) and by nothing else, to a ten-thousandth of it. The lift is a quarter of a g and
+// more: on air that stood still among the stars instead it would do hundreds of joules a kilogram of work a second.
+void theLiftDoesNoWorkInTheRing() {
+    if (!overTheRing(OC_WORLD_OPEN)) return;
+    placeOver(90, -100, 25, -110, 0, 0, oc::PI);
+    oc::g.thr = 0;
+    oc::g.nozzle = 0;
+    oc::g.gear = 0;
+    oc_sas(OC_SAS_HOLD);
+    oc_controls(0.8, 0, 0, 0, 0, 0, 0, 0, 0);   // the nose up, a third of a second
+    oc_step(17);
+    oc_controls(0, 0, 0, 0, 0, 0, 0, 0, 0);
+    auto energy = [](const Turning& f) { return 0.5 * oc::dot(f.u, f.u) - 0.5 * W * W * f.rho * f.rho; };
+    auto pull = [](V3 r) { const double m = oc::norm(r); return r * (-oc::MU / (m * m * m)); };
+    double lifted = 0, tide = 0;
+    auto power = [&](double* side) {   // of the drag and of the side force, per kilogram; and the lift's size
+        const double q = get(OC_QBAR), a = get(OC_ALPHA_DEG) * DEG, b = get(OC_BETA_DEG) * DEG;
+        double cl, cd;
+        oc::liftDrag(a, get(OC_MACH), &cl, &cd);
+        lifted = std::fmax(lifted, std::fabs(cl) * q * oc::S_REF / get(OC_MASS));
+        *side = oc::CY_BETA * b * std::sin(b) * q * oc::S_REF * get(OC_TAS) / get(OC_MASS);
+        const Turning f = turning();
+        tide = oc::dot(pull(oc::g.r) - pull(oc::ringPos(oc::timeOf(oc::g))), f.u);
+        return -cd * q * oc::S_REF * get(OC_TAS) / get(OC_MASS) + *side + tide;
+    };
+    double side, work = 0, drag = 0, before = power(&side);
+    const double e0 = energy(turning()), t0 = get(OC_T);
+    double most = 0;
+    while (get(OC_T) - t0 < 12 && get(OC_CRASHED) == 0) {
+        oc_step(1);
+        const double now = power(&side);
+        work += (before + now) / 2 * OC_DT;
+        drag += (now - tide) * OC_DT;
+        before = now;
+        most = std::fmax(most, lifted * oc::norm(turning().u) * OC_DT);
+    }
+    const double got = energy(turning()) - e0;
+    std::printf("  12 s through the layer from 110 m/s: the energy in the turning frame %+.4f J/kg, the drag's and the tide's work %+.4f (the drag's %.1f); the lift to %.2f g\n", got, work, drag, lifted / oc::G0);
+    CHECK(get(OC_CRASHED) == 0 && ra(OC_RA_INSIDE) == 1, "struck %s, %.1f m up", hitName(hit()), ra(OC_RA_HEIGHT));
+    CHECK(lifted > 0.25 * oc::G0 && drag < -300, "a glide that shows nothing: lift %.2f g, drag's work %.1f J/kg", lifted / oc::G0, drag);
+    CHECK(std::fabs(got - work) < 1e-4 * std::fabs(drag), "the energy and the work part by %.3g J/kg of %.1f", got - work, drag);
+}
+
+// The air turns as it goes round, with the Ring, and a craft's turn is damped against that, not against the stars: one
+// that hangs still among them, not turning, its nose into the air that sweeps past at 221 m/s, is turned by it, toward
+// turning with it, by the pitch damping of the Ring's whole 0.0443 rad/s; and one that turns with the Ring is not.
+void theAirDampsAgainstItsOwnTurn() {
+    for (double turn : {0.0, W}) {
+        if (!overTheRing(OC_WORLD_OPEN)) return;
+        placeOver(90, 0, 20, 0, 0, 0, oc::PI);   // the nose antispinward, the way it goes through the air
+        oc::State& s = oc::g;
+        s.v = oc::ringVel(oc::timeOf(s));
+        s.thr = 0;
+        s.gear = 0;
+        s.torque = s.rcs = V3{0, 0, 0};
+        s.w = oc::irot(s.q, oc::ring.axis * turn);
+        CHECK(std::fabs(oc::localOf(s).alpha) < 1e-9 && std::fabs(oc::localOf(s).beta) < 1e-9, "not nose on: %g, %g", oc::localOf(s).alpha, oc::localOf(s).beta);
+        const double v = W * (R - 20), q = 0.5 * 1.225 * sigma(20) * v * v;
+        oc::integrate(s);
+        const double got = (oc::dot(oc::rot(s.q, s.w), oc::ring.axis) - turn) / OC_DT;
+        const double want = -q * oc::S_REF * oc::CHORD * oc::CM_Q * (W - turn) * oc::CHORD / (2 * v) / oc::IYY;
+        // turning, the nose leaves the wind by the turn's angle over the step, half a thousandth of a radian on the mean: its stability's share
+        const double swung = q * oc::S_REF * oc::CHORD * std::fabs(oc::CM_ALPHA) * turn * OC_DT / 2 / oc::IYY;
+        std::printf("  turning at %.4f rad/s: %+.5f rad/s2 toward the air's turn (%.5f by its damping)\n", turn, got, want);
+        CHECK(std::fabs(got - want) < 0.02 * std::fabs(want) + 1.1 * swung, "%.5g rad/s2 against %.5g", got, want);   // it falls 1.2 % over the step, as the craft is turned
+        CHECK(turn > 0 || got > 0.05, "%.4g rad/s2: hardly turned", got);
+    }
+}
+
+// RA6, its first half: roofed, the deck is where it always was, in vacuum: nothing pushes on a craft moving over it as
+// fast as you like, its jets pull nothing down, and its air data are the Earth's last trace, as in orbit.
+void roofedTheDeckIsInVacuum() {
+    if (!overTheRing(OC_WORLD_ROOFED)) return;
+    for (double along : {0.0, 60.0, -150.0}) {
+        placeOver(OC_DECK_ANGLE_DEG, 0, 20, along);
+        const double thrust = oc::g.thr * oc::T_MAX;
+        CHECK(std::fabs(get(OC_G) * oc::G0 * get(OC_MASS) / thrust - 1) < 1e-6, "at %.0f m/s along the deck it feels %.6f of its thrust", along, get(OC_G) * oc::G0 * get(OC_MASS) / thrust);
+        CHECK(ra(OC_RA_SUCK) == 0 && get(OC_QBAR) < 1e-3 && get(OC_TAS) > 6500, "suck-down %g N, %g Pa, %g m/s", ra(OC_RA_SUCK), get(OC_QBAR), get(OC_TAS));
+    }
+}
+
+// RA6, its second half, nearer: the crew docks at the hub, lets go, and leaves for home in the same flight in either
+// world, bit for bit, since the open world changes nothing but the band.
+void dockingIsTheSameInEitherWorld() {
+    std::vector<double> marks[2];
+    for (int world : {OC_WORLD_ROOFED, OC_WORLD_OPEN}) {
+        if (!toTheHoldPoint(world)) return;
+        auto mark = [&]() {
+            for (const double* v : {oc_out(), oc_dock_out(), oc_deck_out(), oc_return_out()}) {
+                const int n = v == oc_out() ? oc_out_len() : v == oc_dock_out() ? oc_dock_out_len() : v == oc_deck_out() ? oc_deck_out_len() : oc_return_out_len();
+                marks[world].insert(marks[world].end(), v, v + n);
+            }
+        };
+        oc_auto(OC_AUTO_DOCK);
+        for (int i = 0; i < 40; ++i) { oc_step(500); mark(); }
+        CHECK(oc_dock_out()[OC_DOCK_DOCKED] == 1, "not docked in world %d", world);
+        oc_undock();
+        oc_auto(OC_AUTO_RETURN);
+        for (int i = 0; i < 40; ++i) { oc_step(500); mark(); }
+    }
+    CHECK(marks[0].size() == marks[1].size() && std::memcmp(marks[0].data(), marks[1].data(), marks[0].size() * sizeof(double)) == 0, "the flights part");
+    std::printf("  docked, let go and leaving: %zu readouts the same to the bit\n", marks[0].size());
+}
+
+// RA16, the physics: near the floor and in air, a jet that blows down at it pulls its craft down, toward the floor: by the
+// square of the jet's size over the nozzle's height, times the air's density, 4 % of the thrust with the legs on the
+// floor and never over 5; beginning from nothing at 30 m, with no step anywhere; nothing with the swivel aft or the
+// drive shut (and nothing in the roofed world's vacuum: roofed_the_deck_is_in_vacuum).
+void theJetsPullDown() {
+    if (!overTheRing(OC_WORLD_OPEN)) return;
+    auto share = [&](double h) {   // of the thrust, the craft hovering with its centre of mass h m up
+        placeOver(90, 0, h);
+        CHECK(std::fabs(ra(OC_RA_NOZZLE_HEIGHT) - (h - 1)) < 1e-4, "the nozzle %.4f m up", ra(OC_RA_NOZZLE_HEIGHT));
+        // what the craft feels is the thrust less the pull
+        const double thrust = oc::g.thr * oc::T_MAX;
+        CHECK(std::fabs(get(OC_G) * oc::G0 * get(OC_MASS) - (thrust - ra(OC_RA_SUCK))) < 1e-6 * thrust, "it feels %.1f N, not %.1f less %.1f", get(OC_G) * oc::G0 * get(OC_MASS), thrust, ra(OC_RA_SUCK));
+        return ra(OC_RA_SUCK) / thrust;
+    };
+    double last = share(1.2), most = 0, step = 0;
+    for (double h = 1.21; h < 40; h += 0.01) {
+        const double s = share(h);
+        CHECK(s <= last + 1e-12, "it grows with height at %.2f m", h);
+        CHECK(h - 1 < 30 + 1e-6 || s == 0, "%.3g of the thrust with the nozzle %.2f m up", s, h - 1);
+        if (h > 20) step = std::fmax(step, last - s);
+        last = s;
+        most = std::fmax(most, s);
+    }
+    CHECK(step < 1e-6, "a step of %.3g of the thrust, high up", step);
+    const double legs = share(3), four = share(5), eight = share(9);
+    std::printf("  of the thrust: %.2f %% with the legs on the floor, %.2f %% with the nozzle 4 m up, %.3f %% 8 m up; at most %.1f %%\n", 100 * legs, 100 * four, 100 * eight, 100 * most);
+    CHECK(std::fabs(legs - 0.04) < 3e-4 && std::fabs(most - 0.05) < 1e-9, "%.4f with the legs on the floor, %.4f at most", legs, most);
+    CHECK(std::fabs(four / eight - (1.0 / 4 - 1.0 / 225) / (1.0 / 16 - 1.0 / 225) * sigma(4) / sigma(8)) < 1e-6, "twice as high it is %.4f of it", eight / four);
+    // the swivel aft, level: the jet blows along the floor, but for the floor's curve over the 18 m to the tail
+    placeOver(90, 0, 5);
+    oc::g.nozzle = 0;
+    oc::writeOut();
+    CHECK(ra(OC_RA_SUCK) < 1e-4 * oc::g.thr * oc::T_MAX, "%.1f N with the swivel aft", ra(OC_RA_SUCK));
+    oc::g.thr = 0;
+    oc::writeOut();
+    CHECK(ra(OC_RA_SUCK) == 0, "%.1f N with the drive shut", ra(OC_RA_SUCK));
+    // made half as much again by a test, it is that in the force and in the readout alike
+    oc_ring_air_disturb(0.5);
+    CHECK(std::fabs(share(5) / four - 1.5) < 1e-9, "made half as much again it is %.4f times", share(5) / four);
+}
+
+// RA16, the crew: from the hold point, with the deck's own disturbances (test_deck.cpp's drawOf: the drive 2 % out, the
+// mass 2 %, the swivel lagging up to 0.3 s, the navigation 0.3 m and 0.05 m/s out an axis, the start 50 m and 0.5 m/s off)
+// and the suck-down up to a quarter off what the crew reckons it is, either way, the deck's crew comes down through the
+// skin and the plateau onto a pad inside every tolerance.
+void airPool(unsigned from, unsigned to) {
+    if (!toTheHoldPoint(OC_WORLD_OPEN)) return;
+    const oc::State hold = oc::g;
+    int good = 0, crashed = 0, n = 0;
+    double sink = 0, drift = 0, off = 0, prop = 0, propMost = 0, q = 0;
+    for (unsigned k = from; k <= to; ++k, ++n) {
+        oc::g = hold;
+        oc_controls(0, 0, 0, 0, 0, 0, 0, 1, 0);
+        seedOf = 0x9e3779b97f4a7c15ULL * (k + 1ULL);
+        auto normal = [&]() { const double u1 = 1 - draw(0, 1), u2 = draw(0, 1); return std::fmax(-3.0, std::fmin(3.0, std::sqrt(-2 * std::log(u1)) * std::cos(2 * oc::PI * u2))); };
+        const double thrust = 0.02 * normal(), mass = 0.02 * normal(), lag = draw(0, 0.3), suck = draw(-0.25, 0.25);
+        for (double* v : {&oc::g.r.x, &oc::g.r.y, &oc::g.r.z}) *v += draw(-50, 50);
+        for (double* v : {&oc::g.v.x, &oc::g.v.y, &oc::g.v.z}) *v += draw(-0.5, 0.5);
+        oc_deck_disturb(thrust, mass, lag, 0.3, 0.05, k);
+        oc_ring_air_disturb(suck);
+        oc::writeOut();
+        const double p0 = get(OC_PROP), t0 = get(OC_T);
+        oc_auto(OC_AUTO_DECK);
+        while (get(OC_T) - t0 < 600 && get(OC_CRASHED) == 0 && !(dk(OC_DECK_PHASE) == OC_DECK_PH_LANDED && get(OC_AUTO) == OC_AUTO_OFF)) {
+            oc_step(1);
+            if (ra(OC_RA_INSIDE) == 1) q = std::fmax(q, get(OC_QBAR));
+        }
+        const bool ok = get(OC_CRASHED) == 0 && dk(OC_DECK_TD_VERDICT) == OC_DECK_V_LANDED && dk(OC_DECK_PHASE) == OC_DECK_PH_LANDED;
+        if (!ok) std::printf("    draw %u: thrust %+.3f, mass %+.3f, lag %.2f s, suck-down %+.2f: %s, verdict %.0f, sink %.3f, drift %.3f, %.2f m off\n", k, thrust, mass, lag, suck, get(OC_CRASHED) ? "CRASHED" : "not landed",
+                             dk(OC_DECK_TD_VERDICT), dk(OC_DECK_TD_SINK), dk(OC_DECK_TD_DRIFT), dk(OC_DECK_TD_OFF));
+        good += ok;
+        crashed += get(OC_CRASHED) > 0;
+        sink = std::fmax(sink, dk(OC_DECK_TD_SINK));
+        drift = std::fmax(drift, dk(OC_DECK_TD_DRIFT));
+        off = std::fmax(off, dk(OC_DECK_TD_OFF));
+        prop += p0 - get(OC_PROP);
+        propMost = std::fmax(propMost, p0 - get(OC_PROP));
+    }
+    std::printf("  draws %u to %u: %d of %d inside every tolerance, %d crashed; sink to %.3f m/s, drift to %.3f, %.2f m off; %.0f kg on the mean, %.0f at most; %.0f Pa at most in the layer\n", from, to, good, n, crashed, sink, drift, off,
+                prop / n, propMost, q);
+    CHECK(good == n && crashed == 0, "%d of %d, %d crashed", good, n, crashed);
+}
+void theCrewLandsInTheAir() { airPool(1, 40); }
+void theCrewLandsInTheAir100() { airPool(1, 100); }
+void theCrewLandsInTheAirHeldOut() { airPool(40001, 40100); }
+
+// The deck's hold flies the craft in the layer at any speed, and the air law does not take it from the hold when the
+// dynamic pressure rises: the stick held at its stop, along the floor to 80 m/s either way, the craft keeps its 20 m to
+// 5 cm, jet-borne, with 4 kPa on it. Let go, it brakes nose high, and the wings then lift it by as much as half its
+// weight and more, which the hold takes off what it asks of the drive: it rises by no more than 3 m, stops, and is at its
+// height again. And it is the hold's until the pilot asks for another.
+void theHoldKeepsTheCraftAtSpeed() {
+    for (double heading : {0.0, oc::PI}) {
+        if (!overTheRing(OC_WORLD_OPEN)) return;
+        placeOver(140, 0, 20, 0, 0, 0, heading);
+        oc_sas(OC_SAS_DECK);
+        oc_controls(-1, 0, 0, 0.5, 0, 0, 0, 1, 0);
+        double worst = 0;
+        int taken = 0;
+        const double t0 = get(OC_T);
+        while (std::fabs(dk(OC_DECK_ALONG)) < 80 && get(OC_CRASHED) == 0 && get(OC_T) - t0 < 100) {
+            oc_step(1);
+            worst = std::fmax(worst, std::fabs(dk(OC_DECK_HEIGHT) - 20));
+            taken += get(OC_AIR_LAW) != 0;
+        }
+        std::printf("  nose %s: %.0f m/s after %.0f s, %.0f Pa: the height kept to %.3f m; the air law had it for %d steps\n", heading == 0 ? "spinward" : "antispinward", dk(OC_DECK_ALONG), get(OC_T) - t0, get(OC_QBAR), worst, taken);
+        CHECK(get(OC_CRASHED) == 0 && std::fabs(dk(OC_DECK_ALONG)) >= 80 && get(OC_QBAR) > 3500, "%.1f m/s, %.0f Pa", dk(OC_DECK_ALONG), get(OC_QBAR));
+        CHECK(taken == 0 && worst < 0.05, "taken for %d steps, %.3f m", taken, worst);
+        const oc::State fast = oc::g;
+        oc_sas(OC_SAS_HOLD);
+        oc_step(1);
+        CHECK(get(OC_AIR_LAW) == 1, "asked for, the air law does not take it");
+        oc::g = fast;
+        oc_controls(0, 0, 0, 0.5, 0, 0, 0, 1, 0);
+        double rose = 0, high = 0;
+        const double t1 = get(OC_T);
+        while (std::fabs(dk(OC_DECK_ALONG)) > 0.1 && get(OC_CRASHED) == 0 && get(OC_T) - t1 < 80) {
+            oc_step(1);
+            rose = std::fmax(rose, std::fabs(dk(OC_DECK_HEIGHT) - 20));
+            if (get(OC_TAS) > 20) high = std::fmax(high, std::fabs(get(OC_ALPHA_DEG)));
+            taken += get(OC_AIR_LAW) != 0;
+        }
+        oc_step(500);
+        std::printf("    let go, it stops in %.0f s, the attack to %.0f deg, off its height by %.2f m at most, and at the end by %.3f\n", get(OC_T) - t1 - 10, high, rose, std::fabs(dk(OC_DECK_HEIGHT) - 20));
+        CHECK(get(OC_CRASHED) == 0 && taken == 0 && rose < 3 && std::fabs(dk(OC_DECK_HEIGHT) - 20) < 0.2 && std::fabs(dk(OC_DECK_ALONG)) < 0.1, "struck %s; %.2f m off, at the end %.3f, still going %.2f m/s", hitName(hit()), rose,
+              dk(OC_DECK_HEIGHT) - 20, dk(OC_DECK_ALONG));
+    }
+}
+
+// On its wings: at 100 m/s against the spin the craft weighs a third of a g, the wings carry that in the plateau, and the
+// air law holds its pitch over the floor, not over the Earth or among the stars, while the floor's level turns under it by
+// a third of a turn. At a fixed pitch and a little thrust it climbs to the skin and stays on it: higher the air is too
+// thin to carry it, lower it is carried up.
+void theWingsRideTheSkin() {
+    if (!overTheRing(OC_WORLD_OPEN)) return;
+    placeOver(200, 0, 25, -100, 0, 0, oc::PI);
+    oc::State& s = oc::g;
+    s.gear = 0;
+    s.nozzle = 0;
+    s.thr = 0.02;
+    V3 turn;
+    const oc::Local L0 = oc::ringFloor(s, oc::localOf(s), &turn);
+    CHECK(std::fabs(L0.pitch) < 1e-9 && std::fabs(oc::wrap(L0.roll)) < 1e-9, "level over the floor it reads %.3g, %.3g", L0.pitch, L0.roll);
+    CHECK(std::fabs(L0.pull - std::pow(W * (R - 25) - 100, 2) / (R - 25)) < 1e-6 && std::fabs(oc::norm(turn) - (W - 100 / (R - 25))) < 1e-9, "the pull %.5f m/s2, the floor's level turns at %.5f rad/s", L0.pull, oc::norm(turn));
+    oc_controls(0.4, 0, 0, 0.02, 0, 0, 0, 0, 0);
+    oc_step(42);   // four degrees of nose up
+    oc_controls(0, 0, 0, 0.02, 0, 0, 0, 0, 0);   // and the drive at about its drag
+    oc_step(500);
+    double lo = 1e9, hi = 0, held = 0, turned = 0, felt = 0, weight = 0;
+    int law = 0, n = 0;
+    const double pitch0 = s.thetaT;
+    for (int i = 0; i < 2500 && get(OC_CRASHED) == 0; ++i, ++n) {
+        oc_step(1);
+        const oc::Local L = oc::ringFloor(s, oc::localOf(s), &turn);
+        lo = std::fmin(lo, dk(OC_DECK_HEIGHT));
+        hi = std::fmax(hi, dk(OC_DECK_HEIGHT));
+        held = std::fmax(held, std::fabs(L.pitch - pitch0));
+        turned += oc::norm(turn) * OC_DT;
+        felt += get(OC_G) * oc::G0;
+        weight += L.pull;
+        law += get(OC_AIR_LAW) == 1;
+    }
+    std::printf("  50 s on the wings, from %.0f m/s to %.0f: %.1f to %.1f m up, the pitch over the floor held to %.2f deg while its level turned %.0f; it feels %.3f g on the mean against a pull of %.3f\n", 100.0, -dk(OC_DECK_ALONG), lo, hi,
+                held / DEG, turned / DEG, felt / n / oc::G0, weight / n / oc::G0);
+    CHECK(get(OC_CRASHED) == 0 && law == n, "struck %s; the air law had it for %d of %d steps", hitName(hit()), law, n);
+    CHECK(lo > OC_AIR_PLATEAU_M && hi < OC_AIR_TOP_M, "%.1f to %.1f m", lo, hi);
+    CHECK(held < 0.1 * DEG && turned > 40 * DEG, "the pitch strayed %.3f deg while the level turned %.0f", held / DEG, turned / DEG);
+    CHECK(std::fabs(felt / weight - 1) < 0.1, "it feels %.3f of its weight", felt / weight);
+}
+
+// A bank turns the craft by the Ring's pull on it there, not by the Earth's: at 100 m/s against the spin, a third of a
+// g; banked, on its wings, its path bends at that pull times the bank's tangent, and the air law, which turns the nose
+// at that over the speed, keeps it in balance, the air dead ahead to a fifth of a degree.
+void aBankedTurnIsBalanced() {
+    for (double bank : {15.0, 30.0}) {
+        if (!overTheRing(OC_WORLD_OPEN)) return;
+        placeOver(200, 0, 22, -100, 0, 0, oc::PI);
+        oc::State& s = oc::g;
+        s.gear = 0;
+        s.nozzle = 0;
+        s.thr = 0.03;
+        oc_controls(0, 0, 0, 0.03, 0, 0, 0, 0, 0);
+        oc_step(1);
+        s.thetaT = 4 * DEG;
+        s.phiT = bank * DEG;
+        oc_step(200);   // rolled in and settled
+        V3 turn;
+        const double across0 = dk(OC_DECK_ACROSS), nose0 = dk(OC_DECK_HEADING_DEG), pull = oc::ringFloor(s, oc::localOf(s), &turn).pull, v = get(OC_TAS);
+        double slip = 0;
+        for (int i = 0; i < 100; ++i) { oc_step(1); slip = std::fmax(slip, std::fabs(get(OC_BETA_DEG))); }
+        const double bent = std::fabs(dk(OC_DECK_ACROSS) - across0) / (100 * OC_DT), turned = std::fabs(dk(OC_DECK_HEADING_DEG) - nose0) * DEG / (100 * OC_DT), want = pull * std::tan(bank * DEG);
+        std::printf("  banked %.0f deg at %.0f m/s, held down at %.2f m/s2: the path bends at %.3f m/s2 (%.3f), the nose turns at %.5f rad/s (%.5f); sideslip to %.2f deg\n", bank, v, pull, bent, want, turned, want / v, slip);
+        CHECK(get(OC_CRASHED) == 0 && ra(OC_RA_INSIDE) == 1 && get(OC_AIR_LAW) == 1, "struck %s, %.1f m up", hitName(hit()), dk(OC_DECK_HEIGHT));
+        CHECK(slip < 0.2 && std::fabs(turned / (want / v) - 1) < 0.1 && std::fabs(bent / want - 1) < 0.15, "%.3f deg; %.5f rad/s against %.5f; %.3f m/s2 against %.3f", slip, turned, want / v, bent, want);
+    }
+}
+
+// A flight through the Ring's air replays: the deck landing, the suck-down off what the crew reckons, in one call between
+// marks and in pieces of seven steps, and taken up again from where it was parked in the skin: hash for hash.
+void replaysInTheRingsAir() {
+    std::vector<unsigned> one, pieces, resumed;
+    if (!toTheHoldPoint(OC_WORLD_OPEN)) return;
+    const oc::State hold = oc::g;
+    const oc::Controls hands = oc::hands;
+    oc::State parked;
+    int parkedAt = -1;
+    auto fly = [&](std::vector<unsigned>& marks, int from, bool cut) {
+        for (int k = from; k < 260; ++k) {
+            if (cut) { for (int i = 0; i < 7; ++i) oc_step(7); oc_step(1); }
+            else oc_step(50);
+            marks.push_back(oc_hash());
+            if (!cut && from == 0 && parkedAt < 0 && ra(OC_RA_SIGMA) > 0.05 && ra(OC_RA_SIGMA) < 0.99) { parked = oc::g; parkedAt = k + 1; }
+        }
+    };
+    for (int run = 0; run < 2; ++run) {
+        oc::g = hold;
+        oc::hands = hands;
+        oc_deck_disturb(0.01, -0.01, 0.1, 0.3, 0.05, 3);
+        oc_ring_air_disturb(0.2);
+        oc_auto(OC_AUTO_DECK);
+        fly(run ? pieces : one, 0, run == 1);
+    }
+    CHECK(parkedAt > 0, "never in the skin at a mark");
+    if (parkedAt < 0) return;
+    oc::g = parked;
+    oc::hands = hands;
+    fly(resumed, parkedAt, false);
+    CHECK(one == pieces, "in pieces it is another flight");
+    CHECK(std::equal(resumed.begin(), resumed.end(), one.begin() + parkedAt), "taken up in the skin it is another flight");
+    CHECK(dk(OC_DECK_ON_DECK) == 1 && get(OC_CRASHED) == 0, "and it did not land");
+    std::printf("  %zu marks to the deck and a minute on it, parked in the skin at %d: the same\n", one.size(), parkedAt);
+}
+
+// The hash covers the part's state in the open world, every field of it (ring_air_state.h), each changed alone by its
+// least step; and in the roofed world folds none of it in, which is why the roofed world's hashes are what they were.
+void hashCoversTheRingAir() {
+    static_assert(sizeof(oc::RingAirState) == 16, "ring_air_state.h has changed: list its fields here");
+    if (!overTheRing(OC_WORLD_OPEN)) return;
+    oc::RingAirState& k = oc::g.ringAir;
+    const unsigned open = oc_hash();
+    k.suckOff = std::nextafter(k.suckOff, 1.0);
+    CHECK(oc_hash() != open, "the suck-down's error is not in the hash");
+    k.suckOff = 0;
+    CHECK(oc_hash() == open, "not put back");
+    k.open = OC_WORLD_ROOFED;
+    const unsigned roofed = oc_hash();
+    CHECK(roofed != open, "the world is not in the hash");
+    k.suckOff = 0.5;
+    CHECK(oc_hash() == roofed, "the roofed world's hash has the open one's state in it");
+    // what is no error is refused, and a new flight starts without one
+    k = oc::RingAirState{OC_WORLD_OPEN, 0.25};
+    oc_ring_air_disturb(-1.5);
+    oc_ring_air_disturb(std::nan(""));
+    CHECK(k.suckOff == 0.25, "%g was taken", k.suckOff);
+    oc_reset(LAT, LON, HDG);
+    CHECK(k.suckOff == 0 && k.open == OC_WORLD_OPEN, "after a reset: %g, world %d", k.suckOff, k.open);
+}
+
+struct Test { const char* name; void (*fn)(); bool byName = false; };
 const Test tests[] = {
     {"the_floor", theFloor},
     {"the_shape", theShape},
@@ -520,6 +948,20 @@ const Test tests[] = {
     {"the_floor_takes_the_gear_all_the_way_round", theFloorTakesTheGear},
     {"the_deck_crew_flies_the_open_ring", theDeckCrewFliesTheOpenRing},
     {"the_crew_takes_off_from_anywhere", takesOffFromAnywhere},
+    {"still_air_turns_with_the_ring", stillAirTurnsWithTheRing},
+    {"the_lift_does_no_work_in_the_ring", theLiftDoesNoWorkInTheRing},
+    {"the_air_damps_against_its_own_turn", theAirDampsAgainstItsOwnTurn},
+    {"roofed_the_deck_is_in_vacuum", roofedTheDeckIsInVacuum},
+    {"docking_is_the_same_in_either_world", dockingIsTheSameInEitherWorld},
+    {"the_jets_pull_down_near_the_floor", theJetsPullDown},
+    {"the_crew_lands_in_the_air", theCrewLandsInTheAir},
+    {"the_hold_keeps_the_craft_at_speed", theHoldKeepsTheCraftAtSpeed},
+    {"the_wings_ride_the_skin", theWingsRideTheSkin},
+    {"a_banked_turn_is_balanced", aBankedTurnIsBalanced},
+    {"replays_in_the_ring_s_air", replaysInTheRingsAir},
+    {"hash_covers_the_ring_air", hashCoversTheRingAir},
+    {"the_crew_lands_in_the_air_100", theCrewLandsInTheAir100, true},
+    {"the_crew_lands_in_the_air_held_out", theCrewLandsInTheAirHeldOut, true},
 };
 
 }   // namespace
@@ -527,7 +969,7 @@ const Test tests[] = {
 int main(int argc, char** argv) {
     int ran = 0;
     for (const Test& t : tests) {
-        if (argc > 1 && std::strcmp(argv[1], t.name) != 0) continue;
+        if (argc > 1 ? std::strcmp(argv[1], t.name) != 0 : t.byName) continue;
         const int before = failures;
         std::printf("%s\n", t.name);
         t.fn();
