@@ -60,10 +60,11 @@ const CSS = `
 #mach.faint b { font-size: min(6vw, 38px); font-weight: 700; }
 #mach.struck b { font-size: min(4.4vw, 28px); font-weight: 700; }
 #mach span { display: block; min-height: 1.5em; margin-top: 8px; font: 300 min(3.6vw, 21px)/1.4 var(--sans); letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
+@media (pointer: fine) { #mach.aboard { bottom: 50%; right: 236px; } #mach.aboard b { font-size: min(8vw, 60px); } #mach.count.aboard b { font-size: min(5vw, 36px); } #hud.field > #mach { bottom: calc(9% + 66px); } }   /* aboard, on the glass, not on the instruments nor the buttons; on the ground, over the caption there */
 @media (pointer: coarse) { #mach, #mach.right { left: auto; right: calc(var(--edge-r) + 60px); bottom: auto; top: calc(var(--edge-t) + 62px); text-align: right; transform-origin: 100% 0; } #mach b { font-size: min(9vw, 52px); } #mach span { font-size: min(3.4vw, 15px); } }
 #hud > * { transition: opacity 0.9s; }
 #hud.hush > :where(:not(#mach, #ground-note, #tour-caption, #say, #guard-sign, #task, #task-mark, #scenes, #sticks, #help, #score, #replay)) { opacity: 0; }
-#hud.hush.flown > #fpm, #hud.hush.flown > #touch { opacity: 0.6; }
+#hud.hush.flown > #fpm, #hud.hush.flown > #touch, #hud.hush.cabin > #readouts, #hud.hush.cabin > #top, #hud.hush.cabin > #fpm { opacity: 0.6; }
 #hud > #mach { transition: none; }
 #hud.field > #readouts, #hud.field > #fpm, #hud.field > #target { opacity: 0; }
 #ground-note { position: absolute; left: 6%; bottom: 9%; text-align: left; font: 300 min(3.4vw, 17px)/1.5 var(--sans); color: #f6f9ff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85), 0 0 16px rgba(0, 0, 0, 0.4); white-space: pre; pointer-events: none; font-variant-numeric: tabular-nums; }
@@ -676,16 +677,16 @@ export const boom = {
     const soon = view === GROUND_VIEW && h && ((h.waiting > 0 && h.nextT - t < 9) || (down >= 0 && down < 5));
     const hush = !this.calm && (soon || ((view === 'chase' || view === 'cockpit') && (kind === 'count' ? b.mach > 0.965 : e && e.up && e.k * e.air > 0.5 && x >= 0 && x < (e.first ? 5.4 : 1.6) || this.beside || this.nearly(b) < 0.35))), hud = document.getElementById('hud');
     if (this.hushed !== hush) { hud.classList.toggle('hush', hush); this.hushed = hush; }
-    if (hush) hud.classList.toggle('flown', s.auto < 0.5 && !(e && e.up && x >= 0 && x < 1.6));   // a hand on the stick keeps its mark, but for the moment itself
+    if (hush) { hud.classList.toggle('flown', s.auto < 0.5 && !(e && e.up && x >= 0 && x < 1.6)); hud.classList.toggle('cabin', view === 'cockpit'); }   // a hand on the stick keeps its mark, but for the moment itself; aboard they stay, and shake
     if (this.afield !== (view === GROUND_VIEW)) { this.afield = view === GROUND_VIEW; hud.classList.toggle('field', this.afield); }
     if (on > 0) {
       // on the side away from the craft; and the moment's own words stay where they struck, wherever the eye goes then
       let aside = Boolean(this.eye && this.eye.side > 0);
       if (kind === 'one') aside = e.aside = e.aside ?? aside;
-      const line = lines.find((q) => hit >= q[0] && hit < q[1]), say = line ? line[2] : '', right = view === 'cockpit' || (view === 'chase' && aside), key = `${kind} ${title} ${say} ${right}`;
+      const line = lines.find((q) => hit >= q[0] && hit < q[1]), say = line ? line[2] : '', right = view === 'cockpit' || (view === 'chase' && aside), key = `${kind} ${title} ${say} ${right} ${view === 'cockpit'}`;
       if (this.shown !== key) {
         this.shown = key;
-        el.className = `${kind}${right ? ' right' : ''}`;
+        el.className = `${kind}${right ? ' right' : ''}${view === 'cockpit' ? ' aboard' : ''}`;
         el.replaceChildren(Object.assign(document.createElement('b'), { textContent: title }), Object.assign(document.createElement('span'), { textContent: say }));
       }
       // struck: it comes in wide and bright and is drawn together within a tenth of a second; its line comes up softly
