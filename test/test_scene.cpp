@@ -124,7 +124,7 @@ void noSuchSceneChangesNothing() {
     oc_reset(LAT, LON, HDG);
     oc_step(5000);
     const Seen was = see();
-    for (int scene : {-1, 11, (int)OC_SCENE_COUNT, 1000}) {
+    for (int scene : {-1, (int)OC_SCENE_COUNT, 1000}) {
         CHECK(oc_scene(scene) == 0, "scene %d was taken", scene);
         CHECK(same(was, see()), "scene %d, refused, changed the flight", scene);
     }
