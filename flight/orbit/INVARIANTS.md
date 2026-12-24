@@ -208,7 +208,7 @@ Known gaps:
 ### Nerve and the log
 
 What the game's part promises (README, "The log, and nerve"). The core's in `test_nerve` and `test_job`, the page's in `game.test.mjs` and, on the built page by
-real keys, `game-page.test.mjs`. The core was broken in 42 ways, and each is noticed; two of them (what is folded into the hash with nerve off, and with no job)
+real keys, `game-page.test.mjs`. The core was broken in 54 ways, and each is noticed; two of them (what is folded into the hash with nerve off, and with no job)
 only by the crew's flight, whose hash is the one there always was: `orbit_run 10 760` ends with 7b2cae00.
 
 | # | Invariant | Why it holds | Enforced by |
