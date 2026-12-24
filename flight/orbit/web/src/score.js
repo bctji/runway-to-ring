@@ -50,10 +50,10 @@ export const MOODS = {
 // Where the flight is, for the score: { mood, amount: 0..1 of its level }. s: the core's readouts; x: { dock, deck, autoland, tv (their
 // readouts or null), air (ring-air.js's, or null), aside: m along the Ring's axis from its plane, walking, breath (a walker's, 1 with none about), still:
 // s since the craft last came to rest or touched down, flown: whether it has left the ground, way: 1 going up, -1 coming down, as last it clearly did,
-// climbing: on the drive since it was in the air, sunk: s it has been coming down with the drive out }.
+// wave: s until the Gulf's great wave has its crest here, or since, Infinity with none; climbing: on the drive since it was in the air, sunk: s it has been coming down with the drive out }.
 export function moodOf(s, x, out) {
   const set = (mood, amount = 1) => { out.mood = amount > 0 ? mood : 'none'; out.amount = clamp(amount, 0, 1); return out; };
-  if (num(s.crashed) > 0.5) return set('none', 0);
+  if (num(s.crashed) > 0.5 || Math.abs(x.wave ?? Infinity) < 170) return set('none', 0);   // and before the great wave silence is stronger than anything
   if (x.walking) return set('walk', smooth(0.6, 0.95, x.breath ?? 1));
   const dock = x.dock, deck = x.deck, air = x.air, lit = num(s.throttle) > 0.02, alt = num(s.alt), tas = num(s.tas), near = num(s.ringRange);
   if (dock && num(dock.docked) > 0.5) return set('home');

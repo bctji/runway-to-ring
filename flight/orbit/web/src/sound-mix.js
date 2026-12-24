@@ -81,6 +81,11 @@ export const LEVEL = {
   rush: 0.1,           // a lift's car at its cruise: the air in the tube, the rails
   lift: 0.12,          // a spoke's lift, moving: its motor, aboard the car
   hands: 0.3,          // the guard about to take the craft: its two notes, as they meet
+  swash: 0.14,         // the Gulf: the swell about one, close over it
+  drain: 0.42,         // the water going down a platform's legs before the great wave
+  dread: 0.5,          // the wave's note under hearing, as its crest comes
+  growl: 0.09,         // and its overtones from the sixth to the eleventh, in which an ear finds that note where a small loudspeaker has none so low
+  hill: 1.5,           // the wave itself, its crest overhead: louder than a drive at full power, and still far under a sonic boom
   by: 2.4,             // something solid going by, a hand's breadth off: over the drive itself, which it throws back in one's face
 };
 
@@ -296,6 +301,7 @@ export function newInputs() {
     canal: 0,        // 0..1, the roofed band's canal, as heard from here (canalHeard)
     canalPan: 0,     // -1..1, from which side
     draught: 0,      // 0..1, the wind at an open lift door, as near it as the ear is
+    swash: 0, drain: 0, dread: 0, dreadHz: 24, hill: 0, hillOpen: 0, sea: 0,   // the Gulf's, 0..1 each, and Hz (sound-sea.js)
     byGap: 999, byPast: 0, byPan: 0,   // the nearest solid thing: m off, m/s past it, and on which side (sound-nerve.js)
     hands: 0, handsLow: 196, handsHigh: 441,   // the guard's two notes: 0..1, and Hz (sound-alerts.js, handsOf)
     warp: 1,         // the clock's rate
@@ -314,7 +320,7 @@ export const MIX_KEYS = [
   'leaves', 'leavesPan', 'water', 'waterPan', 'falls', 'fallsPan', 'town', 'townPan', 'tram', 'tramPan', 'tramRate', 'launch', 'launchPan', 'crickets', 'wheel', 'turning', 'place', 'placeAboard',
   'hullView', 'cabinView', 'jetAboard', 'skinAboard', 'hullAir', 'cabinAir', 'out', 'outX', 'outY', 'outZ', 'knocksAir', 'outDelay', 'outHz',
   'floorOut', 'floorDelay', 'skyOut', 'skyDelay', 'hall', 'hallOut', 'hallAboard',
-  'by', 'byLate', 'byBeat', 'byDeep', 'byPan', 'byHz', 'byRate', 'hands', 'handsLow', 'handsHigh', 'ring', 'life', 'master', 'ui',
+  'swash', 'drain', 'dread', 'growl', 'dreadHz', 'hill', 'hillHz', 'gulf', 'gulfAboard', 'by', 'byLate', 'byBeat', 'byDeep', 'byPan', 'byHz', 'byRate', 'hands', 'handsLow', 'handsHigh', 'ring', 'life', 'master', 'ui',
 ];
 
 export function newMix() {
@@ -511,6 +517,18 @@ export function mix(i, out) {
   out.place = there && (outside || land) ? rEar * hushed : 0;
   out.placeAboard = there && flight && !outside ? WALL.place * rSkin * hushed : 0;
   out.ring = inRing ? 1 : 0;
+
+  // The Gulf: the air's, all but the wave's low note, which goes through a cabin's wall as if it were not there. The hill opens as it comes: dark far off, white overhead.
+  const gulf = flight && num(i.sea) > 0.5;
+  out.swash = gulf ? LEVEL.swash * sat(num(i.swash)) : 0;
+  out.drain = gulf ? LEVEL.drain * sat(num(i.drain)) : 0;
+  out.dread = gulf ? LEVEL.dread * sat(num(i.dread)) : 0;
+  out.growl = gulf ? LEVEL.growl * Math.pow(sat(num(i.dread)), 0.45) : 0;   // it comes sooner and grows less
+  out.dreadHz = clamp(num(i.dreadHz), 16, 60);
+  out.hill = gulf ? LEVEL.hill * clamp(num(i.hill), 0, 1.6) : 0;
+  out.hillHz = 90 * Math.pow(60, sat(num(i.hillOpen)));
+  out.gulf = gulf && outside ? 1 : 0;
+  out.gulfAboard = gulf && !outside ? 0.75 : 0;
 
   // Something solid going by, near: the craft's own noise thrown back from it, on its side, late by the way there and back, which grows as the
   // craft gets away from its own sound and past Mach 1 is not made at all; and beaten by what the thing is made of, its floors and its windows, as fast as they go by

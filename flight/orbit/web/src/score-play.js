@@ -213,7 +213,7 @@ export class Conductor {
     this.player = new Player(bus, seed);
     this.chain = new ChainPlayer(bus);
     this.chainAt = -1e9;       // when a chain of nerve last stood: the score leaves it the room
-    this.x = { dock: null, deck: null, autoland: null, tv: null, air: null, aside: 0, walking: false, breath: 1, still: 0, flown: false, heat: 0, way: 0, climbing: false, sunk: 0 };
+    this.x = { dock: null, deck: null, autoland: null, tv: null, air: null, aside: 0, walking: false, breath: 1, still: 0, flown: false, heat: 0, way: 0, climbing: false, sunk: 0, wave: Infinity };
     this.m = { mood: 'none', amount: 0 };
     this.t = -1;
     this.restAt = NaN;
@@ -235,6 +235,7 @@ export class Conductor {
     x.sunk = Number.isNaN(this.sankAt) ? 0 : s.t - this.sankAt;
     x.dock = core.dock || null; x.deck = core.deck || null; x.autoland = core.autoland || null; x.tv = core.tv || null; x.air = core.ringAir || null;
     x.aside = (s.siteE - s.ringE) * s.ringAxE + (s.siteN - s.ringN) * s.ringAxN + (s.siteU - s.ringU) * s.ringAxU;
+    const k = core.sea; x.wave = k && k.near > 0 && k.wave > 0.5 ? k.waveAway / Math.max(5, k.wavePace) : Infinity;
     x.walking = Boolean(walk); x.breath = walk && Number.isFinite(walk.o.breath) ? walk.o.breath : 1;
     const m = ctx.sound.targets;
     x.heat = m.plasma / LEVEL.plasma;

@@ -15,6 +15,7 @@ import { LAND_PLAN, landHeard, newPlace } from './sound-land.js';
 import { lifeHeard, newLife, ringLife, sunAt } from './sound-life.js';
 import { handsOf, newHands, needleOf, newWatch, watchFor } from './sound-alerts.js';
 import { goingBy, newBy } from './sound-nerve.js';
+import { newSea, seaHeard } from './sound-sea.js';
 import { rng } from './sound-beds.js';
 import { joinSound, joined, onJoin, taken } from './sound-bus.js';
 import { CUES, Engine, FIRST_BEDS, SHARED, fin } from './sound-engine.js';
@@ -75,6 +76,7 @@ const st = {
   saidTill: 0,          // the craft is speaking to its pilot until then
   hands: newHands(),    // the guard's (sound-alerts.js)
   by: newBy(),          // what goes by (sound-nerve.js)
+  sea: newSea(), sweptAt: -1,   // the Gulf (sound-sea.js), and when its platform went
   watch: newWatch(), needle: { deck: null, tv: null, dots: NaN }, field: null,
   random: rng(0x50),   // what varies from one moment to the next, the same in every run
 };
@@ -354,6 +356,10 @@ function listen(ctx, owned) {
   i.hands = g.level; i.handsLow = g.low; i.handsHigh = g.high;
   const by = goingBy(owned ? null : ctx.core.nerve, ctx.camera && ctx.camera.matrixWorldInverse ? ctx.camera.matrixWorldInverse.elements : null, st.ac.currentTime, st.by);
   i.byGap = by.gap; i.byPast = by.past; i.byPan = by.pan;
+  if (!idle) {   // the Gulf moves with the flight's time
+    const sea = seaHeard(owned ? null : ctx.core.sea, ctx.core.rig || null, dt, st.sea);
+    i.sea = sea.on ? 1 : 0; i.swash = sea.swash; i.drain = sea.drain; i.dread = sea.dread; i.dreadHz = sea.dreadHz; i.hill = sea.hill; i.hillOpen = sea.open;
+  }
   i.warp = owned ? 1 : ctx.state.running ?? ctx.state.warp;   // as it runs: a part of the page may hold the time back
   i.skipping = ctx.state.skipping ? 1 : 0;
   i.volume = st.volume;
@@ -430,6 +436,7 @@ function play(ctx, owned) {
   soon(ctx, i);
   if (i.scene > 0.5) e.roomFor(i.scene, i.open > 0.5);
   if (i.open > 0.5 || i.onRing > 0) e.openAir(i.open > 0.5);
+  if (i.sea > 0.5) e.openSea();
   bakeSoon();
   const now = st.ac.currentTime;   // read when whatever had to be built is built: a moment is for now, not for before it
   e.apply(mix(i, st.mix), now);
@@ -466,6 +473,8 @@ function play(ctx, owned) {
   if (i.open > 0.5) { bells(ctx.s, st.earAt.arc, st.earAt.y, st.right, t); calls(t, Math.min(0.1, Math.max(0, ctx.dt || 0))); }
   else st.struck = NaN;
   if (st.by.whip > 0) e.whip(t, st.by.whip, st.by.pan);
+  if (st.sea.taken > 0 && !(st.sweptAt === ctx.s.t)) { st.sweptAt = ctx.s.t; e.swept(t, st.sea.taken); }   // once, though two frames show one step
+  if (st.sea.groans > 0 && st.random() < st.sea.groans * st.passed) e.creak(t, 0.6 + 0.6 * st.random(), e.ext);   // the platform's steel, in the air
   if (st.hands.said) {
     e[st.hands.said](t);
     if (piloted(ctx, i)) {   // everything stops for a breath, drawn in as the guard takes the craft; and let go as it gives it back
