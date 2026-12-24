@@ -13,17 +13,7 @@ import { CARRIED, GREAT, GREAT_LONG, GULF, REACH, SEA_WAVES, STEEPNESS, TO_SHORE
 const f = (x) => { const t = String(x); return /[.e]/.test(t) ? t : `${t}.0`; };
 export const RIPPLES = 14;
 
-// The waves' height and slope at g, m east and north of the eye's place on the Gulf's level.
-export const WAVES_GLSL = /* glsl */ `
-  #define WAVES ${SEA_WAVES}
-  uniform vec4 uWave[WAVES];     // the way each goes, rad/m east and north; m tall; its phase under the eye now
-  uniform vec2 uSeaEye;          // the eye on the Gulf's level, m
-  float seaShare(vec2 g) {
-    vec2 at = uSeaEye + g;
-    float to = dot(at, vec2(${f(TO_SHORE[0].toFixed(9))}, ${f(TO_SHORE[1].toFixed(9))}));
-    return (1.0 - smoothstep(${f(REACH.full)}, ${f(REACH.gone)}, length(at))) * (1.0 - smoothstep(${f(REACH.shoal)}, ${f(REACH.shore)}, to))
-      * smoothstep(${f(REACH.west)}, ${f(REACH.westFull)}, at.x) * (1.0 - smoothstep(${f(REACH.northFull)}, ${f(REACH.north)}, at.y));
-  }
+export const GREAT_GLSL = /* glsl */ `
   // The great wave (sea.cpp, greatAt). uGreat: the eye along the way it goes, from its crest, and to the right of that way, m; its height,
   // m (0: there is none); how far it has broken. uGreatLong: the lengths of its front and its back; the draw-down's depth, and how far ahead. uDrawLong: that one's length.
   uniform vec4 uGreat;
@@ -45,6 +35,54 @@ export const WAVES_GLSL = /* glsl */ `
   // how far on it has carried the water, m
   float greatCarried(float on, float aside) { return (1.0 - smoothstep(${f(GREAT.full)}, ${f(GREAT.gone)}, abs(aside))) * uGreat.z * ${f((GREAT_LONG / GULF.depth).toFixed(6))} * (1.0 - tanh(clamp(on, -9.0, 9.0))); }
 
+  // What a ray from a place on the water, p m along and aside of the great wave's crest and h m up, meets of it on a way w (m along, aside and up for
+  // each it goes): how much of the ray is clear, 0 to 1, and into inside how many metres of it lie in the water, with what share of its first few does.
+  float greatClear(vec2 p, float h, vec3 w, float far, out vec2 inside) {
+    float clear_ = 1.0, on, was = 0.0;
+    inside = vec2(0.0);
+    for (int i = 0; i < 12; i++) {
+      float x = (float(i) + 0.6) / 12.0, t = far * x * x, over = h + w.z * t - greatHigh(p + w.xy * t, on);   // closer together near by
+      clear_ = min(clear_, smoothstep(-0.02, 0.03, over / t));
+      float in_ = smoothstep(1.0, -1.0, over);
+      inside.x += (t - was) * in_;
+      if (i < 3) inside.y = max(inside.y, in_);
+      was = t;
+    }
+    return clear_;
+  }
+`;
+
+// The platform's boxes (rig-view.js, occluders) as what they keep the light from: how much of it comes to o along d, 0 to 1. Its own ways: along, up, aside.
+export const BOXES = 24;
+export const BOXES_GLSL = /* glsl */ `
+  uniform vec4 uBoxLow[${BOXES}];   // a corner, and how much of the light it stops: a lattice lets most of it by
+  uniform vec4 uBoxHigh[${BOXES}];  // the other
+  uniform float uBoxes;             // how many there are now
+  float boxesClear(vec3 o, vec3 d) {
+    float lit = 1.0;
+    vec3 inv = 1.0 / (d + vec3(lessThan(abs(d), vec3(1e-5))) * 1e-5);
+    for (int i = 0; i < ${BOXES}; i++) {
+      if (float(i) >= uBoxes) break;
+      vec3 a = (uBoxLow[i].xyz - o) * inv, b = (uBoxHigh[i].xyz - o) * inv, m = min(a, b), M = max(a, b);
+      float t0 = max(max(m.x, m.y), m.z), t1 = min(min(M.x, M.y), M.z);
+      if (t0 > 0.02) lit *= 1.0 - uBoxLow[i].w * smoothstep(0.0, 0.25 + 0.012 * t0, t1 - t0);
+    }
+    return lit;
+  }
+`;
+
+// The waves' height and slope at g, m east and north of the eye's place on the Gulf's level.
+export const WAVES_GLSL = /* glsl */ `
+  #define WAVES ${SEA_WAVES}
+  uniform vec4 uWave[WAVES];     // the way each goes, rad/m east and north; m tall; its phase under the eye now
+  uniform vec2 uSeaEye;          // the eye on the Gulf's level, m
+  float seaShare(vec2 g) {
+    vec2 at = uSeaEye + g;
+    float to = dot(at, vec2(${f(TO_SHORE[0].toFixed(9))}, ${f(TO_SHORE[1].toFixed(9))}));
+    return (1.0 - smoothstep(${f(REACH.full)}, ${f(REACH.gone)}, length(at))) * (1.0 - smoothstep(${f(REACH.shoal)}, ${f(REACH.shore)}, to))
+      * smoothstep(${f(REACH.west)}, ${f(REACH.westFull)}, at.x) * (1.0 - smoothstep(${f(REACH.northFull)}, ${f(REACH.north)}, at.y));
+  }
+  ${GREAT_GLSL}
   // The height at g, m, where the mesh's corners stand so far apart: a wave they cannot carry is left to the colour.
   float seaHigh(vec2 g, float apart) {
     float c = 0.0, s = 0.0, ck = 0.0, sk = 0.0, much = seaShare(g), lifted = 0.0;
@@ -136,6 +174,8 @@ const FRAGMENT = /* glsl */ `
   ${SKY_VIEW_GLSL}
   ${PRINT_GLSL}
   ${WAVES_GLSL}
+  ${BOXES_GLSL}
+  uniform vec3 uRigSun;          // toward the Sun in the platform's ways
   varying vec3 vRel;
   varying vec2 vG;
   varying float vOut;
@@ -144,22 +184,6 @@ const FRAGMENT = /* glsl */ `
   #endif
 
   #define WHEN(c) for (int once = 0; once < 1 && (c); once++)   // done once where it holds: a loop no pixel of a group enters costs nothing (earth-ground.js)
-
-  // What a ray from a place on the water, p m along and aside of the great wave's crest and h m up, meets of it on a way w (m along, aside and up for
-  // each it goes): how much of the ray is clear, 0 to 1, and into inside how many metres of it lie in the water, with what share of its first few does.
-  float greatClear(vec2 p, float h, vec3 w, float far, out vec2 inside) {
-    float clear_ = 1.0, on, was = 0.0;
-    inside = vec2(0.0);
-    for (int i = 0; i < 12; i++) {
-      float x = (float(i) + 0.6) / 12.0, t = far * x * x, over = h + w.z * t - greatHigh(p + w.xy * t, on);   // closer together near by
-      clear_ = min(clear_, smoothstep(-0.02, 0.03, over / t));
-      float in_ = smoothstep(1.0, -1.0, over);
-      inside.x += (t - was) * in_;
-      if (i < 3) inside.y = max(inside.y, in_);
-      was = t;
-    }
-    return clear_;
-  }
 
   void main() {
     float t = length(vRel);
@@ -243,6 +267,15 @@ const FRAGMENT = /* glsl */ `
     float glint = fsun * exp(-t2 / s2) / (4.0 * PI * s2 * sqrt(cv * cv + 0.16 * s2) * ch * ch * ch * ch) * smoothstep(-0.02, 0.05, dot(n, uSun) + 0.1);
 
     // the water's own light, from below: dark and blue where it is deep; green through a crest that stands between the eye and the Sun
+    // and the platform, in its shadow and in the mirror
+    vec2 place = uSeaEye + vG;
+    vec3 rig = vec3(dot(place, SHOREWARD), high, place.x * SHOREWARD.y - place.y * SHOREWARD.x);
+    WHEN(uBoxes > 0.5 && dot(rig.xz, rig.xz) < 640000.0) {
+      sun *= boxesClear(rig + vec3(0.0, 0.05, 0.0), uRigSun);
+      vec2 rg = uToGulf * vec2(dot(r, uOne), dot(r, uTwo));
+      float open_ = boxesClear(rig + vec3(0.0, 0.05, 0.0), normalize(vec3(dot(rg, SHOREWARD), max(dot(r, up), 0.02), rg.x * SHOREWARD.y - rg.y * SHOREWARD.x)));
+      mirrored = mix(0.045 * sky + 0.02 * sun, mirrored, open_);
+    }
     through += sun * vec3(0.004, 0.050, 0.040) * crest * against * (1.0 - fres);
     vec3 back = (1.0 - fres) * body * (sun * max(mus, 0.0) + sky) / PI + through + fres * mirrored + sun * glint;
 
@@ -311,6 +344,7 @@ export class Water {
       uFan: { value: new THREE.Vector4(1, 1e4, 0, Math.PI) }, uGrid: { value: new THREE.Vector2(around, out) },
       uEyeUp: { value: new THREE.Vector3(0, 1, 0) }, uOne: { value: new THREE.Vector3(1, 0, 0) }, uTwo: { value: new THREE.Vector3(0, 0, -1) },
       uGreat: { value: new THREE.Vector4() }, uGreatLong: { value: new THREE.Vector4(1, 1, 0, 1) }, uDrawLong: { value: 1 },
+      uBoxLow: { value: Array.from({ length: BOXES }, () => new THREE.Vector4()) }, uBoxHigh: { value: Array.from({ length: BOXES }, () => new THREE.Vector4()) }, uBoxes: { value: 0 }, uRigSun: { value: new THREE.Vector3(0, 1, 0) },
       uGulfE: { value: new THREE.Vector3(1, 0, 0) }, uGulfN: { value: new THREE.Vector3(0, 0, -1) }, uGulfU: { value: new THREE.Vector3(0, 1, 0) }, uRidge: { value: new THREE.Vector2(0, 100) },
       uToGulf: { value: new THREE.Matrix2() }, uEyeHigh: { value: 1 }, uRough: { value: 0.03 }, uShown: { value: 1 },
     };

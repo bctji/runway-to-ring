@@ -24,7 +24,7 @@ const RigBox BOXES[] = {
     {OC_RIG_DECK_ALONG_M, 0, OC_RIG_DECK_SIDE_M, OC_RIG_DECK_SIDE_M, 36, OC_RIG_DECK_M, OC_RIG_LANDING},
     // the decks, one over the other with their machinery between, and more of it on the upper one
     {9, 0, 54, 52, 21, 33, OC_RIG_DECKS}, {31, 14, 9, 22, 33, 40, OC_RIG_DECKS}, {30, -12, 11, 14, 33, 38, OC_RIG_DECKS},
-    {-10, 0, 14, 44, 33, 50, OC_RIG_QUARTERS},
+    {-10, 0, 14, 52, 33, 50, OC_RIG_QUARTERS},
     // the derrick, drawn in as it rises
     {13, 0, 13, 13, 33, 63, OC_RIG_DERRICK}, {13, 0, 8.5, 8.5, 63, 93, OC_RIG_DERRICK},
     // the crane: its post, its cab, and its boom along the side toward the shore

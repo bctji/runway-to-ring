@@ -1,14 +1,20 @@
 // sea.js — the Gulf on the page: the water that moves (sea-water.js), made when the eye first comes near it, and laid under the eye each frame
-// from the core's own waves; and the eye kept out of it. MIT.
+// from the core's own waves; the platform that stands in it (rig-view.js); and the eye kept out of both. MIT.
 
 import * as THREE from 'three';
-import { add, dot, scale, siteAxes, three, unit } from './frames.js';
-import { FANS, GREAT, REACH, SEA_OUT, alongShore, crestAhead, ecefOf, fanFor, frameAt, onLevel, phasesAt, ripples } from './sea-level.js';
+import { RE, add, dot, scale, siteAxes, sub, three, unit } from './frames.js';
+import { FANS, GREAT, LEVEL, REACH, SEA_OUT, TO_SHORE, alongShore, crestAhead, ecefOf, fanFor, frameAt, onLevel, phasesAt, ripples, toSite } from './sea-level.js';
+import { RIG_OUT, boxesOf } from './rig-shape.js';
+import { Rig } from './rig-view.js';
 import { Water, heightsDrawn } from './sea-water.js';
 
 const MARGIN = 65000;          // m past where the waves are gone: the water is made when the eye comes so near, for that is as far out as it is laid
 const SEEN = [3200, 5200];    // m up: over the first the globe's own sea begins to stand for it, and over the second does
+const RIG_SEEN = 45000;       // m: the platform is made when the eye comes so near
 const EYE_OVER = 1.6;         // m: the eye is kept so far over the water under it
+
+// The platform's foot, the still sea at the middle of the Gulf's level, in the site's axes.
+const rigFoot = (site) => { const p = toSite(scale(LEVEL.up, RE), site); return [p[0], p[1], p[2] - RE]; };
 
 export const sea = {
   name: 'sea',
@@ -16,11 +22,14 @@ export const sea = {
 
   init(ctx) {
     const m = ctx.core.m;
-    for (const n of ['_oc_sea_waves_out', '_oc_sea_at', '_oc_wave']) if (typeof m[n] !== 'function') throw new Error(`the flight core has no sea (${n}): rebuild it`);
+    for (const n of ['_oc_sea_waves_out', '_oc_sea_at', '_oc_wave', '_oc_rig_boxes_out']) if (typeof m[n] !== 'function') throw new Error(`the flight core has no sea (${n}): rebuild it`);
     this.k = ctx.core.addBlock('sea', '_oc_sea_out', '_oc_sea_out_len', SEA_OUT);
     const at = m._oc_sea_waves_out() / 8, n = m._oc_sea_waves_out_len();
     this.waves = Float64Array.from(m.HEAPF64.subarray(at, at + n));
     this.ripples = ripples();
+    this.r = ctx.core.addBlock('rig', '_oc_rig_out', '_oc_rig_out_len', RIG_OUT);
+    const b = m._oc_rig_boxes_out() / 8;
+    this.boxes = boxesOf(Array.from(m.HEAPF64.subarray(b, b + m._oc_rig_boxes_out_len())));
     this.site = siteAxes(ctx.START.lat, ctx.START.lon);
     this.at = [1e9, 1e9];
     ctx.sea = this;   // for whatever must stand clear of the water, or on it
@@ -51,10 +60,12 @@ export const sea = {
     // low over it by hand there is nowhere for the flight director to show the way to, and its instrument would cover the water (fd-view.js)
     ctx.atSea = this.k.near > 0 && ctx.s.alt < 3000 && Math.round(ctx.s.auto) === ctx.AUTO.off;
     const at = this.at = onLevel(ecefOf(ctx.cam, this.site)), near = ctx.alt < SEEN[1] && dot(ecefOf(ctx.cam, this.site), this.site.up) > 0 && Math.hypot(...at) < REACH.gone + MARGIN && at[1] < REACH.north + MARGIN && at[0] > REACH.west - MARGIN;
-    if (!near) { if (this.water) this.water.mesh.visible = false; return; }
+    if (!near) { if (this.water) this.water.mesh.visible = false; if (this.rig) this.rig.group.visible = this.rig.flame.visible = false; return; }
     const tier = ctx.quality.name;
     if (!this.water || this.tier !== tier) {
       this.water?.dispose();
+      this.rig?.dispose();
+      this.rig = null;
       const [around, out] = FANS[tier] || FANS.medium;
       this.water = new Water(ctx.earth.uniforms, { around, out });
       this.tier = tier;
@@ -74,6 +85,7 @@ export const sea = {
     // out past the horizon, in as near as what is straight below; as wide as the view is, or all the way round where it looks down
     const [first, last] = fanFor(F.high), [mid, half] = this.sector(ctx, F);
     u.uFan.value.set(first, last, mid, half);
+    this.stand(ctx, F);
     // the great wave, from the eye
     const k = this.k, [along, aside] = alongShore(...F.at), off = along - k.waveCrest;
     this.water.ridge.visible = k.wave > 0 && k.waveHigh > 0.5;
@@ -87,6 +99,41 @@ export const sea = {
       const near = Math.max(-GREAT.gone, Math.min(GREAT.gone, aside));
       u.uRidge.value.set(near, Math.max(12, 0.05 * Math.hypot(off - crestAhead(near), aside - near)));
     }
+  },
+
+  // The platform, from the eye: made when it first comes into sight.
+  stand(ctx, F) {
+    const u = this.water.uniforms, seen = Math.hypot(...F.at) < RIG_SEEN;
+    if (!seen) { u.uBoxes.value = 0; if (this.rig) this.rig.group.visible = this.rig.flame.visible = false; return; }
+    if (!this.rig) {
+      this.rig = new Rig(ctx.earth.uniforms, u, this.boxes, { low: 0, medium: 1 }[ctx.quality.name] ?? 2);
+      ctx.near.add(this.rig.group, this.rig.flame);
+    }
+    const R = this.rig, gone = this.r.gone > 0;
+    R.group.visible = true;
+    R.stand(gone);
+    // its own ways in three.js's axes, and its foot from the eye
+    const way = (e, n) => three(F.east.map((v, i) => v * e + F.north[i] * n)), x = way(...TO_SHORE), z = way(TO_SHORE[1], -TO_SHORE[0]), y = three(F.upward);
+    const foot = sub(rigFoot(this.site), ctx.cam), at = three(foot);
+    R.group.matrix.set(x[0], y[0], z[0], at[0], x[1], y[1], z[1], at[1], x[2], y[2], z[2], at[2], 0, 0, 0, 1);
+    R.group.matrixWorldNeedsUpdate = true;
+    const inRig = (v) => [dot(v, x), dot(v, y), dot(v, z)], sun = three(ctx.sunSite), U = R.uniforms, k = this.k;
+    u.uBoxes.value = R.casts;
+    u.uRigSun.value.set(...inRig(sun));
+    U.uRigEye.value.set(...inRig(at).map((v) => -v));
+    U.uCrest.value.set(k.wave > 0 ? -k.waveCrest : 1e6, 0);
+    U.uPixel.value = ((ctx.camera.fov * Math.PI) / 180) / ctx.renderer.domElement.height;
+    const high = Math.asin(Math.max(-1, Math.min(1, dot(sun, three(F.up))))), dark = U.uDark.value = 1 - Math.min(1, Math.max(0, (high + 0.05) / 0.2));
+    if (gone) return;
+    const t = ctx.s.t, flicker = 0.85 + 0.1 * Math.sin(t * 9.1) + 0.08 * Math.sin(t * 23.7 + 1);
+    U.uFlame.value.w = flicker;
+    R.flame.visible = true;
+    const fx = R.fireUniforms, p = R.fire.at, w = R.fire.way, to = (v) => [0, 1, 2].map((i) => x[i] * v[0] + y[i] * v[1] + z[i] * v[2]);
+    fx.uTime.value = t % 1000;
+    fx.uFireAt.value.set(...add(to(p), at));
+    fx.uFireWay.value.set(...to(w.toArray()));
+    fx.uFire.value = (3.2 + 3.5 * dark) * flicker;
+    R.lamps.update(ctx, t, 0.05 + 0.95 * dark);
   },
 
   // The heights the shader gives at places, m from the eye's own on the Gulf's level: for a test.
