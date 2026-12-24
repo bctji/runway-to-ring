@@ -57,6 +57,10 @@ export const SHOTS = {
   // thrust vectoring over Dallas: the stick held back past the stall
   'tv-pull': { from: 'tv', run: ["o.command('scene-aerobatics'); o.command('tv');", { fly: 1.1, hands: { pitch: 1, roll: 0, yaw: 0, throttle: 1, tx: 0, ty: 0, tz: 0, gear: false, brake: 0 } }, "guide.look('chase', 0.7, 0.12, 55);"] },
   'tv-stall': { from: 'tv', run: [{ fly: 0.9, hands: { pitch: 1, roll: 0, yaw: 0, throttle: 1, tx: 0, ty: 0, tz: 0, gear: false, brake: 0 } }, "guide.look('chase', 1.3, 0.1, 60);"] },
+  // a landing gone wrong on purpose, the wheels up and the nose let fall: as it strikes, a second after, and at rest
+  'wreck-blow': { from: 'wreck', run: ["o.command('scene-final'); o.core.auto(0); const h = { pitch: -0.25, roll: 0, yaw: 0, throttle: 0, tx: 0, ty: 0, tz: 0, gear: false, brake: 0 }; o.core.controls(h); guide.until('s.alt < 25', 2);", { fly: 6, step: 1, until: 's.crashed > 0', hands: { pitch: 0.06, roll: 0, yaw: 0, throttle: 0, tx: 0, ty: 0, tz: 0, gear: false, brake: 0 } }, { fly: 0.4, step: 1 }, "guide.look('chase', -1.2, 0.12, 70);"] },
+  'wreck-slide': { from: 'wreck', run: [{ fly: 1.3, step: 2 }, "guide.look('chase', -1.2, 0.14, 70);"] },
+  'wreck-rest': { from: 'wreck', run: [{ fly: 14, step: 5 }, "guide.look('chase', -0.9, 0.2, 60);"] },
   'orbit-sun': orbit("guide.look('chase', 0.6, 0.25, 48);"),
   'orbit-front': orbit("guide.look('chase', 2.5, 0.15, 42);"),
   'orbit-below': orbit("guide.look('chase', 0.9, -0.5, 45);"),
@@ -141,13 +145,14 @@ export async function shoot({ page, out, names, q = 'medium', width = 1280, heig
           for (const step of [].concat(shots[n].run || [])) {
             if (typeof step === 'string') { await p.evaluate(`(async () => { const o = window.orbitSketch; ${step} })()`); continue; }
             await p.setViewportSize({ width: 128, height: 72 });
-            await p.evaluate(async ({ fly, step: k = 2, hands = null }) => {
+            await p.evaluate(async ({ fly, step: k = 2, hands = null, until = null }) => {
               const o = window.orbitSketch;
               for (let i = 0; i < Math.round((fly * 50) / k); i++) {
                 if (hands) Object.assign(o.ctx.input.hands, hands);
                 if (hands) o.core.controls(o.ctx.input.hands);
                 o.core.step(k);
                 await new Promise((done) => requestAnimationFrame(done));
+                if (until && new Function('s', `return (${until});`)(o.core.s)) break;
               }
             }, step);
             await p.setViewportSize({ width, height });

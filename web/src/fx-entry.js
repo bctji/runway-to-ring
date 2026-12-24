@@ -151,12 +151,12 @@ export class Sheath {
     this.reach = steps < 10 ? 0.55 : 1;
   }
 
-  // glow: sheath's; flow: the air's way past the craft, the craft's frame; eye: in that frame; near: how close to the
+  // glow: sheath's (full: its strength before a tier dimmed it, which is how long the wake is); flow: the air's way past the craft, the craft's frame; eye: in that frame; near: how close to the
   // eye the picture starts, m; aboard: whether it is in the cockpit.
   update(glow, flow, clock, eye, near = 1, aboard = false) {
     this.mesh.visible = glow.strength > 0.004;
     if (!this.mesh.visible) return;
-    const u = this.uniforms, far = (14 + 44 * glow.strength) * this.reach, up = Math.max(flow[1], 0.12), back = (eye[1] + 0.5) / up;   // far: how far back the wake is drawn
+    const u = this.uniforms, far = (14 + 44 * (glow.full ?? glow.strength)) * this.reach, up = Math.max(flow[1], 0.12), back = (eye[1] + 0.5) / up;   // far: how far back the wake is drawn
     const x = eye[0] - flow[0] * back, z = eye[2] - flow[2] * back;
     u.uFar.value = far;
     u.uFlow.value.set(...flow);

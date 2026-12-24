@@ -44,6 +44,7 @@ const FRAG_HEAD = /* glsl */ `
   uniform vec3 uFlowColour;
   uniform vec3 uFill;                // light from below and about where the sky's is none (a deck's lamps)
   uniform vec3 uSunAt;               // the way to the Sun, the craft's frame
+  uniform float uChar;               // how far it has burnt, 0 to 1
   uniform vec3 uCabin;               // the panel's own light on the cabin round it
   uniform vec4 uPrint;               // earth.js's: the exposure, the middle grey, the scale's steepness under it and over it
   uniform float uSky2;               // the reflected Earth and sky come printed already (earth.js): what takes that off, before the craft is printed
@@ -220,6 +221,19 @@ const PAINT = /* glsl */ `
     paint *= 0.62 + 0.38 * step(0.13, near(vAt.x, 0.52)) - 0.25 * line(near(vAt.z + 0.1, 0.34) - 0.03, 0.02, max(fwidth(vAt.z), 1e-4));
     paint *= mix(1.0, 0.35, smoothstep(-1.0, 0.1, vAt.y) * step(vAt.y, 0.3));
   }
+  if (uChar > 0.0) {   // soot, thickest where the pieces tore apart; and the inside of the skin, seen where they did
+    float torn = min(min(abs(vAt.x - 7.7), abs(vAt.x + 9.4)), abs(abs(vAt.z) - 2.72));
+    float soot = uChar * clamp(0.35 + 1.1 * noise(vAt.xz * 1.3) - 0.22 * torn + 0.5 * (1.0 - smoothstep(-10.0, 4.0, vAt.x)), 0.0, 1.0);
+    paint = mix(paint, vec3(0.022, 0.021, 0.020), 0.86 * soot);
+    rough = mix(rough, 0.9, soot);
+    #ifdef DOUBLE_SIDED
+      if (!gl_FrontFacing) {   // green primer, frames across it every half metre and stringers along
+        vec2 f = vec2(vAt.x / 0.52, (abs(vAt.z) + 0.7 * vAt.y) / 0.34), e = abs(fract(f) - 0.5), w = fwidth(f);
+        float ribs = max(1.0 - smoothstep(0.07, 0.07 + w.x + 0.02, e.x), 0.7 * (1.0 - smoothstep(0.05, 0.05 + w.y + 0.02, e.y)));
+        paint = mix(vec3(0.045, 0.052, 0.022), vec3(0.16, 0.17, 0.075), ribs) * (1.0 - 0.8 * soot); rough = 0.8; metal = 0.0;
+      }
+    #endif
+  }
   diffuseColor.rgb = paint;
 `;
 
@@ -341,7 +355,7 @@ export function craftMaterial(detail) {
     uMarks: { value: marks }, uGlow: { value: new Float32Array(8) }, uGlowTint: { value: Array.from({ length: 8 }, () => new THREE.Vector3(1, 1, 1)) },
     uHot: { value: new THREE.Vector3(0, 0, 0) }, uLamp: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, -1e4, 1)) },
     uLampColour: { value: Array.from({ length: 4 }, () => new THREE.Vector3()) }, uFlow: { value: new THREE.Vector3(0, -1, 0) }, uFlowColour: { value: new THREE.Vector3() },
-    uFill: { value: new THREE.Vector3() }, uNight: { value: 0 }, uPrint: { value: new THREE.Vector4(1, 0.17, 0.2, 0.4) }, uSky: { value: 1 }, uSky2: { value: 1 }, uPanel: { value: blank }, uSunAt: { value: new THREE.Vector3(0, 1, 0) }, uCabin: { value: new THREE.Vector3() },
+    uFill: { value: new THREE.Vector3() }, uNight: { value: 0 }, uPrint: { value: new THREE.Vector4(1, 0.17, 0.2, 0.4) }, uSky: { value: 1 }, uSky2: { value: 1 }, uPanel: { value: blank }, uSunAt: { value: new THREE.Vector3(0, 1, 0) }, uCabin: { value: new THREE.Vector3() }, uChar: { value: 0 },
   };
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 1 });
   m.defines = { ...m.defines, DETAIL: detail };

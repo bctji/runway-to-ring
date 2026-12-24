@@ -85,7 +85,7 @@ test('from the ground: V has a place there, the caption counts to the core\'s ho
       for (let i = 0; i < 60 && !(o.ctx.boom.heard && o.ctx.boom.heard.waiting > 0); i++) { o.core.step(25); await frame(1); }
       await frame(2);
       const e = o.ctx.boom.heard, note = document.getElementById('ground-note').textContent, camera = [...o.ctx.cam];
-      o.command('view');
+      do o.command('view'); while (o.ctx.VIEWS[o.state.view] !== 'chase');   // on round to the first: the flyby, next after this, has a lens of its own (fx.js)
       await frame(2);
       return { views, note0, note, own: spot.own, h: camera, calm, next: e.nextT, t: o.core.s.t, after: document.getElementById('ground-note').textContent, fov: o.ctx.camera.fov };
     });
