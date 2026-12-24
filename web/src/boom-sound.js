@@ -21,7 +21,7 @@ const DRIVE_AT = 70, DRIVE = 0.13;   // m, and the drive's level there at full t
 // How far off the drive is still heard: its level goes as the distance to this power, for a loudspeaker has not the ear's range (chosen)
 const FAR = 0.55;
 // What a boom and its roll, whose samples peak at 1, are played at into their ceiling.
-const HIT = 1.3, ROLL = 0.85;
+const HIT = 1.3, ROLL = 1.1;
 
 const gainOf = (ac, v = 0) => { const g = ac.createGain(); g.gain.value = v; return g; };
 const filter = (ac, type, hz, q) => { const f = ac.createBiquadFilter(); f.type = type; f.frequency.value = hz; f.Q.value = q; return f; };
@@ -229,7 +229,7 @@ export class BoomSound {
     this.play(ac, w, t - LEAD, HIT * k, pan, loud);
     if (tail) {
       this.play(ac, this.rollOf(ac, 0.12, 900), t + 0.09, ROLL * k, 0, loud);
-      engine.duck?.({ t: now, depth: 18, attack: 0.05, hold: 1.5, release: 3.5 });   // while it rolls away
+      engine.duck?.({ t: now, depth: 18, attack: 0.05, hold: 2.2, release: 3.6 });   // while it rolls away
     }
   }
 

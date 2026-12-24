@@ -105,7 +105,7 @@ export const boom = {
   forget() {
     this.flown.clear();
     Object.assign(this, {
-      last: null, seen: null, event: null, blows: [], hits: [], over_: {}, shells: [], least: 0, lastFull: -1e9, home: false, west: 0, field: null, eye: null, letGo: false, rate: 0, beside: null, spot: null, heard: null, near: null, run: 0, gauge: 0, shown: '', glare: [1, 1, 1],
+      last: null, seen: null, event: null, blows: [], hits: [], over_: {}, shells: [], least: 0, lastFull: -1e9, home: false, west: 0, field: null, eye: null, letGo: false, rate: 0, under1: -1, beside: null, spot: null, heard: null, near: null, run: 0, gauge: 0, shown: '', glare: [1, 1, 1],
     });
     this.ground?.clear();
     this.sound?.forget();
@@ -360,6 +360,10 @@ export const boom = {
     this.near = b.mach > 1 ? nearShocks(core) : this.near;
     if (this.near) this.near.grown = fast && fast.begun ? grownBy(t - fast.from) : 1;
     this.least = Math.min(this.least, b.mach);
+    // The core counts a passage in the step after it. In between the craft is past Mach 1 and the count is what it was under it: that is
+    // Mach 1 itself, and has its cloud (it had none, for the one frame that matters most).
+    if (b.mach < 1) this.under1 = b.crossings + b.downs;
+    const due = b.mach >= 1 && b.crossings + b.downs === this.under1;
     this.crossings(ctx, view);
     this.ears(ctx, view);
     this.thrown(ctx, view, cam, t);
@@ -376,7 +380,7 @@ export const boom = {
     if (this.vapour) {
       this.vapour.none();
       this.torn.none();
-      const cling = ev && since < 1.5, on = cling ? clingOf(since, ev.air * ev.k) : discOf(b.mach, -1, air * smooth(0, 0.9, t - (b.crossUp < 0.5 && b.downs > 0 ? b.crossT : -1e9))), off = ev && since < 0.7 ? discOf(1, since, ev.air * ev.k) : null;
+      const cling = ev && since < 1.5, on = cling ? clingOf(since, ev.air * ev.k) : discOf(due ? 1 : b.mach, -1, air * smooth(0, 0.9, t - (b.crossUp < 0.5 && b.downs > 0 ? b.crossT : -1e9))), off = ev && since < 0.7 ? discOf(1, since, ev.air * ev.k) : null;
       if (near && view !== 'cockpit' && (on.thick > 0.004 || (off && off.thick > 0.004))) {
         const press = b.mach > 0.1 ? s.qbar / (0.7 * b.mach * b.mach) : 0, seconds = (SHOULDER - on.shock) / Math.max(s.tas, 100), c = condense(Math.min(low, 9000), clamp(b.mach, 0.97, 1), b.temp, press, seconds);
         // the air is not evenly damp: the cloud beats as the craft runs through it
@@ -388,7 +392,7 @@ export const boom = {
         if (!this.vapour.mesh.visible) this.vapour.depth.draw(ctx.renderer, ctx.craft, ctx.camera, ctx.renderer.domElement.width, ctx.renderer.domElement.height);
       }
       // from the seat: the same air going by the canopy
-      const thick = view !== 'cockpit' ? 0 : cling ? 0.82 * (1 - smooth(0.04, 0.42, since)) * ev.k * ev.air : b.mach < 1 ? 0.62 * smooth(0.955, 1, b.mach) ** 1.6 * air : 0;
+      const thick = view !== 'cockpit' ? 0 : cling ? 0.82 * (1 - smooth(0.04, 0.42, since)) * ev.k * ev.air : b.mach < 1 || due ? 0.62 * smooth(0.955, 1, b.mach) ** 1.6 * air : 0;
       this.stream.set(thick * (this.calm ? 0.6 : 1), three(this.airway(s, ctx.axes)), this.run, light, ev ? 0.25 * flashOf(since) * ev.k * ev.air : 0);
     }
     // the torn rings; each thins as it comes over the eye, which is to see the blow and not a fog
@@ -514,18 +518,20 @@ export const boom = {
     for (const h of this.shells) {
       const age = t - h.t;
       if (age < 0) continue;
-      if (!h.c) { const q = this.flown.at(h.t) || this.flown.newest; h.c0 = add(q.P, scale(q.fwd, h.at)); h.wind = q.wind; h.a = q.a; h.way = q.dir; }
+      if (!h.c) { const q = this.flown.at(h.t) || this.flown.newest; h.c0 = add(q.P, scale(q.fwd, h.at)); h.wind = q.wind; h.a = q.a; h.way = q.dir; h.gap = -length(sub(cam, h.c0)); h.gapAt = h.t; }
       h.c = add(h.c0, scale(h.wind, age));
-      const o = shellOf(age, h.a || sound, h.hard), far = length(sub(cam, h.c));
+      const o = shellOf(age, h.a || sound, h.hard), far = length(sub(cam, h.c)), gap = o.r - far, was = { gap: h.gap, at: h.gapAt };
+      h.gap = gap; h.gapAt = t;
       Object.assign(h, { r: o.r, w: o.w, tear: o.tear, veil: o.k, bend: o.bend, on: o.k > 1e-5 });
       if (view === GROUND_VIEW) { h.veil *= 1 - smooth(120, 260, o.r); h.bend *= 1 - smooth(120, 260, o.r); h.hit = true; h.hitAt = 1e9; continue; }
       if (h.hit || view === 'from the Ring') continue;
       const aboard = view === 'cockpit';
-      if (!aboard && far >= o.r) continue;
+      if (!aboard && gap <= 0) continue;
       h.hit = true;
       h.hitAt = t;   // once it has gone over the eye there is no more of it to see but what is behind
       if (age > 1.2) continue;
-      const back = aboard ? age : clamp((o.r - far) / (2 * (h.a || sound)), 0, Math.max(0, ctx.dt)), up = ctx.up;
+      // when it was there, between the last frame and this one: however few the frames, the two are as far apart as they are
+      const back = aboard ? age : was.gap < 0 ? ((t - was.at) * gap) / (gap - was.gap) : 0;
       this.struckBy(ctx, { t: t - back, which: h.which, k: h.hard, from: aboard ? scale(ctx.axes.fwd, 1) : sub(h.c, cam), aboard, far });
     }
     this.shells = this.shells.filter((h) => t - h.t < 2.5);
