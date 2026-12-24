@@ -402,7 +402,9 @@ export const sky = {
     // the Milky Way only to an eye with no Sun and no sunlit ground to dazzle it: a trace by day in orbit, all of it by night
     if (this.milky) {
       const dip = Math.acos(Math.min(1, RE / (RE + Math.max(0, ctx.alt)))), high = Math.asin(Math.max(-1, Math.min(1, dot(sunSite, up)))) + dip;
-      this.milkyUniforms.uSeen.value = 0.15 * dark * dark * (0.1 + 0.9 * clamp01(-high / 0.12));
+      const seen = this.milkyUniforms.uSeen.value = 0.15 * dark * dark * (0.1 + 0.9 * clamp01(-high / 0.12));
+      // it lies over most of the sky, so where nothing of it would come through it is not drawn; and a phone goes without the trace by day
+      this.milky.visible = seen > (ctx.quality.name === 'low' ? 0.02 : 0.0015);
     }
     if (this.planetsAt === null || Math.abs(k.jd - this.planetsAt) > 0.02) {   // where they are, every half hour of the flight's clock
       this.planetsAt = k.jd;
