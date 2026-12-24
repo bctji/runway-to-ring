@@ -6,9 +6,9 @@
 import { AUTO } from './core.js';
 import { fixed, fmtDistance } from './hud.js';
 
-export const GUARD_OUT = ['on', 'flying', 'doing', 'silent', 'low', 'keep', 'left', 'close', 'wayE', 'wayN', 'wayU', 'load', 'saves', 'since', 'hopeless'];
+export const GUARD_OUT = ['on', 'flying', 'doing', 'silent', 'low', 'keep', 'left', 'close', 'wayE', 'wayN', 'wayU', 'load', 'saves', 'since', 'hopeless', 'off'];
 export const GUARD_NO = { none: 0, crew: 1, ground: 2, deck: 3, high: 4, wreck: 5 };
-export const GUARD_DO = { none: 0, roll: 1, pull: 2, stand: 3, flare: 4, ease: 5, glide: 6 };
+export const GUARD_DO = { none: 0, roll: 1, pull: 2, stand: 3, flare: 4, ease: 5, glide: 6, brake: 7, away: 8, hover: 9 };
 export const SHOW_S = 4;   // orbit_guard.h's OC_GUARD_SHOW_S: how long before it takes the craft the hands begin to close
 
 // ---- the switch ---------------------------------------------------------------------------------------------
@@ -37,9 +37,18 @@ export function doingText(doing) {
     case GUARD_DO.flare: return 'letting it down softly';
     case GUARD_DO.ease: return 'clear: easing out of it';
     case GUARD_DO.glide: return 'gliding it down';
+    case GUARD_DO.brake: return 'stopping it short';
+    case GUARD_DO.away: return 'going round';
+    case GUARD_DO.hover: return 'stopping it to a hover';
     default: return '';
   }
 }
+
+// What it keeps the craft off near the Ring, by orbit_dock.h's hits; '' for the ground, which goes without saying.
+export function offText(off) {
+  return ['', 'the Ring\'s hull', 'the Ring\'s roof', 'a rim wall', 'a spoke', 'the hub', 'the port', 'the Ring\'s floor', 'a bulkhead', 'a radiator', 'the solar mast', 'a yoke'][Math.round(off || 0)] || '';
+}
+const nearRing = (g, s) => s.alt > 45000 && Math.round(g.doing) > 0;
 
 const byHand = (s) => Math.round(s.auto) === AUTO.off && !(s.crashed > 0);
 
@@ -50,6 +59,7 @@ const has = (g, s) => g.flying > 0.5 && !(s.crashed > 0);
 export function guardLines(g, s, narrow = false) {
   if (!byHand(s) && !has(g, s)) return [];
   const no = Math.round(g.silent);
+  if (!(g.on > 0.5) && s.ringRange < 8000) return [narrow ? 'GUARD off' : 'GUARD off: the Ring is real'];
   if (!(g.on > 0.5)) return s.alt < 45000 ? [narrow ? 'GUARD off' : 'GUARD off: the ground is real'] : [];
   if (no === GUARD_NO.high || no === GUARD_NO.wreck) return [];
   if (g.flying > 0.5) return [`GUARD ${narrow ? 'FLIES' : `FLIES: ${doingText(g.doing)}`}  ${fixed(g.load, 1)} g`];
@@ -61,8 +71,10 @@ export function guardLines(g, s, narrow = false) {
 export function guardStatus(g, s, touch = false) {
   if (!has(g, s)) return null;
   const off = `${touch ? 'GUARD' : 'Shift-G'}: off`;
+  const kept = offText(g.off), from = kept ? ` · OFF ${kept.toUpperCase()}` : '';
+  if (nearRing(g, s) && !(g.hopeless > 0.5)) return { line: `GUARD · ${doingText(g.doing).toUpperCase()}${from}`, hint: `yours again as soon as it is clear · ${off}` };
   if (!byHand(s) && !(g.hopeless > 0.5)) return { line: `GUARD · ${doingText(g.doing).toUpperCase()}`, hint: 'the crew has it as soon as it is clear of the ground' };
-  if (g.hopeless > 0.5) return { line: 'GUARD · TOO LOW TO BE SURE', hint: 'it flies the best there is from here' };
+  if (g.hopeless > 0.5) return { line: nearRing(g, s) ? 'GUARD · TOO NEAR TO BE SURE' : 'GUARD · TOO LOW TO BE SURE', hint: 'it flies the best there is from here' };
   if (s.prop <= 0) return { line: `GUARD · NO PROPELLANT · ${doingText(g.doing).toUpperCase()}`, hint: 'the softest arrival there is from here: without thrust it cannot save everything' };
   return { line: `GUARD · ${doingText(g.doing).toUpperCase()}`, hint: `yours again as soon as it is clear of the ground · ${off}` };
 }

@@ -158,6 +158,8 @@ export class Input {
     this.padsRefused = false;   // the page's host may forbid it to read them
     this.stick = { pitch: 0, roll: 0, yaw: 0, lookX: 0, lookY: 0 };   // a flight stick's own, for the walk
     this.given = [];            // the commands the sticks' buttons gave in the last frame
+    this.throttleBy = null;     // who moved the throttle last: 'keys', the 'screen', a 'lever', or null, something else that set it
+    this.throttleHeld = false;
     this.glance = { x: 0, y: 0, az: 0, el: 0, way: 1 };
     window.addEventListener('keydown', (e) => this.key(e, true));
     window.addEventListener('keyup', (e) => this.key(e, false));
@@ -221,11 +223,12 @@ export class Input {
     const setThrottle = (e) => {
       const r = throttle.getBoundingClientRect();
       this.hands.throttle = clamp(1 - (e.clientY - r.top) / r.height, 0, 1);
+      this.throttleOnScreen = true;
       this.commands.push('hand-throttle');
     };
     throttle.addEventListener('pointerdown', (e) => { throttle.setPointerCapture(e.pointerId); this.throttleDrag = true; setThrottle(e); e.stopPropagation(); });
     throttle.addEventListener('pointermove', (e) => { if (this.throttleDrag) setThrottle(e); });
-    throttle.addEventListener('pointerup', () => { this.throttleDrag = false; });
+    for (const end of ['pointerup', 'pointercancel']) throttle.addEventListener(end, () => { this.throttleDrag = false; });
     for (const b of buttons) b.addEventListener('click', (e) => { this.commands.push(b.dataset.cmd); e.stopPropagation(); });
     this.throttleFill = fill;
   }
@@ -246,7 +249,8 @@ export class Input {
     try { list = navigator.getGamepads ? navigator.getGamepads() : []; this.padsRefused = false; } catch { this.padsRefused = true; }   // a frame may refuse gamepads
     const c = this.hands;
     // the throttle set by another hand since the last frame, a key's (Z, X), the screen's, a crew's handing over: the lever lets go
-    if (this.throttleWas !== undefined && c.throttle !== this.throttleWas) this.pads.letGo();
+    if (this.throttleWas !== undefined && c.throttle !== this.throttleWas) { this.pads.letGo(); this.throttleBy = this.throttleOnScreen ? 'screen' : null; }
+    this.throttleOnScreen = false;
     const p = this.pads.read(list, dt);
     pitch += p.pitch; roll += p.roll; yaw += p.yaw + this.touchYaw; tx += p.tx; ty += p.ty; tz += p.tz;
     throttleRate += p.rate;
@@ -263,11 +267,14 @@ export class Input {
     if (throttleRate !== 0) {
       this.pads.letGo();
       c.throttle = clamp(c.throttle + throttleRate * dt, 0, 1);
+      this.throttleBy = 'keys';
     } else if (p.lever) {
       c.throttle = p.lever.at;
+      this.throttleBy = 'lever';
       if (p.took) this.commands.push('hand-throttle');
     }
     this.throttleWas = c.throttle;
+    this.throttleHeld = throttleRate !== 0 || Boolean(this.throttleDrag);   // a hand on it now: ring-fly.js, leverBack
     if (p.moving > 0.5 && !this.flown) this.commands.push('hand-throttle');   // a hand on the stick: the tour ends, as on the keys
     this.flown = p.moving > 0.2 && (this.flown || p.moving > 0.5);
     // the toes brake while they press, and let the brakes go with them, the parking brake too, as an airliner's do

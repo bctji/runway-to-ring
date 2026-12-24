@@ -87,6 +87,8 @@ enum {
     OC_RA_WIND_ACROSS,     /* m/s, toward +axis */
     OC_RA_WIND_UP,         /* m/s */
     OC_RA_REFUSED,         /* OC_RING_NO_*: why oc_world last refused; in either world */
+    OC_RA_PITCH_DEG,       /* the craft's attitude over the Ring's floor, whose up is the way to the axis: the nose over its level */
+    OC_RA_BANK_DEG,        /* and the bank, right wing down +; what the hand-flying law holds in the Ring's air */
     OC_RA_COUNT
 };
 const double* oc_ring_air_out(void);

@@ -60,7 +60,11 @@ enum {
     OC_GUARD_DO_STAND = 3,   /* too slow for the wing: standing on the drive */
     OC_GUARD_DO_FLARE = 4,   /* the gear down and the ground there: taking the sink off a landing */
     OC_GUARD_DO_EASE = 5,    /* the ground is cleared: easing onto a climb, to hand the craft back */
-    OC_GUARD_DO_GLIDE = 6    /* no propellant: making the speed last to a landing */
+    OC_GUARD_DO_GLIDE = 6,   /* no propellant: making the speed last to a landing */
+    /* near the Ring (ring_guard.cpp) */
+    OC_GUARD_DO_BRAKE = 7,   /* stopping short of something, among the stars */
+    OC_GUARD_DO_AWAY = 8,    /* too fast to stop: going round it */
+    OC_GUARD_DO_HOVER = 9    /* over the Ring's floor: stopping with it, to a hover */
 };
 
 /* indices into oc_guard_out() */
@@ -80,6 +84,7 @@ enum {
     OC_GUARD_SAVES,       /* how often it has taken the craft in this flight */
     OC_GUARD_SINCE,       /* s since it last took the craft or gave it back */
     OC_GUARD_HOPELESS,    /* 1 while even the recovery does not clear the ground from here: it flies the best it has */
+    OC_GUARD_OFF,         /* while it flies: what it keeps the craft from, orbit_dock.h's OC_DOCK_HIT_*; 0 the ground */
     OC_GUARD_COUNT
 };
 #define OC_GUARD_LEFT_MOST 99.0  /* s: what LEFT reads when nothing is closing */

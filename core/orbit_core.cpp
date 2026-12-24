@@ -395,7 +395,7 @@ Deriv deriv(const State& s, double t, V3 r, V3 v, Q q, V3 w, double prop) {
 }
 
 // One RK4 step of h from time t.
-static void rk4(State& s, double h, double t) {
+void rk4(State& s, double h, double t) {
     auto qadd = [](Q a, Q b, double k) { return Q{a.w + b.w * k, a.x + b.x * k, a.y + b.y * k, a.z + b.z * k}; };
     const Deriv k1 = deriv(s, t, s.r, s.v, s.q, s.w, s.prop);
     const Deriv k2 = deriv(s, t + h / 2, s.r + k1.rd * (h / 2), s.v + k1.vd * (h / 2), qadd(s.q, k1.qd, h / 2), s.w + k1.wd * (h / 2), s.prop + k1.propd * h / 2);
