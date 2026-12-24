@@ -145,7 +145,11 @@ Laid laid(double h, double x, double y, bool fine) {
     if (w.any && w.s > 0) {
         if (w.fall < 400) {   // about the falls the floor is what they make it
             h += (w.z - h) * smooth(1.12 * w.floor, 0.90 * w.floor, w.off);
-            if (w.off < w.floor) wet = std::fmax(wet, w.fall > -60 ? 30 : wet);
+            if (w.fall > -1) { if (w.off < w.floor) wet = std::fmax(wet, 30.0); }
+            else {   // the pool they have dug, round at its lower end
+                const double a = (w.fall + 150) / 150, b = w.off / (0.80 * w.floor), d = a > 0 ? (1 - std::sqrt((1 - a) * (1 - a) + b * b)) * 90 : -127;
+                if (d > -40) { wet = std::fmax(wet, d); h = d > 0 ? w.z : w.z + (std::fmax(h, w.z + 1.5) - w.z) * smooth(0, 14, -d); }
+            }
         } else if (!w.lake && w.off < 1.1 * w.floor) { const double up = w.floor > 380 ? 40 : 14; h += (clampd(h, w.z, w.z + up) - h) * smooth(1.1 * w.floor, 0.86 * w.floor, w.off); }
         if (w.lake && w.off < 1.7 * w.floor + 60 && h < RANGE_LAKE + 60) { wet = std::fmax(wet, clampd((RANGE_LAKE - h) * 1.5, -127, 127)); if (h < RANGE_LAKE) h = RANGE_LAKE; }
         else if (w.off < w.floor) river(w, 0);
@@ -176,16 +180,17 @@ void layFloors() {
 }
 
 // The ground at a corner of the net: OC_RANGE_TOLD numbers (orbit_range.h).
-float corner(int i, int j, float* told_ = nullptr) {
+float corner(int i, int j, float* told_ = nullptr, double apart = OC_RANGE_NET_M) {
     float none[TOLD], *t = told_ ? told_ : none;
     t[0] = t[1] = 0;
     t[2] = -127;
     if (i <= 0 || j <= 0 || i >= SIDE || j >= SIDE) return 0;
     rock::Place p{i * OC_RANGE_NET_M - RANGE_HALF, j * OC_RANGE_NET_M - RANGE_HALF, 0, 0, 0};
     p.h = clampd(coarse((double)i / NET, (double)j / NET, &p.gx, &p.gy), 0, OC_RANGE_TOP_M);
-    t[1] = (float)p.h;
     if (p.h <= 0) return 0;
     double h = p.h;
+    const double own = rock::detail(p, apart), wider = told_ ? (apart < OC_RANGE_WIDE_M ? rock::detail(p, OC_RANGE_WIDE_M) : own) : 0;
+    t[1] = (float)clampd(p.h + wider, 0, OC_RANGE_TOP_M);
     const double wide = 2 * RANGE_HALF / ROUGH;
     if (watered[(int)((p.y + RANGE_HALF) / wide) * ROUGH + (int)((p.x + RANGE_HALF) / wide)]) {
         const Laid f = laid(h, p.x, p.y, true);
@@ -197,8 +202,11 @@ float corner(int i, int j, float* told_ = nullptr) {
         const double lake = (w(0, 0) * (1 - u) + w(1, 0) * u) * (1 - v) + (w(0, 1) * (1 - u) + w(1, 1) * u) * v;
         if (h < RANGE_LAKE + 3 && h > RANGE_LAKE - 3 && lake > -40 && f.wet < 0.5) t[2] = (float)lake;
         const double dry = smooth(0, 30, -(double)t[2]);
-        h = t[2] > 0 ? (f.wet > 0 ? f.h : RANGE_LAKE) : f.h + rock::detail(p) * dry;
-    } else h += rock::detail(p);
+        double land = f.h;
+        if (t[2] <= 0 && t[2] > -36 && lake > -36 && land > RANGE_LAKE && land < RANGE_LAKE + 60) land = RANGE_LAKE + (land - RANGE_LAKE) * smooth(0, 36, -(double)t[2]);   // a shore, and no cut bank
+        h = t[2] > 0 ? (f.wet > 0 ? f.h : RANGE_LAKE) : land + own * dry;
+        t[1] = (float)clampd(t[2] > 0 ? h : land + wider * dry, 0, OC_RANGE_TOP_M);
+    } else h += own;
     return t[0] = (float)clampd(h, 0, OC_RANGE_TOP_M);
 }
 
@@ -313,6 +321,18 @@ double oc_range_height(double lat, double lon) {
     return oc::rangeHeight(oc::axesAt(lat, lon).u * oc::RE);
 }
 const short* oc_range_table(void) { oc::prepare(); return oc::table; }
+const float* oc_range_wide(int i, int j) {
+    static float h[(OC_RANGE_TILE + 1) * (OC_RANGE_TILE + 1) * OC_RANGE_TOLD];
+    const int per = (int)(OC_RANGE_WIDE_M / OC_RANGE_NET_M), n = oc::SIDE / per / OC_RANGE_TILE;
+    oc::prepare();
+    float* t = h;
+    for (int q = 0; q <= OC_RANGE_TILE; ++q) for (int p = 0; p <= OC_RANGE_TILE; ++p, t += OC_RANGE_TOLD) {
+        t[0] = t[1] = 0;
+        t[2] = -127;
+        if (i >= 0 && j >= 0 && i < n && j < n) oc::corner((i * OC_RANGE_TILE + p) * per, (j * OC_RANGE_TILE + q) * per, t, OC_RANGE_WIDE_M);
+    }
+    return h;
+}
 const signed char* oc_range_wet(void) { oc::prepare(); return oc::wetted; }
 const float* oc_range_tile(int i, int j) {
     static const float none[(OC_RANGE_TILE + 1) * (OC_RANGE_TILE + 1) * OC_RANGE_TOLD] = {};

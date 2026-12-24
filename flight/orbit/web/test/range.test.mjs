@@ -9,7 +9,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Core, START } from '../src/core.js';
 import { RE, latLonOf } from '../src/frames.js';
-import { FINE, RANGE, RangeLand, SQUARES, WAY, choose, mapFrom, sizeOf } from '../src/range-land.js';
+import { RANGE, RangeLand, SQUARES, WAY, WIDE, choose, mapFrom, sizeOf } from '../src/range-land.js';
 
 const here = dirname(fileURLToPath(import.meta.url)), core_ = join(here, '..', '..', 'core');
 const built = resolve(process.env.ORBIT_CORE || join(here, '..', '..', 'build-wasm', 'orbit_core.js'));
@@ -21,7 +21,7 @@ const dice = (n) => { let s = n * 2654435761 >>> 0 || 1; return () => { s ^= s <
 test('the page and the headers tell of one Range', () => {
   const h = readFileSync(join(core_, 'orbit_range.h'), 'utf8'), plan = readFileSync(join(core_, 'range_plan.h'), 'utf8');
   const is = (name) => Number(new RegExp(`#define ${name} (-?[0-9.]+)`).exec(h)[1]);
-  assert.deepEqual([RANGE.lat, RANGE.lon, RANGE.half, RANGE.net, RANGE.tile, RANGE.table, RANGE.top, RANGE.units, RANGE.told], ['LAT', 'LON', 'OUT_M', 'NET_M', 'TILE', 'TABLE', 'TOP_M', 'UNITS', 'TOLD'].map((n) => is(`OC_RANGE_${n}`)));
+  assert.deepEqual([RANGE.lat, RANGE.lon, RANGE.half, RANGE.net, RANGE.tile, RANGE.table, RANGE.top, RANGE.units, RANGE.told, RANGE.wide], ['LAT', 'LON', 'OUT_M', 'NET_M', 'TILE', 'TABLE', 'TOP_M', 'UNITS', 'TOLD', 'WIDE_M'].map((n) => is(`OC_RANGE_${n}`)));
   assert.equal(RANGE.out, Number(/RANGE_OUT = ([0-9.]+)/.exec(plan)[1]));
   assert.equal(RANGE.cell, Number(/RANGE_CELL = ([0-9.]+)/.exec(plan)[1]));
   const names = [...h.slice(h.indexOf('OC_WAY_X = 0')).matchAll(/OC_WAY_([A-Z]+)/g)].map((m) => m[1].toLowerCase());
@@ -43,12 +43,16 @@ test('a place is where the core has it, by the map and by latitude and longitude
   assert.ok(worst < 0.002, `what is drawn and what is met differ by ${worst} m`);
 });
 
-test('the coarse table is the net at every eighth corner, so that the far ground meets the near', { skip }, async () => {
-  const L = await land(), r = dice(9);
-  for (let k = 0; k < 600; k++) {
-    const i = 200 + Math.floor(r() * 1600), j = 200 + Math.floor(r() * 1600), t = L.tile(i >> 2, j >> 2), plain = t[RANGE.told * (((j & 3) * 8) * 33 + (i & 3) * 8) + 1];
-    assert.ok(Math.abs(plain - L.table[j * RANGE.table + i] / RANGE.units) < 1e-3, `${plain} against ${L.table[j * RANGE.table + i] / RANGE.units} at ${i}, ${j}`);
+test('where one net gives way to the next they have the same ground', { skip }, async () => {
+  const L = await land(), r = dice(9), N = RANGE.told, at = (t, p, q) => t[N * (q * 33 + p) + 0], as = (t, p, q) => t[N * (q * 33 + p) + 1];
+  let off = 0;
+  for (let k = 0; k < 500; k++) {
+    // the net's second number is the wide net's first, at every fourth corner
+    const i = 30 + Math.floor(r() * 66), j = 30 + Math.floor(r() * 66), wide = L.tileWide(i, j).slice(), p = Math.floor(r() * 32), q = Math.floor(r() * 32), a = i * 32 + p, b = j * 32 + q;   // of the wide net
+    const net = L.tile((a * 4) >> 5, (b * 4) >> 5);
+    off = Math.max(off, Math.abs(as(net, (a * 4) & 31, (b * 4) & 31) - at(wide, p, q)));
   }
+  assert.ok(off < 1e-3, `they differ by up to ${off.toFixed(3)} m`);
 });
 
 test('what is chosen covers the ground once, finely where one is near, and in a number a laptop can draw', { skip }, async () => {
@@ -70,8 +74,8 @@ test('what is chosen covers the ground once, finely where one is near, and in a 
     }
   }
   // the net's corners not at hand yet: the table's do
-  choose(L, [0, 0, 4000], 2, () => false, () => true, (x, y, level) => assert.ok(level >= FINE));
-  assert.equal(sizeOf(FINE), SQUARES * RANGE.cell);
+  choose(L, [0, 0, 4000], 2, () => false, () => true, (x, y, level) => assert.ok(level >= WIDE));
+  assert.equal(sizeOf(WIDE), SQUARES * RANGE.cell * 4);
 });
 
 test('the Way as the page has it is a loop on the ground', { skip }, async () => {

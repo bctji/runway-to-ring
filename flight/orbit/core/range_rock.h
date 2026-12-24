@@ -59,8 +59,8 @@ inline void gullies(double x, double y, double wide, double ax, double ay, uint3
 
 struct Place { double x, y, h, gx, gy; };   // on the map, m; the table's height there and its slope
 
-// m to add to the table's height.
-inline double detail(const Place& p) {
+// m to add to the table's height: all of it, or no more than a net of places `apart` m from each other can carry.
+inline double detail(const Place& p, double apart = 4) {
     const double s = std::sqrt(p.gx * p.gx + p.gy * p.gy), worn = step(0.18, 0.66, s);
     double add = 0;
     if (worn > 0) {
@@ -68,7 +68,7 @@ inline double detail(const Place& p) {
         // on a slope it runs down, which in height is so many times more
         const double stones = step(0.52, 0.60, s) * (1 - step(0.68, 0.80, s)), cut = worn * (1 - 0.70 * stones) * (0.85 + 0.45 * swell(p.x / 610, p.y / 610, 11)) * (s > 1 ? s : 1);
         double gx = p.gx, gy = p.gy, wide = 236, tall = 11 * cut;
-        for (int k = 0; k < 5; ++k) {
+        for (int k = 0; k < 5 && wide > 3.4 * apart; ++k) {
             const double g = std::sqrt(gx * gx + gy * gy) + 1e-9, ax = -gy / g, ay = gx / g;
             double run, lean;
             gullies(p.x, p.y, wide, ax, ay, 71 + 13 * k, &run, &lean);
@@ -86,7 +86,7 @@ inline double detail(const Place& p) {
         const double z = p.h + add + 0.055 * p.x - 0.030 * p.y + 22 * swell(p.x / 430, p.y / 430, 21) + 6 * swell(p.x / 83, p.y / 83, 22), bed = z / 61 + 0.42 * swell(z / 95, 0.5, 24);
         const double kind = step(-0.45, 0.35, swell(p.x / 2700, p.y / 2700, 23)), broken = step(-0.55, 0.45, swell(p.x / 170, z / 120 + p.y / 170, 25));   // some massifs are of beds, and some of one piece
         const auto ledge = [](double t) { t -= whole(t) + 0.5; return t * (4 * t * t - 1); };   // -0.19 to 0.19, nought at each bed's edge, where the ground is steepest
-        add += bare * (0.25 + 0.75 * kind) * broken * (61 * 0.62 * ledge(bed) + 61 * 0.20 * ledge(3.0 * bed + 0.3));
+        add += bare * (0.25 + 0.75 * kind) * broken * (61 * 0.62 * ledge(bed) + (apart > 6 ? 0 : 61 * 0.20 * ledge(3.0 * bed + 0.3)));
     }
     return add;
 }

@@ -23,6 +23,13 @@ function make() {
   } catch (e) { failed = `The mountains cannot be drawn: ${e.message || e}`; }
 }
 
+// Whether an eye at a place has the Sun: the way to it followed over the coarse table.
+function inSun(c, eye) {
+  const s = c.earth.uniforms.uSun.value.toArray(), way = (v) => { const t = c.frames.three(v); return t[0] * s[0] + t[1] * s[1] + t[2] * s[2]; }, d = [way(map.E), way(map.N), way(map.U)];
+  let clear = 1;
+  for (let r = 120; r < 26000 && clear > 0; r *= 1.22) clear = Math.min(clear, Math.max(0, 0.5 + (eye[2] + d[2] * r - land.rough(eye[0] + d[0] * r, eye[1] + d[1] * r)) / (60 + 0.02 * r)));
+  return clear;
+}
 // An eye down between walls opens: by how much of the sky the ground hides from it, along sixteen ways, less one way and the other smoothly as it goes.
 let opened = 1;
 function adapt(c, eye) {
@@ -33,7 +40,7 @@ function adapt(c, eye) {
     for (let r = 90; r < 3200; r *= 1.55) up = Math.max(up, (land.rough(eye[0] + dx * r, eye[1] + dy * r) - eye[2]) / r);
     shut += up / Math.hypot(1, up) / 16;
   }
-  const want = 1 + 1.15 * Math.min(1, Math.max(0, (shut - 0.30) / 0.50));
+  const want = 1 + 0.9 * Math.min(1, Math.max(0, (shut - 0.26) / 0.46)) + 0.35 * (1 - inSun(c, eye));
   opened = c.state.cut || c.range.look ? want : opened + (want - opened) * (1 - Math.exp(-c.dt / 1.6));
   c.earth.adapt = opened;
 }
