@@ -201,7 +201,7 @@ flight earns nothing, and with nerve off, which is how the core starts, nothing 
 and in at the next street 90 m up, 23,928, six of them; the same ten metres lower, 25,128 beside the craft, and then the guard had it.
 
 From the tests (`test/test_nerve.cpp`, 10): hands off through the street, four gaps told as 55.2, 43.4, 59.3 and 43.0 m wide where the towers' own table says the same to
-0.1 m, and 9,645 points banked, 19,263 without the guard; the same four gaps a second time worth 670 where they were 1,350; ten made-up children who pull
+0.1 m, and 9,645 points banked, 19,323 without the guard; the same four gaps a second time worth 670 where they were 1,350; ten made-up children who pull
 at everything for a hundred seconds each: 22 acts, 12 saves, and never a score that is not whole.
 
 **The log** is a book of jobs, any of them in any order: `\`, or `?job=<id>` in the address. Each is a page with what the dispatcher says, what has to be done and two things
