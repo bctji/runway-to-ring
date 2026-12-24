@@ -92,7 +92,7 @@ export function plumeBox(e, reach = 1) {
 export function bulk(e, x) {
   const to = Math.max(e.radius, 0.45 * BELL.exit), out = BELL.exit + x * e.spread;
   if (to <= BELL.exit) return lerp(BELL.exit, to, smooth(0, Math.max(0.5, e.cell * 0.5), x)) + 0.045 * x;
-  return (out * to) / Math.pow(Math.pow(out, 3) + Math.pow(to, 3), 1 / 3) + lerp(0.045, 0.02, smooth(1, 1.8, to / BELL.exit)) * x;   // the smaller of the two, rounded
+  return Math.max(BELL.exit, (out * to) / Math.pow(Math.pow(out, 3) + Math.pow(to, 3), 1 / 3)) + lerp(0.045, 0.02, smooth(1, 1.8, to / BELL.exit)) * x;   // the smaller of the two, rounded, and never less than the mouth it leaves
 }
 
 // How much light the exhaust throws on what is near: in the air most of it comes from the first cells, a lamp close
