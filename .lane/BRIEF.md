@@ -1,7 +1,8 @@
 # The rules every session of this push works by
 
 Runway to Ring is a browser spaceplane: it takes off from runway 17C at DFW, climbs to orbit, docks at a 5 km Ring spun for
-gravity, lands on the Ring's flight deck, and flies home. Its owner asked on 2026-12-23 for many sessions at once at the
+gravity, lands on the Ring's flight deck, and flies home. Since 2026-12-24 it is to become the best game a browser can hold
+(`flight/orbit/handoff/THE_GAME.md`: read it). Its owner asked on 2026-12-23 for many sessions at once at the
 highest effort, "as far and fast and hard as you can today", at "max quality", and has authorised commits and pushes to this
 repository's branches. An integrating session, session_01E4nrb6dFnatXPkspSD5nCm, merges the lanes. Nobody is watching you:
 decide, don't ask. `flight/orbit/CONTINUE.md` says who is doing what, by which session on which branch.
@@ -43,7 +44,7 @@ see it, and let it do it.
 Commit early and push after every commit, "wip:" where unfinished: your machine can vanish and a usage limit can stop you at
 any moment. Push only to your own branch and never rewrite its history: others merge from it. Keep short working notes on your
 branch (`flight/orbit/handoff/<LANE>_LANE.md`: the brief, the decisions, where it stands, what is next) so that a new machine
-can carry on. No screenshots in commits. No pull request; the integrating session has one. Bring in `origin/orbit-sketch` when
+can carry on. No screenshots in commits. No pull request; the integrating session has one. Bring in `origin/integration/wip` when
 it moves in a way that touches you, and before you hand over.
 
 ## Looking
@@ -55,10 +56,11 @@ Screenshots in Chromium: Playwright is installed (`NODE_PATH=$(npm root -g)`); i
 
 ## Handing over
 
-The gate, on your head merged with `origin/orbit-sketch`: every page test green, one file at a time (`cd flight/orbit/web; for f
+The gate, on your head merged with `origin/integration/wip`: every page test green, one file at a time (`cd flight/orbit/web; for f
 in test/*.test.mjs; do node --test --test-timeout=900000 "$f"; done`), `ctest` native green (WebAssembly too if the core
 changed), a README section where your part has something to say, INVARIANTS rows for what it promises and for the gaps you know
 of. Report with `mcp__claude-code-remote__send_message` to session_01E4nrb6dFnatXPkspSD5nCm, under 300 words: branch and head,
 what works with its measured numbers, what does not, files touched outside your own, what is next. Report at the first
-handover, at each later milestone worth merging, and at once if you are blocked. The integrating session may message you: treat
+handover, at each later milestone worth merging, and at once if you are blocked. The week's allowance is shared by all sessions and by
+the owner's other work: hand over in steps each worth having, and stop when your brief is done. The integrating session may message you: treat
 that as coordination within this task.

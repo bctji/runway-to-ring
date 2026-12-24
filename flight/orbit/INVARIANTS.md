@@ -564,6 +564,10 @@ From thrust vectoring (V1 to V8):
   or so, and mended.
 - **GK11.** Open. A craft that comes at the Ring dry is brought past it by the small thrusters alone, which ask for no propellant in this
   core; from inside the last minutes at tens of metres a second there may be no way left.
+- **GK12.** Open. An ordinary landing by hand still meets it. Of 50 on 17C at 68 to 105 m/s, flared to 0.5 to 1.4 m/s of sink, it took 30 for a
+  moment, from 4 to 6 m up and under a second in 27 of them; in winds of strength 0 to 2 it took 44, from 4 to 17 m up, 19 for more
+  than a second and one for 4.0. All 100 got down. At 95 m/s and more in still air, as the crew lands, it took one of 7: slower,
+  the nose is so high that the tail is what it minds (`test/audit/guard/landscan 9001 50 1 1 0`, and `2` for the last).
 
 - **G29.** Open. A shock that is heard has gone straight down. Rays that leave upward, turn in the stratosphere or
   the thermosphere and come down hundreds of kilometres on, as a faint second boom, are not traced; nor does sound
@@ -613,7 +617,7 @@ From the audit of 0d81212 (`test/test_audit.cpp`, `handoff/AUDIT.md`), 2026-12-2
 - **G91.** Open. Past some 35° of attack and between Mach 1 and 5 the air pushes harder than any air can: 3.4 of its dynamic pressure at
   Mach 1.5 and 75°, where the stagnation pressure on the whole face and vacuum behind would give 2.17 (3.2 for 2.01 at Mach 2,
   2.8 for 1.91 at Mach 3). `wholeWing` keeps the low-speed vortex lift whole to Mach 1.5 and fades it to Newton's by Mach 5.
-  Thrust vectoring high up meets it: broadside at Mach 3.5 the craft brakes half as hard again as it could. The flight
+  Thrust vectoring high up meets it: broadside at Mach 3.5 the craft brakes with 2.55, a third more than the most there could be. The flight
   home does not: under Mach 4 it stays under 26°. `test_audit no_push_past_the_pitots` (`// DEFECT:`) fails while it stands. To settle:
   the plate's push past the stall held to about four fifths of that bound, by Mach number, for attacks the flight home never has.
 - **G92.** Open. Above Mach 1, flying exactly sideways, the push jumps by 2 to 3 of a coefficient between two winds a hair apart: the whole

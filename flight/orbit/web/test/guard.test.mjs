@@ -60,7 +60,9 @@ test('the status line is the guard\'s only while it has the craft, and says when
   assert.match(guardStatus({ ...G, flying: 1, doing: GUARD_DO.brake, off: 0 }, R).line, /^GUARD · STOPPING IT SHORT$/);
   assert.match(guardStatus({ ...G, flying: 1, doing: GUARD_DO.brake, hopeless: 1 }, R).line, /TOO NEAR TO BE SURE/);
   assert.deepEqual(guardLines({ ...G, on: 0 }, R), ['GUARD off: the Ring is real']);
-  for (let off = 0; off < 12; off++) assert.equal(offText(off) !== '', off > 0, `hit ${off} has a name`);
+  assert.match(guardStatus({ ...G, flying: 1, doing: GUARD_DO.pull, off: 12 }, { ...S }).line, /OFF A TOWER$/);
+  assert.match(guardStatus({ ...G, flying: 1, doing: GUARD_DO.pull, off: 12 }, { ...S }).hint, /clear of the tower/);
+  for (let off = 0; off < 14; off++) assert.equal(offText(off) !== '', off > 0, `hit ${off} has a name`);
 });
 
 test('it speaks the first time it takes the craft in a flight, and when the tank is empty; not every time', () => {

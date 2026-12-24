@@ -67,6 +67,12 @@ enum {
     OC_GUARD_DO_HOVER = 9    /* over the Ring's floor: stopping with it, to a hover */
 };
 
+/* what stands on the Earth and is kept off, after the Ring's own parts (orbit_dock.h) */
+enum {
+    OC_GUARD_OFF_TOWER = 12,  /* a tower (orbit_skyline.h) */
+    OC_GUARD_OFF_HILL = 13    /* a hill of the host's (oc_ground_by) */
+};
+
 /* indices into oc_guard_out() */
 enum {
     OC_GUARD_ON = 0,      /* 1 while it is switched on */
@@ -84,7 +90,7 @@ enum {
     OC_GUARD_SAVES,       /* how often it has taken the craft in this flight */
     OC_GUARD_SINCE,       /* s since it last took the craft or gave it back */
     OC_GUARD_HOPELESS,    /* 1 while even the recovery does not clear the ground from here: it flies the best it has */
-    OC_GUARD_OFF,         /* while it flies: what it keeps the craft from, orbit_dock.h's OC_DOCK_HIT_*; 0 the ground */
+    OC_GUARD_OFF,         /* while it flies: what it keeps the craft from, orbit_dock.h's OC_DOCK_HIT_* or one of OC_GUARD_OFF_*; 0 the ground */
     OC_GUARD_COUNT
 };
 #define OC_GUARD_LEFT_MOST 99.0  /* s: what LEFT reads when nothing is closing */
