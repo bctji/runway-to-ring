@@ -2343,6 +2343,71 @@ where the crew lands at 0.74. The director follows the crew to orbit unless a fl
 a hand-flown circuit back to 17C from a take-off gets the climb's cues; the ILS is there for it. The
 localizer's antenna and coverage are a textbook ILS's, not KDFW's published one.
 
+### Free hands
+
+On the page a person's hands are a fighter's from the first second in the air, with no key to press. The stick asks for the
+craft's own turning, as fast as its surfaces and nine g on its wing allow, and no angle is out of reach: loops, rolls, a knife
+edge, on its back. Let go, and it stops turning and keeps what it has.
+
+To try it: START AT, 2. The throttle can be left where it is.
+
+- **Hold S.** A loop: right over the top and round, 1,230 m high, in 21 s.
+- **Hold D or A.** Rolls, one every two seconds. Let go on its back, or on its side, and there it stays.
+- **D for a moment, then S.** A turn as hard as the bank and the pull make it. From its back, S is the other half of a loop,
+  downward: twelve hundred metres of it.
+- **Q and E** are a rudder.
+- **X, and hold S.** The stall. The picture begins to shake, the wing lets go, the load falls away, and the thrust-vectoring
+  instrument comes up by itself to show it. Let go: the nose falls and it flies again. With the throttle open the drive's bells
+  carry on where the wing stops: S held at 70 m/s takes the nose right over the tail.
+- **Shift-F, or FREE**, for calm hands: the stick then moves a pitch and a bank that are held, within 80 and 75 degrees, as it
+  did before. `?hands=calm` starts the page so, and the browser remembers. A phone starts calm, until FREE is pressed.
+
+Nothing keeps the pilot from any of it but the guard, at the last moment before the ground.
+
+**The law** (`fly` and `freely` in `core/tv.cpp`; `oc_hands`, off when the core starts). It is thrust vectoring's own, at any
+throttle, and past the stall the two are one. On the wing it has five things that the mode does not:
+
+- *The load comes on evenly.* The nose is asked round 14 degrees a second faster than its way can turn at the most load, and no
+  more, so a tap at 320 m/s is a nudge of 1.6 degrees and 2 g, not a jolt.
+- *The stick grows heavy at 16 degrees of attack*, where this wing gives the most for what it costs, and stays about there for as
+  long as the wing has three g to give at its best. That is what makes a held stick a loop. Tried with the stop at 31 degrees,
+  the most the wing gives, the same key burnt off all the speed on the way up and the craft fell over the top.
+- *The drive keeps the speed a pull began with*, up to all it has, as long as the lever is open at all. Nobody has to think of the
+  throttle to fly a loop. Let go, the lever is all there is; shut, the drive is shut, and a pull is paid for in speed.
+- *A bank is a turn.* Hands off, it goes round in balance as the bank and the speed have it, up to a bank of sixty degrees, and a
+  slip goes away. Past seventy-five or so that fades, or there would be no knife edge.
+- *The pedals ask for a slip*, 12 degrees of it, and not for a turn on the spot; under 150 m/s they come to be the mode's again.
+
+These are chosen, by flying, and not measured from any aircraft. Below an attack of 34 degrees the air is the old air (V1).
+
+**Where it stays calm.** On the runway; with the wheels down under 800 m and 160 m/s, so a first take-off and a first landing are
+the flights they were, to the bit; at the Ring, and in space. Wheels up, and the stick is free.
+
+**The eye** (`Chase` in `web/src/hands-hud.js`). It flies behind the craft along the way it goes, up, down and over the top, so the
+craft lies still in the picture and the world turns round it. From upside down it rights itself once the craft is the right way up
+or has stopped pulling. Nothing in the picture jumps: 1.5 degrees from one frame to the next is the most in a loop.
+
+Measured by the tests (`test/test_free.cpp`, 23; `web/test/hands.test.mjs`, 8):
+
+| flown | what came of it |
+| --- | --- |
+| S held from trimmed level flight at 200 m/s, the lever not touched | round in 21.0 s, 1,231 m up, never slower than 134 m/s, 5.7 g and 27° of attack at the most; out 317 m higher at 150 m/s |
+| D held | three times round in 6.2 s, 32 m lower |
+| let go on its back, on its side, straight up, half over the top, nose down | still within half a second; the nose where it was four seconds later, within 5° |
+| let go banked 19, 35 and 54° | 8, 16 and 31° round in eight seconds, where the bank and the speed say 8, 16 and 32; no slip |
+| S held from 130 m/s, the drive shut | through the stall after 7.3 s, 0.3 g left; let go, flying again after 7.9 s and 328 m |
+| S held for eight seconds at 70 m/s | the nose 325° round with the drive open, 38 with it shut |
+| any keys at all, 60 flights from 60 to 480 m/s | 8.9 g from below at the most, 4.5 from above |
+| a hand-flown landing, and a take-off as far as wheels up, free and calm | the same, to the bit |
+
+**With the guard.** The hands can do more now in a tenth of a second than its looks were measured for, so they were measured
+again: in 1,099 places near the ground, fast, slow, supersonic and landing, with all 54 ways of holding the keys, they used up at
+the most half of what the guard allows for between two looks, and no look came too late. `the_looks_come_in_time` keeps 231 of
+those. A split S begun at 250, 400 or 700 m, which needs 1,250, becomes a pull-out that clears the ground by 12 to 21 m; the
+craft is given back within four seconds, and the hands are as free as before.
+
+ATTACKTABLE
+
 ### Thrust vectoring
 
 The owner's idea: a key at the keyboard's top left that brings a heavy, polite spaceplane to life. `` ` `` (or TV)

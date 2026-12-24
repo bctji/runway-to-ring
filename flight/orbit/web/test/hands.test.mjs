@@ -52,6 +52,7 @@ test('the words say what the stick does now: free, calm while the wheels are dow
     const w = handsStatus(T({ wing, shake, free: gear ? 0 : 1 }), S({ gear, alt: 500 }), HOLD, { touch, home: true });
     assert.ok(w && w.line.length <= 44 && w.hint.length <= 118, w && `${w.line} | ${w.hint}`);
     if (touch) assert.doesNotMatch(w.hint, /\b(S|W S|A D|Q E|G|Space):/, w.hint);
+    if (touch && wing && !shake) assert.ok(w.hint.length <= 46, `${w.hint}: two lines on a phone`);
   }
 });
 

@@ -1017,7 +1017,7 @@ void hashCoversTheMode() {
     change("hangAlt", [](oc::TvState& k) { k.hangAlt += 1e-6; });
     change("lever", [](oc::TvState& k) { k.lever += 1e-9; });
     std::printf("  %d of %d fields\n", seen, fields);
-    CHECK(seen == fields && fields == 19, "%d of %d", seen, fields);
+    CHECK(seen == fields && fields == 22, "%d of %d", seen, fields);
     oc::g = was;
     oc_tv(0);
     hold({0, 0, 0}, 0.8, 40, [] { return tv(OC_TV_FLYING) == 0; });
