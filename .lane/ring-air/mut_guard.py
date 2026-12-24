@@ -1,6 +1,7 @@
 G = 'core/ring_guard.cpp'
 T = 'test_ring_guard '
 FIVE = T + 'a_reviewers_five'
+# Twelve of these are caught. Two survive, 'the swing still to come' and 'the port's own rules': rules no flight here has needed, kept all the same.
 MUTATIONS = [
  ('every step of the hands let stand', G, 'if (!waits && findWay(then, true, bareOf(was), false, TRIES, &r.looked, &w, &l) && !dry(then, o)) {', 'if (!waits && (findWay(then, true, bareOf(was), false, TRIES, &r.looked, &w, &l), true)) {', T + 'off_the_floor_and_back'),
  ('the tank not looked at over the floor', G, ('bool dry(const State& s, const Over& o) { return overBand(s, o) &&', 'return s.prop > 0.8 * toLand(s, o);\n}'), ('bool dry(const State& s, const Over& o) { return false && overBand(s, o) &&', 'return true;\n}'), T + 'it_lands_before_the_tank_is_dry'),
