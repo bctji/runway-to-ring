@@ -17,7 +17,7 @@ its whole context again, 400 to 770 thousand tokens). What each would do next is
 
 **The owner has the second updated page** (https://claude.ai/artifact/PB6pcca87oqNiikJSXQRbo, version 1798074986-cd61, 01:16, made from
 e1cbdcb), **a zip of it, and a picture of three places before and after.** `orbit-sketch` and `integration/wip` are the same commit.
-Native ctest 389 of 389; page files 92 of 94. Known red, both the look of the phones' tier only: `earth-half.test.mjs` (the Earth from half
+Native ctest 389 of 389; page files 90 of 92 (the whole round on 01363d9, what changed after it run again). Known red, both the look of the phones' tier only: `earth-half.test.mjs` (the Earth from half
 size), `ring-far.test.mjs` (the Ring's night at low 3 parts of 255 warmer than its green, not the 6 it promises: the deck's white floods).
 
 - In it: every lane's newest head but these: autoland 05cb3c8 (a departure and a carrier's approach: not handed over),
