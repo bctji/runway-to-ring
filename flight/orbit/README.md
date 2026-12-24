@@ -113,7 +113,7 @@ The core is one program in parts, each with its own header, readouts and tests: 
 contact with the Ring), `deck.cpp` (the flight deck, and the craft as a jet), `fd.cpp` (the flight
 director), `wind.cpp` (the wind), `ring_air.cpp` (the open Ring's air), `ring_wind.cpp` (a wind over its floor),
 `autoland.cpp` (the autoland), `tv.cpp` (thrust vectoring), `show.cpp` (its display), `guard.cpp` (the guard against flying into the ground), `craft.cpp` (what the craft's drawing asks), `boom.cpp` (the sound barrier), `walk.cpp` (a person inside the
-Ring), `scene.cpp` (the start points); `internal.h` is what they share. The
+Ring), `scene.cpp` (the start points), `skyline.cpp` and `range.cpp` (what stands on the Earth); `internal.h` is what they share. The
 page is the same: `web/src/main.js` flies and draws, and each further part is a module of its own
 (`web/src/features.js` lists them and says what each may do). The Ring's shape is one set of numbers,
 in `orbit_core.h`, that the core and the drawing both use.
@@ -142,6 +142,7 @@ and leaves out what is this Earth's own, the towers, the trees and the Ring, unt
 | `deck` | on pad 2, the drive idle, the brakes on | you, in the deck hold | 7 takes off |
 | `entry` | 115.4 km up at 7,542 m/s, 11,015 km from the runway, 13 s before the air begins to glow | the crew | time faster; Space |
 | `final` | 14.9 km from 17C and in line, level at 752 m, the gear down, 900 m short of the glide path's start | you | the magenta gates; R: the crew lands it |
+| `range` | in the mouth of the Range's broad valley, 200 m over its river, flying in at 200 m/s, half a tank; mid-morning there | you | up the valley, and through |
 | `glide` | 12 km from 17C and in line, 2,700 m up at 122 m/s, the gear up and nothing in the tank | you | a challenge's (below), with no card of its own: it glides 5.7 m for each it sinks |
 
 **How they are made.** The edge of space and the orbit are the crew's own climb, stopped: flown on from the edge, the
@@ -971,6 +972,32 @@ What is round the walker on the land, the ground, the water, the houses, the tre
 
 Not in it yet: nobody works on the deck; the water is waded, not swum; the hangar, the mast and the walls stop a walker and
 a ball but not a craft (INVARIANTS.md).
+
+### The Range
+
+Nine hundred kilometres north-west of 17C, where the map has high country, stands a range of mountains sixty kilometres across, made up for flying
+through (`core/orbit_range.h`, `core/range.cpp`; `web/src/range*.js`; `?scene=range`). A loop runs through it, the **Way**, 57.7 km round: up a broad
+valley along its river, through a gorge three hundred metres wide with walls six hundred high and four bends of nine hundred metres in it, over a
+lake, up past a glacier's trough to a pass at 2,320 m between two peaks, and down a long valley to where it began. The highest of them is 3,494 m.
+
+- **It is solid, and one function has it.** The ground is a net of triangles four metres apart, and the wheels, the wreck, the guard and the page all
+  ask the same one; near the eye the page draws those very triangles, so what is seen is what is hit. A wing, the nose or a fin in a wall is a wreck,
+  not only the belly on the ground (`hitsHill`, `core/skyline.cpp`), and the guard keeps all of them out.
+- **Where it comes from.** Nobody's height map: `tools/range_make.cpp` raises the land and wears it down by its own rivers, a minute's work on
+  one machine, with the plan's valleys (`core/range_plan.h`) held at their heights, and then cuts the walls. What comes of it is packed into 600 KB
+  (`core/range_pack.h`): exact to 2.5 m where one flies, to 15 m where one only looks, and the valleys' floors and the lake laid exactly over it. It is unpacked
+  when somebody first comes near, in a tenth of a second, the same to the last bit natively and as WebAssembly.
+- **On the page** one square of 32 by 32 is set down some 130 times, larger the further off, 300,000 triangles in two draws at medium, in the globe's own
+  light and air. The far ground, from four kilometres on, is drawn before the near things with depths of its own (`under`, `features.js`).
+
+From the tests (`test/test_range.cpp`, 10; `web/test/range.test.mjs`, 5; `web/test/range-page.test.mjs`, 3):
+
+| | |
+|---|---|
+| flown by a hand that can | the whole Way at 150 and at 165 m/s, 130 m over the water: never nearer the ground than 57 m nor further than 51 m from its line in the gorge; the guard, on, never had the craft |
+| flown at the mountains, straight and level, at 80 to 420 m/s | without the guard 21 of 24 end in them; with it none of 40, 7.0 m clear at the least |
+| a child at the keys among them | without it 20 of 20; with it none of 40, 6.0 m clear at the least, held a fifth of the time |
+| what a step costs there | 0.09 ms on the mean with the guard on, 0.17 with a child at the keys |
 
 ### The wind
 

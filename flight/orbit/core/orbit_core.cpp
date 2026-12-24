@@ -794,7 +794,7 @@ void stepOnce(State& s) {
     // The tail, for a craft that stands on its thrust too near the ground. It is let 3 m under before it counts: the crew's
     // own rotation dips the bells 0.6 m into the runway, and one pulled hard by hand 1.7 (test_tv.cpp).
     if (alt < 20 && alt + dot(rot(s.q, {TAIL_X, 0, 0}), unit(s.r)) < -3) s.crashed = 1;
-    if (hitsTower(s)) s.crashed = 1;   // what stands is solid (skyline.cpp)
+    if (hitsTower(s) || hitsHill(s)) s.crashed = 1;   // what stands is solid (skyline.cpp)
     s.onGround = gl.contact;
     returnAfterStep(s);
     dockAfterStep(s);
