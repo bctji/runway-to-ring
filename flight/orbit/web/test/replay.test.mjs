@@ -201,6 +201,10 @@ test('on the page: after a landing it is offered, plays from outside with the pa
     await until(() => !document.querySelector('#btn-replay').hidden && window.orbitSketch.ctx.replay.touch.clip);
     await p.evaluate(() => { window.orbitSketch.ctx.input.hands.throttle = 0.4; window.orbitSketch.state.warp = 0; });
     await frames(4);
+    const film = () => p.evaluate(() => window.orbitSketch.ctx.autoland.film.tape.rows.length);
+    await p.evaluate(() => { window.readBefore = window.orbitSketch.core.read; });
+    const filmed = await film();
+    assert.ok(filmed > 5, 'the approach\'s film has kept this landing too');
     const was = await p.evaluate(() => { const o = window.orbitSketch; return { hash: o.core.hash(), t: o.core.s.t, view: o.state.view, hands: JSON.stringify(o.ctx.input.hands), fov: o.ctx.camera.fov, s: JSON.stringify(o.core.s) }; });
     await p.keyboard.press('[');
     await until(() => document.body.classList.contains('replaying'));
@@ -221,6 +225,17 @@ test('on the page: after a landing it is offered, plays from outside with the pa
       assert.deepEqual({ ...is, fov: was.fov }, was, what);
     };
     await same('the flight as it stood: the state, the readouts, the hands, the view');
+    assert.ok(await p.evaluate(() => window.orbitSketch.core.read === window.readBefore), 'and the readouts as whoever had a hand on them left them: the approach\'s film did, and never moved again after this one');
+    assert.ok(await film() >= filmed, 'and its tape: this replay, taken for a flight, had wound it back');
+    // and the other way about: after the film, this one is still there
+    await p.keyboard.press('Shift+V');
+    await until(() => window.orbitSketch.ctx.autoland.film.on);
+    await frames(3);
+    await p.keyboard.press('Escape');
+    await until(() => !window.orbitSketch.ctx.autoland.film.on);
+    await frames(6);
+    assert.equal(await p.$eval('#btn-replay', (b) => b.hidden), false, 'offered still, after the film');
+    await same('and after the film');
     // and a key ends one, doing nothing else: O would skip to orbit
     await p.click('#btn-replay');
     await until(() => document.body.classList.contains('replaying'));

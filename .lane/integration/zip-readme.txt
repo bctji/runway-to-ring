@@ -36,7 +36,9 @@ off and on. It is very hard to beat, not impossible: with an empty tank it canno
 save every landing.
 
 
-THIS VERSION: 24 December 2026, 20:25 UTC. Still a work in progress.
-New in it: the guard no longer takes a good landing by hand away from you.
+THIS VERSION: 24 December 2026, 21:40 UTC. Still a work in progress.
+New in it: the towers of Dallas, Fort Worth and Las Colinas are solid, and the guard
+hauls you over them; fly between them if you dare. A new title at sunrise. The page
+no longer hides the craft behind its numbers in a small window.
 
 A sketch for fun, not a model of any real vehicle. MIT licence, in LICENSE.txt.

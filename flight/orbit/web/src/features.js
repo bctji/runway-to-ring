@@ -43,6 +43,7 @@ import { ret } from './return-view.js';
 import { ringAir } from './ring-air.js';
 import { ringView } from './ring-view.js';
 import { scenes } from './scenes.js';
+import { sea } from './sea.js';
 import { sky } from './sky.js';
 import { perf } from './perf.js';
 import { sound } from './sound.js';
@@ -57,8 +58,9 @@ import { walk } from './walk-view.js';
 // and last the sound barrier's shake) come before the flight director and the effects, so that what those draw is drawn
 // from where the eye is. The guard stands before all that have a status line, for while it has the craft the line is its own;
 // its sign comes with the flight director's, over the view.
+// The sea after all that place the eye, for it keeps the eye out of the water, whoever put it there.
 // tv before ret: its line stands for the hand's while the mode is on, on the way home too, and free hands' line after it, for
 // the mode's comes first; and showing after sky, for the lens. The opening's shot is the first of those that place the eye: all
 // the others are for a craft that is on its way. The mountains come after them all, for they keep the eye out of the ground wherever it
 // was put.
-export const FEATURES = [front, tour, guard, ringAir, ringView, deckView, sky, dock, opening, tv, hands, showing, ret, walk, map, deck, autoland, boom, replay, challenges, scenes, pads, range, guardSign, fd, airfield, fx, sound, perf];
+export const FEATURES = [front, tour, guard, ringAir, ringView, deckView, sky, dock, opening, tv, hands, showing, ret, walk, map, deck, autoland, boom, replay, challenges, scenes, pads, sea, range, guardSign, fd, airfield, fx, sound, perf];

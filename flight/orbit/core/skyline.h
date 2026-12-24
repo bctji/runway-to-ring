@@ -13,7 +13,11 @@ V3 earthFixed(V3 x, double t);              // of a thing in the core's own axes
 
 struct Posed { V3 at, x, y, z; };           // a craft in those axes: its centre of mass, and its nose, right wing and belly ways
 
-int townAbout(V3 at, double within);        // the downtown whose towers may stand within so many m of here over the ground; -1 none
+// A town stands along ways of its own: a downtown along those above, the platform in the Gulf (orbit_rig.h) along the way to the shore. What follows is given and asked in them.
+int townAbout(V3 place, double within, double t);   // the town whose towers may stand within so many m over the ground of a place, Earth-fixed, at a time; -1 none
+V3 inTown(int town, V3 place);              // a place, Earth-fixed, in a town's own ways, z from the ground there; with none, in the start point's
+V3 alongTown(int town, V3 way);
+bool townHome(int town);                    // whether those are the start point's
 double townTall(int town);                  // m: the top of its tallest, over the start point's level
 double clearOfTowers(int town, const Posed& craft, double most);   // m from the nearest of the craft's outermost points to the nearest wall or roof, under nought inside; no more than `most`, and never more than it is
 double overRoofs(int town, V3 at, V3 v, double within, double side, double over);   // how steep the way has to be, height over distance, to pass this much over whatever tower stands in it within so many m and no further off to the side than that; 0 with none
@@ -28,6 +32,11 @@ double treetops(V3 at);                     // m: how high the houses and the tr
 bool groundUneven(V3 place, double within);  // whether any of it may be other than flat within so many m of a place, Earth-fixed
 double groundMost(V3 place, double within);  // m: the highest it may be there
 double groundHighest(V3 from, V3 to, double t, double over);   // m: the highest it is on the way between two places a hundred metres or so apart, so that no crest stands between two looks at it; where that is not over `over`, any height that is not
+// And as the guard has it, which cannot go by each wave: hills to be gone over one by one, or a level, which over the sea lies among its highest crests.
+bool groundHilly(V3 place, double within, double t);
+double groundLevel(V3 place, double within);
+double groundKept(V3 place, double t);
+bool groundWater(V3 place, double t);        // whether what lies under a place is a sea that moves, and no deck over it
 void skylineReset(const Site& at);          // the towers, for a start point
 void skylineNone();                         // and none, nor trees, until the next: on a host's Earth (oc_begin)
 

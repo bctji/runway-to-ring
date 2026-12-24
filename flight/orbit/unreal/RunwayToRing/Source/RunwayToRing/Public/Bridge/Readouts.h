@@ -20,8 +20,10 @@
 #include "orbit_guard.h"
 #include "orbit_range.h"
 #include "orbit_return.h"
+#include "orbit_rig.h"
 #include "orbit_ring_air.h"
 #include "orbit_scene.h"
+#include "orbit_sea.h"
 #include "orbit_show.h"
 #include "orbit_skyline.h"
 #include "orbit_sky.h"
@@ -47,6 +49,8 @@ struct Snapshot {
     double ret[OC_RET_COUNT] = {};
     double sky[OC_SKY_COUNT] = {};
     double wind[OC_WIND_COUNT] = {};
+    double rig[OC_RIG_COUNT] = {};   // the craft against the platform's landing deck (orbit_rig.h); its boxes are oc_rig_boxes_out's
+    double sea[OC_SEA_COUNT] = {};   // the Gulf's water where the craft is (orbit_sea.h); its waves are oc_sea_waves_out's, the same all day
     double ringAir[OC_RA_COUNT] = {};
     double autoland[OC_AL_COUNT] = {};
     double tv[OC_TV_COUNT] = {};

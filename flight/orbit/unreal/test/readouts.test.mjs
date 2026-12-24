@@ -14,7 +14,7 @@ const orbit = join(dirname(fileURLToPath(import.meta.url)), '..', '..'), bridge 
 const headers = readdirSync(join(orbit, 'core')).filter((f) => /^orbit_\w+\.h$/.test(f)).map((f) => [f, readFileSync(join(orbit, 'core', f), 'utf8')]);
 
 // what a header gives that is no block of a step's readouts, and why
-const APART = { oc_walk_boxes: 'the town\'s plan, which never changes', oc_towers_out: 'the downtowns\' towers, as many as there are: oc_towers copies them', oc_range_way_out: 'the Way through the mountains, which never changes' };
+const APART = { oc_walk_boxes: 'the town\'s plan, which never changes', oc_sea_waves_out: 'the Gulf\'s waves, which never change', oc_rig_boxes_out: 'the platform\'s boxes, which never change', oc_towers_out: 'the downtowns\' towers, as many as there are: oc_towers copies them', oc_range_way_out: 'the Way through the mountains, which never changes' };
 
 test('every block of the core\'s is copied into the snapshot, and its length looked at', () => {
   const source = readFileSync(join(bridge, 'Private/Bridge/Readouts.cpp'), 'utf8');
