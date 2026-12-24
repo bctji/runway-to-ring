@@ -234,6 +234,23 @@ void playedAgainItEarnsTheSame() {
         CHECK(hash[0] == hash[1] && bank[0] == bank[1], "seed %d: %08x and %08x, %.0f and %.0f", seed, hash[0], hash[1], bank[0], bank[1]);
         std::printf("  child %d: %.0f points, twice\n", seed, bank[0]);
     }
+    // and the hash knows all of it: what the chain is made of, what is being done, what it was done at, and what was banked
+    const State was = oc::g;
+    const unsigned h = oc_hash();
+    const auto touched = [&](const char* what, const std::function<void(oc::NerveState&)>& f) {
+        oc::g = was;
+        f(oc::g.nerve);
+        CHECK(oc_hash() != h, "%s is not in the hash", what);
+    };
+    touched("the bank", [](oc::NerveState& n) { n.bank += 10; });
+    touched("the chain", [](oc::NerveState& n) { n.sum += 1; });
+    touched("its kinds", [](oc::NerveState& n) { n.had[OC_ACT_LOOP] += 1; });
+    touched("what it was done at", [](oc::NerveState& n) { n.seen[3].times += 1; });
+    touched("an act called", [](oc::NerveState& n) { n.calls[2].worth += 10; });
+    touched("the brink", [](oc::NerveState& n) { n.doing.brink += 0.1; });
+    touched("the floor over it", [](oc::NerveState& n) { n.doing.under += 1; });
+    oc::g = was;
+    CHECK(oc_hash() == h, "put back it is not the same");
 }
 
 // The same street again in one chain: the craft put back to its start with the chain as it was.
@@ -325,7 +342,7 @@ void whatTheActsAre() {
         {OC_ACT_ROOF, 2, 20, [&] { putBy(tall, 0, -300, T[OC_TOWER_TALL] + 12, 170, 0); }, nothing, 3},
         {OC_ACT_SHAVE, 2, 20, [&] { putBy(tall, T[OC_TOWER_WIDE] / 2 + 9 + 8, -300, 170, 170, 0); }, nothing, 3},
         {OC_ACT_EDGE, 40, 70, [&] { const V3 p = oc::blockAt(0, 47.5, -95 - 60); put(p.x, p.y, 90, 170, -T[OC_TOWER_TURN], 0.06, 1.35); }, [](double) { oc::hands.throttle = 0.6; }, 0.5},
-        {OC_ACT_UNDER, 1, 9, [] { putAtRig(8, -260, 12, 150, PI / 2); }, nothing, 3},
+        {OC_ACT_UNDER, 2.5, 4.5, [] { putAtRig(8, -260, 12, 150, PI / 2); }, nothing, 3},
         {OC_ACT_SLIDE, 6, 40, [] { put(6000, 9000, 260, 46, 1, 1.5); }, [](double s) { oc::hands.throttle = s > 6.4 ? 1 : 0; }, 13},
     };
     for (const Try& y : tries) {
@@ -341,6 +358,23 @@ void whatTheActsAre() {
         CHECK(count(f, y.act) == 1, "%s called %d times", NAMES[y.act], count(f, y.act));
         CHECK(times(y.act) == count(f, y.act) && best(y.act) >= y.lo && best(y.act) <= y.hi, "%s, of a size %.2f", NAMES[y.act], best(y.act));
     }
+    // a wall is as near on the right as on the left, and a gap gone through leaning a little is not on edge
+    const auto by = [&](double course) {
+        begin();
+        putBy(tall, T[OC_TOWER_WIDE] / 2 + 9 + 8, course > 1 ? 300 : -300, 170, 170, course);
+        oc::g.nerve = oc::NerveState{};
+        oc::g.nerve.on = OC_NERVE_EARTH;
+        fly(3);
+        return best(OC_ACT_SHAVE);
+    };
+    const double left = by(0), right = by(PI);
+    CHECK(left > 2 && std::fabs(left - right) < 1.5, "the same wall %.1f m off on the left and %.1f on the right", left, right);
+    begin();
+    { const V3 p = oc::blockAt(0, 47.5, -95 - 60); put(p.x, p.y, 90, 170, -T[OC_TOWER_TURN], 0.03, 0.5); }
+    oc::g.nerve = oc::NerveState{};
+    oc::g.nerve.on = OC_NERVE_EARTH;
+    fly(0.5);
+    CHECK(times(OC_ACT_THREAD) == 1 && times(OC_ACT_EDGE) == 0, "leaning 29 degrees: %.0f threaded, %.0f on edge", times(OC_ACT_THREAD), times(OC_ACT_EDGE));
     // and the same a long way up are none of them
     for (const Try& y : tries) if (y.act == OC_ACT_ROLL || y.act == OC_ACT_LOOP || y.act == OC_ACT_ROUND || y.act == OC_ACT_BANG) {
         begin();
@@ -391,6 +425,13 @@ void notEverybodys() {
     begin(OC_SCENE_PORT);
     oc_step(200);
     CHECK(nerve(OC_NERVE_WHY) == OC_NERVE_NO_HIGH && nerve(OC_NERVE_SUM) == 0, "why %.0f, %.0f points at the hub", nerve(OC_NERVE_WHY), nerve(OC_NERVE_SUM));
+    // low over the ground with the wheels down is a landing's to be; with them up it is an act (what_the_acts_are)
+    begin();
+    put(6000, 9000, 16, 100, 1);
+    oc::g.gear = 1;
+    oc::hands.gearDown = 1;
+    const Flight low = fly(2.6);
+    CHECK(!count(low, OC_ACT_SHADOW) && nerve(OC_NERVE_GAP) > 100, "%d acts, the ground %.1f m off with the wheels down", (int)low.calls.size(), nerve(OC_NERVE_GAP));
     // coming in to land the ground is no act, and nor is touching it
     begin(OC_SCENE_FINAL);
     const Flight f = fly(60);
