@@ -38,10 +38,14 @@ const double CARRY_ALL = 3.0, CARRY_NONE = LOAD; // none once it gives all the c
 const double CLIMB_OVER = 6;                     // m/s faster up than it need be, at which the swivel is let go
 const double SHUT = 1.2, SHUT_PATH = -0.25;      // the drive shut diving steeper than this sine at over this many times the speed the wing needs for LOAD
 // Slow or sideways there are two ways out, by the wing and on the drive, and which has the craft first can be all the
-// difference. So there are three to try, the next only where the one before does not do: g the wing must be able to give for
+// difference. So there are several to try, the next only where the one before does not do: g the wing must be able to give for
 // its law to have the craft, and whether it has it going sideways or backward too, and turns the nose into the wind first.
-struct Way { double wing; bool inward; };
-const Way WAYS[] = {{1.0, true}, {3.0, false}, {0.4, true}};
+// The last is for a craft that falls out of space: broadside to the wind, on the drive, until it comes down no faster than the third number, m/s,
+// whatever the wing would give. The wing is asked for LOAD at the most, and to stop three and a half kilometres a second in the thirty of air there
+// are takes twenty g: across the wind the air gives that by itself.
+struct Way { double wing; bool inward; double falls; };
+const Way WAYS[] = {{1.0, true, 1e9}, {3.0, false, 1e9}, {0.4, true, 1e9}, {1.0, true, 250}};
+const int ACROSS = 3;
 const double LEAN_LEAST = 0.2, NOSE_LEAVES = 8 * D2R;   // rad: how far ahead of straight up the thrust leans at the least while the craft climbs on it; and the pitch it goes ahead at
 const double BELLS_LIT = 0.3;                    // of the lever: the drive open enough for hands to turn the craft on it
 const double WING_FLIES = 1.7;                   // g: what the wing must be able to give for the craft to go back to a pilot
@@ -461,7 +465,7 @@ Ask noseIn(const Ride& b, const Feel& f, double time) {
 }
 
 Ask recovery(const Ride& b, Sky& a, const Feel& f, double over, double time) {   // over: m, the centre of mass over the ground; time: s, how long the ask will stand
-    if (f.wing > (a.plan == GLIDE ? WING_GLIDES : WAYS[a.way].wing)) {
+    if (f.wing > (a.plan == GLIDE ? WING_GLIDES : WAYS[a.way].wing) && (a.plan == GLIDE || b.v.z > -WAYS[a.way].falls)) {
         if (f.through.x > 0.5) {
             if (!a.round) a.round = roundFor(b, f);   // chosen once, and kept to
             return pullOut(b, a, f, over, time);
@@ -665,7 +669,11 @@ Look lookAhead(Ride b, Sky a) {
             }
             r.low = std::fmin(r.low, over - trees + under(up, a.gear, a.water));
         }
-        if (r.low < -100) break;   // no need to know how far under
+        if (r.low < -100) {   // How far under is no matter; but of two ways that do not clear the ground the one that comes down slower is the better,
+            const double sinks = std::fmin(0.0, b.v.z);   // and may yet clear it. (Cut off alike they were chosen between by chance.)
+            r.low -= sinks * sinks / (2 * LOAD * G0);
+            break;
+        }
     }
     return r;
 }
@@ -815,8 +823,9 @@ Verdict judgeAs(Ride b, Sky a, double floor, bool best) {   // best: not the fir
     };
     const int side = l.round, kind = l.kind;
     if (side && (best || !good(l, a, floor))) tries(0, -side);   // nearly upside down: the other way round
-    for (int other = 1; other < 3 && kind == SLOW && (best || !good(l, a, floor)); ++other) tries(other, 0);
-    return {l, OUT, way, round, good(l, a, floor), l.low - std::fmin(floor, keepOf(l, a)), keepOf(l, a)};
+    for (int other = 1; other < ACROSS && kind == SLOW && (best || !good(l, a, floor)); ++other) tries(other, 0);
+    if (b.v.z < -WAYS[ACROSS].falls && l.low < 0) tries(ACROSS, 0);   // when all the others strike, and never waited for: begun late enough it is four hundred g
+    return {l, OUT, way, round, way != ACROSS && good(l, a, floor), l.low - std::fmin(floor, keepOf(l, a)), keepOf(l, a)};
 }
 
 // The tank's last seconds are not counted on. From RESERVE of them on, a state is safe if the craft could be landed from it with
