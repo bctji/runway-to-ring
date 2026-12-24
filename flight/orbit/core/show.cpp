@@ -17,6 +17,7 @@ double out[OC_SHOW_COUNT];
 const int SETTLING = -1, BACK_OVER = -2, BACK_UNDER = -3;
 const double OUT_M = 1500;       // m past the middle and still going away: the craft turns back before the next figure
 const double ASIDE_M = 800;      // m off the line: further than this it leans back toward it
+const double AWAY_M = 3000;      // m from the middle: from further than this it comes back to it before it flies anything
 const double LONGEST = 40;       // s: a part that has not come to its end by then is over
 
 // Where each figure starts: from a height, m, and up to so much more; and the speed, m/s. None for those that go on from
@@ -69,13 +70,17 @@ void figure(State& s, int f) {
     part(s, 0);
 }
 
-// Brought to where the figure starts, along the line, wings level, on the bells. True once it is there and steady.
+bool away(const Eye& e) { return std::hypot(e.past, e.aside) > AWAY_M; }
+
+// Brought to where the figure starts, along the line, wings level, on the bells; from away, straight for the middle, and
+// faster. True once it is there and steady.
 bool bring(State& s, const Local& L, const Eye& e, Start want, double* throttle) {
     const double g0 = MU / dot(s.r, s.r), least = want.height + s.show.floor, most = least + want.more;
     const V3 ground = s.v - cross(V3{0, 0, WE}, s.r), over = ground - L.up * dot(ground, L.up);   // by its way over the ground, which the wind has a part in, not by its nose
     const double course = norm(over) > 30 ? std::atan2(dot(over, L.east), dot(over, L.north)) : L.heading;
     const double along = wrap(std::atan2(dot(e.dir, L.east), dot(e.dir, L.north)) - course);
-    const double lean = std::copysign(clampd((std::fabs(e.aside) - ASIDE_M) / 1500, 0, 0.6), e.aside);   // rad
+    const double lean = away(e) ? std::atan2(e.aside, -e.past) : std::copysign(clampd((std::fabs(e.aside) - ASIDE_M) / 1500, 0, 0.6), e.aside);   // rad, across to the line
+    if (away(e)) want.speed = 165;
     const double off = wrap(along - lean);
     const double climb = clampd(0.25 * (clampd(L.alt, least + 30, most - 60) - L.alt), -40, 25);
     const double path = std::asin(clampd(climb / std::fmax(40.0, L.tas), -0.35, 0.3));
@@ -87,7 +92,7 @@ bool bring(State& s, const Local& L, const Eye& e, Start want, double* throttle)
     *throttle = clampd(0.22 + 0.03 * (want.speed - L.tas) + (climb > 0 ? climb * 0.02 : 0), 0.05, 1);
     tv::steer(s, L, airLaw(s, L, 0), 5);
     const double near = (4 + clampd(1.5 * (secsIn(s) - 6), 0, 28)) * D2R;   // along the line to four degrees; or, working back to it against a wind, as near as it has come after a while
-    return std::fabs(along) < near && std::fabs(L.roll) < std::fmin(10 * D2R, near + 1 * D2R) && L.alt > least - 30 && L.alt < most + 30 && std::fabs(want.speed - L.tas) < 18 && std::fabs(L.vs) < 25 && secsIn(s) > 1;
+    return !away(e) && std::fabs(along) < near && std::fabs(L.roll) < std::fmin(10 * D2R, near + 1 * D2R) && L.alt > least - 30 && L.alt < most + 30 && std::fabs(want.speed - L.tas) < 18 && std::fabs(L.vs) < 25 && secsIn(s) > 1;
 }
 
 // Turned back the way it came, for want of field: over the top where there is height to gain, and underneath, rolled on
@@ -255,7 +260,7 @@ void showCrew(State& s, const Local& L, double* throttle) {
         return;
     }
     s.gear = 0;
-    const Eye e = look(s, L);
+    Eye e = look(s, L);
     if (k.part == SETTLING) {   // from wherever the figure left it, to flying
         *throttle = 1;
         if (tv::bringBack(s, L, throttle)) return;
@@ -283,6 +288,12 @@ void showCrew(State& s, const Local& L, double* throttle) {
             return;
         }
         if (want.speed == 0) part(s, 1);   // it goes on from the last
+        else if (away(e)) {
+            if (e.past > 0) { k.way = -k.way; e = look(s, L); }   // the way along the line that leads to the middle
+            k.since = s.n;
+            bring(s, L, e, want, throttle);
+            return;
+        }
         else if (e.past > OUT_M && e.ahead > 0.9 && L.tas > 80) part(s, L.alt > want.height + want.more + k.floor && L.alt > 900 + k.floor ? BACK_UNDER : BACK_OVER);
         else if (bring(s, L, e, want, throttle) || secsIn(s) > LONGEST) part(s, 1);
         else return;

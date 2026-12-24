@@ -50,7 +50,7 @@ const CSS = `
   #scenes .press kbd { justify-self: start; font: 600 10.5px/1.2 var(--mono); color: var(--vector); border: 1px solid rgba(124, 199, 255, 0.4); border-radius: 3px; padding: 1px 4px; white-space: nowrap; }
   #scenes .press em { font-style: normal; font-size: 11.5px; color: var(--dim); }
   #scenes .press > :nth-child(-n + 2) { color: var(--ink); }
-  #scenes .tasks { grid-template-columns: repeat(4, minmax(0, 1fr)); } #scenes .tasks .words { padding: 10px 13px 12px; gap: 6px; font-size: 13px; } #scenes .tasks .words b { font-size: 15.5px; }
+  #scenes .tasks .words { padding: 9px 11px 11px; gap: 6px; font-size: 12.5px; } #scenes .tasks .words b { font-size: 15px; }
   #scenes .best { font: 600 12px/1.3 var(--mono); color: var(--dim); } #scenes .best u { text-decoration: none; color: var(--ink); font-size: 15px; } #scenes .best .gold { color: #ffd166; } #scenes .best .silver { color: #dfe7ef; } #scenes .best .bronze { color: #e3a06a; }
   #scenes .card:disabled { cursor: default; opacity: 0.55; border-style: dashed; }
   @media (min-width: 1700px) and (min-height: 880px) { #scenes .panel { max-width: 1560px; } #scenes .card { font-size: 13.5px; } #scenes .words b { font-size: 15.5px; }

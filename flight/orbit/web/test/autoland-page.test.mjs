@@ -22,7 +22,7 @@ const WAIT = { timeout: 90000, polling: 50 };
 // The made-up flight, bundled for the page by flight/web's esbuild, as build.mjs bundles the page.
 function rehearsal() {
   const esbuild = createRequire(join(here, '..', '..', '..', 'web', 'package.json'))('esbuild');
-  return esbuild.buildSync({ stdin: { contents: "export * from './rehearsal.mjs'; export { airAt } from '../src/ring-air.js';", resolveDir: here, loader: 'js' }, bundle: true, format: 'iife', globalName: 'Rehearsal', write: false }).outputFiles[0].text;
+  return esbuild.buildSync({ stdin: { contents: "export * from './rehearsal.mjs'; export { airAt } from '../src/ring-air.js'; export { landingCaption, snapshot } from '../src/tour-plan.js';", resolveDir: here, loader: 'js' }, bundle: true, format: 'iife', globalName: 'Rehearsal', write: false }).outputFiles[0].text;
 }
 
 async function open(browser, query, options) {
@@ -140,6 +140,25 @@ test('on a phone, upright and on its side, the instrument is clear of the stick,
   try {
     const { p, context, errors } = await open(browser, '?q=low&at=775&world=open', { ...devices['iPhone 13'], deviceScaleFactor: 1 });
     await lay(p);
+    // the tour's words at every moment of the approach, in three lines at the most under their title: more would come down over the pad
+    const lines = await p.evaluate(() => {
+      const o = window.orbitSketch, e = document.getElementById('tour-caption'), most = { n: 0, text: '' }, at = window.at;
+      document.body.classList.add('touring', 'landing', 'approach');
+      e.innerHTML = '<b>T</b><span></span>';
+      const words = e.lastChild, line = parseFloat(getComputedStyle(e).lineHeight);
+      for (let t = -120; t < Rehearsal.LAND.touchAt() + 2; t += 1) {
+        window.at = t;
+        o.core.read();
+        words.textContent = Rehearsal.landingCaption(Rehearsal.snapshot(o.core, false, 0))[1];
+        const n = Math.round(words.getBoundingClientRect().height / line);
+        if (n > most.n) Object.assign(most, { n, text: words.textContent });
+      }
+      document.body.classList.remove('touring', 'landing');
+      e.innerHTML = '';
+      window.at = at;
+      return most;
+    });
+    assert.ok(lines.n > 1 && lines.n <= 3, `${lines.n} lines: ${lines.text}`);
     for (const [w, h] of [[390, 664], [750, 342]]) {
       await p.setViewportSize({ width: w, height: h });
       await p.evaluate(() => { window.orbitSketch.ctx.autoland.placedAt = -1e9; });

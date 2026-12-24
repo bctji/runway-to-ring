@@ -174,6 +174,8 @@ export const PLACE_BEDS = {
   falls: { fs: 48000, make: () => water(LONG, 48000, 0xfa11, 420, 0.1) },
   // A town a long way off: no one thing, a warm low murmur.
   town: { fs: 24000, make: () => breathe(noiseOf(LONG, 24000, 0x70e0, (f) => hump(f, 140, 1.2, 1.9) / (1 + (f / 1800) ** 2) + 0.004 * hump(f, 900, 3, 3), together(260)), [[slow(LONG, 24000, 0x70e1, 0.1, 0.8), 0.22]]) },
+  // Crickets in the grass: each a chirr of its own, over and over at its own pace, a few tenths of a second apart.
+  crickets: { fs: 48000, make: () => crickets(LONG, 48000, 0xc21c) },
   // The wheel itself, turning: the lowest notes of the hull and its girders, coming and going against each other.
   wheel: { fs: 24000, make: () => wheel(LONG, 24000, 0x3e1) },
   // A bell struck once, its strike note BELL_HZ as played at its own speed: not a loop, the one that is not.
@@ -251,6 +253,22 @@ function* grains(n, fs, seed, { rate, lo, hi, q, spread }) {
       const v = Math.exp(-i / tau) * Math.sin(w * i);
       L[(at + i + (late > 0 ? late : 0)) % n] += gl * v;
       R[(at + i + (late < 0 ? -late : 0)) % n] += gr * v;
+    }
+  }
+  return unit([L, R]);
+}
+
+// Crickets: each with its place, its note between 4 and 5.4 kHz, and a chirr of three to five strokes that comes round a whole number of
+// times in the loop.
+function* crickets(n, fs, seed) {
+  const r = rng(seed), L = new Float32Array(n), R = new Float32Array(n), seconds = n / fs;
+  for (let k = 0; k < 15; k++) {
+    yield;
+    const hz = 4000 + 1400 * r(), times = Math.round(seconds * (1.1 + 1.1 * r())), strokes = 3 + Math.floor(3 * r()), apart = 0.017 + 0.007 * r(), a = Math.exp(0.6 * gauss(r)), side = 1.7 * (r() - 0.5), from = r(), w = (2 * Math.PI * hz) / fs;
+    const gl = a * Math.sqrt(0.5 - 0.5 * side), gr = a * Math.sqrt(0.5 + 0.5 * side), len = Math.floor(0.011 * fs);
+    for (let j = 0; j < times; j++) for (let q = 0; q < strokes; q++) {
+      const at = Math.floor(((j + from + 0.05 * r()) / times) * n + q * apart * fs), hard = 0.6 + 0.4 * Math.sin((Math.PI * (q + 1)) / (strokes + 1));
+      for (let i = 0; i < len; i++) { const v = hard * Math.sin((Math.PI * i) / len) ** 2 * Math.sin(w * i), x = (at + i) % n; L[x] += gl * v; R[x] += gr * v; }
     }
   }
   return unit([L, R]);
