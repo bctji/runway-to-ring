@@ -24,7 +24,7 @@ const double FRESH = 3, WEARS = 4;       // s it runs whole after an act, and th
 const double HOLDS = 1.0 / 3;            // of the melting, near something solid, or
 const double PULLS = 4, PULLS_LOW = 300; // g and more, lower than so many m: so that whoever goes straight round for another pass still has it, and whoever dawdles has it banked
 // ---- chosen: the acts ----------------------------------------------------------------------------
-const double WORTH[OC_ACT_COUNT] = {0, 300, 500, 250, 200, 300, 200, 400, 250, 500, 200, 600, 800, 500, 300};   // points, done middlingly
+const double WORTH[OC_ACT_COUNT] = {0, 300, 500, 250, 200, 300, 200, 400, 250, 500, 200, 600, 800, 500, 300, 600};   // points, done middlingly
 const double APART = 105;                // m from wall to wall, and no more, to be between them;
 const double SCRAPES = 7;                // m from one of them
 const int PAIR = 3;                      // steps, for a gap to be one and not the corner of an eye
@@ -102,6 +102,7 @@ struct About {
     V3 way;
     double left;        // s, going on so, to what it flies at; 99 with nothing
     int town;
+    V3 there;           // where it is in that town's own ways, m
     Passing by;
 };
 
@@ -161,15 +162,16 @@ About look(const State& s) {
             }
         }
     }
-    a.town = alt < 1500 ? townAbout(a.at, AT_IT * a.speed + LOOKS) : -1;
+    const V3 place = earthFixed(s.r, t);
+    a.town = alt < 1500 ? townAbout(place, AT_IT * a.speed + LOOKS, t) : -1;
     if (a.town >= 0) {
         Posed p;
-        p.at = a.at;
-        p.x = alongStart(earthFixed(rot(s.q, {1, 0, 0}), t));
-        p.y = alongStart(earthFixed(rot(s.q, {0, 1, 0}), t));
-        p.z = alongStart(earthFixed(rot(s.q, {0, 0, 1}), t));
-        a.by = passing(a.town, p, a.v, LOOKS, (AT_IT + 0.5) * a.speed);
-        if (a.by.gap < a.gap && a.by.gap < LOOKS) { a.gap = a.by.gap; a.way = a.by.way; }
+        p.at = a.there = inTown(a.town, place);
+        p.x = alongTown(a.town, earthFixed(rot(s.q, {1, 0, 0}), t));
+        p.y = alongTown(a.town, earthFixed(rot(s.q, {0, 1, 0}), t));
+        p.z = alongTown(a.town, earthFixed(rot(s.q, {0, 0, 1}), t));
+        a.by = passing(a.town, p, alongTown(a.town, earthFixed(v, t)), LOOKS, (AT_IT + 0.5) * a.speed);
+        if (a.by.gap < a.gap && a.by.gap < LOOKS) { a.gap = a.by.gap; a.way = outOfTown(a.town, a.by.way); }
         if (a.speed > OC_NERVE_SLOW) a.left = std::fmin(a.left, a.by.ahead / a.speed);
     }
     if (a.gap > LOOKS) a.gap = 999;
@@ -213,6 +215,10 @@ void past(State& s, const About& a) {
     if (d.roofed && roof != d.roofed) call(s, OC_ACT_ROOF, d.roof, swift(d.roofFast) * (1.5 - 1.2 * d.roof / OC_ACT_SHAVE_M), d.roofed);
     if (roof != d.roofed) { d.roofed = roof; d.roof = 1e9; }
     if (roof && over < d.roof) { d.roof = over; d.roofFast = a.speed; }
+    const int floor = a.town >= 0 && a.speed > OC_NERVE_SLOW ? a.by.above + 1 : 0;
+    if (d.under && !floor) call(s, OC_ACT_UNDER, d.roomy, swift(d.underFast) * grab(1.5 - d.roomy / OC_NERVE_NEAR_M, 0.5, 1.5), d.under);
+    if (!floor || !d.under) { d.under = floor; d.roomy = 1e9; }   // one floor after another is under them all
+    if (floor && a.by.under < d.roomy) { d.roomy = a.by.under; d.underFast = a.speed; }
 }
 
 void atIt(State& s, const About& a) {
@@ -285,7 +291,7 @@ void turning(State& s, const About& a) {
 
 void throughTown(State& s, const About& a) {
     NerveDoing& d = s.nerve.doing;
-    const int in = a.town >= 0 && townAbout(a.at, 0) == a.town ? a.town + 1 : 0;
+    const int in = a.town >= 0 && townHome(a.town) && townAbout(earthFixed(s.r, timeOf(s)), 0, timeOf(s)) == a.town ? a.town + 1 : 0;
     if (!in) {
         if (d.town > 0) {
             const double across = std::hypot(a.at.x - d.townE, a.at.y - d.townN);
@@ -294,7 +300,7 @@ void throughTown(State& s, const About& a) {
         d.town = 0;
         return;
     }
-    const bool under = a.at.z < TOWN_ROOFS * townTall(a.town);
+    const bool under = a.there.z < TOWN_ROOFS * townTall(a.town);
     if (!d.town) { d.town = under ? in : -1; d.townFor = 0; d.townE = a.at.x; d.townN = a.at.y; }
     if (!under) d.town = -1;
     d.townFor += OC_DT;
@@ -429,7 +435,7 @@ void nerveHash(const State& s, unsigned& h) {
                         (double)k.links, k.bank, k.best, (double)k.called, (double)k.ends, (double)k.end,
                         (double)k.endLinks, k.endWorth, (double)k.endAt, (double)d.left, (double)d.right, (double)d.pairFor, d.apart, d.apartFast, d.apartLean, (double)d.shaved,
                         (double)d.roofed, d.shave, d.shaveFast, d.roof, d.roofFast, d.brink, d.brinkFast, d.low, d.lowFor, d.back, d.backFor, d.rolled, d.rollLow, d.looped, d.loopLow,
-                        d.loopSlack, d.course, d.turned, d.turnLoad, (double)d.coursed, (double)d.town, (double)k.things, d.townFor, d.townE, d.townN, d.townFast, d.slid, d.still, d.stillGap};
+                        d.loopSlack, d.course, d.turned, d.turnLoad, (double)d.coursed, (double)d.town, (double)k.things, d.townFor, d.townE, d.townN, d.townFast, d.slid, d.still, d.stillGap, (double)d.under, d.roomy, d.underFast};
     hashDoubles(h, v, sizeof v / sizeof v[0]);
     for (int i = 0; i < NERVE_ACTS; ++i) {
         const double a[] = {(double)k.had[i], (double)k.count[i], k.size[i]};

@@ -19,6 +19,7 @@
 #include "../core/orbit_scene.h"
 #include "../core/orbit_skyline.h"
 #include "../core/internal.h"
+#include "../core/sea.h"
 #include "../core/skyline.h"
 
 #include <cmath>
@@ -46,7 +47,7 @@ using oc::V3;
 
 const double LAT = 32.91569901, LON = -97.02600098, HDG = 180.3;   // KDFW 17C, docs/provenance.md 1f
 const double D2R = oc::D2R, PI = oc::PI;
-const char* NAMES[OC_ACT_COUNT] = {"none", "thread", "edge", "shave", "roof", "brink", "shadow", "back", "roll", "loop", "round", "bang", "town", "slide", "still"};
+const char* NAMES[OC_ACT_COUNT] = {"none", "thread", "edge", "shave", "roof", "brink", "shadow", "back", "roll", "loop", "round", "bang", "town", "slide", "still", "under"};
 
 double nerve(int i) { return oc_nerve_out()[i]; }
 double times(int act) { return oc_nerve_acts_out()[2 * act]; }
@@ -100,6 +101,17 @@ void putBy(int i, double u, double v, double h, double speed, double course, dou
     put(t[0] + c * u - s * v, t[1] + s * u + c * v, h, speed, course - t[OC_TOWER_TURN], 0, bank);
 }
 
+// By the platform in the Gulf, m from its middle along the way to the shore and to the right of that, flying so.
+void putAtRig(double along, double aside, double h, double speed, double course) {
+    const auto flat = [](double a, double b) {
+        const double w = OC_GULF_SHORE_DEG * D2R;
+        const V3 d = oc::seaPlace(a * std::sin(w) + b * std::cos(w), a * std::cos(w) - b * std::sin(w));
+        return V3{oc::RE * oc::dot(d, oc::site.e) / oc::dot(d, oc::site.u), oc::RE * oc::dot(d, oc::site.n) / oc::dot(d, oc::site.u), 0};
+    };
+    const V3 at = flat(along, aside), on = flat(along + 100 * std::cos(course), aside + 100 * std::sin(course)) - at;
+    put(at.x, at.y, h, speed, std::atan2(on.x, on.y));
+}
+
 struct Flight { std::vector<oc::NerveCall> calls; int saved = 0, banked = 0; double lost = 0; };
 // Flies so many seconds by a hand that is asked at every step, and keeps what was called.
 Flight fly(double secs, const std::function<void(double)>& hand = [](double) {}) {
@@ -126,7 +138,7 @@ void aStreetToldAsItIs() {
     // the four pairs of towers that stand on the street's two sides, from the table the page draws them by: how far apart they are
     std::vector<double> wide;
     const double* t = oc_towers_out();
-    const V3 mid = oc::inTown(0, 0, 0);
+    const V3 mid = oc::blockAt(0, 0, 0);
     const double c = std::cos(t[OC_TOWER_TURN]), s = std::sin(t[OC_TOWER_TURN]);
     for (int block = 2; block >= -1; --block) {
         double low = 0, high = 0;
@@ -159,7 +171,7 @@ std::function<void(double)> child(unsigned long long seed) {
     double next = 0;
     return [=](double t) mutable {
         const State& s = oc::g;
-        const V3 p = oc::fromStart(oc::earthFixed(s.r, oc::timeOf(s))), v = oc::alongStart(oc::earthFixed(s.v - oc::cross(V3{0, 0, oc::WE}, s.r), oc::timeOf(s))), mid = oc::inTown(0, 0, 0);
+        const V3 p = oc::fromStart(oc::earthFixed(s.r, oc::timeOf(s))), v = oc::alongStart(oc::earthFixed(s.v - oc::cross(V3{0, 0, oc::WE}, s.r), oc::timeOf(s))), mid = oc::blockAt(0, 0, 0);
         if (std::hypot(p.x - mid.x, p.y - mid.y) > 1000) {
             const oc::Local L = oc::localOf(s);
             const double to = oc::wrap(std::atan2(mid.x - p.x, mid.y - p.y) - std::atan2(v.x, v.y)), bank = oc::clampd(3 * to, -1.3, 1.3), want = 60 + 60 * (double)(seed % 3);
@@ -312,11 +324,12 @@ void whatTheActsAre() {
         {OC_ACT_BANG, 60, 300, [] { put(6000, 9000, 170, 333, 1); }, [](double) { oc::hands.throttle = 1; }, 8},
         {OC_ACT_ROOF, 2, 20, [&] { putBy(tall, 0, -300, T[OC_TOWER_TALL] + 12, 170, 0); }, nothing, 3},
         {OC_ACT_SHAVE, 2, 20, [&] { putBy(tall, T[OC_TOWER_WIDE] / 2 + 9 + 8, -300, 170, 170, 0); }, nothing, 3},
-        {OC_ACT_EDGE, 40, 70, [&] { const V3 p = oc::inTown(0, 47.5, -95 - 60); put(p.x, p.y, 90, 170, -T[OC_TOWER_TURN], 0.06, 1.35); }, [](double) { oc::hands.throttle = 0.6; }, 0.5},
+        {OC_ACT_EDGE, 40, 70, [&] { const V3 p = oc::blockAt(0, 47.5, -95 - 60); put(p.x, p.y, 90, 170, -T[OC_TOWER_TURN], 0.06, 1.35); }, [](double) { oc::hands.throttle = 0.6; }, 0.5},
+        {OC_ACT_UNDER, 1, 9, [] { putAtRig(8, -260, 12, 150, PI / 2); }, nothing, 3},
         {OC_ACT_SLIDE, 6, 40, [] { put(6000, 9000, 260, 46, 1, 1.5); }, [](double s) { oc::hands.throttle = s > 6.4 ? 1 : 0; }, 13},
     };
     for (const Try& y : tries) {
-        begin(OC_SCENE_STREETS, y.act != OC_ACT_SLIDE);
+        begin(y.act == OC_ACT_UNDER ? OC_SCENE_GULF : OC_SCENE_STREETS, y.act != OC_ACT_SLIDE && y.act != OC_ACT_UNDER);
         y.from();
         oc::g.nerve = oc::NerveState{};
         oc::g.nerve.on = OC_NERVE_EARTH;
@@ -327,6 +340,16 @@ void whatTheActsAre() {
         std::printf("%s\n", f.saved || oc::g.guard.saves ? ", saved" : "");
         CHECK(count(f, y.act) == 1, "%s called %d times", NAMES[y.act], count(f, y.act));
         CHECK(times(y.act) == count(f, y.act) && best(y.act) >= y.lo && best(y.act) <= y.hi, "%s, of a size %.2f", NAMES[y.act], best(y.act));
+    }
+    // and the same a long way up are none of them
+    for (const Try& y : tries) if (y.act == OC_ACT_ROLL || y.act == OC_ACT_LOOP || y.act == OC_ACT_ROUND || y.act == OC_ACT_BANG) {
+        begin();
+        y.from();
+        oc::g.r = oc::g.r + oc::unit(oc::g.r) * 1200;
+        const int bangs = oc::g.boom.crossings;
+        const Flight f = fly(y.secs + 2, y.hand);
+        CHECK(sum(f) == 0, "%s at 1,200 m and more: %.0f points", NAMES[y.act], sum(f));
+        if (y.act == OC_ACT_BANG) CHECK(oc::g.boom.crossings > bangs, "it never went through Mach 1 up there");
     }
     // standing still beside a wall, on the drive, held there: four seconds of it
     begin();

@@ -57,16 +57,16 @@ bool ask(const std::vector<Row>& rows) {
         for (size_t k = 0; k < rows[i].size(); ++k) oc_job_rows()[i * OC_JOB_FIELDS + k] = rows[i][k];
     return oc_job((int)rows.size()) == 1;
 }
+void there() { static bool have = false; if (!have) { oc_reset(LAT, LON, HDG); have = true; } }   // 17C, and its towers
 void begin(int scene = OC_SCENE_STREETS, bool guard = true) {
-    static bool have = false;
-    if (!have) { oc_reset(LAT, LON, HDG); have = true; }
+    there();
     oc_scene(scene);
     oc_guard(guard);
     oc_nerve(OC_NERVE_EARTH);
 }
 void fly(double secs) { for (int k = 0; k < std::lround(secs * 50); ++k) oc_step(1); }
 bool until(int now, double secs) { for (int k = 0; k < secs * 50 && (int)job(OC_JOB_NOW) != now; ++k) oc_step(1); return (int)job(OC_JOB_NOW) == now; }
-V3 street(double u, double up) { V3 p = oc::inTown(0, u, -142.5); p.z = up - (p.x * p.x + p.y * p.y) / (2 * oc::RE); return p; }   // site axes: down with the Earth's curve
+V3 street(double u, double up) { there(); V3 p = oc::blockAt(0, u, -142.5); p.z = up - (p.x * p.x + p.y * p.y) / (2 * oc::RE); return p; }   // site axes: down with the Earth's curve
 
 void whatItDoesNotKnowItRefuses() {
     begin();
@@ -136,7 +136,7 @@ void throughAGateAndNotBesideIt() {
     const V3 mid = street(300, 84), far = street(300, 84 + 30);
     const double turn = oc_towers_out()[OC_TOWER_TURN] / oc::D2R, along = 90 - turn, across = -turn;   // the street's way, and square to it, degrees from north
     struct Try { V3 at; double way, wide, high; bool passes; const char* words; };
-    const V3 aside = oc::inTown(0, 300, -142.5 + 30);
+    const V3 aside = oc::blockAt(0, 300, -142.5 + 30);
     for (const Try& y : {Try{mid, along, 20, 20, true, "through it"}, Try{mid, along + 180, 20, 20, true, "from its other side"}, Try{far, along, 20, 20, false, "under it"}, Try{far, along, 20, 40, true, "a higher one"},
                          Try{{aside.x, aside.y, mid.z}, along, 20, 20, false, "beside it"}, Try{{aside.x, aside.y, mid.z}, along, 40, 20, true, "a wider one"}, Try{{aside.x, aside.y, mid.z}, across, 400, 20, false, "along it"}}) {
         begin();
@@ -214,6 +214,10 @@ void dockedAndLandedByTheNumbers() {
     oc_auto(OC_AUTO_RETURN);
     CHECK(until(OC_JOB_DONE, 400) && stands(1) == 1 && stands(2) != 1, "landed by the crew %.0f m down: %.0f, %d %d", got(0), job(OC_JOB_NOW), stands(1), stands(2));
     std::printf("  down %.0f m past the threshold\n", got(0));
+    // a landing asked for by one who stands there from the last is another landing
+    ask({{OC_ASK_LAND, OC_JOB_MUST, 0, 0, 3000, 3, 20}});
+    fly(1);
+    CHECK(job(OC_JOB_NOW) == OC_JOB_ON, "the last landing was taken for the next");
     // where it was not to be, it is lost when it has stopped
     begin(OC_SCENE_FINAL);
     ask({{OC_ASK_LAND, OC_JOB_MUST, 0, 0, 100, 3, 20}});

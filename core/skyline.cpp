@@ -1,7 +1,9 @@
 // skyline.cpp — see orbit_skyline.h: what stands on the Earth about the start point, and whether a craft is in it. MIT.
 
 #include "skyline.h"
+#include "orbit_rig.h"
 #include "range.h"
+#include "rig.h"
 #include "sea.h"
 #include "orbit_skyline.h"
 
@@ -24,11 +26,13 @@ const double SIGHT = 72000;              // m: further than this from the start 
 const double K = 111195;                 // m to a degree
 const double BLOCK = 95;                 // m from street to street
 
-struct Tower { double x, y, halfW, halfD, top, c, s, out; };   // out: m from its middle to its corner
-struct Town { double x, y, out, top; int from, to; double c, s; };
+struct Tower { double x, y, halfW, halfD, top, c, s, out, low = -1e9; };   // out: m from its middle to its corner; low: its underside, for one that stands on legs
+enum { ALWAYS, WHOLE, BROKEN };                 // when a town stands: the platform's boxes, until the great wave has been over it and after
+struct Town { double x, y, out, top; int from, to; V3 e, n, u; int when = ALWAYS; double c = 1, s = 0; };   // e, n, u: the ways its towers are measured along, Earth-fixed; c, s: how a downtown's streets are turned in them
 
-Tower towers[TOWERS_MOST];
-Town towns[TOWNS];
+const int SOLID_MOST = TOWERS_MOST + 64;
+Tower towers[SOLID_MOST];
+Town towns[TOWNS + 2];
 int townCount = 0, towerCount = 0;
 double table[TOWERS_MOST * OC_TOWER_FIELDS];
 V3 east{1, 0, 0}, north{0, 1, 0}, up{0, 0, 1};
@@ -82,7 +86,7 @@ void skylineReset(const Site& at) {
         const uint32_t seed = 1974u + (uint32_t)nearest(d.lat * 1000);
         const double turn = 0.3 * (chance(seed, 1, 2, 3) - 0.3), c = std::cos(turn), s = std::sin(turn);
         Town& town = towns[townCount++];
-        town = {X, Y, 0, 0, towerCount, towerCount, c, s};
+        town = {X, Y, 0, 0, towerCount, towerCount, east, north, up, ALWAYS, c, s};
         int taken[TOWERS_MOST][2];
         for (int i = 0, n = 0; n < d.count && i < d.count * 9; ++i) {
             const double a = 6.2832 * chance(seed, i, 0, 1), far = d.wide * std::pow(chance(seed, i, 0, 2), 0.75);
@@ -103,14 +107,48 @@ void skylineReset(const Site& at) {
             town.out = std::fmax(town.out, std::hypot(x - X, y - Y) + std::hypot(w, deep) / 2);
         }
     }
+    if (hostHeight) return;
+    // the platform, as it is and as the great wave leaves it: x along the way to the shore, y to the left of that
+    const RigBox* box;
+    const int n = rigBoxes(&box);
+    V3 along, aside, over;
+    seaWays(&along, &aside, &over);
+    int to = towerCount;
+    for (int when : {(int)WHOLE, (int)BROKEN}) {
+        Town& rig = towns[townCount++];
+        rig = {0, 0, 0, 0, to, to, along, aside * -1.0, over, when};
+        for (int i = 0; i < n && to < SOLID_MOST; ++i) {
+            const RigBox& b = box[i];
+            if (b.kind != OC_RIG_LEG && (b.kind == OC_RIG_LEFT) != (when == BROKEN)) continue;
+            towers[to++] = {b.along, -b.aside, b.long_ / 2, b.wide / 2, b.top, 1, 0, std::hypot(b.long_, b.wide) / 2, b.low};
+            rig.to = to;
+            rig.top = std::fmax(rig.top, b.top);
+            rig.out = std::fmax(rig.out, std::hypot(b.along, b.aside) + std::hypot(b.long_, b.wide) / 2);
+        }
+    }
 }
 
 void skylineNone() { townCount = towerCount = 0; field = false; ownEarth = false; seaHere(false); }
 
-int townAbout(V3 at, double within) {
+V3 inTown(int town, V3 place) {
+    if (town < 0) return fromStart(place);
+    const Town& t = towns[town];
+    return {dot(place, t.e), dot(place, t.n), dot(place, t.u) - RE};
+}
+V3 alongTown(int town, V3 way) {
+    if (town < 0) return alongStart(way);
+    const Town& t = towns[town];
+    return {dot(way, t.e), dot(way, t.n), dot(way, t.u)};
+}
+V3 outOfTown(int town, V3 way) { return town < 0 ? way : alongStart(towns[town].e * way.x + towns[town].n * way.y + towns[town].u * way.z); }
+bool townHome(int town) { return town < 0 || towns[town].when == ALWAYS; }
+
+int townAbout(V3 place, double within, double t) {
     int found = -1;
     double best = within;
     for (int i = 0; i < townCount; ++i) {
+        if (dot(place, towns[i].u) <= 0 || (towns[i].when != ALWAYS && rigGone(t) != (towns[i].when == BROKEN))) continue;
+        const V3 at = inTown(i, place);
         const double off = std::hypot(at.x - towns[i].x, at.y - towns[i].y) - towns[i].out;
         if (off < best) { best = off; found = i; }
     }
@@ -118,7 +156,7 @@ int townAbout(V3 at, double within) {
 }
 double townTall(int town) { return towns[town].top; }
 double townWide(int town) { return towns[town].out; }
-V3 inTown(int town, double u, double v) {
+V3 blockAt(int town, double u, double v) {
     const Town& t = towns[town];
     return {t.x + u * t.c - v * t.s, t.y + u * t.s + v * t.c, 0};
 }
@@ -127,14 +165,14 @@ double clearOfTowers(int town, const Posed& p, double most) {
     double least = most;
     for (int i = towns[town].from; i < towns[town].to && least > -HULL_OUT; ++i) {
         const Tower& t = towers[i];
-        const double dx = p.at.x - t.x, dy = p.at.y - t.y, dz = p.at.z - t.top, far = t.out + HULL_OUT + least;
-        if (dx * dx + dy * dy > far * far || dz > HULL_OUT + least) continue;
+        const double dx = p.at.x - t.x, dy = p.at.y - t.y, dz = p.at.z - t.top, under = t.low - p.at.z, far = t.out + HULL_OUT + least;
+        if (dx * dx + dy * dy > far * far || std::fmax(dz, under) > HULL_OUT + least) continue;
         const double u = t.c * dx + t.s * dy, v = -t.s * dx + t.c * dy;
         if (std::fmax(std::fmax(std::fabs(u) - t.halfW, std::fabs(v) - t.halfD), dz) > HULL_OUT + least) continue;
         for (const V3& h : HULL) {
             const V3 o = p.x * h.x + p.y * h.y + p.z * h.z;
             const double a = std::fabs(u + t.c * o.x + t.s * o.y) - t.halfW, b = std::fabs(v - t.s * o.x + t.c * o.y) - t.halfD;
-            least = std::fmin(least, std::fmax(std::fmax(a, b), dz + o.z));
+            least = std::fmin(least, std::fmax(std::fmax(a, b), std::fmax(dz + o.z, under - o.z)));
         }
     }
     return least;
@@ -169,12 +207,13 @@ bool hitsTower(const State& s) {
     if (!townCount || norm(s.r) - RE > 400) return false;
     const double t = timeOf(s);
     Posed p;
-    p.at = fromStart(earthFixed(s.r, t));
-    const int town = townAbout(p.at, HULL_OUT);
+    const V3 place = earthFixed(s.r, t);
+    const int town = townAbout(place, HULL_OUT, t);
     if (town < 0) return false;
-    p.x = alongStart(earthFixed(rot(s.q, {1, 0, 0}), t));
-    p.y = alongStart(earthFixed(rot(s.q, {0, 1, 0}), t));
-    p.z = alongStart(earthFixed(rot(s.q, {0, 0, 1}), t));
+    p.at = inTown(town, place);
+    p.x = alongTown(town, earthFixed(rot(s.q, {1, 0, 0}), t));
+    p.y = alongTown(town, earthFixed(rot(s.q, {0, 1, 0}), t));
+    p.z = alongTown(town, earthFixed(rot(s.q, {0, 0, 1}), t));
     return clearOfTowers(town, p, 1) < 0;
 }
 
@@ -185,18 +224,18 @@ double reaches(V3 way) {
 }
 
 Passing passing(int town, const Posed& p, V3 v, double most, double far) {
-    Passing w{most, {0, 0, 0}, -1, -1, -1, most, most, 0, most, far};
+    Passing w{most, {0, 0, 0}, -1, -1, -1, -1, most, most, 0, most, most, far};
     double fast = std::hypot(v.x, v.y);
     const V3 h = fast > 1 ? V3{v.x / fast, v.y / fast, 0} : unit(V3{p.x.x, p.x.y, 1e-9}), side{h.y, -h.x, 0};   // the way it goes over the ground, and square to that, to its right
     const auto own = [&](V3 d) { return V3{dot(d, p.x), dot(d, p.y), dot(d, p.z)}; };
-    const double right = reaches(own(side)), left = reaches(own(side * -1.0)), low = p.at.z - reaches(own({0, 0, -1})), speed = norm(v);
+    const double right = reaches(own(side)), left = reaches(own(side * -1.0)), low = p.at.z - reaches(own({0, 0, -1})), high = p.at.z + reaches(own({0, 0, 1})), speed = norm(v);
     double wallRight = most, wallLeft = most;
     for (int i = towns[town].from; i < towns[town].to; ++i) {
         const Tower& t = towers[i];
         const double dx = p.at.x - t.x, dy = p.at.y - t.y, off = std::hypot(dx, dy) - t.out;
         if (speed > 1) {   // into it, along the way it goes: the box, by its three pairs of faces, a craft's half height and a little wider
             const double at[3] = {t.c * dx + t.s * dy, -t.s * dx + t.c * dy, p.at.z}, go[3] = {(t.c * v.x + t.s * v.y) / speed, (-t.s * v.x + t.c * v.y) / speed, v.z / speed};
-            const double lo[3] = {-t.halfW - 5, -t.halfD - 5, -1e4}, hi[3] = {t.halfW + 5, t.halfD + 5, t.top + 2};
+            const double lo[3] = {-t.halfW - 5, -t.halfD - 5, t.low - 2}, hi[3] = {t.halfW + 5, t.halfD + 5, t.top + 2};
             double in = 0, last = w.ahead;
             for (int k = 0; k < 3 && in <= last; ++k) {
                 if (std::fabs(go[k]) < 1e-9) { if (at[k] < lo[k] || at[k] > hi[k]) in = 1e9; continue; }
@@ -208,23 +247,24 @@ Passing passing(int town, const Posed& p, V3 v, double most, double far) {
         }
         if (off > most + HULL_OUT) continue;
         const double u = t.c * dx + t.s * dy, n = -t.s * dx + t.c * dy;
-        if (off < w.gap + HULL_OUT && p.at.z - t.top < w.gap + HULL_OUT) {
+        if (off < w.gap + HULL_OUT && p.at.z - t.top < w.gap + HULL_OUT && t.low - p.at.z < w.gap + HULL_OUT) {
             for (const V3& q : HULL) {
                 const V3 o = p.x * q.x + p.y * q.y + p.z * q.z;
-                const double a = u + t.c * o.x + t.s * o.y, b = n - t.s * o.x + t.c * o.y, c = p.at.z + o.z - t.top;
-                const double ea = std::fabs(a) - t.halfW, eb = std::fabs(b) - t.halfD, fa = std::fmax(0.0, ea), fb = std::fmax(0.0, eb), fc = std::fmax(0.0, c);
+                const double a = u + t.c * o.x + t.s * o.y, b = n - t.s * o.x + t.c * o.y, z = p.at.z + o.z;
+                const double fa = std::fmax(0.0, std::fabs(a) - t.halfW), fb = std::fmax(0.0, std::fabs(b) - t.halfD), fc = z > t.top ? t.top - z : z < t.low ? t.low - z : 0;
                 const double clear = std::sqrt(fa * fa + fb * fb + fc * fc);
                 if (clear >= w.gap) continue;
                 w.gap = clear;
                 const double wa = a > 0 ? -fa : fa, wb = b > 0 ? -fb : fb;
-                w.way = clear > 1e-6 ? V3{t.c * wa - t.s * wb, t.s * wa + t.c * wb, -fc} * (1 / clear) : V3{0, 0, -1};
+                w.way = clear > 1e-6 ? V3{t.c * wa - t.s * wb, t.s * wa + t.c * wb, fc} * (1 / clear) : V3{0, 0, -1};
             }
         }
         if (std::fabs(u) < t.halfW && std::fabs(n) < t.halfD) {
             if (low >= t.top && low - t.top < w.over) { w.over = low - t.top; w.below = i; }
+            if (high <= t.low && t.low - high < w.under) { w.under = t.low - high; w.above = i; }
             continue;
         }
-        if (low >= t.top) continue;
+        if (low >= t.top || high <= t.low) continue;
         // the nearest of its walls to the middle of the craft: beside its way if it is more to a side than ahead or behind
         const double cu = clampd(u, -t.halfW, t.halfW) - u, cn = clampd(n, -t.halfD, t.halfD) - n;
         const V3 to{t.c * cu - t.s * cn, t.s * cu + t.c * cn, 0};
@@ -261,17 +301,18 @@ double clearOfHills(V3 place, double high, V3 x, V3 y, V3 z, double t, double be
 }
 
 double groundHeight(V3 place, double t) {
-    if (!hostHeight) return seaThere(place) ? seaHeight(place, t) : rangeHeight(place);   // a trough lies under the sphere, and there are no mountains in the sea
+    if (!hostHeight) return !seaThere(place) ? rangeHeight(place) : rigDeck(place, t) ? OC_RIG_DECK_M : seaHeight(place, t);   // a trough lies under the sphere, and there are no mountains in the sea
     return hostHeight(std::asin(clampd(place.z / std::fmax(norm(place), 1.0), -1, 1)) / D2R, std::atan2(place.y, place.x) / D2R, hostWho);
 }
 bool groundUneven(V3 place, double within) { return hostHeight != nullptr || rangeNear(place, within) || seaNear(place, within); }
 double groundMost(V3 place, double within) {
     if (hostHeight) return hostMost;
-    return std::fmax(rangeNear(place, within) ? rangeMost() : 0, seaNear(place, within) ? seaMost() : 0);
+    return std::fmax(rangeNear(place, within) ? rangeMost() : 0, seaNear(place, within) ? std::fmax(seaMost(), OC_RIG_DECK_M) : 0);
 }
-bool groundHilly(V3 place, double within, double t) { return hostHeight != nullptr || rangeNear(place, within) || seaRises(place, within, t); }
+bool groundHilly(V3 place, double within, double t) { return hostHeight != nullptr || rangeNear(place, within) || seaRises(place, within, t) || rigNear(place, within, t); }
 double groundLevel(V3 place, double within) { return hostHeight ? 0 : seaKept(place, within); }
-double groundKept(V3 place, double t) { return !hostHeight && seaThere(place) ? seaKeptAt(place, t) : groundHeight(place, t); }
+double groundKept(V3 place, double t) { return !hostHeight && seaThere(place) && !rigDeck(place, t) ? seaKeptAt(place, t) : groundHeight(place, t); }
+bool groundWater(V3 place, double t) { return !hostHeight && seaThere(place) && !rigDeck(place, t); }
 
 double groundHighest(V3 from, V3 to, double t, double over) {
     if (hostHeight) return std::fmax(groundHeight((from + to) * 0.5, t), groundHeight(to, t));   // asked no oftener than it must be: a host's is a grid of its own

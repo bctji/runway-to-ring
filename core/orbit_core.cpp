@@ -6,6 +6,7 @@
 // into the ground guard.cpp.
 
 #include "internal.h"
+#include "rig.h"
 #include "sea.h"
 #include "skyline.h"
 #include "tv_internal.h"   // tv::wingsGive
@@ -356,7 +357,7 @@ double hillAt(V3 r, double t, bool wheels) {
     if (norm(r) > RE + 12000) return 0;
     const V3 place = earthFixed(r, t);
     if (!groundUneven(place, 100)) return 0;
-    return wheels && seaNear(place, 100) ? -OC_GULF_DEPTH_M : groundHeight(place, t);   // wheels stand on the sea's floor, if anywhere
+    return wheels && seaThere(place) && !rigDeck(place, t) ? -OC_GULF_DEPTH_M : groundHeight(place, t);   // wheels stand on the sea's floor, if anywhere; or on the platform's deck
 }
 
 GearLoad gearLoad(const State& s, V3 r, V3 v, Q q, V3 w, double hill) {
@@ -980,6 +981,7 @@ void writeOut() {
     jobWriteOut(s);
     craftWriteOut(s);
     seaWriteOut(s);
+    rigWriteOut(s);
 }
 
 // FNV-1a over the doubles that are the state, then the features' own; the flight director's apart (oc_hash)

@@ -26,6 +26,8 @@ struct NerveDoing {            // what acts are made of, while they are being do
     double townFor, townE, townN, townFast;    // s, where it came in, m, and how fast
     double slid;               // m/s backward
     double still, stillGap;    // s of standing still, and m from what
+    int under;                 // what stands on legs over it, counted from 1,
+    double roomy, underFast;   // the least there was between, m, and how fast
 };
 
 struct NerveState {

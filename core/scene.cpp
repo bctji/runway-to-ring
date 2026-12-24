@@ -217,9 +217,9 @@ void gliding() {
 }
 
 bool inTheStreet() {
-    if (townAbout({21000, -15000, 0}, 0) != 0) return false;   // another start point than 17C, and no Dallas in sight of it
+    if (townAbout(unit(site.e * 21000 - site.n * 15000 + site.u * RE) * RE, 0, STREET_T) != 0) return false;   // another start point than 17C, and no Dallas in sight of it
     startAt(STREET_T, OC_AUTO_OFF, OC_SAS_HOLD, OC_PH_ORBIT, STREET_PROP);
-    const V3 from = inTown(0, STREET_FROM, STREET_ROW), to = inTown(0, 0, STREET_ROW);
+    const V3 from = blockAt(0, STREET_FROM, STREET_ROW), to = blockAt(0, 0, STREET_ROW);
     const auto place = [](V3 p) { return fromEarth(unit(site.e * p.x + site.n * p.y + site.u * RE), STREET_T); };   // from the start point's level down to the ground's
     const V3 r = place(from) * (RE + STREET_ALT), up = unit(r), on = place(to) * RE - r;
     flyLevel(r, unit(on - up * dot(on, up)), STREET_SPEED);

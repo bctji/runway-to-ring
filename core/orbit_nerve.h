@@ -47,6 +47,7 @@ enum {
     OC_ACT_TOWN,      /* from one side of a downtown to the other under its roofs; s it took */
     OC_ACT_SLIDE,     /* back down on its own tail, low; m/s */
     OC_ACT_STILL,     /* standing still in the air beside something for four seconds; m from it */
+    OC_ACT_UNDER,     /* under something that stands on legs, and out again; m of air over its back, the least */
     OC_ACT_COUNT
 };
 #define OC_ACT_SHAVE_M 20.0      /* m */

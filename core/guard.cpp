@@ -164,10 +164,10 @@ struct Sky {             // what stays the same while it looks
     int town;            // the downtown near enough to matter, or -1
     bool hills;          // whether the ground is anything but flat near enough to matter: mountains, a wave, a host's hills
     double level;        // m: where it lies flat: nought, or over a sea that moves among its highest crests (sea.h)
-    bool water;          // which it then is: nothing is landed on it
+    bool water;          // which it then is: nothing is landed on it, but on a deck over it
     double t;            // the time the look began, for water moves
     double most;         // m: the highest that ground may be
-    V3 at, x, y, z;      // where the look began and its axes, in the start point's, for the towers
+    V3 at, x, y, z;      // where the look began and its axes, in the town's own, for its towers; with none near, in the start point's, for the trees
     bool bare;           // the houses and the trees left out of it: what is solid alone
     double needs;        // how steep the way has to be to pass over what is in it, height over distance; 0 with nothing in it
 };
@@ -291,7 +291,8 @@ Q turnedBy(V3 turn) {   // and back
 V3 placeOf(const Sky& a, V3 at) { return a.at + a.x * at.x + a.y * at.y + a.z * at.z; }
 V3 wayOf(const Sky& a, V3 way) { return a.x * way.x + a.y * way.y + a.z * way.z; }
 
-double hillUnder(const Sky& a, V3 at, double later) { return groundKept(a.place + a.east * at.x + a.north * at.y, a.t + later); }   // m over the sphere, so many s after the look began
+V3 spotOf(const Sky& a, V3 at) { const V3 p = a.place + a.east * at.x + a.north * at.y; return p * ((RE + at.z) / norm(p)); }   // Earth-fixed
+double hillUnder(const Sky& a, V3 at, double later) { return groundKept(spotOf(a, at), a.t + later); }   // m over the sphere, so many s after the look began
 
 // m from the nearest of the craft's outermost points to the ground under it, no more than `most`: beside a wall a wing is nearer than the middle.
 double clearOfHill(const Sky& a, V3 at, Q q, double later, double most) {
@@ -473,6 +474,7 @@ Ask recovery(const Ride& b, Sky& a, const Feel& f, double over, double time) {  
 
 // What a recovery from here would be after. With the wheels down, shallow, upright, slow enough and pointing about where it
 // goes, the craft is landing and is let down; else it is a dive, wheels or no wheels.
+bool wetUnder(const Ride& b, const Sky& a, double later) { return a.water && groundWater(spotOf(a, b.at), a.t + later); }
 int planFor(const Ride& b, const Feel& f, int gear, bool water) {
     if (b.left <= 0 && f.wing < SPENT) return GLIDE;
     if (!gear || water || f.tas > LAND_SPEED || f.wing < 1.2 || -f.up.z < LAND_LEAN || dot(f.up, f.through) < LAND_PATH) return OUT;
@@ -493,7 +495,7 @@ double groundUnder(const Ride& b, const Sky& a, double later = 0) { return a.hil
 // With the wheels up, how high the houses and the trees may stand on it. They count when a dive is pulled out of, not for a craft flown low on
 // purpose, which is a stunt; and for how much clearance there is, never for how the craft is flown: taken for the ground, they held
 // the nose of a craft among them down, and it struck the real one.
-double treesUnder(const Ride& b, const Sky& a) { return a.bare || a.gear || b.at.z > 400 ? 0 : treetops(placeOf(a, b.at)); }
+double treesUnder(const Ride& b, const Sky& a) { return a.bare || a.gear || b.at.z > 400 || !townHome(a.town) ? 0 : treetops(placeOf(a, b.at)); }
 
 // The clearance from the towers and the hills along one step of the look, m, followed as far at a time as there is room; no more
 // than `most`. gone: m on the way before it.
@@ -651,6 +653,7 @@ Look lookAhead(Ride b, Sky a) {
         const double trees = dives ? treesUnder(b, a) : 0;
         if (over - trees - REACH < r.low) {
             const V3 up = irot(b.q, V3{0, 0, 1});
+            const bool wet = wetUnder(b, a, when);
             // the wheels are down, or something else is: is it a landing, there and then? (what each has left before it may not go lower)
             const double tyres = over + wheels(up), rest = over + body(up) - BRUSH, end = over + tail(up) - SCRAPE;
             if (a.gear && std::fmin(tyres, std::fmin(rest, end)) <= 0) {
@@ -660,10 +663,10 @@ Look lookAhead(Ride b, Sky a) {
                 r.sink = wasSink + (-b.v.z - wasSink) * at;
                 r.low = std::fmin(restWas + (rest - restWas) * at + BRUSH, endWas + (end - endWas) * at + SCRAPE);
                 const bool clean = tyresWas + (tyres - tyresWas) * at < 0.02 && restWas + (rest - restWas) * at > -0.02 && endWas + (end - endWas) * at > -0.02 && std::fabs(up.y) < BANKED;
-                r.touched = clean && !a.water && r.sink <= (a.plan == GLIDE ? SOFT_GLIDE : SOFT) ? 1 : -1;
+                r.touched = clean && !wet && r.sink <= (a.plan == GLIDE ? SOFT_GLIDE : SOFT) ? 1 : -1;
                 return r;
             }
-            r.low = std::fmin(r.low, over - trees + under(up, a.gear, a.water));
+            r.low = std::fmin(r.low, over - trees + under(up, a.gear, wet));
         }
         if (r.low < -100) break;   // no need to know how far under
     }
@@ -689,14 +692,14 @@ Sky skyOf(const State& s, const Local& L) {
     a.east = earth(L.east);
     a.north = earth(L.north);
     a.over = earth(L.up);
-    a.at = fromStart(a.place);
-    a.at = a.at - alongStart(a.place) * (L.alt / r);   // from the sphere under it, for the look's heights are over that
-    a.x = alongStart(a.east);
-    a.y = alongStart(a.north);
-    a.z = alongStart(a.place) * (1 / r);
     const double within = NEAR + NEAR_S * L.tas;
-    a.town = townAbout(a.at, within);
     a.t = timeOf(s);
+    a.town = townAbout(a.place, within, a.t);
+    a.at = inTown(a.town, a.place);
+    a.at = a.at - alongTown(a.town, a.place) * (L.alt / r);   // from the sphere under it, for the look's heights are over that
+    a.x = alongTown(a.town, a.east);
+    a.y = alongTown(a.town, a.north);
+    a.z = alongTown(a.town, a.place) * (1 / r);
     a.hills = groundHilly(a.place, within, a.t);
     a.most = a.hills ? groundMost(a.place, within) : 0;
     a.level = groundLevel(a.place, within);
@@ -770,7 +773,7 @@ struct Verdict { Look look; int plan, way, round; bool good; double spare, keep;
 Verdict judgeAs(Ride b, Sky a, double floor, bool best) {   // best: not the first of its ways that will do, but the best of them
     const double over = b.at.z - groundUnder(b, a);
     const Feel f = feel(b, a);
-    a.plan = planFor(b, f, a.gear, a.water);
+    a.plan = planFor(b, f, a.gear, wetUnder(b, a, 0));
     if (a.plan != OUT) {   // onto the wheels: good, and with this much height to spare, if it still is from that much lower
         // With nothing to burn it puts them down itself, whatever the lever says, while there is room under the craft to.
         const bool room = a.gear || over + wheels(f.up) > ROOM;
@@ -834,7 +837,7 @@ Verdict judge(const Ride& b, const Sky& a, double floor, bool best = false) {
 Verdict judge(const State& s, const Local& L, double floor, bool best = false) { return judge(rideOf(s, L), skyOf(s, L), floor, best); }
 
 // Whether what lies under it is a sea that moves; and m of its centre of mass over the ground itself, which is level but for hills, or over that sea's level.
-bool overWater(const State& s, const Local& L) { return L.alt < 3000 && groundLevel(earthFixed(s.r, timeOf(s)), 0) > 0; }
+bool overWater(const State& s, const Local& L) { return L.alt < 3000 && groundWater(earthFixed(s.r, timeOf(s)), timeOf(s)); }
 double overGround(const State& s, const Local& L) { return L.alt - (overWater(s, L) ? groundLevel(earthFixed(s.r, timeOf(s)), 0) : hillAt(s.r, timeOf(s))); }
 
 // The step of whoever flies, the pilot or a crew they have called; but that the pilot's lever does not fold the wheels while the
