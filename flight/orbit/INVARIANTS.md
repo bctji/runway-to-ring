@@ -804,11 +804,11 @@ From the sound (H1 to H10), 2026-12-24:
   goes down to 24 Hz, which few loudspeakers give and some may rattle at.
 - **GH10.** Open. The gorge is taken for two flat walls: its bends, its arch, its side valleys and the ground under one give nothing back, nor do the mountains round the broad valley, whose answer
   would come after five seconds and more. The river is heard from the nearest place of the Way alone, and its falls as a steeper river. The wind on a ridge is not heard yet.
+- **GH11.** Open. What the way is halved to is a place's middle, by the straight line: from behind the Earth the Ring is as near as through it. The town has no notes of its own, and the mountains have one place, the pass.
+  Nobody has said yet whether they like it; one press puts it off.
 
 From the Range (K13, K14), 2026-12-24:
 
-- **GH11.** Open. What the way is halved to is a place's middle, by the straight line: from behind the Earth the Ring is as near as through it. The town has no notes of its own, and the mountains have one place, the pass.
-  Nobody has said yet whether they like it; one press puts it off.
 - **GR1.** Open. Beyond some 1,250 m from the eye the ground is drawn a little plainer than it is, and beyond 1,750 as the coarse table alone has it: a craft far
   from the eye may be seen to touch a ridge it clears, or clear one it touches, by what the detail comes to.
 - **GR2.** Open. A cloud between the eye and the mountains is not seen before them: they are drawn after the globe, clouds and all, as the airfield is (GE2).
