@@ -231,7 +231,7 @@ V3 sitePos(V3 eci, double t);
 // ---- forces and the step ------------------------------------------------------------------------
 
 struct GearLoad { V3 force, moment; int contact; };   // force in ECI, moment in the body
-GearLoad gearLoad(const State& s, V3 r, V3 v, Q q, V3 w);
+GearLoad gearLoad(const State& s, V3 r, V3 v, Q q, V3 w, double hill = 0);   // hill: m, the ground under it over the sphere
 V3 thrustAxis(double nozzle);   // the drive's thrust, a unit vector in the body, with the swivel at nozzle
 void integrate(State& s);   // one RK4 step of OC_DT
 void whoFlies(State& s, const Local& L, double* throttle);   // a step's commands, the pilot's or the crew's that has been called
@@ -389,7 +389,7 @@ void craftWriteOut(const State& s);
 
 // guard.cpp: the guard against flying into the ground (orbit_guard.h). Switched on, it stands in pilot()'s place: it lets
 // the pilot's step stand while the recovery it would fly from where that step leads still clears the ground, and flies the
-// recovery when it would not. groundHeight is the ground, for whoever asks: m over the sphere at a place, Earth-fixed.
+// recovery when it would not. groundHeight is the ground, for whoever asks: m over the sphere at a place, Earth-fixed (skyline.cpp).
 double groundHeight(V3 place);
 void guardReset(State& s);
 void guardPilot(State& s, const Local& L, double* throttle);   // a step's commands, the pilot's or its own

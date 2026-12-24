@@ -114,6 +114,10 @@ test('the status line says what the crew is doing, phase by phase', { skip: noTh
   assert.equal(view.returnStatus(flight(P.entry), air).line, 'HOME · ENTRY · Mach 24 · 1240 km to go');
   assert.equal(view.returnStatus(flight(P.approach, { togo: 9500 }), air).line, 'HOME · APPROACH · 17C in 9.50 km');
   assert.equal(view.returnStatus(flight(P.stopped, { stopAlong: 2121 }), air).line, 'HOME · STOPPED ON 17C · 2.12 km down');
+  // home is not the end of it: what there is to do next, not only the start again
+  assert.equal(view.returnStatus(flight(P.stopped, { stopAlong: 2121 }), air).hint, '[: see it again · \\: start somewhere else · Backspace: start again');
+  assert.equal(view.returnStatus(flight(P.stopped, { stopAlong: 2121 }), air, { touch: true }).hint, 'REPLAY: see it again · START AT: somewhere else');
+  assert.equal(view.returnStatus(flight(P.entry), air).hint, 'Space: take the controls · .: faster', 'the entry takes 48 minutes');
   assert.equal(view.returnStatus(flight(P.none), air), null);
   // short enough for a phone's status line, every phase, its longest numbers: a day's wait, a coast of
   // most of an orbit, half the world to go
