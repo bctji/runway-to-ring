@@ -8,9 +8,12 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { BELL, thrusters } from '../src/craft-shape.js';
 import {
   CHAMBER, CP, DROP, EXIT_MACH, GAMMA, LATENT, R_AIR, R_VAPOUR, SIGMA, TURN_MOST, areaAt, brakeTemp, bulk, burstAt, condensed, contrail, exhaust, follow, hotLight, humidity, leeMist,
-  machAt, plumeBox, plumeLamp, portsFor, rim, saturation, seeded, sheath, splash, stopDown, suction, tipPull, transonic, tyreSmoke, valve, veil,
+  machAt, plumeBox, plumeLamp, portsFor, rim, ringDamp, saturation, seeded, sheath, splash, stopDown, suction, tipPull, transonic, tyreSmoke, valve, veil, wingLoad,
 } from '../src/fx-math.js';
 import { flowPast, floorUnder, jetsNow } from '../src/fx-now.js';
+
+// the open Ring's deep air, as the core has it (orbit_ring_air.h): the pressure h m over the floor
+const deepAir = (h) => (h >= 300 ? 0 : 101325 * Math.exp(-h / 75) * (1 - (h / 300) ** 4) ** 2);
 
 // the 1976 standard atmosphere to 25 km, for the tests' own air
 function standard(h) {
@@ -60,7 +63,7 @@ test('the diamonds: spaced by Pack\'s rule, strongest where the pressures differ
   assert.ok(Math.abs(e.cell - 1.306 * 2 * e.radius * Math.sqrt(e.mach ** 2 - 1)) < 1e-9);
   assert.ok(e.cell > 3 && e.cell < 5, `${e.cell.toFixed(1)} m at sea level`);
   assert.ok(exhaust(1, 101325).diamonds > exhaust(1, 33000).diamonds + 0.5);
-  assert.deepEqual([exhaust(0.05, 101325).diamonds, exhaust(0.05, 101325).cell], [0, 0], 'a stream under the speed of sound has no shocks');
+  assert.deepEqual([exhaust(0.05, 5e5).diamonds, exhaust(0.05, 5e5).cell], [0, 0], 'a stream under the speed of sound has no shocks');
   assert.equal(exhaust(0, 101325).throttle, 0);
   assert.equal(plumeBox(exhaust(0, 0)).length, 0);
 });
@@ -106,6 +109,25 @@ test('over the wing: clear in cruise, ropes when it is pulled hard low down, a t
   assert.equal(burstAt(20), 0);
   assert.ok(suction(20).core > suction(20).sheet, 'the vortex\'s core is the lowest pressure over the wing');
   assert.ok(tipPull(5, 50000, 1.1, 120, 95000) > tipPull(1, 50000, 1.1, 120, 95000) && tipPull(1, 50000, 0, 7000, 0) === 0);
+});
+
+test('down through the Ring\'s deep air: a fan at the bridges, drawn in all the way, a column with its diamonds at the floor', () => {
+  // at a landing's throttle, a fifth of the thrust to a half, and at any one height the throttle hardly counts: the air does it
+  let last = Infinity;
+  for (let h = 299; h >= 0; h -= 1) { const w = bulk(exhaust(0.35, deepAir(h)), 12); assert.ok(w < last, `it widens again at ${h} m`); last = w; }
+  const at = (h, throttle = 0.35) => exhaust(throttle, deepAir(h));
+  assert.ok(at(290).radius > 6 * BELL.exit && at(250).radius > 3 * BELL.exit && at(200).radius > 1.4 * BELL.exit, `${[290, 250, 200].map((h) => at(h).radius.toFixed(1))} m`);
+  assert.ok(at(0).radius < 0.8 * BELL.exit && at(0).diamonds > 0.6 && at(0).cell < 5, 'at the floor it is squeezed, and its shocks stand close');
+  for (const h of [250, 150, 50, 0]) assert.ok(at(h, 0.5).radius / at(h, 0.17).radius < 1.5 && at(h, 0.5).radius >= at(h, 0.17).radius, `at ${h} m the throttle makes more of it than the air`);
+});
+
+test('the Ring\'s low air is damp: a wing at a landing\'s speed draws its first vapour out of it about a hundred metres up', () => {
+  const core = (h, v) => { const p = deepAir(h), q = 0.5 * 1.225 * (p / 101325) * v * v; return p > 500 ? leeMist(18, q, { T: 288.15, p, damp: ringDamp(h) }).core : 0; };
+  assert.equal(core(290, 125), 0, 'none by the bridges');
+  assert.ok(core(200, 80) < 0.25 * core(110, 52), `${core(200, 80).toFixed(2)} a metre at 200 m, ${core(110, 52).toFixed(2)} at 110`);
+  assert.ok(core(110, 52) > 0.4 && core(75, 32) > 0.2);
+  for (let h = 300; h > 0; h -= 10) assert.ok(ringDamp(h - 10) >= ringDamp(h) && ringDamp(h) <= 1);
+  assert.ok(wingLoad(18, 350, 45000) > 0.1 && wingLoad(18, 350, 45000) < 0.2 && wingLoad(0, 350, 45000) === 0, 'the wing carries a seventh of it there, and the jets the rest');
 });
 
 test('toward the speed of sound the wing draws ever more out of the air, as Prandtl and Glauert have it, and past it no more', () => {
