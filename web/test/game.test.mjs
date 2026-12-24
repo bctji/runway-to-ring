@@ -318,7 +318,7 @@ test('the score tells who has flown: over the roofs, high in the street, let alo
   const town = { mid: TOWN, turn: TURN }, street = (alt, speed) => ({ s, h, m }) => { const a = alongLine(s, { from: uv(1500, -142.5), to: uv(-1500, -142.5), alt }); player(s, h, m, { at: a.at, speed }); };
   const flown = {
     roofs: street(330, 150), careful: street(125, 110), alone: () => {},
-    round: ({ s, h, m }) => racer(s, h, m, { town, rows: [{ v: -142.5, dir: -1 }, { v: 237.5, dir: 1 }], speed: 120 }),
+    round: ({ s, h, m }) => racer(s, h, m, { town, rows: [{ v: -142.5, dir: -1 }, { v: 237.5, dir: 1 }], speed: 140 }),
     greedy: ({ s, h, m }) => racer(s, h, m, { town, rows: [{ v: -142.5, dir: -1 }, { v: 332.5, dir: 1 }], speed: 150 }),
   };
   const told = {};

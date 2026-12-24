@@ -17,7 +17,6 @@ export const HELP_PAGES = [
     ['Space', 'take the controls; give them back to the crew'],
     ['O', 'skip ahead to orbit, the crew flying'],
     [', .', 'time slower / faster (slower than 1× stops it)'],
-    ['Shift-T', 'over the Gulf: the great wave, two minutes from the platform; again: gone'],
     ['Backspace', 'start again, at the start point last chosen'],
     ['H', 'this help'],
   ] },
@@ -58,6 +57,7 @@ export const HELP_PAGES = [
     ['F', 'the Moon through a telescope, and back'],
     ['[', 'the last landing again, from outside'],
     ['8', 'the flight director: when it shows'],
+    ['Shift-T', 'over the Gulf: the great wave, two minutes from the platform; again: gone'],
   ] },
   { name: 'A game pad, unless you change it', rows: [
     ['left stick', 'fly; the right one yaws'],

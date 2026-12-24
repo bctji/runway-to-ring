@@ -37,7 +37,7 @@ const SHOTS = {
   // straight round for another street: six different acts, some thirty seconds in; and then the guard has it
   chain: async (g) => { await seat(g.p, RACER(332.5, 150)); await g.until('c.nerve.links > 5 && c.nerve.sum > 4300', 60, 0.1); return g.shot('chain'); },
   saved: async (g) => { await seat(g.p, RACER(332.5, 150)); await g.until('c.nerve.links > 5', 60, 0.1); await g.until('c.nerve.end === 2', 30, 0.05); await g.run(0.35); await told(g.p, 0.35); return g.shot('saved'); },
-  banked: async (g) => { await seat(g.p, RACER(237.5, 120)); await g.until('c.nerve.bank > 20000', 80, 0.05); await g.run(0.5); await told(g.p, 0.5); return g.shot('banked'); },
+  banked: async (g) => { await seat(g.p, RACER(237.5, 140)); await g.until('c.nerve.bank > 20000', 80, 0.05); await g.run(0.5); await told(g.p, 0.5); return g.shot('banked'); },
   // the second job, done; the best of it seen again behind what is said of it
   ending: async (g) => {
     await seat(g.p, `const D = Math.PI / 180, uv = (u, v) => [town.mid[0] + u * Math.cos(town.turn) - v * Math.sin(town.turn), town.mid[1] + u * Math.sin(town.turn) + v * Math.cos(town.turn)];
