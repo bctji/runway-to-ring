@@ -24,7 +24,7 @@ throttle, thrust vectoring are all just the state they lead to.
 **What it rests on**, each to be measured and not hoped:
 
 - *The model that looks ahead is not the craft.* Ours has six degrees of freedom, the force model's own expressions, the bells with their travel and rate, one evaluation a step and steps of 0.05 to
-  0.3 s, short while the craft turns: some fifteen to a look. (A look at every step costs some 56 µs a step, where the step alone takes 4.) So it keeps **3 m, and 3 % of the height the recovery takes, 8 % for a slow one**, and more in a wind. Over 3,600 states,
+  0.3 s, short while the craft turns and shorter again the faster it goes past 400 m/s: some fifteen to a look. (A look at every step costs some 56 µs a step, where the step alone takes 4.) So it keeps **3 m, and 3 % of the height the recovery takes, 8 % for a slow one**, and more in a wind. Over 3,600 states,
   thrown any way and tumbling, the craft never came lower than the look had said by more than that.
 - *Forks.* From nearly upside down, a hair decides which way round the recovery rolls. There the pilot's own way is followed eight steps on, and the craft is taken before the fork and not at it.
 - *It need not look every step.* Measure, over flights thrown about, how much clearance hands can use up in a time t, and look again when they could have used up what is left. Upright and
@@ -43,5 +43,5 @@ highest of the ground between two looks, so that no crest stands unseen between 
 **What came of it**, by the core's own tests: hands thrown about from 60, 200 and 1,500 m, 1,270 flights, 22 hours: none crashed; with thrust vectoring, 1,000 flights, 17 hours: none. The stick held forward
 for ten minutes: 169 skips over the ground, 5.0 m clear at the least. A good pilot, 33 flights, down to 8 m at 200 m/s: never met it. `Proof/`: *dive*, *mountains*.
 
-**In the source.** `core/guard.cpp`: `KEEP = 3.0, KEEP_OF_LOST = 0.03, KEEP_OF_SLOW = 0.05`, `EDGE = 8`, `ALONE_MOST = 30`, `STEP_LEAST = 0.05, STEP_MOST = 0.3`, `HARD = 6.5, SOFT = 3.0, TOUCH = 1.2`,
+**In the source.** `core/guard.cpp`: `KEEP = 3.0, KEEP_OF_LOST = 0.03, KEEP_OF_SLOW = 0.05`, `EDGE = 8`, `ALONE_MOST = 30`, `STEP_LEAST = 0.05, STEP_MOST = 0.3`, `STEP_SWIFT = 400`, `HARD = 6.5, SOFT = 3.0, TOUCH = 1.2`,
 `LAND_SPEED = 160`, `WING_FLIES = 1.7`, `DOUBT = 0.006`, `2.5 + (sink + (25 + 60 * t) * quick) * t`, `(1 + L.tas / 370)`. The argument in full stands at the top of `core/orbit_guard.h`

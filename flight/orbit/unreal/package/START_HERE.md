@@ -25,7 +25,7 @@ You are an agent with an Unreal Engine 5.8 project that has an Earth in it, and 
 | the plugin's engine side | compiled and *played* against stand-ins of our own for the engine's headers: begun, flown, left, everything handed back | **by no Unreal, ever** |
 | the craft's files | read back by three.js, and photographed from the files alone | **no importer of Unreal's has seen them** |
 | `Content/Python/make_craft.py`, the editor's script | that Python reads it, and that its names are the plugin's | **never run in an editor** |
-| anything on Windows | | **nothing has been compiled there** |
+| on Windows | the core alone has been built there, with Visual Studio's compiler, on somebody else's machine (2026-12-24, no line of it changed): other last bits, every figure the same | **nothing else has been compiled there** |
 
 So the first hour is for finding out where the pages we wrote from were wrong. It should be small things; `Unreal/README.md` says where to look first. If you correct something, the correction is worth sending back.
 

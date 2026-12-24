@@ -14,6 +14,8 @@
 
 int main() {
     const unsigned HASH = 0x@HASH@u;
+    // and what it has been found to be elsewhere, with every figure the same
+    const struct { unsigned hash; const char* by; } elsewhere[] = {@ELSEWHERE@};
     struct { const char* what; double is, was, within; const char* unit; } ends[] = {
         {"the highest point of the orbit", 0, @APO@, 0.05, "km"},
         {"the lowest", 0, @PERI@, 0.05, "km"},
@@ -30,6 +32,7 @@ int main() {
         q = std::fmax(q, o[OC_QBAR]);
         if (o[OC_T] > 1) g = std::fmax(g, o[OC_G]);
     }
+    for (const auto& e : elsewhere) if (e.hash && oc_hash() == e.hash) { std::printf("%.0f s from the runway to an orbit of %.0f by %.0f km: hash %08x, the same to the last bit as %s\n", o[OC_T], o[OC_APO] / 1000, o[OC_PERI] / 1000, e.hash, e.by); return 0; }
     if (oc_hash() == HASH) { std::printf("%.0f s from the runway to an orbit of %.0f by %.0f km: hash %08x, the same to the last bit\n", o[OC_T], o[OC_APO] / 1000, o[OC_PERI] / 1000, HASH); return 0; }
     const double is[] = {o[OC_APO] / 1000, o[OC_PERI] / 1000, o[OC_INC_DEG], o[OC_PROP], q, g};
     bool near = true;

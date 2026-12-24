@@ -522,11 +522,6 @@ bool showStatus(const Snapshot& s, Status* o) {
 // ---- the walk ----
 
 std::string spokeName(double k) { return std::to_string(whole(k) % OC_RING_SPOKES + 1); }   // 1 to 6, for people
-// up against the side of the lift's housing that has no door, the one that is seen from the hatch (web/src/walk-math.js, atLiftsBack)
-bool atLiftsBack(const double* w) {
-    const double round = 2 * PI_D * OC_WALK_LOBBY_M, s = w[OC_WALK_S] - round * std::floor(w[OC_WALK_S] / round + 0.5), half = OC_WALK_CAR_M / 2 + OC_WALK_SHAFT_WALL_M;
-    return std::fabs(s) < half + 1.5 && w[OC_WALK_C] > OC_WALK_LIFT_C_M - half - 16 && w[OC_WALK_C] < OC_WALK_LIFT_C_M;
-}
 bool carMoves(const double* w) { const int l = whole(w[OC_WALK_LIFT]); return whole(w[OC_WALK_WHERE]) == OC_WALK_IN_LIFT && (l == OC_LIFT_DOWN || l == OC_LIFT_UP); }
 
 // the page's walk writes a true minus where its flight writes a hyphen

@@ -73,9 +73,13 @@ test('the core builds with a compiler and nothing else, by the lines its pages g
   const lines = (page) => [...read(page).matchAll(/^ {4}(g\+\+ .*?)(?: {3,}\(.*\))?$/gm)].map((m) => m[1]);
   const flight = lines('Flight/README.md'), proof = lines('Proof/README.md');
   assert.equal(flight.length, 2); assert.equal(proof.length, 1);
-  const [prove, first, fly] = await Promise.all([...flight.map((l) => run('sh', ['-c', l], join(box, 'Flight'))), run('sh', ['-c', proof[0]], join(box, 'Proof'))]);
+  // and, as another compiler or library would make it, by an arithmetic that is not the one it was tested with: other bits, and the numbers a person reads
+  const careless = "g++ -O1 -ffast-math -mfma -std=c++17 -Icore prove.cpp core/*.cpp -o careless && ./careless";
+  const [prove, first, fly, other] = await Promise.all([...flight.map((l) => run('sh', ['-c', l], join(box, 'Flight'))), run('sh', ['-c', proof[0]], join(box, 'Proof')), run('sh', ['-c', careless], join(box, 'Flight'))]);
   assert.equal(prove.code, 0, prove.out);
-  assert.match(prove.out, /the same to the last bit/);   // on the machine that made it: another compiler's numbers are tried below
+  assert.match(prove.out, /the same to the last bit/);   // on the machine that made it
+  assert.equal(other.code, 0, other.out);
+  assert.match(other.out, /other bits\. By the numbers:[\s\S]*the same flight, by another arithmetic/);
   assert.match(prove.out, new RegExp(JSON.parse(read('MADE_FROM.json')).core.hash));
   assert.equal(first.code, 0, first.out);
   assert.match(first.out, /saved [1-9]\d* times.*still flying/);

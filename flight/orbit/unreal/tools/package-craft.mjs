@@ -90,6 +90,10 @@ function recorder(say) {
   return exe;
 }
 
+// What that flight's hash has been found to be elsewhere, by whoever built the core there and saw every figure the same (INVARIANTS.md, O12). Only for the flight as it is
+// while its hash here is `of`: a core that flies it otherwise has other hashes there too.
+const ELSEWHERE = { of: '7b2cae00', is: [['9ece120e', 'with Visual Studio\'s compiler'], ['953cdd03', 'with the same where Microsoft\'s mathematics library goes its other way, as it does by the processor']] };
+
 const GOOD_FOR = {
   loop: 'the wing, its load, the hands, the drive that makes the pull good: the first to get right', mach: 'the drag about Mach 1, the air by height, the drive\'s lag', climb: 'the wheels, the take-off, the roll, all of it together',
   landing: 'the weight and the wing, to a hundredth; the hands near the ground; the brakes', stall: 'the air past the stall, and the bells', dive: 'the guard and the recovery', mountains: 'your ground, and the guard over it',
@@ -109,11 +113,12 @@ export async function lay(into, { fast = false, say = () => {}, commit = 'none',
   const craft = await makeCraft(join(into, 'Craft'), { fast, say });
 
   const exe = recorder(say), ask = (what, dir) => { mkdirSync(dir, { recursive: true }); return execFileSync(exe, [what, dir], { encoding: 'utf8' }); };
-  const proof = JSON.parse(ask('proof', into));
+  const proof = JSON.parse(ask('proof', into)), other = ELSEWHERE.of === proof.HASH ? ELSEWHERE.is : [];
   for (const n of CORE()) copy(join(core, n), join(into, 'Flight', 'core', n));
   for (const n of ['first-flight.cpp', 'CMakeLists.txt']) copy(join(pages, 'Flight', n), join(into, 'Flight', n));
-  put(join(into, 'Flight', 'prove.cpp'), fill(text(join(pages, 'Flight', 'prove.cpp')), { HASH: proof.HASH, APO: proof.APO, PERI: proof.PERI, INC: proof.INC, PROP: proof.PROP, QBAR: proof.QBAR, G: proof.G }));
-  put(join(into, 'Flight', 'README.md'), fill(text(join(pages, 'Flight', 'README.md')), { HASH: proof.HASH, MINUTE: proof.MINUTE, STEPS: Math.round(proof.T * 50).toLocaleString('en'), FILES: CORE().filter((n) => n.endsWith('.cpp')).length }));
+  put(join(into, 'Flight', 'prove.cpp'), fill(text(join(pages, 'Flight', 'prove.cpp')), { HASH: proof.HASH, APO: proof.APO, PERI: proof.PERI, INC: proof.INC, PROP: proof.PROP, QBAR: proof.QBAR, G: proof.G, ELSEWHERE: other.length ? other.map(([h, by]) => `{0x${h}u, "${by}"}`).join(', ') : '{0, ""}' }));
+  put(join(into, 'Flight', 'README.md'), fill(text(join(pages, 'Flight', 'README.md')), { HASH: proof.HASH, MINUTE: proof.MINUTE, STEPS: Math.round(proof.T * 50).toLocaleString('en'), FILES: CORE().filter((n) => n.endsWith('.cpp')).length,
+    ELSEWHERE: other.length ? ` (It has been found to be ${other.map(([h, by]) => `**${h}** ${by}`).join(', and ')}.)` : '' }));
 
   say('recording the flights');
   for (const n of ['fly.cpp', 'the_core.h', 'flight_file.h']) copy(join(pages, 'Proof', n), join(into, 'Proof', n));
