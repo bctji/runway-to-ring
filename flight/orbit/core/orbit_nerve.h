@@ -50,7 +50,7 @@ enum {
     OC_ACT_COUNT
 };
 #define OC_ACT_SHAVE_M 20.0      /* m */
-#define OC_ACT_LOW_M 200.0       /* m: lower than this a loop, a turn or a tail slide is near the ground */
+#define OC_ACT_LOW_M 300.0       /* m: lower than this a loop, a turn or a tail slide is near the ground */
 #define OC_ACT_BANG_M 300.0      /* m: and Mach 1 under this */
 
 /* why it does not count, while it is on */

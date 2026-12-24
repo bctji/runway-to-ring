@@ -201,7 +201,7 @@ export const scenes = {
     const grid = document.getElementById('buttons');
     if (grid) {
       const first = grid.querySelector('.group') || grid;
-      for (const [id, cmd, words] of [['btn-log', 'log', 'THE LOG'], ['btn-scenes', 'places', 'START AT'], ['btn-challenges', 'challenges', 'CHALLENGES']]) {
+      for (const [id, cmd, words] of [['btn-scenes', 'scenes', 'THE LOG'], ['btn-places', 'places', 'START AT'], ['btn-challenges', 'challenges', 'CHALLENGES']]) {
         const b = el('button', { type: 'button', id, textContent: words });
         b.dataset.cmd = cmd;
         b.addEventListener('click', (e) => { ctx.input.commands.push(cmd); e.stopPropagation(); });

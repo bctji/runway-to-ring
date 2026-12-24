@@ -1,0 +1,430 @@
+// Nerve's tests (orbit_nerve.h): what flying near and fast is worth. What is held: a street of Dallas flown hands off is told as it is, its gaps as
+// wide as the towers stand apart; it changes no flight; the same hands earn the same, to the point and to the bit; another wall is worth as much as the
+// first and the same one again half; a chain is its points times its kinds, melts in so many seconds and is banked, and the guard breaks it; without
+// the guard all counts twice; each act is what its name says, with its measure; and whatever hands do, the sums are whole and finite. Run one by name
+// or all; ctest runs each line below that reads "// TEST: <name>". MIT.
+//
+// TEST: a_street_told_as_it_is
+// TEST: it_changes_no_flight
+// TEST: played_again_it_earns_the_same
+// TEST: another_wall_is_new
+// TEST: a_chain_multiplies_and_melts
+// TEST: the_guard_breaks_it
+// TEST: without_it_all_counts_twice
+// TEST: what_the_acts_are
+// TEST: not_everybodys
+// TEST: whole_and_finite
+
+#include "../core/orbit_core.h"
+#include "../core/orbit_scene.h"
+#include "../core/orbit_skyline.h"
+#include "../core/internal.h"
+#include "../core/skyline.h"
+
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <functional>
+#include <vector>
+
+namespace {
+
+int failures = 0;
+
+#define CHECK(cond, ...)                                                   \
+    do {                                                                   \
+        if (!(cond)) {                                                     \
+            std::printf("  FAIL %s:%d: %s — ", __FILE__, __LINE__, #cond); \
+            std::printf(__VA_ARGS__);                                      \
+            std::printf("\n");                                             \
+            ++failures;                                                    \
+        }                                                                  \
+    } while (0)
+
+using oc::State;
+using oc::V3;
+
+const double LAT = 32.91569901, LON = -97.02600098, HDG = 180.3;   // KDFW 17C, docs/provenance.md 1f
+const double D2R = oc::D2R, PI = oc::PI;
+const char* NAMES[OC_ACT_COUNT] = {"none", "thread", "edge", "shave", "roof", "brink", "shadow", "back", "roll", "loop", "round", "bang", "town", "slide", "still"};
+
+double nerve(int i) { return oc_nerve_out()[i]; }
+double times(int act) { return oc_nerve_acts_out()[2 * act]; }
+double best(int act) { return oc_nerve_acts_out()[2 * act + 1]; }
+
+struct Dice {   // SplitMix64
+    unsigned long long x;
+    double u() {
+        x += 0x9e3779b97f4a7c15ull;
+        unsigned long long z = x;
+        z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ull;
+        z = (z ^ (z >> 27)) * 0x94d049bb133111ebull;
+        return (double)((z ^ (z >> 31)) >> 11) / 9007199254740992.0;
+    }
+};
+
+void begin(int scene = OC_SCENE_STREETS, bool guard = true) {
+    static bool have = false;
+    if (!have) { oc_reset(LAT, LON, HDG); have = true; }
+    oc_scene(scene);
+    oc_guard(guard);
+    oc_hands(OC_HANDS_FREE);
+    oc_nerve(OC_NERVE_EARTH);
+}
+
+// In the air x m east and y m north of the start point and h m up, on a course, going up by `path`, banked by `bank`.
+void put(double x, double y, double h, double speed, double course, double path = 0, double bank = 0, double prop = 12000) {
+    State& s = oc::g;
+    s.prop = prop;
+    s.thr = 0.3;
+    s.gear = 0;
+    s.onGround = 0;
+    s.w = {0, 0, 0};
+    s.sas = OC_SAS_HOLD;
+    s.autoMode = OC_AUTO_OFF;
+    const double t = oc::timeOf(s), c = std::cos(oc::WE * t), n = std::sin(oc::WE * t);
+    const auto stars = [&](V3 v) { return V3{c * v.x - n * v.y, n * v.x + c * v.y, v.z}; };
+    const V3 up = oc::unit(oc::site.u * oc::RE + oc::site.e * x + oc::site.n * y), e = oc::unit(oc::site.e - up * oc::dot(oc::site.e, up)), nn = oc::cross(up, e);
+    const V3 ahead = e * std::sin(course) + nn * std::cos(course), way = ahead * std::cos(path) + up * std::sin(path);
+    const V3 lift = oc::rotateAbout(up * std::cos(path) - ahead * std::sin(path), way, bank), right = oc::cross(way, lift);
+    const double attack = std::cos(bank) * std::fmin(0.2, oc::G0 * (oc::M_DRY + prop) / (0.6 * speed * speed * oc::S_REF * 2.4 + 1)), ca = std::cos(attack), sa = std::sin(attack);
+    s.r = stars(up) * (oc::RE + h);
+    s.v = oc::cross(V3{0, 0, oc::WE}, s.r) + stars(way) * speed;
+    s.q = oc::fromAxes(stars(way * ca + lift * sa), stars(right), stars(way * sa - lift * ca));
+    oc::hands = oc::Controls{0, 0, 0, 0.3, 0, 0, 0, 0, 0};
+}
+// Beside or over a tower of Dallas's, by its number and its own axes: along its east, north, m from its middle.
+void putBy(int i, double u, double v, double h, double speed, double course, double bank = 0) {
+    const double* t = oc_towers_out() + i * OC_TOWER_FIELDS;
+    const double c = std::cos(t[OC_TOWER_TURN]), s = std::sin(t[OC_TOWER_TURN]);
+    put(t[0] + c * u - s * v, t[1] + s * u + c * v, h, speed, course - t[OC_TOWER_TURN], 0, bank);
+}
+
+struct Flight { std::vector<oc::NerveCall> calls; int saved = 0, banked = 0; double lost = 0; };
+// Flies so many seconds by a hand that is asked at every step, and keeps what was called.
+Flight fly(double secs, const std::function<void(double)>& hand = [](double) {}) {
+    Flight f;
+    const State& s = oc::g;
+    int seen = s.nerve.called, ends = s.nerve.ends;
+    for (int k = 0; k < secs * 50 && !s.crashed; ++k) {
+        hand(k * OC_DT);
+        oc_step(1);
+        CHECK(s.nerve.called - seen <= oc::NERVE_CALLS, "%d acts in one step", s.nerve.called - seen);
+        for (; seen < s.nerve.called; ++seen) f.calls.push_back(s.nerve.calls[seen % oc::NERVE_CALLS]);
+        if (s.nerve.ends > ends) {
+            ends = s.nerve.ends;
+            if (s.nerve.end == OC_NERVE_SAVED) { ++f.saved; f.lost += s.nerve.endWorth; } else ++f.banked;
+        }
+    }
+    return f;
+}
+int count(const Flight& f, int act) { int n = 0; for (const auto& c : f.calls) n += c.act == act; return n; }
+double sum(const Flight& f, int act = 0) { double n = 0; for (const auto& c : f.calls) if (!act || c.act == act) n += c.worth; return n; }
+
+void aStreetToldAsItIs() {
+    begin();
+    // the four pairs of towers that stand on the street's two sides, from the table the page draws them by: how far apart they are
+    std::vector<double> wide;
+    const double* t = oc_towers_out();
+    const V3 mid = oc::inTown(0, 0, 0);
+    const double c = std::cos(t[OC_TOWER_TURN]), s = std::sin(t[OC_TOWER_TURN]);
+    for (int block = 2; block >= -1; --block) {
+        double low = 0, high = 0;
+        for (int i = 0; i < 74; ++i) {
+            const double* p = t + i * OC_TOWER_FIELDS;
+            const double u = c * (p[0] - mid.x) + s * (p[1] - mid.y), v = -s * (p[0] - mid.x) + c * (p[1] - mid.y);
+            if (std::fabs(u - 95 * block) > 5) continue;
+            if (std::fabs(v + 190) < 5) low = p[OC_TOWER_DEEP] / 2;
+            if (std::fabs(v + 95) < 5) high = p[OC_TOWER_DEEP] / 2;
+        }
+        wide.push_back(95 - low - high);
+    }
+    const Flight f = fly(24);
+    CHECK(count(f, OC_ACT_THREAD) == 4 && wide.size() == 4, "%d gaps", count(f, OC_ACT_THREAD));
+    int k = 0;
+    for (const auto& a : f.calls)
+        if (a.act == OC_ACT_THREAD && k < 4) {
+            std::printf("  between two walls %.1f m apart, %.1f by their table: %.0f points\n", a.size, wide[k], a.worth);
+            CHECK(std::fabs(a.size - wide[k]) < 0.6, "%.2f and %.2f", a.size, wide[k]);
+            ++k;
+        }
+    CHECK(count(f, OC_ACT_TOWN) == 1 && f.saved == 0 && f.banked == 1, "through town %d times, saved %d, banked %d", count(f, OC_ACT_TOWN), f.saved, f.banked);
+    std::printf("  hands off through the street: %d acts, banked at %.0f\n", (int)f.calls.size(), nerve(OC_NERVE_BANK));
+    CHECK(nerve(OC_NERVE_BANK) > 3 * sum(f) && nerve(OC_NERVE_BEST) == nerve(OC_NERVE_BANK), "%.0f of %.0f", nerve(OC_NERVE_BANK), sum(f));   // three kinds, and what ran besides
+}
+
+// A child at the keys, from a seed; one that likes the towers and turns back to them when it has flown past.
+std::function<void(double)> child(unsigned long long seed) {
+    Dice d{seed};
+    double next = 0;
+    return [=](double t) mutable {
+        const State& s = oc::g;
+        const V3 p = oc::fromStart(oc::earthFixed(s.r, oc::timeOf(s))), v = oc::alongStart(oc::earthFixed(s.v - oc::cross(V3{0, 0, oc::WE}, s.r), oc::timeOf(s))), mid = oc::inTown(0, 0, 0);
+        if (std::hypot(p.x - mid.x, p.y - mid.y) > 1000) {
+            const oc::Local L = oc::localOf(s);
+            const double to = oc::wrap(std::atan2(mid.x - p.x, mid.y - p.y) - std::atan2(v.x, v.y)), bank = oc::clampd(3 * to, -1.3, 1.3), want = 60 + 60 * (double)(seed % 3);
+            oc::hands.roll = oc::clampd(1.5 * oc::wrap(bank - L.roll) - 0.4 * s.w.x, -1, 1);
+            oc::hands.pitch = oc::clampd(0.4 * std::fabs(bank) + 0.004 * (want - L.alt) - 0.012 * L.vs, -0.6, 1);
+            oc::hands.yaw = 0;
+            oc::hands.throttle = 0.6;
+            next = t;
+            return;
+        }
+        if (t < next) return;
+        next = t + 0.2 + 1.6 * d.u();
+        const auto key = [&](double rest) { const double u = d.u(); return u < rest ? 0.0 : u < rest + (1 - rest) / 2 ? 1.0 : -1.0; };
+        oc::hands.pitch = d.u() < 0.55 ? 0.6 * d.u() : key(0.4);
+        oc::hands.roll = key(0.45);
+        oc::hands.yaw = key(0.9);
+        oc::hands.throttle = 0.2 + 0.8 * d.u();
+    };
+}
+
+void itChangesNoFlight() {
+    const auto flown = [](int how) {
+        begin();
+        if (how != 1) oc_nerve(OC_NERVE_OFF);
+        const auto hand = child(7);
+        auto h = hand;
+        for (int k = 0; k < 60 * 50; ++k) { h(k * OC_DT); oc_step(1); }
+        return oc::g;
+    };
+    const State with = flown(1), without = flown(0);
+    CHECK(with.nerve.called > 0 && without.nerve.called == 0, "%d acts, and %d", with.nerve.called, without.nerve.called);
+    CHECK(!std::memcmp(&with.r, &without.r, sizeof with.r) && !std::memcmp(&with.v, &without.v, sizeof with.v) && !std::memcmp(&with.q, &without.q, sizeof with.q) &&
+              !std::memcmp(&with.w, &without.w, sizeof with.w) && with.prop == without.prop && with.guard.saves == without.guard.saves,
+          "a flight that is scored went another way");
+    // and switched off it leaves nothing in the hash
+    begin();
+    oc_nerve(OC_NERVE_OFF);
+    const unsigned bare = oc_hash();
+    oc_nerve(OC_NERVE_EARTH);
+    CHECK(oc_hash() != bare, "the score is not in the hash while it is on");
+    oc_nerve(OC_NERVE_OFF);
+    CHECK(oc_hash() == bare, "%08x and %08x", oc_hash(), bare);
+}
+
+void playedAgainItEarnsTheSame() {
+    for (int seed = 1; seed <= 6; ++seed) {
+        unsigned hash[2];
+        double bank[2];
+        for (int way = 0; way < 2; ++way) {
+            begin();
+            auto hand = child((unsigned long long)seed);
+            for (int k = 0; k < 90 * 50; k += 5) {
+                hand(k * OC_DT);
+                if (way) oc_step(5);
+                else for (int i = 0; i < 5; ++i) { oc_step(1); oc_out(); oc_nerve_out(); }
+            }
+            hash[way] = oc_hash();
+            bank[way] = nerve(OC_NERVE_BANK);
+        }
+        CHECK(hash[0] == hash[1] && bank[0] == bank[1], "seed %d: %08x and %08x, %.0f and %.0f", seed, hash[0], hash[1], bank[0], bank[1]);
+        std::printf("  child %d: %.0f points, twice\n", seed, bank[0]);
+    }
+}
+
+// The same street again in one chain: the craft put back to its start with the chain as it was.
+void anotherWallIsNew() {
+    begin();
+    const State start = oc::g;
+    const Flight one = fly(12);
+    const oc::NerveState kept = oc::g.nerve;
+    oc::g = start;
+    oc::g.nerve = kept;
+    oc::g.nerve.left = OC_NERVE_MELT_S * 2;
+    oc::g.nerve.doing = oc::NerveDoing{};
+    const Flight two = fly(12);
+    std::vector<double> a, b;
+    for (const auto& c : one.calls) if (c.act == OC_ACT_THREAD) a.push_back(c.worth);
+    for (const auto& c : two.calls) if (c.act == OC_ACT_THREAD) b.push_back(c.worth);
+    CHECK(a.size() == 4 && b.size() == 4, "%d and %d", (int)a.size(), (int)b.size());
+    for (size_t i = 0; i < a.size() && i < b.size(); ++i) CHECK(std::fabs(b[i] - a[i] / 2) <= 5.01, "gap %d: %.0f, and again %.0f", (int)i + 1, a[i], b[i]);
+    CHECK(a.size() == 4 && a[1] > a[0], "the narrower gap is worth no more: %.0f and %.0f", a.size() > 1 ? a[1] : 0, a.empty() ? 0 : a[0]);
+    std::printf("  four gaps for %.0f, the same four again for %.0f\n", sum(one, OC_ACT_THREAD), sum(two, OC_ACT_THREAD));
+}
+
+void aChainMultipliesAndMelts() {
+    begin();
+    fly(16.5);
+    CHECK(nerve(OC_NERVE_LINKS) == 3 && nerve(OC_NERVE_WORTH) == 3 * nerve(OC_NERVE_SUM), "%.0f times %.0f is %.0f", nerve(OC_NERVE_LINKS), nerve(OC_NERVE_SUM), nerve(OC_NERVE_WORTH));
+    const double last = oc::g.nerve.calls[(oc::g.nerve.called - 1) % oc::NERVE_CALLS].at * OC_DT, worth = nerve(OC_NERVE_WORTH);
+    while (nerve(OC_NERVE_ENDS) < 1 && oc_out()[OC_T] < last + 60) oc_step(1);
+    std::printf("  out over the fields it melts in %.2f s, and is banked at %.0f\n", oc_out()[OC_T] - last, nerve(OC_NERVE_BANK));
+    CHECK(std::fabs(oc_out()[OC_T] - last - OC_NERVE_MELT_S) < 0.06, "%.2f s", oc_out()[OC_T] - last);
+    CHECK(nerve(OC_NERVE_END) == OC_NERVE_BANKED && nerve(OC_NERVE_BANK) == worth, "%.0f of %.0f", nerve(OC_NERVE_BANK), worth);
+    // a hard turn low down holds it three times as long
+    begin();
+    fly(16.5);
+    const Flight f = fly(9, [](double t) { oc::hands.roll = t < 0.42 ? -1 : 0; oc::hands.pitch = t > 0.5 ? 0.85 : 0; oc::hands.throttle = 0.9; });
+    CHECK(f.banked == 0 && f.saved == 0, "pulled round, it was banked %d times and saved %d", f.banked, f.saved);
+    std::printf("  pulled round low down it is still there after 9 s, %.0f %% left\n", 100 * nerve(OC_NERVE_LEFT));
+}
+
+void theGuardBreaksIt() {
+    begin();
+    fly(12);
+    const double worth = nerve(OC_NERVE_WORTH);
+    CHECK(worth > 1000, "%.0f", worth);
+    const Flight f = fly(6, [](double) { oc::hands.pitch = -1; });   // the nose down at the streets
+    CHECK(f.saved >= 1 && !oc::g.crashed, "saved %d times, crashed %d", f.saved, oc::g.crashed);
+    CHECK(nerve(OC_NERVE_BANK) == 0 && f.lost >= worth, "banked %.0f, lost %.0f of %.0f", nerve(OC_NERVE_BANK), f.lost, worth);
+    std::printf("  a chain of %.0f, the nose pushed down, and the guard: it is gone\n", f.lost);
+    // what was banked before stays
+    begin();
+    fly(24);
+    const double bank = nerve(OC_NERVE_BANK);
+    fly(8, [](double) { oc::hands.pitch = -1; });
+    CHECK(oc::g.guard.saves > 0 && bank > 0 && nerve(OC_NERVE_BANK) >= bank, "%.0f and then %.0f", bank, nerve(OC_NERVE_BANK));
+}
+
+void withoutItAllCountsTwice() {
+    begin(OC_SCENE_STREETS, true);
+    const Flight with = fly(24);
+    const double bank = nerve(OC_NERVE_BANK);
+    begin(OC_SCENE_STREETS, false);
+    const Flight without = fly(24);
+    CHECK(with.calls.size() == without.calls.size(), "%d and %d acts", (int)with.calls.size(), (int)without.calls.size());
+    for (size_t i = 0; i < with.calls.size() && i < without.calls.size(); ++i) CHECK(std::fabs(without.calls[i].worth - 2 * with.calls[i].worth) <= 10.01, "%.0f and %.0f", with.calls[i].worth, without.calls[i].worth);
+    CHECK(std::fabs(nerve(OC_NERVE_BANK) / bank - 2) < 0.03 && nerve(OC_NERVE_TIMES) == 2, "%.0f and %.0f", bank, nerve(OC_NERVE_BANK));
+    std::printf("  the street with the guard %.0f, without it %.0f\n", bank, nerve(OC_NERVE_BANK));
+    fly(20, [](double) { oc::hands.pitch = -1; });
+    CHECK(oc::g.crashed && nerve(OC_NERVE_WHY) == OC_NERVE_NO_WRECK, "the ground was not real");
+}
+
+// Each act done as its name says, by a hand with free hands, and told once, with its measure.
+void whatTheActsAre() {
+    const double* t = oc_towers_out();
+    struct Try { int act; double lo, hi; std::function<void()> from; std::function<void(double)> hand; double secs; };
+    const auto nothing = [](double) {};
+    // the tallest of Dallas's, and how high it and its neighbours stand
+    begin();
+    int tall = 0;
+    for (int i = 1; i < 74; ++i) if (t[i * OC_TOWER_FIELDS + OC_TOWER_TALL] > t[tall * OC_TOWER_FIELDS + OC_TOWER_TALL]) tall = i;
+    const double* T = t + tall * OC_TOWER_FIELDS;
+    const Try tries[] = {
+        {OC_ACT_ROLL, 20, 70, [] { put(6000, 9000, 70, 190, 1); }, [](double s) { oc::hands.roll = s < 2.35 ? 1 : 0; oc::hands.pitch = 0.05; oc::hands.throttle = 0.6; }, 3},
+        {OC_ACT_LOOP, 30, 299, [] { put(6000, 9000, 90, 230, 1); }, [](double s) { oc::hands.pitch = s < 17 ? 1 : 0; oc::hands.throttle = 1; }, 17},
+        {OC_ACT_BACK, 8, 40, [] { put(6000, 9000, 26, 190, 1, 0.05, PI); }, [](double) { oc::hands.pitch = -0.3; }, 1.6},
+        {OC_ACT_BRINK, 0.4, 2, [] { put(6000, 9000, 420, 190, 1, -0.7); }, [](double s) { oc::hands.pitch = s > 1.05 ? 1 : 0; oc::hands.throttle = 1; }, 6},
+        {OC_ACT_SHADOW, 5, 18, [] { put(6000, 9000, 16, 180, 1); }, nothing, 2.6},
+        {OC_ACT_ROUND, 5, 9.5, [] { put(6000, 9000, 120, 190, 1, 0, 1.36); }, [](double) { oc::hands.pitch = 0.8; oc::hands.throttle = 1; }, 9},
+        {OC_ACT_BANG, 60, 300, [] { put(6000, 9000, 170, 333, 1); }, [](double) { oc::hands.throttle = 1; }, 8},
+        {OC_ACT_ROOF, 2, 20, [&] { putBy(tall, 0, -300, T[OC_TOWER_TALL] + 12, 170, 0); }, nothing, 3},
+        {OC_ACT_SHAVE, 2, 20, [&] { putBy(tall, T[OC_TOWER_WIDE] / 2 + 9 + 8, -300, 170, 170, 0); }, nothing, 3},
+        {OC_ACT_EDGE, 40, 70, [&] { const V3 p = oc::inTown(0, 47.5, -95 - 60); put(p.x, p.y, 90, 170, -T[OC_TOWER_TURN], 0.06, 1.35); }, [](double) { oc::hands.throttle = 0.6; }, 0.5},
+        {OC_ACT_SLIDE, 6, 40, [] { put(6000, 9000, 260, 46, 1, 1.5); }, [](double s) { oc::hands.throttle = s > 6.4 ? 1 : 0; }, 13},
+    };
+    for (const Try& y : tries) {
+        begin(OC_SCENE_STREETS, y.act != OC_ACT_SLIDE);
+        y.from();
+        oc::g.nerve = oc::NerveState{};
+        oc::g.nerve.on = OC_NERVE_EARTH;
+        oc::g.nerve.bangs = oc::g.boom.crossings;
+        const Flight f = fly(y.secs, y.hand);
+        std::printf("  %-7s", NAMES[y.act]);
+        for (const auto& c : f.calls) std::printf(" %s %.1f (+%.0f)", NAMES[c.act], c.size, c.worth);
+        std::printf("%s\n", f.saved || oc::g.guard.saves ? ", saved" : "");
+        CHECK(count(f, y.act) == 1, "%s called %d times", NAMES[y.act], count(f, y.act));
+        CHECK(times(y.act) == count(f, y.act) && best(y.act) >= y.lo && best(y.act) <= y.hi, "%s, of a size %.2f", NAMES[y.act], best(y.act));
+    }
+    // standing still beside a wall, on the drive, held there: four seconds of it
+    begin();
+    putBy(tall, 0, -T[OC_TOWER_DEEP] / 2 - 30, 90, 1, 0);
+    oc::g.nerve = oc::NerveState{};
+    oc::g.nerve.on = OC_NERVE_EARTH;
+    const State held = oc::g;
+    for (int k = 0; k < 230; ++k) {   // the craft put back where it was at each step: what holds it there is not nerve's to ask
+        const oc::NerveState n = oc::g.nerve;
+        const long long at = oc::g.n;
+        oc::g = held;
+        oc::g.nerve = n;
+        oc::g.n = at + 1;
+        const double th = oc::WE * OC_DT * (double)(oc::g.n - held.n), c = std::cos(th), q = std::sin(th);
+        oc::g.r = {c * held.r.x - q * held.r.y, q * held.r.x + c * held.r.y, held.r.z};
+        oc::g.v = oc::cross(V3{0, 0, oc::WE}, oc::g.r);
+        oc::nerveAfterStep(oc::g);
+    }
+    oc::writeOut();
+    CHECK(times(OC_ACT_STILL) == 1 && best(OC_ACT_STILL) > 5 && best(OC_ACT_STILL) < 40, "stood still %.0f times, %.1f m off", times(OC_ACT_STILL), best(OC_ACT_STILL));
+    std::printf("  still   %.1f m from the wall\n", best(OC_ACT_STILL));
+}
+
+void notEverybodys() {
+    // a crew through the same town: nothing
+    begin();
+    fly(12);
+    const double worth = nerve(OC_NERVE_WORTH);
+    oc_auto(OC_AUTO_RETURN);
+    oc_step(1);
+    CHECK(nerve(OC_NERVE_BANK) == worth && nerve(OC_NERVE_END) == OC_NERVE_BANKED, "given away, a chain of %.0f was banked at %.0f", worth, nerve(OC_NERVE_BANK));
+    oc_step(500);
+    CHECK(nerve(OC_NERVE_WHY) == OC_NERVE_NO_CREW && nerve(OC_NERVE_SUM) == 0 && nerve(OC_NERVE_BANK) == worth, "a crew earned %.0f", nerve(OC_NERVE_BANK) - worth);
+    // on the runway and in orbit
+    begin(OC_SCENE_RUNWAY);
+    oc_auto(OC_AUTO_OFF);
+    oc_step(200);
+    CHECK(nerve(OC_NERVE_WHY) == OC_NERVE_NO_GROUND && nerve(OC_NERVE_SUM) == 0, "why %.0f, %.0f points standing still", nerve(OC_NERVE_WHY), nerve(OC_NERVE_SUM));
+    begin(OC_SCENE_PORT);
+    oc_step(200);
+    CHECK(nerve(OC_NERVE_WHY) == OC_NERVE_NO_HIGH && nerve(OC_NERVE_SUM) == 0, "why %.0f, %.0f points at the hub", nerve(OC_NERVE_WHY), nerve(OC_NERVE_SUM));
+    // coming in to land the ground is no act, and nor is touching it
+    begin(OC_SCENE_FINAL);
+    const Flight f = fly(60);
+    CHECK(f.calls.empty() && nerve(OC_NERVE_BANK) == 0, "%d acts with the wheels down", (int)f.calls.size());
+}
+
+void wholeAndFinite() {
+    double most = 0;
+    int acts = 0, saves = 0;
+    for (int seed = 11; seed <= 20; ++seed) {
+        begin(OC_SCENE_STREETS, seed % 4 != 0);
+        auto hand = child((unsigned long long)seed);
+        double bank = 0;
+        for (int k = 0; k < 100 * 50 && !oc::g.crashed; ++k) {
+            hand(k * OC_DT);
+            oc_step(1);
+            const oc::NerveState& n = oc::g.nerve;
+            bool fine = true;
+            for (int i = 0; i < OC_NERVE_OUT_COUNT; ++i) fine = fine && std::isfinite(nerve(i));
+            fine = fine && n.sum == std::floor(n.sum) && n.bank == std::floor(n.bank) && n.bank >= bank && nerve(OC_NERVE_LEFT) >= 0 && nerve(OC_NERVE_LEFT) <= 1 && n.hot >= 0 && n.hot <= 1 && n.gap >= 0;
+            if (!fine) { CHECK(fine, "seed %d at %.2f s: sum %.3f bank %.3f left %.3f hot %.3f gap %.3f", seed, k * OC_DT, n.sum, n.bank, n.left, n.hot, n.gap); break; }
+            bank = n.bank;
+        }
+        most = std::fmax(most, bank);
+        acts += oc::g.nerve.called;
+        saves += oc::g.guard.saves;
+    }
+    std::printf("  ten children, a hundred seconds each: %d acts, %d saves, %.0f points at the most\n", acts, saves, most);
+    CHECK(acts > 10, "%d acts", acts);
+}
+
+struct Test { const char* name; void (*fn)(); };
+const Test tests[] = {
+    {"a_street_told_as_it_is", aStreetToldAsItIs},
+    {"it_changes_no_flight", itChangesNoFlight},
+    {"played_again_it_earns_the_same", playedAgainItEarnsTheSame},
+    {"another_wall_is_new", anotherWallIsNew},
+    {"a_chain_multiplies_and_melts", aChainMultipliesAndMelts},
+    {"the_guard_breaks_it", theGuardBreaksIt},
+    {"without_it_all_counts_twice", withoutItAllCountsTwice},
+    {"what_the_acts_are", whatTheActsAre},
+    {"not_everybodys", notEverybodys},
+    {"whole_and_finite", wholeAndFinite},
+};
+
+}   // namespace
+
+int main(int argc, char** argv) {
+    int ran = 0;
+    for (const Test& t : tests) {
+        if (argc > 1 && std::strcmp(argv[1], t.name) != 0) continue;
+        const int before = failures;
+        std::printf("%s\n", t.name);
+        t.fn();
+        std::printf("  %s\n", failures == before ? "ok" : "FAILED");
+        ++ran;
+    }
+    if (ran == 0) { std::printf("no test named %s\n", argc > 1 ? argv[1] : "?"); return 2; }
+    return failures ? 1 : 0;
+}

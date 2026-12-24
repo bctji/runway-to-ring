@@ -2,8 +2,7 @@
 // are seen by. Each stands where the craft itself has been or is about to be, so that no wall is between it and the craft: over the way as it comes by,
 // ahead of its nose looking back at it, off a wing. A landing or a docking has the shots it always has (replay.js). MIT.
 
-import { add, bodyAxes, length, scale, sub, unit } from './frames.js';
-import { RE } from './frames.js';
+import { RE, add, bodyAxes, cross, length, scale, sub, unit } from './frames.js';
 import { camera as touchCamera, markOf, placeOf, shotsOf } from './replay.js';
 
 const upAt = (p) => unit(add(p, [0, 0, RE]));
@@ -51,4 +50,10 @@ export function reelCamera(shot, set, s, t) {
   if (shot.cam === 'by') return { eye: set.eye, target: length(sub(P, set.eye)) < 1 ? add(P, a.fwd) : P, up: set.up, fov: 58 };
   if (shot.cam === 'nose') return { eye: add(P, add(scale(a.fwd, 31), add(scale(up, 3.4), scale(a.right, 6)))), target: add(P, scale(a.fwd, -6)), up: unit(add(scale(sky, 0.6), scale(up, 0.4))), fov: 52 };
   return { eye: add(P, add(scale(a.right, 13.5), add(scale(a.fwd, -9), scale(up, 3.2)))), target: add(P, scale(a.fwd, 10)), up: unit(add(scale(sky, 0.35), scale(up, 0.65))), fov: 56 };
+}
+
+// The same eye turned so that what it looks at stands to the right in the picture, by a share of half its width: beside what is written.
+export function aside({ eye, target, up, fov }, aspect, share = 0.3) {
+  const way = sub(target, eye), right = unit(cross(unit(way), up)), k = Math.tan((fov * Math.PI) / 360) * aspect;
+  return { eye, target: add(target, scale(right, -length(way) * k * share)), up, fov };
 }
