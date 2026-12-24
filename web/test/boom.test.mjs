@@ -318,3 +318,11 @@ test('the readouts near Mach 1 are numbers the pilot can use, and the block is r
   while (core.s.t < 215) core.step(50);
   assert.match(boomLines(core.boom, core.s)[1], /BOOM  \d+ Pa on the ground \d+ km on, in \d+ s   heard \d+ km left to \d+ right/);
 });
+
+test('what opens over everything stays to be seen while the show of Mach 1 hides the instruments', () => {
+  // START AT pressed as the craft went through Mach 1 opened a menu nobody could see, and the flight stood still under it
+  const spared = (text, from) => text.slice(text.indexOf(from)).match(/:not\(([^)]*)\)/)[1].split(/,\s*/);
+  const shows = spared(readFileSync(new URL('../src/boom-view.js', import.meta.url), 'utf8'), '#hud.hush > '), clear = spared(readFileSync(new URL('../index.html', import.meta.url), 'utf8'), 'body.clear #hud');
+  assert.ok(clear.length >= 6);
+  for (const id of [...clear, '#guard-sign', '#task']) assert.ok(shows.includes(id), `${id} goes with the instruments`);
+});

@@ -7,6 +7,7 @@
 // picture is small. Build first (tools/build.mjs). Skipped without a built page or without Playwright and its Chromium. MIT.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { crewLook } from '../src/crew-shots.js';
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -43,7 +44,7 @@ test('the first passage: time held at one to one, the cloud, two blows, the word
         const s = o.core.s, k = o.core.boom, d = [0, 1, 2].map((i) => o.ctx.cam[i] - o.ctx.P[i]), at = o.ctx.camera.position.clone().set(...o.ctx.rel(o.ctx.P)).project(o.ctx.camera);
         out.push({
           t: s.t, M: k.mach, n: k.crossings, x: k.crossT, running: o.state.running, words: Number(title.style.opacity), title: title.firstChild?.textContent || '', line: title.lastChild?.textContent || '', far: Math.hypot(...d),
-          across: at.x, up: at.y, ahead: at.z < 1, hush: hud.classList.contains('hush'), cloud: Boolean(b.vapour && b.vapour.mesh.visible), torn: Boolean(b.torn && b.torn.mesh.visible), lit: b.event ? 1 : 0,
+          across: at.x, up: at.y, ahead: at.z < 1, hush: hud.classList.contains('hush'), cloud: Boolean(b.vapour && b.vapour.mesh.visible), torn: Boolean(b.torn && b.torn.mesh.visible), s: { auto: s.auto, phase: s.phase, alt: s.alt, vorb: s.vorb },
         });
         if (k.crossings > 0 && s.t > k.crossT + 12) done({ out, strikes, blows, warp: o.state.warp }); else requestAnimationFrame(look);
       };
@@ -72,8 +73,8 @@ test('the first passage: time held at one to one, the cloud, two blows, the word
     assert.ok(out.filter((f) => f.M > 0.955 && f.t < cross + 1).every((f) => f.cloud) && out.some((f) => f.torn && f.t < cross + 0.5) && out.filter((f) => f.t > cross + 1.7).every((f) => !f.cloud && !f.torn), 'the cloud');
     // the craft is in the picture all through; the camera falls behind, and is back
     assert.ok(out.filter((f) => f.t > cross - 1 && f.t < cross + 3).every((f) => f.ahead && Math.abs(f.across) < 0.98 && Math.abs(f.up) < 0.98), 'the craft leaves the picture');
-    const most = Math.max(...near.map((f) => f.far));
-    assert.ok(most > 100 && Math.abs(out[out.length - 1].far - 70) < 3, `it fell ${most.toFixed(0)} m behind and ended ${out[out.length - 1].far.toFixed(0)} m off`);
+    const most = Math.max(...near.map((f) => f.far)), last = out[out.length - 1], own = crewLook(last.s).dist;   // back where the crew's own shot has it (crew-shots.js)
+    assert.ok(most > 100 && Math.abs(last.far - own) < 3, `it fell ${most.toFixed(0)} m behind and ended ${last.far.toFixed(0)} m off, for ${own.toFixed(0)}`);
     assert.ok(seen.warp === 50 && out[out.length - 1].running > 10, `time was not given back: ${out[out.length - 1].running}`);
     assert.deepEqual(errors, []);
     await p.close();
@@ -289,7 +290,7 @@ test('from the ground: V has a place there, the caption counts to the core\'s ho
       await frame(2);
       return { long: after0, cleared, views, note0, note, own: spot.own, h: camera, calm, next: e.nextT, t: o.core.s.t, after: document.getElementById('ground-note').textContent, fov: o.ctx.camera.fov };
     });
-    assert.deepEqual(got.views, ['chase', 'cockpit', 'from the Ring', 'from the ground']);
+    assert.deepEqual(got.views, ['chase', 'cockpit', 'from the ground'], 'the Ring, thousands of kilometres off, is passed over');
     assert.match(got.note0, /On the ground under the path, \d+(\.\d+)? km from the runway\nthe craft [\d.]+ km away, Mach \d/);
     assert.equal(got.own, 1);
     assert.ok(got.next > got.t + 100, `the boom is due at ${got.next}, minutes on`);

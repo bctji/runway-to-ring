@@ -4,7 +4,7 @@
 // overhead most of the time, a bank read as anything, and off the deck's hold nothing told the height. Without a browser but for
 // RingFly's few lines; ring-air.js and deck-view.js use it. MIT.
 
-import { byHand } from './autoland-hud.js';
+import { aboutTheDeck, byHand } from './autoland-hud.js';
 import { AUTO, RING, SAS } from './core.js';
 import { WITHIN_M } from './deck-hud.js';
 import { between } from './eye.js';
@@ -137,7 +137,7 @@ export class RingFly {
     const chase = ctx.VIEWS[ctx.state.view] === 'chase';
     if (on !== this.on) {   // from the picture as it was, held in the floor's ways so that it goes on with the craft
       this.on = on;
-      this.from = chase && this.last && ctx.now - this.last.at < 500 && length(sub(this.last.place, [f.h, f.c, 0])) < 200 ? this.last : null;
+      this.from = chase && !ctx.state.cut && this.last && ctx.now - this.last.at < 500 && length(sub(this.last.place, [f.h, f.c, 0])) < 200 ? this.last : null;
       this.share = this.from ? 0 : 1;
     }
     this.share = Math.min(1, this.share + ctx.dt / GLIDE_S);
@@ -164,7 +164,7 @@ export class RingFly {
     }
     this.was = { flown, sas };
     if (this.on && d && Math.round(s.sas) === SAS.deck) {
-      const al = core.autoland, approach = Boolean(al) && byHand(s, al) && Math.abs(al.toGo) > 60;
+      const al = core.autoland, approach = Boolean(al) && byHand(s, al) && !aboutTheDeck(s, al);
       leverBack(input, ctx.dt, { onDeck: d.onDeck > 0.5, approach });
     }
   }
