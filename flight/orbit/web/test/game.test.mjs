@@ -249,6 +249,11 @@ const PLAYERS = {
     const w = way[m.at], hut = w.along > 29000, up = hut ? Math.min(885, w.z + 34) : w.z + 26, at = map.at(hut ? -5038 : w.x, hut ? 6674 : w.y, up);   // so far from the runway its up is not theirs
     player(s, h, m, { at: [at[0], at[1], up], speed: w.along > 23500 ? 145 : 235 });
   },
+  // the crew has it from the start, and docks it: that much anybody can do
+  'house-call': ({ c, s, stands }) => {
+    const auto = Math.round(s.auto);
+    if (!(stands[0] > 0)) { if (auto !== AUTO.crew) c.auto(AUTO.crew); } else if (auto !== AUTO.dock && s.phase >= 6) c.auto(AUTO.dock);
+  },
   // the thrusters' keys, as the challenge's pilot has them (challenges.test.mjs): in as fast as the way left allows, kept in the middle
   'knock-gently': ({ s, h, dock: d }) => {
     const key = (e) => (e > 0.015 ? 1 : e < -0.015 ? -1 : 0);
@@ -275,7 +280,7 @@ const PLAYERS = {
 };
 
 // Flies one as the page does: put where it begins, the guard and nerve on, the hands free, the job begun; then its player, till it is over.
-export async function flyJob(c, job, hand, most = 600) {
+export async function flyJob(c, job, hand, most = job.minutes > 6 ? 2400 : 600) {
   c.m._oc_scene(0);
   assert.equal(c.m._oc_scene(SCENE[job.scene]), 1, job.scene);
   c.m._oc_guard(1);
@@ -305,7 +310,8 @@ for (const job of JOBS) {
     const r = await flyJob(c, job, PLAYERS[job.id]);
     t.diagnostic(`${saidOf(job, r.j)}: ${job.asks.map((q, i) => `${r.stands[i] > 0 ? '+' : '-'} ${q.words} ${gotWords(q, r.got[i], c.ret)}`).join(' | ')}; nerve ${points(r.nerve)}, saved ${r.saved}; ${r.lines.join(' > ')}`);
     assert.equal(r.now, JOB.done, saidOf(job, r.j));
-    assert.ok(r.t < job.minutes * 60 * 1.4, `${r.t.toFixed(0)} s, and the log says ${job.minutes} minutes`);
+    const runs = job.keys.some(([k]) => k === '.') ? 4 : 1;   // a long one, whose card says that time runs faster at a key: most of it at ten times and more
+    assert.ok(r.t < job.minutes * 60 * 1.4 * runs, `${r.t.toFixed(0)} s, and the log says ${job.minutes} minutes`);
     assert.ok(MARKS[r.mark] && r.lines.length >= new Set(job.asks.filter((q) => q.must !== undefined).map((q) => q.line)).size);
     // the same hands again: the same job, to the point
     const again = await flyJob(c, job, PLAYERS[job.id]);

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // game-shots.mjs — stills of the game as it is played, on the built page: a chain at its height between the towers, the guard's save of it, one that
-// was banked, and a job's ending. The craft is flown by the tests' made-up pilots (test/player.mjs) put into the page: the hands are theirs, the rest is
+// was banked, a job's ending, and the Milk Run in the gorge and at the hut. The craft is flown by the tests' made-up pilots (test/player.mjs) put into the page: the hands are theirs, the rest is
 // the page's own. The clock is tools/play.mjs's. MIT.
 //
-//   NODE_PATH=$(npm root -g) node flight/orbit/web/tools/game-shots.mjs [--q low|medium|high] [--size 1366x641] [--only chain,saved,banked,ending] [--out <folder>]
+//   NODE_PATH=$(npm root -g) node flight/orbit/web/tools/game-shots.mjs [--q low|medium|high] [--size 1366x641] [--only chain,saved,banked,ending,gorge,hut] [--out <folder>]
 //
 // Some twenty seconds each at low, drawn in software.
 
@@ -12,7 +12,7 @@ import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { play } from '../../tools/play.mjs';
 
-const { values: v } = parseArgs({ options: { q: { type: 'string', default: 'low' }, size: { type: 'string', default: '1366x641' }, only: { type: 'string', default: 'chain,saved,banked,ending' }, out: { type: 'string', default: 'game-shots' } } });
+const { values: v } = parseArgs({ options: { q: { type: 'string', default: 'low' }, size: { type: 'string', default: '1366x641' }, only: { type: 'string', default: 'chain,saved,banked,ending,gorge,hut' }, out: { type: 'string', default: 'game-shots' } } });
 const PILOTS = readFileSync(new URL('../test/player.mjs', import.meta.url), 'utf8').replace(/^export /gm, '');
 const TOWN = '{ mid: [21143, -14922], turn: 7.84 * Math.PI / 180 }';   // Dallas, by its towers (game.test.mjs)
 
@@ -33,7 +33,16 @@ const seat = (p, flies) => p.evaluate(([pilots, town, body]) => {
 const told = (p, at) => p.evaluate((ms) => { const e = document.querySelector('#nerve .over'); e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; for (const a of e.getAnimations()) { a.pause(); a.currentTime = ms; } }, at * 1000);
 const RACER = (second, speed) => `racer(s, h, m, { town, rows: [{ v: -142.5, dir: -1 }, { v: ${second}, dir: 1 }], speed: ${speed} });`;
 
+// The Milk Run, low along the river, as game.test.mjs flies it.
+const MILK = `const { land, map } = o.ctx.range, way = land.way, [x, y] = map.of([s.siteE, s.siteN, s.siteU]);
+  m.at ??= 0;
+  while (m.at < 1400 && (way[m.at].x - x) * way[m.at].hx + (way[m.at].y - y) * way[m.at].hy < 2.5 * s.tas && Math.hypot(way[m.at].x - x, way[m.at].y - y) < 9000) m.at++;
+  const w = way[m.at], hut = w.along > 29000, up = hut ? Math.min(885, w.z + 34) : w.z + 26, at = map.at(hut ? -5038 : w.x, hut ? 6674 : w.y, up);
+  player(s, h, m, { at: [at[0], at[1], up], speed: w.along > 23500 ? 145 : 235 });`;
+const JOB = { gorge: 'the-milk-run', hut: 'the-milk-run' };
 const SHOTS = {
+  gorge: async (g) => { await seat(g.p, MILK); await g.until('c.job.next > 1', 200, 0.5); await g.run(6); return g.shot('gorge'); },
+  hut: async (g) => { await seat(g.p, MILK); await g.until('c.job.next > 3', 260, 0.5); await g.run(37); return g.shot('hut'); },
   // straight round for another street: six different acts, some thirty seconds in; and then the guard has it
   chain: async (g) => { await seat(g.p, RACER(332.5, 150)); await g.until('c.nerve.links > 5 && c.nerve.sum > 4300', 60, 0.1); return g.shot('chain'); },
   saved: async (g) => { await seat(g.p, RACER(332.5, 150)); await g.until('c.nerve.links > 5', 60, 0.1); await g.until('c.nerve.end === 2', 30, 0.05); await g.run(0.35); await told(g.p, 0.35); return g.shot('saved'); },
@@ -54,7 +63,7 @@ const SHOTS = {
 
 for (const name of v.only.split(',')) {
   if (!SHOTS[name]) throw new Error(`no shot called ${name}: there are ${Object.keys(SHOTS).join(', ')}`);
-  const g = await play({ q: v.q, size: v.size.split('x').map(Number), out: resolve(v.out), query: '?job=between-appointments' });
+  const g = await play({ q: v.q, size: v.size.split('x').map(Number), out: resolve(v.out), query: `?job=${JOB[name] || 'between-appointments'}` });
   console.log(name, await SHOTS[name](g), g.faults().join(' | '));
   await g.close();
 }

@@ -62,6 +62,22 @@
       "gone": "They are having it on toast instead."
     },
     {
+      "id": "house-call", "no": 7, "name": "House Call", "where": "17C to the hub, in one go", "minutes": 9,
+      "scene": "runway", "art": "orbit", "ready": { "brake": 0, "throttle": 1, "gear": false },
+      "keys": [["Space", "the crew, or you"], ["P", "the crew docks"], [".", "time faster"]], "touch": "CREW flies it up and DOCK brings it in; TIME + makes the way shorter.",
+      "text": ["The person behind you is a doctor, and up here is a small boy with a large temperature.", "Runway to hub in one go, and never over three g: the doctor has just had lunch."],
+      "asks": [
+        { "must": 0, "ask": "orbit", "over": 150000, "line": "Up, and into orbit: Space has the crew fly it", "words": "up, and into orbit", "said": "You are up. Quiet, isn't it. The doctor has stopped talking, too." },
+        { "must": 1, "ask": "dock", "speed": 0, "off": 0, "line": "To the hub: P has the crew dock it, and a hand is quicker", "words": "docked at the hub" },
+        { "keep": true, "ask": "load", "most": 3, "words": "never over three g", "lost": "Over three g: the doctor is not well, and now there are two of them" },
+        { "kept": true, "ask": "time", "within": 1500, "words": "before his bedtime, in twenty-five minutes" },
+        { "kept": true, "ask": "hand", "words": "by your own hand, all the way" }
+      ],
+      "left": [[600, "Ten minutes to bedtime. He has asked whether you have a siren."], [120, "Two minutes. He is in his pyjamas."]],
+      "done": ["The doctor is with him. He was only pretending to be asleep.", "The doctor is with him, and he wants to hear about the sound barrier.", "It is a cold. He has your picture over his bed now, crooked."],
+      "gone": "We have sent up some soup. Come and have some yourselves."
+    },
+    {
       "id": "knock-gently", "no": 8, "name": "Knock Gently", "where": "300 m off the hub", "minutes": 5,
       "scene": "port",
       "keys": [["I K", "in, back"], ["J L", "left, right"], ["U M", "up, down"]], "touch": null,
