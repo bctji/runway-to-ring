@@ -8,7 +8,8 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { AUTO, Core } from '../src/core.js';
 import { bodyAxes, cross, dot, length, scale, sub, unit, add } from '../src/frames.js';
-import { Chase, HANDS, KEPT, SHAKES, SWITCHED, buffet, handsSay, handsStatus, stall, wantedHands } from '../src/hands-hud.js';
+import { Chase, HANDS, KEPT, SHAKES, SWITCHED, buffet, handsFor, handsSay, handsStatus, stall, wantedHands } from '../src/hands-hud.js';
+import { challengeOf } from '../src/challenges.js';
 import { SCENE } from '../src/scenes-cards.js';
 import { Coach } from '../src/tv-coach.js';
 import { TV_OUT, tvLines, tvState, tvStatus, wayInBody } from '../src/tv-hud.js';
@@ -32,6 +33,10 @@ test('the hands are free unless it is said otherwise, here or before; and calm o
   assert.equal(wantedHands('?hands=what', 'nonsense'), HANDS.free);
   assert.notEqual(KEPT, 'runway-to-ring.guard');
   assert.ok(SWITCHED[HANDS.free] && SWITCHED[HANDS.calm]);
+  assert.equal(handsFor(HANDS.free, 'slalom'), HANDS.free);
+  assert.equal(handsFor(HANDS.free, 'glide'), HANDS.calm, 'the glide home on a dry tank is a landing');
+  assert.equal(handsFor(HANDS.free, 'glide', true), HANDS.free);
+  assert.ok(challengeOf('glide') && challengeOf('slalom'), 'the challenges are called something else now');
 });
 
 test('the words say what the stick does now: free, calm while the wheels are down, the wing gone', () => {
