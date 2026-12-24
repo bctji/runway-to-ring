@@ -410,7 +410,7 @@ export class Blow {
 // it is worked out, and looked at in four places.
 export class Shells {
   constructor(fine = true) {
-    const ball = new THREE.SphereGeometry(1.012, 72, 14, 0, 2 * Math.PI, Math.PI / 2 - 0.62, 1.24);   // the belt of it that has any cloud, about the way
+    const ball = new THREE.SphereGeometry(1.012, 72, 14, 0, 2 * Math.PI, Math.PI / 2 - 0.66, 1.32);   // the belt of it through which any of its cloud is seen, about the way: wider than the cloud, which is deep (narrower, it cut corners off the ring)
     this.group = new THREE.Group();
     this.shells = [0, 1].map((i) => {
       const uniforms = {
@@ -441,12 +441,13 @@ export class Shells {
                 if (high < 0.0) continue;
                 // most of it square across the craft's way, where the shock stands at Mach 1: a ring, and only a breath of the rest of the ball
                 vec3 q = p / uR;
-                float along = dot(q, uWay), belt = exp(-along * along * 26.0);
+                float along = dot(q, uWay), belt = exp(-along * along * 34.0);
                 vec3 e = normalize(q - uWay * along);
                 float gone = uTear + 0.42 * (1.0 - belt) + 0.20 * (1.0 - x) + 0.16 * smoothstep(0.55, 1.0, x);
-                if (gone > 0.80) continue;   // its folds never come to that
+                float thread = textureLod(uNoise, e * 2.6 + vec3(uSeed, along * 0.35, r * 0.004), 0.0).r;
+                if (thread * 0.55 + 0.36 < gone) continue;   // what else is in it never makes up for that
                 vec3 z = q * 0.60 + uSeed;
-                float thread = textureLod(uNoise, e * 2.6 + vec3(uSeed, along * 0.35, r * 0.004), 0.0).r, big = textureLod(uNoise, z, 0.0).r, n = thread * 0.55 + big * 0.25 + (FINE == 1 ? textureLod(uNoise, z * 5.1, 0.0).r * 0.20 : 0.10), some = smoothstep(gone - 0.08, gone + 0.34, n) * (1.0 - smoothstep(0.50, 1.0, x)) * smoothstep(0.0, 5.0, high);   // its outline is eaten by its own folds
+                float big = textureLod(uNoise, z, 0.0).r, n = thread * 0.55 + big * 0.25 + (FINE == 1 ? textureLod(uNoise, z * 5.1, 0.0).r * 0.20 : 0.10), some = smoothstep(gone - 0.08, gone + 0.34, n) * (1.0 - smoothstep(0.50, 1.0, x)) * smoothstep(0.0, 5.0, high);   // its outline is eaten by its own folds
                 // its folds, in the Sun and out of it; and the side of the ring that is toward the Sun
                 float fold = n - 0.25 - 0.5 * textureLod(uNoise, (q + uSun * 0.10) * 0.60 + uSeed, 0.0).r;
                 tau += some;
@@ -541,7 +542,7 @@ export class Vapour {
           // where there can be none of it, nothing is looked up: most of a ray's way is there
           float u0 = (${n1(SHOULDER)} - q.x) / (${n1(SHOULDER)} - uShock + uSweep * r);
           bool here = u0 > 0.0 && q.x > uShock - uSweep * r - uRag * (0.10 + x) * 2.6 && r < 3.6 + (uReach - 2.6) * pow(clamp(u0 * 1.12 + 0.03, 0.0, 1.0), uBell), first_ = uCollar > 0.01 && q.x > 5.6 && r < 3.6 + 5.0 * uCollar;
-          if (!here && !first_) return vec3(0.0);
+          if ((!here && !first_) || (uAlone > 0.5 && r < uHole - 7.6)) return vec3(0.0);
           vec3 h = craft(q.x);
           vec2 b = vec2(q.y - h.x, q.z);
           float skin = (r / max(length(b / max(h.yz, vec2(0.05))), 1e-3)) * (1.0 - uAlone);
@@ -587,6 +588,10 @@ export class Vapour {
           float through = hull < t1 ? 0.26 : 1.0;   // what is in front of the craft hides it by half and no more (chosen: or its tail is a thing by itself)
           t1 = min(t1, hull);
           if (t1 <= t0) discard;
+          // through the hole in what is left behind, all the way: nothing (the farthest from the axis a straight way is, is at one of its ends)
+          vec2 at0 = o2 + d2 * t0, at1 = o2 + d2 * t1;
+          float in_ = uHole - 7.6;
+          if (uAlone > 0.5 && in_ > 0.0 && max(dot(at0, at0), dot(at1, at1)) < in_ * in_) discard;
           float dt = (t1 - t0) / float(STEPS), t = t0 + dt * (0.25 + 0.5 * speck()), clear = 1.0, tau = 0.0;
           float row = (sqrt(acos(clamp(dot(d, uSun), -1.0, 1.0)) / 3.14159265) * ${(TABLE.up - 1).toFixed(1)} + 0.5) / ${TABLE.up.toFixed(1)}, s2 = max(dot(uSun.yz, uSun.yz), 0.05);
           vec3 sum = vec3(0.0);
@@ -646,7 +651,7 @@ export class Vapour {
     u.uSun.value.copy(body(new THREE.Vector3(...sun)));
     for (const [k, v] of [['uThick', look.thick], ['uReach', R], ['uWide', look.wide], ['uBell', look.bell], ['uSweep', look.sweep], ['uShock', look.shock], ['uRag', look.rag], ['uCollar', look.collar], ['uWall', look.wall], ['uTear', look.tear], ['uHole', look.hole], ['uFlash', look.flash], ['uAlone', alone ? 1 : 0], ['uRun', run % 4000]]) u[k].value = v;
     u.uLow.value.set(look.shock - look.sweep * R - 3.5 * look.rag * 1.3 - 0.5, MID - R, -R);
-    u.uHigh.value.set(look.collar > 0.01 ? 11 : SHOULDER, MID + R, R);
+    u.uHigh.value.set(look.collar > 0.01 ? 11 : alone ? Math.min(SHOULDER, look.shock + 7) : SHOULDER, MID + R, R);   // (of what is left behind there is only its back plate to see)
     u.uSunLight.value.setRGB(...light);
     u.uSky.value.setRGB(...sky);
     u.uGlare.value.setRGB(glare[0], 0.93 * glare[1], 0.82 * glare[2]);
