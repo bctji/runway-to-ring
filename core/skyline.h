@@ -29,5 +29,6 @@ double groundMost(V3 place, double within);  // m: the highest it may be there
 bool groundHilly(V3 place, double within);
 double groundLevel(V3 place, double within);
 void skylineReset(const Site& at);          // the towers, for a start point
+void skylineNone();                         // and none, nor trees, until the next: on a host's Earth (oc_begin)
 
 }   // namespace oc

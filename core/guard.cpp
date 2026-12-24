@@ -59,6 +59,7 @@ const double HARD = 6.5, SOFT = 3.0, TOUCH = 1.2;    // m/s of sink at the wheel
 const double GENTLE = 1.8, GENTLE_TAIL = -2.0;       // and what the pilot's own hands must promise, m/s and m of the bells, for a flare begun to be given back
 const double BRUSH = -1.05, SCRAPE = -2.6, BANKED = 0.21;   // m: the lowest the rest of the craft may be at the touch, and the bells: a heavy rotation pulled hard puts the wings' hind corners 0.4 under and the bells 2.1; and the sine of the most bank, 12 degrees
 const double SOFT_GLIDE = 4.5, HOLD_GLIDE = 80, ROOM = 0.6;      // with nothing to burn a harder touch is good enough too, m of height are kept in hand while it is stalled, and this much under the craft for the wheels to come down
+const double SPUN = 0.35, ASKEW = 0.35;               // rad/s and rad: turning faster than that as the wheels touch, or going so far sideways, it goes over its wing
 const double FLARE = 5.0, FLARE_LEAD = 0.5;          // m/s2: how fast the flare takes the sink off; and s ahead that it is begun, for the nose to come up
 const double LAND_SPEED = 160, LAND_PATH = -0.14, LAND_LEAN = 0.8, LAND_CRAB = 0.94;   // m/s; the path's sine; the cosines of the bank and the crab: past these it is a dive, not a landing
 const double LAND_WING = 2.3;                        // g the wing could give: about there its throttle keeps the speed in a landing, open under it and shut over
@@ -760,9 +761,12 @@ Verdict judgeAs(Ride b, Sky a, double floor, bool best) {   // best: not the fir
         Look l = lookAhead(b, a);
         l.high += hold + spare;
         l.low += hold + spare;
-        if (room && good(l, a, 0)) return {l, a.plan, 0, 0, true, spare, KEEP};
+        const Look lower = l;
         b.at.z += spare;
         l = lookAhead(b, a);
+        // And from here too: pushed over just off the runway, the wheels are down gently from a metre lower, before there is any sink
+        // to speak of, and from here at eight metres a second. (One take-off in five hundred of an attack ended so, 2026-12-24.)
+        if (room && good(lower, a, 0) && good(l, a, 0)) return {lower, a.plan, 0, 0, true, spare, KEEP};
         if (a.plan == GLIDE || good(l, a, 0)) return {{l.high + hold, l.low + hold, l.kind, l.touched, l.sink, 0}, a.plan, 0, 0, room && good(l, a, 0), 0, KEEP};
         a.plan = OUT;      // not to be landed from here: round again, if that still works
         const Look round = lookAhead(b, a);
@@ -806,7 +810,8 @@ double overGround(const State& s, const Local& L) { return L.alt - (overWater(s,
 void pilotFlies(State& s, const Local& L, double* throttle) {
     const int lever = hands.gearDown;
     const double over = overGround(s, L);
-    if (s.gear && !lever && over < 25 && over + wheels(irot(s.q, L.up)) < WHEELS_UP) hands.gearDown = 1;
+    // Nor lower than what stands under it: with the wheels up the tops of the trees are the ground, and the craft would be under it.
+    if (s.gear && !lever && over < 60 && over - treetops(fromStart(earthFixed(s.r, timeOf(s)))) + wheels(irot(s.q, L.up)) < WHEELS_UP) hands.gearDown = 1;
     whoFlies(s, L, throttle);
     hands.gearDown = lever;
 }
@@ -815,14 +820,16 @@ void pilotFlies(State& s, const Local& L, double* throttle) {
 // within a second and a half, no harder than this and with nothing but them on the ground.
 bool pilotLands(State s, double sink, double bells) {
     if (overWater(s, localOf(s))) return false;
+    double came = 0;   // m/s: the sink a step before. The wheels take two of eight metres a second off in the step they touch in, and it is what they met that counts.
     for (int i = 0; i < 75; ++i) {
         const Local L = localOf(s);
         const double over = overGround(s, L);
         if (s.gear && over < 25) {
             const V3 up = irot(s.q, L.up);
-            const bool clean = over + body(up) >= BRUSH && over + tail(up) >= bells && std::fabs(up.y) < BANKED;
-            if (over + wheels(up) <= 0 || over + body(up) < BRUSH) return -L.vs <= sink && clean;
+            const bool clean = over + body(up) >= BRUSH && over + tail(up) >= bells && std::fabs(up.y) < BANKED && std::fabs(s.w.z) < SPUN && std::fabs(L.beta) < ASKEW;
+            if (over + wheels(up) <= 0 || over + body(up) < BRUSH) return std::fmax(-L.vs, came) <= sink && clean;
         }
+        came = -L.vs;
         double throttle = 0;
         s.rcs = {0, 0, 0};
         s.nozzleCmd = 0;
@@ -893,7 +900,9 @@ void giveBack(State& s, const Local& L) {
     k.since = s.n;
     k.next = 0;
     k.hopeless = 0;
-    if (!s.tv.on || s.autoMode != OC_AUTO_OFF) tvYield(s, OC_TV_NO_NONE);   // the bells back to the normal law, which does not turn on them; thrust vectoring has them as they are
+    // The bells back to the normal law, which does not turn on them; thrust vectoring and free hands have them as they are. But so
+    // near the ground the mode is not to be had, and what the guard flew on its bells does not count as its flying.
+    if ((!s.tv.on && !s.tv.free) || s.autoMode != OC_AUTO_OFF || (s.tv.on && overGround(s, L) < tv::CLEAR_M)) tvYield(s, OC_TV_NO_NONE);
     // The pilot's own law holds a pitch and a bank: from here on, those the craft is about to have, so that it is asked at
     // first for the very rates it is turning at, and nothing jumps.
     s.thetaT = L.pitch;
@@ -968,6 +977,18 @@ double guardLook(const State& s) { return judge(s, localOf(s), 1e9).look.low; }
 
 double guardReach(const State& s, const Local& L) { return worstLoss(s, L); }
 
+int guardAlone(const State& s) {
+    const Local L = localOf(s);
+    const Verdict now = judge(s, L, 1e9);
+    return now.good ? (int)leftAlone(now.spare, now.look.kind, s.tv.on || s.tv.flying || s.tv.free, L) : 0;
+}
+
+bool guardCan(const State& s) {
+    const Local L = localOf(s);
+    const Look l = judge(s, L, 1e9).look;
+    return good(l, skyOf(s, L), l.high);
+}
+
 int guardFly(State& s, const Local& L, double* throttle) {
     thinkAgain(s, L);
     const Ride b = rideOf(s, L);
@@ -977,7 +998,10 @@ int guardFly(State& s, const Local& L, double* throttle) {
     a.way = s.guard.way;
     a.round = s.guard.round;
     const double over = b.at.z - groundUnder(b, a);
-    s.gear = a.plan != OUT || hands.gearDown || (s.gear && over + wheels(f.up) < WHEELS_UP) ? 1 : 0;   // a landing begun is landed, whatever the lever says
+    // A landing begun is landed, whatever the lever says; and wheels that are down stay down until the craft is given back. Folded low
+    // over a wood they made the tops of the trees its ground in the middle of a pull, thirteen metres higher, and it flew on under
+    // them with the nose held down. (Thrown levers over the city found it, 2026-12-24.)
+    s.gear = a.plan != OUT || hands.gearDown || s.gear ? 1 : 0;
     a.gear = s.gear;
     s.brake = clampd(hands.brake, 0, 1);
     s.steer = 0;
@@ -1028,7 +1052,7 @@ void guardPilot(State& s, const Local& L, double* throttle) {
         giveBack(s, L);
         if (called) { k.minds = 2; takesUpAfresh(s, L); }
     }
-    const int vectored = s.tv.on || s.tv.flying;
+    const int vectored = s.tv.on || s.tv.flying || s.tv.free;   // free hands do what the mode does, and more slowly
     const bool lever = hands.gearDown != s.gear;   // moved: a landing is a dive with this step, or a dive a landing
     if (lever || vectored != k.vectored) k.next = 0;   // or other hands have it, that can do more
     k.vectored = vectored;
@@ -1070,7 +1094,8 @@ void guardPilot(State& s, const Local& L, double* throttle) {
     if (!safe && room && then.gear && pilotLands(then, HARD, SCRAPE)) return;
     // Tumbling, a hair decides which way round a recovery goes, and one that starts right at such an edge may go the other way
     // than it was judged by. There the hands are followed a little further, and the craft is taken before the edge.
-    if (safe && vectored && now.look.kind != CALM) {
+    // Free hands on their wing do nothing of the kind, and there the guard waits as long as it does for calm ones.
+    if (safe && vectored && now.look.kind != CALM && (now.look.kind == SLOW || s.tv.on || !s.tv.free)) {
         for (int i = 1; i < EDGE; ++i) {
             then.rcs = {0, 0, 0};
             then.nozzleCmd = 0;

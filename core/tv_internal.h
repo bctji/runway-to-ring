@@ -11,6 +11,7 @@ namespace tv {
 // fast, rad/s. The lift nozzle: how far ahead, m, and the bells' share of the swivelled thrust. tv.cpp has why.
 const double BELL_AFT = 16.3, BELL_OUT = 1.35;
 const double GIMBAL_MAX = OC_TV_GIMBAL_DEG * D2R, GIMBAL_RATE = OC_TV_GIMBAL_DPS * D2R;
+const double CLEAR_M = 13.0;   // m of height before the mode takes up: the wheels ten metres off the runway
 const double LIFT_AHEAD = 10.0, BELL_DOWN = LIFT_AHEAD / (LIFT_AHEAD + BELL_AFT);
 const double TWIST_KEPT = 5 * D2R;   // of a bell's travel, for the roll
 

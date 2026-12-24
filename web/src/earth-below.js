@@ -47,7 +47,7 @@ export function lowAt(world, e, w) {
   }
   return clamp01((n - 0.5) * 1.8 + 0.5) - 1 + share - 0.6 * (1 - open);
 }
-// And high cloud (highAt).
+// And high cloud (highAt), but for the fibres in it that are seen from under it: they take away as much as they add.
 export function highAt(world, e, w) {
   if (w[2] < 0.02) return -1;
   const q = e.map((c) => c * RE), at = (x, y, z, c) => grainAt(world.blocks, x, y, z, c);

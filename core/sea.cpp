@@ -99,8 +99,11 @@ double level(double x, double y, double t) {
     return much * (c + 0.5 * much * (c * ck - s * sk));
 }
 
+bool here = true;
+
 // Whether a place, Earth-fixed, lies over the Gulf or within so many m of it; and where on its level.
 bool over(V3 place, double within) {
+    if (!here) return false;
     const double up = dot(place, GULF.u);
     if (up <= 0) return false;
     const double r = norm(place);
@@ -119,6 +122,7 @@ const double HULL_OUT = 18.1;
 
 }   // namespace
 
+void seaHere(bool is) { here = is; }
 bool seaThere(V3 place) { return over(place, 0); }
 bool seaNear(V3 place, double within) { return over(place, within) && norm(place) - RE < within + GULF.most; }
 
