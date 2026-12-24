@@ -321,12 +321,16 @@ export class Night {
     this.near.position.set(start[0], start[1], start[2]);
     const near = Math.hypot(...start) < 2.6e5 && alt < 1.6e5;
     this.near.visible = near;
-    for (const c of this.near.children) if (c.name === 'home') c.visible = dark > 0.01 && (alt > 40 || this.share >= 0.5);   // from the ground they stand behind the trees: a phone need not send them
+    // the nearest of them as bright as it can be (HOME_VERTEX), from so high: less than this is lost in the day; and from the ground they
+    // stand behind the trees: a phone need not send them
+    const far = Math.max(alt, 1), most = 2.6 * dark * Math.exp(-far / 42000) * Math.min(1.35, Math.max(0.035, 1700 / far));
+    for (const c of this.near.children) if (c.name === 'home') c.visible = most > 0.02 && (alt > 40 || this.share >= 0.5);
     // nothing is sent to be drawn that cannot show: the lamps and the storms with no night in sight, the curtains with neither
     // pole's oval over the horizon
     const dip = Math.acos(Math.min(1, RE / (RE + Math.max(0, alt)))), e = this.uniforms, up = e.uEarthC.value.clone().normalize().negate();
-    const night = Math.asin(Math.min(1, Math.max(-1, up.dot(e.uDay.value)))) < dip + 0.03;
+    // (how low the Sun stands on the darkest ground in sight: the lamps come up two degrees after it has set, the flashes three)
+    const lowest = Math.asin(Math.min(1, Math.max(-1, up.dot(e.uDay.value)))) - dip;
     const here = up.applyMatrix3(e.uToEcef.value), off = Math.min(...POLES.map(([la, lo]) => here.angleTo(dir(la, lo))));
-    for (const c of this.far.children) c.visible = c.name === 'aurora' ? alt > 2000 && off < dip + 0.75 : night;
+    for (const c of this.far.children) c.visible = c.name === 'aurora' ? alt > 2000 && off < dip + 0.75 : lowest < (c.name === 'flash' ? -0.05 : -0.037);
   }
 }
