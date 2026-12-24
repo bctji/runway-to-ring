@@ -15,7 +15,8 @@ import { EYE } from './craft-shape.js';
 import { ridingDeck } from './dock-hud.js';
 import { FEATURES } from './features.js';
 import * as frames from './frames.js';
-import { Earth, Stars } from './earth.js';
+import { Earth, SUNLIGHT, Stars } from './earth.js';
+import { airTables } from './earth-air.js';
 import {
   RE, add, bodyAxes, cross, dot, ecefToThree, heightOf, inSight, inertialToEcef, length, scale, siteAxes, sub, three, threeToEcef, unit,
 } from './frames.js';
@@ -347,7 +348,10 @@ async function main() {
       const top = unit(add(R, [0, 0, RE]));
       return { eye: eyeFromRing(R, axis, top, HUB_PORT_M), target: P, up: top };
     }
-    // chase: behind the nose's heading, above, turned by the drag
+    return chasePose(s, axes, P, up, look);
+  }
+  // chase: behind the nose's heading, above, turned by look: the drag, or the shot of whoever places the eye (opening-view.js)
+  function chasePose(s, axes, P, up, look) {
     let h = sub(axes.fwd, scale(up, dot(axes.fwd, up)));
     if (length(h) < 0.2 && state.heading) h = state.heading;
     h = unit(h);
@@ -358,6 +362,7 @@ async function main() {
     const eye = keepAbove(add(P, scale(back, look.dist)), up);   // never under the ground, however the drag swings it
     return { eye, target: add(P, scale(up, 2.5)), up };
   }
+  ctx.chase = chasePose;
 
   function screenOf(rel) {   // a point from the eye, three.js axes -> CSS pixels, or null behind
     const v = new THREE.Vector3(rel[0], rel[1], rel[2]);
@@ -369,7 +374,9 @@ async function main() {
   }
 
   function frame(now) {
-    const dt = Math.min(0.25, (now - state.last) / 1000);
+    // never back: a frame's time is when it was begun, and the first can have been begun while the page was still being made.
+    // (It came out 1.4 s before the start; the approach's eye, gliding by the frame's time, began its way 900 km off.)
+    const dt = Math.min(0.25, Math.max(0, (now - state.last) / 1000));
     govern(now - state.last);
     state.last = now;
     gpuTime.begin();
@@ -471,17 +478,24 @@ async function main() {
     const sunUp = dot(sunSite, camUp);
     const thin = Math.min(1, Math.max(0, (alt - 20000) / 60000));            // 0 in the air, 1 above it
     const daylight = Math.min(1, Math.max(0, sunUp * 5 + 0.3));
-    const sunLight = shadowed ? 0 : 3.2 * (thin + (1 - thin) * Math.min(1, Math.max(0, sunUp * 3 + 0.1)));
-    const sunTint = new THREE.Color().setRGB(1, 0.88 + 0.12 * Math.min(1, sunUp * 4 + thin), 0.75 + 0.25 * Math.min(1, sunUp * 3 + thin));
+    // Near things in the air have the very light the globe has round them (earth-air.js's tables): the Sun's, reddened and
+    // dimmed by the air it came through, and the sky's, at the exposure the globe is seen by (earth.js, uGain, a frame old); so
+    // that the craft, the field and the country are one photograph at every hour. Above the air they pass to the plain
+    // sunlight the Ring is lit by, whose own print has the exposure (fx.js).
+    const table = airTables(), seen = 1 + ((earth.uniforms.uGain.value || 1) - 1) * (1 - thin), T = table.sun(Math.max(2, Math.min(alt, 9e4)), sunUp, [0, 0, 0]), E = table.skyLight(sunUp);
+    const sunRGB = T.map((x) => SUNLIGHT * seen * (shadowed && alt > 9e4 ? 0 : x * (1 - thin) + (shadowed ? 0 : thin)));
+    const aloft = Math.exp(-Math.max(0, alt) / 9000), skyRGB = E.map((x, i) => SUNLIGHT * seen * x * aloft * (1 - thin) + 0.15 * [0.95, 0.9, 0.95][i] * thin), overGround = Math.max(0, dot(sunSite, up));
+    const soil = [0.15, 0.14, 0.085].map((a, i) => (a * SUNLIGHT * seen * (T[i] * overGround + E[i])) * (1 - thin) + 0.15 * [0.3, 0.32, 0.36][i] * (0.4 + 0.6 * overGround) * thin);
+    const strongest = Math.max(...sunRGB, 1e-6);
     for (const L of [farLights, nearLights, midLights]) {
       // the light's direction is all the lighting reads; its place is where the shadow is looked at from
       L.sun.target.position.set(...craftRel);
       L.sun.position.set(craftRel[0] + sun[0] * 600, craftRel[1] + sun[1] * 600, craftRel[2] + sun[2] * 600);
-      L.sun.intensity = sunLight;
-      L.sun.color.copy(sunTint);
-      L.sky.intensity = 0.15 + 0.55 * (1 - thin) * daylight;
-      L.sky.color.setRGB(0.55 + 0.4 * thin, 0.7 + 0.2 * thin, 0.95);
-      L.sky.groundColor.setRGB(0.3, 0.32, 0.36).multiplyScalar(0.4 + 0.6 * Math.max(0, dot(sunSite, up)));
+      L.sun.intensity = strongest;
+      L.sun.color.setRGB(sunRGB[0] / strongest, sunRGB[1] / strongest, sunRGB[2] / strongest);
+      L.sky.intensity = 1;
+      L.sky.color.setRGB(...skyRGB);
+      L.sky.groundColor.setRGB(...soil);
       L.sky.position.set(...three(up));
     }
 

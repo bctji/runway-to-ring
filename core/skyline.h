@@ -21,9 +21,10 @@ bool amongTowers(int town, V3 at, double within, double over);   // whether one 
 bool hitsTower(const State& s);
 double treetops(V3 at);                     // m: how high the houses and the trees may stand here
 
-// groundHeight (internal.h) is the ground's own height, the host's if it has given one (oc_ground_by).
-bool hillsThere();                          // whether it has
-double hillsMost();                         // m: and the highest of it
+// groundHeight (internal.h) is the surface there is at a place and a time: the host's if it has given one (oc_ground_by), else the higher
+// of the mountains (range.h) and the water (sea.h). Whoever asks for it asks these first, for where all is flat they cost nothing.
+bool groundUneven(V3 place, double within);  // whether any of it may be other than flat within so many m of a place, Earth-fixed
+double groundMost(V3 place, double within);  // m: the highest it may be there
 void skylineReset(const Site& at);          // the towers, for a start point
 void skylineNone();                         // and none, nor trees, until the next: on a host's Earth (oc_begin)
 

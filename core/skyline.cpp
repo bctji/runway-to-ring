@@ -1,6 +1,8 @@
 // skyline.cpp — see orbit_skyline.h: what stands on the Earth about the start point, and whether a craft is in it. MIT.
 
 #include "skyline.h"
+#include "range.h"
+#include "sea.h"
 #include "orbit_skyline.h"
 
 #include <cmath>
@@ -167,12 +169,15 @@ bool hitsTower(const State& s) {
     return clearOfTowers(town, p, 1) < 0;
 }
 
-double groundHeight(V3 place) {
-    if (!hostHeight) return 0;
+double groundHeight(V3 place, double t) {
+    if (!hostHeight) return std::fmax(rangeHeight(place), seaHeight(place, t));
     return hostHeight(std::asin(clampd(place.z / std::fmax(norm(place), 1.0), -1, 1)) / D2R, std::atan2(place.y, place.x) / D2R, hostWho);
 }
-bool hillsThere() { return hostHeight != nullptr; }
-double hillsMost() { return hostMost; }
+bool groundUneven(V3 place, double within) { return hostHeight != nullptr || rangeNear(place, within) || seaNear(place, within); }
+double groundMost(V3 place, double within) {
+    if (hostHeight) return hostMost;
+    return std::fmax(rangeNear(place, within) ? rangeMost() : 0, seaNear(place, within) ? seaMost() : 0);
+}
 
 // Round the field for as far as the page stands things up; on the field's own ground nothing stands (web/src/earth-standing.js, tractAt).
 double treetops(V3 at) {
