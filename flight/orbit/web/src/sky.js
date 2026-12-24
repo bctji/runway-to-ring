@@ -19,8 +19,9 @@ import * as THREE from 'three';
 import { STARS } from '../data/stars.js';
 import { dayOfYear } from './earth-map.js';
 import { RE, add, dot, inSight, length, scale, sub, three, unit } from './frames.js';
-import { ALBEDO_SCALE, paintMoon } from './moon-face.js';
-import { HALF, galactic, paintMilkyWay } from './sky-milky.js';
+import { ALBEDO_SCALE } from './moon-face.js';
+import { hands } from './hands.js';
+import { HALF, galactic } from './sky-milky.js';
 import {
   SKY, STAR_PACK, azEl, earthshine, epochOf, formatDate, grazingLight, moonAxes, moonCentre, moonSeen, phaseLaw, starTint, sunClear, sunSeen,
 } from './sky-model.js';
@@ -209,9 +210,8 @@ export const sky = {
 
     // the Moon
     const phone = Math.min(window.innerWidth, window.innerHeight) < 600;
-    const face = paintMoon(phone || ctx.renderer.capabilities.maxTextureSize < 4096 ? 1024 : 2048);
-    const map = (data) => {
-      const t = new THREE.DataTexture(data, face.width, face.height, THREE.RGBAFormat, THREE.UnsignedByteType);
+    const map = (data, width, height) => {
+      const t = new THREE.DataTexture(data, width, height, THREE.RGBAFormat, THREE.UnsignedByteType);
       t.colorSpace = THREE.NoColorSpace;
       t.wrapS = THREE.RepeatWrapping;
       t.wrapT = THREE.ClampToEdgeWrapping;
@@ -222,8 +222,11 @@ export const sky = {
       t.needsUpdate = true;
       return t;
     };
+    // Its face, the Milky Way: painted by the page's other hands (hands.js), and hung up when they are done. Until then the Moon
+    // is a grey one, and there is no Milky Way; this.painted is for whoever wants to wait for both (a start in space, main.js).
+    const plain = (...c) => map(new Uint8Array(c), 1, 1), painted = [], moonW = phone || ctx.renderer.capabilities.maxTextureSize < 4096 ? 1024 : 2048;
     this.moonUniforms = {
-      uAlbedo: { value: map(face.albedo) }, uSlopes: { value: map(face.relief) },
+      uAlbedo: { value: plain(70, 70, 70, 255) }, uSlopes: { value: plain(128, 128, 128, 255) },
       uSun: { value: new THREE.Vector3(1, 0, 0) }, uEye: { value: new THREE.Vector3(1, 0, 0) }, uEarth: { value: new THREE.Vector3(1, 0, 0) },
       uLight: { value: 1 }, uShine: { value: 0 }, uRelief: { value: RELIEF },
     };
@@ -272,31 +275,16 @@ export const sky = {
     this.stars.renderOrder = 0;
     if (ctx.stars && ctx.stars.points) ctx.stars.points.removeFromParent();
 
-    // the Milky Way: a belt of the sky's sphere in the galaxy's own latitude and longitude, hung on the stars' axes
-    const blocks = ctx.earth && ctx.earth.blocks;
-    if (blocks) {
-      const m = paintMilkyWay(blocks, phone ? 768 : 1536), t = new THREE.DataTexture(m.data, m.w, m.h, THREE.RGBAFormat, THREE.UnsignedByteType);
-      Object.assign(t, { colorSpace: THREE.NoColorSpace, wrapS: THREE.RepeatWrapping, wrapT: THREE.ClampToEdgeWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true });
-      t.needsUpdate = true;
-      const at = [], uvs = [], index = [], A = 120, B = 34;
-      for (let j = 0; j <= B; j++) for (let i = 0; i <= A; i++) {
-        const l = Math.PI - (2 * Math.PI * i) / A, b = (HALF - (2 * HALF * j) / B) * D2R, p = galactic(l, b);
-        at.push(p[0] * STARS_AT, p[1] * STARS_AT, p[2] * STARS_AT);
-        uvs.push(i / A, j / B);
-        if (i < A && j < B && lit(m, i / A, j / B, 1 / A, 1 / B)) { const k = j * (A + 1) + i; index.push(k, k + 1, k + A + 1, k + 1, k + A + 2, k + A + 1); }
-      }
-      const mg = new THREE.BufferGeometry();
-      mg.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
-      mg.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-      mg.setIndex(index);
-      this.milkyUniforms = { uMap: { value: t }, uSeen: { value: 0 } };
-      this.milky = new THREE.Mesh(mg, new THREE.ShaderMaterial({
-        vertexShader: MILKY_VERTEX, fragmentShader: MILKY_FRAGMENT, uniforms: this.milkyUniforms, side: THREE.DoubleSide,
-        transparent: true, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending,
-      }));
-      Object.assign(this.milky, { matrixAutoUpdate: false, frustumCulled: false, renderOrder: 0 });
-      ctx.far.add(this.milky);
-    }
+    // what the other hands are at
+    const later = (put, ...work) => { if (hands.ready(...work)) put(hands.get(...work)); else painted.push(hands.ask(...work).then(() => put(hands.get(...work)))); };
+    later((face) => {
+      const u = this.moonUniforms;
+      for (const k of ['uAlbedo', 'uSlopes']) u[k].value.dispose();
+      u.uAlbedo.value = map(face.albedo, face.width, face.height);
+      u.uSlopes.value = map(face.relief, face.width, face.height);
+    }, 'moon', moonW);
+    if (ctx.earth && ctx.earth.blocks) later((m) => this.hang(ctx, m), 'milky', ctx.earth.blocks.n, phone ? 768 : 1536);
+    this.painted = Promise.all(painted);
 
     // the planets an eye can see, as stars that do not wait their turn among the stars
     const pg = new THREE.BufferGeometry();
@@ -309,6 +297,31 @@ export const sky = {
     ctx.far.add(this.stars, this.planets, this.moon, this.glare);
     this.pole = [0, Math.cos(ctx.START.lat * D2R), Math.sin(ctx.START.lat * D2R)];   // the Earth's axis, site frame
     this.fov = ctx.camera.fov;
+  },
+
+  // The Milky Way: a belt of the sky's sphere in the galaxy's own latitude and longitude, hung on the stars' axes.
+  hang(ctx, m) {
+    const t = new THREE.DataTexture(m.data, m.w, m.h, THREE.RGBAFormat, THREE.UnsignedByteType);
+    Object.assign(t, { colorSpace: THREE.NoColorSpace, wrapS: THREE.RepeatWrapping, wrapT: THREE.ClampToEdgeWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true });
+    t.needsUpdate = true;
+    const at = [], uvs = [], index = [], A = 120, B = 34;
+    for (let j = 0; j <= B; j++) for (let i = 0; i <= A; i++) {
+      const l = Math.PI - (2 * Math.PI * i) / A, b = (HALF - (2 * HALF * j) / B) * D2R, p = galactic(l, b);
+      at.push(p[0] * STARS_AT, p[1] * STARS_AT, p[2] * STARS_AT);
+      uvs.push(i / A, j / B);
+      if (i < A && j < B && lit(m, i / A, j / B, 1 / A, 1 / B)) { const k = j * (A + 1) + i; index.push(k, k + 1, k + A + 1, k + 1, k + A + 2, k + A + 1); }
+    }
+    const mg = new THREE.BufferGeometry();
+    mg.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+    mg.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    mg.setIndex(index);
+    this.milkyUniforms = { uMap: { value: t }, uSeen: { value: 0 } };
+    this.milky = new THREE.Mesh(mg, new THREE.ShaderMaterial({
+      vertexShader: MILKY_VERTEX, fragmentShader: MILKY_FRAGMENT, uniforms: this.milkyUniforms, side: THREE.DoubleSide,
+      transparent: true, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending,
+    }));
+    Object.assign(this.milky, { matrixAutoUpdate: false, frustumCulled: false, renderOrder: 0, visible: false });
+    ctx.far.add(this.milky);
   },
 
   command(c, ctx) {

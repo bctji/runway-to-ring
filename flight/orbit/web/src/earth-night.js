@@ -5,10 +5,10 @@
 
 import * as THREE from 'three';
 import { AIR_GLSL } from './earth-air.js';
-import { DOWNTOWNS, homeLights, towers, worldLights } from './earth-lights.js';
+import { DOWNTOWNS, towers } from './earth-lights.js';
 import { PRINT_GLSL, SKY_VIEW_GLSL } from './earth-sky.js';
 import { RE } from './frames.js';
-import { placesOf } from './land.js';
+import { hands } from './hands.js';
 
 const COMMON = /* glsl */ `
   const float RE = ${RE.toFixed(1)};
@@ -228,6 +228,9 @@ export function stormCells({ w, h, data }, most = 110) {
   return out.sort((a, b) => b.strength - a.strength).slice(0, most);
 }
 
+// The lamps' painting, for hands.js: the world's, and those round the start.
+export const nightWork = (q, start) => [['world', q.lights], ['home', start[0], Math.min(1, q.lights * 1.4)]];
+
 export class Night {
   // uniforms: the globe's own, whose tables, maps and Sun these share; start: [lat, lon]
   constructor(uniforms, start) {
@@ -260,7 +263,7 @@ export class Night {
     if (this.share === q.lights) return;
     this.share = q.lights;
     const attr = (a, n) => new THREE.BufferAttribute(a, n);
-    const w = worldLights(placesOf(), q.lights), h = homeLights(this.start[0], Math.min(1, q.lights * 1.4));
+    const [w, h] = nightWork(q, this.start).map((work) => hands.get(...work));
     let g = new THREE.BufferGeometry();
     g.setAttribute('position', attr(w.dir, 3));
     g.setAttribute('light', attr(w.light, 2));

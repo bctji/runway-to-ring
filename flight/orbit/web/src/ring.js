@@ -14,8 +14,9 @@ import { HUB_PORT_M } from './core.js';
 import { lightPoints, lightsMaterial } from './glow.js';
 import { mergeStatic } from './merge.js';
 import { thinned, watchPixels } from './ring-thin.js';
-import { FlightDeck } from './ring-deck.js';
-import { OpenRing, forgetLand } from './ring-open.js';
+import { WORK, hands } from './hands.js';
+import { FlightDeck, deckWork } from './ring-deck.js';
+import { OpenRing, forgetLand, openWork } from './ring-open.js';
 import { Paint, rng } from './paint.js';
 import {
   ARRAYS, CANAL, COLLAR, DECK, DECK_A, DECK_DOOR, DECK_HALF, DECK_WALL, FOOT, HALF, INNER, MAST, PORT, QUAY, RING, SQUARE, SQUARES,
@@ -42,14 +43,22 @@ function dataTexture(bytes, w, h, { srgb = false, anisotropy = 4 } = {}) {
 
 // A painted surface's three textures: albedo (sRGB, glow in alpha where `glowInAlpha`), normal (when
 // the tier has relief), and the mask: glow, roughness, metalness.
-function textures(paint, settings, anisotropy, { normal = 3, glowInAlpha = false } = {}) {
-  const { w, h } = paint;
+function textures(settings, anisotropy, ...work) {
+  const { w, h, map, normal, mask } = hands.get(...work);
   return {
-    map: dataTexture(paint.albedoBytes(glowInAlpha), w, h, { srgb: true, anisotropy }),
-    normalMap: settings.normalMaps ? dataTexture(paint.normalBytes(normal), w, h, { anisotropy }) : null,
-    mask: dataTexture(paint.maskBytes(), w, h, { anisotropy }),
+    map: dataTexture(map, w, h, { srgb: true, anisotropy }),
+    normalMap: normal ? dataTexture(normal, w, h, { anisotropy }) : null,
+    mask: dataTexture(mask, w, h, { anisotropy }),
   };
 }
+// Each surface's painter, how deep its relief is made, and whether its glow is in the alpha; and what the two worlds take of them
+// at a tier, for hands.js: [work, name, texels, relief or not].
+const SURFACES = {
+  hull: [(T) => paintHull(T, 11), 2], wall: [(T) => paintWall(T, 12), 2.5], inner: [(T) => paintInner(T, 13), 2], hub: [(T) => paintHub(T, 14), 2], hubOpen: [(T) => paintHubOpen(T, 14), 2],
+  rad: [(T) => paintRadiator(T, 15), 3], cells: [(T) => paintArray(T, 16), 1], floor: [(T) => paintFloor(T, town(), 17), 1.5, true], facade: [() => paintFacade(18), 3, true],
+};
+WORK.ringPaint = (name, T, relief) => { const [paint, deep, inAlpha = false] = SURFACES[name], p = paint(T); return { w: p.w, h: p.h, map: p.albedoBytes(inAlpha), normal: relief ? p.normalBytes(deep) : null, mask: p.maskBytes() }; };
+const surfacesOf = (q, open) => Object.fromEntries((open ? ['hubOpen', 'rad', 'cells'] : ['hull', 'wall', 'inner', 'hub', 'rad', 'cells', 'floor', ...(q.city >= 2 ? ['facade'] : [])]).map((name) => [name, ['ringPaint', name, q.texture, Boolean(q.normalMaps) && name !== 'facade']]));
 
 const grey = (v, warm = 0) => [v * (1 + warm), v, v * (1 - warm * 0.6)];
 
@@ -613,7 +622,13 @@ export class Ring {
     this.dispose();
     this.tier = quality;
     this.stale = true;
+    this.making = null;
   }
+
+  // The painting it takes, for hands.js; and whether that is done, or will not be done but here.
+  work() { return [...(this.air ? openWork(this.tier) : []), ...deckWork(this.tier), ...Object.values(surfacesOf(this.tier.ring || this.tier, Boolean(this.air)))]; }
+  asides() { return this.deck ? this.deck.asides() : []; }
+  get painted() { return this.work().every((w) => hands.ready(...w)); }
 
   // The world the core says the Ring is in: air, its air by height, in the open one; null in the roofed one.
   setOpen(air) {
@@ -623,9 +638,18 @@ export class Ring {
     this.setQuality(this.tier);
   }
 
-  // Builds everything this module draws; what other parts of the page have added to spin is left where it is.
-  build(quality = this.tier) {
+  // Builds everything this module draws; what other parts of the page have added to spin is left where it is. All of it now;
+  // or a step at a time, true when it is done: some tenths of a second in all, which nobody has to wait for while it is out of sight.
+  build() { while (!this.step()) { /* on */ } }
+  step() {
+    if (!this.stale) return true;
+    this.making ||= this.steps();
+    if (!this.making.next().done) return false;
+    this.making = null;
     this.stale = false;
+    return true;
+  }
+  *steps(quality = this.tier) {
     const q = quality.ring || quality, aniso = quality.anisotropy || 4;
     this.quality = q;
     this.body = new THREE.Group();
@@ -638,15 +662,12 @@ export class Ring {
     const add = (g, m, parent = this.body) => { const mesh = new THREE.Mesh(g, m); parent.add(mesh); this.owned.push(mesh); return m.userData.px ? watchPixels(mesh) : mesh; };
 
     const open = Boolean(this.air);   // whose hull and walls, inside and out, are ring-open.js's
-    const hull = open ? {} : textures(paintHull(T, 11), q, aniso, { normal: 2 });
-    const wall = open ? {} : textures(paintWall(T, 12), q, aniso, { normal: 2.5 });
-    const inner = open ? {} : textures(paintInner(T, 13), q, aniso, { normal: 2 });
-    const hub = textures(open ? paintHubOpen(T, 14) : paintHub(T, 14), q, aniso, { normal: 2 });
-    const rad = textures(paintRadiator(T, 15), q, aniso, { normal: 3 });
-    const cells = textures(paintArray(T, 16), q, aniso, { normal: 1 });
+    const from = surfacesOf(q, open), of = (name) => (from[name] ? textures(q, aniso, ...from[name]) : {});
+    const hull = of('hull'), wall = of('wall'), inner = of('inner'), hub = open ? of('hubOpen') : of('hub'), rad = of('rad'), cells = of('cells');
     const plan = open ? null : town();
-    const floorMaps = open ? {} : textures(paintFloor(T, plan, 17), q, aniso, { normal: 1.5, glowInAlpha: true });
+    const floorMaps = of('floor');
     this.textures = [hull, wall, inner, hub, rad, cells, floorMaps].flatMap((t) => [t.map, t.normalMap, t.mask]).filter(Boolean);
+    yield;
 
     const hullM = surface({ maps: hull, shared: S });
     const wallM = surface({ maps: wall, shared: S });
@@ -672,11 +693,13 @@ export class Ring {
       add(annulus({ r0: RING.rim, r1: RING.floor, y: side * thick.y, segs, facing: -side, uTiles: 120, a0: thick.a0, a1: thick.a1 }), innerM);   // over the deck they are its own (ring-deck-walls.js)
       add(cylinder({ r: RING.rim, y0: side > 0 ? INNER : -HALF, y1: side > 0 ? HALF : -INNER, segs, inward: true, uTiles: 240, vTiles: 0.12, a0: thick.a0, a1: thick.a1 }), hullM);   // the thick walls' lips
     }
-    if (open) this.buildOpen(quality);
+    if (open) yield* this.buildOpen(quality);
     else this.buildRoofed(q, segs, add, aniso, { plan, floorM, glassM, plain });
+    yield;
     // the flight deck, in either world
     this.deck = new FlightDeck({ quality, light: this.open && this.open.light, pixelRatio: S.uPixelRatio });
     this.spin.add(this.deck.group);
+    yield;
 
     // trusses, ribs, yokes, the lift tubes and their towers (in the open world the yokes are ring-walls.js's)
     const st = structure(q, open), spokeEnd = open ? YOKE.r0 : RING.roof;
@@ -690,6 +713,7 @@ export class Ring {
       this.materials.push(latticeM);
       add(membersGeometry(st.spokes), latticeM);
     }
+    yield;
     const tubes = [], towers = [];
     for (let k = 0; k < RING.spokes; k++) {
       const a = spokeAngle(k), len = spokeEnd - COLLAR.r;
@@ -725,6 +749,7 @@ export class Ring {
     this.owned.push(this.carMesh);
     this.placeCars(0);
 
+    yield;
     // the hub: barrel, collar, the two faces, hoops, the port as the sketch has always drawn it
     add(cylinder({ r: RING.hub, y0: -HUB_PORT_M, y1: HUB_PORT_M, segs: 96, uTiles: 8, vTiles: 4 }), hubM);
     add(cylinder({ r: COLLAR.r, y0: -COLLAR.half, y1: COLLAR.half, segs: 96, uTiles: 10, vTiles: 0.7 }), hubM);
@@ -779,6 +804,7 @@ export class Ring {
     this.wingTilt = null;
     this.tiltWings(0);
 
+    yield;
     // the lights
     const L = planLights(q, open);
     this.lightPoints = lightPoints(L.spin, lightM);
@@ -792,6 +818,7 @@ export class Ring {
     // the hub, its port and its collar take the craft's shadow, where the tier casts one (docked there)
     for (const m of this.owned) if (m.material === hubM || m.material === portM || m.material === mouthM) m.receiveShadow = true;
 
+    yield;
     // fewer draw calls: the parts that stand still in the Ring's frame and share a material, one mesh each
     const { merged, removed } = mergeStatic(this.owned);
     const gone = new Set(removed);
@@ -822,7 +849,7 @@ export class Ring {
     // the town's buildings, standing up toward the axis, where the tier builds them
     if (q.city >= 2) {
       const b = buildingsGeometry(standing(plan));
-      const facade = textures(paintFacade(18), { normalMaps: false }, aniso, { glowInAlpha: true });
+      const facade = textures(q, aniso, ...surfacesOf(q, false).facade);
       this.textures.push(facade.map, facade.mask);
       const facadeM = surface({ maps: { map: facade.map }, shared: S, floor: true, glowInAlpha: true });
       const roofM = surface({ maps: {}, color: 0x6d6a66, roughness: 0.8, metalness: 0.1, shared: S, floor: true });
@@ -833,9 +860,11 @@ export class Ring {
   }
 
   // What it holds in the open one.
-  buildOpen(quality) {
-    this.open = new OpenRing(quality.ring ? quality : { ...quality, ring: quality }, this.air.sigma, this.shared.uPixelRatio);
-    this.spin.add(this.open.group);
+  *buildOpen(quality) {
+    const open = new OpenRing(quality.ring ? quality : { ...quality, ring: quality }, this.air.sigma, this.shared.uPixelRatio);
+    yield* open.steps;
+    this.open = open;
+    this.spin.add(open.group);
   }
 
   // The lift cars at time t, s: up and down their tubes, a few minutes a trip.

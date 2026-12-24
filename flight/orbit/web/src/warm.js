@@ -50,10 +50,10 @@ export class Warmer {
   also(asides) { for (const [root, camera, screen] of asides) root.traverse((o) => { if (o.material) for (const material of [o.material].flat()) this.queue.push({ thing: o, scene: root, camera, material, screen, aside: true }); }); }
 
   // A new tier: nearly every shader is another, and the picture is a first one again.
-  again() { this.known = new WeakMap(); this.queue = []; this.waiting = []; this.wanted = null; this.lookedAt = -1e9; }
+  again() { Object.assign(this, { known: new WeakMap(), queue: [], waiting: [], jobs: [], wanted: null, lookedAt: -1e9 }); }
 
   // Something to make ahead that is not a thing in a scene yet: step() is called once a frame, at most, until it returns true.
-  add(name, step) { this.jobs.push({ name, step }); }
+  add(name, step) { if (!this.jobs.some((j) => j.name === name)) this.jobs.push({ name, step }); }
 
   // Every draw of a watched scene goes by here: one whose shader is still being made is left out.
   guard() {
@@ -76,15 +76,16 @@ export class Warmer {
     p.warmReady = true;
     return true;
   }
-  // Its shader asked for, for the scene it stands in, and not waited for. screen: it is drawn straight to the canvas.
-  ask({ thing, scene, camera, screen = false }) {
+  // Its shader asked for, for the scene it stands in, and not waited for. aside: it is drawn in a pass of its own, into a target
+  // of its own, or, screen, straight to the canvas.
+  ask({ thing, scene, camera, aside = false, screen = false }) {
     const r = this.renderer, was = r.getRenderTarget(), children = thing.children;
     thing.children = [];        // the thing alone, and not what hangs on it
-    r.setRenderTarget(screen ? null : this.target() || this.anywhere());
+    r.setRenderTarget(aside ? (screen ? null : this.anywhere()) : this.target());
     try { r.compile(thing, camera, scene); } finally { thing.children = children; r.setRenderTarget(was); }
   }
   // Some target that is not the canvas: a shader drawn into one is written another way than one for the screen.
-  anywhere() { return this.aside || (this.aside = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false })); }
+  anywhere() { return this.spare || (this.spare = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false })); }
 
   // The first picture. All it takes is asked for at once, so that a browser that compiles on other threads does it side by
   // side, and then asked after; true when it is all there. asides: what is drawn in passes of its own, [thing, camera, screen].
@@ -93,7 +94,7 @@ export class Warmer {
       this.look();
       const now = this.queue.filter((w) => w.shown), later = this.queue.filter((w) => !w.shown);
       this.queue = later;
-      for (const [root, camera, screen] of asides) root.traverse((o) => { if (o.material) for (const material of [o.material].flat()) now.push({ thing: o, scene: root, camera, material, screen }); });
+      for (const [root, camera, screen] of asides) root.traverse((o) => { if (o.material) for (const material of [o.material].flat()) now.push({ thing: o, scene: root, camera, material, screen, aside: true }); });
       for (const w of now) this.ask(w);
       this.wanted = now;
     }
@@ -131,19 +132,20 @@ export class Warmer {
     if (now - this.lookedAt > WARM.lookMs) { this.lookedAt = now; this.look(); }
     const from = performance.now(), spent = () => performance.now() - from;
     // what has its shader now is drawn once, out of sight
-    const k = this.waiting.findIndex((w) => this.ready(w.material));
+    const k = this.waiting.findIndex((w) => this.ready(w.material) && (w.thing.userData.needs || []).every((m) => this.ready(m)));   // needs: materials of the passes it draws of itself
     if (k >= 0) {
       const [w] = this.waiting.splice(k, 1);
       if (!w.aside) this.draw(w);
       this.made++;
     }
-    while (this.queue.length && this.waiting.length < (this.parallel ? WARM.ahead : 1) && spent() < WARM.spareMs) {
+    // (one that is there, and waits for what it needs, holds up no other: it might be what it waits for)
+    while (this.queue.length && this.waiting.filter((x) => !this.parallel || !this.ready(x.material)).length < (this.parallel ? WARM.ahead : 3) && spent() < WARM.spareMs) {
       const w = this.queue.shift();
       if (!w.aside && !w.thing.parent) continue;   // taken away since
       this.ask(w);
       this.waiting.push(w);
     }
-    if (this.jobs.length && spent() < WARM.spareMs && !this.waiting.length) { if (this.jobs[0].step() === true) this.jobs.shift(); }
+    if (this.jobs.length && spent() < WARM.spareMs) { const j = this.jobs.shift(); if (j.step() !== true) this.jobs.push(j); }   // turn and turn about
     if (spent() > WARM.tiredMs) this.rest = now + WARM.restMs;
   }
 

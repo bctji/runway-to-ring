@@ -22,11 +22,13 @@ import {
 import { Hud } from './hud.js';
 import { Input } from './input.js';
 import { Governor, TARGET } from './adapt.js';
+import { hands, inWorker, serve } from './hands.js';
 import { GpuTime } from './gpu-time.js';
 import { Pipeline } from './pipeline.js';
 import { SETTINGS, earthResolution, inSoftware, isPhone, nextChoice, pixelRatioFor, resolveTier } from './quality.js';
 import { Ring } from './ring.js';
 import { cornerCos, depthSlices, ringDepth } from './slices.js';
+import { sky } from './sky.js';
 import { Warmer } from './warm.js';
 import { AIR_LAW_PA, inertialVelocity, keepAbove } from './view-math.js';
 
@@ -35,13 +37,11 @@ const EXPOSURE = 1.4;                               // for AgX: a sunlit grey ca
 const WARPS = [0, 1, 2, 5, 10, 25, 50, 100];
 const VIEWS = ['chase', 'cockpit', 'from the Ring'];
 
-const statusEl = document.getElementById('status');
+const statusEl = inWorker ? null : document.getElementById('status');
 function fail(message) {
   statusEl.textContent = `Failed: ${message}`;
   statusEl.className = 'failed';
 }
-window.addEventListener('error', (e) => fail(e.message || String(e)));
-window.addEventListener('unhandledrejection', (e) => fail(e.reason?.message || String(e.reason)));
 
 // What the device says of itself, for the tier (quality.js, chooseTier). Read from a context of its
 // own, made and let go before the page's, because the page's is made to suit the tier.
@@ -79,11 +79,6 @@ function lights(scene) {
 }
 
 async function main() {
-  const core = await loadCore();
-  let s = core.reset(START);
-  // ?at=<seconds>: start that far into the crew's flight (for a quick look, and for the page's tests)
-  const at = Number(new URLSearchParams(location.search).get('at'));
-  if (at > 0) while (s.t < at && s.crashed === 0) s = core.step(Math.max(1, Math.min(500, Math.round((at - s.t) / DT))));
   const canvas = document.getElementById('view');
   const params = new URLSearchParams(location.search);
   const report = deviceReport();
@@ -93,6 +88,17 @@ async function main() {
   // the frame rate held (adapt.js): the picture's size from the frame times, and the tiers stepped while
   // the page chooses them; ?res=fixed keeps the tier's own size, for measuring
   const governor = new Governor({ target: isPhone(report) ? TARGET.phone : TARGET.desktop, tier: quality.tier, auto: quality.choice === 'auto', fixed: params.get('res') === 'fixed' });
+  // A card draws the picture: then what is not in sight yet can be made while the page is flown. Where the processor draws it,
+  // that would hold up the frames by as much as it saved later, and all is made as it is wanted (?warm asks for it all the same).
+  const ahead = !inSoftware(report) || params.has('warm');
+  // The Earth's maps are begun by the page's other hands (hands.js) while the core is read and the rest is made: nothing
+  // else keeps the first picture waiting so long.
+  const siteUp = siteAxes(START.lat, START.lon).up, maps = Promise.all(Earth.work(quality.settings, siteUp).map((w) => hands.ask(...w)));
+  const core = await loadCore();
+  let s = core.reset(START);
+  // ?at=<seconds>: start that far into the crew's flight (for a quick look, and for the page's tests)
+  const at = Number(params.get('at'));
+  if (at > 0) while (s.t < at && s.crashed === 0) s = core.step(Math.max(1, Math.min(500, Math.round((at - s.t) / DT))));
   // The canvas's own multisampling is fixed here, once: it is what smooths edges at low, and above low
   // the scene is drawn into a multisampled target instead, so a page that starts above low and is
   // turned down draws low without it until it is loaded again.
@@ -119,9 +125,6 @@ async function main() {
   farLights.sun.shadow = midLights.sun.shadow = nearLights.sun.shadow;
   nearLights.sun.shadow.autoUpdate = false;
   const camera = new THREE.PerspectiveCamera(60, 1, 0.5, NEAR * 1.2);
-  const earth = new Earth({ siteUp: siteAxes(START.lat, START.lon).up, quality: quality.settings, software: inSoftware(report) });
-  let stars = new Stars(quality.settings.stars);
-  far.add(stars.points, earth.mesh);
   const craft = new Craft(quality.settings), ring = new Ring(quality.settings);
   near.add(craft.group);
   const o = origin(START.lat, START.lon);
@@ -131,6 +134,10 @@ async function main() {
   airport.group.traverse((m) => { if (m.isMesh) m.receiveShadow = true; });
   near.add(airport.group);
   const toEcef = threeToEcef(START.lat, START.lon);
+  await maps;
+  const earth = new Earth({ siteUp, quality: quality.settings, software: inSoftware(report) });
+  let stars = new Stars(quality.settings.stars);
+  far.add(stars.points, earth.mesh);
 
   // The reflected sky, where the tier has it: the far scene (the Earth, its air, the stars) drawn into a
   // small cube every few frames and prefiltered for rough and smooth reflection alike (three's PMREM).
@@ -206,9 +213,12 @@ async function main() {
     // the graphics tier's settings (quality.js): a feature that draws may scale itself by them, and
     // where quality.bloom is over zero the bright things glow by themselves
     get quality() { return quality.settings; }, pipeline,
+    // whether a material's shader is there, so that drawing with it keeps nobody waiting; and what a feature will want made ahead
+    ready: (material) => !warmer.on || warmer.ready(material), warmer,
   };
   for (const f of FEATURES) if (f.init) f.init(ctx);
-
+  // the Milky Way and the Moon's face come when they are painted, but where the first picture is one of the night sky
+  if (!ahead || s.alt > 15000 || dot([s.sunE, s.sunN, s.sunU], unit(add([s.siteE, s.siteN, s.siteU], [0, 0, RE]))) < 0.15) await sky.painted;
 
   const resize = () => {
     const w = window.innerWidth, h = window.innerHeight;
@@ -263,8 +273,13 @@ async function main() {
   };
   // While the picture's shaders are made, how far that is, so that a long wait is seen to be one.
   function waited(done = false) { statusEl.textContent = done ? core.note || '' : `Making the picture: ${warmer.wanted.length} of its parts to go`; }
-  // Not by a processor that draws the picture itself: there each would hold the frames up for as long as it saved (?warm asks for it all the same)
-  const ahead = !inSoftware(report) || params.has('warm');
+  // The Ring while it is out of sight: its maps painted by the other hands, and then it is put together, a step a frame. In sight
+  // before that, it is waited for: the flight stands meanwhile, and the page says so.
+  function ringAhead() {
+    for (const w of ring.work()) hands.ask(...w);
+    warmer.add('the Ring', () => { if (!ring.painted || !ring.step()) return false; warmer.also(ring.asides()); return true; });
+  }
+  const hold = (until, words) => { state.held = { until, words }; };
   // Each frame's time to the governor; what it changes, done. Frames skipped ahead are the core's, and
   // count for nothing.
   function govern(dtMs) {
@@ -397,6 +412,11 @@ async function main() {
   }
 
   function frame(now) {
+    if (state.held) {
+      if (!state.held.until()) { statusEl.textContent = state.held.words; state.last = now; requestAnimationFrame(frame); return; }
+      state.held = null;
+      statusEl.textContent = core.note || '';
+    }
     // The first picture, and the first at another tier, waits for its shaders: not standing still, and with the flight's time
     // standing. What comes after is made ready as it flies, and never waited for.
     if (state.whole === false && warmer.wanted) {
@@ -475,10 +495,15 @@ async function main() {
     (craftNear ? near : far).add(craft.group);
     const R = [s.ringE, s.ringN, s.ringU];
     const ringRel = rel(R), ringAxis = three([s.ringAxE, s.ringAxN, s.ringAxU]);
-    ring.update(ringRel, ringAxis, three([s.ringRefE, s.ringRefN, s.ringRefU]), now / 1000, sun, shadowed ? 0 : 1, renderer.getPixelRatio());
+    const ringSeen = inSight(cam, R, -10000);
+    if (ring.stale && ahead) {
+      ringAhead();
+      if (ringSeen && !ring.painted) { hold(() => ring.painted, 'Making the Ring'); requestAnimationFrame(frame); return; }
+    }
+    if (!ring.stale || ringSeen) ring.update(ringRel, ringAxis, three([s.ringRefE, s.ringRefN, s.ringRefU]), now / 1000, sun, shadowed ? 0 : 1, renderer.getPixelRatio());
     const ringNear = length(ringRel) < NEAR;
     (ringNear ? near : far).add(ring.group);
-    ring.group.visible = inSight(cam, R, -10000);
+    ring.group.visible = ringSeen;
     // The field is drawn flat, level at the start point; the ground is round, and lies 0.3 m under that level 2 km down the
     // runway: near the ground the field is lowered to meet it where the craft is, or wheels and shadow would sink in it.
     const out2 = P[0] * P[0] + P[1] * P[1], low = Math.min(1, Math.max(0, (2000 - heightOf(P)) / 1400));
@@ -595,4 +620,10 @@ async function main() {
   requestAnimationFrame(frame);
 }
 
-main().catch((e) => fail(e.message || String(e)));
+// The page's own script is also what its workers are made of (hands.js): there it paints what it is told to, and is no page.
+if (inWorker) serve(globalThis);
+else {
+  window.addEventListener('error', (e) => fail(e.message || String(e)));
+  window.addEventListener('unhandledrejection', (e) => fail(e.reason?.message || String(e.reason)));
+  main().catch((e) => fail(e.message || String(e)));
+}
