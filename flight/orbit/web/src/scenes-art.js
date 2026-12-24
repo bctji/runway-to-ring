@@ -766,18 +766,18 @@ export function drawHands(g, w, h, hands) {
 
 // Where across each picture the thing it is of stands, 0 to 1: a card narrower than WIDE shows the part round it.
 const FOCUS = { runway: 0.34, streets: 0.5, aerobatics: 0.58, edge: 0.58, orbit: 0.45, port: 0.5, approach: 0.5, hover: 0.5, deck: 0.5, entry: 0.58, final: 0.55, touch: 0.55, band: 0.46, over: 0.52, glide: 0.52, rings: 0.55, gulf: 0.55, range: 0.5 };
-const WIDE = 15 / 7;
+const WIDE = 15 / 7, WIDER = 2.4;
 
 // Draws a card's picture to fill its canvas, w by h pixels. Tells whether there was one of that name.
 export function drawArt(name, g, w, h) {
   const art = ART[name];
   if (!art) return false;
-  const full = Math.max(w, h * WIDE), left = clamp(FOCUS[name] * full - w / 2, 0, full - w);
+  const full = Math.max(w, h * WIDE), left = clamp(FOCUS[name] * full - w / 2, 0, full - w), tall = Math.max(h, w / WIDER);   // and one wider than WIDER shows the middle of its height
   g.save();
   g.clearRect(0, 0, w, h);
   g.beginPath(); g.rect(0, 0, w, h); g.clip();
-  g.translate(-left, 0);
-  art(g, full, h);
+  g.translate(-left, (h - tall) * 0.55);
+  art(g, full, tall);
   g.restore();
   return true;
 }

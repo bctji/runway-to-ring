@@ -68,6 +68,8 @@ export function readLog(log) {
 }
 export const JOBS = readLog(LOG);
 export const RADIO = LOG.radio;   // what may be said in any of them (game-radio.js)
+// How the points are earned, for a job that asks for some; '' for one that does not.
+export const nerveOf = (job) => (job.asks.some((q) => q.ask === 'bank' || q.ask === 'chain') ? LOG.nerve : '');
 export const jobOf = (id) => JOBS.find((j) => j.id === id) || null;
 
 // Begins one in the core, where the craft stands: true if the core took it.

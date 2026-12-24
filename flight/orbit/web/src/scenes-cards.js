@@ -44,7 +44,6 @@ export const CARDS = [
     press: [
       { key: 'S D', touch: 'the stick', does: 'round the towers, on edge', hands: { pitch: 0.6, roll: 1 } },
       { key: '= −', touch: 'THR', does: 'the power', hands: { throttle: 1 } },
-      { key: 'Backspace', touch: 'RESTART', does: 'again, from the start', cmd: 'reset' },
     ],
     view: 'chase', look: { az: 0, el: 0.12, dist: 56 }, homeward: true,
     say: 'Dallas. Between the towers, or over them',
@@ -81,7 +80,7 @@ export const CARDS = [
     say: 'Off the hub\'s port, held on it. Your thrusters',
   },
   {
-    scene: SCENE.approach, name: 'Into the Ring', where: 'the glide path along the band', part: 'ring',
+    scene: SCENE.approach, name: 'Into the Ring', where: 'on the glide path', part: 'ring',
     text: 'Two hundred metres over a town that curves up ahead, coming down against the spin. The weight comes on as you slow: under half a g, then one.',
     press: [
       { key: 'Space', touch: 'CREW', does: 'take it, and fly the gates', cmd: 'crew', auto: AUTO.off },
@@ -135,7 +134,7 @@ export const CARDS = [
   },
   {
     scene: SCENE.gulf, name: 'Over the Gulf', where: '50 m up, 200 m/s', part: 'away',
-    text: 'An oil platform with a deck to land on, and open sea all round it. Or send the great wave: a hundred and eleven metres of water, two minutes out.',
+    text: 'An oil platform with a deck to land on, and open sea all round it. Or send the great wave: 111 metres of water, two minutes out.',
     press: [
       { key: 'Shift-T', touch: 'WAVE', does: 'the great wave; again: gone', cmd: 'wave' },
       { key: '`', touch: 'TV', does: 'stop, and hang on the thrust', cmd: 'tv' },
