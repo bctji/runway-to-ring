@@ -125,4 +125,7 @@ set_tests_properties(unreal.export PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP thre
 add_test(NAME unreal.open_ring COMMAND ${CMAKE_COMMAND} -E env RTR_GLB_INFO=$<TARGET_FILE:rtr_glb_info> ${RTR_NODE} --test ${CMAKE_CURRENT_SOURCE_DIR}/test/open-ring.test.mjs)
 set_tests_properties(unreal.open_ring PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP three.js is not installed")
 add_test(NAME unreal.words COMMAND ${CMAKE_COMMAND} -E env RTR_WORDS_DUMP=$<TARGET_FILE:rtr_words_dump> ${RTR_NODE} --test ${CMAKE_CURRENT_SOURCE_DIR}/test/words.test.mjs)
+# the craft as it is given away (tools/craft); its last test paints it in a browser, where there is one
+add_test(NAME unreal.craft COMMAND ${RTR_NODE} --test ${CMAKE_CURRENT_SOURCE_DIR}/test/craft.test.mjs)
+set_tests_properties(unreal.craft PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP three.js is not installed" TIMEOUT 600)
 add_test(NAME unreal.rig COMMAND ${CMAKE_COMMAND} -E env RTR_RIG_DUMP=$<TARGET_FILE:rtr_rig_dump> ${RTR_NODE} --test ${CMAKE_CURRENT_SOURCE_DIR}/test/rig.test.mjs)
