@@ -24,9 +24,10 @@ import { Input } from './input.js';
 import { Governor, TARGET } from './adapt.js';
 import { GpuTime } from './gpu-time.js';
 import { Pipeline } from './pipeline.js';
-import { SETTINGS, earthResolution, isPhone, nextChoice, pixelRatioFor, resolveTier } from './quality.js';
+import { SETTINGS, earthResolution, inSoftware, isPhone, nextChoice, pixelRatioFor, resolveTier } from './quality.js';
 import { Ring } from './ring.js';
 import { cornerCos, depthSlices, ringDepth } from './slices.js';
+import { Warmer } from './warm.js';
 import { AIR_LAW_PA, inertialVelocity, keepAbove } from './view-math.js';
 
 const NEAR = 3e5;                                   // m: nearer than this is drawn in the near pass
@@ -105,14 +106,20 @@ async function main() {
   const pipeline = new Pipeline(renderer);
   pipeline.setQuality(quality.settings);
   const gpuTime = new GpuTime(renderer.getContext(), { enabled: !governor.fixed });
+  const warmer = new Warmer(renderer, () => pipeline.target);   // the shaders ahead of the flight (warm.js)
 
   // three scenes: far (past 300 km, the Earth and the stars), near, and mid: the Ring alone, when it lies
   // at depths of its own (slices.js)
   const far = new THREE.Scene(), near = new THREE.Scene(), mid = new THREE.Scene();
-  near.fog = new THREE.FogExp2(0x000000, 0);
+  // Haze in all three, though only the near one has any: three.js writes a scene's lights, haze and shadows into every shader
+  // drawn in it, and what goes from one scene to another (the Ring, the craft) would be compiled again as it did.
+  for (const scene of [far, near, mid]) scene.fog = new THREE.FogExp2(0x000000, 0);
   const farLights = lights(far), nearLights = lights(near), midLights = lights(mid);
+  // one shadow map for the three, drawn once a frame, by the near scene (render, below)
+  farLights.sun.shadow = midLights.sun.shadow = nearLights.sun.shadow;
+  nearLights.sun.shadow.autoUpdate = false;
   const camera = new THREE.PerspectiveCamera(60, 1, 0.5, NEAR * 1.2);
-  const earth = new Earth({ siteUp: siteAxes(START.lat, START.lon).up, quality: quality.settings });
+  const earth = new Earth({ siteUp: siteAxes(START.lat, START.lon).up, quality: quality.settings, software: inSoftware(report) });
   let stars = new Stars(quality.settings.stars);
   far.add(stars.points, earth.mesh);
   const craft = new Craft(quality.settings), ring = new Ring(quality.settings);
@@ -136,29 +143,40 @@ async function main() {
     if (craft.setEnvMap) craft.setEnvMap(null);
     if (!settings.envMap || !pipeline.canFloat) return;
     const target = new THREE.WebGLCubeRenderTarget(settings.envMap, { type: THREE.HalfFloatType });
-    env = { target, camera: new THREE.CubeCamera(1e4, 1e8, target), pmrem: new THREE.PMREMGenerator(renderer), out: null, every: settings.envEvery, n: 0 };
+    env = { target, camera: new THREE.CubeCamera(1e4, 1e8, target), pmrem: new THREE.PMREMGenerator(renderer), out: null, every: settings.envEvery, n: 0, drawn: false };
+    // Its picture's place is made now, empty: a metal that reflects something is another shader than one that reflects nothing, and
+    // would be compiled twice. (These are the generator's own parts, not its public ones; without them it is as it was.)
+    const g = env.pmrem;
+    if (g._setSize && g._allocateTargets) {
+      g._setSize(settings.envMap);
+      env.out = g._allocateTargets();
+      g.compileCubemapShader();
+      reflect();
+    }
+  }
+  function reflect() {
+    ring.setEnvMap(env.out.texture, 1);
+    if (craft.setEnvMap) craft.setEnvMap(env.out.texture, 1);
   }
   function updateEnv() {
     // every few frames, and at once when the flight's clock has jumped (skipping ahead, a high warp)
     const jumped = env && Math.abs(s.t - (env.t ?? -1e9)) > 30;
-    if (!env || (env.out && ++env.n % env.every !== 0 && !jumped)) return;
+    if (!env || (env.drawn && ++env.n % env.every !== 0 && !jumped)) return;
     env.t = s.t;
+    env.drawn = true;
     const autoClear = renderer.autoClear;
     renderer.autoClear = true;
     env.camera.update(renderer, far);
     renderer.autoClear = autoClear;
     const first = !env.out;
     env.out = env.pmrem.fromCubemap(env.target.texture, env.out);
-    if (first) {
-      ring.setEnvMap(env.out.texture, 1);
-      if (craft.setEnvMap) craft.setEnvMap(env.out.texture, 1);
-    }
+    if (first) reflect();
   }
   // The Sun's shadow, where the tier has it: a map round the craft, cast on itself, on the field and on
   // the hub when it is there.
   function setShadows(settings) {
     const L = nearLights.sun;
-    L.castShadow = settings.shadowMap > 0;
+    for (const l of [farLights, nearLights, midLights]) l.sun.castShadow = settings.shadowMap > 0;
     airport.group.traverse((m) => { if (m.isMesh) m.receiveShadow = settings.shadowMap >= 2048; });   // a small map is for the craft's own shadow on itself: the field's is drawn (craft.js, shade)
     if (L.shadow.map) { L.shadow.map.dispose(); L.shadow.map = null; }
     L.shadow.mapSize.set(settings.shadowMap || 512, settings.shadowMap || 512);
@@ -178,7 +196,7 @@ async function main() {
   const sayEl = document.getElementById('say');
   let sayUntil = 0;
   const say = (text, now) => { sayEl.textContent = text; sayUntil = now + 3500; };
-  const state = { warp: 1, view: 0, skipping: false, debt: 0, last: performance.now(), heading: null };
+  const state = { warp: 1, view: 0, skipping: false, debt: 0, last: performance.now(), heading: null, whole: false };
   // What the features see (features.js): fixed parts here, the frame's own filled in each frame.
   const ctx = {
     frames, core, get s() { return s; }, renderer, camera, near, far, craft, ring, airport, earth, stars, input, hud,
@@ -225,6 +243,8 @@ async function main() {
       stars = new Stars(q.stars);
       far.add(stars.points);
       ctx.stars = stars;
+      warmer.again();
+      state.whole = false;
     }
     setEnv(q);
     setShadows(q);
@@ -234,6 +254,17 @@ async function main() {
   setEnv(quality.settings);
   setShadows(quality.settings);
   showQuality();
+  for (const scene of [far, near, mid]) warmer.watch(scene, camera);
+  earth.ready = (material) => warmer.ready(material);
+  // What the first picture takes besides its scenes: the passes of its own that each part draws.
+  const asides = () => {
+    const g = env && env.pmrem, any = new THREE.Camera(), shape = g && g._lodMeshes && g._lodMeshes[0] && g._lodMeshes[0].geometry;
+    return [...earth.asides(), ...pipeline.asides(), ...(shape ? [g._cubemapMaterial, g._ggxMaterial].filter(Boolean).map((m) => [new THREE.Mesh(shape, m), any]) : [])];
+  };
+  // While the picture's shaders are made, how far that is, so that a long wait is seen to be one.
+  function waited(done = false) { statusEl.textContent = done ? core.note || '' : `Making the picture: ${warmer.wanted.length} of its parts to go`; }
+  // Not by a processor that draws the picture itself: there each would hold the frames up for as long as it saved (?warm asks for it all the same)
+  const ahead = !inSoftware(report) || params.has('warm');
   // Each frame's time to the governor; what it changes, done. Frames skipped ahead are the core's, and
   // count for nothing.
   function govern(dtMs) {
@@ -366,6 +397,14 @@ async function main() {
   }
 
   function frame(now) {
+    // The first picture, and the first at another tier, waits for its shaders: not standing still, and with the flight's time
+    // standing. What comes after is made ready as it flies, and never waited for.
+    if (state.whole === false && warmer.wanted) {
+      if (!warmer.first()) { state.last = now; waited(); requestAnimationFrame(frame); return; }
+      state.whole = true;
+      warmer.on = true;
+      waited(true);
+    }
     // never back: a frame's time is when it was begun, and the first can have been begun while the page was still being made.
     // (It came out 1.4 s before the start; the approach's eye, gliding by the frame's time, began its way 900 km off.)
     const dt = Math.min(0.25, Math.max(0, (now - state.last) / 1000));
@@ -502,13 +541,22 @@ async function main() {
     camera.far = 1e8;
     camera.updateProjectionMatrix();
     earth.update(camera, renderer.domElement.height, rel([0, 0, -RE]), alt, sun, toEcef);
+    if (state.whole === false) {
+      if (!warmer.first(asides())) { requestAnimationFrame(frame); return; }
+      state.whole = true;
+      warmer.on = true;
+      warmer.also(earth.later());
+    } else if (ahead) warmer.step(now);
     updateEnv();
     pipeline.render(() => {
       camera.near = 1e4;
       camera.far = 1e8;
       camera.updateProjectionMatrix();
       renderer.render(far, camera);
+      let cast = false;
       for (const slice of slices) {
+        // the shadow map is drawn with the near scene, which has what throws one; once, however many slices it is drawn in
+        if (slice.scene === near && !cast) cast = nearLights.sun.shadow.needsUpdate = true;
         renderer.clearDepth();
         camera.near = slice.near;
         camera.far = slice.far;
@@ -542,7 +590,7 @@ async function main() {
     requestAnimationFrame(frame);
   }
 
-  window.orbitSketch = { core, renderer, earth, ring, craft, state, ctx, quality, pipeline, governor, gpuTime, command: (c) => command(c, performance.now()) };   // for tests
+  window.orbitSketch = { core, renderer, earth, ring, craft, state, ctx, quality, pipeline, governor, gpuTime, warmer, command: (c) => command(c, performance.now()) };   // for tests
   statusEl.textContent = core.note || '';
   requestAnimationFrame(frame);
 }

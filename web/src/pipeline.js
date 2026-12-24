@@ -223,6 +223,18 @@ export class Pipeline {
     }
   }
 
+  // What its own passes are drawn with, for warm.js: [thing, camera, whether it is drawn to the screen].
+  asides() {
+    const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad = (material, screen = false) => [new THREE.Mesh(this.smooth._mesh.geometry, material), camera, screen];
+    if (!this.target) return [];
+    const b = this.bloom, tone = { [THREE.ACESFilmicToneMapping]: 'ACES_FILMIC', [THREE.AgXToneMapping]: 'AGX', [THREE.NeutralToneMapping]: 'NEUTRAL' }[this.renderer.toneMapping];
+    this.output.material.defines = { SRGB_TRANSFER: '', ...(tone && { [`${tone}_TONE_MAPPING`]: '' }) };   // as the pass itself will have them, once it is drawn
+    return [
+      ...(b ? [b.materialHighPassFilter, ...b.separableBlurMaterials, b.compositeMaterial, b.blendMaterial].map((m) => quad(m)) : []),
+      quad(this.output.material, this.finish === null), ...(this.finish ? [quad(this.smooth.material, true)] : []),
+    ];
+  }
+
   // Bytes of the targets this holds, for the page's report.
   bytes() {
     if (!this.target) return 0;
