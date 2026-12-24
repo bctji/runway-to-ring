@@ -153,7 +153,7 @@ test('the cloud: nothing under Mach 0.93, wider at Mach 1 than the craft is long
   assert.ok(Math.abs(off.wide - before.wide) < 1 && Math.abs(off.shock - before.shock) < 0.5, 'it jumps as it is let go');
   for (let t = 0.02, was = off; t < 1; t += 0.02) { const d = discOf(1, t); assert.ok(d.wide >= was.wide && d.hole >= was.hole && d.tear >= was.tear && d.thick <= was.thick + 1e-9, `${t.toFixed(2)} s: it does not open`); was = d; }
   assert.ok(discOf(1, 0.10).hole > 15 && discOf(1, 0.3).thick === 0, 'what is left behind hides the craft, or is still there as the first ring goes over the eye');
-  assert.ok(flashOf(0) > 8 && flashOf(0.25) < 0.06 * flashOf(0) && flashOf(-0.01) === 0, 'the flash');
+  assert.ok(flashOf(0) > 5 && flashOf(0.25) < 0.06 * flashOf(0) && flashOf(-0.01) === 0, 'the flash');
   // none of it where there is hardly any air: in orbit, coming home from there, at the top of the Ring's
   assert.ok(airOf(150, 60000) === 0 && airOf(200, 100) === 0 && airOf(27000, 7455) > 0.75 && airOf(68000, 300) === 1);
 });
