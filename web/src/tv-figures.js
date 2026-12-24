@@ -49,6 +49,11 @@ export function showStatus(s, w, touch = false) {
   };
 }
 
+// Asked again soon after a refusal, it starts from the runway, and the flight there was is over: soon, because later on the
+// same key is asked afresh, of another place.
+export const AGAIN_S = 12;
+export const startsOver = (refusedAt, now) => refusedAt >= 0 && now - refusedAt < AGAIN_S * 1000;
+
 export function refusedText(why, touch = false) {
   const again = `${touch ? 'SHOW' : 'F4 or SHOW'} again starts it from the runway`;
   switch (Math.round(why)) {
@@ -59,6 +64,9 @@ export function refusedText(why, touch = false) {
     default: return '';
   }
 }
+
+// A hand on the stick, whatever it is of: the keys, a pad's, a thumb on the screen's.
+export const handOn = (h) => Math.max(Math.abs(h.pitch), Math.abs(h.roll), Math.abs(h.yaw)) > 0.3;
 
 // ---- by the runway ------------------------------------------------------------------------------------------
 

@@ -1,140 +1,234 @@
-// The landing seen again, on the core's own flight of it from the fix: read back at any moment, the tape has the craft where it
-// was over the turning floor and turned as it was, and what jumps jumps once; the film has a camera on for every moment of it
-// and none under the floor or in the craft; each has the craft in its picture; and a flight with no touch, or taken up near the
-// pad, is cut as far as it goes. Skipped without the core's module, and where the core has no such start point. MIT.
+// The replay: the tape keeps what the core read out and gives it back, between its marks as smoothly as it was flown; a real
+// landing on 17C, one on the deck and a docking are each cut from it with their shots, and every camera stands clear of the
+// ground, the Ring and the craft and has the craft in its frame; and on the built page a replay changes nothing in the
+// flight, not a bit of it. The flights need the core as WebAssembly, the last test Playwright's Chromium. MIT.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AUTOLAND_OUT } from '../src/autoland-hud.js';
-import { overPad, pathHeight, ringFrame, waysAt } from '../src/autoland-math.js';
-import { AFTER_S, EVERY_S, Tape, bridgeEye, bridgeOut, craftIn, cutFilm, filmAt, inPicture, lensOn } from '../src/autoland-replay.js';
-import { AUTO, Core, DT, RING } from '../src/core.js';
+import { AUTO, Core, HUB_PORT_M, OUT, RING, SAS } from '../src/core.js';
 import { DECK_OUT } from '../src/deck-hud.js';
 import { DOCK_OUT } from '../src/dock-hud.js';
-import { add, bodyAxes, dot, length, scale, sub } from '../src/frames.js';
-import { RING_AIR_OUT } from '../src/ring-air.js';
+import { add, bodyAxes, dot, heightOf, length, sub, unit } from '../src/frames.js';
+import { AFTER, BEFORE, EVERY, Tape, camera, lastTouch, markOf, placeOf, ringOf, shotsOf, told } from '../src/replay.js';
 import { SCENE } from '../src/scenes-cards.js';
 
-const here = dirname(fileURLToPath(import.meta.url));
+const here = dirname(fileURLToPath(import.meta.url)), require = createRequire(import.meta.url);
 const built = resolve(process.env.ORBIT_CORE || join(here, '..', '..', 'build-wasm', 'orbit_core.js'));
-const why = !existsSync(built) && `no module at ${built}: build it first`, R2D = 180 / Math.PI;
-const seen = (s) => { const F = ringFrame(s); return craftIn(F, [s.siteE, s.siteN, s.siteU], bodyAxes([s.qw, s.qx, s.qy, s.qz])); };
+const noCore = !existsSync(built) && `no module at ${built}: build it first`;
+const RET_OUT = readFileSync(join(here, '..', 'src', 'return-view.js'), 'utf8').match(/export const RET_OUT = \[([^\]]+)\]/)[1].match(/\w+/g);
 
-// The core at the autoland's fix, flown to a few seconds after the touch: the tape a page at `fps` frames a second keeps of it,
-// and the flight itself at every step.
-async function flown({ fps = 60, from = null, stop = Infinity } = {}) {
-  const core = new Core(await createRequire(import.meta.url)(built)());
-  core.reset();
-  core.addBlock('ringAir', '_oc_ring_air_out', '_oc_ring_air_out_len', RING_AIR_OUT);
-  core.addBlock('autoland', '_oc_autoland_out', '_oc_autoland_out_len', AUTOLAND_OUT);
-  core.addBlock('deck', '_oc_deck_out', '_oc_deck_out_len', DECK_OUT);
-  core.addBlock('dock', '_oc_dock_out', '_oc_dock_out_len', DOCK_OUT);
-  if (core.m._oc_scene(SCENE.approach) !== 1) return null;
-  let s = core.read(), owed = 0, down = 0;
-  const tape = new Tape(), truth = [];
-  while (down < AFTER_S && s.crashed === 0 && truth.length < 20000 && truth.length * DT < stop) {
-    s = core.step(1);
-    owed += DT;
-    truth.push({ t: s.t, craft: seen(s), phase: core.autoland.phase, toGo: core.autoland.toGo, height: core.autoland.height, onDeck: core.deck.onDeck, tdT: core.deck.tdT, q: [s.qw, s.qx, s.qy, s.qz] });
-    if (owed >= 1 / fps - 1e-9 && (from === null || core.autoland.toGo < from)) { owed = 0; tape.take(core); }
-    if (core.deck.onDeck > 0.5) down += DT;
-  }
-  return { core, tape, truth };
+async function core() {
+  const c = new Core(await require(built)());
+  c.reset();
+  c.addBlock('deck', '_oc_deck_out', '_oc_deck_out_len', DECK_OUT);
+  c.addBlock('dock', '_oc_dock_out', '_oc_dock_out_len', DOCK_OUT);
+  c.addBlock('ret', '_oc_return_out', '_oc_return_out_len', RET_OUT);
+  return c;
 }
+// a core that is only its readouts, to put things in by hand
+const paper = () => ({ s: Object.fromEntries(OUT.map((n) => [n, 0])), blocks: [{ key: 'deck', names: ['phase', 'height'] }], deck: { phase: 0, height: 0 } });
 
-test('read back at any moment, the tape has the craft where it was, turned as it was, and what jumps jumps once', { skip: why }, async (t) => {
-  const f = await flown();
-  if (!f) { t.skip('the core has no start point at the fix'); return; }
-  const { core, tape, truth } = f, at = { place: 0, turn: 0 }, late = new Map();
-  assert.ok(tape.length > 80, `${tape.length} s of it`);
-  for (const w of truth.filter((q) => q.t >= tape.from && q.t <= tape.to)) {
-    tape.put(w.t, core);
-    const c = seen(core.s);
-    at.place = Math.max(at.place, length(sub(c.place, w.craft.place)));
-    at.turn = Math.max(at.turn, Math.acos(Math.min(1, dot(c.fwd, w.craft.fwd))) * R2D, Math.acos(Math.min(1, dot(c.up, w.craft.up))) * R2D);
-    assert.ok(Number.isInteger(core.autoland.phase) && [0, 1].includes(core.deck.onDeck), `${w.t}: a phase is one or another, not between`);
-    if (core.autoland.phase !== w.phase) late.set(w.phase, (late.get(w.phase) || 0) + DT);
-    assert.ok(Math.abs(Math.hypot(core.s.qw, core.s.qx, core.s.qy, core.s.qz) - 1) < 1e-12);
-  }
-  t.diagnostic(`over ${tape.length.toFixed(0)} s in ${tape.rows.length} rows: the craft's place within ${(at.place * 100).toFixed(1)} cm of the flight's, its attitude within ${at.turn.toFixed(2)} degrees`);
-  assert.ok(at.place < 0.01, `${at.place} m`);
-  assert.ok(at.turn < 0.3, `${at.turn} degrees`);
-  for (const [phase, s] of late) assert.ok(s <= EVERY_S + 2 * DT, `phase ${phase} ${s.toFixed(2)} s late`);
+test('the tape gives back what was read out: at a mark as it was, between two on the way, and what is counted when it changed', () => {
+  const c = paper(), tape = new Tape(c), put = (t, more, deck) => { Object.assign(c.s, { t, qw: 1, ...more }); Object.assign(c.deck, deck); tape.keep(c); };
+  put(10, { alt: 100.5, hdg: 350.5, phase: 3 }, { phase: 5, height: 20.25 });
+  put(10.04, { alt: 104.5, hdg: 10.5, phase: 4, qw: -Math.SQRT1_2, qz: -Math.SQRT1_2 }, { phase: 6, height: 18.25 });
+  put(10.05, { alt: 999 }, {});                             // too soon after: not kept
+  const clip = tape.cut(0, 99), into = paper();
+  assert.equal(clip.marks.length, 2);
+  clip.at(10.02, into);
+  assert.ok(Math.abs(into.s.alt - 102.5) < 1e-9 && Math.abs(into.deck.height - 19.25) < 1e-9 && Math.abs(into.s.t - 10.02) < 1e-12);
+  assert.equal(into.s.phase, 3, 'a phase is not half of the next');
+  assert.equal(into.deck.phase, 5);
+  assert.equal(into.s.hdg, 350.5, 'from 350 to 10 degrees is not by way of 180');
+  // half way between level and a quarter turn, though it was kept with the other sign: an eighth, and a whole quaternion
+  assert.ok(Math.abs(Math.hypot(into.s.qw, into.s.qx, into.s.qy, into.s.qz) - 1) < 1e-12);
+  assert.ok(Math.abs((2 * Math.acos(Math.abs(into.s.qw)) * 180) / Math.PI - 45) < 0.1, `${into.s.qw}`);
+  clip.at(10.04, into);
+  assert.equal(into.s.phase, 4);
+  assert.equal(into.s.alt, 104.5);
+  // past either end it stands at the end
+  assert.equal(clip.at(5, into).s.alt, 100.5);
+  assert.equal(clip.at(50, into).s.alt, 104.5);
+  // what is kept after does not change a clip, and a clock gone back is a new flight's tape
+  put(10.1, { alt: 1 }, {});
+  assert.equal(clip.at(10.04, into).s.alt, 104.5);
+  put(0.02, { alt: 2 }, {});
+  assert.deepEqual(tape.marks.map((m) => m.t), [0.02]);
 });
 
-test('a slow page\'s tape is as true: with rows an eighth and half a second apart the craft is within a hand of where it was', { skip: why }, async (t) => {
-  for (const [fps, near, turn] of [[8, 0.03, 0.4], [2, 0.15, 1.5]]) {
-    const f = await flown({ fps });
-    if (!f) { t.skip('the core has no start point at the fix'); return; }
-    let most = 0, off = 0;
-    for (const w of f.truth.filter((q) => q.t >= f.tape.from && q.t <= f.tape.to)) {
-      f.tape.put(w.t, f.core);
-      const c = seen(f.core.s);
-      most = Math.max(most, length(sub(c.place, w.craft.place)));
-      off = Math.max(off, Math.acos(Math.min(1, dot(c.fwd, w.craft.fwd))) * R2D);
+test('the tape is as long as it is: the oldest marks give way, however long the flight', () => {
+  const c = paper(), tape = new Tape(c);
+  for (let i = 0; i < 4000; i++) { c.s.t = i * EVERY; tape.keep(c); }
+  assert.equal(tape.marks.length, 1500);
+  assert.ok(tape.marks[0].t > 2499 * EVERY && tape.marks.at(-1).t === 3999 * EVERY);
+  assert.equal(tape.cut(0, 1), null, 'gone');
+  // a clip is its own: what is kept after it, in the places its marks had on the tape, is not in it
+  c.s.alt = 7;
+  c.s.t += EVERY;
+  tape.keep(c);
+  const clip = tape.cut(c.s.t - 2, c.s.t), into = paper();
+  c.s.alt = 8;
+  for (let i = 0; i < 1600; i++) { c.s.t += EVERY; tape.keep(c); }
+  assert.equal(clip.at(clip.to, into).s.alt, 7);
+  // whether it saw a thing happen: with marks close on either side and a while before
+  const end = c.s.t;
+  assert.ok(tape.saw(end - 5));
+  assert.ok(!tape.saw(10), 'worn away');
+  assert.ok(!tape.saw(end + 0.1), 'not come to yet');
+  assert.ok(!tape.saw(tape.marks[0].t + 1), 'no run up to it');
+  c.s.t = end + 20;
+  tape.keep(c);
+  assert.ok(!tape.saw(end + 0.5) && !tape.saw(end + 10), 'skipped over');
+});
+
+test('the touch shown is the last there was, and a crash is none', () => {
+  const s = { crashed: 0 }, ret = { touched: 1, tdT: 900 }, deck = { tdT: 1200, tdVerdict: 1 }, dock = { cT: 1500, verdict: 1 };
+  assert.deepEqual(lastTouch({ s, ret, deck, dock }), { kind: 'port', t: 1500 });
+  assert.deepEqual(lastTouch({ s, ret, deck, dock: { cT: 1500, verdict: 2 } }), { kind: 'deck', t: 1200 }, 'a touch the latches refused is no docking');
+  assert.deepEqual(lastTouch({ s, ret, deck: { tdT: 1200, tdVerdict: 2 }, dock: { cT: 0 } }), { kind: 'runway', t: 900 }, 'a crash on the deck is no landing');
+  assert.equal(lastTouch({ s: { crashed: 1 }, ret, deck, dock }), null);
+  assert.equal(lastTouch({ s, ret: { touched: 0, tdT: -1 }, deck: { tdT: -1 }, dock: { cT: 0 } }), null);
+});
+
+// each kind flown by its crew with the tape running, to a while after the touch
+const FLOWN = {
+  runway: [SCENE.final, AUTO.return], deck: [SCENE.hover, AUTO.deck], port: [SCENE.port, AUTO.dock],
+};
+
+test('what it says of the touch, on the runway and off it', () => {
+  const ret = { tdSink: 1.24, tdAlong: 431.6, tdOff: -2.31 };
+  assert.equal(told('runway', { ret }), 'Down on 17C at 1.2 m/s, 432 m past the threshold, 2.3 m off the line');
+  for (const off of [{ tdAlong: -80 }, { tdAlong: 4200 }, { tdOff: 60 }]) assert.equal(told('runway', { ret: { ...ret, ...off } }), 'Down on the grass at 1.2 m/s, not on 17C', JSON.stringify(off));
+});
+
+test('every camera has the craft in its frame and stands clear of it, the ground and the Ring', { skip: noCore }, async () => {
+  const c = await core();
+  for (const [kind, [scene, mode]] of Object.entries(FLOWN)) {
+    c.m._oc_scene(scene);
+    c.read();
+    c.auto(mode);
+    const tape = new Tape(c), from = c.s.t, had = lastTouch(c);
+    let touch = null;
+    while (c.s.t < from + 900 && !(touch && c.s.t > touch.t + AFTER + 1)) { c.step(1); tape.keep(c); const now = lastTouch(c); if (now && now.t !== (had ? had.t : -1)) touch = now; }
+    assert.ok(touch && touch.kind === kind, `${kind}: no touch`);
+    const clip = tape.cut(touch.t - BEFORE, touch.t + AFTER), shots = shotsOf(kind, touch.t, clip), into = await core(), s = into.s;
+    assert.ok(clip.to - clip.from > BEFORE + AFTER - 0.2, `${kind}: ${(clip.to - clip.from).toFixed(1)} s`);
+    assert.equal(shots.length, 3);
+    // between marks it is where the core had it: the craft's place at each step of the clip, against the same flight again
+    assert.match(told(kind, c), kind === 'runway' ? /^Down on 17C at 0\.\d m\/s, 4\d\d m past/ : kind === 'deck' ? /^Down on pad 2 at 0\.\d\d m\/s/ : /^Docked at 0\.\d\d m\/s/);
+    clip.at(touch.t - 0.2, into);
+    const before = { ...s };
+    clip.at(touch.t, into);
+    const mark = markOf(kind, s, before);
+    let watched = 0;
+    for (const shot of shots) {
+      assert.ok(shot.from >= clip.from && shot.to <= clip.to && shot.from < touch.t && shot.to > touch.t, `${kind}, ${shot.cam}: ${shot.from - touch.t} to ${shot.to - touch.t}`);
+      watched += (shot.to - shot.from) / shot.speed;
+      let last = null;
+      for (let t = shot.from; t <= shot.to; t += 0.05) {
+        clip.at(t, into);
+        const cam = camera(shot.cam, s, mark, t - touch.t), P = placeOf(s), to = sub(cam.target, cam.eye), at = sub(P, cam.eye), say = `${kind}, ${shot.cam}, ${(t - touch.t).toFixed(2)} s`;
+        for (const v of [...cam.eye, ...cam.target, ...cam.up, cam.fov]) assert.ok(Number.isFinite(v), say);
+        assert.ok(cam.fov >= 7 && cam.fov <= 62, `${say}: ${cam.fov} degrees`);
+        const a = bodyAxes([s.qw, s.qx, s.qy, s.qz]);
+        // some of it near the middle, from its tail to the probe out in front of its nose
+        const off = Math.min(...[-8, -4, 0, 4, 8, 13, 18].map((x) => (Math.acos(Math.min(1, dot(unit(to), unit(add(at, a.fwd.map((v) => v * x)))))) * 180) / Math.PI));
+        assert.ok(off < cam.fov * 0.3, `${say}: the craft ${off.toFixed(0)} degrees off the middle of ${cam.fov.toFixed(0)}`);
+        assert.ok(Math.abs(dot(unit(to), cam.up)) < 0.98 && Math.abs(length(cam.up) - 1) < 1e-6, `${say}: looking along its own up`);
+        // outside the craft: 22 m long and 18 m across, and not behind its own wing
+        const b = scaleOff(at, a);
+        assert.ok(Math.abs(b.fwd) > 14 || Math.abs(b.right) > 9.5 || Math.abs(b.down) > 2.6, `${say}: inside the craft, ${JSON.stringify(b)}`);
+        if (kind === 'runway') assert.ok(heightOf(cam.eye) > 1, `${say}: ${heightOf(cam.eye).toFixed(1)} m up`);
+        else {
+          const r = ringOf(s).of(cam.eye);
+          if (kind === 'deck') assert.ok(r.h > 1 && r.h < 60 && Math.abs(r.c) < RING.width / 2 - 20, `${say}: ${r.h.toFixed(1)} m over the floor`);
+          else assert.ok(r.c < -HUB_PORT_M + 3, `${say}: in the hub, or behind it`);
+        }
+        // and it does not jump: no camera moves against the craft by more than its flight does
+        if (last) assert.ok(length(sub(sub(cam.eye, P), last)) < 8, `${say}: jumps ${length(sub(sub(cam.eye, P), last)).toFixed(1)} m`);
+        last = sub(cam.eye, P);
+      }
     }
-    t.diagnostic(`${fps} rows a second: within ${(most * 100).toFixed(1)} cm and ${off.toFixed(2)} degrees`);
-    assert.ok(most < near && off < turn, `${fps} rows a second: ${most} m, ${off} degrees`);
+    assert.ok(watched > 15 && watched < 32, `${kind}: ${watched.toFixed(0)} s to watch`);
   }
 });
+const scaleOff = (at, a) => ({ fwd: -dot(at, a.fwd), right: -dot(at, a.right), down: -dot(at, a.down) });
 
-test('the film: a camera on for every moment from the fix to after the touch, above the floor, clear of the bridge, the craft in its picture', { skip: why }, async (t) => {
-  const f = await flown();
-  if (!f) { t.skip('the core has no start point at the fix'); return; }
-  const { core, tape } = f, film = cutFilm(tape), W = 1280, H = 720;
-  assert.deepEqual(film.shots.map((s) => s.name), ['FROM THE BRIDGE', 'FROM THE WING', 'AT A GATE', 'FROM THE PAD', 'THE TOUCH']);
-  film.shots.forEach((s, i) => { if (i) assert.equal(s.from, film.shots[i - 1].to, 'one takes over where the last left off'); });
-  assert.ok(film.shots.at(-1).to >= tape.touch + 2 && tape.touch > film.shots.at(-1).from + 2, 'the touch is in the last');
-  assert.ok(film.length > 45 && film.length < 100, `${film.length} s of it`);
-  let was = null, cut = -1;
-  const out = [];
-  for (let clock = 0; clock < film.length; clock += 1 / 30) {
-    const now = filmAt(film, clock);
-    tape.put(now.t, core);
-    const craft = seen(core.s), e = now.shot.eye(craft, film.pad), h = RING.floor - Math.hypot(e.eye[0], e.eye[2]);
-    if (was !== null) assert.ok(now.t > was && now.t - was < 2.6 / 30 + 1e-6, `at ${clock.toFixed(2)} s, ${now.shot.name}: the flight goes on, ${(now.t - was).toFixed(3)} s in a frame, across a cut as within a shot`);
-    was = now.t;
-    assert.ok(h > 1, `${now.shot.name}: the eye ${h.toFixed(2)} m over the floor`);
-    assert.ok(Math.abs(e.eye[1]) < RING.width / 2 - 20, 'and between the walls');
-    assert.ok(length(sub(e.eye, craft.place)) > 11, `${now.shot.name}: ${length(sub(e.eye, craft.place)).toFixed(1)} m from the craft's middle`);
-    const p = inPicture(e, craft.place, W, H), inside = p && p[0] > 0 && p[0] < W && p[1] > 0 && p[1] < H, gone = now.shot.name === 'AT A GATE' && now.shot.to - now.t < 1.6;   // past the eye, and out of the picture
-    if (now.shot.name === 'AT A GATE' && !gone) { const g = inPicture(e, overPad(film.pad, 1035, pathHeight(1035)), W, H); assert.ok(g && g[0] > 100 && g[0] < W - 100 && g[1] > 60 && g[1] < H - 60, `the gate in the picture with it: ${g && g.map(Math.round)}`); }
-    if (!inside && !gone) out.push(`${now.shot.name} ${(now.shot.to - now.t).toFixed(1)} s before its end: ${p && p.map(Math.round)}`);
-    if (now.i !== cut) cut = now.i;
-    // on a phone held upright too, and at the touch the whole of it, nose to tail
-    const tall = { ...e, fov: lensOn(e.fov, 390 / 664) }, q = inPicture(tall, craft.place, 390, 664);
-    if (!gone) assert.ok(q && q[0] > 0 && q[0] < 390 && q[1] > 0 && q[1] < 664, `${now.shot.name} on a phone: the craft at ${q && q.map(Math.round)}`);
-    if (now.shot.name === 'THE TOUCH') for (const end of [-13, 14]) { const x = inPicture(tall, add(craft.place, scale(craft.fwd, end)), 390, 664); assert.ok(x && x[0] > 0 && x[0] < 390, `the touch on a phone: ${end} m along it at ${x && x.map(Math.round)}`); }
+test('between its marks the tape is the flight: a landing kept thirty times a second, asked for at every step', { skip: noCore }, async () => {
+  const c = await core(), into = await core();
+  c.m._oc_scene(SCENE.hover);
+  c.read();
+  c.auto(AUTO.deck);
+  const tape = new Tape(c), seen = [];
+  for (let i = 0; i < 900; i++) { c.step(1); tape.keep(c); const r = ringOf(c.s).of(placeOf(c.s)); seen.push([c.s.t, r.th * RING.floor, r.c, r.h, c.s.throttle]); }
+  const clip = tape.cut(0, 1e9);
+  let worst = 0;
+  for (const [t, along, over, h] of seen) {
+    if (t < clip.from || t > clip.to) continue;
+    const r = ringOf(clip.at(t, into).s).of(placeOf(into.s));
+    worst = Math.max(worst, Math.hypot(r.th * RING.floor - along, r.c - over, r.h - h));
   }
-  assert.deepEqual(out.slice(0, 5), [], `${out.length} looks without the craft`);
-  assert.equal(filmAt(film, film.length + 0.01), null, 'and then it is over');
-  t.diagnostic(film.shots.map((s) => `${s.name.toLowerCase()} ${((s.to - s.from) / s.rate).toFixed(0)} s`).join(', '));
+  // the chord of 1/25 s at the deck's 221 m/s round the hub, against its arc: v^2 t^2 / 8 R, 2 mm; and the marks' own steps
+  assert.ok(worst < 0.01, `${(worst * 1000).toFixed(1)} mm off at the worst`);
 });
 
-test('the bridge is the next spoke\'s, and the eye hangs under it', () => {
-  for (const pad of [0, 1, 2]) {
-    const out = bridgeOut(pad), e = bridgeEye({ place: [0, 0, 4800] }, pad), v = waysAt(e.eye);
-    assert.ok(Math.abs(out - (2618 + (1 - pad) * RING.deck.padSpacing)) < 1, `pad ${pad}: ${out} m, thirty degrees of floor from the middle pad`);
-    assert.ok(RING.floor - Math.hypot(e.eye[0], e.eye[2]) < RING.floor - RING.yoke.r1, 'below its underside');
-    assert.ok(Math.abs(Math.hypot(...e.up) - 1) < 1e-12 && dot(e.up, v.up) > 0.999);
-  }
-});
+// ---- on the built page ----------------------------------------------------------------------------------------------
 
-test('no film without a touch, and a short one where the approach was taken up near the pad', { skip: why }, async (t) => {
-  const f = await flown({ stop: 40 });
-  if (!f) { t.skip('the core has no start point at the fix'); return; }
-  assert.equal(cutFilm(f.tape), null);
-  assert.equal(cutFilm(new Tape()), null, 'nor of nothing');
-  const near = await flown({ from: 700 }), film = cutFilm(near.tape);
-  assert.deepEqual(film.shots.map((s) => s.name), ['FROM THE PAD', 'THE TOUCH']);
-  assert.ok(film.shots[0].from >= near.tape.from);
-  // a flight begun again: the tape is the new one's
-  near.core.m._oc_scene(SCENE.approach);
-  near.core.read();
-  near.tape.take(near.core);
-  assert.equal(near.tape.rows.length, 1);
-  assert.equal(near.core.s.auto, AUTO.autoland);
+const page = new URL('../../build-web/index.html', import.meta.url);
+let chromium = null;
+try { ({ chromium } = require('playwright')); } catch { /* not installed here */ }
+const noPage = !existsSync(fileURLToPath(page)) ? 'no built page: run tools/build.mjs' : !chromium ? 'Playwright is not installed' : false;
+const WAIT = { timeout: 60000, polling: 50 };
+
+test('on the page: after a landing it is offered, plays from outside with the panels away, and the flight is the same to the bit', { skip: noPage, timeout: 300000 }, async () => {
+  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  try {
+    const p = await browser.newPage({ viewport: { width: 640, height: 400 } }), errors = [];
+    p.on('pageerror', (e) => errors.push(e.message));
+    const until = (fn, arg) => p.waitForFunction(fn, arg, WAIT), frames = (n) => p.evaluate((k) => new Promise((done) => { const f = (i) => (i <= 0 ? done() : requestAnimationFrame(() => f(i - 1))); f(k); }), n);
+    await p.goto(`${page.href}?q=low&scene=hover`, { timeout: 240000 });
+    await until(() => window.orbitSketch && window.orbitSketch.ctx.replay.tape);
+    // nothing to show yet: said, and no button
+    assert.equal(await p.$eval('#btn-replay', (b) => b.hidden), true);
+    await p.keyboard.press('[');
+    await until(() => /^Nothing to show again yet/.test(document.querySelector('#say').textContent));
+    // let down with the throttle shut, the frames keeping the tape as they do; then a while on the deck
+    await p.keyboard.press('x');
+    await until(() => window.orbitSketch.core.deck.onDeck > 0.5);
+    await until(() => !document.querySelector('#btn-replay').hidden && window.orbitSketch.ctx.replay.touch.clip);
+    await p.evaluate(() => { window.orbitSketch.ctx.input.hands.throttle = 0.4; window.orbitSketch.state.warp = 0; });
+    await frames(4);
+    const was = await p.evaluate(() => { const o = window.orbitSketch; return { hash: o.core.hash(), t: o.core.s.t, view: o.state.view, hands: JSON.stringify(o.ctx.input.hands), fov: o.ctx.camera.fov, s: JSON.stringify(o.core.s) }; });
+    await p.keyboard.press('[');
+    await until(() => document.body.classList.contains('replaying'));
+    await frames(3);
+    const playing = await p.evaluate(() => { const o = window.orbitSketch, r = o.ctx.replay.playing; return { kind: r.kind, shots: r.shots.length, back: o.core.s.t < r.touch, words: document.querySelector('#replay p').innerText, panels: getComputedStyle(document.querySelector('#readouts')).visibility }; });
+    assert.equal(playing.kind, 'deck');
+    assert.ok(playing.shots >= 2 && playing.back, 'the readouts are the tape\'s, from before the touch');
+    assert.match(playing.words, /^REPLAY\s*Down on pad 2 at 0\.\d\d m\/s, 0\.0 m from its middle/);
+    assert.equal(playing.panels, 'hidden');
+    // the last shot, run to its end: it goes back by itself
+    await p.evaluate(() => { const r = window.orbitSketch.ctx.replay.playing; r.i = r.shots.length - 1; r.t = r.shots[r.i].to - 0.3; });
+    await until(() => !document.body.classList.contains('replaying'));
+    await frames(4);
+    const now = () => p.evaluate(() => { const o = window.orbitSketch; return { hash: o.core.hash(), t: o.core.s.t, view: o.state.view, hands: JSON.stringify(o.ctx.input.hands), fov: o.ctx.camera.fov, s: JSON.stringify(o.core.s) }; });
+    const same = async (what) => {   // to the bit, but for the lens: the approach's eases back to the page's by itself (autoland-view.js)
+      const is = await now();
+      assert.ok(Math.abs(is.fov - was.fov) < 1, `the lens: ${is.fov}, and ${was.fov} before`);
+      assert.deepEqual({ ...is, fov: was.fov }, was, what);
+    };
+    await same('the flight as it stood: the state, the readouts, the hands, the view');
+    // and a key ends one, doing nothing else: O would skip to orbit
+    await p.click('#btn-replay');
+    await until(() => document.body.classList.contains('replaying'));
+    await frames(2);
+    await p.keyboard.press('o');
+    await until(() => !document.body.classList.contains('replaying'));
+    await frames(4);
+    await same('and after a key');
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
 });

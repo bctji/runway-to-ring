@@ -16,6 +16,7 @@ struct TvState {
     V3 stick;     // the stick as the law takes it, -1 to 1: x roll, y pitch, z yaw
     Q hold;
     double hangAlt;   // m, the height the hang keeps
+    double lever;     // 0 to 1, the pilot's throttle when the hang began
 };
 
 }   // namespace oc

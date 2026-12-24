@@ -27,16 +27,17 @@ test('the landing again: by its button, from the tape, the core standing still, 
     await p.keyboard.press('Shift+V');
     await p.waitForFunction(() => /^Nothing to show again yet/.test(document.getElementById('say').textContent), null, WAIT);
     await p.evaluate(() => { window.orbitSketch.state.warp = 10; });
-    await p.waitForFunction(() => document.getElementById('btn-replay').style.display === 'block', null, WAIT);
+    await p.waitForFunction(() => document.getElementById('btn-film').style.display === 'block', null, WAIT);
     await p.waitForFunction(() => { const o = window.orbitSketch, f = o.ctx.autoland.film; return o.state.warp === 1 && o.core.s.t > f.tape.touch + 4; }, null, WAIT);
     const real = () => p.evaluate(() => { const o = window.orbitSketch, m = o.core.m, at = m._oc_out() / 8; return { t: m.HEAPF64[at], auto: m.HEAPF64[at + 2], hash: o.core.hash() }; });
     const seen = () => p.evaluate(() => { const o = window.orbitSketch, f = o.ctx.autoland.film; return { on: f.on, shot: document.querySelector('#al-film span').textContent, toGo: o.core.autoland.toGo, onDeck: o.core.deck.onDeck, view: o.state.view, craft: o.ctx.craft.group.visible, bars: getComputedStyle(document.getElementById('al-film')).visibility, buttons: getComputedStyle(document.getElementById('buttons')).display, score: !!o.ctx.autoland.score }; });
     // the pilot has moved the throttle a hair since, which the landing seen again is not to move back
     await p.evaluate(() => { window.orbitSketch.ctx.input.hands.throttle = 0.47; });
-    await p.click('#btn-replay');
+    await p.click('#btn-film');
     await p.waitForFunction(() => document.body.classList.contains('replay') && document.querySelector('#al-film span').textContent, null, WAIT);
     await p.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     const before = await real(), first = await seen();
+    const lever = await p.evaluate(() => window.orbitSketch.ctx.input.hands.throttle);   // in the deck's hold it goes back to its middle by itself (ring-fly.js)
     assert.equal(first.shot, 'FROM THE BRIDGE');
     assert.ok(first.on && first.toGo > 2300 && first.onDeck === 0 && first.craft, JSON.stringify(first));
     assert.deepEqual([first.bars, first.buttons], ['visible', 'none'], 'a film, and nothing of the page over it');
@@ -44,10 +45,18 @@ test('the landing again: by its button, from the tape, the core standing still, 
     await p.waitForFunction(() => document.querySelector('#al-film span').textContent === 'FROM THE WING', null, WAIT);
     // on to the touch, seen again; the craft in it is on its pad, and the core has not moved
     await p.evaluate(() => { const f = window.orbitSketch.ctx.autoland.film; f.clock = f.film.shots.at(-1).at + (f.tape.touch + 3.2 - f.film.shots.at(-1).from) / f.film.shots.at(-1).rate; });
-    await p.waitForFunction(() => window.orbitSketch.ctx.autoland.film.now.shot.name === 'THE TOUCH' && window.orbitSketch.core.deck.onDeck > 0.5 && window.orbitSketch.core.s.auto === 0, null, WAIT);   // and the crew has handed over again
-    await p.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-    assert.deepEqual(await real(), before, 'the core stands still while it plays, and nothing acts on what is only shown');
-    assert.equal(await p.evaluate(() => window.orbitSketch.ctx.input.hands.throttle), 0.47);
+    // read in the frame that shows it: a few tenths of a second on the film is over, and the flight goes on
+    const then = await p.evaluate(() => new Promise((done) => {
+      const look = () => {
+        const o = window.orbitSketch, f = o.ctx.autoland.film, m = o.core.m;
+        if (!(f.on && f.now.shot.name === 'THE TOUCH' && o.core.deck.onDeck > 0.5 && o.core.s.auto === 0)) { requestAnimationFrame(look); return; }   // and the crew has handed over again
+        const at = m._oc_out() / 8;
+        done({ t: m.HEAPF64[at], auto: m.HEAPF64[at + 2], hash: o.core.hash() });
+      };
+      look();
+    }));
+    assert.deepEqual(then, before, 'the core stands still while it plays, and nothing acts on what is only shown');
+    assert.equal(await p.evaluate(() => window.orbitSketch.ctx.input.hands.throttle), lever, 'and the lever is where the film found it');
     await p.keyboard.press('w');
     await p.waitForFunction(() => !document.body.classList.contains('replay'), null, WAIT);
     const after = await seen();
