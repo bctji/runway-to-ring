@@ -185,6 +185,8 @@ All in `web/test/ground.test.mjs`, but where another file is named. Each is show
 | N12 | **Nothing here is by chance, by the clock, or by a formula for the air**, and no shader leans on what GLSL leaves undefined. | Seeds, the flight's clock, `airTable`. | Two scans of the sources. |
 | N15 | **The walls' feet are whole, stand in their own bays, and leave the walker's side clear.** Nothing below a walker's head stands out from the wall as far as their shoulder comes. | Each bay is a shape of its own, chosen by its number; the deck's stretch has none. | "the walls' terraces…", every shape in both its forms; "the walls' feet go all the way round…", all 25,920 bays. It found a passage inside out. Able to fail: a pot put out before the wall; a level too deep; bays on the deck; a door under falling water. |
 | N16 | **Nobody looks at a thing's back.** From where people stand, no look at the walls' bays, a channel, a pavilion or a house meets a face from behind before anything else. | The shapes are closed, or their open sides are out of sight. | "nothing a walker looks at is its own back…": 220 looks from each of 22 places, at most 1.2 % of them through a crack. It found a vault, an underside and a ceiling inside out. Able to fail: any of them turned again. |
+| N17 | **The foot that bears a walker stays where it was put down**, at any pace; **a limb is one skin over its joint**; and no part of anybody faces in. | The thigh's angle is worked out from the step (`folk-shape.js`, `stride`), the same terms in the shader; a corner near a joint has a share of its bend. | "whoever walks keeps the foot…", to a millionth of a millimetre at four paces; "none with its faces inside out", each skin by itself, at three finenesses. Able to fail: a swing by a cosine; a hinge; an ear turned inside out. The shader's own arithmetic is not tested, but by eye. |
+| N18 | **Those who stand and talk stand together, turned to one another**, by the side of a busy way and not in the water. | Placed by the way's own metres and seeds. | "those who stand and talk…". Able to fail: turned the other way; no look at the water. |
 | N17 | **A lift's way out is clear**, along the street both ways, and its columns are where its posts are. | Drawn and told from the same twelve angles. | "a lift's pavilion…". Able to fail: the columns turned by half a bay. |
 | N18 | **No tree stands in a house or in a way** near the walker. | Asked of the plan once for each tree, and kept. | "no tree stands in a way or in a house", six places. Able to fail: either not asked. |
 | N13 | **Every shadow map is there from the first frame, and none waits long.** At medium one map at most is drawn in a frame, the nearest every third; above it the nearest every frame and the others by turns. | `Shades.draw` keeps the count, and each map's age. | "the shadow maps are all there at once…", with a renderer that only counts. Able to fail: two in a frame; the others never. |
@@ -206,7 +208,7 @@ Known gaps:
 ### The first shot, the hours and the light
 
 What the picture as a whole promises (README, "The hours" and "The first shot, and the crew's"). In `web/test/look.test.mjs`, but where
-another file is named; each is shown able to fail by the change named, twenty in all, none unnoticed.
+another file is named; each is shown able to fail by the change named, twenty-three in all, none unnoticed.
 
 | # | Invariant | Why it holds | Enforced by |
 |---|---|---|---|

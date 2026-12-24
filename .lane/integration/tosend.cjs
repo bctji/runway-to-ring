@@ -1,6 +1,9 @@
 // pictures for the owner, twice the pixels, each place by itself so that several can be taken at once: node tosend.cjs <name>
 const { chromium } = require('playwright');
 const PLACES = {
+  mountains: ['q=high&scene=range', "o.core.step(300);", 5000, true],
+  gulf: ['q=high&scene=gulf', "o.core.step(150);", 5000, true],
+  loop: ['q=high&scene=aerobatics', "o.ctx.input.held.add('s');", 11000, true],
   title: ['q=high', '', 5000, true],
   climb: ['q=high&at=62', "Object.assign(o.ctx.input.look, { az: 0.5, el: 0.12, dist: 62 });", 2500],
   mach: ['q=high&at=98.4', '', 2600, true],
