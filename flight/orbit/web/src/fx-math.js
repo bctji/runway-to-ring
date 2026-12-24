@@ -300,20 +300,3 @@ export function portsFor(push, turn) {
 export function valve(share, t, port, period = 0.16) {
   return share > 0.995 || (share > 0.02 && ((t / period + seeded(port, 9)) % 1 + 1) % 1 < Math.max(0.18, share));
 }
-
-// ---- a blast wave going by (pipeline-blow.js) -------------------------------------------------------
-
-export const BLOW_LASTS = 0.45;   // s: and nearly all of it in the first tenth
-
-// How much a thin shell of pressed air, r in radius and w thick, turns a ray that passes b from its middle: 0 none, 1 the
-// most there is (the shader's own sum, written here for the tests): 1 / sqrt is the tangent of the slant with the shell's thickness let into it.
-export function graze(b, r, w) {
-  const u = (r - b) / w;
-  return u < 0 ? Math.exp(-3 * u * u) : Math.exp(-u / 3.5) / Math.sqrt(1 + 1.6 * u);
-}
-// The picture's kick for one blow, by its age, s: how far it is thrown out from where the blow came (a share of the way to a
-// point), how long the smear, and how much brighter it is.
-export function kick(age) {
-  if (!(age >= 0) || age > BLOW_LASTS) return { throw_: 0, smear: 0, lift: 0 };
-  return { throw_: 0.055 * Math.cos(38 * age) * Math.exp(-age / 0.075), smear: 0.13 * Math.exp(-age / 0.045), lift: 0.22 * Math.exp(-age / 0.030) };
-}

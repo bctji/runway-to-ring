@@ -214,18 +214,19 @@ export class Wreck {
     return gone.length ? gone : null;
   }
 
-  // Where a heavy piece is pressed along the floor it leaves a mark, as wide as it lies.
+  // Where a heavy piece is pressed along the floor it leaves a mark, under its middle and about half as wide as it lies there: its
+  // corners come and go as it tumbles, and would draw a scribble.
   plough(b, hits, going) {
     const load = hits.reduce((s, q) => s + q.jn, 0);
     if (!(load > 0)) return;
-    const mid = mul3(hits.reduce((s, q) => add3(s, mul3(q.r, q.jn)), [0, 0, 0]), 1 / load), p0 = add3(b.p, mid), p = add3(p0, mul3(this.up, this.floor - dot3(p0, this.up)));
-    if (going > 1) this.scrapes.push({ p, v: [...b.v], load, m: b.m });
-    if (b.m < 3) return;
-    const last = b.run && b.run[b.run.length - 1];
-    if (last && len3(sub3(p, last.p)) < 1.3) return;
-    const side = going > 0.5 ? unit3(cross3(this.up, b.v)) : [0, 0, 1], wide = Math.max(0.35, ...hits.map((q) => Math.abs(dot3(sub3(q.r, mid), side))));
-    if (!last || len3(sub3(p, last.p)) > 14) { b.run = []; this.marks.push(b.run); }
-    b.run.push({ p, wide: Math.min(wide, 6), hard: Math.min(1, load / (b.m * this.g * STEP * 1.5)) });
+    const down = (p) => add3(p, mul3(this.up, this.floor - dot3(p, this.up)));
+    if (going > 1) this.scrapes.push({ p: down(add3(b.p, mul3(hits.reduce((s, q) => add3(s, mul3(q.r, q.jn)), [0, 0, 0]), 1 / load))), v: [...b.v], load, m: b.m });
+    if (b.m < 3 || hits.length < 2) return;
+    const p = down(b.p), last = b.run && b.run[b.run.length - 1], gone = last ? len3(sub3(p, last.p)) : 0;
+    if (last && gone < 1.3) return;
+    const side = going > 0.5 ? unit3(cross3(this.up, b.v)) : [0, 0, 1], wide = 0.5 * Math.max(...hits.map((q) => Math.abs(dot3(q.r, side))));
+    if (!last || gone > 9) { b.run = []; this.marks.push(b.run); }
+    b.run.push({ p, wide: Math.min(1.5, Math.max(0.4, wide)), hard: Math.min(1, load / (b.m * this.g * STEP * 1.5)) });
   }
 
   // Which body carries a part, and each part's matrix (craft-mesh.js's rows): from where it was drawn on the craft to where it is.
