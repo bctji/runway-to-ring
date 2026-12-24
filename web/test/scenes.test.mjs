@@ -201,8 +201,12 @@ test('the menu, by keys and the mouse: it holds the flight, goes at once, and st
     // the arrows move among the cards, Enter chooses
     await p.keyboard.press('ArrowLeft');
     assert.notEqual(await p.evaluate(() => document.activeElement.dataset.scene), 'hover');
+    // how far the eye is from the craft on each frame from here on: from the Ring's deck to Texas it went over the way it goes
+    // over near the Ring, two seconds of it through the Earth
+    await p.evaluate(() => { const o = window.orbitSketch, eyes = window.eyes = [], look = () => { if (o.core.s.alt < 800) eyes.push(Math.hypot(...o.ctx.cam.map((x, i) => x - o.ctx.P[i]))); requestAnimationFrame(look); }; requestAnimationFrame(look); });
     await p.keyboard.press('0');
-    await until(p, () => !document.querySelector('#scenes').classList.contains('shown') && window.orbitSketch.core.s.gear > 0.5 && window.orbitSketch.core.s.alt < 800);
+    await until(p, () => !document.querySelector('#scenes').classList.contains('shown') && window.orbitSketch.core.s.gear > 0.5 && window.orbitSketch.core.s.alt < 800 && window.eyes.length > 3);
+    assert.ok(await p.evaluate(() => Math.max(...window.eyes)) < 200, 'the eye is behind the craft from the first frame');
     assert.ok(await p.evaluate(() => window.said.some((t) => /^Long final/.test(t))));
     assert.equal(await p.evaluate(() => document.querySelector('#tour-caption').classList.contains('shown')), false, '0 started the tour');
     assert.equal(await p.evaluate(() => window.orbitSketch.state.warp), 1);
