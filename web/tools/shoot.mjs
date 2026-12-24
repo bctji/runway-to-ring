@@ -51,9 +51,12 @@ export const SHOTS = {
   // the open Ring: the hover, and the autoland's last fifty metres down through its air
   'ring-hover': { from: 'ringhover', run: ["o.command('scene-hover');", { fly: 0.6 }, "guide.look('chase', 0.9, 0.08, 45);"] },
   'ring-hover-rear': { from: 'ringhover', run: "guide.look('chase', 0.35, 0.16, 42);" },
-  'ring-skin': { from: 'ringland', run: ["o.command('scene-approach'); o.command('autoland'); guide.until('c.ringAir.nozzleHeight < 60', 5, 9e4);", { fly: 0.4 }, "guide.look('chase', 1.2, 0.04, 60);"] },
-  'ring-mid': { from: 'ringland', run: ["guide.until('c.ringAir.nozzleHeight < 38', 2, 2e4);", { fly: 0.3 }, "guide.look('chase', 1.2, 0.04, 60);"] },
+  'ring-mid': { from: 'ringland', run: ["o.command('scene-approach'); o.command('autoland'); guide.until('c.ringAir.nozzleHeight < 38', 5, 9e4);", { fly: 0.3 }, "guide.look('chase', 1.2, 0.04, 60);"] },
   'ring-low': { from: 'ringland', run: ["guide.until('c.ringAir.nozzleHeight < 12', 2, 2e4);", { fly: 0.5 }, "guide.look('chase', 1.2, 0.06, 50);"] },
+  // the way down through the Ring's deep air, by the autoland from the hold point: the jet from a ghost to a spear, the wings' vapour
+  ...Object.fromEntries([[290, 0.8, 60], [250, 0.8, 60], [200, 0.8, 60], [150, 0.8, 55], [110, 0.5, 46], [85, 0.5, 44], [50, 0.95, 36], [20, 0.95, 36]].map(([h, az, dist], i) => [`air-${h}`, {
+    from: 'air', run: [`${i ? '' : "o.command('scene-port'); o.command('autoland');"} guide.until('c.ringAir.height < ${h + 3}', 5, 9e5);`, { fly: 0.5 }, `guide.chase(${az}, ${h > 120 || h < 60 ? 0.08 : 0.3}, ${dist});`],
+  }])),
   // thrust vectoring over Dallas: the stick held back past the stall
   'tv-pull': { from: 'tv', run: ["o.command('scene-aerobatics'); o.command('tv');", { fly: 1.1, hands: { pitch: 1, roll: 0, yaw: 0, throttle: 1, tx: 0, ty: 0, tz: 0, gear: false, brake: 0 } }, "guide.look('chase', 0.7, 0.12, 55);"] },
   'tv-stall': { from: 'tv', run: [{ fly: 0.9, hands: { pitch: 1, roll: 0, yaw: 0, throttle: 1, tx: 0, ty: 0, tz: 0, gear: false, brake: 0 } }, "guide.look('chase', 1.3, 0.1, 60);"] },
@@ -99,6 +102,17 @@ const HELPER = `window.guide = {
     return n;
   },
   look(view, az = 0, el = 0.2, dist = 70) { const o = window.orbitSketch; o.state.view = o.ctx.VIEWS.indexOf(view); Object.assign(o.ctx.input.look, { az, el, dist }); },
+  // the plain chase view, whatever eye the approach or the tour would have: over the Ring's floor, by its up
+  chase(az, el, dist) {
+    const o = window.orbitSketch, F = o.ctx.fx, was = F.pose, u = this.deckUp(), cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const n = Math.hypot(...a); return a.map((x) => x / n); };
+    this.look('chase', az, el, dist);
+    F.pose = (ctx, base, { axes, P }) => {
+      const f = unit(cross(cross(u, axes.fwd), u)), side = cross(f, u), dir = f.map((x, i) => x * Math.cos(az) + side[i] * Math.sin(az));
+      if (ctx.camera.fov !== 60) { ctx.camera.fov = 60; ctx.camera.updateProjectionMatrix(); }
+      return { eye: P.map((x, i) => x - dir[i] * Math.cos(el) * dist + u[i] * Math.sin(el) * dist), target: P.map((x, i) => x + 1.5 * u[i]), up: u, fov: 60 };
+    };
+    this.plain = () => { F.pose = was; };
+  },
   deckUp() { const s = window.orbitSketch.core.s; const P = [s.siteE, s.siteN, s.siteU], R = [s.ringE, s.ringN, s.ringU], ax = [s.ringAxE, s.ringAxN, s.ringAxU];
     const rel = P.map((x, i) => x - R[i]), along = rel[0] * ax[0] + rel[1] * ax[1] + rel[2] * ax[2]; const out = rel.map((x, i) => x - along * ax[i]), n = Math.hypot(...out); return out.map((x) => -x / n); },
   deckFacing(what) { const s = window.orbitSketch.core.s, u = this.deckUp(); const v = what === 'sun' ? [s.sunE, s.sunN, s.sunU] : [s.siteE, s.siteN, s.siteU + 6371000]; return (u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) / Math.hypot(...v); },

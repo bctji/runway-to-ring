@@ -87,13 +87,14 @@ const spun = (R, w, dt) => { const n = len3(w); return n * dt > 1e-9 ? times(tur
 export class Wreck {
   // v: how it was going when it struck, m/s; up: the floor's up; height: of the centre of mass over the floor, or null for
   // none near; g: how hard things fall there, m/s2; all in the craft's frame. air: its density, of the ground's; soft: the
-  // floor can be ploughed; gear: the legs are down; swivel: the ducts', rad; seed: the crash's own.
-  constructor({ v, up, height = null, g = 9.81, air = 1, soft = true, gear = false, swivel = 0, seed = 1 }) {
+  // floor can be ploughed; gear: the legs are down; swivel: the ducts', rad; blow: how hard it was struck, m/s, where that is not
+  // to be told from its speed at the floor (a tower); seed: the crash's own.
+  constructor({ v, up, height = null, g = 9.81, air = 1, soft = true, gear = false, swivel = 0, blow = null, seed = 1 }) {
     Object.assign(this, { v0: [...v], up: unit3(up), floor: height === null ? null : -height, g, air, soft, gear, seed });
     this.parts = PARTS.map((p, k) => (/^duct/.test(p.name) && swivel ? swung(p, swivel) : { ...p, k }));
     this.holds = PARTS.map((p, k) => p.holds * (0.85 + 0.3 * seeded(k, seed + 11)));   // no two joints are quite alike
     this.away = PARTS.map((p) => /^gear/.test(p.name) && !gear);   // folded in, a leg is part of what it is folded into
-    this.blow = blowOf(this.v0, this.up, this.floor !== null);
+    this.blow = blow ?? blowOf(this.v0, this.up, this.floor !== null);
     this.begin();
   }
 
