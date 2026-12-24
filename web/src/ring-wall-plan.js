@@ -23,15 +23,15 @@ export const STYLE = { flats: 0, bands: 1, fins: 2, loggias: 3, garden: 4, ribs:
 const lerp = (a, b, t) => a + (b - a) * t, clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 // What each reach of the wall is built of: how often each style, and its stones (linear light; the first the commonest).
-const LIME = [0.6, 0.545, 0.45], WHITE = [0.7, 0.68, 0.635], CREAM = [0.66, 0.575, 0.43], OCHRE = [0.52, 0.365, 0.2], ROSE = [0.5, 0.33, 0.27];
-const GREY = [0.47, 0.475, 0.475], SLATE = [0.27, 0.31, 0.35], CLAY = [0.4, 0.205, 0.125], SAGE = [0.4, 0.44, 0.34];
+const LIME = [0.56, 0.485, 0.365], WHITE = [0.6, 0.57, 0.5], CREAM = [0.6, 0.485, 0.325], OCHRE = [0.5, 0.33, 0.16], ROSE = [0.46, 0.275, 0.205];
+const GREY = [0.35, 0.36, 0.35], SLATE = [0.19, 0.225, 0.26], CLAY = [0.37, 0.17, 0.095], SAGE = [0.29, 0.34, 0.235], COPPER = [0.16, 0.295, 0.245];
 const REACH = [
-  { styles: [3, 3, 3, 2, 1], stones: [LIME, WHITE, GREY, CREAM, CLAY] },            // the Landing
-  { styles: [2, 3, 1, 3, 1.5], stones: [WHITE, WHITE, GREY, SLATE, LIME] },         // the Lakes
-  { styles: [3, 1, 0.5, 3, 1.5], stones: [CREAM, OCHRE, LIME, CLAY, CREAM] },       // the Fields
-  { styles: [4, 2, 2, 2, 1], stones: [ROSE, CREAM, LIME, WHITE, OCHRE] },           // the Round Town
-  { styles: [2, 1, 2, 2, 2.5], stones: [LIME, SAGE, GREY, SLATE, LIME] },           // the Woods
-  { styles: [2, 2, 1, 2, 3], stones: [WHITE, LIME, SAGE, CREAM, WHITE] },           // the Gardens
+  { styles: [3, 2, 1.5, 3.5, 1], stones: [LIME, CREAM, CLAY, WHITE, COPPER] },      // the Landing
+  { styles: [2, 2.5, 1.5, 3, 1.5], stones: [WHITE, SLATE, COPPER, LIME, GREY] },    // the Lakes
+  { styles: [3, 1, 0.5, 3.5, 1.5], stones: [CREAM, OCHRE, CLAY, LIME, SAGE] },      // the Fields
+  { styles: [3, 2, 1.5, 3.5, 1], stones: [ROSE, CREAM, OCHRE, COPPER, WHITE] },     // the Round Town
+  { styles: [2, 1, 2, 2.5, 2.5], stones: [LIME, SAGE, OCHRE, SLATE, GREY] },        // the Woods
+  { styles: [2, 2, 1, 2.5, 3], stones: [CREAM, WHITE, SAGE, ROSE, LIME] },          // the Gardens
 ];
 
 // How much of a town the wall is at s, 0 to 1: by what lies below it, and a slow rise and fall of its own.
@@ -68,7 +68,7 @@ function run(side) {   // one wall, from the lift at spoke 0 once round: its cel
       if (Math.abs(top - was.top) < 14) top += top > 200 ? -24 : 24;                        // nor of one height
       top = WALL_FOOT + STOREY * Math.round((top - WALL_FOOT) / STOREY);
       const style = pick(r, R.styles), wide = bays * BAY;
-      const c = { wide, style, depth, top, stone: R.stones[pick(r, [5, 3, 2, 1.2, 1])] };
+      const c = { wide, style, depth, top, stone: R.stones[pick(r, [4, 3, 2.4, 1.6, 1.2])] };
       if (top > 132 && bays > 1 && r() < 0.62) {   // a crown set back on it
         const more = STOREY * Math.round((14 + r() * r() * 74) / STOREY);
         c.crown = { inset: 2.5 + 0.16 * wide * r(), depth: depth * (0.35 + 0.35 * r()), top: Math.min(WALL_TOP, top + more) };

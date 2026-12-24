@@ -200,7 +200,7 @@ export const RING_LIGHT = /* glsl */ `
     float lit = clamp(2.0 * EDGE * high / (max(ay, 0.02) * TALL), 0.0, 1.0);                       // how much of that wall's height the Sun is on
     light += uSunLight * vec3(0.6, 0.55, 0.46) * ay * lit * (uSun.y < 0.0 ? seen.x : seen.y);
     light += uSunLight * vec3(0.1, 0.11, 0.065) * high * (0.5 - 0.5 * nu) * 1.6;                   // off the land
-    light += uSunLight * vec3(0.066, 0.076, 0.09) * smoothstep(-0.06, 0.34, sunUp);                // and what has been round the valley more than once (chosen), which keeps the shade a cooler day
+    light += uSunLight * vec3(0.082, 0.091, 0.097) * smoothstep(-0.06, 0.34, sunUp);                // and what has been round the valley more than once (chosen), which keeps the shade a cooler day
     return light;
   }
 
