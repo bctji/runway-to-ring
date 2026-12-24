@@ -283,14 +283,14 @@ void lowStillRoundAndOver() {
     // held: within so far of a place, no faster than so: at 160 m/s it is and it is not
     const V3 on = street(600, 84);
     for (const double fast : {200.0, 100.0}) {
-        begin();
+        plain();
         CHECK(ask({{OC_ASK_HOLD, OC_JOB_MUST, 0, on.x, on.y, on.z, 320, 3, fast}}), "refused");
         const bool done = until(OC_JOB_DONE, 10);
         CHECK(done == (fast > 160) && std::fabs(got(0) - (done ? 3 : 0)) < 0.03, "held %.2f s at no more than %.0f m/s", got(0), fast);
     }
     // no faster than so past a place
     for (const double fast : {-170.0, -150.0}) {
-        begin();
+        plain();
         ask({{OC_ASK_PASS, OC_JOB_MUST, 0, on.x, on.y, on.z, 30, 0, fast}});
         CHECK(until(OC_JOB_DONE, 8) == (fast < -160), "past it at 160 m/s, and no more than %.0f was asked", -fast);
     }
