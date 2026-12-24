@@ -219,7 +219,7 @@ export class Blow {
     const v4 = () => new THREE.Vector4(0, 0, -1, 0);
     this.uniforms = {
       uFrame: { value: null }, uSize: { value: new THREE.Vector2(1, 1) }, uTan: { value: 0.577 }, uHits: { value: [v4(), v4()] }, uShells: { value: [v4(), v4()] }, uWays: { value: [new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 0, -1)] }, uHard: { value: new THREE.Vector2() }, uUp: { value: new THREE.Vector3(0, 1, 0) }, uOver: { value: new THREE.Vector2(1e5, 1e5) },
-      uFlash: { value: new THREE.Vector3(0, 0, 0) }, uWhite: { value: 1 }, uMist: { value: new THREE.Vector4(0, 0, 0, 0) },
+      uFlash: { value: new THREE.Vector3(0, 0, 0) }, uWhite: { value: 1 }, uSun: { value: new THREE.Vector3(0, 1, 0) },
     };
     this.scene = new THREE.Scene();
     const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
@@ -229,8 +229,8 @@ export class Blow {
         uniform sampler2D uFrame;
         uniform vec2 uSize, uHard, uOver;
         uniform float uTan, uWhite;
-        uniform vec3 uUp;
-        uniform vec4 uHits[2], uShells[2], uMist;
+        uniform vec3 uUp, uSun;
+        uniform vec4 uHits[2], uShells[2];
         uniform vec3 uWays[2];
         uniform vec3 uFlash;
         varying vec2 u;
@@ -254,11 +254,12 @@ export class Blow {
             vec3 out3 = (in_ > 0.5 ? d * (m + h) - s.xyz : q) / R;   // where on it that is: hardest square across the craft's way, where the shock stands at Mach 1
             k *= smoothstep(-2.0, 4.0, (i == 0 ? uOver.x : uOver.y) + R * dot(out3, uUp));   // and none of it under the ground
             float belt = dot(out3, uWays[i]);
-            k *= 0.30 + 0.70 * exp(-belt * belt * 6.0);
+            k *= 0.06 + 0.94 * exp(-belt * belt * 11.0);
             vec2 way = q.xy / max(length(q.xy), 1e-4);
             float x = (R - b) / (0.026 * s.w + 0.6);                 // in from the rim, in widths of it
-            off += way * k * (0.16 * g + (0.26 * exp(-x * 0.42) - 0.10 * exp(-(x - 4.5) * (x - 4.5) * 0.25)) * (1.0 - in_));
-            line += k * (1.0 - in_) * (1.0 + 1.2 * torn) * (1.9 * exp(-(x - 0.30) * (x - 0.30) * 7.0) + 0.45 * exp(-x * 0.55) - 0.75 * exp(-(x - 2.2) * (x - 2.2) * 1.1));
+            k *= smoothstep(18.0, 60.0, s.w);
+            off += way * k * (0.10 * g * mix(smoothstep(0.5, 3.0, x), 1.0, in_) + (0.24 * smoothstep(0.0, 2.5, x) * exp(-x * 0.26) - 0.10 * exp(-(x - 8.0) * (x - 8.0) * 0.08)) * (1.0 - in_));
+            line += k * (1.0 - in_) * (0.30 * exp(-(x - 1.0) * (x - 1.0) * 0.9) - 0.32 * exp(-(x - 3.0) * (x - 3.0) * 0.35));
           }
           float blur = 0.0, kick = 0.0, veil = 0.0;
           vec2 from = vec2(0.0);
@@ -284,32 +285,28 @@ export class Blow {
           if (blur > 0.02) {
             // drawn out along the way the blow runs, each colour from its own part of the way
             float n = hash3(vec3(gl_FragCoord.xy, 1.0));
+            // further along some lines than others: a blow, not a blur
+            vec2 e = out_ / max(far, 1e-3);
+            float spike = noise3(vec3(e * 22.0, 3.0)), run = blur * (0.12 + 0.62 * spike * spike) * smoothstep(0.05, 0.6, far);
             vec3 sum = vec3(0.0), all = vec3(0.0);
             for (int i = 0; i < TAPS; i++) {
               float x = (float(i) + n) / float(TAPS);
-              vec3 w = vec3(max(0.0, 1.0 - abs(x - 0.20) * 2.2), max(0.0, 1.0 - abs(x - 0.50) * 2.2), max(0.0, 1.0 - abs(x - 0.80) * 2.2)) + 0.12;
-              vec2 q = at - out_ * (x - 0.35) * 0.30 * blur;
+              vec3 w = vec3(max(0.0, 1.0 - abs(x - 0.34) * 2.0), max(0.0, 1.0 - abs(x - 0.50) * 2.0), max(0.0, 1.0 - abs(x - 0.66) * 2.0)) + 0.20;
+              vec2 q = at - out_ * (x - 0.25) * run;
               sum += seen(q / wide * 0.5 + 0.5) * w;
               all += w;
             }
             c = sum / all;
+            c = max(vec3(0.0), mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 1.0 + 0.35 * blur)) * (1.0 + 0.55 * blur * (spike - 0.42));
           } else {
-            vec2 split = off * 0.14 + out_ * 0.012 * kick;
+            vec2 split = off * 0.035 + out_ * 0.012 * kick;
             c = vec3(seen((at + split) / wide * 0.5 + 0.5).r, seen(at / wide * 0.5 + 0.5).g, seen((at - split) / wide * 0.5 + 0.5).b);
           }
           c *= max(0.30, 1.0 + min(line, 0.0) * 0.8);
-          c = mix(c, vec3(1.0, 1.0, 1.02) * uWhite * 1.15, clamp(max(line, 0.0) * 0.55, 0.0, 0.92));
-          c = mix(c, vec3(0.93, 0.96, 1.0) * uWhite * 1.05, clamp(0.75 * veil * smoothstep(0.25, 1.7, far), 0.0, 0.85));
-          // the mist going by outside, for whoever sits in the craft: streaks away from where it is going
-          if (uMist.z > 0.003) {
-            vec2 q = p - uMist.xy;
-            float r = length(q), a = atan(q.y, q.x), z = uMist.w - 1.1 / max(r, 0.05);
-            float n = noise3(vec3(cos(a) * 5.0, sin(a) * 5.0, z * 0.9)) * 0.62 + noise3(vec3(cos(a) * 15.0, sin(a) * 15.0, z * 2.1)) * 0.38;
-            float thick = clamp(uMist.z * smoothstep(0.10, 1.1, r) * smoothstep(0.62 - 0.45 * uMist.z, 0.80, n) * 1.5, 0.0, 0.96);
-            c = mix(c, vec3(0.90, 0.93, 0.97) * uWhite * (0.42 + 0.30 * n), thick);
-          }
+          c *= 1.0 + max(line, 0.0);
+          c = mix(c, vec3(0.93, 0.96, 1.0) * uWhite * 1.05, clamp(0.18 * veil * smoothstep(0.7, 2.1, far), 0.0, 0.4));
           float r = length(p - uFlash.xy);
-          c += uWhite * uFlash.z * (vec3(1.0, 0.97, 0.92) * 0.85 * exp(-r * r * 3.2) + vec3(0.72, 0.85, 1.0) * 0.50 * exp(-r * 1.7));
+          c += uWhite * uFlash.z * (vec3(1.0, 0.90, 0.74) * 0.30 * exp(-r * r * 2.2) + vec3(0.80, 0.88, 1.0) * 0.55 * exp(-r * 1.5));
           gl_FragColor = vec4(c, 1.0);
         }`,
     }));
@@ -318,7 +315,7 @@ export class Blow {
     this.eye = new THREE.Camera();
   }
 
-  draw(renderer, camera, frame, { hits = [], shells = [], up = [0, 1, 0], flash = null, mist = null, white = 1 }) {
+  draw(renderer, camera, frame, { hits = [], shells = [], up = [0, 1, 0], sun = [0, 1, 0], flash = null, white = 1 }) {
     const u = this.uniforms, back = camera.quaternion.clone().invert(), v = new THREE.Vector3();
     u.uFrame.value = frame;
     u.uSize.value.set(renderer.domElement.width, renderer.domElement.height);
@@ -330,17 +327,17 @@ export class Blow {
     u.uOver.value.set(shells[0] ? shells[0].over : 1e5, shells[1] ? shells[1].over : 1e5);
     u.uUp.value.set(...up).applyQuaternion(back);
     u.uFlash.value.set(flash ? flash.x : 0, flash ? flash.y : 0, flash ? flash.k : 0);
-    u.uMist.value.set(mist ? mist.x : 0, mist ? mist.y : 0, mist ? mist.k : 0, mist ? mist.run : 0);
+    u.uSun.value.set(...sun).applyQuaternion(back);
     renderer.render(this.scene, this.eye);
   }
 }
 
 // ---- the shells ---------------------------------------------------------------------------------------
 
-// The veil behind each of the two shells: what a blast in damp air draws behind it, white where the pressure has fallen under
-// what it was before, thin where it is faced and thick where the eye looks along it. A ball for each, seen by its near face and its far one,
-// so that the craft stands before the one and behind the other by the picture's own depth. How far a ray goes in the veil is
-// worked out, not stepped; the veil is torn by noise that goes out with it.
+// The torn cloud behind each of the two shells: what a blast in damp air draws behind it, white where the pressure has fallen under
+// what it was before; most of it square across the craft's way: a ring that bursts outward. Each is part of a ball, seen by its near
+// face and its far one, so that the craft stands before the one and behind the other by the picture's own depth. How far a ray goes in
+// it is worked out, and looked at in four places.
 export class Shells {
   constructor() {
     const ball = new THREE.SphereGeometry(1.012, 72, 36);
@@ -365,7 +362,7 @@ export class Shells {
               float m = dot(uAt, d), b2 = dot(uAt, uAt) - m * m, R2 = uR * uR;
               if (b2 >= R2) discard;
               float ri = max(uR - uW, 0.0), h = sqrt(R2 - b2), hi = sqrt(max(ri * ri - b2, 0.0));
-              float s0 = NEAR == 1 ? m - h : m + hi, s1 = NEAR == 1 ? m - hi : m + h, tau = 0.0;
+              float s0 = NEAR == 1 ? m - h : m + hi, s1 = NEAR == 1 ? m - hi : m + h, tau = 0.0, lit = 0.0;
               s0 = max(s0, 0.0);
               if (s1 <= s0) discard;
               for (int i = 0; i < 4; i++) {
@@ -374,15 +371,21 @@ export class Shells {
                 if (high < 0.0) continue;
                 // most of it square across the craft's way, where the shock stands at Mach 1: a ring, and only a breath of the rest of the ball
                 vec3 q = p / uR;
-                float along = dot(q, uWay), belt = exp(-along * along * 9.0);
-                vec3 e = normalize(q - uWay * along + vec3(1e-5)), z = e * 0.62 + uWay * (along * 0.30) + uSeed;
-                float n = textureLod(uNoise, z, 0.0).r * 0.55 + textureLod(uNoise, z * 3.1 + 0.4, 0.0).r * 0.45;
-                tau += x * x * (0.03 + 0.97 * belt) * smoothstep(uTear, uTear + 0.16, n) * smoothstep(0.0, 5.0, high);
+                float along = dot(q, uWay), belt = exp(-along * along * 14.0);
+                if (belt < 0.01) continue;
+                vec3 z = q * 0.60 + uSeed;
+                float n = textureLod(uNoise, z, 0.0).r * 0.50 + textureLod(uNoise, z * 2.7 + 0.4, 0.0).r * 0.32 + textureLod(uNoise, z * 7.3, 0.0).r * 0.18;
+                float gone = uTear + 0.42 * (1.0 - belt) + 0.20 * (1.0 - x), some = smoothstep(gone, gone + 0.13, n) * smoothstep(0.0, 5.0, high);   // its outline is eaten by its own folds
+                // its folds, in the Sun and out of it; and the side of the ring that is toward the Sun
+                float fold = n - textureLod(uNoise, (q + uSun * 0.10) * 0.60 + uSeed, 0.0).r * 0.50 - textureLod(uNoise, ((q + uSun * 0.10) * 0.60 + uSeed) * 2.7 + 0.4, 0.0).r * 0.32 - 0.09;
+                tau += some;
+                lit += some * clamp(0.62 + 0.30 * dot(q, uSun) + 3.4 * fold, 0.14, 1.35);
               }
+              lit /= max(tau, 1e-4);
               tau *= uK * (s1 - s0) / 4.0;
               float a = 1.0 - exp(-tau);
               if (a < 0.003) discard;
-              gl_FragColor = vec4(uSunLight * (1.25 + 2.2 * pow(max(dot(d, uSun), 0.0), 7.0)) + uSky * 1.4, 1.0);
+              gl_FragColor = vec4(uSunLight * lit * (1.0 + 1.2 * pow(max(dot(d, uSun), 0.0), 7.0)) + uSky, 1.0);
               #include <tonemapping_fragment>
               #include <colorspace_fragment>
               gl_FragColor = vec4(gl_FragColor.rgb * a, a);
@@ -422,8 +425,9 @@ export class Shells {
 // in it as it is drawn, by its own depth (fx-volume.js).
 const MID = 0.35;    // m: the cloud's own axis, above the craft's
 export class Vapour {
-  constructor(steps = 14) {
-    this.depth = new CraftDepth();
+  constructor(steps = 14, depth = null) {
+    this.own = !depth;
+    this.depth = depth || new CraftDepth();
     this.table = mistTable({ liquid: 0 }, 1e-5, 0.04);
     this.drops = new THREE.DataTexture(new Uint16Array(this.table.length), TABLE.across, TABLE.up, THREE.RGBAFormat, THREE.HalfFloatType);
     this.drops.minFilter = this.drops.magFilter = THREE.LinearFilter;
@@ -496,7 +500,7 @@ export class Vapour {
           t0 = max(t0, (-B - w) / A);
           t1 = min(min(t1, (-B + w) / A), toCraft());
           if (t1 <= t0) discard;
-          float dt = (t1 - t0) / float(STEPS), t = t0 + dt * speck(), clear = 1.0, tau = 0.0;
+          float dt = (t1 - t0) / float(STEPS), t = t0 + dt * (0.25 + 0.5 * speck()), clear = 1.0, tau = 0.0;
           float row = (sqrt(acos(clamp(dot(d, uSun), -1.0, 1.0)) / 3.14159265) * ${(TABLE.up - 1).toFixed(1)} + 0.5) / ${TABLE.up.toFixed(1)}, s2 = max(dot(uSun.yz, uSun.yz), 0.05);
           vec3 sum = vec3(0.0);
           for (int i = 0; i < STEPS; i++, t += dt) {
@@ -509,7 +513,7 @@ export class Vapour {
             float b = dot(a, uSun.yz), deep = 0.22 * uThick * (sqrt(max(0.0, b * b + s2 * max(0.0, c.z * c.z - dot(a, a)))) - b) / s2;
             float fold = textureLod(uNoise, vec3((q.x + uRun) * 0.011, a * 0.036), 0.0).r - textureLod(uNoise, vec3((q.x + 3.0 * uSun.x + uRun) * 0.011, (a + 3.0 * uSun.yz) * 0.036), 0.0).r;
             vec3 lit = mix(vec3(0.86), drop, exp(-0.55 * (deep + tau))) / (1.0 + 0.30 * min(deep, 9.0)) * clamp(1.0 + (1.5 + 3.0 * uTear) * fold, 0.30, 1.8);
-            vec3 glow = uFlash * vec3(1.0, 0.95, 0.88) * exp(-r / (0.45 * uWide));
+            vec3 glow = uFlash * vec3(1.0, 0.93, 0.82) * (0.45 + 0.8 * exp(-sq((r - 0.55 * uWide) / (0.28 * uWide))));
             sum += clear * take * (uSunLight * lit + uSky + glow);
             clear *= 1.0 - take;
             tau += k * dt;
@@ -560,10 +564,50 @@ export class Vapour {
     this.volume.within(eye.x > lo.x - 0.8 && eye.x < hi.x + 0.8 && eye.y > lo.y - 0.8 && eye.y < hi.y + 0.8 && eye.z > lo.z - 0.8 && eye.z < hi.z + 0.8);
     // the exhaust is behind the cloud: seen from behind it is in front of it, and drawn after
     this.mesh.renderOrder = !alone && eye.x < look.shock - look.sweep * 6 ? 2.5 : 6;
-    this.depth.draw(ctx.renderer, ctx.craft, ctx.camera, ctx.renderer.domElement.width, ctx.renderer.domElement.height);
+    if (this.own) this.depth.draw(ctx.renderer, ctx.craft, ctx.camera, ctx.renderer.domElement.width, ctx.renderer.domElement.height);
   }
 
-  dispose() { this.volume.dispose(); this.depth.dispose(); this.drops.dispose(); }
+  dispose() { this.volume.dispose(); if (this.own) this.depth.dispose(); this.drops.dispose(); }
+}
+
+// ---- from the seat --------------------------------------------------------------------------------------
+
+// What the crew sees of the cloud: the air going white past the canopy, in streaks away from where the craft is going. A tube of it
+// round the way, outside the glass, so that the cabin's own things stand before it.
+export class Stream {
+  constructor() {
+    this.uniforms = { uK: { value: 0 }, uRun: { value: 0 }, uLight: { value: new THREE.Color(1, 1, 1) }, uFlash: { value: 0 } };
+    this.mesh = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.4, 1, 48, 24, true), new THREE.ShaderMaterial({
+      uniforms: this.uniforms, side: THREE.BackSide, transparent: true, depthWrite: false,
+      vertexShader: 'varying vec3 vQ; void main() { vQ = vec3(normalize(position.xz), position.y); float z = 1.5 + 70.0 * (position.y + 0.5) * (position.y + 0.5); vQ.z = z; gl_Position = projectionMatrix * modelViewMatrix * vec4(position.x, z, position.z, 1.0); }',
+      fragmentShader: /* glsl */ `
+        uniform float uK, uRun, uFlash;
+        uniform vec3 uLight;
+        varying vec3 vQ;
+        ${NOISE}
+        void main() {
+          vec2 e = normalize(vQ.xy);
+          float z = (vQ.z + uRun) * 0.085, n = noise3(vec3(e * 3.4, z)) * 0.55 + noise3(vec3(e * 9.0, z * 1.7)) * 0.30 + noise3(vec3(e * 24.0, z * 2.6)) * 0.15;
+          float a = clamp(smoothstep(0.74 - 0.52 * uK, 0.92 - 0.40 * uK, n) * (0.35 + 0.85 * uK), 0.0, 0.97) * (1.0 - smoothstep(20.0, 60.0, vQ.z));
+          if (a < 0.004) discard;
+          gl_FragColor = vec4(uLight * (0.55 + 0.9 * n + uFlash), 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+          gl_FragColor.a = a;
+        }`,
+    }));
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 6;
+    this.mesh.visible = false;
+  }
+
+  // k: how thick, 0 to 1; way: where the craft goes, three.js's axes; run: how far the air has gone by, m; light on it; flash in it
+  set(k, way, run, light, flash) {
+    this.mesh.visible = k > 0.01;
+    if (!this.mesh.visible) return;
+    this.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...way));
+    this.uniforms.uK.value = k; this.uniforms.uRun.value = run % 4000; this.uniforms.uFlash.value = flash; this.uniforms.uLight.value.setRGB(...light);
+  }
 }
 
 // ---- the ground ---------------------------------------------------------------------------------------
@@ -670,62 +714,6 @@ export class Ground {
     u.uUp.value.set(...three(up));
     u.uColour.value.setRGB(...colour);
     u.uLight.value = light;
-  }
-}
-
-// Where the two shells meet the ground, or the sea, or the tops of a cloud, under a craft that is low over them: a ring each, that
-// starts under where the craft went through Mach 1 as the shell comes down there, faster than sound at first and then as fast, out over
-// the fields: a bright line and a dark one, the light the shell bends, and behind them what it shakes loose, standing a few
-// metres high and thinning.
-export class Rings {
-  constructor() {
-    this.group = new THREE.Group();
-    const plane = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
-    this.rings = [0, 1].map((i) => {
-      const uniforms = { uAt: { value: new THREE.Vector3() }, uR: { value: 0 }, uFar: { value: 1 }, uK: { value: 0 }, uAge: { value: 0 }, uSeed: { value: 3.7 * (i + 1) }, uColour: { value: new THREE.Color(0.7, 0.6, 0.5) }, uLight: { value: 1 } };
-      const m = new THREE.Mesh(plane, new THREE.ShaderMaterial({
-        uniforms, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide,
-        vertexShader: 'uniform vec3 uAt; uniform float uFar; varying vec2 vQ; varying vec3 vP; void main() { vQ = position.xz * uFar; vP = uAt + position * uFar; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); }',
-        fragmentShader: /* glsl */ `
-          uniform float uR, uK, uAge, uSeed, uLight;
-          uniform vec3 uColour;
-          varying vec2 vQ;
-          varying vec3 vP;
-          ${NOISE}
-          void main() {
-            float r = length(vQ);
-            vec2 e = vQ / max(r, 1e-3);
-            float n = noise3(vec3(vQ * 0.045, uSeed)), f = noise3(vec3(vQ * 0.17, uSeed + 5.0)), far = length(vP), wide = 1.5 + 0.0035 * far;
-            float x = (uR - r) / (wide * 2.2), behind = (uR - r) / (26.0 + 0.10 * uR);            // in from the line, in its own widths; and in those of the dust
-            float line = exp(-(x - 0.2) * (x - 0.2) * 1.6), dark = exp(-(x - 2.4) * (x - 2.4) * 0.5);
-            float dust = behind > 0.0 ? smoothstep(0.0, 0.10, behind) * exp(-behind * 1.8) * smoothstep(0.30, 0.72, 0.6 * n + 0.4 * f + 0.10) : 0.0;
-            float a = uK * clamp(0.95 * line * (0.7 + 0.6 * f) + 0.62 * dark + 0.95 * dust, 0.0, 0.95);
-            if (a < 0.004) discard;
-            vec3 c = mix(uColour * (0.80 + 0.5 * f), vec3(1.0, 1.0, 1.02) * 1.25, line) * (1.0 - 0.85 * dark * (1.0 - line));
-            gl_FragColor = vec4(c * uLight, 1.0);
-            #include <tonemapping_fragment>
-            #include <colorspace_fragment>
-            gl_FragColor.a = a;
-          }`,
-      }));
-      m.frustumCulled = false;
-      m.renderOrder = 3.5 + 0.1 * i;
-      this.group.add(m);
-      return { uniforms, mesh: m };
-    });
-    this.group.visible = false;
-  }
-
-  // rings: { at (the middle, on the ground, from the eye), r (m), k (how plain, 0 to 1), age }, or null
-  set(rings, { colour, light }) {
-    this.group.visible = rings.some((q) => q && q.k > 0.004);
-    this.rings.forEach(({ uniforms: u, mesh }, i) => {
-      const q = rings[i];
-      mesh.visible = Boolean(q && q.k > 0.004);
-      if (!mesh.visible) return;
-      u.uAt.value.set(...q.at); u.uR.value = q.r; u.uFar.value = q.r + 8 + 0.02 * q.r; u.uK.value = q.k; u.uAge.value = q.age;
-      u.uColour.value.setRGB(...colour); u.uLight.value = light;
-    });
   }
 }
 

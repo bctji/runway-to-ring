@@ -22,9 +22,9 @@
 import * as THREE from 'three';
 import { BOOM_OUT, EARS, KIND, ears } from './boom-hud.js';
 import {
-  Flown, LET_GO, SHOCKS, SHOULDER, across, airOf, blowOf, boomLines, clamp, condense, discOf, draw, flashOf, floorUnder, footOf, gone, grownBy, heightOver, indexStep, machWords, nearShocks, shake, shellOf, shudder, smooth, spread,
+  Flown, LET_GO, SHOCKS, SHOULDER, across, airOf, blowOf, boomLines, clamp, clingOf, condense, discOf, draw, flashOf, floorUnder, footOf, gone, grownBy, heightOver, indexStep, machWords, nearShocks, shake, shellOf, shudder, smooth, spread,
 } from './boom-math.js';
-import { Blow, FrameCopy, Fronts, Ground, GroundLine, LINE_N, Rings, Shells, Struck, Vapour } from './boom-draw.js';
+import { Blow, FrameCopy, Fronts, Ground, GroundLine, LINE_N, Shells, Stream, Struck, Vapour } from './boom-draw.js';
 import { BoomSound } from './boom-sound.js';
 import { fmtDistance } from './hud.js';
 import { RE, add, cross, dot, heightOf, latLonOf, length, scale, siteAxes, sub, three, unit } from './frames.js';
@@ -58,7 +58,7 @@ const CSS = `
 @media (pointer: coarse) { #mach, #mach.right { left: auto; right: calc(var(--edge-r) + 60px); bottom: auto; top: calc(var(--edge-t) + 62px); text-align: right; transform-origin: 100% 0; } #mach b { font-size: min(9vw, 52px); } #mach span { font-size: min(3.4vw, 15px); } }
 #hud > * { transition: opacity 0.9s; }
 #hud.hush > :where(:not(#mach, #ground-note, #tour-caption)) { opacity: 0; }
-#hud.hush.flown > #fpm, #hud.hush.flown > #touch, #hud.hush.cabin > #readouts, #hud.hush.cabin > #top, #hud.hush.cabin > #fpm { opacity: 0.6; }
+#hud.hush.flown > #fpm, #hud.hush.flown > #touch { opacity: 0.6; }
 #hud > #mach { transition: none; }
 #hud.field > #readouts, #hud.field > #fpm, #hud.field > #target { opacity: 0; }
 #ground-note { position: absolute; left: 6%; bottom: 9%; text-align: left; font: 300 min(3.4vw, 17px)/1.5 var(--sans); color: #f6f9ff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85), 0 0 16px rgba(0, 0, 0, 0.4); white-space: pre; pointer-events: none; font-variant-numeric: tabular-nums; }
@@ -114,12 +114,13 @@ export const boom = {
     this.fronts = new Fronts(fine ? { rings: 34, around: 41 } : {});
     this.blow = new Blow(fine ? 8 : 14);
     this.vapour = new Vapour(steps);
+    this.torn = new Vapour(Math.round(0.7 * steps), this.vapour.depth);   // what is left behind in the air
+    this.stream = new Stream();
     this.shellsDrawn = new Shells();
-    this.rings = new Rings();
     this.ground = new Ground();
     this.line = new GroundLine();
     this.struck = new Struck();
-    ctx.near.add(this.vapour.mesh, this.shellsDrawn.group, this.rings.group, this.ground.mesh, this.line.mesh, this.struck.group);
+    ctx.near.add(this.vapour.mesh, this.torn.mesh, this.stream.mesh, this.shellsDrawn.group, this.ground.mesh, this.line.mesh, this.struck.group);
   },
 
   command(c, ctx) {
@@ -332,22 +333,26 @@ export const boom = {
     if (b.mach > 0.8 && air > 0 && near) this.things(ctx);
     if (this.vapour) {
       this.vapour.none();
-      const loose = ev && since < 0.8, look = loose ? discOf(1, since, ev.air * ev.k) : discOf(b.mach, -1, air * smooth(0, 0.9, t - (b.crossUp < 0.5 && b.downs > 0 ? b.crossT : -1e9)));
-      if (near && look.thick > 0.004 && view !== 'cockpit') {
-        const press = b.mach > 0.1 ? s.qbar / (0.7 * b.mach * b.mach) : 0, seconds = (SHOULDER - look.shock) / Math.max(s.tas, 100), c = condense(Math.min(low, 9000), Math.max(b.mach, 0.97), b.temp, press, seconds);
+      this.torn.none();
+      const cling = ev && since < 1.5, on = cling ? clingOf(since, ev.air * ev.k) : discOf(b.mach, -1, air * smooth(0, 0.9, t - (b.crossUp < 0.5 && b.downs > 0 ? b.crossT : -1e9))), off = ev && since < 0.7 ? discOf(1, since, ev.air * ev.k) : null;
+      if (near && view !== 'cockpit' && (on.thick > 0.004 || (off && off.thick > 0.004))) {
+        const press = b.mach > 0.1 ? s.qbar / (0.7 * b.mach * b.mach) : 0, seconds = (SHOULDER - on.shock) / Math.max(s.tas, 100), c = condense(Math.min(low, 9000), clamp(b.mach, 0.97, 1), b.temp, press, seconds);
         // the air is not evenly damp: the cloud beats as the craft runs through it
-        if (!loose) look.thick *= clamp(0.86 + 0.20 * Math.sin(t * 9.7 + 3 * draw(SEED, Math.floor(t * 0.7))) + 0.40 * (draw(SEED, Math.floor(t * 9), 3) - 0.5), 0.5, 1.2);
-        const at = loose ? { ...ev.frame, P: add(ev.frame.P, scale(ev.frame.wind, since)) } : { P: ctx.P, fwd: ctx.axes.fwd, down: ctx.axes.down, right: ctx.axes.right };
-        this.vapour.set(ctx, {
-          at: ctx.rel(at.P), fwd: three(at.fwd), up: three(scale(at.down, -1)), right: three(at.right), mist: { liquid: Math.max(c.liquid, 3e-4), D: spread(c.T, press * 0.67), seconds }, look, alone: Boolean(loose),
-          run: loose ? ev.run : this.run, sun: three(ctx.sunSite), light, sky,
-        });
+        on.thick *= clamp(0.86 + 0.20 * Math.sin(t * 9.7 + 3 * draw(SEED, Math.floor(t * 0.7))) + 0.40 * (draw(SEED, Math.floor(t * 9), 3) - 0.5), 0.5, 1.2);
+        const mist = { liquid: Math.max(c.liquid, 3e-4), D: spread(c.T, press * 0.67), seconds }, of = (f) => ({ at: ctx.rel(f.P), fwd: three(f.fwd), up: three(scale(f.down, -1)), right: three(f.right) }), rest = { mist, sun: three(ctx.sunSite), light, sky };
+        if (off) this.torn.set(ctx, { ...of({ ...ev.frame, P: add(ev.frame.P, scale(ev.frame.wind, since)) }), ...rest, look: off, alone: true, run: ev.run });
+        this.vapour.set(ctx, { ...of({ P: ctx.P, ...ctx.axes }), ...rest, look: on, alone: false, run: this.run });
+        if (!this.vapour.mesh.visible) this.vapour.depth.draw(ctx.renderer, ctx.craft, ctx.camera, ctx.renderer.domElement.width, ctx.renderer.domElement.height);
       }
+      // from the seat: the same air going by the canopy
+      const thick = view !== 'cockpit' ? 0 : cling ? (1 - smooth(0.04, 0.42, since)) * ev.k * ev.air : b.mach < 1 ? 0.62 * smooth(0.955, 1, b.mach) ** 1.6 * air : 0;
+      this.stream.set(thick * (this.calm ? 0.6 : 1), three(this.airway(s, ctx.axes)), this.run, light, ev ? 0.25 * flashOf(since) * ev.k * ev.air : 0);
     }
-    if (this.shellsDrawn) this.shellsDrawn.set(this.shells.map((h) => (h.on && near && view !== 'cockpit' ? { at: three(sub(h.c, cam)), way: three(h.way), r: h.r, w: h.w, k: h.veil, tear: h.tear, over: heightOver(h.c) } : null)), { up: three(up), sun: three(ctx.sunSite), light, sky });
+    if (this.shellsDrawn) this.shellsDrawn.set(this.shells.map((h) => (h.on && near && view !== 'cockpit' ? { at: three(sub(h.c, cam)), way: three(h.way), r: h.r, w: h.w, k: h.veil * (h.hit ? 0.2 * (1 - smooth(0, 0.08, t - h.hitAt)) : 0.2 + 0.8 * smooth(5, 32, length(sub(h.c, cam)) - h.r)), tear: h.tear, over: heightOver(h.c) } : null)), { up: three(up), sun: three(ctx.sunSite), light, sky });
+    // (a ring thins as it comes over the eye, which is to see the blow and not a fog)
     // the flash lights the craft too: the sky's light on it, for as long
     const lit = ev ? flashOf(since) * ev.k * ev.air : 0;
-    if (lit > 0.05) for (const l of ctx.near.children) if (l.isHemisphereLight) { l.intensity *= 1 + 0.55 * lit; }
+    if (lit > 0.05) for (const l of ctx.near.children) if (l.isHemisphereLight) { l.intensity *= 1 + 0.16 * lit; }
 
     // what lies under a low pass: the land, the sea, or the tops of a cloud
     const floor = fast && this.near ? floorUnder(this.under(ctx), low) : { h: 0, kind: 'land' }, over = low - floor.h;
@@ -361,16 +366,6 @@ export const boom = {
     } else if (this.ground) {
       this.line.mesh.visible = false;
       this.ground.set({ t, cam, up, colour: THROWN.land, light: 1 });
-    }
-
-    // where the two shells come down on it: a ring each
-    if (this.rings) {
-      const under = this.shells.some((h) => h.on) && low < 2500 ? floorUnder(this.under(ctx), low) : null;
-      this.rings.set(this.shells.map((h) => {
-        if (!under || !h.on || !h.c) return null;
-        const high = heightOver(h.c) - under.h, r = h.r > high ? Math.sqrt(h.r * h.r - high * high) : 0, k = h.hard * smooth(0, 25, r) * (1 - smooth(1.5, 2.4, t - h.t)) * clamp(700 / (high + 250), 0, 1) * (view === GROUND_VIEW ? 0 : 1);
-        return { at: three(sub(sub(h.c, scale(unit(add(h.c, [0, 0, RE])), high - 0.4)), cam)), r, k, age: t - h.t };
-      }), { colour: THROWN[under ? under.kind : 'land'], light: 1.05 * clamp(dot(ctx.sunSite, up) * 3 + 0.15, 0.03, 1) });
     }
 
     // at the feet of whoever stands on the ground, as the shock comes over the field to them
@@ -480,11 +475,12 @@ export const boom = {
       h.c = add(h.c0, scale(h.wind, age));
       const o = shellOf(age, h.a || sound, h.hard), far = length(sub(cam, h.c));
       Object.assign(h, { r: o.r, w: o.w, tear: o.tear, veil: o.k, bend: o.bend, on: o.k > 1e-5 });
-      if (view === GROUND_VIEW) { h.veil *= 1 - smooth(120, 260, o.r); h.bend *= 1 - smooth(120, 260, o.r); h.hit = true; continue; }
+      if (view === GROUND_VIEW) { h.veil *= 1 - smooth(120, 260, o.r); h.bend *= 1 - smooth(120, 260, o.r); h.hit = true; h.hitAt = 1e9; continue; }
       if (h.hit || view === 'from the Ring') continue;
       const aboard = view === 'cockpit';
       if (!aboard && far >= o.r) continue;
       h.hit = true;
+      h.hitAt = t;   // once it has gone over the eye there is no more of it to see but what is behind
       if (age > 1.2) continue;
       const back = aboard ? age : clamp((o.r - far) / (2 * (h.a || sound)), 0, Math.max(0, ctx.dt)), up = ctx.up;
       this.struckBy(ctx, { t: t - back, which: h.which, k: h.hard, from: aboard ? scale(ctx.axes.fwd, 1) : sub(h.c, cam), aboard, far });
@@ -580,18 +576,14 @@ export const boom = {
     }
     // the moment: the shells' bending, the flash, the blows, and from the seat the mist going by
     const shells = view === 'from the Ring' ? [] : this.shells.filter((h) => h.on && h.bend > 0.01).map((h) => ({ at: ctx.rel(h.c), way: three(h.way), r: h.r, over: heightOver(h.c), k: h.bend * (this.calm ? 0.35 : 1) }));
-    let flash = null, mist = null;
+    let flash = null;
     if (ev && ev.up && since >= 0 && since < 0.8 && view !== 'from the Ring') {
       const at = this.onScreen(ctx, view === 'cockpit' ? this.airway(ctx.s, ctx.axes) : sub(add(ev.frame.P, scale(ev.frame.fwd, -4)), ctx.cam)), far = view === 'cockpit' ? 40 : length(sub(ev.frame.P, ctx.cam));
       flash = { x: at.x, y: at.y, k: at.ahead ? 0.17 * flashOf(since) * ev.k * ev.air * calm * clamp(75 / far, 0.02, 1.3) : 0 };
     }
-    if (view === 'cockpit') {
-      const thick = ev && ev.up && since >= 0 && since < 0.5 ? 1 - smooth(0.05, 0.45, since) : b.mach < 1 ? smooth(0.95, 0.999, b.mach) * 0.85 : 0, at = this.onScreen(ctx, this.airway(ctx.s, ctx.axes));
-      if (thick > 0.01) mist = { x: at.x, y: at.y, k: thick * airOf(ctx.s.qbar, ctx.s.alt) * (this.calm ? 0.5 : 1), run: this.run * 0.09 };
-    }
-    if (!shells.length && !hits.length && !(flash && flash.k > 0.004) && !mist) return;
+    if (!shells.length && !hits.length && !(flash && flash.k > 0.004)) return;
     this.things(ctx);
-    this.blow.draw(renderer, camera, this.copy.take(renderer, pipeline), { hits, shells, up: three(ctx.up), flash, mist, white });
+    this.blow.draw(renderer, camera, this.copy.take(renderer, pipeline), { hits, shells, up: three(ctx.up), sun: three(ctx.sunSite), flash, white });
   },
 
   // ---- the words ----
@@ -619,7 +611,7 @@ export const boom = {
     const soon = view === GROUND_VIEW && h && ((h.waiting > 0 && h.nextT - t < 9) || (down >= 0 && down < 5));
     const hush = !this.calm && (soon || ((view === 'chase' || view === 'cockpit') && (kind === 'count' ? b.mach > 0.965 : e && e.up && e.k * e.air > 0.5 && x >= 0 && x < (e.first ? 5.4 : 1.6) || this.beside || this.nearly(b) < 0.35))), hud = document.getElementById('hud');
     if (this.hushed !== hush) { hud.classList.toggle('hush', hush); this.hushed = hush; }
-    if (hush) { hud.classList.toggle('flown', s.auto < 0.5); hud.classList.toggle('cabin', view === 'cockpit'); }   // aboard they stay, and shake
+    if (hush) hud.classList.toggle('flown', s.auto < 0.5 && !(e && e.up && x >= 0 && x < 1.6));   // a hand on the stick keeps its mark, but for the moment itself
     if (this.afield !== (view === GROUND_VIEW)) { this.afield = view === GROUND_VIEW; hud.classList.toggle('field', this.afield); }
     if (on > 0) {
       const line = lines.find((q) => hit >= q[0] && hit < q[1]), say = line ? line[2] : '', right = view === 'cockpit' || (view === 'chase' && this.eye && this.eye.side > 0), key = `${kind} ${title} ${say} ${right}`;

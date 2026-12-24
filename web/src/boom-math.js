@@ -233,40 +233,50 @@ export function footOf(flown, t, around, up, h) {
 // Where and when Mach 1 is, and which way everything goes, is the core's and the air's. What follows is chosen, for a passage that
 // anybody sees and hears for what it is (README, "What is stronger than life").
 //
-// Two shells go out from it: the sound that left the nose as it went through, and that which left the tail, GAP later: balls that
-// open at the speed of sound about the place in the air where each was let go, as a blast's do. In life those are where the shocks begin, and
-// are felt as shocks only close by; here each is one all the way. For whoever is beside the craft the two are GAP apart, a third to half a
-// second, as the Shuttle's two were on the ground; the craft's own length would give them a tenth of one (close by, 34 m at 310 m/s).
+// Two shells go out from it: the sound that left the nose as it went through, and that which left the tail, GAP later: they open at
+// the speed of sound about the place in the air where each was let go, as a blast's do, and most of each is square across the craft's way,
+// where the front stands at Mach 1: a ring. In life those are where the shocks begin, and are felt as shocks only close by; here each is
+// one all the way. For whoever is beside the craft the two are GAP apart, a third to half a second, as the Shuttle's two were on
+// the ground; the craft's own length would give them a tenth of one (close by, 34 m at 310 m/s).
 export const GAP = 0.38;   // s
 export const LET_GO = [{ which: 'nose', at: NOSE, after: 0, k: 1 }, { which: 'tail', at: TAIL, after: GAP, k: 0.92 }];
-// A shell `age` after it was let go: how far out it is (r, m), how deep the veil behind its rim (w, m), what a metre of that hides
+// A shell `age` after it was let go: how far out it is (r, m), how deep the torn cloud behind it (w, m), what a metre of that hides
 // (k, 1/m), how much of it is torn away (tear, 0 to 1), and how hard it bends the light (bend, 0 to 1).
 export function shellOf(age, sound, air = 1) {
   if (!(age > 0)) return { r: 0, w: 1, k: 0, tear: 0, bend: 0 };
-  const r = sound * age, end = 1 - smooth(1.0, 1.9, age);
-  return { r, w: Math.min(3 + 0.07 * r, 22), k: air * 0.30 * (50 / (r + 50)) * end * smooth(0, 0.03, age), tear: 0.38 + 0.26 * smooth(0.05, 1.3, age), bend: air * end / (1 + r / 260) };
+  const r = sound * age, end = 1 - smooth(0.7, 1.5, age);
+  return { r, w: Math.min(4 + 0.13 * r, 30), k: air * 2.4 * (40 / (r + 40)) * end * smooth(0.02, 0.12, age), tear: 0.34 + 0.24 * smooth(0.05, 1.1, age), bend: air * end * smooth(0, 0.05, age) / (1 + r / 300) };
 }
 
-// The cloud: from the first white at Mach 0.94 on the shoulders and the canopy, through a collar, to a disc at Mach 1 that is
-// wider than the craft is long; then, `since` s after it, let go: it opens to a ring, tears, and is gone. air: 0 where the air is
-// too thin or too high for any, 1 low down. wide: its rim's radius, m; bell: how it opens, 1 a cone, 2 a trumpet's mouth; shock, sweep: its
-// flat back, where on the craft it is (m ahead of its middle) and how far it leans; thick: what a metre of it hides; hole: how wide its middle has gone, m; flash: the light in it.
+// The cloud: from the first white at Mach 0.94 on the shoulders and the canopy, through a collar, to a cone at Mach 1 that is wider
+// than the craft is long. Then, `since` s after it, its skirt lets go (discOf): a ring that is left behind in the air, opens, tears, and is
+// gone. What stays on the craft (clingOf) is smaller and cleaner, slides back along it, and thins to nothing in a second and a half: so at
+// any moment about Mach 1 there is a cone on the craft, which is how anybody knows what they see. air: 0 where the air is too thin
+// or too high for any, 1 low down. wide: its rim's radius, m; bell: how it opens, 1 a cone, 2 a trumpet's mouth; shock, sweep: its flat
+// back, where on the craft it is (m ahead of its middle) and how far it leans; thick: what a metre of it hides; hole: how wide its middle
+// has gone, m; flash: the light in it.
 export const DISC = 22;   // m
 export const CLOUDS_FROM = 0.94;
+const NO_CLOUD = { wide: 8, bell: 1, sweep: 0.02, shock: -4, rag: 0.4, collar: 0, thick: 0, tear: 0, hole: 0, flash: 0 };
 export function discOf(mach, since = -1, air = 1) {
   if (since >= 0) {
-    const open = 1 - Math.exp(-since / 0.26);
-    return { wide: DISC + 30 * open, bell: 2.0, sweep: 0.03, shock: -9 - 7 * open, rag: 0.3 + 2.3 * open, collar: 0, thick: air * 0.90 * (1 - smooth(0.22, 0.75, since)), tear: 0.85 * smooth(0, 0.7, since), hole: 26 * smooth(0, 0.42, since), flash: flashOf(since) };
+    const open = 1 - Math.exp(-since / 0.22);
+    return { wide: DISC + 38 * open, bell: 1.25 + 0.6 * open, sweep: 0.03, shock: -9 - 5 * open, rag: 0.12 + 1.6 * open, collar: 0, thick: air * 0.90 * (1 - smooth(0.18, 0.62, since)), tear: 0.80 * smooth(0, 0.6, since), hole: 34 * smooth(0, 0.30, since), flash: flashOf(since) };
   }
-  if (!(mach > CLOUDS_FROM - 0.01) || mach > 1) return { wide: 8, bell: 1, sweep: 0.02, shock: -4, rag: 0.4, collar: 0, thick: 0, tear: 0, hole: 0, flash: 0 };
+  if (!(mach > CLOUDS_FROM - 0.01) || mach > 1) return NO_CLOUD;
   const g = smooth(CLOUDS_FROM, 1.0, mach), late = smooth(0.975, 1.0, mach);
   return {
     wide: 7.5 + 6.5 * g + (DISC - 14) * late, bell: 0.80 + 0.45 * late, sweep: 0.03, shock: -1.5 - 7.5 * smooth(0.92, 1.0, mach), rag: 0.45 - 0.33 * late, collar: smooth(0.952, 0.985, mach),
     thick: air * (0.12 + 0.78 * g) * smooth(CLOUDS_FROM - 0.01, CLOUDS_FROM + 0.02, mach), tear: 0.30 * (1 - g), hole: 0, flash: 0,
   };
 }
+export function clingOf(since, air = 1) {
+  if (!(since >= 0) || since > 1.5) return NO_CLOUD;
+  const go = smooth(0.1, 1.4, since);
+  return { wide: 16 - 5 * go, bell: 0.85, sweep: 0.08 + 0.45 * go, shock: -9 - 6 * go, rag: 0.12, collar: 1 - smooth(0.1, 0.9, since), thick: air * 0.80 * (1 - smooth(0.35, 1.5, since)), tear: 0.45 * go, hole: 0, flash: 0.22 * flashOf(since) };
+}
 // The flash: as the cloud lets go it is lit through from inside, two frames of it hard and the rest gone in a quarter of a second.
-export const flashOf = (since) => (since < 0 ? 0 : 9 * Math.exp(-since / 0.055) + 1.6 * Math.exp(-since / 0.16));
+export const flashOf = (since) => (since < 0 ? 0 : 7 * Math.exp(-since / 0.055) + 1.6 * Math.exp(-since / 0.16));
 // How much of all this the air has in it: none where it is too thin to be flown in, less high up.
 export const airOf = (qbar, height) => smooth(1500, 9000, qbar) * (1 - 0.25 * smooth(4000, 11000, height)) * (1 - smooth(14000, 21000, height));
 // How hard the picture shakes, g as the shake counts them, for the core's own buffet of g: a tenth of a g is felt in the seat and
