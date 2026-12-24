@@ -33,10 +33,17 @@ export const LOG_CSS = `
   #scenes .log .one .go button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
   #scenes .log .one .go kbd { font: 600 11px/1.2 var(--mono); margin-left: 8px; opacity: 0.7; }
   #scenes .log .one .go span { font: 12.5px/1.4 var(--sans); color: var(--dim); }
+  .caps { display: flex; flex-wrap: wrap; gap: 5px 16px; font: 13px/1.4 var(--sans); color: #c6d0db; } .caps span { white-space: nowrap; }
+  .caps kbd { display: inline-block; min-width: 11px; margin-right: 4px; padding: 2px 5px; text-align: center; font: 600 11.5px/1.25 var(--mono); color: #fff; border: 1px solid rgba(255, 255, 255, 0.42); border-radius: 4px; }
+  #scenes .log .one .caps { margin: 0 0 14px; }
   @media (max-width: 860px) { #scenes .log { grid-template-columns: minmax(0, 1fr); gap: 14px; } #scenes .log .one { order: -1; } }
   @media (max-height: 560px) { #scenes .log .one canvas { display: none; } #scenes .log .line { padding: 5px 8px 5px 4px; } }
 `;
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+// What it is flown by: its keys, or on a phone a sentence; and there, that it cannot be.
+export const NO_TOUCH = 'This one wants a keyboard or a pad.';
+export const capsOf = (job, touch) => (touch ? el('div', { className: 'caps', textContent: job.touch || NO_TOUCH })
+  : el('div', { className: 'caps' }, ...job.keys.map(([keys, does]) => el('span', {}, ...keys.split(' ').map((k) => el('kbd', { textContent: k })), ` ${does}`))));
 const discs = (mark) => {
   const box = el('span', { className: 'marks' }, ...[1, 2, 3].map((k) => el('u', { className: mark >= k ? 'on' : '' })));
   box.setAttribute('role', 'img');
@@ -53,10 +60,11 @@ export class LogPage {
       const marks = el('span');
       const button = el('button', { type: 'button', className: 'line' }, el('i', { textContent: String(job.no) }), el('span', {}, el('b', { textContent: job.name }), el('small', { textContent: job.where })), marks);
       button.dataset.job = job.id;
+      const barred = this.touch && !job.touch;
       button.addEventListener('focus', () => this.tell(job));
       button.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') this.tell(job); });
       // a tap on a phone first tells of it, and the button there begins it; a click with a mouse, which has read it, begins
-      button.addEventListener('click', (e) => { e.stopPropagation(); if (this.touch && this.told !== job) this.tell(job); else this.push(`job-${job.id}`); });
+      button.addEventListener('click', (e) => { e.stopPropagation(); if (barred || (this.touch && this.told !== job)) this.tell(job); else this.push(`job-${job.id}`); });
       return { button, marks, job };
     });
     this.one = el('div', { className: 'one' });
@@ -82,8 +90,8 @@ export class LogPage {
     const begin = el('button', { type: 'button' }, best ? 'Fly it again' : 'Fly it', ...(this.touch ? [] : [el('kbd', { textContent: 'Enter' })]));
     begin.addEventListener('click', (e) => { e.stopPropagation(); this.push(`job-${job.id}`); });
     this.one.replaceChildren(canvas, el('div', {}, el('h3', { textContent: job.name }), el('h4', { textContent: `${job.where} · ${job.minutes} minutes` }), el('p', { textContent: job.text.join(' ') }),
-      el('ul', {}, el('li', {}, el('em', { textContent: 'to do' }), asked.join(', ')), ...may.map((w, i) => el('li', {}, el('em', { textContent: i ? '' : 'if you like' }), w))),
-      el('div', { className: 'go' }, begin, el('span', { textContent: best ? `${MARKS[best.mark]} · best ${clock(best.t)}${best.nerve > 0 ? ` · nerve ${points(best.nerve)}` : ''}` : '' }))));
+      el('ul', {}, el('li', {}, el('em', { textContent: 'to do' }), asked.join(', ')), ...may.map((w, i) => el('li', {}, el('em', { textContent: i ? '' : 'if you like' }), w))), capsOf(job, this.touch),
+      el('div', { className: 'go' }, ...(this.touch && !job.touch ? [] : [begin]), el('span', { textContent: best ? `${MARKS[best.mark]} · best ${clock(best.t)}${best.nerve > 0 ? ` · nerve ${points(best.nerve)}` : ''}` : '' }))));
     this.canvas = canvas;
     this.draw();
   }

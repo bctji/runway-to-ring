@@ -9,6 +9,7 @@ import { game } from './game-view.js';
 import { NerveNews, points } from './game-nerve.js';
 import { JOB, JOBS, JOB_OUT, JOB_ROWS_OUT, MARKS, beginJob, clock, gotWords, jobOf, keepDone, lineOf, loadLog, saidOf } from './game-jobs.js';
 import { SkyMark } from './game-mark.js';
+import { capsOf } from './game-log-page.js';
 import { aside, reelCamera, reelOf, scratchFor, setUp } from './game-reel.js';
 import { coach } from './hud.js';
 import { lastTouch } from './replay.js';
@@ -17,13 +18,14 @@ import { scenes } from './scenes.js';
 import { SCENE } from './scenes-cards.js';
 import { tour } from './tour.js';
 
-const CARD_S = 3.2, SETTLE = 1.3;   // s the name stands; and between the end and what is said of it, to see it happen
+const CARD_S = 4.2, SETTLE = 1.3;   // s the name stands; and between the end and what is said of it, to see it happen
 const CSS = `
   #job { position: absolute; left: clamp(20px, 6vw, 110px); bottom: 17vh; max-width: min(560px, 33vw); pointer-events: none; opacity: 0; transition: opacity 0.5s; color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8), 0 0 26px rgba(0, 0, 0, 0.55); }
   #job.shown { opacity: 1; }
   #job small { display: block; font: 600 13px/1.4 var(--sans); letter-spacing: 0.14em; text-transform: uppercase; color: var(--target); }
   #job h2 { margin: 2px 0 10px; font: 200 clamp(36px, 4.9vw, 78px)/1.04 var(--sans); letter-spacing: 0.01em; }
   #job p { margin: 0; font: 400 clamp(14.5px, 1.25vw, 18px)/1.5 var(--sans); color: #f0f4f8; max-width: 36em; text-wrap: pretty; }
+  #job .caps { margin-top: 16px; font-size: clamp(13px, 1.1vw, 15px); color: #fff; } #job .caps kbd { background: rgba(4, 7, 12, 0.45); text-shadow: none; }
   body.naming #readouts { opacity: 0; } body.naming #say { visibility: hidden; }
   #ending { position: fixed; inset: 0; z-index: 6; display: none; pointer-events: auto; color: #fff; }
   #ending.shown { display: block; }
@@ -69,7 +71,7 @@ export const log = {
     scenes.flown.push(this);
     document.head.append(el('style', { textContent: CSS }));
     const hud = document.getElementById('hud');
-    this.card = el('div', { id: 'job' }, (this.where = el('small')), (this.title = el('h2')), (this.text = el('p')));
+    this.card = el('div', { id: 'job' }, (this.where = el('small')), (this.title = el('h2')), (this.text = el('p')), (this.caps = el('div')));
     this.ending = el('div', { id: 'ending' });
     this.ending.setAttribute('role', 'dialog');
     this.ending.setAttribute('aria-label', 'How it went');
@@ -106,6 +108,7 @@ export const log = {
     this.where.textContent = `No. ${job.no} · ${job.where}`;
     this.title.textContent = job.name;
     this.text.textContent = again ? '' : job.text.join(' ');
+    this.caps.replaceChildren(...(again ? [] : [capsOf(job, this.touch)]));
     this.naming = again ? 1.3 : CARD_S;
     document.getElementById('say').textContent = '';
     ctx.say('');

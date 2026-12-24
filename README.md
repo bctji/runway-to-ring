@@ -213,7 +213,7 @@ over, how well, and what lost it. Row and words are checked as the page starts, 
 | `knock-gently` | from 300 m off, dock by hand | at 0.12 m/s or less; within 4½ minutes | done beautifully, 4:05, 0.09 m/s |
 | `the-quiet-one` | the tank dry 12 km from 17C at 2,700 m: land it, by hand | at 1.5 m/s or less; 300 to 600 m down it and on the line | done well, 2:32: 348 m, 0.4 m/s, 7 m off the line |
 
-A job begins with its name over the place it begins at, for three seconds, and the hands are the pilot's. One line says what to do next, and a mark
+A job begins with its name over the place it begins at, and the keys it is flown by, for four seconds, and the hands are the pilot's from the first. One line says what to do next, and a mark
 stands in the sky on it. **Again** is one key at any moment (Backspace), at the start of the job with no words between. At its end the core stands still while one
 reads a sentence, the marks and the measures, and the best three moments are seen again behind them from cameras the flight was not flown by
 (`game-reel.js`, from the same tape as "The last landing again"); Enter is again.
