@@ -63,7 +63,12 @@ export const SEEN = /* glsl */ `
     stone = mix(stone, vec3(0.44, 0.42, 0.37), block * step(52.0, h));
     stone = mix(vec3(0.07, 0.12, 0.04), stone, smoothstep(22.0 - 0.5 * e, 34.0 + 0.5 * e, h));                    // the terraces
     stone = mix(stone, vec3(0.21, 0.34, 0.28), smoothstep(336.0 - e, 336.0 + e, h));                               // the parapet's copper
-    vec3 seen = stone * (uSunLight * max(-side * uSun.y, 0.0) * wallReach(at, EDGE, 8.0) + fillLight(at, vec3(0.0, -side, 0.0)));
+  #if TIER == 0
+    vec3 fill = uLamp * 1.2 + uSunLight * 0.1 * smoothstep(-0.06, 0.34, dot(upAt(at), uSun));
+  #else
+    vec3 fill = fillLight(at, vec3(0.0, -side, 0.0));
+  #endif
+    vec3 seen = stone * (uSunLight * max(-side * uSun.y, 0.0) * wallReach(at, EDGE, 8.0) + fill);
     return seen + (uGlow * 2.1 * wallGlow(s, h, side, clamp(log2(spread / 15.0), 0.0, 4.0)) + vec3(0.5, 0.36, 0.21) * 16.0 / (16.0 + spread) * (1.0 - smoothstep(2.0, 18.0 + spread, abs(h - 44.0)))) * dusk(dot(upAt(at), uSun));
   }
   // The land at g, by the maps: in the Sun or out of it, and by night under its lamps.

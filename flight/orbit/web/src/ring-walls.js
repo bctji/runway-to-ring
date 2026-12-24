@@ -386,9 +386,9 @@ const FRAGMENT = /* glsl */ `
             float slot = edge(max(arch(vec2(pier, h), 4.6, 292.0), 88.0 - h), p1);
             if (slot > 0.0) {
               float to = 40.0 + 210.0 * sq(fract(bed * 13.0)), up_ = (h - 88.0) / to;
-              float n0 = vnoise(vec2(x * 0.09, h * 0.045)), n1 = mix(0.6 * vnoise(vec2(x * 0.42, h * 0.3)) + 0.4 * vnoise(vec2(x * 1.7, h * 1.1)), 0.5, smoothstep(2.0, 7.0, p1));
+              float n0 = vnoise(vec2(x * 0.09, h * 0.045)), n1 = p1 < 7.0 ? mix(0.6 * vnoise(vec2(x * 0.42, h * 0.3)) + 0.4 * vnoise(vec2(x * 1.7, h * 1.1)), 0.5, smoothstep(2.0, 7.0, p1)) : 0.5;
               float on = smoothstep(0.0, 0.05, 0.62 * n0 + 0.38 * n1 + 0.12 - 0.75 * up_ * up_), bars_ = max(max(edge(pier - 0.2, px), share(h, 4.0, 0.0, 0.05, py)), edge(4.2 - pier, px));
-              vec3 leafy = CLIMBER * (0.55 + 1.15 * mix(leaves(vec2(x, h) * 1.1), 0.5, smoothstep(1.0, 4.0, p1))) * (0.75 + 0.5 * n1);
+              vec3 leafy = CLIMBER * (0.55 + 1.15 * (p1 < 4.0 ? mix(leaves(vec2(x, h) * 1.1), 0.5, smoothstep(1.0, 4.0, p1)) : 0.5)) * (0.75 + 0.5 * n1);
               albedo = mix(albedo, mix(mix(vec3(0.028, 0.034, 0.04), leafy, on), vec3(0.15, 0.135, 0.11), bars_), slot);
               emit *= 1.0 - slot;
               emit += slot * (1.0 - bars_) * on * leafy * vec3(1.25, 1.0, 0.6) * night * 1.6 * exp(-(h - 88.0) / 60.0);
@@ -421,9 +421,14 @@ const FRAGMENT = /* glsl */ `
             }
             if (wide > 0.0) {                                                                         // on the wall that faces the Sun, plants hang from every gallery, behind the glass
               float bars_h = leads(b, 0.05, 36.0, px, py).x;
-              float below = 36.0 - mod(b.y - 66.0 - 3.6, 36.0), drop = 15.0 * vnoise(vec2(b.x * 0.21 + deg * 9.0, floor((b.y - 69.6) / 36.0) * 5.3)) * (0.2 + 0.7 * vnoise(vec2(b.x * 0.9, deg)) + 0.35 * vnoise(vec2(b.x * 3.1, deg)));
-              float hang = mix(edge(below - drop, py + 0.6), 0.16, smoothstep(5.0, 16.0, py)) * step(66.0, b.y) * (green ? 0.0 : 1.0) * (1.0 - bars_h);
-              vec3 leafy = CLIMBER * (0.55 + 1.1 * mix(leaves(b * 1.0), 0.5, smoothstep(1.0, 4.0, p1)));
+              float hang = 0.16;
+              vec3 leafy = CLIMBER * 1.1;
+              if (py < 14.0) {
+                float below = 36.0 - mod(b.y - 66.0 - 3.6, 36.0), drop = 15.0 * vnoise(vec2(b.x * 0.21 + deg * 9.0, floor((b.y - 69.6) / 36.0) * 5.3)) * (0.2 + 0.7 * vnoise(vec2(b.x * 0.9, deg)) + 0.35 * vnoise(vec2(b.x * 3.1, deg)));
+                hang = mix(edge(below - drop, py + 0.6), hang, smoothstep(5.0, 14.0, py));
+                if (hang > 0.0 && p1 < 4.0) leafy = CLIMBER * (0.55 + 1.1 * mix(leaves(b * 1.0), 0.5, smoothstep(1.0, 4.0, p1)));
+              }
+              hang *= step(66.0, b.y) * (green ? 0.0 : 1.0) * (1.0 - bars_h);
               bay = mix(bay, leafy, hang);
               glow_ *= 1.0 - 0.8 * hang;
               clear_ *= 1.0 - hang;
@@ -563,7 +568,7 @@ const FRAGMENT = /* glsl */ `
     }
 
     if (leaf > 0.0) {
-      float g = mix(leaves(vec2(x, h) * 1.7), 0.5, smoothstep(0.5, 2.2, p1)), k = smoothstep(0.15, 0.75, leaf + (g - 0.5) * 0.7 * (1.0 - smoothstep(0.5, 2.0, p1)));
+      float g = p1 < 2.2 ? mix(leaves(vec2(x, h) * 1.7), 0.5, smoothstep(0.5, 2.2, p1)) : 0.5, k = smoothstep(0.15, 0.75, leaf + (g - 0.5) * 0.7 * (1.0 - smoothstep(0.5, 2.0, p1)));
       albedo = mix(albedo, mix(vec3(0.035, 0.075, 0.02), vec3(0.1, 0.15, 0.04), g), k);
       nn = normalize(nn + (way * (vnoise(vec2(x * 1.3 + 5.0, h * 1.3)) - 0.5) + up * (g - 0.35)) * k * 0.9);
     }
