@@ -202,6 +202,9 @@ const FRAGMENT = /* glsl */ `
       w += close * (0.02 * vec2(vnoise(q3 + e.xy) - c0, vnoise(q3 + e.yx) - c0) + 0.011 * vec2(vnoise(q4 + e.xy) - d0, vnoise(q4 + e.yx) - d0)) / e.x;
     }
   #endif
+  #if TIER > 0
+    w += 0.022 * (1.0 - smoothstep(12.0, 45.0, foot)) * (vec2(vnoise(q * 0.031 + t * 0.03), vnoise(q * 0.027 - t * 0.026 + 31.0)) - 0.5);   // a slow swell, longer than the ripples: what the far water mirrors wavers
+  #endif
     w *= calm;
     float rough = calm * (0.012 + 0.02 * (1.0 - fine) + 0.022 * (1.0 - slow));                  // rad: the slopes too small to draw
     vec3 n = normalize(up - spin * w.x - vec3(0.0, w.y, 0.0));
@@ -333,7 +336,7 @@ const FRAGMENT = /* glsl */ `
         const int M = 5;
   #endif
         float rise = max(dot(v, up), 0.045), tau = 0.0;
-        for (int i = 0; i < M; i++) { float h = 7.0 * (float(i) + 0.5) / float(M); tau += mistBank(sc + vec2(dot(v, spin), v.y) * min(h / rise, 160.0), h); }
+        for (int i = 0; i < M; i++) { float h = 7.0 * (float(i) + 0.5) / float(M); tau += mistBank(sc + vec2(dot(v, spin), v.y) * min(h / rise, 160.0), h, foot); }
         tau *= hour * 0.11 * 7.0 / float(M) / rise * smoothstep(-22.0, 5.0, wet);
         colour = mix(colour, mistLight(v, up, wallReach(vPos + up * 3.0, EDGE, 12.0)), 1.0 - exp(-min(tau, 3.0)));
       }

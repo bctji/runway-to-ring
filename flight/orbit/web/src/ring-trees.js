@@ -77,7 +77,7 @@ const FRAGMENT = /* glsl */ `
     // leaves let some light through: the side away from the Sun is not black, and glows when the Sun is behind it
     float lit = max(l, 0.0) * 0.85 + 0.22 * smoothstep(-0.7, 0.4, l) + 0.3 * pow(max(dot(-v, uSun), 0.0), 6.0);
     vec3 up = normalize(vec3(-vPos.x, 0.0, -vPos.z));
-    vec3 light = uSunLight * lit * vShade.x * (0.35 + 0.65 * open_) + vFill * (0.3 + 0.7 * open_) * (0.65 + 0.35 * dot(n, up)) + uGlow * vShade.y * 0.035 * (1.2 - open_);
+    vec3 light = uSunLight * lit * vShade.x * (0.35 + 0.65 * open_) + vFill * (0.42 + 0.7 * open_) * (0.75 + 0.35 * dot(n, up)) + uGlow * vShade.y * 0.035 * (1.2 - open_);
     vec3 colour = leaf.rgb * vShade.z * light;
     gl_FragColor = vec4(colour * vAir.a + vAir.rgb, 1.0);
     #include <tonemapping_fragment>
