@@ -8,7 +8,7 @@ import { FINE, RANGE, SQUARES, WIDE, choose } from './range-land.js';
 import { RangeLight } from './range-light.js';
 import { RangeFalls } from './range-falls.js';
 import { MASK_FRAGMENT, MASK_VERTEX, RANGE_FRAGMENT, RANGE_VERTEX, WINDOW } from './range-shade.js';
-import { FACE, rockFace } from './range-rock.js';
+import { FACE, rockFaceBy } from './range-rock.js';
 import { RangeRelief } from './range-relief.js';
 import { RangeWood } from './range-wood.js';
 
@@ -102,29 +102,47 @@ class Net {
   dispose() { this.corners.dispose(); this.slopes.dispose(); }
 }
 
+// The table's slopes, whether each place is a hollow or a rib, by what lies two and five places off, and how far it is within water: for the card, some
+// milliseconds of the work between one yield and the next.
+function* leansOf(land) {
+  const n = RANGE.table, a = land.table, clip = (v) => (v < 0 ? 0 : v >= n ? n - 1 : v), out = new Uint8Array(n * n * 4), per = 1 / (2 * RANGE.cell * RANGE.units);
+  for (let j = 0, k = 0; j < n; j++) {
+    const up = clip(j + 2) * n, dn = clip(j - 2) * n, up5 = clip(j + 5) * n, dn5 = clip(j - 5) * n;
+    for (let i = 0; i < n; i++, k += 4) {
+      const c = j * n + i, h = a[c];
+      out[k] = byte((a[i < n - 1 ? c + 1 : c] - a[i > 0 ? c - 1 : c]) * per);
+      out[k + 1] = byte((a[j < n - 1 ? c + n : c] - a[j > 0 ? c - n : c]) * per);
+      out[k + 2] = share(((a[j * n + clip(i + 2)] + a[j * n + clip(i - 2)] + a[up + i] + a[dn + i] - 4 * h) / 110 + (a[j * n + clip(i + 5)] + a[j * n + clip(i - 5)] + a[up5 + i] + a[dn5 + i] - 4 * h) / 380) / RANGE.units);
+      out[k + 3] = land.wet[c] + 128;
+    }
+    if (j % 24 === 23) yield;
+  }
+  return out;
+}
+
 export class RangeView {
+  /** What is worked out by the processor once, whatever the tier, a few milliseconds of it between one yield and the next; and the view that comes of it. */
+  static* make(land, uniforms, quality) {
+    if (!land.slopes) land.slopes = yield* leansOf(land);
+    if (!land.face && quality !== 'low') land.face = yield* rockFaceBy(FACE.side);
+    yield;
+    return new RangeView(land, uniforms, quality);
+  }
+
   constructor(land, uniforms, quality) {
     this.land = land;
+    this.quality = quality;
     this.tier = {
-      low: { side: 1024, near: 1.4, water: 0, wood: 0, relief: 2048, slant: 1 }, medium: { side: 2048, near: 2, water: 1, wood: 1000, relief: 4096, slant: 2 },
-      high: { side: 2048, near: 2.6, water: 1, wood: 1500, relief: 4096, slant: 4 }, ultra: { side: 2048, near: 3.2, water: 1, wood: 1800, relief: 4096, slant: 8 },
+      low: { side: 1024, near: 1.4, water: 1, wood: 0, relief: 2048, slant: 1 }, medium: { side: 2048, near: 2, water: 2, wood: 1000, relief: 4096, slant: 2 },
+      high: { side: 2048, near: 2.6, water: 2, wood: 1500, relief: 4096, slant: 4 }, ultra: { side: 2048, near: 3.2, water: 2, wood: 1800, relief: 4096, slant: 8 },
     }[quality];
-    const n = RANGE.table, a = land.table, clip = (v) => (v < 0 ? 0 : v >= n ? n - 1 : v), slopes = new Uint8Array(n * n * 4), per = 1 / (2 * RANGE.cell * RANGE.units);
-    for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k += 4) {
-      const c = j * n + i;
-      slopes[k] = byte((a[i < n - 1 ? c + 1 : c] - a[i > 0 ? c - 1 : c]) * per);
-      slopes[k + 1] = byte((a[j < n - 1 ? c + n : c] - a[j > 0 ? c - n : c]) * per);
-      // a hollow or a rib, by what lies two and five places off
-      const up = clip(j + 2) * n, dn = clip(j - 2) * n, up5 = clip(j + 5) * n, dn5 = clip(j - 5) * n, h = a[c];
-      slopes[k + 2] = share(((a[j * n + clip(i + 2)] + a[j * n + clip(i - 2)] + a[up + i] + a[dn + i] - 4 * h) / 110 + (a[j * n + clip(i + 5)] + a[j * n + clip(i - 5)] + a[up5 + i] + a[dn5 + i] - 4 * h) / 380) / RANGE.units);
-      slopes[k + 3] = land.wet[c] + 128;
-    }
+    const n = RANGE.table, a = land.table, slopes = land.slopes;
     const table = new THREE.DataTexture(a, n, n, THREE.RedIntegerFormat, THREE.ShortType);
     Object.assign(table, { name: 'orbit.range.table', internalFormat: 'R16I', minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false, unpackAlignment: 2, needsUpdate: true });
     const mapped = new THREE.DataTexture(slopes, n, n, THREE.RGBAFormat, THREE.UnsignedByteType);
     Object.assign(mapped, { name: 'orbit.range.slopes', minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: 1, needsUpdate: true });
     this.nets = [new Net('net', RANGE.net, (i, j) => land.tile(i, j)), new Net('wide', RANGE.wide, (i, j) => land.tileWide(i, j), false)];
-    const face = new THREE.DataTexture(rockFace(FACE.side), FACE.side, FACE.side, THREE.RGBAFormat, THREE.UnsignedByteType);
+    const side = land.face ? FACE.side : 1, face = new THREE.DataTexture(land.face || new Uint8Array([128, 128, 128, 255]), side, side, THREE.RGBAFormat, THREE.UnsignedByteType);
     Object.assign(face, { name: 'orbit.range.face', wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: 1, needsUpdate: true });
     this.textures = { table, mapped, face };
     this.light = new RangeLight(table, this.tier.side);
@@ -147,8 +165,9 @@ export class RangeView {
     this.far.add(this.under, this.screen);
     this.wood = this.tier.wood ? new RangeWood(this.shared, this.tier.wood) : null;
     if (this.wood) this.close.add(this.wood.group);
-    this.falls = this.tier.water ? new RangeFalls(this.shared, land) : null;
-    if (this.falls) { this.close.add(this.falls.group[0]); this.far.add(this.falls.group[1]); }
+    this.falls = new RangeFalls(this.shared, land);
+    this.close.add(this.falls.group[0]);
+    this.far.add(this.falls.group[1]);
     this.near = this.tier.near;
     this.frustum = new THREE.Frustum();
     this.tmp = { m: new THREE.Matrix4(), s: new THREE.Sphere() };
@@ -164,7 +183,7 @@ export class RangeView {
     g.setAttribute('node', node);
     g.instanceCount = 0;
     const m = mask ? new THREE.ShaderMaterial({ vertexShader: MASK_VERTEX, fragmentShader: MASK_FRAGMENT, uniforms: { ...this.shared, uCut: { value: new THREE.Vector2(0, mask) } }, colorWrite: false }) : new THREE.ShaderMaterial({
-      vertexShader: RANGE_VERTEX, fragmentShader: RANGE_FRAGMENT, uniforms: { ...this.shared, uCut: { value: new THREE.Vector2(0, SPLIT) } }, side: THREE.FrontSide, defines: { WATER: water, FINE: this.tier.water, CUT: cut },
+      vertexShader: RANGE_VERTEX, fragmentShader: RANGE_FRAGMENT, uniforms: { ...this.shared, uCut: { value: new THREE.Vector2(0, SPLIT) } }, side: THREE.FrontSide, defines: { WATER: water, FINE: this.tier.water > 1 ? 1 : 0, CUT: cut },
       transparent: true, depthWrite: true, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
     });
     const mesh = new THREE.Mesh(g, m);
@@ -232,7 +251,7 @@ export class RangeView {
     }
     const na = lists[0].n + lists[3].n, nb = lists[7].n;
     if (this.wood) this.wood.update(eye, this.land, seen);
-    if (this.falls) this.falls.update(eye);
+    this.falls.update(eye);
     this.count.trees = this.wood ? Math.round(this.wood.count) : 0;
     this.count.pieces = na + nb;
     this.count.triangles = (na + nb) * this.shape.idx.length / 3;
@@ -246,7 +265,7 @@ export class RangeView {
     this.light.dispose();
     this.relief.dispose();
     this.wood?.dispose();
-    this.falls?.dispose();
+    this.falls.dispose();
     for (const n of this.nets) n.dispose();
   }
 }

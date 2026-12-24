@@ -169,11 +169,10 @@ Laid laid(double h, double x, double y, bool fine) {
     }
     return {h, wet, lake};
 }
-void layFloors() {
+void layFloors(int from, int to) {   // the rough squares' rows from one to another
     const double wide = 2 * RANGE_HALF / ROUGH;
     const int per = CELLS / ROUGH;
-    std::memset(wetted, (int)FAR, sizeof wetted);
-    for (int b = 0; b < ROUGH; ++b)
+    for (int b = from; b < to; ++b)
         for (int a = 0; a < ROUGH; ++a) {
             const double mx = (a + 0.5) * wide - RANGE_HALF, my = (b + 0.5) * wide - RANGE_HALF, corner = 0.7072 * wide;
             bool any = false;
@@ -223,55 +222,87 @@ float corner(int i, int j, float* told_ = nullptr, double apart = OC_RANGE_NET_M
     return t[0] = (float)clampd(h, 0, OC_RANGE_TOP_M);
 }
 
-void prepare() {
-    if (ready) return;
-    ready = true;
-    std::vector<uint8_t> packed((size_t)RANGE_BYTES + 2);
-    size_t at = 0;
-    for (const char* piece : RANGE_TEXT)
-        for (const char* c = piece; c[0] && at < (size_t)RANGE_BYTES; c += 4, at += 3) {
-            const uint32_t v = (uint32_t)rangeSix(c[0]) | (uint32_t)rangeSix(c[1]) << 6 | (uint32_t)rangeSix(c[2]) << 12 | (uint32_t)rangeSix(c[3]) << 18;
-            packed[at] = (uint8_t)v;
-            packed[at + 1] = (uint8_t)(v >> 8);
-            packed[at + 2] = (uint8_t)(v >> 16);
-        }
-    if (!rangeUnpack(packed.data(), RANGE_BYTES, table, CELLS)) std::memset(table, 0, sizeof table);   // a plain where the mountains were: a test sees it
-    way = rangeWay();
-    outlet = rangeOutlet();
-    told.clear();
-    for (const WayAt& w : way) for (double v : {w.x, w.y, w.z, w.floor, w.rim, w.s, w.hx, w.hy}) told.push_back(v);
-    for (size_t k = 1; k < way.size(); ++k) if (way[k].fall > 0) { lip = ends = way[k].s; under = way[k - 1].z; }
-    for (const WayAt& w : way) if (w.s > lip && w.z < RANGE_LAKE + 0.6 && w.s < ends + 60) ends = w.s;
-    indexOf(way, nearWay);
-    indexOf(outlet, nearOut);
-    layFloors();
-    const double edge = RANGE_OUT - 1500;   // and it runs out to nothing before its edge
-    for (int j = 0; j < CELLS; ++j)
-        for (int i = 0; i < CELLS; ++i) {
-            const double x = i * RANGE_CELL - RANGE_HALF, y = j * RANGE_CELL - RANGE_HALF, q = x * x + y * y;
-            if (q > edge * edge) table[j * CELLS + i] = (int16_t)(table[j * CELLS + i] * (1 - smooth(edge, RANGE_OUT - 200, std::sqrt(q))));
-        }
-    for (int b = 0; b < BLOCKS; ++b)
-        for (int a = 0; a < BLOCKS; ++a) {
-            int most = 0;
-            for (int j = b * BLOCK - 1; j <= (b + 1) * BLOCK + 1; ++j) for (int i = a * BLOCK - 1; i <= (a + 1) * BLOCK + 1; ++i) if (i >= 0 && j >= 0 && i < CELLS && j < CELLS && table[j * CELLS + i] > most) most = table[j * CELLS + i];
-            highest[b * BLOCKS + a] = (int16_t)most;
-        }
-    std::vector<float> own((size_t)BLOCKS * BLOCKS);
-    for (int b = 0; b < BLOCKS; ++b)
-        for (int a = 0; a < BLOCKS; ++a) {
-            int most = 0;   // of the squares of what each place has over or under the next east and north
-            for (int j = b * BLOCK; j < (b + 1) * BLOCK && j < CELLS - 1; ++j)
-                for (int i = a * BLOCK; i < (a + 1) * BLOCK && i < CELLS - 1; ++i) { const int16_t* c = &table[j * CELLS + i]; const int e = c[1] - c[0], n = c[CELLS] - c[0]; if (e * e + n * n > most) most = e * e + n * n; }
-            own[(size_t)b * BLOCKS + a] = (float)std::sqrt((double)most) * (float)(ROUGHER / (RANGE_CELL * RANGE_UNITS));
-        }
-    for (int b = 0; b < BLOCKS; ++b)
-        for (int a = 0; a < BLOCKS; ++a) {
-            float most = 0;
-            for (int j = b > 0 ? b - 1 : 0; j <= b + 1 && j < BLOCKS; ++j) for (int i = a > 0 ? a - 1 : 0; i <= a + 1 && i < BLOCKS; ++i) most = std::fmax(most, own[(size_t)j * BLOCKS + i]);
-            leans[b * BLOCKS + a] = (uint8_t)std::fmin(255.0, most * LEANS + 0.5);
-        }
+// The land made from what is packed, once: in lots of a few milliseconds, for a picture that has the time between two of its frames, or all at once
+// for whoever wants it now. Nothing of it depends on which.
+struct Making { int step = 0, row = 0; std::vector<uint8_t> packed; RangeUnpacker land; std::vector<float> own; };
+Making* making = nullptr;
+void makeSome() {
+    if (!making) making = new Making;
+    Making& m = *making;
+    const auto rows = [&](int all, int lot, auto each) {   // so many of all the rows, and then the next step
+        for (int k = 0; k < lot && m.row < all; ++k) each(m.row++);
+        if (m.row >= all) { m.row = 0; ++m.step; }
+    };
+    switch (m.step) {
+    case 0: {
+        m.packed.assign((size_t)RANGE_BYTES + 2, 0);
+        size_t at = 0;
+        for (const char* piece : RANGE_TEXT)
+            for (const char* c = piece; c[0] && at < (size_t)RANGE_BYTES; c += 4, at += 3) {
+                const uint32_t v = (uint32_t)rangeSix(c[0]) | (uint32_t)rangeSix(c[1]) << 6 | (uint32_t)rangeSix(c[2]) << 12 | (uint32_t)rangeSix(c[3]) << 18;
+                m.packed[at] = (uint8_t)v;
+                m.packed[at + 1] = (uint8_t)(v >> 8);
+                m.packed[at + 2] = (uint8_t)(v >> 16);
+            }
+        m.step = m.land.begin(m.packed.data(), RANGE_BYTES, table, CELLS) ? 1 : 2;
+        break;
+    }
+    case 1:
+        if (!m.land.some(60000)) break;
+        if (!m.land.whole) std::memset(table, 0, sizeof table);   // a plain where the mountains were: a test sees it
+        ++m.step;
+        break;
+    case 2:
+        way = rangeWay();
+        outlet = rangeOutlet();
+        told.clear();
+        for (const WayAt& w : way) for (double v : {w.x, w.y, w.z, w.floor, w.rim, w.s, w.hx, w.hy}) told.push_back(v);
+        for (size_t k = 1; k < way.size(); ++k) if (way[k].fall > 0) { lip = ends = way[k].s; under = way[k - 1].z; }
+        for (const WayAt& w : way) if (w.s > lip && w.z < RANGE_LAKE + 0.6 && w.s < ends + 60) ends = w.s;
+        ++m.step;
+        break;
+    case 3:
+        indexOf(way, nearWay);
+        indexOf(outlet, nearOut);
+        std::memset(wetted, (int)FAR, sizeof wetted);
+        ++m.step;
+        break;
+    case 4: rows(ROUGH, 8, [](int b) { layFloors(b, b + 1); }); break;
+    case 5:   // and it runs out to nothing before its edge
+        rows(CELLS, 256, [](int j) {
+            const double edge = RANGE_OUT - 1500;
+            for (int i = 0; i < CELLS; ++i) {
+                const double x = i * RANGE_CELL - RANGE_HALF, y = j * RANGE_CELL - RANGE_HALF, q = x * x + y * y;
+                if (q > edge * edge) table[j * CELLS + i] = (int16_t)(table[j * CELLS + i] * (1 - smooth(edge, RANGE_OUT - 200, std::sqrt(q))));
+            }
+        });
+        break;
+    case 6:
+        m.own.resize((size_t)BLOCKS * BLOCKS);
+        rows(BLOCKS, 64, [&](int b) {
+            for (int a = 0; a < BLOCKS; ++a) {
+                int high = 0, lean = 0;   // the squares of what each place has over or under the next east and north
+                for (int j = b * BLOCK - 1; j <= (b + 1) * BLOCK + 1; ++j) for (int i = a * BLOCK - 1; i <= (a + 1) * BLOCK + 1; ++i) if (i >= 0 && j >= 0 && i < CELLS && j < CELLS && table[j * CELLS + i] > high) high = table[j * CELLS + i];
+                for (int j = b * BLOCK; j < (b + 1) * BLOCK && j < CELLS - 1; ++j)
+                    for (int i = a * BLOCK; i < (a + 1) * BLOCK && i < CELLS - 1; ++i) { const int16_t* c = &table[j * CELLS + i]; const int e = c[1] - c[0], n = c[CELLS] - c[0]; if (e * e + n * n > lean) lean = e * e + n * n; }
+                highest[b * BLOCKS + a] = (int16_t)high;
+                m.own[(size_t)b * BLOCKS + a] = (float)std::sqrt((double)lean) * (float)(ROUGHER / (RANGE_CELL * RANGE_UNITS));
+            }
+        });
+        break;
+    default:
+        for (int b = 0; b < BLOCKS; ++b)
+            for (int a = 0; a < BLOCKS; ++a) {
+                float most = 0;
+                for (int j = b > 0 ? b - 1 : 0; j <= b + 1 && j < BLOCKS; ++j) for (int i = a > 0 ? a - 1 : 0; i <= a + 1 && i < BLOCKS; ++i) most = std::fmax(most, m.own[(size_t)j * BLOCKS + i]);
+                leans[b * BLOCKS + a] = (uint8_t)std::fmin(255.0, most * LEANS + 0.5);
+            }
+        delete making;
+        making = nullptr;
+        ready = true;
+    }
 }
+void prepare() { while (!ready) makeSome(); }
 
 Piece& piece(int a, int b) {   // of the net: the corners of it that have been made
     Piece& p = kept[(b & (KEPT - 1)) * KEPT + (a & (KEPT - 1))];
@@ -347,6 +378,7 @@ double oc_range_height(double lat, double lon) {
     if (!std::isfinite(lat) || !std::isfinite(lon)) return 0;
     return oc::rangeHeight(oc::axesAt(lat, lon).u * oc::RE);
 }
+int oc_range_ready(void) { if (!oc::ready) oc::makeSome(); return oc::ready; }
 const short* oc_range_table(void) { oc::prepare(); return oc::table; }
 const float* oc_range_wide(int i, int j) {
     static float h[(OC_RANGE_TILE + 1) * (OC_RANGE_TILE + 1) * OC_RANGE_TOLD];

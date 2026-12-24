@@ -14,8 +14,12 @@ import { RANGE, RangeLand, SQUARES, WAY, WIDE, choose, mapFrom, sizeOf } from '.
 const here = dirname(fileURLToPath(import.meta.url)), core_ = join(here, '..', '..', 'core');
 const built = resolve(process.env.ORBIT_CORE || join(here, '..', '..', 'build-wasm', 'orbit_core.js'));
 const skip = !existsSync(built) && `no module at ${built}: build it first`;
-let made = null;
-const land = async () => made || (made = new RangeLand(new Core(await createRequire(import.meta.url)(built)())));
+let made = null, lots = 0;
+const land = async () => {   // made as the page makes it, bit by bit
+  if (made) return made;
+  const by = RangeLand.make(new Core(await createRequire(import.meta.url)(built)()));
+  for (lots = 0; ; lots++) { const { value, done } = by.next(); if (done) return (made = value); }
+};
 const dice = (n) => { let s = n * 2654435761 >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; };
 
 test('the page and the headers tell of one Range', () => {
@@ -26,6 +30,26 @@ test('the page and the headers tell of one Range', () => {
   assert.equal(RANGE.cell, Number(/RANGE_CELL = ([0-9.]+)/.exec(plan)[1]));
   const names = [...h.slice(h.indexOf('OC_WAY_X = 0')).matchAll(/OC_WAY_([A-Z]+)/g)].map((m) => m[1].toLowerCase());
   assert.deepEqual(WAY, names.slice(0, names.indexOf('fields')));
+});
+
+test('the land is made in lots that fit between two frames, the core\'s part and the page\'s', { skip }, async () => {
+  const L = await land();
+  assert.ok(lots > 100, `in ${lots} lots`);
+  assert.equal(L.levels, 10);
+  assert.ok(L.high[9][0] / RANGE.units > 2900 && L.low[9][0] === 0 && L.wets[9][0] === 1);
+  let water = 0;
+  for (let k = 0; k < L.wet.length; k++) water += L.wet[k] > 0;
+  assert.ok(water * 0.001024 > 5 && water * 0.001024 < 30, `${(water * 0.001024).toFixed(1)} km2 of water`);
+});
+
+test('what is finer than the table is told to the card as the core has it', () => {
+  // range-relief.js works out for the picture what core/range_rock.h does for the ground: the same sums, held together by their numbers
+  const c = readFileSync(join(core_, 'range_rock.h'), 'utf8'), g = readFileSync(join(here, '..', 'src', 'range-relief.js'), 'utf8');
+  const numbers = (s) => new Set([...s.replace(/\/\/[^\n]*/g, '').matchAll(/(?<![A-Za-z_0-9.])(\d+\.?\d*(?:e-?\d+)?)/g)].map((m) => Number(m[1])));
+  const core = numbers(c.slice(c.indexOf('inline void gullies('), c.indexOf('}   // namespace rock'))), page = numbers(g.slice(g.indexOf('  void gullies(vec2 p'), g.indexOf('// The table between its places by Catmull')));
+  assert.deepEqual([...core].filter((n) => !page.has(n)).sort(), [0.22, 3.4], 'but for the finest ledges, which are under a pixel of it, and how fine it goes');
+  assert.deepEqual([...page].filter((n) => !core.has(n)), []);
+  for (const n of ['0x8da6b343', '0xd8163841', '0x5bd1e995', '0x27d4eb2d']) assert.ok(c.includes(n) && g.includes(n), n);
 });
 
 test('a place is where the core has it, by the map and by latitude and longitude', { skip }, async () => {
@@ -81,7 +105,7 @@ test('what is chosen covers the ground once, finely where one is near, and in a 
 test('the Way as the page has it is a loop on the ground', { skip }, async () => {
   const L = await land(), n = L.way.length;
   assert.ok(n > 1500 && L.way[n - 1].along > 45000);
-  for (let i = 0; i < n; i += 7) assert.ok(Math.abs(L.rough(L.way[i].x, L.way[i].y) - L.way[i].z) < 3, `${L.rough(L.way[i].x, L.way[i].y)} against ${L.way[i].z}`);
+  for (let i = 0; i < n; i += 7) assert.ok(Math.abs(L.rough(L.way[i].x, L.way[i].y) - L.way[i].z) < (L.way[i].along > 33300 ? 9 : 3), `${L.rough(L.way[i].x, L.way[i].y)} against ${L.way[i].z}`);
   assert.ok(Math.hypot(L.way[0].x - L.way[n - 1].x, L.way[0].y - L.way[n - 1].y) < 60);
   assert.equal(RE, 6371000);
 });

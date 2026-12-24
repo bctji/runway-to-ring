@@ -39,7 +39,15 @@ export class RangeLand {
     const at = this.m._oc_range_way_out() / 8, len = this.m._oc_range_way_out_len(), H = this.m.HEAPF64;
     if (len % WAY.length) throw new Error('the core and the page do not tell the Way alike: rebuild one of them');
     this.way = Array.from({ length: len / WAY.length }, (_, i) => Object.fromEntries(WAY.map((k, j) => [k, H[at + i * WAY.length + j]])));
-    this.pyramid();
+  }
+
+  /** The land read from the core and made ready, a few milliseconds of it between one yield and the next; and what comes of it. */
+  static* make(core) {
+    while (typeof core.m._oc_range_ready === 'function' && !core.m._oc_range_ready()) yield;
+    const land = new RangeLand(core);
+    yield;
+    yield* land.pyramid();
+    return land;
   }
 
   /** The corners of one piece of the net, 33 a side, three numbers each: the ground, the ground as the wide net has it, and m within water. */
@@ -59,31 +67,35 @@ export class RangeLand {
   /** The very ground at a latitude and a longitude, m: the core's own answer. */
   height(lat, lon) { return this.m._oc_range_height(lat, lon); }
 
-  // The least and the most the ground is in every square of the tree: level 0 is 4 cells of the table a side, 128 m, each next one twice that.
-  pyramid() {
+  // The least and the most the ground is in every square of the tree: level 0 is 4 cells of the table a side, 128 m, each next one twice that. And which of
+  // them have water in them, or its edge.
+  * pyramid() {
     const n = RANGE.table, a = this.table;
     this.low = [];
     this.high = [];
+    this.wets = [];
     for (let level = 0, m = n / 4; m >= 1; level++, m /= 2) {
-      const lo = new Int16Array(m * m), hi = new Int16Array(m * m);
-      for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) {
-        let l = 32767, h = 0;
-        if (level === 0) {
-          for (let q = j * 4; q <= Math.min(n - 1, j * 4 + 4); q++) for (let p = i * 4, k = q * n + p; p <= Math.min(n - 1, i * 4 + 4); p++, k++) { const v = a[k]; if (v < l) l = v; if (v > h) h = v; }
-        } else {
-          const L = this.low[level - 1], M = this.high[level - 1], w = 2 * m;
-          for (const k of [2 * j * w + 2 * i, 2 * j * w + 2 * i + 1, (2 * j + 1) * w + 2 * i, (2 * j + 1) * w + 2 * i + 1]) { if (L[k] < l) l = L[k]; if (M[k] > h) h = M[k]; }
+      const lo = new Int16Array(m * m), hi = new Int16Array(m * m), wet = new Uint8Array(m * m);
+      for (let j = 0; j < m; j++) {
+        for (let i = 0; i < m; i++) {
+          let l = 32767, h = 0, w = 0;
+          if (level === 0) {
+            for (let q = j * 4; q <= Math.min(n - 1, j * 4 + 4); q++) for (let p = i * 4, k = q * n + p; p <= Math.min(n - 1, i * 4 + 4); p++, k++) { const v = a[k]; if (v < l) l = v; if (v > h) h = v; if (this.wet[k] > -45) w = 1; }
+          } else {
+            const L = this.low[level - 1], M = this.high[level - 1], W = this.wets[level - 1], c = 2 * m;
+            for (const k of [2 * j * c + 2 * i, 2 * j * c + 2 * i + 1, (2 * j + 1) * c + 2 * i, (2 * j + 1) * c + 2 * i + 1]) { if (L[k] < l) l = L[k]; if (M[k] > h) h = M[k]; w |= W[k]; }
+          }
+          lo[j * m + i] = l;
+          hi[j * m + i] = h;
+          wet[j * m + i] = w;
         }
-        lo[j * m + i] = l;
-        hi[j * m + i] = h;
+        if (j % 24 === 23) yield;
       }
       this.low.push(lo);
       this.high.push(hi);
+      this.wets.push(wet);
     }
     this.levels = this.low.length;
-    // and which of them have water in them, or its edge
-    this.wets = this.low.map((l) => new Uint8Array(l.length));
-    for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) if (this.wet[k] > -45) for (let level = 0, a = i >> 2, b = j >> 2, m = n / 4; level < this.levels; level++, a >>= 1, b >>= 1, m >>= 1) this.wets[level][b * m + a] = 1;
   }
 
   /** Whether a square of the tree, its south-west corner at a place, has any water in it or beside it. */

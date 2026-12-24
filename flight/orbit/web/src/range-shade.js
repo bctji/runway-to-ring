@@ -340,6 +340,21 @@ export const RANGE_FRAGMENT = /* glsl */ `
   vec3 mirrored(vec3 at, vec3 r, float mus, vec3 sun, vec3 sky) {
     vec3 through, d = uAxes * r;
     vec3 back = skyLight(normalize(d + uUp * max(0.0, 0.02 - dot(d, uUp))), false, min(dot(d, uSun), 0.995), through);
+    #if WATER == 1
+    // for the least of cards: a few long steps, and whatever they meet a plain slope in the light there is
+    float far = 60.0;
+    for (int k = 0; k < 9; k++) {
+      vec3 q = at + r * far;
+      if (q.z > ${f(RANGE.top)}) return back;
+      float h = tableAt(q.xy);
+      if (h > q.z) {
+        vec4 t4 = textureLod(uSlopes, mapUV(q.xy), 2.0);
+        vec3 light = lightOn(mix(vec3(0.16, 0.15, 0.135), vec3(0.75), smoothstep(${f(1900)}, ${f(2200)}, q.z)), normalize(vec3(-slopeOf(t4.rg), 1.0)), q.xy, h, 0.8, cleared(q.xy, h + 6.0), sun, sky, mus);
+        return mix(back * 0.8, light, exp(-far / 38000.0));
+      }
+      far *= 1.9;
+    }
+    #else
     float t = 14.0, was = 0.0;
     for (int k = 0; k < 26; k++) {
       vec3 q = at + r * t;
@@ -362,6 +377,7 @@ export const RANGE_FRAGMENT = /* glsl */ `
       was = t;
       t *= 1.31;
     }
+    #endif
     return back;
   }
   #endif
