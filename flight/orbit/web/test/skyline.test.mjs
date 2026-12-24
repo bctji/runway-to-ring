@@ -5,13 +5,15 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DOWNTOWNS, towers } from '../src/earth-lights.js';
+import { why } from './three-here.mjs';
+
+const { DOWNTOWNS, towers } = why ? {} : await import('../src/earth-lights.js');
 
 const here = dirname(fileURLToPath(import.meta.url));
 const built = resolve(process.env.ORBIT_CORE || join(here, '..', '..', 'build-wasm', 'orbit_core.js'));
 const LAT = 32.91569901, LON = -97.02600098;
 
-test('each tower on the page stands where the core has it, as wide, as deep and as tall', async () => {
+test('each tower on the page stands where the core has it, as wide, as deep and as tall', { skip: why }, async () => {
   const m = await createRequire(import.meta.url)(built)();
   m._oc_reset(LAT, LON, 180.3);
   const n = m._oc_towers_out_len(), at = m._oc_towers_out() / 8, core = Array.from(m.HEAPF64.subarray(at, at + n)), page = DOWNTOWNS.flatMap((d) => towers({ ...d, lat0: LAT, lon0: LON }));
