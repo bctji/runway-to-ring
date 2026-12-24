@@ -72,6 +72,9 @@ export const LEVEL = {
   water: 0.13,         // at the water's edge
   falls: 0.3,          // at the foot of a fall
   town: 0.12,          // in a street
+  tram: 0.4,           // a tram going by, at its nearest
+  launch: 0.07,        // a launch, from beside it
+  crickets: 0.035,     // the grass at night
   wheel: 0.055,        // the wheel's own turning, through whatever stands on it
   draught: 0.06,       // the wind where a lift's doors stand open
   rush: 0.1,           // a lift's car at its cruise: the air in the tube, the rails
@@ -281,6 +284,7 @@ export function newInputs() {
     onRing: 0,       // 1 while the craft stands on the Ring: the wheel's own turning is felt through its legs
     leaves: 0, leavesPan: 0, water: 0, waterPan: 0, falls: 0, fallsPan: 0, town: 0, townPan: 0,   // 0..1 each, as near as the ear is (sound-land.js)
     breeze: 0,       // m/s, the air moving over the floor where the ear is
+    tram: 0, tramPan: 0, tramRate: 1, launch: 0, launchPan: 0, crickets: 0,   // what moves there and lives there (sound-life.js)
     lift: 0,         // 0..1, a lift's motor under load, as near it as the ear is
     car: 0,          // 0..1, the speed of the car the ear rides in, of its cruise
     canal: 0,        // 0..1, the roofed band's canal, as heard from here (canalHeard)
@@ -299,7 +303,7 @@ export const MIX_KEYS = [
   'rcs', 'rcsPan', 'roll', 'rollRate', 'joint', 'brake', 'cabin', 'rattle',
   'hover', 'hoverHz', 'duct', 'whine', 'whineHz', 'posts', 'postsPan', 'actuator', 'actuatorHz',
   'room', 'airy', 'canal', 'canalPan', 'draught', 'rush', 'rushHz', 'lift', 'liftHz', 'verbBand', 'verbHub', 'verbCar', 'verbOpen',
-  'leaves', 'leavesPan', 'water', 'waterPan', 'falls', 'fallsPan', 'town', 'townPan', 'wheel', 'turning', 'place', 'placeAboard',
+  'leaves', 'leavesPan', 'water', 'waterPan', 'falls', 'fallsPan', 'town', 'townPan', 'tram', 'tramPan', 'tramRate', 'launch', 'launchPan', 'crickets', 'wheel', 'turning', 'place', 'placeAboard',
   'hullView', 'cabinView', 'jetAboard', 'skinAboard', 'hullAir', 'cabinAir', 'out', 'outX', 'outY', 'outZ', 'knocksAir', 'outDelay', 'outHz',
   'floorOut', 'floorDelay', 'skyOut', 'skyDelay', 'hall', 'hallOut', 'hallAboard',
   'ring', 'life', 'master', 'ui',
@@ -481,6 +485,12 @@ export function mix(i, out) {
   out.fallsPan = clamp(num(i.fallsPan), -1, 1);
   out.town = there * LEVEL.town * Math.pow(sat(num(i.town)), FAR);
   out.townPan = clamp(num(i.townPan), -1, 1);
+  out.tram = there * LEVEL.tram * Math.pow(sat(num(i.tram)), 0.7);
+  out.tramPan = clamp(num(i.tramPan), -1, 1);
+  out.tramRate = clamp(num(i.tramRate) || 1, 0.8, 1.25);
+  out.launch = there * LEVEL.launch * Math.pow(sat(num(i.launch)), 0.7);
+  out.launchPan = clamp(num(i.launchPan), -1, 1);
+  out.crickets = there * LEVEL.crickets * sat(num(i.crickets));
   out.wheel = LEVEL.wheel * (land || (flight && num(i.onRing) > 0.5) ? 1 : 0);
   out.turning = LEVEL.wheel * (inRing && !land ? 1 : 0);   // the same, in the rooms
   out.place = there && (outside || land) ? rEar * hushed : 0;

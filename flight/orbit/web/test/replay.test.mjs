@@ -98,6 +98,12 @@ const FLOWN = {
   runway: [SCENE.final, AUTO.return], deck: [SCENE.hover, AUTO.deck], port: [SCENE.port, AUTO.dock],
 };
 
+test('what it says of the touch, on the runway and off it', () => {
+  const ret = { tdSink: 1.24, tdAlong: 431.6, tdOff: -2.31 };
+  assert.equal(told('runway', { ret }), 'Down on 17C at 1.2 m/s, 432 m past the threshold, 2.3 m off the line');
+  for (const off of [{ tdAlong: -80 }, { tdAlong: 4200 }, { tdOff: 60 }]) assert.equal(told('runway', { ret: { ...ret, ...off } }), 'Down on the grass at 1.2 m/s, not on 17C', JSON.stringify(off));
+});
+
 test('every camera has the craft in its frame and stands clear of it, the ground and the Ring', { skip: noCore }, async () => {
   const c = await core();
   for (const [kind, [scene, mode]] of Object.entries(FLOWN)) {

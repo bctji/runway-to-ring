@@ -10,15 +10,15 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AL_PH, AUTOLAND_OUT } from '../src/autoland-hud.js';
-import { AUTO, Core, DT, HUB_PORT_M, PH, RING, SAS, START } from '../src/core.js';
+import { AUTO, Core, DT, PH, RING, SAS, START } from '../src/core.js';
 import { DECK_OUT, DECK_PH } from '../src/deck-hud.js';
 import { DOCK_OUT } from '../src/dock-hud.js';
-import { RE, add, bodyAxes, cross, dot, length, scale, sub, three, unit } from '../src/frames.js';
+import { RE, add, bodyAxes, cross, dot, scale, sub, unit } from '../src/frames.js';
 import { SETTINGS } from '../src/quality.js';
 import { RING_AIR_OUT, WORLD, airAt } from '../src/ring-air.js';
 import { TV_OUT } from '../src/tv-hud.js';
-import { keepAbove } from '../src/view-math.js';
 import { fakeAudio } from './fake-audio.mjs';
+import { cameraPose, viewMatrix } from './sound-camera.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const built = resolve(process.env.ORBIT_CORE || join(here, '..', '..', 'build-wasm', 'orbit_core.js'));
@@ -26,39 +26,6 @@ export const skip = !existsSync(built) && `no module at ${built}: build it first
 export { AL_PH, AUTO, DECK_PH, PH, RING, SAS, WORLD, add, airAt, cross, dot, scale, sub, unit };
 
 const VIEWS = ['chase', 'cockpit', 'from the Ring', 'from the ground'];
-
-// three.js's matrixWorldInverse of a camera at the origin looking from eye to target: only its turn, which is all the sound reads.
-export function viewMatrix({ eye, target, up }) {
-  const z = unit(three(sub(eye, target))), x = unit(cross(three(up), z)), y = cross(z, x);
-  return [x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, 0, 0, 0, 1];
-}
-
-// main.js's camera, and over the Ring's deck deck-view.js's, which looks along the deck from over the craft.
-function cameraPose(L, s, axes, P, up) {
-  const { look } = L.ctx.input, view = VIEWS[L.ctx.state.view], d = L.core.deck;
-  if (L.eye) return L.eye(s, axes, P, up);
-  if (view === 'cockpit') {
-    const bodyUp = scale(axes.down, -1), eye = add(add(P, scale(axes.fwd, 11.6)), scale(bodyUp, 1.85));
-    return { eye, target: add(eye, add(axes.fwd, scale(bodyUp, -0.12))), up: bodyUp };
-  }
-  if (view === 'from the Ring') {
-    const eye = sub([s.ringE, s.ringN, s.ringU], scale([s.ringAxE, s.ringAxN, s.ringAxU], HUB_PORT_M + 120));
-    return { eye, target: P, up: unit(add(eye, [0, 0, RE])) };
-  }
-  if (d.onDeck > 0.5 || (Math.round(s.auto) === AUTO.deck && d.phase >= DECK_PH.depart)) return deckPose(s, P, look);
-  let h = sub(axes.fwd, scale(up, dot(axes.fwd, up)));
-  if (length(h) < 0.2 && L.heading) h = L.heading;
-  h = unit(h);
-  L.heading = h;
-  const side = cross(h, up), dir = add(scale(h, Math.cos(look.az)), scale(side, Math.sin(look.az)));
-  const back = add(scale(dir, -Math.cos(look.el)), scale(up, Math.sin(look.el)));
-  return { eye: keepAbove(add(P, scale(back, look.dist)), up), target: add(P, scale(up, 2.5)), up };
-}
-export function deckPose(s, P, look) {   // deck-view.js, view()
-  const axis = [s.ringAxE, s.ringAxN, s.ringAxU], rel = sub(P, [s.ringE, s.ringN, s.ringU]), out = unit(sub(rel, scale(axis, dot(rel, axis))));
-  const up = scale(out, -1), dir = add(scale(unit(cross(axis, out)), Math.cos(look.az)), scale(axis, Math.sin(look.az))), dist = Math.max(30, look.dist * 1.3);
-  return { eye: add(P, add(scale(dir, dist * Math.cos(look.el)), scale(up, dist * Math.sin(look.el) + 6))), target: add(P, scale(up, 2.5)), up };
-}
 
 // A place in the Ring as it stands: s metres round the floor (spinward), c along the axis, h up; and the directions there.
 export function ringPlace(s, arc, c, h) {

@@ -1029,7 +1029,8 @@ export class WalkWorld {
     if (!wall) off(O.still[0]);
     if (this.near) this.near.before40(camera.far);
   }
-  skyWindow(eye, axes, fov, aspect) { return openSkyWindow(eye, axes, fov, aspect); }   // where in the picture the sky is seen
+  // where in the picture the sky is seen: over the walls, and through the windows in them, which may be anywhere
+  skyWindow(eye, axes, fov, aspect) { return this.near && this.near.walls.windows ? { x0: 0, x1: 1, y0: 0, y1: 1 } : openSkyWindow(eye, axes, fov, aspect); }
   get far() { return this.open && this.ctx.ring ? this.ctx.ring.open : null; }            // the land seen from the air, and its light
 
   dispose() {   // for good: the other world is to be walked in, and this one with it

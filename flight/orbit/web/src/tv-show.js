@@ -6,9 +6,7 @@
 
 import { AUTO } from './core.js';
 import { add, length, scale, sub, unit } from './frames.js';
-import { FIGURES, SHOW, SHOW_OUT, captionOf, lensFor, nameOf, refusedText, showStatus, standAt, STAND_M } from './tv-figures.js';
-
-const FLYING_KEYS = new Set(['w', 'a', 's', 'd', 'q', 'e', '=', '+', '-', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);   // held, not pressed (input.js)
+import { FIGURES, SHOW, SHOW_OUT, captionOf, handOn, lensFor, nameOf, refusedText, showStatus, standAt, startsOver, STAND_M } from './tv-figures.js';
 
 const CSS = `
 #show-caption { position: fixed; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top, 0px) + 76px); max-width: min(620px, calc(100vw - 32px));
@@ -50,7 +48,8 @@ export const showing = {
     this.figure = -1;
     this.lens = 0;
     this.watching = false;
-    this.asked = false;      // the last asking was refused: the next starts from the runway
+    this.refusedAt = -1;     // ms, when the last asking was refused
+    this.armed = false;      // no hand has been on the stick since it began
     const beside = document.getElementById('btn-tv'), buttons = document.getElementById('buttons');
     if (buttons) {
       const b = document.createElement('button');
@@ -66,12 +65,9 @@ export const showing = {
     }
     window.addEventListener('keydown', (e) => {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || (e.target && e.target.tagName === 'INPUT')) return;
-      if (e.key === 'F4') { e.preventDefault(); ctx.command('show'); return; }
-      const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-      if (this.on(ctx) && FLYING_KEYS.has(k)) this.handed(ctx);
+      if (e.key === 'F4') { e.preventDefault(); ctx.command('show'); }
+      else if (this.on(ctx) && (e.key === '=' || e.key === '+' || e.key === '-')) this.handed(ctx);   // the throttle's
     });
-    const stick = document.getElementById('stick');
-    if (stick) stick.addEventListener('pointerdown', () => { if (this.on(ctx)) this.handed(ctx); });
   },
 
   on: (ctx) => Math.round(ctx.core.s.auto) === AUTO.show,
@@ -84,12 +80,14 @@ export const showing = {
 
   command(c, ctx) {
     if (c === 'view' && this.on(ctx) && this.seat) { this.seat = null; this.free(ctx); return false; }   // the viewer's own choice from here on
+    if (c === 'hand-throttle' && this.on(ctx)) { this.handed(ctx); return true; }   // the screen's
     if (c !== 'show') return false;
     if (this.on(ctx)) { this.handed(ctx); return true; }
-    if (this.asked) { this.asked = false; ctx.command('reset'); }
+    if (startsOver(this.refusedAt, ctx.now)) ctx.command('reset');
+    this.refusedAt = -1;
     ctx.core.auto(AUTO.show);
-    if (!this.on(ctx)) { this.asked = true; ctx.say(refusedText(ctx.core.show.why, this.touch)); return true; }
-    this.asked = false;
+    if (!this.on(ctx)) { this.refusedAt = ctx.now; ctx.say(refusedText(ctx.core.show.why, this.touch)); return true; }
+    this.armed = false;
     this.seat = 'field';
     this.figure = -1;
     ctx.state.view = 0;
@@ -129,6 +127,10 @@ export const showing = {
   },
 
   update(ctx) {
+    if (this.on(ctx)) {   // a hand on the stick has the craft; one that was there when it began, once it has let go
+      if (!handOn(ctx.input.hands)) this.armed = true;
+      else if (this.armed) this.handed(ctx);
+    }
     const s = ctx.s, on = this.on(ctx), w = ctx.core.show;
     if (this.button) this.button.setAttribute('aria-pressed', String(on));
     const caption = on && !(s.crashed > 0) ? captionOf(s, ctx.core.tv, w) : null;

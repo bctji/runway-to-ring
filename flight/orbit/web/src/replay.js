@@ -184,6 +184,8 @@ export function camera(cam, s, mark, t) {
 
 // What the caption says of the touch, from the readouts at its end.
 export function told(kind, { ret, deck, dock }) {
+  const on = kind === 'runway' && ret.tdAlong >= 0 && ret.tdAlong <= 4085 && Math.abs(ret.tdOff) <= 23;   // 13,400 by 150 ft
+  if (kind === 'runway' && !on) return `Down on the grass at ${ret.tdSink.toFixed(1)} m/s, not on 17C`;
   if (kind === 'runway') return `Down on 17C at ${ret.tdSink.toFixed(1)} m/s, ${ret.tdAlong.toFixed(0)} m past the threshold, ${Math.abs(ret.tdOff).toFixed(1)} m off the line`;
   if (kind === 'deck') return `Down on pad ${Math.round(deck.tdPad) + 1} at ${deck.tdSink.toFixed(2)} m/s, ${deck.tdOff.toFixed(1)} m from its middle`;
   return `Docked at ${dock.cSpeed.toFixed(2)} m/s, ${(dock.cOffset * 100).toFixed(0)} cm off the middle`;
