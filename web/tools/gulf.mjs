@@ -96,7 +96,7 @@ const settle = '(n) => new Promise((done) => { let left = n; const tick = () => 
 
 async function open(browser, cfg) {
   const p = await browser.newPage({ viewport: { width: W, height: H } }), errs = [];
-  p.on('pageerror', (e) => errs.push(e.message));
+  p.on('pageerror', (e) => errs.push((e.stack || e.message).split('\n').slice(0, 4).join(' < ')));
   p.on('console', (m) => { if ((m.type() === 'error' || m.type() === 'warning') && !/GPU stall/.test(m.text())) errs.push(m.text().slice(0, 2500)); });
   await p.goto(`${pathToFileURL(page0).href}?q=${cfg.q || q}&res=fixed&scene=${cfg.scene || 'gulf'}&guard=off${cfg.query || ''}${extra}`, { timeout: 180000 });
   await p.waitForFunction(() => window.orbitSketch || /^Failed/.test((document.querySelector('#status') || {}).textContent || ''), null, { timeout: 180000 });

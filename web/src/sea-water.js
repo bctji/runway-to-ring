@@ -15,6 +15,7 @@ import { FINEST } from './sea-spectrum.js';
 
 const f = (x) => { const t = String(x); return /[.e]/.test(t) ? t : `${t}.0`; };
 export const RIPPLES = 14;
+export const CRAFT_PLAN = { x0: -22, x1: 18, z: 12, shade: 6 };   // craft.js's PLAN and SHADE
 
 export const GREAT_GLSL = /* glsl */ `
   // The great wave (sea.cpp, greatAt). uGreat: the eye along the way it goes, from its crest, and to the right of that way, m; its height,
@@ -159,12 +160,15 @@ const VERTEX = /* glsl */ `
       gl_Position = projectionMatrix * viewMatrix * vec4(vRel, 1.0);
     }
   #else
+  // The dish the jets dig: m from the eye's place on the level, how wide, and how deep.
+  uniform vec4 uDish;
+  float dishAt(vec2 g) { float r = length(g - uDish.xy) / uDish.z; return -uDish.w * exp(-r * r) + 0.09 * min(uDish.w, 1.0) * exp(-(r - 1.75) * (r - 1.75) * 5.0); }
   void main() {
     float a = uFan.z + (aAt.x * 2.0 - 1.0) * uFan.w, steep = log(uFan.y / uFan.x), r = uFan.x * exp(steep * aAt.y);
     vec2 w = vec2(cos(a), sin(a));
     float rho = r / RE, sn = rho * (1.0 - rho * rho / 6.0), fall = 0.5 * rho * rho * (1.0 - rho * rho / 12.0);   // sine, and one less the cosine
     vec2 g = uToGulf * w * (RE * sn) - uSeaEye * fall;
-    float high = seaHigh(g, r * max(steep / uGrid.y, 2.0 * uFan.w / uGrid.x));
+    float high = seaHigh(g, r * max(steep / uGrid.y, 2.0 * uFan.w / uGrid.x)) + (uDish.w > 0.01 ? dishAt(g) : 0.0);
     vRel = uEyeUp * (high * (1.0 - fall) - uEyeHigh - RE * fall) + (uOne * w.x + uTwo * w.y) * ((RE + high) * sn);
     vG = g;
     vOut = r / uFan.y;
@@ -208,6 +212,28 @@ const FRAGMENT = /* glsl */ `
   ${WAVES_GLSL}
   ${BOXES_GLSL}
   uniform vec3 uRigSun;          // toward the Sun in the platform's ways
+  uniform vec4 uDish;
+  uniform float uDishTime;
+  uniform sampler2D uPlan;       // the craft from above: how far inside its outline, 0.5 at the edge (craft.js)
+  uniform vec4 uCraft;           // the craft's middle from the eye; 1 where its shadow may fall
+  uniform vec3 uCraftX;          // its nose, its back and its right wing
+  uniform vec3 uCraftY;
+  uniform vec3 uCraftZ;
+  // How much of the Sun's light the craft lets by to a place at rel from the eye.
+  float craftClear(vec3 rel) {
+    vec3 o = rel - uCraft.xyz, s = uSun;
+    vec3 l = vec3(dot(o, uCraftX), dot(o, uCraftY), dot(o, uCraftZ)), w = vec3(dot(s, uCraftX), dot(s, uCraftY), dot(s, uCraftZ));
+    float far = length(o), soft = 0.15 + 0.006 * far, shade = 0.0;
+    if (abs(w.y) > 0.03) {   // on its wing's plane
+      vec2 q = (l - w * (l.y / w.y)).xz, t = vec2((q.x - ${f(CRAFT_PLAN.x0)}) / ${f(CRAFT_PLAN.x1 - CRAFT_PLAN.x0)}, q.y / ${f(2 * CRAFT_PLAN.z)} + 0.5);
+      float in_ = (textureLod(uPlan, clamp(t, 0.004, 0.996), 0.0).r - 0.5) * ${f(2 * CRAFT_PLAN.shade)} - length(max(max(-t, t - 1.0), 0.0) * vec2(${f(CRAFT_PLAN.x1 - CRAFT_PLAN.x0)}, ${f(2 * CRAFT_PLAN.z)}));
+      shade = smoothstep(-soft, soft, in_) * step(l.y / w.y, 0.0);
+    }
+    vec3 size = vec3(17.0, 1.7, 1.9), a = l / size, b = w / size;   // and its body, which a low Sun sees from the side
+    float bb = dot(b, b), ab = dot(a, b), miss = sqrt(max(dot(a, a) - ab * ab / bb, 0.0));
+    shade = max(shade, (1.0 - smoothstep(1.0 - soft / 1.7, 1.0 + soft / 1.7, miss)) * step(ab, 0.0));
+    return 1.0 - shade;
+  }
   varying vec3 vRel;
   varying vec2 vG;
   varying float vOut;
@@ -288,6 +314,12 @@ const FRAGMENT = /* glsl */ `
       white = max(foam.x * smoothstep(0.10, 0.5, web + 0.5 * foam.x), 0.62 * lace);
       lost += 0.06 * white;
     #endif
+    if (uDish.w > 0.01) {   // the dish, and rings running out from it
+      vec2 o = vG - uDish.xy;
+      float r = max(length(o), 0.05), q = r / uDish.z, ring = 0.34 * min(1.0, 1.4 * uDish.w) * exp(-0.55 * q) * smoothstep(0.3, 1.0, q);
+      slope += o / r * (2.0 * q * uDish.w / uDish.z * exp(-q * q) + ring * cos(r * 4.6 - uDishTime * 21.0) + 0.5 * ring * cos(r * 11.0 - uDishTime * 38.0));
+      lost += 0.05 * ring;
+    }
     // what the great wave draws together stands steeper along its way; and its own slope
     slope += SHOREWARD * (drawn - 1.0) * dot(slope, SHOREWARD) + SHOREWARD * hill.x + vec2(SHOREWARD.y, -SHOREWARD.x) * hill.y;
     vec2 lean = slope * uToGulf;   // along the eye's own two level ways
@@ -340,6 +372,7 @@ const FRAGMENT = /* glsl */ `
       float open_ = boxesClear(rig + vec3(0.0, 0.05, 0.0), normalize(vec3(dot(rg, SHOREWARD), max(dot(r, up), 0.02), rg.x * SHOREWARD.y - rg.y * SHOREWARD.x)));
       mirrored = mix(0.045 * sky + 0.02 * sun, mirrored, open_);
     }
+    WHEN(uCraft.w > 0.5) { sun *= craftClear(vRel); }
     through += sun * vec3(0.004, 0.050, 0.040) * crest * against * (1.0 - fres);
     // foam is white, and hides the mirror; the water under it is full of air, and paler
     body += vec3(0.010, 0.034, 0.036) * lace;
@@ -414,7 +447,8 @@ export class Water {
       uFan: { value: new THREE.Vector4(1, 1e4, 0, Math.PI) }, uGrid: { value: new THREE.Vector2(around, out) },
       uEyeUp: { value: new THREE.Vector3(0, 1, 0) }, uOne: { value: new THREE.Vector3(1, 0, 0) }, uTwo: { value: new THREE.Vector3(0, 0, -1) },
       uGreat: { value: new THREE.Vector4() }, uGreatLong: { value: new THREE.Vector4(1, 1, 0, 1) }, uDrawLong: { value: 1 },
-      uBoxLow: { value: Array.from({ length: BOXES }, () => new THREE.Vector4()) }, uBoxHigh: { value: Array.from({ length: BOXES }, () => new THREE.Vector4()) }, uBoxes: { value: 0 }, uRigSun: { value: new THREE.Vector3(0, 1, 0) },
+      uBoxLow: { value: Array.from({ length: BOXES }, () => new THREE.Vector4()) }, uBoxHigh: { value: Array.from({ length: BOXES }, () => new THREE.Vector4()) }, uDish: { value: new THREE.Vector4(0, 0, 1, 0) }, uDishTime: { value: 0 }, uPlan: { value: null }, uCraft: { value: new THREE.Vector4(0, 0, 0, 0) }, uCraftX: { value: new THREE.Vector3(1, 0, 0) }, uCraftY: { value: new THREE.Vector3(0, 1, 0) }, uCraftZ: { value: new THREE.Vector3(0, 0, 1) },
+      uBoxes: { value: 0 }, uRigSun: { value: new THREE.Vector3(0, 1, 0) },
       uGulfE: { value: new THREE.Vector3(1, 0, 0) }, uGulfN: { value: new THREE.Vector3(0, 0, -1) }, uGulfU: { value: new THREE.Vector3(0, 1, 0) }, uRidge: { value: new THREE.Vector2(0, 100) },
       uToGulf: { value: new THREE.Matrix2() }, uEyeHigh: { value: 1 }, uRough: { value: 0.03 }, uShown: { value: 1 },
     };
