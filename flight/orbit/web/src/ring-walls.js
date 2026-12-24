@@ -10,13 +10,12 @@ import * as THREE from 'three';
 import { DECK_S0, DECK_S1, EDGE, LAND, RF, ROUND, SPOKE_S, STEPS, STEP_M, STEP_W } from './ring-land.js';
 import { AIR_TOP, AT_CORNERS, HALF, RING_LIGHT, RING_OUT, YOKE } from './ring-light.js';
 import { PLAN, SEEN } from './ring-ground.js';
-import { DECK } from './ring-plan.js';
 import { RING } from './core.js';
 import { BAY, STOREY, STYLE, WALL_FOOT, wallCells } from './ring-wall-plan.js';
 
 const f = (x) => { const t = Number(x).toFixed(6).replace(/0+$/, ''); return t.endsWith('.') ? `${t}0` : t; };
 const TAU = 2 * Math.PI, TALL = RING.floor - RING.rim;   // m: a wall's height
-const PART = { wall: 0, riser: 1, tread: 2, hangar: 3, block: 4, yoke: 5, top: 6 };
+const PART = { wall: 0, riser: 1, tread: 2, block: 4, yoke: 5, top: 6 };   // 3 was the flight deck's sides, which are the deck's own now (ring-deck-walls.js)
 
 const VERTEX = /* glsl */ `
   #if TIER == 0
@@ -75,8 +74,6 @@ export const DRAWN = /* glsl */ `
     int m = k == 0 ? 31599 : k == 1 ? 11415 : k == 2 ? 29671 : k == 3 ? 29647 : k == 4 ? 23497 : k == 5 ? 31183 : k == 6 ? 31215 : k == 7 ? 29257 : k == 8 ? 31727 : 31695;
     return float((m >> (14 - 3 * row - col)) & 1);
   }
-  // Which of the hangars along the deck's sides stand open, and how far (ring-walls.js draws them, ring-deck.js their light): id 0 to 13, side 1 or -1.
-  float hangarOpen(float id, float side) { float who = hash12(vec2(id + 3.0, side * 3.0 + 7.0)); return who < 0.5 ? 27.0 : who < 0.62 ? 11.0 : 0.0; }
 `;
 
 // Each reach's own colour, for the bands of tile along the walls, inside and out. After RING_LIGHT.
@@ -189,7 +186,7 @@ const FRAGMENT = /* glsl */ `
     vec3 way = abs(n.y) > 0.5 ? spin : vec3(0.0, 1.0, 0.0);                                       // along the face
     float px = max(length(vec2(dFdx(x), dFdy(x))), 1e-3), py = max(length(vec2(dFdx(h), dFdy(h))), 1e-3), p1 = max(px, py);
     float sunUp = dot(up, uSun), sn = dot(n, uSun);
-    float vis = sunReach(vPos + n * 0.5, part > 2.5 && part < 3.5 ? HALF : EDGE), night = dusk(sunUp);
+    float vis = sunReach(vPos + n * 0.5, EDGE), night = dusk(sunUp);
     // where the light that would fall on something set a metre back comes through the face's own plane, along and up
     vec2 slide = sn > 0.02 ? vec2(dot(uSun, way), sunUp) / sn : vec2(0.0);
 
@@ -494,55 +491,6 @@ const FRAGMENT = /* glsl */ `
       bed = mix(bed, mix(vec3(0.4, 0.08, 0.12), vec3(0.45, 0.36, 0.06), step(0.5, fract(fl * 7.0))), step(0.72, fl) * smoothstep(0.55, 0.75, g2) * 0.7);
       albedo = mix(bed, vec3(0.42, 0.37, 0.29), edge(d - 3.2, py));
       albedo = mix(albedo, stone * 1.1, edge(d - 0.7, py));
-    } else if (part < 3.5) {
-      // the deck's side: hangar doors 72 m wide and 30 tall, each with its number, some of them open on a lit hall
-      float w = ${f(DECK.arc / 14)}, id = floor((x - ${f(DECK_S0)}) / w), side = n.y > 0.0 ? -1.0 : 1.0;
-      vec2 q = vec2(cell(x - ${f(DECK_S0)}, w), h);
-      float d = max(abs(q.x) - 36.0, q.y - 30.0), in_ = edge(d, p1), ajar = hangarOpen(id, side), gap = edge(max(abs(q.x) - ajar, q.y - 27.0), p1) * step(0.5, ajar);
-      albedo = vec3(0.44, 0.44, 0.43) * wear;
-      albedo *= 1.0 - 0.2 * max(lineAt(x, 13.4, 0.15, px), lineAt(h, 8.0, 0.15, py)) * (1.0 - in_);
-      vec3 door = vec3(0.3, 0.315, 0.33) * (1.0 - 0.3 * max(lineAt(q.x, 9.0, 0.2, px), lineAt(h, 3.0, 0.08, py)));
-      door = mix(door, vec3(0.5, 0.36, 0.05), edge(q.y - 1.6, py) * step(0.5, fract((q.x + q.y) / 3.2)) * (1.0 - smoothstep(0.8, 2.5, p1)));
-      // its number, on the leaf that has slid aside or on the shut door, read from the deck
-      float no = 2.0 * id + (side > 0.0 ? 2.0 : 1.0), tens = floor(no / 10.0);
-      vec2 r = vec2(-side * q.x, q.y - 9.0) / vec2(7.5, 13.0) + vec2(ajar > 20.0 ? 0.0 : 1.12, 0.0);
-      if (ajar > 20.0) r = vec2(-side * q.x, q.y - 32.6) / vec2(3.8, 6.4) + vec2(1.12, 0.0);
-      float marks = figure(r, tens) + figure(r - vec2(1.24, 0.0), mod(no, 10.0));
-      door = mix(door, vec3(0.75, 0.75, 0.72), marks * step(ajar, 20.0) * edge(p1 - 2.2, 1.0));
-      albedo = mix(albedo, door, in_);
-      if (ajar > 20.0) albedo = mix(albedo, vec3(0.05), marks * edge(p1 - 1.4, 0.8));
-      if (gap > 0.0) {   // through an open door: the hall behind it, 54 m deep, by the way the eye looks into it
-        vec3 e = vec3(dot(-v, spin), dot(-v, up), max(dot(-v, -n), 0.02)), a0 = vec3(q.x, q.y, 0.0);
-        vec3 t3 = vec3(((e.x > 0.0 ? 35.0 : -35.0) - a0.x) / (abs(e.x) > 1e-4 ? e.x : 1e-4), ((e.y > 0.0 ? 27.5 : 0.0) - a0.y) / (abs(e.y) > 1e-4 ? e.y : 1e-4), 54.0 / e.z);
-        float t = min(t3.x, min(t3.y, t3.z));
-        vec3 w3 = a0 + e * t;                                          // where the look ends, in the hall
-        vec3 room;
-        float bay3 = smoothstep(0.0, 0.8, abs(fract(w3.z / 9.0) - 0.5) - 0.42);
-        if (t == t3.y && e.y > 0.0) room = vec3(0.16, 0.165, 0.17) + vec3(3.6, 3.7, 3.8) * (1.0 - smoothstep(0.0, 0.1, abs(fract(w3.z / 9.0) - 0.5) - 0.05)) * step(abs(abs(w3.x) - 14.0), 9.0);
-        else if (t == t3.y) room = vec3(0.34, 0.345, 0.35) * (0.85 + 0.15 * step(0.5, fract(w3.x / 12.0))) + vec3(0.5, 0.36, 0.05) * step(abs(abs(w3.x) - 16.0), 0.25);
-        else if (t == t3.z) room = mix(vec3(0.42, 0.43, 0.44), vec3(1.2, 1.25, 1.3), step(abs(w3.x), 20.0) * step(abs(w3.y - 18.0), 2.2) * step(0.12, fract(w3.x / 4.0)));
-        else room = mix(vec3(0.42, 0.43, 0.44), vec3(0.6, 0.42, 0.07), step(abs(w3.y - 3.0), 0.5)) * (1.0 - 0.35 * bay3);
-        room *= 1.0 - 0.45 * smoothstep(0.0, 54.0, w3.z);
-        // what stands in it: a craft, end on, on its three legs, and carts by it, as flat shapes across the hall
-        float has = step(0.3, hash12(vec2(id, side + 9.0))), z1 = 24.0 / e.z;
-        if (z1 < t && has > 0.5) {
-          vec2 c = (a0 + e * z1).xy;
-          float bx = abs(c.x), hull = length(vec2(bx, (c.y - 5.4) * 1.08)) - 2.7, wing = max(abs(c.y - 4.1 + 0.03 * bx) - mix(0.75, 0.16, clamp(bx / 9.0, 0.0, 1.0)), bx - 9.0);
-          float fin = max(abs(bx - 7.4 - 0.12 * (c.y - 4.0)) - 0.24, max(4.0 - c.y, c.y - 8.6)), leg = max(min(abs(bx - 3.4), bx) - 0.2, c.y - 4.0);
-          float b = min(min(hull, wing), min(fin, leg)), on = edge(b, p1);
-          vec3 skin = mix(vec3(0.1, 0.1, 0.105), vec3(0.72, 0.72, 0.7), smoothstep(-1.6, 0.8, c.y - 5.2)) * (0.6 + 0.6 * smoothstep(2.0, 8.0, c.y));
-          room = mix(room, skin, on);
-          float cart = max(abs(c.x - 14.5) - 2.2, abs(c.y - 0.9) - 0.9);
-          room = mix(room, vec3(0.62, 0.44, 0.06), edge(cart, p1));
-        }
-        albedo = mix(albedo, vec3(0.0), gap);
-        emit += gap * room * mix(0.55, 1.5, night);
-      }
-      emit += vec3(1.0, 0.8, 0.5) * edge(abs(d - 0.9) - 0.35, p1) * mix(0.3, 3.4, night);          // the frame's light
-      float win = edge(max(abs(q.y - 43.2) - 1.7, abs(q.x) - 44.0), p1) * (1.0 - lineAt(x, 3.4, 0.35, px));
-      albedo = mix(albedo, vec3(0.035, 0.045, 0.05), win);
-      emit += vec3(1.0, 0.85, 0.62) * win * mix(0.05, 1.3, night) * mix(0.75, step(0.25, hash12(vec2(floor(x / 3.4), 3.0))), 1.0 - smoothstep(1.5, 4.0, px));
-      glass = win;
     } else if (part > 5.5) {
       // a block's roof, or the underside where it stands out over the cornice: plate, hatches, a lamp at the edge under it
       vec2 k = floor(vec2(x, h) / vec2(7.0, 5.0));
@@ -574,7 +522,7 @@ const FRAGMENT = /* glsl */ `
     }
     float lit_ = vis * shade;
     vec3 colour = albedo * (uSunLight * max(dot(nn, uSun), 0.0) * lit_ + FILL(vPos, nn) * (0.6 + 0.4 * shade)) + emit;
-    if (part < 0.5 || (part > 1.5 && part < 3.5)) colour += albedo * uGlow * night * 0.12 * exp(-max(h - (part < 0.5 ? 24.0 : 0.0), 0.0) * 0.06);
+    if (part < 0.5 || (part > 1.5 && part < 2.5)) colour += albedo * uGlow * night * 0.12 * exp(-max(h - (part < 0.5 ? 24.0 : 0.0), 0.0) * 0.06);
   #if TIER > 0
     if (glass > 0.0) {   // what the glass mirrors: the Sun in one pane after another, the Earth, the lit land below
       vec2 tilt = (hash22(floor(vec2(x / 3.8, h / 4.0)) + 0.5) - 0.5) * 0.012;
@@ -674,7 +622,6 @@ export function wallMesh(light, maps, around, tier) {
         G.quad([P(a, y0, h), P(b, y0, h), P(b, y1, h), P(a, y1, h)], upOf((a + b) / 2), [[a, 0, PART.tread], [b, 0, PART.tread], [b, STEP_W, PART.tread], [a, STEP_W, PART.tread]]);
       }
     });
-    strip(DECK_S0, DECK_S1, Math.max(8, Math.round(around / 12)), (a, b) => upright(a, b, side * HALF, 0, WALL_FOOT, PART.hangar));
     for (const [s, g] of [[DECK_S0, 1], [DECK_S1, -1]]) {   // the ends of the terraces' steps, seen from the deck
       const n = spinOf(s).map((x) => x * g);
       for (let k = 0; k < STEPS; k++) {

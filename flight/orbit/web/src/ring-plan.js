@@ -130,7 +130,7 @@ export function structure(settings, open = false) {
   const ribs = open ? (settings.ribs > 180 ? 180 : 120) : settings.ribs, first = open ? 0 : 0.5;
   for (let j = 0; j < ribs; j++) {
     const a = ((j + first) / ribs) * TAU, e = round(a);
-    for (const side of [-1, 1]) out.ribs.push(member(at(RING.rim + 4, a, side * (HALF + 5)), at(RING.hull - 4, a, side * (HALF + 5)), 6, 10, e, 0.95));
+    for (const side of [-1, 1]) out.ribs.push(member(at(RING.rim + 4, a, side * (HALF + 6.5)), at(RING.hull - 4, a, side * (HALF + 6.5)), 6, 10, e, 0.95));   // clear of the band's face, which over the deck is the wall's own
     out.stringers.push(member(at(RING.hull + 3, a, -HALF + 2), at(RING.hull + 3, a, HALF - 2), 6, 6, e, 0.9));
   }
   // the hub: the collar's gussets to each spoke, the radiators between the spokes
@@ -207,11 +207,8 @@ export function lights(settings, open = false) {
   for (let j = 0; j < 12; j++) add(spin, at(60, (j / 12) * TAU, -HUB_PORT_M - 2), [9, 9, 9], 2.4, [1.2, j / 12, 0.18]);
   for (let j = 0; j < 4; j++) add(spin, at(RING.hub - 6, (j / 4) * TAU + Math.PI / 4, -HUB_PORT_M - 2), [10, 10, 10], 2.6, [2.0, 0.5, 0.06]);
   for (const r of radiators()) add(spin, at(r.r1 + 4, r.a, (r.y0 + r.y1) / 2), [10, 10, 10], 2.4, [3.0, r.a / TAU, 0.05]);
-  // the deck: a row along each edge, clear of the centreline and its pads; the hangar doors' outlines
-  // and the windows over them; a red beacon at each bulkhead's top corners
-  for (let s = -DECK.arc / 2 + 25; s <= DECK.arc / 2 - 25; s += 50) {
-    for (const side of [-1, 1]) add(spin, at(RING.floor - 1.5, DECK_A + s / RING.floor, side * (INNER - 40)), [4, 6, 9], 1.8);
-  }
+  // the bulkheads at the deck's ends: the hangar doors' outlines and the windows over them; a red beacon at each one's
+  // top corners (the deck's own lamps are ring-deck-lamps.js's)
   for (const b of open ? [] : bulkheads()) {
     const pull = -b.side * (2 / RING.floor);   // a couple of metres out from the face, over the deck
     for (let y = -DECK_DOOR.half; y <= DECK_DOOR.half; y += 20) add(spin, at(DECK_DOOR.top - 3, b.face + pull, y), [9, 7, 3.5], 1.8);

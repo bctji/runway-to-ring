@@ -223,7 +223,8 @@ export const fx = {
     g[7] = 0.9 * night; tint[7].set(0.62, 1.0, 0.55);
     craft.uniforms.uNight.value = night;
     const lampsUp = onDeck && floor.height < 120 ? 1 - floor.height / 120 : 0;
-    craft.uniforms.uFill.value.set(0.34, 0.37, 0.42).multiplyScalar(lampsUp * (inRing || !lit ? 1 : 0.8));
+    if (ctx.deckBounce) craft.uniforms.uFill.value.set(...ctx.deckBounce);                     // what the Ring's lit plating gives back (ring-deck-view.js)
+    else craft.uniforms.uFill.value.set(0.34, 0.37, 0.42).multiplyScalar(lampsUp * (inRing || !lit ? 1 : 0.8));
     craft.uniforms.uSunAt.value.set(...sunCraft);
     craft.uniforms.uCabin.value.set(0.10, 0.16, 0.19).multiplyScalar(0.35 + 0.65 * night);
     if (this.panel) {   // painted ten times a second for a pilot, twice for whoever looks in from near by, else not at all
