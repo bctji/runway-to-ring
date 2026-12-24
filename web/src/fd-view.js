@@ -248,10 +248,11 @@ export const fd = {
     const v = ctx.core.tv, vectoring = v && v.flying > 0.5 && !(v.free > 0.5 && !(ctx.past > 0));   // its own instrument stands there, and the crew's guidance is for another law; free hands on their wing can follow it
     if (stunt(s)) this.stunt = s.t;
     const playing = this.mode !== 'always' && s.t >= this.stunt && s.t - this.stunt < CALM_S;   // by the flight's clock: a flight begun again has done none
-    const shown = fdShown(s, this.mode) && !playing && !vectoring && !ctx.onApproach && !(ctx.range && ctx.range.among) && !ctx.atSea;   // on the way into the Ring the autoland's instrument has the cues (autoland-view.js); and among mountains or low over the Gulf nobody wants the way to orbit
+    const hovering = Boolean(ctx.core.hover) && ctx.core.hover.on > 0.5;   // it goes nowhere, and there is nowhere to be shown the way to
+    const shown = fdShown(s, this.mode) && !playing && !vectoring && !hovering && !ctx.onApproach && !(ctx.range && ctx.range.among) && !ctx.atSea;   // on the way into the Ring the autoland's instrument has the cues (autoland-view.js); and among mountains or low over the Gulf nobody wants the way to orbit
     const dev = ilsDeviation(this.geometry, ctx.P, s.alt);
     const flying = Math.round(s.auto) === AUTO.off || (Math.round(s.auto) === AUTO.return && s.alt < 8000) || this.mode === 'always';
-    const ils = this.mode !== 'off' && flying && !vectoring && ilsShown(s, dev, this.geometry) ? dev : null;
+    const ils = this.mode !== 'off' && flying && !vectoring && !hovering && ilsShown(s, dev, this.geometry) ? dev : null;
     this.state = { shown, ils };
     // the path in the world, placed from the eye like the field (main.js)
     const lit = 1 - (ctx.quiet || 0);   // for who flies by them, or might: not over the picture of somebody who only watches
