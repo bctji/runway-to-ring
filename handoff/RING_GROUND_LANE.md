@@ -67,7 +67,10 @@ Next, in the order that changes the picture most:
    with each part hidden in turn, about half of medium is the land from the air.
 2. The roofed world is as it was: `ground-near.js` needs a place with OpenPlace's questions answered from the walk core's plan.
 3. Terraces to walk on: the walk lane was asked to move the core's bound from 434 to 470 m; stairs and boxes are this lane's.
-4. Trunks solid, once ring-scenery's plant() is one list at every tier (they are making it); a square round each lift (asked).
+4. Trunks solid. ring-scenery's list is ready, the same at every tier: lane/ring-scenery 1bf6184, `web/src/ring-wood.js`, not merged
+   here yet. `treesIn(i)` gives the 64 m stretch i as { data, count, alone }, planted when first asked for. `treesNear()` in
+   `ground-plan.js` is to ask it (t from 0 to count, id i * 4096 + t) in place of `plant()`, which plants all 162,000 at once
+   and takes 0.6 s; and `ground-solid.js` is to give all of `treesIn(i)` as posts. A square round each lift was asked for too.
 5. Water: lamps in it by night, a livelier surface. Washing lines, a tram, steam. A cold look by fresh eyes.
 6. Never yet run on a real card, nor through Direct3D.
 
