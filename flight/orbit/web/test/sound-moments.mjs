@@ -3,6 +3,7 @@
 // { seconds, start(L), before(L, t) each frame ahead of the core's steps, each(L, t) after them }. MIT.
 
 import { RE, siteAxes } from '../src/frames.js';
+import { Nearing } from '../src/score-near.js';
 import { SCENE } from '../src/scenes-cards.js';
 import { alongShore, crestAhead, greatAt } from '../src/sea-level.js';
 
@@ -81,6 +82,16 @@ export const MOMENTS = {
       Object.assign(L.core.s, L.stands, { throttle: L.args.throttle || 0, onGround: 1, tas: 0, mach: 0, qbar: 0, vs: 0, alpha: 0, g: 1, gear: 1, crashed: 0, auto: 0 });
       Object.assign(k, { x: 0, y: 0, near: 1, over: Math.max(2, (L.args.over || 42) - h), waveAway: k.wave > 0.5 ? along - k.waveCrest - crestAhead(aside) : 0 });
       if (Math.round(60 * t) % 300 === 0) L.log(`${k.waveEta.toFixed(0)} s to the crest: water ${h.toFixed(0)} m, gone ${L.core.rig.gone}`); } },
+  // coming nearer: the craft held as it is, and the way to a place halved each nine seconds, from args.from m: the Ring in the quiet above the air (and at 45 s its port), or with args.pass the mountains, at cruise
+  nearing: { seconds: 66, start: (L) => {
+    const a = L.args;
+    if (a.pass) { L.core.m._oc_scene(SCENE.gulf); L.core.read(); L.n = new Nearing(L.ctx.START).at.pass; } else { L.toOrbit(); L.core.auto(L.AUTO.off); L.core.read(); }
+    L.hold = true; L.t0 = L.core.s.t; Object.assign(L.core.s, { gear: 0, throttle: a.pass ? a.thr ?? 0.3 : 0, ...(a.pass ? { tas: 200, mach: 0.6, qbar: 22000, onGround: 0 } : {}) }); },
+    before: (L, t) => {
+      const s = L.core.s, a = L.args, d = (a.from ?? 20e3) * 2 ** (-(a.pass ? t : Math.min(t, 45)) / 9);
+      s.t = L.t0 + t;
+      if (a.pass) Object.assign(s, { siteE: L.n[0] + d, siteN: L.n[1], siteU: L.n[2] + 700, alt: 3000 });
+      else { Object.assign(s, { ringE: s.siteE + d, ringN: s.siteN, ringU: s.siteU, ringRange: d }); L.core.dock.docked = t > 45 ? 1 : 0; } } },
   // between the gorge's walls, args.along m into the Way and args.up over the river, the craft held there: half throttle, and at 4 s none
   gorge: { seconds: 12, start: (L) => {
     const a = L.args, m = L.core.m, p = m._oc_range_way_out() / 8, n = m._oc_range_way_out_len(), w = m.HEAPF64.subarray(p, p + n), A = siteAxes(37.5, -105.5);
