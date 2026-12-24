@@ -11,7 +11,7 @@ namespace rtr {
 // Things pressed once.
 enum class Press : int {
     Crew, Approach, Orbit, Dock, Deck, Takeoff, Return, Autoland, Show,
-    Gear, Brake, NextView, Slower, Faster,
+    Gear, Brake, Guard, NextView, Slower, Faster,
     Hold0, Hold1, Hold2, Hold3, Hold4, Hold5, NextHold,
     Full, Cut, Restart, Director, Vectoring, World, NextScene, Tour,
     Walk, Ball,

@@ -19,7 +19,7 @@ endif()
 # and says nothing. The core's state is 17 KB, and is copied on the stack by a crew that looks ahead and by a start point that
 # may have to be put back: on 2026-12-23 what the page flies went 52 KB deep, measured, and two tests' own copies went over.
 if(EMSCRIPTEN)
-  add_link_options(-sSTACK_SIZE=1048576)
+  add_link_options(-sSTACK_SIZE=1048576 -sSTACK_OVERFLOW_CHECK=1)   # and it says so, should a megabyte ever not do
 endif()
 
 # The core is every core/*.cpp, for the library and the page's two modules alike: a part is its source there, its header

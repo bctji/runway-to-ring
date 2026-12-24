@@ -57,7 +57,7 @@ double dock(int i) { return oc_dock_out()[i]; }
 double deck(int i) { return oc_deck_out()[i]; }
 double ret(int i) { return oc_return_out()[i]; }
 
-const char* NAMES[OC_SCENE_COUNT] = {"the runway", "over Dallas", "long final", "the edge of space", "in orbit", "the port", "the approach", "the hover", "the deck", "the entry"};
+const char* NAMES[OC_SCENE_COUNT] = {"the runway", "over Dallas", "long final", "the edge of space", "in orbit", "the port", "the approach", "the hover", "the deck", "the entry", "the glide"};
 
 // Every scene there is.
 std::vector<int> scenes() {
@@ -162,7 +162,7 @@ void eachIsWhereItSays() {
         const oc::State& g = oc::g;
         CHECK(finite(), "%s: a readout is not a number", NAMES[s]);
         CHECK(get(OC_CRASHED) == 0, "%s: starts crashed", NAMES[s]);
-        CHECK(g.prop > 0 && g.prop <= oc::M_PROP0 && g.thr >= 0 && g.thr <= 1, "%s: %.0f kg, throttle %.3f", NAMES[s], g.prop, g.thr);
+        CHECK((g.prop > 0 || s == OC_SCENE_GLIDE) && g.prop <= oc::M_PROP0 && g.thr >= 0 && g.thr <= 1, "%s: %.0f kg, throttle %.3f", NAMES[s], g.prop, g.thr);
         CHECK(std::fabs(g.q.w * g.q.w + g.q.x * g.q.x + g.q.y * g.q.y + g.q.z * g.q.z - 1) < 1e-12, "%s: the attitude is no rotation", NAMES[s]);
         CHECK(oc::hands.gearDown == g.gear, "%s: the hands hold the gear %d, it is %d", NAMES[s], oc::hands.gearDown, g.gear);
         CHECK(g.dock.autoBefore == g.autoMode && g.deck.autoBefore == g.autoMode, "%s: a refused crew would hand the craft to %d or %d, not %d",
@@ -188,6 +188,18 @@ void eachIsWhereItSays() {
                     get(OC_GEAR) > 0 ? "down" : "up");
         CHECK(out > 14000 && out < 18000 && std::fabs(get(OC_ALT) - path) < 0.5 && std::fabs(across) < 0.5, "%.0f m out, %.1f m up, %.2f m off", out, get(OC_ALT), across);
         CHECK(std::fabs(get(OC_HDG_DEG) - HDG) < 0.2 && get(OC_GEAR) == 1 && get(OC_AUTO) == OC_AUTO_OFF, "heading %.2f", get(OC_HDG_DEG));
+    }
+
+    oc_scene(OC_SCENE_GLIDE);
+    {
+        const V3 p{get(OC_SITE_E), get(OC_SITE_N), get(OC_SITE_U)};
+        const double out = ret(OC_RET_RANGE), across = p.x * std::cos(HDG * D2R) - p.y * std::sin(HDG * D2R);
+        std::printf("  the glide: %.2f km out, %.0f m up, %.2f m off the line, %.0f m/s, sinking %.1f, %.0f kg in the tank\n", out / 1000, get(OC_ALT), across, get(OC_TAS), -get(OC_VS), get(OC_PROP));
+        CHECK(std::fabs(out - 12000) < 1 && std::fabs(get(OC_ALT) - 2700) < 1 && std::fabs(across) < 0.5 && get(OC_PROP) == 0 && get(OC_AUTO) == OC_AUTO_OFF, "%.0f m out, %.0f m up, %.0f kg", out, get(OC_ALT), get(OC_PROP));
+        // there is no drive: the throttle opened gives nothing
+        oc_controls(0, 0, 0, 1, 0, 0, 0, 0, 0);
+        oc_step(100);
+        CHECK(get(OC_THROTTLE) == 0 && get(OC_PROP) == 0, "the drive gives %.2f on an empty tank", get(OC_THROTTLE));
     }
 
     oc_scene(OC_SCENE_EDGE);
@@ -243,7 +255,7 @@ void eachIsWhereItSays() {
 // ---- in balance ----------------------------------------------------------------------------------------------------
 
 // Left alone with the hands as the scene has them, each goes on as it is for ten seconds: level over Dallas and on
-// final, holding off the port, still over the pad and on it, the entry's nose where the entry has it. A scene set a little wrong falls, climbs,
+// final, down its slope with no drive, holding off the port, still over the pad and on it, the entry's nose where the entry has it. A scene set a little wrong falls, climbs,
 // turns or lurches; the bounds are what a person would not notice.
 void startsInBalance() {
     oc_reset(LAT, LON, HDG);
@@ -263,6 +275,16 @@ void startsInBalance() {
         CHECK(std::fabs(get(OC_ALT) - alt) < 1 && std::fabs(across) < 0.2, "%+.2f m of height, %+.2f m off the line", get(OC_ALT) - alt, across);
     }
 
+    oc_scene(OC_SCENE_GLIDE);
+    {   // down its slope at its speed, the weight as it should be: what the slope takes off one g, and no lurch
+        const double v = get(OC_TAS), slope = std::asin(-get(OC_VS) / v), from = ret(OC_RET_RANGE), high = get(OC_ALT);
+        double lurch = 0, was = get(OC_G);
+        for (int i = 0; i < 500; ++i) { oc_step(1); lurch = std::fmax(lurch, std::fabs(get(OC_G) - was)); was = get(OC_G); }
+        const double ratio = (from - ret(OC_RET_RANGE)) / (high - get(OC_ALT));
+        std::printf("  the glide, 10 s hands off: %+.2f m/s, %.2f m along for each down (set for %.2f), %.4f g, never changing by more than %.1e in a step\n", get(OC_TAS) - v, ratio, 1 / std::tan(slope), get(OC_G), lurch);
+        CHECK(std::fabs(get(OC_TAS) - v) < 1 && std::fabs(ratio * std::tan(slope) - 1) < 0.02 && lurch < 0.002, "%+.2f m/s, %.2f to 1, %.4f g in a step", get(OC_TAS) - v, ratio, lurch);
+    }
+
     oc_scene(OC_SCENE_PORT);
     oc_step(500);
     std::printf("  off the port, 10 s hands off: %.3f m from the hold point, still lined up to %.1e degrees\n", get(OC_PORT_RANGE), dock(OC_DOCK_ANGLE_DEG));
@@ -270,15 +292,22 @@ void startsInBalance() {
 
     oc_scene(OC_SCENE_APPROACH);
     {   // down the path from the first step, with no lurch; and on to the pad
-        double off = 0, lurch = 0, was = get(OC_G);
+        double off = 0, lurch = 0, was = get(OC_G), nod = 0;
+        auto pitch = [] {   // the nose over the floor's level there
+            const V3 d = oc::g.r - oc::ringPos(get(OC_T)), out = oc::unit(d - oc::ring.axis * oc::dot(d, oc::ring.axis));
+            return std::asin(oc::clampd(-oc::dot(oc::rot(oc::g.q, {1, 0, 0}), out), -1, 1)) / D2R;
+        };
+        const double nose = pitch();
         for (int i = 0; i < 500; ++i) {
             oc_step(1);
+            nod = std::fmax(nod, std::fabs(pitch() - nose));
             off = std::fmax(off, std::fabs(oc_autoland_out()[OC_AL_GS_M]));
             lurch = std::fmax(lurch, std::fabs(get(OC_G) - was));
             was = get(OC_G);
         }
         while (get(OC_AUTO) == OC_AUTO_AUTOLAND && get(OC_T) < 1400) oc_step(10);
         std::printf("  the approach, 10 s: %.1e m off the path at the most, the weight never changing by more than %.1e g in a step; down at %.0f s, verdict %.0f\n", off, lurch, get(OC_T) - 1230, deck(OC_DECK_TD_VERDICT));
+        CHECK(nod < 0.1, "the cabin, turning with the path 1.6 degrees a second, nods by %.2f degrees", nod);
         CHECK(off < 0.05 && lurch < 0.002 && deck(OC_DECK_TD_VERDICT) == OC_DECK_V_LANDED && get(OC_CRASHED) == 0, "%.3f m off, %.4f g in a step, verdict %.0f", off, lurch, deck(OC_DECK_TD_VERDICT));
     }
 

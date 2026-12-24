@@ -17,6 +17,7 @@
 #include "orbit_deck.h"
 #include "orbit_dock.h"
 #include "orbit_fd.h"
+#include "orbit_guard.h"
 #include "orbit_return.h"
 #include "orbit_ring_air.h"
 #include "orbit_scene.h"
@@ -46,6 +47,7 @@ struct Snapshot {
     double autoland[OC_AL_COUNT] = {};
     double tv[OC_TV_COUNT] = {};
     double show[OC_SHOW_COUNT] = {};
+    double guard[OC_GUARD_COUNT] = {};
     double boom[OC_BOOM_COUNT] = {};
     double ears[OC_BOOM_EARS * OC_BOOM_EAR_COUNT] = {};   // the sonic boom's listeners, one after another (orbit_boom.h)
     double parts[OC_CRAFT_COUNT] = {};                    // what the craft's own surfaces and thrusters are doing (orbit_craft.h)

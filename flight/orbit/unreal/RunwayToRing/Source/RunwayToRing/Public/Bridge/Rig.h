@@ -1,7 +1,7 @@
 // Rig.h - the craft's parts that move, and where each is: the elevons and the rudders, the drive's two swivelling ducts,
-// the gear with its wheels and doors, the lift jet's and the roll posts' doors, the docking probe.
+// the gear with its wheels and doors, the lift jet's and the roll posts' doors, the docking probe; and in the cockpit the stick and the throttle's lever.
 //
-// The page's craft is drawn on forty bones (web/src/craft-shape.js), and its exported file has a node for each, by name.
+// The page's craft is drawn on forty-three bones (web/src/craft-shape.js), and its exported file has a node for each, by name.
 // This poses them from the core's readouts as the page does: Motion says where every actuator is (craft-motion.js: a leg
 // takes seconds to swing, an elevon a tenth of one, a wheel spins on after it has left the ground), pose turns that into a
 // place and a turn for each bone. All by the flight's own clock, so it is the same at any frame rate and stands when the
@@ -15,7 +15,7 @@
 
 namespace rtr {
 
-constexpr int BONES = 40;
+constexpr int BONES = 43;
 // The bones' names, in the page's order (BONES); and which one has a name, -1 for none.
 RTR_API const char* boneName(int bone);
 RTR_API int boneNamed(const char* name);
@@ -30,8 +30,10 @@ struct Actuators {
     double rudder[2] = {};            // rad, + trailing edge right
     double swivel = 0;                // rad, the ducts, 0 aft to a quarter turn down
     double gimbalPitch = 0, gimbalYaw = 0;   // rad, their last joints: the exhaust up, and right
+    double gimbalRoll = 0;            // rad, and set apart: the right one's up and the left one's down
     double jet = 0;                   // 0 to 1, the lift jet's and the roll posts' doors
     double probe = 0;                 // 0 stowed to 1 out
+    double stick[2] = {}, lever = 0;  // the stick back and to the right, and the throttle, by share. (The pilot sits still; where the eye is theirs, they are not drawn: an engine hides that part)
 };
 
 // Each bone's place and turn in the craft's actor, cm: what takes a point of it from where it was drawn to where it is.

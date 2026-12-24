@@ -34,6 +34,7 @@ Vec3 wayOf(const Moment& m, double pitchDeg, double headingDeg, double siteLat) 
 }   // namespace
 
 Desk::Desk(Link* link, const Options& options) : link_(link), options_(options), sketch_(options.sketch), air_(airTable()) {
+    guard_ = options.guard;
     ask(command(options_.start));
 }
 
@@ -44,6 +45,7 @@ bool Desk::ask(const Command& c, Asked what, int detail) {
     if (c.call == Call::Auto) expect_ = (int)c.a[0];
     if (c.call == Call::Auto && expect_ != OC_AUTO_OFF) crew_ = expect_;
     if (c.call == Call::Start) crew_ = OC_AUTO_CREW;
+    if ((c.call == Call::Start || c.call == Call::Scene) && guard_) { next_.add(command(Call::Guard, 1)); ++sent_; }   // a flight starts with it off: asked for in the same breath, before a step is flown
     if (c.call == Call::Undock) expect_ = OC_AUTO_OFF;
     pushed_ = true;
     return true;
@@ -84,6 +86,7 @@ const SceneView SCENE_VIEWS[] = {
     {View::Chase, PI_D, 0.2, 62, false},     // hovering: past the tail, the way it flies (the deck's own view looks at the nose)
     {View::Chase, PI_D, 0.16, 62, false},    // on a pad
     {View::Chase, 0.55, 0.18, 80, false},    // coming home
+    {View::Chase, 0, 0.37, 62, true},        // the tank dry: high enough to see the runway over the fins, all the way down
 };
 static_assert(sizeof SCENE_VIEWS / sizeof SCENE_VIEWS[0] == OC_SCENE_COUNT, "a view for each start point");
 
@@ -281,7 +284,7 @@ bool Desk::walkTakes(Press p) {
             say(no == OC_WALK_NO_NONE    ? "The crew is still bringing the craft to rest"
                 : no == OC_WALK_NO_DRIVE ? "The drive is lit: shut it down first, then step out (X)"
                 : no == OC_WALK_NO_AIR   ? "This Ring's deck is in a vacuum: nobody steps out onto it. The open Ring has air on its floor (F7, before you fly there)"
-                                         : "The walk starts docked at the hub, or standing on the open Ring's deck with the drive off");
+                                         : "The walk starts at the Ring's hub: dock there first (T, then P); or on a pad of the open Ring, the drive off");
             return true;
         }
         ask(command(Call::WalkFrom, walkFrom_));
@@ -436,6 +439,11 @@ void Desk::flightTakes(Press p) {
         if (crewFlies()) break;
         hands_.brake = hands_.brake > 0 ? 0 : 1;
         say(hands_.brake > 0 ? "Brakes on" : "Brakes off");
+        break;
+    case Press::Guard:
+        guard_ = !guard_;
+        ask(command(Call::Guard, guard_ ? 1 : 0));
+        say(guard_ ? "Guard on: it will not let you fly into the ground" : "Guard off: the ground is real now");
         break;
     case Press::Full: if (!crewFlies()) hands_.throttle = 1; break;
     case Press::Cut: if (!crewFlies()) hands_.throttle = 0; break;
@@ -646,6 +654,8 @@ void Desk::notice(const Snapshot& was) {
         const std::string words = vectoringSays(vectoring(was), vectoring(s), s);
         if (!words.empty()) say(words);
     }
+    const std::string kept = guardSays(was, s);
+    if (!kept.empty()) say(kept);
     // the display's figures, each from its own seat, taken as it begins; the craft brought to the next is seen from the last one's
     if (who != OC_AUTO_SHOW) { showLooks_ = fromField_ = false; figure_ = -1; }
     else if (whole(s.show[OC_SHOW_FIGURE]) != figure_ && s.show[OC_SHOW_SETTING] < 0.5) {
@@ -840,12 +850,17 @@ void Desk::draw(double seconds, double f) {
 
     p.view = view_;
     p.actuators = motion_.step(s);
+    if (flier() == OC_AUTO_OFF && !p.walking) {   // a person's own hands are on them
+        p.actuators.stick[0] = hands_.pitch;
+        p.actuators.stick[1] = hands_.roll;
+    }
     pose(p.actuators, p.bones);
     p.plume = plume(s);
     for (int k = 0; k < 2; ++k) p.plumes[k] = plumePlace(p.plume, ductMouth(k ? 1 : -1, p.actuators));
     p.sound = sound(frame_.before, s, p.walking || view_ == View::Cockpit, skip_ == Skip::None ? clock_.warp() : 100);
     effectValues(p.plume, p.sound, p.effects);
     mark(m);
+    sign(seconds, c);
 
     p.playing = frame_.playing;
     p.warp = clock_.warp();
@@ -900,6 +915,48 @@ void Desk::mark(const Moment& m) {
         const double s0 = OC_DECK_ANGLE_DEG * RAD * OC_RING_FLOOR_M + (s.deck[OC_DECK_PAD] - (OC_DECK_PADS - 1) / 2.0) * OC_DECK_PAD_SPACING_M;
         p.pad = at(m.ring.out(fromFloor({s0, 0, 0})));
     }
+}
+
+// The guard's sign, as the page has it (guard-hud.js, followClose and handsAt; guard-view.js, update).
+void Desk::sign(double seconds, const Camera& c) {
+    constexpr double OPEN_AT = 118 * RAD, HAND = 38 * RAD, HELD = 78 * RAD, TAKES_S = 0.18, LETS_GO_S = 0.55;
+    const Snapshot& s = now();
+    const double* g = s.guard;
+    const double dt = std::fmin(0.1, seconds), close = g[OC_GUARD_ON] > 0.5 && whole(g[OC_GUARD_SILENT]) == OC_GUARD_NO_NONE ? g[OC_GUARD_CLOSE] : 0;
+    // the seconds run evenly, but a look at the ground can jump from one step to the next: the hands follow without a start
+    closed_ += std::copysign(std::fmin(std::fabs(close - closed_), (close > closed_ ? 6 : 2.5) * dt), close - closed_);
+    if (g[OC_GUARD_FLYING] > 0.5) { held_ = held_ < 0 ? 0 : held_ + dt; gone_ = -1; }
+    else if (held_ >= 0) { held_ = -1; gone_ = 0; }
+    else if (gone_ >= 0) gone_ = gone_ + dt > 2 ? -1 : gone_ + dt;
+    // the way it bends the path, on the screen; straight at the eye or away from it, the last there was
+    const Vec3 way{g[OC_GUARD_WAY_E], g[OC_GUARD_WAY_N], g[OC_GUARD_WAY_U]}, right = cross(c.ahead, c.up);
+    const double x = dot(way, right), y = dot(way, c.up);
+    if (std::hypot(x, y) > 0.15) bends_ = std::atan2(-y, x);
+
+    GuardSign& o = pic_.guard;
+    double lead = OPEN_AT * (1 - clamp(closed_, 0, 1)), reach = HAND;
+    o.seen = std::fmin(1, std::fmax(0, closed_) * 4);
+    if (held_ >= 0) {
+        const double k = std::fmin(1, held_ / TAKES_S);
+        lead = 0;
+        reach = HAND + (HELD - HAND) * k * (2 - k);
+        o.seen = 1;
+    } else if (gone_ >= 0 && gone_ < LETS_GO_S) {   // opened again, and gone
+        const double k = gone_ / LETS_GO_S, soft = k * (2 - k);
+        lead = std::fmin(lead, OPEN_AT * soft);
+        reach = HELD + (HAND - HELD) * soft;
+        o.seen = std::fmax(o.seen, 1 - k);
+    }
+    if (pic_.walking || s.out[OC_CRASHED] > 0) o.seen = 0;
+    const double foot = bends_ + PI_D;
+    o.way = bends_;
+    o.from[0] = foot + lead;
+    o.to[0] = foot + lead + reach;
+    o.from[1] = foot - lead - reach;
+    o.to[1] = foot - lead;
+    o.holds = held_ >= 0;
+    o.hopeless = g[OC_GUARD_HOPELESS] > 0.5;
+    o.doing = guardDoing(whole(g[OC_GUARD_DOING])) + (g[OC_GUARD_LOAD] > 1.5 ? T_DOT + fixed(g[OC_GUARD_LOAD], 1) + " g" : "");
 }
 
 // ---- tapes ----

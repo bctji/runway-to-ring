@@ -45,6 +45,18 @@ struct Mark {
     Vec3 at;
 };
 
+// The guard's sign (web/src/guard-hud.js): a pair of hands about the mark of the way the craft goes, two arcs on the ground's
+// side that close on each other as the seconds run out in which a pilot could still pull out first, meet when the guard takes
+// the craft, and hold it there, open upward, while it flies. Angles in radians on a screen whose y goes down.
+struct GuardSign {
+    double seen = 0;             // 0 to 1, how clearly; under 0.02 there is nothing to draw
+    double from[2] = {}, to[2] = {};
+    double way = 0;              // the way it bends the path
+    bool holds = false;          // it has the craft: an arrow along `way`, and `doing` beside it
+    bool hopeless = false;       // and it may not be enough
+    std::string doing;
+};
+
 struct Picture {
     bool ready = false;          // false until the first Frame is here: there is nothing to draw yet
     bool cut = true;             // the view has jumped since the last frame: whatever is blended between frames must not be
@@ -77,6 +89,7 @@ struct Picture {
     Sound sound;
     float effects[EFFECTS] = {};        // both, by effectNames()
 
+    GuardSign guard;
     std::vector<std::string> lines;     // the readouts
     Status status;
     std::string say;                    // the last thing said, while it is fresh
@@ -96,6 +109,7 @@ struct Options {
     double patience = 0.002;    // s the game waits for its Frame before it draws on without
     Still still = Still::Field;
     bool sketch = true;
+    bool guard = true;          // the guard is asked for as each flight begins, as the page asks: the core by itself starts without
 };
 
 class Desk {
@@ -161,6 +175,7 @@ private:
     void notice(const Snapshot& was);                  // what has happened since the last Frame, said
     void draw(double seconds, double f);
     void mark(const Moment& m);
+    void sign(double seconds, const Camera& c);
 
     Link* link_;
     Options options_;
@@ -196,6 +211,9 @@ private:
     bool showRefused_ = false, showLooks_ = false, fromField_ = false;
     int figure_ = -1;
     double lens_ = 0;
+
+    bool guard_ = true;               // the player's wish: asked for again with every flight
+    double closed_ = 0, held_ = -1, gone_ = -1, bends_ = 0;   // the guard's sign: how far its hands have closed, s since it took the craft, s since it gave it back, and which way
 
     bool cut_ = true, help_ = false, sketch_ = true;
     int place_ = 0;                   // which camera, and what stood still, in the last picture: another is a cut

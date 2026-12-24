@@ -4,11 +4,11 @@
 // thrusters that give what is asked and nothing besides. No browser and no three.js. MIT.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { BELL, thrusters } from '../src/craft-shape.js';
 import {
   CHAMBER, CP, DROP, EXIT_MACH, GAMMA, LATENT, R_AIR, R_VAPOUR, SIGMA, TURN_MOST, areaAt, brakeTemp, bulk, burstAt, condensed, contrail, exhaust, follow, hotLight, humidity, leeMist,
-  machAt, plumeBox, plumeLamp, portsFor, saturation, seeded, sheath, splash, suction, tipPull, tyreSmoke, valve, veil,
+  machAt, plumeBox, plumeLamp, portsFor, rim, saturation, seeded, sheath, splash, stopDown, suction, tipPull, tyreSmoke, valve, veil,
 } from '../src/fx-math.js';
 import { flowPast, floorUnder, jetsNow } from '../src/fx-now.js';
 
@@ -34,6 +34,25 @@ test('the exhaust: narrower than its mouth in thick air, as wide where the press
   }
   assert.ok(last.turn > Math.PI / 2 && last.turn < TURN_MOST, 'into nothing it turns past square to the bell, and no further than a gas can');
   assert.ok(Math.abs(areaAt(machAt(CHAMBER / 101325)) * BELL.throat ** 2 - at(0).radius ** 2) < 1e-9, 'the stream\'s area is the one its Mach number needs');
+});
+
+test('in thin air the jet\'s edge leaves the lip at the angle the gas turns there, and bends round to run with the column', () => {
+  for (const h of [12000, 16000, 20000]) {
+    const e = exhaust(1, standard(h).p), step = 1e-4;
+    assert.ok(Math.abs(rim(e, 0) - BELL.exit) < 1e-9, 'from the lip');
+    assert.ok(Math.abs((rim(e, step) - rim(e, 0)) / step - Math.tan(e.turn)) < 0.01, `at ${h} m it leaves at ${((Math.atan((rim(e, step) - rim(e, 0)) / step) * 180) / Math.PI).toFixed(1)} degrees, and the gas turns ${((e.turn * 180) / Math.PI).toFixed(1)}`);
+    let last = 0;
+    for (let x = 0; x < 200; x += 0.5) { const r = rim(e, x); assert.ok(r >= last && r <= 1.35 * e.radius + 1e-9); last = r; }
+    assert.ok(last > 1.3 * e.radius, 'and comes to run beside it');
+  }
+  assert.equal(rim(exhaust(1, 101325), 7), bulk(exhaust(1, 101325), 7), 'squeezed, it has no edge but its own');
+});
+
+test('the camera closes down for a fire, and opens again: less light the fiercer, never none, and all of it when there is none', () => {
+  assert.equal(stopDown(0), 1);
+  let last = 1;
+  for (let s = 0; s <= 1; s += 0.05) { const e = stopDown(s); assert.ok(e <= last && e > 0.3); last = e; }
+  assert.ok(last < 0.5);
 });
 
 test('the diamonds: spaced by Pack\'s rule, strongest where the pressures differ most, none when the drive only idles', () => {
@@ -203,4 +222,24 @@ test('jets: two aft; and jet-borne the lift jet and the posts as well, the one u
   assert.ok(hover.every((j) => j.d[1] < -0.999), 'all down');
   const [left, right] = hover.slice(3);
   assert.ok(left.p[2] < 0 && right.p[2] > 0 && right.power > left.power, 'asked to roll left, the right post pushes that wing up');
+});
+
+// What GLSL leaves undefined, found in a source: a smoothstep whose first edge is the higher, and a square written as a power,
+// which is not a number where what is squared is negative. A card may give anything for either.
+function undefinedGlsl(text) {
+  const found = [];
+  for (const m of text.matchAll(/(?<![.\w])smoothstep\(\s*(-?[0-9.]+)\s*,\s*(-?[0-9.]+)\s*,/g)) if (Number(m[1]) >= Number(m[2])) found.push(m[0]);
+  for (const m of text.matchAll(/(?<![.\w])pow\(/g)) {
+    let i = m.index + m[0].length, depth = 1, comma = i;
+    for (; depth; i++) { const c = text[i]; depth += (c === '(') - (c === ')'); if (c === ',' && depth === 1) comma = i; }
+    if (/^\s*[0-9]*[02468]\.0\s*$/.test(text.slice(comma + 1, i - 1)) && !/^\s*(max|smoothstep|abs|0\.5 \+ 0\.5)/.test(text.slice(m.index + m[0].length, comma))) found.push(text.slice(m.index, i));
+  }
+  return found;
+}
+
+test('no shader of the craft\'s or its effects\' leans on what GLSL leaves undefined', () => {
+  const src = new URL('../src/', import.meta.url), files = readdirSync(src).filter((f) => /^(craft|fx|glow|pipeline)/.test(f));
+  assert.ok(files.length >= 20, `${files.length} files`);
+  for (const f of files) assert.deepEqual(undefinedGlsl(readFileSync(new URL(f, src), 'utf8')), [], f);
+  assert.deepEqual(undefinedGlsl('smoothstep(1.0, 0.5, x) + pow(a - b, 2.0) + pow(max(0.0, a - b), 2.0) + smoothstep(0.5, 1.0, x)'), ['smoothstep(1.0, 0.5,', 'pow(a - b, 2.0)'], 'the scan sees both, and lets the sound ones by');
 });

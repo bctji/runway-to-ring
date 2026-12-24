@@ -10,6 +10,8 @@
 #include "RtrConvert.h"
 #include "RtrSim.h"
 
+#include <cmath>
+
 #include "Quiet.h"
 
 namespace
@@ -75,6 +77,51 @@ void ARtrHud::MarkAt(const rtr::Mark& Mark, const TCHAR* Name, const FLinearColo
 	}
 }
 
+// About the mark of the way the craft goes; where that is out of the picture, about its middle.
+void ARtrHud::DrawGuard(const rtr::Picture& Picture)
+{
+	const rtr::GuardSign& Sign = Picture.guard;
+	if (Sign.seen < 0.02)
+	{
+		return;
+	}
+	float X = Canvas->ClipX * 0.5f, Y = Canvas->ClipY * 0.46f;
+	if (Picture.way.shown)
+	{
+		const FVector At = Project(rtr::ToUnreal(Picture.way.at), true);
+		if (At.Z > 0.0 && FMath::Abs(At.X - Canvas->ClipX * 0.5) < Canvas->ClipX * 0.4 && FMath::Abs(At.Y - Canvas->ClipY * 0.5) < Canvas->ClipY * 0.36)
+		{
+			X = static_cast<float>(At.X);
+			Y = static_cast<float>(At.Y);
+		}
+	}
+	const float Radius = 54.0f, Thick = Sign.holds ? 4.0f : 3.0f;
+	FLinearColor Colour = Sign.hopeless ? FLinearColor(1.0f, 0.2f, 0.15f, 1.0f) : Sign.holds ? Green : Amber;
+	Colour.A = static_cast<float>(Sign.seen);
+	const auto Point = [X, Y](double Angle, double Out) { return FVector2D(X + Out * std::cos(Angle), Y + Out * std::sin(Angle)); };
+	const auto Stroke = [this, &Colour, Thick](const FVector2D& A, const FVector2D& B)
+	{
+		DrawLine(static_cast<float>(A.X), static_cast<float>(A.Y), static_cast<float>(B.X), static_cast<float>(B.Y), Colour, Thick);
+	};
+	for (int32 Hand = 0; Hand < 2; ++Hand)
+	{
+		const int32 Pieces = 12;
+		for (int32 Piece = 0; Piece < Pieces; ++Piece)
+		{
+			const double Step = (Sign.to[Hand] - Sign.from[Hand]) / Pieces;
+			Stroke(Point(Sign.from[Hand] + Step * Piece, Radius), Point(Sign.from[Hand] + Step * (Piece + 1), Radius));
+		}
+	}
+	if (Sign.holds)
+	{
+		// the way it takes the craft, and what it is doing
+		Stroke(Point(Sign.way + 0.35, Radius * 0.72), Point(Sign.way, Radius * 0.95));
+		Stroke(Point(Sign.way, Radius * 0.95), Point(Sign.way - 0.35, Radius * 0.72));
+		Say(TEXT("GUARD"), X + Radius + 22.0f, Y - 18.0f, 13, Colour);
+		Say(rtr::ToText(Sign.doing), X + Radius + 22.0f, Y + 2.0f, 10, Ink);
+	}
+}
+
 void ARtrHud::DrawHUD()
 {
 	Super::DrawHUD();
@@ -92,6 +139,7 @@ void ARtrHud::DrawHUD()
 		return;
 	}
 
+	DrawGuard(*Picture);
 	MarkAt(Picture->way, TEXT(""), Green, 12.0f, false);
 	MarkAt(Picture->nose, TEXT(""), Ink, 14.0f, true);
 	MarkAt(Picture->director, TEXT(""), Magenta, 18.0f, false);

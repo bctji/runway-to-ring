@@ -6,8 +6,8 @@
 // thing an engine can be handed. So here the same plan is made solid. The ground is cut in triangles, each the colour the
 // page's paint has at its middle, gathered into a few tones of each kind; the water is a sheet at its level, and the shore
 // is where the two meet; the ways are strips laid on the ground; every house stands, with its own walls and roof; of the
-// trees as many as the tier says, the page's own thinning of its woods, each a few faces; and the walls have their
-// arcade, their galleries between piers, their band of tile and their parapet. Close to, it is a model of the place; the
+// trees as many as the tier says, the page's own thinning of its woods, each a few faces; and the walls
+// are the page's blocks of stone. Close to, it is a model of the place; the
 // maps and lists are there to make the place from.
 //
 // Places are the page's: s metres round the floor from spoke 0, spinward; c metres along the axis; h metres over the floor.
@@ -16,12 +16,12 @@
 import { Buffer } from 'node:buffer';
 
 // What each tier has of it. cell: the ground's cells along the band and across, m; tones: the most tones to a kind;
-// trees: how many; bays: whether the walls have their piers; round: how finely round things are cut.
+// trees: how many; trails: whether the footpaths are drawn.
 export const LAND_TIERS = {
-  low: { cell: [30, 24], tones: 2, trees: 5000, bays: false, trails: false },
-  medium: { cell: [18, 14], tones: 4, trees: 20000, bays: true, trails: true },
-  high: { cell: [12, 10], tones: 5, trees: 45000, bays: true, trails: true },
-  ultra: { cell: [8, 7], tones: 6, trees: 90000, bays: true, trails: true },
+  low: { cell: [30, 24], tones: 2, trees: 5000, trails: false },
+  medium: { cell: [18, 14], tones: 4, trees: 20000, trails: true },
+  high: { cell: [12, 10], tones: 5, trees: 45000, trails: true },
+  ultra: { cell: [8, 7], tones: 6, trees: 90000, trails: true },
 };
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -186,11 +186,11 @@ function ways(P, q, G, whole, parts, F) {
 
 // The page's house: two long walls, two gables, two slopes that go out past them (ring-built.js).
 function houses(P, parts, F) {
-  const { Houses } = P.built, names = { wall: new Map(), roof: new Map() }, named = (kind, c) => { const k = c.join(), m = names[kind]; if (!m.has(k)) m.set(k, m.size + 1); return parts.of(`houses: ${kind} ${m.get(k)}`, c); };
-  for (const h of new Houses(P.light(), { houses: 1 }, 0).all) {
-    const [x0, c0, z0, turn] = h.foot, s = Math.atan2(x0, z0) * P.land.RF, foot = P.land.RF - Math.hypot(x0, z0), [l, w, tall, ridge] = h.size, cs = Math.cos(turn), sn = Math.sin(turn);
+  const names = { wall: new Map(), roof: new Map() }, named = (kind, c) => { const k = c.join(), m = names[kind]; if (!m.has(k)) m.set(k, m.size + 1); return parts.of(`houses: ${kind} ${m.get(k)}`, c); };
+  for (const h of P.land.land().houses) {
+    const s = h.s, c0 = h.c, foot = Math.max(0, P.land.heightAt(h.s, h.c)), { l, w, h: tall, ridge } = h, cs = Math.cos(h.a), sn = Math.sin(h.a), wash = P.WASHES[h.tone % P.WASHES.length];
     const at = (x, y, z) => { const along = x * cs - y * sn, across = x * sn + y * cs, o = F.at(s, c0, foot), v = F.way(s, along, across, z); return [o[0] + v[0], o[1] + v[1], o[2] + v[2]]; };
-    const way = (x, y, z) => F.way(s, ...unit([x * cs - y * sn, x * sn + y * cs, z])), wall = named('wall', h.wash), roof = named('roof', h.roof.slice(0, 3));
+    const way = (x, y, z) => F.way(s, ...unit([x * cs - y * sn, x * sn + y * cs, z])), wall = named('wall', wash[Math.floor(h.seed * 7) % wash.length]), roof = named('roof', P.paint.roofOf(h));
     for (const g of [-1, 1]) {
       face(wall, [at(-l / 2, (g * w) / 2, -1.5), at(l / 2, (g * w) / 2, -1.5), at(l / 2, (g * w) / 2, tall), at(-l / 2, (g * w) / 2, tall)], way(0, g, 0));
       face(wall, [at((g * l) / 2, -w / 2, -1.5), at((g * l) / 2, w / 2, -1.5), at((g * l) / 2, w / 2, tall), at((g * l) / 2, -w / 2, tall)], way(g, 0, 0));
@@ -232,46 +232,62 @@ function solid(g, look, parts, both = false) {
 
 // ---- the walls, the yokes and the deck ----
 
-// The parts of ring-walls.js's mesh, by the third number of aAt. Their faces are the page's; the colours are its shader's, by eye.
-const PART = { wall: 0, riser: 1, tread: 2, hangar: 3, end: 4, yoke: 5 };
-const STONE = [0.47, 0.44, 0.385], WALLS = {
+// The rim walls are the page's own mesh (ring-walls.js): blocks of one height and depth and another over the terraces, the plain
+// wall behind them, the yokes across; what a face is, is the third number of its aAt, and its stone's colour is in aStone. The
+// windows are its shader's: here each face has its stone, a little darkened for them.
+const PART = { wall: 0, riser: 1, tread: 2, block: 4, yoke: 5, top: 6 };
+const PLAIN = {
   [PART.riser]: { name: 'terrace walls', colour: [0.3, 0.31, 0.2] }, [PART.tread]: { name: 'terraces', colour: [0.1, 0.15, 0.05] },
-  [PART.end]: { name: 'wall ends', colour: STONE }, [PART.yoke]: { name: 'yokes', colour: [0.5, 0.5, 0.48], roughness: 0.6 },
+  [PART.yoke]: { name: 'yokes', colour: [0.5, 0.5, 0.48], roughness: 0.6 }, [PART.top]: { name: 'wall roofs', colour: [0.3, 0.29, 0.26] },
 };
-// each reach's tile, spoke to spoke (ring-walls.js, reachTile): the Landing's clay, the Lakes' blue, the Fields' corn, the Round Town's copper, the Woods' green, the Gardens' plum
-const TILE = [[0.42, 0.13, 0.06], [0.05, 0.17, 0.32], [0.45, 0.28, 0.05], [0.07, 0.27, 0.23], [0.05, 0.15, 0.07], [0.26, 0.09, 0.28]];
+const NO_MAPS = { colour: null, distance: null, detail: null };   // the land's, which only the page's shaders read
 
-function walls(P, tier, q, parts, F) {
-  const { DECK_S0, DECK_S1, EDGE, RF, ROUND, SPOKE_S, STEPS, STEP_M } = P.land, { HALF, rim } = P.wall, around = P.SETTINGS[tier].ring.around, light = P.light();
-  const m = P.walls.wallMesh(light, around, P.OPEN_TIERS[tier].level), aAt = m.geometry.attributes.aAt;
-  solid(m.geometry, (i) => WALLS[Math.round(aAt.getZ(i))], parts);
-  solid(P.walls.deckMesh(light, { uCraft: {}, uNose: {}, uWing: {} }, around, P.OPEN_TIERS[tier].level).geometry, () => ({ name: 'flight deck', colour: [0.09, 0.09, 0.095], roughness: 0.85 }), parts);
-  // The rim walls' own faces, by the heights their shader has: the arcade of gardens over the terraces, the cornice at the top of
-  // the air, the tile, three galleries of glass with a plain course over each, the parapet.
-  const TALL = RF - rim, foot = STEPS * STEP_M - 1, long = ROUND - (DECK_S1 - DECK_S0), BAY = ROUND / 1440, stone = { name: 'wall stone', colour: STONE };
-  const upright = (y, s0, s1, h0, h1, look) => { const mid = (s0 + s1) / 2; face(parts.of(look.name, look.colour, { ...look }), [F.at(s0, y, h0), F.at(s1, y, h0), F.at(s1, y, h1), F.at(s0, y, h1)], [0, y > 0 ? -1 : 1, 0]); return mid; };
-  const glass = { name: 'wall glass', colour: [0.05, 0.06, 0.07], roughness: 0.12 }, garden = { name: 'wall gardens', colour: [0.1, 0.13, 0.05] };
-  const bands = [[foot, 47, garden], [47, 50, { name: 'cornice', colour: [0.6, 0.575, 0.52] }], [50, 66, null], ...[0, 1, 2].flatMap((g) => [[66 + 74 * g, 126 + 74 * g, glass], [126 + 74 * g, 140 + 74 * g, stone]]), [288, TALL, { name: 'parapet', colour: [0.47, 0.46, 0.44] }]];
-  const bays = Math.round(long / BAY), step = q.bays ? 1 : 6;
-  for (const side of [-1, 1]) for (let b = 0; b < bays; b += step) {
-    const s0 = DECK_S1 + (b / bays) * long, s1 = DECK_S1 + (Math.min(bays, b + step) / bays) * long, reach = Math.floor((((s0 + s1) / 2) % ROUND) / SPOKE_S);
-    for (const [h0, h1, look] of bands) {
-      if (!look) { upright(side * EDGE, s0, s1, h0, h1, { name: `tile ${reach + 1}`, colour: TILE[reach], roughness: 0.35 }); continue; }
-      const open = look === glass ? 7.4 : look === garden ? 7.0 : 0;   // half a window's width, or an arch's: between them the piers are stone
-      if (!q.bays || !open) { upright(side * EDGE, s0, s1, h0, h1, look); continue; }
-      const mid = (s0 + s1) / 2;
-      upright(side * EDGE, s0, mid - open, h0, h1, stone);
-      upright(side * EDGE, mid - open, mid + open, h0, h1, look);
-      upright(side * EDGE, mid + open, s1, h0, h1, stone);
+function walls(P, tier, parts, F) {
+  const around = P.SETTINGS[tier].ring.around;
+  const g = P.walls.wallMesh(P.light(), NO_MAPS, around, P.OPEN_TIERS[tier].level).geometry, { aAt, aStone } = g.attributes, step = 0.06;
+  solid(g, (i) => {
+    const part = Math.round(aAt.getZ(i));
+    if (PLAIN[part]) return PLAIN[part];
+    const c = [aStone.getX(i), aStone.getY(i), aStone.getZ(i)].map((v) => Math.max(step, Math.round(v / step) * step));   // stones near enough alike are one
+    return { name: `wall ${c.map((v) => Math.round(v * 100)).join(' ')}`, colour: c.map((v) => v * 0.8) };
+  }, parts);
+  deck(P, tier, parts, F);
+  shell(P, tier, parts);
+}
+
+// What the band shows to space: the hull, its two ends, and the walls' lips at the rim. In the open world the page draws them with shaders.
+function shell(P, tier, parts) {
+  const { HALF, rim, hull } = P.wall, { EDGE } = P.land, n = P.SETTINGS[tier].ring.around, at = (r, a, y) => [r * Math.sin(a), y, r * Math.cos(a)];
+  const skin = parts.of('hull', [0.33, 0.35, 0.37], { roughness: 0.6, metallic: 0.3 }), ends = parts.of('end walls', [0.42, 0.43, 0.44], { roughness: 0.7, metallic: 0.2 });
+  for (let i = 0; i < n; ++i) {
+    const a = (i / n) * 2 * Math.PI, b = ((i + 1) / n) * 2 * Math.PI, m = (a + b) / 2, out = [Math.sin(m), 0, Math.cos(m)];
+    face(skin, [at(hull, a, -HALF), at(hull, b, -HALF), at(hull, b, HALF), at(hull, a, HALF)], out);
+    for (const side of [-1, 1]) {
+      face(ends, [at(rim, a, side * HALF), at(rim, b, side * HALF), at(hull, b, side * HALF), at(hull, a, side * HALF)], [0, side, 0]);
+      face(ends, [at(rim, a, side * EDGE), at(rim, b, side * EDGE), at(rim, b, side * HALF), at(rim, a, side * HALF)], out.map((v) => -v));
     }
   }
-  // the deck's sides: hangar doors 72 m wide and 30 tall, a window over each
-  const w = (DECK_S1 - DECK_S0) / 14, plate = { name: 'deck walls', colour: [0.33, 0.33, 0.32] }, door = { name: 'hangar doors', colour: [0.24, 0.255, 0.27], roughness: 0.6 };
+}
+
+/** The flight deck by itself, for the roofed Ring's file. */
+export function deckParts(P, tier) { const parts = new Parts(); deck(P, tier, parts, floorFrame(P.land.RF)); return parts.list(); }
+
+function deck(P, tier, parts, F) {
+  const { DECK_S0, DECK_S1, RF } = P.land, { HALF, rim } = P.wall, around = P.SETTINGS[tier].ring.around;
+  // the flight deck and its sides: hangar doors 72 m wide and 30 tall, a window over each (the page's have a module of their own, ring-deck.js)
+  const TALL = RF - rim, w = (DECK_S1 - DECK_S0) / 14, plate = { name: 'deck walls', colour: [0.33, 0.33, 0.32] }, door = { name: 'hangar doors', colour: [0.24, 0.255, 0.27], roughness: 0.6 }, glass = { name: 'deck windows', colour: [0.05, 0.06, 0.07], roughness: 0.12 };
+  const upright = (y, s0, s1, h0, h1, look) => face(parts.of(look.name, look.colour, { ...look }), [F.at(s0, y, h0), F.at(s1, y, h0), F.at(s1, y, h1), F.at(s0, y, h1)], [0, y > 0 ? -1 : 1, 0]);
+  const floor = parts.of('flight deck', [0.09, 0.09, 0.095], { roughness: 0.85 }), n = Math.max(24, Math.round(around / 4));
+  for (let k = 0; k < n; ++k) {
+    const s0 = DECK_S0 + (k / n) * (DECK_S1 - DECK_S0), s1 = DECK_S0 + ((k + 1) / n) * (DECK_S1 - DECK_S0);
+    face(floor, [F.at(s0, -HALF, 0), F.at(s1, -HALF, 0), F.at(s1, HALF, 0), F.at(s0, HALF, 0)], F.way((s0 + s1) / 2, 0, 0, 1));
+  }
+  for (const [s, k] of [[DECK_S0, -1], [DECK_S1, 1]]) face(floor, [F.at(s, -HALF, 0), F.at(s, HALF, 0), F.at(s, HALF, -4), F.at(s, -HALF, -4)], F.way(s, k, 0, 0));
   for (const side of [-1, 1]) for (let k = 0; k < 14; ++k) {
     const s0 = DECK_S0 + k * w, s1 = s0 + w, mid = (s0 + s1) / 2, y = side * HALF;
     upright(y, s0, mid - 36, 0, TALL, plate);
     upright(y, mid + 36, s1, 0, TALL, plate);
-    for (const [h0, h1, look] of [[0, 30, door], [30, 38, plate], [38, 42, glass], [42, TALL, plate]]) for (let n = 0; n < 4; ++n) upright(y, mid - 36 + 18 * n, mid - 18 + 18 * n, h0, h1, look);
+    for (const [h0, h1, look] of [[0, 30, door], [30, 38, plate], [38, 42, glass], [42, TALL, plate]]) for (let m = 0; m < 4; ++m) upright(y, mid - 36 + 18 * m, mid - 18 + 18 * m, h0, h1, look);
   }
 }
 
@@ -331,7 +347,7 @@ export function openRing(P, tier, structure) {
   ways(P, q, G, whole, parts, F);
   houses(P, parts, F);
   ones(P, tier, parts);
-  walls(P, tier, q, parts, F);
+  walls(P, tier, parts, F);
   trees(P, P.paint.plant(whole, { spacing: P.OPEN_TIERS[tier].spacing }), q, G, parts, F);
   return [{ name: 'ring', parts: structure }, { name: 'land', parts: parts.list() }];
 }

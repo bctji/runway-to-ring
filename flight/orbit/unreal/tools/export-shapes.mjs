@@ -24,7 +24,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { deflateSync } from 'node:zlib';
-import { landFiles, openRing } from './open-ring.mjs';
+import { deckParts, landFiles, openRing } from './open-ring.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url)), web = join(here, '..', '..', 'web', 'src');
 // flight/web's three.js, or the sketch's own where it is a repository by itself (flight/orbit/tools/standalone.mjs)
@@ -49,10 +49,10 @@ export async function page() {
   const at = (f) => import(pathToFileURL(join(web, f)).href);
   const [THREE, parts, shape, ring, quality, core] = [await import('three'), await at('craft-parts.js'), await at('craft-shape.js'), await at('ring.js'), await at('quality.js'), await at('core.js')];
   // and the open Ring's: its plan, its paint, what is built on it, its walls (open-ring.mjs)
-  const [land, paint, built, walls, light, open, leaves] = [await at('ring-land.js'), await at('ring-land-paint.js'), await at('ring-built.js'), await at('ring-walls.js'), await at('ring-light.js'), await at('ring-open.js'), await at('ring-tree-paint.js')];
+  const [land, paint, built, walls, light, open, leaves, house] = [await at('ring-land.js'), await at('ring-land-paint.js'), await at('ring-built.js'), await at('ring-walls.js'), await at('ring-light.js'), await at('ring-open.js'), await at('ring-tree-paint.js'), await at('ground-house.js')];
   return {
     THREE, buildCraft: parts.buildCraft, ZONE: parts.ZONE, BONES: shape.BONES, Ring: ring.Ring, SETTINGS: quality.SETTINGS,
-    land, paint, built, walls, light: light.openLight, OPEN_TIERS: open.OPEN_TIERS, paintTrees: leaves.paintTrees, wall: { HALF: core.RING.width / 2, rim: core.RING.rim, yoke: core.RING.yoke.r1 },
+    land, paint, built, walls, WASHES: house.WASHES, light: light.openLight, OPEN_TIERS: open.OPEN_TIERS, paintTrees: leaves.paintTrees, wall: { HALF: core.RING.width / 2, rim: core.RING.rim, hull: core.RING.hull, yoke: core.RING.yoke.r1 },
   };
 }
 
@@ -100,8 +100,8 @@ function material(THREE, m, shared) {
 // list is not as long as this expects it has changed, and the parts are numbered instead.
 function namesOf(ring, q, open = false) {
   const names = new Map(), give = (list, of) => { if (list.length === of.length) of.forEach((m, i) => names.set(m, list[i])); };
-  give(['hull', 'end walls', 'inner walls', 'hub', 'town', 'metal', 'plain', 'dark', 'radiators', 'cells', 'glass', 'lamps', ...(open ? [] : ['deck', 'bulkheads']),
-    ...(q.city >= 2 && !open ? ['facades', 'roofs'] : []), ...(q.struts ? [] : ['lattice']), 'lifts', 'port', 'port mouth'], ring.materials);
+  give(['hull', 'end walls', 'inner walls', 'hub', 'town', 'metal', 'plain', 'dark', 'radiators', 'cells', 'glass', 'lamps',
+    ...(q.city >= 2 && !open ? ['facades', 'roofs'] : []), ...(q.struts ? [] : ['lattice']), 'fittings', 'lifts', 'port', 'port mouth'], ring.materials);
   return names;
 }
 
@@ -263,13 +263,15 @@ function craftNodes({ buildCraft, ZONE, BONES }, detail) {
   return nodes.filter((n) => n.parts.length).map(({ name, parts }) => ({ name, parts }));
 }
 
+const shaded = (o) => o.isPoints || Boolean(o.isMesh && o.material && o.material.isShaderMaterial);
+
 /** The open Ring: what is outside its band from the page's Ring, built as it is in that world but for what the band holds, which is open-ring.mjs's to make solid. */
 export function openShapes(P, tier) {
   const ring = new P.Ring(P.SETTINGS[tier]);
   ring.air = { sigma: [1, 0] };   // there is some: which world it is
   ring.buildOpen = () => {};
   ring.build();
-  return openRing(P, tier, partsOf(P.THREE, ring.spin, { skip: (o) => o.isPoints, shared: ring.shared, names: namesOf(ring, P.SETTINGS[tier].ring, true) }));
+  return openRing(P, tier, partsOf(P.THREE, ring.spin, { skip: shaded, shared: ring.shared, names: namesOf(ring, P.SETTINGS[tier].ring, true) }));
 }
 
 /** Every file's nodes: { craft, ring, mast, arrays }, each [{ name, parts }]; the open Ring apart (openShapes). */
@@ -277,7 +279,8 @@ export function shapes(P, tier = 'medium') {
   const { THREE, Ring, SETTINGS } = P, ring = new Ring(SETTINGS[tier]), out = { craft: craftNodes(P, SETTINGS[tier].craft.detail) }, one = (name, parts) => [{ name, parts }];
   if (ring.stale) ring.build();   // it is made when it is first placed (ring.js)
   const names = namesOf(ring, SETTINGS[tier].ring), wings = new Set(ring.wings);
-  out.ring = one('ring', partsOf(THREE, ring.spin, { skip: (o) => o.isPoints, shared: ring.shared, names }));
+  // what only a shader draws is left out, and the flight deck is one of those: a plain one stands in for it (open-ring.mjs)
+  out.ring = one('ring', [...partsOf(THREE, ring.spin, { skip: shaded, shared: ring.shared, names }), ...deckParts(P, tier)]);
   out.mast = one('mast', partsOf(THREE, ring.mast, { skip: (o) => wings.has(o) || o.isPoints, names }));
   // one pair of the arrays, about the origin and untilted: the plugin draws it three times
   const pair = new THREE.Group();

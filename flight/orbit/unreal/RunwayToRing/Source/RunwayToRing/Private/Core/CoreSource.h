@@ -16,10 +16,15 @@
 #if defined(__clang__)
 #pragma STDC FP_CONTRACT OFF
 #pragma clang diagnostic ignored "-Wshadow"
+#pragma clang diagnostic ignored "-Wdeprecated-enum-float-conversion"
 #elif defined(__GNUC__)
 #pragma GCC diagnostic ignored "-Wshadow"
+#if __cplusplus > 201703L
+#pragma GCC diagnostic ignored "-Wdeprecated-enum-float-conversion"
+#endif
 #elif defined(_MSC_VER)
 #pragma fp_contract(off)
 #pragma warning(disable : 4456 4457 4458 4459)   // hides a local, a parameter, a member, a global
 #pragma warning(disable : 4244 4267)             // a double or a size_t made an int, where the core rounds and counts
+#pragma warning(disable : 5054 5055)             // an enumeration reckoned with as the number it is, which C++20 frowns on
 #endif

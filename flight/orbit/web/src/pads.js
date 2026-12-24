@@ -304,6 +304,19 @@ export class Pads {
   // Something else has set the throttle: a key, the screen, the crew handing over.
   letGo() { this.leverHas = null; }
 
+  // A knock or a hum (rumble.js) for every device that has motors and has not been told to keep still. A browser or a frame that
+  // refuses it is no fault: the pad keeps still.
+  shake({ strong, weak, s }) {
+    for (const d of this.devices) {
+      if (d.profile.still || !motorsOf(d.pad)) continue;
+      try {
+        const a = d.pad.vibrationActuator, done = a && a.playEffect ? a.playEffect('dual-rumble', { startDelay: 0, duration: Math.round(s * 1000), strongMagnitude: strong, weakMagnitude: weak })
+          : d.pad.hapticActuators[0].pulse(Math.max(strong, weak), Math.round(s * 1000));
+        if (done && done.catch) done.catch(() => {});
+      } catch { /* no motors after all */ }
+    }
+  }
+
   hold(does, value, out) {
     const what = does.slice(0, -1), way = does.endsWith('-') ? -1 : 1;
     if (what === 'throttle') out.rate += way * RATE * value;
@@ -354,6 +367,7 @@ export class Pads {
   }
 }
 
+export const motorsOf = (pad) => !!(pad && ((pad.vibrationActuator && pad.vibrationActuator.playEffect) || (pad.hapticActuators && pad.hapticActuators[0] && pad.hapticActuators[0].pulse)));
 const down = (b) => (typeof b === 'object' && b ? !!b.pressed || b.value > DOWN : b > DOWN);
 const pair = (k, axes) => { const [x, y] = k.split(',').map(Number); return [Math.sign(Math.round(axes[x] || 0)), -Math.sign(Math.round(axes[y] || 0))]; };
 export const copy = (o) => JSON.parse(JSON.stringify(o));
@@ -456,7 +470,7 @@ export function fromText(text) {
   for (const [key, p] of Object.entries(o.devices)) {
     const bad = wrongWith(p);
     if (bad) return { error: `${nameOf(key)}: ${bad}` };
-    devices[key] = { kind: Object.hasOwn(KINDS, p.kind) ? p.kind : 'stick', name: nameOf(key), axes: copy(p.axes || {}), buttons: copy(p.buttons || {}), hats: copy(p.hats || {}) };
+    devices[key] = { kind: Object.hasOwn(KINDS, p.kind) ? p.kind : 'stick', name: nameOf(key), axes: copy(p.axes || {}), buttons: copy(p.buttons || {}), hats: copy(p.hats || {}), ...(p.still === true ? { still: true } : {}) };
   }
   return { devices };
 }

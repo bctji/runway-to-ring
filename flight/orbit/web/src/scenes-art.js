@@ -507,6 +507,109 @@ export const ART = {
     near.paint();
     plume(near, put, 9, { strength: 0.35 });
   },
+
+  // ---- the challenges' (challenges.js) ----
+
+  // the last metres by hand: the nose's probe and the port's drogue, side on
+  touch(g, w, h) {
+    sky(g, w, h, [[0, '#010308'], [1, '#050912']]);
+    stars(g, w, h, 37, 70);
+    earth(g, w, h, w * 0.2, h * 1.02, h * 4, { seed: 5 });
+    const shot = new Shot(g, w, h, { eye: [-14, 9, 58], at: [6, 0, 0], fov: 34, sun: [-0.55, 0.6, 0.55], dark: [58, 70, 96] });
+    const c = chance(19), X = 26;   // the hub's face, a wall of plates square to the way in, its port standing out of it
+    for (let i = 0; i < 9; i++) for (let j = 0; j < 26; j++) {
+      const r0 = 5 + 5 * i, r1 = r0 + 5, t0 = (j / 26) * 2 * Math.PI, t1 = ((j + 1) / 26) * 2 * Math.PI, v = 132 + 40 * c();
+      const p = (r, t) => [X + 0.02 * r, r * Math.cos(t), r * Math.sin(t)];
+      shot.face([p(r0, t0), p(r1, t0), p(r1, t1), p(r0, t1)], c() > 0.96 ? [186, 146, 62] : [v, v * 1.01, v * 1.05], { n: [-1, 0, 0], glow: 0.12 });
+    }
+    for (let k = 0; k < 28; k++) {
+      const t0 = (k / 28) * 2 * Math.PI, t1 = ((k + 1) / 28) * 2 * Math.PI, p = (r, x, t) => [x, r * Math.cos(t), r * Math.sin(t)], out = [0, Math.cos((t0 + t1) / 2), Math.sin((t0 + t1) / 2)];
+      shot.face([p(4.6, X, t0), p(4.6, X, t1), p(3.7, X - 7, t1), p(3.7, X - 7, t0)], [42, 140, 162], { n: out });
+      shot.face([p(3.7, X - 7, t0), p(3.7, X - 7, t1), p(1.1, X - 6, t1), p(1.1, X - 6, t0)], [22, 28, 38], { n: [-1, 0, 0], glow: 0.2, bias: -0.4 });
+    }
+    const put = craft(shot, [-7, -1.3, 0], { fwd: [1, 0, 0], up: [0, 1, 0], right: [0, 0, 1] });
+    shot.paint();
+    for (let k = 0; k < 14; k++) { const t = (k / 14) * 2 * Math.PI; shot.lamp([X - 7, 3.7 * Math.cos(t), 3.7 * Math.sin(t)], 'rgba(170,240,255,0.95)', h * 0.035); }
+    // the axis between them, and a thruster's breath under the nose
+    const a = shot.at(put(16.2, 1.3, 0)), b = shot.at([X - 7, 0, 0]);
+    if (a && b) { g.setLineDash([h / 40, h / 40]); g.strokeStyle = 'rgba(111,224,138,0.95)'; g.lineWidth = h / 95; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); g.setLineDash([]); }
+    for (const x of [12.4, 13.4]) { const p = shot.at(put(x, -0.6, 1.2)); if (p) for (let i = 0; i < 5; i++) glow(g, p[0] + i * h * 0.004, p[1] + i * h * 0.026, h * (0.02 + 0.012 * i), `rgba(226,240,255,${0.42 - 0.08 * i})`); }
+  },
+
+  // by hand down the band, through the gates to the pad
+  band(g, w, h) {
+    sky(g, w, h, [[0, '#02040a'], [1, '#0a1626']]);
+    stars(g, w, h, 43, 50);
+    const shot = new Shot(g, w, h, { eye: [0, 150, 120], at: [0, 172, -900], fov: 50, sun: [-0.4, 0.8, 0.2], light: [255, 244, 224], dark: [120, 134, 150] });
+    inside(shot, { tones: [[74, 116, 74], [92, 126, 82], [150, 150, 146], [66, 104, 70], [128, 134, 138]], wall: [146, 152, 162], haze: [150, 190, 214], from: -0.01, to: 1.2, deck: [0.2, 0.42] });
+    shot.paint();
+    for (let i = 6; i >= 0; i--) {   // the gates, in the floor's own curve, the nearest brightest
+      const t = 0.035 + 0.032 * i, up = 118 * (1 - i / 7) + 12, r = RING.floor - up, k = 1 - i / 7;
+      const put = (x, y) => [x, RING.floor - (r - y) * Math.cos(t), -(r - y) * Math.sin(t)], a = [put(-34, -20), put(34, -20), put(34, 20), put(-34, 20)];
+      for (let j = 0; j < 4; j++) shot.line(a[j], a[(j + 1) % 4], `rgba(255,106,213,${0.35 + 0.6 * k})`, (h / 150) * (0.7 + 2 * k));
+    }
+    const near = new Shot(g, w, h, { eye: [0, 12, 74], at: [0, 0, 0], fov: 32, shift: [-0.13, 0.17], sun: [-0.5, 0.75, 0.4], light: [255, 244, 224], dark: [110, 124, 146] });
+    const put = craft(near, [0, 0, 0], pose(8, 2, 12), { gear: true });
+    near.paint();
+    plume(near, put, 7, { strength: 0.4 });
+  },
+
+  // the length of the deck: from the middle pad to the third
+  over(g, w, h) {
+    sky(g, w, h, [[0, '#010308'], [1, '#05080f']]);
+    stars(g, w, h * 0.4, 61, 60);
+    const shot = new Shot(g, w, h, { eye: [-54, 58, 96], at: [10, -4, -66], fov: 42, sun: [-0.6, 0.62, 0.5], dark: [64, 76, 100] });
+    const c = chance(67), quad = (pts, fill) => { const p = pts.map((q) => shot.at(q)); if (p.some((q) => !q)) return; g.fillStyle = g.strokeStyle = fill; g.lineWidth = 0.7; g.beginPath(); p.forEach((q, i) => (i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]))); g.closePath(); g.fill(); g.stroke(); };
+    for (let z = -420; z < 80; z += 22) for (let x = -230; x < 230; x += 22) { const v = 36 + 12 * c() + 16 * clamp(-z / 420, 0, 1); quad([[x, 0, z], [x + 22, 0, z], [x + 22, 0, z + 22], [x, 0, z + 22]], css([v, v * 1.05, v * 1.18])); }
+    const disc = (z, r, fill, r1 = 0) => { const n = 40, pts = []; for (let i = 0; i <= n; i++) { const t = (i / n) * 2 * Math.PI; pts.push([Math.cos(t) * r, 0.02, z + Math.sin(t) * r]); } if (r1) for (let i = n; i >= 0; i--) { const t = (i / n) * 2 * Math.PI; pts.push([Math.cos(t) * r1, 0.02, z + Math.sin(t) * r1]); } quad(pts, fill); };
+    for (let z = 60; z > -400; z -= 18) shot.line([0, 0.02, z], [0, 0.02, z - 10], 'rgba(230,232,236,0.6)', h / 170);
+    [0, -130, -260].forEach((z, k) => {
+      const on = k === 1;
+      disc(z, 22, 'rgb(48,56,70)'); disc(z, 22, on ? 'rgba(255,179,92,0.98)' : 'rgba(236,238,242,0.75)', 20); disc(z, 7.6, on ? 'rgba(255,179,92,0.95)' : 'rgba(150,160,176,0.8)', 6.6);
+      for (let i = 0; i < 14; i++) { const t = (i / 14) * 2 * Math.PI; shot.lamp([Math.cos(t) * 23.5, 0.3, z + Math.sin(t) * 23.5], on ? 'rgba(255,196,110,0.95)' : 'rgba(120,255,160,0.7)', h * (on ? 0.045 : 0.026)); }
+    });
+    g.setLineDash([h / 34, h / 44]); g.strokeStyle = 'rgba(255,196,110,0.95)'; g.lineWidth = h / 80; g.beginPath();   // the way there
+    for (let i = 0; i <= 24; i++) { const t = i / 24, p = shot.at([0, 18 - 17 * Math.max(0, (t - 0.72) / 0.28) ** 1.6, -18 - 112 * t]); if (p) (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); }
+    g.stroke(); g.setLineDash([]);
+    const put = craft(shot, [0, 18, 0], pose(0, -5, 0), { gear: true });
+    shot.paint();
+    plume(shot, put, 19, { way: [0, -1], from: (e) => [-1.5, -1.2, e.z * 1.6], wide: 1.5 });
+    pool(shot, [0, 0.1, 0], 28);
+  },
+
+  // no flame: the runway a long way down, and one try
+  glide(g, w, h) {
+    const horizon = h * 0.36, haze = [226, 176, 140];
+    sky(g, w, h, [[0, '#0b1c40'], [0.5, '#35598c'], [0.85, '#cf9a78'], [1, css(haze)]], horizon);
+    sunAt(g, w * 0.16, horizon * 0.86, h, 0.8, '255,190,130');
+    const shot = new Shot(g, w, h, { eye: [430, 1040, 3900], at: [430, 330, -900], fov: 36, shift: [0, 0.02], sun: [-0.8, 0.35, -0.3], light: [255, 212, 170], dark: [92, 100, 128] });
+    ground(g, w, h, horizon, haze, [104, 104, 78]);
+    fields(shot, haze, FARM, { size: 900, reach: 26, seed: 15 });
+    runway(shot, { near: 0, half: 70, lights: 'rgba(255,236,196,0.95)' });
+    for (let i = 1; i < 15; i++) { const t = i / 15; shot.lamp([560 * t ** 1.6, 20 + 830 * t ** 1.1, -300 + 3500 * t], `rgba(158,206,255,${0.35 + 0.5 * (1 - t)})`, h * (0.014 + 0.02 * t)); }   // the way down it has in it
+    const near = new Shot(g, w, h, { eye: [0, 20, 72], at: [0, 0, 0], fov: 32, shift: [0.16, 0.2], sun: [-0.85, 0.4, 0.2], light: [255, 214, 172], dark: [92, 102, 132] });
+    craft(near, [0, 0, 0], pose(-14, -4, -16));
+    near.paint();
+  },
+
+  // through the rings
+  rings(g, w, h) {
+    const horizon = h * 0.42, haze = [198, 214, 214];
+    sky(g, w, h, [[0, '#0f3a78'], [0.6, '#4f8fce'], [1, css(haze)]], horizon);
+    const shot = new Shot(g, w, h, { eye: [0, 520, 0], at: [0, 440, -1000], fov: 40, sun: [-0.6, 0.6, 0.4], light: [255, 242, 218], dark: [92, 118, 156] });
+    ground(g, w, h, horizon, haze, [112, 124, 86]);
+    fields(shot, haze, FARM, { size: 460, reach: 26, seed: 23 });
+    const ring = (at, r, colour, width) => {
+      g.save(); g.shadowColor = colour; g.shadowBlur = h * 0.05; g.strokeStyle = colour; g.lineWidth = width; g.beginPath();
+      for (let i = 0; i <= 48; i++) { const t = (i / 48) * 2 * Math.PI, p = shot.at([at[0] + r * Math.cos(t), at[1] + r * Math.sin(t), at[2]]); if (p) (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); }
+      g.stroke(); g.restore();
+    };
+    [[60, 300, -3300], [-190, 350, -2500], [230, 400, -1700], [-150, 440, -1000]].forEach((at, i) => ring(at, 74, i === 3 ? 'rgba(255,186,92,1)' : `rgba(236,244,255,${0.5 + 0.14 * i})`, (h / 150) * (0.8 + i * (i === 3 ? 1.5 : 0.9))));
+    const near = new Shot(g, w, h, { eye: [0, 11, 74], at: [0, 0, 0], fov: 32, shift: [0.17, 0.17], sun: [-0.7, 0.5, 0.5], light: [255, 242, 218], dark: [92, 118, 156] });
+    const put = craft(near, [0, 0, 0], pose(-20, 4, -52));
+    plume(near, put, 16, { strength: 0.75 });
+    near.paint();
+  },
 };
 
 // The deck round a pad: dark plating, the pad's disc and ring, its number, its lamps, the lead-in line.
@@ -572,7 +675,7 @@ export function drawHands(g, w, h, hands) {
 }
 
 // Where across each picture the thing it is of stands, 0 to 1: a card narrower than WIDE shows the part round it.
-const FOCUS = { runway: 0.34, aerobatics: 0.58, edge: 0.58, orbit: 0.45, port: 0.5, approach: 0.5, hover: 0.5, deck: 0.5, entry: 0.58, final: 0.55 };
+const FOCUS = { runway: 0.34, aerobatics: 0.58, edge: 0.58, orbit: 0.45, port: 0.5, approach: 0.5, hover: 0.5, deck: 0.5, entry: 0.58, final: 0.55, touch: 0.55, band: 0.46, over: 0.52, glide: 0.52, rings: 0.55 };
 const WIDE = 15 / 7;
 
 // Draws a card's picture to fill its canvas, w by h pixels. Tells whether there was one of that name.

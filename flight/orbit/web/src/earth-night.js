@@ -214,7 +214,7 @@ const FLASH_FRAGMENT = /* glsl */ `
 `;
 
 const D = Math.PI / 180;
-const POLES = [[80.7, -72.7], [-80.7, 107.3]];   // the magnetic dipole's axis, 2025: IGRF-14's first three terms
+const POLES = [[80.8, -72.8], [-80.8, 107.2]];   // the ends of the magnetic dipole's axis, 2025: from IGRF-14's first three terms
 const dir = (lat, lon) => new THREE.Vector3(Math.cos(lat * D) * Math.cos(lon * D), Math.cos(lat * D) * Math.sin(lon * D), Math.sin(lat * D));
 
 // The storms of the weather's map: the strongest cell of each 7.5 degree square that storms at all.

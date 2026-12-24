@@ -57,7 +57,7 @@ test('the Ring is the core\'s: its hull, its width, its port toward -Z', { skip 
   assert.ok(whole.rim >= K.OC_RING_HULL_M - 1 && whole.rim < K.OC_RING_HULL_M + 10, `the rim is ${whole.rim} m out`);
   assert.ok(whole.high[2] >= K.OC_RING_WIDTH_M / 2 - 0.01 && whole.high[2] < K.OC_RING_WIDTH_M / 2 + 15, `the band reaches ${whole.high[2]} m`);
   const names = parts.map((p) => p.shape);
-  for (const n of ['hull', 'end walls', 'town', 'glass', 'deck', 'bulkheads', 'hub', 'port']) assert.ok(names.includes(n), `no ${n} among ${names.join(', ')}`);
+  for (const n of ['hull', 'end walls', 'town', 'glass', 'flight deck', 'hub', 'port']) assert.ok(names.includes(n), `no ${n} among ${names.join(', ')}`);
   assert.ok(parts.find((p) => p.shape === 'glass').alpha < 1, 'the roof cannot be seen through');
   const port = run('port', glb(only(made.ring, (_, m) => m === 'port'))).whole;
   close(port.low[2], -K.OC_HUB_PORT_M - 1, 6.1, 'the port\'s ring is');

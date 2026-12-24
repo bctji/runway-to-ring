@@ -14,6 +14,7 @@
 // TEST: a_cut_is_said
 // TEST: the_views_look_where_they_should
 // TEST: every_key_once
+// TEST: the_guard_is_asked_for_and_shown
 
 #include "Bridge/Desk.h"
 #include "check.h"
@@ -203,7 +204,7 @@ void theKeysDoWhatThePageDoes() {
     g.press(Press::Deck, "The deck landing starts in orbit");
     g.press(Press::Approach, "The approach starts in orbit");
     g.press(Press::Return, "The flight home starts in orbit");
-    g.press(Press::Walk, "The walk starts docked at the hub");
+    g.press(Press::Walk, "The walk starts at the Ring's hub: dock there first (T, then P)");
     g.press(Press::Hold4, "The hold on the port is for docking");
     CHECK(g.now().out[OC_AUTO] == OC_AUTO_CREW, "a refusal changed who flies");
 
@@ -261,7 +262,11 @@ void theKeysDoWhatThePageDoes() {
 // it takes another pad, and on the path it waves off. A pilot who takes the controls there, and gives them back, changes
 // nothing about how the craft is going. Too near a roofed Ring, it says why not.
 void theAutolandIsAskedAgain() {
-    Game g;
+    // The guard is off here: with it on, on 2026-12-24, an autoland given back this far out was taken from its crew on the way
+    // down and set beside the pad (INVARIANTS.md, UG9).
+    Options o;
+    o.guard = false;
+    Game g(o);
     g.toOrbit();
     CHECK(!g.desk->picture().open, "the Ring is open already");
     g.press(Press::Autoland);
@@ -561,6 +566,48 @@ void everyKeyOnce() {
     for (const Pose& a : p.arrays) CHECK(dot(rotate(p.mast.turn, rotate(a.turn, {0, 1, 0})), p.sun) > 1 - 1e-12 && std::hypot(a.at.x, a.at.y) == 0 && a.at.z >= OC_HUB_PORT_M * CM, "a pair of solar arrays does not face the Sun");
 }
 
+// The core starts every flight without its guard: the player's wish is asked for with each, and what it does is on the display
+// before it does it. Dived at the ground with the stick held forward the craft is saved with it, and lost without it.
+void theGuardIsAskedForAndShown() {
+    Game g;
+    const auto on = [&] { return g.now().guard[OC_GUARD_ON] > 0.5; };
+    CHECK(on(), "the first flight starts without it");
+    g.desk->scene(OC_SCENE_AEROBATICS);
+    g.frame();
+    CHECK(on(), "a start in the air has lost it");
+    g.press(Press::Guard, "Guard off");
+    CHECK(!on(), "still on");
+    g.desk->scene(OC_SCENE_AEROBATICS);
+    g.frame();
+    CHECK(!on(), "switched off by the player, and on again with the next flight");
+
+    Sticks forward;
+    forward[Axis::Pitch] = -1;
+    const auto dive = [&](bool guard) {   // whether it is a wreck, and the sign on the way
+        struct { bool wreck = false, held = false, words = false; double closing = 0, open = 0, met = 9; } o;
+        for (int i = 0; i < 3600; ++i) {   // a minute
+            const GuardSign& s = g.frame(1.0 / 60, forward).guard;
+            const double gap = s.from[0] - s.to[1];   // between the two hands' leading ends
+            if (s.seen > 0.5 && !s.holds && !o.held) { ++o.closing; o.open = std::fmax(o.open, gap); }
+            if (s.holds) { o.held = true; o.met = gap; o.words = o.words || !s.doing.empty(); }
+            o.wreck = o.wreck || g.now().out[OC_CRASHED] > 0;
+        }
+        std::printf("  the guard %s: %s; the hands were closing for %.1f s, %.0f degrees apart at first, and %s\n", guard ? "on " : "off", o.wreck ? "a wreck" : "still flying", o.closing / 60, o.open / RAD, o.held ? "held it" : "never held it");
+        return o;
+    };
+    const auto without = dive(false);
+    CHECK(without.wreck && !without.held && without.closing == 0, "with the guard off it is not the pilot's own to lose");
+    g.desk->scene(OC_SCENE_AEROBATICS);
+    g.frame();
+    g.press(Press::Guard, "Guard on");
+    CHECK(on(), "not on");
+    const auto with = dive(true);
+    CHECK(!with.wreck, "flown into the ground");
+    CHECK(with.held && with.words, "it had the craft and the display did not say so");
+    CHECK(with.closing > 30 && with.open > 0.5, "no warning: %.0f frames of it, %.1f rad apart", with.closing, with.open);
+    CHECK(std::fabs(with.met) < 1e-9, "holding it, the hands are %.2f rad apart", with.met);
+}
+
 }   // namespace
 
 int main(int argc, char** argv) {
@@ -579,6 +626,7 @@ int main(int argc, char** argv) {
         {"a_cut_is_said", aCutIsSaid},
         {"the_views_look_where_they_should", theViewsLookWhereTheyShould},
         {"every_key_once", everyKeyOnce},
+        {"the_guard_is_asked_for_and_shown", theGuardIsAskedForAndShown},
     };
     return check::main(TESTS, argc, argv);
 }

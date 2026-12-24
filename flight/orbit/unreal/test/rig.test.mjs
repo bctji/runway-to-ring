@@ -33,7 +33,7 @@ function asked(m) {
   const floor = floorUnder({ s, P, up, deck, ringAir }), onDeck = floor?.kind === 'deck', inRing = onDeck && ringAir.open > 0.5, gimballed = tv.flying > 0.5;
   return { floor, i: {
     t: s.t, gear: s.gear > 0.5 ? 1 : 0, alpha: s.alpha, qbar: s.qbar, onFloor: s.onGround > 0.5 || (onDeck && deck.onDeck > 0.5), height: floor && floor.height < 12 ? floor.height : null, up: floor ? alongCraft(axes, floor.up) : [0, 1, 0],
-    speed: floor ? floor.speed : 0, throttle: s.throttle, swivel: deck.nozzle * D2R, turnX: craft.turnX, turnY: craft.turnY, turnZ: craft.turnZ, gimbalPitch: gimballed ? tv.gimbalPitch * D2R : null, gimbalYaw: gimballed ? tv.gimbalYaw * D2R : null,
+    speed: floor ? floor.speed : 0, throttle: s.throttle, swivel: deck.nozzle * D2R, turnX: craft.turnX, turnY: craft.turnY, turnZ: craft.turnZ, gimbalPitch: gimballed ? tv.gimbalPitch * D2R : null, gimbalYaw: gimballed ? tv.gimbalYaw * D2R : null, gimbalRoll: gimballed ? tv.gimbalRoll * D2R : null,
     brake: craft.brake, steer: craft.steer * D2R, probe: s.qbar < 5 && s.alt > 9e4 && !(onDeck && deck.onDeck > 0.5 && inRing) ? 1 : 0,
   } };
 }
@@ -47,7 +47,7 @@ test('every actuator is where the page has it', { skip }, (t) => {
     const { floor, i } = asked(m), s = motion.step(i);
     if (floor) assert.ok(m.floor[0] === 1 && m.floor[1] === (floor.kind === 'deck' ? 1 : 0) && Math.abs(m.floor[5] - floor.height) < 1e-9 * Math.max(1, Math.abs(floor.height)) + 1e-6 && Math.abs(m.floor[6] - floor.speed) < 1e-9, `the floor at T ${m.out[0]}`);
     else assert.equal(m.floor[0], 0, `a floor at T ${m.out[0]} where the page has none`);
-    const theirs = { gear: [s.gear], compress: s.compress, spin: s.spin, steer: [s.steer], elevon: s.elevon, rudder: s.rudder, swivel: [s.swivel], gimbal: [s.gimbalPitch, s.gimbalYaw], jet: [s.jet], probe: [s.probe], heat: motion.heat };
+    const theirs = { gear: [s.gear], compress: s.compress, spin: s.spin, steer: [s.steer], elevon: s.elevon, rudder: s.rudder, swivel: [s.swivel], gimbal: [s.gimbalPitch, s.gimbalYaw], jet: [s.jet], probe: [s.probe], heat: motion.heat, gimbalRoll: [s.gimbalRoll], stick: [i.turnY, i.turnX], lever: [i.throttle] };
     let k = 0;
     for (const [name, list] of Object.entries(theirs)) for (const v of list) {
       const ours = m.state[k++], off = name === 'spin' ? Math.abs(Math.sin((ours - v) / 2)) : Math.abs(ours - v);
@@ -62,8 +62,8 @@ test('every actuator is where the page has it', { skip }, (t) => {
 
 test('every bone, and the ducts\' mouths, stand where the page has them', { skip }, () => {
   for (const m of moments) {
-    const [gear, c0, c1, c2, s0, s1, s2, steer, e0, e1, e2, e3, r0, r1, swivel, gimbalPitch, gimbalYaw, jet, probe] = m.state;
-    const state = { gear, compress: [c0, c1, c2], spin: [s0, s1, s2], steer, elevon: [e0, e1, e2, e3], rudder: [r0, r1], swivel, gimbalPitch, gimbalYaw, jet, probe }, all = pose(state);
+    const [gear, c0, c1, c2, s0, s1, s2, steer, e0, e1, e2, e3, r0, r1, swivel, gimbalPitch, gimbalYaw, jet, probe, , , gimbalRoll, back, over, lever] = m.state;
+    const state = { gear, compress: [c0, c1, c2], spin: [s0, s1, s2], steer, elevon: [e0, e1, e2, e3], rudder: [r0, r1], swivel, gimbalPitch, gimbalYaw, gimbalRoll, jet, probe, stick: [back, over], lever, aboard: 0 }, all = pose(state);
     all.forEach((bone, k) => {
       const [x, y, z, w, i, j, l] = m.bones.slice(7 * k, 7 * k + 7);
       for (const p of [[0, 0, 0], [12, -2, 3], [-9, 4, -8]]) {

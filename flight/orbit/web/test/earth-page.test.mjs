@@ -84,3 +84,44 @@ test('what below() says lies under a point is what is drawn there: cloud where i
     await p.close();
   } finally { await browser.close(); }
 });
+
+test('what stands round the start is set on what is painted there: a house on its roof, a tree on its canopy', { skip: why, timeout: 600000 }, async () => {
+  const browser = await chromium.launch({ args: ARGS });
+  try {
+    const { p, errors } = await open(browser, 'q=medium&at=57');   // eleven hundred metres up, coming to the suburbs
+    const r = await p.evaluate(() => {
+      const o = window.orbitSketch, c = o.earth.country, r_ = o.renderer, gl = r_.getContext(), k = c.at.length - 1, u = o.earth.uniforms;
+      const group = o.earth.standing.group.children, attr = (name, key) => group.find((m) => m.name === name).geometry.attributes[key].array;
+      // the finest map painted afresh round a place, so that its heights are the last left in c.bare; and how high it says things stand
+      const paint = (x, y) => {
+        c.wanted[k] = { x, y };
+        c.drawn[k] = null;
+        c.draw(r_, u.uGrain, u.uGrainN);
+        const n = c.bare.width, px = new Uint8Array(n * n * 4), at = c.at[k].clone();
+        r_.setRenderTarget(c.bare);
+        gl.readBuffer(gl.COLOR_ATTACHMENT1);
+        gl.readPixels(0, 0, n, n, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        gl.readBuffer(gl.COLOR_ATTACHMENT0);
+        r_.setRenderTarget(null);
+        return (X, Y) => { const i = Math.floor(((X - at.x) / at.z * 0.5 + 0.5) * n), j = Math.floor(((Y - at.y) / at.z * 0.5 + 0.5) * n); return i < 0 || j < 0 || i >= n || j >= n ? null : (px[(j * n + i) * 4] / 255) * 32; };
+      };
+      const share = (high, a, over, off = 39) => {
+        let on = 0, all = 0, beside = 0;
+        for (let i = 0; i < a.length; i += 4) { const h = high(a[i], a[i + 1]), b = high(a[i] + 0.8 * off, a[i + 1] + 0.6 * off); if (h === null || b === null) continue; all++; if (h > over) on++; if (b > over) beside++; }
+        return { all, on: on / all, beside: beside / all };
+      };
+      const s = o.ctx.s, here = paint(s.siteE, s.siteN), sheds = attr('sheds', 'stand'), out = { homes: share(here, attr('homes', 'stand'), 3), trees: share(here, attr('trees', 'tree'), 1.5) };
+      const mid = (sheds.length >> 3) * 4;
+      out.sheds = share(paint(sheds[mid], sheds[mid + 1]), sheds, 5, 130);
+      return out;
+    });
+    assert.deepEqual(errors, []);
+    for (const [k, least, count] of [['homes', 0.9, 1000], ['sheds', 0.95, 15], ['trees', 0.7, 300]]) {
+      const { all, on, beside } = r[k];
+      assert.ok(all > count, `${all} ${k} on the map`);
+      assert.ok(on > least, `${(100 * on).toFixed(0)} % of ${all} ${k} stand on their own painting (${(100 * beside).toFixed(0)} % would, a little way off)`);
+      assert.ok(beside < on - 0.25, `${k}: ${beside.toFixed(2)} beside, ${on.toFixed(2)} on`);
+    }
+    await p.close();
+  } finally { await browser.close(); }
+});

@@ -25,6 +25,7 @@ const sat = (v) => clamp(v, 0, 1);
 const num = (v) => (Number.isFinite(v) ? v : 0);
 
 export const TOP_M = 50;      // m over the floor: where the air ends (ring-air.js's AIR_TOP_M; a test holds them equal)
+export const C_OPEN = 340.294;   // m/s: how fast a sound goes in it, fifteen degrees warm (airAt's; held equal likewise)
 
 // ---- where a place is in the Ring ----------------------------------------------------------------
 
@@ -79,8 +80,8 @@ export function plumeNote(sigma) { return Math.max(NOTE_LOW, 1 / plumeWidth(sigm
 // ---- the floor and the mirror ----------------------------------------------------------------------
 
 // What each gives back of the pressure that meets it: the deck's plating most (hard and flat), a runway and open ground
-// less; the top of the air all but the little the last thin metre loses, upside down (chosen).
-export const GIVES_BACK = { deck: 0.8, ground: 0.45, sky: -0.9 };
+// less (chosen); the top of the air all but a fiftieth, upside down: a mirror for the notes these echoes are left (sound-rooms.js, SKY_DB).
+export const GIVES_BACK = { deck: 0.8, ground: 0.45, sky: -0.98 };
 
 // The ways a sound has from a source hs over the floor to an ear he over it, `range` m apart: straight, by the floor and
 // by the top of the air, whose images stand 4 hs he and 4 (top - hs)(top - he) further off in the square. Into out, six
@@ -129,8 +130,9 @@ export function breezeAt(t, arc) {
 // time: one stands at each spoke's foot, and each is struck once a turn, as the Sun stands over the middle of its own piece of the
 // floor. So they are struck one after another round the wheel, a sixth of a turn apart, 23.6 s, and what is heard from
 // any one place is the nearest at its time, then the next, fainter and later, going away round the band: the wheel
-// heard turning. Each has its own note (BELLS), the six of them a scale with no semitone in it, so that any two sound well.
-export const BELLS = [1, 9 / 8, 5 / 4, 3 / 2, 5 / 3, 15 / 8].map((ratio, k) => ({ spoke: k, hz: 196 * ratio }));   // the lowest a G (chosen)
+// heard turning. Each has its own note (BELLS), the six of them a scale of five and its octave, with no semitone in it, so that any
+// two sound well together.
+export const BELLS = [1, 9 / 8, 5 / 4, 3 / 2, 5 / 3, 2].map((ratio, k) => ({ spoke: k, hz: 196 * ratio }));   // the lowest a G (chosen)
 // The spoke, as a real number 0 to 6, whose foot the Sun stands over now: over the floor at angle a the Sun is highest
 // where it is opposite, seen up past the hub. sun: toward it, site axes; s: the core's readouts.
 export function sunSpoke(s) {

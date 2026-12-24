@@ -134,6 +134,7 @@ bool homeStatus(const Snapshot& s, const Seat& seat, Status* o) {
     const int flier = whole(s.out[OC_AUTO]);
     const std::string take = "Space: take the controls";
     if (flier == OC_AUTO_OFF && seat.homeward) {
+        if (s.out[OC_CRASHED] > 0) { *o = {"CRASHED", "Backspace to start again"}; return true; }
         const bool air = s.out[OC_AIR_LAW] > 0.5;
         static const char* const HOLDS[] = {"HOLD", "PROGRADE", "RETROGRADE", "TARGET", "PORT", "DECK"};
         *o = {say({"HAND" T_DOT, air ? "AIR LAW: pitch and bank hold" : std::string("RATE + ") + pick(HOLDS, whole(s.out[OC_SAS]))}), "Space: the crew flies home from here"};
@@ -328,7 +329,7 @@ bool autolandStatus(const Snapshot& s, Status* o) {
     case OC_AL_PH_CAPTURE: *o = {say({"AUTOLAND" T_DOT "CAPTURE" T_DOT, pad, T_DOT "the floor passing at ", num(std::fabs(s.deck[OC_DECK_ALONG]), 0), " m/s"}), take + T_DOT "Shift-C: another pad"}; break;
     case OC_AL_PH_FINAL: *o = {say({"AUTOLAND" T_DOT "FINAL" T_DOT, pad, " ", togo, left}), take + T_DOT "Shift-C: wave off"}; break;
     case OC_AL_PH_CONVERT: *o = {say({"AUTOLAND" T_DOT "CONVERT" T_DOT, pad, " ", togo, left}), take + T_DOT "Shift-C: wave off"}; break;
-    case OC_AL_PH_HOVER: *o = {say({"AUTOLAND" T_DOT "HOVER over ", pad, T_DOT, num(a[OC_AL_HEIGHT], 1), " m"}), take}; break;
+    case OC_AL_PH_HOVER: *o = {say({"AUTOLAND" T_DOT "HOVER over ", pad, T_DOT, num(std::fmax(0, a[OC_AL_HEIGHT] - 3), 1), " m"}), take}; break;
     case OC_AL_PH_DESCEND: *o = {say({"AUTOLAND" T_DOT "DOWN" T_DOT, pad, T_DOT, num(std::fmax(0, a[OC_AL_HEIGHT] - 3), 1), " m" T_DOT, num(std::fabs(a[OC_AL_SINK]), 1), " m/s"}), take}; break;
     case OC_AL_PH_WAVEOFF: {
         const std::string why = autolandWaved(whole(a[OC_AL_WAVED]));
@@ -403,7 +404,8 @@ bool vectoringStatus(const Snapshot& s, Status* o) {
     }
     if (state == Vectoring::Waits) {
         const int why = whole(t[OC_TV_WHY]);
-        const std::string how = why == OC_TV_NO_GROUND ? "it takes up ten metres off the runway" : why == OC_TV_NO_THRUST ? "it takes up over " + open + " throttle" : why == OC_TV_NO_PROP ? "the drive is out" : why == OC_TV_NO_DECK ? "1: the plain hold" : "";
+        if (why == OC_TV_NO_DECK) return false;   // the deck hold's own line says more: its height and its speed
+        const std::string how = why == OC_TV_NO_GROUND ? "it takes up ten metres off the runway" : why == OC_TV_NO_THRUST ? "it takes up over " + open + " throttle" : why == OC_TV_NO_PROP ? "the drive is out" : "";
         *o = {std::string("HAND" T_DOT "TV WAITS: ") + vectoringWhy(why), (how.empty() ? "" : how + T_DOT) + "N: off"};
         return true;
     }
@@ -425,14 +427,50 @@ void vectoringLines(const Snapshot& s, std::vector<std::string>* out) {
                         turn(t[OC_TV_PITCH_RATE_DEG]), " ", turn(t[OC_TV_YAW_RATE_DEG]), " " T_DEG "/s"}));
 }
 
+// ---- the guard (guard-hud.js) ----
+
+bool guardNearRing(const Snapshot& s) { return s.out[OC_ALT] > 45000 && whole(s.guard[OC_GUARD_DOING]) > 0; }
+bool guardHas(const Snapshot& s) { return s.guard[OC_GUARD_FLYING] > 0.5 && !(s.out[OC_CRASHED] > 0); }
+bool byHand(const Snapshot& s) { return whole(s.out[OC_AUTO]) == OC_AUTO_OFF && !(s.out[OC_CRASHED] > 0); }
+std::string loud(std::string t) {   // in capitals: the page's toUpperCase, for the letters there are
+    for (char& c : t) if (c >= 'a' && c <= 'z') c = (char)(c - 'a' + 'A');
+    return t;
+}
+
+bool guardStatus(const Snapshot& s, Status* o) {
+    const double* g = s.guard;
+    if (!guardHas(s)) return false;
+    const std::string doing = "GUARD" T_DOT + loud(guardDoing(whole(g[OC_GUARD_DOING]))), kept = guardOff(whole(g[OC_GUARD_OFF]));
+    const bool hopeless = g[OC_GUARD_HOPELESS] > 0.5;
+    if (guardNearRing(s) && !hopeless) *o = {doing + (kept.empty() ? "" : T_DOT "OFF " + loud(kept)), "yours again as soon as it is clear" T_DOT "Shift-G: off"};
+    else if (!byHand(s) && !hopeless) *o = {doing, "the crew has it as soon as it is clear of the ground"};
+    else if (hopeless) *o = {guardNearRing(s) ? "GUARD" T_DOT "TOO NEAR TO BE SURE" : "GUARD" T_DOT "TOO LOW TO BE SURE", "it flies the best there is from here"};
+    else if (s.out[OC_PROP] <= 0) *o = {"GUARD" T_DOT "NO PROPELLANT" T_DOT + loud(guardDoing(whole(g[OC_GUARD_DOING]))), "the softest arrival there is from here: without thrust it cannot save everything"};
+    else *o = {doing, "yours again as soon as it is clear of the ground" T_DOT "Shift-G: off"};
+    return true;
+}
+
+void guardLines(const Snapshot& s, std::vector<std::string>* out) {
+    const double* g = s.guard;
+    if (!byHand(s) && !guardHas(s)) return;
+    const int no = whole(g[OC_GUARD_SILENT]);
+    if (!(g[OC_GUARD_ON] > 0.5)) {
+        if (s.out[OC_RING_RANGE] < 8000) out->push_back("GUARD off: the Ring is real");
+        else if (s.out[OC_ALT] < 45000) out->push_back("GUARD off: the ground is real");
+        return;
+    }
+    if (no == OC_GUARD_NO_HIGH || no == OC_GUARD_NO_WRECK) return;
+    if (g[OC_GUARD_FLYING] > 0.5) { out->push_back(say({"GUARD FLIES: ", guardDoing(whole(g[OC_GUARD_DOING])), "  ", fixed(g[OC_GUARD_LOAD], 1), " g"})); return; }
+    out->push_back("GUARD on" + (no == OC_GUARD_NO_NONE && g[OC_GUARD_LOW_M] < 1000 ? "   pulled out from here, clear by " + distance(std::fmax(0, g[OC_GUARD_LOW_M])) : ""));
+}
+
 // ---- the display (tv-figures.js) ----
 
 bool showStatus(const Snapshot& s, Status* o) {
     const double* w = s.show;
     if (whole(s.out[OC_AUTO]) != OC_AUTO_SHOW || s.out[OC_CRASHED] > 0) return false;
     const int f = whole(w[OC_SHOW_FIGURE]);
-    std::string name = figureName(f);
-    for (char& c : name) if (c >= 'a' && c <= 'z') c = (char)(c - 'a' + 'A');
+    const std::string name = loud(figureName(f));
     const std::string count = f != OC_SHOW_HOME && f != OC_SHOW_ROLL && w[OC_SHOW_NUMBER] > 0.5 ? T_DOT + num(std::fmin(w[OC_SHOW_NUMBER], w[OC_SHOW_OF]), 0) + " of " + num(w[OC_SHOW_OF], 0) : "";
     *o = {say({"DISPLAY" T_DOT, w[OC_SHOW_SETTING] > 0.5 ? "next, " : "", name, count}), "a hand on the stick, or Space: yours, in the middle of anything" T_DOT "V: the view"};
     return true;
@@ -826,6 +864,21 @@ std::string vectoringSays(Vectoring was, Vectoring is, const Snapshot& s) {
     return "";
 }
 
+const char* guardDoing(int doing) {
+    static const char* const W[] = {"", "turning it upright", "pulling out", "standing it on the thrust", "letting it down softly", "clear: easing out of it", "gliding it down", "stopping it short", "going round", "stopping it to a hover"};
+    return pick(W, doing);
+}
+const char* guardOff(int what) {
+    static const char* const W[] = {"", "the Ring's hull", "the Ring's roof", "a rim wall", "a spoke", "the hub", "the port", "the Ring's floor", "a bulkhead", "a radiator", "the solar mast", "a yoke"};
+    return pick(W, what);
+}
+std::string guardSays(const Snapshot& was, const Snapshot& s) {
+    if (!byHand(s) || !(s.guard[OC_GUARD_ON] > 0.5)) return "";
+    if (s.out[OC_PROP] <= 0 && was.out[OC_PROP] > 0 && !(s.out[OC_ON_GROUND] > 0.5)) return "No propellant: the guard can glide it down, but without thrust it cannot save everything";
+    if (s.guard[OC_GUARD_FLYING] > 0.5 && !(was.guard[OC_GUARD_FLYING] > 0.5) && whole(s.guard[OC_GUARD_SAVES]) == 1) return "The guard has the craft: it pulls out, and gives it straight back";
+    return "";
+}
+
 const char* figureName(int figure) {
     static const char* const W[] = {"", "The take-off", "Straight up", "The stand", "The cobra", "The somersault", "Over the top", "Right round", "Two rolls", "The tail slide", "The flat spin", "Home"};
     return pick(W, figure);
@@ -896,7 +949,7 @@ const char* directorLabel(int phase) {
 }
 const char* sceneName(int scene) {
     static const char* const W[] = {"on 17C", "in the air over Dallas", "on long final to 17C", "at the edge of space", "in orbit, the Ring ahead", "at the hold point off the hub's port", "in the open Ring, at the autoland's fix",
-        "hovering over the deck", "on a pad", "coming home, at the edge of the air"};
+        "hovering over the deck", "on a pad", "coming home, at the edge of the air", "in line with 17C, high, the tank dry"};
     return pick(W, scene);
 }
 
@@ -905,7 +958,7 @@ const char* sceneName(int scene) {
 Status status(const Snapshot& s, const Seat& seat) {
     if (s.walking) return walkStatus(s, seat.warp);
     Status o;
-    if (dockStatus(s, &o) || homeStatus(s, seat, &o) || (!approachByHand(s) && deckStatus(s, &o)) || autolandStatus(s, &o) || vectoringStatus(s, &o) || showStatus(s, &o)) {}
+    if (guardStatus(s, &o) || dockStatus(s, &o) || vectoringStatus(s, &o) || showStatus(s, &o) || homeStatus(s, seat, &o) || (!approachByHand(s) && deckStatus(s, &o)) || autolandStatus(s, &o)) {}
     else o = flightStatus(s, seat);
     if (seat.warp == 0) o.hint = "paused" T_DOT ".: time runs again";
     return o;
@@ -917,7 +970,7 @@ std::vector<std::string> readouts(const Snapshot& s, const Seat& seat) {
     const std::string warp = seat.skipping ? "MAX" : seat.warp == 0 ? "0" T_TIMES " paused" : num(seat.warp, 0) + T_TIMES;
     const bool brakes = seat.hands.brake > 0 && o[OC_ON_GROUND] > 0.5 && whole(o[OC_AUTO]) == OC_AUTO_OFF;
     std::vector<std::string> out = {
-        say({"T+", clockTime(o[OC_T] - 20), "   WARP ", warp, "   VIEW ", seat.view}),
+        say({o[OC_T] < 20 ? "T" T_MINUS + clockTime(std::ceil(20 - o[OC_T])) : "T+" + clockTime(o[OC_T] - 20), "   WARP ", warp, "   VIEW ", seat.view}),
         say({"ALT  ", padStart(distance(o[OC_ALT]), 9), "   VS ", withSign(o[OC_VS], 0), " m/s"}),
         say({"SPD  ", padStart(num(o[OC_TAS], 0), 5), " m/s air   M ", num(o[OC_MACH], 2), "   q ", num(o[OC_QBAR] / 1000, 1), " kPa"}),
         say({"ATT  pitch ", fixed(o[OC_PITCH_DEG], 1), T_DEG "  bank ", fixed(o[OC_ROLL_DEG], 1), T_DEG "  hdg ", [&] { std::string h = num(o[OC_HDG_DEG], 0); return h.size() < 3 ? std::string(3 - h.size(), '0') + h : h; }(), T_DEG}),
@@ -926,11 +979,12 @@ std::vector<std::string> readouts(const Snapshot& s, const Seat& seat) {
         say({"ENG  thrust ", num(o[OC_THROTTLE] * 100, 0), "%   propellant ", num(o[OC_PROP] / 1000, 2), " t (", num(o[OC_PROP] / PROP_FULL * 100, 0), "%)   gear ", o[OC_GEAR] > 0.5 ? "DOWN" : "up", brakes ? "   BRAKES" : ""}),
         say({"RING ", distance(o[OC_RING_RANGE]), "   ", o[OC_RING_RATE] <= 0 ? "closing " + num(-o[OC_RING_RATE], 1) : "opening " + num(o[OC_RING_RATE], 1), " m/s   rel ", num(passing(s), 1), " m/s"}),
     };
+    guardLines(s, &out);
     dockLines(s, &out);
+    vectoringLines(s, &out);
     homeLines(s, &out);
     if (!approachByHand(s)) deckLines(s, seat, &out);
     autolandLines(s, &out);
-    vectoringLines(s, &out);
     airLines(s, &out);
     directorLine(s, &out);
     return out;
