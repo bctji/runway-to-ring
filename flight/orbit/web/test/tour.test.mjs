@@ -117,7 +117,7 @@ test('the whole loop, stage by stage, with the commands a person would give', ()
   assert.equal(outs[19].warp, 12, 'the wheel turning while it waits');
   assert.match(outs[19].caption.text, /for morning on the deck/);
   assert.equal(outs[21].warp, 5, 'the coast at 5x');
-  assert.match(outs[21].caption.text, /the floor goes by at 154 m\/s/);
+  assert.match(outs[21].caption.text, /the floor going by at 154 m\/s/);
   assert.equal(outs[22].warp, 1, 'the final at one to one');
   assert.match(outs[22].caption.text, /the pad is above you/);
   assert.match(outs[23].caption.text, /40 % of the floor's, 40 kPa/);

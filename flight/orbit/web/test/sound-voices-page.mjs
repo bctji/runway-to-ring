@@ -9,7 +9,7 @@ const KEY = { crackle: 'crack', plasmaCrackle: 'plasCrack' };
 export const VOICES = Object.keys(LEVEL).filter((k) => k !== 'joint').map((k) => KEY[k] || k);
 // Where each is judged: the drive's by the chase view; the open Ring's by an ear in its air; the rooms' in the band or a
 // car; the rest aboard. Its notes are those of the state it is loudest in.
-const OUT = ['roar', 'tear', 'crack', 'wash', 'eyeWind'], PLACE = ['leaves', 'water', 'falls', 'town'], RING = ['room', 'airy', 'canal', 'draught'], CAR = ['rush', 'lift'];
+const OUT = ['roar', 'tear', 'crack', 'wash', 'eyeWind'], PLACE = ['leaves', 'water', 'falls', 'town', 'tram', 'launch', 'crickets'], RING = ['room', 'airy', 'canal', 'draught'], CAR = ['rush', 'lift'];
 const stateOf = (k) => ({
   ...(OUT.includes(k) ? { thr: 1, onGround: 0, outside: 1, delay: 0.2, path: 70, range: 70 } : PLACE.includes(k) ? { onGround: 0, open: 1, outside: 1, delay: 0.2, path: 70 }
     : RING.includes(k) ? { scene: 1 } : CAR.includes(k) ? { scene: 3, car: 1, lift: 1 } : { thr: 1, onGround: 0, tas: 270, mach: 0.8, qbar: 36600, nozzle: 90 }),
@@ -62,7 +62,7 @@ export async function scene({ over, fine = true, only = '', moments = false }) {
 
 // A cue alone, in the quiet of its own place.
 export async function cue(name) {
-  const ring = ['step', 'land', 'ball', 'door', 'brake', 'hatch', 'bubble'].includes(name), far = name === 'bell';
+  const ring = ['step', 'land', 'ball', 'door', 'brake', 'hatch', 'bubble', 'breathe', 'heart'].includes(name), far = ['bell', 'sing', 'cry', 'bleat'].includes(name);
   const over = ring ? { scene: 1 } : far ? { open: 1, onGround: 0, outside: 1, delay: 0.2, path: 70 } : name === 'nwave' ? { outside: 1, heard: 0, onGround: 0 } : {};
   return measure(await play(far ? 6 : 2.5, (e) => {
     const i = Object.assign(newInputs(), { volume: 0.7 }, over), m = mix(i, newMix());

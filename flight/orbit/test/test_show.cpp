@@ -49,7 +49,7 @@ const char* const NAMES[] = {"none", "the take-off", "straight up", "the stand",
 
 // What the craft did in one figure, from the readouts alone.
 struct Did {
-    double secs, attack, up, down, alongIn, alongOut, spun[3], round, bank, tail, sink, slow, high, low, still, flatSecs, from;
+    double secs, attack, up, down, alongIn, alongOut, spun[3], round, bank, tail, sink, slow, high, low, still, flatSecs, from, out;
     int flown;
 };
 
@@ -57,7 +57,7 @@ struct Did {
 struct Flown { Did did[OC_SHOW_HOME + 1]; double secs, far, low, most; bool ended; };
 Flown fly(const std::function<bool()>& stop = nullptr) {
     Flown r{};
-    for (Did& d : r.did) d = Did{0, 0, -90, 90, 0, 0, {0, 0, 0}, 0, 0, 0, 0, 1e9, -1e9, 1e9, 0, 0, 0, 0};
+    for (Did& d : r.did) d = Did{0, 0, -90, 90, 0, 0, {0, 0, 0}, 0, 0, 0, 0, 1e9, -1e9, 1e9, 0, 0, 0, 0, 0};
     r.low = 1e9;
     const double t0 = get(OC_T);
     int was = -1;
@@ -78,7 +78,7 @@ Flown fly(const std::function<bool()>& stop = nullptr) {
         if (stop && stop()) return r;
         if (f < 0) { was = -1; continue; }
         Did& d = r.did[f];
-        if (f != was) { was = f; ++d.flown; d.alongIn = oc::dot(way0, along); hdg = get(OC_HDG_DEG); d.from = h0 = get(OC_ALT); }
+        if (f != was) { was = f; ++d.flown; d.alongIn = oc::dot(way0, along); hdg = get(OC_HDG_DEG); d.from = h0 = get(OC_ALT); d.out = std::hypot(get(OC_SITE_E) - show(OC_SHOW_CENTRE_E), get(OC_SITE_N) - show(OC_SHOW_CENTRE_N)); }
         d.secs += OC_DT;
         d.attack = std::fmax(d.attack, tv(OC_TV_ATTACK_DEG));
         const double nose = std::asin(oc::clampd(oc::dot(oc::rot(oc::g.q, {1, 0, 0}), L0.up), -1, 1)) * oc::R2D;
@@ -184,6 +184,31 @@ void fromTheAirAndInAWind() {
         longest = std::fmax(longest, r.secs);
     }
     std::printf("  %d of 9 begun in the air: the longest %.0f s, %.0f m from the middle at most, every figure within %.0f m of the height it began at\n", flown, longest, far, off);
+    // and from miles away: it comes back over the field before it flies any of them
+    int away = 0;
+    double furthest = 0;
+    for (double bearing : {0.0, 90.0, 200.0, 310.0}) for (double km : {6.0, 13.0}) {
+        oc_reset(LAT, LON, HDG);
+        CHECK(oc_scene(OC_SCENE_AEROBATICS) == 1, "nothing over Dallas");
+        oc::State& s = oc::g;
+        const V3 at = oc::unit(s.r + oc::site.n * (std::cos(bearing * oc::D2R) * km * 1000) + oc::site.e * (std::sin(bearing * oc::D2R) * km * 1000)) * (oc::RE + 1500);
+        const V3 up = oc::unit(at), over = oc::localOf(s).east, fwd = oc::unit(over - up * oc::dot(over, up)), y = oc::cross(up * -1.0, fwd);
+        s.r = at;
+        s.v = oc::cross(V3{0, 0, oc::WE}, s.r) + fwd * 140;
+        s.q = oc::fromAxes(fwd, y, oc::cross(fwd, y));
+        s.w = {0, 0, 0};
+        oc_step(1);
+        oc_auto(OC_AUTO_SHOW);
+        const Flown r = fly();
+        const int before = failures;
+        CHECK(r.ended && r.secs < 420, "%.0f km off at %.0f: ended %d after %.0f s", km, bearing, r.ended, r.secs);
+        for (int f = OC_SHOW_COBRA; f < OC_SHOW_HOME; ++f) {
+            CHECK(r.did[f].flown == 1 && r.did[f].out < 3000, "%.0f km off at %.0f: %s flown %d times, %.0f m from the middle", km, bearing, NAMES[f], r.did[f].flown, r.did[f].out);
+            furthest = std::fmax(furthest, r.did[f].out);
+        }
+        if (failures == before) ++away;
+    }
+    std::printf("  %d of 8 begun 6 and 13 km away: no figure begun more than %.0f m from the middle\n", away, furthest);
     int windy = 0;
     for (unsigned seed : {3u, 5u, 8u, 9u, 15u, 21u}) {   // the slowest of forty among them
         oc_reset(LAT, LON, HDG);
