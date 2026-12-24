@@ -84,6 +84,7 @@ for (const [tier, world] of [['medium', 'open'], ['medium', 'roofed'], ['ultra',
         // to the Ring's own night: the Sun under the deck
         const up = () => { const s = o.core.s, a = Math.PI / 6, y = [s.ringAxE, s.ringAxN, s.ringAxU], x = [s.ringRefE, s.ringRefN, s.ringRefU], z = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]]; return -(Math.sin(a) * (x[0] * s.sunE + x[1] * s.sunN + x[2] * s.sunU) + Math.cos(a) * (z[0] * s.sunE + z[1] * s.sunN + z[2] * s.sunU)); };
         for (let n = 0; up() > -0.5 && n < 400; n++) o.core.step(25);
+        Object.assign(o.ctx.input.look, { az: Math.PI, el: 0.62, dist: 62 });   // down on the plating, the city's lights out of the picture
         await window.frames_(3);
         // the picture's lower middle, plating near the pad, as bytes
         const mean = async () => { await window.frames_(2); return new Promise((done) => requestAnimationFrame(() => { const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, n = Math.floor(w * 0.5), m = Math.floor(h * 0.2), px = new Uint8Array(n * m * 4); R.setRenderTarget(null); gl.readPixels(Math.floor(w * 0.25), Math.floor(h * 0.12), n, m, gl.RGBA, gl.UNSIGNED_BYTE, px); let t = 0; for (let i = 0; i < px.length; i += 4) t += px[i] + px[i + 1] + px[i + 2]; done(t / (px.length / 4) / 3); })); };
