@@ -4,8 +4,8 @@
 //
 //   the runway at    the Sun there     the Ring met with the Sun      a pad on the deck's middle line in the Sun, each turn
 //   13:05 UTC        a degree up       28 degrees from its axis       never: the wall's shade is 700 m long. The wall across is lit whole
-//   15:00 UTC        22 degrees up     55 degrees                     44 s of 142
-//   19:00 UTC        38 degrees up     69 degrees                     57 s of 142
+//   15:00 UTC        22 degrees up     55 degrees                     41 s of 142
+//   19:00 UTC        38 degrees up     69 degrees                     51 s of 142
 //
 // So the runway begins at sunrise, for the take-off, the climb through lit cloud and the Sun breaking over the limb, and
 // the two starts on that climb with it; those at the Ring at the core's own hour, for the light on the deck; the entry into a sunrise; and those that land

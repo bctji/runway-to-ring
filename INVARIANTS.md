@@ -184,6 +184,29 @@ Known gaps:
 - **GN4.** The roofed world is drawn as it was.
 - **GN5.** People walk through one another, and stop for nothing.
 
+### The first shot, the hours and the light
+
+What the picture as a whole promises (README, "The hours" and "The first shot, and the crew's"). In `web/test/look.test.mjs`, but where
+another file is named; each is shown able to fail by the change named, twenty in all, none unnoticed.
+
+| # | Invariant | Why it holds | Enforced by |
+|---|---|---|---|
+| L1 | **The hour changes the light and nothing else.** Each start point has its own; a date in the address holds for all; `?at=` and `?walk` keep the core's. | The epoch is an input of the sky's alone (`orbit_sky.h`); `sky.js` sets it as a start begins. | "each start has its hour…"; on the built page `look-page.test.mjs`, from start to start and back. Able to fail: `?at=` given the runway's. |
+| L2 | **The runway begins at sunrise, the Ring's starts by day with the Sun high enough to reach a pad over the wall, the entry with the Sun about to rise ahead of it, the ways home to Dallas before sunset; and the crew's flight from the runway meets the Ring with it out of the Earth's shadow to 3,500 s.** | Chosen, from what the core says of nineteen hours. | "the runway begins at sunrise…", asked of the core. Able to fail: the deck at the runway's hour, the final an hour later. |
+| L3 | **The tours come down on the Ring by day**, within 32 s of the deck's noon, by the hours the page has. | The whole one waits for the deck's morning (G40); the short one begins at the port's own hour. | `tour-core.test.mjs`: the whole tour touches at 2,127 s, 8 s before the deck's noon. |
+| L4 | **The first shot is framed at any shape of window**: the craft whole in it, the Sun and the city beside it where the window is half as wide again as high; the eye never under 1.8 m, never faster than 1.2 m/s while it stands. | The lens and the way it looks are worked out from the angles, not set. | "the first frame…" at nine shapes, "the eye drifts…". It found the city behind the craft's tail. |
+| L5 | **The camera nobody has touched is a function of the readouts, and a hand on it wins.** | `crewLook` reads the readouts; a turned view or a pilot's craft takes its share to nought in 1.8 s. | "the crew's shots…" along the crew's own climb; "it goes over…"; `look-page.test.mjs`, Space from the title. |
+| L6 | **The craft waits on concrete**, and nothing is drawn on the grass that is not there. | The overrun is laid out from the runway's own frame. | "the craft stands on concrete…". Able to fail: 9 m of overrun. |
+
+Known gaps:
+
+- **GL1.** From a sunrise start the Sun stands 28° from the Ring's axis: no pad is ever in it, for the wall's shade is wider than half the band. The
+  tours' landing is by the wall across, which is lit whole, and by the deck's lamps.
+- **GL2.** The grass stands only where flight/web's pavement is not; the terminals' aprons are not in its list, and are 900 m off.
+- **GL3.** The damp concrete gives back the sky, the Sun and an egg for the craft, not the field's lamps nor the mist.
+- **GL4.** Near things are lit at the exposure of the frame before, the globe's being worked out after them.
+- **GL5.** Not enforced: that the sheet of thirty frames holds together. That is by eye, `tools/film.mjs`.
+
 ## The tolerances, and where they come from
 
 - **Rounding.** A step rounds r and v to doubles, a unit roundoff u = 2⁻⁵³ of each (`unit-roundoff`).
