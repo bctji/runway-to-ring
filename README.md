@@ -748,7 +748,12 @@ From the tests (`test/test_autoland.cpp`; the numbers are the tests' own, and no
 navigation 0.3 m and 0.05 m/s wrong an axis; up to 50 m and 0.5 m/s off the hold point on each axis), and besides at any
 moment of the Ring's turn, to any pad, with 300 kg of propellant more or less.
 
-@@POOLS@@
+| pool | landed | propellant, mean and most | time, mean and most | the worst touch |
+|---|---|---|---|---|
+| development, draws 1 to 100 | 100 of 100 | 1,372 and 1,483 kg | 215 and 240 s | 0.38 m/s, 1.10 m off the pad's centre |
+| held out, draws 40,001 to 40,100, not looked at while it was tuned | 100 of 100 | 1,361 and 1,461 kg | 219 and 254 s | 0.42 m/s, 0.99 m off |
+
+None waved off, and no plan failed. 100 of 100 says that 96.3 % or more land, at 95 % confidence.
 
 **What is weak.** The capture holds only as its plans do. None has failed in the pools, but a craft thrown far off its plan
 in the coast chooses again from where it is, and if no way is clear from there the pilot has it, moving. A way is looked at
@@ -1469,15 +1474,10 @@ place where one Earth gives way to another.
 What lies under a point, for whatever must meet it: `earth.below(lat, lon)` (`earth-below.js`), sea, land or ice, the
 cloud over it and its top, 4 µs a call, the same shapes as are drawn (held to the picture by `earth-page.test.mjs`).
 
-**What it costs**, the far scene alone (sky, stars, globe, clouds, lamps) at 1,440 × 810 in software on four cores, the
-page before this work (`febed09`) and after it in turn on a quiet machine, each the least of four or five frames, ms
-(`tools/time-earth.mjs`):
-
-@@TIMES@@
-
-Low was held to its old cost, and medium and high to about a third more. Two things about software drawing shaped the
-shader: it works out both sides of an `if` at every pixel, but a loop that no pixel of a group enters costs nothing, so
-every block that may not be wanted is a loop of one turn; and nothing is worked out for ground under solid cloud. How fast
+**What it costs** is still to be timed on the whole page as it is now (`tools/time-earth.mjs` times the far scene
+alone, in software). Two things about software drawing shaped the shader: it works out both sides of an `if` at every
+pixel, but a loop that no pixel of a group enters costs nothing, so every block that may not be wanted is a loop of one
+turn; and nothing is worked out for ground under solid cloud. How fast
 a graphics card runs it is for the frame meter (F2) to say.
 
 **The Earth at half the size.** At low the pass is worked out at half the picture's size each way, a quarter of the
@@ -1491,7 +1491,7 @@ all of them on its side of the limb, and works out for each pixel exactly which 
 its ground is, so the limb, the horizon and the depth are as sharp as ever; the airglow's thin line is
 added at full size. Against the Earth worked out in full, in the same frame (`web/test/earth-half.test.mjs`), it is
 the same picture, softer: averaged over blocks of 4 × 4 pixels the two differ by about one level in 255 in the mean;
-pixel by pixel, @@HALF@@. At medium and high the Earth is worked out in full unless the frame rate's controller has had to
+pixel by pixel by one to three in the mean, and by more than eight at 2.5 % of the pixels on the runway and 9 % on the climb, where the edges of small clouds are finer than its samples. At medium and high the Earth is worked out in full unless the frame rate's controller has had to
 draw fewer pixels, when it is worked out at half too: on a slow machine the sky softens before the Ring does.
 
 **The page**: on a touch screen the six buttons used most sit between the stick and the throttle, under

@@ -6,7 +6,7 @@ up to date at each milestone; the newest state is under **Now**. When the push i
 
 ## Now
 
-*2026-12-24, 03:00 UTC. If you are the integrating session with your memory summarised: read this whole file, then `git log
+*2026-12-24, 04:30 UTC. If you are the integrating session with your memory summarised: read this whole file, then `git log
 --oneline -15`, `git status`, `ReadNotifications` until none remain, and the lanes' heads; then go on at **Next**.*
 
 **The week's usage limit ran out at 23:47 UTC and stopped most of the twenty sessions; it renewed at 00:00.** What is spent now is
@@ -16,16 +16,18 @@ Two went on by themselves after midnight, which the owner was at first told wron
 01:59 by an interrupt, with six files (the walls in eight pieces, quicker at low) it was told at 02:46 to commit and push; and
 ring-air, which was let finish the guard near the Ring and told to stop then.
 
-**The owner has the third updated page** (https://claude.ai/artifact/PB6pcca87oqNiikJSXQRbo, made from f9495bb: the version is
-under **Then, 3**), a zip of it, and a picture of three places before and after. `orbit-sketch` is what the page is made of.
-Native ctest 408 of 408; page files 91 of 93. Known red, both the look of the phones' tier only: `earth-half.test.mjs` (the Earth
+**The owner has the fourth updated page** (https://claude.ai/artifact/PB6pcca87oqNiikJSXQRbo, the version is under
+**Then, 3**), a zip of it, and a picture of three places before and after. `orbit-sketch` is what the page is made of.
+Native ctest 410 of 410; page files 91 of 93. Known red, both the look of the phones' tier only: `earth-half.test.mjs` (the Earth
 from half size), `ring-far.test.mjs` (the Ring's night at low 3 parts of 255 warmer than its green, not the 6 it promises).
 
-- **The guard near the Ring is in** (ring-air 6a20199: `core/ring_guard.cpp`, behind the same switch) **and so is flying by hand in its
-  air** (`web/src/ring-fly.js`). Attacked from outside (`attack.cpp`, kinds `ring`, `ringoff`; a third argument past the step `crews` calls crews
-  too): without it 125 of 150 flights by hand at the Ring end in a wreck, with it 1 of 180 (`ring 85`: a leaning recovery 6 m over
-  the deck). ring-air is mending that and five more its reviewer found; its next head replaces 6a20199. Then attack again with
-  `crews`. Its words say "off the Ring's floor" also when it is a wall.
+- **The guard near the Ring is in** (ring-air 4cc1b34, its last: `core/ring_guard.cpp`, behind the same switch) **and so is flying by hand
+  in its air** (`web/src/ring-fly.js`). Attacked from outside (`attack.cpp`, kinds `ring`, `ringoff`; `crews` as the fifth argument calls crews
+  too): without it 125 of 150 flights by hand at the Ring end in a wreck; with it, on this head, none of 140, and none of 200
+  over Dallas. With crews called at random 2 of 60: `ring 7015` and `ring 7051`, the autoland taken up from the middle of
+  something else, which it neither refuses nor survives (against INVARIANTS O28; gap GK8): **for the autoland's lane**. At the approach's start point the controls taken for
+  0.1 to 30 s and given back land 48 times of 48 with the guard on, 31 of 48 with it off (`handback.cpp`).
+- ring-air has stopped, and so has ring-scenery (bb902f0 and after: six files it was told to push; not merged).
 - In it: every lane's newest head but these: autoland 05cb3c8 (a departure and a carrier's approach: not handed over),
   autoland-display 6aee47f (a wind on the page: conflict in front.js), look ac089ad (wip: the runway at sunrise), audit a63ffc1, speed ef28177 (wip, just begun), unreal 2b98491 (fit to merge), manual
   a02f996 (second edition, being written).
