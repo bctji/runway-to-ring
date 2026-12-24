@@ -61,7 +61,7 @@ export function reasons(s, d, watch) {
   const dots = d.dots;
   if (!Number.isFinite(dots)) watch.held = 0;
   else if (Math.abs(dots) < HELD) watch.held = 1;
-  const past = Math.max(Math.abs(num(s.alpha)), tv ? num(tv.attack) : 0) > ATTACK_DEG, meant = tv && num(tv.on) > 0.5;
+  const past = Math.max(Math.abs(num(s.alpha)), tv ? num(tv.attack) : 0) > ATTACK_DEG, free = tv && num(tv.free) > 0.5, meant = tv && (num(tv.on) > 0.5 || (free && num(tv.shake) < 0.2));   // free hands pull to more than that and have the wing still
   return {
     gear: air && gearUp && (overDeck || overField) ? 1 : 0,
     // an entry flies belly first at forty degrees, and in thin air there is nothing to stall
