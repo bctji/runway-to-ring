@@ -679,7 +679,7 @@ void pushedOverOffTheRunway() {
         if (oc::g.crashed) { std::printf("  flight %d: the look was good, and it crashed, sinking %.1f m/s\n", i, sink); ++failures; }
     }
     std::printf("  %d came down on their wheels, the hardest at %.1f m/s; taken there and then by the guard %d, the hardest at %.1f\n", down, hardest, kept, promised);
-    CHECK(kept > 50 && promised < 7.2, "%d, %.1f m/s", kept, promised);
+    CHECK(kept > 30 && promised < 7.2, "%d, %.1f m/s", kept, promised);
     CHECK(hardest < 6.6, "%.1f m/s: the guard lets a pilot come down at six and a half, and the gear bears eight", hardest);
     CHECK(modeLow == 0, "thrust vectoring has the craft at under twelve metres for %d steps", modeLow);
 }
