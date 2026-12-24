@@ -527,7 +527,6 @@ certified in `evidence/`):
 | what it costs, from the hold point | 711 kg of 4,388: 410 m/s of delta-v against the deck's own 221.5 m/s; the burn out 105 kg, the coast 2, the final burn 513, the descent from the gate 91 |
 | the take-off | straight up for 8.6 s, the climb out to 28.4 s, the coast to 108.1 s, at the hold point at 122.6 s: 730 kg; up through the roof's height 615 m from the sector's centre and never under it again; held 0.6 m off the hold point 20 s on |
 | from the pad, home | the take-off, then RETURN from the hold point: on 17C 1.65 h later, 430 m past the threshold, 0.02 m off the centreline, sinking 0.73 m/s; stopped 2,086 m along; 378 kW/m² at the most, 1.64 g; 413 kg for the flight home |
-| the deck's markings and lamps | five draws: the pads on one texture, the white, yellow and black marks one geometry each, and every lamp, the pads' 48 edge lights and the lead-in lights, a point of one (`web/src/lamps.js`; 455 before, seven until 2026-12-23); by the frame meter, on the low tier by the Ring, 576 draws a frame before and 128 after |
 
 Every number here is chosen to make a landing that can be flown from a keyboard and shows the physics.
 None of them describes a real aircraft, ship or station.
@@ -1395,10 +1394,7 @@ quays and squares, its streets and buildings, their windows lit out of the Sun, 
 worked out rather than mapped; at the hub radiators between the spokes and a mast of solar arrays held
 still against the spin, turned to the Sun; and thousands of small lights (red rims on the port side, green
 on the far side, as the sketch always had them) that sell the size from 25 km. The port's face is left as
-it was, for docking's markings. **The flight deck**, to the deck's numbers (`RING.deck` where core.js has
-it, else the same in `ring-plan.js`): a sector 1,500 m of floor long at 30°, between spokes 0 and 1, open to
-space, dark plated, its edges lined and lit and its centreline left for the pads; a bulkhead 20 m thick
-at each end, from the floor past the roof's edge and wall to wall, with its hangar door and lights.
+it was, for docking's markings. The flight deck and what stands round it have a section of their own, below.
 
 **The craft** and everything the flight does to it have a section of their own, below.
 
@@ -1520,9 +1516,21 @@ gives its kind (water, wood, town, path, field, house, ...), its name, the groun
   nothing tall: everything within 60 m of the path's line stands at least 30 m below a 3° glide path.
 - **The Round Town** stands overhead from the deck, ten kilometres up and beside the hub, a wheel of streets about a round
   basin, by night a wheel of lights.
-- **The rim walls** are a street elevation 380 m high: three planted terraces on arcades in the open air; over them an arcade of
-  gardens to a lit cornice 50 m up, which marks the top of the air; above it, where there is none, three galleries of glass
-  between piers, and a ribbed parapet with the lamps along its top. Along the deck they stand back 30 m and hold its hangars.
+- **The rim walls** are cliffs with a town on them. At the foot are three planted terraces on arcades, in the open air, and over
+  them an arcade of gardens to a lit cornice 50 m up, which marks the top of the air. Above it, where there is none, the wall is
+  a giant order: 360 arches round the wheel, 87 m from pier to pier, a degree to each, so that the wall is a dial the whole
+  valley can read; every pier has its number on it, and here and there an arch is glazed from pier to pier over a garden of
+  trees five floors deep. Before them stand the town's sealed blocks (`web/src/ring-wall-plan.js`: which stands where, how far
+  out and how high, as plain numbers): a skyline, tall over the towns below and low along the woods and the farms, a tower at each
+  spoke that takes the lifts up to its yoke, and no stretch of either wall like another.
+- **The flight deck** (`web/src/ring-deck.js`) is laid out for an eye coming in over the water at 60 m: a threshold of bars, a lane
+  120 m wide, arrows, a target 120 m across round each pad with its number beside it as tall as a house, curved ways to the
+  hangars, and at its two ends gate towers as high as the wall, where the walls step back 30 m. On the aprons before the hangars
+  (`web/src/ring-yard-plan.js`) stand craft of the page's own kind, pods, tanks, masts of lamps, screens against the jets, and
+  tugs that go up and down their lane; the doors, some of them open, throw their light out over the plates at night.
+- **From outside** (`web/src/ring-hull.js`) the wheel can be read as well: round each edge runs the colour of the reach inside,
+  every tenth degree is numbered 50 m tall, belts of solar cells go the whole way round, since every part of the hull passes
+  under the Sun once a turn, and a gallery of windows runs along the keel.
 - Nothing outside the deck stands more than 25 m over the floor, since the air is ordinary only to 30 m; the open ground is as
   flat as the core's floor (within 0.76 m), so that a craft down on a meadow stands on it, and the hills, to 8.5 m, are under
   the woods.
@@ -1535,33 +1543,44 @@ gives its kind (water, wood, town, path, field, house, ...), its name, the groun
 **The light** (`web/src/ring-light.js`; the Sun's part in plain numbers in `web/src/ring-sun.js`). The Sun stands where it is, and
 the Ring turns under it once in 142 s, so its light comes in over one wall's top and sweeps along the band, and the shadows of
 that wall, of the yokes and of the spokes go round with it. They are worked out for each pixel, not mapped, soft by the Sun's
-width at their distance; and so are the shadows of trees, houses and hills, by a short walk toward the Sun over a map of
-heights. For most of a turn the light is the Ring's own: cool lamps along the walls' tops, warm ones by the ways and in the
-windows, which go out in the Sun and come on again behind the shadow, so that a wave of lights runs round the wheel after it.
-Besides: the Earth's light, by how much of the face toward the Ring is lit; the wall across giving back what falls on it; and the
-lakes, which mirror the far side of the wheel, the walls and the Earth going by.
+width at their distance; so are the shadows each block on the wall throws on the next, each arch on what is in it, each house
+and each tree that stands by itself on the ground; and the woods' and the hills', by a short walk toward the Sun over a map of
+heights. In the shade it is a cooler day and not a night: a lit wall gives back what falls on it to the wall across and to the
+land between, by the share of the view it fills, and so does the land. By night the light is the Ring's own: cool lamps along
+the walls' tops, warm ones by the ways, and some of the windows of each house and each block. They go by the hour, not by the
+shade, so that an evening of them goes round the wheel after the Sun. Besides: the Earth's light, by how much of the face toward
+the Ring is lit; and the water, which mirrors the far side of the wheel, the walls with their windows, and the Earth going by.
 
 **The air** is the core's own (`airTable`, `web/src/ring-air.js`: a table filled from `oc_ring_air` once, and no formula for it in
 any shader): a haze lit where the Sun is on it, with a faint sheet where the skin thins out, so that the layer's top can be seen
 from inside it. How much light it scatters is chosen, that of a hazy morning.
 
+**Mist** (`web/src/ring-mist.js`) gathers on the water in the last of the night, lies in banks a few metres deep, takes the first
+of the Sun and is gone by the middle of the morning, some forty seconds in all: a belt of it goes round the wheel ahead of every
+dawn. It is a picture only; the core knows nothing of it.
+
 **What moves** (`web/src/ring-moves.js`): launches on the lakes and the canals, trams along the walls' feet, sheep, birds over the
-water. Where each is comes from the flight's clock and a seed, so a flight flown again meets the same boats. The craft's own
-shadow runs over the land under it.
+water, tugs on the deck. Where each is comes from the flight's clock and a seed, so a flight flown again meets the same boats. The
+craft's own shadow runs over the land, the water and the deck under it.
 
 **How it is drawn.** The plan is painted once into three maps round the whole band (`web/src/ring-land-paint.js`): colour and
 lamplight; metres to the shore and to a way's edge, the height of what stands there and of the ground; the slope, the rows, the
 woods. Distances stay sharp between two samples 4 m apart where a painted edge would smear. The land is one shader over patches
-drawn fine near the eye and coarse far off, three draws in all; the trees near by, of some 143,000 planted, are two triangles each,
-painted by code from six heights of the eye and lit leaf by leaf (`web/src/ring-trees.js`); the houses are one shape drawn many times.
+drawn fine near the eye and coarse far off, three draws in all; the trees near by, of some 140,000 planted at medium, are two
+triangles each, painted by code from six heights of the eye and lit leaf by leaf (`web/src/ring-trees.js`); the houses are one
+shape drawn many times, a long one painted as a row of fronts by the rule the houses near a walker are built by
+(`web/src/ring-fronts.js`). The walls' blocks are solids, and what is on them, and on the hull and the deck, is worked out in
+the shader as the share of a pixel each line and window fills, so that it greys with distance and does not crawl; what is in the
+arches is found by the way the eye looks into them. The land takes a second or two to make and is kept when the tier changes.
 
 | | low | medium | high | ultra |
 |---|---|---|---|---|
 | the land's maps, round by across | 4,096 × 128 | 8,192 × 256 | 8,192 × 512 | the same |
 | trees drawn at once, and how far off | 1,100, 620 m | 7,000, 1.3 km | 16,000, 1.9 km | 30,000, 2.6 km |
-| houses, and how far off | 160, 900 m | 620, 2 km | all, 5 km | the same |
+| houses, and how far off | 220, 1.2 km | 760, 3 km | all, 6 km | the same |
+| trees and houses with shadows of their own | 300 and those to 400 m | 1,600 and to 1.3 km | 4,000 and to 2.5 km | 8,000 and to 2.5 km |
 | steps toward the Sun for the shadows on the land | 1 | 5 | 9 | 9 |
-| samples of the air on each line of sight | 2, at the corners of the land's pieces | 4 | 7, each with its own shadow | the same |
+| samples of the air on each line of sight | 2, at the corners of the land's, the walls' and the deck's pieces | 4 | 7 | 7 |
 
 What it costs, against the roofed Ring from the same seven places (2026-12-23, 1,280 × 720, the page of febed09 and this one run
 in turn, twice each, the lower kept; a frame's time from the pipeline's start to a one-pixel read that waits for it, in
@@ -1585,6 +1604,78 @@ three seconds of one processor at medium, the plan and its maps two of them.
 500 m from the plane, and its walls stand there; the drawn walls stand at 470 m and their terraces from 434, all round but at
 the deck, so a craft flown into them goes through the picture before it meets the core's wall. The walk at eye level is another
 drawing (`web/src/walk-world.js`).
+
+### The flight deck, as a place
+
+Until 23 December 2026 the deck was a dark floor with a broken white line, a disc for a pad and two walls. Now it is a
+place where people work: plating that has been driven on and burnt and hosed down, three made pads, light that comes from
+lamps, hangars, trucks, a crew. It is drawn in both worlds from one plan (`web/src/ring-deck*.js`), and ring.js makes it
+with one call. Everything on it is worked out from the core's readouts, the flight's own clock and seeds. Nothing here
+changes a flight: the core's hash stands (7b2cae00).
+
+**The plan** (`ring-deck-plan.js`, plain numbers). A place is (s, c, h): metres along the deck from its middle, spinward,
+the side a landing comes from; across it; over it. Down the middle runs a bare way 60 m wide. To each pad four bowed masts,
+23.6 m tall, lean in over it from outside the way; to either side a low curved fence of slats keeps the blast off the
+people and trucks that wait behind it; past that a road runs the length of the deck under warm lamps on posts, and past the
+road are three sheds, tanks, and stands where ten other craft are parked; twelve of the craft's own sisters stand before the hangars, and tugs
+go along there with what they haul. The way begins, at the deck's spinward end, with a threshold of bars. The signal house, long and all glass, stands over
+the road by the middle pad on four legs, with a signal to each pad: amber or green for yours, red for the others. From each pad a lit
+glass walkway on trestles goes to the arrivals hall in the port side's wall. In the first 50 m of both side walls are hangars,
+their mouths 78 m wide and 31 tall, some shut, some half open, most lit to the back. 509 things stand on it in all.
+The walk's own hangar and mast (`core/orbit_walk.h`) are where its core has them; while someone is on foot the walk draws those itself, and
+the rest of the deck, its crew and its lamps go on about them.
+
+**What may stand where.** `mayStand(s, c)` says: nothing in the way or within 34 m of a pad's middle, nothing over 3.5 m
+within 48 m of the way's middle, nothing over 24.5 m anywhere (the walk's mast, the core's own, is 48 m, 260 m from the
+nearest pad). A craft flown down the 3° path to the hover and down onto a pad passes everything by 23.9 m, the nearest a
+fence, at the touch; 15 m to one side of its line, by 10.8 m.
+
+**Its light.** Every pool of light lies under its lamp. The 193 lamps that burn all night are worked out once, from the plan,
+into a map of the whole deck (`ring-deck-light.js`): what each gives level plating by the square of its distance, the shadows
+of what stands in its way, the hangars' mouths as lit rectangles, and how much sky each place sees. A pad's four floods are a map of
+their own, used four times over and mirrored, because they come up when a craft is on its way to that pad and are banked to a
+quarter when none is, because the masts shake in the blast and their pools with them, and because the craft throws a shadow
+from each. The four together light a pad evenly to its rim and are gone soon past the fences, a cold bright stage in a warm town;
+over its middle they give 1.48 on the scale on which this drawing's Sun gives a white wall 1.8, a brightness chosen for the eye, not a lamp's. The deck's
+lamps come up as the Sun goes down over it, with all the open Ring's, and burn while the Earth is between it and the Sun. Set flush in
+the plating are 730 more: your pad's rim beats, its inner ring a third of a beat later, so that the light draws inward; a run of white light goes up
+the middle to it every 2.4 s; blue lines mark the way. The Sun, once round in 142 s, throws the long shadows of
+the masts and the trucks from a map drawn from its side each frame, by day and only then.
+
+**The plating** (`ring-deck-floor.js`) is one mesh and one shader: strakes 4 m wide, plates 12 m long, each laid a little out
+of level; welds, joints, lashing points; rubs where wheels go, soot thrown out from the pads in rays; paint, chipped. Every line and
+numeral is a distance in metres filtered to the pixel, so it is as sharp from two metres as from two hundred. In the open Ring it is
+hosed down, so there is water on it, which mirrors the floods, the hangars and the windows of the walls; a vacuum holds none. At high and ultra it mirrors
+what stands about too (`ring-deck-mirror.js`): the craft, the fences, the masts, the signals and the crew are drawn once more from where the eye's image
+lies under the deck, and since a rough wet surface sends a low look up and down far more than aside, lamps stand in it as streaks. The pads are rings of ceramic
+plate about two gratings, 17.6 m each side of the middle, where the drive's jets strike whichever way the craft comes in.
+
+**A landing on it.** The drive's light races out over the plates; the masts sway; spray runs out low from under the jets, where
+there is air for it; the grating they struck glows, and steams, and is dark again in a minute and a half. The craft is lit by the four floods it stands
+under, with their highlights, and the Sun reaches it only where it gets in over the walls. Eight seconds after the drive stops the pad's crew of nine go in, each to a
+place of their own about the craft, with a power cart, a tanker and a bus, which steer round their corners and draw up where they hide nothing of the craft from the autoland's eye; all are there within 61 s, and clear within 32 when the drive is lit
+again. The rest of the deck's day goes on: 92 people and 22 trucks, which wait before the taxi way of a pad with a craft on its way.
+
+**The roofed Ring's deck** is the same place in a vacuum: no water, no spray, no haze in the lamps. Its side walls go on up to the rim as bays of
+lit floors between tall fins, and at each end the bulkhead, 300 m tall and a kilometre wide, is made as a great window: ribs that rise from the deck and part near
+the top, glass between them, and behind the glass the lamps of the town.
+
+**The tiers.** Low paints the plating once into a texture for the view from the air, works the slow light out at the mesh's corners, and leaves out the
+Sun's shadow map and the shafts of light; medium has both, with a map of 1,024 samples; high 2,048, the light's map at 0.73 m, and the mirror at half the picture's size; ultra 4,096, and the mirror at three quarters.
+
+**What it costs**, against the plainer open deck it replaced on 24 December, all else in the page the same: the open Ring by night, the craft 200 m up
+on its way in, and at rest near by. Drawn in software at 960 by 540 (`tools/deck_shots.mjs --time`, the mean of five frames, one run), so only one number against another
+means anything; no graphics card has timed it.
+
+| tier | 200 m up: draws, thousands of triangles, ms | at rest |
+|---|---|---|
+| low | 43 → 53; 63 → 91; 179 → 231 | 45 → 55; 64 → 97; 199 → 231 |
+| medium | 66 → 77; 217 → 311; 752 → 881 | 68 → 79; 214 → 318; 529 → 723 |
+| high | 71 → 82; 340 → 494; 1,260 → 1,385 | 74 → 103; 332 → 733; 696 → 1,145 |
+| ultra | 70 → 81; 394 → 548; 1,598 → 2,112 | 74 → 103; 372 → 772; 995 → 1,480 |
+
+At rest at high and ultra 21 of the draws are the mirror's. Low was meant to be at most a tenth slower than the deck before it, and is 16 to 29 % slower.
+
 ### The craft, and what the flight does to it
 
 An original design: a slender double-delta lifting body, 34.3 m from the nose to the drive's mouths and 18 m across. A
@@ -1731,7 +1822,11 @@ land from the air goes on, up the valley and overhead. The parts are modules of 
   where the land from the air has them, with depth: front doors, workshops, fountains, trellises and potteries in the
   arches, a pierced parapet with green falling over it, paths, beds, hedges and pergolas on the levels, galleries hung with
   gardens in the great arches; and a window on the stars at the end of a round passage every hundred metres, or filling a
-  great arch's back, a wheel of bronze with the sky going by behind it.
+  great arch's back, a wheel of bronze with the sky going by behind it. Where water is let down the wall (`ground-falls.js`)
+  every parcel of it keeps its look from the lip to the pool, so its streaks draw out as it quickens, and it leans as the
+  turning frame has it.
+- **The lifts' feet** (`ground-station.js`). A ring of twelve columns and a tiled roof round each tube, with the wheel laid in
+  its floor; its posts and benches are solid from the same numbers.
 - **The street** (`ground-street.js`). The quays' walls with their coping, posts and steps, bridges with their arch stones, jetties,
   benches, boats tied up, and lamps: a hoop with a globe at its hub, which is the wheel again.
 - **Water** (`ground-water.js`). Ripples of the breeze, clear to the bed at the edge. It mirrors the far side of the wheel,

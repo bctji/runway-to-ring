@@ -1,4 +1,4 @@
-// The street's own things drawn near the walker: the quays' walls, the bridges and the jetties, and the shapes that stand
+// The street's own things drawn near the walker: the quays' walls, the bridges and the jetties, the lifts' pavilions, and the shapes that stand
 // about in numbers (lamps, benches, posts, troughs, boats, stones), each kind one draw. What stands where is
 // ground-street.js's to say. MIT.
 
@@ -8,6 +8,7 @@ import { floorFrame, onFloor } from './ground-land.js';
 import { manyGeometry, meshGeometry, putMany, stand } from './ground-mesh.js';
 import { WATER_M, along, wrapS } from './ground-plan.js';
 import { SHAPES, buildBridge, buildPier, furniture, quayWall, shoreLines, shoreThings } from './ground-street.js';
+import { buildStation, stationsNear } from './ground-station.js';
 
 const MOST = { lamp: 160, lampLow: 160, bench: 160, bollard: 220, trough: 60, skiff: 24, barge: 12, rock: 260 };
 const CASTS = ['lamp', 'lampLow', 'bench', 'trough', 'barge', 'skiff'];
@@ -31,7 +32,7 @@ export class NearThings {
   // Everything about (s, c) again, if one has come far enough from where it was last. Returns whether it was.
   gather(place, field, s, c, all = false) {
     if (!all && this.at && Math.abs(along(s, this.at.s)) < 24 && Math.abs(c - this.at.c) < 24) return false;
-    const m = this.q.thingsFar, p = [0, 0, 0], L = Object.fromEntries(Object.keys(SHAPES).map((k) => [k, []])), greens = { reed: [], bloom: [], bush: [] };
+    const m = this.q.thingsFar, p = [0, 0, 0], L = Object.fromEntries(Object.keys(SHAPES).map((k) => [k, []])), greens = { reed: [], bloom: [], bush: [], ivy: [] };
     this.at = { s: wrapS(s), c };
     const put = (name, S, C, h, turn, size, own) => { onFloor(S, C, h, s, c, p); L[name].push([p[0], p[1], p[2], turn, size, size, size, own]); };
     // the lamps the plan has by the ways, where their light is on the land seen from the air
@@ -79,6 +80,19 @@ export class NearThings {
       mesh.userData.twin.matrixWorldNeedsUpdate = true;
       mesh.name = 'near.bridge';
       this.built.set(b, mesh);
+    }
+    // and the lifts' pavilions, there being one to a spoke
+    for (const { k, s: S, c: C } of stationsNear(s, c, m)) {
+      const key = `station ${k}`;
+      keep.add(key);
+      if (!this.built.has(key)) {
+        const { kit, greens: green } = buildStation(k), mesh = stand(this.parent, this.casters, meshGeometry(kit), this.mats.one, this.mats.castOne);
+        mesh.name = 'near.station';
+        mesh.userData.green = green;
+        this.place(mesh, S, C);
+        this.built.set(key, mesh);
+      }
+      for (const [kind, x, y, z, turn, size, own] of this.built.get(key).userData.green) { onFloor(S + x, C + z, y, s, c, p); greens[kind].push([p[0], p[1], p[2], turn, size, size, size, own]); }
     }
     for (const [b, mesh] of this.built) if (!keep.has(b)) { this.remove(mesh); this.built.delete(b); }
     return true;

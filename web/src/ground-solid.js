@@ -6,6 +6,7 @@
 import { houseSolids } from './ground-house.js';
 import { EDGE, LAND, OpenPlace, along, bridgeRise, wrapS } from './ground-plan.js';
 import { furniture } from './ground-street.js';
+import { stationSolids, stationsNear } from './ground-station.js';
 
 // How big each thing that stands by the ways is to walk into: r a post's radius, or l by w; and its height, m
 const STANDS = { lamp: { r: 0.2, h: 5 }, lampLow: { r: 0.14, h: 3.7 }, bench: { l: 1.96, w: 0.48, h: 0.45 }, trough: { l: 1.68, w: 0.68, h: 0.9 } };
@@ -49,6 +50,7 @@ export class OpenSolids {
       const k = STANDS[l.kind === 'quay' || l.kind === 'street' ? 'lamp' : 'lampLow'], g = l.kind === 'bridge' ? l.h - 3.4 : Math.max(0, place.groundAt(l.s, l.c));
       add({ s: l.s, c: l.c, r: k.r, h0: g, h1: g + k.h, kind: 'lamp' });
     }
+    for (const { k } of stationsNear(mid, 48, m)) for (const q of stationSolids(k)) add({ ...q, s: wrapS(q.s) });
     for (const f of furniture(place, mid, 0, m + 2, EDGE)) {
       const k = STANDS[f.kind], g = place.groundAt(f.s, f.c);
       add({ s: f.s, c: f.c, turn: f.turn, l: k.l, w: k.w, h0: g, h1: g + k.h, kind: f.kind });

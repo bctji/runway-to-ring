@@ -209,7 +209,7 @@ const FRAGMENT = /* glsl */ `
     vec3 lamp = vec3(mix(lo.x, hi.x, 0.35 + 0.3 * fract(own * 5.7)), hi.y - 0.5, deep * 0.5);
     float near = distance(h, lamp), bulb = exp(-24.0 * pow(length(cross(lamp - o, d)), 2.0));
     vec3 light = mix(uGlow, vec3(1.0, 0.82, 0.58), 0.35 + 0.4 * fract(own * 17.0));
-    return c * light * lit * 1.7 / (0.5 + 0.5 * near * near) + light * lit * bulb * 1.1 + c * 0.018 * (1.0 - h.z / deep);
+    return c * light * lit * 1.7 / (0.5 + 0.5 * near * near) + light * lit * bulb * vec3(0.5, 0.33, 0.17) + c * 0.018 * (1.0 - h.z / deep);
   }
 
   void main() {

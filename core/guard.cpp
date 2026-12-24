@@ -600,10 +600,14 @@ double worstLoss(const State& s, const Local& L) { return (s.prop * (ISP * G0 / 
 // (test_guard.cpp, the_hands_take_no_more). Shallow and upright it is the sink and a little; at speed the way lost can turn as
 // fast as the craft can fall. In thrust vectoring the nose goes anywhere, and there a hair can decide which way round a
 // recovery goes, and one look differ from the next by a hundred metres and more: near the ground it looks at every step.
+// The nose goes down at 12 degrees a second whatever the speed, so the push grows with it: at 600 m/s it is 13 g, against the 8 a
+// pull has over. What is lost to a sink is then not the sink alone but the pull-out from what the push makes of it, 1 + push/pull
+// times as much. (That was left out, and nobody had been faster than 350 m/s down low: of 1,992 flights thrown about there at 350
+// to 1,050, 13 met the ground.)
 double usedUp(double t, int kind, bool vectored, const Local& L) {   // m
     if (kind == CALM) {
-        const double quick = std::fmax(1.0, L.tas / 200);
-        return vectored ? 3 + (std::fmax(0.0, -L.vs) + (60 + 260 * t) * quick) * t : 2.5 + (std::fmax(0.0, -L.vs) + (25 + 60 * t) * quick) * t;
+        const double quick = std::fmax(1.0, L.tas / 200), sink = std::fmax(0.0, -L.vs) * (1 + L.tas / 370);
+        return vectored ? 3 + (sink + (60 + 260 * t) * quick) * t : 2.5 + (sink + (25 + 60 * t) * quick) * t;
     }
     if (vectored) return 280 + (560 + 2 * std::fmax(0.0, L.tas - 200)) * t;
     return kind == FAST ? 15 + (2.3 * L.tas + 60) * t : 60 + 300 * t;

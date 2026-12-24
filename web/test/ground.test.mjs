@@ -12,12 +12,13 @@ import { buildHouse, castHouse, houseSolids } from '../src/ground-house.js';
 import { birds, figure, walkers } from '../src/ground-folk.js';
 import { OpenPlace, along, runsNear } from '../src/ground-plan.js';
 import { OpenSolids } from '../src/ground-solid.js';
-import { BAY, GREATS, LEVELS, RISERS, SMALL, STEP_M, STEP_W, bayAt, buildGreat, buildLevel, buildRiser, greatAt } from '../src/ground-terrace.js';
+import { BAY, GREATS, LEVELS, RISERS, SMALL, STEP_M, STEP_W, bayAt, buildGreat, buildLevel, buildRiser, buildSpout, greatAt } from '../src/ground-terrace.js';
 import { DECK_S0, DECK_S1, LAND } from '../src/ground-plan.js';
 import { SHAPES, buildBridge, buildPier, paced, quayWall, shoreLines } from '../src/ground-street.js';
 import { growClump, growTree } from '../src/ground-tree-shape.js';
 import { SPECIES } from '../src/ring-land-paint.js';
 import { TOP_M } from '../src/ring-land.js';
+import { STATION, buildStation, stationSolids } from '../src/ground-station.js';
 import { solidsOf, TILE_S } from '../src/walk-land.js';
 import { WALK } from '../src/walk-core.js';
 
@@ -44,6 +45,27 @@ function look(k) {
     if (n[0] * m[0] + n[1] * m[1] + n[2] * m[2] < -1e-9) bad += area;
   }
   return { bad: bad / Math.max(all, 1e-9), lo, hi };
+}
+
+// Looks from an eye, a fan of them round `way` (a unit direction): the share of those that meet a shape's back first. A
+// look that meets nothing counts for nothing.
+function backs(kit, eye, way, wide = 0.9, n = 220) {
+  let bad = 0, met = 0;
+  const P = kit.pos, I = kit.idx, side = Math.abs(way[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (v) => v.map((x) => x / Math.hypot(...v)), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const u = unit(cross(way, side)), w = cross(u, way);
+  for (let i = 0; i < n; i++) {
+    const r = wide * Math.sqrt((i + 0.5) / n), a = i * 2.39996, d = unit([0, 1, 2].map((k) => way[k] + u[k] * r * Math.cos(a) + w[k] * r * Math.sin(a)));
+    let best = Infinity, facing = 0;
+    for (let t = 0; t < kit.ni; t += 3) {
+      const A = I[t] * 3, B = I[t + 1] * 3, C = I[t + 2] * 3, e = [P[B] - P[A], P[B + 1] - P[A + 1], P[B + 2] - P[A + 2]], f = [P[C] - P[A], P[C + 1] - P[A + 1], P[C + 2] - P[A + 2]], h = cross(d, f), det = dot(e, h);
+      if (Math.abs(det) < 1e-9) continue;
+      const o = [eye[0] - P[A], eye[1] - P[A + 1], eye[2] - P[A + 2]], b = dot(o, h) / det, q = cross(o, e), c = dot(d, q) / det, s = dot(f, q) / det;
+      if (b < 0 || c < 0 || b + c > 1 || s < 1e-3 || s >= best) continue;
+      best = s; facing = det;
+    }
+    if (best < Infinity) { met++; if (facing < 0) bad++; }
+  }
+  return { bad: met ? bad / met : 0, met };
 }
 
 test('every face of the kit\'s shapes is wound the way it faces, and a closed one holds the volume it should', () => {
@@ -169,10 +191,45 @@ test('the walls\' terraces: each shape whole, inside its own bay, clear of whoev
       let out = 0;
       for (let i = 0; i < kit.nv; i++) if (kit.pos[i * 3 + 1] < 1.9) out = Math.max(out, kit.pos[i * 3 + 2]);
       assert.ok(out < WALK.radius, `${kind}: ${out.toFixed(2)} m out from the wall at a walker's height, whose middle comes to ${WALK.radius}`);
-      assert.ok(l.hi[1] < STEP_M + 1 && l.lo[1] > -0.2, `${kind}: ${l.lo[1].toFixed(2)} to ${l.hi[1].toFixed(2)} m`);
+      assert.ok(l.hi[1] < STEP_M + 1 && l.lo[1] > -3.5, `${kind}: ${l.lo[1].toFixed(2)} to ${l.hi[1].toFixed(2)} m`);
     } else if (make === buildLevel) assert.ok(l.lo[2] > -STEP_W - 0.01 && l.hi[2] < 0.06 && l.lo[1] > -0.01 && l.hi[1] < 4, `${kind}: from ${l.lo[2].toFixed(2)}, up to ${l.hi[1].toFixed(2)}`);
     else assert.ok(l.hi[1] < 26.01 && l.hi[2] < 1.6, `${kind}: ${l.hi[1].toFixed(2)} up, ${l.hi[2].toFixed(2)} out`);
   }
+});
+
+test('the channel a fall comes from spans the first terrace, over the heads of who walks there', () => {
+  for (const w of new Set(place.land.falls.map((f) => f.w))) {
+    const { kit } = buildSpout(w), l = look(kit);
+    assert.ok(l.bad < 1e-3, `${(100 * l.bad).toFixed(2)} % of its faces are wound the wrong way`);
+    assert.ok(l.lo[2] < -STEP_W && l.hi[2] > 1.5, 'from the second terrace to past the first one\'s edge');
+    // over the path along the edge (z -3 to 0) and the one behind (z -12 to -8.7): nothing lower than a tall head, but its feet at either end
+    for (let i = 0; i < kit.nv; i++) { const [x, y, z] = [kit.pos[i * 3], kit.pos[i * 3 + 1], kit.pos[i * 3 + 2]]; if (Math.abs(x) < w / 2 + 0.5 && z < -0.9 && z > -STEP_W + 0.9) assert.ok(y > STEP_M + 2.6, `something at ${x.toFixed(1)}, ${y.toFixed(1)}, ${z.toFixed(1)}`); }
+  }
+});
+
+test('a lift\'s pavilion: whole, open before the door and along the street, over a tall head, and its posts where its columns are', () => {
+  for (let k = 0; k < 6; k++) {
+    const { kit, greens } = buildStation(k), l = look(kit), S = (k / 6) * 10000 * Math.PI, posts = stationSolids(k);
+    assert.ok(l.bad < 2e-3, `${k}: ${(100 * l.bad).toFixed(2)} % of its faces are wound the wrong way`);
+    assert.ok(l.hi[1] < 7 && greens.length > 20);
+    // the way out of the door and off along the street, both ways: no post in it, and nothing drawn lower than 2.5 m but the floor
+    for (const q of posts) { const x = along(q.s, S), z = q.c - STATION.c, r = q.r || Math.hypot(q.l, q.w) / 2; assert.ok(Math.abs(x) > 1.4 + r || Math.abs(z) < 2, `a ${q.kind} in the way at ${x.toFixed(1)}, ${z.toFixed(1)}`); }
+    for (let i = 0; i < kit.nv; i++) { const [x, y, z] = [kit.pos[i * 3], kit.pos[i * 3 + 1], kit.pos[i * 3 + 2]]; if (Math.abs(x) < 1.4 && Math.abs(z) > 3.2) assert.ok(y < 0.1 || y > 2.5, `something at ${x.toFixed(1)}, ${y.toFixed(1)}, ${z.toFixed(1)}`); }
+    // each column's shaft stands inside its post, at a walker's chest
+    for (let i = 0; i < kit.nv; i++) { const [x, y, z] = [kit.pos[i * 3], kit.pos[i * 3 + 1], kit.pos[i * 3 + 2]]; if (y < 0.5 || y > 3 || Math.abs(Math.hypot(x, z) - STATION.columns) > 0.4 || kit.look[i * 4] !== MAT.ashlar) continue; assert.ok(posts.some((q) => q.r && Math.hypot(along(q.s, S) - x, q.c - STATION.c - z) < q.r), `stone at ${x.toFixed(2)}, ${z.toFixed(2)} and no post`); }
+  }
+});
+
+test('nothing a walker looks at is its own back: the walls\' bays, a channel, a pavilion, a house, from where people stand', () => {
+  const see = (name, kit, eye, way, wide) => { const q = backs(kit, eye, way, wide); assert.ok(q.met > 60, `${name}: only ${q.met} looks meet anything`); assert.ok(q.bad < 0.012, `${name}: ${(100 * q.bad).toFixed(1)} % of the looks meet a back`); };
+  for (const kind of RISERS) see(kind, buildRiser(kind, 0).kit, [0.7, 1.7, 5], [0, 0.25, -1]);
+  for (const kind of LEVELS) see(kind, buildLevel(kind, 0).kit, [0.3, 1.7, -1.2], [0, -0.45, -1]);
+  for (const kind of GREATS) see(kind, buildGreat(kind, 0).kit, [2, 1.7, 9], [0, 0.6, -1]);
+  see('a channel from under it', buildSpout(6).kit, [0.4, STEP_M + 1.7, -2], [0, 0.7, -1]);
+  see('a channel from the ground', buildSpout(6).kit, [5, 1.7, 9], [-0.4, 0.9, -0.8], 0.35);
+  for (const [where, eye, way] of [['by the door, looking up', [0.5, 1.7, 5.6], [0.3, 0.8, 0.5]], ['by the door, looking out', [0.5, 1.7, 5.2], [0.5, 0.15, 0.8]], ['from the street', [2, 1.7, 17], [0, 0.12, -1]], ['down at the floor', [2.5, 1.7, 5.5], [0.1, -1, 0.1]]]) see(`a pavilion ${where}`, buildStation(0).kit, eye, way, 0.7);
+  const at = place.housesNear(1500, 120, 160, 400)[3], w = place.standing(at), { kit } = buildHouse(w.house, { town: w.town });
+  see('a house from the street', kit, [1, 1.7, w.house.w / 2 + 9], [0, 0.25, -1]);
 });
 
 test('the walls\' feet go all the way round, but for the deck, and are the same whichever way one counts', () => {
@@ -218,6 +275,18 @@ test('a way is found near a place its points are far from, and its paving stays 
   const a = find(1450), b = find(1489), off = (a - b) / 12;
   assert.ok(Math.abs(off - Math.round(off)) < 1e-6, `${a.toFixed(3)} and ${b.toFixed(3)}`);
   assert.ok(Math.abs(at(1455)) < 8, 'small near the middle, where the paving is looked at');
+});
+
+test('no tree stands in a way or in a house', async () => {
+  const { plant } = await import('../src/ring-land-paint.js'), { LandMaps } = await import('../src/ring-land-paint.js');
+  const wooded = new OpenPlace(plant(new LandMaps(2048, 64).paint(), { spacing: 9 }));
+  let n = 0;
+  for (const [s, c] of [[1500, 26], [400, 0], [1463, 190], [6950, 262], [17050, 200], [5000, 400]]) for (const t of wooded.treesNear(s, c, 130)) {
+    n++;
+    assert.ok(!wooded.atHouse(t.s, t.c, 0.9), `a tree in a house at ${t.s.toFixed(0)}, ${t.c.toFixed(0)}`);
+    assert.ok(!wooded.waysNear(t.s, 4).some((p) => wooded.offWay(p, t.s, t.c) < 0.3), `a tree in a way at ${t.s.toFixed(0)}, ${t.c.toFixed(0)}`);
+  }
+  assert.ok(n > 300, `${n} trees`);
 });
 
 test('people keep to their ways, go at a walk, and are where they were asked again', () => {

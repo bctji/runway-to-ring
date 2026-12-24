@@ -493,7 +493,7 @@ function draw(ctx, o, f) {
     passes();
   }
 }
-const SEEN = new Set(['sky', 'ringView']);   // the features whose update is of what is seen, whoever looks
+const SEEN = new Set(['sky', 'ringView', 'flightDeck']);   // the features whose update is of what is seen, whoever looks
 
 // Draw fn with the picture cut to win (skyWindow's), into the target in hand: the pipeline's, or the canvas.
 function scissored(renderer, win, fn) {

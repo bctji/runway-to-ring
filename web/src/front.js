@@ -13,9 +13,9 @@ import { reachesOrbit } from './scenes-cards.js';
 export const GROUPS = {
   go: ['tour', 'tour-landing', 'scenes', 'challenges', 'show', 'world', 'replay'],
   crew: ['crew', 'orbit', 'approach', 'dock', 'autoland', 'deck', 'takeoff', 'return', 'walk'],
-  craft: ['gear', 'brake', 'sas-next', 'tv', 'guard'],
+  craft: ['gear', 'brake', 'sas-next', 'tv'],
   view: ['view', 'map', 'slower', 'faster'],
-  page: ['help', 'sound', 'pads', 'clear', 'reset', 'quality', 'more'],
+  page: ['help', 'sound', 'pads', 'clear', 'guard', 'reset', 'quality', 'more'],
 };
 
 // The key that does what the button does, shown on it where there is a keyboard, so that pressing it teaches the key.

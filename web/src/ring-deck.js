@@ -1,179 +1,214 @@
-// The open Ring's flight deck: 1,500 m of floor from wall to wall, between the gate towers, and what is painted on it.
-// It is laid out for the eye that comes in over the Long Water at 60 m: a threshold of bars, a pale lane down the middle
-// between two edges, arrows that point the way, a wide target round each pad with its number beside it as tall as a house,
-// and curved yellow ways from each pad to the hangars. Under the paint, plates of dark metal, stained and swept by the jets
-// and the tyres; at the sides aprons before the hangar doors, lit by whichever of them stand open. All of it is the
-// shader's; what stands on the aprons is ring-yard.js's, and the pads themselves and their lights are deck-view.js's. MIT.
+// The Ring's flight deck, in either of its two worlds: ring.js makes one and puts it in the band. In the open Ring it lies in the
+// land under the open sky, with air on it; in the roofed one it is a room open to space between two bulkheads. Its parts
+// are modules of their own: the plan (ring-deck-plan.js), the lamps' light worked out from it (ring-deck-light.js), the plating
+// (ring-deck-floor.js), the walls about it (ring-deck-walls.js), what stands on it (ring-deck-built.js), its lamps (ring-deck-lamps.js), the Sun's shadows
+// (ring-deck-shade.js). What the flight does to it comes from ring-deck-view.js, each frame. MIT.
 
 import * as THREE from 'three';
-import { DECK_S0, DECK_S1, RF } from './ring-land.js';
-import { AT_CORNERS, HALF, RING_LIGHT, RING_OUT } from './ring-light.js';
-import { DECK } from './ring-plan.js';
-import { CRAFT_REACH } from './ring-ground.js';
-import { DRAWN } from './ring-walls.js';
+import { airTexture, openLight } from './ring-light.js';
+import { builtMaterial, builtMesh } from './ring-deck-built.js';
+import { bakePlates, floorMesh } from './ring-deck-floor.js';
+import { shafts, spray } from './ring-deck-haze.js';
+import { BEAT, MovingLamps, deckUniforms, lampPoints } from './ring-deck-lamps.js';
+import { Life } from './ring-deck-life.js';
+import { bakeDeck, bakeMast } from './ring-deck-light.js';
+import { Mirror } from './ring-deck-mirror.js';
+import { SIGNAL, WALK_MAST, inRing, onDeck } from './ring-deck-plan.js';
+import { Shade } from './ring-deck-shade.js';
+import { wallsMesh } from './ring-deck-walls.js';
 
-const f = (x) => { const t = Number(x).toFixed(6).replace(/0+$/, ''); return t.endsWith('.') ? `${t}0` : t; };
+// What each graphics tier (quality.js) draws of it. lit, mast: the light's maps, samples; shade: the Sun's shadows' map, 0 for none; mirror: the size,
+// as a share of the picture's, of what the plating mirrors (ring-deck-mirror.js), and how many samples it takes of it.
+export const DECK_TIERS = {
+  low: { level: 0, lit: [512, 340], mast: 96, shade: 0 },
+  medium: { level: 1, lit: [1024, 684], mast: 192, shade: 1024 },
+  high: { level: 2, lit: [2048, 1366], mast: 256, shade: 2048, mirror: 0.5, taps: 8 },
+  ultra: { level: 3, lit: [2048, 1366], mast: 384, shade: 4096, mirror: 0.75, taps: 12 },
+};
 
-// The way the craft comes in is antispinward: s, m from the deck's middle, falls from +750 to the pads.
-export const LANE = 60;                    // m: half the width of the landing lane
-export const APRON = 402;                  // m from the Ring's plane: where the aprons before the hangars begin
+function map(bytes, w, h, { mips = true, anisotropy = 1, one = false } = {}) {
+  const t = new THREE.DataTexture(bytes, w, h, one ? THREE.RedFormat : THREE.RGBAFormat, THREE.UnsignedByteType);
+  t.colorSpace = THREE.NoColorSpace;
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = mips ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
+  t.generateMipmaps = mips;
+  t.anisotropy = anisotropy;
+  t.unpackAlignment = 1;
+  t.needsUpdate = true;
+  return t;
+}
+const kept = new Map();   // the light's maps by their size: a tier gone back to, or a world changed, does not work them out again
+function baked(key, make) { if (!kept.has(key)) kept.set(key, make()); return kept.get(key); }
 
-const VERTEX = /* glsl */ `
-  #if TIER == 0
-  ${AT_CORNERS}
-  ${RING_LIGHT}
-  #endif
-  attribute vec2 aAt;          // m from the deck's middle along the band, m across it
-  varying vec3 vPos;
-  varying vec2 vAt;
-  void main() {
-    vPos = position;
-    vAt = aAt;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-  #if TIER == 0
-    vHaze = airLight(position, wallReach(position, ${f(HALF)}));
-    vFill = fillLight(position, upAt(position));
-  #endif
-  }
-`;
-
-const FRAGMENT = /* glsl */ `
-  ${AT_CORNERS}
-  ${RING_LIGHT}
-  ${DRAWN}
-  ${CRAFT_REACH}
-  varying vec3 vPos;
-  varying vec2 vAt;
-  const float PADS = ${f(DECK.pads)};
-  const float GAP = ${f(DECK.padSpacing)};
-  const float LANE = ${f(LANE)};
-  const float APRON = ${f(APRON)};
-  float ring(float r, float at, float w, float px) { return edge(abs(r - at) - w, px); }
-  void main() {
-    float s = vAt.x, c = vAt.y, ac = abs(c);
-    float px = max(length(vec2(dFdx(s), dFdy(s))), 1e-3), py = max(length(vec2(dFdx(c), dFdy(c))), 1e-3), p1 = max(px, py), least = min(px, py);
-    vec3 up = upAt(vPos), v = normalize(uEye - vPos), n = up;
-    float vis = sunReach(vPos, HALF), sunUp = dot(up, uSun), night = dusk(sunUp);
-    if (vis > 0.0) vis *= craftReach(vPos);
-
-    // the plates: 20 m square, each a shade of its own, their joints; near to, panels 2.5 m square with a fastener at each corner
-    vec2 plate = floor(vec2(s, c) / 20.0);
-    float tone = hash12(plate + 3.0), fine = 1.0 - smoothstep(0.05, 0.3, p1), mid = 1.0 - smoothstep(3.0, 14.0, p1);
-  #if TIER == 0
-    float stain = 0.5, worn = vnoise(vec2(s * 0.012, c * 0.02)), grit = 0.5;
-  #else
-    float stain = vnoise(vec2(s * 0.006, c * 0.009) + 4.0), worn = vnoise(vec2(s * 0.04, c * 0.07)), grit = 0.5;
-    grit = mix(0.5, vnoise(vec2(s * 0.9, c * 1.6)), 1.0 - smoothstep(0.5, 2.0, p1));
-  #endif
-    vec3 albedo = vec3(0.034, 0.036, 0.0395) * (0.8 + 0.28 * stain + 0.14 * worn + 0.24 * (grit - 0.5)) * (1.0 + 0.22 * mid * (tone - 0.5));
-    float joint = max(share(s, 20.0, 0.0, 0.008, px), share(c, 20.0, 0.0, 0.008, py));
-    albedo *= 1.0 - 0.55 * joint;
-    if (fine > 0.0) {
-      vec2 t = vec2(cell(s, 2.5), cell(c, 2.5));
-      albedo *= 1.0 - fine * (0.3 * max(share(s, 2.5, 0.0, 0.014, px), share(c, 2.5, 0.0, 0.014, py)) + 0.4 * edge(length(abs(t) - 1.1) - 0.045, p1));
-      albedo *= 1.0 + 0.5 * fine * (vnoise(vec2(s, c) * 7.0) - 0.5);
+export class FlightDeck {
+  // quality: a tier's settings (quality.js); light: the open Ring's uniforms (ring-light.js), or null in the roofed one; pixelRatio: a uniform, shared
+  constructor({ quality, light = null, pixelRatio }) {
+    const q = this.q = DECK_TIERS[quality.name] || DECK_TIERS.medium;
+    this.open = Boolean(light);
+    this.group = new THREE.Group();
+    this.group.name = 'ring.deck';
+    if (!light) {   // a light of its own, and no air to see it through
+      this.noAir = airTexture([0, 0]);
+      light = openLight();
+      light.uAir.value = this.noAir;
     }
-
-    // the lane, a shade paler, and where wheels have come down on it and jets have swept it: rubber in long streaks, short of
-    // each pad; round each pad scorched, blown out antispinward
-    float lane = edge(ac - LANE, py);
-    albedo *= 1.0 + 0.35 * lane;
-    float k = clamp(floor(s / GAP + 0.5), -1.0, 1.0), ds = s - k * GAP, r = length(vec2(ds, c));
-    float streak = 0.0;
-  #if TIER > 0
-    streak = vnoise(vec2(s * 0.012 + k * 9.0, c * 0.9)) * vnoise(vec2(s * 0.004, c * 0.33 + 7.0));
-    streak *= exp(-c * c / 420.0) * smoothstep(30.0, 60.0, ds) * (1.0 - smoothstep(120.0, 230.0, ds));
-  #endif
-    albedo *= 1.0 - 0.75 * smoothstep(0.12, 0.45, streak);
-    vec2 q = vec2(ds + 10.0, c) * vec2(ds < -10.0 ? 0.42 : 1.0, 1.0);
-    float burn = exp(-dot(q, q) / 1300.0);
-  #if TIER > 0
-    burn *= 0.55 + 0.75 * vnoise(vec2(atan(c, abs(ds) + 1.0) * 14.0 + k * 5.0, r * 0.03));
-  #endif
-    albedo = mix(albedo, vec3(0.012, 0.011, 0.0105), clamp(burn, 0.0, 0.85));
-
-    // white: the lane's edges, the threshold's bars, the arrows before each pad, the target round it and its number
-    float white = ring(ac, LANE, 0.6, least) * edge(abs(s) - 722.0, px);
-    white = max(white, edge(abs(s - 706.0) - 18.0, px) * share(c, 9.0, 0.22, 0.78, py) * edge(ac - LANE + 4.0, py));
-    white = max(white, edge(abs(s - 676.0) - 0.9, px) * edge(ac - LANE, py));
-    float a1 = mod(s - 58.0 + ac * 0.9, 26.0) - 13.0;
-    white = max(white, edge(abs(a1) - 1.5, px + py) * edge(ac - 13.0, py) * edge(3.0 - ac, py) * edge(abs(ds - 122.0) - 58.0, px) * edge(abs(s) - 640.0, px) * 0.9);
-    float turn = atan(c, ds);
-    white = max(white, ring(r, 52.0, 0.9, least * 1.3) * (1.0 - share(turn, 1.5707963, 0.0, 0.09, px / 52.0)) * step(abs(k), 1.5));
-    white = max(white, edge(abs(r - 60.0) - 5.0, least) * share(turn + 0.012, 0.5235988, 0.0, 0.046, max(px, py) / 60.0));
-    vec2 fig = vec2(0.5 - (ac - 88.0) * sign(c) / 20.0, 0.5 - ds / 54.0);                              // read by whoever comes in, with the pads ahead
-    white = max(white, figure(fig, k + 2.0) * edge(p1 - 9.0, 6.0));
-    // yellow: the ways from each pad to the hangars, turning into the lane that runs along the doors; the edge of the aprons
-    float bend = 70.0, yw = 0.32, yellow = 0.0;
-    float way1 = ac < APRON - bend ? abs(ds) : abs(length(vec2(abs(ds) - bend, ac - APRON + bend)) - bend);
-    if (ac < APRON - bend || abs(ds) < bend) yellow = edge(way1 - yw, least) * step(56.0, ac) * step(ac, APRON);
-    yellow = max(yellow, edge(abs(ac - APRON) - yw, py) * edge(abs(s) - 716.0, px));
-    // before the hangars: paler, in bays, each numbered as its door is
-    float bay = ${f(DECK.arc / 14)}, apron = edge(APRON + 6.0 - ac, py + 0.5), id = floor((s + ${f(DECK.arc / 2)}) / bay), bx = s + ${f(DECK.arc / 2)} - (id + 0.5) * bay, side_ = c > 0.0 ? 1.0 : -1.0;
-    albedo = mix(albedo, vec3(0.115, 0.115, 0.113) * (0.72 + 0.4 * stain + 0.24 * worn) * (1.0 - 0.45 * joint), apron * 0.85);
-    white = max(white, apron * edge(${f(DECK.arc / 28)} - abs(bx) - 0.4, px) * edge(ac - 496.0, py));
-    float box = max(abs(bx) - 26.0, abs(ac - 448.0) - 30.0);
-    white = max(white, ring(box, 0.0, 0.28, least) * step(0.45, fract((bx + ac) / 5.0)) * apron * edge(p1 - 1.5, 1.0) * 0.8);
-    // the lane lights' own line: a band of hatching at each gate, keep out
-    float keep = edge(736.0 - abs(s), px) * edge(LANE + 8.0 - ac, py);
-    yellow = max(yellow, keep * share(s + ac, 9.0, 0.0, 0.42, p1) * 0.8);
-    float rub = 0.62 + 0.38 * smoothstep(0.25, 0.6, mix(0.6, vnoise(vec2(s * 0.5, c * 0.9)), 1.0 - smoothstep(0.4, 2.5, p1)));   // worn paint
-    albedo = mix(albedo, vec3(0.62, 0.62, 0.6), white * 0.9 * rub * (1.0 - 0.5 * burn));
-    albedo = mix(albedo, vec3(0.6, 0.41, 0.05), yellow * 0.85 * rub);
-
-    // light: the Sun, the valley's, and by night what comes out of the open hangars and down from the aprons' masts
-    vec3 light = uSunLight * max(sunUp, 0.0) * vis + FILL(vPos, n);
-    float ajar = hangarOpen(id, side_), out_ = ${f(HALF)} - ac;
-    if (ajar > 0.5) {
-      float half_ = ajar + 0.32 * out_, spill = edge(abs(bx) - half_, 5.0 + 0.4 * out_) * exp(-out_ / 48.0);
-      light += vec3(1.0, 0.98, 0.94) * spill * mix(0.35, 1.15, night) * (ajar > 20.0 ? 1.0 : 0.6);
+    this.light = light;
+    this.deck = {
+      ...deckUniforms(),
+      uLit: { value: map(baked(`deck ${q.lit}`, () => bakeDeck(...q.lit)), ...q.lit, { anisotropy: quality.anisotropy || 4 }) },
+      uMast: { value: map(baked(`mast ${q.mast}`, () => bakeMast(q.mast, !q.level)), q.mast, q.mast, { mips: false, one: true }) },
+      uCraft: { value: new THREE.Vector3(0, 1e6, 0) }, uNose: { value: new THREE.Vector3(1, 0, 0) }, uWing: { value: new THREE.Vector3(0, 1, 0) },
+      uFire: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 1e6, 0, 1)) }, uFireLight: { value: [0, 1, 2].map(() => new THREE.Vector3()) },
+      uHot: { value: new THREE.Vector2() }, uFoot: { value: 0 }, uWet: { value: this.open ? 1 : 0 }, uPlates: { value: null },
+    };
+    this.pixel = { uPixelRatio: pixelRatio, uPixel: { value: 0.0015 }, uMirrored: { value: 0 } };
+    const uniforms = { ...this.light, ...this.deck };
+    this.shade = q.shade ? new Shade(q.shade, uniforms) : null;
+    if (this.shade) this.shade.clear();
+    this.built = builtMaterial(uniforms, q.level, this.open);
+    this.floor = floorMesh(uniforms, q.level, this.open);
+    this.things = builtMesh(this.built, q.level);
+    this.walks = builtMesh(this.built, q.level, true);      // what the walk draws for itself when someone is on foot here
+    this.walls = wallsMesh(uniforms, q.level, this.open);
+    if (this.shade) { for (const m of [this.built, this.floor.material, this.walls.material]) m.defines.SHADE = 1; this.shade.add(this.things); this.walksShade = this.shade.add(this.walks); }
+    this.points = lampPoints(this.light, this.deck, this.pixel, fixedLamps());
+    this.life = new Life(uniforms, q.level, this.open, this.shade);
+    this.moving = new MovingLamps(this.points.material);
+    this.group.add(this.floor, this.walls, this.things, this.walks, this.points, this.life.group, this.moving.points);
+    // where there is air, what the light and the blast make of it
+    this.strike = { uStrike: { value: new THREE.Vector4(0, 0, 0, 0) }, uSteam: { value: new THREE.Vector4(0, 0, 0, 0) } };
+    this.air = this.open ? [...(q.level ? [shafts(uniforms, q.level)] : []), spray(uniforms, this.strike, q.level)] : [];
+    if (this.air.length) this.group.add(...this.air);
+    if (q.mirror) {
+      this.mirror = new Mirror(q.mirror);
+      const m = this.floor.material;
+      m.uniforms = { ...m.uniforms, ...this.mirror.uniforms };
+      Object.assign(m.defines, { MIRROR: 1, TAPS: q.taps });
+      for (const o of [this.things, this.walks, this.points, this.moving.points]) this.mirror.mark(o);
+      this.mirror.mark(this.life.group, [this.life.darks.mesh]);
     }
-    vec2 mast = vec2(abs(bx) - ${f(DECK.arc / 28)}, ac - 446.0);
-    light += vec3(1.0, 0.94, 0.82) * night * 0.55 * 900.0 / (900.0 + dot(mast, mast) * 1.6) * (1.0 - smoothstep(1.0, 120.0, length(mast)));
-    vec3 colour = albedo * light;
-    // small lights let into the plates: along the lane's edges, across the threshold, along the ways
-    float dot_ = 0.0, wide = max(0.5, 0.8 * least);
-    vec2 g1 = vec2(cell(s, 24.0), ac - LANE - 1.6), g2 = vec2(s - 727.0, cell(c, 9.0)), g3 = vec2(ds, cell(ac, 20.0));
-    vec3 lamps = vec3(1.0, 0.93, 0.8) * edge(length(g1) - wide, least) * edge(abs(s) - 722.0, px);
-    lamps += vec3(0.25, 1.0, 0.45) * edge(length(g2) - wide, least) * edge(ac - LANE, py);
-    lamps += vec3(0.35, 0.55, 1.0) * edge(length(g3) - 0.8 * wide, least) * step(66.0, ac) * step(ac, APRON - bend);
-    colour += lamps * mix(0.6, 5.0, night) * clamp(0.5 / least, 0.12, 1.0);
+    this.inverse = new THREE.Matrix4();
+    this.eye = new THREE.Vector3(0, 0, 0);
+    this.ahead = new THREE.Vector3(1, 0, 0);
+    // Where the eye is in the Ring's frame is asked as the picture is about to be drawn, for others move the camera after ring.js has
+    // placed the Ring; three.js calls this first of all in a render. The camera is known from the frame before.
+    const own = this.group.updateMatrixWorld.bind(this.group);
+    this.group.updateMatrixWorld = (force) => { own(force); this.see(); };
+    this.floor.onBeforeRender = (renderer, scene, camera) => { this.camera = camera; const t = renderer.getRenderTarget(), h = t ? t.height : renderer.domElement.height; if (camera.isPerspectiveCamera) this.pixel.uPixel.value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / Math.max(1, h);
+      if (this.mirror && this.due) { this.due = false; this.mirror.draw(renderer, scene, camera, this.group, Math.abs(this.deck.uCraft.value.y) < 1e4 ? this.deck.uCraft.value : null, (eye) => this.mirrored(eye)); }   // once a frame, whichever slice of it comes first
+    };
+  }
 
-    // the plating has a sheen: the walls' lights and the Sun lie along it when it is seen low, blurred by its wear
-    vec3 rf = reflect(-v, n);
-    float cs = max(dot(v, n), 0.0), fres = 0.02 + 0.34 * graze(cs), rough = (0.62 + 0.3 * worn + 0.2 * mid * (tone - 0.5)) * (1.0 - 0.6 * max(white, yellow));
-    float tw = (HALF * sign(rf.y) - vPos.y) / (abs(rf.y) > 1e-4 ? rf.y : 1e-4);
-    vec3 w = vPos + tw * rf;
-    float wr = length(w.xz), wh = RF - wr;
-    if (fres * rough > 0.02 && tw > 0.0 && wh > 0.0 && wh < 420.0) {
-      vec3 wall = vec3(0.36) * (uSunLight * max(-sign(rf.y) * uSun.y, 0.0) * wallReach(w, HALF, 20.0) + FILL(w, vec3(0.0, -sign(rf.y), 0.0)));
-      wall += uGlow * 0.8 * wallGlow(atan(w.x, w.z) * RF, wh, sign(rf.y), 2.0) * dusk(dot(upAt(w), uSun));
-      colour += fres * rough * smoothstep(0.0, 60.0, wh) * (1.0 - smoothstep(330.0, 420.0, wh)) * wall;
+  // The deck's shaders told that they draw for the mirror: whose eye, and how fine; returns what tells them again of the picture.
+  mirrored(eye) {
+    const L = this.light.uEye.value, P = this.pixel, was = [L.clone(), P.uPixel.value, P.uPixelRatio.value];
+    L.copy(eye);
+    P.uPixel.value /= this.q.mirror;
+    P.uPixelRatio.value *= this.q.mirror;
+    P.uMirrored.value = 1;
+    return () => { L.copy(was[0]); P.uPixel.value = was[1]; P.uPixelRatio.value = was[2]; P.uMirrored.value = 0; };
+  }
+
+  // The eye and where it looks, in the Ring's frame.
+  see() {
+    this.inverse.copy(this.group.matrixWorld).invert();
+    this.eye.set(0, 0, 0);
+    if (this.camera) this.eye.setFromMatrixPosition(this.camera.matrixWorld);
+    this.eye.applyMatrix4(this.inverse);
+    this.light.uEye.value.copy(this.eye);
+    if (this.camera) this.ahead.set(0, 0, -1).transformDirection(this.camera.matrixWorld).transformDirection(this.inverse);
+  }
+
+  // sun, earth: the unit ways to them in the Ring's frame; daylight: 1 in the Sun, 0 in the Earth's shadow; t: the flight's clock, s
+  update({ sun, earth, daylight = 1, t = 0 }) {
+    const L = this.light;
+    this.deck.uBeat.value = ((t % BEAT) + BEAT) % BEAT;
+    if (this.open) return;                                   // there the light is the open Ring's to say (ring-open.js)
+    L.uTime.value = t;
+    if (sun) L.uSun.value.copy(sun);
+    L.uSunLight.value.set(1, 0.965, 0.905).multiplyScalar(1.3 * daylight);
+    if (earth) {
+      L.uEarth.value.copy(earth);
+      const full = Math.min(1, Math.max(0, 0.5 - 0.62 * earth.dot(L.uSun.value)));
+      L.uEarthLight.value.set(0.8, 0.92, 1.1).multiplyScalar(0.125 * full * full);
     }
-    colour += uSunLight * vis * (0.02 + fres) * rough * 2.2 * pow(max(dot(rf, uSun), 0.0), 40.0);
-    ${RING_OUT}
   }
-`;
 
-const ACROSS = [-HALF, -390, -250, -90, 90, 250, 390, HALF];   // m: where it is cut, for the light worked out at the corners (low)
-const P = (s, y, h) => { const a = s / RF, r = RF - h; return [r * Math.sin(a), y, r * Math.cos(a)]; };
+  // What the flight does here (ring-deck-view.js): { craft: { at, nose, wing } in the Ring's frame or null, yours: [pad, how much it is looked for,
+  // down, s since], floods: [three levels], fire: [{ at, size, light }], hot: [two], sway: [four], strike: [s, c, how hard],
+  // steam: [s, c, how much], crew: ring-deck-crew.js's, t: the flight's clock }
+  setFlight({ craft, yours, floods, fire, hot, sway, strike, steam, crew, t }) {
+    this.strike.uStrike.value.set(...inRing(strike[0], strike[1], 0), strike[2]);
+    this.strike.uSteam.value.set(...inRing(steam[0], steam[1], 0), steam[2]);
+    this.crew(crew, t);
+    const d = this.deck;
+    if (craft) { d.uCraft.value.copy(craft.at); d.uNose.value.copy(craft.nose); d.uWing.value.copy(craft.wing); } else d.uCraft.value.set(0, 1e6, 0);
+    d.uYours.value.set(...yours);
+    d.uPad.value.set(...floods);
+    for (let i = 0; i < 3; i++) { const l = fire[i]; if (l) { d.uFire.value[i].set(l.at.x, l.at.y, l.at.z, l.size); d.uFireLight.value[i].set(...l.light); } else d.uFireLight.value[i].set(0, 0, 0); }
+    d.uHot.value.set(...hot);
+    d.uSway.value.set(...sway);
+  }
 
-export function deckMesh(light, craft, around, tier) {
-  const n = Math.max(24, Math.round(around / 4)), pos = [], at = [], idx = [], mid = (DECK_S0 + DECK_S1) / 2;
-  const quad = (pts, ats) => { const o = pos.length / 3; for (const p of pts) pos.push(...p); for (const a of ats) at.push(...a); idx.push(o, o + 1, o + 2, o, o + 2, o + 3); };
-  for (let i = 0; i < n; i++) {
-    const a = DECK_S0 + ((DECK_S1 - DECK_S0) * i) / n, b = DECK_S0 + ((DECK_S1 - DECK_S0) * (i + 1)) / n;
-    for (let k = 0; k < ACROSS.length - 1; k++) { const y0 = ACROSS[k], y1 = ACROSS[k + 1]; quad([P(a, y0, 0), P(b, y0, 0), P(b, y1, 0), P(a, y1, 0)], [[a - mid, y0], [b - mid, y0], [b - mid, y1], [a - mid, y1]]); }
+  // Someone is out on the deck on foot, or is not: the walk has a hangar and a mast of its own, and lays the Sun's shadows of them and of the craft (walk-open.js).
+  onFoot(on) {
+    this.walks.visible = !on;
+    if (this.walksShade) this.walksShade.visible = !on;
+    this.deck.uFoot.value = on ? 1 : 0;
   }
-  for (const [s, g] of [[DECK_S0, -1], [DECK_S1, 1]]) {   // its ends: the deck's edge, down to the water
-    quad([P(s, -HALF, 0), P(s, HALF, 0), P(s, HALF, -4), P(s, -HALF, -4)], [[g * 750, -HALF], [g * 750, HALF], [g * 754, HALF], [g * 754, -HALF]]);
+
+  // The people and the trucks where they are at t, and the trucks' lamps.
+  crew(crew, t) {
+    const [s, c, h] = onDeck(this.eye.toArray());
+    this.life.group.visible = Math.hypot(Math.max(0, Math.abs(s) - 750), Math.max(0, Math.abs(c) - 500), h) < 2600;
+    if (!this.life.group.visible) { this.moving.points.visible = false; return; }
+    this.life.update(crew, t, { s, c, h }, this.q.level ? 900 : 300, { night: this.night ?? 1, floods: this.deck.uPad.value.toArray() });
+    const L = this.moving;
+    L.begin();
+    for (const b of this.life.beacons) {
+      const turn = ((t * (b.fire ? 1.5 : 0.9) + b.phase) % 1) * 2 * Math.PI, to = Math.atan2(c - b.c, s - b.s), flash = Math.max(0, Math.cos(turn - to)) ** 14 + 0.06;   // a lamp that turns: bright as it comes round to the eye
+      L.put(b.s, b.c, b.h, b.fire ? [11 * flash, 0.9 * flash, 0.4 * flash] : [12 * flash, 5.4 * flash, 0.7 * flash], 0.5, true);
+      const cs = Math.cos(b.turn), sn = Math.sin(b.turn), ahead = Math.max(0, (cs * (s - b.s) + sn * (c - b.c)) / Math.max(1, Math.hypot(s - b.s, c - b.c, h))) ** 3;
+      for (const g of [-0.9, 0.9]) L.put(b.s + 2.7 * cs - g * sn, b.c + 2.7 * sn + g * cs, 0.85, [5 * ahead + 0.25, 4.7 * ahead + 0.23, 4 * ahead + 0.2], 0.45);
+    }
+    L.end();
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('aAt', new THREE.Float32BufferAttribute(at, 2));
-  g.setIndex(idx);
-  const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, defines: { TIER: tier }, side: THREE.DoubleSide, uniforms: { ...light, ...craft } }));
-  mesh.frustumCulled = false;
-  mesh.name = 'open.deck';
-  return mesh;
+
+  // The Sun's shadows, drawn before the picture is: only by day, and only from where the deck is seen.
+  before(renderer) {
+    this.due = true;
+    if (!this.q.level && !this.plates) { this.plates = bakePlates(renderer, this.floor.material.uniforms); this.deck.uPlates.value = this.plates.texture; }   // at low the plating is painted once, for the view from the air
+    {
+      const sun = this.light.uSun.value, mid = 0.5 * -sun.x - Math.cos(Math.PI / 6) * sun.z;      // how high it stands over the deck's middle
+      this.deck.uDay.value = this.light.uSunLight.value.x > 0.01 && mid > -0.2 ? 1 : 0;
+    }
+    if (!this.shade) return;
+    const sun = this.light.uSun.value, [s, c, h] = onDeck(this.eye.toArray()), a = Math.atan2(this.eye.x, this.eye.z);
+    const up = new THREE.Vector3(-Math.sin(a), 0, -Math.cos(a)), day = this.light.uSunLight.value.x > 0.05 && sun.dot(up) > 0.03;
+    if (!day || Math.abs(s) > 2600 || Math.abs(c) > 900 || h > 1500 || h < -5) { if (this.shade.drawn) this.shade.clear(); return; }
+    const foot = new THREE.Vector3(...inRing(Math.max(-750, Math.min(750, s)), Math.max(-500, Math.min(500, c)), 0));
+    this.shade.draw(renderer, { foot, h }, this.ahead, sun, up);
+  }
+
+  dispose() {
+    for (const m of [this.floor, this.walls, this.things, this.walks, this.points, ...this.air]) { m.geometry.dispose(); m.material.dispose(); }
+    this.life.dispose();
+    this.moving.dispose();
+    this.plates?.dispose();
+    this.deck.uLit.value.dispose();
+    this.deck.uMast.value.dispose();
+    this.shade?.dispose();
+    this.mirror?.dispose();
+    this.noAir?.dispose();
+    this.group.parent?.remove(this.group);
+  }
+}
+
+// The lamps that are nobody's pool of light: red ones on whatever stands high, the signal house's.
+function fixedLamps() {
+  const red = [9, 0.55, 0.25], out = [];
+  out.push({ at: [0, SIGNAL.c1 + 2, SIGNAL.top + 0.2], colour: red, size: 0.5, always: true });
+  out.push({ at: [WALK_MAST.s, WALK_MAST.c, WALK_MAST.tall + 0.3], colour: red, size: 0.5, always: true }, { at: [WALK_MAST.s, WALK_MAST.c + 1.1, 24], colour: red, size: 0.4, always: true });
+  return out;
 }
