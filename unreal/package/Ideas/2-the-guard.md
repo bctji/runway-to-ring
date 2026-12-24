@@ -38,7 +38,7 @@ coming: two marks that close on each other as the seconds run out in which they 
 **Hills.** The same argument, with the ground's height asked of the host at each place of the look, and the craft's own outline held against it. The recovery climbs *over* what is in its way (page 3). It asks for the
 highest of the ground between two looks, so that no crest stands unseen between them, and does not count on 6 mm for each metre of the way there.
 
-**Where it is known not to hold**, as this was packed: a craft that falls in from space. One of the tests' falls, from 262 km up, ended in the ground. Begin under 100 km and you will not meet it.
+**Where it cannot promise:** a gust, which it cannot know and only leaves room for; a craft with nothing to burn and neither height nor speed left to trade; and a ground that is not as it was told. There it flies the best it has.
 
 **What came of it**, by the core's own tests: hands thrown about from 60, 200 and 1,500 m, 1,270 flights, 22 hours: none crashed; with thrust vectoring, 1,000 flights, 17 hours: none. The stick held forward
 for ten minutes: 169 skips over the ground, 5.0 m clear at the least. A good pilot, 33 flights, down to 8 m at 200 m/s: never met it. `Proof/`: *dive*, *mountains*.
