@@ -3,14 +3,15 @@
 
 import * as THREE from 'three';
 import { RE, add, dot, scale, siteAxes, sub, three, unit } from './frames.js';
-import { FANS, GREAT, LEVEL, REACH, SEA_OUT, TO_SHORE, alongShore, crestAhead, ecefOf, fanFor, frameAt, onLevel, phasesAt, ripples, toSite } from './sea-level.js';
-import { RIG_OUT, boxesOf } from './rig-shape.js';
+import { FANS, GREAT, LEVEL, REACH, SEA_OUT, TO_SHORE, alongShore, crestAhead, ecefOf, fanFor, frameAt, greatAt, onLevel, phasesAt, ripples, toSite } from './sea-level.js';
+import { KIND, RIG_OUT, boxesOf } from './rig-shape.js';
 import { Rig } from './rig-view.js';
 import { Water, heightsDrawn } from './sea-water.js';
 
 const MARGIN = 65000;          // m past where the waves are gone: the water is made when the eye comes so near, for that is as far out as it is laid
 const SEEN = [3200, 5200];    // m up: over the first the globe's own sea begins to stand for it, and over the second does
 const RIG_SEEN = 45000;       // m: the platform is made when the eye comes so near
+const SMALL = { low: 128, medium: 256, high: 256, ultra: 512 }, FOAMS = { low: 0, medium: 512, high: 768, ultra: 1024 };   // texels a side: the small waves' tiles (sea-small.js), the foam's maps (sea-foam.js)
 const EYE_OVER = 1.6;         // m: the eye is kept so far over the water under it
 
 // The platform's foot, the still sea at the middle of the Gulf's level, in the site's axes.
@@ -67,7 +68,7 @@ export const sea = {
       this.rig?.dispose();
       this.rig = null;
       const [around, out] = FANS[tier] || FANS.medium;
-      this.water = new Water(ctx.earth.uniforms, { around, out });
+      this.water = new Water(ctx.renderer, ctx.earth.uniforms, this.waves, { around, out, small: SMALL[tier] ?? 256, foam: FOAMS[tier] ?? 512, anisotropy: Math.min(ctx.quality.anisotropy, ctx.renderer.capabilities.getMaxAnisotropy(), 8) });
       this.tier = tier;
       ctx.near.add(this.water.mesh);
     }
@@ -99,6 +100,22 @@ export const sea = {
       const near = Math.max(-GREAT.gone, Math.min(GREAT.gone, aside));
       u.uRidge.value.set(near, Math.max(12, 0.05 * Math.hypot(off - crestAhead(near), aside - near)));
     }
+    // the small waves and the foam, which lie on the water and not on the ground: the shaders count from the eye's place on the level, and what they
+    // look up is taken back by what the great wave has carried on, there and not here
+    const fwd = this.v.set(0, 0, -1).applyQuaternion(ctx.camera.quaternion).toArray(), e = dot(fwd, three(F.east)), n = dot(fwd, three(F.north)), flat = Math.hypot(e, n) || 1;
+    this.water.before(ctx.renderer, t, F.at, [(300 * e) / flat, (300 * n) / flat], this.stirs(ctx, F));
+  },
+
+  // What stirs the water, m from the eye's place: the platform's legs, where the waves run past them.
+  stirs(ctx, F) {
+    const out = [];
+    if (Math.hypot(...F.at) < 3000 && this.r.gone < 1) for (const b of this.boxes) {
+      if (b.kind !== KIND.leg) continue;
+      const along = (b.x0 + b.x1) / 2, aside = (b.z0 + b.z1) / 2, carried = greatAt(this.k, along, aside)[1], s = along - carried;
+      const x = s * TO_SHORE[0] + aside * TO_SHORE[1], y = s * TO_SHORE[1] - aside * TO_SHORE[0];
+      out.push([x - F.at[0], y - F.at[1], 3.6, 0.95]);
+    }
+    return out;
   },
 
   // The platform, from the eye: made when it first comes into sight.
