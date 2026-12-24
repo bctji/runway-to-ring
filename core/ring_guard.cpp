@@ -604,8 +604,8 @@ bool flyOn(State& s, const Local& L, double* throttle) {
         if (l.off) r.off = l.off;
         // over, and safe in the pilot's hands as they are for half a second?
         const bool band = overBand(s, o), wing = winging(s, L, o, 45 * D2R);
-        const bool over = good && (w.kind == STAND || w.kind == RISE ? stands(s, f, o, r.askew) : w.kind == WING ? cruises(s, L, o) : w.kind == SETTLE ? false : coasts(s, f) == OC_DOCK_HIT_NONE || dockRests(s) > 0.5);
-        if (over) {
+        const bool over = good && (w.kind == STAND || w.kind == RISE ? stands(s, f, o, r.askew) : w.kind == WING ? cruises(s, L, o) : w.kind == SETTLE ? false : coasts(s, f) == OC_DOCK_HIT_NONE || (norm(s.v - f.vc) < 0.5 && dockRests(s) > 0.5));
+        if (over && ahead(s, w, false, bareOf(s), false).safe) {   // and the way it has serves from here as one newly found would have to: it is what the pilot's next step is judged by
             State then = s;
             handBack(then, L);
             leaveIn(then, band, wing);
@@ -621,7 +621,7 @@ bool flyOn(State& s, const Local& L, double* throttle) {
             }
             Way next = w;
             Look m;
-            if (findWay(then, true, bareOf(s), false, 1, &r.looked, &next, &m)) { keep(r, next); handBack(s, L); leaveIn(s, band, wing); return true; }
+            if (findWay(then, true, bareOf(s), false, 1, &r.looked, &next, &m)) { handBack(s, L); leaveIn(s, band, wing); return true; }
         }
         if (w.kind == SETTLE && s.deck.onDeck && norm(o.u) < 0.5) { handBack(s, L); leaveIn(s, true, false); return true; }
     }
