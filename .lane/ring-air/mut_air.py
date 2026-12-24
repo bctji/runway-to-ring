@@ -17,7 +17,7 @@ MUTATIONS = [
  ('fed forward without the drive\'s lag', K, 'return {fs - air - (next - air) * (TAU_LEAD / on), fs - air};', 'return {fs - air, fs - air};', T + 'the_crew_lands_in_the_air'),
  ('the crew learning the air as its drive', K, 'if (ringOpen(s)) model = model + toRing(', 'if (false) model = model + toRing(', T + 'the_crew_lands_in_the_air'),
  ('the hold at speed blind to the air', K, 'return {fs - air - (next - air) * (TAU_LEAD / on), fs - air};', 'return {fs, fs};', T + 'the_hold_keeps_the_craft_at_speed'),
- ('the air law taking the craft from the hold', C, 'if (s.sas == OC_SAS_DECK && deckPilot(s, L, throttle)) return;', 'if (s.sas == OC_SAS_DECK && L.qbar < 400 && deckPilot(s, L, throttle)) return;', T + 'the_hold_keeps_the_craft_at_speed'),
+ ('the air law taking the craft from the hold', C, 'if (s.sas == OC_SAS_DECK && deckPilot(s, L, throttle)) {', 'if (s.sas == OC_SAS_DECK && L.qbar < 400 && deckPilot(s, L, throttle)) {', T + 'the_hold_keeps_the_craft_at_speed'),
  ('the Earth\'s horizon in the Ring', C, 'const Local A = L.inRing ? ringFloor(s, L, &turn) : L;', 'Local A = L; if (L.inRing) ringFloor(s, L, &turn);', T + 'the_wings_carry_it'),
  ('the floor\'s level not turning', C, 'if (L.inRing) wc = wc + irot(s.q, turn);', '', T + 'the_wings_carry_it'),
  ('a turn by the Earth\'s pull', A, 'L.pull = rate * rate * rho;', '', T + 'a_banked_turn_is_balanced'),

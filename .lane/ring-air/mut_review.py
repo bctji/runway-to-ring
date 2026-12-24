@@ -20,6 +20,6 @@ MUTATIONS = [
  ('the law\'s inversion damping against the stars', C, 's.w - L.airTurn) : V3{0, 0, 0};', 's.w) : V3{0, 0, 0};', T + 'the_wings_carry_it'),
  # this one shows only under the thrust-vectoring lane's aerodynamics (a craft tail first swaps its ends): run it once that is merged
  ('the hold faster than it can keep its attitude', K, 'if (asked > most) { ws =', 'if (false) { ws =', T + 'the_hold_keeps_its_height_every_way'),
- ('no boom in the Ring\'s air at all', 'core/boom.cpp', 'const double RHO_LEAST = 1e-7;', 'const double RHO_LEAST = 2;', T + 'the_airs_top_is_no_sound_barrier'),
+ ('no boom in the Ring\'s air at all', 'core/boom.cpp', 'const int air = L.inRing ? 2 : o.z < OC_BOOM_TOP_M ? 1 : 0;', 'const int air = L.inRing ? 0 : o.z < OC_BOOM_TOP_M ? 1 : 0;', T + 'the_airs_top_is_no_sound_barrier'),
  ('the hold leaning low down as it does high up', 'core/deck.cpp', '    y *= fits;\n    if (x < 0) x *= fits;\n', '', T + 'the_hold_low_down_keeps_its_tail_up'),
 ]
