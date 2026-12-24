@@ -34,7 +34,7 @@ export function rowOf(q, where) {
     return v;
   });
   if (q.tell && !['sink', 'off'].includes(q.tell)) throw wrong(`it cannot tell of its ${q.tell}`);
-  const known = new Set(['ask', 'line', 'words', 'mark', 'lost', 'tell', ...WAYS, ...ASKS[q.ask]]);
+  const known = new Set(['ask', 'line', 'words', 'mark', 'lost', 'tell', 'said', ...WAYS, ...ASKS[q.ask]]);
   for (const k of Object.keys(q)) if (!known.has(k)) throw wrong(`"${q.ask}" has no "${k}"`);
   if (!q.words) throw wrong('no words for it');
   if (way[0] === 'must' && !q.line) throw wrong('no line to fly it by');
@@ -42,6 +42,7 @@ export function rowOf(q, where) {
   return [Object.keys(ASKS).indexOf(q.ask) + 1, WAYS.indexOf(way[0]), typeof q.must === 'number' ? q.must : 0, ...numbers, ...Array(6 - numbers.length).fill(0)];
 }
 
+const KNOWN = new Set(['id', 'no', 'name', 'where', 'minutes', 'scene', 'ready', 'art', 'text', 'keys', 'touch', 'asks', 'count', 'left', 'after', 'done', 'gone']);
 export function readLog(log) {
   const seen = new Set();
   return log.jobs.map((job) => {
@@ -56,10 +57,15 @@ export function readLog(log) {
     const rows = job.asks.map((q, i) => rowOf(q, `${where}, asking ${i + 1}`));
     if (!rows.some((r) => r[1] === 0)) throw new Error(`jobs.json, ${where}: nothing to do`);
     if (rows.filter((r) => r[1] === 1 || r[1] === 3).length !== 2) throw new Error(`jobs.json, ${where}: two things one may, for the marks`);
+    for (const k of Object.keys(job)) if (!KNOWN.has(k)) throw new Error(`jobs.json, ${where}: a job has no "${k}"`);
+    if (!(job.done && job.done.length === 3)) throw new Error(`jobs.json, ${where}: three last words, one for each mark`);
+    if (job.count && job.count.length !== rows.filter((r) => r[1] === 0).length) throw new Error(`jobs.json, ${where}: ${job.count.length} words for the things to do, and not one for each`);
+    if (job.left && !job.asks.some((q) => q.ask === 'time')) throw new Error(`jobs.json, ${where}: words for the time left, and no time to be left`);
     return { ...job, rows };
   });
 }
 export const JOBS = readLog(LOG);
+export const RADIO = LOG.radio;   // what may be said in any of them (game-radio.js)
 export const jobOf = (id) => JOBS.find((j) => j.id === id) || null;
 
 // Begins one in the core, where the craft stands: true if the core took it.
