@@ -71,7 +71,7 @@ const double LOW_OVER = 12, DOWN_LEAST = 0.8;        // m under the wheels, and 
 const double SOFTLY = 1.0;                           // s: and in its last metres the sink falls with the height, a metre a second for each metre over this
 const double DIVES = 1.0, GLIDE_FLARE = 8.0;         // rad of path steeper for all of that speed that is missing; and the flare's m/s2 with only the speed to pay for it
 
-const double TAIL_MOST = -2.5, TAIL_LEAD = 0.2;      // m, and s: how low the bells may swing under a craft just off the ground, counted so far ahead; at three metres under it is a wreck
+const double TAIL_MOST = -2.7, TAIL_LATE = 0.06;     // m, and s: how low the bells may swing under a craft just off the ground before it has stopped its nose, begun so late; at three metres under it is a wreck
 const double ROLL_FAST = 20, ROLL_SKID = 5 * D2R, ROLL_NOSE = -1.0 * D2R, ROLL_TAIL = 2.6;   // m/s, and the skid or the lean, the pitch, and m of tail in the runway, past which a craft on its wheels is going over
 
 // ---- chosen: the steps of the look ahead ---------------------------------------------------------
@@ -741,9 +741,11 @@ bool pilotFliesOn(State s) {
 }
 
 // Whether the tail has room as the nose comes up: near the ground a hard pull swings it down at ten metres a second, faster than
-// the look ahead has it stopped.
+// the look ahead has it stopped. So it is counted where it will be once the nose has been, with the turning the craft has.
 bool tailHasRoom(const State& s, const Local& L) {
-    return L.alt > 30 || L.alt - groundHeight(V3{0, 0, 0}) + tail(irot(s.q, L.up)) - TAIL_LEAD * TAIL * std::fmax(0.0, s.w.y) > TAIL_MOST;
+    if (L.alt > 30 || s.w.y <= 0) return true;
+    const double stops = STOPS * std::fmax(0.3, -feel(rideOf(s, L), skyOf(s, L)).least.y);
+    return L.alt - groundHeight(V3{0, 0, 0}) + tail(irot(s.q, L.up)) - TAIL * s.w.y * (TAIL_LATE + s.w.y / (2 * stops)) > TAIL_MOST;
 }
 
 // ---- who flies ----------------------------------------------------------------------------------
@@ -947,7 +949,7 @@ void guardPilot(State& s, const Local& L, double* throttle) {
     const auto on = [&] { driveFollows(then, power); integrate(then); ++then.n; };
     on();
     Local M = localOf(then);
-    const bool room = tailHasRoom(then, M) || !tailHasRoom(s, L);   // (without it already, by a rotation on the runway, no use in taking it)
+    const bool room = tailHasRoom(then, M);
     bool safe = judge(then, M, floor).good && room;
     if (!safe && room && then.gear && pilotLands(then, HARD, SCRAPE)) return;
     // Tumbling, a hair decides which way round a recovery goes, and one that starts right at such an edge may go the other way
