@@ -6,22 +6,15 @@
 // layout, quality.js how much of it a tier draws. MIT.
 
 import * as THREE from 'three';
+import { morning, smooth } from './airfield-math.js';
 import { boards, chevrons, pavement, within } from './airfield-plan.js';
 import { AIR_GLSL } from './earth-air.js';
 import { PRINT_GLSL, SKY_VIEW_GLSL } from './earth-sky.js';
 import { RE } from './frames.js';
 
-const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const PAVED = 14;                                  // how many paved pieces the grass near the eye is told of
 const HIGH = { grass: 26, mist: 60 };              // m: the eye's height by which each has gone
 export const RINGS = { from: 9, to: 2600 };        // m: the mist is hung on rings round the eye, from here to there
-
-// The morning's damp and mist, 0 to 1, by the Sun's height (its sine) and whether it is on its way up: thickest from first
-// light until the Sun has stood over the field a while.
-export function morning(sunUp, sunEast) {
-  const up = Math.asin(Math.min(1, Math.max(-1, sunUp))) * 180 / Math.PI, day = smooth(-0.1, 0.25, sunEast);
-  return { mist: day * smooth(-9, -3, up) * (1 - smooth(4, 11, up)), damp: 0.13 + 0.87 * day * smooth(-12, -4, up) * (1 - smooth(8, 24, up)) };
-}
 
 const COMMON = /* glsl */ `
   precision highp float;
@@ -93,8 +86,10 @@ const GRASS_VERTEX = /* glsl */ `
     float mus = dot(uUp, uSun), ahead = max(dot(normalize(world.xyz), uSun), 0.0);
     vec3 sun = airSun(2.0, mus), sky = airSky(mus);
     float catches = mix(smoothstep(0.35, 1.0, t), 1.0, smoothstep(0.05, 0.5, mus));
-    vec3 leaf = mix(mix(vec3(0.088, 0.118, 0.040), vec3(0.150, 0.140, 0.062), patch_), vec3(0.300, 0.235, 0.120), 0.65 * stalk + 0.3 * r.x * lush);
-    vec3 back = leaf * (sun * catches * (0.22 + 0.45 * max(mus, 0.0) + 1.9 * ahead * ahead * ahead * ahead) + sky * mix(0.12, 0.95, t)) / PI;
+    vec3 leaf = mix(mix(vec3(0.118, 0.128, 0.050), vec3(0.172, 0.158, 0.075), patch_), vec3(0.300, 0.250, 0.140), 0.65 * stalk + 0.3 * r.x * lush);
+    vec3 back = leaf * (sun * catches * (0.10 + 0.55 * max(mus, 0.0) + 1.9 * ahead * ahead * ahead * ahead) + sky * mix(0.12, 0.95, t)) / PI;
+    // toward the square's edge it takes the tone of the painted field it ends in (earth-country.js, lawn)
+    back = mix(back, mix(vec3(0.180, 0.166, 0.088), vec3(0.158, 0.156, 0.074), patch_) * (sun * max(mus, 0.0) + sky) / PI, smoothstep(0.35, 0.95, max(q.x, q.y)) * 0.85);
     vColour = seenIn(back * mix(1.0, 1.7, smoothstep(0.12, -0.03, mus)), world.xyz);
     gl_Position = projectionMatrix * viewMatrix * world;
   }
@@ -197,9 +192,12 @@ const MIST_FRAGMENT = /* glsl */ `
     vec2 at = vIn.xy + vec2(0.45, -0.2) * uTime;
     float lie = 0.5 * noise(at / 210.0, 21.0) + 0.32 * noise(at / 64.0, 22.0) + 0.18 * noise(at / 19.0, 23.0);
     float deep = 0.8 + 3.4 * smoothstep(0.32, 0.75, lie), dens = uMist * 0.0042 * smoothstep(0.24, 0.66, lie) * exp(-vIn.z / deep) * (1.0 - smoothstep(0.6, 1.0, vIn.z / 9.0));
-    float a = 1.0 - exp(-dens * vDeep);
-    if (a < 0.002) discard;
     vec3 d = normalize(vWorld);
+    // a look down meets the ground before the next ring is reached: only so much of the mist between, or each ring would
+    // leave its edge on the grass
+    float falls = max(-d.y, 0.0) / max(length(d.xz), 1e-3) * vDeep;
+    float a = 1.0 - exp(-dens * vDeep * clamp(vIn.z / max(falls, 1e-3), 0.0, 1.0));
+    if (a < 0.002) discard;
     float mus = dot(uUp, uSun), nu = dot(d, uSun);
     vec3 sun = airSun(3.0, mus), sky = airSky(mus);
     vec3 shine = sun * (0.55 * airPhaseM(min(nu, 0.97)) + 0.045) + sky * 0.21;
