@@ -845,6 +845,7 @@ int guardFly(State& s, const Local& L, double* throttle) {
 }
 
 void guardPilot(State& s, const Local& L, double* throttle) {
+    if (ringGuardHas(s)) { ringGuardPilot(s, L, throttle); return; }   // the Ring is what there is to fly into (ring_guard.cpp)
     GuardState& k = s.guard;
     const bool called = s.autoMode != OC_AUTO_OFF;   // a crew a person has called: watched as they were, until the ground is out of its reach
     if (!called) k.minds = 1;
@@ -934,7 +935,7 @@ void guardPilot(State& s, const Local& L, double* throttle) {
 
 void guardTake(State& s, const Local& L) { take(s, judge(s, L, 1e9, true)); }
 
-void guardReset(State& s) { s.guard = GuardState{}; }
+void guardReset(State& s) { s.guard = GuardState{}; s.ringGuard = RingGuardState{}; }
 
 // The seconds until this much height is gone, sinking so and falling away so: how long the pilot has.
 double lasts(double height, double sink, double falls) {
@@ -950,6 +951,7 @@ void guardWriteOut(const State& s) {
     std::memset(out, 0, sizeof out);
     out[OC_GUARD_ON] = k.on;
     if (!k.on) return;
+    if (ringGuardHas(s)) { ringGuardWriteOut(s, out); return; }
     const Local L = localOf(s);
     out[OC_GUARD_FLYING] = k.flying;
     out[OC_GUARD_DOING] = k.doing;
@@ -989,6 +991,7 @@ void guardHash(const State& s, unsigned& h) {
     if (!k.on) return;
     const double v[] = {(double)k.on, (double)k.flying, (double)k.doing, (double)k.silent, (double)k.hopeless, (double)k.saves, (double)k.vectored, (double)k.minds, (double)k.plan, (double)k.way, (double)k.round, (double)k.next, (double)k.since, k.low, k.keep, k.load};
     hashDoubles(h, v, sizeof v / sizeof v[0]);
+    ringGuardHash(s, h);
 }
 
 }   // namespace oc
@@ -998,7 +1001,7 @@ extern "C" {
 void oc_guard(int on) {
     const int was = oc::g.guard.on;
     if (was == (on ? 1 : 0)) return;
-    oc::g.guard = oc::GuardState{};
+    oc::guardReset(oc::g);
     oc::g.guard.on = on ? 1 : 0;
     oc::writeOut();
 }

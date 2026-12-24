@@ -550,6 +550,68 @@ void dockAfterStep(State& s) {
 
 int dockTouches(const State& s, V3 p, double r) { return touch(p, r, ringOpen(s)); }
 
+// ---- for the guard, which flies ahead (ring_guard.cpp): the same shapes, asked other questions ----------------------------
+
+// As dockTouches, at time t, with the mast and its arrays, which stand still while the rest turns: p in the ring's frame then.
+int dockSolidAt(const State& s, double t, V3 p, double r) {
+    if (const int what = touch(p, r, ringOpen(s))) return what;
+    if (p.y < OC_HUB_PORT_M - r) return OC_DOCK_HIT_NONE;
+    const V3 sl = dirToRing(frameAt(t), sunEci);
+    return touchMast(p, r, std::atan2(sl.x, sl.z), std::atan2(sl.y, std::hypot(sl.x, sl.z)));
+}
+
+// What of the Ring any part of the craft stands within margin of, as it is; the probe's head at the port apart.
+int dockWithin(const State& s, double margin) {
+    const double t = timeOf(s);
+    const Frame f = frameAt(t);
+    for (int i = 0; i < NBALLS; ++i) {
+        const V3 p = toRing(f, s.r + rot(s.q, BALLS[i].at));
+        if (i == 0 && std::hypot(p.x, p.z) < OC_DOCK_TOL_OFFSET_M + 1 && p.y < 0) {   // coming in to the port, or on it
+            if (p.y + OC_HUB_PORT_M > OC_DOCK_STROKE_M) return OC_DOCK_HIT_PORT;
+            continue;
+        }
+        if (const int what = dockSolidAt(s, t, p, BALLS[i].r + margin)) return what;
+    }
+    return OC_DOCK_HIT_NONE;
+}
+
+// How far a place is, m, from everything the Ring sweeps through as it turns, each part taken as solid all the way round, and the
+// open band's air with its floor: rho from the axis, y along it. A craft at rest among the stars there is never met.
+double dockSwept(double rho, double y, bool open) {
+    const double ay = std::fabs(y);
+    double room = 1e9;
+    const auto box = [&](double r0, double r1, double y0, double y1, double at) {
+        room = std::fmin(room, std::hypot(std::fmax(std::fmax(r0 - rho, rho - r1), 0.0), std::fmax(std::fmax(y0 - at, at - y1), 0.0)));
+    };
+    box(0, OC_HUB_RADIUS_M, 0, OC_HUB_PORT_M, ay);
+    box(0, OC_HUB_COLLAR_M, 0, OC_HUB_COLLAR_HALF_M, ay);
+    box(OC_RADIATOR_R0_M, OC_RADIATOR_R1_M + 1, OC_RADIATOR_Y0_M, OC_RADIATOR_Y1_M, y);
+    box(0, OC_ARRAY_ROOT_M + OC_ARRAY_SPAN_M + 1, OC_HUB_PORT_M, OC_HUB_PORT_M + OC_MAST_M + OC_ARRAY_CHORD_M / 2, y);
+    box(0, OC_RING_ROOF_M, 0, OC_RING_SPOKE_M / 2, ay);
+    if (open) {
+        box(OC_YOKE_R0_M, OC_YOKE_R1_M + 1, 0, OC_RING_WIDTH_M / 2, ay);
+        box(OC_RING_RIM_M, OC_RING_HULL_M, OC_RING_LAND_M, OC_RING_WIDTH_M / 2, ay);
+        box(OC_RING_FLOOR_M - OC_AIR_TOP_M, OC_RING_HULL_M, 0, OC_RING_WIDTH_M / 2, ay);
+    } else {
+        box(OC_RING_RIM_M, OC_RING_HULL_M, 0, OC_RING_WIDTH_M / 2, ay);
+    }
+    return room;
+}
+
+// The same for the craft as it lies, its nearest part: at rest so, nothing that goes round comes nearer than this. The probe's
+// head at the port, whose face only turns under it, apart.
+double dockRests(const State& s) {
+    const Frame f = frameAt(timeOf(s));
+    double room = 1e9;
+    for (int i = 0; i < NBALLS; ++i) {
+        const V3 p = toRing(f, s.r + rot(s.q, BALLS[i].at));
+        const double rho = std::hypot(p.x, p.z);
+        if (i == 0 && rho < OC_DOCK_TOL_OFFSET_M + 1 && p.y < 0) { room = std::fmin(room, OC_DOCK_STROKE_M + 1 - (p.y + OC_HUB_PORT_M)); continue; }
+        room = std::fmin(room, dockSwept(rho, p.y, ringOpen(s)) - BALLS[i].r);
+    }
+    return room;
+}
+
 // A crash elsewhere on the ring (deck.cpp's: the deck itself), recorded and left as docking's own are.
 void dockWreck(State& s, int what, int part, double back) {
     if (!ring.valid || s.crashed) return;
