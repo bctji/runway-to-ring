@@ -36,6 +36,7 @@ export const front = {
     this.touchedAt = 0;
     for (const what of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'focusin']) window.addEventListener(what, () => { this.touchedAt = performance.now(); this.quiet(false); }, { capture: true, passive: true });
     this.ctx = ctx;
+    ctx.front = this;
     this.pressed(ctx.renderer.domElement);
     if (document.body.classList.contains('first')) this.open(ctx, document.getElementById('first'));
     queueMicrotask(() => this.show(ctx));   // the parts after this one add their buttons as they start
@@ -122,15 +123,18 @@ export const front = {
 
   // While a crew flies and no hand has been on anything for a while, the buttons and the readouts step back, as a film player's do: the
   // picture is what there is to look at. The line that says what the craft is doing stays, and what a move of the mouse or
-  // any key brings back is where it was. Not on a touch screen, where a thumb would press what it cannot see.
-  quiet(on) {
-    if (on === document.body.classList.contains('quiet')) return;
-    document.body.classList.toggle('quiet', on);
+  // any key brings back is where it was. Not the buttons of a touch screen, where a thumb would press what it cannot see. The path
+  // drawn in the sky goes with them (ctx.quiet, 0 to 1: autoland-view.js, fd-view.js): it is for whoever flies by it.
+  quiet(on, dt = 0) {
+    const c = this.ctx, k = c.quiet || 0;
+    c.quiet = on ? Math.min(1, k + dt / 1.4) : Math.max(0, k - dt / 0.3);
+    const away = on && !this.touch;
+    if (away !== document.body.classList.contains('quiet')) document.body.classList.toggle('quiet', away);
   },
 
   update(ctx) {
     const s = ctx.s, hands = ctx.input.hands, byHand = Math.round(s.auto) === AUTO.off;
-    this.quiet(!this.touch && !byHand && !this.first && s.crashed === 0 && !this.help.classList.contains('shown') && performance.now() - this.touchedAt > QUIET_S * 1000);
+    this.quiet(!byHand && !this.first && s.crashed === 0 && !this.help.classList.contains('shown') && performance.now() - this.touchedAt > QUIET_S * 1000, ctx.dt);
     if (this.first) {
       if (this.typed || byHand || Math.round(s.phase) !== PH.hold) this.leave();
       else {

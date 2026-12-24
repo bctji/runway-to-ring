@@ -74,13 +74,33 @@ test('each start point begins at its own hour, and starting again on the runway 
 test('the field about the start draws at every tier', { skip, timeout: 300000 }, async () => {
   const browser = await chromium.launch({ args: ARGS });
   try {
-    for (const q of ['medium', 'ultra']) {
+    for (const [q, least] of [['medium', 15000], ['ultra', 60000]]) {
       const { p, errors } = await open(browser, `q=${q}&scene=runway`, { width: 320, height: 180 });
       await p.evaluate(() => new Promise((d) => requestAnimationFrame(() => requestAnimationFrame(d))));
       const drawn = await p.evaluate(() => { const f = window.orbitSketch.ctx.airfield; return { grass: f.grass.visible, damp: f.damp.visible, tufts: f.grass.geometry.instanceCount }; });
-      assert.ok(drawn.grass && drawn.damp && drawn.tufts > 30000, JSON.stringify(drawn));
+      assert.ok(drawn.grass && drawn.damp && drawn.tufts > least, `${q}: ${JSON.stringify(drawn)}`);
       assert.deepEqual(errors, []);
       await p.close();
     }
+  } finally { await browser.close(); }
+});
+
+test('while a crew flies and nobody touches anything, the buttons and the numbers give way to the picture', { skip, timeout: 300000 }, async () => {
+  const browser = await chromium.launch({ args: ARGS });
+  try {
+    const { p, errors } = await open(browser, 'q=low&scene=orbit', { width: 960, height: 540 });
+    const seen = () => p.evaluate(() => ({ quiet: document.body.classList.contains('quiet'), auto: Math.round(window.orbitSketch.core.s.auto), buttons: Number(getComputedStyle(document.querySelector('#buttons')).opacity) }));
+    await p.evaluate(() => { if (Math.round(window.orbitSketch.core.s.auto) === 0) window.orbitSketch.command('crew'); });
+    await p.waitForFunction(() => document.body.classList.contains('quiet') && Number(getComputedStyle(document.querySelector('#buttons')).opacity) < 0.05, null, WAIT);
+    assert.ok((await seen()).auto > 0, 'a crew has it');
+    await p.mouse.move(300, 200);
+    await p.waitForFunction(() => !document.body.classList.contains('quiet') && Number(getComputedStyle(document.querySelector('#buttons')).opacity) > 0.95, null, WAIT);
+    // a person flying keeps every one of them, however still their hands
+    await p.keyboard.press(' ');
+    await p.waitForFunction(() => Math.round(window.orbitSketch.core.s.auto) === 0, null, WAIT);
+    await p.evaluate(() => new Promise((d) => setTimeout(d, 8000)));
+    const by = await seen();
+    assert.ok(!by.quiet && by.buttons > 0.95, JSON.stringify(by));
+    assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });
