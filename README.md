@@ -1551,6 +1551,14 @@ the air it came through, the sky, what the ground gives back, at the exposure th
 which at sunrise was white and up to twice too strong. The glow round what is brighter than white keeps its colour: held to its most one
 colour at a time, a low Sun's red and green came out alike and it glowed green over the grass.
 
+**Quiet.** While a crew flies and no hand has been on anything for six seconds, the buttons, the numbers and the marks step back from
+the picture (`front-view.js`, `quiet`), and with them the gates and the rails drawn down the approach and the glide path, which are for
+whoever flies by them. The line that says what the craft is doing stays. A move of the mouse or any key brings all of it back where it was; on
+a touch screen the buttons stay, for a thumb would press what it cannot see.
+
+**High cloud** seen from under it or beside it (`earth-cloud.js`, `highAt`) has its fibres, combed out along the wind and thinning away at their
+ends. Without them the sky over the runway had one smooth white pebble in it.
+
 **To judge it by**: `tools/film.mjs` puts thirty frames of the whole journey on one sheet, each as somebody who touches nothing sees it,
 with how its brightness is spread, and before beside after; `tools/reel.mjs` shows the page as it moves, on a clock of its own, so
 that a slow machine shows the camera everybody else will see.
