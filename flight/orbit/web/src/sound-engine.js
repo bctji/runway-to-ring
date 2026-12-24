@@ -24,7 +24,7 @@
 import { SAYINGS } from './sound-alerts.js';
 import { BEDS, Bakery, PLACE_BEDS, fillNoise, rng } from './sound-beds.js';
 import { FAR, HULL, MAX_DELAY, SHEAR_RATIO } from './sound-mix.js';
-import { C_OPEN, GIVES_BACK, TOP_M, inBand } from './sound-ring.js';
+import { BELL_WAYS, C_OPEN, SKY_HZ, inBand } from './sound-ring.js';
 import { C_RING, ROOMS, answerOf } from './sound-rooms.js';
 
 // A voice asked for 1 comes out of the instrument at REF_LUFS, ahead of the volume, by its ordinary way to the ear: the
@@ -413,7 +413,8 @@ export class Engine {
     for (const way of ['floor', 'sky']) {
       const d = ac.createDelay(MAX_DELAY + 0.5), g = gainOf(ac);
       d.delayTime.value = 0.2;
-      wire(low, d, g, absorb);
+      if (way === 'sky') wire(low, filter(ac, 'lowpass', SKY_HZ, 0.6), d); else low.connect(d);   // the sky gives back only the deepest
+      wire(d, g, absorb);
       this.follow(`${way}Out`, g.gain, TRIM.out);
       this.follow(`${way}Delay`, d.delayTime);
     }
@@ -961,8 +962,8 @@ export class Engine {
   }
 
   // A bell a long way off in the open Ring, d m from the ear and to one side: struck at t, heard when the sound has come. It comes
-  // straight, and by the top of the air, up and down again more times the later: each way longer, each weaker, upside down
-  // every other time. That is what makes a far bell swim. Its high notes stay behind. How loud: by the band's own law (inBand), and what is
+  // straight, and then off the one rim wall and the other, each way longer and weaker: that is what makes a far bell swim. Its high notes
+  // stay behind. How loud: by the band's own law (inBand), and what is
   // far nearer the level of what is near than it is, as with all the place's sounds (sound-mix.js, FAR).
   bell(t, ratio = 1, d = 1000, pan = 0, strength = 1) {
     this.openAir(false);
@@ -971,7 +972,7 @@ export class Engine {
       if (!buf) { buf = ac.createBuffer(1, bed.channels[0].length, bed.fs); buf.getChannelData(0).set(bed.channels[0]); this.buffers.set('bell', buf); }
       const far = filter(ac, 'lowpass', Math.min(9000, 9000 * Math.pow(300 / Math.max(300, d), 0.85)), 0.6), side = panner(ac, Math.max(-0.9, Math.min(0.9, pan)));
       wire(far, side, this.place);
-      const at = Math.max(t, ac.currentTime + 0.01), near = Math.max(BELL_M, d), ways = [0, 1, 2, 3, 4].map((n) => Math.hypot(near, 2 * n * TOP_M)), by = ways.map((w, n) => GIVES_BACK.sky ** n * (near / w));
+      const at = Math.max(t, ac.currentTime + 0.01), near = Math.max(BELL_M, d), ways = BELL_WAYS.map((x) => Math.hypot(near, x)), by = ways.map((w, n) => (n ? 0.7 : 1) * (near / w));
       const loud = (strength * TRIM.bell * Math.pow(inBand(near, BELL_M), FAR)) / Math.sqrt(by.reduce((a, v) => a + v * v, 0));   // all its ways together
       for (const [n, way] of ways.entries()) {
         const s = ac.createBufferSource(), g = gainOf(ac, loud * by[n]);

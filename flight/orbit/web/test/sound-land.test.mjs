@@ -41,13 +41,11 @@ test('a wood on one side is heard from that side, and from the other when the li
   assert.ok(a.leavesPan > 0.3 && near(a.leavesPan, -b.leavesPan, 1e-9) === undefined, `${a.leavesPan}`);
 });
 
-test('in a sheet of air what is far away counts for more: a town half a kilometre off all round is most of its murmur, a wood\'s leaves not', () => {
-  const town = shares(10), leaves = shares(31), sum = (l, from) => l.slice(from).reduce((a, b) => a + b, 0);
+test('each ring of ground twice as far counts alike until the way has taken it: a town is heard from half a mile off, a wood hardly from beyond its edge', () => {
+  const town = shares(10), leaves = shares(31), sum = (l, from) => l.slice(from).reduce((a, b) => a + b, 0), free = shares(0);
   near(sum(town, 0), 1, 1e-12); near(sum(leaves, 0), 1, 1e-12);
-  assert.ok(sum(town, 5) > 0.45 && sum(leaves, 5) < 0.15, `${sum(town, 5).toFixed(2)}, ${sum(leaves, 5).toFixed(2)}`);
-  // with nothing lost on the way, each ring past the air's depth is twice as wide and counts twice
-  const free = shares(0);
-  near(free[7] / free[6], 2, 0.01); near(free[1] / free[0], 1, 0.01, 'and near by all alike');
+  for (const v of free) near(v, 1 / free.length, 1e-12, 'with nothing lost on the way');
+  assert.ok(sum(town, 4) > 0.2 && sum(leaves, 4) < 0.6 * sum(town, 4) && sum(leaves, 6) < 0.01, `${sum(town, 4).toFixed(2)}, ${sum(leaves, 4).toFixed(2)}`);
 });
 
 test('water: full at its edge, 3 dB less each time it is twice as far, from the side it is on', () => {
@@ -79,7 +77,7 @@ test('the Ring\'s own land sounds as it is drawn: its woods of leaves, its towns
   assert.ok(hear(LAND_PLAN, SPOKE_S + 64, POOL.c - 6).falls > 0.8, 'at the foot of a fall by a spoke');
   // in the middle of the flight deck nothing grows and nothing runs: what is heard is a way off
   const deck = hear(LAND_PLAN, 2618, 0);
-  assert.ok(deck.leaves < 0.1 && deck.water < 0.1 && deck.town > 0.05 && deck.town < 0.5 && deck.falls > 0 && deck.falls < 0.2, JSON.stringify(deck));
+  assert.ok(deck.leaves < 0.05 && deck.water < 0.05 && deck.town > 0.01 && deck.town < 0.2 && deck.falls > 0 && deck.falls < 0.1, JSON.stringify(deck));
   for (const k of Object.keys(LEAFY)) assert.ok(KINDS.includes(k), `${k} is no kind of ground the plan has`);
 });
 

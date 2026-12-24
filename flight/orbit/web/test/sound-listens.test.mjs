@@ -11,7 +11,7 @@ import { MIX_KEYS } from '../src/sound-mix.js';
 import { BELLS, bellArc } from '../src/sound-ring.js';
 import { WalkCore } from '../src/walk-core.js';
 import { reach, voice } from './fake-audio.mjs';
-import { AUTO, DECK_PH, WORLD, add, cross, dot, ringPlace, scale, skip, stand, sub, unit } from './sound-stand.mjs';
+import { AUTO, DECK_PH, WORLD, add, airAt, cross, dot, ringPlace, scale, skip, stand, sub, unit } from './sound-stand.mjs';
 
 const names = (L, name) => L.events.filter((e) => e.name === name);
 const finite = (L) => L.sent.every(([, v, t]) => Number.isFinite(v) && Number.isFinite(t));
@@ -56,17 +56,17 @@ test('the flight\'s moments are each played once, as they happen: the drive lit 
   assert.equal(names(D, 'crash').length, 1);
 });
 
-test('over the Ring\'s deck: the gear on the plating once, and in the open Ring the roar comes with the plume into the air though the chase view looks down from over it', { skip }, async () => {
+test('over the Ring\'s deck: the gear on the plating once, and in the open Ring the roar comes with the plume\'s first of the air though the chase view looks down from over the craft', { skip }, async () => {
   for (const world of [WORLD.roofed, WORLD.open]) {
     const L = await stand({ view: 'chase' });
     L.orbit();
     L.core.m._oc_world(world);
     L.core.auto(AUTO.deck);
     const d = L.core.deck;
-    L.until(() => d.phase >= DECK_PH.glide && d.height < 75, 5);
+    L.until(() => d.phase >= DECK_PH.glide && d.height < 330, 5);
     L.watch('pad', 'swivelStop', 'touchdown', 'shutdown');
     let first = NaN;
-    for (let k = 0; k < 90 * 60 && !(d.onDeck > 0.5 && L.core.s.throttle < 0.003); k++) {
+    for (let k = 0; k < 200 * 60 && !(d.onDeck > 0.5 && L.core.s.throttle < 0.003); k++) {
       L.frame();
       const m = L.ctx.sound.targets;
       if (Number.isNaN(first) && m.out * (m.roar + m.wash) > 0) first = d.height;
@@ -74,7 +74,7 @@ test('over the Ring\'s deck: the gear on the plating once, and in the open Ring 
     L.fly(1);
     assert.ok(d.onDeck > 0.5 && !(L.core.s.crashed > 0));
     assert.equal(names(L, 'pad').length, 1); assert.equal(names(L, 'touchdown').length, 0); assert.equal(names(L, 'shutdown').length, 1);
-    if (world === WORLD.open) assert.ok(first > 45 && first < 55, `first heard outside with the craft ${first.toFixed(1)} m up`);
+    if (world === WORLD.open) assert.ok(first > 270 && first <= 300, `first heard outside with the craft ${first.toFixed(1)} m up`);
     else assert.ok(Number.isNaN(first), `heard outside in the vacuum, ${first} m up`);
   }
 });
@@ -253,7 +253,7 @@ test('the wheel is heard turning in every place inside it, and the open band\'s 
   for (const k of ['leaves', 'water', 'wheel', 'eyeWind']) assert.ok(gate(L, k) > 0, `the place's ${k}`);
 });
 
-test('a climb out of the air by the mast: a rung every thirty centimetres, the place thinning away below, and then one\'s own breath and heart, faster as the breath goes, and the way back down into the air', { skip }, async () => {
+test('a climb into thin air by the mast: a rung every thirty centimetres, the place thinning away below, and then one\'s own breath and heart, faster as the breath goes, and the way back down', { skip }, async () => {
   const L = await stand({ view: 'chase' });
   start(L, SCENE.deck, WORLD.open);
   L.watch('step', 'breathe', 'heart');
@@ -268,10 +268,11 @@ test('a climb out of the air by the mast: a rung every thirty centimetres, the p
   assert.ok(rungs.every((e) => e.args[0] === 'rung') && Math.abs(rungs.length - w.o.h / 0.3) < 3, `${rungs.length} rungs in ${w.o.h.toFixed(1)} m`);
   assert.equal(names(L, 'breathe').length + names(L, 'heart').length, 0, 'in good air nobody hears themselves');
   while (w.o.breath > 0.3) L.frame(0.02);
-  assert.ok(w.o.sigma < 0.1 && place() < 0.3 * low, `the place at ${(place() / low).toFixed(2)} of itself, ${w.o.h.toFixed(0)} m up`);
+  assert.ok(Math.abs(place() / low - Math.sqrt(w.o.sigma / airAt(L.core, 12).sigma)) < 0.08 && place() < 0.9 * low, `the place at ${(place() / low).toFixed(2)} of itself, ${w.o.h.toFixed(0)} m up`);
   const n = names(L, 'heart').length, beats = names(L, 'heart').map((e) => e.at), pace = (a, b) => (beats.slice(a, b).at(-1) - beats[a]) / (beats.slice(a, b).length - 1);
   assert.ok(n > 8 && names(L, 'breathe').length > 4 && pace(n - 5, n) < 0.8 * pace(0, 5), `${n} beats, from ${pace(0, 5).toFixed(2)} s apart to ${pace(n - 5, n).toFixed(2)}`);
-  for (let k = 0; k < 60 * 50 && !(w.o.breath > 0.98 && w.o.h < 32); k++) L.frame(0.02);
+  L.after = () => { w.controls({ ...still, fwd: w.o.h > 20 ? -1 : 0 }); w.step(1); };   // down to where a breath comes back
+  for (let k = 0; k < 90 * 50 && !(w.o.breath > 0.98); k++) L.frame(0.02);
   const quiet = names(L, 'heart').length;
   assert.ok(w.o.breath > 0.98, 'down again, and breathing');
   for (let k = 0; k < 50; k++) L.frame(0.02);

@@ -15,8 +15,8 @@
 //
 // Over the roofed Ring's flight deck the craft is in vacuum (the deck's roof is open): the swivelled drive, the
 // hover's load, the nose's lift jet, the roll posts and the gear on the plating are all the structure's. Over the
-// open Ring's it is in vacuum until the last fifty metres and in air for them (sound-ring.js): then the roar
-// arrives, and when the drive stops, the place it stopped in is heard (sound-land.js).
+// open Ring's it comes down out of a vacuum into air that thickens all the way (sound-ring.js): the roar arrives over a
+// minute, and when the drive stops, the place it stopped in is heard (sound-land.js).
 // Inside the Ring's rooms the walk's own readouts say what is heard (sound-walk.js, sound-rooms.js).
 //
 // Every level is a share of the drive's roar at full power at sea level, heard from the chase view, which is 1: the
@@ -43,7 +43,7 @@ export const LEVEL = {
   roar: 1.0,           // the drive through the air: full power, sea level, 70 m behind it
   tear: 0.3,           // its edge: the small eddies at the plume's lip, heard from the side
   crackle: 0.5,        // its shocklets
-  wash: 0.75,          // its flow striking a deck, in air
+  wash: 1.3,           // its flow striking a deck, in air: more of it is noise there than in the open
   vib: 0.42,           // the drive through the structure: rumble
   hum: 0.2,            // and its machinery's hum
   shear: 0.04,         // and its metallic shear
@@ -61,7 +61,7 @@ export const LEVEL = {
   brake: 0.2,
   cabin: 0.125,        // the cabin: heard, never noticed
   rattle: 0.06,        // a loose panel, when everything shakes
-  hover: 0.16,         // the flight deck, through the structure: the hover's loaded thrum, all the thrust through the swivel
+  hover: 0.24,         // the flight deck, through the structure: the hover's loaded thrum, all the thrust through the swivel
   duct: 0.16,          // the drive's flow turned down in the swivel's duct, full power, straight down
   whine: 0.05,         // the nose's lift jet, under the cockpit
   posts: 0.08,         // the roll posts, working hard
@@ -369,9 +369,12 @@ export function mix(i, out) {
   const qn = Math.min(1.3, q / Q_REF), stall = grounded ? 0 : Math.max(smooth(14, 28, Math.abs(num(i.alpha))), sat(num(i.burst)));
   const transonic = num(i.barrier) > 0.5 ? Math.exp(-(((mach - 1) / 0.12) ** 2)) * Math.min(1, q / 15000) : 0;
   const gearOut = !grounded && num(i.gear) > 0.5 ? Math.min(1, q / 6000) : 0;   // the legs in the stream
-  out.wind = LEVEL.wind * Math.min(1.1, Math.pow(qn, 0.72) * (1 - 0.35 * stall) + 0.16 * gearOut);
+  // (Down into the open Ring's air a craft comes out of minutes of silence, and an ear that has had nothing to hear hears a thread of wind that
+  // it would not notice elsewhere: there the least of it counts for more.)
+  const ears = open ? 0.3 : 0.72;
+  out.wind = LEVEL.wind * Math.min(1.1, Math.pow(qn, ears) * (1 - 0.35 * stall) + 0.16 * gearOut * (open ? 0.3 : 1));
   out.windRate = 0.5 + 0.85 * Math.min(1, tas / 330) + 0.25 * Math.min(1, mach / 4);
-  out.windLow = LEVEL.windLow * Math.min(1, 0.6 * Math.pow(qn, 0.72) + 0.8 * transonic + 0.4 * gearOut);
+  out.windLow = LEVEL.windLow * Math.min(1, 0.6 * Math.pow(qn, open ? 0.4 : 0.72) + 0.8 * transonic + 0.4 * gearOut);
   out.buffet = LEVEL.buffet * stall * Math.min(1, Math.pow(q / 8000, 0.45));
   out.buffetRate = clamp(tas / 100, 0.35, 2.2);
 

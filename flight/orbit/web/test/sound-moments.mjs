@@ -60,7 +60,8 @@ export const MOMENTS = {
   // the throttle stepped from nothing to full and back, on the hold's brakes
   steps: { seconds: 10, start: (L) => { L.until((s) => s.t >= 5, 10); L.core.auto(L.AUTO.off); }, before: (L, t) => { L.ctx.input.hands.throttle = (t > 1 && t < 3) || (t > 5 && t < 5.4) ? 1 : 0; } },
   // the autoland into the open Ring: from a little over its air (args.from, m up) to well after the touch
-  openRing: { seconds: 75, start: (L) => { approach(L); L.until(() => L.core.deck.height < (L.args.from || 62), 5); } },
+  openRing: { seconds: 75, start: (L) => { approach(L); L.until(() => L.core.deck.height < (L.args.from || 62), 5); },
+    each: (L, t) => { if (L.args.trace && Math.round(60 * t) % 300 === 0) { const a = L.core.ringAir, d = L.core.deck; L.log(`${t.toFixed(0)} s: ${d.height.toFixed(0)} m up, ${a.airspeed.toFixed(0)} m/s, air ${a.sigma.toFixed(3)}, at the bells ${a.nozzleSigma.toFixed(3)}, q ${a.qbar.toFixed(0)} Pa, thrust ${L.core.s.throttle.toFixed(2)}, wing ${L.core.s.alpha.toFixed(0)}`); } } },
   // and the last twenty metres of it alone
   openHover: { seconds: 12, start: (L) => { approach(L); L.until(() => L.core.autoland.phase >= L.AL_PH.hover, 5); } },
   // thrust vectoring by a script of the stick: over the top and round, a snap to the side, a second pull; the speed bled away and won back

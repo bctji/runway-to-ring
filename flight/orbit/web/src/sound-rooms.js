@@ -40,11 +40,11 @@ export const MATERIALS = {
   wood: [0.1, 0.15, 0.3, 0.5, 0.65, 0.75, 0.8, 0.85],               // trees over soil: what goes in comes out scattered or not at all
   terrace: [0.1, 0.14, 0.24, 0.42, 0.5, 0.55, 0.6, 0.65],           // the rim walls' planted steps
 };
-// The top of the open Ring's air is a mirror, and nearly a whole one. A note goes up into air that thins to nothing and is
-// turned back where less than a sixth of its wave is left above it; the thinner the air it has gone through by then, the more it has lost
-// there, and high notes go highest. So many dB each time, by octave, over what the way itself takes: worked out from the core's
-// air with the formula above at the pressure there, for a sound straight up and down (sound-air.test.mjs does it again).
-export const SKY_DB = [0, 0, 0.01, 0.04, 0.17, 0.82, 3.8, 17];
+// The top of the open Ring's air is a mirror for the deepest notes alone. A note goes up into air that thins to nothing and is
+// turned back where the air's own scale, the height over which it thins by e, has come down to a wave over four pi; the thinner the air it has gone
+// through by then, the more it has lost there, and high notes go highest. So many dB each time, by octave, over what the way itself takes: worked out from the
+// core's air with the formula above at the pressure there, for a sound straight up and down (sound-air.test.mjs does it again).
+export const SKY_DB = [0.44, 3.5, 28, 226, 1800, 14500, 1e5, 1e6];
 
 // The three rooms the ear can be in, from the Ring's numbers (core.js RING, walk-core.js WALK). The band is
 // the floor to the roof, wall to wall, all the way round but for the deck's open sector behind its
@@ -87,17 +87,16 @@ export const ROOMS = {
   },
 };
 
-// The open Ring's band is no room, and answers all the same. Its air is a sheet fifty metres deep between the land and the mirror
-// its top is (sound-ring.js), a kilometre wide between the rim walls, and with no ends: what is made in it does not fill it and
-// die away evenly, but goes off round the wheel, and what comes back is a list: the sky, again and again, each time from
-// further; and from each wall, 470 m off, the same all over, three seconds late, and once more at five and a half. `sheet`
-// says what is needed for it: the floor there, how high a sound is made and heard over it, and what is played by other means and is to be left out.
+// The open Ring's band is no room, and answers all the same. It is a kilometre wide between the rim walls, with no ends and no roof: what is
+// made in it goes off round the wheel and up, and what comes back is a list: from each wall, 470 m off, nearly three seconds late, and once
+// more at five and a half; and from the top of the air, three hundred metres up, in 1.8 s and again, only the deepest notes. `sheet` says what is
+// needed for it: the floor there, how high a sound is made and heard over it, and what is played by other means and is to be left out.
 // Two of them: `open`, a walker's own sounds; and `hall`, a landing craft's, over plating, without the first of the sky's,
-// which the instrument gives it by itself as it comes down (mirrors). A walker's is lifted by 8 dB, as the roofed band's is by 20, and the craft's taken
-// down by 6, or it would be as loud from the sky as from the craft itself: a steel floor and a mirror fifty metres over it (all chosen).
+// which the instrument gives it by itself as it comes down (mirrors). A walker's is lifted by 8 dB, as the roofed band's is by 20, and the walls'
+// answer to the craft as much again, or neither would be heard: a loudspeaker has not an ear's range (all chosen).
 const WALL_M = 470;
 ROOMS.open = { sheet: { floor: [['grass', 0.5], ['wood', 0.2], ['town', 0.2], ['water', 0.1]], from: 0.2, ear: 1.7, walls: 1, leave: () => false }, lift: 2.5, seconds: 6.5 };
-ROOMS.hall = { sheet: { floor: [['steel', 1]], from: 8, ear: 12, walls: 2.5, leave: (i) => i.walls === 0 && i.sky === 1 && i.floor === 0 }, lift: 0.5, seconds: 6.5 };
+ROOMS.hall = { sheet: { floor: [['steel', 1]], from: 8, ear: 12, walls: 3.5, leave: (i) => i.walls === 0 && i.sky === 1 && i.floor === 0 }, lift: 1, seconds: 6.5 };
 const UNEVEN = { steel: 0, water: 0, grass: 0.4, town: 9, wood: 10, terrace: 14 };   // m, how far out of flat each is, which is how long it draws an echo out (chosen)
 
 // What comes back in the sheet, as images of the sound in the floor, the sky and the two walls: [{ at: s, walls, side: -1 or 1 (the
@@ -223,9 +222,9 @@ export function* answerOf(left, right, sampleRate, room, seed = 7) {
   return [left, right];
 }
 
-// The sheet's answer to a clap: each image (sheetImages) with its own energy in each octave, at a metre's scale. One that has met only
-// what is smooth comes whole: a pulse, upside down for each time it has been to the sky, its high notes gone. One that has met anything
-// uneven comes drawn out, as noise that dies away. A wall is on one side, and heard there more.
+// The band's answer to a clap: each image (sheetImages) with its own energy in each octave, at a metre's scale. One that has met only
+// what is smooth comes whole: a pulse, upside down for each time it has been to the sky, and dull, for the sky keeps the rest. One that has met
+// anything uneven comes drawn out, as noise that dies away. A wall is on one side, and heard there more.
 function* sheetIR(left, right, fs, room, seed) {
   const n = left.length, N = 1024, hop = N / 2, frames = Math.ceil(n / hop) + 1, list = sheetImages(room.sheet, room.seconds), near = Math.SQRT2 / Math.hypot(1, 0.35);
   const re = new Float64Array(N), im = new Float64Array(N);
@@ -236,9 +235,12 @@ function* sheetIR(left, right, fs, room, seed) {
     for (const i of list) {
       const ear = i.side ? ((i.side > 0) === (ch === 1) ? near : 0.35 * near) : 1;
       if (i.late < 0.003) {
-        const at = Math.floor(i.at * fs), fell = i.energy[6] / i.energy[1];   // 4 kHz against 125 Hz: a one-pole that falls as far
-        const hz = fell < 0.98 ? 4000 / Math.sqrt(1 / Math.max(fell, 1e-9) - 1) : 0.4 * fs, a = Math.exp((-2 * Math.PI * Math.min(0.4 * fs, hz)) / fs);
-        for (let j = at, v = (i.sky % 2 ? -1 : 1) * ear * Math.sqrt(i.energy[1]) * (1 - a), least = 1e-6 * Math.abs(v); j < n && Math.abs(v) > least; j++, v *= a) out[j] += v;
+        // three poles where it has fallen by half against its lowest: a pulse of t squared, dying away
+        let k = 0;
+        while (k < 6 && i.energy[k + 1] > 0.5 * i.energy[0]) k++;
+        const at = Math.floor(i.at * fs), x = Math.log2(Math.max(1e-30, i.energy[k + 1] / i.energy[0])), y = Math.log2(Math.max(1e-30, i.energy[k] / i.energy[0])), hz = OCTAVES[k] * 2 ** clamp((-1 - y) / Math.min(-1e-9, x - y), 0, 1);
+        const p = (2 * Math.PI * Math.min(0.2 * fs, hz / 0.51)) / fs, g = (i.sky % 2 ? -1 : 1) * ear * Math.sqrt(i.energy[0]) * 0.5 * p ** 3;
+        for (let j = 0; at + j < n && p * j < 30; j++) out[at + j] += g * j * j * Math.exp(-p * j);
         continue;
       }
       const step = hop / fs / 4, each = 1 - Math.exp(-step / i.late);
