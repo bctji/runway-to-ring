@@ -87,19 +87,18 @@ export const ROOMS = {
   },
 };
 
-// The open Ring's band is no room, and answers all the same. It is a kilometre wide between the rim walls, with no ends and no roof: what is
-// made in it goes off round the wheel and up, and what comes back is a list: from each wall, 470 m off, nearly three seconds late, and once
-// more at five and a half; and from the top of the air, three hundred metres up, in 1.8 s and again, only the deepest notes. `sheet` says what is
-// needed for it: the floor there, how high a sound is made and heard over it, and what is played by other means and is to be left out.
-// Two of them: `open`, a walker's own sounds; and `hall`, a landing craft's, over plating, without the first of the sky's,
-// which the instrument gives it by itself as it comes down (mirrors). A walker's is lifted by 8 dB, as the roofed band's is by 20, and the walls'
-// answer to the craft as much again, or neither would be heard: a loudspeaker has not an ear's range (all chosen).
+// The open Ring's band is no room: a kilometre wide between the rim walls, with no ends and no roof, so what is made in it goes off round the
+// wheel and up. A step or a voice there is dry, for by the time the nearest wall sends it back it is sixty decibels down. But a landing drive is
+// loud enough to come back, and what comes is a list: from each wall, 470 m off, nearly three seconds late, and once more at five and a half; and
+// from the top of the air, three hundred metres up, in 1.8 s and again, only the deepest notes. `sheet` says what is needed for it: the floor there
+// (plating), how high the drive is and how high the ear, and what is played by other means and is to be left out: the first of the sky's, which the
+// instrument gives it by itself as it comes down (mirrors). The walls' answer is lifted by 11 dB, or it would not be heard: a loudspeaker has not
+// an ear's range (all chosen).
 const WALL_M = 470;
-ROOMS.open = { sheet: { floor: [['grass', 0.5], ['wood', 0.2], ['town', 0.2], ['water', 0.1]], from: 0.2, ear: 1.7, walls: 1, leave: () => false }, lift: 2.5, seconds: 6.5 };
 ROOMS.hall = { sheet: { floor: [['steel', 1]], from: 8, ear: 12, walls: 3.5, leave: (i) => i.walls === 0 && i.sky === 1 && i.floor === 0 }, lift: 1, seconds: 6.5 };
-const UNEVEN = { steel: 0, water: 0, grass: 0.4, town: 9, wood: 10, terrace: 14 };   // m, how far out of flat each is, which is how long it draws an echo out (chosen)
+const UNEVEN = { steel: 0, terrace: 14 };   // m, how far out of flat each is, which is how long it draws an echo out (chosen)
 
-// What comes back in the sheet, as images of the sound in the floor, the sky and the two walls: [{ at: s, walls, side: -1 or 1 (the
+// What comes back there, as images of the sound in the floor, the sky and the two walls: [{ at: s, walls, side: -1 or 1 (the
 // wall's), sky, floor: how many times it has met each, late: s, how long it is drawn out, energy: by octave, over the sound's own
 // at a metre }]. The straight way and the floor's under the ear are not among them: those are played.
 export function sheetImages({ floor, from, ear, walls: more, leave }, seconds) {
@@ -136,9 +135,9 @@ export function reverbTime(room, k) { return ((24 * Math.LN10) / C_RING) * (room
 // square root of 16 pi / A, by the room's lift. A sound d metres off comes in at 1 / d of that, its room's
 // answer at this whatever d is.
 export function reverbShare(room) { return Math.min(1, room.lift * Math.sqrt((16 * Math.PI) / absorptionArea(room, 4))); }
-// (The open band's answers are made at their own levels, against a sound's at a metre; the hall's is wanted against the level 70 m off,
-// where the drive's is reckoned: sound-mix.js's SPREAD_REF.)
-export const SHARE = { band: reverbShare(ROOMS.band), hub: reverbShare(ROOMS.hub), car: reverbShare(ROOMS.car), open: ROOMS.open.lift, hall: 70 * ROOMS.hall.lift };
+// (The hall's is made at its own levels, against a sound's at a metre, and is wanted against the level 70 m off, where the drive's is
+// reckoned: sound-mix.js's SPREAD_REF.)
+export const SHARE = { band: reverbShare(ROOMS.band), hub: reverbShare(ROOMS.hub), car: reverbShare(ROOMS.car), hall: 70 * ROOMS.hall.lift };
 
 // The echoes a room's shape gives a walker's ear: [{ at: s, energy: against the diffuse field's whole, hz: the
 // corner the air leaves it }]. A reflection's energy is 1 / L² at a metre's 1, kept by the surfaces it meets

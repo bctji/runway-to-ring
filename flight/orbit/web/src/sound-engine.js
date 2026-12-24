@@ -74,7 +74,7 @@ const FOLLOW = {
   lift: [0.25, 0.4], brake: [0.12, 0.2], default: [0.06, 0.06], hz: [0.1, 0.1], rate: [0.12, 0.12],
   hover: [0.25, 0.5], duct: [0.15, 0.3], whine: [0.12, 0.25], posts: [0.03, 0.12], postsPan: [0.03, 0.03], actuator: [0.03, 0.06],
   hullAir: [0.15, 0.15], cabinAir: [0.15, 0.15], canal: [0.4, 0.4], canalPan: [0.3, 0.3], draught: [0.6, 0.9], rush: [0.3, 0.3],
-  verbBand: [0.5, 0.5], verbHub: [0.5, 0.5], verbCar: [0.15, 0.3], verbOpen: [0.5, 0.5],
+  verbBand: [0.5, 0.5], verbHub: [0.5, 0.5], verbCar: [0.15, 0.3],
 };
 const BELL_M = 9;        // m from a bell where it is as loud as TRIM.bell says
 const SLOWER = 0.8541;   // the second round's speed over the first's (twice)
@@ -618,7 +618,7 @@ export class Engine {
     this.follow('rushHz', rushBP.frequency);
     // the rooms' answers, each made the first time the ear is in that room (roomFor)
     this.rooms = {};
-    for (const [name, key] of [['band', 'verbBand'], ['hub', 'verbHub'], ['car', 'verbCar'], ['open', 'verbOpen']]) {
+    for (const [name, key] of [['band', 'verbBand'], ['hub', 'verbHub'], ['car', 'verbCar']]) {
       const conv = ac.createConvolver(), send = gainOf(ac);
       conv.normalize = false;
       wire(send, conv, out);
@@ -637,10 +637,10 @@ export class Engine {
   // The room the ear is in, for a scene (1 the band, 2 the hub's lobby, 3 a car), its answer made if it is not yet: a tenth of a
   // second's work or two, done once, in a page between its frames; until it is there the room is dry.
   roomFor(scene, open = false) {
-    const name = ['', open ? 'open' : 'band', 'hub', 'car'][Math.round(scene)];
+    const name = ['', open ? 'outdoors' : 'band', 'hub', 'car'][Math.round(scene)];
     if (!name) return;
     this.ring();
-    if (name === 'open') this.openAir();
+    if (name === 'outdoors') { this.openAir(); return; }   // no room, and no answer (sound-rooms.js)
     if (!this.asked.has(name)) { this.asked.add(name); this.answer(this.rooms[name], name); }
   }
 
@@ -658,11 +658,11 @@ export class Engine {
     const room = ROOMS[name], fs = this.ac.sampleRate, n = Math.floor(room.seconds * (this.fine || room.seconds < 2 ? 1 : 0.5) * fs);
     return this.bakery.add(`${name}'s answer, ${n} at ${fs}`, { fs, make: () => answerOf(new Float32Array(n), new Float32Array(n), fs, room) });
   }
-  // What a craft near the Ring will want before long, asked for now: the open band's answer or none, and the place's beds; and what someone
-  // who has landed or docked will walk into.
+  // What a craft near the Ring will want before long, asked for now: the open band's answer to its drive or none, and the place's beds; and the
+  // rooms that someone who has landed or docked will walk into.
   soon(open, walk) {
     this.openAir(open);
-    this.bakery.want([...Object.keys(PLACE_BEDS), ...(walk ? ['hub', 'car', open ? 'open' : 'band'].map((n) => this.answerOf(n)) : [])]);
+    this.bakery.want([...Object.keys(PLACE_BEDS), ...(walk ? ['hub', 'car', ...(open ? [] : ['band'])].map((n) => this.answerOf(n)) : [])]);
   }
 
   // ---- the others' voices (sound-bus.js says what each part of a bus is for)

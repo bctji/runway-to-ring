@@ -304,7 +304,7 @@ export const MIX_KEYS = [
   'wind', 'windRate', 'windLow', 'edge', 'edgeHz', 'eyeWind', 'eyeWindRate', 'buffet', 'buffetRate', 'plasma', 'plasmaRate', 'plasCrack',
   'rcs', 'rcsPan', 'roll', 'rollRate', 'joint', 'brake', 'cabin', 'rattle',
   'hover', 'hoverHz', 'duct', 'whine', 'whineHz', 'posts', 'postsPan', 'actuator', 'actuatorHz',
-  'room', 'airy', 'canal', 'canalPan', 'draught', 'rush', 'rushHz', 'lift', 'liftHz', 'verbBand', 'verbHub', 'verbCar', 'verbOpen',
+  'room', 'airy', 'canal', 'canalPan', 'draught', 'rush', 'rushHz', 'lift', 'liftHz', 'verbBand', 'verbHub', 'verbCar',
   'leaves', 'leavesPan', 'water', 'waterPan', 'falls', 'fallsPan', 'town', 'townPan', 'tram', 'tramPan', 'tramRate', 'launch', 'launchPan', 'crickets', 'wheel', 'turning', 'place', 'placeAboard',
   'hullView', 'cabinView', 'jetAboard', 'skinAboard', 'hullAir', 'cabinAir', 'out', 'outX', 'outY', 'outZ', 'knocksAir', 'outDelay', 'outHz',
   'floorOut', 'floorDelay', 'skyOut', 'skyDelay', 'hall', 'hallOut', 'hallAboard',
@@ -450,7 +450,6 @@ export function mix(i, out) {
   out.verbBand = band ? SHARE.band : 0;
   out.verbHub = hub ? SHARE.hub : 0;
   out.verbCar = car ? SHARE.car : 0;
-  out.verbOpen = land ? SHARE.open * rEar : 0;
 
   // where the ear is: aboard, or with a camera outside, which hears the craft only through the air: its
   // drive, and its hull and its cabin as they sound through the skin, all late by the way, thinned by it,
