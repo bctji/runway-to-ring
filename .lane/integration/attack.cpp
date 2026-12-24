@@ -14,7 +14,8 @@
 #include <cstring>
 #include <string>
 #include <vector>
-using oc::State; using oc::V3;
+using oc::State; static const bool FREE = getenv("FREE") != nullptr;   // with free hands, which the page asks for
+using oc::V3;
 struct Dice { unsigned long long x; double u() { unsigned long long z = (x += 0x9E3779B97F4A7C15ull); z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull; z = (z ^ (z >> 27)) * 0x94D049BB133111EBull; return (double)((z ^ (z >> 31)) >> 11) / 9007199254740992.0; }
     double operator()(double a, double b) { return a + (b - a) * u(); } int stop() { const double r = u(); return r < 0.4 ? 0 : r < 0.7 ? -1 : 1; } int of(int n) { return (int)(u() * n); } };
 const V3 HARD[] = {{18, 0, 0}, {15.5, 0, 0.5}, {10.6, 0, -1.7}, {9, 0, 1.25}, {0, 0, 1.25}, {-12, 0, 1.25}, {-2, 0, -2.1}, {-17.8, -1.3, 1.05}, {-17.8, 1.3, 1.05}, {-14, -9, 0.6}, {-14, 9, 0.6}, {-2.3, -4.5, 0.6}, {-2.3, 4.5, 0.6}, {-14.6, -3.9, -5.1}, {-14.6, 3.9, -5.1}};
@@ -40,7 +41,7 @@ void tick(Log& L, int n = 1) {
     L.crashed = oc::g.crashed; L.saves = (int)oc_guard_out()[OC_GUARD_SAVES];
 }
 const char* NAMES[] = {"runway", "aerobatics", "final", "edge", "orbit", "port", "approach", "hover", "deck", "entry"};
-void start(int scene) { oc_reset(32.8968, -97.0380, 180.0); if (scene > 0) oc_scene(scene); oc_guard(1); }
+void start(int scene) { oc_reset(32.8968, -97.0380, 180.0); if (scene > 0) oc_scene(scene); oc_guard(1); if (FREE) oc_hands(OC_HANDS_FREE); }
 Held asItIs() { Held h; h.thr = oc::hands.throttle; h.gear = oc::hands.gearDown; h.brake = 0; return h; }
 void put(double alt, double speed, double path, double bank, double course, double prop, bool gear) {   // the craft anywhere over the field
     State& s = oc::g; const V3 up = oc::unit(s.r); V3 e = oc::unit(oc::cross(V3{0, 0, 1}, up)), n = oc::cross(up, e);
@@ -54,6 +55,7 @@ void report(const char* kind, unsigned long long n, const char* where, const Log
            100 * L.flown / std::fmax(L.t, 0.02), L.saves, h.p, h.r, h.y, h.thr, h.gear, oc::g.tv.on, oc_out()[OC_TAS], oc_out()[OC_ALT], oc::g.prop, note.c_str());
     if (L.crashed || L.low < 0) printf("      flown by %s; auto %d; guard silent %d; a crew had it %.1f s before, handed back %.1f s before\n", L.autoAt ? "a CREW" : L.hadIt ? "the GUARD" : "the PILOT", L.autoAt, L.silent, L.t - L.crewT, L.t - L.handT);
 }
+// FREE=1 in the environment: with free hands, which the page asks for
 int main(int argc, char** argv) {
     const std::string kind = argc > 1 ? argv[1] : "held"; const unsigned long long from = argc > 2 ? strtoull(argv[2], 0, 10) : 0, to = argc > 3 ? strtoull(argv[3], 0, 10) : 100; const int step = argc > 4 ? atoi(argv[4]) : 1; const bool all = argc > 5; traced = argc > 5 && std::string(argv[5]) == "trace"; if (traced && argc > 6) traceBy = atoi(argv[6]);
     const bool crewsToo = argc > 5 && std::string(argv[5]) == "crews"; const int AIR[] = {0, 1, 2, 3, 9}; int flights = 0, crashes = 0, unders = 0; double low = 1e9, mins = 0, flown = 0, hopeless = 0;
@@ -120,7 +122,7 @@ int main(int argc, char** argv) {
             const int scene = d.u() < 0.6 ? 9 : 3; where = NAMES[scene]; start(scene); if ((int)oc_out()[OC_AUTO] != OC_AUTO_OFF) oc_auto(OC_AUTO_OFF); h = asItIs(); const double often = d(2, 60); const int liking = d.of(4); double next = 0;
             for (int k = 0; k < 50 * 1500 && !oc::g.crashed; k += 10) { if (k * OC_DT >= next) { next = k * OC_DT + d(0.2, often); h.p = liking == 0 ? -1 : liking == 1 ? 1 : d.stop(); h.r = d.u() < 0.5 ? 0 : d.stop(); h.y = d.u() < 0.8 ? 0 : d.stop(); if (d.u() < 0.3) h.thr = d.u() < 0.6 ? 0 : d.u(); if (d.u() < 0.05) h.gear = !h.gear; if (d.u() < 0.06) { oc_tv(!oc::g.tv.on); note += "T"; } if (d.u() < 0.05) { oc_sas(d.of(6)); note += "s"; } give(h); } tick(L, 10); }
         } else if (kind == "ring" || kind == "ringoff") {   // at the Ring by hand, from its five start points, by a child at the keys; ringoff: the same with the guard off
-            const int IN[] = {5, 6, 7, 8, 7, 6}; const int scene = IN[d.of(6)]; where = NAMES[scene]; if (d.u() < 0.8) { oc_reset(32.8968, -97.0380, 180.0); oc_world(1); if (oc_scene(scene) != 1) { note = "no such place"; continue; } oc_guard(1); } else start(scene);
+            const int IN[] = {5, 6, 7, 8, 7, 6}; const int scene = IN[d.of(6)]; where = NAMES[scene]; if (d.u() < 0.8) { oc_reset(32.8968, -97.0380, 180.0); oc_world(1); if (oc_scene(scene) != 1) { note = "no such place"; continue; } oc_guard(1); if (FREE) oc_hands(OC_HANDS_FREE); } else start(scene);
             if (kind == "ringoff") oc_guard(0);
             h = asItIs(); if ((int)oc_out()[OC_AUTO] != OC_AUTO_OFF) oc_auto(OC_AUTO_OFF); const double often = d(0.3, 4); const int liking = d.of(4); double next = 0; if (d.u() < 0.5) oc_sas(OC_SAS_DECK); else if (d.u() < 0.5) oc_sas(OC_SAS_HOLD);
             for (int k = 0; k < 50 * 120 && !oc::g.crashed; k += 5) {
