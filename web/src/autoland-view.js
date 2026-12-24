@@ -6,7 +6,7 @@
 
 import * as THREE from 'three';
 import { AUTO, RING } from './core.js';
-import { AL_PH, AUTOLAND_OUT, autolandCommand, autolandLines, autolandStatus, byHand, engagedText, onApproach, padText, phaseOf, refusedText, wavedText } from './autoland-hud.js';
+import { AL_PH, AUTOLAND_OUT, aboutTheDeck, autolandCommand, autolandLines, autolandStatus, byHand, engagedText, onApproach, padText, phaseOf, refusedText, wavedText } from './autoland-hud.js';
 import { FIX_OUT, approachEye, aside, behindYoke, cockpitLook, overPad, ringFrame, smooth, standEye, velocityOver, waysAt } from './autoland-math.js';
 import { Film } from './autoland-film.js';
 import { PANEL_CSS, Panel } from './autoland-panel.js';
@@ -181,7 +181,7 @@ export const autoland = {
     this.path.aim(pad);
     const over = phase >= AL_PH.hover && phase <= AL_PH.landed;
     this.path.update(ctx, { at: al.toGo, shown: this.shown, near: over ? Math.max(0.4, 1 - smooth(DECK.gate, DECK.hover, al.height)) : 0 });
-    this.mark(ctx, { F, place, velocity, pad, flying, hand });
+    this.mark(ctx, { F, place, velocity, pad, flying, hand: hand && !aboutTheDeck(s, al) });
     // the instrument
     if ((flying || watching || this.score) && s.crashed === 0) {
       const w = waysAt(place), fwd = F.toRing(ctx.axes.fwd), right = scale(w.axis, -1), ahead = scale(w.spin, -1);
@@ -258,7 +258,9 @@ export const autoland = {
     if (ctx.now - this.placedAt > 700) { this.placed = this.place(); this.placedAt = ctx.now; }
     // gone over to, and back; but with the craft suddenly far from the Ring (a start somewhere else, chosen on the glide path)
     // there is no way back: the eye would come home through the Earth, two seconds of it
-    this.share = s.ringRange > AWAY_M ? 0 : step(this.share, this.watching(ctx) ? 1 : 0, ctx.dt / GLIDE_S);
+    // And a start on the path is a cut to its picture, not a swing round to it
+    const to = this.watching(ctx) && !aboutTheDeck(s, al) ? 1 : 0;
+    this.share = s.ringRange > AWAY_M ? 0 : ctx.state.cut ? to : step(this.share, to, ctx.dt / GLIDE_S);
     this.lens = 0;
     if (this.share === 0) this.aim = null;   // begun afresh next time
     if (this.share === 0 || sky.telescope || s.crashed > 0) return null;

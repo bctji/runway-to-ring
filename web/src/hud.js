@@ -88,7 +88,8 @@ export function status(s, warp, touch = false, hands = null) {
     const held = s.portRange < 5;
     return { line: held ? `APPROACH · HOLDING ${STANDOFF_M} m OFF THE HUB PORT` : `APPROACH · ${fmtDistance(s.portRange)} to the hold point`, hint: held ? `${k.dock} · ${k.take}` : k.take };
   }
-  const law = s.airLaw > 0.5 ? 'it holds the pitch and bank you leave' : LETS_GO[Math.round(s.sas)];   // by the core's own law (OC_AIR_LAW)
+  // by the core's own law (OC_AIR_LAW); shorter on a phone, whose line would go into two over the numbers
+  const law = s.airLaw > 0.5 ? (touch ? 'it holds' : 'it holds the pitch and bank you leave') : LETS_GO[Math.round(s.sas)];
   return { line: `HAND · let go, and ${law}`, hint: auto === AUTO.off ? coach(s, hands, touch) : '' };
 }
 
@@ -148,9 +149,9 @@ export class Hud {
     // TIME − at one to one stops time: nothing moves, and the hint says why and how to go on
     this.hint.textContent = view.warp === 0 ? `paused · ${this.touch ? 'TIME +' : '.'}: time runs again` : st.hint;
     const phone = window.innerWidth < 560 || (this.touch && window.innerHeight < 480);   // either way up
-    const all = this.touch || this.everything();
-    this.lines.textContent = phone ? readouts(s, view, true, extra) : all ? readouts(s, view, false, extra) : few(s, view, extra);
-    if (!this.touch && this.lines.dataset.more !== `' ${all ? 'fewer' : 'more'}`) this.lines.dataset.more = `' ${all ? 'fewer' : 'more'}`;
+    const all = this.everything(), mark = `${this.touch ? '' : '\' '}${all ? 'fewer' : 'more'}`;
+    this.lines.textContent = all ? readouts(s, view, phone, extra) : few(s, view, extra);
+    if (this.lines.dataset.more !== mark) this.lines.dataset.more = mark;
   }
 
   // Whether every number is listed: as the pilot last chose, or else where the window has room for them clear of the craft.
