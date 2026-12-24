@@ -50,6 +50,7 @@ const int MOST = 600;                       // steps a recovery is followed for 
                                             // order serves too: long before it could strike what lies beyond, it is looked at again
 const int TRIES = 4;                        // other ways tried when the one it has does not serve, a look: the next look goes on from there
 const int BUDGET = 1500;                    // and steps flown ahead in one look, but for the way that is being tried when they are gone
+const int LEAVE = 5;                        // steps the pilot is left alone for at most, near anything
 const int AGAIN = 5;                        // steps between the looks at a recovery as it is flown
 const int TRUST = 25;                       // steps of the pilot's own hands, as they are, that must be safe before they have the craft back
 
@@ -493,21 +494,23 @@ bool findWay(const State& s, bool fresh, double bare, int tries, int* turn, Way*
     return good;
 }
 
-// How many steps the pilot may be left alone for: what the hands can use up meanwhile is less than there is to spare. Over the
-// floor by the clearance the recovery kept; in the open by how far the nearest of the Ring is.
-int leftAlone(const State& s, const Frame& f, const Over& o, const Way& w, const Look& l) {
+// How many steps the pilot may be left alone for: what the hands can use up meanwhile is less than there is to spare. In the open by
+// how far the nearest of the Ring is. Near anything, by what the recovery left clear, and by how fast that has been going: while it
+// goes at all fast, or is not much, every step is looked at. (What the hands take is more than the way they go: the speed they put on
+// in a moment lasts as long as the recovery takes to take it off again.)
+int leftAlone(const State& s, const Over& o, const Way& w, const Look& l) {
     if (w.kind == DRIFT) {
         double near = 1500;
         if (overBand(s, o)) near = std::fmin(near, o.h - (ringOpen(s) ? OC_AIR_TOP_M : 0));
         const double t = timeOf(s);
         for (double r = 1000; r > 40; r *= 0.6) if (near > r && dockSolidAt(s, t, o.p, r)) near = r * 0.6;
-        return (int)clampd((near - 30) / 100 / OC_DT, 0, 40);
+        return (int)clampd((near - 40) / (100 + 4 * norm(o.u)) / OC_DT, 0, 25);
     }
+    const RingGuardState& r = s.ringGuard;
     const bool floor = w.kind == STAND || w.kind == SETTLE || w.kind == WING || w.kind == RISE;
-    // What the hands take is more than the way they go: the speed they put on in a moment lasts as long as the recovery takes to
-    // take it off again. At 25 m/s2, the drive and the pull.
-    const double lasts = l.steps * OC_DT + 1;
-    return (int)clampd(std::fmin(l.room / (25 * lasts), floor ? (l.low - FLOOR_M - 2) / (25 * std::fmin(lasts, 5.0)) : 1) / OC_DT, 0, 8);
+    if (r.kind != w.kind || l.room < WIDE - 1 || (floor && l.low < 12)) return 0;
+    const double steps = std::fmax(1.0, (double)(s.n - r.at)), going = (std::fmax(r.lows - l.low, 0.0) + std::fmax((double)(l.steps - r.lasts), 0.0) * 0.1) / steps;   // m of it a step, and as much for ten steps more that it takes
+    return (int)clampd((floor ? (l.low - 6) / 12 : 3) / (0.3 + 8 * going), 0, LEAVE);
 }
 
 // ---- who flies ------------------------------------------------------------------------------------------------------------------
@@ -624,13 +627,14 @@ void ringGuardPilot(State& s, const Local& L, double* throttle) {
     const Frame f = frameAt(timeOf(then));
     const Over o = overOf(then.r, then.v, f);
     if (findWay(then, true, bareOf(was), TRIES, &r.looked, &w, &l) && !dry(then, o)) {
+        k.next = s.n + 1 + leftAlone(then, o, w, l);
         keep(r, w);
-        k.next = s.n + 1 + leftAlone(then, f, o, w, l);
         k.low = std::fmin(l.low, 999);
         k.keep = FLOOR_M;
         k.hopeless = 0;
         r.lows = l.low;
-        r.at = s.n;
+        r.lasts = l.steps;
+        r.at = then.n;
         return;
     }
     // That step is the one too many. The recovery from here, found a step ago, instead.
@@ -669,7 +673,7 @@ void ringGuardWriteOut(const State& s, double* out) {
 
 void ringGuardHash(const State& s, unsigned& h) {
     const RingGuardState& r = s.ringGuard;
-    const double v[] = {(double)r.kind, r.to[0], r.to[1], r.to[2], r.turn, (double)r.off, (double)r.steady, (double)r.looked, r.askew, r.lows, (double)r.at};
+    const double v[] = {(double)r.kind, r.to[0], r.to[1], r.to[2], r.turn, (double)r.off, (double)r.steady, (double)r.looked, r.askew, r.lows, (double)r.lasts, (double)r.at};
     hashDoubles(h, v, sizeof v / sizeof v[0]);
 }
 
