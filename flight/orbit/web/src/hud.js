@@ -149,8 +149,13 @@ export class Hud {
     // TIME − at one to one stops time: nothing moves, and the hint says why and how to go on
     this.hint.textContent = view.warp === 0 ? `paused · ${this.touch ? 'TIME +' : '.'}: time runs again` : st.hint;
     const phone = window.innerWidth < 560 || (this.touch && window.innerHeight < 480);   // either way up
-    const all = this.everything(), mark = `${this.touch ? '' : '\' '}${all ? 'fewer' : 'more'}`;
-    this.lines.textContent = all ? readouts(s, view, phone, extra) : few(s, view, extra);
+    this.lines.textContent = this.everything() ? readouts(s, view, phone, extra) : few(s, view, extra);
+    this.mark();
+  }
+
+  // In the list's corner, what the key, or a click on it, would show.
+  mark() {
+    const mark = `${this.touch ? '' : '\' '}${this.everything() ? 'fewer' : 'more'}`;
     if (this.lines.dataset.more !== mark) this.lines.dataset.more = mark;
   }
 

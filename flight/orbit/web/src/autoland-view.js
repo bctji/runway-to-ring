@@ -182,8 +182,8 @@ export const autoland = {
     const over = phase >= AL_PH.hover && phase <= AL_PH.landed;
     this.path.update(ctx, { at: al.toGo, shown: this.shown, near: over ? Math.max(0.4, 1 - smooth(DECK.gate, DECK.hover, al.height)) : 0 });
     this.mark(ctx, { F, place, velocity, pad, flying, hand: hand && !aboutTheDeck(s, al) });
-    // the instrument
-    if ((flying || watching || this.score) && s.crashed === 0) {
+    // the instrument; but not on a phone whose pilot flies about the deck: the eye is behind the craft then, and the box stood on it
+    if ((flying || watching || this.score) && s.crashed === 0 && !(this.touch && aboutTheDeck(s, al))) {
       const w = waysAt(place), fwd = F.toRing(ctx.axes.fwd), right = scale(w.axis, -1), ahead = scale(w.spin, -1);
       this.panel.draw(this.placed.panel, s, al, ctx.core.ringAir, d, {
         dt, hand, score: this.score && !flying ? this.score : null, flown: this.flown.through, sigmaAt: (h) => sigmaIn(this.air, h),
