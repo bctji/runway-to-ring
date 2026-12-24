@@ -4,7 +4,7 @@ Not part of the product: a working file of this branch. The integrating session 
 (this lane removes it before its last handover). **On resuming, or after a compaction: read this file first,
 then `git log --oneline -15`, `git status`, `git fetch origin`, and the message box (ReadNotifications).**
 
-Last brought up to date: 2026-12-24 00:45 UTC.
+Last brought up to date: 2026-12-24 03:52 UTC.
 
 ## The task, in short
 
@@ -45,19 +45,23 @@ file at a time; a README section; INVARIANTS rows with the known gaps; an attack
 - [x] **Flying by hand inside the Ring on the page** (asked of this lane by the integrating session, 23:24): `web/src/ring-fly.js`,
       its test, small edits in ring-air.js, deck-view.js (pose), input.js (who moved the lever), main.js (`going`), features.js,
       scenes-cards.js (look 0). Found on the way: the hold leaned its tail into the floor low down (`LEAN_CLEAR`, deck.cpp).
-- [ ] **The guard's Ring half**, agreed with lane/guard (session_01E4nrb7gbyqMdk1kogj667y; its message in short): `core/ring_guard.cpp`,
-      `ring_guard_state.h`, `test/test_ring_guard.cpp`; hooks `ringGuardHas`, `ringGuardPilot`, `ringGuardWriteOut`, `ringGuardHash`;
-      in guard.cpp guardPilot's FIRST line calls mine; I add OC_GUARD_DO_BRAKE 7, _AWAY 8, _HOVER 9 and OC_GUARD_OFF (an OC_DOCK_HIT_*)
-      at the end of the readouts, in orbit_guard.h and in web/src/guard-hud.js (GUARD_OUT, GUARD_DO, doingText). Crews: when autoMode is
-      not OFF set `s.guard.minds = 0` and call `whoFlies`; if `s.tv.flying`, `tvBack` goes first. `tv::turn` + `tvYield` to turn on the
-      bells. Their lessons: take NOTHING from the hands while recovering, judge every step near an edge, judge the recovery again while
-      flying it, count it over only when steady. The owner asked for "impossible to crash, by accident or on purpose": floor, walls,
-      terraces, yokes, spokes, hub, fittings, both worlds; a hover costs 16 kg/s, so it must also land before the tank is dry.
-      The integrating session will attack it itself; attack it first.
-- [ ] Then: the hold flies level at speed, so off it (key 1) with hands off the craft sinks into the floor (`exp/leave.cpp`): let the
-      wing take the weight as it speeds up, nose first, so that leaving it is seamless (and cheaper: 3 kg/s now at 80 m/s).
-- [ ] The README's open-Ring numbers under the merged aerodynamics (measured 23:10, in the scratchpad's quicktrial/outs; the hold
-      sideways 51 m/s, backward 70, 135 forward after 80 s; crew 711 kg; wings 33.8 to 37.7 m).
+- [x] **The guard's Ring half** (`core/ring_guard.cpp`, `ring_guard_state.h`, `test/test_ring_guard.cpp`, 18 tests; hooks in guard.cpp),
+      behind the guard's one switch. A fresh reader of the code thought of five ways past it, each of which wrecked the craft when flown:
+      no brakes on the wheels, a tank that runs dry over the walls' tops, a dry tank pushed by the small thrusters, the port's edge, a crew
+      called while the craft falls. All mended (`a_reviewers_five`). On the final code: 440 flights of two minutes by the integrating session's
+      attack (`atk.sh ring A B 1`), nothing struck; with crews called at random (`atk.sh ring A B 1 crews`) 7 of 260, each under a crew that
+      had the craft (GK8). `mut_guard.py`: 12 of 14 caught; the two that survive are rules no flight here has needed.
+- [x] Off the hold at 80 m/s and faster the craft goes over onto its wing by itself (`pilot()` in orbit_core.cpp, `off_the_hover_onto_the_wings`).
+      It was pushed before the word to leave it out was read; the integrating session may drop it.
+- [x] The README's open-Ring numbers under the merged aerodynamics; README and INVARIANTS (K8 to K10, GK5, GK8 to GK11) for the guard's Ring half.
+
+**Told to stop here** (integrating session, 01:57 and 02:00: the owner's new week of usage is being spent, and they have not said whether the
+lanes go on). Do nothing new before the owner or the integrating session asks. What would come next, if they do:
+- The autoland called from over the deck or inside the wheel flies into a wall or the floor (5 of 260 flights), and taken up one second after
+  hands off at the page's `approach` start it wrecks the craft with no guard at all (`exp/crewwatch.cpp`, before-numbers in both worlds): autoland's.
+- A guard that watches crews too must know their own flight ahead as one of the ways, or it stops the take-off by a spoke (`crewwatch.cpp`).
+- The spikes (GK9): take the craft at once and look on over the next steps. A step costs 0.4 ms native on the mean, a third more in WebAssembly.
+- The nose held to 5 degrees on the wheels in the open Ring (tail strikes at 6); a wind on the page (`oc_ring_wind`).
 - [ ] Nothing on the page sets the wind yet.
 
 Tools: `quick.sh`, `mutate.py` with `mut_*.py`; `mut_fly.py flight/orbit` (the page's part; works on a copy: a mutant once ran for
