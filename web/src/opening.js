@@ -18,8 +18,8 @@ const mix = (a, b, t) => a + (b - a) * t;
 //   x, y    where the craft's middle stands across the picture, and the horizon down it, as shares of its size
 //   drift   degrees round the craft in the twenty seconds the crew holds the brakes, and m nearer
 export const OPENING = {
-  wide: { az: 133.5, dist: 103, high: 2.3, across: 45, x: 0.70, y: 0.625, drift: 4, nearer: 7 },
-  tall: { az: 116.0, dist: 112, high: 2.3, across: 20, x: 0.47, y: 0.505, drift: 3, nearer: 6 },
+  wide: { az: 139.0, dist: 101, high: 2.3, across: 46, x: 0.725, y: 0.625, drift: 3.5, nearer: 7 },
+  tall: { az: 116.0, dist: 114, high: 2.3, across: 20.5, x: 0.49, y: 0.505, drift: 3, nearer: 6 },
   hold: 20,        // s: the crew's, with the brakes on (PH.hold's window)
   stays: 26,       // s of the flight's clock until which the eye keeps its place and only turns after the craft
   after: 4.5,      // s to come up behind the craft then, of the page's time
