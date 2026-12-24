@@ -108,7 +108,7 @@ test('in the instrument the deck\'s echo comes whole and the sky\'s through a fi
   // a bell 2 km off: struck once, heard three times, each later and weaker by its longer way
   const n = ac.nodes.length;
   e.bell(1, 1, 2000, 0, 1);
-  const struck = ac.nodes.slice(n).filter((x) => x.kind === 'source').map((x) => x.at).sort((x, y) => x - y), walls = BELL_WAYS.slice(1).map((x) => (Math.hypot(2000, x) - 2000) / C_OPEN);
+  const struck = ac.nodes.slice(n).filter((x) => x.kind === 'source' && x.buffer && x.buffer === e.buffers.get('bell')).map((x) => x.at).sort((x, y) => x - y), walls = BELL_WAYS.slice(1).map((x) => (Math.hypot(2000, x) - 2000) / C_OPEN);
   assert.equal(struck.length, 3); near(struck[0], 1 + 2000 / C_OPEN, 1e-9, 'straight');
   walls.forEach((w, k) => near(struck[k + 1] - struck[0], w, 1e-9, 'off a wall'));
   assert.ok(walls[0] > 0.4 && walls[1] < 1, 'half a second and nearly one behind it');
