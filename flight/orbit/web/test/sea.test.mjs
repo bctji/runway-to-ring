@@ -9,7 +9,7 @@ import { execSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { FANS, GULF, LEVEL, REACH, SEA_OUT, SEA_WAVES, WAVE, apartAt, fanFor, frameAt, heightAt, onLevel, phasesAt, ringAt, ripples, shareAt } from '../src/sea-level.js';
+import { FANS, GREAT, GULF, LEVEL, REACH, SEA_OUT, SEA_WAVES, WAVE, apartAt, fanFor, frameAt, heightAt, onLevel, phasesAt, ringAt, ripples, shareAt } from '../src/sea-level.js';
 import { RE, add, dot, scale, siteAxes, sub } from '../src/frames.js';
 
 const here = dirname(fileURLToPath(import.meta.url)), require = createRequire(import.meta.url);
@@ -17,7 +17,7 @@ const built = resolve(process.env.ORBIT_CORE || join(here, '..', '..', 'build-wa
 const noCore = !existsSync(built) && `no module at ${built}: build it first`;
 const header = readFileSync(join(here, '..', '..', 'core', 'orbit_sea.h'), 'utf8');
 const define = (n) => Number(header.match(new RegExp(`#define ${n}\\s+\\(?(-?[\\d.]+)`))[1]);
-const names = (from, to) => [...header.slice(header.indexOf(`${from} = 0`), header.indexOf(to, header.indexOf(`${from} = 0`))).replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/\bOC_(?:SEA|WAVE)_([A-Z]+)\b/g)].map((m) => m[1].toLowerCase());
+const names = (from, to) => [...header.slice(header.indexOf(`${from} = 0`), header.indexOf(to, header.indexOf(`${from} = 0`))).replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/\bOC_(?:SEA|WAVE)_([A-Z_]+)\b/g)].map((m) => m[1].toLowerCase().replace(/_([a-z])/g, (_, c) => c.toUpperCase()));
 const dice = (n) => { let a = n >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 
 async function core() {
@@ -30,6 +30,7 @@ async function core() {
 test('where it is, its readouts and its waves\' fields are orbit_sea.h\'s', () => {
   assert.deepEqual(GULF, { lat: define('OC_GULF_LAT'), lon: define('OC_GULF_LON'), shoreDeg: define('OC_GULF_SHORE_DEG'), shoreM: define('OC_GULF_SHORE_M'), depth: define('OC_GULF_DEPTH_M') });
   assert.deepEqual(SEA_OUT, names('OC_SEA_NEAR', 'OC_SEA_COUNT'));
+  assert.deepEqual(GREAT, { tall: define('OC_GREAT_M'), full: define('OC_GREAT_FULL_M'), gone: define('OC_GREAT_GONE_M'), bow: define('OC_GREAT_BOW_M'), soon: define('OC_WAVE_SOON'), late: define('OC_WAVE_LATE') });
   assert.equal(SEA_WAVES, define('OC_SEA_WAVES'));
   const fields = names('OC_WAVE_EAST', 'OC_WAVE_FIELDS');
   assert.deepEqual(fields.map((n) => WAVE[n]), fields.map((_, i) => i));
