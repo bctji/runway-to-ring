@@ -526,6 +526,7 @@ async function main() {
       // above the air the marker shows the velocity in space, prograde as the PROGRADE hold flies it
       if (s.qbar < AIR_LAW_PA) vel = inertialVelocity(scale(vel, s.tas), P, START.lat);
     }
+    ctx.going = vel;   // for a feature that draws about that mark, a frame on
     const moving = length(vel) > 0.5 && (s.tas > 5 || s.ringRange < 2e5);
     hud.draw(s, { warp: state.skipping ? 'MAX' : Math.round(state.running ?? state.warp), view: VIEWS[state.view], hands: input.hands }, {
       velocity: moving ? screenOf(scale(three(unit(vel)), 1e4)) : null,

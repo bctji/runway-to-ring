@@ -119,12 +119,15 @@ export function floorStatus(s, d, ra, { touch = false } = {}) {
   return { line: `HAND · INSIDE THE RING · ${fmtDistance(d.height)} over the floor · ${sign(d.vertical)} m/s`, hint: touch ? 'HOLD, to the deck: it stops, and hovers over the floor' : `${hold}: the deck hold stops it, and hovers over the floor` };
 }
 
+// Whether the guard, which had the craft, has just given it back in the deck's hold, which the pilot was not in. was, now: { flown, sas }.
+export const leftHovering = (was, now, s) => was.flown && !now.flown && now.sas === SAS.deck && was.sas !== SAS.deck && Math.round(s.auto) === AUTO.off && !(s.crashed > 0);
+
 // ---- on the page --------------------------------------------------------------------------------------------------
 
 const GLIDE_S = 1.6;   // the eye going over from where it was
 
 export class RingFly {
-  constructor() { this.on = false; this.share = 1; this.heading = 0; this.from = null; this.last = null; this.f = null; }
+  constructor() { this.was = { flown: false, sas: 0 }; this.on = false; this.share = 1; this.heading = 0; this.from = null; this.last = null; this.f = null; }
 
   // The eye, where a person flies inside the Ring and looks from behind: gone over to from wherever it stood, and back to base after.
   pose(ctx, base, axes, P) {
@@ -152,6 +155,14 @@ export class RingFly {
       const e = ctx.camera.matrixWorld.elements, site = (x, y, z) => [x, -z, y];   // three.js's axes to the site's
       this.last = { at: ctx.now, place: [f.h, f.c, 0], eye: parts(f, sub(ctx.cam, ctx.P)), way: parts(f, scale(site(-e[8], -e[9], -e[10]), 100)), up: parts(f, site(e[4], e[5], e[6])) };
     }
+    // the guard has stopped the craft over the floor and left it in the deck's hold, off whatever it was in: the lever, wherever that
+    // left it, to its middle, or the hold would climb or sink by it at once (ring_guard.cpp, leaveIn)
+    const flown = Boolean(core.guard) && core.guard.flying > 0.5, sas = Math.round(s.sas);
+    if (leftHovering(this.was, { flown, sas }, s)) {
+      input.hands.throttle = MIDDLE;
+      ctx.say('The guard has stopped it, and it hovers: yours, in the deck hold');
+    }
+    this.was = { flown, sas };
     if (this.on && d && Math.round(s.sas) === SAS.deck) {
       const al = core.autoland, approach = Boolean(al) && byHand(s, al) && Math.abs(al.toGo) > 60;
       leverBack(input, ctx.dt, { onDeck: d.onDeck > 0.5, approach });
