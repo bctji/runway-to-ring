@@ -40,7 +40,7 @@ export const HELP_PAGES = [
     ['R', 'flies home to KDFW; again, skips the wait for a pass'],
     ['Enter', 'docked: go aboard the Ring and walk; on a pad of the open Ring: down the ladder'],
   ] },
-  { name: 'In orbit, by hand', rows: [
+  { name: 'In orbit, by hand; and at sea', rows: [
     ['1', 'hold the attitude'],
     ['2 3', 'hold the nose the way it goes; the other way (prograde, retrograde)'],
     ['4 5', 'hold the nose on the Ring; on the hub\'s port, turning with it'],
@@ -48,9 +48,7 @@ export const HELP_PAGES = [
     ['I K', 'small thrusters: ahead, back'],
     ['J L', 'small thrusters: left, right'],
     ['U M', 'small thrusters: up, down'],
-  ] },
-  { name: 'Over the Gulf', rows: [
-    ['Shift-T', 'the great wave, two minutes from the platform; again: gone'],
+    ['Shift-T', 'over the Gulf: the great wave, two minutes from the platform; again: gone'],
   ] },
   { name: 'Looking about', rows: [
     ['drag, wheel', 'look round the craft; nearer, farther'],
