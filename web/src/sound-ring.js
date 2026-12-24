@@ -1,7 +1,7 @@
-// sound-ring.js — the open Ring's air, by ear: what a drive sounds like that comes down out of a vacuum into fifty metres
-// of air, and what a sound does there. Pure: no browser, no audio, nothing kept. How thick the air is anywhere is asked of
-// the core (ring-air.js's airAt and its table) and never worked out here. handoff/RING_AIR_SPEC.md, 3.4 and 5.2, is the
-// design. MIT.
+// sound-ring.js — the open Ring's air, by ear: what a drive sounds like that comes down out of a vacuum into three hundred metres of
+// air that thickens all the way to the floor, and what a sound does there. Pure: no browser, no audio, nothing kept. How thick the
+// air is anywhere is asked of the core (ring-air.js's airAt and its table) and never worked out here. handoff/DEEP_AIR.md is the
+// design, RING_AIR_SPEC.md 3.4 and 5.2 what it grew from. MIT.
 //
 // Four things are physics, and the rest follows from them:
 //   how loud    a jet's noise is made by the air round it: its power goes as that air's density (Lighthill), and where it
@@ -12,11 +12,10 @@
 //               wide. So the roar comes in deep, under hearing almost, and climbs as the air closes round the plume.
 //   the deck    sends the sound back up, late by the way there: two sounds a few milliseconds apart, which strengthen
 //               some notes and take out others, and the notes move as the craft comes down.
-//   the top     of the air sends it back too. A sound cannot go on where there is nothing to carry it, and a surface
-//               that cannot hold a pressure returns a wave upside down. The band has no roof, and the sky answers.
-// So the air is a floor and a mirror fifty metres apart, and a sound made in it spreads round the band and not up: from
-// a few hundred metres on it falls as a line's does, 3 dB each time the distance doubles, not a point's 6. That is why a bell
-// can be heard here from a kilometre off.
+//   the top     of the air sends back only the deepest notes. A sound going up loses the more on its way the thinner the air is it
+//               goes through, high notes most; what is under a hundred hertz or so gets to where there is nothing left to
+//               carry it, and a surface that cannot hold a pressure returns a wave upside down. So the sky keeps a voice, a bell and a
+//               step, and gives back, nearly two seconds late, a drive's lowest rumble.
 
 import { RING } from './core.js';
 
@@ -24,7 +23,7 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const sat = (v) => clamp(v, 0, 1);
 const num = (v) => (Number.isFinite(v) ? v : 0);
 
-export const TOP_M = 50;      // m over the floor: where the air ends (ring-air.js's AIR_TOP_M; a test holds them equal)
+export const TOP_M = 300;     // m over the floor: where the air ends (ring-air.js's AIR_TOP_M; a test holds them equal)
 export const C_OPEN = 340.294;   // m/s: how fast a sound goes in it, fifteen degrees warm (airAt's; held equal likewise)
 
 // ---- where a place is in the Ring ----------------------------------------------------------------
@@ -80,8 +79,10 @@ export function plumeNote(sigma) { return Math.max(NOTE_LOW, 1 / plumeWidth(sigm
 // ---- the floor and the mirror ----------------------------------------------------------------------
 
 // What each gives back of the pressure that meets it: the deck's plating most (hard and flat), a runway and open ground
-// less (chosen); the top of the air all but a fiftieth, upside down: a mirror for the notes these echoes are left (sound-rooms.js, SKY_DB).
-export const GIVES_BACK = { deck: 0.8, ground: 0.45, sky: -0.98 };
+// less (chosen); the top of the air nearly all, upside down, but of the lowest notes alone, under SKY_HZ: where it has lost half of a sound's
+// power (sound-rooms.js, SKY_DB, has it by octave, worked out from the core's air).
+export const GIVES_BACK = { deck: 0.8, ground: 0.45, sky: -0.95 };
+export const SKY_HZ = 120;
 
 // The ways a sound has from a source hs over the floor to an ear he over it, `range` m apart: straight, by the floor and
 // by the top of the air, whose images stand 4 hs he and 4 (top - hs)(top - he) further off in the square. Into out, six
@@ -101,12 +102,9 @@ export function mirrors(range, hs, he, top, gives, out) {
   return out;
 }
 
-// How a sound falls with its distance in the open Ring, over its level at `near` m: a point's fall, 1 / d, until it has
-// filled the air from the floor to the top, then a line's, 1 / sqrt(d), since what goes up comes back.
-export function inBand(d, near = 1) {
-  const x = Math.max(near, num(d)), turn = Math.max(near, TOP_M);
-  return x <= turn ? near / x : (near / turn) * Math.sqrt(turn / x);
-}
+// How a sound falls with its distance in the open Ring, over its level at `near` m: as a point's does anywhere, 1 / d, since what goes
+// up does not come back.
+export function inBand(d, near = 1) { return near / Math.max(near, num(d)); }
 
 // ---- the plume on the deck -------------------------------------------------------------------------
 
@@ -160,4 +158,5 @@ export function arcTo(a, b) {
   return d > round / 2 ? d - round : d;
 }
 export const BELL_C = -150;   // m along the axis: across the plaza from the lift, which comes down at +48
+export const BELL_WAYS = [0, 790, 1090];   // m to the side: the bell, and its images in the two rim walls, 470 m off, from the middle of the floor
 export const bellArc = (k) => (k * 2 * Math.PI * RING.floor) / RING.spokes;

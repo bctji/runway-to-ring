@@ -56,7 +56,7 @@ export function moodOf(s, x, out) {
   const dock = x.dock, deck = x.deck, lit = num(s.throttle) > 0.02, alt = num(s.alt), vs = num(s.vs), tas = num(s.tas);
   if (dock && num(dock.docked) > 0.5) return set('home');
   if (deck && num(deck.onDeck) > 0.5) return set('home', lit ? 0 : smooth(8, 14, num(x.still)));              // the echo first, and then the place
-  if (deck && num(deck.height) > 0 && Math.abs(num(deck.height)) < 400 && num(s.ringRange) < 6000 && Math.abs(num(deck.sectorS)) < 3000) return set('near', smooth(75, 200, deck.height));   // down to the deck, or up from it
+  if (deck && num(deck.height) > 0 && Math.abs(num(deck.height)) < 600 && num(s.ringRange) < 9000 && Math.abs(num(deck.sectorS)) < 3000) return set('near', smooth(330, 480, deck.height));   // down into the Ring's air, or up out of it
   if (num(s.onGround) > 0.5) return lit || tas > 1.5 ? set('none', 0) : x.flown ? set('home', smooth(4, 9, num(x.still))) : set('wait');
   if (x.tv && num(x.tv.on) > 0.5) return set('none', 0);
   if (alt > 90000 && num(s.ringRange) < 60000) return set('near');
