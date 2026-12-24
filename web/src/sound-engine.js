@@ -438,11 +438,12 @@ export class Engine {
     wire(mixBus, comp, gainOf(ac, 0.25 * TRIM.makeup), shaper(ac, ceiling, fine ? '2x' : 'none'), this.master, ac.destination);
     this.follow('master', this.master.gain);
     // For what is to be the loudest thing there is: past the limiter, which would press a crack flat, into a ceiling of its own just under
-    // full scale. What comes in at 1 or more goes out at 0.93, what is under a half as it is. Have the rest step back (duck) while it is used.
+    // full scale, its edges then rounded a little, for a square one would swing over the top between two samples. What comes in at 1 goes out at
+    // 0.79, at 2 at 0.82, what is under a half as it is. Have the rest step back (duck) while it is used.
     const top = new Float32Array(4097);
-    for (let i = 0; i < top.length; i++) { const x = 4 * ((2 * i) / (top.length - 1) - 1), a = Math.abs(x); top[i] = Math.sign(x) * (a < 0.5 ? a : 0.5 + 0.43 * Math.tanh((a - 0.5) / 0.43)); }
+    for (let i = 0; i < top.length; i++) { const x = 4 * ((2 * i) / (top.length - 1) - 1), a = Math.abs(x); top[i] = Math.sign(x) * (a < 0.5 ? a : 0.5 + 0.32 * Math.tanh((a - 0.5) / 0.32)); }
     this.slam = gainOf(ac, 0.25);
-    wire(this.slam, shaper(ac, top, fine ? '2x' : 'none'), this.master);
+    wire(this.slam, shaper(ac, top), filter(ac, 'lowpass', 7000, 0.5), this.master);
     this.ui = gainOf(ac);
     this.ui.connect(ac.destination);
     this.follow('ui', this.ui.gain);
