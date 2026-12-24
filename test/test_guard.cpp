@@ -8,6 +8,7 @@
 // TEST: the_model_is_the_core
 // TEST: never_more_height_than_that
 // TEST: nobody_can_fly_it_into_the_ground
+// TEST: low_and_supersonic
 // TEST: nor_in_thrust_vectoring
 // TEST: a_crew_called_in_trouble
 // TEST: from_any_upset
@@ -327,6 +328,28 @@ void nobodyCanFlyItIntoTheGround() {
     CHECK(all.crashed == 0 && all.touched == 0, "%d touched, %d crashed", all.touched, all.crashed);
     CHECK(all.saves > 1000, "it was only needed %d times", all.saves);
     CHECK(all.load < OC_GUARD_LOAD_G + 1 && all.hardest < 8, "%.2f g, %.1f m/s", all.load, all.hardest);
+}
+
+// Low and faster than sound, where the stick turns the path thirteen g's worth and the way lost goes as fast: a dive from high up
+// comes down to this. Half of them hold the stick forward. (An attack from outside found it, 2026-12-24: the bound on what the
+// hands can use up had been measured to 350 m/s, and 13 in 1,992 such flights met the ground.)
+void lowAndSupersonic() {
+    Flown all = NONE;
+    Dice d(2400);
+    int flights = 0;
+    for (int i = 0; i < 700; ++i) {
+        const double h = std::exp(d(std::log(60), std::log(4000)));
+        put({h, d(350, 1050), d(-30, 20) * D2R, d(0, 1) < 0.5 ? d(-30, 30) * D2R : d(-180, 180) * D2R, 0, 0, {0, 0, 0}, d(2000, 30000), 1, d(-3, 3)});
+        oc_guard(1);
+        if (oc::guardLook(oc::g) < 5 + 0.05 * h) continue;     // put where nothing would save it, or hardly
+        const Flown one = thrown(d, i % 2 ? FORWARD : OPEN, false, 60);
+        if (one.touched || one.crashed) std::printf("  flight %d: %.1f m, crashed %d\n", i, one.low, one.crashed);
+        all += one;
+        ++flights;
+    }
+    say("low and supersonic", flights, all);
+    CHECK(flights > 400, "%d", flights);
+    CHECK(all.crashed == 0 && all.touched == 0, "%d touched, %d crashed", all.touched, all.crashed);
 }
 
 void balanced(double h, double speed, double prop, double path, int gear);
@@ -837,6 +860,7 @@ const Test tests[] = {
     {"the_model_is_the_core", theModelIsTheCore},
     {"never_more_height_than_that", neverMoreHeightThanThat},
     {"nobody_can_fly_it_into_the_ground", nobodyCanFlyItIntoTheGround},
+    {"low_and_supersonic", lowAndSupersonic},
     {"nor_in_thrust_vectoring", norInThrustVectoring},
     {"a_crew_called_in_trouble", aCrewCalledInTrouble},
     {"from_any_upset", fromAnyUpset},
