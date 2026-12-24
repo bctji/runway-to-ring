@@ -585,7 +585,7 @@ From the audit of 0d81212 (`test/test_audit.cpp`, `handoff/AUDIT.md`), 2026-12-2
 - **G91.** Open. Past some 35° of attack and between Mach 1 and 5 the air pushes harder than any air can: 3.4 of its dynamic pressure at
   Mach 1.5 and 75°, where the stagnation pressure on the whole face and vacuum behind would give 2.17 (3.2 for 2.01 at Mach 2,
   2.8 for 1.91 at Mach 3). `wholeWing` keeps the low-speed vortex lift whole to Mach 1.5 and fades it to Newton's by Mach 5.
-  Thrust vectoring high up meets it: broadside at Mach 3.5 the craft brakes half as hard again as it could. The flight
+  Thrust vectoring high up meets it: broadside at Mach 3.5 the craft brakes with 2.55, a third more than the most there could be. The flight
   home does not: under Mach 4 it stays under 26°. `test_audit no_push_past_the_pitots` (`// DEFECT:`) fails while it stands. To settle:
   the plate's push past the stall held to about four fifths of that bound, by Mach number, for attacks the flight home never has.
 - **G92.** Open. Above Mach 1, flying exactly sideways, the push jumps by 2 to 3 of a coefficient between two winds a hair apart: the whole
