@@ -52,6 +52,25 @@ INVARIANTS rows with the known gaps; three best pictures before and after by Sen
 | under the wall | 64 / 70 / 119 | 86 / 91 / 168 | 86 / 91 / 210 |
 | straight up | 137 / 126 / 218 | 149 / 126 / 579 | 171 / 163 / 783 |
 
+## Where it stands (2026-12-24, 00:30 UTC)
+
+Handed over, and stopped there on the integrating session's word: the week's allowance is the owner's to spend, so nothing below
+is to be started until they have said to go on.
+
+Done, in the open world at medium, high and ultra: light and shadows, sixteen materials, ground, trees, grass, houses, canals,
+people, boats, birds; the walls' feet as terraces with windows on the stars; the falls; a pavilion round each lift. The README
+section "The open Ring on foot" says what each part does and costs, INVARIANTS N1 to N15 what is promised, GN1 to GN5 the gaps.
+
+Next, in the order that changes the picture most:
+
+1. Medium is 3.7 times the old picture's cost in software and low 1.45, where 1.5 and 1.1 were asked. Timed
+   with each part hidden in turn, about half of medium is the land from the air.
+2. The roofed world is as it was: `ground-near.js` needs a place with OpenPlace's questions answered from the walk core's plan.
+3. Terraces to walk on: the walk lane was asked to move the core's bound from 434 to 470 m; stairs and boxes are this lane's.
+4. Trunks solid, once ring-scenery's plant() is one list at every tier (they are making it); a square round each lift (asked).
+5. Water: lamps in it by night, a livelier surface. Washing lines, a tram, steam. A cold look by fresh eyes.
+6. Never yet run on a real card, nor through Direct3D.
+
 ## Decided
 
 - The open world's place is ring-scenery's plan (`ring-land.js`), its light (`ring-light.js`) and its far land
