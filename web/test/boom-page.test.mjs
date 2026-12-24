@@ -1,8 +1,9 @@
-// The first time through Mach 1, in the built page as a person gets it: with time running at fifty times, it comes down to one to
-// one of itself before the barrier and no frame jumps it; the Mach number counts up, the instruments step back, and the words
-// strike with what Mach 1 is there; the chase camera eases out, falls behind, the craft goes across its picture, and the four
-// shocks go over it one after another, nose to tail; then time runs on as it was set. A pilot's low pass is the same, and hits
-// the ground. The V key has a place on the ground, and there the caption counts down to the core's own hour. Software drawing, so the
+// Mach 1 in the built page, as a person gets it. The first time, with time running at fifty times, it comes down to one to one of
+// itself and no frame jumps it; the Mach number counts up, the instruments step back, the cloud is on the craft; and then two blows, the
+// nose's and the tail's, each as its shell goes over the eye, a third to half a second apart, the words struck with the second; the
+// chase camera falls behind and is back; then time runs on as it was set. A second passage in the same flight is all of that again but
+// the words and the camera's move, and a craft that only hangs on Mach 1 does not boom each time. Low down the ground is struck
+// too. The V key has a place on the ground, and there the caption counts down to the core's own hour. Software drawing, so the
 // picture is small. Build first (tools/build.mjs). Skipped without a built page or without Playwright and its Chromium. MIT.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -27,28 +28,29 @@ async function open(browser, query, options = {}) {
   return { p, errors };
 }
 
-test('the first crossing: time held at one to one, the words, the shocks over the camera, and time given back', { skip: why, timeout: 600000 }, async () => {
+test('the first passage: time held at one to one, the cloud, two blows, the words with the second, and time given back', { skip: why, timeout: 600000 }, async () => {
   const browser = await chromium.launch({ args: ARGS });
   const watchdog = setTimeout(() => { browser.close().catch(() => {}); }, 580000);
   try {
     const { p, errors } = await open(browser, 'at=70');
     // every drawn frame from here to a dozen seconds past Mach 1, as it was
     const seen = await p.evaluate(() => new Promise((done) => {
-      const o = window.orbitSketch, b = o.ctx.boom, out = [], strikes = [], was = b.strike, title = document.getElementById('mach'), hud = document.getElementById('hud');
+      const o = window.orbitSketch, b = o.ctx.boom, out = [], strikes = [], blows = [], was = b.strike, wasBy = b.struckBy, title = document.getElementById('mach'), hud = document.getElementById('hud');
       b.strike = function (ctx, h) { strikes.push({ t: h.t, which: h.which, dp: h.dp }); return was.call(this, ctx, h); };
+      b.struckBy = function (ctx, h) { blows.push({ t: h.t, which: h.which, k: h.k }); return wasBy.call(this, ctx, h); };
       o.state.warp = 50;
       const look = () => {
         const s = o.core.s, k = o.core.boom, d = [0, 1, 2].map((i) => o.ctx.cam[i] - o.ctx.P[i]), at = o.ctx.camera.position.clone().set(...o.ctx.rel(o.ctx.P)).project(o.ctx.camera);
         out.push({
           t: s.t, M: k.mach, n: k.crossings, x: k.crossT, running: o.state.running, words: Number(title.style.opacity), title: title.firstChild?.textContent || '', line: title.lastChild?.textContent || '', far: Math.hypot(...d),
-          across: at.x, hush: hud.classList.contains('hush'),
+          across: at.x, up: at.y, ahead: at.z < 1, hush: hud.classList.contains('hush'), cloud: Boolean(b.vapour && b.vapour.mesh.visible), torn: Boolean(b.torn && b.torn.mesh.visible), lit: b.event ? 1 : 0,
         });
-        if (k.crossings > 0 && s.t > k.crossT + 12) done({ out, strikes, warp: o.state.warp }); else requestAnimationFrame(look);
+        if (k.crossings > 0 && s.t > k.crossT + 12) done({ out, strikes, blows, warp: o.state.warp }); else requestAnimationFrame(look);
       };
       requestAnimationFrame(look);
     }));
-    const { out, strikes } = seen, at = out.find((f) => f.n > 0), cross = at.x, near = out.filter((f) => f.t > cross - 3 && f.t < cross + 7);
-    console.log(`  ${out.length} frames; Mach 1 at ${cross.toFixed(2)} s; ${strikes.map((s) => `the ${s.which} shock ${(s.t - cross).toFixed(2)} s after, ${s.dp.toFixed(0)} Pa`).join('; ')}`);
+    const { out, strikes, blows } = seen, at = out.find((f) => f.n > 0), cross = at.x, near = out.filter((f) => f.t > cross - 3 && f.t < cross + 5.5);
+    console.log(`  ${out.length} frames; Mach 1 at ${cross.toFixed(2)} s; ${blows.map((s) => `the ${s.which}'s blow ${(s.t - cross).toFixed(2)} s after`).join(', ')}`);
     assert.ok(out[2].running > 10, `at the start time ran at ${out[2].running}`);
     assert.ok(near.every((f) => f.running === 1), `about Mach 1 it ran at ${[...new Set(near.map((f) => f.running))]}`);
     for (let i = 1; i < near.length; i++) assert.ok(near[i].t - near[i - 1].t < 0.3, `a frame of ${(near[i].t - near[i - 1].t).toFixed(2)} s`);
@@ -56,24 +58,72 @@ test('the first crossing: time held at one to one, the words, the shocks over th
     // before it the number counts up; the words come with it and not before, one line and then the next
     const before = out.filter((f) => f.t < cross && f.words > 0.5), up = out.filter((f) => f.title === 'MACH 1' && f.words > 0.95);
     assert.ok(before.length > 5 && before.every((f) => /^0\.9\d\d$/.test(f.title)), `before it: ${[...new Set(before.map((f) => f.title))].slice(-3)}`);
-    assert.ok(up.length > 0 && up[0].t >= cross && up[0].t - cross < 0.5 && up[up.length - 1].t - cross < 7, 'the words were early, late, or stayed');
+    assert.ok(up.length > 0 && up[0].t >= blows[1].t - 0.08 && up[0].t - blows[1].t < 0.4 && up[up.length - 1].t - cross < 7, 'the words were early, late, or stayed');
     assert.deepEqual([...new Set(up.map((f) => f.line).filter(Boolean))], ['7,455 m up, −33 °C', 'sound goes 310 m/s here, 340 at the runway']);
     // the instruments step back for it, and are back
     assert.ok(out.filter((f) => f.t > cross && f.t < cross + 4).every((f) => f.hush) && !out[out.length - 1].hush, 'the instruments stayed, or did not come back');
-    // the four shocks go over the camera, nose to tail, once each, within three seconds, as a craft going by takes
-    const own = strikes.filter((s) => s.t - cross < 5).sort((a, b) => a.t - b.t);
-    assert.deepEqual(own.map((s) => s.which), ['bow', 'canopy', 'wing', 'tail'], JSON.stringify(own));
-    const apart = own[3].t - own[0].t;
-    assert.ok(own[0].t > cross && own[0].t < cross + 3.2 && apart > 0.1 && apart < 0.9, `${(own[0].t - cross).toFixed(2)} s after Mach 1, ${apart.toFixed(2)} s apart`);
-    assert.ok([own[0], own[3]].every((s) => s.dp > 300 && s.dp < 6000) && own[1].dp < own[0].dp && own[2].dp < own[0].dp, 'as hard as shocks 50 m off, and the inner two less');
-    // the craft goes across the picture, from the side it was led on to the other; and the camera falls behind, and is back
-    const pass = out.filter((f) => f.t > own[0].t - 0.6 && f.t < own[3].t + 0.7), xs = pass.map((f) => f.across);
-    assert.ok(Math.max(...xs) - Math.min(...xs) > 0.35 && Math.max(...xs.map(Math.abs)) < 1, `it went ${Math.min(...xs).toFixed(2)} to ${Math.max(...xs).toFixed(2)} across the picture's half`);
+    // the two shells go over the eye, the nose's and then the tail's, a third to half a second apart; and what stands on the craft
+    // after does not strike it again as the camera catches up
+    assert.deepEqual(blows.map((b) => b.which), ['nose', 'tail'], JSON.stringify(blows));
+    const apart = blows[1].t - blows[0].t;
+    assert.ok(blows[0].t > cross + 0.05 && blows[0].t < cross + 0.45 && apart > 0.3 && apart < 0.55, `${(blows[0].t - cross).toFixed(2)} s after Mach 1, ${apart.toFixed(2)} s apart`);
+    assert.ok(blows.every((b) => b.k > 0.7) && strikes.filter((s) => s.t - cross < 5).length === 0, 'softly, or more than twice');
+    // the cloud is on the craft before it and through it, some of it is left behind, and after the calm there is none
+    assert.ok(out.filter((f) => f.M > 0.955 && f.t < cross + 1).every((f) => f.cloud) && out.some((f) => f.torn && f.t < cross + 0.5) && out.filter((f) => f.t > cross + 1.7).every((f) => !f.cloud && !f.torn), 'the cloud');
+    // the craft is in the picture all through; the camera falls behind, and is back
+    assert.ok(out.filter((f) => f.t > cross - 1 && f.t < cross + 3).every((f) => f.ahead && Math.abs(f.across) < 0.98 && Math.abs(f.up) < 0.98), 'the craft leaves the picture');
     const most = Math.max(...near.map((f) => f.far));
     assert.ok(most > 100 && Math.abs(out[out.length - 1].far - 70) < 3, `it fell ${most.toFixed(0)} m behind and ended ${out[out.length - 1].far.toFixed(0)} m off`);
     assert.ok(seen.warp === 50 && out[out.length - 1].running > 10, `time was not given back: ${out[out.length - 1].running}`);
     assert.deepEqual(errors, []);
     await p.close();
+  } finally {
+    clearTimeout(watchdog);
+    await browser.close().catch(() => {});
+  }
+});
+
+// The brief's own words: "every time the craft goes from under the speed of sound to over it".
+test('a second passage in the same flight is the whole event again, but for the words; and a craft that hangs on Mach 1 does not boom each time', { skip: why, timeout: 600000 }, async () => {
+  const browser = await chromium.launch({ args: ARGS });
+  const watchdog = setTimeout(() => { browser.close().catch(() => {}); }, 580000);
+  try {
+    const { p, errors } = await open(browser, '');
+    const got = await p.evaluate(async (pilot) => {
+      const o = window.orbitSketch, s = o.core.s, k = o.core.boom, b = o.ctx.boom, h = o.ctx.input.hands, frame = () => new Promise((done) => requestAnimationFrame(() => done())), out = [], blows = [], was = b.struckBy;
+      o.state.warp = 0;
+      b.struckBy = function (ctx, x) { blows.push({ t: x.t, which: x.which, k: x.k, n: k.crossings }); return was.call(this, ctx, x); };
+      const fly = (0, eval)(`(${pilot})`)(o.core, h, { alt: 300, hdg: 150 }), slow = () => { fly(0); h.throttle = 0; o.core.controls(h); o.core.step(5); };
+      while (s.t < 200 && k.mach < 0.95) fly(5);
+      for (const until of [() => k.crossings === 1 && s.t > k.crossT + 1.4, null, () => k.crossings === 2 && s.t > k.crossT + 3]) {
+        if (!until) { while (k.mach > 0.93 && s.t < 400) { slow(); if (s.t % 0.5 < 0.1) await frame(); } continue; }
+        while (!until() && s.t < 400) {
+          fly(5);
+          await frame();
+          out.push({ t: s.t - k.crossT, n: k.crossings, M: k.mach, first: Boolean(b.event && b.event.first), up: Boolean(b.event && b.event.up), k: b.event ? b.event.k * b.event.air : 0, cloud: b.vapour.mesh.visible, flank: Boolean(b.eye), slow: b.slow(o.ctx), words: Number(document.getElementById('mach').style.opacity) > 0.05 ? document.getElementById('mach').firstChild?.textContent : '', hush: document.getElementById('hud').classList.contains('hush') });
+        }
+      }
+      const two = { crossings: k.crossings, downs: k.downs, crashed: s.crashed };
+      // the same part, given a craft that wavers a two-thousandth either side of Mach 1, three times a second
+      const w = Object.create(b), ctx = { ...o.ctx, state: { ...o.ctx.state, skipping: false }, core: { boom: { ...k } }, s: { ...s } };
+      Object.assign(w, { seen: 10, least: 2, lastFull: -1e9, shells: [] });
+      const made = [];
+      for (let i = 0; i < 12; i++) { const up = i % 2 === 1; Object.assign(ctx.core.boom, { crossings: 5 + Math.floor((i + 1) / 2), downs: 5 + Math.floor((i + 2) / 2), crossUp: up ? 1 : 0, crossT: s.t }); w.shells = []; w.crossings(ctx, 'chase'); if (up) made.push(w.shells.length ? w.shells[0].hard : 0); w.least = Math.min(w.least, up ? 1.0005 : 0.9995); }
+      return { out, blows, two, made };
+    }, lowPass.toString());
+    const { out, blows } = got, second = out.filter((f) => f.n === 2 && f.t < 3), before = out.filter((f) => f.n === 1 && !f.first === false && f.M < 1 && f.M > 0.985);
+    console.log(`  ${blows.map((b) => `passage ${b.n}: the ${b.which}'s, ${b.k.toFixed(2)}`).join('; ')}; hanging on it: ${got.made.map((v) => v.toFixed(2)).join(' ')}`);
+    assert.ok(got.two.crossings === 2 && got.two.downs === 1 && got.two.crashed === 0, JSON.stringify(got.two));
+    for (const n of [1, 2]) {
+      const own = blows.filter((b) => b.n === n);
+      assert.deepEqual(own.map((b) => b.which), ['nose', 'tail'], `passage ${n}`);
+      assert.ok(own[1].t - own[0].t > 0.3 && own[1].t - own[0].t < 0.55 && own.every((b) => b.k > 0.85), `passage ${n}: ${JSON.stringify(own)}`);
+    }
+    assert.ok(second.every((f) => f.k > 0.9 && !f.first) && second.filter((f) => f.t < 0.9).every((f) => f.cloud && f.hush), 'the second is less than the first');
+    assert.ok(second.every((f) => f.words !== 'MACH 1') && second.every((f) => !f.flank), 'the words, or the camera\'s move, a second time');
+    assert.ok(second.filter((f) => f.t < 2).every((f) => f.slow === 1) && before.every((f) => f.slow <= 1) && second.filter((f) => f.t > 2.4).every((f) => f.slow > 1), 'a clock running fast would run through it');
+    assert.ok(got.made.every((v) => v < 0.1), `a craft that hangs on Mach 1 booms: ${got.made}`);
+    assert.deepEqual(errors, []);
   } finally {
     clearTimeout(watchdog);
     await browser.close().catch(() => {});
@@ -107,8 +157,8 @@ test('a low pass from the chase view: the second shot, when the ground is struck
     assert.ok(shot.every((f) => f.ahead && Math.abs(f.x) < 0.95 && Math.abs(f.y) < 1), 'the craft leaves the picture');
     assert.ok(Math.max(...shot.map((f) => f.x)) - Math.min(...shot.map((f) => f.x)) > 0.3, 'it does not go across it');
     assert.ok(shot.filter((f) => f.t > lands + 0.3).every((f) => f.line && f.dust && /^2\.\d kPa on the ground$/.test(f.words)), 'the ground is not struck in it');
-    // each of the four over the first camera, and bow and tail at least over the second, in their order
-    assert.deepEqual(hits.filter((h) => h.t < 4.5).map((h) => h.which), ['bow', 'canopy', 'wing', 'tail']);
+    // the moment's own two blows are not of these; those are the shocks that stand on the craft, over the second eye alone
+    assert.equal(hits.filter((h) => h.t < 4.5).length, 0);
     const over = hits.filter((h) => h.t >= 4.5), end = shot[shot.length - 1].t;
     assert.deepEqual(over.map((h) => h.which), ['bow', 'tail'], 'over the second: the two that go all the way, once each');
     assert.ok(over[0].t > lands && over[1].t < end - 0.5 && over[1].t - over[0].t > 0.1 && over[1].t - over[0].t < 0.25, 'before the ground is struck, or as the shot ends');

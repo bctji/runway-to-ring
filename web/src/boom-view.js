@@ -24,7 +24,7 @@ import { BOOM_OUT, EARS, KIND, ears } from './boom-hud.js';
 import {
   Flown, LET_GO, SHOCKS, SHOULDER, across, airOf, blowOf, boomLines, clamp, clingOf, condense, discOf, draw, flashOf, floorUnder, footOf, gone, grownBy, heightOver, indexStep, machWords, nearShocks, shake, shellOf, shudder, smooth, spread,
 } from './boom-math.js';
-import { Blow, FrameCopy, Fronts, Ground, GroundLine, LINE_N, Shells, Stream, Struck, Vapour } from './boom-draw.js';
+import { Blow, FrameCopy, Fronts, Glass, Ground, GroundLine, LINE_N, Shells, Stream, Struck, Vapour } from './boom-draw.js';
 import { BoomSound } from './boom-sound.js';
 import { fmtDistance } from './hud.js';
 import { RE, add, cross, dot, heightOf, latLonOf, length, scale, siteAxes, sub, three, unit } from './frames.js';
@@ -109,14 +109,15 @@ export const boom = {
   // Three.js's things, made the first time they are wanted, so that the page starts no slower for them.
   things(ctx) {
     if (this.fronts) return;
-    const steps = { low: 18, medium: 28, high: 44, ultra: 64 }[ctx.quality.name] || 16, fine = ctx.quality.name === 'low';
+    const steps = { low: 14, medium: 24, high: 40, ultra: 60 }[ctx.quality.name] || 16, small = ctx.quality.name === 'low';
     this.copy = new FrameCopy();
-    this.fronts = new Fronts(fine ? { rings: 34, around: 41 } : {});
-    this.blow = new Blow(fine ? 8 : 14);
+    this.fronts = new Fronts(small ? { rings: 34, around: 41 } : {});
+    this.blow = new Blow(small ? 8 : 14);
     this.vapour = new Vapour(steps);
     this.torn = new Vapour(Math.round(0.7 * steps), this.vapour.depth);   // what is left behind in the air
     this.stream = new Stream();
-    this.shellsDrawn = new Shells();
+    this.shellsDrawn = new Shells(!small);
+    this.glass = new Glass();
     this.ground = new Ground();
     this.line = new GroundLine();
     this.struck = new Struck();
@@ -153,6 +154,10 @@ export const boom = {
     if (b.mach >= HOLD_FROM) { this.holding = true; return 1; }
     return Math.max(1, (HOLD_FROM - b.mach) / this.rate / (3 * Math.max(ctx.dt, 1 / 60)));
   },
+
+  // The seconds of the moment, which are drawn whatever they cost and are soon over: the frame rate's governor does not judge the
+  // picture's size by them (main.js).
+  busy(ctx) { const e = this.event; return Boolean(this.vapour) && (this.nearly(ctx.core.boom) < 6 || (e && e.up && ctx.s.t - e.t < 2)); },
 
   // ---- the eye ----
 
@@ -491,7 +496,8 @@ export const boom = {
   // One of the moment's blows: the kick, the streaks and the split of the picture, the hull ringing, the crack.
   struckBy(ctx, h) {
     this.blows.push({ t: h.t, g: 2.9 * h.k });
-    const at = this.onScreen(ctx, h.from);
+    // it comes from where its end of the craft was; on the picture it is drawn from between there and the craft, for the eye is on that
+    const to = h.aboard ? h.from : add(scale(unit(h.from), 0.35), scale(unit(sub(ctx.P, ctx.cam)), 0.65)), at = this.onScreen(ctx, to);
     this.hits.push({ t: h.t, x: at.x, y: at.y, k: h.k });
     if (this.hits.length > 2) this.hits.shift();
     this.sound.blow(ctx, h);
@@ -560,10 +566,11 @@ export const boom = {
   over(ctx) {
     const t = ctx.s.t, b = ctx.core.boom, fast = this.flown.fast(), view = ctx.VIEWS[ctx.state.view], { renderer, pipeline, camera } = ctx;
     const ev = this.event, since = ev ? t - ev.t : 1e9;
-    // the shocks standing on the craft like glass: from when the blows are over, for the calm's seconds, and for as long as a low pass has them strong
-    let fade = ev && ev.up && since < 11 ? smooth(0.75, 1.5, since) * (1 - smooth(6, 11, since)) : 0;
-    if (ctx.s.qbar > 30000 && b.mach > 1 && since > 1) fade = Math.max(fade, 0.8);
-    if (view === GROUND_VIEW) fade = this.spot && length(sub(ctx.P, this.spot.p)) < 2500 ? 0.9 : 0;   // coming down the sky at whoever stands there
+    // the shocks as they stand, lines where the eye looks along them: for the second shot, for whoever stands on the ground as they
+    // come down the sky, and for as long as a low pass has them strong
+    let fade = ctx.s.qbar > 30000 && b.mach > 1 && since > 5 ? 0.8 : 0;
+    if (this.beside) fade = 0.9;
+    if (view === GROUND_VIEW) fade = this.spot && length(sub(ctx.P, this.spot.p)) < 2500 ? 0.9 : 0;
     const near = this.near && fast && fade > 0.01 && view !== 'from the Ring' && ctx.alt < 30000, white = pipeline.target ? 3 : 1, calm = this.calm ? 0.2 : 1;
     const hits = this.hits.map((h) => ({ ...h, age: t - h.t, k: h.k * calm })).filter((h) => h.age >= 0 && h.age < 0.6);
     this.hits = this.hits.filter((h) => t - h.t < 0.6);
@@ -574,7 +581,14 @@ export const boom = {
         this.fronts.draw(renderer, camera, this.copy.take(renderer, pipeline), { index: indexStep(1, p, rho), fade, white, hard: (view === GROUND_VIEW || this.beside ? 1.5 : 1) * (pipeline.target ? 1.25 : 1), open: view !== GROUND_VIEW && !this.beside, going: three(fast ? this.flown.newest.dir : [1, 0, 0]), drift: three(ctx.cam), sun: three(ctx.sunSite) });
       }
     }
-    // the moment: the shells' bending, the flash, the blows, and from the seat the mist going by
+    // the calm: the cone, of glass, where the cloud has cleared; from straight behind it would be a hoop, and is left out
+    const along = dot(ctx.axes.fwd, unit(sub(ctx.P, ctx.cam))), aside = smooth(0.35, 0.72, Math.sqrt(Math.max(0, 1 - along * along)));
+    const glass = ev && ev.up && view !== 'cockpit' && view !== 'from the Ring' ? 0.9 * aside * ev.k * ev.air * smooth(0.7, 1.5, since) * (1 - smooth(2.6, 4.6, since)) * (1 - smooth(1.10, 1.22, b.mach)) * smooth(0.995, 1.002, b.mach) : 0;
+    if (glass > 0.01 && ctx.craft.group.visible) {
+      this.things(ctx);
+      this.glass.draw(renderer, camera, this.copy.take(renderer, pipeline), { at: ctx.rel(ctx.P), fwd: three(ctx.axes.fwd), up: three(scale(ctx.axes.down, -1)), right: three(ctx.axes.right), sun: three(ctx.sunSite), look: clingOf(1.4), k: glass, white });
+    }
+    // the moment: the shells' bending, the flash, the blows
     const shells = view === 'from the Ring' ? [] : this.shells.filter((h) => h.on && h.bend > 0.01).map((h) => ({ at: ctx.rel(h.c), way: three(h.way), r: h.r, over: heightOver(h.c), k: h.bend * (this.calm ? 0.35 : 1) }));
     let flash = null;
     if (ev && ev.up && since >= 0 && since < 0.8 && view !== 'from the Ring') {
