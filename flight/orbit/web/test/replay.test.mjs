@@ -215,7 +215,12 @@ test('on the page: after a landing it is offered, plays from outside with the pa
     await until(() => !document.body.classList.contains('replaying'));
     await frames(4);
     const now = () => p.evaluate(() => { const o = window.orbitSketch; return { hash: o.core.hash(), t: o.core.s.t, view: o.state.view, hands: JSON.stringify(o.ctx.input.hands), fov: o.ctx.camera.fov, s: JSON.stringify(o.core.s) }; });
-    assert.deepEqual(await now(), was, 'the flight as it stood: the state, the readouts, the hands, the view');
+    const same = async (what) => {   // to the bit, but for the lens: the approach's eases back to the page's by itself (autoland-view.js)
+      const is = await now();
+      assert.ok(Math.abs(is.fov - was.fov) < 1, `the lens: ${is.fov}, and ${was.fov} before`);
+      assert.deepEqual({ ...is, fov: was.fov }, was, what);
+    };
+    await same('the flight as it stood: the state, the readouts, the hands, the view');
     // and a key ends one, doing nothing else: O would skip to orbit
     await p.click('#btn-replay');
     await until(() => document.body.classList.contains('replaying'));
@@ -223,7 +228,7 @@ test('on the page: after a landing it is offered, plays from outside with the pa
     await p.keyboard.press('o');
     await until(() => !document.body.classList.contains('replaying'));
     await frames(4);
-    assert.deepEqual(await now(), was);
+    await same('and after a key');
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });
