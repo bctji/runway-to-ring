@@ -30,7 +30,7 @@ export function openLight() {
     uSkyline: { value: null },                              // the blocks along the walls: how high, and how brightly lit (skylineTexture)
     uTime: { value: 0 },
     uNear: { value: new THREE.Vector3() },                  // someone on foot (ground-near.js): where they are,
-    uNearM: { value: new THREE.Vector3(0, 0, 0) },          // and how far from them the ground, the houses and the trees are theirs to draw, m
+    uNearM: { value: new THREE.Vector4(0, 0, 0, 0) },       // and how far from them the ground, the houses, the trees and the walls' feet are theirs to draw, m
   };
 }
 
@@ -66,9 +66,25 @@ export function skylineTexture(skylineAt, glowOf, n = 2048) {
 
 // ---- as GLSL. TIER is the graphics tier: 0 low, 1 medium, 2 high --------------------------------
 
+// A big plain surface at the low tier has what changes slowly over it, the air before it and all the light on it but the
+// Sun's, worked out at its corners: its shaders put AT_CORNERS before RING_LIGHT, its vertex shader calls atCorners(), and
+// AIR and FILL are then what came over; everywhere else they are airLight() and fillLight().
+export const AT_CORNERS = /* glsl */ `
+  #if TIER == 0
+  varying vec4 vHaze;
+  varying vec3 vFill;
+  #define AIR(p, vis) vHaze
+  #define FILL(p, n) vFill
+  #endif
+`;
+
 export const RING_LIGHT = /* glsl */ `
   #ifndef TIER
   #define TIER 1
+  #endif
+  #ifndef AIR
+  #define AIR(p, vis) airLight(p, vis)
+  #define FILL(p, n) fillLight(p, n)
   #endif
   const float RF = ${f(RING.floor)};
   const float RIM = ${f(RING.rim)};
@@ -86,7 +102,7 @@ export const RING_LIGHT = /* glsl */ `
   uniform sampler2D uSkyline;
   uniform float uTime;
   uniform vec3 uNear;
-  uniform vec3 uNearM;
+  uniform vec4 uNearM;
 
   float hash12(vec2 p) {
     vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -252,7 +268,7 @@ export const RING_LIGHT = /* glsl */ `
 
 // The end of every fragment shader of the open Ring: through the air, and out.
 export const RING_OUT = /* glsl */ `
-    vec4 air = airLight(vPos, vis);
+    vec4 air = AIR(vPos, vis);
     gl_FragColor = vec4(colour * air.a + air.rgb, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>

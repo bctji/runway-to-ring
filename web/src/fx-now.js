@@ -32,9 +32,9 @@ export function floorUnder({ s, P, up, deck, ringAir }) {
 // The jets that are lit: [{ p, d, size, power }] in the craft's drawing frame. The two ducts, always; and jet-borne the
 // lift jet under the nose and a roll post under each wing, which share out what the ducts bleed. How bright those burn
 // is chosen for the picture; how the posts trade with each other is the roll the step asked for.
-export function jetsNow({ throttle, swivel, gimbalPitch = 0, gimbalYaw = 0, jet = 0, turnX = 0 }) {
+export function jetsNow({ throttle, swivel, gimbalPitch = 0, gimbalYaw = 0, gimbalRoll = 0, jet = 0, turnX = 0 }) {
   if (!(throttle > 0.004)) return [];
-  const pose = { swivel, gimbalPitch, gimbalYaw }, out = ENGINES.map((e) => ({ ...mouth(Math.sign(e.z), pose), size: 1, power: 1 }));
+  const pose = { swivel, gimbalPitch, gimbalYaw, gimbalRoll }, out = ENGINES.map((e) => ({ ...mouth(Math.sign(e.z), pose), size: 1, power: 1 }));
   const down = Math.sin(swivel) * jet;
   if (down > 0.05) {
     out.push({ p: [6.48, -1.0, 0], d: [0, -1, 0], size: 0.42, power: 0.75 * down });

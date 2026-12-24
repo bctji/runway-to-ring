@@ -6,6 +6,7 @@
 import { Kit, MAT } from './ground-kit.js';
 import { ROUND, WATER_M, along, wrapS } from './ground-plan.js';
 import { chance } from './ground-street.js';
+import { STATION, stationsNear } from './ground-station.js';
 
 const TAU = 2 * Math.PI;
 
@@ -31,16 +32,26 @@ export function figure(kind, fine = 1) {
     part(L ? BONE.legL : BONE.legR, skirt ? DYE.skin : DYE.legs, () => tube(0, 0.5, g * 0.085, 0, 0.92, g * 0.09, 0.052, 0.078, 7));
     part(L ? BONE.shinL : BONE.shinR, skirt ? DYE.skin : DYE.legs, () => tube(-0.01, 0.07, g * 0.085, 0, 0.51, g * 0.085, 0.036, 0.053, 7));
     part(L ? BONE.shinL : BONE.shinR, DYE.shoes, () => { k.box(-0.075, 0.17, 0, 0.055, g * 0.085 - 0.042, g * 0.085 + 0.042); k.box(-0.075, 0.05, 0.05, 0.1, g * 0.085 - 0.038, g * 0.085 + 0.038); });
-    part(L ? BONE.armL : BONE.armR, DYE.top, () => tube(-0.01, 1.13, g * 0.225, 0, 1.4, g * 0.185, 0.037, 0.05, 6));
-    part(L ? BONE.foreL : BONE.foreR, coat || chance(kind, 3) < 0.5 ? DYE.top : DYE.skin, () => tube(0.0, 0.89, g * 0.235, -0.01, 1.14, g * 0.225, 0.028, 0.037, 6));
-    part(L ? BONE.foreL : BONE.foreR, DYE.skin, () => egg(0.01, 0.84, g * 0.237, 0.03, 0.055, 0.02));
+    part(L ? BONE.armL : BONE.armR, DYE.top, () => tube(-0.01, 1.13, g * 0.238, 0, 1.4, g * 0.185, 0.037, 0.05, 6));
+    part(L ? BONE.armL : BONE.armR, DYE.top, () => egg(0, 1.378, g * 0.176, 0.06, 0.072, 0.062));   // the shoulder, that the arm turns in
+    part(L ? BONE.foreL : BONE.foreR, coat || chance(kind, 3) < 0.5 ? DYE.top : DYE.skin, () => tube(0.0, 0.89, g * 0.262, -0.01, 1.14, g * 0.238, 0.028, 0.037, 6));
+    part(L ? BONE.foreL : BONE.foreR, DYE.skin, () => egg(0.01, 0.84, g * 0.268, 0.03, 0.055, 0.02));
   }
-  part(BONE.body, DYE.top, () => loft([[0.9, 0.098, 0.142, 0], [1.02, 0.094, 0.13, 0], [1.16, 0.108, 0.148, 0.005], [1.32, 0.112, 0.17, 0], [1.41, 0.082, 0.165, -0.008], [1.455, 0.05, 0.07, -0.01]]));
-  if (skirt) part(BONE.skirt, DYE.legs, () => loft([[0.3, 0.2, 0.225, 0], [0.55, 0.165, 0.19, 0], [0.8, 0.125, 0.16, 0], [0.95, 0.1, 0.136, 0], [1.0, 0.09, 0.125, 0]], 14));
+  part(BONE.body, DYE.top, () => loft([skirt || coat ? [0.95, 0.09, 0.126, 0] : [0.87, 0.109, 0.157, 0], [1.02, 0.094, 0.13, 0], [1.16, 0.108, 0.148, 0.005], [1.32, 0.112, 0.17, 0], [1.41, 0.082, 0.165, -0.008], [1.455, 0.05, 0.07, -0.01]]));
+  if (skirt) part(BONE.skirt, DYE.legs, () => loft([[0.3, 0.2, 0.225, 0], [0.55, 0.165, 0.19, 0], [0.8, 0.128, 0.164, 0], [0.95, 0.107, 0.15, 0], [1.03, 0.1, 0.139, 0]], 14));
   else if (coat) part(BONE.skirt, DYE.top, () => loft([[0.52, 0.15, 0.19, 0], [0.75, 0.135, 0.175, 0], [0.95, 0.115, 0.155, 0], [1.05, 0.11, 0.15, 0]], 12));
   else part(BONE.body, DYE.legs, () => loft([[0.8, 0.085, 0.13, 0], [0.88, 0.1, 0.148, 0], [0.98, 0.098, 0.136, 0]]));
   part(BONE.head, DYE.skin, () => { tube(0, 1.42, 0, 0.012, 1.53, 0, 0.044, 0.042, 7); egg(0.02, 1.6, 0, 0.088, 0.112, 0.073); k.box(0.095, 0.122, 1.575, 1.6, -0.011, 0.011, 'lrudfb'); });
-  part(BONE.head, DYE.hair, () => { egg(-0.006, 1.625, 0, 0.1, 0.108, 0.085, 0.42, 1); if (skirt) egg(-0.075, 1.56, 0, 0.055, 0.12, 0.075); });
+  // hair: over the crown, its edge high at the brow, by the ears at the sides, low at the nape
+  part(BONE.head, DYE.hair, () => {
+    k.sheet(sides(12), sides(5), (u, v) => {
+      const t = -u * TAU, front = Math.min(1, Math.max(0, (Math.cos(t) + 0.15) / 0.8)), low = -0.62 + 1.2 * front * front * (3 - 2 * front), e = low + (Math.PI / 2 - low) * v;
+      return [0.008 + 0.094 * Math.cos(e) * Math.cos(t), 1.607 + 0.117 * Math.sin(e), 0.08 * Math.cos(e) * Math.sin(t)];
+    });
+    if (skirt) egg(-0.082, 1.575, 0, 0.05, 0.075, 0.062);
+  });
+  // eyes, and the brows over them: two dark strokes each, no more, which is what a face is from across a street
+  part(BONE.head, DYE.hair, () => { for (const g of [-1, 1]) { k.box(0.094, 0.1035, 1.604, 1.615, g * 0.03 - 0.0095, g * 0.03 + 0.0095, 'lrudfb'); k.box(0.0935, 0.1, 1.63, 1.635, g * 0.031 - 0.014, g * 0.031 + 0.014, 'lrudfb'); } });
   if (coat) part(BONE.head, DYE.legs, () => { tube(0, 1.665, 0, 0, 1.68, 0, 0.16, 0.16, 12, { cap: true }); tube(0, 1.68, 0, 0, 1.765, 0, 0.094, 0.082, 12, { cap: true }); });
   return { kit: k, bones };
 }
@@ -82,6 +93,7 @@ export function walkers(place, s, c, m, t, most) {
         const run = (start + pace * t) % (2 * long), back = run > long, u = b * long + (back ? 2 * long - run : run), [ps, pc, turn] = onWay(p, u);
         const side = (chance(b * 97 + i, id, 5) - 0.5) * 2 * (p.half - 0.75) * (p.kind === 'quay' || p.kind === 'street' ? 0.72 : 0.6), x = ps - Math.sin(turn) * side, z = pc + Math.cos(turn) * side;
         if (Math.abs(along(x, s)) > m || Math.abs(z - c) > m) continue;
+        if (stationsNear(x, z, -STATION.eaves + 4.4).length) continue;   // a lift's own ground
         out.push({ s: wrapS(x), c: z, turn: turn + (back ? Math.PI : 0), pace, phase: own * TAU + (pace * t) / 0.72 * Math.PI, kind: Math.floor(own * 2.999), own, scale: own < 0.1 ? 0.68 : 0.93 + 0.14 * chance(b * 97 + i, id, 6) });
         // one in three walks with another
         if (own > 0.68) { const g = chance(i, id, 7) < 0.5 ? 0.62 : -0.62; out.push({ s: wrapS(x - Math.sin(turn) * g), c: z + Math.cos(turn) * g, turn: turn + (back ? Math.PI : 0), pace, phase: own * 20 + (pace * t) / 0.72 * Math.PI, kind: Math.floor(((own * 31) % 1) * 2.999), own: (own * 53) % 1, scale: 0.95 + 0.1 * chance(i, id, 8) }); }
