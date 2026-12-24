@@ -231,7 +231,7 @@ bool load(const std::string& raw, const char* name, std::vector<float>& f, size_
 struct Peak { double x, y, wide, more, horn; };   // horn: how much steeper it stands
 const Peak PEAKS[] = {
     {500, 2200, 2900, 0.43, 0.85},                                         // the one ahead as one comes in
-    {-3900, 900, 1500, 0.50, 0.7}, {-8200, -900, 1700, 0.62, 0.8},        // the two at the pass
+    {-3900, 900, 1500, 0.50, 0.7}, {-8200, -900, 1700, 0.32, 0.6},        // the two at the pass
     {-3200, 4600, 1700, 0.25, 0.2}, {3300, -1800, 1900, 0.25, 0.3},       // the middle's shoulders
     {-1500, 14300, 3000, 0.48, 0.3}, {12600, 4200, 3000, 0.42, 0.3}, {-12800, 6400, 3400, 0.40, 0.2},   // and round about
     {-900, -10600, 3000, 0.18, 0.1}, {13200, -3600, 2200, 0.30, 0.2}, {7200, 13900, 3000, 0.30, 0.2}, {-11500, -8200, 3400, 0.30, 0.1},
@@ -300,7 +300,7 @@ int main(int argc, char** argv) {
                     const double r = std::hypot(x, y);
                     if (r > RANGE_OUT || i == 0 || j == 0 || i == n - 1 || j == n - 1) M.held[k] = 0;
                     else if (w.off < std::max(p.floor + p.run * smooth(0, 60, p.rim), 0.75 * M.cell)) M.held[k] = (float)(p.z + p.rim);
-                    else if (o.off < q.floor) M.held[k] = (float)(q.z * (1 - smooth(RANGE_OUT - 3000, RANGE_OUT, r)));
+                    else if (o.off < q.floor) M.held[k] = (float)q.z;
                     if (M.held[k] > FREE) M.h[k] = M.held[k];
                 }
             });
@@ -330,7 +330,7 @@ int main(int argc, char** argv) {
             lift[k] = (float)grownAt(x, y).lift;
             if (r > RANGE_OUT || i == 0 || j == 0 || i == N - 1 || j == N - 1) held[k] = 0;
             else if (near[k].off < p.floor + p.run * smooth(0, 60, p.rim)) held[k] = (float)(p.z + p.rim);
-            else if (o.off < outlet.at[(size_t)o.k].floor) held[k] = (float)(outlet.at[(size_t)o.k].z * (1 - smooth(RANGE_OUT - 3000, RANGE_OUT, r)));
+            else if (o.off < outlet.at[(size_t)o.k].floor) held[k] = (float)outlet.at[(size_t)o.k].z;
         }
     });
     G.held = held;
@@ -444,7 +444,7 @@ int main(int argc, char** argv) {
             }
         });
     }
-    rows(N, [&](int j) { for (int i = 0; i < N; ++i) { const size_t k = (size_t)j * N + i; const WayAt& p = way.at[(size_t)near[k].k]; if (p.z > RANGE_LAKE - 1 && p.z < RANGE_LAKE + 1 && p.fall == 0) { const double q = near[k].off / p.floor; if (q < 1.02) G.h[k] = (float)(p.z + 5 - 45 * (1 - q * q)); } else if (p.rim > 0 && near[k].off < p.floor * (p.rim > 330 ? 0.72 : 0.86)) G.h[k] = (float)p.z; } });
+    rows(N, [&](int j) { for (int i = 0; i < N; ++i) { const size_t k = (size_t)j * N + i; const WayAt& p = way.at[(size_t)near[k].k]; if (p.z > RANGE_LAKE - 1 && p.z < RANGE_LAKE + 0.6 && p.fall == 0) { const double q = near[k].off / p.floor; if (q < 1.02) G.h[k] = (float)(p.z + 5 - 45 * (1 - q * q)); } else if (p.rim > 0 && near[k].off < p.floor * (p.rim > 330 ? 0.72 : 0.86)) G.h[k] = (float)p.z; } });
 
     double top = 0;
     size_t at = 0;

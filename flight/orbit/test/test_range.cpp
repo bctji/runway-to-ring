@@ -4,6 +4,7 @@
 //
 // TEST: the_same_land_in_every_build
 // TEST: one_surface
+// TEST: nothing_stands_untold
 // TEST: the_plain_round_it
 // TEST: the_way_is_as_told
 // TEST: where_a_flight_begins
@@ -20,6 +21,7 @@
 #include "../core/orbit_tv.h"
 #include "../core/internal.h"
 #include "../core/range.h"
+#include "../core/range_way.h"
 
 #include <algorithm>
 #include <chrono>
@@ -261,8 +263,45 @@ void oneSurface() {
             was = h;
         }
     }
-    std::printf("  60 km of it walked in decimetres: never steeper than %.1f to 1, up to %.0f m high\n", steepest, high);
+    // and none where it ends in the plain: all round it, and thick about the mouth of the valley, whose floor is the widest thing there
+    double last = 0;
+    for (int k = 0; k < 160; ++k) {
+        const double a = k < 60 ? 6.2832 * k / 60 : -0.7785 + (k - 110) * 0.0025, c = std::cos(a), s = std::sin(a);
+        double was = oc::rangeGround(29000 * c, 29000 * s);
+        for (double r = 29000.5; r < 31400; r += 0.5) { const double h = oc::rangeGround(r * c, r * s); last = std::fmax(last, std::fabs(h - was) / 0.5); was = h; }
+    }
+    std::printf("  60 km of it walked in decimetres: never steeper than %.1f to 1, up to %.0f m high; and out over its edge, %.2f to 1\n", steepest, high, last);
+    CHECK(last < 1.5, "a step where it ends: %.1f to 1", last);
     CHECK(steepest < 25, "a step in it: %.1f to 1", steepest);
+}
+
+// What the guard asks (skyline.h, groundHighest): whether anything between two places stands over a height. It is told from the coarse table where that
+// is enough: so no ground may stand higher over the table than that allows for.
+void nothingStandsUntold() {
+    Dice d(21);
+    int asked = 0, untold = 0;
+    double most = 0, over = -1e9;
+    const short* t = oc_range_table();
+    for (int k = 0; k < 24000; ++k) {
+        const double x = d(-24000, 24000), y = d(-24000, 24000), a = d(0, 6.2832), far = d(20, 120), x1 = x + far * std::cos(a), y1 = y + far * std::sin(a);
+        const int n = 1 + (int)(far / 14);
+        double high = 0;   // at the very places the core's own look has, so that only what it takes from the table can differ
+        for (int i = 0; i <= n; ++i) high = std::fmax(high, oc::rangeGround(x + (x1 - x) * i / n, y + (y1 - y) * i / n));
+        if (high < 60) continue;
+        ++asked;
+        const double told = oc::rangeHighest(oc::rangePlace(x, y), oc::rangePlace(x1, y1), high - 0.05);
+        untold += told <= high - 0.05;
+        most = std::fmax(most, high);
+        // and how far a piece of the net stands over the highest of the table's places about it
+        const int i = (int)((x + OC_RANGE_OUT_M) / 128), j = (int)((y + OC_RANGE_OUT_M) / 128);
+        int tall = 0;
+        for (int q = -1; q <= 5; ++q) for (int p = -1; p <= 5; ++p) tall = std::max(tall, (int)t[(j * 4 + q) * OC_RANGE_TABLE + i * 4 + p]);
+        const float* h = oc_range_tile(i, j);
+        for (int c = 0; c < (OC_RANGE_TILE + 1) * (OC_RANGE_TILE + 1); ++c) over = std::fmax(over, h[c * OC_RANGE_TOLD] - tall / (double)OC_RANGE_UNITS);
+    }
+    std::printf("  asked %d times whether something stands there, up to %.0f m: told of nothing %d times; the ground is up to %.1f m over the table's highest about it\n", asked, most, untold, over);
+    CHECK(asked > 10000 && untold == 0, "%d of %d", untold, asked);
+    CHECK(over < 25, "%.1f m", over);
 }
 
 void thePlainRoundIt() {
@@ -284,15 +323,20 @@ void thePlainRoundIt() {
 
 void theWayIsAsTold() {
     const int n = ways();
-    double narrowest = 1e9, deepest = 0, high = 0, low = 1e9, steep = 0, gorge = 0;
+    double narrowest = 1e9, deepest = 0, high = 0, low = 1e9, steep = 0, gorge = 0, lip = 0, drop = 0;
+    int falls = 0;
+    for (int i = 0; i < n; ++i) { const double *a = way(i), *b = way(i + 1); if (b[2] - a[2] > 40) { ++falls; lip = b[OC_WAY_ALONG]; drop = b[2] - a[2]; } }
+    CHECK(falls == 1 && lip > 22000 && lip < 25000 && drop > 70 && drop < 90, "%d falls, the last of %.0f m at %.1f km", falls, drop, lip / 1000);
     for (int i = 0; i < n; ++i) {
         const double *a = way(i), *b = way(i + 1), hx = a[OC_WAY_HX], hy = a[OC_WAY_HY], gap = std::hypot(b[0] - a[0], b[1] - a[1]);
         CHECK(gap > (i == n - 1 ? 0 : 5) && gap < 40, "place %d is %.1f m from the next", i, gap);
         CHECK(std::fabs(std::hypot(hx, hy) - 1) < 1e-9, "its way there is no unit");
-        steep = std::fmax(steep, std::fabs(b[2] - a[2]) / gap);
+        if (b[2] - a[2] < 40) steep = std::fmax(steep, std::fabs(b[2] - a[2]) / gap);
         high = std::fmax(high, a[2]);
         low = std::fmin(low, a[2]);
-        CHECK(std::fabs(oc::rangeGround(a[0], a[1]) - a[OC_WAY_Z]) < 3, "place %d: %.1f m where the water is at %.1f", i, oc::rangeGround(a[0], a[1]), a[OC_WAY_Z]);
+        const oc::Bed bed = oc::bedAt(a[OC_WAY_ALONG], a[OC_WAY_FLOOR], 0);
+        const bool dry = std::fabs(bed.aside) > bed.half + 6;   // the river has wandered off, or there is none
+        CHECK(std::fabs(oc::rangeGround(a[0], a[1]) - a[OC_WAY_Z]) < (dry ? 8 : 3), "place %d: %.1f m where the %s is at %.1f", i, oc::rangeGround(a[0], a[1]), dry ? "ground" : "water", a[OC_WAY_Z]);
         // to either side: open for as far as it says, 30 m over the water; and in the gorge, walls
         double open = 1e9, walls = 1e9;
         for (int side : {-1, 1}) {
@@ -302,10 +346,12 @@ void theWayIsAsTold() {
             open = std::fmin(open, far);
             walls = std::fmin(walls, tall);
         }
-        CHECK(open > 0.72 * a[OC_WAY_FLOOR], "%.1f km along, open %.0f m to the side and not %.0f", a[OC_WAY_ALONG] / 1000, open, a[OC_WAY_FLOOR]);
+        // (under the falls between the arms of their horseshoe, which is a parabola: core/range.cpp)
+        const double arms = lip - a[OC_WAY_ALONG], told = 0.72 * a[OC_WAY_FLOOR], asks = arms > 0 && arms < 400 ? std::fmin(told, std::sqrt(190 * arms) - 12) : told;
+        CHECK(open > asks, "%.1f km along, open %.0f m to the side and not %.0f", a[OC_WAY_ALONG] / 1000, open, asks);
         if (a[OC_WAY_RIM] > 550) { narrowest = std::fmin(narrowest, open); deepest = std::fmax(deepest, walls); gorge += gap; CHECK(walls > 380, "%.1f km along the gorge is %.0f m deep", a[OC_WAY_ALONG] / 1000, walls); }
     }
-    std::printf("  %.1f km round, from %.0f to %.0f m, %.2f to 1 at the steepest; %.1f km of gorge, open %.0f m to either side at the least, %.0f m deep at the most\n", way(n - 1)[OC_WAY_ALONG] / 1000, low, high, steep, gorge / 1000, narrowest, deepest);
+    std::printf("  %.1f km round, from %.0f to %.0f m, %.2f to 1 at the steepest, but for falls of %.0f m %.1f km along; %.1f km of gorge, open %.0f m to either side at the least, %.0f m deep at the most\n", way(n - 1)[OC_WAY_ALONG] / 1000, low, high, steep, drop, lip / 1000, gorge / 1000, narrowest, deepest);
     CHECK(way(n - 1)[OC_WAY_ALONG] > 45000 && way(n - 1)[OC_WAY_ALONG] < 65000, "%.0f m round", way(n - 1)[OC_WAY_ALONG]);
     CHECK(gorge > 5000 && narrowest < 170 && deepest > 550, "%.0f m of gorge, %.0f m, %.0f m", gorge, narrowest, deepest);
     CHECK(high > 2000 && steep < 0.6, "%.0f m high, %.2f to 1", high, steep);
@@ -437,6 +483,7 @@ struct Test { const char* name; void (*fn)(); };
 const Test tests[] = {
     {"the_same_land_in_every_build", theSameLand},
     {"one_surface", oneSurface},
+    {"nothing_stands_untold", nothingStandsUntold},
     {"the_plain_round_it", thePlainRoundIt},
     {"the_way_is_as_told", theWayIsAsTold},
     {"where_a_flight_begins", whereAFlightBegins},

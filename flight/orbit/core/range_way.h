@@ -71,6 +71,13 @@ inline Bed bedAt(double s, double floor, int on) {
 }
 
 inline std::vector<WayAt> rangeWay() { return rangeLine(RANGE_WAY, RANGE_WAY_PLACES, true); }
-inline std::vector<WayAt> rangeOutlet() { return rangeLine(RANGE_OUTLET, RANGE_OUTLET_PLACES, false); }
+inline std::vector<WayAt> rangeOutlet() {   // and it comes down to the plain before the Range ends
+    std::vector<WayAt> line = rangeLine(RANGE_OUTLET, RANGE_OUTLET_PLACES, false);
+    for (WayAt& w : line) {
+        const double r = std::sqrt(w.x * w.x + w.y * w.y), t = r <= 24500 ? 0 : r >= 30300 ? 1 : (r - 24500) / 5800;
+        w.z *= 1 - t * t * (3 - 2 * t);
+    }
+    return line;
+}
 
 }   // namespace oc
