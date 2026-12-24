@@ -44,6 +44,7 @@
 #include "../core/orbit_deck.h"
 #include "../core/orbit_dock.h"
 #include "../core/orbit_fd.h"
+#include "../core/orbit_guard.h"
 #include "../core/orbit_ring_air.h"
 
 #include <algorithm>
@@ -882,6 +883,26 @@ void calledInTheMiddleOfSomething() {
     }
     said(slide, "over the deck, going fast:");
     CHECK(slide.asked == 30 && slide.taken >= 26, "%d of %d taken", slide.taken, slide.asked);
+    // And with the guard on, which brings such a craft to order before any crew has it: called on its side, it is taken, waits for that,
+    // and only then is what lies ahead looked at. So what is refused with the guard off lands with it on.
+    int sides = 0, off = 0, on = 0, lost = 0;
+    for (const double h : {30.0, 60.0}) for (int k = 0; k < 3; ++k) for (const double held : {2.2, 3.0, 3.8}) for (int guard = 0; guard < 2; ++guard) {
+        g = orbit;
+        putOver(1, 0, h, 0, 0, 0, 0);
+        oc_sas(OC_SAS_HOLD);
+        oc_guard(guard);
+        oc_controls(k == 1 ? 1 : k == 2 ? -1 : 0, 1, 0, g.thr, 0, 0, 0, 1, 0);
+        oc_step((int)(held / OC_DT));
+        if (g.crashed) continue;
+        sides += guard;
+        oc_auto(OC_AUTO_AUTOLAND);
+        if (g.autoMode != OC_AUTO_AUTOLAND) { CHECK(!guard, "refused with the guard on, for %.0f", al(OC_AL_REFUSED)); continue; }
+        for (const double t0 = now(); now() - t0 < 600 && !g.crashed && g.autoMode == OC_AUTO_AUTOLAND;) oc_step(10);
+        (guard ? on : off) += !g.crashed && phase() == OC_AL_PH_LANDED;
+        lost += g.crashed != 0;
+    }
+    std::printf("  on its side over the pad, %d times: %d land with the guard off, %d with it on, %d wrecked\n", sides, off, on, lost);
+    CHECK(sides == 18 && on == sides && off < sides - 4 && lost == 0, "%d and %d of %d, %d wrecked", off, on, sides, lost);
     double far = 0;
     for (double turned = 30; turned < 360; turned += 60) {   // hovering, the nose anywhere: it comes round over the pad, and the craft no further from it
         g = orbit;

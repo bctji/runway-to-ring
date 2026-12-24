@@ -61,7 +61,8 @@ enum {
    deck's (OC_DECK_NO_*, orbit_deck.h), for the same reasons. Asked for over the deck or on the way in, whatever the craft is
    doing, it flies the landing ahead first, on a copy, to the end, and is refused if that is not a landing: OC_DECK_NO_STOP over
    the deck (on its side, or going too fast, for the height and the room there is), OC_DECK_NO_PLAN on the way in, and
-   OC_AL_NO_RESERVE for what would be left. The call takes as long as those steps take, a tenth of a second or two. And why it
+   OC_AL_NO_RESERVE for what would be left. The call takes as long as those steps take, a tenth of a second or two. (With the
+   guard on, a craft out of order is taken, brought to order by the guard, and looked at then: refused, the pilot has it.) And why it
    gave the craft back after it had taken it: its plans are made in the third of a second after it is asked, and if there is none (OC_DECK_NO_PLAN), or none that is clear of
    every part of the Ring, the pilot has the craft again there and then, unmoved, or the approach's crew if it is at the
    hold point; the approach's crew, too, if the Ring is roofed again while the craft is still far off (OC_AL_NO_ROOFED) */

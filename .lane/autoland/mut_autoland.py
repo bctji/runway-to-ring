@@ -79,7 +79,8 @@ MUTATIONS += [
  ('the carrier\'s feedback gone along the deck', A, 'fb[0] = K_HV_H * (K_HP_H * (w.at[0] - s) + (w.rate[0] - o.sd));', 'fb[0] = 0;', T + 'onto_a_carrier_with_everything_wrong'),
  # called in the middle of something
  ('called out of hand, and not steadied first', A, '    k.wild = wild(s, f, o);\n}', '    k.wild = 0;\n}', T + 'called_in_the_middle_of_something'),
- ('a landing joined without flying it ahead', A, '    if (!no && riding) no = landsFrom(s, n);\n', '', T + 'called_in_the_middle_of_something'),
+ ('a landing joined without flying it ahead', A, '(int)OC_AL_NO_RESERVE : 0) : landsFrom(s, n);', '(int)OC_AL_NO_RESERVE : 0) : 0;', T + 'called_in_the_middle_of_something'),
+ ('refused before the guard has brought the craft to order', A, 'const bool later = ringGuardHolds(s);', 'const bool later = false;', T + 'called_in_the_middle_of_something'),
  ('the drive let go while the craft is far over', A, 'if (dot(rot(s.q, {0, 0, -1}), rot(jet.attitude, {0, 0, -1})) < std::cos(OVER)', 'if (false && dot(rot(s.q, {0, 0, -1}), rot(jet.attitude, {0, 0, -1})) < std::cos(OVER)', T + 'called_in_the_middle_of_something'),
  ('the swivel set for a nose that is still to come round', A, 'nose = noseFor(s, fromRing(f, o.out * -1.0), ahead);', 'nose = ahead;', T + 'called_in_the_middle_of_something'),
  ('flown ahead, the reserve not asked for', A, 'c.prop < OC_AL_RESERVE_KG ? (int)OC_AL_NO_RESERVE : (int)OC_DECK_NO_NONE', '(int)OC_DECK_NO_NONE', T + 'keeps_the_reserve'),

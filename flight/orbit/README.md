@@ -730,6 +730,7 @@ goes and nothing else, as hard as the drive and the jets it feeds can; and when 
 there. The same happens to one that something throws off its path in flight. And it is taken only if that ends well: before the
 craft is touched its whole flight is flown ahead, on a copy, by the core's own steps, until it stands on the pad, and if that is
 not a landing, clear of the Ring's walls and with the reserve left, the call is refused. That takes a tenth of a second or two.
+With the guard on (above) it is the guard that brings such a craft to order, and the look ahead comes when it has.
 
 **Off the path** by 15 m up or down, 20 m to a side or 10 m/s (5, 10 and 5 at the decision point), it waves off, and so
 it does when asked (`oc_autoland_waveoff`). There is no runway to fly past: the wave-off is the same approach 40 m higher,
@@ -774,6 +775,7 @@ From the tests (`test/test_autoland.cpp`; the numbers are the tests' own, and no
 | from beside the hub, among its radiators and arrays, 93 places | 61 flown, nothing nearer than 34 m to the craft's middle; 32 refused or given back. With the ways not looked at, 39 of 235 such starts struck something |
 | taken up part way down, off the path by up to 60 m and 12 m/s | on it by the decision point; or, with no time for that, by a hover at 60 m; all eight land, at most 1.11 m/s³ |
 | called in the middle of something: on the way in after one and three seconds of the stick; over the pad with the stick held over, turning at up to 32° a second; going 9 to 24 m/s any way; hovering, turned round | 134 calls: 125 taken, and all 125 land; 9 refused, with nothing changed. Before the craft was steadied first, 36 calls of 39 made while it banked over the pad ended in a wreck |
+| called with the craft on its side, 30 and 60 m over the pad, after 2 to 4 s of the stick | 18 calls: 3 taken and landed with the guard off, the rest refused; all 18 landed with it on |
 | thrown while it flies, at 5 and 8 m/s, half the times set turning at 20° a second as well | 48 of 48 land, 36 m up and 24 m aside at the most |
 | from outside the wheel, going toward it at 10 to 55 m/s, and falling toward the floor inside it | 31 places and speeds: 10 refused, and none of the 21 others strikes anything |
 | shoved off the path eleven ways, and called off twice | waved off each time for the right reason, never under 20 m, a hover at 59 to 62 m, and landed |

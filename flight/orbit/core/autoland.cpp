@@ -1365,6 +1365,9 @@ void autolandEngage(State& s, int was) {
     const Frame f = frameAt(t);
     const Over o = navOf(s, f);
     const bool riding = ridingWith(o), over = std::fabs(wrap(o.th - A0)) < BETA && std::fabs(o.c) < W2 - 30 && o.h > 0;
+    // With the guard on, a craft out of order is brought to order first and the crew begins from there, by this same call
+    // (ring_guard.cpp, crewBegins). So then, and not now, is there something to look at.
+    const bool later = ringGuardHolds(s);
     AutolandState n{};   // as it would begin
     n.chosen = k.chosen;
     n.manner = k.manner;
@@ -1382,12 +1385,12 @@ void autolandEngage(State& s, int was) {
         else if (so > 40 && so < autolandFixOut() + REACH && std::fabs(o.c) < JOIN_SIDE && up > -JOIN_LOW && up < JOIN_HIGH && std::fabs(fast) < JOIN_FAST && o.h > 25) {
             n.pad = pad;
             n.phase = OC_AL_PH_FINAL;
-        } else if (over && norm(o.u) < 25) n.phase = OC_AL_PH_HOVER;
+        } else if (over && (norm(o.u) < 25 || later)) n.phase = OC_AL_PH_HOVER;
         else no = over ? OC_DECK_NO_STOP : OC_DECK_NO_RIDING;
     }
     n.level = H_HOVER;
-    if (!no && riding) no = landsFrom(s, n);
-    if (!no && !riding && (planFromHere(o) ? swept(o) : !transferClear(s, t, n.last))) no = OC_DECK_NO_PLAN;
+    if (!no && riding) no = later ? (s.prop < OC_AL_RESERVE_KG ? (int)OC_AL_NO_RESERVE : 0) : landsFrom(s, n);
+    if (!no && !riding && !later && (planFromHere(o) ? swept(o) : !transferClear(s, t, n.last))) no = OC_DECK_NO_PLAN;
     if (!no && !riding && s.prop - propFor(s, leftOf(n, t, o.h).dv) < OC_AL_RESERVE_KG) no = OC_AL_NO_RESERVE;
     k.refused = no;
     if (no) { s.autoMode = was; return; }   // refused: whoever was flying still is
