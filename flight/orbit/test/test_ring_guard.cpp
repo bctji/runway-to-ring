@@ -658,6 +658,24 @@ void aReviewersFive() {
     }
     CHECK(struck == 0, "a crew called while the craft falls: %d of %d struck", struck, flown);
     std::printf("  a crew called while the craft falls at the floor: %d of %d struck\n", struck, flown);
+    struck = flown = 0;   // and one called out of another's flight, which is the person's call as much: the deck's crew, while the take-off climbs
+    for (int at = 25; at < 1500; at += 100) {
+        oc_reset(32.8968, -97.0380, 180.0);
+        oc_world(OC_WORLD_OPEN);
+        oc_scene(OC_SCENE_HOVER);
+        if (get(OC_AUTO) != 0) oc_auto(OC_AUTO_OFF);
+        oc_guard(1);
+        oc_controls(0, 0, 0, 0, 0, 0, 0, 1, 0);
+        oc_step(25);
+        oc_auto(OC_AUTO_TAKEOFF);
+        oc_step(at);
+        oc_auto(OC_AUTO_DECK);
+        for (int i = 0; i < 50 * 40 && get(OC_CRASHED) == 0; ++i) oc_step(1);
+        ++flown;
+        struck += get(OC_CRASHED) > 0;
+    }
+    CHECK(struck == 0, "the deck's crew called while the take-off climbs: %d of %d struck", struck, flown);
+    std::printf("  the deck's crew called while the take-off climbs: %d of %d struck\n", struck, flown);
 }
 
 // A crew that can fly from where a person calls it has the craft at once, and flies to the bit as with no guard: a second and a half
