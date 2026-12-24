@@ -80,7 +80,7 @@ test('the key a button shows gives the same command, and is in the help', () => 
   for (const [c, key] of Object.entries(KEYS)) {
     if (own[c]) assert.equal(key.toLowerCase(), own[c]);
     else if (c === 'sas-next') for (const n of '123456') assert.deepEqual(press(n), [`sas${n - 1}`]);
-    else if (key === 'Shift-C' || key === 'Shift-G') assert.deepEqual(press(key.at(-1), { shiftKey: true }), [c]);
+    else if (key === 'Shift-C' || key === 'Shift-G' || key === 'Shift-F') assert.deepEqual(press(key.at(-1), { shiftKey: true }), [c]);
     else assert.deepEqual(press(key === 'Space' ? ' ' : key.length === 1 ? key.toLowerCase() : key), [c], key);
     if (c !== 'sas-next') assert.ok(caps.includes(key), `${key} is not in the help`);
   }
@@ -98,7 +98,7 @@ test('the help is whole: every key that gives a command is on a page, and every 
   }
   assert.ok(gives >= 28, `${gives} keys`);
   for (const p of HELP_PAGES) assert.ok(p.name && p.rows.length >= 4 && p.rows.length <= 9, `${p.name}: ${p.rows.length} rows`);
-  const labels = [...html.matchAll(/data-cmd="[\w-]+"[^>]*>([^<]+)<\/button>/g)].map((m) => m[1]).concat('TOUR', 'START AT', 'AUTOLAND', 'LAND DECK', 'TAKE OFF', 'MAP', 'SOUND', 'STICKS', 'TV');
+  const labels = [...html.matchAll(/data-cmd="[\w-]+"[^>]*>([^<]+)<\/button>/g)].map((m) => m[1]).concat('TOUR', 'START AT', 'AUTOLAND', 'LAND DECK', 'TAKE OFF', 'MAP', 'SOUND', 'STICKS', 'TV', 'FREE');
   for (const l of labels.filter((x) => x !== 'HELP')) assert.ok(HELP_TOUCH.some(([k]) => k === l || (/^TIME/.test(l) && /^TIME/.test(k))), `${l} is not in the phone's help`);
 });
 
