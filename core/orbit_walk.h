@@ -85,8 +85,8 @@ extern "C" {
 #define OC_WALK_BELLY_M 2.0
 #define OC_WALK_REACH_M 1.8       /* how near a walker must be to use a thing: the ladder, the mast's, the screen */
 
-/* The deck's own things. A hangar beside pad 1, its mouth spinward, toward the pad; a mast by it, up through the top of
-   the air (orbit_ring_air.h, OC_AIR_TOP_M), with a ladder on its side toward the deck's middle and a grating round it to
+/* The deck's own things. A hangar beside pad 1, its mouth spinward, toward the pad; a mast by it, up to where the air is
+   half as thick as on the deck (orbit_ring_air.h), with a ladder on its side toward the deck's middle and a grating round it to
    stand on at two heights; and along each of the deck's ends, from rim wall to rim wall, a low wall of glass against the
    jets, with three gates in it, one in the middle and two on the footpaths of the land outside. In the hangar's back corner, a
    screen. S is m of floor from spoke 0, C m along the axis, as everywhere here. */
@@ -102,8 +102,8 @@ extern "C" {
 #define OC_WALK_MAST_C_M 176.0
 #define OC_WALK_MAST_M 48.0          /* its top */
 #define OC_WALK_MAST_W_M 1.0         /* half its width */
-#define OC_WALK_MAST_LOW_M 20.0      /* its gratings: this one in air as thick as the floor's, */
-#define OC_WALK_MAST_HIGH_M 40.0     /*   this one in a third of it */
+#define OC_WALK_MAST_LOW_M 20.0      /* its gratings: this one in three quarters of the floor's air, */
+#define OC_WALK_MAST_HIGH_M 40.0     /*   this one in rather more than half of it */
 #define OC_WALK_GRATE_M 2.5          /* half a grating's width, square about the mast, its rail just inside its edge */
 #define OC_WALK_CLIMB 0.8            /* m/s up or down a ladder */
 #define OC_WALK_END_TALL_M 2.2       /* the end walls */
@@ -137,15 +137,18 @@ extern "C" {
 
 /* The air. The ball is a football's weight and a smooth sphere's drag, in the air the Ring has at its height. A light
    breeze goes round the band, OC_WALK_BREEZE m/s on the mean: one wind, that moves the ball and that the page moves the
-   leaves by. In thin air a breath runs out: in none, in OC_WALK_BREATH_S seconds; at OC_WALK_BREATH_PA and more it does not,
-   and comes back in OC_WALK_BREATH_BACK_S. With less than OC_WALK_BREATH_HANDS of it left the hands will not take the walker
-   higher, and with none they bring them down to air. (The times are of the order of those pilots are taught for these
-   pressures, a little shorter, since a climber works.) */
+   leaves by. In thin air a breath shortens, to what that air can keep: at OC_WALK_BREATH_PA and more all of it, at
+   OC_WALK_BREATH_NONE_PA and less nothing, and between in a straight line. It goes the faster the thinner the air, in none in
+   OC_WALK_BREATH_S seconds, and comes back in OC_WALK_BREATH_BACK_S. With less than OC_WALK_BREATH_HANDS of it left the hands
+   will not take the walker higher, and with none they bring them down to air. (The times are of the order of those pilots are
+   taught for these pressures, a little shorter, since a climber works. At the mast's top there is half an atmosphere, as on a
+   mountain 5,300 m high, where people live: one is short of breath there, and no more.) */
 #define OC_WALK_BALL_KG 0.43
 #define OC_WALK_BALL_CD 0.47
 #define OC_WALK_BALL_HIGH_M 30.0  /* the highest a ball is let go over what the walker stands on */
 #define OC_WALK_BREEZE 1.1
 #define OC_WALK_BREATH_PA 70000.0
+#define OC_WALK_BREATH_NONE_PA 30000.0
 #define OC_WALK_BREATH_S 7.0
 #define OC_WALK_BREATH_BACK_S 15.0
 #define OC_WALK_BREATH_HANDS 0.45

@@ -442,12 +442,12 @@ double headPressure() {   // Pa, where the walker breathes
     return a[OC_AIR_PRESSURE];
 }
 
-// The breath: it goes in thin air, faster the thinner, as the cube of what the pressure lacks (chosen, so that at a
-// third of the floor's it lasts a minute or so and at a tenth a quarter of one), and comes back in good.
+// The breath: in thin air it goes down to what that keeps, faster the thinner, as the cube of what the pressure lacks (chosen,
+// so that at a third of the floor's it lasts a minute or so and at a tenth a quarter of one), and in thicker it comes back up.
 void breathe() {
-    const double lack = 1 - headPressure() / OC_WALK_BREATH_PA;
-    if (lack <= 0) w.breath = std::fmin(1.0, w.breath + OC_DT / OC_WALK_BREATH_BACK_S);
-    else w.breath = std::fmax(0.0, w.breath - lack * lack * lack * OC_DT / OC_WALK_BREATH_S);
+    const double p = headPressure(), lack = std::fmax(0.0, 1 - p / OC_WALK_BREATH_PA), keeps = clampd((p - OC_WALK_BREATH_NONE_PA) / (OC_WALK_BREATH_PA - OC_WALK_BREATH_NONE_PA), 0, 1);
+    if (w.breath <= keeps) w.breath = std::fmin(keeps, w.breath + OC_DT / OC_WALK_BREATH_BACK_S);
+    else w.breath = std::fmax(keeps, w.breath - lack * lack * lack * OC_DT / OC_WALK_BREATH_S);
 }
 
 // ---- the lifts ----------------------------------------------------------------------------------
