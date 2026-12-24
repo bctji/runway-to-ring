@@ -14,7 +14,7 @@ import { DECK_S, DECK_S0, DECK_S1, EDGE, ROUND, SPOKE_S, THEATRE, ROUND_TOWN, al
 import { rng } from './paint.js';
 
 export const BAY = ROUND / 1440;                  // m: a bay of the arcades, 21.8, and the module of what stands over them
-export const WALL_FOOT = 50;                      // m: the cornice at the top of the air (OC_AIR_TOP_M), which the blocks stand on
+export const WALL_FOOT = 50;                      // m: the cornice, which the blocks stand on (where the air ended, when it was fifty metres deep)
 export const WALL_TOP = 336;                      // m: no block goes higher: under the parapet and its lamps
 export const STOREY = 4;                          // m
 export const DEEP = 17;                           // m: nor stands further out than this
