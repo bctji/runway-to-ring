@@ -119,7 +119,8 @@ export function takeoffText(s, d) {
 }
 
 // The status line: the crew's phases, the pilot's deck hold, on the deck; null leaves the others' lines.
-export function deckStatus(s, d, touch = false) {
+// ladder: whether the way down the ladder is open here (the open Ring).
+export function deckStatus(s, d, touch = false, ladder = false) {
   const k = touch ? { take: 'CREW: take the controls' } : { take: 'Space: take the controls' };
   const phase = round(d.phase), auto = round(s.auto);
   if (s.crashed > 0) return null;   // a crash is docking's to say: it keeps the record of what hit what
@@ -147,7 +148,8 @@ export function deckStatus(s, d, touch = false) {
   }
   if (phase === DECK_PH.landed || d.onDeck > 0.5) {
     const last = round(d.tdVerdict) !== DECK_V.none ? ` · ${verdictText(d)}` : '';
-    return { line: `ON THE DECK${last}`, hint: touch ? 'THR up: lift off · TAKE OFF: the crew' : '=: lift off · 7: the crew takes off' };
+    const down = ladder ? (touch ? 'WALK: down the ladder · ' : 'Enter: down the ladder, on foot · ') : '';
+    return { line: `ON THE DECK${last}`, hint: down + (touch ? 'THR up: lift off · TAKE OFF: the crew' : '=: lift off · 7: the crew takes off') };
   }
   if (auto === AUTO.off && round(s.sas) === SAS.deck && s.ringRange < WITHIN_M) {
     const speed = Math.hypot(d.along, d.across).toFixed(1);

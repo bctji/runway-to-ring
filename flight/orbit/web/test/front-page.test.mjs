@@ -62,9 +62,9 @@ test('the title first, then the controls and what to do with them; the help hold
     // the controls: by hand, off the brakes, told what to do; what the crew can do from here and no more; keys on the buttons
     await p.keyboard.press(' ');
     await p.waitForFunction(() => Math.round(window.orbitSketch.core.s.auto) === 0 && !document.querySelector('#first'), null, WAIT);
-    await heard(p, /^Your controls: hold = for power$/);
+    await heard(p, /^Your controls: hold the = key for power$/);
     assert.equal(await p.evaluate(() => window.orbitSketch.ctx.input.hands.brake), 0);
-    await p.waitForFunction(() => document.querySelector('#hint').textContent === 'hold = for power', null, WAIT);
+    await p.waitForFunction(() => document.querySelector('#hint').textContent === 'hold the = key for power', null, WAIT);
     assert.ok(await p.isVisible('#buttons'));
     await p.waitForFunction(() => { const l = window.orbitSketch.ctx.input.look; return l.az === 0 && l.el === 0.2 && l.dist === 70; }, null, WAIT);   // behind it, to fly from
     assert.deepEqual(await crewPanel(p), ['CREW', 'TO ORBIT']);
