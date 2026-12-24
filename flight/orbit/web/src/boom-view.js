@@ -475,9 +475,10 @@ export const boom = {
     if (!near && !hits.length) return;
     this.things(ctx);
     const { renderer, pipeline, camera } = ctx;
-    if (near && this.fronts.set(this.flown, t, this.near, ctx.up, ctx.cam)) {
+    const going = three(fast ? this.flown.newest.dir : [1, 0, 0]), open = view !== GROUND_VIEW;
+    if (near && this.fronts.set(this.flown, t, this.near, ctx.up, ctx.cam, { going, fov: camera.fov, open })) {
       const p = ctx.s.qbar / (0.7 * b.mach * b.mach), rho = (1.4 * p) / (b.sound * b.sound);
-      this.fronts.draw(renderer, camera, this.copy.take(renderer, pipeline), { index: indexStep(1, p, rho), fade, white: pipeline.target ? 3 : 1, hard: (view === GROUND_VIEW ? 1.5 : 1) * (pipeline.target ? 1.25 : 1), open: view !== GROUND_VIEW, going: three(fast ? this.flown.newest.dir : [1, 0, 0]), drift: three(ctx.cam), sun: three(ctx.sunSite) });
+      this.fronts.draw(renderer, camera, this.copy.take(renderer, pipeline), { index: indexStep(1, p, rho), fade, white: pipeline.target ? 3 : 1, hard: (view === GROUND_VIEW ? 1.5 : 1) * (pipeline.target ? 1.25 : 1), open, going, drift: three(ctx.cam), sun: three(ctx.sunSite) });
     }
     if (hits.length) this.ripple.draw(renderer, this.copy.take(renderer, pipeline), hits);
   },
