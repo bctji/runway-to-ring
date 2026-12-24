@@ -116,7 +116,7 @@ test('on a desktop, by keys and clicks: one key does one thing, the tour, the wa
     await heard(p, /telescope|below the horizon/);
     await p.keyboard.press('Backspace');
     await heard(p, /^Back on 17C$/);
-    assert.equal(await p.evaluate(() => window.orbitSketch.ctx.camera.fov), 60, 'the telescope is away');
+    assert.ok(await p.evaluate(() => window.orbitSketch.ctx.camera.fov) > 20, 'the telescope, 1.4 degrees across, is away');   // the first shot's lens (opening.js)
     assert.equal(await p.evaluate(() => window.orbitSketch.state.view), 0, 'the chase view');
     assert.deepEqual(errors, []);
     await context.close();
