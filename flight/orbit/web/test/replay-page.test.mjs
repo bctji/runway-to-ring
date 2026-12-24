@@ -27,13 +27,13 @@ test('the landing again: by its button, from the tape, the core standing still, 
     await p.keyboard.press('Shift+V');
     await p.waitForFunction(() => /^Nothing to show again yet/.test(document.getElementById('say').textContent), null, WAIT);
     await p.evaluate(() => { window.orbitSketch.state.warp = 10; });
-    await p.waitForFunction(() => document.getElementById('btn-replay').style.display === 'block', null, WAIT);
+    await p.waitForFunction(() => document.getElementById('btn-film').style.display === 'block', null, WAIT);
     await p.waitForFunction(() => { const o = window.orbitSketch, f = o.ctx.autoland.film; return o.state.warp === 1 && o.core.s.t > f.tape.touch + 4; }, null, WAIT);
     const real = () => p.evaluate(() => { const o = window.orbitSketch, m = o.core.m, at = m._oc_out() / 8; return { t: m.HEAPF64[at], auto: m.HEAPF64[at + 2], hash: o.core.hash() }; });
     const seen = () => p.evaluate(() => { const o = window.orbitSketch, f = o.ctx.autoland.film; return { on: f.on, shot: document.querySelector('#al-film span').textContent, toGo: o.core.autoland.toGo, onDeck: o.core.deck.onDeck, view: o.state.view, craft: o.ctx.craft.group.visible, bars: getComputedStyle(document.getElementById('al-film')).visibility, buttons: getComputedStyle(document.getElementById('buttons')).display, score: !!o.ctx.autoland.score }; });
     // the pilot has moved the throttle a hair since, which the landing seen again is not to move back
     await p.evaluate(() => { window.orbitSketch.ctx.input.hands.throttle = 0.47; });
-    await p.click('#btn-replay');
+    await p.click('#btn-film');
     await p.waitForFunction(() => document.body.classList.contains('replay') && document.querySelector('#al-film span').textContent, null, WAIT);
     await p.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     const before = await real(), first = await seen();

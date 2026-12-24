@@ -96,9 +96,11 @@ export const autoland = {
   },
 
   command(c, ctx) {
-    // the film of an approach into the open Ring; any other landing's is the page's replay's (replay-view.js), which is asked next
-    const later = ctx.replay && ctx.replay.touch ? ctx.replay.touch.t : -Infinity;   // the last landing of any kind
-    if (c === 'replay' && this.film.ready() && this.film.tape.touch > later - 1 && this.film.start(ctx)) return true;
+    // The film of an approach into the open Ring, by five cameras; any landing at all is shown again by the page's replay ([, replay-view.js).
+    if (c === 'film') {
+      if (!this.film.start(ctx)) ctx.say('Nothing to show again yet: it keeps the last landing by the approach into the open Ring');
+      return true;
+    }
     if (this.score && c !== 'view' && c !== 'help' && c !== 'sound' && c !== 'quality') this.score = null;   // looked at, and done with
     if (c === 'reset') { this.flown.fresh(); this.film.take(ctx, false, true); }
     const core = ctx.core, now = core.read();
