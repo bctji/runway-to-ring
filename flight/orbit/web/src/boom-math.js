@@ -253,27 +253,27 @@ export function shellOf(age, sound, air = 1) {
 // gone. What stays on the craft (clingOf) is smaller and cleaner, slides back along it, and thins to nothing in a second and a half: so at
 // any moment about Mach 1 there is a cone on the craft, which is how anybody knows what they see. air: 0 where the air is too thin
 // or too high for any, 1 low down. wide: its rim's radius, m; bell: how it opens, 1 a cone, 2 a trumpet's mouth; shock, sweep: its flat
-// back, where on the craft it is (m ahead of its middle) and how far it leans; thick: what a metre of it hides; hole: how wide its middle
-// has gone, m; flash: the light in it.
+// back, where on the craft it is (m ahead of its middle) and how far it leans; thick: what a metre of it hides; wall: how much of that there is
+// inside its wall, round the craft; hole: how wide its middle has gone, m; flash: the light in it.
 export const DISC = 22;   // m
 export const CLOUDS_FROM = 0.94;
-const NO_CLOUD = { wide: 8, bell: 1, sweep: 0.02, shock: -4, rag: 0.4, collar: 0, thick: 0, tear: 0, hole: 0, flash: 0 };
+const NO_CLOUD = { wide: 8, bell: 1, sweep: 0.02, shock: -4, rag: 0.4, collar: 0, thick: 0, tear: 0, hole: 0, wall: 1, flash: 0 };
 export function discOf(mach, since = -1, air = 1) {
   if (since >= 0) {
     const open = 1 - Math.exp(-since / 0.22);
-    return { wide: DISC + 38 * open, bell: 1.25 + 0.6 * open, sweep: 0.03, shock: -9 - 5 * open, rag: 0.12 + 1.6 * open, collar: 0, thick: air * 0.90 * (1 - smooth(0.18, 0.62, since)), tear: 0.80 * smooth(0, 0.6, since), hole: 34 * smooth(0, 0.30, since), flash: flashOf(since) };
+    return { wide: DISC + 38 * open, bell: 1.25 + 0.6 * open, sweep: 0.03, shock: -9 - 5 * open, rag: 0.12 + 1.6 * open, collar: 0, thick: air * 0.90 * (1 - smooth(0.18, 0.62, since)), tear: 0.80 * smooth(0, 0.6, since), hole: 34 * smooth(0, 0.30, since), wall: 1, flash: flashOf(since) };
   }
   if (!(mach > CLOUDS_FROM - 0.01) || mach > 1) return NO_CLOUD;
   const g = smooth(CLOUDS_FROM, 1.0, mach), late = smooth(0.975, 1.0, mach);
   return {
     wide: 7.5 + 6.5 * g + (DISC - 14) * late, bell: 0.80 + 0.45 * late, sweep: 0.03, shock: -1.5 - 7.5 * smooth(0.92, 1.0, mach), rag: 0.45 - 0.33 * late, collar: smooth(0.952, 0.985, mach),
-    thick: air * (0.12 + 0.78 * g) * smooth(CLOUDS_FROM - 0.01, CLOUDS_FROM + 0.02, mach), tear: 0.30 * (1 - g), hole: 0, flash: 0,
+    thick: air * (0.12 + 0.78 * g) * smooth(CLOUDS_FROM - 0.01, CLOUDS_FROM + 0.02, mach), tear: 0.30 * (1 - g), hole: 0, wall: 0.45, flash: 0,
   };
 }
 export function clingOf(since, air = 1) {
   if (!(since >= 0) || since > 1.5) return NO_CLOUD;
   const go = smooth(0.1, 1.4, since);
-  return { wide: 16 - 5 * go, bell: 0.85, sweep: 0.08 + 0.45 * go, shock: -9 - 6 * go, rag: 0.12, collar: 1 - smooth(0.1, 0.9, since), thick: air * 0.80 * (1 - smooth(0.35, 1.5, since)), tear: 0.45 * go, hole: 0, flash: 0.22 * flashOf(since) };
+  return { wide: 16.5 - 5 * go, bell: 1.15, sweep: 0.06 + 0.40 * go, shock: -8 - 6 * go, rag: 0.10, collar: 1 - smooth(0.1, 0.9, since), thick: air * 0.85 * (1 - smooth(0.35, 1.5, since)), tear: 0.40 * go, hole: 0, wall: 0.16, flash: 0.22 * flashOf(since) };
 }
 // The flash: as the cloud lets go it is lit through from inside, two frames of it hard and the rest gone in a quarter of a second.
 export const flashOf = (since) => (since < 0 ? 0 : 7 * Math.exp(-since / 0.055) + 1.6 * Math.exp(-since / 0.16));

@@ -5,6 +5,7 @@
 //   init(ctx)            once, when the scene is built
 //   command(name, ctx)   a page command, from a key or a button; true if it took it
 //   slow(ctx)            the most the time may run at now, before the core steps (Infinity: as it is set)
+//   busy(ctx)            true for a few seconds that are drawn whatever they cost: the governor (adapt.js) does not count them
 //   pose(ctx, base, { axes, P, up })   the eye placed by the feature: { eye, target, up } (site frame), and fov, degrees, where
 //                        its lens is not the page's; or null to leave base, which may be an earlier feature's
 //   going(ctx)           the craft's velocity, site frame, by which the page's marker shows its way, or null
