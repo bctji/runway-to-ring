@@ -4,7 +4,7 @@ Not part of the product: a working file of this branch. The integrating session 
 (this lane removes it before its last handover). **On resuming, or after a compaction: read this file first,
 then `git log --oneline -15`, `git status`, `git fetch origin`, and the message box (ReadNotifications).**
 
-Last brought up to date: 2026-12-23 22:52 UTC: the review's findings fixed, the gate running.
+Last brought up to date: 2026-12-24 00:45 UTC.
 
 ## The task, in short
 
@@ -38,17 +38,31 @@ file at a time; a README section; INVARIANTS rows with the known gaps; an attack
 
 ## Where it stands
 
-- [x] D1, A2, A4, the jet's strike, the wind over the floor, the wheels in the open Ring, the walls and terraces as drawn.
-- [x] A fresh reader's review at e63320a: nine findings, all fixed, each with a test (below). 90 mutations in five files,
-      all caught (one, the hold's attitude bound, shows only under the thrust-vectoring lane's aerodynamics).
-- [x] A trial merge with lane/autoland (1c46646) and lane/thrust-vectoring (d1e8590), in the scratchpad's `trial/`: merges
-      with one small conflict in `pilot()` (keep theirs, with `wheels` in the test for `air`); suite running at 22:52.
-- [ ] The gate on this branch's head: native, WebAssembly, all 45 page test files, one at a time.
-- [ ] Then the report of the first handover to the integrating session.
-- [ ] After lane/thrust-vectoring is merged: re-run the numbers of the README's open-Ring table that its aerodynamics move
-      (the hold every way, the wings, the once-round, the crew's 200 draws) and `mut_review.py`'s last mutation.
-- [ ] `boomSee` counts a false boom at the skin's top (told the integrating session 22:20; still so at a2eb90a): look again
-      when lane/sonic-boom is merged next.
+- [x] D1, A2, A4, the jet's strike, the wind, the wheels, the walls and terraces; the review's nine findings. Handed over at
+      81a110b (23:05 UTC); merged by the integrating session into integration/wip 2b6cca7, whose own cure of the false boom stays.
+- [x] The gate at 81a110b: native 290, WebAssembly 291, page 44 of 45 (`earth-half` fails on the base alone, too); with the whole
+      integration merged, native 350 of 350.
+- [x] **Flying by hand inside the Ring on the page** (asked of this lane by the integrating session, 23:24): `web/src/ring-fly.js`,
+      its test, small edits in ring-air.js, deck-view.js (pose), input.js (who moved the lever), main.js (`going`), features.js,
+      scenes-cards.js (look 0). Found on the way: the hold leaned its tail into the floor low down (`LEAN_CLEAR`, deck.cpp).
+- [ ] **The guard's Ring half**, agreed with lane/guard (session_01E4nrb7gbyqMdk1kogj667y; its message in short): `core/ring_guard.cpp`,
+      `ring_guard_state.h`, `test/test_ring_guard.cpp`; hooks `ringGuardHas`, `ringGuardPilot`, `ringGuardWriteOut`, `ringGuardHash`;
+      in guard.cpp guardPilot's FIRST line calls mine; I add OC_GUARD_DO_BRAKE 7, _AWAY 8, _HOVER 9 and OC_GUARD_OFF (an OC_DOCK_HIT_*)
+      at the end of the readouts, in orbit_guard.h and in web/src/guard-hud.js (GUARD_OUT, GUARD_DO, doingText). Crews: when autoMode is
+      not OFF set `s.guard.minds = 0` and call `whoFlies`; if `s.tv.flying`, `tvBack` goes first. `tv::turn` + `tvYield` to turn on the
+      bells. Their lessons: take NOTHING from the hands while recovering, judge every step near an edge, judge the recovery again while
+      flying it, count it over only when steady. The owner asked for "impossible to crash, by accident or on purpose": floor, walls,
+      terraces, yokes, spokes, hub, fittings, both worlds; a hover costs 16 kg/s, so it must also land before the tank is dry.
+      The integrating session will attack it itself; attack it first.
+- [ ] Then: the hold flies level at speed, so off it (key 1) with hands off the craft sinks into the floor (`exp/leave.cpp`): let the
+      wing take the weight as it speeds up, nose first, so that leaving it is seamless (and cheaper: 3 kg/s now at 80 m/s).
+- [ ] The README's open-Ring numbers under the merged aerodynamics (measured 23:10, in the scratchpad's quicktrial/outs; the hold
+      sideways 51 m/s, backward 70, 135 forward after 80 s; crew 711 kg; wings 33.8 to 37.7 m).
+- [ ] Nothing on the page sets the wind yet.
+
+Tools: `quick.sh`, `mutate.py` with `mut_*.py`; `mut_fly.py flight/orbit` (the page's part; works on a copy: a mutant once ran for
+ever and its killed run left the source broken); `look/` flies the built page by real keys (`wasd.mjs`, `wings.mjs`) or by the
+page's controls (`lap.mjs --page ... --stops ... --hud`) and photographs it. Give every long command a `timeout`.
 
 ## The review (its programs are in `attack/`), and what was done
 

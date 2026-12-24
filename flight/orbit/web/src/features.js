@@ -7,6 +7,7 @@
 //   slow(ctx)            the most the time may run at now, before the core steps (Infinity: as it is set)
 //   pose(ctx, base, { axes, P, up })   the eye placed by the feature: { eye, target, up } (site frame), and fov, degrees, where
 //                        its lens is not the page's; or null to leave base, which may be an earlier feature's
+//   going(ctx)           the craft's velocity, site frame, by which the page's marker shows its way, or null
 //   update(ctx)          each frame, after the core has stepped and the camera is placed, before drawing
 //   over(ctx)            drawn over the finished scenes, before the glow and the tone curve
 //   hud(ctx)             more readout lines: an array of strings

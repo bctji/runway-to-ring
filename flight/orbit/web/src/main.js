@@ -516,9 +516,10 @@ async function main() {
       for (const f of FEATURES) if (f.over) f.over(ctx);   // drawn over the finished scenes, the frame's own target still bound
     });
 
-    // where the craft is going (through the air, or relative to the Ring when it is near) and the Ring
-    let vel;
-    if (s.ringRange < 2e5) vel = [s.vrelE, s.vrelN, s.vrelU];
+    // where the craft is going (as a feature has it, over the Ring's floor; relative to the Ring when it is near; or through the
+    // air) and the Ring
+    let vel = FEATURES.map((f) => (f.going ? f.going(ctx) : null)).find(Boolean);
+    if (vel) { /* said */ } else if (s.ringRange < 2e5) vel = [s.vrelE, s.vrelN, s.vrelU];
     else {
       const a = (s.alpha * Math.PI) / 180, b = (s.beta * Math.PI) / 180;
       vel = add(add(scale(axes.fwd, Math.cos(a) * Math.cos(b)), scale(axes.right, Math.sin(b))), scale(axes.down, Math.sin(a) * Math.cos(b)));
