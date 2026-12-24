@@ -52,12 +52,8 @@ test('the title first, then the controls and what to do with them; the help hold
     assert.equal(await p.evaluate(() => document.activeElement.dataset.first), 'crew');
     await p.evaluate(() => document.activeElement.blur());
 
-    // the eye is off the craft's nose, going round behind it as the count runs down
-    const eye = () => p.evaluate(() => ({ ...window.orbitSketch.ctx.input.look }));
-    const began = await eye();
-    assert.ok(began.az > 1 && began.az < 2.4 && began.dist < 60, JSON.stringify(began));
-    await frames(p, 4);
-    assert.ok((await eye()).az < began.az, 'and it goes on');
+    // the first shot stands behind the words, and the look round the craft is the page's own under it (look-page.test.mjs)
+    assert.equal(await p.evaluate(() => window.orbitSketch.ctx.opening.share), 1);
 
     // the controls: by hand, off the brakes, told what to do; what the crew can do from here and no more; keys on the buttons
     await p.keyboard.press(' ');
@@ -66,7 +62,7 @@ test('the title first, then the controls and what to do with them; the help hold
     assert.equal(await p.evaluate(() => window.orbitSketch.ctx.input.hands.brake), 0);
     await p.waitForFunction(() => document.querySelector('#hint').textContent === 'hold the = key for power', null, WAIT);
     assert.ok(await p.isVisible('#buttons'));
-    await p.waitForFunction(() => { const l = window.orbitSketch.ctx.input.look; return l.az === 0 && l.el === 0.2 && l.dist === 70; }, null, WAIT);   // behind it, to fly from
+    await p.waitForFunction(() => { const c = window.orbitSketch.ctx, l = c.input.look; return c.opening.share === 0 && l.az === 0 && l.el === 0.2 && l.dist === 70; }, null, WAIT);   // behind it, to fly from
     assert.deepEqual(await crewPanel(p), ['CREW', 'TO ORBIT']);
     assert.deepEqual(await p.$$eval('#buttons .group', (g) => g.map((x) => x.dataset.group)), ['go', 'crew', 'craft', 'view', 'page']);
     assert.equal(await p.$eval('#btn-gear', (b) => `${b.dataset.key} ${b.getAttribute('aria-pressed')} ${b.title}`), 'G true Gear up / down · G');

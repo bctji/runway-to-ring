@@ -98,7 +98,7 @@ From the tests (`test/test_orbit.cpp`), the crew's flight:
 | control | a rate loop by dynamic inversion, inside what the surfaces (by dynamic pressure), the small thrusters and the drive's gimbal can give; for a pilot who asks for it, thrust vectoring; and unless they switch it off, a guard that will not let them hit the ground | ours |
 | the crew | take-off, climb, a pitch schedule through the air, then a cut-down version of the Shuttle's powered explicit guidance: the sine of the thrust's elevation linear in time, solved each step so that the burn ends at the Ring's height with no climb left and a round orbit's speed | ours, after the Shuttle's method |
 | the Ring | 5 km in radius, a 1 km band, spinning at 0.0443 rad/s for 1 g at the floor; a roof 300 m above it, six spokes, a hub with its port 350 m out along the axis. In a round 500 km orbit in the crew's plane, 25 km ahead of where the crew arrives: the core flies the crew once at reset to find that place. Its axis is fixed among the stars, as a spinning wheel's is | ours |
-| the Sun, the Moon and the stars | where they really are on 12 November 2026 from 19:00 UTC, one in the afternoon at KDFW, or on another date; they move with the flight's clock. The Moon's face painted from the real maria and craters; 8,615 real stars ("The Sun and the Moon", below) | Meeus's methods; the IAU's Gazetteer; Wikidata |
+| the Sun, the Moon and the stars | where they really are on 12 November 2026, from the hour the start point has (sunrise at KDFW on the runway; "The hours", below), or on another date; they move with the flight's clock. The Moon's face painted from the real maria and craters; 8,615 real stars ("The Sun and the Moon", below) | Meeus's methods; the IAU's Gazetteer; Wikidata |
 | the globe | drawn per pixel: each ray meets the sphere exactly, so it is as round from the runway as from orbit; the real coastlines, heights, land cover and greenness, painted by code for the time of year; an air of its own with the light scattered more than once; a day's weather from a seed, with heaps of cloud to climb through over Texas; north Texas on real lakes, rivers, highways and towns; by night the towns and the roads between them, aurora, airglow and lightning ("The Earth", under Graphics) | Natural Earth; NOAA's ETOPO 2022; NASA's MODIS; the rest ours |
 | KDFW | `flight/web`'s drawing of the field, unchanged | `docs/provenance.md`, 1f |
 
@@ -202,9 +202,8 @@ not see it.
 
 A person who has never seen this should know within ten seconds what it is, and have three good things to press. The
 title is there before the core has loaded: the name, two sentences (33 words; 42 with the names of the three ways),
-the three ways each with its key, and what happens if none is taken. Behind it the eye opens off the craft's nose, close
-and low, and comes round its side to behind it as the crew counts down, there when the brakes go (never over 11° a
-second; not at all for whoever asks their system for less motion). A way chosen while the page still loads is taken once
+the three ways each with its key, and what happens if none is taken. Behind it is the first shot ("The first shot", under
+Graphics). A way chosen while the page still loads is taken once
 it has. Any key that does something puts the title away as it does it, and so does the crew when it lets the
 brakes go.
 
@@ -1194,12 +1193,27 @@ not. Seen from the chase view, the trail's near end can show as pale bands again
 
 ### The Sun and the Moon
 
-The flight has a date: 12 November 2026 at 19:00:00 UTC unless the address says otherwise, as
-`?date=2026-12-24T03:00Z` (UTC unless a zone is written; 1900 to 2100). That is one in the afternoon at
-KDFW, the Sun 38° up in the south-south-west and still 32° up where the crew reaches the Ring; a thin
-Moon, 11 % lit, stands 23° up in the south-south-east, 39° from the Sun. From there the sky moves with
-the flight's clock, so the Moon goes its half a degree an hour among the stars and the Sun its degree a
-day. A date the page cannot take stops it and says why.
+The flight has a date: 12 November 2026, at an hour each start point has for its light, unless the address gives another
+for them all, as `?date=2026-12-24T03:00Z` (UTC unless a zone is written; 1900 to 2100). The core's own is 19:00:00 UTC, one in
+the afternoon at KDFW, the Sun 38° up in the south-south-west; a thin Moon, 11 % lit, stands 23° up in the
+south-south-east, 39° from the Sun. From there the sky moves with the flight's clock, so the Moon goes its half a degree
+an hour among the stars and the Sun its degree a day. A date the page cannot take stops it and says why.
+
+**The hours** (`web/src/hours.js`). The date is an input and nothing in the flight hangs on it, and one hour cannot light
+everything: the Ring's axis lies along the crew's track, so the hour they leave Dallas at is also how the Sun stands to the
+wheel. Worked out from the core for nineteen hours of that day:
+
+| the flight's clock at nought | the Sun on the runway | where the crew meets the Ring | the Ring goes into the Earth's shadow at |
+|---|---|---|---|
+| 13:06 UTC | 1° up, just risen | 19° up, 28° from the Ring's axis: the wall's shade never leaves the pads, the wall across is lit whole | 3,675 s |
+| 15:00 | 22° | 36° up, 55°: a pad in the Sun 41 s of each turn's 142 | 3,315 s |
+| 19:00 | 38° | 32° up, 69°: 51 s | 2,215 s |
+| 22:45 | 7°, an hour before it sets | under the horizon | 1,015 s, before the crew could dock |
+
+So the runway begins at sunrise, 13:05 UTC, and with it the crew's whole flight, both tours' first, the edge of space and the
+orbit, which are that climb stopped; at the hub, on the glide path and on the deck it is 19:00, for the Sun on the plating; the
+entry begins at 17:28, with the Sun about to come up ahead; and the ways home to Dallas at 20:12, in the last hour or so of its
+afternoon. `?at=` and `?walk` are for looking at one thing and keep the core's hour.
 
 The core (`core/sky.cpp`, `orbit_sky.h`) works the sky out from J. Meeus's *Astronomical Algorithms*:
 the Sun to 0.01°, the Moon from the whole of the book's tables to about 10″, the Earth's sidereal time,
@@ -1510,6 +1524,44 @@ dark glass with shadowed text, legible over a bright sky.
 **Depth**: the near pass runs from half a metre to 360 km, and at 25 km a 24-bit depth buffer cannot tell
 apart surfaces less than about 75 m from each other. Where the Ring and the near things lie at depths of
 their own, each is drawn in a slice of its own (`web/src/slices.js`).
+
+### The first shot, and the crew's
+
+**The first shot** (`web/src/opening.js`): somebody with a long lens in the grass north-west of the threshold, at sunrise. The
+Sun, then Dallas, then the craft, from left to right, its nose toward the runway it is about to take. The framing is worked out
+from the angles, so it holds at any size of window; a narrow one, with no room for the three side by side, has the Sun behind
+the craft. While the brakes are on the eye drifts three and a half degrees round it, at under half a metre a second; as it rolls the eye
+turns after it for six seconds and then comes up behind it in four and a half, or in 1.8 for whoever takes the controls or drags the view.
+For a browser that asks for less motion it keeps still, and cuts.
+
+**The crew's shots** (`web/src/crew-shots.js`). Square on behind the craft is what one flies by, and a dull place to watch from. So
+while a crew flies, up or home, and nobody has touched the view, the chase camera goes with the flight: low by the wing on the
+runway, toward the Sun; round behind as the craft turns east into the light; off its shoulder as the horizon falls away and
+bends; and square behind it again in orbit, where the Ring is dead ahead. It is a function of the readouts, so the same
+moment has the same picture, and never goes round faster than 7½° a second of the crew's own climb.
+
+**The field round the start** (`web/src/airfield-view.js`, its layout in `airfield-plan.js`), over flight/web's drawing of KDFW: the
+overrun the craft waits on, 122 m of it, with its chevrons, and the approach's lights let into it; grass that stands up before a
+low eye, blades lit through when the Sun is behind them; boards with the thousands of feet left; concrete that is damp in the
+morning and gives back the sky at a glance and, dark, the craft; and the ground mist of a cold clear dawn, hung on rings round
+the eye so that the craft stands in it and not behind it, thickest at sunrise and gone by the time the Sun is 11° up. The tier says how much (`field` in `quality.js`); low has the overrun, the boards and a thinner mist.
+
+**One light.** Near things in the air, the craft and the field, are lit from the globe's own tables: the Sun reddened and dimmed by
+the air it came through, the sky, what the ground gives back, at the exposure the globe is seen by. They had a Sun of the page's own,
+which at sunrise was white and up to twice too strong. The glow round what is brighter than white keeps its colour: held to its most one
+colour at a time, a low Sun's red and green came out alike and it glowed green over the grass.
+
+**Quiet.** While a crew flies and no hand has been on anything for six seconds, the buttons, the numbers and the marks step back from
+the picture (`front-view.js`, `quiet`), and with them the gates and the rails drawn down the approach and the glide path, which are for
+whoever flies by them. The line that says what the craft is doing stays. A move of the mouse or any key brings all of it back where it was; on
+a touch screen the buttons stay, for a thumb would press what it cannot see.
+
+**High cloud** seen from under it or beside it (`earth-cloud.js`, `highAt`) has its fibres, combed out along the wind and thinning away at their
+ends. Without them the sky over the runway had one smooth white pebble in it.
+
+**To judge it by**: `tools/film.mjs` puts thirty frames of the whole journey on one sheet, each as somebody who touches nothing sees it,
+with how its brightness is spread, and before beside after; `tools/reel.mjs` shows the page as it moves, on a clock of its own, so
+that a slow machine shows the camera everybody else will see.
 
 ### The open Ring, as a place
 
