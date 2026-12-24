@@ -132,3 +132,50 @@ test('a first frame begun before the page was done does not step back in time: t
     assert.ok(far.length > 0 && Math.max(...far) < 400, `the eye ${far.map((x) => Math.round(x))} m from the craft`);
   } finally { await browser.close(); }
 });
+
+// Two pictures of one held frame, drawn in earnest and small: as the page draws it, and with what it leaves out put back.
+async function pair(browser, query, there, all) {
+  const { p, errors } = await open(browser, `${query}&q=low`, { before: METER });
+  await p.evaluate(async (there) => {
+    const o = window.orbitSketch, until = (test, by) => { const f = new Function('s', 'k', `return ${test};`); for (let n = 0; !f(o.core.s, o.core.deck || {}) && n < 4e6; n += by) o.core.step(by); };
+    Object.defineProperty(o.state, 'debt', { get: () => 0, set: () => {} });   // the flight stands but for what is stepped here
+    const steps = new Function('o', 'until', there)(o, until) || 0;
+    await window.idle(2);
+    for (let i = 0; i < steps; i += 10) { o.core.step(10); await window.idle(1); }   // flown on frame by frame: the page keeps the way it came
+    await window.idle(3);
+    await window.glMeter.caught();
+  }, there);
+  const seen = await p.evaluate((all) => {
+    const o = window.orbitSketch, gl = o.renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, time = performance.now();
+    o.craft.group.traverse((m) => { if (m.isPoints || m.isSprite) m.visible = false; });
+    const shot = () => { window.glMeter.run(1, 0); const px = new Uint8Array(w * h * 4); o.renderer.setRenderTarget(null); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; };
+    shot();
+    const a = shot(), again = shot(), was = new Function('o', all)(o), b = shot();
+    let off = 0, lit = 0, most = 0, self = 0;
+    for (let i = 0; i < a.length; i++) { if (i % 4 === 3) continue; if (Math.abs(a[i] - b[i]) > 3) off++; if (a[i] !== again[i]) self++; if (a[i] > 12) lit++; most = Math.max(most, Math.abs(a[i] - b[i])); }
+    return { off: off / (w * h), self: self / (w * h), lit: lit / (w * h), most, was, time };
+  }, all);
+  assert.deepEqual(errors, []);
+  await p.close();
+  return seen;
+}
+
+test('what is left out is what cannot be seen: the sky behind the Ring\'s walls, the shock sheets square on, the vapour\'s box', { skip: why, timeout: 600000 }, async () => {
+  const browser = await chromium.launch({ args: ARGS });
+  try {
+    for (const [name, query, there, all] of [
+      // (the sky for once a sheet of magenta: a piece of black night missing would be told by nobody)
+      ['on the pad, the sky over the walls\' tops, with the whole far scene drawn', 'at=775', "o.command('approach'); until('s.portRange < 5', 50); o.command('deck'); until('k.phase === 7 && s.auto === 0', 25); o.state.view = 0; Object.assign(o.ctx.input.look, { az: 0, el: -0.3, dist: 60 }); const E = o.earth, m = E.low.clone(); m.fragmentShader = 'void main() { gl_FragColor = vec4(1.0, 0.0, 1.0, 1.0); }'; const sky = new E.lowMesh.constructor(E.lowMesh.geometry, m); sky.frustumCulled = false; sky.renderOrder = 1e6; o.ctx.far.add(sky);",
+        "const far = o.ctx.far, draw = o.renderer.render; let n = 0; const add = o.pipeline.render; o.pipeline.render = function (fn, ...a) { return add.call(this, () => { const c = o.ctx.camera, was = [c.near, c.far]; c.near = 1e4; c.far = 1e8; c.updateProjectionMatrix(); draw.call(o.renderer, far, c); [c.near, c.far] = was; fn(); }, ...a); }; return 'drawn';"],
+      ['a second past Mach 1, with every cell of the sheets sent', '', "o.state.view = 0; Object.assign(o.ctx.input.look, { az: 1.2, el: 0.05, dist: 60 }); until('s.mach >= 1', 1); return 150;",   // (past the crossing in one go, or the page's own camera falls back from it)
+        "const F = o.ctx.boom.fronts, was = F.sheets.map((s) => s.g.drawRange.count).join(' '); F.cells = function (d, g) { const { rings, around } = this, x = g.index.array; let k = 0; for (let r = 0; r < rings - 1; r++) for (let j = 0; j < around - 1; j++) { const a = r * around + j, b = a + 1, c = a + around, e = c + 1; for (const v of [a, c, b, b, c, e]) x[k++] = v; } g.setDrawRange(0, k); g.index.needsUpdate = true; return k; }; return was;"],
+      ['the same, with the vapour looked through in its whole box', '', "o.state.view = 0; Object.assign(o.ctx.input.look, { az: 1.2, el: 0.05, dist: 60 }); until('s.mach >= 0.97', 1); return 60;",
+        "const V = o.ctx.boom.vapour, on = V.mesh.visible; V.box = function () { const p = this.mesh.geometry.attributes.position, was = this.corners; for (let i = 0; i < p.count; i++) p.setXYZ(i, -6 + 13 * Math.sign(was[3 * i]), 0.35 + 14 * Math.sign(was[3 * i + 1]), 14 * Math.sign(was[3 * i + 2])); p.needsUpdate = true; }; return on ? 'there' : 'none';"],
+    ]) {
+      const r = await pair(browser, query, there, all);
+      assert.ok(r.lit > 0.2, `${name}: there is a picture (${r.lit.toFixed(2)})`);
+      assert.ok(r.off <= 0.0005 + r.self, `${name}: ${(100 * r.off).toFixed(3)} % of it is otherwise, by ${r.most} at the most (${(100 * r.self).toFixed(3)} % from one frame to the next); ${r.was}`);
+      assert.ok(!/none|Infinity/.test(r.was), `${name}: there is nothing of it there (${r.was})`);
+    }
+  } finally { await browser.close(); }
+});

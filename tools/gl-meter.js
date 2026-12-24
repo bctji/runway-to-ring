@@ -84,9 +84,10 @@
   };
   // The page's frames stopped, and run by hand: run(n) draws n of them and gives each one's milliseconds, its drawing waited for.
   M.hold = () => { kept = kept || []; };
+  M.caught = async () => { M.hold(); while (!kept.length) await new Promise((done) => setTimeout(done, 5)); };   // and the next one is in hand
   M.run = (n, step = 1000 / 60) => {
     const out = [];
-    stamp = Math.max(stamp, now());
+    if (step > 0 || !(stamp > 0)) stamp = Math.max(stamp, now());   // a step of nought: the page's clock stands
     for (let k = 0; k < n; k++) {
       const cbs = kept;
       kept = [];

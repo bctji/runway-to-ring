@@ -64,7 +64,7 @@ const READ = (n) => `(() => {
 })()`;
 
 // The frames held and drawn by hand, each waited for: two to warm it, then n, whose middle one counts.
-const TIME = (n) => `(() => { glMeter.hold(); return new Promise((done) => setTimeout(() => { glMeter.run(2); const xs = glMeter.run(${n}).sort((a, b) => a - b); done({ ms: xs[xs.length >> 1], least: xs[0], most: xs[xs.length - 1] }); }, 50)); })()`;
+const TIME = (n) => `(async () => { await glMeter.caught(); return new Promise((done) => setTimeout(() => { glMeter.run(2); const xs = glMeter.run(${n}).sort((a, b) => a - b); done({ ms: xs[xs.length >> 1], least: xs[0], most: xs[xs.length - 1] }); }, 50)); })()`;
 
 async function flightOf(browser, name, page, flight, { tier, size, want, n, log, time = false, deep = false }) {
   const made = [];
