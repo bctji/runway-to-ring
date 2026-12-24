@@ -21,8 +21,8 @@ In Unreal all of it is C++, and can be the faster for it. (Their project is thei
    worth more than a smaller one that cannot. With the doors a guest needs: begin anywhere on the Earth at a place, a heading, a height and a speed; the
    ground's height asked of the host.
 4. **`Unreal/`, the plugin cut down to the craft**: a pawn that can be dropped into any map, first and third person, keyboard, mouse and pad, the head-up display, the
-   plume, the vapour, the sonic boom, the guard's signs; a console command that starts it. For 5.3 and up as far as can be told from the documentation;
-   where versions part, both ways are written.
+   plume, the vapour, the sonic boom, the guard's signs; a console command that starts it. **For Unreal Engine 5.8, exactly** (the owner,
+   2026-12-24): what 5.8's documentation says is what is written, with no second way for other versions.
 5. **`Ideas/`**: each idea on a page or two in plain words with its formulas and its numbers, so that an agent could write its own from them: a fighter's hands (rates, no
    limits); the promise the guard keeps and why it holds (a step stands only if a way out remains from where it leads); the recovery; what the craft does past
    the stall; how the bells, the swivel and the small thrusters share a turn; the speed of sound by the air's temperature, and the boom; the plume by the
