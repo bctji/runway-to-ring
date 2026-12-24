@@ -6,6 +6,7 @@ import { RE, add, dot, scale, siteAxes, sub, three, unit } from './frames.js';
 import { FANS, GREAT, LEVEL, REACH, SEA_OUT, TO_SHORE, alongShore, crestAhead, ecefOf, fanFor, frameAt, greatAt, onLevel, phasesAt, ripples, toSite } from './sea-level.js';
 import { KIND, RIG_OUT, boxesOf } from './rig-shape.js';
 import { Rig } from './rig-view.js';
+import { Spindrift, Spray, jetOn, pressOn, raised } from './sea-spray.js';
 import { Water, heightsDrawn } from './sea-water.js';
 
 const MARGIN = 65000;          // m past where the waves are gone: the water is made when the eye comes so near, for that is as far out as it is laid
@@ -61,7 +62,7 @@ export const sea = {
     // low over it by hand there is nowhere for the flight director to show the way to, and its instrument would cover the water (fd-view.js)
     ctx.atSea = this.k.near > 0 && ctx.s.alt < 3000 && Math.round(ctx.s.auto) === ctx.AUTO.off;
     const at = this.at = onLevel(ecefOf(ctx.cam, this.site)), near = ctx.alt < SEEN[1] && dot(ecefOf(ctx.cam, this.site), this.site.up) > 0 && Math.hypot(...at) < REACH.gone + MARGIN && at[1] < REACH.north + MARGIN && at[0] > REACH.west - MARGIN;
-    if (!near) { if (this.water) this.water.mesh.visible = false; if (this.rig) this.rig.group.visible = this.rig.flame.visible = false; return; }
+    if (!near) { if (this.water) this.water.mesh.visible = false; if (this.rig) this.rig.group.visible = this.rig.flame.visible = false; if (this.spray) this.spray.mesh.visible = this.drift.mesh.visible = false; return; }
     const tier = ctx.quality.name;
     if (!this.water || this.tier !== tier) {
       this.water?.dispose();
@@ -71,6 +72,11 @@ export const sea = {
       this.water = new Water(ctx.renderer, ctx.earth.uniforms, this.waves, { around, out, small: SMALL[tier] ?? 256, foam: FOAMS[tier] ?? 512, anisotropy: Math.min(ctx.quality.anisotropy, ctx.renderer.capabilities.getMaxAnisotropy(), 8) });
       this.tier = tier;
       ctx.near.add(this.water.mesh);
+      this.spray?.dispose();
+      this.drift?.dispose();
+      this.spray = new Spray(ctx.earth.uniforms, this.water.uniforms, { low: 260, medium: 900 }[tier] ?? 1500);
+      this.drift = new Spindrift(ctx.earth.uniforms, this.water.uniforms, tier === 'low' ? 110 : 220);
+      ctx.near.add(this.spray.mesh, this.drift.mesh);
     }
     const F = frameAt(ctx.cam, this.site), u = this.water.uniforms, t = ctx.s.t;
     this.water.mesh.visible = true;
@@ -100,10 +106,60 @@ export const sea = {
       const near = Math.max(-GREAT.gone, Math.min(GREAT.gone, aside));
       u.uRidge.value.set(near, Math.max(12, 0.05 * Math.hypot(off - crestAhead(near), aside - near)));
     }
+    this.craft(ctx, F, u);
+    this.drift.update(t, k);
+    this.spray.update(t, three(ctx.cam));
     // the small waves and the foam, which lie on the water and not on the ground: the shaders count from the eye's place on the level, and what they
     // look up is taken back by what the great wave has carried on, there and not here
     const fwd = this.v.set(0, 0, -1).applyQuaternion(ctx.camera.quaternion).toArray(), e = dot(fwd, three(F.east)), n = dot(fwd, three(F.north)), flat = Math.hypot(e, n) || 1;
     this.water.before(ctx.renderer, t, F.at, [(300 * e) / flat, (300 * n) / flat], this.stirs(ctx, F));
+  },
+
+  // The craft over the water: its shadow, the dish its jets dig, and the spray it raises, by the core's readouts.
+  craft(ctx, F, u) {
+    const s = ctx.s, k = this.k, over = k.over, low = over < 400 && s.crashed < 0.5, c = ctx.craft;
+    const fwd = three(ctx.axes.fwd), right = three(ctx.axes.right), down = three(ctx.axes.down), up = three(F.up), P = three(ctx.P), cam = three(ctx.cam), from = sub(P, cam);
+    // the sheet the craft's shade is drawn on elsewhere lies flat, and the water does not
+    const sheet = c && c.contact;
+    if (sheet) { sheet.visible = false; u.uPlan.value = sheet.material.uniforms.uPlan.value; }
+    u.uCraft.value.set(...from, low && sheet ? 1 : 0);
+    u.uCraftX.value.set(...fwd);
+    u.uCraftY.value.set(...down.map((v) => -v));
+    u.uCraftZ.value.set(...right);
+    const dt = this.t === undefined ? 0 : s.t - this.t;
+    this.t = s.t;
+    this.wake = [];
+    u.uDish.value.w = 0;
+    if (!low) return;
+    // the drive's jet: aft along the body, or turned down by the swivel, from the bells' mouths or, all the way down, from the middle
+    const turn = ((ctx.core.deck && Number.isFinite(ctx.core.deck.nozzle) ? ctx.core.deck.nozzle : 0) * Math.PI) / 180, way = fwd.map((v, i) => -v * Math.cos(turn) + down[i] * Math.sin(turn));
+    const mouth = P.map((v, i) => v - fwd[i] * 17.8 * Math.cos(turn) ** 2 + down[i] * 1.1), below = -dot(way, up), rise = dot(sub(mouth, P), up), jet = jetOn({ over: over + rise, down: below, thrust: s.throttle * 706e3 });
+    const struck = jet.way < 400 ? mouth.map((v, i) => v + way[i] * jet.way) : P, foot = P.map((v, i) => v - up[i] * over);
+    const spin = this.pace(ctx, P, up), fast = Math.hypot(...spin), side = unit([spin[1] * up[2] - spin[2] * up[1], spin[2] * up[0] - spin[0] * up[2], spin[0] * up[1] - spin[1] * up[0]].map((v) => v || 1e-9));
+    const press = pressOn({ over, load: s.mass * 9.8 * Math.min(3, Math.max(0, s.g)), mach: s.mach });
+    const [E, N] = [three(F.east), three(F.north)], there = (p) => { const r = sub(p, cam); return [dot(r, E), dot(r, N)]; };
+    if (jet.push > 200 && jet.way < 200) {
+      const at = there(struck), q = jet.push, deep = Math.min(2.6, q / 9800 * 1.6) * Math.min(1, below * 1.4);
+      u.uDish.value.set(at[0], at[1], Math.max(1.5, jet.wide * 1.25), deep);
+      u.uDishTime.value = s.t % 1000;
+      const white = raised(q);
+      if (white > 0.05) for (let i = 0; i < 5; i++) { const a = (i / 5) * 2 * Math.PI + 1.7 * s.t; this.wake.push([at[0] + Math.cos(a) * jet.wide * 1.5, at[1] + Math.sin(a) * jet.wide * 1.5, jet.wide * 1.1, 0.95 * white]); }
+    }
+    const much = raised(press);
+    if (much > 0.02 && fast > 40) {   // foam along the track, as far as it went in this frame
+      const steps = Math.min(8, Math.max(1, Math.ceil((fast * Math.max(dt, 0.001)) / 7))), dir = spin.map((v) => v / fast), at = there(foot), d = [dot(dir, E), dot(dir, N)], w = 5 + 0.25 * over;
+      for (let i = 0; i < steps; i++) { const b = 8 + (fast * dt * i) / steps; this.wake.push([at[0] - d[0] * b, at[1] - d[1] * b, w, 0.85 * much]); }
+    }
+    this.spray.raise({ t: s.t, dt, up, over, jet, struck, foot, press, mach: s.mach, fast, way: spin, side, slip: spin.map((v) => v * 0.15), along: E, aside: N }, ctx.quality.name === 'low' ? 0.4 : 1);
+  },
+
+  // The craft's velocity over the water, three.js's axes, m/s: by where it was a moment ago, for the core gives its place.
+  pace(ctx, P, up) {
+    const s = ctx.s, was = this.was;
+    if (was && s.t > was.t && s.t - was.t < 0.6) this.speed = P.map((v, i) => (v - was.P[i]) / (s.t - was.t));
+    else if (!was || s.t !== was.t || !this.speed) { const f = three(ctx.axes.fwd), v = Math.sqrt(Math.max(0, s.tas * s.tas - s.vs * s.vs)), flat = unit(f.map((x, i) => x - up[i] * dot(f, up))); this.speed = flat.map((x) => x * v); }
+    if (!was || s.t !== was.t) this.was = { t: s.t, P };
+    return this.speed;
   },
 
   // What stirs the water, m from the eye's place: the platform's legs, where the waves run past them.
@@ -115,7 +171,7 @@ export const sea = {
       const x = s * TO_SHORE[0] + aside * TO_SHORE[1], y = s * TO_SHORE[1] - aside * TO_SHORE[0];
       out.push([x - F.at[0], y - F.at[1], 3.6, 0.95]);
     }
-    return out;
+    return [...out, ...(this.wake || [])];
   },
 
   // The platform, from the eye: made when it first comes into sight.
@@ -141,6 +197,11 @@ export const sea = {
     U.uCrest.value.set(k.wave > 0 ? -k.waveCrest : 1e6, 0);
     U.uPixel.value = ((ctx.camera.fov * Math.PI) / 180) / ctx.renderer.domElement.height;
     const high = Math.asin(Math.max(-1, Math.min(1, dot(sun, three(F.up))))), dark = U.uDark.value = 1 - Math.min(1, Math.max(0, (high + 0.05) / 0.2));
+    if (k.wave > 0 && this.spray) {   // where the great wave meets it
+      const eta = k.waveEta, C = three(ctx.cam), dt = this.burstAt === undefined ? 0 : ctx.s.t - this.burstAt;
+      this.burstAt = ctx.s.t;
+      this.spray.burst(ctx.s.t, dt, eta, (al, h, as) => [0, 1, 2].map((i) => C[i] + at[i] + x[i] * al + y[i] * h + z[i] * as), x, y);
+    }
     if (gone) return;
     const t = ctx.s.t, flicker = 0.85 + 0.1 * Math.sin(t * 9.1) + 0.08 * Math.sin(t * 23.7 + 1);
     U.uFlame.value.w = flicker;
