@@ -35,6 +35,11 @@ takes to just miss, by a recovery built into it. The rest is left to us.
    begun at 150 m becomes a pull-out that misses the ground by metres, and the stunt's rest is the pilot's again.
 5. **What must not change:** every crew's flight, to the bit (7b2cae00, the fingerprint); the core's own default; replays.
 
+6. **Nor into anything that stands.** The owner says the ground, mountains, terrain. The Earth here is smooth, but the downtowns' towers, the sheds, the houses and
+   the trees are drawn, and today the craft goes through them. The integrating session makes them solid in the core (`core/skyline.cpp`) and has the guard keep
+   the craft off them, over or between, for flying between towers is a stunt too: its changes are in `judge()` and in when it looks again near a
+   downtown, nowhere else in `core/guard.cpp`.
+
 ## Who
 
 thrust-vectoring (it wrote the air past the stall and owns `pilot()`), with the guard's bounds; the page's words, help and START AT 2
