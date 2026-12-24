@@ -45,7 +45,7 @@ export const sea = {
   },
 
   // The water's height under a point of the site frame now, as the core has it, m over the sphere.
-  under(ctx, p) {
+  waterUnder(ctx, p) {
     const e = ecefOf(p, this.site), r = Math.hypot(...e);
     return ctx.core.m._oc_sea_at((Math.asin(e[2] / r) * 180) / Math.PI, (Math.atan2(e[1], e[0]) * 180) / Math.PI);
   },
@@ -53,7 +53,7 @@ export const sea = {
   // The eye over the waves, whoever placed it, and never in one.
   pose(ctx, base, { up }) {
     if (ctx.s.alt > 400 || !(this.k.near > 0)) return null;
-    const e = ecefOf(base.eye, this.site), high = Math.hypot(...e) - 6371000, low = this.under(ctx, base.eye) + EYE_OVER;
+    const e = ecefOf(base.eye, this.site), high = Math.hypot(...e) - 6371000, low = this.waterUnder(ctx, base.eye) + EYE_OVER;
     if (high >= low) return null;
     return { ...base, eye: add(base.eye, scale(up, low - high)) };
   },

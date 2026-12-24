@@ -121,16 +121,16 @@ export function takeoffText(s, d) {
 // The status line: the crew's phases, the pilot's deck hold, on the deck; null leaves the others' lines.
 // ladder: whether the way down the ladder is open here (the open Ring).
 export function deckStatus(s, d, touch = false, ladder = false) {
-  const k = touch ? { take: 'CREW: take the controls' } : { take: 'Space: take the controls' };
+  const k = touch ? { take: 'CREW: take the controls', long: 'CREW: take the controls · TIME +: faster' } : { take: 'Space: take the controls', long: 'Space: take the controls · .: faster' };   // long: minutes of it
   const phase = round(d.phase), auto = round(s.auto);
   if (s.crashed > 0) return null;   // a crash is docking's to say: it keeps the record of what hit what
   const pad = padName(round(d.pad));
   const left = d.planTime >= 0 ? ` · ${d.planTime.toFixed(0)} s` : '';
   if (auto === AUTO.deck) {
     switch (phase) {
-      case DECK_PH.transfer: return { line: `DECK · ${fmtDistance(s.portRange)} to the hold point`, hint: k.take };
+      case DECK_PH.transfer: return { line: `DECK · ${fmtDistance(s.portRange)} to the hold point`, hint: k.long };
       case DECK_PH.depart: return { line: `DECK · OUT INTO THE RING · ${pad}${left}`, hint: k.take };
-      case DECK_PH.wait: return { line: `DECK · COAST · ${pad}${left} · the deck by at ${Math.abs(d.along).toFixed(0)} m/s`, hint: k.take };
+      case DECK_PH.wait: return { line: `DECK · COAST · ${pad}${left} · the deck by at ${Math.abs(d.along).toFixed(0)} m/s`, hint: k.long };
       case DECK_PH.glide: return { line: `DECK · FINAL · ${pad} ${fmtDistance(d.s)} · ${Math.abs(d.along).toFixed(0)} m/s against the deck · swivel ${d.nozzle.toFixed(0)}°${left}`, hint: k.take };
       case DECK_PH.hover: return { line: `DECK · HOVER over ${pad} · ${d.height.toFixed(1)} m`, hint: k.take };
       case DECK_PH.descend: return { line: `DECK · DESCENDING onto ${pad} · ${(d.height - 3).toFixed(1)} m · ${Math.abs(d.vertical).toFixed(2)} m/s`, hint: k.take };
@@ -141,7 +141,7 @@ export function deckStatus(s, d, touch = false, ladder = false) {
     switch (phase) {
       case DECK_PH.lift: return { line: `TAKE-OFF · LIFT · ${d.height.toFixed(1)} m over ${pad}`, hint: k.take };
       case DECK_PH.climb: return { line: `TAKE-OFF · CLIMB · ${fmtDistance(d.height)} over the floor · swivel ${d.nozzle.toFixed(0)}°${left}`, hint: k.take };
-      case DECK_PH.coast: return { line: `TAKE-OFF · COAST · ${fmtDistance(s.portRange)} to the hold point${left}`, hint: k.take };
+      case DECK_PH.coast: return { line: `TAKE-OFF · COAST · ${fmtDistance(s.portRange)} to the hold point${left}`, hint: k.long };
       case DECK_PH.arrive: return { line: `TAKE-OFF · ARRIVE · ${fmtDistance(s.portRange)} to the hold point${left}`, hint: k.take };
       default: return { line: `TAKE-OFF · ${PHASE_LABELS[phase] || ''}`, hint: k.take };
     }
