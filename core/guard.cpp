@@ -43,9 +43,12 @@ const double SHUT = 1.2, SHUT_PATH = -0.25;      // the drive shut diving steepe
 // The last is for a craft that falls out of space: broadside to the wind, on the drive, until it comes down no faster than the third number, m/s,
 // whatever the wing would give. The wing is asked for LOAD at the most, and to stop three and a half kilometres a second in the thirty of air there
 // are takes twenty g: across the wind the air gives that by itself.
-struct Way { double wing; bool inward; double falls; };
-const Way WAYS[] = {{1.0, true, 1e9}, {3.0, false, 1e9}, {0.4, true, 1e9}, {1.0, true, 250}};
-const int ACROSS = 3;
+// And one for between walls: wings level first and only then the pull (its last two numbers, as OPENS and OPEN), for a pull begun while the craft still rolls
+// upright goes sideways, into a wall that the roll by itself would never have touched. (Without it a roll in a street of towers was taken from the
+// pilot 33 times in 34, and with nobody taking it none of the 34 touched one: the play-test, 2026-12-24.)
+struct Way { double wing; bool inward; double falls, opens, open; };
+const Way WAYS[] = {{1.0, true, 1e9, OPENS, OPEN}, {3.0, false, 1e9, OPENS, OPEN}, {0.4, true, 1e9, OPENS, OPEN}, {1.0, true, 250, OPENS, OPEN}, {1.0, true, 1e9, 0.80, 0.97}};
+const int ACROSS = 3, LEVEL_FIRST = 4;
 const double LEAN_LEAST = 0.2, NOSE_LEAVES = 8 * D2R;   // rad: how far ahead of straight up the thrust leans at the least while the craft climbs on it; and the pitch it goes ahead at
 const double BELLS_LIT = 0.3;                    // of the lever: the drive open enough for hands to turn the craft on it
 const double WING_FLIES = 1.7;                   // g: what the wing must be able to give for the craft to go back to a pilot
@@ -85,6 +88,8 @@ const double WHOLE_TO = std::cos(ALPHA_BURST), WHOLE_FAST = std::cos(ALPHA_FAST)
 const double SWING = std::sin(tv::GIMBAL_MAX), SWIFT = tv::GIMBAL_RATE / tv::GIMBAL_MAX;   // the bells at their stops, by the sine; and how many times that they turn in a second
 const double BEND = 0.10;                        // rad: how far the craft or its path may turn in one
 const double STEP_LEAST = 0.05, STEP_MOST = 0.3, STEP_LAST = 0.03;   // s
+const double STEP_SWIFT = 400;                   // m/s: faster than this its longest step grows shorter as the speed grows: the wing takes up its load in tenths of a second there, and
+                                                 // in steps of three the look had it pulling two g more than it did (a hand held forward from the entry down, 2026-12-24: sixty metres short at 1,700 m/s)
 const double STEADY = 0.7, STEADY_SLIP = 0.3;    // rad/s and rad: turning or sliding faster than this a craft that climbs is not out of it yet
 const double REACH = 18.1;                       // m: no part of the craft is further from its centre of mass
 
@@ -392,7 +397,7 @@ Ask pullOut(const Ride& b, const Sky& a, const Feel& f, double over, double time
     const double off = rises(b, a, f, over, &push) - b.v.z, most = std::sin(ATTACK);
     const double ease = clampd(EASE * std::sqrt(std::fmax(0.0, std::fmin(f.most.y, -f.least.y))), EASE_LEAST, EASE_MOST);
     const double hold = a.weight * std::sqrt(std::fmax(0.0, 1 - climbs * climbs)), pull = clampd(hold + push + ease * off, 0, LOAD * G0);
-    const double sine = sineFor(pull * a.mass / f.qS, f.mach, most) * grab((upright - OPENS) / (OPEN - OPENS));
+    const double sine = sineFor(pull * a.mass / f.qS, f.mach, most) * grab((upright - WAYS[a.way].opens) / (WAYS[a.way].open - WAYS[a.way].opens));
     const double cosine = std::sqrt(1 - sine * sine);
     double more = std::atan2(sine * f.c - cosine * f.s, cosine * f.c + sine * f.s);   // attack still to take up
     if (over < 25 && upright > 0.7) {   // near the ground the nose goes no higher than the tail has room for, unless it takes that to stay up
@@ -637,7 +642,7 @@ Look lookAhead(Ride b, Sky a) {
         if (b.v.z > 1 && acc.z > 0 && (k.doing == OC_GUARD_DO_EASE || (k.doing == OC_GUARD_DO_STAND && b.v.z > CLIMB_LEAST)) && norm(b.w) < STEADY && std::fabs(sideways) < STEADY_SLIP && passes(b, a)) break;
         // a landing is sure once the sink is steady, with height over what the flare will want
         if (a.plan == LAND && k.doing == OC_GUARD_DO_FLARE && acc.z > -1 && (b.v.z > 0 || over - 3.5 - flareNeeds(-b.v.z) > 4)) break;
-        double dt = clampd(BEND / (norm(b.w) + norm(k.w - b.w) + norm(acc) / swift), STEP_LEAST, STEP_MOST);
+        double dt = clampd(BEND / (norm(b.w) + norm(k.w - b.w) + norm(acc) / swift), STEP_LEAST, STEP_MOST * std::fmin(1.0, STEP_SWIFT / swift));
         if (a.plan != OUT) dt = std::fmin(dt, std::fmax(STEP_LAST, 0.25 * (over - 3) / std::fmax(1.0, -b.v.z)));   // down to the wheels in ever shorter ones
         const double half = dt / 2, wasOver = over, wasSink = -b.v.z;
         ++guardSteps;
@@ -845,6 +850,7 @@ Verdict judgeAs(Ride b, Sky a, double floor, bool best) {   // best: not the fir
     const int side = l.round, kind = l.kind;
     if (side && (best || !good(l, a, floor))) tries(0, -side);   // nearly upside down: the other way round
     for (int other = 1; other < ACROSS && kind == SLOW && (best || !good(l, a, floor)); ++other) tries(other, 0);
+    if ((a.town >= 0 || a.needs > 0) && !good(l, a, floor)) tries(LEVEL_FIRST, side);
     if (b.v.z < -WAYS[ACROSS].falls && l.low < 0) tries(ACROSS, 0);   // when all the others strike, and never waited for: begun late enough it is four hundred g
     return {l, OUT, way, round, way != ACROSS && good(l, a, floor), l.low - std::fmin(floor, keepOf(l, a)), keepOf(l, a)};
 }
