@@ -352,6 +352,22 @@ void heldDownAtIt() {   // the stick forward for two minutes, wheels up and whee
     say("the stick held forward over it", f);
     CHECK(f.crashed == 0 && f.wet == 0, "%d wrecked, %d wet", f.crashed, f.wet);
     CHECK(f.least < 9, "never nearer than %.1f m: it is kept off more than it need be", f.least);
+    // what that rests on, for no flight meets the highest crest there can be: the level it takes the sea for and what it keeps over any ground are together more
+    const double kept = oc::seaKept(gulf().u * oc::RE, 0), keeps = 3.0;
+    oc::writeOut();
+    CHECK(kept + keeps > oc_sea_out()[OC_SEA_MOST] + 0.3 && oc_guard_out()[OC_GUARD_KEEP_M] >= keeps, "%.2f and %.2f under a crest of %.2f", kept, oc_guard_out()[OC_GUARD_KEEP_M], oc_sea_out()[OC_SEA_MOST]);
+    // let down onto it as onto a runway, on its wheels, with a steady hand: a landing anywhere else, and none here
+    Tally g;
+    for (int i = 0; i < 12; ++i) {
+        Dice d(300 + i);
+        const double sinks = d(0.8, 3.5), speed = d(72, 100), from = d(15, 40);
+        put(d(-60000, 60000), d(-60000, 30000), from, speed, d(0, 2 * oc::PI), 0, 0, 6000, d(1000, 70000));
+        oc::g.gear = oc::hands.gearDown = 1;
+        oc_guard(1);
+        fly(g, 45, [&](double at) { level(from - sinks * at, speed); });
+    }
+    say("let down onto it on its wheels", g);
+    CHECK(g.crashed == 0 && g.wet == 0 && g.taken == g.flights, "%d wrecked, %d wet, taken in %d", g.crashed, g.wet, g.taken);
 }
 
 // Ten metres over it at two hundred metres a second, on purpose, by a hand that can: a stunt, and nobody's business.
@@ -378,13 +394,16 @@ void itsReplays() {
         put(3000, -8000, 60, 180, 1.0, 0, 0, 15000, 12000);
         oc_guard(1);
         Dice d(5);
-        std::vector<unsigned> marks;
+        std::vector<unsigned> marks;   // the flight's hash, and the water's own readouts, for the flight alone would not tell
         for (int k = 0; k < 60; ++k) {
             oc::hands.pitch = d.stop();
             oc::hands.roll = d.stop();
             oc::hands.throttle = d.u();
             for (int left = 50; left > 0; left -= piece) { oc_step(std::min(piece, left)); if (piece < 50) { oc::writeOut(); oc_sea_at(28.8, -94.5); } }
             marks.push_back(oc_hash());
+            unsigned h = 2166136261u;
+            oc::hashDoubles(h, oc_sea_out(), oc_sea_out_len());
+            marks.push_back(h);
         }
         return marks;
     };

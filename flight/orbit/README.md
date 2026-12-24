@@ -1118,13 +1118,13 @@ What it draws within reach of the craft stands no more than a hand's breadth ove
 table, takes the Sun off the facets that face it, and stands in the globe's own air; a wave too small or too far off for a pixel to tell is not left out but counted, as roughness, so that
 far off, and from high up, it goes over into the globe's sea and no edge shows.
 
-From the tests (`test/test_sea.cpp`, 10; `web/test/sea.test.mjs`, 7), each shown able to fail:
+From the tests (`test/test_sea.cpp`, 10; `web/test/sea.test.mjs`, 7), shown able to fail by breaking the code one way at a time (20 ways; three went unnoticed at first, and their tests ask more now):
 
 | | |
 |---|---|
 | the surface, 400,000 places and times | from −3.33 to 4.04 m, never over the 4.97 all its crests could make; 3.5 m from trough to crest as the highest third is reckoned; never steeper than 0.25, nor rising faster than 3.0 m/s |
 | a child at the keys over it, the wheels thrown up and down too | without the guard 28 of 30 flights end in it; with it none of 160, 107 minutes, 3.68 m from the water at the least |
-| the stick held forward for two minutes, wheels up and down | none of 16 wet; 4.71 m |
+| the stick held forward for two minutes, wheels up and down; let down onto it as onto a runway | none of 16 wet, 4.71 m; none of 12, taken in each, 2.62 m |
 | level ten to twelve metres over it, 130 to 280 m/s | never met the guard; 4.95 m from a crest at the least |
 | the page's height against the core's | the same to a millionth of a metre; the shader's to 2 cm |
 | what is drawn over what is solid, near the craft | 7.8 cm at the most at low, 2.3 at medium, 0.9 at high |
