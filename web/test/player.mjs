@@ -43,3 +43,16 @@ export function alongLine(s, line, ahead = 400) {
   const on = Math.min(len + 2000, along + Math.max(ahead, 1.25 * Math.abs(off)));   // far off it, it comes in at a slant
   return { along, off, len, at: [line.from[0] + u[0] * on, line.from[1] + u[1] * on, line.alt] };
 }
+
+// One who comes straight round: out of one street, half a circle low down, and in at the next, that far off. rows: the streets, { v, dir }: m north of the
+// town's middle, along its own ways, and which way it is flown, 1 east, -1 west. town: { mid: [e, n], turn }. edge: how far from the middle it turns, m.
+export function racer(s, h, m, { rows, town, alt = 80, speed = 140, edge = 620 }) {
+  const uv = (u, v) => [town.mid[0] + u * Math.cos(town.turn) - v * Math.sin(town.turn), town.mid[1] + u * Math.sin(town.turn) + v * Math.cos(town.turn)];
+  if (m.row === undefined) { m.row = 0; m.on = true; }
+  const row = rows[m.row], next = rows[(m.row + 1) % rows.length], a = uv(-edge * row.dir, row.v), b = uv(edge * row.dir, row.v);
+  const u = [(b[0] - a[0]) / (2 * edge), (b[1] - a[1]) / (2 * edge)], x = s.siteE - a[0], y = s.siteN - a[1], along = x * u[0] + y * u[1], off = x * u[1] - y * u[0];
+  if (m.on && along > 2 * edge - 20) { m.row = (m.row + 1) % rows.length; m.on = false; m.at = uv(-edge * next.dir, next.v); player(s, h, m, { at: [...m.at, alt + 20], speed }); return; }
+  if (m.on) { const on = along + Math.max(260, 1.25 * Math.abs(off)); player(s, h, m, { at: [a[0] + u[0] * on, a[1] + u[1] * on, alt], speed }); return; }
+  player(s, h, m, { at: [...m.at, alt + 10], speed });
+  if (Math.hypot(s.siteE - m.at[0], s.siteN - m.at[1]) < 130 || (Math.cos((m.track ?? 0) - Math.atan2(u[0], u[1])) > 0.86 && Math.abs(off) < 150)) m.on = true;
+}

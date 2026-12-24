@@ -1,0 +1,60 @@
+#!/usr/bin/env node
+// game-shots.mjs — stills of the game as it is played, on the built page: a chain at its height between the towers, the guard's save of it, one that
+// was banked, and a job's ending. The craft is flown by the tests' made-up pilots (test/player.mjs) put into the page: the hands are theirs, the rest is
+// the page's own. The clock is tools/play.mjs's. MIT.
+//
+//   NODE_PATH=$(npm root -g) node flight/orbit/web/tools/game-shots.mjs [--q low|medium|high] [--size 1366x641] [--only chain,saved,banked,ending] [--out <folder>]
+//
+// Some twenty seconds each at low, drawn in software.
+
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { parseArgs } from 'node:util';
+import { play } from '../../tools/play.mjs';
+
+const { values: v } = parseArgs({ options: { q: { type: 'string', default: 'low' }, size: { type: 'string', default: '1366x641' }, only: { type: 'string', default: 'chain,saved,banked,ending' }, out: { type: 'string', default: 'game-shots' } } });
+const PILOTS = readFileSync(new URL('../test/player.mjs', import.meta.url), 'utf8').replace(/^export /gm, '');
+const TOWN = '{ mid: [21143, -14922], turn: 7.84 * Math.PI / 180 }';   // Dallas, by its towers (game.test.mjs)
+
+// A pilot at the page's hands: `flies` is the body of a function of the readouts, the hands and the pilot's own notes, asked ten times a second.
+const seat = (p, flies) => p.evaluate(([pilots, town, body]) => {
+  const o = window.orbitSketch, input = o.ctx.input, real = input.poll.bind(input), m = {}, hand = new Function('s', 'h', 'm', 'o', `${pilots}\nconst town = ${town};\n${body}`);
+  let last = -1;
+  const held = { ...input.hands };   // the keys, which nobody presses, would let go of the stick at every frame between
+  input.poll = (dt) => {
+    const k = real(dt);
+    if (document.body.classList.contains('ended')) return k;
+    if (o.core.s.t - last > 0.0999) { last = o.core.s.t; hand(o.core.s, held, m, o); }
+    Object.assign(input.hands, held);
+    return k;
+  };
+}, [PILOTS, TOWN, flies]);
+// What was banked or lost rises and falls by the browser's own clock, which has long gone on by the time a picture is drawn: put back to so many s in.
+const told = (p, at) => p.evaluate((ms) => { const e = document.querySelector('#nerve .over'); e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; for (const a of e.getAnimations()) { a.pause(); a.currentTime = ms; } }, at * 1000);
+const RACER = (second, speed) => `racer(s, h, m, { town, rows: [{ v: -142.5, dir: -1 }, { v: ${second}, dir: 1 }], speed: ${speed} });`;
+
+const SHOTS = {
+  // straight round for another street: six different acts, some thirty seconds in; and then the guard has it
+  chain: async (g) => { await seat(g.p, RACER(332.5, 150)); await g.until('c.nerve.links > 5 && c.nerve.sum > 4300', 60, 0.1); return g.shot('chain'); },
+  saved: async (g) => { await seat(g.p, RACER(332.5, 150)); await g.until('c.nerve.links > 5', 60, 0.1); await g.until('c.nerve.end === 2', 30, 0.05); await g.run(0.35); await told(g.p, 0.35); return g.shot('saved'); },
+  banked: async (g) => { await seat(g.p, RACER(237.5, 120)); await g.until('c.nerve.bank > 20000', 80, 0.05); await g.run(0.5); await told(g.p, 0.5); return g.shot('banked'); },
+  // the second job, done; the best of it seen again behind what is said of it
+  ending: async (g) => {
+    await seat(g.p, `const D = Math.PI / 180, uv = (u, v) => [town.mid[0] + u * Math.cos(town.turn) - v * Math.sin(town.turn), town.mid[1] + u * Math.sin(town.turn) + v * Math.cos(town.turn)];
+      const passes = [[uv(68, -1500), uv(68, 1500)], [uv(-68, 1500), uv(-68, -1500)], [uv(-1500, -58), uv(1500, -58)]];
+      m.i ??= 0;
+      const [from, to] = passes[m.i], a = ontoLine(s, { from, to, alt: 192 }, m);
+      if (m.stage === 1 && (a.along > 1750 || (a.along > 1000 && Math.abs(a.off) > 90))) { m.stage = 0; for (let k = 0; k < 3; k++) { m.i = (m.i + 1) % 3; if (!(o.core.jobRows['stands' + m.i] > 0)) break; } }
+      player(s, h, m, { at: a.at, speed: m.stage === 0 ? 160 : 140 });`);
+    await g.until("document.querySelector('#ending').classList.contains('shown')", 260, 0.5);
+    await g.run(2.2);
+    return g.shot('ending');
+  },
+};
+
+for (const name of v.only.split(',')) {
+  if (!SHOTS[name]) throw new Error(`no shot called ${name}: there are ${Object.keys(SHOTS).join(', ')}`);
+  const g = await play({ q: v.q, size: v.size.split('x').map(Number), out: resolve(v.out), query: '?job=between-appointments' });
+  console.log(name, await SHOTS[name](g), g.faults().join(' | '));
+  await g.close();
+}
