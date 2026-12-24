@@ -13,6 +13,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { HUB_PORT_M } from './core.js';
 import { lightPoints, lightsMaterial } from './glow.js';
 import { mergeStatic } from './merge.js';
+import { FlightDeck } from './ring-deck.js';
 import { thinned, watchPixels } from './ring-thin.js';
 import { OpenRing, forgetLand } from './ring-open.js';
 import { Paint, rng } from './paint.js';
@@ -310,55 +311,6 @@ function paintMouth(n = 256) {
   }
   const tex = (c) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
   return { map: tex(a), glow: tex(g) };
-}
-
-// The deck: dark plates in rows, their seams, wear down the middle, a painted line along each side and
-// across each end, small lights set in the plating by the edges; the centreline left plain, where the
-// pads are drawn. u along the deck (its bulkheads included), v across it: the band's whole width, HALF
-// each side, as the core's deck.
-function paintDeck(T, seed) {
-  const len = DECK.arc + 2 * DECK.bulkhead, w = T / 2, h = T / 4, su = w / len, sv = h / (2 * HALF), r = rng(seed);
-  const p = new Paint(w, h, { base: [0.085, 0.09, 0.1], rough: 0.65, metal: 0.35 });
-  const X = (u) => (u + len / 2) * su, Y = (v) => (v + HALF) * sv;
-  for (let u = -len / 2; u < len / 2; u += 12) {
-    for (let v = -HALF; v < HALF; v += 8) {
-      const k = 0.075 + r() * 0.04;
-      p.rect(X(u), Y(v), X(u + 12), Y(v + 8), { albedo: [k, k * 1.03, k * 1.1], height: 0.2 + r() * 0.1, rough: 0.55 + r() * 0.2 });
-      p.seam(X(u), Y(v), X(u + 12), Y(v + 8), 1, 0.4, 0.7);
-    }
-  }
-  p.rect(X(-len / 2), Y(-180), X(len / 2), Y(180), { tint: 0.85 });              // where the craft come and go, darker
-  const paint = { albedo: [0.55, 0.42, 0.08], rough: 0.5, metal: 0 }, white = { albedo: [0.6, 0.6, 0.58], rough: 0.5, metal: 0 };
-  for (const v of [-(HALF - 55), HALF - 55]) p.rect(X(-len / 2), Y(v - 2.5), X(len / 2), Y(v + 2.5), paint);
-  for (const u of [-(DECK.arc / 2 - 30), DECK.arc / 2 - 30]) p.rect(X(u - 2.5), Y(-HALF + 55), X(u + 2.5), Y(HALF - 55), paint);
-  // lanes toward the bulkheads' doors along each side, kept off the centreline and its pads
-  for (const v of [-(HALF - 140), HALF - 140, -(HALF - 250), HALF - 250]) {
-    for (let u = -DECK.arc / 2 + 40; u < DECK.arc / 2 - 40; u += 30) p.rect(X(u), Y(v - 1.5), X(u + 18), Y(v + 1.5), white);
-  }
-  for (let u = -DECK.arc / 2 + 12; u < DECK.arc / 2; u += 24) for (const v of [-(HALF - 65), HALF - 65]) p.rect(X(u), Y(v - 1), X(u + 2), Y(v + 1), { glow: 1, albedo: [0.4, 0.45, 0.5] });
-  p.grain(r, 0.05, 0.05);
-  return p;
-}
-
-// A bulkhead's face toward the deck: u across the band (y), v from its top (the roof's edge) down to the
-// floor. Panels; the hangar door, its leaves and its lit frame; a row of windows over it.
-function paintBulkhead(T, seed) {
-  const span = 2 * INNER, tall = RING.floor - (RING.roof - 12), w = T / 2, h = T / 4, su = w / span, sv = h / tall, r = rng(seed);
-  const p = new Paint(w, h, { base: grey(0.4), rough: 0.55, metal: 0.3 });
-  const X = (y) => (y + INNER) * su, Y = (radius) => (radius - (RING.roof - 12)) * sv;
-  panelled(p, r, { across: 30, along: 20, base: 0.4, spread: 0.18, scale: su, accents: 0.01, dark: 0.04 });
-  const d = DECK_DOOR;
-  p.rect(X(-d.half - 6), Y(d.top - 6), X(d.half + 6), Y(RING.floor), { albedo: grey(0.22), rough: 0.4, metal: 0.6, height: -1 });
-  for (let y = -d.half; y < d.half; y += 40) {
-    p.rect(X(y), Y(d.top), X(y + 40), Y(RING.floor), { albedo: grey(0.3 + r() * 0.06), height: -0.5, rough: 0.45, metal: 0.5 });
-    p.rect(X(y), Y(d.top), X(y) + 1, Y(RING.floor), { tint: 0.4, raise: -0.5 });
-    for (let v = d.top + 15; v < RING.floor; v += 15) p.rect(X(y + 2), Y(v), X(y + 38), Y(v) + 1, { tint: 0.75 });
-  }
-  p.rect(X(-d.half - 6), Y(d.top - 6), X(d.half + 6), Y(d.top - 3), { glow: 0.9, albedo: grey(0.6) });
-  for (const y of [-d.half - 6, d.half + 3]) p.rect(X(y), Y(d.top - 6), X(y + 3), Y(RING.floor), { glow: 0.9, albedo: grey(0.6) });
-  for (let y = -170; y < 170; y += 7) for (const v of [RING.roof + 24, RING.roof + 36]) p.rect(X(y), Y(v), X(y + 4.5), Y(v + 5), { albedo: [0.04, 0.05, 0.06], glow: r() < 0.7 ? 0.6 + r() * 0.4 : 0.05, rough: 0.1 });
-  p.grain(r, 0.04, 0.04);
-  return p;
 }
 
 // Windows on the buildings' walls: 16 by 16 of them, 4 m apart and 3.5 m a storey; lit at random.
@@ -717,11 +669,14 @@ export class Ring {
     const [thick] = wallFaces();   // (not `town`: that is the plan's, imported)
     for (const side of open ? [] : [-1, 1]) {
       add(annulus({ r0: RING.rim, r1: RING.hull, y: side * HALF, segs, facing: side, uTiles: 120 }), wallM);
-      for (const f of wallFaces()) add(annulus({ r0: RING.rim, r1: RING.floor, y: side * f.y, segs, facing: -side, uTiles: 120, a0: f.a0, a1: f.a1 }), innerM);
+      add(annulus({ r0: RING.rim, r1: RING.floor, y: side * thick.y, segs, facing: -side, uTiles: 120, a0: thick.a0, a1: thick.a1 }), innerM);   // over the deck they are its own (ring-deck-walls.js)
       add(cylinder({ r: RING.rim, y0: side > 0 ? INNER : -HALF, y1: side > 0 ? HALF : -INNER, segs, inward: true, uTiles: 240, vTiles: 0.12, a0: thick.a0, a1: thick.a1 }), hullM);   // the thick walls' lips
     }
     if (open) this.buildOpen(quality);
     else this.buildRoofed(q, segs, add, aniso, { plan, floorM, glassM, plain });
+    // the flight deck, in either world
+    this.deck = new FlightDeck({ quality, light: this.open && this.open.light, pixelRatio: S.uPixelRatio });
+    this.spin.add(this.deck.group);
 
     // trusses, ribs, yokes, the lift tubes and their towers (in the open world the yokes are ring-walls.js's)
     const st = structure(q, open), spokeEnd = open ? YOKE.r0 : RING.roof;
@@ -855,22 +810,7 @@ export class Ring {
     add(cylinder({ r: RING.floor, y0: -INNER, y1: INNER, segs, inward: true, uTiles: TILES, a0: DECK_A + open, a1: DECK_A - open + TAU }), floorM);
     const roof = add(cylinder({ r: RING.roof, y0: -INNER, y1: INNER, segs: segs * 2, inward: true, uTiles: Math.round((TAU * RING.roof) / 50), vTiles: (2 * INNER) / 94, a0: DECK_A + DECK_HALF, a1: DECK_A - DECK_HALF + TAU }), glassM);
     roof.renderOrder = 1;
-    // the flight deck, open to space, and the bulkheads that seal the town from it
-    const deck = textures(paintDeck(T, 19), q, aniso, { normal: 1.5 });
-    const door = textures(paintBulkhead(T, 20), q, aniso, { normal: 2 });
-    this.textures.push(...[deck, door].flatMap((t) => [t.map, t.normalMap, t.mask]).filter(Boolean));
-    const deckM = surface({ maps: deck, shared: S, floor: true });
-    const doorM = surface({ maps: door, shared: S });
-    this.materials.push(deckM, doorM);
-    add(cylinder({ r: RING.floor, y0: -HALF, y1: HALF, segs: segs * 4, inward: true, a0: DECK_A - open, a1: DECK_A + open, local: true }), deckM);   // the band's whole width, as the core's deck
-    for (const b of bulkheads()) {
-      // the face toward the deck, with its door: a quad standing radially, across the band
-      const f = b.face, n = [-b.side * Math.cos(f), 0, b.side * Math.sin(f)];
-      const P = (radius, y) => [radius * Math.sin(f), y, radius * Math.cos(f)];
-      const pos = [...P(b.r0, -INNER), ...P(b.r0, INNER), ...P(b.r1, INNER), ...P(b.r1, -INNER)];
-      const g = build(pos, [...n, ...n, ...n, ...n], [0, 0, 1, 0, 1, 1, 0, 1], b.side > 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]);
-      add(g, doorM);
-    }
+    // the bulkheads that seal the town from the flight deck: their faces toward the deck, and the deck, are ring-deck.js's
     // the bulkheads' bodies, standing a few metres back from the door faces so the two do not fight
     const bodies = bulkheads().map((b) => {
       const a = b.face + b.side * (12 / RING.floor), rm = (b.r0 + b.r1) / 2;
@@ -971,6 +911,8 @@ export class Ring {
   dispose() {
     if (this.open) this.open.dispose();
     this.open = null;
+    if (this.deck) this.deck.dispose();
+    this.deck = null;
     for (const o of this.owned || []) { o.parent?.remove(o); o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); }
     for (const m of this.materials || []) m.dispose();
     for (const t of this.textures || []) t.dispose();

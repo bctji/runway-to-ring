@@ -44,7 +44,7 @@ test('Enter on a pad lets the pilot out, and E at the ladder takes them back wit
     const r = await p.evaluate(async () => {
       const o = window.orbitSketch, ctx = o.ctx;
       await window.next();
-      const out = {}, marks = () => ctx.ring.spin.getObjectByName('deck-marks'), shapes = () => marks().children.map((m) => `${m.geometry.uuid} ${m.isInstancedMesh ? m.visible : '-'}`).join('|');
+      const out = {}, shapes = () => `${ctx.ring.deck.walks.visible} ${ctx.ring.deck.deck.uFoot.value}`;   // the hangar and the mast that the walk draws for itself (ring-deck.js, onFoot)
       Object.assign(ctx.input.hands, { trim: 0.21, throttle: 0 });
       out.hands0 = { ...ctx.input.hands };
       out.look0 = { ...ctx.input.look };
@@ -99,7 +99,7 @@ test('Enter on a pad lets the pilot out, and E at the ladder takes them back wit
     assert.match(r.line, /^WALK · THE DECK/);
     assert.ok(r.down && r.landed, 'down the ladder');
     assert.ok(r.craft.seen && r.craft.home && r.craft.yard && r.craft.near > 5 && r.craft.near < 14, JSON.stringify(r.craft));
-    assert.notEqual(r.shapes1, r.shapes0, 'the deck\'s marks as the feet have them');
+    assert.deepEqual([r.shapes0, r.shapes1], ['true 0', 'false 1'], 'the walk\'s own hangar and mast are drawn once');
     assert.ok(r.walked > 6 && r.flightGoesOn > 3, `${r.walked} m in ${r.flightGoesOn} s`);
     assert.ok(r.paths[0] > 10 && r.paths[1] > 10, `paths of ${r.paths} points`);
     assert.match(r.waits, /keys wait/);
@@ -108,7 +108,7 @@ test('Enter on a pad lets the pilot out, and E at the ladder takes them back wit
     assert.match(r.aboard, /as you left it/);
     assert.deepEqual(r.hands1, r.hands0, 'the pilot\'s hands');
     assert.deepEqual(r.look1, r.look0, 'the pilot\'s view');
-    assert.equal(r.shapes2, r.shapes0, 'the deck\'s marks as the flight has them');
+    assert.equal(r.shapes2, r.shapes0, 'and the flight has them again');
     assert.equal(r.exposure1, r.exposure0);
     assert.equal(r.given, true, 'the craft and the Ring given back');
   } finally {
