@@ -1727,6 +1727,11 @@ land from the air goes on, up the valley and overhead. The parts are modules of 
   deep with rooms behind the glass, shutters, balconies with green over the rail, dormers, vents, and on every flat roof a
   garden. About 16,700 triangles and 5 ms each, built one a frame, ahead of need. Some have a sundial on
   the gable, and the Sun, round again in 142 s, goes round it while one watches. The manner is this project's own.
+- **The walls' feet** (`ground-terrace.js`, `ground-walls.js`). The three terraces and the great arcade over them, bay for bay
+  where the land from the air has them, with depth: front doors, workshops, fountains, trellises and potteries in the
+  arches, a pierced parapet with green falling over it, paths, beds, hedges and pergolas on the levels, galleries hung with
+  gardens in the great arches; and a window on the stars at the end of a round passage every hundred metres, or filling a
+  great arch's back, a wheel of bronze with the sky going by behind it.
 - **The street** (`ground-street.js`). The quays' walls with their coping, posts and steps, bridges with their arch stones, jetties,
   benches, boats tied up, and lamps: a hoop with a globe at its hub, which is the wheel again.
 - **Water** (`ground-water.js`). Ripples of the breeze, clear to the bed at the edge. It mirrors the far side of the wheel,
@@ -1742,7 +1747,20 @@ land from the air goes on, up the valley and overhead. The parts are modules of 
 What it costs, 1,280 × 720 in software (SwiftShader, four cores; it compares, it does not say how fast a card is), the median
 of five frames, `tools/walk_shots.mjs --time`: draws / thousands of triangles, every pass counted / ms a frame.
 
-@@TABLE@@
+| place | | low | medium | high | ultra |
+|---|---|---|---|---|---|
+| promenade, day | before | 73 / 71 / 170 | 93 / 92 / 213 | 93 / 92 / 254 | |
+| | now | 72 / 136 / 247 | 138 / 477 / 797 | 166 / 1,384 / 2,034 | 189 / 4,534 / 3,565 |
+| promenade, night | before | 73 / 71 / 191 | 93 / 92 / 300 | 93 / 92 / 371 | |
+| | now | 72 / 136 / 266 | 134 / 476 / 849 | 164 / 1,370 / 1,586 | 189 / 4,534 / 2,179 |
+| a street | before | 33 / 48 / 75 | 47 / 48 / 130 | 47 / 48 / 166 | |
+| | now | 75 / 147 / 236 | 123 / 493 / 650 | 165 / 1,725 / 1,938 | 183 / 5,031 / 3,187 |
+| straight up | before | 135 / 119 / 213 | 147 / 119 / 536 | 169 / 157 / 696 | |
+| | now | 114 / 147 / 240 | 173 / 519 / 863 | 189 / 1,493 / 1,174 | 189 / 4,545 / 1,677 |
+
+*Before* is the walk in the open world as it was on the morning of 2026-12-23. The land seen from the air has grown richer
+since as well, and is in every column. Software spends its time on corners and texture reads that a card has parts for, so
+the triangles are the better guide to a card, and the milliseconds to a machine without one.
 
 `node flight/orbit/tools/walk_shots.mjs` photographs the walk from any place at any hour of the Ring's turn, in either world,
 at any tier.

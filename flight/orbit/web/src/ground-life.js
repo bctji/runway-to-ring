@@ -41,7 +41,11 @@ const POSE = /* glsl */ `
     if (b == ${BONE.legL} || b == ${BONE.legR} || b == ${BONE.shinL} || b == ${BONE.shinR}) turnAt(p, n, vec3(0.0, 0.9, 0.0), -swing * sin(w) - 0.05 * go);
     if (b == ${BONE.foreL} || b == ${BONE.foreR}) turnAt(p, n, vec3(0.0, 1.13, 0.0), -(0.25 + 0.35 * go));
     if (b == ${BONE.armL} || b == ${BONE.armR} || b == ${BONE.foreL} || b == ${BONE.foreR}) turnAt(p, n, vec3(0.0, 1.4, 0.0), 0.62 * go * sin(w));
-    if (b == ${BONE.skirt} && p.y < 0.92) p.x += (0.92 - p.y) * 0.28 * go * sin(phase) * clamp(p.z * 14.0, -1.0, 1.0);
+    if (b == ${BONE.skirt} && p.y < 0.92) {   // a skirt is pushed out before and behind by the legs in it, one to a side
+      float k = (0.92 - p.y) / 0.62;
+      p.x *= 1.0 + 1.25 * k * go * abs(sin(phase));
+      p.x += k * 0.13 * go * sin(phase) * clamp(p.z * 9.0, -1.0, 1.0);
+    }
     p.y += 0.022 * go * abs(cos(phase)) - 0.012 * go;
     p.x += (p.y - 0.9) * 0.05 * go;
   }
@@ -108,6 +112,21 @@ const FRAGMENT = /* glsl */ `
   }
 `;
 
+// The dark where feet meet the ground, whatever the light: a soft patch under each person
+const FEET = /* glsl */ `
+  attribute vec4 aPut;
+  attribute vec4 aSize;
+  varying vec2 vQ;
+  void main() {
+    float c = cos(aPut.w), s = sin(aPut.w), t = asin(clamp(aPut.x / 5000.0, -1.0, 1.0));
+    vec2 q = position.xz * vec2(0.42 + 0.16 * clamp(aSize.z, 0.0, 1.6), 0.3) * aSize.x * step(-0.5, aSize.z);
+    vQ = position.xz;
+    q = vec2(q.x * c - q.y * s, q.y * c + q.x * s);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(vec3(q.x, q.x * t + 0.02, q.y) + aPut.xyz, 1.0);
+  }
+`;
+const FEET_FRAGMENT = 'varying vec2 vQ; void main() { float d = max(1.0 - dot(vQ, vQ), 0.0); gl_FragColor = vec4(0.0, 0.0, 0.0, 0.5 * d * d); }';
+
 // A bird: two triangles a wing and a body, its wings beaten by its own clock (aSize.y)
 const BIRD = /* glsl */ `
   varying vec3 vPos;
@@ -152,6 +171,12 @@ export class NearLife {
       m.name = 'near.folk';
       return m;
     });
+    const flat_ = new THREE.BufferGeometry();
+    flat_.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, -1, -1, 0, 1, 1, 0, 1, 1, 0, -1], 3));
+    flat_.setIndex([0, 1, 2, 0, 2, 3]);
+    this.feetMaterial = new THREE.ShaderMaterial({ vertexShader: FEET, fragmentShader: FEET_FRAGMENT, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
+    this.feet = stand(parent, null, manyGeometry(flat_, 3 * q.folk + 1), this.feetMaterial);
+    this.feet.name = 'near.feet';
     // the walker's own shadow, and nothing else of them: a figure among the casters alone
     this.self = new THREE.Mesh(this.selfGeometry(), this.cast);
     casters.add(this.self);
@@ -163,7 +188,7 @@ export class NearLife {
     this.birds.name = 'near.birds';
     this.boats = stand(parent, casters, manyGeometry(SHAPES.barge(), 8), mats.many, mats.castMany);
     this.boats.name = 'near.ferries';
-    for (const m of [...this.figures, this.self, this.birds, this.boats]) { m.frustumCulled = false; m.matrixAutoUpdate = false; if (m.userData.twin) m.userData.twin.frustumCulled = false; }
+    for (const m of [...this.figures, this.self, this.feet, this.birds, this.boats]) { m.frustumCulled = false; m.matrixAutoUpdate = false; if (m.userData.twin) m.userData.twin.frustumCulled = false; }
   }
   selfGeometry() { const { kit, bones } = figure(0), one = meshGeometry(kit); one.setAttribute('aBone', new THREE.Float32BufferAttribute(bones, 1)); return manyGeometry(one, 1); }
 
@@ -180,6 +205,8 @@ export class NearLife {
     this.figures.forEach((m, i) => { m.visible = putMany(m.geometry, lists[i]) > 0; m.userData.d = lists[i].map((q) => q.d); this.frame(m, frame); });
     putMany(this.self.geometry, [[p[0], p[1], p[2], me.turn, 1.06, me.step, me.speed, 0.3]]);
     this.frame(this.self, frame);
+    putMany(this.feet.geometry, [[p[0], p[1], p[2], me.turn, 1.06, 0, me.speed, 0], ...lists.flat()]);
+    this.frame(this.feet, frame);
     const flock = birds(s, c, this.q.folkFar * 1.6, t).map((b) => { onFloor(b.s, b.c, b.h, s, c, p); return [p[0], p[1], p[2], b.turn, 1, b.phase, b.bank, 0]; });
     this.birds.visible = putMany(this.birds.geometry, flock) > 0;
     this.frame(this.birds, frame);
@@ -191,10 +218,10 @@ export class NearLife {
   frame(m, frame) { m.matrix.copy(frame); m.matrixWorldNeedsUpdate = true; const twin = m.userData.twin; if (twin) { twin.matrix.copy(frame); twin.matrixWorldNeedsUpdate = true; twin.visible = m.visible; } }
 
   dispose() {
-    for (const m of [...this.figures, this.birds, this.boats]) { this.parent.remove(m); if (m.userData.twin) this.casters.remove(m.userData.twin); m.geometry.dispose(); }
+    for (const m of [...this.figures, this.feet, this.birds, this.boats]) { this.parent.remove(m); if (m.userData.twin) this.casters.remove(m.userData.twin); m.geometry.dispose(); }
     this.casters.remove(this.self);
     this.self.geometry.dispose();
-    this.material.dispose(); this.cast.dispose(); this.birdMaterial.dispose();
+    for (const m of [this.material, this.cast, this.feetMaterial, this.birdMaterial]) m.dispose();
   }
 }
 // Over the water there is only a bridge to be on: whoever is out over it, and not on one, is left out
