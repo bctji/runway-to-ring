@@ -186,11 +186,11 @@ shows it beside the craft, where the pilot is looking, and nowhere else.
 
 **Nerve** (`core/nerve.cpp`, `orbit_nerve.h`) runs while the craft goes past something solid within 40 m at more than 60 m/s: 400 points a second at
 5 m and 200 m/s, falling with the square of the distance, up to two and a half times that for going faster, half as much again on a wing's edge, twice
-on its back. One gets used to anything: three seconds after the last act it begins to run dry. **An act** wakes it again. There are fourteen, and each is
+on its back. One gets used to anything: three seconds after the last act it begins to run dry. **An act** wakes it again. There are fifteen, and each is
 called by its name and its size: threaded between two walls no more than 105 m apart (and threaded on edge), shaved a wall and rooftop
 (within 20 m), the brink (at something with less than 2 s left, and away by hand), on its shadow (under 18 m for two seconds), on its back, a low roll, a loop with its foot
-under 300 m, the way turned about low and hard, a double bang under 300 m, right through a downtown under its roofs, a tail slide, and standing still in the air
-beside something. **The chain** is acts one after another, and is worth its points times the number of different acts in it. Another
+under 300 m, the way turned about low and hard, a double bang under 300 m, right through a downtown under its roofs, a tail slide, standing still in the air
+beside something, and under something that stands on legs, as the platform in the Gulf does. **The chain** is acts one after another, and is worth its points times the number of different acts in it. Another
 wall, roof or gap is as good as new; the same one again is worth half, then a third, and so is a second loop. It melts 6 s after the last
 act, three times as slowly near something solid or in a pull of over 4 g low down, and is banked when it has. **The guard breaks it**: taken by the guard the craft
 lives and the chain is gone, and what was banked stays. With the guard switched off everything counts twice, and the ground is real. A crew's
