@@ -105,7 +105,7 @@ export const boom = {
   forget() {
     this.flown.clear();
     Object.assign(this, {
-      last: null, seen: null, event: null, blows: [], hits: [], over_: {}, shells: [], least: 0, lastFull: -1e9, home: false, west: 0, field: null, eye: null, letGo: false, rate: 0, beside: null, spot: null, heard: null, near: null, run: 0, gauge: 0, shown: '',
+      last: null, seen: null, event: null, blows: [], hits: [], over_: {}, shells: [], least: 0, lastFull: -1e9, home: false, west: 0, field: null, eye: null, letGo: false, rate: 0, beside: null, spot: null, heard: null, near: null, run: 0, gauge: 0, shown: '', glare: [1, 1, 1],
     });
     this.ground?.clear();
     this.sound?.forget();
@@ -219,6 +219,17 @@ export const boom = {
     const h = heightOf(where);
     if (h < 2) where = add(where, scale(up, 2 - h));
     return { eye: where, target, up: base.up };
+  },
+
+  // What the Sun and the sky throw on a white cloud here: two colours, from the lights the near things have this frame. And what is
+  // blinding here (glare): white, by noon's light 1; less of it, and warmer, where the Sun is low and the eye used to little.
+  lamps(ctx, up) {
+    const all = ctx.near.children, sun = all.find((l) => l.isDirectionalLight), sky = all.find((l) => l.isHemisphereLight), of = (c, k) => [c.r * k, c.g * k, c.b * k];
+    if (!sun || !sky) return [[2.4, 2.4, 2.3], [0.3, 0.35, 0.45]];
+    const above = of(sky.color, 1.7 * sky.intensity), below = of(sky.groundColor, 0.16 * sky.intensity), light = of(sun.color, sun.intensity * (0.6 + 1.5 * (1 - smooth(0.03, 0.30, dot(ctx.sunSite, up))))), round = above.map((x, i) => x + below[i]);
+    const sum = 0.3 * (light[0] + round[0]) + 0.6 * (light[1] + round[1]) + 0.1 * (light[2] + round[2]), k = clamp((sum / 2.8) ** 0.7, 0.10, 1), warm = 0.3 * smooth(0, 0.05, light[0]);
+    this.glare = light.map((x) => k * (1 - warm + (warm * x) / Math.max(light[0], 1e-6)));
+    return [light, round];
   },
 
   // Whether the craft is on its way home; and the listeners' wind, blowing while it is, on a day that has none of its own.
@@ -360,9 +371,10 @@ export const boom = {
     else if (view !== GROUND_VIEW) this.over_ = {};
 
     // the cloud: on the craft below Mach 1, and let go of at Mach 1, left where it was in the air
-    const ev = this.event && this.event.up && t >= this.event.t ? this.event : null, since = ev ? t - ev.t : -1, day = clamp(dot(ctx.sunSite, up) * 3 + 0.1, 0, 1);
+    const ev = this.event && this.event.up && t >= this.event.t ? this.event : null, since = ev ? t - ev.t : -1;
     const air = airOf(s.qbar, low) * (s.onGround < 0.5 && s.crashed < 0.5 ? 1 : 0), near = length(sub(cam, ctx.P)) < 9000 && view !== 'from the Ring';
-    const light = [2.5 * day, 2.4 * day, 2.25 * day], sky = [0.30 * day + 0.01, 0.35 * day + 0.012, 0.44 * day + 0.016];
+    // lit as the craft is, by the scene's own Sun and sky (main.js), so that it is gold at dawn; and by a low Sun rather more (chosen)
+    const [light, sky] = this.lamps(ctx, up);
     if (b.mach > 0.8 && air > 0 && near) this.things(ctx);
     if (this.vapour) {
       this.vapour.none();
@@ -372,14 +384,14 @@ export const boom = {
         const press = b.mach > 0.1 ? s.qbar / (0.7 * b.mach * b.mach) : 0, seconds = (SHOULDER - on.shock) / Math.max(s.tas, 100), c = condense(Math.min(low, 9000), clamp(b.mach, 0.97, 1), b.temp, press, seconds);
         // the air is not evenly damp: the cloud beats as the craft runs through it
         on.thick *= clamp(0.86 + 0.20 * Math.sin(t * 9.7 + 3 * draw(SEED, Math.floor(t * 0.7))) + 0.40 * (draw(SEED, Math.floor(t * 9), 3) - 0.5), 0.5, 1.2);
-        const mist = { liquid: Math.max(c.liquid, 3e-4), D: spread(c.T, press * 0.67), seconds }, of = (f) => ({ at: ctx.rel(f.P), fwd: three(f.fwd), up: three(scale(f.down, -1)), right: three(f.right) }), rest = { mist, sun: three(ctx.sunSite), light, sky };
+        const mist = { liquid: Math.max(c.liquid, 3e-4), D: spread(c.T, press * 0.67), seconds }, of = (f) => ({ at: ctx.rel(f.P), fwd: three(f.fwd), up: three(scale(f.down, -1)), right: three(f.right) }), rest = { mist, sun: three(ctx.sunSite), light, sky, glare: this.glare };
         if (this.calm) for (const q of [on, off]) if (q) q.flash *= 0.2;   // for who asks for less, hardly a flash
         if (off) this.torn.set(ctx, { ...of({ ...ev.frame, P: add(ev.frame.P, scale(ev.frame.wind, since)) }), ...rest, look: off, alone: true, run: ev.run });
         this.vapour.set(ctx, { ...of({ P: ctx.P, ...ctx.axes }), ...rest, look: on, alone: false, run: this.run });
         if (!this.vapour.mesh.visible) this.vapour.depth.draw(ctx.renderer, ctx.craft, ctx.camera, ctx.renderer.domElement.width, ctx.renderer.domElement.height);
       }
       // from the seat: the same air going by the canopy
-      const thick = view !== 'cockpit' ? 0 : cling ? (1 - smooth(0.04, 0.42, since)) * ev.k * ev.air : b.mach < 1 ? 0.62 * smooth(0.955, 1, b.mach) ** 1.6 * air : 0;
+      const thick = view !== 'cockpit' ? 0 : cling ? 0.82 * (1 - smooth(0.04, 0.42, since)) * ev.k * ev.air : b.mach < 1 ? 0.62 * smooth(0.955, 1, b.mach) ** 1.6 * air : 0;
       this.stream.set(thick * (this.calm ? 0.6 : 1), three(this.airway(s, ctx.axes)), this.run, light, ev ? 0.25 * flashOf(since) * ev.k * ev.air : 0);
     }
     // the torn rings; each thins as it comes over the eye, which is to see the blow and not a fog
@@ -608,7 +620,7 @@ export const boom = {
     let fade = ctx.s.qbar > 30000 && b.mach > 1 && since > 5 ? 0.8 : 0;
     if (this.beside) fade = 0.9;
     if (view === GROUND_VIEW) fade = this.spot && length(sub(ctx.P, this.spot.p)) < 2500 ? 0.9 : 0;
-    const near = this.near && fast && fade > 0.01 && view !== 'from the Ring' && ctx.alt < 30000, white = pipeline.target ? 3 : 1, calm = this.calm ? 0.2 : 1;
+    const near = this.near && fast && fade > 0.01 && view !== 'from the Ring' && ctx.alt < 30000, linear = Boolean(pipeline.target), white = this.glare.map((x) => (linear ? 3 * x : Math.sqrt(x))), calm = this.calm ? 0.2 : 1;
     const hits = this.hits.map((h) => ({ ...h, age: t - h.t, k: h.k * calm })).filter((h) => h.age >= 0 && h.age < 0.6);
     this.hits = this.hits.filter((h) => t - h.t < 0.6);
     if (near) {
@@ -629,12 +641,12 @@ export const boom = {
     const shells = view === 'from the Ring' ? [] : this.shells.filter((h) => h.on && h.bend > 0.01).map((h) => ({ at: ctx.rel(h.c), way: three(h.way), r: h.r, over: heightOver(h.c), k: h.bend * (this.calm ? 0.35 : 1) }));
     let flash = null;
     if (ev && ev.up && since >= 0 && since < 0.8 && view !== 'from the Ring') {
-      const at = this.onScreen(ctx, view === 'cockpit' ? this.airway(ctx.s, ctx.axes) : sub(add(ev.frame.P, scale(ev.frame.fwd, -4)), ctx.cam)), far = view === 'cockpit' ? 40 : length(sub(ev.frame.P, ctx.cam));
-      flash = { x: at.x, y: at.y, k: at.ahead ? 0.17 * flashOf(since) * ev.k * ev.air * calm * clamp(75 / far, 0.02, 1.3) : 0 };
+      const at = this.onScreen(ctx, view === 'cockpit' ? this.airway(ctx.s, ctx.axes) : sub(add(ev.frame.P, scale(ev.frame.fwd, -4)), ctx.cam)), share = view === 'cockpit' ? 0.3 : clamp(75 / length(sub(ev.frame.P, ctx.cam)), 0.02, 1.3);   // from the seat it is outside the glass: the cabin is seen by it, and not lost in it
+      flash = { x: at.x, y: at.y, k: at.ahead ? 0.17 * flashOf(since) * ev.k * ev.air * calm * share : 0 };
     }
     if (!shells.length && !hits.length && !(flash && flash.k > 0.004)) return;
     this.things(ctx);
-    this.blow.draw(renderer, camera, this.copy.take(renderer, pipeline), { hits, shells, up: three(ctx.up), sun: three(ctx.sunSite), flash, white });
+    this.blow.draw(renderer, camera, this.copy.take(renderer, pipeline), { hits, shells, up: three(ctx.up), sun: three(ctx.sunSite), flash, white, linear, blind: view === 'cockpit' ? 0.15 : 1 });
   },
 
   // ---- the words ----
@@ -674,7 +686,7 @@ export const boom = {
       // struck: it comes in wide and bright and is drawn together within a tenth of a second; its line comes up softly
       const k = this.calm || kind === 'count' || kind === 'later' || kind === 'struck' || kind === 'faint' ? 0 : Math.exp(-hit / 0.075), first = el.firstChild, under = el.lastChild;
       first.style.letterSpacing = k > 0.004 ? `${(0.30 * k - 0.01).toFixed(3)}em` : '';
-      el.style.transform = k > 0.004 ? `scale(${(1 + 0.55 * k).toFixed(3)})` : '';
+      el.style.transform = k > 0.004 ? `scale(${(1 + 0.40 * k).toFixed(3)})` : '';
       el.style.filter = k > 0.02 ? `brightness(${(1 + 1.5 * k).toFixed(2)})` : '';
       under.style.opacity = line ? (smooth(line[0], line[0] + 0.35, hit) * (1 - smooth(line[1] - 0.3, line[1], hit))).toFixed(2) : '0';
     } else this.shown = '';
