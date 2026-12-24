@@ -1,7 +1,7 @@
 // The heads-up readouts: what the core says, in a pilot's units, and two markers on the view — where
 // the craft is going and where the Ring is. Text only, drawn by the page; no instruments. MIT.
 
-import { AUTO, PHASES, PH, SAS_NAMES, STANDOFF_M } from './core.js';
+import { AUTO, PHASES, PH, STANDOFF_M } from './core.js';
 
 export function fmtDistance(m) {
   const a = Math.abs(m);
@@ -43,7 +43,7 @@ export function coach(s, hands, touch = false) {
     // held, the throttle alone does not move the craft: say how to let them go
     if (hands.brake > 0 && (s.tas < 5 || power > 0.1)) return touch ? 'BRAKES: let them go' : 'B: let the brakes go';
     if (power <= 0.1 && s.tas >= 5) return hands.brake > 0 ? '' : touch ? 'BRAKES: slow down' : 'B: brakes, to slow down';
-    if (power < ROLL_POWER) return touch ? 'slide THR up for power' : 'hold = for power';
+    if (power < ROLL_POWER) return touch ? 'slide THR up for power' : 'hold the = key for power';
     if (s.tas >= LIFT_MS) return touch ? 'pull the stick back: lift the nose' : 'hold S: lift the nose';
     return touch ? `at ${LIFT_MS} m/s, pull the stick back` : `Q E: keep to the centre line · at ${LIFT_MS} m/s, S lifts the nose`;
   }
@@ -53,6 +53,9 @@ export function coach(s, hands, touch = false) {
   if (s.gear < 0.5 && s.vs > 1) return touch ? 'fly it, or CREW: the crew goes on from here' : 'fly it, or Space: the crew goes on from here';
   return '';
 }
+
+// What the craft does by itself when the stick is let go out of the air, by the hold (core.js, SAS), in a person's words.
+const LETS_GO = ['it holds still', 'it points the way it goes', 'it points back the way it came', 'it points at the Ring', 'it stays on the port', 'it hovers'];
 
 // What the craft is doing, in a line, and what the pilot can do next: by key, or on a touch screen by
 // the button's name. hands: the pilot's (input.js), for what they do next near the ground.
@@ -85,9 +88,16 @@ export function status(s, warp, touch = false, hands = null) {
     const held = s.portRange < 5;
     return { line: held ? `APPROACH · HOLDING ${STANDOFF_M} m OFF THE HUB PORT` : `APPROACH · ${fmtDistance(s.portRange)} to the hold point`, hint: held ? `${k.dock} · ${k.take}` : k.take };
   }
-  const law = s.airLaw > 0.5 ? 'AIR LAW: pitch and bank hold' : `RATE + ${SAS_NAMES[Math.round(s.sas)]}`;   // the core's own law (OC_AIR_LAW)
-  return { line: `HAND · ${law}`, hint: auto === AUTO.off ? coach(s, hands, touch) : '' };
+  // by the core's own law (OC_AIR_LAW); shorter on a phone, whose line would go into two over the numbers
+  const law = s.airLaw > 0.5 ? (touch ? 'it holds' : 'it holds the pitch and bank you leave') : LETS_GO[Math.round(s.sas)];
+  return { line: `HAND · let go, and ${law}`, hint: auto === AUTO.off ? coach(s, hands, touch) : '' };
 }
+
+// A window with less than this, CSS px, has the craft's place under the whole list of numbers: a laptop's browser on a 768 or 864
+// px screen leaves the page 640 to 730 (measured at the ten start points: the list hid the craft at four of them).
+export const ROOM = { w: 1500, h: 820 };
+const NUMBERS = 'runway-to-ring.numbers';
+function remembered() { try { return { all: true, few: false }[window.localStorage.getItem(NUMBERS)] ?? null; } catch { return null; } }
 
 export class Hud {
   constructor(root) {
@@ -99,6 +109,7 @@ export class Hud {
     this.tgt = root.querySelector('#target');
     this.tgtLabel = root.querySelector('#target-label');
     this.next = 0;
+    this.all = remembered();   // every number, or the few; null: by the window (ROOM)
     this.touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
     // on a touch screen the buttons used most sit under the thumbs; MORE opens the rest, and any of
     // them, pressed, closes it again
@@ -137,7 +148,26 @@ export class Hud {
     this.top.textContent = st.line;
     // TIME − at one to one stops time: nothing moves, and the hint says why and how to go on
     this.hint.textContent = view.warp === 0 ? `paused · ${this.touch ? 'TIME +' : '.'}: time runs again` : st.hint;
-    this.lines.textContent = readouts(s, view, window.innerWidth < 560 || (this.touch && window.innerHeight < 480), extra);   // a phone, either way up
+    const phone = window.innerWidth < 560 || (this.touch && window.innerHeight < 480);   // either way up
+    this.lines.textContent = this.everything() ? readouts(s, view, phone, extra) : few(s, view, extra);
+    this.mark();
+  }
+
+  // In the list's corner, what the key, or a click on it, would show.
+  mark() {
+    const mark = `${this.touch ? '' : '\' '}${this.everything() ? 'fewer' : 'more'}`;
+    if (this.lines.dataset.more !== mark) this.lines.dataset.more = mark;
+  }
+
+  // Whether every number is listed: as the pilot last chose, or else where the window has room for them clear of the craft.
+  everything() { return this.all ?? (window.innerWidth >= ROOM.w && window.innerHeight >= ROOM.h); }
+
+  // The other list, and kept for the next visit. Returns what to say.
+  numbers() {
+    this.all = !this.everything();
+    this.next = 0;
+    try { window.localStorage.setItem(NUMBERS, this.all ? 'all' : 'few'); } catch { /* nothing to remember it in */ }
+    return this.all ? 'Every number' : 'The few numbers you fly by';
   }
 
   place(el, p) {
@@ -145,6 +175,27 @@ export class Hud {
     el.style.display = 'block';
     el.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px)`;
   }
+}
+
+// The few numbers a person flies by, in words: how fast, how high and which way, the power and what is left, and near the Ring
+// how far it is. Of the features' lines only what no display on the view shows: how a landing went, and a lever that stands
+// elsewhere than the throttle.
+const KEPT = /^(DOWN|THR) /;
+export function few(s, view, extra = []) {
+  const warp = typeof view.warp !== 'number' ? view.warp : view.warp === 0 ? '0× paused' : `${view.warp}×`;
+  const brakes = view.hands && view.hands.brake > 0 && s.onGround > 0.5 && Math.round(s.auto) === AUTO.off;
+  const vs = Math.round(s.vs), way = vs === 0 ? 'level' : `${vs > 0 ? 'climbing' : 'sinking'} ${Math.abs(vs)} m/s`;
+  const lines = [`${mission(s.t)}   TIME ${warp}   VIEW ${view.view}`];
+  if (s.ringRange < 2e5) {
+    const rate = Number(fixed(s.ringRate, 1));
+    lines.push(`RING    ${fmtDistance(s.ringRange)}${rate === 0 ? '' : `   ${rate < 0 ? 'closing' : 'opening'} ${Math.abs(rate).toFixed(1)} m/s`}   ${s.g.toFixed(1)} g`);
+  } else {
+    lines.push(s.alt < 1e5 ? `SPEED   ${s.tas.toFixed(0)} m/s   Mach ${s.mach.toFixed(2)}   ${s.g.toFixed(1)} g` : `SPEED   ${(s.vorb / 1000).toFixed(2)} km/s   ${s.g.toFixed(1)} g`,
+      `HEIGHT  ${fmtDistance(s.alt)}   ${way}`);
+    if (s.alt >= 1e5) lines.push(`ORBIT   ${s.apo > 1e9 ? 'none: it would leave the Earth' : s.peri > 1e5 ? `${fmtDistance(s.peri)} to ${fmtDistance(s.apo)} up` : s.vs < 0 ? 'none: on the way down' : `not yet: it would top out at ${fmtDistance(s.apo)}`}`);
+  }
+  lines.push(`POWER   ${(s.throttle * 100).toFixed(0)}%   propellant ${((s.prop / 30000) * 100).toFixed(0)}%${s.gear > 0.5 ? '   gear DOWN' : ''}${brakes ? '   BRAKES' : ''}`);
+  return [...lines, ...extra.filter((l) => KEPT.test(l))].join('\n');
 }
 
 // The readouts' text: the flight's lines, then the features' (extra). narrow: a phone's, the same shorter. The
