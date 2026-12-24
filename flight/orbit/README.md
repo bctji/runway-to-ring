@@ -1604,6 +1604,7 @@ three seconds of one processor at medium, the plan and its maps two of them.
 500 m from the plane, and its walls stand there; the drawn walls stand at 470 m and their terraces from 434, all round but at
 the deck, so a craft flown into them goes through the picture before it meets the core's wall. The walk at eye level is another
 drawing (`web/src/walk-world.js`).
+
 ### The flight deck, as a place
 
 Until 23 December 2026 the deck was a dark floor with a broken white line, a disc for a pad and two walls. Now it is a
@@ -1616,11 +1617,13 @@ changes a flight: the core's hash stands (7b2cae00).
 the side a landing comes from; across it; over it. Down the middle runs a bare way 60 m wide. To each pad four bowed masts,
 23.6 m tall, lean in over it from outside the way; to either side a low curved fence of slats keeps the blast off the
 people and trucks that wait behind it; past that a road runs the length of the deck under warm lamps on posts, and past the
-road are three sheds, tanks, and stands where ten other craft are parked. The signal house, long and all glass, stands over
+road are three sheds, tanks, and stands where ten other craft are parked; twelve of the craft's own sisters stand before the hangars, and tugs
+go along there with what they haul. The way begins, at the deck's spinward end, with a threshold of bars. The signal house, long and all glass, stands over
 the road by the middle pad on four legs, with a signal to each pad: amber or green for yours, red for the others. From each pad a lit
 glass walkway on trestles goes to the arrivals hall in the port side's wall. In the first 50 m of both side walls are hangars,
-their mouths 78 m wide and 31 tall, some shut, some half open, most lit to the back. 501 things stand on it in all.
-The walk's own hangar, mast and end walls (`core/orbit_walk.h`) are where its core has them.
+their mouths 78 m wide and 31 tall, some shut, some half open, most lit to the back. 509 things stand on it in all.
+The walk's own hangar and mast (`core/orbit_walk.h`) are where its core has them; while someone is on foot the walk draws those itself, and
+the rest of the deck, its crew and its lamps go on about them.
 
 **What may stand where.** `mayStand(s, c)` says: nothing in the way or within 34 m of a pad's middle, nothing over 3.5 m
 within 48 m of the way's middle, nothing over 24.5 m anywhere (the walk's mast, the core's own, is 48 m, 260 m from the
@@ -1632,8 +1635,9 @@ into a map of the whole deck (`ring-deck-light.js`): what each gives level plati
 of what stands in its way, the hangars' mouths as lit rectangles, and how much sky each place sees. A pad's four floods are a map of
 their own, used four times over and mirrored, because they come up when a craft is on its way to that pad and are banked to a
 quarter when none is, because the masts shake in the blast and their pools with them, and because the craft throws a shadow
-from each. Over a pad's middle the four give 1.9 times what a white wall gives in the Sun, a brightness chosen for
-the eye, not a lamp's. The lamps answer to the walls' shadow, as the open Ring's do: they go out in the sunlight and come on behind it. Set flush in
+from each. The four together light a pad evenly to its rim and are gone soon past the fences, a cold bright stage in a warm town;
+over its middle they give 1.48 on the scale on which this drawing's Sun gives a white wall 1.8, a brightness chosen for the eye, not a lamp's. The deck's
+lamps come up as the Sun goes down over it, with all the open Ring's, and burn while the Earth is between it and the Sun. Set flush in
 the plating are 730 more: your pad's rim beats, its inner ring a third of a beat later, so that the light draws inward; a run of white light goes up
 the middle to it every 2.4 s; blue lines mark the way. The Sun, once round in 142 s, throws the long shadows of
 the masts and the trucks from a map drawn from its side each frame, by day and only then.
@@ -1641,23 +1645,36 @@ the masts and the trucks from a map drawn from its side each frame, by day and o
 **The plating** (`ring-deck-floor.js`) is one mesh and one shader: strakes 4 m wide, plates 12 m long, each laid a little out
 of level; welds, joints, lashing points; rubs where wheels go, soot thrown out from the pads in rays; paint, chipped. Every line and
 numeral is a distance in metres filtered to the pixel, so it is as sharp from two metres as from two hundred. In the open Ring it is
-hosed down, so there is water on it, which mirrors the floods, the hangars and the windows of the walls; a vacuum holds none. The pads are rings of ceramic
+hosed down, so there is water on it, which mirrors the floods, the hangars and the windows of the walls; a vacuum holds none. At high and ultra it mirrors
+what stands about too (`ring-deck-mirror.js`): the craft, the fences, the masts, the signals and the crew are drawn once more from where the eye's image
+lies under the deck, and since a rough wet surface sends a low look up and down far more than aside, lamps stand in it as streaks. The pads are rings of ceramic
 plate about two gratings, 17.6 m each side of the middle, where the drive's jets strike whichever way the craft comes in.
 
 **A landing on it.** The drive's light races out over the plates; the masts sway; spray runs out low from under the jets, where
 there is air for it; the grating they struck glows, and steams, and is dark again in a minute and a half. The craft is lit by the four floods it stands
 under, with their highlights, and the Sun reaches it only where it gets in over the walls. Eight seconds after the drive stops the pad's crew of nine go in, each to a
-place of their own about the craft, with a power cart, a tanker and a bus; all are there within 61 s, and clear within 32 when the drive is lit
-again. The rest of the deck's day goes on: 95 people and 18 trucks, which wait before the taxi way of a pad with a craft on its way.
+place of their own about the craft, with a power cart, a tanker and a bus, which steer round their corners and draw up where they hide nothing of the craft from the autoland's eye; all are there within 61 s, and clear within 32 when the drive is lit
+again. The rest of the deck's day goes on: 92 people and 22 trucks, which wait before the taxi way of a pad with a craft on its way.
 
 **The roofed Ring's deck** is the same place in a vacuum: no water, no spray, no haze in the lamps. Its side walls go on up to the rim as bays of
 lit floors between tall fins, and at each end the bulkhead, 300 m tall and a kilometre wide, is made as a great window: ribs that rise from the deck and part near
 the top, glass between them, and behind the glass the lamps of the town.
 
 **The tiers.** Low paints the plating once into a texture for the view from the air, works the slow light out at the mesh's corners, and leaves out the
-Sun's shadow map and the shafts of light; medium has both, with a map of 1,024 samples; high 2,048 and the light's map at 0.73 m; ultra 4,096.
+Sun's shadow map and the shafts of light; medium has both, with a map of 1,024 samples; high 2,048, the light's map at 0.73 m, and the mirror at half the picture's size; ultra 4,096, and the mirror at three quarters.
 
-DECK_TABLE
+**What it costs**, against the plainer open deck it replaced on 24 December, all else in the page the same: the open Ring by night, the craft 200 m up
+on its way in, and at rest near by. Drawn in software at 960 by 540 (`tools/deck_shots.mjs --time`, the mean of five frames, one run), so only one number against another
+means anything; no graphics card has timed it.
+
+| tier | 200 m up: draws, thousands of triangles, ms | at rest |
+|---|---|---|
+| low | 43 → 53; 63 → 91; 179 → 231 | 45 → 55; 64 → 97; 199 → 231 |
+| medium | 66 → 77; 217 → 311; 752 → 881 | 68 → 79; 214 → 318; 529 → 723 |
+| high | 71 → 82; 340 → 494; 1,260 → 1,385 | 74 → 103; 332 → 733; 696 → 1,145 |
+| ultra | 70 → 81; 394 → 548; 1,598 → 2,112 | 74 → 103; 372 → 772; 995 → 1,480 |
+
+At rest at high and ultra 21 of the draws are the mirror's. Low was meant to be at most a tenth slower than the deck before it, and is 16 to 29 % slower.
 
 ### The craft, and what the flight does to it
 

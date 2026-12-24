@@ -52,7 +52,7 @@ export function shafts(uniforms, tier) {
         vec3 n = normalize(cross(dFdx(vPos), dFdy(vPos)));
         float face = abs(dot(n, d / l)), h = RF - length(vPos.xz);
         float night = deckDusk(dot(up, uSun));
-        float strong = pow(face, 1.6) * airAt(h) * (0.16 / (0.1 + vAt.x) + 0.12) * (1.0 - smoothstep(0.72, 1.0, vAt.x)) * smoothstep(0.0, 0.03, vAt.x);
+        float strong = pow(max(face, 0.0), 1.6) * airAt(h) * (0.16 / (0.1 + vAt.x) + 0.12) * (1.0 - smoothstep(0.72, 1.0, vAt.x)) * smoothstep(0.0, 0.03, vAt.x);
         strong *= 0.75 + 0.5 * vnoise(vPos.xy * 0.045 + uTime * 0.05) ;
         strong *= smoothstep(12.0, 80.0, l) * mix(0.25, 1.0, smoothstep(35.0, 95.0, distance(uEye, vPad)));   // not a veil before the eyes of whoever stands in it
         gl_FragColor = vec4(LAMP_FLOOD * strong * level * night * 0.06, 1.0);
