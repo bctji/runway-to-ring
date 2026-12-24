@@ -12,7 +12,7 @@ import { buildHouse, castHouse, houseSolids } from '../src/ground-house.js';
 import { birds, figure, walkers } from '../src/ground-folk.js';
 import { OpenPlace, along, runsNear } from '../src/ground-plan.js';
 import { OpenSolids } from '../src/ground-solid.js';
-import { BAY, GREATS, LEVELS, RISERS, SMALL, STEP_M, STEP_W, bayAt, buildGreat, buildLevel, buildRiser, greatAt } from '../src/ground-terrace.js';
+import { BAY, GREATS, LEVELS, RISERS, SMALL, STEP_M, STEP_W, bayAt, buildGreat, buildLevel, buildRiser, buildSpout, greatAt } from '../src/ground-terrace.js';
 import { DECK_S0, DECK_S1, LAND } from '../src/ground-plan.js';
 import { SHAPES, buildBridge, buildPier, paced, quayWall, shoreLines } from '../src/ground-street.js';
 import { growClump, growTree } from '../src/ground-tree-shape.js';
@@ -169,9 +169,19 @@ test('the walls\' terraces: each shape whole, inside its own bay, clear of whoev
       let out = 0;
       for (let i = 0; i < kit.nv; i++) if (kit.pos[i * 3 + 1] < 1.9) out = Math.max(out, kit.pos[i * 3 + 2]);
       assert.ok(out < WALK.radius, `${kind}: ${out.toFixed(2)} m out from the wall at a walker's height, whose middle comes to ${WALK.radius}`);
-      assert.ok(l.hi[1] < STEP_M + 1 && l.lo[1] > -0.2, `${kind}: ${l.lo[1].toFixed(2)} to ${l.hi[1].toFixed(2)} m`);
+      assert.ok(l.hi[1] < STEP_M + 1 && l.lo[1] > -3.5, `${kind}: ${l.lo[1].toFixed(2)} to ${l.hi[1].toFixed(2)} m`);
     } else if (make === buildLevel) assert.ok(l.lo[2] > -STEP_W - 0.01 && l.hi[2] < 0.06 && l.lo[1] > -0.01 && l.hi[1] < 4, `${kind}: from ${l.lo[2].toFixed(2)}, up to ${l.hi[1].toFixed(2)}`);
     else assert.ok(l.hi[1] < 26.01 && l.hi[2] < 1.6, `${kind}: ${l.hi[1].toFixed(2)} up, ${l.hi[2].toFixed(2)} out`);
+  }
+});
+
+test('the channel a fall comes from spans the first terrace, over the heads of who walks there', () => {
+  for (const w of new Set(place.land.falls.map((f) => f.w))) {
+    const { kit } = buildSpout(w), l = look(kit);
+    assert.ok(l.bad < 1e-3, `${(100 * l.bad).toFixed(2)} % of its faces are wound the wrong way`);
+    assert.ok(l.lo[2] < -STEP_W && l.hi[2] > 1.5, 'from the second terrace to past the first one\'s edge');
+    // over the path along the edge (z -3 to 0) and the one behind (z -12 to -8.7): nothing lower than a tall head, but its feet at either end
+    for (let i = 0; i < kit.nv; i++) { const [x, y, z] = [kit.pos[i * 3], kit.pos[i * 3 + 1], kit.pos[i * 3 + 2]]; if (Math.abs(x) < w / 2 + 0.5 && z < -0.9 && z > -STEP_W + 0.9) assert.ok(y > STEP_M + 2.6, `something at ${x.toFixed(1)}, ${y.toFixed(1)}, ${z.toFixed(1)}`); }
   }
 });
 

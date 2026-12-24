@@ -5,7 +5,7 @@
 // A place is (s, c) as everywhere: s metres round the floor from spoke 0, spinward; c metres along the axis.
 
 import { CELL, STRIDE, lamps } from './ring-land-paint.js';
-import { Column, DECK_S0, DECK_S1, EDGE, KIND, LAND, RF, ROUND, WATER_M, along, bridgeRise, land, local, placeAt, riverAt, toSegment, wrapS } from './ring-land.js';
+import { Column, DECK_S0, DECK_S1, EDGE, KIND, LAKES, LAND, RF, ROUND, WATER_M, along, bridgeRise, land, local, placeAt, riverAt, toSegment, wrapS } from './ring-land.js';
 
 export { DECK_S0, DECK_S1, EDGE, LAND, RF, ROUND, WATER_M, along, bridgeRise, local, toSegment, wrapS };
 
@@ -19,6 +19,8 @@ for (const [k, m] of Object.entries({ meadow: 0.3, water: 0, wood: 0.16, town: 0
 const CROP_M = { wheat: 0.72, barley: 0.66, green: 0.34, ploughed: 0, rape: 0.85, lavender: 0.46, pasture: 0.14, vines: 0.12, orchard: 0.2, flowers: 0.42 };
 
 const inSpan = (s, at, m) => Math.abs(along(s, at)) < m;
+// The waters with a wall round them, and not a bank, that are not a town's: the pools under the falls
+const BASINS = LAKES.filter((l) => l.quay), atBasin = (list, s, c) => list.some((l) => Math.abs(along(s, l.s)) < l.a + 3 && Math.abs(c - l.c) < l.b + 3);
 
 export class OpenPlace {
   // planted: ring-land-paint.js's plant(): the trees, as the land from the air has them
@@ -32,21 +34,21 @@ export class OpenPlace {
   }
 
   // The land at s, a column of it: [ground, water, quay, turf] at each c asked, into out from k on. turf: how long what grows is, m; ground carries on
-  // level over the water as if there were none, and what the water meets there is said by quay: 1 a wall, 0 a bank.
+  // level over the water as if there were none, and what the water meets there is said by quay: 1 a wall, 0.9 a basin's rim, 0 a bank.
   column(s, c0, dc, n, out, k = 0) {
-    const col = this.col.set(wrapS(s));
+    const col = this.col.set(wrapS(s)), basins = BASINS.filter((l) => inSpan(s, l.s, l.a + 3));
     for (let i = 0; i < n; i++, k += 4) {
-      const c = c0 + i * dc, water = col.water(c);
-      out[k] = col.height(c, Math.min(water, 0));
+      const c = c0 + i * dc, water = col.water(c), basin = atBasin(basins, s, c) && !col.inTheatre(c) && !col.inRound(c);
+      out[k] = col.height(c, basin ? -9 : Math.min(water, 0));   // level up to a basin's rim: it has no bank
       out[k + 1] = water;
-      out[k + 2] = col.deck ? 2 : col.inTheatre(c) || col.inRound(c) ? 1 : 0;   // 2: the flight deck, whose plates are not this land's
+      out[k + 2] = col.deck ? 2 : basin ? 0.9 : col.inTheatre(c) || col.inRound(c) ? 1 : 0;   // 2: the flight deck, whose plates are not this land's
       const kind = water > -0.3 ? KIND.water : col.ground(c, water);
       out[k + 3] = kind === KIND.field && col.parcel ? CROP_M[col.parcel.crop] ?? 0.2 : TURF_M[kind];
     }
   }
-  groundAt(s, c) { const col = this.col.set(wrapS(s)); return col.height(c, Math.min(col.water(c), 0)); }
+  groundAt(s, c) { const col = this.col.set(wrapS(s)); return col.height(c, atBasin(BASINS, s, c) && !col.inTheatre(c) && !col.inRound(c) ? -9 : Math.min(col.water(c), 0)); }
   wetAt(s, c) { return this.col.set(wrapS(s)).water(c); }
-  quayAt(s, c) { const col = this.col.set(wrapS(s)); return col.inTheatre(c) || col.inRound(c); }
+  quayAt(s, c) { const col = this.col.set(wrapS(s)); return col.inTheatre(c) || col.inRound(c) || atBasin(BASINS, s, c); }
 
   // The ways any part of which is within m of (s, c) along the band: { kind, half, pts } as ring-land.js has them
   waysNear(s, m) { return this.land.paths.filter((p) => spanOf(p).some(([a, b]) => along(a, s) < m && along(b, s) > -m)); }
