@@ -7,7 +7,7 @@ import { AUTO } from './core.js';
 import { add, cross, dot, length, scale, sub, unit } from './frames.js';
 import { coach } from './hud.js';
 
-export const HANDS = { calm: 0, free: 1 };   // orbit_tv.h's OC_HANDS_*
+export const HANDS = { core: 0, free: 1, calm: 2 };   // orbit_tv.h's OC_HANDS_*: the core's own, which nobody asked for; and the page's two, its calm the core's easy
 
 // ---- the switch ---------------------------------------------------------------------------------------------
 

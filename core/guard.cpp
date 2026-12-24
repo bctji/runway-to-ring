@@ -42,6 +42,8 @@ const double SHUT = 1.2, SHUT_PATH = -0.25;      // the drive shut diving steepe
 // its law to have the craft, and whether it has it going sideways or backward too, and turns the nose into the wind first.
 struct Way { double wing; bool inward; };
 const Way WAYS[] = {{1.0, true}, {3.0, false}, {0.4, true}};
+const double LEAN_LEAST = 0.2, NOSE_LEAVES = 8 * D2R;   // rad: how far ahead of straight up the thrust leans at the least while the craft climbs on it; and the pitch it goes ahead at
+const double BELLS_LIT = 0.3;                    // of the lever: the drive open enough for hands to turn the craft on it
 const double WING_FLIES = 1.7;                   // g: what the wing must be able to give for the craft to go back to a pilot
 const double WING_GLIDES = 1.8;                  // g: and for its law to fly with no drive to help it
 const double K_STAND = 3.0, STAND_RATE = 100 * D2R;   // on the drive: the thrust turned up, 1/s, and no faster
@@ -75,7 +77,7 @@ const double ROLL_FAST = 20, ROLL_SKID = 5 * D2R, ROLL_NOSE = -1.0 * D2R, ROLL_T
 
 // ---- chosen: the steps of the look ahead ---------------------------------------------------------
 
-const double WHOLE_TO = std::cos(ALPHA_BURST), SLIPS_TO = std::sin(20 * D2R);   // the wing flies whole short of this attack's cosine and this slip's sine (orbit_core.cpp, lostAt)
+const double WHOLE_TO = std::cos(ALPHA_BURST), WHOLE_FAST = std::cos(ALPHA_FAST), SLIPS_TO = std::sin(20 * D2R);   // the wing flies whole short of this attack's cosine and this slip's sine (orbit_core.cpp, lostAt)
 const double SWING = std::sin(tv::GIMBAL_MAX), SWIFT = tv::GIMBAL_RATE / tv::GIMBAL_MAX;   // the bells at their stops, by the sine; and how many times that they turn in a second
 const double BEND = 0.10;                        // rad: how far the craft or its path may turn in one
 const double STEP_LEAST = 0.05, STEP_MOST = 0.3, STEP_LAST = 0.03;   // s
@@ -211,7 +213,7 @@ Feel feel(const Ride& b, const Sky& a) {
     f.c = vb.x / flat;
     f.slip = std::asin(clampd(f.through.y, -1, 1));
     V3 air, grip{1, 1, 1};
-    if (f.mach >= MACH_WHOLE || (f.c > WHOLE_TO && std::fabs(f.through.y) < SLIPS_TO)) {
+    if (f.c > (f.mach >= MACH_ENTRY ? WHOLE_FAST : WHOLE_TO) && std::fabs(f.through.y) < SLIPS_TO) {
         // The whole wing: the force model's own expressions (orbit_core.cpp: wholeWing, airMoment), without their sines and
         // cosines. With n the push square to the wing, the lift is its cosine part and the drag it brings its sine part.
         const double k = grab((f.mach - 1.5) / 3.5), as = std::fabs(f.s), per = 1 / (2 * f.tas);
@@ -388,7 +390,8 @@ Ask standUp(const Ride& b, const Sky& a, const Feel& f, double time) {
     const V3 u = f.up;
     const bool walls = a.needs > 0 || (a.town >= 0 && amongTowers(a.town, placeOf(a, b.at), WALLS, OVER));
     const double lacks = a.weight + 1.5 * ((walls ? STAND_CLIMB : CLIMB_MOST) - b.v.z) - dot(f.force, u) / a.mass, gives = T_MAX / a.mass;
-    double lean = std::acos(clampd(lacks / gives, 0, 1));
+    // Once it climbs it always leans a little ahead: that costs a fiftieth of the lift, and brings it out of a hang going backward.
+    double lean = std::fmax(std::acos(clampd(lacks / gives, 0, 1)), LEAN_LEAST * grab(b.v.z / 2));
     V3 ahead = V3{1, 0, 0.3} - u * (u.x + 0.3 * u.z);   // the nose's way on the level; the belly's, with the nose straight up
     ahead = unit(ahead);
     if (walls) {   // with a wall about it there is no going ahead: up, and against the way it drifts
@@ -406,7 +409,9 @@ Ask standUp(const Ride& b, const Sky& a, const Feel& f, double time) {
     k.w = angle > 1e-9 ? turn * (toward(angle, gone(K_STAND * time) / time, STAND_RATE, stops) / angle) : V3{0, 0, 0};
     k.throttle = 1;
     const double straight = std::atan2(-u.z, u.x);   // the swivel that points the thrust straight up
-    k.nozzle = b.v.z > 0 && angle < 0.5 ? CARRY_MOST : clampd(straight, 0, CARRY_MOST);
+    // Climbing, the swivel takes the thrust ahead and the nose stays over the horizon. (Left out, it was the nose that had to go down for it: thirty
+    // degrees down, the climb lost, hauled up again, for as long as the wing took to have the craft.)
+    k.nozzle = b.v.z > 0 && angle < 0.5 ? clampd(PI / 2 - lean - NOSE_LEAVES, 0, CARRY_MOST) : clampd(straight, 0, CARRY_MOST);
     k.doing = OC_GUARD_DO_STAND;
     k.way = u;
     return k;
@@ -803,8 +808,7 @@ double overGround(const State& s, const Local& L) { return L.alt - hillAt(s.r, t
 void pilotFlies(State& s, const Local& L, double* throttle) {
     const int lever = hands.gearDown;
     const double over = overGround(s, L);
-    // Nor lower than what stands under it: with the wheels up the tops of the trees are the ground, and the craft would be under it.
-    if (s.gear && !lever && over < 60 && over - treetops(fromStart(earthFixed(s.r, timeOf(s)))) + wheels(irot(s.q, L.up)) < WHEELS_UP) hands.gearDown = 1;
+    if (s.gear && !lever && over < 25 && over + wheels(irot(s.q, L.up)) < WHEELS_UP) hands.gearDown = 1;
     whoFlies(s, L, throttle);
     hands.gearDown = lever;
 }
@@ -885,6 +889,8 @@ void take(State& s, const Verdict& v) {
     k.load = 0;
 }
 
+bool hasFree(const State& s) { return s.tv.free == OC_HANDS_FREE; }
+
 void giveBack(State& s, const Local& L) {
     GuardState& k = s.guard;
     k.flying = 0;
@@ -894,7 +900,7 @@ void giveBack(State& s, const Local& L) {
     k.hopeless = 0;
     // The bells back to the normal law, which does not turn on them; thrust vectoring and free hands have them as they are. But so
     // near the ground the mode is not to be had, and what the guard flew on its bells does not count as its flying.
-    if ((!s.tv.on && !s.tv.free) || s.autoMode != OC_AUTO_OFF || (s.tv.on && overGround(s, L) < tv::CLEAR_M)) tvYield(s, OC_TV_NO_NONE);
+    if ((!s.tv.on && !hasFree(s)) || s.autoMode != OC_AUTO_OFF || (s.tv.on && overGround(s, L) < tv::CLEAR_M)) tvYield(s, OC_TV_NO_NONE);
     // The pilot's own law holds a pitch and a bank: from here on, those the craft is about to have, so that it is asked at
     // first for the very rates it is turning at, and nothing jumps.
     s.thetaT = L.pitch;
@@ -935,7 +941,10 @@ bool crewCanHave(const State& s, const Local& L) {
 // hands would put it down well.
 bool recovered(const State& s, const Local& L, const Ride& b, const Sky& a, const Feel& f, const Ask& k, double over) {
     if (a.plan == LAND) return (s.n - s.guard.since) % 5 == 4 && (pilotLands(s, GENTLE, GENTLE_TAIL) || pilotFliesOn(s));
-    if (k.doing == OC_GUARD_DO_ROLL || f.wing < WING_FLIES || norm(s.w) > 0.35 || !passes(b, a)) return false;
+    if (k.doing == OC_GUARD_DO_ROLL || norm(s.w) > 0.35 || !passes(b, a)) return false;
+    // Hands that have the bells need no wing: once the craft climbs, steady, they have it, if a second and a half of what they are
+    // doing leaves it as safe. (It was kept until the wing gave 1.7 g, for up to half a minute after a save at a walk.)
+    if (f.wing < WING_FLIES) return a.plan == OUT && (s.tv.on || hasFree(s)) && hands.throttle > BELLS_LIT && L.vs > 3 && (s.n - s.guard.since) % 5 == 4 && pilotFliesOn(s);
     double push;
     if (a.plan == GLIDE) return std::fabs(rises(b, a, f, over, &push) - b.v.z) < 3 && over > 40 + 2 * flareNeeds(-b.v.z);
     return L.vs > 1.5 && k.doing == OC_GUARD_DO_EASE && (b.left > RESERVE || b.left <= 0 || judge(b, a, 1e9).good);
@@ -972,7 +981,7 @@ double guardReach(const State& s, const Local& L) { return worstLoss(s, L); }
 int guardAlone(const State& s) {
     const Local L = localOf(s);
     const Verdict now = judge(s, L, 1e9);
-    return now.good ? (int)leftAlone(now.spare, now.look.kind, s.tv.on || s.tv.flying || s.tv.free, L) : 0;
+    return now.good ? (int)leftAlone(now.spare, now.look.kind, s.tv.on || s.tv.flying || hasFree(s), L) : 0;
 }
 
 bool guardCan(const State& s) {
@@ -1044,7 +1053,7 @@ void guardPilot(State& s, const Local& L, double* throttle) {
         giveBack(s, L);
         if (called) { k.minds = 2; takesUpAfresh(s, L); }
     }
-    const int vectored = s.tv.on || s.tv.flying || s.tv.free;   // free hands do what the mode does, and more slowly
+    const int vectored = s.tv.on || s.tv.flying || hasFree(s);   // free hands do what the mode does, and more slowly
     const bool lever = hands.gearDown != s.gear;   // moved: a landing is a dive with this step, or a dive a landing
     if (lever || vectored != k.vectored) k.next = 0;   // or other hands have it, that can do more
     k.vectored = vectored;
@@ -1087,7 +1096,7 @@ void guardPilot(State& s, const Local& L, double* throttle) {
     // Tumbling, a hair decides which way round a recovery goes, and one that starts right at such an edge may go the other way
     // than it was judged by. There the hands are followed a little further, and the craft is taken before the edge.
     // Free hands on their wing do nothing of the kind, and there the guard waits as long as it does for calm ones.
-    if (safe && vectored && now.look.kind != CALM && (now.look.kind == SLOW || s.tv.on || !s.tv.free)) {
+    if (safe && vectored && now.look.kind != CALM && (now.look.kind == SLOW || s.tv.on || !hasFree(s))) {
         for (int i = 1; i < EDGE; ++i) {
             then.rcs = {0, 0, 0};
             then.nozzleCmd = 0;
