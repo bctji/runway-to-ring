@@ -3,7 +3,7 @@
 // crew's track, so the hour they leave Dallas at is also how the Sun stands to the wheel:
 //
 //   the runway at    the Sun there     the Ring met with the Sun      a pad on the deck's middle line in the Sun, each turn
-//   13:06 UTC        a degree up       28 degrees from its axis       never: the wall's shade is 700 m long. The wall across is lit whole
+//   13:12 UTC        2 degrees up      30 degrees from its axis       never: the wall's shade is 700 m long. The wall across is lit whole
 //   15:00 UTC        22 degrees up     55 degrees                     44 s of 142
 //   19:00 UTC        38 degrees up     69 degrees                     57 s of 142
 //
@@ -16,7 +16,7 @@ import { parseDate } from './sky-model.js';
 export const CORE = '2026-11-12T19:00Z';   // the core's own (OC_SKY_DEFAULT_EPOCH)
 // The date and time at the clock's nought, by the start point's name (scenes-cards.js); what is not here has the core's.
 export const HOURS = {
-  runway: '2026-11-12T13:06Z',
+  runway: '2026-11-12T13:12Z',
 };
 export const hourOf = (name) => parseDate(HOURS[name] ?? CORE);
 

@@ -366,7 +366,7 @@ export const sky = {
     if (ctx.earth) { ctx.earth.time = ctx.s.t; ctx.earth.ratio = ctx.renderer.getPixelRatio(); ctx.earth.moon = { dir: three(seen.dir), lit: k.moonLit }; }
     const up0 = dot(sunSite, [0, 0, 1]), lamps = ctx.airport && ctx.airport.material.uniforms.uLightGain;
     // and from the air by day they are hardly seen: a thousand of them, a pixel each, would draw the taxiways in neon
-    if (lamps) { const night = clamp01((0.1 - up0) / 0.16), high = Math.max(clamp01((ctx.alt - 250) / 2200), 0.75 * clamp01((length(cam) - 4000) / 5000)); lamps.value = night + (1 - night) * 0.16 * (1 - 0.86 * high); }
+    if (lamps) { const night = clamp01((0.24 - up0) / 0.20), high = Math.max(clamp01((ctx.alt - 250) / 2200), 0.75 * clamp01((length(cam) - 4000) / 5000)); lamps.value = night + (1 - night) * 0.16 * (1 - 0.86 * high); }
 
     // the field's flat drawing gives way to the globe's own painting of it once the eye is well off, where cloud may come
     // between them, which nothing drawn after the globe can go behind; its lights stay
