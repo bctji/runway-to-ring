@@ -11,7 +11,7 @@
 // square. That is why a shock is seen best at the very moment it is about to go over the eye: then the eye is in its plane.
 
 import * as THREE from 'three';
-import { MAGNIFIED, NOSE, SECTIONS, SHOCKS, SHOULDER, TABLE, draw, frontGrid, mistTable, sections, strikes } from './boom-math.js';
+import { MAGNIFIED, NOSE, SECTIONS, SHOCKS, SHOULDER, TABLE, TAIL, draw, frontGrid, mistTable, sections, strikes } from './boom-math.js';
 import { RE, length, sub, three } from './frames.js';
 import { CraftDepth, RAY, Volume, noiseBlock } from './fx-volume.js';
 
@@ -208,58 +208,60 @@ export class Fronts {
 
 // ---- the calm -----------------------------------------------------------------------------------------
 
-// Where the cone of cloud stood when the last of it has cleared: the same cone, of glass. What is seen through it is bent a little, and
-// only its edges, where the eye looks along it, and its rim take the light. It stands for some seconds and is not there any more
-// (chosen: the shocks of a craft just past Mach 1 lie nearly flat across its way, and no eye sees them).
+// Where the cloud was when the last of it has cleared: the two shocks that stand on the craft from now on, the nose's and the tail's, as
+// cones of glass. What is seen through one is bent a little, and only its edge, where the eye looks along it, takes the light: a straight
+// line out and back from its point, that fades as it goes. There is no hoop at its end (it was taken for a bubble), and from straight
+// behind, inside it, nothing to see. They stand for some seconds (chosen, and their lean, that of Mach 1.5: just past Mach 1 they lie nearly
+// flat across a craft's way, and no eye sees them).
+const LEAN = 0.73, REACH = [46, 34];   // radians from the axis; and how far down its side each is drawn, m
 export class Glass {
   constructor() {
-    this.uniforms = { uFrame: { value: null }, uSize: { value: new THREE.Vector2(1, 1) }, uK: { value: 0 }, uWhite: { value: new THREE.Vector3(1, 1, 1) }, uWide: { value: 12 }, uBell: { value: 0.85 }, uBack: { value: -14 }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uAt: { value: new THREE.Vector3() }, uX: { value: new THREE.Vector3(1, 0, 0) }, uY: { value: new THREE.Vector3(0, 1, 0) }, uZ: { value: new THREE.Vector3(0, 0, 1) } };
+    this.uniforms = { uFrame: { value: null }, uSize: { value: new THREE.Vector2(1, 1) }, uK: { value: 0 }, uWhite: { value: new THREE.Vector3(1, 1, 1) }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uAt: { value: new THREE.Vector3() }, uX: { value: new THREE.Vector3(1, 0, 0) }, uY: { value: new THREE.Vector3(0, 1, 0) }, uZ: { value: new THREE.Vector3(0, 0, 1) } };
     this.scene = new THREE.Scene();
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 96, 24), new THREE.ShaderMaterial({
-      uniforms: this.uniforms, side: THREE.DoubleSide, transparent: true, depthWrite: false, toneMapped: false,
-      vertexShader: /* glsl */ `
-        uniform float uWide, uBell, uBack;
-        uniform vec3 uAt, uX, uY, uZ;
-        varying vec3 vN, vP;
-        varying float vU;
-        vec2 at(float u) { return vec2(mix(${SHOULDER.toFixed(2)}, uBack, u), 2.3 + (uWide - 2.3) * pow(max(u, 0.0), uBell)); }   // along, out
-        void main() {
-          float a = (position.x + 0.5) * 6.2831853, u = position.y + 0.5;
-          vec2 p = at(u), q = at(u + 0.01) - at(max(u - 0.01, 0.0));
-          vec3 e = uY * cos(a) + uZ * sin(a);
-          vP = uAt + uX * p.x + e * p.y + uY * 0.35;
-          vN = normalize(e * -q.x + uX * q.y);
-          vU = u;
-          gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0);
-          vN = (viewMatrix * vec4(vN, 0.0)).xyz;
-          vP = (viewMatrix * vec4(vP, 1.0)).xyz;
-        }`,
-      fragmentShader: /* glsl */ `
-        uniform sampler2D uFrame;
-        uniform vec2 uSize;
-        uniform float uK;
-        uniform vec3 uWhite;
-        uniform vec3 uSun;
-        varying vec3 vN, vP;
-        varying float vU;
-        void main() {
-          vec3 n = normalize(vN), v = normalize(-vP);
-          float c = abs(dot(n, v)), edge = pow(max(1.0 - c, 0.0), 3.0), rim = smoothstep(0.955, 0.985, vU) * (1.0 - smoothstep(0.985, 1.0, vU)), sunny = 0.5 + 0.5 * dot(n, uSun), a = uK * smoothstep(0.0, 0.25, vU) * clamp(0.02 + 0.9 * edge + 0.45 * rim * sunny, 0.0, 1.0);
-          if (a < 0.004) discard;
-          vec3 col = textureLod(uFrame, clamp(gl_FragCoord.xy / uSize + n.xy * (0.012 + 0.050 * edge), vec2(0.001), vec2(0.999)), 0.0).rgb;
-          gl_FragColor = vec4(col * 1.05 + vec3(0.86, 0.94, 1.0) * uWhite * (0.30 * edge + 0.25 * rim * sunny), a);
-        }`,
-    }));
-    m.frustumCulled = false;
-    this.scene.add(m);
+    for (const [i, from] of [NOSE, TAIL].entries()) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 128, 6), new THREE.ShaderMaterial({
+        uniforms: { ...this.uniforms, uFrom: { value: from }, uReach: { value: REACH[i] } }, side: THREE.DoubleSide, transparent: true, depthWrite: false, toneMapped: false,
+        vertexShader: /* glsl */ `
+          uniform float uFrom, uReach;
+          uniform vec3 uAt, uX, uY, uZ;
+          varying vec3 vN, vP;
+          varying float vU;
+          void main() {
+            float a = (position.x + 0.5) * 6.2831853, u = position.y + 0.5;
+            vec3 e = uY * cos(a) + uZ * sin(a);
+            vP = uAt + uX * (uFrom - uReach * u * ${Math.cos(LEAN).toFixed(4)}) + e * (uReach * u * ${Math.sin(LEAN).toFixed(4)}) + uY * 0.35;
+            vN = e * ${Math.cos(LEAN).toFixed(4)} + uX * ${Math.sin(LEAN).toFixed(4)};
+            vU = u;
+            gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0);
+            vN = (viewMatrix * vec4(vN, 0.0)).xyz;
+            vP = (viewMatrix * vec4(vP, 1.0)).xyz;
+          }`,
+        fragmentShader: /* glsl */ `
+          uniform sampler2D uFrame;
+          uniform vec2 uSize;
+          uniform float uK;
+          uniform vec3 uWhite;
+          uniform vec3 uSun;
+          varying vec3 vN, vP;
+          varying float vU;
+          void main() {
+            vec3 n = normalize(vN), v = normalize(-vP);
+            float c = abs(dot(n, v)), edge = pow(max(1.0 - c, 0.0), 7.0), sunny = 0.5 + 0.5 * dot(n, uSun), a = uK * smoothstep(0.0, 0.06, vU) * (1.0 - smoothstep(0.30, 1.0, vU)) * clamp(0.02 + edge, 0.0, 1.0);
+            if (a < 0.004) discard;
+            vec3 col = textureLod(uFrame, clamp(gl_FragCoord.xy / uSize + n.xy * (0.010 + 0.045 * edge), vec2(0.001), vec2(0.999)), 0.0).rgb;
+            gl_FragColor = vec4(col * 1.05 + vec3(0.86, 0.94, 1.0) * uWhite * edge * (0.22 + 0.22 * sunny), a);
+          }`,
+      }));
+      m.frustumCulled = false;
+      this.scene.add(m);
+    }
   }
 
-  // at: the craft from the eye; fwd, up, right its axes; three.js's. look: boom-math.js's clingOf at its last; k: how much of it, 0 to 1
-  draw(renderer, camera, frame, { at, fwd, up, right, sun, look, k, white }) {
+  // at: the craft from the eye; fwd, up, right its axes, or its way's; three.js's. k: how much of it, 0 to 1
+  draw(renderer, camera, frame, { at, fwd, up, right, sun, k, white }) {
     const u = this.uniforms;
     u.uSun.value.set(...sun).applyQuaternion(camera.quaternion.clone().invert());
     u.uFrame.value = frame; u.uSize.value.set(renderer.domElement.width, renderer.domElement.height); u.uK.value = k; u.uWhite.value.set(...white);
-    u.uWide.value = look.wide; u.uBell.value = look.bell; u.uBack.value = look.shock - look.sweep * look.wide * 0.5;
     u.uAt.value.set(...at); u.uX.value.set(...fwd); u.uY.value.set(...up); u.uZ.value.set(...right);
     renderer.render(this.scene, camera);
   }
