@@ -15,7 +15,7 @@ import { DOCK_OUT } from '../src/dock-hud.js';
 import { deckNoon } from '../src/autoland-math.js';
 import { inSight, scale, add } from '../src/frames.js';
 import { hourOf } from '../src/hours.js';
-import { RING_AIR_OUT, WORLD } from '../src/ring-air.js';
+import { RING_AIR_OUT, WIND_AT_FIRST, WIND_SEED, WINDS, WORLD } from '../src/ring-air.js';
 import { LANDING, ORDER, RET_PH, TURN, snapshot, tourStep } from '../src/tour-plan.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -51,6 +51,7 @@ async function fly(first, limit) {
     else assert.fail(`the tour gave ${c}, which this test does not know`);
   };
   for (; wall < limit; wall += 1 / 30) {
+    if (core.ringAir.open > 0.5 && core.ringAir.wind !== WINDS[WIND_AT_FIRST].strength) { core.m._oc_ring_wind(WIND_SEED, WINDS[WIND_AT_FIRST].strength); core.read(); }   // in the page's own breeze (ring-air.js, blow)
     const out = tourStep(stage, memory, snapshot(core, walking, wall, { skipping: skip === 'burn' }));
     if (out.walk) walking = out.walk !== 'stop';
     out.commands.forEach(give);

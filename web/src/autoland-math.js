@@ -1,4 +1,4 @@
-// autoland-math.js — the autoland's geometry, without a browser: the glide path over the wheel's floor, the gates along
+// autoland-math.js — the approach's geometry, without a browser: the glide path over the wheel's floor, the gates along
 // it, where the eye stands to watch the approach, and the wheel seen from its side for the instrument. All of it in the
 // Ring's own turning frame, where the path stands still: x its ref, y its axis, z = x cross y, a point at angle a and r
 // from the axis at (r sin a, y, r cos a), a growing the way the Ring turns (orbit_core.h). MIT.

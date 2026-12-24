@@ -195,7 +195,9 @@ test('on the page: after a landing it is offered, plays from outside with the pa
     assert.equal(await p.$eval('#btn-replay', (b) => b.hidden), true);
     await p.keyboard.press('[');
     await until(() => /^Nothing to show again yet/.test(document.querySelector('#say').textContent));
-    // let down with the throttle shut, the frames keeping the tape as they do; then a while on the deck
+    // let down with the throttle shut, the frames keeping the tape as they do; then a while on the deck. As if it had come to its hover down the
+    // glide path by hand, so that the approach's film (autoland-film.js) keeps it too: of a hover begun over the deck it keeps nothing
+    await p.evaluate(() => { window.orbitSketch.ctx.autoland.o.hand = 1; });
     await p.keyboard.press('x');
     await until(() => window.orbitSketch.core.deck.onDeck > 0.5);
     await until(() => !document.querySelector('#btn-replay').hidden && window.orbitSketch.ctx.replay.touch.clip);

@@ -48,10 +48,11 @@ export function worldText(open, done, s, dock = null, deck = null) {
 }
 
 // ---- the wind ----------------------------------------------------------------------------------------------------------
-// How much of one there is over the open floor (oc_ring_wind): none, unless asked for. One seed, so that a wind asked for is
-// the same wind every time: the runway's number.
+// How much of one there is over the open floor (oc_ring_wind): a breeze, unless another is asked for, or none. In a calm the autoland
+// solves its way once and has hardly a reason to change its mind; in a breeze one can see it solving. (The core by itself has no wind until
+// it is asked for one.) One seed, so that it is the same wind every time: the runway's number.
 export const WINDS = [{ name: 'calm', strength: 0 }, { name: 'breeze', strength: 1 }, { name: 'fresh', strength: 2 }, { name: 'strong', strength: 3 }];
-export const WIND_SEED = 17;
+export const WIND_SEED = 17, WIND_AT_FIRST = 1;
 
 // ?wind=2, or its name: which of WINDS. undefined where none is asked for, null for what is no wind of these.
 export function windAsked(search) {
@@ -104,7 +105,7 @@ export const ringAir = {
       this.windButton = w;
     }
     const wind = windAsked(location.search);
-    this.wind = wind || 0;
+    this.wind = wind ?? WIND_AT_FIRST;
     if (wind === null) ctx.say(`?wind= takes 0 to ${WINDS.length - 1}, or ${WINDS.map((x) => x.name).join(', ')}`);
     // the page opens on the open Ring, which is the better place to come to; the core's own default stays the roofed one
     const asked = new URLSearchParams(location.search).get('world');

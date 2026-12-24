@@ -2329,104 +2329,140 @@ first shows) and the time warp and the view set for it:
 4. A look round the hub's lobby, and a moment on the floor.
 5. Back aboard and let go of the port, to the hold point; and from there the autoland ("The autoland on the
    page", below), told in plain words: why nothing weighs anything on the way out, why the pull grows, why the
-   path climbs ahead, when the air comes. It is watched from behind the craft, for a third of the final from the
-   cockpit, then from beside the pad by a long lens, and from behind again for the landing.
+   way down climbs ahead, how the wings take the craft and let go of it, how its road is solved. It is watched from
+   behind the craft, for a third of the final from its wing, then from beside the pad by a long lens, and from behind
+   again for the landing.
 6. Off the deck again: straight up off the pad, out of the Ring, and on to the hold point.
 7. The way home, skipping the wait for a pass, through entry, to a stop on 17C.
 
-It takes 13.7 minutes. THE LANDING (Shift-0, `?tour=landing`) is the fifth part alone, from the hold point: 153 s. Should
+It takes 11.5 minutes. THE LANDING (Shift-0, `?tour=landing`) is the fifth part alone, from the hold point: 128 s. Should
 the core refuse the autoland, the deck crew lands instead and the tour goes on. Any command but one that only changes what
 is shown ends either and takes over from there.
 
-The deck has a day of 71 s and a night of 71, the Ring's turn, and at 2,199 s of the tour's flight the Ring goes into the
-Earth's shadow. So the tours choose when to ask: the short one waits at the hold point, the time twelve times faster and the
-wheel seen turning, until the deck's noon is 205 s off; the whole one goes on at once where the touch will be by day as it
-is. Flown, the touch comes 24 s after the deck's noon in the short tour, and 11 s before it, at 2,126 s, in the whole one.
+The deck has a day of 71 s and a night of 71, the Ring's turn. So the tours choose when to ask: the short one waits at the hold
+point, the time twelve times faster and the wheel seen turning, until the deck's noon is 187 s off; the whole one goes on at
+once where the touch will be by day as it is. The craft then glides in by night, and the day comes up on the deck as the wings
+let go of it. Flown, the touch comes 10 s after the deck's noon in the short tour, and 23 s before it, at 2,254 s, in the whole
+one; the way down takes 167 to 208 s, by how the wheel stands as it is asked for.
 
 `tour-plan.js` is the plan, pure and tested on made-up states; `tour.js` is the buttons, the caption and the commands.
 `test/tour-core.test.mjs` flies both whole on the core in node, giving the commands and running the time as the page would.
 
 ### The autoland on the page
 
-The autoland itself is the core's (`orbit_autoland.h`): the craft flies into the open Ring as an airliner flies an approach,
-down a glide path of 3° that stands still in the wheel, from a fix 200 m over the floor and 3,435 m out to a hover over the
-pad, and lands upright. Because the floor curves, the pad stands 16° *above* the craft's horizon at the fix, and the path
-climbs ahead of it.
+The autoland itself is the core's (`orbit_autoland.h`): into the open Ring as an airliner flies an approach, from a fix 200 m over
+the floor and 3,435 m out, down through air that is next to nothing there (0.045 of the floor's) and all of it at the floor, to the
+legs on the pad, by a way it solves as it goes. Because the floor curves, the pad stands 16° *above* the craft's horizon at the
+fix, and the way down climbs ahead of it. A person who flies it has a glide path of 3° in place of that, which stands still in the
+wheel and ends in a hover 20 m over the pad. So the page has two things to show, and never both: **for the autoland the way it has
+solved, for a person the path and its gates.**
 
 **What asks for it.** AUTOLAND, or Shift-C, in orbit within 50 km of the Ring, or on the way in by hand. It needs the open
 Ring: with a roofed one and the craft 8 km off or more, it opens it first and says so (OPEN RING does that by itself), and
 if the core then refuses, puts it back. Asked again on the way out into the wheel it goes to the next pad; on the final it
 waves off. Every refusal of the core's is said in words, with the numbers where there are any (`refusedText`).
 
-**The path in the sky** (`web/src/autoland-path.js`). A gate every 200 m, each one dot of deviation each way: 20 m wide and
-10 m tall, for a craft 18 m across. The fix's gate is blue and the decision point's amber, both double. Two rails run along
-their feet, and show the curve. A gate lights green as the craft goes through it, amber if it goes by outside, and is gone 40 m
-behind. Over the pad, a mark at the hover point with a line down from it; on the deck, a ring round the pad and lights that
-run to it twice a second from the decision point. It hangs on what turns with the Ring, and is the core's own path: over the
-core's flight of the final and the conversion the two are within a centimetre at every look (`test/autoland-core.test.mjs`).
+**Its road** (`web/src/autoland-way.js`, `autoland-solved.js`). Five times a second the core solves the rest of the way again, from
+where the craft is and in the wind it has, and says where that leads (`oc_autoland_way`: 32 places evenly in time, the last the
+touch). In the world it is a road 11 m wide, under the craft and before it, clear but for its edges and a rung at every second still
+to come: far apart while it is fast, closing up as it slows, and at the end straight down onto the pad. As a new one is taken up a light
+runs down it, and those before it fade in 2.2 s, so that one sees it change its mind. On the pad is a mark where it is to come
+down, as wide as the core vouches for (1.5 m), and by the pad's name the time and the speed of that touch. While the craft still
+falls out from the hub the road begins at the fix. Handed the craft somewhere it had no way from, it steadies it and looks for a
+first, for up to 4 s, and says so.
 
-**The view.** Behind the craft and above it, its up the wheel's, so that the floor lies level and rises ahead, over the pad
-and on round overhead. The view is aimed between the craft and the pad, at the middle of what the page's panels leave free,
-and the lens widens on a screen that leaves little. As the craft slows, the eye swings 38° to its left, so that the pad is
-seen past it and not behind it, and over the pad comes down to 5 m over the deck for the touch. It is worked out from where
-the craft is and nothing else. V: the cockpit, where the eye follows the pad down as it sinks under the nose, by 24° at the
-most; and from the deck past the pad, at a person's height, by a lens that keeps the craft one size while it is far and then
-widens to have it and the pad in one picture. The drag and the wheel turn and draw in the first and the last.
+It is a promise that can be held to the flight, and `test/autoland-core.test.mjs` does, over every way the core takes up from the fix
+to the touch: where a way has the craft some seconds on, against where it then is, up and to the side:
 
-**The instrument** (`web/src/autoland-panel.js`; its readings and its place in `autoland-score.js`), at the foot of a
-desktop's screen, over the thumbs' controls on a phone, beside them on a phone on its side:
+| | a second on, at the most | five seconds on, the middling | five seconds on, at the most |
+|---|---|---|---|
+| still air | 0.3 m | 0.02 m | 0.8 m |
+| a breeze, 4.3 m/s met on the way | 0.3 m | 0.22 m | 5.9 m |
+| fresh, 8.7 m/s | 0.4 m | 0.26 m | 4.3 m |
+| strong, 13.0 m/s | 0.3 m | 0.32 m | 5.5 m |
+
+**The instrument** (`web/src/autoland-panel.js`; its readings and its place in `autoland-score.js`) is there for one question: what
+is holding the craft up now? It stands at the foot of a desktop's screen, over the thumbs' controls on a phone, beside them on a
+phone on its side:
 
 | part | shows |
 |---|---|
-| the head | what the craft is doing in plain words, boxed for five seconds when it changes; the way to go and the time; under them the six phases by a pilot's names, a line each that fills |
-| the gate | the next gate and the craft from behind, at one scale: keep the one in the other. A dot is 5 m up and down and 10 m to a side, two dots its edges. Under it how far off, or for a person flying, which way to go. Over the pad, the pad from above and the drift |
-| the wheel | the Ring from its side, with its scale: the arc of floor still to go, from the whole wheel by the hub to the pad and 74 m over it at the end; the path, the gates, the air as dense as it is, the craft as it is pitched, and its weight as an arrow |
-| the numbers | the speed, with a mark where the schedule has it; the weight, 0.38 g at the fix to 1.00; the air, nothing and how far below it begins, then the count up through the last 50 m, with its pressure |
-| the foot | the height, from the wheels, as everywhere on the page; the sink; the propellant used, and what will be left in the tank once down, amber under the 1,500 kg it takes to leave |
+| the head | what the craft is doing in plain words, boxed for five seconds when it changes; the way to go and the time; under them the five phases by a pilot's names, a line each that fills |
+| the air | a scale from space, black, to the floor's one atmosphere, as bright at each height as the air there is dense, and the craft's mark sliding down it with the figure |
+| the way | the Ring from its side, with its scale: the arc of floor still to go, from the whole wheel by the hub to the pad at the end; the air as dense as it is; the craft as it is pitched, and its weight as an arrow; the way solved, those given up fading, and where it comes down. For a person, the path and its gates |
+| held up by | who has the craft, from the fix to now, by the clock: the wings from the top, the drive from the foot, the small thrusters between; what is to come is blank. Under it the same in words ("the wings, alone"), and who slows it. For a person, the next gate and the craft from behind at one scale, a dot 5 m up and down and 10 m to a side, and which way to go; over the pad, the pad from above and the drift |
+| the numbers | the speed, for a person with a mark where the path's schedule has it; the weight, 0.30 g at the fix to 1.00; the air, in hundredths of the floor's, and its pressure |
+| the foot | the touch as it is foreseen, in what time, how far off the middle and how fast, and how often the way has been solved; the height, from the wheels, as everywhere on the page; the sink; the wind; the propellant used, and what will be left in the tank once down, amber under the 1,500 kg it takes to leave |
 
-A colour means one thing: pink the path and what the guidance wants, blue what is measured, violet the weight, amber only what
-is not as it should be. While it is up, the page's readouts draw in to their first line, the marks for the hub and the orbit's
-velocity go, and the buttons fold away behind a word, MENU, until the mouse is over it.
+A colour means one thing: pale green-blue what the autoland has solved, pink a person's path and what the guidance wants, blue what
+is measured, violet the weight, amber only what is not as it should be; and of who holds the craft up, the wings pale, the drive blue,
+the small thrusters grey. The three forces are the core's own of the step just flown: over any second of the way down they come to
+the craft's weight there and what it speeds up by, to within 0.15 m/s². While the instrument is up, the page's readouts draw in to
+their first line, the marks for the hub and the orbit's velocity go, and the buttons fold away behind a word, MENU, until the mouse
+is over it.
 
-**A wind.** WIND, beside OPEN RING, goes through calm, a breeze, fresh and strong (`?wind=0` to `3`, or the name): the core's
-wind over the open floor (`oc_ring_wind`, at strengths 0 to 3), one seed, so the same wind every time it is asked for. Over
-50 m there is none. The instrument has it at its foot, how fast and which way it blows by the craft's own nose: over the pad
-until the craft is in the air itself, and then where it is. In the strongest the autoland met 9.8 m/s on the way from the fix,
-and touched at 0.25 m/s on the pad's centre as in a calm; a scripted person on the cues, in the fresh one, at 0.27 m/s, 0.7 m
-off, and scored 98 (`test/autoland-core.test.mjs`).
+**The views.** Behind the craft and above it, its up the wheel's, so that the floor lies level and rises ahead, over the pad and on
+round overhead. The view is aimed between the craft and the pad, at the middle of what the page's panels leave free, and the lens
+widens on a screen that leaves little. As the bridge over the band comes the lens opens by a quarter and the eye drops a little, so
+that the beam goes by overhead; over the lake it draws in and leans out to one side, where the wings and the plume are seen; as the
+craft slows it goes round to 36°, so that the pad is seen past it and not behind it; and for the touch it is 52 m off and 3.6 m over the
+deck. All of that is worked out from where the craft is and nothing else. Once it is down the eye comes in to 33 m over ten seconds and
+out toward the craft's flank, and then goes slowly back round it for forty, by the flight's clock: on the one side of the pad that the
+deck's trucks leave open (`crew-shots.js`, `landedLook`). A hand on the view, and it stays where it has got to. V: the cockpit, where the
+eye follows the pad down as it sinks under the nose, by 24° at the most; from the deck past the pad, at a person's height, by a lens
+that keeps the craft one size while it is far and then widens to have it and the pad in one picture; and from its own wing, riding on
+it, by the Ring and in it. The drag and the wheel turn and draw in the first and the third.
+
+**Once down** the instrument has, for the autoland, what it foresaw at the fix against what came: the time, the sink, how far off the
+middle; how often it solved the way; what it used; and who held the craft up all the way, in one picture and a sentence. It goes after
+40 s, and leaves the craft on its pad to look at. A person's approach is scored: 60 for the path, judged every ten metres of the way as
+the worst of its height, its side and its speed in dots; 40 for the touch (sink 14, distance from the centre 12, drift 8, level 6),
+nearly all of each inside what the deck calls good. It is the same at 8 frames a second as at 144. It shows the two traces, the gates,
+and in a line what cost the most and what to do about it. What a person is handed is not held against them: the autoland comes by the
+fix 14 m/s faster than the path's schedule and further on runs under the path, and that is let off, less and less of it, over the way
+it takes to mend.
+
+**A wind.** A breeze blows over the open floor unless another is asked for: WIND, beside OPEN RING, goes through calm, a breeze, fresh and
+strong (`?wind=0` to `3`, or the name): the core's own (`oc_ring_wind`, at strengths 0 to 3), one seed, so the same wind every
+time. In a calm the autoland solves its way once and has hardly a reason to change its mind; in a breeze one can watch it do so. (The
+core by itself has none until it is asked.) The instrument has it at its foot, how fast and which way it blows by the craft's own nose:
+over the pad until the craft is in the air itself, and then where it is.
 
 **By hand.** Space takes the craft on the approach, on the deck's hold, with the throttle where it asks for the sink the
-craft has; Space again gives it back. The instrument stays, and two marks come up in the view: a blue ring, the way the craft
-is going over the wheel, and a pink one, the way the autoland's guidance would go. Put the blue in the pink, through the gates.
-W goes faster and let go it slows, by itself, at 2 m/s²; = and − set the sink; A and D go across.
+craft has; Space again gives it back. The road goes, and the path comes up in its place (`web/src/autoland-path.js`): a gate every
+200 m, each one dot of deviation each way, 20 m wide and 10 m tall, for a craft 18 m across; the fix's blue and the decision
+point's amber, both double; two rails along their feet, which show the curve; a mark at the hover point with a line down from it. A gate
+lights green as the craft goes through it, amber if it goes by outside, and is gone 40 m behind. Two marks come up in the view: a blue
+ring, the way the craft is going over the wheel, and a pink one, the way the guidance would go. Put the blue in the pink, through the
+gates. W goes faster and let go it slows, by itself, at 2 m/s²; = and − set the sink; A and D go across.
 
-**The score**, once down, for a person or the crew: 60 for the path, judged every ten metres of the way as the worst of
-its height, its side and its speed in dots; 40 for the touch (sink 14, distance from the centre 12, drift 8, level 6), nearly
-all of each inside what the deck calls good. It is the same at 8 frames a second as at 144. It shows the two traces, the gates,
-and in a line what cost the most and what to do about it. Of a path a person took over part of the way down, only their
-part is judged.
-
-**The landing again.** REPLAY, on the score, or Shift-V, plays the last approach as a film of 68 s (`web/src/autoland-film.js`,
-its tape and its cameras in `autoland-replay.js`): from under the bridge as the craft passes below, from the wing, at a gate as
-it comes through, from the deck past the pad, and low before the nose for the touch, slower than it was. While the approach is
-flown the page keeps every readout it has, up to seventeen times a second; the film writes them back over the core's, so that
-all that is drawn and heard from them is again, and the core stands still, its hash the same before and after. Read back at any
-moment the craft is within a millimetre of where it was over the floor (over the 90 s from the fix; 6.5 cm from a tape with two
-rows a second, as a slow page's), since its place is taken between two rows in the wheel's own turning frame. V goes on to the
-next camera; any other key, or a tap, goes back, and does nothing else. Where the system asks for less motion only the two
-cameras that stand still are cut.
+**The landing again.** REPLAY, on the card, or Shift-V, plays the last approach as a film of 58 s (`web/src/autoland-film.js`,
+its tape and its cameras in `autoland-replay.js`): from under the bridge as the craft passes below, from the wing, beside its way
+as it comes by (at a gate, for a person who flew through it), from the deck past the pad, and low before the nose for the touch,
+slower than it was. While the approach is flown the page keeps every readout it has, up to seventeen times a second, and every way
+solved; the film writes them back over the core's, so that all that is drawn and heard from them is again, the road with it, and the core
+stands still, its hash the same before and after. Read back at any moment the craft is within 0.2 cm of where it was over the
+floor (over the 68 s from the fix; 12 cm from a tape with two rows a second, as a slow page's), since its place is taken between two
+rows in the wheel's own turning frame. V goes on to the next camera; any other key, or a tap, goes back, and does nothing else. Where
+the system asks for less motion only the two cameras that stand still are cut.
 
 **On the map** (N), while the craft is on the deck's business the Ring's view is the wheel, seen down its axis and turning
-with it: the pads and the path stand still, the craft's track winds in to them, and beside it is the arc still to go
-(`web/src/map-ring.js`).
+with it: the pads and the way in stand still, the craft's track winds in to them, the autoland's own way lies before it, and beside it is
+the arc still to go (`web/src/map-ring.js`).
 
-**Flown** on the core itself (`test/autoland-core.test.mjs`): from the hold point to the pad in 220 s on 1,370 kg, down at
-0.25 m/s on the pad's centre, and scored 99; 192 to 235 s from seven moments of the wheel's turn. By hand, a scripted person
-who has the fix, the two marks to look at five times a second and only the keys lands at 0.27 m/s, 0.7 m from the centre,
-through every gate, and scores 97.
+**Flown** on the core itself (`test/autoland-core.test.mjs`), from the hold point in still air: 195 s and 629 kg, down at 0.27 m/s on
+the pad's centre. At the fix it foresaw the touch in 62.6 s; it came in 62.5. (From the start point there, in the breeze, the first way it finds is not yet
+its best: foreseen in 1:08, it came in 1:03.) The wings had more than half of the craft from 3.31 km out to
+169 m, and all but a tenth of it for 39 s. In every wind above the touch is the same to a centimetre. By hand, a scripted person who has
+the fix, the two marks to look at five times a second and only the keys lands at 0.27 m/s, 0.5 m from the centre, through all 16 gates
+from there, and scores 94; in the fresh wind, 0.6 m off, 97.
 
-What it costs: 4 draws, 678 triangles and 101 points a frame, and 1.2 ms of the page's own code at the median on the machine it
-was built on, at 1280 × 720.
+Pictures of any moment of it, on the core's own flight: `node web/tools/approach.mjs shots/a 10 27 46 t11` (seconds from the fix, or after
+the touch), with `--wind`, `--hand`, `--view` and `--phone`.
+
+What it costs: for the autoland 7 draws, 644 triangles and 101 points a frame at the most, for a person 3, 578 and 101; and of the
+page's own code 1.2 ms a frame at the median and 2.3 at the 95th of a hundred, a new road five times a second among them, on the
+machine it was built on, at 1280 × 720.
 
 ### The flight director
 

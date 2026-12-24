@@ -59,6 +59,7 @@ function road(rows, t0, pad) {
   return g;
 }
 
+const none = () => new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(0), 3));   // a road not laid yet
 const MARK = 9;   // m: half the mark's plane
 
 const MARK_VERTEX = /* glsl */ `
@@ -87,7 +88,7 @@ export class SolvedWay {
     this.group.visible = false;
     this.roads = Array.from({ length: GHOSTS + 1 }, (_, i) => {
       const uniforms = { uAt: { value: 1e6 }, uPixel: { value: 0.001 }, uShown: { value: 0 }, uGhost: { value: i ? 1 : 0 }, uPulse: { value: 0 }, uFresh: { value: 0 } };
-      const mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: ROAD_VERTEX, fragmentShader: ROAD_FRAGMENT, uniforms }));
+      const mesh = new THREE.Mesh(none(), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: ROAD_VERTEX, fragmentShader: ROAD_FRAGMENT, uniforms }));
       Object.assign(mesh, { frustumCulled: false, renderOrder: 2, visible: false });
       return { mesh, uniforms, way: null };
     });

@@ -71,13 +71,13 @@ export const CARDS = [
   },
   {
     scene: SCENE.approach, name: 'Into the Ring', where: 'the glide path along the band', part: 'ring',
-    text: 'Two hundred metres over a town that curves up ahead, coming down against the spin. The weight comes on as you slow: under half a g, then one.',
+    text: 'Two hundred metres over a town that curves up ahead, and the air thickens all the way down. The wings take the craft; at the end the drive does.',
     press: [
       { key: 'Space', touch: 'CREW', does: 'take it, and fly the gates', cmd: 'crew', auto: AUTO.off },
       { key: 'Shift-C', touch: 'AUTOLAND', does: 'another pad; or go round', cmd: 'autoland' },
     ],
     view: 'chase', look: { az: 0, el: 0.2, dist: 70 },
-    say: 'The autoland has it: a minute and a half to the pad',
+    say: 'The autoland has it: a minute to the pad',
   },
   {
     scene: SCENE.hover, name: 'Over the deck', where: 'hovering, 20 m up', part: 'ring',

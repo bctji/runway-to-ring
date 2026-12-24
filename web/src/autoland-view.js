@@ -1,8 +1,10 @@
 // autoland-view.js — the autoland on the page (orbit_autoland.h): AUTOLAND (Shift-C), which opens the Ring first where it
-// may; the path standing in the sky; the eye behind the craft as it comes down the wheel, or beside the pad, or in the
-// cockpit following the pad down; the instrument; what a person needs to fly the approach by hand, and how they flew it.
-// The words are autoland-hud.js's, the geometry autoland-math.js's, the readings, the score and the panel's place
-// autoland-score.js's; the path is drawn by autoland-path.js and the instrument by autoland-panel.js. MIT.
+// may; what stands in the sky, the way the autoland has solved or a person's path with its gates; the eye behind the craft as it
+// comes down the wheel, on its wing, beside the pad, or in the cockpit following the pad down; the instrument; and once down
+// what the autoland foresaw against what came, or how the person flew it. The words are autoland-hud.js's, the geometry
+// autoland-math.js's, the ways and who holds the craft up autoland-way.js's, the readings, the score and the panel's place
+// autoland-score.js's; the road is drawn by autoland-solved.js, the path by autoland-path.js, the instrument by
+// autoland-panel.js. MIT.
 
 import * as THREE from 'three';
 import { AUTO, RING } from './core.js';
