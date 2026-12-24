@@ -4,7 +4,8 @@
 
 import * as THREE from 'three';
 import { RANGE } from './range-land.js';
-import { HEIGHTS, LIT_PLACED, PLACED, STUFF, WINDOW } from './range-shade.js';
+import { HEIGHTS, LIT_PLACED, PLACED, WINDOW } from './range-shade.js';
+import { STUFF } from './range-stuff.js';
 
 const f = (v) => { const s = String(v); return /[.e]/.test(s) ? s : `${s}.0`; };
 export const SQUARE = RANGE.tile * RANGE.net;   // m: they are drawn by squares this wide,
@@ -17,9 +18,8 @@ const VERTEX = /* glsl */ `
   precision highp isampler2D;
   attribute vec2 square;       // the square's south-west corner, m
   attribute float tip;         // how far out along its branch a corner is: 0 at the trunk, 1 at the end
-  uniform sampler2D uSlopes;
   uniform sampler2D uFine;
-  uniform sampler2D uRelief;
+  uniform sampler2D uCover;
   uniform float uReach;        // m from the eye: they stand to here
   uniform float uClock;
   varying vec3 vColour;
@@ -39,14 +39,16 @@ const VERTEX = /* glsl */ `
     vec2 p = (vec2(cell) + 0.08 + 0.84 * r.xy) * ${f(SQUARE / ROW)}, off = p - uEyeAt - uEyeOff;
     float far = length(off);
     if (far > uReach) return;
-    vec4 table = textureLod(uSlopes, (p / ${f(RANGE.cell)} + ${f(RANGE.table / 2 + 0.5)}) / ${f(RANGE.table)}, 0.0), net = textureLod(uFine, p / ${f(RANGE.net * WINDOW)}, 0.0);
+    vec2 wood = textureLod(uCover, p / ${f(2 * RANGE.half)} + 0.5, 0.0).rg;
+    if (wood.r * 1.06 < 0.10 + r.z) return;
+    vec4 net = textureLod(uFine, p / ${f(RANGE.net * WINDOW)}, 0.0);
     if (net.a < 0.002) return;
     vec2 q = floor(p / ${f(RANGE.net)}), t = p / ${f(RANGE.net)} - q, fine = slopeOf(net.rg);
     float sw = ground(q * ${f(RANGE.net)}, 0).x, ne = ground((q + 1.0) * ${f(RANGE.net)}, 0).x, side = t.x >= t.y ? ground((q + vec2(1.0, 0.0)) * ${f(RANGE.net)}, 0).x : ground((q + vec2(0.0, 1.0)) * ${f(RANGE.net)}, 0).x;
     float z = t.x >= t.y ? sw + (side - sw) * t.x + (ne - side) * t.y : sw + (side - sw) * t.y + (ne - side) * t.x;
-    float thick = woods(p, z, slopeOf(table.rg), net.a * 255.0 - 128.0, textureLod(uRelief, p / ${f(2 * RANGE.half)} + 0.5, 0.0).a * 2.0 - 1.0);
+    float wet = net.a * 255.0 - 128.0, thick = wood.r * smoothstep(-12.0, -34.0, wet) * smoothstep(-102.0, -100.4, wet);   // none in water, nor on the ice
     if (thick * 1.06 < 0.10 + r.z || length(fine) > 1.7) return;
-    float larch = larches(p, z) * 0.8, gold = step(1.0 - larch * larch, r.w + 0.12 * float(h3 & 255u) / 255.0);
+    float larch = wood.g * 0.8, gold = step(1.0 - larch * larch, r.w + 0.12 * float(h3 & 255u) / 255.0);
     float line = smoothstep(TREES + 60.0, TREES - 420.0, z), tall = mix(5.0, 13.0 + 13.0 * float(h3 >> 24) / 255.0, line) * (0.55 + 0.55 * thick) * (0.72 + 0.5 * r.x * r.x), keep = 1.0 - smoothstep(0.78, 1.0, far / uReach);
     tall *= keep;
     if (tall < 0.4) return;

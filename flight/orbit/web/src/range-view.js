@@ -7,11 +7,12 @@ import { three } from './frames.js';
 import { FINE, RANGE, SQUARES, WIDE, choose } from './range-land.js';
 import { RangeLight } from './range-light.js';
 import { RangeFalls } from './range-falls.js';
-import { RANGE_FRAGMENT, RANGE_VERTEX, WINDOW } from './range-shade.js';
+import { MASK_FRAGMENT, MASK_VERTEX, RANGE_FRAGMENT, RANGE_VERTEX, WINDOW } from './range-shade.js';
 import { FACE, rockFace } from './range-rock.js';
 import { RangeRelief } from './range-relief.js';
 import { RangeWood } from './range-wood.js';
 
+export const SEEN = 2;                           // the layer of what only the page's own camera is to draw, and not the reflected sky's six
 export const SPLIT = 4000;                       // m ahead of the eye: nearer is drawn among the near things
 const SPAN = WINDOW / RANGE.tile;                // pieces of the net to a side of the window kept round the eye
 const FADE = [1250, 1750, 5600, 7400];           // m: between the first two the net gives way to the wide net, between the others that to the table
@@ -38,17 +39,20 @@ const share = (v) => Math.round(127.5 + 127.5 * Math.min(1, Math.max(-1, v)));
 const byte = (s) => { const q = Math.sign(s) * Math.sqrt(Math.min(1, Math.abs(s) / 5)); return Math.round(127.5 + 127.5 * q); };   // a slope, by the root, 5 to 1 at the ends
 
 // A net's corners about the eye, kept on the graphics card in a window that goes along with it: each at its place modulo the window's side, so that
-// only what comes into it is sent. Beside them the slopes between them, whether they crease or edge, and how far within water each is.
+// only what comes into it is sent. Beside them the slopes between them, whether they crease or edge, and how far within water each is; or, for the
+// wide net, that alone, for the rest of it is told all over the Range (range-relief.js).
 class Net {
-  constructor(name, apart, tile) {
+  constructor(name, apart, tile, slopes = true) {
     this.apart = apart;
+    this.leans = slopes;
     this.tile = tile;
     this.made = 0;
     const T = RANGE.tile, of = (data, w, format, type, more) => Object.assign(new THREE.DataTexture(data, w, w, format, type), { generateMipmaps: false, needsUpdate: true, ...more });
     const near = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, internalFormat: 'RG32F' };
     this.corners = of(new Float32Array(WINDOW * WINDOW * 2), WINDOW, THREE.RGFormat, THREE.FloatType, { name: `orbit.range.${name}`, ...near });
-    this.slopes = of(new Uint8Array(WINDOW * WINDOW * 4), WINDOW, THREE.RGBAFormat, THREE.UnsignedByteType, { name: `orbit.range.${name}.slopes`, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping });
-    this.patch = [of(new Float32Array(T * T * 2), T, THREE.RGFormat, THREE.FloatType, near), of(new Uint8Array(T * T * 4), T, THREE.RGBAFormat, THREE.UnsignedByteType, {})];
+    const each = slopes ? 4 : 1, bytes = slopes ? THREE.RGBAFormat : THREE.RedFormat;
+    this.slopes = of(new Uint8Array(WINDOW * WINDOW * each), WINDOW, bytes, THREE.UnsignedByteType, { name: `orbit.range.${name}.slopes`, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, unpackAlignment: 1 });
+    this.patch = [of(new Float32Array(T * T * 2), T, THREE.RGFormat, THREE.FloatType, near), of(new Uint8Array(T * T * each), T, bytes, THREE.UnsignedByteType, { unpackAlignment: 1 })];
     this.has = new Int32Array(SPAN * SPAN).fill(-1);   // which piece of the net each place of the window holds
     this.most = (2 * RANGE.half) / apart / T;          // pieces to a side of all there is
     this.wants = [];
@@ -71,6 +75,7 @@ class Net {
         const o = q * R + p * N, e = h[o + N] - h[o], g = h[o + R] - h[o];
         c[2 * k] = h[o];
         c[2 * k + 1] = h[o + 1];
+        if (!this.leans) { f[k] = Math.max(1, Math.min(255, Math.round(h[o + 2]) + 128)); continue; }
         f[4 * k] = byte((e + h[o + R + N] - h[o + R]) / (2 * this.apart));
         f[4 * k + 1] = byte((g + h[o + R + N] - h[o + N]) / (2 * this.apart));
         f[4 * k + 2] = share((e + g - (p > 0 ? h[o] - h[o - N] : e) - (q > 0 ? h[o] - h[o - R] : g)) / (1.25 * this.apart));   // a crease or an edge
@@ -100,7 +105,10 @@ class Net {
 export class RangeView {
   constructor(land, uniforms, quality) {
     this.land = land;
-    this.tier = { low: { side: 1024, near: 1.4, water: 0, wood: 0, relief: 0 }, medium: { side: 2048, near: 2, water: 1, wood: 1100, relief: 1 }, high: { side: 2048, near: 2.6, water: 1, wood: 1500, relief: 1 }, ultra: { side: 2048, near: 3.2, water: 1, wood: 1800, relief: 1 } }[quality];
+    this.tier = {
+      low: { side: 1024, near: 1.4, water: 0, wood: 0, relief: 2048, slant: 1 }, medium: { side: 2048, near: 2, water: 1, wood: 1000, relief: 4096, slant: 2 },
+      high: { side: 2048, near: 2.6, water: 1, wood: 1500, relief: 4096, slant: 4 }, ultra: { side: 2048, near: 3.2, water: 1, wood: 1800, relief: 4096, slant: 8 },
+    }[quality];
     const n = RANGE.table, a = land.table, clip = (v) => (v < 0 ? 0 : v >= n ? n - 1 : v), slopes = new Uint8Array(n * n * 4), per = 1 / (2 * RANGE.cell * RANGE.units);
     for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k += 4) {
       const c = j * n + i;
@@ -114,25 +122,29 @@ export class RangeView {
     const table = new THREE.DataTexture(a, n, n, THREE.RedIntegerFormat, THREE.ShortType);
     Object.assign(table, { name: 'orbit.range.table', internalFormat: 'R16I', minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false, unpackAlignment: 2, needsUpdate: true });
     const mapped = new THREE.DataTexture(slopes, n, n, THREE.RGBAFormat, THREE.UnsignedByteType);
-    Object.assign(mapped, { name: 'orbit.range.slopes', minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: 4, needsUpdate: true });
-    this.nets = [new Net('net', RANGE.net, (i, j) => land.tile(i, j)), new Net('wide', RANGE.wide, (i, j) => land.tileWide(i, j))];
+    Object.assign(mapped, { name: 'orbit.range.slopes', minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: 1, needsUpdate: true });
+    this.nets = [new Net('net', RANGE.net, (i, j) => land.tile(i, j)), new Net('wide', RANGE.wide, (i, j) => land.tileWide(i, j), false)];
     const face = new THREE.DataTexture(rockFace(FACE.side), FACE.side, FACE.side, THREE.RGBAFormat, THREE.UnsignedByteType);
-    Object.assign(face, { name: 'orbit.range.face', wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: 4, needsUpdate: true });
+    Object.assign(face, { name: 'orbit.range.face', wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: 1, needsUpdate: true });
     this.textures = { table, mapped, face };
     this.light = new RangeLight(table, this.tier.side);
-    this.relief = this.tier.relief ? new RangeRelief(table, mapped) : null;
+    this.relief = new RangeRelief(table, mapped, uniforms, this.tier.relief, this.tier.slant);
     this.shared = {
       ...uniforms, uTable: { value: table }, uSlopes: { value: mapped }, uWindow: { value: this.nets[0].corners }, uFine: { value: this.nets[0].slopes }, uWider: { value: this.nets[1].corners }, uFiner: { value: this.nets[1].slopes },
       uEyeAt: { value: new THREE.Vector2() }, uEyeOff: { value: new THREE.Vector2() }, uEyeH: { value: 0 }, uAxes: { value: new THREE.Matrix3() },
-      uNear: { value: 2 }, uFade: { value: new THREE.Vector4(...FADE) }, uClock: { value: 0 }, uFace: { value: face }, uRelief: { value: this.relief ? this.relief.target.texture : null }, uMist: { value: new THREE.Vector3(4.2e-5, 300, 260) },
-      uCraftAt: { value: new THREE.Vector3() }, uCraftAxes: { value: new THREE.Matrix3() }, uPlan: { value: null }, uCraftOn: { value: 0 }, ...this.light.reads,
+      uNear: { value: 2 }, uFade: { value: new THREE.Vector4(...FADE) }, uClock: { value: 0 }, uFace: { value: face }, uMist: { value: new THREE.Vector3(4.2e-5, 300, 260) },
+      uCraftAt: { value: new THREE.Vector3() }, uCraftAxes: { value: new THREE.Matrix3() }, uPlan: { value: null }, uCraftOn: { value: 0 }, ...this.light.reads, ...this.relief.reads,
     };
     this.far = new THREE.Scene();
-    this.under = this.piece('orbit.range.far', 0);
-    this.close = this.piece('orbit.range.near', 0);
-    this.over = this.piece('orbit.range.between', 1);   // the pieces that reach over the line between the two
+    // three lists of pieces: the far ones, the near, and those that reach over the line between the two; and each twice, for a piece with no water in it is drawn
+    // by a shader that knows nothing of water, which is the half of it
+    [this.under, this.close, this.over] = ['far', 'near', 'between'].map((name, k) => { const dry = this.piece(`orbit.range.${name}`, k === 2 ? 1 : 0), wet = this.piece(`orbit.range.${name}.wet`, k === 2 ? 1 : 0, 0, this.tier.water); dry.add(wet); dry.userData.wet = wet; return dry; });
     this.close.add(this.over);
-    this.far.add(this.under);
+    // what they will hide is not worked out: the globe behind all of it, and the far part behind the near
+    this.mask = this.piece('orbit.range.mask', 0, 1e9);
+    this.mask.layers.set(SEEN);
+    this.screen = this.piece('orbit.range.screen', 0, SPLIT);
+    this.far.add(this.under, this.screen);
     this.wood = this.tier.wood ? new RangeWood(this.shared, this.tier.wood) : null;
     if (this.wood) this.close.add(this.wood.group);
     this.falls = this.tier.water ? new RangeFalls(this.shared, land) : null;
@@ -143,7 +155,7 @@ export class RangeView {
     this.count = { pieces: 0, triangles: 0, made: 0 };
   }
 
-  piece(name, cut) {   // cut: 1 where it is to end at SPLIT
+  piece(name, cut, mask = 0, water = 0) {   // cut: 1 where it is to end at SPLIT; mask: for the depth buffer alone, to so many m ahead
     const { pos, idx } = this.shape || (this.shape = square()), g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setIndex(new THREE.BufferAttribute(idx, 1));
@@ -151,12 +163,12 @@ export class RangeView {
     node.setUsage(THREE.DynamicDrawUsage);
     g.setAttribute('node', node);
     g.instanceCount = 0;
-    const m = new THREE.ShaderMaterial({
-      vertexShader: RANGE_VERTEX, fragmentShader: RANGE_FRAGMENT, uniforms: { ...this.shared, uCut: { value: new THREE.Vector2(0, SPLIT) } }, side: THREE.FrontSide, defines: { WATER: this.tier.water, RELIEF: this.tier.relief, CUT: cut },
+    const m = mask ? new THREE.ShaderMaterial({ vertexShader: MASK_VERTEX, fragmentShader: MASK_FRAGMENT, uniforms: { ...this.shared, uCut: { value: new THREE.Vector2(0, mask) } }, colorWrite: false }) : new THREE.ShaderMaterial({
+      vertexShader: RANGE_VERTEX, fragmentShader: RANGE_FRAGMENT, uniforms: { ...this.shared, uCut: { value: new THREE.Vector2(0, SPLIT) } }, side: THREE.FrontSide, defines: { WATER: water, FINE: this.tier.water, CUT: cut },
       transparent: true, depthWrite: true, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
     });
     const mesh = new THREE.Mesh(g, m);
-    Object.assign(mesh, { name, frustumCulled: false, renderOrder: -5 });
+    Object.assign(mesh, { name, frustumCulled: false, renderOrder: mask ? -50 : -5 });
     return mesh;
   }
 
@@ -202,12 +214,14 @@ export class RangeView {
       all.push([off, x, y, level, ahead.dot(s.center), s.radius]);
     });
     all.sort((p, q) => p[0] - q[0]);   // the nearest first, so that what they hide costs nothing
-    const lists = [this.under, this.close, this.over].map((m) => ({ mesh: m, array: m.geometry.attributes.node.array, n: 0 }));
+    const lists = [this.under, this.close, this.over, this.under.userData.wet, this.close.userData.wet, this.over.userData.wet, this.mask, this.screen].map((m) => ({ mesh: m, array: m.geometry.attributes.node.array, n: 0 }));
     const put = (l, [, x, y, level]) => { if (l.n < MOST) { l.array[4 * l.n] = x; l.array[4 * l.n + 1] = y; l.array[4 * l.n + 2] = RANGE.net * 2 ** level; l.array[4 * l.n + 3] = level; l.n++; } };
     for (const p of all) {
       const depth = p[4], r = p[5];   // how far ahead its middle is, and how far it reaches about that
-      if (depth + r > SPLIT * 0.95) put(lists[0], p);
-      if (depth - r < SPLIT) put(lists[depth + r < SPLIT ? 1 : 2], p);
+      const wet = this.land.watered(p[1], p[2], p[3]) ? 3 : 0;
+      if (depth + r > SPLIT * 0.95) put(lists[wet], p);
+      if (depth - r < SPLIT) { put(lists[wet + (depth + r < SPLIT ? 1 : 2)], p); put(lists[7], p); }
+      put(lists[6], p);
     }
     for (const { mesh, n: k } of lists) {
       mesh.geometry.instanceCount = k;
@@ -216,7 +230,7 @@ export class RangeView {
       node.addUpdateRange(0, Math.max(1, k) * 4);
       node.needsUpdate = true;
     }
-    const na = lists[0].n, nb = lists[1].n + lists[2].n;
+    const na = lists[0].n + lists[3].n, nb = lists[7].n;
     if (this.wood) this.wood.update(eye, this.land, seen);
     if (this.falls) this.falls.update(eye);
     this.count.trees = this.wood ? Math.round(this.wood.count) : 0;
@@ -224,13 +238,13 @@ export class RangeView {
     this.count.triangles = (na + nb) * this.shape.idx.length / 3;
   }
 
-  bytes() { return RANGE.table ** 2 * (2 + 4 * 4 / 3) + WINDOW ** 2 * 24 + this.light.bytes() + (this.relief ? this.relief.bytes() : 0); }
+  bytes() { return RANGE.table ** 2 * (2 + 4 * 4 / 3) + WINDOW ** 2 * 21 + this.light.bytes() + this.relief.bytes(); }
 
   dispose() {
-    for (const m of [this.over, this.under, this.close]) { m.parent?.remove(m); m.geometry.dispose(); m.material.dispose(); }
+    for (const m of [this.over, this.under, this.close, this.mask, this.screen].flatMap((m) => (m.userData.wet ? [m, m.userData.wet] : [m]))) { m.parent?.remove(m); m.geometry.dispose(); m.material.dispose(); }
     for (const t of Object.values(this.textures)) t.dispose();
     this.light.dispose();
-    this.relief?.dispose();
+    this.relief.dispose();
     this.wood?.dispose();
     this.falls?.dispose();
     for (const n of this.nets) n.dispose();

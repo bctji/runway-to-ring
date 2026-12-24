@@ -4,7 +4,8 @@
 
 import * as THREE from 'three';
 import { RANGE } from './range-land.js';
-import { LIT_PLACED, PLACED, STUFF } from './range-shade.js';
+import { LIT_PLACED, PLACED } from './range-shade.js';
+import { STUFF } from './range-stuff.js';
 
 const f = (v) => { const s = String(v); return /[.e]/.test(s) ? s : `${s}.0`; };
 const COMMON = /* glsl */ `
