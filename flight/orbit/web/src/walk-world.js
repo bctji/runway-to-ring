@@ -1006,7 +1006,8 @@ export class WalkWorld {
       const near = this.begun ||= new NearWorld(this.scene, this.ctx, q, ring.open);
       // Somebody who gets out before it was made on the way here walks through the land as it is drawn from the air, for the second or
       // two that it still takes, a few milliseconds of each frame: the picture does not stand still for it.
-      if (this.ctx.ahead ? !near.work(WORK_MS) || !this.ctx.warmer.whole([near.group, ...near.asides().map(([scene]) => scene)]) : !near.finish()) return;
+      const until = performance.now() + WORK_MS;
+      if (this.ctx.ahead ? !near.work(() => performance.now() < until) || !this.ctx.warmer.whole([near.group, ...near.asides().map(([scene]) => scene)]) : !near.finish()) return;
       near.group.visible = true;
       this.near = near;
       this.begun = null;

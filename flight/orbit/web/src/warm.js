@@ -54,6 +54,7 @@ export class Warmer {
     this.lookedAt = -1e9;
     this.rest = 0;
     this.hastyMs = 0;
+    this.took = 0;               // ms of the frame at hand this had
     this.parallel = renderer.extensions.has('KHR_parallel_shader_compile');
     this.on = false;             // the guard: whether what is not ready is left out
     this.guard();
@@ -201,7 +202,7 @@ export class Warmer {
 
   // Once a frame, before the picture is begun (its target is cleared after). now: ms.
   step(now) {
-    this.hastyMs = 0;
+    this.took = this.hastyMs = 0;
     if (now < this.rest) return;
     if (now - this.lookedAt > WARM.lookMs) { this.lookedAt = now; this.look(); }
     const from = performance.now(), spent = () => performance.now() - from;
@@ -220,7 +221,8 @@ export class Warmer {
       this.waiting.push(w);
     }
     if (this.jobs.length && spent() < WARM.spareMs) { const j = this.jobs.shift(); if (j.step() !== true) this.jobs.push(j); }   // turn and turn about
-    if (spent() > WARM.tiredMs) this.rest = now + WARM.restMs;
+    this.took = spent();
+    if (this.took > WARM.tiredMs) this.rest = now + WARM.restMs;
   }
 
   // One thing of a scene drawn alone into one pixel of the frame's own target: its vertices, its textures and its place in

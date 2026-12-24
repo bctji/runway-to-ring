@@ -31,6 +31,7 @@ import { PRINT_GLSL, SKY_VIEW_GLSL, SkyView, airUniforms } from './earth-sky.js'
 import { RE } from './frames.js';
 import { hands } from './hands.js';
 import { sunSeen } from './sky-model.js';
+import { cutAlike } from './cut.js';
 
 // Where the Earth is worked out at a fraction of the picture's size (resolution under 1), the band round the
 // limb that is worked out in full instead (bandAngles): where the ground's distance changes by more than
@@ -653,13 +654,7 @@ export class Earth {
       this.lowTarget.texture.name = 'orbit.earth.low';
     } else if (this.lowTarget.width !== w || this.lowTarget.height !== h) this.lowTarget.setSize(w, h);
     const lt = this.lowTarget;
-    const cut = target ? target.scissorTest : renderer.getScissorTest();
-    lt.scissorTest = cut;
-    if (cut) {
-      const r = target ? tmp.cut.copy(target.scissor) : renderer.getScissor(tmp.cut).multiplyScalar(renderer.getPixelRatio());
-      const k = this.resolution, x0 = Math.max(0, Math.floor(r.x * k) - 2), y0 = Math.max(0, Math.floor(r.y * k) - 2);
-      lt.scissor.set(x0, y0, Math.min(w, Math.ceil((r.x + r.z) * k) + 2) - x0, Math.min(h, Math.ceil((r.y + r.w) * k) + 2) - y0);
-    }
+    cutAlike(renderer, target, lt, this.resolution, tmp.cut);
     this.lowUniforms.uPixelAngle.value = this.uniforms.uPixelAngle.value * this.footScale;
     this.composite.uniforms.uLow.value = lt.texture;
     renderer.setRenderTarget(lt);

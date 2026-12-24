@@ -11,6 +11,7 @@
 // cloud's own thickness (cloudAt, below, the same shapes worked out on the processor for one point).
 
 import * as THREE from 'three';
+import { cutAlike } from './cut.js';
 import { FAIR } from './earth-weather.js';
 import { RE } from './frames.js';
 
@@ -226,6 +227,7 @@ export class CumulusPass {
     this.reads.uVolume.value = null;   // never read while it is drawn into
     const auto = renderer.autoClear;
     renderer.autoClear = false;
+    for (const t of [this.raw, this.target]) cutAlike(renderer, target, t, this.share, tmp.cut);
     this.mesh.material = this.material;
     renderer.setRenderTarget(this.raw);
     renderer.render(this.scene, camera);
