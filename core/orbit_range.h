@@ -25,7 +25,8 @@ extern "C" {
 /* The ground's height at a latitude and a longitude, degrees, m; nought outside it. */
 double oc_range_height(double lat_deg, double lon_deg);
 
-/* The coarse table: OC_RANGE_TABLE squared heights in quarters of a metre, row by row from the south-west, 32 m apart: what the mountains are
+#define OC_RANGE_UNITS 8           /* the coarse table's heights to a metre */
+/* The coarse table: OC_RANGE_TABLE squared heights, OC_RANGE_UNITS to a metre, row by row from the south-west, 32 m apart: what the mountains are
    without what is finer than that. The first call that needs them unpacks them, some tens of milliseconds. */
 const short* oc_range_table(void);
 

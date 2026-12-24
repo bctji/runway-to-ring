@@ -192,7 +192,16 @@ int main(int argc, char** argv) {
     const Peak PEAKS[] = {{900, 1700, 3600, 0.75}, {-3900, -300, 1500, 0.40}, {-8300, -1500, 2000, 0.60}, {-2700, 13400, 3000, 0.45}, {13200, 3000, 3600, 0.35}, {-12500, 6000, 3500, 0.35}, {4800, 12800, 3000, 0.35}, {-1000, -10800, 3400, 0.30}, {11800, -3500, 1500, 0.0}};
     Land L;
     Rivers R;
-    for (int n = 256; n <= RANGE_CELLS; n *= 2) {
+    const bool worn = argc > 3;   // a third argument: the land as it was left in that folder by a run before, for trying the packing
+    if (worn) {
+        L.n = RANGE_CELLS;
+        L.cell = 2 * RANGE_HALF / L.n;
+        L.h.resize((size_t)L.n * L.n);
+        std::FILE* f = std::fopen((raw + "/land.f32").c_str(), "rb");
+        if (!f || std::fread(L.h.data(), 4, L.h.size(), f) != L.h.size()) { std::printf("no land there\n"); return 1; }
+        std::fclose(f);
+    }
+    for (int n = worn ? 2 * RANGE_CELLS : 256; n <= RANGE_CELLS; n *= 2) {
         Land M;
         M.n = n;
         M.cell = 2 * RANGE_HALF / n;
@@ -245,7 +254,7 @@ int main(int argc, char** argv) {
 
     // the walls cut under the old floors: the gorge, the lake's sides, the glacier's trough
     const int n = L.n;
-    {
+    if (!worn) {
         const std::vector<Near> near = nearest(way, n, L.cell, true);
         for (int j = 0; j < n; ++j) for (int i = 0; i < n; ++i) {
             const size_t k = (size_t)j * n + i;

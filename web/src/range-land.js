@@ -4,7 +4,7 @@
 
 import { RE, siteAxes } from './frames.js';
 
-export const RANGE = { lat: 37.5, lon: -105.5, half: 32768, out: 31000, net: 4, tile: 32, table: 2048, cell: 32, top: 3600, units: 4 };   // orbit_range.h's and range_plan.h's; a test reads the headers
+export const RANGE = { lat: 37.5, lon: -105.5, half: 32768, out: 31000, net: 4, tile: 32, table: 2048, cell: 32, top: 3600, units: 8 };   // orbit_range.h's and range_plan.h's; a test reads the headers
 export const WAY = ['x', 'y', 'z', 'floor', 'rim', 'along', 'hx', 'hy'];
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
