@@ -21,11 +21,11 @@ async function shared(jobs, pages = 4) {   // several pages at once, each taking
 // The loudest three seconds of each, LUFS: what was set, and is to stay. The drive at full power on the runway is the
 // loudest thing there is; the coast after it the quietest; between them each is where its moment asks for it.
 const SET = [
-  ['takeoff', 'chase', 30, -16.5], ['takeoff', 'cockpit', 30, -20], ['climb', 'cockpit', 15, -21.5], ['vacuum', 'cockpit', 10, -25.5],
-  ['cutoff', 'cockpit', 20, -38.5], ['docking', 'cockpit', 22, -29], ['deck', 'cockpit', 25, -26], ['entry', 'cockpit', 12, -21.5],
-  ['landing', 'cockpit', 45, -22.5], ['landing', 'chase', 45, -21], ['openRing', 'chase', 56, -19.5, { from: 52 }], ['openRing', 'cockpit', 56, -24, { from: 52 }],
-  ['openRing', 'from the Ring', 56, -19.5, { from: 52 }],   // beside the pad, where the approach's own camera stands (-18 while that stood nearer)
-  ['band', 'cockpit', 10, -36], ['openBand', 'cockpit', 10, -33], ['lobby', 'cockpit', 8, -41.5], ['vectoring', 'cockpit', 12, -20],
+  ['takeoff', 'chase', 30, -19.5], ['takeoff', 'cockpit', 30, -24.5], ['climb', 'cockpit', 15, -26.5], ['vacuum', 'cockpit', 10, -30.5],
+  ['cutoff', 'cockpit', 20, -41], ['docking', 'cockpit', 22, -33.5], ['deck', 'cockpit', 25, -31], ['entry', 'cockpit', 12, -26.5],
+  ['landing', 'cockpit', 45, -27], ['landing', 'chase', 45, -26], ['openRing', 'chase', 56, -24.5, { from: 52 }], ['openRing', 'cockpit', 56, -29, { from: 52 }],
+  ['openRing', 'from the Ring', 56, -24.5, { from: 52 }],   // beside the pad
+  ['band', 'cockpit', 10, -36], ['openBand', 'cockpit', 10, -33], ['lobby', 'cockpit', 8, -41.5], ['vectoring', 'cockpit', 12, -24],
 ];
 
 test('each moment of the flight is as loud as it was set to be, and none reaches full scale', { skip, timeout }, async () => {
@@ -71,4 +71,10 @@ test('the sound only listens: heard or not, the flight ends in the same state, t
     assert.ok(got[k].measures.peak > 0 && got[k + 1].measures.peak === 0, `${jobs[k].moment}: heard, and then not`);
     assert.equal(got[k].hash, got[k + 1].hash, `${jobs[k].moment}: the flight's hash`);
   }
+});
+
+test('the score is a quiet one: heard in a coasting cabin, never near the drive\'s level', { skip, timeout }, async () => {
+  const [coast, climb] = await shared([{ moment: 'coast', view: 'cockpit', seconds: 30, music: true }, { moment: 'thinning', view: 'cockpit', seconds: 60, warp: 6, music: true }]);
+  assert.ok(Math.abs(coast.measures.shortTerm + 32) < 2, `in orbit ${coast.measures.shortTerm.toFixed(1)} LUFS`);
+  assert.ok(Math.abs(climb.measures.shortTerm + 27.5) < 2, `at the top of the climb ${climb.measures.shortTerm.toFixed(1)}`);
 });

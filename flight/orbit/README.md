@@ -56,6 +56,7 @@ can be run faster (`.` or TIME +), or **TO ORBIT** skips ahead. Take the control
 | H, Backspace | | help, which stops the flight while it is read; start again, at the start point last chosen |
 | N | | the map: the orbit, the Ring close to, the ground track; shift-N the next of them |
 | Y | | sound off, on (it starts on the first key or tap) |
+| Shift-Y | | music off, on: a quiet score |
 | 0 | | the tour: the whole loop flown by the crew, with words; any key or button takes over |
 | Shift-0 | | the landing (THE LANDING): the approach into the open Ring and the landing alone, flown and told, two and a half minutes; `?tour=landing` in the address starts it, `?tour` the whole one |
 | F2 | | the frame meter: the frame rate and time, the tier, the picture's size and the draws in a frame; `?perf` shows it at the start |
@@ -1908,6 +1909,7 @@ listens: it reads the readouts and writes nothing back.
 | `sound-rooms.js`, `sound-walk.js` | the Ring's rooms, as acoustics; a person walking in them |
 | `sound-alerts.js` | what the craft tells its pilot |
 | `sound-bus.js` | how another part of the page plays in the sound |
+| `score.js`, `score-play.js`, `score-view.js` | the score: composed, played, and its switch |
 
 The ear is aboard in the cockpit view and with the camera in the others, and what reaches it comes three
 ways. Through the air: the drive's roar, its torn edge and its crackle (shocklets at random, 900 a second as
@@ -2046,6 +2048,16 @@ while the Ring is still 300 km off, or the rooms' while the craft is at the port
 | a draught | at an open lift door: a spoke's tube is a chimney 4.7 km tall, and the least difference of warmth between its air and the band's draws a wind through a door left open in it |
 | the hub's lobby | near-silence: its vents, the wheel, no town |
 | the hatch | its latches, the seal's breath, its weight swinging shut, going in and coming back aboard |
+
+**The score** (`web/src/score.js`, `score-play.js`, `score-view.js`; MUSIC, or Shift-Y) is a quiet one, composed as the flight goes and never
+twice the same but by the same flight. It is off until asked for, and on in the tour unless put off. No tune is written down: chords
+follow one another by kinship, their notes moving as little as they can, and now and then a figure of three to five notes, made up
+afresh for each part of the flight, is said and left alone. It stands on the bells' own scale, whole ratios over the same G, so
+that a bell across the band is always in tune with it. It knows the flight and gets out of its way: on the runway it waits;
+from the first thrust until the air is thin it is silent, and then comes up in the dying roar's place, with a pulse; in orbit it is
+wide and slow; near the Ring it hangs on chords that want to go home, until the craft is at the port, and then they do. Down to a
+deck or a runway it says nothing, nor for eight seconds after; and it steps back for the drive, an entry's fire and the craft's
+own warnings. −32 LUFS in orbit, −27.5 at the top of the climb.
 
 **What the craft tells its pilot**, by a voice without words (a buzz shaped by two resonances, as a mouth shapes
 one), over everything else and only while a person flies:
