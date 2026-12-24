@@ -81,7 +81,13 @@ export class RangeLand {
       this.high.push(hi);
     }
     this.levels = this.low.length;
+    // and which of them have water in them, or its edge
+    this.wets = this.low.map((l) => new Uint8Array(l.length));
+    for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) if (this.wet[k] > -45) for (let level = 0, a = i >> 2, b = j >> 2, m = n / 4; level < this.levels; level++, a >>= 1, b >>= 1, m >>= 1) this.wets[level][b * m + a] = 1;
   }
+
+  /** Whether a square of the tree, its south-west corner at a place, has any water in it or beside it. */
+  watered(x, y, level) { const m = RANGE.table / 4 / 2 ** level, size = sizeOf(level); return this.wets[level][Math.round((y + RANGE.half) / size) * m + Math.round((x + RANGE.half) / size)] === 1; }
 }
 
 export const SQUARES = 32;              // to a side of every piece drawn, whatever its size

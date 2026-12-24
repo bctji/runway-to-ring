@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 import { RANGE, RangeLand, mapFrom } from './range-land.js';
-import { RangeView, SPLIT } from './range-view.js';
+import { RangeView, SEEN, SPLIT } from './range-view.js';
 import { sky } from './sky.js';
 
 const SIGHT = 420000;            // m from its middle: nearer than this it is drawn
@@ -20,7 +20,17 @@ function make() {
     land = new RangeLand(ctx.core);
     view = new RangeView(land, ctx.earth.uniforms, ctx.quality.name);
     ctx.near.add(view.close);
+    ctx.far.add(view.mask);
+    ctx.camera.layers.enable(SEEN);
   } catch (e) { failed = `The mountains cannot be drawn: ${e.message || e}`; }
+}
+
+// Down among the mountains nothing is seen of the globe but the sky and the plain in the distance: there it is worked out at half the size each way, which
+// looks the same (web/test/earth-half.test.mjs), and what that saves the mountains spend. Not at the tiers that have it to spare.
+let globe = null;   // the size it had
+function easier(c, among) {
+  if (among && c.quality.name === 'medium' && c.earth.resolution > 0.5) { globe = c.earth.resolution; c.earth.setResolution(0.5); }
+  if (!among && globe) { if (c.earth.resolution === 0.5) c.earth.setResolution(globe); globe = null; }
 }
 
 // Whether an eye at a place has the Sun: the way to it followed over the coarse table.
@@ -89,7 +99,8 @@ export const range = {
     if (!view) return;
     const on = eye[3] && off < SIGHT;
     view.on = on;
-    view.close.visible = view.under.visible = on;
+    view.close.visible = view.under.visible = view.mask.visible = on;
+    easier(c, on && eye[2] < 9000 && off < 60000);
     if (!on) return;
     adapt(c, eye);
     const first = !view.count.made, u = view.shared, craft = c.craft.group;
@@ -111,8 +122,8 @@ export const range = {
     const sun = c.earth.uniforms.uSun.value.toArray(), way = (v) => { const t = c.frames.three(v); return t[0] * sun[0] + t[1] * sun[1] + t[2] * sun[2]; };
     view.light.update(c.renderer, [way(map.E), way(map.N), way(map.U)], view.lit);
     for (const k of ['uShade', 'uOpen']) view.shared[k].value = view.light.reads[k].value;
-    if (view.relief) view.relief.update(c.renderer, map.of(c.cam), view.lit ? 99 : 1);
-    if (!view.under.geometry.instanceCount) return;
+    view.relief.update(c.renderer, map.of(c.cam), view.lit ? 99 : 1);
+    if (!view.far.children.some((m) => m.geometry && (m.geometry.instanceCount || (m.userData.wet && m.userData.wet.geometry.instanceCount)))) return;
     const cam = c.camera, was = [cam.near, cam.far];
     c.renderer.clearDepth();
     cam.near = SPLIT * 0.95;

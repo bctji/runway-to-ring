@@ -8,6 +8,7 @@ import { RE } from './frames.js';
 import { RANGE } from './range-land.js';
 import { SHADE_MID } from './range-light.js';
 import { FACE } from './range-rock.js';
+import { STUFF } from './range-stuff.js';
 
 const f = (v) => { const s = String(v); return /[.e]/.test(s) ? s : `${s}.0`; };
 
@@ -113,13 +114,29 @@ export const LIT = /* glsl */ `
 `;
 
 export const LIT_PLACED = ['uniform mat3 uAxes;', 'uniform float uEyeH;', 'uniform vec2 uEyeAt;', 'uniform vec2 uEyeOff;'].reduce((s, u) => s.replace(u, ''), LIT);   // for whoever has PLACED, which declares those
+// A corner of a piece: where it stands on the map, and from the eye; how far off; and how high.
+const CORNER = /* glsl */ `
+  attribute vec4 node;         // a piece's south-west corner on the map, m; m between its corners; its level
+  uniform float uNear;         // a piece is cut in four while it is nearer than so many times its size
+  uniform vec4 uFade;          // m from the eye: between the first two the net gives way to the wide net, between the others that to the table
+  float corner(out vec2 p, out vec2 off, out float far) {
+    float apart = node.z;
+    int net = node.w < 2.5 ? 0 : node.w < 4.5 ? 1 : 2;
+    vec2 odd = mod(position.xy, 2.0) * apart;
+    p = node.xy + position.xy * apart;
+    off = p - uEyeAt - uEyeOff;
+    vec2 g = ground(p, net);
+    far = length(vec3(off, g.x - uEyeH));
+    // on the way out to where the next coarser piece takes over, the corners it does not have come down onto its edges
+    float reach = uNear * apart * 64.0, m = smoothstep(0.85, 1.0, far / reach);
+    if (m > 0.0) g = mix(g, 0.5 * (ground(p - odd, net) + ground(p + odd, net)), m);
+    return mix(g.x, g.y, net == 0 ? smoothstep(uFade.x, uFade.y, far) : smoothstep(uFade.z, uFade.w, far));
+  }
+`;
 export const RANGE_VERTEX = /* glsl */ `
   precision highp float;
   precision highp int;
   precision highp isampler2D;
-  attribute vec4 node;         // a piece's south-west corner on the map, m; m between its corners; its level
-  uniform float uNear;         // a piece is cut in four while it is nearer than so many times its size
-  uniform vec4 uFade;          // m from the eye: between the first two the net gives way to the wide net, between the others that to the table
   varying vec3 vRel;
   varying vec2 vMap;
   varying float vHigh;
@@ -133,49 +150,48 @@ export const RANGE_VERTEX = /* glsl */ `
   ${HEIGHTS}
   ${PLACED}
   ${LIT_PLACED}
+  ${CORNER}
   void main() {
-    float apart = node.z;
-    int net = node.w < 2.5 ? 0 : node.w < 4.5 ? 1 : 2;
-    vec2 p = node.xy + position.xy * apart, odd = mod(position.xy, 2.0) * apart, off = p - uEyeAt - uEyeOff;
-    vec2 g = ground(p, net);
-    float far = length(vec3(off, g.x - uEyeH));
-    // on the way out to where the next coarser piece takes over, the corners it does not have come down onto its edges
-    float reach = uNear * apart * 64.0, m = smoothstep(0.85, 1.0, far / reach);
-    if (m > 0.0) g = mix(g, 0.5 * (ground(p - odd, net) + ground(p + odd, net)), m);
-    float h = mix(g.x, g.y, net == 0 ? smoothstep(uFade.x, uFade.y, far) : smoothstep(uFade.z, uFade.w, far));
-    vRel = placed(p, off, h - position.z * apart * 2.5);   // the skirt, for whatever crack is left between two pieces
-    vMap = p;
+    vec2 off;
+    float h = corner(vMap, off, vFar);
+    vRel = placed(vMap, off, h - position.z * node.z * 2.5);   // the skirt, for whatever crack is left between two pieces
     vHigh = h;
-    vFar = far;
     vec4 view = viewMatrix * vec4(vRel, 1.0);
     vDepth = -view.z;
-    vMus = dot(normalize(uAxes * vec3(p / RE, 1.0)), uSun);
+    vMus = dot(normalize(uAxes * vec3(vMap / RE, 1.0)), uSun);
     vSun = airSun(h, vMus);
     vSky = airSky(vMus);
-    vLeft = aired(vRel, length(vRel), h, sunned(p, h), vVeil);
+    vLeft = aired(vRel, length(vRel), h, sunned(vMap, h), vVeil);
     gl_Position = projectionMatrix * view;
   }
 `;
-
-// What the ground is made of. uGrain and uBump are the globe's blocks of noise (earth-noise.js), cut through at a place in space, so that a wall and
-// a meadow take them alike.
-export const STUFF = /* glsl */ `
-  uniform highp sampler3D uGrain;
-  uniform highp sampler3D uBump;
-  const float TREES = 1720.0;    // m: about where the woods end
-  const float SNOWS = 1960.0;    // m: and where the snow begins
-  // How thick the woods stand, 0 to 1. slope: the ground's, by thirty-two metres; sunk: whether a gully runs there, down which the snow comes every winter, or a rib.
-  float woods(vec2 p, float h, vec2 slope, float wet, float sunk) {
-    vec4 a = textureLod(uGrain, vec3(p / 2300.0, 0.37), 0.0), b = textureLod(uGrain, vec3(p / 610.0, 0.71), 0.0), c = textureLod(uGrain, vec3(p / 137.0, 0.19), 0.0);
-    float s = length(slope), south = clamp(-slope.y / (s + 0.05), -1.0, 1.0) * min(1.0, 2.0 * s);
-    float line = TREES + 190.0 * (a.r - 0.5) * 2.0 + 90.0 * (b.g - 0.5) * 2.0 - 90.0 * south - 130.0 * sunk;
-    float up = 1.0 - smoothstep(line - 190.0, line + 60.0, h + 90.0 * (c.r - 0.5)), steep = 1.0 - smoothstep(1.02, 1.36, s + 0.35 * (b.r - 0.5));
-    float flat_ = 1.0 - smoothstep(0.03, 0.16, s), low = 1.0 - smoothstep(480.0, 1500.0, h);
-    float glade = smoothstep(0.28, 0.58, 0.45 * a.g + 0.36 * b.b + 0.30 * c.g + (0.06 + 0.32 * low) * min(1.0, 3.0 * s) - 0.27 * flat_ - (0.24 - 0.10 * low) * sunk - 0.02);   // thick low down, higher up only where it is sheltered
-    return up * steep * glade * smoothstep(-12.0, -34.0, wet) * smoothstep(-102.0, -100.4, wet);
+// The same ground for the depth buffer alone, before anything is drawn that it hides: the globe, and the far mountains behind the near ones, which
+// would be worked out for nothing. A little lower than it is, so that it never hides what is seen over it.
+export const MASK_VERTEX = /* glsl */ `
+  precision highp float;
+  precision highp int;
+  precision highp isampler2D;
+  varying vec4 vAt;            // on the map, how high, and m ahead of the eye
+  ${HEIGHTS}
+  ${PLACED}
+  ${CORNER}
+  void main() {
+    vec2 p, off;
+    float far, h = corner(p, off, far);
+    vec4 view = viewMatrix * vec4(placed(p, off, h - position.z * node.z * 2.5 - 0.6 - 0.0018 * far), 1.0);
+    vAt = vec4(p, far > 28000.0 ? 0.0 : h, -view.z);
+    gl_Position = projectionMatrix * view;
+    gl_Position.z = -0.9999 * gl_Position.w;
   }
-  // Which of the trees are larches, gone gold for the autumn.
-  float larches(vec2 p, float h) { return smoothstep(0.52, 0.72, textureLod(uGrain, vec3(p / 900.0, 0.13), 0.0).g + 0.16 * smoothstep(900.0, 1700.0, h) - 0.05); }
+`;
+export const MASK_FRAGMENT = /* glsl */ `
+  precision highp float;
+  uniform vec2 uCut;
+  varying vec4 vAt;
+  void main() {
+    if (vAt.z < 8.0 || dot(vAt.xy, vAt.xy) > ${f((RANGE.out - 1600) ** 2)} || vAt.w > uCut.y) discard;   // where it runs out it is drawn half through
+    gl_FragColor = vec4(1.0);
+  }
 `;
 
 export const RANGE_FRAGMENT = /* glsl */ `
@@ -184,8 +200,11 @@ export const RANGE_FRAGMENT = /* glsl */ `
   precision highp isampler2D;
   uniform sampler2D uSlopes;   // the table's own: its slopes by the root, whether it is a rib or a hollow, how far within water; with smaller copies for afar
   uniform sampler2D uFine;     // the net's, about the eye
-  uniform sampler2D uFiner;    // and the wide net's
+  uniform sampler2D uFiner;    // and of the wide net's how far within water
   uniform sampler2D uRelief;   // what is finer than the table all over the Range: slopes, hollows and edges, and how far under the table's ground it lies (range-relief.js)
+  uniform sampler2D uCover;    // how thick the woods stand, and which are larches
+  uniform sampler2D uFlat;     // a flat cut through the globe's noise
+  uniform highp sampler3D uBump;
   uniform isampler2D uTable;
   uniform vec4 uFade;
   uniform vec2 uCut;           // m ahead of the eye: drawn to here, for the rest is another picture's
@@ -209,35 +228,26 @@ export const RANGE_FRAGMENT = /* glsl */ `
 
   // Rock, stones, grass, wood and snow: the tone of a place. n: its normal on the map; fine: how much of the small things to look at
   struct Made { vec3 tone; float snow; float leaf; float bare; };
-  // A face of rock laid on a place from the sides, and from above where that is flat: which way it leans there on the map, its tone, and how open it lies.
+  // A face of rock laid on a place from the side it mostly faces, east, north or up: which way it leans there on the map, its tone, and how open it lies.
+  // One look and not three blended, for the broken line where one side gives way to the next is lost in broken rock.
   struct Face { vec3 lean; float tone; float open; };
-  void lay(inout Face g, vec2 at, vec3 along, vec3 up, float share, vec2 dx, vec2 dy) {
-    if (share < 0.02) return;
-    vec4 t = textureGrad(uFace, at, dx, dy);
-    vec2 q = t.rg * 2.0 - 1.0;
-    q *= abs(q) * ${f(FACE.steepest)};
-    g.lean += share * (q.x * along + q.y * up);
-    g.tone += share * (t.b * 2.0 - 1.0);
-    g.open += share * t.a;
-  }
-  Face faceOf(vec2 p, float h, vec3 n, float metres) {
-    Face g;
-    g.lean = vec3(0.0); g.tone = 0.0; g.open = 0.0;
-    vec3 w = n * n;
-    w *= w;
-    w /= w.x + w.y + w.z;
-    vec3 q = vec3(p, h) / metres, dx = dFdx(q), dy = dFdy(q);
-    lay(g, q.yz, vec3(0.0, 1.0, 0.0), vec3(0.0, 0.0, 1.0), w.x, dx.yz, dy.yz);
-    lay(g, q.xz + 0.37, vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, 1.0), w.y, dx.xz, dy.xz);
-    lay(g, q.xy + 0.71, vec3(1.0, 0.0, 0.0), vec3(0.0, 1.0, 0.0), w.z, dx.xy, dy.xy);
-    return g;
+  Face faceOf(vec3 q, vec3 side) {
+    vec3 dx = dFdx(q), dy = dFdy(q), along = vec3(1.0, 0.0, 0.0), up = vec3(0.0, 0.0, 1.0);
+    vec2 at = q.xz + 0.37, ax = dx.xz, ay = dy.xz;
+    if (side.x > 0.5) { at = q.yz; ax = dx.yz; ay = dy.yz; along = vec3(0.0, 1.0, 0.0); }
+    if (side.z > 0.5) { at = q.xy + 0.71; ax = dx.xy; ay = dy.xy; up = vec3(0.0, 1.0, 0.0); }
+    float a = dot(ax, ax), b = dot(ay, ay);   // the smaller copy it wants, for a look at a slant between what it would for its length and for its breadth
+    vec4 t = textureLod(uFace, at, 0.375 * log2(max(a, b) * ${f(FACE.side ** 2)} + 1e-6) + 0.125 * log2(min(a, b) * ${f(FACE.side ** 2)} + 1e-6));
+    vec2 g = t.rg * 2.0 - 1.0;
+    g *= abs(g) * ${f(FACE.steepest)};
+    return Face(g.x * along + g.y * up, t.b * 2.0 - 1.0, t.a);
   }
   // whole: with the faces of rock and the small things; else what a mirror or a far slope needs. lean: which way what it is made of leans
   Made madeOf(vec2 p, float h, vec3 n, vec2 broad, float hollow, float sunk, float wet, float fine, bool whole, out vec3 lean) {
     Made g;
     float s = length(broad), steep = 1.0 - n.z;
     lean = vec3(0.0);
-    vec4 a = texture(uGrain, vec3(p / 5300.0, h / 5300.0)), b = texture(uGrain, vec3(p / 730.0, h / 730.0) + 0.31), c = vec4(0.5), d = vec4(0.5);
+    vec4 a = texture(uFlat, p / 5300.0), b = texture(uFlat, p / 730.0 + h / 3100.0), c = vec4(0.5), d = vec4(0.5);
     if (whole) { float mid = 1.0 - smoothstep(4000.0, 11000.0, vFar), low = 1.0 - smoothstep(1800.0, 5000.0, vFar); if (mid > 0.0) c = mix(vec4(0.5), texture(uGrain, vec3(p, h) / 71.0 + 0.17), mid); if (low > 0.0) d = mix(vec4(0.5), texture(uGrain, vec3(p, h) / 13.0 + 0.53), low); }
     float bare = smoothstep(0.315, 0.405, steep + 0.07 * (b.a - 0.5) + 0.05 * (c.r - 0.5) - 0.05 * hollow);
     float loose = smoothstep(0.50, 0.58, s + 0.10 * (b.r - 0.5)) * (1.0 - bare) * smoothstep(750.0, 1250.0, h + 500.0 * (b.g - 0.5) + 260.0 * s);
@@ -249,21 +259,27 @@ export const RANGE_FRAGMENT = /* glsl */ `
     g.snow = smoothstep(-40.0, 130.0, lies) * (1.0 - smoothstep(0.40, 0.58, steep + 0.08 * (c.r - 0.5)));
     g.snow *= 1.0 - 0.90 * smoothstep(0.66, 0.76, 0.50 * d.a + 0.34 * c.g + 0.24 * b.a);   // but for a rock here and there
     // the woods from above: dark, the light lost between the trees
-    g.leaf = h < TREES + 260.0 && s < 1.5 && wet < -10.0 ? woods(p, h, broad, wet, sunk) * (1.0 - bare * 0.8) : 0.0;
+    vec2 wood = texture(uCover, p / ${f(2 * RANGE.half)} + 0.5).rg;
+    g.leaf = wood.r * smoothstep(-12.0, -34.0, wet) * smoothstep(-102.0, -100.4, wet) * (1.0 - bare * 0.8);
     g.leaf = smoothstep(0.30, 0.70, g.leaf + (g.leaf > 0.0 ? 0.55 * (d.g - 0.5) + 0.45 * (c.b - 0.5) : 0.0));
     g.snow *= 1.0 - g.leaf * 0.75;
     Face face = Face(vec3(0.0), 0.0, 1.0), big = face, turf = face;
-    #if WATER
-    float near_ = whole ? smoothstep(0.55, 0.95, fine) * (1.0 - g.bare) * (1.0 - g.snow) : 0.0;
-    if (near_ > 0.02) { turf.open = 0.0; vec2 q = p / 4.6 + 0.35 * (c.rg - 0.5); lay(turf, q, vec3(1.0, 0.0, 0.0), vec3(0.0, 1.0, 0.0), 1.0, dFdx(q), dFdy(q)); turf.tone *= near_; turf.open = mix(1.0, turf.open, near_); }
-    if (whole && (g.bare > 0.02 || wet > -45.0) && g.snow < 0.95) { big = faceOf(p, h, n, ${f(FACE.metres * 6.3)}); if (fine > 0.02) face = faceOf(p, h, n, ${f(FACE.metres)}); }
+    #if FINE
+    if (whole) {
+      vec3 w = abs(n) * (0.86 + 0.28 * c.rgb), side = step(max(w.yzx, w.zxy), w), q = vec3(p, h);
+      big = faceOf(q / ${f(FACE.metres * 6.3)}, side);
+      // near by a second and finer one; or where grass grows, tussocks by the same picture, smaller and from above
+      bool grown = g.bare < 0.3 && wet < -30.0;
+      face = faceOf(grown ? vec3(p / 4.6 + 0.35 * (c.rg - 0.5), 0.0) : q / ${f(FACE.metres)}, grown ? vec3(0.0, 0.0, 1.0) : side);
+      if (grown) { float share = smoothstep(0.55, 0.95, fine) * (1.0 - g.snow); turf.tone = face.tone * share; turf.open = mix(1.0, face.open, share); face = Face(vec3(0.0), 0.0, 1.0); }
+    }
     #endif
     lean = (big.lean * 0.62 + face.lean * 0.85 * fine) * g.bare * (1.0 - 0.8 * g.snow);
     g.tone = vec3(0.0);
     if (bare > 0.0) {
       // rock: a warm grey and a cold, broken upright and along its beds, with the dark ways water takes down it
       float bed = h + 0.055 * p.x - 0.030 * p.y + 22.0 * (a.r - 0.5), bedded = smoothstep(0.40, 0.62, a.b);
-      vec4 beds = texture(uGrain, vec3(p / 3900.0, bed / 190.0) + 0.7), streak = texture(uGrain, vec3(p / 61.0, h / 1300.0) + 0.2);
+      vec4 beds = texture(uFlat, vec2((p.x + p.y) / 5500.0, bed / 190.0)), streak = texture(uGrain, vec3(p / 61.0, h / 1300.0) + 0.2);
       vec3 rock = mix(vec3(0.150, 0.142, 0.137), vec3(0.218, 0.182, 0.146), smoothstep(0.35, 0.70, 0.65 * a.g + 0.35 * b.r));
       rock *= 0.80 + 0.40 * mix(b.g, beds.g, 0.35 + 0.5 * bedded);
       rock *= 1.0 - 0.40 * smoothstep(0.52, 0.80, streak.r) * smoothstep(0.35, 0.6, steep);
@@ -287,7 +303,7 @@ export const RANGE_FRAGMENT = /* glsl */ `
       g.tone += (1.0 - bare) * ground;
     }
     if (g.leaf > 0.0) {
-      vec3 leaf = mix(vec3(0.032, 0.044, 0.022), vec3(0.160, 0.100, 0.028), larches(p, h) * 0.55 * smoothstep(0.30, 0.62, b.r * 0.5 + d.g * 0.5)) * (0.36 + 1.28 * d.b) * (0.75 + 0.5 * c.b);
+      vec3 leaf = mix(vec3(0.032, 0.044, 0.022), vec3(0.160, 0.100, 0.028), wood.g * 0.55 * smoothstep(0.30, 0.62, b.r * 0.5 + d.g * 0.5)) * (0.36 + 1.28 * d.b) * (0.75 + 0.5 * c.b);
       g.tone = mix(g.tone, leaf, g.leaf * 0.93);
     }
     if (wet < -100.6) {
@@ -360,22 +376,14 @@ export const RANGE_FRAGMENT = /* glsl */ `
     vec4 table = texture(uSlopes, mapUV(vMap));
     vec2 broad = slopeOf(table.rg), slope = broad;
     float hollow = table.b * 2.0 - 1.0, wet = table.a * 255.0 - 128.0, close = 1.0 - smoothstep(uFade.x, uFade.y, vFar), wide = 1.0 - smoothstep(uFade.z, uFade.w, vFar), small = 1.0 - smoothstep(500.0, 2600.0, vFar), crease = 0.0, sunk = 0.0;
-    #if RELIEF
-    {
-      vec4 r = texture(uRelief, vMap / ${f(2 * RANGE.half)} + ${f(0.5 + 0.5 / 4096)});
-      slope = slopeOf(r.rg);
-      crease = r.b * 2.0 - 1.0;
-      sunk = r.a * 2.0 - 1.0;
+    vec4 r = texture(uRelief, vMap / ${f(2 * RANGE.half)} + 0.5);
+    slope = slopeOf(r.rg);
+    crease = r.b * 2.0 - 1.0;
+    sunk = r.a * 2.0 - 1.0;
+    if (wide > 0.0 && close < 1.0) {   // the water's edge, better told
+      float net = texture(uFiner, (vMap / ${f(RANGE.wide)}) / ${f(WINDOW)}).r;
+      wet = mix(wet, net * 255.0 - 128.0, wide * step(0.002, net));
     }
-    #else
-    if (wide > 0.0 && close < 1.0) {
-      vec4 net = texture(uFiner, (vMap / ${f(RANGE.wide)}) / ${f(WINDOW)});
-      wide *= smoothstep(0.0, 0.004, net.a);
-      slope = mix(slope, slopeOf(net.rg), wide);
-      crease = (net.b * 2.0 - 1.0) * wide;
-      wet = mix(wet, net.a * 255.0 - 128.0, wide);
-    }
-    #endif
     if (close > 0.0) {
       vec4 net = texture(uFine, (vMap / ${f(RANGE.net)}) / ${f(WINDOW)});
       close *= smoothstep(0.0, 0.004, net.a);   // nought where a piece has not come yet
@@ -415,15 +423,12 @@ export const RANGE_FRAGMENT = /* glsl */ `
     {
       vec3 lean;
       Made g = madeOf(vMap, vHigh, n, broad, clamp(hollow + 0.5 * crease + 0.6 * sunk, -1.0, 1.0), sunk, wet, small, true, lean);
-      if (small > 0.0 && g.bare < 0.9) {   // the small unevenness of whatever is not rock
-        vec3 q = vec3(vMap, vHigh * 0.45), b1 = texture(uBump, q / 33.0).rgb - 0.5, b2 = texture(uBump, vec3(vMap, vHigh * 0.7).yzx / 7.1 + 0.4).rgb - 0.5;
-        n = normalize(n + small * (1.0 - g.bare) * (0.22 * b1 + 0.14 * b2));
-      }
       n = normalize(n - (lean - dot(lean, n) * n));
-      n = normalize(mix(n, normalize(vec3(-broad, 1.0)), 0.55 * g.snow));                          // snow lies smooth over what is under it,
-      if (small > 0.0 && g.snow > 0.05) {                                                          // but for the drifts the west wind lays and cuts again
-        vec3 q = vec3(vMap.x / 46.0, vMap.y / 15.0, vHigh / 40.0), d1 = texture(uBump, q + 0.13).rgb - 0.5, d2 = texture(uBump, q * 3.7 + 0.4).rgb - 0.5;
-        n = normalize(n + small * g.snow * (vec3(0.30, 0.42, 0.0) * d1 + vec3(0.16, 0.24, 0.0) * d2));
+      n = normalize(mix(n, normalize(vec3(-broad, 1.0)), 0.55 * g.snow));   // snow lies smooth over what is under it
+      if (small > 0.0 && (g.bare < 0.9 || g.snow > 0.05)) {                 // the small unevenness of whatever is not rock; and in snow the drifts that the west wind lays and cuts again
+        bool white = g.snow > 0.4;
+        vec3 q = white ? vec3(vMap.x / 46.0, vMap.y / 15.0, vHigh / 40.0) : vec3(vMap, vHigh * 0.45) / 33.0, b1 = texture(uBump, q).rgb - 0.5, b2 = texture(uBump, q * (white ? 3.7 : 4.6) + 0.4).rgb - 0.5;
+        n = normalize(n + small * (white ? vec3(0.30, 0.42, 0.0) * b1 + vec3(0.16, 0.24, 0.0) * b2 : (1.0 - g.bare) * (0.22 * b1 + 0.14 * b2)));
       }
       float shut = mix(open.g, 1.0, 0.25) * (1.0 - 0.40 * max(crease, 0.0)) * (1.0 - 0.38 * max(sunk, 0.0)) * (1.0 - 0.30 * g.leaf);   // creases and the floor of a wood see little of the sky
       back = lightOn(g.tone, n, vMap, vHigh, open.r * shut, clear, sun, sky, mus);

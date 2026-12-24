@@ -1,12 +1,14 @@
 // What is finer on the Range than its table, for as far as one sees: the gullies and the ledges of core/range_rock.h, worked out once on the graphics
 // card for all of it at sixteen metres a pixel, as slopes for the light to fall on. Near by the ground's own corners have them, and they are the
-// same ones: so nothing is there one moment and otherwise the next as one comes nearer. MIT.
+// same ones: so nothing is there one moment and otherwise the next as one comes nearer. And with them, once instead of at every pixel of every frame,
+// where the woods stand, and a flat cut through the globe's block of noise. MIT.
 
 import * as THREE from 'three';
 import { RANGE } from './range-land.js';
+import { STUFF } from './range-stuff.js';
 
 const f = (v) => { const s = String(v); return /[.e]/.test(s) ? s : `${s}.0`; };
-export const RELIEF = { side: 4096, tile: 512, finest: 40 };   // pixels to a side, and to a side of the pieces it is made in; and m: no gullies narrower than this, which a pixel could not tell
+export const RELIEF = { tiles: 8, flat: 256 };   // pieces to a side that it is made in; and pixels to a side of the noise
 
 const VERTEX = 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }';
 
@@ -67,7 +69,7 @@ export const ROCK_GLSL = /* glsl */ `
 `;
 
 // The table between its places by Catmull and Rom's curve, with its slope, as core/range.cpp reads it; and what is finer, but where there is water.
-const HEIGHT = /* glsl */ `
+const HEIGHT = (side) => /* glsl */ `
   precision highp float;
   precision highp int;
   precision highp isampler2D;
@@ -78,7 +80,7 @@ const HEIGHT = /* glsl */ `
   vec4 curve(float x) { float a = x * x, b = a * x; return 0.5 * vec4(-b + 2.0 * a - x, 3.0 * b - 5.0 * a + 2.0, -3.0 * b + 4.0 * a + x, b - a); }
   vec4 lean(float x) { float a = x * x; return 0.5 * vec4(-3.0 * a + 4.0 * x - 1.0, 9.0 * a - 10.0 * x, -9.0 * a + 8.0 * x + 1.0, 3.0 * a - 2.0 * x); }
   void main() {
-    vec2 p = uFrom + (gl_FragCoord.xy - 1.0) * ${f((2 * RANGE.half) / RELIEF.side)}, u = p / ${f(RANGE.cell)} + ${f(RANGE.table / 2)}, q = floor(u), r = u - q;
+    vec2 p = uFrom + (gl_FragCoord.xy - 1.0) * ${f((2 * RANGE.half) / side)}, u = p / ${f(RANGE.cell)} + ${f(RANGE.table / 2)}, q = floor(u), r = u - q;
     vec4 a = curve(r.x), da = lean(r.x), b = curve(r.y), db = lean(r.y);
     float h = 0.0;
     vec2 g = vec2(0.0);
@@ -90,12 +92,12 @@ const HEIGHT = /* glsl */ `
     }
     g /= ${f(RANGE.cell)};
     float wet = textureLod(uSlopes, (p / ${f(RANGE.cell)} + ${f(RANGE.table / 2 + 0.5)}) / ${f(RANGE.table)}, 0.0).a * 255.0 - 128.0;
-    float add = h > 0.0 ? detail(p, h, g, ${f(RELIEF.finest)}) * smoothstep(0.0, 30.0, -wet) : 0.0;
-    gl_FragColor = vec4(add, g, 1.0);
+    float add = h > 0.0 ? detail(p, h, g, ${f((2.5 * 2 * RANGE.half) / side)}) * smoothstep(0.0, 30.0, -wet) : 0.0;
+    gl_FragColor = vec4(add, g, h);
   }
 `;
 // And its slopes, by the root as every slope of the Range's is kept; whether it is a hollow or an edge; and how far it lies under the table's ground.
-const SLOPES = /* glsl */ `
+const SLOPES = (side) => /* glsl */ `
   precision highp float;
   uniform highp sampler2D uHigh;
   uniform vec2 uAt;            // the tile's first pixel
@@ -103,23 +105,53 @@ const SLOPES = /* glsl */ `
     ivec2 c = ivec2(gl_FragCoord.xy - uAt) + 1;
     vec4 here = texelFetch(uHigh, c, 0);
     float e = texelFetch(uHigh, c + ivec2(1, 0), 0).r, w = texelFetch(uHigh, c - ivec2(1, 0), 0).r, n = texelFetch(uHigh, c + ivec2(0, 1), 0).r, s = texelFetch(uHigh, c - ivec2(0, 1), 0).r;
-    const float A = ${f((2 * RANGE.half) / RELIEF.side)};
+    const float A = ${f((2 * RANGE.half) / side)};
     vec2 g = here.gb + vec2(e - w, n - s) / (2.0 * A), q = sign(g) * sqrt(min(abs(g) / 5.0, 1.0));
     gl_FragColor = vec4(0.5 + 0.5 * q, 0.5 + 0.5 * clamp((e + w + n + s - 4.0 * here.r) / (1.25 * A), -1.0, 1.0), 0.5 + 0.5 * clamp(-here.r / 26.0, -1.0, 1.0));
   }
 `;
 
+// Where the woods stand, at half as fine: how thick, and which of them are larches.
+const COVER = (side) => /* glsl */ `
+  precision highp float;
+  uniform highp sampler2D uHigh;
+  uniform vec2 uFrom;
+  uniform vec2 uAt;
+  ${STUFF}
+  void main() {
+    vec2 q = gl_FragCoord.xy - uAt;
+    ivec2 c = ivec2(q) * 2 + 1;
+    vec4 t = 0.25 * (texelFetch(uHigh, c, 0) + texelFetch(uHigh, c + ivec2(1, 0), 0) + texelFetch(uHigh, c + ivec2(0, 1), 0) + texelFetch(uHigh, c + 1, 0));
+    vec2 p = uFrom + q * ${f((4 * RANGE.half) / side)};
+    gl_FragColor = vec4(woods(p, t.a + t.r, t.gb, clamp(-t.r / 26.0, -1.0, 1.0)), larches(p, t.a), 0.0, 1.0);
+  }
+`;
+const FLAT = /* glsl */ `
+  precision highp float;
+  uniform highp sampler3D uGrain;
+  void main() { gl_FragColor = textureLod(uGrain, vec3(gl_FragCoord.xy / ${f(RELIEF.flat)}, 0.31), 0.0); }
+`;
+
 export class RangeRelief {
-  constructor(table, slopes) {
-    const { side, tile } = RELIEF, near = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, stencilBuffer: false, generateMipmaps: false };
-    this.high = new THREE.WebGLRenderTarget(tile + 2, tile + 2, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, ...near });
-    this.target = new THREE.WebGLRenderTarget(side, side, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, depthBuffer: false, stencilBuffer: false, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: 4 });
-    this.target.texture.name = 'orbit.range.relief';
-    const of = (fragmentShader, uniforms) => new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader, uniforms, depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false });
-    this.first = of(HEIGHT, { uTable: { value: table }, uSlopes: { value: slopes }, uFrom: { value: new THREE.Vector2() } });
-    this.next = of(SLOPES, { uHigh: { value: this.high.texture }, uAt: { value: new THREE.Vector2() } });
-    // before all that, the table's own slopes, so that there is something to see by
-    this.rough = of('precision highp float; uniform sampler2D uSlopes; void main() { vec4 t = textureLod(uSlopes, gl_FragCoord.xy / float(' + side + ') + ' + f(0.5 / RANGE.table) + ', 0.0); gl_FragColor = vec4(t.rg, 0.5, 0.5); }', { uSlopes: { value: slopes } });
+  constructor(table, slopes, uniforms, side, slant = 4) {   // slant: how finely they are read at a slant
+    this.side = side;
+    this.tile = side / RELIEF.tiles;
+    this.grain = uniforms.uGrain;
+    const near = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, stencilBuffer: false, generateMipmaps: false };
+    const target = (w, format, name, more) => { const t = new THREE.WebGLRenderTarget(w, w, { type: THREE.UnsignedByteType, format, depthBuffer: false, stencilBuffer: false, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: slant, ...more }); t.texture.name = `orbit.range.${name}`; return t; };
+    this.high = new THREE.WebGLRenderTarget(this.tile + 2, this.tile + 2, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, ...near });
+    this.target = target(side, THREE.RGBAFormat, 'relief');
+    this.cover = target(side / 2, THREE.RGFormat, 'cover', { anisotropy: 1 });
+    this.flat = target(RELIEF.flat, THREE.RGBAFormat, 'noise', { anisotropy: 1, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping });
+    this.reads = { uRelief: { value: this.target.texture }, uCover: { value: this.cover.texture }, uFlat: { value: this.flat.texture } };
+    const of = (fragmentShader, more) => new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader, uniforms: more, depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false }), high = { value: this.high.texture };
+    this.first = of(HEIGHT(side), { uTable: { value: table }, uSlopes: { value: slopes }, uFrom: { value: new THREE.Vector2() } });
+    this.next = of(SLOPES(side), { uHigh: high, uAt: { value: new THREE.Vector2() } });
+    this.woods = of(COVER(side), { uHigh: high, uGrain: uniforms.uGrain, uFrom: this.first.uniforms.uFrom, uAt: { value: new THREE.Vector2() } });
+    this.cut = of(FLAT, { uGrain: uniforms.uGrain });
+    // before all that the table's own slopes, so that there is something to see by, and no woods
+    this.rough = of(`precision highp float; uniform sampler2D uSlopes; void main() { vec4 t = textureLod(uSlopes, gl_FragCoord.xy / ${f(side)} + ${f(0.5 / RANGE.table)}, 0.0); gl_FragColor = vec4(t.rg, 0.5, 0.5); }`, { uSlopes: { value: slopes } });
+    this.none = of('void main() { gl_FragColor = vec4(0.0); }', {});
     this.scene = new THREE.Scene();
     this.mesh = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)), this.rough);
     this.mesh.frustumCulled = false;
@@ -140,30 +172,34 @@ export class RangeRelief {
 
   // So many of its pieces more, the nearest to the eye first. True once all of it is made.
   update(renderer, eye, most) {
-    const { side, tile } = RELIEF, per = side / tile, wide = (2 * RANGE.half) / per, t = this.target;
+    const per = RELIEF.tiles, wide = (2 * RANGE.half) / per;
     if (!this.todo) {
-      this.pass(renderer, this.rough, t);
-      t.texture.generateMipmaps = false;
+      if (!this.grain.value) return false;   // the globe has not made its noise yet
+      this.pass(renderer, this.rough, this.target);
+      this.pass(renderer, this.none, this.cover);
+      this.pass(renderer, this.cut, this.flat);
       const off = ([i, j]) => Math.hypot((i + 0.5) * wide - RANGE.half - eye[0], (j + 0.5) * wide - RANGE.half - eye[1]);
       this.todo = Array.from({ length: per * per }, (_, k) => [k % per, Math.floor(k / per)]).filter(([i, j]) => Math.hypot((i + 0.5) * wide - RANGE.half, (j + 0.5) * wide - RANGE.half) < RANGE.out + wide * 0.71).sort((a, b) => off(b) - off(a));
     }
     if (!this.todo.length) return true;
     for (let n = 0; n < most && this.todo.length; n++) {
-      const [i, j] = this.todo.pop();
+      const [i, j] = this.todo.pop(), copies = this.todo.length % 13 === 0;   // the smaller copies, now and then and at the end
       this.first.uniforms.uFrom.value.set(i * wide - RANGE.half, j * wide - RANGE.half);
       this.pass(renderer, this.first, this.high);
-      this.next.uniforms.uAt.value.set(i * tile, j * tile);
-      t.viewport.set(i * tile, j * tile, tile, tile);
-      t.scissor.set(i * tile, j * tile, tile, tile);
-      t.scissorTest = true;
-      if (this.todo.length % 13 === 0) t.texture.generateMipmaps = true;   // the smaller copies, now and then and at the end
-      this.pass(renderer, this.next, t);
-      t.texture.generateMipmaps = false;
+      for (const [target, material, w] of [[this.target, this.next, this.tile], [this.cover, this.woods, this.tile / 2]]) {
+        material.uniforms.uAt.value.set(i * w, j * w);
+        target.viewport.set(i * w, j * w, w, w);
+        target.scissor.set(i * w, j * w, w, w);
+        target.scissorTest = true;
+        target.texture.generateMipmaps = copies;
+        this.pass(renderer, material, target);
+      }
     }
-    if (!this.todo.length) { this.high.dispose(); this.first.dispose(); this.next.dispose(); this.rough.dispose(); }
+    if (!this.todo.length) { this.high.dispose(); for (const m of this.made()) m.dispose(); }
     return !this.todo.length;
   }
 
-  bytes() { return RELIEF.side ** 2 * 5.34; }
-  dispose() { this.high.dispose(); this.target.dispose(); this.mesh.geometry.dispose(); for (const m of [this.first, this.next, this.rough]) m.dispose(); }
+  made() { return [this.first, this.next, this.woods, this.cut, this.rough, this.none]; }
+  bytes() { return this.side ** 2 * (5.34 + 0.67) + RELIEF.flat ** 2 * 5.34; }
+  dispose() { for (const t of [this.high, this.target, this.cover, this.flat]) t.dispose(); this.mesh.geometry.dispose(); for (const m of this.made()) m.dispose(); }
 }
