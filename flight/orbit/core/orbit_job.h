@@ -37,7 +37,7 @@ enum { OC_JOB_MUST = 0, OC_JOB_MAY = 1, OC_JOB_KEEP = 2, OC_JOB_KEPT = 3 };
 enum {
     OC_ASK_NONE = 0,
     OC_ASK_UP,       /* over A m, off the ground. m up */
-    OC_ASK_PASS,     /* within D m of the place A B C (site axes, m), leaning by E degrees or more, at F m/s or more. m from it, the least so far */
+    OC_ASK_PASS,     /* within D m of the place A B C (site axes, m), leaning by E degrees or more, at F m/s or more, or with F under nought at no more than that. m from it, the least so far */
     OC_ASK_GATE,     /* through an upright frame, either way: its middle A B C (site axes, m), the way through it by D, degrees from north, half its width E
                         and half its height F, m. m from its middle in its plane when that was last crossed */
     OC_ASK_ACT,      /* act A of nerve's (orbit_nerve.h), B times, of a size under C (0: any); between two walls on edge is between two walls. how often so far */
@@ -54,6 +54,10 @@ enum {
     OC_ASK_HAND,     /* never flown by a crew. 0 */
     OC_ASK_UNSAVED,  /* the guard never has to take it. how often it did */
     OC_ASK_LEFT,     /* A kg of propellant left. kg */
+    OC_ASK_BELOW,    /* never over A m above the ground or the water under it, for more than B s on end. m, the most so far */
+    OC_ASK_HOLD,     /* held within D m of the place A B C (site axes, m) at F m/s or slower, E s of it, all told. s so far */
+    OC_ASK_LAP,      /* A times round the Ring's band, no higher than B m over its floor: what is flown higher, or beside it, does not count. rounds so far, either way */
+    OC_ASK_CREST,    /* over the great wave (orbit_sea.h) as its crest goes by under, no higher than A m over the water (0: however). m over it */
     OC_ASK_COUNT
 };
 

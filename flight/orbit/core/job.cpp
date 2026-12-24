@@ -1,8 +1,11 @@
 // job.cpp — see orbit_job.h: what a flight is asked, watched at each step after it has been flown. It writes nothing but s.job, and has nerve's
 // chain banked when the job is over. MIT.
 
+#include "deck_internal.h"
 #include "internal.h"
 #include "orbit_job.h"
+#include "sea.h"
+#include "skyline.h"
 
 #include <cmath>
 #include <cstring>
@@ -13,6 +16,7 @@ namespace {
 
 double given[OC_JOB_ROWS * OC_JOB_FIELDS], out[OC_JOB_OUT_COUNT], told[OC_JOB_ROWS * 3];
 
+const double NOWHERE = 1e8;   // a row's `from` that has not been anywhere yet
 int whole(const JobRow& r, int i) { return (int)std::lround(r.is[i]); }
 bool under(double most, double v) { return most <= 0 || v <= most; }   // nought: however much
 
@@ -32,7 +36,7 @@ void watch(const State& s, JobRow& r) {
         const V3 at = sitePos(s.r, t), up = irot(s.q, s.r * (1 / norm(s.r)));
         const double far = norm(at - V3{a, b, c}), fast = norm(s.v - cross(V3{0, 0, WE}, s.r));
         r.got = std::fmin(r.got, far);
-        done(far <= d && std::fabs(up.y) >= std::sin(e * D2R) - 1e-9 && fast >= f);
+        done(far <= d && std::fabs(up.y) >= std::sin(e * D2R) - 1e-9 && (f < 0 ? fast <= -f : fast >= f));
         break;
     }
     case OC_ASK_GATE: {
@@ -108,11 +112,41 @@ void watch(const State& s, JobRow& r) {
         r.got = s.prop;
         holds(r.got >= a);
         break;
+    case OC_ASK_BELOW: {
+        const double over = norm(s.r) - RE - groundHeight(earthFixed(s.r, t), t);
+        r.got = std::fmax(r.got, over);
+        r.from = over > a ? r.from + OC_DT : 0;
+        holds(r.from <= b);
+        break;
+    }
+    case OC_ASK_HOLD:
+        if (norm(sitePos(s.r, t) - V3{a, b, c}) <= d && norm(s.v - cross(V3{0, 0, WE}, s.r)) <= f) r.got += OC_DT;
+        done(r.got >= e - 1e-9);
+        break;
+    case OC_ASK_LAP: {
+        const deck::Over o = deck::overOf(s.r, s.v, deck::frameAt(t));
+        const bool in = o.h > 0 && o.h <= b && std::fabs(o.c) <= OC_RING_WIDTH_M / 2;
+        if (in && r.from < NOWHERE) r.lap += wrap(o.th - r.from);
+        r.from = in ? o.th : NOWHERE;
+        r.got = std::fabs(r.lap) / (2 * PI);
+        done(r.got >= a - 1e-9);
+        break;
+    }
+    case OC_ASK_CREST: {
+        double away, over;
+        const bool there = seaCrest(s, &away, &over);
+        if (there && r.from < NOWHERE && r.from > 0 && away <= 0) {
+            r.got = over;
+            done(under(a, over));
+        }
+        r.from = there ? away : NOWHERE;
+        break;
+    }
     default: break;
     }
 }
 
-bool placed(const JobRow& r) { const int w = whole(r, OC_JOB_ROW_WHAT); return w == OC_ASK_PASS || w == OC_ASK_GATE; }
+bool placed(const JobRow& r) { const int w = whole(r, OC_JOB_ROW_WHAT); return w == OC_ASK_PASS || w == OC_ASK_GATE || w == OC_ASK_HOLD; }
 bool holding(const JobRow& r) { const int w = whole(r, OC_JOB_ROW_WAY); return w == OC_JOB_KEEP || w == OC_JOB_KEPT; }
 
 int markOf(const JobState& k) {
@@ -200,9 +234,9 @@ void jobHash(const State& s, unsigned& h) {
     hashDoubles(h, v, sizeof v / sizeof v[0]);
     for (int i = 0; i < k.rows; ++i) {
         const JobRow& r = k.row[i];
-        const double a[] = {(double)r.stands, r.got, r.from, (double)r.at};
+        const double a[] = {(double)r.stands, r.got, r.from, r.lap, (double)r.at};
         hashDoubles(h, r.is, OC_JOB_FIELDS);
-        hashDoubles(h, a, 4);
+        hashDoubles(h, a, 5);
     }
 }
 
@@ -226,13 +260,13 @@ int oc_job(int rows) {
         }
         const int what = whole(r, OC_JOB_ROW_WHAT), way = whole(r, OC_JOB_ROW_WAY), stage = whole(r, OC_JOB_ROW_STAGE);
         if (what <= OC_ASK_NONE || what >= OC_ASK_COUNT || way < OC_JOB_MUST || way > OC_JOB_KEPT || stage < 0 || stage > OC_JOB_ROWS) return 0;
-        const bool rule = what == OC_ASK_TIME || what == OC_ASK_LOAD || what == OC_ASK_HAND || what == OC_ASK_UNSAVED || what == OC_ASK_LEFT;
+        const bool rule = what == OC_ASK_TIME || what == OC_ASK_LOAD || what == OC_ASK_HAND || what == OC_ASK_UNSAVED || what == OC_ASK_LEFT || what == OC_ASK_BELOW;
         if (rule != holding(r)) return 0;   // a thing to be done cannot be kept, nor a thing to be kept done
         if (what == OC_ASK_ACT && (r.is[OC_JOB_ROW_A] < 1 || r.is[OC_JOB_ROW_A] >= OC_ACT_COUNT)) return 0;
         must = must || way == OC_JOB_MUST;
         r.stands = rule ? 1 : 0;
         r.got = what == OC_ASK_PASS || what == OC_ASK_GATE ? 1e9 : 0;
-        r.from = what == OC_ASK_ACT ? g.nerve.called : what == OC_ASK_CHAIN ? g.nerve.ends : 0;
+        r.from = what == OC_ASK_ACT ? g.nerve.called : what == OC_ASK_CHAIN ? g.nerve.ends : what == OC_ASK_LAP || what == OC_ASK_CREST ? NOWHERE : 0;
         r.at = g.n;
     }
     if (!must) return 0;   // nothing to do is no job

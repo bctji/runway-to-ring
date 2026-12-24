@@ -10,9 +10,10 @@ import { SCENE } from './scenes-cards.js';
 export const ASKS = {
   up: ['over'], pass: ['e', 'n', 'u', 'within', 'lean', 'fast'], gate: ['e', 'n', 'u', 'way', 'wide', 'high'], act: ['act', 'times', 'under'], bank: ['points'], chain: ['points'], mach: ['mach', 'under'], orbit: ['over'],
   dock: ['speed', 'off'], land: ['from', 'to', 'sink', 'off'], pad: ['pad', 'sink', 'off'], time: ['within'], load: ['most'], hand: [], unsaved: [], left: ['least'],
+  below: ['over', 'secs'], hold: ['e', 'n', 'u', 'within', 'secs', 'fast'], lap: ['times', 'under'], crest: ['under'],
 };
 export const WAYS = ['must', 'may', 'keep', 'kept'];
-const RULES = new Set(['time', 'load', 'hand', 'unsaved', 'left']);
+const RULES = new Set(['time', 'load', 'hand', 'unsaved', 'left', 'below']);
 export const ROWS = 12, FIELDS = 9;   // OC_JOB_ROWS, OC_JOB_FIELDS
 export const JOB = { none: 0, on: 1, done: 2, lost: 3 };
 export const JOB_OUT = ['now', 't', 'stage', 'mark', 'why', 'next', 'banked', 'saved', 'overT'];
@@ -94,6 +95,8 @@ export function gotWords(q, got, ret = null) {
     case 'pad': return got > 0 ? `${got.toFixed(1)} m off its middle` : '';
     case 'time': return clock(got);
     case 'load': return `${got.toFixed(1)} g`;
+    case 'hold': return got > 0 ? `${got.toFixed(0)} s` : '';
+    case 'crest': return got > 0 ? `${Math.round(got)} m over it` : '';
     default: return '';
   }
 }
