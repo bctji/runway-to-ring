@@ -194,7 +194,7 @@ test('words for where the walker is and what the Sun does', () => {
   // in a laptop's window the few that are looked at, each to its first word: nothing of Coriolis's push to three places
   const some = walkFew(walkLines(o, 1, sun));
   assert.deepEqual(some.map((l) => l.split(' ')[0]).filter((w) => ['SPEED', 'CORIOLIS', 'AIR'].includes(w)), []);
-  assert.ok(some[0].startsWith('WALK ') && !/ring turns/.test(some[0]) && /^WEIGHT [\d.]+ g$/.test(some[2]) && some.some((l) => /^SUN /.test(l)), some.join(' | '));
+  assert.ok(some[0].startsWith('WALK ') && !/ring turns/.test(some[0]) && /^WEIGHT [\d.]+ g$/.test(some[2]) && some.some((l) => /^SUN +(shining in|in shade|the ring's night)/.test(l)), some.join(' | '));
   // who has just stepped out is told how to walk before how to go back
   assert.equal(firstSteps('E: up the ladder, back aboard'), 'W A S D: walk · drag: look · Shift: run · E: up the ladder, back aboard');
   assert.equal(firstSteps('USE: up the ladder', true), 'the stick: walk · drag: look · USE: up the ladder');

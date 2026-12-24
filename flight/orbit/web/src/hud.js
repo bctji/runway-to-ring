@@ -36,6 +36,7 @@ export const inReach = (s) => s.ringRange < REACH.m && Math.hypot(s.vrelE, s.vre
 // is flying by doing what the line says (front.test.mjs flies it so): the brakes, the power, the nose up at the speed the crew
 // lifts it at (orbit_core.cpp, OC_PH_ROLL), the gear; and on the way in the gear and the brakes. Empty where nothing is due.
 export const LIFT_MS = 95, ROLL_POWER = 0.6;
+const DIRECTED = 14, FLARE_M = 22;   // orbit_fd.h's OC_FD_PH_APPROACH: the director's marks are the path's; and how high the nose comes up
 export function coach(s, hands, touch = false) {
   if (!hands || s.tas === undefined) return '';
   const power = hands.throttle;
@@ -50,6 +51,11 @@ export function coach(s, hands, touch = false) {
   if (!(s.alt < 3000)) return '';
   if (s.gear > 0.5 && s.vs > 1) return touch ? 'GEAR: gear up' : 'G: gear up';
   if (s.gear < 0.5 && s.vs < -1 && s.alt < 700 && s.tas < 160) return touch ? 'GEAR: gear down' : 'G: gear down';
+  // on the way down to 17C by hand: who does only this lands (found by flying it so, keys alone)
+  if (s.gear > 0.5 && s.tas < 160 && s.vs <= 1) {
+    if (s.alt < FLARE_M && s.vs < -1.5) return touch ? 'the stick back, a little: let it settle' : 'S, a little: the nose up, and let it settle';
+    if (Math.round(s.fdPhase) === DIRECTED) return touch ? 'the stick: keep the white mark on the pink one · THR: the power' : 'W S A D: keep the white mark on the pink one · = −: the power';
+  }
   if (s.gear < 0.5 && s.vs > 1) return touch ? 'fly it, or CREW: the crew goes on from here' : 'fly it, or Space: the crew goes on from here';
   return '';
 }

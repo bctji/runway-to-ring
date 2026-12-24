@@ -129,6 +129,7 @@ export const front = {
       this.leave();
     }
     if (c !== 'help') this.help.classList.remove('shown');   // what was read is being done
+    if (['scenes', 'challenges', 'tour', 'tour-landing', 'show'].includes(c)) this.teaching = false;   // the first take-off's lines are not another place's
     if (c === 'clear') { this.clear(!document.body.classList.contains('clear')); return true; }
     if (c === 'numbers') { this.clear(false); this.ctx.say(this.ctx.hud.numbers()); return true; }
     if (['help', 'scenes', 'challenges', 'pads', 'map', 'reset'].includes(c)) this.clear(false);
