@@ -97,7 +97,8 @@ line 330 and its Monte Carlo (the pattern the pools follow), INVARIANTS.md, the 
 
 ## 3. Design decisions, with their numbers
 
-Those marked *flown* are measured on the core, so far on local stand-ins for the open Ring's shape and air (§4).
+All flown on the core in the open Ring's own shape and air (the ring-air lane's, merged). The numbers are
+`test/test_autoland.cpp`'s as it prints them; run it before quoting any.
 
 1. **The spec's path does not suit the craft.** Its 6° path with a constant 2.05 then 1.18 m/s² needs the thrust to lean
    back 30.8° from the vertical at the fix and 10.6° at the decision point, with a step there. The swivel stops at
@@ -106,62 +107,85 @@ Those marked *flown* are measured on the core, so far on local stand-ins for the
    weight comes on; both eased to nothing over the last 8 s (a smoothstep). The cabin sits at a constant 15° nose up, so
    the swivel (88°) does the fine work and the push is always through the seat. At the fix the floor's curve puts the pad
    15° above the horizontal: the nose points at it.
-3. **3° path; the fix at 200 m and 80 m/s, 3,435 m out; the decision point at 60 m and 47.6 m/s, 763 m out.** A point mass:
-   72 s, 780 kg to the hover point, 0.42 m/s³ at most, 0.38 g growing to 1 g. The contract's OC_AL_GLIDE_DEG went from 6
-   to 3 and OC_AL_DECIDE_SPEED from 30 to 47.6 (the integrating session has been told). The final passes under the yoke
-   2,618 m spinward of the deck's centre, 136 to 178 m up; the capture's burn is wholly in the clear before it.
+3. **3° path; the fix at 200 m and 80 m/s, 3,435 m out; the decision point at 60 m and 47.6 m/s, 763 m out; the hover at
+   20 m.** 72 s from the fix to the hover. The contract's OC_AL_GLIDE_DEG went from 6 to 3 and OC_AL_DECIDE_SPEED from 30
+   to 47.6 (the integrating session has been told).
 4. **The reference is a clock, not a speed looked up by place.** The craft's offset from the path when a phase begins is
-   carried in the reference (three equal lags, so its place, rate and acceleration all start as the craft's) and eased
-   away: no phase starts with a step. The feedback is the deck hover's own, so the end of the path is that hover.
-5. **Comfort is held by construction and tested.** The feedback slewed (0.6, 1.0, 0.4 m/s³), the cabin's turns at most
-   5°/s and 3°/s², sideways up to 0.35 m/s² by the small thrusters so the wings stay level, the descent's start eased.
-6. **The wave-off is the same approach 40 m higher**: it keeps the schedule and stops in a hover over the pad at 60 m, over
-   the air, then goes down from there. *Flown*: shoved off seventeen ways it waves off and lands every time.
-7. **The capture** is one convex plan (`planRamped`: the force runs straight from node to node, so its rate is bounded
-   everywhere), ending as the final begins, force and all; at most 9 m/s², 1 m/s³ (0.6 in its last 18 s), and a push that
-   turns no faster than 4°/s (a cone about the ways of the plan before), because the cabin turns with it. 85 m off the
-   plane among the spokes. Out from the hold point nose at the hub, the push lifting the craft away through the seats;
-   one slow turn in the coast; belly first into the burn; the nose comes down from 80° to 15° by the fix.
-8. **The crew's model of its drive includes the Ring's air** (`airPush`, in the open world only), or it learns the wing's
-   lift as thrust and flies the conversion 4 m low.
-9. **Refused** with the roof on, under the reserve, and wherever the deck crew is refused (`landingBarred`, shared).
+   carried in the reference and eased away with its speed, its pull and its jerk all bounded (`tick`): no phase starts with
+   a step. Near the ground, sinking, comfort gives way (`hardness`). The feedback is the deck hover's own, so the end of
+   the path is that hover.
+5. **The wave-off is the same approach 40 m higher**: it keeps the schedule and stops in a hover over the pad at 60 m, over
+   the air, then goes down from there.
+6. **The capture** is one convex plan (`planRamped`, deck_plan.h: the force runs straight from node to node, so its rate is
+   bounded everywhere) solved by `core/socp.*`, ending as the final begins, force and all; at most 9 m/s², 1 m/s³ (0.6 in
+   its last 18 s), and a push that turns no faster than 4°/s, because the cabin turns with it. That last is a cone about
+   the ways of the plan before, so a plan is chosen with its turn free and made again three times about its own ways. 17
+   plans in the choice, one a step (0.34 s).
+7. **Every way is looked at whole before it is flown** (`planClear`, `transferClear`): 30 m clear of every part of the Ring
+   by the core's own contact, the solar arrays as the drum they sweep. A plan that is not: the hold point first; that way
+   not clear either: refused (OC_DECK_NO_PLAN), or given back to the pilot within a second.
+8. **By place, for a person** (`cueAt`, `autolandByHand`): the cues and the director have no clock and no memory, so a hand
+   flight is never chasing a reference. In the open world the deck hold lets the craft sink faster the higher it is, or the
+   path could not be flown by hand.
+9. **The crew knows the Ring's air** (`lessAir`, ring-air's), or its model learns the wing's lift as thrust and it flies
+   the conversion 4 m low.
+
+Traps already fallen into: a force node left free at the end of a long interval is a push all along that interval; a cone
+on a node where nothing pushes stalls the solver (status 5, sigma far over |u|, hence `lossless < 0.1`); quiet and way
+depend on each other, so the time to turn never shrinks between the goes; a replan inside 8 s of the push turns the cabin
+at 10°/s; a State is 17 kB and WebAssembly's stack 64.
 
 ## 4. Where it stands
 
 | | state |
 |---|---|
-| the deck's helpers in `core/deck_internal.h` (oc::deck); `vectored` split; refusals shared | done; hash 7b2cae00 and `orbit_fingerprint` the same bytes; 203 native tests green at 2dce3c7 |
-| contracts (8acf1c7) merged | done |
-| the law from the fix | written; *flown*: 87.5 s, 971 kg, at most 0.18 m/s³ to the hover; 100 of 100 draws off the fix land |
-| the capture, mode 7 from the hold point | written; *flown*: 209 s, 1,357 kg (capture 122 s), clear of everything by 89 m, 1.07 m/s³ at most, sink 0.29 m/s |
-| the open Ring's shape and air | the ring-air lane's, not in yet: flown on **uncommitted** stand-ins in `core/dock.cpp` (`touch`) and `core/orbit_core.cpp` (`deriv`, `localOf`), each marked DEV ONLY. Drop them when lane/ring-air is merged |
-| tests, readouts of time and propellant, the director, the pools, the docs | not yet |
+| the law from the fix, wave-off, the hand-over to the pad | done |
+| the capture, mode 7 from orbit, the hold point, the port, inside the wheel, over the deck, part way down | done |
+| refusals, reserve, every readout, `oc_autoland_pad`, `oc_autoland_waveoff` | done |
+| the flight director's shadow (OC_FD_PH_AL_CAPTURE, FINAL, CONVERT, DESCEND) and the cues by place | done |
+| the start point at the fix (OC_SCENE_APPROACH, in pads-scenes' `core/scene.cpp`) | done |
+| `test/test_autoland.cpp`, 21 tests; the development pool, draws 1 to 100: 100 land, 1,371 kg and 216 s on the mean | done, native |
+| the held-out pool | **not flown**: draws 40001 to 40100, once, when the law is final |
+| WebAssembly, the page's tests, each test shown able to fail | to do |
+| README, INVARIANTS.md, the spec's changes; a fresh attack; the first report | to do |
+
+Nominal, from the hold point, any pad: 213 s, 1,363 kg; the coast at 19 s, the fix at 125, the decision point at 164, the
+hover at 194; sink 0.25 m/s, 0.00 m off; at most 1.02 m/s³, 5.4°/s, 1.06 g, the push within 3.7° of the seats; 78 m clear.
+
+**Contracts changed, to tell the integrating session:** GLIDE and DECIDE_SPEED (told); `oc_autoland_pad(pad)`,
+`oc_autoland_waveoff()`, OC_AL_PAD_LATE_S; four OC_FD_PH_AL_* phases and their labels in `web/src/fd-hud.js`;
+`autolandAtFix` for the start point; the pilot's deck hold sinks faster from higher in the open world.
+
+**Files touched outside this lane's:** `core/scene.cpp`, `test/test_scene.cpp` (the start point at the fix),
+`core/dock.cpp` and `core/internal.h` (dockSafeAim from a place and a time), `web/src/autoland-hud.js` (two numbers),
+`web/src/fd-hud.js`, `web/test/fd.test.mjs` (the director's phases), `test/test_invariants.cpp` (FdState's size).
 
 ## 5. How to build, test and compare
 
-From `flight/orbit`: `bash tools/setup.sh` on a new machine; `cmake --build build -j4`;
-`ctest --test-dir build -j4` (about two minutes; the deck's 45 are a minute of it); for WebAssembly
-`source ~/toolchains/emsdk/emsdk_env.sh`, then the same in `build-wasm`. To show the deck crew has not moved: build
-`orbit_fingerprint` and `test_deck` at febed09, keep their output, and `cmp` with the same from the head (20 s, and a
-minute with the tests run four at a time by name).
+From `flight/orbit`: `bash tools/setup.sh` on a new machine; `cmake -S . -B build && cmake --build build -j4` (sources and
+tests are found by themselves, so configure again after adding one); `ctest --test-dir build -j4` (3.6 minutes; 296 tests);
+one test by name: `build/test_autoland comfort`. For WebAssembly `source ~/toolchains/emsdk/emsdk_env.sh`, then the same in
+`build-wasm`. The page's: `cd web; for f in test/*.test.mjs; do node --test --test-timeout=900000 "$f"; done`. Two things must
+never move: `build/orbit_run 10 760` ends with hash 7b2cae00, and `build/orbit_fingerprint` prints what it does at febed09
+(20 s): the deck crew's flights to the bit.
 
 ## 6. Next, in order
 
-1. Engage from the port, from orbit, from inside the wheel, from over the deck; all three pads; the readouts in full.
-2. `test/test_autoland.cpp`: RA8 (nominal), RA9 to RA13, RA15, comfort, hash covers the state, the header's numbers are
-   the schedule's. They need the open world's shape, so they go in with lane/ring-air's merge.
-3. Merge lane/ring-air; drop the stand-ins; fly it all again.
-4. The development pool, tuned on; then one fresh held-out pool, once.
-5. The flight director's shadow, with tests.
-6. The README, INVARIANTS.md, the spec; the full gate; a fresh attack on it; the report.
-7. The stretch list.
+1. Each test shown able to fail: a change to the core that it must catch, one at a time.
+2. WebAssembly's ctest and the page's tests.
+3. The README section, INVARIANTS.md rows and gaps, what changed in the spec (§4) and why.
+4. A fresh agent attacks the work with the brief; fix what it finds. Then the held-out pool, once. Then the first report.
+5. The stretch list: the departure to match (up off the pad and out along the curve); the "carrier" profile. Any pad by
+   choice and the autoland taken part way down are done.
 
-Seeds the deck's pools have used: 1 to 100, 9001 to 9100, 20001 to 20100, 30001 to 30100. The autoland's held-out pool
-must be none of them, nor any flown here before the end.
+Seeds the deck's pools have used: 1 to 100, 9001 to 9100, 20001 to 20100, 30001 to 30100.
 
 ## 7. Found on the way
 
-- `deckAfterStep` counts only the deck crew's two modes as the crew: the autoland has to be added where the drive is
-  learnt, the delta-v summed, and the craft handed to the pilot on the pad.
+- `deckAfterStep` counts the autoland as the crew: the drive learnt, the delta-v summed, the craft handed to the pilot on
+  the pad.
 - The deck hover's descent term (0.45 m/s² of easing) is on whenever the sink is over 0.3 m/s, so its steady 2 m/s
   is flown at 1.63. Left as it is for the deck crew; the autoland eases only while the profile does.
+- The deck's own crew, asked for from beside the hub or among the radiators, plans with no knowledge of them, as the
+  autoland did: it strikes them from some places there. Its flights must not move by a bit with the open world off, so that
+  is left, and is a gap for INVARIANTS.md.

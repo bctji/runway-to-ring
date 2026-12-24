@@ -174,6 +174,8 @@ export const PLACE_BEDS = {
   falls: { fs: 48000, make: () => water(LONG, 48000, 0xfa11, 420, 0.1) },
   // A town a long way off: no one thing, a warm low murmur.
   town: { fs: 24000, make: () => breathe(noiseOf(LONG, 24000, 0x70e0, (f) => hump(f, 140, 1.2, 1.9) / (1 + (f / 1800) ** 2) + 0.004 * hump(f, 900, 3, 3), together(260)), [[slow(LONG, 24000, 0x70e1, 0.1, 0.8), 0.22]]) },
+  // Crickets in the grass: each a chirr of its own, over and over at its own pace, a few tenths of a second apart.
+  crickets: { fs: 48000, make: () => crickets(LONG, 48000, 0xc21c) },
   // The wheel itself, turning: the lowest notes of the hull and its girders, coming and going against each other.
   wheel: { fs: 24000, make: () => wheel(LONG, 24000, 0x3e1) },
   // A bell struck once, its strike note BELL_HZ as played at its own speed: not a loop, the one that is not.
@@ -256,6 +258,22 @@ function* grains(n, fs, seed, { rate, lo, hi, q, spread }) {
   return unit([L, R]);
 }
 
+// Crickets: each with its place, its note between 4 and 5.4 kHz, and a chirr of three to five strokes that comes round a whole number of
+// times in the loop.
+function* crickets(n, fs, seed) {
+  const r = rng(seed), L = new Float32Array(n), R = new Float32Array(n), seconds = n / fs;
+  for (let k = 0; k < 15; k++) {
+    yield;
+    const hz = 4000 + 1400 * r(), times = Math.round(seconds * (1.1 + 1.1 * r())), strokes = 3 + Math.floor(3 * r()), apart = 0.017 + 0.007 * r(), a = Math.exp(0.6 * gauss(r)), side = 1.7 * (r() - 0.5), from = r(), w = (2 * Math.PI * hz) / fs;
+    const gl = a * Math.sqrt(0.5 - 0.5 * side), gr = a * Math.sqrt(0.5 + 0.5 * side), len = Math.floor(0.011 * fs);
+    for (let j = 0; j < times; j++) for (let q = 0; q < strokes; q++) {
+      const at = Math.floor(((j + from + 0.05 * r()) / times) * n + q * apart * fs), hard = 0.6 + 0.4 * Math.sin((Math.PI * (q + 1)) / (strokes + 1));
+      for (let i = 0; i < len; i++) { const v = hard * Math.sin((Math.PI * i) / len) ** 2 * Math.sin(w * i), x = (at + i) % n; L[x] += gl * v; R[x] += gr * v; }
+    }
+  }
+  return unit([L, R]);
+}
+
 // Water: a soft noise let through in slow lumps (lumps: how far they rise and fall), and `bubbles` a second, each a note at
 // 3.26 m/s over its radius that rises as the bubble nears the top and rings for a few of its own cycles.
 function* water(n, fs, seed, bubbles, lumps) {
@@ -313,19 +331,28 @@ export function makeBed(name) {
 
 // ---- made between frames ---------------------------------------------------------------------------
 
-// The beds as a page wants them: ask for one and be told when it is there; each is made once, a few milliseconds of
-// its work at a time (work), or at once if nothing is to wait (now).
+// The beds as a page wants them, and whatever else is samples worked out by a rule (add: a room's answer): ask for one and be told
+// when it is there; each is made once, a few milliseconds of its work at a time (work), or at once if nothing is to wait (now).
 export class Bakery {
-  constructor() { this.done = new Map(); this.queue = []; this.waiting = new Map(); this.at = null; this.longest = 0; }   // longest: ms the longest spell of work took
+  constructor() { this.done = new Map(); this.queue = []; this.waiting = new Map(); this.at = null; this.longest = 0; this.recipes = new Map(); }   // longest: ms the longest spell of work took
+
+  // Something of the caller's own to make, by a name of its own: { fs, make: a generator that returns the channels }.
+  add(name, recipe) { if (!this.recipes.has(name)) this.recipes.set(name, recipe); return name; }
+  recipe(name) { return BEDS[name] || PLACE_BEDS[name] || this.recipes.get(name); }
 
   // Put these on the list, in this order, behind what is there.
   want(names) { for (const n of names) if (!this.done.has(n) && !this.queue.includes(n)) this.queue.push(n); }
 
-  // Tell `then` the bed when it is made: at once if it is.
+  // Tell `then` the bed when it is made: at once if it is. What someone waits for goes ahead of what is only wanted some time.
   get(name, then) {
     if (this.done.has(name)) { then(this.done.get(name)); return; }
-    this.want([name]);
     this.waiting.set(name, [...(this.waiting.get(name) || []), then]);
+    const at = this.queue.indexOf(name);
+    if (at === 0) return;
+    if (at > 0) this.queue.splice(at, 1);
+    let ahead = this.at ? 1 : 0;                       // behind what is begun, and those already waited for
+    while (ahead < this.queue.length && this.waiting.has(this.queue[ahead])) ahead++;
+    this.queue.splice(ahead, 0, name);
   }
 
   // Work for about `ms` milliseconds; false when there is nothing left to do. clock: what tells the time.
@@ -333,7 +360,7 @@ export class Bakery {
     if (!this.queue.length) return false;
     const from = clock(), until = from + ms;
     while (this.queue.length) {
-      const name = this.queue[0], b = BEDS[name] || PLACE_BEDS[name];
+      const name = this.queue[0], b = this.recipe(name);
       if (!this.at) this.at = b.make();
       do {
         const { value, done } = this.at.next();
@@ -348,7 +375,7 @@ export class Bakery {
   // One bed now, whatever it takes.
   now(name) {
     if (!this.done.has(name)) {
-      const begun = this.queue[0] === name ? this.at : null, b = BEDS[name] || PLACE_BEDS[name];
+      const begun = this.queue[0] === name ? this.at : null, b = this.recipe(name);
       if (begun) this.at = null;
       this.queue = this.queue.filter((n) => n !== name);
       this.bring(name, { fs: b.fs, channels: whole(begun || b.make()) });
@@ -358,7 +385,8 @@ export class Bakery {
 
   bring(name, bed) {
     this.done.set(name, bed);
-    for (const f of this.waiting.get(name) || []) f(bed);
+    const waiting = this.waiting.get(name) || [];
     this.waiting.delete(name);
+    for (const f of waiting) f(bed);
   }
 }

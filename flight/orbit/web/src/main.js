@@ -11,6 +11,7 @@ import { origin } from '../../../web/src/scene-math.js';
 import KDFW from '../../../web/data/kdfw.json' with { type: 'json' };
 import { AUTO, DT, HUB_PORT_M, PH, SAS, START, loadCore } from './core.js';
 import { Craft } from './craft.js';
+import { EYE } from './craft-shape.js';
 import { ridingDeck } from './dock-hud.js';
 import { FEATURES } from './features.js';
 import * as frames from './frames.js';
@@ -158,6 +159,7 @@ async function main() {
   function setShadows(settings) {
     const L = nearLights.sun;
     L.castShadow = settings.shadowMap > 0;
+    airport.group.traverse((m) => { if (m.isMesh) m.receiveShadow = settings.shadowMap >= 2048; });   // a small map is for the craft's own shadow on itself: the field's is drawn (craft.js, shade)
     if (L.shadow.map) { L.shadow.map.dispose(); L.shadow.map = null; }
     L.shadow.mapSize.set(settings.shadowMap || 512, settings.shadowMap || 512);
     Object.assign(L.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 200, far: 1000 });
@@ -332,7 +334,7 @@ async function main() {
     const look = input.look;
     if (VIEWS[state.view] === 'cockpit') {
       const bodyUp = scale(axes.down, -1);
-      const eye = add(add(P, scale(axes.fwd, 11.6)), scale(bodyUp, 1.85));
+      const eye = add(add(P, scale(axes.fwd, EYE[0])), scale(bodyUp, EYE[1]));   // the pilot's, in the seat (craft-shape.js)
       const ahead = add(axes.fwd, scale(bodyUp, -0.12));
       const yawed = add(scale(ahead, Math.cos(look.az)), scale(axes.right, -Math.sin(look.az)));
       return { eye, target: add(eye, yawed), up: bodyUp };
@@ -436,7 +438,10 @@ async function main() {
     const ringNear = length(ringRel) < NEAR;
     (ringNear ? near : far).add(ring.group);
     ring.group.visible = inSight(cam, R, -10000);
-    airport.group.position.set(...rel([0, 0, 0]));
+    // The field is drawn flat, level at the start point; the ground is round, and lies 0.3 m under that level 2 km down the
+    // runway: near the ground the field is lowered to meet it where the craft is, or wheels and shadow would sink in it.
+    const out2 = P[0] * P[0] + P[1] * P[1], low = Math.min(1, Math.max(0, (2000 - heightOf(P)) / 1400));
+    airport.group.position.set(...rel([0, 0, out2 < 1.5e8 ? low * (Math.sqrt(RE * RE - out2) - RE) : 0]));
     // the field, drawn without the air in front of it, gives way to the Earth's own ground well above it
     airport.group.visible = length(cam) < NEAR && heightOf(cam) < 15000 && inSight(cam, [0, 0, 0]);
     airport.update({ x: cam[0], y: cam[2], z: -cam[1] }, s.t);
@@ -511,15 +516,17 @@ async function main() {
       for (const f of FEATURES) if (f.over) f.over(ctx);   // drawn over the finished scenes, the frame's own target still bound
     });
 
-    // where the craft is going (through the air, or relative to the Ring when it is near) and the Ring
-    let vel;
-    if (s.ringRange < 2e5) vel = [s.vrelE, s.vrelN, s.vrelU];
+    // where the craft is going (as a feature has it, over the Ring's floor; relative to the Ring when it is near; or through the
+    // air) and the Ring
+    let vel = FEATURES.map((f) => (f.going ? f.going(ctx) : null)).find(Boolean);
+    if (vel) { /* said */ } else if (s.ringRange < 2e5) vel = [s.vrelE, s.vrelN, s.vrelU];
     else {
       const a = (s.alpha * Math.PI) / 180, b = (s.beta * Math.PI) / 180;
       vel = add(add(scale(axes.fwd, Math.cos(a) * Math.cos(b)), scale(axes.right, Math.sin(b))), scale(axes.down, Math.sin(a) * Math.cos(b)));
       // above the air the marker shows the velocity in space, prograde as the PROGRADE hold flies it
       if (s.qbar < AIR_LAW_PA) vel = inertialVelocity(scale(vel, s.tas), P, START.lat);
     }
+    ctx.going = vel;   // for a feature that draws about that mark, a frame on
     const moving = length(vel) > 0.5 && (s.tas > 5 || s.ringRange < 2e5);
     hud.draw(s, { warp: state.skipping ? 'MAX' : Math.round(state.running ?? state.warp), view: VIEWS[state.view], hands: input.hands }, {
       velocity: moving ? screenOf(scale(three(unit(vel)), 1e4)) : null,

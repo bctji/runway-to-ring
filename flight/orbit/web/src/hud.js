@@ -17,6 +17,9 @@ export function fmtClock(t) {
   return `${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }
 
+// The mission's clock: from the crew's letting the brakes go, 20 s after the start (orbit_core.cpp, T_GO), and to it before.
+export const mission = (t) => (t < 20 ? `T−${fmtClock(Math.ceil(20 - t))}` : `T+${fmtClock(t - 20)}`);
+
 // A number to so many places, never "-0": a readout that rounds to nought reads as nought.
 export function fixed(v, digits = 0) {
   const r = Number(v.toFixed(digits));
@@ -156,7 +159,7 @@ export function readouts(s, view, narrow = false, extra = []) {
   const vrel = Math.hypot(s.vrelE, s.vrelN, s.vrelU);
   if (narrow) {
     return [
-      `T+${fmtClock(s.t - 20)}  ${warp}  ${view.view}`,
+      `${mission(s.t)}  ${warp}  ${view.view}`,
       `ALT ${fmtDistance(s.alt)}  VS ${vs}`,
       `SPD ${s.tas.toFixed(0)} m/s  M ${s.mach.toFixed(1)}`,
       `APO ${apo}  PER ${peri}`,
@@ -166,7 +169,7 @@ export function readouts(s, view, narrow = false, extra = []) {
     ].join('\n');
   }
   return [
-    `T+${fmtClock(s.t - 20)}   WARP ${warp}   VIEW ${view.view}`,
+    `${mission(s.t)}   WARP ${warp}   VIEW ${view.view}`,
     `ALT  ${fmtDistance(s.alt).padStart(9)}   VS ${vs} m/s`,
     `SPD  ${s.tas.toFixed(0).padStart(5)} m/s air   M ${s.mach.toFixed(2)}   q ${(s.qbar / 1000).toFixed(1)} kPa`,
     `ATT  pitch ${fixed(s.pitch, 1)}°  bank ${fixed(s.roll, 1)}°  hdg ${s.hdg.toFixed(0).padStart(3, '0')}°`,
