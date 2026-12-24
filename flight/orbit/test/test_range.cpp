@@ -13,6 +13,10 @@
 // TEST: it_is_solid
 // TEST: not_into_a_mountain
 // TEST: thrown_about_in_it
+// TEST: what_is_built
+// TEST: under_the_bridge
+// TEST: thrown_about_at_the_bridge
+// TEST: the_wind_among_them
 // TEST: a_flight_there_replays
 
 #include "../core/orbit_core.h"
@@ -20,6 +24,7 @@
 #include "../core/orbit_range.h"
 #include "../core/orbit_scene.h"
 #include "../core/orbit_tv.h"
+#include "../core/orbit_wind.h"
 #include "../core/internal.h"
 #include "../core/range.h"
 #include "../core/range_way.h"
@@ -480,6 +485,120 @@ void thrownAboutInIt() {
     }
 }
 
+// ---- what is built there -------------------------------------------------------------------------------------------
+
+const double* box(int i) { return oc_range_built_out() + i * OC_BUILT_FIELDS; }
+int boxes() { return oc_range_built_out_len() / OC_BUILT_FIELDS; }
+
+void whatIsBuilt() {
+    int count[OC_BUILT_REFUGE + 1] = {}, in = 0, over = 0, asks[2] = {};
+    for (int i = 0; i < boxes(); ++i) {
+        const double *b = box(i), hx = b[OC_BUILT_HX], hy = b[OC_BUILT_HY];
+        const int kind = (int)b[OC_BUILT_KIND];
+        ++count[kind];
+        CHECK(std::fabs(std::hypot(hx, hy) - 1) < 1e-3 && b[OC_BUILT_TOP] > b[OC_BUILT_LOW] + 1, "box %d is none", i);
+        double low = 1e9, high = -1e9;
+        for (double p = -0.5; p < 0.51; p += 0.25) for (double q = -0.5; q < 0.51; q += 0.25) { const double h = oc::rangeGround(b[0] + hx * p * b[OC_BUILT_LONG] + hy * q * b[OC_BUILT_WIDE], b[1] + hy * p * b[OC_BUILT_LONG] - hx * q * b[OC_BUILT_WIDE]); low = std::fmin(low, h); high = std::fmax(high, h); }
+        if ((kind >= OC_BUILT_HOUSE && kind <= OC_BUILT_SPIRE) || kind >= OC_BUILT_HUT) CHECK(b[OC_BUILT_LOW] < low - 0.4 && b[OC_BUILT_TOP] > high + 5, "box %d, kind %d, from %.1f to %.1f on ground from %.1f to %.1f", i, kind, b[OC_BUILT_LOW], b[OC_BUILT_TOP], low, high);
+        if (kind == OC_BUILT_BOAT || kind == OC_BUILT_STAGE) CHECK(low >= 699.9 && low < 700.1, "box %d is not at the lake: %.1f m", i, low);
+        if (kind == OC_BUILT_DECK) for (int end : {-1, 1}) CHECK(oc::rangeGround(b[0] + end * hx * b[OC_BUILT_LONG] / 2, b[1] + end * hy * b[OC_BUILT_LONG] / 2) > b[OC_BUILT_TOP] + 6, "the bridge ends in the air");
+        // flown into it is a wreck, and close over it none
+        for (int k = 0; k < (kind == OC_BUILT_ARCH || kind == OC_BUILT_COLUMN || kind == OC_BUILT_TOWER ? 1 : 2); ++k) {   // (over a piece of the arch stands the next)
+            put(b[0], b[1], k ? b[OC_BUILT_TOP] + 9 : (b[OC_BUILT_LOW] + b[OC_BUILT_TOP]) / 2 + (kind == OC_BUILT_BOAT ? 1 : 0), 90, std::atan2(hx, hy), 0, 0, 9000);
+            oc_step(1);
+            (k ? over : in) += k ? !oc::g.crashed : oc::g.crashed != 0;
+            asks[k] += 1;
+        }
+    }
+    std::printf("  %d boxes: a bridge of %d pieces, %d houses, %d barns; in one a wreck %d of %d, close over it none %d of %d\n", boxes(), count[OC_BUILT_DECK] + count[OC_BUILT_ARCH] + count[OC_BUILT_COLUMN], count[OC_BUILT_HOUSE], count[OC_BUILT_BARN], in, asks[0], over, asks[1]);
+    CHECK(count[OC_BUILT_DECK] == 1 && count[OC_BUILT_ARCH] > 20 && count[OC_BUILT_HOUSE] > 18 && count[OC_BUILT_CHURCH] == 1 && count[OC_BUILT_HUT] == 1 && count[OC_BUILT_REFUGE] == 1, "something is missing");
+    CHECK(in == asks[0] && over >= asks[1] - 3 && asks[1] > 40, "%d of %d, %d of %d", in, asks[0], over, asks[1]);   // (a neighbour's roof or the spire may be in the way)
+    // and there is room under the bridge
+    double least = 1e9;
+    for (int i = 0; i < boxes(); ++i) if (box(i)[OC_BUILT_KIND] == OC_BUILT_DECK || box(i)[OC_BUILT_KIND] == OC_BUILT_ARCH) { double off = 1e9, z = 0; for (int k = 0; k < ways(); ++k) { const double d = std::hypot(way(k)[0] - box(i)[0], way(k)[1] - box(i)[1]); if (d < off) { off = d; z = way(k)[2]; } } if (off < 60) least = std::fmin(least, box(i)[OC_BUILT_LOW] - z); }
+    std::printf("  the arch hangs %.0f m over the water at the least within 60 m of the Way\n", least);
+    CHECK(least > 170, "%.0f m", least);
+}
+
+// Under it by hand, as low and as high as one likes, and the guard has no word to say.
+void underTheBridge() {
+    for (double over : {60.0, 110.0, 150.0}) {
+        for (double speed : {140.0, 165.0}) {
+            int from = 0;
+            while (way(from)[OC_WAY_ALONG] < 9500) ++from;
+            const double* w = way(from);
+            put(w[0], w[1], w[2] + over, speed, std::atan2(w[OC_WAY_HX], w[OC_WAY_HY]), 0, 0, 9000);
+            oc_guard(1);
+            Pilot p;
+            p.over = over;
+            p.speed = speed;
+            p.begin(w[0], w[1]);
+            Tally f;
+            bool under = false;
+            fly(f, 3300 / speed, [&](double) { p.flies(); const oc::RangeMap m = oc::rangeMap(fixed(oc::g.r, oc::timeOf(oc::g))); under = under || (std::hypot(m.x - 8063, m.y - 5485) < 60 && oc::localOf(oc::g).alt < 570); });
+            std::printf("  %.0f m over the water at %.0f m/s: ", over, speed);
+            std::printf("%s, crashed %d, the guard had it %d times\n", under ? "under it" : "not under it", f.crashed, oc::g.guard.saves);
+            CHECK(under && f.crashed == 0 && oc::g.guard.saves == 0, "under %d, crashed %d, taken %d", under, f.crashed, oc::g.guard.saves);
+        }
+    }
+}
+
+void thrownAboutAtTheBridge() {
+    for (int on = 0; on < 2; ++on) {
+        Tally f;
+        for (int i = 0; f.flights < (on ? 40 : 16) && i < 200; ++i) {   // begun before it or behind it, over it or under it, toward it
+            Dice d(1700 + i);
+            const double* w = way((int)((i % 2 ? d(11200, 11800) : d(12250, 12700)) / 25));
+            const double x = w[0] + d(-60, 60), y = w[1] + d(-60, 60), high = w[2] + d(50, 320), speed = d(80, 260), course = std::atan2(8063 - x, 5485 - y) + d(-0.4, 0.4);
+            put(x, y, high, speed, course, 0, d(-1, 1), d(2000, 30000));
+            if (i % 5 == 0) oc_tv(1);
+            if (!canBeSaved()) continue;
+            oc_guard(on);
+            Child child;
+            const int was = f.crashed;
+            fly(f, 16, [&](double at) { child.plays(d, at); });
+            if (on && f.crashed > was) std::printf("  flight %d crashed at %.1f s, hopeless %d\n", i, oc::timeOf(oc::g), oc::g.guard.hopeless);
+        }
+        say(on ? "a child at the keys by the bridge, with the guard" : "a child at the keys by the bridge, without", f);
+        if (on) CHECK(f.crashed == 0, "%d crashed", f.crashed);
+        else CHECK(f.crashed >= 6, "only %d of %d crashed: the test asks nothing", f.crashed, f.flights);
+    }
+}
+
+// A wind blows over the ridges and drops behind them; far over them, and beside them on the plain, it is the wind it was.
+void theWindAmongThem() {
+    oc_reset(LAT, LON, HDG);
+    oc_wind(5, 1);
+    Dice d(31);
+    double windward = 0, lee = 0, crest = 0, crests = 0, valley = 0, valleys = 0, high = 0, most = 0;
+    int up = 0, down = 0;
+    const auto wind = [&](double x, double y, double h, double* mean) { const V3 p = oc::rangePlace(x, y); double gust[3]; oc_wind_at(std::asin(p.z) / D2R, std::atan2(p.y, p.x) / D2R, h, 100, mean, gust); };
+    for (int k = 0; k < 6000; ++k) {
+        const double x = d(-20000, 20000), y = d(-20000, 20000), g = oc::rangeGround(x, y);
+        double m[3], over[3];
+        wind(x, y, g + 120, m);
+        wind(x, y, 8800, over);
+        high = std::fmax(high, std::fabs(over[2]));
+        most = std::fmax(most, std::fabs(m[2]));
+        const double fast = std::hypot(m[0], m[1]), ex = m[0] / fast, ey = m[1] / fast, climbs = (oc::rangeGround(x + 300 * ex, y + 300 * ey) - oc::rangeGround(x - 300 * ex, y - 300 * ey)) / 600;
+        if (climbs > 0.35) { windward += m[2]; ++up; }
+        if (climbs < -0.35) { lee += m[2]; ++down; }
+        double about = 0;
+        for (int a = 0; a < 8; ++a) about += oc::rangeGround(x + 900 * std::cos(a * 0.785), y + 900 * std::sin(a * 0.785)) / 8;
+        if (g > about + 250) { crest += fast; ++crests; }
+        if (g < about - 250) { valley += fast; ++valleys; }
+    }
+    windward /= up; lee /= down; crest /= crests; valley /= valleys;
+    std::printf("  a light day, 120 m over the ground: %.1f m/s up where it meets a slope, %.1f behind one, %.1f at the most; %.1f m/s over the crests and %.1f in the valleys; %.2f up or down at 8,800 m\n", windward, lee, most, crest, valley, high);
+    CHECK(windward > 1.2 && lee < -1.2 && most < 25, "%.2f, %.2f, %.2f", windward, lee, most);
+    CHECK(crest > 1.4 * valley && high < 0.05, "%.2f against %.2f, %.3f", crest, valley, high);
+    double m[3], gust[3];
+    const V3 p = oc::rangePlace(33000, 0);
+    oc_wind_at(std::asin(p.z) / D2R, std::atan2(p.y, p.x) / D2R, 500, 100, m, gust);
+    CHECK(m[2] == 0, "on the plain beside them it blows %.3f m/s upward", m[2]);
+    oc_wind(5, 0);
+}
+
 void aFlightThereReplays() {
     unsigned first[2] = {0, 0};
     for (int again = 0; again < 2; ++again) {
@@ -509,6 +628,10 @@ const Test tests[] = {
     {"it_is_solid", itIsSolid},
     {"not_into_a_mountain", notIntoAMountain},
     {"thrown_about_in_it", thrownAboutInIt},
+    {"what_is_built", whatIsBuilt},
+    {"under_the_bridge", underTheBridge},
+    {"thrown_about_at_the_bridge", thrownAboutAtTheBridge},
+    {"the_wind_among_them", theWindAmongThem},
     {"a_flight_there_replays", aFlightThereReplays},
 };
 

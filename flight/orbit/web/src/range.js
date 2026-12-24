@@ -119,10 +119,10 @@ export const range = {
     if (!on) return;
     adapt(c, eye);
     const first = !view.count.made, u = view.shared, craft = c.craft.group;
+    u.uClock.value = c.s.t % 3600;
     view.fill(c.renderer, eye, first ? 90 : 3);   // the first time, enough to stand on
     view.update(eye, map, c.camera);
     view.lit = first;
-    u.uClock.value = c.s.t % 3600;
     u.uPlan.value = c.craft.contact.material.uniforms.uPlan.value;
     u.uCraftOn.value = u.uPlan.value && at[2] < 9000 ? 1 : 0;
     u.uCraftAt.value.copy(craft.position);

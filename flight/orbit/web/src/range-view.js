@@ -6,6 +6,8 @@ import * as THREE from 'three';
 import { three } from './frames.js';
 import { FINE, RANGE, SQUARES, WIDE, choose } from './range-land.js';
 import { RangeLight } from './range-light.js';
+import { RangeBuilt } from './range-built.js';
+import { RangeCloud } from './range-cloud.js';
 import { RangeFalls } from './range-falls.js';
 import { MASK_FRAGMENT, MASK_VERTEX, RANGE_FRAGMENT, RANGE_VERTEX, WINDOW } from './range-shade.js';
 import { FACE, rockFaceBy } from './range-rock.js';
@@ -146,11 +148,11 @@ export class RangeView {
     Object.assign(face, { name: 'orbit.range.face', wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: 1, needsUpdate: true });
     this.textures = { table, mapped, face };
     this.light = new RangeLight(table, this.tier.side);
-    this.relief = new RangeRelief(table, mapped, uniforms, this.tier.relief, this.tier.slant);
+    this.relief = new RangeRelief(table, mapped, uniforms, this.tier.relief, this.tier.slant, RangeBuilt.kept(land));
     this.shared = {
       ...uniforms, uTable: { value: table }, uSlopes: { value: mapped }, uWindow: { value: this.nets[0].corners }, uFine: { value: this.nets[0].slopes }, uWider: { value: this.nets[1].corners }, uFiner: { value: this.nets[1].slopes },
       uEyeAt: { value: new THREE.Vector2() }, uEyeOff: { value: new THREE.Vector2() }, uEyeH: { value: 0 }, uAxes: { value: new THREE.Matrix3() },
-      uNear: { value: 2 }, uFade: { value: new THREE.Vector4(...FADE) }, uClock: { value: 0 }, uFace: { value: face }, uMist: { value: new THREE.Vector3(4.2e-5, 300, 260) },
+      uNear: { value: 2 }, uFade: { value: new THREE.Vector4(...FADE) }, uClock: { value: 0 }, uFace: { value: face }, uLane: { value: new THREE.Vector4(-4037.3, 8999.4, -0.6496, -0.7603) }, uMist: { value: new THREE.Vector3(4.2e-5, 300, 260) },
       uCraftAt: { value: new THREE.Vector3() }, uCraftAxes: { value: new THREE.Matrix3() }, uPlan: { value: null }, uCraftOn: { value: 0 }, ...this.light.reads, ...this.relief.reads,
     };
     this.far = new THREE.Scene();
@@ -168,6 +170,12 @@ export class RangeView {
     this.falls = new RangeFalls(this.shared, land);
     this.close.add(this.falls.group[0]);
     this.far.add(this.falls.group[1]);
+    this.built = new RangeBuilt(this.shared, land, [[0, SPLIT], [SPLIT * 0.97, 1e9]]);
+    this.close.add(this.built.group[0]);
+    this.far.add(this.built.group[1]);
+    this.cloud = new RangeCloud(this.shared, land, [[0, SPLIT], [SPLIT * 0.97, 1e9]]);
+    this.close.add(this.cloud.group[0]);
+    this.far.add(this.cloud.group[1]);
     this.near = this.tier.near;
     this.frustum = new THREE.Frustum();
     this.tmp = { m: new THREE.Matrix4(), s: new THREE.Sphere() };
@@ -252,6 +260,8 @@ export class RangeView {
     const na = lists[0].n + lists[3].n, nb = lists[7].n;
     if (this.wood) this.wood.update(eye, this.land, seen);
     this.falls.update(eye);
+    this.built.update(eye, whole, this.shared.uClock.value);
+    this.cloud.update(eye);
     this.count.trees = this.wood ? Math.round(this.wood.count) : 0;
     this.count.pieces = na + nb;
     this.count.triangles = (na + nb) * this.shape.idx.length / 3;
@@ -266,6 +276,8 @@ export class RangeView {
     this.relief.dispose();
     this.wood?.dispose();
     this.falls.dispose();
+    this.built.dispose();
+    this.cloud.dispose();
     for (const n of this.nets) n.dispose();
   }
 }

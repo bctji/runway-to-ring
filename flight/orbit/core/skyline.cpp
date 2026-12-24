@@ -3,6 +3,7 @@
 #include "skyline.h"
 #include "orbit_rig.h"
 #include "range.h"
+#include "range_built.h"
 #include "rig.h"
 #include "sea.h"
 #include "orbit_skyline.h"
@@ -27,12 +28,13 @@ const double K = 111195;                 // m to a degree
 const double BLOCK = 95;                 // m from street to street
 
 struct Tower { double x, y, halfW, halfD, top, c, s, out, low = -1e9; };   // out: m from its middle to its corner; low: its underside, for one that stands on legs
-enum { ALWAYS, WHOLE, BROKEN };                 // when a town stands: the platform's boxes, until the great wave has been over it and after
+enum { ALWAYS, WHOLE, BROKEN, AFAR };           // when a town stands: always, among the start point's own; the platform's boxes, until the great wave has been over it and after; or always, on ground of its own
 struct Town { double x, y, out, top; int from, to; V3 e, n, u; int when = ALWAYS; };   // e, n, u: the ways its towers are measured along, Earth-fixed
 
-const int SOLID_MOST = TOWERS_MOST + 64;
+const int SOLID_MOST = TOWERS_MOST + 64 + 100;
 Tower towers[SOLID_MOST];
-Town towns[TOWNS + 2];
+Town towns[TOWNS + 2 + 4];
+double allTall = 0;                      // m: the highest top of any of them
 int townCount = 0, towerCount = 0;
 double table[TOWERS_MOST * OC_TOWER_FIELDS];
 V3 east{1, 0, 0}, north{0, 1, 0}, up{0, 0, 1};
@@ -73,6 +75,7 @@ V3 earthFixed(V3 x, double t) {
 
 void skylineReset(const Site& at) {
     ownEarth = true;
+    allTall = 400;   // over any downtown's
     seaHere(!hostHeight);
     east = at.e;
     north = at.n;
@@ -126,6 +129,25 @@ void skylineReset(const Site& at) {
             rig.out = std::fmax(rig.out, std::hypot(b.along, b.aside) + std::hypot(b.long_, b.wide) / 2);
         }
     }
+    // and what is built in the mountains, each place of it along the Range's own east and north
+    const RangeBuilt* built;
+    const RangeSite* site;
+    int sites = 0;
+    rangeBuilt(&built, &site, &sites);
+    for (int k = 0; k < sites; ++k) {
+        const V3 u = rangePlace(site[k].x, site[k].y), e = unit(rangePlace(site[k].x + 1, site[k].y) - rangePlace(site[k].x - 1, site[k].y)), n = cross(u, e);
+        Town& town = towns[townCount++];
+        town = {0, 0, 0, 0, to, to, e, n, u, AFAR};
+        for (int i = site[k].from; i < site[k].to && to < SOLID_MOST; ++i) {
+            const RangeBuilt& b = built[i];
+            const V3 p = rangePlace(b.x, b.y) * RE;
+            towers[to++] = {dot(p, e), dot(p, n), b.long_ / 2, b.wide / 2, b.top, b.hx, b.hy, std::hypot(b.long_, b.wide) / 2, b.low};
+            town.to = to;
+            town.top = std::fmax(town.top, b.top);
+            town.out = std::fmax(town.out, std::hypot(dot(p, e), dot(p, n)) + std::hypot(b.long_, b.wide) / 2);
+        }
+    }
+    for (int i = 0; i < townCount; ++i) allTall = std::fmax(allTall, towns[i].top);
 }
 
 void skylineNone() { townCount = towerCount = 0; field = false; ownEarth = false; seaHere(false); }
@@ -146,7 +168,7 @@ int townAbout(V3 place, double within, double t) {
     int found = -1;
     double best = within;
     for (int i = 0; i < townCount; ++i) {
-        if (dot(place, towns[i].u) <= 0 || (towns[i].when != ALWAYS && rigGone(t) != (towns[i].when == BROKEN))) continue;
+        if (dot(place, towns[i].u) <= 0 || ((towns[i].when == WHOLE || towns[i].when == BROKEN) && rigGone(t) != (towns[i].when == BROKEN))) continue;
         const V3 at = inTown(i, place);
         const double off = std::hypot(at.x - towns[i].x, at.y - towns[i].y) - towns[i].out;
         if (off < best) { best = off; found = i; }
@@ -189,6 +211,24 @@ double overRoofs(int town, V3 at, V3 v, double within, double side, double over)
     return steep;
 }
 
+bool roofAhead(int town, V3 at, V3 v, double within, double side, double* low, double* until) {
+    const double fast = std::hypot(v.x, v.y);
+    if (fast < 0.5) return false;
+    const double hx = v.x / fast, hy = v.y / fast;
+    bool any = false;
+    for (int i = towns[town].from; i < towns[town].to; ++i) {
+        const Tower& t = towers[i];
+        if (t.low < at.z + 8) continue;   // that is in the way, or under it
+        const double dx = t.x - at.x, dy = t.y - at.y, along = dx * hx + dy * hy, across = std::fabs(dy * hx - dx * hy), cu = std::fabs(t.c * hx + t.s * hy), cv = std::fabs(-t.s * hx + t.c * hy);
+        const double half = t.halfW * cu + t.halfD * cv + HULL_OUT;
+        if (across > t.halfW * cv + t.halfD * cu + side || along + half < 0 || along - half > within) continue;
+        *low = any ? std::fmin(*low, t.low) : t.low;
+        *until = any ? std::fmax(*until, along + half) : along + half;
+        any = true;
+    }
+    return any;
+}
+
 bool amongTowers(int town, V3 at, double within, double over) {
     for (int i = towns[town].from; i < towns[town].to; ++i) {
         const Tower& t = towers[i];
@@ -198,7 +238,7 @@ bool amongTowers(int town, V3 at, double within, double over) {
 }
 
 bool hitsTower(const State& s) {
-    if (!townCount || norm(s.r) - RE > 400) return false;
+    if (!townCount || norm(s.r) - RE > allTall + HULL_OUT) return false;
     const double t = timeOf(s);
     Posed p;
     const V3 place = earthFixed(s.r, t);
@@ -238,12 +278,14 @@ double groundHeight(V3 place, double t) {
     if (!hostHeight) return !seaThere(place) ? rangeHeight(place) : rigDeck(place, t) ? OC_RIG_DECK_M : seaHeight(place, t);   // a trough lies under the sphere, and there are no mountains in the sea
     return hostHeight(std::asin(clampd(place.z / std::fmax(norm(place), 1.0), -1, 1)) / D2R, std::atan2(place.y, place.x) / D2R, hostWho);
 }
+bool valleyAlong(V3 place, V3 v, double* turn, double* rise, double* sure) { return !hostHeight && rangeAlong(place, v, turn, rise, sure); }
 bool groundUneven(V3 place, double within) { return hostHeight != nullptr || rangeNear(place, within) || seaNear(place, within); }
 double groundMost(V3 place, double within) {
     if (hostHeight) return hostMost;
     return std::fmax(rangeNear(place, within) ? rangeMost() : 0, seaNear(place, within) ? std::fmax(seaMost(), OC_RIG_DECK_M) : 0);
 }
-double groundSteep(V3 place) { return hostHeight || seaThere(place) ? -1 : rangeSteep(place); }
+double groundOff(V3 place, double clear) { return hostHeight || seaThere(place) ? clear : rangeOff(place, clear); }
+double groundSteep(V3 place, double within) { return hostHeight || seaThere(place) ? -1 : rangeSteep(place, within); }
 bool groundHilly(V3 place, double within, double t) { return hostHeight != nullptr || rangeNear(place, within) || seaRises(place, within, t) || rigNear(place, within, t); }
 double groundLevel(V3 place, double within) { return hostHeight ? 0 : seaKept(place, within); }
 double groundKept(V3 place, double t) { return !hostHeight && seaThere(place) && !rigDeck(place, t) ? seaKeptAt(place, t) : groundHeight(place, t); }

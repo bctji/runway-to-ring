@@ -204,6 +204,7 @@ export const RANGE_FRAGMENT = /* glsl */ `
   uniform sampler2D uRelief;   // what is finer than the table all over the Range: slopes, hollows and edges, and how far under the table's ground it lies (range-relief.js)
   uniform sampler2D uCover;    // how thick the woods stand, and which are larches
   uniform sampler2D uFlat;     // a flat cut through the globe's noise
+  uniform vec4 uLane;          // the village's lane: its middle on the map, and which way it goes
   uniform highp sampler3D uBump;
   uniform isampler2D uTable;
   uniform vec4 uFade;
@@ -298,6 +299,18 @@ export const RANGE_FRAGMENT = /* glsl */ `
       float bush = smoothstep(0.58, 0.70, 0.6 * d.b + 0.4 * c.b + 0.10 * smoothstep(-100.0, -20.0, wet)) * (1.0 - smoothstep(1700.0, 2000.0, h));
       grass = mix(grass, mix(vec3(0.095, 0.046, 0.022), vec3(0.120, 0.090, 0.024), c.a) * (0.7 + 0.6 * d.r), 0.75 * bush);
       vec3 ground = mix(grass, stones, loose);
+      if (whole) {   // about the village its fields, in strips, each as it was last used; and its lane, down to the landing stage
+        vec2 v = p - uLane.xy, l = vec2(dot(v, uLane.zw), dot(v, vec2(uLane.w, -uLane.z)));
+        float about = (1.0 - smoothstep(330.0, 420.0, abs(l.x))) * (1.0 - smoothstep(250.0, 330.0, abs(l.y))) * smoothstep(-16.0, -24.0, wet) * (1.0 - smoothstep(0.10, 0.20, s));
+        vec2 field = vec2(l.x / 46.0 + 0.16 * floor(l.y / 88.0), l.y / 88.0), cell = floor(field), in_ = abs(fract(field) - 0.5) * vec2(46.0, 88.0);
+        float kind = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+        vec3 strip = kind < 0.45 ? ground * vec3(1.05, 1.18, 0.90) : kind < 0.72 ? vec3(0.225, 0.190, 0.082) * (0.8 + 0.4 * d.g) : kind < 0.86 ? vec3(0.105, 0.078, 0.052) * (0.7 + 0.6 * abs(fract(l.x / 1.6) - 0.5) + 0.3 * d.r) : ground * 0.85;
+        strip = mix(strip, vec3(0.045, 0.050, 0.025), 0.7 * smoothstep(1.6, 0.6, min(23.0 - in_.x, 44.0 - in_.y)));   // a hedge between two
+        ground = mix(ground, mix(ground, strip, 0.85), about * smoothstep(24.0, 34.0, abs(l.y)));
+        vec2 w = l - vec2(-228.0, 0.0), e = vec2(-92.0, -56.0);
+        float lane = min(max(abs(l.y) - 2.4, abs(l.x) - 230.0), length(w - e * clamp(dot(w, e) / dot(e, e), 0.0, 1.0)) - 1.9);
+        ground = mix(ground, vec3(0.235, 0.218, 0.190) * (0.8 + 0.4 * d.r), 0.9 * smoothstep(0.7, -0.7, lane) * (1.0 - smoothstep(1500.0, 4000.0, vFar)));
+      }
       // gravel along the water
       ground = mix(ground, vec3(0.205, 0.196, 0.182) * (0.80 + 0.25 * d.r + 0.20 * c.g) * (1.0 + 0.5 * face.tone * fine), smoothstep(-26.0 - 26.0 * (c.g - 0.5), -4.0, wet));
       g.tone += (1.0 - bare) * ground;

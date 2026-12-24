@@ -21,6 +21,7 @@ bool townHome(int town);                    // whether those are the start point
 double townTall(int town);                  // m: the top of its tallest, over the start point's level
 double clearOfTowers(int town, const Posed& craft, double most);   // m from the nearest of the craft's outermost points to the nearest wall or roof, under nought inside; no more than `most`, and never more than it is
 double overRoofs(int town, V3 at, V3 v, double within, double side, double over);   // how steep the way has to be, height over distance, to pass this much over whatever tower stands in it within so many m and no further off to the side than that; 0 with none
+bool roofAhead(int town, V3 at, V3 v, double within, double side, double* low, double* until);   // whether something with air under it, a bridge or a deck on legs, hangs over that way; its underside, the lowest of all such, m, and how far it is until out from under the last
 bool amongTowers(int town, V3 at, double within, double over);   // whether one stands this near on any side, higher than here less this much
 bool hitsTower(const State& s);
 bool hitsHill(const State& s);              // whether a wing, the nose, the back or the tail is in ground that is not flat
@@ -29,10 +30,12 @@ double treetops(V3 at);                     // m: how high the houses and the tr
 
 // groundHeight (internal.h) is the surface there is at a place and a time: the host's if it has given one (oc_ground_by), else the higher
 // of the mountains (range.h) and the water (sea.h). Whoever asks for it asks these first, for where all is flat they cost nothing.
+bool valleyAlong(V3 place, V3 v, double* turn, double* rise, double* sure);   // whether a craft is in a valley that a way leads along, and goes along it: the push to the left that keeps it there, m/s2, the climb, m/s, and how surely it is on it, 1 with room to spare
 bool groundUneven(V3 place, double within);  // whether any of it may be other than flat within so many m of a place, Earth-fixed
 double groundMost(V3 place, double within);  // m: the highest it may be there
 double groundHighest(V3 from, V3 to, double t, double over);   // m: the highest it is on the way between two places a hundred metres or so apart, so that no crest stands between two looks at it; where that is not over `over`, any height that is not
-double groundSteep(V3 place);                // how steep it is about a place, rise over run, near enough; under nought where nobody knows
+double groundOff(V3 place, double clear);        // m: no nearer than this, to whichever side, is any of it to a point so high over it
+double groundSteep(V3 place, double within); // how steep it is within so many m of a place, rise over run, near enough; under nought where nobody knows
 // And as the guard has it, which cannot go by each wave: hills to be gone over one by one, or a level, which over the sea lies among its highest crests.
 bool groundHilly(V3 place, double within, double t);
 double groundLevel(V3 place, double within);
