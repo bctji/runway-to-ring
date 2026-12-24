@@ -252,7 +252,7 @@ export const autoland = {
   // comes after draws from it. It goes over from the page's own, and back, in GLIDE_S.
   pose(ctx, base, { axes, P }) {
     const s = ctx.s, al = this.o, view = ctx.VIEWS[ctx.state.view], down = ctx.core.deck, landed = down && down.onDeck > 0.5 && Math.round(al.phase) === AL_PH.landed && s.t >= down.tdT;
-    const look = landed ? landedLook(ctx.input.look, s.t - down.tdT) : ctx.input.look;   // and once down, closer (crew-shots.js)
+    const look = landed ? landedLook(ctx.input.look, s.t - down.tdT, Boolean(ctx.opening) && ctx.opening.turned(ctx.input.look)) : ctx.input.look;   // and once down, closer (crew-shots.js)
     if (this.film.on) { const e = this.film.pose(ringFrame(s), P, axes, ctx.camera.aspect); this.lens = e.fov; return e; }
     const F = ringFrame(s), place = F.place(P), pad = al.pad >= 0 ? Math.round(al.pad) : 1, velocity = velocityOver(place, ctx.core.deck);
     this.where = { F, place, velocity, pad };

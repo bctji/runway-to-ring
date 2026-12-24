@@ -19,17 +19,22 @@ export const opening = {
   crew: 0,         // how much of the picture is the crew's
   start: null,     // where the craft stood as the shot began
   last: -1,        // the flight's time a frame ago
+  rest: { ...REST },   // the look round the craft that nobody has touched: the page's, or the start point's own (scenes.js)
 
   init(ctx) {
     ctx.opening = this;
     this.calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   },
 
+  command(c) { if (c === 'reset') this.rest = { ...REST }; return false; },
+
+  // Whether a hand has turned the view since the flight began.
+  turned(look) { const r = this.rest; return Math.abs(look.az - r.az) > 1e-3 || Math.abs(look.el - r.el) > 1e-3 || Math.abs(look.dist - r.dist) > 0.05; },
+
   pose(ctx, base, { axes, P, up }) {
     const s = ctx.s, look = ctx.input.look, chase = ctx.VIEWS[ctx.state.view] === 'chase';
     const still = s.onGround > 0.5 && s.tas < 0.5, begins = still && s.t < 1 && (s.t < this.last || this.last < 0);
-    const turned = Math.abs(look.az - REST.az) > 1e-3 || Math.abs(look.el - REST.el) > 1e-3 || Math.abs(look.dist - REST.dist) > 0.05;
-    const leapt = Math.abs(look.az - REST.az) > 0.15 && !look.dragging;   // set, not dragged: another part's or a tool's, and a cut
+    const turned = this.turned(look), leapt = Math.abs(look.az - this.rest.az) > 0.15 && !look.dragging;   // set, not dragged: another part's or a tool's, and a cut
     const gone = Math.max(0, ctx.dt), jumped = Math.abs(s.t - this.last) > 30 || this.last < 0;
     this.last = s.t;
 
