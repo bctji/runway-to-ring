@@ -117,7 +117,7 @@ static void wholeWing(double alpha, double mach, double* cl, double* cd) {
 
 static double eased(double x) { x = clampd(x, 0, 1); return x * x * (3 - 2 * x); }
 
-// 1 where the burst counts in full, 0 from MACH_WHOLE up, where the wing is flown whole at any attack.
+// 1 where the burst counts in full, 0 from MACH_WHOLE up, where there is none, and a plate's push has its place (lostShare).
 static double burstMach(double mach) { return 1 - clampd((mach - MACH_BURST) / (MACH_WHOLE - MACH_BURST), 0, 1); }
 
 double burstShare(double alpha, double mach) {
@@ -125,45 +125,74 @@ double burstShare(double alpha, double mach) {
     return (1 - x * x) * burstMach(mach);
 }
 
+// The share of it that no longer flies whole at this attack: the burst's, and past the speed of sound a plate's (internal.h).
+static double lostShare(double alpha, double mach) {
+    const double burst = burstShare(alpha, mach), slow = burstMach(mach);
+    if (slow >= 1) return burst;
+    const double from = ALPHA_BURST + (ALPHA_FAST - ALPHA_BURST) * clampd((mach - MACH_STEEP) / (MACH_ENTRY - MACH_STEEP), 0, 1);
+    const double x = clampd((from + (ALPHA_APEX - ALPHA_BURST) - std::fabs(alpha)) / (ALPHA_APEX - ALPHA_BURST), 0, 1);
+    return burst + (1 - slow) * (1 - x * x);
+}
+
+// The push square to a plate in a stream faster than sound, for the sine of the stream's angle to it: on its face the pressure where
+// the stream is stopped behind its shock (Rayleigh's pitot formula: NACA Report 1135, equation 100) by the square of that sine, which
+// is Newton's; at its back, what a vacuum would take off.
+static double fastNormal(double sinI, double mach) {
+    const double g = 1.4, m2 = std::fmax(1.0, mach * mach), q = g * m2 / 2;
+    const double pitot = std::pow((g + 1) * (g + 1) * m2 / (4 * g * m2 - 2 * (g - 1)), g / (g - 1)) * (1 - g + 2 * g * m2) / (g + 1);
+    sinI = clampd(std::fabs(sinI), 0, 1);
+    return PLATE_FACE * (pitot - 1) / q * sinI * sinI + PLATE_BACK / q * sinI;
+}
+
 // The push on the wing with no vortices, for the sine of the flow's angle to it: attached at a small angle, with the
 // slope it has flying forward (a wing turned about in the same stream keeps it: the reverse-flow theorem), and a
 // stalled plate's from 40 degrees. The craft flying backward or sideways.
-static double plainNormal(double sinI) {
+static double plainNormal(double sinI, double mach) {
     sinI = clampd(std::fabs(sinI), 0, 1);
-    const double attached = KP_LIFT * sinI * std::sqrt(1 - sinI * sinI);
-    return attached + (CN_PLATE - attached) * eased((std::asin(sinI) - 20 * D2R) / (20 * D2R));
+    const double attached = KP_LIFT * sinI * std::sqrt(1 - sinI * sinI), slow = burstMach(mach);
+    const double plate = slow >= 1 ? CN_PLATE : slow * CN_PLATE + (1 - slow) * fastNormal(sinI, mach);
+    return attached + (plate - attached) * eased((std::asin(sinI) - 20 * D2R) / (20 * D2R));
 }
 
 // The push on it once the burst has passed: with the nose ahead, what is left of the swirl on a stalled plate.
-static double stalledNormal(double alpha) {
-    const double ca = std::cos(alpha);
-    return ca >= 0 ? CN_PLATE * (1 + CN_SWIRL * ca) : plainNormal(std::sin(alpha));
+static double stalledNormal(double alpha, double mach) {
+    const double ca = std::cos(alpha), slow = burstMach(mach);
+    if (ca < 0) return plainNormal(std::sin(alpha), mach);
+    const double swirled = CN_PLATE * (1 + CN_SWIRL * ca);
+    return slow >= 1 ? swirled : slow * swirled + (1 - slow) * fastNormal(std::sin(alpha), mach);
 }
 
 // The share of the wing that no longer flies whole, and the push on that share. Past 20 degrees of sideslip it begins
-// to answer to the flow across it, not to alpha, and by 45 it has altogether.
-struct Lost { double share, normal; };
+// to answer to the flow across it, not to alpha, and by 45 it has altogether: at any speed, for edge-on alpha means nothing.
+// shade: the share of it that stands in broken air, where the surfaces are, which is a matter for slower than sound: slow, 1 there and
+// 0 from MACH_WHOLE up.
+struct Lost { double share, normal, shade, slow; };
 static Lost lostAt(double alpha, double beta, double mach) {
-    const double burst = burstShare(alpha, mach), slip = eased((std::fabs(beta) - 20 * D2R) / (25 * D2R)) * burstMach(mach);
-    if (burst <= 0 && slip <= 0) return {0, 0};
-    const double share = burst + slip - burst * slip;
-    return {share, (burst * (1 - slip) * stalledNormal(alpha) + slip * plainNormal(std::sin(alpha) * std::cos(beta))) / share};
+    const double burst = lostShare(alpha, mach), slip = eased((std::fabs(beta) - 20 * D2R) / (25 * D2R));
+    if (burst <= 0 && slip <= 0) return {0, 0, 0, 1};
+    const double share = burst + slip - burst * slip, slow = burstMach(mach), broken = burstShare(alpha, mach);
+    return {share, (burst * (1 - slip) * stalledNormal(alpha, mach) + slip * plainNormal(std::sin(alpha) * std::cos(beta), mach)) / share, slow >= 1 ? share : broken + slip * slow - broken * slip, slow};
 }
 
-void liftDrag(double alpha, double mach, double* cl, double* cd) {
+void liftDrag(double alpha, double mach, double* cl, double* cd, double qbar) {
     wholeWing(alpha, mach, cl, cd);
-    const double burst = burstShare(alpha, mach);
+    if (mach >= MACH_WHOLE && qbar < AIR_TRACE) return;
+    const double burst = lostShare(alpha, mach);
     if (burst <= 0) return;
-    const double sa = std::sin(alpha), ca = std::cos(alpha), n = stalledNormal(alpha);
+    const double sa = std::sin(alpha), ca = std::cos(alpha), n = stalledNormal(alpha, mach);
     *cl += burst * (n * (sa < 0 ? -ca : ca) - *cl);
     *cd += burst * (cd0(mach) + n * std::fabs(sa) + (ca < 0 ? CD_TAIL * ca * ca : 0) - *cd);
 }
 
-V3 airForce(double alpha, double beta, double mach, V3 along) {
+static V3 wholeForce(double alpha, double beta, double mach, V3 along) {
     double cl, cd;
     wholeWing(alpha, mach, &cl, &cd);
     const V3 lhat = unit(cross(V3{0, 1, 0}, along));   // lift: across the wind, in the plane of symmetry
-    const V3 whole = along * (-cd) + lhat * cl + V3{0, CY_BETA * beta, 0};
+    return along * (-cd) + lhat * cl + V3{0, CY_BETA * beta, 0};
+}
+
+V3 airForce(double alpha, double beta, double mach, V3 along) {
+    const V3 whole = wholeForce(alpha, beta, mach, along);
     const Lost lost = lostAt(alpha, beta, mach);
     if (lost.share <= 0) return whole;
     // The rest pushes square to itself, whichever way the wind comes; along the wind there is only the skin's drag, and
@@ -174,7 +203,7 @@ V3 airForce(double alpha, double beta, double mach, V3 along) {
 }
 
 V3 surfaceGrip(double alpha, double beta, double mach) {
-    const double lost = lostAt(alpha, beta, mach).share;
+    const double lost = lostAt(alpha, beta, mach).shade;
     if (lost <= 0) return {1, 1, 1};
     // Stalled, and standing in the wing's wake: a fifth of the roll control and a third of the pitch's; the rudders, in
     // the body's shadow too, a tenth, but more the nearer the nose is to the wind. Tail first they meet the air before
@@ -189,6 +218,7 @@ V3 airMoment(double qbar, double tas, double alpha, double beta, double mach, V3
     const V3 whole{qbar * S_REF * SPAN * (CL_BETA * beta + CL_P * w.x * SPAN * k),
                    qbar * S_REF * CHORD * (CM_ALPHA * std::sin(alpha) + CM_Q * w.y * CHORD * k),
                    qbar * S_REF * SPAN * (CN_BETA * beta + CN_R * w.z * SPAN * k)};
+    if (mach >= MACH_WHOLE && qbar < AIR_TRACE) return whole;
     const Lost lost = lostAt(alpha, beta, mach);
     if (lost.share <= 0) return whole;
     // The stalled push stands behind the centre of mass, further aft the more of the tail meets the air first, so the
@@ -196,8 +226,8 @@ V3 airMoment(double qbar, double tas, double alpha, double beta, double mach, V3
     // flow from below reaches them the less the more of it is square to the wing. The roll damping, a plate's in the
     // end, all but goes while the burst crosses the wing.
     const double vx = std::cos(alpha) * std::cos(beta), vy = std::sin(beta), vz = std::sin(alpha) * std::cos(beta);
-    const double arm = ARM_PLATE - ARM_WALK * vx, lit = vz > 0 ? 1 - vz * vz : 1;
-    const V3 stalled{qbar * S_REF * SPAN * (CL_BETA_PLATE * vy * lit + (CL_P_PLATE + CL_P_BURST * 4 * lost.share * (1 - lost.share)) * w.x * SPAN * k),
+    const double arm = ARM_PLATE - ARM_WALK * vx, lit = vz > 0 ? 1 - vz * vz : 1, crossed = lost.slow > 0 ? lost.shade / lost.slow : 0;
+    const V3 stalled{qbar * S_REF * SPAN * (CL_BETA_PLATE * vy * lit + (CL_P_PLATE + CL_P_BURST * 4 * crossed * (1 - crossed) * lost.slow) * w.x * SPAN * k),
                      qbar * S_REF * CHORD * ((vz > 0 ? -lost.normal : lost.normal) * arm + CM_Q_PLATE * w.y * CHORD * k),
                      qbar * S_REF * SPAN * (CN_BETA * vy * lit + CN_R * (0.2 + 0.8 * lit) * w.z * SPAN * k)};
     return whole + (stalled - whole) * lost.share;
@@ -209,7 +239,8 @@ void airPush(V3 vb, const Air& air, V3 w, double still, V3* force, V3* moment) {
     const double qbar = 0.5 * air.rho * tas * tas;
     if (!(qbar > 1e-6)) return;
     const double alpha = std::atan2(vb.z, vb.x), beta = std::asin(clampd(vb.y / tas, -1, 1)), mach = tas / air.sound;
-    *force = airForce(alpha, beta, mach, vb * (1.0 / tas)) * (qbar * S_REF);
+    const V3 along = vb * (1.0 / tas);
+    *force = (mach >= MACH_WHOLE && qbar < AIR_TRACE ? wholeForce(alpha, beta, mach, along) : airForce(alpha, beta, mach, along)) * (qbar * S_REF);
     *moment = *moment + airMoment(qbar, tas, alpha, beta, mach, w);
 }
 
@@ -696,6 +727,7 @@ void pilot(State& s, const Local& L, double* throttle) {
         if (s.tv.on || s.tv.flying) tvYield(s, OC_TV_NO_DECK);
         return;
     }
+    tvLeaves(s, L);
     if ((s.tv.on || s.tv.flying || s.tv.free) && tvPilot(s, L, throttle)) return;   // thrust vectoring, the way back from it, or free hands (tv.cpp)
     const bool wheels = s.onGround || L.wheels;   // on the runway, or on the open Ring's floor
     const bool air = wheels || L.qbar > (s.atmoLaw ? 200 : 400);
@@ -718,6 +750,10 @@ void pilot(State& s, const Local& L, double* throttle) {
         s.thetaT = clampd(s.thetaT + hands.pitch * 12 * D2R * OC_DT, -80 * D2R, 80 * D2R);
         s.phiT = wheels ? 0 : clampd(s.phiT + hands.roll * 45 * D2R * OC_DT, -75 * D2R, 75 * D2R);
         wc = airLaw(s, A, hands.yaw * 6 * D2R);
+        if (s.tv.leaves) {   // the tail over the runway: what the stick asks beyond that is not saved up
+            const double lets = tvTailLets(s, L, wc.y);
+            if (lets < wc.y) { s.thetaT = std::fmin(s.thetaT, L.pitch + 4 * D2R); wc.y = lets; }
+        }
         if (L.inRing) wc = wc + irot(s.q, turn);   // which turns under the craft as it goes round the Ring
     } else {
         s.atmoLaw = 0;

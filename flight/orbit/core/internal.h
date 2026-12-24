@@ -89,6 +89,12 @@ const double CN_BETA = 0.12, CN_R = -0.25, CN_CTRL = 0.04;
 const double ALPHA_BURST = 34 * D2R;           // the burst has come up from the wake to the trailing edge
 const double ALPHA_APEX = 51 * D2R;            // and now it is at the apex: no vortex is left whole
 const double MACH_BURST = 1.0, MACH_WHOLE = 1.5;   // it counts in full up to the first, and not at all from the second
+// Past the speed of sound there is no burst, but there is a most that a stream can push: the pressure behind the shock on the face and
+// nothing at the back. So there too the wing gives way to a plate, from ALPHA_BURST up to the first of these Mach numbers and
+// from ALPHA_FAST from the second, for the flight home holds forty degrees from Mach 4.75 up and is what it always was.
+const double MACH_STEEP = 4.0, MACH_ENTRY = 4.5, ALPHA_FAST = 45 * D2R;
+const double AIR_TRACE = 0.5;   // Pa: under this, 120 km up and more, the wing flies whole at any attack as it always has: a few dozen newtons, and every orbit hangs on their last digits
+const double PLATE_FACE = 0.9, PLATE_BACK = 0.45;   // of that pressure and of that nothing, what a plate has of them: 1.65 of the dynamic pressure broadside, from Mach 1.5 up
 const double CN_PLATE = 1.11 + 0.018 * SPAN * SPAN / S_REF;   // 1.149: a stalled plate broadside to the air
 const double CN_SWIRL = 0.35;                  // the share more that the burst vortices still give, by the cosine of the attack
 const double CD_TAIL = 0.08;                   // flying backward, the blunt tail's
@@ -109,7 +115,7 @@ const double TAIL_X = -18.3;                    // m: the bells' mouths, the cra
 const V3 GEAR[3] = {{10.0, 0, 3.0}, {-3.0, -3.5, 3.0}, {-3.0, 3.5, 3.0}};   // nose, left, right; body
 const double GEAR_K[3] = {1.3e6, 2.0e6, 2.0e6}, GEAR_C[3] = {2.0e5, 3.0e5, 3.0e5};
 
-void liftDrag(double alpha, double mach, double* cl, double* cd);
+void liftDrag(double alpha, double mach, double* cl, double* cd, double qbar = 1e3);   // qbar: Pa, only for whether this is air or its last trace (AIR_TRACE)
 V3 airForce(double alpha, double beta, double mach, V3 along);   // the air's push over qbar S, body axes; along: the unit way through it
 V3 airMoment(double qbar, double tas, double alpha, double beta, double mach, V3 w);   // body axes, N m
 V3 surfaceGrip(double alpha, double beta, double mach);   // what the surfaces have left of their power about x, y and z: 1 below the burst
@@ -363,6 +369,8 @@ void autolandHash(const State& s, unsigned& h);    // folds nothing in until it 
 // mass, N m, in the body, for deriv's stages. When the mode ends with the craft past the stall, whoever is to fly next
 // waits while tvBack, true as long as it flies, brings it to level flight.
 void tvReset(State& s);
+void tvLeaves(State& s, const Local& L);   // whether a person is taking off, seen to each step they fly
+double tvTailLets(const State& s, const Local& L, double rate);   // of this nose-up rate, rad/s, what the tail has room for then
 bool tvPilot(State& s, const Local& L, double* throttle);
 bool tvBack(State& s, const Local& L, double* throttle);
 void tvYield(State& s, int why);   // another law flies: nothing of the mode is left but the switch, and why it waits (OC_TV_NO_*)
