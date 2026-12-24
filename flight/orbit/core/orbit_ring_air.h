@@ -2,10 +2,11 @@
 //
 // handoff/RING_AIR_SPEC.md is the design. In the open world the band has no roof and no bulkheads, a yoke
 // crosses it at each spoke's end (OC_YOKE_*, orbit_core.h), and its air is one function of the height over the
-// floor: ordinary air, held by the spin as the Earth's is by its weight, up to OC_AIR_PLATEAU_M; then a skin in
-// which a field holds the air down and touches nothing else, thinning to nothing at OC_AIR_TOP_M; vacuum above.
-// The air turns with the Ring. The skin's field is this sketch's one fiction about the Ring, as the drive is the
-// craft's.
+// floor: sea level's on it, and thinner all the way up, by half in fifty metres and to nothing at OC_AIR_TOP_M, the
+// height of the yokes' undersides. The air turns with the Ring. That it thins like that is chosen, so that a landing
+// has something to fly through: the spin alone would hold it hardly thinner at all up there, and it would pour out
+// over the walls, so a field holds it down and touches nothing else. That field is this sketch's one fiction about
+// the Ring, as the drive is the craft's (handoff/DEEP_AIR.md).
 //
 // One function, used everywhere: whatever feels the Ring's air (the craft, its jets, a ball, a person, the sound,
 // the picture) asks oc_ring_air, or a table filled from it, and nothing else in the core or the page holds the
@@ -32,9 +33,8 @@ enum {
     OC_RING_NO_NEAR = 4       /* within OC_WORLD_CLEAR_M of the Ring's centre */
 };
 
-#define OC_AIR_PLATEAU_M 30.0       /* m over the floor: the air the spin itself holds, up to here */
-#define OC_AIR_TOP_M 50.0           /* m: the skin's top; at it and above, vacuum, exactly */
-#define OC_AIR_SKIN_M 7.0           /* m: how wide the skin's fall is (RING_AIR_SPEC.md, 2.1) */
+#define OC_AIR_TOP_M 300.0          /* m over the floor: the air's top; at it and above, vacuum, exactly */
+#define OC_AIR_SCALE_M 75.0         /* m: in each of these, from the floor, it thins to a third and a little more (e^-1) */
 #define OC_AIR_FLOOR_RHO 1.225      /* kg/m3 at the floor: sea level's */
 #define OC_AIR_FLOOR_PA 101325.0    /* Pa at the floor: likewise, and the same air: rho R T to 2 parts in 10^8 */
 #define OC_AIR_TEMP_K 288.15        /* K, everywhere in the layer */

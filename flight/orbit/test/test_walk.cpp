@@ -1005,7 +1005,7 @@ void airAtTheHead() {
     oc_walk_reset(OC_WALK_AT_CRAFT);
     auto air = [](double h, double c) { double a[OC_AIR_FIELDS]; oc_ring_air(h, c, a); return a[OC_AIR_PRESSURE]; };
     CHECK(get(OC_WALK_PRESSURE) == air(OC_WALK_EYE_M, get(OC_WALK_C)) || std::fabs(get(OC_WALK_PRESSURE) / air(OC_WALK_EYE_M, 0) - 1) < 1e-12, "%.3f Pa at the head", get(OC_WALK_PRESSURE));
-    CHECK(std::fabs(get(OC_WALK_SIGMA) - 0.99980) < 1e-5, "%.6f of the floor's (RING_AIR_SPEC.md, 2.2)", get(OC_WALK_SIGMA));
+    CHECK(std::fabs(get(OC_WALK_SIGMA) - 0.97759) < 1e-5, "%.6f of the floor's (RING_AIR_SPEC.md, 2.2)", get(OC_WALK_SIGMA));
     CHECK(oc_walk_put(OC_WALK_MAST_S_M, OC_WALK_MAST_C_M - 2.2) == 1, "by the mast");
     press(false, true);
     oc_walk_controls(1, 0, AXIS, 0, 0, 0, 0);
@@ -1037,7 +1037,7 @@ void theMast() {
     }
     std::printf("  up to the first grating, %.0f m, in %.1f s: %.4f g there\n", OC_WALK_MAST_LOW_M, get(OC_WALK_T) - t0, get(OC_WALK_G));
     CHECK(std::fabs(get(OC_WALK_T) - t0 - OC_WALK_MAST_LOW_M / OC_WALK_CLIMB) < 0.1, "in %.2f s", get(OC_WALK_T) - t0);
-    CHECK(get(OC_WALK_BREATH) == 1 && get(OC_WALK_SIGMA) > 0.997, "in good air still: %.4f", get(OC_WALK_SIGMA));
+    CHECK(get(OC_WALK_BREATH) == 1 && std::fabs(get(OC_WALK_SIGMA) - 0.75) < 0.01, "in good air still: %.4f", get(OC_WALK_SIGMA));
     still();
     oc_walk_step(1);
     CHECK(get(OC_WALK_USE) == OC_USE_OFF, "a grating to step onto");
@@ -1073,50 +1073,49 @@ void theMast() {
     CHECK(get(OC_WALK_CLIMBING) == 0 && get(OC_WALK_GROUND) == 1 && finite(), "on the deck");
 }
 
-// Climbing out of the air. The breath goes as the pressure does; short of it the hands stop; with none left they bring
-// the walker down, to where there is air, and it comes back. Nobody is lost.
+// Up the mast, into air half as thick. The breath shortens as the air does, slowly, to what such air can keep, and is not lost: the
+// hands hold all the way to the top, one stands on the higher grating as long as one likes, a little slower, and it comes back below.
 void thinAir() {
     onThePad(OC_WORLD_OPEN, 0, 0);
     oc_walk_reset(OC_WALK_AT_CRAFT);
     oc_walk_put(OC_WALK_MAST_S_M, OC_WALK_MAST_C_M - 2.2);
     press(false, true);
     oc_walk_controls(1, 0, AXIS, 0, 0, 0, 0);
-    double top = 0, stopped = -1, thin = -1, tTop = 0;
-    for (int i = 0; i < 9000 && get(OC_WALK_CLIMBING) != 2; ++i) {   // holding forward all the way
+    const auto keeps = [](double p) { return std::fmin(1.0, std::fmax(0.0, (p - OC_WALK_BREATH_NONE_PA) / (OC_WALK_BREATH_PA - OC_WALK_BREATH_NONE_PA))); };
+    double top = 0, thin = -1;
+    int still_ = 0;
+    for (int i = 0; i < 9000 && still_ < 50; ++i) {   // holding forward all the way
         const double was = get(OC_WALK_BREATH), h = get(OC_WALK_H);
         oc_walk_step(1);
-        const double b = get(OC_WALK_BREATH), p = get(OC_WALK_PRESSURE);
-        if (p >= OC_WALK_BREATH_PA) CHECK(b >= was, "the breath went in good air");
-        else CHECK(b < was || was == 0, "the breath did not go at %.1f kPa", p / 1000);
+        const double b = get(OC_WALK_BREATH), p = get(OC_WALK_PRESSURE), k = keeps(p);
+        CHECK(p >= OC_WALK_BREATH_PA ? b >= was : b < was || b == k, "at %.1f kPa the breath went from %.6f to %.6f", p / 1000, was, b);
+        CHECK(b >= k - 1e-12, "at %.1f kPa a breath of %.4f, under what that keeps, %.4f", p / 1000, b, k);
         if (thin < 0 && b < 1) thin = h;
-        if (get(OC_WALK_H) > top) { top = get(OC_WALK_H); tTop = get(OC_WALK_T); }
-        else if (stopped < 0 && b < OC_WALK_BREATH_HANDS) stopped = h;
+        still_ = get(OC_WALK_H) > top + 1e-9 ? 0 : still_ + 1;
+        top = std::fmax(top, get(OC_WALK_H));
     }
-    const double down = get(OC_WALK_T), least = get(OC_WALK_BREATH);
-    double lowest = top;   // brought down, and let go of when there is breath again
-    for (int i = 0; i < 9000 && get(OC_WALK_CLIMBING) == 2; ++i) { oc_walk_step(1); lowest = get(OC_WALK_H); }
-    std::printf("  the breath starts to go %.1f m up (%.0f kPa at the head); the hands stop at %.1f m (%.1f kPa), and bring the walker down %.0f s later\n", thin, OC_WALK_BREATH_PA / 1000,
-                stopped, [&] { double a[OC_AIR_FIELDS]; oc_ring_air(stopped + OC_WALK_EYE_M, 0, a); return a[OC_AIR_PRESSURE] / 1000; }(), down - tTop);
-    CHECK(thin > OC_AIR_PLATEAU_M && thin < 36, "good air to %.1f m", thin);
-    CHECK(stopped > 40 && stopped < OC_WALK_MAST_M - 1.9 && std::fabs(stopped - top) < 0.05, "the hands stopped at %.2f m, the highest was %.2f", stopped, top);
-    CHECK(least == 0 && down > tTop && lowest < OC_AIR_PLATEAU_M + 5 && get(OC_WALK_BREATH) > OC_WALK_BREATH_HANDS, "and brought them down to %.1f m, breath %.2f", lowest, get(OC_WALK_BREATH));
-    CHECK(get(OC_WALK_CLIMBING) != 0 && finite(), "still on the ladder, holding forward");
+    const double above = get(OC_WALK_PRESSURE);
+    CHECK(get(OC_WALK_CLIMBING) == 1 && top > OC_WALK_MAST_M - 2, "the hands stopped at %.2f m", top);
+    CHECK(std::fabs(above / OC_AIR_FLOOR_PA - 0.52) < 0.02, "at the top %.3f of the floor's air", above / OC_AIR_FLOOR_PA);
     still();
+    stepFor(400);
+    const double settled = get(OC_WALK_BREATH);
+    std::printf("  the breath starts to go %.1f m up; at the top, %.1f m, there is %.1f kPa, and it settles at %.2f of a lungful\n", thin, top, above / 1000, settled);
+    CHECK(thin > 24 && thin < 28, "good air to %.1f m", thin);
+    CHECK(settled == keeps(above) && settled > OC_WALK_BREATH_HANDS && get(OC_WALK_CLIMBING) == 1 && get(OC_WALK_H) == top, "after 400 s there: breath %.3f, %.2f m up", settled, get(OC_WALK_H));
+    // the higher grating, to stand on
     oc_walk_controls(-1, 0, AXIS, 0, 0, 0, 0);
-    stepFor(60);
-    CHECK(get(OC_WALK_BREATH) == 1 && get(OC_WALK_H) == 0, "down on the deck, breathing: %.2f", get(OC_WALK_BREATH));
-    // on the higher grating a walker has time to look round, not to stay
-    oc_walk_controls(1, 0, AXIS, 0, 0, 0, 0);
-    while (get(OC_WALK_H) < OC_WALK_MAST_HIGH_M && get(OC_WALK_T) < 1000) oc_walk_step(1);
+    while (get(OC_WALK_H) > OC_WALK_MAST_HIGH_M + 0.02 && get(OC_WALK_T) < 2000) oc_walk_step(1);
     press(false, true);
     oc_walk_step(1);
-    const double t0 = get(OC_WALK_T);
-    CHECK(get(OC_WALK_CLIMBING) == 0 && get(OC_WALK_H) > 39.9, "standing on the higher grating");
-    while (get(OC_WALK_BREATH) > 0 && get(OC_WALK_T) < t0 + 300) oc_walk_step(1);
-    std::printf("  on the higher grating, at %.1f kPa, the breath lasts %.0f s\n", get(OC_WALK_PRESSURE) / 1000, get(OC_WALK_T) - t0);
-    CHECK(get(OC_WALK_T) - t0 > 15 && get(OC_WALK_T) - t0 < 60, "%.1f s", get(OC_WALK_T) - t0);
-    stepFor(40);
-    CHECK(get(OC_WALK_BREATH) > 0.3 && get(OC_WALK_H) < 36, "and there too the walker is brought to air: %.1f m up, breath %.2f", get(OC_WALK_H), get(OC_WALK_BREATH));
+    still();
+    CHECK(get(OC_WALK_CLIMBING) == 0 && get(OC_WALK_H) > 39.9, "standing on the higher grating: %.2f m", get(OC_WALK_H));
+    stepFor(300);
+    CHECK(get(OC_WALK_CLIMBING) == 0 && get(OC_WALK_H) > 39.9 && get(OC_WALK_BREATH) == keeps(get(OC_WALK_PRESSURE)), "and still there: %.2f m, breath %.2f", get(OC_WALK_H), get(OC_WALK_BREATH));
+    press(false, true);
+    oc_walk_controls(-1, 0, AXIS, 0, 0, 0, 0);
+    stepFor(60);
+    CHECK(get(OC_WALK_BREATH) == 1 && get(OC_WALK_H) == 0, "down on the deck, breathing: %.2f, %.2f m", get(OC_WALK_BREATH), get(OC_WALK_H));
 }
 
 // RING_AIR_SPEC.md's RA7, without drag: let go 20 m up with nothing to slow it (under the roof the ball feels no air), a
