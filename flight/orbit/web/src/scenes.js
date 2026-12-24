@@ -106,7 +106,7 @@ export const scenes = {
     this.current = there ? scene : SCENE.runway;
     if (!there) { ctx.say(`${card ? card.name : 'That start point'}: not built yet`); return false; }
     Object.assign(ctx.input.hands, handsFor(core.s, core.deck, ctx.SAS));
-    Object.assign(ctx.state, { warp: 1, debt: 0, skipping: false, heading: null, flier: undefined, view: Math.max(0, ctx.VIEWS.indexOf(card.view)) });
+    Object.assign(ctx.state, { warp: 1, debt: 0, skipping: false, heading: null, flier: undefined, cut: true, view: Math.max(0, ctx.VIEWS.indexOf(card.view)) });
     Object.assign(ctx.input.look, card.look);
     if (ctx.opening) ctx.opening.rest = { ...card.look };   // as it starts is nobody's doing: a crew called from here has its own shots
     // CREW, from a pilot on the way home, is the crew flying home (return-view.js, homewardNext)

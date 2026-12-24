@@ -125,6 +125,7 @@ export const padText = (asked, got) => (got === asked ? `Autoland to ${padName(g
 // A person's place on the approach, in the autoland's phases, for the instrument: the core gives a pilot no phase.
 export function phaseOf(s, al) {
   if (!byHand(s, al)) return round(al.phase);
+  if (aboutTheDeck(s, al)) return al.height < 17 && Math.abs(al.toGo) < 30 ? AL_PH.descend : AL_PH.hover;
   if (Math.abs(al.toGo) < 30 && Math.abs(al.speed) < 6) return al.height < 17 ? AL_PH.descend : AL_PH.hover;
   return al.height > AUTOLAND.decide || al.toGo > 800 ? AL_PH.final : AL_PH.convert;
 }
@@ -138,6 +139,12 @@ export function onApproach(s, al) {
   return byHand(s, al);
 }
 export const byHand = (s, al) => round(s.auto) === AUTO.off && round(s.sas) === SAS.deck && al.fdValid > 0.5;
+// A person flying about over the deck, and not down the path to it: near the pad, or no faster toward it than the path's last
+// sixty metres are flown (the core's schedule, 14 m/s there). The keys are the hover's then, W the way the nose points, so the
+// eye stands behind the nose (ring-fly.js) and the words are the hover's (deck-hud.js): a play-test found W going to the right
+// of the screen and D toward whoever looked, under a line that said to fly the blue ring into the pink one.
+export const ABOUT = { m: 60, speed: 12 };
+export const aboutTheDeck = (s, al) => byHand(s, al) && !(al.toGo > ABOUT.m && al.speed > ABOUT.speed) && al.height < 60;
 
 export const fmtTime = (t) => (t >= 0 && Number.isFinite(t) ? `${Math.floor(Math.max(0, round(t)) / 60)}:${String(Math.max(0, round(t)) % 60).padStart(2, '0')}` : '');
 
@@ -146,6 +153,7 @@ export function autolandStatus(s, al, d, touch = false) {
   const take = touch ? 'CREW: take the controls' : 'Space: take the controls', again = touch ? 'AUTOLAND' : 'Shift-C';
   if (s.crashed > 0) return null;   // a crash is docking's to say: it keeps the record of what hit what
   const phase = round(al.phase), pad = padName(round(al.pad)), left = al.time > 0 ? ` · ${fmtTime(al.time)}` : '';
+  if (aboutTheDeck(s, al)) return null;
   if (byHand(s, al)) {
     return { line: `HAND · ON THE APPROACH · ${pad} ${fmtDistance(Math.abs(al.toGo))}`, hint: touch ? 'Fly the blue ring into the pink one: the stick faster, across · THR up, down · CREW: the autoland' : 'Fly the blue ring into the pink one: W faster · A D across · = up · − down · Space: the autoland' };
   }
