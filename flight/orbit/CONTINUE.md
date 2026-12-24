@@ -6,7 +6,7 @@ up to date at each milestone; the newest state is under **Now**. When the push i
 
 ## Now
 
-*2026-12-24, 01:05 UTC. If you are the integrating session with your memory summarised: read this whole file, then `git log
+*2026-12-24, 01:30 UTC. If you are the integrating session with your memory summarised: read this whole file, then `git log
 --oneline -15`, `git status`, `ReadNotifications` until none remain, and the lanes' heads; then go on at **Next**.*
 
 **The week's usage limit ran out at 23:47 UTC and stopped eighteen of the twenty sessions; it renewed at 00:00.** What is spent
@@ -15,12 +15,13 @@ was woken but flight-deck, to finish its merge; ring-ground and ring-scenery, st
 hand over and stop; both, and flight-deck, have. **Ask the owner before waking the rest** (a wake is a `send_message`; each reads
 its whole context again, 400 to 770 thousand tokens). What each would do next is in its own notes and in its last message.
 
-**The owner has a page** (https://claude.ai/artifact/PB6pcca87oqNiikJSXQRbo, version 1798068008-7699, from fa909ce) **and a zip of
-it.** The next, far better, is what `integration/wip` holds now; a round of both suites on 01363d9 began at 00:45.
+**The owner has the second updated page** (https://claude.ai/artifact/PB6pcca87oqNiikJSXQRbo, version 1798074986-cd61, 01:16, made from
+e1cbdcb), **a zip of it, and a picture of three places before and after.** `orbit-sketch` and `integration/wip` are the same commit.
+Native ctest 389 of 389; page files 92 of 94. Known red, both the look of the phones' tier only: `earth-half.test.mjs` (the Earth from half
+size), `ring-far.test.mjs` (the Ring's night at low 3 parts of 255 warmer than its green, not the 6 it promises: the deck's white floods).
 
-- In it, at 01363d9: every lane's newest head but these: autoland 05cb3c8 (a departure and a carrier's approach: not handed over),
-  autoland-display 6aee47f (a wind on the page: conflict in front.js), flight-deck 6ae4633 (one small commit, takes cleanly: do),
-  look ac089ad (wip: the runway at sunrise), audit a63ffc1, speed ef28177 (wip, just begun), unreal 2b98491 (fit to merge), manual
+- In it: every lane's newest head but these: autoland 05cb3c8 (a departure and a carrier's approach: not handed over),
+  autoland-display 6aee47f (a wind on the page: conflict in front.js), look ac089ad (wip: the runway at sunrise), audit a63ffc1, speed ef28177 (wip, just begun), unreal 2b98491 (fit to merge), manual
   a02f996 (second edition, being written).
 - **The guard is in, attacked, and mended.** With what a player's keys can do (`.lane/integration/attack.cpp`): 900 flights by a child
   at the keys, crews called and dismissed at random (45 hours), none crashed; keys held, none; 700 dives, 1,992 flights low and
@@ -44,8 +45,7 @@ it.** The next, far better, is what `integration/wip` holds now; a round of both
 
 **Next**
 
-1. Results of the round; flight-deck 6ae4633; build; `alive`, `page`, `play`, `ring-land`, `ring-deck*`; fast-forward `orbit-sketch`; update the
-   page; send a fresh zip with a before and after picture.
+1. (Done: the round, the page, the zip.)
 2. Ask the owner whether the sleeping lanes go on this week, and which. First worth it: ring-air (flying by hand in the Ring, the
    guard there), look, speed, playtest, audit; then the manual; then the rest.
 3. unreal 2b98491; the manual's final plates from the commit the owner has.
@@ -140,7 +140,7 @@ walk after ring-ground; sound; the manual last.
 2. Decide whether the open Ring is the page's default (the core's stays roofed, so its hashes stand).
 3. Release: README, the pull request's text (https://github.com/bochen2029-pixel/a32x-cbt/pull/1, a draft: never merged
    without the owner's word), the hosted page (https://claude.ai/artifact/PB6pcca87oqNiikJSXQRbo, slug
-   b3921353-b829-4240-ae83-b213319c961a, base version for the next update 1798068008-7699; never while a key on the page answers
+   b3921353-b829-4240-ae83-b213319c961a, base version for the next update 1798074986-cd61; never while a key on the page answers
    "not built yet"), the manual's final plates and PDF,
    `node flight/orbit/tools/standalone.mjs --force` and `orbit-standalone`, the handoff zip (its canon file,
    `ARCHITECTURE.md`, is only in the zip the owner has).
