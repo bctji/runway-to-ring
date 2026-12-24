@@ -1,5 +1,5 @@
-// The numbers of handoff/RING_AIR_SPEC.md, made again: the open Ring's air layer (the plateau and its skin,
-// section 2) and a point mass flown exactly along the autoland's path (section 4) in the Ring's turning frame,
+// The numbers of handoff/RING_AIR_SPEC.md, made again: the open Ring's air (section 2)
+// and a point mass flown exactly along the autoland's path (section 4) in the Ring's turning frame,
 // for the pull, the thrust, the time and the propellant. An estimate for a document, not the core: the core's
 // own flight of the autoland, when it is built, is what the spec's RA8 records. Node only. MIT.
 //
@@ -8,32 +8,27 @@
 const W = 0.0443, R = 5000, G0 = 9.80665, ISP = 2000, T_MAX = 1.2 * 60000 * G0;   // orbit_core.h, internal.h
 const RS = 287.05287, T = 288.15, RHO0 = 1.225;
 const gFloor = W * W * R, HG = RS * T / gFloor;
-const HS = 30, HT = 50, SKIN = 7;   // OC_AIR_PLATEAU_M, OC_AIR_TOP_M, OC_AIR_SKIN_M
-const eT = Math.exp(-((HT - HS) ** 2) / (2 * SKIN * SKIN));
-const plateau = (h) => RHO0 * Math.exp(-(h / HG) * (1 - h / (2 * R)));
+const HT = 300, SCALE = 75;   // OC_AIR_TOP_M, OC_AIR_SCALE_M
 
 // the one function (section 2.1), by height over the floor; the band's sides are left out here
 export function rho(h) {
   if (h >= HT) return 0;
   if (h <= 0) return RHO0;
-  if (h <= HS) return plateau(h);
-  const x = h - HS;
-  return plateau(HS) * (Math.exp(-(x * x) / (2 * SKIN * SKIN)) - eT) / (1 - eT);
+  return RHO0 * Math.exp(-h / SCALE) * (1 - (h / HT) ** 4) ** 2;
 }
 
 function air() {
-  console.log(`the floor's pull ${gFloor.toFixed(4)} m/s2, the plateau's scale height ${HG.toFixed(1)} m, e_t ${eT.toFixed(6)}`);
-  for (const h of [0, 1.7, 10, 20, 30, 35, 40, 45, 48, 49, 50]) {
+  console.log(`the floor's pull ${gFloor.toFixed(4)} m/s2; held by the spin alone the air would thin by e in ${HG.toFixed(0)} m, not in ${SCALE}`);
+  for (const h of [0, 1.7, 10, 20, 30, 50, 60, 80, 100, 150, 200, 250, 280, 299, 300]) {
     console.log(`  h ${String(h).padStart(4)} m: rho/rho0 ${(rho(h) / RHO0).toFixed(5)}, p ${(rho(h) * RS * T / 1000).toFixed(2)} kPa`);
   }
   let column = 0;
   for (let h = 0; h < HT; h += 1e-3) column += rho(h + 5e-4) * 1e-3;
   console.log(`  the column ${column.toFixed(2)} kg/m2; the band's ${(column * 1000 * 2 * Math.PI * R / 1e9).toFixed(2)} million tonnes`);
-  for (const x of [5, 10, 15, 19]) {
-    const h = HS + x, d = 1e-4, slope = (Math.log(rho(h + d)) - Math.log(rho(h - d))) / (2 * d);
-    console.log(`  ${x} m into the skin, the field holds the air with ${(-RS * T * slope / G0).toFixed(0)} g`);
+  for (const h of [1, 50, 100, 200, 250, 290]) {
+    const d = 1e-4, slope = (Math.log(rho(h + d)) - Math.log(rho(h - d))) / (2 * d);
+    console.log(`  ${h} m up the field holds the air with ${(-RS * T * slope / G0).toFixed(0)} g`);
   }
-  console.log(`  the plain exponential (11 m) instead: ${[1.7, 10, 20, 30, 50].map((h) => `${h} m ${Math.exp(-h / 11).toFixed(3)}`).join(', ')}`);
 }
 
 // The path (section 4.3): floor arc s out from the pad, + spinward, the craft coming in antispinward; height
@@ -48,7 +43,7 @@ const speed = (s) => (along(s) <= along(sDP) ? Math.sqrt(2 * aC * along(s)) : Ma
 function approach(m0) {
   console.log(`the FAF ${sFAF.toFixed(0)} m out at ${H_FAF} m, the DP ${sDP.toFixed(0)} m out at ${H_DP} m; decelerating at ${aF.toFixed(2)}, then ${aC.toFixed(2)} m/s2`);
   const dt = 0.01;
-  let m = m0, t = 0, s = sFAF, used = 0, peak = 0, sdotWas = -speed(s) * Math.cos(GLIDE), next = sFAF, skinIn = null, skinOut = null;
+  let m = m0, t = 0, s = sFAF, used = 0, peak = 0, sdotWas = -speed(s) * Math.cos(GLIDE), next = sFAF;
   while (s > 0.05) {
     const v = speed(s), sdot = -v * Math.cos(GLIDE), sddot = (sdot - sdotWas) / dt;
     sdotWas = sdot;
@@ -57,8 +52,6 @@ function approach(m0) {
     const fr = rddot - r * phid * phid, ft = r * sddot / R + 2 * rdot * phid;   // the specific force it must make
     const f = Math.hypot(fr, ft), pull = r * phid * phid / gFloor;
     peak = Math.max(peak, m * f);
-    if (skinIn === null && h < HT) skinIn = { t, v };
-    if (skinOut === null && h < HS) skinOut = { t, v };
     if (s <= next) {
       console.log(`  t ${t.toFixed(1).padStart(5)} s, ${s.toFixed(0).padStart(5)} m out, h ${h.toFixed(0).padStart(4)} m, ${v.toFixed(1).padStart(5)} m/s, pull ${pull.toFixed(2)} g, thrust ${(m * f / 1000).toFixed(0)} kN, air ${(rho(h) / RHO0 * 100).toFixed(0)} %`);
       next -= 200;
@@ -68,7 +61,6 @@ function approach(m0) {
   }
   const fEnd = Math.hypot(W * W * (R - H_HOVER) + aC * Math.sin(GLIDE), aC * Math.cos(GLIDE));
   console.log(`  the hover point: ${t.toFixed(1)} s, ${used.toFixed(0)} kg; there ${(m * fEnd / 1000).toFixed(0)} kN, ${(m * fEnd / T_MAX).toFixed(2)} of T_MAX`);
-  console.log(`  the skin: entered at ${skinIn.t.toFixed(1)} s (${skinIn.v.toFixed(0)} m/s), left at ${skinOut.t.toFixed(1)} s (${skinOut.v.toFixed(0)} m/s)`);
   return m;
 }
 

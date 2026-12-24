@@ -81,8 +81,9 @@ export function leverBack(input, dt, { onDeck = false, approach = false } = {}) 
 // What the wing needs in the open Ring's air, m/s against the spin, where the craft is light: measured (README, "The open Ring, and its
 // air"): it leaves the floor by about 100 with its nose at 6 degrees, and over some 75 it carries itself.
 export const WING_MS = 75, LIFT_NOSE_MS = 80;
-// The height it does well to stay under: the air is whole to 30 m, half gone by 38, and ends at 50.
-export const THIN_M = 36;
+// The height it does well to stay under: there the air is a quarter of the floor's, and the wing has to be held twice as steep as low
+// down to carry the craft.
+export const THIN_M = 100;
 
 const sign = (v, digits = 1) => { const t = fixed(v, digits); return t.startsWith('-') ? t : `+${t}`; };
 
@@ -112,7 +113,7 @@ export function floorStatus(s, d, ra, { touch = false } = {}) {
   if (ra.inside > 0.5 && s.airLaw > 0.5) {
     const hint = against < WING_MS ? (touch ? 'THR up: the wing needs 75 m/s against the spin' : `= : the wing needs ${WING_MS} m/s against the spin`)
       : d.height < 10 && d.vertical < -1 ? (touch ? 'pull the stick back' : 'S: nose up')
-        : d.height > THIN_M ? (touch ? 'stick up: lower, the air ends at 50 m' : 'W: lower, the air ends at 50 m')
+        : d.height > THIN_M ? (touch ? 'stick up: lower, the air is thin up here' : 'W: lower, the air is thin up here')
           : touch ? `the stick banks and noses · ${hold}: the hover takes it, and stops` : `A D bank · W S nose · ${hold}: the hover takes it, and stops`;
     return { line: `HAND · ON THE WINGS IN THE RING · ${d.height.toFixed(0)} m over the floor · ${speed.toFixed(0)} m/s`, hint };
   }
