@@ -282,6 +282,15 @@ station that is off; make the tables again as that test reckons them, then measu
 - **Next**: the list above; the dust at the feet made visible; the tests of the redrawn page; every suite again; the second report.
 - 2026-12-24, 19:48: the week's limit had stopped the lane; the owner is back; the new brief (section 1). `origin/integration/wip` merged
   (4bb56f5). 20:18: the new event pushed (cone, flash, two shells, blows, boom and boom, the breath); the first film rendered.
-- **Next**: the first report with the film; the low pass and the second passage judged frame by frame; the cockpit; the calm's glass; the
-  page's tests made to say the new promises (`boom-page.test.mjs`); three single frames shown to a fresh pair of eyes; the ground's view; the
-  flight home (`BOOM.md`, 5); README ("The sound barrier", "What is stronger than life"), INVARIANTS O24, O25, G29 to G32; the gate; stop.
+- 20:22: the first report sent, with the film (`.lane/boom/film.mp4`, the climb, the first version).
+- A stranger shown three frames of that said "a force field", "hyperspace". So: the cone stays on the craft through the half second
+  (`clingOf`; `discOf` is what lets go), the shells are rings of torn cloud and not balls, no bright hoop, streaks from the craft and no
+  fog in the blow. The next stranger: "a rocket spaceplane breaks the sound barrier", 72 % on the first frame, 85 % on the last.
+- The cost in software drawing: three to five times a frame at first; now about 1.6 times before Mach 1 and twice in the half second after
+  (nothing looked up where no cloud can be; only the shells' belt drawn). The governor leaves those seconds out (`busy`, features.js, main.js).
+- 21:00: the way home. `oc_boom_air(35)` gives the listeners a west wind (state grew to 1760 bytes); `homeward` in boom-view.js turns it on
+  with the return; beside 17C 8.8 Pa, 0.304 s, 540 s before the craft stands still; aboard `sound.fromAfar` and a line.
+- A trap for the tools: the title's own shot leaves `input.look.az` turned; V sets it to 0, a script that sets `state.view` must too.
+- README, INVARIANTS (O46, O24, O25, G32), provenance rewritten for it. 21:10: the native suite running on it.
+- **Next**: the gate (native, WebAssembly, every page file); the costs at medium into the README (COSTLOW, COSTMEDIUM stand there until then);
+  a new film (the low pass) in `.lane/boom/`; the second report; then take the film off the branch and stop.
