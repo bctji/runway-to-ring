@@ -2,7 +2,8 @@
 // get a craft to orbit on a page, not a measurement of anything. docs/provenance.md, 1h, says where the
 // rest come from. What the core's parts share is in internal.h; the flight home is return.cpp, docking
 // dock.cpp, the flight deck deck.cpp, the walk walk.cpp, the open Ring's air ring_air.cpp, the autoland into it
-// autoland.cpp, thrust vectoring tv.cpp, the sound barrier boom.cpp, the start points scene.cpp.
+// autoland.cpp, thrust vectoring tv.cpp, the sound barrier boom.cpp, the start points scene.cpp, the guard against flying
+// into the ground guard.cpp.
 
 #include "internal.h"
 
@@ -717,6 +718,31 @@ void pilot(State& s, const Local& L, double* throttle) {
 
 // ---- one step -----------------------------------------------------------------------------------
 
+void driveFollows(State& s, double throttle) {
+    s.thr += (throttle - s.thr) * (OC_DT / 0.4);
+    if ((throttle == 0 && s.thr < 1e-3) || s.prop <= 0) s.thr = 0;   // shut down, not idling forever
+    const double swivelTo = s.deck.dLag > 0 ? (s.deck.lagged += (clampd(s.nozzleCmd, 0, NOZZLE_MAX) - s.deck.lagged) * std::fmin(1.0, OC_DT / s.deck.dLag)) : s.nozzleCmd;
+    s.nozzle += clampd(clampd(swivelTo, 0, NOZZLE_MAX) - s.nozzle, -NOZZLE_RATE * OC_DT, NOZZLE_RATE * OC_DT);   // the swivel at its rate, after its lag if a test gives it one
+}
+
+void whoFlies(State& s, const Local& L, double* throttle) {
+    if (s.autoMode == OC_AUTO_CREW) crew(s, L, throttle);
+    else if (s.autoMode == OC_AUTO_APPROACH) approach(s, L, throttle);
+    else if (s.autoMode == OC_AUTO_RETURN) returnCrew(s, L, throttle);   // return.cpp
+    else if (s.autoMode == OC_AUTO_DOCK) dockCrew(s, L, throttle);       // dock.cpp
+    else if (s.autoMode == OC_AUTO_DECK || s.autoMode == OC_AUTO_TAKEOFF) deckCrew(s, L, throttle);   // deck.cpp
+    else if (s.autoMode == OC_AUTO_AUTOLAND) autolandCrew(s, L, throttle);   // autoland.cpp
+    else if (s.autoMode == OC_AUTO_SHOW) showCrew(s, L, throttle);       // show.cpp
+    else pilot(s, L, throttle);
+}
+
+// The crew takes up from where the craft is now, not from where it was called.
+void takesUpAfresh(State& s, const Local& L) {
+    if (s.autoMode == OC_AUTO_CREW) crewTakesUp(s, L);
+    else if (s.autoMode == OC_AUTO_RETURN) returnEngage(s);
+    fdHanded(s, s.autoMode);
+}
+
 void stepOnce(State& s) {
     if (dockRide(s)) { ++s.n; return; }   // docked, or wrecked on the ring: the ring carries the craft (dock.cpp)
     if (s.crashed) { ++s.n; return; }
@@ -729,31 +755,16 @@ void stepOnce(State& s) {
     // A crew called while the craft is past the stall waits for it to be brought back to flying (tv.cpp), and takes up from
     // there, not from where it was called: the attack it met then may have been any, and its guidance starts from it.
     bool waits = false;
-    if (s.autoMode != OC_AUTO_OFF && s.autoMode != OC_AUTO_SHOW && s.tv.flying) {
+    if (s.autoMode != OC_AUTO_OFF && s.autoMode != OC_AUTO_SHOW && s.tv.flying && !(s.guard.on && s.guard.minds)) {   // or, with the guard on, by the guard
         throttle = 1;
         waits = tvBack(s, L, &throttle);
-        if (!waits) {
-            throttle = 0;
-            s.nozzleCmd = 0;
-            if (s.autoMode == OC_AUTO_CREW) crewTakesUp(s, L);
-            else if (s.autoMode == OC_AUTO_RETURN) returnEngage(s);
-            fdHanded(s, s.autoMode);
-        }
+        if (!waits) { throttle = 0; s.nozzleCmd = 0; takesUpAfresh(s, L); }
     }
     if (waits) {}
-    else if (s.autoMode == OC_AUTO_CREW) crew(s, L, &throttle);
-    else if (s.autoMode == OC_AUTO_APPROACH) approach(s, L, &throttle);
-    else if (s.autoMode == OC_AUTO_RETURN) returnCrew(s, L, &throttle);   // return.cpp
-    else if (s.autoMode == OC_AUTO_DOCK) dockCrew(s, L, &throttle);       // dock.cpp
-    else if (s.autoMode == OC_AUTO_DECK || s.autoMode == OC_AUTO_TAKEOFF) deckCrew(s, L, &throttle);   // deck.cpp
-    else if (s.autoMode == OC_AUTO_AUTOLAND) autolandCrew(s, L, &throttle);   // autoland.cpp
-    else if (s.autoMode == OC_AUTO_SHOW) showCrew(s, L, &throttle);       // show.cpp
-    else pilot(s, L, &throttle);
+    else if (s.guard.on && (s.autoMode == OC_AUTO_OFF || s.guard.minds)) guardPilot(s, L, &throttle);   // kept out of the ground (guard.cpp)
+    else whoFlies(s, L, &throttle);
     fdAfter(s, L, throttle);
-    s.thr += (throttle - s.thr) * (OC_DT / 0.4);
-    if ((throttle == 0 && s.thr < 1e-3) || s.prop <= 0) s.thr = 0;   // shut down, not idling forever
-    const double swivelTo = s.deck.dLag > 0 ? (s.deck.lagged += (clampd(s.nozzleCmd, 0, NOZZLE_MAX) - s.deck.lagged) * std::fmin(1.0, OC_DT / s.deck.dLag)) : s.nozzleCmd;
-    s.nozzle += clampd(clampd(swivelTo, 0, NOZZLE_MAX) - s.nozzle, -NOZZLE_RATE * OC_DT, NOZZLE_RATE * OC_DT);   // the swivel at its rate, after its lag if a test gives it one
+    driveFollows(s, throttle);
     const double vsBefore = L.vs;
     integrate(s);
     ++s.n;
@@ -788,6 +799,7 @@ void startFlight() {
     tvReset(g);     // off: oc_tv sets it
     showReset(g);
     boomReset(g);
+    guardReset(g);  // off: oc_guard sets it
     hands.gearDown = 1;
     hands.brake = 1;
     const V3 fwd = site.e * std::sin(site.hdg) + site.n * std::cos(site.hdg);
@@ -900,6 +912,7 @@ void writeOut() {
     tvWriteOut(s);
     showWriteOut(s);
     boomWriteOut(s);
+    guardWriteOut(s);
     craftWriteOut(s);
 }
 
@@ -921,6 +934,7 @@ unsigned flightHash() {
     autolandHash(g, h);   // nothing until it is asked for
     tvHash(g, h);         // nothing with the mode off
     showHash(g, h);       // nothing but in the display
+    guardHash(g, h);      // nothing with the guard off
     return h;
 }
 

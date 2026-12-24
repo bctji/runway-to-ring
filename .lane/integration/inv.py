@@ -23,7 +23,7 @@ named = lambda L: [i for i in L if i[0]]
 bt = {i[1] for i in named(B)}; ot = {i[1] for i in named(O)}
 for c in git('log', '--format=%H', 'HEAD', '--', F).split(): bt |= {i[1] for i in named(items(git('show', c + ':' + F)))}
 def twin(i, L):
-    c = [(like(i, k) + (0.15 if k[0] == i[0] else 0), k) for k in named(L) if k[2] == i[2]]
+    c = [(like(i, k) + (0.15 if k[0] == i[0] else 0), k) for k in named(L) if k[2] == i[2] and not (k[0] != i[0] and any(t[0] == k[0] and t[2] == k[2] and like(t, k) > 0.8 for t in named(T)))]
     s, k = max(c, key=lambda x: x[0], default=(0, None)); return k if s > 0.62 else None
 num, todo, last = {}, [], None
 for i in named(T):   # which of ours each of the lane's is

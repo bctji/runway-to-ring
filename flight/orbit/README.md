@@ -95,7 +95,7 @@ From the tests (`test/test_orbit.cpp`), the crew's flight:
 | the wind | none unless set (`oc_wind`, "The wind" below): a field of height, place and time from a seed, the mean wind of MIL-F-8785C's log law near the ground up to a jet stream 10 to 12 km up, and von Kármán's gusts at that specification's intensities and lengths near the ground, its lengths above (the intensity there is the sketch's) | MIL-F-8785C; von Kármán; Kraichnan's random Fourier modes |
 | the craft | 60 t, half of it propellant; a delta lifting body, 150 m², 18 m span; Polhamus's lift for a slender delta, blending to Newtonian impact from Mach 1.5 to 5; past 34° of attack at low speed the vortices burst and it is a stalled plate ("Thrust vectoring", below); static and damping derivatives; three gear legs | ours; Polhamus's method; Wentz and Kohlman's burst |
 | the drive | 1.2 × the take-off weight, 706 kN, at 2,000 s of specific impulse: **the one fiction**. At 450 s, the best of chemical rockets, half the craft's mass in propellant would buy 3 km/s, a third of what orbit takes. Thrust follows the throttle with a 0.4 s lag | ours |
-| control | a rate loop by dynamic inversion, inside what the surfaces (by dynamic pressure), the small thrusters and the drive's gimbal can give; for a pilot who asks for it, thrust vectoring | ours |
+| control | a rate loop by dynamic inversion, inside what the surfaces (by dynamic pressure), the small thrusters and the drive's gimbal can give; for a pilot who asks for it, thrust vectoring; and unless they switch it off, a guard that will not let them hit the ground | ours |
 | the crew | take-off, climb, a pitch schedule through the air, then a cut-down version of the Shuttle's powered explicit guidance: the sine of the thrust's elevation linear in time, solved each step so that the burn ends at the Ring's height with no climb left and a round orbit's speed | ours, after the Shuttle's method |
 | the Ring | 5 km in radius, a 1 km band, spinning at 0.0443 rad/s for 1 g at the floor; a roof 300 m above it, six spokes, a hub with its port 350 m out along the axis. In a round 500 km orbit in the crew's plane, 25 km ahead of where the crew arrives: the core flies the crew once at reset to find that place. Its axis is fixed among the stars, as a spinning wheel's is | ours |
 | the Sun, the Moon and the stars | where they really are on 12 November 2026 from 19:00 UTC, one in the afternoon at KDFW, or on another date; they move with the flight's clock. The Moon's face painted from the real maria and craters; 8,615 real stars ("The Sun and the Moon", below) | Meeus's methods; the IAU's Gazetteer; Wikidata |
@@ -112,7 +112,7 @@ The core is one program in parts, each with its own header, readouts and tests: 
 (the flight, the crew to orbit, the approach), `return.cpp` (the flight home), `dock.cpp` (docking and
 contact with the Ring), `deck.cpp` (the flight deck, and the craft as a jet), `fd.cpp` (the flight
 director), `wind.cpp` (the wind), `ring_air.cpp` (the open Ring's air), `ring_wind.cpp` (a wind over its floor),
-`autoland.cpp` (the autoland), `tv.cpp` (thrust vectoring), `show.cpp` (its display), `craft.cpp` (what the craft's drawing asks), `boom.cpp` (the sound barrier), `walk.cpp` (a person inside the
+`autoland.cpp` (the autoland), `tv.cpp` (thrust vectoring), `show.cpp` (its display), `guard.cpp` (the guard against flying into the ground), `craft.cpp` (what the craft's drawing asks), `boom.cpp` (the sound barrier), `walk.cpp` (a person inside the
 Ring), `scene.cpp` (the start points); `internal.h` is what they share. The
 page is the same: `web/src/main.js` flies and draws, and each further part is a module of its own
 (`web/src/features.js` lists them and says what each may do). The Ring's shape is one set of numbers,
@@ -2343,6 +2343,78 @@ back at 50 m/s, against 9.9 for the normal law's best of 728 ways, which never s
 It is a sketch's idea of the thing: no real craft's aerodynamics are in it, and it is kinder than a real one. Its vortices
 burst at once and the same on both sides; a real wing's lag the nose, and a real nose at 50° pulls to one side by itself
 (`INVARIANTS.md`, GV1 to GV10).
+
+### The guard
+
+The owner's idea, from a fighter game of their childhood whose fly-by-wire would not let you fly into the ground. Here it is
+on for whoever flies: throw the craft about over Dallas at 60 m, upside down, in thrust vectoring, with the throttle shut, and
+it will not hit the ground. It waits until the last moment at which a recovery still clears it, then takes the craft, turns
+the lift upright and pulls with all there is, and gives it back as soon as the path is safe. Hold the nose down on purpose for
+ten minutes and the craft skims the ground like a skipped stone. Fly well and it is never met.
+
+Shift-G or GUARD switches it, `?guard=off` starts the page without it, and the browser remembers. Off, the ground is real.
+As the seconds run out in which you could still pull out yourself, two arcs close on each other on the ground's side of the
+mark of the way you go; when they meet it has the craft, and they hold it, arrowheads running the way it is being taken.
+
+**What it is** (`core/guard.cpp`, `core/orbit_guard.h`). A control law: nothing learned, nothing remembered but a few numbers in
+the state. It knows one recovery and asks one question each step: if the pilot's step is taken, and the recovery is flown
+from where that leads, does every part of the craft stay clear of the ground? If so, the step stands. If not, the recovery's
+step is flown instead, and that is a step along a path already found clear. So a safe state is always followed by a safe one,
+whatever the hands do, and the guard never has to guess what they will do next. The header gives the argument in full, and
+what it rests on. Three things follow. It can wait until the last moment, because the last moment is what it works out. It
+does not care how the craft is flown: the stick, the lever, thrust vectoring switched on and off in the middle of a figure are
+all just the state they lead to. And it cannot promise to save a flight it was switched on in too late: then it flies the best
+it has, and says that it may not be enough.
+
+**The recovery.** With speed, the wing's: the lift rolled upright by the way round that has less to do, counting the roll the
+craft already has, no faster than the craft can hold itself in, and up to 9 g, the drive's swivel helping. Slow, sideways or
+tail first there are three to choose from, and it takes the best: the nose into the wind and then the pull, from two speeds,
+or the thrust pointed straight up by the least turn there is. It turns the craft on the drive's gimballed bells, as thrust
+vectoring does, whether that mode is on or not. It is looked at again ten times a second as it is flown.
+
+**The look ahead** is a model of the craft of its own: six degrees of freedom, the force model's own expressions, the bells with
+their travel and their rate, one evaluation a step and long steps where little changes: some fifteen of them to a look with the
+craft thrown about. Against the core flying the same recovery, over 3,600 states thrown any way and tumbling, none came lower
+than the look said by more than the clearance it keeps for its own errors: 3 m and 3 % of the height a recovery takes, 8 % for
+a slow one, more in a wind. The furthest any fell short was 9.4 m.
+
+**Landings are not crashes.** With the wheels down it lets the craft down onto any ground, and takes only a touch the gear would
+not bear (over 6.5 m/s of sink; the gear breaks at 8), a wing or the tail about to scrape, or a dive: a dive on its wheels is
+still a dive. A landing never flared, or 25° banked, it sets down itself. On its wheels the craft is the pilot's, but that it
+cannot be stood on its nose, sat on its tail or skidded over a wing.
+
+**A crew called in trouble.** Space in a dive used to be a wreck as often as not, for a crew holds the attitude it is handed. With
+the guard on, the crew waits while the craft is brought level, and is watched as the pilot was until the ground is out of its
+reach. A crew that begins its own flight is left alone, to the bit.
+
+Measured by the tests (`test/test_guard.cpp`, 24; `web/test/guard.test.mjs`, 7), the hands thrown from a seed: keys held for
+seconds, a stick anywhere, the throttle shut, wide open, the stick held forward:
+
+| | |
+|---|---|
+| the normal law, from 60, 200 and 1,500 m, some with the gear lever thrown too: 1,270 flights, 22 hours | none crashed, nothing touched; 0.94 m at the least, 2.99 with the wheels left up; taken 4 times a minute, flown 14 % of the time, 9.7 g at most |
+| thrust vectoring kept on, or switched on and off in the middle of it, from 60 and 200 m: 1,000 flights, 17 hours | none crashed, nothing touched; 0.44 m at the least with the gear lever thrown, 2.51 without; taken 8 times a minute, flown 25 % of the time |
+| all of it mixed, winds among it, from other seeds, flown once and apart from the tests: 1,548 flights, 48 of them ten minutes long | none crashed, nothing touched |
+| crews called and taken back at random while the craft is thrown about: 1,294 calls in 300 flights | none crashed; without the guard, 69 of 100 flights did |
+| 2,100 upsets, any attitude, tumbling, 40 to 900 m up | 1,647 saved; of the rest, 452 that nothing else tried saves either, 1 that another way would have |
+| the promise itself, over 255,633 steps of the pilot's in both laws | a recovery from there always kept 2.77 m or more |
+| the stick held forward for ten minutes, the throttle open, at 0.4, shut | 169, 92 and 113 skips; 5.0, 4.4 and 3.8 m clear at the least, 105 m up at the most |
+| until the tank is dry: 40 flights of ten minutes | none crashed; 24 ran dry, and 17 of those stand on their wheels at the end; the hardest touch 6.5 m/s |
+| winds of strength 1, 2 and 3, gusts and all | nothing touched; 5.5, 5.6 and 8.7 m at the least; 10.1, 10.6 and 10.7 g |
+| landings that crash without it: 5 and 7° never flared, the nose pushed down at the last, 25° of bank | down at 1.7 to 2.8 m/s |
+| rolling out with everything thrown about, 80 times | 55 go over without it, none with it |
+| a good pilot, light and heavy, 33 flights: level at 30, 12 and 8 m and 200 m/s, dives at 20 and 45° pulled out 60 m up, banked 75° at 40 m, approaches flared, touches at 5.5 and 6 m/s, take-offs pulled hard | never met it, and flew to the bit as without it |
+| given back | the turn changes by 69 °/s² at the most, the load by 1.0 g in the next tenth of a second |
+
+**What it costs.** Nothing it can help far from the ground: it works out how long hands could take to use up the height that is
+left, and looks again then. Level at 200 m it looks 1.7 times a second. Near the ground in thrust vectoring, where a hair can
+decide which way round a recovery goes, it looks at every step: some 56 µs a step on this machine, 3 ms of work in a second of
+flight, where the step alone takes 4 µs.
+
+**What it does not do.** Gusts it cannot know, only leave room for. With no thrust left it glides the craft down to the softest
+arrival there is, and says that it cannot save everything. It asks for the ground's height at a place through one function,
+which is nought everywhere today; mountains would need it to turn away as well as up. The Ring is not guarded yet
+(`INVARIANTS.md`, GK1 to GK7).
 
 ### Rigour
 
