@@ -399,13 +399,13 @@ const SHADE = /* glsl */ `
   void main() {
     vec2 uv = vNdc * 0.5 + 0.5;
     vec4 c = texture(uTones, uv);
-    float h = texture(uHighs, uv).r, rise = max(uToSun.z, 0.1) / max(length(uToSun.xy), 1e-3) / ${TALL.toFixed(1)}, shade = 0.0;
+    float h = textureLod(uHighs, uv, 0.0).r, rise = max(uToSun.z, 0.1) / max(length(uToSun.xy), 1e-3) / ${TALL.toFixed(1)}, shade = 0.0;
     vec2 to = uToSun.xy / max(length(uToSun.xy), 1e-3) / (2.0 * uAt.z);   // a metre toward the Sun, in the map
     for (int i = 1; i <= 7; i++) {
       float far = uAt.w * float(i) * (0.55 + 0.15 * float(i));
-      shade = max(shade, smoothstep(0.0, 0.03 + 0.5 * uAt.w * rise, texture(uHighs, uv + to * far).r - h - far * rise));
+      shade = max(shade, smoothstep(0.0, 0.03 + 0.5 * uAt.w * rise, textureLod(uHighs, uv + to * far, 0.0).r - h - far * rise));
     }
-    float turned = clamp((texture(uHighs, uv - to * uAt.w).r - texture(uHighs, uv + to * uAt.w).r) * ${(TALL / 2).toFixed(1)} / uAt.w * 0.45, -0.3, 0.34);
+    float turned = clamp((textureLod(uHighs, uv - to * uAt.w, 0.0).r - textureLod(uHighs, uv + to * uAt.w, 0.0).r) * ${(TALL / 2).toFixed(1)} / uAt.w * 0.45, -0.3, 0.34);
     vec3 t = c.rgb * c.rgb * (1.0 - uToSun.w * 0.62 * shade) * (1.0 + uToSun.w * turned * (1.0 - shade));
     outTone = vec4(sqrt(t), c.a);
   }
