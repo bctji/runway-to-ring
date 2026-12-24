@@ -8,7 +8,10 @@ import * as THREE from 'three';
 import { AIR_GLSL } from './earth-air.js';
 import { PRINT_GLSL, SKY_VIEW_GLSL } from './earth-sky.js';
 import { RE } from './frames.js';
+import { FoamMap } from './sea-foam.js';
 import { CARRIED, GREAT, GREAT_LONG, GULF, REACH, SEA_WAVES, STEEPNESS, TO_SHORE } from './sea-level.js';
+import { SmallWaves } from './sea-small.js';
+import { FINEST } from './sea-spectrum.js';
 
 const f = (x) => { const t = String(x); return /[.e]/.test(t) ? t : `${t}.0`; };
 export const RIPPLES = 14;
@@ -102,6 +105,21 @@ export const WAVES_GLSL = /* glsl */ `
   }
 `;
 
+// The small waves (sea-small.js), read off their three tiles at g, m from the eye's place on the water.
+export const SMALL_GLSL = /* glsl */ `
+  uniform sampler2D uSmall0;
+  uniform sampler2D uSmall1;
+  uniform sampler2D uSmall2;
+  uniform vec4 uTile[3];          // the tile's ways, as a turn's cosine and sine; a metre as a share of it; the variance of its slopes
+  uniform vec4 uTileAt[3];        // the eye's place in it; the levels of its copies between which its waves are averaged away
+  vec2 tileAt(int i, vec2 g) { vec4 t = uTile[i]; return vec2(t.x * g.x + t.y * g.y, -t.y * g.x + t.x * g.y) * t.z + uTileAt[i].xy; }
+  // how far they fold the surface, over a texel so wide
+  float smallFold(vec2 g, float wide) {
+    vec4 a = textureLod(uSmall0, tileAt(0, g), log2(max(wide * uTile[0].z * float(textureSize(uSmall0, 0).x), 1.0)));
+    return a.z + a.w;
+  }
+`;
+
 const VERTEX = /* glsl */ `
   attribute vec2 aAt;            // how far round the fan, 0 to 1, and how far out
   uniform vec4 uFan;             // the first ring's radius and the last's, m; the fan's middle and its half width, rad
@@ -157,8 +175,22 @@ const VERTEX = /* glsl */ `
 
 const FRAGMENT = /* glsl */ `
   precision highp float;
-  #define RIPPLES ${RIPPLES}
-  uniform vec4 uRipple[RIPPLES];
+  #if SMALL
+    ${SMALL_GLSL}
+  #else
+    #define RIPPLES ${RIPPLES}
+    uniform vec4 uRipple[RIPPLES];
+  #endif
+  #if FOAM
+    uniform sampler2D uFoam0;
+    uniform sampler2D uFoam1;
+    uniform vec4 uFoamAt[2];      // the eye's place in each map; a metre as a share of it; half its size, m
+    uniform vec2 uFoamMid[2];     // m from there to its middle
+    uniform vec4 uLace;           // the eye's place in the lace's pattern, coarse and fine
+    uniform highp sampler3D uGrain;
+    uniform float uGrainN;
+    uniform float uTime;
+  #endif
   uniform vec3 uEyeUp;
   uniform vec3 uOne;
   uniform vec3 uTwo;
@@ -189,7 +221,11 @@ const FRAGMENT = /* glsl */ `
     float t = length(vRel);
     vec3 d = vRel / t, up = normalize(uEyeUp * (RE + uEyeHigh) + vRel);
     vec2 gx = dFdx(vG), gy = dFdy(vG);
-    float much = seaShare(vG), lost = uRough, lifted = 0.0, on = 9.0, drawn = 1.0;
+    #if SMALL
+      float much = seaShare(vG), lost = ${f(FINEST)}, lifted = 0.0, on = 9.0, drawn = 1.0;
+    #else
+      float much = seaShare(vG), lost = uRough, lifted = 0.0, on = 9.0, drawn = 1.0;
+    #endif
     vec2 at_ = vG, hill = vec2(0.0), p = vec2(1e6);
     WHEN(uGreat.z > 0.0) {
       p = alongAside(vG);
@@ -199,6 +235,9 @@ const FRAGMENT = /* glsl */ `
       at_ -= SHOREWARD * greatCarried(on, p.y);
       drawn = 1.0 + max(0.0, lifted) / ${f(GULF.depth)};   // the waves on it are drawn together, as the water under them stands up
     }
+    #if SMALL
+      vec2 uv0 = tileAt(0, at_), uv1 = tileAt(1, at_), uv2 = tileAt(2, at_), dx0 = dFdx(uv0), dy0 = dFdy(uv0), dx1 = dFdx(uv1), dy1 = dFdy(uv1), dx2 = dFdx(uv2), dy2 = dFdy(uv2);
+    #endif
 
     // the solid waves: height and slope; a wave a pixel is too wide for goes to the roughness
     float c = 0.0, s = 0.0, ck = 0.0, sk = 0.0;
@@ -215,15 +254,40 @@ const FRAGMENT = /* glsl */ `
     }
     float high = much * (c + 0.5 * much * (c * ck - s * sk));
     vec2 slope = much * (-sd + 0.5 * much * (-sd * ck - c * skd - cd * sk - s * ckd));
-    // the ripples: slope alone
-    float still = mix(0.35, 1.0, much);
-    for (int i = 0; i < RIPPLES; i++) {
-      vec2 k2 = uRipple[i].xy;
-      float k = length(k2), wide = abs(dot(k2, gx)) + abs(dot(k2, gy)), keep = 1.0 - smoothstep(0.8, 2.8, wide), a = uRipple[i].z * still;
-      lost += (1.0 - keep * keep) * 0.5 * a * a * k * k;
-      if (keep <= 0.0) continue;
-      slope -= k2 * (a * keep * sin(dot(k2, at_) + uRipple[i].w));
-    }
+    // the small waves: slope alone
+    float still = mix(0.35, 1.0, much), white = 0.0, lace = 0.0;
+    #if SMALL
+      for (int i = 0; i < 3; i++) {
+        vec2 uv = i == 0 ? uv0 : i == 1 ? uv1 : uv2, dx = i == 0 ? dx0 : i == 1 ? dx1 : dx2, dy = i == 0 ? dy0 : i == 1 ? dy1 : dy2;
+        vec4 w = i == 0 ? textureGrad(uSmall0, uv, dx, dy) : i == 1 ? textureGrad(uSmall1, uv, dx, dy) : textureGrad(uSmall2, uv, dx, dy);
+        w *= still;
+        vec2 l = clamp(w.xy / max(vec2(1.0) - 0.75 * w.zw, vec2(0.35)), vec2(-1.6), vec2(1.6)), t2_ = uTile[i].xy;   // folded together, a crest is steeper than it was
+        slope += vec2(t2_.x * l.x - t2_.y * l.y, t2_.y * l.x + t2_.x * l.y);
+        // as wide as the card's own filter takes it: by the narrow way of the pixel's foot, up to so many times as long as it is wide
+        float n_ = float(textureSize(uSmall0, 0).x), a_ = length(dx) * n_, b_ = length(dy) * n_, lod = log2(max(max(min(a_, b_), max(a_, b_) / SMALL_LONG), 1e-3));
+        lost += still * still * uTile[i].w * clamp((lod - uTileAt[i].z) / (uTileAt[i].w - uTileAt[i].z), 0.0, 1.0);
+      }
+    #else
+      for (int i = 0; i < RIPPLES; i++) {
+        vec2 k2 = uRipple[i].xy;
+        float k = length(k2), wide = abs(dot(k2, gx)) + abs(dot(k2, gy)), keep = 1.0 - smoothstep(0.8, 2.8, wide), a = uRipple[i].z * still;
+        lost += (1.0 - keep * keep) * 0.5 * a * a * k * k;
+        if (keep <= 0.0) continue;
+        slope -= k2 * (a * keep * sin(dot(k2, at_) + uRipple[i].w));
+      }
+    #endif
+    #if FOAM
+      // the foam on it, off the fine map near by and the wide one further off; whole where it is new, lace where it is old
+      vec2 off0 = abs(at_ - uFoamMid[0]) / uFoamAt[0].w, off1 = abs(at_ - uFoamMid[1]) / uFoamAt[1].w;
+      float near_ = 1.0 - smoothstep(0.80, 0.97, max(off0.x, off0.y)), there = 1.0 - smoothstep(0.80, 0.97, max(off1.x, off1.y)), foot = sqrt(length(gx) * length(gy)), wide_ = max(length(gx), length(gy));
+      vec2 foam = textureLod(uFoam1, uFoamAt[1].xy + at_ * uFoamAt[1].z, 0.0).rg * there;
+      foam = mix(foam, textureLod(uFoam0, uFoamAt[0].xy + at_ * uFoamAt[0].z, 0.0).rg, near_);
+      float l1 = textureLod(uGrain, vec3(uLace.xy + at_ / 5.3, uTime * 0.021), log2(max(foot * uGrainN / 5.3, 1.0))).b, l2 = textureLod(uGrain, vec3(uLace.zw + at_ / 1.31, uTime * 0.05), log2(max(foot * uGrainN / 1.31, 1.0))).b;
+      float web = 1.0 - (0.62 * l1 + 0.38 * l2), soft = 0.10 + 0.55 * smoothstep(0.4, 5.0, wide_);
+      lace = smoothstep(1.0 - foam.y - soft, 1.0 - foam.y + soft, web * 0.86) * smoothstep(0.02, 0.3, foam.y);
+      white = max(foam.x * smoothstep(0.10, 0.5, web + 0.5 * foam.x), 0.62 * lace);
+      lost += 0.06 * white;
+    #endif
     // what the great wave draws together stands steeper along its way; and its own slope
     slope += SHOREWARD * (drawn - 1.0) * dot(slope, SHOREWARD) + SHOREWARD * hill.x + vec2(SHOREWARD.y, -SHOREWARD.x) * hill.y;
     vec2 lean = slope * uToGulf;   // along the eye's own two level ways
@@ -277,7 +341,10 @@ const FRAGMENT = /* glsl */ `
       mirrored = mix(0.045 * sky + 0.02 * sun, mirrored, open_);
     }
     through += sun * vec3(0.004, 0.050, 0.040) * crest * against * (1.0 - fres);
+    // foam is white, and hides the mirror; the water under it is full of air, and paler
+    body += vec3(0.010, 0.034, 0.036) * lace;
     vec3 back = (1.0 - fres) * body * (sun * max(mus, 0.0) + sky) / PI + through + fres * mirrored + sun * glint;
+    back = mix(back, 0.80 * (sun * max(dot(n, uSun) * 0.7 + 0.3 * mus, 0.0) + sky * (0.75 + 0.25 * dot(n, up))) / PI + 0.5 * through, white);
 
     // the air before it: what of the whole ray's light lies nearer than it does
     vec3 light = uSunE * skyLight(d, true, dot(d, uSun), T);
@@ -335,7 +402,10 @@ export function heightsDrawn(renderer, uniforms, at, apart) {
 export class Water {
   // air: the globe's own uniforms (earth.uniforms), taken by reference, so that it is lit and hazed as the globe is this frame
   // ridge: the great wave's strips, along it and across
-  constructor(air, { around = 192, out = 320, ridge = [200, 72] } = {}) {
+  // small: texels a side of the small waves' tiles, and foam: of the foam's maps (0: the ripples, and no foam); both want a card that can draw into halves
+  constructor(renderer, air, waves, { around = 192, out = 320, ridge = [200, 72], small = 256, foam = 512, anisotropy = 4 } = {}) {
+    this.small = small ? new SmallWaves(renderer, small, anisotropy) : null;
+    if (this.small && !this.small.canFloat) this.small = null;
     const take = ['uAirT', 'uAirM', 'uAirE', 'uSkyView', 'uSkyR', 'uSkyS', 'uSkyT', 'uUp', 'uSunFlat', 'uSun', 'uSunE', 'uGain', 'uLook'];
     for (const n of take) if (!air[n]) throw new Error(`the globe has no ${n}: the sea cannot be lit as it is`);
     this.uniforms = {
@@ -348,8 +418,22 @@ export class Water {
       uGulfE: { value: new THREE.Vector3(1, 0, 0) }, uGulfN: { value: new THREE.Vector3(0, 0, -1) }, uGulfU: { value: new THREE.Vector3(0, 1, 0) }, uRidge: { value: new THREE.Vector2(0, 100) },
       uToGulf: { value: new THREE.Matrix2() }, uEyeHigh: { value: 1 }, uRough: { value: 0.03 }, uShown: { value: 1 },
     };
+    this.foam = null;
+    if (this.small) {
+      const r = this.small.reads(), U = this.uniforms, own = {
+        uSmall0: { value: r[0].texture }, uSmall1: { value: r[1].texture }, uSmall2: { value: r[2].texture },
+        uTile: { value: r.map((t) => new THREE.Vector4(Math.cos(t.turn), Math.sin(t.turn), t.per, t.variance)) }, uTileAt: { value: r.map((t) => new THREE.Vector4(0, 0, t.from, t.to)) },
+      };
+      Object.assign(U, own);
+      if (foam) {
+        this.foam = new FoamMap(U, air.uGrain, { waves: WAVES_GLSL, small: SMALL_GLSL }, own, foam);
+        this.foam.turns(waves);
+        Object.assign(U, { uFoam0: { value: null }, uFoam1: { value: null }, uFoamAt: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uFoamMid: { value: [new THREE.Vector2(), new THREE.Vector2()] }, uLace: { value: new THREE.Vector4() }, uGrain: air.uGrain, uGrainN: air.uGrainN, uTime: { value: 0 } });
+      }
+    }
+    const drawn = { SMALL: this.small ? 1 : 0, FOAM: this.foam ? 1 : 0, SMALL_LONG: anisotropy.toFixed(1) };
     const made = (grid, defines, name, renderOrder, own = {}) => {
-      const m = new THREE.Mesh(fan(...grid), new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...this.uniforms, ...own }, defines, transparent: true, depthWrite: true, side: THREE.DoubleSide }));
+      const m = new THREE.Mesh(fan(...grid), new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...this.uniforms, ...own }, defines: { ...drawn, ...defines }, transparent: true, depthWrite: true, side: THREE.DoubleSide }));
       return Object.assign(m, { frustumCulled: false, renderOrder, name });
     };
     this.level = made([around, out], { RIDGE: 0 }, 'sea.water', -11);   // first, for the ridge's edges are blended over it
@@ -360,5 +444,19 @@ export class Water {
     this.mesh.add(this.level, this.ridge);
   }
 
-  dispose() { this.mesh.removeFromParent(); for (const m of [this.level, this.ridge]) { m.geometry.dispose(); m.material.dispose(); } }
+  // What is worked out ahead of the picture: the small waves and the foam at a time. at: the eye's place on the water, m, in doubles (the great wave's
+  // carrying taken back); ahead: the way it looks, m; stirs: what else stirs the water (sea-foam.js).
+  before(renderer, t, at, ahead, stirs) {
+    if (!this.small) return;
+    const U = this.uniforms, frac = (v) => v - Math.floor(v);
+    this.small.draw(renderer, t);
+    this.small.reads().forEach((r, i) => { const c = Math.cos(r.turn), s = Math.sin(r.turn), v = U.uTileAt.value[i]; v.x = frac((c * at[0] + s * at[1]) * r.per); v.y = frac((-s * at[0] + c * at[1]) * r.per); });
+    if (!this.foam) return;
+    this.foam.draw(renderer, t, at, ahead, stirs);
+    this.foam.reads(at).forEach((r, i) => { U[`uFoam${i}`].value = r.texture; U.uFoamAt.value[i].set(r.eye[0], r.eye[1], r.per, r.half); U.uFoamMid.value[i].set(...r.middle); });
+    U.uLace.value.set(frac(at[0] / 5.3), frac(at[1] / 5.3), frac(at[0] / 1.31), frac(at[1] / 1.31));
+    U.uTime.value = t % 4096;
+  }
+
+  dispose() { this.small?.dispose(); this.foam?.dispose(); this.mesh.removeFromParent(); for (const m of [this.level, this.ridge]) { m.geometry.dispose(); m.material.dispose(); } }
 }
