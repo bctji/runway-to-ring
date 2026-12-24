@@ -6,7 +6,7 @@
 // TEST: the_shape
 // TEST: the_values
 // TEST: the_column
-// TEST: held_by_the_spin
+// TEST: held_by_a_field
 // TEST: at_rest_in_the_ring
 // TEST: the_open_world_far_away
 // TEST: the_walls_stay_under_a_craft
@@ -103,24 +103,27 @@ void theFloor() {
     CHECK(std::fabs(q.a[OC_AIR_SOUND] - 340.294) < 1e-3, "sound at %.4f m/s", q.a[OC_AIR_SOUND]);
 }
 
-// RA2: the density never rises with height and never steps; from the layer's top up, outside the band and outside the
+// RA2: the density never rises with height and never steps, nor does how fast it falls; from the layer's top up, outside the band and outside the
 // hull there is no air at all, to the last bit, and none where the question is not a number.
 void theShape() {
-    double last = sigma(-10), step = 0;
+    double last = sigma(-10), step = 0, fell = 0, kink = 0;
     int rose = 0, left = 0;
     for (int mm = -10000; mm <= 1000000; ++mm) {
         const double h = mm / 1000.0, s = sigma(h);
         rose += s > last;
         step = std::fmax(step, last - s);
+        if (h > 0.001) kink = std::fmax(kink, std::fabs(last - s - fell));   // over the floor
+        fell = last - s;
         left += h >= OC_AIR_TOP_M && s != 0;
         last = s;
     }
-    std::printf("  over -10 m to 1 km by the millimetre: the greatest fall in one %.3g of the floor's density\n", step);
+    std::printf("  over -10 m to 1 km by the millimetre: the greatest fall in one %.3g of the floor's density, and the greatest change of that %.2g\n", step, kink);
+    CHECK(kink < 1e-9, "how fast it falls steps by %.3g in a millimetre", kink);
     CHECK(rose == 0, "the density rises with height at %d places", rose);
     CHECK(step < 1e-4, "a step of %.3g in a millimetre", step);
     CHECK(left == 0, "air left at %d places over the top", left);
     const double nan = std::numeric_limits<double>::quiet_NaN(), inf = std::numeric_limits<double>::infinity(), half = OC_RING_WIDTH_M / 2;
-    const double none[][2] = {{50, 0}, {1e9, 0}, {inf, 0}, {nan, 0}, {10, nan}, {10, half + 1e-6}, {10, -half - 1e-6}, {R - OC_RING_HULL_M - 1e-6, 0}, {-inf, 0}};
+    const double none[][2] = {{OC_AIR_TOP_M, 0}, {1e9, 0}, {inf, 0}, {nan, 0}, {10, nan}, {10, half + 1e-6}, {10, -half - 1e-6}, {R - OC_RING_HULL_M - 1e-6, 0}, {-inf, 0}};
     for (const double* p : none) {
         const Air q = air(p[0], p[1]);
         CHECK(q.a[OC_AIR_RHO] == 0 && q.a[OC_AIR_PRESSURE] == 0 && q.a[OC_AIR_SIGMA] == 0, "air at h %g, y %g", p[0], p[1]);
@@ -129,45 +132,44 @@ void theShape() {
     CHECK(sigma(10, half) == sigma(10) && sigma(10, -half) == sigma(10) && sigma(-1) == 1, "the air does not reach the walls, or a tyre pressed into the deck");
 }
 
-// RA3: the specification's table (2.2).
+// RA3: the specification's table (2.2); and the heights at which the owner said how much there is to be (DEEP_AIR.md).
 void theValues() {
-    const double want[][2] = {{0, 1}, {1.7, 0.99980}, {10, 0.99882}, {20, 0.99763}, {30, 0.99646}, {35, 0.76824}, {40, 0.34823}, {45, 0.08493}, {48, 0.02005}, {49, 0.00836}, {50, 0}};
+    const double want[][2] = {{0, 1}, {1.7, 0.97759}, {10, 0.87517}, {20, 0.76590}, {30, 0.67019}, {50, 0.51263}, {60, 0.44789}, {80, 0.34068}, {100, 0.25713}, {150, 0.11895}, {200, 0.04474}, {250, 0.00956}, {280, 0.00139}, {300, 0}};
+    const double said[][2] = {{0, 1}, {50, 0.5}, {60, 0.45}, {100, 0.25}, {200, 0.05}, {300, 0}};
+    for (const double* w : said) CHECK(std::fabs(sigma(w[0]) - w[1]) <= 0.013, "at %g m, %.3f where about %.2f was asked for", w[0], sigma(w[0]), w[1]);
+    CHECK(sigma(10) >= 0.87, "at 10 m only %.3f", sigma(10));
     for (const double* w : want) CHECK(std::fabs(sigma(w[0]) - w[1]) <= 1e-5, "at %g m, %.6f against %.5f", w[0], sigma(w[0]), w[1]);
 }
 
-// RA4: the column over a square metre of floor, by quadrature, against the closed form of its two parts and the
-// specification's 47.11 kg.
+// RA4: the column over a square metre of floor, by quadrature, against its closed form and the specification's 85.01 kg.
 void theColumn() {
     double column = 0;
     const int n = 200000;
     for (int i = 0; i < n; ++i) column += air((i + 0.5) * OC_AIR_TOP_M / n).a[OC_AIR_RHO] * OC_AIR_TOP_M / n;
-    // the plateau: to the fifth decimal its fall is a straight line, e^-x less x's square; the skin: a Gaussian's half, by erf
-    const double H = OC_AIR_GAS * OC_AIR_TEMP_K / (W * W * R), P = OC_AIR_PLATEAU_M, D = OC_AIR_TOP_M - P, d = OC_AIR_SKIN_M;
-    const double flat = H * (1 - std::exp(-P / H)) + P * P * P / (6 * R * H);
-    const double tail = std::exp(-D * D / (2 * d * d));
-    const double skin = std::exp(-(P / H) * (1 - P / (2 * R))) * (d * std::sqrt(M_PI / 2) * std::erf(D / (d * std::sqrt(2.0))) - D * tail) / (1 - tail);
-    const double want = 1.225 * (flat + skin);
+    // the powers of the height under the exponential, each by parts from the one before: in u = h / 75 m, to the top at 4
+    double power[9], u = OC_AIR_TOP_M / OC_AIR_SCALE_M, up = 1;
+    power[0] = 1 - std::exp(-u);
+    for (int k = 1; k < 9; ++k) { up *= u; power[k] = k * power[k - 1] - up * std::exp(-u); }
+    const double want = 1.225 * OC_AIR_SCALE_M * (power[0] - 2 * power[4] / std::pow(u, 4) + power[8] / std::pow(u, 8));
     std::printf("  %.4f kg over each square metre; in closed form %.4f\n", column, want);
     CHECK(std::fabs(column / want - 1) < 1e-6, "%.6f against %.6f", column, want);
-    CHECK(std::fabs(column - 47.11) < 0.005, "%.4f against the specification's 47.11", column);
+    CHECK(std::fabs(column - 85.01) < 0.005, "%.4f against the specification's 85.01", column);
 }
 
-// The plateau is held by the spin and by nothing else: its pressure falls with height as the weight of the air above
-// it does, dp/dh = -rho w^2 r, all the way up; in the skin the field holds more, so there it falls faster.
-void heldByTheSpin() {
-    double worst = 0, least = 1e30;
+// The one fiction, and its size: air of one temperature, its pressure its density's by the gas law at every height, thins a
+// hundred times as fast as the spin's pull would have it, so a field holds it, never less than a hundred times that pull.
+void heldByAField() {
+    double least = 1e30, most = 0, gas = 0;
     const double e = 1e-3;
-    for (double h = 0.5; h < OC_AIR_PLATEAU_M - 0.01; h += 0.5) {
-        const double slope = (air(h + e).a[OC_AIR_PRESSURE] - air(h - e).a[OC_AIR_PRESSURE]) / (2 * e), weight = air(h).a[OC_AIR_RHO] * W * W * (R - h);
-        worst = std::fmax(worst, std::fabs(slope / -weight - 1));
-    }
-    for (double h = OC_AIR_PLATEAU_M + 1; h < OC_AIR_TOP_M - 0.01; h += 0.5) {
+    for (double h = 0.5; h < OC_AIR_TOP_M - 1; h += 0.5) {
         const double slope = (air(h + e).a[OC_AIR_PRESSURE] - air(h - e).a[OC_AIR_PRESSURE]) / (2 * e), weight = air(h).a[OC_AIR_RHO] * W * W * (R - h);
         least = std::fmin(least, -slope / weight);
+        if (h < 200) most = std::fmax(most, -slope / weight);
+        gas = std::fmax(gas, std::fabs(air(h).a[OC_AIR_PRESSURE] / (air(h).a[OC_AIR_RHO] * OC_AIR_GAS * OC_AIR_TEMP_K) - 1));
     }
-    std::printf("  the plateau's pressure falls as its weight to %.1e; in the skin the field holds at least %.0f times the pull\n", worst, least);
-    CHECK(worst < 1e-6, "the plateau is not in balance: %.3g off", worst);
-    CHECK(least > 100, "the skin holds only %.1f times the pull", least);
+    std::printf("  one gas at one temperature to %.0e; the field holds it with %.0f times the pull at the least, %.0f under the fix\n", gas, least, most);
+    CHECK(gas < 3e-8, "p is not rho R T: %.3g off", gas);
+    CHECK(least > 100, "the field holds only %.1f times the pull", least);
 }
 
 // The craft at rest in the Ring's frame, h m over the floor and y along the axis, a third of the way round.
@@ -1075,7 +1077,7 @@ void theWingsRideTheSkin() {
     std::printf("  50 s on the wings, from %.0f m/s to %.0f: %.1f to %.1f m up, the pitch over the floor held to %.2f deg while its level turned %.0f; it feels %.3f g on the mean against a pull of %.3f\n", 100.0, -dk(OC_DECK_ALONG), lo, hi,
                 held / DEG, turned / DEG, felt / n / oc::G0, weight / n / oc::G0);
     CHECK(get(OC_CRASHED) == 0 && law == n, "struck %s; the air law had it for %d of %d steps", hitName(hit()), law, n);
-    CHECK(lo > OC_AIR_PLATEAU_M && hi < OC_AIR_TOP_M, "%.1f to %.1f m", lo, hi);
+    CHECK(lo > 30 && hi < OC_AIR_TOP_M, "%.1f to %.1f m", lo, hi);
     CHECK(held < 0.1 * DEG && turned > 40 * DEG, "the pitch strayed %.3f deg while the level turned %.0f", held / DEG, turned / DEG);
     CHECK(std::fabs(felt / weight - 1) < 0.1, "it feels %.3f of its weight", felt / weight);
 }
@@ -1654,7 +1656,7 @@ const Test tests[] = {
     {"the_shape", theShape},
     {"the_values", theValues},
     {"the_column", theColumn},
-    {"held_by_the_spin", heldByTheSpin},
+    {"held_by_a_field", heldByAField},
     {"at_rest_in_the_ring", atRestInTheRing},
     {"the_open_world_far_away", theOpenWorldFarAway},
     {"the_walls_stay_under_a_craft", theWallsStayUnderACraft},

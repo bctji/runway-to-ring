@@ -1,6 +1,6 @@
 // The open Ring's walls and its yokes. The rim walls are a street front 31 km long on each side of the valley: at the
-// foot three planted terraces on arcades, in the open air; over them an arcade of gardens, to a lit cornice AIR_TOP metres
-// up that marks the top of the air; on that cornice, where there is none, the town's sealed blocks (ring-wall-plan.js), each
+// foot three planted terraces on arcades, in the open air; over them an arcade of gardens, to a lit cornice WALL_FOOT metres
+// up, where the air is down to half the floor's; on that cornice the town's sealed blocks (ring-wall-plan.js), each
 // a solid of its own standing out from the wall, and behind and above them the wall itself, ribbed plate up to a parapet
 // with the lamps along it. The shapes are few; what is on them is worked out in the shader from the metres along and up,
 // every pattern filtered to a pixel, and the shadow a block throws on its neighbour with it, so that they swing as the
@@ -8,7 +8,7 @@
 
 import * as THREE from 'three';
 import { DECK_S0, DECK_S1, EDGE, LAND, RF, ROUND, SPOKE_S, STEPS, STEP_M, STEP_W } from './ring-land.js';
-import { AIR_TOP, AT_CORNERS, HALF, RING_LIGHT, RING_OUT, YOKE } from './ring-light.js';
+import { AT_CORNERS, HALF, RING_LIGHT, RING_OUT, YOKE } from './ring-light.js';
 import { PLAN, SEEN } from './ring-ground.js';
 import { RING } from './core.js';
 import { BAY, STOREY, STYLE, WALL_FOOT, wallCells } from './ring-wall-plan.js';
@@ -268,7 +268,7 @@ const FRAGMENT = /* glsl */ `
         albedo *= 1.0 - dark;
       }
     } else if (part < 0.5) {
-      if (h < ${f(AIR_TOP - 3)}) {
+      if (h < ${f(WALL_FOOT - 3)}) {
         // the arcade of gardens: one arch to a bay, deep, with green down its back and over its brow
         vec2 q = vec2(cell(x, BAY), h - 25.0);
         float a = arch(q, 7.4, 11.5), in_ = edge(a, p1);
@@ -279,11 +279,11 @@ const FRAGMENT = /* glsl */ `
         leaf = max(in_ * 0.8, (1.0 - in_) * grown * (1.0 - smoothstep(0.5, 9.0, a)) * step(4.0, q.y));
         shade = mix(1.0, reach, in_);
         emit += uGlow * night * in_ * 0.7 * exp(-abs(q.y - 3.0) * 0.16);
-      } else if (h < ${f(AIR_TOP + 2)}) {
+      } else if (h < ${f(WALL_FOOT + 2)}) {
         // the cornice at the top of the air, and the light along under it
         albedo = vec3(0.62, 0.595, 0.54);
         nn = normalize(n + up * 0.5);
-        emit += vec3(1.0, 0.86, 0.66) * night * edge(abs(h - ${f(AIR_TOP - 2.4)}) - 0.45, py) * 5.0;
+        emit += vec3(1.0, 0.86, 0.66) * night * edge(abs(h - ${f(WALL_FOOT - 2.4)}) - 0.45, py) * 5.0;
       } else {
         // The wall itself, behind the blocks: a giant order, 360 arches round the wheel, a degree to each, on piers that carry
         // their number. Each is a window right through the wall, 5 m deep to its glass, crossed by galleries of rooms: out of it
