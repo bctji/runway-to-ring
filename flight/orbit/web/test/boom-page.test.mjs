@@ -45,7 +45,7 @@ test('the first passage: time held at one to one, the cloud, two blows, the word
         const s = o.core.s, k = o.core.boom, d = [0, 1, 2].map((i) => o.ctx.cam[i] - o.ctx.P[i]), at = o.ctx.camera.position.clone().set(...o.ctx.rel(o.ctx.P)).project(o.ctx.camera);
         out.push({
           t: s.t, M: k.mach, n: k.crossings, x: k.crossT, running: o.state.running, words: Number(title.style.opacity), title: title.firstChild?.textContent || '', side: title.className, line: title.lastChild?.textContent || '', far: Math.hypot(...d),
-          across: at.x, up: at.y, ahead: at.z < 1, hush: hud.classList.contains('hush'), cloud: Boolean(b.vapour && b.vapour.mesh.visible), torn: Boolean(b.torn && b.torn.mesh.visible), s: { auto: s.auto, phase: s.phase, alt: s.alt, vorb: s.vorb },
+          across: at.x, up: at.y, ahead: at.z < 1, hush: hud.classList.contains('hush'), cloud: Boolean(b.vapour && b.vapour.mesh.visible), torn: Boolean(b.torn && b.torn.mesh.visible), off: b.vapour && b.vapour.mesh.visible ? b.vapour.depth.camera.quaternion.angleTo(o.ctx.camera.quaternion) : 0, s: { auto: s.auto, phase: s.phase, alt: s.alt, vorb: s.vorb },
         });
         if (k.crossings > 0 && s.t > k.crossT + 12) done({ out, strikes, blows, warp: o.state.warp }); else requestAnimationFrame(look);
       };
@@ -76,6 +76,9 @@ test('the first passage: time held at one to one, the cloud, two blows, the word
     assert.equal(when(none), '', 'no cloud on the craft');
     assert.ok(out.some((f) => f.torn && f.t < cross + 0.5), 'none of it is left behind');
     assert.equal(when(left), '', 'cloud in the calm');
+    // and it knows where the craft is seen, however hard the eye is shaken: it is thin there (the craft had a hole of its shape beside it)
+    const off = Math.max(...out.map((f) => f.off));
+    assert.ok(off < 1e-3, `the cloud has the craft ${(off * 57.3).toFixed(2)} degrees from where it is seen`);
     // the craft is in the picture all through; the camera falls behind, and is back
     assert.ok(out.filter((f) => f.t > cross - 1 && f.t < cross + 3).every((f) => f.ahead && Math.abs(f.across) < 0.98 && Math.abs(f.up) < 0.98), 'the craft leaves the picture');
     const most = Math.max(...near.map((f) => f.far)), last = out[out.length - 1], own = crewLook(last.s).dist;   // back where the crew's own shot has it (crew-shots.js)

@@ -371,6 +371,7 @@ export const boom = {
     // the shocks that stand on the craft, over an eye that is not the moment's own
     if (fast && this.near && view !== 'cockpit' && view !== GROUND_VIEW && length(sub(cam, ctx.P)) < 5000 && !(this.event && this.event.up && t - this.event.t < 5 && !this.beside)) this.passing(ctx, fast, cam, t);
     else if (view !== GROUND_VIEW) this.over_ = {};
+    this.shaken(ctx, view, t);   // before anything is laid out by the eye: the cloud is thin where the craft is behind it, and has to know where it is seen
 
     // the cloud: on the craft below Mach 1, and let go of at Mach 1, left where it was in the air
     const ev = this.event && this.event.up && t >= this.event.t ? this.event : null, since = ev ? t - ev.t : -1;
@@ -431,8 +432,6 @@ export const boom = {
     if (view === GROUND_VIEW && this.spot && length(sub(this.spot.p, [0, 0, 0])) > 6000) ctx.airport.group.visible = false;
 
     this.spark(ctx, view);
-
-    this.shaken(ctx, view, t);
     this.sound.update(ctx, { view, ears: this.allEars, spot: this.spot, to: this.nearly(b) });
     this.wordsNow(ctx, view, t);
   },
