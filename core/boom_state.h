@@ -39,6 +39,7 @@ struct BoomState {
     double crossT, crossAlt, crossTas, crossLat, crossLon, crossTemp, crossSound, crossQbar;
     double pass[8];                // the last passing of Mach 1, counted or not: the same eight
     BoomEar ear[3];                // OC_BOOM_EARS
+    double west;                   // m/s: the listeners' own west wind, 11 km up (oc_boom_air); 0 none
 };
 
 }   // namespace oc

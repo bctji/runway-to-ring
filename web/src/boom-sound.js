@@ -188,6 +188,17 @@ export class BoomSound {
     this.play(ac, this.rollOf(ac, w.dur, this.bright(w.dp)), at + w.dur + 0.05, ROLL * gain, 0, loud);
   }
 
+  // The same, as it is heard on the field while whoever listens here is somewhere else: faint, and as narrow as a radio.
+  fromAfar(ctx, e) {
+    const p = this.engineOf(ctx);
+    if (!p || ctx.state.running > 2) return;
+    const { ac, loud } = p, now = ac.currentTime + 0.05, thin = filter(ac, 'bandpass', 420, 0.5), low = gainOf(ac, 0.20);
+    wire(thin, low, loud);
+    this.play(ac, this.blastOf(ac, 'nose', 0.3), now, 1, 0, thin);
+    this.play(ac, this.blastOf(ac, 'tail', 0.3), now + e.lastDur, 1, 0, thin);
+    this.play(ac, this.rollOf(ac, e.lastDur, 500), now + e.lastDur + 0.05, 0.6, 0, thin);
+  }
+
   // Which side of the picture it comes from, -1 to 1.
   panOf(ctx, azDeg, elDeg) {
     const a = (azDeg * Math.PI) / 180, c = Math.cos((elDeg * Math.PI) / 180), m = ctx.camera && ctx.camera.matrixWorldInverse ? ctx.camera.matrixWorldInverse.elements : null;

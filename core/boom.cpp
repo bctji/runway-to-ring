@@ -240,7 +240,7 @@ void boomSee(State& s, const Local& L) {
     b.valid = 1;
 
     const bool looks = watched(s, o.z) && !s.onGround;
-    const Column c = standardColumn(s.wind, o.lat, o.lon, t);
+    const Column c = standardColumn(s.wind, o.lat, o.lon, t, s.boom.west);
     Source src;
     bool have = false;
     for (int i = 0; i < OC_BOOM_EARS; ++i) {
@@ -328,7 +328,7 @@ void boomWriteOut(const State& s) {
     // the shocks leaving now, and the ground under them
     const Over o = overGround(s);
     if (!watched(s, o.z) || s.onGround || L.mach < 0.7) return;
-    const Column c = standardColumn(s.wind, o.lat, o.lon, t);
+    const Column c = standardColumn(s.wind, o.lat, o.lon, t, s.boom.west);
     Path p;
     if (!pathDown(c, o.z, 0, &p)) return;
     const double vh = std::hypot(o.ve, o.vn);
@@ -427,6 +427,7 @@ void boomHash(const State& s, unsigned& h) {
     d({(double)b.valid, (double)b.air, b.machLast, b.veLast, b.vnLast, b.vuLast, b.ae, b.an, b.au, (double)b.super, (double)b.armed, (double)b.crossings, (double)b.downs, (double)b.crossUp,
        b.crossT, b.crossAlt, b.crossTas, b.crossLat, b.crossLon, b.crossTemp, b.crossSound, b.crossQbar});
     hashDoubles(h, b.pass, 8);
+    d({b.west});
     auto wave = [&](const BoomArrival& a) { d({a.t, a.dur, a.dp, a.lead, a.focus, a.left, a.az, a.el, (double)a.kind}); };
     for (const BoomEar& e : b.ear) {
         d({(double)e.on, (double)e.lit, e.lat, e.lon, e.h, e.t, e.at, e.close, e.sx, e.sy, e.x, e.y, e.z, e.ve, e.vn, e.vu, e.spread, e.az, e.el, (double)e.heard, (double)e.waiting});
@@ -455,6 +456,12 @@ void oc_boom_ear(int ear, double lat_deg, double lon_deg, double height_m) {
 void oc_boom_ear_off(int ear) {
     if (ear < 0 || ear >= OC_BOOM_EARS) return;
     g.boom.ear[ear] = BoomEar{};
+    writeOut();
+}
+
+void oc_boom_air(double west_mps) {
+    if (!(west_mps >= 0 && west_mps <= 80)) return;   // refused
+    g.boom.west = west_mps;
     writeOut();
 }
 
