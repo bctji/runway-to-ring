@@ -452,6 +452,8 @@ void holds(State& s, const Local& L, const Here& h, double* throttle) {
     if (s.onGround && k.wantUp <= 0 && h.over < 0.1) begins(s, OC_HOVER_DOWN);
 }
 
+bool swivelled(const State& s) { return s.nozzle > NOZZLE_MAX - 3 * D2R; }   // down, or as good as
+
 void rests(State& s, const Local& L, const Here& h, double* throttle) {   // on its wheels
     HoverState& k = s.hover;
     if (s.tv.flying) tvYield(s, OC_TV_NO_NONE);
@@ -463,8 +465,8 @@ void rests(State& s, const Local& L, const Here& h, double* throttle) {   // on 
     k.kept = k.keptAlt = 0;
     k.pitch = std::asin(clampd(dot(rot(s.q, {1, 0, 0}), L.up), -1, 1));
     k.lean = 0;
-    const double asks = leverAsks(k);
-    if (asks > 0 || h.over > 1.5) { begins(s, OC_HOVER_HOLD); keeps(s, h); k.wantUp = std::fmax(0.0, asks); }
+    const double asks = leverAsks(k);   // not before the swivel is down: half way it does not lift the craft but runs it along the ground
+    if ((asks > 0 && swivelled(s)) || h.over > 1.5) { begins(s, OC_HOVER_HOLD); keeps(s, h); k.wantUp = std::fmax(0.0, asks); }
 }
 
 // Away: ahead and up, the swivel coming aft as the wing takes the weight, until it has it.
@@ -633,11 +635,11 @@ void begins(State& s, const Local& L, const Here& h) {
 
 int refuses(const State& s, const Local& L) {
     if (s.crashed || s.dock.held) return OC_HOVER_NO_WRECK;
-    if (s.autoMode != OC_AUTO_OFF) return OC_HOVER_NO_CREW;
     if (L.inRing || s.deck.onDeck) return OC_HOVER_NO_RING;
     if (L.alt > OC_HOVER_TOP_M) return OC_HOVER_NO_HIGH;
     if (s.prop <= 0) return OC_HOVER_NO_PROP;
     if (L.mach > 1.05) return OC_HOVER_NO_FAST;
+    if (s.autoMode != OC_AUTO_OFF) return OC_HOVER_NO_CREW;   // last: then that is all there is in the way, and whoever takes the craft from the crew to hover does not do it for nothing
     return OC_HOVER_NO_NONE;
 }
 
@@ -733,14 +735,14 @@ void hoverWriteOut(const State& s) {
         const V3 off = k.spot - h.place, up = unit(h.place);
         out[OC_HOVER_OFF_M] = norm(off - up * dot(off, up));
     } else if (v > 0.5) spot = h.place + earthFixed(L.east * (h.ve / v) + L.north * (h.vn / v), t) * (v * v / (2 * (3.5 + 0.09 * v)));   // coming to a stand it brakes the harder the faster it goes
-    const V3 at = sitePos(earthFixed(spot, -t), t);
+    const V3 at = sitePos(earthFixed(unit(spot) * (RE + surface(spot, t)), -t), t);   // straight down from there, which far from the start point is not the site's down
     out[OC_HOVER_SPOT_E] = at.x;
     out[OC_HOVER_SPOT_N] = at.y;
-    out[OC_HOVER_SPOT_U] = at.z - (norm(spot) - RE - surface(spot, t));
+    out[OC_HOVER_SPOT_U] = at.z;
     out[OC_HOVER_NEAR] = k.slowed > 0;
     HoverState asks = k;
     out[OC_HOVER_LEVER] = k.phase == OC_HOVER_HOLD || k.phase == OC_HOVER_DOWN ? leverAsks(asks) : 0;
-    out[OC_HOVER_WAITS] = !asks.leverSeen;
+    out[OC_HOVER_WAITS] = k.phase == OC_HOVER_DOWN && !swivelled(s) ? 2 : !asks.leverSeen;
     out[OC_HOVER_HEADING] = k.heading * R2D;
     out[OC_HOVER_BEARS] = bears(s);
 }

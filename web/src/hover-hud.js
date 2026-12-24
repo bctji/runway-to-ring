@@ -1,7 +1,7 @@
 // hover-hud.js — the hover on the page, without a browser (orbit_hover.h): its readouts' names, its words, and where the eye looks while it
 // has the craft. hover-view.js has the switch, the lever and the mark on the ground. MIT.
 
-import { AUTO, START } from './core.js';
+import { START } from './core.js';
 import { add, cross, length, scale, unit } from './frames.js';
 
 // orbit_hover.h's readouts, in its order; what it is doing, OC_HOVER_*; and why it would not, OC_HOVER_NO_*
@@ -20,7 +20,7 @@ export const MIDDLE = 0.5;   // of the lever: neither up nor down
 export const REFUSED = {
   [HOVER_NO.crew]: 'No hover: a crew has the craft',
   [HOVER_NO.prop]: 'No hover: the tank is dry',
-  [HOVER_NO.high]: 'No hover over 15 km',
+  [HOVER_NO.high]: 'No hover over 15 km; close to the Ring it holds over the deck',
   [HOVER_NO.ring]: 'At the Ring its deck has a hold of its own',
   [HOVER_NO.wreck]: 'No hover: the craft is wrecked, or held',
   [HOVER_NO.fast]: 'No hover faster than sound: throttle back first',
@@ -34,7 +34,7 @@ export const going = (h) => Math.hypot(h.forward, h.right);
 
 // What it says as it takes the craft.
 export function hoverSays(h, onGround = false, touch = false) {
-  if (onGround) return touch ? 'Hover: THR up lifts it off, straight up' : 'Hover: = lifts it off, straight up';
+  if (onGround) return touch ? 'Hover: THR up, held, lifts it off, straight up' : 'Hover: =, held, lifts it off, straight up';
   return h.spare < HEAVY ? `Hover: it comes to a stand by itself. Heavy: ${(h.spare * 100).toFixed(0)} % over its weight, so go down gently` : 'Hover: it comes to a stand by itself';
 }
 
@@ -43,7 +43,10 @@ export function hoverStatus(h, s, touch = false) {
   if (!(h.on > 0.5)) return null;
   const phase = Math.round(h.phase), away = touch ? 'HOVER: fly away' : '6: fly away';
   if (phase === HOVER.away) return { line: 'HOVER · FLYING AWAY', hint: 'hands off: it is yours as soon as the wing carries it' };
-  if (phase === HOVER.down) return { line: 'HOVER · ON ITS WHEELS', hint: touch ? 'THR up: lift off' : '=: lift off' };
+  if (phase === HOVER.down) {
+    const off = touch ? 'THR up, held: lift off' : '=, held: lift off';
+    return Math.round(h.waits) === 2 ? { line: 'HOVER · THE DRIVE SWINGS DOWN', hint: `and then · ${off}` } : { line: 'HOVER · ON ITS WHEELS', hint: h.waits > 0.5 ? 'lever to its middle, and then up: lift off' : off };
+  }
   if (phase !== HOVER.hold) {
     const line = phase === HOVER.turn ? 'HOVER · LOSING SPEED' : phase === HOVER.rear ? 'HOVER · BRAKING' : 'HOVER · COMING TO A STAND';
     return { line: `${line} · ${m(going(h))} m/s`, hint: `hands off: it stops by itself · ${away}` };
@@ -110,7 +113,3 @@ export function hoverLifts(h) {
   if (!(h.on > 0.5) || Math.round(h.phase) < HOVER.settle || Math.round(h.phase) === HOVER.away) return 0;
   return LIFTS.most * Math.max(0, Math.min(1, (LIFTS.high - h.height) / (LIFTS.high - LIFTS.low)));
 }
-
-// Whether the page's hover is the thing to ask for here, and not the Ring's deck's own hold: by hand or not, on the Earth or over it.
-export const earthly = (s, holdsAtDeck) => !holdsAtDeck && s.alt < 1e5;
-export const crewed = (s) => Math.round(s.auto) !== AUTO.off;
