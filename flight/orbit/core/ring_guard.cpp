@@ -197,7 +197,7 @@ double rise(State& s, const Local& L, const Frame& f, const Over& o, const Way& 
     restOf(s, now);
     s.brake = 0;
     s.steer = 0;
-    return std::fmax(angle, NOZZLE_MAX - s.nozzle > 60 * D2R ? 1.0 : 0.0);   // on its tail it is not yet standing
+    return angle;
 }
 
 // On its wing over the open floor: the lift turned the way that is wanted of it, up and a little toward the middle, no more of it than
@@ -320,17 +320,38 @@ bool winging(const State& s, const Local& L, const Over& o, double swivel) {
     return L.inRing && L.qbar > 2500 && o.us < -60 && std::fabs(L.beta) < 0.2 && L.alpha > 0 && L.alpha < 0.3 && dot(rot(s.q, {0, 0, 1}), fromRing(frameAt(timeOf(s)), o.out)) > 0.8 && s.nozzle < swivel;
 }
 
+// Whether what it takes to stop across the band, once the craft leans to it, is less than there is to the terraces.
+bool holdsLane(const Over& o) { return std::fabs(o.c + 1.8 * o.cd + o.cd * std::fabs(o.cd) / 14) < OC_RING_LAND_M - 30 && std::fabs(o.cd) < 40; }
+
+// The legs' lowest foot over the floor, m; and whether the floor would bear the craft at its touch, as deck.cpp judges it, with some to spare.
+double feet(const State& s, const Frame& f, const Over& o, bool* borne) {
+    const V3 down = irot(s.q, fromRing(f, o.out));
+    double low = 1e9;
+    for (int i = 0; i < 3; ++i) low = std::fmin(low, o.h - dot(GEAR[i], down));
+    const V3 nose = toRing(f, rot(s.q, {1, 0, 0})), on = o.spin * o.us + V3{0, o.u.y, 0};
+    V3 ahead = nose - o.out * dot(nose, o.out);
+    ahead = norm(ahead) > 0.1 ? unit(ahead) : o.spin;
+    const double across = norm(on - ahead * dot(on, ahead));
+    *borne = -o.hd < 0.8 * OC_DECK_CRASH_SINK && across < 0.7 * OC_DECK_CRASH_DRIFT && std::acos(clampd(down.z, -1, 1)) < 0.8 * OC_DECK_CRASH_TILT_DEG * D2R;
+    return low;
+}
+
 // Whether the recovery is over: STAND and RISE, the craft lying as its law wants it (askew, rad, how far it does not) with the drive
 // under it, and what it takes to stop, down and sideways, less than there is: what is left is only to go on. It may lean a long way
 // at that: against the spin it weighs little, and nearly all of the drive is for stopping.
 bool stands(const State& s, const Frame& f, const Over& o, double askew) {
     const double weight = o.rho * o.psid * o.psid, spare = 0.6 * (all(s) - weight);
     if (askew > 0.2 || o.hd > 25 || norm(s.w - irot(s.q, f.y * o.psid)) > 0.3 || weight > 0.8 * all(s)) return false;
+    if (s.nozzle < 60 * D2R) return false;   // on its tail, or its wing: the swing down to come is where it can still go wrong
+    if (o.h - under(s, o) < 14) {            // low, it must be off the floor for good: still, or on its way up, and its feet clear
+        bool borne;
+        if ((o.hd < 0.5 && std::hypot(o.us, o.u.y) > 1) || (s.gear && feet(s, f, o, &borne) < 0.5 && !borne)) return false;
+    }
     if (o.hd < -0.4) {   // still going down: only from high enough
         const double sink = -o.hd;
         if (o.h - under(s, o) - 0.8 * sink - sink * sink / (2 * spare) < 24) return false;
     } else if (s.thr * all(s) * dot(rot(s.q, thrustAxis(s.nozzle)), fromRing(f, o.out * -1.0)) < 0.7 * weight - 1) return false;
-    if (std::fabs(o.c + 1.8 * o.cd + o.cd * std::fabs(o.cd) / 14) > OC_RING_LAND_M - 30 || std::fabs(o.cd) > 40) return false;
+    if (!holdsLane(o)) return false;
     const double top = o.h + (o.hd > 0 ? o.hd * o.hd / (2 * std::fmax(o.rho * o.psid * o.psid, 0.5)) : 0);   // where it stops going up
     if (o.hd > 12 && top > R - OC_YOKE_R1_M - ROOM) return false;
     if (ringOpen(s) && top > R - OC_YOKE_R1_M - ROOM) {   // among the yokes: none within the way it takes to stop
@@ -352,19 +373,6 @@ double lowest(const State& s, const Frame& f, const Over& o) {
     const V3 at[] = {{18, 0, 0}, {15.5, 0, 0.5}, {10.6, 0, -1.7}, {9, 0, 1.25}, {-12, 0, 1.25}, {-2, 0, -2.1}, {-17.8, -1.3, 1.05}, {-17.8, 1.3, 1.05}, {-14, -9, 0.6}, {-14, 9, 0.6}, {-14.6, -3.9, -5.1}, {-14.6, 3.9, -5.1}};
     double low = 1e9;
     for (const V3& p : at) low = std::fmin(low, o.h - dot(p, down));
-    return low;
-}
-
-// The legs' lowest foot over the floor, m; and whether the floor would bear the craft at its touch, as deck.cpp judges it, with some to spare.
-double feet(const State& s, const Frame& f, const Over& o, bool* borne) {
-    const V3 down = irot(s.q, fromRing(f, o.out));
-    double low = 1e9;
-    for (int i = 0; i < 3; ++i) low = std::fmin(low, o.h - dot(GEAR[i], down));
-    const V3 nose = toRing(f, rot(s.q, {1, 0, 0})), on = o.spin * o.us + V3{0, o.u.y, 0};
-    V3 ahead = nose - o.out * dot(nose, o.out);
-    ahead = norm(ahead) > 0.1 ? unit(ahead) : o.spin;
-    const double across = norm(on - ahead * dot(on, ahead));
-    *borne = -o.hd < 0.8 * OC_DECK_CRASH_SINK && across < 0.7 * OC_DECK_CRASH_DRIFT && std::acos(clampd(down.z, -1, 1)) < 0.8 * OC_DECK_CRASH_TILT_DEG * D2R;
     return low;
 }
 
@@ -418,7 +426,7 @@ Look ahead(State s, const Way& w, bool fresh, double bare) {
     if (w.kind == SETTLE) { l.safe = true; return l; }
     const Frame f = frameAt(timeOf(s));
     const Over o = overOf(s.r, s.v, f);
-    l.safe = !overBand(s, o) || (o.h - under(s, o) - 14 > 6 * std::fmax(-o.hd, 0.0) && s.prop > 0.8 * toLand(s, o));
+    l.safe = !overBand(s, o) || (holdsLane(o) && o.h - under(s, o) - 14 > 6 * std::fmax(-o.hd, 0.0) && s.prop > 0.8 * toLand(s, o));
     return l;
 }
 double bareOf(const State& s) {   // how near the floor the craft's lowest point is, its wheels apart; far, where there is none under it
