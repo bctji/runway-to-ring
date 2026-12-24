@@ -1,0 +1,129 @@
+// game-jobs.js — the log's jobs, without a browser: web/data/jobs.json read and held to what the core can judge (orbit_job.h), each as the rows
+// of numbers it is given; how a row's progress reads; what is said when it is over; and the best mark of each, kept in the browser. A job
+// that asks for what there is not is an error as the page starts, not something to find in play. game-log.js flies them. MIT.
+
+import LOG from '../data/jobs.json' with { type: 'json' };
+import { ACT, points } from './game-nerve.js';
+import { SCENE } from './scenes-cards.js';
+
+// orbit_job.h's: the kinds of asking in its order, each with the names of its numbers A to F; the ways a row counts; the readouts.
+export const ASKS = {
+  up: ['over'], pass: ['e', 'n', 'u', 'within', 'lean', 'fast'], act: ['act', 'times', 'under'], bank: ['points'], chain: ['points'], mach: ['mach', 'under'], orbit: ['over'],
+  dock: ['speed', 'off'], land: ['from', 'to', 'sink', 'off'], pad: ['pad', 'sink', 'off'], time: ['within'], load: ['most'], hand: [], unsaved: [], left: ['least'],
+};
+export const WAYS = ['must', 'may', 'keep', 'kept'];
+const RULES = new Set(['time', 'load', 'hand', 'unsaved', 'left']);
+export const ROWS = 12, FIELDS = 9;   // OC_JOB_ROWS, OC_JOB_FIELDS
+export const JOB = { none: 0, on: 1, done: 2, lost: 3 };
+export const JOB_OUT = ['now', 't', 'stage', 'mark', 'why', 'next', 'banked', 'saved', 'overT'];
+export const JOB_ROWS_OUT = Array.from({ length: ROWS }, (_, i) => [`stands${i}`, `got${i}`, `at${i}`]).flat();
+
+// ---- the data, held to that ---------------------------------------------------------------------------------------
+
+// One row of the core's for one asking; or an Error that says what is wrong with it.
+export function rowOf(q, where) {
+  const wrong = (why) => new Error(`jobs.json, ${where}: ${why}`);
+  if (!Object.hasOwn(ASKS, q.ask)) throw wrong(`there is no asking for "${q.ask}"`);
+  const way = WAYS.filter((w) => q[w] !== undefined);
+  if (way.length !== 1) throw wrong(`one of ${WAYS.join(', ')}, and not ${way.length}`);
+  if (RULES.has(q.ask) !== way[0].startsWith('ke')) throw wrong(`"${q.ask}" is ${RULES.has(q.ask) ? 'a rule: keep or kept' : 'a thing to do: must or may'}`);
+  const numbers = ASKS[q.ask].map((name) => {
+    if (name === 'act') { if (!(ACT[q.act] > 0)) throw wrong(`nerve has no act "${q.act}"`); return ACT[q.act]; }
+    const v = q[name] ?? 0;
+    if (typeof v !== 'number' || !Number.isFinite(v)) throw wrong(`${name} is no number`);
+    return v;
+  });
+  const known = new Set(['ask', 'line', 'words', 'mark', 'lost', ...WAYS, ...ASKS[q.ask]]);
+  for (const k of Object.keys(q)) if (!known.has(k)) throw wrong(`"${q.ask}" has no "${k}"`);
+  if (!q.words) throw wrong('no words for it');
+  if (way[0] === 'must' && !q.line) throw wrong('no line to fly it by');
+  if ((way[0] === 'keep' || (way[0] === 'must' && q.ask === 'land')) && !q.lost) throw wrong('nothing to say when it is broken');
+  return [Object.keys(ASKS).indexOf(q.ask) + 1, WAYS.indexOf(way[0]), typeof q.must === 'number' ? q.must : 0, ...numbers, ...Array(6 - numbers.length).fill(0)];
+}
+
+export function readLog(log) {
+  const seen = new Set();
+  return log.jobs.map((job) => {
+    const where = job.id || job.name || 'a job with no name';
+    for (const k of ['id', 'no', 'name', 'where', 'minutes', 'scene', 'text', 'asks']) if (job[k] === undefined) throw new Error(`jobs.json, ${where}: no ${k}`);
+    if (seen.has(job.id)) throw new Error(`jobs.json: ${job.id} twice`);
+    seen.add(job.id);
+    if (!Object.hasOwn(SCENE, job.scene)) throw new Error(`jobs.json, ${where}: no start point called ${job.scene}`);
+    if (job.text.length !== 2) throw new Error(`jobs.json, ${where}: the dispatcher says two sentences`);
+    if (job.asks.length > ROWS) throw new Error(`jobs.json, ${where}: ${job.asks.length} askings, and there is room for ${ROWS}`);
+    const rows = job.asks.map((q, i) => rowOf(q, `${where}, asking ${i + 1}`));
+    if (!rows.some((r) => r[1] === 0)) throw new Error(`jobs.json, ${where}: nothing to do`);
+    if (rows.filter((r) => r[1] === 1 || r[1] === 3).length !== 2) throw new Error(`jobs.json, ${where}: two things one may, for the marks`);
+    return { ...job, rows };
+  });
+}
+export const JOBS = readLog(LOG);
+export const jobOf = (id) => JOBS.find((j) => j.id === id) || null;
+
+// Begins one in the core, where the craft stands: true if the core took it.
+export function beginJob(core, job) {
+  const at = core.m._oc_job_rows() / 8;
+  job.rows.forEach((r, i) => core.m.HEAPF64.set(r, at + i * FIELDS));
+  const ok = core.m._oc_job(job.rows.length) === 1;
+  core.read();
+  return ok;
+}
+
+// ---- how it reads -------------------------------------------------------------------------------------------------
+
+export const MARKS = ['', 'Done', 'Done well', 'Done beautifully'];
+export const clock = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
+
+// What a row has come to, for the end's card: its measure where it has one worth a word.
+export function gotWords(q, got) {
+  switch (q.ask) {
+    case 'mach': return got > 0.1 ? `Mach ${got.toFixed(2)}` : '';
+    case 'bank': case 'chain': return got > 0 ? points(got) : '';
+    case 'dock': return got > 0 ? `${got.toFixed(2)} m/s` : '';
+    case 'land': return got !== 0 ? `${Math.round(got)} m down it` : '';
+    case 'pad': return got > 0 ? `${got.toFixed(1)} m off its middle` : '';
+    case 'time': return clock(got);
+    case 'load': return `${got.toFixed(1)} g`;
+    case 'pass': return got < 1e8 ? `${Math.round(got)} m` : '';
+    default: return '';
+  }
+}
+
+// The line to fly by now: what comes next, how many of its kind are left, and the time where it runs out.
+export function lineOf(job, j, rows) {
+  const next = Math.round(j.next);
+  if (!(next > 0)) return '';
+  const q = job.asks[next - 1], stage = job.asks.map((x, i) => [x, i]).filter(([x]) => x.must === q.must);
+  const left = stage.filter(([, i]) => Math.round(rows[`stands${i}`]) === 0).length, limit = job.asks.find((x) => x.keep && x.ask === 'time');
+  const words = [q.line];
+  if (stage.length > 1) words.push(`${stage.length - left} of ${stage.length}`);
+  if (limit) words.push(`${clock(Math.max(0, limit.within - j.t))} left`);
+  return words.join(' · ');
+}
+
+// What happened, in a sentence.
+export function saidOf(job, j) {
+  if (Math.round(j.now) === JOB.done) return `${MARKS[Math.round(j.mark)]}, in ${clock(j.t)}`;
+  const why = Math.round(j.why);
+  return why > 0 ? job.asks[why - 1].lost : 'The craft is lost. Nobody else is, and there is another one';
+}
+
+// ---- the best of each, kept ----------------------------------------------------------------------------------------
+
+export const KEPT = 'runway-to-ring.log';
+// { id: { mark, t, nerve } }: the best mark, and the best time and nerve there have been at any mark
+export function loadLog(storage) {
+  try {
+    const kept = JSON.parse(storage().getItem(KEPT) || '{}');
+    return Object.fromEntries(JOBS.filter(({ id }) => kept[id] && [1, 2, 3].includes(kept[id].mark) && kept[id].t >= 0 && kept[id].nerve >= 0).map(({ id }) => [id, { mark: kept[id].mark, t: Number(kept[id].t), nerve: Number(kept[id].nerve) }]));
+  } catch { return {}; }
+}
+// Takes a job done in: what of it is new, { mark, t, nerve } each true or false; first: the first time.
+export function keepDone(log, id, { mark, t, nerve }, storage) {
+  const was = log[id], better = { first: !was, mark: !was || mark > was.mark, t: !was || t < was.t, nerve: !was || nerve > was.nerve };
+  log[id] = { mark: Math.max(mark, was?.mark ?? 0), t: Math.min(t, was?.t ?? Infinity), nerve: Math.max(nerve, was?.nerve ?? 0) };
+  try { storage().setItem(KEPT, JSON.stringify(log)); } catch { /* nothing to keep it in: it stands while the page is open */ }
+  return better;
+}
+// The one to go on with: the first not done yet, or else the first that could be done better.
+export const nextJob = (log) => JOBS.find((j) => !log[j.id]) || JOBS.find((j) => log[j.id].mark < 3) || JOBS[0];

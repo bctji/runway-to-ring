@@ -12,6 +12,7 @@
 #include "orbit_dock.h"
 #include "orbit_fd.h"
 #include "orbit_guard.h"
+#include "orbit_job.h"
 #include "orbit_nerve.h"
 #include "orbit_return.h"
 #include "orbit_ring_air.h"
@@ -149,6 +150,7 @@ struct Controls { double pitch, roll, yaw, throttle, tx, ty, tz; int gearDown; d
 #include "ring_guard_state.h"   // oc::RingGuardState: ring_guard.cpp's own
 #include "guard_state.h"    // oc::GuardState: guard.cpp's own
 #include "nerve_state.h"    // oc::NerveState: nerve.cpp's own
+#include "job_state.h"      // oc::JobState: job.cpp's own
 
 namespace oc {
 
@@ -190,6 +192,7 @@ struct State {
     GuardState guard;
     RingGuardState ringGuard;
     NerveState nerve;
+    JobState job;
 };
 
 struct Site { double lat, lon, hdg; V3 e, n, u, p0; };   // the start point, Earth-fixed
@@ -419,6 +422,12 @@ void nerveReset(State& s);
 void nerveAfterStep(State& s);
 void nerveWriteOut(const State& s);
 void nerveHash(const State& s, unsigned& h);       // folds nothing in while it is off
+void nerveBank(State& s);                          // the chain there is, banked now: a job is over (job.cpp)
+// job.cpp: what a flight is asked to do (orbit_job.h), watched after each step: it writes only s.job, and has nerve's chain banked as it ends.
+void jobReset(State& s);
+void jobAfterStep(State& s);
+void jobWriteOut(const State& s);
+void jobHash(const State& s, unsigned& h);         // folds nothing in with no job begun
 
 void writeOut();   // orbit_core.cpp: every readouts block, from the state as it stands
 void startFlight();   // orbit_core.cpp: the flight as it begins, on the runway at the start point there is; oc_reset's, and a scene's (scene.cpp)

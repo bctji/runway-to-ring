@@ -30,6 +30,8 @@ import { dock } from './dock-view.js';
 import { fd } from './fd-view.js';
 import { front } from './front-view.js';
 import { fx } from './fx.js';
+import { log } from './game-log.js';
+import { game } from './game-view.js';
 import { guard, guardSign } from './guard-view.js';
 import { map } from './map.js';
 import { pads } from './pads-view.js';
@@ -52,5 +54,6 @@ import { walk } from './walk-view.js';
 // and last the sound barrier's shake) come before the flight director and the effects, so that what those draw is drawn
 // from where the eye is. The guard stands before all that have a status line, for while it has the craft the line is its own;
 // its sign comes with the flight director's, over the view.
+// The score of nerve (game) before the log, which begins a job with it on; and both after the start points they are flown from.
 // tv before ret: its line stands for the hand's while the mode is on, on the way home too; and showing after sky, for the lens.
-export const FEATURES = [front, tour, guard, ringAir, ringView, deckView, sky, dock, tv, showing, ret, walk, map, deck, autoland, boom, replay, challenges, scenes, pads, guardSign, fd, fx, sound, perf];
+export const FEATURES = [front, tour, guard, ringAir, ringView, deckView, sky, dock, tv, showing, ret, walk, map, deck, autoland, boom, replay, challenges, scenes, game, log, pads, guardSign, fd, fx, sound, perf];
