@@ -109,9 +109,10 @@ const FRAG = /* glsl */ `
         vec2 st = textureLod(uNoise, vec3(a * 0.95, g * 0.25, x * 0.012 - uClock * 0.8), 0.0).rg - 0.5;
         float shell = exp(-sq((g - 0.95) / 0.09)) * (1.0 + 2.2 * st.x) + 0.10 * (1.0 - smoothstep(0.0, 1.0, g));
         light += uSheath * uShell * shell * exp(-x / (0.55 * uGas.z)) * far * 0.95 / pow(0.55 + B, 1.45) * smoothstep(0.0, 0.7, x);
-        // and where the two ducts' jets run into each other, a sheet, brighter than either
+        // and where the two ducts' jets run into each other, a sheet, brighter than either, and thicker as it goes: seen from behind,
+        // where the eye looks along it, a thin one was a bright line ruled down the picture
         float mid = dot(q.xy, vTwin.xy) - vTwin.z;
-        light += (uCore * 0.35 + uSheath) * uShocks.z * exp(-sq(mid / (0.20 + 0.06 * x))) * exp(-e * e * 1.9) / (w * sqrt(w)) * exp(-x / (0.30 * uGas.z)) * smoothstep(0.6, 3.0, x) * 0.42 * (1.0 - 0.75 * uShocks.z * uShocks.z);
+        light += (uCore * 0.35 + uSheath) * uShocks.z * exp(-sq(mid / (0.20 + 0.11 * x))) * exp(-e * e * 1.9) / (w * sqrt(w)) * exp(-x / (0.30 * uGas.z)) * smoothstep(0.6, 3.0, x) * 0.42 * (1.0 - 0.75 * uShocks.z * uShocks.z);
       }
     #endif
     return light * vJet.y;

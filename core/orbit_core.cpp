@@ -319,6 +319,13 @@ struct Deriv { V3 rd, vd; Q qd; V3 wd; double propd; };
 // down, and through the centre of mass at every angle between.
 V3 thrustAxis(double nozzle) { return {std::cos(nozzle), 0, -std::sin(nozzle)}; }
 
+// The ground under a place in the core's own axes at a time, m over the sphere: nought, and asked no further, but where it may be uneven.
+double hillAt(V3 r, double t) {
+    if (norm(r) > RE + 12000) return 0;
+    const V3 place = earthFixed(r, t);
+    return groundUneven(place, 100) ? groundHeight(place, t) : 0;
+}
+
 GearLoad gearLoad(const State& s, V3 r, V3 v, Q q, V3 w, double hill) {
     GearLoad out{{0, 0, 0}, {0, 0, 0}, 0};
     if (!s.gear) return out;
@@ -380,7 +387,7 @@ Deriv deriv(const State& s, double t, V3 r, V3 v, Q q, V3 w, double prop) {
     acc = acc + rot(q, fBody) * (1.0 / mass);
     if (ringOpen(s)) acc = acc + ringSuck(s, t, r, q, thrust) * ((1 + s.ringAir.suckOff) / mass);   // the jets near the open Ring's floor (ring_air.cpp)
 
-    const GearLoad gl = gearLoad(s, r, v, q, w, hillsThere() ? groundHeight(earthFixed(r, t)) : 0);
+    const GearLoad gl = gearLoad(s, r, v, q, w, hillAt(r, t));
     acc = acc + gl.force * (1.0 / mass);
     mom = mom + gl.moment;
     const GearLoad dl = deckGearLoad(s, t, r, v, q, w);   // the gear on the ring's deck (deck.cpp)
@@ -689,7 +696,7 @@ void pilot(State& s, const Local& L, double* throttle) {
         if (s.tv.on || s.tv.flying) tvYield(s, OC_TV_NO_DECK);
         return;
     }
-    if ((s.tv.on || s.tv.flying) && tvPilot(s, L, throttle)) return;   // thrust vectoring, or the way back from it (tv.cpp)
+    if ((s.tv.on || s.tv.flying || s.tv.free) && tvPilot(s, L, throttle)) return;   // thrust vectoring, the way back from it, or free hands (tv.cpp)
     const bool wheels = s.onGround || L.wheels;   // on the runway, or on the open Ring's floor
     const bool air = wheels || L.qbar > (s.atmoLaw ? 200 : 400);
     V3 wc;
@@ -790,7 +797,7 @@ void stepOnce(State& s) {
     const double vsBefore = L.vs;
     integrate(s);
     ++s.n;
-    const double hill = hillsThere() ? groundHeight(earthFixed(s.r, timeOf(s))) : 0;
+    const double hill = hillAt(s.r, timeOf(s));
     const GearLoad gl = gearLoad(s, s.r, s.v, s.q, s.w, hill);
     const double alt = norm(s.r) - RE - hill;
     if (gl.contact && !s.onGround && vsBefore < -8) s.crashed = 1;

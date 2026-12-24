@@ -316,7 +316,7 @@ const LIGHT = /* glsl */ `
     if (vZone == 9 || vZone == 8) reflectedLight.indirectDiffuse += own * uFlowColour * 0.16 * smoothstep(0.5, 1.5, vAt.y);   // under the canopy: what its windows let in
     else reflectedLight.directDiffuse += own * uFlowColour * max(windward, 0.0) * max(windward, 0.0);
     reflectedLight.indirectDiffuse += own * uFill * (0.6 - 0.4 * vUp.y);
-    if (vZone == 4) reflectedLight.directDiffuse += own * vec3(1.0, 0.95, 0.86) * uNight * 1.7 * (1.0 - smoothstep(0.6, 5.2, vPaint.y));
+    if (vZone == 4) reflectedLight.directDiffuse += own * vec3(1.0, 0.95, 0.86) * uNight * 0.9 * (1.0 - smoothstep(0.6, 5.2, vPaint.y));
   }
 `;
 
