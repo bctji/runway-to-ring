@@ -311,6 +311,8 @@ export const tv = {
 
   display(ctx, flying, state, way, free = false) {
     const g = this.g, w = window.innerWidth, h = window.innerHeight, dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const upright = flying && this.touch && w <= h;   // a phone held up: the box in the numbers' place, which say less; over the thumbs it stood on the craft
+    if (this.upright !== upright) { this.upright = upright; document.body.classList.toggle('tv-box', upright); }
     if (!flying) {
       if (this.drawn) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.canvas.width, this.canvas.height); this.drawn = false; }
       return;
@@ -332,11 +334,11 @@ export const tv = {
     const readouts = document.getElementById('readouts')?.getBoundingClientRect(), lever = this.touch && w > h ? document.getElementById('throttle')?.getBoundingClientRect() : null;
     let x = (w - pw) / 2, y = h - ph - 14;
     if (lever && lever.width) { x = lever.right - pw; y = lever.top - ph - 5; }   // a phone on its side: at the right, over the throttle
-    else if (this.touch) y = h - ph - Math.max(178, this.yaw ? this.yaw.top() + 8 : 0);   // above the stick, the throttle and the yaw
+    else if (upright) { x = 12; y = (document.getElementById('top')?.getBoundingClientRect().bottom || 50) + 8; }
     else if (readouts && readouts.right + 14 > x) x = Math.min(w - pw - 14, readouts.right + 14);
     const shown = Math.round(s.auto) === AUTO.show;   // the display: its caption over the view, and seen from beside the runway neither the nose nor the way points anywhere
     if (s.tas > 5 && s.qbar > 20 && ctx.VIEWS[ctx.state.view] !== 'from the Ring' && !(shown && ctx.camera.fov < 49)) {
-      drawInView(g, ctx, way, t.attack, w, h, { left: 40, right: w - (small ? 40 : 225), head: small ? (readouts && readouts.right > w / 2 - 60 ? readouts.bottom + 12 : 90) : shown ? 176 : 78, foot: lever ? h - 140 : y - 26 });
+      drawInView(g, ctx, way, t.attack, w, h, { left: 40, right: w - (small ? 40 : 225), head: upright ? y + ph + 12 : small ? (readouts && readouts.right > w / 2 - 60 ? readouts.bottom + 12 : 90) : shown ? 176 : 78, foot: lever ? h - 140 : upright ? h - Math.max(190, this.yaw ? this.yaw.top() + 20 : 0) : y - 26 });
     }
     drawPanel(g, x, y, m, small);
     this.drawn = true;

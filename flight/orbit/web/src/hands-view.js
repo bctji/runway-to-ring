@@ -5,7 +5,8 @@
 
 import { AUTO } from './core.js';
 import { add, cross, length, scale, sub, unit } from './frames.js';
-import { Chase, HANDS, KEPT, SWITCHED, buffet, handsSay, handsStatus, stall, wantedHands } from './hands-hud.js';
+import { challenges } from './challenges-view.js';
+import { Chase, HANDS, KEPT, SWITCHED, buffet, handsFor, handsSay, handsStatus, stall, wantedHands } from './hands-hud.js';
 import { ret } from './return-view.js';
 import { wayInBody } from './tv-hud.js';
 
@@ -45,8 +46,11 @@ export const hands = {
   },
 
   ask(ctx) {
-    if (Math.round(ctx.core.tv.hands) === this.want) return;
-    ctx.core.m._oc_hands(this.want);
+    const task = challenges.task ? challenges.task.id : '';
+    if (task !== this.task) { this.task = task; this.asked = false; }
+    const law = handsFor(this.want, task, this.asked);
+    if (Math.round(ctx.core.tv.hands) === law) return;
+    ctx.core.m._oc_hands(law);
     ctx.core.read();
   },
   slow(ctx) { this.ask(ctx); return Infinity; },   // before the core steps, each frame; it holds no time back
@@ -54,7 +58,8 @@ export const hands = {
   command(c, ctx) {
     if (c === 'reset' || c === 'scenes') this.told = false;
     if (c !== 'hands') return false;
-    this.want = this.want === HANDS.free ? HANDS.calm : HANDS.free;
+    this.want = Math.round(ctx.core.tv.hands) === HANDS.free ? HANDS.calm : HANDS.free;   // from what they are now, whoever chose it
+    this.asked = true;
     keep(this.want);
     this.ask(ctx);
     this.told = true;
@@ -67,7 +72,8 @@ export const hands = {
     const word = this.told ? '' : handsSay(this.was, now, this.touch);
     if (word) { ctx.say(word); this.told = true; }
     this.was = now;
-    if (this.button && this.button.getAttribute('aria-pressed') !== String(this.want === HANDS.free)) this.button.setAttribute('aria-pressed', String(this.want === HANDS.free));
+    const lamp = String(Math.round(t.hands) === HANDS.free);
+    if (this.button && this.button.getAttribute('aria-pressed') !== lamp) this.button.setAttribute('aria-pressed', lamp);
   },
 
   // The chase camera's eye carried along with the craft while free hands have it, and while the guard has it from them; and when

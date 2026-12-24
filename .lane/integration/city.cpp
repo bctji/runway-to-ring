@@ -12,6 +12,7 @@
 #include <cstring>
 #include <string>
 #include <vector>
+static const bool FREE = getenv("FREE") != nullptr;   // with free hands, which the page asks for
 using oc::V3; using oc::State; using oc::D2R;
 struct Dice { unsigned long long a; explicit Dice(unsigned long long n) : a(n * 0x9E3779B97F4A7C15ull + 1) {} double u() { a ^= a >> 12; a ^= a << 25; a ^= a >> 27; return (double)((a * 0x2545F4914F6CDD1Dull) >> 11) / 9007199254740992.0; } double operator()(double p, double q) { return p + (q - p) * u(); } double stop() { const double x = u(); return x < 0.33 ? -1 : x < 0.66 ? 0 : 1; } };
 const V3 HULL[] = {{18, 0, 0}, {15.5, 0, 0.5}, {10.6, 0, -1.7}, {9, 0, 1.25}, {0, 0, 1.25}, {-12, 0, 1.25}, {-2, 0, -2.1}, {-17.8, -1.3, 1.05}, {-17.8, 1.3, 1.05}, {-14, -9, 0.6}, {-14, 9, 0.6}, {-2.3, -4.5, 0.6}, {-2.3, 4.5, 0.6}, {-14.6, -3.9, -5.1}, {-14.6, 3.9, -5.1}};
@@ -54,7 +55,7 @@ int range(int from, int to, bool on) {
     for (int k = from; k < to; ++k) {
         if (std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count() > budget) break;
         Dice d(k); const double x = d(-60000, -5000), y = d(20000, 60000), speed = d(80, 400), lat = 32.9157 + y / 111195, lon = -97.026 + x / 93345;
-        put(x, y, hills(lat, lon, nullptr) + d(150, 700), speed, d(0, 6.2832), 0, 0, d(3000, 30000)); oc_guard(on); State& s = oc::g; double next = 0, p = 0, r = 0, thr = 0.7, held = 0; const bool child = k % 2; if (k % 5 == 0) oc_tv(1);
+        put(x, y, hills(lat, lon, nullptr) + d(150, 700), speed, d(0, 6.2832), 0, 0, d(3000, 30000)); oc_guard(on); if (FREE) oc_hands(OC_HANDS_FREE); State& s = oc::g; double next = 0, p = 0, r = 0, thr = 0.7, held = 0; const bool child = k % 2; if (k % 5 == 0) oc_tv(1);
         for (int i = 0; i < 50 * 60 && !s.crashed; ++i) {
             const double* o = oc_out(); const double t = i * OC_DT;
             if (!child) { p = 0; r = oc::clampd(-o[OC_ROLL_DEG] * 0.05, -1, 1); if (k % 4 == 0) p = -0.3; thr = 0.6; }
@@ -80,7 +81,7 @@ int model(int from, int to) {
         const double course = d(0, 6.2832), away = d(60, 900), aside = d(-60, 60), speed = d(70, 330);
         put(t[0] - std::sin(course) * away + std::cos(course) * aside, t[1] - std::cos(course) * away - std::sin(course) * aside, d(40, 230), speed, course, d(-0.3, 0.3), d(-1.2, 1.2), d(3000, 30000));
         double g; if (walls(oc::g, &g) < 5) continue;
-        oc_guard(1); State& s = oc::g; const double said = oc::guardLook(s); if (said < 0.5 || said > 60) continue;
+        oc_guard(1); if (FREE) oc_hands(OC_HANDS_FREE); State& s = oc::g; const double said = oc::guardLook(s); if (said < 0.5 || said > 60) continue;
         const V3 r0 = s.r; oc::guardTake(s, oc::localOf(s)); double low = 1e9; int n = 0; double along = 0;
         for (; n < 50 * 14 && s.guard.flying && !s.crashed; ++n) { oc_step(1); const double w = walls(s, &g); const double m = std::fmin(w, g); if (m < low) { low = m; along = n * OC_DT * speed; } }
         (void)r0; const double e = low - said; off.push_back(e); way.push_back(along); if (e < -1) ++worse; if (e < worst) worst = e; if (along > 50) worstRel = std::fmin(worstRel, e / along);
@@ -90,6 +91,7 @@ int model(int from, int to) {
     printf("model: %d recoveries; had less than promised by over a metre in %d; worst %.2f m; percentiles 1 %.2f, 5 %.2f, 50 %.2f, 95 %.2f; worst by the way there %.4f\n", n, worse, worst, n ? o[n / 100] : 0, n ? o[n / 20] : 0, n ? o[n / 2] : 0, n ? o[n * 19 / 20] : 0, worstRel);
     return 0;
 }
+// FREE=1 in the environment: with free hands, which the page asks for
 int main(int argc, char** argv) {
     const std::string kind = argv[1]; const int from = atoi(argv[2]), to = atoi(argv[3]); bool on = true, trace = false;
     for (int i = 4; i < argc; ++i) { if (!strcmp(argv[i], "off")) on = false; if (!strcmp(argv[i], "trace")) trace = true; }
@@ -101,13 +103,13 @@ int main(int argc, char** argv) {
     int flights = 0, crashed = 0, touched = 0, taken = 0, near_ = 0; double least = 1e9, leastG = 1e9, minutes = 0, flown = 0, longest = 0, room = 0; double dearest = 0, cost = 0; long long steps = 0;
     for (int k = from; k < to; ++k) {
         if (std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count() > budget) break;
-        Dice d(k); const int town = kind == "street" ? 0 : k % 3; const double turn = T[first[town] * OC_TOWER_FIELDS + 5];
+        Dice d(k); const bool street = kind == "street" || kind == "roll"; const int town = street ? 0 : k % 3; const double turn = T[first[town] * OC_TOWER_FIELDS + 5];
         double cx = 0, cy = 0; { // the town's middle: the mean of its towers is near enough
             for (int i = first[town]; i < first[town] + count[town]; ++i) { cx += T[i * OC_TOWER_FIELDS] / count[town]; cy += T[i * OC_TOWER_FIELDS + 1] / count[town]; } }
         double secs = 40, speed = 0, h = 0;
         if (kind == "headon") { const double course = d(0, 2 * oc::PI); speed = d(60, 460); h = d(12, 220); const int aim = first[town] + (int)(d.u() * count[town]); const double* t = &T[aim * OC_TOWER_FIELDS]; const double off = speed * 10 + 900;
             put(t[0] - std::sin(course) * off, t[1] - std::cos(course) * off, h, speed, course, 0, 0, d(3000, 30000)); secs = 10 + 1800 / speed + 6; }
-        else if (kind == "street") { const double X = 21143, Y = -14922; (void)X; (void)Y; const int j = (int)std::floor(d(-6, 6)); const bool across = d.u() < 0.5; const double c = std::cos(turn), s = std::sin(turn), v = (j + 0.5) * 95 + d(-4, 4);
+        else if (street) { const double X = 21143, Y = -14922; (void)X; (void)Y; const int j = (int)std::floor(d(-6, 6)); const bool across = d.u() < 0.5; const double c = std::cos(turn), s = std::sin(turn), v = (j + 0.5) * 95 + d(-4, 4);
             // the grid's own middle: from the first tower's place, by whole blocks
             const double* t = &T[first[town] * OC_TOWER_FIELDS]; const double K = 111195, gx = (-96.7995 + 97.02600098) * K * std::cos(32.91569901 * D2R), gy = (32.7815 - 32.91569901) * K; (void)t;
             const double u = -2600; const double x = across ? gx - v * s * 1 + 0 : 0; (void)x; speed = d(90, 260); h = d(25, 160);
@@ -116,10 +118,13 @@ int main(int argc, char** argv) {
             put(px, py, h, speed, course, 0, 0, 12000); secs = 5200 / speed; }
         else if (kind == "slow") { const double r = wide[town] * std::sqrt(d.u()), a = d(0, 6.2832); speed = d(5, 70); h = d(260, 330); put(cx + r * std::cos(a), cy + r * std::sin(a), h, speed, d(0, 6.2832), 0, 0, d(2000, 30000)); oc_tv(1); secs = 60; }
         else { const double r = 2500 * std::sqrt(d.u()), a = d(0, 6.2832); speed = d(90, 330); h = d(270, 700); put(cx + r * std::cos(a), cy + r * std::sin(a), h, speed, d(0, 6.2832), 0, 0, d(2000, 30000)); if (d.u() < 0.3) oc_tv(1); secs = 60; }
-        oc_guard(on); double hold = oc_out()[OC_ALT], next = 0, held = 0; bool met = false; double roomThen = 0, clearest = 1e9; State& s = oc::g; double p = 0, r = 0, y = 0, thr = 0.6;
+        oc_guard(on); if (FREE) oc_hands(OC_HANDS_FREE); double hold = oc_out()[OC_ALT], next = 0, held = 0; bool met = false; double roomThen = 0, clearest = 1e9; State& s = oc::g; double p = 0, r = 0, y = 0, thr = 0.6;
+        // roll: down a street, and once in it the stick held over for a roll or two, as somebody does who enjoys it
+        const double rolls = kind == "roll" ? 1700 / speed + d(0, 1400) / speed : 1e9, forso = d(1.2, 3.5), over = d.u() < 0.5 ? -1 : 1;
         for (int i = 0; i < secs * 50 && !s.crashed; ++i) {
             const double* o = oc_out(); const double t = i * OC_DT;
-            if (kind == "headon" || kind == "street") { const double want = oc::clampd(0.35 * (hold - o[OC_ALT]), -8, 8); const double nose = (std::asin(oc::clampd((want) / std::fmax(40.0, o[OC_TAS]), -0.9, 0.9)) / D2R + o[OC_ALPHA_DEG]); p = oc::clampd((nose - o[OC_PITCH_DEG]) * 0.25, -1, 1); r = oc::clampd(-o[OC_ROLL_DEG] * 0.05, -1, 1); thr = oc::clampd(0.4 + 0.02 * (speed - o[OC_TAS]), 0, 1); }
+            if (t >= rolls && t < rolls + forso) { p = 0; r = over; }
+            else if (kind == "headon" || street) { const double want = oc::clampd(0.35 * (hold - o[OC_ALT]), -8, 8); const double nose = (std::asin(oc::clampd((want) / std::fmax(40.0, o[OC_TAS]), -0.9, 0.9)) / D2R + o[OC_ALPHA_DEG]); p = oc::clampd((nose - o[OC_PITCH_DEG]) * 0.25, -1, 1); r = oc::clampd(-o[OC_ROLL_DEG] * 0.05, -1, 1); thr = oc::clampd(0.4 + 0.02 * (speed - o[OC_TAS]), 0, 1); }
             else if (t >= next) { next = t + d(0.1, 2.5); p = d.u() < 0.35 ? -1 : d.stop(); r = d.u() < 0.5 ? 0 : d.stop(); y = d.u() < 0.8 ? 0 : d.stop(); thr = d.u() < 0.5 ? thr : d.u(); if (d.u() < 0.03) oc_tv(!s.tv.on); }
             // back to the town, for a child's flight strays: the nose held toward it by nobody, so it is only set down there again
             oc_controls(p, r, y, thr, 0, 0, 0, 0, 0);
