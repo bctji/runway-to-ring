@@ -27,6 +27,7 @@ const PLACES = [
   ['down through Mach 1, coming home', 'at=775', 's.mach < 0.98', "o.command('return'); while (s.alt > 40000 || s.mach > 1.03) o.core.step(5);"],
   ['the entry, near the peak of its heat', 'at=775', 'true', "o.command('return'); while (!(o.core.ret.heat > 330000)) o.core.step(50);"],
   ['over Dallas in thrust vectoring, the stick held back', 'scene=aerobatics', 's.t > o.from + 4', "o.command('tv'); o.ctx.input.hands.throttle = 1; o.ctx.input.held.add('s'); o.from = s.t;"],
+  ['the display off the runway, through the long lens from beside it', 'q=low', 's.auto === 8 && s.alt > 60 && o.ctx.camera.fov < 30', "o.command('show'); while (s.alt < 40 && !(s.crashed > 0)) o.core.step(5);"],
   ['the open Ring from orbit', 'world=open&at=775', 'true'],
   ['the open Ring from its hub', 'world=open&scene=port', 'true'],
   ['on the Ring\'s floor', 'walk=floor', 'true'],

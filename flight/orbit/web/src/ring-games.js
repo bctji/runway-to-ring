@@ -99,7 +99,7 @@ const FRAGMENT = /* glsl */ `
       float t = atan(q.x / ${f(CLOCK_M)}) / ${f(RING.spin)}, five = 5.0 * floor(t / 5.0 + 0.5), at = ${f(CLOCK_M)} * tan(five * ${f(RING.spin)});
       float ten = step(abs(mod(five + 5.0, 10.0) - 5.0), 0.5), w = mix(0.16, 0.42, ten);
       vec2 slab = vec2(floor(q.x / 2.4), floor(q.y / 1.6));
-      albedo = vec3(0.47, 0.44, 0.385) * (0.88 + 0.2 * hash12(slab + 5.0)) * (1.0 - 0.22 * max(line(fract(q.x / 2.4) - 0.0, 0.012, px / 2.4), line(fract(q.y / 1.6), 0.018, px / 1.6)));
+      albedo = vec3(0.47, 0.44, 0.385) * (0.88 + 0.2 * hash12(slab + 5.0)) * (1.0 - 0.22 * max(line(fract(q.x / 2.4), 0.012, px / 2.4), line(fract(q.y / 1.6), 0.018, px / 1.6)));
       float in_ = step(abs(q.y), mix(15.0, 19.0, ten)) * step(abs(five), 25.5);
       albedo = mix(albedo, abs(five) < 0.5 ? vec3(0.42, 0.07, 0.04) : vec3(0.1, 0.1, 0.105), line(q.x - at, abs(five) < 0.5 ? 0.6 : w, px) * in_);
       albedo = mix(albedo, vec3(0.16, 0.155, 0.15), line(box(q, vec2(52.0, 21.5)), 0.25, px));

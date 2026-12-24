@@ -10,8 +10,8 @@
 // front's own speed. The tube is a point source's, D = d(place) / d(slowness) giving its width, narrowed by the
 // craft's motion: sound that left over a time dt arrives over 1/2 t'' dt^2 about the moment the arrival stands still,
 // so the strength goes as 1 / sqrt(t''). In still, uniform air, straight and level, that is Whitham's cylinder:
-// p = p_a gamma M^2 F(y) / sqrt(2 beta r) (Whitham 1952). A craft that speeds up or turns makes t'' small somewhere,
-// and there is the focus.
+// p = p_a gamma M^2 F(y) / sqrt(2 beta r) (Whitham 1952). A craft that speeds up or turns, or climbs steeply enough,
+// makes t'' small somewhere, and there is the focus.
 //
 // Steepening. The louder parts of a wave travel faster, by (gamma + 1) / 2 p / (rho a): its front gets ahead of
 // the nose's sound and becomes a shock where the areas it cuts off balance (Whitham). That is the age. MIT.
@@ -117,6 +117,7 @@ bool pathDown(const Column& c, double zTop, double zLow, Path* out) {
     if (!(zTop > zLow)) return false;
     out->top = pointAt(c, zTop, 0);
     out->low = pointAt(c, zLow, 0);
+    out->first = 0;
     double lo = zLow;
     for (int i = 0; i <= c.nKinks && lo < zTop; ++i) {
         const double hi = i < c.nKinks && c.kinks[i] < zTop ? c.kinks[i] : zTop;
@@ -124,6 +125,7 @@ bool pathDown(const Column& c, double zTop, double zLow, Path* out) {
         // z = middle - half cos(pi e), e from 0 to 1: the points crowd to both ends, where a grazing ray turns and where
         // a ray that has only just left is still thin, and the square roots there are smooth in e
         const double mid = 0.5 * (hi + lo), half = 0.5 * (hi - lo);
+        if (out->n == 0) { out->first = hi - lo; out->over = pointAt(c, lo + std::fmin(10.0, 0.05 * (hi - lo)), 0); }
         for (int j = 0; j < 10 && out->n < PATH_MAX; ++j) {
             const int g = j < 5 ? 4 - j : j - 5;
             const double e = 0.5 + 0.5 * (j < 5 ? -GL_X[g] : GL_X[g]);
@@ -138,9 +140,36 @@ Carried carry(const Path& p, double sx, double sy) {
     Carried c{0, 0, 0, 0, 0, 0, 0, false};
     Local2 o;
     if (!inAir(p.top, sx, sy, &o) || !inAir(p.low, sx, sy, &o)) return c;
+    // A ray that comes in nearly level has its way along the ground in the last few metres, going as 1 / q there and its tube's
+    // width as 1 / q^3, sharper than any points can see. But q^2 goes straight up from the ground, so what is sharp has a closed
+    // form: it is taken off the points of the lowest layer, and put on whole.
+    Local2 up;
+    double q0 = o.q * o.q, q1 = 0, X = 0, Y = 0;
+    if (inAir(p.over, sx, sy, &up)) q1 = (up.q * up.q - q0) / (p.over.z - p.low.z);
+    if (q1 > 0) {
+        X = p.low.m * o.px * o.q;
+        Y = p.low.m * o.py * o.q;
+        const double top = std::sqrt(q0 + q1 * p.first), w = 2 / q1 * (top - o.q), w3 = 2 / q1 * (1 / o.q - 1 / top);
+        c.x = X * w;
+        c.y = Y * w;
+        c.fall = 2 / (3 * q1) * (top * top * top - q0 * o.q);
+        c.dxx = X * X * w3;
+        c.dxy = X * Y * w3;
+        c.dyy = Y * Y * w3;
+    }
     for (int i = 0; i < p.n; ++i) {
-        if (!inAir(p.k[i], sx, sy, &o)) return c;
-        add(c, p.k[i], o, p.k[i].dz);
+        const PathPoint& k = p.k[i];
+        if (!inAir(k, sx, sy, &o)) return c;
+        add(c, k, o, k.dz);
+        if (i < 10 && q1 > 0) {
+            const double q2 = q0 + q1 * (k.z - p.low.z), w = k.dz / std::sqrt(q2), w3 = w / q2;
+            c.fall -= w * q2;
+            c.x -= X * w;
+            c.y -= Y * w;
+            c.dxx -= X * X * w3;
+            c.dxy -= X * Y * w3;
+            c.dyy -= Y * Y * w3;
+        }
     }
     // the time is the slowness times the way, along and down: s x + the integral of q. Counted so, and not by the sum of
     // u / (a^2 q), a ray's time to a given place is right to the square of what the slowness is off by (Fermat), and has
@@ -228,12 +257,13 @@ double shapeFactor(const BoomShape& b, double length) {
 // the tail the bells and what they blow; and how much of its planform lies ahead of each. Both are craft-shape.js's
 // (web/test/boom.test.mjs holds them to it).
 const int STATIONS = 35;
-const double AREA[STATIONS] = {0.00, 0.67, 1.67, 2.85, 4.62, 6.27, 7.22, 7.79, 8.18, 8.87, 9.52, 10.15, 10.76, 11.32, 11.82, 12.27, 12.68, 13.13,
-                               13.63, 14.18, 14.74, 15.28, 15.90, 16.60, 17.26, 17.80, 17.98, 17.69, 16.94, 16.09, 15.08, 13.71, 6.36, 6.28, 6.28};
+const double AREA[STATIONS] = {0.00, 0.67, 1.67, 2.85, 4.62, 6.27, 7.22, 7.79, 8.18, 8.87, 9.52, 10.15, 10.76, 11.32, 11.83, 12.28, 12.71, 13.16,
+                               13.68, 14.28, 14.89, 15.49, 16.15, 16.85, 17.47, 17.88, 17.87, 17.40, 16.50, 15.33, 13.80, 11.67, 6.36, 6.28, 6.28};
 const double PLAN[STATIONS] = {0.0000, 0.0026, 0.0080, 0.0155, 0.0247, 0.0354, 0.0476, 0.0612, 0.0762, 0.0929, 0.1112, 0.1310, 0.1525, 0.1755, 0.2001, 0.2263, 0.2541, 0.2835,
                                0.3147, 0.3482, 0.3841, 0.4230, 0.4650, 0.5100, 0.5583, 0.6097, 0.6642, 0.7218, 0.7822, 0.8441, 0.9065, 0.9688, 1.0000, 1.0000, 1.0000};
+const double MOUTHS = 6.28;   // m2: the two bells', AREA's last
 
-BoomShape craftShape(double mach, double qbar, double lift, double thrust, double p) {
+BoomShape craftShape(double mach, double qbar, double lift) {
     // Carlson's steps: the area due to lift, sqrt(M^2 - 1) L / 2 q times the planform ahead (his 1.4 p M^2 is 2 q),
     // on top of the craft's own; the greatest and where; and the area half way there
     const double B = qbar > 0 ? std::sqrt(std::fmax(0.0, mach * mach - 1)) * lift / (2 * qbar) : 0;
@@ -246,18 +276,30 @@ BoomShape craftShape(double mach, double qbar, double lift, double thrust, doubl
     const double half = 0.5 * at;
     const int i = (int)half;
     const double mid = e[i] + (e[i + 1] - e[i]) * (half - i);
-    BoomShape craft = shapeOf(std::fmax(e[at], 0.1), at, clampd(mid / std::fmax(e[at], 0.1), 0.26, 1));
-    // The exhaust, high up, swells to a body behind the craft bigger than the craft. TP-1122's third sample gives the
+    return shapeOf(std::fmax(e[at], 0.1), at, clampd(mid / std::fmax(e[at], 0.1), 0.26, 1));
+}
+
+bool exhaustShape(double thrust, double p, BoomShape* out) {
+    // High up the exhaust swells to a body behind the craft bigger than the craft. TP-1122's third sample gives the
     // one point it is scaled from (chosen): five F-1 engines, 38.8 MN near vacuum, at 490 Pa made 14,700 m2 over 160 m,
     // so 0.186 of the thrust over the pressure, and a length 1.32 of that area's root; half way along, 0.39 of it.
-    if (thrust > 0 && p > 0) {
-        const double area = 0.186 * thrust / p;
-        if (area > 1) {
-            const BoomShape jet = shapeOf(area, 1.32 * std::sqrt(area), 0.39);
-            if (jet.impulse > craft.impulse) return jet;   // shocks run together: the stronger body's wins
-        }
-    }
-    return craft;
+    // The bells' own mouths are in the craft's area already: only what the exhaust swells to beyond them is new.
+    const double area = thrust > 0 && p > 0 ? 0.186 * thrust / p - MOUTHS : 0;
+    if (!(area > 0.5)) return false;
+    *out = shapeOf(area, 1.32 * std::sqrt(area), 0.39);
+    return true;
+}
+
+// The craft's wave and the exhaust's run together: the one that has the stronger bow shock at this age is heard, and
+// the whole is as long as the longer.
+Shocks loudest(const BoomShape& craft, const BoomShape* exhaust, double age, double body) {
+    Shocks o = shocksOf(craft, age, body);
+    if (!exhaust) return o;
+    const Shocks x = shocksOf(*exhaust, age, body);
+    const double length = std::fmax(o.length, x.length);
+    if (x.bow > o.bow) o = x;
+    o.length = length;
+    return o;
 }
 
 Shocks shocksOf(const BoomShape& b, double age, double body) {
@@ -306,30 +348,63 @@ Curve curveOf(const Leave& L, const Source& s, bool flat, double dxx, double dxy
     return {steady - (o.sx * s.ae + o.sy * s.an - o.q * s.au), steady};
 }
 
+bool leaveAt(const Column& c, const Path& p, double sx, double sy, Leave* L) {
+    L->k = p.top;
+    if (!inAir(L->k, sx, sy, &L->o)) return false;
+    const PathPoint below = pointAt(c, p.zTop - 1, 0);   // the air's change with height, on the ray's side of a kink
+    L->da = L->k.a - below.a;
+    L->dwe = L->k.we - below.we;
+    L->dwn = L->k.wn - below.wn;
+    return true;
+}
+
+// t''', for the place the ray comes down at: t'' of the rays to that same place a moment before and a moment after, the
+// craft flying on as it does. (The rate at which D changes has no short form in moving layers.) With a ray on one side
+// only, by that one; 0 with none.
+double thirdOf(const Column& c, const Path& p, const Source& s, double sx, double sy, const Carried& r, double now) {
+    const double dt = std::fmin(0.25, 0.05 * r.t), m = p.top.m;
+    double at[2] = {0, 0};
+    bool lit[2];
+    for (int i = 0; i < 2; ++i) {
+        const double h = i ? dt : -dt;
+        Source n = s;
+        n.z += (s.vu + 0.5 * s.au * h) * h;
+        n.ve += s.ae * h; n.vn += s.an * h; n.vu += s.au * h;
+        Path q;
+        Leave L;
+        Carried k;
+        double ax = sx, ay = sy;
+        lit[i] = pathDown(c, n.z, p.zLow, &q) && aimAt(q, r.x - m * (s.ve + 0.5 * s.ae * h) * h, r.y - m * (s.vn + 0.5 * s.an * h) * h, &ax, &ay, &k) && leaveAt(c, q, ax, ay, &L);
+        if (lit[i]) at[i] = curveOf(L, n, c.flat, k.dxx, k.dxy, k.dyy).curve;
+    }
+    return lit[0] && lit[1] ? (at[1] - at[0]) / (2 * dt) : lit[1] ? (at[1] - now) / dt : lit[0] ? (now - at[0]) / dt : 0;
+}
+
 // A focus is as sharp as the wave is short: where t'' goes to nought the third derivative still spreads the arrival,
-// and sound that leaves within dt adds up only while 1/6 t''' dt^3 is less than the time FOCUS_S the shock's own spike
-// takes. So 1 / sqrt(t'') is held to 6^(1/3) / sqrt(2) FOCUS_S^(-1/6) t'''^(-1/3) (the caustic's cube-root law; the
-// spike's length is chosen, for the two to five times that flights have measured: docs/provenance.md, 1h). t''' is
-// taken as the steady flight's, 3 a t'' / R.
-const double FOCUS_S = 0.01;
-double thinned(double curve, double steady, double sound, double way) {   // 1 / sqrt(t''), held at a focus
-    const double third = 3 * sound * std::fabs(steady) / std::fmax(way, 1.0);
-    const double most = third > 0 ? 1.28493 * std::pow(FOCUS_S, -1.0 / 6.0) * std::pow(third, -1.0 / 3.0) : 1e9;
-    const double g = std::fabs(curve) > 0 ? 1 / std::sqrt(std::fabs(curve)) : most;
-    return std::fmin(g, std::fmax(most, 1 / std::sqrt(std::fmax(std::fabs(steady), 1e-12))));
+// and sound that leaves within dt adds up only while 1/6 t''' dt^3 is less than the time the shock's own spike takes.
+// So 1 / sqrt(t'') is held to 6^(1/3) / sqrt(2) spike^(-1/6) t'''^(-1/3), the caustic's cube-root law. The spike is
+// chosen, FOCUS_S, for the two to five times that flights have measured (docs/provenance.md, 1h); near by, where the
+// wave has not had the way to lengthen in, it is shorter, in proportion to how far off under FOCUS_M.
+const double FOCUS_S = 0.01, FOCUS_M = 200;
+double held(double curve, double third, double way) {   // 1 / sqrt(t''), held at a focus
+    const double t2 = std::fabs(curve), t3 = std::fabs(third), spike = FOCUS_S * clampd(way / FOCUS_M, 1e-3, 1);
+    const double most = t3 > 0 ? 1.28493 * std::pow(spike, -1.0 / 6.0) * std::pow(t3, -1.0 / 3.0) : 1e9;
+    return t2 * most * most > 1 ? 1 / std::sqrt(t2) : most;
+}
+
+// The mean of 1 / sqrt(|A|) over a stretch where A runs straight from a to b, through nought or not.
+double meanInverseRoot(double a, double b) {
+    const double x = std::sqrt(std::fabs(a)), y = std::sqrt(std::fabs(b));
+    if (!(x + y > 0)) return 0;
+    return (a < 0) == (b < 0) || a == 0 || b == 0 ? 2 / (x + y) : 2 * (x + y) / (x * x + y * y);
 }
 
 }   // namespace
 
-Heard hear(const Column& c, const Path& p, const Source& s, double sx, double sy, const Carried& r) {
+Heard hear(const Column& c, const Path& p, const Source& s, double sx, double sy, const Carried& r, bool loud) {
     Heard h{};
     Leave L;
-    L.k = p.top;
-    if (!inAir(L.k, sx, sy, &L.o)) return h;
-    const PathPoint below = pointAt(c, p.zTop - 1, 0);   // the air's change with height, on the ray's side of a kink
-    L.da = L.k.a - below.a;
-    L.dwe = L.k.we - below.we;
-    L.dwn = L.k.wn - below.wn;
+    if (!leaveAt(c, p, sx, sy, &L)) return h;
     double p1, rho1, rhoL, pL;
     c.gas(c, p.zTop, &p1, &rho1);
     c.gas(c, p.zLow, &pL, &rhoL);
@@ -343,59 +418,71 @@ Heard hear(const Column& c, const Path& p, const Source& s, double sx, double sy
     h.el = std::asin(clampd(low.q * cn, -1, 1));
     h.az = std::atan2(-low.sx, -low.sy);
     if (h.az < 0) h.az += 2 * PI;
-    // the point source's spreading: how far away in still, uniform air it would be as thin (Blokhintzev's invariant)
+    // the point source's spreading: how far away in still, uniform air it would be as thin (Blokhintzev's invariant).
+    // Its square is det D times what the air is at either end
     const double u1p4 = L.o.u * L.o.u * L.o.u * L.o.u;
-    auto spread2 = [&](double dxx, double dxy, double dyy, const Local2& o, double m, double rho) {
-        return rho1 / rho * o.q * L.o.q * (dxx * dyy - dxy * dxy) * u1p4 / (o.u * o.u * k1.m * k1.m * m * m);
-    };
-    h.spread = std::sqrt(std::fmax(0.0, spread2(r.dxx, r.dxy, r.dyy, low, p.low.m, rhoL)));
+    auto ends = [&](const Local2& o, double m, double rho) { return rho1 / rho * o.q * L.o.q * u1p4 / (o.u * o.u * k1.m * k1.m * m * m); };
+    h.spread = std::sqrt(std::fmax(0.0, ends(low, p.low.m, rhoL) * (r.dxx * r.dyy - r.dxy * r.dxy)));
     const Curve end = curveOf(L, s, c.flat, r.dxx, r.dxy, r.dyy);
     h.curve = end.curve;
-    if (h.mach <= 1) return h;
+    if (h.mach <= 1 || !loud) return h;
 
     // the lift's part toward this ray, and so the shape
     const double n1 = k1.a / L.o.u, nx = L.o.sx * n1, ny = L.o.sy * n1, nz = -L.o.q * n1;   // the wave front's normal
     const double along = (nx * wx + ny * wy + nz * wz) / air;
     const double ox = nx - along * wx / air, oy = ny - along * wy / air, oz = nz - along * wz / air, across = std::sqrt(ox * ox + oy * oy + oz * oz);
     const double toward = across > 1e-9 ? -(ox * s.lift[0] + oy * s.lift[1] + oz * s.lift[2]) / across : 0;
-    const double qbar = 0.5 * rho1 * air * air;
-    const BoomShape shape = craftShape(h.mach, qbar, toward, s.thrust, p1);
+    const BoomShape craft = craftShape(h.mach, 0.5 * rho1 * air * air, toward);
+    BoomShape exhaust;
+    const bool blows = exhaustShape(s.thrust, p1, &exhaust);
 
-    // the age: from the craft down, the tube's width grown a slice at a time
+    // The age, from the craft down, a slice at a time. What it adds up has 1 / sqrt(R^2 t'') in it: no end to it at the
+    // craft, where the tube is nothing wide, nor where a fold crosses the way; but it runs nearly straight from one end of a
+    // slice to the other, so its root's inverse is averaged over the slice in closed form, through such a place or not.
     const double P1 = p1 * GAMMA * h.mach * h.mach * std::sqrt(h.mach * k1.a / 2);
-    double lambda = 0, hi = p.zTop;
+    double lambda = 0, hi = p.zTop, was = 0;
     Carried d{0, 0, 0, 0, 0, 0, 0, true};
-    const int SLICES = 24;
+    const int SLICES = 12;
     for (int i = c.nKinks; i >= 0 && hi > p.zLow; --i) {
         const double lo = i > 0 && c.kinks[i - 1] > p.zLow ? c.kinks[i - 1] : p.zLow;
         if (lo >= hi) continue;
         const double mid = 0.5 * (hi + lo), half = 0.5 * (hi - lo);
         for (int j = 0; j < SLICES; ++j) {
-            const double e = (j + 0.5) / SLICES;
-            const double dz = half * (std::cos(PI * j / SLICES) - std::cos(PI * (j + 1) / SLICES));
-            const PathPoint k = pointAt(c, mid + half * std::cos(PI * e), 0);
+            const double from = std::cos(PI * j / SLICES), to = std::cos(PI * (j + 1) / SLICES), dz = half * (from - to);
+            const PathPoint k = pointAt(c, mid + 0.5 * half * (from + to), 0);
             Local2 o;
             if (!inAir(k, sx, sy, &o)) return h;
-            add(d, k, o, 0.5 * dz);
+            add(d, k, o, dz);
             double pk, rho;
             c.gas(c, k.z, &pk, &rho);
-            const double R = std::sqrt(spread2(d.dxx, d.dxy, d.dyy, o, k.m, rho));
-            const Curve t = curveOf(L, s, c.flat, d.dxx, d.dxy, d.dyy);
-            const double g = thinned(t.curve / L.o.u, t.steady / L.o.u, k1.a, R) / R;
-            lambda += 0.5 * (GAMMA + 1) * P1 * g * o.u * o.u / (rho * k.a * k.a * k.a * k.a * o.q) * dz;
-            add(d, k, o, 0.5 * dz);
+            const double now = (d.dxx * d.dyy - d.dxy * d.dxy) * curveOf(L, s, c.flat, d.dxx, d.dxy, d.dyy).curve / L.o.u;
+            lambda += 0.5 * (GAMMA + 1) * P1 * o.u * o.u / (rho * k.a * k.a * k.a * k.a * o.q) * meanInverseRoot(was, now) / std::sqrt(ends(o, k.m, rho)) * dz;
+            was = now;
         }
         hi = lo;
     }
     const double pass = air / L.o.u;   // m/s: how fast the wave's length goes by one standing still
     h.age = lambda * pass;
-    const double g = thinned(end.curve / L.o.u, end.steady / L.o.u, k1.a, h.spread), g0 = 1 / std::sqrt(std::fmax(end.steady / L.o.u, 1e-12));
-    h.focus = g / g0;
-    const Shocks k = shocksOf(shape, h.age, OC_BOOM_LENGTH_M);
+    const double third = thirdOf(c, p, s, sx, sy, r, end.curve) / L.o.u;
+    const double g = held(end.curve / L.o.u, third, h.spread);
+    h.focus = g / held(end.steady / L.o.u, third, h.spread);
+    const Shocks k = loudest(craft, blows ? &exhaust : nullptr, h.age, OC_BOOM_LENGTH_M);
     h.dp = P1 * k.bow * g / h.spread;
     h.dur = k.length / pass;
     h.lead = k.lead / pass;
     return h;
+}
+
+double flattest(const Path& p, double sx, double sy) {
+    Local2 o;
+    if (!inAir(p.low, sx, sy, &o)) return 0;
+    const double ground = o.q * p.low.a / o.u;
+    double least = ground;
+    for (int i = 0; i < p.n; ++i) {
+        if (!inAir(p.k[i], sx, sy, &o)) return 0;
+        least = std::fmin(least, o.q * p.k[i].a / o.u);
+    }
+    return least < ground * (1 - 1e-9) ? std::asin(least) : 0.5 * PI;
 }
 
 bool coneRay(const Column& c, const Source& s, double around, double* sx, double* sy) {

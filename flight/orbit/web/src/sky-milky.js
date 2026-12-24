@@ -38,10 +38,10 @@ export function paintMilkyWay(blocks, w = 1536) {
       let light = (0.16 + 0.62 * inward) * (0.72 * gauss(mean, thick) + 0.28 * Math.exp(-Math.abs(mean) / (2.1 * thick)));
       light += 0.95 * Math.exp(-(Math.hypot(l / 13.5, (b + 1.5) / 8.5) ** 1.5));                          // the bulge
       light += 0.2 * gauss(wrap(l - 78), 11) * gauss(b - 1, 5) + 0.16 * gauss(wrap(l + 74), 13) * gauss(b, 3.6);   // Cygnus, Carina
-      light *= 0.62 + 0.36 * broad + 0.2 * mid + 0.2 * fine + 0.3 * (g(17, 0.7, 0) - 0.5) + 0.34 * (g(41, 0.2, 1) - 0.5);
+      light *= 0.74 + 0.24 * broad + 0.1 * mid + 0.1 * fine + 0.2 * (g(23, 0.7, 0) - 0.5) + 0.5 * Math.max(0, g(57, 0.2, 1) - 0.55);   // the grain is stars too faint to part
       // the dark clouds: along the middle, thickest in the rift from Cygnus to the centre, and Taurus's away from it
       const rift = smooth(-34, 8, l) * (1 - smooth(70, 100, l)), lane = gauss(mean - 2.4 * rift, 2.2 + 3.4 * rift);
-      const dark = Math.min(1, lane * (0.3 + 0.75 * rift + 0.4 * inward) * smooth(0.3, 0.78, 0.5 * dust + 0.32 * wisps + 0.18 * g(13, 0.9, 3)) * 1.35 + 0.5 * gauss(wrap(l - 170), 16) * gauss(b + 14, 7) * dust);
+      const dark = Math.min(1, lane * (0.3 + 0.75 * rift + 0.4 * inward) * smooth(0.34, 0.86, 0.5 * dust + 0.32 * wisps + 0.18 * g(13, 0.9, 3)) * 1.2 + 0.5 * gauss(wrap(l - 170), 16) * gauss(b + 14, 7) * dust);
       light *= 1 - 0.88 * dark;
       const warm = Math.min(1, gauss(l, 46) * gauss(b, 14) + 0.55 * dark);
       let r = light * (0.86 + 0.2 * warm), gr = light * (0.86 - 0.02 * warm), bl = light * (1.0 - 0.36 * warm);

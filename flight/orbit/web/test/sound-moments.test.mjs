@@ -24,7 +24,7 @@ const SET = [
   ['takeoff', 'chase', 30, -16.5], ['takeoff', 'cockpit', 30, -20], ['climb', 'cockpit', 15, -21.5], ['vacuum', 'cockpit', 10, -25.5],
   ['cutoff', 'cockpit', 20, -38.5], ['docking', 'cockpit', 22, -29], ['deck', 'cockpit', 25, -26], ['entry', 'cockpit', 12, -21.5],
   ['landing', 'cockpit', 45, -22.5], ['landing', 'chase', 45, -21], ['openRing', 'chase', 56, -19.5, { from: 52 }], ['openRing', 'cockpit', 56, -24, { from: 52 }],
-  ['openRing', 'from the Ring', 56, -18, { from: 52 }],   // beside the pad
+  ['openRing', 'from the Ring', 56, -19.5, { from: 52 }],   // beside the pad, where the approach's own camera stands (-18 while that stood nearer)
   ['band', 'cockpit', 10, -36], ['openBand', 'cockpit', 10, -33], ['lobby', 'cockpit', 8, -41.5], ['vectoring', 'cockpit', 12, -20],
 ];
 

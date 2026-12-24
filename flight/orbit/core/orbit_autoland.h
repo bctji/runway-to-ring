@@ -46,7 +46,10 @@ enum {
 };
 
 /* why oc_auto(OC_AUTO_AUTOLAND) was refused; a refusal leaves whoever was flying in charge. 1 to 11 are the
-   deck's (OC_DECK_NO_*, orbit_deck.h), for the same reasons */
+   deck's (OC_DECK_NO_*, orbit_deck.h), for the same reasons. And why it gave the craft back after it had taken it: its plans
+   are made in the third of a second after it is asked, and if there is none (OC_DECK_NO_PLAN), or none that is clear of
+   every part of the Ring, the pilot has the craft again there and then, unmoved, or the approach's crew if it is at the
+   hold point; the approach's crew, too, if the Ring is roofed again while the craft is still far off (OC_AL_NO_ROOFED) */
 enum {
     OC_AL_NO_NONE = 0,
     OC_AL_NO_ROOFED = 12,   /* the Ring is roofed: the path runs along the open band (oc_world) */
