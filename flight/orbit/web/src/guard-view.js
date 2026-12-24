@@ -4,7 +4,7 @@
 // when every other part has placed the eye. guard-hud.js has the words and the shapes, without a browser. MIT.
 
 import * as THREE from 'three';
-import { add, scale, three } from './frames.js';
+import { add, scale, three, unit } from './frames.js';
 import { GUARD_OUT, KEPT, SWITCHED, doingText, followClose, guardLines, guardSays, guardStatus, handsAt, runs, wanted } from './guard-hud.js';
 import { fixed } from './hud.js';
 import { wayInBody } from './tv-hud.js';
@@ -116,7 +116,9 @@ export const guardSign = {
     }
     // about the mark of the way the craft goes; where that is out of the picture, about the picture's middle
     const body = wayInBody(s.alpha, s.beta), going = add(add(scale(ctx.axes.fwd, body[0]), scale(ctx.axes.right, body[1])), scale(ctx.axes.down, body[2]));
-    const mark = (s.tas > 5 && onScreen(camera, going, w, h)) || [w / 2, h * 0.46];
+    // near the Ring that is the way over its floor, or past it, as main.js has the mark, not the way through the Earth's air
+    const past = s.ringRange < 2e5 && ctx.going && Math.hypot(...ctx.going) > 0.5 ? ctx.going : null;
+    const mark = ((past || s.tas > 5) && onScreen(camera, past ? unit(past) : going, w, h)) || [w / 2, h * 0.46];
     const ease = this.at ? 1 - Math.exp(-dt / 0.07) : 1;
     this.at = this.at && Math.hypot(this.at[0] - mark[0], this.at[1] - mark[1]) < 0.5 * h ? [this.at[0] + (mark[0] - this.at[0]) * ease, this.at[1] + (mark[1] - this.at[1]) * ease] : mark;
     this.draw(ctx, hands, k, w, h);

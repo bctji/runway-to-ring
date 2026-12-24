@@ -87,7 +87,7 @@ export const CARDS = [
       { key: 'W S A D', touch: 'the stick', does: 'fly about the deck', hands: { pitch: -1 } },
       { key: 'C', touch: 'LAND DECK', does: 'the crew sets it down', cmd: 'deck', auto: AUTO.deck },
     ],
-    view: 'chase', look: { az: Math.PI, el: 0.2, dist: 62 },   // the deck's own view looks at the nose (deck-view.js); this, past the tail, the way it flies
+    view: 'chase', look: { az: 0, el: 0.2, dist: 62 },   // behind the nose, by the Ring's up (ring-fly.js)
     say: 'Hovering over pad 2. Your controls, the deck hold',
   },
   {
@@ -97,7 +97,7 @@ export const CARDS = [
       { key: '7', touch: 'TAKE OFF', does: 'the crew takes off', cmd: 'takeoff', auto: AUTO.takeoff },
       { key: '=', touch: 'THR', does: 'lift off yourself', hands: { throttle: 0.9 } },
     ],
-    view: 'chase', look: { az: Math.PI, el: 0.16, dist: 62 },
+    view: 'chase', look: { az: 0, el: 0.16, dist: 62 },
     say: 'On pad 2, the brakes on',
   },
   {
