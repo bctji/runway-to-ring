@@ -112,18 +112,22 @@ const SLOPES = (side) => /* glsl */ `
 `;
 
 // Where the woods stand, at half as fine: how thick, and which of them are larches.
+const KEPT = 4;
 const COVER = (side) => /* glsl */ `
   precision highp float;
   uniform highp sampler2D uHigh;
   uniform vec2 uFrom;
   uniform vec2 uAt;
+  uniform vec3 uKept[${KEPT}];   // where something is built: x and y, and how far about it no tree stands, m
   ${STUFF}
   void main() {
     vec2 q = gl_FragCoord.xy - uAt;
     ivec2 c = ivec2(q) * 2 + 1;
     vec4 t = 0.25 * (texelFetch(uHigh, c, 0) + texelFetch(uHigh, c + ivec2(1, 0), 0) + texelFetch(uHigh, c + ivec2(0, 1), 0) + texelFetch(uHigh, c + 1, 0));
     vec2 p = uFrom + q * ${f((4 * RANGE.half) / side)};
-    gl_FragColor = vec4(woods(p, t.a + t.r, t.gb, clamp(-t.r / 26.0, -1.0, 1.0)), larches(p, t.a), 0.0, 1.0);
+    float wood = woods(p, t.a + t.r, t.gb, clamp(-t.r / 26.0, -1.0, 1.0));
+    for (int k = 0; k < ${KEPT}; k++) wood *= smoothstep(uKept[k].z - 20.0, uKept[k].z + 40.0, length(p - uKept[k].xy) + (uKept[k].z > 0.0 ? 0.0 : 100.0));
+    gl_FragColor = vec4(wood, larches(p, t.a), 0.0, 1.0);
   }
 `;
 const FLAT = /* glsl */ `
@@ -133,7 +137,7 @@ const FLAT = /* glsl */ `
 `;
 
 export class RangeRelief {
-  constructor(table, slopes, uniforms, side, slant = 4) {   // slant: how finely they are read at a slant
+  constructor(table, slopes, uniforms, side, slant = 4, kept = []) {   // slant: how finely they are read at a slant; kept: where no tree may stand (range-built.js)
     this.side = side;
     this.tile = side / RELIEF.tiles;
     this.grain = uniforms.uGrain;
@@ -147,7 +151,7 @@ export class RangeRelief {
     const of = (fragmentShader, more) => new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader, uniforms: more, depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false }), high = { value: this.high.texture };
     this.first = of(HEIGHT(side), { uTable: { value: table }, uSlopes: { value: slopes }, uFrom: { value: new THREE.Vector2() } });
     this.next = of(SLOPES(side), { uHigh: high, uAt: { value: new THREE.Vector2() } });
-    this.woods = of(COVER(side), { uHigh: high, uGrain: uniforms.uGrain, uFrom: this.first.uniforms.uFrom, uAt: { value: new THREE.Vector2() } });
+    this.woods = of(COVER(side), { uHigh: high, uGrain: uniforms.uGrain, uFrom: this.first.uniforms.uFrom, uAt: { value: new THREE.Vector2() }, uKept: { value: Array.from({ length: KEPT }, (_, k) => new THREE.Vector3(...(3 * k < kept.length ? kept.slice(3 * k, 3 * k + 3) : [0, 0, 0]))) } });
     this.cut = of(FLAT, { uGrain: uniforms.uGrain });
     // before all that the table's own slopes, so that there is something to see by, and no woods
     this.rough = of(`precision highp float; uniform sampler2D uSlopes; void main() { vec4 t = textureLod(uSlopes, gl_FragCoord.xy / ${f(side)} + ${f(0.5 / RANGE.table)}, 0.0); gl_FragColor = vec4(t.rg, 0.5, 0.5); }`, { uSlopes: { value: slopes } });

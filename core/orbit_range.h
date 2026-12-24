@@ -61,6 +61,26 @@ enum {
 const double* oc_range_way_out(void);
 int oc_range_way_out_len(void);
 
+/* What is built there, as boxes that stand upright, solid as the ground is, and kept off by the guard: a bridge over the gorge, high enough to be flown under;
+   a village at the head of the lake, with its church, its landing stage and its boats; a hut at the pass; and a refuge on a ledge of the gorge's wall, to
+   hover beside. What stands on them that is not told here can be flown through: roofs lean in from the box's top, and a train is not there. */
+enum { OC_BUILT_DECK = 0, OC_BUILT_ARCH, OC_BUILT_COLUMN, OC_BUILT_HOUSE, OC_BUILT_BARN, OC_BUILT_CHURCH, OC_BUILT_TOWER, OC_BUILT_SPIRE, OC_BUILT_STAGE, OC_BUILT_BOAT, OC_BUILT_HUT, OC_BUILT_REFUGE };
+/* the boxes, OC_BUILT_FIELDS numbers each */
+enum {
+    OC_BUILT_X = 0,      /* m on the Range's map: its middle */
+    OC_BUILT_Y,
+    OC_BUILT_HX,         /* which way its long side goes, a unit vector there */
+    OC_BUILT_HY,
+    OC_BUILT_LONG,       /* m: its sides */
+    OC_BUILT_WIDE,
+    OC_BUILT_LOW,        /* m over the sphere: its underside, in the ground where it stands on it, */
+    OC_BUILT_TOP,        /* and its top */
+    OC_BUILT_KIND,       /* one of those above */
+    OC_BUILT_FIELDS
+};
+const double* oc_range_built_out(void);
+int oc_range_built_out_len(void);
+
 #ifdef __cplusplus
 }
 #endif

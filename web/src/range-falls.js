@@ -19,6 +19,7 @@ const COMMON = /* glsl */ `
 const SHEET_VERTEX = /* glsl */ `
   attribute vec4 lip;          // the lip's place on the map, m, its height, and how far the water has to fall
   attribute vec3 out_;         // the way it falls clear of the rock, on the map; and m along the lip
+  varying float vAcross;       // of a thin fall, -1 to 1 from one edge to the other; of the horseshoe nought
   varying vec3 vRel;
   varying vec2 vMap;
   varying float vHigh;
@@ -26,7 +27,11 @@ const SHEET_VERTEX = /* glsl */ `
   ${COMMON}
   void main() {
     float down = uv.y, drop = down * lip.w, clear_ = 1.5 + 2.1 * sqrt(max(drop, 0.0));   // thrown clear as a stone is
-    vec2 p = lip.xy + out_.xy * clear_, off = p - uEyeAt - uEyeOff;
+    vec2 p = lip.xy + out_.xy * clear_;
+    vAcross = abs(uv.x) > 1.0 ? 0.0 : uv.x;
+    // a thin one spreads as it falls, and the wind has it to and fro
+    if (vAcross != 0.0) p += vec2(-out_.y, out_.x) * (out_.z * 1.3 * down + 5.0 * down * down * sin(uClock * 0.6 + lip.x * 0.01 + 2.5 * down));
+    vec2 off = p - uEyeAt - uEyeOff;
     float z = lip.z + 0.5 - drop;
     vRel = placed(p, off, z);
     vMap = p;
@@ -41,8 +46,7 @@ const SHEET_FRAGMENT = /* glsl */ `
   varying float vHigh;
   varying vec4 vAt;
   uniform vec2 uCut;
-  uniform float uDepthSign;
-  uniform float uThin;         // 1 for the thin falls: their edges fray
+  varying float vAcross;
   ${COMMON}
   void main() {
     float far = length(vRel), t = uClock;
@@ -52,7 +56,7 @@ const SHEET_FRAGMENT = /* glsl */ `
     vec4 a = texture(uGrain, vec3(vAt.x / 17.0, flow, 0.31)), b = texture(uGrain, vec3(vAt.x / 5.3 + 0.2, flow * 2.3, 0.77)), c = texture(uGrain, vec3(vAt.x / 46.0, flow * 0.35, 0.5));
     float strands = 0.55 * a.r + 0.30 * b.r + 0.25 * c.g, solid = 1.0 - smoothstep(0.0, 0.10, vAt.z);
     float thick = smoothstep(0.30 + 0.20 * vAt.z, 0.62, strands + 0.35 * solid) * mix(1.0, 0.72, vAt.z);
-    if (uThin > 0.5) { float x = abs(uvx()) ; thick *= 1.0; }
+    if (vAcross != 0.0) thick = smoothstep(0.34 + 0.24 * vAt.z, 0.66, strands + 0.4 * solid) * smoothstep(1.0, 0.35, abs(vAcross) + 0.5 * vAt.z * (a.g - 0.35)) * mix(1.0, 0.42, vAt.z * vAt.z);
     vec3 up = normalize(uAxes * vec3(vMap / RE, 1.0));
     float mus = dot(up, uSun), clear = cleared(vMap, vHigh) * unwinged(vRel);
     vec3 sun = airSun(vHigh, mus), sky = airSky(mus), d = vRel / far;
@@ -65,7 +69,7 @@ const SHEET_FRAGMENT = /* glsl */ `
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
-`.replace(/\n\s*if \(uThin > 0\.5\)[^\n]*/, '');
+`;
 // Mist: soft balls that rise from the foot, spread and go
 const MIST_VERTEX = /* glsl */ `
   attribute vec4 foot;         // where it rises, m on the map and over the sphere; and how large it grows, m
@@ -126,23 +130,49 @@ export function horseshoe(way) {
   return { lip: out, foot: way[k - 1].z, at };
 }
 
+// Where a stream comes off the gorge's rim and falls clear: km along the Way, and to which side of it. Found by looking along the walls for the longest drops.
+const THIN = [[15.7, -1, 9], [14.55, -1, 6], [20.95, 1, 7], [18.8, -1, 6], [13.65, 1, 5], [11.5, -1, 7]];   // and how wide, m
+/** The thin falls: the lip's middle on the map, how high, the way it falls, and how far. */
+export function thinFalls(land) {
+  return THIN.map(([km, side, wide]) => {
+    let best = { drop: 0 };
+    for (const w of land.way) {
+      if (Math.abs(w.along - km * 1000) > 60) continue;
+      const out = [-side * w.hy, side * w.hx], h = [];
+      for (let d = 40; d < 460; d += 4) h.push(land.ground(w.x - out[0] * d, w.y - out[1] * d));
+      for (let i = 9; i + 5 < h.length; i++) {
+        const low = Math.min(...h.slice(i - 9, i)), drop = h[i] - low;
+        if ((h[i + 5] - h[i]) / 20 < 1.6 && drop > best.drop) best = { x: w.x - out[0] * (40 + 4 * i), y: w.y - out[1] * (40 + 4 * i), z: h[i], out, drop, wide };
+      }
+    }
+    return best;
+  }).filter((b) => b.drop > 120);
+}
+
 export class RangeFalls {
   constructor(shared, land) {
     const near = new THREE.Vector2(0, 4000), far = new THREE.Vector2(3880, 1e9);
     this.group = [new THREE.Group(), new THREE.Group()];   // among the near things, and before them
     const shoe = horseshoe(land.way), pos = [], lip = [], out = [], uv = [], idx = [], ROWS = 14;
-    shoe.lip.forEach((p, i) => { for (let j = 0; j <= ROWS; j++) { pos.push(0, 0, 0); lip.push(p.x, p.y, p.z, p.drop); out.push(p.out[0], p.out[1], p.along); uv.push(i, (j / ROWS) ** 1.5); if (i && j) { const a = pos.length / 3 - 1, b = a - ROWS - 1; idx.push(a, a - 1, b, b, a - 1, b - 1); } } });
+    shoe.lip.forEach((p, i) => { for (let j = 0; j <= ROWS; j++) { pos.push(0, 0, 0); lip.push(p.x, p.y, p.z, p.drop); out.push(p.out[0], p.out[1], p.along); uv.push(9, (j / ROWS) ** 1.5); if (i && j) { const a = pos.length / 3 - 1, b = a - ROWS - 1; idx.push(a, a - 1, b, b, a - 1, b - 1); } } });
+    const thin = thinFalls(land), FINE = 26;
+    for (const t of thin) for (let i = 0; i <= 6; i++) for (let j = 0; j <= FINE; j++) {
+      const u = i / 3 - 1, along = u * t.wide * 0.5;
+      pos.push(0, 0, 0); lip.push(t.x - t.out[1] * along, t.y + t.out[0] * along, t.z, t.drop); out.push(t.out[0], t.out[1], along); uv.push(u === 0 ? 0.001 : u, (j / FINE) ** 1.4);
+      if (i && j) { const a = pos.length / 3 - 1, b = a - FINE - 1; idx.push(a, a - 1, b, b, a - 1, b - 1); }
+    }
     const g = new THREE.BufferGeometry(), put = (name, a, n) => g.setAttribute(name, new THREE.Float32BufferAttribute(a, n));
     put('position', pos, 3); put('lip', lip, 4); put('out_', out, 3); put('uv', uv, 2);
     g.setIndex(idx);
     this.sheet = g;
     const N = 90, h = (k) => { const x = Math.sin(k * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); }, foot = [], seed = [];
     for (let k = 0; k < N; k++) { const p = shoe.lip[Math.floor(h(k) * shoe.lip.length)]; foot.push(p.x + p.out[0] * (14 + 75 * h(k + 99) ** 1.5), p.y + p.out[1] * (14 + 75 * h(k + 99) ** 1.5), shoe.foot, 30 + 46 * h(k + 7)); seed.push(h(k + 201), h(k + 302), h(k + 403), h(k + 504)); }
+    thin.forEach((t, i) => { for (let k = 0; k < 9; k++) { const q = 40 * i + k, far = 1.5 + 2.1 * Math.sqrt(t.drop) + 16 * (h(q + 11) - 0.3); foot.push(t.x + t.out[0] * far, t.y + t.out[1] * far, t.z - t.drop - 2, 13 + 17 * h(q + 5)); seed.push(h(q + 601), h(q + 702), h(q + 803), h(q + 904)); } });
     const m = new THREE.InstancedBufferGeometry();
     m.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
     m.setAttribute('foot', new THREE.InstancedBufferAttribute(new Float32Array(foot), 4));
     m.setAttribute('seed', new THREE.InstancedBufferAttribute(new Float32Array(seed), 4));
-    m.instanceCount = N;
+    m.instanceCount = foot.length / 4;
     this.mist = m;
     const of = (vertexShader, fragmentShader, cut) => new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: { ...shared, uCut: { value: cut } }, side: THREE.DoubleSide, transparent: true, depthWrite: false });
     this.materials = [];
@@ -154,10 +184,14 @@ export class RangeFalls {
         this.group[k].add(mesh);
       }
     });
-    this.at = [shoe.at.x, shoe.at.y, 660];
+    this.at = [[shoe.at.x, shoe.at.y, 660], ...thin.map((t) => [t.x, t.y, t.z - t.drop / 2])];
   }
 
-  // eye on the map: beyond ten kilometres the falls are the ground's own white
-  update(eye) { const off = Math.hypot(eye[0] - this.at[0], eye[1] - this.at[1], eye[2] - this.at[2]); this.group[0].visible = off < 4600; this.group[1].visible = off > 3300 && off < 16000; }
+  // eye on the map: from far off they are the ground's own white, or too thin to be seen
+  update(eye) {
+    const off = this.at.map((p) => Math.hypot(eye[0] - p[0], eye[1] - p[1], eye[2] - p[2]));
+    this.group[0].visible = Math.min(...off) < 4600;
+    this.group[1].visible = off.some((d) => d > 3300 && d < 14000);
+  }
   dispose() { this.sheet.dispose(); this.mist.dispose(); for (const m of this.materials) m.dispose(); for (const g of this.group) g.parent?.remove(g); }
 }

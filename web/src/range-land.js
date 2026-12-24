@@ -32,7 +32,7 @@ export function mapFrom(lat0, lon0) {
 export class RangeLand {
   constructor(core) {
     this.m = core.m;
-    for (const f of ['_oc_range_table', '_oc_range_tile', '_oc_range_wide', '_oc_range_wet', '_oc_range_way_out', '_oc_range_height']) if (typeof this.m[f] !== 'function') throw new Error(`the flight core has no ${f}: rebuild it`);
+    for (const f of ['_oc_range_table', '_oc_range_tile', '_oc_range_wide', '_oc_range_wet', '_oc_range_way_out', '_oc_range_built_out', '_oc_range_height']) if (typeof this.m[f] !== 'function') throw new Error(`the flight core has no ${f}: rebuild it`);
     const n = RANGE.table;
     this.table = new Int16Array(this.m.HEAPF64.buffer, this.m._oc_range_table(), n * n).slice();   // its own copy: the graphics card is sent it whole
     this.wet = new Int8Array(this.m.HEAPF64.buffer, this.m._oc_range_wet(), n * n).slice();   // m within water, or under nought how far from it
@@ -64,8 +64,12 @@ export class RangeLand {
     return ((a[k] * (1 - s) + a[k + 1] * s) * (1 - t) + (a[k + n] * (1 - s) + a[k + n + 1] * s) * t) / RANGE.units;
   }
 
-  /** The very ground at a latitude and a longitude, m: the core's own answer. */
+  /** The very ground at a latitude and a longitude, m: the core's own answer; and at a place of the map. */
   height(lat, lon) { return this.m._oc_range_height(lat, lon); }
+  ground(x, y) {
+    const z = Math.sqrt(RE * RE - x * x - y * y), q = [0, 1, 2].map((i) => (here.east[i] * x + here.north[i] * y + here.up[i] * z) / RE);
+    return this.height((Math.asin(q[2]) * 180) / Math.PI, (Math.atan2(q[1], q[0]) * 180) / Math.PI);
+  }
 
   // The least and the most the ground is in every square of the tree: level 0 is 4 cells of the table a side, 128 m, each next one twice that. And which of
   // them have water in them, or its edge.

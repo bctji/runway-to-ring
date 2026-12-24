@@ -8,6 +8,7 @@
 #include "range_rock.h"
 #include "range_way.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -34,8 +35,12 @@ bool watered[ROUGH * ROUGH];               // whether a floor or water may be th
 const int BLOCK = 4, BLOCKS = CELLS / BLOCK;   // cells to a side of the squares whose highest is known, and how many of those there are
 const double MORE = 30;                    // m: what the ground may be over the table's highest there: the curve between its places, and what is finer (16.5 m at the most, of 49,000 of these squares looked at)
 int16_t highest[BLOCKS * BLOCKS];
-uint8_t leans[BLOCKS * BLOCKS];            // and how steep the ground is in and about each, rise over run, LEANS to one
+const int LEAN = CELLS / 2;                // and how steep the ground is, rise over run, LEANS to one, the steepest of it in every square of 64 m, of 128 and of 256
+uint8_t leans[LEAN * LEAN + LEAN * LEAN / 4 + LEAN * LEAN / 16];
 const double LEANS = 24, ROUGHER = 1.8;    // chosen: the net against the table's own steepest there. Of 64,000 squares the net is 1.7 times as steep in the middle, 3.2 times in one of a hundred
+
+const int BROAD = 256, WIDER = 64;          // the mountains as the wind feels them, m: their mean height in every square of 256 m, and in every one of 1,024
+float broad[BROAD * BROAD], wider[WIDER * WIDER];
 
 const int TOLD = OC_RANGE_TOLD;            // numbers to a corner
 int8_t wetted[CELLS * CELLS];              // how far within water each place of the table is, m, or under nought how far from it
@@ -99,13 +104,13 @@ double coarse(double u, double v, double* gx, double* gy) {
     return h;
 }
 
-struct Beside { double off, side, z, floor, s, fall; bool any, lake; };   // m from a line; the same with a sign, right of it over nought; and what the line has there. fall: m along it past the lip of the falls
+struct Beside { double off, side, z, floor, s, fall; bool any, lake; int k; };   // m from a line; the same with a sign, right of it over nought; and what the line has there. fall: m along it past the lip of the falls
 double lip = -1e9, under = 0, ends = 0;    // m along the Way: where the falls are; the pool's height under them; and where the lake over them begins
 Beside beside(const std::vector<WayAt>& line, const int16_t* near, double x, double y, bool closed) {
     const double wide = 2 * RANGE_HALF / ROUGH;
     const int i = (int)clampd(std::floor((x + RANGE_HALF) / wide), 0, ROUGH - 1), j = (int)clampd(std::floor((y + RANGE_HALF) / wide), 0, ROUGH - 1), n = (int)line.size();
     int k = near[j * ROUGH + i];
-    if (k < 0) return {1e9, 0, 0, 0, 0, 1e9, false, false};
+    if (k < 0) return {1e9, 0, 0, 0, 0, 1e9, false, false, -1};
     const auto far = [&](int a) { const double dx = line[(size_t)a].x - x, dy = line[(size_t)a].y - y; return dx * dx + dy * dy; };
     const auto next = [&](int a, int by) { return closed ? (a + by + n) % n : a + by < 0 ? 0 : a + by >= n ? n - 1 : a + by; };
     double best = far(k);
@@ -119,7 +124,7 @@ Beside beside(const std::vector<WayAt>& line, const int16_t* near, double x, dou
     const double gap = std::sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y)), t = gap > 1 ? clampd(std::fabs(along) / gap, 0, 1) : 0;
     const double px = a.x + (b.x - a.x) * t, py = a.y + (b.y - a.y) * t, off = std::sqrt((x - px) * (x - px) + (y - py) * (y - py)), across = (x - px) * a.hy - (y - py) * a.hx;
     const bool seam = std::fabs(b.s - a.s) > 200;   // of the loop
-    Beside o{off, across >= 0 ? off : -off, a.z + (b.z - a.z) * t, a.floor + (b.floor - a.floor) * t, seam ? a.s : a.s + (b.s - a.s) * t, 1e9, true, false};
+    Beside o{off, across >= 0 ? off : -off, a.z + (b.z - a.z) * t, a.floor + (b.floor - a.floor) * t, seam ? a.s : a.s + (b.s - a.s) * t, 1e9, true, false, k};
     o.lake = closed && a.s > lip - 1 && a.s < ends;
     if (closed && std::fabs(o.s - lip) < 500) {   // the falls stand in a horseshoe, further up in the middle than at the sides
         o.fall = o.s - lip + off * off / 190;
@@ -224,8 +229,14 @@ float corner(int i, int j, float* told_ = nullptr, double apart = OC_RANGE_NET_M
 
 // The land made from what is packed, once: in lots of a few milliseconds, for a picture that has the time between two of its frames, or all at once
 // for whoever wants it now. Nothing of it depends on which.
-struct Making { int step = 0, row = 0; std::vector<uint8_t> packed; RangeUnpacker land; std::vector<float> own; };
+struct Making { int step = 0, row = 0; std::vector<uint8_t> packed; RangeUnpacker land; };
 Making* making = nullptr;
+int leanAt(int i, int j) {   // the square of what a place of the table has over or under the next ones east and north
+    if (i < 0 || j < 0 || i >= CELLS - 1 || j >= CELLS - 1) return 0;
+    const int16_t* c = &table[j * CELLS + i];
+    const int e = c[1] - c[0], n = c[CELLS] - c[0];
+    return e * e + n * n;
+}
 void makeSome() {
     if (!making) making = new Making;
     Making& m = *making;
@@ -278,25 +289,35 @@ void makeSome() {
         });
         break;
     case 6:
-        m.own.resize((size_t)BLOCKS * BLOCKS);
-        rows(BLOCKS, 64, [&](int b) {
+        rows(BLOCKS, 64, [](int b) {
             for (int a = 0; a < BLOCKS; ++a) {
-                int high = 0, lean = 0;   // the squares of what each place has over or under the next east and north
+                int high = 0;
                 for (int j = b * BLOCK - 1; j <= (b + 1) * BLOCK + 1; ++j) for (int i = a * BLOCK - 1; i <= (a + 1) * BLOCK + 1; ++i) if (i >= 0 && j >= 0 && i < CELLS && j < CELLS && table[j * CELLS + i] > high) high = table[j * CELLS + i];
-                for (int j = b * BLOCK; j < (b + 1) * BLOCK && j < CELLS - 1; ++j)
-                    for (int i = a * BLOCK; i < (a + 1) * BLOCK && i < CELLS - 1; ++i) { const int16_t* c = &table[j * CELLS + i]; const int e = c[1] - c[0], n = c[CELLS] - c[0]; if (e * e + n * n > lean) lean = e * e + n * n; }
                 highest[b * BLOCKS + a] = (int16_t)high;
-                m.own[(size_t)b * BLOCKS + a] = (float)std::sqrt((double)lean) * (float)(ROUGHER / (RANGE_CELL * RANGE_UNITS));
+            }
+        });
+        break;
+    case 7:
+        rows(LEAN, 96, [](int b) { for (int a = 0; a < LEAN; ++a) leans[b * LEAN + a] = (uint8_t)std::fmin(255.0, std::sqrt((double)std::max(std::max(leanAt(2 * a, 2 * b), leanAt(2 * a + 1, 2 * b)), std::max(leanAt(2 * a, 2 * b + 1), leanAt(2 * a + 1, 2 * b + 1)))) * (ROUGHER * LEANS / (RANGE_CELL * RANGE_UNITS)) + 0.5); });
+        break;
+    case 8:
+        rows(BROAD, 64, [](int b) {
+            const int per = CELLS / BROAD, over = BROAD / WIDER;
+            if (b == 0) std::memset(wider, 0, sizeof wider);
+            for (int a = 0; a < BROAD; ++a) {
+                int sum = 0;
+                for (int j = b * per; j < (b + 1) * per; ++j) for (int i = a * per; i < (a + 1) * per; ++i) sum += table[j * CELLS + i];
+                broad[b * BROAD + a] = (float)(sum * (1.0 / (RANGE_UNITS * per * per)));
+                wider[(b / over) * WIDER + a / over] += broad[b * BROAD + a] * (1.0f / (over * over));
             }
         });
         break;
     default:
-        for (int b = 0; b < BLOCKS; ++b)
-            for (int a = 0; a < BLOCKS; ++a) {
-                float most = 0;
-                for (int j = b > 0 ? b - 1 : 0; j <= b + 1 && j < BLOCKS; ++j) for (int i = a > 0 ? a - 1 : 0; i <= a + 1 && i < BLOCKS; ++i) most = std::fmax(most, m.own[(size_t)j * BLOCKS + i]);
-                leans[b * BLOCKS + a] = (uint8_t)std::fmin(255.0, most * LEANS + 0.5);
-            }
+        for (int n = LEAN / 2, k = 0; n >= LEAN / 4; k = 1, n /= 2) {
+            const uint8_t* from = leans + (k ? LEAN * LEAN : 0);
+            uint8_t* to = leans + LEAN * LEAN + (k ? LEAN * LEAN / 4 : 0);
+            for (int b = 0; b < n; ++b) for (int a = 0; a < n; ++a) to[b * n + a] = std::max(std::max(from[2 * b * 2 * n + 2 * a], from[2 * b * 2 * n + 2 * a + 1]), std::max(from[(2 * b + 1) * 2 * n + 2 * a], from[(2 * b + 1) * 2 * n + 2 * a + 1]));
+        }
         delete making;
         making = nullptr;
         ready = true;
@@ -340,13 +361,35 @@ double rangeGround(double x, double y) {
     return sw + (nw - sw) * t + (ne - nw) * s;
 }
 
-double rangeSteep(V3 place) {
+namespace {
+double steepAbout(const RangeMap& m, double within) {   // in squares small enough that what is further off does not come into it
+    const int level = within <= 40 ? 0 : within <= 170 ? 1 : within <= 220 ? 2 : 3, n = CELLS >> level;
+    const double wide = RANGE_CELL * (1 << level);
+    const auto at = [&](double v) { return (int)clampd(std::floor((v + RANGE_HALF) / wide), 0, n - 1); };
+    const uint8_t* told_ = leans + (level == 1 ? 0 : level == 2 ? LEAN * LEAN : LEAN * LEAN + LEAN * LEAN / 4);
+    int most = 0;
+    for (int j = at(m.y - within); j <= at(m.y + within); ++j) for (int i = at(m.x - within); i <= at(m.x + within); ++i) most = std::max(most, level ? (int)told_[j * n + i] : leanAt(i, j));
+    return level ? most * (1 / LEANS) : std::sqrt((double)most) * (ROUGHER / (RANGE_CELL * RANGE_UNITS));
+}
+}   // namespace
+double rangeSteep(V3 place, double within) {
     if (!rangeNear(place, 0)) return 0;
     prepare();
+    return steepAbout(rangeMap(place), std::fmin(within, 256));
+}
+// What lies in a ring about the place is at least as far as the ring's inner edge; and it stands no higher than the steepest ground within its outer edge can
+// have risen by there.
+double rangeOff(V3 place, double clear) {
+    if (!rangeNear(place, 0)) return clear;
+    prepare();
     const RangeMap m = rangeMap(place);
-    const double wide = BLOCK * RANGE_CELL;
-    const int i = (int)((m.x + RANGE_HALF) / wide), j = (int)((m.y + RANGE_HALF) / wide);
-    return i < 0 || j < 0 || i >= BLOCKS || j >= BLOCKS ? 0 : leans[j * BLOCKS + i] * (1 / LEANS);
+    double off = clear, inner = 0;
+    for (double outer : {32.0, 64.0, 128.0, 256.0}) {
+        if (inner >= off) break;
+        off = std::fmin(off, std::fmax(inner, clear - outer * steepAbout(m, outer)));
+        inner = outer;
+    }
+    return off;
 }
 
 double rangeHighest(V3 from, V3 to, double over) {
@@ -369,6 +412,73 @@ double rangeHeight(V3 place) {
     return rangeGround(m.x, m.y);
 }
 double rangeMost() { return OC_RANGE_TOP_M; }
+
+namespace {
+// A square net of heights between its middles, by the cubic B-spline, which rounds what it passes; and its slope.
+double rounded(const float* h, int n, double x, double y, double* gx, double* gy) {
+    const double cell = 2 * RANGE_HALF / n, u = (x + RANGE_HALF) / cell - 0.5, v = (y + RANGE_HALF) / cell - 0.5, fu = std::floor(u), fv = std::floor(v);
+    double a[4], da[4], b[4], db[4], sum = 0;
+    const auto weigh = [](double t, double* w, double* d) {
+        const double q = 1 - t;
+        w[0] = q * q * q / 6; w[1] = (3 * t * t * t - 6 * t * t + 4) / 6; w[2] = (3 * q * q * q - 6 * q * q + 4) / 6; w[3] = t * t * t / 6;
+        d[0] = -q * q / 2; d[1] = (3 * t * t - 4 * t) / 2; d[2] = -(3 * q * q - 4 * q) / 2; d[3] = t * t / 2;
+    };
+    weigh(u - fu, a, da);
+    weigh(v - fv, b, db);
+    *gx = *gy = 0;
+    for (int q = 0; q < 4; ++q) for (int p = 0; p < 4; ++p) {
+        const int i = (int)fu - 1 + p, j = (int)fv - 1 + q;
+        const double z = i < 0 || j < 0 || i >= n || j >= n ? 0 : h[j * n + i];
+        sum += a[p] * b[q] * z;
+        *gx += da[p] * b[q] * z / cell;
+        *gy += a[p] * db[q] * z / cell;
+    }
+    return sum;
+}
+}   // namespace
+bool rangeWind(V3 place, double* east, double* north, double* up, double* rough) {
+    const double high = norm(place) - RE;
+    if (high > 9000 || !rangeNear(place, 0)) return false;
+    prepare();
+    const RangeMap m = rangeMap(place);
+    double gx, gy, none;
+    const double ground = rounded(broad, BROAD, m.x, m.y, &gx, &gy), about = rounded(wider, WIDER, m.x, m.y, &none, &none);
+    const double over = std::fmax(0.0, high - ground), near = std::exp(-over / 550), fast = std::sqrt(*east * *east + *north * *north), climbs = *east * gx + *north * gy;   // m/s: what the wind would have to climb at to follow the ground
+    // chosen: a crest three hundred metres over the land about it has half as much wind again, a valley as far under it a half; and near the ground there is less of it
+    const double f = clampd(1 + 0.5 * (ground - about) / 300 * near, 0.3, 1.7) * (0.45 + 0.55 * smooth(0, 160, over));
+    const double lee = fast > 0.1 ? smooth(0.12, 0.55, -climbs / fast) * near : 0;
+    *up = clampd(climbs, -0.8 * fast, 0.8 * fast) * near;
+    *east *= f;
+    *north *= f;
+    *rough = 1 + 1.6 * lee;
+    return true;
+}
+
+bool rangeAlong(V3 place, V3 v, double* turn, double* rise, double* sure) {
+    if (!rangeNear(place, 0)) return false;
+    prepare();
+    const RangeMap m = rangeMap(place);
+    const Beside w = beside(way, nearWay, m.x, m.y, true);
+    if (!w.any) return false;
+    const WayAt& a = way[(size_t)w.k];
+    const double vx = dot(v, HERE.e), vy = dot(v, HERE.n), fast = std::fmax(60.0, std::sqrt(vx * vx + vy * vy)), on = (vx * a.hx + vy * a.hy) / fast;
+    *sure = std::fmin((std::fabs(on) - 0.60) / 0.28, (w.floor + 100 - w.off) / (0.45 * w.floor + 60));
+    if (*sure <= 0) return false;
+    const int n = (int)way.size(), sign = on > 0 ? 1 : -1;
+    const auto at = [&](int by) -> const WayAt& { return way[(size_t)(((w.k + sign * by) % n + n) % n)]; };
+    // the line's own bend a moment on, for it takes that long to roll into it; and what brings it back to the line (test_range.cpp, Pilot, which flies the whole of it so)
+    const int ahead = (int)(1.1 * fast / 25);
+    const WayAt &p = at(ahead - 3), &q = at(ahead + 3);
+    const double bend = (p.hx * q.hy - p.hy * q.hx) / std::fmax(50.0, std::sqrt((q.x - p.x) * (q.x - p.x) + (q.y - p.y) * (q.y - p.y)));
+    const double left = -sign * w.side, drift = sign * (-vx * a.hy + vy * a.hx);
+    *turn = fast * fast * bend - clampd(0.16 * left, -12, 12) - clampd(0.62 * drift, -22, 22);
+    // and sixty metres over the water, or the glacier, in the seconds to come
+    const double up = norm(place) - RE;
+    double most = -1e9;
+    for (double t : {0.0, 1.5, 3.0, 5.0}) most = std::fmax(most, (at((int)(t * fast / 25)).z + 60 - up) / (t + 1.6));
+    *rise = clampd(most, -0.2 * fast, 0.4 * fast);
+    return true;
+}
 
 }   // namespace oc
 
