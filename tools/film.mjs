@@ -99,7 +99,8 @@ const HELPER = `window.film = {
     if (!e) { e = document.createElement('style'); e.id = 'film-bare'; document.head.appendChild(e); }
     e.textContent = shown ? '' : 'body > :not(canvas), body > * :not(canvas) { visibility: hidden !important; } canvas { visibility: visible !important; } #hud canvas { visibility: hidden !important; }';
   },
-  quiet() { const e = document.getElementById('say'); if (e) e.textContent = ''; },
+  // what is said away, and what fades for somebody who only watches (front-view.js, quiet) faded, however soon after the start this is
+  quiet() { const e = document.getElementById('say'), c = window.orbitSketch.ctx; if (e) e.textContent = ''; if (c.front && Math.round(c.s.auto) !== 0) { c.front.touchedAt = -1e9; c.quiet = 1; } },
   // so many frames drawn, and the last of them waited for
   frames(n) { return new Promise((done) => { const tick = () => { if (--n > 0) requestAnimationFrame(tick); else { const gl = window.orbitSketch.renderer.getContext(), px = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); done(true); } }; requestAnimationFrame(tick); }); },
   // seconds of flight, two steps a frame, drawn
@@ -179,6 +180,7 @@ async function sheet(browser, cells, across, wide, file) {
 
 async function main() {
   const opt = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d; };
+  if (process.argv.includes('--help')) { console.log(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').filter((l) => l.startsWith('//')).slice(0, 14).join('\n')); return 0; }
   if (process.argv.includes('--list')) { for (const r of REELS) for (const [n, about] of r.frames) console.log(n.padEnd(16), about.padEnd(36), r.query || 'cold'); return 0; }
   const only = opt('only', '') ? opt('only', '').split(',') : null;
   const o = {

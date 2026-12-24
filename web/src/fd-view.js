@@ -253,7 +253,9 @@ export const fd = {
     const ils = this.mode !== 'off' && flying && !vectoring && ilsShown(s, dev, this.geometry) ? dev : null;
     this.state = { shown, ils };
     // the path in the world, placed from the eye like the field (main.js)
-    this.gates.visible = !!ils;
+    const lit = 1 - (ctx.quiet || 0);   // for who flies by them, or might: not over the picture of somebody who only watches
+    this.gates.visible = !!ils && lit > 0.02;
+    this.gates.material.opacity = 0.9 * lit;
     if (ils) this.gates.position.set(...ctx.rel([0, 0, 0]));
     const w = window.innerWidth, h = window.innerHeight, dpr = Math.min(window.devicePixelRatio || 1, 2);
     if (!shown && !ils) {
