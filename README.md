@@ -628,7 +628,7 @@ From the tests (`test/test_ring_air.cpp`; `invariants.open_ring_ledger`, `invari
 | let down by hand at eleven places round the floor, under yokes and by the terraces | down at 0.31 m/s, and 0.2 mm in a minute after |
 | let down from 900 m over the floor, the throttle shut | on it in 128 s, sinking at 8 m/s at most and at 0.31 at the touch, 1.8 t left of 3.7 |
 | the crew, from the hold point and back | on the pad in 119 s for 711 kg, 0.298 m/s, 0.95 m from its centre; off it and at the hold point in 123 s for 732 kg |
-| the crew's take-off from every 2° of the floor at five places across the band, 150 in all | nothing touched; 890 kg on the mean, about 1,420 from under a yoke; from off a pad refused with less than 1,300 kg, and more under a yoke |
+| the crew's take-off from 15 places round the floor, most of them the hard ones: under a yoke, beside a terrace, a spoke close antispinward | nothing touched; 1,070 kg on the mean, 1,438 at most; from off a pad refused with less than 1,300 kg, and more under a yoke |
 | and from right beside a terrace, whichever way it stands | 0.4 m nearer to it on the way up, at most, than it stood |
 | at rest over the floor, at 2,000 places in the layer, turned any way | 2 × 10⁻¹¹ m/s through the air, and no push at all |
 | twelve seconds' glide from 110 m/s | the energy in the turning frame falls by the drag's work to 2 parts in 10⁷: the lift, 0.43 g of it, does none, as it must on air that turns with the Ring |
@@ -638,17 +638,17 @@ From the tests (`test/test_ring_air.cpp`; `invariants.open_ring_ledger`, `invari
 | the jet's strike, from 290 m up to the legs down and leaning any way | where the drive points, to 10 µm; it presses the floor with the thrust to 10⁻⁹ of it, by the lean's cosine |
 | the crew's landing, 200 draws of the deck's own disturbances, and the suck-down up to a quarter off what the crew reckons | 197 land inside every tolerance and one crashes; roofed, on the same draws, 198 and the same one (`INVARIANTS.md`, G25); 0.318 m/s on the mean against 0.312 |
 | the hold along the floor to 80 m/s, 3.9 kPa | its 20 m kept to 13 mm; let go, the craft brakes nose high, on its wings, off its height by 1.6 m at most, and comes back to it |
-| the hold whichever way the stick is held, the nose with the spin, against it and across, in still air and in the strongest wind: 48 ways | never more than 3.1 m off its height; to 98 m/s nose first, 83 tail first, 24 sideways; let go, stopped in 66 s at most |
+| the hold whichever way the stick is held, the nose with the spin, against it and across, in still air and in the strongest wind: 48 ways | never more than 1.4 m off its height in still air, 2.6 in that wind; to 98 m/s nose first, 73 tail first, 61 sideways; let go, stopped in 66 s at most |
 | on the wings from 100 m/s against the spin, 50 s | 33.8 to 37.7 m up, its pitch held over a floor whose level turned 73°; it feels 0.330 g against a pull of 0.331 |
 | banked 15° and 30° there | the path bends at the pull times the bank's tangent to 8 %; the sideslip under 0.12° |
 | the wind, 60 days of it at 12,000 places | as much air comes as goes to 3 × 10⁻⁷ /s, among gradients of 0.04 /s; through a wall or the floor, 2 × 10⁻¹⁴ m/s |
 | 200 days of it at strength 1 | 1.9 m/s on the mean at a person's head, 2.9 at 10 m, 3.5 at 30 m; gusts of 0.45, 0.52 and 0.45 m/s along, across and up; never over 7.9; 106 of the 200 spinward |
-| the crew's landing in 24 winds, at strengths 1 and 3, to 15 m/s | all inside every tolerance: 0.30 m/s, 0.97 m off the centre, drift under 0.01 m/s |
+| the crew's landing in 24 winds, at strengths 1 and 3, to 15 m/s | all inside every tolerance: 0.30 m/s, 0.98 m off the centre, drift under 0.01 m/s |
 | the hold, hands off for a minute 20 m up in six winds of strength 3 | within 4 mm of its place (1.8 m if it knew nothing of the wind) |
 | no wind set, or one of strength 0 | the same flight, bit for bit |
 | off the hold at 80 and 95 m/s, 15 to 40 m up, no hand on it for a minute | the nose goes to where the wing carries it: 14.6 to 45.2 m up all the while |
 | once round, by the pilot's controls alone | off the floor after 515 m at 101 m/s; the lap at 27.99 to 28.04 m up and 0.1 m off the centre line at most, feeling 0.2983 g against a pull of 0.2983, on 3.2 % of the drive; down at 79 m/s, sinking 0.44 m/s, and stopped in 1,465 m on the line; six minutes, 506 kg |
-| parked in the plain hold for five minutes, in still air and in a wind of strength 3 | moved 0.2 mm, and 8 mm |
+| parked in the plain hold for five minutes, in still air and in a wind of strength 3 | moved 0.2 mm, and 1.5 mm |
 | rolling at 6 to 7 m/s, the pedals over | it turns as its wheel base says, to 7 % |
 | a run through the skin in a wind, and eighty seconds by hand in the hold, on the wheels and on the wings: in pieces, and taken up again on the way | the same, hash for hash |
 | docking and leaving, in either world | the same flight, bit for bit |
