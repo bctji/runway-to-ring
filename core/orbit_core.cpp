@@ -6,6 +6,7 @@
 // into the ground guard.cpp.
 
 #include "internal.h"
+#include "tv_internal.h"   // tv::wingsGive
 
 #include <cmath>
 #include <cstdint>
@@ -694,7 +695,16 @@ void pilot(State& s, const Local& L, double* throttle) {
     if (air) {
         V3 turn{0, 0, 0};
         const Local A = L.inRing ? ringFloor(s, L, &turn) : L;   // in the open Ring's air the horizon is its floor's (ring_air.cpp)
-        if (!s.atmoLaw) { s.thetaT = A.pitch; s.phiT = A.roll; }
+        if (!s.atmoLaw) {
+            s.thetaT = A.pitch;
+            s.phiT = A.roll;
+            // Off the jets in the open Ring, at a speed at which the wing carries the craft there: the nose to where it does, level. (The
+            // hover holds it level, and off that at 92 m/s with no hand on it the craft sank onto the floor in a quarter of a minute.)
+            if (L.inRing && !wheels && s.nozzle > 45 * D2R && std::fabs(L.beta) < 0.2 && std::fabs(L.alpha) < 0.3) {
+                const double carries = A.pull * 0.1 / std::fmax(tv::wingsGive(s, L, 0.1), 1e-6);   // rad of attack, here;
+                if (carries * L.air.rho / OC_AIR_FLOOR_RHO < 7 * D2R) s.thetaT = std::fmin(carries, 8 * D2R);   // and lower down, where the air is whole: from up in the skin it comes down to where it does
+            }
+        }
         s.atmoLaw = 1;
         s.holdValid = 0;
         s.thetaT = clampd(s.thetaT + hands.pitch * 12 * D2R * OC_DT, -80 * D2R, 80 * D2R);

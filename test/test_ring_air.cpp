@@ -40,6 +40,7 @@
 // TEST: replays_in_the_ring_s_air
 // TEST: past_the_hull_there_is_nothing_to_strike
 // TEST: the_hold_low_down_keeps_its_tail_up
+// TEST: off_the_hover_onto_the_wings
 // TEST: replays_by_hand
 // TEST: hash_covers_the_ring_air
 // TEST: the_wind_is_a_flow
@@ -1376,6 +1377,29 @@ void theHoldLowDownKeepsItsTailUp() {
     CHECK(worst > 0.8 && off < 2 && slowest > 3, "%.2f m, %.2f off, %.1f m/s", worst, off, slowest);
 }
 
+// In the deck's hold at 80 or 95 m/s against the spin, 15 to 40 m up, a hand asks for the plain hold and does nothing more, the lever where
+// the drive stands: the craft goes over from its jets to its wing and flies on by itself, for a minute, in the air on the floor, with
+// no hand on it.
+void offTheHoverOntoTheWings() {
+    double lowest = 1e9, highest = 0;
+    for (double h : {15.0, 25.0, 40.0}) for (double fast : {80.0, 95.0}) {
+        if (!overTheRing(OC_WORLD_OPEN)) return;
+        placeOver(150, 0, h, 0, 0, 0, oc::PI);
+        oc_sas(OC_SAS_DECK);
+        for (int i = 0; i < 50 * 90 && -dk(OC_DECK_ALONG) < fast; ++i) { oc_controls(-1, 0, 0, 0.5, 0, 0, 0, 1, 0); oc_step(1); }
+        const double lever = get(OC_THROTTLE), drive = lever * oc::T_MAX / (oc::M_DRY + get(OC_PROP));
+        oc_sas(OC_SAS_HOLD);
+        oc_controls(0, 0, 0, std::fmin(lever, 0.05), 0, 0, 0, 0, 0);
+        double low = 1e9, high = 0;
+        int law = 0, steps = 0;
+        for (; steps < 3000 && get(OC_CRASHED) == 0; ++steps) { oc_step(1); low = std::fmin(low, dk(OC_DECK_HEIGHT)); high = std::fmax(high, dk(OC_DECK_HEIGHT)); law += get(OC_AIR_LAW) == 1; }
+        CHECK(get(OC_CRASHED) == 0 && low > 10 && high < 50 && law > 2900, "from %.0f m at %.0f m/s (%.1f m/s2 of the drive): crashed %.0f, %.1f to %.1f m, on the wing's law %d steps of %d", h, fast, drive, get(OC_CRASHED), low, high, law, steps);
+        lowest = std::fmin(lowest, low);
+        highest = std::fmax(highest, high);
+    }
+    std::printf("  off the hover at 80 and 95 m/s, from 15 to 40 m, no hand on it for a minute: %.1f to %.1f m up, on the wing\n", lowest, highest);
+}
+
 // A person's flight there replays too: in a wind, the hold with the stick here and there, down onto the floor, a roll along
 // it on the wheels with the pedals, off it on the wings and round in a bank, the controls changed each second as a tape
 // has them. In one call between changes, in pieces of seven steps, and taken up again from each quarter of it: the same.
@@ -1664,6 +1688,7 @@ const Test tests[] = {
     {"replays_in_the_ring_s_air", replaysInTheRingsAir},
     {"past_the_hull_there_is_nothing_to_strike", pastTheHullThereIsNothingToStrike},
     {"the_hold_low_down_keeps_its_tail_up", theHoldLowDownKeepsItsTailUp},
+    {"off_the_hover_onto_the_wings", offTheHoverOntoTheWings},
     {"replays_by_hand", replaysByHand},
     {"hash_covers_the_ring_air", hashCoversTheRingAir},
     {"the_wind_is_a_flow", theWindIsAFlow},

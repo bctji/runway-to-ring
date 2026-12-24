@@ -314,8 +314,14 @@ int meets(const State& s, const Frame& f, V3 p, V3 u, V3 push, double late, V3 d
     return OC_DOCK_HIT_NONE;
 }
 int coasts(const State& s, const Frame& f, double ball = ROOM, double* room = nullptr, double* when = nullptr) {   // the same, the drive cut now
+    const V3 dying = rot(s.q, thrustAxis(s.nozzle)) * (all(s) * s.thr * TAU_LEAD);
     double r, w;
-    const int what = meets(s, f, s.r - f.c, s.v - f.vc, {0, 0, 0}, 0, rot(s.q, thrustAxis(s.nozzle)) * (all(s) * s.thr * TAU_LEAD), ball, &r, &w);
+    int what = meets(s, f, s.r - f.c, s.v - f.vc, {0, 0, 0}, 0, dying, ball, &r, &w);
+    if (!what && norm(s.w) > 0.15 && norm(dying) > 0.5) {   // turning, there is no saying which way that push goes: clear without it too
+        double r2, w2;
+        what = meets(s, f, s.r - f.c, s.v - f.vc, {0, 0, 0}, 0, {0, 0, 0}, ball, &r2, &w2);
+        if (r2 < r) { r = r2; w = w2; }
+    }
     if (room) *room = r;
     if (when) *when = w;
     return what;
@@ -505,7 +511,7 @@ int waysFrom(const State& s, const Frame& f, const Over& o, Way* w) {
     if (V3 to; norm(s.v - f.vc) < SLOW && refuge(s, f, 0, &to)) w[n++] = {HALT, to, SMALL};
     for (int dir = 0; dir < 5; ++dir) { V3 to; if (refuge(s, f, dir, &to)) { w[n++] = {HALT, to, 0.35}; w[n++] = {HALT, to, 1.0}; } }
     const V3 u = s.v - f.vc;
-    const bool fast = norm(u) > 80;
+    const bool fast = !band && norm(u) > 80;   // (over the floor every craft goes round at 221 m/s among the stars, and is not to dodge for that)
     if (norm(u) > 30) {   // of the eight ways round, by a quick guess, the two that look clearest: the first of all where it is too fast to stop
         const V3 on = unit(u);
         V3 a = cross(on, ring.axis);
@@ -620,7 +626,10 @@ bool flyOn(State& s, const Local& L, double* throttle) {
     const Frame f = frameAt(timeOf(s));
     const Over o = overOf(s.r, s.v, f);
     Way w = kept(r);
-    if (w.kind != SETTLE && dry(s, o)) { w = {SETTLE, {0, 0, 0}, 0.35}; keep(r, w); }
+    if (w.kind != SETTLE && dry(s, o) && (s.n - k.since) % AGAIN == 0) {   // down, now: if that way is clear; else first out of what it is in
+        const Way down{SETTLE, {0, 0, 0}, 0.35};
+        if (ahead(s, down, false, bareOf(s), false).clear) { w = down; keep(r, w); }
+    }
     if ((w.kind == AWAY || w.kind == HALT) && s.n % EVERY == 0 && norm(s.v - f.vc) > 0.5 && coasts(s, f) == OC_DOCK_HIT_NONE) { w = {DRIFT, {0, 0, 0}, 0}; keep(r, w); }   // clear from here: as it was looked at, it pushes no further. (Pushing on, it left the way that was clear.)
     if ((s.n - k.since) % AGAIN == AGAIN - 1) {
         Look l;
