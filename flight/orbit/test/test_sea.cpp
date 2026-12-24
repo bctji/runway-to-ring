@@ -643,7 +643,7 @@ void theWaveReplays() {
             oc::hands.throttle = d.u();
             for (int left = 50; left > 0; left -= piece) {
                 oc_step(std::min(piece, left));
-                if (piece < 50) { oc_wave_at(d.a % 9000, 5, 77); oc_sea_at(28.8, -94.5); }   // asked for other times and places in between
+                if (piece < 50) { oc_wave_at(500, 5, oc::timeOf(oc::g) + 40); oc_sea_at(28.8, -94.5); }   // asked for other times and places in between
             }
             unsigned h = oc_hash();
             oc::hashDoubles(h, oc_sea_out(), oc_sea_out_len());

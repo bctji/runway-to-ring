@@ -5,7 +5,7 @@
 //   node tools/gulf.mjs --out <folder> --film <shot> [--secs 4] [--fps 15]      frames <shot>-0000.png on, for ffmpeg
 //
 // A shot is { at: seconds after the start point's own moment, look: [round, up, m off] for the chase view, or eye: how to place it (below), do: a line run in
-// the page first }. eye: { from: [m east, north and up of the platform, or of the craft where of: 'craft'], to: the same, of }. MIT.
+// the page first }. eye: { from: [m east, north and up of the platform, or of the craft where of: 'craft'; along, aside and up where of: 'rig'], to: the same, of }. MIT.
 
 import { execSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -19,6 +19,7 @@ const page0 = resolve(opt('page', join(here, '..', '..', 'build-web', 'index.htm
 const q = opt('q', 'medium'), W = Number(opt('w', 960)), H = Number(opt('h', 540)), par = Number(opt('par', 2)), only = opt('only', '') ? opt('only', '').split(',') : null, extra = opt('extra', '');
 const ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 
+const wave = (left) => ({ do: `o.ctx.sea.letGo(o.ctx, ${left + 60}); o.core.sas(0)`, at: 60 }), AM = '&date=2026-11-12T10:20Z';   // let go a minute sooner, for it to have risen
 export const SHOTS = {
   start: { at: 0 },
   'start-5': { at: 5 },
@@ -31,6 +32,30 @@ export const SHOTS = {
   high: { at: 2, do: 'high(600)', look: [0.3, 0.25, 70] },
   higher: { at: 2, do: 'high(2500)', look: [0.3, 0.35, 70] },
   highest: { at: 2, do: 'high(4200)', look: [0.3, 0.35, 70] },
+  // the platform
+  rig: { at: 0, eye: { from: [-150, 210, 46], to: [-10, 10, 44] } },
+  'rig-sea': { at: 0, eye: { from: [170, -140, 12], to: [0, 0, 40] } },
+  'rig-deck': { at: 0, eye: { of: 'rig', from: [-22, 21, 43.5], to: [-75, -14, 38] } },
+  'rig-house': { at: 0, eye: { of: 'rig', from: [-72, 24, 44], to: [-10, -4, 46] } },
+  'rig-under': { at: 0, eye: { of: 'rig', from: [70, 5, 9], to: [-60, -3, 16] } },
+  'rig-air': { at: 0, eye: { of: 'rig', from: [-150, 120, 130], to: [-10, 0, 35] } },
+  'rig-far': { at: 0, eye: { from: [900, 1200, 60], to: [0, 0, 40], fov: 25 } },
+  'rig-am': { at: 0, query: AM, eye: { from: [-190, 90, 30], to: [0, 0, 44] } },
+  'rig-dusk': { at: 0, query: '&date=2026-11-12T20:05Z', eye: { from: [-170, 190, 40], to: [-5, 5, 46] } },
+  // the great wave, from where the platform's deck is to be: so many seconds before it is there; by the evening's light and by the morning's
+  'wave-far': { ...wave(200), eye: { from: [0, 0, 36], to: [643, -766, 34], fov: 40 } },
+  'wave-60': { ...wave(60), eye: { from: [0, 0, 36], to: [643, -766, 60] } },
+  'wave-15': { ...wave(15), eye: { from: [0, 0, 36], to: [643, -766, 160] } },
+  'wave-60-am': { ...wave(60), query: AM, eye: { from: [0, 0, 36], to: [643, -766, 60] } },
+  'wave-15-am': { ...wave(15), query: AM, eye: { from: [0, 0, 36], to: [643, -766, 160] } },
+  'wave-face': { ...wave(8), query: AM, eye: { from: [-120, -100, 60], to: [400, -300, 60] } },
+  'wave-along': { ...wave(6), query: AM, eye: { from: [900, 760, 150], to: [100, -500, 60] } },
+  'wave-over': { ...wave(3), eye: { from: [60, -60, 190], to: [-400, 600, 0] } },
+  'rig-wave-20': { ...wave(20), query: AM, eye: { of: 'rig', from: [-20, 25, 44], to: [-200, -20, 62] } },
+  'rig-wave-8': { ...wave(8), query: AM, eye: { of: 'rig', from: [60, 190, 60], to: [-100, -20, 55] } },
+  'rig-wave-down': { ...wave(21), query: AM, eye: { of: 'rig', from: [-130, 150, 14], to: [-30, 0, 14] } },
+  'rig-gone': { do: 'o.ctx.sea.letGo(o.ctx, 34); o.core.sas(0)', at: 60, eye: { of: 'rig', from: [-160, 130, 40], to: [0, 0, 14] } },
+  'wave-high': { ...wave(60), eye: { from: [-2500, -500, 1200], to: [1500, -2200, 0] } },
 };
 
 const HELPER = `(cfg) => {
@@ -43,7 +68,9 @@ const HELPER = `(cfg) => {
     const axes = (la, lo) => { la *= D; lo *= D; const up = [Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)], east = [-Math.sin(lo), Math.cos(lo), 0]; return { up, east, north: [up[1] * east[2] - up[2] * east[1], up[2] * east[0] - up[0] * east[2], up[0] * east[1] - up[1] * east[0]] }; };
     const site = axes(32.91569901, -97.02600098), gulf = axes(28.79, -94.53), toSite = (v) => [dot(v, site.east), dot(v, site.north), dot(v, site.up)];
     // a place so many m east and north of the platform, and up, or of the craft along the level there, site frame
+    // of: 'rig': so many m along the way to the shore from the platform's middle, to the right of that, and up
     const place = (p, of) => {
+      if (of === 'rig') { const w = 320 * D; p = [p[0] * Math.sin(w) + p[1] * Math.cos(w), p[0] * Math.cos(w) - p[1] * Math.sin(w), p[2]]; }
       const s = c.s, craft = [s.siteE, s.siteN, s.siteU];
       if (of === 'craft') { const e0 = [0, 1, 2].map((i) => site.east[i] * craft[0] + site.north[i] * craft[1] + site.up[i] * (craft[2] + RE)), r = Math.hypot(...e0), lat = Math.asin(e0[2] / r) / D, lon = Math.atan2(e0[1], e0[0]) / D, a = axes(lat, lon);
         return craft.map((v, i) => v + p[0] * toSite(a.east)[i] + p[1] * toSite(a.north)[i] + p[2] * toSite(a.up)[i]); }
