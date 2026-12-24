@@ -7,6 +7,7 @@
 
 #include "orbit_hover.h"
 #include "internal.h"
+#include "rig.h"
 #include "sea.h"
 #include "skyline.h"
 #include "tv_internal.h"   // tv::wingsGive
@@ -357,7 +358,7 @@ double hillAt(V3 r, double t, bool wheels) {
     if (norm(r) > RE + 12000) return 0;
     const V3 place = earthFixed(r, t);
     if (!groundUneven(place, 100)) return 0;
-    return wheels && seaNear(place, 100) ? -OC_GULF_DEPTH_M : groundHeight(place, t);   // wheels stand on the sea's floor, if anywhere
+    return wheels && seaThere(place) && !rigDeck(place, t) ? -OC_GULF_DEPTH_M : groundHeight(place, t);   // wheels stand on the sea's floor, if anywhere; or on the platform's deck
 }
 
 GearLoad gearLoad(const State& s, V3 r, V3 v, Q q, V3 w, double hill) {
@@ -801,9 +802,20 @@ void takesUpAfresh(State& s, const Local& L) {
     fdHanded(s, s.autoMode);
 }
 
+// A wreck lies where it struck: the ground carries it round with it. (Left where it was among the stars, the Earth would turn away
+// under it at 390 m/s.)
+void lieStill(State& s) {
+    const double turn = WE * OC_DT, c = std::cos(turn), n = std::sin(turn);
+    s.r = {c * s.r.x - n * s.r.y, n * s.r.x + c * s.r.y, s.r.z};
+    s.v = cross(V3{0, 0, WE}, s.r);
+    s.q = qunit(qmul(Q{std::cos(turn / 2), 0, 0, std::sin(turn / 2)}, s.q));
+    s.w = irot(s.q, V3{0, 0, WE});
+    s.thr = 0;
+}
+
 void stepOnce(State& s) {
     if (dockRide(s)) { ++s.n; return; }   // docked, or wrecked on the ring: the ring carries the craft (dock.cpp)
-    if (s.crashed) { ++s.n; return; }
+    if (s.crashed) { lieStill(s); ++s.n; return; }
     const Local L = localOf(s);
     if (s.hover.on && s.autoMode != OC_AUTO_OFF) hoverLetGo(s, OC_HOVER_NO_CREW);   // a crew called takes the craft from the hover too
     boomSee(s, L);     // the sound barrier only looks (boom.cpp)
@@ -979,6 +991,7 @@ void writeOut() {
     guardWriteOut(s);
     craftWriteOut(s);
     seaWriteOut(s);
+    rigWriteOut(s);
 }
 
 // FNV-1a over the doubles that are the state, then the features' own; the flight director's apart (oc_hash)

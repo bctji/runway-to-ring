@@ -9,7 +9,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { AUTO, Core, PH, SAS } from '../src/core.js';
 import {
-  DOCK, DOCK_OUT, DPH, HIT, PART, REFUSED, VERDICT, contactText, dockCommand, docked, dockedText, dockLines, dockStatus, engagedText, fmtNear, fmtOff, fmtSigned,
+  DOCK, DOCK_OUT, DPH, HIT, PART, REFUSED, VERDICT, contactText, dockCommand, docked, dockedText, dockLines, dockStatus, engagedText, fmtNear, fmtOff, fmtSigned, portCoach,
   fmtWay, hitText, onDeckBusiness, portHoldMakesSense, reticle, RIDING_M, ridingDeck, verdictText,
 } from '../src/dock-hud.js';
 
@@ -257,4 +257,37 @@ test('the page\'s block reads the core\'s docking: DOCK in orbit docks, and DOCK
   assert.ok(d.closing < -0.14 && d.closing > -0.2 && d.gap > 1.4, `opening at ${-d.closing} m/s, ${d.gap} m off`);
   assert.equal(s.sas, SAS.port);
   assert.equal(dockStatus(s, d).line.slice(0, 19), 'HAND · ON THE PORT ');
+});
+
+test('docking by hand: who does no more than the hint says, a tap at a time and half a second late, is captured', { skip: !existsSync(built) }, async (t) => {
+  const core = new Core(await createRequire(import.meta.url)(built)());
+  const d = core.addBlock('dock', '_oc_dock_out', '_oc_dock_out_len', DOCK_OUT);
+  for (const [name, start] of [['held on the port, 282 m off', () => {}], ['and shoved aside', (hands) => { hands({ ty: 1, tz: -1 }); core.step(40); hands({}); }]]) {
+    core.reset();
+    assert.equal(core.m._oc_scene(5), 1);   // orbit_scene.h, OC_SCENE_PORT
+    core.read();
+    const hands = (x) => core.controls({ pitch: 0, roll: 0, yaw: 0, throttle: 0, tx: 0, ty: 0, tz: 0, gear: false, brake: 0, ...x });
+    start(hands);
+    let s = core.read(), taps = 0, read = '', worst = 0;
+    const t0 = s.t;
+    while (d.docked < 0.5 && Math.round(d.phase) !== DPH.captured && s.t - t0 < 900) {
+      const hint = read;
+      read = dockStatus(s, d).hint;
+      const h = { tx: /I: closer/.test(hint) ? 1 : /K: slower/.test(hint) ? -1 : 0, ty: /tap J/.test(hint) ? -1 : /tap L/.test(hint) ? 1 : 0, tz: /(tap|and) U/.test(hint) ? -1 : /(tap|and) M/.test(hint) ? 1 : 0 };
+      if (h.tx || h.ty || h.tz) taps++;
+      hands(h);
+      s = core.step(5);     // a tap: 0.1 s
+      hands({ tx: d.gap > 40 ? h.tx : 0 });   // far out, the key for closer or slower held while the line asks for it
+      s = core.step(23);    // and the eye back to the line
+      worst = Math.max(worst, Math.hypot(d.offY, d.offZ));
+      assert.equal(s.crashed, 0, `${name}: into the hub after ${(s.t - t0).toFixed(0)} s`);
+    }
+    t.diagnostic(`${name}: ${(s.t - t0).toFixed(0)} s, ${taps} taps, ${worst.toFixed(1)} m aside at the most, touched at ${d.cSpeed.toFixed(2)} m/s, ${d.cOffset.toFixed(2)} m off`);
+    assert.ok(Math.round(d.phase) === DPH.captured || d.docked > 0.5, `${name}: not in after ${(s.t - t0).toFixed(0)} s, ${d.gap.toFixed(1)} m off, ${contactText(d)}`);
+    assert.ok(s.t - t0 < 480, `${name}: ${(s.t - t0).toFixed(0)} s`);
+  }
+  // nothing to do, nothing said; and who backs away from the port is let be
+  assert.equal(portCoach({ ...near, gap: 42.2, closing: 0.7 }), '');
+  assert.equal(portCoach({ ...near, gap: 1.6, closing: -0.16 }), '');
+  assert.equal(portCoach({ ...near, gap: 42.2, closing: 0.7, offY: 8, offZ: 0.1 }), 'K: slower · tap J: 8.0 m off the middle');
 });

@@ -1,5 +1,5 @@
 <title>Runway to Ring</title>
-<meta name="claude:search" content="A flight simulator in the browser: a spaceplane from runway 17C at Dallas/Fort Worth, through Mach 1 and out to orbit, to a ring station ten kilometres across that spins for gravity, and home again. Start at any of ten places; fly by keys, touch, game pad or stick, with thrust vectoring past the stall; dock at the hub, let the crew or the autoland bring you down a glide path into the open Ring, step out and walk; or watch the tour. Drawn in 3D, with sound, all made by code. A sketch, not any real vehicle.">
+<meta name="claude:search" content="A flight simulator in the browser: a spaceplane from runway 17C at Dallas/Fort Worth, through Mach 1 and out to orbit, to a ring station ten kilometres across that spins for gravity, and home again. Start at any of twelve places; fly by keys, touch, game pad or stick, with thrust vectoring past the stall; dock at the hub, let the crew or the autoland bring you down a glide path into the open Ring, step out and walk; or watch the tour. Drawn in 3D, with sound, all made by code. A sketch, not any real vehicle.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="A spaceplane that takes off from a runway in Dallas like an aeroplane, climbs to orbit, and lands on the inside of a turning wheel ten kilometres across. Fly it, or watch it flown.">
 <style>
@@ -137,10 +137,10 @@
     #buttons:not(.open) button.quick { order: var(--at, 9); }
     body:not(.walking) #buttons #btn-more { display: flex; }
     #buttons button small { display: none; }
-    #buttons.open { left: var(--edge-l); right: var(--edge-r); bottom: calc(var(--edge-b) + 160px); padding: 9px; border-radius: 8px; box-sizing: border-box; max-height: calc(100% - var(--edge-t) - var(--edge-b) - 222px);
-      overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; align-content: start; gap: 5px; background: rgba(5, 8, 13, 0.94); border: 1px solid var(--line); grid-template-columns: repeat(4, minmax(0, 1fr)); z-index: 4; }
-    #buttons.open .group:not(.bare)::before { display: block; padding: 5px 1px 1px; }
-    #buttons.open button { min-height: 38px; padding: 5px 2px; font-size: 10.5px; letter-spacing: 0.02em; touch-action: pan-y; background: rgba(190, 214, 240, 0.09); }
+    #buttons.open { left: var(--edge-l); right: var(--edge-r); bottom: calc(var(--edge-b) + 154px); padding: 8px; border-radius: 8px; box-sizing: border-box; max-height: calc(100% - var(--edge-t) - var(--edge-b) - 216px);
+      overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; align-content: start; gap: 4px; background: rgba(5, 8, 13, 0.94); border: 1px solid var(--line); grid-template-columns: repeat(4, minmax(0, 1fr)); z-index: 4; }
+    #buttons.open .group:not(.bare)::before { display: block; padding: 3px 1px 0; }   /* eight rows of buttons under five names: all of it on a phone's 664 px */
+    #buttons.open button { min-height: 36px; padding: 5px 2px; font-size: 10.5px; letter-spacing: 0.02em; touch-action: pan-y; background: rgba(190, 214, 240, 0.09); }
     #buttons.open button:not([hidden]) { display: flex; }
     #buttons #btn-quality { grid-column: auto; justify-content: center; }
   }
@@ -155,7 +155,7 @@
   }
   /* the view alone (front-view.js, clear): what the page says is left, and the pages that open over everything */
   body.clear #hud > :not(#say, #scenes, #sticks, #help, #score, #replay) { visibility: hidden !important; }
-  @media (pointer: coarse) and (orientation: landscape) { #say { top: calc(var(--edge-t) + 62px); left: auto; right: var(--edge-r); transform: none; max-width: 46vw; } }   /* beside the numbers, off the craft */
+  @media (pointer: coarse) and (orientation: landscape) { #say { top: calc(var(--edge-t) + 62px); left: auto; right: var(--edge-r); transform: none; max-width: 46vw; } body.tasked #say { top: calc(var(--edge-t) + 118px); } }   /* beside the numbers, off the craft; under a challenge's */
   @media (max-width: 520px) {
     #statusline { font-size: 12px; }
     #hint { font-size: 11px; }
@@ -181,6 +181,7 @@
   #first .ways span { color: #d3d2d4; text-wrap: balance; }
   #first .ways kbd { position: absolute; right: 0; top: 15px; font: 500 11.5px/1.4 var(--mono); color: #fff; border: 1px solid rgba(255, 240, 224, 0.45); border-radius: 3px; padding: 1px 7px; }
   #first .wait { margin: 12px 0 0; min-height: 1.4em; font-size: 12.5px; color: #c9c7ca; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9); }
+  body.tv-box #readouts { display: none; }   /* thrust vectoring's own instrument is in its place (tv-view.js) */
   body:has(#status.failed) #first .wait { visibility: hidden; }
   #first .t { display: none; }
   @media (pointer: coarse) { #first .t { display: inline; } #first .k, #first .ways kbd { display: none; } #first .ways b { margin-right: 0; } }
@@ -243,9 +244,9 @@
   <h1>Runway to Ring</h1>
   <p class="what">A spaceplane takes off from a runway in Dallas like an aeroplane, climbs to orbit, and lands on the inside of a turning wheel ten kilometres across. Fly it, or watch it flown.</p>
   <div class="ways">
-    <button type="button" data-first="tour"><b>Watch it flown</b><span class="k">Out to the Ring and home again in fourteen minutes, told as it goes</span><span class="t">To the Ring and home, told as it goes</span><kbd>0</kbd></button>
-    <button type="button" data-first="crew"><b>Take the controls</b><span class="k">The runway is yours: hold the = key for power, S to lift off</span><span class="t">THR up for power, the stick back to lift</span><kbd>Space</kbd></button>
-    <button type="button" data-first="scenes"><b>Start somewhere else</b><span class="k">Over Dallas, in orbit, hovering in the Ring: ten places to begin</span><span class="t">Ten places, from Dallas to the Ring</span><kbd>\</kbd></button>
+    <button type="button" data-first="tour"><b>Watch it flown</b><span class="k">Out to the Ring and home again in twelve minutes, told as it goes</span><span class="t">To the Ring and home, told as it goes</span><kbd>0</kbd></button>
+    <button type="button" data-first="crew"><b>Take the controls</b><span class="k">The runway is yours: hold the&nbsp;=&nbsp;key for power, S to lift off</span><span class="t">THR up for power, the stick back to lift</span><kbd>Space</kbd></button>
+    <button type="button" data-first="scenes"><b>Start somewhere else</b><span class="k">Over Dallas, in the mountains, at the Ring: twelve places to begin</span><span class="t">Twelve places, from Dallas to the Ring</span><kbd>\</kbd></button>
   </div>
   <p class="wait">Loading…</p>
 </div>

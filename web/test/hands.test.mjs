@@ -45,6 +45,7 @@ test('the words say what the stick does now: free, calm while the wheels are dow
   assert.match(handsStatus(T(), S(), HOLD, { home: true }).hint, /Space: the crew flies home/);
   assert.match(handsStatus(T(), S({ alt: 300, gear: 1, vs: 6 }), HOLD).hint, /G: gear up/);
   assert.match(handsStatus(T({ free: 0 }), S({ alt: 60, gear: 1, vs: 8, tas: 100 }), HOLD).hint, /G: wheels up, and the stick is free/);
+  assert.doesNotMatch(handsStatus(T({ free: 0 }), S({ alt: 5, gear: 1, vs: 2.4, tas: 100, fdPhase: 15 }), { throttle: 0.02, brake: 0 }).hint, /wheels up/, 'a float in the flare is no take-off');
   assert.match(handsStatus(T({ wing: 0.9, shake: 0.3 }), S(), HOLD).line, /LETTING GO/);
   const gone = handsStatus(T({ wing: 0.1, shake: 0.9 }), S({ tas: 70 }), { throttle: 0, brake: 0 });
   assert.match(gone.line, /THE WING HAS LET GO/);
