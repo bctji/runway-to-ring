@@ -22,7 +22,7 @@
 import * as THREE from 'three';
 import { BOOM_OUT, EARS, KIND, ears } from './boom-hud.js';
 import {
-  Flown, LET_GO, SHOCKS, SHOULDER, across, airOf, blowOf, boomLines, clamp, clingOf, condense, discOf, draw, flashOf, floorUnder, footOf, gone, grownBy, heightOver, indexStep, machWords, nearShocks, shake, shellOf, shudder, smooth, spread,
+  Flown, LET_GO, SHOCKS, SHOULDER, across, airOf, blowOf, boomLines, clamp, clingOf, condense, discOf, draw, flashOf, floorUnder, footOf, gone, grownBy, heightOver, indexStep, machWords, nearShocks, shake, shellOf, shudder, smooth, spread, lampsOf,
 } from './boom-math.js';
 import { Blow, FrameCopy, Fronts, Glass, Ground, GroundLine, LINE_N, Shells, Stream, Struck, Vapour } from './boom-draw.js';
 import { BoomSound } from './boom-sound.js';
@@ -221,17 +221,12 @@ export const boom = {
     return { eye: where, target, up: base.up };
   },
 
-  // What the Sun and the sky throw on a white cloud here: two colours, from the lights the near things have this frame; a low Sun's
-  // rather more than it is, down where it is weak (chosen), and none so strong that the cloud loses its colour and its folds. And
-  // what is blinding here (glare): white, by noon's light 1; less of it, and warmer, the darker it is round about.
+  // The cloud's light, from the lights the near things have this frame.
   lamps(ctx, up) {
-    const all = ctx.near.children, sun = all.find((l) => l.isDirectionalLight), sky = all.find((l) => l.isHemisphereLight), of = (c, k) => [c.r * k, c.g * k, c.b * k], mean = (c) => (c[0] + c[1] + c[2]) / 3;
-    if (!sun || !sky) return [[2.4, 2.4, 2.3], [0.3, 0.35, 0.45]];
-    const low = 1 - smooth(0.03, 0.30, dot(ctx.sunSite, up)), full = of(sun.color, sun.intensity), most = Math.max(...full, 1e-6), light = full.map((x) => x * Math.min(0.6 + 1.5 * low, (2.6 - 0.8 * low) / most));
-    const above = of(sky.color, sky.intensity), below = of(sky.groundColor, sky.intensity), round = above.map((x, i) => 1.7 * x + 0.16 * below[i]);
-    const k = clamp(Math.min((mean(light.map((x, i) => x + round[i])) / 2.8) ** 0.7, Math.sqrt((mean(above) + mean(below)) / 0.56)), 0.10, 1), warm = 0.3 * smooth(0, 0.05, light[0]);
-    this.glare = light.map((x) => k * (1 - warm + (warm * x) / Math.max(light[0], 1e-6)));
-    return [light, round];
+    const all = ctx.near.children, sun = all.find((l) => l.isDirectionalLight), sky = all.find((l) => l.isHemisphereLight), of = (c, k) => [c.r * k, c.g * k, c.b * k];
+    const l = sun && sky ? lampsOf(of(sun.color, sun.intensity), of(sky.color, sky.intensity), of(sky.groundColor, sky.intensity), dot(ctx.sunSite, up)) : { light: [2.4, 2.4, 2.3], sky: [0.3, 0.35, 0.45], glare: [1, 1, 1] };
+    this.glare = l.glare;
+    return [l.light, l.sky];
   },
 
   // Whether the craft is on its way home; and the listeners' wind, blowing while it is, on a day that has none of its own.
