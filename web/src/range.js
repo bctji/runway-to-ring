@@ -100,6 +100,8 @@ export const range = {
     u.uPlan.value = c.craft.contact.material.uniforms.uPlan.value;
     u.uCraftOn.value = u.uPlan.value && at[2] < 9000 ? 1 : 0;
     u.uCraftAt.value.copy(craft.position);
+    // the mountains' shadow falls on the craft as on all else (main.js sets the light afresh each frame)
+    if (at[3] && Math.hypot(at[0], at[1]) < RANGE.half * 1.5 && at[2] < 9000) for (const L of c.near.children) if (L.isDirectionalLight) L.intensity *= 0.03 + 0.97 * inSun(c, at);
     u.uCraftAxes.value.setFromMatrix4(turn.makeRotationFromQuaternion(craft.quaternion));
   },
 

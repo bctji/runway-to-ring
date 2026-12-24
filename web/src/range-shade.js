@@ -37,40 +37,6 @@ export const PLACED = /* glsl */ `
   }
 `;
 
-export const RANGE_VERTEX = /* glsl */ `
-  precision highp float;
-  precision highp int;
-  precision highp isampler2D;
-  attribute vec4 node;         // a piece's south-west corner on the map, m; m between its corners; its level
-  uniform float uNear;         // a piece is cut in four while it is nearer than so many times its size
-  uniform vec4 uFade;          // m from the eye: between the first two the net gives way to the wide net, between the others that to the table
-  varying vec3 vRel;
-  varying vec2 vMap;
-  varying float vHigh;
-  varying float vFar;
-  varying float vDepth;
-  ${HEIGHTS}
-  ${PLACED}
-  void main() {
-    float apart = node.z;
-    int net = node.w < 2.5 ? 0 : node.w < 4.5 ? 1 : 2;
-    vec2 p = node.xy + position.xy * apart, odd = mod(position.xy, 2.0) * apart, off = p - uEyeAt - uEyeOff;
-    vec2 g = ground(p, net);
-    float far = length(vec3(off, g.x - uEyeH));
-    // on the way out to where the next coarser piece takes over, the corners it does not have come down onto its edges
-    float reach = uNear * apart * 64.0, m = smoothstep(0.85, 1.0, far / reach);
-    if (m > 0.0) g = mix(g, 0.5 * (ground(p - odd, net) + ground(p + odd, net)), m);
-    float h = mix(g.x, g.y, net == 0 ? smoothstep(uFade.x, uFade.y, far) : smoothstep(uFade.z, uFade.w, far));
-    vRel = placed(p, off, h - position.z * apart * 2.5);   // the skirt, for whatever crack is left between two pieces
-    vMap = p;
-    vHigh = h;
-    vFar = far;
-    vec4 view = viewMatrix * vec4(vRel, 1.0);
-    vDepth = -view.z;
-    gl_Position = projectionMatrix * view;
-  }
-`;
-
 // What the fragment shaders of everything that stands in the Range share: the light, the mountains' shade, the craft's, and the air.
 export const LIT = /* glsl */ `
   const float RE = ${f(RE)};
@@ -79,6 +45,7 @@ export const LIT = /* glsl */ `
   uniform vec3 uSun;
   uniform float uAlt;
   uniform float uSunE;
+  uniform float uVeil;
   uniform mat3 uAxes;
   uniform float uEyeH;
   uniform sampler2D uShade;    // how high the mountains' shadow stands over each place, and how far off what throws it is, km
@@ -113,13 +80,61 @@ export const LIT = /* glsl */ `
     float in_ = (textureLod(uPlan, clamp(uv, 0.004, 0.996), 0.0).r - 0.5) * 12.0 - length(out_), soft = 0.25 + 0.0047 * t;
     return 1.0 - smoothstep(-soft, soft, in_) * min(1.0, 7.0 / soft);
   }
-  // The air before a thing so far off, at a height, the light it leaves and the light that has gone astray into it.
-  vec3 seen(vec3 back, vec3 rel, float far, float high) {
+  // The air before a thing so far off, at a height: what it leaves of the light, and into veil the light that has gone astray into it.
+  vec3 aired(vec3 rel, float far, float high, out vec3 veil) {
     vec3 d = rel / max(far, 1e-3), through;
     float mist = uMist.x * between(max(uEyeH - uMist.z, 0.0), max(high - uMist.z, 0.0), uMist.y);
     vec3 T = exp(-far * (AIR_R * between(uEyeH, high, 8000.0) + AIR_MX * between(uEyeH, high, 1200.0) + vec3(0.92, 0.97, 1.05) * mist));
-    vec3 veil = skyLight(normalize(d - uUp * (dot(d, uUp) - 0.004)), false, dot(d, uSun), through) * (1.0 - T) / max(1.0 - through, vec3(0.02));
-    return print(uSunE * (back * T + veil));
+    veil = skyLight(d, dot(d, uUp) < uSkyView.x - 1e-5, dot(d, uSun), through);   // of the whole ray, to the ground or out of the air,
+    veil *= (1.0 - T) / max(1.0 - through, vec3(0.012));                          // that share which has been met with before the thing
+    veil *= mix(1.0, uVeil, smoothstep(600.0, 16000.0, uAlt) * smoothstep(0.06, 0.4, -dot(d, uUp)));   // looking down from high up, as much of it kept as the globe keeps
+    return T;
+  }
+  vec3 seen(vec3 back, vec3 rel, float far, float high) { vec3 veil, T = aired(rel, far, high, veil); return print(uSunE * (back * T + veil)); }
+`;
+
+const LIT_IN_VERTEX = LIT.replace('uniform mat3 uAxes;', '').replace('uniform float uEyeH;', '');   // PLACED has those
+export const RANGE_VERTEX = /* glsl */ `
+  precision highp float;
+  precision highp int;
+  precision highp isampler2D;
+  attribute vec4 node;         // a piece's south-west corner on the map, m; m between its corners; its level
+  uniform float uNear;         // a piece is cut in four while it is nearer than so many times its size
+  uniform vec4 uFade;          // m from the eye: between the first two the net gives way to the wide net, between the others that to the table
+  varying vec3 vRel;
+  varying vec2 vMap;
+  varying float vHigh;
+  varying float vFar;
+  varying float vDepth;
+  varying vec3 vSun;           // the Sun's light there, and the sky's; and what the air before it leaves of any light, and adds
+  varying vec3 vSky;
+  varying vec3 vLeft;
+  varying vec3 vVeil;
+  varying float vMus;
+  ${HEIGHTS}
+  ${PLACED}
+  ${LIT_IN_VERTEX}
+  void main() {
+    float apart = node.z;
+    int net = node.w < 2.5 ? 0 : node.w < 4.5 ? 1 : 2;
+    vec2 p = node.xy + position.xy * apart, odd = mod(position.xy, 2.0) * apart, off = p - uEyeAt - uEyeOff;
+    vec2 g = ground(p, net);
+    float far = length(vec3(off, g.x - uEyeH));
+    // on the way out to where the next coarser piece takes over, the corners it does not have come down onto its edges
+    float reach = uNear * apart * 64.0, m = smoothstep(0.85, 1.0, far / reach);
+    if (m > 0.0) g = mix(g, 0.5 * (ground(p - odd, net) + ground(p + odd, net)), m);
+    float h = mix(g.x, g.y, net == 0 ? smoothstep(uFade.x, uFade.y, far) : smoothstep(uFade.z, uFade.w, far));
+    vRel = placed(p, off, h - position.z * apart * 2.5);   // the skirt, for whatever crack is left between two pieces
+    vMap = p;
+    vHigh = h;
+    vFar = far;
+    vec4 view = viewMatrix * vec4(vRel, 1.0);
+    vDepth = -view.z;
+    vMus = dot(normalize(uAxes * vec3(p / RE, 1.0)), uSun);
+    vSun = airSun(h, vMus);
+    vSky = airSky(vMus);
+    vLeft = aired(vRel, length(vRel), h, vVeil);
+    gl_Position = projectionMatrix * view;
   }
 `;
 
@@ -152,7 +167,7 @@ export const RANGE_FRAGMENT = /* glsl */ `
   uniform sampler2D uFiner;    // and the wide net's
   uniform isampler2D uTable;
   uniform vec4 uFade;
-  uniform vec2 uCut;           // m ahead of the eye: drawn between these, for the rest is another picture's
+  uniform vec2 uCut;           // m ahead of the eye: drawn to here, for the rest is another picture's
   uniform float uClock;        // s
   uniform sampler2D uFace;     // a face of rock (range-rock.js)
   varying vec3 vRel;
@@ -160,13 +175,18 @@ export const RANGE_FRAGMENT = /* glsl */ `
   varying float vHigh;
   varying float vFar;
   varying float vDepth;
+  varying vec3 vSun;
+  varying vec3 vSky;
+  varying vec3 vLeft;
+  varying vec3 vVeil;
+  varying float vMus;
   ${LIT}
   ${STUFF}
 
   vec2 slopeOf(vec2 s) { vec2 q = s * 2.0 - 1.0; return q * abs(q) * 5.0; }
   vec2 mapUV(vec2 m) { return (m / ${f(RANGE.cell)} + ${f(RANGE.table / 2 + 0.5)}) / ${f(RANGE.table)}; }
 
-  // Rock, stones, earth, grass, wood and snow: the tone of a place. n: its normal on the map; fine: how much of the small things to look at
+  // Rock, stones, grass, wood and snow: the tone of a place. n: its normal on the map; fine: how much of the small things to look at
   struct Made { vec3 tone; float snow; float leaf; float bare; };
   // A face of rock laid on a place from the sides, and from above where that is flat: which way it leans there on the map, its tone, and how open it lies.
   struct Face { vec3 lean; float tone; float open; };
@@ -191,41 +211,56 @@ export const RANGE_FRAGMENT = /* glsl */ `
     lay(g, q.xy + 0.71, vec3(1.0, 0.0, 0.0), vec3(0.0, 1.0, 0.0), w.z, dx.xy, dy.xy);
     return g;
   }
-  Made madeOf(vec2 p, float h, vec3 n, vec2 broad, float hollow, float wet, float fine, Face face, Face big) {
+  // whole: with the faces of rock and the small things; else what a mirror or a far slope needs. lean: which way what it is made of leans
+  Made madeOf(vec2 p, float h, vec3 n, vec2 broad, float hollow, float wet, float fine, bool whole, out vec3 lean) {
     Made g;
     float s = length(broad), steep = 1.0 - n.z;
+    lean = vec3(0.0);
     vec4 a = texture(uGrain, vec3(p / 5300.0, h / 5300.0)), b = texture(uGrain, vec3(p / 730.0, h / 730.0) + 0.31), c = vec4(0.5), d = vec4(0.5);
     if (fine > 0.0) { c = mix(vec4(0.5), texture(uGrain, vec3(p, h) / 71.0 + 0.17), fine); d = mix(vec4(0.5), texture(uGrain, vec3(p, h) / 13.0 + 0.53), fine); }
-    // rock: a warm grey and a cold, broken upright and along its beds, with the dark ways water takes down it
-    float bed = h + 0.055 * p.x - 0.030 * p.y + 22.0 * (a.r - 0.5), bedded = smoothstep(0.40, 0.62, a.b);
-    vec4 beds = texture(uGrain, vec3(p / 3900.0, bed / 190.0) + 0.7), streak = texture(uGrain, vec3(p / 61.0, h / 1300.0) + 0.2);
-    vec3 rock = mix(vec3(0.150, 0.142, 0.137), vec3(0.218, 0.182, 0.146), smoothstep(0.35, 0.70, 0.65 * a.g + 0.35 * b.r));
-    rock *= 0.80 + 0.40 * mix(b.g, beds.g, 0.35 + 0.5 * bedded);
-    rock *= 1.0 - 0.40 * smoothstep(0.52, 0.80, streak.r) * smoothstep(0.35, 0.6, steep);
-    rock *= (1.0 + 0.55 * face.tone * fine + 0.38 * big.tone) * mix(1.0, face.open, 0.85 * fine) * mix(1.0, big.open, 0.55);
-    rock = mix(rock, rock * vec3(1.18, 1.0, 0.80), 0.55 * smoothstep(0.52, 0.75, b.a) * smoothstep(0.35, 0.6, steep));
-    // stones lie at their own slope under it, paler, for they are newly broken
-    vec3 stones = mix(vec3(0.200, 0.186, 0.168), vec3(0.245, 0.222, 0.190), b.g) * (0.86 + 0.28 * d.b) * (1.0 + 0.35 * face.tone * fine) * mix(1.0, face.open, 0.7 * fine);
-    // grass: green by the water, tawny on the slopes, brown over the woods
-    float lush = smoothstep(-160.0, -10.0, wet) * 0.6 + 0.5 * (a.b - 0.4) + 0.35 * (b.g - 0.5);
-    vec3 grass = mix(vec3(0.172, 0.140, 0.066), vec3(0.092, 0.110, 0.036), clamp(lush + 0.25, 0.0, 1.0));
-    grass = mix(grass, vec3(0.128, 0.104, 0.066), smoothstep(1500.0, 1900.0, h)) * (0.84 + 0.32 * c.r) * (0.90 + 0.20 * d.g);
     float bare = smoothstep(0.265, 0.345, steep + 0.07 * (b.a - 0.5) + 0.05 * (c.r - 0.5) - 0.05 * hollow);
     float loose = smoothstep(0.50, 0.58, s + 0.10 * (b.r - 0.5)) * (1.0 - bare) * smoothstep(750.0, 1250.0, h + 500.0 * (b.g - 0.5) + 260.0 * s);
     loose = max(loose, smoothstep(1700.0, 2150.0, h + 160.0 * (c.b - 0.5)) * (1.0 - bare));
-    g.tone = mix(mix(grass, stones, loose), rock, bare);
     g.bare = max(bare, 0.7 * loose);
-    // gravel along the water
-    g.tone = mix(g.tone, vec3(0.215, 0.205, 0.190) * (0.75 + 0.5 * d.b), smoothstep(-26.0 - 22.0 * (c.g - 0.5), -4.0, wet) * (1.0 - bare));
-    // the woods from above: dark, the light lost between the trees
-    float tree = woods(p, h, broad, wet);
-    vec3 leaf = mix(vec3(0.026, 0.036, 0.017), vec3(0.150, 0.094, 0.026), larches(p, h) * 0.55 * smoothstep(0.30, 0.62, b.r * 0.5 + d.g * 0.5)) * (0.62 + 0.76 * d.b) * (0.8 + 0.4 * c.b);
-    g.leaf = tree * (1.0 - bare * 0.8);
-    g.tone = mix(g.tone, leaf, g.leaf * 0.93);
     // snow: by height, less where it is steep, more in the hollows and on the side away from the Sun
     float shy = clamp(broad.y / (s + 0.1), -1.0, 1.0) * min(1.0, 1.5 * s);   // over nought: it falls to the south
-    float lies = h - SNOWS + 330.0 * hollow - 210.0 * -shy * -1.0 + 200.0 * (a.r - 0.5) + 130.0 * (b.b - 0.5) + 60.0 * (c.g - 0.5) - 1050.0 * max(0.0, steep - 0.20);
-    g.snow = smoothstep(-40.0, 130.0, lies) * (1.0 - smoothstep(0.40, 0.58, steep + 0.08 * (c.r - 0.5))) * (1.0 - g.leaf * 0.75);
+    float lies = h - SNOWS + 330.0 * hollow - 210.0 * shy + 200.0 * (a.r - 0.5) + 130.0 * (b.b - 0.5) + 60.0 * (c.g - 0.5) - 1050.0 * max(0.0, steep - 0.20);
+    g.snow = smoothstep(-40.0, 130.0, lies) * (1.0 - smoothstep(0.40, 0.58, steep + 0.08 * (c.r - 0.5)));
+    // the woods from above: dark, the light lost between the trees
+    g.leaf = h < TREES + 260.0 && s < 1.2 && wet < -10.0 ? woods(p, h, broad, wet) * (1.0 - bare * 0.8) : 0.0;
+    g.snow *= 1.0 - g.leaf * 0.75;
+    Face face = Face(vec3(0.0), 0.0, 1.0), big = face;
+    #if WATER
+    if (whole && (g.bare > 0.02 || wet > -45.0) && g.snow < 0.95) { big = faceOf(p, h, n, ${f(FACE.metres * 6.3)}); if (fine > 0.02) face = faceOf(p, h, n, ${f(FACE.metres)}); }
+    #endif
+    lean = (big.lean * 0.62 + face.lean * 0.85 * fine) * g.bare * (1.0 - 0.8 * g.snow);
+    g.tone = vec3(0.0);
+    if (bare > 0.0) {
+      // rock: a warm grey and a cold, broken upright and along its beds, with the dark ways water takes down it
+      float bed = h + 0.055 * p.x - 0.030 * p.y + 22.0 * (a.r - 0.5), bedded = smoothstep(0.40, 0.62, a.b);
+      vec4 beds = texture(uGrain, vec3(p / 3900.0, bed / 190.0) + 0.7), streak = texture(uGrain, vec3(p / 61.0, h / 1300.0) + 0.2);
+      vec3 rock = mix(vec3(0.150, 0.142, 0.137), vec3(0.218, 0.182, 0.146), smoothstep(0.35, 0.70, 0.65 * a.g + 0.35 * b.r));
+      rock *= 0.80 + 0.40 * mix(b.g, beds.g, 0.35 + 0.5 * bedded);
+      rock *= 1.0 - 0.40 * smoothstep(0.52, 0.80, streak.r) * smoothstep(0.35, 0.6, steep);
+      rock *= (1.0 + 0.55 * face.tone * fine + 0.38 * big.tone) * mix(1.0, face.open, 0.85 * fine) * mix(1.0, big.open, 0.55);
+      g.tone = bare * mix(rock, rock * vec3(1.18, 1.0, 0.80), 0.55 * smoothstep(0.52, 0.75, b.a) * smoothstep(0.35, 0.6, steep));
+    }
+    if (bare < 1.0) {
+      // stones lie at their own slope under it, paler, for they are newly broken
+      vec3 stones = mix(vec3(0.200, 0.186, 0.168), vec3(0.245, 0.222, 0.190), b.g) * (0.86 + 0.28 * d.b) * (1.0 + 0.35 * face.tone * fine) * mix(1.0, face.open, 0.7 * fine);
+      // grass: green by the water, tawny on the slopes, brown over the woods
+      float lush = smoothstep(-160.0, -10.0, wet) * 0.6 + 0.5 * (a.b - 0.4) + 0.35 * (b.g - 0.5);
+      vec3 grass = mix(vec3(0.178, 0.143, 0.066), vec3(0.094, 0.110, 0.036), clamp(lush + 0.25, 0.0, 1.0));
+      grass = mix(grass, vec3(0.128, 0.104, 0.066), smoothstep(1500.0, 1900.0, h)) * (0.84 + 0.32 * c.r) * (0.90 + 0.20 * d.g);
+      vec3 ground = mix(grass, stones, loose);
+      // gravel along the water
+      ground = mix(ground, vec3(0.205, 0.196, 0.182) * (0.80 + 0.25 * d.r + 0.20 * c.g) * (1.0 + 0.5 * face.tone * fine), smoothstep(-26.0 - 26.0 * (c.g - 0.5), -4.0, wet));
+      g.tone += (1.0 - bare) * ground;
+    }
+    if (g.leaf > 0.0) {
+      vec3 leaf = mix(vec3(0.026, 0.036, 0.017), vec3(0.150, 0.094, 0.026), larches(p, h) * 0.55 * smoothstep(0.30, 0.62, b.r * 0.5 + d.g * 0.5)) * (0.62 + 0.76 * d.b) * (0.8 + 0.4 * c.b);
+      g.tone = mix(g.tone, leaf, g.leaf * 0.93);
+    }
     g.tone = mix(g.tone, vec3(0.80, 0.835, 0.88) * (0.95 + 0.08 * d.r), g.snow);
     return g;
   }
@@ -260,7 +295,8 @@ export const RANGE_FRAGMENT = /* glsl */ `
         vec2 s = slopeOf(q4.rg);
         vec3 n = normalize(vec3(-s, 1.0));
         float hh = tableAt(m) + 6.0;
-        Made g = madeOf(m, hh, n, s, q4.b * 2.0 - 1.0, -127.0, 0.0, Face(vec3(0.0), 0.0, 1.0), Face(vec3(0.0), 0.0, 1.0));
+        vec3 lean;
+        Made g = madeOf(m, hh, n, s, q4.b * 2.0 - 1.0, -127.0, 0.0, false, lean);
         vec3 light = lightOn(g.tone, n, m, hh, textureLod(uOpen, m / ${f(2 * RANGE.half)} + 0.5, 0.0).r, cleared(m, hh), sun, sky, mus);
         float T = exp(-b / 38000.0);
         return light * T + back * (1.0 - T) * 0.8;
@@ -273,11 +309,12 @@ export const RANGE_FRAGMENT = /* glsl */ `
   #endif
 
   void main() {
-    if (vDepth < uCut.x || vDepth > uCut.y) discard;
-    float r = length(vMap), edge = smoothstep(${f(RANGE.out - 100)}, ${f(RANGE.out - 1500)}, r) * smoothstep(0.2, 6.0, vHigh);
-    if (edge <= 0.0) discard;
+    #if CUT
+      if (vDepth > uCut.y) discard;   // only the pieces that reach over the line between the two pictures pay for it
+    #endif
+    float edge = smoothstep(${f(RANGE.out - 100)}, ${f(RANGE.out - 1500)}, length(vMap)) * smoothstep(0.2, 6.0, vHigh);
     // what the Earth's own curve hides
-    if (vFar > 30000.0) { float t = clamp(dot(vRel, uEarthC) / dot(vRel, vRel), 0.0, 1.0); if (length(vRel * t - uEarthC) < RE - 3.0) discard; }
+    if (vFar > 30000.0) { float t = clamp(dot(vRel, uEarthC) / dot(vRel, vRel), 0.0, 1.0); edge *= smoothstep(-12.0, 0.0, length(vRel * t - uEarthC) - RE); }
     vec4 table = texture(uSlopes, mapUV(vMap));
     vec2 broad = slopeOf(table.rg), slope = broad;
     float hollow = table.b * 2.0 - 1.0, wet = table.a * 255.0 - 128.0, close = 1.0 - smoothstep(uFade.x, uFade.y, vFar), wide = 1.0 - smoothstep(uFade.z, uFade.w, vFar), small = 1.0 - smoothstep(500.0, 2600.0, vFar), crease = 0.0;
@@ -295,9 +332,8 @@ export const RANGE_FRAGMENT = /* glsl */ `
       crease = mix(crease, net.b * 2.0 - 1.0, close);
       wet = mix(wet, net.a * 255.0 - 128.0, close);
     }
-    vec3 n = normalize(vec3(-slope, 1.0)), up = normalize(uAxes * vec3(vMap / RE, 1.0));
-    float mus = dot(up, uSun), steep = 1.0 - n.z;
-    vec3 sun = airSun(vHigh, mus), sky = airSky(mus);
+    vec3 n = normalize(vec3(-slope, 1.0)), sun = vSun, sky = vSky;
+    float mus = vMus;
     vec2 open = texture(uOpen, vMap / ${f(2 * RANGE.half)} + 0.5).rg;
     float clear = cleared(vMap, vHigh) * unwinged(vRel);
     vec3 back;
@@ -326,21 +362,18 @@ export const RANGE_FRAGMENT = /* glsl */ `
     } else
     #endif
     {
-      vec3 was = n;
-      Face face = Face(vec3(0.0), 0.0, 1.0), big = faceOf(vMap, vHigh, n, ${f(FACE.metres * 6.3)});
-      if (small > 0.0) face = faceOf(vMap, vHigh, n, ${f(FACE.metres)});
-      Made g = madeOf(vMap, vHigh, was, broad, clamp(hollow + 0.6 * crease, -1.0, 1.0), wet, small, face, big);
-      if (small > 0.0) {   // the small unevenness of whatever it is: rock by its own face, the rest by a soft one
+      vec3 lean;
+      Made g = madeOf(vMap, vHigh, n, broad, clamp(hollow + 0.6 * crease, -1.0, 1.0), wet, small, true, lean);
+      if (small > 0.0 && g.bare < 0.9) {   // the small unevenness of whatever is not rock
         vec3 q = vec3(vMap, vHigh * 0.45), b1 = texture(uBump, q / 33.0).rgb - 0.5, b2 = texture(uBump, vec3(vMap, vHigh * 0.7).yzx / 7.1 + 0.4).rgb - 0.5;
         n = normalize(n + small * (1.0 - g.bare) * (0.22 * b1 + 0.14 * b2));
       }
-      vec3 lean = (big.lean * 0.62 + face.lean * 0.85 * small) * g.bare * (1.0 - 0.8 * g.snow);
       n = normalize(n - (lean - dot(lean, n) * n));
       n = normalize(mix(n, normalize(vec3(-broad, 1.0)), 0.55 * g.snow));                          // snow lies smooth over what is under it
       float shut = mix(open.g, 1.0, 0.25) * (1.0 - 0.45 * max(-crease, 0.0)) * (1.0 - 0.30 * g.leaf);   // creases and the floor of a wood see little of the sky
       back = lightOn(g.tone, n, vMap, vHigh, open.r * shut, clear, sun, sky, mus);
     }
-    gl_FragColor = vec4(seen(back, vRel, vFar, vHigh), edge);
+    gl_FragColor = vec4(print(uSunE * (back * vLeft + vVeil)), edge);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }

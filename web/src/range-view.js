@@ -126,8 +126,10 @@ export class RangeView {
       uCraftAt: { value: new THREE.Vector3() }, uCraftAxes: { value: new THREE.Matrix3() }, uPlan: { value: null }, uCraftOn: { value: 0 }, ...this.light.reads,
     };
     this.far = new THREE.Scene();
-    this.under = this.piece('orbit.range.far', [SPLIT * 0.97, 1e9]);
-    this.close = this.piece('orbit.range.near', [0, SPLIT]);
+    this.under = this.piece('orbit.range.far', 0);
+    this.close = this.piece('orbit.range.near', 0);
+    this.over = this.piece('orbit.range.between', 1);   // the pieces that reach over the line between the two
+    this.close.add(this.over);
     this.far.add(this.under);
     this.wood = this.tier.wood ? new RangeWood(this.shared, this.tier.wood) : null;
     if (this.wood) this.close.add(this.wood.group);
@@ -139,7 +141,7 @@ export class RangeView {
     this.count = { pieces: 0, triangles: 0, made: 0 };
   }
 
-  piece(name, cut) {
+  piece(name, cut) {   // cut: 1 where it is to end at SPLIT
     const { pos, idx } = this.shape || (this.shape = square()), g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setIndex(new THREE.BufferAttribute(idx, 1));
@@ -148,7 +150,7 @@ export class RangeView {
     g.setAttribute('node', node);
     g.instanceCount = 0;
     const m = new THREE.ShaderMaterial({
-      vertexShader: RANGE_VERTEX, fragmentShader: RANGE_FRAGMENT, uniforms: { ...this.shared, uCut: { value: new THREE.Vector2(...cut) } }, side: THREE.FrontSide, defines: { WATER: this.tier.water },
+      vertexShader: RANGE_VERTEX, fragmentShader: RANGE_FRAGMENT, uniforms: { ...this.shared, uCut: { value: new THREE.Vector2(0, SPLIT) } }, side: THREE.FrontSide, defines: { WATER: this.tier.water, CUT: cut },
       transparent: true, depthWrite: true, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
     });
     const mesh = new THREE.Mesh(g, m);
@@ -180,29 +182,39 @@ export class RangeView {
     camera.updateMatrixWorld();
     this.frustum.setFromProjectionMatrix(this.tmp.m.multiplyMatrices(P, camera.matrixWorldInverse));
     const s = this.tmp.s, planes = this.frustum.planes;
-    const seen = (x, y, size, low, high) => {
+    const ball = (x, y, size, low, high) => {   // round a square and all that stands on it, from the eye
       const cx = x + size / 2 - eye[0], cy = y + size / 2 - eye[1], ch = (low + high) / 2 - eye[2] - (cx * (cx + 2 * eye[0]) + cy * (cy + 2 * eye[1])) / 12742000;
       s.center.set(e[0] * cx + n[0] * cy + up[0] * ch, e[1] * cx + n[1] * cy + up[1] * ch, e[2] * cx + n[2] * cy + up[2] * ch);
-      const radius = Math.hypot(size * 0.7072, (high - low) / 2) * 1.01;
-      for (let k = 0; k < 4; k++) if (planes[k].distanceToPoint(s.center) < -radius) return false;   // the four sides; how near and how far is the two passes' business
+      s.radius = Math.hypot(size * 0.7072, (high - low) / 2) * 1.01;
+    };
+    const seen = (x, y, size, low, high) => {
+      ball(x, y, size, low, high);
+      for (let k = 0; k < 4; k++) if (planes[k].distanceToPoint(s.center) < -s.radius) return false;   // the four sides; how near and how far is the two passes' business
       return true;
     };
-    const a = this.under.geometry.attributes.node.array, b = this.close.geometry.attributes.node.array;
-    let na = 0, nb = 0;
+    const all = [], ahead = this.tmp.ahead || (this.tmp.ahead = new THREE.Vector3());
+    camera.getWorldDirection(ahead);
     choose(this.land, eye, this.near, (level, i, j) => this.holds(level, 2 * i, 2 * j) && this.holds(level, 2 * i + 1, 2 * j) && this.holds(level, 2 * i, 2 * j + 1) && this.holds(level, 2 * i + 1, 2 * j + 1), seen, (x, y, level, off, low, high) => {
-      const size = SQUARES * RANGE.net * 2 ** level, apart = RANGE.net * 2 ** level;
-      const reach = Math.hypot(Math.max(Math.abs(x - eye[0]), Math.abs(x + size - eye[0])), Math.max(Math.abs(y - eye[1]), Math.abs(y + size - eye[1])), Math.max(Math.abs(low - eye[2]), Math.abs(high - eye[2])));
-      if (off < SPLIT * 2.2 && nb < MOST) { b.set([x, y, apart, level], nb * 4); nb++; }       // the cut is by depth ahead, and a thing to the side is further than its depth
-      if (reach > SPLIT * 0.97 && na < MOST) { a.set([x, y, apart, level], na * 4); na++; }
+      const size = SQUARES * RANGE.net * 2 ** level;
+      ball(x, y, size, low, high);
+      all.push([off, x, y, level, ahead.dot(s.center), s.radius]);
     });
-    for (const [mesh, k] of [[this.under, na], [this.close, nb]]) {
+    all.sort((p, q) => p[0] - q[0]);   // the nearest first, so that what they hide costs nothing
+    const lists = [this.under, this.close, this.over].map((m) => ({ mesh: m, array: m.geometry.attributes.node.array, n: 0 }));
+    const put = (l, [, x, y, level]) => { if (l.n < MOST) { l.array[4 * l.n] = x; l.array[4 * l.n + 1] = y; l.array[4 * l.n + 2] = RANGE.net * 2 ** level; l.array[4 * l.n + 3] = level; l.n++; } };
+    for (const p of all) {
+      const depth = p[4], r = p[5];   // how far ahead its middle is, and how far it reaches about that
+      if (depth + r > SPLIT * 0.95) put(lists[0], p);
+      if (depth - r < SPLIT) put(lists[depth + r < SPLIT ? 1 : 2], p);
+    }
+    for (const { mesh, n: k } of lists) {
       mesh.geometry.instanceCount = k;
-      mesh.visible = k > 0;
       const node = mesh.geometry.attributes.node;
       node.clearUpdateRanges();
-      node.addUpdateRange(0, k * 4);
+      node.addUpdateRange(0, Math.max(1, k) * 4);
       node.needsUpdate = true;
     }
+    const na = lists[0].n, nb = lists[1].n + lists[2].n;
     if (this.wood) this.wood.update(eye, this.land, seen);
     if (this.falls) this.falls.update(eye);
     this.count.trees = this.wood ? Math.round(this.wood.count) : 0;
@@ -213,7 +225,7 @@ export class RangeView {
   bytes() { return RANGE.table ** 2 * (2 + 4 * 4 / 3) + WINDOW ** 2 * 24 + this.light.bytes(); }
 
   dispose() {
-    for (const m of [this.under, this.close]) { m.parent?.remove(m); m.geometry.dispose(); m.material.dispose(); }
+    for (const m of [this.over, this.under, this.close]) { m.parent?.remove(m); m.geometry.dispose(); m.material.dispose(); }
     for (const t of Object.values(this.textures)) t.dispose();
     this.light.dispose();
     this.wood?.dispose();

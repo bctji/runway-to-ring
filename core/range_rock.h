@@ -81,12 +81,12 @@ inline double detail(const Place& p, double apart = 4) {
         }
     }
     // beds of harder rock, a little tilted, each as thick as it came, stand out of steep ground as ledges with a wall under each; not all the way along
-    const double bare = step(0.92, 1.5, s);
+    const double bare = step(0.96, 1.7, s);
     if (bare > 0) {
-        const double z = p.h + add + 0.055 * p.x - 0.030 * p.y + 22 * swell(p.x / 430, p.y / 430, 21) + 6 * swell(p.x / 83, p.y / 83, 22), bed = z / 61 + 0.42 * swell(z / 95, 0.5, 24);
-        const double kind = step(-0.45, 0.35, swell(p.x / 2700, p.y / 2700, 23)), broken = step(-0.55, 0.45, swell(p.x / 170, z / 120 + p.y / 170, 25));   // some massifs are of beds, and some of one piece
+        const double z = p.h + add + 0.055 * p.x - 0.030 * p.y + 22 * swell(p.x / 430, p.y / 430, 21) + 6 * swell(p.x / 83, p.y / 83, 22), bed = z / 67 + 0.60 * swell(z / 130, 0.5, 24) + 0.16 * swell(p.x / 260, p.y / 260, 26);
+        const double kind = step(-0.45, 0.35, swell(p.x / 2700, p.y / 2700, 23)), broken = step(-0.30, 0.60, swell(p.x / 210 + z / 90, p.y / 210, 25) + 0.35 * swell(p.x / 60, p.y / 60 + z / 50, 27));   // some massifs are of beds, and some of one piece
         const auto ledge = [](double t) { t -= whole(t) + 0.5; return t * (4 * t * t - 1); };   // -0.19 to 0.19, nought at each bed's edge, where the ground is steepest
-        add += bare * (0.25 + 0.75 * kind) * broken * (61 * 0.62 * ledge(bed) + (apart > 6 ? 0 : 61 * 0.20 * ledge(3.0 * bed + 0.3)));
+        add += bare * (0.25 + 0.75 * kind) * broken * (67 * 0.72 * ledge(bed) + (apart > 6 ? 0 : 67 * 0.22 * ledge(3.0 * bed + 0.3)));
     }
     return add;
 }
