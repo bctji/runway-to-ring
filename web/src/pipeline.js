@@ -9,7 +9,6 @@ import * as THREE from 'three';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { Blow } from './pipeline-blow.js';
 
 // What blooms: light above the threshold, and no more of it than CLAMP, so the Sun's disc (thousands
 // of times white) glows without washing out the frame. NaN and infinity, which a blur would spread
@@ -117,17 +116,6 @@ export class Pipeline {
     }));
     this.bend = new THREE.Scene();
     this.bendTarget = null;
-    // a blast wave (pipeline-blow.js), asked for afresh each frame, in update() or in over(), and used up by it:
-    //   shells  up to four of { c: the middle, from the eye, three.js axes, m; r: the radius, m; k: how hard, 0 to 1; w: how thick, m }
-    //   blow    { x, y: where it came from, the picture's own -1 to 1; age: s since it went over the eye; k: 0 to 1 }, or two of them
-    //   ground  { up: three.js axes, h: the eye's height over it, m }, that hides what of a shell is under it; sun: the way to it, three.js axes, and day: its light, 0 to 1
-    this.shells = null;
-    this.blow = null;
-    this.ground = null;
-    this.sun = [0, 1, 0];
-    this.day = 1;
-    this.blown = null;     // the pass, made when first asked for
-    this.wrung = null;     // and the picture it leaves, where the tier has a target
     this.eye = null;   // the frame's camera, given afresh each frame by whoever placed what bends light (fx.js)
     this.width = 1;
     this.height = 1;
@@ -179,7 +167,6 @@ export class Pipeline {
     this.height = Math.max(1, Math.floor(height));
     if (this.target) this.target.setSize(this.width, this.height);
     if (this.finish) this.finish.setSize(this.width, this.height);
-    if (this.wrung) this.wrung.setSize(this.width, this.height);
     if (this.bloom) this.bloom.setSize(this.width / this.divide, this.height / this.divide);
     if (this.bendTarget) this.bendTarget.setSize(Math.max(1, Math.floor(this.width / BEND_DIVIDE)), Math.max(1, Math.floor(this.height / BEND_DIVIDE)));
   }
@@ -199,7 +186,6 @@ export class Pipeline {
       r.setRenderTarget(null);
       r.clear();
       draw();
-      this.wring(camera);
       return;
     }
     r.setRenderTarget(this.target);
@@ -224,11 +210,10 @@ export class Pipeline {
     u.uBent.value = bent ? 1 : 0;
     u.tBend.value = bent ? this.bendTarget.texture : null;
     u.uAspect.value = this.height / this.width;
-    const picture = this.wring(camera);
-    if (this.bloom) this.bloom.render(r, null, picture, 0, false);
+    if (this.bloom) this.bloom.render(r, null, this.target, 0, false);
     u.uMark.value = this.finish ? 1 : 0;
     this.output.renderToScreen = this.finish === null;
-    this.output.render(r, this.finish, picture);
+    this.output.render(r, this.finish, this.target);
     r.setRenderTarget(null);
     if (this.finish) {
       const m = this.smooth.material.uniforms;
@@ -238,28 +223,6 @@ export class Pipeline {
     }
   }
 
-  // The blast wave's pass, if this frame has asked for one: gives the target that then holds the picture. Whatever was asked
-  // for is used up, seen or not.
-  wring(camera) {
-    const shells = this.shells || [], blows = this.blow ? [].concat(this.blow) : [], how = { shells, blows, floor: this.ground, sun: this.sun, light: this.day, hdr: this.target !== null };
-    this.shells = this.blow = this.ground = null;
-    this.day = 1;
-    if (camera === null || !Blow.asked(shells, blows)) return this.target;
-    const r = this.renderer;
-    this.blown ||= new Blow();
-    if (!this.target) { this.blown.draw(r, this.blown.canvas(r), null, camera, how); return null; }
-    if (!this.wrung) { this.wrung = new THREE.WebGLRenderTarget(this.width, this.height, { type: THREE.HalfFloatType, depthBuffer: false }); this.wrung.texture.name = 'orbit.wrung'; }
-    this.blown.draw(r, this.target.texture, this.wrung, camera, how);
-    return this.wrung;
-  }
-
-  // Compile the pass before it is wanted, so that the moment it is does not catch the page.
-  readyBlow() {
-    if (this.blown) return;
-    this.blown = new Blow();
-    this.renderer.compile(this.blown.scene, this.blown.eye);
-  }
-
   // Bytes of the targets this holds, for the page's report.
   bytes() {
     if (!this.target) return 0;
@@ -267,7 +230,6 @@ export class Pipeline {
     const samples = Math.max(1, this.target.samples);
     let b = px * 8 + (samples > 1 ? px * samples * (8 + 4) : px * 4);   // resolved colour; multisampled colour and depth-stencil
     if (this.finish) b += px * 4;
-    if (this.wrung) b += px * 8;
     if (this.bendTarget) b += this.bendTarget.width * this.bendTarget.height * 8;
     if (this.bloom) {
       let w = this.width / this.divide / 2, h = this.height / this.divide / 2;
@@ -280,14 +242,10 @@ export class Pipeline {
   dispose() {
     if (this.target) this.target.dispose();
     if (this.finish) this.finish.dispose();
-    if (this.wrung) this.wrung.dispose();
-    if (this.blown) this.blown.dispose();
     if (this.bloom) this.bloom.dispose();
     if (this.bendTarget) this.bendTarget.dispose();
     this.target = null;
     this.finish = null;
-    this.wrung = null;
-    this.blown = null;
     this.bloom = null;
     this.bendTarget = null;
     this.divide = 1;

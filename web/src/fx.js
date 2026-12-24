@@ -94,7 +94,8 @@ export const fx = {
     if (this.crash && (s.crashed < 0.5 || t < this.crash.at)) { this.crash.dispose(ctx.craft); this.crash = null; }
     if (s.crashed < 0.5 || this.crash) return;
     const { deck, ringAir } = ctx.core, nearRing = s.ringRange < 12000, was = ctx.craft.state;
-    const floor = floorUnder({ s, P: ctx.P, up: ctx.up, deck, ringAir }), near = floor && floor.height < 60, v = this.went && this.went.t > t - 2 ? this.went.v : [0, 0, 0];
+    const floor = floorUnder({ s, P: ctx.P, up: ctx.up, deck, ringAir }), near = Boolean(floor), v =   // a floor within four hundred metres: off a tower the pieces fall to the street
+       this.went && this.went.t > t - 2 ? this.went.v : [0, 0, 0];
     const how = {
       v: near ? v : v.map((x) => -0.15 * x),   // off a hub or a spoke, whose shape is not known here, it only comes back a little
       up: near ? alongCraft(ctx.axes, floor.up) : [0, 1, 0], height: near ? Math.max(0.3, floor.height) : null, g: near ? 9.81 : 0, gear: was.gear > 0.5, swivel: was.swivel,
@@ -289,10 +290,6 @@ export const fx = {
     }
     p.haze.update(inside ? [] : jets, s.throttle, dense, t, craft.group);
     ctx.pipeline.eye = ctx.camera;
-    // and what a blast wave's shells are lit by and end on, should anyone ask for them this frame (pipeline-blow.js)
-    ctx.pipeline.sun = sunT;
-    ctx.pipeline.day = lit ? smooth(-0.05, 0.25, dot(sunSite, ctx.up)) * 0.92 + 0.08 : 0.08;
-    ctx.pipeline.ground ??= { up: three(ctx.up), h: ctx.alt };
     lt.t = t;
   },
 

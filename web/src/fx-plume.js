@@ -62,6 +62,7 @@ const FRAG = /* glsl */ `
   flat varying vec2 vJet;
   flat varying vec3 vTwin;
 
+  float step_;             // m: how far apart the samples lie where one is being taken
   // What the gas at q shines with, for each metre of it.
   vec3 gasLight(vec3 q) {
     float r = length(q.xy), x = q.z;
@@ -86,8 +87,8 @@ const FRAG = /* glsl */ `
       // In thick air the jet has an edge. The air eats into it from outside, so that what is left of it is a cone that comes to a
       // point where the mixing meets in the middle (uSpear.y, m); it is clear blue within, and brightest in its skin, where it
       // burns against the air; what is outside that is only the glow of what has been torn off
-      float point = clamp(1.0 - x / uSpear.y, 0.0, 1.0), c = w * (0.10 + 0.90 * pow(point, 0.72)) * (1.0 + 0.10 * n.x * life), g = r / max(c, 0.04), soft = 0.045 + 0.10 * life;
-      float inside = 1.0 - smoothstep(1.0 - soft, 1.0 + soft, g), skin = exp(-sq((g - 0.93) / (0.06 + 0.10 * life)));
+      float point = clamp(1.0 - x / uSpear.y, 0.0, 1.0), c = w * (0.10 + 0.90 * pow(point, 0.72)) * (1.0 + 0.10 * n.x * life), g = r / max(c, 0.04), blur = 0.40 * step_ / max(c, 0.04), soft = length(vec2(0.045 + 0.10 * life, blur)), thick = 0.06 + 0.10 * life, seen = length(vec2(thick, blur));
+      float inside = 1.0 - smoothstep(1.0 - soft, 1.0 + soft, g), skin = exp(-sq((g - 0.93) / seen)) * thick / seen;   // no thinner than the samples can tell, and then as much fainter
       vec3 spear = (uSpearHue * 0.26 * inside + (uSpearHue + uCore * 0.10) * skin * 0.62) * smoothstep(0.0, 0.10, point) / (0.45 + 0.55 * w * w);
       light = mix(light, spear + light * (0.10 + 0.25 * exp(-x * 0.9)), uSpear.x);
     }
@@ -126,7 +127,7 @@ const FRAG = /* glsl */ `
     out0 = min(out0, min(toCraft() / vJet.x, toFloor(o, d, vFloor)));
     if (out0 <= in0) discard;
     // within a cone the bulk widens in, or the outer edge where there is one: past that there is nothing to see
-    float s_ = uGas.x <= 1.0 ? 0.045 : uGas.w + 0.02, K = 6.8, h0 = 1.0 + s_ * o.z, A = a - K * s_ * s_ * d.z * d.z, B = b - K * h0 * s_ * d.z, C = dot(o.xy, o.xy) - K * h0 * h0, D2 = B * B - A * C;
+    float s_ = uGas.x <= 1.0 ? 0.045 : uGas.w + 0.02, K = mix(6.8, 2.2, uSpear.x), h0 = 1.0 + s_ * o.z, A = a - K * s_ * s_ * d.z * d.z, B = b - K * h0 * s_ * d.z, C = dot(o.xy, o.xy) - K * h0 * h0, D2 = B * B - A * C;
     if (uEdge.y <= 0.0 && A > 0.0) {
       if (D2 <= 0.0) discard;
       float q = sqrt(D2);
@@ -139,6 +140,7 @@ const FRAG = /* glsl */ `
     vec3 sum = vec3(0.0);
     for (int i = 0; i < STEPS; i++) {
       float run = away * tan(mix(g0, g1, (float(i) + jitter) / float(STEPS))), dt = (away * away + run * run) / away * (g1 - g0) / float(STEPS);
+      step_ = dt;
       vec3 q = o + d * (mid + run), light = gasLight(q);
       // the floor turns the jet along itself: what would be below it lies spread over it, pressed flat (a mirror's image,
       // squashed to half its height)
