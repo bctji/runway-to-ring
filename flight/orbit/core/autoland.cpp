@@ -1259,7 +1259,7 @@ void autolandEngage(State& s, int was) {
         if (planFromHere(o)) beginCapture(s, t);
         return;
     }
-    k.last = forceNow(s, f) + toRing(f, ringPush(s, t, s.r, s.v, s.q, s.prop > 0 ? s.thr * T_MAX : 0));
+    k.last = forceNow(s, f) + toRing(f, ringPush(s, t, s.r, s.v, s.q, s.prop > 0 ? s.thr * T_MAX : 0, ringWind(s, t, s.r)));
     if (k.phase == OC_AL_PH_HOVER) {
         k.level = o.h > OC_AL_DECIDE_M - 15 ? WAVE_H : H_HOVER;   // over the air if it is over it now
         takeUp(k, o);
