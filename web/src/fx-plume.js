@@ -16,7 +16,7 @@ const GAS = /* glsl */ `
   float bulk(float x) {
     if (uGas.x <= 1.0) return mix(1.0, uGas.x, smoothstep(0.0, max(0.5, uGas.y * 0.5), x)) + 0.045 * x;
     float o = 1.0 + x * uGas.w, c = uGas.x;
-    return o * c / pow(o * o * o + c * c * c, 0.33333) + mix(0.045, 0.02, smoothstep(1.0, 1.8, c)) * x;
+    return max(1.0, o * c / pow(o * o * o + c * c * c, 0.33333)) + mix(0.045, 0.02, smoothstep(1.0, 1.8, c)) * x;
   }
   float rim(float x) { return uEdge.y > 0.0 ? uEdge.x - (uEdge.x - 1.0) * exp(-x * uEdge.y) : bulk(x); }`;
 const BELL_IN = 1.1;       // m: how far up the bell the light is looked for
