@@ -27,7 +27,7 @@ import { Pipeline } from './pipeline.js';
 import { SETTINGS, earthResolution, isPhone, nextChoice, pixelRatioFor, resolveTier } from './quality.js';
 import { Ring } from './ring.js';
 import { cornerCos, depthSlices, ringDepth } from './slices.js';
-import { AIR_LAW_PA, inertialVelocity, keepAbove } from './view-math.js';
+import { AIR_LAW_PA, eyeFromRing, inertialVelocity, keepAbove, worthSeeing } from './view-math.js';
 
 const NEAR = 3e5;                                   // m: nearer than this is drawn in the near pass
 const EXPOSURE = 1.4;                               // for AgX: a sunlit grey card at middle grey
@@ -298,7 +298,10 @@ async function main() {
         input.hands.brake = input.hands.brake > 0 ? 0 : 1;
         say(input.hands.brake > 0 ? 'Brakes on' : 'Brakes off', now);
         break;
-      case 'view': state.view = (state.view + 1) % VIEWS.length; input.look.az = 0; break;
+      case 'view':
+        do state.view = (state.view + 1) % VIEWS.length; while (!worthSeeing(VIEWS[state.view], s));   // chase always is
+        input.look.az = 0;
+        break;
       case 'help': help.classList.toggle('shown'); break;
       case 'quality': {
         const choice = nextChoice(quality.choice);
@@ -316,7 +319,7 @@ async function main() {
       case 'reset':   // the start again: the flight, the time, and the camera as it starts (chase, undragged)
         s = core.reset(START);
         Object.assign(input.hands, { throttle: 0, gear: true, brake: 1 });
-        Object.assign(state, { warp: 1, skipping: false, debt: 0, view: 0, heading: null });
+        Object.assign(state, { warp: 1, skipping: false, debt: 0, view: 0, heading: null, cut: true });
         Object.assign(input.look, { az: 0, el: 0.2, dist: 70 });
         say('Back on 17C', now);
         break;
@@ -341,8 +344,8 @@ async function main() {
     }
     if (VIEWS[state.view] === 'from the Ring') {
       const R = [s.ringE, s.ringN, s.ringU], axis = [s.ringAxE, s.ringAxN, s.ringAxU];
-      const eye = sub(R, scale(axis, HUB_PORT_M + 120));
-      return { eye, target: P, up: unit(add(eye, [0, 0, RE])) };
+      const top = unit(add(R, [0, 0, RE]));
+      return { eye: eyeFromRing(R, axis, top, HUB_PORT_M), target: P, up: top };
     }
     // chase: behind the nose's heading, above, turned by the drag
     let h = sub(axes.fwd, scale(up, dot(axes.fwd, up)));
@@ -414,6 +417,7 @@ async function main() {
     const axes = bodyAxes([s.qw, s.qx, s.qy, s.qz]);
     let pose = cameraPose(s, axes, P, up);
     for (const f of FEATURES) if (f.pose) pose = f.pose(ctx, pose, { axes, P, up }) || pose;   // a feature may place the eye itself
+    state.cut = false;   // set by a start at another place (scenes.js): its first picture is its own, with no going over from the last
     const cam = pose.eye;
     const rel = (p) => three(sub(p, cam));
 
