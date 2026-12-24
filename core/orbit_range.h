@@ -30,7 +30,8 @@ double oc_range_height(double lat_deg, double lon_deg);
    without what is finer than that. The first call that needs them unpacks them, some tens of milliseconds. */
 const short* oc_range_table(void);
 
-/* And for the same places how far each is within water, m to the shore (or in the lake something like it), or under nought how far from it; -127 for far. */
+/* And for the same places how far each is within water, m to the shore (or in the lake something like it), or under nought how far from it; -100 for
+   far, and from there down to -127 where the ground is ice, the lower the nearer the middle of it. */
 const signed char* oc_range_wet(void);
 
 /* The corners of one piece of the net, OC_RANGE_TILE + 1 to a side, row by row from the south-west, for the piece i east and j north of the

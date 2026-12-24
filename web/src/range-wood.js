@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import { RANGE } from './range-land.js';
-import { HEIGHTS, LIT, PLACED, STUFF, WINDOW } from './range-shade.js';
+import { HEIGHTS, LIT_PLACED, PLACED, STUFF, WINDOW } from './range-shade.js';
 
 const f = (v) => { const s = String(v); return /[.e]/.test(s) ? s : `${s}.0`; };
 export const SQUARE = RANGE.tile * RANGE.net;   // m: they are drawn by squares this wide,
@@ -16,14 +16,16 @@ const VERTEX = /* glsl */ `
   precision highp int;
   precision highp isampler2D;
   attribute vec2 square;       // the square's south-west corner, m
+  attribute float tip;         // how far out along its branch a corner is: 0 at the trunk, 1 at the end
   uniform sampler2D uSlopes;
   uniform sampler2D uFine;
+  uniform sampler2D uRelief;
   uniform float uReach;        // m from the eye: they stand to here
   uniform float uClock;
   varying vec3 vColour;
   ${HEIGHTS}
   ${PLACED}
-  ${LIT.replace('uniform mat3 uAxes;', '').replace('uniform float uEyeH;', '')}
+  ${LIT_PLACED}
   ${STUFF}
   uint dice(ivec2 c, uint seed) { uint h = seed ^ uint(c.x) * 0x8da6b343u ^ uint(c.y) * 0xd8163841u; h = (h ^ (h >> 13)) * 0x5bd1e995u; h = (h ^ (h >> 15)) * 0x27d4eb2du; return h ^ (h >> 16); }
   vec2 slopeOf(vec2 s) { vec2 q = s * 2.0 - 1.0; return q * abs(q) * 5.0; }
@@ -42,10 +44,10 @@ const VERTEX = /* glsl */ `
     vec2 q = floor(p / ${f(RANGE.net)}), t = p / ${f(RANGE.net)} - q, fine = slopeOf(net.rg);
     float sw = ground(q * ${f(RANGE.net)}, 0).x, ne = ground((q + 1.0) * ${f(RANGE.net)}, 0).x, side = t.x >= t.y ? ground((q + vec2(1.0, 0.0)) * ${f(RANGE.net)}, 0).x : ground((q + vec2(0.0, 1.0)) * ${f(RANGE.net)}, 0).x;
     float z = t.x >= t.y ? sw + (side - sw) * t.x + (ne - side) * t.y : sw + (side - sw) * t.y + (ne - side) * t.x;
-    float thick = woods(p, z, slopeOf(table.rg), net.a * 255.0 - 128.0);
-    if (thick * 1.06 < 0.10 + r.z || length(fine) > 1.5) return;
+    float thick = woods(p, z, slopeOf(table.rg), net.a * 255.0 - 128.0, textureLod(uRelief, p / ${f(2 * RANGE.half)} + 0.5, 0.0).a * 2.0 - 1.0);
+    if (thick * 1.06 < 0.10 + r.z || length(fine) > 1.7) return;
     float larch = larches(p, z) * 0.8, gold = step(1.0 - larch * larch, r.w + 0.12 * float(h3 & 255u) / 255.0);
-    float line = smoothstep(TREES + 60.0, TREES - 420.0, z), tall = mix(5.0, 13.0 + 13.0 * float(h3 >> 24) / 255.0, line) * (0.75 + 0.35 * thick), keep = 1.0 - smoothstep(0.78, 1.0, far / uReach);
+    float line = smoothstep(TREES + 60.0, TREES - 420.0, z), tall = mix(5.0, 13.0 + 13.0 * float(h3 >> 24) / 255.0, line) * (0.55 + 0.55 * thick) * (0.72 + 0.5 * r.x * r.x), keep = 1.0 - smoothstep(0.78, 1.0, far / uReach);
     tall *= keep;
     if (tall < 0.4) return;
     float a = 6.2832 * r.w, c = cos(a), s = sin(a), wide = tall * mix(0.155, 0.19, gold) * (0.85 + 0.35 * r.z);
@@ -57,14 +59,14 @@ const VERTEX = /* glsl */ `
     float mus = dot(up, uSun), clear = cleared(p, z + at.z) * unwinged(rel), high = position.y;
     vec3 sun = airSun(z, mus), sky = airSky(mus);
     vec2 open = textureLod(uOpen, p / ${f(2 * RANGE.half)} + 0.5, 0.0).rg;
-    vec3 leaf = mix(vec3(0.030, 0.044, 0.021) * (0.8 + 0.5 * r.x), vec3(0.196, 0.130, 0.040) * (0.78 + 0.45 * r.y), gold);
+    vec3 leaf = mix(vec3(0.036, 0.052, 0.026) * (0.75 + 0.55 * r.x), vec3(0.205, 0.134, 0.040) * (0.72 + 0.50 * r.y), gold) * mix(0.42, 1.30, tip);
     float white = smoothstep(SNOWS - 420.0, SNOWS - 60.0, z + 120.0 * r.z) * smoothstep(0.15, 0.8, n.y + 0.35);
     leaf = mix(leaf, vec3(0.62, 0.66, 0.70), 0.55 * white);
     vec3 d = normalize(rel);
     float face = max(dot(n, uSun), 0.0), through = mix(0.05, 0.42, gold) * pow(max(dot(d, uSun), 0.0), 3.0) * high;
     float deep = mix(0.42, 1.0, smoothstep(0.0, 0.75, high)) * mix(1.0, 0.75, thick);
     vec3 back = leaf * (sun * clear * (0.22 + 0.88 * face + through) * deep + sky * 1.3 * open.r * deep + (sun * max(mus, 0.15) + sky) * 0.16 * deep) / PI;
-    vColour = seen(back * 1.12, rel, length(rel), z + at.z);
+    vColour = seen(back * 1.12, rel, length(rel), z + at.z, clear);
     gl_Position = projectionMatrix * viewMatrix * vec4(rel, 1.0);
   }
 `;
@@ -80,14 +82,15 @@ const FRAGMENT = /* glsl */ `
 
 // A tree one unit high and one in radius: tiers of branches that hang a little, each a cone with a ragged edge.
 function tree(tiers, sides) {
-  const pos = [], idx = [];
+  const pos = [], idx = [], tip = [];
   for (let t = 0; t < tiers; t++) {
     const low = 0.06 + (0.86 * t) / tiers, top = t === tiers - 1 ? 1 : low + 0.94 * (1 - low) * (1.35 / (tiers - t + 0.35)), r = (1 - low) ** 0.85, at = pos.length / 3;
     pos.push(0, top, 0);
-    for (let k = 0; k < sides; k++) { const a = ((k + 0.5 * (t % 2)) / sides) * 2 * Math.PI, w = r * (k % 2 ? 0.80 : 1.08); pos.push(w * Math.cos(a), low - (k % 2 ? 0 : 0.035), w * Math.sin(a)); }
+    tip.push(t === tiers - 1 ? 0.8 : 0);
+    for (let k = 0; k < sides; k++) { const a = ((k + 0.5 * (t % 2)) / sides) * 2 * Math.PI, w = r * (k % 2 ? 0.80 : 1.08); pos.push(w * Math.cos(a), low - (k % 2 ? 0 : 0.035), w * Math.sin(a)); tip.push(k % 2 ? 0.55 : 1); }
     for (let k = 0; k < sides; k++) idx.push(at, at + 1 + ((k + 1) % sides), at + 1 + k);
   }
-  return { pos: new Float32Array(pos), idx: new Uint16Array(idx) };
+  return { pos: new Float32Array(pos), idx: new Uint16Array(idx), tip: new Float32Array(tip) };
 }
 
 export class RangeWood {
@@ -96,9 +99,10 @@ export class RangeWood {
     this.group = new THREE.Group();
     this.group.name = 'orbit.range.wood';
     this.material = new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...shared, uReach: { value: reach } }, side: THREE.DoubleSide });
-    this.kinds = [[4, 8], [2, 5]].map(([tiers, sides], k) => {
-      const { pos, idx } = tree(tiers, sides), g = new THREE.InstancedBufferGeometry(), most = 1600;
+    this.kinds = [[5, 10], [2, 5]].map(([tiers, sides], k) => {
+      const { pos, idx, tip } = tree(tiers, sides), g = new THREE.InstancedBufferGeometry(), most = 1600;
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      g.setAttribute('tip', new THREE.BufferAttribute(tip, 1));
       g.setIndex(new THREE.BufferAttribute(idx, 1));
       const square = new THREE.InstancedBufferAttribute(new Float32Array(most * 2), 2, false, ROW * ROW);
       square.setUsage(THREE.DynamicDrawUsage);

@@ -243,6 +243,7 @@ double groundMost(V3 place, double within) {
     if (hostHeight) return hostMost;
     return std::fmax(rangeNear(place, within) ? rangeMost() : 0, seaNear(place, within) ? std::fmax(seaMost(), OC_RIG_DECK_M) : 0);
 }
+double groundSteep(V3 place) { return hostHeight || seaThere(place) ? -1 : rangeSteep(place); }
 bool groundHilly(V3 place, double within, double t) { return hostHeight != nullptr || rangeNear(place, within) || seaRises(place, within, t) || rigNear(place, within, t); }
 double groundLevel(V3 place, double within) { return hostHeight ? 0 : seaKept(place, within); }
 double groundKept(V3 place, double t) { return !hostHeight && seaThere(place) && !rigDeck(place, t) ? seaKeptAt(place, t) : groundHeight(place, t); }

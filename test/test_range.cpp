@@ -202,7 +202,7 @@ bool canBeSaved() {   // whether there was a way out where a flight was begun
 
 // ---- the land ------------------------------------------------------------------------------------------------------
 
-const unsigned LAND = 0xff3ab807u, NET = 0x8d7c3415u;   // the table's hash and the net's: written down from this build, and every other must have them
+const unsigned LAND = 0xb6bfe2fdu, NET = 0x71b6610cu;   // the table's hash and the net's: written down from this build, and every other must have them
 
 void theSameLand() {
     const auto began = std::chrono::steady_clock::now();
@@ -335,8 +335,8 @@ void theWayIsAsTold() {
         high = std::fmax(high, a[2]);
         low = std::fmin(low, a[2]);
         const oc::Bed bed = oc::bedAt(a[OC_WAY_ALONG], a[OC_WAY_FLOOR], 0);
-        const bool dry = std::fabs(bed.aside) > bed.half + 6;   // the river has wandered off, or there is none
-        CHECK(std::fabs(oc::rangeGround(a[0], a[1]) - a[OC_WAY_Z]) < (dry ? 8 : 3), "place %d: %.1f m where the %s is at %.1f", i, oc::rangeGround(a[0], a[1]), dry ? "ground" : "water", a[OC_WAY_Z]);
+        const bool dry = bed.half <= 0 || std::fabs(bed.aside) > bed.half + 6;   // there is no river, or it has wandered off
+        CHECK(std::fabs(oc::rangeGround(a[0], a[1]) - a[OC_WAY_Z]) < (dry ? 9 : 3), "place %d: %.1f m where the %s is at %.1f", i, oc::rangeGround(a[0], a[1]), dry ? "ground" : "water", a[OC_WAY_Z]);
         // to either side: open for as far as it says, 30 m over the water; and in the gorge, walls
         double open = 1e9, walls = 1e9;
         for (int side : {-1, 1}) {

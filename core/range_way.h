@@ -64,7 +64,7 @@ inline Bed bedAt(double s, double floor, int on) {
     };
     double half = 0;
     if (on) half = 27 + 9 * rise(0, 12000, s);
-    else if (s >= 0 && s < RANGE_SNOUT) half = 27 - 13 * rise(5000, 12500, s) - 5 * rise(29500, 31500, s) - 5 * rise(32000, RANGE_SNOUT, s);
+    else if (s >= 0 && s < RANGE_SNOUT) half = 27 - 13 * rise(5000, 12500, s) - 5 * rise(29500, 31500, s) - 5 * rise(RANGE_SNOUT - 2300, RANGE_SNOUT, s);
     else if (s > RANGE_SPRING && s < RANGE_MEET + 700) half = 3.5 + 9 * rise(RANGE_SPRING, 52000, s);
     if (half > 0) half *= 1 + 0.22 * bedNoise(s / 310, 9 + on);
     return {aside(s), half, (aside(s + 8) - aside(s - 8)) / 16};

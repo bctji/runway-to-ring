@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import { RANGE } from './range-land.js';
-import { LIT, PLACED, STUFF } from './range-shade.js';
+import { LIT_PLACED, PLACED, STUFF } from './range-shade.js';
 
 const f = (v) => { const s = String(v); return /[.e]/.test(s) ? s : `${s}.0`; };
 const COMMON = /* glsl */ `
@@ -12,7 +12,7 @@ const COMMON = /* glsl */ `
   precision highp int;
   uniform float uClock;
   ${PLACED}
-  ${LIT.replace('uniform mat3 uAxes;', '').replace('uniform float uEyeH;', '')}
+  ${LIT_PLACED}
   ${STUFF}
 `;
 const SHEET_VERTEX = /* glsl */ `
@@ -59,7 +59,7 @@ const SHEET_FRAGMENT = /* glsl */ `
     float glow = 0.55 + 0.45 * pow(max(dot(d, uSun), 0.0), 4.0) * 2.0;   // it lets light through
     vec3 white = mix(vec3(0.42, 0.60, 0.60), vec3(0.86, 0.90, 0.92), smoothstep(0.0, 0.12, vAt.z) * (0.55 + 0.45 * strands));
     vec3 back = white * (sun * clear * glow * (0.45 + 0.55 * max(mus, 0.0)) + sky * 1.35 * (0.35 + 0.65 * open.r) + (sun * max(mus, 0.15) + sky) * 0.12) / PI;
-    gl_FragColor = vec4(seen(back, vRel, far, vHigh), thick);
+    gl_FragColor = vec4(seen(back, vRel, far, vHigh, clear), thick);
     if (gl_FragColor.a < 0.02) discard;
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -106,7 +106,7 @@ const MIST_FRAGMENT = /* glsl */ `
     float thick = vThick * (1.0 - r2) * (1.0 - r2) * smoothstep(0.15, 0.7, n + 0.25) * 0.55;
     vec3 sun = airSun(vHigh, mus), sky = airSky(mus);
     vec3 back = vec3(0.92) * (sun * clear * (0.30 + 1.1 * airPhaseM(dot(d, uSun)) * 6.0) + sky * 1.3) / PI + sun * clear * bow(d) * 0.55;
-    gl_FragColor = vec4(seen(back, vRel, far, vHigh), thick);
+    gl_FragColor = vec4(seen(back, vRel, far, vHigh, clear), thick);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }

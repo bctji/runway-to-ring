@@ -101,6 +101,7 @@ constexpr double RANGE_START_X = 13050, RANGE_START_Y = -13060, RANGE_AHEAD_X = 
 constexpr double RANGE_LAKE = 700;                       // m: the lake's water; it leaves over a horseshoe of falls into the head of the gorge
 // The rivers run along the Way's line, or where the floor is wide wander to either side of it: one from the glacier's foot by way of the lake and
 // the gorge down to the broad valley, and one from under the pass down the long valley, which leaves the line where that bends, to meet the first.
-constexpr double RANGE_SNOUT = 35300, RANGE_SPRING = 40700, RANGE_MEET = 56300;   // m along the Way
+constexpr double RANGE_SNOUT = 33300, RANGE_SPRING = 40700, RANGE_MEET = 56300;   // m along the Way
+constexpr double RANGE_ICE = 38500;                      // m along it: from its snout to here the valley is full of the glacier
 
 }   // namespace oc

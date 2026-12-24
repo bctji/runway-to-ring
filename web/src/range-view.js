@@ -9,6 +9,7 @@ import { RangeLight } from './range-light.js';
 import { RangeFalls } from './range-falls.js';
 import { RANGE_FRAGMENT, RANGE_VERTEX, WINDOW } from './range-shade.js';
 import { FACE, rockFace } from './range-rock.js';
+import { RangeRelief } from './range-relief.js';
 import { RangeWood } from './range-wood.js';
 
 export const SPLIT = 4000;                       // m ahead of the eye: nearer is drawn among the near things
@@ -99,7 +100,7 @@ class Net {
 export class RangeView {
   constructor(land, uniforms, quality) {
     this.land = land;
-    this.tier = { low: { side: 1024, near: 1.4, water: 0, wood: 0 }, medium: { side: 2048, near: 2, water: 1, wood: 1100 }, high: { side: 2048, near: 2.6, water: 1, wood: 1500 }, ultra: { side: 2048, near: 3.2, water: 1, wood: 1800 } }[quality];
+    this.tier = { low: { side: 1024, near: 1.4, water: 0, wood: 0, relief: 0 }, medium: { side: 2048, near: 2, water: 1, wood: 1100, relief: 1 }, high: { side: 2048, near: 2.6, water: 1, wood: 1500, relief: 1 }, ultra: { side: 2048, near: 3.2, water: 1, wood: 1800, relief: 1 } }[quality];
     const n = RANGE.table, a = land.table, clip = (v) => (v < 0 ? 0 : v >= n ? n - 1 : v), slopes = new Uint8Array(n * n * 4), per = 1 / (2 * RANGE.cell * RANGE.units);
     for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k += 4) {
       const c = j * n + i;
@@ -119,10 +120,11 @@ export class RangeView {
     Object.assign(face, { name: 'orbit.range.face', wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: 4, needsUpdate: true });
     this.textures = { table, mapped, face };
     this.light = new RangeLight(table, this.tier.side);
+    this.relief = this.tier.relief ? new RangeRelief(table, mapped) : null;
     this.shared = {
       ...uniforms, uTable: { value: table }, uSlopes: { value: mapped }, uWindow: { value: this.nets[0].corners }, uFine: { value: this.nets[0].slopes }, uWider: { value: this.nets[1].corners }, uFiner: { value: this.nets[1].slopes },
       uEyeAt: { value: new THREE.Vector2() }, uEyeOff: { value: new THREE.Vector2() }, uEyeH: { value: 0 }, uAxes: { value: new THREE.Matrix3() },
-      uNear: { value: 2 }, uFade: { value: new THREE.Vector4(...FADE) }, uClock: { value: 0 }, uFace: { value: face }, uMist: { value: new THREE.Vector3(4.2e-5, 300, 260) },
+      uNear: { value: 2 }, uFade: { value: new THREE.Vector4(...FADE) }, uClock: { value: 0 }, uFace: { value: face }, uRelief: { value: this.relief ? this.relief.target.texture : null }, uMist: { value: new THREE.Vector3(4.2e-5, 300, 260) },
       uCraftAt: { value: new THREE.Vector3() }, uCraftAxes: { value: new THREE.Matrix3() }, uPlan: { value: null }, uCraftOn: { value: 0 }, ...this.light.reads,
     };
     this.far = new THREE.Scene();
@@ -150,7 +152,7 @@ export class RangeView {
     g.setAttribute('node', node);
     g.instanceCount = 0;
     const m = new THREE.ShaderMaterial({
-      vertexShader: RANGE_VERTEX, fragmentShader: RANGE_FRAGMENT, uniforms: { ...this.shared, uCut: { value: new THREE.Vector2(0, SPLIT) } }, side: THREE.FrontSide, defines: { WATER: this.tier.water, CUT: cut },
+      vertexShader: RANGE_VERTEX, fragmentShader: RANGE_FRAGMENT, uniforms: { ...this.shared, uCut: { value: new THREE.Vector2(0, SPLIT) } }, side: THREE.FrontSide, defines: { WATER: this.tier.water, RELIEF: this.tier.relief, CUT: cut },
       transparent: true, depthWrite: true, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
     });
     const mesh = new THREE.Mesh(g, m);
@@ -222,12 +224,13 @@ export class RangeView {
     this.count.triangles = (na + nb) * this.shape.idx.length / 3;
   }
 
-  bytes() { return RANGE.table ** 2 * (2 + 4 * 4 / 3) + WINDOW ** 2 * 24 + this.light.bytes(); }
+  bytes() { return RANGE.table ** 2 * (2 + 4 * 4 / 3) + WINDOW ** 2 * 24 + this.light.bytes() + (this.relief ? this.relief.bytes() : 0); }
 
   dispose() {
     for (const m of [this.over, this.under, this.close]) { m.parent?.remove(m); m.geometry.dispose(); m.material.dispose(); }
     for (const t of Object.values(this.textures)) t.dispose();
     this.light.dispose();
+    this.relief?.dispose();
     this.wood?.dispose();
     this.falls?.dispose();
     for (const n of this.nets) n.dispose();
