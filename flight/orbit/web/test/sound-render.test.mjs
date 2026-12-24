@@ -64,6 +64,13 @@ test('a footstep on paving is brighter and harder than on grass; what the mix so
   near(open.lufs - ducked.lufs, 12, 0.7, 'ducked by 12 dB');
 });
 
+test('a wall going by beats as fast as its pillars go by, the harder the nearer, and is the same sound again as late as the way to it and back', { skip, timeout }, async () => {
+  const jobs = [{ byGap: 8, byPast: 150 }, { byGap: 20, byPast: 150 }, { byGap: 4, byPast: 220, tas: 220, mach: 0.65, qbar: 29000 }], got = await shared(jobs, (l, over) => l.evaluate((L, o) => L.wallBy(o), over));
+  const all = jobs.map((j) => got.get(j));
+  for (const [k, r] of all.entries()) { near(r.beat, r.told.beat, 0.6, `${JSON.stringify(jobs[k])}: beats a second`); near(r.late, r.told.late, 0.0006, 'late, s'); assert.ok(r.alike > 0.3, `${r.alike.toFixed(2)} alike`); }
+  assert.ok(all[0].deep > 0.3 && all[0].deep > 1.6 * all[1].deep, `beaten by ${all[0].deep.toFixed(2)} at 8 m, ${all[1].deep.toFixed(2)} at 20`);
+});
+
 test('a phone\'s instrument, its rooms\' answers shorter and its ceiling simpler, is as loud as a desktop\'s in every scene', { skip, timeout }, async () => {
   const land = { leaves: 0.4, water: 0.4, falls: 0.3, town: 0.4 }, out = { outside: 1, heard: 1, delay: 0.2, path: 70 };
   const scenes = {

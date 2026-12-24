@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { blows, hardest, laptop, measure } from './loudness.mjs';
 import { openLab, whyNot } from './sound-lab.mjs';
+import { STREET, STREET_MS } from './sound-moments.mjs';
 
 const skip = whyNot(), timeout = 300000, db = (v) => (v > 0 ? 20 * Math.log10(v) : -Infinity);
 async function shared(jobs, pages = 4) {   // several pages at once, each taking the next moment
@@ -25,6 +26,7 @@ const SET = [
   ['cutoff', 'cockpit', 20, -41], ['docking', 'cockpit', 22, -33.5], ['deck', 'cockpit', 25, -31], ['entry', 'cockpit', 12, -26.5],
   ['landing', 'cockpit', 45, -27], ['landing', 'chase', 45, -26], ['openRing', 'chase', 56, -24.5, { from: 52 }], ['openRing', 'cockpit', 56, -29, { from: 52 }],
   ['openRing', 'from the Ring', 56, -24.5, { from: 52 }],   // beside the pad
+  ['street', 'chase', 11, -21.5, { acts: 0 }], ['street', 'cockpit', 11, -23.5, { acts: 0 }],
   ['band', 'cockpit', 10, -36], ['openBand', 'cockpit', 10, -33], ['lobby', 'cockpit', 8, -41.5], ['vectoring', 'cockpit', 12, -24],
 ];
 
@@ -96,4 +98,22 @@ test('Mach 1 on the crew\'s climb is the loudest thing in the flight by ten deci
     assert.ok(r.truePeak < 10 ** (-0.5 / 20), `${name}: a true peak of ${(20 * Math.log10(r.truePeak)).toFixed(1)} dBFS`);
     assert.ok(after.every((v) => v < r.momentary - 8), `${name}: ${after.map((v) => v.toFixed(0)).join(', ')} after it`);
   }
+});
+
+test('down a street at 160 m/s each tower is heard as it goes by, the nearer the more, and on its own side; and the chain\'s music over it all', { skip, timeout }, async () => {
+  const at = { moment: 'street', seconds: 11, samples: true }, runs = await shared([...['chase', 'cockpit'].flatMap((view) => [{ ...at, view, args: { acts: 0 } }, { ...at, view, args: { acts: 0 }, level: { by: 1e-6 } }]), { ...at, view: 'chase' }, { ...at, view: 'chase', music: 'chain' }]);
+  const power = (x, a, b) => { let e = 0; for (let i = Math.max(0, Math.floor(a * 48000)); i < Math.min(x.length, b * 48000); i++) e += x[i] * x[i]; return e; };
+  for (const [k, view] of ['chase', 'cockpit'].entries()) {
+    const [walls, none] = [runs[2 * k].channels, runs[2 * k + 1].channels], adds = [];
+    for (const [from, long, side, off] of STREET) {
+      const a = from / STREET_MS, b = (from + long) / STREET_MS, of = ([l, r]) => power(l, a, b) + power(r, a, b), more = 10 * Math.log10(of(walls) / of(none));
+      adds.push([off, more]);
+      if (off <= 11) { assert.ok(more > (view === 'chase' ? 2 : 4), `${view}: ${more.toFixed(1)} dB from one ${off} m off`); assert.ok(side * 10 * Math.log10(power(walls[1], a, b) / power(walls[0], a, b)) > 1.5, `${view}: the one ${off} m off is on the ${side > 0 ? 'right' : 'left'}`); }
+    }
+    const mean = (ok) => { const l = adds.filter(([off]) => ok(off)); return l.reduce((s, [, v]) => s + v, 0) / l.length; };
+    assert.ok(mean((o) => o <= 8) > mean((o) => o >= 15) + 1.5, `${view}: ${adds.map(([o, v]) => `${o} m ${v.toFixed(1)}`).join(', ')}`);
+  }
+  // the chain by itself is what the one has over the other: about as loud as the street at the height of it, no louder
+  const chain = runs[5].channels.map((x, c) => x.map((v, i) => v - runs[4].channels[c][i])), by = measure(chain).shortTerm;
+  assert.ok(by > -27 && by < -20, `the chain at ${by.toFixed(1)} LUFS`);
 });

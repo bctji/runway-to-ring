@@ -50,6 +50,27 @@ export async function wall() {
   return { ...r, ref: refOf('roar'), off: refOf('roar') - r.lufs };
 }
 
+// A long wall going by, alone (sound-mix.js, by): how fast its noise beats, and how strongly; and how late the copy of itself in it is: { beat: Hz, deep, late: s, alike,
+// told: { beat, late } as the mix asked for them }.
+export async function wallBy(over) {
+  let asked;
+  const [x0] = await play(5, (e) => {
+    const m = mix(Object.assign(newInputs(), { volume: 1, thr: 0.5, onGround: 0, tas: 150, mach: 0.45, qbar: 13800, outside: 1, delay: 0.2, path: 70, byGap: 8, byPast: 150 }, over), newMix());
+    asked = { beat: m.byBeat, late: m.byLate };
+    for (const k of VOICES) if (k !== 'by') m[k] = 0;
+    m.out = m.floorOut = m.skyOut = 0;
+    e.apply(m, 0, true);
+  });
+  const x = x0.subarray(FS / 2), every = 192, env = [];
+  let low = 0;
+  for (let i = 0, s = 0; i < x.length; i++) { low += 0.08 * (x[i] - low); s += (x[i] - low) ** 2; if (i % every === every - 1) { env.push(Math.sqrt(s / every)); s = 0; } }   // its envelope over 600 Hz, 4 ms at a time
+  const mean = env.reduce((a, v) => a + v, 0) / env.length, at = (hz) => { let c = 0, q = 0; env.forEach((v, k) => { const w = (2 * Math.PI * hz * k * every) / FS; c += (v / mean - 1) * Math.cos(w); q += (v / mean - 1) * Math.sin(w); }); return (2 * Math.hypot(c, q)) / env.length; };
+  const like = (d) => { let a = 0, p = 0; for (let i = d; i < x.length; i++) { a += x[i] * x[i - d]; p += x[i] * x[i]; } return a / p; }, out = { beat: 0, deep: 0, late: 0, alike: 0, told: asked };
+  for (let hz = 6; hz < 70; hz += 0.25) { const v = at(hz); if (v > out.deep) { out.deep = v; out.beat = hz; } }
+  for (let d = 96; d < 0.2 * FS; d += 4) { const v = like(d); if (v > out.alike) { out.alike = v; out.late = d / FS; } }
+  return out;
+}
+
 // A scene by its inputs, 5 s of it: { over, fine, only: one voice kept, moments: the deck's played in it }.
 export async function scene({ over, fine = true, only = '', moments = false }) {
   const ch = await play(5, (e) => {

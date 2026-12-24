@@ -2009,7 +2009,8 @@ listens: it reads the readouts and writes nothing back.
 | `sound-rooms.js`, `sound-walk.js` | the Ring's rooms, as acoustics; a person walking in them |
 | `sound-alerts.js` | what the craft tells its pilot |
 | `sound-bus.js` | how another part of the page plays in the sound |
-| `score.js`, `score-play.js`, `score-view.js` | the score: composed, played, and its switch |
+| `sound-nerve.js` | nerve: what goes by, and on which side |
+| `score.js`, `score-chain.js`, `score-play.js`, `score-view.js` | the score, and the chain of nerve as music: composed, played, and their switch |
 
 The ear is aboard in the cockpit view and with the camera in the others, and what reaches it comes three
 ways. Through the air: the drive's roar, its torn edge and its crackle (shocklets at random, 900 a second as
@@ -2169,6 +2170,18 @@ a fifth of a second for the craft's own warnings. −32 LUFS in orbit, −27.5 a
 fifth under the one they will meet on, that draw together and grow in the four seconds before it takes the craft; a low warm chord as it
 has it, and nothing else said while it does; two notes, rising, as it gives it back.
 
+**Nerve, by ear** (`orbit_nerve.h`; `web/src/sound-nerve.js`, `score-chain.js`). Near a wall one hears oneself come back from it. That is what a tower going by is
+here: the craft's own noise, thrown back from its side, late by the way there and back (2 gap / √(c² − v²): 53 ms from eight metres at
+150 m/s, and past Mach 1 never), so that the notes in which the two agree slide as it nears and goes; and beaten by its pillars, taken to stand seven metres
+apart, 21 a second at 150 m/s, hard at eight metres and half as hard at twenty. Its edge strikes as it comes alongside. Down a street at 160 m/s and half throttle a tower at 5 to 11 m adds
+4 to 5 dB behind the craft and 7 to 10 aboard while it lasts.
+
+A chain of acts is music, so that one hears how it stands without looking. An act has its stroke in the frame it is called, on the side it was done. Under it the first sets a pulse going, low
+and dry, seven steps a second; each different one after it gives the bar something it did not have and takes nothing away, from seven notes to
+forty-odd: the gaps filled, an octave over it, a second foot, a run through all the steps, and from the sixth on a harmony that moves. It goes dark as it
+melts, and an act opens it again. Banked, it runs up the scale home to the chord on G, the longer the chain the longer the run. When the guard saves one, everything
+stops for a breath: drawn in as it takes the craft, let go as it gives it back. The figure is there unless MUSIC has been put off; then the strokes alone are.
+
 **What the craft tells its pilot**, by a voice without words (a buzz shaped by two resonances, as a mouth shapes
 one), over everything else and only while a person flies:
 
@@ -2198,6 +2211,7 @@ seconds of each moment, at the volume the page starts with (70 %), held within 1
 | coasting in orbit | −41 | nothing | | on that deck, the drive stopped | −40 | −40 |
 | docking | −33.5 | nothing | | the roofed band; its lobby | −35.5; −41.5 | |
 | the roofed Ring's deck | −30.5 | nothing | | a street in the open Ring's town | −34 | |
+| down a street between towers, by hand | −23.5 | −21.5 | | the chain of nerve over it, at its height | −23 | −23 |
 
 **Mach 1 is louder than all of it.** The sound barrier's own part makes the booms ("The sound barrier", above); this one gives them room:
 the craft's five decibels, and `duck()`, by which everything the mix keeps sounding, the score too, steps back from half a second before. Flown by the
@@ -2246,7 +2260,7 @@ Other parts play their moments through `ctx.sound`:
 
 | call | does |
 |---|---|
-| `cue(name, params)` | plays a moment: `strike` {strength, hz}, `thump` {strength, from, to, seconds}, `contact` {speed m/s}, `latch` {n}, `capture`, `seated`, `release`, `hiss` {seconds, strength}, `boom` {n}, `nwave` {strength, seconds}, `ignition`, `shutdown`, `gear` {down}, `touchdown` {strength, screech}, `pad` {strength, sink}, `liftoff`, `swivel` {strength}, `puff` {strength, side}, `crash`, `tick` {strength, distance, dir}, `creak` {strength}, `step` {surface, side, weight}, `land` {surface, strength}, `ball` {strength, distance, dir, surface}, `door` {open, distance, dir}, `brake` {aboard, distance, dir}, `hatch` {open}, `bubble` {radius, strength}, `breathe` {draw, strength, seconds}, `heart` {strength}, `sing`, `cry`, `bleat` {whose 0–1, distance, pan}, `bell` {ratio, distance, pan, strength}, `speak` {what: `gear`, `attack`, `path low`, `path high`, `prop`, `prop last`}, `caught`, `freed`, `chime`; each also takes `delay` (s). What is not a number in its range gets its default. An unknown name is refused and said once |
+| `cue(name, params)` | plays a moment: `strike` {strength, hz}, `thump` {strength, from, to, seconds}, `contact` {speed m/s}, `latch` {n}, `capture`, `seated`, `release`, `hiss` {seconds, strength}, `boom` {n}, `nwave` {strength, seconds}, `ignition`, `shutdown`, `gear` {down}, `touchdown` {strength, screech}, `pad` {strength, sink}, `liftoff`, `swivel` {strength}, `puff` {strength, side}, `crash`, `tick` {strength, distance, dir}, `creak` {strength}, `step` {surface, side, weight}, `land` {surface, strength}, `ball` {strength, distance, dir, surface}, `door` {open, distance, dir}, `brake` {aboard, distance, dir}, `hatch` {open}, `bubble` {radius, strength}, `breathe` {draw, strength, seconds}, `heart` {strength}, `sing`, `cry`, `bleat` {whose 0–1, distance, pan}, `bell` {ratio, distance, pan, strength}, `speak` {what: `gear`, `attack`, `path low`, `path high`, `prop`, `prop last`}, `whip` {strength, pan}, `caught`, `freed`, `chime`; each also takes `delay` (s). What is not a number in its range gets its default. An unknown name is refused and said once |
 | `join(voice)` | a voice of the caller's own on a bus of its own: five ways to the ear (the hull's modes, the structure, the cabin, the craft's skin, the ear itself), a place through a head, one over the world, a level, and `duck()`, which has everything the mix keeps sounding step back while it plays, from any time named. `sound-bus.js` has the agreement |
 | `set(name, value)` | a standing condition: `heat` 0–1 (the entry's heating, in place of the one derived; NaN derives it again), `path` (the glide path's needle, dots, + above it, for an approach the sound does not know of; NaN: none), `lift` 0–1 (a lift's motor, beside the walk's own), `walk` m/s and `surface` (footsteps at that speed, on that, in a frame another part draws where no walk runs: the walk's own come from its readouts) |
 | `scene(name)` | where the ear is: `flight`, `ring` (the band), `hub`, `car`, or null to follow the walk's readouts, or the flight |
