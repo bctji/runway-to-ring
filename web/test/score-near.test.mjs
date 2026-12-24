@@ -86,7 +86,8 @@ test('one note, then two, then three; sooner and sooner over; to a chord that ha
     for (const q of l.flat()) assert.ok(JUST.some((j) => Math.abs(overG(q.hz) / j - 1) < 1e-9) && q.hz > 40 && q.hz < 1600 && q.loud > 0 && q.loud <= 1, `${q.voice} ${q.hz}`);
   }
   const home = n.notes({ what: 'home', place: 'home' }), open = n.notes({ what: 'open', place: '' });
-  assert.ok(on(home.filter((q) => q.voice !== 'glass')).includes('G') && on([home.filter((q) => q.voice === 'glass').at(-1)]).includes('G') && on(open.filter((q) => q.voice !== 'glass')).includes('C'));
+  assert.ok(on(home.filter((q) => q.voice !== 'glass')).includes('G') && on(open.filter((q) => q.voice !== 'glass')).includes('C'));
+  for (let k = 0; k < 40; k++) { const last = n.notes({ what: 'home', place: 'home' }).filter((q) => q.voice === 'glass').at(-1); assert.ok([1, 5 / 4, 3 / 2].some((j) => Math.abs(overG(last.hz) - j) < 1e-9), `home ends on ${last.hz}`); }
   const text = (l) => JSON.stringify(l), a = new Nearing(START), b = new Nearing(START), first = text(way(a, 'ring')); assert.equal(first, text(way(b, 'ring')), 'the same flight, the same music'); assert.notEqual(first, text(way(a, 'ring')));
   const over = a.notes({ what: 'mark', place: 'ring', mark: 9, seconds: 20, pan: 0 }, 'Em'); assert.ok(over.every((q) => q.voice === 'glass') && on(over).includes('Em'), 'with the score on, only what rings, and of its chord');
 });
