@@ -209,6 +209,26 @@ export function strikes(s, h, around, up) {
   return { p: add(add(add(s.P, scale(s.fwd, NOSE)), scale(n, way)), scale(s.wind, way / s.a)), t: s.t + way / s.a, way };
 }
 
+// Where the shocks' foot stands on the ground now (h(P): how high the craft was over it), for one way round the cone: the rays of a
+// craft speeding up through Mach 1 do not come down in the order they leave. The first to land left some seconds after Mach 1;
+// from then on there are two feet, that of the cone, which keeps up with the craft, and that of the wave that folds, the sound
+// of the first moments, which is no faster than sound and falls back from it: some tens of metres apart for as long as the craft
+// is not much faster. So the foot is a lens that opens a little behind the craft and runs on with it, wider and wider. { on, back }: a strike each, or null.
+export function footOf(flown, t, around, up, h) {
+  const f = flown.fast();
+  if (!f) return { on: null, back: null };
+  const at = (te) => { const s = flown.at(te), k = s.mach > 1 ? strikes(s, h(s.P), around, up) : null; return k && { ...k, s }; }, end = Math.min(f.to, t), when = (te) => { const k = at(te); return k ? k.t : 1e9; };
+  let lo = f.from + 1e-4, hi = end, first = lo;
+  if (f.begun) {   // the earliest to land
+    for (let i = 0; i < 24; i++) { const a = lo + 0.382 * (hi - lo), b = lo + 0.618 * (hi - lo); if (when(a) < when(b)) hi = b; else lo = a; }
+    first = (lo + hi) / 2;
+  }
+  if (when(first) > t) return { on: null, back: null };
+  const last = (a, b) => { for (let i = 0; i < 20; i++) { const m = (a + b) / 2; if (when(m) <= t) a = m; else b = m; } return at(a); };   // between one that is down and one that is not
+  const on = when(end) > t ? last(first, end) : null, back = f.begun ? last(first, f.from + 1e-4) : null;
+  return { on, back };
+}
+
 // ---- the light through it ---------------------------------------------------------------------------
 
 // How a shock bends light: the air's index of refraction is 1 + 2.77e-4 times its density over sea level's, and across a weak
@@ -402,5 +422,13 @@ export function boomLines(b, s, narrow = false) {
 }
 
 // ---- the ground --------------------------------------------------------------------------------------
+
+// What the shocks of a craft at `height` strike first on their way down, of what lies under it (earth-below.js): the tops of a
+// cloud that hides most of the ground, or the land, or the sea. { h: how high it is, m; kind }.
+export function floorUnder(under, height) {
+  const c = under && under.cloud;
+  if (c && c.cover > 0.5 && height > c.top + 60) return { h: c.top, kind: 'cloud' };
+  return { h: 0, kind: under && under.surface === 'sea' ? 'sea' : 'land' };
+}
 
 export const heightOver = (p) => length([p[0], p[1], p[2] + RE]) - RE;

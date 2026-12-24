@@ -43,7 +43,7 @@ export class BoomSound {
     wire(engine.nB, slow, gainOf(ac, 26), beat.gain);
     lumps.connect(engine.hullIn);
     wire(lumps, gainOf(ac, 0.35), bus);
-    wire(engine.bed, filter(ac, 'bandpass', 170, 0.8), beat);
+    wire(engine.bed, filter(ac, 'bandpass', 150, 0.7), gainOf(ac, 1.7), beat);   // what a small loudspeaker can sound of it
     wire(engine.nA, filter(ac, 'bandpass', 420, 0.7), grain, engine.hullIn);
     // the drive, far off: what is left of it, all lows
     const far = gainOf(ac), air = filter(ac, 'lowpass', 300, 0.6);
@@ -97,10 +97,11 @@ export class BoomSound {
     const p = this.engineOf(ctx);
     if (!p) return;
     const { ac } = p, now = ac.currentTime, near1 = ctx.state.running === undefined || ctx.state.running <= 2;
-    const inside = view === 'cockpit' ? 1 : view === 'chase' ? 0.3 : 0, buffet = near1 ? inside * clamp(b.buffetG / 0.2, 0, 1.4) : 0;
-    // the rumble is felt sooner than it is loud: the root of the force
-    p.lumps.gain.setTargetAtTime(13 * Math.sqrt(buffet) * (0.35 + 0.65 * buffet), now, 0.12);
-    p.grain.gain.setTargetAtTime(1.8 * buffet, now, 0.12);
+    const inside = near1 ? (view === 'cockpit' ? 1 : view === 'chase' ? 0.3 : 0) : 0, buffet = clamp(b.buffetG / 0.2, 0, 1.4);
+    // The rumble goes as the force: a tenth of a g, the crew's climb, is to be felt through the drive, and a fifth, low
+    // down, to be more than it (boom-sound.test.mjs has what it adds; past that the instrument's limiter has it at the drive's cost).
+    p.lumps.gain.setTargetAtTime(14 * inside * buffet, now, 0.12);
+    p.grain.gain.setTargetAtTime(2.6 * inside * buffet, now, 0.12);
     // on the ground the craft is not the camera's neighbour: sound.js's own way of hearing it is shut, and this one's is open
     const ext = ground ? 0 : 1;
     if (p.ext !== ext) { p.ext = ext; p.engine.ext.gain.setTargetAtTime(ext, now, 0.08); }

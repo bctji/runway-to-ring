@@ -9,7 +9,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BOOM_OUT, EARS, EAR_OUT, KIND, ears } from '../src/boom-hud.js';
 import {
-  CALM, Flown, LENGTH, MODES, NEAR_AT, NOSE, NearShocks, SECTIONS, SHAKE_MOST, SHOCKS, SPECKS, TABLE, TAIL, airy, blowOf, boomLines, condense, coneShape, draw, frontGrid, gone, grown, grownBy, hides, holds, indexStep, j1,
+  CALM, Flown, LENGTH, MODES, NEAR_AT, NOSE, NearShocks, SECTIONS, SHAKE_MOST, SHOCKS, SPECKS, TABLE, TAIL, airy, blowOf, boomLines, condense, coneShape, draw, floorUnder, footOf, frontGrid, gone, grown, grownBy, hides, holds, indexStep, j1,
   machWords, mistTable, nearShocks, reach, reached, ringOf, scatter, sections, shake, shockOf, spread, strikes, water,
 } from '../src/boom-math.js';
 import { Core, START } from '../src/core.js';
@@ -182,6 +182,17 @@ test('the shake is bounded whatever is put in, the same twice, rings down, and i
   for (let i = 0; i < 500; i++) { const v = draw(3, i); assert.ok(v >= 0 && v < 1); }
 });
 
+test('a shock strikes what is first under it: a cloud that hides the ground, or the land, or the sea', () => {
+  const cloud = { base: 1250, top: 2650, cover: 0.8 };
+  assert.deepEqual(floorUnder({ surface: 'land', cloud }, 3500), { h: 2650, kind: 'cloud' });
+  assert.deepEqual(floorUnder({ surface: 'sea', cloud }, 900), { h: 0, kind: 'sea' }, 'under the cloud itself');
+  assert.deepEqual(floorUnder({ surface: 'land', cloud: { ...cloud, cover: 0.2 } }, 3500), { h: 0, kind: 'land' }, 'through the gaps of a thin one');
+  assert.deepEqual(floorUnder(null, 300), { h: 0, kind: 'land' });
+  // and it comes there sooner than to the ground, by the height it is saved
+  const f = flat(() => 1.4, 3, 4000), s = f.at(2), down = strikes(s, 4000, 0, [0, 0, 1]), top = strikes(s, 4000 - 2650, 0, [0, 0, 1]);
+  assert.ok(Math.abs((top.t - s.t) / (down.t - s.t) - (4000 - 2650) / 4000) < 1e-9);
+});
+
 // What GLSL leaves undefined some cards do and some do not: a smoothstep from high to low, a power of what may be under nought.
 // (That a loop's texture reads name their level is shaders.test.mjs's.)
 test('the sound barrier\'s shaders lean on nothing GLSL leaves undefined', () => {
@@ -238,6 +249,39 @@ test('the front the page draws goes over a listener when the core says the boom 
   // and the dust goes up where and when it strikes: the ray straight down, from the moment it left
   const s = f.at(core1.nextLeftT || page1.t - 1.2), k = strikes(s, s.P[2] + (s.P[0] ** 2 + s.P[1] ** 2) / (2 * R), 0, [0, 0, 1]);
   assert.ok(k && k.t > s.t && Math.abs(length(sub(k.p, add(s.P, scale(s.fwd, NOSE)))) / (k.t - s.t) / s.a - 1) < 0.01, 'its way over its time is the speed of sound');
+});
+
+// Low down the ground is struck first some seconds after Mach 1, and not by the first sound to leave. After that there are two
+// feet on the ground under the craft. Huygens has them without a ray: all the sound that left it at te is by t a ball, whose edge
+// on the ground is foremost at x(te) + sqrt(a^2 (t - te)^2 - h^2); over te that has a furthest place, the cone's foot, and behind it a
+// nearest, the fold's.
+test('the shocks\' foot opens on the ground when the core\'s first ray lands, and its two edges are where Huygens has them', { skip }, async () => {
+  const core = await start(), f = new Flown({ span: 20 }), fly = lowPass(core, hands()), up = [0, 0, 1], h = (P) => P[2] + (P[0] ** 2 + P[1] ** 2) / (2 * 6371000), ways = [];
+  while (core.boom.mach < 0.96 && core.s.crashed === 0 && core.s.t < 200) fly(5);
+  let first = Infinity, opened = 0, at = null, gone = 0, before = null;
+  while (core.boom.crossings === 0 || core.s.t < core.boom.crossT + 9) {
+    fly(5);
+    const s = core.s, ax = bodyAxes([s.qw, s.qx, s.qy, s.qz]), a = (s.alpha * Math.PI) / 180, P = [s.siteE, s.siteN, s.siteU];
+    f.add({ t: s.t, P, dir: unit(add(scale(ax.fwd, Math.cos(a)), scale(ax.down, Math.sin(a)))), fwd: ax.fwd, mach: core.boom.mach, a: core.boom.sound, wind: [0, 0, 0] });
+    if (before) gone += length(sub(P, before));
+    before = P;
+    ways.push({ t: s.t, x: gone + 16, h: h(P), a: core.boom.sound });
+    if (core.boom.reaches > 0.5) first = Math.min(first, core.boom.groundT);
+    const foot = footOf(f, s.t, 0, up, h);
+    if (!opened && foot.on) { opened = s.t; at = foot; }
+  }
+  // measured along the way flown, which bends a little: how far the craft had come when it left, and its ray's way over the ground
+  const T = core.boom.crossT, t = core.s.t, along = (k) => { const i = ways.findIndex((w) => w.t >= k.s.t - 1e-9), a = ways[Math.max(0, i - 1)], b = ways[i]; return a.x + ((b.x - a.x) * (k.s.t - a.t)) / (b.t - a.t) - 16 + dot(sub(k.p, k.s.P), unit([k.s.dir[0], k.s.dir[1], 0])) - gone; }, late = footOf(f, t, 0, up, h);
+  const edge = ways.filter((w) => w.t > T && w.a * (t - w.t) > w.h + 1).map((w) => ({ te: w.t, x: w.x + Math.sqrt((w.a * (t - w.t)) ** 2 - w.h ** 2) - gone }));
+  let far = edge.length - 2;
+  while (far > 1 && !(edge[far].x >= edge[far - 1].x && edge[far].x >= edge[far + 1].x)) far--;
+  let near = far;
+  while (near > 1 && edge[near - 1].x < edge[near].x) near--;
+  console.log(`  Mach 1 at ${T.toFixed(2)} s; the core's first ray lands ${(first - T).toFixed(2)} s after, the foot opens ${(opened - T).toFixed(2)} s after; by 9 s its edges are ${(-along(late.on)).toFixed(1)} and ${(-along(late.back)).toFixed(1)} m behind the craft, Huygens' ${(-edge[far].x).toFixed(1)} and ${(-edge[near].x).toFixed(1)}`);
+  assert.ok(Math.abs(opened - first) < 0.12, `it opens at ${opened}, and the first ray lands at ${first}`);
+  assert.ok(at.on.t <= opened && length(sub(at.on.p, at.back.p)) < 12, 'it opens wide');
+  assert.ok(Math.abs(along(late.on) - edge[far].x) < 1.5 && Math.abs(along(late.back) - edge[near].x) < 1.5, 'its edges are not where the sound has got to');
+  assert.ok(along(late.on) - along(late.back) > 15 && footOf(f, T + 2, 0, up, h).on === null, 'it does not widen, or it was there before anything could come down');
 });
 
 test('the readouts near Mach 1 are numbers the pilot can use, and the block is read whole', { skip }, async () => {
