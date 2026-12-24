@@ -72,7 +72,7 @@ export const MOMENTS = {
   street: { seconds: 16, start: (L) => { L.until((s) => s.tas > 158 && s.onGround < 0.5, 5); L.core.auto(L.AUTO.off); L.core.read(); L.hold = true; Object.assign(L.core.s, { gear: 0, throttle: L.args.throttle ?? 0.5 });
     L.core.nerve = { on: 1, why: 0, gap: 999, wayE: 0, wayN: 1, wayU: 0, past: 0, hot: 0, links: 0, left: 0, sum: 0, acts: 0, ends: 0, end: 0, endLinks: 0 }; L.core.nerveCalls = { act0: 0, nth0: 0 }; },
     each: (L, t) => {
-      const v = 160, x = v * t, h = (L.core.s.hdg * Math.PI) / 180, right = [Math.cos(h), -Math.sin(h)], n = L.core.nerve, was = { gap: 999, side: 1, k: -1, dx: 0 };
+      const v = STREET_MS, x = v * t, h = (L.core.s.hdg * Math.PI) / 180, right = [Math.cos(h), -Math.sin(h)], n = L.core.nerve, was = { gap: 999, side: 1, k: -1, dx: 0 };
       STREET.forEach(([at, long, side, off], k) => { const dx = Math.max(at - x, 0) - Math.max(x - at - long, 0), gap = Math.hypot(dx, off); if (gap < was.gap && gap < 60) Object.assign(was, { gap, side, k, dx, off }); });
       const g = Math.max(1, was.gap), across = (was.side * (was.off || 1)) / g, along = was.dx / g;
       Object.assign(n, { gap: was.gap, wayE: across * right[0] + along * Math.sin(h), wayN: across * right[1] + along * Math.cos(h), wayU: 0, past: was.k < 0 ? 0 : v * Math.sqrt(Math.max(0, 1 - along * along)), hot: Math.max(0, 1 - was.gap / 40) });
@@ -120,5 +120,6 @@ export const MOMENTS = {
   openBand: walking(20, { s: 1500, c: 120, heading: 0 }, (t) => ({ fwd: t > 2 && t < 12 ? 1 : 0 }), true),
 };
 
-// The towers of that street: m along it where each begins, how long it is, on which side, and how far off the craft's line.
-const STREET = [[190, 40, 1, 24], [330, 45, -1, 15], [470, 38, 1, 11], [560, 50, -1, 20], [690, 42, 1, 8], [800, 40, -1, 9], [880, 36, 1, 14], [980, 60, -1, 6], [1120, 40, 1, 7], [1230, 34, -1, 18], [1330, 48, 1, 5]];
+// The towers of that street: m along it where each begins, how long it is, on which side (1 the right), and how far off the craft's line; and how fast it goes down it.
+export const STREET_MS = 160;
+export const STREET = [[190, 40, 1, 24], [330, 45, -1, 15], [470, 38, 1, 11], [560, 50, -1, 20], [690, 42, 1, 8], [800, 40, -1, 9], [880, 36, 1, 14], [980, 60, -1, 6], [1120, 40, 1, 7], [1230, 34, -1, 18], [1330, 48, 1, 5]];
