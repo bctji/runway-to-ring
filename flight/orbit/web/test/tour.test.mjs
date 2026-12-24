@@ -74,7 +74,7 @@ test('the whole loop, stage by stage, with the commands a person would give', ()
     { ...base, onGround: false, auto: AUTO.approach, ringRange: 650, portRange: 1, noon: MORNING - 2, wall: (w += 8) },   // the light right: AUTOLAND
     at({ onGround: false, auto: AUTO.autoland, alPhase: AL_PH.capture, alHeight: 2400, deckAlong: -154, g: 0 }),
     at({ onGround: false, auto: AUTO.autoland, alPhase: AL_PH.final, alToGo: 3100, alPull: 0.4 }),
-    at({ onGround: false, auto: AUTO.autoland, alPhase: AL_PH.convert, alToGo: 300, alPull: 0.75, alSpeed: 28, sigma: 0.4, kPa: 40 }),
+    at({ onGround: false, auto: AUTO.autoland, alPhase: AL_PH.convert, alToGo: 300, alPull: 0.75, alSpeed: 28, sigma: 0.4, kPa: 40, alWings: 0.31 }),
     at({ onGround: false, auto: AUTO.autoland, alPhase: AL_PH.descend, alHeight: 6, alSink: 1.6 }),
     at({ auto: AUTO.off, alPhase: AL_PH.landed, deckPhase: DECK_PH.landed, deckSink: 0.3, deckOff: 0.9, alUsed: 1415 }),
     { ...base, auto: AUTO.off, alPhase: AL_PH.landed, deckPhase: DECK_PH.landed, wall: (w += 12) },                  // -> liftoff
@@ -120,7 +120,7 @@ test('the whole loop, stage by stage, with the commands a person would give', ()
   assert.match(outs[21].caption.text, /the floor going by at 154 m\/s/);
   assert.equal(outs[22].warp, 1, 'the final at one to one');
   assert.match(outs[22].caption.text, /the pad is above you/);
-  assert.match(outs[23].caption.text, /40 % of the floor's, 40 kPa/);
+  assert.match(outs[23].caption.text, /28 m\/s, in 40 % of the floor's air\. The wings have 31 % of it/);
   assert.equal(outs[25].caption.title, 'On the Ring');
   assert.match(outs[25].caption.text, /Down at 0\.30 m\/s, 0\.9 m from the middle of the pad, on 1,415 kg/);
   assert.equal(outs[27].warp, 2, 'off the deck at 2x');
@@ -205,6 +205,16 @@ test('every part of the autoland has a title and words, whole at any moment, non
     assert.doesNotMatch(text, /undefined|NaN|Infinity|-0/);
   }
   assert.ok(titles.size >= 12, [...titles].join(', '));
+});
+
+test('what the approach is told by is so: the air by its share, the wings only where they carry, the solving only where it is solved', () => {
+  const say = (o) => landingCaption({ ...base, alPhase: AL_PH.final, alToGo: 2000, alHeight: 125, alPull: 0.5, sigma: 0.18, alWings: 0, alSolved: 0, ...o })[1];
+  assert.match(say({}), /18 % of the floor's here\. The wings begin to feel it/);
+  assert.match(say({ alWings: 0.34 }), /carry 34 % of the weight/);
+  assert.match(say({ alToGo: 1200, alSolved: 40 }), /solve/);
+  assert.doesNotMatch(say({ alToGo: 1200 }), /solve/, 'a crew that does not solve its way as it flies is not said to');
+  assert.match(say({ alPhase: AL_PH.convert, alToGo: 90, alSpeed: 12 }), /Too slow for wings/);
+  for (const o of [{}, { alToGo: 1200 }, { alPhase: AL_PH.convert, alToGo: 500 }, { alPhase: AL_PH.hover }]) assert.doesNotMatch(say(o), /50 m deep|not a sound|nothing.*to carry one/, 'nothing of the thin skin of air there was');
 });
 
 test('the short tour: the hub, the approach, the pad, and it ends; refused, it says so', () => {

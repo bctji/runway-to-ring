@@ -168,7 +168,7 @@ export function autolandStatus(s, al, d, touch = false) {
     case AL_PH.convert: return { line: `AUTOLAND · CONVERT · ${pad} ${fmtDistance(al.toGo)}${left}`, hint: `${take} · ${again}: wave off` };
     case AL_PH.hover: return { line: `AUTOLAND · HOVER over ${pad} · ${wheelsUp(al).toFixed(1)} m`, hint: take };
     case AL_PH.descend: return { line: `AUTOLAND · DOWN · ${pad} · ${wheelsUp(al).toFixed(1)} m · ${Math.abs(al.sink).toFixed(1)} m/s`, hint: take };
-    case AL_PH.waveoff: return { line: `AUTOLAND · WAVE-OFF · ${wavedText(al.waved) || 'off the approach'}`, hint: `it goes to the pad from a hover over the air · ${take}` };
+    case AL_PH.waveoff: return { line: `AUTOLAND · WAVE-OFF · ${wavedText(al.waved) || 'off the approach'}`, hint: `it stops high over the pad, and goes down from there · ${take}` };
     default: return { line: `AUTOLAND${phaseLabel(phase) ? ` · ${phaseLabel(phase)}` : ''}`, hint: take };
   }
 }
