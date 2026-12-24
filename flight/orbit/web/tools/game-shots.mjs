@@ -31,7 +31,7 @@ const seat = (p, flies) => p.evaluate(([pilots, town, body]) => {
 }, [PILOTS, TOWN, flies]);
 // What was banked or lost rises and falls by the browser's own clock, which has long gone on by the time a picture is drawn: put back to so many s in.
 const told = (p, at) => p.evaluate((ms) => { const e = document.querySelector('#nerve .over'); e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; for (const a of e.getAnimations()) { a.pause(); a.currentTime = ms; } }, at * 1000);
-const RACER = (second, speed) => `racer(s, h, m, { town, rows: [{ v: -142.5, dir: -1 }, { v: ${second}, dir: 1 }], speed: ${speed} });`;
+const RACER = (second, speed, alt) => `racer(s, h, m, { town, rows: [{ v: -142.5, dir: -1 }, { v: ${second}, dir: 1 }], alt: ${alt}, speed: ${speed} });`;
 
 // The Milk Run, low along the river, as game.test.mjs flies it.
 const MILK = `const { land, map } = o.ctx.range, way = land.way, [x, y] = map.of([s.siteE, s.siteN, s.siteU]);
@@ -44,16 +44,16 @@ const SHOTS = {
   gorge: async (g) => { await seat(g.p, MILK); await g.until('c.job.next > 1', 200, 0.5); await g.run(6); return g.shot('gorge'); },
   hut: async (g) => { await seat(g.p, MILK); await g.until('c.job.next > 3', 260, 0.5); await g.run(37); return g.shot('hut'); },
   // straight round for another street: six different acts, some thirty seconds in; and then the guard has it
-  chain: async (g) => { await seat(g.p, RACER(332.5, 150)); await g.until('c.nerve.links > 5 && c.nerve.sum > 4300', 60, 0.1); return g.shot('chain'); },
-  saved: async (g) => { await seat(g.p, RACER(332.5, 150)); await g.until('c.nerve.links > 5', 60, 0.1); await g.until('c.nerve.end === 2', 30, 0.05); await g.run(0.35); await told(g.p, 0.35); return g.shot('saved'); },
-  banked: async (g) => { await seat(g.p, RACER(237.5, 140)); await g.until('c.nerve.bank > 20000', 80, 0.05); await g.run(0.5); await told(g.p, 0.5); return g.shot('banked'); },
+  chain: async (g) => { await seat(g.p, RACER(332.5, 120, 80)); await g.until('c.nerve.links > 5 && c.nerve.sum > 4000', 60, 0.1); return g.shot('chain'); },
+  saved: async (g) => { await seat(g.p, RACER(332.5, 120, 80)); await g.until('c.nerve.links > 5', 60, 0.1); await g.until('c.nerve.end === 2', 30, 0.05); await g.run(0.35); await told(g.p, 0.35); return g.shot('saved'); },
+  banked: async (g) => { await seat(g.p, RACER(237.5, 140, 90)); await g.until('c.nerve.bank > 20000', 80, 0.05); await g.run(0.5); await told(g.p, 0.5); return g.shot('banked'); },
   // the second job, done; the best of it seen again behind what is said of it
   ending: async (g) => {
     await seat(g.p, `const D = Math.PI / 180, uv = (u, v) => [town.mid[0] + u * Math.cos(town.turn) - v * Math.sin(town.turn), town.mid[1] + u * Math.sin(town.turn) + v * Math.cos(town.turn)];
-      const passes = [[uv(68, -1500), uv(68, 1500)], [uv(-68, 1500), uv(-68, -1500)], [uv(-1500, -58), uv(1500, -58)]];
+      const passes = [[uv(1500, -50), uv(-1500, -50)], [uv(-50, 1500), uv(-50, -1500)], [uv(50, -1500), uv(50, 1500)]];
       m.i ??= 0;
-      const [from, to] = passes[m.i], a = ontoLine(s, { from, to, alt: 192 }, m);
-      if (m.stage === 1 && (a.along > 1750 || (a.along > 1000 && Math.abs(a.off) > 90))) { m.stage = 0; for (let k = 0; k < 3; k++) { m.i = (m.i + 1) % 3; if (!(o.core.jobRows['stands' + m.i] > 0)) break; } }
+      const [from, to] = passes[m.i], a = ontoLine(s, { from, to, alt: 172 }, m);
+      if (m.stage === 1 && (a.along > 1750 || (a.along > 1000 && Math.abs(a.off) > 90))) { m.stage = 0; for (let k = 0; k < 3; k++) { m.i = (m.i + 1) % 3; if (!(o.core.jobRows['stands' + [2, 1, 0][m.i]] > 0)) break; } }
       player(s, h, m, { at: a.at, speed: m.stage === 0 ? 160 : 140 });`);
     await g.until("document.querySelector('#ending').classList.contains('shown')", 260, 0.5);
     await g.run(2.2);

@@ -15,7 +15,9 @@ Branch `lane/game`, begun from `integration/wip` on 2026-12-24. The brief is `TH
 - **What a chain is worth is points times the number of different acts**, and not times the acts: so the way to more is to do something else next, and not the same again. Another wall is as good as new, for a street is a run of walls; the same one again is worth half, for else one flies round one tower.
 - **It melts, and slower near something or in a hard pull low down**: whoever comes straight round for another pass still has it. Whoever dawdles has it banked, which is no punishment.
 - **Nerve runs dry with nothing done**: straight down one long wall for a minute is not worth a minute.
-- **The guard's save is the only loss there is**, so it is told as that: SAVED, and what is gone struck out. No other word, no pause.
+- **The guard's save is the only loss there is**, so it is told as that: CHAIN LOST, what is gone struck out, and under it that the guard saved you. (It said SAVED, in green: a stranger read the number as kept.)
+- **A job is not over in the middle of something.** First Light used to end 460 m from the middle of Dallas, in its best second.
+- **The street begins at the town's edge.** Nine seconds of run-in was what ended one stranger's evening at it.
 - **With the wheels down the ground is not near**: a landing is not nerve. With them up it is.
 - **Jobs are judged in the core and written outside it.** The core knows seventeen things that can be asked; a job is which of them, in what order, how much. So the same judge can be asked by the Unreal package.
 - **A frame and not a place** where a job wants a wall passed: three places by one tower could be had by circling wide.

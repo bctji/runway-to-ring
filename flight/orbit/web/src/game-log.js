@@ -102,7 +102,7 @@ export const log = {
     const job = jobOf(id);
     this.end();
     if (!job || !scenes.go(ctx, SCENE[job.scene], { fresh })) return;
-    this.job = job;
+    this.job = ctx.game.job = job;
     const { core, input, state } = ctx;
     if (Math.round(core.s.auto) !== AUTO.off) core.auto(AUTO.off);   // the runway's start has a crew on it
     Object.assign(input.hands, job.ready || {});
@@ -134,7 +134,7 @@ export const log = {
     this.stopReel();
     if (this.gates) this.gates.dispose(this.ctx);
     this.gates = null;
-    this.job = this.result = null;
+    this.job = this.result = this.ctx.game.job = null;
     this.shown = false;
     this.ending.classList.remove('shown');
     document.body.classList.remove('ended', 'naming');

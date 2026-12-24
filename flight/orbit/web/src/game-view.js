@@ -53,7 +53,7 @@ export const game = {
     this.done = ctx.core.addBlock('nerveActs', '_oc_nerve_acts_out', '_oc_nerve_acts_out_len', DONE_OUT);
     this.news = new NerveNews();
     this.best = loadBest(() => window.localStorage);
-    ctx.game = { on: false, near: 0, chain: 0 };   // for whoever draws or sounds by it: whether it counts now, 0 to 1 how much it runs, and the chain's different acts
+    ctx.game = { on: false, near: 0, chain: 0, job: null };   // for whoever draws or sounds by it: whether it counts now, 0 to 1 how much it runs, and the chain's different acts; and the job being flown (game-log.js)
     document.head.append(el('style', { textContent: CSS }));
     this.box = el('div', { id: 'nerve' },
       el('div', { className: 'times' }, (this.links = el('b')), (this.sum = el('span'))),
