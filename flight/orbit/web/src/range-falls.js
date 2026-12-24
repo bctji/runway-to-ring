@@ -103,7 +103,7 @@ const MIST_FRAGMENT = /* glsl */ `
     if (far < uCut.x || far > uCut.y || r2 > 1.0) discard;
     vec3 up = normalize(uAxes * vec3(vMap / RE, 1.0)), d = vRel / far;
     float mus = dot(up, uSun), clear = cleared(vMap, vHigh), n = texture(uGrain, vec3(vMap / 90.0 + vAt * 0.25, uClock * 0.03 + vHigh / 90.0)).r;
-    float thick = vThick * (1.0 - r2) * (1.0 - r2) * smoothstep(0.15, 0.7, n + 0.25) * 0.42;
+    float thick = vThick * (1.0 - r2) * (1.0 - r2) * smoothstep(0.15, 0.7, n + 0.25) * 0.55;
     vec3 sun = airSun(vHigh, mus), sky = airSky(mus);
     vec3 back = vec3(0.92) * (sun * clear * (0.30 + 1.1 * airPhaseM(dot(d, uSun)) * 6.0) + sky * 1.3) / PI + sun * clear * bow(d) * 0.55;
     gl_FragColor = vec4(seen(back, vRel, far, vHigh), thick);
@@ -135,8 +135,8 @@ export class RangeFalls {
     put('position', pos, 3); put('lip', lip, 4); put('out_', out, 3); put('uv', uv, 2);
     g.setIndex(idx);
     this.sheet = g;
-    const N = 46, h = (k) => { const x = Math.sin(k * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); }, foot = [], seed = [];
-    for (let k = 0; k < N; k++) { const p = shoe.lip[Math.floor(h(k) * shoe.lip.length)]; foot.push(p.x + p.out[0] * (18 + 30 * h(k + 99)), p.y + p.out[1] * (18 + 30 * h(k + 99)), shoe.foot, 26 + 34 * h(k + 7)); seed.push(h(k + 201), h(k + 302), h(k + 403), h(k + 504)); }
+    const N = 90, h = (k) => { const x = Math.sin(k * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); }, foot = [], seed = [];
+    for (let k = 0; k < N; k++) { const p = shoe.lip[Math.floor(h(k) * shoe.lip.length)]; foot.push(p.x + p.out[0] * (14 + 75 * h(k + 99) ** 1.5), p.y + p.out[1] * (14 + 75 * h(k + 99) ** 1.5), shoe.foot, 30 + 46 * h(k + 7)); seed.push(h(k + 201), h(k + 302), h(k + 403), h(k + 504)); }
     const m = new THREE.InstancedBufferGeometry();
     m.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
     m.setAttribute('foot', new THREE.InstancedBufferAttribute(new Float32Array(foot), 4));

@@ -127,9 +127,10 @@ Beside beside(const std::vector<WayAt>& line, const int16_t* near, double x, dou
 }
 
 // The ground with the valleys' floors laid level into it across, for the packing is off by a metre or two; and how far within water a place is, m.
-struct Laid { double h, wet; };
+struct Laid { double h, wet; bool lake; };   // lake: its shore is near, which the table has by its bed
 Laid laid(double h, double x, double y, bool fine) {
     double wet = -127;
+    bool lake = false;
     const Beside o = beside(outlet, nearOut, x, y, false), w = beside(way, nearWay, x, y, true);
     const auto river = [&](const Beside& b, int on) {   // cut into whatever is there; its banks a man's height or two over the water, lower on one side than the other
         const Bed bed = bedAt(b.s, b.floor, on);
@@ -147,14 +148,14 @@ Laid laid(double h, double x, double y, bool fine) {
             h += (w.z - h) * smooth(1.12 * w.floor, 0.90 * w.floor, w.off);
             if (w.fall > -1) { if (w.off < w.floor) wet = std::fmax(wet, 30.0); }
             else {   // the pool they have dug, round at its lower end
-                const double a = (w.fall + 150) / 150, b = w.off / (0.80 * w.floor), d = a > 0 ? (1 - std::sqrt((1 - a) * (1 - a) + b * b)) * 90 : -127;
+                const double a = (w.fall + 270) / 270, b = w.off / (0.88 * w.floor), d = a > 0 ? (1 - std::sqrt((1 - a) * (1 - a) + b * b)) * 110 : -127;
                 if (d > -40) { wet = std::fmax(wet, d); h = d > 0 ? w.z : w.z + (std::fmax(h, w.z + 1.5) - w.z) * smooth(0, 14, -d); }
             }
         } else if (!w.lake && w.off < 1.1 * w.floor) { const double up = w.floor > 380 ? 40 : 14; h += (clampd(h, w.z, w.z + up) - h) * smooth(1.1 * w.floor, 0.86 * w.floor, w.off); }
-        if (w.lake && w.off < 1.7 * w.floor + 60 && h < RANGE_LAKE + 60) { wet = std::fmax(wet, clampd((RANGE_LAKE - h) * 1.5, -127, 127)); if (h < RANGE_LAKE) h = RANGE_LAKE; }
+        if (w.lake && w.off < 1.7 * w.floor + 60 && h < RANGE_LAKE + 60) { lake = w.fall > 40; wet = std::fmax(wet, clampd((RANGE_LAKE - h) * 1.5, -127, 127)); if (h < RANGE_LAKE) h = RANGE_LAKE; }
         else if (w.off < w.floor) river(w, 0);
     }
-    return {h, wet};
+    return {h, wet, lake};
 }
 void layFloors() {
     const double wide = 2 * RANGE_HALF / ROUGH;
@@ -200,11 +201,11 @@ float corner(int i, int j, float* told_ = nullptr, double apart = OC_RANGE_NET_M
         const double u = (double)(i % NET) / NET, v = (double)(j % NET) / NET;
         const auto w = [&](int q, int r) { return (double)wetted[(size_t)(b + r) * CELLS + a + q]; };
         const double lake = (w(0, 0) * (1 - u) + w(1, 0) * u) * (1 - v) + (w(0, 1) * (1 - u) + w(1, 1) * u) * v;
-        if (h < RANGE_LAKE + 3 && h > RANGE_LAKE - 3 && lake > -40 && f.wet < 0.5) t[2] = (float)lake;
+        if (f.lake) t[2] = (float)lake;
         const double dry = smooth(0, 30, -(double)t[2]);
         double land = f.h;
-        if (t[2] <= 0 && t[2] > -36 && lake > -36 && land > RANGE_LAKE && land < RANGE_LAKE + 60) land = RANGE_LAKE + (land - RANGE_LAKE) * smooth(0, 36, -(double)t[2]);   // a shore, and no cut bank
-        h = t[2] > 0 ? (f.wet > 0 ? f.h : RANGE_LAKE) : land + own * dry;
+        if (f.lake && t[2] <= 0) land = RANGE_LAKE + (std::fmax(land, RANGE_LAKE + 0.4) - RANGE_LAKE) * smooth(0, 36, -(double)t[2]);   // a shore, and no cut bank
+        h = t[2] > 0 ? (f.lake ? RANGE_LAKE : f.h) : land + own * dry;
         t[1] = (float)clampd(t[2] > 0 ? h : land + wider * dry, 0, OC_RANGE_TOP_M);
     } else h += own;
     return t[0] = (float)clampd(h, 0, OC_RANGE_TOP_M);
