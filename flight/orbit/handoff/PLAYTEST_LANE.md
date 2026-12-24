@@ -16,6 +16,7 @@ software, so nothing here is about speed; and nobody has heard it.
 3. **0, the tour,** once they want to know how it hangs together. Twelve minutes, and the docking seen from the Ring is worth them.
 
 After that \ 0 and land at 17C by hand: keep the white mark on the pink one, then the nose up, a little. It works the first time.
+And \ 5, and dock by hand: the line says which key, a tap at a time; four and a half quiet minutes, and a click.
 
 ## What was wrong and is not any more
 
@@ -29,8 +30,6 @@ moved. INVARIANTS, "In a person's hands", holds them.
 
 - **The hub's hall is grey and empty,** and the lift takes five and a half minutes. Whoever docks and goes aboard meets the
   dullest place of all on the way to the best. A window in the lift, or a hall with a view, would turn it round. (walk, ring-ground)
-- **Docking by hand asks for J L U M and does not say so.** With I alone the craft drifts eight metres aside in two minutes,
-  which is right, and a surprise. A word when it is off the middle, and by which key, would teach it. (autoland-display, dock)
 - **The flight director speaks pilot:** "FD · TERMINAL AREA · BANK R 40° α 2°" under the first thing they fly. (autoland-display)
 - **The climb watched from the ground is a dot** once the crew is past Mach 1; the boom comes minutes later, if at all. (sonic-boom)
 - **The flyby's camera is black on black** on the craft's dark side in orbit. (craft-fx)

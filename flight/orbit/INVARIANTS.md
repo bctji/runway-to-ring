@@ -331,7 +331,7 @@ Found by playing the whole page with real keys, a mouse and touches, 2026-12-24,
 | T5 | **What opens over everything can be seen**, the show of Mach 1 or not. | Its rule spares what CLEAR VIEW spares. | `boom.test.mjs`. |
 | T6 | **The tour is told without a word that wants explaining**, and lands on the Ring by day. | Its stages' texts. | `tour.test.mjs`, `tour-core.test.mjs`. |
 | T8 | **Two replays, and neither spoils the other**: what one takes of the readouts it gives back as it was, and neither records the other as a flight. | `replay-view.js`, `autoland-film.js`: each looks aside while the other plays. | `replay.test.mjs`, one after the other, both ways round. |
-| T7 | **Whoever does only what the hint says takes off, and lands.** | `coach`. | `front.test.mjs` flies the take-off. The landing was flown three times by keys that only chase the pink mark, half a second behind it: down each time within 9 m of the line, at 5.3 and 1.5 m/s, and at 2.9 with the guard taking the flare; it is in no test. |
+| T7 | **Whoever does only what the hint says takes off, docks and lands.** | `coach`, `portCoach`. | `front.test.mjs` flies the take-off. `dock.test.mjs` docks by taps of a tenth of a second, half a second late: in after 274 s, at 0.08 m/s, 0.12 m off the middle; shoved aside first, 0.20 m. The landing was flown three times by keys that only chase the pink mark, half a second behind it: down each time within 9 m of the line, at 5.3 and 1.5 m/s, and at 2.9 with the guard taking the flare; it is in no test. |
 
 ## The walk in the open Ring
 
