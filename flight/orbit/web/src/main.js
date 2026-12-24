@@ -524,6 +524,7 @@ async function main() {
       camera.far = 1e8;
       camera.updateProjectionMatrix();
       renderer.render(far, camera);
+      for (const f of FEATURES) if (f.under) f.under(ctx);
       for (const slice of slices) {
         renderer.clearDepth();
         camera.near = slice.near;
