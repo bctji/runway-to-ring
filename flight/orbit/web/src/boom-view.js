@@ -106,7 +106,7 @@ export const boom = {
   forget() {
     this.flown.clear();
     Object.assign(this, {
-      last: null, seen: null, event: null, blows: [], hits: [], over_: {}, shells: [], least: 0, lastFull: -1e9, home: false, west: 0, field: null, eye: null, letGo: false, rate: 0, under1: -1, beside: null, spot: null, heard: null, near: null, run: 0, gauge: 0, shown: '', glare: [1, 1, 1],
+      last: null, seen: null, event: null, blows: [], hits: [], over_: {}, shells: [], least: 0, lastFull: -1e9, home: false, west: 0, field: null, eye: null, letGo: false, rate: 0, step: 0, under1: -1, beside: null, spot: null, heard: null, near: null, run: 0, gauge: 0, shown: '', glare: [1, 1, 1],
     });
     this.ground?.clear();
     this.sound?.forget();
@@ -345,6 +345,7 @@ export const boom = {
 
     // the way flown, and how fast the Mach number changes
     const dt = this.last ? t - this.last.t : 0;
+    this.step = dt;
     if (!this.last || dt > 0) {
       let wind = [0, 0, 0];
       const w = core.m._oc_wind_out ? core.m._oc_wind_out() >> 3 : 0;
@@ -496,18 +497,20 @@ export const boom = {
     if (this.seen === null || n < this.seen) { this.seen = n; return; }
     if (n === this.seen) return;
     this.seen = n;
-    if (s.t - b.crossT > 1.5 || ctx.state.skipping) return;   // gone by in a skip, or at a hundredfold: no show for it
-    const upward = b.crossUp > 0.5, first = upward && b.crossings === 1, at = this.flown.at(b.crossT) || this.flown.newest;
+    // Up, it is Mach 1's own hour. Down, the core is sure of it only at Mach 0.98 (so that a craft on Mach 1 is not counted again and again),
+    // and a craft that slows gently is seconds getting there: what stood on it lets go then.
+    const upward = b.crossUp > 0.5, first = upward && b.crossings === 1, when = upward ? b.crossT : s.t, at = this.flown.at(when) || this.flown.newest;
+    if (s.t - when > 1.5 || this.step > 1.5 || ctx.state.skipping) return;   // gone by in a skip, or at a hundredfold: no show for it
     // A passage is one that comes from under Mach 1: a craft that hangs on it, a thousandth over and a thousandth under, does not
     // boom each time. The whole of it for a hundredth under, and for one that comes some seconds after the last.
-    const dip = 1 - this.least, k = (dip > 0.010 ? 1 : 0.45 * smooth(0.001, 0.010, dip)) * (b.crossT - this.lastFull < 2 ? 0.4 : 1), air = airOf(b.crossQbar, heightOver(at.P));
+    const dip = 1 - this.least, k = (dip > 0.010 ? 1 : 0.45 * smooth(0.001, 0.010, dip)) * (when - this.lastFull < 2 ? 0.4 : 1), air = airOf(b.crossQbar, heightOver(at.P));
     this.least = upward ? 2 : this.least;
-    this.event = { t: b.crossT, up: upward, first, words: machWords(b), k, air, run: this.run, frame: { P: at.P, fwd: ctx.axes.fwd, down: ctx.axes.down, right: ctx.axes.right, wind: at.wind } };
+    this.event = { t: when, up: upward, first, words: machWords(b), k, air, run: this.run, frame: { P: at.P, fwd: ctx.axes.fwd, down: ctx.axes.down, right: ctx.axes.right, wind: at.wind } };
     if (k * air < 0.05) return;
     if (upward && k > 0.9) this.lastFull = b.crossT;
     this.things(ctx);
     // up: the nose's shell and the tail's. Down: what stood on the craft lets go, once, and softer
-    this.shells = (upward ? LET_GO : [{ ...LET_GO[0], k: 0.4 }]).map((l) => ({ ...l, t: b.crossT + l.after, hard: l.k * k * air, on: false, c: null, r: 0, wind: at.wind, hit: false }));
+    this.shells = (upward ? LET_GO : [{ ...LET_GO[0], k: 0.4 }]).map((l) => ({ ...l, t: when + l.after, hard: l.k * k * air, on: false, c: null, r: 0, wind: at.wind, hit: false }));
   },
 
   // The two shells: let go each at its hour where its end of the craft then is, going out at the speed of sound in the air, and over
