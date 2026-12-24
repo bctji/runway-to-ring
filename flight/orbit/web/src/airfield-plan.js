@@ -63,3 +63,13 @@ export function boards(lat, lon) {
   }
   return out;
 }
+
+// Triangles lying on the ground (x east, y up, z south, three corners after one another), each wound to face up. On a thing of two sides
+// three.js turns the normal of one that faces down, toward the ground's own light: half of the tar and of its chevrons lay black.
+export function faceUp(v) {
+  for (let i = 0; i < v.length; i += 9) {
+    const up = (v[i + 5] - v[i + 2]) * (v[i + 6] - v[i]) - (v[i + 3] - v[i]) * (v[i + 8] - v[i + 2]);
+    if (up < 0) for (let k = 0; k < 3; k++) [v[i + 3 + k], v[i + 6 + k]] = [v[i + 6 + k], v[i + 3 + k]];
+  }
+  return v;
+}
