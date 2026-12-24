@@ -49,7 +49,7 @@ const char* const NAMES[] = {"none", "the take-off", "straight up", "the stand",
 
 // What the craft did in one figure, from the readouts alone.
 struct Did {
-    double secs, attack, up, down, alongIn, alongOut, spun[3], round, bank, tail, sink, slow, high, low, still, flatSecs, from;
+    double secs, attack, up, down, alongIn, alongOut, spun[3], round, bank, tail, sink, slow, high, low, still, flatSecs, from, out;
     int flown;
 };
 
@@ -57,7 +57,7 @@ struct Did {
 struct Flown { Did did[OC_SHOW_HOME + 1]; double secs, far, low, most; bool ended; };
 Flown fly(const std::function<bool()>& stop = nullptr) {
     Flown r{};
-    for (Did& d : r.did) d = Did{0, 0, -90, 90, 0, 0, {0, 0, 0}, 0, 0, 0, 0, 1e9, -1e9, 1e9, 0, 0, 0, 0};
+    for (Did& d : r.did) d = Did{0, 0, -90, 90, 0, 0, {0, 0, 0}, 0, 0, 0, 0, 1e9, -1e9, 1e9, 0, 0, 0, 0, 0};
     r.low = 1e9;
     const double t0 = get(OC_T);
     int was = -1;
@@ -78,7 +78,7 @@ Flown fly(const std::function<bool()>& stop = nullptr) {
         if (stop && stop()) return r;
         if (f < 0) { was = -1; continue; }
         Did& d = r.did[f];
-        if (f != was) { was = f; ++d.flown; d.alongIn = oc::dot(way0, along); hdg = get(OC_HDG_DEG); d.from = h0 = get(OC_ALT); }
+        if (f != was) { was = f; ++d.flown; d.alongIn = oc::dot(way0, along); hdg = get(OC_HDG_DEG); d.from = h0 = get(OC_ALT); d.out = std::hypot(get(OC_SITE_E) - show(OC_SHOW_CENTRE_E), get(OC_SITE_N) - show(OC_SHOW_CENTRE_N)); }
         d.secs += OC_DT;
         d.attack = std::fmax(d.attack, tv(OC_TV_ATTACK_DEG));
         const double nose = std::asin(oc::clampd(oc::dot(oc::rot(oc::g.q, {1, 0, 0}), L0.up), -1, 1)) * oc::R2D;
@@ -184,8 +184,33 @@ void fromTheAirAndInAWind() {
         longest = std::fmax(longest, r.secs);
     }
     std::printf("  %d of 9 begun in the air: the longest %.0f s, %.0f m from the middle at most, every figure within %.0f m of the height it began at\n", flown, longest, far, off);
+    // and from miles away: it comes back over the field before it flies any of them
+    int away = 0;
+    double furthest = 0;
+    for (double bearing : {0.0, 90.0, 200.0, 310.0}) for (double km : {6.0, 13.0}) {
+        oc_reset(LAT, LON, HDG);
+        CHECK(oc_scene(OC_SCENE_AEROBATICS) == 1, "nothing over Dallas");
+        oc::State& s = oc::g;
+        const V3 at = oc::unit(s.r + oc::site.n * (std::cos(bearing * oc::D2R) * km * 1000) + oc::site.e * (std::sin(bearing * oc::D2R) * km * 1000)) * (oc::RE + 1500);
+        const V3 up = oc::unit(at), over = oc::localOf(s).east, fwd = oc::unit(over - up * oc::dot(over, up)), y = oc::cross(up * -1.0, fwd);
+        s.r = at;
+        s.v = oc::cross(V3{0, 0, oc::WE}, s.r) + fwd * 140;
+        s.q = oc::fromAxes(fwd, y, oc::cross(fwd, y));
+        s.w = {0, 0, 0};
+        oc_step(1);
+        oc_auto(OC_AUTO_SHOW);
+        const Flown r = fly();
+        const int before = failures;
+        CHECK(r.ended && r.secs < 420, "%.0f km off at %.0f: ended %d after %.0f s", km, bearing, r.ended, r.secs);
+        for (int f = OC_SHOW_COBRA; f < OC_SHOW_HOME; ++f) {
+            CHECK(r.did[f].flown == 1 && r.did[f].out < 3000, "%.0f km off at %.0f: %s flown %d times, %.0f m from the middle", km, bearing, NAMES[f], r.did[f].flown, r.did[f].out);
+            furthest = std::fmax(furthest, r.did[f].out);
+        }
+        if (failures == before) ++away;
+    }
+    std::printf("  %d of 8 begun 6 and 13 km away: no figure begun more than %.0f m from the middle\n", away, furthest);
     int windy = 0;
-    for (unsigned seed : {3u, 8u, 21u}) {
+    for (unsigned seed : {3u, 5u, 8u, 9u, 15u, 21u}) {   // the slowest of forty among them
         oc_reset(LAT, LON, HDG);
         oc_wind(seed, 1.5);
         oc_auto(OC_AUTO_SHOW);
@@ -197,7 +222,7 @@ void fromTheAirAndInAWind() {
         if (failures == before) ++windy;
         far = std::fmax(far, r.far);
     }
-    std::printf("  %d of 3 through winds between a light day and a moderate one, %.0f m from the middle at most\n", windy, far);
+    std::printf("  %d of 6 through winds between a light day and a moderate one, %.0f m from the middle at most\n", windy, far);
 }
 
 // Space, at any moment of it: the stick is the person's, with the same law under it; and let alone, or with the mode
@@ -300,26 +325,15 @@ void hashCoversTheDisplay() {
     oc::g = was;
 }
 
-// Twice, the display is the same to the bit; and stopped at every second of it, with another display flown in between, it
+// Twice, the display is the same to the bit; and stopped three times in every second of it, another display flown in between, it
 // goes on as the straight one did, and from a few of them to where the straight one ends.
 void theSameTwiceAndResumed() {
-    const int N = 11000, EVERY = 50, ON = 150;
-    struct Stop { oc::State s; oc::Controls hands; };
-    std::vector<Stop> stops;
-    std::vector<unsigned> hashes;
+    const int EVERY = 15, N = 733 * EVERY, BACK = 10;   // steps between the stops; and each taken up again ten stops on, three seconds
+    struct Stop { oc::State s; oc::Controls hands; int at; };
+    auto take = [](const Stop& k) { oc::g = k.s; oc::hands = k.hands; };
     unsigned end[2];
     double flown[OC_COUNT];
-    for (unsigned& e : end) {
-        stops.clear();
-        hashes.clear();
-        oc_reset(LAT, LON, HDG);
-        oc_auto(OC_AUTO_SHOW);
-        for (int i = 0; i < N; ++i) {
-            if (i % EVERY == 0) { stops.push_back({oc::g, oc::hands}); hashes.push_back(oc_hash()); }
-            oc_step(1);
-        }
-        e = oc_hash();
-    }
+    for (unsigned& e : end) { oc_reset(LAT, LON, HDG); oc_auto(OC_AUTO_SHOW); oc_step(N); e = oc_hash(); }
     std::memcpy(flown, oc_out(), sizeof flown);
     CHECK(end[0] == end[1] && get(OC_AUTO) == OC_AUTO_SHOW, "%08x and %08x", end[0], end[1]);
     oc_reset(LAT, LON, HDG);
@@ -327,21 +341,33 @@ void theSameTwiceAndResumed() {
     oc_auto(OC_AUTO_SHOW);
     CHECK(there == 1 && get(OC_AUTO) == OC_AUTO_SHOW, "no other display to fly in between");
     const oc::State other = oc::g;   // from the air: flown for a while, whatever its crew might remember outside the state is of this one
-    int differ = 0, far = 0, farDiffer = 0;
-    for (size_t k = 0; k + ON / EVERY < stops.size(); ++k) {
-        oc::g = other;
-        oc_step(60);
-        oc::g = stops[k].s;
-        oc::hands = stops[k].hands;
-        oc_step(ON);
-        if (oc_hash() != hashes[k + ON / EVERY]) ++differ;
-        if (k % 37 != 5) continue;
-        oc_step(N - (int)k * EVERY - ON);
-        ++far;
-        if (oc_hash() != end[0] || std::memcmp(flown, oc_out(), sizeof flown) != 0) ++farDiffer;
+    std::vector<Stop> last(BACK), few;
+    int stops = 0, differ = 0, astray = 0;
+    oc_reset(LAT, LON, HDG);
+    oc_auto(OC_AUTO_SHOW);
+    for (int k = 0; k * EVERY < N; ++k) {
+        const Stop here{oc::g, oc::hands, k * EVERY};
+        if (k >= BACK) {
+            const unsigned h = oc_hash();
+            oc::g = other;
+            oc_step(60);
+            take(last[k % BACK]);
+            oc_step(BACK * EVERY);
+            ++stops;
+            if (oc_hash() != h) ++differ;
+            take(here);
+        }
+        last[k % BACK] = here;
+        if (k % 123 == 17) few.push_back(here);
+        oc_step(EVERY);
     }
-    std::printf("  hash %08x; stopped at %zu places and flown on three seconds, %d go elsewhere; at %d of them to the end, %d end elsewhere\n", end[0], stops.size() - ON / EVERY, differ, far, farDiffer);
-    CHECK(differ == 0 && farDiffer == 0 && far >= 5, "%d and %d of %d", differ, farDiffer, far);
+    for (const Stop& k : few) {
+        take(k);
+        oc_step(N - k.at);
+        if (oc_hash() != end[0] || std::memcmp(flown, oc_out(), sizeof flown) != 0) ++astray;
+    }
+    std::printf("  hash %08x; stopped at %d places and flown on three seconds, %d go elsewhere; at %zu of them to the end, %d end elsewhere\n", end[0], stops, differ, few.size(), astray);
+    CHECK(differ == 0 && astray == 0 && stops > 700 && few.size() >= 5, "%d and %d of %d", differ, astray, stops);
 }
 
 struct Test { const char* name; void (*fn)(); };

@@ -4,7 +4,7 @@
 // ahead to orbit and to the burn (return-view.js), a frame a thirtieth of a second. MIT.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -82,6 +82,9 @@ test('the whole tour flies: runway, orbit, the hub, the floor, down into the ope
   assert.equal(Math.round(r.core.ret.phase), RET_PH.stopped);
   assert.ok(Math.abs(r.core.ret.stopOff) < 23, 'on the runway');
   assert.equal(Math.round(r.touch.tdVerdict), DECK_V.landed, 'and landed on a pad on the way');
+  // the page's title gives its length in words: put right there when it changes
+  const minutes = ['twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen'][Math.round(r.wall / 60) - 12];
+  assert.ok(readFileSync(join(here, '..', 'index.html'), 'utf8').includes(`home again in ${minutes} minutes`), `it takes ${(r.wall / 60).toFixed(1)} minutes, and the title says otherwise`);
   const autoland = Math.round(r.core.autoland.refused) !== AL_NO.built;
   if (autoland) {
     assert.ok(Math.abs(r.touch.noon) < 32 && r.touch.sunlit, `it touches down by day, before the Ring goes into the Earth's shadow: at ${r.touch.tdT.toFixed(0)} s, the deck's noon ${(-r.touch.noon).toFixed(0)} s before`); assert.ok(!r.commands.includes('deck'), 'by the autoland'); for (const v of ['chase', 'cockpit', 'from the Ring']) assert.ok(r.views.has(v), v); assert.ok(r.titles.includes('Into the air')); }

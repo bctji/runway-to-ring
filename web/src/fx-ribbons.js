@@ -33,7 +33,7 @@ const FRAG = /* glsl */ `
   void main() {
     vec2 n = texture(uNoise, vec3(vMake.y / (vMake.x * 10.0 + 14.0), vAcross * 0.17 + 0.3, vMake.y * 0.0007 + 0.4)).rg - 0.5;
     float r = abs(vAcross + vMake.w * n.x * 0.9) * (1.0 + vMake.w * n.y * 1.2);
-    float a = vTint.a * max(0.0, exp(-r * r * 4.5) - 0.011) * (1.0 + vMake.w * n.x * 1.4) * smoothstep(1.0, 0.8, abs(vAcross));
+    float a = vTint.a * max(0.0, exp(-r * r * 4.5) - 0.011) * (1.0 + vMake.w * n.x * 1.4) * (1.0 - smoothstep(0.8, 1.0, abs(vAcross)));
     gl_FragColor = vec4(vTint.rgb * a, a * (1.0 - vMake.z));
     #include <tonemapping_fragment>
     #include <colorspace_fragment>

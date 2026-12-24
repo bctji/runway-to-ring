@@ -190,6 +190,10 @@ void ringAirWriteOut(const State& s) {
     V3 vAir;
     out[OC_RA_INSIDE] = ringAirAt(s, t, s.r, a, &vAir) ? 1 : 0;
     out[OC_RA_SIGMA] = a[OC_AIR_SIGMA];
+    V3 turn;
+    const Local floor = ringFloor(s, Local{}, &turn);
+    out[OC_RA_PITCH_DEG] = floor.pitch * R2D;
+    out[OC_RA_BANK_DEG] = floor.roll * R2D;
     out[OC_RA_PRESSURE] = a[OC_AIR_PRESSURE];
     out[OC_RA_AIRSPEED] = norm(s.v - vAir);
     out[OC_RA_WIND] = s.ringAir.wind;
