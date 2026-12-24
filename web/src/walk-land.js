@@ -11,6 +11,7 @@
 //                    { s, c, r, h0, h1 }                  a post
 //                    { kind: 'bridge', s, c, turn, l, w, h0, h1 }   a way over water, h0 up at its ends and h1 at its crown
 
+import { DECK_ANGLE, HALF_S, RF, WALK_HANGAR, standing } from './ring-deck-plan.js';
 import { SOLID, SOLID_FIELDS, WALK } from './walk-core.js';
 import { HALF, S_RIM, wrapPi } from './walk-math.js';
 
@@ -57,6 +58,21 @@ export function solidsOf(list, i, j) {
   for (let k = 0; k < n; k++) data.set(fieldsOf(near[k]), k * FIELDS);
   return { data, n, left: near.length - n };
 }
+
+// What stands on the flight deck (ring-deck-plan.js has the list, for the walk to walk round), as a plan's solids: the fences, the
+// crates, the sheds, the tanks, posts and trestles. Not what is over a head, nor the walk's own hangar, which the core has. Of a
+// parked craft its body, for its box holds its wings, and somebody would walk into nothing under them.
+const HEAD = 2.2, BODY = 2.6;
+let deckThings = null;
+export function deckSolids(s0, s1) {
+  deckThings ||= standing().filter((b) => b.h0 < HEAD && !(b.what === 'shed' && b.s0 >= WALK_HANGAR.s0 && b.s1 <= WALK_HANGAR.s1 && b.c0 >= WALK_HANGAR.c0 && b.c1 <= WALK_HANGAR.c1))
+    .map((b) => ({ kind: b.what, turn: 0, s: DECK_ANGLE * RF + (b.s0 + b.s1) / 2, c: (b.c0 + b.c1) / 2, l: b.what === 'craft' ? 2 * BODY : b.s1 - b.s0, w: b.c1 - b.c0, h0: b.h0, h1: b.h1 }));
+  const mid = (s0 + s1) / 2, half = (s1 - s0) / 2;
+  return deckThings.filter((q) => Math.abs(wrapPi(((q.s - mid) / S_RIM) * 2 * Math.PI) * (S_RIM / (2 * Math.PI))) < half + q.l / 2);
+}
+// A plan with the deck's things among its solids, and nothing else of its own over the deck, where none of the land is drawn.
+const offDeck = (q) => Math.abs(wrapPi(q.s / RF - DECK_ANGLE)) * RF > HALF_S;
+export const withDeck = (plan) => plan && { groundAt: (s, c) => plan.groundAt(s, c), wetAt: (s, c) => plan.wetAt(s, c), solids: (s0, s1) => plan.solids(s0, s1).filter(offDeck).concat(deckSolids(s0, s1)) };
 
 export class LandTeller {
   // walk: a WalkCore; plan: as above, or null: then nothing is told, and off the deck the land is bare floor

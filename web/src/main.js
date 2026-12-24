@@ -649,6 +649,7 @@ async function main() {
       camera.updateProjectionMatrix();
       if (sky === ALL) renderer.render(far, camera);
       else if (sky) within(renderer, sky, () => renderer.render(far, camera));
+      if (sky) for (const f of FEATURES) if (f.under) f.under(ctx);   // what lies on the Earth and in the air under the near things
       let cast = false;
       for (const slice of slices) {
         // the shadow map is drawn with the near scene, which has what throws one; once, however many slices it is drawn in

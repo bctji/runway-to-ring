@@ -155,6 +155,14 @@ export function returnHud(r, s, narrow = false) {
   return lines;
 }
 
+// What is said of a touchdown on 17C by hand, once: how it went, before its numbers. Nothing of one beside the runway, or far off
+// along it. Soft, firm and hard are an airliner's: 1.5 m/s is a good landing, 3 a firm one.
+export function touchText(r) {
+  if (!(r.touched > 0) || Math.abs(r.tdOff) > 30 || r.tdAlong < -60 || r.tdAlong > 3400) return '';
+  const how = r.tdSink < 1.5 ? 'Down, and softly' : r.tdSink < 3 ? 'Down, firmly' : 'Down, and hard', off = Math.abs(r.tdOff);
+  return `${how}: ${r.tdSink.toFixed(1)} m/s, ${r.tdAlong.toFixed(0)} m past the threshold, ${off < 1.5 ? 'on the line' : `${off.toFixed(0)} m ${r.tdOff >= 0 ? 'right' : 'left'} of the line`}`;
+}
+
 // ---- the feature (features.js) ------------------------------------------------------------------
 
 const AT_DOCK = 0;   // orbit_dock.h: OC_DOCK_DOCKED, the first of the docking's readouts
@@ -237,6 +245,10 @@ export const ret = {
 
   update(ctx) {
     const core = ctx.core, r = this.r, s = core.s;
+    if (r.tdT !== this.saidTd) {
+      if (r.tdT > 0 && this.saidTd !== undefined && Math.round(s.auto) === ctx.AUTO.off && touchText(r)) ctx.say(touchText(r));
+      this.saidTd = r.tdT;
+    }
     const h = homewardNext(this.homeward, {
       auto: Math.round(s.auto), phase: Math.round(r.phase), t: s.t, lastT: this.lastT, onGround: s.onGround, alt: s.alt, lastPhase: this.homePhase,
     }, ctx.AUTO);
@@ -274,9 +286,11 @@ export const ret = {
 
   status(ctx) {
     const auto = Math.round(ctx.core.s.auto);
+    // stopped after a landing by hand: what is next is not the take-off's first line, B, but to see it again; until the power comes up
+    if (auto === ctx.AUTO.off && this.r.stopped > 0.5 && ctx.core.s.tas < 2 && ctx.input.hands.throttle < 0.1 && touchText(this.r)) return returnStatus({ ...this.r, phase: RET_PH.stopped }, ctx.core.s, { touch: this.touch });
     if (auto === ctx.AUTO.off && this.homeward) {   // the pilot flying home: the hand's own line, and how to hand it back
       const own = status(ctx.core.s, ctx.state.warp, this.touch, ctx.input.hands);
-      return { line: own.line, hint: own.hint || `${this.touch ? 'CREW' : 'Space'}: the crew flies home from here` };
+      return { line: own.line, hint: own.hint.replace('goes on from here', 'flies home from here') || `${this.touch ? 'CREW' : 'Space'}: the crew flies home from here` };
     }
     if (auto !== ctx.AUTO.return) return null;
     return returnStatus(this.r, ctx.core.s, { touch: this.touch, skipping: this.skipping });

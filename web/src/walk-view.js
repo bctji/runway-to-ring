@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { DT } from './core.js';
 import { FEATURES } from './features.js';
 import { NO, PLACE, USE, WALK, WALK_OUT, WHERE, WalkCore } from './walk-core.js';
-import { LandTeller } from './walk-land.js';
+import { LandTeller, withDeck } from './walk-land.js';
 import {
   DOWN_S, RF, W, airWords, between, clamp, feltUp, inHall, ladderView, moving, outside, outward, ringDirToSite, ringFrame, ringToSite, siteDirToRing, skyWindow, spinward,
   readingFov, sunFor, surfaceAt, surfaceOn, throwSpeed, viewAxes, walkLines, FIRST_S, firstSteps, walkFew, walkLinesNarrow, walkStatus, wayOut,
@@ -193,7 +193,7 @@ function start(ctx, place) {
     if (!v.play) v.play = new BallPlay();
     if (!v.terminal) v.terminal = new Terminal();
     v.play.clear();
-    v.land = new LandTeller(v.core, v.world.plan || null);
+    v.land = new LandTeller(v.core, withDeck(v.world.plan) || null);
     v.land.round(o.s, o.c, Infinity);
     v.core.step(0);
   }
@@ -214,7 +214,7 @@ function start(ctx, place) {
   document.body.classList.add('walking');
   const use = ctx.hud && ctx.hud.touch ? 'USE' : 'E';
   const words = {
-    [PLACE.hatch]: 'Aboard the Ring: the hub\'s lobby, at three hundredths of a g. The lifts are ahead.', [PLACE.lift]: `In lift 1's car, at the hub. ${use}: ride down.`,
+    [PLACE.hatch]: 'Aboard the Ring: the hub\'s lobby, at three hundredths of a g. Follow the yellow line: the lift\'s door is round the far side.', [PLACE.lift]: `In lift 1's car, at the hub. ${use}: ride down.`,
     [PLACE.floor]: 'On the floor, at one g, by lift 1.', [PLACE.craft]: `Down on the deck, in the open air. The ladder, and ${use}, take you back aboard`,
   };
   say(ctx, words[place]);

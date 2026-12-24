@@ -6,7 +6,7 @@ up to date at each milestone; the newest state is under **Now**. When the push i
 
 ## Now
 
-*2026-12-24, 21:00 UTC.*
+*2026-12-24, 22:56 UTC.*
 
 **If you are the integrating session and your memory has just been summarised, do this first, in this order:** (1) read this whole file, the
 design and the briefs in `handoff/` (THE_GAME first; BOOM, DEEP_AIR, FREE_HANDS, MOUNTAINS, OCEAN) and `.lane/BRIEF.md`, and the owner's own words since the push began: `python3 -I
@@ -27,19 +27,30 @@ asked for four things, numbers 11 to 14 below. Each has a brief in `handoff/`, a
 | hands like a fighter's, and still no crash | `handoff/FREE_HANDS.md` | thrust-vectoring; the guard is looked after here |
 | pictures | | this session |
 
-**Released at 20:25: the guard's mending** (`orbit-sketch` bd0f5b3; the page is version 1798143931-69c9; a zip was sent). Native 413 of 413, page files 91 of 93. Good landings by hand are
-no longer flown away with, dives from space are seen in time, the tail has room at a hauled-up take-off.
+**Released at 21:33** (`orbit-sketch` 89c49e1; the page is version 1798148026-1c53; its zip is made): solid towers and the guard over them, the sunrise title, playtest's and the audit's mends. Native 440 of 440, page files 94 of 96 (the two known). 984 attack flights, one
+wreck (`attack land 90035`, thrust vectoring on a landing; free hands' mends close it). Before it, at 20:25, the guard's landings (bd0f5b3).
 
-**In hand, on `integration/wip`** (the main checkout), fa29d11: the solid towers and the guard over them; what stands and the water that moves behind one door, `groundHeight(place, t)`; the audit; playtest's first list; look's first handover (the sunrise title). The
-round on it runs since 20:55: `main-round.log`, `main-round/ctest.log`, `main-round/pages.txt` in the scratchpad (**do nothing heavy beside it:** the sound's renders and the walk's page have limits of 280 and 30 s and fall over; twice already).
-The round before it, on cec95a4, had caught two faults of mine in the guard, mended in 5860c07 (treetops taken for the ground held the nose down; the swivel let go too early).
+**The guest's package, second edition, was sent at 22:51** (`Spaceplane-for-Unreal-2.zip`, 68 MB, in the scratchpad; its folder is `pack/Spaceplane for Unreal 2`), with a reply to paste. It answers what the agent there asked for at 22:27: (1) the airport as files of its own
+(`unreal/tools/airport.mjs`); (2) the boom as 18 WAV files, 12 tables and `timeline.json` (`unreal/tools/boom-export.mjs`, on branch `wip/boom-export` until sonic-boom hands over, for it reads that lane's new modules), with a film; (3) the craft with its paint (unreal's `tools/craft/make.mjs`
+at 0b483af: 204 s here). And the newest core: the one in the first package was wrecked falling from 300 km at full power, and could miss a sharp ridge. That agent built `core/` with Visual Studio's compiler with no line changed, flies ten thousand dives over real terrain, and will send a list of what its compiler
+forces. What is not to be counted against the guard, as told to it: a tank that is or runs empty (under 15 s of thrust it plans a glide), and hopeless at the first step; apart: wheels down (sea and slopes count as a place to land), and what the core was never told of.
+What that project is stays out of this repository.
 
-- To do before it is released: green; the README's numbers of the guard from `build/Testing/Temporary/LastTest.log` (its section says 24 tests of 72a19cc's state, now 26 and `test_skyline`'s 12); the attacks of every kind (`attack.cpp`, `city.cpp`,
-  `holds.cpp`); a look at the towers from near by.
+**In hand: 7fa5414, the release candidate** (`integration/wip`; branch `next` in the main checkout `/home/user/a32x-cbt`, the same in the worktree `<scratchpad>/sky`, where it is built). On top of the release: free hands whole, **the Range**, **the Gulf with the great wave and the platform**, playtest's list, look's last handover (people), crews no
+longer held at the hub, the towers of the downtowns drawn from outside (they were inside out), a wreck that lies where it struck, the guard seeing a wave that comes to a craft hanging still (`comesUp`: by the clock, not by the way) and falls from space; the flight director out of the way of a stunt; START AT's cards for the Range and the Gulf (keys `-`, `=`), Shift-T or WAVE for the great wave.
+**Its gate runs on three machines since 22:55:** all of ctest here (`next-round/ctest.log`; 139 of its core parts were green on 07bcff2), half of the page files each with audit and playtest, who report. The page was started and looked at: title, Range. Green but for `earth-half` and `ring-far`: release it (Next, 1).
+
+**Three rules paid for today.** (1) Merge the commit a lane has reported, never its branch's head: it goes on working there. (2) Before a push to `integration/wip`: build whole (`round2.sh <orbit> <folder> 2 build`), then **start the page and look**: `probe.cjs "q=low" x.png`, and each new place (`&scene=range`, `&scene=gulf`), with
+`look-page.html` copied from `build-web/index.html`. `why.cjs <page> [query]` prints what it says while it fails. Three times today everybody pulled a head that did not build or did not start. (3) Nothing heavy beside a round.
+
+**Waiting to be merged, in this order:** the game lane's first handover (nerve, four jobs, the log; it is done and its gate runs; sound df8576c has nerve by ear and goes with it); sonic-boom (d0ad878 seen on film: the disc, the punch through it, the rings; its handover is asked for); ring-air's deep air with autoland's live way, autoland-display a2a2562 and
+craft-fx 1e195ab (which has the deep air's function in it); the mountains' second coat; ocean's third (spray, the walls at Mach 1, a shore, for north Louisiana is under water); speed. look makes a kit of people that run and hold on (asked at 22:14).
+
+- To do before it is released: the README's numbers of the guard; attacks over the Range and the Gulf (a host's hills: 9 flights, none lost, a step 1.8 ms on the mean and 59 at the most: mountains is to bound it); the page is 7.7 MB (the land sits in both cores).
 
 **Next**
 
-1. Finish and release what is in hand (above).
+1. Finish and release what is in hand (above); then the game lane's first handover (nerve, four jobs: due), the new boom, the deep air with its live autoland.
 2. **The boom's first film was sent to the owner at 20:27** (sonic-boom goes on with my list: streaks, torn cloud, the ring over the clouds, the camera's kick, then the other views). **Two pictures of the deep air's landing at 20:38**
    (autoland-display a2a2562 on ring-air 53df024, taken with `web/tools/rehearse.mjs out.png 27` and `64`; the solver's numbers in them are staged and the owner has been told). It waits for the autoland's readouts.
    **The game** (`handoff/THE_GAME.md`): lanes 21 mountains, 22 game, 23 ocean were begun at 20:50; first handovers due 22:20 to 22:50. The game lane builds on the other two and on thrust-vectoring's hover.
@@ -59,9 +70,7 @@ promises).
 **Known and open:** on a take-off flown by hand the drawn bells go 2.2 m into the runway half a second after lift-off, 0.5 m on the crew's (thrust-vectoring has the first;
 the second is fixed to the bit, so only the drawing or the camera can help); nothing has run on a real graphics card or through Direct3D; the readouts' panel covers the craft in a small window (`]` clears
 the view; with playtest); a craft lifted off the pad by hand reads "ON THE APPROACH", and the guard says "off the Ring's floor" of a wall too (both with
-autoland-display); the autoland taken up from the middle of something else can end in a wreck (`attack ring 7015 7016 1 crews`, `ring 7051 7052 1
-crews`; gap GK8; with autoland); **a crew called just off the hub's port is held by the Ring's guard for ever**, and an autoland given back far out lands off the pad (found by the unreal
-lane's tests at 20:13; with ring-air, first of all); slow landings by hand are still taken for a moment, for up to 4 s in a wind (GK12, audit); the first Mach 1 on Windows waits for the Ring's shaders to compile (with speed); the roofed Ring's deck not looked at since the merge; WebAssembly's own ctest not run on the last merges.
+autoland-display); the flight director takes 1.5 s in one step when a person takes over from the crew home near the Ring (`attack ring 1000 1001 1 crews`, at 76 s); slow landings by hand are still taken for a moment, for up to 4 s in a wind (GK12, audit); the first Mach 1 on Windows waits for the Ring's shaders to compile (with speed); the roofed Ring's deck not looked at since the merge; WebAssembly's own ctest not run on the last merges.
 
 **Tools of this session**, kept in `.lane/integration/` (their paths point at the scratchpad `/tmp/claude-0/s/508311917994/scratchpad`; on another machine set
 them anew at their tops):
@@ -123,6 +132,9 @@ them anew at their tops):
 18. (2026-12-24, 20:42) **A free hand: make the best game of it that you can; mountains, rivers, oceans, tidal waves, anything; be creative, go all out.** `handoff/THE_GAME.md` is what that comes to, `handoff/OCEAN.md` the sea and the wave. (Not Unreal here: they
    have the browser version's zip and take it to their Unreal project themselves; the package made for that, `CRAFT_PACKAGE.md`, is still to come, and they have been told that it is another thing than the zip they have.)
 
+19. (2026-12-24, 22:17) Keep going; the updated page when it is ready, and more screenshots.
+20. (2026-12-24, 22:27 and 22:36) For the guest's project: the airport, the boom and the paint as files, and one complete reply to paste (sent 22:51).
+
 Still open from November: a public repository of its own, `runway-to-ring`. The owner said yes. Only the owner can create it,
 in a form that the `offer_new_repository` tool shows them; then push `orbit-standalone:main` to it.
 
@@ -134,8 +146,8 @@ them with the `send_message` tool. A session that has stopped wakes when it gets
 | # | lane | session | merged | now (2026-12-24, 19:58) |
 |---|---|---|---|---|
 | 1 | ring-air | session_01E4nrbB2KEE26PEMHHnLJgg | 4cc1b34 | **at work**: the deep air; the function is c1041a3, the rest of the core follows |
-| 2 | autoland | session_01E4nrbABJgyGwqfFi4VRmtQ | 9105b34 | **at work**: refuse or survive a call from the middle of something; then the way down solved live |
-| 3 | thrust-vectoring | session_01E4nrb6cgKRBmS38BYLKFSs | 1937e7c | **at work**: free hands; then a hover anywhere on the Earth |
+| 2 | autoland | session_01E4nrbABJgyGwqfFi4VRmtQ | b6d5657 | **at work**: the way down solved as it is flown lands in still air (185 s, 592 kg, 0.25 m/s); in the strongest wind some go wild still |
+| 3 | thrust-vectoring | session_01E4nrb6cgKRBmS38BYLKFSs | 0e8878f | **at work**: free hands; then a hover anywhere on the Earth |
 | 4 | ring-scenery | session_01E4nrb9jXtxspXPP985d1FG | 1bf6184 | **waits for the owner's yes, typed in that session**: its machine will not let it commit its six files (the low tier's speed-ups, the walls in eight pieces) on anybody else's word, and nobody works round that; after it, the air as it is seen. The owner has been told |
 | 5 | craft-fx | session_01E4nrb6rdTbMdLaobe5Dcyk | cd51bde | **at work**: the vapour at Mach 1, the plume through the deep air |
 | 6 | earth | session_01E4nrb8YHhHC3RePXa1nM1N | 60d4943 | stopped |
@@ -149,13 +161,13 @@ them with the `send_message` tool. A session that has stopped wakes when it gets
 | 14 | ring-ground | session_01E4nrb7GX99GQTfLy2YDb4D | 3233ad3 | stopped; asks whether to go on |
 | 15 | guard | session_01E4nrb7gbyqMdk1kogj667y | 72a19cc | stopped, its memory nearly full: dear to wake; the integrating session keeps its files |
 | 16 | flight-deck | session_01E4nrbATKNBmwwGquDLXvwL | 6ae4633 | stopped |
-| 17 | playtest | session_01E4nrb9a5sW3DPM6uo1nvgR | f78f8d9 | **at work**: the first person to play it whole, on a laptop's window; fixes what is small |
+| 17 | playtest | session_01E4nrb9a5sW3DPM6uo1nvgR | 2af028e | done; plays the game lane's first four jobs when they come, then stops |
 | 18 | speed | session_01E4nrb85Pw8JSTDqMZUnL9M | | **at work**: cost per tier and place against 8acf1c7, a laptop's medium above all |
 | 19 | audit | session_01E4nrb7YgEcUTaWdtS8Mftp | 178a1c9 | done and stopped; left open: G91, G92 (the air past the stall over Mach 1, with thrust-vectoring), G93 (which wing is the craft's, 150 or 283 m2), three old numbers in the manual (`guide/guide.html` 312, 390, 417) |
 | 20 | look | session_01E4nrbBAKBnMPZSn7q5yziA | 2346eac | **at work**: one kit of people for deck, town, mountains and sea; then it stops |
-| 21 | mountains | session_01E4nrb6UUTLowTRLNwG9URK | | **at work** since 20:50: the Range, `handoff/MOUNTAINS.md` |
+| 21 | mountains | session_01E4nrb6UUTLowTRLNwG9URK | 75aa94a | **at work** since 20:50: the Range, `handoff/MOUNTAINS.md` |
 | 22 | game | session_01E4nrb8yDe111BcNmJphWvv | | **at work** since 20:50: nerve and the log of jobs, `handoff/THE_GAME.md`; it has `scenes*.js`, `front*.js`, `challenges*.js`, `core/scene.cpp` now |
-| 23 | ocean | session_01E4nrb8M6kpxhESAZd2w3Un | | **at work** since 20:50: the sea, the platform, the great wave, then the storm, `handoff/OCEAN.md` |
+| 23 | ocean | session_01E4nrb8M6kpxhESAZd2w3Un | c94880b | **at work** since 20:50: the sea, the platform, the great wave, then the storm, `handoff/OCEAN.md` |
 
 Who owns which file is in every lane's brief: ring-air has `core/ring_air.*`, `core/dock.cpp`, `deckBand()` and the gear's
 contact in `core/deck.cpp`, the air in `localOf` and `deriv`; autoland `core/autoland.*`, the rest of `core/deck.cpp`,
@@ -194,7 +206,7 @@ walk after ring-ground; sound; the manual last.
 2. Decide whether the open Ring is the page's default (the core's stays roofed, so its hashes stand).
 3. Release: README, the pull request's text (https://github.com/bochen2029-pixel/a32x-cbt/pull/1, a draft: never merged
    without the owner's word), the hosted page (https://claude.ai/artifact/PB6pcca87oqNiikJSXQRbo, slug
-   b3921353-b829-4240-ae83-b213319c961a, base version for the next update 1798143931-69c9; never while a key on the page answers
+   b3921353-b829-4240-ae83-b213319c961a, base version for the next update 1798148026-1c53; never while a key on the page answers
    "not built yet"), the manual's final plates and PDF,
    `node flight/orbit/tools/standalone.mjs --force` and `orbit-standalone`, the handoff zip (its canon file,
    `ARCHITECTURE.md`, is only in the zip the owner has).

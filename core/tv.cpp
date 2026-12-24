@@ -368,6 +368,39 @@ double forThePull(const State& s, const Local& L, double wing, double lever) {
     return std::fmin(1.0, lever + wing * (costs * eased(lost / 10 + 1) + clampd(lost / 30, 0, 1)));
 }
 
+// ---- the tail, taking off -----------------------------------------------------------------------
+
+const double TAIL_BACK = 17.8, TAIL_DOWN = 1.05, TAIL_SIDE = 1.3;   // m: the bells' mouths, behind the centre of mass, under it and to each side (deck.cpp's hard points)
+const double TAIL_KEEPS = 0.12, TAIL_GAIN = 4.0, TAIL_SOON = 0.25;  // m over the runway, 1/s, and s: how long the nose goes on turning once it is asked to stop
+const double TAIL_CLEAR = 6.0;                                      // m: with the bells this high the craft has left
+
+// How high the bells are over the ground.
+double tailOver(const State& s, const Local& L) {
+    const V3 up = irot(s.q, L.up);
+    return L.alt - hillAt(s.r, timeOf(s)) - TAIL_BACK * up.x + TAIL_DOWN * up.z - TAIL_SIDE * std::fabs(up.y);
+}
+
+}   // namespace
+
+// A person takes off: the drive opened on the wheels, until the bells are clear or the drive is shut again. A landing is not one, nor a
+// bounce: there a flare needs the nose as high as it goes.
+void tvLeaves(State& s, const Local& L) {
+    TvState& k = s.tv;
+    if (!k.free) return;
+    if (s.onGround && hands.throttle > 0.4 && !s.deck.onDeck) k.leaves = 1;
+    else if (k.leaves && (hands.throttle < 0.2 || L.inRing || tailOver(s, L) > TAIL_CLEAR)) k.leaves = 0;
+}
+
+// The nose let up no faster than the bells have room to come down for, by the climb there is and the turning it has already. It never
+// asks the nose down: only that it wait.
+double tvTailLets(const State& s, const Local& L, double rate) {
+    if (!s.tv.leaves || rate <= 0) return rate;
+    const double lever = TAIL_BACK * std::cos(L.pitch), room = tailOver(s, L) + TAIL_SOON * (L.vs - lever * std::fmax(0.0, s.w.y)) - TAIL_KEEPS;
+    return std::fmin(rate, std::fmax(0.0, (TAIL_GAIN * room + std::fmax(0.0, L.vs)) / lever));
+}
+
+namespace {
+
 // ---- the law ------------------------------------------------------------------------------------
 
 // The mode's, or free hands': what is said of the wing in it is for those alone, and slow, or past the stall, they are one.
@@ -462,6 +495,7 @@ void fly(State& s, const Local& L, const Controls& h, double* throttle, bool fre
     answered(r, &wc);
     if (free) stiffen(s, L, pulls, &wc);
     wc = bounded(s, L, r, pulls, wc, LOAD_MAX, down);
+    if (free) wc.y = tvTailLets(s, L, wc.y);
     if (k.held == 2) k.hold = qunit(qmul(k.hold, Q{1, wc.x * OC_DT / 2, wc.y * OC_DT / 2, wc.z * OC_DT / 2}));
     if (L.inRing) {   // in the open Ring's air everything turns with the Ring: so does the attitude to keep, and the craft with it
         const V3 turn = rot(s.q, L.airTurn) * (OC_DT / 2);
@@ -585,7 +619,7 @@ bool tvPilot(State& s, const Local& L, double* throttle) {
         s.rcs = V3{clampd(hands.tx, -1, 1), clampd(hands.ty, -1, 1), clampd(hands.tz, -1, 1)} * RCS_ACC;
         return true;
     }
-    if (k.free) return freely(s, L, throttle);   // nothing to be brought back from: they have it as it is
+    if (k.free == OC_HANDS_FREE) return freely(s, L, throttle);   // nothing to be brought back from: they have it as it is
     return tvBack(s, L, throttle);
 }
 
@@ -603,11 +637,12 @@ bool tvBack(State& s, const Local& L, double* throttle) {
 }
 
 void tvYield(State& s, int why) {
-    const int on = s.tv.on, free = s.tv.free, calm = s.tv.calm;
+    const int on = s.tv.on, free = s.tv.free, calm = s.tv.calm, leaves = s.tv.leaves;
     s.tv = TvState{};
     s.tv.on = on;
     s.tv.free = free;
     s.tv.calm = calm;
+    s.tv.leaves = leaves;
     if (on) s.tv.why = why;
 }
 
@@ -633,7 +668,7 @@ void tvWriteOut(const State& s) {
     out[OC_TV_SWIVEL_DEG] = s.nozzle * R2D;
     out[OC_TV_HOVER] = tv::hover(s);
     out[OC_TV_HANDS] = k.free;
-    out[OC_TV_FREE] = flying && k.free && !k.on && !k.back && s.autoMode == OC_AUTO_OFF;
+    out[OC_TV_FREE] = flying && k.free == OC_HANDS_FREE && !k.on && !k.back && s.autoMode == OC_AUTO_OFF;
     out[OC_TV_WING] = L.inRing ? 1 : onWing(L);
     const double at = out[OC_TV_ATTACK_DEG];
     out[OC_TV_SHAKE] = L.inRing || L.mach > MACH_WHOLE ? 0 : eased((at - 25) / 9) * (1 - 0.7 * eased((at - 50) / 40)) * clampd(L.qbar / 6000, 0, 1);
@@ -643,7 +678,7 @@ void tvWriteOut(const State& s) {
 void tvHash(const State& s, unsigned& h) {
     const TvState& k = s.tv;
     if (!k.on && !k.flying && !k.free) return;
-    const double v[] = {(double)k.on, (double)k.flying, (double)k.why, (double)k.back, (double)k.hang, (double)k.held, (double)k.free, (double)k.calm, k.pace, (double)k.step, k.up, k.side, k.twist,
+    const double v[] = {(double)k.on, (double)k.flying, (double)k.why, (double)k.back, (double)k.hang, (double)k.held, (double)k.free, (double)k.calm, (double)k.leaves, k.pace, (double)k.step, k.up, k.side, k.twist,
                         k.stick.x, k.stick.y, k.stick.z, k.hold.w, k.hold.x, k.hold.y, k.hold.z, k.hangAlt, k.lever};
     hashDoubles(h, v, sizeof v / sizeof v[0]);
 }
@@ -654,15 +689,16 @@ extern "C" {
 
 void oc_tv(int on) {
     oc::TvState& k = oc::g.tv;
-    if (k.on && !on && k.flying && k.free) k.back = 1;   // free hands need no way back: but the key is how one is asked for
+    if (k.on && !on && k.flying && k.free == OC_HANDS_FREE) k.back = 1;   // free hands need no way back: but the key is how one is asked for
     k.on = on ? 1 : 0;   // switched off past the stall, the way back flies on (tvBack)
     if (!k.flying) oc::tvYield(oc::g, OC_TV_NO_NONE);
     oc::writeOut();
 }
 
 void oc_hands(int law) {
-    oc::g.tv.free = law == OC_HANDS_FREE ? OC_HANDS_FREE : OC_HANDS_CALM;   // calm again past the stall, the craft is brought back first (tvBack)
-    if (!oc::g.tv.free) oc::g.tv.calm = 0;
+    oc::g.tv.free = law == OC_HANDS_FREE || law == OC_HANDS_EASY ? law : OC_HANDS_CALM;   // calm again past the stall, the craft is brought back first (tvBack)
+    if (law != OC_HANDS_FREE) oc::g.tv.calm = 0;
+    if (!oc::g.tv.free) oc::g.tv.leaves = 0;
     oc::writeOut();
 }
 

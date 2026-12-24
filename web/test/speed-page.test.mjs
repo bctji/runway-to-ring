@@ -63,7 +63,7 @@ for (const tier of ['low', 'medium']) test(`${tier}: the first picture, the clim
       return { up, made: m.log.filter((e) => e.frame > from && e.kind === 'program').map((e) => `${e.name} for ${e.who}`), left: o.warmer.leftOut - out };
     });
     assert.deepEqual(late, { up: true, made: [], left: 0 });
-    for (const scene of ['deck', 'entry', 'final', 'approach', 'aerobatics', 'runway']) {
+    for (const scene of ['deck', 'entry', 'final', 'approach', 'range', 'gulf', 'aerobatics', 'runway']) {
       await p.evaluate((name) => window.orbitSketch.command(`scene-${name}`), scene);
       assert.ok(await p.evaluate(() => window.drawn()), `${scene} is drawn`);
       await p.evaluate(() => window.idle(25));

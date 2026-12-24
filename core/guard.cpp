@@ -38,10 +38,19 @@ const double CARRY_ALL = 3.0, CARRY_NONE = LOAD; // none once it gives all the c
 const double CLIMB_OVER = 6;                     // m/s faster up than it need be, at which the swivel is let go
 const double SHUT = 1.2, SHUT_PATH = -0.25;      // the drive shut diving steeper than this sine at over this many times the speed the wing needs for LOAD
 // Slow or sideways there are two ways out, by the wing and on the drive, and which has the craft first can be all the
-// difference. So there are three to try, the next only where the one before does not do: g the wing must be able to give for
+// difference. So there are several to try, the next only where the one before does not do: g the wing must be able to give for
 // its law to have the craft, and whether it has it going sideways or backward too, and turns the nose into the wind first.
-struct Way { double wing; bool inward; };
-const Way WAYS[] = {{1.0, true}, {3.0, false}, {0.4, true}};
+// The last is for a craft that falls out of space: broadside to the wind, on the drive, until it comes down no faster than the third number, m/s,
+// whatever the wing would give. The wing is asked for LOAD at the most, and to stop three and a half kilometres a second in the thirty of air there
+// are takes twenty g: across the wind the air gives that by itself.
+// And one for between walls: wings level first and only then the pull (its last two numbers, as OPENS and OPEN), for a pull begun while the craft still rolls
+// upright goes sideways, into a wall that the roll by itself would never have touched. (Without it a roll in a street of towers was taken from the
+// pilot 33 times in 34, and with nobody taking it none of the 34 touched one: the play-test, 2026-12-24.)
+struct Way { double wing; bool inward; double falls, opens, open; };
+const Way WAYS[] = {{1.0, true, 1e9, OPENS, OPEN}, {3.0, false, 1e9, OPENS, OPEN}, {0.4, true, 1e9, OPENS, OPEN}, {1.0, true, 250, OPENS, OPEN}, {1.0, true, 1e9, 0.80, 0.97}};
+const int ACROSS = 3, LEVEL_FIRST = 4;
+const double LEAN_LEAST = 0.2, NOSE_LEAVES = 8 * D2R;   // rad: how far ahead of straight up the thrust leans at the least while the craft climbs on it; and the pitch it goes ahead at
+const double BELLS_LIT = 0.3;                    // of the lever: the drive open enough for hands to turn the craft on it
 const double WING_FLIES = 1.7;                   // g: what the wing must be able to give for the craft to go back to a pilot
 const double WING_GLIDES = 1.8;                  // g: and for its law to fly with no drive to help it
 const double K_STAND = 3.0, STAND_RATE = 100 * D2R;   // on the drive: the thrust turned up, 1/s, and no faster
@@ -75,10 +84,12 @@ const double ROLL_FAST = 20, ROLL_SKID = 5 * D2R, ROLL_NOSE = -1.0 * D2R, ROLL_T
 
 // ---- chosen: the steps of the look ahead ---------------------------------------------------------
 
-const double WHOLE_TO = std::cos(ALPHA_BURST), SLIPS_TO = std::sin(20 * D2R);   // the wing flies whole short of this attack's cosine and this slip's sine (orbit_core.cpp, lostAt)
+const double WHOLE_TO = std::cos(ALPHA_BURST), WHOLE_FAST = std::cos(ALPHA_FAST), SLIPS_TO = std::sin(20 * D2R);   // the wing flies whole short of this attack's cosine and this slip's sine (orbit_core.cpp, lostAt)
 const double SWING = std::sin(tv::GIMBAL_MAX), SWIFT = tv::GIMBAL_RATE / tv::GIMBAL_MAX;   // the bells at their stops, by the sine; and how many times that they turn in a second
 const double BEND = 0.10;                        // rad: how far the craft or its path may turn in one
 const double STEP_LEAST = 0.05, STEP_MOST = 0.3, STEP_LAST = 0.03;   // s
+const double STEP_SWIFT = 400;                   // m/s: faster than this its longest step grows shorter as the speed grows: the wing takes up its load in tenths of a second there, and
+                                                 // in steps of three the look had it pulling two g more than it did (a hand held forward from the entry down, 2026-12-24: sixty metres short at 1,700 m/s)
 const double STEADY = 0.7, STEADY_SLIP = 0.3;    // rad/s and rad: turning or sliding faster than this a craft that climbs is not out of it yet
 const double REACH = 18.1;                       // m: no part of the craft is further from its centre of mass
 
@@ -101,8 +112,10 @@ double topFor(double sink) { return std::fmin(TOP_MOST, TOP + TOP_LEAD * std::fm
 // be flown between two. And the look follows its path through what stands, not only over it, and trusts that the less the further on.
 const double WITHIN_S = 6, WITHIN = 150, SIDE = 13, OVER = 21, STEEPLY = 3;   // s, m, m from the middle of the craft, m from its centre of mass over the roof, for the tail hangs down
 const double DOUBT = 0.006;                      // m of clearance not counted on for each m on the way there
+const double RUNS = 25, COMES_S = 12;           // m/s and s: slower than this it is rather the ground that comes to the craft, and it looks ahead by the clock, so long
 const double STAND_CLIMB = 40;                   // m/s: how fast it climbs out on the drive with walls about it
 const double WALLS = 60;                         // m: a wall this near is about it
+const double BESIDE = 90;                        // m of clearance under the middle of the craft, at and over which no wing of it can be in a hill, steep as they are
 const int AHEAD = 12;                            // how finely the readouts look along the way for the moment a wall takes the pilot's last way out
 const double NEAR_S = 9, NEAR = 400;             // s and m: how near a downtown it begins to look for its towers
 
@@ -157,14 +170,17 @@ struct Sky {             // what stays the same while it looks
     int plan, gear;      // what the recovery is after (OUT, LAND, GLIDE), and 1 with the wheels down
     int way;             // of WAYS
     int round;           // the way round it rolls when the lift is more than a right angle off upright: 1 right, -1 left, 0 not chosen yet
-    V3 place, east, north;   // where the look began, Earth-fixed, for the ground
+    V3 place, east, north, over;   // where the look began, Earth-fixed, for the ground, and up there
     int town;            // the downtown near enough to matter, or -1
     bool hills;          // whether the ground is anything but flat near enough to matter: mountains, a wave, a host's hills
+    double level;        // m: where it lies flat: nought, or over a sea that moves among its highest crests (sea.h)
+    bool water;          // which it then is: nothing is landed on it, but on a deck over it
     double t;            // the time the look began, for water moves
     double most;         // m: the highest that ground may be
-    V3 at, x, y, z;      // where the look began and its axes, in the start point's, for the towers
+    V3 at, x, y, z;      // where the look began and its axes, in the town's own, for its towers; with none near, in the start point's, for the trees
     bool bare;           // the houses and the trees left out of it: what is solid alone
     double needs;        // how steep the way has to be to pass over what is in it, height over distance; 0 with nothing in it
+    double comes;        // m/s: how fast it has to climb, being slow, for the ground not to come up at it; 0 if none does
 };
 
 double drive(const Ride& b) { return b.left > 0 ? b.thr * T_MAX : 0; }   // N
@@ -212,7 +228,7 @@ Feel feel(const Ride& b, const Sky& a) {
     f.c = vb.x / flat;
     f.slip = std::asin(clampd(f.through.y, -1, 1));
     V3 air, grip{1, 1, 1};
-    if (f.mach >= MACH_WHOLE || (f.c > WHOLE_TO && std::fabs(f.through.y) < SLIPS_TO)) {
+    if (f.c > (f.mach >= MACH_ENTRY ? WHOLE_FAST : WHOLE_TO) && std::fabs(f.through.y) < SLIPS_TO) {
         // The whole wing: the force model's own expressions (orbit_core.cpp: wholeWing, airMoment), without their sines and
         // cosines. With n the push square to the wing, the lift is its cosine part and the drag it brings its sine part.
         const double k = grab((f.mach - 1.5) / 3.5), as = std::fabs(f.s), per = 1 / (2 * f.tas);
@@ -286,7 +302,14 @@ Q turnedBy(V3 turn) {   // and back
 V3 placeOf(const Sky& a, V3 at) { return a.at + a.x * at.x + a.y * at.y + a.z * at.z; }
 V3 wayOf(const Sky& a, V3 way) { return a.x * way.x + a.y * way.y + a.z * way.z; }
 
-double hillUnder(const Sky& a, V3 at, double later) { return groundHeight(a.place + a.east * at.x + a.north * at.y, a.t + later); }   // m over the sphere, so many s after the look began
+V3 spotOf(const Sky& a, V3 at) { const V3 p = a.place + a.east * at.x + a.north * at.y; return p * ((RE + at.z) / norm(p)); }   // Earth-fixed
+double hillUnder(const Sky& a, V3 at, double later) { return groundKept(spotOf(a, at), a.t + later); }   // m over the sphere, so many s after the look began
+
+// m from the nearest of the craft's outermost points to the ground under it, no more than `most`: beside a wall a wing is nearer than the middle.
+double clearOfHill(const Sky& a, V3 at, Q q, double later, double most) {
+    const auto fixed = [&](V3 x) { return a.east * x.x + a.north * x.y + a.over * x.z; };
+    return clearOfHills(a.place + a.east * at.x + a.north * at.y, at.z, fixed(rot(q, {1, 0, 0})), fixed(rot(q, {0, 1, 0})), fixed(rot(q, {0, 0, 1})), a.t + later, a.gear ? -SCRAPE : 0, most);
+}
 
 // How steep its way has to be from here to pass over what stands in it.
 double needOf(const Ride& b, const Sky& a, double later) {
@@ -294,15 +317,32 @@ double needOf(const Ride& b, const Sky& a, double later) {
     const double fast = std::hypot(b.v.x, b.v.y), within = WITHIN_S * fast + WITHIN;
     double need = a.town < 0 ? 0 : overRoofs(a.town, placeOf(a, b.at), wayOf(a, b.v), within, SIDE, OVER);
     if (a.hills && fast > 0.5)
-        for (int i = 1; i <= 24; ++i) {
-            const double far = within * i / 24;
-            const double lacks = hillUnder(a, b.at + V3{b.v.x, b.v.y, 0} * (far / fast), later + far / fast) + OVER - b.at.z;
-            if (lacks > 0) need = std::fmax(need, lacks / far);
+        for (int i = 1; i <= 24; ++i) {   // the highest between each two places, for a sharp crest would stand between them unseen
+            const double far = within * i / 24, was = within * (i - 1) / 24;
+            const auto there = [&](double d) { const V3 at = b.at + V3{b.v.x, b.v.y, 0} * (d / fast); return a.place + a.east * at.x + a.north * at.y; };
+            const double lacks = groundHighest(there(was), there(far), a.t + later + far / fast, b.at.z - OVER) + OVER - b.at.z;
+            if (lacks > 0) need = std::fmax(need, lacks / ((far + was) / 2));
         }
     return need;
 }
+// How fast it has to climb, if it goes no faster than RUNS, for the ground to come no nearer than OVER, or than it is: a hillside it drifts at, and a
+// great wave, which comes to a craft that hangs still. (By the way it goes, height over distance, a craft with no way on it saw none coming: it settled
+// on an easy climb and leaned ahead for it, and the water came up twice as fast. The sea's tests found it, 2026-12-24.)
+double comesUp(const Ride& b, const Sky& a, double later) {
+    const V3 goes{b.v.x, b.v.y, 0};
+    if (!a.hills || dot(goes, goes) > RUNS * RUNS) return 0;
+    const double keeps = std::fmin(OVER, b.at.z - hillUnder(a, b.at, later));
+    double fast = 0;
+    for (int i = 1; i <= 16; ++i) {
+        const double t = COMES_S * i / 16;
+        fast = std::fmax(fast, (hillUnder(a, b.at + goes * t, later + t) + keeps - b.at.z) / t);
+    }
+    return fast;
+}
+// What is in its way, and what comes to it.
+void looksAbout(const Ride& b, Sky& a, double later) { a.needs = needOf(b, a, later); a.comes = comesUp(b, a, later); }
 // Whether the way it has clears all that by itself.
-bool passes(const Ride& b, const Sky& a) { return a.needs <= 0 || b.v.z > 1.02 * a.needs * std::hypot(b.v.x, b.v.y); }
+bool passes(const Ride& b, const Sky& a) { return (a.needs <= 0 || b.v.z > 1.02 * a.needs * std::hypot(b.v.x, b.v.y)) && (a.comes <= 0 || b.v.z > 1.02 * a.comes); }
 
 // How fast the recovery wants to be climbing, m/s, and into `push` what it takes to follow that, m/s2: away; or in a landing no
 // faster down than the flare can still take off before the wheels touch; or, with nothing to burn, along the glide that keeps
@@ -357,7 +397,7 @@ Ask pullOut(const Ride& b, const Sky& a, const Feel& f, double over, double time
     const double off = rises(b, a, f, over, &push) - b.v.z, most = std::sin(ATTACK);
     const double ease = clampd(EASE * std::sqrt(std::fmax(0.0, std::fmin(f.most.y, -f.least.y))), EASE_LEAST, EASE_MOST);
     const double hold = a.weight * std::sqrt(std::fmax(0.0, 1 - climbs * climbs)), pull = clampd(hold + push + ease * off, 0, LOAD * G0);
-    const double sine = sineFor(pull * a.mass / f.qS, f.mach, most) * grab((upright - OPENS) / (OPEN - OPENS));
+    const double sine = sineFor(pull * a.mass / f.qS, f.mach, most) * grab((upright - WAYS[a.way].opens) / (WAYS[a.way].open - WAYS[a.way].opens));
     const double cosine = std::sqrt(1 - sine * sine);
     double more = std::atan2(sine * f.c - cosine * f.s, cosine * f.c + sine * f.s);   // attack still to take up
     if (over < 25 && upright > 0.7) {   // near the ground the nose goes no higher than the tail has room for, unless it takes that to stay up
@@ -387,9 +427,10 @@ Ask pullOut(const Ride& b, const Sky& a, const Feel& f, double over, double time
 Ask standUp(const Ride& b, const Sky& a, const Feel& f, double time) {
     Ask k;
     const V3 u = f.up;
-    const bool walls = a.needs > 0 || (a.town >= 0 && amongTowers(a.town, placeOf(a, b.at), WALLS, OVER));
+    const bool walls = a.needs > 0 || a.comes > CLIMB_LEAST || (a.town >= 0 && amongTowers(a.town, placeOf(a, b.at), WALLS, OVER));
     const double lacks = a.weight + 1.5 * ((walls ? STAND_CLIMB : CLIMB_MOST) - b.v.z) - dot(f.force, u) / a.mass, gives = T_MAX / a.mass;
-    double lean = std::acos(clampd(lacks / gives, 0, 1));
+    // Once it climbs it always leans a little ahead: that costs a fiftieth of the lift, and brings it out of a hang going backward.
+    double lean = std::fmax(std::acos(clampd(lacks / gives, 0, 1)), LEAN_LEAST * grab(b.v.z / 2));
     V3 ahead = V3{1, 0, 0.3} - u * (u.x + 0.3 * u.z);   // the nose's way on the level; the belly's, with the nose straight up
     ahead = unit(ahead);
     if (walls) {   // with a wall about it there is no going ahead: up, and against the way it drifts
@@ -407,7 +448,9 @@ Ask standUp(const Ride& b, const Sky& a, const Feel& f, double time) {
     k.w = angle > 1e-9 ? turn * (toward(angle, gone(K_STAND * time) / time, STAND_RATE, stops) / angle) : V3{0, 0, 0};
     k.throttle = 1;
     const double straight = std::atan2(-u.z, u.x);   // the swivel that points the thrust straight up
-    k.nozzle = b.v.z > 0 && angle < 0.5 ? CARRY_MOST : clampd(straight, 0, CARRY_MOST);
+    // Climbing, the swivel takes the thrust ahead and the nose stays over the horizon. (Left out, it was the nose that had to go down for it: thirty
+    // degrees down, the climb lost, hauled up again, for as long as the wing took to have the craft.)
+    k.nozzle = b.v.z > 0 && angle < 0.5 ? clampd(PI / 2 - lean - NOSE_LEAVES, 0, CARRY_MOST) : clampd(straight, 0, CARRY_MOST);
     k.doing = OC_GUARD_DO_STAND;
     k.way = u;
     return k;
@@ -446,7 +489,7 @@ Ask noseIn(const Ride& b, const Feel& f, double time) {
 }
 
 Ask recovery(const Ride& b, Sky& a, const Feel& f, double over, double time) {   // over: m, the centre of mass over the ground; time: s, how long the ask will stand
-    if (f.wing > (a.plan == GLIDE ? WING_GLIDES : WAYS[a.way].wing)) {
+    if (f.wing > (a.plan == GLIDE ? WING_GLIDES : WAYS[a.way].wing) && (a.plan == GLIDE || b.v.z > -WAYS[a.way].falls)) {
         if (f.through.x > 0.5) {
             if (!a.round) a.round = roundFor(b, f);   // chosen once, and kept to
             return pullOut(b, a, f, over, time);
@@ -458,9 +501,10 @@ Ask recovery(const Ride& b, Sky& a, const Feel& f, double over, double time) {  
 
 // What a recovery from here would be after. With the wheels down, shallow, upright, slow enough and pointing about where it
 // goes, the craft is landing and is let down; else it is a dive, wheels or no wheels.
-int planFor(const Ride& b, const Feel& f, int gear) {
+bool wetUnder(const Ride& b, const Sky& a, double later) { return a.water && groundWater(spotOf(a, b.at), a.t + later); }
+int planFor(const Ride& b, const Feel& f, int gear, bool water) {
     if (b.left <= 0 && f.wing < SPENT) return GLIDE;
-    if (!gear || f.tas > LAND_SPEED || f.wing < 1.2 || -f.up.z < LAND_LEAN || dot(f.up, f.through) < LAND_PATH) return OUT;
+    if (!gear || water || f.tas > LAND_SPEED || f.wing < 1.2 || -f.up.z < LAND_LEAN || dot(f.up, f.through) < LAND_PATH) return OUT;
     const V3 nose = rot(b.q, {1, 0, 0});
     const double along = (nose.x * b.v.x + nose.y * b.v.y) / std::fmax(1e-6, std::hypot(nose.x, nose.y) * std::hypot(b.v.x, b.v.y));
     return along > LAND_CRAB ? LAND : OUT;
@@ -469,14 +513,16 @@ int planFor(const Ride& b, const Feel& f, int gear) {
 // ---- the look ahead -----------------------------------------------------------------------------
 
 // What would meet the ground first, against the centre of mass; on its wheels, the first of the wheels and of what may not be
-// lower than they let it.
-double under(V3 up, int gear) { return gear ? std::fmin(wheels(up), std::fmin(body(up) - BRUSH, tail(up) - SCRAPE)) : lowest(up); }
+// lower than they let it; over water, which bears no wheels, whatever is lowest.
+double under(V3 up, int gear, bool water = false) {
+    return !gear ? lowest(up) : water ? std::fmin(wheels(up), lowest(up)) : std::fmin(wheels(up), std::fmin(body(up) - BRUSH, tail(up) - SCRAPE));
+}
 
-double groundUnder(const Ride& b, const Sky& a, double later = 0) { return a.hills ? hillUnder(a, b.at, later) : 0; }
+double groundUnder(const Ride& b, const Sky& a, double later = 0) { return a.hills ? hillUnder(a, b.at, later) : a.level; }
 // With the wheels up, how high the houses and the trees may stand on it. They count when a dive is pulled out of, not for a craft flown low on
 // purpose, which is a stunt; and for how much clearance there is, never for how the craft is flown: taken for the ground, they held
 // the nose of a craft among them down, and it struck the real one.
-double treesUnder(const Ride& b, const Sky& a) { return a.bare || a.gear || b.at.z > 400 ? 0 : treetops(placeOf(a, b.at)); }
+double treesUnder(const Ride& b, const Sky& a) { return a.bare || a.gear || b.at.z > 400 || !townHome(a.town) ? 0 : treetops(placeOf(a, b.at)); }
 
 // The clearance from the towers and the hills along one step of the look, m, followed as far at a time as there is room; no more
 // than `most`. gone: m on the way before it.
@@ -491,7 +537,10 @@ double past(const Ride& from, const Ride& to, const Sky& a, double dt, double go
         const V3 at = from.at + from.v * t + bends * (t * t);
         double room = most;
         if (a.town >= 0) room = clearOfTowers(a.town, {placeOf(a, at), wayOf(a, rot(q, {1, 0, 0})), wayOf(a, rot(q, {0, 1, 0})), wayOf(a, rot(q, {0, 0, 1}))}, most);
-        if (a.hills) room = std::fmin(room, at.z - hillUnder(a, at, later + t) + under(irot(q, V3{0, 0, 1}), a.gear));
+        if (a.hills) {
+            const double middle = at.z - hillUnder(a, at, later + t) + under(irot(q, V3{0, 0, 1}), a.gear, a.water);
+            room = std::fmin(room, middle < BESIDE && !a.water ? clearOfHill(a, at, q, later + t, middle) : middle);   // what the water keeps clear of has the craft's length in it (sea.h, seaKeptAt)
+        }
         least = std::fmin(least, room - DOUBT * (gone + swift * t));
         if (t >= dt) return least;
         t = std::fmin(dt, t + std::fmax(room, 5.0) / swift);
@@ -576,11 +625,12 @@ Look lookAhead(Ride b, Sky a) {
     const Feel start = feel(b, a);
     const bool stands = a.town >= 0 || a.hills;
     const bool dives = kindOf(b, start) != CALM;
-    double high = over + under(start.up, a.gear) - (dives ? treesUnder(b, a) : 0), gone = 0;
+    double high = over + under(start.up, a.gear, a.water) - (dives ? treesUnder(b, a) : 0), gone = 0;
+    if (a.hills && high < BESIDE && !a.water) high = clearOfHill(a, b.at, b.q, 0, high);
     if (a.town >= 0) high = std::fmin(high, clearOfTowers(a.town, {placeOf(a, b.at), wayOf(a, rot(b.q, {1, 0, 0})), wayOf(a, rot(b.q, {0, 1, 0})), wayOf(a, rot(b.q, {0, 0, 1}))}, std::fmax(high, 1.0)));
     Look r{high, high, kindOf(b, start), 0, 0, 0};
     double when = 0;   // s since it began
-    a.needs = needOf(b, a, 0);
+    looksAbout(b, a, 0);
     Ask k = recovery(b, a, start, over, OC_DT);
     if (a.round && std::fabs(leanOf(start).off) > PI / 2) r.round = a.round;
     V3 acc = speedsUp(b, a, start), mean, aim;
@@ -592,7 +642,7 @@ Look lookAhead(Ride b, Sky a) {
         if (b.v.z > 1 && acc.z > 0 && (k.doing == OC_GUARD_DO_EASE || (k.doing == OC_GUARD_DO_STAND && b.v.z > CLIMB_LEAST)) && norm(b.w) < STEADY && std::fabs(sideways) < STEADY_SLIP && passes(b, a)) break;
         // a landing is sure once the sink is steady, with height over what the flare will want
         if (a.plan == LAND && k.doing == OC_GUARD_DO_FLARE && acc.z > -1 && (b.v.z > 0 || over - 3.5 - flareNeeds(-b.v.z) > 4)) break;
-        double dt = clampd(BEND / (norm(b.w) + norm(k.w - b.w) + norm(acc) / swift), STEP_LEAST, STEP_MOST);
+        double dt = clampd(BEND / (norm(b.w) + norm(k.w - b.w) + norm(acc) / swift), STEP_LEAST, STEP_MOST * std::fmin(1.0, STEP_SWIFT / swift));
         if (a.plan != OUT) dt = std::fmin(dt, std::fmax(STEP_LAST, 0.25 * (over - 3) / std::fmax(1.0, -b.v.z)));   // down to the wheels in ever shorter ones
         const double half = dt / 2, wasOver = over, wasSink = -b.v.z;
         ++guardSteps;
@@ -623,13 +673,14 @@ Look lookAhead(Ride b, Sky a) {
         if (stands) {
             r.low = std::fmin(r.low, past(was, b, a, dt, gone, std::fmax(r.low, 0.0) + 60, when));
             gone += dt * 0.5 * (norm(was.v) + norm(b.v));
-            a.needs = needOf(b, a, when + dt);
+            looksAbout(b, a, when + dt);
             if (r.low < 0 && a.plan != OUT) { r.touched = -1; return r; }   // that is no landing
         }
         when += dt;
         const double trees = dives ? treesUnder(b, a) : 0;
         if (over - trees - REACH < r.low) {
             const V3 up = irot(b.q, V3{0, 0, 1});
+            const bool wet = wetUnder(b, a, when);
             // the wheels are down, or something else is: is it a landing, there and then? (what each has left before it may not go lower)
             const double tyres = over + wheels(up), rest = over + body(up) - BRUSH, end = over + tail(up) - SCRAPE;
             if (a.gear && std::fmin(tyres, std::fmin(rest, end)) <= 0) {
@@ -639,12 +690,16 @@ Look lookAhead(Ride b, Sky a) {
                 r.sink = wasSink + (-b.v.z - wasSink) * at;
                 r.low = std::fmin(restWas + (rest - restWas) * at + BRUSH, endWas + (end - endWas) * at + SCRAPE);
                 const bool clean = tyresWas + (tyres - tyresWas) * at < 0.02 && restWas + (rest - restWas) * at > -0.02 && endWas + (end - endWas) * at > -0.02 && std::fabs(up.y) < BANKED;
-                r.touched = clean && r.sink <= (a.plan == GLIDE ? SOFT_GLIDE : SOFT) ? 1 : -1;
+                r.touched = clean && !wet && r.sink <= (a.plan == GLIDE ? SOFT_GLIDE : SOFT) ? 1 : -1;
                 return r;
             }
-            r.low = std::fmin(r.low, over - trees + under(up, a.gear));
+            r.low = std::fmin(r.low, over - trees + under(up, a.gear, wet));
         }
-        if (r.low < -100) break;   // no need to know how far under
+        if (r.low < -100) {   // How far under is no matter; but of two ways that do not clear the ground the one that comes down slower is the better,
+            const double sinks = std::fmin(0.0, b.v.z);   // and may yet clear it. (Cut off alike they were chosen between by chance.)
+            r.low -= sinks * sinks / (2 * LOAD * G0);
+            break;
+        }
     }
     return r;
 }
@@ -667,17 +722,20 @@ Sky skyOf(const State& s, const Local& L) {
     a.place = earth(s.r);
     a.east = earth(L.east);
     a.north = earth(L.north);
-    a.at = fromStart(a.place);
-    a.at = a.at - alongStart(a.place) * (L.alt / r);   // from the sphere under it, for the look's heights are over that
-    a.x = alongStart(a.east);
-    a.y = alongStart(a.north);
-    a.z = alongStart(a.place) * (1 / r);
+    a.over = earth(L.up);
     const double within = NEAR + NEAR_S * L.tas;
-    a.town = townAbout(a.at, within);
     a.t = timeOf(s);
-    a.hills = groundUneven(a.place, within);
+    a.town = townAbout(a.place, within, a.t);
+    a.at = inTown(a.town, a.place);
+    a.at = a.at - alongTown(a.town, a.place) * (L.alt / r);   // from the sphere under it, for the look's heights are over that
+    a.x = alongTown(a.town, a.east);
+    a.y = alongTown(a.town, a.north);
+    a.z = alongTown(a.town, a.place) * (1 / r);
+    a.hills = groundHilly(a.place, within, a.t);
     a.most = a.hills ? groundMost(a.place, within) : 0;
-    a.needs = 0;
+    a.level = groundLevel(a.place, within);
+    a.water = a.level > 0;
+    a.needs = a.comes = 0;
     a.bare = false;
     return a;
 }
@@ -746,7 +804,7 @@ struct Verdict { Look look; int plan, way, round; bool good; double spare, keep;
 Verdict judgeAs(Ride b, Sky a, double floor, bool best) {   // best: not the first of its ways that will do, but the best of them
     const double over = b.at.z - groundUnder(b, a);
     const Feel f = feel(b, a);
-    a.plan = planFor(b, f, a.gear);
+    a.plan = planFor(b, f, a.gear, wetUnder(b, a, 0));
     if (a.plan != OUT) {   // onto the wheels: good, and with this much height to spare, if it still is from that much lower
         // With nothing to burn it puts them down itself, whatever the lever says, while there is room under the craft to.
         const bool room = a.gear || over + wheels(f.up) > ROOM;
@@ -771,16 +829,30 @@ Verdict judgeAs(Ride b, Sky a, double floor, bool best) {   // best: not the fir
     }
     Look l = lookAhead(b, a);
     int way = a.way, round = 0;
+    // Choosing the way it will go, slow or tumbling, it counts what each would come to with a twentieth more speed too, and a twentieth
+    // less: some rest on a hair. (One promised eighty metres, turned over into another in the middle of its own swing, and gave none.)
+    const auto firm = [&](Look o) {
+        if (!best || o.kind != SLOW) return o;
+        for (const double k : {0.95, 1.05}) {
+            Ride c = b;
+            c.v = b.v * k;
+            o.low = std::fmin(o.low, lookAhead(c, a).low);
+        }
+        return o;
+    };
+    l = firm(l);
     const auto tries = [&](int by, int side) {
         a.way = by;
         a.round = side;
-        const Look o = lookAhead(b, a);
+        const Look o = firm(lookAhead(b, a));
         if (o.low > l.low) { l = o; way = by; round = side; }
     };
     const int side = l.round, kind = l.kind;
     if (side && (best || !good(l, a, floor))) tries(0, -side);   // nearly upside down: the other way round
-    for (int other = 1; other < 3 && kind == SLOW && (best || !good(l, a, floor)); ++other) tries(other, 0);
-    return {l, OUT, way, round, good(l, a, floor), l.low - std::fmin(floor, keepOf(l, a)), keepOf(l, a)};
+    for (int other = 1; other < ACROSS && kind == SLOW && (best || !good(l, a, floor)); ++other) tries(other, 0);
+    if ((a.town >= 0 || a.needs > 0) && !good(l, a, floor)) tries(LEVEL_FIRST, side);
+    if (b.v.z < -WAYS[ACROSS].falls && l.low < 0) tries(ACROSS, 0);   // when all the others strike, and never waited for: begun late enough it is four hundred g
+    return {l, OUT, way, round, way != ACROSS && good(l, a, floor), l.low - std::fmin(floor, keepOf(l, a)), keepOf(l, a)};
 }
 
 // The tank's last seconds are not counted on. From RESERVE of them on, a state is safe if the craft could be landed from it with
@@ -797,16 +869,16 @@ Verdict judge(const Ride& b, const Sky& a, double floor, bool best = false) {
 }
 Verdict judge(const State& s, const Local& L, double floor, bool best = false) { return judge(rideOf(s, L), skyOf(s, L), floor, best); }
 
-// m of its centre of mass over the ground itself, which is level but for a host's hills.
-double overGround(const State& s, const Local& L) { return L.alt - hillAt(s.r, timeOf(s)); }
+// Whether what lies under it is a sea that moves; and m of its centre of mass over the ground itself, which is level but for hills, or over that sea's level.
+bool overWater(const State& s, const Local& L) { return L.alt < 3000 && groundWater(earthFixed(s.r, timeOf(s)), timeOf(s)); }
+double overGround(const State& s, const Local& L) { return L.alt - (overWater(s, L) ? groundLevel(earthFixed(s.r, timeOf(s)), 0) : hillAt(s.r, timeOf(s))); }
 
 // The step of whoever flies, the pilot or a crew they have called; but that the pilot's lever does not fold the wheels while the
 // ground is this near under them.
 void pilotFlies(State& s, const Local& L, double* throttle) {
     const int lever = hands.gearDown;
     const double over = overGround(s, L);
-    // Nor lower than what stands under it: with the wheels up the tops of the trees are the ground, and the craft would be under it.
-    if (s.gear && !lever && over < 60 && over - treetops(fromStart(earthFixed(s.r, timeOf(s)))) + wheels(irot(s.q, L.up)) < WHEELS_UP) hands.gearDown = 1;
+    if (s.gear && !lever && over < 25 && over + wheels(irot(s.q, L.up)) < WHEELS_UP) hands.gearDown = 1;
     whoFlies(s, L, throttle);
     hands.gearDown = lever;
 }
@@ -814,6 +886,7 @@ void pilotFlies(State& s, const Local& L, double* throttle) {
 // The pilot's step flown on, on a copy and by the core itself, with the hands held as they are: whether the wheels come down
 // within a second and a half, no harder than this and with nothing but them on the ground.
 bool pilotLands(State s, double sink, double bells) {
+    if (overWater(s, localOf(s))) return false;
     double came = 0;   // m/s: the sink a step before. The wheels take two of eight metres a second off in the step they touch in, and it is what they met that counts.
     for (int i = 0; i < 75; ++i) {
         const Local L = localOf(s);
@@ -860,7 +933,7 @@ bool tailHasRoom(const State& s, const Local& L) {
     const double over = overGround(s, L);
     if (over > 30 || s.w.y <= 0) return true;
     const double stops = STOPS * std::fmax(0.3, -feel(rideOf(s, L), skyOf(s, L)).least.y);
-    return over + tail(irot(s.q, L.up)) - TAIL * s.w.y * (TAIL_LATE + s.w.y / (2 * stops)) > TAIL_MOST;
+    return over + tail(irot(s.q, L.up)) - TAIL * s.w.y * (TAIL_LATE + s.w.y / (2 * stops)) > (overWater(s, L) ? 0 : TAIL_MOST);
 }
 
 // ---- who flies ----------------------------------------------------------------------------------
@@ -887,6 +960,8 @@ void take(State& s, const Verdict& v) {
     k.load = 0;
 }
 
+bool hasFree(const State& s) { return s.tv.free == OC_HANDS_FREE; }
+
 void giveBack(State& s, const Local& L) {
     GuardState& k = s.guard;
     k.flying = 0;
@@ -896,7 +971,7 @@ void giveBack(State& s, const Local& L) {
     k.hopeless = 0;
     // The bells back to the normal law, which does not turn on them; thrust vectoring and free hands have them as they are. But so
     // near the ground the mode is not to be had, and what the guard flew on its bells does not count as its flying.
-    if ((!s.tv.on && !s.tv.free) || s.autoMode != OC_AUTO_OFF || (s.tv.on && overGround(s, L) < tv::CLEAR_M)) tvYield(s, OC_TV_NO_NONE);
+    if ((!s.tv.on && !hasFree(s)) || s.autoMode != OC_AUTO_OFF || (s.tv.on && overGround(s, L) < tv::CLEAR_M)) tvYield(s, OC_TV_NO_NONE);
     // The pilot's own law holds a pitch and a bank: from here on, those the craft is about to have, so that it is asked at
     // first for the very rates it is turning at, and nothing jumps.
     s.thetaT = L.pitch;
@@ -937,7 +1012,10 @@ bool crewCanHave(const State& s, const Local& L) {
 // hands would put it down well.
 bool recovered(const State& s, const Local& L, const Ride& b, const Sky& a, const Feel& f, const Ask& k, double over) {
     if (a.plan == LAND) return (s.n - s.guard.since) % 5 == 4 && (pilotLands(s, GENTLE, GENTLE_TAIL) || pilotFliesOn(s));
-    if (k.doing == OC_GUARD_DO_ROLL || f.wing < WING_FLIES || norm(s.w) > 0.35 || !passes(b, a)) return false;
+    if (k.doing == OC_GUARD_DO_ROLL || norm(s.w) > 0.35 || !passes(b, a)) return false;
+    // Hands that have the bells need no wing: once the craft climbs, steady, they have it, if a second and a half of what they are
+    // doing leaves it as safe. (It was kept until the wing gave 1.7 g, for up to half a minute after a save at a walk.)
+    if (f.wing < WING_FLIES) return a.plan == OUT && (s.tv.on || hasFree(s)) && hands.throttle > BELLS_LIT && L.vs > 3 && (s.n - s.guard.since) % 5 == 4 && pilotFliesOn(s);
     double push;
     if (a.plan == GLIDE) return std::fabs(rises(b, a, f, over, &push) - b.v.z) < 3 && over > 40 + 2 * flareNeeds(-b.v.z);
     return L.vs > 1.5 && k.doing == OC_GUARD_DO_EASE && (b.left > RESERVE || b.left <= 0 || judge(b, a, 1e9).good);
@@ -979,7 +1057,7 @@ double guardReach(const State& s, const Local& L) { return worstLoss(s, L); }
 int guardAlone(const State& s) {
     const Local L = localOf(s);
     const Verdict now = judge(s, L, 1e9);
-    return now.good ? (int)leftAlone(now.spare, now.look.kind, s.tv.on || s.tv.flying || s.tv.free, L) : 0;
+    return now.good ? (int)leftAlone(now.spare, now.look.kind, s.tv.on || s.tv.flying || hasFree(s), L) : 0;
 }
 
 bool guardCan(const State& s) {
@@ -1004,7 +1082,7 @@ int guardFly(State& s, const Local& L, double* throttle) {
     a.gear = s.gear;
     s.brake = clampd(hands.brake, 0, 1);
     s.steer = 0;
-    a.needs = needOf(b, a, 0);
+    looksAbout(b, a, 0);
     const Ask k = recovery(b, a, f, over, OC_DT);
     // It flies on the drive's own bells, as thrust vectoring does, whether that mode is on or not.
     const V3 off = k.w - s.w;
@@ -1051,7 +1129,7 @@ void guardPilot(State& s, const Local& L, double* throttle) {
         giveBack(s, L);
         if (called) { k.minds = 2; takesUpAfresh(s, L); }
     }
-    const int vectored = s.tv.on || s.tv.flying || s.tv.free;   // free hands do what the mode does, and more slowly
+    const int vectored = s.tv.on || s.tv.flying || hasFree(s);   // free hands do what the mode does, and more slowly
     const bool lever = hands.gearDown != s.gear;   // moved: a landing is a dive with this step, or a dive a landing
     if (lever || vectored != k.vectored) k.next = 0;   // or other hands have it, that can do more
     k.vectored = vectored;
@@ -1094,7 +1172,7 @@ void guardPilot(State& s, const Local& L, double* throttle) {
     // Tumbling, a hair decides which way round a recovery goes, and one that starts right at such an edge may go the other way
     // than it was judged by. There the hands are followed a little further, and the craft is taken before the edge.
     // Free hands on their wing do nothing of the kind, and there the guard waits as long as it does for calm ones.
-    if (safe && vectored && now.look.kind != CALM && (now.look.kind == SLOW || s.tv.on || !s.tv.free)) {
+    if (safe && vectored && now.look.kind != CALM && (now.look.kind == SLOW || s.tv.on || !hasFree(s))) {
         for (int i = 1; i < EDGE; ++i) {
             then.rcs = {0, 0, 0};
             then.nozzleCmd = 0;
@@ -1151,7 +1229,7 @@ void guardWriteOut(const State& s) {
     const Feel f = feel(b, a);
     const double over = b.at.z - groundUnder(b, a);
     const bool stands = a.town >= 0 || a.hills;
-    a.needs = needOf(b, a, 0);
+    looksAbout(b, a, 0);
     if (k.flying) { a.plan = k.plan; a.way = k.way; a.round = k.round; }
     const V3 way = siteDir(rot(s.q, recovery(b, a, f, over, OC_DT).way), timeOf(s));
     out[OC_GUARD_WAY_E] = way.x;
@@ -1160,7 +1238,7 @@ void guardWriteOut(const State& s) {
     if (k.flying) {
         out[OC_GUARD_LEFT] = 0;
         out[OC_GUARD_CLOSE] = 1;
-        out[OC_GUARD_OFF] = a.needs <= 0 ? 0 : a.town >= 0 ? OC_GUARD_OFF_TOWER : OC_GUARD_OFF_HILL;
+        out[OC_GUARD_OFF] = a.needs > 0 ? a.town >= 0 ? OC_GUARD_OFF_TOWER : OC_GUARD_OFF_HILL : a.comes > CLIMB_LEAST ? OC_GUARD_OFF_HILL : 0;
         return;
     }
     if (std::fmin(over, b.at.z - tallest(a)) > worstLoss(s, L)) return;
