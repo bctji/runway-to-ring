@@ -1145,6 +1145,14 @@ What it draws within reach of the craft stands no more than a hand's breadth ove
 table, takes the Sun off the facets that face it, and stands in the globe's own air; a wave too small or too far off for a pixel to tell is not left out but counted, as roughness, so that
 far off, and from high up, it goes over into the globe's sea and no edge shows.
 
+**The small waves** (`web/src/sea-spectrum.js`, `sea-small.js`) are three square tiles of a wind's sea, 171, 39.7 and 7.9 m a side, from 29 m down to a hand's breadth, turned to the time and summed by a fast Fourier transform on the graphics
+card each frame. They lie turned against each other and never come round together, so nothing is seen to repeat. All told, the solid ones counted in, they are as steep as Cox and Munk found the sea under a wind of 9.6 m/s. **Foam** (`sea-foam.js`) is born where the surface folds over, and stays on the water as
+the crest goes on: white for a second, lace for six. It is kept on two maps under the eye whose texels do not move with it, and goes up the great wave's face with the water it lies on. About one part in a hundred of the sea is white, as it is in such a wind.
+
+**A craft low over it tears it up** (`sea-blown.js`, `sea-spray.js`). Its jets press dishes into it, each where it is drawn to strike, and drive a ring of spray out over the water. Past Mach 1, thirty metres up, the shock tears it open: two white walls stand up behind the craft, twenty metres high,
+lean out, and come down again some five seconds behind it; at 150 m nothing is raised. The great wave's crest throws spray up in gusts, and runs out from under it. All of it is paint: nothing of it is felt by the craft. How hard the water is struck is reckoned (the thrust over the place it strikes; the weight over the
+height squared; Whitham's shock); how much of it goes up, and how it looks, is chosen.
+
 **The platform** (`core/rig.cpp`, `orbit_rig.h`; `web/src/rig-*.js`) stands where the Gulf's own level has its middle, 28.79° N, 94.53° W: six legs in a hundred and fifty metres of water, decks with
 machinery between them, a derrick to 93 m, a crane, a flare, and on its seaward side a landing deck fifty-six metres square, forty over the sea. It is made of boxes, as the towers of the downtowns are, and
 solid as they are; the page builds it by code round the same boxes, and the shadows it casts, on itself and on the water, are theirs. The craft stands on the landing deck as it does on the ground. There are
@@ -1161,7 +1169,7 @@ Where it has been over the platform there are six legs and a bent deck, and noth
 It is solid, and the guard sees it coming, for it looks where the water will be when the craft is there. Fly at it, along it or away from it, or all but hang before it with the hands off: the craft is taken over it. It stands
 before the Sun, and its shadow comes up the platform's legs first; the light comes through its top, green where it is thin.
 
-From the tests (`test/test_sea.cpp`, 17; `test/test_rig.cpp`, 8; `web/test/sea.test.mjs`, 9), shown able to fail by breaking the code one way at a time (35 ways; four went unnoticed at first, and their tests ask more now):
+From the tests (`test/test_sea.cpp`, 17; `test/test_rig.cpp`, 8; the same 25 as WebAssembly; `web/test/sea.test.mjs`, 9; `sea-look.test.mjs`, 5), shown able to fail by breaking the code one way at a time (54 ways; seven went unnoticed at first, and their tests ask more now):
 
 | | |
 |---|---|
@@ -1171,15 +1179,19 @@ From the tests (`test/test_sea.cpp`, 17; `test/test_rig.cpp`, 8; `web/test/sea.t
 | level ten to twelve metres over it, 130 to 280 m/s | never met the guard; 4.95 m from a crest at the least |
 | the page's height against the core's | the same to a millionth of a metre; the shader's to 2 cm |
 | what is drawn over what is solid, near the craft | 7.8 cm at the most at low, 2.3 at medium, 0.9 at high |
-| the same place and time | the same height natively and as WebAssembly to a thousandth of a millimetre |
+| the same place and time | the same height natively and as WebAssembly, eight of them written down, to 5 × 10⁻¹³ m |
 | the wave's crest, over ten minutes and ten more | 49.85 m/s, where the third order has 49.85; its back off the profile by under 0.2 % of its height |
 | asked for in 300 s | at the platform at 299.7 s, 111 m high; over thirty metres 5.2 s before that |
-| flown at it, through it from behind, along it, before it and slower than it, all but still before it, by hands that do not know it is there | with the guard none of 120 wet, 6.1 m from the water at the least; without, 32 of 60 end in it or in the sea |
+| flown at it, through it from behind, along it, before it and slower than it, all but still before it, by hands that do not know it is there | with the guard none of 120 wet, 6.1 m from the water at the least; without, 37 of 60 end in it or in the sea |
 | a child at the keys before it and over it | none of 80 with the guard, 5.3 m; all of 40 without |
 | the platform | each of its 21 boxes a wreck to fly into; 12 of 12 through under the decks; flown at, thrown about near it, slowly on the drive: none of 120 lost with the guard, 5.2 m from a box at the least |
 | left standing on the landing deck when the wave comes | lost 5.5 s before the crest is there |
 
-**What it costs.** Over it the core's step takes what it takes over land, with the guard or without (13 and 15 µs on the mean, thrown about, on this machine). The page's part has not been measured on a real graphics card.
+| the small waves as the card has them | their slopes and folds are the sum of the waves, worked out one by one, to 0.006 |
+| foam stirred at one place, the eye gone on 34 m, and six seconds later | where it was, over eight tenths of it; under half |
+
+**What it costs.** Over it the core's step takes what it takes over land, with the guard or without (13 and 15 µs on the mean, thrown about, on this machine). The page's frame, drawn in software at 960 by 540, takes 1.26 times the runway's at medium, and 1.10 once the globe is no longer
+painted beneath the water (`sea.skySeen` says where it shows; whoever draws the far scene has yet to ask). At low it takes 2.4 times the runway's, which is very cheap there. It has not been measured on a real graphics card.
 
 ### The flight home
 
