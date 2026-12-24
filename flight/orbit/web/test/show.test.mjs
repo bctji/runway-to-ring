@@ -9,7 +9,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AUTO, Core, START } from '../src/core.js';
 import { TV_OUT } from '../src/tv-hud.js';
-import { CRAFT_M, FIGURES, SHOW, SHOW_NO, SHOW_OUT, captionOf, lensFor, nameOf, refusedText, showStatus, standAt, STAND_M } from '../src/tv-figures.js';
+import { AGAIN_S, CRAFT_M, FIGURES, SHOW, SHOW_NO, SHOW_OUT, captionOf, handOn, lensFor, nameOf, refusedText, showStatus, standAt, startsOver, STAND_M } from '../src/tv-figures.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
@@ -59,6 +59,16 @@ test('the lens holds the craft a quarter of the screen long, and one stands besi
   assert.ok(Math.abs(aside - STAND_M.aside) < 1e-6 && Math.abs(along + STAND_M.along) < 1e-6, `${aside}, ${along}`);
 });
 
+test('asked again soon after a refusal it starts over from the runway, and not later; a hand on any stick has the craft', () => {
+  assert.equal(startsOver(-1, 5000), false, 'never refused');
+  assert.equal(startsOver(1000, 1000 + 3000), true);
+  assert.equal(startsOver(1000, 1000 + AGAIN_S * 1000 + 1), false, 'a flight later, the same key would throw it away');
+  const h = { pitch: 0, roll: 0, yaw: 0, throttle: 1 };
+  assert.equal(handOn(h), false);
+  assert.equal(handOn({ ...h, pitch: 0.05 }), false, 'a pad a little off its middle');
+  for (const axis of ['pitch', 'roll', 'yaw']) for (const way of [-1, 1]) assert.equal(handOn({ ...h, [axis]: way }), true);
+});
+
 test('flown on the page\'s own core, the captions follow the figures and the numbers in them are true', { skip: !existsSync(built) && `no WebAssembly core at ${built}`, timeout: 120000 }, async () => {
   const c = new Core(await require(built)());
   c.addBlock('tv', '_oc_tv_out', '_oc_tv_out_len', TV_OUT);
@@ -98,6 +108,9 @@ test('in a browser: SHOW begins it, seen from beside the runway; a hand on the s
     await wait(() => window.orbitSketch.ctx.camera.fov < 20);   // the long lens
     const eye = await p.evaluate(() => { const { ctx, core } = window.orbitSketch; return { off: Math.hypot(ctx.cam[0] - core.show.centreE, ctx.cam[1] - core.show.centreN), up: ctx.cam[2], far: Math.hypot(ctx.cam[0] - ctx.P[0], ctx.cam[1] - ctx.P[1], ctx.cam[2] - ctx.P[2]) }; });
     assert.ok(eye.off < 600 && eye.up > 2 && eye.up < 30 && eye.far > 300, JSON.stringify(eye));
+    // the Earth, the field and the craft all drawn from there
+    const apart = await p.evaluate(`(() => { const { ctx, earth } = window.orbitSketch, A = ctx.airport.group.position, E = earth.uniforms.uEarthC.value, C = ctx.craft.group.position, D = [ctx.P[0] - ctx.cam[0], ctx.P[2] - ctx.cam[2], ctx.cam[1] - ctx.P[1]]; return Math.max(Math.hypot(E.x - A.x, E.y - (A.y - ctx.RE), E.z - A.z), Math.hypot(C.x - D[0], C.y - D[1], C.z - D[2])); })()`);
+    assert.ok(apart < 1, `the ground is drawn ${apart.toFixed(0)} m from where the field stands`);
     // on, by the core's own step, into the cobra; then a hand on the stick
     await p.evaluate(() => { const c = window.orbitSketch.core; let n = 0; while (!(Math.round(c.show.figure) === 4 && c.show.setting < 0.5 && c.tv.attack > 60) && n++ < 20000) c.step(1); });
     await wait(() => window.orbitSketch.ctx.camera.fov === 60);   // from behind the craft, on the page's own lens
@@ -115,6 +128,25 @@ test('in a browser: SHOW begins it, seen from beside the runway; a hand on the s
     assert.notEqual(await p.evaluate(() => Math.round(window.orbitSketch.core.s.auto)), 8);
     await p.keyboard.press('F4');
     await wait(() => Math.round(window.orbitSketch.core.s.auto) === 8 && window.orbitSketch.core.s.alt < 10);
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
+test('in a browser: a view with a long lens of its own is drawn with it, the telescope and the display put theirs away', { skip: why, timeout: 300000 }, async () => {
+  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  try {
+    const p = await (await browser.newContext({ viewport: { width: 480, height: 270 } })).newPage(), errors = [];
+    p.on('pageerror', (e) => errors.push(e.message));
+    await p.goto(`${page.href}?q=low&at=97`, { timeout: 240000 });   // on the way up, near Mach 1
+    await p.waitForFunction(() => window.orbitSketch && window.orbitSketch.core.s.mach > 0.8, null, { timeout: 240000 });
+    // the lens each frame's far scene is drawn with, whoever set it
+    await p.evaluate(() => { const o = window.orbitSketch, render = o.renderer.render.bind(o.renderer); window.lenses = []; o.renderer.render = (s, c) => { if (s === o.ctx.far) window.lenses.push(c.fov); return render(s, c); }; });
+    const drawn = async (set) => { await p.evaluate(set); const n = await p.evaluate(() => window.lenses.length); await p.waitForFunction((k) => window.lenses.length > k + 3, n, { timeout: 90000, polling: 50 }); return p.evaluate(() => window.lenses[window.lenses.length - 1]); };
+    const ground = await drawn(() => { const o = window.orbitSketch; o.state.view = o.ctx.VIEWS.indexOf('from the ground'); });
+    assert.ok(ground < 30, `the view from the ground, kilometres off, is drawn at ${ground} degrees`);
+    assert.equal(await drawn(() => { window.orbitSketch.state.view = 0; }), 60);
+    assert.ok(await drawn(() => { window.orbitSketch.command('moon'); }) < 20, 'the telescope');
+    assert.equal(await drawn(() => { window.orbitSketch.command('moon'); }), 60, 'the telescope left its lens behind');
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });

@@ -28,11 +28,29 @@ test('real lakes, real towns', { skip: why }, () => {
 
 test('the painted airfield lies on the runways: 17C\'s threshold at the start, its length to the south', { skip: why }, () => {
   const f = C.airfield(LAT, LON), boxes = [];
-  for (let i = 0; i < f.at.length; i += 6) boxes.push({ tri: [[f.at[i], f.at[i + 1]], [f.at[i + 2], f.at[i + 3]], [f.at[i + 4], f.at[i + 5]]], tone: f.tone.slice(i / 2 * 3, i / 2 * 3 + 3) });
+  for (let i = 0; i < f.at.length; i += 6) boxes.push({ tri: [[f.at[i], f.at[i + 1]], [f.at[i + 2], f.at[i + 3]], [f.at[i + 4], f.at[i + 5]]], tone: f.tone.slice(i / 2 * 4, i / 2 * 4 + 3) });
   const paved = (x, y) => boxes.some((b) => inside(b.tri, [x, y]));
   for (const y of [-200, -1500, -3000]) assert.ok(paved(0.5, y), `${-y} m down 17C`);
   assert.ok(!paved(95, -1500), 'grass beside it');
   assert.ok(f.tone.every((c) => c >= 0 && c <= 1));
+});
+
+test('no highway runs over the airfield, and each is taken up again on its far side', { skip: why }, () => {
+  const all = C.linesOf(DATA.ROADS, LAT), kept = C.offField(all);
+  const walk = (lines, f) => { for (const { line } of lines) for (let i = 1; i < line.length; i++) { const [[a, b], [x, y]] = [line[i - 1], line[i]], d = Math.hypot(x - a, y - b), n = Math.max(1, Math.ceil(d / 50)); for (let k = 0; k < n; k++) f(a + ((x - a) * (k + 0.5)) / n, b + ((y - b) * (k + 0.5)) / n, d / n); } };
+  const on = (x, y) => Math.abs(x + 900) < 3200 && Math.abs(y + 1150) < 4000;
+  let before = 0, over = 0, after = 0;
+  walk(all, (x, y, d) => { before += d; if (on(x, y)) over += d; });
+  assert.ok(over > 3000, `Natural Earth's own lines do cross it, for ${over.toFixed(0)} m, or this shows nothing`);
+  walk(kept, (x, y, d) => { after += d; assert.ok(!on(x, y), `a highway at ${x.toFixed(0)}, ${y.toFixed(0)}`); });
+  assert.ok(after > before - 60000 && after < before, `${(before - after).toFixed(0)} m left out of ${before.toFixed(0)}`);
+});
+
+test('the slice the country takes of the noise block is true to size and does not come round again in rows', { skip: why }, () => {
+  const m = /const mat2x3 TILT = mat2x3\(([^)]+)\)/.exec(C.COUNTRY_GLSL)[1].split(',').map(Number), u = m.slice(0, 3), v = m.slice(3), dot = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0);
+  for (const [a, b, want] of [[u, u, 1], [v, v, 1], [u, v, 0]]) assert.ok(Math.abs(dot(a, b) - want) < 2e-3);
+  // a level slice would be the same again one block along
+  for (const axis of [u, v]) for (let k = 0.5; k <= 80; k += 0.02) assert.ok(Math.max(...axis.map((c) => Math.abs(c * k - Math.round(c * k)))) > 0.05, `${k.toFixed(2)} blocks along`);
 });
 
 test('hashes in the country\'s shader are of whole numbers, so every card draws the same fields', { skip: why }, () => {

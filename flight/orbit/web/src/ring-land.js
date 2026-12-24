@@ -25,6 +25,7 @@ export const ROUND = TAU * RF;                    // m, once round the floor
 export const EDGE = RING.width / 2 - 30;          // m: the rim walls' inner faces, from the Ring's plane
 export const TOP_M = 25;                          // m: nothing outside the deck stands higher over the floor
 export const SPOKE_S = ROUND / RING.spokes;       // m of floor from one spoke's foot to the next
+export const LIFT_C = 48;                    // m across: where a lift from the hub comes down on each spoke's line (orbit_walk.h, OC_WALK_LIFT_C_M), its landing level
 export const WATER_M = -0.9;                      // m: the water's level (chosen)
 
 // The rim walls' feet: three planted terraces, each STEP_M high and STEP_W wide, the lowest one's face LAND
@@ -640,6 +641,7 @@ export class Column {
     this.under = along(s, DECK_S1) > 0 ? smooth(1750, 1350, along(s, DECK_S1)) : 0;   // under the approach
     this.apron = smooth(210, 50, Math.abs(along(s, DECK_S)) - DECK.arc / 2);       // at the deck's ends
     this.tilled = [1, -1].map((side) => Math.max(0, ...TILLED.filter((f) => f[2] === side).map(([a, b]) => smooth(110, 20, Math.max(along(a, s), along(s, b))))));   // on the farms, each side
+    this.landing = along(s, Math.round(s / SPOKE_S) * SPOKE_S);   // from the line of the lift that comes down here
     this.lived = STREETS.filter((g) => Math.min(along(s, g.lo), along(g.hi, s)) > -70);
     this.played = GAMES.filter((g) => Math.abs(along(s, g.s)) < g.a + g.b + 70);
     this.parcels = null;
@@ -699,8 +701,8 @@ export class Column {
   }
 
   // How wooded the ground wants to be, over nought for a wood: a wandering field, more of it by the walls' feet; none
-  // under the approach, at the deck's ends, on the farms, by the games or along a village street, and the heath open in the
-  // forest's middle.
+  // under the approach, at the deck's ends, on the farms, by the games, along a village street or round a lift's foot, and the
+  // heath open in the forest's middle.
   wooded(c) {
     if (c === this.c) return this.w;                    // the ground's kind asks it, and then its height
     this.tell();
@@ -709,6 +711,7 @@ export class Column {
     let bare = Math.max(this.under * smooth(330, 165, a), this.apron, this.tilled[c > 0 ? 0 : 1], this.clear * 0.8 * smooth(380, 250, a));
     for (const g of this.played) { const [x, y] = local(g, this.s, c, g.turn); bare = Math.max(bare, smooth(60, 8, Math.hypot(Math.max(0, Math.abs(x) - g.a), Math.max(0, Math.abs(y) - g.b)))); }
     for (const g of this.lived) bare = Math.max(bare, smooth(66, 38, toSegment(g, this.s, c)));
+    if (Math.abs(this.landing) < 76) bare = Math.max(bare, smooth(76, 42, Math.hypot(this.landing, c - LIFT_C)));
     return this.w = bare > 0.95 ? -1 : N.wood.at(c) * 0.62 + N.copse.at(c) * 0.38 - 0.56 + this.woody + 0.2 * smooth(300, 400, a) - 0.62 * bare;
   }
 

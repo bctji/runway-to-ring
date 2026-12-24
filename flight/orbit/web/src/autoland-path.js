@@ -10,6 +10,7 @@ import { DECIDE_OUT, FIX_OUT, GATE, gateCorners, gateList, overPad, padAngle, pa
 import { RING } from './core.js';
 import { DECK } from './deck-hud.js';
 import { add, scale } from './frames.js';
+import { Lamps } from './lamps.js';
 
 const LAID = 1;                             // the pad it is laid out over; turned about the axis for another
 const D = RING.deck;
@@ -149,41 +150,6 @@ export function lampList(pad) {
   for (let k = -6; k <= 6; k++) put(D.padRadius + 5, k * 2.2, [0.35, 1, 0.55], -1, 2.0);
   return list;
 }
-const LAMP_VERTEX = /* glsl */ `
-  attribute vec3 colour;
-  attribute vec2 run;        // where the running flash meets it, 0 to 1 (under 0: it does not), and its size
-  uniform float uTime;
-  uniform float uPixelRatio;
-  uniform float uShown;
-  varying vec3 vColour;
-  void main() {
-    vec4 mv = modelViewMatrix * vec4(position, 1.0);
-    float d = max(length(mv.xyz), 0.5);
-    mv.xyz *= 1.0 - min(0.4, (0.25 + 0.003 * d) / d);         // a little toward the eye, out of the plating
-    float f = fract(uTime * ${RUN.toFixed(1)} - run.x), flash = run.x < 0.0 ? 0.0 : exp(-f * 16.0) + exp(-(1.0 - f) * 60.0);
-    vColour = colour * (0.9 + 5.0 * flash) * uShown;
-    gl_PointSize = max(1.2, run.y * clamp(pow(900.0 / d, 0.45), 0.7, 4.5) * (1.0 + 0.9 * flash)) * uPixelRatio;
-    gl_Position = projectionMatrix * mv;
-    if (uShown < 0.01) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
-  }`;
-const LAMP_FRAGMENT = /* glsl */ `
-  varying vec3 vColour;
-  void main() {
-    vec2 p = gl_PointCoord * 2.0 - 1.0;
-    float r2 = dot(p, p);
-    if (r2 > 1.0) discard;
-    gl_FragColor = vec4(vColour * (exp(-r2 * 9.0) + 0.22 * exp(-r2 * 2.5)), 1.0);
-    #include <tonemapping_fragment>
-    #include <colorspace_fragment>
-  }`;
-
-function lampsGeometry(list) {
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(list.flatMap((l) => l.p), 3));
-  g.setAttribute('colour', new THREE.Float32BufferAttribute(list.flatMap((l) => l.colour), 3));
-  g.setAttribute('run', new THREE.Float32BufferAttribute(list.flatMap((l) => [l.run, l.size]), 2));
-  return g;
-}
 
 // ---- the pad's ring --------------------------------------------------------------------------------------------------
 // Laid on the deck round the pad: a bright line at its edge, the touchdown's own circle, and a wave going out from it.
@@ -217,17 +183,17 @@ export class SkyPath {
     const { list, of } = pathStrokes(this.gates);
     this.of = of;
     const light = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
-    this.uniforms = { uAt: { value: 1e6 }, uPixel: { value: 0.001 }, uShown: { value: 0 }, uTime: { value: 0 }, uClose: { value: 20 }, uGain: { value: 1.3 }, uPixelRatio: { value: 1 }, uNear: { value: 0 }, uHalf: { value: PAD_HALF } };
+    this.uniforms = { uAt: { value: 1e6 }, uPixel: { value: 0.001 }, uShown: { value: 0 }, uTime: { value: 0 }, uClose: { value: 20 }, uGain: { value: 1.3 }, uNear: { value: 0 }, uHalf: { value: PAD_HALF } };
     const U = this.uniforms, pick = (...names) => Object.fromEntries(names.map((n) => [n, U[n]]));
     this.lines = new THREE.Mesh(strokes(list), new THREE.ShaderMaterial({ ...light, side: THREE.DoubleSide, vertexShader: STROKE_VERTEX, fragmentShader: STROKE_FRAGMENT, uniforms: pick('uAt', 'uPixel', 'uShown', 'uClose', 'uGain') }));
-    this.lamps = new THREE.Points(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ ...light, vertexShader: LAMP_VERTEX, fragmentShader: LAMP_FRAGMENT, uniforms: pick('uTime', 'uPixelRatio', 'uShown') }));
+    this.lamps = new Lamps([], RUN);
     const w = waysAt(overPad(LAID, 0, 0)), plane = new THREE.PlaneGeometry(2 * PAD_HALF, 2 * PAD_HALF);
     plane.applyMatrix4(new THREE.Matrix4().makeBasis(new THREE.Vector3(...scale(w.axis, -1)), new THREE.Vector3(...w.spin), new THREE.Vector3(...w.up)).setPosition(...overPad(LAID, 0, 0.55)));
     this.pad = new THREE.Mesh(plane, new THREE.ShaderMaterial({ ...light, side: THREE.DoubleSide, vertexShader: PAD_VERTEX, fragmentShader: PAD_FRAGMENT, uniforms: pick('uTime', 'uShown', 'uNear', 'uHalf') }));
-    for (const m of [this.lines, this.lamps, this.pad]) { m.frustumCulled = false; m.renderOrder = 3; }
+    for (const m of [this.lines, this.pad]) { m.frustumCulled = false; m.renderOrder = 3; }
     this.turned = new THREE.Group();   // the path and the pad's ring turn to the pad asked for; the lamps are laid for each
     this.turned.add(this.lines, this.pad);
-    this.group.add(this.turned, this.lamps);
+    this.group.add(this.turned, this.lamps.points);
     this.over = null;
   }
 
@@ -236,8 +202,7 @@ export class SkyPath {
     if (pad === this.over) return;
     this.over = pad;
     this.turned.rotation.y = padAngle(pad) - padAngle(LAID);
-    this.lamps.geometry.dispose();
-    this.lamps.geometry = lampsGeometry(lampList(pad));
+    this.lamps.set(lampList(pad));
     this.fresh();
   }
 
@@ -251,13 +216,15 @@ export class SkyPath {
     a.needsUpdate = true;
   }
 
-  // at: the craft's metres of floor to the pad; shown: 0 to 1; t: seconds, for the lights; pixel: a pixel's size at a metre;
-  // ratio: the drawing buffer's pixels per CSS pixel; near: 1 when the craft is over the pad; close: m from the eye within which
-  // the strokes go; gain: how bright the tier draws it.
-  update({ at, shown, t, pixel, ratio, near = 0, close = 20, gain = 1.3 }) {
+  // ctx: main.js's; at: the craft's metres of floor to the pad; shown: 0 to 1; near: 1 when the craft is over the pad; gain: how
+  // bright the tier draws it.
+  update(ctx, { at, shown, near = 0, gain = 1.3 }) {
     this.group.visible = shown > 0.01;
     if (!this.group.visible) return;
-    const U = this.uniforms;
-    U.uAt.value = at; U.uShown.value = shown; U.uTime.value = t; U.uPixel.value = pixel; U.uPixelRatio.value = ratio; U.uNear.value = near; U.uClose.value = close; U.uGain.value = gain;
+    const U = this.uniforms, t = ctx.now / 1000, half = Math.tan((ctx.camera.fov * Math.PI) / 360);
+    U.uAt.value = at; U.uShown.value = shown; U.uTime.value = t; U.uNear.value = near; U.uGain.value = gain;
+    U.uPixel.value = ((2 * half) / Math.max(1, ctx.renderer.domElement.height)) * ctx.renderer.getPixelRatio();   // a CSS pixel's size at a metre from the eye
+    U.uClose.value = (22 * Math.tan(Math.PI / 6)) / half;   // m from the eye within which a stroke goes: the same on the screen by any lens
+    this.lamps.update(ctx, t, shown);
   }
 }

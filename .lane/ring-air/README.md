@@ -4,7 +4,7 @@ Not part of the product: a working file of this branch. The integrating session 
 (this lane removes it before its last handover). **On resuming, or after a compaction: read this file first,
 then `git log --oneline -15`, `git status`, `git fetch origin`, and the message box (ReadNotifications).**
 
-Last brought up to date: 2026-12-23 22:50 UTC: the review is in, its findings below.
+Last brought up to date: 2026-12-23 22:52 UTC: the review's findings fixed, the gate running.
 
 ## The task, in short
 
@@ -38,33 +38,32 @@ file at a time; a README section; INVARIANTS rows with the known gaps; an attack
 
 ## Where it stands
 
-- [x] D1, A2, A4, the jet's strike, the wind over the floor, the wheels in the open Ring (cf51eaf): committed.
-- [x] orbit-sketch a2eb90a merged (683cc20): craft-fx, earth, ring-scenery and sonic-boom are in it.
-- [ ] In the working tree of the worktree, not committed: the rim walls 30 m thick off the deck's sector and the three
-      terraces at their feet (`OC_RING_WALL_M`, `OC_TERRACES`, ...: orbit_core.h), as the page draws them; the land a craft
-      can stand on is |c| < 434 m there. Spots for tests near a wall: at most 405 m or so (a wing is 9 m, the nose 16).
-- [ ] The review's findings, below. Then the whole gate again (native, WebAssembly, the 39 page files), then the report.
-- [ ] `boomSee` counts a false boom at the skin's top (told the integrating session 22:20; still so at a2eb90a).
+- [x] D1, A2, A4, the jet's strike, the wind over the floor, the wheels in the open Ring, the walls and terraces as drawn.
+- [x] A fresh reader's review at e63320a: nine findings, all fixed, each with a test (below). 90 mutations in five files,
+      all caught (one, the hold's attitude bound, shows only under the thrust-vectoring lane's aerodynamics).
+- [x] A trial merge with lane/autoland (1c46646) and lane/thrust-vectoring (d1e8590), in the scratchpad's `trial/`: merges
+      with one small conflict in `pilot()` (keep theirs, with `wheels` in the test for `air`); suite running at 22:52.
+- [ ] The gate on this branch's head: native, WebAssembly, all 45 page test files, one at a time.
+- [ ] Then the report of the first handover to the integrating session.
+- [ ] After lane/thrust-vectoring is merged: re-run the numbers of the README's open-Ring table that its aerodynamics move
+      (the hold every way, the wings, the once-round, the crew's 200 draws) and `mut_review.py`'s last mutation.
+- [ ] `boomSee` counts a false boom at the skin's top (told the integrating session 22:20; still so at a2eb90a): look again
+      when lane/sonic-boom is merged next.
 
-## The review (a fresh reader, at e63320a; its programs are in `attack/`), worst first
+## The review (its programs are in `attack/`), and what was done
 
-1. [ ] The hold in the Ring's air flies the craft into the floor unless it goes nose first: W+D held 25 s, or S for 50 s;
-       sideways only it sticks at 22 to 27 m/s, 6 m high. (`hold2.cpp`.) Height first; bound the stick's wind-up; test all
-       eight ways of the stick. README's "at any speed" is false until then.
-2. [ ] The push jumps in a sideslip: alpha is atan2(vz, vx) under the full dynamic pressure, so at 40 m/s sideways a change
-       of 0.1 m/s takes it from 0.4 to 1.6 of the weight. (`slip.cpp`.) In the Ring's air: the plane of symmetry's own
-       dynamic pressure for lift and drag, and a side drag. The Earth's stays as it is, bit for bit.
-3. [ ] The crew's take-off within 15 m of a wall can strike it, turning its nose. (`takeoff_wall.cpp`.)
-4. [ ] The hold lets the craft down onto a rim wall's top. (`last.cpp`; the margin in `topUnder` is in the tree now.)
-5. [ ] Past 1,500 m/s down, some wrecks lie 20 to 27 m under the floor and are called the hull's. (`fast.cpp`.) And the test
-       compares `hit()` with itself there.
-6. [ ] The hold sinks at 2 m/s at most from 1,000 m down everywhere over the open floor. (`last.cpp`.) A stopping curve.
-7. [ ] Outside the walls the two worlds part (`topUnder`, `k.near`): O21's claim is too wide. (`beside.cpp`.)
-8. [ ] `oc_world` refuses with no reason in a readout.
-9. [ ] RA14's scan misses the formula in plain numbers, exp(-(h-30.0)*(h-30.0)/98.0).
-Not done by it: re-running the README's numbers; mutations (`overFloor` 100 m past the walls, no clamp on `spotC`, no wall
-branch in `topUnder`, `rateLoop` without `airTurn`); the hold with the wind on; stop and resume in the pilot's modes; the
-other holds and crews asked for inside the layer; the autoland, scenes and thrust vectoring in the open world.
+1. The hold flew the craft into the floor unless it went nose first: `heightFirst`, `holdsAttitudeTo` and the bound on the
+   kept speed (deck.cpp). `the_hold_keeps_its_height_every_way`.
+2. The push jumped in a sideslip: the thrust-vectoring lane's `airForce` cures it; not touched here.
+3. The crew's take-off by a wall: turned at once, the nose slid the craft 36 m aside; now turned steadily, over the terraces.
+4. The hold let down onto a wall's top: a margin in `topUnder`.
+5. Fast wrecks under the floor, called the hull's: the floor's face in the sweep, and legs that fold (`LEG_FOLDS`).
+6. The hold's 2 m/s from a kilometre up: the ease the autoland's lane wrote, word for word.
+7. The worlds parted beside the walls: `topUnder`, `k.near`. `beside_the_walls_the_worlds_are_one`.
+8. `oc_world`'s refusal says why: `OC_RA_REFUSED`.
+9. RA14's scan finds the formula in plain numbers.
+Its open questions, answered: every crew asked from the floor or a hover in the open Ring does as in the roofed one
+(refuses with its reason, or flies out unharmed; `exp/asked.cpp`); a person's flight replays (`replays_by_hand`).
 
 ## Decisions taken
 

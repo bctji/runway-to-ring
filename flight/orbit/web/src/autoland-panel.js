@@ -6,14 +6,16 @@
 // the time; under them the sink, the height and the propellant. Once down it shows how it was flown. What it reads and
 // where it stands are autoland-score.js's. MIT.
 
-import { AL_PH, DOT, STEPS } from './autoland-hud.js';
-import { FIX_OUT, GATE, arcOf, gateList, wheelView } from './autoland-math.js';
-import { readings, through } from './autoland-score.js';
+import { AL_PH, DOT, STEPS, phaseLabel } from './autoland-hud.js';
+import { DECIDE_OUT, FIX_OUT, GATE, arcOf, gateList, pathHeight, wheelView } from './autoland-math.js';
+import { goText, readings, through } from './autoland-score.js';
 import { DECK } from './deck-hud.js';
 import { AIR_TOP_M } from './ring-air.js';
 
-const INK = '#eef3f8', DIM = '#a3b1c0', LINE = 'rgba(170, 200, 230, 0.16)';
-const CYAN = '#7cc7ff', PATH = '#ff7ad9', GREEN = '#6fe08a', AMBER = '#ffb35c', AIR = [150, 210, 255];
+const INK = '#eef3f8', DIM = '#bccad8', LINE = 'rgba(170, 200, 230, 0.16)';
+// Each colour means one thing here: pink the path and what the guidance wants, blue what is measured, violet the weight, green
+// well, and amber only what is not.
+const CYAN = '#7cc7ff', PATH = '#ff7ad9', GREEN = '#6fe08a', AMBER = '#ffb35c', WEIGHT = '#bfa8ff', AIR = [150, 210, 255];
 const MONO = 'ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace', SANS = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 const GATES = gateList();
 
@@ -37,7 +39,7 @@ function text(g, str, x, y, { size = 12, colour = INK, align = 'left', weight = 
   if ('letterSpacing' in g) g.letterSpacing = '0px';
   return w;
 }
-const label = (g, str, x, y, o = {}) => text(g, str, x, y, { size: 9, colour: DIM, font: SANS, space: 0.9, ...o });
+const label = (g, str, x, y, o = {}) => text(g, str, x, y, { size: 10, colour: DIM, font: SANS, space: 0.7, ...o });
 function poly(g, pts, close = false) {
   g.beginPath();
   pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
@@ -61,8 +63,8 @@ function drawGate(g, r, R, cue) {
   g.strokeStyle = LINE;
   poly(g, [[r.x, cy], [r.x + r.w, cy]]); g.stroke();
   poly(g, [[cx, r.y], [cx, r.y + r.h]]); g.stroke();
-  g.strokeStyle = 'rgba(200, 220, 240, 0.42)'; g.lineWidth = 1.1;
-  for (const j of [-1, 1]) { g.beginPath(); g.arc(cx + j * d.x, cy, 2.1, 0, 7); g.stroke(); g.beginPath(); g.arc(cx, cy + j * d.y, 2.1, 0, 7); g.stroke(); }
+  g.strokeStyle = 'rgba(200, 220, 240, 0.3)'; g.lineWidth = 1;
+  for (const j of [-1, 1]) { poly(g, [[cx + j * d.x, cy - 3], [cx + j * d.x, cy + 3]]); g.stroke(); poly(g, [[cx - 3, cy + j * d.y], [cx + 3, cy + j * d.y]]); g.stroke(); }
   // the gate, where the path is from the craft; held at the edge when it is further than that; before the path is met, only its
   // shape, faint, to come
   if (!R.meets) { g.strokeStyle = 'rgba(255, 122, 217, 0.32)'; g.lineWidth = 1.5; g.setLineDash([4, 4]); g.strokeRect(cx - d.x, cy - d.y, 2 * d.x, 2 * d.y); g.setLineDash([]); }
@@ -121,7 +123,7 @@ function drawPlan(g, r, s, c, drift) {
 // air: sigma by height (ring-air.js's table); flown: how each gate was flown (0 ahead, 1 through, 2 outside); pitch: the
 // nose's angle up from level with the floor, rad.
 function drawWheel(g, r, al, R, { sigmaAt, flown, pitch }) {
-  const v = wheelView(R.left, al.height, r.w, r.h), at = (s, h) => { const p = v.at(s, h); return [r.x + p[0], r.y + p[1]]; };
+  const v = wheelView(R.left, al.height, r.w, r.h, { edge: r.h > 70 ? 13 : 9 }), at = (s, h) => { const p = v.at(s, h); return [r.x + p[0], r.y + p[1]]; };
   const line = (a, b, h, n) => arcOf(v, a, b, h, n).map(([x, y]) => [r.x + x, r.y + y]);
   g.save();
   box(g, r.x, r.y, r.w, r.h, 5);
@@ -163,7 +165,7 @@ function drawWheel(g, r, al, R, { sigmaAt, flown, pitch }) {
   const len = R.pull.value * 30;
   if (len > 2) {
     const tip = [cx - up[0] * (len + 5), cy - up[1] * (len + 5)];
-    g.strokeStyle = AMBER; g.fillStyle = AMBER; g.lineWidth = 2;
+    g.strokeStyle = WEIGHT; g.fillStyle = WEIGHT; g.lineWidth = 2;
     poly(g, [[cx, cy], [cx - up[0] * len, cy - up[1] * len]]); g.stroke();
     poly(g, [tip, [cx - up[0] * (len - 2) + fore[0] * 3.6, cy - up[1] * (len - 2) + fore[1] * 3.6], [cx - up[0] * (len - 2) - fore[0] * 3.6, cy - up[1] * (len - 2) - fore[1] * 3.6]], true); g.fill();
   }
@@ -172,13 +174,21 @@ function drawWheel(g, r, al, R, { sigmaAt, flown, pitch }) {
   g.fillStyle = INK; g.strokeStyle = 'rgba(4, 8, 14, 0.9)'; g.lineWidth = 1.2;
   poly(g, [craft(1, 0.02), craft(0.35, 0.15), craft(-0.45, 0.16), craft(-0.85, 0.42), craft(-0.98, 0.42), craft(-0.9, 0.0), craft(-0.9, -0.1), craft(0.5, -0.11)], true);
   g.fill(); g.stroke();
-  // what the picture is; and once there is room for the word, where the air begins
+  // once there is room for the word, where the air begins, and the point where it is decided; and the scale, which changes on
+  // the way in: a length of floor in round metres
   if (AIR_TOP_M * v.k > 15) {
     g.strokeStyle = 'rgba(150, 210, 255, 0.55)'; g.lineWidth = 1; g.setLineDash([3, 3]);
     poly(g, line(from, to, AIR_TOP_M)); g.stroke(); g.setLineDash([]);
     const y = at(from * 0.6, AIR_TOP_M)[1];
-    if (y > r.y + 4) label(g, 'AIR', r.x + r.w - 7, y + 11, { colour: 'rgba(170, 220, 255, 0.95)', size: 8.5, align: 'right' });
-  } else label(g, 'THE WHEEL, TO SCALE', r.x + r.w - 8, r.y + 13, { size: 8, align: 'right', colour: 'rgba(163, 177, 192, 0.75)' });
+    if (y > r.y + 4) label(g, 'AIR', r.x + r.w - 7, y + 12, { colour: 'rgba(170, 220, 255, 0.95)', size: 9.5, align: 'right' });
+  }
+  if (s > DECIDE_OUT + 60 && s < 2600) { const [x, y] = at(DECIDE_OUT, pathHeight(DECIDE_OUT)); label(g, 'DECIDE', x + 5, y - 9, { size: 8.5, colour: 'rgba(214, 226, 238, 0.8)' }); }
+  if (!v.whole) {
+    const m = [10, 20, 50, 100, 200, 500, 1000, 2000].filter((q) => q * v.k < r.w * 0.24).pop() || 10, x1 = r.x + r.w - 8, x0 = x1 - m * v.k, y = r.y + 8;
+    g.strokeStyle = 'rgba(214, 226, 238, 0.7)'; g.lineWidth = 1;
+    poly(g, [[x0, y - 3], [x0, y], [x1, y], [x1, y - 3]]); g.stroke();
+    label(g, m < 1000 ? `${m} m` : `${m / 1000} km`, x0 - 5, y + 2, { size: 9, font: MONO, space: 0, weight: 500, align: 'right' });
+  } else label(g, 'THE WHEEL,', r.x + 9, r.y + 16, { size: 8.5 }) && label(g, 'FROM ITS SIDE', r.x + 9, r.y + 28, { size: 8.5 });
   if (v.whole) { const [hx, hy] = at(0, 5000); g.strokeStyle = 'rgba(200, 220, 240, 0.5)'; g.lineWidth = 1; g.beginPath(); g.arc(hx, hy, 2.2, 0, 7); g.stroke(); }   // the hub
   g.restore();
 }
@@ -187,86 +197,91 @@ function drawWheel(g, r, al, R, { sigmaAt, flown, pitch }) {
 function drawNumber(g, r, name, value, unit, share, { ref = null, colour = CYAN, ok = true, dim = false, under = '', ticks = 0, big = 16 } = {}) {
   const y = r.y + r.h - 7;
   label(g, name, r.x, y - 9);
-  const uw = text(g, unit, r.x + r.w, y - 8, { size: 10, colour: DIM, align: 'right', weight: 500 });
+  const uw = text(g, unit, r.x + r.w, y - 8, { size: 10.5, colour: DIM, align: 'right', weight: 500 });
   text(g, value, r.x + r.w - uw - 5, y - 8, { size: big, colour: !ok ? AMBER : dim ? DIM : INK, align: 'right' });
-  if (under) label(g, under, r.x + 34, y - 9, { size: 9.5, font: MONO, space: 0, weight: 500 });
+  if (under) label(g, under, r.x + 32, y - 9, { size: 9.5, font: MONO, space: 0, weight: 500 });
   g.fillStyle = 'rgba(170, 200, 230, 0.16)'; box(g, r.x, y - 2, r.w, 4, 2); g.fill();
   if (share > 0.004) { g.fillStyle = ok ? colour : AMBER; box(g, r.x, y - 2, Math.max(3, r.w * share), 4, 2); g.fill(); }
   g.fillStyle = 'rgba(5, 8, 13, 0.85)';
   for (let k = 1; k < ticks; k++) g.fillRect(r.x + (r.w * k) / ticks - 0.5, y - 2, 1, 4);
-  if (ref !== null) {   // the schedule's bug, over the bar
+  if (ref !== null) {   // the schedule's mark, under the bar and pointing at it: over it, it would stand among the figures
     const x = r.x + r.w * ref;
     g.fillStyle = PATH;
-    poly(g, [[x, y - 2.5], [x - 4, y - 8], [x + 4, y - 8]], true); g.fill();
+    poly(g, [[x, y + 2.5], [x - 4, y + 8], [x + 4, y + 8]], true); g.fill();
     g.fillRect(x - 0.75, y - 3, 1.5, 6);
   }
 }
 
 // ---- the head and the foot ------------------------------------------------------------------------------------------------
-function drawHead(g, w, R, al, { hand, flash, warp }) {
-  let x = 14 + label(g, hand ? 'BY HAND' : 'AUTOLAND', 14, 20, { size: 9.5, colour: hand ? CYAN : DIM }) + 9;
-  const waved = R.phase === AL_PH.waveoff, colour = waved ? AMBER : INK, str = R.label || '';
-  const pw = text(g, str, x, 21, { size: 14.5, colour, space: 0.6 });
-  if (flash > 0) { g.globalAlpha = flash; g.strokeStyle = waved ? AMBER : GREEN; g.lineWidth = 1.4; box(g, x - 5, 7, pw + 9, 19, 4); g.stroke(); g.globalAlpha = 1; }
-  x += pw + 11;
-  const right = w - 14;
+// What the craft is doing, large and in plain words, and where to; how far and how long; and under that the phases by the names
+// a pilot has for them, a line each that fills as it is flown. tight: a phone's.
+function drawHead(g, w, R, al, { hand, flash, warp, tight = false, names = true }) {
+  const who = hand ? 'BY HAND' : 'AUTOLAND', big = tight ? 14 : 15.5, base = tight ? 20 : 22;
+  let x = 14 + (tight && !hand ? 0 : label(g, who, 14, base - 1, { colour: hand ? CYAN : DIM }) + 9);
+  const waved = R.phase === AL_PH.waveoff, right = w - 14;
+  const pw = text(g, R.what, x, base, { size: big, colour: waved ? AMBER : INK, space: 0.5, font: SANS, weight: 700 });
+  if (flash > 0) { g.globalAlpha = flash; g.strokeStyle = waved ? AMBER : GREEN; g.lineWidth = 1.4; box(g, x - 5, base - big + 1, pw + 9, big + 4, 4); g.stroke(); g.globalAlpha = 1; }
+  x += pw + 9;
   let rx = right;
-  if (R.time) rx -= text(g, R.time, rx, 21, { size: 14.5, align: 'right' }) + 12;
-  const tw = text(g, R.toGo, rx, 21, { size: 14.5, align: 'right', colour: CYAN });
-  if (rx - tw - 8 > x + 40) label(g, R.pad, x, 20, { size: 9.5 });
-  if (warp && rx - tw - 60 > x + 60) label(g, warp, rx - tw - 12, 20, { size: 9.5, align: 'right', colour: AMBER });
-  // the phases, a piece of line each: flown, flying, to come
-  const gap = 4, n = STEPS.length, sw = (w - 28 - gap * (n - 1)) / n, now = STEPS.indexOf(R.phase);
+  if (R.time) rx -= text(g, R.time, rx, base, { size: big, align: 'right' }) + 12;
+  if (R.toGo) rx -= text(g, R.toGo, rx, base, { size: big, align: 'right', colour: CYAN }) + 12;
+  if (warp) rx -= label(g, warp, rx, base - 1, { align: 'right', colour: AMBER }) + 10;
+  g.font = `600 11px ${SANS}`;
+  if (g.measureText(R.where).width < rx - x) text(g, R.where, x, base, { size: 11.5, font: SANS, weight: 500, colour: DIM });
+  const gap = 4, n = STEPS.length, sw = (w - 28 - gap * (n - 1)) / n, now = STEPS.indexOf(R.phase), y = tight ? 27 : 31;
   STEPS.forEach((p, i) => {
     const sx = 14 + i * (sw + gap);
-    g.fillStyle = 'rgba(170, 200, 230, 0.18)'; box(g, sx, 29, sw, 2.5, 1.2); g.fill();
+    g.fillStyle = 'rgba(170, 200, 230, 0.18)'; box(g, sx, y, sw, 2.5, 1.2); g.fill();
     const f = now < 0 ? 0 : i < now ? 1 : i === now ? through(R.phase, al) : 0;
-    if (f > 0) { g.fillStyle = i === now ? CYAN : 'rgba(124, 199, 255, 0.5)'; box(g, sx, 29, Math.max(2.5, sw * f), 2.5, 1.2); g.fill(); }
+    if (f > 0) { g.fillStyle = i === now ? CYAN : 'rgba(124, 199, 255, 0.5)'; box(g, sx, y, Math.max(2.5, sw * f), 2.5, 1.2); g.fill(); }
+    if (names) label(g, phaseLabel(p), sx, y + (tight ? 11.5 : 13), { size: tight ? 7.5 : 8.5, space: 0.6, colour: i === now ? CYAN : i < now ? 'rgba(188, 202, 216, 0.75)' : 'rgba(188, 202, 216, 0.45)' });
   });
 }
 
-const kg = (v) => Math.round(v).toLocaleString('en');
+const kg = (v) => Math.round(v).toLocaleString('en'), metres = (h) => `${h < 100 ? h.toFixed(1) : h.toFixed(0)} m`;
 function drawFoot(g, w, y, R) {
   let x = 14;
-  const put = (name, value, ok = true) => { x += label(g, name, x, y, { size: 8.5 }) + 5; x += text(g, value, x, y, { size: 10.5, colour: ok ? INK : AMBER, weight: 500 }) + 14; };
+  const put = (name, value) => { x += label(g, name, x, y, { size: 9.5 }) + 5; x += text(g, value, x, y, { size: 11, weight: 500 }) + 14; };
+  put('HEIGHT', metres(R.height));
   put('SINK', `${Math.abs(R.sink).toFixed(1)} m/s`);
-  put('HEIGHT', `${R.height < 100 ? R.height.toFixed(1) : R.height.toFixed(0)} m`);
-  const spare = R.prop.ok ? `${kg(R.prop.used)} kg used, ${kg(R.prop.spare)} to spare` : `${kg(R.prop.used)} kg used, ${kg(-R.prop.spare)} into the reserve`;
-  const vw = text(g, spare, w - 14, y, { size: 10.5, align: 'right', weight: 500, colour: R.prop.ok ? INK : AMBER });
-  label(g, 'PROPELLANT', w - 14 - vw - 6, y, { size: 8.5, align: 'right' });
+  const left = R.prop.left > 0 ? `${kg(R.prop.used)} kg used, ${kg(R.prop.left)} left once down` : `${kg(R.prop.used)} kg used: not enough to get down`;
+  const vw = text(g, left, w - 14, y, { size: 11, align: 'right', weight: 500, colour: R.prop.ok ? INK : AMBER });
+  label(g, 'PROPELLANT', w - 14 - vw - 6, y, { size: 9.5, align: 'right' });
 }
 
 // ---- how it was flown -------------------------------------------------------------------------------------------------------
 function drawScore(g, w, h, res, kind) {
-  const narrow = kind !== 'wide', big = narrow ? 30 : 40;
+  const wide = kind === 'wide', tall = kind === 'tall', big = wide ? 40 : 30;
   // the score
-  label(g, res.own ? 'YOUR APPROACH' : 'THE AUTOLAND\'S APPROACH', 14, 21, { size: 9.5, colour: res.own ? CYAN : DIM });
-  const cx = narrow ? w - 40 : 62, cy = narrow ? 34 : 84, rad = narrow ? 24 : 36, a0 = -Math.PI * 1.25, a1 = Math.PI * 0.25, f = res.score / 100;
-  g.lineCap = 'round'; g.lineWidth = narrow ? 3.5 : 5;
+  label(g, res.own ? 'YOUR APPROACH' : 'THE AUTOLAND\'S APPROACH', 14, 22, { colour: res.own ? CYAN : DIM });
+  const cx = wide ? 62 : w - 40, cy = wide ? 82 : 36, rad = wide ? 36 : 24, a0 = -Math.PI * 1.25, a1 = Math.PI * 0.25, f = res.score / 100;
+  g.lineCap = 'round'; g.lineWidth = wide ? 5 : 3.5;
   g.strokeStyle = 'rgba(170, 200, 230, 0.18)'; g.beginPath(); g.arc(cx, cy, rad, a0, a1); g.stroke();
   g.strokeStyle = res.score >= 85 ? GREEN : res.score >= 60 ? CYAN : AMBER; g.beginPath(); g.arc(cx, cy, rad, a0, a0 + (a1 - a0) * Math.max(0.02, f)); g.stroke();
   g.lineCap = 'butt';
   text(g, String(res.score), cx, cy + big * 0.27, { size: big * 0.78, align: 'center', font: SANS, weight: 600 });
-  label(g, 'OF 100', cx, cy + rad + 2, { size: narrow ? 7 : 8, align: 'center' });
-  // the way down: how far off the path (up and down) and the line (side to side), in dots, from where it was judged to the pad
-  const tr = narrow ? { x: 14, y: 34, w: w - 100, h: h - 92 } : { x: 128, y: 36, w: w - 128 - 214, h: h - 72 };
-  const X = (s) => tr.x + tr.w * (1 - s / res.from), half = (tr.h - 8) / 4;
-  [['UP, DOWN', (p) => p.gs / DOT.gs, CYAN], ['SIDE', (p) => -p.loc / DOT.loc, '#c9b6ff']].forEach(([name, of, colour], i) => {
+  label(g, 'OF 100', cx, cy + rad + 2, { size: wide ? 8.5 : 7.5, align: 'center' });
+  // the way down: how far off the path (up and down) and the line (side to side), from where it was judged to the pad, a dot of
+  // each shaded; and under them a light for each gate, green for one flown through
+  const tr = wide ? { x: 128, y: 28, w: w - 128 - 228, h: 74 } : tall ? { x: 14, y: 32, w: w - 100, h: 62 } : { x: 14, y: 32, w: w - 100, h: h - 92 };
+  const X = (s) => tr.x + tr.w * (1 - Math.min(s, res.from) / res.from), half = (tr.h - 8) / 4;
+  [['UP, DOWN', (p) => p.gs / DOT.gs, CYAN], ['TO THE SIDES', (p) => -p.loc / DOT.loc, WEIGHT]].forEach(([name, of, colour], i) => {
     const mid = tr.y + half + i * (2 * half + 8), Y = (v) => mid - Math.max(-2, Math.min(2, v)) * (half / 2);
     g.fillStyle = 'rgba(111, 224, 138, 0.09)'; g.fillRect(tr.x, Y(1), tr.w, Y(-1) - Y(1));
     g.strokeStyle = LINE; g.lineWidth = 1; poly(g, [[tr.x, mid], [tr.x + tr.w, mid]]); g.stroke();
     g.strokeStyle = colour; g.lineWidth = 1.5; poly(g, res.at.map((p) => [X(p.s), Y(of(p))])); g.stroke();
-    label(g, name, tr.x + 4, Y(2) + 9, { size: 7.5 });
+    if (half > 12) label(g, name, tr.x + 4, Y(2) + 8, { size: 8 });
   });
-  GATES.forEach((q, i) => { const how = res.gates.each[i]; if (!how || q.s > res.from) return; g.fillStyle = how === 1 ? GREEN : AMBER; g.beginPath(); g.arc(X(q.s), tr.y + tr.h + 6, 2.2, 0, 7); g.fill(); });
-  // the facts
-  const rows = [
-    ['GATES', `${res.gates.clean} of ${res.gates.flown}`], ['PATH', `${Math.abs(res.worst.gs.v).toFixed(1)} m, ${Math.abs(res.worst.loc.v).toFixed(1)} m at the most`],
-    ['SPEED', `${Math.abs(res.worst.fast.v).toFixed(1)} m/s off at the most`], ['TOUCH', `${res.touch.sink.toFixed(2)} m/s, ${res.touch.off.toFixed(1)} m off`],
-  ];
-  if (!narrow) rows.forEach(([n, v], i) => { const y = 52 + i * 19; label(g, n, w - 200, y, { size: 8.5 }); text(g, v, w - 14, y, { size: 10.5, align: 'right', weight: 500 }); });
-  else { label(g, 'TOUCH', 14, h - 33, { size: 8.5 }); text(g, rows[3][1], 58, h - 33, { size: 10.5, weight: 500 }); text(g, `${rows[0][1]} gates`, w - 14, h - 33, { size: 10.5, align: 'right', weight: 500 }); }
-  text(g, res.say, 14, h - 13, { size: narrow ? 10.5 : 12, font: SANS, weight: 500, colour: INK });
+  GATES.forEach((q, i) => { const how = res.gates.each[i]; if (!how) return; g.fillStyle = how === 1 ? GREEN : AMBER; g.beginPath(); g.arc(X(q.s), tr.y + tr.h + 11, 2.4, 0, 7); g.fill(); });
+  // the facts, and what to make of them
+  const touch = `${res.touch.sink.toFixed(2)} m/s, ${res.touch.off.toFixed(1)} m off`, gates = `${res.gates.clean} of ${res.gates.flown}`, most = (v, unit) => `${Math.abs(v).toFixed(1)} ${unit} at the most`;
+  if (wide) {
+    [['GATES', gates], ['UP, DOWN', most(res.worst.gs.v, 'm')], ['SIDES', most(res.worst.loc.v, 'm')], ['SPEED', most(res.worst.fast.v, 'm/s')], ['TOUCH', touch]].forEach(([n, v], i) => {
+      const y = 38 + i * 18; label(g, n, w - 214, y, { size: 9 }); text(g, v, w - 14, y, { size: 11, align: 'right', weight: 500 });
+    });
+    g.strokeStyle = LINE; g.lineWidth = 1; poly(g, [[14, h - 37], [w - 14, h - 37]]); g.stroke();
+  } else { const y = tall ? h - 38 : h - 33; label(g, 'TOUCH', 14, y, { size: 9 }); text(g, touch, 56, y, { size: 10.5, weight: 500 }); text(g, `${gates} gates`, w - 14, y, { size: 10.5, align: 'right', weight: 500 }); }
+  text(g, res.say, 14, h - (wide ? 15 : 14), { size: wide ? 13 : 11.5, font: SANS, weight: 500, colour: INK });
 }
 
 // ---- the panel ---------------------------------------------------------------------------------------------------------------
@@ -300,31 +315,37 @@ export class Panel {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, h);
     if (more.score) { drawScore(g, w, h, more.score, at.kind); return; }
-    drawHead(g, w, R, al, { hand: more.hand, flash: Math.min(1, this.flash * 2), warp: more.warp });
+    const wide = at.kind === 'wide', tall = at.kind === 'tall';
+    drawHead(g, w, R, al, { hand: more.hand, flash: Math.min(1, this.flash * 2), warp: more.warp, tight: !wide, names: wide || tall });
     const over = R.phase >= AL_PH.hover && R.phase <= AL_PH.landed;
     const gate = (r) => (over ? drawPlan(g, r, al.toGo, al.loc, more.drift) : drawGate(g, r, R, more.cue));
     const wheel = (r) => drawWheel(g, r, al, R, more);
+    // where it is from the path, under the gate: for a person flying, which way to go; over the pad, from its middle
+    const off = (x, y, size) => label(g, over ? `${Math.hypot(al.toGo, al.loc).toFixed(1)} m off pad centre` : !R.meets ? R.felt : more.hand ? goText(al) : R.off, x, y, { font: MONO, size, space: 0, weight: 500, align: 'center', colour: over || !R.meets ? DIM : !R.gate.ok ? AMBER : more.hand && goText(al) !== 'on the path' ? PATH : DIM });
     const speed = (r, big) => drawNumber(g, r, 'SPEED', R.speed.text, 'm/s', R.speed.share, { ref: R.speed.ref, ok: R.speed.ok, big });
-    const pull = (r, big) => drawNumber(g, r, 'PULL', R.pull.value.toFixed(2), 'g', R.pull.share, { colour: AMBER, ticks: 4, big });
+    const weight = (r, big) => drawNumber(g, r, 'WEIGHT', R.pull.value.toFixed(2), 'g', R.pull.share, { colour: WEIGHT, ticks: 4, big });
     const air = (r, big, under) => drawNumber(g, r, 'AIR', R.air.text, '%', R.air.sigma, { colour: `rgb(${AIR.join(', ')})`, under: under ? R.air.under : '', dim: !(R.air.sigma > 0), big });
-    if (at.kind === 'wide') {
-      const nw = 178, gw = 124, top = 40;
+    if (wide) {
+      const nw = 178, gw = 124, top = 53, nx = w - 14 - nw;
       gate({ x: 14, y: top, w: gw, h: gw / 2 });
-      label(g, over ? `${Math.hypot(al.toGo, al.loc).toFixed(1)} m from its centre` : R.meets ? R.up : R.felt, 14, top + gw / 2 + 13, { font: MONO, size: 9.5, space: 0, weight: 500, colour: R.gate.ok || over || !R.meets ? DIM : AMBER });
-      if (!over && R.meets) label(g, R.side, 14, top + gw / 2 + 25, { font: MONO, size: 9.5, space: 0, weight: 500, colour: R.gate.ok ? DIM : AMBER });
-      wheel({ x: 14 + gw + 14, y: top - 2, w: w - 28 - gw - nw - 32, h: h - top - 22 });
-      const nx = w - 14 - nw;
-      speed({ x: nx, y: top - 4, w: nw, h: 29 }, 16);
-      pull({ x: nx, y: top + 25, w: nw, h: 29 }, 16);
-      air({ x: nx, y: top + 54, w: nw, h: 29 }, 16, true);
+      off(14 + gw / 2, top + gw / 2 + 15, 10);
+      wheel({ x: 14 + gw + 14, y: top - 2, w: w - 28 - gw - nw - 32, h: h - top - 25 });
+      speed({ x: nx, y: top - 5, w: nw, h: 29 }, 16);
+      weight({ x: nx, y: top + 25, w: nw, h: 29 }, 16);
+      air({ x: nx, y: top + 55, w: nw, h: 29 }, 16, true);
       drawFoot(g, w, h - 10, R);
     } else {
-      const side = at.kind === 'side', top = 38, gh = Math.min(58, h - 38 - 44), gw = gh * 2, cols = (w - 28 - (side ? 20 : 24)) / 3, y = h - 42;
+      const top = tall ? 44 : 36, y = h - 42, gh = tall ? 56 : Math.min(58, y - top - 4), gw = gh * 2, cols = (w - 28 - (tall ? 24 : 20)) / 3, step = cols + (tall ? 12 : 10), big = tall ? 14 : 12.5;
       gate({ x: 14, y: top, w: gw, h: gh });
       wheel({ x: 14 + gw + 10, y: top, w: w - 28 - gw - 10, h: gh });
-      const step = cols + (side ? 10 : 12), big = side ? 12.5 : 14;
+      if (tall) {   // a line for the height and the sink, which a phone's screen has nowhere else
+        off(14 + gw / 2, top + gh + 13, 9.5);
+        const v = `${Math.abs(R.sink).toFixed(1)} m/s`, vw = text(g, v, w - 14, top + gh + 13, { size: 10.5, align: 'right', weight: 500 }), sx = w - 14 - vw - 5, sw = label(g, 'SINK', sx, top + gh + 13, { size: 9, align: 'right' });
+        const hx = sx - sw - 14, hw = text(g, metres(R.height), hx, top + gh + 13, { size: 10.5, align: 'right', weight: 500 });
+        label(g, 'HEIGHT', hx - hw - 5, top + gh + 13, { size: 9, align: 'right' });
+      }
       speed({ x: 14, y, w: cols, h: 36 }, big);
-      pull({ x: 14 + step, y, w: cols, h: 36 }, big);
+      weight({ x: 14 + step, y, w: cols, h: 36 }, big);
       air({ x: 14 + 2 * step, y, w: cols, h: 36 }, big, false);
     }
   }

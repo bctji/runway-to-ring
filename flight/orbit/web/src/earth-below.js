@@ -14,7 +14,7 @@
 //   under.top       the height of the first thing drawn that is met on the way down, m over the sphere: the cloud's top, or 0
 
 import { landGrids, readGrid } from './earth-map.js';
-import { FAIR, LAYERS, grainAt } from './earth-weather.js';
+import { FAIR, LAYERS, STREETS, grainAt } from './earth-weather.js';
 
 const D = Math.PI / 180, RE = 6371000;
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -37,11 +37,15 @@ export function lowAt(world, e, w) {
   if (w[0] < 0.01) return -1;
   const q = e.map((c) => c * RE), s = world.start, off = Math.hypot(q[0] - s[0] * RE, q[1] - s[1] * RE, q[2] - s[2] * RE);
   const open = smooth(FAIR.clear, FAIR.clear * 1.7, off), at = (p, k, o, c) => grainAt(world.blocks, p[0] / k + o[0], p[1] / k + o[1], p[2] / k + o[2], c);
-  const A = [0, 1, 2].map((c) => at(q, 131000, [0.13, 0.13, 0.13], c)), t = turn(q), b = at(t, 16500, A.map((a) => 0.09 * a), 2);
+  const g = STREETS.along, on = STREETS.drawn * (q[0] * g[0] + q[1] * g[1] + q[2] * g[2]), s_ = q.map((v, i) => v - g[i] * on);   // drawn out along the wind
+  const A = [0, 1, 2].map((c) => at(s_, 98000, [0.13, 0.13, 0.13], c)), t = turn(q), [grain, b] = [0, 2].map((c) => at(t, 11500, A.map((a) => 0.09 * a), c));
   const share = w[0] * mix(0.3 + 1.4 * A[1], 1, Math.max(w[1], smooth(0.55, 0.95, w[0])));
-  const puffs = 0.26 * A[0] + 0.22 * A[2] + 0.52 * b;
-  const sheet = w[1] > 0.05 ? 0.42 * at(q, 356000, A.map((a) => 0.41 + 0.06 * (a - 0.5)), 2) + 0.26 * A[2] + 0.2 * b + 0.12 * A[0] : puffs;
-  return clamp01((mix(puffs, sheet, w[1]) - 0.5) * 1.8 + 0.5) - 1 + share - 0.6 * (1 - open);
+  let n = 0.36 * A[0] + 0.1 * A[2] + 0.4 * b + 0.14 * grain;
+  if (w[1] > 0.05) {
+    const cells = at(q, 170000, A.map((a) => 0.41 + 0.08 * (a - 0.5)), 2), rings = 0.6 * (1 - cells) + 0.26 * b + 0.14 * grain, sheet = 0.46 * cells + 0.16 * A[2] + 0.24 * b + 0.14 * A[0];
+    n = w[1] < 0.5 ? mix(n, rings, 2 * w[1]) : mix(rings, sheet, 2 * w[1] - 1);
+  }
+  return clamp01((n - 0.5) * 1.8 + 0.5) - 1 + share - 0.6 * (1 - open);
 }
 // And high cloud (highAt).
 export function highAt(world, e, w) {
@@ -71,7 +75,7 @@ export function below(world, lat, longitude) {
 }
 
 // How tall a heap stands where the flat cloud's h is (earth-cumulus.js's dome, before its billows are taken off).
-export function heapTop(h) { return FAIR.base + (FAIR.top - FAIR.base) * Math.sqrt(clamp01((Math.min(h * 2.3, 1) - 0.05) / 0.92)); }
+export function heapTop(h) { return FAIR.base + (FAIR.top - FAIR.base) * Math.sqrt(Math.max(0.003, clamp01((Math.min(h * 1.75, 1) - 0.05) / 0.92))); }   // the merest scrap has some 80 m to it
 
 /** How thick a heap of cumulus is at a height (m) over a place, 0 clear to 1: whether the eye is in the cloud. */
 export function insideCloud(world, lat, lon, z) {
@@ -80,6 +84,6 @@ export function insideCloud(world, lat, lon, z) {
   if (h <= 0) return 0;
   const t = (z - FAIR.base) / (FAIR.top - FAIR.base), q = e.map((c) => c * (RE + z * 1.35));
   const billow = grainAt(world.blocks, q[0] / 3900, q[1] / 3900, q[2] / 3900, 2);
-  const body = Math.min(h * 2.3, 1) - 0.92 * t * t - 0.05 + 0.34 * (billow - 0.62) * (0.35 + 0.65 * t);
+  const body = Math.min(h * 1.75, 1) - 0.92 * t * t - 0.05 + 0.4 * (billow - 0.62) * (0.35 + 0.65 * t);
   return smooth(0, 0.16, body) * smooth(0, 0.05, t);
 }
