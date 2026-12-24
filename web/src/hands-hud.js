@@ -21,6 +21,10 @@ export function wantedHands(query, kept, touch = false) {
   return HANDS[said];
 }
 
+// The hands a flight is given: the pilot's choice; but the challenge that glides home on a dry tank is a landing from first to
+// last, its marks set with calm ones, and begins with them. asked: they have said since it began what they want in it.
+export const handsFor = (want, challenge, asked = false) => (challenge === 'glide' && !asked ? HANDS.calm : want);
+
 export const SWITCHED = {
   [HANDS.free]: 'Free hands: loops, rolls, stalls, all of it',
   [HANDS.calm]: 'Calm hands: the stick moves a pitch and a bank that are held; no loops, no rolls, no stall',
