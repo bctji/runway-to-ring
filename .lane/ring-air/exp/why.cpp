@@ -3,14 +3,15 @@
 #include <string>
 struct Dice { unsigned long long x; double u() { x ^= x << 13; x ^= x >> 7; x ^= x << 17; return (x >> 11) * (1.0 / 9007199254740992.0); } double r(double a, double b) { return a + (b - a) * u(); } };
 int main(int argc, char** argv) {
-    const int run = atoi(argv[1]); const double t0 = atof(argv[2]), t1 = atof(argv[3]); const int world = 1, on = 1;
+    const int run = atoi(argv[1]); const double t0 = atof(argv[2]), t1 = atof(argv[3]); const int world = argc > 4 ? atoi(argv[4]) : 1, on = 1;
     Dice d{0x9E3779B97F4A7C15ull * (run + 1)}; for (int i = 0; i < 8; ++i) d.u();
     start(d.r(1500, 6000), world); oc_guard(on);
-    const int kind = run % 4; const double dir = d.u() < 0.8 ? oc::PI : 0; const double deg = world ? d.r(0, 360) : d.r(24, 36);
+    const int kind = run % 4; for (int tries = 0; tries < 200; ++tries) { const double dir = d.u() < 0.8 ? oc::PI : 0; const double deg = world ? d.r(0, 360) : d.r(24, 36);
     if (kind == 0) placeOver(deg, d.r(-300, 300), d.r(15, 45), -d.r(80, 120), 0, 0, oc::PI, 4, 0);
     else if (kind == 1) placeOver(deg, d.r(-350, 350), d.r(5, 60), 0, 0, 0, dir + d.r(-1, 1));
     else if (kind == 2) placeOver(deg, d.r(-300, 300), d.r(30, 250), -d.r(0, 100), 0, d.r(-10, 10), oc::PI, d.r(-10, 20), d.r(0, 90));
     else placeOver(deg, d.r(-400, 400), d.r(60, 350), -d.r(0, 220), d.r(-15, 15), d.r(-20, 20), d.r(0, 6.28), d.r(-60, 60), d.r(0, 90));
+    { double low; int off, steps; if (oc::dockWithin(oc::g, 1) == 0 && oc::ringGuardLook(oc::g, &low, &off, &steps)) break; } }
     oc_sas(kind == 1 ? OC_SAS_DECK : OC_SAS_HOLD); if (kind == 2) oc_tv(1);
     double p = 0, r = 0, y = 0, th = kind == 1 ? 0.5 : kind == 0 ? 0.05 : 0.4, gear = kind == 1; int left = 0; long long next = -1;
     for (int i = 0; i < 50 * 60; ++i) {
