@@ -2165,8 +2165,8 @@ thinned as 1 / r, its high notes taken by the distance first, and from where the
 craft leaves the runway. Past the speed of sound only a camera inside the drive's Mach cone hears it, and in the
 crew's steep climb the chase camera, trailing level behind, is outside it. What it still hears is its own rush: it
 goes through the air as fast as the craft does, and that thins to nothing by itself. Mach 1, and the cone going over a
-listener, are the sound barrier's own part's ("The sound barrier", above), which plays through this engine's hull,
-limiter and volume (`boom-sound.js`); the engine's own simpler ones, a thump aboard and an N-wave (`nwave`, a rule of
+listener, are the sound barrier's own part's ("The sound barrier", above), which plays through this engine's hull
+and volume, and past its limiter to a ceiling of its own, for it is the loudest thing there is (`boom-sound.js`); the engine's own simpler ones, a thump aboard and an N-wave (`nwave`, a rule of
 scale), sound only where that part is not. Time run faster is played 3 dB quieter at each doubling and not at all from 50×, and the moments only
 near real time.
 
