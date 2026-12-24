@@ -149,7 +149,8 @@ export const log = {
   line(ctx) {
     if (!this.job || this.result) return null;
     const line = lineOf(this.job, this.j, this.rows);
-    return line ? { line, hint: coach(ctx.s, ctx.input.hands, this.touch) || (this.job.asks.filter((q) => q.may || q.kept).map((q) => q.words).join(' · ')) } : null;
+    const wheels = ctx.s.onGround > 0.5 || ctx.s.gear > 0.5;   // on them a word on how to fly; off them, what one may
+    return line ? { line, hint: (wheels && coach(ctx.s, ctx.input.hands, this.touch)) || (this.job.asks.filter((q) => q.may || q.kept).map((q) => q.words).join(' · ')) } : null;
   },
 
   update(ctx) {

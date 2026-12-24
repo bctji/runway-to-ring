@@ -1,10 +1,12 @@
 // scenes.js — start points on the page (orbit_scene.h): places worth flying from, one press away. START AT, or \, opens
 // the menu: a card for each, its picture drawn by code (scenes-art.js), its two sentences and what to press first
 // (scenes-cards.js). A click, a tap or its number goes there, at once. ?scene=<name> in the address starts there, and
-// starting again (Backspace, RESTART) goes back to the start point last chosen. The menu's other page has the challenges
-// (challenges.js), with the best of each; challenges-view.js flies them. The flight waits while the menu is open. MIT.
+// starting again (Backspace, RESTART) goes back to the start point last chosen. The menu's first page is the log of jobs
+// (game-log-page.js; game-log.js flies them) and its last the challenges (challenges.js), with the best of each;
+// challenges-view.js flies them. The flight waits while the menu is open. MIT.
 
 import { CHALLENGES, medal } from './challenges.js';
+import { LOG_CSS, LogPage } from './game-log-page.js';
 import { CARDS, SCENE, cardOf, handsFor, reachesOrbit, sceneAsked, sceneNames } from './scenes-cards.js';
 import { drawArt } from './scenes-art.js';
 import { ret } from './return-view.js';
@@ -77,7 +79,8 @@ export const scenes = {
   current: SCENE.runway,   // where the flight began, and where starting again goes back to
   placing: false,
   open: false,
-  page: 'places',          // or 'challenges'
+  page: 'log',             // or 'places', or 'challenges'
+  log: null,               // game-log.js, for the best of each job
   bests: {},               // the challenges', by id: challenges-view.js's
 
   init(ctx) {
@@ -117,8 +120,8 @@ export const scenes = {
   },
 
   command(c, ctx) {
-    if (c === 'scenes') { this.show(ctx, !this.open); return true; }
-    if (c === 'challenges') { this.show(ctx, !this.open, 'challenges'); return true; }
+    if (c === 'scenes') { this.show(ctx, !this.open, this.page); return true; }   // where it was left
+    if (['log', 'places', 'challenges'].includes(c)) { this.show(ctx, !this.open || this.page !== c, c); return true; }
     if (c.startsWith('scene-')) {
       const scene = Object.hasOwn(SCENE, c.slice(6)) ? SCENE[c.slice(6)] : undefined;
       this.show(ctx, false);
@@ -144,7 +147,7 @@ export const scenes = {
 
   build(ctx) {
     const style = document.createElement('style');
-    style.textContent = CSS;
+    style.textContent = CSS + LOG_CSS;
     document.head.appendChild(style);
     const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
     this.cards = CARDS.map((card, i) => {
@@ -176,20 +179,21 @@ export const scenes = {
     });
     const close = el('button', { type: 'button', className: 'close', textContent: this.touch ? 'CLOSE' : 'CLOSE · Esc' });
     close.addEventListener('click', (e) => { e.stopPropagation(); ctx.input.commands.push('scenes'); });
-    this.tabs = [['places', 'START AT'], ['challenges', 'CHALLENGES']].map(([page, words]) => {
-      const b = el('button', { type: 'button' }, words, ...(this.touch || page === 'places' ? [] : [el('kbd', { textContent: 'C' })]));
+    this.book = new LogPage((c) => ctx.input.commands.push(c), this.touch);
+    this.tabs = [['log', 'THE LOG'], ['places', 'FREE FLIGHT'], ['challenges', 'CHALLENGES']].map(([page, words]) => {
+      const b = el('button', { type: 'button' }, words);
       b.setAttribute('role', 'tab');
       b.addEventListener('click', (e) => { e.stopPropagation(); this.turn(page); });
       return { page, button: b };
     });
     this.words = el('p');
-    this.pages = { places: el('div', { className: 'cards' }, ...this.cards.map((c) => c.button)), challenges: el('div', { className: 'cards tasks', hidden: true }, ...this.tasks.map((c) => c.button)) };
+    this.pages = { log: this.book.el, places: el('div', { className: 'cards', hidden: true }, ...this.cards.map((c) => c.button)), challenges: el('div', { className: 'cards tasks', hidden: true }, ...this.tasks.map((c) => c.button)) };
     const tabs = el('div', { className: 'tabs' }, ...this.tabs.map((t) => t.button));
     tabs.setAttribute('role', 'tablist');
-    this.box = el('div', { id: 'scenes' }, el('div', { className: 'panel' }, el('header', {}, tabs, this.words, close), this.pages.places, this.pages.challenges));
+    this.box = el('div', { id: 'scenes' }, el('div', { className: 'panel' }, el('header', {}, tabs, this.words, close), this.pages.log, this.pages.places, this.pages.challenges));
     this.box.setAttribute('role', 'dialog');
     this.box.setAttribute('aria-modal', 'true');
-    this.box.setAttribute('aria-label', 'Start at');
+    this.box.setAttribute('aria-label', 'The log, and where to begin');
     this.box.addEventListener('click', (e) => { if (e.target === this.box) ctx.input.commands.push('scenes'); });   // beside the panel
     this.box.addEventListener('wheel', (e) => e.stopPropagation(), { passive: true });
     document.getElementById('hud').append(this.box);
@@ -197,7 +201,7 @@ export const scenes = {
     const grid = document.getElementById('buttons');
     if (grid) {
       const first = grid.querySelector('.group') || grid;
-      for (const [id, cmd, words] of [['btn-scenes', 'scenes', 'START AT'], ['btn-challenges', 'challenges', 'CHALLENGES']]) {
+      for (const [id, cmd, words] of [['btn-log', 'log', 'THE LOG'], ['btn-scenes', 'places', 'START AT'], ['btn-challenges', 'challenges', 'CHALLENGES']]) {
         const b = el('button', { type: 'button', id, textContent: words });
         b.dataset.cmd = cmd;
         b.addEventListener('click', (e) => { ctx.input.commands.push(cmd); e.stopPropagation(); });
@@ -210,23 +214,25 @@ export const scenes = {
   },
 
   // The cards of the page that is turned to.
-  shown() { return this.page === 'places' ? this.cards : this.tasks; },
+  shown() { return this.page === 'log' ? this.book.lines : this.page === 'places' ? this.cards : this.tasks; },
 
   turn(page) {
     this.page = page;
     for (const t of this.tabs) t.button.setAttribute('aria-selected', String(t.page === page));
     for (const [name, box] of Object.entries(this.pages)) box.hidden = name !== page;
-    this.words.textContent = page === 'places'
+    this.words.textContent = page === 'log' ? (this.touch ? 'Any of them, in any order.' : 'Any of them, in any order. The arrows choose, Enter flies it; C turns the page.')
+      : page === 'places'
       ? (this.touch ? 'Tap one and the flight begins again there. RESTART comes back to it.' : 'Press its number, or click. The flight begins again there; Backspace comes back to it.')
       : (this.touch ? 'Flown by hand, against a mark: gold from 900. RESTART is another go.' : 'Flown by hand, against a mark: gold from 900, and the best of each is kept. Backspace is another go.');
     for (const { best, task } of this.tasks) {
       const n = this.bests[task.id];
       best.replaceChildren(...(n === undefined ? ['not flown yet'] : ['your best ', Object.assign(document.createElement('u'), { className: medal(n), textContent: String(n) }), ' of 1000']));
     }
+    const next = page === 'log' ? this.book.refresh(this.log ? this.log.done : {}, this.log && this.log.job) : null;
     this.draw();
     if (this.touch || !this.open) return;
     const here = page === 'places' ? this.cards[CARDS.findIndex((c) => c.scene === this.current)] : this.tasks[0];
-    here?.button.focus({ preventScroll: true });
+    (next || here)?.button.focus({ preventScroll: true });
   },
 
   key(ctx, e) {
@@ -236,7 +242,7 @@ export const scenes = {
     const pick = /^[0-9]$/.test(e.key) ? (Number(e.key) + 9) % 10 : -1;
     e.stopImmediatePropagation();
     if (e.key === 'Escape' || e.key === '\\') { e.preventDefault(); if (!e.repeat) ctx.input.commands.push('scenes'); }
-    else if (e.key.toLowerCase() === 'c' && !e.repeat) this.turn(this.page === 'places' ? 'challenges' : 'places');
+    else if (e.key.toLowerCase() === 'c' && !e.repeat) this.turn({ log: 'places', places: 'challenges', challenges: 'log' }[this.page]);
     else if (move) {
       e.preventDefault();
       let to = at < 0 ? 0 : at + move;
@@ -252,7 +258,7 @@ export const scenes = {
     return Math.max(1, tops.filter((t) => t === tops[0]).length);
   },
 
-  show(ctx, on, page = 'places') {
+  show(ctx, on, page = 'log') {
     if (on === this.open) { if (on) this.turn(page); return; }
     this.open = on;
     this.box.classList.toggle('shown', on);
@@ -271,6 +277,7 @@ export const scenes = {
 
   // The pictures, at the size they show, drawn when first seen and when that size changes.
   draw() {
+    if (this.page === 'log') { this.book.draw(); return; }
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const names = this.page === 'places' ? CARDS.map((c) => nameOf(c.scene)) : CHALLENGES.map((c) => c.art);
     this.shown().forEach(({ canvas }, i) => {

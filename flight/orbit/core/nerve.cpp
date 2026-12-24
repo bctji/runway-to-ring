@@ -16,15 +16,17 @@ double out[OC_NERVE_OUT_COUNT], told[2 * OC_ACT_COUNT], last[OC_NERVE_CALLS * OC
 // ---- chosen: what runs ---------------------------------------------------------------------------
 const double LOOKS = 60;                 // m: what is further off than this is not looked at
 const double TOP = 12000;                // m: nor is anything from over this
-const double RUNS = 100;                 // points a second at NEAREST and FAST, upright
+const double RUNS = 400;                 // points a second at NEAREST and FAST, upright
 const double NEAREST = 5, FAST = 200;    // m, m/s
 const double FASTEST = 2.5;              // and no more than this many times that for being faster still
 const double ON_EDGE = 0.5, ON_BACK = 1; // more of itself on a wing's edge, and on its back
 const double FRESH = 3, WEARS = 4;       // s it runs whole after an act, and the time in which what is left of it then falls to a third
-const double HOLDS = 1.0 / 3;            // of the melting, near something solid
+const double HOLDS = 1.0 / 3;            // of the melting, near something solid, or
+const double PULLS = 5, PULLS_LOW = 300; // g and more, lower than so many m: so that whoever goes straight round for another pass still has it, and whoever dawdles has it banked
 // ---- chosen: the acts ----------------------------------------------------------------------------
 const double WORTH[OC_ACT_COUNT] = {0, 300, 500, 250, 200, 300, 200, 400, 250, 500, 200, 600, 800, 500, 300};   // points, done middlingly
-const double APART = 90;                 // m from wall to wall, and no more, to be between them;
+const double APART = 105;                // m from wall to wall, and no more, to be between them;
+const double SCRAPES = 7;                // m from one of them
 const int PAIR = 3;                      // steps, for a gap to be one and not the corner of an eye
 const double EDGE = 0.85;                // the sine of the lean from which it is done on edge
 const double AT_IT = 3, BRINK = 2;       // s left at which it flies at something; and the most there may have been for that to be an act
@@ -57,20 +59,31 @@ void end(State& s, int how) {
     k.sum = k.left = k.loose = 0;
     k.links = 0;
     std::memset(k.had, 0, sizeof k.had);
+    std::memset(k.seen, 0, sizeof k.seen);
+    k.things = 0;
 }
 
 double times(const State& s) { return s.guard.on ? 1 : 2; }
 
-// An act done: its points in tens, by how it was done (1: middlingly) and how often it is in the chain already.
-void call(State& s, int act, double size, double how) {
+// How often this act has been done at this thing in the chain, with this time.
+int timesAt(NerveState& k, int act, int at) {
+    for (NerveSeen& w : k.seen) if (w.act == act && w.at == at) return ++w.times;
+    k.seen[k.things++ % NERVE_SEEN] = {act, at, 1};
+    return 1;
+}
+
+// An act done: its points in tens, by how it was done (1: middlingly) and how often it is in the chain already. at: the thing it was done at, a
+// wall, a roof or a gap: another one is as good as new, and only the same again is worth less; 0 for an act that is at nothing, where the act itself is.
+void call(State& s, int act, double size, double how, int at = 0) {
     NerveState& k = s.nerve;
-    const int nth = ++k.had[act];
+    ++k.had[act];
+    const int nth = at ? timesAt(k, act, at) : k.had[act];
     const double worth = 10 * std::floor(std::fmax(1.0, WORTH[act] * how * times(s) / nth / 10) + 0.5);
-    if (nth == 1) ++k.links;
+    if (k.had[act] == 1) ++k.links;
     k.sum += worth;
     k.left = OC_NERVE_MELT_S;
     k.idle = 0;
-    k.calls[k.called++ % NERVE_CALLS] = {act, nth, size, worth, s.n};
+    k.calls[k.called++ % NERVE_CALLS] = {act, k.had[act], size, worth, s.n};
     const bool most = act == OC_ACT_ROUND || act == OC_ACT_SLIDE;
     if (!k.count[act]++ || (most ? size > k.size[act] : size < k.size[act])) k.size[act] = size;
 }
@@ -173,7 +186,7 @@ void between(State& s, const About& a) {
     if (d.left && (!in || left != d.left || right != d.right)) {
         if (d.pairFor >= PAIR) {
             const bool edge = d.apartLean > EDGE;
-            call(s, edge ? OC_ACT_EDGE : OC_ACT_THREAD, d.apart, swift(d.apartFast) * grab((APART - d.apart) / 45, 0.3, 1.5));
+            call(s, edge ? OC_ACT_EDGE : OC_ACT_THREAD, d.apart, swift(d.apartFast) * grab((APART - d.apart) / 52, 0.3, 1.5), d.left < d.right ? d.left * 1000 + d.right : d.right * 1000 + d.left);
         }
         d.left = d.right = d.pairFor = 0;
     }
@@ -189,14 +202,15 @@ void past(State& s, const About& a) {
     int wall = 0, roof = 0;
     double near = OC_ACT_SHAVE_M, over = OC_ACT_SHAVE_M;
     if (a.town >= 0 && a.speed > OC_NERVE_SLOW) {
+        if (a.by.apart > 0 && a.by.apart < APART) near = SCRAPES;   // with a wall on either side it is the gap that is told of, but for one this near
         if (a.by.left >= 0 && a.by.toLeft < near) { near = a.by.toLeft; wall = a.by.left + 1; }
         if (a.by.right >= 0 && a.by.toRight < near) { near = a.by.toRight; wall = a.by.right + 1; }
         if (a.by.below >= 0 && a.by.over < over) { over = a.by.over; roof = a.by.below + 1; }
     }
-    if (d.shaved && wall != d.shaved) call(s, OC_ACT_SHAVE, d.shave, swift(d.shaveFast) * (1.5 - d.shave / OC_ACT_SHAVE_M));
+    if (d.shaved && wall != d.shaved) call(s, OC_ACT_SHAVE, d.shave, swift(d.shaveFast) * (1.5 - 1.2 * d.shave / OC_ACT_SHAVE_M), d.shaved);
     if (wall != d.shaved) { d.shaved = wall; d.shave = 1e9; }
     if (wall && near < d.shave) { d.shave = std::fmax(0.0, near); d.shaveFast = a.speed; }
-    if (d.roofed && roof != d.roofed) call(s, OC_ACT_ROOF, d.roof, swift(d.roofFast) * (1.5 - d.roof / OC_ACT_SHAVE_M));
+    if (d.roofed && roof != d.roofed) call(s, OC_ACT_ROOF, d.roof, swift(d.roofFast) * (1.5 - 1.2 * d.roof / OC_ACT_SHAVE_M), d.roofed);
     if (roof != d.roofed) { d.roofed = roof; d.roof = 1e9; }
     if (roof && over < d.roof) { d.roof = over; d.roofFast = a.speed; }
 }
@@ -335,9 +349,11 @@ void nerveAfterStep(State& s) {
         return;
     }
     k.guarded = 0;
+    double low = 1e9;
     if (k.why == OC_NERVE_NO_NONE) {
         if (was) k.doing = NerveDoing{};
         const About a = look(s);
+        low = a.over;
         k.gap = a.gap;
         k.past = a.past;
         k.way[0] = a.way.x;
@@ -364,7 +380,8 @@ void nerveAfterStep(State& s) {
         }
     }
     k.bangs = bangs;
-    if (k.sum > 0 && (k.left -= OC_DT * (k.hot > 0.02 ? HOLDS : 1)) <= 0) end(s, OC_NERVE_BANKED);
+    const bool held = k.hot > 0.02 || (k.why == OC_NERVE_NO_NONE && s.ret.load > PULLS && low < PULLS_LOW);
+    if (k.sum > 0 && (k.left -= OC_DT * (held ? HOLDS : 1)) <= 0) end(s, OC_NERVE_BANKED);
 }
 
 void nerveWriteOut(const State& s) {
@@ -412,10 +429,14 @@ void nerveHash(const State& s, unsigned& h) {
                         (double)k.links, k.bank, k.best, (double)k.called, (double)k.ends, (double)k.end,
                         (double)k.endLinks, k.endWorth, (double)k.endAt, (double)d.left, (double)d.right, (double)d.pairFor, d.apart, d.apartFast, d.apartLean, (double)d.shaved,
                         (double)d.roofed, d.shave, d.shaveFast, d.roof, d.roofFast, d.brink, d.brinkFast, d.low, d.lowFor, d.back, d.backFor, d.rolled, d.rollLow, d.looped, d.loopLow,
-                        d.loopSlack, d.course, d.turned, d.turnLoad, (double)d.coursed, (double)d.town, d.townFor, d.townE, d.townN, d.townFast, d.slid, d.still, d.stillGap};
+                        d.loopSlack, d.course, d.turned, d.turnLoad, (double)d.coursed, (double)d.town, (double)k.things, d.townFor, d.townE, d.townN, d.townFast, d.slid, d.still, d.stillGap};
     hashDoubles(h, v, sizeof v / sizeof v[0]);
     for (int i = 0; i < NERVE_ACTS; ++i) {
         const double a[] = {(double)k.had[i], (double)k.count[i], k.size[i]};
+        hashDoubles(h, a, 3);
+    }
+    for (const NerveSeen& w : k.seen) {
+        const double a[] = {(double)w.act, (double)w.at, (double)w.times};
         hashDoubles(h, a, 3);
     }
     for (const NerveCall& c : k.calls) {
