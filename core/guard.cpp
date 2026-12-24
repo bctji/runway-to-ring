@@ -774,10 +774,22 @@ Verdict judgeAs(Ride b, Sky a, double floor, bool best) {   // best: not the fir
     }
     Look l = lookAhead(b, a);
     int way = a.way, round = 0;
+    // Choosing the way it will go, slow or tumbling, it counts what each would come to with a twentieth more speed too, and a twentieth
+    // less: some rest on a hair. (One promised eighty metres, turned over into another in the middle of its own swing, and gave none.)
+    const auto firm = [&](Look o) {
+        if (!best || o.kind != SLOW) return o;
+        for (const double k : {0.95, 1.05}) {
+            Ride c = b;
+            c.v = b.v * k;
+            o.low = std::fmin(o.low, lookAhead(c, a).low);
+        }
+        return o;
+    };
+    l = firm(l);
     const auto tries = [&](int by, int side) {
         a.way = by;
         a.round = side;
-        const Look o = lookAhead(b, a);
+        const Look o = firm(lookAhead(b, a));
         if (o.low > l.low) { l = o; way = by; round = side; }
     };
     const int side = l.round, kind = l.kind;
