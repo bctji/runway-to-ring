@@ -147,11 +147,12 @@ test('the cloud: nothing under Mach 0.93, wider at Mach 1 than the craft is long
     assert.ok(d.wide >= before.wide - 1e-9 && d.thick >= before.thick - 1e-9 && d.shock <= before.shock + 1e-9 && d.shock > TAIL, `at Mach ${M.toFixed(3)} it shrinks, or its back goes forward`);
     before = d;
   }
-  assert.ok(2 * before.wide > 1.2 * LENGTH && 1 - Math.exp(-before.thick * 6) > 0.98, `${(2 * before.wide).toFixed(0)} m across, and six metres of it hide ${(100 * (1 - Math.exp(-before.thick * 6))).toFixed(0)} %`);
+  const hid = (d) => 1 - Math.exp(-d.thick * 6);   // by six metres of it where it is densest, its back
+  assert.ok(2 * before.wide > 1.2 * LENGTH && hid(before) > 0.95 && hid(discOf(1, -1, 0.75)) > 0.90, `${(2 * before.wide).toFixed(0)} m across, and six metres of it hide ${(100 * hid(before)).toFixed(0)} %`);
   const off = discOf(1, 0);
   assert.ok(Math.abs(off.wide - before.wide) < 1 && Math.abs(off.shock - before.shock) < 0.5, 'it jumps as it is let go');
   for (let t = 0.02, was = off; t < 1; t += 0.02) { const d = discOf(1, t); assert.ok(d.wide >= was.wide && d.hole >= was.hole && d.tear >= was.tear && d.thick <= was.thick + 1e-9, `${t.toFixed(2)} s: it does not open`); was = d; }
-  assert.equal(discOf(1, 0.8).thick, 0);
+  assert.ok(discOf(1, 0.10).hole > 15 && discOf(1, 0.3).thick === 0, 'what is left behind hides the craft, or is still there as the first ring goes over the eye');
   assert.ok(flashOf(0) > 8 && flashOf(0.25) < 0.06 * flashOf(0) && flashOf(-0.01) === 0, 'the flash');
   // none of it where there is hardly any air: in orbit, coming home from there, at the top of the Ring's
   assert.ok(airOf(150, 60000) === 0 && airOf(200, 100) === 0 && airOf(27000, 7455) > 0.75 && airOf(68000, 300) === 1);

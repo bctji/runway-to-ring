@@ -35,9 +35,9 @@ const HOLD_FROM = 0.90, HOLD_FOR = 6;    // the first passage at one to one: fro
 const AGAIN_FROM = 0.985, AGAIN_FOR = 2.2;   // and every later one, however fast the time was running
 // The chase camera's places from the centre of mass, m: along the way, to the side, and above (across the way): close by the
 // shoulder; and out where the whole disc is in the picture. At Mach 1 it falls behind at `lose` m/s, in `ease` s.
-const CLOSE = { along: 11, out: 32, up: 4 }, WIDE = { along: 15, out: 58, up: 7 };
+const CLOSE = { along: 5, out: 32, up: 4 }, WIDE = { along: -34, out: 54, up: 9 };
 const WORDS_AT = 0.62;   // s after Mach 1: with the second blow
-const FALL = { lose: 150, ease: 0.10, back: 1.1 };
+const FALL = { stop: 310, lose: 110, ease: 0.16, back: 1.1 };
 // Low down there is a second shot. The rays that go down have a few seconds' way, so the ground is struck some six seconds after
 // Mach 1 by a craft at 300 m; then, for a little over three seconds, the eye hangs in the air beside the path, so many of the
 // craft's heights out and so many up. The front widens as the time to the power of three halves (boom-math.js, reach), or a little
@@ -204,7 +204,7 @@ export const boom = {
     if (!e.back && !ev && (b.mach < 0.94 || t - e.from > 25)) e.back = t;       // it did not come to it
     if (ev && e.go === null) { [ev.side, ev.look] = [e.side, at]; e.go = ev.t; }
     // it draws out as the disc opens, so that the disc fills the same half of the picture; and at Mach 1 it brakes
-    const x = e.go === null ? -1 : t - e.go, pull = ev ? 1 : smooth(0.968, 0.999, b.mach), lost = x > 0 ? FALL.lose * (x - FALL.ease * (1 - Math.exp(-x / FALL.ease))) : 0;
+    const x = e.go === null ? -1 : t - e.go, pull = ev ? 1 : smooth(0.968, 0.999, b.mach), lost = x > 0 ? FALL.lose * x + (FALL.stop - FALL.lose) * FALL.ease * (1 - Math.exp(-x / FALL.ease)) : 0;
     const mix = (k) => CLOSE[k] + (WIDE[k] - CLOSE[k]) * pull, along = mix('along') - lost, out = mix('out'), high = mix('up');
     if (!e.back && x > FALL.back) e.back = t;
     const back = e.back ? smooth(0, 1.9, t - e.back) : 0, k = smooth(0, 2.4, t - e.from) * (1 - back);
@@ -541,7 +541,7 @@ export const boom = {
   struckBy(ctx, h) {
     this.blows.push({ t: h.t, g: 2.9 * h.k });
     // it comes from where its end of the craft was; on the picture it is drawn from between there and the craft, for the eye is on that
-    const to = h.aboard ? h.from : add(scale(unit(h.from), 0.35), scale(unit(sub(ctx.P, ctx.cam)), 0.65)), at = this.onScreen(ctx, to);
+    const to = h.aboard ? h.from : add(scale(unit(h.from), 0.10), scale(unit(sub(ctx.P, ctx.cam)), 0.90)), at = this.onScreen(ctx, to);
     this.hits.push({ t: h.t, x: at.x, y: at.y, k: h.k });
     if (this.hits.length > 2) this.hits.shift();
     this.sound.blow(ctx, h);

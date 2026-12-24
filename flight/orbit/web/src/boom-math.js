@@ -245,7 +245,7 @@ export const LET_GO = [{ which: 'nose', at: NOSE, after: 0, k: 1 }, { which: 'ta
 export function shellOf(age, sound, air = 1) {
   if (!(age > 0)) return { r: 0, w: 1, k: 0, tear: 0, bend: 0 };
   const r = sound * age, end = 1 - smooth(0.7, 1.5, age);
-  return { r, w: Math.min(4 + 0.13 * r, 30), k: air * 2.4 * (40 / (r + 40)) * end * smooth(0.02, 0.12, age), tear: 0.34 + 0.24 * smooth(0.05, 1.1, age), bend: air * end * smooth(0, 0.05, age) / (1 + r / 300) };
+  return { r, w: Math.min(4 + 0.13 * r, 30), k: air * 0.7 * (40 / (r + 40)) * end * smooth(0.02, 0.12, age), tear: 0.20 + 0.32 * smooth(0.05, 1.0, age), bend: air * end * smooth(0, 0.05, age) / (1 + r / 300) };
 }
 
 // The cloud: from the first white at Mach 0.94 on the shoulders and the canopy, through a collar, to a cone at Mach 1 that is wider
@@ -261,29 +261,30 @@ const NO_CLOUD = { wide: 8, bell: 1, sweep: 0.02, shock: -4, rag: 0.4, collar: 0
 export function discOf(mach, since = -1, air = 1) {
   if (since >= 0) {
     const open = 1 - Math.exp(-since / 0.22);
-    return { wide: DISC + 38 * open, bell: 1.25 + 0.6 * open, sweep: 0.03, shock: -9 - 5 * open, rag: 0.12 + 1.6 * open, collar: 0, thick: air * 0.90 * (1 - smooth(0.18, 0.62, since)), tear: 0.80 * smooth(0, 0.6, since), hole: 34 * smooth(0, 0.30, since), wall: 1, flash: flashOf(since) };
+    return { wide: DISC + 20 * open, bell: 0.95 + 0.9 * open, sweep: 0.03, shock: -9 - 4 * open, rag: 0.12 + 1.4 * open, collar: 0, thick: air * 0.56 * (1 - smooth(-0.02, 0.24, since)), tear: 0.80 * smooth(0, 0.30, since), hole: 27 * smooth(0, 0.13, since), wall: 1, flash: flashOf(since) };
   }
   if (!(mach > CLOUDS_FROM - 0.01) || mach > 1) return NO_CLOUD;
   const g = smooth(CLOUDS_FROM, 1.0, mach), late = smooth(0.975, 1.0, mach);
   return {
-    wide: 7.5 + 6.5 * g + (DISC - 14) * late, bell: 0.80 + 0.45 * late, sweep: 0.03, shock: -1.5 - 7.5 * smooth(0.92, 1.0, mach), rag: 0.45 - 0.33 * late, collar: smooth(0.952, 0.985, mach),
-    thick: air * (0.12 + 0.78 * g) * smooth(CLOUDS_FROM - 0.01, CLOUDS_FROM + 0.02, mach), tear: 0.30 * (1 - g), hole: 0, wall: 0.45, flash: 0,
+    wide: 7.5 + 6.5 * g + (DISC - 14) * late, bell: 0.80 + 0.15 * late, sweep: 0.03, shock: -1.5 - 7.5 * smooth(0.92, 1.0, mach), rag: 0.45 - 0.33 * late, collar: smooth(0.952, 0.985, mach),
+    thick: air * (0.10 + 0.46 * g) * smooth(CLOUDS_FROM - 0.01, CLOUDS_FROM + 0.02, mach), tear: 0.30 * (1 - g), hole: 0, wall: 0.45, flash: 0,
   };
 }
 export function clingOf(since, air = 1) {
   if (!(since >= 0) || since > 1.5) return NO_CLOUD;
   const go = smooth(0.1, 1.4, since);
-  return { wide: 16.5 - 5 * go, bell: 1.15, sweep: 0.06 + 0.40 * go, shock: -8 - 6 * go, rag: 0.10, collar: 1 - smooth(0.1, 0.9, since), thick: air * 0.85 * (1 - smooth(0.35, 1.5, since)), tear: 0.40 * go, hole: 0, wall: 0.16, flash: 0.22 * flashOf(since) };
+  return { wide: 16.5 - 5 * go, bell: 1.15, sweep: 0.06 + 0.40 * go, shock: -8 - 6 * go, rag: 0.10, collar: 1 - smooth(0.1, 0.9, since), thick: air * 0.56 * (1 - smooth(0.35, 1.5, since)), tear: 0.40 * go, hole: 0, wall: 0.16, flash: 0.22 * flashOf(since) };
 }
 // The flash: as the cloud lets go it is lit through from inside, two frames of it hard and the rest gone in a quarter of a second.
-export const flashOf = (since) => (since < 0 ? 0 : 7 * Math.exp(-since / 0.055) + 1.6 * Math.exp(-since / 0.16));
+export const flashOf = (since) => (since < 0 ? 0 : 5.0 * Math.exp(-since / 0.055) + 1.4 * Math.exp(-since / 0.16));
 // What the Sun and the sky throw on a white cloud, and what is blinding there. sun, sky, ground: the colours of the lights the scene has
 // (main.js; linear, and as strong as they are); sunUp: the sine of the Sun's height. A low Sun counts for rather more than it is where it is
 // weak, down by the ground (chosen), and nowhere for so much that the cloud loses its colour and its folds. glare is what white is for the
 // flash and the blows: 1 by noon's light; less, and warmer, the darker it is round about, for the eye has opened to that; never nothing.
 export function lampsOf(sun, sky, ground, sunUp) {
   const mean = (c) => (c[0] + c[1] + c[2]) / 3, low = 1 - smooth(0.03, 0.30, sunUp), most = Math.max(...sun, 1e-6);
-  const light = sun.map((x) => x * Math.min(0.6 + 1.5 * low, (2.6 - 0.8 * low) / most)), round = sky.map((x, i) => 1.7 * x + 0.16 * ground[i]);
+  const gold = [sun[0], Math.max(sun[1], 0.60 * sun[0]), Math.max(sun[2], 0.30 * sun[0])];   // (by the ground the Sun's first light is so red that a cloud in it and in the blue of the sky is pink)
+  const light = gold.map((x) => x * Math.min(0.6 + 1.5 * low, (2.6 - 0.8 * low) / most)), round = sky.map((x, i) => 1.7 * x + 0.16 * ground[i]);
   const k = clamp(Math.min(((mean(light) + mean(round)) / 2.8) ** 0.7, Math.sqrt((mean(sky) + mean(ground)) / 0.56)), 0.10, 1), warm = 0.3 * smooth(0, 0.05, light[0]);
   return { light, sky: round, glare: light.map((x) => k * (1 - warm + (warm * x) / Math.max(light[0], 1e-6))) };
 }
