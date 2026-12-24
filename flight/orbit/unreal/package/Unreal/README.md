@@ -29,6 +29,7 @@ If the build stops at **the core** ("needs precise floating point"), the module'
     Door->IsFlying();                                                    // from Begin until it is left
     Door->End();                                                         // or Escape
 
+                                                                         // GetCraft() is null until the first Begin; from then on it is the same craft
     Door->GetCraft()->OnMachOne.AddUObject(this, &AMine::Boom);          // void Boom(bool bUp, double SpeedOfSound, double Height)
     Door->GetCraft()->OnDrawn.AddUObject(this, &AMine::Heard);           // every frame: void Heard(const rtr::Picture&, const rtr::Snapshot&), all the numbers there are
     Door->GetCraft()->OnBegun, OnLeft                                    // no arguments
