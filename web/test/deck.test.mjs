@@ -178,8 +178,8 @@ test('the status line follows the landing: the crew\'s phases, the deck hold, on
   const landed = deckStatus({ ...S, auto: AUTO.off, sas: SAS.deck, ringRange: 4990 }, { ...glide, phase: DECK_PH.landed, onDeck: 1, tdVerdict: DECK_V.landed, tdPad: 1, tdSink: 0.28, tdOff: 0 });
   assert.equal(landed.line, 'ON THE DECK · landed on pad 2 at 0.28 m/s, 0.0 m from its centre');
   // minutes of coasting say how to have them faster; the last of it, by the second, does not
-  const crew = (phase) => deckStatus({ ...S, auto: AUTO.deck, portRange: 24300 }, { ...glide, phase }).hint;
-  assert.deepEqual([DECK_PH.transfer, DECK_PH.wait, DECK_PH.glide].map(crew), ['Space: take the controls · .: faster', 'Space: take the controls · .: faster', 'Space: take the controls']);
+  const crewHint = (phase) => deckStatus({ ...S, auto: AUTO.deck, portRange: 24300 }, { ...glide, phase }).hint;
+  assert.deepEqual([DECK_PH.transfer, DECK_PH.wait, DECK_PH.glide].map(crewHint), ['Space: take the controls · .: faster', 'Space: take the controls · .: faster', 'Space: take the controls']);
   // the ladder is named where it can be gone down (the open Ring), first: nobody would look for it
   const parked = (touch, ladder) => deckStatus({ ...S, auto: AUTO.off, sas: SAS.deck, ringRange: 4990 }, { ...glide, phase: DECK_PH.landed, onDeck: 1 }, touch, ladder).hint;
   assert.equal(parked(false, true), 'Enter: down the ladder, on foot · =: lift off · 7: the crew takes off');
