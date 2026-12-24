@@ -69,7 +69,7 @@ export const HELP_PAGES = [
   { name: 'This page', rows: [
     ['/', 'sticks, throttles, pedals: what does what'],
     ['Y', 'sound off / on'],
-    ["'", 'the numbers: the few you fly by, or every one (or click them)'],
+    ["'", 'the numbers: a few, or all of them'],
     [']', 'the view alone, every panel put away'],
     ['9', 'graphics: auto, low, medium, high, ultra'],
     ['F2', 'the frame meter: how fast it draws'],
