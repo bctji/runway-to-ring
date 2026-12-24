@@ -72,14 +72,61 @@
     M.frame++;
     if (S) S.pass = null;
   };
-  window.requestAnimationFrame = (cb) => raf((t) => {
-    if (t !== stamp) { stamp = t; begin(); }
-    const from = now();
-    try { cb(t); } finally { M.js += now() - from; }
-  });
+  let kept = null;       // while the frames are held: the callbacks asked for, for run() to call
+  const call = (cb, t) => { const from = now(); try { cb(t); } finally { M.js += now() - from; } };
+  window.requestAnimationFrame = (cb) => {
+    if (kept) return kept.push(cb);
+    return raf((t) => {
+      if (kept) { kept.push(cb); return; }
+      if (t !== stamp) { stamp = t; begin(); }
+      call(cb, t);
+    });
+  };
+  // The page's frames stopped, and run by hand: run(n) draws n of them and gives each one's milliseconds, its drawing waited for.
+  M.hold = () => { kept = kept || []; };
+  M.run = (n, step = 1000 / 60) => {
+    const out = [];
+    stamp = Math.max(stamp, now());
+    for (let k = 0; k < n; k++) {
+      const cbs = kept;
+      kept = [];
+      M.sync();
+      const from = now();
+      begin();
+      stamp += step;
+      for (const cb of cbs) call(cb, stamp);
+      M.sync();
+      out.push(now() - from);
+    }
+    return out;
+  };
 
   // ---- WebGL's calls
   const P = WebGL2RenderingContext.prototype;
+  // Everything asked for so far, waited for: a pixel read back from a target of the meter's own. (finish() does not wait here.)
+  const real = { bind: P.bindFramebuffer, read: P.readPixels, param: P.getParameter, tex: P.bindTexture };
+  M.sync = () => {
+    const gl = S && S.gl;
+    if (!gl) return;
+    if (!S.own) {
+      const was = real.param.call(gl, gl.TEXTURE_BINDING_2D), t = gl.createTexture(), at = real.param.call(gl, gl.DRAW_FRAMEBUFFER_BINDING);
+      S.own = gl.createFramebuffer();
+      real.tex.call(gl, gl.TEXTURE_2D, t);
+      realImage.call(gl, gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      real.tex.call(gl, gl.TEXTURE_2D, was);
+      real.bind.call(gl, gl.DRAW_FRAMEBUFFER, S.own);
+      realAttach.call(gl, gl.DRAW_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+      real.bind.call(gl, gl.DRAW_FRAMEBUFFER, at);
+      S.px = new Uint8Array(4);
+    }
+    const was = real.param.call(gl, gl.READ_FRAMEBUFFER_BINDING), pack = real.param.call(gl, gl.PIXEL_PACK_BUFFER_BINDING);
+    if (pack) gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    real.bind.call(gl, gl.READ_FRAMEBUFFER, S.own);
+    real.read.call(gl, 0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, S.px);
+    real.bind.call(gl, gl.READ_FRAMEBUFFER, was);
+    if (pack) gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pack);
+  };
+  const realImage = P.texImage2D, realAttach = P.framebufferTexture2D;
   const wrap = (name, make) => { const real = P[name]; if (typeof real === 'function') P[name] = make(real); };
 
   const count = (mode, n, inst) => {
@@ -105,6 +152,7 @@
   const drew = (gl, mode, n, inst) => {
     const s = S = stateOf(gl);
     if (!s.program) return;
+    if (M.compiler) wait(gl, s.program);
     count(mode, n, inst);
     passOf(s).draws++;
     const p = s.programs.get(s.program);
@@ -260,6 +308,42 @@
   wrap('createVertexArray', (real) => function () { const v = real.call(this); stateOf(this).vaos.set(v, M.frame); return v; });
   wrap('deleteVertexArray', (real) => function (v) { stateOf(this).vaos.delete(v); return real.call(this, v); });
 
+  // ---- a slow compiler, pretended
+  // On Windows a browser gives each shader to Direct3D's compiler, on a few threads of its own, and whoever asks anything of a
+  // program not yet compiled, or draws with it, waits. Here that is acted out: slow({ costs, threads, share }) gives every program
+  // linked from now on the milliseconds that the real compiler took for the same text (costs: by M.key of it; tools/d3d.mjs measures
+  // them), times share, on so many threads; says so by KHR_parallel_shader_compile, as such a browser does; and whoever does not ask
+  // first is kept waiting in earnest. blocked: each wait: { frame, name, who, ms }, ms in the real compiler's time.
+  M.key = (text) => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909); return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36); };
+  M.blocked = [];
+  M.slow = ({ costs = {}, threads = 4, share = 1, other = (chars) => 10 + chars / 60 } = {}) => { M.compiler = { costs, share, other, free: new Array(threads).fill(0), unknown: 0, total: 0 }; };
+  const DONE = 0x91B1;
+  const due = (p) => {
+    const C = M.compiler, text = p.__shaders.map((s) => (s.__source || '').trimStart()).join('');
+    let ms = C.costs[M.key(text)];
+    if (ms === undefined) { ms = C.other(text.length); C.unknown++; }
+    C.total += ms;
+    const k = C.free.indexOf(Math.min(...C.free)), at = Math.max(now(), C.free[k]) + ms * C.share;
+    C.free[k] = at;
+    p.__due = at;
+    p.__cost = ms;
+  };
+  const wait = (gl, p) => {
+    if (!M.compiler || !p || !(p.__due > now())) return;
+    const from = now(), left = p.__due - from, e = stateOf(gl).programs.get(p);
+    M.blocked.push({ frame: M.frame, name: e ? e.name : '?', who: M.who ? M.describe(M.who) : '', ms: left / M.compiler.share, stack: stack() });
+    while (now() < p.__due) { /* the main thread stands still, as it would */ }
+  };
+  {
+    const link = P.linkProgram;
+    P.linkProgram = function (p) { const out = link.call(this, p); if (M.compiler) due(p); return out; };
+    const ext = P.getExtension;
+    P.getExtension = function (name) { return M.compiler && name === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR: DONE } : ext.call(this, name); };
+    const param = P.getProgramParameter;
+    P.getProgramParameter = function (p, what) { if (M.compiler) { if (what === DONE) return !(p.__due > now()); wait(this, p); } return param.call(this, p, what); };
+    for (const name of ['getProgramInfoLog', 'getActiveUniform', 'getUniformLocation', 'getActiveAttrib', 'getAttribLocation', 'getUniformBlockIndex', 'getActiveUniforms']) { const f = P[name]; P[name] = function (p, ...a) { wait(this, p); return f.call(this, p, ...a); }; }
+  }
+
   // ---- the page's names: three.js's own renderBufferDirect says which object and material each draw is for
   const texNames = (material, properties) => {
     const pending = M.pending;
@@ -325,4 +409,21 @@
   M.programs = () => [...(S || stateOf(sketch.renderer.getContext())).programs.values()].map((p) => ({ id: p.id, name: p.name, who: p.who || '', made: p.made, first: p.first, draws: p.draws, chars: p.sizes, waited: p.waited }));
   M.sources = () => [...(S || stateOf(sketch.renderer.getContext())).programs.entries()].map(([p, e]) => ({ id: e.id, name: e.name, who: e.who || '', vertex: p.__shaders[0].__source, fragment: p.__shaders[1].__source }));
   M.since = (frame) => M.log.filter((e) => e.frame > frame);
+  // One held frame drawn with every draw waited for by itself: what each cost here, most first, those of one name together.
+  M.deep = (n = 2) => {
+    const by = new Map();
+    M.around = (gl, go, [mode, count_, inst]) => {
+      M.sync();
+      const from = now();
+      go();
+      M.sync();
+      const ms = now() - from, s = stateOf(gl), p = s.programs.get(s.program), who = M.who ? M.describe(M.who) : '?', name = `${who}${/\[\w*\]$/.test(who) && !/^[^[]*Mesh \[ShaderMaterial\]$/.test(who) ? '' : ` #${p ? p.id : '?'}`}`;
+      const e = by.get(name) || { name, ms: 0, draws: 0, triangles: 0, view: `${s.view[2]}x${s.view[3]}`, program: p ? p.id : 0 };
+      e.ms += ms / n; e.draws += 1 / n; e.triangles += (mode === 4 ? (count_ / 3) * inst : 0) / n;
+      by.set(name, e);
+      return undefined;
+    };
+    try { M.run(n); } finally { M.around = null; }
+    return [...by.values()].sort((a, b) => b.ms - a.ms);
+  };
 })();
