@@ -1050,9 +1050,14 @@ nose as it went through Mach 1 and, 0.38 s after, that which left the tail: at t
 let go, most of each square across the craft's way, a torn ring of cloud with the world bent behind it. Each goes over
 the eye with a blow. The picture is kicked outward from the craft, drawn out in streaks and split in its colours
 for a tenth of a second; and it is heard: *boom*, the nose's, and *boom*, the tail's, deeper and longer; and the roll of
-them goes away over the land. What stays of the cone slides back along the craft and clears, for some seconds, to glass,
-and nothing shakes any more. Down through Mach 1 the shocks let go and run on ahead: one softer blow. A craft that
-only hangs there, a thousandth over and a thousandth under, does not boom each time.
+them goes away over the land. What stays of the cone slides back along the craft and clears; nothing shakes any more; and
+for some seconds two clean cones of glass stand on the craft, the nose's and the tail's, seen by their edges alone. Down
+through Mach 1 the shocks let go and run on ahead: one softer blow. A craft that only hangs there, a thousandth over and a
+thousandth under, does not boom each time.
+
+All of it is lit as the craft is, by the scene's own Sun and sky: gold in the sunrise the flight begins with, white at
+noon. The flash and the blows overexpose the picture rather than whiten it, and by less the darker it is, so that the land
+under a dawn stays dark under the streaks.
 
 The first time in a flight, more: time comes down to one to one before Mach 0.90, however fast it ran, and is given back
 six seconds after (TIME + in between lets it go; later passages are held only through the moment itself). The Mach number counts up, 0.998, 0.999;
@@ -1064,8 +1069,8 @@ and no such flight of the camera.) Low down there is a second shot, when the fir
 seconds after: from beside the path, the craft, its shocks as lines where the eye looks along them, and the dust where
 they strike.
 
-From the cockpit the cloud goes by outside the glass in streaks, there are two slams through the hull, everything loose
-rattles, and then it is strangely quiet: the drive's roar cannot catch the craft up.
+From the cockpit the cloud goes by outside the glass in streaks and lights the cabin up, there are two slams through the
+hull, everything loose rattles, and then it is strangely quiet: the drive's roar cannot catch the craft up.
 
 **From the ground** (V). Someone 1.7 m tall: beside 17C while the craft is near it; to the side of a low pass, by half as
 much again as it is high; or where the shocks leaving now will come down. Their lens keeps the horizon in the
@@ -1117,7 +1122,9 @@ What a passage looks and sounds like is made for somebody to see and hear it for
   length would make it 0.11. On the ground they are as far apart as the core says.
 - **The shake** before it is the buffet's root, ten times over at a tenth of a g. Aboard a real craft Mach 1 is hardly
   felt at all; the blows are the page's.
-- **The calm's cone** of glass: a craft just past Mach 1 has its shocks nearly flat across its way, and no eye sees them.
+- **The calm's cones** of glass lean as they would at Mach 1.5: a craft just past Mach 1 has its shocks nearly flat across
+  its way, and no eye sees them.
+- **The light** of a low Sun on the cloud, twice what it is where it is weak, down by the ground.
 - **The sound**: not the wave a microphone has, most of which no loudspeaker gives, but a snap, a blast and a falling
   thump with overtones that a small one can sound. The low note stands for the infrasound.
 - **The wind on the way home**, the listeners' alone.

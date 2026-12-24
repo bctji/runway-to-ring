@@ -8,6 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { crewLook } from '../src/crew-shots.js';
+import { HOURS } from '../src/hours.js';
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -33,7 +34,7 @@ test('the first passage: time held at one to one, the cloud, two blows, the word
   const browser = await chromium.launch({ args: ARGS });
   const watchdog = setTimeout(() => { browser.close().catch(() => {}); }, 580000);
   try {
-    const { p, errors } = await open(browser, 'at=70');
+    const { p, errors } = await open(browser, `at=70&date=${HOURS.runway}`);   // in the light the flight from the runway has
     // every drawn frame from here to a dozen seconds past Mach 1, as it was
     const seen = await p.evaluate(() => new Promise((done) => {
       const o = window.orbitSketch, b = o.ctx.boom, out = [], strikes = [], blows = [], was = b.strike, wasBy = b.struckBy, title = document.getElementById('mach'), hud = document.getElementById('hud');
@@ -71,7 +72,10 @@ test('the first passage: time held at one to one, the cloud, two blows, the word
     assert.ok(blows[0].t > cross + 0.05 && blows[0].t < cross + 0.45 && apart > 0.3 && apart < 0.55, `${(blows[0].t - cross).toFixed(2)} s after Mach 1, ${apart.toFixed(2)} s apart`);
     assert.ok(blows.every((b) => b.k > 0.7) && strikes.filter((s) => s.t - cross < 5).length === 0, 'softly, or more than twice');
     // the cloud is on the craft before it and through it, some of it is left behind, and after the calm there is none
-    assert.ok(out.filter((f) => f.M > 0.955 && f.t < cross + 1).every((f) => f.cloud) && out.some((f) => f.torn && f.t < cross + 0.5) && out.filter((f) => f.t > cross + 1.7).every((f) => !f.cloud && !f.torn), 'the cloud');
+    const when = (list) => list.map((f) => `${(f.t - cross).toFixed(2)} s, Mach ${f.M.toFixed(3)}`).slice(0, 4).join('; '), none = out.filter((f) => f.M > 0.955 && f.t < cross + 1 && !f.cloud), left = out.filter((f) => f.t > cross + 1.7 && (f.cloud || f.torn));
+    assert.equal(when(none), '', 'no cloud on the craft');
+    assert.ok(out.some((f) => f.torn && f.t < cross + 0.5), 'none of it is left behind');
+    assert.equal(when(left), '', 'cloud in the calm');
     // the craft is in the picture all through; the camera falls behind, and is back
     assert.ok(out.filter((f) => f.t > cross - 1 && f.t < cross + 3).every((f) => f.ahead && Math.abs(f.across) < 0.98 && Math.abs(f.up) < 0.98), 'the craft leaves the picture');
     const most = Math.max(...near.map((f) => f.far)), last = out[out.length - 1], own = crewLook(last.s).dist;   // back where the crew's own shot has it (crew-shots.js)
