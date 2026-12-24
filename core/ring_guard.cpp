@@ -336,6 +336,15 @@ bool winging(const State& s, const Local& L, const Over& o, double swivel) {
     return L.inRing && L.qbar > 2500 && o.us < -60 && std::fabs(L.beta) < 0.2 && L.alpha > 0 && L.alpha < 0.3 && dot(rot(s.q, {0, 0, 1}), fromRing(frameAt(timeOf(s)), o.out)) > 0.8 && s.nozzle < swivel;
 }
 
+// The lowest of the craft's points over what stands under it, m: its wheels apart.
+double lowest(const State& s, const Frame& f, const Over& o) {
+    const V3 down = irot(s.q, fromRing(f, o.out));
+    const V3 at[] = {{18, 0, 0}, {15.5, 0, 0.5}, {10.6, 0, -1.7}, {9, 0, 1.25}, {-12, 0, 1.25}, {-2, 0, -2.1}, {-17.8, -1.3, 1.05}, {-17.8, 1.3, 1.05}, {-14, -9, 0.6}, {-14, 9, 0.6}, {-14.6, -3.9, -5.1}, {-14.6, 3.9, -5.1}};
+    double low = 1e9;
+    for (const V3& p : at) low = std::fmin(low, o.h - dot(p, down));
+    return low;
+}
+
 // Whether what it takes to stop across the band, once the craft leans to it, is less than there is to the terraces.
 bool holdsLane(const State& s, const Over& o) {
     const double ends = arcTo(o, A0) + 1.8 * o.sd + o.sd * std::fabs(o.sd) / 15;
@@ -365,6 +374,8 @@ bool stands(const State& s, const Frame& f, const Over& o, double askew) {
     if (o.h - under(s, o) < 14) {            // low, it must be off the floor for good: still, or on its way up, and its feet clear
         bool borne;
         if ((o.hd < 0.5 && std::hypot(o.us, o.u.y) > 1) || (s.gear && feet(s, f, o, &borne) < 0.5 && !borne)) return false;
+        const double turns = norm(s.w - irot(s.q, f.y * o.psid));   // rad/s; with the drive straight down it can take off a tenth of that a second, and the bells are 18 m out
+        if (lowest(s, f, o) - under(s, o) < 0.6 + 18 * turns * turns / (2 * 0.1)) return false;
         if (o.h - under(s, o) < 10 && s.nozzle < 85 * D2R && 17.8 * std::cos(s.nozzle) + 1.05 + 1 > o.h - under(s, o)) return false;   // nor with the tail to come down yet, as the drive is stood on
     }
     if (o.hd < -0.4) {   // still going down: only from high enough
@@ -385,15 +396,6 @@ bool stands(const State& s, const Frame& f, const Over& o, double askew) {
 // Or WING, flying level on the wing, or up a little, with lift to spare and clear to the sides: it can go on round so.
 bool cruises(const State& s, const Local& L, const Over& o) {
     return winging(s, L, o, PI) && L.alpha < 0.21 && o.hd > -1.5 && o.hd < 12 && o.h - under(s, o) > 12 && o.h < 46 && norm(s.w) < 0.3 && std::fabs(o.c + 4 * o.cd) < OC_RING_LAND_M - 40;
-}
-
-// The lowest of the craft's points over what stands under it, m: its wheels apart.
-double lowest(const State& s, const Frame& f, const Over& o) {
-    const V3 down = irot(s.q, fromRing(f, o.out));
-    const V3 at[] = {{18, 0, 0}, {15.5, 0, 0.5}, {10.6, 0, -1.7}, {9, 0, 1.25}, {-12, 0, 1.25}, {-2, 0, -2.1}, {-17.8, -1.3, 1.05}, {-17.8, 1.3, 1.05}, {-14, -9, 0.6}, {-14, 9, 0.6}, {-14.6, -3.9, -5.1}, {-14.6, 3.9, -5.1}};
-    double low = 1e9;
-    for (const V3& p : at) low = std::fmin(low, o.h - dot(p, down));
-    return low;
 }
 
 // (Strides of three steps for one, while the craft was high, cost a third and were not the same flight: the pilot was let go on where

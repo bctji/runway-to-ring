@@ -191,6 +191,7 @@ Tally thrown(Place where, int world, int from, int count, double seconds, bool o
         ++t.flights;
         if (where != DECK) oc_sas(d.u() < 0.3 ? OC_SAS_DECK : OC_SAS_HOLD);
         if (d.u() < 0.3) oc_tv(1);
+        if (world == OC_WORLD_OPEN && d.u() < 0.3) oc_ring_wind(run, d.r(0.5, OC_RING_WIND_MAX));
         Wild hands(d, where == DECK ? 0.8 : d.u(), where == DECK);
         bool flagged = false;
         for (int i = 0; i < seconds * 50 && get(OC_CRASHED) == 0; ++i) {
