@@ -17,7 +17,7 @@ const D = RING.deck;
 const KIND = { gate: 0, rail: 1, mark: 2 };
 // What is guidance is magenta on this page, as in a cockpit: the path to follow, the director's cues.
 const COLOURS = { gate: [1.0, 0.24, 0.76], decide: [1.0, 0.66, 0.24], fix: [0.45, 0.74, 1.0], rail: [1.0, 0.30, 0.80], mark: [1.0, 0.50, 0.88] };
-const THROUGH = [0.26, 1.0, 0.45], WIDE = [1.0, 0.66, 0.28];
+const THROUGH = [0.26, 1.0, 0.45], WIDE = [1.0, 0.66, 0.28], SOLVED = [0.24, 0.98, 0.80];   // and what the autoland has solved is a pale green-blue (autoland-solved.js)
 
 // ---- strokes: lines with a width in metres, never thinner on the screen than a pixel and a half -------------------
 // Each is a ribbon turned to the eye, bright along its middle and soft at its sides, so that it reads as a tube of light
@@ -30,8 +30,7 @@ const STROKE_VERTEX = /* glsl */ `
   uniform float uAt;         // the craft's own metres of floor to the pad
   uniform float uPixel;      // a pixel's size at a metre from the eye, m
   uniform float uShown;
-  uniform float uRails;      // how much of the rails is to be seen: none where the autoland's own road is laid
-  uniform float uLines;      // how much of the gates and the rails: none while somebody only watches
+  uniform float uLines;      // how much of the gates, the rails and the hover's mark: none while the autoland flies, which flies its own way, or somebody only watches
   uniform float uClose;      // m from the eye within which a stroke goes: by a long lens, further
   varying vec3 vColour;
   varying float vAcross;
@@ -51,7 +50,7 @@ const STROKE_VERTEX = /* glsl */ `
       b = mix(0.30, 1.0, near_) * (1.0 - behind);
       b *= 1.0 + 1.5 * exp(-ahead * ahead / 900.0) * step(0.5, what.y);
     } else if (kind < 1.5) {                                         // the rails, fainter, and gone sooner
-      b = mix(0.10, 0.42, exp(-max(ahead, 0.0) / 700.0)) * (1.0 - behind) * uRails;
+      b = mix(0.10, 0.42, exp(-max(ahead, 0.0) / 700.0)) * (1.0 - behind);
     } else {                                                         // the hover point's mark: once it is near enough to see, and out of the way of the craft on it
       b = 0.85 * smoothstep(2600.0, 1500.0, uAt) * smoothstep(8.0, 60.0, uAt);
     }
@@ -171,11 +170,12 @@ const PAD_FRAGMENT = /* glsl */ `
   uniform float uTime;
   uniform float uShown;
   uniform float uNear;       // 1 when the craft is over it: the wave stops, the touchdown's circle comes up
+  uniform float uCrew;       // 1 where the autoland brings it down
   float line(float r, float at, float w) { float f = max(fwidth(r), 1e-3); return 1.0 - smoothstep(max(w, 0.5 * f), max(w, 0.5 * f) + f + 0.10, abs(r - at)); }
   void main() {
     float r = length(vAt), w = fract(uTime * 0.55), wave = line(r, mix(${(D.padRadius + 2).toFixed(1)}, ${(D.padRadius + 15).toFixed(1)}, w), 0.22) * (1.0 - w) * (1.0 - uNear);
     float a = atan(vAt.y, vAt.x), dash = step(0.5, fract(a * 24.0 / 6.2831853));
-    vec3 c = vec3(${COLOURS.gate.map((v) => v.toFixed(2)).join(', ')}) * (0.85 * line(r, ${(D.padRadius + 2).toFixed(1)}, 0.14) + 0.7 * wave)
+    vec3 c = mix(vec3(${COLOURS.gate.map((v) => v.toFixed(2)).join(', ')}), vec3(${SOLVED.map((v) => v.toFixed(2)).join(', ')}), uCrew) * (0.85 * line(r, ${(D.padRadius + 2).toFixed(1)}, 0.14) + 0.7 * wave)
       + vec3(0.42, 1.0, 0.58) * line(r, ${DECK.tolOff.toFixed(1)}, 0.16) * (0.25 + 0.9 * uNear) * mix(1.0, dash, 0.7);
     gl_FragColor = vec4(c * uShown, 1.0);
     #include <tonemapping_fragment>
@@ -191,13 +191,13 @@ export class SkyPath {
     this.gates = gateList();
     const { list, of } = pathStrokes(this.gates);
     this.of = of;
-    this.uniforms = { uAt: { value: 1e6 }, uPixel: { value: 0.001 }, uShown: { value: 0 }, uTime: { value: 0 }, uClose: { value: 20 }, uGain: { value: 1.3 }, uRails: { value: 1 }, uLines: { value: 1 }, uNear: { value: 0 }, uHalf: { value: PAD_HALF } };
+    this.uniforms = { uAt: { value: 1e6 }, uPixel: { value: 0.001 }, uShown: { value: 0 }, uTime: { value: 0 }, uClose: { value: 20 }, uGain: { value: 1.3 }, uLines: { value: 1 }, uNear: { value: 0 }, uCrew: { value: 0 }, uHalf: { value: PAD_HALF } };
     const U = this.uniforms, pick = (...names) => Object.fromEntries(names.map((n) => [n, U[n]]));
-    this.lines = new THREE.Mesh(strokes(list), strokeMaterial(pick('uAt', 'uPixel', 'uShown', 'uClose', 'uRails', 'uLines', 'uGain')));
+    this.lines = new THREE.Mesh(strokes(list), strokeMaterial(pick('uAt', 'uPixel', 'uShown', 'uClose', 'uLines', 'uGain')));
     this.lamps = new Lamps([], RUN);
     const w = waysAt(overPad(LAID, 0, 0)), plane = new THREE.PlaneGeometry(2 * PAD_HALF, 2 * PAD_HALF);
     plane.applyMatrix4(new THREE.Matrix4().makeBasis(new THREE.Vector3(...scale(w.axis, -1)), new THREE.Vector3(...w.spin), new THREE.Vector3(...w.up)).setPosition(...overPad(LAID, 0, 0.55)));
-    this.pad = new THREE.Mesh(plane, new THREE.ShaderMaterial({ ...LIGHT, side: THREE.DoubleSide, vertexShader: PAD_VERTEX, fragmentShader: PAD_FRAGMENT, uniforms: pick('uTime', 'uShown', 'uNear', 'uHalf') }));
+    this.pad = new THREE.Mesh(plane, new THREE.ShaderMaterial({ ...LIGHT, side: THREE.DoubleSide, vertexShader: PAD_VERTEX, fragmentShader: PAD_FRAGMENT, uniforms: pick('uTime', 'uShown', 'uNear', 'uCrew', 'uHalf') }));
     for (const m of [this.lines, this.pad]) { m.frustumCulled = false; m.renderOrder = 3; }
     this.turned = new THREE.Group();   // the path and the pad's ring turn to the pad asked for; the lamps are laid for each
     this.turned.add(this.lines, this.pad);
@@ -226,11 +226,11 @@ export class SkyPath {
 
   // ctx: main.js's; at: the craft's metres of floor to the pad; shown: 0 to 1; near: 1 when the craft is over the pad; gain: how
   // bright the tier draws it.
-  update(ctx, { at, shown, near = 0, gain = 1.3, rails = 1, lines = 1 }) {
+  update(ctx, { at, shown, near = 0, gain = 1.3, lines = 1, crew = false }) {
     this.group.visible = shown > 0.01;
     if (!this.group.visible) return;
     const U = this.uniforms, t = ctx.now / 1000, half = Math.tan((ctx.camera.fov * Math.PI) / 360);
-    U.uAt.value = at; U.uShown.value = shown; U.uTime.value = t; U.uNear.value = near; U.uGain.value = gain; U.uRails.value = rails; U.uLines.value = lines;
+    U.uAt.value = at; U.uShown.value = shown; U.uTime.value = t; U.uNear.value = near; U.uGain.value = gain; U.uLines.value = lines; U.uCrew.value = crew ? 1 : 0;
     Object.assign(U.uPixel, { value: pixelAt(ctx) });
     U.uClose.value = closeBy(half);
     this.lamps.update(ctx, t, shown);

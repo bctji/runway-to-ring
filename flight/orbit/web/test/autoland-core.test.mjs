@@ -1,6 +1,6 @@
-// The autoland on the page against the core's own flight of it: the path drawn is the path flown, to the centimetre; the eye
-// keeps the craft in the free part of the screen from the hub to the pad; the crew's approach scores as well as it should;
-// a person on the page's cues, on the keys, gets down; and pads and the wave-off do what the page says. Where the core has
+// The autoland on the page against the core's own flight of it: the road drawn is the road flown; the eye keeps the craft in the
+// free part of the screen from the hub to the pad; what the instrument says holds the craft up accounts for its weight; what was
+// foreseen at the fix is what comes; a person on the page's cues, on the keys, gets down; and pads and the wave-off do what the page says. Where the core has
 // no autoland built yet (it refuses, OC_AL_NO_BUILT) there is nothing to hold it to, and that is said. MIT.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,8 +9,9 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AL_NO, AL_PH, AUTOLAND_OUT, byHand, phaseOf } from '../src/autoland-hud.js';
-import { FIX_OUT, approachEye, gateList, leftToGo, overPad, pathHeight, ringFrame, velocityOver, wheelView } from '../src/autoland-math.js';
+import { FIX_OUT, approachEye, leftToGo, overPad, ringFrame, velocityOver, wheelView } from '../src/autoland-math.js';
 import { Flown, lensFor, offCentre, placePanel } from '../src/autoland-score.js';
+import { Foretold, HeldBy, Ways, held, on, readWay } from '../src/autoland-way.js';
 import { AUTO, Core, PH, RING, SAS } from '../src/core.js';
 import { DECK_OUT, DECK_V } from '../src/deck-hud.js';
 import { DOCK_OUT } from '../src/dock-hud.js';
@@ -42,25 +43,63 @@ const why = !existsSync(built) && `no module at ${built}: build it first`;
 const NONE = 'the core\'s autoland is not built yet: it refuses, and says so';
 const craftIn = (s) => { const F = ringFrame(s); return { F, place: F.place([s.siteE, s.siteN, s.siteU]) }; };
 
-test('the path drawn is the path the core flies, the eye keeps the craft in the picture, and the crew\'s approach scores', { skip: why }, async (t) => {
+// What the page draws of the ways the autoland solves, held to the flight: every way it takes up is kept, and the craft's own track; and
+// then where each way had the craft some seconds on, against where it was. As the page does it: Ways, asked at every frame.
+class Drawn {
+  constructor() { this.ways = new Ways(); this.taken = []; this.track = []; this.first = 0; }
+
+  see(core) {
+    const { s, autoland: al } = core, coming = Math.round(al.phase) < AL_PH.final;
+    if (this.ways.see(al, s.t, () => readWay(core))) {
+      this.taken.push(this.ways.way);
+      const r = readWay(core)[0];
+      this.first = Math.max(this.first, Math.hypot(r.s - al.toGo, r.h - al.height, r.c - al.loc));
+    }
+    if (!coming) this.track.push({ t: s.t, s: al.toGo, h: al.height, c: al.loc });
+  }
+
+  // How far off the ways were `ahead` seconds on: the middling and the most, up or across, and along; m.
+  off(ahead) {
+    const T = this.track, t0 = T[0].t, dt = T[1].t - t0, end = T[T.length - 1].t - 0.1, side = [], along = [];
+    for (const w of this.taken) {
+      const t = w.taken + ahead;
+      if (w.taken < t0 || t > end) continue;
+      const p = on(w, t), q = T[Math.round((t - t0) / dt)];
+      side.push(Math.hypot(p.h - q.h, p.c - q.c));
+      along.push(Math.abs(p.s - q.s));
+    }
+    const of = (v) => { v.sort((x, y) => x - y); return { middling: v[v.length >> 1], most: v[v.length - 1], n: v.length }; };
+    return { side: of(side), along: of(along) };
+  }
+}
+
+test('the road drawn is the road flown, the eye keeps the craft in the picture, and what was foreseen at the fix is what comes', { skip: why }, async (t) => {
   const { core, al, d, none } = await engaged();
   if (none) { t.skip(NONE); return; }
   assert.equal(core.s.auto, AUTO.autoland);
   const W = 1280, H = 720, panel = placePanel(W, H, { top: 66, left: 262 }), lens = lensFor(H, panel.free), off = offCentre(W, H, panel.free, lens), k = H / 2 / Math.tan((lens * Math.PI) / 360);
-  const flown = new Flown(), seen = new Set(), t0 = core.s.t;
-  let worst = 0, place0 = 0, turn = 0, was = null, on = 0;
+  const drawn = new Drawn(), heldBy = new HeldBy(), foretold = new Foretold(), seen = new Set(), t0 = core.s.t, sums = [];
+  let place0 = 0, turn = 0, was = null, last = null, lift = null, alone = 0, fix = null, spread = 0;
   while (!(al.phase === AL_PH.landed && d.onDeck > 0.5) && core.s.t - t0 < 700 && !core.s.crashed) {
     const s = core.step(5), phase = Math.round(al.phase), { place } = craftIn(s);
     seen.add(phase);
-    if (phase === AL_PH.final || phase === AL_PH.convert) {
-      on++;
-      worst = Math.max(worst, Math.abs(al.height - pathHeight(al.toGo) - al.gs));
+    if (phase === AL_PH.capture && drawn.ways.way) last = drawn.ways.way;
+    drawn.see(core); heldBy.see(al, s.t); foretold.see(al, s.t);
+    if (phase >= AL_PH.final && phase <= AL_PH.descend) {
+      if (!fix) { const r = last.rows[0]; fix = { t: r.at - s.t, m: Math.hypot(on(last, s.t).s - al.toGo, on(last, s.t).h - al.height, on(last, s.t).c - al.loc) }; }
       place0 = Math.max(place0, length(sub(place, overPad(Math.round(al.pad), al.toGo, al.height, al.loc))));
+      spread = Math.max(spread, al.touchSpread);
+      // what holds it up, against what it weighs there and what it is speeding up by
+      const net = al.upAir + al.upDrive + al.upRcs - al.pull * 9.80665;
+      if (lift) { lift.gave += (net + lift.net) / 2 * (s.t - lift.last); lift.net = net; lift.last = s.t; }
+      if (al.height < 3.4) lift = null;   // the legs on the deck: it bears some of it now
+      if (lift && s.t - lift.t >= 1 - 1e-6) { sums.push(Math.abs(lift.gave - (d.vertical - lift.v)) / (s.t - lift.t)); lift = null; }
+      if (!lift && al.height >= 3.4) lift = { t: s.t, last: s.t, v: d.vertical, net, gave: 0 };
+      if (held(al) && held(al).air > 0.9) alone += 0.1;
     }
-    if (phase >= AL_PH.capture) flown.see(al, false);
     if (phase >= AL_PH.capture) {
-      const e = approachEye({ place, velocity: velocityOver(place, d), pad: Math.round(al.pad), toGo: al.toGo, aspect: W / H, off, room: off.room }), f = unit(sub(e.target, e.eye)), right = unit(cross(f, e.up)), up = cross(right, f), q = sub(place, e.eye), z = dot(q, f);
-      const at = [W / 2 + (dot(q, right) / z) * k, H / 2 - (dot(q, up) / z) * k];
+      const e = approachEye({ place, velocity: velocityOver(place, d), pad: Math.round(al.pad), toGo: al.toGo, aspect: W / H, off, room: off.room }), f = unit(sub(e.target, e.eye)), right = unit(cross(f, e.up)), up = cross(right, f), q = sub(place, e.eye), z = dot(q, f), k1 = k / e.lens;
+      const at = [W / 2 + (dot(q, right) / z) * k1, H / 2 - (dot(q, up) / z) * k1];
       assert.ok(z > 0 && at[0] > 0 && at[0] < W && at[1] > panel.free.y && at[1] < panel.y, `phase ${phase}, ${al.toGo.toFixed(0)} m to go: the craft at ${at.map(Math.round)}`);
       if (was) turn = Math.max(turn, (Math.acos(Math.min(1, dot(f, was))) * 180) / Math.PI / 0.1);   // against the wheel: its frame
       was = f;
@@ -69,14 +108,25 @@ test('the path drawn is the path the core flies, the eye keeps the craft in the 
     }
   }
   for (const p of [AL_PH.depart, AL_PH.capture, AL_PH.final, AL_PH.convert, AL_PH.descend, AL_PH.landed]) assert.ok(seen.has(p), `phase ${p} flown`);
-  assert.ok(on > 300 && worst < 0.01 && place0 < 0.02, `over ${on} looks, the path ${worst.toFixed(4)} m from the core's, the craft's place ${place0.toFixed(4)} m from the readouts'`);
-  assert.ok(turn < 12, `the eye turns with the wheel, at most ${turn.toFixed(1)} degrees a second against it`);
   assert.equal(Math.round(d.tdVerdict), DECK_V.landed);
-  const r = flown.result(d);
-  assert.equal(r.gates.flown, gateList().length, 'every gate flown, the fix\'s own too');
-  assert.equal(r.gates.clean, gateList().length);
-  assert.ok(r.score >= 90, `the crew's approach scores ${r.score}: ${r.say}`);
-  t.diagnostic(`${(core.s.t - t0).toFixed(0)} s, ${al.propUsed.toFixed(0)} kg, down at ${d.tdSink.toFixed(2)} m/s, ${d.tdOff.toFixed(2)} m off; scored ${r.score}, at most ${r.worst.dots.toFixed(2)} dots off`);
+  // the road: from the craft, in the wheel's own frame; and where it has the craft in a second and in five, there the craft is
+  const one = drawn.off(1), five = drawn.off(5), many = drawn.off(20);
+  assert.ok(five.side.n > 200, `${five.side.n} ways looked back on`);
+  assert.ok(drawn.first < 0.1 && place0 < 0.02, `a way begins ${drawn.first.toFixed(3)} m from the craft, whose place is ${place0.toFixed(4)} m from the readouts'`);
+  assert.ok(one.side.most < 1 && one.along.most < 1.5 && five.side.middling < 0.3 && five.side.most < 1.5 && five.along.most < 5, JSON.stringify({ one, five }));
+  assert.ok(fix.m < 25, `at the fix it is ${fix.m.toFixed(1)} m from where the road began while it fell out to it`);
+  assert.ok(turn < 12, `the eye turns with the wheel, at most ${turn.toFixed(1)} degrees a second against it`);
+  // who holds it up: all of the weight is accounted for, and the wings have it alone for half of the way
+  const worst = Math.max(...sums);
+  assert.ok(sums.length > 50 && worst < 0.15, `what holds it up and what it weighs differ by ${worst.toFixed(2)} m/s2`);
+  assert.ok(alone > 25, `the wings alone for ${alone.toFixed(0)} s`);
+  // foreseen at the fix, and as it came
+  const r = foretold.result(al, d, heldBy);
+  assert.ok(r.n > 250 && Math.abs(r.first.in - r.came.in) < 5 && Math.abs(r.first.sink - r.came.sink) < 0.1 && Math.abs(r.first.off - r.came.off) < spread, JSON.stringify(r.first) + JSON.stringify(r.came));
+  assert.match(r.say, /^The wings carried it from [23]\.\d+ km out to \d+ m, and the drive set it down$/);
+  const m = (x) => `${x.side.middling.toFixed(2)} m aside and ${x.along.middling.toFixed(1)} along, ${x.side.most.toFixed(1)} and ${x.along.most.toFixed(1)} at the most`;
+  t.diagnostic(`${(core.s.t - t0).toFixed(0)} s, ${al.propUsed.toFixed(0)} kg, down at ${d.tdSink.toFixed(2)} m/s, ${d.tdOff.toFixed(2)} m off; foreseen at the fix in ${r.first.in.toFixed(1)} s at ${r.first.sink.toFixed(2)} m/s, it came in ${r.came.in.toFixed(1)} s; solved ${r.n} times`);
+  t.diagnostic(`of the ways it solved, a second on: ${m(one)}; five: ${m(five)}; twenty: ${m(many)}; the wings alone for ${alone.toFixed(0)} s; ${r.say}`);
 });
 
 // A person: looks five times a second, holds a key or does not, and moves the throttle toward what the sink wanted asks.
@@ -159,21 +209,24 @@ test('in every wind the page offers the autoland comes down as softly, and in a 
     core.m._oc_ring_wind(WIND_SEED, WINDS[w].strength);
     core.read();
     if (hand) { core.auto(AUTO.off); core.sas(SAS.deck); }
-    const hands = hand ? person(core) : null, flown = new Flown(), t0 = core.s.t;
+    const hands = hand ? person(core) : null, flown = new Flown(), drawn = new Drawn(), t0 = core.s.t;
     let met = 0, above = 0;
     while (!(d.onDeck > 0.5) && core.s.t - t0 < 300 && !core.s.crashed) {
       if (hands) hands();
       core.step(1);
       const v = Math.hypot(core.ringAir.windAlong, core.ringAir.windAcross);
       if (core.ringAir.inside > 0.5) met = Math.max(met, v); else above = Math.max(above, v);
-      if (hand ? byHand(core.s, al) : [AL_PH.final, AL_PH.convert].includes(Math.round(al.phase))) flown.see(al, hand);
+      if (!hand) drawn.see(core); else if (byHand(core.s, al)) flown.see(al, hand);
     }
-    const r = flown.result(d);
     assert.equal(core.s.crashed, 0, `${WINDS[w].name}, ${hand ? 'by hand' : 'the autoland'}`);
     assert.equal(above, 0, 'none over the layer');
     assert.ok(met > 2 * WINDS[w].strength, `${WINDS[w].name}: it met ${met.toFixed(1)} m/s`);
-    assert.ok(r.score >= (hand ? 70 : 95) && d.tdSink < (hand ? 1 : 0.5), `${WINDS[w].name}, ${hand ? 'by hand' : 'the autoland'}: scored ${r.score}, ${d.tdSink} m/s`);
-    said.push(`${WINDS[w].name}${hand ? ' by hand' : ''} (${met.toFixed(1)} m/s met): ${d.tdSink.toFixed(2)} m/s, ${d.tdOff.toFixed(2)} m off, scored ${r.score}`);
+    assert.ok(d.tdSink < (hand ? 1 : 0.5) && d.tdOff < (hand ? 15 : 1.5), `${WINDS[w].name}, ${hand ? 'by hand' : 'the autoland'}: ${d.tdSink} m/s, ${d.tdOff} m off`);
+    if (hand) { const r = flown.result(d); assert.ok(r.score >= 70, `${WINDS[w].name}, by hand: scored ${r.score}`); said.push(`${WINDS[w].name} by hand (${met.toFixed(1)} m/s met): ${d.tdSink.toFixed(2)} m/s, ${d.tdOff.toFixed(2)} m off, scored ${r.score}`); continue; }
+    // the wind changes its mind for it, and the road with it: true for the next seconds, and only a plan for those after
+    const one = drawn.off(1), five = drawn.off(5);
+    assert.ok(one.side.most < 1.5 && one.along.most < 2 && five.side.middling < 1 && five.side.most < 10, `${WINDS[w].name}: ${JSON.stringify({ one, five })}`);
+    said.push(`${WINDS[w].name} (${met.toFixed(1)} m/s met): ${d.tdSink.toFixed(2)} m/s, ${d.tdOff.toFixed(2)} m off, its road ${five.side.middling.toFixed(2)} m out five seconds on, ${five.side.most.toFixed(1)} at the most`);
   }
   t.diagnostic(said.join('; '));
 });

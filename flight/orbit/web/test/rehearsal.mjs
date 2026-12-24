@@ -1,7 +1,7 @@
 // rehearsal.mjs — a made-up flight of the autoland for the page's tests and for looking at what it draws: the readouts of
 // orbit_autoland.h, orbit_deck.h and orbit_ring_air.h, and the craft's place and attitude, moved along the header's path as
-// a point mass would go down it. It stands for the core where a test wants a flight it can choose (a craft off the path, a
-// wave-off, a firm touch), and it is not the core: nothing it says is a measurement. Pure, but for overlay(), which writes
+// a point mass would go down it: a person's flight, since the autoland flies a way of its own. It stands for the core where a test
+// wants a flight it can choose (a craft off the path, a wave-off, a firm touch), and it is not the core: nothing it says is a measurement. Pure, but for overlay(), which writes
 // it over a core's readouts. MIT.
 //
 // Its clock is t, seconds from the fix: under 0 the coast and the burn that put the craft on the path, then the final, the
@@ -13,37 +13,12 @@ import { DECIDE_OUT, FIX_OUT, SLOPE, overPad, pathHeight, waysAt } from '../src/
 import { AUTO, RING, SAS } from '../src/core.js';
 import { DECK, DECK_PH, DECK_V } from '../src/deck-hud.js';
 import { add, cross, scale } from '../src/frames.js';
-import { SV } from '../src/autoland-way.js';
 import { AIR_TOP_M } from '../src/ring-air.js';
 
 const D2R = Math.PI / 180, W = RING.spin, R = RING.floor, G0 = 9.80665, ISP = 2000, T_MAX = 1.2 * 60000 * G0;
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const pullAt = (r, u) => r * (W - u / R) ** 2;   // m/s2, for a craft moving at u against the spin, along the floor's arc
 const HOVER_S = 4, COAST = 112, BURN = 18, MASS = 34000;
-
-// The deep air of handoff/DEEP_AIR.md, near enough to draw by: all of it on the floor, half at 50 m, a breath at the fix, none at 300 m.
-// The core's own is oc_ring_air.
-export const DEEP_TOP = 300;
-export const deepAir = (h) => (h >= DEEP_TOP ? 0 : Math.exp(-Math.max(h, 0) / 75) * (1 - smooth(150, DEEP_TOP, h)));
-
-// A made-up solver of the rest of the way (orbit_autoland.h's readouts for one, autoland-way.js): three times a second it finds the way
-// on from where the craft is, near the one before, the less it has left to find the nearer; shoved off the path, back to it. Its
-// guesses are a sine of its count: made up, and the same every time.
-const TRY_S = 1 / 3, guess = (k, j) => Math.sin(k * 12.9898 + j * 78.233);
-function solved(t, r, at, touch, end) {
-  if (t < 0 || t >= touch) return { solveN: t < 0 ? 0 : 0, solveAge: 0, solveState: 0, solveMoved: 0, touchT: 0, touchS: 0, touchC: 0, touchSink: 0, touchSpread: 0, way: [] };
-  const k = Math.floor(t / TRY_S), t0 = k * TRY_S, left = Math.max(0, touch - t0) / touch, how = (j, n = k) => 7 * left ** 1.2 * guess(n, j);
-  const n = 26, rows = [], from = at(t);
-  for (let i = 0; i <= n; i++) {
-    const f = i / n, x = t + (touch - t) * f, p = at(x), bump = Math.sin(Math.PI * f) ** 2, back = 1 - smooth(0, 0.4, f);
-    rows.push({ t: x - t, s: p.toGo, h: p.gsFree + from.gs * back + (p.toGo > 30 ? how(1) * bump : 0), c: from.loc * back + how(2) * bump, speed: p.speed, pitch: p.pitch });
-  }
-  const spread = 0.1 + 2.4 * left ** 1.3;
-  return {
-    solveN: k + 1, solveAge: t - t0, solveState: SV.solved, solveMoved: k ? Math.hypot(how(1) - how(1, k - 1), how(2) - how(2, k - 1)) : 0, touchT: touch - t, touchS: spread * 0.8 * guess(k, 3), touchC: spread * 0.6 * guess(k, 4),
-    touchSink: 0.27 + 0.05 * left * guess(k, 5), touchSpread: spread, way: rows,
-  };
-}
 
 // The way down worked back from the hover point, a hundredth of a second at a time: [seconds before it, m out, m/s, lean].
 function schedule(lean) {
@@ -92,7 +67,7 @@ function onTable(tau) {
 // The flight at t. off(t): how far a person flying it is off the path there, { gs, loc, fast } in m, m and m/s (none: on it).
 // sigmaAt(h): the air's density over the floor's, h m up (a test gives the core's own function). waved: the wave-off's reason,
 // from waveAt on. Returns the craft in the Ring's frame (place, velocity against the floor, fwd, right, down) and the blocks.
-export function rehearse(t, { pad = 1, off = null, hand = false, sigmaAt = (h) => (h < AIR_TOP_M ? 1 : 0), airTop = AIR_TOP_M, prop0 = 4388, waveAt = Infinity, waved = 1, verdict = DECK_V.landed, solver = false } = {}) {
+export function rehearse(t, { pad = 1, off = null, hand = false, sigmaAt = (h) => (h < AIR_TOP_M ? 1 : 0), airTop = AIR_TOP_M, prop0 = 4388, waveAt = Infinity, waved = 1, verdict = DECK_V.landed } = {}) {
   const T = table(), end = T.at(-1)[0], lean0 = T.at(-1)[3];
   let phase, s, h, along, up, lean = 0, c = 0, across = 0, used, place, velocity, coasting = false;
   const e = off ? off(t) : { gs: 0, loc: 0, fast: 0 }, e1 = off ? off(t + 0.05) : e;
@@ -159,16 +134,14 @@ export function rehearse(t, { pad = 1, off = null, hand = false, sigmaAt = (h) =
     propUsed: used, propNeed: Math.max(0, 1430 - used), refused: 0, waved: t >= waveAt ? waved : 0,
     fdValid: valid, fdAlong: -ref * Math.cos(AUTOLAND.glide * D2R) * ((R - h) / R), fdAcross: -0.25 * c, fdVertical: t < end ? -ref * Math.sin(AUTOLAND.glide * D2R) - 0.3 * e.gs : up,
   };
-  // who holds it up and slows it: a delta's lift and drag at its attack in that air, the drive the rest, the small thrusters a touch of both
-  if (solver) {
-    const q = 0.5 * 1.225 * sigma * speed * speed, attack = pitch + AUTOLAND.glide * D2R, S = 150 / mass, air = coasting || landed ? 0 : q * S * 2.4 * Math.sin(attack) * Math.cos(attack), drag = coasting || landed ? 0 : q * S * (0.03 + 1.4 * Math.sin(attack) ** 2);
-    const slow = coasting || landed ? 0 : g * Math.tan(lean), jets = coasting || landed ? 0 : 0.05 * g * (1 - sigma) + 0.01 * g;
-    Object.assign(al, { upAir: air, upDrive: landed || coasting ? 0 : Math.max(0, g - air - jets), upRcs: jets, backAir: drag, backDrive: Math.max(0, slow - drag), backRcs: 0.02 * slow, turnAir: Math.min(1, (q / 700) ** 0.7) });
-    const at = (x) => { const o = rehearse(x, { pad, off, sigmaAt, airTop }), a = o.autoland; return { toGo: a.toGo, gsFree: a.height - a.gs, gs: a.gs, loc: a.loc, speed: a.speed, pitch: x < end ? 15 * Math.min(1, onTable(end - x)[3] / lean0) : 0 }; };
-    const { way, ...rest } = solved(landed ? touch + 1 : t, null, at, touch, end);
-    Object.assign(al, rest);
-    al.way = way;
-  }
+  // who holds it up and slows it: a delta's lift and drag at its attack in that air, the drive the rest, the small thrusters a touch of both. It
+  // solves nothing: it is a person's path, down the header's slope, and the autoland's own way is the core's
+  const q = 0.5 * 1.225 * sigma * speed * speed, attack = pitch + AUTOLAND.glide * D2R, S = 150 / mass, flying = !coasting && !landed, slow = flying ? g * Math.tan(lean) : 0;
+  const air = flying ? q * S * 2.4 * Math.sin(attack) * Math.cos(attack) : 0, drag = flying ? q * S * (0.03 + 1.4 * Math.sin(attack) ** 2) : 0, jets = flying ? 0.05 * g * (1 - sigma) + 0.01 * g : 0;
+  Object.assign(al, {
+    upAir: air, upDrive: flying ? Math.max(0, g - air - jets) : 0, upRcs: jets, backAir: drag, backDrive: Math.max(0, slow - drag), backRcs: 0.02 * slow, turnAir: Math.min(1, (q / 700) ** 0.7),
+    solveN: 0, solveAge: 0, solveState: 0, solveMoved: 0, touchT: 0, touchS: 0, touchC: 0, touchSink: 0, touchSpread: 0,
+  });
   const deck = {
     phase: landed ? DECK_PH.landed : DECK_PH.none, pad, onDeck: landed ? 1 : 0, s, c, height: h, along, across, vertical: up, apparentG: g / G0,
     nozzle: landed ? 90 : coasting ? 0 : 90 - (pitch - lean) / D2R, loc: c, gs: al.gs, fdAlong: al.fdAlong, fdAcross: al.fdAcross, fdVertical: al.fdVertical,
@@ -212,6 +185,5 @@ export function overlay(core, r) {
     ringRange: Math.hypot(...r.place), ringRate: 0, portRange: Math.hypot(r.place[0], r.place[1] + 650, r.place[2]),
   });
   for (const key of ['autoland', 'deck', 'ringAir']) if (core[key]) Object.assign(core[key], r[key]);
-  if (r.autoland.way) { core.madeWay = r.autoland.way; delete core.autoland.way; }
   return s;
 }

@@ -8,6 +8,7 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AL_NO, AL_PH, AL_WO, AUTOLAND, AUTOLAND_OUT, refusedText } from '../src/autoland-hud.js';
+import { SV, WAY, WAY_NODES } from '../src/autoland-way.js';
 import { BOOM_OUT } from '../src/boom-hud.js';
 import { AUTO, Core } from '../src/core.js';
 import { GUARD_DO, GUARD_NO, GUARD_OUT, SHOW_S, doingText } from '../src/guard-hud.js';
@@ -44,6 +45,8 @@ test('the autoland: its readouts, its numbers and its names are orbit_autoland.h
   assert.deepEqual(AL_PH, enumOf(h, 'OC_AL_PH_'));
   assert.deepEqual(AL_NO, enumOf(h, 'OC_AL_NO_'));
   assert.deepEqual(AL_WO, enumOf(h, 'OC_AL_WO_'));
+  assert.deepEqual(WAY, outOf(h, 'OC_AL_WAY_', 'OC_AL_WAY_T', 'OC_AL_WAY_FIELDS'));
+  assert.deepEqual([WAY_NODES, SV], [define(h, 'OC_AL_WAY_NODES'), enumOf(h, 'OC_AL_SV_')]);
   assert.deepEqual(AUTOLAND, {
     glide: define(h, 'OC_AL_GLIDE_DEG'), fix: define(h, 'OC_AL_FIX_M'), decide: define(h, 'OC_AL_DECIDE_M'), fixSpeed: define(h, 'OC_AL_FIX_SPEED'),
     decideSpeed: define(h, 'OC_AL_DECIDE_SPEED'), reserve: define(h, 'OC_AL_RESERVE_KG'),

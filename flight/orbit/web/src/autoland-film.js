@@ -5,6 +5,7 @@
 
 import { Flown } from './autoland-score.js';
 import { AFTER_S, Tape, craftIn, cutFilm, filmAt, lensOn } from './autoland-replay.js';
+import { Ways } from './autoland-way.js';
 import { HAND_KEYS } from './tour.js';
 
 const CSS = `
@@ -34,6 +35,7 @@ export class Film {
     this.on = false;
     this.film = null;
     this.gates = new Flown();
+    this.ways = new Ways();   // the autoland's, as they were solved
     this.touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
     this.calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     const style = document.createElement('style');
@@ -46,7 +48,7 @@ export class Film {
     [this.bar, this.name, this.hint] = ['.bar', 'span', 'em'].map((q) => this.el.querySelector(q));
     this.hint.textContent = this.touch ? 'a tap: back' : 'V: the next camera · any key: back';
     this.button = document.createElement('button');
-    Object.assign(this.button, { type: 'button', id: 'btn-film', textContent: 'REPLAY', title: 'The landing again, from the bridge, the wing, a gate and the pad (Shift-V)' });
+    Object.assign(this.button, { type: 'button', id: 'btn-film', textContent: 'REPLAY', title: 'The landing again, from the bridge, the wing, beside the way and the pad (Shift-V)' });
     this.button.dataset.cmd = 'film';
     this.button.addEventListener('click', (e) => { ctx.input.commands.push('film'); e.stopPropagation(); });
     card.appendChild(this.button);
@@ -73,6 +75,7 @@ export class Film {
     ctx.state.view = 0;   // the craft is hidden in the cockpit's
     this.path.fresh();
     this.gates.fresh();
+    this.ways.clear();
     document.body.classList.add('replay');
     ctx.core.read();
     return true;
