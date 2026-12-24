@@ -18,7 +18,7 @@ import { ARCADE, DRAWN, REACH_TILE } from './ring-walls.js';
 const f = (x) => { const t = Number(x).toFixed(6).replace(/0+$/, ''); return t.endsWith('.') ? `${t}0` : t; };
 
 const VERTEX = /* glsl */ `
-  attribute vec3 aAt;          // metres round the floor; metres across the hull, or in from it up a face; which: 0 the hull, 1 a face, 2 a wall's top
+  attribute vec3 aAt;          // metres round the floor; metres across the hull, or in from it up a face; which: 0 the hull, 1 a face, 2 a wall's top, 3 the hangars' hall, 4 its roof
   varying vec3 vPos;
   varying vec3 vN;
   varying vec2 vAt;
@@ -114,7 +114,8 @@ const FRAGMENT = /* glsl */ `
       // there is behind it: far off, where an arch is a pixel or two, that is a string of lights and not a glow.
       float hour = dusk(dot(up, uSun)), who = hash12(vec2(floor(x / DEGREE), 60.0 + side));
       vec4 sky_ = textureLod(uSkyline, vec2(x / ${f(ROUND)}, 0.5), 3.0);
-      float lantern = 0.15 + 6.0 * who * who * who * (0.3 + 1.4 * (side > 0.0 ? sky_.a : sky_.g));
+      // Farther off still, where two of them share a pixel, most of the difference goes: a wheel of static says nothing.
+      float town_ = 0.3 + 1.4 * (side > 0.0 ? sky_.a : sky_.g), afar = smoothstep(14.0, 32.0, p1), lantern = 0.15 + 6.0 * mix(who * who * who, 0.25, 0.7 * afar) * town_;
       emit += uGlow * 6.0 * edge(disc, p1) * hour;
       float works = edge(y - 42.0, py);
       albedo = mix(albedo, vec3(0.2, 0.2, 0.2) * (0.8 + 0.3 * share(y, 7.0, 0.2, 1.0, py)) * (1.0 - 0.25 * share(x, 10.9, 0.0, 0.1, px)), works);
@@ -135,11 +136,14 @@ const FRAGMENT = /* glsl */ `
         through = through * air.a + air.rgb;
   #endif
         through = max(mix(vec3(dot(through, vec3(0.2126, 0.7152, 0.0722))), through, 1.3), 0.0) * bright;
-        if (gardenArch(x, side)) {   // between the look and the valley, a garden's trees
+        // the glass is tinted: near to, where what stands behind it could be taken for what stands before it, that is what tells them apart
+        through *= mix(vec3(0.5, 0.68, 0.66), vec3(1.0), smoothstep(1200.0, 5000.0, dist));
+        float planted = mix(gardenArch(x, side) ? 0.6 : 0.0, 0.15, afar);
+        if (planted > 0.0) {   // between the look and the valley, a garden's trees
           vec4 trees = garden(b.x, b.y - 66.0, 43.6, hash12(vec2(floor(x / DEGREE), side)), p1);
           vec3 leafy = trees.rgb * (uSunLight * 0.5 * smoothstep(0.0, 0.3, dot(up, uSun)) + 0.1) + growing(trees, hash12(vec2(floor(x / DEGREE), side))) * dusk(dot(up, uSun));
-          through = mix(through, leafy, 0.6 * step(66.0, b.y));
-          solid_ = bars_.x;
+          through = mix(through, leafy, planted * step(66.0, b.y));
+          solid_ = mix(solid_, bars_.x, step(0.5, planted));
         }
         vec3 frame_ = mix(vec3(0.085, 0.082, 0.08), vec3(0.12, 0.115, 0.105), bars_.y);
         albedo = mix(albedo, mix(vec3(0.15, 0.135, 0.11), frame_ * solid_ + vec3(0.006), back), in_);
@@ -149,6 +153,29 @@ const FRAGMENT = /* glsl */ `
       albedo = mix(albedo, tile * 1.25, edge(abs(y - 404.0) - 8.0, py));
       albedo = mix(albedo, vec3(0.72), edge(abs(abs(y - 404.0) - 9.2) - 1.2, py));
       emit += vec3(0.8, 0.9, 1.0) * edge(abs(y - 417.0) - 0.8, py) * mix(0.3, 2.4, night) * min(1.0, 1.4 / py);
+    } else if (vPart > 3.5) {
+      vec2 k = floor(vec2(x, y) / vec2(9.0, 6.0));                                                  // the hall's roof, its underside and its ends: plate, and cells on the roof
+      float seam = max(share(x, 9.0, 0.0, 0.08, px), share(y, 6.0, 0.0, 0.1, py)), who = hash12(k + 5.0);
+      albedo = mix(who < 0.62 && dot(n, upAt(vPos)) > 0.5 ? vec3(0.015, 0.025, 0.06) : vec3(0.27, 0.275, 0.28) * (0.85 + 0.3 * who), vec3(0.36, 0.36, 0.35), seam);
+    } else if (vPart > 2.5) {
+      // The hall the flight deck's hangars go back into: y m in from the hull, the deck's floor at 40. A door to each hangar, its
+      // number over it as large as a house, the frame lit; a gallery of windows above; the lines along its edges.
+      float w = ${f((DECK_S1 - DECK_S0) / 14)}, at_ = x - ${f(DECK_S0)}, id = clamp(floor(at_ / w), 0.0, 13.0), side = n.y > 0.0 ? 1.0 : -1.0, u = at_ - (id + 0.5) * w;
+      vec2 cell_ = floor(vec2(x / 13.4, y / 7.7));
+      albedo = vec3(0.3, 0.305, 0.31) * (0.86 + 0.26 * mix(0.5, hash12(cell_ + 9.0), 1.0 - smoothstep(4.0, 12.0, p1))) * (1.0 - 0.3 * max(share(x, 13.4, 0.0, 0.03, px), share(y, 7.7, 0.0, 0.05, py)));
+      float door = max(abs(u) - 33.0, abs(y - 54.0) - 13.0), in_ = edge(door, p1);
+      albedo = mix(albedo, vec3(0.42, 0.42, 0.41) * (1.0 - 0.4 * max(share(u + 33.0, 11.0, 0.0, 0.05, px), share(y, 3.2, 0.0, 0.12, py))), in_);
+      albedo = mix(albedo, vec3(0.62, 0.45, 0.09), edge(abs(door - 1.6) - 1.0, p1) * step(0.5, fract((u + y) / 9.0)));
+      float no = 2.0 * id + (side > 0.0 ? 2.0 : 1.0);
+      vec2 q = vec2(u * side * ${f(reads([0, 1, 0], [0, 0, -1]))} / 9.0 + 1.1, (y - 13.0) / 18.0);                       // under the door, read from outside
+      albedo = mix(albedo, vec3(0.74, 0.73, 0.7), (figure(q, floor(no / 10.0)) + figure(q - vec2(1.2, 0.0), mod(no, 10.0))) * (1.0 - smoothstep(1.2, 4.0, p1)));
+      float win = edge(abs(y - 78.0) - 3.0, py) * share(x, 4.36, 0.14, 0.86, px), on = mix(0.5, step(hash12(floor(vec2(x / 8.72, 4.0))), 0.55), 1.0 - smoothstep(2.0, 6.0, p1));
+      albedo = mix(albedo, vec3(0.03, 0.037, 0.045), win);
+      emit += vec3(1.15, 0.83, 0.5) * win * on * 1.1;                                              // people work in there whatever the hour
+      emit += vec3(1.0, 0.82, 0.55) * edge(abs(door - 0.3) - 0.5, p1) * 2.2 * min(1.0, 1.0 / p1);
+      emit += vec3(0.7, 0.85, 1.0) * edge(abs(y - 90.0) - 0.7, py) * 2.4 * min(1.0, 1.4 / py);
+      albedo = mix(albedo, tile * 1.25, edge(abs(y - 86.5) - 2.6, py));
+      glass = win;
     } else {
       albedo = vec3(0.4, 0.4, 0.39) * (1.0 - 0.3 * share(x, 10.9, 0.0, 0.05, px));                 // the walls' tops: a deck to walk on, a rail of lamps along the middle
       emit += vec3(0.8, 0.9, 1.0) * edge(abs(abs(y) - 485.0) - 0.4, py) * mix(0.2, 1.6, night) * min(1.0, 0.8 / py);
@@ -168,7 +195,7 @@ const FRAGMENT = /* glsl */ `
 
 // maps: the land's (ring-open.js), seen through the arches; around: segments round the Ring (quality.js, ring.around)
 export function hullMesh(light, maps, around, tier) {
-  const pos = [], nor = [], at = [], idx = [], n = around;
+  const pos = [], nor = [], at = [], idx = [], n = around;   // (the flight deck's hangars: ring-deck-walls.js)
   const P = (a, r, y) => [r * Math.sin(a), y, r * Math.cos(a)];
   const quad = (pts, ns, ats) => {
     const o = pos.length / 3, d = (p, q) => [0, 1, 2].map((i) => q[i] - p[i]), a = d(pts[0], pts[1]), b = d(pts[0], pts[2]), m = ns[0];
@@ -189,6 +216,21 @@ export function hullMesh(light, maps, around, tier) {
     for (let i = 0; i < k; i++) {
       const s0 = from + (len * i) / k, s1 = from + (len * (i + 1)) / k, a0 = s0 / RF, a1 = s1 / RF, up = (a) => [-Math.sin(a), 0, -Math.cos(a)];
       quad([P(a0, RING.rim, side * EDGE), P(a1, RING.rim, side * EDGE), P(a1, RING.rim, side * HALF), P(a0, RING.rim, side * HALF)], [up(a0), up(a1), up(a1), up(a0)], [[s0, side * EDGE, 2], [s1, side * EDGE, 2], [s1, side * HALF, 2], [s0, side * HALF, 2]]);
+    }
+  }
+  // along the flight deck, where the walls are thin, the hall its hangars go back into, standing out from the face
+  const HALL = 64, IN = RING.floor - 52, k = Math.max(12, Math.round((n * (DECK_S1 - DECK_S0)) / ROUND) * 2);
+  for (const side of [-1, 1]) {
+    const m = [0, side, 0], y0 = side * HALF, y1 = side * (HALF + HALL);
+    for (let i = 0; i < k; i++) {
+      const s0 = DECK_S0 + ((DECK_S1 - DECK_S0) * i) / k, s1 = DECK_S0 + ((DECK_S1 - DECK_S0) * (i + 1)) / k, a0 = s0 / RF, a1 = s1 / RF, out = (a) => [Math.sin(a), 0, Math.cos(a)], up = (a) => out(a).map((v) => -v);
+      quad([P(a0, RING.hull, y1), P(a1, RING.hull, y1), P(a1, IN, y1), P(a0, IN, y1)], [m, m, m, m], [[s0, 0, 3], [s1, 0, 3], [s1, RING.hull - IN, 3], [s0, RING.hull - IN, 3]]);
+      quad([P(a0, IN, y0), P(a1, IN, y0), P(a1, IN, y1), P(a0, IN, y1)], [up(a0), up(a1), up(a1), up(a0)], [[s0, 0, 4], [s1, 0, 4], [s1, HALL, 4], [s0, HALL, 4]]);
+      quad([P(a0, RING.hull, y0), P(a1, RING.hull, y0), P(a1, RING.hull, y1), P(a0, RING.hull, y1)], [out(a0), out(a1), out(a1), out(a0)], [[s0, 0, 4], [s1, 0, 4], [s1, HALL, 4], [s0, HALL, 4]]);
+    }
+    for (const [s, g] of [[DECK_S0, -1], [DECK_S1, 1]]) {
+      const a = s / RF, e = [g * Math.cos(a), 0, -g * Math.sin(a)];
+      quad([P(a, RING.hull, y0), P(a, RING.hull, y1), P(a, IN, y1), P(a, IN, y0)], [e, e, e, e], [[0, 0, 4], [HALL, 0, 4], [HALL, RING.hull - IN, 4], [0, RING.hull - IN, 4]]);
     }
   }
   const g = new THREE.BufferGeometry();

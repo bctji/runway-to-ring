@@ -148,6 +148,7 @@ const FRAGMENT = /* glsl */ `
   ${LAND_REACH}
   ${SEEN}
   uniform sampler2D uDetail;
+  uniform float uTreeFar;      // m: how far off trees are drawn at all (ring-open.js); within a third of it, every one
   ${CRAFT_REACH}
   varying vec2 vPlan;
   varying vec3 vPos;
@@ -184,41 +185,32 @@ const FRAGMENT = /* glsl */ `
   // those that are not make it rough, and what it shows runs together by as much.
   vec3 waterLight(vec3 p, vec3 up, vec3 spin, float d, float quay, float vis, vec3 glow, float foot) {
     vec3 v = normalize(uEye - p);
-    vec2 q = vPlan, w = vec2(0.0);
-    float t = uTime, fine = 1.0 - smoothstep(0.35, 1.6, foot), slow = 1.0 - smoothstep(1.4, 5.0, foot);
-    vec2 e = vec2(0.35, 0.0);
-    vec2 q1 = q * 0.55 + vec2(t * 0.35, -t * 0.22), q2 = q * 0.19 + vec2(-t * 0.1, t * 0.13);
+    vec2 q = vPlan;
+    float t = uTime, fine = 1.0 - smoothstep(0.35, 1.6, foot), slow = 1.0 - smoothstep(1.4, 5.0, foot), broad = 1.0 - smoothstep(6.0, 20.0, foot);
     // cat's-paws: where the air has touched it, and where it lies like glass
     float paws = vnoise(q * vec2(0.013, 0.021) + t * 0.01), calm = mix(0.35, 1.25, smoothstep(0.25, 0.75, paws));
-  #if TIER == 0
-    float a0 = 0.5, b0 = vnoise(q2);
-  #else
-    float a0 = vnoise(q1), b0 = vnoise(q2);
-  #endif
+    // its ripples, each size to where a pixel can still hold it: a dozen metres from crest to crest, five, two; and close to, small ones over them
+    vec3 s2 = vslope(q * 0.19 + vec2(-t * 0.1, t * 0.13));
+    vec2 w = slow * 0.028 * s2.yz;
   #if TIER > 0
-    w += fine * 0.036 * vec2(vnoise(q1 + e.xy) - a0, vnoise(q1 + e.yx) - a0) / e.x;
-  #endif
-    w += slow * 0.028 * vec2(vnoise(q2 + e.xy) - b0, vnoise(q2 + e.yx) - b0) / e.x;
-  #if TIER > 0
-    float close = 1.0 - smoothstep(0.08, 0.9, foot);                                          // and small ones over them, close to
-    if (close > 0.0) {
-      vec2 q3 = q * 2.3 + vec2(t * 0.9, t * 0.7) + 3.0 * vec2(a0, b0), q4 = q * 5.9 - vec2(t * 1.4, t * 0.8);
-      float c0 = vnoise(q3), d0 = vnoise(q4);
-      w += close * (0.02 * vec2(vnoise(q3 + e.xy) - c0, vnoise(q3 + e.yx) - c0) + 0.011 * vec2(vnoise(q4 + e.xy) - d0, vnoise(q4 + e.yx) - d0)) / e.x;
-    }
-  #endif
-  #if TIER > 0
-    w += 0.022 * (1.0 - smoothstep(12.0, 45.0, foot)) * (vec2(vnoise(q * 0.031 + t * 0.03), vnoise(q * 0.027 - t * 0.026 + 31.0)) - 0.5);   // a slow swell, longer than the ripples: what the far water mirrors wavers
+    vec3 s0 = vslope(q * vec2(0.067, 0.094) + vec2(t * 0.05, -t * 0.04)), s1 = vslope(q * 0.55 + vec2(t * 0.35, -t * 0.22));
+    w += broad * 0.03 * s0.yz + fine * 0.036 * s1.yz;
+    float close = 1.0 - smoothstep(0.08, 0.9, foot);
+    if (close > 0.0) w += close * (0.02 * vslope(q * 2.3 + vec2(t * 0.9, t * 0.7) + 3.0 * vec2(s1.x, s2.x)).yz + 0.011 * vslope(q * 5.9 - vec2(t * 1.4, t * 0.8)).yz);
+    w += 0.011 * (1.0 - smoothstep(12.0, 45.0, foot)) * vslope(q * 0.029 + t * 0.028).yz;            // a slow swell: what the far water mirrors wavers
   #endif
     w *= calm;
     float rough = calm * (0.012 + 0.02 * (1.0 - fine) + 0.022 * (1.0 - slow));                  // rad: the slopes too small to draw
     vec3 n = normalize(up - spin * w.x - vec3(0.0, w.y, 0.0));
     float cs = max(dot(v, n), 0.0), fres = 0.02 + 0.98 * graze(cs + 0.6 * rough);
-    float deep = d + 14.0 * quay + 22.0 * (vnoise(q * 0.0085) - 0.5) * smoothstep(4.0, 30.0, d);        // the bed is not level
+    float deep = d + 14.0 * quay + 34.0 * (vnoise(q * 0.0071) - 0.5) * smoothstep(4.0, 34.0, d);        // the bed is not level: banks and holes
   #if TIER > 0
-    deep += 5.0 * (vnoise(q * 0.05) - 0.5);
+    deep += 13.0 * (vnoise(q * 0.023 + 7.0) - 0.5) * smoothstep(3.0, 20.0, d) + 4.0 * (vnoise(q * 0.05) - 0.5);
   #endif
-    vec3 body = mix(vec3(0.085, 0.19, 0.145), mix(vec3(0.014, 0.07, 0.08), vec3(0.0035, 0.022, 0.036), smoothstep(5.0, 30.0, deep)), smoothstep(0.3, 8.0, deep + 2.0));
+    vec3 body = mix(vec3(0.1, 0.235, 0.185), mix(vec3(0.02, 0.108, 0.122), vec3(0.0055, 0.045, 0.068), smoothstep(6.0, 34.0, deep)), smoothstep(0.3, 9.0, deep + 2.0));
+    // a ripple's face toward the Sun lets more of it in than its back, and where the air ruffles the water it is paler
+    body *= 1.0 + clamp(9.0 * dot(w, vec2(dot(uSun, spin), uSun.y)), -0.4, 0.55);
+    body *= 0.9 + 0.22 * smoothstep(0.4, 0.8, paws);
   #if TIER == 0
     vec3 fill = vFill;
   #else
@@ -295,13 +287,15 @@ const FRAGMENT = /* glsl */ `
       // the woods: from off, crowns, their sunny sides and the dark between them; close to, where the trees themselves are
       // drawn (ring-trees.js), the floor under them: last year's leaves, moss, and what light comes through
       if (wood > 0.55 && near3 > 0.0) {
-        float from = smoothstep(0.22, 0.75, foot), amount = near3 * smoothstep(0.55, 0.8, wood);
+        float from = smoothstep(0.3, 0.72, distance(uEye, vPos) / uTreeFar), amount = near3 * smoothstep(0.55, 0.8, wood);
         if (from > 0.0) {
           vec4 k = crowns(sc / 7.6);
           n = normalize(mix(n, up + spin * k.x + vec3(0.0, k.y, 0.0), 0.85 * amount * from));
           albedo *= mix(1.0, (0.62 + 0.75 * k.w) * (1.0 - 0.72 * k.z), amount * from);
         }
-        vec3 litter = mix(vec3(0.075, 0.052, 0.03), vec3(0.045, 0.07, 0.022), smoothstep(0.35, 0.65, g0)) * (0.7 + 0.6 * g1);
+        // one dark, broken carpet: fern and moss, last year's leaves between, and spots of light let through
+        vec3 litter = mix(vec3(0.034, 0.026, 0.016), vec3(0.022, 0.04, 0.013), smoothstep(0.35, 0.65, 0.6 * g0 + 0.4 * g1)) * (0.65 + 0.7 * g2);
+        litter *= 1.0 + 1.6 * smoothstep(0.66, 0.86, vnoise(sc * 0.47 + 31.0)) * near2;
         albedo = mix(albedo, litter, amount * (1.0 - from));
         glow *= 0.4;
       }
@@ -384,7 +378,7 @@ export class Ground {
     this.craft = { uCraft: { value: new THREE.Vector3(0, 1e6, 0) }, uNose: { value: new THREE.Vector3(0, 1, 0) }, uWing: { value: new THREE.Vector3(1, 0, 0) } };
     this.material = new THREE.ShaderMaterial({
       vertexShader: VERTEX, fragmentShader: FRAGMENT, defines: { TIER: tier },
-      uniforms: { ...light, ...this.craft, uColour: { value: maps.colour }, uDistance: { value: maps.distance }, uDetail: { value: maps.detail }, uPatch: { value: new THREE.Vector2(...PATCH) } },
+      uniforms: { ...light, ...this.craft, uColour: { value: maps.colour }, uDistance: { value: maps.distance }, uDetail: { value: maps.detail }, uTreeFar: { value: q.treeFar }, uPatch: { value: new THREE.Vector2(...PATCH) } },
     });
     this.levels = q.ground.map(([nx, ny], level) => {   // the last level needs no skirt: the one before it hides the crack between them
       const g = patch(nx, ny, level < 2 ? 1 : 0), at = new THREE.InstancedBufferAttribute(new Float32Array(LONG * WIDE * 4), 4);

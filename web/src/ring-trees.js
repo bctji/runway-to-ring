@@ -38,7 +38,7 @@ const VERTEX = /* glsl */ `
     // turned about the line of sight when seen from above, so that no two crowns lie alike
     float turn = (aTree.z * 6.283) * smoothstep(0.75, 1.0, el), ct = cos(turn), st = sin(turn), flip = fract(aTree.z * 17.0) < 0.5 ? -1.0 : 1.0;
     vec3 x = right * ct + top * st, y = top * ct - right * st;
-    vec3 p = mid + (x * position.x * flip + y * position.y) * tall * ${f(REACH)} + v * tall * 0.2;
+    vec3 p = mid + (x * position.x * flip * (0.84 + 0.34 * fract(aTree.z * 29.0)) + y * (position.y + 0.09 * (fract(aTree.z * 41.0) - 0.5) * position.x)) * tall * ${f(REACH)} + v * tall * 0.2;
     vUv = vec2((col + position.x * 0.5 + 0.5) / ${f(COLUMNS)}, (aTree.y + position.y * 0.5 + 0.5) / ${f(ROWS)});
     vRight = x * flip;
     vTop = y;
@@ -71,6 +71,8 @@ const FRAGMENT = /* glsl */ `
     // the cover, sharpened to a pixel's edge whatever the distance, for the multisampled edge to be made from
     float a = clamp((leaf.a - 0.42) / max(fwidth(leaf.a), 1e-3) + 0.5, 0.0, 1.0);
     if (a < 0.5) discard;
+    // a tree the eye is in is not a wall of leaves before it: it thins out over the last metres
+    if (mod(floor(gl_FragCoord.x) + 2.0 * floor(gl_FragCoord.y), 5.0) * 0.2 + 0.1 > smoothstep(2.0, 9.0, distance(uEye, vPos))) discard;
     vec4 t = texture2D(uLeaves, vUv);
     vec3 m = t.xyz * 2.0 - 1.0, v = normalize(uEye - vPos), n = normalize(vRight * m.x + vTop * m.y + v * m.z);
     float open_ = t.a, l = dot(n, uSun);
