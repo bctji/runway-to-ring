@@ -403,6 +403,7 @@ void guardHash(const State& s, unsigned& h);       // folds nothing in while it 
 // ring_guard.cpp: the guard's other half, where the Ring is what there is to fly into. guard.cpp hands it the watch.
 bool ringGuardHas(const State& s);                                   // near enough to the Ring, or coming at it fast enough, for it to have the watch
 void ringGuardPilot(State& s, const Local& L, double* throttle);     // in guardPilot's place there
+bool ringGuardHolds(const State& s);                                 // a crew called now would wait until the craft is in order
 void ringGuardWriteOut(const State& s, double* out);                 // oc_guard_out's numbers there
 void ringGuardHash(const State& s, unsigned& h);
 int ringGuardTry(State& s, int kind, V3 to, double turn, int steps, bool on);   // for tests: a way flown, until it is over or on: steps, -1 struck, -2 not over

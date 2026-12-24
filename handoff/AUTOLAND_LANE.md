@@ -126,7 +126,9 @@ All flown on the core in the open Ring's own shape and air (the ring-air lane's,
    not clear either: refused (OC_DECK_NO_PLAN), or given back to the pilot within a second. The way to the hold point is
    flown ahead to its end, as the craft goes now.
 7a. **Joined over the deck or part way down, the whole landing is flown ahead on a copy** (`landsFrom`: `stepOnce` until it
-   stands on the pad), and refused if it is not one, or would leave less than the reserve. Only then is the craft touched.
+   stands on the pad), and refused if it is not one, or would leave less than the reserve. Only then is the craft touched. With
+   the guard on and the craft out of order (`ringGuardHolds`) that look waits: the guard brings it to order, and its crewBegins
+   makes the same call again from there (K10).
 7b. **Out of hand, it is stopped first and then flown** (`wild`, `thrown`, `steady`): the passengers' law sheds a craft's turn at
    3°/s² and its pull at 0.8 m/s³ (0.3 across), and by then the craft was over. Steadying has no memory: the deck crew's hover
    gains, at up to 2.5 m/s² along and across and 4 up; the drive held up while the craft is far over, because it feeds the roll
@@ -156,7 +158,7 @@ at 10°/s; a State is 17 kB and WebAssembly's stack 64.
 | stretch: the departure (`oc_autoland_depart`), any pad, taken part way down, the carrier's manner (`oc_autoland_manner`) | done |
 | called in the middle of something: steadied, looked at, flown or refused | done (24 December) |
 | `test/test_autoland.cpp`, 34 tests; the development pool, draws 1 to 100, and the held-out one, 40001 to 40100: all land | done |
-| each test shown able to fail: `.lane/autoland/mut_autoland.py`, 68 breakages | see §6 |
+| each test shown able to fail: `.lane/autoland/mut_autoland.py`, 69 breakages | see §6 |
 | README, INVARIANTS.md (O26 to O29, O39, O40, G50 to G55), the spec's section 4 as built | done |
 | an independent review of 16a0413 | came on 24 December; what became of each finding is in §8 |
 | the held-out pool | flown once by the integrating session on 9105b34 (100 of 100), and since then by the suite like any other test |
@@ -173,7 +175,7 @@ given back. **And to tell:** `oc_autoland_depart()`, OC_AL_PH_LIFT, CLIMB, AWAY 
 `oc_autoland_manner(manner)`, OC_AL_AIRLINER, OC_AL_CARRIER. The page has nothing that asks for either yet.
 
 **Files touched outside this lane's:** `core/scene.cpp`, `test/test_scene.cpp` (the start point at the fix),
-`core/dock.cpp` and `core/internal.h` (dockSafeAim from a place and a time), `CMakeLists.txt` (WebAssembly's stack),
+`core/dock.cpp` and `core/internal.h` (dockSafeAim from a place and a time), `core/ring_guard.cpp` (`ringGuardHolds`, one line), `CMakeLists.txt` (WebAssembly's stack),
 `web/src/autoland-hud.js` (two numbers, and why it is refused over the deck), `web/src/fd-hud.js`, `web/test/fd.test.mjs` (the director's phases),
 `web/src/scenes-cards.js` (the approach's card), `test/test_invariants.cpp` (FdState's size).
 
