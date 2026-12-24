@@ -303,7 +303,7 @@ extern "C" int oc_begin(double lat_deg, double lon_deg, double heading_deg, doub
     oc_reset(lat_deg, lon_deg, heading_deg);
     skylineNone();     // the towers and the trees here are this Earth's own
     ring.valid = 0;    // and so is the Ring: every part of the core that knows it sleeps
-    const double hill = groundHeight(site.u);
+    const double hill = groundHeight(site.p0, 0);
     const V3 way = site.e * std::sin(site.hdg) + site.n * std::cos(site.hdg);
     bool there = std::isfinite(hill);
     if (speed == 0) {   // on its wheels
