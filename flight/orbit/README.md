@@ -730,7 +730,7 @@ goes and nothing else, as hard as the drive and the jets it feeds can; and when 
 there. The same happens to one that something throws off its path in flight. And it is taken only if that ends well: before the
 craft is touched its whole flight is flown ahead, on a copy, by the core's own steps, until it stands on the pad, and if that is
 not a landing, clear of the Ring's walls and with the reserve left, the call is refused. That takes a tenth of a second or two.
-With the guard on (above) it is the guard that brings such a craft to order, and the look ahead comes when it has.
+With the guard on ("The guard", below) it is the guard that brings such a craft to order, and the look ahead comes when it has.
 
 **Off the path** by 15 m up or down, 20 m to a side or 10 m/s (5, 10 and 5 at the decision point), it waves off, and so
 it does when asked (`oc_autoland_waveoff`). There is no runway to fly past: the wave-off is the same approach 40 m higher,
