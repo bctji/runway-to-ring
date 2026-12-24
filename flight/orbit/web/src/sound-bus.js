@@ -25,9 +25,6 @@
 //               way there, thinned by it and from where the craft is
 //   bus.ear     a sound of the air as it meets the ear, wherever the ear is: nothing delays it, thins it or colours it.
 //               For a wave that passes the listener, whose time and strength the voice has worked out itself
-//   bus.slam    for what is to be the loudest thing there is, once: past the limiter, so that a crack stays one, into a ceiling of its
-//               own. What has a peak of a half leaves as it came, one of 1 at 0.79, of 2 at 0.82, at the volume's 1. Heard whatever
-//               the view: the voice sees to where the ear is. Have the rest step back while it is used (bus.duck, from half a second before)
 //   bus.over    over the world and no part of it, as the page's own tones are: at the volume, muted with it, whatever the clock does,
 //               and past the limiter, so it is for what is quiet
 //   bus.at([x, y, z])  a new input into bus.ear, heard from that direction through a head (HRTF): x right, y up, z back

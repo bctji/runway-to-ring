@@ -4,11 +4,12 @@
 
 import { AL_PH, AUTOLAND, AUTOLAND_OUT } from '../src/autoland-hud.js';
 import { BOOM_OUT } from '../src/boom-hud.js';
+import { LET_GO, airOf } from '../src/boom-math.js';
 import { BoomSound } from '../src/boom-sound.js';
 import { AUTO, Core, DT, PH, RING, SAS, START } from '../src/core.js';
 import { DECK_OUT, DECK_PH } from '../src/deck-hud.js';
 import { DOCK_OUT } from '../src/dock-hud.js';
-import { RE, add, bodyAxes, unit } from '../src/frames.js';
+import { RE, add, bodyAxes, scale, unit } from '../src/frames.js';
 import { SETTINGS } from '../src/quality.js';
 import { RING_AIR_OUT, WORLD, airAt } from '../src/ring-air.js';
 import { Conductor } from '../src/score-play.js';
@@ -111,20 +112,27 @@ export async function render(spec) {
   }
 }
 
-// The sound barrier's part (boom-sound.js), told of a passage as boom-view.js tells it, less its geometry: aboard, the pressure ridge
-// goes over the craft at the core's own hour; a camera beside it is gone over by each shock a moment after.
+// The sound barrier's part (boom-sound.js), told of a passage as boom-view.js tells it, less its picture: when Mach 1 is to come, and
+// then the two shells, the nose's and the tail's, each let go where that end of the craft then is, going out at the speed of sound: over a
+// camera outside as they get to it, aboard as they leave the hull.
 function through(boom, ctx, L) {
-  const b = ctx.core.boom, t = ctx.s.t, view = ctx.VIEWS[ctx.state.view];
-  boom.update(ctx, { view, near: null, ears: null, spot: null, over: {} });
-  if (L.crossed === undefined) L.crossed = b.crossings;
-  if (b.crossings !== L.crossed) {
-    L.crossed = b.crossings;
-    const apart = 34.3 / Math.max(b.crossTas, 200), g = (b.crossings === 1 ? 1 : 0.45) * (0.9 + 1.9 * Math.min(1, b.crossQbar / 70000));
-    boom.crossed(ctx, { t: b.crossT, up: b.crossUp > 0.5, first: b.crossings === 1, words: '' }, { g, apart });
-    if (view !== 'cockpit') L.shocks = [{ t: b.crossT + 0.06, which: 'bow' }, { t: b.crossT + 0.06 + apart, which: 'tail' }];
+  const b = ctx.core.boom, t = ctx.s.t, view = ctx.VIEWS[ctx.state.view], aboard = view === 'cockpit', B = (L.boom ||= { mach: b.mach, t, rate: 0, crossings: b.crossings, shells: [] });
+  if (t > B.t) { B.rate += (Math.min(1, (t - B.t) / 0.25)) * ((b.mach - B.mach) / (t - B.t) - B.rate); B.mach = b.mach; B.t = t; }
+  boom.update(ctx, { view, ears: null, spot: null, to: b.mach < 1 && B.rate > 2e-3 ? (1 - b.mach) / B.rate : Infinity });
+  if (b.crossings !== B.crossings) {
+    B.crossings = b.crossings;
+    B.shells = LET_GO.map((h) => ({ ...h, t: b.crossT + h.after, hard: h.k * airOf(b.crossQbar, ctx.alt) }));
     L.log(`through Mach 1 at ${b.crossT.toFixed(2)}, q ${(b.crossQbar / 1000).toFixed(1)} kPa`);
   }
-  while (L.shocks && L.shocks.length && t >= L.shocks[0].t) { const h = L.shocks.shift(); boom.crack(ctx, { ...h, dp: Math.min(4500, 0.052 * b.crossQbar) }); }
+  B.shells = B.shells.filter((h) => {
+    if (t < h.t) return true;
+    if (!h.c) h.c = add(ctx.P, scale(ctx.axes.fwd, h.at));
+    const from = [0, 1, 2].map((k) => h.c[k] - ctx.cam[k]);
+    if (!aboard && Math.hypot(...from) >= b.sound * (t - h.t)) return true;
+    boom.blow(ctx, { t, which: h.which, k: h.hard, aboard, from: aboard ? ctx.axes.fwd : from });
+    L.log(`the ${h.which}'s at ${t.toFixed(3)}, ${h.hard.toFixed(2)}`);
+    return false;
+  });
 }
 
 function base64(x) {

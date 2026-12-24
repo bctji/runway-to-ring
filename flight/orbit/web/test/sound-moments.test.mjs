@@ -4,7 +4,7 @@
 // through Playwright, the page's esbuild and the core's module; without them it is skipped, and says so. MIT.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { hardest } from './loudness.mjs';
+import { blows, hardest, laptop, measure } from './loudness.mjs';
 import { openLab, whyNot } from './sound-lab.mjs';
 
 const skip = whyNot(), timeout = 300000, db = (v) => (v > 0 ? 20 * Math.log10(v) : -Infinity);
@@ -78,4 +78,22 @@ test('the score is a quiet one: heard in a coasting cabin, never near the drive\
   const [coast, climb] = await shared([{ moment: 'coast', view: 'cockpit', seconds: 30, music: true }, { moment: 'thinning', view: 'cockpit', seconds: 60, warp: 6, music: true }]);
   assert.ok(Math.abs(coast.measures.shortTerm + 32) < 2, `in orbit ${coast.measures.shortTerm.toFixed(1)} LUFS`);
   assert.ok(Math.abs(climb.measures.shortTerm + 27.5) < 2, `at the top of the climb ${climb.measures.shortTerm.toFixed(1)}`);
+});
+
+test('Mach 1 on the crew\'s climb is the loudest thing in the flight by ten decibels, on a laptop\'s loudspeakers too: a breath held, two blows with quiet between them, and a roll that dies away', { skip, timeout }, async () => {
+  const at = { moment: 'mach1', seconds: 16, samples: true }, runs = await shared([{ ...at, view: 'chase' }, { ...at, view: 'cockpit' }, { moment: 'takeoff', view: 'chase', seconds: 16, samples: true }]);
+  const [outside, aboard, takeoff] = runs.map((r) => ({ ...r.measures, small: measure(laptop(r.channels)).momentary, curve: r.curve, log: r.log, two: blows(r.channels) }));
+  const most = Math.max(...SET.map(([, , , lufs]) => lufs)), seat = Math.max(...SET.filter(([, view]) => view === 'cockpit').map(([, , , lufs]) => lufs));
+  assert.ok(outside.momentary > most + 10 && aboard.momentary > seat + 13, `${outside.momentary.toFixed(1)} outside, ${aboard.momentary.toFixed(1)} aboard; the loudest else ${most} and ${seat}`);
+  assert.ok(Math.min(outside.small, aboard.small) > takeoff.small + 9, `on a laptop ${outside.small.toFixed(1)} and ${aboard.small.toFixed(1)}, the take-off ${takeoff.small.toFixed(1)}`);
+  for (const [name, r] of Object.entries({ outside, aboard })) {
+    const through = r.log.map((l) => l.match(/^the nose's at ([\d.]+)/)).find(Boolean), start = r.two.blows[0].at - 0.05, level = (a, b) => r.curve.filter((c) => c.t >= a && c.t < b).map((c) => c.lufs);
+    assert.ok(through, `${name}: no passage: ${r.log.join('; ')}`);
+    assert.ok(r.two.apart > 0.3 && r.two.apart < 0.7 && r.two.dip > 10, `${name}: ${r.two.apart.toFixed(2)} s apart, ${r.two.dip.toFixed(0)} dB between them`);
+    const before = Math.max(...level(start - 4, start - 1)), breath = Math.min(...level(start - 0.35, start + 0.2)), after = [1, 2, 3].map((k) => Math.max(...level(start + k + 0.6, start + k + 1.4)));
+    assert.ok(breath < before - 10, `${name}: ${before.toFixed(0)} before it, ${breath.toFixed(0)} as the breath is held`);
+    assert.ok(r.momentary > before + 8, `${name}: ${r.momentary.toFixed(1)} over a buffet of ${before.toFixed(1)}`);
+    assert.ok(r.truePeak < 10 ** (-0.5 / 20), `${name}: a true peak of ${(20 * Math.log10(r.truePeak)).toFixed(1)} dBFS`);
+    assert.ok(after.every((v) => v < r.momentary - 8), `${name}: ${after.map((v) => v.toFixed(0)).join(', ')} after it`);
+  }
 });
