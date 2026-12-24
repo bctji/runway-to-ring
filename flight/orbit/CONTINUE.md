@@ -23,18 +23,21 @@ asked for four things, numbers 11 to 14 below. Each has a brief in `handoff/`, a
 | hands like a fighter's, and still no crash | `handoff/FREE_HANDS.md` | thrust-vectoring; the guard is looked after here |
 | pictures | | this session |
 
-**In hand: the hotfix, 18a5e23 on `integration/wip`, three commits over `orbit-sketch`.** The page the owner has (from 085a32d) has a guard that can
+**In hand: the hotfix, on `integration/wip` (83b89a7 and the notes after it), a few commits over `orbit-sketch`.** The page the owner has (from 085a32d) has a guard that can
 fly away with a good hand-flown landing on 17C (14 of 60) until the tank is dry; the audit found it. Mended in `core/guard.cpp`: its flare goes
 on down (`LOW_OVER`, `DOWN_LEAST`), it gives the craft back as soon as the pilot's own hands fly on safely (`pilotFliesOn`), a slow gentle touch
 is a landing (`BRUSH`), it looks higher the faster the craft falls (`topFor`: dives from over 195 km), and it knows how low the tail swings
-when the nose is yanked up just off the ground (`tailHasRoom`). Tests `an_ordinary_landing_is_the_pilots`, `from_the_edge_of_space`: fail on
-the old code, pass now.
+when the nose is yanked up just off the ground (`tailHasRoom`). Tests `an_ordinary_landing_is_the_pilots`, `from_the_edge_of_space`, `hauled_up_off_the_runway`:
+each fails without its cure, passes now.
 
 - Checked on 18a5e23: the hash; `a_good_pilot_never_meets_it` 0 of 33; ordinary landings 40 of 40, never taken from a steady hand; 141 flights by a
   child at the keys and 250 foolish landings, none crashed; 1,054 take-offs hauled up off 17C by a fool, thrust vectoring thrown on and off, **one
   crashed** (`attack takeoff 104`, a push-over at 6 m with vectoring on: with thrust-vectoring to look at, who has been told).
 - **Not yet run on it:** the guard's whole suite again (its last full run, one change earlier, had 42 of 43, the one red mended since), the rest of
   ctest, the page suite, the attacks `fast dives nocrew worst entry ring`.
+- **The round is running since 19:56** (`round.log` in the scratchpad ends with ROUND DONE; all the tests' own words are in `build/Testing/Temporary/LastTest.log`).
+- Then the README's section *The guard* gets its new numbers from that log: 26 tests, not 24; a landing given back; the rows for ordinary landings, dives
+  from space, hauled-up take-offs; and any older row that has moved.
 - `build-web/index.html` is built from it. Not released.
 
 **Next**
@@ -54,7 +57,8 @@ the old code, pass now.
 `earth-half.test.mjs` (the Earth from half size), `ring-far.test.mjs` (the Ring's night at low 3 parts of 255 warmer than its green, not the 6 it
 promises).
 
-**Known and open:** nothing has run on a real graphics card or through Direct3D; the readouts' panel covers the craft in a small window (`]` clears
+**Known and open:** on a take-off flown by hand the drawn bells go 2.2 m into the runway half a second after lift-off, 0.5 m on the crew's (thrust-vectoring has the first;
+the second is fixed to the bit, so only the drawing or the camera can help); nothing has run on a real graphics card or through Direct3D; the readouts' panel covers the craft in a small window (`]` clears
 the view; with playtest); a craft lifted off the pad by hand reads "ON THE APPROACH", and the guard says "off the Ring's floor" of a wall too (both with
 autoland-display); the autoland taken up from the middle of something else can end in a wreck (`attack ring 7015 7016 1 crews`, `ring 7051 7052 1
 crews`; gap GK8; with autoland); the roofed Ring's deck not looked at since the merge; WebAssembly's own ctest not run on the last merges.
@@ -117,7 +121,7 @@ them with the `send_message` tool. A session that has stopped wakes when it gets
 | 1 | ring-air | session_01E4nrbB2KEE26PEMHHnLJgg | 4cc1b34 | **at work**: the deep air; the function is c1041a3, the rest of the core follows |
 | 2 | autoland | session_01E4nrbABJgyGwqfFi4VRmtQ | 9105b34 | **at work**: refuse or survive a call from the middle of something; then the way down solved live |
 | 3 | thrust-vectoring | session_01E4nrb6cgKRBmS38BYLKFSs | 1937e7c | **at work**: free hands |
-| 4 | ring-scenery | session_01E4nrb9jXtxspXPP985d1FG | 1bf6184 | **at work**: pushing its six files; then the air as it is seen |
+| 4 | ring-scenery | session_01E4nrb9jXtxspXPP985d1FG | 1bf6184 | **waits for the owner's yes, typed in that session**: its machine will not let it commit its six files (the low tier's speed-ups, the walls in eight pieces) on anybody else's word, and nobody works round that; after it, the air as it is seen. The owner has been told |
 | 5 | craft-fx | session_01E4nrb6rdTbMdLaobe5Dcyk | cd51bde | **at work**: the vapour at Mach 1, the plume through the deep air |
 | 6 | earth | session_01E4nrb8YHhHC3RePXa1nM1N | 60d4943 | stopped |
 | 7 | autoland-display | session_01E4nrb9JLqSwN4d6mFhN3Uo | ac06cfe | **at work**: the landing seen being solved |
