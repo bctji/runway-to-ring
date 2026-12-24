@@ -6,6 +6,7 @@
 // into the ground guard.cpp.
 
 #include "internal.h"
+#include "sea.h"
 #include "skyline.h"
 #include "tv_internal.h"   // tv::wingsGive
 
@@ -320,10 +321,11 @@ struct Deriv { V3 rd, vd; Q qd; V3 wd; double propd; };
 V3 thrustAxis(double nozzle) { return {std::cos(nozzle), 0, -std::sin(nozzle)}; }
 
 // The ground under a place in the core's own axes at a time, m over the sphere: nought, and asked no further, but where it may be uneven.
-double hillAt(V3 r, double t) {
+double hillAt(V3 r, double t, bool wheels) {
     if (norm(r) > RE + 12000) return 0;
     const V3 place = earthFixed(r, t);
-    return groundUneven(place, 100) ? groundHeight(place, t) : 0;
+    if (!groundUneven(place, 100)) return 0;
+    return wheels && seaNear(place, 100) ? -OC_GULF_DEPTH_M : groundHeight(place, t);   // wheels stand on the sea's floor, if anywhere
 }
 
 GearLoad gearLoad(const State& s, V3 r, V3 v, Q q, V3 w, double hill) {
@@ -387,7 +389,7 @@ Deriv deriv(const State& s, double t, V3 r, V3 v, Q q, V3 w, double prop) {
     acc = acc + rot(q, fBody) * (1.0 / mass);
     if (ringOpen(s)) acc = acc + ringSuck(s, t, r, q, thrust) * ((1 + s.ringAir.suckOff) / mass);   // the jets near the open Ring's floor (ring_air.cpp)
 
-    const GearLoad gl = gearLoad(s, r, v, q, w, hillAt(r, t));
+    const GearLoad gl = gearLoad(s, r, v, q, w, hillAt(r, t, true));
     acc = acc + gl.force * (1.0 / mass);
     mom = mom + gl.moment;
     const GearLoad dl = deckGearLoad(s, t, r, v, q, w);   // the gear on the ring's deck (deck.cpp)
@@ -787,7 +789,7 @@ void stepOnce(State& s) {
     integrate(s);
     ++s.n;
     const double hill = hillAt(s.r, timeOf(s));
-    const GearLoad gl = gearLoad(s, s.r, s.v, s.q, s.w, hill);
+    const GearLoad gl = gearLoad(s, s.r, s.v, s.q, s.w, hillAt(s.r, timeOf(s), true));
     const double alt = norm(s.r) - RE - hill;
     if (gl.contact && !s.onGround && vsBefore < -8) s.crashed = 1;
     if (alt < 0.4 || (!s.gear && alt < 2.0)) s.crashed = 1;
@@ -795,6 +797,7 @@ void stepOnce(State& s) {
     // own rotation dips the bells 0.6 m into the runway, and one pulled hard by hand 1.7 (test_tv.cpp).
     if (alt < 20 && alt + dot(rot(s.q, {TAIL_X, 0, 0}), unit(s.r)) < -3) s.crashed = 1;
     if (hitsTower(s) || hitsHill(s)) s.crashed = 1;   // what stands is solid (skyline.cpp)
+    if (seaTakes(s)) s.crashed = 1;    // and so is the sea (sea.cpp)
     s.onGround = gl.contact;
     returnAfterStep(s);
     dockAfterStep(s);
@@ -934,6 +937,7 @@ void writeOut() {
     boomWriteOut(s);
     guardWriteOut(s);
     craftWriteOut(s);
+    seaWriteOut(s);
 }
 
 // FNV-1a over the doubles that are the state, then the features' own; the flight director's apart (oc_hash)
@@ -955,6 +959,7 @@ unsigned flightHash() {
     tvHash(g, h);         // nothing with the mode off
     showHash(g, h);       // nothing but in the display
     guardHash(g, h);      // nothing with the guard off
+    seaHash(g, h);        // nothing until the great wave is let go
     return h;
 }
 

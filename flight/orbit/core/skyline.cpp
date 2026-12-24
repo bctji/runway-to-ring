@@ -35,6 +35,7 @@ V3 east{1, 0, 0}, north{0, 1, 0}, up{0, 0, 1};
 double (*hostHeight)(double, double, void*) = nullptr;   // the ground by the host, if it has hills
 void* hostWho = nullptr;
 double hostMost = 0;
+bool ownEarth = true;                    // whether what lies on the Earth is this one's: the towers, the trees, the Gulf; not a host's (oc_begin)
 bool field = false;                      // whether the start point is 17C, whose own ground treetops() knows
 
 // The page's rand3 (web/src/earth-noise.js): a hash of whole numbers to 0..1.
@@ -67,6 +68,8 @@ V3 earthFixed(V3 x, double t) {
 }
 
 void skylineReset(const Site& at) {
+    ownEarth = true;
+    seaHere(!hostHeight);
     east = at.e;
     north = at.n;
     up = at.u;
@@ -102,7 +105,7 @@ void skylineReset(const Site& at) {
     }
 }
 
-void skylineNone() { townCount = towerCount = 0; field = false; }
+void skylineNone() { townCount = towerCount = 0; field = false; ownEarth = false; seaHere(false); }
 
 int townAbout(V3 at, double within) {
     int found = -1;
@@ -194,7 +197,7 @@ double clearOfHills(V3 place, double high, V3 x, V3 y, V3 z, double t, double be
 }
 
 double groundHeight(V3 place, double t) {
-    if (!hostHeight) return std::fmax(rangeHeight(place), seaHeight(place, t));
+    if (!hostHeight) return seaThere(place) ? seaHeight(place, t) : rangeHeight(place);   // a trough lies under the sphere, and there are no mountains in the sea
     return hostHeight(std::asin(clampd(place.z / std::fmax(norm(place), 1.0), -1, 1)) / D2R, std::atan2(place.y, place.x) / D2R, hostWho);
 }
 bool groundUneven(V3 place, double within) { return hostHeight != nullptr || rangeNear(place, within) || seaNear(place, within); }
@@ -202,6 +205,9 @@ double groundMost(V3 place, double within) {
     if (hostHeight) return hostMost;
     return std::fmax(rangeNear(place, within) ? rangeMost() : 0, seaNear(place, within) ? seaMost() : 0);
 }
+bool groundHilly(V3 place, double within, double t) { return hostHeight != nullptr || rangeNear(place, within) || seaRises(place, within, t); }
+double groundLevel(V3 place, double within) { return hostHeight ? 0 : seaKept(place, within); }
+double groundKept(V3 place, double t) { return !hostHeight && seaThere(place) ? seaKeptAt(place, t) : groundHeight(place, t); }
 
 double groundHighest(V3 from, V3 to, double t, double over) {
     if (hostHeight) return std::fmax(groundHeight((from + to) * 0.5, t), groundHeight(to, t));   // asked no oftener than it must be: a host's is a grid of its own
@@ -230,6 +236,7 @@ void oc_ground_by(double (*height)(double, double, void*), void* who, double hig
     oc::hostHeight = height;
     oc::hostWho = who;
     oc::hostMost = height && highest > 0 ? highest : 0;
+    oc::seaHere(oc::ownEarth && !height);   // who gives the ground gives the sea
 }
 
 }

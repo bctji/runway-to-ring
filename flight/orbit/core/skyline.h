@@ -28,6 +28,10 @@ double treetops(V3 at);                     // m: how high the houses and the tr
 bool groundUneven(V3 place, double within);  // whether any of it may be other than flat within so many m of a place, Earth-fixed
 double groundMost(V3 place, double within);  // m: the highest it may be there
 double groundHighest(V3 from, V3 to, double t, double over);   // m: the highest it is on the way between two places a hundred metres or so apart, so that no crest stands between two looks at it; where that is not over `over`, any height that is not
+// And as the guard has it, which cannot go by each wave: hills to be gone over one by one, or a level, which over the sea lies among its highest crests.
+bool groundHilly(V3 place, double within, double t);
+double groundLevel(V3 place, double within);
+double groundKept(V3 place, double t);
 void skylineReset(const Site& at);          // the towers, for a start point
 void skylineNone();                         // and none, nor trees, until the next: on a host's Earth (oc_begin)
 
