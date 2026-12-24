@@ -173,6 +173,12 @@ test('propellant: once when it is down to a flight home\'s, once at the last of 
   const { out } = fly(600, (t) => ({ prop: 2000 - 3 * t }));
   assert.deepEqual(out.map(([, w]) => w), ['prop', 'prop last']);
   near(out[0][0], (2000 - PROP_LOW) / 3 + ALERTS.prop.hold, 0.2); near(out[1][0], (2000 - PROP_LAST) / 3 + ALERTS.prop.hold, 0.2);
+  // and once however often the clock is run fast past it, or the sound put off and on; a new flight says it anew
+  const low = (over = {}) => ({ prop: 1400, ...over }), { out: first, watch } = fly(5, () => low());
+  assert.equal(first.length, 1);
+  for (let k = 0; k < 6; k++) { watchFor(watch, { ...LEVEL, ...low(), t: watch.t + 40 }, { deck: null, tv: null, dots: NaN }, true); assert.deepEqual(fly(5, () => low(), () => true, watch).out, [], `after gap ${k + 1}`); }
+  watchFor(watch, { ...LEVEL, ...low(), t: 0 }, { deck: null, tv: null, dots: NaN }, true);
+  assert.equal(fly(5, () => low(), () => true, watch).out.length, 1);
 });
 
 test('two reasons at once: the one that kills soonest first, never both together; a restart forgets', () => {

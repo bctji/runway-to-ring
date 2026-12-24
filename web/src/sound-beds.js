@@ -313,19 +313,28 @@ export function makeBed(name) {
 
 // ---- made between frames ---------------------------------------------------------------------------
 
-// The beds as a page wants them: ask for one and be told when it is there; each is made once, a few milliseconds of
-// its work at a time (work), or at once if nothing is to wait (now).
+// The beds as a page wants them, and whatever else is samples worked out by a rule (add: a room's answer): ask for one and be told
+// when it is there; each is made once, a few milliseconds of its work at a time (work), or at once if nothing is to wait (now).
 export class Bakery {
-  constructor() { this.done = new Map(); this.queue = []; this.waiting = new Map(); this.at = null; this.longest = 0; }   // longest: ms the longest spell of work took
+  constructor() { this.done = new Map(); this.queue = []; this.waiting = new Map(); this.at = null; this.longest = 0; this.recipes = new Map(); }   // longest: ms the longest spell of work took
+
+  // Something of the caller's own to make, by a name of its own: { fs, make: a generator that returns the channels }.
+  add(name, recipe) { if (!this.recipes.has(name)) this.recipes.set(name, recipe); return name; }
+  recipe(name) { return BEDS[name] || PLACE_BEDS[name] || this.recipes.get(name); }
 
   // Put these on the list, in this order, behind what is there.
   want(names) { for (const n of names) if (!this.done.has(n) && !this.queue.includes(n)) this.queue.push(n); }
 
-  // Tell `then` the bed when it is made: at once if it is.
+  // Tell `then` the bed when it is made: at once if it is. What someone waits for goes ahead of what is only wanted some time.
   get(name, then) {
     if (this.done.has(name)) { then(this.done.get(name)); return; }
-    this.want([name]);
     this.waiting.set(name, [...(this.waiting.get(name) || []), then]);
+    const at = this.queue.indexOf(name);
+    if (at === 0) return;
+    if (at > 0) this.queue.splice(at, 1);
+    let ahead = this.at ? 1 : 0;                       // behind what is begun, and those already waited for
+    while (ahead < this.queue.length && this.waiting.has(this.queue[ahead])) ahead++;
+    this.queue.splice(ahead, 0, name);
   }
 
   // Work for about `ms` milliseconds; false when there is nothing left to do. clock: what tells the time.
@@ -333,7 +342,7 @@ export class Bakery {
     if (!this.queue.length) return false;
     const from = clock(), until = from + ms;
     while (this.queue.length) {
-      const name = this.queue[0], b = BEDS[name] || PLACE_BEDS[name];
+      const name = this.queue[0], b = this.recipe(name);
       if (!this.at) this.at = b.make();
       do {
         const { value, done } = this.at.next();
@@ -348,7 +357,7 @@ export class Bakery {
   // One bed now, whatever it takes.
   now(name) {
     if (!this.done.has(name)) {
-      const begun = this.queue[0] === name ? this.at : null, b = BEDS[name] || PLACE_BEDS[name];
+      const begun = this.queue[0] === name ? this.at : null, b = this.recipe(name);
       if (begun) this.at = null;
       this.queue = this.queue.filter((n) => n !== name);
       this.bring(name, { fs: b.fs, channels: whole(begun || b.make()) });
@@ -358,7 +367,8 @@ export class Bakery {
 
   bring(name, bed) {
     this.done.set(name, bed);
-    for (const f of this.waiting.get(name) || []) f(bed);
+    const waiting = this.waiting.get(name) || [];
     this.waiting.delete(name);
+    for (const f of waiting) f(bed);
   }
 }

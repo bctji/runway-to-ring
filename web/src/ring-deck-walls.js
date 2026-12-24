@@ -147,7 +147,7 @@ const FRAGMENT = /* glsl */ `
     float far = length(v);
     v /= far;
     float px = max(fwidth(x), 1e-3), py = max(fwidth(h), 1e-3), p1 = max(px, py), sunUp = dot(up, uSun), sn = dot(n, uSun);
-    float vis = deckReach(vPos + n * 0.6), night = dusk(vis, max(sunUp, sn * 0.4));
+    float vis = deckReach(vPos + n * 0.6), night = deckDusk(sunUp);
     if (vis > 0.0 && sn > 0.0 && h < 60.0) vis *= deckShade(vPos + n * 0.3);
     vec3 e = vec3(dot(-v, way), dot(-v, up), max(dot(-v, -n), 0.03));
     vec3 albedo = vec3(0.3, 0.305, 0.31), emit = vec3(0.0);

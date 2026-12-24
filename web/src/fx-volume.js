@@ -43,7 +43,7 @@ export function noiseBlock() {
 // volumes to stop at.
 export class CraftDepth {
   constructor() {
-    this.uniforms = { uCraftDepth: { value: null }, uCraftRange: { value: new THREE.Vector2(1, 400) }, uCraftOn: { value: 0 }, uPicture: { value: new THREE.Vector2(1, 1) } };
+    this.uniforms = { uCraftDepth: { value: null }, uCraftRange: { value: new THREE.Vector2(1, 400) }, uCraftOn: { value: 0 }, uPicture: { value: new THREE.Vector2(1, 1) }, uClear: { value: 0 } };   // uClear: from the seat, how far off the canopy is, m: what glows or hides begins outside it
     this.material = new THREE.MeshBasicMaterial({ colorWrite: false });
     this.material.onBeforeCompile = (shader) => { shader.vertexShader = oneBone(shader.vertexShader); };
     this.material.customProgramCacheKey = () => 'craft-depth';
@@ -61,7 +61,7 @@ export class CraftDepth {
       u.uCraftDepth.value = this.target.depthTexture;
     }
     const far = craft.group.position.length() + 60, c = this.camera;
-    Object.assign(c, { fov: camera.fov, aspect: camera.aspect, near: Math.max(0.5, far - 120), far });
+    Object.assign(c, { fov: camera.fov, aspect: camera.aspect, near: far < 80 ? 0.15 : Math.max(0.5, far - 120), far });
     c.position.copy(camera.position);
     c.quaternion.copy(camera.quaternion);
     c.updateProjectionMatrix();
@@ -96,19 +96,20 @@ export const RAY = /* glsl */ `
   precision highp sampler3D;
   uniform sampler2D uCraftDepth;
   uniform vec2 uCraftRange, uPicture;
-  uniform float uCraftOn;
+  uniform float uCraftOn, uClear;
   uniform sampler3D uNoise;
   uniform float uClock;         // the flight's, s
   varying vec3 vHere;           // the volume's surface, its own frame, m
   varying vec3 vView;           // the same in the camera's
   flat varying vec3 vEye;       // the eye in the volume's frame
+  float sq(float x) { return x * x; }
   // Each pixel starts its steps a different part of one along, in an order that spreads over every 8 by 8 of them (Bayer's),
   // so that what is left of the banding is a fine even screen and not grain.
   float speck() {
     ivec2 p = ivec2(gl_FragCoord.xy);
     int v = 0;
     for (int i = 0; i < 3; i++) { int x = (p.x >> i) & 1, y = (p.y >> i) & 1; v = v * 4 + ((x ^ y) * 2 + y); }
-    return (float(v) + 0.5) / 64.0;
+    return fract((float(v) + 0.5) / 64.0 + floor(uClock * 50.0) * 0.6180340);   // and another part each step of the flight, so that in motion the eye blends them
   }
   // How far along the ray the craft is, m; far off where it is not. vView's length is the way to vHere.
   float toCraft() {

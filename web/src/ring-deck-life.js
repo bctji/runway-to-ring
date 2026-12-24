@@ -4,8 +4,9 @@
 
 import * as THREE from 'three';
 import { BUILT_FRAGMENT, Shapes, TONE } from './ring-deck-built.js';
+import { halfSpan, lowY, topY } from './craft-shape.js';
 import { SIZE } from './ring-deck-crew.js';
-import { DECK_ANGLE, MAST, MASTS, PADS, RF, SOCKS, STANDS, inRing } from './ring-deck-plan.js';
+import { DECK_ANGLE, MAST, MASTS, PADS, RF, SISTERS, SOCKS, STANDS, inRing } from './ring-deck-plan.js';
 
 const f = (x) => { const t = Number(x).toFixed(5).replace(/0+$/, ''); return t.endsWith('.') ? `${t}0` : t; };
 const TAU = 2 * Math.PI;
@@ -150,6 +151,27 @@ function parked(type, tier) {
   }
   return G;
 }
+
+// The craft's own sister, by its own shape's functions (craft-shape.js), cut coarse: white above, dark tiles below, its fins in its owner's colour, on its wheels.
+function sister(tier) {
+  const G = new Own(), nx = tier > 1 ? 30 : tier ? 20 : 9, nz = tier > 1 ? 14 : tier ? 10 : 5, UP = 3;   // m: its middle over its wheels' feet
+  const face = (y, over) => {
+    const at = (i, k) => { const x = 16.4 - (31.7 * i) / nx, z = (1 - (2 * k) / nz) * halfSpan(x) * 0.995; return [x, z, UP + y(x, z)]; }, R = [];
+    for (let i = 0; i <= nx; i++) { const row = []; for (let k = 0; k <= nz; k++) { const p = at(i, k), a = at(Math.max(0, i - 0.5), k), b = at(Math.min(nx, i + 0.5), k), c = at(i, Math.max(0, k - 0.5)), d = at(i, Math.min(nz, k + 0.5)), u = [0, 1, 2].map((j) => a[j] - b[j]), v = [0, 1, 2].map((j) => c[j] - d[j]); let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; const l = Math.hypot(...n) || 1, s = (n[2] > 0) === over ? 1 / l : -1 / l; row.push(G.vertex(p, n.map((q) => q * s), p[0], p[1])); } R.push(row); }
+    for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) { const a = R[i][k], b = R[i][k + 1], c = R[i + 1][k], d = R[i + 1][k + 1]; G.idx.push(a, b, c, b, d, c); }
+  };
+  G.ink('paint', TONE.white, 0.5); face(topY, true);
+  G.ink('paint', TONE.dark, 0.2); face(lowY, false);
+  G.ink('glass', [0.03, 0.035, 0.04], 0.1).box(8.2, 11.6, -0.72, 0.72, UP + 1.0, UP + 1.42, 'sScCH');
+  for (const g of [-1, 1]) {
+    G.ink('paint', [1, 1, 1], 0.97).quad([-10.6, g * 4.1, 4.3], [-15.2, g * 4.1, 4.3], [-16.2, g * 5.6, 8.1], [-14.2, g * 5.6, 8.1]);
+    G.ink('paint', TONE.steel, 0.2).tube([[-15.2, g * 1.35, UP, 1.0], [-17.6, g * 1.35, UP, 0.92]], tier > 1 ? 16 : 8);
+    G.ink('rubber', TONE.dark).tube([[-3, g * 3.5 - 0.22, 0.45, 0.45], [-3, g * 3.5 + 0.22, 0.45, 0.45]], 8, true); G.ink('paint', TONE.steel, 0.2).tube([[-3, g * 3.5, 0.45, 0.1], [-3, g * 3.4, 2.4, 0.13]], 5);
+  }
+  G.ink('rubber', TONE.dark).tube([[10, -0.2, 0.45, 0.45], [10, 0.2, 0.45, 0.45]], 8, true); G.ink('paint', TONE.steel, 0.2).tube([[10, 0, 0.45, 0.09], [10, 0, 2.3, 0.12]], 5);
+  return G;
+}
+const BANDS = [[0.5, 0.1, 0.05], [0.06, 0.2, 0.36], [0.07, 0.3, 0.26], [0.45, 0.3, 0.05]];
 
 // A wind sock: a cone of cloth hung from a hoop at the head of its post; the shader hangs it dead or stands it in the wind.
 function sockCloth(tier) {
@@ -300,15 +322,17 @@ export class Life {
     for (const t of TRUCK_TYPES) make(t, truck(t, tier), t === 'fire' ? 3 : 24);
     make('tender', parked(0, tier), 16);
     make('hauler', parked(1, tier), 16);
+    make('sister', sister(tier), 24);
     make('sock', sockCloth(tier), SOCKS.length);
     this.beacons = [];
     this.darks = new Darks({});
     this.group.add(this.darks.mesh);
     // what stands still, put down once
-    this.begin(['tender', 'hauler', 'sock']);
+    this.begin(['tender', 'hauler', 'sister', 'sock']);
     for (const k of STANDS) this.put(k.type ? 'hauler' : 'tender', k.s, k.c, 0, k.turn, [0, 0, 0, 1], [1, 1, 1]);
+    for (const k of SISTERS) this.put('sister', k.s, k.c, 0, k.turn, [0, 0, 0, 1], BANDS[Math.floor(k.seed * 3.999)]);
     SOCKS.forEach((k, i) => this.put('sock', k.s, k.c, k.tall, 2.6 + 0.3 * i, [0, i * 2.1, 6, 1], [1, 1, 1]));
-    this.end(['tender', 'hauler', 'sock']);
+    this.end(['tender', 'hauler', 'sister', 'sock']);
   }
 
   begin(names) { for (const k of names) this.sets[k].n = 0; }

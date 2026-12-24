@@ -6,7 +6,7 @@
 // A place is (s, c), m, as in ring-deck-plan.js, and a turn: rad from spinward toward the axis, the way they face.
 
 import { rng } from './paint.js';
-import { CROSS, FENCE, HALF_C, HALF_S, PADS, ROAD, SHEDS, STANDS, WALKWAYS, WALKWAY } from './ring-deck-plan.js';
+import { CROSS, FENCE, HALF_C, HALF_S, PADS, ROAD, SHEDS, SISTERS, STANDS, WALKWAYS, WALKWAY } from './ring-deck-plan.js';
 
 export const FIRST = 8;                 // s after the drive has stopped before anyone goes in
 export const WALK = 2.2, TROT = 4.2;   // m/s: going in, at a jog, and getting clear
@@ -87,16 +87,18 @@ export function padCrew(pad, g, craft, lit = false) {
 
 // ---- the rest of the deck's day ----------------------------------------------------------------------------------------------
 
+const APRON = 424;   // m across: the tugs' lane, between the last lamps and the line before the hangars
 const DAY = (() => {
   const r = rng(6021), trucks = [], people = [];
   const types = ['tug', 'cart', 'tug', 'bus', 'cart', 'tanker'];
   for (const j of [-1, 1]) for (let i = 0; i < 5; i++) trucks.push({ road: j, lane: i % 2 ? 1 : -1, from: r() * 2 * (2 * HALF_S - 60), speed: 7 + r() * 4, type: types[Math.floor(r() * types.length)] });   // up one lane and down the other
+  for (const j of [-1, 1]) for (let i = 0; i < 2; i++) trucks.push({ road: j, by: APRON, from: (i + 0.3 * (j + 1)) * (2 * HALF_S - 60) + r() * 90, speed: 5.5, type: 'cart' });   // and the tugs with what they haul, along the aprons before the hangars
   for (const x of CROSS) for (const j of [-1, 1]) if (r() < 0.75) trucks.push({ cross: x, side: j, from: r() * 600, speed: 5 + r() * 3, type: types[Math.floor(r() * types.length)] });
   // people who stand and people who go to and fro: by the sheds, the stands, the hangars, the walkways' stairs
   const stand = (s, c, turn) => people.push({ s, c, turn, seed: r() }), pace = (a, b) => people.push({ a, b, from: r() * 100, speed: 1.1 + r() * 0.5, seed: r() });
   for (const h of SHEDS) { const c = (h.c0 + h.c1) / 2; for (let i = 0; i < 3; i++) stand(h.s1 - 4 + r() * 12, c + (r() - 0.5) * 36, r() * 6.28); pace([h.s1 + 6, h.c0 + 4], [h.s1 + 8, h.c1 - 4]); pace([h.s0 + 12, c - 8], [h.s1 + 4, c + 10]); }
   for (const k of STANDS) { const j = Math.sign(k.c); for (let i = 0; i < 3; i++) stand(k.s + (r() - 0.5) * 22, k.c - j * (12 + r() * 8), r() * 6.28); if (r() < 0.6) pace([k.s - 12, k.c - j * 18], [k.s + 13, k.c - j * 15]); }
-  for (let i = 0; i < 26; i++) { const j = i % 2 ? 1 : -1, s = -700 + i * 54 + r() * 24; stand(s, j * (HALF_C - 14 - r() * 38), r() * 6.28); if (i % 3 === 0) pace([s, j * (HALF_C - 20)], [s + 40 + r() * 30, j * (HALF_C - 30)]); }
+  for (let i = 0; i < 26; i++) { const j = i % 2 ? 1 : -1, s = -700 + i * 54 + r() * 24; if (SISTERS.some((q) => q.c * j > 0 && Math.abs(q.s - s) < 12)) continue; stand(s, j * (HALF_C - 14 - r() * 38), r() * 6.28); if (i % 3 === 0) pace([s, j * (HALF_C - 20)], [s + 40 + r() * 30, j * (HALF_C - 30)]); }
   for (const w of WALKWAYS) { stand(w.s - 1.5, WALKWAY.c0 + 3.5, 1.2); stand(w.s + 1.0, WALKWAY.c0 + 4.4, 1.9); pace([w.s + 4, WALKWAY.c0 + 3], [w.s + 16, WALKWAY.c0 + 2]); }
   return { trucks, people };
 })();
@@ -109,7 +111,7 @@ export function dayCrew(t, held = -1) {
     if (q.road !== undefined) {
       const d = (((q.from + q.speed * t) % (2 * LONG)) + 2 * LONG) % (2 * LONG), up = d < LONG;
       let s = up ? -LONG / 2 + d : LONG / 2 - (d - LONG);
-      const c = q.road * ROAD.c + (up ? 1 : -1) * ROAD.half * 0.5;
+      const c = q.road * (q.by ?? ROAD.c) + (up ? 1 : -1) * ROAD.half * 0.5;
       let go = q.speed;
       if (held >= 0 && Math.abs(s - PADS[held]) < HALT) { s = PADS[held] + (up ? -HALT : HALT); go = 0; }   // waits before the taxi way
       out.trucks.push({ s, c, turn: up ? 0 : Math.PI, go, type: q.type, there: 0 });

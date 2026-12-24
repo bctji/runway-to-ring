@@ -9,6 +9,7 @@
 
 import * as THREE from 'three';
 import { NOSE, TAIL, halfSpan } from './craft-shape.js';
+import { mergeStatic } from './merge.js';
 import { rng } from './paint.js';
 import { Gas, TUNNEL, begin, planform } from './terminal-gas.js';
 import { dots, glyph, handwriting } from './terminal-type.js';
@@ -358,6 +359,7 @@ export class Terminal {
     K.list.forEach((k, i) => cap.setMatrixAt(i, m.makeScale(k.w, 1, k.d).setPosition(k.x, 0.004, k.z)));
     cap.computeBoundingSphere();
     board.add(cap);
+    mergeStatic(this.group.children.filter((m) => m.isMesh && m !== this.glass && m !== this.tape && m !== this.lamp));   // its case and what is on it: a draw a colour
     this.keysDown = { r: 0, ' ': 0 };
     this.cap = cap;
     this.K = K;
@@ -398,9 +400,9 @@ export class Terminal {
 
   // The status line, leant in.
   status(touch) {
-    const s = this.screen, back = touch ? 'USE' : 'E';
+    const s = this.screen;
     const line = `A SCREEN · STEP ${s.gas.steps.toLocaleString('en')}${s.home ? ' · HOME, TO THE LAST BIT' : ''}`;
-    return { line, hint: touch ? `JUMP: scatter and run · RUN: reverse · ${back}: step back` : `Space: scatter and run · R: reverse · ${back}: step back` };
+    return { line, hint: touch ? 'SPACE: scatter and run · R: reverse' : 'Space: scatter and run · R: reverse · E: step back' };
   }
 
   dispose() {

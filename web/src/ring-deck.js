@@ -60,7 +60,7 @@ export class FlightDeck {
       uMast: { value: map(baked(`mast ${q.mast}`, () => bakeMast(q.mast, !q.level)), q.mast, q.mast, { mips: false, one: true }) },
       uCraft: { value: new THREE.Vector3(0, 1e6, 0) }, uNose: { value: new THREE.Vector3(1, 0, 0) }, uWing: { value: new THREE.Vector3(0, 1, 0) },
       uFire: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 1e6, 0, 1)) }, uFireLight: { value: [0, 1, 2].map(() => new THREE.Vector3()) },
-      uHot: { value: new THREE.Vector2() }, uWet: { value: this.open ? 1 : 0 }, uPlates: { value: null },
+      uHot: { value: new THREE.Vector2() }, uFoot: { value: 0 }, uWet: { value: this.open ? 1 : 0 }, uPlates: { value: null },
     };
     this.pixel = { uPixelRatio: pixelRatio, uPixel: { value: 0.0015 }, uMirrored: { value: 0 } };
     const uniforms = { ...this.light, ...this.deck };
@@ -69,12 +69,13 @@ export class FlightDeck {
     this.built = builtMaterial(uniforms, q.level, this.open);
     this.floor = floorMesh(uniforms, q.level, this.open);
     this.things = builtMesh(this.built, q.level);
+    this.walks = builtMesh(this.built, q.level, true);      // what the walk draws for itself when someone is on foot here
     this.walls = wallsMesh(uniforms, q.level, this.open);
-    if (this.shade) { for (const m of [this.built, this.floor.material, this.walls.material]) m.defines.SHADE = 1; this.shade.add(this.things); }
+    if (this.shade) { for (const m of [this.built, this.floor.material, this.walls.material]) m.defines.SHADE = 1; this.shade.add(this.things); this.walksShade = this.shade.add(this.walks); }
     this.points = lampPoints(this.light, this.deck, this.pixel, fixedLamps());
     this.life = new Life(uniforms, q.level, this.open, this.shade);
     this.moving = new MovingLamps(this.points.material);
-    this.group.add(this.floor, this.walls, this.things, this.points, this.life.group, this.moving.points);
+    this.group.add(this.floor, this.walls, this.things, this.walks, this.points, this.life.group, this.moving.points);
     // where there is air, what the light and the blast make of it
     this.strike = { uStrike: { value: new THREE.Vector4(0, 0, 0, 0) }, uSteam: { value: new THREE.Vector4(0, 0, 0, 0) } };
     this.air = this.open ? [...(q.level ? [shafts(uniforms, q.level)] : []), spray(uniforms, this.strike, q.level)] : [];
@@ -84,7 +85,7 @@ export class FlightDeck {
       const m = this.floor.material;
       m.uniforms = { ...m.uniforms, ...this.mirror.uniforms };
       Object.assign(m.defines, { MIRROR: 1, TAPS: q.taps });
-      for (const o of [this.things, this.points, this.moving.points]) this.mirror.mark(o);
+      for (const o of [this.things, this.walks, this.points, this.moving.points]) this.mirror.mark(o);
       this.mirror.mark(this.life.group, [this.life.darks.mesh]);
     }
     this.inverse = new THREE.Matrix4();
@@ -150,6 +151,13 @@ export class FlightDeck {
     d.uSway.value.set(...sway);
   }
 
+  // Someone is out on the deck on foot, or is not: the walk has a hangar and a mast of its own, and lays the Sun's shadows of them and of the craft (walk-open.js).
+  onFoot(on) {
+    this.walks.visible = !on;
+    if (this.walksShade) this.walksShade.visible = !on;
+    this.deck.uFoot.value = on ? 1 : 0;
+  }
+
   // The people and the trucks where they are at t, and the trucks' lamps.
   crew(crew, t) {
     const [s, c, h] = onDeck(this.eye.toArray());
@@ -184,7 +192,7 @@ export class FlightDeck {
   }
 
   dispose() {
-    for (const m of [this.floor, this.walls, this.things, this.points, ...this.air]) { m.geometry.dispose(); m.material.dispose(); }
+    for (const m of [this.floor, this.walls, this.things, this.walks, this.points, ...this.air]) { m.geometry.dispose(); m.material.dispose(); }
     this.life.dispose();
     this.moving.dispose();
     this.plates?.dispose();
