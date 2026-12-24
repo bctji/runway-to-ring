@@ -257,7 +257,8 @@ function drawHeld(g, r, at, now, s) {
   g.fillStyle = 'rgba(124, 199, 255, 0.05)'; g.fill();
   g.strokeStyle = LINE; g.lineWidth = 1; g.stroke();
   g.clip();
-  const pts = now ? [...at, { s, air: now.air, drive: now.drive, rcs: now.rcs }] : at;
+  const here = now && { s, air: now.air, drive: now.drive, rcs: now.rcs }, since = at.length ? at[0].s : s;
+  const pts = !here ? at : since - s < 90 ? [{ ...here, s: s + 90 }, here] : [...at, here];   // taken up part way there is nothing before: a short piece of what is
   const band = (lo, hi, colour) => { if (pts.length < 2) return; g.fillStyle = colour; poly(g, [...pts.map((p) => [X(p.s), Y(lo(p))]), ...pts.map((p) => [X(p.s), Y(hi(p))]).reverse()], true); g.fill(); };
   band(() => 0, (p) => p.drive, HOLDS.drive);
   band((p) => p.drive, (p) => p.drive + p.rcs, HOLDS.rcs);
@@ -267,13 +268,13 @@ function drawHeld(g, r, at, now, s) {
   if (now) {
     g.strokeStyle = INK; g.lineWidth = 1.5; poly(g, [[x, r.y], [x, r.y + r.h]]); g.stroke();
     // the names and the shares, on the side with room, each by its own band; close together, moved apart
-    const right = x < r.x + r.w * 0.5, tx = right ? x + 6 : x - 6, align = right ? 'left' : 'right', rows = [];
+    const right = x < r.x + r.w * 0.5, bare = right || X(Math.max(since, s + 90)) > x - 52, tx = right ? x + 6 : x - 6, align = right ? 'left' : 'right', rows = [];
     if (now.air > 0.04) rows.push([Y(1 - now.air / 2), 'WINGS', now.air, HOLDS.air, '#0b1a2c']);
     if (now.drive > 0.04) rows.push([Y(now.drive / 2), 'DRIVE', now.drive, HOLDS.drive, '#ffffff']);
     rows.forEach((q) => { q[0] = Math.min(r.y + r.h - 4, Math.max(r.y + 11, q[0] + 4)); });
     if (rows.length === 2 && rows[1][0] - rows[0][0] < 12) { const mid = (rows[0][0] + rows[1][0]) / 2; rows[0][0] = Math.max(r.y + 11, mid - 6); rows[1][0] = rows[0][0] + 12; }
     for (const [y, name, f, colour, onIt] of rows) {
-      const c = right ? (colour === HOLDS.drive ? '#8db4ff' : colour) : onIt, pc = `${Math.round(f * 100)}`;
+      const c = bare ? (colour === HOLDS.drive ? '#8db4ff' : colour) : onIt, pc = `${Math.round(f * 100)}`;
       if (right) { const w = text(g, pc, tx, y, { size: 11, colour: c }); label(g, name, tx + w + 4, y, { size: 8.5, colour: c, space: 0.4 }); }
       else { const w = label(g, name, tx, y, { size: 8.5, colour: c, align, space: 0.4 }); text(g, pc, tx - w - 4, y, { size: 11, colour: c, align }); }
     }
