@@ -646,6 +646,12 @@ std::vector<std::string> openLines(const double* w, double warp) {
     return out;
 }
 
+// Up against the side of the lift's housing that has no door, the one that is seen from the hatch (walk-math.js, atLiftsBack).
+bool atLiftsBack(const double* w) {
+    const double round = 2 * PI_D * OC_WALK_LOBBY_M, s = w[OC_WALK_S] - std::floor(w[OC_WALK_S] / round + 0.5) * round, half = OC_WALK_CAR_M / 2 + OC_WALK_SHAFT_WALL_M;
+    return std::fabs(s) < half + 1.5 && w[OC_WALK_C] > OC_WALK_LIFT_C_M - half - 16 && w[OC_WALK_C] < OC_WALK_LIFT_C_M;
+}
+
 Status walkStatus(const Snapshot& s, double warp) {
     const double* w = s.walk;
     if (outside(w) && !(w[OC_WALK_ABOARD] > 0.5)) return openStatus(w);
