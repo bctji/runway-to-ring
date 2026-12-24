@@ -57,7 +57,9 @@ void report(const char* kind, unsigned long long n, const char* where, const Log
 int main(int argc, char** argv) {
     const std::string kind = argc > 1 ? argv[1] : "held"; const unsigned long long from = argc > 2 ? strtoull(argv[2], 0, 10) : 0, to = argc > 3 ? strtoull(argv[3], 0, 10) : 100; const int step = argc > 4 ? atoi(argv[4]) : 1; const bool all = argc > 5; traced = argc > 5 && std::string(argv[5]) == "trace"; if (traced && argc > 6) traceBy = atoi(argv[6]);
     const bool crewsToo = argc > 5 && std::string(argv[5]) == "crews"; const int AIR[] = {0, 1, 2, 3, 9}; int flights = 0, crashes = 0, unders = 0; double low = 1e9, mins = 0, flown = 0, hopeless = 0;
+    const auto began = std::chrono::steady_clock::now(); const double budget = getenv("BUDGET") ? atof(getenv("BUDGET")) : 1e9;   // s of the clock on the wall: then it stops and says what it has
     for (unsigned long long n = from; n < to; n += step) {
+        if (std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count() > budget) break;
         Dice d{n * 7919 + 17}; Log L; lastAuto = 0; Held h; std::string note; const char* where = "";
         if (kind == "held") {   // some keys held from the start point on, and nothing else done: 3 x 3 x 3 x throttle x gear x thrust vectoring x five places
             unsigned long long k = n; const int scene = AIR[k % 5]; k /= 5; where = NAMES[scene]; start(scene); h = asItIs();
@@ -134,6 +136,12 @@ int main(int argc, char** argv) {
                 tick(L, 5);
             }
             if (note.size() > 60) note = note.substr(note.size() - 60);
+        } else if (kind == "takeoff") {   // off 17C by somebody who has never done it: hauled up early or late, let go, pushed, the levers thrown
+            start(0); where = "17C"; oc_auto(OC_AUTO_OFF); h = asItIs(); h.thr = 1; h.gear = 1; h.brake = 0; oc::g.prop = d.u() < 0.5 ? 30000 : d(2000, 30000); if (d.u() < 0.25) oc_tv(1); give(h); const double pullAt = d(20, 140); bool up = false; double next = 0;
+            for (int k = 0; k < 50 * 70 && !oc::g.crashed; k += 3) {
+                if (!up && oc_out()[OC_TAS] > pullAt) { up = true; h.p = 1; give(h); next = k * OC_DT + d(0.2, 4); }
+                if (up && k * OC_DT >= next) { next = k * OC_DT + d(0.05, 2); h.p = d.u() < 0.45 ? 1 : d.stop(); h.r = d.u() < 0.6 ? 0 : d.stop(); h.y = d.u() < 0.7 ? 0 : d.stop(); if (d.u() < 0.12) h.thr = d.u() < 0.6 ? 1 : d.u(); if (d.u() < 0.1) h.gear = !h.gear; if (d.u() < 0.06) { oc_tv(!oc::g.tv.on); note += "T"; } if (d.u() < 0.05) h.brake = !h.brake; give(h); }
+                tick(L, 3); }
         } else if (kind == "land") {   // comes in to land and does something foolish in the last seconds
             start(2); where = "final"; h = asItIs(); if ((int)oc_out()[OC_AUTO] != OC_AUTO_OFF) oc_auto(OC_AUTO_OFF); put(d(20, 220), d(75, 140), d(-0.12, 0.02), d(-0.3, 0.3), oc::hands.yaw + 3.14159 + d(-0.1, 0.1), d(800, 6000), true); h.gear = 1; h.thr = d(0, 0.6); give(h);
             double next = 0; for (int k = 0; k < 50 * 90 && !oc::g.crashed; k += 5) { if (k * OC_DT >= next) { next = k * OC_DT + d(0.05, 1.5); h.p = d.stop(); h.r = d.stop() * (d.u() < 0.5); h.y = d.stop() * (d.u() < 0.4); if (d.u() < 0.2) h.thr = d.u() < 0.6 ? 0 : 1; if (d.u() < 0.12) h.gear = !h.gear; if (d.u() < 0.08) { oc_tv(!oc::g.tv.on); note += "T"; } if (d.u() < 0.2) h.brake = d.u() < 0.5; give(h); } tick(L, 5); }

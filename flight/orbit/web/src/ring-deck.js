@@ -186,10 +186,10 @@ export class FlightDeck {
   asides() { return [...(this.pass ? [[this.pass.scene, this.pass.camera]] : []), ...(this.shade ? [[this.shade.scene, this.shade.cam || new THREE.Camera()]] : [])]; }
 
   // The Sun's shadows, drawn before the picture is: only by day, and only from where the deck is seen. ready(material): whether its shader
-  // is there; the plates are painted once it is, or once the plating is itself about to be drawn without them.
+  // is there; the plates are painted once it is, and the floor that wears them is not drawn before (its userData.needs).
   before(renderer, ready = () => true) {
     this.due = true;
-    if (this.pass && !this.plates && (ready(this.pass.material) || ready(this.floor.material))) { this.plates = bakePlates(renderer, this.pass); this.deck.uPlates.value = this.plates.texture; }
+    if (this.pass && !this.plates && ready(this.pass.material)) { this.plates = bakePlates(renderer, this.pass); this.deck.uPlates.value = this.plates.texture; }
     {
       const sun = this.light.uSun.value, mid = 0.5 * -sun.x - Math.cos(Math.PI / 6) * sun.z;      // how high it stands over the deck's middle
       this.deck.uDay.value = this.light.uSunLight.value.x > 0.01 && mid > -0.2 ? 1 : 0;

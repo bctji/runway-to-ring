@@ -177,6 +177,11 @@ test('the status line follows the landing: the crew\'s phases, the deck hold, on
   assert.equal(deckStatus(crew, { ...glide, phase: DECK_PH.descend, height: 7.5, vertical: -0.92 }).line, 'DECK · DESCENDING onto pad 2 · 4.5 m · 0.92 m/s');
   const landed = deckStatus({ ...S, auto: AUTO.off, sas: SAS.deck, ringRange: 4990 }, { ...glide, phase: DECK_PH.landed, onDeck: 1, tdVerdict: DECK_V.landed, tdPad: 1, tdSink: 0.28, tdOff: 0 });
   assert.equal(landed.line, 'ON THE DECK · landed on pad 2 at 0.28 m/s, 0.0 m from its centre');
+  // the ladder is named where it can be gone down (the open Ring), first: nobody would look for it
+  const parked = (touch, ladder) => deckStatus({ ...S, auto: AUTO.off, sas: SAS.deck, ringRange: 4990 }, { ...glide, phase: DECK_PH.landed, onDeck: 1 }, touch, ladder).hint;
+  assert.equal(parked(false, true), 'Enter: down the ladder, on foot · =: lift off · 7: the crew takes off');
+  assert.equal(parked(true, true), 'WALK: down the ladder · THR up: lift off · TAKE OFF: the crew');
+  assert.doesNotMatch(parked(false, false), /ladder/);
   const hold = deckStatus({ ...S, auto: AUTO.off, sas: SAS.deck, ringRange: 4970 }, { ...glide, phase: DECK_PH.none, height: 31.2, along: 3, across: 4, vertical: -1.5 });
   assert.equal(hold.line, 'HAND · DECK HOLD · 31.2 m over the floor · 5.0 m/s · -1.5 m/s');
   assert.equal(deckStatus({ ...S, auto: AUTO.off, sas: SAS.deck, ringRange: 4970 }, { ...glide, phase: DECK_PH.none, height: 31.2, along: 3, across: 4 }, true).line,

@@ -29,10 +29,10 @@ export const CARDS = [
   },
   {
     scene: SCENE.aerobatics, name: 'Over Dallas', where: '3 km up, 200 m/s', part: 'out',
-    text: 'Half a tank and clear air: the drive can stand the craft on its tail and still climb. Trimmed, level, and yours.',
+    text: 'Half a tank and clear air, and nothing the craft will not do: pull until it has gone right round, roll it, stall it. The guard sees to the ground.',
     press: [
-      { key: 'W S A D', touch: 'the stick', does: 'pitch and roll; = for power', doesTouch: 'pitch and roll; THR for power', hands: { pitch: 1, roll: 0.5 } },
-      { key: '`', touch: 'TV', does: 'thrust vectoring', cmd: 'tv' },
+      { key: 'S D', touch: 'the stick', does: 'held: S a loop, D rolls', doesTouch: 'pitch and roll; THR for power', hands: { pitch: 1, roll: 0.5 } },
+      { key: '`', touch: 'TV', does: 'turned on its own thrust', cmd: 'tv' },
       { key: 'R', touch: 'RETURN', does: 'the crew lands it', cmd: 'return', auto: AUTO.return },
     ],
     view: 'chase', look: { az: 0, el: 0.16, dist: 62 }, homeward: true,
@@ -92,8 +92,9 @@ export const CARDS = [
   },
   {
     scene: SCENE.deck, name: 'On the deck', where: 'pad 2, at one g', part: 'ring',
-    text: 'Parked on the inside of the wheel, held down by nothing but its turning. Lift off, or watch the crew climb out through the roof.',
+    text: 'Parked on the inside of the wheel, held down by nothing but its turning. Go down the ladder and walk about, or fly out again.',
     press: [
+      { key: 'Enter', touch: 'WALK', does: 'down the ladder, on foot', cmd: 'walk' },
       { key: '7', touch: 'TAKE OFF', does: 'the crew takes off', cmd: 'takeoff', auto: AUTO.takeoff },
       { key: '=', touch: 'THR', does: 'lift off yourself', hands: { throttle: 0.9 } },
     ],

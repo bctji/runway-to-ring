@@ -82,10 +82,10 @@ export class Warmer {
     r.renderBufferDirect = (camera, scene, geometry, material, object, group) => {
       if (this.on && this.parallel) {
         if (scene === null && material.isMeshDepthMaterial) { if (!this.ready(this.cast(object, material), object)) { this.leftOut++; return; } }   // no shadow yet
-        else if (scene && !material.userData.must && !this.ready(material, object) && this.scenes.some((s) => s.scene === scene)) {
+        else if (scene && !material.userData.must && !this.fit(material, object) && this.scenes.some((s) => s.scene === scene)) {
           const e = this.asked.get(material)?.[KIND(object)];
           if (!(e && this.fresh(e, material)) && this.hastyMs < WARM.hastyMs) { const from = performance.now(); this.ask({ thing: object, scene, camera }); this.hastyMs += performance.now() - from; }
-          if (!this.ready(material, object)) { this.leftOut++; return; }
+          if (!this.fit(material, object)) { this.leftOut++; return; }
         }
       }
       draw.call(r, camera, scene, geometry, material, object, group);
@@ -98,6 +98,13 @@ export class Warmer {
     if (!e || !this.fresh(e, material)) return false;
     if (!e.there) { e.there = true; for (const program of this.renderer.properties.get(material).programs.values()) if (!program.isReady()) e.there = false; }
     return e.there;
+  }
+  // And whatever the thing draws of itself first, in passes of its own (userData.needs: their materials).
+  fit(material, thing) {
+    if (!this.ready(material, thing)) return false;
+    const needs = thing.userData.needs;
+    if (needs) for (const m of needs) if (!this.ready(m)) return false;
+    return true;
   }
   // Whether that was asked of the material as it is now. (three.js draws a see-through thing of two sides in two passes, and marks its
   // material as changed for each of them, every time: that is no change.)
@@ -199,7 +206,7 @@ export class Warmer {
     if (now - this.lookedAt > WARM.lookMs) { this.lookedAt = now; this.look(); }
     const from = performance.now(), spent = () => performance.now() - from;
     // what has its shader now is drawn once, out of sight
-    const k = this.waiting.findIndex((w) => this.ready(w.material, w.thing) && (w.thing.userData.needs || []).every((m) => this.ready(m)));   // needs: materials of the passes it draws of itself
+    const k = this.waiting.findIndex((w) => this.fit(w.material, w.thing));
     if (k >= 0) {
       const [w] = this.waiting.splice(k, 1);
       if (!w.aside) this.draw(w);

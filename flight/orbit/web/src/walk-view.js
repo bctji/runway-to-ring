@@ -16,7 +16,7 @@ import { NO, PLACE, USE, WALK, WALK_OUT, WHERE, WalkCore } from './walk-core.js'
 import { LandTeller } from './walk-land.js';
 import {
   DOWN_S, RF, W, airWords, between, clamp, feltUp, inHall, ladderView, moving, outside, outward, ringDirToSite, ringFrame, ringToSite, siteDirToRing, skyWindow, spinward,
-  readingFov, sunFor, surfaceAt, surfaceOn, throwSpeed, viewAxes, walkLines, walkLinesNarrow, walkStatus, wayOut,
+  readingFov, sunFor, surfaceAt, surfaceOn, throwSpeed, viewAxes, walkLines, FIRST_S, firstSteps, walkFew, walkLinesNarrow, walkStatus, wayOut,
 } from './walk-math.js';
 import { OpenStage } from './walk-open.js';
 import { airAt } from './ring-air.js';
@@ -610,9 +610,10 @@ function hud(ctx, o, now) {
   v.place = place;
   const st = v.reading > 0.5 && v.terminal ? v.terminal.status(touch) : walkStatus(o, v.warp, touch, place);
   h.top.textContent = st.line;
-  h.hint.textContent = st.hint;
+  h.hint.textContent = o.t < FIRST_S && !(v.reading > 0.5) ? firstSteps(st.hint, touch) : st.hint;
   const lines = walkLines(o, v.warp, v.sun && Math.round(o.where) !== WHERE.hub ? sunFor(o, v.sun) : null, place);
-  h.lines.textContent = (window.innerWidth < 560 ? walkLinesNarrow(lines) : lines).join('\n');
+  h.lines.textContent = (!h.everything() ? walkFew(lines) : window.innerWidth < 560 ? walkLinesNarrow(lines) : lines).join('\n');
+  h.mark();
   h.place(h.fpm, null);
   h.place(h.tgt, null);
   if (outside(o)) {   // what the air says, once as it changes

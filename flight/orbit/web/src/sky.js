@@ -1,9 +1,10 @@
 // sky.js — the Sun, the Moon and the stars where they are at the flight's date and time (orbit_sky.h,
 // core/sky.cpp), drawn in the far pass. MIT.
 //
-// The date: 12 November 2026 at 19:00 UTC unless ?date= gives another (2026-12-24T03:00Z; UTC unless a
-// zone is written), set in the core before the first frame; a date the core does not take stops the page
-// and says why. The sky moves with the flight's clock from there.
+// The date: 12 November 2026, at the hour the start point has (hours.js), unless ?date= gives another
+// (2026-12-24T03:00Z; UTC unless a zone is written), which then holds for them all. It is set in the core
+// before the first frame, and again with each new start; a date the core does not take stops the page and
+// says why. The sky moves with the flight's clock from there.
 //
 // The Moon: a sphere drawn 80,000 km out along the line to it, at the size that keeps its true angular
 // size (the far pass ends at 100,000 km), turned as the core says, its near side painted from the
@@ -19,6 +20,7 @@ import * as THREE from 'three';
 import { STARS } from '../data/stars.js';
 import { dayOfYear } from './earth-map.js';
 import { RE, add, dot, inSight, length, scale, sub, three, unit } from './frames.js';
+import { hourOf, startOf } from './hours.js';
 import { ALBEDO_SCALE } from './moon-face.js';
 import { hands } from './hands.js';
 import { HALF, galactic } from './sky-milky.js';
@@ -191,11 +193,9 @@ export const sky = {
   init(ctx) {
     const m = ctx.core.m;
     if (typeof m._oc_sky_out !== 'function') throw new Error('the flight core has no sky (oc_sky_out): rebuild it');
-    const jd = epochOf(typeof location === 'undefined' ? '' : location.search);
-    if (jd !== null) {
-      if (m._oc_sky_set_epoch(jd) !== 1) throw new Error(`the flight core refused the date ${formatDate(jd)} UTC`);
-      m._oc_step(0);   // the readouts again, for the date
-    }
+    const search = typeof location === 'undefined' ? '' : location.search, asked = epochOf(search), start = startOf(search);
+    this.fixed = asked !== null;
+    if (this.fixed || start) this.date(ctx.core, this.fixed ? asked : hourOf(start));
     this.k = ctx.core.addBlock('sky', '_oc_sky_out', '_oc_sky_out_len', SKY);
     // the seasons, the snow and the weather go by the flight's date
     if (ctx.earth && ctx.earth.setDay) ctx.earth.setDay(dayOfYear(this.k.jd));
@@ -324,8 +324,17 @@ export const sky = {
     ctx.far.add(this.milky);
   },
 
+  // The date and time at the clock's nought, in the core; the readouts again for it.
+  date(core, jd) {
+    if (core.m._oc_sky_set_epoch(jd) !== 1) throw new Error(`the flight core refused the date ${formatDate(jd)} UTC`);
+    core.m._oc_step(0);
+    core.read();
+  },
+  // A new start, by its name: its own hour, unless the address gave a date for them all.
+  begin(ctx, name) { if (!this.fixed) this.date(ctx.core, hourOf(name)); },
+
   command(c, ctx) {
-    if (c === 'reset') { this.telescope = false; return false; }   // a start again starts with the eye, not the telescope
+    if (c === 'reset') { this.telescope = false; this.begin(ctx, 'runway'); return false; }   // a start again starts with the eye, not the telescope, on 17C; scenes.js puts another start's hour after it
     if (c === 'view' && this.telescope) {   // the telescope covers every view: VIEW puts it away, to the view it left
       this.telescope = false;
       ctx.say('The telescope away');
@@ -370,7 +379,8 @@ export const sky = {
     if (ctx.earth) { ctx.earth.time = ctx.s.t; ctx.earth.ratio = ctx.renderer.getPixelRatio(); ctx.earth.moon = { dir: three(seen.dir), lit: k.moonLit }; }
     const up0 = dot(sunSite, [0, 0, 1]), lamps = ctx.airport && ctx.airport.material.uniforms.uLightGain;
     // and from the air by day they are hardly seen: a thousand of them, a pixel each, would draw the taxiways in neon
-    if (lamps) { const night = clamp01((0.1 - up0) / 0.16), high = Math.max(clamp01((ctx.alt - 250) / 2200), 0.75 * clamp01((length(cam) - 4000) / 5000)); lamps.value = night + (1 - night) * 0.16 * (1 - 0.86 * high); }
+    // on the field itself they are up well before the Sun is down; from afar, where a thousand of them are a few pixels, not until dusk
+    if (lamps) { const near = 1 - clamp01((length(cam) - 1200) / 4000), night = Math.max(clamp01((0.1 - up0) / 0.16), near * clamp01((0.24 - up0) / 0.20)), high = Math.max(clamp01((ctx.alt - 250) / 2200), 0.75 * clamp01((length(cam) - 4000) / 5000)); lamps.value = night + (1 - night) * 0.16 * (1 - 0.86 * high); }
 
     // the field's flat drawing gives way to the globe's own painting of it once the eye is well off, where cloud may come
     // between them, which nothing drawn after the globe can go behind; its lights stay
