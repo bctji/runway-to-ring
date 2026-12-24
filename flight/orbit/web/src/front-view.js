@@ -6,7 +6,7 @@
 import { autoland } from './autoland-view.js';
 import { AUTO, PH } from './core.js';
 import { fd } from './fd-view.js';
-import { BEHIND, GROUPS, KEYS, SHOWS, lit, offers, thumbs, titleEye, waitLine } from './front.js';
+import { GROUPS, KEYS, SHOWS, lit, offers, thumbs, waitLine } from './front.js';
 import { coach } from './hud.js';
 import { HELP_PAGES, HELP_TOUCH, HELP_TOUCH_PAGES, helpHtml } from './input.js';
 import { RET_PH, canReturn } from './return-view.js';
@@ -18,7 +18,6 @@ const EVERY_MS = 150;                                            // how often wh
 export const front = {
   name: 'front',
   first: null,      // the title, while it stands
-  eye: null,        // where the title has the eye: { az, el, dist }; null once anyone else has moved it
   waiting: null,    // the time as it ran before the help was opened: { warp }
   count: 0,         // the buttons arranged so far
   shownAt: -1e9,
@@ -43,8 +42,6 @@ export const front = {
   open(ctx, title) {
     this.first = title;
     title.dataset.ready = '1';
-    const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (!still) Object.assign(ctx.input.look, (this.eye = titleEye(ctx.core.s.t, window.innerWidth < window.innerHeight)));
     title.addEventListener('click', (e) => {
       const way = e.target.closest ? e.target.closest('button') : null;
       if (way) { e.stopPropagation(); ctx.input.commands.push(way.dataset.first); }
@@ -107,21 +104,6 @@ export const front = {
     } else if (e.key.length === 1 && !(e.key === ' ' && at >= 0)) this.typed = true;   // gone with the frame, once its command has been seen
   },
 
-  // The eye goes round with the count while the title stands, and comes home behind the craft in a second or so when it goes.
-  // A drag, a wheel, a start point's own view: whoever else moves it has it.
-  look(ctx) {
-    const look = ctx.input.look, eye = this.eye;
-    if (!eye) return;
-    if (look.az !== eye.az || look.el !== eye.el || look.dist !== eye.dist || ctx.VIEWS[ctx.state.view] !== 'chase') { this.eye = null; return; }
-    if (this.first) this.eye = titleEye(ctx.s.t, window.innerWidth < window.innerHeight);
-    else {
-      const k = Math.exp(-ctx.dt / 0.4), near = Math.abs(eye.az) < 0.003 && Math.abs(eye.dist - BEHIND.dist) < 0.1;
-      this.eye = near ? null : Object.fromEntries(Object.entries(BEHIND).map(([n, to]) => [n, to + (eye[n] - to) * k]));
-      if (near) { Object.assign(look, BEHIND); return; }
-    }
-    Object.assign(look, this.eye);
-  },
-
   command(c) {
     if (this.first) {
       this.mine = c === 'crew';
@@ -135,7 +117,6 @@ export const front = {
 
   update(ctx) {
     const s = ctx.s, hands = ctx.input.hands, byHand = Math.round(s.auto) === AUTO.off;
-    this.look(ctx);
     if (this.first) {
       if (this.typed || byHand || Math.round(s.phase) !== PH.hold) this.leave();
       else {
