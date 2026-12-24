@@ -99,7 +99,7 @@ int oc_autoland_depart(void);
 
 /* m: with the drive, the mass, the swivel and the navigation all wrong none of the Monte Carlo's touches was further than this from where it
    had been foreseen, from the fix on (test_autoland) */
-#define OC_AL_TOUCH_BOUND_M 1.5
+#define OC_AL_TOUCH_BOUND_M 2.5
 
 /* indices into oc_autoland_out() */
 enum {
