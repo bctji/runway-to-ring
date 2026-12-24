@@ -10,7 +10,7 @@ import { HELP_PAGES, HELP_TOUCH, HELP_TOUCH_PAGES, helpHtml } from './input.js';
 import { RET_PH, canReturn } from './return-view.js';
 import { HAND_KEYS, tour } from './tour.js';
 
-const SHORT = { Backspace: '⌫', 'Shift-C': '⇧C', Enter: '↵' };   // a key's name, where it must fit on a button
+const SHORT = { Backspace: '⌫', 'Shift-C': '⇧C', 'Shift-Y': '⇧Y', Enter: '↵' };   // a key's name, where it must fit on a button
 const EVERY_MS = 150;                                            // how often what is shown is looked at again
 
 export const front = {

@@ -71,6 +71,7 @@ const st = {
   hot: 0, g: 1, dg: 0, passed: 0,        // the drive's bells, 0..1; the load factor and how fast it changes; s lived since the last frame
   struck: NaN, rung: [],                 // the spoke the Sun stood over (bells), and which were struck
   wind: { hard: 0, breaths: 0, beats: 0 }, breathAt: 0, heartAt: 0,   // a walker's own breath and heart, and when the next is due
+  saidTill: 0,          // the craft is speaking to its pilot until then
   watch: newWatch(), needle: { deck: null, tv: null, dots: NaN }, field: null,
   random: rng(0x50),   // what varies from one moment to the next, the same in every run
 };
@@ -418,6 +419,7 @@ function play(ctx, owned) {
   bakeSoon();
   const now = st.ac.currentTime;   // read when whatever had to be built is built: a moment is for now, not for before it
   e.apply(mix(i, st.mix), now);
+  others(ctx, true);
   const ev = detect(st.memory, ctx.s, st.extra, st.events);
   const dv = detectDeck(st.deckMemory, ctx.core.deck || null, ctx.s, st.work[0], st.work[1], st.deckEvents);
   if (owned || !(i.warp > 0 && i.warp <= 2) || i.skipping) return;   // moments are for a clock near real time
@@ -450,8 +452,13 @@ function play(ctx, owned) {
   if (i.open > 0.5) { bells(ctx.s, st.earAt.arc, st.earAt.y, st.right, t); calls(t, Math.min(0.1, Math.max(0, ctx.dt || 0))); }
   else st.struck = NaN;
   const said = watchFor(st.watch, ctx.s, needles(ctx), Math.round(ctx.s.auto) === ctx.AUTO.off && !i.docked && !(i.crashed > 0.5));
-  if (said) e.speak(t, said);
-  for (const v of joined()) { const bus = st.buses.get(v.name); if (bus && v.frame) hearOut(v, () => v.frame(bus, ctx)); }
+  if (said) { e.speak(t, said); st.saidTill = now + 1.8; }
+  others(ctx, false);
+}
+
+// The others' voices, each its frame: those that are for the flight as it is lived, or those that are for always (sound-bus.js).
+function others(ctx, always) {
+  for (const v of joined()) { const bus = st.buses.get(v.name); if (bus && v.frame && Boolean(v.always) === always) hearOut(v, () => v.frame(bus, ctx)); }
 }
 
 // The air at a walker's head over sea level's: the walk's own word for it where it has one, else the core's by the height.
@@ -514,6 +521,7 @@ function playWalk(ctx, walk) {
   bakeSoon();
   const now = st.ac.currentTime;
   e.apply(mix(i, st.mix), now);
+  others(ctx, true);
   const ev = detectWalk(st.walkMemory, o, st.walkEvents, v.place || null);
   if (!(v.warp > 0 && v.warp <= 2)) return;   // moments are for a clock near real time
   const t = now + 0.005, span = Math.min(0.1, Math.max(0.005, ctx.dt || 1 / 60));
@@ -647,6 +655,7 @@ const api = {
   get on() { return audible(); },
   get state() { return st.failed ? `failed: ${st.failed}` : !st.ac ? (st.wanted ? 'waiting for a key or a tap' : 'off') : st.wanted ? st.ac.state : 'muted'; },
   get context() { return st.ac; },
+  get speaking() { return Boolean(st.ac) && st.ac.currentTime < st.saidTill; },   // the craft, to its pilot
   get making() { return { left: SHARED.queue.length, longest: SHARED.longest }; },   // the beds still to be made, and the longest a frame waited for one, ms
   get engine() { return st.engine; },   // the instrument, for the page's tests to watch
   get targets() { return st.mix; },
@@ -708,7 +717,7 @@ export const sound = {
     for (const type of GESTURES) window.addEventListener(type, gesture, { capture: true, passive: true });
     window.addEventListener('keydown', (e) => {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || (e.target && e.target.tagName === 'INPUT')) return;
-      if (e.key === 'y' || e.key === 'Y') toggle();
+      if ((e.key === 'y' || e.key === 'Y') && !e.shiftKey) toggle();   // (with Shift it is the score's: score-view.js)
     });
     document.addEventListener('visibilitychange', () => {   // a hidden page is a silent one
       if (!st.ac || st.ac.state === 'closed') return;
