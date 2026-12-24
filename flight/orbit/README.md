@@ -197,20 +197,24 @@ act, three times as slowly near something solid or in a pull of over 4 g low dow
 lives and the chain is gone, and what was banked stays. With the guard switched off everything counts twice, and the ground is real. A crew's
 flight earns nothing, and with nerve off, which is how the core starts, nothing of it is in the flight or its hash.
 
+**Who has flown can be told from it** (`game.test.mjs`), in ninety seconds from the street's start: over the roofs, 0; careful, high in the street, 815; hands off, 9,681, three different acts; straight round low
+and in at the next street, 26,241, six of them; the same a little faster, 28,260 beside the craft, and then the guard had it.
+
 From the tests (`test/test_nerve.cpp`, 10): hands off through the street, four gaps told as 55.2, 43.4, 59.3 and 43.0 m wide where the towers' own table says the same to
 0.1 m, and 9,681 points banked, 19,335 without the guard; the same four gaps a second time worth 670 where they were 1,350; ten made-up children who pull
 at everything for a hundred seconds each: 22 acts, 12 saves, and never a score that is not whole.
 
 **The log** is a book of jobs, any of them in any order: `\`, or `?job=<id>` in the address. Each is a page with what the dispatcher says, what has to be done and two things
 one may do, for one, two or three marks: done, done well, done beautifully. The best marks, time and nerve of each are kept in the browser. A job is **data**
-(`web/data/jobs.json`): its words, and rows of numbers that the page hands the core. The core knows only what can be asked (`core/job.cpp`, `orbit_job.h`: seventeen askings,
-from passing a place or going through an upright frame to nerve banked, Mach, a docking, a landing, a time not to go over, or flown by hand all the way), watches each at every step, and says when it is
+(`web/data/jobs.json`): its words, its keys, and rows of numbers that the page hands the core. The core knows only what can be asked (`core/job.cpp`, `orbit_job.h`: twenty-one askings,
+from passing a place or going through an upright frame to nerve banked, Mach, a docking, a landing, held beside a place, once round the wheel, over the great wave, never high, a time not to go over, or flown by hand all the way), watches each at every step, and says when it is
 over, how well, and what lost it. Row and words are checked as the page starts, and one that asks for what there is not stops it with the row's name.
 
 | `?job=` | what to do | for the marks | a made-up pilot, who sees only what is on the screen |
 |---|---|---|---|
 | `first-light` | off 17C at dawn, out over the towers and through Mach 1 | between two of the towers; Mach 1 under 300 m | done well, 1:41 |
 | `between-appointments` | past the fortieth floor of Dallas's tallest tower on three sides, each a frame 80 m wide beside its wall, in four minutes | between two walls on a wing's edge; 12,000 of nerve | done, 1:47 |
+| `the-milk-run` | a crate for a hut under the glacier: up the Range's valley, through its gorge, over the lake, past the door at 165 m/s or less, and never far over the ground | 6,000 of nerve on the way; within three minutes | done beautifully, 2:57, low along the river at 235 m/s, 6,600 |
 | `knock-gently` | from 300 m off, dock by hand | at 0.12 m/s or less; within 4½ minutes | done beautifully, 4:05, 0.09 m/s |
 | `the-quiet-one` | the tank dry 12 km from 17C at 2,700 m: land it, by hand | at 1.5 m/s or less; 300 to 600 m down it and on the line | done well, 2:32: 348 m, 0.4 m/s, 7 m off the line |
 
@@ -219,9 +223,12 @@ stands in the sky on it. **Again** is one key at any moment (Backspace), at the 
 reads a sentence, the marks and the measures, and the best three moments are seen again behind them from cameras the flight was not flown by
 (`game-reel.js`, from the same tape as "The last landing again"); Enter is again.
 
+**The radio** (`game-radio.js`) is the wheel's dispatcher, in words at the foot of the picture: one line for a thing done, for the time running out, now and then for the guard's work, and a last one at the end, by the
+mark. One at a time, none talked over in its first second and a half, none twice in a flight. The words are the job's own, in `jobs.json`; what a pilot has to know is never only in them.
+
 What is where: `game-view.js` nerve beside the craft, `game-sound.js` its voice, `game-log.js` a job flown, `game-log-page.js` the book, `game-jobs.js` and
-`game-nerve.js` what of it needs no browser. `game.test.mjs` flies all four with made-up pilots; `game-page.test.mjs` goes from the title into the first by real keys on
-the built page.
+`game-nerve.js` what of it needs no browser. `game.test.mjs` flies them all with made-up pilots; `game-page.test.mjs` goes from the title into the first by real keys on
+the built page. `node web/tools/game-shots.mjs --only chain,saved,banked,ending` takes stills of it as it is played.
 
 ### Challenges
 
