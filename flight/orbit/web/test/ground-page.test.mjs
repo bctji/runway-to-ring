@@ -68,7 +68,7 @@ test('the near world stands about the walker at medium and at high, lit by the S
       for (const part of ['near.ground', 'near.water', 'near.house', 'near.quays', 'near.lamp', 'near.folk', 'near.grass']) assert.ok(has.drawn.includes(part), `${q}: no ${part} (${has.drawn.join(' ')})`);
       assert.ok(has.shades >= 2 && !has.waiting && has.houses > 3, `${q}: ${JSON.stringify(has)}`);
       assert.ok(has.hole && has.hole[0] > 100 && has.hole[1] > 30, 'the land from the air leaves a hole for it while a frame is drawn');
-      assert.deepEqual(has.after, [0, 0, 0], 'and is whole again after');
+      assert.deepEqual(has.after, [0, 0, 0, 0], 'and is whole again after');
       assert.deepEqual(has.slices, [[false, true, true, true], [true, false, false, false], ['after', true, true, true]], 'the far slice has the Ring, the near one what stands by the walker, and after them all is there again');
       const night = await p.evaluate(() => window.at({ s: 1500, c: 26, to: 178, up: -4, hour: 180 }));
       const off = await p.evaluate(() => window.orbitSketch.ctx.walk.v.world.near.shades.uniforms.uShades.value);
@@ -119,7 +119,7 @@ test('a tree\'s shadow lies where the Sun\'s line through it says, and the walk 
     assert.ok(r.bright > r.dark * 1.5, `the paving in the open ${r.bright.toFixed(0)}, under the crown's shadow ${r.dark.toFixed(0)}`);
     assert.equal(r.exposure, r.before, 'the picture is as bright as before the walk');
     assert.ok(r.home, 'the Ring is in the flight\'s scene again');
-    assert.deepEqual(r.hole, [0, 0, 0], 'and whole');
+    assert.deepEqual(r.hole, [0, 0, 0, 0], 'and whole');
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });

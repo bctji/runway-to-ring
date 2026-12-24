@@ -99,6 +99,7 @@ All in `web/test/ground.test.mjs`, but where another file is named. Each is show
 | N10 | **A tree's shadow lies where the Sun's line through it says.** | One Sun, from the readouts. | `ground-page.test.mjs`: the paving under a crown's shadow against the paving in the open, looked at from above. |
 | N11 | **The walk gives the Ring back whole.** The hole it cuts in the land from the air, its dimmer lamps, its exposure and what the slice of the picture before 40 m leaves out last a frame's drawing. | They are set before the frame, or a slice, and put back after it. | `ground-page.test.mjs`, both tests: the far slice has the Ring's land and body, the near one what stands by the walker, and after the frame all of it is there. It found the hole left in the flight's Ring. Able to fail: one thing left out and not put back. |
 | N12 | **Nothing here is by chance, by the clock, or by a formula for the air**, and no shader leans on what GLSL leaves undefined. | Seeds, the flight's clock, `airTable`. | Two scans of the sources. |
+| N15 | **The walls' feet are whole, stand in their own bays, and leave the walker's side clear.** Nothing below a walker's head stands out from the wall as far as their shoulder comes. | Each bay is a shape of its own, chosen by its number; the deck's stretch has none. | "the walls' terraces…", every shape in both its forms; "the walls' feet go all the way round…", all 25,920 bays. It found a passage inside out. Able to fail: a pot put out before the wall; a level too deep; bays on the deck; a door under falling water. |
 | N13 | **Every shadow map is there from the first frame, and none waits long.** At medium one map at most is drawn in a frame, the nearest every third; above it the nearest every frame and the others by turns. | `Shades.draw` keeps the count, and each map's age. | "the shadow maps are all there at once…", with a renderer that only counts. Able to fail: two in a frame; the others never. |
 | N14 | **The slice of the picture before 40 m has every tree and person that reaches into it.** | They are put down nearest first, each by the nearest it comes. | "of what is drawn many times…". Able to fail: three metres short; never given back. |
 
@@ -106,11 +107,12 @@ Known gaps:
 
 - **GN1.** Trees are not solid: where the plan's trees stand still differs with the graphics tier (their spacing), and the same walk must
   be the same on every machine.
-- **GN2.** At low none of this is drawn: the walk has the land seen from the air alone, over a plainer ground, and a frame costs a
-  quarter more than the old picture did (217 ms against 170, in software), where the aim was a tenth; at medium three and a
-  half times as much (749 against 213), where it was half as much again. Half of medium's is the land seen from the air,
-  which is richer than it was too. See README's table.
-- **GN3.** The terraces and the arcade at the walls' feet are still a shader's: no relief, and nothing to climb.
+- **GN2.** At low none of this is drawn: the walk has the land seen from the air alone, over a plainer ground, and a frame costs
+  nearly half as much again as the old picture did (247 ms against 170, in software), where the aim was a tenth; at medium
+  nearly four times as much (797 against 213), where it was half as much again. Half of medium's is the land seen from the
+  air, which is richer than it was too. See README's table.
+- **GN3.** The terraces at the walls' feet cannot be gone up to: the walk's core stops a walker at 434 m from the Ring's plane, where
+  they start, and there are no stairs.
 - **GN4.** The roofed world is drawn as it was.
 - **GN5.** People walk through one another, and stop for nothing.
 
