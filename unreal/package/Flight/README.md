@@ -7,12 +7,12 @@ worth more than a smaller one that cannot.
 ## Is it the one that was tested?
 
     g++ -O2 -std=c++17 -Icore prove.cpp core/*.cpp -o prove && ./prove                 (or clang++)
-    cl /O2 /std:c++17 /EHsc /fp:precise /Icore prove.cpp core\*.cpp  &&  prove         (Windows, "x64 Native Tools" prompt; not tried)
+    cl /O2 /std:c++17 /EHsc /fp:precise /Icore prove.cpp core\*.cpp  &&  prove         (Windows, "x64 Native Tools" prompt; the compiler has been tried, this line has not)
 
 It flies one flight, @STEPS@ steps from a runway into an orbit, and hashes everything at the end: **@HASH@**, with g++ and glibc on x86-64. Another compiler or another library's `sin()` gives another hash: then it
-says so, and holds the end of the flight against the numbers a person reads. Both are right. "ANOTHER FLIGHT" is not. The same with CMake, and with the recorded flights as well: see the top of `CMakeLists.txt`.
+says so, and holds the end of the flight against the numbers a person reads. Both are right.@ELSEWHERE@ "ANOTHER FLIGHT" is not. The same with CMake, and with the recorded flights as well: see the top of `CMakeLists.txt`.
 
-The plugin says in Unreal's log which build of the core it has, by the hash of its first minute: **@MINUTE@** for the one above.
+The plugin says in Unreal's log which build of the core it has, by the hash of its first minute: **@MINUTE@** for the one above; what it is under Visual Studio's compiler nobody has written down yet.
 
 **Never `/fp:fast` or `-ffast-math`** in what you ship: a flight would no longer be the same flight twice.
 
