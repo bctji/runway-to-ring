@@ -19,6 +19,7 @@
 // TEST: off_the_floor_and_back
 // TEST: it_lands_before_the_tank_is_dry
 // TEST: crews_are_left_alone
+// TEST: a_reviewers_five
 // TEST: says_what_it_does
 // TEST: every_field_in_the_hash
 // TEST: the_same_twice_and_resumed
@@ -567,12 +568,92 @@ void sameTwice() {
     std::printf("  forty seconds of thrown hands in a wind, %.0f saves: the same twice, and taken up again at %.1f s, inside a recovery\n", gd(OC_GUARD_SAVES), at * OC_DT);
 }
 
+// Five ways past the guard that a reviewer thought of from reading it, each of which wrecked the craft when it was flown: nudged at a
+// wall on its wheels, a hair at a time; left hovering over the walls' tops until the tank is dry; a dry tank, and the small thrusters
+// held toward the Ring; at the edge of the port's face, the nose slanted in; and a crew called while the craft falls at the floor.
+void aReviewersFive() {
+    fresh(OC_WORLD_OPEN, 3000);
+    placeOver(30, 470, 2.95, 0, 0, 0, oc::PI / 2, 0, 0);
+    oc::g.thr = 0;
+    oc_guard(1);
+    oc_step(100);
+    for (int i = 0; i < 50 * 160 && get(OC_CRASHED) == 0; ++i) { oc_controls(0, 0, 0, 0, std::fabs(dk(OC_DECK_ACROSS)) < 0.1 ? 1 : 0, 0, 0, 1, 0); oc_step(1); }
+    CHECK(get(OC_CRASHED) == 0 && gd(OC_GUARD_SAVES) >= 1 && dk(OC_DECK_C) > 478, "nudged at the wall: crashed %.0f, %.2f m across, taken %.0f times", get(OC_CRASHED), dk(OC_DECK_C), gd(OC_GUARD_SAVES));
+    std::printf("  on its wheels, nudged at a wall for %.0f s: %.2f m left at the nose, taken %.0f times\n", 160.0, 500 - dk(OC_DECK_C) - 18, gd(OC_GUARD_SAVES));
+
+    fresh(OC_WORLD_OPEN, 2000);
+    placeOver(30, 0, 300, 0, 0, 0, oc::PI, 0, 90);
+    oc_guard(1);
+    oc_sas(OC_SAS_DECK);
+    double dry = -1;
+    for (int i = 0; i < 50 * 400 && get(OC_CRASHED) == 0 && (dry < 0 || i < dry + 3000); ++i) { oc_controls(0, 0, 0, dk(OC_DECK_HEIGHT) < 450 ? 0.9 : 0.5, 0, 0, 0, 1, 0); oc_step(1); if (dry < 0 && get(OC_PROP) < 1) dry = i; }
+    CHECK(get(OC_CRASHED) == 0 && dry > 0, "left hovering 450 m up until dry: crashed %.0f on %s, dry at %.0f s", get(OC_CRASHED), hitName((int)pt(OC_DOCK_HIT)), dry * OC_DT);
+    std::printf("  left hovering 450 m up: dry after %.0f s, on its way out past the Ring by then\n", dry * OC_DT);
+
+    int struck = 0, taken = 0, flown = 0;
+    for (int run = 0; run < 6; ++run) {
+        Dice d(7000 + 3 * run);
+        fresh(OC_WORLD_OPEN, 0);
+        oc_guard(1);
+        placeAt(d.way() * d.r(5600, 9000), {0, 0, 0}, d);
+        const V3 at = d.way() * d.r(0, 4000);
+        for (int i = 0; i < 50 * 600 && get(OC_CRASHED) == 0; ++i) {
+            const V3 b = oc::irot(oc::g.q, oc::unit(at - (oc::g.r - oc::ringPos(oc::timeOf(oc::g)))));
+            const auto way = [](double v) { return v > 0.3 ? 1.0 : v < -0.3 ? -1.0 : 0.0; };
+            oc_controls(0, 0, 0, 0, way(b.x), way(b.y), way(b.z), 0, 0);
+            oc_step(1);
+        }
+        struck += get(OC_CRASHED) > 0;
+        taken += gd(OC_GUARD_SAVES) > 0;
+        ++flown;
+    }
+    CHECK(struck == 0 && taken >= flown - 2, "a dry tank, pushed at the Ring by the small thrusters: %d of %d struck, %d taken", struck, flown, taken);
+    std::printf("  a dry tank, and the small thrusters held toward the Ring for ten minutes: %d of %d struck\n", struck, flown);
+
+    struck = flown = 0;
+    for (int run = 0; run < 24; ++run) {
+        Dice d(8000 + run);
+        fresh(OC_WORLD_OPEN, 3000);
+        const double t = oc::timeOf(oc::g), a = d.r(-oc::PI, oc::PI), off = d.r(150, 185), slant = d.r(0, 0.5), fast = d.r(0.3, 6);
+        const V3 ax = oc::ring.axis, x = oc::ringRef(t), z = oc::cross(x, ax), out = x * std::sin(a) + z * std::cos(a), nose = oc::unit(ax * std::cos(slant) - out * std::sin(slant)), side = oc::unit(oc::cross(ax, out));
+        placeAt(out * off + ax * (-OC_HUB_PORT_M - d.r(25, 60)), ax * fast, d);
+        oc::g.q = oc::fromAxes(nose, side, oc::cross(nose, side));
+        oc::g.w = {0, 0, 0};
+        oc::g.thr = 0;
+        oc_guard(1);
+        double low;
+        int what, steps;
+        if (!oc::ringGuardLook(oc::g, &low, &what, &steps)) continue;
+        ++flown;
+        for (int i = 0; i < 50 * 60 && get(OC_CRASHED) == 0; ++i) { oc_controls(0, 0, 0, 0, oc::dot(oc::g.v - oc::ringVel(oc::timeOf(oc::g)), ax) < fast ? 1 : 0, 0, 0, 0, 0); oc_step(1); }
+        struck += get(OC_CRASHED) > 0;
+    }
+    CHECK(struck == 0 && flown > 15, "at the edge of the port's face: %d of %d struck", struck, flown);
+    std::printf("  at the edge of the port's face, the nose slanted in, and pushed on: %d of %d struck\n", struck, flown);
+
+    struck = flown = 0;
+    for (int crew : {OC_AUTO_DECK, OC_AUTO_TAKEOFF, OC_AUTO_AUTOLAND}) for (double h : {15.0, 30.0, 80.0}) for (double sink : {5.0, 12.0}) {
+        fresh(OC_WORLD_OPEN, 4000);
+        placeOver(150, 40, h, -20, -sink, 5, oc::PI, 0, 90);
+        oc_guard(1);
+        oc_sas(OC_SAS_HOLD);
+        oc_controls(0, 0, 0, 0, 0, 0, 0, 1, 0);
+        for (int i = 0; i < 500 && gd(OC_GUARD_FLYING) == 0; ++i) oc_step(1);
+        oc_auto(crew);
+        for (int i = 0; i < 50 * 60 && get(OC_CRASHED) == 0; ++i) oc_step(1);
+        ++flown;
+        struck += get(OC_CRASHED) > 0;
+    }
+    CHECK(struck == 0, "a crew called while the craft falls: %d of %d struck", struck, flown);
+    std::printf("  a crew called while the craft falls at the floor: %d of %d struck\n", struck, flown);
+}
+
 struct Test { const char* name; void (*fn)(); };
 const Test tests[] = {
     {"random_hands_in_the_band", inTheBand}, {"random_hands_about_the_hub", aboutTheHub}, {"random_hands_inside_the_wheel", insideTheWheel}, {"random_hands_from_afar", fromAfar},
     {"random_hands_off_the_deck", offTheDeck}, {"random_hands_under_the_roof", underTheRoof}, {"aimed_at_the_floor_and_the_walls", aimedLow}, {"aimed_at_the_spokes_and_the_hub", aimedHigh},
     {"a_good_pilot_docks_and_lands", docksAndLands}, {"a_good_pilot_flies_round", fliesRound}, {"through_between_the_spokes", betweenSpokes}, {"off_the_floor_and_back", offAndBack},
-    {"it_lands_before_the_tank_is_dry", beforeTheTankIsDry}, {"crews_are_left_alone", crewsAlone}, {"says_what_it_does", saysWhatItDoes}, {"every_field_in_the_hash", everyFieldInTheHash}, {"the_same_twice_and_resumed", sameTwice},
+    {"it_lands_before_the_tank_is_dry", beforeTheTankIsDry}, {"crews_are_left_alone", crewsAlone}, {"a_reviewers_five", aReviewersFive}, {"says_what_it_does", saysWhatItDoes}, {"every_field_in_the_hash", everyFieldInTheHash}, {"the_same_twice_and_resumed", sameTwice},
 };
 
 }   // namespace
