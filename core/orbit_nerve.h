@@ -8,9 +8,9 @@
 //              OC_NERVE_SLOW, more on a wing's edge, more on its back. One gets used to anything: with nothing done for a few seconds it
 //              runs dry, and an act wakes it again.
 //   acts       have names (OC_ACT_*): between two walls, over a roof, at a thing and away at the last moment, a loop with its foot near the ground.
-//   the chain  is acts one after another. What it is worth is all its points times the number of DIFFERENT acts in it; the second of a kind
-//              is worth half the first and brings no more to multiply by, the third a third. It melts OC_NERVE_MELT_S after the last act,
-//              three times as slowly near something solid, and is banked when it has.
+//   the chain  is acts one after another. What it is worth is all its points times the number of DIFFERENT acts in it. Another wall is another wall,
+//              and worth as much as the first; the same one again is worth half, and then a third, and so is a second loop or a second roll. It melts OC_NERVE_MELT_S after the last act,
+//              three times as slowly near something solid or in a hard pull low down, and is banked when it has.
 //   the guard  breaks it. Taken by the guard the craft lives and the chain is gone: what was banked stays.
 //   without it everything earned counts double, and the ground is real.
 //
@@ -49,7 +49,7 @@ enum {
     OC_ACT_STILL,     /* standing still in the air beside something for four seconds; m from it */
     OC_ACT_COUNT
 };
-#define OC_ACT_SHAVE_M 12.0      /* m */
+#define OC_ACT_SHAVE_M 20.0      /* m */
 #define OC_ACT_LOW_M 200.0       /* m: lower than this a loop, a turn or a tail slide is near the ground */
 #define OC_ACT_BANG_M 300.0      /* m: and Mach 1 under this */
 

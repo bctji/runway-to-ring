@@ -4,18 +4,20 @@
 
 import * as THREE from 'three';
 import { AUTO } from './core.js';
+import './game-sound.js';
 import { CALLS_OUT, DONE_OUT, END, NERVE, NERVE_OUT, NerveNews, actWords, keepBest, loadBest, points } from './game-nerve.js';
 
 const CSS = `
-  #nerve { position: absolute; left: 0; top: 0; width: 230px; pointer-events: none; will-change: transform; font-family: var(--sans); color: #fff; opacity: 0; transition: opacity 0.35s; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75), 0 0 14px rgba(0, 0, 0, 0.45); }
+  #nerve { position: absolute; left: 0; top: 0; width: 226px; padding: 8px 14px 9px; border-radius: 9px; background: linear-gradient(to right, rgba(5, 8, 13, 0.62), rgba(5, 8, 13, 0.4) 60%, rgba(5, 8, 13, 0.05)); pointer-events: none; will-change: transform; font-family: var(--sans); color: #fff; opacity: 0; transition: opacity 0.35s; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8); }
   #nerve.shown { opacity: 1; }
-  #nerve .times { display: flex; align-items: baseline; gap: 10px; height: 46px; }
+  #nerve .times { display: flex; align-items: baseline; gap: 10px; }
   #nerve .times b { font: 300 46px/1 var(--sans); letter-spacing: -0.01em; transform-origin: 0 80%; }
   #nerve .times b:empty { display: none; }
   #nerve .times span { font: 500 19px/1 var(--mono); font-variant-numeric: tabular-nums; color: #dfe8f1; }
-  #nerve .line { height: 2px; margin: 6px 0 7px; background: rgba(255, 255, 255, 0.22); }
+  #nerve .line { height: 2px; margin: 6px 0 3px; background: rgba(255, 255, 255, 0.22); }
   #nerve .line i { display: block; height: 100%; background: var(--target); transform-origin: 0 0; }
-  #nerve .acts { display: flex; flex-direction: column; gap: 3px; height: 64px; overflow: hidden; }
+  #nerve .acts:not(:empty) { padding-top: 4px; } #nerve .acts { display: flex; flex-direction: column; gap: 3px; overflow: hidden; }
+  #nerve .acts p { transition: opacity 0.4s; } #nerve .acts p.old { opacity: 0 !important; }
   #nerve .acts p { margin: 0; display: flex; gap: 8px; align-items: baseline; font: 600 12px/1.25 var(--sans); letter-spacing: 0.09em; white-space: nowrap; animation: called 0.22s ease-out; }
   #nerve .acts p i { font: 500 12px/1.25 var(--mono); font-style: normal; letter-spacing: 0; color: #cfdae6; }
   #nerve .acts p.again { font-weight: 500; color: #c3ced9; }
@@ -23,17 +25,17 @@ const CSS = `
   @keyframes called { from { transform: translateX(-14px); opacity: 0; } }
   #nerve.up .times b { animation: up 0.34s ease-out; }
   @keyframes up { 0% { transform: scale(1.65); color: var(--target); } 100% { transform: none; } }
-  #nerve .over { position: absolute; left: 0; top: 0; font: 300 34px/1.1 var(--sans); opacity: 0; white-space: nowrap; }
+  #nerve .over { position: absolute; left: 14px; top: 8px; font: 300 34px/1.1 var(--sans); opacity: 0; white-space: nowrap; }
   #nerve .over small { display: block; font: 600 12px/1.4 var(--sans); letter-spacing: 0.14em; }
   #nerve .over.banked { animation: banked 1.9s ease-out; } #nerve .over.banked small { color: var(--target); }
   @keyframes banked { 0% { opacity: 0; transform: translateY(16px); } 12% { opacity: 1; transform: none; } 70% { opacity: 1; transform: translateY(-8px); } 100% { opacity: 0; transform: translateY(-30px); } }
   #nerve .over.saved { animation: saved 1.9s ease-in; color: #9fb0a5; } #nerve .over.saved small { color: #6fe08a; text-decoration: none; } #nerve .over.saved u { text-decoration: line-through; text-decoration-thickness: 1.5px; }
   @keyframes saved { 0% { opacity: 1; transform: none; } 45% { opacity: 1; transform: translateY(5px) rotate(1.2deg); } 100% { opacity: 0; transform: translateY(74px) rotate(7deg); } }
-  @media (max-width: 760px), (max-height: 480px) { #nerve { width: 170px; } #nerve .times b { font-size: 34px; } #nerve .times span { font-size: 15px; } #nerve .times { height: 34px; } #nerve .acts p { font-size: 10.5px; } #nerve .over { font-size: 25px; } }
+  @media (max-width: 760px), (max-height: 480px) { #nerve { width: 170px; } #nerve .times b { font-size: 34px; } #nerve .times span { font-size: 15px; } #nerve .acts p { font-size: 10.5px; } #nerve .over { font-size: 25px; } }
   @media (prefers-reduced-motion: reduce) { #nerve .acts p, #nerve.up .times b { animation: none; } }
   body.walking #nerve, body.replaying #nerve { visibility: hidden; }
 `;
-const OFF = 34, WIDE = 9.6;   // CSS px between the wing's tip and the numbers; m from the craft's middle to that tip
+const OFF = 46, WIDE = 9.6;   // CSS px between the wing's tip and the numbers; m from the craft's middle to that tip
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 
 export const game = {
@@ -75,6 +77,7 @@ export const game = {
       if (e.act) this.called(e);
       else this.ended(e);
     }
+    for (const p of this.acts.children) if (ctx.now > Number(p.dataset.until)) { if (p.classList.contains('old')) p.remove(); else { p.classList.add('old'); p.dataset.until = ctx.now + 400; } }
     const chain = n.sum > 0, links = Math.round(n.links), worth = links > 1 ? `×${links}` : '';
     if (this.links.textContent !== worth) this.links.textContent = worth;
     const sum = chain ? points(n.sum) : '';
@@ -90,6 +93,7 @@ export const game = {
 
   called(e) {
     const p = el('p', { className: e.nth > 1 ? 'again' : '' }, actWords(e), el('i', { textContent: `+${points(e.worth)}` }));
+    p.dataset.until = this.ctx.now + 3600;
     this.acts.prepend(p);
     while (this.acts.childElementCount > 4) this.acts.lastElementChild.remove();
     if (e.nth === 1) { this.box.classList.remove('up'); void this.box.offsetWidth; this.box.classList.add('up'); }
@@ -116,7 +120,7 @@ export const game = {
     v.project(camera);
     const x = ((v.x + 1) / 2) * w, y = ((1 - v.y) / 2) * h, tip = (WIDE / far) * (h / 2) / Math.tan((camera.fov * Math.PI) / 360), box = this.box.offsetWidth || 230;
     const inside = ctx.VIEWS[ctx.state.view] === 'cockpit', side = document.body.classList.contains('clear') ? 16 : 236;   // the buttons' panels stand at the right
-    const to = inside ? [w * 0.62, h * 0.3] : [Math.min(x + Math.max(tip, 60) + OFF, w - side - box), Math.min(h - 210, Math.max(70, y - 62))];
+    const to = inside ? [w * 0.62, h * 0.3] : [Math.min(x + Math.max(tip, 84) + OFF, w - side - box), Math.min(h - 210, Math.max(70, y - 62))];
     const k = this.at ? 1 - Math.exp(-Math.min(0.1, ctx.dt) / 0.09) : 1;
     this.at = this.at && !ctx.state.cut ? this.at.map((p, i) => p + (to[i] - p) * k) : to;
     this.box.style.transform = `translate(${this.at[0].toFixed(1)}px, ${this.at[1].toFixed(1)}px)`;

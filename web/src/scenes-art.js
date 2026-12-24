@@ -375,6 +375,30 @@ export const ART = {
     shot.paint();
   },
 
+  // down a street between the towers, on a wing's edge, into a low Sun
+  streets(g, w, h) {
+    sky(g, w, h, [[0, '#274a78'], [0.42, '#8fa6bd'], [0.62, '#f0cfa0'], [1, '#f6d9ac']], h * 0.86);
+    const shot = new Shot(g, w, h, { eye: [2, 74, 78], at: [-3, 80, -300], fov: 50, shift: [0.02, 0.02], sun: [-0.35, 0.3, -0.75], light: [255, 222, 176], dark: [74, 88, 118] });
+    sunAt(g, w * 0.47, h * 0.5, h, 0.95, '255,226,176');
+    const c = chance(41), haze = [226, 200, 164];
+    const wall = (x, y0, y1, z, deep, wide, side) => {   // a tower: the face to the street, the one to the eye, and its windows
+      const tone = mix(mix([134, 122, 104], [96, 108, 124], c()), haze, clamp(-z / 900, 0, 0.75)), pane = mix([58, 78, 104], haze, clamp(-z / 800, 0, 0.8)), out = side * wide;
+      shot.face([[x, y0, z], [x, y0, z - deep], [x, y1, z - deep], [x, y1, z]], tone, { n: [-side, 0, 0], bias: 4 });
+      shot.face([[x, y0, z], [x + out, y0, z], [x + out, y1, z], [x, y1, z]], mix(tone, [40, 48, 64], 0.35), { n: [0, 0, 1], bias: 4 });
+      const floors = Math.round((y1 - y0) / 7), bays = Math.round(deep / 7), fronts = Math.round(wide / 7);
+      for (let f = 0; f < floors; f++) {
+        const lo = y0 + 7 * f + 2, hi = lo + 3.4;
+        for (let b = 0; b < bays; b++) { const at = z - 7 * b - 1.6; shot.face([[x - side * 0.1, lo, at], [x - side * 0.1, lo, at - 4], [x - side * 0.1, hi, at - 4], [x - side * 0.1, hi, at]], c() > 0.9 ? [255, 214, 140] : pane, { n: [-side, 0, 0], glow: 0.35 }); }
+        for (let b = 0; b < fronts; b++) { const at = x + side * (7 * b + 1.6); shot.face([[at, lo, z + 0.1], [at + side * 4, lo, z + 0.1], [at + side * 4, hi, z + 0.1], [at, hi, z + 0.1]], mix(pane, [30, 40, 58], 0.3), { n: [0, 0, 1], glow: 0.35 }); }
+      }
+    };
+    for (const [side, x] of [[-1, -27], [1, 30]]) for (let i = 0; i < 5; i++) wall(side * Math.abs(x + 6 * (c() - 0.5)), 0, 70 + 95 * c(), 20 - 95 * i, 44, 46, side);
+    shot.paint();
+    const put = craft(shot, [1, 77, 18], pose(-3, 2, 76));
+    plume(shot, put, 20, { strength: 0.9 });
+    shot.paint();
+  },
+
   // straight up out of the blue
   edge(g, w, h) {
     sky(g, w, h, [[0, '#02040a'], [1, '#050a18']]);
@@ -675,7 +699,7 @@ export function drawHands(g, w, h, hands) {
 }
 
 // Where across each picture the thing it is of stands, 0 to 1: a card narrower than WIDE shows the part round it.
-const FOCUS = { runway: 0.34, aerobatics: 0.58, edge: 0.58, orbit: 0.45, port: 0.5, approach: 0.5, hover: 0.5, deck: 0.5, entry: 0.58, final: 0.55, touch: 0.55, band: 0.46, over: 0.52, glide: 0.52, rings: 0.55 };
+const FOCUS = { runway: 0.34, streets: 0.5, aerobatics: 0.58, edge: 0.58, orbit: 0.45, port: 0.5, approach: 0.5, hover: 0.5, deck: 0.5, entry: 0.58, final: 0.55, touch: 0.55, band: 0.46, over: 0.52, glide: 0.52, rings: 0.55 };
 const WIDE = 15 / 7;
 
 // Draws a card's picture to fill its canvas, w by h pixels. Tells whether there was one of that name.

@@ -7,7 +7,7 @@
       "asks": [
         { "must": 0, "ask": "up", "over": 25, "line": "Hold S at the end of the numbers: lift off", "words": "off the runway" },
         { "must": 1, "ask": "pass", "e": 21143, "n": -14922, "u": 150, "within": 460, "line": "Out over the towers, toward the Sun", "words": "over the towers of Dallas", "mark": "Dallas" },
-        { "must": 2, "ask": "mach", "mach": 1, "line": "Now faster than sound: hold = and let it run", "words": "through Mach 1" },
+        { "must": 1, "ask": "mach", "mach": 1, "line": "And faster than sound: hold = and let it run", "words": "through Mach 1" },
         { "may": true, "ask": "act", "act": "thread", "times": 1, "words": "between two of the towers, not over them" },
         { "may": true, "ask": "act", "act": "bang", "times": 1, "words": "Mach 1 under 300 m, for whoever is not up yet" }
       ]

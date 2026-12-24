@@ -7,6 +7,8 @@ const int NERVE_ACTS = 32;     // room for as many kinds as there may come to be
 const int NERVE_CALLS = 4;     // how many of the last acts are kept: two or three can end in one step
 
 struct NerveCall { int act, nth; double size, worth; long long at; };
+const int NERVE_SEEN = 64;     // how many things a chain remembers having done something at: the oldest is forgotten first
+struct NerveSeen { int act, at, times; };
 
 struct NerveDoing {            // what acts are made of, while they are being done; forgotten when the craft is another's
     int left, right, pairFor;  // the towers it goes between, counted from 1, and for how many steps;
@@ -39,7 +41,9 @@ struct NerveState {
     // the chain, in whole points
     double sum, left;          // and s until it melts, near nothing
     int links;
-    int had[NERVE_ACTS];       // of each act, how often it is in it
+    int had[NERVE_ACTS];       // of each act, how often it is in it,
+    NerveSeen seen[NERVE_SEEN];    // and at what: a wall, a roof, a gap
+    int things;                // things seen so far: number n at n % NERVE_SEEN
     // the flight
     double bank, best;
     int count[NERVE_ACTS];
