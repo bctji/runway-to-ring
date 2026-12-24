@@ -7,7 +7,28 @@ drop it at the last merge.
 
 ## 1. State of play
 
-See section 9 (the log and the exact next step). It is the section that changes with every commit.
+**2026-12-24: the brief has changed.** The owner looked at Mach 1 as it was and wants it done again, with force. The brief now is
+`handoff/BOOM.md` (on this branch), and it goes over section 2 where they differ. In short: every passage up through Mach 1 is the
+whole event; in any single frame of the half second round it, it must look as if something went off; a nose boom and a tail boom
+that anybody can tell apart, like the Space Shuttle's; the physics stays; what is chosen is said to be ("What is stronger than life",
+README). This lane leads it across files (the mix is lane sound's, the passes craft-fx's: edits there small). Medium and low count: the
+owner is on a laptop. Film it with its sound, look at it as a stranger would, and ask a fresh subagent of three single frames "what has
+just happened here?" A first version with the film (`.lane/boom/film.mp4`, under 8 MB, taken off again before the last handover) went
+first; then the second passage, the ground's view, the flight home; then stop: the week's allowance has to last the week.
+
+**How it is made now** (the files as section 7, but): `boom-math.js` has the moment's sums (`discOf` the cloud, `shellOf` the shells,
+`LET_GO` and `GAP` 0.38 s, `flashOf`, `airOf`, `shudder`); `boom-draw.js` has `Vapour` (the cone: streaked, a knife's edge at the
+back; torn off at Mach 1), `Shells` (the veil behind each rim, two faces of a ball, most of it square across the way), `Blow` (one
+pass over the finished picture: the shells' bending and rims, the kick, the streaks, the split colours, the flash, the mist from
+the seat), `Rings` (where the shells meet the ground), `Fronts` (the calm); `boom-view.js`: `crossings` makes the event and lets go
+the shells, `thrown` moves them and finds when each goes over the eye, `struckBy` strikes it, `fromTheFlank` is the chase plane that brakes
+at Mach 1; `boom-sound.js`: the breath (`engine.duck`), `blow`, `overhead` (the ground, the core's hours), a ceiling of its own past the
+limiter; `boom-tone.js`: `blast` (NOSE_BOOM, TAIL_BOOM), `rattle`, `roll`.
+
+**Tools**: `web/tools/boom-film.mjs --out <folder> --take climb|low|cockpit|cabin|again` films the page as a player has it, with its sound
+(`--still x,-0.1,0,0.1` for single pictures); two to three minutes at 1280 x 720 on four cores, in the background. `boom-shoot.mjs` as before.
+
+Then see section 9 (the log and the exact next step), the section that changes with every commit.
 
 ## 2. The brief, as given (it stays in force)
 
@@ -259,3 +280,8 @@ station that is off; make the tables again as that test reckons them, then measu
   Found on the way: a ray within half a degree of grazing had its tube too narrow (the 1/q^3 spike at the ground); taken out of the quadrature in closed
   form (`Path.over`, `carry`). Scratch `work/mutate2.py` breaks the core 25 ways; all are caught.
 - **Next**: the list above; the dust at the feet made visible; the tests of the redrawn page; every suite again; the second report.
+- 2026-12-24, 19:48: the week's limit had stopped the lane; the owner is back; the new brief (section 1). `origin/integration/wip` merged
+  (4bb56f5). 20:18: the new event pushed (cone, flash, two shells, blows, boom and boom, the breath); the first film rendered.
+- **Next**: the first report with the film; the low pass and the second passage judged frame by frame; the cockpit; the calm's glass; the
+  page's tests made to say the new promises (`boom-page.test.mjs`); three single frames shown to a fresh pair of eyes; the ground's view; the
+  flight home (`BOOM.md`, 5); README ("The sound barrier", "What is stronger than life"), INVARIANTS O24, O25, G29 to G32; the gate; stop.
