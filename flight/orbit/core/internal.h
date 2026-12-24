@@ -15,6 +15,7 @@
 #include "orbit_job.h"
 #include "orbit_nerve.h"
 #include "orbit_return.h"
+#include "orbit_rig.h"
 #include "orbit_ring_air.h"
 #include "orbit_scene.h"
 #include "orbit_sea.h"
@@ -444,6 +445,7 @@ void jobWriteOut(const State& s);
 void jobHash(const State& s, unsigned& h);         // folds nothing in with no job begun
 // sea.cpp: the Gulf's water (orbit_sea.h; sea.h for what the ground, the wreck and the guard ask of it).
 void seaWriteOut(const State& s);
+void rigWriteOut(const State& s);                  // rig.cpp: the platform's (orbit_rig.h)
 void seaHash(const State& s, unsigned& h);         // folds nothing in until the great wave has been let go
 
 void writeOut();   // orbit_core.cpp: every readouts block, from the state as it stands

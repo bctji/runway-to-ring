@@ -25,6 +25,7 @@ export const ACTS = [
   { id: 'town', words: 'RIGHT THROUGH TOWN', size: (v) => `${v.toFixed(1)} s` },
   { id: 'slide', words: 'TAIL SLIDE', size: (v) => `${Math.round(v)} m/s` },
   { id: 'still', words: 'STOOD STILL', size: (v) => `${Math.round(v)} m off` },
+  { id: 'under', words: 'UNDER IT', size: (v) => `${Math.round(v)} m of air` },
 ];
 export const ACT = Object.fromEntries(ACTS.map((a, i) => [a.id, i]));
 
