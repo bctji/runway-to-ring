@@ -96,7 +96,10 @@ export class WayMap {
     this.scene = new THREE.Scene();
     this.camera = new THREE.Camera();
     this.frame = { value: new THREE.Vector3() };
-    this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ vertexShader: FLAT_VERTEX, fragmentShader: WAY_FRAGMENT, uniforms: { uFrame: this.frame }, side: THREE.DoubleSide, blending: THREE.NoBlending }));
+    const none = new THREE.BufferGeometry();       // nothing yet, but with what draw() gives it: its shader is asked for by that (warm.js)
+    none.setAttribute('position', new THREE.Float32BufferAttribute([], 3));
+    none.setAttribute('aWay', new THREE.Float32BufferAttribute([], 4));
+    this.mesh = new THREE.Mesh(none, new THREE.ShaderMaterial({ vertexShader: FLAT_VERTEX, fragmentShader: WAY_FRAGMENT, uniforms: { uFrame: this.frame }, side: THREE.DoubleSide, blending: THREE.NoBlending }));
     this.mesh.frustumCulled = false;
     this.scene.add(this.mesh);
     this.at = new THREE.Vector3(0, 0, 1 / side);   // the map's corner from the grid's origin, one over its side

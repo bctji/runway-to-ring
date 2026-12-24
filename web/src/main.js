@@ -192,6 +192,9 @@ async function main() {
     L.shadow.bias = -0.0004;
     L.shadow.normalBias = 0.04;
     L.shadow.radius = 2;
+    // The map is made here and now, empty: the Earth and the Ring are drawn before the near scene, which draws it, and a card
+    // refuses a draw whose shadow has no map to be looked up in.
+    if (settings.shadowMap > 0) { L.shadow.needsUpdate = true; renderer.shadowMap.render([L], new THREE.Scene(), camera); }
   }
 
   const input = new Input(canvas);
@@ -214,7 +217,7 @@ async function main() {
     // where quality.bloom is over zero the bright things glow by themselves
     get quality() { return quality.settings; }, pipeline,
     // whether a material's shader is there, so that drawing with it keeps nobody waiting; and what a feature will want made ahead
-    ready: (material) => !warmer.on || warmer.ready(material), warmer,
+    ready: (material) => !warmer.on || warmer.ready(material), warmer, ahead,
   };
   for (const f of FEATURES) if (f.init) f.init(ctx);
   // the Milky Way and the Moon's face come when they are painted, but where the first picture is one of the night sky
@@ -265,6 +268,7 @@ async function main() {
   setShadows(quality.settings);
   showQuality();
   for (const scene of [far, near, mid]) warmer.watch(scene, camera);
+  warmer.watch(pipeline.bend, camera, () => pipeline.target !== null);
   earth.ready = (material) => warmer.ready(material);
   // What the first picture takes besides its scenes: the passes of its own that each part draws.
   const asides = () => {
@@ -273,13 +277,30 @@ async function main() {
   };
   // While the picture's shaders are made, how far that is, so that a long wait is seen to be one.
   function waited(done = false) { statusEl.textContent = done ? core.note || '' : `Making the picture: ${warmer.wanted.length} of its parts to go`; }
+  // All it takes is there: from here on nothing is waited for, but left out until it is ready.
+  function begin() {
+    state.whole = true;
+    warmer.on = true;
+    warmer.also(earth.later());
+  }
   // The Ring while it is out of sight: its maps painted by the other hands, and then it is put together, a step a frame. In sight
   // before that, it is waited for: the flight stands meanwhile, and the page says so.
   function ringAhead() {
     for (const w of ring.work()) hands.ask(...w);
-    warmer.add('the Ring', () => { if (!ring.painted || !ring.step()) return false; warmer.also(ring.asides()); return true; });
+    warmer.add('the Ring', () => { if (ring.stale && !(ring.painted && ring.step())) return false; warmer.also(ring.asides()); return true; });
   }
   const hold = (until, words) => { state.held = { until, words }; };
+  // What the parts will want in a while (features.js, ahead).
+  const making = new Set();
+  function partsAhead() {
+    for (const f of FEATURES) {
+      if (!f.ahead || making.has(f)) continue;
+      const steps = f.ahead(ctx);
+      if (!steps) continue;
+      making.add(f);
+      warmer.add(f.name, () => { if (!steps.next().done) return false; making.delete(f); return true; });
+    }
+  }
   // Each frame's time to the governor; what it changes, done. Frames skipped ahead are the core's, and
   // count for nothing.
   function govern(dtMs) {
@@ -421,8 +442,7 @@ async function main() {
     // standing. What comes after is made ready as it flies, and never waited for.
     if (state.whole === false && warmer.wanted) {
       if (!warmer.first()) { state.last = now; waited(); requestAnimationFrame(frame); return; }
-      state.whole = true;
-      warmer.on = true;
+      begin();
       waited(true);
     }
     // never back: a frame's time is when it was begun, and the first can have been begun while the page was still being made.
@@ -437,6 +457,7 @@ async function main() {
     const owner = FEATURES.find((f) => f.owns && f.owns(ctx));
     if (owner) {   // a feature that draws the whole frame itself
       renderer.info.reset();   // the pipeline counts a frame's draws when it draws; here the feature does
+      if (ahead && state.whole) warmer.step(now);
       owner.frame(ctx, dt);
       s = core.s;
       gpuTime.end();
@@ -568,10 +589,11 @@ async function main() {
     earth.update(camera, renderer.domElement.height, rel([0, 0, -RE]), alt, sun, toEcef);
     if (state.whole === false) {
       if (!warmer.first(asides())) { requestAnimationFrame(frame); return; }
-      state.whole = true;
-      warmer.on = true;
-      warmer.also(earth.later());
-    } else if (ahead) warmer.step(now);
+      begin();
+    } else if (ahead) {
+      partsAhead();
+      warmer.step(now);
+    }
     updateEnv();
     pipeline.render(() => {
       camera.near = 1e4;

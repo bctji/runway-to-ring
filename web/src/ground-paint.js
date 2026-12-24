@@ -282,7 +282,10 @@ const painter = (name) => /* glsl */ `
 
 // The layers painted, size texels square: { colour, relief, dispose }. colour: rgb the colour's root, a the height;
 // relief: r g the slope along and up the surface (a third, plus a half), b roughness, a how open its hollows are.
-export function paintMaterials(renderer, size, anisotropy = 8) {
+// painting: the same a layer at a time, each a shader of its own. ask(asides): their shaders asked for ahead (warm.js); ready(material):
+// whether one is there. hurry(): no more time, whoever is ready or not. What it makes comes at once, and is whole when it is done.
+export function paintMaterials(renderer, size, anisotropy) { const steps = painting(renderer, size, anisotropy), made = steps.next().value; for (const step of steps) void step; return made; }
+export function* painting(renderer, size, anisotropy = 8, { ask = () => {}, ready = () => true, hurry = () => true } = {}) {
   const make = () => {
     const t = new THREE.WebGLArrayRenderTarget(size, size, PAINTED, { depthBuffer: false, generateMipmaps: false, type: THREE.UnsignedByteType, format: THREE.RGBAFormat,
       minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy });
@@ -290,25 +293,30 @@ export function paintMaterials(renderer, size, anisotropy = 8) {
     return t;
   };
   const targets = [make(), make()], scene = new THREE.Scene(), camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), layers = [];
   quad.frustumCulled = false;
   scene.add(quad);
-  const was = { target: renderer.getRenderTarget(), auto: renderer.autoClear, tone: renderer.toneMapping };
-  renderer.autoClear = false;
-  renderer.toneMapping = THREE.NoToneMapping;
   for (let what = 0; what < 2; what++) for (let i = 0; i < PAINTED; i++) {
-    const m = new THREE.ShaderMaterial({ vertexShader: PAINT_VERTEX, fragmentShader: painter(MATS[i]), defines: { WHAT: what }, uniforms: { uTexel: { value: 1 / size } }, depthTest: false, depthWrite: false });
+    layers.push({ what, i, m: new THREE.ShaderMaterial({ vertexShader: PAINT_VERTEX, fragmentShader: painter(MATS[i]), defines: { WHAT: what }, uniforms: { uTexel: { value: 1 / size } }, depthTest: false, depthWrite: false }) });
+  }
+  ask(layers.map(({ m }) => [new THREE.Mesh(quad.geometry, m), camera]));
+  yield { colour: targets[0].texture, relief: targets[1].texture, dispose() { for (const t of targets) t.dispose(); } };
+  for (const { what, i, m } of layers) {
+    while (!hurry() && !ready(m)) yield 'wait';
+    const was = { target: renderer.getRenderTarget(), auto: renderer.autoClear, tone: renderer.toneMapping };
+    renderer.autoClear = false;
+    renderer.toneMapping = THREE.NoToneMapping;
     quad.material = m;
     targets[what].texture.generateMipmaps = i === PAINTED - 1;   // once, when the last is in
     renderer.setRenderTarget(targets[what], i);
     renderer.render(scene, camera);
+    renderer.setRenderTarget(was.target);
+    renderer.autoClear = was.auto;
+    renderer.toneMapping = was.tone;
     m.dispose();
+    yield;
   }
-  renderer.setRenderTarget(was.target);
-  renderer.autoClear = was.auto;
-  renderer.toneMapping = was.tone;
   quad.geometry.dispose();
-  return { colour: targets[0].texture, relief: targets[1].texture, dispose() { for (const t of targets) t.dispose(); } };
 }
 
 // As GLSL: a layer read at uv metres. The tile sizes as an array, for a surface whose layer is an attribute.

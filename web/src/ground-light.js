@@ -57,7 +57,26 @@ export function sunView(at, sun, up, r, texels) {
 export function walkLights(scene) {   // three.js's own lights, for the Ring's structure overhead, which ring.js draws with its materials
   const sun = new THREE.DirectionalLight(0xffffff, 3.2), sky = new THREE.HemisphereLight(0x9fb4d8, 0x5a5a50, 0.25);
   scene.add(sun, sun.target, sky);
+  asInFlight(scene, sun);
   return { sun, sky };
+}
+
+// A scene made up as the flight's own are (main.js): a haze of nothing, and a Sun that throws shadows where the tier's does, though
+// nothing here is in them (its map is looked for off the edge of everything). three.js writes how many lights a scene has, whether
+// they throw shadows and whether there is haze into every shader drawn in it: a scene with others would have the whole Ring, or the
+// whole town, compiled again. shadows(on): whether the tier has them. The map is there all the same, one dot of it: a card refuses
+// a draw whose shadow has none to be looked up in.
+const EMPTY = new THREE.Matrix4().set(0, 0, 0, 5, 0, 0, 0, 5, 0, 0, 0, 5, 0, 0, 0, 1);
+const DOT = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType);
+Object.assign(DOT, { compareFunction: THREE.LessEqualCompare, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, needsUpdate: true });
+const NO_MAP = new THREE.WebGLRenderTarget(1, 1, { depthTexture: DOT });
+export function asInFlight(scene, sun = null) {
+  scene.fog = new THREE.FogExp2(0x000000, 0);
+  if (!sun) { sun = new THREE.DirectionalLight(0xffffff, 0); scene.add(sun, sun.target, new THREE.HemisphereLight(0x000000, 0x000000, 0)); }
+  sun.shadow.autoUpdate = false;
+  sun.shadow.matrix.copy(EMPTY);
+  sun.shadow.map = NO_MAP;
+  scene.userData.shadows = (on) => { sun.castShadow = on; };
 }
 
 // ---- the shadows --------------------------------------------------------------------------------
