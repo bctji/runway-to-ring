@@ -9,6 +9,8 @@
 // TEST: never_more_height_than_that
 // TEST: nobody_can_fly_it_into_the_ground
 // TEST: low_and_supersonic
+// TEST: an_ordinary_landing_is_the_pilots
+// TEST: from_the_edge_of_space
 // TEST: nor_in_thrust_vectoring
 // TEST: a_crew_called_in_trouble
 // TEST: from_any_upset
@@ -350,6 +352,81 @@ void lowAndSupersonic() {
     say("low and supersonic", flights, all);
     CHECK(flights > 400, "%d", flights);
     CHECK(all.crashed == 0 && all.touched == 0, "%d touched, %d crashed", all.touched, all.crashed);
+}
+
+// An ordinary pilot: comes down 17C's path at a sink and a speed, flares by the height, and closes the throttle over the runway,
+// on a stick that follows the climb rate wanted. `wobble`: how hard the wings are held level; at 0.1 they rock by twelve degrees.
+struct Hands { double attack = 5, sum = 0, wobble = 0.03; };
+void ordinary(Hands& p, double sink, double speed, double flareAt, double slope, double aim) {
+    const auto held = [](double v, double a, double b) { return v < a ? a : v > b ? b : v; };
+    const double* o = oc_out();
+    const double want = std::fmax(-sink, o[OC_ALT] < flareAt ? -std::fmax(aim, (o[OC_ALT] - 3) * slope) : -sink), off = want - o[OC_VS];
+    p.attack += (o[OC_ALPHA_DEG] - p.attack) * 0.02;
+    p.sum = held(p.sum + off * 0.005, -6, 6);
+    const double nose = std::asin(held((want + 0.6 * off + p.sum) / std::fmax(40.0, o[OC_TAS]), -0.9, 0.9)) / D2R + p.attack;
+    const bool down = o[OC_ON_GROUND] > 0.5;
+    oc_controls(down ? 0 : held((nose - o[OC_PITCH_DEG]) * 0.5, -1, 1), held(-o[OC_ROLL_DEG] * p.wobble, p.wobble > 0.05 ? -1 : -0.4, p.wobble > 0.05 ? 1 : 0.4), 0,
+                down ? 0 : o[OC_ALT] < 8 ? 0.05 : held(0.16 + 0.05 * (speed - o[OC_TAS]), 0, 1), 0, 0, 0, 1, down);
+}
+
+// Flown down by hand and flared, the craft lands, and whoever flies it well keeps it. (An audit found one in four flown away with,
+// 2026-12-24: taken a metre over the runway at half a metre a second, held level, and climbed with until the tank was dry.)
+void anOrdinaryLanding() {
+    for (double wobble : {0.03, 0.1}) {
+        int landed = 0, taken = 0, flights = 0;
+        double longest = 0;
+        Dice d(wobble < 0.05 ? 71 : 72);
+        for (int i = 0; i < 40; ++i, ++flights) {
+            const double sink = d(2.5, 5.5), speed = d(76, 105), flareAt = d(9, 18), slope = d(0.35, 0.6), aim = d(0.5, 1.4), tank = d(1500, 12000);
+            oc_reset(32.91569901, -97.02600098, 180.3);
+            oc_scene(OC_SCENE_FINAL);
+            oc_auto(OC_AUTO_OFF);
+            oc::g.prop = tank;
+            oc_guard(1);
+            Hands hand;
+            hand.wobble = wobble;
+            double held = 0;
+            for (int k = 0; k < 50 * 400 && !oc::g.crashed && !(oc::g.onGround && oc_out()[OC_TAS] < 20); ++k) {
+                ordinary(hand, sink, speed, flareAt, slope, aim);
+                oc_step(1);
+                held = oc::g.guard.flying ? held + OC_DT : 0;
+                longest = std::fmax(longest, held);
+                if (held > 20) break;
+            }
+            landed += oc::g.onGround && !oc::g.crashed;
+            taken += oc::g.guard.saves > 0;
+        }
+        std::printf("  %s: %d of %d landed; taken in %d, for %.1f s at the longest\n", wobble < 0.05 ? "a steady hand" : "wings that rock by twelve degrees", landed, flights, taken, longest);
+        CHECK(landed == flights, "%d of %d", landed, flights);
+        CHECK(longest < 5, "held for %.1f s", longest);
+        if (wobble < 0.05) CHECK(taken <= 2, "a steady hand's landing taken %d times in %d", taken, flights);
+    }
+}
+
+// Up out of the air and straight down again with the drive open: at three to four kilometres a second the last forty-five are gone
+// in as many tenths of a minute, and it has to begin above the air. (The same audit: from 195 km up and more, into the ground.)
+void fromTheEdgeOfSpace() {
+    for (double top : {172500.0, 217500.0, 262500.0}) {
+        oc_reset(32.91569901, -97.02600098, 180.3);
+        oc_scene(OC_SCENE_EDGE);
+        oc_auto(OC_AUTO_OFF);
+        oc_guard(1);
+        const double* o = oc_out();
+        int part = 0;
+        double lowest = 1e9, fastest = 0;
+        for (int k = 0; k < 50 * 900 && !oc::g.crashed; ++k) {
+            double stick = 0, thr = 0;
+            if (part == 0) { thr = o[OC_ALT] < top && o[OC_VS] < 1500; if (o[OC_ALT] > top || (o[OC_VS] < 0 && o[OC_ALT] > 60000)) part = 1; }
+            else if (part == 1) { stick = -1; if (o[OC_PITCH_DEG] < -85) part = 2; }
+            else { thr = 1; if (o[OC_ALT] < 45000 || o[OC_PITCH_DEG] > -80) stick = -1; }
+            oc_controls(stick, 0, 0, thr, 0, 0, 0, 0, 0);
+            oc_step(1);
+            if (part == 2) { lowest = std::fmin(lowest, o[OC_ALT]); fastest = std::fmax(fastest, -o[OC_VS]); }
+            if (oc::g.guard.saves > 0 && o[OC_VS] > 0) break;
+        }
+        std::printf("  from %.0f km, straight down under full thrust at up to %.0f m/s: out at %.0f m\n", top / 1000, fastest, lowest);
+        CHECK(!oc::g.crashed && lowest > 100, "from %.0f km: crashed %d, lowest %.0f m", top / 1000, oc::g.crashed, lowest);
+    }
 }
 
 void balanced(double h, double speed, double prop, double path, int gear);
@@ -861,6 +938,8 @@ const Test tests[] = {
     {"never_more_height_than_that", neverMoreHeightThanThat},
     {"nobody_can_fly_it_into_the_ground", nobodyCanFlyItIntoTheGround},
     {"low_and_supersonic", lowAndSupersonic},
+    {"an_ordinary_landing_is_the_pilots", anOrdinaryLanding},
+    {"from_the_edge_of_space", fromTheEdgeOfSpace},
     {"nor_in_thrust_vectoring", norInThrustVectoring},
     {"a_crew_called_in_trouble", aCrewCalledInTrouble},
     {"from_any_upset", fromAnyUpset},

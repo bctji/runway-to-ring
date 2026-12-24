@@ -6,15 +6,23 @@ up to date at each milestone; the newest state is under **Now**. When the push i
 
 ## Now
 
-*2026-12-24, 04:30 UTC. If you are the integrating session with your memory summarised: read this whole file, then `git log
+*2026-12-24, 19:50 UTC. If you are the integrating session with your memory summarised: read this whole file, then `git log
 --oneline -15`, `git status`, `ReadNotifications` until none remain, and the lanes' heads; then go on at **Next**.*
 
-**The week's usage limit ran out at 23:47 UTC and stopped most of the twenty sessions; it renewed at 00:00.** What is spent now is
-the owner's new week. **They have been asked whether to wake five of them (flying and the guard inside the Ring, look, speed, playtest,
-audit), and have not answered yet: wake nobody before they do** (a wake is a `send_message`; each reads its whole context again).
-Two went on by themselves after midnight, which the owner was at first told wrongly (one was said): ring-scenery, stopped at
-01:59 by an interrupt, with six files (the walls in eight pieces, quicker at low) it was told at 02:46 to commit and push; and
-ring-air, which was let finish the guard near the Ring and told to stop then.
+**The owner is back** (19:23, after their own machine had been off; nothing here was lost) **and said: go on from where it stopped, "at
+highest quality and your own best recommendation".** That is the yes to waking five sessions: look, speed, playtest, audit,
+autoland; then the manual. Asked at 19:45: keep this file current, and **send pictures into the chat as the work goes, for they can see
+nothing on this machine themselves**. The week's allowance renewed on 2026-12-24 at 00:00 UTC and has to last the week: the lanes get
+a bounded task each and stop when it is done. All twenty stood idle at 04:20.
+
+**In hand at this moment, on `integration/wip`: two faults of the guard that the audit had found and pushed (a63ffc1) before the limit
+stopped it, both in the page the owner has.** (1) Ordinary hand-flown landings on 17C were taken by it, and one in four flown away
+with until the tank was dry: its flare held whatever climb there was, and had no way to give the craft back. Mended: the
+flare goes on down (`LOW_OVER`, `DOWN_LEAST`), the craft is given back as soon as the pilot's own hands fly on safely
+(`pilotFliesOn`), a slow gentle touch is a landing (`BRUSH`). Now 180 of 180 land, a steady hand is never taken. (2) Straight down
+from over 195 km it looked at 45 km, too late: it looks higher the faster the craft falls (`topFor`). Tests `an_ordinary_landing_is_the_pilots`
+and `from_the_edge_of_space`, both fail on the old code. **Open: `attack player 20005`**, a wreck just off the runway under the guard's
+hand, 83 m/s and 6 m up; find out whether it is new. Then the guard's whole suite, the round, the page, the zip.
 
 **The owner has the fourth updated page** (https://claude.ai/artifact/PB6pcca87oqNiikJSXQRbo, the version is under
 **Then, 3**), a zip of it, and a picture of three places before and after. `orbit-sketch` is what the page is made of.
@@ -53,10 +61,11 @@ from half size), `ring-far.test.mjs` (the Ring's night at low 3 parts of 255 war
 
 **Next**
 
-1. (Done: the round, the page, the zip.)
-2. Ask the owner whether the sleeping lanes go on this week, and which. First worth it: ring-air (flying by hand in the Ring, the
-   guard there), look, speed, playtest, audit; then the manual; then the rest.
-3. unreal 2b98491; the manual's final plates from the commit the owner has.
+1. Finish the guard's mending above; both suites; update the page (base version under **Then, 3**); a zip; pictures into the chat.
+2. Wake look, speed, playtest, audit (all begun at 23:28 and hardly under way), autoland (the two wrecks where it is called from the
+   middle of something else: `attack ring 7015 7016 1 crews`, `ring 7051`; its departure and carrier's approach, 05cb3c8). Each merges
+   `origin/orbit-sketch` first. ring-scenery has six files to save (the walls in eight pieces) and wants the owner's word: it has it now.
+3. The manual, once look has settled the picture: its final plates from that commit. unreal 2b98491.
 4. At the very end: README, the pull request's words, the lanes' notes out, `orbit-standalone`, the `runway-to-ring` repository.
 
 Tools of the integrating session, kept in `.lane/integration/` (their paths point at a scratchpad: set `S` and `R` at their top):

@@ -58,8 +58,8 @@ const double NUDGE = RCS_ACC;                    // m/s2: the small thrusters, s
 // look it. The pilot may touch as hard as HARD; the guard's own flare is after TOUCH, and good enough up to SOFT.
 
 const double HARD = 6.5, SOFT = 3.0, TOUCH = 1.2;    // m/s of sink at the wheels
-const double GENTLE = 1.8, GENTLE_TAIL = -0.3;       // and what the pilot's own hands must promise, m/s and m of the bells, for a flare begun to be given back
-const double BRUSH = -0.6, SCRAPE = -2.6, BANKED = 0.21;   // m: the lowest the rest of the craft may be at the touch, and the bells: a heavy rotation pulled hard puts the wings' hind corners 0.4 under and the bells 2.1; and the sine of the most bank, 12 degrees
+const double GENTLE = 1.8, GENTLE_TAIL = -2.0;       // and what the pilot's own hands must promise, m/s and m of the bells, for a flare begun to be given back
+const double BRUSH = -1.05, SCRAPE = -2.6, BANKED = 0.21;   // m: the lowest the rest of the craft may be at the touch, and the bells: a heavy rotation pulled hard puts the wings' hind corners 0.4 under and the bells 2.1; and the sine of the most bank, 12 degrees
 const double SOFT_GLIDE = 4.5, HOLD_GLIDE = 80, ROOM = 0.6;      // with nothing to burn a harder touch is good enough too, m of height are kept in hand while it is stalled, and this much under the craft for the wheels to come down
 const double FLARE = 5.0, FLARE_LEAD = 0.5;          // m/s2: how fast the flare takes the sink off; and s ahead that it is begun, for the nose to come up
 const double LAND_SPEED = 160, LAND_PATH = -0.14, LAND_LEAN = 0.8, LAND_CRAB = 0.94;   // m/s; the path's sine; the cosines of the bank and the crab: past these it is a dive, not a landing
@@ -67,6 +67,7 @@ const double LAND_WING = 2.3;                        // g the wing could give: a
 const double GLIDES = 7, GLIDE_PATH = -12 * D2R;     // g the wing could give at the speed it glides at, and its path
 const double RESERVE = 15;                           // s of full thrust: the last of the tank, which it does not count on
 const double SPENT = 10;                             // g: with nothing to burn and the wing giving less than this, a landing is all that is left
+const double LOW_OVER = 12, DOWN_LEAST = 0.8;        // m under the wheels, and m/s: lower than that a landing it has begun goes on down
 const double SOFTLY = 1.0;                           // s: and in its last metres the sink falls with the height, a metre a second for each metre over this
 const double DIVES = 1.0, GLIDE_FLARE = 8.0;         // rad of path steeper for all of that speed that is missing; and the flare's m/s2 with only the speed to pay for it
 
@@ -90,7 +91,9 @@ const double KEEP_WIND = 0.15, KEEP_WIND_OF_LOST = 0.004;   // and more of both 
 const double LEVEL_LEAN = 0.6;                   // the cosine of the lean a crew is handed the craft at, or better
 const int EDGE = 8;                              // steps: how far along the pilot's own path it looks for a fork
 const int ALONE_MOST = 30;                       // steps: the longest it goes without a look within reach of the ground, and the longest usedUp was measured over
-const double TOP = 45000;                        // m: above it there is no air to pull on, and nothing near to hit
+const double TOP = 45000;                        // m: above it there is no air to pull on, and nothing near to hit; but for a craft that falls
+const double TOP_SINK = 1000, TOP_LEAD = 14, TOP_MOST = 85000;   // faster than this, m/s, it looks so many seconds of the rest of that higher, and no higher than this
+double topFor(double sink) { return std::fmin(TOP_MOST, TOP + TOP_LEAD * std::fmax(0.0, sink - TOP_SINK)); }
 
 // ---- the craft, where it may not touch ----------------------------------------------------------
 // The outermost points of its drawing (deck.cpp's hard points, the ones that can be lowest): the probe, the nose, the belly,
@@ -110,11 +113,11 @@ double lowest(V3 up) { return std::fmin(body(up), tail(up)); }
 double wheels(V3 up) { return std::fmin(dot(WHEELS[0], up), std::fmin(dot(WHEELS[1], up), dot(WHEELS[2], up))); }
 
 // ---- the air, by a table ------------------------------------------------------------------------
-// The standard atmosphere costs more than all the rest of a look ahead. Its density and speed of sound every 100 m, and the
+// The standard atmosphere costs more than all the rest of a look ahead. Its density and speed of sound every 100 m to 90 km, and the
 // straight line between, are within 2 parts in 100,000 of it.
 
 struct AirTable {
-    enum { N = 460 };
+    enum { N = 900 };
     double rho[N], sound[N];
     AirTable() { for (int i = 0; i < N; ++i) { const Air a = atmosphere(100.0 * i); rho[i] = a.rho; sound[i] = a.sound; } }
 };
@@ -274,6 +277,9 @@ double rises(const Ride& b, const Sky& a, const Feel& f, double over, double* pu
         const double quick = std::sqrt(f.wing / GLIDES);
         rise = f.tas * std::sin(clampd(GLIDE_PATH - (1 - quick) * (quick < 1 ? DIVES : 0.5), -70 * D2R, 0));
     }
+    // A landing taken slow already is landed: down to the wheels at no less than this. (It held what climb there was, a hand's
+    // breadth up a second became more, and a gentle landing was flown away with until the tank was dry.)
+    if (a.plan == LAND && high < LOW_OVER) rise = std::fmin(rise, -DOWN_LEAST);
     if (flare <= rise) return rise;
     if (b.v.z < -TOUCH) *push = std::fmin(takes, -b.v.z / SOFTLY);
     return flare;
@@ -715,6 +721,24 @@ bool pilotLands(State s, double sink, double bells) {
     return false;
 }
 
+// The pilot's step flown on for as long, with the hands held: whether the craft is still off the ground, and from there as safe
+// to be let down, or to go round, as it must be for a pilot to have it.
+bool pilotFliesOn(State s) {
+    for (int i = 0; i < 75; ++i) {
+        const Local L = localOf(s);
+        const V3 up = irot(s.q, L.up);
+        if (L.alt < 25 && L.alt + under(up, s.gear) <= 0) return false;
+        double throttle = 0;
+        s.rcs = {0, 0, 0};
+        s.nozzleCmd = 0;
+        pilotFlies(s, L, &throttle);
+        driveFollows(s, throttle);
+        integrate(s);
+        ++s.n;
+    }
+    return judge(s, localOf(s), 1e9).good;
+}
+
 // ---- who flies ----------------------------------------------------------------------------------
 
 int silentFor(const State& s, const Local& L) {
@@ -722,7 +746,7 @@ int silentFor(const State& s, const Local& L) {
     if (s.autoMode != OC_AUTO_OFF && !s.guard.minds) return OC_GUARD_NO_CREW;
     if (s.onGround || s.deck.onDeck) return OC_GUARD_NO_GROUND;
     if (s.sas == OC_SAS_DECK && s.deck.armed) return OC_GUARD_NO_DECK;
-    if (L.alt > TOP) return OC_GUARD_NO_HIGH;
+    if (L.alt > topFor(-L.vs)) return OC_GUARD_NO_HIGH;
     return OC_GUARD_NO_NONE;
 }
 
@@ -786,7 +810,7 @@ bool crewCanHave(const State& s, const Local& L) {
 // away, once it climbs; gliding, on its path again and with twice the flare's height under it; landing, once the pilot's own
 // hands would put it down well.
 bool recovered(const State& s, const Local& L, const Ride& b, const Sky& a, const Feel& f, const Ask& k, double over) {
-    if (a.plan == LAND) return (s.n - s.guard.since) % 5 == 4 && pilotLands(s, GENTLE, GENTLE_TAIL);
+    if (a.plan == LAND) return (s.n - s.guard.since) % 5 == 4 && (pilotLands(s, GENTLE, GENTLE_TAIL) || pilotFliesOn(s));
     if (k.doing == OC_GUARD_DO_ROLL || f.wing < WING_FLIES || norm(s.w) > 0.35) return false;
     double push;
     if (a.plan == GLIDE) return std::fabs(rises(b, a, f, over, &push) - b.v.z) < 3 && over > 40 + 2 * flareNeeds(-b.v.z);
