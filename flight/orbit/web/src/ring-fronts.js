@@ -34,7 +34,12 @@ export function frontsOf(h) {
 }
 
 // Whether the house is turned end for end from its plan's own turn for its front to be to the street: the side nearer a way.
+const turned = new WeakMap();   // asked for by the fronts, the gardens and the houses near a walker: worked out once
 export function turnedAbout(h) {
+  if (!turned.has(h)) turned.set(h, faces(h));
+  return turned.get(h);
+}
+function faces(h) {
   const segs = land().at.segs, n = segs.length, i = Math.floor(wrapS(h.s) / 64), nx = -Math.sin(h.a), ny = Math.cos(h.a);
   const near = (g) => {
     const s = h.s + g * nx * (h.w / 2 + 3), c = h.c + g * ny * (h.w / 2 + 3);

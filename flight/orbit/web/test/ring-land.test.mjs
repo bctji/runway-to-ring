@@ -11,6 +11,7 @@ import {
 } from '../src/ring-land.js';
 import { LandMaps, lamps } from '../src/ring-land-paint.js';
 import { CELL, CELLS, STRIDE, plant, treesIn } from '../src/ring-wood.js';
+import { gardens } from '../src/ring-garden-plan.js';
 import { boats, flocks, onTramway, sheep, trams } from '../src/ring-moves.js';
 import { EDGE, HALF, YOKE, frameShade, sunOver } from '../src/ring-sun.js';
 
@@ -173,6 +174,28 @@ test('a wood steps down at its edge, and the meadows\' trees stand in groups wit
   const m = mean(counts), spread = mean(counts.map((v) => (v - m) ** 2));
   assert.ok(counts.length > 200, `${counts.length} squares of meadow`);
   assert.ok(m > 0.2 && m < 3 && spread > 2 * m, `${m.toFixed(2)} trees to a square, spread ${spread.toFixed(2)}`);
+});
+
+test('a garden lies behind its own house, on dry ground, off the ways, and in nobody else\'s', () => {
+  const all = gardens(), houses = land().houses, by = [...all].sort((a, b) => a.s - b.s);
+  assert.ok(all.length > 0.8 * houses.length, `${all.length} gardens to ${houses.length} houses`);
+  const corners = (p, m = 0.98) => [[1, 1], [1, -1], [-1, 1], [-1, -1], [0, 1], [0, -1], [1, 0], [-1, 0], [0, 0]].map(([x, y]) => { const u = (x * m * p.l) / 2, v = (y * m * p.d) / 2, k = Math.cos(p.a), n = Math.sin(p.a); return [p.s + k * u - n * v, p.c + n * u + k * v]; });
+  let onWay = 0;
+  for (const p of all) {
+    const h = houses[p.house], [x, y] = local(h, p.s, p.c);
+    assert.ok(Math.abs(x) < 0.01 && Math.abs(Math.abs(y) - (h.w + p.d) / 2) < 0.01, 'against its house, the whole of it to one side');
+    for (const [s, c] of corners(p)) {
+      const at = placeAt(wrapS(s), c);
+      assert.ok(at.kind !== 'house' && at.kind !== 'water' && at.kind !== 'deck' && at.kind !== 'sport' && at.water < -1.5, `a garden's corner on ${at.kind} at ${s.toFixed(0)}, ${c.toFixed(0)}`);
+      if (at.kind === 'path') onWay++;
+    }
+  }
+  assert.ok(onWay < 0.002 * 9 * all.length, `${onWay} of ${9 * all.length} places on a way`);
+  let shared = 0;
+  for (let i = 0; i < by.length; i++) for (let j = i + 1; j < by.length && by[j].s - by[i].s < 70; j++) {
+    for (const [a, b] of [[by[i], by[j]], [by[j], by[i]]]) if (corners(b, 0.96).some(([s, c]) => { const [x, y] = local(a, s, c); return Math.abs(x) < a.l / 2 - 0.4 && Math.abs(y) < a.d / 2 - 0.4; })) { shared++; break; }
+  }
+  assert.ok(shared <= 0.004 * all.length, `${shared} pairs of gardens in one place`);   // a corner, where two rows of houses meet at a slant
 });
 
 test('every reach is its own: towns by the deck and overhead, farms, forest, lakes; and the same every time', async () => {

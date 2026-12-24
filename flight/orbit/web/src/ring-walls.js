@@ -198,7 +198,7 @@ const FRAGMENT = /* glsl */ `
     wear = 0.92 + 0.1 * vnoise(vec2(x * 0.021, h * 0.05)) + 0.08 * vnoise(vec2(x * 0.17, h * 0.012));
   #endif
     vec3 albedo = stone * wear, emit = vec3(0.0), nn = n;
-    float shade = 1.0, glass = 0.0, leaf = 0.0;
+    float shade = 1.0, glass = 0.0, leaf = 0.0, hush = 0.0;                                        // hush: how far in under an arch the leaves are, out of the light
 
     if (part > 3.5 && part < 4.5) {
       // A sealed block's front, or a side of it: x metres from its middle, w half its width.
@@ -339,6 +339,7 @@ const FRAGMENT = /* glsl */ `
         albedo = mix(albedo, stone * 1.2, edge(abs(a - 0.6) - 0.6, p1) * step(14.0, h));
         albedo = mix(albedo, mix(stone * 0.5, vec3(0.05, 0.095, 0.028), 0.75), in_);
         leaf = max(in_ * 0.8, grown);
+        hush = in_ * (1.0 - grown);
         shade = mix(1.0, reach, in_);
         emit += uGlow * night * in_ * (0.25 + 0.75 * hash12(vec2(floor(x / BAY), 17.0))) * exp(-abs(q.y - 3.0) * 0.16);
       } else if (h < ${f(AIR_TOP + 2)}) {
@@ -358,6 +359,7 @@ const FRAGMENT = /* glsl */ `
         if (h < 336.0) {
           float deg = floor(x / DEGREE), wide = n.y > 0.0 ? -1.0 : 1.0;                                // which wall: 1 the one at +y
           bool green = gardenArch(x, wide);
+          float which = hash12(vec2(deg, 21.0 + wide)), every = which < 0.2 ? 25.2 : which < 0.74 ? 36.0 : 72.0;     // m from one gallery to the next: close, or as most, or one tall hall over another
           vec2 q = vec2(cell(x, DEGREE), h);
           float a = max(arch(q, ARCH_W, ARCH_H), SILL - h), in_ = edge(a, p1), many = smoothstep(9.0, 30.0, p1);
           in_ = mix(in_, 0.76 * smoothstep(SILL - p1, SILL + p1, h) * (1.0 - smoothstep(ARCH_H - p1, ARCH_H + 40.0 + p1, h)), many);   // from far off, their mean
@@ -410,7 +412,7 @@ const FRAGMENT = /* glsl */ `
               back = 1.0;
               clear_ = 1.0 - sash;
             } else {
-              vec2 bars_ = leads(b, 0.05, 36.0, px, py);
+              vec2 bars_ = leads(b, 0.05, every, px, py);
               vec4 inn = rooms(b, deg * 7.0 + wide, px, py);
               float solid_ = max(bars_.x, bars_.y);
               bay = mix(vec3(0.02, 0.024, 0.03), mix(vec3(0.15, 0.135, 0.11), mix(vec3(0.44, 0.39, 0.31), vec3(0.03, 0.036, 0.042), inn.a), bars_.y), solid_);
@@ -419,12 +421,13 @@ const FRAGMENT = /* glsl */ `
               clear_ = 1.0 - solid_;
             }
             if (wide > 0.0) {                                                                         // on the wall that faces the Sun, plants hang from every gallery, behind the glass
-              float bars_h = leads(b, 0.05, 36.0, px, py).x;
+              float bars_h = leads(b, 0.05, every, px, py).x;
               float hang = 0.16;
               vec3 leafy = CLIMBER * 1.1;
               if (py < 14.0) {
-                float below = 36.0 - mod(b.y - 66.0 - 3.6, 36.0), drop = 15.0 * vnoise(vec2(b.x * 0.21 + deg * 9.0, floor((b.y - 69.6) / 36.0) * 5.3)) * (0.2 + 0.7 * vnoise(vec2(b.x * 0.9, deg)) + 0.35 * vnoise(vec2(b.x * 3.1, deg)));
-                hang = mix(edge(below - drop, py + 0.6), hang, smoothstep(5.0, 14.0, py));
+                float flr = floor((b.y - 69.6) / every), lush = smoothstep(0.3, 0.8, hash12(vec2(flr + 5.0, deg + 7.0)));                       // some galleries are gardens, and some are not
+                float below = every - mod(b.y - 69.6, every), drop = 22.0 * lush * vnoise(vec2(b.x * 0.21 + deg * 9.0, flr * 5.3)) * (0.2 + 0.7 * vnoise(vec2(b.x * 0.9, deg)) + 0.35 * vnoise(vec2(b.x * 3.1, deg)));
+                hang = mix(edge(below - drop, py + 0.6) * step(0.4, drop), hang, smoothstep(5.0, 14.0, py));
                 if (hang > 0.0 && p1 < 4.0) leafy = CLIMBER * (0.55 + 1.1 * mix(leaves(b * 1.0), 0.5, smoothstep(1.0, 4.0, p1)));
               }
               hang *= step(66.0, b.y) * (green ? 0.0 : 1.0) * (1.0 - bars_h);
@@ -519,7 +522,7 @@ const FRAGMENT = /* glsl */ `
 
     if (leaf > 0.0) {
       float g = p1 < 2.2 ? mix(leaves(vec2(x, h) * 1.7), 0.5, smoothstep(0.5, 2.2, p1)) : 0.5, k = smoothstep(0.15, 0.75, leaf + (g - 0.5) * 0.7 * (1.0 - smoothstep(0.5, 2.0, p1)));
-      albedo = mix(albedo, mix(vec3(0.035, 0.075, 0.02), vec3(0.1, 0.15, 0.04), g), k);
+      albedo = mix(albedo, mix(vec3(0.035, 0.075, 0.02), vec3(0.1, 0.15, 0.04), g) * (1.0 - 0.8 * hush), k);
       nn = normalize(nn + (way * (vnoise(vec2(x * 1.3 + 5.0, h * 1.3)) - 0.5) + up * (g - 0.35)) * k * 0.9);
     }
     float lit_ = vis * shade;
@@ -598,11 +601,14 @@ function town(G, side, tier) {
     slab(c, c.s0, c.s1, c.depth, foot, c.top, before, after, false);
     if (c.crown && tier > 0) slab(c, c.s0 + c.crown.inset, c.s1 - c.crown.inset, c.crown.depth, c.top, c.crown.top, before, after, true);
   }
-  for (let i = 0; i < n; i++) {   // the wall behind them, from the cornice or from the block's roof
-    const c = cells[i], before = cells[(i + n - 1) % n], after = cells[(i + 1) % n], w = (c.s1 - c.s0) / 2, y = side * c.plane;
-    const h0 = c.depth > 0 ? c.top : WALL_FOOT, cell = (u) => [u, w, c.depth, own(c)];
-    G.quad([P(c.s0, y, h0), P(c.s1, y, h0), P(c.s1, y, TALL), P(c.s0, y, TALL)], inward, [[c.s0, h0, PART.wall], [c.s1, h0, PART.wall], [c.s1, TALL, PART.wall], [c.s0, TALL, PART.wall]],
-      [cell(-w), cell(w), cell(w), cell(-w)], [...rel(c, 0, before), ...rel(c, 0, after)], c.stone);
+  for (let i = 0; i < n; i++) {   // the wall behind them, from the cornice or from the block's roof, in pieces short enough to keep to the curve: 240 m in one would leave the cornice by 1.4 m in its middle
+    const c = cells[i], before = cells[(i + n - 1) % n], after = cells[(i + 1) % n], w = (c.s1 - c.s0) / 2, y = side * c.plane, m = Math.ceil((c.s1 - c.s0) / (1.6 * BAY));
+    const h0 = c.depth > 0 ? c.top : WALL_FOOT - 0.4, cell = (u) => [u, w, c.depth, own(c)];
+    for (let j = 0; j < m; j++) {
+      const u0 = -w + (2 * w * j) / m, u1 = -w + (2 * w * (j + 1)) / m, a = c.s0 + w + u0, b = c.s0 + w + u1;
+      G.quad([P(a, y, h0), P(b, y, h0), P(b, y, TALL), P(a, y, TALL)], inward, [[a, h0, PART.wall], [b, h0, PART.wall], [b, TALL, PART.wall], [a, TALL, PART.wall]],
+        [cell(u0), cell(u1), cell(u1), cell(u0)], [...rel(c, 0, before), ...rel(c, 0, after)], c.stone);
+    }
   }
 }
 

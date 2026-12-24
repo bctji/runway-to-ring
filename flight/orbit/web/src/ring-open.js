@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { Houses, OneOffs } from './ring-built.js';
 import { gamesMesh } from './ring-games.js';
+import { Gardens } from './ring-gardens.js';
 import { Ground } from './ring-ground.js';
 import { hullMesh } from './ring-hull.js';
 import { Life } from './ring-life.js';
@@ -17,14 +18,14 @@ import { skylineAt } from './ring-wall-plan.js';
 import { wallMesh } from './ring-walls.js';
 
 // What each graphics tier (quality.js) draws of it. map: the land's maps, samples round the band by across it; ground:
-// a patch's cells along and across at its three levels, groundFar: where one gives way to the next, m; trees and houses:
-// the most drawn at once, treeFar and houseFar how far off, treeShades and shadeFar the same of their shadows on the ground,
+// a patch's cells along and across at its three levels, groundFar: where one gives way to the next, m; trees, houses and gardens:
+// the most drawn at once, treeFar, houseFar and gardenFar how far off, treeShades and shadeFar the same of their shadows on the ground,
 // treeSize the side of a tree's picture, treeShare how much of the woods is drawn; lamps: one in so many of the ways' lamps; round: how finely round things are cut;
 // lifeFar: how far off what moves on the land is drawn, m; birds: whether there are any.
 export const OPEN_TIERS = {
-  low: { level: 0, map: [4096, 128], ground: [[14, 12], [6, 5], [2, 1]], groundFar: [400, 1300], trees: 1100, treeFar: 620, treeSize: 48, treeShades: 300, treeShare: 0.4, houses: 220, houseFar: 1200, shadeFar: 400, lamps: 2, along: 360, round: 8, lifeFar: 1200, birds: false },
-  medium: { level: 1, map: [8192, 256], ground: [[36, 30], [14, 12], [4, 3]], groundFar: [600, 1700], trees: 7000, treeFar: 1300, treeSize: 96, treeShades: 1600, treeShare: 0.8, houses: 760, houseFar: 3000, shadeFar: 1300, lamps: 1, along: 720, round: 16, lifeFar: 2600, birds: true },
-  high: { level: 2, map: [8192, 512], ground: [[44, 38], [20, 16], [6, 5]], groundFar: [600, 1800], trees: 16000, treeFar: 1900, treeSize: 128, treeShades: 4000, treeShare: 1, houses: 1300, houseFar: 6000, shadeFar: 2500, lamps: 1, along: 1440, round: 24, lifeFar: 4500, birds: true },
+  low: { level: 0, map: [4096, 128], ground: [[14, 12], [6, 5], [2, 1]], groundFar: [400, 1300], trees: 1100, treeFar: 620, treeSize: 48, treeShades: 300, treeShare: 0.4, houses: 220, houseFar: 1200, gardens: 60, gardenFar: 260, shadeFar: 400, lamps: 2, along: 360, round: 8, lifeFar: 1200, birds: false },
+  medium: { level: 1, map: [8192, 256], ground: [[36, 30], [14, 12], [4, 3]], groundFar: [600, 1700], trees: 7000, treeFar: 1300, treeSize: 96, treeShades: 1600, treeShare: 0.8, houses: 760, houseFar: 3000, gardens: 420, gardenFar: 900, shadeFar: 1300, lamps: 1, along: 720, round: 16, lifeFar: 2600, birds: true },
+  high: { level: 2, map: [8192, 512], ground: [[44, 38], [20, 16], [6, 5]], groundFar: [600, 1800], trees: 16000, treeFar: 1900, treeSize: 128, treeShades: 4000, treeShare: 1, houses: 1300, houseFar: 6000, gardens: 900, gardenFar: 1500, shadeFar: 2500, lamps: 1, along: 1440, round: 24, lifeFar: 4500, birds: true },
 };
 OPEN_TIERS.ultra = { ...OPEN_TIERS.high, ground: [[60, 52], [26, 22], [8, 6]], groundFar: [800, 2400], trees: 30000, treeFar: 2600, treeSize: 160, treeShades: 8000 };
 
@@ -77,10 +78,11 @@ export class OpenRing {
     this.ground = new Ground(this.light, this.maps, q, tier);
     this.trees = new Trees(this.light, land, q, tier);
     this.houses = new Houses(this.light, this.maps, q, tier);
+    this.gardens = new Gardens(this.light, this.maps, q, tier);
     this.ones = new OneOffs(this.light, q, tier);
     this.life = new Life(this.light, q, tier);
     this.still = [hullMesh(this.light, this.maps, around, tier), wallMesh(this.light, this.maps, around, tier), gamesMesh(this.light, this.maps, tier), lampPoints(this.light, pixelRatio, { every: q.lamps, along: q.along })];
-    this.group.add(this.ground.group, this.trees.mesh, this.trees.shade, this.houses.mesh, this.houses.shade, this.ones.group, this.life.group, ...this.still);
+    this.group.add(this.ground.group, this.trees.mesh, this.trees.shade, this.houses.mesh, this.houses.shade, this.gardens.mesh, this.ones.group, this.life.group, ...this.still);
     // Where the eye is in the Ring's frame is asked as the picture is about to be drawn: others move the camera, by
     // moving the Ring, after ring.update has placed it (deck-view.js). three.js calls this first of all in a render.
     const own = this.group.updateMatrixWorld.bind(this.group);
@@ -108,6 +110,7 @@ export class OpenRing {
     this.ground.refresh(this.eye);
     this.trees.refresh(this.eye, ahead, cos);
     this.houses.refresh(this.eye);
+    this.gardens.refresh(this.eye);
     this.ones.refresh(this.eye);
     this.life.refresh(this.eye, this.light.uTime.value);
   }
@@ -133,6 +136,7 @@ export class OpenRing {
     this.ground.dispose();
     this.trees.dispose();
     this.houses.dispose();
+    this.gardens.dispose();
     this.ones.dispose();
     this.life.dispose();
     for (const m of this.still) { m.geometry.dispose(); m.material.dispose(); }

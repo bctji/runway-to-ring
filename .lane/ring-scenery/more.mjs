@@ -1,4 +1,5 @@
 export default {
+  hallout: { eyeP: [3300, -1150, 5000], atP: [2560, -560, 4330], up: 'floor', sunAt: 0, sun: 40, about: 'outside, by the hangars hall' },
   towers: { eye: [1000, 130, 120], at: [860, 470, 120], up: 'floor', sunAt: 900, sun: 40, about: 'the blocks on the sunny wall, 350 m off' },
   towers2: { eye: [7400, 330, 90], at: [7300, 470, 105], up: 'floor', sunAt: 7300, sun: 45, about: 'the blocks 140 m off' },
   towersnight: { eye: [7400, 330, 90], at: [7300, 470, 105], up: 'floor', sunAt: 7300, sun: 175, about: 'the blocks 140 m off, at night' },

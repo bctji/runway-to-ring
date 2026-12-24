@@ -49,6 +49,11 @@ M.push(
   ['a wood with a wall for an edge', 'ring-wood.js', 'const edge = smooth(0, 0.07, col.wooded(c))', 'const edge = 1', 'a wood steps down'],
   ['trees sprinkled over the meadows', 'ring-wood.js', 'u < 0.008 + 0.3 * v', 'u < 0.045', 'a wood steps down'],
 );
+M.push(
+  ['gardens over the lane', 'ring-garden-plan.js', 'if (a * a + b * b < q.r2) return false;', '', 'a garden lies behind'],
+  ['gardens in the next house', 'ring-garden-plan.js', 'if (Math.abs(x * o.cos + y * o.sin) < o.x && Math.abs(y * o.cos - x * o.sin) < o.y) return false;', '', 'a garden lies behind'],
+  ['gardens on the street side', 'ring-garden-plan.js', "const back = turnedAbout(h) ? 1 : -1", "const back = turnedAbout(h) ? -1 : 1", 'a garden lies behind'],
+);
 const only = process.argv[2];
 const run = async ([what, file, a, b, test, suite = 'ring-land'], i) => {
   const dir = `${tmp}${i}`;
