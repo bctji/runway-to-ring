@@ -15,9 +15,11 @@ import { ACT, ACTS, CALLS_OUT, DONE_OUT, END, NERVE, NERVE_NO, NERVE_OUT, NerveN
 import { ASKS, FIELDS, JOB, JOBS, JOB_OUT, JOB_ROWS_OUT, KEPT, MARKS, ROWS, WAYS, beginJob, gotWords, jobOf, keepDone, lineOf, loadLog, nextJob, readLog, rowOf, saidOf } from '../src/game-jobs.js';
 import { moments, reelOf } from '../src/game-reel.js';
 import { noteOf } from '../src/game-sound.js';
+import { HELP_PAGES } from '../src/input.js';
 import { SCENE, handsFor } from '../src/scenes-cards.js';
 import { alongLine, ontoLine, player } from './player.mjs';
 
+const HELP = JSON.stringify(HELP_PAGES).match(/"[^"]*"/g).map((w) => w.slice(1, -1));
 const here = dirname(fileURLToPath(import.meta.url)), require = createRequire(import.meta.url);
 const built = resolve(process.env.ORBIT_CORE || join(here, '..', '..', 'build-wasm', 'orbit_core.js'));
 const noCore = !existsSync(built) && `no module at ${built}: build it first`;
@@ -87,8 +89,13 @@ test('jobs.json is whole, its words are few, and a job that asks for what there 
     }
     assert.equal(j.rows.every((r) => r.length === FIELDS && r.every(Number.isFinite)), true, j.name);
     assert.equal(jobOf(j.id), j);
+    // its keys are keys there are, and few
+    const keys = j.keys.flatMap(([k]) => k.split(' '));
+    assert.ok(keys.length <= 6 && new Set(keys).size === keys.length, `${j.name}: ${keys}`);
+    for (const k of keys) assert.ok(HELP.some((w) => w.split(/[ ,·]+/).includes(k)), `${j.name}: ${k} is on no page of the help`);
+    assert.ok(j.touch === null || /^[A-Z].*[.]$/.test(j.touch), j.name);
   }
-  const good = { id: 'x', no: 99, name: 'X', where: 'here', minutes: 1, scene: 'runway', text: ['A.', 'B.'], asks: [{ must: 0, ask: 'up', over: 5, line: 'up', words: 'up' }, { may: true, ask: 'mach', mach: 1, words: 'fast' }, { kept: true, ask: 'unsaved', words: 'alone' }] };
+  const good = { id: 'x', no: 99, name: 'X', where: 'here', minutes: 1, scene: 'runway', text: ['A.', 'B.'], keys: [['S', 'pulls']], touch: null, asks: [{ must: 0, ask: 'up', over: 5, line: 'up', words: 'up' }, { may: true, ask: 'mach', mach: 1, words: 'fast' }, { kept: true, ask: 'unsaved', words: 'alone' }] };
   assert.equal(readLog({ jobs: [good] })[0].rows[0].join(), '1,0,0,5,0,0,0,0,0');
   const but = (change) => { const j = structuredClone(good); change(j); return () => readLog({ jobs: [j] }); };
   assert.throws(but((j) => { j.asks[0].ask = 'fly'; }), /no asking for "fly"/);
@@ -100,6 +107,8 @@ test('jobs.json is whole, its words are few, and a job that asks for what there 
   assert.throws(but((j) => { delete j.asks[0].line; }), /no line/);
   assert.throws(but((j) => { j.scene = 'moon'; }), /no start point called moon/);
   assert.throws(but((j) => { j.text = ['One.']; }), /two sentences/);
+  assert.throws(but((j) => { j.keys = [['S']]; }), /its keys/);
+  assert.throws(but((j) => { delete j.touch; }), /no touch/);
   assert.throws(but((j) => { j.asks.push({ keep: true, ask: 'time', within: 5, words: 'soon' }); }), /nothing to say when it is broken/);
   assert.throws(() => readLog({ jobs: [good, good] }), /twice/);
   assert.throws(() => rowOf({ ask: 'up', over: 1, words: 'w', must: 0, may: true, line: 'l' }, 'there'), /there: one of/);

@@ -53,8 +53,9 @@ test('from the title by one key into the first job; its name goes, the hands are
     assert.equal(await text('#job h2'), JOBS[0].name);
     assert.match(await text('#job p'), new RegExp(JOBS[0].text[0].slice(0, 30)));
     assert.equal(await core(() => document.querySelector('#job').classList.contains('shown') && Math.round(window.orbitSketch.core.s.auto) === 0 && window.orbitSketch.core.job.now === 1), true);
-    await run(3.4);
-    assert.equal(await core(() => document.querySelector('#job').classList.contains('shown')), false, 'the name stands three seconds');
+    assert.deepEqual(await p.$$eval('#job kbd', (all) => all.map((k) => k.textContent)), JOBS[0].keys.flatMap(([k]) => k.split(' ')), 'every key it needs is on the card');
+    await run(4.2);
+    assert.equal(await core(() => document.querySelector('#job').classList.contains('shown')), false, 'the name stands four seconds');
     assert.equal(await text('#statusline'), JOBS[0].asks[0].line);
     assert.match(await text('#hint'), /S lifts the nose/, 'on the wheels the hint is how to fly it');
     // and it rolls by itself, the drive at full: one key lifts it

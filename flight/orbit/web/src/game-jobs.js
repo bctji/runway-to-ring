@@ -46,11 +46,12 @@ export function readLog(log) {
   const seen = new Set();
   return log.jobs.map((job) => {
     const where = job.id || job.name || 'a job with no name';
-    for (const k of ['id', 'no', 'name', 'where', 'minutes', 'scene', 'text', 'asks']) if (job[k] === undefined) throw new Error(`jobs.json, ${where}: no ${k}`);
+    for (const k of ['id', 'no', 'name', 'where', 'minutes', 'scene', 'text', 'keys', 'touch', 'asks']) if (job[k] === undefined) throw new Error(`jobs.json, ${where}: no ${k}`);
     if (seen.has(job.id)) throw new Error(`jobs.json: ${job.id} twice`);
     seen.add(job.id);
     if (!Object.hasOwn(SCENE, job.scene)) throw new Error(`jobs.json, ${where}: no start point called ${job.scene}`);
     if (job.text.length !== 2) throw new Error(`jobs.json, ${where}: the dispatcher says two sentences`);
+    if (!job.keys.length || job.keys.some((k) => k.length !== 2 || k.some((w) => typeof w !== 'string' || !w))) throw new Error(`jobs.json, ${where}: its keys, each with what it does`);
     if (job.asks.length > ROWS) throw new Error(`jobs.json, ${where}: ${job.asks.length} askings, and there is room for ${ROWS}`);
     const rows = job.asks.map((q, i) => rowOf(q, `${where}, asking ${i + 1}`));
     if (!rows.some((r) => r[1] === 0)) throw new Error(`jobs.json, ${where}: nothing to do`);
