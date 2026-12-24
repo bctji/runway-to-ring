@@ -71,6 +71,7 @@ const double LOW_OVER = 12, DOWN_LEAST = 0.8;        // m under the wheels, and 
 const double SOFTLY = 1.0;                           // s: and in its last metres the sink falls with the height, a metre a second for each metre over this
 const double DIVES = 1.0, GLIDE_FLARE = 8.0;         // rad of path steeper for all of that speed that is missing; and the flare's m/s2 with only the speed to pay for it
 
+const double TAIL_MOST = -2.5, TAIL_LEAD = 0.2;      // m, and s: how low the bells may swing under a craft just off the ground, counted so far ahead; at three metres under it is a wreck
 const double ROLL_FAST = 20, ROLL_SKID = 5 * D2R, ROLL_NOSE = -1.0 * D2R, ROLL_TAIL = 2.6;   // m/s, and the skid or the lean, the pitch, and m of tail in the runway, past which a craft on its wheels is going over
 
 // ---- chosen: the steps of the look ahead ---------------------------------------------------------
@@ -739,6 +740,12 @@ bool pilotFliesOn(State s) {
     return judge(s, localOf(s), 1e9).good;
 }
 
+// Whether the tail has room as the nose comes up: near the ground a hard pull swings it down at ten metres a second, faster than
+// the look ahead has it stopped.
+bool tailHasRoom(const State& s, const Local& L) {
+    return L.alt > 30 || L.alt - groundHeight(V3{0, 0, 0}) + tail(irot(s.q, L.up)) - TAIL_LEAD * TAIL * std::fmax(0.0, s.w.y) > TAIL_MOST;
+}
+
 // ---- who flies ----------------------------------------------------------------------------------
 
 int silentFor(const State& s, const Local& L) {
@@ -925,7 +932,8 @@ void guardPilot(State& s, const Local& L, double* throttle) {
     k.low = now.look.low;
     k.keep = std::fmin(floor, keepOf(now.look, a));   // a craft lower than that already, climbing away or let down by a careful hand, is only kept from going lower
     k.hopeless = 0;
-    const long long alone = now.good && !lever ? leftAlone(now.spare, now.look.kind, vectored, L) : 0;
+    const bool swings = L.alt < 30 && s.w.y > 0.05;   // the nose coming up just over the ground: looked at every step
+    const long long alone = now.good && !lever && !swings ? leftAlone(now.spare, now.look.kind, vectored, L) : 0;
     if (alone > 0) {   // far enough: whatever the hands do, the recovery still works when it looks again
         k.next = s.n + alone;
         pilotFlies(s, L, throttle);
@@ -939,8 +947,9 @@ void guardPilot(State& s, const Local& L, double* throttle) {
     const auto on = [&] { driveFollows(then, power); integrate(then); ++then.n; };
     on();
     Local M = localOf(then);
-    bool safe = judge(then, M, floor).good;
-    if (!safe && then.gear && pilotLands(then, HARD, SCRAPE)) return;
+    const bool room = tailHasRoom(then, M) || !tailHasRoom(s, L);   // (without it already, by a rotation on the runway, no use in taking it)
+    bool safe = judge(then, M, floor).good && room;
+    if (!safe && room && then.gear && pilotLands(then, HARD, SCRAPE)) return;
     // Tumbling, a hair decides which way round a recovery goes, and one that starts right at such an edge may go the other way
     // than it was judged by. There the hands are followed a little further, and the craft is taken before the edge.
     if (safe && vectored && now.look.kind != CALM) {

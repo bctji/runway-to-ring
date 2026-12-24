@@ -94,6 +94,12 @@ and the open Ring. `tools/moments.mjs` is in the tree; its baseline pictures are
 9. The link to the updated page when it is ready, at the highest quality (21:47, 21:50).
 10. This file, kept current (asked four times), so that nothing is lost when a session's memory is summarised or its machine goes.
 
+11. (2026-12-24) Pictures and screenshots into the chat, as the work goes: they cannot look into this machine.
+12. (2026-12-24) **The Ring's air deep and thickening all the way down, "magic", almost vacuum at the top and full at the floor, and an
+   autoland that solves the way down in real time through it.** `handoff/DEEP_AIR.md` has the idea, the decisions and who does what.
+13. (2026-12-24) **Real sonic booms, every time Mach 1 is passed upward: a nose boom and a tail boom like the Space Shuttle's, that are
+   heard and that look as if something went off.** `handoff/BOOM.md` has what is wanted.
+
 Still open from November: a public repository of its own, `runway-to-ring`. The owner said yes. Only the owner can create it,
 in a form that the `offer_new_repository` tool shows them; then push `orbit-standalone:main` to it.
 
