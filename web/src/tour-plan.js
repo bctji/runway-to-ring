@@ -145,7 +145,7 @@ export const STAGES = {
   dock: {
     enter: { commands: ['dock'], warp: 100 },
     title: 'To the Ring',
-    warp: (s) => (s.dockRange > 2500 ? 100 : s.dockRange > 400 ? 25 : s.dockRange > 60 ? 10 : 4),   // the last three hundred metres are five minutes: here, three quarters of one
+    warp: (s) => (s.dockRange > 2500 ? 100 : s.dockRange > 400 ? 25 : s.dockRange > 60 ? 10 : s.docked ? 2 : 4),   // the last three hundred metres are five minutes: here, three quarters of one. Docked, no faster: the way down would miss its daylight
     view: (s) => (s.dockRange < 700 && !s.docked ? 'from the Ring' : null),
     text(s) {
       switch (s.dockPhase) {
