@@ -1,0 +1,29 @@
+// skyline.h — skyline.cpp's part for the rest of the core: the towers (orbit_skyline.h) as a thing to be flown into.
+#pragma once
+
+#include "internal.h"
+
+namespace oc {
+
+// Axes that stay with the start point: east, north and up there, from the ground under it. The towers stand up along the last, as
+// the page draws them: a quarter of a degree off their own plumb line, at the furthest.
+V3 fromStart(V3 place);                     // of a place, Earth-fixed
+V3 alongStart(V3 way);                      // of a way, Earth-fixed
+V3 earthFixed(V3 x, double t);              // of a thing in the core's own axes, at a time
+
+struct Posed { V3 at, x, y, z; };           // a craft in those axes: its centre of mass, and its nose, right wing and belly ways
+
+int townAbout(V3 at, double within);        // the downtown whose towers may stand within so many m of here over the ground; -1 none
+double townTall(int town);                  // m: the top of its tallest, over the start point's level
+double clearOfTowers(int town, const Posed& craft, double most);   // m from the nearest of the craft's outermost points to the nearest wall or roof, under nought inside; no more than `most`, and never more than it is
+double overRoofs(int town, V3 at, V3 v, double within, double side, double over);   // how steep the way has to be, height over distance, to pass this much over whatever tower stands in it within so many m and no further off to the side than that; 0 with none
+bool amongTowers(int town, V3 at, double within, double over);   // whether one stands this near on any side, higher than here less this much
+bool hitsTower(const State& s);
+double treetops(V3 at);                     // m: how high the houses and the trees may stand here
+
+// groundHeight (internal.h) is the ground's own height, the host's if it has given one (oc_ground_by).
+bool hillsThere();                          // whether it has
+double hillsMost();                         // m: and the highest of it
+void skylineReset(const Site& at);          // the towers, for a start point
+
+}   // namespace oc

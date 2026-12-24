@@ -2521,6 +2521,15 @@ not bear (over 6.5 m/s of sink; the gear breaks at 8), a wing or the tail about 
 still a dive. A landing never flared, or 25° banked, it sets down itself. On its wheels the craft is the pilot's, but that it
 cannot be stood on its nose, sat on its tail or skidded over a wing.
 
+**What stands.** The Earth here is smooth, but not bare: from the air one sees the downtowns of Dallas, Fort Worth and Las Colinas, 136 towers to 231 m,
+and round the field sheds, houses and trees to 13 m. The towers are solid (`core/skyline.cpp`): a craft flown into one is a wreck. With the guard on it cannot be. The
+recovery climbs over what stands in its way, as steeply as that takes, and the look ahead follows its path past every wall and roof
+near it, with the craft's own outline; so fly at a tower as hard as you like, and half a second before the wall the craft is hauled up over the roof. Fly
+between them, down a street forty metres wide, and nobody minds: that is a stunt, not a crash. With the wheels up the craft is kept over the tops of the
+trees and the houses as well, but on the field's own ground; those are not solid, and without the guard one flies through them.
+For a host whose Earth has hills there is a door (`oc_ground_by`): it gives the ground's height at a place, and the wheels, the wreck and the
+guard go by it. This page has none to give. Tried with a made-up range of 1,800 m peaks, the craft came through it as it does between towers.
+
 **A crew called in trouble.** Space in a dive used to be a wreck as often as not, for a crew holds the attitude it is handed. With
 the guard on, the crew waits while the craft is brought level, and is watched as the pilot was until the ground is out of its
 reach. A crew that begins its own flight is left alone, to the bit.
@@ -2542,6 +2551,11 @@ seconds, a stick anywhere, the throttle shut, wide open, the stick held forward:
 | landings that crash without it: 5 and 7° never flared, the nose pushed down at the last, 25° of bank | down at 1.7 to 2.8 m/s |
 | rolling out with everything thrown about, 80 times | 55 go over without it, none with it |
 | a good pilot, light and heavy, 33 flights: level at 30, 12 and 8 m and 200 m/s, dives at 20 and 45° pulled out 60 m up, banked 75° at 40 m, approaches flared, touches at 5.5 and 6 m/s, take-offs pulled hard | never met it, and flew to the bit as without it |
+| flown at a tower, under its roof, at 60 to 460 m/s: 30 flights without the guard, 60 with it | 24 crashed; none, 3.80 m from a wall at the least, taken 0.6 s before it on the mean |
+| a child at the keys among the towers, 24 without, 48 with | 23 crashed; none, 5.78 m from a wall at the least |
+| slowly among them, in thrust vectoring, 30 | none crashed, 6.25 m |
+| down the streets of Dallas between the towers, by a hand that can, 24 | never met it, 6.46 m from a wall at the least |
+| through the made-up mountains, 16 without, 24 with | 15 crashed; none, 2.79 m over them at the least |
 | given back | the turn changes by 69 °/s² at the most, the load by 1.0 g in the next tenth of a second |
 
 **What it costs.** Nothing it can help far from the ground: it works out how long hands could take to use up the height that is
@@ -2550,8 +2564,8 @@ decide which way round a recovery goes, it looks at every step: some 56 µs a st
 flight, where the step alone takes 4 µs.
 
 **What it does not do.** Gusts it cannot know, only leave room for. With no thrust left it glides the craft down to the softest
-arrival there is, and says that it cannot save everything. It asks for the ground's height at a place through one function,
-which is nought everywhere today; mountains would need it to turn away as well as up (`INVARIANTS.md`, GK1 to GK11).
+arrival there is, and says that it cannot save everything. What stands in the way it goes over, never round, so at a tower it takes
+the craft a little sooner than a turn away would need (`INVARIANTS.md`, GK1 to GK11).
 
 **Near the Ring** (`core/ring_guard.cpp`; the same switch, the same signs). Within 8 km of its centre, and from as far out as the craft
 comes in from in forty seconds, it is the Ring it keeps the craft off, open or roofed: the floor, the rim walls and their terraces, the
