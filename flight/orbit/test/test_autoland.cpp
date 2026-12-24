@@ -1447,7 +1447,7 @@ struct Field { const char* name; double* d; int* i; };
 void fieldsOf(oc::AutolandState& k, std::vector<Field>& f) {
     auto D = [&](const char* n, double* p) { f.push_back({n, p, nullptr}); };
     auto I = [&](const char* n, int* p) { f.push_back({n, nullptr, p}); };
-    I("phase", &k.phase); I("refused", &k.refused); I("pad", &k.pad); I("chosen", &k.chosen); I("waved", &k.waved); I("calm", &k.calm); I("wild", &k.wild); I("out", &k.out); I("leaving", &k.leaving); I("manner", &k.manner); D("from", &k.from); D("prop0", &k.prop0); D("tau", &k.tau); D("level", &k.level);
+    I("phase", &k.phase); I("refused", &k.refused); I("pad", &k.pad); I("chosen", &k.chosen); I("waved", &k.waved); I("calm", &k.calm); I("wild", &k.wild); I("seek", &k.seek); I("solves", &k.solves); I("held", &k.held); I("way.n", &k.way.n); D("way.t0", &k.way.t0); D("way.end", &k.way.end); D("way.cost", &k.way.cost); D("way.stiff", &k.way.stiff); D("air.mass", &k.air.mass); D("air.wind0", &k.air.wind[0]); D("air.wind1", &k.air.wind[1]); D("solveNext", &k.solveNext); D("solvedAt", &k.solvedAt); D("moved", &k.moved); D("wayDv", &k.wayDv); I("out", &k.out); I("leaving", &k.leaving); I("manner", &k.manner); D("from", &k.from); D("prop0", &k.prop0); D("tau", &k.tau); D("level", &k.level);
     for (int j = 0; j < 3; ++j) { D("off", &k.off[j]); D("offV", &k.offV[j]); D("offA", &k.offA[j]); D("fb", &k.fb[j]); }
     D("last.x", &k.last.x); D("last.y", &k.last.y); D("last.z", &k.last.z); D("att.w", &k.att.w); D("att.x", &k.att.x); D("att.y", &k.att.y); D("att.z", &k.att.z);
     D("turn.x", &k.turn.x); D("turn.y", &k.turn.y); D("turn.z", &k.turn.z); I("turning", &k.turning);
@@ -1455,6 +1455,8 @@ void fieldsOf(oc::AutolandState& k, std::vector<Field>& f) {
     I("side", &k.side); I("coasted", &k.coasted); I("planSolves", &k.planSolves); I("planFails", &k.planFails); I("planStatus", &k.planStatus);
     I("search", &k.search); I("tries", &k.tries); D("gsA", &k.gsA); D("gsB", &k.gsB); D("gsC", &k.gsC); D("gsD", &k.gsD); D("gsJc", &k.gsJc); D("gsJd", &k.gsJd); D("gsBest", &k.gsBest); D("gsAt", &k.gsAt);
     D("st0", &k.st0); D("sm0", &k.sm0); D("sr0.x", &k.sr0.x); D("sr0.y", &k.sr0.y); D("sr0.z", &k.sr0.z); D("sv0.x", &k.sv0.x); D("sv0.y", &k.sv0.y); D("sv0.z", &k.sv0.z);
+    for (int j = 0; j < oc::WAY_X; ++j) D("way.from", &k.way.from[j]);
+    for (int j = 0; j < oc::WAY_MOST; ++j) for (int i = 0; i < oc::WAY_U; ++i) D("way.u", &k.way.u[j][i]);
     for (int j = 0; j <= oc::PLAN_MAX; ++j) {
         D("plan.t", &k.plan.t[j]); D("plan.z", &k.plan.z[j]);
         if (j < oc::PLAN_MAX) D("plan.sigma", &k.plan.sigma[j]);
@@ -1462,7 +1464,7 @@ void fieldsOf(oc::AutolandState& k, std::vector<Field>& f) {
     }
 }
 void hashCoversTheAutoland() {
-    static_assert(sizeof(oc::AutolandState) == 4384, "autoland_state.h has changed: list its fields in fieldsOf");
+    static_assert(sizeof(oc::AutolandState) == 7144, "autoland_state.h has changed: list its fields in fieldsOf");
     if (!toHold(PROP)) return;
     oc_auto(OC_AUTO_AUTOLAND);
     oc_step(3000);
