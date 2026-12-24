@@ -121,7 +121,7 @@ test('?scene= takes a name or its number, and says so of any other', () => {
   assert.equal(sceneAsked('?scene=hover'), SCENE.hover);
   assert.equal(sceneAsked('?scene=HOVER&q=low'), SCENE.hover);
   assert.equal(sceneAsked('?scene=2'), SCENE.final);
-  for (const bad of ['moon', '', '11', '-1', '2.5', 'constructor', 'toString']) assert.equal(sceneAsked(`?scene=${bad}`), null, bad);
+  for (const bad of ['moon', '', '14', '-1', '2.5', 'constructor', 'toString']) assert.equal(sceneAsked(`?scene=${bad}`), null, bad);
   assert.equal(cardOf(99), null);
 });
 
@@ -242,8 +242,12 @@ test('the menu on a phone: every card on the screen\'s width, by a tap, and from
   try {
     const { p, errors } = await open(browser, '?q=low&walk=floor', { ...devices['iPhone 13'], deviceScaleFactor: 1 });
     await until(p, () => document.body.classList.contains('walking'));
-    await p.evaluate(() => window.orbitSketch.command('scenes'));   // the walk hides the page's buttons on a phone
+    await p.evaluate(() => window.orbitSketch.command('log'));   // the walk hides the page's buttons on a phone
     await until(p, () => document.querySelector('#scenes').classList.contains('shown'));
+    const wide = await p.$$eval('#scenes .log *', (all) => all.filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.left < 0 || r.right > innerWidth + 0.5); }).map((e) => `${e.tagName} ${e.className}`));
+    assert.deepEqual(wide, [], 'the log past the screen\'s edge');
+    assert.doesNotMatch(await p.$eval('#scenes', (e) => e.innerText), /Backspace|Enter|arrows|Shift|Esc/, 'a keyboard\'s words on a phone');
+    await p.evaluate(() => window.orbitSketch.command('places'));
     const off = await p.$$eval('#scenes .card', (all) => all.filter((e) => { const r = e.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth + 0.5 || e.scrollWidth > e.clientWidth + 1; }).map((e) => e.dataset.scene));
     assert.deepEqual(off, [], 'cards past the screen\'s edge');
     assert.doesNotMatch(await p.$eval('#scenes', (e) => e.textContent), /Backspace|Space|Shift|Esc/, 'a keyboard\'s words on a phone');
