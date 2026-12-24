@@ -48,10 +48,11 @@ const double LEAD = 0.10;                      // s: the limits look this far ah
 // ---- free hands (orbit_tv.h) --------------------------------------------------------------------
 const double ONSET = 14 * D2R;                 // rad/s: how much faster than the way can turn at the most load the stick turns the nose, on the wing: how the load comes on
 const double RISE_LATE = 3.0;                  // 1/s: the stick's second half comes on slower than its first, so that a tap at speed is a nudge and not a jolt
-const double WALL_FROM = 31 * D2R, WALL_END = 37 * D2R, WALL_GAIN = 5.0;   // the stick heavy at the stall: the attack brought up to the first, and from there to the second only so fast:
+const double WALL_FROM = 16 * D2R, WALL_END = 37 * D2R, WALL_GAIN = 5.0;   // the stick heavy at the stall: the attack brought up to the first, and from there to the second only so fast:
 const double WALL_CREEP = 0.5 * D2R, WALL_SLOW = 9 * D2R, WALL_GIVES = 2.0;   // rad/s, while the wing has a g more than the last to give, and when it has no more than that
 const double RUDDER = 12 * D2R, RUDDER_GAIN = 2.5, SLIP_OUT = 1.2;   // the slip the pedals ask for on the wing, how fast it comes, and how fast it goes when they are let go, 1/s
-const double CALM_ALT = 800, CALM_TAS = 160, CALM_CLIMB = 4;   // m, m/s, m/s: with the wheels down, under all of these and the right way up, free hands are calm; and until a quarter over them
+const double DRIVE_OPEN = 0.02;                // a lever under this is shut, and the drive makes nothing good
+const double CALM_ALT = 800, CALM_TAS = 160;   // m, m/s: with the wheels down, under both of these and the right way up, free hands are calm; and until a quarter over them
 
 double slew(double from, double to, double by) { return from + clampd(to - from, -by, by); }
 double eased(double x) { x = clampd(x, 0, 1); return x * x * (3 - 2 * x); }
@@ -343,9 +344,10 @@ V3 withTheWay(const Local& L, V3 up, double wing) {
     return up * (-flat * clampd(L.pull * tilt / std::fmax(40.0, L.tas * level), -0.4, 0.4)) + V3{0, 0, flat * SLIP_OUT * L.beta};
 }
 
-// The stick heavy where the wing lets go. Brought up to it, a pull stays there, on the best of the wing, as long as that is
-// worth having: so a loop with the stick held back is a loop. Slower, where the wing has less than WALL_GIVES g to give, the
-// nose goes on through it, and the wing lets go. It takes only from what the stick asks.
+// The stick heavy, well before the wing lets go. Brought up to there a pull all but stays there, where the wing gives the most for
+// what it costs, for as long as it has the lift: so a loop with the stick held back is a loop, and not a flop at the top of
+// one. Slower, where the wing has less than WALL_GIVES g to give at its best, the nose goes on through, and the wing lets go.
+// It takes only from what the stick asks.
 void stiffen(const State& s, const Local& L, const Pulls& a, V3* wc) {
     const V3 v = L.vAirBody * (1 / std::fmax(1.0, L.tas));
     if (L.tas < 45 || v.x <= 0) return;
@@ -355,6 +357,16 @@ void stiffen(const State& s, const Local& L, const Pulls& a, V3* wc) {
     const double gives = wingsGive(s, L, 33 * D2R) / G0, slow = WALL_CREEP + (WALL_SLOW - WALL_CREEP) * (1 - eased((gives - WALL_GIVES) / 1.0));
     double over = wc->y * pitch + adds(wc->x, s.w.x, -sign * v.y) + bend - std::fmax(slow, WALL_GAIN * (WALL_FROM - at));
     takeOff(&wc->y, pitch, &over);
+}
+
+// What a pull costs in speed the drive makes good, up to all it has, as long as it is open at all: so the lever says how hard the
+// craft is driven, a loop from level flight comes round, and nobody has to think of the throttle to fly one. It keeps the
+// speed the pull began with; let go, the lever is all there is. Shut, the drive is shut.
+double forThePull(const State& s, const Local& L, double wing, double lever) {
+    if (lever < DRIVE_OPEN || s.tv.stick.y <= 0) return lever;
+    const double attack = std::atan2(std::fabs(L.vAirBody.z), L.vAirBody.x), costs = wingsGive(s, L, attack) * std::sin(attack) * (M_DRY + s.prop) / T_MAX;
+    const double lost = s.tv.pace - L.tas;
+    return std::fmin(1.0, lever + wing * (costs * eased(lost / 10 + 1) + clampd(lost / 30, 0, 1)));
 }
 
 // ---- the law ------------------------------------------------------------------------------------
@@ -385,6 +397,8 @@ void fly(State& s, const Local& L, const Controls& h, double* throttle, bool fre
     const V3 up = irot(s.q, L.up);
     const double wing = free ? onWing(L) : 0, down = free ? OC_HANDS_LOAD_DOWN_G : LOAD_MAX;
     const V3 along = free ? withTheWay(L, up, wing) : V3{0, 0, 0};
+    if (k.stick.y <= 0 || L.tas > k.pace) k.pace = L.tas;
+    if (free) *throttle = forThePull(s, L, wing, *throttle);
     // On the wing the nose is asked round as fast as the way can be turned at the most load, and a little over, which is how
     // fast the load comes on: at speed that is slower than the craft can.
     if (wing > 0) most.y += wing * (std::fmin(most.y, ((k.stick.y < 0 ? down : LOAD_MAX) * G0 + g0) / L.tas + ONSET) - most.y);
@@ -524,13 +538,13 @@ void tvDrive(const State& s, double thrust, V3* push, V3* turn) {
 void tvReset(State& s) { s.tv = TvState{}; }
 
 // A person's step with free hands: or false, where the calm law has it. On the runway, at the Ring and above the air, and low
-// and slow with the wheels down: coming in to land, or just off the runway until it climbs away.
+// and slow with the wheels down: coming in to land, or off the runway until the wheels come up or it is fast.
 static bool freely(State& s, const Local& L, double* throttle) {
     TvState& k = s.tv;
     const bool ground = s.onGround || L.wheels || s.deck.onDeck;
     const double yet = k.calm ? 1.25 : 1;   // so that it does not go to and fro
     const V3 up = irot(s.q, L.up);
-    k.calm = ground || (s.gear && L.alt < CALM_ALT * yet && L.tas < CALM_TAS * yet && L.vs < CALM_CLIMB * (k.calm ? 3 : 1) && -up.z > (k.calm ? 0.5 : 0.7) && std::fabs(L.pitch) < 25 * D2R * yet);
+    k.calm = ground || (s.gear && L.alt < CALM_ALT * yet && L.tas < CALM_TAS * yet && (k.calm ? -up.z > 0.1 || std::fabs(up.x) > 0.7 : -up.z > 0.7 && std::fabs(L.pitch) < 25 * D2R));
     if (k.calm || L.inRing || L.alt > AIR_TOP) {
         if (k.flying) tvYield(s, OC_TV_NO_NONE);
         return false;
@@ -630,7 +644,7 @@ void tvWriteOut(const State& s) {
 void tvHash(const State& s, unsigned& h) {
     const TvState& k = s.tv;
     if (!k.on && !k.flying && !k.free) return;
-    const double v[] = {(double)k.on, (double)k.flying, (double)k.why, (double)k.back, (double)k.hang, (double)k.held, (double)k.free, (double)k.calm, (double)k.step, k.up, k.side, k.twist,
+    const double v[] = {(double)k.on, (double)k.flying, (double)k.why, (double)k.back, (double)k.hang, (double)k.held, (double)k.free, (double)k.calm, k.pace, (double)k.step, k.up, k.side, k.twist,
                         k.stick.x, k.stick.y, k.stick.z, k.hold.w, k.hold.x, k.hold.y, k.hold.z, k.hangAlt, k.lever};
     hashDoubles(h, v, sizeof v / sizeof v[0]);
 }
