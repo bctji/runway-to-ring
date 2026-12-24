@@ -33,7 +33,8 @@ export function rowOf(q, where) {
     if (typeof v !== 'number' || !Number.isFinite(v)) throw wrong(`${name} is no number`);
     return v;
   });
-  const known = new Set(['ask', 'line', 'words', 'mark', 'lost', ...WAYS, ...ASKS[q.ask]]);
+  if (q.tell && !['sink', 'off'].includes(q.tell)) throw wrong(`it cannot tell of its ${q.tell}`);
+  const known = new Set(['ask', 'line', 'words', 'mark', 'lost', 'tell', ...WAYS, ...ASKS[q.ask]]);
   for (const k of Object.keys(q)) if (!known.has(k)) throw wrong(`"${q.ask}" has no "${k}"`);
   if (!q.words) throw wrong('no words for it');
   if (way[0] === 'must' && !q.line) throw wrong('no line to fly it by');
@@ -74,8 +75,10 @@ export function beginJob(core, job) {
 export const MARKS = ['', 'Done', 'Done well', 'Done beautifully'];
 export const clock = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
 
-// What a row has come to, for the end's card: its measure where it has one worth a word.
-export function gotWords(q, got) {
+// What a row has come to, for the end's card: its measure where it has one worth a word. ret: the last landing's readouts, for a row that tells
+// (q.tell) of its sink or of how far off the line it was.
+export function gotWords(q, got, ret = null) {
+  if (q.tell && ret && got !== 0) return q.tell === 'sink' ? `${ret.tdSink.toFixed(1)} m/s` : `${Math.abs(ret.tdOff).toFixed(1)} m off it`;
   switch (q.ask) {
     case 'mach': return got > 0.1 ? `Mach ${got.toFixed(2)}` : '';
     case 'bank': case 'chain': return got > 0 ? points(got) : '';

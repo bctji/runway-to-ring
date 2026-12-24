@@ -9,7 +9,7 @@ import { game } from './game-view.js';
 import { NerveNews, points } from './game-nerve.js';
 import { JOB, JOBS, JOB_OUT, JOB_ROWS_OUT, MARKS, beginJob, clock, gotWords, jobOf, keepDone, lineOf, loadLog, saidOf } from './game-jobs.js';
 import { SkyMark } from './game-mark.js';
-import { reelCamera, reelOf, scratchFor, setUp } from './game-reel.js';
+import { aside, reelCamera, reelOf, scratchFor, setUp } from './game-reel.js';
 import { coach } from './hud.js';
 import { lastTouch } from './replay.js';
 import { ret } from './return-view.js';
@@ -23,7 +23,7 @@ const CSS = `
   #job small { display: block; font: 600 13px/1.4 var(--sans); letter-spacing: 0.14em; text-transform: uppercase; color: var(--target); }
   #job h2 { margin: 2px 0 10px; font: 200 clamp(36px, 4.9vw, 78px)/1.04 var(--sans); letter-spacing: 0.01em; }
   #job p { margin: 0; font: 400 clamp(14.5px, 1.25vw, 18px)/1.5 var(--sans); color: #f0f4f8; max-width: 36em; text-wrap: pretty; }
-  body.naming #readouts { opacity: 0; }
+  body.naming #readouts { opacity: 0; } body.naming #say { visibility: hidden; }
   #ending { position: fixed; inset: 0; z-index: 6; display: none; pointer-events: auto; color: #fff; }
   #ending.shown { display: block; }
   #ending::before { content: ""; position: absolute; inset: 0; background: linear-gradient(to right, rgba(4, 6, 10, 0.86), rgba(4, 6, 10, 0.62) 30%, rgba(4, 6, 10, 0) 62%), linear-gradient(to top, rgba(4, 6, 10, 0.5), rgba(4, 6, 10, 0) 22%); }
@@ -100,9 +100,7 @@ export const log = {
     this.acts = [];
     this.news = new NerveNews();
     this.news.look(core.nerve, core.nerveCalls);
-    this.look = { ...input.look };
     this.named = ctx.now;
-    this.card.classList.toggle('brief', again);
     this.where.textContent = `No. ${job.no} · ${job.where}`;
     this.title.textContent = job.name;
     this.text.textContent = again ? '' : job.text.join(' ');
@@ -167,17 +165,17 @@ export const log = {
     if (!this.result && (now === JOB.done || now === JOB.lost)) {
       const better = now === JOB.done ? keepDone(this.done, this.job.id, { mark: Math.round(j.mark), t: j.t, nerve: j.banked }, () => window.localStorage) : null;
       const stands = this.job.asks.map((_, i) => ({ stands: Math.round(this.rows[`stands${i}`]), got: this.rows[`got${i}`] }));
-      this.result = { j: { ...j }, better, stands };
+      this.result = { j: { ...j }, better, stands, ret: { ...ctx.core.ret } };
       if (better && ctx.sound && ctx.sound.cue) ctx.sound.cue('chime');
     }
     if (this.result && !this.shown && (ctx.s.t >= this.result.j.overT + SETTLE || ctx.s.crashed > 0)) this.show(ctx);
   },
 
-  // The eye comes round to behind the craft while the name stands; a drag, or anybody's own view, has it at once.
+  // The eye, while the reel runs: its shot's.
   pose(ctx) {
     const r = this.reel;
     if (!r) return null;
-    const c = reelCamera(r.shots[r.i], r.set, ctx.core.s, r.t);
+    const seen = reelCamera(r.shots[r.i], r.set, ctx.core.s, r.t), c = window.innerWidth > 900 ? aside(seen, ctx.camera.aspect) : seen;
     r.fov = c.fov;
     this.lens(ctx);
     return { eye: c.eye, target: c.target, up: c.up };
@@ -189,7 +187,7 @@ export const log = {
   show(ctx) {
     const { j, better, stands } = this.result, job = this.job, lost = Math.round(j.now) === JOB.lost, mark = Math.round(j.mark), best = this.done[job.id];
     const rows = job.asks.map((q, i) => ({ q, ...stands[i] })).filter(({ q, stands: st }) => !q.keep || st < 0);
-    const li = ({ q, stands: st, got }) => el('li', { className: st > 0 ? '' : 'not' }, el('b', { textContent: st > 0 ? '✓' : '–' }), el('span', { textContent: q.words[0].toUpperCase() + q.words.slice(1) }), el('em', { textContent: gotWords(q, got) }));
+    const li = ({ q, stands: st, got }) => el('li', { className: st > 0 ? '' : 'not' }, el('b', { textContent: st > 0 ? '✓' : '–' }), el('span', { textContent: q.words[0].toUpperCase() + q.words.slice(1) }), el('em', { textContent: gotWords(q, got, this.result.ret) }));
     const way = (cmd, words, key) => {
       const b = el('button', { type: 'button' }, words, el('kbd', { textContent: key }));
       b.addEventListener('click', (e) => { e.stopPropagation(); ctx.input.commands.push(cmd); });

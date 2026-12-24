@@ -11,7 +11,7 @@ import { reachesOrbit } from './scenes-cards.js';
 // The buttons, by the command each gives, in the order they stand in. A button no group names (another part's, new) goes to
 // the end of the last, so none is lost.
 export const GROUPS = {
-  go: ['log', 'places', 'challenges', 'tour', 'tour-landing', 'show', 'world', 'replay'],
+  go: ['scenes', 'places', 'challenges', 'tour', 'tour-landing', 'show', 'world', 'replay'],
   crew: ['crew', 'orbit', 'approach', 'dock', 'autoland', 'deck', 'takeoff', 'return', 'walk'],
   craft: ['gear', 'brake', 'sas-next', 'tv', 'hands'],
   view: ['view', 'map', 'slower', 'faster'],
@@ -20,7 +20,7 @@ export const GROUPS = {
 
 // The key that does what the button does, shown on it where there is a keyboard, so that pressing it teaches the key.
 export const KEYS = {
-  tour: '0', 'tour-landing': 'Shift-0', log: '\\', show: 'F4', crew: 'Space', orbit: 'O', approach: 'T', dock: 'P', deck: 'C', autoland: 'Shift-C', takeoff: '7', return: 'R', walk: 'Enter',
+  tour: '0', 'tour-landing': 'Shift-0', scenes: '\\', show: 'F4', crew: 'Space', orbit: 'O', approach: 'T', dock: 'P', deck: 'C', autoland: 'Shift-C', takeoff: '7', return: 'R', walk: 'Enter',
   replay: '[', gear: 'G', brake: 'B', 'sas-next': '1–6', tv: '`', hands: 'Shift-F', guard: 'Shift-G', view: 'V', map: 'N', slower: ',', faster: '.', help: 'H', sound: 'Y', quality: '9', pads: '/', clear: ']', reset: 'Backspace',
 };
 
@@ -68,7 +68,7 @@ export const SHOWS = ['crew', 'orbit', ...Object.keys(JOBS), 'gear', 'brake'];
 export function thumbs(s, offered, { deck = NOWHERE, hands = { brake: 0 }, there = () => true, again = false } = {}) {
   const auto = Math.round(s.auto), byHand = auto === AUTO.off, near = s.peri > 150000 && s.ringRange < 50000;
   let next;
-  if (s.crashed > 0) next = ['reset', 'log', 'tour'];
+  if (s.crashed > 0) next = ['reset', 'scenes', 'tour'];
   else if (offered.has('walk')) next = ['walk', 'return', 'dock'];                      // docked at the hub
   else if (deck.onDeck > 0.5) next = ['takeoff', 'sas-next'];
   else if (byHand && s.onGround > 0.5) next = hands.brake > 0 || s.tas < 1 ? ['brake', 'orbit'] : ['gear', 'brake'];
@@ -78,7 +78,7 @@ export function thumbs(s, offered, { deck = NOWHERE, hands = { brake: 0 }, there
   else next = ['orbit', 'return', 'map'];
   if (again && s.crashed === 0 && (s.onGround > 0.5 || deck.onDeck > 0.5 || offered.has('walk'))) next.unshift('replay');
   const may = (c) => there(c) && (!GROUPS.crew.includes(c) || offered.has(c));
-  const follow = [...next, 'log', 'map', 'sound'].filter((c, i, a) => may(c) && a.indexOf(c) === i);
+  const follow = [...next, 'scenes', 'map', 'sound'].filter((c, i, a) => may(c) && a.indexOf(c) === i);
   const first = offered.has('crew') ? 'crew' : follow.shift();
   return [first, follow[0], follow[1], 'view', 'faster'];
 }

@@ -57,7 +57,7 @@ export const front = {
       if (!done || !way) return;
       const next = nextJob(log.done);
       way.querySelector('b').textContent = 'The log';
-      way.querySelector('span').textContent = done < JOBS.length ? `${done} of ${JOBS.length} jobs done. Next: ${next.name}, ${next.where}` : `All ${JOBS.length} jobs done. ${log.done[next.id].mark < 3 ? `${next.name} could be done better` : 'And every one of them beautifully'}`;
+      for (const line of way.querySelectorAll('span')) line.textContent = done < JOBS.length ? `${done} of ${JOBS.length} done. Next: ${next.name}` : log.done[next.id].mark < 3 ? `All of them done, and ${next.name} could be done better` : 'All of them done, and beautifully';
     });
     title.addEventListener('click', (e) => {
       const way = e.target.closest ? e.target.closest('button') : null;

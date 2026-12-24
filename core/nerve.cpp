@@ -22,7 +22,7 @@ const double FASTEST = 2.5;              // and no more than this many times tha
 const double ON_EDGE = 0.5, ON_BACK = 1; // more of itself on a wing's edge, and on its back
 const double FRESH = 3, WEARS = 4;       // s it runs whole after an act, and the time in which what is left of it then falls to a third
 const double HOLDS = 1.0 / 3;            // of the melting, near something solid, or
-const double PULLS = 5, PULLS_LOW = 300; // g and more, lower than so many m: so that whoever goes straight round for another pass still has it, and whoever dawdles has it banked
+const double PULLS = 4, PULLS_LOW = 300; // g and more, lower than so many m: so that whoever goes straight round for another pass still has it, and whoever dawdles has it banked
 // ---- chosen: the acts ----------------------------------------------------------------------------
 const double WORTH[OC_ACT_COUNT] = {0, 300, 500, 250, 200, 300, 200, 400, 250, 500, 200, 600, 800, 500, 300};   // points, done middlingly
 const double APART = 105;                // m from wall to wall, and no more, to be between them;
@@ -32,7 +32,7 @@ const double EDGE = 0.85;                // the sine of the lean from which it i
 const double AT_IT = 3, BRINK = 2;       // s left at which it flies at something; and the most there may have been for that to be an act
 const double SINKS = 40;                 // m/s down, to be flying at the ground
 const double WINGSPAN = 18, SKIMS = 2, AGAIN = 6;    // m; s; and s more before the same counts again
-const double ROLL_LOW = 100;             // m: a roll lower than this is near the ground
+const double ROLL_LOW = 200;             // m: a roll lower than this is near the ground
 const double ROUND = 330 * D2R, ABOUT = 150 * D2R;   // rad: how far round is right round, and how far the way has to turn
 const double TOWN_ROOFS = 0.55;          // of its tallest tower's height, under which one is among a downtown's roofs
 const double STANDS = 4;                 // s

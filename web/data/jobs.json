@@ -43,8 +43,8 @@
       "asks": [
         { "must": 0, "ask": "land", "from": 0, "to": 3000, "sink": 6, "off": 22, "line": "Glide it in: G for the gear, B to brake, and stop on 17C", "words": "down on 17C, and stopped", "lost": "Down, and in one piece, but that is not runway 17C" },
         { "keep": true, "ask": "hand", "words": "by hand", "lost": "There is nothing in the tank for a crew to fly with" },
-        { "may": true, "ask": "land", "from": 0, "to": 3000, "sink": 1.5, "off": 22, "words": "at 1.5 m/s or less" },
-        { "may": true, "ask": "land", "from": 300, "to": 600, "sink": 6, "off": 5, "words": "in the painted part, 300 to 600 m down it, on the line" }
+        { "may": true, "ask": "land", "from": 0, "to": 3000, "sink": 1.5, "off": 22, "tell": "sink", "words": "at 1.5 m/s or less" },
+        { "may": true, "ask": "land", "from": 300, "to": 600, "sink": 6, "off": 5, "tell": "off", "words": "300 to 600 m down it, and on the line" }
       ]
     }
   ]

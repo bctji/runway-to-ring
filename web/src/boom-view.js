@@ -41,7 +41,7 @@ const CSS = `
 #mach span { display: block; min-height: 1.5em; margin-top: 8px; font: 300 min(3.6vw, 21px)/1.4 var(--sans); letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
 @media (pointer: coarse) { #mach, #mach.right { left: auto; right: calc(var(--edge-r) + 60px); bottom: auto; top: calc(var(--edge-t) + 62px); text-align: right; transform-origin: 100% 0; } #mach b { font-size: min(9vw, 52px); } #mach span { font-size: min(3.4vw, 15px); } }
 #hud > * { transition: opacity 0.9s; }
-#hud.hush > :where(:not(#mach, #ground-note, #tour-caption, #say, #guard-sign, #task, #task-mark, #scenes, #sticks, #help, #score, #replay)) { opacity: 0; }
+#hud.hush > :where(:not(#mach, #ground-note, #tour-caption, #say, #guard-sign, #task, #task-mark, #job, #job-mark, #nerve, #scenes, #sticks, #help, #score, #ending, #replay)) { opacity: 0; }
 #hud.hush.flown > #fpm, #hud.hush.flown > #touch, #hud.hush.cabin > #readouts, #hud.hush.cabin > #top, #hud.hush.cabin > #fpm { opacity: 0.6; }
 #hud > #mach { transition: none; }
 #hud.field > #readouts, #hud.field > #fpm, #hud.field > #target { opacity: 0; }
