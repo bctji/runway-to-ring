@@ -55,8 +55,8 @@ export function handsStatus(t, s, hands, { touch = false, home = false } = {}) {
       : { line: 'HAND · FREE · THE WING HAS LET GO', hint: open ? 'the drive turns it now · let go and it flies again' : `let go: the nose falls, and it flies again · ${touch ? 'THR' : '='}: power` };
   }
   if (past === 'going') return { line: 'HAND · FREE · THE WING IS LETTING GO', hint: touch ? 'ease the stick, or go on through' : 'ease off S, or go on through' };
-  const how = touch ? 'back: pull, right round · to a side: roll · let go: it holds' : 'S: pull, right round · A D: roll · Q E: rudder · let go: it holds';
-  return { line: 'HAND · FREE', hint: near && s.alt < 700 ? near : home ? `${how} · ${touch ? 'CREW' : 'Space'}: the crew flies home` : how };
+  const how = touch ? 'back: a loop · side: roll · let go: it holds' : 'S: pull, right round · A D: roll · Q E: rudder · let go: it holds';   // a phone's in one line
+  return { line: 'HAND · FREE', hint: near && s.alt < 700 ? near : home && !touch ? `${how} · Space: the crew flies home` : how };
 }
 
 // What the page says as free hands take the craft or the wing goes, or '' for nothing. was, now: { free, past }.
