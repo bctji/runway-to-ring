@@ -39,6 +39,7 @@ const CSS = `
 #mach.count b { font-size: min(6vw, 44px); letter-spacing: 0.06em; margin-right: -0.06em; }
 #mach.later b { font-size: min(6vw, 34px); }
 #mach span { display: block; min-height: 1.5em; margin-top: 8px; font: 300 min(3.6vw, 21px)/1.4 var(--sans); letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
+@media (pointer: fine) { #mach.aboard { bottom: 50%; right: 236px; } #mach.aboard b { font-size: min(8vw, 60px); } #mach.count.aboard b { font-size: min(5vw, 36px); } #hud.field > #mach { bottom: calc(9% + 66px); } }   /* aboard, on the glass, not on the instruments nor the buttons; on the ground, over the caption there */
 @media (pointer: coarse) { #mach, #mach.right { left: auto; right: calc(var(--edge-r) + 60px); bottom: auto; top: calc(var(--edge-t) + 62px); text-align: right; transform-origin: 100% 0; } #mach b { font-size: min(9vw, 52px); } #mach span { font-size: min(3.4vw, 15px); } }
 #hud > * { transition: opacity 0.9s; }
 #hud.hush > :where(:not(#mach, #ground-note, #tour-caption, #say, #guard-sign, #task, #task-mark, #job, #job-mark, #nerve, #scenes, #sticks, #help, #score, #ending, #replay)) { opacity: 0; }
@@ -501,10 +502,10 @@ export const boom = {
     if (hush) { hud.classList.toggle('flown', s.auto < 0.5); hud.classList.toggle('cabin', view === 'cockpit'); }   // aboard they stay, and shake
     if (this.afield !== (view === GROUND_VIEW)) { this.afield = view === GROUND_VIEW; hud.classList.toggle('field', this.afield); }
     if (on > 0) {
-      const line = lines.find((q) => hit >= q[0] && hit < q[1]), say = line ? line[2] : '', right = view === 'cockpit' || (view === 'chase' && this.eye && this.eye.side > 0), key = `${kind} ${title} ${say} ${right}`;
+      const line = lines.find((q) => hit >= q[0] && hit < q[1]), say = line ? line[2] : '', right = view === 'cockpit' || (view === 'chase' && this.eye && this.eye.side > 0), key = `${kind} ${title} ${say} ${right} ${view === 'cockpit'}`;
       if (this.shown !== key) {
         this.shown = key;
-        el.className = `${kind}${right ? ' right' : ''}`;
+        el.className = `${kind}${right ? ' right' : ''}${view === 'cockpit' ? ' aboard' : ''}`;
         el.replaceChildren(Object.assign(document.createElement('b'), { textContent: title }), Object.assign(document.createElement('span'), { textContent: say }));
       }
       // struck: it comes in wide and bright and is drawn together within a tenth of a second; its line comes up softly

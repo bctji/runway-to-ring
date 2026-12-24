@@ -5,7 +5,7 @@
 
 import { AUTO } from './core.js';
 import { add, cross, dot, length, scale, sub, unit } from './frames.js';
-import { coach } from './hud.js';
+import { climbsAway, coach } from './hud.js';
 
 export const HANDS = { core: 0, free: 1, calm: 2 };   // orbit_tv.h's OC_HANDS_*: the core's own, which nobody asked for; and the page's two, its calm the core's easy
 
@@ -50,7 +50,7 @@ export function handsStatus(t, s, hands, { touch = false, home = false } = {}) {
   const near = coach(s, hands, touch);
   if (!(t.free > 0.5)) {
     if (s.onGround > 0.5 || !(s.gear > 0.5) || s.alt > 5000 || s.airLaw < 0.5) return null;   // on the runway, at the Ring, in space: the flight's own words
-    return { line: 'HAND · CALM WHILE THE WHEELS ARE DOWN', hint: s.vs > 1 ? `${touch ? 'GEAR' : 'G'}: wheels up, and the stick is free` : near };
+    return { line: 'HAND · CALM WHILE THE WHEELS ARE DOWN', hint: climbsAway(s, hands) ? `${touch ? 'GEAR' : 'G'}: wheels up, and the stick is free` : near };
   }
   const past = stall(t, s), open = hands && hands.throttle > 0.25;
   if (past === 'gone') {

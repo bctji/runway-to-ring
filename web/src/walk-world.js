@@ -182,6 +182,11 @@ const COMMON = /* glsl */ `
   }
   // A thin line of half-width w every period along x, faded to its average where it is finer than a pixel.
   float lines(float x, float period, float w, float fw) { return bars(x, period, w, fw * 1.5); }
+  // a stripe painted along the floor from (s0, c0) to (s1, c1), one of the two the same: 0.32 m wide
+  float leg(float s, float c, float s0, float s1, float c0, float c1, float fs, float fc) {
+    float ds = max(min(s0, s1) - s, s - max(s0, s1)), dc = max(min(c0, c1) - c, c - max(c0, c1));
+    return clamp(0.5 + (0.16 - ds) / max(fs * 1.5, 1e-4), 0.0, 1.0) * clamp(0.5 + (0.16 - dc) / max(fc * 1.5, 1e-4), 0.0, 1.0);
+  }
 `;
 
 const VERTEX = /* glsl */ `
@@ -385,6 +390,13 @@ const BOX_FRAGMENT = /* glsl */ `
       float guide = lines(s, ${f(SECTOR * RL)}, 0.25, fs);
       albedo = mix(albedo, vec3(0.6, 0.45, 0.05), guide * step(${f(CC + SHAFT + 0.5)}, p.y));
       albedo = mix(albedo, vec3(0.6, 0.45, 0.05), lines(p.y - 30.0, 1000.0, 0.25, fc));
+      // from the hatch to the lift: its door is on the housing's far side, and who came aboard walked up to its blank back and
+      // was stuck there. The line goes round it to the door
+      float s0 = s - ${f(2 * Math.PI * RL)} * floor(s / ${f(2 * Math.PI * RL)} + 0.5), way = max(max(
+        leg(s0, p.y, 0.0, 0.0, 12.5, ${f(CC - SHAFT - 2.5)}, fs, fc), leg(s0, p.y, 0.0, ${f(-SHAFT - 2)}, ${f(CC - SHAFT - 2.5)}, ${f(CC - SHAFT - 2.5)}, fs, fc)), max(
+        leg(s0, p.y, ${f(-SHAFT - 2)}, ${f(-SHAFT - 2)}, ${f(CC - SHAFT - 2.5)}, ${f(CC + SHAFT + 2.5)}, fs, fc), leg(s0, p.y, 0.0, ${f(-SHAFT - 2)}, ${f(CC + SHAFT + 2.5)}, ${f(CC + SHAFT + 2.5)}, fs, fc)));
+      albedo = mix(albedo, vec3(1.0, 0.7, 0.05), way);
+      emit += vec3(0.5, 0.32, 0.02) * way;
     } else if (kind == 6) {         // the lobby's end walls: rings and rays
       float fr = fwidth(r), ray = 6.2831853 / 12.0;
       float off = abs(th - ray * floor(th / ray + 0.5)) * r;
@@ -857,17 +869,19 @@ function buildLobby(boxes, mats) {
     const s = k * SECTOR * RL;
     bentBox(solid, B, s - 0.8, s + 0.8, CC + SHAFT, CC + SHAFT + 0.05, WALK.doorTall + 0.3, WALK.doorTall + 0.5, [1, 0.8, 0.3], KIND.lamp);
   }
+  for (const [h0, h1] of [[2.74, 2.8], [1.8, 1.86]]) bentBox(solid, B, -1.7, 1.7, CC - SHAFT - 0.05, CC - SHAFT, h0, h1, [1, 0.8, 0.3], KIND.lamp);   // and over and under its sign there
   const placed = new THREE.Group();   // the lobby is built about the axis: a bender's frame placed at radius RL, angle 0
   placed.position.set(0, 0, RL);
   placed.add(new THREE.Mesh(solid.geometry(), mats.box));
   placed.add(sign('THE CRAFT', B, 0, WALK.lobbyC0 + 0.06, 2.85, 2.4));
+  placed.add(sign('LIFT  \u00b7  round here  \u2192', B, 0, CC - SHAFT - 0.06, 2.3, 3.4, -1));   // on the housing's back, all that is seen of it from the hatch
   for (let k = 0; k < RING.spokes; k++) placed.add(sign(`LIFT ${k + 1} · DOWN`, B, k * SECTOR * RL, CC + SHAFT + 0.06, 3.2, 2.4));
   group.add(new THREE.Mesh(floor.geometry(), mats.box), new THREE.Mesh(walls.geometry(), mats.box), placed);
   return group;
 }
 
-// A sign on a wall facing +c, in a bender's frame: words lit on a dark plate, s and h its middle, w wide.
-function sign(text, B, s, c, h, w) {
+// A sign on a wall facing +c (or -c: facing -1), in a bender's frame: words lit on a dark plate, s and h its middle, w wide.
+function sign(text, B, s, c, h, w, facing = 1) {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 96;
@@ -878,6 +892,8 @@ function sign(text, B, s, c, h, w) {
   g.font = '600 52px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
+  const wide = g.measureText(text).width;
+  if (wide > 476) g.font = g.font.replace(/[\d.]+px/, `${((52 * 476) / wide).toFixed(1)}px`);   // words too long for the plate, smaller
   g.fillText(text, 256, 50);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
@@ -886,7 +902,7 @@ function sign(text, B, s, c, h, w) {
   plate.position.set(...B.at(s, c, h));
   // the plate's x along the floor (spinward at s), its y up there, its face toward +c
   const sp = B.spin(s), up = B.up(s);
-  plate.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...sp), new THREE.Vector3(...up), new THREE.Vector3(0, 1, 0)));
+  plate.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...sp).multiplyScalar(facing), new THREE.Vector3(...up), new THREE.Vector3(0, facing, 0)));
   return plate;
 }
 
