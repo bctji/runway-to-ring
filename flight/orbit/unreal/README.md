@@ -67,6 +67,10 @@ exported, has a node for each by name, and the pawn a component for each.
 page asks: the core by itself starts without it. `Shift-G` switches it. Its sign, two hands that close about the mark of
 the craft's way as the seconds run out, is worked out in the bridge and drawn by the head-up display.
 
+**Free hands** (`orbit_tv.h`, `oc_hands`), a fighter's stick with no limit on any angle, are asked for in the same way; `Shift-F` makes them
+calm, an airliner's. The chase eye follows them over the top of a loop (`Bridge/Cameras.h`, `Follow`) and shakes where the wing begins
+to let go; both are the page's, to the last bits (`unreal.rig`).
+
 ## What is checked, and what each check cannot show
 
 `ctest --test-dir ../build -R unreal`, from the sketch's own build. What needs node, PowerShell or the .NET SDK is
@@ -79,7 +83,7 @@ left out, and said, where there is none.
 | `unreal.tape` | the crew's flight ends with the core's hash at any frame rate; a flight by hand, the crews at the Ring and the walk fly again to the bit; a changed bit is found | that two compilers give the same: they need not (O12) |
 | `unreal.link` | nothing lost, nothing twice; the game waits no longer than it says. Its tests were also run once under ThreadSanitizer and AddressSanitizer, by hand, without a report | Unreal's threads |
 | `unreal.effects`, `unreal.shapes` | the numbers for particles and sound; the shapes stand where the core has weight on, docks and lands, and are wound one way | |
-| `unreal.words` | the page's lines, letter for letter, over 15,426 moments of eleven flights, but for the three hints that mean to differ and the vectoring's key; the captions; the lists behind what is said in passing (refusals, phases, figures); 20,000 numbers written as JavaScript writes them | the lines that are the plugin's own: the path's numbers, the Ring's air's, the director's |
+| `unreal.words` | the page's lines, letter for letter, over 16,794 moments of twelve flights, but for the three hints that mean to differ and the vectoring's key; the captions; the lists behind what is said in passing (refusals, phases, figures); 20,000 numbers written as JavaScript writes them | the lines that are the plugin's own: the path's numbers, the Ring's air's, the director's |
 | `unreal.rig` | the craft's forty-three moving parts are where the page has them, to the last bits, over 4,360 moments that use every one | |
 | `unreal.readouts` | no block of the core's readouts is missing from the snapshot, and the proof's hash is the one `INVARIANTS.md` gives | |
 | `unreal.proof` | the proof an engine's build is asked for holds here | |

@@ -15,6 +15,7 @@
 // TEST: the_views_look_where_they_should
 // TEST: every_key_once
 // TEST: the_guard_is_asked_for_and_shown
+// TEST: free_hands_loop_and_the_eye_goes_with_them
 
 #include "Bridge/Desk.h"
 #include "check.h"
@@ -224,7 +225,7 @@ void theKeysDoWhatThePageDoes() {
     k[Axis::Pitch] = 0.6;
     for (int i = 0; i < 600 && g.now().out[OC_ALT] < 200; ++i) g.frame(1.0 / 60, k);
     CHECK(g.now().out[OC_ALT] >= 200, "it does not fly: %.0f m", g.now().out[OC_ALT]);
-    g.press(Press::Gear, "Gear up");
+    g.press(Press::Gear, "The stick is free");   // with the wheels away it is, and that is said after "Gear up"
     g.frame();
     CHECK(!g.desk->picture().gearDown, "the gear stays down");
     for (int i = 0; i < 300; ++i) g.frame();
@@ -614,6 +615,46 @@ void theGuardIsAskedForAndShown() {
     CHECK(std::fabs(with.met) < 1e-9, "holding it, the hands are %.2f rad apart", with.met);
 }
 
+// Free hands with every flight, unless the player will have them calm: the stick held back goes right round, the eye behind the
+// craft all the way and never a jump in the picture; with calm hands it stops at a climb.
+void freeHandsLoopAndTheEyeGoesWithThem() {
+    Game g;
+    const auto law = [&] { return whole(g.now().tv[OC_TV_HANDS]); };
+    CHECK(law() == OC_HANDS_FREE, "the first flight starts with calm hands");
+    Sticks back;
+    back[Axis::Pitch] = 1;
+    const auto pull = [&] {   // half a minute of it: how far round the nose went, how the eye took it
+        struct { double round = 0, over = 1, off = 1, jump = 0; } o;
+        g.desk->scene(OC_SCENE_AEROBATICS);
+        for (int i = 0; i < 30; ++i) g.frame();
+        g.press(Press::Full);
+        Vec3 nose = rotate(g.desk->picture().craft.turn, {1, 0, 0}), top = rotate(g.desk->picture().camera.turn, {0, 0, 1});
+        for (int i = 0; i < 1800; ++i) {
+            const Picture& p = g.frame(1.0 / 60, back);
+            const Vec3 n = rotate(p.craft.turn, {1, 0, 0}), t = rotate(p.camera.turn, {0, 0, 1}), roof = rotate(p.craft.turn, {0, 0, 1});
+            o.round += std::acos(clamp(dot(n, nose), -1, 1));
+            o.over = std::fmin(o.over, dot(roof, unit(p.camera.at - p.earthCentre)));
+            o.off = std::fmin(o.off, dot(rotate(p.camera.turn, {1, 0, 0}), unit(p.craft.at - p.camera.at)));
+            o.jump = std::fmax(o.jump, std::acos(clamp(dot(t, top), -1, 1)) * 60);
+            nose = n;
+            top = t;
+        }
+        return o;
+    };
+    const auto freed = pull();
+    std::printf("  free: the nose went %.0f degrees round, the roof %.2f of the way up at the least; the picture never turned faster than %.1f rad/s\n", freed.round / RAD, freed.over, freed.jump);
+    CHECK(freed.round > 2 * PI_D && freed.over < -0.9, "no loop: %.0f degrees round", freed.round / RAD);
+    CHECK(freed.off > 0.99, "the eye lost the craft");
+    CHECK(freed.jump < 6, "the picture jumped: %.1f rad/s", freed.jump);
+    CHECK(!(g.now().out[OC_CRASHED] > 0), "a wreck");
+    g.press(Press::Hands);
+    CHECK(law() == OC_HANDS_CALM, "still free");
+    const auto calm = pull();
+    CHECK(law() == OC_HANDS_CALM, "calm by the player's wish, and free again with the next flight");
+    std::printf("  calm: %.0f degrees round, the roof %.2f of the way up at the least\n", calm.round / RAD, calm.over);
+    CHECK(calm.over > 0, "calm hands went over the top");
+}
+
 }   // namespace
 
 int main(int argc, char** argv) {
@@ -633,6 +674,7 @@ int main(int argc, char** argv) {
         {"the_views_look_where_they_should", theViewsLookWhereTheyShould},
         {"every_key_once", everyKeyOnce},
         {"the_guard_is_asked_for_and_shown", theGuardIsAskedForAndShown},
+        {"free_hands_loop_and_the_eye_goes_with_them", freeHandsLoopAndTheEyeGoesWithThem},
     };
     return check::main(TESTS, argc, argv);
 }

@@ -110,6 +110,7 @@ struct Options {
     Still still = Still::Field;
     bool sketch = true;
     bool guard = true;          // the guard is asked for as each flight begins, as the page asks: the core by itself starts without
+    bool freeHands = true;      // and so are free hands, a fighter's: the core by itself starts with an airliner's
 };
 
 class Desk {
@@ -176,6 +177,7 @@ private:
     void draw(double seconds, double f);
     void mark(const Moment& m);
     void sign(double seconds, const Camera& c);
+    void eyes(const Moment& m, Camera* c);
 
     Link* link_;
     Options options_;
@@ -212,7 +214,10 @@ private:
     int figure_ = -1;
     double lens_ = 0;
 
-    bool guard_ = true;               // the player's wish: asked for again with every flight
+    bool guard_ = true, free_ = true;   // the player's wishes: asked for again with every flight
+    bool toldFree_ = false;           // that the stick is free, once in a flight
+    Follow follow_;                   // the chase eye while free hands fly
+    double followed_ = 0;             // the flight's time it was last carried on to, s
     double closed_ = 0, held_ = -1, gone_ = -1, bends_ = 0;   // the guard's sign: how far its hands have closed, s since it took the craft, s since it gave it back, and which way
 
     bool cut_ = true, help_ = false, sketch_ = true, few_ = false;

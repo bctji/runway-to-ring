@@ -17,6 +17,7 @@ import { DECK_OUT, deckCommand, deckLines, deckStatus, engagedText as deckEngage
 import { fdLabel } from '../../web/src/fd-hud.js';
 import { few, fixed, fmtClock, fmtDistance, readouts, status } from '../../web/src/hud.js';
 import { GUARD_OUT, doingText, guardLines, guardSays, guardStatus, offText } from '../../web/src/guard-hud.js';
+import { handsStatus } from '../../web/src/hands-hud.js';
 import { worldText } from '../../web/src/ring-air.js';
 import { FIGURES, SHOW_OUT, captionOf, nameOf, refusedText as showRefused, showStatus } from '../../web/src/tv-figures.js';
 import { TV_OUT, tvLines, tvSays, tvState, tvStatus, whyText } from '../../web/src/tv-hud.js';
@@ -55,7 +56,7 @@ function page(m) {
   };
   const a = named(AUTOLAND_OUT, m.autoland), t = named(TV_OUT, m.tv), w = named(SHOW_OUT, m.show), g = named(GUARD_OUT, m.guard), hand = byHand(s, a) && !aboutTheDeck(s, a), open = m.ringAir[0] > 0.5;
   // in the order of the page's own list (features.js)
-  const st = guardStatus(g, s) || dockStatus(s, d) || nozzle(tvStatus(t, s)) || showStatus(s, w) || home() || (hand ? null : deckStatus(s, k, false, open)) || own(autolandStatus(s, a, k)) || status(s, m.warp, false, hands);
+  const st = guardStatus(g, s) || dockStatus(s, d) || nozzle(tvStatus(t, s)) || handsStatus(t, s, hands, { home: Boolean(m.homeward) }) || showStatus(s, w) || home() || (hand ? null : deckStatus(s, k, false, open)) || own(autolandStatus(s, a, k)) || status(s, m.warp, false, hands);
   const warp = m.skipping ? 'MAX' : m.warp;
   const extra = [...guardLines(g, s), ...dockLines(s, d), ...tvLines(t, s), ...R.returnHud(r, s), ...(hand ? [] : deckLines(s, k, false, m.lastCrew)), ...autolandLines(s, a)], seat = { warp, view: m.view, hands };
   return { ...st, lines: [...readouts(s, seat).split('\n'), ...extra], few: few(s, seat, extra).split('\n') };

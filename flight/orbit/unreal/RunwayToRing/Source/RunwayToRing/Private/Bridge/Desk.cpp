@@ -35,6 +35,7 @@ Vec3 wayOf(const Moment& m, double pitchDeg, double headingDeg, double siteLat) 
 
 Desk::Desk(Link* link, const Options& options) : link_(link), options_(options), sketch_(options.sketch), air_(airTable()) {
     guard_ = options.guard;
+    free_ = options.freeHands;
     ask(command(options_.start));
 }
 
@@ -45,7 +46,12 @@ bool Desk::ask(const Command& c, Asked what, int detail) {
     if (c.call == Call::Auto) expect_ = (int)c.a[0];
     if (c.call == Call::Auto && expect_ != OC_AUTO_OFF) crew_ = expect_;
     if (c.call == Call::Start) crew_ = OC_AUTO_CREW;
-    if ((c.call == Call::Start || c.call == Call::Scene) && guard_) { next_.add(command(Call::Guard, 1)); ++sent_; }   // a flight starts with it off: asked for in the same breath, before a step is flown
+    if (c.call == Call::Start || c.call == Call::Scene) {   // a flight starts without the guard and with calm hands: asked for in the same breath, before a step is flown
+        if (guard_) { next_.add(command(Call::Guard, 1)); ++sent_; }
+        if (free_) { next_.add(command(Call::Hands, OC_HANDS_FREE)); ++sent_; }
+        toldFree_ = false;
+        follow_.clear();
+    }
     if (c.call == Call::Undock) expect_ = OC_AUTO_OFF;
     pushed_ = true;
     return true;
@@ -453,6 +459,12 @@ void Desk::flightTakes(Press p) {
         ask(command(Call::Guard, guard_ ? 1 : 0));
         say(guard_ ? "Guard on: it will not let you fly into the ground" : "Guard off: the ground is real now");
         break;
+    case Press::Hands:
+        free_ = !free_;
+        toldFree_ = true;
+        ask(command(Call::Hands, free_ ? OC_HANDS_FREE : OC_HANDS_CALM));
+        say(free_ ? "Free hands: loops, rolls, stalls, all of it" : "Calm hands: the stick moves a pitch and a bank that are held; no loops, no rolls, no stall");
+        break;
     case Press::Full: if (!crewFlies()) hands_.throttle = 1; break;
     case Press::Cut: if (!crewFlies()) hands_.throttle = 0; break;
     case Press::Hold0: case Press::Hold1: case Press::Hold2: case Press::Hold3: {
@@ -664,6 +676,7 @@ void Desk::notice(const Snapshot& was) {
     }
     const std::string kept = guardSays(was, s);
     if (!kept.empty()) say(kept);
+    if (!toldFree_ && !(was.tv[OC_TV_FREE] > 0.5) && s.tv[OC_TV_FREE] > 0.5) { toldFree_ = true; say("The stick is free: hold S for a loop, D for a roll"); }
     // the display's figures, each from its own seat, taken as it begins; the craft brought to the next is seen from the last one's
     if (who != OC_AUTO_SHOW) { showLooks_ = fromField_ = false; figure_ = -1; }
     else if (whole(s.show[OC_SHOW_FIGURE]) != figure_ && s.show[OC_SHOW_SETTING] < 0.5) {
@@ -802,6 +815,7 @@ void Desk::draw(double seconds, double f) {
     else if (view_ == View::FromRing) { c = fromRing(m); place = 3; }
     else if (deckView(s)) { c = deckChase(m, look_); place = 4; }
     else { c = chase(m, look_, &heading_); place = 5; }
+    eyes(m, &c);
 
     if (options_.still == Still::Near) {
         // a twentieth past each edge before the way back is taken, so that nothing sits on one and flickers
@@ -923,6 +937,31 @@ void Desk::mark(const Moment& m) {
     if (s.deck[OC_DECK_PAD] >= 0 && overDeck(s)) {
         const double s0 = OC_DECK_ANGLE_DEG * RAD * OC_RING_FLOOR_M + (s.deck[OC_DECK_PAD] - (OC_DECK_PADS - 1) / 2.0) * OC_DECK_PAD_SPACING_M;
         p.pad = at(m.ring.out(fromFloor({s0, 0, 0})));
+    }
+}
+
+// The chase eye carried along with the craft while free hands have it, and while the guard has it from them; and when they let
+// go, brought back to where it stands else. Then the buffet, in every view (web/src/hands-view.js, pose).
+void Desk::eyes(const Moment& m, Camera* c) {
+    const Snapshot& s = now();
+    const double dt = clamp(m.t - followed_, 0, 0.25);   // by the flight's own time: stopped, the picture stands
+    followed_ = m.t;
+    const bool hand = whole(s.out[OC_AUTO]) == OC_AUTO_OFF, crashed = s.out[OC_CRASHED] > 0, free = s.tv[OC_TV_FREE] > 0.5, on = s.tv[OC_TV_ON] > 0.5;
+    const bool lent = whole(s.tv[OC_TV_HANDS]) == OC_HANDS_FREE && !on && s.out[OC_ON_GROUND] < 0.5 && s.guard[OC_GUARD_FLYING] > 0.5 && follow_.going() && s.out[OC_GEAR] < 0.5;
+    const bool mine = !crashed && hand && (free || lent);
+    if (view_ != View::Chase || pic_.walking || fromField_ || s.out[OC_RING_RANGE] < 2e5 || crashed || (hand && on)) follow_.clear();
+    else if (mine || follow_.going()) {
+        const double a = s.out[OC_ALPHA_DEG] * RAD, b = s.out[OC_BETA_DEG] * RAD;
+        const Vec3 way = unit(m.body.fwd * (std::cos(a) * std::cos(b)) + m.body.right * std::sin(b) + m.body.down * (std::sin(a) * std::cos(b)));
+        follow_.step(mine ? (s.out[OC_TAS] > 25 ? way : m.body.fwd) : heading_, mine ? -m.body.down : m.up, m.up, dt, heading_);
+        if (!mine && follow_.level(heading_, m.up)) follow_.clear();
+        else *c = follow_.eye(m.craft, look_);
+    }
+    if (free && !crashed && !pic_.walking) {
+        double across, up;
+        buffet(m.t, s.tv[OC_TV_SHAKE], &across, &up);
+        c->ahead = unit(c->ahead + cross(c->ahead, c->up) * across + c->up * up);
+        c->up = unit(c->up - c->ahead * dot(c->up, c->ahead));
     }
 }
 
