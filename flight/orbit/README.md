@@ -126,6 +126,10 @@ address takes its name. Choosing one is instant: the core takes 0.1 ms for most,
 settle), 20 ms for the edge of space and 60 for the orbit, which it flies to. The flight waits while the menu is
 open, and starting again (Backspace, RESTART) comes back to the place last chosen.
 
+A host with an Earth of its own (the Unreal package's guest) begins where it likes: `oc_begin(latitude, longitude, heading, height,
+speed, propellant)`, in the same file, sets the craft flying level there, or, with no speed, on its wheels on the host's ground,
+and leaves out what is this Earth's own, the towers, the trees and the Ring, until the next `oc_reset`.
+
 | `?scene=` | where | who flies | to try first |
 |---|---|---|---|
 | `runway` | on 17C, as every flight starts | the crew | Space takes it; O skips to orbit |
@@ -2713,6 +2717,23 @@ On the owner's list, none of it built yet:
 ## Handoff to Unreal
 
 `handoff/README.md` starts a kit for building this sketch in Unreal Engine 5.8 from cold on another machine: what it settles against the canon, the port part by part, the first slice, the licence (settled: MIT), the open Ring's air and the autoland into it, specified (`handoff/RING_AIR_SPEC.md`), and the zip to carry.
+
+### The Unreal plugin
+
+`unreal/` is the beginning of that game: a plugin that compiles this core inside Unreal and draws what it says, and a
+project to fly it in. **It has not been compiled with Unreal**, which is not on the machine it was written on. The part
+with no engine in it (`Bridge/`) is plain C++17, compiled and tested here with the core: whole steps under any frame
+rate, the picture between two steps, a tape that flies again to the bit, the way from the core's metres and axes to
+Unreal's centimetres and its own, the Ring's turning frame, time warp, a thread for the core. The thin part that calls
+the engine (a subsystem, the craft, the Ring, the Earth, keys by Enhanced Input, a HUD, numbers for Niagara and
+MetaSounds) is compiled here against stand-ins of our own and played in them, from the runway to the Ring.
+
+`handoff/FIRST_DAY.md` has the steps on Windows, from the zip to the craft climbing out of DFW, with what to expect at
+each and what to do when one fails. `unreal/README.md` says how it is made, what each check shows and cannot show, and
+what was measured. `INVARIANTS.md` has its promises (U1 to U10) and its gaps (UG1 to UG9).
+
+Its tests are `ctest -R unreal`; `-DORBIT_UNREAL=OFF` leaves them out. `node
+flight/orbit/unreal/tools/export-shapes.mjs` writes this page's craft and Ring as glTF files for it.
 
 ## Build and test
 
