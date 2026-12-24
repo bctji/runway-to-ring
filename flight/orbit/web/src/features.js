@@ -14,6 +14,7 @@
 //   status(ctx)          { line, hint } to stand for the status line, or null
 //   ahead(ctx)           whatever it will want made before it is asked for: a generator, run a step a frame while there is time
 //                        (warm.js); null where there is nothing to make, or not yet. Asked for again once it has ended
+//   asides(ctx)          the passes it draws of its own, [thing, camera] each: the first picture waits for their shaders with its own
 //   owns(ctx)            true while it draws the whole frame itself (the walk)
 //   frame(ctx, dt)       then, each frame: step and draw it
 // A feature imports three.js itself (so the page's bundle keeps only what is used).

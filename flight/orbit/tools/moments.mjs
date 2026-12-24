@@ -98,6 +98,8 @@ export const NAMES = FLIGHTS.flatMap((f) => f.moments.map(([name]) => name));
 const settle = (n) => `new Promise((done) => {
   let left = ${n};
   const tick = () => {
+    const { state, ctx } = window.orbitSketch, foot = ctx.walk && ctx.walk.v.on && ctx.walk.v.world;
+    if (state.held || state.whole === false || (foot && foot.begun)) { requestAnimationFrame(tick); return; }   // it is still making what is in sight
     if (--left > 0) { requestAnimationFrame(tick); return; }
     try { window.orbitSketch.renderer.getContext().finish(); } catch (e) { /* no context to wait on */ }
     done(true);
