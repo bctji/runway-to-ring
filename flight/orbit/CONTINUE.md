@@ -9,7 +9,7 @@ up to date at each milestone; the newest state is under **Now**. When the push i
 *2026-12-24, 20:40 UTC.*
 
 **If you are the integrating session and your memory has just been summarised, do this first, in this order:** (1) read this whole file, the
-three briefs it names in `handoff/` (BOOM, DEEP_AIR, FREE_HANDS) and `.lane/BRIEF.md`, and the owner's own words since the push began: `python3 -I
+design and the briefs in `handoff/` (THE_GAME first; BOOM, DEEP_AIR, FREE_HANDS, MOUNTAINS, OCEAN) and `.lane/BRIEF.md`, and the owner's own words since the push began: `python3 -I
 .lane/integration/words.py 2026-12-23T20` (they are for the session's eyes, not for the repository); check that every wish of theirs is under **What the owner
 asked for**; (2) `cd /home/user/a32x-cbt && git status -sb && git log --oneline -8`; (3) `ReadNotifications` until none remain; (4) `git fetch origin` and
 look at the lanes' heads, newest first (`git for-each-ref --sort=-committerdate refs/remotes/origin | head -16`); (5) go on at **Next**.
@@ -121,6 +121,10 @@ them anew at their tops):
    much), the core, the ideas, the plugin, so that it can be flown there in first and third person with everything it has. Unreal Engine 5.8, exactly. `handoff/CRAFT_PACKAGE.md`; the unreal lane.
    **The sonic boom whole in it: logic, look and sound** (asked for by name).
    That project is private: it is not named or described here.
+
+17. (2026-12-24, 20:40) **Mountains: yes.** `handoff/MOUNTAINS.md`.
+18. (2026-12-24, 20:42) **A free hand: make the best game of it that you can; mountains, rivers, oceans, tidal waves, anything; be creative, go all out.** `handoff/THE_GAME.md` is what that comes to, `handoff/OCEAN.md` the sea and the wave. (Not Unreal here: they
+   have the browser version's zip and take it to their Unreal project themselves; the package made for that, `CRAFT_PACKAGE.md`, is still to come, and they have been told that it is another thing than the zip they have.)
 
 Still open from November: a public repository of its own, `runway-to-ring`. The owner said yes. Only the owner can create it,
 in a form that the `offer_new_repository` tool shows them; then push `orbit-standalone:main` to it.
