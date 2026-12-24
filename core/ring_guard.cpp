@@ -809,8 +809,11 @@ void ringGuardPilot(State& s, const Local& L, double* throttle) {
     }
     // That step is the one too many. The recovery from here, found a step ago, instead.
     s = was;
-    r.off = coasts(s, frameAt(timeOf(s)));   // what lies in the way as the craft goes now, or what the recovery itself came near
-    if (!r.off) r.off = l.off ? l.off : overBand(s, overOf(s.r, s.v, frameAt(timeOf(s)))) ? OC_DOCK_HIT_DECK : OC_DOCK_HIT_NONE;
+    r.off = l.off ? l.off : coasts(s, frameAt(timeOf(s)));   // what the recovery would have struck a step on; or what lies in the way as the craft goes now
+    const Over e = overOf(s.r, s.v, frameAt(timeOf(s)));   // over the floor: a wall, if as the craft goes now it is there before it is down
+    const double wall = std::fabs(e.cd) > 3 ? (OC_RING_LAND_M - e.c * (e.cd > 0 ? 1 : -1)) / std::fabs(e.cd) : 1e9, floor = e.hd < -1 ? -e.h / e.hd : 1e9;
+    if (overBand(s, e) && wall < 15 && wall < floor) r.off = OC_DOCK_HIT_RIM;
+    if (!r.off) r.off = overBand(s, overOf(s.r, s.v, frameAt(timeOf(s)))) ? OC_DOCK_HIT_DECK : OC_DOCK_HIT_NONE;
     w = kept(r);
     findWay(s, false, bareOf(s), true, WAYS, &r.looked, &w, &l);
     k.hopeless = !l.clear;

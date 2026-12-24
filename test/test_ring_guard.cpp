@@ -507,6 +507,13 @@ void saysWhatItDoes() {
                 hitName((int)gd(OC_GUARD_OFF)), std::acos(clampd(oc::dot(way, up), -1, 1)) * oc::R2D);
     CHECK(before > 0.6 && gd(OC_GUARD_FLYING) == 1 && gd(OC_GUARD_CLOSE) == 1 && gd(OC_GUARD_LEFT) == 0, "close %.2f before, flying %.0f", before, gd(OC_GUARD_FLYING));
     CHECK(gd(OC_GUARD_DOING) == OC_GUARD_DO_HOVER && gd(OC_GUARD_OFF) == OC_DOCK_HIT_DECK && oc::dot(way, up) > 0.8 && std::fabs(oc::norm(way) - 1) < 1e-9, "doing %.0f, off %.0f, %.2f up", gd(OC_GUARD_DOING), gd(OC_GUARD_OFF), oc::dot(way, up));
+    fresh(OC_WORLD_OPEN, 4000);   // and at a wall it says a wall, though a craft let go there would meet the floor first
+    placeOver(200, 200, 60, 0, 0, 0, oc::PI, 0, 90);
+    oc_guard(1);
+    oc_sas(OC_SAS_DECK);
+    for (int i = 0; i < 50 * 60 && gd(OC_GUARD_FLYING) == 0 && get(OC_CRASHED) == 0; ++i) { oc_controls(0, 1, 0, 0.5, 0, 0, 0, 1, 0); oc_step(1); }
+    std::printf("  sent sideways at a wall in the hold: taken %.0f m from it, off %s\n", 500 - std::fabs(dk(OC_DECK_C)), hitName((int)gd(OC_GUARD_OFF)));
+    CHECK(gd(OC_GUARD_FLYING) == 1 && gd(OC_GUARD_OFF) == OC_DOCK_HIT_RIM, "at a wall: flying %.0f, off %s", gd(OC_GUARD_FLYING), hitName((int)gd(OC_GUARD_OFF)));
 }
 
 void everyFieldInTheHash() {
