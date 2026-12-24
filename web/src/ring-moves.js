@@ -11,10 +11,12 @@ const TAU = 2 * Math.PI;
 // Each: { at(t) -> [s, c, heading: rad from spinward toward +c], speed }.
 export function boats(seed = 5151) {
   const r = rng(seed), out = [];
-  // a round of a lake: the largest ellipse of its shape that keeps 14 m of water about it, slowly gone round
+  // Rounds of a lake: the largest ellipse of its shape that keeps 14 m of water about it, slowly gone round; the next one
+  // well inside that, the other way. All on one go at one speed, evenly spaced, so that none runs up on the one ahead.
+  const within = new Map();
   const round = (lake, k, n) => {
     const at = (f, u) => [lake.s + lake.a * f * Math.cos(u), lake.c + lake.b * f * Math.sin(u)];
-    for (let f = 0.9 - 0.14 * k; f > 0.15; f -= 0.03) {
+    for (let f = within.get(lake) ?? 0.9; f > 0.1; f -= 0.03) {
       let ok = true;
       for (let u = 0; u < TAU && ok; u += 0.02) { const [s, c] = at(f, u); ok = waterAt(wrapS(s), c) > 14; }
       if (!ok) continue;
@@ -25,8 +27,10 @@ export function boats(seed = 5151) {
       const len = steps[2048];
       for (let i = 1, k = 0; i <= N; i++) { const want = (i / N) * len; while (k < 2048 && steps[k + 1] < want) k++; turns[i] = Math.min(1, (k + (want - steps[k]) / Math.max(1e-9, steps[Math.min(2048, k + 1)] - steps[k])) / 2048) * TAU; }
       const turnAt = (x) => { const y = (((x / len) % 1) + 1) % 1 * N, i = Math.floor(y); return turns[i] + (turns[Math.min(N, i + 1)] - turns[i]) * (y - i); };
+      within.set(lake, f - Math.max(0.12, 30 / lake.b));
+      const speed = 2.4 + 2.2 * r(), way = k % 2 ? -1 : 1, first = r();
       for (let i = 0; i < n; i++) {
-        const speed = 2.4 + 2.2 * r(), way = (k + i) % 2 ? -1 : 1, from = r() * len;
+        const from = ((first + i + 0.4 * (r() - 0.5)) / n) * len;
         out.push({ speed, at: (t) => { const u = turnAt(from + way * speed * t), [s, c] = at(f, u), dx = -lake.a * Math.sin(u) * way, dy = lake.b * Math.cos(u) * way; return [wrapS(s), c, Math.atan2(dy, dx)]; } });
       }
       return;
@@ -38,8 +42,9 @@ export function boats(seed = 5151) {
   round(named('the Long Water'), 0, 2);
   // the canals: there and back along each, keeping to the right
   for (const [a, b, n] of [[140, 1560, 5], [15820, 16880, 3], [17220, 18080, 3], [29700, 31000, 1], [10520, 12700, 2]]) {
+    const speed = 2 + r(), run = b - a, first = r();
     for (let i = 0; i < n; i++) {
-      const speed = 2 + r(), run = b - a, from = r() * 2 * run;
+      const from = ((first + i + 0.3 * (r() - 0.5)) / n) * 2 * run;
       out.push({ speed, at: (t) => { const x = (((from + speed * t) % (2 * run)) + 2 * run) % (2 * run), way = x < run ? 1 : -1, s = way > 0 ? a + x : b - (x - run), q = riverAt(s), g = riverAt(s + 4); const lean = Math.atan2(g.c - q.c, 4); return [s, q.c + way * Math.min(6, q.half * 0.4), way > 0 ? lean : lean + Math.PI]; } });
     }
   }

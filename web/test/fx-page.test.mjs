@@ -76,6 +76,23 @@ test('flown, the effects come when the flight calls for them and go when it does
     out.elevon = [...o.craft.state.elevon];
     return out;
   });
+  // the share of the picture that is black to the bit: by day nothing is, but what some sum has made not a number
+  const black = (p) => p.evaluate(async () => {
+    const o = window.orbitSketch, pipe = o.pipeline, gl = o.renderer.getContext(), was = pipe.render;
+    let n = -1;
+    pipe.render = function render(draw) {
+      was.call(this, draw);
+      const W = o.renderer.domElement.width, H = o.renderer.domElement.height, px = new Uint8Array(4 * W * H);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      n = 0;
+      for (let i = 0; i < px.length; i += 4) if (px[i] + px[i + 1] + px[i + 2] === 0) n++;
+      n /= W * H;
+    };
+    await window.frame_();
+    delete pipe.render;
+    return n;
+  });
   try {
     const { p, said } = await open(browser, 'q=medium');
     let s = await now(p);
@@ -117,6 +134,8 @@ test('flown, the effects come when the flight calls for them and go when it does
     });
     s = await now(b.p);
     assert.ok(s.mist && s.ribbons, `pulled hard: ${JSON.stringify(s)}`);
+    const dark = await black(b.p);
+    assert.ok(dark >= 0 && dark < 0.002, `${(100 * dark).toFixed(1)} % of the picture through the mist is black: something in it is not a number`);
     assert.deepEqual(b.said, []);
     await b.p.close();
     // coming home

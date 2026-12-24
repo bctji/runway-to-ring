@@ -10,8 +10,9 @@ import { fileURLToPath } from 'node:url';
 import { AUTO, Core, PH, RING } from '../src/core.js';
 import { AIR_TOP_M, airAt, airTable, sigmaIn } from '../src/ring-air.js';
 import { newMix, newInputs, mix, OUTSIDE } from '../src/sound-mix.js';
-import { BELLS, GIVES_BACK, TOP_M, arcTo, bellArc, bellsStruck, carry, inBand, inRing, mirrors, plumeNote, plumeWidth, sunSpoke, throughRing, washAt } from '../src/sound-ring.js';
-import { ROOMS, SHARE, echoesOf, reverbTime } from '../src/sound-rooms.js';
+import { BELLS, C_OPEN, GIVES_BACK, TOP_M, arcTo, bellArc, bellsStruck, carry, inBand, inRing, mirrors, plumeNote, plumeWidth, sunSpoke, throughRing, washAt } from '../src/sound-ring.js';
+import { fft } from '../src/sound-beds.js';
+import { OCTAVES, ROOMS, SKY_DB, airAbsorption, roomIR, sheetImages } from '../src/sound-rooms.js';
 import { Engine } from '../src/sound.js';
 import { fakeAudio, reach, voice } from './fake-audio.mjs';
 
@@ -25,9 +26,10 @@ const make = async () => new Core(await createRequire(import.meta.url)(built)())
 // the craft jet-borne on its way down, seen from 70 m behind, by the air at its plume and at the camera
 const DOWN = { thr: 0.4, nozzle: 88, onGround: 0, gear: 1, open: 1, outside: 1, heard: 1, delay: 0.2, path: 70, range: 70, rho: 0 };
 
-test('the air\'s top is the core\'s, and nothing in the sound works the air out for itself', () => {
+test('the air\'s top and how fast a sound goes in it are the core\'s, and nothing in the sound works the air out for itself', { skip }, async () => {
   assert.equal(TOP_M, AIR_TOP_M);
-  for (const f of ['sound.js', 'sound-mix.js', 'sound-ring.js', 'sound-land.js', 'sound-engine.js']) {
+  near(C_OPEN, airAt(await make(), 0).sound, 1e-3);
+  for (const f of ['sound.js', 'sound-mix.js', 'sound-ring.js', 'sound-land.js', 'sound-rooms.js', 'sound-engine.js']) {
     const src = readFileSync(join(here, '..', 'src', f), 'utf8');
     assert.ok(!/\bskin\s*=\s*7\b|8429|8430|0\.01688/i.test(src), `${f} has numbers of the air's own formula`);
   }
@@ -41,7 +43,7 @@ test('a sound goes as the square root of the air where it is made and where it i
 test('coming down: exactly nothing outside until the plume is in the air, then the roar over the skin\'s twenty metres, never falling back', { skip }, async () => {
   const core = await make(), at = (h, cam) => run({ ...DOWN, rho: 1.225 * airAt(core, h).sigma, jetAir: airAt(core, h).sigma, earAir: airAt(core, cam).sigma });
   // someone on the deck, the craft over them: its drive full on in the vacuum
-  for (const h of [200, 80, 50.01, 50]) { const m = at(h, 1.7); assert.equal(m.roar * m.out + m.crack * m.out + m.wash, 0, `${h} m up`); }
+  for (const h of [200, 80, 50.01, 50]) { const m = at(h, 1.7); assert.equal((m.roar + m.tear + m.crack + m.wash + m.hullAir + m.cabinAir + m.knocksAir) * m.out + m.hallOut * m.roar, 0, `${h} m up`); assert.ok(m.out > 0, 'and the listener is in the air'); }
   let last = 0;
   const level = [];
   for (let h = 49.9; h >= 25; h -= 0.1) { const m = at(h, 1.7), v = m.roar * m.out; assert.ok(v >= last, `at ${h.toFixed(1)} m`); last = v; level.push([h, v]); }
@@ -99,12 +101,43 @@ test('a sound in the open band falls as a point\'s to the depth of the air and a
   assert.ok(db(inBand(1000) / (1 / 1000)) > 12, 'a kilometre off, over 12 dB more than in the open');
 });
 
-test('the open band answers with its sky first, 0.28 s up and back, then its walls; and the drive\'s own answer leaves the sky to its echoes', () => {
-  const open = echoesOf(ROOMS.open), hall = echoesOf(ROOMS.hall), wall = (l) => l.filter((e) => e.side).map((e) => e.at);
-  near(Math.min(...open.map((e) => e.at)), (2 * TOP_M - 3) / 343.2, 1e-6, 'the sky');
-  near(Math.min(...wall(open)), 940 / 343.2, 0.03, 'the walls');
-  assert.ok(Math.min(...hall.map((e) => e.at)) > 0.5, 'the drive\'s: the second of the sky\'s, for the first is worked out as the craft comes down');
-  assert.ok(SHARE.open < SHARE.car && reverbTime(ROOMS.open, 4) < reverbTime(ROOMS.band, 4), 'drier than a room, and shorter than under the roof');
+test('the open band answers as its shape says: the sky, 0.28 s up and back and again and again, then the far walls, nearly three seconds late and once more', () => {
+  const open = sheetImages(ROOMS.open.sheet, 6.5), hall = sheetImages(ROOMS.hall.sheet, 6.5), at = (l, walls) => l.filter((i) => i.walls === walls).map((i) => i.at);
+  near(Math.min(...at(open, 0)), (2 * TOP_M - 0.2 - 1.7) / C_OPEN, 1e-9, 'the sky, from the feet to the ear');
+  near(Math.min(...at(open, 1)), 940 / C_OPEN, 0.03, 'the nearer wall'); near(Math.min(...at(open, 2)), 1880 / C_OPEN, 0.05, 'and both');
+  // each as weak as its way is long and as what it meets leaves it: the first off the sky, at 250 Hz, by hand
+  const first = open.reduce((a, b) => (b.at < a.at ? b : a)), L = first.at * C_OPEN;
+  near(10 * Math.log10(first.energy[2] * L * L), -(0.01 + airAbsorption(250) * L), 0.01, 'nothing taken but by the air');
+  assert.ok(hall.every((i) => !(i.walls === 0 && i.sky === 1 && i.floor === 0)) && hall.some((i) => i.sky === 1), 'the drive\'s first echo from the sky is left to the way that follows it down (mirrors)');
+});
+
+test('and the answer that is played has just that energy, the first of it upside down, and rises when the walls\' comes', () => {
+  const fs = 48000, power = (x, a, b) => { let e = 0; for (let k = Math.floor(a * fs); k < b * fs; k++) e += x[k] * x[k]; return e; };
+  for (const name of ['open', 'hall']) {
+    const room = ROOMS[name], n = Math.floor(room.seconds * fs), l = new Float32Array(n), r = new Float32Array(n), list = sheetImages(room.sheet, room.seconds);
+    roomIR(l, r, fs, room);
+    // the octave about 500 Hz, by the transform, against the list's
+    const size = 1 << 19, re = new Float64Array(size), im = new Float64Array(size);
+    let got = 0;
+    for (const x of [l, r]) { re.fill(0); im.fill(0); re.set(x); fft(re, im); for (let k = Math.floor((354 / fs) * size); k < (707 / fs) * size; k++) got += (re[k] ** 2 + im[k] ** 2) / 2 / ((353 / fs) * size); }
+    near(10 * Math.log10(got / list.reduce((a, i) => a + i.energy[3], 0)), 0, 1, `${name}: its energy at 500 Hz, dB off the list's`);
+    assert.ok(power(l, 2.6, 3.1) > 4 * power(l, 2, 2.5), `${name}: the walls`);
+    if (name === 'open') {   // the first of it that is whole, off the smooth sky alone, stands far out of what the land has scattered
+      let at = 0;
+      for (let k = 0; k < 0.4 * fs; k++) if (Math.abs(l[k]) > Math.abs(l[at])) at = k;
+      near(at / fs, 98.1 / C_OPEN, 1e-3); assert.ok(l[at] < 0 && r[at] < 0, 'turned over by the sky');
+    }
+  }
+});
+
+test('what the top of the air takes of each octave is what the core\'s own air takes, thinning, on the way to where the note is turned back', { skip }, async () => {
+  const core = await make();
+  OCTAVES.forEach((f, k) => {
+    const from = Math.log(C_OPEN / (2 * Math.PI * f)), to = Math.log(20), n = 2000;   // from a sixth of a wave under the top, by the logarithm of the way
+    let dB = 0;
+    for (let i = 0; i < n; i++) { const z = Math.exp(from + ((i + 0.5) / n) * (to - from)); dB += 2 * (airAbsorption(f, 293.15, 50, 101.325 * airAt(core, TOP_M - z).sigma) - airAbsorption(f)) * z * ((to - from) / n); }
+    near(SKY_DB[k], dB, 0.02 + 0.05 * dB, `${f} Hz`);
+  });
 });
 
 test('the plume on the deck: from thirty metres down it tears at it, most at the touch, and only in the open Ring\'s air', () => {

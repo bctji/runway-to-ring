@@ -9,7 +9,8 @@ import {
   CROPS, DECK_S, DECK_S0, DECK_S1, FALL_M, GAMES, KIND, KINDS, LAND, REACHES, RF, ROUND, SPOKE_S, TOP_M, WALL_LANE, along, bridgeRise, civicTall, fallLean,
   groundAt, heightAt, land, local, placeAt, reachAt, riverAt, waterAt, wrapS,
 } from '../src/ring-land.js';
-import { LandMaps, STRIDE, CELL, lamps, plant } from '../src/ring-land-paint.js';
+import { LandMaps, lamps } from '../src/ring-land-paint.js';
+import { CELL, CELLS, STRIDE, plant, treesIn } from '../src/ring-wood.js';
 import { boats, flocks, onTramway, sheep, trams } from '../src/ring-moves.js';
 import { EDGE, HALF, YOKE, frameShade, sunOver } from '../src/ring-sun.js';
 
@@ -52,7 +53,7 @@ test('the plan closes on itself: at the seam the ground, the water and the heigh
 });
 
 const maps = new LandMaps(4096, 128).paint();
-const trees = plant(maps, { spacing: 9 });
+const trees = plant();
 
 test('nothing outside the flight deck stands more than 25 m over the floor', () => {
   const L = land();
@@ -111,7 +112,7 @@ test('a place is answered as it is painted: the plan asked at a point and the ma
   assert.equal(placeAt(7050, -200).name, 'Broad Lake');
 });
 
-test('houses stand on dry land, off the deck, the ways and each other; the woods\' trees too', () => {
+test('houses stand on dry land, off the deck, the ways and each other', () => {
   const L = land();
   assert.ok(L.houses.length > 1000, `${L.houses.length} houses`);
   const corners = (h, m = 0) => [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([x, y]) => { const a = x * (h.l / 2 + m), b = y * (h.w / 2 + m), k = Math.cos(h.a), n = Math.sin(h.a); return [h.s + a * k - b * n, h.c + a * n + b * k]; });
@@ -131,11 +132,47 @@ test('houses stand on dry land, off the deck, the ways and each other; the woods
     if (!apart) near++;
   }
   assert.ok(near <= 12, `${near} pairs of houses in one place`);   // at the ends of rows, where two streets meet
-  for (let i = 0; i < trees.count; i += 7) {
-    const s = trees.data[i * STRIDE], c = trees.data[i * STRIDE + 1];
-    assert.ok((waterAt(s, c) < 0 || Math.abs(c) > LAND) && !overDeck(s), `a tree in the water at ${s.toFixed(0)}, ${c.toFixed(0)}`);
-    assert.ok(Math.floor(s / CELL) >= 0 && i >= trees.from[Math.floor(s / CELL)] && i < trees.from[Math.floor(s / CELL) + 1], 'in its own cell');
+});
+
+test('a tree stands in one place whoever asks for it and in whatever order: on dry land, off the ways and out of the houses', async () => {
+  const other = await import('../src/ring-wood.js?again');   // the last stretch asked for first, as a walk begun over there would
+  for (let i = CELLS - 1; i >= 0; i -= 9) assert.deepEqual(other.treesIn(i), treesIn(i), `the 64 m from ${i * CELL}`);
+  const kinds = new Set();
+  for (let i = 0; i < trees.count; i += 5) {
+    const o = i * STRIDE, s = trees.data[o], c = trees.data[o + 1], where = `${s.toFixed(1)}, ${c.toFixed(1)}`, cell = Math.floor(s / CELL);
+    assert.ok(i >= trees.from[cell] && i < trees.from[cell + 1], 'in its own cell');
+    assert.ok((waterAt(s, c) < -0.9 || Math.abs(c) > LAND) && !overDeck(s), `a tree in the water at ${where}`);
+    const at = placeAt(s, c);
+    assert.ok(at.kind !== 'house' && at.kind !== 'path', `a tree on a ${at.kind} at ${where}`);
+    kinds.add(at.kind);
   }
+  for (const k of ['wood', 'park', 'meadow', 'heath', 'town', 'orchard', 'terrace']) assert.ok(kinds.has(k), `there are trees in the ${k}`);
+});
+
+test('a wood steps down at its edge, and the meadows\' trees stand in groups with open grass between', () => {
+  const tall = [[], []];
+  for (let i = 0; i < trees.count; i++) {
+    const o = i * STRIDE, s = trees.data[o], c = trees.data[o + 1];
+    if (Math.abs(c) > LAND - 20 || groundAt(s, c) !== KIND.wood) continue;
+    const out = [[14, 0], [-14, 0], [0, 14], [0, -14]].filter(([x, y]) => groundAt(wrapS(s + x), c + y) !== KIND.wood).length;
+    if (out === 0) tall[0].push(trees.data[o + 3]); else if (out > 1) tall[1].push(trees.data[o + 3]);
+  }
+  const mean = (v) => v.reduce((a, b) => a + b, 0) / v.length;
+  assert.ok(tall[0].length > 20000 && tall[1].length > 3000, `${tall.map((v) => v.length)} trees within and at the edge`);
+  assert.ok(mean(tall[1]) < 0.72 * mean(tall[0]), `${mean(tall[1]).toFixed(1)} m at the edge, ${mean(tall[0]).toFixed(1)} within`);
+  // Squares of 40 m of plain meadow away from the water: were each tree put down by itself, the squares' counts would spread by
+  // the root of their mean (Poisson); in groups they spread by far more
+  const many = new Map();
+  for (let i = 0; i < trees.count; i++) { const s = trees.data[i * STRIDE], c = trees.data[i * STRIDE + 1], k = `${Math.floor(s / 40)} ${Math.floor(c / 40)}`; many.set(k, (many.get(k) || 0) + 1); }
+  const counts = [];
+  for (let a = 0; a * 40 < ROUND - 40; a++) for (let b = -9; b < 9; b++) {
+    let plain = true;
+    for (const x of [2, 20, 38]) for (const y of [2, 20, 38]) if (plain) { const p = placeAt(a * 40 + x, b * 40 + y); plain = p.kind === 'meadow' && p.water < -18; }
+    if (plain) counts.push(many.get(`${a} ${b}`) || 0);
+  }
+  const m = mean(counts), spread = mean(counts.map((v) => (v - m) ** 2));
+  assert.ok(counts.length > 200, `${counts.length} squares of meadow`);
+  assert.ok(m > 0.2 && m < 3 && spread > 2 * m, `${m.toFixed(2)} trees to a square, spread ${spread.toFixed(2)}`);
 });
 
 test('every reach is its own: towns by the deck and overhead, farms, forest, lakes; and the same every time', async () => {
@@ -170,6 +207,8 @@ test('what moves keeps to its own ground, and is where the clock says: launches 
   assert.ok(fleet.length > 25, `${fleet.length} launches`);
   for (let t = 0; t < 7000; t += 37) {
     for (const b of fleet) { const [s, c] = b.at(t); assert.ok(waterAt(s, c) > 3, `a launch ${waterAt(s, c).toFixed(1)} m from the shore at ${s.toFixed(0)}, ${c.toFixed(0)}, ${t} s`); }
+    const where = fleet.map((b) => b.at(t));
+    for (let i = 0; i < where.length; i++) for (let j = 0; j < i; j++) { const d = Math.hypot(along(where[i][0], where[j][0]), where[i][1] - where[j][1]); assert.ok(d > 7, `launches ${i} and ${j} are ${d.toFixed(1)} m apart at ${t} s`); }
     for (const [s, side] of trams(t)) assert.ok((s > DECK_S0 - 4 && s < DECK_S1 + 4) || (placeAt(s, side * 421.5).kind === 'path' || placeAt(s, side * 421.5).kind === 'water') && onTramway(s, side * 421.5), 'a tram off its way');
   }
   // a launch goes at its own speed, bow first
@@ -210,15 +249,16 @@ test('no shader of the Ring\'s leans on what GLSL leaves undefined: a smoothstep
   const dir = new URL('../src/', import.meta.url), found = [];
   const check = (name, source) => {
     const text = source.replace(/\/\/.*$/gm, '');   // what a comment says is not run
-    for (const m of text.matchAll(/smoothstep\(\s*(-?[0-9.]+)\s*,\s*(-?[0-9.]+)\s*,/g)) if (Number(m[1]) >= Number(m[2])) found.push(`${name}: ${m[0]}`);
+    const sum = (t) => Function(`return ${t}`)();    // the two edges, where they are numbers or sums of them
+    for (const m of text.matchAll(/smoothstep\(\s*([-+*/. 0-9()]+?)\s*,\s*([-+*/. 0-9()]+?)\s*,/g)) if (sum(m[1]) >= sum(m[2])) found.push(`${name}: ${m[0]}`);
     // pow(base, e): the base a max(…, 0.0), or a quotient of a distance held above nought, or a name on the list of those that are
     for (const m of text.matchAll(/(?<!Math\.)\bpow\(([^;]*?)/g)) {
       const rest = text.slice(m.index + 4);
       if (!/^(max\(|abs\(|hot,|[0-9.]+ \/ d,)/.test(rest)) found.push(`${name}: pow(${rest.slice(0, 40)}`);
     }
   };
-  for (const f of readdirSync(dir).filter((x) => /^ring-(light|ground|walls|trees|built|life|lamps|games)\.js$/.test(x))) check(f, readFileSync(new URL(f, dir), 'utf8'));
+  for (const f of readdirSync(dir).filter((x) => /^ring-.*\.js$/.test(x))) check(f, readFileSync(new URL(f, dir), 'utf8'));
   assert.deepEqual(found, []);
-  check('made up', 'smoothstep(1.0, 0.5, x) + pow(1.0 - c, 5.0)');
-  assert.equal(found.length, 2, 'the check finds one of each');
+  check('made up', 'smoothstep(1.0, 0.5, x) + smoothstep(120.0, 6.0 * 0.5 + 1.0, x) + pow(1.0 - c, 5.0)');
+  assert.equal(found.length, 3, 'the check finds each of them');
 });

@@ -5,19 +5,20 @@
 // without a browser; how much of it is drawn is the tier's (quality.js). MIT.
 
 import * as THREE from 'three';
+import { smooth } from './craft-mesh.js';
 import { CRAFT_OUT, Motion } from './craft-motion.js';
 import { PanelScreens } from './craft-panel.js';
 import { LAMPS } from './craft-shape.js';
 import { START } from './core.js';
 import { add, dot, inSight, length, scale, sub, three } from './frames.js';
-import { shake } from './boom-math.js';
+import { coneShape, shake } from './boom-math.js';
 import { Flyby, Weight, jolt, roughness } from './fx-camera.js';
 import { Crash } from './fx-crash.js';
 import { Sheath } from './fx-entry.js';
 import { Haze } from './fx-haze.js';
 import { Pool } from './fx-light.js';
 import {
-  brakeTemp, condensed, contrail, exhaust, follow, hotLight, humidity, leeMist, plumeLamp, portsFor, seeded, sheath, splash, stopDown, tipPull, tyreSmoke, valve, veil,
+  brakeTemp, condensed, contrail, exhaust, follow, hotLight, humidity, leeMist, plumeLamp, portsFor, seeded, sheath, splash, stopDown, tipPull, transonic, tyreSmoke, valve, veil,
 } from './fx-math.js';
 import { Mist } from './fx-mist.js';
 import { alongCraft, atCraft, floorUnder, flowPast, jetsNow } from './fx-now.js';
@@ -92,7 +93,7 @@ export const fx = {
     if (this.crash && (s.crashed < 0.5 || t < this.crash.at)) { this.crash.dispose(ctx.craft); this.crash = null; }
     if (s.crashed < 0.5 || this.crash) return;
     const { deck, ringAir } = ctx.core, nearRing = s.ringRange < 12000, was = ctx.craft.state;
-    const floor = floorUnder({ s, P: ctx.P, up: ctx.up, deck, ringAir }), near = floor && floor.height < 60, v = this.going && this.going.t > t - 2 ? this.going.v : [0, 0, 0];
+    const floor = floorUnder({ s, P: ctx.P, up: ctx.up, deck, ringAir }), near = floor && floor.height < 60, v = this.went && this.went.t > t - 2 ? this.went.v : [0, 0, 0];
     const how = {
       v: near ? v : v.map((x) => -0.15 * x),   // off a hub or a spoke, whose shape is not known here, it only comes back a little
       up: near ? alongCraft(ctx.axes, floor.up) : [0, 1, 0], height: near ? Math.max(0.3, floor.height) : null, g: near ? 9.81 : 0, gear: was.gear > 0.5, swivel: was.swivel,
@@ -106,12 +107,12 @@ export const fx = {
   watch(ctx, onDeck, t, dt) {
     const s = ctx.core.s;
     if (s.crashed > 0.5) return;
-    if (!onDeck && s.ringRange < 12000) { this.stood = null; this.going = { t, v: alongCraft(ctx.axes, [s.vrelE, s.vrelN, s.vrelU]) }; return; }
+    if (!onDeck && s.ringRange < 12000) { this.stood = null; this.went = { t, v: alongCraft(ctx.axes, [s.vrelE, s.vrelN, s.vrelU]) }; return; }
     const f = this.frameOf(ctx, onDeck), here = f.place(ctx.craft.group.position), was = this.stood;
     this.stood = { p: here, onDeck };
     if (!(dt > 0) || dt > 0.5 || !was || was.onDeck !== onDeck) return;
     const v = f.back(new THREE.Vector3(...here.map((x, k) => (x - was.p[k]) / dt))).applyQuaternion(ctx.craft.group.quaternion.clone().invert());
-    this.going = { t, v: v.toArray().map((x) => Math.round(x * 4) / 4) };   // to a quarter of a metre a second: the same crash, whatever the frames it was seen in
+    this.went = { t, v: v.toArray().map((x) => Math.round(x * 4) / 4) };   // to a quarter of a metre a second: the same crash, whatever the frames it was seen in
   },
   above(p, up, least = 1.8) { const h = Math.hypot(p[0], p[1], p[2] + 6371000) - 6371000; return h < least ? add(p, scale(up, least - h)) : p; },
 
@@ -229,10 +230,15 @@ export const fx = {
     // mist over the wing, and what of it streams on behind; threads off the tips
     const sunT = three(sunSite), day = this.daylight(ctx), burst = tv && tv.burst > 0 ? tv.burst : null;
     const moist = inRing ? { T: 288.15, p: pressure, damp } : { T: air.T, p: air.p, damp };
-    const mist = s.qbar > 200 && !inRing ? leeMist(s.alpha, s.qbar, moist, burst) : { core: 0, sheet: 0, wake: 0, burst: 0 };
+    const mach = core.boom ? core.boom.mach : 0, sonic = transonic(mach), flash = this.flash;
+    const mist = s.qbar > 200 && !inRing ? leeMist(s.alpha, s.qbar, moist, burst, mach) : { core: 0, sheet: 0, wake: 0, burst: 0 };
     this.mistNow = mist;
+    // what flashes at Mach 1 (boom-view.js sets it, for one frame): on the craft, in the mist, and on the floor (floorWork)
+    this.flash = null;
+    if (flash || this.flashed) { const l = craft.lamps[3]; l.colour.set(...(flash ? flash.colour : [0, 0, 0])); if (flash) { l.p.set(...flash.p); l.size = flash.size; } }
+    this.flashed = Boolean(flash);
     const sunCraft = this.group.worldToLocal(new THREE.Vector3(...sunT).add(this.group.position)).normalize().toArray();
-    p.mist?.update(mist, flow, s.tas, t, eye, sunCraft, day.sun.map((v) => v * 0.31), day.sky.map((v) => v * 0.31), slab, near);
+    p.mist?.update(mist, flow, s.tas, t, eye, sunCraft, day.sun.map((v) => v * 0.31), day.sky.map((v) => v * 0.31), slab, near, { barrier: [coneShape(mach).shock, smooth(0.86, 0.93, mach) * sonic.on ** 0.25, sonic.on], flash });
 
     // the small thrusters, valve by valve; in thick air the surfaces have the work
     const free = s.qbar < 900 && s.onGround < 0.5 && !(core.dock && core.dock.docked > 0.5) && s.crashed < 0.5, c = core.craft;
@@ -249,8 +255,8 @@ export const fx = {
     if (through && drawn && (this.tier.craft.detail > 0 || p.sheath.mesh.visible)) this.depth.draw(ctx.renderer, craft, ctx.camera, ctx.renderer.domElement.width, ctx.renderer.domElement.height);
     else this.depth.uniforms.uCraftOn.value = 0;
 
-    this.strands(ctx, { t, air, damp, gas, mist, glow, day, inRing, lived });
-    this.floorWork(ctx, { t, dt: lived, floor, onDeck, inRing, jets, pressure, pose, lamp, day, night, flicker, swivel });
+    this.strands(ctx, { t, air, damp, gas, mist, glow, day, inRing, lived, sonic });
+    this.floorWork(ctx, { flash, t, dt: lived, floor, onDeck, inRing, jets, pressure, pose, lamp, day, night, flicker, swivel });
 
     // the glows, and the pipeline's bent light
     const g = craft.uniforms.uGlow.value, tint = craft.uniforms.uGlowTint.value, thr = Math.pow(s.throttle, 0.75), jet = Math.sin(swivel) * thr, brakes = hotLight(brakeTemp(Math.max(...this.motion.heat)));
@@ -264,7 +270,8 @@ export const fx = {
     craft.uniforms.uNight.value = night;
     this.watch(ctx, onDeck, t, jumped ? 0 : dt);
     const lampsUp = onDeck && floor.height < 120 ? 1 - floor.height / 120 : 0;
-    craft.uniforms.uFill.value.set(0.34, 0.37, 0.42).multiplyScalar(lampsUp * (inRing || !lit ? 1 : 0.8));
+    if (ctx.deckBounce) craft.uniforms.uFill.value.set(...ctx.deckBounce);                     // what the Ring's lit plating gives back (ring-deck-view.js)
+    else craft.uniforms.uFill.value.set(0.34, 0.37, 0.42).multiplyScalar(lampsUp * (inRing || !lit ? 1 : 0.8));
     craft.uniforms.uSunAt.value.set(...sunCraft);
     craft.uniforms.uCabin.value.set(0.10, 0.16, 0.19).multiplyScalar(0.35 + 0.65 * night);
     if (this.panel) {   // painted ten times a second for a pilot, twice for whoever looks in from near by, else not at all
@@ -275,6 +282,10 @@ export const fx = {
     }
     p.haze.update(inside ? [] : jets, s.throttle, dense, t, craft.group);
     ctx.pipeline.eye = ctx.camera;
+    // and what a blast wave's shells are lit by and end on, should anyone ask for them this frame (pipeline-blow.js)
+    ctx.pipeline.sun = sunT;
+    ctx.pipeline.day = lit ? smooth(-0.05, 0.25, dot(sunSite, ctx.up)) * 0.92 + 0.08 : 0.08;
+    ctx.pipeline.ground ??= { up: three(ctx.up), h: ctx.alt };
     lt.t = t;
   },
 
@@ -289,9 +300,9 @@ export const fx = {
   },
 
   // What is left in the sky: the trail in cold air, the wing's vortices streaming on, the tips' threads, an entry's fire.
-  strands(ctx, { t, air, damp, gas, mist, glow, day, inRing, lived }) {
+  strands(ctx, { t, air, damp, gas, mist, glow, day, inRing, lived, sonic }) {
     const s = ctx.core.s, P = ctx.P, axes = ctx.axes, R = this.parts.ribbons, white = [0, 1, 2].map((k) => 0.27 * day.sun[k] + 0.32 * day.sky[k]);
-    const cold = inRing ? { forms: 0, lasts: 0 } : contrail(air.T, air.p, damp), pull = tipPull(s.g, s.mass, air.rho, s.tas, air.p), thread = inRing ? 0 : veil(condensed(air.T, air.p, damp, 1 - pull));
+    const cold = inRing ? { forms: 0, lasts: 0 } : contrail(air.T, air.p, damp), pull = Math.min(0.8, tipPull(s.g, s.mass, air.rho, s.tas, air.p) * sonic.grown), thread = inRing ? 0 : veil(condensed(air.T, air.p, damp, 1 - pull));
     const flow = flowPast(s.alpha, s.beta), away = add(add(scale(axes.fwd, flow[0]), scale(axes.down, -flow[1])), scale(axes.right, flow[2]));
     const at = (p) => atCraft(P, axes, p), far = (q) => ctx.rel(q.p);
     // lay each strand's newest point and take its points to draw; `make` turns one, by its age, into what is drawn
@@ -324,7 +335,7 @@ export const fx = {
   },
 
   // What happens on the floor under it: its shade, the light it throws there, the dust it blows up, a wheel's smoke.
-  floorWork(ctx, { t, dt, floor, onDeck, inRing, jets, pressure, pose, lamp, day, night, flicker, swivel }) {
+  floorWork(ctx, { flash, t, dt, floor, onDeck, inRing, jets, pressure, pose, lamp, day, night, flicker, swivel }) {
     const { craft, core } = ctx, s = core.s, p = this.parts, lt = this.last, pool = onDeck ? p.spray : p.smoke;
     const sunT = three(ctx.sunSite), was = lt.compress;
     lt.compress = [...pose.compress];
@@ -363,6 +374,7 @@ export const fx = {
       if (night && (t % 1.2) / 1.2 < 0.06) lamps.push({ p: onFloor([-15, 5.2, 0]), size: 2, colour: [160, 165, 175] });
       else if (night) lamps.push({ p: onFloor([2, -1.2, 0]), size: 0.5, colour: [(t % 1) > 0.25 && (t % 1) < 0.4 ? 9 : 0, 0.3, 0.2] });
     }
+    if (flash) lamps.push({ p: onFloor(flash.p), size: flash.size, colour: flash.colour });
     const puff = this.puffer(ctx, pool, onDeck, t, dt);
     if (this.crash) {
       craft.contact.visible = false;

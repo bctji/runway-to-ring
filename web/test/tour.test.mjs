@@ -117,12 +117,12 @@ test('the whole loop, stage by stage, with the commands a person would give', ()
   assert.equal(outs[19].warp, 12, 'the wheel turning while it waits');
   assert.match(outs[19].caption.text, /for morning on the deck/);
   assert.equal(outs[21].warp, 5, 'the coast at 5x');
-  assert.match(outs[21].caption.text, /the floor goes by at 154 m\/s/);
+  assert.match(outs[21].caption.text, /the floor going by at 154 m\/s/);
   assert.equal(outs[22].warp, 1, 'the final at one to one');
   assert.match(outs[22].caption.text, /the pad is above you/);
   assert.match(outs[23].caption.text, /40 % of the floor's, 40 kPa/);
   assert.equal(outs[25].caption.title, 'On the Ring');
-  assert.match(outs[25].caption.text, /Down at 0\.30 m\/s, 0\.9 m from the middle of the pad, on 1415 kg/);
+  assert.match(outs[25].caption.text, /Down at 0\.30 m\/s, 0\.9 m from the middle of the pad, on 1,415 kg/);
   assert.equal(outs[27].warp, 2, 'off the deck at 2x');
   // captions say what is happening, with the numbers of the moment
   assert.match(outs[3].caption.text, /Mach 1\.05/);
