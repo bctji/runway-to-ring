@@ -118,6 +118,10 @@ them anew at their tops):
    off them, over or between: the integrating session does it, in a new `core/skyline.cpp` and `judge()` of `core/guard.cpp`. Real mountains or a canyon to
    fly low through would be a new thing; the owner has been asked whether they want it.
 
+16. (2026-12-24, not in a hurry) **The craft packed as a zip for another Unreal project of theirs**, to feed to the agent that works there: the shape (they like it very
+   much), the core, the ideas, the plugin, so that it can be flown there in first and third person with everything it has. `handoff/CRAFT_PACKAGE.md`; the unreal lane.
+   That project is private: it is not named or described here.
+
 Still open from November: a public repository of its own, `runway-to-ring`. The owner said yes. Only the owner can create it,
 in a form that the `offer_new_repository` tool shows them; then push `orbit-standalone:main` to it.
 
@@ -138,7 +142,7 @@ them with the `send_message` tool. A session that has stopped wakes when it gets
 | 8 | pads-scenes | session_01E4nrbA6v29CCkPbjikqQbt | 5370ef2 | stopped |
 | 9 | sound | session_01E4nrb9ZLjcwoCDTpYNsGpV | dcda1b7 | **at work**: room for the boom, the air arriving |
 | 10 | walk | session_01E4nrb7xTUXuszxzTx8LkQH | 4d8f433 | stopped; the mast's words at its top have to change with the deep air |
-| 11 | unreal | session_01E4nrbAnG99q7Nr5mTBbGnU | | stopped; 2b98491 fit to merge (a new `core/*.cpp` needs `cmake -P flight/orbit/unreal/tools/wrap-core.cmake`; new readouts go into `Bridge/Readouts.h`) |
+| 11 | unreal | session_01E4nrbAnG99q7Nr5mTBbGnU | | **at work** since 20:15: the craft's package (`handoff/CRAFT_PACKAGE.md`); 2b98491 fit to merge (a new `core/*.cpp` needs `cmake -P flight/orbit/unreal/tools/wrap-core.cmake`; new readouts go into `Bridge/Readouts.h`) |
 | 12 | sonic-boom | session_01E4nrb97s3Tc5VtX94nDMrR | 991d1aa | **at work**: the boom again |
 | 13 | manual | session_01E4nrb6jMecBbKohFskD4im | | stopped; a02f996, the second edition half written |
 | 14 | ring-ground | session_01E4nrb7GX99GQTfLy2YDb4D | 3233ad3 | stopped; asks whether to go on |
