@@ -13,7 +13,7 @@ import { RING } from '../src/core.js';
 import { mix, newInputs, newMix } from '../src/sound-mix.js';
 import { C_RING, OCTAVES, ROOMS, SHARE, absorptionArea, airAbsorption, bandpass, echoesOf, reverbShare, reverbTime, roomIR } from '../src/sound-rooms.js';
 import {
-  CANAL_EAR_M, LIFT_CRUISE, cadence, canalHeard, detectWalk, doorDistance, draughtAt, footfall, liftHeard, newWalkEvents, newWalkMemory, stride, toListener, underfoot,
+  CANAL_EAR_M, LIFT_CRUISE, cadence, canalHeard, detectWalk, doorDistance, draughtAt, footfall, liftHeard, newWalkEvents, newWalkMemory, stride, toListener, underfoot, SURFACES,
 } from '../src/sound-walk.js';
 import { CUES, Engine } from '../src/sound.js';
 import { LIFT, PLACE, WALK, WHERE, WalkCore } from '../src/walk-core.js';
@@ -162,6 +162,11 @@ test('footsteps follow the walker\'s speed, weight and surface', () => {
   assert.equal(underfoot(WHERE.floor, 0, 50), 'paving', 'a spoke\'s plaza');
   assert.equal(underfoot(WHERE.hub, 0, 50), 'grip', 'the lobby\'s grip floor');
   assert.equal(underfoot(WHERE.lift, 0, 50), 'car', 'a car\'s floor');
+  // in the open world, what the land has there; and water over it, where there is any
+  const out = (over, place = null) => underfoot(WHERE.floor, over.s, 200, { open: 1, wading: 0, climbing: 0, c: 200, ...over }, place);
+  assert.equal(out({ s: 2618 }), 'deck', 'the flight deck\'s plating');
+  assert.equal(out({ s: 9000 }, { path: 'quay' }), 'paving'); assert.equal(out({ s: 9000 }, { path: 'jetty' }), 'deck'); assert.equal(out({ s: 9000 }, { kind: 'meadow' }), 'grass'); assert.equal(out({ s: 9000 }, { kind: 'beach' }), 'gravel');
+  assert.equal(out({ s: 9000, wading: 0.4 }, { kind: 'water' }), 'water', 'in the shallows');
 });
 
 test('the walk\'s moments: a landing, the ball\'s bounces, a car\'s doors and brakes, the hatch; none after a jump in time', () => {
@@ -230,7 +235,7 @@ test('in the Ring the walker hears the band, the lobby or a car; each place lead
   assert.ok(reach(send('verbBand'), ac.destination) > 0 && reach(send('verbHub'), ac.destination) === 0 && reach(send('verbCar'), ac.destination) === 0, 'into the band\'s room');
   // every moment of the Ring plays with numbers only
   for (const name of ['step', 'land', 'ball', 'door', 'brake', 'hatch', 'bubble']) CUES[name](e, 1, {});
-  for (const surface of ['grass', 'paving', 'tarmac', 'gravel', 'deck', 'grip', 'car']) e.step(2, surface, 1, 1);
+  for (const surface of SURFACES) e.step(2, surface, 1, 1);
 });
 
 test('walking through the core: as many footsteps as the stride says, a jump lands, a dropped ball bounces at half its speed each time', { skip: !existsSync(built) && `no module at ${built}: build it first` }, async () => {

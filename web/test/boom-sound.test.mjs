@@ -148,20 +148,30 @@ test('rendered: silence, the double boom where the core says, the drive behind i
     }
     assert.ok(db(got.low.loud) - db(got.high.loud) > 6, 'the low pass is no louder than the high one');
 
-    // aboard: the rumble with the buffet, by its strength; then Mach 1, the blows, and the quiet
+    // aboard: the rumble with the buffet, by its strength, each over the same three seconds of the climb, whose own level comes
+    // and goes: gear up, and the mix's own rumble round Mach 1 left to this part, as sound.js leaves it
+    const CLIMB = '{ thr: 1, heard: 1, mach: 0.97, tas: 330, qbar: 36600, gear: 0, barrier: 0 }';
+    const shaken = async (g) => {
+      const x = await page.evaluate(`window.fly(4, 'cockpit', (ctx) => (t) => { Object.assign(ctx.core.boom, { buffetG: ${g}, mach: 0.97, crossings: 0 }); ctx.s.qbar = 36600; return { mix: ${CLIMB} }; })`);
+      return rms(x[0].map((v, i) => (v + x[1][i]) / 2), 1, 4);
+    };
+    const calm = await shaken(0), some = await shaken(0.03), hard = await shaken(0.2), added = (v) => db(Math.sqrt(Math.max(0, v * v - calm * calm)));
+    console.log(`  aboard: ${db(calm).toFixed(1)} dBFS with no buffet; 0.03 g of it adds ${added(some).toFixed(1)}, 0.2 g ${added(hard).toFixed(1)}: ${db(hard).toFixed(1)} in all`);
+    assert.ok(added(hard) > added(some) + 6 && db(hard) > db(calm) + 2.5, 'the rumble does not grow with the shaking');
+
+    // then Mach 1, the blows, and the quiet
     const aboard = await page.evaluate(`window.fly(12, 'cockpit', (ctx, boom) => (t) => {
       const b = ctx.core.boom;
       b.buffetG = t < 1 ? 0 : t < 2.5 ? 0.03 : t < 4 ? 0.2 : 0;
       b.mach = t < 4 ? 0.97 : 1.02; b.crossings = t < 4 ? 0 : 1; ctx.s.qbar = 60000;
       if (t >= 4 && !ctx.done) { ctx.done = true; boom.crossed(ctx, { up: true, first: true, t }, { g: 1.9, apart: 0.11 }); }
-      return { mix: { thr: 1, heard: 1, mach: b.mach, tas: 330, qbar: 60000 } };
+      return { mix: { ...${CLIMB}, mach: b.mach } };
     })`);
     keep('cockpit', aboard);
     const c = aboard[0].map((v, i) => (v + aboard[1][i]) / 2), at = (a, b) => rms(c, a, b), peak = Math.max(most(aboard[0]), most(aboard[1]));
     assert.ok(peak < 0.99, `aboard: ${db(peak).toFixed(1)} dBFS`);
-    const none = at(0.4, 1), some = at(1.6, 2.5), full = at(3, 4), blow = most(c, 4, 4.4), quiet = at(5.2, 6.2), back = at(10.5, 11.9);
-    console.log(`  aboard: ${db(none).toFixed(1)} dBFS before the buffet, ${db(some).toFixed(1)} in 0.03 g of it, ${db(full).toFixed(1)} in 0.2 g; Mach 1 ${db(blow).toFixed(1)} at its peak; then ${db(quiet).toFixed(1)}, and ${db(back).toFixed(1)} again six seconds on`);
-    assert.ok(db(some) > db(none) + 0.3 && db(full) > db(some) + 3, 'the rumble does not grow with the shaking');
+    const none = at(0.4, 1), full = at(3, 4), blow = most(c, 4, 4.4), quiet = at(5.2, 6.2), back = at(10.5, 11.9);
+    console.log(`  Mach 1 ${db(blow).toFixed(1)} dBFS at its peak, the buffet before it ${db(full).toFixed(1)}; then ${db(quiet).toFixed(1)}, against ${db(none).toFixed(1)} before it all, and ${db(back).toFixed(1)} again six seconds on`);
     assert.ok(blow > 2 * full, 'the moment is lost in the rumble');
     assert.ok(db(quiet) < db(none) - 6 && db(back) > db(none) - 2, `the quiet: ${db(quiet).toFixed(1)} against ${db(none).toFixed(1)} before`);
 

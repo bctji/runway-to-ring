@@ -18,11 +18,15 @@ double out[OC_TV_COUNT];
 // Each turns GIMBAL_MAX any way at GIMBAL_RATE; hardware that has flown does as much (docs/provenance.md, 1h). What they
 // give is the thrust's own moment on that arm: at full thrust 1.57 rad/s2 in pitch and 1.41 in yaw, against the
 // TVC_ANG of 0.35 the normal law allows itself, and, set apart, 0.82 in roll.
-const double BELL_AFT = 16.3, BELL_OUT = 1.35;
-const double GIMBAL_MAX = OC_TV_GIMBAL_DEG * D2R, GIMBAL_RATE = OC_TV_GIMBAL_DPS * D2R;
+using tv::BELL_AFT;
+using tv::BELL_OUT;
+using tv::GIMBAL_MAX;
+using tv::GIMBAL_RATE;
 // With the swivel out, the lift nozzle, LIFT_AHEAD in front, carries the part of the thrust that is down, and the bells
 // the rest, so that the two together push through the centre of mass, as deck.cpp has it: the bells' share of the down part.
-const double LIFT_AHEAD = 10.0, BELL_DOWN = LIFT_AHEAD / (LIFT_AHEAD + BELL_AFT);
+using tv::BELL_DOWN;
+using tv::LIFT_AHEAD;
+using tv::TWIST_KEPT;
 const double CARRY_MAX = 60 * D2R;   // the furthest the swivel goes in this mode: past it the bells no longer turn the craft
 
 // ---- the law's numbers --------------------------------------------------------------------------
@@ -32,10 +36,14 @@ const double RATE_HANG = 35 * D2R;             // in the hang, gently
 const double GAIN = 8.0, GAIN_HOLD = 2.5;      // 1/s, of the rates, and of the attitude it keeps
 const double STICK_RISE = 10.0;                // 1/s: a key is all or nothing, so it comes on over a tenth of a second
 const double NUDGE = 8 * D2R;                  // let go this near to what the stick asked for, the craft goes on to it exactly
-const double LOAD_MAX = OC_TV_LOAD_G, LOAD_SIDE = 4.0;   // g: the attack has no limit, the wing's load has
+const double LOAD_MAX = 0.97 * OC_TV_LOAD_G, LOAD_SIDE = 4.0;   // g: the attack has no limit, the wing's load has; aimed a little under, for what the limit lets by
 const double THROTTLE_OUT = OC_TV_THROTTLE_OUT, THROTTLE_IN = OC_TV_THROTTLE_IN;   // under the first the mode lets go, and from the second takes up again
 const double CLEAR_M = 13.0;                   // m of height before it takes up: the wheels ten metres off the runway
-const double AIR_TOP = 60000, BACK_TOP = 18000;   // m: above these there is no weight to carry, and no falling out of the sky
+const double AIR_TOP = 60000;                  // m: above this there is too little air to fall out of
+const double HOLDS_SOON = 500;                 // m/s: the way back, on the drive, waits for the wings to carry the craft level if they will by this
+
+const double ANSWER = 0.9;                     // of the moment two rates make together, the part of what there is to answer it that it may take
+const double LEAD = 0.10;                      // s: the limits look this far ahead at how fast the craft is coming up to them, for it answers an eighth of a second late
 
 double slew(double from, double to, double by) { return from + clampd(to - from, -by, by); }
 double eased(double x) { x = clampd(x, 0, 1); return x * x * (3 - 2 * x); }
@@ -65,14 +73,20 @@ V3 fastest(const Reach& r) {
             std::fmin(RATE_Z, std::sqrt(2 * HALT_YZ * r.all.z / IZZ))};
 }
 
-// Rates in; the bells, the surfaces and the thrusters out. The torque is what gives the wanted angular acceleration, less
-// what the air and the spin already give, as rateLoop has it. The bells take the share of it that they have of the whole,
-// so that nothing is spent before the rest; they move at their own rate, and the others make up what they have not reached.
-void vectorLoop(State& s, const Local& L, const Reach& r, V3 wc) {
+// The same for the way a stick asks to turn, against the air: a moment of its own that way would carry the nose on, and
+// what stops the turn is what is left after it. A quarter of the reach is counted on however hard it pushes.
+V3 fastest(const Reach& r, const Local& L, V3 way) {
+    const V3 air = L.tas > 1 ? airMoment(L.qbar, L.tas, L.alpha, L.beta, L.mach, V3{0, 0, 0}) : V3{0, 0, 0};
+    auto left = [](double reach, double air, double way) { return std::fmax(0.25 * reach, reach - std::fmax(0.0, way > 0 ? air : way < 0 ? -air : 0.0)); };
+    Reach has = r;
+    has.all = {left(r.all.x, air.x, way.x), left(r.all.y, air.y, way.y), left(r.all.z, air.z, way.z)};
+    return fastest(has);
+}
+
+// A moment in; the bells, the surfaces and the thrusters out. The bells take the share of it that they have of the whole, so
+// that nothing is spent before the rest; they move at their own rate, and the others make up what they have not reached.
+void shareOut(State& s, const Reach& r, V3 need) {
     TvState& k = s.tv;
-    const V3 air = L.tas > 0.5 && L.qbar > 1e-6 ? airMoment(L.qbar, L.tas, L.alpha, L.beta, L.mach, s.w - L.airTurn) : V3{0, 0, 0};
-    const V3 gyro = cross(s.w, V3{IXX * s.w.x, IYY * s.w.y, IZZ * s.w.z});
-    const V3 need = V3{IXX * GAIN * (wc.x - s.w.x), IYY * GAIN * (wc.y - s.w.y), IZZ * GAIN * (wc.z - s.w.z)} + gyro - air;
     const V3 m{clampd(need.x, -r.all.x, r.all.x), clampd(need.y, -r.all.y, r.all.y), clampd(need.z, -r.all.z, r.all.z)};
     const double T = thrustNow(s);
     double up = 0, side = 0, twist = 0;
@@ -82,16 +96,33 @@ void vectorLoop(State& s, const Local& L, const Reach& r, V3 wc) {
         const double cs = std::cos(k.side);
         side = std::asin(clampd(b.z / (BELL_AFT * F), -std::sin(GIMBAL_MAX), std::sin(GIMBAL_MAX)));
         up = clampd(out0 - std::asin(clampd((dn - b.y / BELL_AFT) / (F * cs), -1, 1)), -GIMBAL_MAX, GIMBAL_MAX);
-        const double left = GIMBAL_MAX - std::fabs(up);   // the pitch first: what is left of the travel sets the bells apart
-        twist = clampd(std::asin(clampd(b.x / (BELL_OUT * F * cs * std::fmax(0.2, std::cos(out0 - k.up))), -1, 1)), -left, left);
+        twist = std::asin(clampd(b.x / (BELL_OUT * F * cs * std::fmax(0.2, std::cos(out0 - k.up))), -1, 1));
+        // Each bell goes no further than GIMBAL_MAX off its axis, whichever way: the pitch and the yaw have all of that but what
+        // the roll wants, up to TWIST_KEPT; and it has what they leave.
+        const double off = std::hypot(up, side), room = GIMBAL_MAX - std::fmin(std::fabs(twist), TWIST_KEPT), in = off > room ? room / off : 1;
+        up *= in;
+        side *= in;
+        const double left = std::sqrt(GIMBAL_MAX * GIMBAL_MAX - side * side) - std::fabs(up);
+        twist = clampd(twist, -left, left);
     }
-    k.up = slew(k.up, up, GIMBAL_RATE * OC_DT);
-    k.side = slew(k.side, side, GIMBAL_RATE * OC_DT);
-    k.twist = slew(k.twist, twist, GIMBAL_RATE * OC_DT);
+    // nor, the one of them that has further to go, faster than GIMBAL_RATE
+    const double dUp = up - k.up, dSide = side - k.side, dTwist = twist - k.twist, far = std::hypot(std::fabs(dUp) + std::fabs(dTwist), dSide);
+    const double go = std::fmin(1.0, GIMBAL_RATE * OC_DT / std::fmax(1e-12, far));
+    k.up += dUp * go;
+    k.side += dSide * go;
+    k.twist += dTwist * go;
     V3 push, turn;
     tvDrive(s, T, &push, &turn);
     const V3 rest = m - turn, most = r.fins + r.jets;
     s.torque = {clampd(rest.x, -most.x, most.x), clampd(rest.y, -most.y, most.y), clampd(rest.z, -most.z, most.z)};
+}
+
+// Rates in. The moment is what gives the wanted angular acceleration, less what the air and the spin already give, as
+// rateLoop has it.
+void vectorLoop(State& s, const Local& L, const Reach& r, V3 wc) {
+    const V3 air = L.tas > 0.5 && L.qbar > 1e-6 ? airMoment(L.qbar, L.tas, L.alpha, L.beta, L.mach, s.w - L.airTurn) : V3{0, 0, 0};
+    const V3 gyro = cross(s.w, V3{IXX * s.w.x, IYY * s.w.y, IZZ * s.w.z});
+    shareOut(s, r, V3{IXX * GAIN * (wc.x - s.w.x), IYY * GAIN * (wc.y - s.w.y), IZZ * GAIN * (wc.z - s.w.z)} + gyro - air);
 }
 
 // ---- what holds the stick back ------------------------------------------------------------------
@@ -108,12 +139,25 @@ Pulls pullsOn(const State& s, const Local& L) {
     return p;
 }
 
-double normalAt(double alpha, double mach) {   // the wing's push square to itself, by its coefficient
+// The least attack at which the wing's push square to itself is this much, by its coefficient; or none, 90 degrees and over.
+// Below Mach 1 the push is most at the burst; faster, with less and less of a burst, it grows on to 70 degrees and more.
+double attackFor(double push, double mach) {
     double cl, cd, cl0, cd0;
-    liftDrag(alpha, mach, &cl, &cd);
     liftDrag(0, mach, &cl0, &cd0);
-    return cl * std::cos(alpha) + (cd - cd0) * std::sin(alpha);
+    auto at = [&](double a) { liftDrag(a, mach, &cl, &cd); return cl * std::cos(a) + (cd - cd0) * std::sin(a); };
+    if (push > 3.5) return PI;   // at no attack, at any speed, does it push so hard
+    const double by = 2 * D2R;
+    double hi = by;
+    while (at(hi) < push) if ((hi += by) > PI / 2 + 0.01) return PI;
+    double lo = hi - by;
+    for (int i = 0; i < 16; ++i) { const double mid = 0.5 * (lo + hi); (at(mid) < push ? lo : hi) = mid; }
+    return lo;
 }
+
+// What a rate adds to an excess, a unit of it making `lever`: the worse of the one asked for and the one the craft still has,
+// for it does not lose a rate at once. A roll that takes off the excess counts for nothing: the other limit may refuse it,
+// and the slip it does it by can be gone in half a second.
+double adds(double asked, double has, double lever) { return std::fmax(0.0, std::fmax(asked * lever, has * lever)); }
 
 // Takes off a rate what it adds to an excess, as far as the excess goes. lever: how much of it a unit of the rate makes.
 void takeOff(double* rate, double lever, double* over) {
@@ -124,22 +168,35 @@ void takeOff(double* rate, double lever, double* over) {
     *over -= cut;
 }
 
+// Two fast rates at once make a moment about the third axis, for the craft is long and narrow. What of it the bells and the
+// surfaces cannot answer turns it that way unasked: so at a low throttle, with little to answer with, both are held back.
+void answered(const Reach& r, V3* wc) {
+    auto hold = [](double* a, double* b, double inertia, double reach) {
+        const double makes = std::fabs(inertia * *a * *b);
+        if (makes <= ANSWER * reach) return;
+        const double k = std::sqrt(ANSWER * reach / makes);
+        *a *= k;
+        *b *= k;
+    };
+    hold(&wc->x, &wc->y, IYY - IXX, r.all.z);
+    hold(&wc->x, &wc->z, IZZ - IXX, r.all.y);
+    hold(&wc->y, &wc->z, IZZ - IYY, r.all.x);
+}
+
 // The attack is the pilot's to choose; two things are not. The wing bears LOAD_MAX: above about 150 m/s near the ground the
 // stick held back pulls that, and as the speed goes the attack runs on past the stall by itself. And the sideslip stops
 // where the roll and the yaw can still be held against the fins. Each takes away from what the stick asks before it asks
-// for anything itself, and neither ever asks for a roll. (Two fast rates at once are not a third: the moment they make about
-// the other axis is in the torque asked for, and what is left of it when the bells are at their stops turned the craft at
-// most 10 degrees a second, measured; held to what they could answer in full, it rolled at 108 for 144.)
+// for anything itself, and neither ever asks for a roll.
 V3 bounded(const State& s, const Local& L, const Reach& r, const Pulls& a, V3 wc, double load) {
     if (L.tas < 30) return wc;
     const double mass = M_DRY + s.prop, kq = L.qbar * S_REF;
     const V3 v = L.vAirBody * (1 / L.tas), bend = (a.all - v * dot(a.all, v)) * (1 / L.tas);   // the way through the air, and how fast it turns by itself
-    const double bears = load * G0 * mass / kq;
-    if (normalAt(ALPHA_BURST, L.mach) > bears) {   // the push is most at the burst: if the wing bears that it bears any attack
-        double lo = 0, hi = ALPHA_BURST;
-        for (int i = 0; i < 24; ++i) { const double mid = 0.5 * (lo + hi); (normalAt(mid, L.mach) < bears ? lo : hi) = mid; }
-        const double sign = v.z >= 0 ? 1 : -1, pitch = sign * v.x, roll = -sign * v.y;   // what a unit of each adds to the attack's sine
-        double over = wc.y * pitch + wc.x * roll + sign * bend.z - 4.0 * (std::sin(lo) - std::fabs(v.z));
+    const double bears = attackFor(load * G0 * mass / kq, L.mach);
+    if (bears < PI / 2) {
+        // what a unit of each adds to the air's way across the wing, the sine of the attack by the cosine of the sideslip
+        const double sign = v.z >= 0 ? 1 : -1, pitch = sign * v.x, roll = -sign * v.y;
+        const double soon = LEAD * std::fmax(0.0, s.w.y * pitch + s.w.x * roll + sign * bend.z);
+        double over = wc.y * pitch + adds(wc.x, s.w.x, roll) + sign * bend.z - 4.0 * (std::sin(bears) * std::hypot(v.x, v.z) - std::fabs(v.z) - soon);
         takeOff(&wc.y, pitch, &over);
         takeOff(&wc.x, roll, &over);
         if (over > 0) wc.y -= over * pitch / (pitch * pitch + 0.05);
@@ -154,7 +211,7 @@ V3 bounded(const State& s, const Local& L, const Reach& r, const Pulls& a, V3 wc
     }
     if (most < 89 * D2R) {
         const double sign = v.y >= 0 ? 1 : -1, yaw = -sign * v.x, roll = sign * v.z;
-        double over = wc.z * yaw + wc.x * roll + sign * bend.y - 2.5 * (std::sin(most) - std::fabs(v.y));
+        double over = wc.z * yaw + adds(wc.x, s.w.x, roll) + sign * bend.y - 2.5 * (std::sin(most) - std::fabs(v.y));
         takeOff(&wc.z, yaw, &over);
         takeOff(&wc.x, roll, &over);
         if (over > 0) wc.z -= over * yaw / (yaw * yaw + 0.05);
@@ -187,8 +244,16 @@ double swivelFor(const State& s, const Local& L, double lack) {
 // to full thrust, level, with the swivel carrying the weight while the speed builds; without, it puts the nose to the
 // wind, lets the craft fall until its wings hold it, and pulls out.
 
+// Whether the normal law, which will hold the pitch it is handed at the pilot's lever, can hold that one: the craft flies at
+// eight degrees of attack or so for a drag of 0.19 of its weight, and the climb or the glide it keeps so is what its thrust
+// leaves. Held a few degrees higher, with nothing to spare, it slows, and mushes up to the stall it was brought back from.
+bool keeps(const State& s, const Local& L, double lever) {
+    const double thrust = s.prop > 0 ? clampd(lever, 0, 1) * T_MAX : 0, drag = 0.19;
+    return L.pitch < std::asin(clampd(thrust / ((M_DRY + s.prop) * gravity(s)) - drag, -1, 1)) + 8.5 * D2R;
+}
+
 bool wingborne(const State& s, const Local& L) {
-    return std::fabs(L.alpha) < 20 * D2R && std::fabs(L.beta) < 12 * D2R && norm(s.w) < 0.5 && wingsGive(s, L, 14 * D2R) > 0.95 * gravity(s) &&
+    return std::fabs(L.alpha) < 20 * D2R && std::fabs(L.beta) < 12 * D2R && norm(s.w) < 0.2 && wingsGive(s, L, 14 * D2R) > 0.95 * gravity(s) &&
            std::fabs(L.roll) < 75 * D2R && std::fabs(L.pitch) < 75 * D2R;
 }
 
@@ -207,34 +272,42 @@ bool bringBack(State& s, const Local& L, double* throttle) {
     const V3 going = rot(s.q, L.vAirBody);
     const bool lit = *throttle >= THROTTLE_OUT && s.prop > 0;
     const double path = L.tas > 5 ? std::asin(clampd(dot(going, L.up) / L.tas, -1, 1)) : -PI / 2;
-    const double goal = lit ? 2 * D2R : -10 * D2R;   // a little up on the drive; without it, about the craft's best glide
-    if (L.alt > BACK_TOP || (wingborne(s, L) && path > goal - 5 * D2R && std::fabs(L.roll) < 12 * D2R)) return false;
+    const double goal = (lit ? 2 : -11) * D2R;   // a little up on the drive; without it, about the craft's best glide
+    if (L.alt > AIR_TOP || (wingborne(s, L) && path > goal - 5 * D2R && std::fabs(L.roll) < 12 * D2R && keeps(s, L, *throttle))) return false;
     const V3 v = L.tas > 1 ? L.vAirBody * (1 / L.tas) : V3{1, 0, 0}, up = irot(s.q, L.up);
     const double holds = L.tas * std::sqrt(g0 / std::fmax(1e-3, wingsGive(s, L, 14 * D2R)));   // m/s: where the wings carry the craft
+    const bool thin = L.tas > 1 && holds > HOLDS_SOON;   // too high to be carried level at any speed it will have soon: it comes down to where it can be
     V3 wc;
     if (lit) *throttle = 1;
     if (L.tas > 0.75 * holds && v.x > 0.88) {   // the wings bite: the lift upward, and pull, hard until the path is nearly there
         const V3 lift = up - v * dot(up, v);
         const double bank = norm(lift) > 0.2 ? std::atan2(lift.y, -lift.z) : 0;   // straight down, any way out will do
-        // up to four g toward the goal from under it, and from over it a push, or a craft left climbing steeply, with thrust to
-        // spare, would climb for ever
-        const double pull = std::fabs(bank) < PI / 3 ? g0 * std::cos(path) + clampd((goal - path) / 0.2, lit ? -0.6 : 0, 1) * 4 * G0 : 0;
-        // With no drive the speed has to pay for the pull: all of it in a steep dive, and as the path comes up no more than
-        // still leaves the craft gaining, or it would mush down at a great attack and never fly again.
-        const double pays = path < -45 * D2R ? 1 : clampd((L.tas / holds - 1) / 0.25, 0, 1);
-        double lo = lit && path > goal ? -16 * D2R : 0, hi = (lit ? 28 : 8 + 14 * pays) * D2R;
-        for (int i = 0; i < 20; ++i) { const double mid = 0.5 * (lo + hi); (wingsGive(s, L, mid) < pull ? lo : hi) = mid; }
+        double lo = path > goal ? -16 * D2R : 0, hi;
+        if (lit) {
+            // up to four g toward the goal from under it, and from over it a push, or a craft left climbing steeply, with thrust
+            // to spare, would climb for ever
+            const double pull = std::fabs(bank) < PI / 3 ? g0 * std::cos(path) + clampd((goal - path) / 0.2, -0.6, 1) * 4 * G0 : 0;
+            hi = 28 * D2R;
+            for (int i = 0; i < 20; ++i) { const double mid = 0.5 * (lo + hi); (wingsGive(s, L, mid) < pull ? lo : hi) = mid; }
+        } else {
+            // With no drive the nose is put four degrees under the horizon, where the glide it settles in is a good one, and the
+            // attack is whatever that makes it, as far as the speed can pay for: all of it in a steep dive, and as the path comes
+            // up no more than still leaves the craft gaining, or it would mush down at a great attack and never fly again.
+            const double pays = path < -45 * D2R ? 1 : clampd((L.tas / holds - 1) / 0.25, 0, 1);
+            lo = std::fabs(bank) < PI / 3 ? clampd(-4 * D2R - path, -16 * D2R, (8 + 14 * pays) * D2R) : 0;
+        }
         const double turns = (wingsGive(s, L, L.alpha) - g0 * std::cos(path) * std::cos(bank)) / L.tas;
         wc = {clampd(2.0 * bank, -1.5, 1.5), 2.0 * (lo - L.alpha) + turns, 1.5 * L.beta};
         if (lit && L.tas > 1.3 * holds && (path < -8 * D2R || path > 25 * D2R)) *throttle = THROTTLE_IN;   // fast enough: more speed only makes the way round longer
-    } else if (lit) {
+    } else if (lit && !thin) {
         wc = ratesToward(s, levelNear(s, L, clampd(15 - 0.6 * L.vs, 12, 32) * D2R, 3.0 / holds), 1.2, 0.9);
     } else {
         const V3 wind = L.tas > 8 ? v : up * -1.0, axis = cross(V3{1, 0, 0}, wind);
         const double k = norm(axis), off = std::atan2(k, wind.x);
         wc = k > 1e-6 ? axis * (std::fmin(1.5 * off, 0.9) / k) : V3{0, off > 1 ? -0.9 : 0, 0};
+        if (lit) *throttle = THROTTLE_IN;   // enough to turn it by
     }
-    s.nozzleCmd = lit ? swivelFor(s, L, g0 + clampd(-0.6 * L.vs, -g0, 6) - wingsGive(s, L, 12 * D2R)) : 0;
+    s.nozzleCmd = lit && !thin ? swivelFor(s, L, g0 + clampd(-0.6 * L.vs, -g0, 6) - wingsGive(s, L, 12 * D2R)) : 0;
     const Reach r = reachOf(s, L);
     const V3 most = fastest(r);
     wc = {clampd(wc.x, -most.x, most.x), clampd(wc.y, -most.y, most.y), clampd(wc.z, -most.z, most.z)};
@@ -264,12 +337,14 @@ void fly(State& s, const Local& L, const Controls& h, double* throttle) {
         k.held = 2 * std::asin(clampd(std::sqrt(off.x * off.x + off.y * off.y + off.z * off.z), 0, 1)) < NUDGE ? 1 : 0;
     }
     const Reach r = reachOf(s, L);
-    const V3 most = fastest(r);
+    const V3 most = fastest(r, L, k.stick);
     const Pulls pulls = pullsOn(s, L);
     const V3 up = irot(s.q, L.up);
-    // The yaw turns the craft about its own upright axis; slow and the right way up, about the vertical instead, or the nose,
-    // held a little high, would go round a tilted circle and come out as far below the horizon.
-    const double level = eased((-up.z - 0.35) / 0.35) * (1 - eased((L.tas - 60) / 40));
+    // The yaw turns the craft about its own upright axis; by itself, slow and the right way up, about the vertical instead, or
+    // the nose, held a little high, would go round a tilted circle and come out as far below the horizon. With another key each
+    // is about its own axis, or the one would turn the craft about the other's. In the Ring's air up is not the Earth's.
+    const double alone = 1 - eased(std::fmax(std::fabs(k.stick.x), std::fabs(k.stick.y)) / 0.4);
+    const double level = L.inRing ? 0 : alone * eased((-up.z - 0.35) / 0.35) * (1 - eased((L.tas - 100) / 50));
     const V3 about = unit(V3{0, 0, 1} * (1 - level) + up * -level);
     V3 wc = V3{k.stick.x * most.x, k.stick.y * most.y, 0} + about * (k.stick.z * most.z);
 
@@ -278,11 +353,17 @@ void fly(State& s, const Local& L, const Controls& h, double* throttle) {
     // vertical for the yaw, so that a person on a keyboard can stand the craft on its thrust and look about with its nose.
     // Left with its nose up it may be going fast yet: a thrust that is the weight would let it climb for ever, so the law
     // brings it to a stand. Moving the throttle away ends it, and so, while it is still fast, does the stick.
-    const double straight = std::atan2(-up.z, up.x), hover = mass * g0 / T_MAX;   // the swivel that points the thrust up; the throttle that carries the weight
     const bool was = k.hang != 0, heavy = L.alt < AIR_TOP;
+    const V3 keep = was && k.held == 1 ? irot(k.hold, L.up) : up;   // standing, by the attitude it keeps: it leans from that by itself, to stop its drift
+    const double straight = std::atan2(-keep.z, keep.x), hover = mass * g0 / T_MAX;   // the swivel that points the thrust up; the throttle that carries the weight
     const bool slow = L.tas < (was ? 70 : 55) || (k.held == 1 && straight < 30 * D2R && L.tas < 160);
-    k.hang = heavy && slow && straight > -14 * D2R && straight < CARRY_MAX + 2 * D2R && std::fabs(up.y) < 0.26 && std::fabs(*throttle - hover) < (was ? 0.16 : 0.12) ? 1 : 0;
+    // Once standing, two things do not end it: the lever left where it was, though the weight has gone down from under it with
+    // the propellant; and the nose let go a little too low to stand by, on its way to where the stick had sent it.
+    const double furthest = CARRY_MAX + (was && handsOff ? 15 : 2) * D2R;
+    const bool weighs = std::fabs(*throttle - hover) < (was ? 0.16 : 0.12) || (was && std::fabs(*throttle - k.lever) < 0.03);
+    k.hang = heavy && slow && straight > -14 * D2R && straight < furthest && std::fabs(keep.y) < 0.26 && weighs ? 1 : 0;
     if (k.hang) {
+        if (!was) k.lever = *throttle;
         const V3 going = rot(s.q, L.vAirBody), drift = going - L.up * dot(going, L.up);
         if (!was || std::fabs(L.vs) > 6) k.hangAlt = L.alt;
         const double climb = clampd(clampd(0.5 * (k.hangAlt - L.alt), -4, 4) - L.vs, -8, 5);
@@ -293,6 +374,10 @@ void fly(State& s, const Local& L, const Controls& h, double* throttle) {
         *throttle = clampd(mass * dot(a, L.up) / std::fmax(0.5, dot(thrustAxis(s.nozzle), up)) / T_MAX, THROTTLE_IN, 1);
         wc = V3{k.stick.x * std::fmin(most.x, 2 * RATE_HANG), k.stick.y * std::fmin(most.y, RATE_HANG), 0} + up * (-k.stick.z * std::fmin(most.z, RATE_HANG));
         if (k.held == 1) {   // the attitude it was left in, leaned up to 14 degrees to put the thrust where it is wanted
+            // Left with a bank, its nose past the vertical or too low, no swivel points the thrust straight up, and leaning from
+            // there it would slide off for ever: so what it keeps comes round, over a few seconds, to where one does.
+            const V3 u = irot(k.hold, L.up), round = cross(thrustAxis(clampd(std::atan2(-u.z, u.x), 0, CARRY_MAX)), u) * (0.5 * OC_DT / 2);
+            k.hold = qunit(qmul(k.hold, Q{1, round.x, round.y, round.z}));
             const V3 d = unit(irot(k.hold, a));
             V3 lean = cross(thrustAxis(clampd(std::atan2(-d.z, d.x), 0, CARRY_MAX)), d);
             const double t = norm(lean), far = std::sin(14 * D2R);
@@ -309,6 +394,7 @@ void fly(State& s, const Local& L, const Controls& h, double* throttle) {
         if (k.held == 1) wc = heavy ? ratesToward(s, k.hold, GAIN_HOLD, quick) : holdRates(s, L, k.hold, GAIN_HOLD, quick);
         else if (!k.held && norm(s.w) < 0.06) { k.hold = s.q; k.held = 1; }
     }
+    answered(r, &wc);
     wc = bounded(s, L, r, pulls, wc, LOAD_MAX);
     if (k.held == 2) k.hold = qunit(qmul(k.hold, Q{1, wc.x * OC_DT / 2, wc.y * OC_DT / 2, wc.z * OC_DT / 2}));
     if (L.inRing) {   // in the open Ring's air everything turns with the Ring: so does the attitude to keep, and the craft with it
@@ -348,6 +434,13 @@ void steer(State& s, const Local& L, V3 rates, double load) {
     s.nozzleCmd = swivelFor(s, L, gravity(s) + clampd(-0.6 * L.vs, -gravity(s), 5) - wingsGive(s, L, 12 * D2R));
     rates = {clampd(rates.x, -most.x, most.x), clampd(rates.y, -most.y, most.y), clampd(rates.z, -most.z, most.z)};
     vectorLoop(s, L, r, bounded(s, L, r, pullsOn(s, L), rates, load));
+}
+
+void turn(State& s, const Local& L, V3 moment) {
+    has(s);
+    s.tv.hang = s.tv.held = 0;
+    s.tv.stick = {0, 0, 0};
+    shareOut(s, reachOf(s, L), moment);
 }
 
 bool bringBack(State& s, const Local& L, double* throttle) {
@@ -423,7 +516,7 @@ void tvYield(State& s, int why) {
 void tvWriteOut(const State& s) {
     const TvState& k = s.tv;
     const Local L = localOf(s);
-    const bool flying = k.flying && k.step == s.n - 1;
+    const bool flying = k.flying && k.step == s.n - 1 && (k.on || !s.guard.flying);   // the guard turns the craft on its bells whether the mode is on or not
     std::memset(out, 0, sizeof out);
     out[OC_TV_ON] = k.on;
     out[OC_TV_FLYING] = flying;
@@ -448,7 +541,7 @@ void tvHash(const State& s, unsigned& h) {
     const TvState& k = s.tv;
     if (!k.on && !k.flying) return;
     const double v[] = {(double)k.on, (double)k.flying, (double)k.why, (double)k.back, (double)k.hang, (double)k.held, (double)k.step, k.up, k.side, k.twist,
-                        k.stick.x, k.stick.y, k.stick.z, k.hold.w, k.hold.x, k.hold.y, k.hold.z, k.hangAlt};
+                        k.stick.x, k.stick.y, k.stick.z, k.hold.w, k.hold.x, k.hold.y, k.hold.z, k.hangAlt, k.lever};
     hashDoubles(h, v, sizeof v / sizeof v[0]);
 }
 
