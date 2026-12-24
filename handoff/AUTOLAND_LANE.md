@@ -88,6 +88,53 @@ report to the integrating session (the harness's send_message, to the parent ses
 and head, what works with its measured numbers, what does not, files touched outside this lane's, what is next.
 Report at the first handover, at each later milestone worth merging, and at once if blocked.
 
+## 1b. The second brief: a way solved as it is flown, down through deep air (24 December, 19:48 to 20:22)
+
+**Read `handoff/DEEP_AIR.md`** (on integration/wip and lane/ring-air): the owner's idea and what is decided. The integrating
+session's words to this lane, whole:
+
+> on top of my last message and more important than its second and third points: the owner looked at a picture of you on the final
+> (1.2 km out, 79.9 m up, "AIR begins 30 m below, 0 %") and has an idea. Read flight/orbit/handoff/DEEP_AIR.md [...]. In short: the
+> Ring's air becomes deep, almost vacuum at your fix and thickening all the way to the floor (ring-air pushes the function to
+> lane/deep-air within the hour and tells you), and the autoland is to figure the way out and solve it in real time, all the way
+> down, visibly: from anywhere, one key; starting on the drive and thrusters in nothing, the wings taking the weight share by share as
+> the air comes up, drag doing the braking, then up onto the jets and down; the rest of the way solved again a few times a second from
+> where the craft really is, in the air and wind it really has. So: (1) as I wrote, first the refusal-or-stop where it is called from
+> the middle of something else (attack ring 7015, 7051 with crews), while the air is being made. (2) Then the way down through the deep
+> air: choose the speeds so that the wings really come into it (come in faster if that makes the landing better; clearances, loads,
+> comfort and reserve stand), re-solve as you go, and write out for the display what it needs: the solved way ahead (points), the
+> foreseen touch (where, when, how fast), how often and how well it was solved, and who carries the craft now: wings, drive,
+> thrusters, as shares of its weight in the Ring's frame; agree the readouts with autoland-display. Pools as before, in still air and in
+> a wind, held out too. The deck's crew and the departure must still work. The carrier's approach (05cb3c8) is perhaps your start for the
+> faster way in. Report when the first landing through the deep air works, with its numbers.
+
+**The air** (ring-air's words): merge c1041a3 from `lane/ring-air` (the function alone); since then 8514014, 53df024 and later have the
+rest. Density over the floor's: exp(-h/75) (1 - (h/300)^4)^2: 0.045 at 200 m, 0.257 at 100, 0.448 at 60, 0.67 at 30, 1 on the
+floor, exactly 0 from 300 m. One temperature; it turns with the Ring; `oc_ring_air` as before. `OC_AIR_TOP_M` is 300,
+`OC_AIR_SCALE_M` 75; `OC_AIR_PLATEAU_M` and `OC_AIR_SKIN_M` are gone. What it turned red of this lane's: `the_air_comes_at_fifty_metres`,
+`tracks_the_path`, `comfort`, `waves_off_and_lands`, `from_anywhere`, `from_all_over_the_wheel`, both pools, `scene.starts_in_balance`
+(`autolandAtFix` is balanced for no air).
+
+**The readouts, as autoland-display has them** (its page is built on exactly these, `web/src/autoland-way.js`, with a made-up solver;
+told if one is renamed). Appended to `oc_autoland_out()` after OC_AL_FD_VERTICAL, in this order, valid whenever the craft is on the
+approach, by hand too where possible:
+
+- OC_AL_UP_AIR, UP_DRIVE, UP_RCS: m/s² toward the Ring's axis, what the air on wings and body, the drive and the small thrusters each
+  push with, signed, of the step as flown, so that they add up to the weight; OC_AL_BACK_AIR, BACK_DRIVE, BACK_RCS: the same
+  against the craft's way over the floor; OC_AL_TURN_AIR: 0 to 1, the surfaces' share of the turning moment asked for;
+- OC_AL_SOLVE_N (ways solved and taken up since it was asked for), SOLVE_AGE (s), SOLVE_STATE (OC_AL_SV_NONE 0, SOLVED 1, HELD 2: the
+  last try was no better, or failed), SOLVE_MOVED (m: the most the new way differs from the one before at the same place);
+- OC_AL_TOUCH_T (s from now, 0 none), TOUCH_S, TOUCH_C (m from the pad's centre, + spinward, + toward +axis), TOUCH_SINK (m/s),
+  TOUCH_SPREAD (m, one standard deviation or a bound: say which);
+- `const double* oc_autoland_way(void); int oc_autoland_way_len(void);` OC_AL_WAY_NODES 32 rows (unused: T = -1) of
+  OC_AL_WAY_FIELDS 6: T s from now, S m of floor to the pad (as TO_GO), H m over the floor (centre of mass), C m across, SPEED m/s
+  over the floor, PITCH degrees nose up from the floor. The first row is the craft now, the last the touch;
+- if the crew learns them: OC_AL_LEARNT_THRUST (fraction off nominal), OC_AL_LEARNT_WIND (m/s).
+
+What autoland-display saw of the present law in the deep air: from the fix and the hub it lands as before (0.25 m/s, 1,182 kg
+against 1,370, at most 0.92 dots off); taken by hand for 5 s at 2.6 km and handed back it pitches to -24 degrees against the wings'
+lift, runs 8 m/s fast, waves off and climbs 40 m over the path nose 30 up (its `web/test/autoland-core.test.mjs`).
+
 ## 2. What to read, in order
 
 `handoff/RING_AIR_SPEC.md` §4 and §6 (the design and the tests' numbers); `core/deck_internal.h` (the hands the
@@ -192,7 +239,7 @@ prints what it does at febed09 (20 s): the deck crew's flights to the bit. The m
 
 ## 6. Next, in order
 
-The integrating session's last word (24 December, 19:39): in this order, (1) the autoland called from the middle of something
+**Now: §1b, the deep air.** Its point (1) is done (90420da). What follows here is the message before it (24 December, 19:39): in this order, (1) the autoland called from the middle of something
 else must refuse, or first stop the craft and then fly it, with a test; (2) the way out and the carrier's manner only if nearly
 done; (3) no placeholder left in the README or INVARIANTS.md; then hand over and stop: the week's allowance has to last the week.
 
