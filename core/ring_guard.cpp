@@ -705,29 +705,25 @@ bool orderly(const State& s) {
 
 // Whether the crew that is called can fly from here: the core flies it on, on a copy, by its own laws and with its own contacts, for
 // CREW_STEPS; what it does there is what it will do. (Judged by how the craft lay, a crew called just off the port was held for ever,
-// the hub being so near, and an autoland given back on its way in was held until it fell out.)
-const int CREW_STEPS = 1000;   // 20 s
-const int CREW_AGAIN = 25;     // and while it waits it is asked twice a second
+// the hub being so near, and an autoland given back on its way in was held until it fell out.) The autoland looks for itself, all the
+// way to the pad, when it is called with the craft in order; called otherwise it leaves the looking to here (autolandEngage), and
+// that is as far as it goes: a landing, or it cannot.
+const int CREW_STEPS = 1000, WAY_STEPS = 15000;   // 20 s; and at most as long as the autoland looks
+const int CREW_AGAIN = 25;     // steps: while it waits it is asked twice a second; the autoland, whose look is long, only with the craft in order
 const int CREW_WAITS = 500;    // steps, in order all the while: after that it is the pilot's again
 bool crewClears(State s) {
-    for (int i = 0; i < CREW_STEPS; ++i) {
-        const Local L = localOf(s);
-        double throttle = 0;
-        s.rcs = {0, 0, 0};
-        s.nozzleCmd = 0;
-        if (s.tv.flying && !tvBack(s, L, &throttle)) takesUpAfresh(s, L);
-        if (!s.tv.flying) whoFlies(s, L, &throttle);
-        driveFollows(s, throttle);
-        integrate(s);
-        ++s.n;
-        returnAfterStep(s);
-        dockAfterStep(s);
-        deckAfterStep(s);
-        autolandAfterStep(s);
+    const bool lands = s.autoMode == OC_AUTO_AUTOLAND && !s.autoland.out;
+    if (lands && orderly(s)) return true;
+    const int crew = s.autoMode;
+    s.guard.on = 0;
+    s.fd.on = 0;
+    for (int i = 0; i < (lands ? WAY_STEPS : CREW_STEPS); ++i) {
+        stepOnce(s);
         if (s.crashed) return false;
-        if (s.dock.held || s.autoMode == OC_AUTO_OFF) return true;   // there; or let go, and the guard has it again
+        if (s.dock.held) return true;
+        if (s.autoMode != crew) return !lands || (s.deck.phase == OC_DECK_PH_LANDED && s.deck.verdict == OC_DECK_V_LANDED);   // there; or let go, and the guard has it again
     }
-    return true;
+    return !lands;
 }
 
 // A crew that has waited begins from where the craft is now, as if it were called here (oc_auto); refused, the craft is the pilot's.
@@ -807,6 +803,10 @@ bool ringGuardHas(const State& s) {
     return d < NEAR_M || d < NEAR_M + std::fmin((followed(s, norm(u)) > COAST_S ? FAR_S : COMING_S) * std::fmax(0.0, -dot(p, u) / d), 300000.0);
 }
 
+// Whether the craft is out of order, so that a crew called now by the pilot is flown ahead by the guard, and waits for it if it cannot fly
+// from here (ringGuardPilot).
+bool ringGuardHolds(const State& s) { return s.guard.on && s.guard.minds == 1 && !s.crashed && !s.dock.held && ringGuardHas(s) && !orderly(s); }
+
 void ringGuardPilot(State& s, const Local& L, double* throttle) {
     GuardState& k = s.guard;
     RingGuardState& r = s.ringGuard;
@@ -818,11 +818,10 @@ void ringGuardPilot(State& s, const Local& L, double* throttle) {
     bool waits = s.autoMode != OC_AUTO_OFF && !ends && k.minds == 1;
     if (waits && !k.flying) waits = !crewClears(s);
     else if (waits && (s.n - k.since) % CREW_AGAIN == CREW_AGAIN - 1) {
-        const bool order = orderly(s);
+        const bool order = orderly(s), asks = order || s.autoMode != OC_AUTO_AUTOLAND;
         State then = s;
-        handBack(then, L);
-        crewBegins(then, L);
-        if (then.autoMode != OC_AUTO_OFF && crewClears(then)) { s = then; waits = false; }
+        if (asks) { handBack(then, L); crewBegins(then, L); }
+        if (asks && then.autoMode != OC_AUTO_OFF && crewClears(then)) { s = then; waits = false; }
         else if (order && (then.autoMode == OC_AUTO_OFF || s.n - k.since > CREW_WAITS)) {   // refused from there, or not to be flown even so
             const Over o = overOf(s.r, s.v, frameAt(timeOf(s)));
             s = then;
