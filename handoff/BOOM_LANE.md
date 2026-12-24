@@ -306,6 +306,15 @@ station that is off; make the tables again as that test reckons them, then measu
 - 21:50: at four frames a second a test failed now and then, "no cloud on the craft at 0.00 s": the hole of one step at Mach 1 itself, in every passage there
   had ever been. Load is a good tester. 22 breaks of the page's code, each caught by the assertion meant for it (scratch: `break.py`).
 - The main line's own red at 3b2e231: `unreal.words` (the plugin has an older sentence for a refused deck landing than `autoland-hud.js`). Not this lane's.
-- 22:05: both suites whole in the background on 771b689; the film being made at sunrise.
-- **Next**: strangers on three frames of the new film; the suites' and every page file's result; the film to `.lane/boom/film.mp4`; the second report; then take
-  the film off the branch and stop.
+- 22:10: a stranger shown three frames of that said "a hard pull-up", "a warp jump", "something has blown up": the combed cloud was "a pleated
+  bedsheet", the torn ring "ripped paper", the flash "a white hole". What put it right, in the order it counted: the eye **behind the quarter**
+  (`WIDE` along -34: the disc's round is seen, and both ends of the craft), which at Mach 1 **all but stops in the air** (`FALL`: the rings open whole and
+  the craft flies out of them; running along with the craft, the eye lost them at once); a cloud **thin in front of the craft** (`through`);
+  **fine** threads and a round rim (the broad ones were pleats); a flash that runs round the rim and leaves the shape; the rings combed as the cone
+  is, and soft outside. The next one: "punched through the sound barrier", "thrown out a big ring of cloud", "gone supersonic".
+- 22:35: merged 0dcc1642 (the Range, the Gulf, the play-tester's list). `free.not_set_down_spinning` fails in WebAssembly alone (18 come down on their wheels,
+  natively 22, more than 20 wanted): not this lane's.
+- The rings' band of sphere may not be narrowed to save time: their cloud is deep, and it cuts corners off them.
+- 23:00: both suites whole on 02500547 in the background, the film being made.
+- **Next**: the suites' and every page file's result; the costs once more with nothing else running (the README has those from before the rings got their band back);
+  the film to `.lane/boom/film.mp4`; the second report; then take the film off the branch and stop.
