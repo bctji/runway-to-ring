@@ -14,7 +14,7 @@ export const GROUPS = {
   go: ['tour', 'tour-landing', 'scenes', 'challenges', 'show', 'world', 'replay'],
   crew: ['crew', 'orbit', 'approach', 'dock', 'autoland', 'deck', 'takeoff', 'return', 'walk'],
   craft: ['gear', 'brake', 'sas-next', 'hover', 'tv', 'hands'],
-  view: ['view', 'map', 'slower', 'faster'],
+  view: ['view', 'map', 'slower', 'faster', 'wave'],
   page: ['help', 'sound', 'pads', 'clear', 'guard', 'reset', 'quality', 'more'],
 };
 
@@ -72,7 +72,7 @@ export function thumbs(s, offered, { deck = NOWHERE, hands = { brake: 0 }, there
   else if (offered.has('walk')) next = ['walk', 'return', 'dock'];                      // docked at the hub
   else if (deck.onDeck > 0.5) next = ['takeoff', 'sas-next'];
   else if (byHand && s.onGround > 0.5) next = hands.brake > 0 || s.tas < 1 ? ['brake', 'orbit'] : ['gear', 'brake'];
-  else if (byHand) next = near ? ['sas-next', 'dock'] : s.alt < 60000 ? ['gear', 'tv'] : ['sas-next', 'return'];
+  else if (byHand) next = near ? ['sas-next', 'dock'] : s.alt < 15000 ? ['hover', 'gear', 'tv'] : s.alt < 60000 ? ['gear', 'tv'] : ['sas-next', 'return'];   // the hover's ceiling: OC_HOVER_TOP_M
   else if (auto === AUTO.return) next = ['return', 'map'];
   else if (near) next = ['dock', 'autoland', 'deck', 'return'];
   else next = ['orbit', 'return', 'map'];

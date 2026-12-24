@@ -1,8 +1,8 @@
 // hover-hud.js — the hover on the page, without a browser (orbit_hover.h): its readouts' names, its words, and where the eye looks while it
 // has the craft. hover-view.js has the switch, the lever and the mark on the ground. MIT.
 
-import { AUTO } from './core.js';
-import { add, dot, length, scale, sub, unit } from './frames.js';
+import { AUTO, START } from './core.js';
+import { add, cross, length, scale, unit } from './frames.js';
 
 // orbit_hover.h's readouts, in its order; what it is doing, OC_HOVER_*; and why it would not, OC_HOVER_NO_*
 export const HOVER_OUT = [
@@ -55,13 +55,14 @@ export function hoverStatus(h, s, touch = false) {
   return { line, hint: touch ? `stick: over the ground · THR: up, down · ${away}` : `W A S D: over the ground · = −: up, down · Q E: turn · ${away}` };
 }
 
-// Its lines among the readouts.
+// Its lines among the readouts. The tank's is in the short list too (hud.js): how long this can go on is what nothing else on the view tells.
 export function hoverLines(h, narrow = false) {
-  if (!(h.on > 0.5) || Math.round(h.phase) < HOVER.settle) return [];
-  if (narrow) return [`HOVER ${m(Math.max(0, h.height))} m ${sign(h.vertical)}  ${lasts(h.lasts)}`];
+  if (!(h.on > 0.5) || Math.round(h.phase) < HOVER.settle || Math.round(h.phase) === HOVER.away) return [];
+  const up = m(Math.max(0, h.height));
+  if (narrow) return [`HOVER ${up} m ${sign(h.vertical)}  ${lasts(h.lasts)}`];
   return [
-    `HOVER ${m(Math.max(0, h.height)).padStart(5)} m ${over(h)}  ${sign(h.vertical)} m/s   ${sign(h.forward)} ahead  ${sign(h.right)} right`,
-    `      the drive ${(h.spare * 100).toFixed(0)} % over the weight   ${lasts(h.lasts)} of this in the tank`,
+    `HOVER   ${up} m ${over(h)}   ${sign(h.vertical)} m/s   ${sign(h.forward)} ahead   ${sign(h.right)} right`,
+    `TANK    ${lasts(h.lasts)} of hover   ${(h.spare * 100).toFixed(0)}% over the weight`,
   ];
 }
 
@@ -80,14 +81,34 @@ export function hoverChanges(was, now, h, s, touch = false) {
 
 // ---- the eye ------------------------------------------------------------------------------------------------
 
-// The way the eye looks while the hover has the craft: along the way it goes while it comes to a stand, however the craft stands up in it, and then
-// along the nose, for a craft that goes backward is not to be looked at from the front. fwd, vel: the nose and the way, site axes; up: there.
-export function hoverWay(h, fwd, vel, up) {
-  const flat = (v) => sub(v, scale(up, dot(v, up))), phase = Math.round(h.phase);
-  const a = h.heading * Math.PI / 180, going_ = flat(vel), fast = length(going_);
-  if (phase < HOVER.hold && fast > 8) return unit(add(going_, scale(up, Math.max(-0.35, Math.min(0.35, dot(vel, up) / Math.max(fast, 1))) * fast)));
-  const nose = flat(fwd);
-  return length(nose) > 0.5 ? unit(nose) : unit(flat([Math.sin(a), Math.cos(a), 0]));
+// Its way over the ground and up, site axes, for the page's mark: through the air a craft that stands in a wind seems to go. forward and right are along the
+// heading it keeps, from north where the craft is, which far from the start point is not the site's. up: there; lat: the start point's.
+const headed = (h, up, lat) => {
+  const la = lat * Math.PI / 180, a = h.heading * Math.PI / 180, east = unit(cross([0, Math.cos(la), Math.sin(la)], up));
+  return add(scale(cross(up, east), Math.cos(a)), scale(east, Math.sin(a)));
+};
+export function overGround(h, up, lat = START.lat) {
+  const nose = headed(h, up, lat);
+  return add(add(scale(nose, h.forward), scale(cross(nose, up), h.right)), scale(up, h.vertical));
+}
+
+// The way the eye looks while the hover has the craft: the way it goes while it comes to a stand, however the craft stands up in it; and from then on the way it
+// keeps its nose, for a craft that goes backward or aside is not to be looked at from there.
+export function hoverWay(h, up, lat = START.lat) {
+  const phase = Math.round(h.phase);
+  if (phase < HOVER.hold && going(h) > 8) {
+    const way = overGround(h, up, lat), rise = Math.max(-0.35, Math.min(0.35, h.vertical / going(h)));
+    return unit(add(add(way, scale(up, -h.vertical)), scale(up, rise * going(h))));
+  }
+  return headed(h, up, lat);
+}
+
+// How far the eye is lifted, rad, and what it looks at let down, m, so that with the craft the spot under it is in the picture, and the horizon still: near the
+// ground, where the spot is what one flies by; from 150 m up nothing under it is.
+export const LIFTS = { most: 0.16, low: 60, high: 150, down: 5 };
+export function hoverLifts(h) {
+  if (!(h.on > 0.5) || Math.round(h.phase) < HOVER.settle || Math.round(h.phase) === HOVER.away) return 0;
+  return LIFTS.most * Math.max(0, Math.min(1, (LIFTS.high - h.height) / (LIFTS.high - LIFTS.low)));
 }
 
 // Whether the page's hover is the thing to ask for here, and not the Ring's deck's own hold: by hand or not, on the Earth or over it.

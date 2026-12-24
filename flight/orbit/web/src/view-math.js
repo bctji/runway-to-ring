@@ -23,6 +23,10 @@ export function inertialVelocity(vAir, P, lat0) {
 // Below this dynamic pressure the craft flies by rates and holds, and PROGRADE means the velocity in
 // space; the core's air law hands over between 200 and 400 Pa.
 export const AIR_LAW_PA = 400;
+// Whether the marker shows the velocity in space. That little the air also presses on a craft that stands on its drive or rolls out on a runway, and there the
+// way it goes through the air is meant: shown its velocity in space, the mark stood in the east, where the Earth turns to, for every craft slower than 25 m/s.
+export const SPACE_M = 40000;
+export const inSpace = (s) => s.qbar < AIR_LAW_PA && s.alt > SPACE_M;
 
 // Whether a view has the craft in it from where it is: V passes over the others, which show an empty sky with the craft
 // thousands of kilometres off (a play-test's: from the hub, V to a Texan sky with nothing in it). From the Ring, while the craft

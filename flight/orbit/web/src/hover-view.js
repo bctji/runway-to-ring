@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { AUTO, SAS } from './core.js';
 import { deckHoldMakesSense } from './deck-hud.js';
-import { HOVER, HOVER_NO, HOVER_OUT, MIDDLE, REFUSED, crewed, earthly, hoverChanges, hoverLines, hoverSays, hoverStatus } from './hover-hud.js';
+import { HOVER, HOVER_NO, HOVER_OUT, MIDDLE, REFUSED, crewed, earthly, hoverChanges, hoverLines, hoverSays, hoverStatus, overGround } from './hover-hud.js';
 import { leverBack } from './ring-fly.js';
 
 const RINGS = { r: 7, wide: 0.55, high: 0.35 };   // m: the mark, its line, and how far over the ground it lies
@@ -114,6 +114,7 @@ export const hover = {
     for (const o of [ring, dot, line]) o.material.color.setHex(color);
   },
 
+  going(ctx) { return this.h.on > 0.5 ? overGround(this.h, ctx.up) : null; },   // standing, it goes nowhere, and there is no mark
   hud() { return hoverLines(this.h, window.innerWidth < 560); },
   status(ctx) { return hoverStatus(this.h, ctx.core.s, this.touch); },
 };
