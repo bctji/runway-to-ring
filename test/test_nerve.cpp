@@ -275,7 +275,7 @@ void anotherWallIsNew() {
 
 void aChainMultipliesAndMelts() {
     begin();
-    fly(16.5);
+    fly(12.1);
     CHECK(nerve(OC_NERVE_LINKS) == 3 && nerve(OC_NERVE_WORTH) == 3 * nerve(OC_NERVE_SUM), "%.0f times %.0f is %.0f", nerve(OC_NERVE_LINKS), nerve(OC_NERVE_SUM), nerve(OC_NERVE_WORTH));
     const double last = oc::g.nerve.calls[(oc::g.nerve.called - 1) % oc::NERVE_CALLS].at * OC_DT, worth = nerve(OC_NERVE_WORTH);
     while (nerve(OC_NERVE_ENDS) < 1 && oc_out()[OC_T] < last + 60) oc_step(1);
@@ -284,7 +284,7 @@ void aChainMultipliesAndMelts() {
     CHECK(nerve(OC_NERVE_END) == OC_NERVE_BANKED && nerve(OC_NERVE_BANK) == worth, "%.0f of %.0f", nerve(OC_NERVE_BANK), worth);
     // a hard turn low down holds it three times as long
     begin();
-    fly(16.5);
+    fly(12.1);
     const Flight f = fly(9, [](double t) { oc::hands.roll = t < 0.42 ? -1 : 0; oc::hands.pitch = t > 0.5 ? 0.85 : 0; oc::hands.throttle = 0.9; });
     CHECK(f.banked == 0 && f.saved == 0, "pulled round, it was banked %d times and saved %d", f.banked, f.saved);
     std::printf("  pulled round low down it is still there after 9 s, %.0f %% left\n", 100 * nerve(OC_NERVE_LEFT));

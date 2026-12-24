@@ -138,7 +138,7 @@ export async function play({ page = PAGE, query = '', q = 'low', size = [1366, 6
     async start(place) {                                                       // free flight, by a card's number: \ opens the menu where it was left, and C turns its pages
       await p.keyboard.press('\\');
       await run(0.2);
-      for (let i = 0; i < 2 && !(await p.evaluate(() => document.querySelector('#scenes .tabs [aria-selected="true"]').textContent === 'FREE FLIGHT')); i++) { await p.keyboard.press('c'); await run(0.05); }
+      for (let i = 0; i < 2 && !(await p.evaluate(() => document.querySelector('#scenes .tabs [aria-selected="true"]').textContent === 'FREE FLIGHT')); i++) await p.keyboard.press('c');
       await p.keyboard.press(String(place));
       await run(0.6);
     },

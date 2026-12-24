@@ -8,6 +8,7 @@
 // TEST: in_their_order
 // TEST: a_place_passed_as_asked
 // TEST: through_a_gate_and_not_beside_it
+// TEST: not_over_in_the_middle_of_something
 // TEST: what_one_may_makes_the_mark
 // TEST: a_rule_broken_loses_it
 // TEST: nerve_is_banked_at_the_end
@@ -62,12 +63,14 @@ bool ask(const std::vector<Row>& rows) {
     return oc_job((int)rows.size()) == 1;
 }
 void there() { static bool have = false; if (!have) { oc_reset(LAT, LON, HDG); have = true; } }   // 17C, and its towers
-void begin(int scene = OC_SCENE_STREETS, bool guard = true) {
+// with nerve off a job is over the moment all of it is done
+void begin(int scene = OC_SCENE_STREETS, bool guard = true, bool nerve = true) {
     there();
     oc_scene(scene);
     oc_guard(guard);
-    oc_nerve(OC_NERVE_EARTH);
+    oc_nerve(nerve ? OC_NERVE_EARTH : OC_NERVE_OFF);
 }
+void plain() { begin(OC_SCENE_STREETS, true, false); }
 void fly(double secs) { for (int k = 0; k < std::lround(secs * 50); ++k) oc_step(1); }
 bool until(int now, double secs) { for (int k = 0; k < secs * 50 && (int)job(OC_JOB_NOW) != now; ++k) oc_step(1); return (int)job(OC_JOB_NOW) == now; }
 V3 street(double u, double up) { there(); V3 p = oc::blockAt(0, u, -142.5); p.z = up - (p.x * p.x + p.y * p.y) / (2 * oc::RE); return p; }   // site axes: down with the Earth's curve
@@ -93,7 +96,7 @@ void inTheirOrder() {
     // three places down the street, asked for in the order they lie, in the opposite one, and in any
     const V3 a = street(400, 84), b = street(0, 84), c = street(-400, 84);
     const auto place = [](V3 p, int stage) { return Row{OC_ASK_PASS, OC_JOB_MUST, (double)stage, p.x, p.y, p.z, 25}; };
-    begin();
+    plain();
     ask({place(a, 0), place(b, 1), place(c, 2)});
     CHECK(job(OC_JOB_NEXT) == 0 || job(OC_JOB_NEXT) == 1, "next is %.0f", job(OC_JOB_NEXT));
     fly(0.1);
@@ -104,10 +107,10 @@ void inTheirOrder() {
     const double t = job(OC_JOB_T);
     fly(5);
     CHECK(job(OC_JOB_T) == t && job(OC_JOB_NOW) == OC_JOB_DONE, "its clock runs on: %.2f and %.2f", t, job(OC_JOB_T));
-    begin();
+    plain();
     ask({place(a, 2), place(b, 1), place(c, 0)});
     CHECK(!until(OC_JOB_DONE, 18) && stands(2) == 1 && stands(1) == 0 && stands(0) == 0, "backwards: %d %d %d", stands(0), stands(1), stands(2));
-    begin();
+    plain();
     ask({place(c, 0), place(a, 0), place(b, 0)});
     fly(0.1);
     CHECK(job(OC_JOB_NEXT) == 2, "the nearest is the second, and next is %.0f", job(OC_JOB_NEXT));
@@ -118,18 +121,18 @@ void aPlacePassedAsAsked() {
     const V3 on = street(300, 84), beside = street(300, 84 + 60);
     struct Try { V3 at; double within, lean, fast; bool passes; };
     for (const Try& y : {Try{on, 10, 0, 0, true}, Try{beside, 50, 0, 0, false}, Try{beside, 70, 0, 0, true}, Try{on, 10, 0, 155, true}, Try{on, 10, 0, 165, false}, Try{on, 10, 20, 0, false}}) {
-        begin();
+        plain();
         ask({{OC_ASK_PASS, OC_JOB_MUST, 0, y.at.x, y.at.y, y.at.z, y.within, y.lean, y.fast}});
         const bool done = until(OC_JOB_DONE, 14);
         CHECK(done == y.passes, "within %.0f m, leaning %.0f, at %.0f m/s: %s, the nearest %.1f m", y.within, y.lean, y.fast, done ? "passed" : "not passed", got(0));
         if (&y.at == &on) CHECK(got(0) < 60, "%.1f", got(0));
     }
     // and leaning: banked 30 degrees by hand on the way
-    begin();
+    plain();
     ask({{OC_ASK_PASS, OC_JOB_MUST, 0, on.x, on.y, on.z, 60, 25, 0}});
     for (int k = 0; k < 14 * 50 && job(OC_JOB_NOW) == OC_JOB_ON; ++k) {
         const oc::Local L = oc::localOf(oc::g);
-        oc::hands.roll = oc::clampd(3 * (0.55 * (k > 6.8 * 50) - L.roll), -1, 1);
+        oc::hands.roll = oc::clampd(3 * (0.55 * (k > 2.4 * 50) - L.roll), -1, 1);
         oc_step(1);
     }
     CHECK(job(OC_JOB_NOW) == OC_JOB_DONE, "leaning as asked it does not pass: %.1f m", got(0));
@@ -143,11 +146,42 @@ void throughAGateAndNotBesideIt() {
     const V3 aside = oc::blockAt(0, 300, -142.5 + 30);
     for (const Try& y : {Try{mid, along, 20, 20, true, "through it"}, Try{mid, along + 180, 20, 20, true, "from its other side"}, Try{far, along, 20, 20, false, "under it"}, Try{far, along, 20, 40, true, "a higher one"},
                          Try{{aside.x, aside.y, mid.z}, along, 20, 20, false, "beside it"}, Try{{aside.x, aside.y, mid.z}, along, 40, 20, true, "a wider one"}, Try{{aside.x, aside.y, mid.z}, across, 400, 20, false, "along it"}}) {
-        begin();
+        plain();
         CHECK(ask({{OC_ASK_GATE, OC_JOB_MUST, 0, y.at.x, y.at.y, y.at.z, y.way, y.wide, y.high}}), "refused");
         const bool done = until(OC_JOB_DONE, 14);
         CHECK(done == y.passes, "%s: %s, %.1f m from its middle", y.words, done ? "passed" : "not passed", got(0));
     }
+}
+
+// The place it asks for is passed in the middle of town, three gaps still ahead: its clock stops there and its rules with it, and it is over when the
+// craft is out of the town again, with all four gaps; and of two gates the one the craft is going the way of comes first, though the other is nearer.
+void notOverInTheMiddleOfSomething() {
+    const V3 on = street(330, 84);
+    begin();
+    CHECK(ask({{OC_ASK_PASS, OC_JOB_MUST, 0, on.x, on.y, on.z, 30}, {OC_ASK_ACT, OC_JOB_MAY, 0, OC_ACT_THREAD, 4}, {OC_ASK_TIME, OC_JOB_KEEP, 0, 6}, {OC_ASK_UNSAVED, OC_JOB_KEPT, 0}}), "refused");
+    for (int k = 0; k < 20 * 50 && job(OC_JOB_SETTLED) == 0; ++k) oc_step(1);
+    const double t = job(OC_JOB_T), began = oc_out()[OC_T] - t;
+    CHECK(t > 3 && t < 5 && job(OC_JOB_NOW) == OC_JOB_ON && job(OC_JOB_NEXT) == 0 && stands(1) == 0, "passed at %.2f s: %.0f, next %.0f, gaps %d", t, job(OC_JOB_NOW), job(OC_JOB_NEXT), stands(1));
+    CHECK(until(OC_JOB_DONE, 30), "it is never over");
+    const double over = job(OC_JOB_OVER_T) - began;
+    const V3 p = oc::fromStart(oc::earthFixed(oc::g.r, oc::timeOf(oc::g))), mid = oc::blockAt(0, 0, 0);
+    CHECK(over > 9 && over < 40 && job(OC_JOB_T) == t && stands(1) == 1 && stands(2) == 1 && job(OC_JOB_MARK) == 3 && std::hypot(p.x - mid.x, p.y - mid.y) > 900, "over at %.1f s, its clock at %.2f; gaps %d, the rule %d, mark %.0f, %.0f m from the middle", over, job(OC_JOB_T),
+          stands(1), stands(2), job(OC_JOB_MARK), std::hypot(p.x - mid.x, p.y - mid.y));
+    std::printf("  done at %.2f s, over at %.1f, %.0f banked\n", t, over, job(OC_JOB_BANKED));
+    // hands that stay in it: a minute, and it is over all the same
+    begin();
+    ask({{OC_ASK_PASS, OC_JOB_MUST, 0, on.x, on.y, on.z, 30}});
+    for (int k = 0; k < 90 * 50 && job(OC_JOB_NOW) == OC_JOB_ON; ++k) {
+        if (job(OC_JOB_SETTLED) > 0) { const V3 back = oc::unit(oc::site.e * oc::blockAt(0, 0, -142.5).x + oc::site.n * oc::blockAt(0, 0, -142.5).y + oc::site.u * oc::RE) * (oc::RE + 300); oc::g.r = oc::earthFixed(back, -oc::timeOf(oc::g)); oc::g.v = oc::cross(V3{0, 0, oc::WE}, oc::g.r); }
+        oc_step(1);
+    }
+    CHECK(job(OC_JOB_NOW) == OC_JOB_DONE && std::fabs(job(OC_JOB_OVER_T) - (began + job(OC_JOB_T)) - 60) < 0.1, "stayed in town: over %.1f s after", job(OC_JOB_OVER_T) - (began + job(OC_JOB_T)));
+    const double turn = oc_towers_out()[OC_TOWER_TURN] / oc::D2R;
+    const V3 near = street(700, 84), far = street(200, 84);
+    begin();
+    ask({{OC_ASK_GATE, OC_JOB_MUST, 0, near.x, near.y + 60, near.z, -turn, 20, 20}, {OC_ASK_GATE, OC_JOB_MUST, 0, far.x, far.y, far.z, 90 - turn, 20, 20}});
+    fly(0.1);
+    CHECK(job(OC_JOB_NEXT) == 2, "the one across its way first: %.0f", job(OC_JOB_NEXT));
 }
 
 void whatOneMayMakesTheMark() {
@@ -247,7 +281,7 @@ void lowStillRoundAndOver() {
     for (int k = 0; k < 20 * 50 && job(OC_JOB_NOW) == OC_JOB_ON; ++k) { oc_step(1); over += norm(oc::g.r) - oc::RE > 100; }
     CHECK(job(OC_JOB_NOW) == OC_JOB_LOST && job(OC_JOB_WHY) == 2 && over >= 50 && over <= 52, "lost by row %.0f after %d steps over it", job(OC_JOB_WHY), over);
     // held: within so far of a place, no faster than so: at 160 m/s it is and it is not
-    const V3 on = street(1000, 84);
+    const V3 on = street(600, 84);
     for (const double fast : {200.0, 100.0}) {
         begin();
         CHECK(ask({{OC_ASK_HOLD, OC_JOB_MUST, 0, on.x, on.y, on.z, 320, 3, fast}}), "refused");
@@ -317,6 +351,7 @@ const Test tests[] = {
     {"in_their_order", inTheirOrder},
     {"a_place_passed_as_asked", aPlacePassedAsAsked},
     {"through_a_gate_and_not_beside_it", throughAGateAndNotBesideIt},
+    {"not_over_in_the_middle_of_something", notOverInTheMiddleOfSomething},
     {"what_one_may_makes_the_mark", whatOneMayMakesTheMark},
     {"a_rule_broken_loses_it", aRuleBrokenLosesIt},
     {"nerve_is_banked_at_the_end", nerveIsBankedAtTheEnd},

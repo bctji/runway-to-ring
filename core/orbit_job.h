@@ -11,6 +11,8 @@
 //   OC_JOB_KEEP   this has to hold all the way: broken, the job is lost.
 //   OC_JOB_KEPT   this makes it a better one, as a MAY does, if it still holds when it is over.
 // A wreck loses it, and a crew given the craft where the job is a hand's (a KEEP of OC_ASK_HAND). It is over once: what comes after is any flight.
+// It is not over in the middle of something. With the last MUST done its clock stops and no rule can be broken any more; but while nerve counts, it waits for
+// the chain that is in the air to end, and in a downtown for the craft to be out of it again, a minute at the most: what is done meanwhile still counts.
 // A job begun is part of the state and of the flight's hash, and a run from it replays; none begun, nothing here changes either. MIT.
 #pragma once
 
@@ -68,14 +70,15 @@ enum { OC_JOB_ON = 1, OC_JOB_DONE = 2, OC_JOB_LOST = 3 };
 /* indices into oc_job_out() */
 enum {
     OC_JOB_NOW = 0,       /* 0 none, or one of the three above */
-    OC_JOB_T,             /* s since it began, until it was over */
+    OC_JOB_T,             /* s since it began, until all there was to do was done, or it was lost */
     OC_JOB_STAGE,         /* the stage it is at */
     OC_JOB_MARK,          /* 1 done, 2 well, 3 beautifully: as it would be if it were over now */
     OC_JOB_WHY,           /* the row that lost it, counted from 1; 0 the wreck of the craft */
-    OC_JOB_NEXT,          /* the row to do next, counted from 1: of the stage's, the nearest place or gate there is; 0 with none left */
+    OC_JOB_NEXT,          /* the row to do next, counted from 1: of the stage's, the nearest place or gate there is, a gate the nearer the more the craft goes its way; 0 with none left */
     OC_JOB_BANKED,        /* points of nerve since it began, and with it over all of them */
     OC_JOB_SAVED,         /* how often the guard took the craft since */
     OC_JOB_OVER_T,        /* the flight's time when it was over, s */
+    OC_JOB_SETTLED,       /* 1 once all there was to do is done, over or not yet */
     OC_JOB_OUT_COUNT
 };
 const double* oc_job_out(void);
