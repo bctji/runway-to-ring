@@ -20,6 +20,7 @@ import { WORLD, airTable, ringAir, sigmaIn } from './ring-air.js';
 import { sky } from './sky.js';
 
 const GLIDE_S = 2.4;     // s of the watcher's time for the eye to go from one view's place to the approach's, and back
+const AWAY_M = 50000;     // m: further from the Ring than the autoland begins (OC_DOCK_ENGAGE_M)
 const SCORE_S = 40;      // s the score stays up, unless a command or a lift-off puts it away
 
 // While the approach is on, the page's own marks for the Ring's hub and the orbit's velocity give way to the approach's, and
@@ -255,7 +256,9 @@ export const autoland = {
     const F = ringFrame(s), place = F.place(P), pad = al.pad >= 0 ? Math.round(al.pad) : 1, velocity = velocityOver(place, ctx.core.deck);
     this.where = { F, place, velocity, pad };
     if (ctx.now - this.placedAt > 700) { this.placed = this.place(); this.placedAt = ctx.now; }
-    this.share = step(this.share, this.watching(ctx) ? 1 : 0, ctx.dt / GLIDE_S);
+    // gone over to, and back; but with the craft suddenly far from the Ring (a start somewhere else, chosen on the glide path)
+    // there is no way back: the eye would come home through the Earth, two seconds of it
+    this.share = s.ringRange > AWAY_M ? 0 : step(this.share, this.watching(ctx) ? 1 : 0, ctx.dt / GLIDE_S);
     this.lens = 0;
     if (this.share === 0) this.aim = null;   // begun afresh next time
     if (this.share === 0 || sky.telescope || s.crashed > 0) return null;
