@@ -163,6 +163,7 @@ struct Sky {             // what stays the same while it looks
     double t;            // the time the look began, for water moves
     double most;         // m: the highest that ground may be
     V3 at, x, y, z;      // where the look began and its axes, in the start point's, for the towers
+    bool bare;           // the houses and the trees left out of it: what is solid alone
     double needs;        // how steep the way has to be to pass over what is in it, height over distance; 0 with nothing in it
 };
 
@@ -475,7 +476,7 @@ double groundUnder(const Ride& b, const Sky& a, double later = 0) { return a.hil
 // With the wheels up, how high the houses and the trees may stand on it. They count when a dive is pulled out of, not for a craft flown low on
 // purpose, which is a stunt; and for how much clearance there is, never for how the craft is flown: taken for the ground, they held
 // the nose of a craft among them down, and it struck the real one.
-double treesUnder(const Ride& b, const Sky& a) { return a.gear || b.at.z > 400 ? 0 : treetops(placeOf(a, b.at)); }
+double treesUnder(const Ride& b, const Sky& a) { return a.bare || a.gear || b.at.z > 400 ? 0 : treetops(placeOf(a, b.at)); }
 
 // The clearance from the towers and the hills along one step of the look, m, followed as far at a time as there is room; no more
 // than `most`. gone: m on the way before it.
@@ -677,6 +678,7 @@ Sky skyOf(const State& s, const Local& L) {
     a.hills = groundUneven(a.place, within);
     a.most = a.hills ? groundMost(a.place, within) : 0;
     a.needs = 0;
+    a.bare = false;
     return a;
 }
 
@@ -965,7 +967,12 @@ void thinkAgain(State& s, const Local& L) {
 
 }   // namespace
 
-double guardLook(const State& s) { return judge(s, localOf(s), 1e9).look.low; }
+double guardLook(const State& s) {   // from what is solid: the trees are not
+    const Local L = localOf(s);
+    Sky a = skyOf(s, L);
+    a.bare = true;
+    return judge(rideOf(s, L), a, 1e9).look.low;
+}
 
 double guardReach(const State& s, const Local& L) { return worstLoss(s, L); }
 
