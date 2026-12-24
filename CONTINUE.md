@@ -6,12 +6,14 @@ up to date at each milestone; the newest state is under **Now**. When the push i
 
 ## Now
 
-*2026-12-24, 20:00 UTC.*
+*2026-12-24, 19:58 UTC.*
 
 **If you are the integrating session and your memory has just been summarised, do this first, in this order:** (1) read this whole file;
 (2) `cd /home/user/a32x-cbt && git status -sb && git log --oneline -8`; (3) `ReadNotifications` until none remain; (4) `git fetch origin` and
 look at the lanes' heads, newest first (`git for-each-ref --sort=-committerdate refs/remotes/origin | head -16`); (5) go on at **Next**.
 If anything here and the summary differ, git decides.
+The work is on the local branch `integration/wip`, which is pushed at every commit; `orbit-sketch`, the pull request's branch, is moved up to it only when both
+suites are green (`git push origin integration/wip:orbit-sketch`, then `git branch -f orbit-sketch origin/orbit-sketch`).
 
 **The owner is here** (on a laptop, without their graphics PC; they cannot see into this machine: pictures and films go into the chat). Today they
 asked for four things, numbers 11 to 14 below. Each has a brief in `handoff/`, and lanes at work on it since 19:50:
@@ -35,7 +37,7 @@ each fails without its cure, passes now.
   crashed** (`attack takeoff 104`, a push-over at 6 m with vectoring on: with thrust-vectoring to look at, who has been told).
 - **Not yet run on it:** the guard's whole suite again (its last full run, one change earlier, had 42 of 43, the one red mended since), the rest of
   ctest, the page suite, the attacks `fast dives nocrew worst entry ring`.
-- **The round is running since 19:56** (`round.log` in the scratchpad ends with ROUND DONE; all the tests' own words are in `build/Testing/Temporary/LastTest.log`).
+- **The round is running since 19:54** (`round.log` in the scratchpad ends with ROUND DONE; all the tests' own words are in `build/Testing/Temporary/LastTest.log`).
 - Then the README's section *The guard* gets its new numbers from that log: 26 tests, not 24; a landing given back; the rows for ordinary landings, dives
   from space, hauled-up take-offs; and any older row that has moved.
 - `build-web/index.html` is built from it. Not released.
@@ -116,7 +118,7 @@ in a form that the `offer_new_repository` tool shows them; then push `orbit-stan
 Each has its own cloud machine and pushes only to its own branch, `lane/<name>`. Sessions open at `https://claude.ai/code/<session>`; talk to
 them with the `send_message` tool. A session that has stopped wakes when it gets a message. The rules they share are in `.lane/BRIEF.md`.
 
-| # | lane | session | merged | now (2026-12-24, 20:00) |
+| # | lane | session | merged | now (2026-12-24, 19:58) |
 |---|---|---|---|---|
 | 1 | ring-air | session_01E4nrbB2KEE26PEMHHnLJgg | 4cc1b34 | **at work**: the deep air; the function is c1041a3, the rest of the core follows |
 | 2 | autoland | session_01E4nrbABJgyGwqfFi4VRmtQ | 9105b34 | **at work**: refuse or survive a call from the middle of something; then the way down solved live |
