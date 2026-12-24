@@ -11,6 +11,8 @@ import { WORLD_CLEAR_M, worldText } from './ring-air.js';
 export const AUTOLAND_OUT = [
   'phase', 'pad', 'toGo', 'time', 'gs', 'loc', 'speed', 'speedRef', 'height', 'sink', 'pull', 'propUsed', 'propNeed', 'refused', 'waved',
   'fdValid', 'fdAlong', 'fdAcross', 'fdVertical',
+  'upAir', 'upDrive', 'upRcs', 'backAir', 'backDrive', 'backRcs', 'turnAir',                                        // who holds it up, and slows it, m/s2
+  'solveN', 'solveAge', 'solveState', 'solveMoved', 'touchT', 'touchS', 'touchC', 'touchSink', 'touchSpread',      // the way down as last solved (autoland-way.js)
 ];
 export const AUTOLAND = { glide: 3, fix: 200, decide: 60, fixSpeed: 80, decideSpeed: 47.6, reserve: 1500 };
 export const AL_PH = { none: 0, transfer: 1, depart: 2, capture: 3, final: 4, convert: 5, hover: 6, descend: 7, landed: 8, waveoff: 9, lift: 10, climb: 11, away: 12 };
@@ -29,16 +31,18 @@ const round = Math.round;
 const LABELS = ['', 'TO THE HOLD POINT', 'OUT', 'CAPTURE', 'FINAL', 'CONVERT', 'HOVER', 'DOWN', 'LANDED', 'WAVE-OFF'];
 export const phaseLabel = (phase) => LABELS[round(phase)] || '';
 // The same for whoever has never flown: what the craft is doing, large, and where to.
-const PLAIN = ['', ['TO THE HOLD POINT', 'off the hub'], ['OUT FROM THE HUB', 'into the wheel'], ['LINING UP', 'with the way in'], ['GLIDING IN', 'to'], ['SLOWING', 'to a hover over'], ['HOVERING', 'over'],
+const PLAIN = ['', ['TO THE HOLD POINT', 'off the hub'], ['OUT FROM THE HUB', 'into the wheel'], ['LINING UP', 'with the way in'], ['GLIDING IN', 'to'], ['SLOWING', 'for'], ['HOVERING', 'over'],
   ['SETTING DOWN', 'on'], ['LANDED', 'on'], ['WAVED OFF', 'a hover first, then']];
 export function phaseWords(phase, pad) {
   const [what, where] = PLAIN[round(phase)] || ['', ''], named = [AL_PH.final, AL_PH.convert, AL_PH.hover, AL_PH.descend, AL_PH.landed, AL_PH.waveoff].includes(round(phase));
   return { what, where: named ? `${where} ${pad}` : where };
 }
-// the phases a watcher sees go by, in the order they are flown, for the instrument's row of them
-export const STEPS = [AL_PH.capture, AL_PH.final, AL_PH.convert, AL_PH.hover, AL_PH.descend, AL_PH.landed];
+// The phases a watcher sees go by, in the order they are flown, for the instrument's row of them. A hover over the pad, a person's or after
+// a wave-off, is the beginning of the way down; the autoland makes none.
+export const STEPS = [AL_PH.capture, AL_PH.final, AL_PH.convert, AL_PH.descend, AL_PH.landed];
+export const stepOf = (phase) => STEPS.indexOf(phase === AL_PH.hover ? AL_PH.descend : phase);
 
-const DOING = ['', 'on its way to the hold point', 'on its way out into the wheel', 'coasting to the path, weightless', 'on the final approach', 'slowing to the hover',
+const DOING = ['', 'on its way to the hold point', 'on its way out into the wheel', 'coasting to the path, weightless', 'on the final approach', 'slowing for the pad',
   'hovering over the pad', 'descending', 'down', 'waved off, and going round to the pad from the hover'];
 
 // Why the core refused the autoland (OC_AL_NO_*, and the deck's OC_DECK_NO_* for the same reasons), said to a person. s: the

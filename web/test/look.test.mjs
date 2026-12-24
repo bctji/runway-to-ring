@@ -142,8 +142,10 @@ test('the crew\'s shots go round the craft slowly all the way up, over the groun
   const own = { az: 0, el: 0.2, dist: 70, dragging: false };
   assert.equal(lookBetween(own, null, 1), own);
   assert.deepEqual(lookBetween(own, { az: 1, el: 0, dist: 50 }, 0.5), { az: 0.5, el: 0.1, dist: 60, dragging: false });
-  // down on a pad it comes in, from where it stood, at under six degrees a second; and not on a view somebody has turned
+  // down on a pad it comes in, from where it stood, and then goes slowly round, at under six degrees a second and in the end half of one
   assert.equal(landedLook(own, 0), own);
   for (let t = 0; t < 14; t += 0.1) { const a = landedLook(own, t), b = landedLook(own, t + 0.1); assert.ok(b.dist <= a.dist && b.dist > 35 && Math.abs(b.az - a.az) / 0.1 < 6 * D, `${t}`); }
-  assert.equal(landedLook({ ...own, az: 0.3 }, 9, true).az, 0.3);
+  for (const t of [30, 45]) assert.ok(Math.abs((landedLook(own, t + 1).az - landedLook(own, t).az) / D - 0.5) < 0.01, `${t} s`);
+  assert.deepEqual(landedLook(own, 80), landedLook(own, 300), 'and then stands');
+  assert.equal(landedLook(own, 20, 0.6).dist, own.dist, 'from no nearer on a narrow screen, which would cut the craft off');
 });

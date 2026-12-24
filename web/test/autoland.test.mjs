@@ -5,17 +5,20 @@
 // (rehearsal.mjs); the core's own is held to the same path in autoland-core.test.mjs. MIT.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AL_NO, AL_PH, AL_WO, AUTOLAND, aboutTheDeck, DOT, STEPS, autolandCommand, autolandLines, autolandStatus, byHand, engagedText, keepHand, onApproach, padText, phaseLabel, phaseOf, refusedText, wavedText } from '../src/autoland-hud.js';
+import { AL_NO, AL_PH, AL_WO, AUTOLAND, aboutTheDeck, DOT, STEPS, stepOf, autolandCommand, autolandLines, autolandStatus, byHand, engagedText, keepHand, onApproach, padText, phaseLabel, phaseOf, refusedText, wavedText } from '../src/autoland-hud.js';
 import {
-  DECIDE_OUT, EYE, FIX_OUT, GATE, ROUND, SLOPE, approachEye, behindYoke, bridgeOut, cockpitLook, deckNoon, driftAt, gateCorners, gateList, leftToGo, lensBy, overPad, padAngle, pathHeight, standEye, waysAt, wheelView,
+  DECIDE_OUT, EYE, FIX_OUT, GATE, ROUND, SLOPE, approachEye, behindYoke, bridgeOut, cockpitLook, deckNoon, gateCorners, gateList, leftToGo, lensBy, overPad, padAngle, pathHeight, standEye, waysAt, wheelView,
 } from '../src/autoland-math.js';
-import { EVERY_M, Flown, LENS, PARTS, goText, lensFor, offCentre, offText, placePanel, readings, through } from '../src/autoland-score.js';
+import { EVERY_M, Flown, LENS, PARTS, goText, lensFor, offCentre, placePanel, readings, through } from '../src/autoland-score.js';
 import { AUTO, PH, RING, SAS } from '../src/core.js';
 import { DECK, DECK_NO, DECK_OUT, DECK_V } from '../src/deck-hud.js';
 import { between } from '../src/eye.js';
 import { add, cross, dot, length, scale, sub, unit } from '../src/frames.js';
 import { HELP } from '../src/input.js';
 import { AIR_TOP_M, WINDS, WORLD_CLEAR_M, windAsked, windSeen, windText, worldText } from '../src/ring-air.js';
+import { landedLook } from '../src/crew-shots.js';
+import { SIZE as SIZE_OF, padCrew } from '../src/ring-deck-crew.js';
+import { PADS, onDeck, standsAt } from '../src/ring-deck-plan.js';
 import { LAND, rehearse } from './rehearsal.mjs';
 
 const R2D = 180 / Math.PI, near = (a, b, eps, what = '') => assert.ok(Math.abs(a - b) <= eps, `${what} ${a} is not ${b} within ${eps}`);
@@ -190,10 +193,33 @@ test('as the bridge goes over the lens opens and closes again, over the lake the
   assert.ok(side(2) < 1 && side(30) > 6 && side(LAND.hoverAt()) > 30, `${[2, 30, LAND.hoverAt()].map((t) => side(t).toFixed(0))} degrees round`);
   const touch = at(LAND.touchAt() + 0.5), low = RING.floor - Math.hypot(touch.e.eye[0], touch.e.eye[2]);
   assert.ok(length(touch.from) < 54 && low > 3 && low < 4.2 && dot(touch.from, touch.v.axis) > 25, `${length(touch.from).toFixed(0)} m off, ${low.toFixed(1)} m up`);
-  // and then slowly round, by the flight's clock: begun gently, half a degree a second, for a minute
-  assert.equal(driftAt(-1), 0);
-  for (let x = 0; x < 70; x += 0.5) { const w = ((driftAt(x + 0.5) - driftAt(x)) * R2D) / 0.5; assert.ok(w >= 0 && w <= 0.5 + 1e-9, `${x} s: ${w} degrees a second`); }
-  assert.ok(driftAt(60) * R2D > 25 && driftAt(60) === driftAt(500));
+});
+
+test('once down the eye comes in and goes slowly round, the craft whole in the picture on every screen and nothing of the deck before it', () => {
+  const at = LAND.touchAt() + 0.5, own = { az: 0, el: 0.2, dist: 70 };
+  for (const s of screens().filter((q) => !q.at.told)) {
+    let was = null;
+    for (let since = 0; since <= 75; since += 0.5) {
+      const r = rehearse(at), e = eyeAt(r, s, landedLook(own, since, s.panel.free.w / s.H)), v = waysAt(r.place), from = sub(e.eye, r.place);
+      for (const [a, b, u] of [[16, 0, 0], [-14, 9, 0], [-14, -9, 0], [-14.6, 3.9, 5.1], [-14.6, -3.9, 5.1]]) {
+        const q = onScreen(e, [0, 1, 2].map((i) => r.place[i] + r.fwd[i] * a + r.right[i] * b - r.down[i] * u), s), pn = s.panel;
+        assert.ok(q && q[0] > 0 && q[0] < s.W && q[1] > 0 && q[1] < s.H && !(q[0] > pn.x && q[0] < pn.x + pn.w && q[1] > pn.y && q[1] < pn.y + pn.h), `${s.name}, ${since} s after: ${a} m along, ${b} across at ${q && q.map(Math.round)}`);
+      }
+      const round = Math.atan2(dot(from, v.axis), dot(from, v.spin)) * R2D, far = length(from);
+      if (was) assert.ok(Math.abs(round - was.round) / 0.5 < 4.5 && Math.abs(far - was.far) / 0.5 < 4, `${s.name}, ${since} s: it goes at ${(Math.abs(round - was.round) / 0.5).toFixed(1)} degrees and ${(Math.abs(far - was.far) / 0.5).toFixed(1)} m a second`);
+      was = { round, far };
+      // what the deck has, and its trucks at their work: none within reach of the eye, none between it and the craft
+      const [es, ec, eh] = onDeck(e.eye), cs = PADS[1], craft = { s: cs, c: 0, heading: Math.PI };
+      assert.ok(standsAt(es, ec) < eh - 0.4, `${s.name}, ${since} s: the eye in what stands ${standsAt(es, ec)} m tall`);
+      const mid = Math.atan2(-ec, cs - es), span = (pts) => { const w = pts.map(([x, y]) => { const q = Math.atan2(y - ec, x - es) - mid; return Math.atan2(Math.sin(q), Math.cos(q)) * R2D; }); return [Math.min(...w), Math.max(...w)]; };
+      const whole = span([[cs - 17, 0], [cs + 17.6, 0], [cs + 9, 9], [cs + 9, -9]]);
+      for (const q of padCrew(1, since, craft).trucks) {
+        const [m, l, w] = SIZE_OF[q.type], sn = Math.sin(q.turn), cn = Math.cos(q.turn), corners = [[m - l / 2, -w], [m + l / 2, -w], [m - l / 2, w], [m + l / 2, w]].map(([x, y]) => [q.s + x * cn - y * sn, q.c + x * sn + y * cn]);
+        const its = span(corners), near = Math.min(...corners.map(([x, y]) => Math.hypot(x - es, y - ec)));
+        assert.ok(near > 5 && !(Math.min(whole[1], its[1]) - Math.max(whole[0], its[0]) > 0.5 && near < Math.hypot(cs - es, ec)), `${s.name}, ${since} s: the ${q.type} before the craft`);
+      }
+    }
+  }
 });
 
 test('from the deck the lens holds the craft at one size while it is far, and as it comes near has the pad in the picture too', () => {
@@ -310,7 +336,6 @@ test('the instrument reads what the readouts say: the pull grows to one g, and t
     assert.ok(x.pull.value >= pull - 1e-3 && x.air.sigma >= air - 1e-9, 'both only grow');
     [pull, air] = [x.pull.value, x.air.sigma];
     assert.match(x.air.under, /kPa$/);
-    assert.ok(x.gate.ok && x.speed.ok, 'on the path');
     const f = through(r.autoland.phase, r.autoland);
     assert.ok(f >= 0 && f <= 1);
   }
@@ -320,13 +345,14 @@ test('the instrument reads what the readouts say: the pull grows to one g, and t
   assert.equal(over.air.under, 'begins 100 m below', 'its wheels are three metres under it');
   near(pull, 1, 0.01, 'at the touch');
   const x = readings({ ...S, prop: 3000 }, { ...A, phase: AL_PH.final, gs: 7.2, loc: -12, speed: 61, speedRef: 55, propNeed: 1200, propUsed: 800 }, OPEN);
-  assert.equal(x.off, '7.2 m high  12 m right');       // toward -axis: the right wing's side, the nose against the spin
-  assert.equal(offText({ gs: -0.4, loc: 0.3 }), 'on the path');
-  assert.equal(offText({ gs: -3, loc: 0.3 }), '3.0 m low', 'what is on it is left out');
-  assert.equal(goText({ gs: 7.2, loc: -12 }), '↓ 7.2 m   ← 12 m', 'a person flying is told which way to go: down, and left');
+  assert.equal(goText({ gs: 7.2, loc: -12 }), '↓ 7.2 m   ← 12 m', 'a person flying is told which way to go: down, and left (off toward -axis, the right wing\'s side)');
   assert.equal(goText({ gs: -3, loc: 2 }), '↑ 3.0 m   → 2.0 m');
+  assert.equal(goText({ gs: -0.4, loc: 0.3 }), 'on the path');
+  assert.equal(goText({ gs: -3, loc: 0.3 }), '↑ 3.0 m', 'what is on it is left out');
   assert.ok(x.gate.x < 0 && x.gate.y < 0 && !x.gate.ok, 'so the gate is to the left of the craft and under it');
-  assert.equal(x.speed.ok, false);
+  assert.ok(!x.speed.ok && x.speed.ref > 0, 'and it is fast for the place, by the path\'s schedule');
+  const crew = readings({ ...S, auto: AUTO.autoland }, { ...A, phase: AL_PH.final, gs: 7.2, loc: -12, speed: 61, speedRef: 55 }, OPEN);
+  assert.ok(crew.speed.ok && crew.speed.ref === null, 'the autoland keeps to no schedule but its own way');
   assert.equal(x.prop.left, 3000 - 1200, 'what is in the tank once it is down');
   assert.equal(x.prop.ok, 1800 > AUTOLAND.reserve);
   assert.equal(readings({ ...S, prop: 2600 }, { ...A, phase: AL_PH.final, propNeed: 1200 }, OPEN).prop.ok, false, 'and whether that is enough to leave on');
@@ -401,6 +427,13 @@ test('taken over part of the way down, only what the person flew is judged; goin
   assert.equal(f.at.length, 0);
   f.see({ ...A, toGo: 2000, gs: 1, loc: 0, speed: 65, speedRef: 65 });
   assert.equal(f.at.length, 101, 'and the new one is judged from there');
+});
+
+test('what a person is handed, too fast and too low, is not held against them while they mend it; what they leave so is', () => {
+  const given = (t) => Math.max(0, 1 - (t - 20) / 12), mended = fly(30, (t) => (t < 20 ? { gs: -12, loc: 0, fast: 14 } : { gs: -12 * given(t), loc: 0, fast: 14 * given(t) }), { hand: true, from: 20 }).f.result(TOUCH);
+  assert.ok(mended.own && mended.score >= 95, `${mended.score}: ${mended.say}`);
+  const left = fly(30, () => ({ gs: -12, loc: 0, fast: 14 }), { hand: true, from: 20 }).f.result(TOUCH);
+  assert.ok(left.score < 65 && /fast at|low at/.test(left.say), `${left.score}: ${left.say}`);
 });
 
 // ---- the commands and the words -----------------------------------------------------------------------------------------------------------
@@ -486,7 +519,8 @@ test('the status line and the HUD follow the phases, and a person flying the pat
   assert.deepEqual(autolandLines(S, A), []);
   assert.match(autolandLines(crew, { ...A, phase: AL_PH.final, toGo: 900, propUsed: 512 })[0], /^ALND FINAL {5}pad 2 {2}900 m to go {3}propellant used 512 kg$/);
   assert.ok(autolandLines(crew, { ...A, phase: AL_PH.final, toGo: 900 }, true)[0].length <= 40, 'a phone\'s is short');
-  for (const p of STEPS) assert.ok(phaseLabel(p).length > 2);
+  for (const p of STEPS) assert.ok(phaseLabel(p).length > 2 && STEPS[stepOf(p)] === p);
+  assert.equal(stepOf(AL_PH.hover), stepOf(AL_PH.descend), 'a hover over the pad is the beginning of the way down');
 });
 
 test('a craft lifted off a pad by hand is not on the approach; one coming in is, and stays so over the pad until it is down or well away', () => {

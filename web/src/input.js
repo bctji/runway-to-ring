@@ -51,7 +51,7 @@ export const HELP_PAGES = [
   ] },
   { name: 'Looking about', rows: [
     ['drag, wheel', 'look round the craft; nearer, farther'],
-    ['V', 'the view: from behind, from the cockpit, from the Ring, from the ground'],
+    ['V', 'the view: from behind, the cockpit, the Ring, the ground, and by the Ring the wing'],
     ['Shift-V', 'after a landing by the glide path: see it again, by five cameras'],
     ['N', 'the map: orbit, the Ring close up, the ground track (Shift-N: the next)'],
     ['F', 'the Moon through a telescope, and back'],

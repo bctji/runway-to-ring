@@ -3,6 +3,7 @@
 
 import { AL_PH, AUTOLAND, DOT, WHEELS_M, fmtTime, phaseOf, phaseWords, wheelsUp } from './autoland-hud.js';
 import { DECIDE_OUT, FIX_OUT, gateList, leftToGo } from './autoland-math.js';
+import { AUTO } from './core.js';
 import { DECK, DECK_V, padName } from './deck-hud.js';
 import { fixed, fmtDistance } from './hud.js';
 import { AIR_TOP_M } from './ring-air.js';
@@ -12,7 +13,8 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v)), round = Math.round;
 // ---- the instrument's readings -----------------------------------------------------------------------------------
 export const SPEED_FULL = 90;    // m/s: the speed's bar, end to end
 export function readings(s, al, ra, wind = null) {
-  const phase = phaseOf(s, al), onPath = phase === AL_PH.final || phase === AL_PH.convert, slow = al.speed - al.speedRef;
+  const phase = phaseOf(s, al), crew = round(s.auto) === AUTO.autoland, slow = al.speed - al.speedRef;
+  const onPath = !crew && (phase === AL_PH.final || phase === AL_PH.convert);   // the autoland is not on the path, nor on its schedule: it flies the way it has solved
   const up = wheelsUp(al), over = up - AIR_TOP_M, sigma = ra ? ra.sigma : 0;
   const left = s.prop - al.propNeed, coming = phase === AL_PH.depart || phase === AL_PH.capture;
   return {
@@ -21,11 +23,10 @@ export function readings(s, al, ra, wind = null) {
       : phase === AL_PH.depart ? '' : fmtDistance(coming ? leftToGo(al.toGo) : Math.abs(al.toGo)),
     left: phase === AL_PH.depart ? 1e9 : coming ? leftToGo(al.toGo) : Math.max(0, al.toGo),   // m of floor, for the wheel's picture
     time: al.time > 0 ? fmtTime(al.time) : '',
+    // on the way in there is no way down yet to tell of: what is felt instead
+    felt: s.g < 0.02 ? 'weightless' : `pushed at ${s.g.toFixed(2)} g`,
     // the gate as it is seen from behind the craft: to the right and up, in dots; the craft's right wing is toward -axis
-    // on the way in there is no path to be on yet: what is felt instead
-    meets: !(coming && (Math.abs(al.gs) > 3 * DOT.gs || Math.abs(al.loc) > 3 * DOT.loc)), felt: s.g < 0.02 ? 'weightless' : `pushed at ${s.g.toFixed(2)} g`,
     gate: { x: al.loc / DOT.loc, y: -al.gs / DOT.gs, ok: Math.abs(al.loc) <= DOT.loc && Math.abs(al.gs) <= DOT.gs },
-    off: offText(al),
     speed: { value: al.speed, text: fixed(al.speed, 1), share: clamp(al.speed / SPEED_FULL, 0, 1), ref: onPath ? clamp(al.speedRef / SPEED_FULL, 0, 1) : null, ok: !onPath || Math.abs(slow) <= 5 },
     sink: al.sink, height: up,
     // from the hold off the glide path's fix it is reckoned (orbit_autoland.h); a hover begun over the deck has only what is felt
@@ -39,13 +40,8 @@ export function readings(s, al, ra, wind = null) {
   };
 }
 
-// Where the craft is from the path, in words: a tenth of a metre while it is near, what is within half a metre left out.
-export function offText(al) {
-  const m = (v) => Math.abs(v).toFixed(Math.abs(v) < 9.95 ? 1 : 0);
-  const off = [Math.abs(al.gs) < 0.5 ? '' : `${m(al.gs)} m ${al.gs > 0 ? 'high' : 'low'}`, Math.abs(al.loc) < 0.5 ? '' : `${m(al.loc)} m ${al.loc > 0 ? 'left' : 'right'}`].filter(Boolean);
-  return off.length ? off.join('  ') : 'on the path';
-}
-// And for a person flying it, which way to go to be on it: they read "7 m right" as an order.
+// For a person flying the path, which way to go to be on it, in words: a tenth of a metre while it is near, what is within half a metre
+// left out. (Told where they are, they read "7 m right" as an order.)
 export function goText(al) {
   const m = (v) => Math.abs(v).toFixed(Math.abs(v) < 9.95 ? 1 : 0);
   const go = [Math.abs(al.gs) < 0.5 ? '' : `${al.gs > 0 ? '↓' : '↑'} ${m(al.gs)} m`, Math.abs(al.loc) < 0.5 ? '' : `${al.loc > 0 ? '→' : '←'} ${m(al.loc)} m`].filter(Boolean);
@@ -58,7 +54,7 @@ export function through(phase, al) {
     case AL_PH.capture: return clamp(1 - Math.max(0, al.height - AUTOLAND.fix) / 4400, 0, 1);
     case AL_PH.final: return clamp((FIX_OUT - al.toGo) / (FIX_OUT - DECIDE_OUT), 0, 1);
     case AL_PH.convert: return clamp(1 - al.toGo / DECIDE_OUT, 0, 1);
-    case AL_PH.hover: return 0.5;
+    case AL_PH.hover: return 0;
     case AL_PH.descend: return clamp(1 - wheelsUp(al) / (DECK.hover - WHEELS_M), 0, 1);
     default: return 1;
   }
@@ -104,15 +100,19 @@ export function offCentre(W, H, free, fovDeg) {
 // ---- how it was flown --------------------------------------------------------------------------------------------------
 // The approach judged by place, not by time: how far off the path, the pad's line and the schedule the craft was at every
 // ten metres of the way, each read off the straight line between the two frames either side, so that it comes to the same
-// however fast the frames come. The part a person flew is judged alone, where there is one.
+// however fast the frames come. The part a person flew is judged alone, where there is one; and what they were handed, too fast or
+// too low, for the autoland flies a way of its own, is not held against them, less and less of it over the way it takes to mend:
+// MEND, m. (The deck's hold, let go, loses the autoland's 14 m/s over the path's schedule at the fix in 1,530 m: that is all a pilot can do.)
 export const EVERY_M = 10, LAST_M = 40, FAST_DOT = 5;   // m, m, m/s: a dot of speed
+export const MEND = { gs: 900, loc: 900, fast: 1700 };
 export const PARTS = { path: 60, sink: 14, drift: 8, off: 12, tilt: 6 };
 
 export class Flown {
   constructor() { this.gates = gateList(); this.fresh(); }
 
   fresh() {
-    this.at = [];              // { s, gs, loc, fast, hand }
+    this.at = [];              // { s, gs, loc, fast, hand, own: how much of each is the pilot's own }
+    this.given = null;         // where a person took it, and how far off it was
     this.through = this.gates.map(() => 0);   // 1 through, 2 outside
     this.last = null;
     this.next = null;          // the next place to judge, m to go
@@ -124,12 +124,18 @@ export class Flown {
     if (!was || now.s > was.s + 400) {   // the first look, or back up the path: an approach begins here
       this.fresh();
       this.last = now;
+      if (hand) this.given = now;
       this.next = Math.floor(Math.min(now.s, FIX_OUT) / EVERY_M) * EVERY_M;
       return out;
     }
+    if (hand && !was.hand) this.given = now;
     if (was.s <= now.s) return out;      // drifting back: judged once
     const between = (s) => { const f = (was.s - s) / (was.s - now.s); return { s, gs: was.gs + f * (now.gs - was.gs), loc: was.loc + f * (now.loc - was.loc), fast: was.fast + f * (now.fast - was.fast), hand }; };
-    for (; this.next >= Math.max(now.s, LAST_M); this.next -= EVERY_M) if (this.next <= was.s) this.at.push(between(this.next));
+    const own = (p) => {
+      const g = this.given, less = (k) => Math.sign(p[k]) * Math.max(0, Math.abs(p[k]) - (g ? clamp(1 - (g.s - p.s) / MEND[k], 0, 1) * Math.abs(g[k]) : 0));
+      return { ...p, own: { gs: less('gs'), loc: less('loc'), fast: less('fast') } };
+    };
+    for (; this.next >= Math.max(now.s, LAST_M); this.next -= EVERY_M) if (this.next <= was.s) this.at.push(own(between(this.next)));
     this.gates.forEach((g, i) => {
       if (this.through[i] || !(was.s > g.s && now.s <= g.s)) return;
       const p = between(g.s), ok = Math.abs(p.gs) <= DOT.gs && Math.abs(p.loc) <= DOT.loc;
@@ -144,7 +150,7 @@ export class Flown {
   result(d) {
     const own = this.at.some((p) => p.hand), at = own ? this.at.filter((p) => p.hand) : this.at;
     if (at.length < 20) return null;
-    const dots = (p) => Math.max(Math.abs(p.gs) / DOT.gs, Math.abs(p.loc) / DOT.loc, Math.abs(p.fast) / FAST_DOT);
+    const dots = ({ own: p }) => Math.max(Math.abs(p.gs) / DOT.gs, Math.abs(p.loc) / DOT.loc, Math.abs(p.fast) / FAST_DOT);
     const path = at.reduce((a, p) => a + clamp(1 - (dots(p) / 2) ** 2, 0, 1), 0) / at.length;
     const most = (f) => at.reduce((a, p) => (Math.abs(f(p)) > Math.abs(a.v) ? { v: f(p), s: p.s } : a), { v: 0, s: at[0].s });
     // a touch: nearly all of it inside what the deck calls good, then down to nothing at what the gear takes
@@ -158,7 +164,7 @@ export class Flown {
     const flown = this.through.filter((g) => g > 0).length, clean = this.through.filter((g) => g === 1).length;
     const r = {
       own, from: at[0].s, at, gates: { flown, clean, each: [...this.through] }, got, crashed,
-      worst: { gs: most((p) => p.gs), loc: most((p) => p.loc), fast: most((p) => p.fast), dots: Math.max(...at.map(dots)) },
+      worst: { gs: most((p) => p.own.gs), loc: most((p) => p.own.loc), fast: most((p) => p.own.fast), dots: Math.max(...at.map(dots)) },
       score: crashed ? 0 : round(Object.values(got).reduce((a, b) => a + b, 0)),
       touch: { sink: d.tdSink, drift: d.tdDrift, off: d.tdOff, tilt: d.tdTilt },
     };
