@@ -8,6 +8,7 @@ import { CHALLENGES, GATES, GATE_R, Judge, challengeOf, fmtTime, keepBest, loadB
 import { AUTO } from './core.js';
 import { fd } from './fd-view.js';
 import { three } from './frames.js';
+import { SkyMark } from './game-mark.js';
 import { ret } from './return-view.js';
 import { scenes } from './scenes.js';
 
@@ -20,11 +21,6 @@ const CSS = `
   #task b i { font-style: normal; color: var(--ink); font-variant-numeric: tabular-nums; }
   #task span { display: block; font-size: 12px; line-height: 1.4; color: var(--dim); margin: 1px 0 3px; }
   #task em { display: block; font: 12.5px/1.4 var(--mono); font-style: normal; font-variant-numeric: tabular-nums; min-height: 1.4em; }
-  #task-mark { position: absolute; left: 0; top: 0; display: none; will-change: transform; }
-  #task-mark i { position: absolute; left: -11px; top: -11px; width: 18px; height: 18px; border: 2px solid var(--target); border-radius: 50%; box-shadow: 0 0 3px rgba(0, 0, 0, 0.8); }
-  #task-mark.off i { border-radius: 0; border-color: var(--target) var(--target) transparent transparent; transform: rotate(calc(var(--turn) + 45deg)); box-shadow: none; width: 14px; height: 14px; left: -8px; top: -8px; }
-  #task-mark span { position: absolute; left: 15px; top: -7px; font: 600 11px/1 var(--mono); color: var(--target); white-space: nowrap; text-shadow: var(--shadow); }
-  #task-mark.off span { left: 0; top: 14px; transform: translateX(-50%); }
   #score { position: fixed; inset: 0; z-index: 6; display: none; align-items: center; justify-content: center; pointer-events: auto; background: rgba(2, 4, 8, 0.4); }
   #score.shown { display: flex; }
   #score .card { box-sizing: border-box; width: min(430px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto; padding: 20px 24px 20px; text-align: center; background: rgba(8, 12, 19, 0.94); border: 1px solid var(--line); border-radius: 11px;
@@ -64,11 +60,11 @@ export const challenges = {
     document.head.append(el('style', { textContent: CSS }));
     const hud = document.getElementById('hud');
     this.panel = el('div', { id: 'task' }, el('b', {}, (this.title = el('u', { style: 'text-decoration: none' })), (this.clock = el('i'))), (this.goal = el('span')), (this.how = el('em')));
-    this.mark = el('div', { id: 'task-mark' }, el('i'), (this.far = el('span')));
+    this.mark = new SkyMark(hud, 'task-mark');
     this.card = el('div', { id: 'score' });
     this.card.setAttribute('role', 'dialog');
     this.card.setAttribute('aria-label', 'What it was worth');
-    hud.append(this.mark, this.panel, this.card);
+    hud.append(this.panel, this.card);
     window.addEventListener('keydown', (e) => { if (this.shown) this.key(e); }, true);
     this.rings = GATES.map((g) => {
       const m = new THREE.Mesh(new THREE.TorusGeometry(GATE_R, 2.4, 10, 72), new THREE.MeshBasicMaterial({ fog: false, transparent: true }));
@@ -114,7 +110,7 @@ export const challenges = {
     this.home = false;
     this.closeCard();
     this.panel.classList.remove('shown');
-    this.mark.style.display = 'none';
+    this.mark.hide();
     document.body.classList.remove('tasked');
     for (const r of this.rings) r.visible = false;
   },
@@ -186,19 +182,8 @@ export const challenges = {
       m.material.opacity = i <= next ? 1 : 0.55;
     });
     const g = on && run && GATES[run.next];
-    if (!g) { this.mark.style.display = 'none'; return; }
-    const w = window.innerWidth, h = window.innerHeight, v = new THREE.Vector3(...ctx.rel(g.at)), d = v.length();
-    v.applyQuaternion(ctx.camera.quaternion.clone().invert());
-    const k = h / 2 / Math.tan((ctx.camera.fov * Math.PI) / 360), z = Math.max(1, Math.abs(v.z));
-    let x = (v.x * k) / z, y = (-v.y * k) / z;
-    const far = Math.max(Math.abs(x) / (w / 2 - 60), Math.abs(y) / (h / 2 - 70)), off = v.z > -1 || far > 1;
-    if (off) { const f = Math.max(far, 1e-6); x /= f; y /= f; }
-    this.mark.style.display = 'block';
-    this.mark.classList.toggle('off', off);
-    if (off) this.mark.style.setProperty('--turn', `${(Math.atan2(y, x) * 180) / Math.PI}deg`);
-    this.mark.style.transform = `translate(${(w / 2 + x).toFixed(1)}px, ${(h / 2 + y).toFixed(1)}px)`;
-    const words = d < 1000 ? `${d.toFixed(0)} m` : `${(d / 1000).toFixed(1)} km`;
-    if (this.far.textContent !== words) this.far.textContent = words;
+    if (g) this.mark.show(ctx, g.at);
+    else this.mark.hide();
   },
 
   // ---- the card ----------------------------------------------------------------------------------------------------

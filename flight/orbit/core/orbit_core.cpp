@@ -762,7 +762,7 @@ void takesUpAfresh(State& s, const Local& L) {
 }
 
 void stepOnce(State& s) {
-    if (dockRide(s)) { ++s.n; return; }   // docked, or wrecked on the ring: the ring carries the craft (dock.cpp)
+    if (dockRide(s)) { ++s.n; nerveAfterStep(s); jobAfterStep(s); return; }   // docked, or wrecked on the ring: the ring carries the craft (dock.cpp)
     if (s.crashed) { ++s.n; return; }
     const Local L = localOf(s);
     boomSee(s, L);     // the sound barrier only looks (boom.cpp)
@@ -801,6 +801,7 @@ void stepOnce(State& s) {
     deckAfterStep(s);
     autolandAfterStep(s);
     nerveAfterStep(s);   // the score of it only looks (nerve.cpp)
+    jobAfterStep(s);     // and what was asked (job.cpp)
 }
 
 // The flight as it begins, on the runway at the start point there is (site), the crew holding the brakes: all of it
@@ -822,6 +823,7 @@ void startFlight() {
     boomReset(g);
     guardReset(g);  // off: oc_guard sets it
     nerveReset(g);  // off: oc_nerve sets it
+    jobReset(g);    // none: oc_job begins one
     hands.gearDown = 1;
     hands.brake = 1;
     const V3 fwd = site.e * std::sin(site.hdg) + site.n * std::cos(site.hdg);
@@ -936,6 +938,7 @@ void writeOut() {
     boomWriteOut(s);
     guardWriteOut(s);
     nerveWriteOut(s);
+    jobWriteOut(s);
     craftWriteOut(s);
 }
 
@@ -959,6 +962,7 @@ unsigned flightHash() {
     showHash(g, h);       // nothing but in the display
     guardHash(g, h);      // nothing with the guard off
     nerveHash(g, h);      // nothing with the score off
+    jobHash(g, h);        // nothing with no job begun
     return h;
 }
 

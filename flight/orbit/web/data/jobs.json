@@ -1,0 +1,51 @@
+{
+  "jobs": [
+    {
+      "id": "first-light", "no": 1, "name": "First Light", "where": "Runway 17C, at dawn", "minutes": 4,
+      "scene": "runway", "ready": { "brake": 0, "throttle": 1 },
+      "text": ["Zero-One, good morning; you have the runway, and the whole of Dallas is still asleep.", "Go out low over the towers and through the sound barrier, and see to that."],
+      "asks": [
+        { "must": 0, "ask": "up", "over": 25, "line": "Hold S at the end of the numbers: lift off", "words": "off the runway" },
+        { "must": 1, "ask": "pass", "e": 21143, "n": -14922, "u": 150, "within": 460, "line": "Out over the towers, toward the Sun", "words": "over the towers of Dallas", "mark": "Dallas" },
+        { "must": 2, "ask": "mach", "mach": 1, "line": "Now faster than sound: hold = and let it run", "words": "through Mach 1" },
+        { "may": true, "ask": "act", "act": "thread", "times": 1, "words": "between two of the towers, not over them" },
+        { "may": true, "ask": "act", "act": "bang", "times": 1, "words": "Mach 1 under 300 m, for whoever is not up yet" }
+      ]
+    },
+    {
+      "id": "between-appointments", "no": 2, "name": "Between Appointments", "where": "Dallas, late in the afternoon", "minutes": 3,
+      "scene": "streets",
+      "text": ["A man on the fortieth floor holds the paper on your engines and wants to see the number on your side.", "He is free for three minutes: past his window on three sides, near enough to read."],
+      "asks": [
+        { "must": 0, "ask": "pass", "e": 21192, "n": -14915, "u": 132, "within": 40, "line": "Past the fortieth floor, three sides of the tallest tower", "words": "past his window on the east", "mark": "his window" },
+        { "must": 0, "ask": "pass", "e": 21096, "n": -14928, "u": 132, "within": 40, "line": "Past the fortieth floor, three sides of the tallest tower", "words": "on the west", "mark": "his window" },
+        { "must": 0, "ask": "pass", "e": 21150, "n": -14969, "u": 132, "within": 40, "line": "Past the fortieth floor, three sides of the tallest tower", "words": "and on the south", "mark": "his window" },
+        { "keep": true, "ask": "time", "within": 180, "words": "before his next appointment", "lost": "Three minutes are up, and he has gone in to his next appointment" },
+        { "may": true, "ask": "act", "act": "edge", "times": 1, "words": "between two walls on a wing's edge" },
+        { "may": true, "ask": "bank", "points": 12000, "words": "12,000 of nerve, for the rest of the building" }
+      ]
+    },
+    {
+      "id": "knock-gently", "no": 8, "name": "Knock Gently", "where": "300 m off the hub", "minutes": 5,
+      "scene": "port",
+      "text": ["The night watch has put the kettle on and set the cups out on the table by the port.", "Dock by hand, and dock so that they stay there."],
+      "asks": [
+        { "must": 0, "ask": "dock", "speed": 0, "off": 0, "line": "I in, K back, J L U M across: touch the port in its middle", "words": "docked, by hand" },
+        { "keep": true, "ask": "hand", "words": "by hand all the way", "lost": "The crew has it: this one is knocked on by hand" },
+        { "may": true, "ask": "dock", "speed": 0.12, "off": 0, "words": "touching at 0.12 m/s or less: not a cup moved" },
+        { "kept": true, "ask": "time", "within": 270, "words": "before the kettle boils, in four and a half minutes" }
+      ]
+    },
+    {
+      "id": "the-quiet-one", "no": 11, "name": "The Quiet One", "where": "12 km from 17C, at dusk", "minutes": 4,
+      "scene": "glide",
+      "text": ["Something the size of a pea went through your tank up there, and what was in it is a cloud over Louisiana now.", "There is no drive, no second try, and no hurry: bring it down on 17C."],
+      "asks": [
+        { "must": 0, "ask": "land", "from": 0, "to": 3000, "sink": 6, "off": 22, "line": "Glide it in: G for the gear, B to brake, and stop on 17C", "words": "down on 17C, and stopped", "lost": "Down, and in one piece, but that is not runway 17C" },
+        { "keep": true, "ask": "hand", "words": "by hand", "lost": "There is nothing in the tank for a crew to fly with" },
+        { "may": true, "ask": "land", "from": 0, "to": 3000, "sink": 1.5, "off": 22, "words": "at 1.5 m/s or less" },
+        { "may": true, "ask": "land", "from": 300, "to": 600, "sink": 6, "off": 5, "words": "in the painted part, 300 to 600 m down it, on the line" }
+      ]
+    }
+  ]
+}

@@ -313,6 +313,7 @@ int whyNot(const State& s, double alt) {
 }   // namespace
 
 void nerveReset(State& s) { s.nerve = NerveState{}; }
+void nerveBank(State& s) { if (s.nerve.on) end(s, OC_NERVE_BANKED); }
 
 void nerveAfterStep(State& s) {
     NerveState& k = s.nerve;
