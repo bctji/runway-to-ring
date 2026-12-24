@@ -142,10 +142,10 @@ inline void meet(Body& b, const Solid& k) {
     if (into < 0) { b.us -= (1 + b.bounce) * into * ns; b.uc -= (1 + b.bounce) * into * nc; }
 }
 
-// The told land's solids where the body is.
+// The told land's solids where the body is: on the flight deck too, whose fences and crates the page tells (walk-land.js,
+// deckSolids); its hangar, its mast and its gates are the core's own (deckBoxes, walk.cpp).
 inline void meetTold(Body& b) {
     double x, y;
-    if (overDeck(b.th)) return;   // the deck's things are the core's own
     const Tile* t = tileAt(b.th, b.c, &x, &y);
     if (!t) return;
     for (int k = 0; k < t->n; ++k) meet(b, t->solids[k]);
