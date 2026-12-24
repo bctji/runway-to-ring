@@ -13,7 +13,8 @@ import { DECK_OUT } from '../src/deck-hud.js';
 import { airAt } from '../src/ring-air.js';
 import { DECK } from '../src/ring-plan.js';
 import { BALL, BOX, NO, PLACE, USE, WALK, WHERE, WalkCore } from '../src/walk-core.js';
-import { LandTeller, TILE_C, TILE_S, solidsOf, tileOf } from '../src/walk-land.js';
+import { LandTeller, TILE_C, TILE_S, deckSolids, solidsOf, tileOf, withDeck } from '../src/walk-land.js';
+import { DECK_ANGLE, FENCE, PADS, SHEDS } from '../src/ring-deck-plan.js';
 import { DECK_MID, G0, RF, S_RIM, W, airWords, earthPath, inHall, openPlace, overFloor, screenPose, surfaceOn, throwSpeed, walkLines, walkStatus, wayOut, wrapPi } from '../src/walk-math.js';
 import { HALL, PAINT, STUFF, TUBE, lamps, liftTube, onTheFloor, yard } from '../src/walk-yard-parts.js';
 import { LIFT_C, heightAt, placeAt } from '../src/ring-land.js';
@@ -382,4 +383,28 @@ test('the words for a place in the open: the deck\'s own, the land\'s from its p
   assert.ok(lines.some((l) => /^AIR .*kPa/.test(l)) && lines.some((l) => /^CRAFT /.test(l)), lines.join('\n'));
   assert.equal(Math.round(w.o.where), WHERE.floor);
   assert.ok(S_RIM > 31000);
+});
+
+test('the flight deck\'s fences, crates and sheds stop a walker, and the gaps between them let one through', { skip }, async () => {
+  const flat = { groundAt: () => 0, wetAt: () => -60, solids: () => [] }, mid = DECK_ANGLE * RF, pad = mid + PADS[1];   // the scene stands the craft on pad 2
+  // straight across from the pad's middle there is a gap; at 0.35 rad to a side of it, the fence (a play-test ran through both alike)
+  const goes = async (plan, a) => {
+    const k = await onPad(), land = new LandTeller(k.w, plan), at = (r) => [pad + r * Math.sin(a), -r * Math.cos(a)];
+    k.w.reset(PLACE.craft);
+    land.round(k.w.o.s, k.w.o.c, Infinity);
+    k.w.step(0);
+    walkTo(k, ...at(25), 40, true);
+    for (let n = 0; n < 14; n++) { land.round(k.w.o.s, k.w.o.c, Infinity); walkTo(k, ...at(48), 1, true); }
+    return Math.hypot(wrapPi((k.w.o.s - pad) / RF) * RF, k.w.o.c);
+  };
+  assert.ok(await goes(withDeck(flat), 0) > 46, 'through the gap');
+  const out = await goes(withDeck(flat), 0.35);
+  assert.ok(out > FENCE.r - 2 && out < FENCE.r + 1, `stopped at the fence, ${out.toFixed(1)} m from the pad's middle`);
+  assert.ok(await goes(flat, 0.35) > 46, 'and without the deck\'s list walked through, as it was');
+  // the list: nothing over a head, the walk's own hangar left to the core, and room in every tile for all of it
+  const all = deckSolids(mid - 800, mid + 800), { data } = solidsOf(all, ...tileOf(pad, -FENCE.r));
+  assert.ok(all.length > 200 && all.every((q) => q.h0 < 2.2 && q.l > 0 && q.w > 0), `${all.length}`);
+  assert.ok(!all.some((q) => q.kind === 'shed' && Math.abs(q.s - mid - (SHEDS[0].s0 + SHEDS[0].s1) / 2) < 31 && q.c > SHEDS[0].c0 - 1 && q.c < SHEDS[0].c1 + 1), 'the walk\'s hangar twice');
+  assert.ok(data.length > 0);
+  for (let s = mid - 750; s < mid + 750; s += TILE_S) for (let c = -490; c < 500; c += TILE_C) assert.equal(solidsOf(all, ...tileOf(s, c)).left, 0, `no room at ${(s - mid).toFixed(0)}, ${c}`);
 });

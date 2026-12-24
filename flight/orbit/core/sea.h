@@ -17,6 +17,8 @@ double seaKept(V3 place, double within);
 double seaKeptAt(V3 place, double t);
 bool seaRises(V3 place, double within, double t);
 void seaHere(bool is);                      // whether it is there at all: not on a host's Earth (skyline.cpp)
+void seaAlong(V3 place, double* along, double* aside);   // a place, Earth-fixed, as so many m from the platform along the way to the shore, and to the right of that
+void seaWays(V3* along, V3* aside, V3* up);   // those ways at the platform, Earth-fixed
 V3 seaPlace(double x, double y);            // the way from the Earth's middle, Earth-fixed and unit, to a place so many m east and north of the platform on the Gulf's level
 bool seaTakes(const State& s);              // whether the craft is in it: with its wheels, a wing or its belly
 

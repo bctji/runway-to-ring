@@ -60,7 +60,7 @@ const double FLIES = 1.35, FLIES_AT = 16 * D2R;      // g of lift at this attack
 const double AWAY_A = 7.0, AWAY_CLIMB = 4.0;  // m/s2 ahead and m/s up, flying away
 const double RISES_MOST = 4;                 // m/s: what is under it is followed no faster than this, for at the edge of a deck it jumps
 const double KEEPS_WATER = 5;                // m over a sea, at the least: it bears no wheels
-const int LOOKS = 5;                         // steps between two looks at what is asked
+const int LOOKS = 5, SAYS = 30;              // steps between two looks at what is asked; and for which it goes on saying that something solid held it back
 
 double slew(double from, double to, double by) { return from + clampd(to - from, -by, by); }
 
@@ -203,12 +203,14 @@ bool rough(V3 place, double within) { return groundUneven(place, within) && !sea
 
 Round roundOf(const State& s, const Local& L, const Here& h) {
     const double t = timeOf(s);
-    return {townAbout(fromStart(h.place), 350), rough(h.place, 350), t, earthFixed(rot(s.q, {1, 0, 0}), t), earthFixed(rot(s.q, {0, 1, 0}), t), earthFixed(rot(s.q, {0, 0, 1}), t), earthFixed(L.up, t)};
+    return {townAbout(h.place, 350, t), rough(h.place, 350), t, earthFixed(rot(s.q, {1, 0, 0}), t), earthFixed(rot(s.q, {0, 1, 0}), t), earthFixed(rot(s.q, {0, 0, 1}), t), earthFixed(L.up, t)};
 }
-double offWalls(const Round& a, V3 place, double most) { return a.town < 0 ? most : clearOfTowers(a.town, {fromStart(place), alongStart(a.x), alongStart(a.y), alongStart(a.z)}, most); }
-double offHills(const Round& a, V3 place, double t, double most) {   // or off the level ground
-    return a.uneven ? clearOfHills(place, norm(place) - RE, a.x, a.y, a.z, t, 0, most) : std::fmin(most, norm(place) - RE + lowest({dot(a.x, a.up), dot(a.y, a.up), dot(a.z, a.up)}, false));
-}
+double offWalls(const Round& a, V3 place, double most) { return a.town < 0 ? most : clearOfTowers(a.town, {inTown(a.town, place), alongTown(a.town, a.x), alongTown(a.town, a.y), alongTown(a.town, a.z)}, most); }
+// How far its lowest part is over what is right under it: the ground, a sea, a deck; and how far it has to be lifted for a deck it can stand on to be no wall to it,
+// for the walls beside that are looked for with the same measure.
+double offUnder(const Round& a, V3 place, double t) { return norm(place) - RE - surface(place, t) + lowest({dot(a.x, a.up), dot(a.y, a.up), dot(a.z, a.up)}, false); }
+double offDeck(const Round& a, V3 place, double t, bool stands) { return a.town < 0 || !stands ? 0 : std::fmax(0.0, KEEPS_WALL + 0.1 - offUnder(a, place, t)); }
+double offHills(const Round& a, V3 place, double t, double most) { return a.uneven ? clearOfHills(place, norm(place) - RE, a.x, a.y, a.z, t, 0, most) : std::fmin(most, offUnder(a, place, t)); }   // or off level ground
 
 // How far there is nothing solid this way, a unit vector on the level, Earth-fixed, for the craft as it stands; no further than `far`. Climbing on the way by
 // `lifts` for each m. Only to know what to brake for and whether to climb first: whether a way is clear is for a copy to fly.
@@ -236,12 +238,13 @@ double overAhead(const Round& a, const Local& L, const Here& h) {
 
 // Too near to something: the way off it, m/s east and north, faster the nearer. Off a wall by its distance; off a cliff, which has a height and no
 // distance, by how far it is level to where a part of the craft would be in it, looked for on four sides.
-bool pushedOff(const Round& a, const Local& L, const Here& h, double* e, double* n) {
+bool pushedOff(const Round& a, const Local& L, const Here& h, bool stands, double* e, double* n) {
     if ((a.town < 0 && !a.uneven) || h.over < 1.5) return false;   // standing, or nearly
     const V3 east = earthFixed(L.east, a.t), north = earthFixed(L.north, a.t);
     bool pushed = false;
     if (a.town >= 0) {
-        const auto off = [&](V3 place) { return offWalls(a, place, 80); };
+        const V3 lift = a.up * offDeck(a, h.place, a.t, stands);
+        const auto off = [&](V3 place) { return offWalls(a, place + lift, 80); };
         const double lacks = KEEPS_WALL - off(h.place);
         if (lacks > 0.1) {
             const double de = off(h.place + east * 0.5) - off(h.place - east * 0.5), dn = off(h.place + north * 0.5) - off(h.place - north * 0.5), steep = std::hypot(de, dn);
@@ -269,7 +272,7 @@ double overWater(const Local& L, const Here& h, double t) {
     double climbs = -1e9;
     for (double later : {0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.5}) {
         const V3 there = h.place + way * later;
-        if (!seaThere(there)) continue;
+        if (!groundWater(there, t + later)) continue;   // a deck over it is none, until the wave has taken that
         const double lacks = groundKept(there, t + later) + KEEPS_WATER - (L.alt - h.low);
         climbs = std::fmax(climbs, lacks / std::fmax(later, 0.7));
     }
@@ -408,7 +411,7 @@ void sees(State& s, const Local& L, const Here& h) {
     HoverState& k = s.hover;
     const Round a = roundOf(s, L, h);
     k.pushE = k.pushN = 0;
-    if (pushedOff(a, L, h, &k.pushE, &k.pushN)) k.slowed = 1;
+    if (pushedOff(a, L, h, bears(s), &k.pushE, &k.pushN)) k.slowed = SAYS;
     k.overs = std::fmax(overAhead(a, L, h), overWater(L, h, a.t));
     k.hull = a.uneven ? L.alt - offHills(a, h.place, a.t, 1e4) : 0;
 }
@@ -417,6 +420,7 @@ void holds(State& s, const Local& L, const Here& h, double* throttle) {
     HoverState& k = s.hover;
     turnsOn(k, k.wantTurn, OC_DT);
     movesOn(k, k.wantE, k.wantN, k.wantMost, OC_DT);
+    if (k.slowed > 0) --k.slowed;
     if ((s.n - k.since) % LOOKS == 0) sees(s, L, h);
     // the place goes on, and not further ahead of the craft than that can follow; and the craft after it, from where it was a lean's time ago
     const double t = timeOf(s);
@@ -440,7 +444,7 @@ void holds(State& s, const Local& L, const Here& h, double* throttle) {
     const double room = !bears(s) ? 80 : rough(h.place, 60) ? std::fmin(h.over, L.alt - k.hull - 0.8) : h.over;
     const double ease = std::fmin(SINK_EASE, 0.6 * spare / sinks), lets = room > 0 ? ease * room + TOUCH : std::fmax(-1.0, SINK_EASE * 3 * room);
     if (room < 30) climb = std::fmax(climb, h.rises - lets);
-    if (room < h.over - 0.3 && room < 1 && k.wantUp < 0) k.slowed = 1;
+    if (room < h.over - 0.3 && room < 1 && k.wantUp < 0) k.slowed = SAYS;
     // up over what comes, or rises before it, by itself; and there it stays
     if (k.overs > climb) { climb = std::fmin(k.overs, 1.4 * OC_HOVER_CLIMB); if (k.overs > 0.2) k.keptAlt = 0; }
     if (h.over < GEAR_OUT) s.gear = 1;
@@ -511,9 +515,7 @@ Near nearOf(const State& c, int town, bool uneven) {
     const V3 place = earthFixed(c.r, t), v = earthFixed(c.v - cross(V3{0, 0, WE}, c.r), t), up = unit(place), level = v - up * dot(v, up);
     const Round a{town, uneven, t, earthFixed(rot(c.q, {1, 0, 0}), t), earthFixed(rot(c.q, {0, 1, 0}), t), earthFixed(rot(c.q, {0, 0, 1}), t), up};
     const double fast = norm(level), hill = offHills(a, place, t, 80);
-    double wall = offWalls(a, place, 80);
-    if (wall < KEEPS_WALL && bears(c) && hill < wall + 1) wall = KEEPS_WALL;   // a deck one can stand on is no wall
-    return {wall, hill, uneven && fast > 0.3 ? offHills(a, place + level * (KEEPS_WALL / fast), t, 80) : 80};
+    return {offWalls(a, place + up * offDeck(a, place, t, bears(c)), 80), hill, uneven && fast > 0.3 ? offHills(a, place + level * (KEEPS_WALL / fast), t, 80) : 80};
 }
 
 // What of what is asked it does until it looks again.
@@ -541,7 +543,7 @@ bool stopsClear(const State& s, const Does& d, int town, bool uneven, const Near
 // Whether there is nothing solid as far about as the craft could come before it stood, and a wing's length and more: then there is nothing to try.
 bool nothingNear(const Round& a, const Local& L, const Here& h) {
     const double fast = std::hypot(h.ve, h.vn), far = fast * fast / 6 + 1.6 * fast + 30, low = L.alt - h.low - 12 + 3 * std::fmin(0.0, h.vu);
-    if (low < (a.uneven ? h.ground : 0) + 12) return false;
+    if (low < h.ground + 12) return false;
     if (a.town >= 0 && offWalls(a, h.place, far) < far) return false;
     if (a.uneven) {
         const V3 east = earthFixed(L.east, a.t), north = earthFixed(L.north, a.t);
@@ -564,14 +566,13 @@ void looks(State& s, const Local& L, const Here& h) {
     const bool more = held > 0.9 && k.goE * stickE + k.goN * stickN > 0.96 * OC_HOVER_V, behind = std::hypot(dot(off, L.east) - k.lateE * LEANS, dot(off, L.north) - k.lateN * LEANS) > 4;
     const double asked = !more ? OC_HOVER_V : behind ? std::hypot(k.goE, k.goN) : GOES_MOST, most = held < 0.05 ? A_LET : more ? A_MORE : A_STICK;
     double e = stickE * asked + clampd(hands.tx, -1, 1) * n + clampd(hands.ty, -1, 1) * c, nn = stickN * asked + clampd(hands.tx, -1, 1) * c - clampd(hands.ty, -1, 1) * n;
-    k.slowed = 0;
     const Round a = roundOf(s, L, h);
     if (nothingNear(a, L, h)) { takes(k, {e, nn, most, pedals, asks}); return; }
     // too near to something it goes no nearer to it, whatever is asked
     double pushE = 0, pushN = 0;
-    const bool pushed = pushedOff(a, L, h, &pushE, &pushN);
+    const bool pushed = pushedOff(a, L, h, bears(s), &pushE, &pushN);
     const double push = std::hypot(pushE, pushN), into = pushed ? (e * pushE + nn * pushN) / push : 0;
-    if (into < 0) { e -= pushE / push * into; nn -= pushN / push * into; k.slowed = 1; }
+    if (into < 0) { e -= pushE / push * into; nn -= pushN / push * into; k.slowed = SAYS; }
     const Near has = nearOf(s, a.town, a.uneven);
     const double asksWay = std::hypot(e, nn);
     const auto does = [&](double part, double aside, double turn, double climb) {
@@ -582,7 +583,7 @@ void looks(State& s, const Local& L, const Here& h) {
         return true;
     };
     if (does(1, 0, pedals, asks)) return;
-    k.slowed = 1;
+    k.slowed = SAYS;
     if (asksWay > 0.05) {
         if (pedals != 0 && does(1, 0, 0, asks)) return;
         if (does(0.8, 35 * D2R, 0, asks) || does(0.8, -35 * D2R, 0, asks)) return;
@@ -597,13 +598,13 @@ void looks(State& s, const Local& L, const Here& h) {
 bool arrives(const State& s) {
     State c = copyOf(s);
     const V3 at = earthFixed(c.r, timeOf(c));
-    const Near has = nearOf(c, townAbout(fromStart(at), 60), rough(at, 60));
+    const Near has = nearOf(c, townAbout(at, 60, timeOf(c)), rough(at, 60));
     for (int i = 0; i < 50 * 45; ++i) {
         flies(c);
         if (c.hover.phase == OC_HOVER_HOLD) return true;
         if (i % 5 != 4) continue;
         const V3 place = earthFixed(c.r, timeOf(c));
-        const Near is = nearOf(c, townAbout(fromStart(place), 60), rough(place, 60));
+        const Near is = nearOf(c, townAbout(place, 60, timeOf(c)), rough(place, 60));
         if (is.wall < std::fmin(KEEPS_WALL, has.wall) - 0.02 || is.hill < std::fmin(4.0, has.hill) - 0.02 || !c.hover.on) return false;
     }
     return false;
@@ -736,7 +737,7 @@ void hoverWriteOut(const State& s) {
     out[OC_HOVER_SPOT_E] = at.x;
     out[OC_HOVER_SPOT_N] = at.y;
     out[OC_HOVER_SPOT_U] = at.z - (norm(spot) - RE - surface(spot, t));
-    out[OC_HOVER_NEAR] = k.slowed;
+    out[OC_HOVER_NEAR] = k.slowed > 0;
     HoverState asks = k;
     out[OC_HOVER_LEVER] = k.phase == OC_HOVER_HOLD || k.phase == OC_HOVER_DOWN ? leverAsks(asks) : 0;
     out[OC_HOVER_WAITS] = !asks.leverSeen;

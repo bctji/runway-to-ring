@@ -12,7 +12,7 @@ struct HoverState {
     int kept;       // 1 while the place it keeps stands still
     int keptAlt;    // 1 while it keeps a height
     int leverSeen;  // 1 once the lever has been through its middle since it took the craft
-    int slowed;     // 1 while something solid holds it back
+    int slowed;     // steps for which it still says that something solid holds it back
     int safe;       // 1 once the rest of its way to the hold, flown on a copy, has come there clear of everything
     long long step;    // the last step it flew
     long long since;   // the step this phase began

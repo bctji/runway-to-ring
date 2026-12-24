@@ -21,6 +21,8 @@ const CSS = `
 `;
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 
+const OFFERED = 60;   // s after a touch that it is spoken of: with time run on, the words came on the way home, a quarter of an hour late
+
 export const replay = {
   name: 'replay',
   tape: null,
@@ -77,6 +79,7 @@ export const replay = {
       this.settle = null;
       document.getElementById('say').textContent = '';
     }
+    if (ctx.autoland && ctx.autoland.film && ctx.autoland.film.on) return;   // the approach's film has the readouts: what they say is past, and no landing of this moment's
     const core = ctx.core, s = core.s;
     this.tape ||= new Tape(core);
     this.tape.keep(core);
@@ -87,7 +90,7 @@ export const replay = {
     if (this.touch && !this.touch.clip && s.t > this.touch.t + AFTER + 0.5) this.touch.clip = this.tape.cut(this.touch.t - BEFORE, this.touch.t + AFTER + 0.5);
     const there = !!this.touch && (!!this.touch.clip || s.t > this.touch.t + 1.5);
     if (this.button && this.button.hidden === there) this.button.hidden = !there;
-    if (there && this.touch.clip && this.told !== this.touch.t && ctx.state.warp === 1) {
+    if (there && this.touch.clip && this.told !== this.touch.t && ctx.state.warp === 1 && s.t < this.touch.t + OFFERED) {
       this.told = this.touch.t;
       if (!document.querySelector('#tour-caption.shown') && !document.body.classList.contains('tasked')) ctx.say(`${this.phone ? 'REPLAY' : '['} shows that again, from outside`);
     }
@@ -107,6 +110,7 @@ export const replay = {
       was: { state: { warp: state.warp, view: state.view, heading: state.heading, flier: state.flier }, hands: { ...input.hands }, look: { ...input.look }, fov: ctx.camera.fov, home: { homeward: ret.homeward, homePhase: ret.homePhase, lastT: ret.lastT } },
     };
     // the core gives the tape's readouts while it plays: a step of none (slow, below) reads them, and so does anyone who asks
+    this.playing.read = Object.prototype.hasOwnProperty.call(core, 'read') ? core.read : null;   // the approach's film has its own hand on it (autoland-film.js)
     core.read = () => clip.at(this.playing.t, core).s;
     clip.at(touch.t - 0.2, core);
     const before = { ...core.s };
@@ -125,7 +129,7 @@ export const replay = {
     const p = this.playing, ctx = this.ctx;
     if (!p) return;
     this.playing = null;
-    delete ctx.core.read;     // the core's own again
+    if (p.read) ctx.core.read = p.read; else delete ctx.core.read;   // as it was: taken away whole, the film after it showed a craft that never moved
     ctx.core.read();
     Object.assign(ctx.state, p.was.state, { debt: 0 });
     Object.assign(ctx.input.hands, (this.settle = p.was.hands));

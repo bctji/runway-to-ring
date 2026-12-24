@@ -114,6 +114,12 @@ test('the status line says what the crew is doing, phase by phase', { skip: noTh
   assert.equal(view.returnStatus(flight(P.entry), air).line, 'HOME · ENTRY · Mach 24 · 1240 km to go');
   assert.equal(view.returnStatus(flight(P.approach, { togo: 9500 }), air).line, 'HOME · APPROACH · 17C in 9.50 km');
   assert.equal(view.returnStatus(flight(P.stopped, { stopAlong: 2121 }), air).line, 'HOME · STOPPED ON 17C · 2.12 km down');
+  // a landing by hand is told how it went, once down; one in the fields beside is not a landing on 17C
+  const by = (x) => view.touchText(flight(P.none, { touched: 1, tdT: 9430, tdAlong: 246, tdOff: 8.7, tdSink: 5.31, ...x }));
+  assert.equal(by({}), 'Down, and hard: 5.3 m/s, 246 m past the threshold, 9 m right of the line');
+  assert.equal(by({ tdSink: 0.8, tdOff: -0.4 }), 'Down, and softly: 0.8 m/s, 246 m past the threshold, on the line');
+  assert.match(by({ tdSink: 2.2 }), /^Down, firmly/);
+  assert.equal(by({ tdOff: 210 }) + by({ tdAlong: 5200 }) + by({ touched: 0 }), '');
   // home is not the end of it: what there is to do next, not only the start again
   assert.equal(view.returnStatus(flight(P.stopped, { stopAlong: 2121 }), air).hint, '[: see it again · \\: start somewhere else · Backspace: start again');
   assert.equal(view.returnStatus(flight(P.stopped, { stopAlong: 2121 }), air, { touch: true }).hint, 'REPLAY: see it again · START AT: somewhere else');
