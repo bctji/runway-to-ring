@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { MAT } from './ground-kit.js';
 import { MATERIAL } from './ground-paint.js';
 import { NEAR_LIGHT, VERTEX_LIGHT } from './ground-light.js';
-import { EDGE, RF, ROUND, WAY, WATER_M, along, runsNear, wrapS } from './ground-plan.js';
+import { EDGE, LAND, RF, ROUND, WAY, WATER_M, along, runsNear, wrapS } from './ground-plan.js';
 
 const half = THREE.DataUtils.toHalfFloat;
 const f = (x) => { const t = Number(x).toFixed(8).replace(/0+$/, ''); return t.endsWith('.') ? `${t}0` : t; };
@@ -270,7 +270,9 @@ export const LAMPLIGHT = /* glsl */ `
     m.x -= ${f(ROUND)} * floor(m.x * ${f(1 / ROUND)} + 0.5);
     vec3 up = upAt(p);
     m += vec2(dot(n, vec3(-up.z, 0.0, up.x)), n.y) * 0.9;
-    float h = max(RF - length(p.xz), 0.0);
+    float h = RF - length(p.xz), in_ = abs(p.y) - ${f(LAND)};
+    if (in_ > 0.0) h -= 8.0 * (min(floor(in_ / 12.0), 2.0) + 1.0);         // on the terraces, over the level one is on
+    h = max(h, 0.0);
     return 2.0 * (1.0 - textureLod(uOver, (m - uOverAt.xy) * uOverAt.z, 0.0).a) * (h < 4.5 ? 1.0 : exp((4.5 - h) * 0.45)) * (0.72 + 0.28 * abs(dot(n, up)));
   }
 `;
@@ -342,8 +344,8 @@ const FRAGMENT = /* glsl */ `
   vec2 farUv(vec2 m) { return vec2((uGridAt.x + m.x) * ${f(1 / ROUND)}, (uGridAt.y + m.y) * ${f(1 / (2 * EDGE))} + 0.5); }
   void main() {
     float d = distance(vPos, uEye);
-    if (d > uReach) discard;
     vec2 m = vPlan;
+    if (d > uReach || abs(uGridAt.y + m.y) > ${f(LAND + 0.3)}) discard;     // past there it is the walls' terraces
     vec4 F = fieldAt(m);
     if ((F.y > 0.02 && F.z > 0.5) || F.z > 1.02) discard;    // a quay's edge: the water is a wall's height down; and the flight deck's
     vec2 px = dFdx(m), py = dFdy(m);
@@ -355,7 +357,7 @@ const FRAGMENT = /* glsl */ `
 
     // the open ground: turf in the land's own colour, soil under trees and where it is worn
     vec4 T = stuffAt(${MAT.grass}, world), S = stuffAt(${MAT.soil}, world);
-    float litter = 1.0 - O.b, bare = clamp(litter * 1.15 + smoothstep(0.3, 0.8, wood) * 0.6 + (1.0 - green) * 0.7 + (mid - 0.62) * 0.7, 0.0, 1.0);
+    float litter = 1.0 - O.b, dry = 1.0 - smoothstep(0.03, 0.12, F.w), bare = clamp(litter * 1.15 + smoothstep(0.3, 0.8, wood) * 0.6 + (1.0 - green) * 0.7 * dry + (mid - 0.62) * mix(0.25, 0.7, dry), 0.0, 1.0);   // what is straw-coloured and stands tall is hay, not earth
     float strand = smoothstep(-2.2, -0.3, F.y);
     float toSoil = smoothstep(-0.15, 0.15, bare - 0.45 + 0.4 * (S.a - T.a));
     vec3 turf = T.rgb / vMeanT * C.rgb * mix(vec3(1.0), vec3(1.12, 1.02, 0.78), smoothstep(0.45, 0.8, big) * 0.5) * (0.82 + 0.36 * mid);
@@ -381,17 +383,21 @@ const FRAGMENT = /* glsl */ `
       vec2 a = vec2(g.y, -g.x), q = vec2(W.x, W.y);
       int kind = ${MAT.gravel};
       float line = 0.0;
-      if (W.z > 4.5) kind = ${MAT.flags};
+      if (W.z > 4.5) {                                          // a quay: flags, a band of setts along each side of it, and one across it every dozen metres
+        float across_ = abs(fract(q.x / 12.0 + 0.5) - 0.5) * 12.0 - 0.45, along_ = abs(edge - 2.1) - 0.55, band = min(max(across_, -edge + 2.1), along_);
+        kind = band < 0.0 ? ${MAT.setts} : ${MAT.flags};
+        line = 1.0 - smoothstep(0.02, 0.05 + 0.5 * foot, abs(band));
+        line *= 1.0 - smoothstep(0.05, 0.4, foot);
+      }
       else if (W.z > 3.5) { kind = edge < 1.35 ? ${MAT.flags} : ${MAT.setts}; line = 1.0 - smoothstep(0.02, 0.05, abs(edge - 1.35)); }
-      else if (W.z < 1.5) kind = ${MAT.soil};
-      float trod = exp(-pow(W.y / max(W.w * 0.62, 0.5), 2.0));    // worn paler along the middle, where people go
+            float trod = exp(-pow(W.y / max(W.w * 0.62, 0.5), 2.0));    // worn paler along the middle, where people go
       vec4 P = stuffAt(kind, q), N = reliefAt(kind, q);
       vec3 way = P.rgb * (0.86 + 0.2 * big + 0.12 * trod) * (0.9 + 0.2 * mid);
-      if (kind == ${MAT.soil}) way = P.rgb * vec3(1.55, 1.4, 1.2);
+      if (W.z < 1.5) way *= vec3(0.74, 0.6, 0.46);                // a trail: trodden earth
       way *= 1.0 - 0.5 * line;
       // moss and grass in the joints toward the edges, and where it is always shaded
       float grown = (1.0 - smoothstep(0.05, 0.55, edge)) * 0.8 + (1.0 - smoothstep(0.45, 0.85, O.r)) * 0.35;
-      way = mix(way, vec3(0.075, 0.105, 0.028) * (0.7 + 0.6 * T.a), clamp(grown * (1.0 - smoothstep(0.2, 0.55, P.a + 0.3 * (mid - 0.5))), 0.0, 0.9));
+      way = mix(way, vec3(0.082, 0.1, 0.038) * (0.7 + 0.6 * T.a), clamp(grown * (1.0 - smoothstep(0.2, 0.55, P.a + 0.3 * (mid - 0.5))), 0.0, 0.8));
       albedo = mix(albedo, way, on);
       slope = mix(slope, a * N.x + g * N.y, on);
       hollow = mix(hollow, N.a, on);
@@ -406,7 +412,7 @@ const FRAGMENT = /* glsl */ `
 
     float calm = 1.0 - smoothstep(60.0, 220.0, d);
     vec3 n = normalize(up - spin * (vSlope.x + slope.x * calm) - axis * (vSlope.y + slope.y * calm));
-    float open_ = O.r, vis = vSlope.z, sun = vis > 0.001 ? vis * nearSun(vPos, normalize(up - spin * vSlope.x - axis * vSlope.y)) : 0.0;
+    float open_ = 0.3 + 0.7 * O.r, vis = vSlope.z, sun = vis > 0.001 ? vis * nearSun(vPos, normalize(up - spin * vSlope.x - axis * vSlope.y)) : 0.0;
     float night = dusk(vis, dot(up, uSun));
   #if TIER < 2
     vec3 fill = vFill * open_ * mix(1.0, hollow, calm);

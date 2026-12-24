@@ -16,6 +16,9 @@ for f in want:
 P
 [ -f "$q/build/build.ninja" ] || cmake -S "$q" -B "$q/build" -G Ninja -DCMAKE_BUILD_TYPE=Release > /dev/null
 targets=(); for t in "$@"; do targets+=("--target" "${t%% *}"); done
-cmake --build "$q/build" "${targets[@]}" 2>&1 | grep -E "error|warning|FAILED" | head -20 || true
+if ! cmake --build "$q/build" "${targets[@]}" > "$q/built.txt" 2>&1; then   # (it once ran the old programs after a failed build, and their numbers were taken for the new code's)
+  grep -E "error|FAILED" "$q/built.txt" | head -20; echo "BUILD FAILED: nothing was run"; exit 1
+fi
+grep -E "warning" "$q/built.txt" | head -20 || true
 i=0; for t in "$@"; do ( $q/build/$t > "$q/out_$i.txt" 2>&1 || true ) & i=$((i+1)); done; wait
 i=0; for t in "$@"; do cat "$q/out_$i.txt"; i=$((i+1)); done

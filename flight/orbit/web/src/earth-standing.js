@@ -290,7 +290,7 @@ function boxGeometry() {
 }
 
 const BELT = { reach: 9000, trees: 14000, seen: 22000 };   // m from the start: the sheds and the belt of trees always there; how many; from how far
-const ROUND = { reach: 1900, high: 900, gone: 1500 };     // m: the houses and trees round the eye; as it climbs from one height to the next they sink away
+const ROUND = { high: 900, gone: 1500 };     // m: as the eye climbs from one height to the next the houses and trees round it sink away
 
 export class Standing {
   // uniforms: the globe's own; start: [lat, lon]
@@ -304,7 +304,7 @@ export class Standing {
     this.at = '';
     const of = (vertexShader, fragmentShader, own) => new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: { ...uniforms, ...own }, side: THREE.DoubleSide });
     this.belt = { uKeep: { value: 1 }, uEyeAt: { value: new THREE.Vector3(0, 0, 1e9) } };
-    this.round = { uKeep: { value: 1 }, uEyeAt: { value: new THREE.Vector3(0, 0, ROUND.reach) } };
+    this.round = { uKeep: { value: 1 }, uEyeAt: { value: new THREE.Vector3(0, 0, 1) } };
     this.materials = { sheds: of(BOX_VERTEX, BOX_FRAGMENT, this.belt), belt: of(TREE_VERTEX, TREE_FRAGMENT, this.belt), homes: of(BOX_VERTEX, BOX_FRAGMENT, this.round), trees: of(TREE_VERTEX, TREE_FRAGMENT, this.round) };
   }
 
@@ -333,10 +333,11 @@ export class Standing {
     m.userData.count = count;
   }
 
-  // The noise the maps were painted with, and the tier's share of trees; laid out afresh when either changes.
-  set(blocks, share) {
-    if (this.blocks === blocks && this.share === share) return;
-    Object.assign(this, { blocks, share, soft: smaller(blocks, blocks.n >> 1), softer: smaller(blocks, blocks.n >> 2), place: this.place || placeOf(this.start[0]), at: '' });
+  // The noise the maps were painted with, the tier's share of trees, and how far round the eye the houses stand, m (0:
+  // none); laid out afresh when any changes.
+  set(blocks, share, homes) {
+    if (this.blocks === blocks && this.share === share && this.homes === homes) return;
+    Object.assign(this, { blocks, share, homes, soft: smaller(blocks, blocks.n >> 1), softer: smaller(blocks, blocks.n >> 2), place: this.place || placeOf(this.start[0]), at: '' });
     this.cache.clear();
     const n = Math.ceil(BELT.reach / HALF), tracts = [];
     for (let i = -n; i < n; i++) for (let j = -n; j < n; j++) { const t = tractAt(this.place, i, j); if (t.kind && Math.hypot(t.x, t.y) < BELT.reach) tracts.push(t); }
@@ -351,7 +352,7 @@ export class Standing {
     const I = Math.floor(east / HALF), J = Math.floor(north / HALF), at = `${I},${J}`;
     if (at === this.at) return;
     this.at = at;
-    const n = Math.ceil(ROUND.reach / HALF), homes = [], trees = [];
+    const n = Math.ceil(this.homes / HALF), homes = [], trees = [];
     for (let i = I - n; i <= I + n; i++) for (let j = J - n; j <= J + n; j++) {
       const key = `${i},${j}`;
       let c = this.cache.get(key);
@@ -359,7 +360,7 @@ export class Standing {
         const t = tractAt(this.place, i, j);
         c = { homes: t.kind === 'homes' ? homesOf(this.place, t, this.softer) : [], trees: t.kind === 'homes' || t.kind === 'open' ? treesOf(this.place, t, this.blocks, this.soft, Math.round(1500 * this.share)) : [] };
         this.cache.set(key, c);
-        if (this.cache.size > 160) this.cache.delete(this.cache.keys().next().value);
+        if (this.cache.size > 320) this.cache.delete(this.cache.keys().next().value);
       }
       homes.push(...c.homes);
       trees.push(...c.trees);
@@ -370,12 +371,12 @@ export class Standing {
 
   // Each frame: the eye, m east and north of the start and up.
   update(east, north, alt) {
-    const off = Math.hypot(east, north), belt = this.share > 0 && alt < 9000 && off < BELT.seen, round = belt && this.share >= 0.5 && alt < ROUND.gone && off < BELT.reach * 3;
+    const off = Math.hypot(east, north), belt = this.share > 0 && alt < 9000 && off < BELT.seen, round = belt && this.homes > 0 && alt < ROUND.gone && off < BELT.reach * 3;
     this.group.visible = belt;
     if (round) this.near(east, north);
     this.belt.uKeep.value = 1 - smooth(5000, 9000, alt);
     this.round.uKeep.value = 1 - smooth(ROUND.high, ROUND.gone, alt);
-    this.round.uEyeAt.value.set(east, north, ROUND.reach);
+    this.round.uEyeAt.value.set(east, north, this.homes || 1);
     for (const c of this.group.children) c.visible = c.name === 'sheds' || c.name === 'belt' ? belt : round;
   }
 }

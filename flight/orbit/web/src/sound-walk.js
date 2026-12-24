@@ -4,7 +4,7 @@
 
 import { RING } from './core.js';
 import { WALK } from './walk-core.js';
-import { surfaceAt } from './walk-math.js';
+import { surfaceAt, surfaceOn } from './walk-math.js';
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const sat = (v) => clamp(v, 0, 1);
@@ -60,13 +60,15 @@ export function footfall(speed, g) {
 }
 
 // What a foot meets: the floor's plan where it stands (walk-math.js surfaceAt, the plan the page paints and the
-// walker walks on), the hub's grip floor, a car's floor. where: walk-core.js's WHERE.
+// walker walks on), the hub's grip floor, a car's floor. where: walk-core.js's WHERE. In the open world the land's own plan says
+// (surfaceOn; place: what it has where the walker stands), and water, where there is any over the feet.
 const UNDER = { water: 'paving', deck: 'deck', bank: 'paving', promenade: 'paving', street: 'tarmac', plaza: 'paving', lane: 'paving', wallpath: 'gravel', grass: 'grass' };
-export const SURFACES = ['grass', 'paving', 'tarmac', 'gravel', 'deck', 'grip', 'car'];
-export function underfoot(where, s, c) {
+export const SURFACES = ['grass', 'paving', 'tarmac', 'gravel', 'deck', 'grip', 'car', 'water', 'rung'];
+export function underfoot(where, s, c, o = null, place = null) {
   const w = Math.round(num(where));
   if (w === 0) return 'grip';
   if (w === 1) return 'car';
+  if (o && num(o.open) > 0.5) return num(o.wading) > 0.04 ? 'water' : surfaceOn(o, place);
   return UNDER[surfaceAt(num(s), num(c))] || 'grass';
 }
 
@@ -100,10 +102,11 @@ export function liftHeard(o, out) {
 
 // The walk's moments, found from its readouts: footsteps by the stride, a jump's landing, the ball's bounces, a
 // car's doors and brakes, the hatch. Each step's time is given as a share of the frame (0 at its start, 1 at its
-// end) so that steps fall where they belong between frames. None after a jump in time (a restart). o: the
-// walk's readouts; eye, axes: the ear's place and axes in the Ring's frame, for the ball.
+// end) so that steps fall where they belong between frames. None after a jump in time (a restart). o: the walk's readouts; place:
+// what the open land has where the walker stands. On a ladder a foot or a hand meets a rung every RUNG_M; in water a step
+// is as heavy as the water is deep.
 export const WALK_EVENT_KEYS = ['steps', 'land', 'bounce', 'doors', 'brake', 'hatch'];
-export const MAX_STEPS = 4;
+export const MAX_STEPS = 4, RUNG_M = 0.3;
 
 export function newWalkEvents() {
   const e = { stepAt: new Float64Array(MAX_STEPS), stepSide: new Float64Array(MAX_STEPS), stepWeight: 0, surface: 'grass' };
@@ -112,17 +115,28 @@ export function newWalkEvents() {
 }
 
 export function newWalkMemory() {
-  return { t: -1, walked: 0, side: 1, still: 0, jumps: 0, falls: 0, ball: 0, ballR: 0, ballV: 0, carR: 0, lift: -1, where: -1, aboard: 0, valid: 0 };
+  return { t: -1, walked: 0, climbed: 0, h: 0, side: 1, still: 0, jumps: 0, falls: 0, ball: 0, ballR: 0, ballV: 0, carR: 0, lift: -1, where: -1, aboard: 0, valid: 0 };
 }
 
 const ballFloor = (r) => (r > 0.5 * (RING.floor + RING.hub) ? RING.floor : r < WALK.lobby + 5 ? WALK.lobby : NaN);
 
-export function detectWalk(mem, o, out) {
+export function detectWalk(mem, o, out, place = null) {
   for (const k of WALK_EVENT_KEYS) out[k] = 0;
   const t = num(o.t), dt = t - mem.t, live = mem.valid && dt > 0 && dt <= 1.0;
   const g = num(o.g), speed = num(o.speed), ground = num(o.ground) > 0.5, where = Math.round(num(o.where)), lift = Math.round(num(o.lift));
-  // footsteps: one each stride walked on the ground
-  if (live && ground && speed > 0.25) {
+  const climbing = num(o.climbing) > 0.5, h = num(o.h);
+  if (live && climbing) {   // rungs, a hand and a foot by turns
+    mem.climbed += Math.min(1.5, Math.abs(h - mem.h));
+    for (let k = 0; mem.climbed >= RUNG_M && k < MAX_STEPS; k++) {
+      mem.climbed -= RUNG_M;
+      mem.side = -mem.side;
+      out.stepAt[k] = sat(1 - mem.climbed / Math.max(1e-6, Math.abs(h - mem.h)));
+      out.stepSide[k] = 0.6 * mem.side;
+      out.steps = k + 1;
+    }
+    out.stepWeight = 0.75;
+    out.surface = 'rung';
+  } else if (live && ground && speed > 0.25) {   // footsteps: one each stride walked on the ground
     const len = stride(speed, g);
     let walked = mem.walked + speed * dt, k = 0;
     while (walked >= len && k < MAX_STEPS) {
@@ -136,8 +150,8 @@ export function detectWalk(mem, o, out) {
     mem.walked = walked;
     mem.still = 0;
     out.steps = k;
-    out.stepWeight = footfall(speed, g);
-    out.surface = underfoot(where, o.s, o.c);
+    out.stepWeight = Math.min(1.6, footfall(speed, g) + 0.6 * Math.max(0, num(o.wading)));
+    out.surface = underfoot(where, o.s, o.c, o, place);
   } else if (live) {
     mem.still += dt;
     if (mem.still > 0.3 || !ground) mem.walked = 0.6 * stride(1.4, g);   // the first step of the next walk comes soon
@@ -147,7 +161,7 @@ export function detectWalk(mem, o, out) {
   if (live) {
     if (num(o.jumps) > mem.jumps) {   // landed: as hard as the fall, v = sqrt(2 a h)
       out.land = sat(Math.sqrt(2 * Math.max(0, num(o.centrifugal)) * Math.max(0, num(o.jumpRise))) / 4.43) * 1.3;
-      out.surface = underfoot(where, o.s, o.c);
+      out.surface = underfoot(where, o.s, o.c, o, place);
     }
     // the ball: its speed outward to its floor, from where it was; a bounce where that turns back. A ball just
     // let go (none before, or one somewhere else) starts afresh.
@@ -166,7 +180,18 @@ export function detectWalk(mem, o, out) {
     }
     if (!mem.aboard && num(o.aboard) > 0.5) out.hatch = 1;
   }
+  mem.h = h;
   mem.t = t; mem.jumps = num(o.jumps); mem.falls = num(o.ballFalls); mem.ball = Math.round(num(o.ball)); mem.ballR = r; mem.carR = carR; mem.lift = lift; mem.where = where;
   mem.aboard = num(o.aboard) > 0.5 ? 1 : 0; mem.valid = 1;
+  return out;
+}
+
+// One's own breath, and the heart under it, by how much breath is left (the walk's `breath`, 1 to 0): how many a minute of each, and
+// how hard, 0..1. None in good air. (The rates are a climber's, chosen.)
+export function winded(breath, out) {
+  const w = sat(1 - (Number.isFinite(breath) ? breath : 1));
+  out.hard = w > 0.03 ? 0.25 + 0.75 * w : 0;
+  out.breaths = 17 + 25 * w;
+  out.beats = 76 + 78 * w;
   return out;
 }

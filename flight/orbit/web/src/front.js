@@ -11,17 +11,17 @@ import { reachesOrbit } from './scenes-cards.js';
 // The buttons, by the command each gives, in the order they stand in. A button no group names (another part's, new) goes to
 // the end of the last, so none is lost.
 export const GROUPS = {
-  go: ['tour', 'tour-landing', 'scenes', 'challenges', 'show', 'replay', 'world'],
+  go: ['tour', 'tour-landing', 'scenes', 'challenges', 'show', 'world', 'replay'],
   crew: ['crew', 'orbit', 'approach', 'dock', 'autoland', 'deck', 'takeoff', 'return', 'walk'],
   craft: ['gear', 'brake', 'sas-next', 'tv'],
   view: ['view', 'map', 'slower', 'faster'],
-  page: ['help', 'sound', 'pads', 'reset', 'quality', 'more'],
+  page: ['help', 'sound', 'pads', 'clear', 'guard', 'reset', 'quality', 'more'],
 };
 
 // The key that does what the button does, shown on it where there is a keyboard, so that pressing it teaches the key.
 export const KEYS = {
   tour: '0', 'tour-landing': 'Shift-0', scenes: '\\', show: 'F4', crew: 'Space', orbit: 'O', approach: 'T', dock: 'P', deck: 'C', autoland: 'Shift-C', takeoff: '7', return: 'R', walk: 'Enter',
-  replay: '[', gear: 'G', brake: 'B', 'sas-next': '1–6', tv: '`', view: 'V', map: 'N', slower: ',', faster: '.', help: 'H', sound: 'Y', quality: '9', pads: '/', reset: 'Backspace',
+  replay: '[', gear: 'G', brake: 'B', 'sas-next': '1–6', tv: '`', guard: 'Shift-G', view: 'V', map: 'N', slower: ',', faster: '.', help: 'H', sound: 'Y', quality: '9', pads: '/', clear: ']', reset: 'Backspace',
 };
 
 // The jobs of the crew's own, each with the mode that is it being done.
@@ -81,6 +81,16 @@ export function thumbs(s, offered, { deck = NOWHERE, hands = { brake: 0 }, there
   const follow = [...next, 'scenes', 'map', 'sound'].filter((c, i, a) => may(c) && a.indexOf(c) === i);
   const first = offered.has('crew') ? 'crew' : follow.shift();
   return [first, follow[0], follow[1], 'view', 'faster'];
+}
+
+// The eye while the title stands: from off the craft's nose, close and low, round its side to behind it, where it flies from,
+// as the crew's count runs down; there when the brakes go. t: s of flight; narrow: a phone held up, whose picture is less wide
+// than the craft is long from so close. BEHIND is the page's own (main.js, reset).
+export const BEHIND = { az: 0, el: 0.2, dist: 70 };
+const OPENS = { az: 2.35, el: 0.09, dist: 43 }, COUNT_S = 20;
+export function titleEye(t, narrow = false) {
+  const p = Math.min(1, Math.max(0, t / COUNT_S)), k = p * p * (3 - 2 * p), at = (from, to) => from + (to - from) * k;
+  return { az: at(OPENS.az, BEHIND.az), el: at(OPENS.el, BEHIND.el), dist: at(OPENS.dist * (narrow ? 1.35 : 1), BEHIND.dist) };
 }
 
 // The line under the title: what happens if nothing is pressed.

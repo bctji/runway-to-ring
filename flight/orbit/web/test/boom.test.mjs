@@ -182,6 +182,15 @@ test('the shake is bounded whatever is put in, the same twice, rings down, and i
   for (let i = 0; i < 500; i++) { const v = draw(3, i); assert.ok(v >= 0 && v < 1); }
 });
 
+// What GLSL leaves undefined some cards do and some do not: a smoothstep from high to low, a power of what may be under nought.
+// (That a loop's texture reads name their level is shaders.test.mjs's.)
+test('the sound barrier\'s shaders lean on nothing GLSL leaves undefined', () => {
+  const src = readFileSync(join(here, '..', 'src', 'boom-draw.js'), 'utf8'), steps = [...src.matchAll(/smoothstep\(\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*,/g)], powers = [...src.matchAll(/(?<![.\w])pow\(\s*([^,]*)/g)];
+  assert.ok(steps.length > 8 && powers.length > 1, 'there is something to look at');
+  for (const [all, a, b] of steps) assert.ok(Number(a) < Number(b), `${all} runs from high to low`);
+  for (const [all, base] of powers) assert.match(base, /^(max|clamp|abs)\(/, `${all}...: what if it is under nought?`);
+});
+
 test('light: a shock\'s step in the index, and the words', () => {
   // at 7.5 km, a shock of 1,100 Pa in 38.9 kPa of air at 0.56 kg/m3: 1 + 2.77e-4 x 0.46, stepped by 2 %
   assert.ok(Math.abs(indexStep(1110, 38900, 0.565) - 2.6e-6) < 1e-7, `${indexStep(1110, 38900, 0.565)}`);

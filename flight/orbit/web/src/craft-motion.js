@@ -33,8 +33,8 @@ export class Motion {
     this.t = null;
   }
 
-  // i: { t, gear, alpha, qbar, onFloor, height, up, speed, throttle, swivel, gimbalPitch, gimbalYaw (rad, or null for the
-  // share of the turn), turnX, turnY, turnZ, brake, steer (rad), probe }. Returns the pose's state (craft-shape.js, REST).
+  // i: { t, gear, alpha, qbar, onFloor, height, up, speed, throttle, swivel, gimbalPitch, gimbalYaw, gimbalRoll (rad, or null for
+  // the share of the turn), turnX, turnY, turnZ, brake, steer (rad), probe }. Returns the pose's state (craft-shape.js, REST).
   step(i) {
     const s = this.state, first = this.t === null, dt = first ? 0 : i.t - this.t, set = first || dt < -1e-6 || dt > JUMP;
     this.t = i.t;
@@ -58,6 +58,7 @@ export class Motion {
     const drive = i.throttle > 0.02 && !i.onFloor ? 1 : 0;
     s.gimbalPitch = set ? 0 : ease(s.gimbalPitch, i.gimbalPitch ?? drive * i.turnY * THROW.gimbal, d, TIMES.gimbal);
     s.gimbalYaw = set ? 0 : ease(s.gimbalYaw, i.gimbalYaw ?? drive * i.turnZ * THROW.gimbal, d, TIMES.gimbal);
+    s.gimbalRoll = set ? 0 : ease(s.gimbalRoll, i.gimbalRoll ?? 0, d, TIMES.gimbal);
 
     // The legs and the wheels: pressed as the floor presses them, turning with it while they touch it.
     s.steer = -i.steer;

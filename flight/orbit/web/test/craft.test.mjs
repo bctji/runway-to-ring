@@ -185,6 +185,8 @@ test('the drive points where the swivel and the gimbal say', () => {
     assert.ok(mouth(side, { gimbalPitch: 0.1 }).d[1] > 0.09, 'the gimbal that turns the nose up sends the exhaust up');
     assert.ok(mouth(side, { gimbalYaw: 0.1 }).d[2] > 0.09, 'and the one that turns it right sends it right');
   }
+  // the bells set apart: the left one's push up and the right one's down, which is a roll to the right
+  assert.ok(mouth(-1, { gimbalRoll: 0.1 }).d[1] < -0.09 && mouth(1, { gimbalRoll: 0.1 }).d[1] > 0.09, 'set apart, they roll it right');
   // the thrust turns the craft that way about its centre of mass: the push is against the exhaust, at the mouth
   const { p, d } = mouth(1, { gimbalPitch: 0.1 });
   assert.ok(p[0] * -d[1] - p[1] * -d[0] > 0, 'nose up is a turn from forward to up');
