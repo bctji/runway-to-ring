@@ -6,7 +6,7 @@
 // shadows on whatever lies under. MIT.
 
 import { REACH_GLSL } from './earth-cumulus.js';
-import { FAIR, LAYERS } from './earth-weather.js';
+import { FAIR, LAYERS, STREETS } from './earth-weather.js';
 
 export const CLOUD_GLSL = /* glsl */ `
   uniform sampler2D uWeather;   // low cloud's share and kind, high cloud's share, storms
@@ -24,21 +24,24 @@ export const CLOUD_GLSL = /* glsl */ `
   float grainLod(float foot, float size) { return log2(max(foot * uGrainN / size, 1.0)); }
 
   // How far low cloud stands over the bare share of the sky at q: under nought there is none, and the more over it
-  // the thicker. Puffs a few kilometres across that gather in clumps with clear lanes between, or a sheet in cells
-  // tens of kilometres wide, by the map's kind.
+  // the thicker. By the map's kind: at nought puffs a kilometre or two across, gathered in streets drawn out along the
+  // wind; at a half open cells, rings of cloud some forty kilometres wide round clear middles; at one closed cells, a
+  // sheet in patches with thin lanes between. The one goes over into the next, as it does down the trade winds.
   float lowAt(vec3 q, vec4 w, float foot) {
     if (w.r < 0.01) return -1.0;
     // none within some kilometres of the airfield, whose own drawing stands before the clouds
     float open = smoothstep(${FAIR.clear.toFixed(1)}, ${(FAIR.clear * 1.7).toFixed(1)}, distance(q, uSiteUp * RE));
-    vec4 a = textureLod(uGrain, q / 131000.0 + 0.13, grainLod(foot, 131000.0));
-    vec4 b = textureLod(uGrain, TURN * q / 16500.0 + 0.09 * a.rgb, grainLod(foot, 16500.0));
+    const vec3 along = vec3(${STREETS.along.map((v) => v.toFixed(4)).join(', ')});
+    vec4 a = textureLod(uGrain, (q - along * (${STREETS.drawn.toFixed(2)} * dot(q, along))) / 98000.0 + 0.13, grainLod(foot, 98000.0));
+    vec4 b = textureLod(uGrain, TURN * q / 11500.0 + 0.09 * a.rgb, grainLod(foot, 11500.0));
     float share = w.r * mix(0.3 + 1.4 * a.g, 1.0, max(w.g, smoothstep(0.55, 0.95, w.r)));
-    float puffs = 0.25 * a.r + 0.21 * a.b + 0.40 * b.b + 0.14 * b.r, sheet = puffs;   // billows of every size, not all one
+    float n = 0.36 * a.r + 0.10 * a.b + 0.40 * b.b + 0.14 * b.r;
     if (w.g > 0.05) {
-      vec4 c = textureLod(uGrain, q / 356000.0 + 0.41 + 0.06 * (a.rgb - 0.5), grainLod(foot, 356000.0));
-      sheet = 0.42 * c.b + 0.26 * a.b + 0.2 * b.b + 0.12 * a.r;
+      float cells = textureLod(uGrain, q / 170000.0 + 0.41 + 0.08 * (a.rgb - 0.5), grainLod(foot, 170000.0)).b;
+      float rings = 0.60 * (1.0 - cells) + 0.26 * b.b + 0.14 * b.r, sheet = 0.46 * cells + 0.16 * a.b + 0.24 * b.b + 0.14 * a.r;
+      n = w.g < 0.5 ? mix(n, rings, 2.0 * w.g) : mix(rings, sheet, 2.0 * w.g - 1.0);
     }
-    float n = clamp((mix(puffs, sheet, w.g) - 0.5) * 1.8 + 0.5, 0.0, 1.0);
+    n = clamp((n - 0.5) * 1.8 + 0.5, 0.0, 1.0);
     return n - 1.0 + share - 0.6 * (1.0 - open);
   }
   // And high cloud: fibres drawn out along the winds, and over storms a white shield with a broken edge.
@@ -55,7 +58,7 @@ export const CLOUD_GLSL = /* glsl */ `
   // The noise is averaged over a far pixel before it is held against the share, and an average of puffs and gaps seldom
   // reaches it: half the cloud would go by four kilometres a pixel. So its edge is let out by as much as makes a pixel
   // hide, on the average, what the puffs in it do (measured on the point functions of earth-below.js, 60 m to 8 km).
-  float lowOver(float h, float foot) { float b = 0.125 * (1.0 - exp(-foot / 2800.0)); return 0.5 * (h + sqrt(h * h + b * b)); }
+  float lowOver(float h, float foot) { float b = 0.092 * (1.0 - exp(-foot / 1700.0)); return 0.5 * (h + sqrt(h * h + b * b)); }
   float highCover(float h, float storm) { return h <= 0.0 ? 0.0 : 1.0 - exp(-h * mix(1.9 + 1.5 * h, 9.0 + 14.0 * h, smoothstep(0.05, 0.4, storm))); }
 
   // The distance along the ray to the shell at height h, or -1: from o (b = o.d, the eye alt over the sphere).

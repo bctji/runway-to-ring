@@ -171,13 +171,13 @@ export function quayWall(k, line, s0, c0) {
     if (q < 0.5 || Math.hypot(x1 - x, z1 - z) > 3) continue;
     // the land is on the left of the line: out over the water is to its right, (-dz, dx) turned
     const ox = dz, oz = -dx, px = ez, pz = -ex, y = bend(x), y1 = bend(x1), id = chance(Math.round((s0 + x) / 1.5), Math.round((c0 + z) / 1.5), 5);
-    const over = 0.05, deep = 0.55, t = 0.13;
+    const rim = q < 0.96, over = 0.05, deep = 0.55, t = rim ? 0.44 : 0.13;           // a basin's rim is one to sit on
     k.ink(MAT.ashlar, 0.52, 0.5, 0.46, { ao: 0.95, top: 1 }).tone(0.9 + 0.2 * id);
     const A = (o, h) => [x + ox * o, y + h, z + oz * o], B = (o, h) => [x1 + px * o, y1 + h, z1 + pz * o], u = (P[i][4] % 12) + 0, v = u + 1.5;
     const face = (a, b, c, d, u0, v0, u1, v1) => k.quad(...a, ...b, ...c, ...d, u0, v0, u1, v1);
     face(B(over, t), A(over, t), A(-deep, t), B(-deep, t), v, 0.05, u, 0.05 + deep);         // the coping's top
     face(B(over, t - 0.16), A(over, t - 0.16), A(over, t), B(over, t), v, 0, u, 0.16);       // its nose
-    k.shade(0.7); face(A(-deep, 0), B(-deep, 0), B(-deep, t), A(-deep, t), u, 0, v, t);       // and its back, over the paving
+    k.shade(0.7); face(A(-deep, rim ? -0.3 : 0), B(-deep, rim ? -0.3 : 0), B(-deep, t), A(-deep, t), u, 0, v, t);       // and its back, over the paving
     k.shade(0.45); face(A(over, t - 0.16), B(over, t - 0.16), B(0, t - 0.16), A(0, t - 0.16), u, 0, v, 0.05);
     // the wall: dry, then wet and green at the water, then under it
     k.ink(MAT.ashlar, 0.45, 0.43, 0.39, { ao: 0.62, top: 0.8 });
@@ -186,7 +186,7 @@ export function quayWall(k, line, s0, c0) {
     face(B(0.02, WATER_M - 0.05), A(0.02, WATER_M - 0.05), A(0, WATER_M + 0.32), B(0, WATER_M + 0.32), v, 0, u, 0.37);
     k.ink(MAT.ashlar, 0.2, 0.24, 0.17, { ao: 0.35, top: 0.5 });
     face(B(0, -3), A(0, -3), A(0, WATER_M - 0.05), B(0, WATER_M - 0.05), v, -3, u, WATER_M);
-    if (id < 0.03 && i + 5 < P.length) {   // steps down along the wall to the water
+    if (!rim && id < 0.03 && i + 5 < P.length) {   // steps down along the wall to the water
       k.ink(MAT.ashlar, 0.5, 0.48, 0.44, { ao: 0.6, top: 0.85 });
       const F = k.F, turn = Math.atan2(dz, dx);
       k.F = turned(x, y, z, turn, F);
@@ -306,6 +306,7 @@ export function shoreThings(line, s0, c0) {
   const out = [];
   for (const [x, z, dx, dz, , quay] of paced(line, 1.0)) {
     const S = Math.round(s0 + x), C = Math.round(c0 + z), roll = chance(S, C, 11), ox = dz, oz = -dx, turn = Math.atan2(dz, dx);
+    if (quay > 0.5 && quay < 0.96) continue;                    // a basin's rim is left clear
     if (quay > 0.5) {
       if ((S + C) % 9 === 0 && roll < 0.9) out.push({ kind: 'bollard', x: x - ox * 0.3, z: z - oz * 0.3, y: 0.13, turn, size: 1, own: roll });
       if (roll < 0.012) out.push({ kind: 'barge', x: x + ox * 1.75, z: z + oz * 1.75, y: WATER_M, turn: turn + (roll < 0.006 ? 0 : Math.PI), size: 1, own: roll * 80 });

@@ -142,6 +142,7 @@ export const tour = {
   // Every command passes here first (FEATURES puts the tour first): TOUR toggles it; anyone else's command,
   // other than one that only changes what is shown, ends it and then goes on to do what it does.
   command(c, ctx) {
+    if (ctx.autoland && ctx.autoland.film.on) return ctx.autoland.film.command(c, ctx);   // a replay's, before anyone's
     if (c === 'tour' || c === 'tour-landing') {   // the one that is on, pressed again, ends; the other takes its place
       const landing = c === 'tour-landing', again = this.on && this.landing === landing;
       if (this.on) this.takeOver(ctx, c);

@@ -81,6 +81,11 @@ const double SEAT = 2 * D2R;         // how far forward of straight up through t
 const double PUSH_MOST = 9.0, PUSH_LEAST = 3.0;   // m/s2: about a passenger's own weight; and in the last T_IN s, no less than a third
 const double JERK = 1.0, JERK_IN = 0.6, T_IN = 18;   // m/s3, and in the last T_IN s, where the push swings up
 const double TURN = 4 * D2R;         // rad/s: the push's own turn
+const double SMOOTH = 0.6;           // m/s of delta-v that a change of the push by 1 m/s2 is worth, from node to node: without it a first push came out
+                                     // in two humps now and then, and never settled about its own ways
+const double SETTLED = 6.5 * D2R;    // rad/s: a plan whose push turns faster than that among the stars, for all that was asked, has not settled;
+const int TRIES = 2;                 // one as good a few seconds longer or shorter does, more often than not: so many more are tried
+const double TRY[TRIES] = {6, -12};  // s from the one before
 const double PRICE = 1.0, PRICE_FAR = 0.4;   // m/s of delta-v a second of flight is worth (1.7 kg/s): from the hub what it costs is flat for a minute round
                                      // the least. From out in the wheel it is not: the best is to wait for the fix to come by, not to dash across
 const double LEN_LO = 85, LEN_HI = 165;   // s, besides the turn before it: the lengths it is chosen among
@@ -404,7 +409,7 @@ bool captureFrom(const AutolandState& k, const Start& st, double tf, double quie
     sp.tOrient = quiet; sp.turningMost = SLIP;
     sp.jerk = JERK; sp.softFrom = tf - T_IN; sp.softJerk = JERK_IN;
     sp.coastFrom = quiet > 0 ? quiet + T_OUT : 0; sp.coastTo = coastTo; sp.coastMost = COAST_PUSH;
-    sp.smooth = 0.05;
+    sp.smooth = SMOOTH;
     sp.side = k.side; sp.ySide = SIDE_M; sp.sideFrom = 0; sp.sideTo = tf - T_CLEAR;
     sp.inner = OC_YOKE_R0_M - OVER_YOKE;
     sp.padAt = fix.at; sp.padUp = fix.up; sp.padSpin = fix.spin;   // over the path's last seconds, and no further to a side than ten of its height
@@ -482,6 +487,18 @@ bool turnable(const State& s, const Flown& p) {
     return angleTo(out, attitudeOf(seatIn(fromRing(f, way2), f.y))) < TURN_RATE * (at2 - ends - TURN_RATE / TURN_ACC);
 }
 
+// How fast a plan's push turns among the stars at the most, where there is one to turn with.
+double turnMost(const Flown& p) {
+    double most = 0;
+    for (int i = 0; i < p.n; ++i) {
+        const V3 a = v3(p.u[i]), b = v3(p.u[i + 1]);
+        const double t = p.t[i + 1] - p.t[i];
+        if (norm(a) < LIT || norm(b) < LIT) continue;
+        most = std::fmax(most, std::acos(clampd(dot(unit(a), unit(turned(b, W * t))), -1, 1)) / t);
+    }
+    return most;
+}
+
 double farOut(V3 r) { return clampd((std::hypot(r.x, r.z) - 500) / 1500, 0, 1); }   // 0 near the axis, 1 from 2 km out
 
 // ---- a way clear of the Ring -------------------------------------------------------------------------------
@@ -510,6 +527,7 @@ void beginCapture(State& s, double t) {
     AutolandState& k = s.autoland;
     k.phase = OC_AL_PH_DEPART;
     k.search = SWEEP + SEARCH + AGAIN;
+    k.tries = 0;
     // From where the craft, falling free, will be when the choice is made.
     const double on = k.search * OC_DT;
     const Frame f = frameAt(t);
@@ -579,6 +597,10 @@ int chooseLength(State& s, double t) {
         }
         return 0;
     }
+    if (left > AGAIN && k.tries > 0) {   // the length beside the one chosen, with its turn free; with none, the last one there was goes on
+        tryLength(s, k.gsAt, -1);
+        return 0;
+    }
     if (left > AGAIN) {
         const int done = SEARCH + AGAIN - left;
         double len;
@@ -592,7 +614,15 @@ int chooseLength(State& s, double t) {
     }
     tryLength(s, k.gsAt, AGAIN - left);   // failing, the one before is flown
     if (left > 1) return 0;
-    if (!turnable(s, k.plan) || !planClear(s, k.plan)) return -1;
+    const bool flyable = turnable(s, k.plan) && planClear(s, k.plan);
+    if ((!flyable || turnMost(k.plan) > SETTLED) && k.tries < TRIES) {   // a length beside it, from the beginning
+        const double len = k.gsAt + TRY[k.tries++];
+        k.gsBest = 1e300;
+        k.gsAt = len;
+        k.search = AGAIN + 1;
+        return 0;
+    }
+    if (!flyable) return -1;
     k.planEnd = k.plan.t0 + k.plan.tf;
     k.planNext = t + REPLAN;
     return 1;
@@ -1169,7 +1199,7 @@ void autolandHash(const State& s, unsigned& h) {
                         k.off[0], k.off[1], k.off[2], k.offV[0], k.offV[1], k.offV[2], k.offA[0], k.offA[1], k.offA[2], k.fb[0], k.fb[1], k.fb[2],
                         k.last.x, k.last.y, k.last.z, k.att.w, k.att.x, k.att.y, k.att.z, k.turn.x, k.turn.y, k.turn.z, (double)k.turning,
                         (double)k.plan.n, k.plan.t0, k.plan.tf, k.plan.cost, k.planEnd, k.planNext, k.quiet, (double)k.side, (double)k.coasted,
-                        (double)k.planSolves, (double)k.planFails, (double)k.planStatus, (double)k.search, k.gsA, k.gsB, k.gsC, k.gsD, k.gsJc, k.gsJd,
+                        (double)k.planSolves, (double)k.planFails, (double)k.planStatus, (double)k.search, (double)k.tries, k.gsA, k.gsB, k.gsC, k.gsD, k.gsJc, k.gsJd,
                         k.gsBest, k.gsAt, k.st0, k.sm0, k.sr0.x, k.sr0.y, k.sr0.z, k.sv0.x, k.sv0.y, k.sv0.z};
     hashDoubles(h, v, sizeof v / sizeof v[0]);
     hashDoubles(h, k.plan.t, PLAN_MAX + 1);

@@ -147,7 +147,7 @@ export const fx = {
     const pose = this.motion.step({
       t, gear: s.gear > 0.5 ? 1 : 0, alpha: s.alpha, qbar: s.qbar, onFloor: s.onGround > 0.5 || (onDeck && deck.onDeck > 0.5), height: floor && floor.height < 12 ? floor.height : null, up: upCraft,
       speed: floor ? floor.speed : 0, throttle: s.throttle, swivel, turnX: core.craft.turnX, turnY: core.craft.turnY, turnZ: core.craft.turnZ,
-      gimbalPitch: gimballed ? tv.gimbalPitch * D2R : null, gimbalYaw: gimballed ? tv.gimbalYaw * D2R : null, brake: core.craft.brake, steer: core.craft.steer * D2R, probe: spaceborne ? 1 : 0,
+      gimbalPitch: gimballed ? tv.gimbalPitch * D2R : null, gimbalYaw: gimballed ? tv.gimbalYaw * D2R : null, gimbalRoll: gimballed ? (tv.gimbalRoll || 0) * D2R : null, brake: core.craft.brake, steer: core.craft.steer * D2R, probe: spaceborne ? 1 : 0,
     });
     craft.move(pose);
     this.group.position.copy(craft.group.position);
@@ -164,7 +164,7 @@ export const fx = {
     const slab = floor ? { up: upCraft, w: -floor.height } : null, near = s.ringRange < 12000 ? 24 : 1.5;   // by the Ring the picture starts further off (slices.js)
 
     // the exhaust, and the light of it
-    const jets = jetsNow({ throttle: s.throttle, swivel, gimbalPitch: pose.gimbalPitch, gimbalYaw: pose.gimbalYaw, jet: pose.jet, turnX: core.craft.turnX });
+    const jets = jetsNow({ throttle: s.throttle, swivel, gimbalPitch: pose.gimbalPitch, gimbalYaw: pose.gimbalYaw, gimbalRoll: pose.gimbalRoll, jet: pose.jet, turnX: core.craft.turnX });
     const gas = p.plumes.update(inside ? [] : jets, s.throttle, pressure, t, eye, slab, near);
     const lamp = plumeLamp(exhaust(s.throttle, pressure)), flicker = 1 + 0.07 * (seeded(Math.floor(t * 50), 3) - 0.5);
     for (let i = 0; i < 2; i++) {
@@ -226,7 +226,8 @@ export const fx = {
     g[7] = 0.9 * night; tint[7].set(0.62, 1.0, 0.55);
     craft.uniforms.uNight.value = night;
     const lampsUp = onDeck && floor.height < 120 ? 1 - floor.height / 120 : 0;
-    craft.uniforms.uFill.value.set(0.34, 0.37, 0.42).multiplyScalar(lampsUp * (inRing || !lit ? 1 : 0.8));
+    if (ctx.deckBounce) craft.uniforms.uFill.value.set(...ctx.deckBounce);                     // what the Ring's lit plating gives back (ring-deck-view.js)
+    else craft.uniforms.uFill.value.set(0.34, 0.37, 0.42).multiplyScalar(lampsUp * (inRing || !lit ? 1 : 0.8));
     craft.uniforms.uSunAt.value.set(...sunCraft);
     craft.uniforms.uCabin.value.set(0.10, 0.16, 0.19).multiplyScalar(0.35 + 0.65 * night);
     if (this.panel) {   // painted ten times a second for a pilot, twice for whoever looks in from near by, else not at all
@@ -268,9 +269,9 @@ export const fx = {
         const f = Math.max(0, 1 - age / Math.max(q.extra || 0, 2));
         return { wide: 1.2 + 3.4 * Math.sqrt(age) + 0.35 * age, tint: white, a: (0.62 * q.strength * Math.pow(f, 0.8) * Math.min(1, age * 5)) / (1 + age * 0.03) };   // faint at first, then swelling and thinning
       });
-      strand(this.tips[i], at([-14.4, -0.62, 9 * side]), Math.min(1, thread * 0.5), null, { ragged: 0.4 }, (q, age) => {
+      strand(this.tips[i], at([-14.4, -0.62, 9 * side]), Math.min(1, thread * 0.5), null, { ragged: 0.8 }, (q, age) => {
         const f = Math.max(0, 1 - age / 1.5);
-        return { wide: 0.12 + 0.35 * (1 - f), tint: white, a: 0.75 * q.strength * f };
+        return { wide: 0.16 + 0.95 * (1 - f), tint: white, a: 0.42 * q.strength * f * f * Math.min(1, 0.2 + age * 9) };
       });
       strand(this.ropes[i], at([-16, 0.35, 6.7 * side]), Math.min(1, mist.core * 0.35) * (1 - mist.burst), null, { ragged: 0.8 }, (q, age) => {
         const f = Math.max(0, 1 - age / 1.3);
@@ -330,7 +331,7 @@ export const fx = {
         for (; this.last.dust > 1; this.last.dust -= 1) {
           const n = ++this.count, a = seeded(n, 1) * Math.PI * 2, r = 1.6 + 2.4 * seeded(n, 2), speed = 13 + 15 * seeded(n, 3), out = new THREE.Vector3().addScaledVector(fwd, Math.cos(a)).addScaledVector(side, Math.sin(a));
           const hit = [0, 1, 2].map((k) => j.p[k] + j.d[k] * way), local = out.clone().applyQuaternion(q.clone().invert());
-          puff([hit[0] + local.x * r, hit[1] + local.y * r + 0.3 * upCraftY(U, q), hit[2] + local.z * r], out.clone().multiplyScalar(speed).addScaledVector(U, 1.2 + 2 * seeded(n, 4)), { drag: 1.5, size: 0.9, grow: 2.6, life: 1.3 + 1.5 * seeded(n, 6), rise: 0.5, tint, hide: 0.34 * power }, n);
+          puff([hit[0] + local.x * r, hit[1] + local.y * r + 0.3 * upCraftY(U, q), hit[2] + local.z * r], out.clone().multiplyScalar(speed).addScaledVector(U, 1.2 + 2 * seeded(n, 4)), { drag: 1.5, size: 1.1, grow: 3.4, life: 1.6 + 1.9 * seeded(n, 6), rise: 0.7, tint, hide: 0.24 * power }, n);
         }
       });
       if (!onDeck && floor.height < 6 && s.throttle > 0.35 && swivel < 0.3) {   // the take-off's wash along the ground behind

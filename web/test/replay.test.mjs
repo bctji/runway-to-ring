@@ -98,6 +98,12 @@ const FLOWN = {
   runway: [SCENE.final, AUTO.return], deck: [SCENE.hover, AUTO.deck], port: [SCENE.port, AUTO.dock],
 };
 
+test('what it says of the touch, on the runway and off it', () => {
+  const ret = { tdSink: 1.24, tdAlong: 431.6, tdOff: -2.31 };
+  assert.equal(told('runway', { ret }), 'Down on 17C at 1.2 m/s, 432 m past the threshold, 2.3 m off the line');
+  for (const off of [{ tdAlong: -80 }, { tdAlong: 4200 }, { tdOff: 60 }]) assert.equal(told('runway', { ret: { ...ret, ...off } }), 'Down on the grass at 1.2 m/s, not on 17C', JSON.stringify(off));
+});
+
 test('every camera has the craft in its frame and stands clear of it, the ground and the Ring', { skip: noCore }, async () => {
   const c = await core();
   for (const [kind, [scene, mode]] of Object.entries(FLOWN)) {
@@ -209,7 +215,12 @@ test('on the page: after a landing it is offered, plays from outside with the pa
     await until(() => !document.body.classList.contains('replaying'));
     await frames(4);
     const now = () => p.evaluate(() => { const o = window.orbitSketch; return { hash: o.core.hash(), t: o.core.s.t, view: o.state.view, hands: JSON.stringify(o.ctx.input.hands), fov: o.ctx.camera.fov, s: JSON.stringify(o.core.s) }; });
-    assert.deepEqual(await now(), was, 'the flight as it stood: the state, the readouts, the hands, the view');
+    const same = async (what) => {   // to the bit, but for the lens: the approach's eases back to the page's by itself (autoland-view.js)
+      const is = await now();
+      assert.ok(Math.abs(is.fov - was.fov) < 1, `the lens: ${is.fov}, and ${was.fov} before`);
+      assert.deepEqual({ ...is, fov: was.fov }, was, what);
+    };
+    await same('the flight as it stood: the state, the readouts, the hands, the view');
     // and a key ends one, doing nothing else: O would skip to orbit
     await p.click('#btn-replay');
     await until(() => document.body.classList.contains('replaying'));
@@ -217,7 +228,7 @@ test('on the page: after a landing it is offered, plays from outside with the pa
     await p.keyboard.press('o');
     await until(() => !document.body.classList.contains('replaying'));
     await frames(4);
-    assert.deepEqual(await now(), was);
+    await same('and after a key');
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });

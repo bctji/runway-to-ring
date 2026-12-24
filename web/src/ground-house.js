@@ -221,7 +221,7 @@ export function buildHouse(h, { town = true } = {}) {
         k.quad(xa, y1 - 0.2, -DEEP, xb, y1 - 0.2, -DEEP, xb, y1 - 0.2, 0, xa, y1 - 0.2, 0);
         for (let x = xa + 0.45; x < xb - 0.2; x += 0.85) k.box(x - 0.07, x + 0.07, y1 - 0.4, y1 - 0.2, -DEEP, -PILLAR, 'lrd');
         k.ink(MAT.flags, 0.5, 0.49, 0.46, { ao: 0.6, top: 0.85 });
-        k.box(xa, xb, 0, 0.12, -DEEP, 0.12, 'uf');
+        k.box(xa, xb, -0.9, 0.12, -DEEP, 0.12, 'ulrf');
         // the inner wall
         const G = turned(0, 0, -DEEP, 0, F), holes = [];
         k.F = G;
@@ -248,7 +248,7 @@ export function buildHouse(h, { town = true } = {}) {
         k.ink(shop ? MAT.ashlar : wallMat, ...(shop ? STONE : tint(wash)), { ao: 0.7, top: 0.95 });
         pierced(xa, xb, 0, y1, holes, 165, 240);
         k.ink(MAT.ashlar, ...STONE.map((v) => v * 0.94), { ao: 0.6, top: 0.85 });   // the plinth, but for the door
-        const dh = street ? holes[doorAt] : null, P = (a, b) => { if (b - a > 0.02) k.box(a, b, 0, FOOT, 0, 0.07, 'lruf'); };
+        const dh = street ? holes[doorAt] : null, P = (a, b) => { if (b - a > 0.02) k.box(a, b, -0.9, FOOT, 0, 0.07, 'lruf'); };   // down into the ground, which may fall away under one end
         if (dh) { P(xa, dh[0] - 0.17); P(dh[1] + 0.17, xb); } else P(xa, xb);
         for (const [i, q] of holes.entries()) {
           if (street && i === doorAt) { door(...q, { paint: f.paint }); steps(q[0] - 0.12, q[1] + 0.12, q[2], 0); lantern(k, q[1] + 0.36, q[3] - 0.2, 0.18, 0, true); if (r() < 0.8) pot(k, plants, q[0] - 0.5, 0, 0.42, r); if (r() < 0.6) pot(k, plants, q[1] + 0.55, 0, 0.42, r); } else window_(...q, shop ? { trim, frame, paint: f.paint, sill: true } : { ...how, box: 0.3 });
@@ -304,9 +304,12 @@ export function buildHouse(h, { town = true } = {}) {
     k.F = F;
     const nb = Math.max(1, Math.floor(W / 3.4)), w = W / nb, trim = wash.map((v) => Math.min(0.85, v * 1.12 + 0.03)), frame = [0.72, 0.7, 0.64];
     const inX = (x) => (g > 0 ? x : W - x);   // from the street's end of the gable, whichever way it faces
+    // its windows one over another; a sundial where there is a wall for one, that the Sun goes round once a turn
+    const dial = !timber && storeys > 1 && W > 7 && r() < 0.34, rows = Array.from({ length: nb }, (_, b) => (dial ? Math.abs(b - (nb - 1) / 2) > 0.6 : true) && r() < 0.8);
+    if (!dial && !rows.some(Boolean)) rows[nb >> 1] = true;
     for (let s = 0; s < storeys; s++) {
       const y0 = s ? FOOT + s * STOREY : 0, top = s === storeys - 1 ? H : FOOT + (s + 1) * STOREY, holes = [];
-      if (s) for (let b = 0; b < nb; b++) if (r() < 0.62) holes.push([(b + 0.5) * w - 0.5, (b + 0.5) * w + 0.5, y0 + 0.85, y0 + 2.4]);
+      if (s) for (let b = 0; b < nb; b++) if (rows[b]) holes.push([(b + 0.5) * w - 0.5, (b + 0.5) * w + 0.5, y0 + 0.85, y0 + 2.4]);
       k.ink(wallMat, ...tint(wash), { ao: s ? 0.95 : 0.66, top: 0.95 });
       if (!s && arcade) {   // the arcade is open at its ends: a pier at the corner, an arch, and the wall from there on
         const a0 = g > 0 ? 0 : W - DEEP, a1 = g > 0 ? DEEP : W, p0 = g > 0 ? 0 : W - PILLAR, x0 = g > 0 ? PILLAR : W - DEEP, x1 = g > 0 ? DEEP : W - PILLAR, pts = archEdge(x0, x1, 2.15, 8, 1.0);
@@ -316,6 +319,14 @@ export function buildHouse(h, { town = true } = {}) {
       } else pierced(0, W, y0, top, holes, s ? 242 : 165, 242);
       for (const q of holes) window_(...q, { trim, frame, paint: f.paint, sill: true, head: true, shutters: f.roll > 0.4 && !timber, box: 0.3 });
     }
+    // dressed stone up its corners, a plinth, a course over the ground floor and one at the eaves
+    k.ink(MAT.ashlar, ...STONE.map((v) => v * 1.04), { ao: 0.75, top: 0.95 });
+    const c0 = arcade && g > 0 ? FOOT + STOREY : 0, c1 = arcade && g < 0 ? FOOT + STOREY : 0;
+    if (!timber) { k.box(-0.03, 0.44, c0, H, 0, 0.045, 'lrf'); k.box(W - 0.44, W + 0.03, c1, H, 0, 0.045, 'lrf'); }
+    k.box(arcade && g > 0 ? DEEP : -0.03, arcade && g < 0 ? W - DEEP : W + 0.03, -0.9, FOOT, 0, 0.07, 'lruf');
+    if (storeys > 1) k.box(-0.04, W + 0.04, FOOT + STOREY - 0.02, FOOT + STOREY + 0.13, 0, 0.09, 'lrudf');
+    k.box(-0.04, W + 0.04, H - 0.2, H, 0, 0.1, 'lrudf');
+    if (dial) sundial(k, W / 2, FOOT + (storeys - 0.5) * STOREY - 0.3, Math.min(1.35, W * 0.16), f, tint);
     if (h.roof) {   // the peak
       k.ink(wallMat, ...tint(wash), { ao: 0.9, top: 0.7 });
       k.room(3, 3);
@@ -333,7 +344,7 @@ export function buildHouse(h, { town = true } = {}) {
         for (let i = 1; i < 11; i++) k.tri(g0, g0 + i, g0 + i + 1);
       }
     }
-    if (r() < 0.55) vine(plants, r, inX(W * (0.25 + 0.5 * r())), 0.06, H * (0.6 + 0.35 * r()), 2 + r() * 3, 0, F);
+    if (r() < 0.55) vine(plants, r, inX(W * (dial ? 0.16 : 0.25 + 0.5 * r())), 0.06, H * (0.6 + 0.35 * r()), 2 + r() * 3, 0, F, k);
     k.F = F;
   }
   k.F = turned(0, 0, 0, 0);
@@ -377,6 +388,31 @@ function lantern(k, x, y, z, drop, bracket = false) {
   for (const a of [-1, 1]) for (const c of [-1, 1]) k.box(x + a * 0.085 - 0.008, x + a * 0.085 + 0.008, b, b + 0.24, z + c * 0.085 - 0.008, z + c * 0.085 + 0.008, 'lrfb');
   k.ink(MAT.lamp, 1, 0.68, 0.36);
   k.box(x - 0.055, x + 0.055, b + 0.02, b + 0.2, z - 0.055, z + 0.055);
+}
+
+// A sundial for a Sun that is round again in 142 s: a plate painted on the render, twelve strokes and a rim, and a
+// blade that throws the hour. (x, y) its middle, R its rim
+function sundial(k, x, y, R, f, tint) {
+  const at = (a, q, z) => [x + q * Math.cos(a), y + q * Math.sin(a), z], ring = (q0, q1, z, n = 28) => { for (let i = 0; i < n; i++) { const a = (i / n) * 6.28319, b = ((i + 1) / n) * 6.28319; k.quad(...at(a, q0, z), ...at(a, q1, z), ...at(b, q1, z), ...at(b, q0, z), i * 0.2, 0, i * 0.2 + 0.2, q1 - q0); } };
+  k.ink(MAT.plaster, ...tint([0.78, 0.74, 0.64]), { ao: 0.95 });
+  k.room(30, 90);
+  const n0 = k.nv;
+  for (let i = 0; i < 28; i++) { const a = (i / 28) * 6.28319; k.vertex(...at(a, R, 0.012), 0, 0, 1, Math.cos(a) * R + 2, Math.sin(a) * R + 2); }
+  for (let i = 1; i < 27; i++) k.tri(n0, n0 + i, n0 + i + 1);
+  const dark = f.paint.map((v) => v * 1.6 + 0.02), ochre = [0.5, 0.33, 0.12];
+  k.ink(MAT.plaster, ...tint(dark, 1.6), { ao: 0.95 });
+  ring(R * 0.93, R * 1.06, 0.018);
+  ring(R * 0.62, R * 0.645, 0.018);
+  for (let i = 0; i < 12; i++) {   // a long stroke at every third
+    const a = (i / 12) * 6.28319 + Math.PI / 2, l = i % 3 ? 0.76 : 0.66, w = i % 3 ? 0.018 : 0.032, c = Math.cos(a), n = Math.sin(a);
+    if (i % 3 === 0) k.ink(MAT.plaster, ...tint(ochre, 1.7), { ao: 0.95 }); else k.ink(MAT.plaster, ...tint(dark, 1.6), { ao: 0.95 });
+    const P = (q, e) => [x + c * q * R - n * e, y + n * q * R + c * e, 0.02];
+    k.quad(...P(l, -w), ...P(0.9, -w), ...P(0.9, w), ...P(l, w));
+  }
+  // the blade: a rod out of the middle, stayed from below
+  k.ink(MAT.metal, 0.3, 0.22, 0.08, { gloss: 1 });
+  k.tube(x, y, 0.01, x, y + 0.1 * R, 0.62 * R, 0.018, 0.012, 6, { cap: true });
+  k.tube(x, y - 0.3 * R, 0.01, x, y + 0.05 * R, 0.36 * R, 0.01, 0.01, 5);
 }
 
 function pot(k, plants, x, y, z, r) {
@@ -463,11 +499,18 @@ function balconyOut(k, plants, x0, x1, y, out, r, paint) {
 }
 
 // A vine from (x, foot) to `top`, spreading `wide`, on the face z = 0 of the frame F
-function vine(plants, r, x, z, top, wide, foot, F) {
-  const n = Math.round((top - foot) * wide * 2.4);
+function vine(plants, r, x, z, top, wide, foot, F, k = null) {
+  const n = Math.round((top - foot) * wide * 3.1);
   for (let i = 0; i < n; i++) {
-    const t = Math.sqrt(r()), y = foot + 0.2 + t * (top - foot), spread = wide * (0.12 + 0.88 * Math.pow(t, 0.8)) * 0.5, a = x + (r() + r() - 1) * spread;
+    const t = Math.pow(r(), 0.62), y = foot + 0.2 + t * (top - foot), spread = wide * (0.16 + 0.84 * Math.pow(t, 0.8)) * 0.5, a = x + (r() + r() - 1) * spread;
     plants.push(['ivy', a, y, z, 0, 0.3 + 0.2 * r(), r(), F]);
+  }
+  if (!k) return;                          // and the stems it goes up by
+  k.F = F;
+  k.ink(MAT.bark, 0.5, 0.45, 0.4, { ao: 0.7 });
+  for (let q = 0; q < 3; q++) {
+    let px = x + (q - 1) * 0.12, py = foot - 0.05;
+    for (let j = 0, m = Math.ceil((top - foot) * 0.75); j < m; j++) { const nx = px + (r() - 0.5) * 0.4 + (q - 1) * 0.12, ny = py + 0.8 + 0.4 * r(), w = 0.035 * (1 - j / (m + 1)); if (ny > top - 0.4) break; k.tube(px, py, 0.03, nx, ny, 0.03, w, w * 0.85, 5); px = nx; py = ny; }
   }
 }
 

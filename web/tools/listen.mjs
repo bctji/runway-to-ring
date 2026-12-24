@@ -1,6 +1,5 @@
 // Writes the flight's moments as sound files, to be listened to or looked at: the page's own part of the sound, played over
-// the core's own flight (or over made-up readouts, where a moment says so) and rendered faster than it would play, with each
-// one's loudness. It is how the sound's numbers in README.md were measured. MIT.
+// the core's own flight, seen by the page's own camera, and rendered faster than it would play, with each one's loudness. It is how the sound's numbers in README.md were measured. MIT.
 //
 //   node web/tools/listen.mjs                              the moments there are
 //   node web/tools/listen.mjs takeoff landing              these two, from the cockpit, into build-sound/
