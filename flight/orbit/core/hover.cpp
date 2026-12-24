@@ -31,6 +31,9 @@
 #include <initializer_list>
 
 namespace oc {
+
+long long hoverFlown = 0;
+
 namespace {
 
 double out[OC_HOVER_COUNT];
@@ -46,7 +49,7 @@ const double REST = 2 * D2R, LEAVES = 9 * D2R;   // the pitch it hovers at, and 
 const double K_GOING = 1.6, A_GOING = 4.5, A_STOPS = 9;   // 1/s and m/s2: the way over the ground brought to what is asked, and how hard; and coming to a stand
 const double K_PLACE = 0.8, V_PLACE = 4.0;   // 1/s and m/s: and the place
 const double LEANS = 0.35;                    // s: how late the craft leans
-const double K_CLIMB = 1.4, A_CLIMB = 5.0, K_ALT = 0.6;   // the climb, and the height
+const double K_CLIMB = 1.4, K_HEIGHT = 3.0, A_CLIMB = 5.0, K_ALT = 0.8;   // the climb, coming to a stand and in the hold, where a deck may heave under it; and the height
 const double A_STICK = 3.2, A_MORE = 1.6, A_LET = 4.0, JERK = 2.5, GOES_MOST = 40;   // m/s2, m/s3 and m/s: how the way of the place it keeps follows the stick; past what the stick asks, held at its stop; let go; how fast any of that changes, which is as fast as a lean comes and goes; and the most of it
 const double YAW_RATE = 30 * D2R, YAW_ACC = 0.25;   // rad/s at full pedal, and rad/s2: how fast that comes and goes, which is what turns it there
 const double LEVER_DEAD = 0.12, LEVER_MOVED = 0.02;   // of the lever: about its middle nothing is asked; and how far it has to be moved to be listened to
@@ -362,7 +365,7 @@ double goes(State& s, const Local& L, const Here& h, const Goes& to, double clim
         return dot(to.now, e) + keen * (dot(to.way, e) - v + (slow ? h.weight * (should - is) : 0));
     };
     double ae = asks(L.east, h.ve), an = asks(L.north, h.vn);
-    const double au = clampd(K_CLIMB * (climb - h.vu), -A_CLIMB, std::fmin(A_CLIMB, 0.8 * std::fmax(0.3, h.most - h.weight)));
+    const double au = clampd((settling ? K_CLIMB : K_HEIGHT) * (climb - h.vu), -A_CLIMB, std::fmin(A_CLIMB, 0.8 * std::fmax(0.3, h.most - h.weight)));
     const double has = 0.95 * h.most, up = std::fmin(std::fmax(h.weight + au, 0.3 * h.weight), std::sqrt(std::fmax(0.0, has * has - to.first * to.first))), left = std::fmin(hard, std::sqrt(std::fmax(0.5, has * has - up * up)) + 0.0016 * L.tas * L.tas), a = std::hypot(ae, an);
     if (a > left) { ae *= left / a; an *= left / a; }
     return flown(s, L, h, L.east * ae + L.north * an + L.up * std::fmin(au, up - h.weight), rest, from, tips, SETTLE_RATE, 0, false, throttle);
@@ -463,14 +466,21 @@ void rests(State& s, const Local& L, const Here& h, double* throttle) {   // on 
 // Away: ahead and up, the swivel coming aft as the wing takes the weight, until it has it.
 bool leaves(State& s, const Local& L, const Here& h, double* throttle) {
     HoverState& k = s.hover;
-    if (tv::wingsGive(s, L, FLIES_AT) > FLIES * h.weight && s.nozzle < 25 * D2R && std::fabs(k.pitch) < 30 * D2R) return false;
+    const double pitch = std::asin(clampd(dot(rot(s.q, {1, 0, 0}), L.up), -1, 1));
+    if (tv::wingsGive(s, L, FLIES_AT) > FLIES * h.weight && s.nozzle < 25 * D2R && std::fabs(pitch) < 35 * D2R && std::fabs(L.roll) < 50 * D2R && std::fabs(L.alpha) < 20 * D2R) return false;
+    // reared up, on its side, or fast: it is the bells that bring it round, back to level flight
+    if ((s.tv.flying || std::fabs(pitch) > 45 * D2R || std::fabs(L.roll) > 50 * D2R) && (L.tas > 35 || std::fabs(pitch) > 45 * D2R)) {
+        *throttle = 1;
+        if (tv::bringBack(s, L, throttle)) return true;
+    }
     const double e = std::sin(k.heading), n = std::cos(k.heading), along = h.ve * e + h.vn * n;
     const Round a = roundOf(s, L, h);
     const double far = 60 + 4 * std::fmax(0.0, along);
     const bool low = h.over < 8 || freeAhead(a, h, earthFixed(L.east * e + L.north * n, a.t), far, 0.3) < far;   // up first, if something stands there
-    const double v = low ? std::fmin(along, 3.0) : along + AWAY_A / K_GOING;
+    const V3 ahead = L.east * e + L.north * n;
+    const Goes to = low ? Goes{ahead * std::fmin(along, 3.0)} : Goes{ahead * along, ahead * AWAY_A, ahead * AWAY_A};
     if (h.over < GEAR_OUT) s.gear = 1;
-    goes(s, L, h, {(L.east * e + L.north * n) * v}, std::fmax(low ? OC_HOVER_CLIMB : AWAY_CLIMB, std::fmin(std::fmax(overAhead(a, L, h), overWater(L, h, a.t)), 1.4 * OC_HOVER_CLIMB)), low ? REST : LEAVES, -TIPS, TIPS, AWAY_A, throttle);
+    goes(s, L, h, to, std::fmax(low ? OC_HOVER_CLIMB : AWAY_CLIMB, std::fmin(std::fmax(overAhead(a, L, h), overWater(L, h, a.t)), 1.4 * OC_HOVER_CLIMB)), low ? REST : LEAVES, -TIPS, TIPS, AWAY_A, throttle);
     return true;
 }
 
@@ -491,6 +501,7 @@ void flies(State& c) {
     driveFollows(c, throttle);
     integrate(c);
     ++c.n;
+    ++hoverFlown;
 }
 
 // How near it is, as it stands, to walls and to the ground; and on into the way it goes, by a wing's margin, for a cliff has a height and no distance.
