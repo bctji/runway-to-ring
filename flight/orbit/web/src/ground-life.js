@@ -2,7 +2,7 @@
 // of them about (ground-folk.js), their limbs moved by the GPU from where each is in their stride. MIT.
 
 import * as THREE from 'three';
-import { POSE, person } from './folk-shape.js';
+import { FACE, POSE, person } from './folk-shape.js';
 import { birds, ferries, sitters, standers, walkers } from './ground-folk.js';
 import { NEAR_LIGHT, RING_LIGHT } from './ground-light.js';
 import { LAMPLIGHT, onFloor } from './ground-land.js';
@@ -66,28 +66,7 @@ const FRAGMENT = /* glsl */ `
     float d = dot(px, a);
     return normalize(abs(d) * n - sign(d) * (dFdx(h) * a + dFdy(h) * b));
   }
-  // A face, q m across from the nose and up from the ground: what is on skin, close to and from across a street
-  float spot(vec2 q, vec2 size) { q /= size; return exp(-dot(q, q)); }
-  float inEdge(float d, float px) { return 1.0 - smoothstep(-px, px, d); }        // 1 inside an edge, d m past it, softened by a pixel
-  float line(float d, float half_, float px) { return 1.0 - smoothstep(0.35 * half_, half_ + px, abs(d)); }
-  vec3 face(vec3 skin, vec2 q, float own) {
-    float px = max(length(fwidth(q)), 1e-4), x = abs(q.x);
-    vec3 c = skin;
-    c *= 1.0 - 0.42 * spot(vec2(x - 0.0315, q.y - 1.614), vec2(0.0165, 0.0125));                                  // the sockets
-    c = mix(c, c * vec3(1.1, 0.74, 0.7), 0.4 * spot(vec2(x - 0.043, q.y - 1.572), vec2(0.018)));                       // the cheeks
-    vec2 e = vec2(x - 0.0315, q.y - 1.6105);
-    float lid = 0.0058 * (1.0 - e.x * e.x / 0.000215);
-    vec3 eye = mix(vec3(0.5, 0.47, 0.44), mix(vec3(0.045, 0.024, 0.014), vec3(0.07, 0.12, 0.16), step(0.82, fract(own * 91.0))), inEdge(length(e) - 0.0056, px));
-    c = mix(c, eye * (e.y > 0.0025 ? 0.6 : 1.0), inEdge(abs(e.y) - lid, px));
-    c = mix(c, vec3(0.022, 0.014, 0.01), 0.85 * line(e.y - lid, 0.0013, px) * inEdge(abs(e.x) - 0.0155, 0.001));             // the lashes
-    float brow = q.y - 1.6325 - 0.0045 * sin((x - 0.012) * 70.0);
-    c = mix(c, mix(vec3(0.02, 0.013, 0.01), c, 0.25), 0.9 * line(brow, 0.003, px) * smoothstep(0.0125, 0.0175, x) * inEdge(x - 0.0495, 0.0035));
-    float m = q.y - 1.5445 + 0.6 * q.x * q.x / 0.023, wide = 1.0 - q.x * q.x / 0.00053;
-    c = mix(c, c * vec3(1.0, 0.56, 0.54), 0.72 * inEdge(abs(m + 0.0006) - 0.0066 * max(wide, 0.0), px));                         // the lips, and the line between them
-    c = mix(c, vec3(0.05, 0.02, 0.016), 0.7 * line(m - 0.0006, 0.001, px) * smoothstep(0.0, 0.25, wide) / (1.0 + px * 500.0));
-    c *= 1.0 - 0.6 * inEdge(length(vec2(x - 0.0062, (q.y - 1.5595) * 1.5)) - 0.0022, 0.001 + px);                               // the nostrils
-    return c;
-  }
+  ${FACE}
   void main() {
     vec3 n = normalize(gl_FrontFacing ? vN : -vN), v = normalize(uEye - vPos), up = upAt(vPos), albedo;
     float w = vWear.x, own = vWear.y, vis = vWear.z, soft = 0.0, gloss = 0.0, px = length(fwidth(vUv));
@@ -100,7 +79,7 @@ const FRAGMENT = /* glsl */ `
       albedo = mix(vec3(0.02, 0.014, 0.01), vec3(0.3, 0.19, 0.09), pow(fract(own * 11.3), 2.5)) * (0.6 + 0.8 * mix(0.5, strand, 1.0 - smoothstep(0.002, 0.006, px)));
       gloss = 0.018;
     } else if (w < 5.5) { albedo = mix(vec3(0.05, 0.035, 0.025), vec3(0.42, 0.4, 0.37), step(0.7, fract(own * 23.0))); gloss = 0.03; }
-    else if (w < 6.5) { albedo = face(skin, vUv, own); soft = 0.22; gloss = 0.012; }
+    else if (w < 6.5) { albedo = face(skin, vUv, own, 1.0); soft = 0.22; gloss = 0.012; }
     else albedo = mix(vec3(0.16, 0.1, 0.05), vec3(0.09, 0.12, 0.13), step(0.5, fract(own * 37.0)));
     float cloth = (w > 1.5 && w < 3.5) || w > 6.5 ? 1.0 - smoothstep(0.008, 0.03, px) : 0.0;
     if (cloth > 0.0) {   // cloth hangs in folds, lit and shaded, and darker down in them
