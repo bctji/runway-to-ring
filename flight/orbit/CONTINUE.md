@@ -148,7 +148,7 @@ walk after ring-ground; sound; the manual last.
 2. Decide whether the open Ring is the page's default (the core's stays roofed, so its hashes stand).
 3. Release: README, the pull request's text (https://github.com/bochen2029-pixel/a32x-cbt/pull/1, a draft: never merged
    without the owner's word), the hosted page (https://claude.ai/artifact/PB6pcca87oqNiikJSXQRbo, slug
-   b3921353-b829-4240-ae83-b213319c961a, base version for the next update 1798081044-39a3; never while a key on the page answers
+   b3921353-b829-4240-ae83-b213319c961a, base version for the next update 1798086079-e39f; never while a key on the page answers
    "not built yet"), the manual's final plates and PDF,
    `node flight/orbit/tools/standalone.mjs --force` and `orbit-standalone`, the handoff zip (its canon file,
    `ARCHITECTURE.md`, is only in the zip the owner has).

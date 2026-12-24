@@ -36,6 +36,6 @@ off and on. It is very hard to beat, not impossible: with an empty tank it canno
 save every landing.
 
 
-THIS VERSION: 24 December 2026, 03:00 UTC. Still a work in progress.
+THIS VERSION: 24 December 2026, 04:30 UTC. Still a work in progress.
 
 A sketch for fun, not a model of any real vehicle. MIT licence, in LICENSE.txt.
