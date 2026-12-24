@@ -68,3 +68,21 @@ as nothing at all and arrives.
 The autoland from the hold point, and hand-flown, lands as softly as now in its pools, in still air and in a wind; a stranger watching
 the instrument can say at every moment what is holding the craft up; and the film of it, from the bridges to the pad, with its sound,
 is the best minute in the whole thing.
+
+## What the function alone turned red
+
+Commit c1041a3 on `lane/ring-air`: the function, its constants and the page's copies of them, on integration/wip 1bb8114, and nothing
+else. The native suite (412) and the page's files run on it on 24 December; what is not named here was green, or was not run and
+is said to be so. Whose each is, and what it says:
+
+| test | whose | what it says |
+|---|---|---|
+| native `autoland.the_air_comes_at_fifty_metres`, `tracks_the_path`, `comfort`, `waves_off_and_lands`, `from_anywhere`, `from_all_over_the_wheel`, `monte_carlo_development`, `monte_carlo_held_out` | autoland | the path is flown for a vacuum that ends at 50 m |
+| native `scene.starts_in_balance`; page `scenes` 4 ("Into the Ring": the drive goes from 0.183 to 0.146) | autoland (`autolandAtFix`) | the start at the fix is balanced for no air, and there is some |
+| page `autoland` 13 | autoland-display | the instrument's air is nothing until 50 m |
+| page `sound-air` 1, 3, 4, 9; `sound-listens` 2; `sound-moments` 2 | sound | the air's top is 50 m, and all of it comes in twenty |
+| native `ring_air` (8), `invariants.open_ring_ledger`, `walk.air_at_the_head`, `the_mast`, `thin_air`; page `ring-air` 1, `ring-fly` 5 | ring-air | done on the same branch |
+| native `guard.a_good_pilot_never_meets_it`; page `earth-half`, `ring-far` 4 | not the air's | red on 1bb8114 as well (the first run there; the other two as `CONTINUE.md` has them) |
+
+Green with nothing done to them: the deck's crew and its pools, the hold, the take-off from anywhere, the docking, the guard near the
+Ring (all of its 18), the boom, the flight home. They ask `oc_ring_air` for the air and `lessAir` for its push, and so fly the new one.

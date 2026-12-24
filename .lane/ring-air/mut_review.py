@@ -17,9 +17,9 @@ MUTATIONS = [
  ('no floor in the sweep', D, 'if (!what && plunging && ', 'if (false && ', T + 'nothing_flies_through_the_floor'),
  ('legs that throw it back at 7 km/s', K, 'if (ringOpen(s) && dot(vp, up) < -LEG_FOLDS) continue;', '', T + 'nothing_flies_through_the_floor'),
  ('a refusal without a reason', A, 'out[OC_RA_REFUSED] = s.ringAir.refused;', '', T + 'the_walls_stay_under_a_craft'),
- ('the law\'s inversion damping against the stars', C, 's.w - L.airTurn) : V3{0, 0, 0};', 's.w) : V3{0, 0, 0};', T + 'the_wings_ride_the_skin'),
+ ('the law\'s inversion damping against the stars', C, 's.w - L.airTurn) : V3{0, 0, 0};', 's.w) : V3{0, 0, 0};', T + 'the_wings_carry_it'),
  # this one shows only under the thrust-vectoring lane's aerodynamics (a craft tail first swaps its ends): run it once that is merged
  ('the hold faster than it can keep its attitude', K, 'if (asked > most) { ws =', 'if (false) { ws =', T + 'the_hold_keeps_its_height_every_way'),
- ('no boom in the Ring\'s air at all', 'core/boom.cpp', 'const double RHO_LEAST = 1e-7;', 'const double RHO_LEAST = 2;', T + 'the_skin_is_no_sound_barrier'),
+ ('no boom in the Ring\'s air at all', 'core/boom.cpp', 'const double RHO_LEAST = 1e-7;', 'const double RHO_LEAST = 2;', T + 'the_airs_top_is_no_sound_barrier'),
  ('the hold leaning low down as it does high up', 'core/deck.cpp', '    y *= fits;\n    if (x < 0) x *= fits;\n', '', T + 'the_hold_low_down_keeps_its_tail_up'),
 ]
