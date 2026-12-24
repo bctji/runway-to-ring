@@ -508,6 +508,10 @@ void itComesWhenItIsToldTo() {
         before = h;
         oc_step(50);
     }
+    // told at every step where it is then, and not where it was
+    double late = 0;
+    for (int i = 0; i < 40; ++i) { const double was = oc_sea_out()[OC_SEA_WAVE_CREST]; oc_step(1); late = std::fmax(late, std::fabs(oc_sea_out()[OC_SEA_WAVE_CREST] - was - oc_sea_out()[OC_SEA_WAVE_PACE] * OC_DT)); }
+    CHECK(late < 1e-6, "its crest is %.3f m from where its pace has it a step on", late);
     const double most = oc_sea_out()[OC_SEA_MOST];
     std::printf("  let go 300 s before it is to come, it stands %.1f m high after a minute, rising at %.1f m/s at the most; none may stand over %.0f m now\n", before, rise, most);
     CHECK(std::fabs(before - OC_GREAT_M) < 0.01 && rise < 8, "%.1f m, %.1f m/s", before, rise);
@@ -517,7 +521,7 @@ void itComesWhenItIsToldTo() {
     double soon = 0;
     for (double t = 300; t < 320; t += 0.1) if (oc_wave_at(0, 0, t) < 30) soon = t;
     std::printf("  at the platform: %.1f m, at %.1f s; it is over thirty metres, a deck's height, %.1f s before that\n", high, when, 320 - soon);
-    CHECK(oc_wave(0) == 1 && oc_hash() == [] { State s = oc::g; oc_reset(LAT, LON, HDG); oc_step(1000 + 61 * 50); const unsigned h = oc_hash(); oc::g = s; return h; }(), "taken away, something of it is left");
+    CHECK(oc_wave(0) == 1 && oc_hash() == [] { State s = oc::g; oc_reset(LAT, LON, HDG); oc_step(1000 + 61 * 50 + 40); const unsigned h = oc_hash(); oc::g = s; return h; }(), "taken away, something of it is left");
     oc_wave(300);
     oc_reset(LAT, LON, HDG);
     CHECK(oc_sea_out()[OC_SEA_WAVE] == 0 && oc_sea_out()[OC_SEA_MOST] < 6, "a new flight begins with it");
