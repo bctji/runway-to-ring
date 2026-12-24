@@ -5,7 +5,7 @@
 // (rehearsal.mjs); the core's own is held to the same path in autoland-core.test.mjs. MIT.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AL_NO, AL_PH, AL_WO, AUTOLAND, DOT, STEPS, autolandCommand, autolandLines, autolandStatus, byHand, engagedText, onApproach, padText, phaseLabel, phaseOf, refusedText, wavedText } from '../src/autoland-hud.js';
+import { AL_NO, AL_PH, AL_WO, AUTOLAND, DOT, STEPS, autolandCommand, autolandLines, autolandStatus, byHand, engagedText, keepHand, onApproach, padText, phaseLabel, phaseOf, refusedText, wavedText } from '../src/autoland-hud.js';
 import {
   DECIDE_OUT, EYE, FIX_OUT, GATE, ROUND, SLOPE, approachEye, behindYoke, cockpitLook, deckNoon, gateCorners, gateList, leftToGo, overPad, padAngle, pathHeight, standEye, waysAt, wheelView,
 } from '../src/autoland-math.js';
@@ -429,7 +429,7 @@ test('the status line and the HUD follow the phases, and a person flying the pat
   assert.equal(autolandStatus(crew, { ...A, phase: AL_PH.descend, height: 7.5, sink: 0.92 }, D).line, 'AUTOLAND · DOWN · pad 2 · 4.5 m · 0.9 m/s');
   assert.match(autolandStatus(crew, { ...A, phase: AL_PH.waveoff, waved: AL_WO.speed }, D).line, /WAVE-OFF · too fast/);
   assert.match(autolandStatus(crew, { ...A, phase: AL_PH.waveoff, waved: AL_WO.pad }, D).line, /WAVE-OFF · called off$/);
-  const hand = { ...S, auto: AUTO.off, sas: SAS.deck }, flying = { ...A, phase: AL_PH.none, toGo: 1312, fdValid: 1 };
+  const hand = { ...S, auto: AUTO.off, sas: SAS.deck }, flying = { ...A, phase: AL_PH.none, toGo: 1312, speed: 58, fdValid: 1 };
   assert.ok(byHand(hand, flying) && onApproach(hand, flying) && !onApproach(hand, { ...flying, fdValid: 0 }));
   assert.equal(autolandStatus(hand, flying, D).line, 'HAND · ON THE APPROACH · pad 2 1.31 km');
   assert.match(autolandStatus(hand, flying, D).hint, /Space: the autoland/);
@@ -443,6 +443,17 @@ test('the status line and the HUD follow the phases, and a person flying the pat
   assert.match(autolandLines(crew, { ...A, phase: AL_PH.final, toGo: 900, propUsed: 512 })[0], /^ALND FINAL {5}pad 2 {2}900 m to go {3}propellant used 512 kg$/);
   assert.ok(autolandLines(crew, { ...A, phase: AL_PH.final, toGo: 900 }, true)[0].length <= 40, 'a phone\'s is short');
   for (const p of STEPS) assert.ok(phaseLabel(p).length > 2);
+});
+
+test('a craft lifted off a pad by hand is not on the approach; one coming in is, and stays so over the pad until it is down or well away', () => {
+  const hold = { ...S, auto: AUTO.off, sas: SAS.deck }, cues = { ...A, fdValid: 1, hand: 0 };
+  const fly = (steps) => { const al = { ...cues }; return steps.map(([now, down]) => { Object.assign(al, now); al.hand = keepHand(al.hand, hold, al, down); return byHand(hold, al); }); };
+  assert.deepEqual(fly([[{ toGo: 0, height: 3 }, true], [{ toGo: 0.2, height: 9, speed: 0 }], [{ toGo: 30, height: 20, speed: -4 }], [{ toGo: 400, height: 25, speed: -9 }]]), [false, false, false, false], 'up, and away along the deck');
+  const back = { toGo: 900, height: 70, speed: 40, gs: 3, loc: 5 };
+  assert.deepEqual(fly([[back], [{ toGo: 2, height: 20, speed: 0.4, gs: 0, loc: 1 }], [{ toGo: 0, height: 3, speed: 0 }, true], [{ toGo: 0, height: 9, speed: 0 }]]), [true, true, false, false], 'come in, over the pad, down, and up again');
+  assert.deepEqual(fly([[back], [{ toGo: 600, loc: 160, speed: 2 }]]), [true, false], 'gone off to a side');
+  assert.equal(autolandStatus(hold, { ...cues, toGo: 0.2, height: 9 }, D), null, 'and the line is the hover\'s');
+  assert.equal(keepHand(1, { ...hold, auto: AUTO.autoland }, { ...cues, ...back }), 0);
 });
 
 test('the numbers the eye uses are what the comments say', () => {

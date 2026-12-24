@@ -6,7 +6,7 @@
 
 import * as THREE from 'three';
 import { AUTO, RING } from './core.js';
-import { AL_PH, AUTOLAND_OUT, autolandCommand, autolandLines, autolandStatus, byHand, engagedText, onApproach, padText, phaseOf, refusedText, wavedText } from './autoland-hud.js';
+import { AL_PH, AUTOLAND_OUT, autolandCommand, autolandLines, autolandStatus, byHand, engagedText, keepHand, onApproach, padText, phaseOf, refusedText, wavedText } from './autoland-hud.js';
 import { FIX_OUT, approachEye, aside, behindYoke, cockpitLook, overPad, padAngle, ringFrame, smooth, standEye, velocityOver, waysAt } from './autoland-math.js';
 import { Film } from './autoland-film.js';
 import { PANEL_CSS, Panel } from './autoland-panel.js';
@@ -54,6 +54,7 @@ export const autoland = {
   init(ctx) {
     ctx.autoland = this;
     this.o = ctx.core.addBlock('autoland', '_oc_autoland_out', '_oc_autoland_out_len', AUTOLAND_OUT);
+    this.o.hand = 0;   // whether a person is flying the approach (autoland-hud.js, keepHand)
     this.touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
     this.path = new SkyPath();
     ctx.ring.spin.add(this.path.group);
@@ -152,6 +153,7 @@ export const autoland = {
     const d = ctx.core.deck, up = Math.max(-8, Math.min(8, d.vertical)), lever = Math.abs(up) < 0.2 ? 0 : Math.sign(up) * (0.12 + (0.88 * Math.abs(up)) / 8);
     deck.toHold(ctx, this.touch ? 'Your controls: through the gates. The stick up is faster, let go it slows; THR sets the sink' : 'Your controls: through the gates. W is faster, let go it slows; = and − set the sink');
     ctx.input.hands.throttle = 0.5 + lever / 2;
+    this.o.hand = 1;
   },
 
   // Whether the approach is what is looked at: being flown, or just landed by.
@@ -260,6 +262,7 @@ export const autoland = {
   pose(ctx, base, { axes, P }) {
     const s = ctx.s, al = this.o, view = ctx.VIEWS[ctx.state.view], look = ctx.input.look;
     if (this.film.on) { const e = this.film.pose(ringFrame(s), P, axes, ctx.camera.aspect); this.lens = e.fov; return e; }
+    al.hand = keepHand(al.hand, s, al, ctx.core.deck.onDeck > 0.5);
     const F = ringFrame(s), place = F.place(P), pad = al.pad >= 0 ? Math.round(al.pad) : 1, velocity = velocityOver(place, ctx.core.deck);
     this.where = { F, place, velocity, pad };
     if (ctx.now - this.placedAt > 700) { this.placed = this.place(); this.placedAt = ctx.now; }
