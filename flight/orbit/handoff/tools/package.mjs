@@ -1,21 +1,22 @@
 #!/usr/bin/env node
 // package.mjs: the handoff kit's zip, the one a person carries to the other machine. In it: the kit's
 // documents; the canon; the orbit core's sources, headers, tests, tools and CMake, with its README, its
-// invariants and their receipts (evidence/); the page's sources (web/), and the built page if there is
-// one; the sketch's licence (MIT) and its notices; this repository's provenance; a notice; and a manifest
+// invariants and their receipts (evidence/); the Unreal plugin and its project (unreal/); the page's sources
+// (web/), and the built page if there is one; the sketch's licence (MIT) and its notices; this repository's provenance; a notice; and a manifest
 // naming the commit, with a
 // SHA-256 for every file (also as SHA256SUMS, for `sha256sum -c` or Get-FileHash).
 // Node built-ins and this repository's own zip writer (app/tools/zip.mjs). MIT.
 //
 //   node flight/orbit/handoff/tools/package.mjs --canon <ARCHITECTURE.md> [--page <index.html>]
-//        [--out <folder>] [--worktree] [--allow-other-canon]
+//        [--shapes <folder>] [--out <folder>] [--worktree] [--allow-other-canon]
 //
 // It takes the repository's files from git's objects at HEAD, so no working tree leaks in, and refuses
 // if a file it takes differs from HEAD or is not committed. --worktree takes the working tree instead
 // and names every such file in the manifest. The canon must be the draft CANON_DELTA.md names by its
 // SHA-256, unless --allow-other-canon. The page is a build output: from --page, or from
 // flight/orbit/build-web/index.html when it is there; the manifest says it was not checked against the
-// commit. No path of this machine is written into the archive.
+// commit. So are the craft and the Ring that unreal/tools/export-shapes.mjs makes for the Unreal plugin: from
+// --shapes, or from flight/orbit/build/shapes. No path of this machine is written into the archive.
 //
 // Deterministic: the same commit, canon and page give the same bytes (entries dated at the zip epoch,
 // files in name order). Writes <out>/orbit-handoff-<commit>.zip (default out: flight/orbit/build/handoff,
@@ -24,7 +25,7 @@
 
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -34,11 +35,15 @@ const here = dirname(fileURLToPath(import.meta.url));
 
 /** The kit's documents, in reading order. Each must exist, or the archive is refused. */
 export const KIT_DOCS = [
-  'README.md', 'CANON_DELTA.md', 'UNREAL_PORT.md', 'FIRST_SLICE.md', 'LICENSING.md', 'CLAUDE.md.template',
+  'README.md', 'CANON_DELTA.md', 'UNREAL_PORT.md', 'FIRST_DAY.md', 'FIRST_SLICE.md', 'LICENSING.md', 'CLAUDE.md.template',
   'BOOTSTRAP_PROMPT.md', 'SOURCES.md', 'OPEN_RING_AIR.md', 'RING_AIR_SPEC.md', 'VISION.md',
 ];
 /** The orbit sketch's parts that travel: everything git tracks under these. */
-const ORBIT_PARTS = ['README.md', 'INVARIANTS.md', 'CMakeLists.txt', 'core', 'test', 'tools', 'evidence', 'web'];
+const ORBIT_PARTS = ['README.md', 'INVARIANTS.md', 'CMakeLists.txt', 'core', 'test', 'tools', 'evidence', 'unreal', 'web'];
+/** FIRST_DAY.md's pictures: everything git tracks in this folder of the kit's, to the same folder in the archive. */
+const PICTURES = 'first-day';
+/** Where the Unreal plugin looks for the page's own craft and Ring, when they have been exported for it. */
+const SHAPES = 'orbit/unreal/RunwayToRing/Shapes';
 
 /**
  * Where the sketch lives in its repository: flight/orbit of a32x-cbt, or the root of a repository of its own
@@ -55,6 +60,7 @@ export function layout(root) {
     nested, orbit, at, repository,
     kit: at('handoff'),
     page: at('build-web/index.html'),
+    shapes: at('build/shapes'),
     out: at('build/handoff'),
     extra: [['docs/provenance.md', 'reference/provenance.md'], [at('LICENSE'), 'licences/MIT.txt'], [at('NOTICE.md'), 'licences/NOTICE.md']],
     place: nested ? `${repository}'s flight/orbit` : `${repository}, the sketch's own repository,`,
@@ -100,11 +106,12 @@ function repositoryFiles(root) {
   const pairs = KIT_DOCS.map((doc) => [`${L.kit}/${doc}`, doc]);
   const tracked = git(root, ['ls-files', '-z', '--', ...ORBIT_PARTS.map(L.at)]).split('\0').filter(Boolean);
   for (const path of tracked) pairs.push([path, `orbit/${L.orbit ? path.slice(L.orbit.length + 1) : path}`]);
+  for (const path of git(root, ['ls-files', '-z', '--', `${L.kit}/${PICTURES}`]).split('\0').filter(Boolean)) pairs.push([path, path.slice(L.kit.length + 1)]);
   pairs.push(...L.extra);
   return pairs;
 }
 
-function notice(short, commit, page, L) {
+function notice(short, commit, page, shapes, L) {
   return [
     `orbit-handoff-${short}: what is in this archive, and under which licence.`,
     '',
@@ -113,9 +120,10 @@ function notice(short, commit, page, L) {
     '',
     "canon/ARCHITECTURE.md: the canon, the owner's own document.",
     '',
-    `orbit/: the orbit sketch's core, tests, tools, CMake, README, invariants, receipts and the page's sources, from ${L.place} at`,
-    `${commit}. MIT: licences/MIT.txt.`,
+    `orbit/: the orbit sketch's core, tests, tools, CMake, README, invariants, receipts, the Unreal plugin and the page's sources, from`,
+    `${L.place} at ${commit}. MIT: licences/MIT.txt.`,
     '',
+    ...(shapes ? [`${SHAPES}/: the page's craft and Ring as glTF files, made from its sources by`, 'orbit/unreal/tools/export-shapes.mjs. MIT.', ''] : []),
     page
       ? 'page/index.html: the sketch\'s page as built, MIT, carrying its licence and notices at the top of\n' +
         'its body. Inside it are three.js (MIT) and Emscripten\'s runtime and the C and C++ libraries it\n' +
@@ -132,10 +140,10 @@ function notice(short, commit, page, L) {
 }
 
 /**
- * Build the archive in memory. options: { root, canon (path), page (path or null), worktree (bool),
- * allowOtherCanon (bool) }. Returns { name, bytes, manifest, files }. Throws Refusal when refused.
+ * Build the archive in memory. options: { root, canon (path), page (path or null), shapes (folder or null),
+ * worktree (bool), allowOtherCanon (bool) }. Returns { name, bytes, manifest, files }. Throws Refusal when refused.
  */
-export function build({ root = repoRoot(), canon, page = undefined, worktree = false, allowOtherCanon = false }) {
+export function build({ root = repoRoot(), canon, page = undefined, shapes = undefined, worktree = false, allowOtherCanon = false }) {
   if (!canon) throw new Refusal('--canon <ARCHITECTURE.md> is required: the canon travels with the kit');
   if (!existsSync(canon)) throw new Refusal(`no canon at ${canon}`);
   const commit = git(root, ['rev-parse', 'HEAD']).trim();
@@ -177,7 +185,12 @@ export function build({ root = repoRoot(), canon, page = undefined, worktree = f
   if (pagePath && !existsSync(pagePath)) throw new Refusal(`no page at ${pagePath}`);
   const pageBytes = pagePath ? readFileSync(pagePath) : null;
   if (pageBytes) files.set('page/index.html', pageBytes);
-  files.set('NOTICE.txt', Buffer.from(notice(short, commit, Boolean(pageBytes), L), 'utf8'));
+  const shapesPath = shapes === undefined ? (existsSync(join(root, L.shapes)) ? join(root, L.shapes) : null) : shapes;
+  if (shapesPath && !existsSync(shapesPath)) throw new Refusal(`no shapes at ${shapesPath}`);
+  const shapeNames = shapesPath ? readdirSync(shapesPath).filter((n) => n.endsWith('.glb')).sort() : [];
+  if (shapesPath && !shapeNames.length) throw new Refusal(`no .glb files in ${shapesPath}`);
+  for (const n of shapeNames) files.set(`${SHAPES}/${n}`, readFileSync(join(shapesPath, n)));
+  files.set('NOTICE.txt', Buffer.from(notice(short, commit, Boolean(pageBytes), shapeNames.length > 0, L), 'utf8'));
 
   const listed = [...files.keys()].sort();
   const manifest = {
@@ -194,6 +207,7 @@ export function build({ root = repoRoot(), canon, page = undefined, worktree = f
     page: pageBytes
       ? { file: 'page/index.html', sha256: sha256(pageBytes), note: 'a build output, not checked against the commit' }
       : null,
+    shapes: shapeNames.length ? { files: shapeNames.map((n) => `${SHAPES}/${n}`), note: 'a build output, not checked against the commit' } : null,
     files: listed.map((path) => ({ path, bytes: files.get(path).length, sha256: sha256(files.get(path)) })),
   };
   files.set('MANIFEST.json', Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`, 'utf8'));
@@ -235,7 +249,7 @@ function main() {
   try {
     ({ values: args } = parseArgs({
       options: {
-        canon: { type: 'string' }, page: { type: 'string' }, out: { type: 'string' },
+        canon: { type: 'string' }, page: { type: 'string' }, shapes: { type: 'string' }, out: { type: 'string' },
         worktree: { type: 'boolean', default: false }, 'allow-other-canon': { type: 'boolean', default: false },
         help: { type: 'boolean', default: false },
       },
@@ -245,13 +259,13 @@ function main() {
     process.exit(2);
   }
   if (args.help) {
-    console.log('node flight/orbit/handoff/tools/package.mjs --canon <ARCHITECTURE.md> [--page <index.html>] [--out <folder>] [--worktree] [--allow-other-canon]');
+    console.log('node flight/orbit/handoff/tools/package.mjs --canon <ARCHITECTURE.md> [--page <index.html>] [--shapes <folder>] [--out <folder>] [--worktree] [--allow-other-canon]');
     return;
   }
   try {
     const root = repoRoot();
     const made = build({
-      root, canon: args.canon && resolve(args.canon), page: args.page && resolve(args.page),
+      root, canon: args.canon && resolve(args.canon), page: args.page && resolve(args.page), shapes: args.shapes && resolve(args.shapes),
       worktree: args.worktree, allowOtherCanon: args['allow-other-canon'],
     });
     const out = resolve(args.out ?? join(root, layout(root).out));
@@ -263,6 +277,7 @@ function main() {
     console.log(`wrote ${path}: ${count} files, ${(made.bytes.length / 1e6).toFixed(2)} MB, read back and checked`);
     console.log(`  from ${m.source.repository} ${m.source.commit} (${m.source.tree})`);
     console.log(`  canon ${m.canon.sha256.slice(0, 12)}… ${m.canon.matches ? 'is the draft CANON_DELTA.md names' : 'is NOT the draft CANON_DELTA.md names'}`);
+    console.log(`  the page's craft and Ring for Unreal ${m.shapes ? `included, ${m.shapes.files.length} files (a build output)` : 'absent: the plugin draws its plain ones'}`);
     console.log(`  page ${m.page ? `${m.page.sha256.slice(0, 12)}… included (a build output)` : 'absent'}`);
   } catch (e) {
     if (e instanceof Refusal) {
