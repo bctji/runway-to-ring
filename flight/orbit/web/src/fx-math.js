@@ -174,11 +174,13 @@ export const burstAt = (alphaDeg) => smooth(28, 55, Math.abs(alphaDeg));
 // suction, held at its value at 0.97 where their straight-line theory runs out; and the craft's own thickness, which
 // speeds the air past it even where it lifts nothing, comes to count (its share of the dynamic pressure chosen: OWN). The mist it
 // draws there is shown up to 3.2 times as thick as this gives it (chosen: README, What is stronger than life). Past
-// Mach 1 the shock has gone to the trailing edge and that is over within a fiftieth. on: how near to it all this is, 0 to 1.
+// Mach 1 the shock has gone to the trailing edge and that is over within a fiftieth. on: how near to it all this is, 0 to 1;
+// shock: where the shock that ends the mist stands, m ahead of the craft's middle (on the crest of the wing as it forms, and
+// going aft: chosen, as the boom's own cloud has it, boom-math.js), and formed: how much of it there is.
 const OWN = 0.16;
 export function transonic(mach) {
   const m = clamp(mach, 0, 0.97), past = smooth(1.0, 1.02, mach), grown = lerp(1 / Math.sqrt(1 - m * m), 1, past);
-  return { grown, own: OWN * (grown - 1), on: smooth(0.86, 0.98, mach) * (1 - past) };
+  return { grown, own: OWN * (grown - 1), on: smooth(0.86, 0.98, mach) * (1 - past), shock: -1.5 - 7.5 * smooth(0.92, 1.0, mach), formed: smooth(0.86, 0.93, mach) * (1 - past) };
 }
 
 // The mist over the wing: { core, sheet, wake }, each what it hides a metre. air: { T, p, damp }; burst 0 to 1, or null.
