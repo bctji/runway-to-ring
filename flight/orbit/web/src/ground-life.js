@@ -14,8 +14,7 @@ const f = (x) => { const t = Number(x).toFixed(6).replace(/0+$/, ''); return t.e
 
 // aSize: a person's scale, where they are in their stride (rad), their pace (0 stands, under 0 sits), their own number. The pose itself
 // is folk-shape.js's.
-const NEAR_M = { medium: 11, high: 20, ultra: 34 };   // m within which a figure is drawn whole; past it, of fewer pieces
-const NEAR_MOST = 14;                                  // of each kind
+const NEAR_MOST = 14;   // of each kind, drawn whole
 const VERTEX = /* glsl */ `
   attribute vec4 aLook;
   attribute vec4 aTint;
@@ -174,8 +173,7 @@ export class NearLife {
     Object.assign(this, { parent, casters, q, seats: [], when: { value: 0 } });
     this.material = new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, defines: { ...defines, MANY: 1 }, uniforms: { ...uniforms, uWhen: this.when }, side: THREE.DoubleSide });
     this.cast = new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: 'void main() { gl_FragColor = vec4(1.0); }', defines: { MANY: 1 }, uniforms: { ...uniforms, uMirror: { value: 0 }, uWhen: this.when }, side: THREE.DoubleSide, colorWrite: false });
-    this.nearM = q.level > 2 ? NEAR_M.ultra : q.level > 1 ? NEAR_M.high : NEAR_M.medium;
-    this.figures = [1, 0.42 + 0.13 * Math.min(2, q.level - 1)].flatMap((fine, far) => [0, 1, 2].map((kind) => {   // whole for those near by, and of fewer pieces for the rest
+    this.figures = [1, q.folkFine].flatMap((fine, far) => [0, 1, 2].map((kind) => {   // whole for those near by, and of fewer pieces for the rest
       const m = stand(parent, casters, manyGeometry(shapeOf(kind, fine), far ? q.folk : NEAR_MOST), this.material, this.cast);
       m.name = 'near.folk';
       return m;
@@ -214,7 +212,7 @@ export class NearLife {
     for (const list of lists) { for (const q of list) q.d = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) - 2; list.sort((a, b) => a.d - b.d); }
     this.when.value = t % 3600;
     this.figures.forEach((m, i) => {   // the three kinds near by, and the three beyond
-      const all = lists[i % 3], split = Math.min(NEAR_MOST, all.filter((q) => q.d + 2 < this.nearM).length), some = i < 3 ? all.slice(0, split) : all.slice(split);
+      const all = lists[i % 3], split = Math.min(NEAR_MOST, all.filter((q) => q.d + 2 < this.q.folkNear).length), some = i < 3 ? all.slice(0, split) : all.slice(split);
       m.visible = putMany(m.geometry, some) > 0;
       m.userData.d = some.map((q) => q.d);
       this.frame(m, frame);
