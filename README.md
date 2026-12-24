@@ -1544,7 +1544,7 @@ moment has the same picture, and never goes round faster than 7½° a second of 
 overrun the craft waits on, 122 m of it, with its chevrons, and the approach's lights let into it; grass that stands up before a
 low eye, blades lit through when the Sun is behind them; boards with the thousands of feet left; concrete that is damp in the
 morning and gives back the sky at a glance and, dark, the craft; and the ground mist of a cold clear dawn, hung on rings round
-the eye so that the craft stands in it and not behind it, thickest at sunrise and gone by the time the Sun is 11° up. The tier says how much (`field` in `quality.js`); low has the overrun, the boards and a thinner mist.
+the eye so that the craft stands in it and not behind it, thickest at sunrise and gone by the time the Sun is 11° up. The tier says how much (`field` in `quality.js`); low has the overrun and the boards.
 
 **One light.** Near things in the air, the craft and the field, are lit from the globe's own tables: the Sun reddened and dimmed by
 the air it came through, the sky, what the ground gives back, at the exposure the globe is seen by. They had a Sun of the page's own,
@@ -1558,6 +1558,11 @@ a touch screen the buttons stay, for a thumb would press what it cannot see.
 
 **High cloud** seen from under it or beside it (`earth-cloud.js`, `highAt`) has its fibres, combed out along the wind and thinning away at their
 ends. Without them the sky over the runway had one smooth white pebble in it.
+
+**What it costs**, 960 × 540 in software (SwiftShader, four cores: it compares, it does not say how fast a card is), the median of 25 frames at low and of
+7 at medium, against the page as it was before all this and at the same hour: at low 114 → 100 ms standing on the runway, 138 → 136 on
+the roll, 118 → 118 a minute up; at medium 433 → 584, 458 → 552 and 540 → 586, which is the field's grass and mist. The hour itself is not free: with the Sun low the
+globe's shader has the towns' lamps to work out as well, in the old page as in this, and against the old one at one in the afternoon low is 98 → 100, 118 → 142 and 95 → 120.
 
 **To judge it by**: `tools/film.mjs` puts thirty frames of the whole journey on one sheet, each as somebody who touches nothing sees it,
 with how its brightness is spread, and before beside after; `tools/reel.mjs` shows the page as it moves, on a clock of its own, so
@@ -1722,7 +1727,8 @@ plate about two gratings, 17.6 m each side of the middle, where the drive's jets
 there is air for it; the grating they struck glows, and steams, and is dark again in a minute and a half. The craft is lit by the four floods it stands
 under, with their highlights, and the Sun reaches it only where it gets in over the walls. Eight seconds after the drive stops the pad's crew of nine go in, each to a
 place of their own about the craft, with a power cart, a tanker and a bus, which steer round their corners and draw up where they hide nothing of the craft from the autoland's eye; all are there within 61 s, and clear within 32 when the drive is lit
-again. The rest of the deck's day goes on: 92 people and 22 trucks, which wait before the taxi way of a pad with a craft on its way.
+again. They are the promenade's people (`folk-shape.js`) in bright coats, helmets, goggles and gloves, and by day their shadows are fine enough to be theirs when the eye is on
+foot among them. The rest of the deck's day goes on: 92 people and 22 trucks, which wait before the taxi way of a pad with a craft on its way.
 
 **The roofed Ring's deck** is the same place in a vacuum: no water, no spray, no haze in the lamps. Its side walls go on up to the rim as bays of
 lit floors between tall fins, and at each end the bulkhead, 300 m tall and a kilometre wide, is made as a great window: ribs that rise from the deck and part near
@@ -1901,8 +1907,12 @@ land from the air goes on, up the valley and overhead. The parts are modules of 
   the walls and the Earth, worked out ray by ray, and the bank from a picture of it turned over about the water. The
   water is part of a cylinder, not a plane, so each thing is turned over about the water straight below it, which keeps
   its foot at its reflection's foot all along a canal.
-- **People** (`ground-folk.js`, `ground-life.js`). They walk the ways at their own pace, some two by two, sit on the
-  benches; birds wheel over the water; boats go up and down it. Who is where follows from the plan, seeds and the flight's
+- **People** (`folk-shape.js`, `ground-folk.js`, `ground-life.js`). One shape for everybody, on the flight deck too: a body lofted from
+  outlines, each limb one skin over its joint, a brow, a nose and a mouth, and on them a face painted by the shader; clothes that hang in
+  folds; a shirt, a dress, a jacket, for some a pack and for some a bun; skin, hair and cloth by a number of each one's own. Whoever is near
+  is drawn whole, 2,476 to 2,890 triangles, within 11 m at medium, 20 at high and 34 at ultra; the rest are of 942 to 1,484. They walk the
+  ways at their own pace, some two by two, and the foot that bears stays where it was put down; they stand in twos and threes and talk; they sit on
+  the benches; birds wheel over the water; boats go up and down it. Who is where follows from the plan, seeds and the flight's
   clock, so the same moment has the same people in it. The walker has a shadow too.
 - **What is solid** (`ground-solid.js`) is told to the walk's core from the same decisions the meshes are built from: 27,217
   things round the wheel, at most 54 to a tile of 32 m by 31 (the core holds 96).

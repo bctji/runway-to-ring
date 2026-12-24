@@ -34,11 +34,12 @@ if (!why) {
 const place = new OpenPlace(), plan = new OpenSolids(place);
 
 // How much of a shape's faces, by area, are wound against the way their corners say they face; and its corners' bounds
-function look(k) {
+function look(k, of = null) {   // of: whether a corner is of the part that is asked about
   let bad = 0, all = 0;
   const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
   for (let i = 0; i < k.nv * 3; i++) { const v = k.pos[i]; assert.ok(Number.isFinite(v), 'a corner that is somewhere'); lo[i % 3] = Math.min(lo[i % 3], v); hi[i % 3] = Math.max(hi[i % 3], v); }
   for (let t = 0; t < k.ni; t += 3) {
+    if (of && !of(k.idx[t])) continue;
     const [a, b, c] = [k.idx[t], k.idx[t + 1], k.idx[t + 2]], P = (i) => [k.pos[i * 3], k.pos[i * 3 + 1], k.pos[i * 3 + 2]], A = P(a), B = P(b), C = P(c);
     const e = B.map((v, i) => v - A[i]), f = C.map((v, i) => v - A[i]), n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]], area = Math.hypot(...n) / 2;
     const m = [0, 1, 2].map((i) => k.nor[a * 4 + i] + k.nor[b * 4 + i] + k.nor[c * 4 + i]);
@@ -94,6 +95,17 @@ test('the street\'s shapes, the trees, the people, the bridges: none with its fa
     assert.ok(l.bad < 0.02, `${name}, ${fine}: ${(100 * l.bad).toFixed(1)} % of it faces in`);
     assert.ok(bones.length === kit.nv && dyes.length === kit.nv, 'a bone and a dye to each corner');
     assert.ok(Math.abs(l.lo[1]) < 0.005 && l.hi[1] > 1.65 && l.hi[1] < 1.85, `${name} stands ${l.lo[1].toFixed(3)} to ${l.hi[1].toFixed(2)} m`);
+    // and each skin of them, a sleeve, an ear, faces away from its own middle: those that hang together by their triangles
+    const from = Array.from({ length: kit.nv }, (_, q) => q), root = (q) => { while (from[q] !== q) q = from[q] = from[from[q]]; return q; }, skins = new Map(), P = (q) => [0, 1, 2].map((a) => kit.pos[q * 3 + a]);
+    for (let q = 0; q < kit.ni; q += 3) { from[root(kit.idx[q])] = root(kit.idx[q + 1]); from[root(kit.idx[q + 1])] = root(kit.idx[q + 2]); }
+    for (let q = 0; q < kit.ni; q += 3) { const r = root(kit.idx[q]); if (!skins.has(r)) skins.set(r, []); skins.get(r).push([0, 1, 2].map((a) => P(kit.idx[q + a]))); }
+    for (const [r, tris] of skins) {
+      if (tris.length < 8) continue;
+      const mid = [0, 1, 2].map((a) => tris.reduce((sum, x) => sum + x[0][a] + x[1][a] + x[2][a], 0) / (3 * tris.length));
+      let out = 0, all = 0;
+      for (const [a, b, c] of tris) { const e = b.map((v, q) => v - a[q]), g = c.map((v, q) => v - a[q]), n = [e[1] * g[2] - e[2] * g[1], e[2] * g[0] - e[0] * g[2], e[0] * g[1] - e[1] * g[0]], d = [0, 1, 2].map((q) => (a[q] + b[q] + c[q]) / 3 - mid[q]), s = n[0] * d[0] + n[1] * d[1] + n[2] * d[2]; out += Math.max(0, s); all += Math.abs(s); }
+      assert.ok(out > 0.6 * all, `${name}, ${fine}: a skin of dye ${dyes[r]}, bone ${bones[r].toFixed(1)}, faces in (${((100 * out) / all).toFixed(0)} % out)`);
+    }
   }
   assert.ok(person(0, 0.42).kit.triangles < 0.5 * person(0, 1).kit.triangles, 'fewer pieces further off');
   for (const s of SPECIES) for (const fine of [0, 1]) { const k = growTree(s, 5, fine), l = look(k); assert.ok(l.hi[1] > 0.7 && l.hi[1] < 1.35 && l.lo[1] > -0.4, `${s}: a metre tall, more or less: ${l.lo[1].toFixed(2)} to ${l.hi[1].toFixed(2)}`); assert.ok(k.triangles > 60, s); }

@@ -130,7 +130,7 @@ export function person(kind = 0, fine = 1) {
     // a bump cap with its peak and a lamp, cups over the ears, goggles
     part(BONE.head, DYE.helmet, () => {
       k.sheet(n(16, 8), n(6, 4), (u, v) => { const a = -(u - 0.5) * TAU, low = 1.652 - 0.022 * smooth(0.9, 2.4, Math.abs(a)), e = v * Math.PI / 2, y = low + (1.772 - low) * Math.sin(e), w = Math.pow(Math.cos(e), 0.8); return [0.003 + (Math.cos(a) > 0 ? 0.112 : 0.114) * w * Math.cos(a), y, 0.09 * w * Math.sin(a), u, v]; });
-      k.sheet(n(8, 4), 2, (u, v) => { const a = -(u - 0.5) * 2.1, o = v * 0.045 * Math.cos(a / 1.4); return [0.003 + (0.11 + o) * Math.cos(a), 1.656 - v * 0.012, (0.088 + 0.4 * o) * Math.sin(a), u, v]; });
+      k.sheet(n(8, 4), 2, (u, v) => { const a = (u - 0.5) * 2.1, o = v * 0.045 * Math.cos(a / 1.4); return [0.003 + (0.11 + o) * Math.cos(a), 1.656 - v * 0.012, (0.088 + 0.4 * o) * Math.sin(a), u, v]; });
     });
     part(BONE.head, DYE.shoes, () => { for (const g of [-1, 1]) egg(-0.006, 1.6, g * 0.088, 0.03, 0.041, 0.021, 7); });
     part(BONE.head, DYE.glass, () => k.sheet(n(12, 6), 3, (u, v) => { const a = -(u - 0.5) * 2.7, y = lerp(1.588, 1.636, v), r = outline(HEAD, up(y)), w = 0.011 + 0.008 * Math.sin(v * Math.PI) * Math.sqrt(Math.cos(a / 1.4)); return [r[1] + (r[3] + w) * Math.cos(a), y, (r[5] + w) * Math.sin(a), u, v]; }));
