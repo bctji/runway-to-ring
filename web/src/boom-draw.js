@@ -349,7 +349,7 @@ export class Blow {
             float n = hash3(vec3(gl_FragCoord.xy, 1.0));
             // further along some lines than others: a blow, not a blur
             vec2 e = out_ / max(far, 1e-3);
-            float spike = noise3(vec3(e * 22.0, 3.0)), run = blur * (0.12 + 0.62 * spike * spike) * smoothstep(0.05, 0.6, far);
+            float spike = noise3(vec3(e * 22.0, 3.0)), run = blur * (0.12 + 0.62 * spike * spike) * smoothstep(0.26, 0.95, far);
             vec3 sum = vec3(0.0), all = vec3(0.0);
             for (int i = 0; i < TAPS; i++) {
               float x = (float(i) + n) / float(TAPS);
@@ -359,7 +359,7 @@ export class Blow {
               all += w;
             }
             c = sum / all;
-            c = clamp(mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 1.0 + 0.35 * blur) * (1.0 + 0.55 * blur * (spike - 0.42)), 0.0, uLinear > 0.5 ? 0.97 : 1.0);
+            c = clamp(mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 1.0 + 0.35 * blur) * (1.0 + 0.55 * blur * smoothstep(0.35, 0.95, far) * (spike - 0.42)), 0.0, uLinear > 0.5 ? 0.97 : 1.0);
           } else {
             vec2 split = off * 0.035 + out_ * 0.012 * kick;
             c = vec3(seen((at + split) / wide * 0.5 + 0.5).r, seen(at / wide * 0.5 + 0.5).g, seen((at - split) / wide * 0.5 + 0.5).b);
@@ -374,7 +374,7 @@ export class Blow {
           // glow, pipeline.js, spreads it further by itself)
           float r = length(p - uFlash.xy);
           c *= 1.0 + uFlash.z * (uLinear > 0.5 ? 0.9 : 0.45) * exp(-r * 0.9);
-          c += uWhite * uFlash.z * (vec3(1.0, 0.92, 0.80) * 0.30 * exp(-r * r * 2.2) + (uLinear > 0.5 ? 0.05 : 0.30) * exp(-r * 1.5));
+          c += uWhite * uFlash.z * (vec3(1.0, 0.92, 0.80) * 0.16 * exp(-r * r * 2.2) + (uLinear > 0.5 ? 0.05 : 0.30) * exp(-r * 1.5));
           gl_FragColor = vec4(c, 1.0);
         }`,
     }));
@@ -441,11 +441,12 @@ export class Shells {
                 if (high < 0.0) continue;
                 // most of it square across the craft's way, where the shock stands at Mach 1: a ring, and only a breath of the rest of the ball
                 vec3 q = p / uR;
-                float along = dot(q, uWay), belt = exp(-along * along * 14.0);
-                float gone = uTear + 0.42 * (1.0 - belt) + 0.20 * (1.0 - x);
+                float along = dot(q, uWay), belt = exp(-along * along * 26.0);
+                vec3 e = normalize(q - uWay * along);
+                float gone = uTear + 0.42 * (1.0 - belt) + 0.20 * (1.0 - x) + 0.16 * smoothstep(0.55, 1.0, x);
                 if (gone > 0.80) continue;   // its folds never come to that
                 vec3 z = q * 0.60 + uSeed;
-                float big = textureLod(uNoise, z, 0.0).r, n = big * 0.50 + textureLod(uNoise, z * 2.7 + 0.4, 0.0).r * 0.32 + (FINE == 1 ? textureLod(uNoise, z * 7.3, 0.0).r * 0.18 : 0.09), some = smoothstep(gone, gone + 0.13, n) * smoothstep(0.0, 5.0, high);   // its outline is eaten by its own folds
+                float thread = textureLod(uNoise, e * 2.6 + vec3(uSeed, along * 0.35, r * 0.004), 0.0).r, big = textureLod(uNoise, z, 0.0).r, n = thread * 0.55 + big * 0.25 + (FINE == 1 ? textureLod(uNoise, z * 5.1, 0.0).r * 0.20 : 0.10), some = smoothstep(gone - 0.08, gone + 0.34, n) * (1.0 - smoothstep(0.50, 1.0, x)) * smoothstep(0.0, 5.0, high);   // its outline is eaten by its own folds
                 // its folds, in the Sun and out of it; and the side of the ring that is toward the Sun
                 float fold = n - 0.25 - 0.5 * textureLod(uNoise, (q + uSun * 0.10) * 0.60 + uSeed, 0.0).r;
                 tau += some;
@@ -539,36 +540,37 @@ export class Vapour {
           float r = length(a), x = r / uWide;
           // where there can be none of it, nothing is looked up: most of a ray's way is there
           float u0 = (${n1(SHOULDER)} - q.x) / (${n1(SHOULDER)} - uShock + uSweep * r);
-          bool here = u0 > 0.0 && q.x > uShock - uSweep * r - uRag * (0.10 + x) * 2.6 && r < 3.6 + (uReach - 2.6) * pow(clamp(u0 * 1.12 + 0.03, 0.0, 1.0), uBell), first_ = uCollar > 0.01 && q.x > 5.6 && r < 3.6 + 7.3 * uCollar;
+          bool here = u0 > 0.0 && q.x > uShock - uSweep * r - uRag * (0.10 + x) * 2.6 && r < 3.6 + (uReach - 2.6) * pow(clamp(u0 * 1.12 + 0.03, 0.0, 1.0), uBell), first_ = uCollar > 0.01 && q.x > 5.6 && r < 3.6 + 5.0 * uCollar;
           if (!here && !first_) return vec3(0.0);
           vec3 h = craft(q.x);
           vec2 b = vec2(q.y - h.x, q.z);
           float skin = (r / max(length(b / max(h.yz, vec2(0.05))), 1e-3)) * (1.0 - uAlone);
           // big folds along the way, and streaks that run out from the craft
           vec2 n = textureLod(uNoise, vec3((q.x + uRun) * 0.011, a * 0.030), 0.0).rg, s = textureLod(uNoise, vec3(a / max(r, 0.6) * 0.95, (r * 0.30 - uRun * 0.5) * 0.014), 0.0).rg;
+          float fine = textureLod(uNoise, vec3(a / max(r, 0.6) * 2.9, (r * 0.22 - uRun * 0.5) * 0.017), 0.0).r, thread = mix(fine, s.x, 0.30 + 0.70 * uTear);
           float face = uShock - uSweep * r + uRag * (0.10 + x) * 5.0 * (n.x - 0.5);
           float u = (${n1(SHOULDER)} - q.x) / (${n1(SHOULDER)} - face);
           float some = 0.0;
           if (u > 0.0 && u <= 1.0) {
-            float rim = uWide * (1.0 + (0.16 + 0.30 * uTear) * (s.x - 0.5) + 0.10 * uRag * (n.y - 0.5)), flank = skin + 0.4 + max(rim - skin, 0.0) * pow(max(u, 0.0), uBell), out_ = (r - skin) / max(flank - skin, 0.3);
-            some = (1.0 - smoothstep(0.80, 1.01, out_)) * smoothstep(0.0, 0.10, u) * mix(0.30, 1.0, smoothstep(0.15, 0.80, u));
+            float rim = uWide * (1.0 + (0.05 + 0.41 * uTear) * (thread - 0.5) + 0.08 * uRag * (n.y - 0.5)), flank = skin + 0.4 + max(rim - skin, 0.0) * pow(max(u, 0.0), uBell), out_ = (r - skin) / max(flank - skin, 0.3);
+            some = (1.0 - smoothstep(0.80, 1.01, out_)) * smoothstep(0.0, 0.10, u) * mix(0.11, 0.44, smoothstep(0.10, 0.95, u));
             // most of it is in its wall, so that the craft is seen through it
             some *= mix(uWall, 1.0, smoothstep(0.35, 0.85, out_));
             // and just ahead of the shock's face, where the air is coldest, a plate of it out to the rim, that goes to streaks there
             float plate = smoothstep(0.0, 0.5, q.x - face) * (1.0 - smoothstep(1.2, 1.2 + 2.6 * uBell, q.x - face)) * (1.0 - smoothstep(0.90, 1.0, r / max(rim, 1.0))) * smoothstep(0.8, 1.25, uBell);
-            some = max(some, plate * mix(uWall, 1.0, smoothstep(0.35, 0.80, x)) * mix(1.0, smoothstep(0.34, 0.60, s.x), smoothstep(0.55, 1.0, x)));
-            some *= mix(1.0, smoothstep(0.22, 0.62, s.x + 0.25 * (u - 0.5)) + 0.10, smoothstep(0.08, 0.40, x));   // rays of it, out from the craft and back
+            some = max(some, plate * mix(uWall, 1.0, smoothstep(0.35, 0.80, x)) * mix(1.0, smoothstep(0.24, 0.58, thread), smoothstep(0.55, 1.0, x)));
+            some *= mix(1.0, smoothstep(0.18, 0.66, thread + 0.25 * (u - 0.5)) + 0.12, smoothstep(0.08, 0.40, x));   // rays of it, out from the craft and back
           }
           // the canopy's own, smaller and ahead of it
           float v = (10.8 - q.x) / 5.2;
           if (uCollar > 0.01 && v > 0.0 && v < 1.0) {
-            float flank = skin + 0.25 + (5.6 * uCollar) * pow(max(v, 0.0), 0.9) * (1.0 + 0.6 * (s.x - 0.5));
-            some = max(some, 0.8 * uCollar * (1.0 - smoothstep(0.55, 1.0, (r - skin) / max(flank - skin, 0.2))) * smoothstep(0.0, 0.2, v) * (1.0 - smoothstep(0.86, 1.0, v)));
+            float flank = skin + 0.25 + (3.8 * uCollar) * pow(max(v, 0.0), 0.9) * (1.0 + 0.4 * (thread - 0.5));
+            some = max(some, 0.34 * uCollar * (1.0 - smoothstep(0.55, 1.0, (r - skin) / max(flank - skin, 0.2))) * smoothstep(0.0, 0.2, v) * (1.0 - smoothstep(0.86, 1.0, v)));
           }
-          some *= smoothstep(uHole - 3.0, uHole + 4.0, r + 9.0 * (s.x - 0.5));
+          some *= smoothstep(uHole - 3.0, uHole + 4.0, r + 9.0 * (thread - 0.5));
           float f = FINE == 1 ? textureLod(uNoise, vec3((q.x + uRun) * 0.050, a * 0.120), 0.0).r : n.y, grain_ = 0.52 * n.x + 0.48 * f, e = 0.04 + 0.78 * uTear;
           fold_ = n.x;
-          streak_ = s.x;
+          streak_ = thread;
           return vec3(some * mix(1.0, smoothstep(e, e + 0.26, grain_ + 0.10), 0.35 + 0.65 * smoothstep(0.0, 0.3, uTear)), clamp(u, 0.0, 1.0), uWide);
         }
         void main() {
@@ -580,7 +582,10 @@ export class Vapour {
           if (D <= 0.0) discard;
           float w = sqrt(D);
           t0 = max(t0, (-B - w) / A);
-          t1 = min(min(t1, (-B + w) / A), toCraft());
+          float hull = toCraft();
+          t1 = min(t1, (-B + w) / A);
+          float through = hull < t1 ? 0.26 : 1.0;   // what is in front of the craft hides it by half and no more (chosen: or its tail is a thing by itself)
+          t1 = min(t1, hull);
           if (t1 <= t0) discard;
           float dt = (t1 - t0) / float(STEPS), t = t0 + dt * (0.25 + 0.5 * speck()), clear = 1.0, tau = 0.0;
           float row = (sqrt(acos(clamp(dot(d, uSun), -1.0, 1.0)) / 3.14159265) * ${(TABLE.up - 1).toFixed(1)} + 0.5) / ${TABLE.up.toFixed(1)}, s2 = max(dot(uSun.yz, uSun.yz), 0.05);
@@ -589,16 +594,16 @@ export class Vapour {
             vec3 q = o + d * t, c = cloud(q);
             if (c.x < 0.004) continue;
             vec3 drop = textureLod(uDrops, vec2((c.y * ${(TABLE.across - 1).toFixed(1)} + 0.5) / ${TABLE.across.toFixed(1)}, row), 0.0).rgb;
-            float k = uThick * c.x, take = 1.0 - exp(-k * dt), r = length(vec2(q.y - ${n1(MID)}, q.z));
+            float k = uThick * c.x * through, take = 1.0 - exp(-k * dt), r = length(vec2(q.y - ${n1(MID)}, q.z));
             // how much cloud is between it and the Sun: along the chord of a round as wide as the cloud there; and its own folds' light and shade
             vec2 a = vec2(q.y - ${n1(MID)}, q.z);
             float b = dot(a, uSun.yz), deep = 0.22 * uThick * (sqrt(max(0.0, b * b + s2 * max(0.0, c.z * c.z - dot(a, a)))) - b) / s2;
             float fold = fold_ - textureLod(uNoise, vec3((q.x + 3.0 * uSun.x + uRun) * 0.011, (a + 3.0 * uSun.yz) * 0.030), 0.0).r;
             vec3 lit = mix(vec3(0.86), drop, exp(-0.55 * (deep + tau))) / (1.0 + 0.30 * min(deep, 9.0)) * clamp(1.0 + (1.5 + 3.0 * uTear) * fold, 0.30, 1.8);
-            float thread = mix(0.60, 1.30, smoothstep(0.30, 0.66, streak_));   // combed: its thick threads white, and the air between them not
-            lit *= thread;
-            vec3 glow = uFlash * uGlare * (0.45 + 0.8 * exp(-sq((r - 0.55 * uWide) / (0.28 * uWide))));
-            sum += clear * take * (uSunLight * lit + uSky * (0.4 + 0.6 * thread) + glow);
+            float comb = mix(0.78, 1.16, smoothstep(0.28, 0.68, streak_));   // combed, finely: its thick threads white, and the air between them less
+            lit *= comb * mix(0.62, 1.16, 0.5 + 0.5 * dot(a, uSun.yz) / max(r, 0.5));   // and the side of it that is toward the Sun is the brighter
+            vec3 glow = uFlash * uGlare * (0.26 + 1.5 * exp(-sq((r - 0.84 * uWide) / (0.20 * uWide))));
+            sum += clear * take * (uSunLight * lit + uSky * (0.4 + 0.6 * comb) + glow);
             clear *= 1.0 - take;
             tau += k * dt;
             if (clear < 0.03) { clear = 0.0; break; }
