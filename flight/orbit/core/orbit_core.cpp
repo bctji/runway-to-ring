@@ -959,6 +959,7 @@ unsigned flightHash() {
     tvHash(g, h);         // nothing with the mode off
     showHash(g, h);       // nothing but in the display
     guardHash(g, h);      // nothing with the guard off
+    seaHash(g, h);        // nothing until the great wave is let go
     return h;
 }
 

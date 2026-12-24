@@ -181,8 +181,9 @@ double groundMost(V3 place, double within) {
     if (hostHeight) return hostMost;
     return std::fmax(rangeNear(place, within) ? rangeMost() : 0, seaNear(place, within) ? seaMost() : 0);
 }
-bool groundHilly(V3 place, double within) { return hostHeight != nullptr || rangeNear(place, within); }
+bool groundHilly(V3 place, double within, double t) { return hostHeight != nullptr || rangeNear(place, within) || seaRises(place, within, t); }
 double groundLevel(V3 place, double within) { return hostHeight ? 0 : seaKept(place, within); }
+double groundKept(V3 place, double t) { return !hostHeight && seaThere(place) ? seaKeptAt(place, t) : groundHeight(place, t); }
 
 // Round the field for as far as the page stands things up; on the field's own ground nothing stands (web/src/earth-standing.js, tractAt).
 double treetops(V3 at) {

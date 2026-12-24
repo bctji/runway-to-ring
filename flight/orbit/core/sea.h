@@ -11,7 +11,11 @@ bool seaNear(V3 place, double within);      // whether any water that moves may 
 bool seaThere(V3 place);                    // whether a place, however high, lies over it
 double seaHeight(V3 place, double t);       // m over the core's sphere there and then; nought where the water lies still, or there is none
 double seaMost();                           // m: the highest it may stand anywhere now
-double seaKept(V3 place, double within);    // m: the level the guard takes the sea for anywhere within so many m of a place: nought where it lies still
+// And as the guard has it: a level that no crest passes by what it keeps over that, nought where the water lies still; and on it the great
+// wave, as wide on either side as the craft, but not the trough before it. seaRises: whether that may come within so many m of a place while a look lasts.
+double seaKept(V3 place, double within);
+double seaKeptAt(V3 place, double t);
+bool seaRises(V3 place, double within, double t);
 void seaHere(bool is);                      // whether it is there at all: not on a host's Earth (skyline.cpp)
 V3 seaPlace(double x, double y);            // the way from the Earth's middle, Earth-fixed and unit, to a place so many m east and north of the platform on the Gulf's level
 bool seaTakes(const State& s);              // whether the craft is in it: with its wheels, a wing or its belly

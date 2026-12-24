@@ -141,6 +141,7 @@ struct Controls { double pitch, roll, yaw, throttle, tx, ty, tz; int gearDown; d
 #include "return_state.h"   // oc::ReturnState: return.cpp's own
 #include "fd_state.h"       // oc::FdState: fd.cpp's own
 #include "wind_state.h"     // oc::WindState: wind.cpp's own
+#include "sea_state.h"      // oc::SeaState: sea.cpp's own
 #include "ring_air_state.h" // oc::RingAirState: ring_air.cpp's own
 #include "autoland_state.h" // oc::AutolandState: autoland.cpp's own
 #include "tv_state.h"       // oc::TvState: tv.cpp's own
@@ -181,6 +182,7 @@ struct State {
     DeckState deck;
     FdState fd;
     WindState wind;
+    SeaState sea;
     RingAirState ringAir;
     AutolandState autoland;
     TvState tv;
@@ -416,6 +418,7 @@ int ringGuardLook(const State& s, double* low, int* off, int* steps);   // for t
 
 // sea.cpp: the Gulf's water (orbit_sea.h; sea.h for what the ground, the wreck and the guard ask of it).
 void seaWriteOut(const State& s);
+void seaHash(const State& s, unsigned& h);         // folds nothing in until the great wave has been let go
 
 void writeOut();   // orbit_core.cpp: every readouts block, from the state as it stands
 void startFlight();   // orbit_core.cpp: the flight as it begins, on the runway at the start point there is; oc_reset's, and a scene's (scene.cpp)

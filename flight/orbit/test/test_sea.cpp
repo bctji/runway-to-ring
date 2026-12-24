@@ -12,6 +12,13 @@
 // TEST: low_over_it_is_the_pilots
 // TEST: its_replays
 // TEST: the_start_point
+// TEST: the_great_wave_goes_as_one_does
+// TEST: it_comes_when_it_is_told_to
+// TEST: it_breaks_on_the_shore
+// TEST: the_other_waves_ride_on_it
+// TEST: nor_into_the_great_wave
+// TEST: thrown_about_by_it
+// TEST: the_wave_replays
 
 #include "../core/orbit_core.h"
 #include "../core/orbit_guard.h"
@@ -27,6 +34,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -161,7 +169,7 @@ void fly(Tally& f, double secs, Hand hand) {
     for (int k = 0; k < secs * 50 && !s.crashed; ++k) {
         hand(k * OC_DT);
         oc::stepOnce(s);
-        if (oc::norm(s.r) - oc::RE < 60) least = std::fmin(least, dry(s));
+        if (oc::norm(s.r) - oc::RE < (s.sea.wave ? 220 : 60)) least = std::fmin(least, dry(s));
         held = s.guard.flying ? held + OC_DT : 0;
         f.longest = std::fmax(f.longest, held);
         f.held += s.guard.flying ? OC_DT / 60 : 0;
@@ -439,6 +447,219 @@ void theStartPoint() {
     CHECK(oc_return_out()[OC_RET_STOPPED] > 0 && o[OC_CRASHED] == 0, "it did not get there");
 }
 
+// ---- the great wave ------------------------------------------------------------------------------------------------
+
+const double SHORE = OC_GULF_SHORE_DEG * D2R;
+void shoreward(double along, double aside, double* x, double* y) { *x = along * std::sin(SHORE) + aside * std::cos(SHORE); *y = along * std::cos(SHORE) - aside * std::sin(SHORE); }
+
+// In the deep: the third-order solitary wave's profile and pace, worked out here again; one hill, without a jump, the same all the way in.
+void theGreatWaveGoesAsOneDoes() {
+    oc_reset(LAT, LON, HDG);
+    CHECK(oc_wave(1200) == 1, "it is not let go");
+    const double e = OC_GREAT_M / OC_GULF_DEPTH_M, pace = std::sqrt(oc::G0 * OC_GULF_DEPTH_M * (1 + e - e * e / 20 - 3 * e * e * e / 70)), length = OC_GULF_DEPTH_M / (std::sqrt(0.75 * e) * (1 - 5 * e / 8 + 71 * e * e / 128));
+    const auto top = [](double t, double from, double to) {   // where its crest is, at the middle, and how high
+        double at = from, high = -1e9;
+        for (double s = from; s <= to; s += 1) { const double h = oc_wave_at(s, 0, t); if (h > high) { high = h; at = s; } }
+        return std::pair<double, double>(at, high);
+    };
+    const auto a = top(600, -pace * 600 - 400, -pace * 600 + 400), b = top(1200, -400, 400), c = top(1800, pace * 600 - 400, pace * 600 + 400);
+    std::printf("  its crest goes at %.2f and %.2f m/s, where water %.0f m deep has it at %.2f; %.1f m high, then %.1f, then %.1f\n", (b.first - a.first) / 600, (c.first - b.first) / 600, OC_GULF_DEPTH_M, pace, a.second, b.second, c.second);
+    CHECK(std::fabs((b.first - a.first) / 600 - pace) < 0.01 && std::fabs((c.first - b.first) / 600 - pace) < 0.01, "%.3f, %.3f, not %.3f", (b.first - a.first) / 600, (c.first - b.first) / 600, pace);
+    CHECK(std::fabs(a.second - b.second) < 0.01 && std::fabs(b.second - c.second) < 0.01 && b.second > OC_GREAT_M && b.second < 1.08 * OC_GREAT_M, "%.2f, %.2f, %.2f m", a.second, b.second, c.second);
+    // its back, where no trough lies, is the profile
+    double off = 0;
+    for (double x = 0; x < 900; x += 10) {
+        const double u = x / length, s2 = 1 / (std::cosh(u) * std::cosh(u)), t2 = 1 - s2, want = s2 - 0.75 * e * s2 * t2 + e * e * (0.625 * s2 * t2 - 1.2625 * s2 * s2 * t2);
+        off = std::fmax(off, std::fabs(oc_wave_at(b.first - x, 0, 1200) / b.second - want));
+    }
+    CHECK(off < 0.002, "its back is off the third order's by %.4f of its height", off);
+    double steep = 0, low = 0, lowAt = 0, jump = 0, before = oc_wave_at(-3000, 0, 1200), slope = 0;
+    for (double s = -2999; s < 5000; s += 1) {
+        const double h = oc_wave_at(s, 0, 1200);
+        if (s > -2990) jump = std::fmax(jump, std::fabs(h - before - slope));
+        slope = h - before;
+        steep = std::fmax(steep, std::fabs(slope));
+        if (h < low) { low = h; lowAt = s; }
+        before = h;
+    }
+    std::printf("  no steeper than %.2f; before it the sea stands %.1f m low, most of all %.0f m ahead of its crest, %.0f s before that comes\n", steep, -low, lowAt - b.first, (lowAt - b.first) / pace);
+    CHECK(steep > 0.35 && steep < 0.6 && jump < 0.01, "%.3f steep, its slope jumps by %.4f", steep, jump);
+    CHECK(low < -0.9 * OC_GREAT_DRAW_M && low > -1.1 * OC_GREAT_DRAW_M && lowAt - b.first > 700 && lowAt - b.first < 1600, "%.1f m, %.0f m ahead", low, lowAt - b.first);
+    // from side to side: whole in the middle, gone at its ends, the middle ahead
+    CHECK(oc_wave_at(b.first, OC_GREAT_GONE_M, 1200) == 0 && oc_wave_at(b.first, -OC_GREAT_GONE_M, 1200) == 0, "it does not end");
+    double aside = -1e9, high = 0;
+    for (double s = -900; s < 100; s += 1) if (oc_wave_at(s, 6000, 1200) > high) { high = oc_wave_at(s, 6000, 1200); aside = s; }
+    CHECK(b.first - aside > 250 && b.first - aside < 550 && high > 60, "6 km to the side it is %.0f m high and %.0f m behind", high, b.first - aside);
+}
+
+void itComesWhenItIsToldTo() {
+    oc_reset(LAT, LON, HDG);
+    oc_step(1000);
+    const unsigned none = oc_hash();
+    CHECK(oc_sea_out()[OC_SEA_WAVE] == 0 && oc_wave_at(0, 0, 20) == 0, "there is one before any is let go");
+    const double bad[] = {-5, 1, 29.9, 3601, 1e9, NAN, INFINITY, -INFINITY};
+    for (double b : bad) CHECK(oc_wave(b) == 0 && oc_hash() == none, "%g s: taken", b);
+    CHECK(oc_wave(300) == 1 && oc_hash() != none, "300 s: refused, or in no hash");
+    CHECK(std::fabs(oc_sea_out()[OC_SEA_WAVE_ETA] - 300) < 1e-9, "%.3f s", oc_sea_out()[OC_SEA_WAVE_ETA]);
+    double rise = 0, before = 0;
+    for (int i = 0; i <= 60; ++i) {   // out of the sea, by itself and without a start
+        const double h = oc_sea_out()[OC_SEA_WAVE_HIGH];
+        rise = std::fmax(rise, h - before);
+        before = h;
+        oc_step(50);
+    }
+    const double most = oc_sea_out()[OC_SEA_MOST];
+    std::printf("  let go 300 s before it is to come, it stands %.1f m high after a minute, rising at %.1f m/s at the most; none may stand over %.0f m now\n", before, rise, most);
+    CHECK(std::fabs(before - OC_GREAT_M) < 0.01 && rise < 8, "%.1f m, %.1f m/s", before, rise);
+    double high = 0, when = 0;   // and at the platform its crest is there when it was said, to the second
+    for (double t = 250; t < 380; t += 0.1) { const double h = oc_sea_level_at(0, 0, t); if (h > high) { high = h; when = t; } }
+    CHECK(std::fabs(when - 320) < 1.5 && high < most, "%.1f m at %.1f s", high, when);
+    double soon = 0;
+    for (double t = 300; t < 320; t += 0.1) if (oc_wave_at(0, 0, t) < 30) soon = t;
+    std::printf("  at the platform: %.1f m, at %.1f s; it is over thirty metres, a deck's height, %.1f s before that\n", high, when, 320 - soon);
+    CHECK(oc_wave(0) == 1 && oc_hash() == [] { State s = oc::g; oc_reset(LAT, LON, HDG); oc_step(1000 + 61 * 50); const unsigned h = oc_hash(); oc::g = s; return h; }(), "taken away, something of it is left");
+    oc_wave(300);
+    oc_reset(LAT, LON, HDG);
+    CHECK(oc_sea_out()[OC_SEA_WAVE] == 0 && oc_sea_out()[OC_SEA_MOST] < 6, "a new flight begins with it");
+}
+
+void itBreaksOnTheShore() {
+    oc_reset(LAT, LON, HDG);
+    oc_wave(30);
+    double before = 0, last = 0, tallest = 0, high = 0, steepest = 0, atBeach = 0, highAtBeach = 0, slowest = 99;
+    const double start = 30;
+    double spent = 0;
+    for (double t = 60; t < 6000; t += 2) {
+        // its crest by looking for it, from where it was
+        double at = before, top = -1;
+        for (double s = before; s < before + 220; s += 1) { const double h = oc_wave_at(s, 0, t); if (h > top) { top = h; at = s; } }
+        if (t == 60) { top = -1; for (double s = 0; s < 4000; s += 1) { const double h = oc_wave_at(s, 0, t); if (h > top) { top = h; at = s; } } }
+        if (top <= 0.01) { spent = t; break; }
+        const double pace = (at - before) / 2;
+        if (t > 62 && at < OC_GULF_SHORE_M) slowest = std::fmin(slowest, pace);
+        CHECK(t < 64 || at > before, "it goes back at %.0f s", t);
+        double steep = 0;
+        for (double s = at; s < at + 400; s += 1) steep = std::fmax(steep, oc_wave_at(s, 0, t) - oc_wave_at(s + 1, 0, t));
+        if (at < 49000) CHECK(steep < 0.6 && std::fabs(top - 111.5) < 1, "%.1f m and %.2f steep, %.0f m from the shore", top, steep, OC_GULF_SHORE_M - at);
+        if (top > tallest) { tallest = top; high = at; }
+        steepest = std::fmax(steepest, steep);
+        if (atBeach == 0 && at >= OC_GULF_SHORE_M) { atBeach = t - start; highAtBeach = top; }
+        before = at;
+        last = at;
+    }
+    std::printf("  highest %.0f m, %.1f km from the beach; as steep as %.2f; on the beach %.1f min after the platform, %.0f m high; spent %.1f km inland after %.1f min; never slower at sea than %.1f m/s\n", tallest, (OC_GULF_SHORE_M - high) / 1000, steepest, atBeach / 60, highAtBeach,
+                (last - OC_GULF_SHORE_M) / 1000, (spent - start) / 60, slowest);
+    CHECK(tallest > 120 && tallest < 135 && high > 50000 && high < 55000, "%.0f m at %.0f", tallest, high);
+    CHECK(steepest > 0.9, "%.2f: it does not steepen", steepest);
+    CHECK(highAtBeach > 18 && highAtBeach < 32 && atBeach > 1000 && atBeach < 1700, "%.0f m at %.0f s", highAtBeach, atBeach);
+    CHECK(spent > 0 && last < OC_GULF_SHORE_M + 15000 && slowest > 10 && slowest < 40, "spent at %.0f s, %.0f m; %.1f m/s", spent, last, slowest);
+}
+
+// The water it passes is lifted and carried on: the small waves are where that water was, so they are drawn together on its face and are as they were, further on, behind it.
+void theOtherWavesRideOnIt() {
+    oc_reset(LAT, LON, HDG);
+    oc_wave(1000);
+    double worst = 0, moved = 0;
+    const double e = 296;   // m: the wave's own volume over the depth
+    for (int i = 0; i < 400; ++i) {
+        const double s = -2500 - 4.0 * i, aside = 30.0 * (i % 7) - 90;   // well behind it, and near its middle
+        double x, y, u, v;
+        shoreward(s, aside, &x, &y);
+        const double with = oc_sea_level_at(x, y, 1000) - oc_wave_at(s, aside, 1000);
+        double best = 1e9, by = 0;
+        for (double back = 200; back < 420; back += 1) {
+            shoreward(s - back, aside, &u, &v);
+            const oc::SeaState was = oc::g.sea;
+            oc::g.sea.wave = 0;
+            const double off = std::fabs(oc_sea_level_at(u, v, 1000) - with);
+            oc::g.sea = was;
+            if (off < best && std::fabs(back - 353) < 12) { best = off; by = back; }
+        }
+        worst = std::fmax(worst, best);
+        moved += by / 400;
+    }
+    std::printf("  behind it the other waves are those that were %.0f m back, to %.3f m (its volume over the depth is %.0f m)\n", moved, worst, e);
+    CHECK(worst < 0.12 && std::fabs(moved - e) < 0.25 * e, "%.3f m, %.0f m", worst, moved);
+}
+
+// Whoever flies at it, before it, along it or all but stands before it, by hands that do not know it is there.
+struct Before { const char* name; double x0, x1, h0, h1, v0, v1, way0, way1; bool child; };   // m ahead of its crest; m up; m/s; the course from the way it goes, rad
+int byTheWave(const Before& c, int on, int n, Tally* f) {
+    int begun = 0;
+    for (int i = 0; f->flights < n && i < 4 * n; ++i) {
+        Dice d(9000 + i);
+        const double eta = d(-300, 400), aside = d(-4000, 4000), before = d(c.x0, c.x1), h = d(c.h0, c.h1), speed = d(c.v0, c.v1), course = SHORE + d(c.way0, c.way1), t = 20000 + d(0, 40000);
+        double x, y;
+        shoreward(-49.85 * eta + before, aside, &x, &y);
+        put(x, y, h, speed, course, 0, 0, d(3000, 25000), t);
+        oc::g.sea = {1, t - 900, t + eta};
+        if (speed < 55) oc_tv(1);
+        State s = oc::g;
+        s.guard.on = 1;
+        if (dry(oc::g) < 6 || oc::guardLook(s) < 4) continue;   // no way out from where it begins
+        ++begun;
+        oc_guard(on);
+        Child child;
+        const int was = f->crashed;
+        fly(*f, 50, [&](double at) { if (c.child) child.plays(d, at); else if (speed > 55) level(h, speed); else { oc::hands.pitch = 0; oc::hands.throttle = 0.55; } });
+        if (on && f->crashed > was) std::printf("  flight %d wrecked, %.0f m from its crest, hopeless %d\n", i, oc_sea_out()[OC_SEA_WAVE_AWAY], oc::g.guard.hopeless);
+    }
+    return begun;
+}
+void against(const Before* cases, int count, int n) {
+    for (int k = 0; k < count; ++k) {
+        Tally with, without;
+        byTheWave(cases[k], 1, n, &with);
+        byTheWave(cases[k], 0, n / 2, &without);
+        char words[96];
+        std::snprintf(words, sizeof words, "%s, with the guard", cases[k].name);
+        say(words, with);
+        std::snprintf(words, sizeof words, "%s, without", cases[k].name);
+        say(words, without);
+        CHECK(with.crashed == 0 && with.wet == 0 && with.flights >= n * 2 / 3, "%s: %d wrecked, %d wet, of %d", cases[k].name, with.crashed, with.wet, with.flights);
+        CHECK(without.crashed >= 1, "%s: none of %d went in without it: the test asks nothing", cases[k].name, without.flights);
+    }
+}
+void norIntoTheGreatWave() {
+    const Before cases[] = {{"flown at it", 1500, 6000, 15, 90, 60, 330, 2.7, 3.6, false}, {"flown through it from behind", -6000, -1500, 15, 90, 80, 330, -0.4, 0.4, false},
+                            {"before it, slower than it", 500, 2500, 12, 60, 30, 48, -0.6, 0.6, false}, {"along it", 100, 900, 20, 120, 70, 250, 1.2, 1.9, false}, {"all but still before it", 600, 3000, 10, 60, 0.5, 20, 0, 6.28, false}};
+    against(cases, 5, 24);
+}
+void thrownAboutByIt() {
+    const Before cases[] = {{"a child at the keys before it", 200, 2500, 40, 250, 70, 300, 0, 6.28, true}, {"a child at the keys over it", -900, 400, 130, 300, 70, 300, 0, 6.28, true}};
+    against(cases, 2, 40);
+}
+
+void theWaveReplays() {
+    const auto flown = [](int piece) {
+        put(3000, -8000, 160, 180, SHORE + oc::PI, 0, 0, 15000, 12000);
+        oc_wave(120);
+        oc_guard(1);
+        Dice d(5);
+        std::vector<unsigned> marks;
+        for (int k = 0; k < 90; ++k) {
+            oc::hands.pitch = d.stop();
+            oc::hands.roll = d.stop();
+            oc::hands.throttle = d.u();
+            for (int left = 50; left > 0; left -= piece) {
+                oc_step(std::min(piece, left));
+                if (piece < 50) { oc_wave_at(d.a % 9000, 5, 77); oc_sea_at(28.8, -94.5); }   // asked for other times and places in between
+            }
+            unsigned h = oc_hash();
+            oc::hashDoubles(h, oc_sea_out(), oc_sea_out_len());
+            marks.push_back(h);
+        }
+        return marks;
+    };
+    CHECK(flown(50) == flown(7), "the marks part");
+    CHECK(oc::g.crashed == 0 && oc_sea_out()[OC_SEA_WAVE] == 1, "the flight was not by the wave");
+    // every field of its state is in the hash
+    const unsigned h = oc_hash();
+    int told = 0;
+    { State s = oc::g; oc::g.sea.waveAt += 1; told += oc_hash() != h; oc::g = s; oc::g.sea.waveFrom += 1; told += oc_hash() != h; oc::g = s; oc::g.sea.wave = 0; told += oc_hash() != h; oc::g = s; }
+    CHECK(told == 3, "%d of 3 fields in the hash", told);
+}
+
 struct Test { const char* name; void (*fn)(); };
 const Test tests[] = {
     {"the_waves_go_as_deep_water_goes", theWavesGoAsDeepWaterGoes},
@@ -451,6 +672,13 @@ const Test tests[] = {
     {"low_over_it_is_the_pilots", lowOverItIsThePilots},
     {"its_replays", itsReplays},
     {"the_start_point", theStartPoint},
+    {"the_great_wave_goes_as_one_does", theGreatWaveGoesAsOneDoes},
+    {"it_comes_when_it_is_told_to", itComesWhenItIsToldTo},
+    {"it_breaks_on_the_shore", itBreaksOnTheShore},
+    {"the_other_waves_ride_on_it", theOtherWavesRideOnIt},
+    {"nor_into_the_great_wave", norIntoTheGreatWave},
+    {"thrown_about_by_it", thrownAboutByIt},
+    {"the_wave_replays", theWaveReplays},
 };
 
 }   // namespace
