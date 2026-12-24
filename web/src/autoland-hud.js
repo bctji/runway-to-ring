@@ -13,7 +13,7 @@ export const AUTOLAND_OUT = [
   'fdValid', 'fdAlong', 'fdAcross', 'fdVertical',
 ];
 export const AUTOLAND = { glide: 3, fix: 200, decide: 60, fixSpeed: 80, decideSpeed: 47.6, reserve: 1500 };
-export const AL_PH = { none: 0, transfer: 1, depart: 2, capture: 3, final: 4, convert: 5, hover: 6, descend: 7, landed: 8, waveoff: 9 };
+export const AL_PH = { none: 0, transfer: 1, depart: 2, capture: 3, final: 4, convert: 5, hover: 6, descend: 7, landed: 8, waveoff: 9, lift: 10, climb: 11, away: 12 };
 export const AL_NO = { none: 0, roofed: 12, reserve: 13, built: 14 };   // 1 to 11 are the deck's (deck-hud.js, DECK_NO)
 export const AL_WO = { none: 0, path: 1, line: 2, speed: 3, pad: 4 };
 
@@ -144,7 +144,7 @@ export const byHand = (s, al) => round(s.auto) === AUTO.off && round(s.sas) === 
 // eye stands behind the nose (ring-fly.js) and the words are the hover's (deck-hud.js): a play-test found W going to the right
 // of the screen and D toward whoever looked, under a line that said to fly the blue ring into the pink one.
 export const ABOUT = { m: 60, speed: 12 };
-export const aboutTheDeck = (s, al) => byHand(s, al) && !(al.toGo > ABOUT.m && al.speed > ABOUT.speed) && al.height < 60;
+export const aboutTheDeck = (s, al) => byHand(s, al) && !(al.toGo > ABOUT.m && al.speed > ABOUT.speed);
 
 export const fmtTime = (t) => (t >= 0 && Number.isFinite(t) ? `${Math.floor(Math.max(0, round(t)) / 60)}:${String(Math.max(0, round(t)) % 60).padStart(2, '0')}` : '');
 

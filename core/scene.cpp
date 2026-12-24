@@ -14,6 +14,9 @@
 #include "autoland_internal.h"
 #include "internal.h"
 #include "orbit_fd.h"
+#include "range.h"
+#include "range_plan.h"
+#include "sea.h"
 #include "skyline.h"
 
 #include <cmath>
@@ -38,6 +41,12 @@ const double FINAL_T = 9300, FINAL_RANGE = 14900, FINAL_SPEED = 125, FINAL_PATH 
 // farthest for its height, 5.8 m to the metre (README.md, "Start points"). That is a quarter more height than the straight
 // way in wants, for the pilot to be rid of. The gear is up, and the flight director off: what it shows wants a drive.
 const double GLIDE_T = 9500, GLIDE_RANGE = 12000, GLIDE_ALT = 2700, GLIDE_SPEED = 122;
+
+// In the Range, 930 km from the runway: over the river in the mouth of its broad valley, 200 m up, flying in, where the Way through the
+// mountains begins 5 km on (range_plan.h). Half a tank, as over Dallas.
+const double RANGE_T = 900, RANGE_UP = 200, RANGE_SPEED = 200, RANGE_PROP = 15000;
+// Low over the Gulf, the platform ahead and the last of the afternoon's Sun behind it and to the right: the swell goes by from the left.
+const double GULF_T = 12600, GULF_COURSE = 226 * D2R, GULF_RANGE = 8000, GULF_ALT = 50, GULF_SPEED = 200, GULF_PROP = 15000;
 
 const double EDGE_ALT = 100000;   // m: the crew's climb, stopped here, where space is commonly said to begin
 const double ORBIT_SETTLE = 40;   // s after the engine stops: its thrust run down and the nose come round to the Ring
@@ -204,6 +213,24 @@ void gliding() {
     oc_fd(0);
 }
 
+void intoTheRange() {
+    startAt(RANGE_T, OC_AUTO_OFF, OC_SAS_HOLD, OC_PH_ORBIT, RANGE_PROP);
+    const V3 here = rangePlace(RANGE_START_X, RANGE_START_Y), r = fromEarth(here, RANGE_T) * (RE + rangeGround(RANGE_START_X, RANGE_START_Y) + RANGE_UP);
+    const V3 up = unit(r), to = fromEarth(rangePlace(RANGE_AHEAD_X, RANGE_AHEAD_Y), RANGE_T);
+    flyLevel(r, unit(to - up * dot(to, up)), RANGE_SPEED);
+    handsAt(g.thr, 0, 0);
+    oc_fd(0);   // it would show the way to orbit
+}
+
+void overTheGulf() {
+    startAt(GULF_T, OC_AUTO_OFF, OC_SAS_HOLD, OC_PH_ORBIT, GULF_PROP);
+    const V3 r = fromEarth(seaPlace(-std::sin(GULF_COURSE) * GULF_RANGE, -std::cos(GULF_COURSE) * GULF_RANGE), GULF_T) * (RE + GULF_ALT);
+    flyLevel(r, alongCourse(r, GULF_COURSE), GULF_SPEED);
+    handsAt(g.thr, 0, 0);
+    homeward();
+    oc_fd(0);   // there is nowhere it should show the way to
+}
+
 // The crew's own climb, as far as done says: from the runway, where startFlight leaves the craft. False if it did not
 // get there.
 bool climb(bool (*done)(), double settle) {
@@ -287,7 +314,7 @@ extern "C" int oc_begin(double lat_deg, double lon_deg, double heading_deg, doub
     oc_reset(lat_deg, lon_deg, heading_deg);
     skylineNone();     // the towers and the trees here are this Earth's own
     ring.valid = 0;    // and so is the Ring: every part of the core that knows it sleeps
-    const double hill = groundHeight(site.u, 0);   // as the flight begins
+    const double hill = groundHeight(site.p0, 0);
     const V3 way = site.e * std::sin(site.hdg) + site.n * std::cos(site.hdg);
     bool there = std::isfinite(hill);
     if (speed == 0) {   // on its wheels
@@ -343,7 +370,10 @@ extern "C" int oc_scene(int scene) {
     case OC_SCENE_DECK: onTheDeck(); break;
     case OC_SCENE_ENTRY: entry(); break;
     case OC_SCENE_GLIDE: gliding(); break;
-    default: break;   // the runway: as every flight starts
+    case OC_SCENE_RANGE: intoTheRange(); break;
+    case OC_SCENE_GULF: overTheGulf(); break;
+    case OC_SCENE_RUNWAY: break;   // as every flight starts
+    default: there = false;        // not built yet
     }
     if (!there) { g = was; hands = handsWere; }   // the crew did not make the climb from this start point: nothing changed
     writeOut();

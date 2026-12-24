@@ -13,6 +13,7 @@ import { AUTO } from './core.js';
 import { add, scale, three } from './frames.js';
 import { fixed, fmtDistance } from './hud.js';
 import { Coach } from './tv-coach.js';
+import { stall } from './hands-hud.js';
 import { BURST_DEG, CATCH, GIMBAL_DEG, STILL, TV_OUT, Trail, groundIn, lookAlong, slideOf, tvLines, tvSays, tvState, tvStatus, wayInBody } from './tv-hud.js';
 import { YawStrip } from './tv-yaw.js';
 
@@ -99,10 +100,11 @@ function drawPanel(g, x, y, m, small) {
   g.fillStyle = GLASS; g.strokeStyle = m.soon ? LOST : m.state === 'stands' ? 'rgba(124, 199, 255, 0.6)' : m.state === 'returns' ? 'rgba(255, 179, 92, 0.6)' : EDGE; g.lineWidth = 1;
   g.beginPath(); g.roundRect(x, y, w, h, 8); g.fill(); g.stroke();
   const cx = x + R + 30, cy = y + (small ? 60 : 88);
-  words(g, 'TV', x + 11, y + (small ? 19 : 21), WAY, `700 ${small ? 14 : 17}px ${MONO}`);
+  if (m.free) { if (!m.soon) words(g, m.wing < 0.5 ? 'THE WING HAS LET GO' : 'ON THE WING AGAIN', x + 11, y + (small ? 18 : 21), m.wing < 0.5 ? WARN : LIFT, `700 ${small ? 11 : 13}px ${SANS}`); }
+  else words(g, 'TV', x + 11, y + (small ? 19 : 21), WAY, `700 ${small ? 14 : 17}px ${MONO}`);
   const what = { stands: m.speed > STILL ? 'COMING TO A STAND' : 'STANDING ON THE THRUST', returns: 'BRINGING IT BACK' }[m.state] || (m.view === 'top' && m.attack > 20 ? 'FROM ABOVE' : '');
-  if (m.soon) words(g, `GROUND IN ${m.soon} S`, x + (small ? 36 : 40), y + (small ? 18 : 21), LOST, `700 ${small ? 11 : 13}px ${SANS}`);
-  else if (what && !small) words(g, what, x + 38, y + 20, m.state === 'returns' ? WARN : DIM, `600 10px ${SANS}`);
+  if (m.soon) words(g, `GROUND IN ${m.soon} S`, x + (m.free ? 11 : small ? 36 : 40), y + (small ? 18 : 21), LOST, `700 ${small ? 11 : 13}px ${SANS}`);
+  else if (what && !small && !m.free) words(g, what, x + 38, y + 20, m.state === 'returns' ? WARN : DIM, `600 10px ${SANS}`);
   drawDial(g, cx, cy, R, m);
   const colour = m.still || m.attack < BURST_DEG[0] ? INK : m.attack < BURST_DEG[1] ? WARN : LOST;
   const tx = cx + R + 28;
@@ -278,10 +280,13 @@ export const tv = {
     const flown = Math.round(s.auto) === AUTO.off ? this.coach.feed(s, t) : '';   // a word on what a person has just flown
     if (flown) ctx.say(flown);
     if (this.button) this.button.setAttribute('aria-pressed', String(t.on > 0.5));
-    const flying = flies(state);
+    const past = stall(t, s);   // free hands past the wing's lift: the instrument comes up by itself, and stays for two seconds more
+    this.past = past === 'gone' || (past && this.past > 0) ? 2 : Math.max(0, t.free > 0.5 ? (this.past || 0) - Math.min(0.1, ctx.dt || 0.016) : 0);
+    const free = this.past > 0, flying = flies(state) || free;
+    ctx.past = this.past;   // for the flight director, whose place it takes
     if (this.yaw) this.yaw.show((state === 'flies' || state === 'stands') && Math.round(s.auto) === AUTO.off);
     if (flying) this.trail.push(s.t, s.tas); else this.trail.clear();
-    this.display(ctx, flying, state, wayOf(s, ctx.axes));
+    this.display(ctx, flying, free ? 'flies' : state, wayOf(s, ctx.axes), free);
   },
 
   // The chase camera's eye, turned about the craft from behind its nose, where main.js has it, to look along the way the craft
@@ -304,8 +309,10 @@ export const tv = {
     return height < 2 ? add(eye, scale(up, 2 - height)) : eye;
   },
 
-  display(ctx, flying, state, way) {
+  display(ctx, flying, state, way, free = false) {
     const g = this.g, w = window.innerWidth, h = window.innerHeight, dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const upright = flying && this.touch && w <= h;   // a phone held up: the box in the numbers' place, which say less; over the thumbs it stood on the craft
+    if (this.upright !== upright) { this.upright = upright; document.body.classList.toggle('tv-box', upright); }
     if (!flying) {
       if (this.drawn) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.canvas.width, this.canvas.height); this.drawn = false; }
       return;
@@ -320,18 +327,18 @@ export const tv = {
     const slide = still ? { view: 'side', attack: 0, angle: s.pitch * D2R } : slideOf(s.alpha, s.beta, this.slide || 'side');
     this.slide = slide.view;
     const m = {
-      ...slide, state, still, soon: ctx.core.guard && ctx.core.guard.flying > 0.5 ? 0 : groundIn(s), attack: still ? 0 : t.attack, pitch: s.pitch, height: s.alt, g: s.g, speed: s.tas, rate: this.trail.rate(), trail: this.trail.at, span: this.trail.secs,
+      free, wing: t.wing, ...slide, state, still, soon: ctx.core.guard && ctx.core.guard.flying > 0.5 ? 0 : groundIn(s), attack: still ? 0 : t.attack, pitch: s.pitch, height: s.alt, g: s.g, speed: s.tas, rate: this.trail.rate(), trail: this.trail.at, span: this.trail.secs,
       thrust: s.throttle, lever: Math.round(s.auto) === AUTO.off ? ctx.input.hands.throttle : s.throttle, hover: s.alt < 60000 ? t.hover : 1, gimbalPitch: t.gimbalPitch, gimbalYaw: t.gimbalYaw, gimbalRoll: t.gimbalRoll, swivel: t.swivel,
     };
     const small = w < 700 || this.touch, pw = small ? 214 : 424, ph = small ? 112 : 158;
     const readouts = document.getElementById('readouts')?.getBoundingClientRect(), lever = this.touch && w > h ? document.getElementById('throttle')?.getBoundingClientRect() : null;
     let x = (w - pw) / 2, y = h - ph - 14;
     if (lever && lever.width) { x = lever.right - pw; y = lever.top - ph - 5; }   // a phone on its side: at the right, over the throttle
-    else if (this.touch) y = h - ph - Math.max(178, this.yaw ? this.yaw.top() + 8 : 0);   // above the stick, the throttle and the yaw
+    else if (upright) { x = 12; y = (document.getElementById('top')?.getBoundingClientRect().bottom || 50) + 8; }
     else if (readouts && readouts.right + 14 > x) x = Math.min(w - pw - 14, readouts.right + 14);
     const shown = Math.round(s.auto) === AUTO.show;   // the display: its caption over the view, and seen from beside the runway neither the nose nor the way points anywhere
     if (s.tas > 5 && s.qbar > 20 && ctx.VIEWS[ctx.state.view] !== 'from the Ring' && !(shown && ctx.camera.fov < 49)) {
-      drawInView(g, ctx, way, t.attack, w, h, { left: 40, right: w - (small ? 40 : 225), head: small ? (readouts && readouts.right > w / 2 - 60 ? readouts.bottom + 12 : 90) : shown ? 176 : 78, foot: lever ? h - 140 : y - 26 });
+      drawInView(g, ctx, way, t.attack, w, h, { left: 40, right: w - (small ? 40 : 225), head: upright ? y + ph + 12 : small ? (readouts && readouts.right > w / 2 - 60 ? readouts.bottom + 12 : 90) : shown ? 176 : 78, foot: lever ? h - 140 : upright ? h - Math.max(190, this.yaw ? this.yaw.top() + 20 : 0) : y - 26 });
     }
     drawPanel(g, x, y, m, small);
     this.drawn = true;

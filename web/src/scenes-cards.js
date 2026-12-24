@@ -6,7 +6,7 @@
 import { AUTO } from './core.js';
 
 // orbit_scene.h's, held equal to it by a test
-export const SCENE = { runway: 0, aerobatics: 1, final: 2, edge: 3, orbit: 4, port: 5, approach: 6, hover: 7, deck: 8, entry: 9, glide: 10 };
+export const SCENE = { runway: 0, aerobatics: 1, final: 2, edge: 3, orbit: 4, port: 5, approach: 6, hover: 7, deck: 8, entry: 9, glide: 10, gulf: 12 };
 
 // What to press first. key: as a keyboard has it; touch: the same on a screen, null where a screen has no such thing; does:
 // what it does (doesTouch where a screen's words differ). For a test to press it: cmd, the page's command where it is one, and auto, who then flies; or hands, what
@@ -29,10 +29,10 @@ export const CARDS = [
   },
   {
     scene: SCENE.aerobatics, name: 'Over Dallas', where: '3 km up, 200 m/s', part: 'out',
-    text: 'Half a tank and clear air: the drive can stand the craft on its tail and still climb. Trimmed, level, and yours.',
+    text: 'Half a tank and clear air, and nothing the craft will not do: pull until it has gone right round, roll it, stall it. The guard sees to the ground.',
     press: [
-      { key: 'W S A D', touch: 'the stick', does: 'pitch and roll; = for power', doesTouch: 'pitch and roll; THR for power', hands: { pitch: 1, roll: 0.5 } },
-      { key: '`', touch: 'TV', does: 'thrust vectoring', cmd: 'tv' },
+      { key: 'S D', touch: 'the stick', does: 'held: S a loop, D rolls', doesTouch: 'pitch and roll; THR for power', hands: { pitch: 1, roll: 0.5 } },
+      { key: '`', touch: 'TV', does: 'turned on its own thrust', cmd: 'tv' },
       { key: 'R', touch: 'RETURN', does: 'the crew lands it', cmd: 'return', auto: AUTO.return },
     ],
     view: 'chase', look: { az: 0, el: 0.16, dist: 62 }, homeward: true,
@@ -124,12 +124,17 @@ export const CARDS = [
   },
 ];
 
-// The start points with no card of their own: a challenge's (challenges.js), reached from there or by ?scene=.
+// The start points with no card of their own: a challenge's (challenges.js), reached from there or by ?scene=; and the Gulf, until the menu has room.
 export const OFF_MENU = [
   {
     scene: SCENE.glide, name: 'The tank dry', where: '12 km from 17C, 2.7 km up',
     view: 'chase', look: { az: 0, el: 0.37, dist: 62 }, homeward: true,   // high enough to see the runway over the fins, all the way down
     say: 'Gliding, 12 km from 17C, and nothing in the tank. Your controls',
+  },
+  {
+    scene: SCENE.gulf, name: 'Over the Gulf', where: '50 m up, 200 m/s',
+    view: 'chase', look: { az: 0, el: 0.13, dist: 58 }, homeward: true,
+    say: 'Fifty metres over the Gulf, the platform ahead. Your controls',
   },
 ];
 
