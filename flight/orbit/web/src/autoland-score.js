@@ -69,7 +69,7 @@ export function through(phase, al) {
 // is aimed so that the craft and the pad are in the middle of that, and the panel is never in it. W, H: the window; top: the
 // status line's foot; low: the top of what stands at the foot of the screen (a phone's stick, a desktop's nothing); left,
 // right: what the page's other parts leave at its sides; told: the foot of the tour's words over the view, where there are any.
-export const SIZE = { most: 660, least: 500, h: 168, tall: 164 };
+export const SIZE = { most: 740, least: 560, h: 190, tall: 168 };
 export function placePanel(W, H, { top = 60, low = H - 12, under = low, left = 0, right = W, told = 0, touch = false } = {}) {
   const seen = Math.max(top, told);
   if (touch && W > H) {   // under: the foot of what is free beside it, which on a phone on its side is lower than the stick's top

@@ -30,6 +30,7 @@ const STROKE_VERTEX = /* glsl */ `
   uniform float uAt;         // the craft's own metres of floor to the pad
   uniform float uPixel;      // a pixel's size at a metre from the eye, m
   uniform float uShown;
+  uniform float uRails;      // how much of the rails is to be seen: none where the autoland's own road is laid
   uniform float uClose;      // m from the eye within which a stroke goes: by a long lens, further
   varying vec3 vColour;
   varying float vAcross;
@@ -49,7 +50,7 @@ const STROKE_VERTEX = /* glsl */ `
       b = mix(0.30, 1.0, near_) * (1.0 - behind);
       b *= 1.0 + 1.5 * exp(-ahead * ahead / 900.0) * step(0.5, what.y);
     } else if (kind < 1.5) {                                         // the rails, fainter, and gone sooner
-      b = mix(0.10, 0.42, exp(-max(ahead, 0.0) / 700.0)) * (1.0 - behind);
+      b = mix(0.10, 0.42, exp(-max(ahead, 0.0) / 700.0)) * (1.0 - behind) * uRails;
     } else {                                                         // the hover point's mark: once it is near enough to see, and out of the way of the craft on it
       b = 0.85 * smoothstep(2600.0, 1500.0, uAt) * smoothstep(8.0, 60.0, uAt);
     }
@@ -71,6 +72,13 @@ const STROKE_FRAGMENT = /* glsl */ `
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`;
+
+const LIGHT = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
+const strokeMaterial = (uniforms) => new THREE.ShaderMaterial({ ...LIGHT, side: THREE.DoubleSide, vertexShader: STROKE_VERTEX, fragmentShader: STROKE_FRAGMENT, uniforms });
+// A CSS pixel's size at a metre from the eye, m; and how near the eye a stroke goes, the same on the screen by any lens (half: the tangent
+// of half its field).
+export const pixelAt = (ctx) => ((2 * Math.tan((ctx.camera.fov * Math.PI) / 360)) / Math.max(1, ctx.renderer.domElement.height)) * ctx.renderer.getPixelRatio();
+const closeBy = (half) => (22 * Math.tan(Math.PI / 6)) / half;
 
 function strokes(list) {
   const n = list.length, f = (k) => new Float32Array(n * 4 * k);
@@ -182,14 +190,13 @@ export class SkyPath {
     this.gates = gateList();
     const { list, of } = pathStrokes(this.gates);
     this.of = of;
-    const light = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
-    this.uniforms = { uAt: { value: 1e6 }, uPixel: { value: 0.001 }, uShown: { value: 0 }, uTime: { value: 0 }, uClose: { value: 20 }, uGain: { value: 1.3 }, uNear: { value: 0 }, uHalf: { value: PAD_HALF } };
+    this.uniforms = { uAt: { value: 1e6 }, uPixel: { value: 0.001 }, uShown: { value: 0 }, uTime: { value: 0 }, uClose: { value: 20 }, uGain: { value: 1.3 }, uRails: { value: 1 }, uNear: { value: 0 }, uHalf: { value: PAD_HALF } };
     const U = this.uniforms, pick = (...names) => Object.fromEntries(names.map((n) => [n, U[n]]));
-    this.lines = new THREE.Mesh(strokes(list), new THREE.ShaderMaterial({ ...light, side: THREE.DoubleSide, vertexShader: STROKE_VERTEX, fragmentShader: STROKE_FRAGMENT, uniforms: pick('uAt', 'uPixel', 'uShown', 'uClose', 'uGain') }));
+    this.lines = new THREE.Mesh(strokes(list), strokeMaterial(pick('uAt', 'uPixel', 'uShown', 'uClose', 'uRails', 'uGain')));
     this.lamps = new Lamps([], RUN);
     const w = waysAt(overPad(LAID, 0, 0)), plane = new THREE.PlaneGeometry(2 * PAD_HALF, 2 * PAD_HALF);
     plane.applyMatrix4(new THREE.Matrix4().makeBasis(new THREE.Vector3(...scale(w.axis, -1)), new THREE.Vector3(...w.spin), new THREE.Vector3(...w.up)).setPosition(...overPad(LAID, 0, 0.55)));
-    this.pad = new THREE.Mesh(plane, new THREE.ShaderMaterial({ ...light, side: THREE.DoubleSide, vertexShader: PAD_VERTEX, fragmentShader: PAD_FRAGMENT, uniforms: pick('uTime', 'uShown', 'uNear', 'uHalf') }));
+    this.pad = new THREE.Mesh(plane, new THREE.ShaderMaterial({ ...LIGHT, side: THREE.DoubleSide, vertexShader: PAD_VERTEX, fragmentShader: PAD_FRAGMENT, uniforms: pick('uTime', 'uShown', 'uNear', 'uHalf') }));
     for (const m of [this.lines, this.pad]) { m.frustumCulled = false; m.renderOrder = 3; }
     this.turned = new THREE.Group();   // the path and the pad's ring turn to the pad asked for; the lamps are laid for each
     this.turned.add(this.lines, this.pad);
@@ -218,13 +225,13 @@ export class SkyPath {
 
   // ctx: main.js's; at: the craft's metres of floor to the pad; shown: 0 to 1; near: 1 when the craft is over the pad; gain: how
   // bright the tier draws it.
-  update(ctx, { at, shown, near = 0, gain = 1.3 }) {
+  update(ctx, { at, shown, near = 0, gain = 1.3, rails = 1 }) {
     this.group.visible = shown > 0.01;
     if (!this.group.visible) return;
     const U = this.uniforms, t = ctx.now / 1000, half = Math.tan((ctx.camera.fov * Math.PI) / 360);
-    U.uAt.value = at; U.uShown.value = shown; U.uTime.value = t; U.uNear.value = near; U.uGain.value = gain;
-    U.uPixel.value = ((2 * half) / Math.max(1, ctx.renderer.domElement.height)) * ctx.renderer.getPixelRatio();   // a CSS pixel's size at a metre from the eye
-    U.uClose.value = (22 * Math.tan(Math.PI / 6)) / half;   // m from the eye within which a stroke goes: the same on the screen by any lens
+    U.uAt.value = at; U.uShown.value = shown; U.uTime.value = t; U.uNear.value = near; U.uGain.value = gain; U.uRails.value = rails;
+    Object.assign(U.uPixel, { value: pixelAt(ctx) });
+    U.uClose.value = closeBy(half);
     this.lamps.update(ctx, t, shown);
   }
 }
