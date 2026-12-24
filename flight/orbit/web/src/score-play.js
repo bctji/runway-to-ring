@@ -2,35 +2,32 @@
 // either side, and the climb's pulse. Made as they are played by Web Audio's oscillators, on a bus of the sound's own
 // (sound-bus.js), as any other part's voice is. score.js says what to play. MIT.
 
-import { Composer, MOODS, moodOf, room } from './score.js';
+import { Chain, STEPS, STEP_S, homeRun, standing } from './score-chain.js';
+import { CHORDS, Composer, LOWEST, MOODS, moodOf, room } from './score.js';
 import { LEVEL } from './sound-mix.js';
 
 const AHEAD = 0.6;             // s before a bar begins that it is set
 export const LOUD = 0.054;     // the held notes' gain with the score at its loudest, set by measuring it (sound-moments.test.mjs)
 
-export class Player {
-  // bus: sound-bus.js's; seed: another gives another flight's music.
-  constructor(bus, seed) {
+// The instruments, and what comes back of them. bus: sound-bus.js's; wet: how much comes back; closed: whether all of it goes through one filter, to be shut and opened (tone).
+class Instruments {
+  constructor(bus, wet = 0.4, closed = false) {
     this.bus = bus;
     this.ac = bus.ac;
-    this.composer = new Composer(seed);
-    this.mood = 'none';
-    this.next = 0;             // when the next bar begins, by the context's clock
-    this.now = null;           // the bar that sounds: its own gain
-    this.level = 0;            // where `out` was last sent
-    this.bars = [];            // those set, and when each has sounded out
-    this.seed = seed;
     const ac = this.ac, gain = (v) => { const g = ac.createGain(); g.gain.value = v; return g; };
-    this.out = gain(0);        // how loud, by the mood and by what else is to be heard
+    this.out = gain(0);        // how loud, by what is played and by what else is to be heard
+    this.level = 0;            // where that was last sent
     this.out.connect(bus.over);
+    this.all = this.out;
+    if (closed) { this.tone_ = ac.createBiquadFilter(); this.tone_.type = 'lowpass'; this.tone_.Q.value = 0.8; this.tone_.connect(this.out); this.all = this.tone_; }
     // what comes back of the glass notes and the pulse: from the left, then the right, softer and duller each time
     this.echo = gain(1);
     const l = ac.createDelay(2), r = ac.createDelay(2), back = gain(0.42), dull = ac.createBiquadFilter(), left = this.pan(-0.7), right = this.pan(0.7);
     l.delayTime.value = 0.525; r.delayTime.value = 0.7;
     dull.type = 'lowpass'; dull.frequency.value = 1900; dull.Q.value = 0.5;
     this.echo.connect(dull); dull.connect(l); l.connect(left); l.connect(r); r.connect(right); r.connect(back); back.connect(dull);
-    const wet = gain(0.4);
-    left.connect(wet); right.connect(wet); wet.connect(this.out);
+    const some = gain(wet);
+    left.connect(some); right.connect(some); some.connect(this.all);
   }
 
   pan(v) {
@@ -38,43 +35,6 @@ export class Player {
     const p = this.ac.createStereoPanner();
     p.pan.value = v;
     return p;
-  }
-
-  // Another flight: the same music from the beginning.
-  again() { this.hush(0.5); this.composer = new Composer(this.seed); this.mood = 'none'; }
-
-  // Each frame: the mood, how much of it, and how far to step back (score.js: moodOf, room). It fades by itself, sinking in `fall` s to 1/e and
-  // coming back slowly; a new mood that comes home does so at once, and any other at the next bar.
-  frame(mood, amount, room, fall = 0.9) {
-    const ac = this.ac, now = ac.currentTime, M = MOODS[mood] || MOODS.none, to = M.level * amount * room;
-    // sent only as it moves: sent again where it stands, a fall would go on at the pace of a rise
-    if (Math.abs(to - this.level) > 0.004 || (to === 0 && this.level !== 0)) { this.out.gain.setTargetAtTime(to, now, to < this.level ? fall : 2.2); this.level = to; }
-    while (this.bars.length && now > this.bars[0].over) { const b = this.bars.shift(); b.dry.disconnect(); b.wet.disconnect(); }
-    if (!(to > 0.01)) { if (this.now && !(this.quiet >= 0)) this.quiet = now; if (this.quiet >= 0 && now - this.quiet > 5) this.hush(0.5); return; }
-    this.quiet = -1;
-    if (mood !== this.mood && M.home && this.now) { this.hush(1.6); this.next = now + 0.4; }
-    this.mood = mood;
-    if (this.next < now) this.next = now + 0.1;          // it has been silent
-    if (this.next - now < AHEAD) this.bar(this.next, this.composer.bar(mood, amount));
-  }
-
-  // What sounds is let go over `seconds`, and nothing more is due.
-  hush(seconds) {
-    if (this.now) this.now.gain.setTargetAtTime(0, this.ac.currentTime, seconds / 3);
-    this.now = null;
-    this.next = 0;
-  }
-
-  bar(t, { seconds, notes }) {
-    const g = this.ac.createGain();
-    g.connect(this.out);
-    const e = this.ac.createGain();
-    e.connect(g); e.connect(this.echo);
-    const bright = MOODS[this.mood].bright;
-    for (const n of notes) this[n.voice](t + n.at, n, n.voice === 'glass' || n.voice === 'pulse' ? e : g, bright);
-    this.now = g;
-    this.next = t + seconds;
-    this.bars.push({ dry: g, wet: e, over: t + seconds + 10 });
   }
 
   tone(type, hz, from, to, a, into) {
@@ -139,12 +99,120 @@ export class Player {
   }
 }
 
+// The score itself, bar after bar.
+export class Player extends Instruments {
+  // seed: another gives another flight's music.
+  constructor(bus, seed) {
+    super(bus);
+    this.composer = new Composer(seed);
+    this.mood = 'none';
+    this.next = 0;             // when the next bar begins, by the context's clock
+    this.now = null;           // the bar that sounds: its own gain
+    this.bars = [];            // those set, and when each has sounded out
+    this.seed = seed;
+  }
+
+  // Another flight: the same music from the beginning.
+  again() { this.hush(0.5); this.composer = new Composer(this.seed); this.mood = 'none'; }
+
+  // Each frame: the mood, how much of it, and how far to step back (score.js: moodOf, room). It fades by itself, sinking in `fall` s to 1/e and
+  // coming back slowly; a new mood that comes home does so at once, and any other at the next bar.
+  frame(mood, amount, room, fall = 0.9) {
+    const ac = this.ac, now = ac.currentTime, M = MOODS[mood] || MOODS.none, to = M.level * amount * room;
+    // sent only as it moves: sent again where it stands, a fall would go on at the pace of a rise
+    if (Math.abs(to - this.level) > 0.004 || (to === 0 && this.level !== 0)) { this.out.gain.setTargetAtTime(to, now, to < this.level ? fall : 2.2); this.level = to; }
+    while (this.bars.length && now > this.bars[0].over) { const b = this.bars.shift(); b.dry.disconnect(); b.wet.disconnect(); }
+    if (!(to > 0.01)) { if (this.now && !(this.quiet >= 0)) this.quiet = now; if (this.quiet >= 0 && now - this.quiet > 5) this.hush(0.5); return; }
+    this.quiet = -1;
+    if (mood !== this.mood && M.home && this.now) { this.hush(1.6); this.next = now + 0.4; }
+    this.mood = mood;
+    if (this.next < now) this.next = now + 0.1;          // it has been silent
+    if (this.next - now < AHEAD) this.bar(this.next, this.composer.bar(mood, amount));
+  }
+
+  // What sounds is let go over `seconds`, and nothing more is due.
+  hush(seconds) {
+    if (this.now) this.now.gain.setTargetAtTime(0, this.ac.currentTime, seconds / 3);
+    this.now = null;
+    this.next = 0;
+  }
+
+  bar(t, { seconds, notes }) {
+    const g = this.ac.createGain();
+    g.connect(this.out);
+    const e = this.ac.createGain();
+    e.connect(g); e.connect(this.echo);
+    const bright = MOODS[this.mood].bright;
+    for (const n of notes) this[n.voice](t + n.at, n, n.voice === 'glass' || n.voice === 'pulse' ? e : g, bright);
+    this.now = g;
+    this.next = t + seconds;
+    this.bars.push({ dry: g, wet: e, over: t + seconds + 10 });
+  }
+}
+
+// The chain of nerve (score-chain.js): a step at a time, a sixth of a second ahead, for an act may come at any moment.
+const SOON = 0.16;
+const BRAVE = 2.2;             // so much louder than the score is it played: it is heard in the thick of it, over a drive half open
+export class ChainPlayer extends Instruments {
+  constructor(bus, seed) { super(bus, 0.22, true); this.chain = new Chain(seed); this.acts = this.ends = null; this.stop(); }
+
+  stop() { this.playing = false; this.next = 0; this.step = 0; }
+
+  // Each frame. n: ctx.core.nerve; calls: ctx.core.nerveCalls; figure: whether the music is wanted, and not the strokes alone; pan: the side of what goes by.
+  frame(n, calls, figure, pan = 0) {
+    const now = this.ac.currentTime;
+    if (!n || !(n.on > 0.5)) { this.acts = this.ends = null; this.to(0, 0.1); this.stop(); return; }
+    const acts = Math.round(n.acts), ends = Math.round(n.ends), links = Math.round(n.links);
+    if (this.acts === null || acts < this.acts || ends < this.ends) { this.acts = acts; this.ends = ends; this.stop(); }   // the first look, or another flight
+    const fresh = Math.min(4, acts - this.acts), over = ends > this.ends;
+    this.acts = acts; this.ends = ends;
+    const s = standing(links, n.left, n.hot);
+    if (fresh > 0 || links > 0) { this.to(Math.max(s.level, fresh > 0 ? 0.75 : 0), 0.05); this.tone_.frequency.setTargetAtTime(fresh > 0 ? Math.max(s.open, 2600) : s.open, now, 0.1); }
+    for (let k = fresh - 1; k >= 0; k--) this.stroke(now + 0.005 + 0.07 * (fresh - 1 - k), links || Math.round(n.endLinks), Math.round(calls?.[`nth${k}`] || 1), pan);
+    if (over && Math.round(n.end) === 1) { this.stop(); if (n.endLinks > 0) this.home(now + 0.02, Math.round(n.endLinks)); return; }
+    if (over) { this.to(0, 0.012); this.stop(); return; }   // the guard, or the ground: in the middle of a note
+    if (!(links > 0)) { if (!(this.homeTill > now)) this.to(0, 0.6); this.stop(); return; }
+    if (!figure) return;
+    if (!this.playing) { this.playing = true; this.chain.begin(); this.step = 0; this.next = now + 0.09; }
+    if (this.next < now) this.next = now + 0.02;            // a page that stood still
+    while (this.next < now + SOON) {
+      const k = this.step % STEPS;
+      for (const q of this.chain.bar(links, Math.floor(this.step / STEPS))) if (q.step === k) this[q.voice](this.next, q, q.voice === 'low' || q.voice === 'pad' ? this.all : this.both(this.next + q.long + 2), 0.6);
+      this.step++;
+      this.next += STEP_S;
+    }
+  }
+
+  to(level, tau) { if (Math.abs(level - this.level) > 0.01 || (level === 0 && this.level !== 0)) { this.level = level; this.out.gain.setTargetAtTime(BRAVE * level, this.ac.currentTime, tau); } }
+
+  // A way out both straight and through the echo.
+  both() { if (!this.pair) { this.pair = this.ac.createGain(); this.pair.connect(this.all); this.pair.connect(this.echo); } return this.pair; }
+
+  // An act, at once: struck on the side it was done, a note of the chord higher for each different one; the same act again only touches it.
+  stroke(t, links, nth, pan) {
+    const hz = 4 * LOWEST * CHORDS.Em[links % 4] * (links > 5 ? 2 : 1), loud = nth > 1 ? 0.5 : 1;
+    this.glass(t, { hz: 2 * hz, long: 1.6, loud: 1.2 * loud, pan }, this.both(), 0.8);
+    this.pulse(t, { hz, long: 0.3, loud: 1.5 * loud, pan }, this.both());
+    if (nth <= 1) this.pulse(t + 0.004, { hz: hz / 4, long: 0.35, loud: 1.6, pan: 0 }, this.all);
+  }
+
+  home(t, links) {
+    this.to(1, 0.02);
+    this.tone_.frequency.setTargetAtTime(7000, t, 0.03);
+    const run = homeRun(links);
+    for (const q of run) this[q.voice](t + q.at, q, q.voice === 'glass' ? this.both() : this.all, 0.7);
+    this.homeTill = t + Math.max(...run.map((q) => q.at + q.long)) + 0.5;
+  }
+}
+
 // The one that follows the flight and has it played: each frame, whether the score is wanted or not (it keeps its own watch of when
 // the craft last came to rest, and which way it goes). ctx: the page's; what is loud is read off the sound's own mix (ctx.sound.targets).
 const CLEARLY = 4;   // m/s up or down: less is level, and changes nothing
 export class Conductor {
   constructor(bus, seed) {
     this.player = new Player(bus, seed);
+    this.chain = new ChainPlayer(bus);
+    this.chainAt = -1e9;       // when a chain of nerve last stood: the score leaves it the room
     this.x = { dock: null, deck: null, autoland: null, tv: null, air: null, aside: 0, walking: false, breath: 1, still: 0, flown: false, heat: 0, way: 0, climbing: false, sunk: 0 };
     this.m = { mood: 'none', amount: 0 };
     this.t = -1;
@@ -152,7 +220,8 @@ export class Conductor {
     this.sankAt = NaN;
   }
 
-  frame(ctx, wanted) {
+  // wanted: the score; figure: a chain's music, which is the game's and is there unless music has been put off.
+  frame(ctx, wanted, figure = wanted) {
     const s = ctx.s, x = this.x, walk = ctx.walk && ctx.walk.v && ctx.walk.v.on ? ctx.walk.v.core : null, core = ctx.core;
     if (s.t < this.t) { Object.assign(x, { flown: false, way: 0, climbing: false }); this.restAt = this.sankAt = NaN; this.player.again(); }   // a new flight
     this.t = s.t;
@@ -174,6 +243,10 @@ export class Conductor {
     const loud = Math.max((m.roar + m.wash) * Math.max(m.out, m.jetAboard), 0.6 * (m.wind + m.buffet + m.plasma) * Math.max(m.skinAboard, m.out), m.eyeWind);
     // and while the craft speaks to its pilot, or the guard's hands close, it is soon nearly gone
     const warned = Math.max(ctx.sound.speaking ? 1 : 0, Math.min(1, (m.hands || 0) / LEVEL.hands * 4));
-    this.player.frame(this.m.mood, wanted ? this.m.amount : 0, room(loud) * (1 - 0.8 * warned), warned > 0 ? 0.12 : wanted ? 0.9 : 0.3);
+    const rate = ctx.state ? ctx.state.running ?? ctx.state.warp : 1, nerve = walk || !(rate > 0 && rate <= 2) ? null : core.nerve || null, now = this.player.ac.currentTime;   // not while the clock stands or runs
+    if (nerve && nerve.on > 0.5 && nerve.links > 0) this.chainAt = now;
+    const after = now - this.chainAt < 4;
+    this.chain.frame(nerve, core.nerveCalls || null, figure, (m.byPan || 0) / 0.85);
+    this.player.frame(this.m.mood, wanted && !after ? this.m.amount : 0, room(loud) * (1 - 0.8 * warned), warned > 0 ? 0.12 : wanted && !after ? 0.9 : 0.3);
   }
 }

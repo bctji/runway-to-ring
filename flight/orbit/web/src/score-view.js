@@ -20,7 +20,7 @@ export const score = {
     joinSound({
       name: 'score', always: true,
       build: (bus) => { this.conductor = new Conductor(bus); },
-      frame: (bus, c) => this.conductor.frame(c, this.wanted()),
+      frame: (bus, c) => this.conductor.frame(c, this.wanted(), this.chosen !== false),
     });
     const grid = document.getElementById('buttons'), beside = document.getElementById('btn-sound') || document.getElementById('btn-help');
     if (grid) {

@@ -67,6 +67,21 @@ export const MOMENTS = {
     each: (L, t) => { if (!L.into && Math.max(L.core.ringAir.sigma, L.core.ringAir.nozzleSigma) > 0) { L.into = true; L.log(`air ${t.toFixed(3)} ${L.core.deck.height.toFixed(1)}`); } } },
   // and the last twenty metres of it alone
   openHover: { seconds: 12, start: (L) => { approach(L); L.until(() => L.core.autoland.phase >= L.AL_PH.hover, 5); } },
+  // down a street: the craft held as it is just off the runway, at 160 m/s, and towers going by on either side; what nerve reads of them made up here as
+  // the core works it out (orbit_nerve.h): the nearest solid thing, m off, the way there, m/s past it; and an act called at each it goes by closely
+  street: { seconds: 16, start: (L) => { L.until((s) => s.tas > 158 && s.onGround < 0.5, 5); L.core.auto(L.AUTO.off); L.core.read(); L.hold = true; Object.assign(L.core.s, { gear: 0, throttle: L.args.throttle ?? 0.5 });
+    L.core.nerve = { on: 1, why: 0, gap: 999, wayE: 0, wayN: 1, wayU: 0, past: 0, hot: 0, links: 0, left: 0, sum: 0, acts: 0, ends: 0, end: 0, endLinks: 0 }; L.core.nerveCalls = { act0: 0, nth0: 0 }; },
+    each: (L, t) => {
+      const v = 160, x = v * t, h = (L.core.s.hdg * Math.PI) / 180, right = [Math.cos(h), -Math.sin(h)], n = L.core.nerve, was = { gap: 999, side: 1, k: -1, dx: 0 };
+      STREET.forEach(([at, long, side, off], k) => { const dx = Math.max(at - x, 0) - Math.max(x - at - long, 0), gap = Math.hypot(dx, off); if (gap < was.gap && gap < 60) Object.assign(was, { gap, side, k, dx, off }); });
+      const g = Math.max(1, was.gap), across = (was.side * (was.off || 1)) / g, along = was.dx / g;
+      Object.assign(n, { gap: was.gap, wayE: across * right[0] + along * Math.sin(h), wayN: across * right[1] + along * Math.cos(h), wayU: 0, past: was.k < 0 ? 0 : v * Math.sqrt(Math.max(0, 1 - along * along)), hot: Math.max(0, 1 - was.gap / 40) });
+      if (L.args.acts !== 0 && was.k >= 0 && Math.abs(was.dx) < 1 && was.k !== L.told && was.off < 26) { L.told = was.k; n.acts++; n.links = Math.min(9, n.links + 1); n.left = 1; L.core.nerveCalls.act0 = n.links; L.core.nerveCalls.nth0 = 1; L.toldAt = t; }
+      n.left = n.links > 0 ? Math.max(0, 1 - (t - (L.toldAt || 0)) / 6) : 0;
+      if (n.links > 0 && n.left === 0) { n.ends++; n.end = 1; n.endLinks = n.links; n.links = 0; }
+      if (L.args.saved && t > L.args.saved && !L.saved) { L.saved = true; if (n.links > 0) { n.ends++; n.end = 2; n.endLinks = n.links; n.links = 0; } L.core.guard = { on: 1, flying: 1, close: 1 }; }
+      if (L.saved && t > L.args.saved + 1.6) L.core.guard.flying = 0;
+    } },
   // thrust vectoring by a script of the stick: over the top and round, a snap to the side, a second pull; the speed bled away and won back
   vectoring: { seconds: 30, start: (L) => {
     L.until((s) => s.t >= 62, 10);
@@ -104,3 +119,6 @@ export const MOMENTS = {
   } },
   openBand: walking(20, { s: 1500, c: 120, heading: 0 }, (t) => ({ fwd: t > 2 && t < 12 ? 1 : 0 }), true),
 };
+
+// The towers of that street: m along it where each begins, how long it is, on which side, and how far off the craft's line.
+const STREET = [[190, 40, 1, 24], [330, 45, -1, 15], [470, 38, 1, 11], [560, 50, -1, 20], [690, 42, 1, 8], [800, 40, -1, 9], [880, 36, 1, 14], [980, 60, -1, 6], [1120, 40, 1, 7], [1230, 34, -1, 18], [1330, 48, 1, 5]];
