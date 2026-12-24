@@ -161,3 +161,19 @@ test('the player: bars one after another without a gap, let go when nothing is w
   p.frame('home', 1, 1);
   assert.ok(begun.length === n + 1 && begun.at(-1)[0] - ac.currentTime < 0.5, 'and it begins again at once');
 });
+
+test('its switch works wherever one is: Shift-Y acts at once, on foot too, where the flight\'s commands wait; it is off until asked for, and remembered', async () => {
+  const pressed = [], kept = new Map(), said = [], was = { ...globalThis };
+  Object.assign(globalThis, {
+    window: { addEventListener: (type, f) => { if (type === 'keydown') pressed.push(f); } }, location: { search: '' }, localStorage: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) },
+    document: { getElementById: () => null, createElement: () => ({ dataset: {}, style: {}, addEventListener() {}, setAttribute() {}, appendChild() {} }), addEventListener() {}, head: { appendChild() {} } },
+  });
+  try {
+    const { score } = await import('../src/score-view.js'), ctx = { input: { commands: [] }, say: (t) => said.push(t), sound: { on: true } }, key = (more) => { for (const f of pressed) f({ code: 'KeyY', key: 'Y', shiftKey: true, target: null, ...more }); };
+    score.init(ctx);
+    assert.equal(score.wanted(), false);
+    key({}); assert.ok(score.wanted() === true && kept.get('orbit.music') === 'on' && /^Music on/.test(said.at(-1)) && ctx.input.commands.length === 0, 'at once, and not by the flight\'s commands');
+    key({ shiftKey: false }); key({ repeat: true }); key({ ctrlKey: true }); assert.equal(score.wanted(), true, 'Y alone is the sound\'s');
+    key({}); assert.ok(score.wanted() === false && kept.get('orbit.music') === 'off');
+  } finally { for (const k of ['window', 'location', 'localStorage', 'document']) { if (k in was) globalThis[k] = was[k]; else delete globalThis[k]; } }
+});
