@@ -269,7 +269,9 @@ test('the hint goes with the craft on the way down too, and says nothing when no
   const down = { ...s, gear: 1, fdPhase: 14 };
   assert.equal(coach(down, h), 'W S A D: keep the white mark on the pink one · = −: the power');
   assert.equal(coach({ ...down, alt: 18 }, h), 'S, a little: the nose up, and let it settle');
-  assert.equal(coach({ ...down, alt: 4, vs: -0.8 }, h), 'W S A D: keep the white mark on the pink one · = −: the power', 'settling already');
+  // floating in the flare, or a foot too high on the path, with the power down: not a climb, and the wheels stay where they are
+  for (const x of [{ alt: 5, vs: 2.5, fdPhase: 15 }, { alt: 300, vs: 1.8 }, { alt: 4, vs: -0.8 }]) for (const touch of [false, true]) assert.doesNotMatch(coach({ ...down, ...x }, h, touch), /up$|wheels up/, JSON.stringify(x));
+  assert.equal(coach({ ...down, alt: 40, vs: 3 }, { throttle: 0.9, brake: 0 }), 'G: gear up', 'going round again, on its power');
   assert.equal(coach({ ...down, tas: 250 }, h), '');
 });
 
