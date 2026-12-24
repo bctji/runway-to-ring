@@ -385,6 +385,8 @@ test('the instrument follows every target the mix makes, and each moment and cue
   e.ring();
   e.openAir();
   e.openSea();
+  e.openRiver();
+  e.openValley();
   const followed = new Set(e.keys);
   for (const k of e.keys) assert.ok(MIX_KEYS.includes(k), `the instrument follows ${k}, which the mix does not make`);
   for (const k of MIX_KEYS) assert.ok(followed.has(k), `the mix makes ${k}, which nothing follows`);
