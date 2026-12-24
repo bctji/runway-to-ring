@@ -366,7 +366,9 @@ async function main() {
   }
 
   function frame(now) {
-    const dt = Math.min(0.25, (now - state.last) / 1000);
+    // never back: a frame's time is when it was begun, and the first can have been begun while the page was still being made.
+    // (It came out 1.4 s before the start; the approach's eye, gliding by the frame's time, began its way 900 km off.)
+    const dt = Math.min(0.25, Math.max(0, (now - state.last) / 1000));
     govern(now - state.last);
     state.last = now;
     gpuTime.begin();
