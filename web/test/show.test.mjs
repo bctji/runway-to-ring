@@ -9,7 +9,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AUTO, Core, START } from '../src/core.js';
 import { TV_OUT } from '../src/tv-hud.js';
-import { CRAFT_M, FIGURES, SHOW, SHOW_NO, SHOW_OUT, captionOf, lensFor, nameOf, refusedText, showStatus, standAt, STAND_M } from '../src/tv-figures.js';
+import { AGAIN_S, CRAFT_M, FIGURES, SHOW, SHOW_NO, SHOW_OUT, captionOf, handOn, lensFor, nameOf, refusedText, showStatus, standAt, startsOver, STAND_M } from '../src/tv-figures.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
@@ -57,6 +57,16 @@ test('the lens holds the craft a quarter of the screen long, and one stands besi
   // a runway heading 180.3 through (0, -1900): to its east or west by STAND_M.aside, and short of its middle
   const h = (180.3 * Math.PI) / 180, off = [e, n + 1900], along = off[0] * Math.sin(h) + off[1] * Math.cos(h), aside = Math.hypot(...off.map((v, i) => v - along * [Math.sin(h), Math.cos(h)][i]));
   assert.ok(Math.abs(aside - STAND_M.aside) < 1e-6 && Math.abs(along + STAND_M.along) < 1e-6, `${aside}, ${along}`);
+});
+
+test('asked again soon after a refusal it starts over from the runway, and not later; a hand on any stick has the craft', () => {
+  assert.equal(startsOver(-1, 5000), false, 'never refused');
+  assert.equal(startsOver(1000, 1000 + 3000), true);
+  assert.equal(startsOver(1000, 1000 + AGAIN_S * 1000 + 1), false, 'a flight later, the same key would throw it away');
+  const h = { pitch: 0, roll: 0, yaw: 0, throttle: 1 };
+  assert.equal(handOn(h), false);
+  assert.equal(handOn({ ...h, pitch: 0.05 }), false, 'a pad a little off its middle');
+  for (const axis of ['pitch', 'roll', 'yaw']) for (const way of [-1, 1]) assert.equal(handOn({ ...h, [axis]: way }), true);
 });
 
 test('flown on the page\'s own core, the captions follow the figures and the numbers in them are true', { skip: !existsSync(built) && `no WebAssembly core at ${built}`, timeout: 120000 }, async () => {

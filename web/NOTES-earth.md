@@ -90,7 +90,7 @@ Newest last. Each entry: what is in, what is known to be wrong, what comes next.
 - **23:00** Everything of the brief is in and pushed (`ad546a9`): the sky (Milky Way, planets, refraction, moonlight,
   glare), `below()`, the near fog in the globe's own air, tests for all of it, each shown able to fail (a script that
   breaks a copy of the code 26 ways; make it again if it is gone: copy `web/`, replace a string, run the one test).
-  The documents are written but for the timings (`@@TIMES@@`, `@@HALF@@` in the README). Learnt on the way:
+  The documents are written; the timings on the whole page are still to be made (README, "What it costs"). Learnt on the way:
   - *Dump the map itself to look at it* (read the country's layer into a canvas): the noise block's repeat and the
     ruler-straight belts were plain there and only a vague lattice in the pictures. A slice of a repeating 3D block must
     be tilted (`TILT`), or it is wallpaper.

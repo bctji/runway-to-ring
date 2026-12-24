@@ -48,6 +48,15 @@ export const SHOTS = {
   'flyby-roll': { from: 'flyby', at: 34, run: ["guide.look('flyby', 0, 0.2, 70);", { fly: 2.9 }] },
   'flyby-climb': { from: 'flyby2', at: 100, run: ["guide.look('flyby', 0, 0.2, 70);", { fly: 2.7 }] },
   'flyby-orbit': { from: 'flyby3', at: 775, run: ["guide.look('flyby', 0, 0.2, 70);", { fly: 2.8 }] },
+  // the open Ring: the hover, and the autoland's last fifty metres down through its air
+  'ring-hover': { from: 'ringhover', run: ["o.command('scene-hover');", { fly: 0.6 }, "guide.look('chase', 0.9, 0.08, 45);"] },
+  'ring-hover-rear': { from: 'ringhover', run: "guide.look('chase', 0.35, 0.16, 42);" },
+  'ring-skin': { from: 'ringland', run: ["o.command('scene-approach'); o.command('autoland'); guide.until('c.ringAir.nozzleHeight < 60', 5, 9e4);", { fly: 0.4 }, "guide.look('chase', 1.2, 0.04, 60);"] },
+  'ring-mid': { from: 'ringland', run: ["guide.until('c.ringAir.nozzleHeight < 38', 2, 2e4);", { fly: 0.3 }, "guide.look('chase', 1.2, 0.04, 60);"] },
+  'ring-low': { from: 'ringland', run: ["guide.until('c.ringAir.nozzleHeight < 12', 2, 2e4);", { fly: 0.5 }, "guide.look('chase', 1.2, 0.06, 50);"] },
+  // thrust vectoring over Dallas: the stick held back past the stall
+  'tv-pull': { from: 'tv', run: ["o.command('scene-aerobatics'); o.command('tv');", { fly: 1.1, hands: { pitch: 1, roll: 0, yaw: 0, throttle: 1, tx: 0, ty: 0, tz: 0, gear: false, brake: 0 } }, "guide.look('chase', 0.7, 0.12, 55);"] },
+  'tv-stall': { from: 'tv', run: [{ fly: 0.9, hands: { pitch: 1, roll: 0, yaw: 0, throttle: 1, tx: 0, ty: 0, tz: 0, gear: false, brake: 0 } }, "guide.look('chase', 1.3, 0.1, 60);"] },
   'orbit-sun': orbit("guide.look('chase', 0.6, 0.25, 48);"),
   'orbit-front': orbit("guide.look('chase', 2.5, 0.15, 42);"),
   'orbit-below': orbit("guide.look('chase', 0.9, -0.5, 45);"),

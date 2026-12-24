@@ -3,11 +3,12 @@
 // picture, the sound and the walk all have the one air and none of them its formula. MIT.
 
 import { fmtDistance } from './hud.js';
+import { RingFly, leverForWings } from './ring-fly.js';
 
 // orbit_ring_air.h's, held equal to it by a test
 export const RING_AIR_OUT = ['open', 'height', 'inside', 'sigma', 'pressure', 'nozzleSigma', 'nozzlePressure', 'nozzleHeight', 'airspeed', 'qbar', 'suck',
   'jetOn', 'jetS', 'jetC', 'jetRange', 'jetSlant', 'jetRadius', 'jetPressure', 'jetWash', 'jetDust',
-  'wind', 'windAlong', 'windAcross', 'windUp', 'refused'];
+  'wind', 'windAlong', 'windAcross', 'windUp', 'refused', 'pitch', 'bank'];
 export const AIR = { rho: 0, pressure: 1, temp: 2, sound: 3, sigma: 4 };
 export const WORLD = { roofed: 0, open: 1 };
 export const AIR_TOP_M = 50, AIR_PLATEAU_M = 30, WORLD_CLEAR_M = 8000;
@@ -85,6 +86,7 @@ export const ringAir = {
   // 'world' changes it to the other; 'world-open' and 'world-roofed' ask for the one (the tour does), saying nothing when it
   // is that one already.
   command(c, ctx) {
+    if (/^sas[0-4]$/.test(c)) leverForWings(ctx.core.read(), ctx.core.deck, ctx.input.hands);   // and the hold asked for is main.js's to give
     if (c !== 'world' && c !== 'world-open' && c !== 'world-roofed') return false;
     const is = ctx.core.ringAir.open > 0.5, open = c === 'world' ? !is : c === 'world-open';
     if (c !== 'world' && open === is) return true;
@@ -92,5 +94,14 @@ export const ringAir = {
     return true;
   },
 
-  update(ctx) { this.show(ctx); },
+  update(ctx) { this.show(ctx); this.fly.update(ctx); },
+
+  // A person flying inside the Ring (ring-fly.js): the eye, the way the craft goes, and the words. The hooks after this one's may
+  // have their own: the crews' views, the approach's.
+  fly: new RingFly(),
+  touch: typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches,
+  pose(ctx, base, { axes, P }) { return this.fly.pose(ctx, base, axes, P); },
+  going(ctx) { return this.fly.going(ctx); },
+  hud(ctx) { return this.fly.hud(ctx); },
+  status(ctx) { return this.fly.status(ctx, this.touch); },
 };

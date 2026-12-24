@@ -11,7 +11,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { AUTO, Core, PH, SAS } from '../src/core.js';
 import { DECK_OUT } from '../src/deck-hud.js';
 import { DOCK_OUT } from '../src/dock-hud.js';
-import { GROUPS, KEYS, SHOWS, lit, offers, thumbs, waitLine } from '../src/front.js';
+import { BEHIND, GROUPS, KEYS, SHOWS, lit, offers, thumbs, titleEye, waitLine } from '../src/front.js';
 import { LIFT_MS, coach, status } from '../src/hud.js';
 import { HELP, HELP_PAGES, HELP_TOUCH, Input, helpHtml } from '../src/input.js';
 import { SCENE } from '../src/scenes-cards.js';
@@ -80,7 +80,7 @@ test('the key a button shows gives the same command, and is in the help', () => 
   for (const [c, key] of Object.entries(KEYS)) {
     if (own[c]) assert.equal(key.toLowerCase(), own[c]);
     else if (c === 'sas-next') for (const n of '123456') assert.deepEqual(press(n), [`sas${n - 1}`]);
-    else if (key === 'Shift-C') assert.deepEqual(press('C', { shiftKey: true }), [c]);
+    else if (key === 'Shift-C' || key === 'Shift-G') assert.deepEqual(press(key.at(-1), { shiftKey: true }), [c]);
     else assert.deepEqual(press(key === 'Space' ? ' ' : key.length === 1 ? key.toLowerCase() : key), [c], key);
     if (c !== 'sas-next') assert.ok(caps.includes(key), `${key} is not in the help`);
   }
@@ -272,4 +272,27 @@ test('the crew lifts the nose at the speed the hint names', () => {
   assert.equal(Number(src.match(/if \(L\.tas >= ([\d.]+)\) s\.phase = OC_PH_ROTATE;/)[1]), LIFT_MS);
   assert.equal(waitLine({ window: 12.3 }), 'Or only watch: the crew lets the brakes go in 13 seconds, and flies it up');
   assert.match(waitLine({ window: 0.4 }), /now/);
+});
+
+test('the title\'s eye goes round with the count, never fast, and is behind the craft when the brakes go', () => {
+  assert.deepEqual(titleEye(20), BEHIND);
+  assert.deepEqual(titleEye(400), BEHIND);
+  const main = readFileSync(join(here, '..', 'src', 'main.js'), 'utf8');
+  assert.ok(main.includes(`Object.assign(input.look, { az: ${BEHIND.az}, el: ${BEHIND.el}, dist: ${BEHIND.dist} })`), 'where a start again puts it');
+  const from = titleEye(0);
+  assert.ok(from.az > 2 && from.az < 2.8 && from.dist < 50, 'off the nose, and close');
+  for (let t = 0; t < 20; t += 0.1) {
+    const a = titleEye(t), b = titleEye(t + 0.1);
+    assert.ok(b.az <= a.az && (a.az - b.az) / 0.1 < 0.2, `${(((a.az - b.az) / 0.1) * 180) / Math.PI} degrees a second at ${t} s`);
+    // never lower than a person, for the ground is level there: the eye is over the craft's own height by dist sin(el)
+    assert.ok(a.dist * Math.sin(a.el) > 3, `${a.dist * Math.sin(a.el)} m`);
+  }
+});
+
+test('no title over an address that says where to begin', () => {
+  const said = html.match(/if \(\/(.+?)\/\.test\(location\.search\)\)/);
+  assert.ok(said, 'the title\'s own script asks the address');
+  const where = new RegExp(said[1]);
+  for (const q of ['?at=60', '?scene=orbit', '?challenge=pad', '?tour', '?tour=landing', '?q=low&tour', '?walk=floor', '?sticks', '?bare']) assert.ok(where.test(q), q);
+  for (const q of ['', '?q=low', '?world=roofed', '?date=2026-11-12', '?perf', '?volume=0.5']) assert.ok(!where.test(q), q);
 });

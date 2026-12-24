@@ -49,13 +49,13 @@ test('the open world is drawn when the core says so; back in the roofed one the 
       const first = { open: o.core.ringAir.open, land: has('open.'), parts: window.parts() };
       o.command('world');
       await window.frames_(3);
-      const second = { open: o.core.ringAir.open, land: has('open.ground') && has('open.walls') && has('open.deck') && has('open.lamps'), marks: Boolean(o.ring.spin.getObjectByName('deck-marks')) };
+      const second = { open: o.core.ringAir.open, land: has('open.ground') && has('open.walls') && has('open.lamps'), marks: has('deck.floor') && has('deck.lamps') };
       o.command('world');
       await window.frames_(3);
       return { first, second, third: { open: o.core.ringAir.open, land: has('open.'), parts: window.parts() } };
     });
     assert.deepEqual([r.first.open, r.first.land], [0, false], 'the roofed world to begin with, and no open land');
-    assert.deepEqual([r.second.open, r.second.land, r.second.marks], [1, true, true], 'the open one, its ground, walls, deck and lamps, and the deck\'s markings kept');
+    assert.deepEqual([r.second.open, r.second.land, r.second.marks], [1, true, true], 'the open one, its ground, walls and lamps, and the flight deck in it');
     assert.deepEqual([r.third.open, r.third.land], [0, false], 'and the roofed one again');
     assert.deepEqual(r.third.parts, r.first.parts, 'drawn as it was');
     assert.deepEqual(errors, []);

@@ -32,10 +32,13 @@ export const CUMULUS_GLSL = /* glsl */ `
   float heap(vec3 q, float z, float h, float foot) {
     float t = (z - CU_BASE) / (CU_TOP - CU_BASE);
     if (h <= 0.0 || t < 0.0 || t > 1.0) return 0.0;
-    float body = min(h * 2.3, 1.0) - 0.92 * t * t - 0.05;      // a dome: tall in the middle, nothing at the edge
+    float body = min(h * 1.75, 1.0) - 0.92 * t * t - 0.05;      // a dome: tall in the middle, nothing at the edge
     vec3 x = q + normalize(q) * (z * 1.35);                    // the height counted along the block too, or the billows would be curtains
-    body += 0.34 * (textureLod(uGrain, x / 3900.0, grainLod(foot, 3900.0)).b - 0.62) * (0.35 + 0.65 * t);
-    if (foot < 40.0) body += 0.13 * (textureLod(uGrain, TURN * x / 640.0, grainLod(foot, 640.0)).b - 0.6);
+    body += 0.4 * (textureLod(uGrain, x / 3900.0, grainLod(foot, 3900.0)).b - 0.62) * (0.35 + 0.65 * t);
+    if (foot < 40.0) body += 0.19 * (textureLod(uGrain, TURN * x / 640.0, grainLod(foot, 640.0)).b - 0.6);
+    #if CUMULUS_FINE
+      if (foot < 9.0) body += 0.10 * (textureLod(uGrain, TURN * x / 117.0 + 0.3, grainLod(foot, 117.0)).b - 0.6);   // the curls on the billows
+    #endif
     return smoothstep(0.0, 0.16, body) * smoothstep(0.0, 0.05, t);
   }
 `;
@@ -43,6 +46,7 @@ export const CUMULUS_GLSL = /* glsl */ `
 // The pass's own main(): what the clouds along a pixel's ray shine with, print-ready light before the exposure, and
 // how much they hide. It shares every function and uniform of the globe's shader, which is put before it.
 export const CUMULUS_MAIN = /* glsl */ `
+  const float STEP = CUMULUS_STEP;   // the walk's stride against the middle tier's
   // The ray's two crossings of the shell at height h, from below or above; x > y where it misses.
   vec2 crossings(float b, float h) {
     float c = (uAlt - h) * (2.0 * RE + uAlt + h), disc = b * b - c;
@@ -71,14 +75,14 @@ export const CUMULUS_MAIN = /* glsl */ `
     int odd = at.x ^ at.y;
     float dither = (float(((odd & 1) << 3) | ((at.y & 1) << 2) | (odd & 2) | (at.y >> 1)) + 0.5) / 16.0;
     // no step so long that it could pass over the whole layer, looking steeply down through it
-    float longest = max(70.0, (t1 - t0) / 11.0);
-    float t = t0 + dither * min(longest, 55.0 + 0.0155 * t0), depth = 0.0, seen = 0.0, last = t0;   // last: where the ray was last in the clear
+    float longest = max(70.0 * STEP, (t1 - t0) * STEP / 11.0);
+    float t = t0 + dither * min(longest, STEP * (55.0 + 0.0155 * t0)), depth = 0.0, seen = 0.0, last = t0;   // last: where the ray was last in the clear
     bool open_ = true;
     vec3 glow = vec3(0.0);
     vec4 w = vec4(0.0);
     for (int i = 0; i < CUMULUS_STEPS; i++) {
       if (t > t1 || through < 0.02) break;
-      float fine = min(longest, 55.0 + 0.0155 * t), foot = t * uPixelAngle;
+      float fine = min(longest, STEP * (55.0 + 0.0155 * t)), foot = t * uPixelAngle;
       vec3 p = o + d * t;
       float r = length(p), z = r - RE;
       vec3 e = uToEcef * (p / r), q = e * RE;
@@ -105,9 +109,21 @@ export const CUMULUS_MAIN = /* glsl */ `
       if (dens > 0.004) {
         // the Sun's way in: how much cloud stands a little and a good way toward it
         float mus = dot(p / r, uSun);
-        vec3 a = q + sunE * 190.0, c = q + sunE * 620.0;
-        float inA = heap(a, z + mus * 190.0, lowAt(a, w, 160.0), 160.0), inC = heap(c, z + mus * 620.0, lowAt(c, w, 300.0), 300.0);
-        float lit = exp(-1.15 * dens - 1.5 * inA - 2.0 * inC), up = clamp((z - CU_BASE) / (CU_TOP - CU_BASE), 0.0, 1.0);
+        #if CUMULUS_FINE
+          // walked toward the Sun in five lengthening steps, so that every billow shades the next
+          float way = 0.0;
+          for (int k = 0; k < 5; k++) {
+            float far = k == 0 ? 40.0 : k == 1 ? 120.0 : k == 2 ? 280.0 : k == 3 ? 600.0 : 1200.0, wide = k == 0 ? 80.0 : k == 1 ? 110.0 : k == 2 ? 220.0 : k == 3 ? 450.0 : 800.0;
+            vec3 s = q + sunE * far;
+            way += wide * heap(s, z + mus * far, lowAt(s, w, max(foot, far * 0.3)), max(foot, far * 0.12));
+          }
+          float lit = 0.82 * exp(-0.0052 * way - 0.35 * dens) + 0.18 * exp(-0.0011 * way);
+        #else
+          vec3 a = q + sunE * 190.0, c = q + sunE * 620.0;
+          float inA = heap(a, z + mus * 190.0, lowAt(a, w, 160.0), 160.0), inC = heap(c, z + mus * 620.0, lowAt(c, w, 300.0), 300.0);
+          float lit = exp(-1.15 * dens - 1.5 * inA - 2.0 * inC);
+        #endif
+        float up = clamp((z - CU_BASE) / (CU_TOP - CU_BASE), 0.0, 1.0);
         vec3 sun = airSun(z, mus), sky = airSky(mus);
         // light handed on from drop to drop fills the shade, the more the higher in the heap
         vec3 c0 = sun * (0.30 * lit + 0.055 * smoothstep(0.0, 0.7, up) * max(mus, 0.0) + 0.35 * airPhaseM(nu) * lit * (1.0 - dens)) + sky * (0.30 / PI + 0.62 / PI * up) + sun * max(mus, 0.0) * 0.022;
@@ -172,7 +188,7 @@ export class CumulusPass {
     this.share = share;
     this.material?.dispose();
     this.material = steps > 0 ? new THREE.ShaderMaterial({
-      vertexShader, fragmentShader, uniforms: this.uniforms, depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false, defines: { ...defines, CUMULUS_STEPS: steps },
+      vertexShader, fragmentShader, uniforms: this.uniforms, depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false, defines: { ...defines, CUMULUS_STEPS: steps, CUMULUS_STEP: (steps >= 120 ? 0.42 : steps >= 60 ? 0.8 : 1).toFixed(2), CUMULUS_FINE: steps >= 120 ? 1 : 0 },
     }) : null;
     if (!this.material) {
       this.raw?.dispose();

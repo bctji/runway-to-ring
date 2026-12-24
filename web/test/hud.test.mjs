@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AUTO, PH } from '../src/core.js';
 import { DOCK } from '../src/dock-hud.js';
-import { REACH, fixed, fmtClock, fmtDistance, inReach, readouts, status } from '../src/hud.js';
+import { REACH, fixed, fmtClock, fmtDistance, inReach, mission, readouts, status } from '../src/hud.js';
 
 test('distances in a pilot\'s units', () => {
   assert.equal(fmtDistance(651), '651 m');
@@ -14,6 +14,8 @@ test('distances in a pilot\'s units', () => {
   // a day's wait for a pass reads in hours, not as 1263 minutes
   assert.equal(fmtClock(75804), '21:03:24');
   assert.equal(fmtClock(3599), '59:59');
+  // counted down to the brakes, and up from them: a pilot who takes it at once is not at T+0 for twenty seconds
+  assert.deepEqual([0, 0.02, 12.5, 19.99, 20, 81].map(mission), ['T−00:20', 'T−00:20', 'T−00:08', 'T−00:01', 'T+00:00', 'T+01:01']);
 });
 
 test('a readout that rounds to nought reads as nought, never minus nought', () => {

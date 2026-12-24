@@ -138,9 +138,13 @@ test('from the ground: V has a place there, the caption counts to the core\'s ho
       for (let i = 0; i < 60 && !(o.ctx.boom.heard && o.ctx.boom.heard.waiting > 0); i++) { o.core.step(25); await frame(1); }
       await frame(2);
       const e = o.ctx.boom.heard, note = document.getElementById('ground-note').textContent, camera = [...o.ctx.cam];
+      const after0 = o.ctx.camera.fov;
       o.command('view');
       await frame(2);
-      return { views, note0, note, own: spot.own, h: camera, calm, next: e.nextT, t: o.core.s.t, after: document.getElementById('ground-note').textContent, fov: o.ctx.camera.fov };
+      const cleared = document.getElementById('ground-note').textContent;
+      for (let i = 0; i < 5 && o.ctx.VIEWS[o.state.view] !== 'chase'; i++) o.command('view');   // past the flyby, whose lens is a long one too
+      await frame(2);
+      return { long: after0, cleared, views, note0, note, own: spot.own, h: camera, calm, next: e.nextT, t: o.core.s.t, after: document.getElementById('ground-note').textContent, fov: o.ctx.camera.fov };
     });
     assert.deepEqual(got.views, ['chase', 'cockpit', 'from the Ring', 'from the ground']);
     assert.match(got.note0, /On the ground under the path, \d+(\.\d+)? km from the runway\nthe craft [\d.]+ km away, Mach \d/);
@@ -149,7 +153,8 @@ test('from the ground: V has a place there, the caption counts to the core\'s ho
     assert.match(got.note, new RegExp(`^boom in ${Math.floor((got.next - got.t) / 60)} min ${Math.floor((got.next - got.t) % 60)} s`), got.note);
     const r = Math.hypot(got.h[0], got.h[1], got.h[2] + 6371000) - 6371000;
     assert.ok(Math.abs(r - 1.7) < 0.05, `the eye is ${r.toFixed(2)} m up`);
-    assert.equal(got.after, '', 'the caption goes with the view');
+    assert.equal(got.cleared, '', 'the caption goes with the view');
+    assert.ok(got.long < 30, `a long lens on the ground: ${got.long}`);
     assert.equal(got.fov, 60, 'and so does the lens');
     assert.equal(got.calm, true, 'the system\'s wish for less motion is seen');
     assert.deepEqual(errors, []);

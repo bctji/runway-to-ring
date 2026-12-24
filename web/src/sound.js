@@ -12,6 +12,7 @@ import { ilsGeometry } from './fd-hud.js';
 import { heightOf } from './frames.js';
 import { AIR_TOP_M, airAt, airTable, sigmaIn } from './ring-air.js';
 import { LAND_PLAN, landHeard, newPlace } from './sound-land.js';
+import { lifeHeard, newLife, ringLife, sunAt } from './sound-life.js';
 import { needleOf, newWatch, watchFor } from './sound-alerts.js';
 import { rng } from './sound-beds.js';
 import { joinSound, joined, onJoin, taken } from './sound-bus.js';
@@ -21,7 +22,7 @@ import {
   newDeckEvents, newDeckMemory, newEvents, newInputs, newMemory, newMix, thrusting, tickRate, toCamera, turnRate, turning,
 } from './sound-mix.js';
 import { BELLS, BELL_C, GIVES_BACK, arcTo, bellArc, bellsStruck, breezeAt, inRing, mirrors, sunSpoke, throughRing } from './sound-ring.js';
-import { canalHeard, detectWalk, draughtAt, liftHeard, newWalkEvents, newWalkMemory, toListener, underfoot } from './sound-walk.js';
+import { canalHeard, detectWalk, draughtAt, liftHeard, newWalkEvents, newWalkMemory, toListener, underfoot, winded } from './sound-walk.js';
 import { WALK } from './walk-core.js';
 import { viewAxes } from './walk-math.js';
 
@@ -58,6 +59,7 @@ const st = {
   camWas: new Float64Array(3), earWas: { h: 0, y: 0, arc: 0 }, earSpeed: 0,   // where the ear was, and how fast it goes through the air
   table: null, airSound: C0, earAt: { h: 0, y: 0, arc: 0 }, ways: new Float64Array(4), through: new Float64Array(3), mirrorsOf: 0,
   place: newPlace(), placeAt: -1e9, right: new Float64Array(2),
+  life: null, lives: newLife(), lifeT: NaN, sky: { height: 1, rising: 0 },   // who is about there, what of them is heard, and the flight's time it was last asked for
   atOnce: false,       // the beds made when they are wanted, not between frames
   baking: false,       // a spell of making them is on its way
   scene: null,         // a scene another part asked for, or null: found from who draws the frame
@@ -68,6 +70,7 @@ const st = {
   buses: new Map(),    // each joined voice's bus, by its name; null for one that failed
   hot: 0, g: 1, dg: 0, passed: 0,        // the drive's bells, 0..1; the load factor and how fast it changes; s lived since the last frame
   struck: NaN, rung: [],                 // the spoke the Sun stood over (bells), and which were struck
+  wind: { hard: 0, breaths: 0, beats: 0 }, breathAt: 0, heartAt: 0,   // a walker's own breath and heart, and when the next is due
   watch: newWatch(), needle: { deck: null, tv: null, dots: NaN }, field: null,
   random: rng(0x50),   // what varies from one moment to the next, the same in every run
 };
@@ -326,7 +329,10 @@ function listen(ctx, owned) {
     if (view) {
       toCamera(-dx, -dy, -dz, view, st.dir);
       i.dirX = st.dir[0]; i.dirY = st.dir[1]; i.dirZ = st.dir[2];
-      if (i.open) landFor(st.earAt.arc, st.earAt.y, st.earAt.h, rightHand(s, view, st.earAt.arc), breezeAt(s.t, st.earAt.arc), i);
+      if (i.open) {
+        landFor(st.earAt.arc, st.earAt.y, st.earAt.h, rightHand(s, view, st.earAt.arc), breezeAt(s.t, st.earAt.arc), i);
+        lifeFor(ctx, st.earAt.arc, st.earAt.y, st.earAt.h, st.right, i);
+      }
     }
   }
   st.machBefore = i.mach;
@@ -389,6 +395,20 @@ function soon(ctx, i) {
   st.engine.soon(open, walk);
 }
 
+// Who is about on the open Ring's land and what they do: the ones the drawing has made, where it has them. For the ear landFor() was last
+// asked for. Their standing sounds go onto the mix's inputs; their calls are played by calls().
+function lifeFor(ctx, arc, y, h, right, i) {
+  const t = ctx.s.t, drawn = ctx.ring && ctx.ring.open && ctx.ring.open.life;
+  if (!st.life && (drawn || !ctx.ring)) st.life = ringLife(drawn || null);   // (a page without a drawing is a test's)
+  if (!st.life) { i.tram = 0; i.launch = 0; i.crickets = 0; st.lives.calls.length = 0; return; }
+  sunAt(sunSpoke(ctx.s), arc, st.sky);
+  const l = lifeHeard(st.life, st.lifeT, t, arc, y, h, right, LAND_PLAN.kindAt, st.sky, st.lives);
+  st.lifeT = t;
+  i.tram = l.tram; i.tramPan = l.tramPan; i.tramRate = l.tramRate; i.launch = l.launch; i.launchPan = l.launchPan; i.crickets = l.crickets;
+}
+const CALL = { song: 'sing', flock: 'cry', sheep: 'bleat' };
+function calls(t, span) { for (const c of st.lives.calls) st.engine[CALL[c.what]](t + c.at * span, c.own, c.d, c.pan); }
+
 // One frame of sound: the mix onto the instrument, and the moments that happened since the last.
 function play(ctx, owned) {
   const e = st.engine, i = listen(ctx, owned);
@@ -427,7 +447,7 @@ function play(ctx, owned) {
   // by chance, as often as they come: the bells cooling, the airframe groaning under a load the air or the drive puts on it
   if (st.random() < tickRate(st.hot, i.thr) * st.passed) e.tick(t + 0.02 * st.random(), 0.25 + 0.75 * st.random() ** 2);
   if (st.random() < creakRate(ctx.s.g, st.dg) * st.passed && !(ctx.s.onGround > 0.5)) e.creak(t, Math.min(1, 0.25 + 0.12 * Math.abs(ctx.s.g) + 0.1 * Math.abs(st.dg)));
-  if (i.open > 0.5) bells(ctx.s, st.earAt.arc, st.earAt.y, st.right, t);
+  if (i.open > 0.5) { bells(ctx.s, st.earAt.arc, st.earAt.y, st.right, t); calls(t, Math.min(0.1, Math.max(0, ctx.dt || 0))); }
   else st.struck = NaN;
   const said = watchFor(st.watch, ctx.s, needles(ctx), Math.round(ctx.s.auto) === ctx.AUTO.off && !i.docked && !(i.crashed > 0.5));
   if (said) e.speak(t, said);
@@ -477,6 +497,7 @@ function playWalk(ctx, walk) {
   i.open = open ? 1 : 0;
   i.earAir = open ? airAbove(ctx, o) : 1;
   if (open) landFor(o.s, o.c, o.h + WALK.eye, walkersRight(v.look.heading), Number.isFinite(o.windS) ? Math.hypot(o.windS, o.windC) : breezeAt(ctx.s.t, o.s), i);
+  if (open) lifeFor(ctx, o.s, o.c, o.h + WALK.eye, st.right, i);
   canalHeard(o.s, o.c, v.look.heading, st.canal);
   i.canal = where === 2 ? st.canal[0] : 0;
   i.canalPan = st.canal[1];
@@ -493,7 +514,7 @@ function playWalk(ctx, walk) {
   bakeSoon();
   const now = st.ac.currentTime;
   e.apply(mix(i, st.mix), now);
-  const ev = detectWalk(st.walkMemory, o, st.walkEvents);
+  const ev = detectWalk(st.walkMemory, o, st.walkEvents, v.place || null);
   if (!(v.warp > 0 && v.warp <= 2)) return;   // moments are for a clock near real time
   const t = now + 0.005, span = Math.min(0.1, Math.max(0.005, ctx.dt || 1 / 60));
   for (let k = 0; k < ev.steps; k++) e.step(t + ev.stepAt[k] * span, ev.surface, ev.stepSide[k], ev.stepWeight);
@@ -515,7 +536,13 @@ function playWalk(ctx, walk) {
     }
   }
   if (ev.hatch) e.hatch(t, true);
-  if (open) bells(ctx.s, o.s, o.c, walkersRight(v.look.heading), t); else st.struck = NaN;
+  // out of the air by the mast: the place is left below, and what goes on being heard is one's own breath, and the heart
+  const w = winded(open ? o.breath : 1, st.wind);
+  if (w.hard > 0) {
+    if (!(st.breathAt > now)) { const one = 60 / w.breaths; e.breathe(t, true, w.hard, 0.42 * one); e.breathe(t + 0.48 * one, false, w.hard, 0.44 * one); st.breathAt = now + one; }
+    if (!(st.heartAt > now)) { e.heart(t, w.hard); st.heartAt = now + 60 / w.beats; }
+  }
+  if (open) { bells(ctx.s, o.s, o.c, walkersRight(v.look.heading), t); calls(t, span); } else st.struck = NaN;
   // the craft beside the walker, cooling
   const lived = st.simT >= 0 ? ctx.s.t - st.simT : 0, passed = lived > 0 && lived <= 1 ? lived : 0;
   st.simT = ctx.s.t;
@@ -533,9 +560,10 @@ function playWalk(ctx, walk) {
 }
 
 // The floor under the ball where it came down: the plan's surface there.
+const LANDS = { deck: 'deck', town: 'paving', house: 'paving', beach: 'gravel', water: 'water' };
 function ballSurface(o) {
-  const th = Math.atan2(o.ballX, o.ballZ);
-  return underfoot(2, (th < 0 ? th + 2 * Math.PI : th) * RING.floor, o.ballY);
+  const th = Math.atan2(o.ballX, o.ballZ), s = (th < 0 ? th + 2 * Math.PI : th) * RING.floor;
+  return o.open > 0.5 ? LANDS[LAND_PLAN.kindAt(s, o.ballY)] || 'grass' : underfoot(2, s, o.ballY);
 }
 
 // A frame that another part of the page draws whole (the walk inside the Ring) never reaches update(): this

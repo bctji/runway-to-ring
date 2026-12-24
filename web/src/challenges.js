@@ -3,6 +3,8 @@
 // nothing in it: its notes (run) are its own, and it goes by the flight's clock, so the same flight has the same score.
 // challenges-view.js shows them; the best of each is kept in the browser. MIT.
 
+import { DOT } from './autoland-hud.js';
+import { Flown } from './autoland-score.js';
 import { AUTO, RING } from './core.js';
 import { DECK_V, padName, verdictText as deckWords } from './deck-hud.js';
 import { DPH, VERDICT, hitText } from './dock-hud.js';
@@ -49,7 +51,7 @@ export function through(gate, a, b) {
 //   begin(now): the judge's notes;
 //   watch(run, now): null while it goes on, or how it ended: { points, parts: [[words, points, most], ...] } or { lost: why };
 //   line(run, now): how it goes, in a line.
-// now: { s, dock, deck, ret }, the core's readouts.
+// now: { s, dock, deck, ret, al }, the core's readouts.
 export const CHALLENGES = [
   {
     id: 'dock', name: 'Dock by hand', scene: SCENE.port, par: 240, art: 'touch',
@@ -73,6 +75,33 @@ export const CHALLENGES = [
       return { parts };
     },
     line: (run, { dock }) => `${dock.gap.toFixed(1)} m to go · closing ${dock.closing.toFixed(2)} m/s · off ${Math.hypot(dock.offY, dock.offZ).toFixed(2)} m`,
+  },
+  {
+    // judged as the display judges any approach (autoland-score.js): by place, not by time, and by the touch
+    id: 'path', name: 'Down the glide path', scene: SCENE.approach, par: 0, art: 'band',
+    goal: 'Take it from the autoland at the fix, two hundred metres up in the open Ring, and fly the gates down to the pad.',
+    press: { key: 'W S A D · = −', touch: 'the stick · THR' },
+    begin: ({ deck }) => ({ tdT: deck.tdT, flown: new Flown() }),
+    watch(run, { s, deck, dock, al }) {
+      if (s.crashed > 0) return { lost: Math.round(deck.tdVerdict) === DECK_V.crashed && deck.tdT !== run.tdT ? deckWords(deck) : dock.hit > 0 ? hitText(dock) : 'The craft is lost' };
+      if (deck.tdT === run.tdT) { run.flown.see(al, true); return null; }
+      const r = run.flown.result(deck);
+      if (!r || r.at[0].s < 1500) return { lost: 'Down, but the path was hardly flown: the gates are the way to the pad' };
+      const { got, gates, touch, worst } = r, part = (words, n, most) => [words, Math.round(10 * n), most];
+      return {
+        parts: [
+          part(`${gates.clean} of ${gates.flown} gates, ${worst.dots.toFixed(1)} dots off at the most`, got.path, 600),
+          part(`down at ${touch.sink.toFixed(2)} m/s`, got.sink, 140),
+          part(`drifting ${touch.drift.toFixed(2)} m/s`, got.drift, 80),
+          part(`${touch.off.toFixed(1)} m from the middle`, got.off, 120),
+          part(`${touch.tilt.toFixed(1)}° off level`, got.tilt, 60),
+        ],
+      };
+    },
+    line(run, { al }) {
+      const dots = (v, dot, plus, minus) => (Math.abs(v) < 0.2 * dot ? '' : `${Math.abs(v).toFixed(0)} m ${v > 0 ? plus : minus}`), off = [dots(al.gs, DOT.gs, 'high', 'low'), dots(al.loc, DOT.loc, 'left', 'right')].filter(Boolean);
+      return `${fmtDistance(Math.max(0, al.toGo))} to go · ${al.height.toFixed(0)} m up · ${off.join(', ') || 'on the path'}`;
+    },
   },
   {
     id: 'pad', name: 'Over to pad 3', scene: SCENE.hover, par: 60, pad: 2, art: 'over',

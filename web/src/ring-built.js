@@ -164,7 +164,7 @@ const SHADE_FRAGMENT = /* glsl */ `
   void main() {
     vec3 up = upAt(vPos);
     float d = length(max(abs(vAt) - 0.5 * vSize.xy, 0.0)), foot = length(vec2(dFdx(vAt.x), dFdy(vAt.x))) + length(vec2(dFdx(vAt.y), dFdy(vAt.y)));
-    float open_ = 1.0 - 0.42 * exp(-d * 0.75), shade = 0.0;
+    float open_ = 1.0 - 0.42 * sq(1.0 - clamp(d / 3.0, 0.0, 1.0)), shade = 0.0;
     if (vWay.z > 0.03) {
       // the way to the Sun, by its height t: between the walls, and under both slopes of the roof
       vec2 u = vWay.xy / vWay.z, a = (-0.5 * vSize.xy - vAt) / (abs(u) + 1e-4) * sign(u + 1e-6), b = (0.5 * vSize.xy - vAt) / (abs(u) + 1e-4) * sign(u + 1e-6);
