@@ -254,7 +254,7 @@ export const fx = {
   // What is left in the sky: the trail in cold air, the wing's vortices streaming on, the tips' threads, an entry's fire.
   strands(ctx, { t, air, damp, gas, mist, glow, day, inRing, lived }) {
     const s = ctx.core.s, P = ctx.P, axes = ctx.axes, R = this.parts.ribbons, white = [0, 1, 2].map((k) => 0.27 * day.sun[k] + 0.32 * day.sky[k]);
-    const cold = inRing ? { forms: 0, lasts: 0 } : contrail(air.T, air.p, damp), pull = tipPull(s.g, s.mass, air.rho, s.tas, air.p), thread = inRing ? 0 : veil(condensed(air.T, air.p, damp, 1 - pull));
+    const cold = inRing ? { forms: 0, lasts: 0 } : contrail(air.T, air.p, damp), pull = s.onGround > 0.5 ? 0 : tipPull(s.g, s.mass, air.rho, s.tas, air.p), thread = inRing ? 0 : veil(condensed(air.T, air.p, damp, 1 - pull));
     const flow = flowPast(s.alpha, s.beta), away = add(add(scale(axes.fwd, flow[0]), scale(axes.down, -flow[1])), scale(axes.right, flow[2]));
     const at = (p) => atCraft(P, axes, p), far = (q) => ctx.rel(q.p);
     // lay each strand's newest point and take its points to draw; `make` turns one, by its age, into what is drawn
