@@ -17,7 +17,7 @@ constexpr double RANGE_OUT = 31000;                      // m from the middle: b
 // it began. The line is a river's, but over the pass. It is drawn toward these places and not through them (a cubic B-spline), so that its bends are
 // as even as a flight's: none tighter than some nine hundred metres. Each place's height is the water's (or the ground's), its floor half as wide as the
 // valley's level ground, its rim how high over the water the walls of an inner gorge go, and over how far, before the mountain leans back.
-struct RangePlace { double x, y, z, floor, rim, run; };
+struct RangePlace { double x, y, z, floor, rim, run, fall = 0; };   // fall: 1 where the water comes down all at once on the way to the next place
 const RangePlace RANGE_WAY[] = {
     // the broad valley, north along its river
     {9080, -6240, 284, 900, 0, 0},
@@ -32,19 +32,19 @@ const RangePlace RANGE_WAY[] = {
     {7770, 2620, 338, 482, 195, 204},
     {7670, 3610, 346, 378, 287, 208},
     // the narrows, and the gorge: four bends of nine hundred metres
-    {7370, 4630, 357, 263, 426, 185},
-    {8040, 5440, 372, 167, 567, 147},
-    {8660, 6280, 395, 157, 595, 137},
-    {8270, 7350, 418, 148, 623, 128},
-    {7220, 7550, 441, 144, 635, 123},
-    {6220, 7510, 463, 142, 641, 120},
-    {5390, 8240, 486, 141, 647, 116},
-    {5430, 9280, 509, 141, 641, 116},
-    {5620, 10280, 531, 142, 625, 117},
-    {4860, 11150, 553, 144, 609, 119},
-    {3820, 10920, 575, 150, 570, 127},
-    {2990, 10240, 599, 162, 497, 146},
-    {1990, 10580, 619, 247, 351, 184},
+    {7370, 4630, 357, 263, 426, 250},
+    {8040, 5440, 372, 167, 567, 257},
+    {8660, 6280, 395, 157, 595, 240},
+    {8270, 7350, 418, 148, 623, 224},
+    {7220, 7550, 441, 144, 635, 215},
+    {6220, 7510, 463, 142, 641, 210},
+    {5390, 8240, 486, 141, 647, 203},
+    {5430, 9280, 509, 141, 641, 203},
+    {5620, 10280, 531, 142, 625, 205},
+    {4860, 11150, 553, 144, 609, 208},
+    {3820, 10920, 575, 150, 570, 222},
+    {2990, 10240, 599, 162, 497, 197},
+    {1990, 10580, 621, 190, 420, 230, 1},
     // the lake, behind its sill
     {1030, 10800, 700, 443, 207, 243},
     {10, 10830, 700, 517, 164, 254},
@@ -98,6 +98,9 @@ const RangePlace RANGE_OUTLET[] = {
 };
 const int RANGE_OUTLET_PLACES = sizeof RANGE_OUTLET / sizeof RANGE_OUTLET[0];
 constexpr double RANGE_START_X = 13050, RANGE_START_Y = -13060, RANGE_AHEAD_X = 9500, RANGE_AHEAD_Y = -7700;   // m: where a flight through it starts, in the valley's mouth, and what it flies at
-constexpr double RANGE_LAKE = 700;                       // m: the lake's water
+constexpr double RANGE_LAKE = 700;                       // m: the lake's water; it leaves over a horseshoe of falls into the head of the gorge
+// The rivers run along the Way's line, or where the floor is wide wander to either side of it: one from the glacier's foot by way of the lake and
+// the gorge down to the broad valley, and one from under the pass down the long valley, which leaves the line where that bends, to meet the first.
+constexpr double RANGE_SNOUT = 35300, RANGE_SPRING = 40700, RANGE_MEET = 56300;   // m along the Way
 
 }   // namespace oc

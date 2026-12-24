@@ -212,7 +212,7 @@ void theSameLand() {
     for (size_t k = 0; k < all; ++k) if (t[k] > top) { top = t[k]; at = k; }
     const unsigned land = hashOf(t, all * sizeof(short));
     unsigned net = 2166136261u;
-    for (int k = 0; k < 400; ++k) { Dice d(9000 + k); const int i = (int)d(110, 400), j = (int)d(110, 400); net = hashOf(oc_range_tile(i, j), sizeof(float) * 2 * (OC_RANGE_TILE + 1) * (OC_RANGE_TILE + 1), net); }
+    for (int k = 0; k < 400; ++k) { Dice d(9000 + k); const int i = (int)d(110, 400), j = (int)d(110, 400); net = hashOf(oc_range_tile(i, j), sizeof(float) * OC_RANGE_TOLD * (OC_RANGE_TILE + 1) * (OC_RANGE_TILE + 1), net); }
     std::printf("  unpacked in %.0f ms; its top %.0f m, at %.0f, %.0f; the table %08x, the net %08x\n", ms, top / (double)OC_RANGE_UNITS, ((double)(at % OC_RANGE_TABLE) - OC_RANGE_TABLE / 2) * 32, ((double)(at / OC_RANGE_TABLE) - OC_RANGE_TABLE / 2) * 32, land, net);
     CHECK(top > 2900 * OC_RANGE_UNITS && top < OC_RANGE_TOP_M * OC_RANGE_UNITS, "%.0f m", top / (double)OC_RANGE_UNITS);
     CHECK(land == LAND && net == NET, "another land than was written down: %08x %08x", land, net);
@@ -237,8 +237,9 @@ void oneSurface() {
         if (std::hypot(x, y) > 30900) continue;
         const double had = oc::rangeGround(x, y);
         const int i = (int)u, j = (int)v;
-        const float* h = oc_range_tile(i / OC_RANGE_TILE, j / OC_RANGE_TILE) + 2 * ((j % OC_RANGE_TILE) * (OC_RANGE_TILE + 1) + i % OC_RANGE_TILE);
-        const double s = u - i, t = v - j, sw = h[0], se = h[2], nw = h[2 * (OC_RANGE_TILE + 1)], ne = h[2 * (OC_RANGE_TILE + 1) + 2];
+        const int T = OC_RANGE_TOLD;
+        const float* h = oc_range_tile(i / OC_RANGE_TILE, j / OC_RANGE_TILE) + T * ((j % OC_RANGE_TILE) * (OC_RANGE_TILE + 1) + i % OC_RANGE_TILE);
+        const double s = u - i, t = v - j, sw = h[0], se = h[T], nw = h[T * (OC_RANGE_TILE + 1)], ne = h[T * (OC_RANGE_TILE + 1) + T];
         const double is = s >= t ? sw + (se - sw) * s + (ne - se) * t : sw + (nw - sw) * t + (ne - nw) * s;
         off = std::fmax(off, std::fabs(is - had));
         CHECK(oc::rangeGround(x, y) == had, "the piece kept has another ground than the place alone: %.6f, %.6f", oc::rangeGround(x, y), had);

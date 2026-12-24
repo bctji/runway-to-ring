@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { three } from './frames.js';
 import { RANGE, SQUARES, choose } from './range-land.js';
+import { RangeLight } from './range-light.js';
 import { RANGE_FRAGMENT, RANGE_VERTEX, WINDOW } from './range-shade.js';
 
 export const SPLIT = 4000;                       // m ahead of the eye: nearer is drawn among the near things
@@ -29,17 +30,22 @@ function square() {
   return { pos: new Float32Array(pos), idx: new Uint16Array(idx) };
 }
 
-const byte = (s) => { const q = Math.sign(s) * Math.sqrt(Math.min(1, Math.abs(s) / 4)); return Math.round(127.5 + 127.5 * q); };   // a slope, by the root, 4 to 1 at the ends
+const share = (v) => Math.round(127.5 + 127.5 * Math.min(1, Math.max(-1, v)));
+const byte = (s) => { const q = Math.sign(s) * Math.sqrt(Math.min(1, Math.abs(s) / 5)); return Math.round(127.5 + 127.5 * q); };   // a slope, by the root, 5 to 1 at the ends
 
 export class RangeView {
-  constructor(land, uniforms) {
+  constructor(land, uniforms, quality) {
     this.land = land;
-    const n = RANGE.table, a = land.table, slopes = new Uint8Array(n * n * 4), per = 1 / (2 * RANGE.cell * RANGE.units);
+    this.tier = { low: { side: 1024, near: 1.4, water: 0 }, medium: { side: 2048, near: 2, water: 1 }, high: { side: 2048, near: 2.6, water: 1 }, ultra: { side: 2048, near: 3.2, water: 1 } }[quality] || { side: 2048, near: 2, water: 1 };
+    const n = RANGE.table, a = land.table, clip = (v) => (v < 0 ? 0 : v >= n ? n - 1 : v), slopes = new Uint8Array(n * n * 4), per = 1 / (2 * RANGE.cell * RANGE.units);
     for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k += 4) {
       const c = j * n + i;
       slopes[k] = byte((a[i < n - 1 ? c + 1 : c] - a[i > 0 ? c - 1 : c]) * per);
       slopes[k + 1] = byte((a[j < n - 1 ? c + n : c] - a[j > 0 ? c - n : c]) * per);
-      slopes[k + 3] = 255;
+      // a hollow or a rib, by what lies two and five places off
+      const up = clip(j + 2) * n, dn = clip(j - 2) * n, up5 = clip(j + 5) * n, dn5 = clip(j - 5) * n, h = a[c];
+      slopes[k + 2] = share(((a[j * n + clip(i + 2)] + a[j * n + clip(i - 2)] + a[up + i] + a[dn + i] - 4 * h) / 110 + (a[j * n + clip(i + 5)] + a[j * n + clip(i - 5)] + a[up5 + i] + a[dn5 + i] - 4 * h) / 380) / RANGE.units);
+      slopes[k + 3] = land.wet[c] + 128;
     }
     const table = new THREE.DataTexture(a, n, n, THREE.RedIntegerFormat, THREE.ShortType);
     Object.assign(table, { name: 'orbit.range.table', internalFormat: 'R16I', minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false, unpackAlignment: 2, needsUpdate: true });
@@ -51,6 +57,7 @@ export class RangeView {
     const fine = new THREE.DataTexture(new Uint8Array(WINDOW * WINDOW * 4), WINDOW, WINDOW, THREE.RGBAFormat, THREE.UnsignedByteType);
     Object.assign(fine, { name: 'orbit.range.fine', minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, generateMipmaps: false, needsUpdate: true });
     this.textures = { table, mapped, corners, fine };
+    this.light = new RangeLight(table, this.tier.side);
     this.patch = {
       corners: Object.assign(new THREE.DataTexture(new Float32Array(RANGE.tile ** 2 * 2), RANGE.tile, RANGE.tile, THREE.RGFormat, THREE.FloatType), { internalFormat: 'RG32F' }),
       fine: new THREE.DataTexture(new Uint8Array(RANGE.tile ** 2 * 4), RANGE.tile, RANGE.tile, THREE.RGBAFormat, THREE.UnsignedByteType),
@@ -59,13 +66,14 @@ export class RangeView {
     this.shared = {
       ...uniforms, uTable: { value: table }, uWindow: { value: corners }, uSlopes: { value: mapped }, uFine: { value: fine },
       uEyeAt: { value: new THREE.Vector2() }, uEyeOff: { value: new THREE.Vector2() }, uEyeH: { value: 0 }, uAxes: { value: new THREE.Matrix3() },
-      uNear: { value: 2 }, uFade: { value: new THREE.Vector2(...FADE) },
+      uNear: { value: 2 }, uFade: { value: new THREE.Vector2(...FADE) }, uClock: { value: 0 }, uMist: { value: new THREE.Vector3(4.2e-5, 300, 260) },
+      uCraftAt: { value: new THREE.Vector3() }, uCraftAxes: { value: new THREE.Matrix3() }, uPlan: { value: null }, uCraftOn: { value: 0 }, ...this.light.reads,
     };
     this.far = new THREE.Scene();
     this.under = this.piece('orbit.range.far', [SPLIT * 0.97, 1e9]);
     this.close = this.piece('orbit.range.near', [0, SPLIT]);
     this.far.add(this.under);
-    this.near = 2;
+    this.near = this.tier.near;
     this.frustum = new THREE.Frustum();
     this.tmp = { m: new THREE.Matrix4(), s: new THREE.Sphere() };
     this.count = { pieces: 0, triangles: 0, made: 0 };
@@ -80,7 +88,7 @@ export class RangeView {
     g.setAttribute('node', node);
     g.instanceCount = 0;
     const m = new THREE.ShaderMaterial({
-      vertexShader: RANGE_VERTEX, fragmentShader: RANGE_FRAGMENT, uniforms: { ...this.shared, uCut: { value: new THREE.Vector2(...cut) } }, side: THREE.FrontSide,
+      vertexShader: RANGE_VERTEX, fragmentShader: RANGE_FRAGMENT, uniforms: { ...this.shared, uCut: { value: new THREE.Vector2(...cut) } }, side: THREE.FrontSide, defines: { WATER: this.tier.water },
       transparent: true, depthWrite: true, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
     });
     const mesh = new THREE.Mesh(g, m);
@@ -101,14 +109,15 @@ export class RangeView {
       this.wants.sort((a, b) => b[2] - a[2]);   // the nearest last, to be taken off the end
     }
     while (this.wants.length && performance.now() - began < budget) {
-      const [i, j] = this.wants.pop(), h = this.land.tile(i, j), W = T + 1, c = this.patch.corners.image.data, f = this.patch.fine.image.data;
+      const [i, j] = this.wants.pop(), h = this.land.tile(i, j), W = T + 1, N = RANGE.told, R = N * W, c = this.patch.corners.image.data, f = this.patch.fine.image.data;
       for (let q = 0, k = 0; q < T; q++) for (let p = 0; p < T; p++, k++) {
-        const o = (q * W + p) * 2;
+        const o = (q * W + p) * N, e = h[o + N] - h[o], g = h[o + R] - h[o];
         c[2 * k] = h[o];
         c[2 * k + 1] = h[o + 1];
-        f[4 * k] = byte((h[o + 2] - h[o] + h[o + 2 * W + 2] - h[o + 2 * W]) / (2 * RANGE.net));
-        f[4 * k + 1] = byte((h[o + 2 * W] - h[o] + h[o + 2 * W + 2] - h[o + 2]) / (2 * RANGE.net));
-        f[4 * k + 3] = 255;
+        f[4 * k] = byte((e + h[o + R + N] - h[o + R]) / (2 * RANGE.net));
+        f[4 * k + 1] = byte((g + h[o + R + N] - h[o + N]) / (2 * RANGE.net));
+        f[4 * k + 2] = share((e + g - (p > 0 ? h[o] - h[o - N] : e) - (q > 0 ? h[o] - h[o - R] : g)) / 5);   // a crease or an edge
+        f[4 * k + 3] = Math.max(0, Math.min(255, Math.round(h[o + 2]) + 128));
       }
       const to = new THREE.Vector2((i & (SPAN - 1)) * T, (j & (SPAN - 1)) * T);
       renderer.copyTextureToTexture(this.patch.corners, this.textures.corners, null, to);
@@ -168,11 +177,12 @@ export class RangeView {
     this.count.triangles = (na + nb) * this.shape.idx.length / 3;
   }
 
-  bytes() { return RANGE.table ** 2 * (2 + 4 * 4 / 3) + WINDOW ** 2 * 12; }
+  bytes() { return RANGE.table ** 2 * (2 + 4 * 4 / 3) + WINDOW ** 2 * 12 + this.light.bytes(); }
 
   dispose() {
     for (const m of [this.under, this.close]) { m.parent?.remove(m); m.geometry.dispose(); m.material.dispose(); }
     for (const t of Object.values(this.textures)) t.dispose();
+    this.light.dispose();
   }
 }
 
