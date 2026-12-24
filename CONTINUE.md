@@ -100,6 +100,10 @@ and the open Ring. `tools/moments.mjs` is in the tree; its baseline pictures are
 13. (2026-12-24) **Real sonic booms, every time Mach 1 is passed upward: a nose boom and a tail boom like the Space Shuttle's, that are
    heard and that look as if something went off.** `handoff/BOOM.md` has what is wanted.
 
+14. (2026-12-24) **Hands like a fighter's, not an airliner's: no limit on roll, pitch or yaw, stunts and stalls allowed, and still no way
+   to crash**, by a recovery at the last moment with go-around power. The guard is that already; the hand's law is not (80 degrees of
+   pitch, 75 of bank, 12 a second). `handoff/FREE_HANDS.md`.
+
 Still open from November: a public repository of its own, `runway-to-ring`. The owner said yes. Only the owner can create it,
 in a form that the `offer_new_repository` tool shows them; then push `orbit-standalone:main` to it.
 
