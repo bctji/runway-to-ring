@@ -92,7 +92,7 @@ Report at the first handover, at each later milestone worth merging, at once if 
 after a compaction. Scripts that measure should finish in about a minute; run independent slow checks side by side
 (four cores); never skip a check to save time.
 
-## 2 · State (2026-12-23 23:15 UTC)
+## 2 · State (2026-12-23 23:42 UTC)
 
 **Built, tested and pushed.** Everything the brief lists, and both stretch goals:
 
@@ -107,8 +107,10 @@ after a compaction. Scripts that measure should finish in about a minute; run in
 - the coach (`web/src/tv-coach.js`), 3 tests in `web/test/coach.test.mjs`;
 - README "Thrust vectoring", INVARIANTS V1 to V8 and GV1 to GV10, docs/provenance.md §1h "Thrust vectoring".
 
-Merged with origin/orbit-sketch at a2eb90a (ring-air, pads-scenes, craft-fx, sonic-boom, ring-scenery, earth); nothing newer
-there at 23:10. The hash is 7b2cae00 and `orbit_fingerprint` identical to what it was before this lane.
+**Handed over at 23:39 UTC: 1159a94**, merged with origin/orbit-sketch at 6510553 (ten lanes, the page's new front, the open Ring
+by default). The hash is 7b2cae00 and `orbit_fingerprint` identical to what it was before this lane. The integrating session had
+taken d1e8590 before the fixes below; its own state is in `CONTINUE.md`. The guard lane (`lane/guard`) builds on `tv.cpp` and has
+merged this lane's heads as they came.
 
 **The attack** (a subagent, 22:05 to 22:38) found eleven faults, seven of which lost the craft or broke a promise. All are
 fixed, each with a test that fails with the fault put back: R in the middle of a figure crashed one time in three; no way back
@@ -116,10 +118,12 @@ over 18 km; a steep climb handed over with the throttle shut; 19 g with two keys
 sliding for good if left banked; the ground left behind by the mode's camera; a bell at 28 degrees; two keys making a third at
 a low throttle; the Earth's up used in the Ring's air. INVARIANTS V3 to V8 tell each.
 
-**The gate.** On d1e8590 (before those fixes): native 300 of 300, WebAssembly 300 of 300, page 46 files of 48; the two were
-`tv` (the page not rebuilt) and `earth-half`, which fails on orbit-sketch a2eb90a itself (told to the integrating session at
-22:41, with a status; **the handover report itself is not sent yet**). On the fixed head: native and WebAssembly running at
-23:15, then the page's.
+**The gate** on 1159a94: native 347 of 347; the page's 77 files, red only in `boom-sound` and `earth-half` (both known, both
+their lanes') and once in `sound-moments` (two renders 1.02e-5 apart against 1e-5, under load; it passes alone); WebAssembly
+running at 23:42 (before the merge: 304 of 304, one of them only after its test was made to keep fewer states).
+
+**A second attack** (a subagent, from 23:20) is on what the first did not reach: the display's page, the coach, the phone, crews
+and resets in the middle of a figure, WebAssembly against native. Fix what it finds, each with a test, and hand over again.
 
 ## 3 · Facts that were measured before any change
 
@@ -169,18 +173,10 @@ see it, and runs it.
 
 ## 6 · Next
 
-1. The gate on the fixed head: `ctest --test-dir build -j3`, `ctest --test-dir build-wasm -j3`, every page test one file at a
-   time (those with a browser in one line, the rest in another).
-2. The handover report to `@parent`, under 300 words. To pass on:
-   - `core/autoland.cpp`'s own `airPush` rebuilds the force from `liftDrag`; past the burst or 20 degrees of slip it should call
-     `airForce`, as the plant now does;
-   - the crew's own take-off dips the bells' lips 0.6 m into the runway at rotation (old, GV6);
-   - craft-fx: with `gimbalRoll` the two bells differ (left minus, right plus); `core.tv` has pitch, yaw and roll;
-   - to check, then tell: sky.js puts the page's lens back every frame after boom-view.js's `pose` has narrowed it, so the view of
-     the sound barrier from the ground may be drawn at 60 degrees;
-   - touched outside the lane: internal.h, orbit_core.h (`OC_AUTO_SHOW`), orbit_core.cpp's deriv, rateLoop, stepOnce and
-     oc_auto, test_invariants.cpp, web/src/fd-view.js, core.js (`AUTO.show`), features.js (tv and showing, before ret), input.js
-     (the yaw strip's two lines, three rows of help), scenes-cards.js (F4 on the runway's card), alive.test.mjs (one row), README,
-     INVARIANTS, docs/provenance.md.
-3. Then: a second attack, on the page's side (the display, the coach, the phone), which the first did not reach.
-4. Then: the display offered in the tour, if the tour's owner wants it.
+1. The second attack's findings; then the gate again and a short report to `@parent` (session_01E4nrb6dFnatXPkspSD5nCm).
+2. Merge origin/orbit-sketch whenever it moves in a way that touches this lane.
+3. Worth doing after that: the display offered in the tour, if the tour's owner wants it; GV1's burst with a memory (one state, and
+   every flight below it still to the bit); a rotation held to 9 degrees, and then a rule for the tail at the ground (GV6).
+
+Told to the integrating session already: everything touched outside the lane; sky.js putting the page's lens back after
+boom-view.js had narrowed it (fixed here, with a test in show.test.mjs).

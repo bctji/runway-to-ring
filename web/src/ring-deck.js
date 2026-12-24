@@ -7,7 +7,7 @@
 
 import * as THREE from 'three';
 import { DECK_S0, DECK_S1, RF } from './ring-land.js';
-import { HALF, RING_LIGHT, RING_OUT } from './ring-light.js';
+import { AT_CORNERS, HALF, RING_LIGHT, RING_OUT } from './ring-light.js';
 import { DECK } from './ring-plan.js';
 import { CRAFT_REACH } from './ring-ground.js';
 import { DRAWN } from './ring-walls.js';
@@ -19,6 +19,10 @@ export const LANE = 60;                    // m: half the width of the landing l
 export const APRON = 402;                  // m from the Ring's plane: where the aprons before the hangars begin
 
 const VERTEX = /* glsl */ `
+  #if TIER == 0
+  ${AT_CORNERS}
+  ${RING_LIGHT}
+  #endif
   attribute vec2 aAt;          // m from the deck's middle along the band, m across it
   varying vec3 vPos;
   varying vec2 vAt;
@@ -26,10 +30,15 @@ const VERTEX = /* glsl */ `
     vPos = position;
     vAt = aAt;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  #if TIER == 0
+    vHaze = airLight(position, wallReach(position, ${f(HALF)}));
+    vFill = fillLight(position, upAt(position));
+  #endif
   }
 `;
 
 const FRAGMENT = /* glsl */ `
+  ${AT_CORNERS}
   ${RING_LIGHT}
   ${DRAWN}
   ${CRAFT_REACH}
@@ -50,8 +59,10 @@ const FRAGMENT = /* glsl */ `
     // the plates: 20 m square, each a shade of its own, their joints; near to, panels 2.5 m square with a fastener at each corner
     vec2 plate = floor(vec2(s, c) / 20.0);
     float tone = hash12(plate + 3.0), fine = 1.0 - smoothstep(0.05, 0.3, p1), mid = 1.0 - smoothstep(3.0, 14.0, p1);
+  #if TIER == 0
+    float stain = 0.5, worn = vnoise(vec2(s * 0.012, c * 0.02)), grit = 0.5;
+  #else
     float stain = vnoise(vec2(s * 0.006, c * 0.009) + 4.0), worn = vnoise(vec2(s * 0.04, c * 0.07)), grit = 0.5;
-  #if TIER > 0
     grit = mix(0.5, vnoise(vec2(s * 0.9, c * 1.6)), 1.0 - smoothstep(0.5, 2.0, p1));
   #endif
     vec3 albedo = vec3(0.034, 0.036, 0.0395) * (0.8 + 0.28 * stain + 0.14 * worn + 0.24 * (grit - 0.5)) * (1.0 + 0.22 * mid * (tone - 0.5));
@@ -75,7 +86,10 @@ const FRAGMENT = /* glsl */ `
   #endif
     albedo *= 1.0 - 0.75 * smoothstep(0.12, 0.45, streak);
     vec2 q = vec2(ds + 10.0, c) * vec2(ds < -10.0 ? 0.42 : 1.0, 1.0);
-    float fan = atan(c, abs(ds) + 1.0), burn = exp(-dot(q, q) / 1300.0) * (0.55 + 0.75 * vnoise(vec2(fan * 14.0 + k * 5.0, r * 0.03)));
+    float burn = exp(-dot(q, q) / 1300.0);
+  #if TIER > 0
+    burn *= 0.55 + 0.75 * vnoise(vec2(atan(c, abs(ds) + 1.0) * 14.0 + k * 5.0, r * 0.03));
+  #endif
     albedo = mix(albedo, vec3(0.012, 0.011, 0.0105), clamp(burn, 0.0, 0.85));
 
     // white: the lane's edges, the threshold's bars, the arrows before each pad, the target round it and its number
@@ -108,7 +122,7 @@ const FRAGMENT = /* glsl */ `
     albedo = mix(albedo, vec3(0.6, 0.41, 0.05), yellow * 0.85 * rub);
 
     // light: the Sun, the valley's, and by night what comes out of the open hangars and down from the aprons' masts
-    vec3 light = uSunLight * max(sunUp, 0.0) * vis + fillLight(vPos, n);
+    vec3 light = uSunLight * max(sunUp, 0.0) * vis + FILL(vPos, n);
     float ajar = hangarOpen(id, side_), out_ = ${f(HALF)} - ac;
     if (ajar > 0.5) {
       float half_ = ajar + 0.32 * out_, spill = edge(abs(bx) - half_, 5.0 + 0.4 * out_) * exp(-out_ / 48.0);
@@ -131,8 +145,8 @@ const FRAGMENT = /* glsl */ `
     float tw = (HALF * sign(rf.y) - vPos.y) / (abs(rf.y) > 1e-4 ? rf.y : 1e-4);
     vec3 w = vPos + tw * rf;
     float wr = length(w.xz), wh = RF - wr;
-    if (tw > 0.0 && wh > 0.0 && wh < 420.0) {
-      vec3 wall = vec3(0.36) * (uSunLight * max(-sign(rf.y) * uSun.y, 0.0) * wallReach(w, HALF, 20.0) + fillLight(w, vec3(0.0, -sign(rf.y), 0.0)));
+    if (fres * rough > 0.02 && tw > 0.0 && wh > 0.0 && wh < 420.0) {
+      vec3 wall = vec3(0.36) * (uSunLight * max(-sign(rf.y) * uSun.y, 0.0) * wallReach(w, HALF, 20.0) + FILL(w, vec3(0.0, -sign(rf.y), 0.0)));
       wall += uGlow * 0.8 * wallGlow(atan(w.x, w.z) * RF, wh, sign(rf.y), 2.0) * dusk(dot(upAt(w), uSun));
       colour += fres * rough * smoothstep(0.0, 60.0, wh) * (1.0 - smoothstep(330.0, 420.0, wh)) * wall;
     }
@@ -141,6 +155,7 @@ const FRAGMENT = /* glsl */ `
   }
 `;
 
+const ACROSS = [-HALF, -390, -250, -90, 90, 250, 390, HALF];   // m: where it is cut, for the light worked out at the corners (low)
 const P = (s, y, h) => { const a = s / RF, r = RF - h; return [r * Math.sin(a), y, r * Math.cos(a)]; };
 
 export function deckMesh(light, craft, around, tier) {
@@ -148,7 +163,7 @@ export function deckMesh(light, craft, around, tier) {
   const quad = (pts, ats) => { const o = pos.length / 3; for (const p of pts) pos.push(...p); for (const a of ats) at.push(...a); idx.push(o, o + 1, o + 2, o, o + 2, o + 3); };
   for (let i = 0; i < n; i++) {
     const a = DECK_S0 + ((DECK_S1 - DECK_S0) * i) / n, b = DECK_S0 + ((DECK_S1 - DECK_S0) * (i + 1)) / n;
-    quad([P(a, -HALF, 0), P(b, -HALF, 0), P(b, HALF, 0), P(a, HALF, 0)], [[a - mid, -HALF], [b - mid, -HALF], [b - mid, HALF], [a - mid, HALF]]);
+    for (let k = 0; k < ACROSS.length - 1; k++) { const y0 = ACROSS[k], y1 = ACROSS[k + 1]; quad([P(a, y0, 0), P(b, y0, 0), P(b, y1, 0), P(a, y1, 0)], [[a - mid, y0], [b - mid, y0], [b - mid, y1], [a - mid, y1]]); }
   }
   for (const [s, g] of [[DECK_S0, -1], [DECK_S1, 1]]) {   // its ends: the deck's edge, down to the water
     quad([P(s, -HALF, 0), P(s, HALF, 0), P(s, HALF, -4), P(s, -HALF, -4)], [[g * 750, -HALF], [g * 750, HALF], [g * 754, HALF], [g * 754, -HALF]]);

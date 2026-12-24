@@ -12,6 +12,8 @@ import { buildHouse, castHouse, houseSolids } from '../src/ground-house.js';
 import { birds, figure, walkers } from '../src/ground-folk.js';
 import { OpenPlace, along, runsNear } from '../src/ground-plan.js';
 import { OpenSolids } from '../src/ground-solid.js';
+import { BAY, GREATS, LEVELS, RISERS, SMALL, STEP_M, STEP_W, bayAt, buildGreat, buildLevel, buildRiser, greatAt } from '../src/ground-terrace.js';
+import { DECK_S0, DECK_S1, LAND } from '../src/ground-plan.js';
 import { SHAPES, buildBridge, buildPier, paced, quayWall, shoreLines } from '../src/ground-street.js';
 import { growClump, growTree } from '../src/ground-tree-shape.js';
 import { SPECIES } from '../src/ring-land-paint.js';
@@ -151,6 +153,44 @@ test('no tile of the open land has more solid things than the walk\'s core holds
 });
 
 const field = { at: (s, c, which) => (which === 1 ? place.wetAt(s, c) : which === 2 ? (place.quayAt(s, c) ? 1 : 0) : place.groundAt(s, c)) };
+test('the walls\' terraces: each shape whole, inside its own bay, clear of whoever walks at the wall\'s foot; a level where the next one starts', () => {
+  const shapes = [...RISERS.map((k) => [k, buildRiser]), ...LEVELS.map((k) => [k, buildLevel]), ...GREATS.map((k) => [k, buildGreat])];
+  for (const [kind, make] of shapes) for (const form of [0, 1]) {
+    const { kit, greens } = make(kind, form), l = look(kit), half = (make === buildGreat ? BAY : SMALL) / 2;
+    assert.ok(l.bad < 1e-3, `${kind} ${form}: ${(100 * l.bad).toFixed(2)} % of its faces are wound the wrong way`);
+    assert.ok(l.lo[0] > -half - 0.95 && l.hi[0] < half + 0.8, `${kind}: ${l.lo[0].toFixed(2)} to ${l.hi[0].toFixed(2)} along a bay of ${(2 * half).toFixed(2)}`);
+    for (const g of greens) assert.ok(g.slice(1).every(Number.isFinite), `${kind}: green that is nowhere`);
+    if (kind === 'stars' && make === buildRiser) {   // the passage is seen from within
+      let in_ = 0, all = 0;
+      for (let i = 0; i < kit.nv; i++) { const x = kit.pos[i * 3], y = kit.pos[i * 3 + 1] - 2.35; if (kit.pos[i * 3 + 2] > -1.2 || kit.look[i * 4] !== MAT.plaster || Math.abs(Math.hypot(x, y) - 1.95) > 0.01) continue; all++; if (x * kit.nor[i * 4] + y * kit.nor[i * 4 + 1] < 0) in_++; }
+      assert.ok(all > 100 && in_ === all, `${in_} of ${all} of its corners face the way through`);
+    }
+    if (make === buildRiser) {
+      let out = 0;
+      for (let i = 0; i < kit.nv; i++) if (kit.pos[i * 3 + 1] < 1.9) out = Math.max(out, kit.pos[i * 3 + 2]);
+      assert.ok(out < WALK.radius, `${kind}: ${out.toFixed(2)} m out from the wall at a walker's height, whose middle comes to ${WALK.radius}`);
+      assert.ok(l.hi[1] < STEP_M + 1 && l.lo[1] > -0.2, `${kind}: ${l.lo[1].toFixed(2)} to ${l.hi[1].toFixed(2)} m`);
+    } else if (make === buildLevel) assert.ok(l.lo[2] > -STEP_W - 0.01 && l.hi[2] < 0.06 && l.lo[1] > -0.01 && l.hi[1] < 4, `${kind}: from ${l.lo[2].toFixed(2)}, up to ${l.hi[1].toFixed(2)}`);
+    else assert.ok(l.hi[1] < 26.01 && l.hi[2] < 1.6, `${kind}: ${l.hi[1].toFixed(2)} up, ${l.hi[2].toFixed(2)} out`);
+  }
+});
+
+test('the walls\' feet go all the way round, but for the deck, and are the same whichever way one counts', () => {
+  const falls = place.fallsNear(0, 1e9), kinds = new Map(), mid = (DECK_S0 + DECK_S1) / 2, half = (DECK_S1 - DECK_S0) / 2;
+  let none = 0;
+  for (const side of [-1, 1]) for (let i = 0; i < 4320; i++) for (let k = 0; k < 3; k++) {
+    const b = bayAt(i, k, side, falls), s = (i + 0.5) * SMALL;
+    if (!b) { none++; assert.ok(Math.abs(along(s, mid)) < half + SMALL, `no bay at ${s.toFixed(0)}, and no deck`); continue; }
+    assert.ok(Math.abs(along(s, mid)) > half, `a terrace on the deck at ${s.toFixed(0)}`);
+    kinds.set(b.riser, (kinds.get(b.riser) || 0) + 1);
+    if (i % 97 === 0) assert.deepEqual(bayAt(i - 4320, k, side, falls), b, 'the wheel is round');
+  }
+  assert.ok(none > 0 && RISERS.every((k) => kinds.get(k) > 20), JSON.stringify([...kinds]));
+  for (const f of falls) { const i = Math.floor(((f.s % (4320 * SMALL)) + 4320 * SMALL) / SMALL) % 4320; assert.equal(bayAt(i, 0, f.side, falls)?.riser, 'wet', `the fall at ${f.s.toFixed(0)} comes down over a door`); }
+  assert.equal(Array.from({ length: 1440 }, (_, i) => greatAt(i, 1)).filter((g) => g && g.kind === 'stars').length > 100, true);
+  assert.equal(LAND, WALK.land, 'the wall starts where the core stops a walker');
+});
+
 test('a shore is one line with the land on its left; a quay\'s wall stands along it and its coping over the ground', () => {
   const lines = shoreLines(field, 700, 0, 60);
   assert.ok(lines.length >= 2, 'both banks of the canal');

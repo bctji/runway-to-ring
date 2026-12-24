@@ -8,7 +8,7 @@
 
 import * as THREE from 'three';
 import { DECK_S0, DECK_S1, EDGE, LAND, RF, ROUND, SPOKE_S, STEPS, STEP_M, STEP_W } from './ring-land.js';
-import { AIR_TOP, HALF, RING_LIGHT, RING_OUT, YOKE } from './ring-light.js';
+import { AIR_TOP, AT_CORNERS, HALF, RING_LIGHT, RING_OUT, YOKE } from './ring-light.js';
 import { DECK } from './ring-plan.js';
 import { RING } from './core.js';
 import { BAY, STOREY, STYLE, WALL_FOOT, wallCells } from './ring-wall-plan.js';
@@ -18,6 +18,10 @@ const TAU = 2 * Math.PI, TALL = RING.floor - RING.rim;   // m: a wall's height
 const PART = { wall: 0, riser: 1, tread: 2, hangar: 3, block: 4, yoke: 5, top: 6 };
 
 const VERTEX = /* glsl */ `
+  #if TIER == 0
+  ${AT_CORNERS}
+  ${RING_LIGHT}
+  #endif
   attribute vec3 aAt;          // metres along it, metres up it, which part it is
   attribute vec4 aCell;        // of a block or a stretch of the wall between two: how far along from its middle, half its width, its top, its style and own number
   attribute vec4 aBeside;      // how much further out than this the one before it stands and how high, and the one after it
@@ -43,6 +47,10 @@ const VERTEX = /* glsl */ `
     float d = length(mv.xyz);
     if (aAt.z > 0.5) mv.xyz *= 1.0 - min(5.0e-7 * d, 0.01);
     gl_Position = projectionMatrix * mv;
+  #if TIER == 0
+    vHaze = airLight(position, wallReach(position, EDGE));
+    vFill = fillLight(position, normal);
+  #endif
   }
 `;
 
@@ -84,6 +92,7 @@ export const REACH_TILE = /* glsl */ `
 `;
 
 const FRAGMENT = /* glsl */ `
+  ${AT_CORNERS}
   ${RING_LIGHT}
   ${DRAWN}
   ${REACH_TILE}
@@ -115,6 +124,7 @@ const FRAGMENT = /* glsl */ `
 
   void main() {
     float x = vAt.x, h = vAt.y, part = vAt.z;
+    if (uNearM.w > 0.0 && part < 2.5 && (part > 0.5 || h < FOOT) && distance(vPos, uNear) < uNearM.w) discard;   // the terraces and the arcade by someone on foot: ground-walls.js has them
     vec3 n = normalize(vN), up = upAt(vPos), spin = vec3(-up.z, 0.0, up.x), v = normalize(uEye - vPos);
     vec3 way = abs(n.y) > 0.5 ? spin : vec3(0.0, 1.0, 0.0);                                       // along the face
     float px = max(length(vec2(dFdx(x), dFdy(x))), 1e-3), py = max(length(vec2(dFdx(h), dFdy(h))), 1e-3), p1 = max(px, py);
@@ -190,6 +200,12 @@ const FRAGMENT = /* glsl */ `
         float sill = edge(h - 52.0, py);
         emit = vec3(1.0, 0.86, 0.66) * mix(max(night, 0.0), night, 1.0) * edge(abs(h - 51.0) - 0.4, py) * 4.0 + uGlow * 0.12 * night * (1.0 - sill);
         albedo = mix(albedo, vec3(0.62, 0.595, 0.54), sill);
+        if (h < FOOT - 1.0) {   // a gate's foot, down to the deck: dressed stone in courses, a tall door between lamps, lit from the ground
+          float q = abs(vU), door = edge(max(q - 5.0, h - 17.0), p1), leaf_ = share(vU + 5.0, 2.5, 0.0, 0.05, px);
+          albedo = vStone * wear * (0.86 + 0.12 * hash12(floor(vec2((vU + 1.7 * mod(floor(h / 2.4), 2.0)) / 3.4, h / 2.4)) + 9.0)) * (1.0 - 0.3 * max(share(h, 2.4, 0.0, 0.05, py), share(vU + 1.7 * mod(floor(h / 2.4), 2.0), 3.4, 0.0, 0.03, px)));
+          albedo = mix(albedo, vec3(0.1, 0.13, 0.15) * (1.0 - 0.4 * leaf_), door);
+          emit = lampTint(0.45) * night * (0.34 * exp(-h / 13.0) * (1.0 - 0.6 * door) + 3.0 * edge(max(abs(q - 6.6) - 0.3, abs(h - 11.0) - 1.6), p1));
+        }
       }
       // the lifts up to the yoke: two shafts of glass, lit, and their cars; the gates' long lights
       if (style > 5.5 && style < 6.5 && h > FOOT && abs(n.y) > 0.5) {
@@ -419,7 +435,7 @@ const FRAGMENT = /* glsl */ `
       nn = normalize(nn + (way * (vnoise(vec2(x * 1.3 + 5.0, h * 1.3)) - 0.5) + up * (g - 0.35)) * k * 0.9);
     }
     float lit_ = vis * shade;
-    vec3 colour = albedo * (uSunLight * max(dot(nn, uSun), 0.0) * lit_ + fillLight(vPos, nn) * (0.6 + 0.4 * shade)) + emit;
+    vec3 colour = albedo * (uSunLight * max(dot(nn, uSun), 0.0) * lit_ + FILL(vPos, nn) * (0.6 + 0.4 * shade)) + emit;
     if (part < 0.5 || (part > 1.5 && part < 3.5)) colour += albedo * uGlow * night * 0.12 * exp(-max(h - (part < 0.5 ? 24.0 : 0.0), 0.0) * 0.06);
   #if TIER > 0
     if (glass > 0.0) {   // what the glass mirrors: the Sun in one pane after another, the Earth, the lit land below
@@ -485,7 +501,7 @@ function town(G, side, tier) {
     }
     const lid = (h, nn) => G.quad([P(s0, side * c.plane, h), P(s1, side * c.plane, h), P(s1, y, h), P(s0, y, h)], nn, [[s0, 0, PART.top], [s1, 0, PART.top], [s1, d, PART.top], [s0, d, PART.top]], NONE, ALONE, c.stone);
     lid(h1, upOf(m));
-    if (!crown && tier > 0) lid(h0, upOf(m).map((x) => -x));
+    if (!crown) lid(h0, upOf(m).map((x) => -x));
   };
   for (let i = 0; i < n; i++) {
     const c = cells[i], before = cells[(i + n - 1) % n], after = cells[(i + 1) % n];
@@ -505,13 +521,14 @@ function town(G, side, tier) {
 // The walls, terraces, the deck's sides, the yokes: one mesh. around: segments round the band (quality.js, ring.around).
 export function wallMesh(light, around, tier) {
   const G = new Faces(), land = ROUND - (DECK_S1 - DECK_S0);
+  const round = Math.round(Math.max(210, around * 0.6) * (land / ROUND));   // no fewer: the chord of a longer piece leaves the floor by half a metre, and daylight shows under the terraces
   const strip = (from, to, n, f) => { for (let i = 0; i < n; i++) f(from + ((to - from) * i) / n, from + ((to - from) * (i + 1)) / n); };
   for (const side of [-1, 1]) {
     const inward = [0, -side, 0];
     const upright = (a, b, y, h0, h1, part, base = 0) => G.quad([P(a, y, h0), P(b, y, h0), P(b, y, h1), P(a, y, h1)], inward, [[a, h0 - base, part], [b, h0 - base, part], [b, h1 - base, part], [a, h1 - base, part]]);
     town(G, side, tier);
-    strip(DECK_S1, DECK_S1 + land, Math.round(around * 0.7 * (land / ROUND)), (a, b) => upright(a, b, side * EDGE, STEPS * STEP_M - 1, WALL_FOOT, PART.wall));
-    strip(DECK_S1, DECK_S1 + land, Math.round(around * (tier ? 0.6 : 0.36) * (land / ROUND)), (a, b) => {
+    strip(DECK_S1, DECK_S1 + land, round, (a, b) => upright(a, b, side * EDGE, STEPS * STEP_M - 1, WALL_FOOT, PART.wall));
+    strip(DECK_S1, DECK_S1 + land, round, (a, b) => {
       for (let k = 0; k < STEPS; k++) {
         const y0 = side * (LAND + k * STEP_W), y1 = side * (LAND + (k + 1) * STEP_W), h = STEP_M * (k + 1);
         upright(a, b, y0, k ? h - STEP_M - 0.6 : -2.5, h + 0.9, PART.riser, h - STEP_M);

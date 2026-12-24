@@ -10,13 +10,15 @@ import { SPECIES } from './ring-land-paint.js';
 
 export const WOOD = 200;                 // aLook.x of a limb, where a leaf's is its kind's number
 // The leaves there are, past the trees': each { sheet: which tree's leaves it is drawn with, leaf: its colour }
-export const GREENS = { ivy: { sheet: 'lime', leaf: [0.04, 0.085, 0.022] }, trail: { sheet: 'willow', leaf: [0.075, 0.13, 0.05] }, bloom: { sheet: 'blossom', leaf: [0.5, 0.2, 0.22] }, tuft: { sheet: 'willow', leaf: [0.12, 0.17, 0.09] }, bush: { sheet: 'shrub', leaf: [0.06, 0.11, 0.03] }, reed: { sheet: 'willow', leaf: [0.17, 0.19, 0.07] } };
+export const GREENS = { ivy: { sheet: 'ivy', leaf: [0.036, 0.078, 0.022] }, trail: { sheet: 'willow', leaf: [0.075, 0.13, 0.05] }, bloom: { sheet: 'flower', leaf: [0.5, 0.2, 0.22] }, tuft: { sheet: 'grass', leaf: [0.12, 0.17, 0.09] }, bush: { sheet: 'shrub', leaf: [0.06, 0.11, 0.03] }, reed: { sheet: 'reed', leaf: [0.12, 0.15, 0.05] } };
 export const LEAVES = [...SPECIES, ...Object.keys(GREENS)];
+export const SHEETS = [...SPECIES, 'reed', 'ivy', 'grass', 'flower'];   // the painted sheets, in their order
 
 const unit = (v) => { const l = Math.hypot(...v) || 1; return v.map((x) => x / l); };
 
-// One tree a metre tall, its foot at the origin, into a Kit. fine: 0 for near the eye, 1 for the middle distance.
-export function growTree(name, seed, fine = 0) {
+// One tree a metre tall, its foot at the origin, into a Kit. fine: 0 for near the eye, 1 for the middle distance; cards:
+// how many pieces its leaves are in, each a picture of some hundreds of them.
+export function growTree(name, seed, fine = 0, cards = fine ? 210 : 1350) {
   const k = KINDS[name], r = rng(seed), kit = new Kit(4096), row = SPECIES.indexOf(name), wood = k.pale ? [0.62, 0.6, 0.56] : [0.25, 0.245, 0.23];
   const balls = Array.from({ length: k.balls }, () => { const [x, y, z] = k.at(r); return { x, y, z, r: k.r[0] + (k.r[1] - k.r[0]) * r() }; });
   let low = 1, high = 0;
@@ -31,7 +33,7 @@ export function growTree(name, seed, fine = 0) {
     // then a way out to each clump, the nearest first, from whatever limb it is easiest to reach from: below it, and near
     const order = balls.map((b, i) => i).sort((a, b) => Math.hypot(balls[a].x, balls[a].z, balls[a].y - leader) - Math.hypot(balls[b].x, balls[b].z, balls[b].y - leader));
     for (const i of order) {
-      if (fine && i % 2) continue;
+      if (fine ? i % Math.ceil(balls.length / 34) : i % Math.ceil(balls.length / 130)) continue;   // a limb to every so many of them
       const b = balls[i];
       let best = 0, cost = Infinity;
       for (let j = 2; j < P.length; j++) {
@@ -67,15 +69,16 @@ export function growTree(name, seed, fine = 0) {
 
   // the leaves: cards about each clump, turned every way but mostly out, each corner lit as the crown's round face is
   const mid = (low + high) / 2, hang = name === 'willow';
-  const each = fine ? (k.balls > 75 ? 2 : 3) : name === 'pine' ? 15 : name === 'shrub' ? 16 : 21;
+  // as many to a clump as its share of the crown, and of a size that the crown is as closely covered however many there are
+  const area = balls.reduce((a, b) => a + b.r * b.r, 0), most = cards * (name === 'blossom' ? (fine ? 1.9 : 1.1) : name === 'pine' ? 1.1 : name === 'shrub' ? 0.5 : 1), half = Math.sqrt(((fine ? (name === 'blossom' ? 5.2 : 7.2) : 5.4) * area) / most);
   for (const b of balls) {
-    const count = Math.max(1, Math.round(each * (0.7 + 0.6 * r()))), tone = r();
+    const count = Math.max(1, Math.round(((most * b.r * b.r) / area) * (0.7 + 0.6 * r()))), tone = r();
     for (let c = 0; c < count; c++) {
       let d;
       do d = [r() * 2 - 1, r() * 2 - 1, r() * 2 - 1]; while (Math.hypot(...d) > 1 || Math.hypot(...d) < 0.05);
       d = unit(d);
       const out = fine ? 0.35 + 0.4 * r() : 0.42 + 0.68 * r(), x = b.x + d[0] * b.r * out, y = b.y + d[1] * b.r * out, z = b.z + d[2] * b.r * out;
-      const size = b.r * (fine ? 1.3 + 0.5 * r() : 0.4 + 0.24 * r()) * (hang ? 1.25 : 1);
+      const size = half * (0.8 + 0.4 * r()) * (hang ? 1.25 : 1);
       // the card's own two ways: across a random line in the plane square to a way mostly outward
       const face = unit([d[0] + (r() - 0.5) * 1.3, d[1] * 0.7 + 0.25 + (r() - 0.5) * 1.1, d[2] + (r() - 0.5) * 1.3]);
       let u = hang ? unit([-face[2], 0, face[0]]) : unit([face[1] * (r() - 0.5) - face[2] * (r() - 0.5), face[2] * (r() - 0.5) - face[0] * (r() - 0.5), face[0] * (r() - 0.5) - face[1] * (r() - 0.5)]);
@@ -107,7 +110,7 @@ export function growClump(name, seed = 5) {
     const base = kit.nv;
     [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, e]) => {
       const v = kit.vertex(x + u[0] * a * sx + w[0] * e * sy, y + u[1] * a * sx + w[1] * e * sy, z + u[2] * a * sx + w[2] * e * sy, N[0], N[1], N[2], a * 0.5 + 0.5, e * 0.5 + 0.5, Math.round(255 * open));
-      kit.look[v * 4] = kind; kit.look[v * 4 + 2] = own; kit.look[v * 4 + 3] = Math.round(255 * sway * (name === 'trail' ? (e < 0 ? 1 : 0) : e > 0 ? 1 : name === 'reed' || name === 'tuft' ? 0 : 0.5));
+      kit.look[v * 4] = kind; kit.look[v * 4 + 2] = own; kit.look[v * 4 + 3] = Math.round(255 * sway * (name === 'trail' ? (e < 0 ? 1 : 0) : e > 0 ? 1 : name === 'reed' || name === 'tuft' ? 0 : 0.5));   // what stands gives at its top, what hangs at its foot
     });
     kit.tri(base, base + 1, base + 2); kit.tri(base, base + 2, base + 3);
   };
@@ -117,8 +120,11 @@ export function growClump(name, seed = 5) {
       const a = r() * 6.283, d = 0.62 * Math.sqrt(r()), out = 0.1 + 0.3 * r(), face = name === 'ivy' ? unit([any(0.6), any(0.5) + 0.2, 1]) : unit([any(0.5), 1, any(0.5)]);
       if (name === 'ivy') card(d * Math.cos(a), d * Math.sin(a), out, face, [any(0.6), -1, 0], 0.55, 0.55, [any(0.4), 0.35, 1], 0.55 + 0.4 * out, 0.05); else card(d * Math.cos(a), out - 0.2, d * Math.sin(a), face, [any(1), 0, any(1)], 0.6, 0.6, [any(0.5), 1, any(0.5)], 0.6 + 0.4 * out, 0.05);
     }
-  } else if (name === 'trail') for (let i = 0; i < 6; i++) { const a = any(1.2); card(any(0.35), -0.85 - 0.3 * r(), 0.1 + 0.2 * r(), unit([Math.sin(a), 0.15, Math.cos(a)]), [any(0.12), 1, 0], 0.42, 1.0, [Math.sin(a), 0.5, 1], 0.8, 0.12); }
-  else if (name === 'tuft' || name === 'reed') for (let i = 0; i < 7; i++) { const a = r() * 6.283, l = name === 'reed' ? 1.1 : 0.7; card(any(0.25), l * 0.92, any(0.25), unit([Math.sin(a), 0.1, Math.cos(a)]), [any(0.35), 1, any(0.35)], l * 0.42, -l, [Math.sin(a) * 0.4, 1, Math.cos(a) * 0.4], 0.85, 0.2); }
+  } else if (name === 'trail') for (let i = 0; i < 10; i++) { const a = any(1.3), l = 0.35 + 0.75 * r(), x = any(0.55); card(x, -l * 0.92 + 0.12, 0.06 + 0.22 * r(), unit([Math.sin(a), 0.15, Math.cos(a)]), [any(0.14), 1, 0], 0.15 + 0.2 * r(), l, [Math.sin(a), 0.5, 1], 0.62 + 0.35 * r(), 0.12); }   // strands, no two as long
+  else if (name === 'tuft' || name === 'reed') for (let i = 0, n = name === 'reed' ? 9 : 7; i < n; i++) {   // pictures of blades, stood on their feet round about
+    const a = (i / n) * 6.283 + any(0.4), l = name === 'reed' ? 1.05 + 0.25 * r() : 0.6 + 0.2 * r(), out = name === 'reed' ? 0.34 * r() : 0.12 * r();
+    card(Math.cos(a) * out, l * 0.97, Math.sin(a) * out, unit([Math.sin(a), 0.06, Math.cos(a)]), [any(0.16), 1, any(0.16)], l * (name === 'reed' ? 0.5 : 0.62), l, [Math.sin(a) * 0.35, 1, Math.cos(a) * 0.35], 0.9, 0.2);
+  }
   else for (let i = 0, n = name === 'bush' ? 22 : 13; i < n; i++) {   // bushes and flowers: a ball of cards
     const p = unit([any(1), any(1) * 0.8 + 0.25, any(1)]), d = 0.45 + 0.25 * r();
     card(p[0] * d, p[1] * d * 0.85, p[2] * d, unit([p[0] + any(0.5), p[1] + any(0.4) + 0.2, p[2] + any(0.5)]), [any(1), any(1) + 0.3, any(1)], 0.46, 0.46, [p[0], p[1] + 0.35, p[2]], 0.45 + 0.4 * (p[1] * 0.5 + 0.5) + 0.15, 0.06);
@@ -135,16 +141,23 @@ const LEAF = {
   poplar: { wide: 0.44, long: 0.06, n: 620, at: (t) => Math.min(1, t * 3.4) * Math.pow(1 - t, 0.8) * 1.15 },
   pine: { needles: true, n: 120, long: 0.24 },
   birch: { wide: 0.38, long: 0.052, n: 600, at: (t) => Math.min(1, t * 3.4) * (1 - t) * 1.25 },
-  blossom: { petals: true, n: 260, long: 0.05 },
+  blossom: { petals: true, n: 150, long: 0.052, twigs: 9 },
   willow: { wide: 0.1, long: 0.12, n: 480, at: (t) => Math.sin(Math.PI * Math.pow(t, 0.8)) },
   shrub: { wide: 0.36, long: 0.055, n: 700, at: (t) => Math.pow(Math.sin(Math.PI * Math.pow(t, 0.8)), 0.7) },
+  reed: { blades: 46, long: 0.98, wide: 0.0085, heads: 7 },
+  ivy: { wide: 0.5, long: 0.075, n: 460, at: (t) => Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(t, 0.55))), 0.75) * (0.8 + 0.2 * Math.cos(t * 14)) },   // five blunt points
+  grass: { blades: 64, long: 0.95, wide: 0.007, heads: 0 },
+  flower: { petals: true, n: 34, long: 0.095, green: 330 },
 };
+
+// Marks whatever is drawn between its two calls as thick through (b: 255): a seed head, not a blade
+function k0(px, size) { const was = px.slice(); return () => { for (let k = 0; k < size * size * 4; k += 4) if (px[k] !== was[k] || px[k + 3] !== was[k + 3]) px[k + 2] = 255; }; }
 
 // The sheets, size texels square each, one after another: r how light the leaf is there, g its hue's lean to yellow, b how
 // thick (a vein, a stalk: no light through), a cover.
 export function paintLeaves(size = 256, seed = 77) {
-  const out = new Uint8Array(size * size * 4 * SPECIES.length);
-  SPECIES.forEach((name, row) => {
+  const out = new Uint8Array(size * size * 4 * SHEETS.length);
+  SHEETS.forEach((name, row) => {
     const L = LEAF[name], r = rng(seed + row * 131), o0 = row * size * size * 4, px = out.subarray(o0, o0 + size * size * 4);
     for (let i = 0; i < size * size; i++) { px[i * 4] = 120; px[i * 4 + 1] = 110; px[i * 4 + 2] = 60; px[i * 4 + 3] = 0; }
     // one leaf from (x, y) along angle a, l long, by the shape
@@ -172,11 +185,29 @@ export function paintLeaves(size = 256, seed = 77) {
         twig(x0, y0, x0 + Math.cos(a) * l, y0 + Math.sin(a) * l, 0.004);
         for (let i = 0; i < 90; i++) { const t = r(), side = r() < 0.5 ? -1 : 1; leaf(x0 + Math.cos(a) * l * t, y0 + Math.sin(a) * l * t, a + side * (0.5 + 0.5 * r()), 0.045 + 0.03 * r(), (u) => 1 - 0.7 * u, 0.055, (0.55 + 0.6 * r()) * (0.75 + 0.5 * (q / 15)), r()); }
       }
+    } else if (L.blades) {   // blades from the sheet's foot, each bowing over a little more as it goes up; and seed heads, b full
+      for (let i = 0; i < L.blades + L.heads; i++) {
+        const head = i >= L.blades, tall = L.long * (head ? 0.86 + 0.12 * r() : 0.35 + 0.6 * Math.pow(r(), 0.6)), x0 = 0.5 + 0.8 * (r() - 0.5), lean = (r() - 0.5) * (head ? 0.1 : 0.34) + (x0 - 0.5) * 0.25, bow = (r() - 0.5) * (head ? 0.04 : 0.3), steps = 9, light = 0.62 + 0.75 * r(), hue = r();
+        let x = x0, y = 0.002;
+        for (let q = 0; q < steps; q++) {
+          const t = (q + 1) / steps, nx = x0 + lean * t + bow * t * t, ny = tall * (t - 0.12 * Math.abs(bow) * t * t), l = Math.hypot(nx - x, ny - y), w = head ? 0.0035 : L.wide * (1 - 0.92 * t * t) + 0.0012;
+          leaf(x, y, Math.atan2(ny - y, nx - x), l * 1.08, () => 1, w / l, light * (0.55 + 0.6 * t), hue);
+          x = nx; y = ny;
+        }
+        if (head) {
+          const from = k0(px, size);
+          leaf(x, y - 0.13, Math.PI / 2 - lean * 0.4, 0.15, (t) => Math.pow(Math.max(0, Math.sin(Math.PI * Math.min(1, 0.06 + 0.94 * t))), 0.35), 0.085, 0.75, 1);
+          from();
+        }
+      }
     } else if (L.petals) {   // flowers in clusters, and a few leaves behind them
-      for (let i = 0; i < 90; i++) { const a = r() * 6.283, d = 0.44 * Math.sqrt(r()); leaf(0.5 + d * Math.cos(a), 0.5 + d * Math.sin(a), r() * 6.283, 0.06, (t) => Math.sin(Math.PI * t), 0.3, 0.35, 1); }
-      for (let i = 0; i < L.n; i++) {
-        const a = r() * 6.283, d = 0.41 * Math.sqrt(r()), x = 0.5 + d * Math.cos(a), y = 0.5 + d * Math.sin(a), turn = r() * 6.283, light = 0.95 + 0.5 * r();
+      for (let i = 0; i < (L.green || 90); i++) { const a = r() * 6.283, d = 0.46 * Math.sqrt(r()); leaf(0.5 + d * Math.cos(a), 0.5 + d * Math.sin(a), r() * 6.283, L.green ? 0.085 : 0.06, (t) => Math.sin(Math.PI * t), 0.3, L.green ? 0.4 + 0.75 * r() : 0.35, 1); }
+      const T = Array.from({ length: L.twigs || 0 }, (_, q) => ({ a: (q / L.twigs) * 6.283 + r() * 0.7, l: 0.3 + 0.16 * r() }));
+      for (const t of T) twig(0.5, 0.5, 0.5 + Math.cos(t.a) * t.l, 0.5 + Math.sin(t.a) * t.l, 0.004);
+      for (let i = 0; i < L.n; i++) {   // in bunches along the twigs, if there are twigs; else anywhere
+        const t = T.length ? T[i % T.length] : null, a = t ? t.a + (r() - 0.5) * 0.34 : r() * 6.283, d = t ? t.l * (0.25 + 0.75 * Math.sqrt(r())) : 0.41 * Math.sqrt(r()), x = 0.5 + d * Math.cos(a), y = 0.5 + d * Math.sin(a), turn = r() * 6.283, light = 0.95 + 0.5 * r();
         for (let p = 0; p < 5; p++) leaf(x, y, turn + (p * 6.283) / 5, L.long * 0.5, (t) => Math.pow(Math.sin(Math.PI * Math.min(1, 0.12 + 0.88 * t)), 0.6), 0.42, light * (0.9 + 0.2 * r()), 0);
+        if (L.green) leaf(x - 0.008, y, 0, 0.016, (t) => Math.sqrt(Math.max(0, 1 - (2 * t - 1) ** 2)), 0.5, 1.4, 0.45);   // its eye
       }
     } else {
       const twigs = name === 'willow' ? 9 : 11;
