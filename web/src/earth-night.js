@@ -321,7 +321,7 @@ export class Night {
     this.near.position.set(start[0], start[1], start[2]);
     const near = Math.hypot(...start) < 2.6e5 && alt < 1.6e5;
     this.near.visible = near;
-    for (const c of this.near.children) if (c.name === 'home') c.visible = dark > 0.01;
+    for (const c of this.near.children) if (c.name === 'home') c.visible = dark > 0.01 && (alt > 40 || this.share >= 0.5);   // from the ground they stand behind the trees: a phone need not send them
     // nothing is sent to be drawn that cannot show: the lamps and the storms with no night in sight, the curtains with neither
     // pole's oval over the horizon
     const dip = Math.acos(Math.min(1, RE / (RE + Math.max(0, alt)))), e = this.uniforms, up = e.uEarthC.value.clone().normalize().negate();

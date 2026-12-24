@@ -11,8 +11,9 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 
 // What blooms: light above the threshold, and no more of it than CLAMP, so the Sun's disc (thousands
-// of times white) glows without washing out the frame. NaN and infinity, which a blur would spread
-// into squares, are dropped.
+// of times white) glows without washing out the frame. It is held to that by its strongest colour, the
+// others with it: cut one by one, a low Sun's red and green came out alike, and it glowed green over the
+// grass. NaN and infinity, which a blur would spread into squares, are dropped.
 const BRIGHT = /* glsl */ `
   uniform sampler2D tDiffuse;
   uniform float luminosityThreshold;
@@ -23,7 +24,8 @@ const BRIGHT = /* glsl */ `
     vec3 c = texture2D(tDiffuse, vUv).rgb;
     float sum = c.r + c.g + c.b;
     if (isnan(sum) || isinf(sum)) c = vec3(0.0);
-    c = clamp(c, vec3(0.0), vec3(CLAMP));
+    c = max(c, vec3(0.0));
+    c *= min(1.0, CLAMP / max(max(c.r, max(c.g, c.b)), 1e-6));
     float v = dot(c, vec3(0.2126, 0.7152, 0.0722));
     gl_FragColor = vec4(c * smoothstep(luminosityThreshold, luminosityThreshold + smoothWidth, v), 1.0);
   }
