@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { AUTO, SAS } from './core.js';
 import { deckHoldMakesSense } from './deck-hud.js';
-import { HOVER, HOVER_NO, HOVER_OUT, MIDDLE, REFUSED, crewed, earthly, hoverChanges, hoverLines, hoverSays, hoverStatus, overGround } from './hover-hud.js';
+import { HOVER, HOVER_NO, HOVER_OUT, MIDDLE, REFUSED, hoverChanges, hoverLines, hoverSays, hoverStatus, overGround } from './hover-hud.js';
 import { leverBack } from './ring-fly.js';
 
 const RINGS = { r: 7, wide: 0.55, high: 0.35 };   // m: the mark, its line, and how far over the ground it lies
@@ -54,7 +54,7 @@ export const hover = {
   command(c, ctx) {
     if (c !== 'hover' && c !== 'sas5') return false;
     const s = ctx.core.read(), h = this.h;
-    if (!earthly(s, deckHoldMakesSense(s, ctx.core.dock))) return c === 'hover' ? ctx.command('sas5') || true : false;
+    if (deckHoldMakesSense(s, ctx.core.dock)) { if (c === 'hover') ctx.command('sas5'); return c === 'hover'; }
     if (h.on > 0.5 && Math.round(h.phase) !== HOVER.away) {
       const down = Math.round(h.phase) === HOVER.down;
       ctx.core.m._oc_hover(0);
@@ -63,20 +63,21 @@ export const hover = {
       ctx.say(down ? 'The hover is off: on its wheels' : 'Flying away');
       return true;
     }
-    const crew = crewed(s);
-    if (crew) { ctx.core.auto(AUTO.off); ctx.core.sas(SAS.hold); }   // one touch, whoever flies
     const hands = ctx.input.hands, was = { throttle: hands.throttle, gear: hands.gear };
     if (!(s.onGround > 0.5)) hands.gear = false;   // the hover puts the wheels out itself
-    ctx.core.controls(hands);
-    if (!ctx.core.m._oc_hover(1)) {
+    const asks = () => { ctx.core.controls(hands); const has = ctx.core.m._oc_hover(1) > 0; ctx.core.read(); return has; };
+    let has = asks();
+    if (!has && Math.round(h.why) === HOVER_NO.crew) {   // one touch, whoever flies; and the crew is let go only for a hover there will be
+      ctx.core.auto(AUTO.off);
+      ctx.core.sas(SAS.hold);
+      has = asks();
+    }
+    if (!has) {
       Object.assign(hands, was);
-      ctx.core.read();
-      if (crew) ctx.core.auto(Math.round(s.auto));
       ctx.say(REFUSED[Math.round(h.why)] || REFUSED[HOVER_NO.wreck]);
       return true;
     }
     if (ctx.input.throttleBy !== 'lever') hands.throttle = MIDDLE;
-    ctx.core.read();
     ctx.say(hoverSays(h, s.onGround > 0.5, this.touch));
     return true;
   },

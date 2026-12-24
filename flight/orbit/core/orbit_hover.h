@@ -30,7 +30,7 @@ enum {   /* what it is doing */
 };
 enum {   /* why it would not, or let go */
     OC_HOVER_NO_NONE = 0,
-    OC_HOVER_NO_CREW = 1,    /* a crew has the craft */
+    OC_HOVER_NO_CREW = 1,    /* a crew has the craft, and nothing else is in the way */
     OC_HOVER_NO_PROP = 2,    /* nothing to burn */
     OC_HOVER_NO_HIGH = 3,    /* over OC_HOVER_TOP_M */
     OC_HOVER_NO_RING = 4,    /* at the Ring: its floor's own hold is there for that */
@@ -58,7 +58,7 @@ enum {
     OC_HOVER_LASTS,         /* s it can hold with what is in the tank */
     OC_HOVER_NEAR,          /* 1 while something solid has slowed it */
     OC_HOVER_LEVER,         /* m/s of climb the lever asks */
-    OC_HOVER_WAITS,         /* 1 while the lever, wherever that stood when the hover took the craft, has not been through its middle yet, and asks nothing */
+    OC_HOVER_WAITS,         /* 1 while the lever, wherever that stood when the hover took the craft, has not been through its middle yet, and asks nothing; 2 on its wheels, while the swivel is still going down: until then nothing lifts it */
     OC_HOVER_HEADING,       /* degrees from north, right: the way it keeps its nose, on the level */
     OC_HOVER_BEARS,         /* 1 while wheels could stand on what is under it: water does not bear them */
     OC_HOVER_COUNT

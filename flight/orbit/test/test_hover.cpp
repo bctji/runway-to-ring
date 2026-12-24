@@ -252,6 +252,26 @@ void aTapIsANudge() {
     }
 }
 
+// Over the platform's landing deck in the Gulf, or so far to the side of it, at a stand, and nobody's yet.
+void overTheDeck(double east, double north, double high, double prop, double heading) {
+    oc_reset(LAT, LON, HDG);
+    oc_scene(OC_SCENE_GULF);
+    oc_auto(OC_AUTO_OFF);
+    oc_hands(OC_HANDS_FREE);
+    oc_guard(1);
+    const double t = oc::timeOf(g), a = OC_GULF_SHORE_DEG * D2R, along = OC_RIG_DECK_ALONG_M;
+    const V3 up = oc::unit(oc::earthFixed(oc::seaPlace(along * std::sin(a) + east, along * std::cos(a) + north), -t)), e = oc::unit(oc::cross(V3{0, 0, 1}, up)), n = oc::cross(up, e);
+    const V3 ahead = n * std::cos(heading) + e * std::sin(heading), right = oc::cross(ahead, up);
+    g.r = up * (oc::RE + high);
+    g.v = oc::cross(V3{0, 0, oc::WE}, g.r);
+    g.q = oc::fromAxes(ahead, right, up * -1.0);
+    g.w = {0, 0, 0};
+    g.prop = prop;
+    g.nozzle = 88 * D2R;
+    g.thr = 0.7;
+    oc::writeOut();
+}
+
 // Its mark on the ground is where it will stand, from the moment the stick is let go.
 void whereItSaysItWillStand() {
     double worst = 0;
@@ -271,6 +291,18 @@ void whereItSaysItWillStand() {
         CHECK(goes().level < 0.1, "and still goes at %.2f m/s", goes().level);
     }
     std::printf("  let go at anything up to twenty metres a second it stands within %.1f m of its mark\n", worst);
+    // and that is straight under it, high up and far from the start point too, where down is not the site's down
+    double beside = 0;
+    for (double high : {40.0, 3000.0}) for (int far = 0; far < 2; ++far) {
+        if (far) overTheDeck(0, 900, high, 15000, 0); else if (!held(high, 15000)) { CHECK(false, "no hold"); return; }
+        oc_hover(1);
+        fly(12);
+        const V3 under = oc::unit(g.r) * (oc::norm(g.r) - hover(OC_HOVER_HEIGHT)), is = oc::sitePos(under, oc::timeOf(g));
+        const double off = std::hypot(is.x - hover(OC_HOVER_SPOT_E), is.y - hover(OC_HOVER_SPOT_N));
+        beside = std::fmax(beside, off);
+        CHECK(hover(OC_HOVER_PHASE) == OC_HOVER_HOLD && off < 0.3, "%s, %.0f m up: its mark is %.1f m from under it", far ? "over the Gulf" : "at the field", high, off);
+    }
+    std::printf("  standing, it has its mark under it within %.2f m, at 40 m and at 3 km, at the field and over the Gulf\n", beside);
 }
 
 // The pedals turn the nose, over the same spot, and it stops when they are let go.
@@ -332,6 +364,17 @@ void setDownAndOffAgain() {
         std::printf("  %.1f t%s: down from 60 m after %.0f s at %.2f m/s, %.2f m from its spot; and up again, %.0f m in five seconds\n", (oc::M_DRY + prop) / 1000, i > 2 ? " in a wind" : "", down, sinks, apart(at, stood), alt() - from);
         CHECK(alt() - from > 8 && hover(OC_HOVER_PHASE) == OC_HOVER_HOLD, "%.1f m, part %.0f", alt() - from, hover(OC_HOVER_PHASE));
     }
+    // And from the runway, where a flight begins: full, its swivel aft. With the lever up from the first moment it waits for the swivel, and goes straight up.
+    oc_reset(LAT, LON, HDG);
+    oc_auto(OC_AUTO_OFF);
+    CHECK(g.onGround && oc_hover(1) == 1 && hover(OC_HOVER_PHASE) == OC_HOVER_DOWN, "not on its wheels, or refused");
+    step({});
+    CHECK(hover(OC_HOVER_WAITS) == 2, "it does not say that it waits: %.0f", hover(OC_HOVER_WAITS));
+    const V3 at = place();
+    double t = 0, high = -1, rolled = 0;
+    fly(25, {0, 0, 0, 1}, [&] { t += OC_DT; if (high < 0 && alt() > 10) high = t; rolled = std::fmax(rolled, apart(at, place())); });
+    std::printf("  from the runway, full: ten metres up after %.0f s, never more than %.2f m from where it stood\n", high, rolled);
+    CHECK(high > 0 && high < 16 && rolled < 0.5 && !g.crashed, "%.1f s, %.1f m", high, rolled);
 }
 
 // A deck that heaves five metres from its lowest to its highest in nine seconds, and shudders: it comes down on it no harder than on the ground, stands on it, and lifts off.
@@ -517,24 +560,6 @@ void overTheGreatWave() {
 
 // The platform in the Gulf (orbit_rig.h): out of a hold over it down onto its deck, which bears wheels as the ground does, with the quarters a wall beside it; any keys about it for a
 // while and nothing touched; and off it again before the great wave takes it.
-void overTheDeck(double east, double north, double high, double prop, double heading) {
-    oc_reset(LAT, LON, HDG);
-    oc_scene(OC_SCENE_GULF);
-    oc_auto(OC_AUTO_OFF);
-    oc_hands(OC_HANDS_FREE);
-    oc_guard(1);
-    const double t = oc::timeOf(g), a = OC_GULF_SHORE_DEG * D2R, along = OC_RIG_DECK_ALONG_M;
-    const V3 up = oc::unit(oc::earthFixed(oc::seaPlace(along * std::sin(a) + east, along * std::cos(a) + north), -t)), e = oc::unit(oc::cross(V3{0, 0, 1}, up)), n = oc::cross(up, e);
-    const V3 ahead = n * std::cos(heading) + e * std::sin(heading), right = oc::cross(ahead, up);
-    g.r = up * (oc::RE + high);
-    g.v = oc::cross(V3{0, 0, oc::WE}, g.r);
-    g.q = oc::fromAxes(ahead, right, up * -1.0);
-    g.w = {0, 0, 0};
-    g.prop = prop;
-    g.nozzle = 88 * D2R;
-    g.thr = 0.7;
-    oc::writeOut();
-}
 void ontoThePlatform() {
     for (double prop : {6000.0, 30000.0}) {
         overTheDeck(0, 0, 95, prop, OC_GULF_SHORE_DEG * D2R + PI / 2);
@@ -552,7 +577,7 @@ void ontoThePlatform() {
         std::printf("  %.1f t: down on the deck, %.1f m from its middle, at %.1f m; off it, and the wave of %.0f m under it, %.0f m under its middle; the platform is gone: %.0f\n", (oc::M_DRY + prop) / 1000, off, stood, crest, least, oc_rig_out()[OC_RIG_GONE]);
         CHECK(!g.crashed && crest > 90 && least > 6 && oc_rig_out()[OC_RIG_GONE] == 1, "crashed %d, %.1f m", g.crashed, least);
     }
-    int crashed = 0, stood = 0;
+    int crashed = 0;
     double least = 1e9;
     for (int i = 0; i < 12; ++i) {
         Dice d(5000 + i);
@@ -560,11 +585,11 @@ void ontoThePlatform() {
         if (offTheTowers() < 15) continue;
         oc_wind(i, i % 3);
         oc_hover(1);
-        anyKeys(d, 75, [&] { if (hover(OC_HOVER_PHASE) == OC_HOVER_DOWN) ++stood; else if (hover(OC_HOVER_HEIGHT) > 6) least = std::fmin(least, offTheTowers()); });
+        anyKeys(d, 75, [&] { if (hover(OC_HOVER_PHASE) != OC_HOVER_DOWN && hover(OC_HOVER_HEIGHT) > 6) least = std::fmin(least, offTheTowers()); });
         crashed += g.crashed;
         CHECK(!g.crashed, "flight %d struck something, part %.0f, %.0f m over the sea", i, hover(OC_HOVER_PHASE), alt());
     }
-    std::printf("  a quarter of an hour of any keys about it: %d crashed, no wall nearer than %.1f m but the deck under it, on that for %.0f s\n", crashed, least, stood * OC_DT);
+    std::printf("  a quarter of an hour of any keys about it: %d crashed, no wall nearer than %.1f m but the deck under it\n", crashed, least);
     CHECK(least > 1.5, "%.1f m", least);
 }
 
@@ -603,6 +628,9 @@ void saysWhyNot() {
     refused(OC_HOVER_NO_CREW, "the crew flying");
     put(0, 5000, 16000, 250, 0, 9000);
     refused(OC_HOVER_NO_HIGH, "at sixteen kilometres");
+    g.autoMode = OC_AUTO_RETURN;
+    refused(OC_HOVER_NO_HIGH, "a crew at sixteen kilometres: it is not the crew alone that is in the way");
+    g.autoMode = OC_AUTO_OFF;
     put(0, 5000, 3000, 420, 0, 9000);
     refused(OC_HOVER_NO_FAST, "faster than sound");
     put(0, 5000, 3000, 200, 0, 0);
