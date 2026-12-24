@@ -459,6 +459,9 @@ function sunLine(sun) {
   return `SUN    ${where2}: ${shines ? 'shining in' : sun.el < 0 ? 'the ring\'s night' : 'in shade'}${when}`;
 }
 
+// Up against the side of the lift's housing that has no door, the one that is seen from the hatch: all of it a blank wall.
+const atLiftsBack = (o) => { const round = 2 * Math.PI * WALK.lobby, s = o.s - Math.round(o.s / round) * round, half = WALK.car / 2 + WALK.shaftWall; return Math.abs(s) < half + 1.5 && o.c > WALK.liftC - half - 16 && o.c < WALK.liftC; };
+
 // The status line and its hint: where the walker is, and what they can do next. place: the open land's, there.
 export function walkStatus(o, warp = 1, touch = false, place = null) {
   if (outside(o) && !(o.aboard > 0.5)) return openStatus(o, touch, place);
@@ -475,6 +478,7 @@ export function walkStatus(o, warp = 1, touch = false, place = null) {
   let hint;
   if (moving(o)) hint = `holding the rail${warp < 10 ? ` · ${faster}` : ''}`;
   else if (use) hint = use;
+  else if (where === WHERE.hub && atLiftsBack(o)) hint = 'the lift\'s door is on the far side: follow the yellow line round';
   else hint = touch ? 'stick: walk · drag: look · JUMP · RUN' : 'W A S D: walk · drag or click: look · Shift: run · Space: jump';
   return { line, hint };
 }
@@ -520,7 +524,7 @@ export function walkLinesNarrow(lines, most = 6) {
 // weigh, what they have just tried, which way the craft is, and the Sun. Each to what is said first in it.
 export function walkFew(lines) {
   const kept = lines.filter((l) => /^(WALK|PLACE|WEIGHT|LIFT|JUMP|BALL|CRAFT|SUN) /.test(l));
-  return kept.map((l) => (/^WALK/.test(l) ? l.replace(/ {3}the ring turns.*$/, '') : /^WEIGHT/.test(l) ? l.replace(/ {3}.*$/, '') : l));
+  return kept.map((l) => (/^WALK/.test(l) ? l.replace(/ {3}the ring turns.*$/, '') : /^WEIGHT/.test(l) ? l.replace(/ {3}.*$/, '') : l.replace(/^(SUN +)[^:]*: /, '$1')));   // the Sun's: whether it shines, and for how long
 }
 // How to walk, said first for somebody who has just stepped out, before what the thing beside them does.
 export const FIRST_S = 9;

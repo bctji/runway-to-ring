@@ -20,8 +20,8 @@
 // TEST: the_walk_from_outside
 // TEST: walls_are_solid_where_drawn
 // TEST: the_ring_guard_minds_the_tank
-// DEFECT: no_push_past_the_pitots
-// DEFECT: edge_on_there_is_one_force
+// TEST: no_push_past_the_pitots
+// TEST: edge_on_there_is_one_force
 
 #include "../core/boom_ray.h"
 #include "../core/internal.h"
@@ -586,11 +586,11 @@ void the_ring_guard_minds_the_tank() {
     }
 }
 
-// ---- what the core gets wrong today -----------------------------------------------------------------------------------------
+// ---- what the core got wrong, and has right ----------------------------------------------------------------------------------
 
 // The most a stream can push square to a plate: the stagnation pressure behind a normal shock on all of its face (Rayleigh's pitot formula;
-// Ames, NACA Report 1135, equation 100) and vacuum at its back. Measured plates come to four fifths of that. The core keeps a slender
-// wing's low-speed vortex lift, 3 sin^2 of the attack, whole up to Mach 1.5 and fades it to Newton's by Mach 5.
+// Ames, NACA Report 1135, equation 100) and vacuum at its back. Measured plates come to four fifths of that. The core kept a slender
+// wing's low-speed vortex lift, 3 sin^2 of the attack, whole up to Mach 1.5 at any attack: 3.4 at Mach 1.5 and 75 degrees.
 void no_push_past_the_pitots() {
     for (const double M : {1.5, 2.0, 3.0, 4.0}) {
         const double g = 1.4, q = g * M * M / 2, pitot = std::pow((g + 1) * (g + 1) * M * M / (4 * g * M * M - 2 * (g - 1)), g / (g - 1)) * (1 - g + 2 * g * M * M) / (g + 1);
@@ -606,7 +606,7 @@ void no_push_past_the_pitots() {
 }
 
 // Flying sideways past the speed of sound, a hair's turn of the wind from the belly's side to the nose's cannot change the push on the
-// craft: the air does not know the angle of attack, which has no meaning edge-on.
+// craft: the air does not know the angle of attack, which has no meaning edge-on. (It jumped by 2 to 3 of a coefficient.)
 void edge_on_there_is_one_force() {
     for (const double M : {0.8, 1.5, 3.0, 8.0}) {
         const double b = 89.95 * PI / 180;
@@ -633,8 +633,8 @@ const Test tests[] = {
     {"the_walk_from_outside", the_walk_from_outside, false},
     {"walls_are_solid_where_drawn", walls_are_solid_where_drawn, false},
     {"the_ring_guard_minds_the_tank", the_ring_guard_minds_the_tank, false},
-    {"no_push_past_the_pitots", no_push_past_the_pitots, true},
-    {"edge_on_there_is_one_force", edge_on_there_is_one_force, true},
+    {"no_push_past_the_pitots", no_push_past_the_pitots, false},
+    {"edge_on_there_is_one_force", edge_on_there_is_one_force, false},
 };
 
 }   // namespace
