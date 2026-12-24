@@ -75,11 +75,12 @@ function back(k, a, y0, n, z, mat, tone, ao0 = 0.42, ao1 = 0.38) {
   for (let i = 1; i < n; i++) k.tri(at + i, at, at + i + 1);
 }
 
-// Green that hangs from an edge at (x0..x1, y, z): in curtains, a few to a stretch, each longest in its middle
+// Green that hangs from an edge at (x0..x1, y, z): in curtains, a few to a stretch, each longest in its middle, from what is
+// planted along the top of it
 function curtains(put, r, x0, x1, y, z, long, many) {
   for (let q = 0; q < many; q++) {
     const m = x0 + (x1 - x0) * r(), w = 0.35 + 0.9 * r(), l = long * (0.55 + 0.6 * r()), n = Math.round(4 + 7 * w);
-    for (let i = 0; i < n; i++) { const t = r() + r() - 1, x = m + t * w; if (x < x0 || x > x1) continue; const e = l * (1 - 0.65 * Math.abs(t)) * (0.7 + 0.5 * r()); put('trail', x, y - 0.12 * e * r(), z, 0, 0.3 + 0.62 * e); }
+    for (let i = 0; i < n; i++) { const t = r() + r() - 1, x = m + t * w; if (x < x0 || x > x1) continue; const e = l * (1 - 0.65 * Math.abs(t)) * (0.7 + 0.5 * r()); put('trail', x, y - 0.12 * e * r(), z, 0, 0.3 + 0.62 * e); if (i % 3 === 0) put(r() < 0.7 ? 'bush' : 'bloom', x, y + 0.08, z - 0.12, r() * 6, 0.16 + 0.12 * r()); }
   }
 }
 // And what climbs a wall from (x, y0) up to y1, spreading as it goes
@@ -133,6 +134,8 @@ export function buildRiser(kind, seed = 1) {
       archedFace(k, HX, 7.3, ARCH, SPRING, 12, 0.34, 0.06, STONE);
       k.box(-HX, HX, 6.18, 6.34, 0, 0.09, 'udf');
     }
+    k.ink(kind === 'wet' ? MAT.rubble : MAT.ashlar, ...STONE.map((v) => v * 0.8), { ao: 0.5, top: 0.7 });
+    k.quad(-HX, -3.4, 0, HX, -3.4, 0, HX, 0, 0, -HX, 0, 0, -HX, -3.4, HX, 0);   // on down, where there is a pool before it
     pilasters(k, 7.3, STONE.map((v) => v * 1.05));
     k.ink(MAT.ashlar, ...PALE, { ao: 0.75, top: 1 });   // the cornice, three steps of it
     k.box(-HX, HX, 7.3, 7.5, 0, 0.2, 'df'); k.box(-HX, HX, 7.5, 7.74, 0, 0.34, 'df'); k.box(-HX, HX, 7.74, H, -0.05, 0.46, 'udf');
@@ -264,8 +267,43 @@ export function buildLevel(kind, seed = 1) {
       row(F + 0.7, 0.6, ['bloom', 'tuft'], 0.32); row(F + 1.9, 0.9, ['bush', 'bloom'], 0.5); row(B - 1.2, 0.8, ['bush', 'bloom'], 0.5);
     } else {   // rows of what is eaten, and a frame of glass over the tender ones
       k.ink(MAT.planks, 0.45, 0.37, 0.29, { ao: 0.7, top: 0.95 });
-      for (const z of [F + 0.55, F + 2.35, F + 4.1]) { k.box(-HX + 0.5, HX - 0.5, 0, 0.4, -z - 0.62, -z + 0.62, 'lrfb'); k.ink(MAT.soil, 0.5, 0.45, 0.4, { ao: 0.9 }); k.box(-HX + 0.54, HX - 0.54, 0.3, 0.36, -z - 0.58, -z + 0.58, 'u'); k.ink(MAT.planks, 0.45, 0.37, 0.29, { ao: 0.7, top: 0.95 }); for (const e of [-0.28, 0.28]) row(z + e, 0.45, z > F + 3 ? ['bush'] : ['tuft', 'bush'], 0.2, 0.36); }
+      for (const z of [F + 0.55, F + 2.35, F + 4.1]) { k.box(-HX + 0.5, HX - 0.5, 0, 0.4, -z - 0.62, -z + 0.62, 'lrfb'); k.ink(MAT.soil, 0.5, 0.45, 0.4, { ao: 0.9 }); k.box(-HX + 0.5, HX - 0.5, 0.3, 0.4, -z - 0.62, -z + 0.62, 'u'); k.ink(MAT.planks, 0.45, 0.37, 0.29, { ao: 0.7, top: 0.95 }); for (const e of [-0.28, 0.28]) row(z + e, 0.45, z > F + 3 ? ['bush'] : ['tuft', 'bush'], 0.2, 0.36); }
     }
+  });
+}
+
+// What a fall comes from: a stone channel out from the second terrace, over the first one's paths on a low vault and past
+// its edge. w: the water's width. y = 0 at the floor, z = 0 at the first terrace's face
+export function buildSpout(w) {
+  return shape(3000, Math.round(w * 10), (k, put, r) => {
+    const X = w / 2 + 0.98, z0 = -STEP_W - 0.2, z1 = 1.62, y0 = 2 * STEP_M - 1.2, y1 = 2 * STEP_M + 1.0, S = STEP_M + 2.7, A = (STEP_W - 0.9) / 2, m = -STEP_W / 2 - 0.05, rise = y0 - 0.55 - S, n = 14;
+    k.ink(MAT.ashlar, ...PALE, { ao: 0.75, top: 1 });
+    for (const g of [-1, 1]) {   // each side: its face with the vault's arch in it, its rail, and the rail's inner side
+      const F = k.F, G = turned(g * X, 0, m, g > 0 ? -Math.PI / 2 : Math.PI / 2, F), pts = [], out = (z) => (g > 0 ? -(z - m) : z - m);
+      k.F = G;
+      for (let i = 0; i <= n; i++) { const t = Math.PI * (1 - i / n); pts.push([A * Math.cos(t), S + rise * Math.sin(t)]); }
+      k.shade(0.72, 0.95);
+      k.above(pts, y0, 0);
+      const a = Math.min(out(z0), out(z1)), b = Math.max(out(z0), out(z1));
+      k.quad(a, y0, 0, b, y0, 0, b, y1, 0, a, y1, 0, a, y0, b, y1, 220, 255);
+      for (const [p, q] of [[Math.max(a, -A - 0.45), -A], [A, Math.min(b, A + 0.45)]]) k.quad(p, STEP_M, 0, q, STEP_M, 0, q, y0, 0, p, y0, 0, p, STEP_M, q, y0, 170, 240);
+      k.ink(MAT.ashlar, ...PALE.map((v) => v * 1.1), { ao: 0.95 });
+      k.box(a, b, y1 - 0.16, y1, -0.75, 0.1, 'lrufb'); k.box(a, b, y0 - 0.02, y0 + 0.2, 0, 0.1, 'udf');
+      k.ink(MAT.ashlar, ...PALE, { ao: 0.75, top: 1 });
+      k.quad(b, y0 + 1.0, -0.7, a, y0 + 1.0, -0.7, a, y1, -0.7, b, y1, -0.7, a, 1, b, 2.2, 120, 220);
+      k.F = F;
+    }
+    k.quad(-X, y0, z1, X, y0, z1, X, 2 * STEP_M + 0.14, z1, -X, 2 * STEP_M + 0.14, z1, -X, y0, X, y0 + 1.3, 200, 255);   // its end, under the lip
+    k.quad(-X, y0, m + A + 0.45, X, y0, m + A + 0.45, X, y0, z1, -X, y0, z1, 0, 0, 2 * X, z1 - m - A, 150, 150);           // the underside past the vault, the pier that stands on the terrace's edge,
+    k.quad(-X, STEP_M, m + A + 0.45, X, STEP_M, m + A + 0.45, X, y0, m + A + 0.45, -X, y0, m + A + 0.45, 0, 0, 2 * X, y0 - STEP_M, 170, 200);
+    k.ink(MAT.skin, 0.16, 0.3, 0.3, { ao: 0.9 }); k.quad(-X + 0.7, 2 * STEP_M + 0.2, z1, X - 0.7, 2 * STEP_M + 0.2, z1, X - 0.7, 2 * STEP_M + 0.2, z0, -X + 0.7, 2 * STEP_M + 0.2, z0);   // and the water in it
+    k.ink(MAT.ashlar, ...PALE, { ao: 0.75, top: 1 });
+    for (const x of [-X + 0.35, 0, X - 0.35]) { k.shade(0.6, 0.9); k.box(x - 0.18, x + 0.18, y0 - 0.55, y0, m + A - 0.1, z1 - 0.35, 'lrdf'); }
+    for (let i = 0; i < n; i++) {   // the vault, seen from the path under it
+      const t0 = Math.PI * (1 - i / n), t1 = Math.PI * (1 - (i + 1) / n), za = m + A * Math.cos(t0), ya = S + rise * Math.sin(t0), zb = m + A * Math.cos(t1), yb = S + rise * Math.sin(t1);
+      k.quad(-X, ya, za, X, ya, za, X, yb, zb, -X, yb, zb, 0, i * 0.6, 2 * X, i * 0.6 + 0.6, 110, 110);
+    }
+    for (let i = 0; i < 9; i++) { const g = i % 2 ? 1 : -1; put('tuft', g * (X - 0.35), y1 + 0.18, z0 + 1 + (z1 - z0 - 1.6) * r(), r() * 6, 0.3 + 0.15 * r()); }
   });
 }
 

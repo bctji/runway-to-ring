@@ -106,7 +106,7 @@ test('on a desktop, by keys and clicks: one key does one thing, the tour, the wa
     // a flight's key while walking says why it waits, rather than nothing
     await forget(p);
     await p.keyboard.press('v');
-    await heard(p, /^Out of the craft: the flight's keys wait/);
+    await heard(p, /^(Out of the craft|Aboard the Ring): the flight's keys wait/);
     await p.evaluate(() => window.orbitSketch.ctx.walk.stop(null));
 
     // a start again puts the telescope away, and the camera back behind the craft

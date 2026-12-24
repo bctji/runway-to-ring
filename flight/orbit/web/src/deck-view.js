@@ -1,155 +1,24 @@
 // deck-view.js — the Ring's flight deck, on the page. LAND DECK (C) starts the crew's deck landing where it
 // makes sense and says why where it does not; 6 gives a hand-flying pilot the deck hold (the hover's unified
 // control); taking the controls from the crew over the deck gives the pilot that hold, not the plain one. It
-// adds the pads, their lights and the deck's markings, which turn with the Ring; the swivelling nozzles, the
-// lift jet's and the roll posts' glow on the craft; the deck's lines on the HUD and the status line; the
+// adds the swivelling nozzles, the lift jet's and the roll posts' glow on the craft; the deck's lines on the HUD and the status line; the
 // approach display (the deck's ILS needles, the flight director, the hover's plan and a height tape); and a
 // chase view that rides with the deck, its up the Ring's axis-ward, so that the floor rises ahead like a ramp.
 // The deck itself is the core's (core/deck.cpp, orbit_deck.h); the words and the display's layout are
-// deck-hud.js's; its sounds are found from its readouts by sound.js. The deck's structure (the roof's gap,
-// the bulkheads, the deck's surface) is the Ring's drawing's. MIT.
+// deck-hud.js's; its sounds are found from its readouts by sound.js. The deck itself, its pads, its marks and its
+// lamps are ring-deck.js's. MIT.
 
 import * as THREE from 'three';
 import { byHand } from './autoland-hud.js';
-import { AUTO, RING, SAS } from './core.js';
+import { AUTO, SAS } from './core.js';
 import { add, cross, dot, scale, sub, unit } from './frames.js';
-import { Lamps } from './lamps.js';
 import {
   DECK, DECK_OUT, DECK_PH, DECK_V, WITHIN_M, approachLayout, deckCommand, deckHoldMakesSense, deckLines, deckStatus, engagedText, padName, takeoffCommand,
   takeoffText, touchdownText,
 } from './deck-hud.js';
 import { ridingDeck } from './dock-hud.js';
 
-const D = RING.deck;
 const D2R = Math.PI / 180;
-const PAD_R = D.padRadius;
-const FLOOR = RING.floor - 0.35;   // m from the axis: the markings, just proud of the floor
-
-const padAngle = (k) => D.angle * D2R + ((k - (D.pads - 1) / 2) * D.padSpacing) / RING.floor;
-// a point over the deck, in the Ring's frame (x ref, y axis, z = x cross y): at angle a, r from the axis, c across
-const at = (a, r, c) => new THREE.Vector3(Math.sin(a) * r, c, Math.cos(a) * r);
-
-// A pad, painted: the deck's grey, a white circle at its edge, the touchdown zone's ring (the crew's tolerance),
-// a broad cross along and across the deck, and its number toward the antispinward end, upright to a craft that
-// comes in along the deck, which it does antispinward.
-function paintPad(g, n, number) {
-  const c = n / 2, m = c / PAD_R;
-  const ring = (r, w, colour) => { g.beginPath(); g.arc(c, c, r * m, 0, Math.PI * 2); g.lineWidth = w * m; g.strokeStyle = colour; g.stroke(); };
-  g.clearRect(0, 0, n, n);
-  g.beginPath(); g.arc(c, c, PAD_R * m, 0, Math.PI * 2); g.fillStyle = '#3b4148'; g.fill();
-  ring(PAD_R - 0.6, 1.0, '#f2f4f6');
-  ring(DECK.tolOff, 0.6, '#ffd23f');
-  g.fillStyle = '#f2f4f6';
-  g.fillRect(c - 0.5 * m, c - 18 * m, 1.0 * m, 36 * m);   // along the deck
-  g.fillRect(c - 12 * m, c - 0.5 * m, 24 * m, 1.0 * m);   // across it
-  g.save();
-  g.translate(c, c + 12.5 * m);
-  g.rotate(Math.PI);
-  g.fillStyle = '#ffd23f';
-  g.font = `bold ${Math.round(9 * m)}px sans-serif`;
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillText(String(number), 0, 0);
-  g.restore();
-}
-
-// A flat thing laid on the deck, in the Ring's frame: its own x and y in the floor (y spinward), its z to the axis,
-// its centre at angle a, r from the axis, c across.
-function laid(a, r, c) {
-  const z = new THREE.Vector3(-Math.sin(a), 0, -Math.cos(a)), y = new THREE.Vector3(Math.cos(a), 0, -Math.sin(a));
-  return { o: at(a, r, c), x: new THREE.Vector3().crossVectors(y, z), y, z };
-}
-
-// Many flat quads in one geometry, each as a PlaneGeometry w by h laid at (a, r, c) would be, with its uvs over
-// [u0, u1] by [v0, v1] (a part of a texture shared by them all): one draw for all of them.
-function quads(list) {
-  const pos = new Float32Array(list.length * 12), nor = new Float32Array(list.length * 12), uv = new Float32Array(list.length * 8);
-  const idx = new Uint32Array(list.length * 6);
-  list.forEach((q, i) => {
-    const L = laid(q.a, q.r, q.c), [u0, v0, u1, v1] = q.uv || [0, 0, 1, 1];
-    const corners = [[-q.w / 2, q.h / 2, u0, v1], [q.w / 2, q.h / 2, u1, v1], [-q.w / 2, -q.h / 2, u0, v0], [q.w / 2, -q.h / 2, u1, v0]];   // PlaneGeometry's order
-    corners.forEach(([px, py, u, v], j) => {
-      const at3 = L.o.clone().addScaledVector(L.x, px).addScaledVector(L.y, py);
-      pos.set([at3.x, at3.y, at3.z], (i * 4 + j) * 3);
-      nor.set([L.z.x, L.z.y, L.z.z], (i * 4 + j) * 3);
-      uv.set([u, v], (i * 4 + j) * 2);
-    });
-    idx.set([0, 2, 1, 2, 3, 1].map((k) => i * 4 + k), i * 6);
-  });
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  g.setIndex(new THREE.BufferAttribute(idx, 1));
-  g.computeBoundingSphere();
-  return g;
-}
-
-// The deck's markings, in the Ring's turning frame: the pads with lights round them, the centreline dashed
-// from end to end, the edges along the rim walls, hazard stripes at the bulkheads' feet, and a row of lead-in
-// lights from the spinward end to the pads that flash in sequence toward them, the way the craft comes in. Drawn
-// in five draws (2026-11-21: 455 before, one a quad or a lamp): the pads painted side by side on one texture and
-// laid as one geometry; the white marks, the yellow stripes and the black as one geometry each; and every lamp a
-// point of light (lamps.js).
-const EDGE = 16, GREEN_LAMP = [0.16, 0.85, 0.36], CHOSEN_LAMP = [0.5, 1.0, 0.66], WHITE_LAMP = [1.0, 0.96, 0.88], LEAD_LAMP = [0.42, 0.37, 0.25];
-function deckMarks() {
-  const group = new THREE.Group();
-  group.name = 'deck-marks';
-  const N = 512, atlas = document.createElement('canvas');
-  atlas.width = N * D.pads;
-  atlas.height = N;
-  const g2 = atlas.getContext('2d');
-  const pads = [];
-  for (let k = 0; k < D.pads; k++) {
-    g2.save();
-    g2.translate(k * N, 0);
-    paintPad(g2, N, k + 1);
-    g2.restore();
-    pads.push({ w: PAD_R * 2, h: PAD_R * 2, a: padAngle(k), r: FLOOR, c: 0, uv: [k / D.pads, 0, (k + 1) / D.pads, 1] });
-  }
-  const tex = new THREE.CanvasTexture(atlas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  const paint = new THREE.MeshStandardMaterial({
-    map: tex, transparent: true, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.25, roughness: 0.8, metalness: 0.05,
-    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8,
-  });
-  group.add(new THREE.Mesh(quads(pads), paint));
-  // the pads' edge lights, sixteen a pad: green, the one toward the craft's coming white
-  const lamps = [];
-  for (let k = 0; k < D.pads; k++) {
-    for (let j = 0; j < EDGE; j++) {
-      const b = (j / EDGE) * Math.PI * 2, along = Math.cos(b) * (PAD_R + 0.8), across = Math.sin(b) * (PAD_R + 0.8), p = at(padAngle(k) + along / RING.floor, FLOOR - 0.2, across);
-      lamps.push({ p: [p.x, p.y, p.z], colour: j === 0 ? WHITE_LAMP : GREEN_LAMP, run: -1, size: 2.6 });
-    }
-  }
-  const white = [], yellow = [], black = [];
-  const half = D.arc / 2;
-  for (let s = -half + 15; s < half - 10; s += 30) {   // the centreline, dashed, clear of the pads
-    let onPad = false;
-    for (let k = 0; k < D.pads; k++) if (Math.abs(s - (k - (D.pads - 1) / 2) * D.padSpacing) < PAD_R + 8) onPad = true;
-    if (!onPad) white.push({ w: 1.2, h: 14, a: D.angle * D2R + s / RING.floor, r: FLOOR, c: 0 });
-  }
-  for (const c of [-RING.width / 2 + 25, RING.width / 2 - 25]) {   // the deck's edges along the rim walls
-    for (let s = -half + 10; s < half - 5; s += 20) white.push({ w: 0.8, h: 18, a: D.angle * D2R + s / RING.floor, r: FLOOR, c });
-  }
-  for (const end of [-1, 1]) {   // hazard stripes at the bulkheads' feet
-    const a = D.angle * D2R + (end * (half - 6)) / RING.floor;
-    for (let c = -RING.width / 2 + 10; c < RING.width / 2 - 5; c += 10) (Math.round(c / 10) % 2 ? yellow : black).push({ w: 5, h: 8, a, r: FLOOR, c });
-  }
-  group.add(new THREE.Mesh(quads(white), new THREE.MeshBasicMaterial({ color: 0xe9edf1 })));
-  group.add(new THREE.Mesh(quads(yellow), new THREE.MeshBasicMaterial({ color: 0xffd23f })));
-  group.add(new THREE.Mesh(quads(black), new THREE.MeshBasicMaterial({ color: 0x15181c })));
-  for (let i = 0; i < 14; i++) {   // the lead-in lights: from the spinward end toward the pads
-    const s = half - 30 - i * 25;
-    if (s < (D.pads - 1) / 2 * D.padSpacing + PAD_R + 20) break;
-    const p = at(D.angle * D2R + s / RING.floor, FLOOR - 0.4, 0);
-    lamps.push({ p: [p.x, p.y, p.z], colour: LEAD_LAMP, run: i / 18, size: 3.2 });   // and a pause, four lamps long, before it runs again
-  }
-  const lit = new Lamps(lamps, 8 / 18);
-  group.add(lit.points);
-  return { group, lamps: lit, chosen: null };
-}
 
 // The craft's jet-borne parts, in its drawing's frame (x forward, y up, z right): a swivelling duct behind
 // each of the drive's bells, turning about the craft's pitch axis from aft (0) to straight down (90), with its
@@ -270,8 +139,6 @@ export const deck = {
     this.seen = { tdT: this.d.tdT, phase: Math.round(this.d.phase), auto: Math.round(ctx.core.s.auto) };
     this.lastCrew = AUTO.deck;   // the deck crew's job last asked: names the propellant line after it hands the craft on
     this.touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-    this.marks = deckMarks();
-    ctx.ring.spin.add(this.marks.group);
     this.jet = jetParts();
     if (!ctx.craft.swivels) ctx.craft.group.add(this.jet.group);   // the craft has ducts and jets of its own (craft-parts.js, fx-plume.js)
     const hud = document.getElementById('hud');
@@ -421,15 +288,6 @@ export const deck = {
     };
     glow(this.jet.liftJet, 1);
     for (const post of this.jet.posts) glow(post, 0.5);
-    // the deck's lights: the pads' steady, the chosen pad's brighter; the lead-in lights running toward the pads
-    const m = this.marks, chosen = Math.round(d.pad);
-    if (chosen !== m.chosen) {
-      const c = m.lamps.points.geometry.attributes.colour;
-      for (let i = 0; i < D.pads * EDGE; i++) if (i % EDGE) c.setXYZ(i, ...(Math.floor(i / EDGE) === chosen ? CHOSEN_LAMP : GREEN_LAMP));
-      c.needsUpdate = true;
-      m.chosen = chosen;
-    }
-    m.lamps.update(ctx, now);
     this.display(ctx);
   },
 

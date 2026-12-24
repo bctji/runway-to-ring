@@ -25,6 +25,7 @@ import { autoland } from './autoland-view.js';
 import { boom } from './boom-view.js';
 import { challenges } from './challenges-view.js';
 import { deck } from './deck-view.js';
+import { deckView } from './ring-deck-view.js';
 import { dock } from './dock-view.js';
 import { fd } from './fd-view.js';
 import { front } from './front-view.js';
@@ -52,4 +53,4 @@ import { walk } from './walk-view.js';
 // from where the eye is. The guard stands before all that have a status line, for while it has the craft the line is its own;
 // its sign comes with the flight director's, over the view.
 // tv before ret: its line stands for the hand's while the mode is on, on the way home too; and showing after sky, for the lens.
-export const FEATURES = [front, tour, guard, ringAir, ringView, sky, dock, tv, showing, ret, walk, map, deck, autoland, boom, replay, challenges, scenes, pads, guardSign, fd, fx, sound, perf];
+export const FEATURES = [front, tour, guard, ringAir, ringView, deckView, sky, dock, tv, showing, ret, walk, map, deck, autoland, boom, replay, challenges, scenes, pads, guardSign, fd, fx, sound, perf];

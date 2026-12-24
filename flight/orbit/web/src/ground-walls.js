@@ -4,7 +4,7 @@
 
 import { onFloor } from './ground-land.js';
 import { manyGeometry, meshGeometry, putMany, stand } from './ground-mesh.js';
-import { BAY, GREATS, LEVELS, RISERS, SMALL, STEPS, STEP_M, STEP_W, bayAt, buildGreat, buildLevel, buildRiser, greatAt } from './ground-terrace.js';
+import { BAY, GREATS, LEVELS, RISERS, SMALL, STEPS, STEP_M, STEP_W, bayAt, buildGreat, buildLevel, buildRiser, buildSpout, greatAt } from './ground-terrace.js';
 import { EDGE, LAND, along, wrapS } from './ground-plan.js';
 
 const FORMS = 2;                          // drawings of each kind
@@ -21,13 +21,15 @@ export class NearWalls {
 
   make() {
     this.shapes = {};
-    for (const [part, [kinds, build, most]] of Object.entries(MAKE)) for (const kind of kinds) for (let f = 0; f < FORMS; f++) {
-      const { kit, greens } = build(kind, f), m = stand(this.parent, this.casters, manyGeometry(meshGeometry(kit), most), this.mats.walls, this.mats.castMany);
-      m.name = `near.wall.${kind}`;
-      m.frustumCulled = m.userData.twin.frustumCulled = false;
-      m.matrixAutoUpdate = false;
-      this.shapes[`${part}.${kind}.${f}`] = { mesh: m, greens, list: [] };
-    }
+    for (const w of new Set(this.falls)) this.shape(`spout.${w}`, 'spout', buildSpout(w), 4);
+    for (const [part, [kinds, build, most]] of Object.entries(MAKE)) for (const kind of kinds) for (let f = 0; f < FORMS; f++) this.shape(`${part}.${kind}.${f}`, kind, build(kind, f), most);
+  }
+  shape(key, name, { kit, greens }, most) {
+    const m = stand(this.parent, this.casters, manyGeometry(meshGeometry(kit), most), this.mats.walls, this.mats.castMany);
+    m.name = `near.wall.${name}`;
+    m.frustumCulled = m.userData.twin.frustumCulled = false;
+    m.matrixAutoUpdate = false;
+    this.shapes[key] = { mesh: m, greens, list: [] };
   }
 
   // The bays within reach of (s, c), put down in the frame there. Returns whether anything is there now or was before
@@ -36,7 +38,7 @@ export class NearWalls {
     this.windows = 0;
     this.greens = {};
     if (!run) { if (this.shapes) for (const S of Object.values(this.shapes)) S.mesh.visible = S.mesh.userData.twin.visible = false; this.at = null; return was; }
-    if (!this.shapes) this.make();
+    if (!this.shapes) { this.falls = place.land.falls.map((f) => f.w); this.make(); }
     this.at = { s: wrapS(s), c };
     for (const S of Object.values(this.shapes)) S.list.length = 0;
     const p = [0, 0, 0], turn = side > 0 ? Math.PI : 0, falls = place.fallsNear(s, run + 40);
@@ -65,6 +67,7 @@ export class NearWalls {
       put(`great.${b.kind}.${b.form}`, b.s, side * EDGE, STEPS * STEP_M, b.own);
       if (b.kind === 'stars') this.windows++;
     }
+    for (const f of falls) if (f.side === side && Math.abs(along(f.s, s)) < run + f.w) put(`spout.${f.w}`, f.s, side * LAND, 0, 0.5);
     for (const S of Object.values(this.shapes)) {
       S.mesh.visible = S.mesh.userData.twin.visible = putMany(S.mesh.geometry, S.list) > 0;
       for (const m of [S.mesh, S.mesh.userData.twin]) { m.matrix.copy(frame); m.matrixWorldNeedsUpdate = true; }

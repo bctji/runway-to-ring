@@ -221,7 +221,7 @@ export function buildHouse(h, { town = true } = {}) {
         k.quad(xa, y1 - 0.2, -DEEP, xb, y1 - 0.2, -DEEP, xb, y1 - 0.2, 0, xa, y1 - 0.2, 0);
         for (let x = xa + 0.45; x < xb - 0.2; x += 0.85) k.box(x - 0.07, x + 0.07, y1 - 0.4, y1 - 0.2, -DEEP, -PILLAR, 'lrd');
         k.ink(MAT.flags, 0.5, 0.49, 0.46, { ao: 0.6, top: 0.85 });
-        k.box(xa, xb, 0, 0.12, -DEEP, 0.12, 'uf');
+        k.box(xa, xb, -0.9, 0.12, -DEEP, 0.12, 'ulrf');
         // the inner wall
         const G = turned(0, 0, -DEEP, 0, F), holes = [];
         k.F = G;
@@ -248,7 +248,7 @@ export function buildHouse(h, { town = true } = {}) {
         k.ink(shop ? MAT.ashlar : wallMat, ...(shop ? STONE : tint(wash)), { ao: 0.7, top: 0.95 });
         pierced(xa, xb, 0, y1, holes, 165, 240);
         k.ink(MAT.ashlar, ...STONE.map((v) => v * 0.94), { ao: 0.6, top: 0.85 });   // the plinth, but for the door
-        const dh = street ? holes[doorAt] : null, P = (a, b) => { if (b - a > 0.02) k.box(a, b, 0, FOOT, 0, 0.07, 'lruf'); };
+        const dh = street ? holes[doorAt] : null, P = (a, b) => { if (b - a > 0.02) k.box(a, b, -0.9, FOOT, 0, 0.07, 'lruf'); };   // down into the ground, which may fall away under one end
         if (dh) { P(xa, dh[0] - 0.17); P(dh[1] + 0.17, xb); } else P(xa, xb);
         for (const [i, q] of holes.entries()) {
           if (street && i === doorAt) { door(...q, { paint: f.paint }); steps(q[0] - 0.12, q[1] + 0.12, q[2], 0); lantern(k, q[1] + 0.36, q[3] - 0.2, 0.18, 0, true); if (r() < 0.8) pot(k, plants, q[0] - 0.5, 0, 0.42, r); if (r() < 0.6) pot(k, plants, q[1] + 0.55, 0, 0.42, r); } else window_(...q, shop ? { trim, frame, paint: f.paint, sill: true } : { ...how, box: 0.3 });
@@ -323,7 +323,7 @@ export function buildHouse(h, { town = true } = {}) {
     k.ink(MAT.ashlar, ...STONE.map((v) => v * 1.04), { ao: 0.75, top: 0.95 });
     const c0 = arcade && g > 0 ? FOOT + STOREY : 0, c1 = arcade && g < 0 ? FOOT + STOREY : 0;
     if (!timber) { k.box(-0.03, 0.44, c0, H, 0, 0.045, 'lrf'); k.box(W - 0.44, W + 0.03, c1, H, 0, 0.045, 'lrf'); }
-    k.box(arcade && g > 0 ? DEEP : 0.44, arcade && g < 0 ? W - DEEP : W - 0.44, 0, FOOT, 0, 0.07, 'lruf');
+    k.box(arcade && g > 0 ? DEEP : -0.03, arcade && g < 0 ? W - DEEP : W + 0.03, -0.9, FOOT, 0, 0.07, 'lruf');
     if (storeys > 1) k.box(-0.04, W + 0.04, FOOT + STOREY - 0.02, FOOT + STOREY + 0.13, 0, 0.09, 'lrudf');
     k.box(-0.04, W + 0.04, H - 0.2, H, 0, 0.1, 'lrudf');
     if (dial) sundial(k, W / 2, FOOT + (storeys - 0.5) * STOREY - 0.3, Math.min(1.35, W * 0.16), f, tint);
