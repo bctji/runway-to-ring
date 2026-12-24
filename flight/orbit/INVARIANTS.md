@@ -231,7 +231,7 @@ Known gaps:
 
 - **GJ1.** That it is a game anybody wants another go at is by hand and eye, not by a test.
 - **GJ2.** A tree and a house are not solid (README, "The guard"), so nerve knows nothing of them.
-- **GJ3.** The chase camera goes through a tower the craft has turned round.
+- **GJ3.** Nothing keeps a tower from coming between the chase camera and the craft. In ten made-up flights among them, 500 s, hard turns and the guard's saves with them, none did: free hands' camera rides along the way the craft has come.
 
 ### The first shot, the hours and the light
 
