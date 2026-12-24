@@ -94,7 +94,7 @@ const FRAGMENT = /* glsl */ `
       c = mix(c * (0.92 + 0.10 * h.r + 0.08 * g.g), vec3(0.17, 0.075, 0.035) * (0.6 + 0.8 * h.g), rust);
       if (stuff == 2) c *= 1.0 - 0.16 * band(fract((vP.y - 33.0) / 4.1), 0.965, 1.0, foot / 4.1) - 0.05 * band(fract(vP.x / 3.1 + vP.z / 3.1 + 0.02), 0.985, 1.0, foot / 3.1);   // the plates' seams
     }
-    if (stuff == 1) c *= 0.8 + 0.4 * band(fract(vP.x * 0.5) + 0.0 * vP.z, 0.06, 0.94, foot * 0.5);
+    if (stuff == 1) c *= 0.8 + 0.4 * band(fract(vP.x * 0.5), 0.06, 0.94, foot * 0.5);
     if (stuff == 2 && abs(N.y) < 0.5) {   // a wall with windows, a floor every 4.1 m
       vec2 u = vec2(abs(N.x) > 0.5 ? vP.z : vP.x, vP.y - 33.0), cell = vec2(3.1, 4.1), at = floor(u / cell), in_ = u - at * cell;
       float pane = band(in_.x, 0.75, 2.35, foot) * band(in_.y, 1.55, 2.75, foot) * step(0.0, u.y) * (1.0 - smoothstep(0.5, 1.6, foot));
@@ -128,8 +128,7 @@ const FRAGMENT = /* glsl */ `
     vec3 H = normalize(V + uRigSun);
     float fres = 0.04 + 0.96 * pow(1.0 - max(dot(N, V), 0.0), 5.0), shine = mix(18.0, 260.0, gloss);
     back += sun * lit * ndl * fres * gloss * (shine + 8.0) / 25.0 * pow(max(dot(N, H), 0.0), shine);
-    vec3 r = reflect(d, normalize(vRel * 0.0 + (dot(N, vec3(0.0, 1.0, 0.0)) > 0.99 ? up : up * N.y)));   // what glass and wet steel mirror: the sky's own light, mean
-    back += fres * gloss * seen * sky / PI * (0.6 + 0.8 * max(N.y, 0.0)) * step(-9.0, r.x);
+    back += fres * gloss * seen * sky / PI * (0.6 + 0.8 * max(N.y, 0.0));   // what glass and wet steel mirror: the sky's own light, mean
     vec3 light = uSunE * skyLight(d, dot(d, uUp) < uSkyView.x, dot(d, uSun), T);
     float hm = max(abs(uEyeHigh - vP.y), 1.0), lo = max(0.0, min(uEyeHigh, vP.y));
     vec3 ext = AIR_R * exp(-lo / 8000.0) * (8000.0 / hm) * (1.0 - exp(-hm / 8000.0)) + AIR_MX * exp(-lo / 1200.0) * (1200.0 / hm) * (1.0 - exp(-hm / 1200.0)), Tc = exp(-ext * t);

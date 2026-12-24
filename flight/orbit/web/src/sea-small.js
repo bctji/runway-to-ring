@@ -52,14 +52,17 @@ const APART = /* glsl */ `
   precision highp int;
   uniform highp sampler2D uFrom;
   uniform int uTile;
+  uniform float uBias;             // a half where it is kept in bytes, which hold nothing under nought: no slope of one tile's is over a half
   layout(location = 0) out vec4 o;
-  void main() { o = texelFetch(uFrom, ivec2(gl_FragCoord.xy) + ivec2(uTile * N, 0), 0); }
+  void main() { o = texelFetch(uFrom, ivec2(gl_FragCoord.xy) + ivec2(uTile * N, 0), 0) + uBias; }
 `;
 
 export class SmallWaves {
-  // n: texels a side of a tile (a power of two); anisotropy: the filtering of what comes out
-  constructor(renderer, n = 256, anisotropy = 4) {
+  // bytes: what is read is kept in bytes, not halves, which a small card filters twice as fast.
+  // n: texels a side of a tile (a power of two); long: how far along the pixel's foot each tile is filtered, in its widths
+  constructor(renderer, n = 256, long = [4, 2, 1], bytes = false) {
     this.n = n;
+    this.bias = bytes ? 0.5 : 0;
     this.canFloat = Boolean(renderer.getContext().getExtension('EXT_color_buffer_float') || renderer.getContext().getExtension('EXT_color_buffer_half_float'));
     if (!this.canFloat) return;
     const target = (w, h, over = {}) => new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, stencilBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false, ...over });
@@ -71,14 +74,14 @@ export class SmallWaves {
     this.start.needsUpdate = true;
     this.pair = [target(3 * n, n), target(3 * n, n)];
     this.tiles = TILES.map((t, k) => {
-      const m = target(n, n, { minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy });
+      const m = target(n, n, { minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: long[k], type: bytes ? THREE.UnsignedByteType : THREE.HalfFloatType });
       m.texture.name = `orbit.sea.small.${k}`;
       return m;
     });
     const pass = (fragmentShader, uniforms) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader, uniforms: { uFrom: { value: null }, ...uniforms }, defines: { N: n }, depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false });
     this.turn = pass(TURN, { uT: { value: 0 } });
     this.halve = pass(HALVE, { uSpan: { value: 1 }, uAlong: { value: 0 } });
-    this.apart = pass(APART, { uTile: { value: 0 } });
+    this.apart = pass(APART, { uTile: { value: 0 }, uBias: { value: this.bias } });
     this.mesh = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)), this.turn);
     this.mesh.frustumCulled = false;
     this.scene = new THREE.Scene();
