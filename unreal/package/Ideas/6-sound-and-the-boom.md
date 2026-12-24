@@ -19,10 +19,10 @@ when that sound left it.*
     jump      = 2 · sqrt(p · 101325) · (M² - 1)^(1/8) · h^(-3/4) · L^(3/4) · K          Pa, the ground's reflection in it
     duration  = (3.42 / c) · M / (M² - 1)^(3/8) · h^(1/4) · L^(3/4) · K                 s, from the first crack to the second
 
-K is 0.076 for this craft low down, 0.08 at 9 km, 0.09 at 13, 0.11 at 20, for the higher it is the harder its wing has to work for its size. From 3 km up this is within a fifth of what the core works out by following each ray down through the layers of the air; at 300 m it is up to 40 % too hard. The core's own numbers, 0.3 to 20 km and Mach 1.05 to 3, are in `Boom/on-the-ground.csv`: at 9 km and Mach 1.5, 124 Pa,
+K is 0.076 for this craft low down, 0.08 at 9 km, 0.09 at 13, 0.11 at 20, for the higher it is the harder its wing has to work for its size. From 3 km up this is within a quarter of what the core works out by following each ray down through the layers of the air, and mostly a tenth too hard; at 300 m it is up to 40 % too hard. The core's own numbers, 0.3 to 20 km and Mach 1.05 to 3, are in `Boom/on-the-ground.csv`: at 9 km and Mach 1.5, 124 Pa,
 the two cracks 0.19 s apart, 20 s after the craft was overhead and 9 km behind it.
 
-**When nobody hears it.** Sound bends toward the cold, and the cold is above. Flying level at 9 km the shocks of a craft slower than about Mach 1.15 never come down: there is no row for them in the table. A craft that climbs steeply sends them up and forward for a hundred seconds.
+**When nobody hears it.** Sound bends toward the cold, and the cold is above. The shocks of a craft flying level never come down while it is slower than `sound's speed on the ground / sound's speed here`: Mach 1.12 at 9 km, 1.15 from 11 km up. There is no row for them in the table. A craft that climbs steeply sends them up and forward for a hundred seconds.
 
 **A listener** ("ear") is one more small thing to keep: where they stand, and when the sound that leaves the craft *now* will reach them. While that hour goes forward the craft is slower toward them than its own sound. The moment it stands still, a shock wave arrives at that hour; when it goes backward, what leaves later is heard first. No history of the flight is needed, only the last look. The core keeps three.
 
