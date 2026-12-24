@@ -800,6 +800,7 @@ void stepOnce(State& s) {
     dockAfterStep(s);
     deckAfterStep(s);
     autolandAfterStep(s);
+    nerveAfterStep(s);   // the score of it only looks (nerve.cpp)
 }
 
 // The flight as it begins, on the runway at the start point there is (site), the crew holding the brakes: all of it
@@ -820,6 +821,7 @@ void startFlight() {
     showReset(g);
     boomReset(g);
     guardReset(g);  // off: oc_guard sets it
+    nerveReset(g);  // off: oc_nerve sets it
     hands.gearDown = 1;
     hands.brake = 1;
     const V3 fwd = site.e * std::sin(site.hdg) + site.n * std::cos(site.hdg);
@@ -933,6 +935,7 @@ void writeOut() {
     showWriteOut(s);
     boomWriteOut(s);
     guardWriteOut(s);
+    nerveWriteOut(s);
     craftWriteOut(s);
 }
 
@@ -955,6 +958,7 @@ unsigned flightHash() {
     tvHash(g, h);         // nothing with the mode off
     showHash(g, h);       // nothing but in the display
     guardHash(g, h);      // nothing with the guard off
+    nerveHash(g, h);      // nothing with the score off
     return h;
 }
 

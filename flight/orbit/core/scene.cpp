@@ -13,6 +13,7 @@
 
 #include "autoland_internal.h"
 #include "internal.h"
+#include "skyline.h"
 
 #include <cmath>
 
@@ -35,6 +36,10 @@ const double FINAL_T = 9300, FINAL_RANGE = 14900, FINAL_SPEED = 125, FINAL_PATH 
 // farthest for its height, 5.8 m to the metre (README.md, "Start points"). That is a quarter more height than the straight
 // way in wants, for the pilot to be rid of. The gear is up, and the flight director off: what it shows wants a drive.
 const double GLIDE_T = 9500, GLIDE_RANGE = 12000, GLIDE_ALT = 2700, GLIDE_SPEED = 122;
+
+// In line with a street of Dallas, from the east, and under the roofs on both sides of it: four pairs of towers one after another, the
+// narrowest 43 m from wall to wall, so that a craft let alone goes through the middle of them all. Light: 1.7 times its weight in thrust.
+const double STREET_T = 9900, STREET_FROM = 1700, STREET_ROW = -142.5, STREET_ALT = 84, STREET_SPEED = 160, STREET_PROP = 12000;
 
 const double EDGE_ALT = 100000;   // m: the crew's climb, stopped here, where space is commonly said to begin
 const double ORBIT_SETTLE = 40;   // s after the engine stops: its thrust run down and the nose come round to the Ring
@@ -197,6 +202,18 @@ void gliding() {
     oc_fd(0);
 }
 
+bool inTheStreet() {
+    if (townAbout({21000, -15000, 0}, 0) != 0) return false;   // another start point than 17C, and no Dallas in sight of it
+    startAt(STREET_T, OC_AUTO_OFF, OC_SAS_HOLD, OC_PH_ORBIT, STREET_PROP);
+    const V3 from = inTown(0, STREET_FROM, STREET_ROW), to = inTown(0, 0, STREET_ROW);
+    const auto place = [](V3 p) { return fromEarth(unit(site.e * p.x + site.n * p.y + site.u * RE), STREET_T); };   // from the start point's level down to the ground's
+    const V3 r = place(from) * (RE + STREET_ALT), up = unit(r), on = place(to) * RE - r;
+    flyLevel(r, unit(on - up * dot(on, up)), STREET_SPEED);
+    handsAt(g.thr, 0, 0);
+    homeward();
+    return true;
+}
+
 // The crew's own climb, as far as done says: from the runway, where startFlight leaves the craft. False if it did not
 // get there.
 bool climb(bool (*done)(), double settle) {
@@ -287,6 +304,8 @@ extern "C" int oc_scene(int scene) {
     case OC_SCENE_DECK: onTheDeck(); break;
     case OC_SCENE_ENTRY: entry(); break;
     case OC_SCENE_GLIDE: gliding(); break;
+    case OC_SCENE_RANGE: case OC_SCENE_GULF: there = false; break;   // not built yet
+    case OC_SCENE_STREETS: there = inTheStreet(); break;
     default: break;   // the runway: as every flight starts
     }
     if (!there) { g = was; hands = handsWere; }   // the crew did not make the climb from this start point: nothing changed

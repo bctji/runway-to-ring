@@ -12,6 +12,7 @@
 #include "orbit_dock.h"
 #include "orbit_fd.h"
 #include "orbit_guard.h"
+#include "orbit_nerve.h"
 #include "orbit_return.h"
 #include "orbit_ring_air.h"
 #include "orbit_scene.h"
@@ -147,6 +148,7 @@ struct Controls { double pitch, roll, yaw, throttle, tx, ty, tz; int gearDown; d
 #include "boom_state.h"     // oc::BoomState: boom.cpp's own
 #include "ring_guard_state.h"   // oc::RingGuardState: ring_guard.cpp's own
 #include "guard_state.h"    // oc::GuardState: guard.cpp's own
+#include "nerve_state.h"    // oc::NerveState: nerve.cpp's own
 
 namespace oc {
 
@@ -187,6 +189,7 @@ struct State {
     BoomState boom;
     GuardState guard;
     RingGuardState ringGuard;
+    NerveState nerve;
 };
 
 struct Site { double lat, lon, hdg; V3 e, n, u, p0; };   // the start point, Earth-fixed
@@ -409,6 +412,13 @@ void ringGuardWriteOut(const State& s, double* out);                 // oc_guard
 void ringGuardHash(const State& s, unsigned& h);
 int ringGuardTry(State& s, int kind, V3 to, double turn, int steps, bool on);   // for tests: a way flown, until it is over or on: steps, -1 struck, -2 not over
 int ringGuardLook(const State& s, double* low, int* off, int* steps);   // for tests: the recovery that serves from here, counted from 1; 0 none
+
+// nerve.cpp: what flying near and fast by hand is worth (orbit_nerve.h). It is shown each step after it has been flown, and writes only
+// s.nerve: it observes.
+void nerveReset(State& s);
+void nerveAfterStep(State& s);
+void nerveWriteOut(const State& s);
+void nerveHash(const State& s, unsigned& h);       // folds nothing in while it is off
 
 void writeOut();   // orbit_core.cpp: every readouts block, from the state as it stands
 void startFlight();   // orbit_core.cpp: the flight as it begins, on the runway at the start point there is; oc_reset's, and a scene's (scene.cpp)
