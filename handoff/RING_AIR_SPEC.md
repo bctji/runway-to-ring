@@ -413,6 +413,26 @@ come there with less than 500 kg (`OC_AL_HOME_KG`): the flight home takes 413.
 
 A person's cues are the airliner's in either: the deck hold cannot slow at the carrier's 3.7 m/s².
 
+### 4.12 Called in the middle of something
+
+Asked for while the craft moves with the Ring (over the deck, or within 80 m aside, 60 below and 120 above of the path, and
+25 m/s of its speed), whatever it is doing, there are two steps before §4.5's law has it.
+
+**Looked at.** The landing is flown ahead on a copy of the whole state, by the core's own steps, until the craft stands on the
+pad. It is taken only if that is a landing inside the tolerances, no nearer the walls, the yokes and the spokes than 25 m (or
+than it is already), no lower than 10 m before the descent, and with 1,500 kg left. Else it is refused, and nothing has been
+touched: `OC_DECK_NO_STOP` over the deck, `OC_DECK_NO_PLAN` on the way in, `OC_AL_NO_RESERVE`. Every step near the deck costs 25
+to 45 µs, so the call takes 60 to 250 ms.
+
+**Steadied.** A craft turning at more than 5°/s, tilted more than 15° from how it should sit, going more than 6 m/s along (over
+the deck) or up and down or 3 across, or pushed 2.5 m/s² (1.2 across) otherwise than it should be, is stopped first: its speed
+brought to nothing, or to what the easing onto the path would have if it goes that way, at up to 2.5 m/s² along and across and
+4 up or down; its cabin brought level at up to 23°/s, the nose wherever it is round. No memory in it: the deck crew's hover's
+gains on where the craft is and how it goes. While it is more than 20° over, the drive is held up to the craft's weight, because
+the roll jets are fed by it. Under 2.5°/s, 4°, and 1.5, 1.2 and 0.6 m/s, the reference is taken up from there. The same law takes
+a craft in flight that is 40 m along, or 10 m up or across, or 6, 4 or 2.5 m/s, from its reference, waving it off if it was on
+the path. No flight in good order is ever so far from it.
+
 ## 5. What the pilot sees and hears
 
 ### 5.1 The display

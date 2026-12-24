@@ -123,7 +123,16 @@ All flown on the core in the open Ring's own shape and air (the ring-air lane's,
    plans in the choice, one a step (0.34 s).
 7. **Every way is looked at whole before it is flown** (`planClear`, `transferClear`): 30 m clear of every part of the Ring
    by the core's own contact, the solar arrays as the drum they sweep. A plan that is not: the hold point first; that way
-   not clear either: refused (OC_DECK_NO_PLAN), or given back to the pilot within a second.
+   not clear either: refused (OC_DECK_NO_PLAN), or given back to the pilot within a second. The way to the hold point is
+   flown ahead to its end, as the craft goes now.
+7a. **Joined over the deck or part way down, the whole landing is flown ahead on a copy** (`landsFrom`: `stepOnce` until it
+   stands on the pad), and refused if it is not one, or would leave less than the reserve. Only then is the craft touched.
+7b. **Out of hand, it is stopped first and then flown** (`wild`, `thrown`, `steady`): the passengers' law sheds a craft's turn at
+   3°/s² and its pull at 0.8 m/s³ (0.3 across), and by then the craft was over. Steadying has no memory: the deck crew's hover
+   gains, at up to 2.5 m/s² along and across and 4 up; the drive held up while the craft is far over, because it feeds the roll
+   jets; the turn slowed in time for them. The reference goes along, and is taken up from the craft when it sits still. In
+   flight it comes in only past what any flight in good order lags its reference by (24 m and 3 m/s along, joined 20 m/s fast
+   from 4,300 m out; 5 m and 1 m/s up or across), so those flights are the same to the bit with it and without.
 8. **By place, for a person** (`cueAt`, `autolandByHand`): the cues and the director have no clock and no memory, so a hand
    flight is never chasing a reference. In the open world the deck hold lets the craft sink faster the higher it is, or the
    path could not be flown by hand.
@@ -145,12 +154,13 @@ at 10°/s; a State is 17 kB and WebAssembly's stack 64.
 | the flight director's shadow (OC_FD_PH_AL_CAPTURE, FINAL, CONVERT, DESCEND) and the cues by place | done |
 | the start point at the fix (OC_SCENE_APPROACH, in pads-scenes' `core/scene.cpp`) | done |
 | stretch: the departure (`oc_autoland_depart`), any pad, taken part way down, the carrier's manner (`oc_autoland_manner`) | done |
-| `test/test_autoland.cpp`, 30 tests but one flown; the development pool, draws 1 to 100: 100 land | done, native |
-| each test shown able to fail: `.lane/autoland/mut_autoland.py`, 58 breakages | see §6 |
-| README, INVARIANTS.md (O26 to O29, O39, O40, G50 to G53), the spec's section 4 as built | done, but for the held-out pool's row |
-| an independent review of 16a0413 | asked for; its findings to be fixed (§6) |
-| the held-out pool | **not flown**: draws 40001 to 40100, once, when the law is final (`monte_carlo_held_out`) |
-| the gate on the final head, both builds and the page; the handover report | to do |
+| called in the middle of something: steadied, looked at, flown or refused | done (24 December) |
+| `test/test_autoland.cpp`, 34 tests; the development pool, draws 1 to 100, and the held-out one, 40001 to 40100: all land | done |
+| each test shown able to fail: `.lane/autoland/mut_autoland.py`, 68 breakages | see §6 |
+| README, INVARIANTS.md (O26 to O29, O39, O40, G50 to G55), the spec's section 4 as built | done |
+| an independent review of 16a0413 | came on 24 December; what became of each finding is in §8 |
+| the held-out pool | flown once by the integrating session on 9105b34 (100 of 100), and since then by the suite like any other test |
+| the gate on the final head, both builds and the page; the handover report | see §6 |
 
 Nominal, from the hold point, any pad: 213 s, 1,364 kg; the coast at 22 s, the fix at 125, the decision point at 165, the
 hover at 194; sink 0.25 m/s, 0.00 m off; at most 1.02 m/s³, 5.5°/s, 1.06 g, the push within 3.4° of the seats; 79 m clear.
@@ -164,7 +174,7 @@ given back. **And to tell:** `oc_autoland_depart()`, OC_AL_PH_LIFT, CLIMB, AWAY 
 
 **Files touched outside this lane's:** `core/scene.cpp`, `test/test_scene.cpp` (the start point at the fix),
 `core/dock.cpp` and `core/internal.h` (dockSafeAim from a place and a time), `CMakeLists.txt` (WebAssembly's stack),
-`web/src/autoland-hud.js` (two numbers), `web/src/fd-hud.js`, `web/test/fd.test.mjs` (the director's phases),
+`web/src/autoland-hud.js` (two numbers, and why it is refused over the deck), `web/src/fd-hud.js`, `web/test/fd.test.mjs` (the director's phases),
 `web/src/scenes-cards.js` (the approach's card), `test/test_invariants.cpp` (FdState's size).
 
 ## 5. How to build, test and compare
@@ -180,12 +190,13 @@ prints what it does at febed09 (20 s): the deck crew's flights to the bit. The m
 
 ## 6. Next, in order
 
-1. The review's findings: fix them, a test with each.
-2. The mutations again on what comes of that.
-3. The held-out pool, once; its row in the README (`@@POOLS@@`) and its place in A1 (`@@HELD@@`).
-4. Merge origin/orbit-sketch; the whole gate; the handover report to the integrating session, under 300 words.
-5. After that, as asked for: merges, what the page's lanes find, the page's commands for the departure and the manner if no
-   other lane has them.
+The integrating session's last word (24 December, 19:39): in this order, (1) the autoland called from the middle of something
+else must refuse, or first stop the craft and then fly it, with a test; (2) the way out and the carrier's manner only if nearly
+done; (3) no placeholder left in the README or INVARIANTS.md; then hand over and stop: the week's allowance has to last the week.
+
+1. (1), (2) and (3) are done. The mutations again, all of them; the whole gate on the head merged with origin/integration/wip;
+   the handover report, under 300 words. Then stop.
+2. After that only as asked for: the page's commands for the departure and the manner have no lane yet.
 
 Seeds the deck's pools have used: 1 to 100, 9001 to 9100, 20001 to 20100, 30001 to 30100. The autoland's tests use 1 to 100
 (and 1 to 40 of them with winds of the same number, for the way out and the carrier's).
@@ -202,3 +213,23 @@ Seeds the deck's pools have used: 1 to 100, 9001 to 9100, 20001 to 20100, 30001 
   something in 19 of 123 starts there (G50). Its flights must not move by a bit with the open world off, so that is left.
 - `oc_auto(mode)` returns at once when that mode already flies: whatever is to be asked of the autoland while it has the
   craft needs a call of its own.
+
+## 8. The review of 16a0413, and what became of it
+
+Its own programs, and one that sweeps all of them over four processes (`mid.cpp`), are not kept; the tests are.
+
+1. Taken while turning or being pushed it crashed (36 of 39 calls while banking over the pad). **Cured**: 7b, and
+   `called_in_the_middle_of_something`. Swept: the stick held over at four heights on either hold, 640 calls, 554 taken, all land;
+   given back by a hand that had been following the cues, 504 of 504; after any stick for up to 8 s on the way in, 522 taken of
+   692, all land; a thousand craft tilted up to 60° and turning up to 40°/s anywhere on the way in or over the deck, 899 taken of
+   985, all land.
+2. Thrown upward to a kilometre and more by the same. **Cured**: at most 78 m, for a craft already going up at 24 m/s.
+3. The hover had no way out of a large error. **Cured** for throws (`thrown_about_it_is_steadied`); G54 and G55 are what is left.
+4. The way to the hold point not looked at from outside the wheel: 50 of 240 struck. **Cured**: 53 refused, none strikes
+   (`looked_at_to_the_hold_point`).
+5. Joining the final under a yoke not looked at. **Cured** by 7a: 1,279 joins taken from up to 115 m above the path, none strikes.
+6. Taken over the deck too fast to stop. **Cured**: 672 calls at 3 to 24 m/s, 640 taken, all land.
+7. The reserve not kept for a landing joined on the way. **Cured** by 7a, to 2 kg (`keeps_the_reserve`).
+8. The time and the propellant left wrong off the usual way in (63 s and a tonne). **Cured** to 8 s and 17 %, and said so.
+9. A craft thrown at 3 m/s in the coast flown into the floor: not since 9105b34 (30 throws, none strikes; 12 given back).
+10. Words that claimed more than was so: put right in the README, INVARIANTS.md and here.

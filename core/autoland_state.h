@@ -12,6 +12,7 @@ struct AutolandState {
     int manner;    // OC_AL_AIRLINER or OC_AL_CARRIER: how it is to be flown (oc_autoland_manner), kept as the pad is
     int waved;     // OC_AL_WO_*: why it last waved off
     int calm;      // steps the hover has been settled over the pad
+    int wild;      // 1 while the craft, taken out of hand or thrown off its path, is being steadied: the reference goes along with it
     int out;       // 1 on the way out (oc_autoland_depart), 0 on the way in
     int leaving;   // 1 only while oc_autoland_depart asks for the craft: what the asking is for
     double from;   // rad about the Ring's axis: where the way out began

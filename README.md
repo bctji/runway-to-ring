@@ -710,8 +710,17 @@ every 8 s in the coast, and every 3 near its end.
 **No way is flown that has not been looked at whole.** A plan knows of the spokes' plane, which it keeps 85 m off, and of
 the yokes at the spokes' ends, which it keeps 70 m inside; of the hub, the radiators and the solar mast it knows nothing.
 So its whole path is run through the core's own contact first and must have 30 m clear all the way. If it has not, the
-crew goes round by the hold point, that way looked at in the same manner; and if that is not clear either, nothing is
-flown: the autoland is refused, or the craft given back within a second, and told why.
+crew goes round by the hold point, that way looked at in the same manner, to its end and at the speed the craft has now; and
+if that is not clear either, nothing is flown: the autoland is refused, or the craft given back within a second, and told why.
+
+**Called in the middle of something**, over the deck or on the way in, it first stops the craft and then flies it. The laws
+above are a passenger's: they let a craft's turn and its pull go as gently as they would change them, and called with the stick
+held over they let it roll on until it was past saving. So a craft that is turning, tilted, sliding or being pushed more than
+that law can take is brought level and to its place's own speed as the deck crew's hover is flown, by where it is and how it
+goes and nothing else, as hard as the drive and the jets it feeds can; and when it sits still the passengers' law goes on from
+there. The same happens to one that something throws off its path in flight. And it is taken only if that ends well: before the
+craft is touched its whole flight is flown ahead, on a copy, by the core's own steps, until it stands on the pad, and if that is
+not a landing, clear of the Ring's walls and with the reserve left, the call is refused. That takes a tenth of a second or two.
 
 **Off the path** by 15 m up or down, 20 m to a side or 10 m/s (5, 10 and 5 at the decision point), it waves off, and so
 it does when asked (`oc_autoland_waveoff`). There is no runway to fly past: the wave-off is the same approach 40 m higher,
@@ -746,20 +755,23 @@ From the tests (`test/test_autoland.cpp`; the numbers are the tests' own, and no
 
 | | |
 |---|---|
-| from the hold point, to each of the three pads | 211 to 214 s, 1,363 to 1,367 kg; the touch at 0.25 m/s, 0.00 m off the centre, 0.04° off level. The specification's estimate was 200 s and 1.28 t; the deck crew's own way in, out of comfort's reach, takes 119 s and 711 kg |
+| from the hold point, to each of the three pads | 211 to 214 s, 1,364 to 1,367 kg; the touch at 0.25 m/s, 0.00 m off the centre, 0.04° off level. The specification's estimate was 200 s and 1.28 t; the deck crew's own way in, out of comfort's reach, takes 119 s and 711 kg |
 | what a passenger feels, all the way down | at most 1.06 g; the push within 3.4° of straight through the seats; no change of it faster than 1.02 m/s³ (a lift's is 1 to 2), and between the fix and the hover 0.59; the cabin turning at 5.5° a second at most; the wings within 0.2° of level from the fix to the hover |
 | on the path | nominally 2 cm off it at most from the fix to the decision point; the fix itself met to 2 cm and 0.01 m/s |
 | clear of the Ring | nothing but the floor nearer than 79 m to any part of the craft; under the yoke spinward of the deck by 120 to 162 m |
 | the air | none, exactly, until 49.96 m; the drive at 0.46 of its thrust at most in the conversion |
 | from orbit, 25 km off; let go from the port; from inside the wheel; from a hover over the deck | 942 s; 272 s; 203 to 282 s; 40 to 60 s |
-| from forty places all over the wheel | 30 taken, and all 30 land, as gently as from the hold point (1.02 m/s³, 5.9° a second); 10 refused, a spoke too near |
-| from beside the hub, among its radiators and arrays, 93 places | 60 flown, nothing nearer than 31 m to the craft's middle; 33 refused or given back. With the ways not looked at, 39 of 235 such starts struck something |
-| taken up part way down, off the path by up to 60 m and 12 m/s | on it by the decision point; or, with no time for that, by a hover at 60 m; all eight land |
+| from forty places all over the wheel | 30 taken, and all 30 land, as gently as from the hold point (1.02 m/s³, 5.5° a second); 10 refused, a spoke too near |
+| from beside the hub, among its radiators and arrays, 93 places | 61 flown, nothing nearer than 34 m to the craft's middle; 32 refused or given back. With the ways not looked at, 39 of 235 such starts struck something |
+| taken up part way down, off the path by up to 60 m and 12 m/s | on it by the decision point; or, with no time for that, by a hover at 60 m; all eight land, at most 1.11 m/s³ |
+| called in the middle of something: on the way in after one and three seconds of the stick; over the pad with the stick held over, turning at up to 32° a second; going 9 to 24 m/s any way; hovering, turned round | 134 calls: 125 taken, and all 125 land; 9 refused, with nothing changed. Before the craft was steadied first, 36 calls of 39 made while it banked over the pad ended in a wreck |
+| thrown while it flies, at 5 and 8 m/s, half the times set turning at 20° a second as well | 48 of 48 land, 36 m up and 24 m aside at the most |
+| from outside the wheel, going toward it at 10 to 55 m/s, and falling toward the floor inside it | 31 places and speeds: 10 refused, and none of the 21 others strikes anything |
 | shoved off the path eleven ways, and called off twice | waved off each time for the right reason, never under 20 m, a hover at 59 to 62 m, and landed |
-| the time and the propellant it says are left | right to 2.8 s and 3.0 % all the way from the plan to the touch |
+| the time and the propellant it says are left | right to 1.5 s and 1.4 % from the plan until 20 s before the touch, and to 12 % in those (30 kg); waved off, or taken high over the deck or aside of the pad, to 7.8 s and 17 % |
 | by hand, on the cues, taken over at five places from the fix to 10 s from the hover | landed on the pad each time, at 0.27 m/s, at most 0.58 m off the path |
-| with as little propellant as it will take from the hold point, 2,846 kg | lands with 1,530; and from a place among the spokes whose plan costs 34 m/s more than it first reckoned, 2,903 and 1,516 |
-| as onto a carrier, to each pad | 151 s, 1,036 kg; at the fix to 6 cm, on the path to 7 cm; the touch at 0.29 m/s; at most 1.30 g, 2.5 m/s³, 11.9° a second. With the pools' errors and a wind of any strength, 40 of 40 land, the hardest at 0.44 m/s |
+| with as little propellant as it will take from the hold point, 2,846 kg | lands with 1,530; from a place among the spokes whose plan costs 34 m/s more than it first reckoned, 2,903 and 1,516; and joined over the deck or part way down, 1,500 to 1,502 |
+| as onto a carrier, to each pad | 151 s, 1,036 kg; at the fix to 6 cm, on the path to 7 cm; the touch at 0.29 m/s; at most 1.30 g, 2.5 m/s³, 11.9° a second. With the pools' errors and a wind of any strength, 40 of 40 land, the hardest at 0.44 m/s, but not smoothly: jolts of up to 8.2 m/s³ |
 | the way out, from each pad | at the hold point in 191 s for 1,250 kg, 4 cm off it, still; at most 1.10 g, 1.06 m/s³, 4.4° a second; never sinking; 72 to 99 m clear |
 | the way out from where the deck's crew leaves the craft, facing the other way | 215 s, 1,636 kg: 370 kg of it to turn about over the pad, at 8° a second |
 | the way out with everything wrong, as in the pools, and a wind of any strength | 40 of 40 reach the hold point, 0.7 m off it at the worst; 1,233 kg on the mean |
@@ -780,7 +792,9 @@ in the coast chooses again from where it is, and if no way is clear from there t
 as it is planned, so a craft off its plan is that much nearer to things than was asked (`INVARIANTS.md`, G51). The small
 thrusters take no propellant, as everywhere in the sketch, and from far out in the wheel the plans lean on them for a
 minute or two. Nothing else flies in the Ring, so nothing but a person calls a wave-off for a pad that is not clear. By
-hand the way in is as wide as the deck hold makes it: let go of the stick, it stops.
+hand the way in is as wide as the deck hold makes it: let go of the stick, it stops. What it cannot steady in the height there
+is it refuses, and then the craft is still the pilot's: on its side at 30 m, that is no help. And flying the landing ahead is
+one long step of the core's, in which the picture stands still.
 
 ### The walk
 
