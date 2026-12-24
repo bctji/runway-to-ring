@@ -27,8 +27,11 @@ double oc_range_height(double lat_deg, double lon_deg);
 
 #define OC_RANGE_UNITS 8           /* the coarse table's heights to a metre */
 /* The coarse table: OC_RANGE_TABLE squared heights, OC_RANGE_UNITS to a metre, row by row from the south-west, 32 m apart: what the mountains are
-   without what is finer than that. The first call that needs them unpacks them, some tens of milliseconds. */
+   without what is finer than that. The first call here that needs the mountains makes them from what is packed, a few hundred milliseconds. */
 const short* oc_range_table(void);
+/* A lot of that making, some three milliseconds of it: 1 once all of it is done. For whoever draws, to have it done between frames before anybody comes
+   there. Who never calls it has the same mountains. */
+int oc_range_ready(void);
 
 /* And for the same places how far each is within water, m to the shore (or in the lake something like it), or under nought how far from it; -100 for
    far, and from there down to -127 where the ground is ice, the lower the nearer the middle of it. */

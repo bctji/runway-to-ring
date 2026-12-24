@@ -7,30 +7,44 @@ import { RangeView, SEEN, SPLIT } from './range-view.js';
 import { sky } from './sky.js';
 
 const SIGHT = 420000;            // m from its middle: nearer than this it is drawn
-const READY = 900000;            // and nearer than this it is made, out of the way of what is being looked at
+const READY = 650000;            // and nearer than this it is made, bit by bit between the frames, a few milliseconds of each
+const A_FRAME = 3;               // ms
 const OFF_GROUND = 3.5;          // m: the eye is kept so far over it
 const START_AT = 11;             // orbit_scene.h, OC_SCENE_RANGE
 
 const turn = new THREE.Matrix4();
-let ctx = null, map = null, land = null, view = null, failed = '', lifted = 0;
+let ctx = null, map = null, land = null, view = null, failed = '', lifted = 0, maker = null;
 
-function make() {
-  if (land || failed) return;
+// The land and its view, made bit by bit; or, at another tier than it was made for, the view afresh.
+function* making() {
+  if (!land) land = yield* RangeLand.make(ctx.core);
+  const made = yield* RangeView.make(land, ctx.earth.uniforms, ctx.quality.name);
+  view = made;
+  ctx.near.add(view.close);
+  ctx.far.add(view.mask);
+  ctx.camera.layers.enable(SEEN);
+}
+// So many milliseconds more of that; all of it, for who has to stand there now. True once it is done.
+function make(ms = Infinity) {
+  if (failed) return false;
+  if (view && view.quality !== ctx.quality.name && !maker) { view.dispose(); view = null; }
+  if (view) return true;
+  const began = performance.now();
   try {
-    land = new RangeLand(ctx.core);
-    view = new RangeView(land, ctx.earth.uniforms, ctx.quality.name);
-    ctx.near.add(view.close);
-    ctx.far.add(view.mask);
-    ctx.camera.layers.enable(SEEN);
-  } catch (e) { failed = `The mountains cannot be drawn: ${e.message || e}`; }
+    maker = maker || making();
+    do if (maker.next().done) { maker = null; return true; } while (performance.now() - began < ms);
+  } catch (e) { maker = null; failed = `The mountains cannot be drawn: ${e.message || e}`; }
+  return false;
 }
 
 // Down among the mountains nothing is seen of the globe but the sky and the plain in the distance: there it is worked out at half the size each way, which
 // looks the same (web/test/earth-half.test.mjs), and what that saves the mountains spend. Not at the tiers that have it to spare.
-let globe = null;   // the size it had
+let globe = null;   // the size it had, and at which tier
 function easier(c, among) {
-  if (among && c.quality.name === 'medium' && c.earth.resolution > 0.5) { globe = c.earth.resolution; c.earth.setResolution(0.5); }
-  if (!among && globe) { if (c.earth.resolution === 0.5) c.earth.setResolution(globe); globe = null; }
+  const tier = c.quality.name;
+  if (globe && globe.tier !== tier) globe = null;   // another tier has set its own since
+  if (among && tier === 'medium' && c.earth.resolution > 0.5) { globe = { tier, was: c.earth.resolution }; c.earth.setResolution(0.5); }
+  if (!among && globe) { if (c.earth.resolution === 0.5) c.earth.setResolution(globe.was); globe = null; }
 }
 
 // Whether an eye at a place has the Sun: the way to it followed over the coarse table.
@@ -71,7 +85,7 @@ export const range = {
     map = mapFrom(ctx.START.lat, ctx.START.lon);
     ctx.siteEcef = ctx.frames.siteAxes(ctx.START.lat, ctx.START.lon);
     ctx.groundUnder = groundUnder;
-    ctx.range = { map, among: false, get land() { make(); return land; }, get view() { return view; }, enter };   // among: a pilot flies low between them
+    ctx.range = { map, among: false, wanted: false, get land() { make(); return land; }, get view() { return view; }, enter };   // among: a pilot flies low between them; wanted: somebody is about to go there, so have it made meanwhile
     // asked for by the address, and nobody has gone there yet
     const s = ctx.s;
     if (new URLSearchParams(location.search).get('scene') === 'range' && Math.hypot(...map.of([s.siteE, s.siteN, s.siteU]).slice(0, 2)) > RANGE.half) enter();
@@ -95,7 +109,8 @@ export const range = {
     const eye = map.of(c.cam), off = Math.hypot(eye[0], eye[1], eye[2]), at = map.of(c.P);
     c.earth.adapt = 1;
     c.range.among = at[3] && Math.hypot(at[0], at[1]) < RANGE.half * 1.3 && at[2] < 9000 && Math.round(c.s.auto) === c.AUTO.off;
-    if (off < READY) make();
+    if (off < SIGHT) make();
+    else if (off < READY || c.range.wanted) make(A_FRAME);
     if (!view) return;
     const on = eye[3] && off < SIGHT;
     view.on = on;

@@ -7,7 +7,7 @@ import { rand3 } from './earth-noise.js';
 export const FACE = { side: 512, metres: 48, steepest: 1.6 };
 
 // One lot of blocks: into `out` their height, m, and into `joint` how near a pixel is to a crack. across, up: how many there are each way.
-function blocks(n, across, up, seed, rise, lean, width, dark, bend, out, joint, tint, tone) {
+function* blocks(n, across, up, seed, rise, lean, width, dark, bend, out, joint, tint, tone) {
   const r = rand3(seed), M = FACE.metres, cw = M / across, ch = M / up, px = new Float32Array(across * up), py = new Float32Array(across * up), h = new Float32Array(across * up), a = new Float32Array(across * up), b = new Float32Array(across * up), t = new Float32Array(across * up);
   for (let j = 0, k = 0; j < up; j++) for (let i = 0; i < across; i++, k++) {
     px[k] = (i + 0.5 + 0.84 * (r(i, j, 1) - 0.5) + 0.5 * (j % 2)) * cw;
@@ -32,6 +32,7 @@ function blocks(n, across, up, seed, rise, lean, width, dark, bend, out, joint, 
       if (near > joint[o]) joint[o] = near;
       tone[o] += tint * t[at];
     }
+    if (y % 24 === 23) yield;
   }
 }
 
@@ -47,19 +48,26 @@ function speckle(n, cells, seed, amp, out) {   // value noise that repeats
   }
 }
 
-/** Four bytes a pixel: how it leans along and up (128 level, FACE.steepest at the ends, by the root), its tone (128 the middle), and how open it lies (0 in a crack). */
-export function rockFace(n = FACE.side) {
+/** The whole of it at once, for whoever can wait. */
+export function rockFace(n = FACE.side) { const g = rockFaceBy(n); for (;;) { const { value, done } = g.next(); if (done) return value; } }
+
+/** Four bytes a pixel: how it leans along and up (128 level, FACE.steepest at the ends, by the root), its tone (128 the middle), and how open it lies (0 in a crack). A few milliseconds of the work between one yield and the next. */
+export function* rockFaceBy(n = FACE.side) {
   const h = new Float32Array(n * n), joint = new Float32Array(n * n), tone = new Float32Array(n * n), out = new Uint8Array(n * n * 4), step = FACE.metres / n;
   const bend = [0, 1, 2].map((k) => { const f = new Float32Array(n * n); speckle(n, 7, 410 + k, 0.30, f); speckle(n, 19, 420 + k, 0.16, f); speckle(n, 53, 430 + k, 0.09, f); return f; });
-  blocks(n, 3, 4, 401, 1.5, 0.34, 0.035, 0.45, bend, h, joint, 0.26, tone);
-  blocks(n, 8, 10, 402, 0.62, 0.42, 0.050, 0.10, bend, h, joint, 0.20, tone);
-  blocks(n, 23, 27, 403, 0.17, 0.42, 0.080, -0.12, bend, h, joint, 0.12, tone);
+  yield;
+  yield* blocks(n, 3, 4, 401, 1.5, 0.34, 0.035, 0.45, bend, h, joint, 0.26, tone);
+  yield* blocks(n, 8, 10, 402, 0.62, 0.42, 0.050, 0.10, bend, h, joint, 0.20, tone);
+  yield* blocks(n, 23, 27, 403, 0.17, 0.42, 0.080, -0.12, bend, h, joint, 0.12, tone);
   speckle(n, 60, 404, 0.055, h);
   speckle(n, 170, 408, 0.022, h);
+  yield;
   speckle(n, 21, 405, 0.16, h);
   speckle(n, 160, 406, 0.16, tone);
+  yield;
   speckle(n, 40, 409, 0.16, tone);
   speckle(n, 9, 407, 0.20, tone);
+  yield;
   const lean = (s) => { const q = Math.min(1, Math.abs(s) / FACE.steepest); return Math.round(127.5 + 127.5 * Math.sign(s) * Math.sqrt(q)); };
   for (let y = 0, o = 0; y < n; y++) for (let x = 0; x < n; x++, o++) {
     const l = y * n + ((x + n - 1) % n), r = y * n + ((x + 1) % n), d = ((y + n - 1) % n) * n + x, u = ((y + 1) % n) * n + x;

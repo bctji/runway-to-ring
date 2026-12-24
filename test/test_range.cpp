@@ -3,6 +3,7 @@
 // flown at it, thrown about in it, slowly or fast. MIT.
 //
 // TEST: the_same_land_in_every_build
+// TEST: made_between_frames
 // TEST: one_surface
 // TEST: nothing_stands_untold
 // TEST: the_plain_round_it
@@ -228,6 +229,22 @@ void theSameLand() {
         const oc::RangeMap m = oc::rangeMap(q * d(6.3e6, 6.4e6));
         CHECK(std::fabs(m.x - x) < 1e-5 && std::fabs(m.y - y) < 1e-5 && std::fabs(oc::norm(q) - 1) < 1e-12, "%.6f, %.6f there and back is %.6f, %.6f", x, y, m.x, m.y);
     }
+}
+
+// Made in lots, as a picture has them made between its frames, it is the same land; and no lot is a long one.
+void madeBetweenFrames() {
+    int lots = 0;
+    double longest = 0, all = 0;
+    for (bool done = false; !done; ++lots) {
+        const auto began = std::chrono::steady_clock::now();
+        done = oc_range_ready() != 0;
+        const double ms = 1e3 * std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
+        longest = std::fmax(longest, ms);
+        all += ms;
+    }
+    std::printf("  %d lots, the longest %.1f ms, all of them %.0f\n", lots, longest, all);
+    CHECK(lots == 1 || (lots > 60 && longest < 40), "%d lots, the longest %.1f ms", lots, longest);   // (one, if another test has made it before)
+    CHECK(hashOf(oc_range_table(), (size_t)OC_RANGE_TABLE * OC_RANGE_TABLE * sizeof(short)) == LAND, "another land than all at once");
 }
 
 void oneSurface() {
@@ -482,6 +499,7 @@ void aFlightThereReplays() {
 struct Test { const char* name; void (*fn)(); };
 const Test tests[] = {
     {"the_same_land_in_every_build", theSameLand},
+    {"made_between_frames", madeBetweenFrames},
     {"one_surface", oneSurface},
     {"nothing_stands_untold", nothingStandsUntold},
     {"the_plain_round_it", thePlainRoundIt},
