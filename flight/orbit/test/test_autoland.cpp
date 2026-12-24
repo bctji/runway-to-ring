@@ -17,6 +17,9 @@
 // TEST: from_all_over_the_wheel
 // TEST: looked_at_before_it_is_flown
 // TEST: joined_part_way
+// TEST: called_in_the_middle_of_something
+// TEST: thrown_about_it_is_steadied
+// TEST: looked_at_to_the_hold_point
 // TEST: lands_in_a_wind
 // TEST: a_roof_put_back_ends_it
 // TEST: a_pad_by_choice
@@ -345,6 +348,29 @@ void keepsTheReserve() {
         CHECK(F.landed, "it did not land");
         CHECK(g.prop >= OC_AL_RESERVE_KG && g.prop < OC_AL_RESERVE_KG + 100, "it lands with %.0f kg", g.prop);
     }
+    // Joined over the deck, aside of the pad, or on the path, it flies the way ahead first, and so knows.
+    if (!toOrbit(PROP)) return;
+    static oc::State orbit;
+    orbit = g;
+    const double from[][4] = {{300, 60, 200, 0}, {400, 40, 0, 0}, {1200, 20 + SLOPE * 1200, 0, 1}};
+    for (const double* p : from) {
+        auto ask = [&](double prop) {
+            g = orbit;
+            g.prop = prop;
+            const double u = p[3] > 0 ? scheduled(p[0]) : 0;
+            putOver(1, p[0], p[1], p[2], u, -SLOPE * u, p[3] > 0 ? 15 : 0);
+            oc_auto(OC_AUTO_AUTOLAND);
+            return g.autoMode == OC_AUTO_AUTOLAND;
+        };
+        double no = 1000, yes = 6000;
+        while (yes - no > 4) { const double mid = 0.5 * (no + yes); (ask(mid) ? yes : no) = mid; }
+        ask(no);
+        CHECK((int)al(OC_AL_REFUSED) == OC_AL_NO_RESERVE, "with %.0f kg it gives %.0f", no, al(OC_AL_REFUSED));
+        ask(yes);
+        const Flight F = fly();
+        std::printf("  joined %.0f m out, %.0f up, %.0f across: taken with %.0f kg and no less, it lands with %.0f\n", p[0], p[1], p[2], yes, g.prop);
+        CHECK(F.landed && g.prop >= OC_AL_RESERVE_KG && g.prop < OC_AL_RESERVE_KG + 10, "it lands with %.0f kg", g.prop);
+    }
 }
 
 // The schedule down the path, as motion among the stars: a point that keeps to it, over a floor turning with the Ring, has
@@ -667,8 +693,8 @@ void fromAllOverTheWheel() {
     if (!toHold(PROP)) return;
     static oc::State hold;
     hold = g;
-    int asked = 0, refused = 0, landed = 0, struck = 0, failed = 0;
-    double jerk = 0, turn = 0;
+    int asked = 0, refused = 0, landed = 0, struck = 0, failed = 0, plans = 0;
+    double jerk = 0, turn = 0, left = 0;
     Draws u{20261223};
     for (int i = 0; i < 40; ++i) {
         g = hold;
@@ -677,6 +703,16 @@ void fromAllOverTheWheel() {
         if (oc::dockTouches(g, at, 60)) continue;   // in a spoke or the hub, or as good as
         if (!adriftAndAsked(at)) { ++refused; CHECK((int)al(OC_AL_REFUSED) == OC_DECK_NO_PLAN, "refused for %.0f", al(OC_AL_REFUSED)); continue; }
         ++asked;
+        // Its plan made, the coast is one from its first node on: nothing there but what the small thrusters can give, for a push left
+        // there has the drive burn on, a little and the wrong way, for half the coast.
+        oc_step(60);
+        const oc::AutolandState& k = g.autoland;
+        if (k.phase == OC_AL_PH_DEPART && k.search == 0) {
+            int i = 0;
+            while (i < k.plan.n && k.plan.t[i] < k.plan.t0 + k.quiet + 16 - 1e-6) ++i;   // its first push has 16 s
+            ++plans;
+            left = std::fmax(left, k.plan.sigma[i]);
+        }
         const Flight F = fly(1500);
         landed += F.landed;
         struck += g.crashed != 0;
@@ -685,6 +721,8 @@ void fromAllOverTheWheel() {
         for (int p = 0; p < 10; ++p) if (F.landed && p != OC_AL_PH_LANDED) jerk = std::fmax(jerk, F.jerk[p]), turn = std::fmax(turn, F.turn[p]);
     }
     std::printf("  %d taken, %d refused, %d landed, %d struck; at most %.2f m/s3 and %.1f deg/s; %d plans made again failed\n", asked, refused, landed, struck, jerk, turn, failed);
+    std::printf("  in %d plans no more than %.2f m/s2 where the coast begins\n", plans, left);
+    CHECK(plans >= 25 && left < 0.3, "%d plans, %.2f m/s2 left", plans, left);
     // In and near the spokes' plane, where how long the craft needs to turn and which way it then goes hang on each other: each is
     // planned from where it is, by a plan the cabin can follow and that can be made again on the way.
     const double plane[][4] = {{451, 287, -46, 2}, {2493, 287, 15, 2}, {4011, 316, -294, 1}, {500, 345, -50, 1}, {1772, 296, 3, 1}};
@@ -762,8 +800,166 @@ void joinedPartWay() {
         std::snprintf(what, sizeof what, "%.0f m out, %+.0f m up, %+.0f across, %+.0f m/s%s", j.s, j.up, j.side, j.fast, F.waved ? ", by the hover" : "");
         say(what, F);
         CHECK(F.landed && (F.waved == 0) == j.direct, "verdict %d, waved off %d", F.verdict, F.waved);
-        CHECK(*std::max_element(F.jerk, F.jerk + 10) < 2.0, "a jolt of %.2f m/s3", *std::max_element(F.jerk, F.jerk + 10));
+        CHECK(*std::max_element(F.jerk, F.jerk + 10) < 1.3, "a jolt of %.2f m/s3", *std::max_element(F.jerk, F.jerk + 10));
     }
+}
+
+// Asked for as the craft is now, whatever it is doing. Refused, nothing has changed but the reason, and it is still whoever's it
+// was; taken, it lands, whole and on a pad, with the reserve there.
+struct Calls { int asked = 0, taken = 0, wrecked = 0, bad = 0; double rose = 0, least = 1e9, spin = 0; };
+void call(Calls& C, const char* what) {
+    ++C.asked;
+    const int had = g.autoland.refused, mode = g.autoMode;
+    const unsigned before = oc_hash();
+    oc_auto(OC_AUTO_AUTOLAND);
+    if (g.autoMode != OC_AUTO_AUTOLAND) {
+        const int why = (int)al(OC_AL_REFUSED);
+        g.autoland.refused = had;
+        CHECK(why != OC_AL_NO_NONE && g.autoMode == mode && oc_hash() == before, "%s: refused for %d, and something else changed", what, why);
+        return;
+    }
+    ++C.taken;
+    C.spin = std::fmax(C.spin, oc::norm(g.w) * R2D);
+    const double h0 = where().h, t0 = now();
+    double top = h0;
+    while (now() - t0 < 600 && !g.crashed && g.autoMode == OC_AUTO_AUTOLAND) { oc_step(10); if (!g.crashed) top = std::fmax(top, where().h); }
+    if (g.crashed) { ++C.wrecked; std::printf("  WRECKED %.0f s on: %s\n", now() - t0, what); return; }
+    if (phase() != OC_AL_PH_LANDED || (int)dk(OC_DECK_TD_VERDICT) != OC_DECK_V_LANDED) { ++C.bad; std::printf("  not down %.0f s on, in %s: %s\n", now() - t0, phaseName(phase()), what); return; }
+    C.rose = std::fmax(C.rose, top - h0);
+    C.least = std::fmin(C.least, g.prop);
+}
+void said(const Calls& C, const char* where_) {
+    std::printf("  %-34s %3d calls, %3d taken, turning at up to %.0f deg/s: %d wrecked, %d not landed; none went up more than %.0f m; %.0f kg left at the least\n", where_, C.asked, C.taken, C.spin, C.wrecked, C.bad, C.rose, C.least);
+    CHECK(C.wrecked == 0 && C.bad == 0, "%s: %d wrecked, %d not landed", where_, C.wrecked, C.bad);
+    CHECK(C.rose < 80 && C.least >= OC_AL_RESERVE_KG, "%s: up %.0f m, %.0f kg left", where_, C.rose, C.least);
+}
+
+// Called while the craft is in the middle of something, it steadies it first and then flies it, if the way from there, flown ahead to
+// the deck, is a landing; else it is refused, untouched. On the way in, the controls taken and moved, and given back; over the deck,
+// the stick held over, on either hold, sliding, sinking, or turned round. (Before it did: 36 calls of 39 with the craft banking over
+// the pad ended in a wreck, and 8 of 38 on the way in.)
+void calledInTheMiddleOfSomething() {
+    if (!toOrbit(PROP)) return;
+    static oc::State orbit, there;
+    orbit = g;
+    char what[120];
+    Calls way, stick, slide, round;
+    for (const double at : {0.1, 12.0, 30.0, 48.0, 62.0}) {
+        g = orbit;
+        oc::autolandAtFix(g, 1);
+        oc_step((int)(at / OC_DT));
+        there = g;
+        for (const double held : {1.0, 3.0}) for (int k = 0; k < 5; ++k) {   // nothing; the stick right, right and forward, back; a pedal
+            g = there;
+            const double thr = g.thr, p = k == 2 ? -1 : k == 3 ? 1 : 0, r = k == 1 || k == 2 ? 1 : 0, y = k == 4 ? 1 : 0;
+            oc_auto(OC_AUTO_OFF);
+            oc_controls(p, r, y, thr, 0, 0, 0, 1, 0);
+            oc_step((int)(held / OC_DT));
+            oc_controls(0, 0, 0, thr, 0, 0, 0, 1, 0);
+            std::snprintf(what, sizeof what, "%.0f s past the fix, hands %d for %.0f s", at, k, held);
+            if (!g.crashed && !g.deck.onDeck) call(way, what);
+        }
+    }
+    said(way, "on the way in, from the hands:");
+    CHECK(way.asked >= 48 && way.taken >= 40, "%d of %d taken", way.taken, way.asked);
+    for (const double h : {30.0, 60.0}) for (const int hold : {(int)OC_SAS_DECK, (int)OC_SAS_HOLD}) for (int k = 0; k < 4; ++k) for (const double held : {0.6, 1.4, 2.2}) {
+        g = orbit;
+        putOver(1, 0, h, 0, 0, 0, 0);
+        oc_sas(hold);
+        oc_controls(k == 1 ? 1 : k == 2 ? -1 : 0, k == 3 ? 0 : k == 1 ? 0 : 1, k == 3 ? 1 : 0, hold == OC_SAS_DECK ? 0.5 : g.thr, 0, 0, 0, 1, 0);
+        oc_step((int)(held / OC_DT));
+        std::snprintf(what, sizeof what, "%.0f m up, hold %d, stick %d for %.1f s, turning %.0f deg/s", h, hold, k, held, oc::norm(g.w) * R2D);
+        if (!g.crashed) call(stick, what);
+    }
+    said(stick, "over the pad, the stick held over:");
+    CHECK(stick.asked >= 48 && stick.taken >= 42, "%d of %d taken", stick.taken, stick.asked);
+    for (const double h : {30.0, 150.0}) for (int dir = 0; dir < 5; ++dir) for (const double v : {9.0, 16.0, 24.0}) {
+        g = orbit;
+        putOver(1, 0, h, dir == 4 ? -350 : 0, dir == 0 ? v : dir == 1 ? -v : 0, dir == 2 ? -v : dir == 3 ? v : 0, 0);
+        if (dir == 4) g.v = g.v - oc::ringFrameAt(now()).y * v;
+        std::snprintf(what, sizeof what, "%.0f m up, going %.0f m/s, way %d", h, v, dir);
+        call(slide, what);
+    }
+    said(slide, "over the deck, going fast:");
+    CHECK(slide.asked == 30 && slide.taken >= 26, "%d of %d taken", slide.taken, slide.asked);
+    double far = 0;
+    for (double turned = 30; turned < 360; turned += 60) {   // hovering, the nose anywhere: it comes round over the pad, and the craft no further from it
+        g = orbit;
+        putOver(1, 0, 40, 0, 0, 0, 0);
+        const V3 up = where().out * -1.0;
+        g.q = oc::fromAxes(oc::rotateAbout(oc::rot(g.q, {1, 0, 0}), up, turned * D2R), oc::rotateAbout(oc::rot(g.q, {0, 1, 0}), up, turned * D2R), oc::rot(g.q, {0, 0, 1}));
+        std::snprintf(what, sizeof what, "hovering, the nose %.0f degrees round", turned);
+        there = g;
+        call(round, what);
+        g = there;
+        oc_auto(OC_AUTO_AUTOLAND);
+        for (int i = 0; i < 150 && !g.crashed; ++i) { oc_step(10); const Where w = where(); far = std::fmax(far, std::hypot(toGo(w, 1), w.c)); }
+    }
+    said(round, "hovering, turned round:");
+    std::printf("  and turned round it stays within %.1f m of the pad's middle\n", far);
+    CHECK(round.taken == 6 && far < 3, "%d of 6 taken, %.1f m off", round.taken, far);
+}
+
+// Thrown while it flies, harder than any wind throws it, and set turning, it is steadied and lands: on the final and near its end, and
+// in the hover.
+void thrownAboutItIsSteadied() {
+    if (!toOrbit(PROP)) return;
+    static oc::State orbit, there;
+    orbit = g;
+    int landed = 0, all = 0, swung = 0;
+    double rose = 0, aside = 0;
+    for (const double at : {20.0, 45.0, 60.0, 70.0}) {
+        g = orbit;
+        oc::autolandAtFix(g, 1);
+        oc_step((int)(at / OC_DT));
+        there = g;
+        for (int dir = 0; dir < 6; ++dir) for (const double v : {5.0, 8.0}) {
+            g = there;
+            const Where w = where();
+            const V3 to = (dir < 2 ? w.out : dir < 4 ? w.spin : oc::ringFrameAt(now()).y) * (dir % 2 ? -1.0 : 1.0);
+            g.v = g.v + to * v;
+            if (v > 6) g.w = g.w + oc::irot(g.q, to) * (20 * D2R);
+            ++all;
+            double top = w.h, off = 0;
+            const double t0 = now();
+            while (now() - t0 < 600 && !g.crashed && g.autoMode == OC_AUTO_AUTOLAND) { oc_step(10); if (g.crashed) break; const Where q = where(); top = std::fmax(top, q.h); off = std::fmax(off, std::fabs(q.c)); }
+            const bool down = !g.crashed && phase() == OC_AL_PH_LANDED && (int)dk(OC_DECK_TD_VERDICT) == OC_DECK_V_LANDED;
+            if (!down) std::printf("  %.0f s past the fix, thrown %d at %.0f m/s: %s\n", at, dir, v, g.crashed ? "WRECKED" : "not down");
+            landed += down;
+            swung += off > 60;
+            rose = std::fmax(rose, top - w.h);
+            aside = std::fmax(aside, off);
+        }
+    }
+    std::printf("  thrown %d times at 5 and 8 m/s, half of them set turning at 20 deg/s: %d land; at most %.0f m up and %.0f m aside\n", all, landed, rose, aside);
+    CHECK(all == 48 && landed == all && swung == 0 && rose < 60, "%d of %d, %.0f m up, %.0f aside", landed, all, rose, aside);
+}
+
+// From outside the wheel, or low inside it, going toward it: the way to the hold point is flown ahead to its end as the craft goes now,
+// so that one that the small thrusters cannot stop in time is refused, and none that is taken strikes.
+void lookedAtToTheHoldPoint() {
+    if (!toHold(PROP)) return;
+    static oc::State hold;
+    hold = g;
+    int asked = 0, refused = 0, struck = 0;
+    auto from = [&](V3 at, V3 going) {
+        g = hold;
+        const oc::RingFrame f = oc::ringFrameAt(now());
+        g.r = f.c + f.x * at.x + f.y * at.y + f.z * at.z;
+        g.v = f.vc + f.x * going.x + f.y * going.y + f.z * going.z;
+        oc_step(1);
+        ++asked;
+        oc_auto(OC_AUTO_AUTOLAND);
+        if (g.autoMode != OC_AUTO_AUTOLAND) { ++refused; CHECK((int)al(OC_AL_REFUSED) == OC_DECK_NO_PLAN, "refused for %.0f", al(OC_AL_REFUSED)); return; }
+        for (const double t0 = now(); now() - t0 < 200 && !g.crashed && g.autoMode == OC_AUTO_AUTOLAND;) oc_step(10);
+        if (g.crashed) std::printf("  from %.0f, %.0f, %.0f at %.0f m/s: struck %.0f\n", at.x, at.y, at.z, oc::norm(going), oc_dock_out()[OC_DOCK_HIT]);
+        struck += g.crashed != 0;
+    };
+    for (const double y : {-620.0, -1100.0, 1500.0}) for (const double rho : {700.0, 3000.0, 4800.0}) for (const double v : {10.0, 30.0, 55.0}) from({rho * std::sin(0.35), y, rho * std::cos(0.35)}, {0, y < 0 ? v : -v, 0});
+    const int out = refused;
+    for (const double v : {0.0, 5.0, 25.0, 40.0}) from({4540 * std::sin(0.8), 100, 4540 * std::cos(0.8)}, {v * std::sin(0.8), 0, v * std::cos(0.8)});   // 460 m over the floor, falling to it
+    std::printf("  %d places and speeds: %d refused, %d of them over the floor; %d of the others strike anything\n", asked, refused, refused - out, struck);
+    CHECK(asked == 31 && struck == 0 && out >= 5 && out <= 12 && refused - out == 2, "%d refused, %d over the floor, %d struck", refused, refused - out, struck);
 }
 
 // A wind over the floor (oc_ring_wind), which the craft comes into at 50 m going 43 m/s: it is held to its path and its pad through
@@ -855,15 +1051,36 @@ void whatItSaysComesTrue() {
         }
     }
     const double td = dk(OC_DECK_TD_T), left = g.prop;
-    double worstT = 0, worstK = 0;
+    double worstT = 0, worstK = 0, lastK = 0;
     for (const Said& s : said) {
         worstT = std::fmax(worstT, std::fabs(s.t + s.time - td));
-        if (td - s.t > 20) worstK = std::fmax(worstK, std::fabs(s.need / (s.prop - left) - 1));
+        double& worst = td - s.t > 20 ? worstK : lastK;
+        if (td - s.t > 5) worst = std::fmax(worst, std::fabs(s.need / (s.prop - left) - 1));
     }
     std::printf("  over %zu looks the time to the touchdown is off by %.1f s at most, the propellant to come by %.1f %%; the path's account by %.1e in all\n", said.size(), worstT, worstK * 100, off);
     CHECK(said.size() > 300 && worstT < 3 && worstK < 0.05, "%.1f s, %.3f", worstT, worstK);
     CHECK(off < 1e-6, "the readouts are not the flight's: %.3g", off);
     CHECK(std::fabs(al(OC_AL_PROP_USED) - (PROP - g.prop)) < 1e-9, "used %.1f", al(OC_AL_PROP_USED));
+    std::printf("  in its last 20 s, but the last 5, the propellant to come by %.0f %%\n", lastK * 100);
+    CHECK(lastK < 0.15, "%.3f", lastK);
+    // Off the usual way in it reckons how long the craft takes to ease back, and is less near: waved off, and taken high over the deck
+    // and aside of the pad.
+    double offT = 0, offK = 0;
+    for (int k = 0; k < 5; ++k) {
+        if (!toOrbit(PROP)) return;
+        if (k < 2) { oc::autolandAtFix(g, 1); oc_step(k ? 3000 : 1250); CHECK(oc_autoland_waveoff() == 1, "not waved off"); }
+        else { putOver(1, k == 4 ? 300 : 0, k == 2 ? 60 : k == 3 ? 300 : 60, k == 4 ? 200 : 0, 0, 0, 0); oc_auto(OC_AUTO_AUTOLAND); }
+        said.clear();
+        while (now() - t0 < 1e9 && !g.crashed && g.autoMode == OC_AUTO_AUTOLAND) { oc_step(25); if (!g.deck.onDeck && g.autoMode == OC_AUTO_AUTOLAND) said.push_back({now(), al(OC_AL_TIME), al(OC_AL_PROP_NEED), g.prop}); }
+        for (const Said& s : said) {
+            if (dk(OC_DECK_TD_T) - s.t < 20) continue;
+            offT = std::fmax(offT, std::fabs(s.t + s.time - dk(OC_DECK_TD_T)));
+            offK = std::fmax(offK, std::fabs(s.need / (s.prop - g.prop) - 1));
+        }
+        CHECK(!g.crashed && said.size() > 40, "%d: not flown", k);
+    }
+    std::printf("  waved off, or taken high over the deck or aside of the pad: by %.1f s and %.0f %%\n", offT, offK * 100);
+    CHECK(offT < 10 && offK < 0.2, "%.1f s, %.3f", offT, offK);
 }
 
 // A person can fly it on the display: taken from the autoland anywhere from the fix to the last seconds, on the deck's hold, a hand
@@ -1087,6 +1304,7 @@ void refusedToLeaveChangesNothing() {
         {"in orbit", OC_DECK_NO_NOT_DOWN, [] { toOrbit(PROP); }},
         {"on the final", OC_DECK_NO_NOT_DOWN, [] { if (!toOrbit(PROP)) return; oc::autolandAtFix(g, 1); oc_step(500); }},
         {"docked", OC_DECK_NO_DOCKED, [] { if (!toHold(PROP)) return; oc_auto(OC_AUTO_DOCK); for (int i = 0; i < 1500 && !g.dock.held; ++i) oc_step(50); oc_step(200); }},
+        {"hovering, but turning", OC_DECK_NO_NOT_DOWN, [] { if (!toOrbit(PROP)) return; putOver(1, 0, 40, 0, 0, 0, 0); g.w.x += 0.2; }},
         {"on a pad with too little left", OC_AL_NO_RESERVE, [] { if (landedAt(1)) g.prop = 1500; }},
         {"crashed", OC_DECK_NO_CRASHED, [] { oc_reset(LAT, LON, HDG); oc_world(OC_WORLD_OPEN); g.crashed = 1; oc_step(1); }},
     };
@@ -1208,7 +1426,7 @@ struct Field { const char* name; double* d; int* i; };
 void fieldsOf(oc::AutolandState& k, std::vector<Field>& f) {
     auto D = [&](const char* n, double* p) { f.push_back({n, p, nullptr}); };
     auto I = [&](const char* n, int* p) { f.push_back({n, nullptr, p}); };
-    I("phase", &k.phase); I("refused", &k.refused); I("pad", &k.pad); I("chosen", &k.chosen); I("waved", &k.waved); I("calm", &k.calm); I("out", &k.out); I("leaving", &k.leaving); I("manner", &k.manner); D("from", &k.from); D("prop0", &k.prop0); D("tau", &k.tau); D("level", &k.level);
+    I("phase", &k.phase); I("refused", &k.refused); I("pad", &k.pad); I("chosen", &k.chosen); I("waved", &k.waved); I("calm", &k.calm); I("wild", &k.wild); I("out", &k.out); I("leaving", &k.leaving); I("manner", &k.manner); D("from", &k.from); D("prop0", &k.prop0); D("tau", &k.tau); D("level", &k.level);
     for (int j = 0; j < 3; ++j) { D("off", &k.off[j]); D("offV", &k.offV[j]); D("offA", &k.offA[j]); D("fb", &k.fb[j]); }
     D("last.x", &k.last.x); D("last.y", &k.last.y); D("last.z", &k.last.z); D("att.w", &k.att.w); D("att.x", &k.att.x); D("att.y", &k.att.y); D("att.z", &k.att.z);
     D("turn.x", &k.turn.x); D("turn.y", &k.turn.y); D("turn.z", &k.turn.z); I("turning", &k.turning);
@@ -1223,7 +1441,7 @@ void fieldsOf(oc::AutolandState& k, std::vector<Field>& f) {
     }
 }
 void hashCoversTheAutoland() {
-    static_assert(sizeof(oc::AutolandState) == 4376, "autoland_state.h has changed: list its fields in fieldsOf");
+    static_assert(sizeof(oc::AutolandState) == 4384, "autoland_state.h has changed: list its fields in fieldsOf");
     if (!toHold(PROP)) return;
     oc_auto(OC_AUTO_AUTOLAND);
     oc_step(3000);
@@ -1395,6 +1613,9 @@ const Test tests[] = {
     {"from_all_over_the_wheel", fromAllOverTheWheel},
     {"looked_at_before_it_is_flown", lookedAtBeforeItIsFlown},
     {"joined_part_way", joinedPartWay},
+    {"called_in_the_middle_of_something", calledInTheMiddleOfSomething},
+    {"thrown_about_it_is_steadied", thrownAboutItIsSteadied},
+    {"looked_at_to_the_hold_point", lookedAtToTheHoldPoint},
     {"lands_in_a_wind", landsInAWind},
     {"a_roof_put_back_ends_it", aRoofPutBackEndsIt},
     {"a_pad_by_choice", aPadByChoice},

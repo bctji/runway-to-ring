@@ -19,7 +19,7 @@ MUTATIONS = [
  ('the plan\'s jerk half as much again', P, '(tn[k] >= sp.softFrom - 1e-9 ? sp.softJerk : sp.jerk) * dts[k]', '(tn[k] >= sp.softFrom - 1e-9 ? sp.softJerk : 1.5 * sp.jerk) * dts[k]', T + 'the_ramped_plan_is_the_motion'),
  ('the push turned as fast as it likes', A, 'sp.turn = M.turn;', 'sp.turn = 10 * M.turn;', T + 'the_ramped_plan_is_the_motion'),
  ('the plan\'s end 12 m high', A, 'sp.rN = fix.at;', 'sp.rN = fix.at + fix.up * 12;', T + 'tracks_the_path'),
- ('the spokes\' plane flown in', A, 'sp.side = k.side;', 'sp.side = 0;', T + 'clears_the_ring'),
+ ('the spokes\' plane flown in', A, 'sp.side = k.side;', 'sp.side = 0;', T + 'from_all_over_the_wheel'),
  # the touch, the pad
  ('the legs met at half a metre a second', A, '50, 2.0, A_DESCENT, 0.25, 0.5, 1.4}', '50, 2.0, A_DESCENT, 0.5, 0.5, 1.4}', T + 'lands_on_each_pad'),
  ('the nearest pad, whatever was asked for', A, 'n.pad = k.chosen ? k.chosen - 1 : nearestPad(o);', 'n.pad = nearestPad(o);', T + 'lands_on_each_pad'),
@@ -77,4 +77,15 @@ MUTATIONS += [
  ('the manner changed on the way', A, 'const bool flying = oc::g.autoMode == OC_AUTO_AUTOLAND && k.phase != OC_AL_PH_TRANSFER;', 'const bool flying = false;', T + 'onto_a_carrier'),
  ('a person given the carrier\'s cues', A, 'const int how = flying ? k.manner : (int)OC_AL_AIRLINER;', 'const int how = k.manner;', T + 'onto_a_carrier'),
  ('the carrier\'s feedback gone along the deck', A, 'fb[0] = K_HV_H * (K_HP_H * (w.at[0] - s) + (w.rate[0] - o.sd));', 'fb[0] = 0;', T + 'onto_a_carrier_with_everything_wrong'),
+ # called in the middle of something
+ ('called out of hand, and not steadied first', A, '    k.wild = wild(s, f, o);\n}', '    k.wild = 0;\n}', T + 'called_in_the_middle_of_something'),
+ ('a landing joined without flying it ahead', A, '    if (!no && riding) no = landsFrom(s, n);\n', '', T + 'called_in_the_middle_of_something'),
+ ('the drive let go while the craft is far over', A, 'if (dot(rot(s.q, {0, 0, -1}), rot(jet.attitude, {0, 0, -1})) < std::cos(OVER)', 'if (false && dot(rot(s.q, {0, 0, -1}), rot(jet.attitude, {0, 0, -1})) < std::cos(OVER)', T + 'called_in_the_middle_of_something'),
+ ('the swivel set for a nose that is still to come round', A, 'nose = noseFor(s, fromRing(f, o.out * -1.0), ahead);', 'nose = ahead;', T + 'called_in_the_middle_of_something'),
+ ('flown ahead, the reserve not asked for', A, 'c.prop < OC_AL_RESERVE_KG ? (int)OC_AL_NO_RESERVE : (int)OC_DECK_NO_NONE', '(int)OC_DECK_NO_NONE', T + 'keeps_the_reserve'),
+ ('thrown in the hover, and flown as if it were not', A, '        k.wild = k.wild || thrown(k, o, so);\n', '', T + 'thrown_about_it_is_steadied'),
+ ('the way to the hold point looked at only until it is out beside the wheel', A, 'if (norm(r - to) < 30 && norm(v - f.vc) < 1) return true;', 'if (std::fabs(p.y) > OC_RING_WIDTH_M / 2 + 100) return true;', T + 'looked_at_to_the_hold_point'),
+ ('left from a hover while the craft turns', A, ' && level(s, f, o)', '', T + 'refused_to_leave_changes_nothing'),
+ ('the time left from a hover up high reckoned as a descent from there', A, 'k.phase == OC_AL_PH_DESCEND ? h : k.level > 0', 'k.phase == OC_AL_PH_DESCEND || k.phase == OC_AL_PH_HOVER ? h : k.level > 0', T + 'what_it_says_comes_true'),
+ ('the steadying left out of the hash', A, '(double)k.wild, ', '', T + 'hash_covers_the_autoland'),
 ]
