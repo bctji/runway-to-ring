@@ -377,6 +377,7 @@ bool hoverPilot(State& s, const Local& L, double* throttle);   // hover.cpp: a p
 void hoverLetGo(State& s, int why);
 bool hoverKeepsClear(const State& s);   // slow, carried by the drive, and minding the ground and the walls itself
 void hoverReset(State& s);
+extern long long hoverFlown;            // steps flown on copies ahead of the flight, so far: for tests
 void hoverWriteOut(const State& s);
 void hoverHash(const State& s, unsigned& h);   // folds nothing in while it is off
 void tvReset(State& s);
