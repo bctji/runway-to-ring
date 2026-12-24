@@ -45,6 +45,14 @@ const double HOLDS_SOON = 500;                 // m/s: the way back, on the driv
 const double ANSWER = 0.9;                     // of the moment two rates make together, the part of what there is to answer it that it may take
 const double LEAD = 0.10;                      // s: the limits look this far ahead at how fast the craft is coming up to them, for it answers an eighth of a second late
 
+// ---- free hands (orbit_tv.h) --------------------------------------------------------------------
+const double ONSET = 14 * D2R;                 // rad/s: how much faster than the way can turn at the most load the stick turns the nose, on the wing: how the load comes on
+const double RISE_LATE = 3.0;                  // 1/s: the stick's second half comes on slower than its first, so that a tap at speed is a nudge and not a jolt
+const double WALL_FROM = 31 * D2R, WALL_END = 37 * D2R, WALL_GAIN = 5.0;   // the stick heavy at the stall: the attack brought up to the first, and from there to the second only so fast:
+const double WALL_CREEP = 0.5 * D2R, WALL_SLOW = 9 * D2R, WALL_GIVES = 2.0;   // rad/s, while the wing has a g more than the last to give, and when it has no more than that
+const double RUDDER = 12 * D2R, RUDDER_GAIN = 2.5, SLIP_OUT = 1.2;   // the slip the pedals ask for on the wing, how fast it comes, and how fast it goes when they are let go, 1/s
+const double CALM_ALT = 800, CALM_TAS = 160, CALM_CLIMB = 4;   // m, m/s, m/s: with the wheels down, under all of these and the right way up, free hands are calm; and until a quarter over them
+
 double slew(double from, double to, double by) { return from + clampd(to - from, -by, by); }
 double eased(double x) { x = clampd(x, 0, 1); return x * x * (3 - 2 * x); }
 
@@ -187,14 +195,14 @@ void answered(const Reach& r, V3* wc) {
 // stick held back pulls that, and as the speed goes the attack runs on past the stall by itself. And the sideslip stops
 // where the roll and the yaw can still be held against the fins. Each takes away from what the stick asks before it asks
 // for anything itself, and neither ever asks for a roll.
-V3 bounded(const State& s, const Local& L, const Reach& r, const Pulls& a, V3 wc, double load) {
+V3 bounded(const State& s, const Local& L, const Reach& r, const Pulls& a, V3 wc, double up, double down) {   // up, down: g, the most from below and from above
     if (L.tas < 30) return wc;
     const double mass = M_DRY + s.prop, kq = L.qbar * S_REF;
     const V3 v = L.vAirBody * (1 / L.tas), bend = (a.all - v * dot(a.all, v)) * (1 / L.tas);   // the way through the air, and how fast it turns by itself
-    const double bears = attackFor(load * G0 * mass / kq, L.mach);
+    const double sign = v.z >= 0 ? 1 : -1, bears = attackFor((sign > 0 ? up : down) * G0 * mass / kq, L.mach);
     if (bears < PI / 2) {
         // what a unit of each adds to the air's way across the wing, the sine of the attack by the cosine of the sideslip
-        const double sign = v.z >= 0 ? 1 : -1, pitch = sign * v.x, roll = -sign * v.y;
+        const double pitch = sign * v.x, roll = -sign * v.y;
         const double soon = LEAD * std::fmax(0.0, s.w.y * pitch + s.w.x * roll + sign * bend.z);
         double over = wc.y * pitch + adds(wc.x, s.w.x, roll) + sign * bend.z - 4.0 * (std::sin(bears) * std::hypot(v.x, v.z) - std::fabs(v.z) - soon);
         takeOff(&wc.y, pitch, &over);
@@ -311,13 +319,48 @@ bool bringBack(State& s, const Local& L, double* throttle) {
     const Reach r = reachOf(s, L);
     const V3 most = fastest(r);
     wc = {clampd(wc.x, -most.x, most.x), clampd(wc.y, -most.y, most.y), clampd(wc.z, -most.z, most.z)};
-    vectorLoop(s, L, r, bounded(s, L, r, pullsOn(s, L), wc, 5));
+    vectorLoop(s, L, r, bounded(s, L, r, pullsOn(s, L), wc, 5, 5));
     return true;
+}
+
+// ---- free hands' part ---------------------------------------------------------------------------
+
+// How far the craft flies on its wing: whole up to 24 degrees of attack, not at all from 34, where its lift ends, nor under
+// some 45 m/s.
+double onWing(const Local& L) {
+    if (L.tas < 1) return 0;
+    const double attack = std::atan2(std::hypot(L.vAirBody.y, L.vAirBody.z), L.vAirBody.x);
+    return eased((L.tas - 45) / 25) * (1 - eased((attack - 24 * D2R) / (10 * D2R)));
+}
+
+// The turning that a craft on its wing does by itself, hands off, rad/s, body axes: banked, either way up, it goes round about the
+// vertical in balance, as fast as its lift would turn it with its weight held, up to a bank of sixty degrees; and a slip goes.
+// On its side or on its tail it does neither, and keeps the attitude it was left in, or there would be no knife edge.
+V3 withTheWay(const Local& L, V3 up, double wing) {
+    const double flat = wing * eased((std::fabs(up.z) - 0.15) / 0.25);
+    if (flat <= 0) return {0, 0, 0};
+    const double tilt = clampd(up.y / up.z, -std::sqrt(3.0), std::sqrt(3.0)), level = std::sqrt(up.y * up.y + up.z * up.z);
+    return up * (-flat * clampd(L.pull * tilt / std::fmax(40.0, L.tas * level), -0.4, 0.4)) + V3{0, 0, flat * SLIP_OUT * L.beta};
+}
+
+// The stick heavy where the wing lets go. Brought up to it, a pull stays there, on the best of the wing, as long as that is
+// worth having: so a loop with the stick held back is a loop. Slower, where the wing has less than WALL_GIVES g to give, the
+// nose goes on through it, and the wing lets go. It takes only from what the stick asks.
+void stiffen(const State& s, const Local& L, const Pulls& a, V3* wc) {
+    const V3 v = L.vAirBody * (1 / std::fmax(1.0, L.tas));
+    if (L.tas < 45 || v.x <= 0) return;
+    const double at = std::atan2(std::fabs(v.z), v.x), sign = v.z >= 0 ? 1 : -1;
+    if (at > WALL_END) return;
+    const double pitch = sign * v.x, bend = sign * (a.all.z - v.z * dot(a.all, v)) / L.tas;
+    const double gives = wingsGive(s, L, 33 * D2R) / G0, slow = WALL_CREEP + (WALL_SLOW - WALL_CREEP) * (1 - eased((gives - WALL_GIVES) / 1.0));
+    double over = wc->y * pitch + adds(wc->x, s.w.x, -sign * v.y) + bend - std::fmax(slow, WALL_GAIN * (WALL_FROM - at));
+    takeOff(&wc->y, pitch, &over);
 }
 
 // ---- the law ------------------------------------------------------------------------------------
 
-void fly(State& s, const Local& L, const Controls& h, double* throttle) {
+// The mode's, or free hands': what is said of the wing in it is for those alone, and slow, or past the stall, they are one.
+void fly(State& s, const Local& L, const Controls& h, double* throttle, bool free) {
     TvState& k = s.tv;
     const double mass = M_DRY + s.prop, g0 = gravity(s);
     const double want[3] = {h.roll, h.pitch, h.yaw};
@@ -325,7 +368,7 @@ void fly(State& s, const Local& L, const Controls& h, double* throttle) {
     for (int i = 0; i < 3; ++i) {
         const double w = std::fabs(want[i]) < 0.02 ? 0 : clampd(want[i], -1, 1);
         if (w * *has[i] <= 0) *has[i] = 0;   // let go, or thrown over: the old way goes at once
-        *has[i] = slew(*has[i], w, STICK_RISE * OC_DT);
+        *has[i] = slew(*has[i], w, (free && std::fabs(*has[i]) >= 0.5 ? RISE_LATE : STICK_RISE) * OC_DT);
     }
     const bool handsOff = k.stick.x == 0 && k.stick.y == 0 && k.stick.z == 0;
     // The stick leads the attitude to keep along at the rates it asks for (below), and the craft follows as it can. Let go
@@ -337,16 +380,24 @@ void fly(State& s, const Local& L, const Controls& h, double* throttle) {
         k.held = 2 * std::asin(clampd(std::sqrt(off.x * off.x + off.y * off.y + off.z * off.z), 0, 1)) < NUDGE ? 1 : 0;
     }
     const Reach r = reachOf(s, L);
-    const V3 most = fastest(r, L, k.stick);
+    V3 most = fastest(r, L, k.stick);
     const Pulls pulls = pullsOn(s, L);
     const V3 up = irot(s.q, L.up);
+    const double wing = free ? onWing(L) : 0, down = free ? OC_HANDS_LOAD_DOWN_G : LOAD_MAX;
+    const V3 along = free ? withTheWay(L, up, wing) : V3{0, 0, 0};
+    // On the wing the nose is asked round as fast as the way can be turned at the most load, and a little over, which is how
+    // fast the load comes on: at speed that is slower than the craft can.
+    if (wing > 0) most.y += wing * (std::fmin(most.y, ((k.stick.y < 0 ? down : LOAD_MAX) * G0 + g0) / L.tas + ONSET) - most.y);
     // The yaw turns the craft about its own upright axis; by itself, slow and the right way up, about the vertical instead, or
     // the nose, held a little high, would go round a tilted circle and come out as far below the horizon. With another key each
     // is about its own axis, or the one would turn the craft about the other's. In the Ring's air up is not the Earth's.
     const double alone = 1 - eased(std::fmax(std::fabs(k.stick.x), std::fabs(k.stick.y)) / 0.4);
     const double level = L.inRing ? 0 : alone * eased((-up.z - 0.35) / 0.35) * (1 - eased((L.tas - 100) / 50));
     const V3 about = unit(V3{0, 0, 1} * (1 - level) + up * -level);
-    V3 wc = V3{k.stick.x * most.x, k.stick.y * most.y, 0} + about * (k.stick.z * most.z);
+    const double pedals = wing * eased((L.tas - 110) / 40);   // on the wing and fast the yaw is a rudder; slow, it swings the nose round
+    V3 wc = V3{k.stick.x * most.x, k.stick.y * most.y, 0} + about * (k.stick.z * most.z * (1 - pedals));
+    if (k.stick.z != 0) wc.z += pedals * clampd(RUDDER_GAIN * (L.beta + k.stick.z * RUDDER), -most.z, most.z);
+    else if (k.stick.y != 0) wc.z += wing * (pulls.all.y / std::fmax(30.0, L.tas) + SLIP_OUT * L.beta);   // pulled, it follows its way whichever way up it is
 
     // The hang. The nose high enough for the thrust to point straight up and the throttle near the weight, and the craft
     // slow, or left with its nose up: then the law has the throttle, keeps the height, stops the drift and turns about the
@@ -391,11 +442,13 @@ void fly(State& s, const Local& L, const Controls& h, double* throttle) {
         s.nozzleCmd = heavy ? swivelFor(s, L, g0 + clampd(0.4 * (sinks - L.vs), -g0, 5) - std::fmax(dot(pulls.air, up), wingsGive(s, L, 12 * D2R))) : 0;
         // hands off, the attitude it was left in; above the air, what the pilot's hold points at
         const double quick = std::fmin(most.x, std::fmin(most.y, most.z));
-        if (k.held == 1) wc = heavy ? ratesToward(s, k.hold, GAIN_HOLD, quick) : holdRates(s, L, k.hold, GAIN_HOLD, quick);
-        else if (!k.held && norm(s.w) < 0.06) { k.hold = s.q; k.held = 1; }
+        if (k.held == 1) wc = (heavy ? ratesToward(s, k.hold, GAIN_HOLD, quick) : holdRates(s, L, k.hold, GAIN_HOLD, quick)) + along;
+        else if (!k.held) { wc = wc + along; if (norm(s.w - along) < 0.06) { k.hold = s.q; k.held = 1; } }
+        if (free && k.held == 1) k.hold = qunit(qmul(k.hold, Q{1, along.x * OC_DT / 2, along.y * OC_DT / 2, along.z * OC_DT / 2}));   // what it keeps goes with its way
     }
     answered(r, &wc);
-    wc = bounded(s, L, r, pulls, wc, LOAD_MAX);
+    if (free) stiffen(s, L, pulls, &wc);
+    wc = bounded(s, L, r, pulls, wc, LOAD_MAX, down);
     if (k.held == 2) k.hold = qunit(qmul(k.hold, Q{1, wc.x * OC_DT / 2, wc.y * OC_DT / 2, wc.z * OC_DT / 2}));
     if (L.inRing) {   // in the open Ring's air everything turns with the Ring: so does the attitude to keep, and the craft with it
         const V3 turn = rot(s.q, L.airTurn) * (OC_DT / 2);
@@ -422,7 +475,7 @@ static void has(State& s) {   // the mode's law flies this step, whoever's stick
 
 void fly(State& s, const Local& L, const Controls& h, double* throttle) {
     has(s);
-    oc::fly(s, L, h, throttle);
+    oc::fly(s, L, h, throttle, false);
 }
 
 void steer(State& s, const Local& L, V3 rates, double load) {
@@ -433,7 +486,7 @@ void steer(State& s, const Local& L, V3 rates, double load) {
     const V3 most = fastest(r);
     s.nozzleCmd = swivelFor(s, L, gravity(s) + clampd(-0.6 * L.vs, -gravity(s), 5) - wingsGive(s, L, 12 * D2R));
     rates = {clampd(rates.x, -most.x, most.x), clampd(rates.y, -most.y, most.y), clampd(rates.z, -most.z, most.z)};
-    vectorLoop(s, L, r, bounded(s, L, r, pullsOn(s, L), rates, load));
+    vectorLoop(s, L, r, bounded(s, L, r, pullsOn(s, L), rates, load, load));
 }
 
 void turn(State& s, const Local& L, V3 moment) {
@@ -470,6 +523,35 @@ void tvDrive(const State& s, double thrust, V3* push, V3* turn) {
 
 void tvReset(State& s) { s.tv = TvState{}; }
 
+// A person's step with free hands: or false, where the calm law has it. On the runway, at the Ring and above the air, and low
+// and slow with the wheels down: coming in to land, or just off the runway until it climbs away.
+static bool freely(State& s, const Local& L, double* throttle) {
+    TvState& k = s.tv;
+    const bool ground = s.onGround || L.wheels || s.deck.onDeck;
+    const double yet = k.calm ? 1.25 : 1;   // so that it does not go to and fro
+    const V3 up = irot(s.q, L.up);
+    k.calm = ground || (s.gear && L.alt < CALM_ALT * yet && L.tas < CALM_TAS * yet && L.vs < CALM_CLIMB * (k.calm ? 3 : 1) && -up.z > (k.calm ? 0.5 : 0.7) && std::fabs(L.pitch) < 25 * D2R * yet);
+    if (k.calm || L.inRing || L.alt > AIR_TOP) {
+        if (k.flying) tvYield(s, OC_TV_NO_NONE);
+        return false;
+    }
+    if (k.back) {   // the mode switched off: brought back to level flight, unless a hand is on the stick
+        const bool still = std::fabs(hands.pitch) < 0.02 && std::fabs(hands.roll) < 0.02 && std::fabs(hands.yaw) < 0.02;
+        if (still && bringBack(s, L, throttle)) { k.hang = k.held = 0; k.flying = 1; k.step = s.n; s.atmoLaw = s.holdValid = 0; return true; }
+        k.back = k.held = 0;
+        k.stick = {0, 0, 0};
+    }
+    if (!k.flying) { k.held = 0; k.stick = {0, 0, 0}; }
+    k.flying = 1;
+    k.why = OC_TV_NO_NONE;
+    k.step = s.n;
+    s.atmoLaw = 0;   // the calm law takes the craft afresh when it has it again
+    s.holdValid = 0;
+    fly(s, L, hands, throttle, true);
+    s.rcs = V3{clampd(hands.tx, -1, 1), clampd(hands.ty, -1, 1), clampd(hands.tz, -1, 1)} * RCS_ACC;
+    return true;
+}
+
 bool tvPilot(State& s, const Local& L, double* throttle) {
     TvState& k = s.tv;
     if (k.flying && k.step != s.n - 1) tvYield(s, OC_TV_NO_NONE);   // docked since, or wrecked: the hold it had is no longer the craft's
@@ -486,10 +568,11 @@ bool tvPilot(State& s, const Local& L, double* throttle) {
         k.step = s.n;
         s.atmoLaw = 0;   // the normal law takes the craft afresh when it has it again
         s.holdValid = 0;
-        fly(s, L, hands, throttle);
+        fly(s, L, hands, throttle, false);
         s.rcs = V3{clampd(hands.tx, -1, 1), clampd(hands.ty, -1, 1), clampd(hands.tz, -1, 1)} * RCS_ACC;
         return true;
     }
+    if (k.free) return freely(s, L, throttle);   // nothing to be brought back from: they have it as it is
     return tvBack(s, L, throttle);
 }
 
@@ -507,16 +590,18 @@ bool tvBack(State& s, const Local& L, double* throttle) {
 }
 
 void tvYield(State& s, int why) {
-    const int on = s.tv.on;
+    const int on = s.tv.on, free = s.tv.free, calm = s.tv.calm;
     s.tv = TvState{};
     s.tv.on = on;
+    s.tv.free = free;
+    s.tv.calm = calm;
     if (on) s.tv.why = why;
 }
 
 void tvWriteOut(const State& s) {
     const TvState& k = s.tv;
     const Local L = localOf(s);
-    const bool flying = k.flying && k.step == s.n - 1 && (k.on || !s.guard.flying);   // the guard turns the craft on its bells whether the mode is on or not
+    const bool flying = k.flying && k.step == s.n - 1 && !(s.guard.flying && !k.on);   // the guard turns the craft on its bells whether the mode is on or not
     std::memset(out, 0, sizeof out);
     out[OC_TV_ON] = k.on;
     out[OC_TV_FLYING] = flying;
@@ -534,13 +619,18 @@ void tvWriteOut(const State& s) {
     out[OC_TV_GIMBAL_ROLL_DEG] = k.twist * R2D;
     out[OC_TV_SWIVEL_DEG] = s.nozzle * R2D;
     out[OC_TV_HOVER] = tv::hover(s);
+    out[OC_TV_HANDS] = k.free;
+    out[OC_TV_FREE] = flying && k.free && !k.on && !k.back && s.autoMode == OC_AUTO_OFF;
+    out[OC_TV_WING] = L.inRing ? 1 : onWing(L);
+    const double at = out[OC_TV_ATTACK_DEG];
+    out[OC_TV_SHAKE] = L.inRing || L.mach > MACH_WHOLE ? 0 : eased((at - 25) / 9) * (1 - 0.7 * eased((at - 50) / 40)) * clampd(L.qbar / 6000, 0, 1);
     out[OC_TV_LOAD] = L.tas > 1 ? -airForce(L.alpha, L.beta, L.mach, L.vAirBody * (1 / L.tas)).z * L.qbar * S_REF / ((M_DRY + s.prop) * G0) : 0;
 }
 
 void tvHash(const State& s, unsigned& h) {
     const TvState& k = s.tv;
-    if (!k.on && !k.flying) return;
-    const double v[] = {(double)k.on, (double)k.flying, (double)k.why, (double)k.back, (double)k.hang, (double)k.held, (double)k.step, k.up, k.side, k.twist,
+    if (!k.on && !k.flying && !k.free) return;
+    const double v[] = {(double)k.on, (double)k.flying, (double)k.why, (double)k.back, (double)k.hang, (double)k.held, (double)k.free, (double)k.calm, (double)k.step, k.up, k.side, k.twist,
                         k.stick.x, k.stick.y, k.stick.z, k.hold.w, k.hold.x, k.hold.y, k.hold.z, k.hangAlt, k.lever};
     hashDoubles(h, v, sizeof v / sizeof v[0]);
 }
@@ -550,8 +640,16 @@ void tvHash(const State& s, unsigned& h) {
 extern "C" {
 
 void oc_tv(int on) {
-    oc::g.tv.on = on ? 1 : 0;   // switched off past the stall, the way back flies on (tvBack)
-    if (!oc::g.tv.flying) { oc::g.tv = oc::TvState{}; oc::g.tv.on = on ? 1 : 0; }
+    oc::TvState& k = oc::g.tv;
+    if (k.on && !on && k.flying && k.free) k.back = 1;   // free hands need no way back: but the key is how one is asked for
+    k.on = on ? 1 : 0;   // switched off past the stall, the way back flies on (tvBack)
+    if (!k.flying) oc::tvYield(oc::g, OC_TV_NO_NONE);
+    oc::writeOut();
+}
+
+void oc_hands(int law) {
+    oc::g.tv.free = law == OC_HANDS_FREE ? OC_HANDS_FREE : OC_HANDS_CALM;   // calm again past the stall, the craft is brought back first (tvBack)
+    if (!oc::g.tv.free) oc::g.tv.calm = 0;
     oc::writeOut();
 }
 

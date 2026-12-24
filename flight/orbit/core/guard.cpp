@@ -655,9 +655,12 @@ Verdict judgeAs(Ride b, Sky a, double floor, bool best) {   // best: not the fir
         Look l = lookAhead(b, a);
         l.high += hold + spare;
         l.low += hold + spare;
-        if (room && good(l, a, 0)) return {l, a.plan, 0, 0, true, spare, KEEP};
+        const Look lower = l;
         b.at.z += spare;
         l = lookAhead(b, a);
+        // And from here too: pushed over just off the runway, the wheels are down gently from a metre lower, before there is any sink
+        // to speak of, and from here at eight metres a second. (One take-off in five hundred of an attack ended so, 2026-12-24.)
+        if (room && good(lower, a, 0) && good(l, a, 0)) return {lower, a.plan, 0, 0, true, spare, KEEP};
         if (a.plan == GLIDE || good(l, a, 0)) return {{l.high + hold, l.low + hold, l.kind, l.touched, l.sink, 0}, a.plan, 0, 0, room && good(l, a, 0), 0, KEEP};
         a.plan = OUT;      // not to be landed from here: round again, if that still works
         const Look round = lookAhead(b, a);
@@ -779,7 +782,7 @@ void giveBack(State& s, const Local& L) {
     k.since = s.n;
     k.next = 0;
     k.hopeless = 0;
-    if (!s.tv.on || s.autoMode != OC_AUTO_OFF) tvYield(s, OC_TV_NO_NONE);   // the bells back to the normal law, which does not turn on them; thrust vectoring has them as they are
+    if ((!s.tv.on && !s.tv.free) || s.autoMode != OC_AUTO_OFF) tvYield(s, OC_TV_NO_NONE);   // the bells back to the normal law, which does not turn on them; thrust vectoring and free hands have them as they are
     // The pilot's own law holds a pitch and a bank: from here on, those the craft is about to have, so that it is asked at
     // first for the very rates it is turning at, and nothing jumps.
     s.thetaT = L.pitch;
@@ -913,7 +916,7 @@ void guardPilot(State& s, const Local& L, double* throttle) {
         giveBack(s, L);
         if (called) { k.minds = 2; takesUpAfresh(s, L); }
     }
-    const int vectored = s.tv.on || s.tv.flying;
+    const int vectored = s.tv.on || s.tv.flying || s.tv.free;   // free hands do what the mode does, and more slowly
     const bool lever = hands.gearDown != s.gear;   // moved: a landing is a dive with this step, or a dive a landing
     if (lever || vectored != k.vectored) k.next = 0;   // or other hands have it, that can do more
     k.vectored = vectored;
