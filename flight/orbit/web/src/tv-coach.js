@@ -19,7 +19,7 @@ const one = (v) => v.toFixed(1);
 export class Coach {
   constructor() { this.reset(); }
 
-  reset() { this.was = null; this.lead = null; this.figure = null; this.roll = null; this.stand = null; this.calm = 0; }
+  reset() { this.was = null; this.lead = null; this.figure = null; this.roll = null; this.loop = null; this.stand = null; this.calm = 0; }
 
   // s, t: the readouts of the flight and of the mode. What to say, or ''.
   feed(s, t) {
@@ -40,7 +40,7 @@ export class Coach {
       if (t.attack < FLYING && Math.hypot(t.pitchRate, t.yawRate) < STILL) this.lead = { from: now, pitch: 0, round: 0 };
       else if (this.lead) { this.lead.pitch += t.pitchRate * dt; this.lead.round += Coach.round(was, now); }
     }
-    return this.standing(s, t, now, dt) || this.rolling(t, now, dt) || this.past(s, t, now, dt);
+    return this.standing(s, t, now, dt) || this.rolling(t, now, dt) || this.looping(t, now, dt) || this.past(s, t, now, dt);
   }
 
   see(s) {
@@ -90,6 +90,25 @@ export class Coach {
     if (!r || Math.abs(r.deg) < ROUND) return '';
     const n = times(Math.abs(r.deg));
     return `${n ? `${n[0].toUpperCase()}${n.slice(1)}rolls` : 'A roll'} in ${one(r.secs)} s`;
+  }
+
+  // Right round on the wing, nose over tail: how high it was and how long it took. Past the stall it is something else.
+  looping(t, now, dt) {
+    if (this.figure) { this.loop = null; return ''; }
+    if (Math.abs(t.pitchRate) > 4) {
+      if (!this.loop || Math.sign(t.pitchRate) !== Math.sign(this.loop.deg || t.pitchRate)) this.loop = { deg: 0, secs: 0, low: now.alt, high: now.alt };
+      const k = this.loop;
+      k.deg += t.pitchRate * dt;
+      k.secs += dt;
+      k.low = Math.min(k.low, now.alt);
+      k.high = Math.max(k.high, now.alt);
+      return '';
+    }
+    const k = this.loop;
+    this.loop = null;
+    if (!k || Math.abs(k.deg) < ROUND) return '';
+    const n = times(Math.abs(k.deg)), what = k.deg < 0 ? 'loops from outside' : 'loops';
+    return `${n ? `${n[0].toUpperCase()}${n.slice(1)}${what}` : k.deg < 0 ? 'A loop from outside' : 'A loop'}: ${(k.high - k.low).toFixed(0)} m high, in ${k.secs.toFixed(0)} s`;
   }
 
   past(s, t, now, dt) {
