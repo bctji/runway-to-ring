@@ -16,7 +16,7 @@ a simulation of any real vehicle and is fit for nothing but a look.
 Build it (below) and open `flight/orbit/build-web/index.html`. It runs from `file://` and fetches
 nothing. It opens on a title with three ways in: **watch it flown** (0: the tour), **take the controls**
 (Space: the line at the top left then says what to do next, a step at a time, until you are flying), or
-**start somewhere else** (`\`, START AT: ten places, from the runway to the Ring and home). Add
+**start somewhere else** (`\`, START AT: twelve places, the runway, the Ring, the mountains and the sea). Add
 `?scene=hover` to the address to begin at one of them ("Start points", below), `?at=775` for any number of
 seconds into the crew's flight, or `?bare` to go without the title.
 
@@ -41,6 +41,7 @@ can be run faster (`.` or TIME +), or **TO ORBIT** skips ahead. Take the control
 | C | | in orbit near the Ring: the crew lands on the Ring's flight deck |
 | Shift-C | | the autoland (AUTOLAND): down a glide path into the open Ring, which it opens if the craft is far enough; again on the way in, another pad; again on the final, wave off |
 | 7 | | on the deck: the crew takes off, out of the Ring to the hold point (TAKE OFF) |
+| Shift-T | | over the Gulf: the great wave is let go, two minutes from the platform (WAVE); again: gone |
 | O | Start | skip ahead to orbit |
 | , . | bumpers | time slower, faster (up to 100×) |
 | V | B | view: chase, cockpit, from the Ring (on the autoland's approach: from beside the pad), from the ground (someone by the runway, or under the path where the boom will come down) |
@@ -49,7 +50,7 @@ can be run faster (`.` or TIME +), or **TO ORBIT** skips ahead. Take the control
 | 8 | | the flight director: shown while you fly, while the crew flies too, off |
 | 9 | | graphics: auto, low, medium, high, ultra (also GFX) |
 | drag, wheel | | look round the craft, zoom |
-| \\ | | START AT: ten places to begin; then a number, a click, or the arrows and Enter; C there: the challenges |
+| \\ | | START AT: twelve places to begin; then its key, a click, or the arrows and Enter; C there: the challenges |
 | [ | | the last landing or docking again, from outside (REPLAY) |
 | ] | | the view alone: every panel put away, and the gates drawn in the air (CLEAR VIEW); again, Esc or a click on the view brings them back |
 | / | | STICKS: every stick, throttle, pedal and game pad connected, moving as you move it, and what does what |
@@ -144,7 +145,7 @@ and leaves out what is this Earth's own, the towers, the trees and the Ring, unt
 | `final` | 14.9 km from 17C and in line, level at 752 m, the gear down, 900 m short of the glide path's start | you | the magenta gates; R: the crew lands it |
 | `range` | in the mouth of the Range's broad valley, 200 m over its river, flying in at 200 m/s, half a tank; mid-morning there | you | up the valley, and through |
 | `glide` | 12 km from 17C and in line, 2,700 m up at 122 m/s, the gear up and nothing in the tank | you | a challenge's (below), with no card of its own: it glides 5.7 m for each it sinks |
-| `gulf` | 50 m over the Gulf at 200 m/s, 8 km from the platform and flying at it, the Sun 10° up behind it | you | down to ten metres; under its decks; no card of its own yet ("The Gulf", below) |
+| `gulf` | 50 m over the Gulf at 200 m/s, 8 km from the platform and flying at it, the Sun 10° up behind it | you | down to ten metres; under its decks; Shift-T sends the great wave ("The Gulf", below) |
 
 **How they are made.** The edge of space and the orbit are the crew's own climb, stopped: flown on from the edge, the
 crew ends in the orbit's state to the last bit. The rest are set: the clock, the place, the velocity, the attitude
@@ -1701,7 +1702,7 @@ ctx.folk.put([
   { kind: 'climber', at, way, does: 'hold', since: 8, arm: 'shield', wind },
 ]);
 ctx.folk.hatch();                                        // the craft's hatch open and its ladder down, this frame
-ctx.folk.put([ctx.folk.aboard(2.1, { kind: 'suit' })]);  // somebody 2.1 s up that ladder; .done once they are in
+ctx.folk.put([ctx.folk.aboard(2.1, { kind: 'suit' })]);  // somebody 2.1 s up that ladder; .done once they are in, after 3.8 s at the 0.62 m/s they climb
 ```
 
 Whoever is not asked for again is gone. `at` is where their feet are and `way` where they face (a vector, or a course in radians clockwise from north), in the
@@ -1717,12 +1718,13 @@ the other in a third of a second. On anything else, the Ring's floor say, `new F
 | `light`, the second argument, what is not given being what near things there are lit by | `sun`, `sunLight`, `sky`, `ground`, `lamp`, `air`, `plane` (one floor for all, so that shadows that cross are no darker), `over`; and for each person `shade`, how much of the Sun gets to them |
 
 **How they move** (`folk-pose.js`) is worked out as a skeleton of thirteen bones, in plain numbers. The feet are put where the gait has them and the legs bent to reach: on the ground a
-foot goes back exactly as fast as its owner goes forward, so it stays where it was put down; a runner bears on a foot for a quarter of a stride at 4.6 m/s and is off the
-ground for the rest between. Hands are put on a rung, on the ground, before the brow. A wind is leaned into as far as its push over their weight, and what they wear lies over with it and beats.
+foot goes back exactly as fast as its owner goes forward, so it stays where it was put down; a runner at 4.6 m/s bears on each
+foot for 27 % of a stride and is off the ground for the other 46. Hands are put on a rung, on the ground, before the brow. A wind is leaned into as far as its push over their weight, and what they wear lies over with it and beats.
 
 **The drawing.** A person is a row of a small texture, bones and colours; a kind is a draw, and one more for its shadow, which is their own shape laid flat along the Sun's
-light on the ground they stand on. From 2,476 to 3,882 triangles whole, within 14 m at medium; about 1,000 to 1,500 past that; past 32 m, 356 to 518. Twelve at 50 m are 5,880 triangles, and as many
-for their shadows: at low 86 → 93 ms a frame in software (SwiftShader, four cores), at medium nothing that could be told from the noise; working out their poses takes 0.6 ms of the processor there.
+light on the ground they stand on. From 2,476 to 3,882 triangles whole, within 14 m at medium; 922 to 1,522 past that; past 32 m, 356 to 518. Twelve in suits at 50 m are 5,880 triangles, and as many
+again for their shadows, which low does not draw. In software (SwiftShader, four cores, 960×540, the middle of thirteen frames each way) low went from 86 to 93 ms a frame with them, and medium,
+shadows and all, from 457 to 441, which is to say that they are lost in its noise; working out their poses is 0.6 ms of the processor. On a graphics card it has not been timed.
 
 **To look at them**: `node flight/orbit/tools/folk.mjs --out <folder>`, nine running to the eye across the platform's deck with the great wave behind them, four at five metres, and some about the
 craft with two on its ladder; it is also the call, made three times.
