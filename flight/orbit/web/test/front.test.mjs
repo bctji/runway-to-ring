@@ -288,3 +288,11 @@ test('the title\'s eye goes round with the count, never fast, and is behind the 
     assert.ok(a.dist * Math.sin(a.el) > 3, `${a.dist * Math.sin(a.el)} m`);
   }
 });
+
+test('no title over an address that says where to begin', () => {
+  const said = html.match(/if \(\/(.+?)\/\.test\(location\.search\)\)/);
+  assert.ok(said, 'the title\'s own script asks the address');
+  const where = new RegExp(said[1]);
+  for (const q of ['?at=60', '?scene=orbit', '?challenge=pad', '?tour', '?tour=landing', '?q=low&tour', '?walk=floor', '?sticks', '?bare']) assert.ok(where.test(q), q);
+  for (const q of ['', '?q=low', '?world=roofed', '?date=2026-11-12', '?perf', '?volume=0.5']) assert.ok(!where.test(q), q);
+});
