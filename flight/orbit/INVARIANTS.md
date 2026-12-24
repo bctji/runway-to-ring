@@ -305,7 +305,7 @@ Found by playing the whole page with real keys, a mouse and touches, 2026-12-24,
 | T4 | **Over the deck by hand the keys go where the screen says**: W away, D to the right, and the words are the hover's. Only the way down the path is an approach. | `aboutTheDeck` gives the eye to `ring-fly.js` and the line to the deck's hold. | `autoland.test.mjs`. |
 | T5 | **What opens over everything can be seen**, the show of Mach 1 or not. | Its rule spares what CLEAR VIEW spares. | `boom.test.mjs`. |
 | T6 | **The tour is told without a word that wants explaining**, and lands on the Ring by day. | Its stages' texts. | `tour.test.mjs`, `tour-core.test.mjs`. |
-| T7 | **Whoever does only what the hint says takes off, and lands.** | `coach`. | `front.test.mjs` flies the take-off. The landing was flown by keys that chase the pink mark, half a second behind it: 1.5 to 5.3 m/s, within 9 m of the line, four times of four; it is in no test. |
+| T7 | **Whoever does only what the hint says takes off, and lands.** | `coach`. | `front.test.mjs` flies the take-off. The landing was flown three times by keys that only chase the pink mark, half a second behind it: down each time within 9 m of the line, at 5.3 and 1.5 m/s, and at 2.9 with the guard taking the flare; it is in no test. |
 
 ## The walk in the open Ring
 
