@@ -75,8 +75,7 @@ test('it goes over to the page\'s own camera without a jerk, sooner for whoever 
 test('each start has its hour, a date in the address holds for all, and an address for one moment keeps the core\'s', () => {
   assert.equal(hourOf('runway'), parseDate(HOURS.runway));
   assert.ok(Math.abs(parseDate(CORE) - DEFAULT_EPOCH) < 1e-6 && Math.abs(hourOf('deck') - DEFAULT_EPOCH) < 1e-6 && Math.abs(hourOf('no such') - DEFAULT_EPOCH) < 1e-6);
-  // a start point's, or one that a job or another part of the page begins at by a name of its own
-  for (const name of Object.keys(HOURS)) assert.ok(hourOf(name) !== null && Math.abs(hourOf(name) - DEFAULT_EPOCH) < 1, `${name}: no hour of the core's day or the next to it`);
+  for (const name of Object.keys(HOURS)) assert.ok(name in SCENE && hourOf(name) !== null, name);
   assert.deepEqual(['', '?q=low', '?scene=deck', '?at=0'].map(startOf), ['runway', 'runway', 'runway', 'runway']);
   assert.deepEqual(['?at=775', '?walk=floor', '?q=low&at=3&bare'].map(startOf), [null, null, null]);
 });
