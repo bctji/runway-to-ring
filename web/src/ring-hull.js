@@ -130,8 +130,10 @@ const FRAGMENT = /* glsl */ `
         vec3 lamps = (inn.rgb * inn.a * bars_.y * 3.0 + lampTint(0.0) * 0.06) * bright * lantern * hour;
         float solid_ = max(bars_.x, bars_.y * 0.9);
         vec3 hit, through = valleySeen(vPos - v * ((HALF - EDGE) / max(abs(v.y), 0.03)), -v, dist, min(px, py) / dist, hit);
+  #if TIER > 0
         vec4 air = airLight(hit, 1.0);
         through = through * air.a + air.rgb;
+  #endif
         through = max(mix(vec3(dot(through, vec3(0.2126, 0.7152, 0.0722))), through, 1.3), 0.0) * bright;
         if (gardenArch(x, side)) {   // between the look and the valley, a garden's trees
           vec4 trees = garden(b.x, b.y - 66.0, 43.6, hash12(vec2(floor(x / DEGREE), side)), p1);
