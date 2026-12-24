@@ -21,9 +21,20 @@ export const AL_WO = { none: 0, path: 1, line: 2, speed: 3, pad: 4 };
 // full scale (RING_AIR_SPEC.md, 5.1). A gate in the sky is a dot each way (autoland-math.js, GATE).
 export const DOT = { gs: 5, loc: 10, full: 2 };
 
+// The craft's height as a person reads it, everywhere on the page: from its wheels, which stand this far under its middle.
+export const WHEELS_M = 3;
+export const wheelsUp = (al) => Math.max(0, al.height - WHEELS_M);
+
 const round = Math.round;
 const LABELS = ['', 'TO THE HOLD POINT', 'OUT', 'CAPTURE', 'FINAL', 'CONVERT', 'HOVER', 'DOWN', 'LANDED', 'WAVE-OFF'];
 export const phaseLabel = (phase) => LABELS[round(phase)] || '';
+// The same for whoever has never flown: what the craft is doing, large, and where to.
+const PLAIN = ['', ['TO THE HOLD POINT', 'off the hub'], ['OUT FROM THE HUB', 'into the wheel'], ['LINING UP', 'with the way in'], ['GLIDING IN', 'to'], ['SLOWING', 'to a hover over'], ['HOVERING', 'over'],
+  ['SETTING DOWN', 'on'], ['LANDED', 'on'], ['WAVED OFF', 'a hover first, then']];
+export function phaseWords(phase, pad) {
+  const [what, where] = PLAIN[round(phase)] || ['', ''], named = [AL_PH.final, AL_PH.convert, AL_PH.hover, AL_PH.descend, AL_PH.landed, AL_PH.waveoff].includes(round(phase));
+  return { what, where: named ? `${where} ${pad}` : where };
+}
 // the phases a watcher sees go by, in the order they are flown, for the instrument's row of them
 export const STEPS = [AL_PH.capture, AL_PH.final, AL_PH.convert, AL_PH.hover, AL_PH.descend, AL_PH.landed];
 
@@ -136,7 +147,7 @@ export function autolandStatus(s, al, d, touch = false) {
   if (s.crashed > 0) return null;   // a crash is docking's to say: it keeps the record of what hit what
   const phase = round(al.phase), pad = padName(round(al.pad)), left = al.time > 0 ? ` · ${fmtTime(al.time)}` : '';
   if (byHand(s, al)) {
-    return { line: `HAND · ON THE APPROACH · ${pad} ${fmtDistance(Math.abs(al.toGo))}`, hint: touch ? 'the stick: faster, across; let go, it slows; THR: the sink · CREW: the autoland' : 'W faster, let go slows · A D across · = − the sink · Space: the autoland' };
+    return { line: `HAND · ON THE APPROACH · ${pad} ${fmtDistance(Math.abs(al.toGo))}`, hint: touch ? 'Fly the blue ring into the pink one: the stick faster, across · THR up, down · CREW: the autoland' : 'Fly the blue ring into the pink one: W faster · A D across · = up · − down · Space: the autoland' };
   }
   if (round(s.auto) !== AUTO.autoland) return null;
   switch (phase) {
@@ -145,8 +156,8 @@ export function autolandStatus(s, al, d, touch = false) {
     case AL_PH.capture: return { line: `AUTOLAND · CAPTURE · ${pad} · the floor passing at ${Math.abs(d.along).toFixed(0)} m/s`, hint: `${take} · ${again}: another pad` };
     case AL_PH.final: return { line: `AUTOLAND · FINAL · ${pad} ${fmtDistance(al.toGo)}${left}`, hint: `${take} · ${again}: wave off` };
     case AL_PH.convert: return { line: `AUTOLAND · CONVERT · ${pad} ${fmtDistance(al.toGo)}${left}`, hint: `${take} · ${again}: wave off` };
-    case AL_PH.hover: return { line: `AUTOLAND · HOVER over ${pad} · ${al.height.toFixed(1)} m`, hint: take };
-    case AL_PH.descend: return { line: `AUTOLAND · DOWN · ${pad} · ${Math.max(0, al.height - 3).toFixed(1)} m · ${Math.abs(al.sink).toFixed(1)} m/s`, hint: take };
+    case AL_PH.hover: return { line: `AUTOLAND · HOVER over ${pad} · ${wheelsUp(al).toFixed(1)} m`, hint: take };
+    case AL_PH.descend: return { line: `AUTOLAND · DOWN · ${pad} · ${wheelsUp(al).toFixed(1)} m · ${Math.abs(al.sink).toFixed(1)} m/s`, hint: take };
     case AL_PH.waveoff: return { line: `AUTOLAND · WAVE-OFF · ${wavedText(al.waved) || 'off the approach'}`, hint: `it goes to the pad from a hover over the air · ${take}` };
     default: return { line: `AUTOLAND${phaseLabel(phase) ? ` · ${phaseLabel(phase)}` : ''}`, hint: take };
   }

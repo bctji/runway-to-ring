@@ -15,13 +15,17 @@
 // TEST: waves_off_and_lands
 // TEST: from_anywhere
 // TEST: from_all_over_the_wheel
+// TEST: looked_at_before_it_is_flown
 // TEST: joined_part_way
+// TEST: lands_in_a_wind
+// TEST: a_roof_put_back_ends_it
 // TEST: a_pad_by_choice
 // TEST: what_it_says_comes_true
 // TEST: flown_by_hand_on_the_cues
 // TEST: the_director_flies_the_capture_on
 // TEST: hash_covers_the_autoland
 // TEST: monte_carlo_development
+// TEST: monte_carlo_held_out
 
 #include "../core/autoland_internal.h"
 #include "../core/deck_internal.h"
@@ -287,32 +291,50 @@ void refusedChangesNothing() {
     std::printf("  refused %d ways, each with its reason, and each flight goes on bit for bit\n", (int)(sizeof cases / sizeof cases[0]));
 }
 
+// Places drawn at random, from a seed.
+struct Draws {
+    unsigned long long x;
+    double operator()() { x += 0x9e3779b97f4a7c15ULL; unsigned long long z = x; z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ULL; z = (z ^ (z >> 27)) * 0x94d049bb133111ebULL; z ^= z >> 31; return ((z >> 11) + 0.5) / 9007199254740992.0; }
+};
+V3 inWheel(double rho, double deg, double y) { return {rho * std::sin(deg * D2R), y, rho * std::cos(deg * D2R)}; }   // m from the axis, degrees round it as the spokes', m along it
+// The craft at rest among the stars at a place in the Ring's frame, and the autoland asked for. False if it did not take it.
+bool adriftAndAsked(V3 at) {
+    const oc::RingFrame f = oc::ringFrameAt(now());
+    g.r = f.c + f.x * at.x + f.y * at.y + f.z * at.z;
+    g.v = f.vc;
+    oc_step(1);
+    oc_auto(OC_AUTO_AUTOLAND);
+    return g.autoMode == OC_AUTO_AUTOLAND;
+}
+
 // It is refused if it would land with less than OC_AL_RESERVE_KG, and so, taken with as little as it is taken with, it
-// lands with that much: found by halving from the hold point, to a kilogram.
+// lands with that much: found by halving, to a kilogram, from the hold point, where what it reckons before it has a plan is
+// enough, and from a place among the spokes whose plan costs more than that, which only the second look can know.
 void keepsTheReserve() {
     if (!toHold(PROP)) return;
     static oc::State hold;
     hold = g;
-    double no = 1000, yes = 6000;
-    while (yes - no > 1) {
-        g = hold;
-        g.prop = 0.5 * (no + yes);
-        oc_auto(OC_AUTO_AUTOLAND);
-        oc_step(50);   // its plan made, which is asked again
-        (g.autoMode == OC_AUTO_AUTOLAND ? yes : no) = 0.5 * (no + yes);
+    for (int spokes = 0; spokes < 2; ++spokes) {
+        auto ask = [&](double prop) {
+            g = hold;
+            g.prop = prop;
+            oc_autoland_pad(1);
+            if (spokes) adriftAndAsked(inWheel(2749, 58, 27));
+            else oc_auto(OC_AUTO_AUTOLAND);
+            oc_step(50);   // its plan made, which is asked again
+            return g.autoMode == OC_AUTO_AUTOLAND;
+        };
+        double no = 1000, yes = 6000;
+        while (yes - no > 1) { const double mid = 0.5 * (no + yes); (ask(mid) ? yes : no) = mid; }
+        ask(no);
+        CHECK((int)al(OC_AL_REFUSED) == OC_AL_NO_RESERVE, "with %.0f kg it gives %.0f", no, al(OC_AL_REFUSED));
+        ask(yes);
+        const double cost = g.autoland.plan.cost;
+        const Flight F = fly();
+        std::printf("  from %s, by a plan of %.0f m/s: taken with %.0f kg and no less, it lands with %.0f\n", spokes ? "among the spokes" : "the hold point", cost, yes, g.prop);
+        CHECK(F.landed, "it did not land");
+        CHECK(g.prop >= OC_AL_RESERVE_KG && g.prop < OC_AL_RESERVE_KG + 100, "it lands with %.0f kg", g.prop);
     }
-    g = hold;
-    g.prop = no;
-    oc_auto(OC_AUTO_AUTOLAND);
-    oc_step(50);
-    CHECK((int)al(OC_AL_REFUSED) == OC_AL_NO_RESERVE, "with %.0f kg it gives %.0f", no, al(OC_AL_REFUSED));
-    g = hold;
-    g.prop = yes;
-    oc_auto(OC_AUTO_AUTOLAND);
-    const Flight F = fly();
-    std::printf("  taken with %.0f kg and no less, it lands with %.0f\n", yes, g.prop);
-    CHECK(F.landed, "it did not land");
-    CHECK(g.prop >= OC_AL_RESERVE_KG && g.prop < OC_AL_RESERVE_KG + 100, "it lands with %.0f kg", g.prop);
 }
 
 // The schedule down the path, as motion among the stars: a point that keeps to it, over a floor turning with the Ring, has
@@ -606,6 +628,7 @@ void fromAnywhere() {
     oc_step(100);
     g.prop = PROP;
     oc_auto(OC_AUTO_AUTOLAND);
+    CHECK(phase() == OC_AL_PH_TRANSFER, "from beside the port it plans, in %s: it is to back off first", phaseName(phase()));
     done("let go from the port", 1.3);
     const double inside[][3] = {{1200, -300, 900}, {-2000, -120, 1900}, {600, 200, -2600}};
     for (const double* p : inside) {   // at rest among the stars, inside the wheel
@@ -628,36 +651,88 @@ void fromAnywhere() {
 }
 
 // Adrift inside the wheel, at rest among the stars while it turns round the craft, anywhere the deck's crew plans from: it is taken
-// and lands, or it is refused; a spoke, a yoke, a wall or the hub is never struck. Forty places drawn at random, a third of them in or
-// near the spokes' own plane, where one comes by every 23 s.
+// and lands, as gently as from the hold point, or it is refused; a spoke, a yoke, a wall or the hub is never struck. Forty places,
+// a third of them in or near the spokes' own plane, where one comes by every 23 s.
 void fromAllOverTheWheel() {
     if (!toHold(PROP)) return;
     static oc::State hold;
     hold = g;
-    int asked = 0, refused = 0, landed = 0, struck = 0;
-    double jerk = 0;
-    unsigned long long x = 20261223;
-    auto u = [&] { x += 0x9e3779b97f4a7c15ULL; unsigned long long z = x; z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ULL; z = (z ^ (z >> 27)) * 0x94d049bb133111ebULL; z ^= z >> 31; return ((z >> 11) + 0.5) / 9007199254740992.0; };
+    int asked = 0, refused = 0, landed = 0, struck = 0, failed = 0;
+    double jerk = 0, turn = 0;
+    Draws u{20261223};
     for (int i = 0; i < 40; ++i) {
         g = hold;
         const double rho = 500 + 3700 * u(), th = 2 * PI * u(), y = (2 * u() - 1) * (i % 3 ? 430 : 60);
-        const oc::RingFrame f = oc::ringFrameAt(now());
         const V3 at{rho * std::sin(th), y, rho * std::cos(th)};
         if (oc::dockTouches(g, at, 60)) continue;   // in a spoke or the hub, or as good as
-        g.r = f.c + f.x * at.x + f.y * at.y + f.z * at.z;
-        g.v = f.vc;
-        oc_step(1);
-        oc_auto(OC_AUTO_AUTOLAND);
-        if (g.autoMode != OC_AUTO_AUTOLAND) { ++refused; CHECK((int)al(OC_AL_REFUSED) == OC_DECK_NO_PLAN, "refused for %.0f", al(OC_AL_REFUSED)); continue; }
+        if (!adriftAndAsked(at)) { ++refused; CHECK((int)al(OC_AL_REFUSED) == OC_DECK_NO_PLAN, "refused for %.0f", al(OC_AL_REFUSED)); continue; }
         ++asked;
         const Flight F = fly(1500);
         landed += F.landed;
         struck += g.crashed != 0;
-        if (F.landed) jerk = std::fmax(jerk, *std::max_element(F.jerk + OC_AL_PH_DEPART, F.jerk + 10));
-        else std::printf("  from %.0f m out, %.0f deg, %.0f m off the plane: not down, in %s, crashed %d on %.0f\n", rho, th * R2D, y, phaseName(phase()), g.crashed, oc_dock_out()[OC_DOCK_HIT]);
+        failed += g.autoland.planFails;
+        if (!F.landed) std::printf("  from %.0f m out, %.0f deg, %.0f m off the plane: not down, in %s, crashed %d on %.0f\n", rho, th * R2D, y, phaseName(phase()), g.crashed, oc_dock_out()[OC_DOCK_HIT]);
+        for (int p = 0; p < 10; ++p) if (F.landed && p != OC_AL_PH_LANDED) jerk = std::fmax(jerk, F.jerk[p]), turn = std::fmax(turn, F.turn[p]);
     }
-    std::printf("  %d taken, %d refused, %d landed, %d struck; at most %.2f m/s3 from the first push on\n", asked, refused, landed, struck, jerk);
+    std::printf("  %d taken, %d refused, %d landed, %d struck; at most %.2f m/s3 and %.1f deg/s; %d plans made again failed\n", asked, refused, landed, struck, jerk, turn, failed);
+    // In and near the spokes' plane, where how long the craft needs to turn and which way it then goes hang on each other: each is
+    // planned from where it is, by a plan the cabin can follow and that can be made again on the way.
+    const double plane[][4] = {{451, 287, -46, 2}, {2493, 287, 15, 2}, {4011, 316, -294, 1}, {500, 345, -50, 1}, {1772, 296, 3, 1}};
+    double swing = 0;
+    int bad = 0;
+    for (const double* p : plane) {
+        g = hold;
+        oc_autoland_pad((int)p[3]);
+        const bool taken = adriftAndAsked(inWheel(p[0], p[1], p[2]));
+        oc_step(30);
+        const bool planned = taken && phase() == OC_AL_PH_DEPART;
+        const Flight F = fly(1500);
+        bad += !planned || !F.landed || g.autoland.planFails > 0;
+        for (int q = 0; q < 10; ++q) if (q != OC_AL_PH_LANDED) swing = std::fmax(swing, F.turn[q]);
+    }
+    std::printf("  in and near the spokes' plane, 5 places: %d not planned from there, or its plan not made again, or not landed; at most %.1f deg/s\n", bad, swing);
+    CHECK(bad == 0 && swing < 7, "%d of 5, %.1f deg/s", bad, swing);
     CHECK(asked >= 25 && landed == asked && struck == 0, "%d of %d", landed, asked);
+    CHECK(jerk < 1.3 && turn < 12, "%.2f m/s3 and %.1f deg/s", jerk, turn);
+}
+
+// Beside the hub, among its radiators and its solar arrays, all of which turn round the craft or stand in its way, and of which a
+// plan knows nothing: every way is looked at whole before it is flown. So from any place there the craft is refused, or given back
+// within a second without having moved, or flown out with nothing nearer to its middle than its own length.
+void lookedAtBeforeItIsFlown() {
+    if (!toHold(PROP)) return;
+    static oc::State hold;
+    hold = g;
+    int refused = 0, back = 0, flown = 0, struck = 0;
+    double near = 1e9;
+    Draws u{20261224};
+    for (int i = 0; i < 120; ++i) {
+        g = hold;
+        const double rho = 60 + 600 * u(), th = 2 * PI * u(), y = -250 + 800 * u();
+        const V3 at{rho * std::sin(th), y, rho * std::cos(th)};
+        if (oc::dockTouches(g, at, 30)) continue;
+        if (!adriftAndAsked(at)) { ++refused; CHECK((int)al(OC_AL_REFUSED) == OC_DECK_NO_PLAN, "refused for %.0f", al(OC_AL_REFUSED)); continue; }
+        const double t0 = now();
+        oc_step(50);
+        if (g.autoMode != OC_AUTO_AUTOLAND) {
+            ++back;
+            CHECK((int)al(OC_AL_REFUSED) == OC_DECK_NO_PLAN && g.autoMode == OC_AUTO_OFF && oc::norm(g.v - oc::ringVel(now())) < 0.1, "given back to %d for %.0f, moving", g.autoMode, al(OC_AL_REFUSED));
+            continue;
+        }
+        ++flown;
+        double least = 60;
+        while (now() - t0 < 90 && !g.crashed && g.autoMode == OC_AUTO_AUTOLAND) {
+            oc_step(5);
+            const oc::RingFrame f = oc::ringFrameAt(now());
+            const V3 d = g.r - f.c, p{oc::dot(d, f.x), oc::dot(d, f.y), oc::dot(d, f.z)};
+            while (least > 0 && oc::dockTouches(g, p, least)) least -= 1;
+        }
+        if (g.crashed) std::printf("  from %.0f m out, %.0f deg, %.0f m along the axis: struck %.0f\n", rho, th * R2D, y, oc_dock_out()[OC_DOCK_HIT]);
+        struck += g.crashed != 0;
+        near = std::fmin(near, least);
+    }
+    std::printf("  %d refused, %d given back, %d flown, %d struck; nothing nearer than %.0f m to the craft's middle\n", refused, back, flown, struck, near);
+    CHECK(flown >= 40 && refused + back > 0 && struck == 0 && near > 18, "%d flown, %d struck, %.0f m", flown, struck, near);
 }
 
 // Asked for part way down by a pilot who is off the path, it takes the craft from where it is and as it goes, without a jolt, and
@@ -679,6 +754,58 @@ void joinedPartWay() {
         CHECK(F.landed && (F.waved == 0) == j.direct, "verdict %d, waved off %d", F.verdict, F.waved);
         CHECK(*std::max_element(F.jerk, F.jerk + 10) < 2.0, "a jolt of %.2f m/s3", *std::max_element(F.jerk, F.jerk + 10));
     }
+}
+
+// A wind over the floor (oc_ring_wind), which the craft comes into at 50 m going 43 m/s: it is held to its path and its pad through
+// it, whatever the day, and lands as in still air; in a breeze and in twice that nobody on board is thrown about.
+void landsInAWind() {
+    for (const double strength : {1.0, 2.0, OC_RING_WIND_MAX}) {
+        int landed = 0, waved = 0;
+        double sink = 0, off = 0, path = 0, jerk = 0, bank = 0, most = 0;
+        const int days = 12;
+        for (int day = 0; day < days; ++day) {
+            if (!toOrbit(PROP)) return;
+            oc_step(200 * day);
+            oc_ring_wind(100 + day, strength);
+            const int pad = day % OC_DECK_PADS;
+            CHECK(oc::autolandAtFix(g, pad), "not at the fix");
+            Cabin C;
+            for (const double t0 = now(); now() - t0 < 300 && !g.crashed && g.autoMode == OC_AUTO_AUTOLAND;) {
+                oc_step(1);
+                C.see();
+                if (g.deck.onDeck || now() - t0 < 0.5) continue;
+                const Where w = where();
+                const double s = toGo(w, pad);
+                if (phase() == OC_AL_PH_CONVERT && s > 1) path = std::fmax(path, std::hypot(w.h - OC_DECK_HOVER_M - SLOPE * s, w.c));
+                if (phase() < OC_AL_PH_DESCEND) jerk = std::fmax(jerk, C.jerk), bank = std::fmax(bank, std::fabs(C.bank));
+                most = std::fmax(most, std::hypot(oc_ring_air_out()[OC_RA_WIND_ALONG], oc_ring_air_out()[OC_RA_WIND_ACROSS]));
+            }
+            landed += !g.crashed && (int)dk(OC_DECK_TD_VERDICT) == OC_DECK_V_LANDED && (int)dk(OC_DECK_TD_PAD) == pad;
+            waved += g.autoland.waved != 0;
+            sink = std::fmax(sink, dk(OC_DECK_TD_SINK));
+            off = std::fmax(off, dk(OC_DECK_TD_OFF));
+        }
+        std::printf("  strength %.0f, %.1f m/s at the most it met: %d of %d days land, %d waved off; %.2f m off the path converting, the touch at %.2f m/s, %.2f m off; %.2f m/s3, the wings %.1f deg off level\n",
+                    strength, most, landed, days, waved, path, sink, off, jerk, bank);
+        CHECK(landed == days && waved == 0 && most > strength, "%d of %d, %d waved off, a wind of %.1f m/s", landed, days, waved, most);
+        CHECK(path < 1 && sink < 0.35 && off < 0.5, "%.2f m off the path, %.2f m/s, %.2f m off", path, sink, off);
+        if (strength < 2.5) CHECK(jerk < 1.6 && bank < 2, "%.2f m/s3, %.1f deg", jerk, bank);
+    }
+}
+
+// The roof can be put back on while the craft is still far off (oc_world). There is no way in then: the autoland says so and
+// leaves the craft to the approach's crew, which takes it to the hold point; it does not go on to fly into the roof.
+void aRoofPutBackEndsIt() {
+    if (!toOrbit(PROP)) return;
+    oc_auto(OC_AUTO_AUTOLAND);
+    oc_step(3000);
+    const double range = get(OC_PORT_RANGE);
+    CHECK(phase() == OC_AL_PH_TRANSFER && oc_world(OC_WORLD_ROOFED) == OC_WORLD_ROOFED, "in %s, the world %d", phaseName(phase()), oc_world(-1));
+    oc_step(1);
+    CHECK(g.autoMode == OC_AUTO_APPROACH && phase() == OC_AL_PH_NONE && (int)al(OC_AL_REFUSED) == OC_AL_NO_ROOFED, "flown by %d, in %s, for %.0f", g.autoMode, phaseName(phase()), al(OC_AL_REFUSED));
+    for (const double t0 = now(); now() - t0 < 1500 && !g.crashed && get(OC_PORT_RANGE) > 5;) oc_step(50);
+    CHECK(!g.crashed && get(OC_PORT_RANGE) < 5, "%.0f m off the hold point, crashed %d", get(OC_PORT_RANGE), g.crashed);
+    std::printf("  roofed %.1f km off, the approach's crew has it, and holds it %.1f m off the hold point\n", range / 1000, get(OC_PORT_RANGE));
 }
 
 // The pad asked for is the pad it lands on; changed in the coast it flies to the new one; and once the push is near the change
@@ -835,7 +962,7 @@ void fieldsOf(oc::AutolandState& k, std::vector<Field>& f) {
     D("turn.x", &k.turn.x); D("turn.y", &k.turn.y); D("turn.z", &k.turn.z); I("turning", &k.turning);
     I("plan.n", &k.plan.n); D("plan.t0", &k.plan.t0); D("plan.tf", &k.plan.tf); D("plan.cost", &k.plan.cost); D("planEnd", &k.planEnd); D("planNext", &k.planNext); D("quiet", &k.quiet);
     I("side", &k.side); I("coasted", &k.coasted); I("planSolves", &k.planSolves); I("planFails", &k.planFails); I("planStatus", &k.planStatus);
-    I("search", &k.search); D("gsA", &k.gsA); D("gsB", &k.gsB); D("gsC", &k.gsC); D("gsD", &k.gsD); D("gsJc", &k.gsJc); D("gsJd", &k.gsJd); D("gsBest", &k.gsBest); D("gsAt", &k.gsAt);
+    I("search", &k.search); I("tries", &k.tries); D("gsA", &k.gsA); D("gsB", &k.gsB); D("gsC", &k.gsC); D("gsD", &k.gsD); D("gsJc", &k.gsJc); D("gsJd", &k.gsJd); D("gsBest", &k.gsBest); D("gsAt", &k.gsAt);
     D("st0", &k.st0); D("sm0", &k.sm0); D("sr0.x", &k.sr0.x); D("sr0.y", &k.sr0.y); D("sr0.z", &k.sr0.z); D("sv0.x", &k.sv0.x); D("sv0.y", &k.sv0.y); D("sv0.z", &k.sv0.z);
     for (int j = 0; j <= oc::PLAN_MAX; ++j) {
         D("plan.t", &k.plan.t[j]); D("plan.z", &k.plan.z[j]);
@@ -844,7 +971,7 @@ void fieldsOf(oc::AutolandState& k, std::vector<Field>& f) {
     }
 }
 void hashCoversTheAutoland() {
-    static_assert(sizeof(oc::AutolandState) == 4352, "autoland_state.h has changed: list its fields in fieldsOf");
+    static_assert(sizeof(oc::AutolandState) == 4360, "autoland_state.h has changed: list its fields in fieldsOf");
     if (!toHold(PROP)) return;
     oc_auto(OC_AUTO_AUTOLAND);
     oc_step(3000);
@@ -933,6 +1060,9 @@ void judge(const Pool& P) {
 
 // RA8 in the pools: the development pool, which the autoland was tuned on.
 void monteCarloDevelopment() { judge(flyPool(1, 100)); }
+// And one held out: draws no pool of the sketch's had flown, flown once, with the autoland settled, and reported as they came
+// (README.md).
+void monteCarloHeldOut() { judge(flyPool(40001, 100)); }
 
 struct Test { const char* name; void (*fn)(); };
 const Test tests[] = {
@@ -949,13 +1079,17 @@ const Test tests[] = {
     {"waves_off_and_lands", wavesOffAndLands},
     {"from_anywhere", fromAnywhere},
     {"from_all_over_the_wheel", fromAllOverTheWheel},
+    {"looked_at_before_it_is_flown", lookedAtBeforeItIsFlown},
     {"joined_part_way", joinedPartWay},
+    {"lands_in_a_wind", landsInAWind},
+    {"a_roof_put_back_ends_it", aRoofPutBackEndsIt},
     {"a_pad_by_choice", aPadByChoice},
     {"what_it_says_comes_true", whatItSaysComesTrue},
     {"flown_by_hand_on_the_cues", flownByHandOnTheCues},
     {"the_director_flies_the_capture_on", theDirectorFliesTheCaptureOn},
     {"hash_covers_the_autoland", hashCoversTheAutoland},
     {"monte_carlo_development", monteCarloDevelopment},
+    {"monte_carlo_held_out", monteCarloHeldOut},
 };
 
 }   // namespace

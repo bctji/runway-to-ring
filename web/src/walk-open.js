@@ -8,57 +8,12 @@ import * as THREE from 'three';
 import { RING } from './core.js';
 import { WALK } from './walk-core.js';
 import { cooling, overFloor, siteDirToRing, sunReach } from './walk-math.js';
-import { HALL, onTheFloor } from './walk-yard-parts.js';
+import { HALL } from './walk-yard-parts.js';
+import { hatchway } from './walk-hatch.js';
 import { Shade } from './walk-shade.js';
-import { Yard, floorAxes, padLamps } from './walk-yard.js';
+import { Yard, floorAxes } from './walk-yard.js';
 
 const SUN = 3.2;                  // as main.js lights the craft above the air
-
-// The craft's ladder, in the craft's own axes (x forward, y up, z to the right wing): from its sill by the cockpit down to
-// the deck, on the left; and the hatch it leaves by, open, a warm light in it. A stand-in: drawn only while the craft's own
-// drawing has no hatch to open (craft.hatch).
-function ladder() {
-  const g = new THREE.Group();
-  g.name = 'walk.ladder';
-  const metal = new THREE.MeshStandardMaterial({ color: 0xaeb4bb, roughness: 0.35, metalness: 0.75 });
-  const grip = new THREE.MeshStandardMaterial({ color: 0xd8a21c, roughness: 0.6, metalness: 0.1 });
-  const x = WALK.ladderX, foot = -WALK.ladderY, top = -1.95, y0 = -3, y1 = -0.05, half = 0.24;   // m
-  const lean = Math.atan2(top - foot, y1 - y0), long = Math.hypot(top - foot, y1 - y0);
-  const rails = [], rungs = [];
-  for (const side of [-1, 1]) rails.push(new THREE.CylinderGeometry(0.022, 0.022, long, 8).translate(side * half, long / 2, 0));
-  for (let k = 0; k < 9; k++) rungs.push(new THREE.BoxGeometry(2 * half, 0.03, 0.075).translate(0, 0.22 + (k * (long - 0.36)) / 8, 0));
-  const flight = new THREE.Group();
-  for (const r of rails) flight.add(new THREE.Mesh(r, metal));
-  for (const r of rungs) flight.add(new THREE.Mesh(r, grip));
-  for (const side of [-1, 1]) flight.add(new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.02, 0.16).translate(side * half, 0.01, 0), grip));   // its feet
-  // the flight's own x is along the craft, its y up the ladder
-  flight.position.set(x, y0, foot);
-  flight.rotation.x = lean;
-  g.add(flight);
-  // the hatch: a dark opening in the skin's side, a lit cabin wall within it, and the door swung up over it
-  const glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.15, 0.72) });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x14171b, roughness: 0.8, metalness: 0.2 });
-  const skin = new THREE.MeshStandardMaterial({ color: 0xcfd2d4, roughness: 0.45, metalness: 0.1 });
-  const box = (w, h, d, m, px, py, pz, rx = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(px, py, pz); b.rotation.x = rx; g.add(b); return b; };
-  box(0.98, 0.98, 0.06, dark, x, 0.42, -2.0, 0.16);
-  box(0.8, 0.8, 0.04, glow, x, 0.42, -2.035, 0.16);
-  box(0.98, 0.07, 0.9, skin, x, 1.06, -2.4, -0.45);
-  g.traverse((m) => { if (m.isMesh) { m.castShadow = m.receiveShadow = m.material !== glow; } });
-  return g;
-}
-
-// A mark's shape (deck-view.js) laid on the floor's curve for the feet, or null for one that is not made of flat pieces.
-function laidOut(g) {
-  const P = g.attributes.position, p = g.index && P ? onTheFloor(P.array, g.attributes.uv ? g.attributes.uv.array : null, g.index.count) : null;
-  if (!p) return null;
-  const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.Float32BufferAttribute(p.at, 3));
-  out.setAttribute('normal', new THREE.Float32BufferAttribute(p.normal, 3));
-  out.setAttribute('uv', new THREE.Float32BufferAttribute(p.uv, 2));
-  out.setIndex(p.index);
-  out.computeBoundingSphere();
-  return out;
-}
 
 // The light on the deck, where nothing near is in the way: as the open Ring's drawing has it (world.far.light, ring-light.js),
 // or, where that is not there to ask, the same numbers.
@@ -83,9 +38,9 @@ export class OpenStage {
     this.scene.add(this.sun, this.sun.target, this.sky, this.yard.group);
     this.shade = new Shade();
     floorAxes(HALL.s, HALL.c, this.shade.hangar.matrix);
-    this.scene.add(this.shade.craft, this.shade.hangar);
-    this.lamps = null;       // the pads' lamps as they are from beside them
-    this.ladder = ladder();
+    this.shade.spill.matrix.copy(this.shade.hangar.matrix);
+    this.scene.add(...this.shade.all);
+    this.ladder = hatchway();
     this.tube = [0, 0, 0];   // the light of the hangar's screen, and how light it is about it: walk-view.js
     this.room = 0.35;
     this.shadow = -1;
@@ -118,10 +73,12 @@ export class OpenStage {
       this.scene.add(ctx.ring.group);
       ctx.ring.group.visible = true;
     }
-    this.dressMarks(ctx);
+    this.sinkRing(ctx);
+    ctx.ring?.deck?.onFoot(true);
     // the hangar and the rest, and the light on them
     const light = lightOn(world, this.hallAt, { sun, lit, litPart, earth });
     this.yard.light({ ...light, eye: view.eye, sun, t: o.t, tube: this.tube });
+    this.yard.tubeNear(view.eye);
     this.room = Math.min(1, 0.4 + 0.25 * light.sunLight[1] * Math.max(0, light.sunUp));
     const level = light.sunLight[1] * Math.max(0, light.sunUp);
     this.shade.both.uSun.value.set(...sun);
@@ -129,18 +86,20 @@ export class OpenStage {
     this.castInto(world, ctx.craft);
     // the craft, on its legs: where the flight's readouts have it at the step's end, which on the ring is where it is
     const craft = ctx.craft;
-    craft.group.visible = this.shade.craft.visible = o.craft > 0.5;
+    craft.group.visible = this.shade.craft.visible = this.shade.hatch.visible = o.craft > 0.5;
     this.scene.add(craft.group);
     if (!(o.craft > 0.5)) return;
     floorAxes(o.craftS, o.craftC, this.shade.craft.matrix);
-    this.shade.craft.material.uniforms.uTurn.value.set(Math.cos(o.craftTurn), Math.sin(o.craftTurn));
+    const ch = Math.cos(o.craftTurn), sh = Math.sin(o.craftTurn), lx = WALK.ladderX - 0.1, ly = -WALK.ladderY - 0.2;
+    this.shade.craft.material.uniforms.uTurn.value.set(ch, sh);
+    floorAxes(o.craftS + lx * ch - ly * sh, o.craftC + lx * sh + ly * ch, this.shade.hatch.matrix);   // under the open hatch
     const B = fr.bodyAxes([s.qw, s.qx, s.qy, s.qz]), at = siteDirToRing(F0, fr.sub([s.siteE, s.siteN, s.siteU], F0.centre));
     const fwd = siteDirToRing(F0, B.fwd), up = siteDirToRing(F0, fr.scale(B.down, -1)), right = siteDirToRing(F0, B.right);
     craft.update(at, fwd, up, right, s, now, pr, up);
     this.quench(craft);
     if ('hatch' in craft) craft.hatch = 1;
     else if (this.ladder.parent !== craft.group) craft.group.add(this.ladder);
-    if (craft.heat === undefined && craft.bellHeat) craft.bellHeat.uniforms.uHeat.value = cooling(s.t - (ctx.core.deck ? ctx.core.deck.tdT : NaN));   // the bells, cooling since it came down
+    this.parked(craft, cooling(s.t - (ctx.core.deck ? ctx.core.deck.tdT : NaN)), level);
     // what its skin reflects was drawn about the site's axes (main.js, updateEnv): turned into the ring's
     this.turnReflections(craft, F, fr);
     // its light: the Sun as far as it gets in over the walls to there, and the Earth's and the lamps' from up
@@ -152,34 +111,31 @@ export class OpenStage {
     this.sky.intensity = 0.3 + 0.45 * litPart * over;
   }
 
-  // The deck's marks, made for the air (deck-view.js), as somebody on foot has them: its paint laid on the plates along the
-  // floor's curve, where each mark was one flat piece a step over them; and its lamps, balls of light a pace across, as the
-  // fittings they are.
-  dressMarks(ctx) {
-    const marks = ctx.ring && ctx.ring.spin.getObjectByName('deck-marks');
-    if (!marks) return;
-    if (!this.paint) {
-      this.paint = [];
-      for (const m of marks.children) {
-        const flat = m.isMesh && !m.isInstancedMesh && laidOut(m.geometry);
-        if (flat) this.paint.push({ m, was: m.geometry, now: flat });
-      }
-    }
-    for (const { m, now } of this.paint) m.geometry = now;
-    if (!this.lamps) {
-      const at = [], m = new THREE.Matrix4(), c = new THREE.Color(1, 1, 1);
-      marks.children.forEach((g) => {
-        if (!g.isInstancedMesh) return;
-        for (let i = 0; i < g.count; i++) {
-          g.getMatrixAt(i, m);
-          if (g.instanceColor) g.getColorAt(i, c); else c.setRGB(1, 0.85, 0.55);
-          at.push({ x: m.elements[12], y: m.elements[13], z: m.elements[14], tint: [c.r, c.g, c.b] });
-        }
-      });
-      this.lamps = padLamps(at, this.yard.material);
-      this.scene.add(this.lamps);
-    }
-    for (const g of marks.children) if (g.isInstancedMesh || (g.geometry && g.geometry.type === 'SphereGeometry')) g.visible = false;
+  // The Ring's plates are flat facets between lines on the floor, so between them they stand over it: by 10 mm at the most,
+  // under the hangar's floor, but by 41 mm as the low tier cuts them (measured). There the drawing is let out by
+  // as much, so that nothing the walker stands on is under it.
+  sinkRing(ctx) {
+    const spin = ctx.ring && ctx.ring.spin;
+    if (!spin) return;
+    const k = 1 + (ctx.quality && ctx.quality.name === 'low' ? 0.045 : 0) / RING.floor;
+    ctx.ring.group.scale.setScalar(k);
+  }
+
+  // The craft standing by, as the flight's own effects (fx.js) would have it if they ran: its drive's mouths still red from
+  // the landing and going dark (hot, 0 to 1), its panels and the strips along it lit for the night, no lamp on its gear in
+  // anybody's eyes. day: how much of the Sun's light falls on the deck.
+  parked(craft, hot, day) {
+    const u = craft.uniforms;
+    if (!u || !u.uGlow || !u.uGlowTint) { if (craft.bellHeat) craft.bellHeat.uniforms.uHeat.value = hot; return; }
+    const night = 1 - Math.min(1, day / 0.25), g = u.uGlow.value;
+    g[1] = 2.6 * hot;
+    u.uGlowTint.value[1].set(1, 0.16 + 0.32 * hot, 0.03 + 0.12 * hot);
+    g[2] = g[3] = g[6] = 0;
+    g[5] = 0.55 + 0.35 * night;
+    g[7] = 0.9 * night;
+    u.uGlowTint.value[7].set(0.62, 1, 0.55);
+    if (u.uNight) u.uNight.value = night;
+    if (u.uFill) u.uFill.value.set(0.10, 0.11, 0.125).multiplyScalar(0.4 + 0.6 * night);
   }
 
   // No flame while somebody is out: the drive is off, or they would not have been let down (oc_walk_refusal); but its cones
@@ -238,9 +194,8 @@ export class OpenStage {
     if (this.casters) for (const [twin] of this.twins) this.casters.remove(twin);
     if (this.casters) for (const t of this.yard.casters) this.casters.remove(t);
     this.casters = null;
-    const marks = ctx.ring && ctx.ring.spin.getObjectByName('deck-marks');
-    for (const { m, was } of this.paint || []) m.geometry = was;
-    if (marks) for (const g of marks.children) if (g.isInstancedMesh) g.visible = true;
+    if (ctx.ring) ctx.ring.group.scale.setScalar(1);
+    ctx.ring?.deck?.onFoot(false);
     for (const [m, was] of this.flames || []) m.visible = was;
     this.flames = null;
     this.ladder.parent?.remove(this.ladder);
