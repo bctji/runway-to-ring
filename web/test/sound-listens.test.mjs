@@ -180,6 +180,16 @@ test('flown at the ground with the guard on: its two notes close for some second
   assert.ok(before.length > 1.5 * 60 && before.at(-1)[0] - before[0][0] < 6, `${(before.length / 60).toFixed(1)} s of warning`);
   assert.ok(before.at(-1)[1] > 4 * before[Math.floor(before.length / 3)][1] && before.at(-1)[2] < 1.25 && before[0][2] > 1.9, `from ${before[0][2].toFixed(2)} apart to ${before.at(-1)[2].toFixed(2)}`);
   assert.deepEqual(names(L, 'caught').length, 1); assert.deepEqual(names(L, 'freed').length, 1); assert.deepEqual(names(L, 'speak').map((e) => e.args[0]), []);
+  // taken once more, and another start point chosen in the middle of it, where a person flies: nothing was given back
+  L.ctx.input.hands.pitch = -0.6;
+  L.until(() => g.flying > 0.5, 5, 4e5);
+  L.fly(0.1);
+  assert.equal(names(L, 'caught').length, 2);
+  assert.equal(L.core.m._oc_scene(SCENE.final), 1); L.core.m._oc_guard(1); L.core.read();
+  Object.assign(L.ctx.input.hands, { pitch: 0, throttle: 0.3 });
+  L.fly(1);
+  assert.ok(Math.round(L.core.s.auto) === AUTO.off && !(g.flying > 0.5));
+  assert.equal(names(L, 'freed').length, 1, 'a new start is no rescue');
 });
 
 test('muted, nothing is let through, the pilot\'s alerts among it; a hidden page is a silent one, and wakes when it is seen again', { skip }, async () => {

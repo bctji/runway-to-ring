@@ -344,7 +344,7 @@ function listen(ctx, owned) {
   i.lift = st.set.lift;
   i.car = 0; i.canal = 0; i.draught = 0;
   i.barrier = taken('transonic') || ctx.boom ? 0 : 1;
-  const g = handsOf(owned ? null : ctx.core.guard, piloted(ctx, i), st.hands);   // the guard's two, not the pilot's
+  const g = handsOf(owned ? null : ctx.core.guard, piloted(ctx, i) && lived, st.hands);   // the guard's two, not the pilot's; a restart gives nothing back
   i.hands = g.level; i.handsLow = g.low; i.handsHigh = g.high;
   i.warp = owned ? 1 : ctx.state.running ?? ctx.state.warp;   // as it runs: a part of the page may hold the time back
   i.skipping = ctx.state.skipping ? 1 : 0;
