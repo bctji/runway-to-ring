@@ -23,6 +23,7 @@ const D = Math.PI / 180;
 export const LEVELS = [640000, 190000, 56000, 17000, 5120];   // m across, coarsest first
 const TALL = 32;            // m: the tallest thing the maps can say stands there
 const SHADED = 30;          // m a texel: in a coarser map a tree's shadow is lost
+const NEAR_ENOUGH = 0.15;    // of a map's side: the eye no further than this from its middle, it still serves while another is drawn (it reaches 0.39 at full strength)
 export const REACH = { full: 170000, none: 305000 };    // m from the start: where the country gives way to the globe
 
 // ---- the lines, in metres east and north of the start on the plane that touches the Earth there ---------------
@@ -527,15 +528,21 @@ export class Country {
     });
   }
 
-  // The maps that are wanted and stale, drawn; how many are drawn in a row from the coarsest is what the shader reads.
+  // The maps that are wanted and stale, drawn; how many are drawn in a row from the coarsest is what the shader reads. One in a
+  // frame, the one furthest behind first, for as long as those there still reach round the eye: two and three of them fell due
+  // together, and a frame that has them all to draw comes late.
   draw(renderer, grain, grainN) {
     if (!this.wanted[0]) { this.reads.uCountryOn.value.x = 0; return; }
     this.prepare(grain, grainN);
     const was = renderer.getRenderTarget(), face = renderer.getActiveCubeFace(), mip = renderer.getActiveMipmapLevel(), auto = renderer.autoClear;
-    let touched = false;
+    let touched = false, last = -1, behind = -1;
+    const eye = this.reads.uEyeSite.value, off = (d, k) => Math.max(Math.abs(eye.x - d.x), Math.abs(eye.y - d.y)) / LEVELS[k];
+    const stale = (k) => { const w = this.wanted[k], d = this.drawn[k]; return Boolean(w && !(d && !w.again && d.x === w.x && d.y === w.y)); };
+    LEVELS.forEach((side, k) => { if (stale(k) && this.drawn[k] && off(this.drawn[k], k) > behind) { behind = off(this.drawn[k], k); last = k; } });
     LEVELS.forEach((side, k) => {
       const w = this.wanted[k], d = this.drawn[k];
-      if (!w || (d && !w.again && d.x === w.x && d.y === w.y)) return;
+      if (!stale(k)) return;
+      if (d && k !== last && off(d, k) < NEAR_ENOUGH) { this.wanted[k] = d; return; }   // its turn comes: it is asked for again in the next frame
       if (!touched) { renderer.autoClear = false; touched = true; }
       const texel = side / this.size;
       this.uAt.value.set(w.x, w.y, side / 2, texel);

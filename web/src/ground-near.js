@@ -66,13 +66,13 @@ export class NearWorld {
 
   // All of it now, or whatever of it is left.
   finish() { this.hurry = true; for (const step of this.steps) void step; return true; }
-  // A step of it, and more while they fit in so many milliseconds; true when it is all there. (A step that only waits for a shader
+  // A step of it, and more while there is time for them (more()); true when it is all there. (A step that only waits for a shader
   // says so.)
-  work(ms = 0) {
-    for (const until = performance.now() + ms; ;) {
+  work(more = () => false) {
+    for (;;) {
       const step = this.steps.next();
       if (step.done) return true;
-      if (step.value === 'wait' || performance.now() >= until) return false;
+      if (step.value === 'wait' || !more()) return false;
     }
   }
 

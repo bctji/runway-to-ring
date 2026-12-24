@@ -31,6 +31,8 @@ import { Ring } from './ring.js';
 import { cornerCos, depthSlices, ringDepth } from './slices.js';
 import { sky } from './sky.js';
 import { Warmer } from './warm.js';
+import { within } from './cut.js';
+import { wayOut } from './ring-sun.js';
 import { AIR_LAW_PA, eyeFromRing, inertialVelocity, keepAbove, worthSeeing } from './view-math.js';
 
 const NEAR = 3e5;                                   // m: nearer than this is drawn in the near pass
@@ -309,9 +311,9 @@ async function main() {
     }
   }
   // Each frame's time to the governor; what it changes, done. Frames skipped ahead are the core's, and
-  // count for nothing.
+  // count for nothing; and what was made ahead in one (warm.js) is taken off its time: that is not the picture's.
   function govern(dtMs) {
-    const g = governor.frame(dtMs, { count: !state.skipping, gpuMs: gpuTime.read() });
+    const g = governor.frame(Math.max(1, dtMs - warmer.took), { count: !state.skipping, gpuMs: gpuTime.read(), making: warmer.left > 0 });
     if (!g) return;
     if (g.tier) {
       setQuality(g.tier, 'auto', `${quality.why}; ${g.why}`);
@@ -437,6 +439,22 @@ async function main() {
     return { eye, target: add(P, scale(up, 2.5)), up };
   }
   ctx.chase = chasePose;
+
+  // The part of the picture the far scene can show in. Between the open Ring's walls that is what is over their tops, and often nothing:
+  // on the pad the Earth, worked out behind the deck, was half of the whole frame.
+  const ALL = { x0: 0, x1: 1, y0: 0, y1: 1 }, toWheel = new THREE.Matrix4(), eyeAt = new THREE.Vector3(), way = { fwd: [0, 0, 0], right: [0, 0, 0], up: [0, 0, 0] };
+  function skySeen() {
+    const wheel = ring.open && !ring.stale && ring.group.visible && ring.group.parent === near ? ring.open.group : null;
+    if (!wheel) return ALL;
+    wheel.updateWorldMatrix(true, false);
+    toWheel.copy(wheel.matrixWorld).invert();
+    eyeAt.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(toWheel);
+    toWheel.multiply(camera.matrixWorld);
+    const e = toWheel.elements;
+    for (let k = 0; k < 3; k++) { way.right[k] = e[k]; way.up[k] = e[4 + k]; way.fwd[k] = -e[8 + k]; }
+    const box = wayOut(eyeAt.toArray(), way, camera.fov, camera.aspect);
+    return box && (box.x1 - box.x0) * (box.y1 - box.y0) > 0.97 ? ALL : box;
+  }
 
   function screenOf(rel) {   // a point from the eye, three.js axes -> CSS pixels, or null behind
     const v = new THREE.Vector3(rel[0], rel[1], rel[2]);
@@ -624,11 +642,13 @@ async function main() {
       warmer.step(now);
     }
     updateEnv();
+    const sky = skySeen();
     pipeline.render(() => {
       camera.near = 1e4;
       camera.far = 1e8;
       camera.updateProjectionMatrix();
-      renderer.render(far, camera);
+      if (sky === ALL) renderer.render(far, camera);
+      else if (sky) within(renderer, sky, () => renderer.render(far, camera));
       let cast = false;
       for (const slice of slices) {
         // the shadow map is drawn with the near scene, which has what throws one; once, however many slices it is drawn in

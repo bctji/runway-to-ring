@@ -24,6 +24,7 @@ import { BallPlay } from './walk-ball.js';
 import { Terminal } from './terminal.js';
 import { helpHtml } from './input.js';
 import { WalkWorld } from './walk-world.js';
+import { within } from './cut.js';
 
 const WARPS = [1, 2, 5, 10, 25, 50];
 const TURN_RATE = 1.8;     // rad/s: the arrow keys and a gamepad's right stick at full
@@ -522,26 +523,6 @@ function draw(ctx, o, f) {
 }
 const SEEN = new Set(['sky', 'ringView', 'flightDeck']);   // the features whose update is of what is seen, whoever looks
 
-// Draw fn with the picture cut to win (skyWindow's), into the target in hand: the pipeline's, or the canvas.
-function scissored(renderer, win, fn) {
-  const rt = renderer.getRenderTarget();
-  if (rt) {
-    const W = rt.width, H = rt.height;
-    rt.scissor.set(Math.floor(win.x0 * W), Math.floor(win.y0 * H), Math.ceil((win.x1 - win.x0) * W) + 1, Math.ceil((win.y1 - win.y0) * H) + 1);
-    rt.scissorTest = true;
-    renderer.setRenderTarget(rt);
-    fn();
-    rt.scissorTest = false;
-    renderer.setRenderTarget(rt);
-  } else {
-    const c = renderer.domElement, pr = renderer.getPixelRatio(), W = c.width / pr, H = c.height / pr;
-    renderer.setScissor(win.x0 * W, win.y0 * H, (win.x1 - win.x0) * W + 1, (win.y1 - win.y0) * H + 1);
-    renderer.setScissorTest(true);
-    fn();
-    renderer.setScissorTest(false);
-  }
-}
-
 // The walk's own camera, in the ring's frame.
 function aimWalk(eye, fwd, lean, fov, aspect) {
   const cam = v.cam;
@@ -575,7 +556,7 @@ function drawPasses(ctx, { open, near, enclosed, camera, rel, alt, eye, sunSite,
     const hidden = [ctx.ring && ctx.ring.group, ctx.craft && ctx.craft.group].filter((g) => g && g.visible && g.parent === ctx.far);   // seen from outside, not from in
     for (const g of hidden) g.visible = false;
     if (win === WHOLE) renderer.render(ctx.far, camera);
-    else scissored(renderer, win, () => renderer.render(ctx.far, camera));
+    else within(renderer, win, () => renderer.render(ctx.far, camera));
     for (const g of hidden) g.visible = true;
   }
   // the ring's inside: far, then near
