@@ -251,14 +251,15 @@ test('no shader of the Ring\'s leans on what GLSL leaves undefined: a smoothstep
     const text = source.replace(/\/\/.*$/gm, '');   // what a comment says is not run
     const sum = (t) => Function(`return ${t}`)();    // the two edges, where they are numbers or sums of them
     for (const m of text.matchAll(/smoothstep\(\s*([-+*/. 0-9()]+?)\s*,\s*([-+*/. 0-9()]+?)\s*,/g)) if (sum(m[1]) >= sum(m[2])) found.push(`${name}: ${m[0]}`);
-    // pow(base, e): the base a max(…, 0.0), or a quotient of a distance held above nought, or a name on the list of those that are
+    // pow(base, e): the base a max(…, 0.0) or a clamp from nought, or a quotient of a distance held above nought, or a name for one of those
     for (const m of text.matchAll(/(?<!Math\.)\bpow\(([^;]*?)/g)) {
       const rest = text.slice(m.index + 4);
-      if (!/^(max\(|abs\(|hot,|[0-9.]+ \/ d,)/.test(rest)) found.push(`${name}: pow(${rest.slice(0, 40)}`);
+      const named = rest.match(/^([a-z]\w*),/), held = named && new RegExp(`\\bfloat (?:[^;]*, )?${named[1]} = (?:abs|max|smoothstep|length)\\(`).test(text);
+      if (!held && !/^(max\(|abs\(|clamp\([^;]*?, 0\.0, [0-9.]+\),|[0-9.]+ \/ d,)/.test(rest)) found.push(`${name}: pow(${rest.slice(0, 40)}`);
     }
   };
   for (const f of readdirSync(dir).filter((x) => /^ring-.*\.js$/.test(x))) check(f, readFileSync(new URL(f, dir), 'utf8'));
   assert.deepEqual(found, []);
-  check('made up', 'smoothstep(1.0, 0.5, x) + smoothstep(120.0, 6.0 * 0.5 + 1.0, x) + pow(1.0 - c, 5.0)');
-  assert.equal(found.length, 3, 'the check finds each of them');
+  check('made up', 'float a = dot(n, l), b = abs(c); smoothstep(1.0, 0.5, x) + smoothstep(120.0, 6.0 * 0.5 + 1.0, x) + pow(1.0 - c, 5.0) + pow(a, 2.0) + pow(b, 2.0) + pow(clamp(c, 0.0, 1.0), 2.0)');
+  assert.deepEqual(found.map((x) => x.slice(9, 20)), ['smoothstep(', 'smoothstep(', 'pow(1.0 - c', 'pow(a, 2.0)'], 'the check finds each of them, and not the two that are held');
 });
