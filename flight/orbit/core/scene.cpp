@@ -13,8 +13,11 @@
 
 #include "autoland_internal.h"
 #include "internal.h"
+#include "orbit_fd.h"
+#include "skyline.h"
 
 #include <cmath>
+#include <initializer_list>
 
 namespace oc {
 
@@ -59,6 +62,10 @@ const int APPROACH_PAD = 1;
 const double ENTRY_T = 4780, ENTRY_BEARING = -77.603603 * D2R, ENTRY_RANGE = 11015153, ENTRY_ALT = 115360;
 const double ENTRY_COURSE = 55.618117 * D2R, ENTRY_SPEED = 7542.50, ENTRY_CLIMB = -174.98, ENTRY_PROP = 4166;
 const double ENTRY_ATTACK = 40 * D2R;   // belly down, the nose this far over the way it goes: the entry's (return.cpp)
+
+// A flight begun anywhere (oc_begin): this much over the ground, at an attack that leaves the pilot some of the wing; and over
+// this height it is not held up by the air at all, but thrown.
+const double BEGIN_CLEAR = 20, BEGIN_ATTACK = 20 * D2R, BEGIN_AIR = 60000;
 
 // ---- the clock, and who flies ------------------------------------------------------------------------------------
 
@@ -267,6 +274,55 @@ void entry() {   // the crew flying it home
 }   // namespace
 
 }   // namespace oc
+
+// See orbit_scene.h. What is asked for is tried, and what cannot be is put back as it was.
+extern "C" int oc_begin(double lat_deg, double lon_deg, double heading_deg, double height_m, double speed, double prop_kg) {
+    using namespace oc;
+    for (double x : {lat_deg, lon_deg, heading_deg, height_m, speed, prop_kg}) if (!std::isfinite(x)) return 0;
+    if (std::fabs(lat_deg) > 90 || speed < 0 || prop_kg < 0 || prop_kg > M_PROP0) return 0;
+    const State was = g;
+    const Controls handsWere = hands;
+    const Site siteWas = site;
+    const Ring ringWas = ring;
+    oc_reset(lat_deg, lon_deg, heading_deg);
+    skylineNone();     // the towers and the trees here are this Earth's own
+    ring.valid = 0;    // and so is the Ring: every part of the core that knows it sleeps
+    const double hill = groundHeight(site.u);
+    const V3 way = site.e * std::sin(site.hdg) + site.n * std::cos(site.hdg);
+    bool there = std::isfinite(hill);
+    if (speed == 0) {   // on its wheels
+        g.prop = prop_kg;
+        g.autoMode = g.dock.autoBefore = g.deck.autoBefore = OC_AUTO_OFF;
+        g.r = site.u * (RE + hill + 2.9);
+        g.v = spinEarth(g.r);
+    } else {
+        startAt(0, OC_AUTO_OFF, OC_SAS_HOLD, OC_PH_ORBIT, prop_kg);
+        const V3 r = site.u * (RE + height_m);
+        there = there && height_m > hill + BEGIN_CLEAR;
+        if (height_m < BEGIN_AIR) {
+            flyLevel(r, way, speed);
+            const V3 through = irot(g.q, way);
+            there = there && std::atan2(through.z, through.x) < BEGIN_ATTACK;
+        } else {   // over the air nothing holds it: it goes as it is thrown, the nose along its way
+            const V3 v = way * speed;
+            g.r = r;
+            g.v = v + spinEarth(r);
+            g.q = fromAxes(way, cross(site.u * -1.0, way), site.u * -1.0);
+            g.w = irot(g.q, V3{0, 0, WE} + cross(site.u, v) * (1 / norm(r)));
+        }
+        handsAt(g.thr, 0, 0);
+    }
+    oc_fd(0);          // the director shows the way to a runway that is not there
+    if (!there) {
+        site = siteWas;
+        ring = ringWas;
+        skylineReset(site);
+        g = was;
+        hands = handsWere;
+    }
+    if (ring.normal.x != 0 || ring.normal.y != 0 || ring.normal.z != 0) writeOut();
+    return there ? 1 : 0;
+}
 
 extern "C" int oc_scene(int scene) {
     using namespace oc;

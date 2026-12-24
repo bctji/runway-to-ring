@@ -62,8 +62,9 @@ ARtrEarth::ARtrEarth()
 
 	Ground = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Ground"));
 	Field = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Field"));
+	Towers = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Towers"));
 	Moon = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Moon"));
-	for (UProceduralMeshComponent* Each : {Ground.Get(), Field.Get(), Moon.Get()})
+	for (UProceduralMeshComponent* Each : {Ground.Get(), Field.Get(), Towers.Get(), Moon.Get()})
 	{
 		Each->SetupAttachment(Centre);
 		Each->SetUsingAbsoluteLocation(true);
@@ -96,9 +97,17 @@ void ARtrEarth::Draw(const rtr::Picture& Picture)
 	{
 		What->SetWorldLocationAndRotation(rtr::ToUnreal(At.at), rtr::ToUnreal(At.turn), false, nullptr, ETeleportType::None);
 	};
+	URtrSim* Sim = URtrSim::Of(this);
+	const rtr::Snapshot* Now = Sim && Sim->GetDesk() ? &Sim->GetDesk()->last().now : nullptr;
+	if (bMadeByCode && Now && Now->towers != TowersDrawn)
+	{
+		TowersDrawn = Now->towers;
+		rtr::Build(Towers, rtr::towerShapes(*Now));
+	}
 	SetActorLocationAndRotation(rtr::ToUnreal(Picture.earthCentre), FQuat(0.0, 0.0, 0.0, 1.0), false, nullptr, ETeleportType::None);
 	Put(Ground, Picture.ground);
 	Put(Field, rtr::Pose{Picture.field, rtr::Quat{}});
+	Put(Towers, rtr::Pose{Picture.field, rtr::Quat{}});
 	Put(Moon, Picture.moon);
 	Put(Sun, rtr::Pose{Picture.field, Picture.sunlight});
 
@@ -115,7 +124,7 @@ void ARtrEarth::Draw(const rtr::Picture& Picture)
 		Sky->MarkRenderStateDirty();
 	}
 
-	for (UProceduralMeshComponent* Each : {Ground.Get(), Field.Get(), Moon.Get()})
+	for (UProceduralMeshComponent* Each : {Ground.Get(), Field.Get(), Towers.Get(), Moon.Get()})
 	{
 		Each->SetVisibility(bMadeByCode, false);
 	}

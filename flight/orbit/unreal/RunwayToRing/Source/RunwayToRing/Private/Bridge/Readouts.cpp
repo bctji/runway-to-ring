@@ -2,6 +2,7 @@
 
 #include "Bridge/Readouts.h"
 
+#include <algorithm>
 #include <cstring>
 
 #include "../Quiet.h"
@@ -20,6 +21,7 @@ void read(Snapshot* s) {
     std::memcpy(s->tv, oc_tv_out(), sizeof s->tv);
     std::memcpy(s->show, oc_show_out(), sizeof s->show);
     std::memcpy(s->guard, oc_guard_out(), sizeof s->guard);
+    s->towers = std::min(TOWERS_MOST, oc_towers(&s->tower[0][0], TOWERS_MOST));
     std::memcpy(s->boom, oc_boom_out(), sizeof s->boom);
     std::memcpy(s->ears, oc_boom_ears_out(), sizeof s->ears);
     std::memcpy(s->parts, oc_craft_out(), sizeof s->parts);

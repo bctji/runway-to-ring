@@ -65,12 +65,17 @@ void say(const char* flight, const Snapshot& s, const Seat& seat) {
     vectoringWas = vectoring(s);
     text("line", st.line);
     text("hint", st.hint);
-    std::printf(",\"lines\":[");
-    const std::vector<std::string> lines = readouts(s, seat);
-    for (size_t i = 0; i < lines.size(); ++i) {
-        std::printf("%s\"", i ? "," : "");
-        for (char c : lines[i]) std::printf(c == '"' || c == '\\' ? "\\%c" : "%c", c);
-        std::printf("\"");
+    numbers("ringAir", s.ringAir, OC_RA_COUNT);
+    Seat brief = seat;
+    brief.few = true;
+    for (bool all : {false, true}) {
+        std::printf(all ? "],\"lines\":[" : ",\"few\":[");
+        const std::vector<std::string> lines = readouts(s, all ? seat : brief);
+        for (size_t i = 0; i < lines.size(); ++i) {
+            std::printf("%s\"", i ? "," : "");
+            for (char c : lines[i]) std::printf(c == '"' || c == '\\' ? "\\%c" : "%c", c);
+            std::printf("\"");
+        }
     }
     std::printf("]}\n");
 }

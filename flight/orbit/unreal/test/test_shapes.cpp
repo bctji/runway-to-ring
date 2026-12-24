@@ -4,6 +4,7 @@
 // TEST: the_wheels_stand_on_the_ground
 // TEST: the_rings_shape_is_the_cores
 // TEST: the_ground_is_the_sphere
+// TEST: the_towers_stand_where_they_are_solid
 // TEST: a_file_reads_as_it_was_written
 // TEST: a_spoilt_file_is_refused
 
@@ -23,6 +24,11 @@ double most(const std::vector<Shape>& shapes, const std::function<double(Vec3)>&
 
 std::vector<Shape> everything() {
     std::vector<Shape> all = {groundShape(), coneShape(), ballShape(10)};
+    oc_reset(32.91569901, -97.02600098, 180.3);
+    Snapshot s;
+    read(&s);
+    const std::vector<Shape> towers = towerShapes(s);
+    all.insert(all.end(), towers.begin(), towers.end());
     for (const std::vector<Shape>& v : {runwayShapes(), plainCraft(), plainRing(false), plainRing(true), plainMast(), plainWings()}) all.insert(all.end(), v.begin(), v.end());
     return all;
 }
@@ -207,6 +213,34 @@ void aSpoiltFileIsRefused() {
     refused(one("\"bufferView\":1,\"componentType\":5123", "\"bufferView\":0,\"byteOffset\":20,\"componentType\":5125"), "corners past the last point");   // a length's bytes taken for a corner's number
 }
 
+// The core has the downtowns solid: a tower that was drawn elsewhere, or not at all, would be a wall nobody sees.
+void theTowersStandWhereTheyAreSolid() {
+    oc_reset(32.91569901, -97.02600098, 180.3);
+    Snapshot s;
+    read(&s);
+    const std::vector<Shape> drawn = towerShapes(s);
+    CHECK(s.towers == oc_towers(nullptr, 0) && s.towers > 100, "%d towers of the core's %d", s.towers, oc_towers(nullptr, 0));
+    CHECK(drawn.size() == 1 && drawn[0].at.size() == (size_t)s.towers * 24, "not a box for each");
+    double worst = 0, tallest = 0;
+    for (int i = 0; i < s.towers; ++i) {
+        const double* t = s.tower[i], c = std::cos(t[OC_TOWER_TURN]), n = std::sin(t[OC_TOWER_TURN]);
+        const double ground = std::sqrt(EARTH_M * EARTH_M - t[OC_TOWER_EAST] * t[OC_TOWER_EAST] - t[OC_TOWER_NORTH] * t[OC_TOWER_NORTH]) - EARTH_M;   // the sphere's, under it
+        double top = -1e9, foot = 1e9;
+        for (int k = 0; k < 24; ++k) {
+            const Vec3 p = drawn[0].at[(size_t)(i * 24 + k)], q{p.x / CM - t[OC_TOWER_EAST], -p.y / CM - t[OC_TOWER_NORTH], p.z / CM};
+            worst = std::fmax(worst, std::fabs(std::fabs(q.x * c + q.y * n) - t[OC_TOWER_WIDE] / 2));
+            worst = std::fmax(worst, std::fabs(std::fabs(q.y * c - q.x * n) - t[OC_TOWER_DEEP] / 2));
+            top = std::fmax(top, q.z);
+            foot = std::fmin(foot, q.z);
+        }
+        worst = std::fmax(worst, std::fabs(top - ground - t[OC_TOWER_TALL]));
+        CHECK(foot < ground - 1, "tower %d hangs %.1f m over the ground", i, foot - ground);
+        tallest = std::fmax(tallest, t[OC_TOWER_TALL]);
+    }
+    std::printf("  %d towers, the tallest %.0f m, drawn within %.3f m of the core's\n", s.towers, tallest, worst);
+    CHECK(worst < 0.01, "a wall %.2f m from where it is solid", worst);
+}
+
 }   // namespace
 
 int main(int argc, char** argv) {
@@ -215,6 +249,7 @@ int main(int argc, char** argv) {
         {"the_wheels_stand_on_the_ground", theWheelsStandOnTheGround},
         {"the_rings_shape_is_the_cores", theRingsShapeIsTheCores},
         {"the_ground_is_the_sphere", theGroundIsTheSphere},
+        {"the_towers_stand_where_they_are_solid", theTowersStandWhereTheyAreSolid},
         {"a_file_reads_as_it_was_written", aFileReadsAsItWasWritten},
         {"a_spoilt_file_is_refused", aSpoiltFileIsRefused},
     };

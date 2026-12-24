@@ -181,7 +181,15 @@ void Desk::press(Press p) {
     case Press::SaveTape: next_.wantTape = 1; return;
     case Press::NextView:
         showLooks_ = fromField_ = false;   // the viewer's own choice from here on
-        if (!now().walking) setView((View)(((int)view_ + 1) % (int)View::Count));
+        if (!now().walking) {   // over the views with nothing in them; the chase always has the craft
+            int v = (int)view_;
+            do v = (v + 1) % (int)View::Count; while (!worthSeeing((View)v, now()));
+            setView((View)v);
+        }
+        return;
+    case Press::Numbers:
+        few_ = !few_;
+        say(few_ ? "The few numbers you fly by" : "Every number");
         return;
     case Press::Slower: case Press::Faster: {
         const int n = sizeof WARPS / sizeof WARPS[0];
@@ -768,6 +776,7 @@ Seat Desk::seat() const {
     s.skipping = skip_ != Skip::None;
     s.view = nameOf(view_);
     s.hands = hands_;
+    s.few = few_;
     s.homeward = homeward_;
     s.lastDeckCrew = lastDeckCrew_;
     return s;

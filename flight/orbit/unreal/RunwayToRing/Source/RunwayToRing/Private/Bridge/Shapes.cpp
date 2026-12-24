@@ -215,6 +215,19 @@ std::vector<Shape> runwayShapes() {
     return {land, road, paint};
 }
 
+std::vector<Shape> towerShapes(const Snapshot& s) {
+    Shape walls = named("towers", {0.23, 0.25, 0.27}, 0.55);
+    for (int i = 0; i < s.towers; ++i) {
+        const double* t = s.tower[i];
+        const double x = t[OC_TOWER_EAST], y = t[OC_TOWER_NORTH], c = std::cos(t[OC_TOWER_TURN]), n = std::sin(t[OC_TOWER_TURN]);
+        // from the ground, which falls away from the start point's level, and a little under it, to the roof
+        const double ground = -(x * x + y * y) / (2 * EARTH_M), top = ground + t[OC_TOWER_TALL], foot = ground - 3;
+        const Vec3 along = toWorld({c, n, 0}) * (t[OC_TOWER_WIDE] / 2), across = toWorld({-n, c, 0}) * (t[OC_TOWER_DEEP] / 2), up = Vec3{0, 0, CM} * ((top - foot) / 2);
+        box(&walls, toWorld({x, y, (top + foot) / 2}), along, across, up);
+    }
+    return {walls};
+}
+
 // ---- the craft ----
 
 std::vector<Shape> plainCraft() {

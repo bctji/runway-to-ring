@@ -12,6 +12,7 @@
 
 #include "Api.h"
 #include "Maths.h"
+#include "Readouts.h"
 
 #include <string>
 #include <vector>
@@ -44,6 +45,8 @@ RTR_API double groundSag(double arc, int around = 160);
 
 // KDFW 17C/35C on the sphere, and its paint: the origin the 17C end, axes the site's.
 RTR_API std::vector<Shape> runwayShapes();
+// The downtowns' towers, where the core has them solid: about the same origin as the runway.
+RTR_API std::vector<Shape> towerShapes(const Snapshot& s);
 
 RTR_API std::vector<Shape> plainCraft();
 // The parts that turn with the Ring; `open`: with no roof, and a yoke at each spoke's end (orbit_ring_air.h).
