@@ -109,7 +109,7 @@ test('the whole loop, stage by stage, with the commands a person would give', ()
   const warpAt = (stage, i = 0) => outs.filter((o) => o.stage === stage && o.warp)[i]?.warp;
   assert.equal(outs[0].warp, 1);
   const dockWarps = outs.slice(8, 13).map((o) => o.warp);
-  assert.deepEqual(dockWarps, [100, 25, 10, 4, 4]);
+  assert.deepEqual(dockWarps, [100, 25, 10, 4, 2]);
   assert.equal(outs[10].view, 'from the Ring', 'the last of the approach seen from the Ring');
   assert.ok(warpAt('land') >= 1);
   assert.equal(outs[41].warp, 1, 'the touchdown at one to one');
