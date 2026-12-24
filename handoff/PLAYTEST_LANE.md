@@ -8,7 +8,8 @@ software, so nothing here is about speed; and nobody has heard it.
 
 1. **F4.** The display, over the field: straight up off the runway, a stand on the thrust, a somersault, a tail slide, each with
    its name. In the middle of any of it lay a hand on S or D: it is yours. This is the best first minute there is, and it is
-   the fighter game of their childhood. Alone: \ 2, then `, Z, and hold S. In five seconds the craft is on its back.
+   the fighter game of their childhood. Alone: \ 2, and hold S: right over the top, the eye riding along; D rolls; with ` and Z
+   it stands on its thrust.
 2. **\ 6, Into the Ring.** Do nothing for a minute and a half: down between the walls, under the bridge, over the lake, to the
    pad. Shift-V shows it again from the bridge, the wing and the pad. Then Enter, down the ladder, and turn round once on foot:
    the land goes up on both sides and meets overhead. Then \ 7, and fly about over the deck: W away, D to the right, - held to
