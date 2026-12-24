@@ -55,7 +55,7 @@ export function refusedText(refused, { s = null, al = null, touch = false } = {}
     case DECK_NO.landed: return `On the deck already. The approach is flown from outside: take off first (${touch ? 'TAKE OFF' : '7'})`;
     case DECK_NO.prop: return 'Too little propellant for a landing on the Ring';
     case DECK_NO.riding: return 'The craft turns with the Ring but is not over the deck: fly over it first, or out to the hold point';
-    case DECK_NO.stop: return 'The craft is moving along the deck too fast to stop before its end';
+    case DECK_NO.stop: return 'The craft is too far over, or going too fast, to be steadied over the deck from here: level it and slow it first';
     case DECK_NO.notDown: return 'That is for a craft on the deck, or hovering low over it';
     case DECK_NO.plan: return 'No way onto the glide path was found from here: from the hold point there is one';
     case AL_NO.roofed: return 'The autoland needs the open Ring: this one has a roof over the way in';

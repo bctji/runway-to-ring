@@ -7,7 +7,7 @@ import { cross, dot, length, scale, sub, unit } from './frames.js';
 import { fixed } from './hud.js';
 
 export const TV_OUT = ['on', 'flying', 'why', 'gimbalPitch', 'gimbalYaw', 'attack', 'burst', 'grip', 'rollRate', 'pitchRate', 'yawRate',
-  'hang', 'back', 'gimbalRoll', 'swivel', 'hover', 'load'];
+  'hang', 'back', 'gimbalRoll', 'swivel', 'hover', 'load', 'hands', 'free', 'wing', 'shake'];
 export const TV_NO = { none: 0, crew: 1, ground: 2, thrust: 3, prop: 4, deck: 5 };
 export const GIMBAL_DEG = 20, THROTTLE_IN = 0.25;   // orbit_tv.h's OC_TV_GIMBAL_DEG and OC_TV_THROTTLE_IN
 export const CATCH = 0.12;                          // how near the hover the throttle is for the hang to take it (tv.cpp)
@@ -28,6 +28,7 @@ export function whyText(why) {
 // Where the mode is: off; waits (on, and another law flies: whyText says why); flies; stands (on its thrust, the
 // throttle the law's); returns (bringing the craft back to level flight, the stick not the pilot's).
 export function tvState(t) {
+  if (t.free > 0.5) return 'off';   // free hands fly on the same law, and have their own words (hands-hud.js)
   if (t.flying > 0.5) return t.back > 0.5 ? 'returns' : t.hang > 0.5 ? 'stands' : 'flies';
   return t.on > 0.5 ? 'waits' : 'off';
 }
