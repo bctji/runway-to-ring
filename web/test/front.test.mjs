@@ -246,7 +246,7 @@ test('the hint line teaches the take-off: a person who does only what it says is
     assert.ok(off > 5 && off < 25, `off the ground at ${off} s`);
     assert.ok(c.s.alt > 1500 && c.s.gear < 0.5 && c.s.vs > 10, `a minute on: ${c.s.alt.toFixed(0)} m, gear ${c.s.gear}`);
     // each thing once, in its order
-    const order = touch ? [/^BRAKES: let/, /^slide THR/, /^at 95/, /^pull/, /^GEAR: gear up/, /CREW: the crew goes on/] : [/^B: let/, /^hold =/, /^Q E.*95/, /^hold S/, /^G: gear up/, /Space: the crew goes on/];
+    const order = touch ? [/^BRAKES: let/, /^slide THR/, /^at 95/, /^pull/, /^GEAR: gear up/, /CREW: the crew goes on/] : [/^B: let/, /^hold the = key/, /^Q E.*95/, /^hold S/, /^G: gear up/, /Space: the crew goes on/];
     assert.deepEqual(said.filter(Boolean).map((l) => order.findIndex((r) => r.test(l))), [0, 1, 2, 3, 4, 5], said.join(' | '));
     if (react === 1.5) {
       c.auto(AUTO.crew);

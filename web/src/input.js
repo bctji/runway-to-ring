@@ -70,6 +70,7 @@ export const HELP_PAGES = [
     ['/', 'sticks, throttles, pedals: what does what'],
     ['Y', 'sound off / on'],
     ['Shift-Y', 'music, off / on: a quiet score'],
+    ["'", 'the numbers: a few, or all of them'],
     [']', 'the view alone, every panel put away'],
     ['9', 'graphics: auto, low, medium, high, ultra'],
     ['F2', 'the frame meter: how fast it draws'],
@@ -197,14 +198,14 @@ export class Input {
       const map = {
         ' ': 'crew', g: 'gear', b: 'brake', v: 'view', h: 'help', t: 'approach', o: 'orbit', ',': 'slower', '.': 'faster',
         1: 'sas0', 2: 'sas1', 3: 'sas2', 4: 'sas3', 5: 'sas4', 6: 'sas5', 7: 'takeoff', c: 'deck', z: 'full', x: 'cut', Backspace: 'reset', p: 'dock', r: 'return', Enter: 'walk',
-        f: 'moon', 9: 'quality', 8: 'fd', '`': 'tv', '~': 'tv', '\\': 'scenes', '/': 'pads', '?': 'pads', ']': 'clear',
+        f: 'moon', 9: 'quality', 8: 'fd', '`': 'tv', '~': 'tv', '\\': 'scenes', '/': 'pads', '?': 'pads', ']': 'clear', "'": 'numbers',
       };
       const c = e.shiftKey && k === 'c' ? 'autoland' : e.shiftKey && k === 'v' ? 'film' : e.shiftKey && k === 'g' ? 'guard' : map[k] ?? (e.code === 'Backquote' ? 'tv' : e.shiftKey && SHIFTED[e.code] ? map[SHIFTED[e.code]] : undefined);   // Shift held, for + or from habit
       if (c !== undefined) this.commands.push(c);
     }
     if (down) this.held.add(k);
     else this.held.delete(k);
-    if ([' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Backspace', '/'].includes(k)) e.preventDefault();   // / opens a browser's find
+    if ([' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Backspace', '/', "'"].includes(k)) e.preventDefault();   // / and ' open a browser's find
   }
 
   // The screen's controls: a stick under the left thumb, a throttle under the right, buttons.
