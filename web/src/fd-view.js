@@ -253,7 +253,9 @@ export const fd = {
     const ils = this.mode !== 'off' && flying && !vectoring && ilsShown(s, dev, this.geometry) ? dev : null;
     this.state = { shown, ils };
     // the path in the world, placed from the eye like the field (main.js)
-    this.gates.visible = !!ils;
+    const lit = 1 - (ctx.quiet || 0);   // for who flies by them, or might: not over the picture of somebody who only watches
+    this.gates.visible = !!ils && lit > 0.02;
+    this.gates.material.opacity = 0.9 * lit;
     if (ils) this.gates.position.set(...ctx.rel([0, 0, 0]));
     const w = window.innerWidth, h = window.innerHeight, dpr = Math.min(window.devicePixelRatio || 1, 2);
     if (!shown && !ils) {
@@ -267,16 +269,14 @@ export const fd = {
     const g = this.g;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, h);
-    const narrow = w < 560 || this.touch;
-    const R = narrow ? 52 : Math.max(62, Math.min(92, Math.min(w, h) * 0.1));
-    // on a desk, at the foot of the screen, clear of the readouts; on a phone, above the stick and the throttle
-    const readouts = document.getElementById('readouts')?.getBoundingClientRect();
-    let cx = w / 2, cy = h - R - (ils ? 70 : 46);
-    if (narrow) cy = h - R - 236;
-    else if (readouts && readouts.width > 0 && readouts.right + R + 40 > cx - R - 22) cx = Math.min(w - R - 150, readouts.right + R + 46);
-    const cue = shown ? fdCues(s, R) : null;
-    const phase = Math.round(s.fdPhase);
-    drawPfd(g, cx, cy, R, s, cue, ils, { hand: ctx.input.hands.throttle, ilsId: this.geometry.id, air: phase >= FD_PH.coast && phase <= FD_PH.flare });
+    // on a desk, at the foot of the screen, clear of the readouts; on a phone not at all: wherever there is room for its box there it
+    // stood on the craft, and the director's marks in the view say the same
+    if (w >= 560 && !this.touch) {
+      const R = Math.max(62, Math.min(92, Math.min(w, h) * 0.1)), readouts = document.getElementById('readouts')?.getBoundingClientRect();
+      const cy = h - R - (ils ? 70 : 46), clear = !(readouts && readouts.width > 0 && readouts.right + R + 40 > w / 2 - R - 22);
+      const cx = clear ? w / 2 : Math.min(w - R - 150, readouts.right + R + 46), phase = Math.round(s.fdPhase);
+      drawPfd(g, cx, cy, R, s, shown ? fdCues(s, R) : null, ils, { hand: ctx.input.hands.throttle, ilsId: this.geometry.id, air: phase >= FD_PH.coast && phase <= FD_PH.flare });
+    }
     // in the view: where the director wants the nose, and the nose
     if (shown && ctx.VIEWS[ctx.state.view] !== 'from the Ring') {
       const want = directionAt(ctx.P, s.fdPitch, s.fdHdg, ctx.START.lat);

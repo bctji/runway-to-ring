@@ -67,8 +67,8 @@ export function ringFrame(s) {
     point: (p) => add(o, add(add(scale(x, p[0]), scale(y, p[1])), scale(z, p[2]))),
   };
 }
-// Seconds until the Sun next stands highest over the deck: the Ring's turn gives its floor a day of 71 s and a night as long
-// (but in the Earth's shadow, where it is night all the way round). s: the core's readouts.
+// Seconds until the Sun next stands highest over the deck: the Ring's turn has it over the floor's horizon for 71 s of 142, and over
+// the wall and on the deck for some 52 of them on the sketch's date (none in the Earth's shadow). s: the core's readouts.
 export function deckNoon(s) {
   const q = ringFrame(s).toRing([s.sunE, s.sunN, s.sunU]), turn = Math.atan2(-q[0], -q[2]) - D.angle * D2R, whole = 2 * Math.PI;
   return (((turn % whole) + whole) % whole) / RING.spin;   // in the Ring's frame the Sun goes round against the spin

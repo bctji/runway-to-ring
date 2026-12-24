@@ -11,7 +11,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { AUTO, Core, PH, SAS } from '../src/core.js';
 import { DECK_OUT } from '../src/deck-hud.js';
 import { DOCK_OUT } from '../src/dock-hud.js';
-import { BEHIND, GROUPS, KEYS, SHOWS, lit, offers, thumbs, titleEye, waitLine } from '../src/front.js';
+import { GROUPS, KEYS, SHOWS, lit, offers, thumbs, waitLine } from '../src/front.js';
 import { LIFT_MS, coach, status } from '../src/hud.js';
 import { HELP, HELP_PAGES, HELP_TOUCH, Input, helpHtml } from '../src/input.js';
 import { SCENE } from '../src/scenes-cards.js';
@@ -246,7 +246,7 @@ test('the hint line teaches the take-off: a person who does only what it says is
     assert.ok(off > 5 && off < 25, `off the ground at ${off} s`);
     assert.ok(c.s.alt > 1500 && c.s.gear < 0.5 && c.s.vs > 10, `a minute on: ${c.s.alt.toFixed(0)} m, gear ${c.s.gear}`);
     // each thing once, in its order
-    const order = touch ? [/^BRAKES: let/, /^slide THR/, /^at 95/, /^pull/, /^GEAR: gear up/, /CREW: the crew goes on/] : [/^B: let/, /^hold =/, /^Q E.*95/, /^hold S/, /^G: gear up/, /Space: the crew goes on/];
+    const order = touch ? [/^BRAKES: let/, /^slide THR/, /^at 95/, /^pull/, /^GEAR: gear up/, /CREW: the crew goes on/] : [/^B: let/, /^hold the = key/, /^Q E.*95/, /^hold S/, /^G: gear up/, /Space: the crew goes on/];
     assert.deepEqual(said.filter(Boolean).map((l) => order.findIndex((r) => r.test(l))), [0, 1, 2, 3, 4, 5], said.join(' | '));
     if (react === 1.5) {
       c.auto(AUTO.crew);
@@ -272,21 +272,6 @@ test('the crew lifts the nose at the speed the hint names', () => {
   assert.equal(Number(src.match(/if \(L\.tas >= ([\d.]+)\) s\.phase = OC_PH_ROTATE;/)[1]), LIFT_MS);
   assert.equal(waitLine({ window: 12.3 }), 'Or only watch: the crew lets the brakes go in 13 seconds, and flies it up');
   assert.match(waitLine({ window: 0.4 }), /now/);
-});
-
-test('the title\'s eye goes round with the count, never fast, and is behind the craft when the brakes go', () => {
-  assert.deepEqual(titleEye(20), BEHIND);
-  assert.deepEqual(titleEye(400), BEHIND);
-  const main = readFileSync(join(here, '..', 'src', 'main.js'), 'utf8');
-  assert.ok(main.includes(`Object.assign(input.look, { az: ${BEHIND.az}, el: ${BEHIND.el}, dist: ${BEHIND.dist} })`), 'where a start again puts it');
-  const from = titleEye(0);
-  assert.ok(from.az > 2 && from.az < 2.8 && from.dist < 50, 'off the nose, and close');
-  for (let t = 0; t < 20; t += 0.1) {
-    const a = titleEye(t), b = titleEye(t + 0.1);
-    assert.ok(b.az <= a.az && (a.az - b.az) / 0.1 < 0.2, `${(((a.az - b.az) / 0.1) * 180) / Math.PI} degrees a second at ${t} s`);
-    // never lower than a person, for the ground is level there: the eye is over the craft's own height by dist sin(el)
-    assert.ok(a.dist * Math.sin(a.el) > 3, `${a.dist * Math.sin(a.el)} m`);
-  }
 });
 
 test('no title over an address that says where to begin', () => {

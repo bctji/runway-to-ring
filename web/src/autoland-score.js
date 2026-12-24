@@ -28,7 +28,8 @@ export function readings(s, al, ra, wind = null) {
     off: offText(al),
     speed: { value: al.speed, text: fixed(al.speed, 1), share: clamp(al.speed / SPEED_FULL, 0, 1), ref: onPath ? clamp(al.speedRef / SPEED_FULL, 0, 1) : null, ok: !onPath || Math.abs(slow) <= 5 },
     sink: al.sink, height: up,
-    pull: { value: al.pull, share: clamp(al.pull, 0, 1) },
+    // from the hold off the glide path's fix it is reckoned (orbit_autoland.h); a hover begun over the deck has only what is felt
+    pull: ((v) => ({ value: v, share: clamp(v, 0, 1) }))(al.pull > 0 || phase < AL_PH.hover ? al.pull : s.g),
     // the air: how much of the floor's there is here, and its pressure; until there is any, how far below it begins
     air: { sigma, text: sigma > 0 && sigma < 0.0995 ? (sigma * 100).toFixed(1) : (sigma * 100).toFixed(0), under: sigma > 0 ? `${(ra.pressure / 1000).toFixed(ra.pressure < 9950 ? 1 : 0)} kPa` : over < 0.5 ? 'at the wheels' : over < 2000 ? `begins ${over.toFixed(0)} m below` : 'far below' },
     // the wind it comes down into, or is in, as windSeen has it: null where there is none to speak of

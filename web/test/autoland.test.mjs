@@ -5,7 +5,7 @@
 // (rehearsal.mjs); the core's own is held to the same path in autoland-core.test.mjs. MIT.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AL_NO, AL_PH, AL_WO, AUTOLAND, DOT, STEPS, autolandCommand, autolandLines, autolandStatus, byHand, engagedText, keepHand, onApproach, padText, phaseLabel, phaseOf, refusedText, wavedText } from '../src/autoland-hud.js';
+import { AL_NO, AL_PH, AL_WO, AUTOLAND, aboutTheDeck, DOT, STEPS, autolandCommand, autolandLines, autolandStatus, byHand, engagedText, keepHand, onApproach, padText, phaseLabel, phaseOf, refusedText, wavedText } from '../src/autoland-hud.js';
 import {
   DECIDE_OUT, EYE, FIX_OUT, GATE, ROUND, SLOPE, approachEye, behindYoke, bridgeOut, cockpitLook, deckNoon, driftAt, gateCorners, gateList, leftToGo, lensBy, overPad, padAngle, pathHeight, standEye, waysAt, wheelView,
 } from '../src/autoland-math.js';
@@ -281,6 +281,25 @@ test('the wheel\'s picture is to scale and holds the craft and the pad all the w
 });
 
 // ---- the instrument's readings -----------------------------------------------------------------------------------------------------
+
+test('down the path by hand is an approach; about the deck is a hover, its words and its eye the hover\'s', () => {
+  const pilot = { ...S, auto: AUTO.off, sas: SAS.deck }, at = (toGo, speed, height = 20) => ({ ...A, fdValid: 1, toGo, speed, height });
+  // the core's own schedule down the path (AUTOLAND 220 s): 80 m/s at the fix, 43 at 600 m, 22 at 134 m, 13.0 at 45 m
+  for (const [toGo, speed, h] of [[3400, 80, 191], [600, 43.2, 50], [134, 22.2, 27], [70, 15, 20]]) assert.ok(!aboutTheDeck(pilot, at(toGo, speed, h)), `${toGo} m out at ${speed} m/s is on the way in`);
+  // a play-test's: over the pad, away from it with W held, back toward it at a walk, across the deck
+  for (const [toGo, speed] of [[0, 0], [10, -7.8], [34, 0], [200, 8], [400, -40]]) assert.ok(aboutTheDeck(pilot, at(toGo, speed)), `${toGo} m off at ${speed} m/s is flying about`);
+  assert.equal(autolandStatus(pilot, at(10, -7.8), { along: 7.8 }), null, 'the deck hold\'s line stands');
+  assert.match(autolandStatus(pilot, at(600, 43.2, 50), { along: -43 }).line, /^HAND · ON THE APPROACH · pad 2 600 m$/);
+  assert.equal(phaseOf(pilot, at(34, 0)), AL_PH.hover);
+  assert.ok(!aboutTheDeck({ ...pilot, auto: AUTO.autoland }, at(0, 0)), 'the autoland\'s own hover is the autoland\'s');
+});
+
+test('a hover begun over the deck, not flown to, weighs what is felt; the way in from the hub weighs nothing though it is pushed', () => {
+  const weight = (phase, pull, g) => readings({ ...S, g }, { ...A, phase, pull }, null).pull.value;
+  assert.equal(weight(AL_PH.hover, 0, 0.996), 0.996, 'WEIGHT 0.00 g stood by a craft standing on its drive at one g');
+  assert.equal(weight(AL_PH.hover, 0.99, 0.7), 0.99, 'the core\'s own, where it reckons it');
+  assert.equal(weight(AL_PH.capture, 0, 0.6), 0);
+});
 
 test('the instrument reads what the readouts say: the pull grows to one g, and the air from next to nothing at the fix to all of it', () => {
   let pull = 0, air = 0;

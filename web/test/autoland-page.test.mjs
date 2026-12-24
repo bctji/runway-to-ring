@@ -122,9 +122,12 @@ test('a made-up approach on a desktop: the instrument, the gates, the three view
     assert.ok(Math.hypot(...far.cam.map((x, i) => x - chase[i])) > 1200, 'from beside the pad');
     const mid = [far.free.x + far.free.w / 2, far.free.y + far.free.h / 2];
     assert.ok(far.fov < 20 && Math.abs(far.craft[0] - mid[0]) < 30 && Math.abs(far.craft[1] - mid[1]) < 30, `by a long lens, the craft in the middle of what is free: ${JSON.stringify(far)}`);
-    for (let i = 2, n = await p.evaluate(() => window.orbitSketch.ctx.VIEWS.length); i < n; i++) {   // on through whatever views others have, and round to the first
+    // on through whatever views others have that show something from here (view-math.js, worthSeeing), and round to the first
+    for (let view = await p.evaluate(() => window.orbitSketch.state.view); view !== 0;) {
       await p.keyboard.press('v');
-      await p.waitForFunction((v) => window.orbitSketch.state.view === v, (i + 1) % n, WAIT);
+      await p.waitForFunction((was) => window.orbitSketch.state.view !== was, view, WAIT);
+      view = await p.evaluate(() => window.orbitSketch.state.view);
+      assert.notEqual(await p.evaluate(() => window.orbitSketch.ctx.VIEWS[window.orbitSketch.state.view]), 'from the ground', 'a Texan sky, from inside the Ring');
     }
     // off the approach, the page is as it was
     await p.evaluate(() => { window.at = null; window.orbitSketch.core.read(); });

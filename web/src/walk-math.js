@@ -516,4 +516,17 @@ export function walkLinesNarrow(lines, most = 6) {
   return [...head, ...tried, ...rest].slice(0, most).map((l) => l.replace(/ {2,}/g, ' ').replace(/^(AIR .* kPa), \d+% of the floor's/, '$1 ·'));
 }
 
+// The few of them that a walker looks at, where all of them would cover the picture (hud.js, everything): where they are, what they
+// weigh, what they have just tried, which way the craft is, and the Sun. Each to what is said first in it.
+export function walkFew(lines) {
+  const kept = lines.filter((l) => /^(WALK|PLACE|WEIGHT|LIFT|JUMP|BALL|CRAFT|SUN) /.test(l));
+  return kept.map((l) => (/^WALK/.test(l) ? l.replace(/ {3}the ring turns.*$/, '') : /^WEIGHT/.test(l) ? l.replace(/ {3}.*$/, '') : l));
+}
+// How to walk, said first for somebody who has just stepped out, before what the thing beside them does.
+export const FIRST_S = 9;
+export const firstSteps = (hint, touch = false) => {
+  const how = touch ? 'the stick: walk · drag: look' : 'W A S D: walk · drag: look · Shift: run';
+  return /walk · /.test(hint) || !hint ? hint || how : `${how} · ${hint}`;
+};
+
 export { clamp, length };
