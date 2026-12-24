@@ -10,7 +10,7 @@
 
 import * as THREE from 'three';
 import { byHand } from './autoland-hud.js';
-import { AUTO, RING, SAS } from './core.js';
+import { AUTO, SAS } from './core.js';
 import { add, cross, dot, scale, sub, unit } from './frames.js';
 import {
   DECK, DECK_OUT, DECK_PH, DECK_V, WITHIN_M, approachLayout, deckCommand, deckHoldMakesSense, deckLines, deckStatus, engagedText, padName, takeoffCommand,
@@ -233,10 +233,9 @@ export const deck = {
     return false;
   },
 
-  update(ctx) {
-    const s = ctx.s, d = this.d, now = ctx.now / 1000;
-    const phase = Math.round(d.phase), auto = Math.round(s.auto);
-    // the touchdown, and the crew handing the craft over on the deck
+  // What a change in the readouts says, and does to the pilot's hands.
+  changed(ctx, phase, auto) {
+    const d = this.d;
     if (d.tdT !== this.seen.tdT) {
       if (d.tdT > 0 && Math.round(d.tdVerdict) !== DECK_V.crashed) {
         ctx.say(touchdownText(d));   // heard from the readouts (sound.js): the gear on the plating
@@ -259,6 +258,13 @@ export const deck = {
       }
       this.seen.phase = phase;
     }
+  },
+
+  update(ctx) {
+    const s = ctx.s, d = this.d, now = ctx.now / 1000;
+    const phase = Math.round(d.phase), auto = Math.round(s.auto);
+    // the touchdown, and the crew handing the craft over on the deck: said and done as it is flown, not as it is shown again
+    if (!(ctx.autoland && ctx.autoland.film.on)) this.changed(ctx, phase, auto);
     // the swivel and the jets on the craft (the swivel's actuators, the jets and the gear are heard from the
     // readouts, sound.js)
     const nz = d.nozzle * D2R, thrust = s.throttle, jet = thrust * Math.sin(nz);

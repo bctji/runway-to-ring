@@ -21,6 +21,14 @@
 // TEST: a_low_pass
 // TEST: speeding_up_is_heard_twice
 // TEST: near_the_craft
+// TEST: whitham_in_uniform_air
+// TEST: air_that_moves_as_a_whole
+// TEST: the_rates_against_differences
+// TEST: a_fold_is_held
+// TEST: lift_and_exhaust
+// TEST: the_ground_and_a_listener
+// TEST: another_air_is_no_barrier
+// TEST: a_jerk_is_not_a_focus
 // TEST: carpet
 // TEST: refused_ears
 // TEST: hash_covers_the_boom
@@ -68,12 +76,13 @@ V3 turned(V3 x, double t) { const double c = std::cos(WE * t), s = std::sin(WE *
 V3 upAt(double lat, double lon) { return {std::cos(lat) * std::cos(lon), std::cos(lat) * std::sin(lon), std::sin(lat)}; }
 
 // A craft flown by hand: its nose at a place over the ground, moving so, pointed along its way, at step n.
-struct Kin { double lat, lon, h, ve, vn, vu; };   // rad, m, m/s
+struct Kin { double lat, lon, h, ve, vn, vu, alpha; };   // rad, m, m/s; alpha: the nose over its way, rad
 void put(const Kin& k, long long n) {
     using namespace oc;
     const double t = n * OC_DT;
     const V3 up = upAt(k.lat, k.lon), e{-std::sin(k.lon), std::cos(k.lon), 0}, no = cross(up, e);
-    const V3 v = e * k.ve + no * k.vn + up * k.vu, x = unit(v), y = unit(cross(up * -1.0, x)), z = cross(x, y);
+    const V3 v = e * k.ve + no * k.vn + up * k.vu, way = unit(v), y = unit(cross(up * -1.0, way)), under = cross(way, y);
+    const V3 x = way * std::cos(k.alpha) - under * std::sin(k.alpha), z = cross(x, y);
     g.n = n;
     g.r = turned(up * (RE + k.h) - x * 16, t);
     g.v = turned(v, t) + cross(V3{0, 0, WE}, g.r);
@@ -122,7 +131,7 @@ void aGustsFlutterCountsOnce() {
     for (int i = 0; i <= 3000; ++i) {
         const double t = i * OC_DT, s = t / 60;   // 0.97 up to 1.03 and back down, with a gust of 0.006 twice a second
         const double mach = 0.97 + 0.06 * std::sin(PI * s) + 0.006 * std::sin(2 * PI * 2 * t);
-        put({LAT * D2R, LON * D2R, 10000, 0, mach * a, 0}, i);
+        put({LAT * D2R, LON * D2R, 10000, 0, mach * a, 0, 0}, i);
         see();
         const double M = oc::localOf(oc::g).mach;
         if (i > 0 && (was < 1) != (M < 1)) { ++passes; if (up == 0) up = t; down = t; }
@@ -210,6 +219,7 @@ void twoAir(const oc::Column& c, double z, double* a, double* we, double* wn) {
     *wn = 0;
 }
 void evenGas(const oc::Column&, double, double* p, double* rho) { *p = 101325; *rho = 1.225; }
+void gas340(const oc::Column&, double, double* p, double* rho) { *p = 101325; *rho = 1.4 * 101325 / (340.0 * 340); }   // the gas in which sound goes 340 m/s
 void evenAir(const oc::Column& c, double, double* a, double* we, double* wn) { *a = c.own[0]; *we = *wn = 0; }
 void slopeAir(const oc::Column& c, double z, double* a, double* we, double* wn) { *a = c.own[0] - c.own[1] * z; *we = *wn = 0; }
 oc::Column flat(void (*air)(const oc::Column&, double, double*, double*, double*), const double* own, const double* kinks, int n) {
@@ -304,7 +314,7 @@ void raysInAGradient() {
     sx = sy = 0;
     const bool out = oc::aimAt(p, 1.005 * reach, 0, &sx, &sy, &r);
     std::printf("  reach off the circle's by %.1e of itself, the time to a place by %.1e s, at most; the shadow begins at %.2f km: %s inside, %s past it\n", worst, worstT, reach / 1000, in ? "a ray" : "none", out ? "a ray" : "none");
-    CHECK(worst < 1e-3 && worstT < 1e-4, "off");
+    CHECK(worst < 1e-5 && worstT < 1e-6, "off");
     CHECK(in && !out, "the shadow's edge");
 }
 
@@ -337,9 +347,20 @@ void cutOff() {
         fastest = std::fmax(fastest, (oc::atmosphere(z).sound + mean[0]) * RE / (RE + z));
         here = mean[0];
     }
-    const double a = oc::atmosphere(11019).sound, want = (fastest * (RE + 11019) / RE - here) / a;
+    const double a = oc::atmosphere(11019).sound, across = mean[1], want = std::hypot(fastest * (RE + 11019) / RE - here, across) / a;
     std::printf("  at 11 km, flying east, %.4f in still air and %.4f with %.0f m/s behind the craft; worked out layer by layer %.4f\n", still, boom(OC_BOOM_CUTOFF), here, want);
-    CHECK(here > 10 && std::fabs(boom(OC_BOOM_CUTOFF) - want) < 1e-3 && boom(OC_BOOM_CUTOFF) < still - 0.02, "%.4f, not %.4f", boom(OC_BOOM_CUTOFF), want);
+    CHECK(here > 10 && std::fabs(boom(OC_BOOM_CUTOFF) - want) < 1e-4 && boom(OC_BOOM_CUTOFF) < still - 0.02, "%.4f, not %.4f", boom(OC_BOOM_CUTOFF), want);
+    // And across it, where the craft's own speed through the air has the wind's in it: found by flying faster and faster until
+    // a ray comes down, whichever side of straight under that is.
+    const double hd = std::atan2(mean[0], mean[1]) + PI / 2, w = std::hypot(mean[0], mean[1]);
+    double first = 0, says = 0;
+    for (double vg = a; first == 0 && vg < 1.4 * a; vg += 0.05) {
+        put({LAT * D2R, LON * D2R, 11019, vg * std::sin(hd), vg * std::cos(hd), 0, 0}, 1);
+        oc::writeOut();
+        if (boom(OC_BOOM_REACHES) > 0) { first = std::hypot(vg * std::sin(hd) - mean[0], vg * std::cos(hd) - mean[1]) / a; says = boom(OC_BOOM_CUTOFF); }   // by the mean wind: a gust is not the column's
+    }
+    std::printf("  and %.0f m/s of it across the way: %.4f; the first ray down at Mach %.4f\n", w, says, first);
+    CHECK(w > 40 && first > 0 && std::fabs(says - first) < 0.0015, "it says %.4f, and the first is heard at %.4f", says, first);
 }
 
 // ---- the shape and the shocks -------------------------------------------------------------------
@@ -404,7 +425,7 @@ Factors factors(double mach, double gamma, double theta, double hv, double* me =
     if (!r.through) return {0, 0, 0};
     const oc::Heard h = oc::hear(c, p, s, sx, sy, r);
     const double l = OC_BOOM_LENGTH_M, q = 0.7 * v.p * mach * mach;
-    const oc::BoomShape b = oc::craftShape(mach, q, 0, 0, v.p);
+    const oc::BoomShape b = oc::craftShape(mach, q, 0);
     const double KS = oc::shapeFactor(b, l), m2 = mach * mach - 1;
     const oc::Shocks k = oc::shocksOf(b, h.age, l);
     const double farP = h.dp * std::sqrt(2 * b.impulse / h.age) / k.bow, farT = h.dur * 2 * std::sqrt(2 * b.impulse * h.age) / k.length;
@@ -662,6 +683,7 @@ void aLowPass() {
     const double h = 300, a = oc::atmosphere(h).sound, M = 1.3, beta = std::sqrt(M * M - 1), v = M * a;
     const double lat = 33.0 * D2R, lon = -97.0 * D2R;
     oc_boom_ear(1, lat / D2R, lon / D2R, 0);
+    oc_boom_ear(2, lat / D2R, lon / D2R, 11);
     const double t0 = 20;   // overhead, flying north
     double silent = 0, overhead = 0, first = 0;
     for (int i = 0; i < 1500; ++i) {
@@ -683,6 +705,8 @@ void aLowPass() {
     const double thicker = std::sqrt(oc::atmosphere(0).p / oc::atmosphere(h).p);   // the ground's air: Carlson's sqrt(p_v p_g) over p_v
     CHECK(std::fabs(dp / (2 * near4[0] * thicker) - 1) < 0.02, "%.0f Pa, where the uniform air's cylinder has %.0f", dp, 2 * near4[0] * thicker);
     CHECK(dur > OC_BOOM_LENGTH_M / v && dur < 2.5 * OC_BOOM_LENGTH_M / v, "%.3f s", dur);
+    // on the ground the wave and its reflection are one; 11 m over it they are apart, and each is half
+    CHECK(ear(2, OC_BOOM_EAR_HEARD) == 1 && std::fabs(ear(2, OC_BOOM_EAR_LAST_DP) / dp - 0.5) < 0.02, "%.0f Pa 11 m up", ear(2, OC_BOOM_EAR_LAST_DP));
     CHECK(std::fabs(ear(1, OC_BOOM_EAR_LAST_AZ_DEG) - 180) < 0.1, "from bearing %.1f: it came from the south", ear(1, OC_BOOM_EAR_LAST_AZ_DEG));
     CHECK(std::fabs(ear(1, OC_BOOM_EAR_LAST_EL_DEG) - std::acos(1 / M) / D2R) < 0.5, "%.2f degrees up, where the cone's normal is %.2f", ear(1, OC_BOOM_EAR_LAST_EL_DEG), std::acos(1 / M) / D2R);
 }
@@ -732,6 +756,16 @@ void nearTheCraft() {
         last = r;
         if (r == 70) { std::printf("  Mach 1.05 at 7,455 m, 70 m off: %.0f Pa, the shocks %.1f m apart, the bow's %.1f m ahead of the nose's Mach line\n", o[0], o[1], o[2]); CHECK(o[0] > 300 && o[0] < 5000, "%g Pa", o[0]); }
     }
+    // with the drive full, high up, where the exhaust begins to count: still a wave as long as the craft, and no weaker for it
+    for (double h : {11000.0, 16000.0, 30000.0}) for (double r : {10.0, 70.0, 1000.0}) {
+        put({LAT * D2R, LON * D2R, h, 0, 1.05 * oc::atmosphere(h).sound, 0, 0}, 1);
+        oc::g.thr = 0;
+        oc_boom_near(r, o);
+        const double off = o[0];
+        oc::g.thr = 1;
+        oc_boom_near(r, o);
+        CHECK(o[1] >= OC_BOOM_LENGTH_M - 1e-9 && o[0] >= off, "%.1f m long and %g Pa at %g m, %g up; %g with the drive off", o[1], o[0], r, h, off);
+    }
     for (double bad : {0.5, -1.0, std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity()}) { oc_boom_near(bad, o); CHECK(o[0] == 0, "%g m taken", bad); }
 }
 
@@ -755,7 +789,319 @@ void carpet() {
     see();
     oc::writeOut();
     std::printf("  through a severe day's wind: %.1f km left, %.1f right\n", boom(OC_BOOM_CARPET_LEFT) / 1000, boom(OC_BOOM_CARPET_RIGHT) / 1000);
-    CHECK(std::fabs(boom(OC_BOOM_CARPET_LEFT) - boom(OC_BOOM_CARPET_RIGHT)) > 500, "the wind did not move it");
+    // which side is which: of two listeners as far out, left and right, between the two edges, only the wide side's hears
+    const double wl = boom(OC_BOOM_CARPET_LEFT), wr = boom(OC_BOOM_CARPET_RIGHT), mid = 0.5 * (wl + wr), v = M * a;
+    CHECK(std::fabs(wl - wr) > 5000, "the wind moved it from %.1f to %.1f km", wl / 1000, wr / 1000);
+    oc_reset(LAT, LON, HDG);
+    oc_wind(3, 3.0);
+    const double lat = 33.4 * D2R, lon = -97 * D2R, off = mid / (RE * std::cos(lat));
+    oc_boom_ear(1, lat / D2R, (lon - off) / D2R, 0);
+    oc_boom_ear(2, lat / D2R, (lon + off) / D2R, 0);
+    Kin k{33 * D2R - 60000 / RE, lon, h, 0, v, 0, 0};
+    for (int i = 0; i < 20000; ++i) { put(k, i); see(); k = on(k, OC_DT); }
+    const oc::BoomEar *left = &oc::g.boom.ear[1], *right = &oc::g.boom.ear[2];
+    std::printf("  of two %.0f km out to either side the left heard %d and the right %d\n", mid / 1000, left->heard, right->heard);
+    CHECK((left->heard > 0) == (wl > wr) && (right->heard > 0) == (wr > wl), "%d left, %d right", left->heard, right->heard);
+    // on no windy day does an edge run away: a ray that hovers where the wind and the sound's speed together are greatest
+    // is nobody's boom
+    double most = 0;
+    int none = 0;
+    for (int d = 0; d < 300; ++d) {
+        oc_wind((unsigned)(1 + d), 0.5 + 2.5 * ((d * 37) % 100) / 100.0);
+        const double z = 8000 + 17000.0 * ((d * 61) % 100) / 100, mach = 1.25 + 1.1 * ((d * 17) % 100) / 100, hd = 2 * PI * ((d * 29) % 100) / 100, vg = mach * oc::atmosphere(z).sound;
+        put({33 * D2R, -97 * D2R, z, vg * std::sin(hd), vg * std::cos(hd), 0, 0}, 1);
+        oc::writeOut();
+        if (boom(OC_BOOM_REACHES) == 0) { ++none; continue; }
+        most = std::fmax(most, std::fmax(boom(OC_BOOM_CARPET_LEFT), boom(OC_BOOM_CARPET_RIGHT)));
+    }
+    std::printf("  over 300 windy days no edge is farther than %.0f km (%d without a boom on the ground)\n", most / 1000, none);
+    CHECK(most < 250000 && none < 100, "%.0f km, %d without", most / 1000, none);
+    // and in a steep dive, where the last ray round the cone comes down near under it, the widest is an earlier one
+    oc_reset(LAT, LON, HDG);
+    for (double steep : {70.0, 80.0}) {
+        const double vd = 1.5 * oc::atmosphere(15000).sound;
+        put({33 * D2R, -97 * D2R, 15000, 0, vd * std::cos(steep * D2R), -vd * std::sin(steep * D2R), 0}, 1);
+        oc::writeOut();
+        std::printf("  diving at %.0f degrees from 15 km: %.1f km to each side\n", steep, boom(OC_BOOM_CARPET_RIGHT) / 1000);
+        CHECK(boom(OC_BOOM_CARPET_RIGHT) > 15000 && std::fabs(boom(OC_BOOM_CARPET_RIGHT) - boom(OC_BOOM_CARPET_LEFT)) < 200, "%.1f and %.1f km", boom(OC_BOOM_CARPET_LEFT) / 1000, boom(OC_BOOM_CARPET_RIGHT) / 1000);
+    }
+}
+
+// ---- how hard ----------------------------------------------------------------------------------
+
+// The same wave by hear(), with nothing in the way of its focus's hold: an air, a flight, and the ray at an angle round the cone.
+oc::Heard heardFrom(const oc::Column& c, const oc::Source& s, double around, double* sx, double* sy, oc::Carried* k) {
+    oc::Path p;
+    oc::Heard h{};
+    if (!oc::pathDown(c, s.z, 0, &p) || !oc::coneRay(c, s, around, sx, sy)) return h;
+    *k = oc::carry(p, *sx, *sy);
+    return k->through ? oc::hear(c, p, s, *sx, *sy, *k) : h;
+}
+
+// Still, uniform air has the whole of it in closed form (Whitham): an age of (gamma + 1) / sqrt(2) M^4 beta^(-3/2) sqrt(r), and
+// p_a gamma M^2 F / sqrt(2 beta r) for the pressure. However near or far, whatever the Mach number.
+void whithamInUniformAir() {
+    const double own[1] = {340}, kinks[3] = {100, 1000, 2900};
+    double age = 0, dp = 0, dur = 0;
+    for (int n = 0; n <= 3; n += 3) for (double M : {1.02, 1.1, 1.3, 2.0, 4.0}) for (double z : {300.0, 3000.0, 15000.0}) {
+        oc::Column c = flat(evenAir, own, kinks, n);
+        c.gas = gas340;
+        oc::Source s{};
+        s.z = z;
+        s.vn = 340 * M;
+        double sx, sy;
+        oc::Carried k;
+        const oc::Heard h = heardFrom(c, s, 0, &sx, &sy, &k);
+        const double beta = std::sqrt(M * M - 1), r = z * M / beta;   // the ray's own length down, and across the way z
+        const double A = 2.4 / std::sqrt(2.0) * M * M * M * M / std::pow(beta, 1.5) * std::sqrt(z), P = 101325 * 1.4 * M * M;
+        const oc::Shocks w = oc::shocksOf(oc::craftShape(M, 0.7 * 101325 * M * M, 0), A, OC_BOOM_LENGTH_M);
+        CHECK(std::fabs(h.spread / r - 1) < 1e-9, "it spreads as over %.1f m, not %.1f", h.spread, r);
+        age = std::fmax(age, std::fabs(h.age / A - 1));
+        dp = std::fmax(dp, std::fabs(h.dp / (P * w.bow / std::sqrt(2 * beta * z)) - 1));
+        dur = std::fmax(dur, std::fabs(h.dur / (w.length / (340 * M)) - 1));
+    }
+    std::printf("  the age, the pressure and the length within %.1e, %.1e and %.1e\n", age, dp, dur);
+    CHECK(age < 1e-9 && dp < 1e-9 && dur < 1e-9, "%g, %g, %g", age, dp, dur);
+}
+
+// Air that moves as a whole carries the craft, the shocks and whoever drifts with it: the wave is as strong as in still air, to
+// the last figure that can be asked for, however hard the wind and from wherever; only to someone standing on the ground it goes
+// by faster or slower. Speeding up, turning and lifting, on any side.
+void movingAir(const oc::Column& c, double, double* a, double* we, double* wn) { *a = c.own[0]; *we = c.own[1]; *wn = c.own[2]; }
+void airThatMovesAsAWhole() {
+    double worst = 0, length = 0;
+    int n = 0;
+    for (double w : {15.0, 60.0, 110.0}) for (double from : {0.3, 1.9, 4.4}) for (double M : {1.15, 1.6, 3.0}) for (double around : {-0.9, 0.0, 0.6}) {
+        const double still[3] = {320, 0, 0}, blown[3] = {320, w * std::cos(from), w * std::sin(from)};
+        oc::Source s{};
+        s.z = 9000;
+        s.vn = 320 * M * std::cos(0.1);
+        s.vu = -320 * M * std::sin(0.1);
+        s.ae = 1.5; s.an = -2; s.au = 1;
+        s.lift[0] = 60000; s.lift[2] = 420000;
+        oc::Source b = s;
+        b.ve += blown[1];
+        b.vn += blown[2];
+        double ax, ay, bx, by;
+        oc::Carried ka, kb;
+        const oc::Heard p = heardFrom(flat(movingAir, still, nullptr, 0), s, around, &ax, &ay, &ka), q = heardFrom(flat(movingAir, blown, nullptr, 0), b, around, &bx, &by, &kb);
+        CHECK(p.dp > 0 && q.dp > 0, "no wave at Mach %.2f, %.1f round", M, around);
+        const double u = 1 - bx * blown[1] - by * blown[2];
+        CHECK(std::fabs(kb.x - ka.x - blown[1] * ka.t) < 1e-6 && std::fabs(kb.y - ka.y - blown[2] * ka.t) < 1e-6, "it is not carried by the wind");
+        worst = std::fmax(worst, std::fmax(std::fabs(q.dp / p.dp - 1), std::fabs(q.spread / p.spread - 1)));
+        length = std::fmax(length, std::fabs(q.dur / (p.dur * u) - 1));
+        ++n;
+    }
+    std::printf("  %d waves: as strong within %.1e, and going by as much faster as the wind has it within %.1e\n", n, worst, length);
+    CHECK(worst < 1e-6 && length < 1e-6, "%g and %g", worst, length);
+}
+
+// How the hour a sound arrives changes as the craft flies on, and how that changes, are worked out from one ray; here they are
+// held to differences of the hours of the rays themselves, to one place, a little before and after: in the standard air and a
+// day's wind, climbing, diving, turning and speeding up.
+void theRatesAgainstDifferences() {
+    oc::WindState day{};
+    day.seed = 11;
+    day.strength = 2;
+    double first = 0, second = 0;
+    int n = 0;
+    for (int blows = 0; blows < 2; ++blows) for (double z : {6200.0, 14000.0, 27000.0, 41000.0}) for (int f = 0; f < 6; ++f) {
+        const oc::Column c = oc::standardColumn(blows ? day : oc::WindState{}, LAT * D2R, LON * D2R, 0);
+        const double a = oc::atmosphere(z).sound, M = 1.5 + 0.35 * f, climb = (f - 2.5) * 0.10, hd = 1.1 * f;
+        oc::Source s{};
+        s.z = z;
+        s.ve = M * a * std::cos(climb) * std::sin(hd);
+        s.vn = M * a * std::cos(climb) * std::cos(hd);
+        s.vu = M * a * std::sin(climb);
+        s.ae = 3 - f; s.an = 2 * std::cos(2.0 * f); s.au = 4 * std::sin(1.3 * f + 0.5);
+        oc::Path p;
+        double sx, sy;
+        if (!oc::pathDown(c, z, 0, &p) || !oc::coneRay(c, s, 0.4 * std::sin(1.7 * f), &sx, &sy)) continue;
+        const oc::Carried k = oc::carry(p, sx, sy);
+        if (!k.through) continue;
+        const oc::Heard h = oc::hear(c, p, s, sx, sy, k);
+        const double dt = 0.1, m = RE / (RE + z);
+        double at[2];
+        bool lit = true;
+        for (int i = 0; i < 2; ++i) {   // the craft dt before and after, the place kept
+            const double d = i ? dt : -dt, zz = z + s.vu * d + 0.5 * s.au * d * d, mm = 0.5 * (m + RE / (RE + zz));
+            oc::Path q;
+            oc::Carried to;
+            double ax = sx, ay = sy;
+            lit = lit && oc::pathDown(c, zz, 0, &q) && oc::aimAt(q, k.x - mm * (s.ve * d + 0.5 * s.ae * d * d), k.y - mm * (s.vn * d + 0.5 * s.an * d * d), &ax, &ay, &to);
+            at[i] = d + to.t;
+        }
+        if (!lit) continue;
+        const double rate = (at[1] - at[0]) / (2 * dt), bend = (at[1] - 2 * k.t + at[0]) / (dt * dt), size = std::fabs(bend) + 2e-4;
+        first = std::fmax(first, std::fabs(rate - h.close));
+        second = std::fmax(second, std::fabs(bend - h.curve) / size);
+        ++n;
+    }
+    std::printf("  %d rays: d(arriving)/d(leaving) within %.1e, and how it changes within %.3f %%\n", n, first, 100 * second);
+    CHECK(n >= 24 && first < 2e-4 && second < 0.001, "%d rays, %g, %g", n, first, second);
+}
+
+// Where t'' goes to nought the pressure is held, by the third derivative that is left: the caustic's cube-root law, 1.285
+// spike^(-1/6) t3^(-1/3) for 1 / sqrt(t''), the spike being 10 ms. Whatever made the fold: flying level a hair over the cut-off, or
+// climbing just so steeply, or speeding up; in the standard air. The third derivative here is by third differences of the hours.
+void aFoldIsHeld() {
+    const oc::Column c = oc::standardColumn(oc::WindState{}, 0, 0, 0);
+    oc::Path ten;
+    oc::pathDown(c, 10000, 0, &ten);
+    const double mc = 1 / (oc::slownessLimit(ten, 0, 1) * ten.top.m) / oc::atmosphere(10000).sound;
+    struct Way { const char* what; double z, M, climb, push; };
+    double level[3] = {0, 0, 0};
+    int i = 0;
+    for (const Way& w : {Way{"level at 10 km, 1e-5 of Mach over the cut-off", 10000, mc + 1e-5, 0, 0}, Way{"1e-6 over it", 10000, mc + 1e-6, 0, 0}, Way{"1e-7 over it", 10000, mc + 1e-7, 0, 0}, Way{"climbing at 37.14 degrees, 40 km, Mach 2", 40000, 2, 37.1404, 0}}) {
+        const double a = oc::atmosphere(w.z).sound, V = w.M * a;
+        oc::Source s{};
+        s.z = w.z;
+        s.vn = V * std::cos(w.climb * D2R);
+        s.vu = V * std::sin(w.climb * D2R);
+        s.an = w.push;
+        s.lift[2] = 400000;
+        double sx, sy;
+        oc::Carried k;
+        const oc::Heard h = heardFrom(c, s, 0, &sx, &sy, &k);
+        CHECK(h.dp > 0, "%s: nothing comes down", w.what);
+        // the hour of the sound that leaves t later, to the same place
+        auto hour = [&](double t, bool* lit) {
+            const double z = w.z + s.vu * t, m = 0.5 * (RE / (RE + w.z) + RE / (RE + z));
+            oc::Path q;
+            oc::Carried to;
+            double ax = sx, ay = sy;
+            *lit = oc::pathDown(c, z, 0, &q) && oc::aimAt(q, 0, k.y - s.vn * t * m, &ax, &ay, &to);
+            return t + to.t;
+        };
+        const double d = 0.3;
+        bool on[4], back[4];
+        double f[4], b[4];
+        for (int j = 0; j < 4; ++j) { f[j] = hour(d * j, &on[j]); b[j] = hour(-d * j, &back[j]); }
+        const bool ahead = on[1] && on[2] && on[3], behind = back[1] && back[2] && back[3];
+        const double third = ahead && behind ? (f[2] - 2 * f[1] + 2 * b[1] - b[2]) / (2 * d * d * d) : ahead ? (f[3] - 3 * f[2] + 3 * f[1] - f[0]) / (d * d * d) : (b[0] - 3 * b[1] + 3 * b[2] - b[3]) / (d * d * d);
+        const double most = 1.28493 * std::pow(0.01, -1 / 6.0) * std::pow(std::fabs(third), -1 / 3.0), free = 1 / std::sqrt(std::fabs(h.curve));
+        const double held = std::fmin(most, free);
+        const oc::Air v = oc::atmosphere(w.z);
+        const oc::Shocks k1 = oc::shocksOf(oc::craftShape(w.M, 0.7 * v.p * w.M * w.M, 400000 * std::cos(w.climb * D2R)), h.age, OC_BOOM_LENGTH_M);
+        const double want = v.p * 1.4 * w.M * w.M * std::sqrt(V / 2) * k1.bow * held / h.spread;
+        std::printf("  %s: %.0f Pa on the ground; the law has %.0f, and with nothing to hold it it would be %.0f\n", w.what, 2 * h.dp, 2 * want, 2 * want * free / held);
+        CHECK(ahead || behind, "%s: no differences", w.what);
+        CHECK(free > 1.5 * most, "%s: there is no fold there to hold: %.3g, held at %.3g", w.what, free, most);
+        CHECK(std::fabs(h.dp / want - 1) < 0.02, "%s: %.1f Pa, where the cube-root law has %.1f", w.what, h.dp, want);
+        CHECK(h.focus > 0.5 && h.focus < 1.5, "%s: %.3g times a steady craft's, and it is one", w.what, h.focus);
+        if (i < 3) level[i++] = h.dp;
+    }
+    CHECK(std::fabs(level[1] / level[0] - 1) < 0.01 && std::fabs(level[2] / level[0] - 1) < 0.01, "nearer the cut-off it is another: %.1f, %.1f, %.1f Pa", level[0], level[1], level[2]);
+}
+
+// The lift is part of the shape: a craft held up by the air pushes it down, and is heard harder below for it, by what
+// Carlson's area for the lift makes of the shape factor. And high up its exhaust is: never low down, where it is less than
+// the craft; taking over without a step; and at 36 km and Mach 4 for most of it, as Apollo's was.
+void liftAndExhaust() {
+    oc_reset(LAT, LON, HDG);
+    double got[3];
+    for (int i = 0; i < 3; ++i) {   // the state's own lift, by its angle to the air: pushed down, not at all, held up
+        const double a = oc::atmosphere(12000).sound;
+        put({33 * D2R, -97 * D2R, 12000, 0, 1.8 * a, 0, (i - 1) * 5 * D2R}, 1);
+        oc::g.thr = 0;
+        oc::writeOut();
+        got[i] = boom(OC_BOOM_GROUND_DP);
+    }
+    std::printf("  at 12 km, Mach 1.8, the nose 5 degrees under its way, on it, and over it: %.1f, %.1f and %.1f Pa on the ground\n", got[0], got[1], got[2]);
+    CHECK(got[2] > 1.08 * got[1] && got[0] < 0.95 * got[1], "%.1f, %.1f, %.1f Pa", got[0], got[1], got[2]);
+    const oc::Column c = oc::standardColumn(oc::WindState{}, 0, 0, 0);
+    double was[2] = {0, 0}, step = 0, less = 1e9, first = 0, low = 1e9, high = 0;
+    for (double z = 3000; z < 60000; z += 20) {
+        const double a = oc::atmosphere(z).sound;
+        oc::Source s{};
+        s.z = z;
+        s.vn = 2.2 * a;
+        double sx, sy;
+        oc::Carried k;
+        const oc::Heard off = heardFrom(c, s, 0, &sx, &sy, &k);
+        s.thrust = 706e3;
+        const oc::Heard on = heardFrom(c, s, 0, &sx, &sy, &k);
+        if (was[0] > 0) step = std::fmax(step, std::fabs(on.dp / was[0] - 1));
+        was[0] = on.dp;
+        less = std::fmin(less, on.dp / off.dp);
+        low = std::fmin(low, on.dur * 2.2 * a);
+        if (first == 0 && on.dp > 1.0001 * off.dp) first = z;
+        if (z > 47000) high = std::fmax(high, on.dp / off.dp);
+    }
+    std::printf("  the drive full: its exhaust is the stronger from %.1f km up, the pressure goes over in steps of %.2f %% at most in 20 m, and is %.1f times the craft's alone by 50 km\n", first / 1000, 100 * step, high);
+    CHECK(less > 0.9999 && first > 9000 && first < 25000 && step < 0.01 && high > 2, "%.4f of it at least, from %.0f m, %.3g a step, %.2f times", less, first, step, high);
+    CHECK(low >= OC_BOOM_LENGTH_M - 1e-6, "a wave of %.1f m from a craft %.1f m long", low, OC_BOOM_LENGTH_M);
+}
+
+// What the readouts say of the ground is what a listener put there hears: when, how hard and how long, in still air and through
+// a day's wind, straight under and where the lowest ray to come down is off to a side.
+void theGroundAndAListener() {
+    double when = 0, hard = 0, longer = 0;
+    int n = 0;
+    for (int f = 0; f < 8; ++f) {
+        oc_reset(LAT, LON, HDG);
+        if (f & 1) oc_wind((unsigned)(20 + f), 1.5);
+        const double h = 7000 + 4500 * f, a = oc::atmosphere(h).sound, M = 1.5 + 0.2 * f, hd = 0.9 * f;
+        Kin k{33.2 * D2R, -97.3 * D2R, h, M * a * std::sin(hd), M * a * std::cos(hd), f % 3 == 2 ? -40.0 : 0.0, 2 * D2R};
+        for (int i = 0; i <= 200; ++i) { put(k, i); see(); if (i < 200) k = on(k, OC_DT); }
+        oc::writeOut();
+        CHECK(boom(OC_BOOM_REACHES) == 1, "nothing comes down at Mach %.1f, %.0f m", M, h);
+        const double t = boom(OC_BOOM_GROUND_T), dp = boom(OC_BOOM_GROUND_DP), dur = boom(OC_BOOM_GROUND_DUR);
+        oc_boom_ear(1, boom(OC_BOOM_GROUND_LAT_DEG), boom(OC_BOOM_GROUND_LON_DEG), 0);
+        // the ear is asked after from a little before that ray left
+        for (int i = 200; i > 60; --i) k = on(k, -OC_DT);
+        for (int i = 60; i <= 340; ++i) { put(k, i); see(); k = on(k, OC_DT); }
+        const oc::BoomEar& e = oc::g.boom.ear[1];
+        CHECK(e.waiting + e.heard == 1, "%d waves at Mach %.1f, %.0f m", e.waiting + e.heard, M, h);
+        if (e.waiting + e.heard != 1) continue;
+        const oc::BoomArrival& w = e.waiting ? e.next[0] : e.last;
+        when = std::fmax(when, std::fabs(w.t - t));
+        hard = std::fmax(hard, std::fabs(w.dp / dp - 1));
+        longer = std::fmax(longer, std::fabs(w.dur / dur - 1));
+        ++n;
+    }
+    std::printf("  %d places: %.1f ms, %.1f %% and %.1f %% apart at most\n", n, 1000 * when, 100 * hard, 100 * longer);
+    CHECK(n == 8 && when < 0.02 && hard < 0.05 && longer < 0.05, "%.4f s, %.3f, %.3f", when, hard, longer);
+}
+
+// The open Ring's air is another air, and where the Earth's is none to speak of there is no sound: a craft that comes in to
+// the Ring at a walking pace, having been at Mach 25 by the last of the Earth's air, has broken nothing.
+void anotherAirIsNoBarrier() {
+    oc_reset(LAT, LON, HDG);
+    put({LAT * D2R, LON * D2R, 500000, 0, 7600, 0, 0}, 1);
+    oc::Local L = oc::localOf(oc::g);
+    auto look = [&](int ring, double mach) { L.inRing = ring; L.mach = mach; ++oc::g.n; oc::boomSee(oc::g, L); };
+    for (int i = 0; i < 3; ++i) look(0, 24);
+    for (int i = 0; i < 3; ++i) look(1, 0.07);
+    for (int i = 0; i < 3; ++i) look(0, 24);
+    for (int i = 0; i < 3; ++i) look(1, 0.07);
+    CHECK(oc::g.boom.crossings == 0 && oc::g.boom.downs == 0, "%d up and %d down through Mach 1, going in and out of the Ring", oc::g.boom.crossings, oc::g.boom.downs);
+    // but in the one air it still counts
+    put({LAT * D2R, LON * D2R, 9000, 0, 250, 0, 0}, 40);
+    L = oc::localOf(oc::g);
+    look(0, 0.97);
+    look(0, 1.03);
+    CHECK(oc::g.boom.crossings == 1 && oc::g.boom.downs == 0, "%d up and %d down", oc::g.boom.crossings, oc::g.boom.downs);
+}
+
+// A gust jerks the craft by a metre a second in a step, fifty metres a second a second: sound that leaves within about a second
+// of it adds up, and cannot be brought to a focus by a fiftieth. A push that goes on is felt in full.
+void aJerkIsNotAFocus() {
+    oc_reset(LAT, LON, HDG);
+    const double a = oc::atmosphere(8000).sound;
+    double dp[2] = {0, 0}, push = 0;
+    for (int i = 0; i < 200; ++i) {
+        const Kin k{33 * D2R, -97 * D2R, 8000, 0, 1.5 * a + (i >= 150 ? 1 : 0), 0, 0};
+        put(k, i);
+        see();
+        oc::writeOut();
+        if (i == 149) dp[0] = boom(OC_BOOM_GROUND_DP);
+        if (i == 150) { dp[1] = boom(OC_BOOM_GROUND_DP); push = oc::g.boom.an; }
+    }
+    CHECK(push > 0 && push < 5 && std::fabs(dp[1] / dp[0] - 1) < 0.25, "a jerk is taken for %.1f m/s2, and %.0f Pa become %.0f", push, dp[0], dp[1]);
+    oc_reset(LAT, LON, HDG);
+    for (int i = 0; i < 200; ++i) { put({33 * D2R, -97 * D2R, 8000, 0, 1.5 * a + 4 * i * OC_DT, 0, 0}, i); see(); }
+    CHECK(std::fabs(oc::g.boom.an - 4) < 0.02, "4 m/s2 for four seconds are felt as %.3f", oc::g.boom.an);
 }
 
 // ---- the contract -------------------------------------------------------------------------------
@@ -785,7 +1131,7 @@ void hashCoversTheBoom() {
     oc_step(12000);
     oc::BoomState& B = oc::g.boom;
     std::vector<double*> d = {&B.machLast, &B.veLast, &B.vnLast, &B.vuLast, &B.ae, &B.an, &B.au, &B.crossT, &B.crossAlt, &B.crossTas, &B.crossLat, &B.crossLon, &B.crossTemp, &B.crossSound, &B.crossQbar};
-    std::vector<int*> n = {&B.valid, &B.super, &B.armed, &B.crossings, &B.downs, &B.crossUp};
+    std::vector<int*> n = {&B.valid, &B.air, &B.super, &B.armed, &B.crossings, &B.downs, &B.crossUp};
     for (double& x : B.pass) d.push_back(&x);
     auto wave = [&](oc::BoomArrival& a) { for (double* x : {&a.t, &a.dur, &a.dp, &a.lead, &a.focus, &a.left, &a.az, &a.el}) d.push_back(x); n.push_back(&a.kind); };
     for (oc::BoomEar& e : B.ear) {
@@ -820,26 +1166,46 @@ void heardTheSameInAnyPieces() {
 }
 
 // The crew's climb, as it is: so steep at Mach 1 that its shocks go up and forward, and nothing comes down until it is past
-// Mach 2 and 40 km up; the footprint begins some 85 to 95 km down the track with a focus, minutes after. No readout is
-// ever anything but a number.
+// Mach 2 and 40 km up. The first ray to come down lands farther on than those that leave a little later: the footprint runs back
+// toward the runway to the place where the two families of rays meet, and there is the focus, minutes after; nearer than that
+// nobody hears anything, a little farther they hear it twice. No readout is ever anything but a number.
 void theCrewsClimb() {
     oc_reset(LAT, LON, HDG);
-    double began = 0, mach = 0, alt = 0, range = 0, most = 0, arrives = 0, least = 1e9;
+    double began = 0, mach = 0, alt = 0, lands = 0, most = 0, arrives = 0, least = 1e9, loud = 0, loudAt = 0;
+    const V3 home = upAt(LAT * D2R, LON * D2R);
+    V3 meet = home;
     long bad = 0;
     while (get(OC_T) < 300) {
         oc_step(1);
         for (int i = 0; i < oc_boom_out_len(); ++i) bad += !std::isfinite(boom(i));
         for (int i = 0; i < oc_boom_ears_out_len(); ++i) bad += !std::isfinite(oc_boom_ears_out()[i]);
         if (boom(OC_BOOM_REACHES) == 0) continue;
-        if (began == 0) { began = get(OC_T); mach = boom(OC_BOOM_MACH); alt = get(OC_ALT); range = boom(OC_BOOM_GROUND_RANGE); arrives = boom(OC_BOOM_GROUND_T); }
+        const V3 to = upAt(boom(OC_BOOM_GROUND_LAT_DEG) * D2R, boom(OC_BOOM_GROUND_LON_DEG) * D2R);
+        const double range = RE * std::atan2(oc::norm(oc::cross(home, to)), oc::dot(home, to));   // from the runway
+        if (began == 0) { began = get(OC_T); mach = boom(OC_BOOM_MACH); alt = get(OC_ALT); lands = range; arrives = boom(OC_BOOM_GROUND_T); }
         most = std::fmax(most, boom(OC_BOOM_GROUND_FOCUS));
-        least = std::fmin(least, boom(OC_BOOM_GROUND_RANGE));
+        if (range < least) { least = range; meet = to; }
+        if (boom(OC_BOOM_GROUND_DP) > loud) { loud = boom(OC_BOOM_GROUND_DP); loudAt = range; }
     }
-    std::printf("  the first ray down leaves at %.1f s, Mach %.2f, %.1f km up; it lands %.0f km on, at %.0f s; the nearest %.0f km; %.1f times at the focus\n", began, mach, alt / 1000, range / 1000, arrives,
-                least / 1000, most);
+    std::printf("  the first ray down leaves at %.1f s, Mach %.2f, %.1f km up, and lands %.1f km from the runway at %.0f s; the nearest to it %.1f km; hardest %.0f Pa, %.1f km from it, %.1f times a steady craft's\n", began, mach,
+                alt / 1000, lands / 1000, arrives, least / 1000, loud, loudAt / 1000, most);
     CHECK(bad == 0, "%ld readouts not finite", bad);
     CHECK(began > boom(OC_BOOM_CROSS_T) + 60 && mach > 1.5 && alt > 30000, "the first ray down at %.1f s, Mach %.2f, %.0f m", began, mach, alt);
-    CHECK(arrives > began + 200 && range > 50000 && most > 1.5, "it lands %.0f m on, %.0f s later, with a focus of %.2f", range, arrives - began, most);
+    CHECK(arrives > began + 200 && lands > least + 2000 && most > 2 && most < 5, "it lands %.0f m from the runway, %.0f s later, the nearest %.0f, with a focus of %.2f", lands, arrives - began, least, most);
+    CHECK(std::fabs(loudAt - least) < 300, "the hardest is %.0f m from where the families meet", loudAt - least);
+    // whom it reaches: nobody 3 km short of there; twice, somebody 3 km past it
+    oc_reset(LAT, LON, HDG);
+    const V3 way = oc::unit(meet - home * oc::dot(meet, home));
+    const double at[2] = {least - 3000, least + 3000};
+    for (int i = 0; i < 2; ++i) {
+        const V3 p = home * std::cos(at[i] / RE) + way * std::sin(at[i] / RE);
+        oc_boom_ear(1 + i, std::asin(p.z) / D2R, std::atan2(p.y, p.x) / D2R, 0);
+    }
+    oc_step(10000);
+    oc_step(9000);
+    const double short_ = ear(1, OC_BOOM_EAR_HEARD) + ear(1, OC_BOOM_EAR_WAITING), past = ear(2, OC_BOOM_EAR_HEARD) + ear(2, OC_BOOM_EAR_WAITING);
+    std::printf("  of two under the track, 3 km short of the meeting and 3 km past it: %.0f and %.0f waves\n", short_, past);
+    CHECK(short_ == 0 && past == 2, "%g and %g waves", short_, past);
 }
 
 struct Test { const char* name; void (*fn)(); };
@@ -861,6 +1227,14 @@ const Test tests[] = {
     {"a_low_pass", aLowPass},
     {"speeding_up_is_heard_twice", speedingUpIsHeardTwice},
     {"near_the_craft", nearTheCraft},
+    {"whitham_in_uniform_air", whithamInUniformAir},
+    {"air_that_moves_as_a_whole", airThatMovesAsAWhole},
+    {"the_rates_against_differences", theRatesAgainstDifferences},
+    {"a_fold_is_held", aFoldIsHeld},
+    {"lift_and_exhaust", liftAndExhaust},
+    {"the_ground_and_a_listener", theGroundAndAListener},
+    {"another_air_is_no_barrier", anotherAirIsNoBarrier},
+    {"a_jerk_is_not_a_focus", aJerkIsNotAFocus},
     {"carpet", carpet},
     {"refused_ears", refusedEars},
     {"hash_covers_the_boom", hashCoversTheBoom},

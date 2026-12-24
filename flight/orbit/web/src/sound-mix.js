@@ -299,7 +299,7 @@ export const MIX_KEYS = [
   'rcs', 'rcsPan', 'roll', 'rollRate', 'joint', 'brake', 'cabin', 'rattle',
   'hover', 'hoverHz', 'duct', 'whine', 'whineHz', 'posts', 'postsPan', 'actuator', 'actuatorHz',
   'room', 'airy', 'canal', 'canalPan', 'draught', 'rush', 'rushHz', 'lift', 'liftHz', 'verbBand', 'verbHub', 'verbCar', 'verbOpen',
-  'leaves', 'leavesPan', 'water', 'waterPan', 'falls', 'fallsPan', 'town', 'townPan', 'wheel', 'place', 'placeAboard',
+  'leaves', 'leavesPan', 'water', 'waterPan', 'falls', 'fallsPan', 'town', 'townPan', 'wheel', 'turning', 'place', 'placeAboard',
   'hullView', 'cabinView', 'jetAboard', 'skinAboard', 'hullAir', 'cabinAir', 'out', 'outX', 'outY', 'outZ', 'knocksAir', 'outDelay', 'outHz',
   'floorOut', 'floorDelay', 'skyOut', 'skyDelay', 'hall', 'hallOut', 'hallAboard',
   'ring', 'life', 'master', 'ui',
@@ -481,7 +481,8 @@ export function mix(i, out) {
   out.fallsPan = clamp(num(i.fallsPan), -1, 1);
   out.town = there * LEVEL.town * Math.pow(sat(num(i.town)), FAR);
   out.townPan = clamp(num(i.townPan), -1, 1);
-  out.wheel = LEVEL.wheel * (inRing || num(i.onRing) > 0.5 ? 1 : 0);
+  out.wheel = LEVEL.wheel * (land || (flight && num(i.onRing) > 0.5) ? 1 : 0);
+  out.turning = LEVEL.wheel * (inRing && !land ? 1 : 0);   // the same, in the rooms
   out.place = there && (outside || land) ? rEar * hushed : 0;
   out.placeAboard = there && flight && !outside ? WALL.place * rSkin * hushed : 0;
   out.ring = inRing ? 1 : 0;
@@ -505,7 +506,7 @@ export function newEvents() {
 
 // What the last frame is remembered by.
 export function newMemory() {
-  return { t: -1, thr: 0, lit: 0, mach: 0, gear: 1, onGround: 1, crashed: 0, docked: 0, hard: 0, vs: 0, g: 0, rcs: 0, touched: -1e9, valid: 0 };
+  return { t: -1, thr: 0, lit: 0, burnt: 0, mach: 0, gear: 1, onGround: 1, crashed: 0, docked: 0, hard: 0, vs: 0, g: 0, rcs: 0, touched: -1e9, valid: 0 };
 }
 
 // The drive is lit from when its thrust passes 1 % until it falls under 0.3 %: so the approach's low throttle,
@@ -516,7 +517,8 @@ export const LIGHT = 0.01, OUT = 0.003;
 // sound going up, -1 coming down; gear: +1 down, -1 up), 0 for nothing. A frame that follows a jump in
 // time (a restart, a skip ahead, the clock run fast) reports nothing: its moments were not lived through.
 // The wheels back on the ground within 2 s of a touchdown (a bounce) touch down again softly, the tyres
-// already turning.
+// already turning. A drive cut from full power goes out with a knock, one that tails off hardly with any: as hard as it still
+// burnt half a second before (burnt).
 export function detect(mem, s, extra, out) {
   for (const k of EVENT_KEYS) out[k] = 0;
   const t = num(s.t), dt = t - mem.t;
@@ -525,7 +527,7 @@ export function detect(mem, s, extra, out) {
   const lit = thr >= LIGHT ? 1 : thr < OUT ? 0 : mem.lit;
   if (mem.valid && dt > 0 && dt <= 1.0) {
     if (!mem.lit && lit) out.ignition = 0.7;
-    if (mem.lit && !lit) out.shutdown = 0.6;
+    if (mem.lit && !lit) out.shutdown = 0.12 + 0.6 * sat(mem.burnt / 0.5);
     if ((mem.mach - 1) * (mach - 1) < 0 && num(s.qbar) > 50) out.boom = mach > mem.mach ? 1 : -1;
     if (gear !== mem.gear) out.gear = gear ? 1 : -1;
     if (!mem.onGround && onGround && !crashed) {
@@ -544,6 +546,7 @@ export function detect(mem, s, extra, out) {
     if (mem.rcs < 0.08 && rcs >= 0.08) out.rcsOn = sat(rcs);
     if (mem.rcs >= 0.08 && rcs < 0.08) out.rcsOff = sat(mem.rcs);
   }
+  mem.burnt = mem.valid && dt > 0 && dt <= 1.0 ? mem.burnt + (thr - mem.burnt) * (1 - Math.exp(-dt / 0.5)) : thr;
   mem.t = t; mem.thr = thr; mem.lit = lit; mem.mach = mach; mem.gear = gear; mem.onGround = onGround; mem.crashed = crashed;
   mem.docked = docked; mem.hard = hard; mem.vs = num(s.vs); mem.g = g; mem.rcs = rcs; mem.valid = 1;
   return out;

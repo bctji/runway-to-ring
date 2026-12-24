@@ -23,6 +23,14 @@ extern "C" {
 enum { OC_WORLD_ROOFED = 0, OC_WORLD_OPEN = 1 };
 #define OC_WORLD_CLEAR_M 8000.0
 int oc_world(int world);
+/* why the last oc_world was refused (OC_RA_REFUSED); an accepted one, or oc_reset, clears it */
+enum {
+    OC_RING_NO_NONE = 0,
+    OC_RING_NO_SUCH = 1,      /* there is no such world */
+    OC_RING_NO_DOCKED = 2,
+    OC_RING_NO_ON_DECK = 3,
+    OC_RING_NO_NEAR = 4       /* within OC_WORLD_CLEAR_M of the Ring's centre */
+};
 
 #define OC_AIR_PLATEAU_M 30.0       /* m over the floor: the air the spin itself holds, up to here */
 #define OC_AIR_TOP_M 50.0           /* m: the skin's top; at it and above, vacuum, exactly */
@@ -49,7 +57,8 @@ enum {
    be had. */
 void oc_ring_air(double h, double y, double* out);
 
-/* indices into oc_ring_air_out(): the open Ring and its air at the craft. In the roofed world all but HEIGHT read 0. */
+/* indices into oc_ring_air_out(): the open Ring and its air at the craft. In the roofed world all but HEIGHT and
+   REFUSED read 0. */
 enum {
     OC_RA_OPEN = 0,        /* 1 in the open world */
     OC_RA_HEIGHT,          /* m, the centre of mass over the floor: the floor's radius less the craft's distance from the axis */
@@ -77,6 +86,7 @@ enum {
     OC_RA_WIND_ALONG,      /* m/s, that wind where the craft is, against the floor: spinward; 0 over the layer */
     OC_RA_WIND_ACROSS,     /* m/s, toward +axis */
     OC_RA_WIND_UP,         /* m/s */
+    OC_RA_REFUSED,         /* OC_RING_NO_*: why oc_world last refused; in either world */
     OC_RA_COUNT
 };
 const double* oc_ring_air_out(void);

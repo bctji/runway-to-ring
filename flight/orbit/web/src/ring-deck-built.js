@@ -307,17 +307,18 @@ export function clutter(G) {
   }
 }
 
-export function builtShapes(tier) {
+// walks: only the hangar and the mast the walk has of its own (core/orbit_walk.h), or all but those
+export function builtShapes(tier, walks = false) {
   const G = new Shapes();
+  if (walks) { for (const h of SHEDS) if (h.walk) shed(G, h, tier); walkMast(G, tier); return G; }
   for (const m of MASTS) mast(G, m, tier);
   for (const l of lamps()) if (l.post) post(G, l, tier);
   PADS.forEach((_, k) => fence(G, k, tier));
-  for (const h of SHEDS) shed(G, h, tier);
+  for (const h of SHEDS) if (!h.walk) shed(G, h, tier);
   signalHouse(G, tier);
   for (const w of WALKWAYS) walkway(G, w, tier);
   for (const t of TANKS) tank(G, t, tier);
   for (const k of SOCKS) sock(G, k);
-  walkMast(G, tier);
   clutter(G);
   return G;
 }
@@ -422,7 +423,7 @@ export const BUILT_FRAGMENT = /* glsl */ `
     float what = floor(vKind.x + 0.5), px = max(fwidth(u.x), 1e-4), py = max(fwidth(u.y), 1e-4), p1 = max(px, py), h = RF - length(vPos.xz);
     float vis = deckReach(vPos + n * 0.4), sunUp = dot(up, uSun), rough = 0.55, metal = 0.0, own = vTint.a;
     if (vis > 0.0 && dot(n, uSun) > 0.0) vis *= deckShade(vPos + n * 0.06) * pastCraft(vPos, vPos + uSun * 6000.0, 28.0);
-    float night = dusk(deckReach(vPos), sunUp), glass = 0.0, near1 = 1.0 - smoothstep(0.02, 0.2, p1);
+    float night = deckDusk(sunUp), glass = 0.0, near1 = 1.0 - smoothstep(0.02, 0.2, p1);
     float grime = 0.6 * vnoise(u * 0.7 + own * 40.0) + 0.4 * vnoise(u * vec2(2.9, 0.6) + own * 17.0);
 
     if (what < 0.5) {                                             // painted
@@ -532,10 +533,10 @@ export const BUILT_FRAGMENT = /* glsl */ `
 export function builtMaterial(uniforms, tier, open, vertexShader = VERTEX) {
   return new THREE.ShaderMaterial({ vertexShader, fragmentShader: BUILT_FRAGMENT, defines: { TIER: tier, OPEN: open ? 1 : 0 }, side: THREE.DoubleSide, uniforms });
 }
-export function builtMesh(material, tier) {
-  const m = new THREE.Mesh(builtShapes(tier).geometry(), material);
+export function builtMesh(material, tier, walks = false) {
+  const m = new THREE.Mesh(builtShapes(tier, walks).geometry(), material);
   m.frustumCulled = false;
-  m.name = 'deck.built';
+  m.name = walks ? 'deck.walks' : 'deck.built';
   return m;
 }
 export { rng, WALK_HANGAR };

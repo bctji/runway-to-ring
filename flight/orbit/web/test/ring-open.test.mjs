@@ -1,6 +1,6 @@
 // The open Ring in the built page, in Chromium: drawn when the core says so and only then; the roofed one drawn again,
 // part for part, when it says otherwise; and seen from over it, a green and blue land by day that is dark but not black
-// by night, with its shadow where the Sun's straight line says. Build first (tools/build.mjs). Skipped without a built
+// by night, with its shadow where the Sun's straight line says, and no pixel anywhere that is not a number. Build first (tools/build.mjs). Skipped without a built
 // page or without Playwright and its Chromium. MIT.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -114,5 +114,53 @@ test('from over it the land is green, its lakes blue, its night dark but not bla
       assert.deepEqual(errors, []);
       await p.close();
     }
+  } finally { await browser.close(); }
+});
+
+test('every pixel is a number, from the valley all the way round the wheel, by day and by night', { skip: why, timeout: 600000 }, async () => {
+  const browser = await chromium.launch({ args: ARGS });
+  try {
+    const { p, errors } = await open(browser, 'q=medium&world=open');
+    const bad = await p.evaluate(async () => {
+      const o = window.orbitSketch, V3 = o.ctx.camera.position.constructor, R = 5000, out = [];
+      const P = (s, c, h) => [(R - h) * Math.sin(s / R), c, (R - h) * Math.cos(s / R)];
+      let eye = null, world = null;
+      const was = o.ring.update.bind(o.ring), earth = o.earth.update.bind(o.earth);
+      o.ring.update = (rel, y, x, ...rest) => {
+        const z = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]];
+        world = (q) => [0, 1, 2].map((i) => x[i] * q[0] + y[i] * q[1] + z[i] * q[2]);
+        const e = world(eye.at);
+        for (let i = 0; i < 3; i++) rel[i] = -e[i];
+        was(rel, y, x, ...rest);
+      };
+      o.earth.update = (camera, ...rest) => {
+        const l = Math.hypot(eye.at[0], eye.at[2]);
+        camera.up.set(...world([-eye.at[0] / l, 0, -eye.at[2] / l]));
+        camera.lookAt(new V3(...world([0, 1, 2].map((i) => eye.to[i] - eye.at[i]))));
+        camera.updateMatrixWorld();
+        o.craft.group.visible = false;
+        earth(camera, ...rest);
+      };
+      // along the band from four places, low and high; and at a wall from 60 m off
+      const looks = [[6180, -160, 26, 6900, -40, 60], [1700, 90, 45, 1100, -40, 100], [17000, 0, 200, 16000, 0, 300], [24000, 200, 8, 24900, 100, 90], [9000, 400, 30, 9080, 470, 120], [4300, 0, 60, 3500, 0, 10]];
+      for (let turn = 0; turn < 2; turn++) {
+        for (const [s, c, h, s1, c1, h1] of looks) {
+          eye = { at: P(s, c, h), to: P(s1, c1, h1) };
+          await window.frames_(3);
+          const t = o.pipeline.target, px = new Uint16Array(t.width * t.height * 4);
+          o.renderer.readRenderTargetPixels(t, 0, 0, t.width, t.height, px);
+          let n = 0, lit = 0;
+          for (let i = 0; i < px.length; i += 4) { for (let k = 0; k < 3; k++) if ((px[i + k] & 0x7c00) === 0x7c00) { n++; break; } if (px[i] > 0x2000) lit++; }   // no number, or none a half can hold
+          out.push({ s, turn, n, lit: lit / (t.width * t.height) });
+        }
+        o.core.step(3500);   // half a turn on: night where it was day
+      }
+      return out;
+    });
+    for (const b of bad) {
+      assert.ok(b.lit > 0.2, `the picture was read: ${(100 * b.lit).toFixed(0)} % of it lit from s ${b.s}`);
+      assert.equal(b.n, 0, `${b.n} pixels that are no number, from s ${b.s}, turn ${b.turn}`);
+    }
+    assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });

@@ -103,6 +103,12 @@ export const STANDS = (() => {
   }
   return out;
 })();
+// The craft's own sisters, parked before the hangars between two mouths, noses to the way: { s, c, turn, seed }; none by the arrivals hall.
+export const SISTERS = (() => {
+  const r = rng(2718), out = [];
+  for (const side of [-1, 1]) for (let k = -7; k < 7; k++) { const s = k * BAY + BAY / 2, on = r() < 0.5, seed = r(); if (on && (side > 0 || Math.abs(s) > 2 * BAY)) out.push({ s, c: side * (HALF_C - 38), turn: -side * (Math.PI / 2), seed }); }
+  return out;
+})();
 export const TANKS = [   // upright drums on skirts, in rows: { s, c, r, tall }
   ...[0, 1, 2].map((i) => ({ s: 238, c: 172 + i * 17, r: 6.4, tall: 15 })),
   ...[0, 1, 2, 3].map((i) => ({ s: -243 + (i % 2) * 17, c: -(190 + Math.floor(i / 2) * 17), r: 6.4, tall: 15 })),
@@ -130,6 +136,7 @@ export const CLUTTER = (() => {
   for (let n = 0; n < 26; n++) {                                 // before the hangars
     const j = n % 2 ? 1 : -1, s = -690 + n * 55 + r() * 20;
     if (j < 0 && Math.abs(s) < 170) continue;
+    if (SISTERS.some((q) => q.c * j > 0 && Math.abs(q.s - s) < 18)) continue;
     put(s, j * (452 + r() * 14), 2 + r() * 8, 2 + r() * 1.5, 1.4 + r() * 1.6, Math.floor(r() * 5));
   }
   return out;
@@ -221,6 +228,7 @@ export function standing() {
   for (const t of TANKS) box('tank', t.s - t.r, t.s + t.r, t.c - t.r, t.c + t.r, 0, t.tall);
   for (const b of CLUTTER) box('crate', b.s - b.l / 2, b.s + b.l / 2, b.c - b.w / 2, b.c + b.w / 2, b.h0, b.h0 + b.tall);
   for (const k of STANDS) box('craft', k.s - 9, k.s + 9, k.c - 14, k.c + 14, 0, 9);
+  for (const k of SISTERS) box('craft', k.s - 9, k.s + 9, k.c - 17, k.c + 17, 0, 8.2);
   for (const k of SOCKS) box('sock', k.s - 0.1, k.s + 0.1, k.c - 0.1, k.c + 0.1, 0, k.tall);
   return out;
 }

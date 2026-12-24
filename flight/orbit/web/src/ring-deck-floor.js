@@ -187,7 +187,11 @@ const SURFACE = /* glsl */ `
     // ---- paint: laid on in one coat, chipped at the joints, thin where wheels have crossed it, dulled by soot
     float white = 0.0, yellow = 0.0, black = 0.0;
     white = edge(abs(a - ${f(WAY)}) - 0.3, py) * step(abs(s), 738.0);                                            // the way's edges
-    white = max(white, edge(max(abs(cell(s + 7.5, 30.0)) - 6.0, a - 0.45), p1) * step(108.0, max(r, 108.0 * step(q.x, 0.0) * step(33.0, r))) * step(abs(s), 726.0));   // its middle, dashed
+    white = max(white, edge(max(abs(cell(s + 7.5, 30.0)) - 6.0, a - 0.45), p1) * step(108.0, max(r, 108.0 * step(q.x, 0.0) * step(33.0, r))) * step(-726.0, s) * step(s, 680.0));   // its middle, dashed
+    if (s > 680.0 && a < 30.0) {                                                                                 // the threshold: bars along the way over the deck's end, and a line across after them: the first of the deck a craft comes over
+      white = max(white, edge(abs(s - 711.0) - 16.0, px) * edge(a - 27.6, py) * mix(edge(abs(cell(c, 5.0)) - 1.25, py), 0.5, smoothstep(1.2, 4.0, py)));
+      white = max(white, edge(max(abs(s - 687.0) - 0.9, a - 29.0), p1));
+    }
     // before each pad, on the side a landing comes from: its number, 34 m long to be read from low down, and chevrons that point to it
     if (q.x > 34.0 && q.x < 128.0 && a < 22.0) {
       vec2 u = vec2(-q.y / 8.4, -(q.x - 109.0) / 15.0);
@@ -297,6 +301,7 @@ const HEAD = /* glsl */ `
   #define FLOOD_GLINT 620.0
   #endif
   uniform float uWet;          // 1 where the deck is washed: in the open Ring; a vacuum holds no water
+  uniform float uFoot;         // 1 while the walk lays the Sun's shadow of the craft itself
   uniform vec4 uFire[3];       // the drive's fire, as lights: where, and how large
   uniform vec3 uFireLight[3];
   uniform sampler2D uPlates;   // at low: the plating as bakePlates paints it: its colour's root, how wet
@@ -321,6 +326,13 @@ const HEAD = /* glsl */ `
     return min(min(seg(p, vec2(-0.44, 1.0), vec2(0.44, 1.0)), seg(p, vec2(0.44, 1.0), vec2(0.0, 0.22))), min(min(seg(p, vec2(0.0, 0.22), vec2(0.2, 0.22)), seg(p, vec2(0.2, 0.22), vec2(0.46, -0.08))), min(min(seg(p, vec2(0.46, -0.08), vec2(0.46, -0.66)), seg(p, vec2(0.46, -0.66), vec2(0.2, -1.0))), min(seg(p, vec2(0.2, -1.0), vec2(-0.2, -1.0)), seg(p, vec2(-0.2, -1.0), vec2(-0.46, -0.7))))));
   }
 
+  #if OPEN == 0
+  // What the roofed Ring's side walls shine with at (s, h) by night, in three bands of windows, some stretches of them lit (ring-deck-walls.js)
+  float bandGlow(float s, float h) {
+    float y = (h - 66.0) / 74.0, g = floor(clamp(y, 0.0, 2.0)), u = y - g;
+    return (0.06 + 0.4 * smoothstep(0.5, 0.64, vnoise(vec2(floor(s / 21.8166) * 0.19 + g * 17.0, g * 3.1)))) * smoothstep(-0.08, 0.1, u) * (1.0 - smoothstep(0.7, 0.92, u));
+  }
+  #endif
   // How the facets of a rough surface lean: most as a film of water over steel has them, close about its own lie (a bell of slopes), and a tenth with the long tail of
   // bare rough steel. All of it with that tail would lay a grey veil over the wet deck round every lamp in it.
   float facets(float nh, float a) {
@@ -347,8 +359,8 @@ const FRAGMENT = /* glsl */ `
     vec3 up = upAt(vPos), spin = vec3(-up.z, 0.0, up.x), v = uEye - vPos;
     float far = length(v);
     v /= far;
-    float vis = uDay > 0.5 ? deckReach(vPos) : 0.0, sunUp = dot(up, uSun), night = uDay > 0.5 ? dusk(vis, sunUp) : 1.0;                              // the lamps answer to the walls' shadow, not to a mast's
-    if (vis > 0.0 && sunUp > 0.0) vis *= pastCraft(vPos, vPos + uSun * 6000.0, 0.0047 * 6000.0) * deckShade(vPos);
+    float vis = uDay > 0.5 ? deckReach(vPos) : 0.0, sunUp = dot(up, uSun), night = deckDusk(sunUp);
+    if (vis > 0.0 && sunUp > 0.0) vis *= mix(pastCraft(vPos, vPos + uSun * 6000.0, 0.0047 * 6000.0), 1.0, uFoot) * deckShade(vPos);
     float fine = 1.0 - smoothstep(0.006, 0.05, p1), near1 = 1.0 - smoothstep(0.04, 0.3, p1), mid = 1.0 - smoothstep(0.4, 2.2, p1);
 
     // the nearest pad, and where this is from its middle
@@ -497,11 +509,19 @@ const FRAGMENT = /* glsl */ `
       float x = abs(cell(ws + ${f(BAY / 2)}, ${f(BAY)}) );
       x = abs(fract(ws / ${f(BAY)} + 0.5) - 0.5) * ${f(BAY)};
       float hole = (1.0 - smoothstep(39.0 - blur, 39.0 + blur, x)) * (1.0 - smoothstep(top - blur, top + blur, wh)) * smoothstep(-blur, blur, wh) * step(abs(ws), 752.0);
-      float there = smoothstep(-blur, blur * 0.5, wh) * (1.0 - smoothstep(380.0 - blur, 380.0 + blur, wh)), nightW = dusk(wallReach(w, HALF), dot(upAt(w), uSun));
-      vec3 wall = vec3(0.24) * (uSunLight * max(-sign(ry) * uSun.y, 0.0) * wallReach(w, HALF) + fillLight(w, vec3(0.0, -sign(ry), 0.0)));
-      float grid = (1.0 - smoothstep(1.2, 5.0, blur)) * (1.0 - smoothstep(0.12, 0.6, p1)), gy = wh - 66.0 - 74.0 * floor((wh - 66.0) / 74.0), wx = ws + ${f(DECK_ANGLE * RF)};
-      float soft = clamp(blur * 0.35, 0.05, 0.6), fy = abs(fract((gy - 1.5) / 4.875) - 0.58), panes = smoothstep(7.6 + soft, 7.2 - soft, abs(cell(wx, 21.8166))) * smoothstep(0.46 + 0.1 * soft, 0.34 - 0.2 * soft, fy) * smoothstep(0.0, 1.5 + soft, gy) * smoothstep(61.0 + soft, 59.0 - soft, gy);
-      wall += uGlow * 0.55 * wallGlow(wx, wh) * nightW * mix(1.0, panes * 1.75, grid);
+      float there = smoothstep(-blur, blur * 0.5, wh) * (1.0 - smoothstep(380.0 - blur, 380.0 + blur, wh)), nightW = deckDusk(dot(upAt(w), uSun));
+      vec3 wall = vec3(OPEN == 1 ? 0.36 : 0.24) * (uSunLight * max(-sign(ry) * uSun.y, 0.0) * wallReach(w, HALF) + fillLight(w, vec3(0.0, -sign(ry), 0.0)));
+      float grid = (1.0 - smoothstep(1.2, 5.0, blur)) * (1.0 - smoothstep(0.12, 0.6, p1)), wx = ws + ${f(DECK_ANGLE * RF)};
+    #if OPEN == 1
+      // the town's blocks along the wall (ring-wall-plan.js), as high and as bright as they are there; near by, the rooms in them, lit or dark, about as many as are
+      float lit_ = wallGlow(wx, wh, sign(ry), max(log2(blur / 15.0), 0.0)), soft = clamp(blur * 0.2, 0.03, 0.3);
+      vec2 pane = vec2(wx / 3.4, (wh - 50.0) / 4.0), at_ = abs(fract(pane) - 0.5);
+      wall += uGlow * 0.8 * nightW * lit_ * mix(1.0, 6.4 * step(0.5, hash12(floor(pane) + 7.0)) * (1.0 - smoothstep(0.27 - soft, 0.27 + soft, at_.x)) * (1.0 - smoothstep(0.29 - soft, 0.29 + soft, at_.y)), grid);
+    #else
+      float gy = wh - 66.0 - 74.0 * floor((wh - 66.0) / 74.0);
+      float soft = clamp(blur * 0.35, 0.05, 0.6), fy = abs(fract((gy - 1.5) / 4.875) - 0.58), panes = (1.0 - smoothstep(7.2 - soft, 7.6 + soft, abs(cell(wx, 21.8166)))) * (1.0 - smoothstep(0.34 - 0.2 * soft, 0.46 + 0.1 * soft, fy)) * smoothstep(0.0, 1.5 + soft, gy) * (1.0 - smoothstep(59.0 - soft, 61.0 + soft, gy));
+      wall += uGlow * 0.55 * bandGlow(wx, wh) * nightW * mix(1.0, panes * 1.75, grid);
+    #endif
       wall = mix(wall, vec3(1.0, 0.66, 0.32) * m * 0.95, hole * mix(0.4, 1.0, nightW));
       shineOut += fr * there * wall * mix(1.0, open_, 0.6);
     }

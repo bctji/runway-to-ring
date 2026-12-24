@@ -51,7 +51,7 @@ export function shafts(uniforms, tier) {
         float l = length(d), level = vAt.y < 0.5 ? uPad.x : vAt.y < 1.5 ? uPad.y : uPad.z;
         vec3 n = normalize(cross(dFdx(vPos), dFdy(vPos)));
         float face = abs(dot(n, d / l)), h = RF - length(vPos.xz);
-        float night = dusk(wallReach(vPos, HALF), dot(up, uSun));
+        float night = deckDusk(dot(up, uSun));
         float strong = pow(face, 1.6) * airAt(h) * (0.16 / (0.1 + vAt.x) + 0.12) * (1.0 - smoothstep(0.72, 1.0, vAt.x)) * smoothstep(0.0, 0.03, vAt.x);
         strong *= 0.75 + 0.5 * vnoise(vPos.xy * 0.045 + uTime * 0.05) ;
         strong *= smoothstep(12.0, 80.0, l) * mix(0.25, 1.0, smoothstep(35.0, 95.0, distance(uEye, vPad)));   // not a veil before the eyes of whoever stands in it
@@ -133,7 +133,7 @@ export function spray(uniforms, own, tier) {
         if (r2 > 1.0) discard;
         float puff = (1.0 - r2) * (0.35 + 0.9 * vnoise(vUv * 2.1 + vAge) * vnoise(vUv * 4.7 + vAge * 3.0) * 2.0), a = clamp(vThick * puff * 0.62, 0.0, 0.8);
         vec3 up = upAt(vPos), light = fillLight(vPos, up) * 1.3;
-        float sun = wallReach(vPos, HALF), night = dusk(sun, dot(up, uSun)), s = (atan(vPos.x, vPos.z) - ${f(DECK_ANGLE)}) * RF, k = clamp(floor(s / 400.0 + 1.5), 0.0, 2.0);
+        float sun = wallReach(vPos, HALF), night = deckDusk(dot(up, uSun)), s = (atan(vPos.x, vPos.z) - ${f(DECK_ANGLE)}) * RF, k = clamp(floor(s / 400.0 + 1.5), 0.0, 2.0);
         light += uSunLight * sun * 0.75;
         float level = k < 0.5 ? uPad.x : k < 1.5 ? uPad.y : uPad.z, off = length(vec2(s - padS(k), vPos.y));
         light += LAMP_FLOOD * level * night * 1.15 * (1.0 - smoothstep(40.0, 85.0, off));

@@ -190,6 +190,7 @@ test('the Sun reaches the deck just where a straight line to it is clear, in eit
 test('no shader of the deck\'s leans on what GLSL leaves undefined or loose', () => {
   const dir = new URL('../src/', import.meta.url), found = [];
   const check = (name, source) => {
+    for (const m of source.matchAll(/\/\/[^\n`]*\$\{[^\n]*/g)) found.push(`${name}: a value in a comment, which the build leaves behind when it takes the comment out: ${m[0].slice(0, 60)}`);
     const text = source.replace(/\/\/.*$/gm, '');
     for (const m of text.matchAll(/smoothstep\(\s*(-?[0-9.]+)\s*,\s*(-?[0-9.]+)\s*,/g)) if (Number(m[1]) >= Number(m[2])) found.push(`${name}: ${m[0]}`);
     for (const m of text.matchAll(/(?<!Math\.)\bpow\(/g)) { const rest = text.slice(m.index + 4); if (!/^(max\(|abs\(|clamp\(|face,|[0-9.]+ \/ d,)/.test(rest)) found.push(`${name}: pow(${rest.slice(0, 40)}`); }
@@ -198,6 +199,6 @@ test('no shader of the deck\'s leans on what GLSL leaves undefined or loose', ()
   };
   for (const f of readdirSync(dir).filter((x) => /^ring-deck/.test(x))) check(f, readFileSync(new URL(f, dir), 'utf8'));
   assert.deepEqual(found, []);
-  check('made up', 'smoothstep(1.0, 0.5, x) + pow(1.0 - c, 5.0) + r * sin(a)');
-  assert.equal(found.length, 3, 'the check finds one of each');
+  check('made up', 'smoothstep(1.0, 0.5, x) + pow(1.0 - c, 5.0) + r * sin(a)\n// every ${n} s');
+  assert.equal(found.length, 4, 'the check finds one of each');
 });

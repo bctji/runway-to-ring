@@ -40,6 +40,8 @@ const st = {
   ctx: null, ac: null, engine: null, button: null,
   wanted: true,        // the pilot has not muted it
   failed: '',          // why there is no sound, if there is none
+  faults: 0,           // the frames of it that failed
+  soonFor: '',         // what was last asked for ahead of its time (soon)
   volume: 0.7,
   toggledAt: -1e9,     // when it was last started or muted, ms: one press is one change
   inputs: newInputs(), mix: newMix(), events: newEvents(), memory: newMemory(),
@@ -57,6 +59,7 @@ const st = {
   table: null, airSound: C0, earAt: { h: 0, y: 0, arc: 0 }, ways: new Float64Array(4), through: new Float64Array(3), mirrorsOf: 0,
   place: newPlace(), placeAt: -1e9, right: new Float64Array(2),
   atOnce: false,       // the beds made when they are wanted, not between frames
+  baking: false,       // a spell of making them is on its way
   scene: null,         // a scene another part asked for, or null: found from who draws the frame
   set: { heat: NaN, lift: 0, walk: NaN, surface: 'grass', path: NaN },
   updatedAt: -1e9,     // when update() last ran, ms: a frame another part draws does not call it
@@ -70,12 +73,29 @@ const st = {
 };
 
 function say(text) { if (st.ctx) st.ctx.say(text); }
+const held = (v, was = 0) => (Number.isFinite(v) ? v : was);   // what is kept from frame to frame is kept a number
+
+// The flight goes on whatever happens in here. A frame of the sound that fails is said, not hidden, and after the third the sound
+// stops trying: it is off, and its button and the status line say why.
+const FAULTS = 3;
+function safely(f) {
+  try { f(); } catch (e) {
+    console.error('sound: a frame of it failed', e);
+    st.faults++;
+    if (st.faults === 1) say(`Sound: a fault (${e.message || e}); it goes on`);
+    if (st.faults < FAULTS || st.failed) return;
+    st.failed = e.message || String(e);
+    say(`No sound: ${st.failed}`);
+    if (st.ac && st.ac.state === 'running') st.ac.suspend().catch(() => {});
+    showState();
+  }
+}
 
 function remember() {
   try { localStorage.setItem('orbit.sound', JSON.stringify({ muted: !st.wanted, volume: st.volume })); } catch { /* a host may refuse storage */ }
 }
 
-function audible() { return Boolean(st.wanted && st.ac && st.ac.state === 'running'); }
+function audible() { return Boolean(st.wanted && !st.failed && st.ac && st.ac.state === 'running'); }
 
 function showState() {
   if (!st.button) return;
@@ -149,7 +169,11 @@ function want(on) {
 // The beds, made a few milliseconds at a time from when the page is there, so that by the first key they are ready and no
 // frame waits for them; a voice whose bed is not made yet joins in when it is.
 const BAKE_MS = 4;
-function bake() { setTimeout(bake, SHARED.work(BAKE_MS, () => performance.now()) ? 12 : 300); }
+function bakeSoon(ms = 12) {
+  if (st.baking || !SHARED.queue.length) return;
+  st.baking = true;
+  setTimeout(() => { st.baking = false; SHARED.work(BAKE_MS, () => performance.now()); bakeSoon(); }, ms);
+}
 
 // Any key or tap: the first one starts the sound, a later one wakes it if the browser put it to sleep. The Y
 // key and the SOUND button are left to toggle().
@@ -188,10 +212,10 @@ function listen(ctx, owned) {
   i.docked = dock && dock.docked > 0.5 ? 1 : 0;
   // how far the wheels have rolled: the runway's joints are laid along it
   st.rolled0 = st.rolled;
-  if (lived && s.onGround > 0.5) st.rolled += Math.max(0, s.tas) * dt;
+  if (lived && s.onGround > 0.5) st.rolled += Math.max(0, held(s.tas)) * dt;
   // the brakes, from the speed lost along the runway
   const slowing = lived && s.onGround > 0.5 ? (st.tas - s.tas) / dt : 0;
-  st.decel += (slowing - st.decel) * Math.min(1, lived ? dt / 0.25 : 1);
+  st.decel = held(st.decel + (slowing - st.decel) * Math.min(1, lived ? dt / 0.25 : 1));
   i.decel = st.decel;
   // the small thrusters: the pilot's hands or the crew's, and the craft's turning
   const pilot = Math.round(s.auto) === ctx.AUTO.off;
@@ -224,7 +248,7 @@ function listen(ctx, owned) {
   // thrust vectoring: how far the plume is swung and how fast, and what the wing does past its smooth angle
   const tv = ctx.core.tv, gp = tv && Number.isFinite(tv.gimbalPitch) ? tv.gimbalPitch : 0, gy = tv && Number.isFinite(tv.gimbalYaw) ? tv.gimbalYaw : 0;
   const swung = lived ? Math.hypot(gp - st.gimbal[0], gy - st.gimbal[1]) / dt : 0;
-  st.gimbalRate += (swung - st.gimbalRate) * Math.min(1, lived ? dt / 0.03 : 1);
+  st.gimbalRate = held(st.gimbalRate + (swung - st.gimbalRate) * Math.min(1, lived ? dt / 0.03 : 1));
   st.gimbal[0] = gp; st.gimbal[1] = gy;
   i.gimbal = Math.hypot(gp, gy);
   i.gimbalRate = s.throttle > 0.003 ? st.gimbalRate : 0;
@@ -243,6 +267,9 @@ function listen(ctx, owned) {
     if (ra && ra.open > 0.5 && s.ringRange < 9000) {
       if (!st.table) { st.table = airTable(ctx.core); st.airSound = airAt(ctx.core, 0).sound; }
       inRing(cam, s, st.earAt);
+      // The chase view looks at the craft from some way over it, and over the Ring's deck that is over the top of the air until the craft
+      // is nearly down. Its ear goes no higher than the craft: what the plume meets is heard as it meets it.
+      if (ctx.VIEWS[ctx.state.view] === 'chase' && ra.height > 0) st.earAt.h = Math.min(st.earAt.h, Math.max(1.7, ra.height));
       const ear = Math.abs(st.earAt.y) <= RING.width / 2 && st.earAt.h > -1 ? sigmaIn(st.table, st.earAt.h) : 0;
       if (ra.sigma > 0 || ra.nozzleSigma > 0 || ear > 0) {
         i.open = 1;
@@ -275,7 +302,7 @@ function listen(ctx, owned) {
     else went = Math.hypot(cam[0] - st.camWas[0], cam[1] - st.camWas[1], cam[2] - st.camWas[2]);
     st.camWas[0] = cam[0]; st.camWas[1] = cam[1]; st.camWas[2] = cam[2];
     Object.assign(st.earWas, st.earAt);
-    if (lived && ctx.state.view === st.viewBefore && went < 9000 * dt) st.earSpeed += (went / dt - st.earSpeed) * Math.min(1, dt / 0.15);
+    if (lived && ctx.state.view === st.viewBefore && went < 9000 * dt) st.earSpeed = held(st.earSpeed + (went / dt - st.earSpeed) * Math.min(1, dt / 0.15));
     i.earSpeed = i.outside ? st.earSpeed : 0;
     // the ways by the ground or the deck, and by the top of the Ring's air
     if (gives > 0 && Number.isFinite(i.path)) mirrors(i.path, hJet, hEar, top, gives, st.ways); else st.ways.fill(0);
@@ -321,8 +348,8 @@ function listen(ctx, owned) {
   // what heats and cools, and what the load works
   const passed = lived ? dt : 0;
   st.hot = heatOf(st.hot, s.throttle, passed);
-  st.dg += ((lived ? (s.g - st.g) / dt : 0) - st.dg) * Math.min(1, passed / 0.12);
-  st.g = s.g;
+  st.dg = held(st.dg + ((lived ? (s.g - st.g) / dt : 0) - st.dg) * Math.min(1, passed / 0.12));
+  st.g = held(s.g, st.g);
   st.passed = passed;
   return i;
 }
@@ -351,11 +378,25 @@ function landFor(arc, y, h, right, breeze, i) {
   i.breeze = breeze;
 }
 
+// What a craft this near the Ring will be heard in before long, asked for minutes ahead, so that it is there when it is wanted:
+// the answers and the beds of a place are half a second's work, and they are made between frames.
+const NEAR_M = 300000;
+function soon(ctx, i) {
+  if (!(ctx.s.ringRange < NEAR_M) && !(i.onRing > 0)) return;
+  const open = Boolean(ctx.core.ringAir && ctx.core.ringAir.open > 0.5), walk = i.onRing > 0, what = `${open} ${walk}`;
+  if (st.soonFor === what) return;
+  st.soonFor = what;
+  st.engine.soon(open, walk);
+}
+
 // One frame of sound: the mix onto the instrument, and the moments that happened since the last.
 function play(ctx, owned) {
-  const e = st.engine, now = st.ac.currentTime, i = listen(ctx, owned);
+  const e = st.engine, i = listen(ctx, owned);
+  soon(ctx, i);
   if (i.scene > 0.5) e.roomFor(i.scene, i.open > 0.5);
-  if (i.open > 0.5 || i.onRing > 0) e.openAir();
+  if (i.open > 0.5 || i.onRing > 0) e.openAir(i.open > 0.5);
+  bakeSoon();
+  const now = st.ac.currentTime;   // read when whatever had to be built is built: a moment is for now, not for before it
   e.apply(mix(i, st.mix), now);
   const ev = detect(st.memory, ctx.s, st.extra, st.events);
   const dv = detectDeck(st.deckMemory, ctx.core.deck || null, ctx.s, st.work[0], st.work[1], st.deckEvents);
@@ -425,7 +466,7 @@ function needles(ctx) {
 // lifts, the draught at a door, and the walk's moments, each from where it happens. The walk draws its own
 // frames on its own clock (walk-view.js), so this runs beside them, from tick().
 function playWalk(ctx, walk) {
-  const e = st.engine, v = walk.v, o = v.core.o, i = st.inputs, now = st.ac.currentTime;
+  const e = st.engine, v = walk.v, o = v.core.o, i = st.inputs;
   const where = Math.round(o.where), scene = st.scene !== null ? st.scene : WHERE_SCENE[where] ?? 1;
   i.scene = scene;
   i.thr = 0; i.thrRate = 0; i.rho = 0; i.tas = 0; i.mach = 0; i.qbar = 0; i.onGround = 1; i.crashed = 0; i.docked = 1;
@@ -449,6 +490,8 @@ function playWalk(ctx, walk) {
   i.muted = st.wanted ? 0 : 1;
   i.sampleRate = st.ac.sampleRate;
   e.roomFor(scene, open);
+  bakeSoon();
+  const now = st.ac.currentTime;
   e.apply(mix(i, st.mix), now);
   const ev = detectWalk(st.walkMemory, o, st.walkEvents);
   if (!(v.warp > 0 && v.warp <= 2)) return;   // moments are for a clock near real time
@@ -472,7 +515,7 @@ function playWalk(ctx, walk) {
     }
   }
   if (ev.hatch) e.hatch(t, true);
-  if (scene === 1) bells(ctx.s, o.s, o.c, walkersRight(v.look.heading), t); else st.struck = NaN;
+  if (open) bells(ctx.s, o.s, o.c, walkersRight(v.look.heading), t); else st.struck = NaN;
   // the craft beside the walker, cooling
   const lived = st.simT >= 0 ? ctx.s.t - st.simT : 0, passed = lived > 0 && lived <= 1 ? lived : 0;
   st.simT = ctx.s.t;
@@ -499,8 +542,11 @@ function ballSurface(o) {
 // runs beside it, so the sound goes on there. While walking it is the walk's sound; otherwise, if the flight's
 // update() has not run lately, the flight's, heard from the Ring's interior.
 function tick(nowMs) {
-  if (!st.ac || st.ac.state === 'closed') return;
+  if (!st.ac || st.ac.state === 'closed' || st.failed) return;
   requestAnimationFrame(tick);
+  safely(() => beside(nowMs));
+}
+function beside(nowMs) {
   const ctx = st.ctx, walk = ctx.walk, walking = Boolean(walk && walk.v && walk.v.on && walk.v.core);
   if (walking !== st.walking) {   // through the hatch: into the hub, or back aboard
     if (audible() && st.ticked) {   // seen happen, not found so when the sound began
@@ -509,7 +555,8 @@ function tick(nowMs) {
     }
     st.walking = walking;
     st.walkMemory.valid = 0;
-    if (!walking) { st.simT = -1; st.engine && st.engine.forget(); }
+    // back in the flight, whose own update() is on its way: this frame is not one that nobody draws
+    if (!walking) { st.simT = -1; st.updatedAt = nowMs; if (st.engine) st.engine.forget(); }
   }
   st.ticked = true;
   if (!audible()) return;
@@ -629,7 +676,7 @@ export const sound = {
     }
     st.field = ilsGeometry(validateAirport(KDFW), '17C', ctx.START);   // the runway home, for its glide path's needle
     SHARED.want(FIRST_BEDS);
-    if (!st.atOnce) setTimeout(bake, 200);
+    bakeSoon(200);
     for (const type of GESTURES) window.addEventListener(type, gesture, { capture: true, passive: true });
     window.addEventListener('keydown', (e) => {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || (e.target && e.target.tagName === 'INPUT')) return;
@@ -652,6 +699,6 @@ export const sound = {
   update(ctx) {
     if (ctx.walk && ctx.walk.v && ctx.walk.v.on) return;   // the walk draws the frame: it is heard from tick()
     st.updatedAt = ctx.now;
-    if (audible()) play(ctx, false);
+    if (audible()) safely(() => play(ctx, false));
   },
 };

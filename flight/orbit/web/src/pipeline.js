@@ -7,6 +7,7 @@
 
 import * as THREE from 'three';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 
 // What blooms: light above the threshold, and no more of it than CLAMP, so the Sun's disc (thousands
@@ -28,7 +29,7 @@ const BRIGHT = /* glsl */ `
   }
 `;
 
-export const BLOOM = { threshold: 4.0, knee: 4.0, radius: 0.22 };
+export const BLOOM = { threshold: 4.0, knee: 4.0, radius: 0.0, spread: [1.0, 0.75, 0.42, 0.16, 0.05] };   // spread: the shares of its five sizes, close to far: a tight glow, not a halo
 
 // AgX, as three.js has it, with a look: a little more contrast and colour than its base, which is made
 // to keep a hue through any overexposure and leaves a lit Earth and a blue sky grey. Applied in AgX's
@@ -54,8 +55,43 @@ export function agxLook(chunks = THREE.ShaderChunk) {
 // where there is no picture to read back, nothing bends.
 const BENT = /* glsl */ `
   vec2 aside = uBent > 0.5 ? texture2D( tBend, vUv ).xy * vec2( uAspect, 1.0 ) : vec2( 0.0 );
-  gl_FragColor = vec4( texture2D( tDiffuse, clamp( vUv + aside, 0.001, 0.999 ) ).rgb, 1.0 );`;
+  vec3 lit = texture2D( tDiffuse, clamp( vUv + aside, 0.001, 0.999 ) ).rgb;
+  gl_FragColor = vec4( lit, uMark > 0.5 ? clamp( dot( lit, vec3( 0.2126, 0.7152, 0.0722 ) ) * toneMappingExposure * 0.25, 0.0, 1.0 ) : 1.0 );   // for the pass after: how far past white it was`;
 const BEND_DIVIDE = 3;
+
+// The last pass: an edge against something brighter than the screen can show (sunlit white on a black sky, a flame) is a
+// stair, multisampled or not: the samples are averaged before the picture is tone-mapped, and the bright one wins the
+// pixel. So the finished picture is gone over once more, there and nowhere else: the way the edge runs is taken from the
+// brightness round the pixel, and the pixel blended with what lies along that way, never across it (the idea is FXAA's,
+// T. Lottes, 2009; the working is this project's). A thin line, a letter's stroke, a star has the same on both sides of it
+// and is left as it is, to the bit. The first pass leaves in the alpha how far past white each pixel was.
+const SMOOTH = /* glsl */ `
+  uniform sampler2D tDiffuse;
+  uniform vec2 uPixel;
+  varying vec2 vUv;
+  const vec3 LUM = vec3(0.299, 0.587, 0.114);
+  vec2 look(vec2 at) { vec4 t = texture2D(tDiffuse, vUv + at * uPixel); return vec2(dot(t.rgb, LUM), t.a); }
+  void main() {
+    vec4 c = texture2D(tDiffuse, vUv);
+    gl_FragColor = vec4(c.rgb, 1.0);
+    vec2 nw = look(vec2(-1.0, 1.0)), ne = look(vec2(1.0, 1.0)), sw = look(vec2(-1.0, -1.0)), se = look(vec2(1.0, -1.0));
+    if (max(c.a, max(max(nw.y, ne.y), max(sw.y, se.y))) < 0.40) return;
+    float m = dot(c.rgb, LUM), lo = min(min(nw.x, ne.x), min(sw.x, se.x)), hi = max(max(nw.x, ne.x), max(sw.x, se.x));
+    if (hi - lo < 0.25) return;
+    float n = look(vec2(0.0, 1.0)).x, s = look(vec2(0.0, -1.0)).x, w = look(vec2(-1.0, 0.0)).x, e = look(vec2(1.0, 0.0)).x;
+    vec2 slope = vec2((ne.x + 2.0 * e + se.x) - (nw.x + 2.0 * w + sw.x), (nw.x + 2.0 * n + ne.x) - (sw.x + 2.0 * s + se.x));
+    float steep = length(slope);
+    if (steep < 0.8) return;
+    vec2 over = slope / steep;
+    float up = look(over * 1.6).x, down = look(-over * 1.6).x;
+    if (up - down < 0.2 || m > up + 0.06 || m < down - 0.06) return;   // brighter on one side and darker on the other, or it is a line
+    vec2 along = vec2(-over.y, over.x);
+    along /= max(abs(along.x), abs(along.y));
+    vec3 mix_ = (texture2D(tDiffuse, vUv + along * 0.5 * uPixel).rgb + texture2D(tDiffuse, vUv - along * 0.5 * uPixel).rgb) * 0.33
+      + (texture2D(tDiffuse, vUv + along * 1.6 * uPixel).rgb + texture2D(tDiffuse, vUv - along * 1.6 * uPixel).rgb) * 0.17;
+    float l = dot(mix_, LUM);
+    if (l > down - 0.03 && l < up + 0.03) gl_FragColor.rgb = mix_;
+  }`;
 
 export class Pipeline {
   constructor(renderer) {
@@ -71,8 +107,13 @@ export class Pipeline {
     const read = 'gl_FragColor = texture2D( tDiffuse, vUv );';
     if (!this.output.material.fragmentShader.includes(read)) throw new Error('three.js\'s output pass has changed: its alpha cannot be made opaque');
     this.output.material.fragmentShader = this.output.material.fragmentShader.replace(read, BENT)
-      .replace('uniform sampler2D tDiffuse;', 'uniform sampler2D tDiffuse;\nuniform sampler2D tBend;\nuniform float uBent;\nuniform float uAspect;');
-    Object.assign(this.output.material.uniforms, { tBend: { value: null }, uBent: { value: 0 }, uAspect: { value: 1 } });
+      .replace('uniform sampler2D tDiffuse;', 'uniform sampler2D tDiffuse;\nuniform sampler2D tBend;\nuniform float uBent;\nuniform float uAspect;\nuniform float uMark;');
+    Object.assign(this.output.material.uniforms, { tBend: { value: null }, uBent: { value: 0 }, uAspect: { value: 1 }, uMark: { value: 0 } });
+    this.finish = null;    // the finished picture, where the tier smooths its edges, on its way to the screen
+    this.smooth = new FullScreenQuad(new THREE.ShaderMaterial({
+      uniforms: { tDiffuse: { value: null }, uPixel: { value: new THREE.Vector2(1, 1) } }, depthTest: false, depthWrite: false, toneMapped: false,
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: SMOOTH,
+    }));
     this.bend = new THREE.Scene();
     this.bendTarget = null;
     this.eye = null;   // the frame's camera, given afresh each frame by whoever placed what bends light (fx.js)
@@ -106,12 +147,17 @@ export class Pipeline {
       resolveStencilBuffer: false,
     });
     this.target.texture.name = 'orbit.scene';
+    if (quality.edges > 0) {
+      this.finish = new THREE.WebGLRenderTarget(this.width, this.height, { depthBuffer: false });
+      this.finish.texture.name = 'orbit.finish';
+    }
     if (quality.bloom > 0) {
       this.divide = quality.bloomDivide;
       this.bloom = new UnrealBloomPass(new THREE.Vector2(this.width / this.divide, this.height / this.divide), quality.bloom, BLOOM.radius, BLOOM.threshold);
       this.bloom.materialHighPassFilter.fragmentShader = BRIGHT;
       this.bloom.materialHighPassFilter.needsUpdate = true;
       this.bloom.highPassUniforms.smoothWidth.value = BLOOM.knee;
+      this.bloom.compositeMaterial.uniforms.bloomFactors.value = BLOOM.spread;
     }
   }
 
@@ -120,6 +166,7 @@ export class Pipeline {
     this.width = Math.max(1, Math.floor(width));
     this.height = Math.max(1, Math.floor(height));
     if (this.target) this.target.setSize(this.width, this.height);
+    if (this.finish) this.finish.setSize(this.width, this.height);
     if (this.bloom) this.bloom.setSize(this.width / this.divide, this.height / this.divide);
     if (this.bendTarget) this.bendTarget.setSize(Math.max(1, Math.floor(this.width / BEND_DIVIDE)), Math.max(1, Math.floor(this.height / BEND_DIVIDE)));
   }
@@ -164,8 +211,16 @@ export class Pipeline {
     u.tBend.value = bent ? this.bendTarget.texture : null;
     u.uAspect.value = this.height / this.width;
     if (this.bloom) this.bloom.render(r, null, this.target, 0, false);
-    this.output.render(r, null, this.target);
+    u.uMark.value = this.finish ? 1 : 0;
+    this.output.renderToScreen = this.finish === null;
+    this.output.render(r, this.finish, this.target);
     r.setRenderTarget(null);
+    if (this.finish) {
+      const m = this.smooth.material.uniforms;
+      m.tDiffuse.value = this.finish.texture;
+      m.uPixel.value.set(1 / this.width, 1 / this.height);
+      this.smooth.render(r);
+    }
   }
 
   // Bytes of the targets this holds, for the page's report.
@@ -174,6 +229,7 @@ export class Pipeline {
     const px = this.width * this.height;
     const samples = Math.max(1, this.target.samples);
     let b = px * 8 + (samples > 1 ? px * samples * (8 + 4) : px * 4);   // resolved colour; multisampled colour and depth-stencil
+    if (this.finish) b += px * 4;
     if (this.bendTarget) b += this.bendTarget.width * this.bendTarget.height * 8;
     if (this.bloom) {
       let w = this.width / this.divide / 2, h = this.height / this.divide / 2;
@@ -185,9 +241,11 @@ export class Pipeline {
 
   dispose() {
     if (this.target) this.target.dispose();
+    if (this.finish) this.finish.dispose();
     if (this.bloom) this.bloom.dispose();
     if (this.bendTarget) this.bendTarget.dispose();
     this.target = null;
+    this.finish = null;
     this.bloom = null;
     this.bendTarget = null;
     this.divide = 1;

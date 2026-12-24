@@ -22,13 +22,19 @@ export function deckUniforms() {
 }
 
 export const LAMP_LEVELS = /* glsl */ `
+  #ifndef DAY_SAID
+  #define DAY_SAID
+  uniform float uDay;          // 0 while no Sun can reach the deck at all: then nothing is asked about it, and it is night there
+  #endif
+  // the deck's evening: the open Ring's own (ring-light.js, dusk), and night while the Earth is between it and the Sun
+  float deckDusk(float sunUp) { return uDay > 0.5 ? dusk(sunUp) : 1.0; }
   uniform vec3 uPad;
   uniform vec4 uYours;
   uniform float uBeat;
   const vec3 LAMP_FLOOD = vec3(${LIGHT.pad.map(f).join(', ')});           // the pads' floods
   const vec3 LAMP_YOURS = vec3(0.32, 1.0, 0.5), LAMP_OTHER = vec3(0.42, 0.62, 1.0), LAMP_WHITE = vec3(1.0, 0.93, 0.8), LAMP_BLUE = vec3(0.07, 0.2, 1.0), LAMP_TAXI = vec3(0.1, 0.85, 0.34);
   float padS(float k) { return (k - ${f((PADS.length - 1) / 2)}) * ${f(PADS.length > 1 ? PADS[1] - PADS[0] : 0)}; }
-  // The thread's light at s: a run of light from the deck's end up to the pad that is yours, every ${f(RUN.every)} s.
+  // The thread's light at s: a run of light from the deck's end up to the pad that is yours, over and over.
   float runAt(float s) {
     float to = padS(uYours.x) + 33.0, head = ${f(HALF_S)} - fract(uBeat / ${f(RUN.every)}) * ${f(RUN.every * RUN.speed)}, behind = s - head;
     if (s < to) return 0.0;
@@ -66,7 +72,7 @@ const VERTEX = /* glsl */ `
   void main() {
     vec3 p = position, up = upAt(p);
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
-    float d = max(length(mv.xyz), 0.3), kind = aLamp.x, night = dusk(wallReach(p, HALF), dot(up, uSun));
+    float d = max(length(mv.xyz), 0.3), kind = aLamp.x, night = deckDusk(dot(up, uSun));
     vec3 light;
     float size = aLamp.w, low = clamp(dot(normalize(uEye - p), up), 0.0, 1.0);
     if (kind < 6.5) {
