@@ -33,9 +33,16 @@ try {
     for (let n = 0; n < 9000 && Math.abs(noon() - sun) > 0.02; n++) core.step(1);   // the wheel turned until the light is right
     const read = core.read.bind(core), sigmaAt = (h) => Rehearsal.airAt(core, h).sigma, t = moment.startsWith('t') ? Rehearsal.LAND.touchAt() + Number(moment.slice(1)) : Number(moment);
     core.read = () => { read(); Rehearsal.overlay(core, Rehearsal.rehearse(t, { sigmaAt, solver: true, hand, off: hand ? (x) => ({ gs: 6 * Math.sin(x / 8), loc: -8 * Math.sin(x / 11), fast: 2 }) : null })); return core.s; };
+    window.before = () => {   // what came before the moment, for the pictures of who held it up and of the ways given up
+      const a = o.ctx.autoland, now = core.s.t;
+      a.heldBy.clear();
+      a.ways.clear();
+      for (let x = 0; x <= t; x += 0.1) { const r = Rehearsal.rehearse(x, { sigmaAt, solver: true }); a.heldBy.see(r.autoland); if (t - x < 3) a.ways.see({ madeWay: r.autoland.way }, r.autoland, now - (t - x)); }
+    };
     o.state.view = o.ctx.VIEWS.indexOf(view === 'deck' ? 'from the Ring' : view);
   }, { sun: Number(opt.sun), hand: !!opt.hand, view: opt.view, moment });
   await p.waitForFunction(() => window.orbitSketch.ctx.autoland.share === 1 && window.orbitSketch.ctx.autoland.shown === 1 || window.orbitSketch.core.deck.onDeck > 0.5, null, { timeout: 120000 });
+  await p.evaluate(() => window.before());
   await p.evaluate(() => new Promise((done) => { let k = 5; const f = () => (--k > 0 ? requestAnimationFrame(f) : done(true)); requestAnimationFrame(f); }));
   await p.evaluate(() => { document.getElementById('say').textContent = ''; });
   await p.screenshot({ path: out, timeout: 240000 });
