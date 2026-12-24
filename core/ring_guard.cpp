@@ -775,6 +775,9 @@ bool ringGuardHas(const State& s) {
     return d < NEAR_M || d < NEAR_M + std::fmin((followed(s, norm(u)) > COAST_S ? FAR_S : COMING_S) * std::fmax(0.0, -dot(p, u) / d), 300000.0);
 }
 
+// Whether a crew called now by the pilot would wait for the craft until the guard has brought it to order (ringGuardPilot).
+bool ringGuardHolds(const State& s) { return s.guard.on && s.guard.minds == 1 && !s.crashed && !s.dock.held && ringGuardHas(s) && !orderly(s); }
+
 void ringGuardPilot(State& s, const Local& L, double* throttle) {
     GuardState& k = s.guard;
     RingGuardState& r = s.ringGuard;
