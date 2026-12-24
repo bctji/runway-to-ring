@@ -28,6 +28,7 @@ export const score = {
       Object.assign(b, { type: 'button', id: 'btn-music', textContent: 'MUSIC', title: 'A quiet score, composed as the flight goes (Shift-Y)' });
       b.dataset.cmd = 'music';
       b.addEventListener('click', (e) => { ctx.input.commands.push('music'); e.stopPropagation(); });
+      b.hidden = typeof matchMedia === 'function' && matchMedia('(pointer: coarse) and (max-width: 620px)').matches;   // a phone held up has no room for one more: there the tour has it, and ?music
       (beside ? beside.parentNode : grid).insertBefore(b, beside ? beside.nextSibling : null);
       this.button = b;
     }
