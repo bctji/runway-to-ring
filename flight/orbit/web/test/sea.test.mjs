@@ -9,7 +9,7 @@ import { execSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { FANS, GREAT, GULF, LEVEL, REACH, SEA_OUT, SEA_WAVES, WAVE, apartAt, fanFor, frameAt, heightAt, onLevel, phasesAt, ringAt, ripples, shareAt } from '../src/sea-level.js';
+import { FANS, GREAT, GULF, LEVEL, TO_SHORE, REACH, SEA_OUT, SEA_WAVES, WAVE, apartAt, fanFor, frameAt, heightAt, onLevel, phasesAt, ringAt, ripples, shareAt } from '../src/sea-level.js';
 import { RE, add, dot, scale, siteAxes, sub } from '../src/frames.js';
 import { BOX, KIND, RIG, RIG_OUT, boxesOf, platform, skySeen } from '../src/rig-shape.js';
 
@@ -50,6 +50,28 @@ test('the height the page works out is the one the core is solid at', { skip: no
   }
   assert.ok(worst < 1e-6, `they part by ${worst} m`);
   assert.ok(high > 2 && partly > 500, `${high} m at the most, ${partly} places where it dies away: the test asks little`);
+});
+
+test('and with the great wave on it, all the way in to the shore', { skip: noCore }, async () => {
+  const { m, waves } = await core(), r = dice(5), said = [];
+  assert.equal(m._oc_wave(40), 1);
+  const out = () => { const p = m._oc_sea_out() / 8; return Object.fromEntries(SEA_OUT.map((n, i) => [n, m.HEAPF64[p + i]])); };
+  for (const until of [35, 60, 600, 1100, 1300, 1500]) {   // s of the flight: at the platform, on its way, steepening, breaking, on the beach
+    let k = out();
+    while (m.HEAPF64[m._oc_out() / 8] < until - 0.01) m._oc_step(50);
+    k = out();
+    const t = m.HEAPF64[m._oc_out() / 8];
+    let worst = 0, high = 0;
+    for (let i = 0; i < 3000; i++) {
+      const along = k.waveCrest + (r() - 0.45) * 4500, aside = (r() - 0.5) * 24000, x = along * TO_SHORE[0] + aside * TO_SHORE[1], y = along * TO_SHORE[1] - aside * TO_SHORE[0], h = m._oc_sea_level_at(x, y, t);
+      worst = Math.max(worst, Math.abs(h - heightAt(waves, x, y, t, 0, k)));
+      high = Math.max(high, h);
+    }
+    said.push(`${until} s: ${(k.waveCrest / 1000).toFixed(1)} km, ${high.toFixed(0)} m high`);
+    assert.ok(worst < 1e-6, `at ${until} s they part by ${worst} m`);
+    assert.ok(high > 10, `${high} m: no wave there`);
+  }
+  console.log(`  ${said.join('; ')}`);
 });
 
 test('the phases under the eye give the same sea at a place reckoned from there', { skip: noCore }, async () => {
@@ -136,7 +158,8 @@ test('the platform one sees is the one the core is solid at: nothing of it above
     console.log(`  gone ${gone}, fine ${fine}: ${(S.index.length / 3)} triangles; the furthest corner ${far.toFixed(2)} m out of every box, at ${who.map((v) => v.toFixed(1))}; ${on} of ${S.at.length / 3} over half a metre`);
     const rails = 7;   // the rails, dishes and stairs, which break and bruise nobody
     assert.ok(far < rails, `gone ${gone}, fine ${fine}: ${far.toFixed(2)} m out of every box at ${who.map((v) => v.toFixed(1))}`);
-    assert.ok(on < 0.03 * S.at.length / 3, `gone ${gone}, fine ${fine}: ${on} of ${S.at.length / 3} corners stand out of the boxes`);
+    assert.ok(on < (gone ? 0.1 : 0.03) * S.at.length / 3,   // what the wave leaves is bent
+       `gone ${gone}, fine ${fine}: ${on} of ${S.at.length / 3} corners stand out of the boxes`);
     if (!gone) there.forEach((b, k) => assert.ok(filled[k][1] > b.y1 - 2.6 && filled[k][0] < Math.max(b.y0, 0) + 2.6, `box ${k} (${b.kind}) is drawn from ${filled[k][0].toFixed(1)} to ${filled[k][1].toFixed(1)}, and is solid from ${b.y0} to ${b.y1}`));
     assert.ok(skySeen(S, boxes, 6).every((v) => v >= 0 && v <= 1));
   }
@@ -168,13 +191,22 @@ test('in the page: the shader\'s water is the core\'s, it is drawn over the Gulf
       for (let i = 0; i < 200; i++) at.push([Math.cos(i * 2.4) * i * i * 0.3, Math.sin(i * 2.4) * i * i * 0.3]);
       const drawn = sea.drawn(ctx, at), t = c.s.t, core = at.map((a) => c.m._oc_sea_level_at(sea.at[0] + a[0], sea.at[1] + a[1], t));
       const worst = Math.max(...drawn.map((h, i) => Math.abs(h - core[i]))), tall = Math.max(...core);
+      // and the great wave, on its way past the platform
+      sea.letGo(ctx, 40);
+      c.step(50 * 38);
+      sea.update(ctx);
+      const by = [], W = [0.6427876, -0.7660444];   // the way the wave comes from, east and north
+      for (let i = 0; i < 300; i++) { const s = 100 + (i - 150) * 12, a = ((i * 37) % 200) * 40 - 4000; by.push([W[0] * s - W[1] * a - sea.at[0], W[1] * s + W[0] * a - sea.at[1]]); }
+      const up_ = sea.drawn(ctx, by), t2 = c.s.t, solid = by.map((a) => c.m._oc_sea_level_at(sea.at[0] + a[0], sea.at[1] + a[1], t2)), great = Math.max(...up_.map((h, i) => Math.abs(h - solid[i]))), crest = Math.max(...solid), ridge = sea.water.ridge.visible;
       // the eye put into a wave is lifted out of it
       const P = [c.s.siteE, c.s.siteN, c.s.siteU], up = [P[0], P[1], P[2] + 6371000], r = Math.hypot(...up), n = up.map((v) => v / r), down = P.map((v, i) => v - n[i] * (c.s.alt + 4));
       const pose = sea.pose(ctx, { eye: down, target: P, up: n }, { up: n }), e = pose.eye, over = Math.hypot(e[0], e[1], e[2] + 6371000) - 6371000 - sea.under(ctx, e);
-      return { worst, tall, over, visible: sea.water.mesh.visible, parent: sea.water.mesh.parent === ctx.near };
+      return { great, crest, ridge, rig: Boolean(sea.rig && sea.rig.group.visible && sea.rig.group.parent === ctx.near), worst, tall, over, visible: sea.water.mesh.visible, parent: sea.water.mesh.parent === ctx.near };
     });
     assert.ok(seen.worst < 0.02, `the shader's height is off the core's by ${seen.worst} m`);
     assert.ok(seen.tall > 1, `${seen.tall} m: a flat sea`);
+    assert.ok(seen.great < 0.05 && seen.crest > 100 && seen.ridge, `the shader's great wave, ${seen.crest} m, is off the core's by ${seen.great} m`);
+    assert.ok(seen.rig, 'the platform is not drawn');
     assert.ok(seen.visible && seen.parent, 'it is not drawn');
     assert.ok(seen.over > 1.5 && seen.over < 1.8, `the eye is ${seen.over} m over the water`);
     const home = await p.evaluate(async () => { const o = window.orbitSketch; o.command('scene-runway'); for (let i = 0; i < 3; i++) await new Promise((done) => requestAnimationFrame(done)); return o.ctx.sea.water.mesh.visible; });
