@@ -87,6 +87,7 @@ const SceneView SCENE_VIEWS[] = {
     {View::Chase, PI_D, 0.16, 62, false},    // on a pad
     {View::Chase, 0.55, 0.18, 80, false},    // coming home
     {View::Chase, 0, 0.37, 62, true},        // the tank dry: high enough to see the runway over the fins, all the way down
+    {View::Chase, 0, 0.2, 70, false},        // into the Range
 };
 static_assert(sizeof SCENE_VIEWS / sizeof SCENE_VIEWS[0] == OC_SCENE_COUNT, "a view for each start point");
 
