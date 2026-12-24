@@ -7,7 +7,7 @@ import { AUTO } from './core.js';
 import { add, cross, dot, length, scale, sub, unit } from './frames.js';
 import { coach } from './hud.js';
 
-export const HANDS = { calm: 0, free: 1 };   // orbit_tv.h's OC_HANDS_*
+export const HANDS = { core: 0, free: 1, calm: 2 };   // orbit_tv.h's OC_HANDS_*: the core's own, which nobody asked for; and the page's two, its calm the core's easy
 
 // ---- the switch ---------------------------------------------------------------------------------------------
 
@@ -20,6 +20,10 @@ export function wantedHands(query, kept, touch = false) {
   const said = ['free', 'calm'].includes(asked) ? asked : ['free', 'calm'].includes(kept) ? kept : touch ? 'calm' : 'free';
   return HANDS[said];
 }
+
+// The hands a flight is given: the pilot's choice; but the challenge that glides home on a dry tank is a landing from first to
+// last, its marks set with calm ones, and begins with them. asked: they have said since it began what they want in it.
+export const handsFor = (want, challenge, asked = false) => (challenge === 'glide' && !asked ? HANDS.calm : want);
 
 export const SWITCHED = {
   [HANDS.free]: 'Free hands: loops, rolls, stalls, all of it',
