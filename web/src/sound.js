@@ -14,6 +14,7 @@ import { AIR_TOP_M, airAt, airTable, sigmaIn } from './ring-air.js';
 import { LAND_PLAN, landHeard, newPlace } from './sound-land.js';
 import { lifeHeard, newLife, ringLife, sunAt } from './sound-life.js';
 import { handsOf, newHands, needleOf, newWatch, watchFor } from './sound-alerts.js';
+import { goingBy, newBy } from './sound-nerve.js';
 import { rng } from './sound-beds.js';
 import { joinSound, joined, onJoin, taken } from './sound-bus.js';
 import { CUES, Engine, FIRST_BEDS, SHARED, fin } from './sound-engine.js';
@@ -73,6 +74,7 @@ const st = {
   wind: { hard: 0, breaths: 0, beats: 0 }, breathAt: 0, heartAt: 0,   // a walker's own breath and heart, and when the next is due
   saidTill: 0,          // the craft is speaking to its pilot until then
   hands: newHands(),    // the guard's (sound-alerts.js)
+  by: newBy(),          // what goes by (sound-nerve.js)
   watch: newWatch(), needle: { deck: null, tv: null, dots: NaN }, field: null,
   random: rng(0x50),   // what varies from one moment to the next, the same in every run
 };
@@ -350,6 +352,8 @@ function listen(ctx, owned) {
   i.barrier = taken('transonic') || ctx.boom ? 0 : 1;
   const g = handsOf(owned ? null : ctx.core.guard, piloted(ctx, i), st.hands, dt < 0 || dt > 1);   // the guard's two, not the pilot's
   i.hands = g.level; i.handsLow = g.low; i.handsHigh = g.high;
+  const by = goingBy(owned ? null : ctx.core.nerve, ctx.camera && ctx.camera.matrixWorldInverse ? ctx.camera.matrixWorldInverse.elements : null, st.ac.currentTime, st.by);
+  i.byGap = by.gap; i.byPast = by.past; i.byPan = by.pan;
   i.warp = owned ? 1 : ctx.state.running ?? ctx.state.warp;   // as it runs: a part of the page may hold the time back
   i.skipping = ctx.state.skipping ? 1 : 0;
   i.volume = st.volume;
@@ -461,7 +465,15 @@ function play(ctx, owned) {
   if (st.random() < creakRate(ctx.s.g, st.dg) * st.passed && !(ctx.s.onGround > 0.5)) e.creak(t, Math.min(1, 0.25 + 0.12 * Math.abs(ctx.s.g) + 0.1 * Math.abs(st.dg)));
   if (i.open > 0.5) { bells(ctx.s, st.earAt.arc, st.earAt.y, st.right, t); calls(t, Math.min(0.1, Math.max(0, ctx.dt || 0))); }
   else st.struck = NaN;
-  if (st.hands.said) e[st.hands.said](t);
+  if (st.by.whip > 0) e.whip(t, st.by.whip, st.by.pan);
+  if (st.hands.said) {
+    e[st.hands.said](t);
+    if (piloted(ctx, i)) {   // everything stops for a breath, drawn in as the guard takes the craft; and let go as it gives it back
+      const caught = st.hands.said === 'caught';
+      e.breathe(t + (caught ? 0.02 : 0.12), caught, caught ? 1 : 0.85, caught ? 0.45 : 1.2, e.ui);
+      if (caught) e.duck({ t, depth: 14, attack: 0.05, hold: 0.55, release: 1.1 });
+    }
+  }
   const said = watchFor(st.watch, ctx.s, needles(ctx), piloted(ctx, i) && !st.hands.held);   // the guard has it: no use telling the pilot
   if (said) { e.speak(t, said); st.saidTill = now + 1.8; }
   others(ctx, false);

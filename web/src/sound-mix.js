@@ -81,8 +81,11 @@ export const LEVEL = {
   rush: 0.1,           // a lift's car at its cruise: the air in the tube, the rails
   lift: 0.12,          // a spoke's lift, moving: its motor, aboard the car
   hands: 0.3,          // the guard about to take the craft: its two notes, as they meet
+  by: 2.4,             // something solid going by, a hand's breadth off: over the drive itself, which it throws back in one's face
 };
 
+export const NEAR_BY = 9;          // m from a wall at which what it throws back is not half of what it would be at none (chosen)
+export const BAY_M = 7;            // m from one pillar of it to the next (chosen: a street's bays are six to nine)
 export const EDGE_M = 0.012;       // m: how thick a probe on the craft's nose is (chosen)
 export const Q_REF = 36600;        // Pa: the ascent's highest dynamic pressure (flight/orbit/README.md)
 export const HEAT_REF = 5.0e5;     // W/m2: a returning orbiter's peak, to which the plasma is scaled
@@ -293,6 +296,7 @@ export function newInputs() {
     canal: 0,        // 0..1, the roofed band's canal, as heard from here (canalHeard)
     canalPan: 0,     // -1..1, from which side
     draught: 0,      // 0..1, the wind at an open lift door, as near it as the ear is
+    byGap: 999, byPast: 0, byPan: 0,   // the nearest solid thing: m off, m/s past it, and on which side (sound-nerve.js)
     hands: 0, handsLow: 196, handsHigh: 441,   // the guard's two notes: 0..1, and Hz (sound-alerts.js, handsOf)
     warp: 1,         // the clock's rate
     skipping: 0,
@@ -310,7 +314,7 @@ export const MIX_KEYS = [
   'leaves', 'leavesPan', 'water', 'waterPan', 'falls', 'fallsPan', 'town', 'townPan', 'tram', 'tramPan', 'tramRate', 'launch', 'launchPan', 'crickets', 'wheel', 'turning', 'place', 'placeAboard',
   'hullView', 'cabinView', 'jetAboard', 'skinAboard', 'hullAir', 'cabinAir', 'out', 'outX', 'outY', 'outZ', 'knocksAir', 'outDelay', 'outHz',
   'floorOut', 'floorDelay', 'skyOut', 'skyDelay', 'hall', 'hallOut', 'hallAboard',
-  'hands', 'handsLow', 'handsHigh', 'ring', 'life', 'master', 'ui',
+  'by', 'byLate', 'byBeat', 'byDeep', 'byPan', 'byHz', 'byRate', 'hands', 'handsLow', 'handsHigh', 'ring', 'life', 'master', 'ui',
 ];
 
 export function newMix() {
@@ -507,6 +511,18 @@ export function mix(i, out) {
   out.place = there && (outside || land) ? rEar * hushed : 0;
   out.placeAboard = there && flight && !outside ? WALL.place * rSkin * hushed : 0;
   out.ring = inRing ? 1 : 0;
+
+  // Something solid going by, near: the craft's own noise thrown back from it, on its side, late by the way there and back, which grows as the
+  // craft gets away from its own sound and past Mach 1 is not made at all; and beaten by what the thing is made of, its floors and its windows, as fast as they go by
+  const off = Math.max(0, Number.isFinite(i.byGap) ? i.byGap : 999), past = num(i.byPast), sub = 1 - mach * mach;
+  const nearBy = flight && !grounded && off < 60 && sub > 0.02 ? Math.pow(NEAR_BY / (NEAR_BY + off), 1.2) * smooth(60, 42, off) : 0;
+  out.by = LEVEL.by * (outside ? 1.3 : 1) * nearBy * Math.min(1, Math.hypot(Math.pow(thr, 0.8) * rJet, 1.2 * Math.sqrt(qn))) * smooth(20, 80, past);
+  out.byLate = clamp((2 * off) / (c * Math.sqrt(Math.max(0.02, sub))), 0.003, 0.4);
+  out.byBeat = clamp(past / BAY_M, 0, 60);
+  out.byDeep = 0.9 / (1 + (off / 14) ** 2);
+  out.byPan = 0.85 * clamp(num(i.byPan), -1, 1);
+  out.byHz = (outside ? 9000 : 4500) * Math.sqrt(12 / (12 + off));
+  out.byRate = 0.75 + 0.5 * Math.min(1, past / 200);
 
   // the guard's hands, closing: only at a clock near real time, as the moments are
   out.hands = flight && num(i.warp) > 0 && num(i.warp) <= 2 && !(num(i.skipping) > 0.5) ? LEVEL.hands * sat(num(i.hands)) * alive : 0;
