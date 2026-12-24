@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { BOOM_OUT, EARS, EAR_OUT, KIND, ears } from '../src/boom-hud.js';
 import {
   CALM, Flown, GAP, LENGTH, LET_GO, MODES, NEAR_AT, NOSE, NearShocks, SECTIONS, SHAKE_MOST, SHOCKS, SPECKS, TABLE, TAIL, airOf, airy, blowOf, boomLines, condense, discOf, draw, flashOf, floorUnder, footOf, frontGrid, gone, grown, grownBy, hides, holds, indexStep, j1,
-  machWords, mistTable, nearShocks, reach, ringOf, scatter, sections, shake, shellOf, shockOf, shudder, spread, strikes, water,
+  machWords, mistTable, nearShocks, reach, ringOf, scatter, sections, shake, shellOf, shockOf, shudder, spread, strikes, water, lampsOf,
 } from '../src/boom-math.js';
 import { Core, START } from '../src/core.js';
 import * as S from '../src/craft-shape.js';
@@ -162,6 +162,20 @@ test('the shells: two, from the nose and the tail, a third to half a second apar
   for (const a of [295, 340]) for (const t of [0.1, 0.5, 1, 1.5]) assert.ok(Math.abs(shellOf(t, a).r / (a * t) - 1) < 1e-12);
   assert.ok(shellOf(1, 310).r > 300 && shellOf(1, 310).bend > 0.1 && shellOf(0.2, 310).k > shellOf(1, 310).k && shellOf(1.95, 310).k === 0 && shellOf(0, 310).k === 0 && shellOf(0.5, 310, 0).bend === 0);
   assert.ok(shudder(0) === 0 && shudder(0.095) > 0.8 && shudder(0.2) > shudder(0.095) && shudder(0.2) < 2, `a tenth of a g is drawn as ${shudder(0.1).toFixed(2)}`);
+});
+
+test('the moment is lit by the hour: white at noon, gold at sunrise and nowhere brighter than noon has it; and what blinds is less in the dark, and never nothing', () => {
+  // the scene's own lights as the page had them on 2026-12-24: over Dallas 6.7 km up at the core's hour; at sunrise up there, and on the runway; and none
+  const noon = lampsOf([4.18, 4.106, 3.968], [0.135, 0.18, 0.28], [0.428, 0.407, 0.257], Math.sin(38 / 57.3)), high = lampsOf([3.135, 2.325, 1.155], [0.049, 0.057, 0.079], [0.026, 0.024, 0.016], Math.sin(1.3 / 57.3));
+  const field = lampsOf([0.58, 0.188, 0.014], [0.211, 0.242, 0.335], [0.033, 0.034, 0.029], Math.sin(1 / 57.3)), night = lampsOf([0, 0, 0], [0.004, 0.004, 0.006], [0.001, 0.001, 0.001], -0.5);
+  const all = (l) => l.light.map((x, i) => x + l.sky[i]), most = Math.max(...all(noon)), grey = (c) => c.every((x) => Math.abs(x / c[0] - 1) < 0.1);
+  assert.ok(grey(all(noon)) && grey(noon.glare) && Math.abs(noon.glare[0] - 1) < 0.03, `noon is white: ${all(noon)}, ${noon.glare}`);
+  for (const [name, l] of Object.entries({ high, field })) {
+    const [r, g, b] = l.light;
+    assert.ok(r > 1.2 * g && g > 1.2 * b && Math.max(...all(l)) < most && r > 0.6, `${name}: the Sun's part of it is not gold, or it burns out, or is lost: ${l.light}`);
+    assert.ok(l.glare[0] < 0.7 && l.glare[0] > 0.2 && l.glare[2] < 0.95 * l.glare[0], `${name}: as blinding as noon, or as cold: ${l.glare}`);
+  }
+  assert.ok(night.glare.every((x) => x >= 0.099 && x < 0.2) && all(night).every((x) => Number.isFinite(x) && x >= 0 && x < 0.05), `night: ${night.glare}, ${all(night)}`);
 });
 
 test('the drops grow by what diffuses to them, take no more than there is, and bend the light as their size says', () => {

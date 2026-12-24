@@ -277,6 +277,16 @@ export function clingOf(since, air = 1) {
 }
 // The flash: as the cloud lets go it is lit through from inside, two frames of it hard and the rest gone in a quarter of a second.
 export const flashOf = (since) => (since < 0 ? 0 : 7 * Math.exp(-since / 0.055) + 1.6 * Math.exp(-since / 0.16));
+// What the Sun and the sky throw on a white cloud, and what is blinding there. sun, sky, ground: the colours of the lights the scene has
+// (main.js; linear, and as strong as they are); sunUp: the sine of the Sun's height. A low Sun counts for rather more than it is where it is
+// weak, down by the ground (chosen), and nowhere for so much that the cloud loses its colour and its folds. glare is what white is for the
+// flash and the blows: 1 by noon's light; less, and warmer, the darker it is round about, for the eye has opened to that; never nothing.
+export function lampsOf(sun, sky, ground, sunUp) {
+  const mean = (c) => (c[0] + c[1] + c[2]) / 3, low = 1 - smooth(0.03, 0.30, sunUp), most = Math.max(...sun, 1e-6);
+  const light = sun.map((x) => x * Math.min(0.6 + 1.5 * low, (2.6 - 0.8 * low) / most)), round = sky.map((x, i) => 1.7 * x + 0.16 * ground[i]);
+  const k = clamp(Math.min(((mean(light) + mean(round)) / 2.8) ** 0.7, Math.sqrt((mean(sky) + mean(ground)) / 0.56)), 0.10, 1), warm = 0.3 * smooth(0, 0.05, light[0]);
+  return { light, sky: round, glare: light.map((x) => k * (1 - warm + (warm * x) / Math.max(light[0], 1e-6))) };
+}
 // How much of all this the air has in it: none where it is too thin to be flown in, less high up.
 export const airOf = (qbar, height) => smooth(1500, 9000, qbar) * (1 - 0.25 * smooth(4000, 11000, height)) * (1 - smooth(14000, 21000, height));
 // How hard the picture shakes, g as the shake counts them, for the core's own buffet of g: a tenth of a g is felt in the seat and
