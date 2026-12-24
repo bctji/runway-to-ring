@@ -12,16 +12,18 @@ import { shafts, spray } from './ring-deck-haze.js';
 import { BEAT, MovingLamps, deckUniforms, lampPoints } from './ring-deck-lamps.js';
 import { Life } from './ring-deck-life.js';
 import { bakeDeck, bakeMast } from './ring-deck-light.js';
+import { Mirror } from './ring-deck-mirror.js';
 import { SIGNAL, WALK_MAST, inRing, onDeck } from './ring-deck-plan.js';
 import { Shade } from './ring-deck-shade.js';
 import { wallsMesh } from './ring-deck-walls.js';
 
-// What each graphics tier (quality.js) draws of it. lit, mast: the light's maps, samples; shade: the Sun's shadows' map, 0 for none.
+// What each graphics tier (quality.js) draws of it. lit, mast: the light's maps, samples; shade: the Sun's shadows' map, 0 for none; mirror: the size,
+// as a share of the picture's, of what the plating mirrors (ring-deck-mirror.js), and how many samples it takes of it.
 export const DECK_TIERS = {
   low: { level: 0, lit: [512, 340], mast: 96, shade: 0 },
   medium: { level: 1, lit: [1024, 684], mast: 192, shade: 1024 },
-  high: { level: 2, lit: [2048, 1366], mast: 256, shade: 2048 },
-  ultra: { level: 3, lit: [2048, 1366], mast: 384, shade: 4096 },
+  high: { level: 2, lit: [2048, 1366], mast: 256, shade: 2048, mirror: 0.5, taps: 8 },
+  ultra: { level: 3, lit: [2048, 1366], mast: 384, shade: 4096, mirror: 0.75, taps: 12 },
 };
 
 function map(bytes, w, h, { mips = true, anisotropy = 1, one = false } = {}) {
@@ -60,7 +62,7 @@ export class FlightDeck {
       uFire: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 1e6, 0, 1)) }, uFireLight: { value: [0, 1, 2].map(() => new THREE.Vector3()) },
       uHot: { value: new THREE.Vector2() }, uWet: { value: this.open ? 1 : 0 }, uPlates: { value: null },
     };
-    this.pixel = { uPixelRatio: pixelRatio, uPixel: { value: 0.0015 } };
+    this.pixel = { uPixelRatio: pixelRatio, uPixel: { value: 0.0015 }, uMirrored: { value: 0 } };
     const uniforms = { ...this.light, ...this.deck };
     this.shade = q.shade ? new Shade(q.shade, uniforms) : null;
     if (this.shade) this.shade.clear();
@@ -77,6 +79,14 @@ export class FlightDeck {
     this.strike = { uStrike: { value: new THREE.Vector4(0, 0, 0, 0) }, uSteam: { value: new THREE.Vector4(0, 0, 0, 0) } };
     this.air = this.open ? [...(q.level ? [shafts(uniforms, q.level)] : []), spray(uniforms, this.strike, q.level)] : [];
     if (this.air.length) this.group.add(...this.air);
+    if (q.mirror) {
+      this.mirror = new Mirror(q.mirror);
+      const m = this.floor.material;
+      m.uniforms = { ...m.uniforms, ...this.mirror.uniforms };
+      Object.assign(m.defines, { MIRROR: 1, TAPS: q.taps });
+      for (const o of [this.things, this.points, this.moving.points]) this.mirror.mark(o);
+      this.mirror.mark(this.life.group, [this.life.darks.mesh]);
+    }
     this.inverse = new THREE.Matrix4();
     this.eye = new THREE.Vector3(0, 0, 0);
     this.ahead = new THREE.Vector3(1, 0, 0);
@@ -84,7 +94,19 @@ export class FlightDeck {
     // placed the Ring; three.js calls this first of all in a render. The camera is known from the frame before.
     const own = this.group.updateMatrixWorld.bind(this.group);
     this.group.updateMatrixWorld = (force) => { own(force); this.see(); };
-    this.floor.onBeforeRender = (renderer, scene, camera) => { this.camera = camera; const t = renderer.getRenderTarget(), h = t ? t.height : renderer.domElement.height; if (camera.isPerspectiveCamera) this.pixel.uPixel.value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / Math.max(1, h); };
+    this.floor.onBeforeRender = (renderer, scene, camera) => { this.camera = camera; const t = renderer.getRenderTarget(), h = t ? t.height : renderer.domElement.height; if (camera.isPerspectiveCamera) this.pixel.uPixel.value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / Math.max(1, h);
+      if (this.mirror && this.due) { this.due = false; this.mirror.draw(renderer, scene, camera, this.group, Math.abs(this.deck.uCraft.value.y) < 1e4 ? this.deck.uCraft.value : null, (eye) => this.mirrored(eye)); }   // once a frame, whichever slice of it comes first
+    };
+  }
+
+  // The deck's shaders told that they draw for the mirror: whose eye, and how fine; returns what tells them again of the picture.
+  mirrored(eye) {
+    const L = this.light.uEye.value, P = this.pixel, was = [L.clone(), P.uPixel.value, P.uPixelRatio.value];
+    L.copy(eye);
+    P.uPixel.value /= this.q.mirror;
+    P.uPixelRatio.value *= this.q.mirror;
+    P.uMirrored.value = 1;
+    return () => { L.copy(was[0]); P.uPixel.value = was[1]; P.uPixelRatio.value = was[2]; P.uMirrored.value = 0; };
   }
 
   // The eye and where it looks, in the Ring's frame.
@@ -147,6 +169,7 @@ export class FlightDeck {
 
   // The Sun's shadows, drawn before the picture is: only by day, and only from where the deck is seen.
   before(renderer) {
+    this.due = true;
     if (!this.q.level && !this.plates) { this.plates = bakePlates(renderer, this.floor.material.uniforms); this.deck.uPlates.value = this.plates.texture; }   // at low the plating is painted once, for the view from the air
     {
       const sun = this.light.uSun.value, mid = 0.5 * -sun.x - Math.cos(Math.PI / 6) * sun.z;      // how high it stands over the deck's middle
@@ -168,6 +191,7 @@ export class FlightDeck {
     this.deck.uLit.value.dispose();
     this.deck.uMast.value.dispose();
     this.shade?.dispose();
+    this.mirror?.dispose();
     this.noAir?.dispose();
     this.group.parent?.remove(this.group);
   }

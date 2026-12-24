@@ -363,7 +363,7 @@ export const STAND_LIGHT = /* glsl */ `
     best = up;
     float level = padLevel(k), most = 0.0;
   #if TIER == 0
-    if (abs(q.x) < 110.0 && abs(q.y) < 110.0) light += FLOOD * level * mastAt(q) * (0.55 + 0.45 * nu) * (1.0 - smoothstep(18.0, 24.0, h));
+    if (abs(q.x) < 110.0 && abs(q.y) < 110.0) light += LAMP_FLOOD * level * mastAt(q) * (0.55 + 0.45 * nu) * (1.0 - smoothstep(18.0, 24.0, h));
   #else
     if (h < ${f(MAST.tall - 2)} && abs(q.x) < 110.0 && abs(q.y) < 110.0) {
       for (int i = 0; i < 4; i++) {
@@ -375,7 +375,7 @@ export const STAND_LIGHT = /* glsl */ `
         float l = length(vec3(d, ${f(MAST.tall)} - h)), cs = (${f(MAST.tall)} - h) / l;
         vec3 spin = vec3(-up.z, 0.0, up.x), way = (spin * d.x + vec3(0.0, d.y, 0.0) + up * (${f(MAST.tall)} - h)) / l;
         float b = m / max(cs, 0.25) * level;
-        light += FLOOD * b * max(dot(n, way), 0.0);
+        light += LAMP_FLOOD * b * max(dot(n, way), 0.0);
         if (b > most) { most = b; best = way; }
       }
     }
@@ -443,7 +443,7 @@ export const BUILT_FRAGMENT = /* glsl */ `
       albedo = mix(vec3(0.03), vec3(0.4), bar);
       rough = 0.12;
     } else if (what < 4.5) {                                      // a flood's lens, as bright as its pad's are
-      emit = vec3(1.0, 0.86, 0.66) * (0.5 + 26.0 * padLevel(vTint.r)) * night;
+      emit = LAMP_FLOOD * (0.5 + 26.0 * padLevel(vTint.r)) * night;
       albedo = vec3(0.3);
     } else if (what < 5.5) {                                      // stripes of warning
       float t = fract((u.x + u.y) / 0.9), e = p1 / 0.9;
@@ -506,7 +506,7 @@ export const BUILT_FRAGMENT = /* glsl */ `
     vec3 light = uSunLight * max(dot(n, uSun), 0.0) * vis + fillLight(vPos, n) * open_ * (0.75 + 0.25 * dot(n, up)) + lamps;
     // the lit plating gives some back, onto what faces down and stands low
   #if TIER > 0
-    light += (litAt(sc).rgb * night + FLOOD * padLevel(nearestPad(sc.x)) * night * mastAt(abs(vec2(sc.x - padS(nearestPad(sc.x)), sc.y))) * 2.0) * 0.1 * (0.6 - 0.4 * dot(n, up)) * exp(-h * 0.12);
+    light += (litAt(sc).rgb * night + LAMP_FLOOD * padLevel(nearestPad(sc.x)) * night * mastAt(abs(vec2(sc.x - padS(nearestPad(sc.x)), sc.y))) * 2.0) * 0.1 * (0.6 - 0.4 * dot(n, up)) * exp(-h * 0.12);
   #endif
     vec3 colour = albedo * light * (1.0 - 0.5 * metal);
     // a sheen: the Sun's, and the nearest flood's

@@ -51,7 +51,7 @@ export const DECK_SUN = /* glsl */ `
     float v = 0.0;
     for (int i = 0; i < 9; i++) {
       vec2 o = vec2(float(i % 3) - 1.0, float(i / 3) - 1.0) * uShadeAt.x * 0.9;
-      v += step(u.z - uShadeAt.y, texture2D(uShade, u.xy + o).r);
+      v += step(u.z - uShadeAt.y, textureLod(uShade, u.xy + o, 0.0).r);
     }
     vec2 e = smoothstep(vec2(0.5), vec2(0.44), abs(u.xy - 0.5));
     return mix(1.0, v / 9.0, e.x * e.y);

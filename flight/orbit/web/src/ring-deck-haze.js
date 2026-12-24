@@ -14,19 +14,21 @@ const TAU = 2 * Math.PI;
 
 // ---- the shafts ------------------------------------------------------------------------------------------------------------
 export function shafts(uniforms, tier) {
-  const pos = [], at = [], idx = [], n = tier > 1 ? 40 : 24, m = 5;
+  const pos = [], at = [], pad = [], idx = [], n = tier > 1 ? 40 : 24, m = 5;
   for (const q of MASTS) {
     const l = Math.hypot(MAST.headAlong, MAST.headAcross), ux = (-q.i * MAST.headAlong) / l, uy = (-q.j * MAST.headAcross) / l, p = PADS[q.pad], o = pos.length / 3;
     for (let i = 0; i <= m; i++) for (let k = 0; k <= n; k++) {
       const a = (k / n) * TAU, u = i / m, e = POOL.past + POOL.long * 0.74 * Math.cos(a), w = POOL.wide * 0.74 * Math.sin(a), s = p + ux * e - uy * w, c = uy * e + ux * w;
       pos.push(...inRing(q.head[0] + (s - q.head[0]) * u, q.head[1] + (c - q.head[1]) * u, q.head[2] * (1 - u) + 0.05));
       at.push(u, q.pad);
+      pad.push(...inRing(p, 0, 2));
     }
     for (let i = 0; i < m; i++) for (let k = 0; k < n; k++) { const a = o + i * (n + 1) + k, b = a + 1, c = a + n + 1, d = c + 1; idx.push(a, b, c, b, d, c); }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('aAt', new THREE.Float32BufferAttribute(at, 2));
+  g.setAttribute('aPad', new THREE.Float32BufferAttribute(pad, 3));
   g.setIndex(idx);
   const mat = new THREE.ShaderMaterial({
     uniforms, defines: { TIER: tier }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
@@ -34,13 +36,16 @@ export function shafts(uniforms, tier) {
       attribute vec2 aAt;
       varying vec3 vPos;
       varying vec2 vAt;
-      void main() { vPos = position; vAt = aAt; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+      varying vec3 vPad;           // its pad's middle
+      attribute vec3 aPad;
+      void main() { vPos = position; vAt = aAt; vPad = aPad; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
     `,
     fragmentShader: /* glsl */ `
       ${RING_LIGHT}
       ${LAMP_LEVELS}
       varying vec3 vPos;
       varying vec2 vAt;
+      varying vec3 vPad;
       void main() {
         vec3 d = vPos - uEye, up = upAt(vPos);
         float l = length(d), level = vAt.y < 0.5 ? uPad.x : vAt.y < 1.5 ? uPad.y : uPad.z;
@@ -49,8 +54,8 @@ export function shafts(uniforms, tier) {
         float night = dusk(wallReach(vPos, HALF), dot(up, uSun));
         float strong = pow(face, 1.6) * airAt(h) * (0.16 / (0.1 + vAt.x) + 0.12) * (1.0 - smoothstep(0.72, 1.0, vAt.x)) * smoothstep(0.0, 0.03, vAt.x);
         strong *= 0.75 + 0.5 * vnoise(vPos.xy * 0.045 + uTime * 0.05) ;
-        strong *= smoothstep(6.0, 60.0, l);                                                       // not a veil before one's own eyes
-        gl_FragColor = vec4(vec3(1.0, 0.86, 0.66) * strong * level * night * 0.075, 1.0);
+        strong *= smoothstep(12.0, 80.0, l) * mix(0.25, 1.0, smoothstep(35.0, 95.0, distance(uEye, vPad)));   // not a veil before the eyes of whoever stands in it
+        gl_FragColor = vec4(LAMP_FLOOD * strong * level * night * 0.06, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
@@ -131,7 +136,7 @@ export function spray(uniforms, own, tier) {
         float sun = wallReach(vPos, HALF), night = dusk(sun, dot(up, uSun)), s = (atan(vPos.x, vPos.z) - ${f(DECK_ANGLE)}) * RF, k = clamp(floor(s / 400.0 + 1.5), 0.0, 2.0);
         light += uSunLight * sun * 0.75;
         float level = k < 0.5 ? uPad.x : k < 1.5 ? uPad.y : uPad.z, off = length(vec2(s - padS(k), vPos.y));
-        light += vec3(1.0, 0.86, 0.66) * level * night * 1.15 * (1.0 - smoothstep(40.0, 85.0, off));
+        light += LAMP_FLOOD * level * night * 1.15 * (1.0 - smoothstep(40.0, 85.0, off));
         for (int i = 0; i < 3; i++) { vec3 d = uFire[i].xyz - vPos; light += uFireLight[i] / (dot(d, d) + 14.0) * 0.85; }
         gl_FragColor = vec4(light * vec3(0.62, 0.65, 0.68), a);
         #include <tonemapping_fragment>
