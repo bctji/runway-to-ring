@@ -2719,6 +2719,10 @@ every readout block's digest at 3,756 marks along twelve flights: built at two c
 whether a change moved anything (`INVARIANTS.md`, O16).
 `web/data/land.js` is made by `node flight/orbit/web/tools/land.mjs <ne_50m_land.geojson> <ne_50m_lakes.geojson>`.
 
+To play a change before handing it over, on a machine that draws a frame a second: `tools/play.mjs` opens the built page and
+holds its clock, so that a key held for a second is a second of flight (`web/test/play-tool.test.mjs`). It answers on a port,
+or hands the keys, the mouse, a thumb and the pictures to a script; its head says how.
+
 The core is deterministic: the same inputs give the same state, and the tests check it by a hash of the
 state. Native and WebAssembly runs agree to the digits printed above, not bit for bit.
 
