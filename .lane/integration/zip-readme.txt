@@ -31,10 +31,11 @@ H           every key
 THE GUARD
 
 It is on by default: it does not let you fly into the ground. Hold the stick
-forward and see. Shift-G turns it off and on. It does not guard you inside the
-Ring yet, and with an empty tank it cannot save every landing.
+forward and see. It watches the Ring's floor and walls as well. Shift-G turns it
+off and on. It is very hard to beat, not impossible: with an empty tank it cannot
+save every landing.
 
 
-THIS VERSION: 24 December 2026, 01:20 UTC. Still a work in progress.
+THIS VERSION: 24 December 2026, 03:00 UTC. Still a work in progress.
 
 A sketch for fun, not a model of any real vehicle. MIT licence, in LICENSE.txt.
