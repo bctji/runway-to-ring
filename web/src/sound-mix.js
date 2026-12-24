@@ -51,6 +51,7 @@ export const LEVEL = {
   kick: 0.3,           // the throttle moving: the hull is struck by the change
   wind: 0.5,           // the air over the skin at the highest dynamic pressure of the ascent
   windLow: 0.34,       // the same, through the skin
+  edge: 0.25,          // the thin notes it draws from the craft's edges, in the open Ring's quiet
   eyeWind: 0.3,        // the air going by the ear itself, where the ear is a camera flying along outside
   buffet: 0.64,        // a wing past its smooth angle
   plasma: 0.66,        // an entry at its hottest
@@ -81,6 +82,7 @@ export const LEVEL = {
   lift: 0.12,          // a spoke's lift, moving: its motor, aboard the car
 };
 
+export const EDGE_M = 0.012;       // m: how thick a probe on the craft's nose is (chosen)
 export const Q_REF = 36600;        // Pa: the ascent's highest dynamic pressure (flight/orbit/README.md)
 export const HEAT_REF = 5.0e5;     // W/m2: a returning orbiter's peak, to which the plasma is scaled
 export const NOSE_RADIUS = 1.0;    // m, for the heating
@@ -299,7 +301,7 @@ export function newInputs() {
 
 export const MIX_KEYS = [
   'roar', 'roarRate', 'tear', 'tearRate', 'crack', 'crackRate', 'wash', 'vib', 'hum', 'humHz', 'shear', 'shearHz', 'shearDev', 'spool', 'spoolHz', 'hullQ', 'kick',
-  'wind', 'windRate', 'windLow', 'eyeWind', 'eyeWindRate', 'buffet', 'buffetRate', 'plasma', 'plasmaRate', 'plasCrack',
+  'wind', 'windRate', 'windLow', 'edge', 'edgeHz', 'eyeWind', 'eyeWindRate', 'buffet', 'buffetRate', 'plasma', 'plasmaRate', 'plasCrack',
   'rcs', 'rcsPan', 'roll', 'rollRate', 'joint', 'brake', 'cabin', 'rattle',
   'hover', 'hoverHz', 'duct', 'whine', 'whineHz', 'posts', 'postsPan', 'actuator', 'actuatorHz',
   'room', 'airy', 'canal', 'canalPan', 'draught', 'rush', 'rushHz', 'lift', 'liftHz', 'verbBand', 'verbHub', 'verbCar', 'verbOpen',
@@ -370,11 +372,15 @@ export function mix(i, out) {
   const transonic = num(i.barrier) > 0.5 ? Math.exp(-(((mach - 1) / 0.12) ** 2)) * Math.min(1, q / 15000) : 0;
   const gearOut = !grounded && num(i.gear) > 0.5 ? Math.min(1, q / 6000) : 0;   // the legs in the stream
   // (Down into the open Ring's air a craft comes out of a long silence at a walking pace of dynamic pressure, a fiftieth of the ascent's at most.
-  // An ear that has had nothing to hear hears there what it would not notice elsewhere, so a little of it counts for eight times as much: still out of
+  // An ear that has had nothing to hear hears there what it would not notice elsewhere, so a little of it counts for fourteen times as much: still out of
   // nothing at the top, then a thread, and a rush by the time the wings carry.)
-  const rush = Math.pow(qn, 0.72), windy = open ? (8 * rush) / (1 + 7 * rush) : rush;
+  const rush = Math.pow(qn, 0.72), windy = open ? (14 * rush) / (1 + 13 * rush) : rush;
   out.wind = LEVEL.wind * Math.min(1.1, windy * (1 - 0.35 * stall) + 0.16 * gearOut);
   out.windRate = 0.5 + 0.85 * Math.min(1, tas / 330) + 0.25 * Math.min(1, mach / 4);
+  // the thread itself: a stream sings behind a round edge as many times a second as a fifth of its speed over the edge's width (Strouhal). A
+  // probe is a finger thick: at 80 m/s it whistles on E, and the note falls as the craft slows
+  out.edge = open && flight ? LEVEL.edge * windy : 0;
+  out.edgeHz = clamp((0.2 * tas) / EDGE_M, 60, 6000);
   out.windLow = LEVEL.windLow * Math.min(1, 0.6 * windy + 0.8 * transonic + 0.4 * gearOut);
   out.buffet = LEVEL.buffet * stall * Math.min(1, Math.pow(q / 8000, 0.45));
   out.buffetRate = clamp(tas / 100, 0.35, 2.2);

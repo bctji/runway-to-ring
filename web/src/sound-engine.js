@@ -38,9 +38,9 @@ export const TRIM = {
   // the drive, outside
   roar: 0.1, tear: 0.107, crack: 0.0993, wash: 0.1,
   // through the structure
-  vib: 0.404, hum: 0.163, shear: 0.272, spool: 0.165, kick: 17.7, windLow: 0.547, eyeWind: 0.129, buffet: 0.268, rcs: 3.23, hover: 0.276, duct: 0.644, whine: 0.0886, posts: 1.58, actuator: 0.234, roll: 0.682, brake: 7.97, wheel: 0.22,
+  vib: 0.404, hum: 0.163, shear: 0.272, spool: 0.165, kick: 17.7, windLow: 0.546, edge: 8, eyeWind: 0.129, buffet: 0.268, rcs: 3.23, hover: 0.276, duct: 0.644, whine: 0.0886, posts: 1.58, actuator: 0.234, roll: 0.682, brake: 7.97, wheel: 0.22,
   // the air at the skin, and the cabin
-  wind: 0.115, plasma: 0.0982, plasCrack: 0.0975, cabin: 0.108, rattle: 0.0785,
+  wind: 0.114, plasma: 0.0982, plasCrack: 0.0975, cabin: 0.108, rattle: 0.0785,
   // the open Ring's place, and the rooms
   tram: 0.113, launch: 0.0993, crickets: 0.073, leaves: 0.0813, water: 0.108, falls: 0.104, town: 0.12, room: 0.141, airy: 0.11, canal: 0.16, draught: 0.17, rush: 0.144, lift: 0.186,
   // the ways to the ear: through the cabin's wall, to a camera outside; the limiter's own gain taken off
@@ -64,7 +64,7 @@ const FOLLOW = {
   kick: [0.01, 0.16], rcs: [0.006, 0.05], rcsPan: [0.03, 0.03], master: [0.12, 0.12], life: [0.3, 0.6], hullQ: [0.4, 1.6],
   spool: [0.35, 2.6], spoolHz: [0.5, 2.4],
   outX: [0.08, 0.08], outY: [0.08, 0.08], outZ: [0.08, 0.08],
-  wind: [0.25, 0.25], windLow: [0.25, 0.25], eyeWind: [0.25, 0.25], buffet: [0.12, 0.2], plasma: [0.3, 0.3], plasCrack: [0.3, 0.3], rattle: [0.2, 0.2],
+  wind: [0.25, 0.25], windLow: [0.25, 0.25], edge: [0.4, 0.3], eyeWind: [0.25, 0.25], buffet: [0.12, 0.2], plasma: [0.3, 0.3], plasCrack: [0.3, 0.3], rattle: [0.2, 0.2],
   hullView: [0.15, 0.15], cabinView: [0.15, 0.15], jetAboard: [0.15, 0.15], skinAboard: [0.15, 0.15], out: [0.15, 0.15],
   floorOut: [0.15, 0.15], skyOut: [0.15, 0.15], knocksAir: [0.3, 0.3], outDelay: [0.12, 0.12], floorDelay: [0.12, 0.12], skyDelay: [0.12, 0.12], outHz: [0.15, 0.15],
   hall: [0.1, 0.1], hallOut: [0.15, 0.15], hallAboard: [0.15, 0.15], place: [3.2, 0.3], placeAboard: [3.2, 0.3],
@@ -282,6 +282,16 @@ export class Engine {
     wire(gWind, filter(ac, 'bandpass', 2100, 0.45), gainOf(ac, 0.3), cabin);
     this.follow('windRate', this.loop('wind').playbackRate);
     this.voice('windLow', this.loop('rumble', 'windLow', 1.4), hullIn);
+    // the stream's thin notes behind an edge and behind another half as thick again, a fifth under it, each swelling and sinking by itself
+    const edges = gainOf(ac, 1), wires = [];
+    for (const [ratio, g, hz] of [[1, 1, 0.23], [2 / 3, 0.8, 0.37]]) {
+      const note = filter(ac, 'bandpass', 1300 * ratio, 22), swell = gainOf(ac, 0.62 * g), depth = gainOf(ac, 0.38 * g);
+      wire(note, swell, edges);
+      wire(depth, swell.gain);
+      wires.push([nA, note], [oscillator(ac, 'sine', hz), depth]);
+      this.follow('edgeHz', note.frequency, ratio);
+    }
+    this.voice('edge', edges, cabin, wires);
     this.voice('eyeWind', this.loop('wind', 'eyeWind'), this.rest(around));
     this.follow('eyeWindRate', this.loop('wind', 'eyeWind').playbackRate);
     const gBuffet = this.voice('buffet', this.loop('buffet'), hullIn);

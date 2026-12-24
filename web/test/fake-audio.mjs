@@ -13,7 +13,7 @@ export function fakeAudio() {
   });
   const node = (kind, extra = {}) => {
     const n = Object.assign({ kind, to: [], connect(d) { assert.ok(d, 'connected to nothing'); if (d.kind) this.to.push(d); return d; },
-      disconnect(d) { assert.ok(d === undefined || !d.kind || this.to.includes(d), 'disconnected from what it was not connected to'); this.to = d === undefined ? [] : this.to.filter((x, k) => k !== this.to.indexOf(d)); }, start() {}, stop() {} }, extra);
+      disconnect(d) { assert.ok(d === undefined || !d.kind || this.to.includes(d), 'disconnected from what it was not connected to'); this.to = d === undefined ? [] : this.to.filter((x, k) => k !== this.to.indexOf(d)); }, start(t = 0) { this.at = t; }, stop() {} }, extra);
     for (const v of Object.values(extra)) if (v && typeof v === 'object' && 'setTargetAtTime' in v) v.owner = n;
     nodes.push(n);
     return n;
