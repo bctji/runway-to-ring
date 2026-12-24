@@ -648,9 +648,9 @@ export const walk = {
       case 'reset': again(ctx); break;
       case 'help': return false;      // the page shows the help, which is the walk's while walking
       case 'quality': return false;   // the graphics tier: the walk follows it (frame)
-      case 'scenes': return false;    // the start points: choosing one ends the walk (scenes.js)
+      case 'scenes': case 'log': case 'places': case 'challenges': return false;    // the menu: choosing from it ends the walk (scenes.js)
       default:
-        if (c.startsWith('scene-')) return false;
+        if (/^(scene|job|task)-/.test(c)) return false;
         // the flight's commands wait until the walk is over; said, rather than nothing, for those that are not
         // also the walk's own keys (Space, Enter, F and G are its jump, use and ball)
         if (!WALK_KEYS.has(c)) {
