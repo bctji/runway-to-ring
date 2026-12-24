@@ -578,6 +578,31 @@ export const ART = {
   },
 
   // no flame: the runway a long way down, and one try
+  gulf(g, w, h) {   // low over a sea in late light, its rows of waves going by, and the Sun's road on it
+    const shot = new Shot(g, w, h, { eye: [0, 22, 74], at: [4, 21, 0], fov: 34, sun: [0.55, 0.34, -0.76], light: [255, 226, 176], dark: [36, 48, 70] }), horizon = h * 0.44, sun = w * 0.72;
+    sky(g, w, h, [[0, '#4a6c92'], [0.55, '#a9b3b0'], [1, '#f3dcae']], horizon);
+    sunAt(g, sun, horizon - h * 0.2, h, 0.9, '255,232,190');
+    ground(g, w, h, horizon, [92, 96, 96], [10, 26, 40]);
+    const any = chance(12);
+    for (let i = 0; i < 46; i++) {   // the crests, closer together the farther off
+      const k = (i / 46) ** 2.1, y = horizon + (h - horizon) * (0.01 + 1.05 * k), tall = h * (0.002 + 0.028 * k);
+      g.beginPath();
+      g.moveTo(0, y);
+      for (let x = 0, up = any() * 6; x <= w; x += w / 40) g.lineTo(x, y - tall * Math.sin(up + (x / w) * (30 - 22 * k) + 1.5 * Math.sin((x / w) * 9 + i)));
+      g.lineTo(w, y + tall * 1.6); g.lineTo(0, y + tall * 1.6); g.closePath();
+      g.fillStyle = css(mix([70, 84, 92], [6, 18, 30], Math.min(1, k * 1.6)), 0.55);
+      g.fill();
+    }
+    for (let i = 0; i < 150; i++) {   // the Sun's road
+      const k = any() ** 1.7, y = horizon + (h - horizon) * k, wide = w * (0.03 + 0.1 * k), x = sun + (any() - 0.5) * 2 * wide;
+      g.fillStyle = `rgba(255,232,184,${0.75 * (1 - Math.abs(x - sun) / wide) * (1 - 0.5 * k)})`;
+      g.fillRect(x, y, w * (0.004 + 0.014 * k), Math.max(1, h * 0.006 * (0.4 + k)));
+    }
+    const put = craft(shot, [-6, 21, 8], pose(-24, 1, 16));
+    plume(shot, put, 22, { strength: 0.8 });
+    shot.paint();
+  },
+
   glide(g, w, h) {
     const horizon = h * 0.36, haze = [226, 176, 140];
     sky(g, w, h, [[0, '#0b1c40'], [0.5, '#35598c'], [0.85, '#cf9a78'], [1, css(haze)]], horizon);
@@ -675,7 +700,7 @@ export function drawHands(g, w, h, hands) {
 }
 
 // Where across each picture the thing it is of stands, 0 to 1: a card narrower than WIDE shows the part round it.
-const FOCUS = { runway: 0.34, aerobatics: 0.58, edge: 0.58, orbit: 0.45, port: 0.5, approach: 0.5, hover: 0.5, deck: 0.5, entry: 0.58, final: 0.55, touch: 0.55, band: 0.46, over: 0.52, glide: 0.52, rings: 0.55 };
+const FOCUS = { runway: 0.34, aerobatics: 0.58, edge: 0.58, orbit: 0.45, port: 0.5, approach: 0.5, hover: 0.5, deck: 0.5, entry: 0.58, final: 0.55, touch: 0.55, band: 0.46, over: 0.52, glide: 0.52, rings: 0.55, gulf: 0.55 };
 const WIDE = 15 / 7;
 
 // Draws a card's picture to fill its canvas, w by h pixels. Tells whether there was one of that name.
