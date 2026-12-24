@@ -7,6 +7,10 @@ Elysium-style autoland that follows the wheel's turn and curve like an airliner,
 vertical landing. The Bishop ring, the physically true alternative, is Appendix B. What is built of it is said
 under "As built" below; §8 is the order, core first, because the C++ core is what the Unreal project links.
 
+**The air was made deep on 2026-12-24, on the owner's word** (`DEEP_AIR.md`): what was a plateau of whole air to 30 m under a skin of
+twenty now thins all the way from the floor to nothing at 300 m. Sections 1 to 3 say it as it is. Section 4 and what follows it, the
+autoland, were written for the fifty metres, and their heights and numbers are those until its own lane has gone over them.
+
 Every number below is either derived here or measured on the sketch at 7eccaf8:
 `tools/ring_air_estimate.mjs` makes the air's and the path's again (§5.5), and the tour's come from the
 native core. What is chosen is the sketch's own, and describes no real vehicle or station.
@@ -16,7 +20,7 @@ native core. What is chosen is the sketch's own, and describes no real vehicle o
 | | decision | why | to undo |
 |---|---|---|---|
 | D1 | The Ring keeps its size, spin and spokes: 5 km floor, 1 km band, rim walls 380 m high, six spokes. The band is open to space all round, as in *Elysium*: no roof over the floor and no bulkheads across it. Each spoke meets the band on a yoke across it at the roof's old level, 300 m up, resting on the walls' tops. | The owner's picture ("open to space, as in the film *Elysium*", `OPEN_RING_AIR.md`); the air needs no roof; and the approach of §4 flies 1.7 km along the band at up to 200 m, which a roof would cut. Under 300 m the band is clear all the way round. | Keep the sketch's roof and cut an approach slot in it, 2.2 km spinward of the deck and 100 m wide over the path; nothing else in this spec changes. |
-| D2 | The air is a **plateau and a skin**: ordinary air held by the spin up to 30 m, then a 20 m skin in which a field holds it down, and vacuum from 50 m. | People breathe sea-level air on the floor and on anything up to 30 m, so an open town needs no sealed buildings; below 30 m the air is the air the Ring's own spin holds, and the only fiction is the skin. The owner's words hold: 1 atm at the floor, nothing by 50 m. | The plain exponential (§2.8) is one constant set away; its cost is thin air at head height and hypoxia on a 10 m roof. |
+| D2 | The air is **deep and thins all the way up**: 1 atm on the floor, half of it 50 m up, a twentieth at the final approach fix 200 m up, and vacuum from 300 m, the yokes' undersides. **It is chosen, not physical: the Ring's spin would hold its air hardly thinner at 300 m than on the floor, and a field shades it so that a landing has something to fly through.** | The owner's words, and why: an autoland should have something to adapt to as it comes down, and be seen to; and for the look of it. A person on the floor or on a 10 m roof breathes as on a low mountain. | §2.8 has the plateau and the skin that were here before: the one function, its constants and the tests' values. |
 | D3 | The field acts on the air only: not on the craft, a person, a ball or anything solid. Exhaust that reaches the layer becomes part of its air. | One rule, stated once. A field that pushed solids would be a second gravity, and the Ring's 1 g would no longer be its spin. | none intended |
 | D4 | The autoland is a new crew mode, `OC_AUTO_AUTOLAND`, beside the least-propellant crew (`OC_AUTO_DECK`), which stays as it is. | The least-propellant crew is the oracle-checked baseline; the autoland is the airliner-like way, costing about 0.6 t more (§4.7). | Drop the mode; nothing else depends on it. |
 | D5 | In the web sketch the open-Ring world is a flag, off by default. With it off, the core computes exactly what it computes now: every state, hash and test. | The sketch's own world (roof, sealed band, vacuum deck behind bulkheads) is consistent and measured; the Unreal build turns the flag on. Like O16 for the wind. | Make the flag the default once the Unreal version leads. |
@@ -31,11 +35,11 @@ D1, and §8's A1, A2 and A4, are in the sketch's core; the README's "The open Ri
   sketch's landscape has them;
 - in the layer the Ring's air stands in place of the Earth's rather than adding to it (4 parts in 10¹³ of it), so that at
   rest there is no push at all (§3.1);
-- the pressure is p₀ σ, which is 101,325 Pa at the floor exactly; ρ R_s T is that to 2 parts in 10⁸ (§2.1);
+- the pressure is p₀ σ, which is 101,325 Pa at the floor exactly; ρ R_s T is that to 2 parts in 10⁸, at every height (§2.1);
 - the suck-down is §3.3's less its value at 30 m, so that it begins from nothing there and not with a step;
 - the crew's feed-forward is one function, `lessAir`, and is led by the drive's lag: taken off as it is, the push fading
-  through the skin left the drive 0.6 m/s² behind, and landings firm (§3.1, §4.5);
-- the damping is against the air's own turn, and the hand-flying law in the layer flies by the floor's horizon and the
+  through the old air's skin left the drive 0.6 m/s² behind, and landings firm (§3.1, §4.5);
+- the damping is against the air's own turn, and the hand-flying law in the air flies by the floor's horizon and the
   pull there, which this text does not mention;
 - the crew takes off from anywhere on the open floor, not from the pads only.
 
@@ -53,10 +57,9 @@ R = `OC_RING_FLOOR_M` = 5,000 m. Then, with every constant in the table below:
 
 - outside the band (|y| > `OC_RING_WIDTH_M` / 2 = 500 m), or at or above the top (h ≥ h_t): ρ = 0, exactly;
 - below the floor (h < 0, where the gear and a plume may sample): h is taken as 0;
-- in the plateau (0 ≤ h ≤ h_s): ρ = ρ₀ · exp(−(h / H_g)(1 − h / 2R)), the isothermal air the spin itself
-  holds, with gravity falling in a straight line toward the axis (`OPEN_RING_AIR.md`: p ∝ exp(−(R² − r²)/2RH));
-- in the skin (h_s < h < h_t), with x = h − h_s: ρ = ρ(h_s) · (exp(−x² / 2δ²) − e_t) / (1 − e_t), where
-  e_t = exp(−(h_t − h_s)² / 2δ²) = 0.016880, so that ρ meets 0 at the top with no step;
+- in the air (0 ≤ h < h_t): ρ = ρ₀ · exp(−h / H) · (1 − (h / h_t)⁴)²: the shape an atmosphere of one temperature has, H deep,
+  brought to nothing at the top by a factor that is 1 to a part in a thousand up to 45 m, and that meets the vacuum with a
+  step neither in the density nor in how fast it falls;
 - the pressure p = ρ R_s T, the temperature T, everywhere the air is.
 
 | constant | value | what |
@@ -65,12 +68,11 @@ R = `OC_RING_FLOOR_M` = 5,000 m. Then, with every constant in the table below:
 | p₀ | 101,325 Pa | the floor's pressure: ρ₀ R_s T |
 | T | 288.15 K | the air's temperature, the same everywhere (isothermal) |
 | R_s | 287.05287 J/(kg K) | air's gas constant, as the 1976 standard atmosphere has it |
-| γ | 1.4 | so the speed of sound a = √(γ R_s T) = 340.29 m/s, everywhere in the layer |
+| γ | 1.4 | so the speed of sound a = √(γ R_s T) = 340.29 m/s, everywhere in the air |
 | g_floor | ω²R = 9.8125 m/s² | the floor's pull, with ω = `OC_RING_SPIN` = 0.0443 rad/s |
-| H_g | R_s T / g_floor = 8,429.5 m | the plateau's scale height, as the Earth's |
-| h_s | 30 m | the plateau's top, `OC_AIR_PLATEAU_M` |
-| h_t | 50 m | the layer's top, `OC_AIR_TOP_M`: above it, vacuum |
-| δ | 7 m | the skin's width, `OC_AIR_SKIN_M` |
+| H | 75 m | in each of these it thins by e, `OC_AIR_SCALE_M` (chosen) |
+| h_t | 300 m | the air's top, `OC_AIR_TOP_M`, at the yokes' undersides: above it, vacuum |
+| H_g | R_s T / g_floor = 8,429.5 m | what the spin alone would hold it by, as the Earth's weight does: the fiction is H in its place (§2.3) |
 | μ | 1.789 × 10⁻⁵ Pa s | the viscosity at T, for Reynolds numbers |
 
 ### 2.2 Values
@@ -78,32 +80,33 @@ R = `OC_RING_FLOOR_M` = 5,000 m. Then, with every constant in the table below:
 | h | ρ / ρ₀ | p | what is there |
 |---|---|---|---|
 | 0 | 1.00000 | 101.32 kPa | the floor |
-| 1.7 m | 0.99980 | 101.30 kPa | a person's head |
-| 10 m | 0.99882 | 101.20 kPa | a three-storey roof |
-| 20 m | 0.99763 | 101.09 kPa | the hover's centre of mass (`OC_DECK_HOVER_M`) |
-| 30 m | 0.99646 | 100.97 kPa | the plateau's top |
-| 35 m | 0.76824 | 77.84 kPa | |
-| 40 m | 0.34823 | 35.28 kPa | the skin's middle |
-| 45 m | 0.08493 | 8.61 kPa | |
-| 48 m | 0.02005 | 2.03 kPa | |
-| 49 m | 0.00836 | 0.85 kPa | |
-| 50 m and up | 0 | 0 | vacuum |
+| 1.7 m | 0.97759 | 99.05 kPa | a person's head |
+| 10 m | 0.87517 | 88.68 kPa | a three-storey roof: a town 1,100 m up |
+| 20 m | 0.76590 | 77.60 kPa | the hover's centre of mass (`OC_DECK_HOVER_M`) |
+| 30 m | 0.67019 | 67.91 kPa | |
+| 50 m | 0.51263 | 51.94 kPa | the walls' cornice, and the mast's top: half an atmosphere |
+| 60 m | 0.44789 | 45.38 kPa | the autoland's decision point |
+| 80 m | 0.34068 | 34.52 kPa | |
+| 100 m | 0.25713 | 26.05 kPa | |
+| 150 m | 0.11895 | 12.05 kPa | |
+| 200 m | 0.04474 | 4.53 kPa | the final approach fix: "almost vacuum" |
+| 250 m | 0.00956 | 0.97 kPa | |
+| 280 m | 0.00139 | 0.14 kPa | |
+| 300 m and up | 0 | 0 | vacuum |
 
-The layer holds 47.11 kg of air over each square metre of floor, against the Earth's 10,330; the whole
-band, 1.48 million tonnes.
+Over each square metre of floor lie 85.01 kg of air, against the Earth's 10,330; over the whole band, 2.67 million tonnes.
 
 ### 2.3 What the field is
 
-Held still in the skin, the air needs a force per kilogram that balances its pressure's fall:
-−(1/ρ) dp/dh, about R_s T · x/δ² (the Gaussian's part; the last of the skin, where ρ is pulled to 0, more). It is 880 g's worth 5 m into the skin, 1,806 at 10 m,
-3,102 at 15 m and about 10,000 at 19 m, where the last of the air is thin. That is the fiction, said
-once: a field in the skin that holds the air, the way a film holds a bubble, and touches nothing else
-(D3). Below the skin there is no fiction at all.
+Still air needs a force on each kilogram that balances its pressure's fall, −(1/ρ) dp/dh. The spin gives one g of it. The rest is
+R_s T / H, 112 g's worth on the floor, 114 at 50 m, 121 at 100, 196 at the fix and 1,715 at 290 m, where the last of the air is
+thin. That is the fiction, said once: a field that shades the air and holds it down on the floor, and touches nothing else (D3).
+Everything else about that air is true of air: what it does to a wing, a jet, a sound, a ball.
 
 ### 2.4 Where it is
 
 Over the whole floor of the band, all the way round, between the rim walls. The walls are 380 m high and
-the layer 50 m, so the walls hold it at the sides with 330 m to spare; past them, and anywhere 50 m or
+the air 300 m deep, so the walls hold it at the sides with 80 m to spare; past them, and anywhere 300 m or
 more over the floor, is vacuum. Nothing across the band holds pressure: the sketch's bulkheads at the
 deck's ends are gone (D1).
 
@@ -118,9 +121,8 @@ at all.
 
 ```
 /* orbit_ring_air.h: the open Ring's air (RING_AIR_SPEC.md 2). Pure: no state, no clock. */
-#define OC_AIR_PLATEAU_M 30.0
-#define OC_AIR_TOP_M 50.0
-#define OC_AIR_SKIN_M 7.0
+#define OC_AIR_TOP_M 300.0
+#define OC_AIR_SCALE_M 75.0
 enum { OC_AIR_RHO, OC_AIR_P, OC_AIR_T, OC_AIR_A, OC_AIR_SIGMA, OC_AIR_COUNT };
 void oc_ring_air(double h, double y, double* out);          /* by height over the floor and offset along the axis */
 void oc_ring_air_at(const double* eci, double* out);        /* at a point among the stars, at the core's time */
@@ -145,21 +147,15 @@ computes the Ring's air:
 | the Unreal View | a 1-D table of ρ(h) filled by calling the function at load, never retyped (§8, U2) |
 
 A test holds the rule as `builds.test.mjs` holds the core's clock: no other source file contains the
-skin's or the plateau's formula (RA14).
+air's formula (RA14).
 
-### 2.8 The alternative considered: one exponential
+### 2.8 The alternative that was built first: a plateau and a skin
 
-ρ = ρ₀ exp(−h / 11 m), cut at 80 m, is the profile `OPEN_RING_AIR.md` first sketched. It is the Earth's
-atmosphere squeezed, smooth all the way, and its gradient starts at the floor:
-
-| h | 1.7 m | 10 m | 20 m | 30 m | 50 m |
-|---|---|---|---|---|---|
-| ρ / ρ₀ | 0.857 | 0.403 | 0.162 | 0.065 | 0.011 |
-
-A person's head is at 86 % of their feet's air, which is like standing at 1,400 m; on a 10 m roof the air
-is that of 7,500 m, and on a 20 m tower that of 14 km. Every building would be sealed, and the town would
-read as a mountain top. To choose it anyway: h_s = 0 and the skin replaced by the exponential, in the one
-function; the tests' values change and nothing else does.
+Until 2026-12-24 the air was ordinary to 30 m, the isothermal air the spin itself holds, exp(−(h / H_g)(1 − h / 2R)); then a skin of
+20 m in which a field held it down, a Gaussian's fall 7 m wide; and vacuum from 50 m. Its one fiction was the skin: people on the
+floor and on any roof breathed sea level's air, and a town needed no thought. But a craft came nine tenths of its way down in a
+vacuum and met all of its air in the last fifty metres, in eleven seconds, on its jets: the wings never came into it. To have it
+back: the one function, `ring_air.cpp`'s `sigmaOf`, at commit 1bb8114, its constants, and the values RA2 to RA4 ask for.
 
 ## 3. What the air does
 
@@ -173,14 +169,16 @@ existing aerodynamic model (Polhamus's lift, Newtonian above Mach 5, the same co
 back to ECI. Where the craft is in the Earth's air and the Ring's at once (it never is: the Ring is at
 500 km), the two densities add.
 
-It is small. The craft is jet-borne whenever it is in the layer, because the layer is too thin to fly in:
+It comes on by degrees. On the way down the glide path the speed goes as the air comes, so the wings can take a share and never the
+whole; along the floor against the spin, where the craft weighs a third of a g at 100 m/s, they carry it three times over:
 
 | the craft | q | lift at C_L 0.5 | of its weight there |
 |---|---|---|---|
-| 30 m/s at 45 m, entering the skin | 47 Pa | 4 kN | 2 % |
-| 20 m/s at 35 m | 188 Pa | 14 kN | 5 % |
-| 10 m/s at 25 m | 61 Pa | 5 kN | 2 % |
-| 30 m/s at 20 m, if it flew that fast that low | 550 Pa | 41 kN | 12 % |
+| 80 m/s at 200 m, the fix | 175 Pa | 13 kN | 10 % |
+| 56 m/s at 80 m | 654 Pa | 49 kN | 27 % |
+| 43 m/s at 60 m, the decision point | 507 Pa | 38 kN | 17 % |
+| 30 m/s at 40 m | 323 Pa | 24 kN | 9 % |
+| 100 m/s at 28 m, against the spin | 4,216 Pa | 316 kN | 316 % |
 
 So the guidance treats aero as a known disturbance and feeds forward its own estimate, from the same
 function (the crew knows the air's law; that is not the world's truth leaking).
@@ -190,7 +188,7 @@ function (the crew knows the air's law; that is not the world's truth leaking).
 At the approach's speeds the turning frame dominates the air. Along the floor at u (+ spinward), the
 pull a craft must hold against, to keep its height, is r(ω + u/r)²: at the final approach fix, 80 m/s
 antispinward at 200 m, it is 0.39 g; at the hover over the pad, 0.99 g. Spinward at 80 m/s it would be
-1.8 g. A ball dropped 20 m in the plateau lands 2.03 s later, 1.20 m antispinward of the point under where
+1.8 g. A ball dropped 20 m lands 2.03 s later, 1.20 m antispinward of the point under where
 it was let go, without drag (RA7 holds the core to it, and with drag to a fine integration). The walk
 already turns with the Ring; with the air its ball also has drag.
 
@@ -199,7 +197,7 @@ already turns with the Ring; with the air its ball also has drag.
 The F-35B and the Harrier lose lift near the ground: the jets entrain the air around them, and the low
 pressure under the airframe pulls it down ("suck-down"); with several jets, a fountain between them pushes
 back up. In vacuum none of it happens, because there is no air to entrain, which is why the sketch's
-vacuum deck has none. With the layer it starts.
+vacuum deck has none. With the air it starts.
 
 The model, stated and bounded: a force toward the deck of
 
@@ -215,21 +213,22 @@ V1, not yet read. No fountain lift: the craft has one main nozzle.
 ### 3.4 The plume and the sound
 
 - **The plume.** Its shape follows the exit-to-ambient pressure ratio p_e / p(h_n): in vacuum an
-  under-expanded jet fans out wide and faint; in the plateau it is a tight column. Between, the skin
-  closes the fan in 20 m of descent. Where it meets the plating in air (σ > 0 at the floor and h_n under
+  under-expanded jet fans out wide and faint; on the floor it is a tight column. Between, the air
+  closes the fan over the whole way down. Where it meets the plating in air (σ > 0 at the floor and h_n under
   about 30 m), it lifts dust; in vacuum it does not.
 - **The sound.** A jet's noise needs the air around it: its acoustic power is proportional to the ambient
   density (Lighthill's eighth-power law, as usually stated, W ∝ ρ₀U⁸D²/c₀⁵), so the plume's roar, heard
   outside, scales with σ at the plume and reaches a listener only through air (σ > 0 along the path).
   Inside the craft, the sketch's structure-borne voices stay; the airborne ones fade in with σ at the
-  hull. A person on the deck hears nothing of an approaching craft until its plume meets the skin, then
-  the roar arrives in a few seconds as it descends.
+  hull. A person on the deck hears nothing of an approaching craft over the air, and then a roar that
+  grows out of nothing for as long as it comes down.
 
 ### 3.5 People
 
-Pressure at the head from the function; the plateau is sea level. A person climbing past 30 m, on a tower
-or a lift's open frame, enters the skin: 78 kPa at 35 m, 35 kPa at 40 m. The world either keeps open
-structures under 25 m or encloses what rises higher. The spoke lifts are sealed cars, as in the sketch.
+Pressure at the head from the function: 99 kPa on the floor. A person climbing a tower or a lift's open frame goes up a mountain in a
+minute: 78 kPa at 20 m, 52 at 50, which people live at and climbers are short of breath in, and 34 at 80 m, which nobody stands for
+long. In the core the breath shortens to what the pressure keeps, full at 70 kPa and gone at 30 (`orbit_walk.h`). The spoke lifts
+are sealed cars, as in the sketch, and so are the blocks along the walls over the cornice.
 
 ## 4. The autoland
 
@@ -437,9 +436,9 @@ Each a test with the feature, each shown able to fail, as the sketch's are.
 | | test | holds |
 |---|---|---|
 | RA1 | the floor | ρ(0) = 1.225 and p(0) = 101,325 exactly |
-| RA2 | the shape | ρ continuous and never rising with height, over −10 m to 1 km at 1 mm; exactly 0 (bitwise) at and above 50 m and outside the band |
-| RA3 | the values | §2.2's table, to 10⁻⁵ |
-| RA4 | the column | ∫ρ dh = 47.11 kg/m², by quadrature, to 10⁻³ |
+| RA2 | the shape | ρ continuous and never rising with height, over −10 m to 1 km at 1 mm; nor how fast it falls stepping; exactly 0 (bitwise) at and above 300 m and outside the band |
+| RA3 | the values | §2.2's table, to 10⁻⁵; and what the owner asked for, half at 50 m, 0.45 at 60, a quarter at 100, 0.05 at 200, to 0.013 |
+| RA4 | the column | ∫ρ dh = 85.01 kg/m², by quadrature and in closed form, to 10⁻⁴ |
 | RA5 | still air turns with the Ring | a craft at rest in the Ring's frame anywhere in the layer has zero airspeed and zero aerodynamic force |
 | RA6 | the flag off changes nothing | every existing test's hash and number unchanged with the open-Ring world off; with it on, unchanged for any flight that never enters the band |
 | RA7 | the ball | dropped from 20 m without drag, it lands at 2.03 s, 1.20 m antispinward, to 1 cm; with drag, the rotating-frame equations integrated finely agree with the core |
@@ -449,7 +448,7 @@ Each a test with the feature, each shown able to fail, as the sketch's are.
 | RA11 | the air arrives only below 50 m | σ at the craft is 0 until h < 50 m; the thrust asked in CONVERT never exceeds 0.9 `T_MAX` |
 | RA12 | replay | a run stopped and resumed in CAPTURE, FINAL, CONVERT (in the skin) and HOVER (in the air) matches the straight one, hash for hash |
 | RA13 | refusals | refused below the reserve, or far from the Ring; a refused engage changes nothing (D5 of the invariants) |
-| RA14 | one function | no source but `ring_air.cpp` holds the plateau's or the skin's formula; the page's and the View's air come from `oc_ring_air` |
+| RA14 | one function | no source but `ring_air.cpp` holds the air's formula; the page's and the View's air come from `oc_ring_air` |
 | RA15 | the wave-off | forced off the path in FINAL and in CONVERT, it waves off, hovers over the air, and lands from the hover |
 | RA16 | the jets | the suck-down is 0 at σ = 0 and above 30 m, at most 5 % of the thrust, and the crew lands inside its tolerances with it on |
 
