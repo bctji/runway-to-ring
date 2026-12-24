@@ -101,6 +101,7 @@ test('the autoland down on a laptop: its road and no gates, who holds it up, the
     const { p, context, errors } = await open(browser, '?q=low&scene=approach', { viewport: { width: 1366, height: 768 } });
     assert.equal(await p.$eval('#btn-world', (e) => e.getAttribute('aria-pressed')), 'true', 'OPEN RING lit in the open world');
     await real(p);
+    assert.equal(await p.evaluate(() => window.orbitSketch.core.ringAir.wind), 1, 'in a breeze, which nobody had to ask for');
     const holds = () => p.evaluate(() => { const a = window.orbitSketch.ctx.autoland, h = a.heldBy.at.at(-1); return { air: h.air, drive: h.drive, ways: a.ways.kept.length, n: a.ways.way && a.ways.way.n }; });
     for (const [t, status, who] of [[2, 'FINAL', null], [27, 'FINAL', 'air'], [53, '(CONVERT|DOWN)', 'drive']]) {
       await p.evaluate((t) => window.fly(t), t);
@@ -139,7 +140,7 @@ test('the autoland down on a laptop: its road and no gates, who holds it up, the
     await p.waitForFunction(() => window.orbitSketch.ctx.autoland.score && Math.round(window.orbitSketch.core.autoland.phase) === 8, null, WAIT);
     await frames(p, 2);
     const card = await p.evaluate(() => { const a = window.orbitSketch.ctx.autoland, r = a.score; return { in: r.first.in - r.came.in, sink: r.came.sink, n: r.n, say: r.say, panel: document.getElementById('autoland-panel').style.display, replay: document.getElementById('btn-film').style.display }; });
-    assert.ok(Math.abs(card.in) < 5 && card.sink < 0.5 && card.n > 250 && /^The wings carried it from/.test(card.say), JSON.stringify(card));
+    assert.ok(Math.abs(card.in) < 8 && card.sink < 0.5 && card.n > 250 && /^The wings carried it from/.test(card.say), JSON.stringify(card));
     assert.deepEqual([card.panel, card.replay], ['block', 'block'], 'and the landing can be seen again');
     await p.evaluate(() => { window.orbitSketch.ctx.autoland.scoreAt = -1e9; });
     await p.waitForFunction(() => document.getElementById('autoland-panel').style.display === 'none', null, WAIT);

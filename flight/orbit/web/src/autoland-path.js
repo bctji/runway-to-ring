@@ -1,9 +1,9 @@
-// autoland-path.js — the autoland's path as it stands in the sky: a gate every 200 m down the glide path, each a dot of
+// autoland-path.js — the glide path a person flies into the open Ring, as it stands in the sky: a gate every 200 m down it, each a dot of
 // deviation wide and high, two rails along their feet that show how the path curves with the wheel, a mark at the hover
 // point with a line down from it, a ring round the pad, and lights on the deck that run toward it. All of it stands still in
 // the Ring's turning frame (the group is hung on what turns), over whichever pad the approach is for. A gate lights as the
 // craft goes through it, green within its dot and amber outside, and is gone behind. The geometry is autoland-math.js's;
-// three draws in all. MIT.
+// three draws in all. The autoland flies a way of its own (autoland-solved.js): for it only what is on the deck is shown. MIT.
 
 import * as THREE from 'three';
 import { DECIDE_OUT, FIX_OUT, GATE, gateCorners, gateList, overPad, padAngle, pathHeight, waysAt } from './autoland-math.js';
@@ -233,6 +233,7 @@ export class SkyPath {
     U.uAt.value = at; U.uShown.value = shown; U.uTime.value = t; U.uNear.value = near; U.uGain.value = gain; U.uLines.value = lines; U.uCrew.value = crew ? 1 : 0;
     Object.assign(U.uPixel, { value: pixelAt(ctx) });
     U.uClose.value = closeBy(half);
+    this.lines.visible = lines > 0.004;   // none of them to be seen, none of them sent
     this.lamps.update(ctx, t, shown);
   }
 }

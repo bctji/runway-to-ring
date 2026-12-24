@@ -90,7 +90,7 @@ test('the film: a camera on for every moment from the fix to after the touch, ab
   film.shots.forEach((s, i) => { if (i) assert.equal(s.from, film.shots[i - 1].to, 'one takes over where the last left off'); });
   assert.ok(film.shots.at(-1).to >= tape.touch + 2 && tape.touch > film.shots.at(-1).from + 2, 'the touch is in the last');
   assert.ok(film.length > 35 && film.length < 100, `${film.length} s of it`);
-  let was = null, cut = -1;
+  let was = null, cut = -1, by = Infinity;
   const out = [];
   for (let clock = 0; clock < film.length; clock += 1 / 30) {
     const now = filmAt(film, clock);
@@ -105,12 +105,14 @@ test('the film: a camera on for every moment from the fix to after the touch, ab
     if (now.shot.name === 'BESIDE THE WAY' && !gone) { const g = inPicture(e, overPad(film.pad, 1035, tape.passed(1035).h), W, H); assert.ok(g && g[0] > 100 && g[0] < W - 100 && g[1] > 60 && g[1] < H - 60, `the way it is to come by in the picture with it: ${g && g.map(Math.round)}`); }
     if (!inside && !gone) out.push(`${now.shot.name} ${(now.shot.to - now.t).toFixed(1)} s before its end: ${p && p.map(Math.round)}`);
     if (now.i !== cut) cut = now.i;
+    if (now.shot.name === 'BESIDE THE WAY') by = Math.min(by, length(sub(e.eye, craft.place)));
     // on a phone held upright too, and at the touch the whole of it, nose to tail
     const tall = { ...e, fov: lensOn(e.fov, 390 / 664) }, q = inPicture(tall, craft.place, 390, 664);
     if (!gone) assert.ok(q && q[0] > 0 && q[0] < 390 && q[1] > 0 && q[1] < 664, `${now.shot.name} on a phone: the craft at ${q && q.map(Math.round)}`);
     if (now.shot.name === 'THE TOUCH') for (const end of [-13, 14]) { const x = inPicture(tall, add(craft.place, scale(craft.fwd, end)), 390, 664); assert.ok(x && x[0] > 0 && x[0] < 390, `the touch on a phone: ${end} m along it at ${x && x.map(Math.round)}`); }
   }
   assert.deepEqual(out.slice(0, 5), [], `${out.length} looks without the craft`);
+  assert.ok(by < 19, `beside its own way it comes by ${by.toFixed(1)} m off`);
   assert.equal(filmAt(film, film.length + 0.01), null, 'and then it is over');
   t.diagnostic(film.shots.map((s) => `${s.name.toLowerCase()} ${((s.to - s.from) / s.rate).toFixed(0)} s`).join(', '));
 });
