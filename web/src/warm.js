@@ -31,6 +31,9 @@ export function inSteps(make) {
   return { ahead: (ctx) => (done ? null : begun(ctx)), now(ctx) { if (!done) for (const step of begun(ctx)) void step; }, get done() { return done; }, again() { steps = null; done = false; } };
 }
 
+// Whether a thing is drawn at all: it has a material, and a shape with something in it. (One whose shape is still to come would be
+// asked for as another shader than it is drawn with.)
+const DRAWN = (o) => { if (o.material && o.geometry) for (const k in o.geometry.attributes) return Boolean(k); return false; };
 // What three.js has another shader for, though the material is the same.
 const KIND = (o) => (o.isInstancedMesh ? 1 : 0) + (o.isInstancedMesh && o.instanceColor ? 2 : 0) + (o.isSkinnedMesh ? 4 : 0) + (o.isBatchedMesh ? 8 : 0);
 
@@ -142,7 +145,7 @@ export class Warmer {
       const now = this.wanted = [], want = (w) => { if (!this.ready(w.material, w.thing)) { this.ask(w); now.push(w); } };
       const go = (thing, scene, camera, more) => {
         if (!thing.visible) return;
-        if (thing.geometry && thing.material) for (const material of [thing.material].flat()) if (!material.userData.cold) want({ thing, scene, camera, material, ...more });
+        if (DRAWN(thing)) for (const material of [thing.material].flat()) if (!material.userData.cold) want({ thing, scene, camera, material, ...more });
         for (const c of thing.children) go(c, scene, camera, more);
       };
       for (const { scene, camera, drawn } of this.scenes) if (!drawn || drawn()) go(scene, scene, camera, {});
@@ -160,7 +163,7 @@ export class Warmer {
       const seen = [], unseen = [];       // in sight now, and not
       const go = (o, shown) => {
         shown = shown && o.visible;
-        if ((o.isMesh || o.isPoints || o.isLine) && o.geometry) for (const material of [o.material].flat()) {
+        if (DRAWN(o)) for (const material of [o.material].flat()) {
           if (!material || material.userData.cold) continue;
           let by = this.known.get(o);
           if (!by) this.known.set(o, by = new Map());
@@ -182,7 +185,7 @@ export class Warmer {
   whole(roots) {
     let all = true;
     if (this.parallel) for (const root of roots) root.traverse((o) => {
-      if (o.material && o.geometry) for (const material of [o.material].flat()) if (!material.userData.cold && !this.ready(material, o)) { all = false; if (!this.known.has(o)) this.lookedAt = -1e9; }
+      if (DRAWN(o)) for (const material of [o.material].flat()) if (!material.userData.cold && !this.ready(material, o)) { all = false; if (!this.known.has(o)) this.lookedAt = -1e9; }
     });
     return all;
   }
