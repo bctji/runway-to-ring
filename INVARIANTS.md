@@ -199,7 +199,7 @@ Known gaps:
 ### The first shot, the hours and the light
 
 What the picture as a whole promises (README, "The hours" and "The first shot, and the crew's"). In `web/test/look.test.mjs`, but where
-another file is named; each is shown able to fail by the change named, twenty in all, none unnoticed.
+another file is named; each is shown able to fail by the change named, twenty-three in all, none unnoticed.
 
 | # | Invariant | Why it holds | Enforced by |
 |---|---|---|---|
