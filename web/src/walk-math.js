@@ -524,7 +524,7 @@ export function walkLinesNarrow(lines, most = 6) {
 // weigh, what they have just tried, which way the craft is, and the Sun. Each to what is said first in it.
 export function walkFew(lines) {
   const kept = lines.filter((l) => /^(WALK|PLACE|WEIGHT|LIFT|JUMP|BALL|CRAFT|SUN) /.test(l));
-  return kept.map((l) => (/^WALK/.test(l) ? l.replace(/ {3}the ring turns.*$/, '') : /^WEIGHT/.test(l) ? l.replace(/ {3}.*$/, '') : l));
+  return kept.map((l) => (/^WALK/.test(l) ? l.replace(/ {3}the ring turns.*$/, '') : /^WEIGHT/.test(l) ? l.replace(/ {3}.*$/, '') : l.replace(/^(SUN +)[^:]*: /, '$1')));   // the Sun's: whether it shines, and for how long
 }
 // How to walk, said first for somebody who has just stepped out, before what the thing beside them does.
 export const FIRST_S = 9;

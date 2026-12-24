@@ -265,6 +265,12 @@ test('the hint goes with the craft on the way down too, and says nothing when no
   assert.equal(coach({ onGround: 1, tas: 80, alt: 3, vs: 0, gear: 1 }, { throttle: 0, brake: 1 }), '');
   assert.equal(coach({ onGround: 0, tas: 7000, alt: 5e5, vs: 1, gear: 0 }, h), '');
   assert.equal(coach({ ...s, gear: 1, vs: 5 }, h, true), 'GEAR: gear up');
+  // the director's marks up, on the way down to the runway: what to do with them; then the nose, near the ground
+  const down = { ...s, gear: 1, fdPhase: 14 };
+  assert.equal(coach(down, h), 'W S A D: keep the white mark on the pink one · = −: the power');
+  assert.equal(coach({ ...down, alt: 18 }, h), 'S, a little: the nose up, and let it settle');
+  assert.equal(coach({ ...down, alt: 4, vs: -0.8 }, h), 'W S A D: keep the white mark on the pink one · = −: the power', 'settling already');
+  assert.equal(coach({ ...down, tas: 250 }, h), '');
 });
 
 test('the crew lifts the nose at the speed the hint names', () => {

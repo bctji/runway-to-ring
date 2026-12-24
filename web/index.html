@@ -152,7 +152,7 @@
   }
   /* the view alone (front-view.js, clear): what the page says is left, and the pages that open over everything */
   body.clear #hud > :not(#say, #scenes, #sticks, #help, #score, #replay) { visibility: hidden !important; }
-  @media (pointer: coarse) and (orientation: landscape) { #say { top: calc(var(--edge-t) + 62px); left: auto; right: var(--edge-r); transform: none; max-width: 46vw; } }   /* beside the numbers, off the craft */
+  @media (pointer: coarse) and (orientation: landscape) { #say { top: calc(var(--edge-t) + 62px); left: auto; right: var(--edge-r); transform: none; max-width: 46vw; } body.tasked #say { top: calc(var(--edge-t) + 118px); } }   /* beside the numbers, off the craft; under a challenge's */
   @media (max-width: 520px) {
     #statusline { font-size: 12px; }
     #hint { font-size: 11px; }
@@ -179,6 +179,7 @@
   #first .ways span { color: #b9c6d4; }
   #first .ways kbd { position: absolute; right: 14px; top: 14px; font: 600 12px/1.3 var(--mono); color: var(--vector); border: 1px solid rgba(124, 199, 255, 0.45); border-radius: 4px; padding: 1px 6px; }
   #first .wait { margin: 13px 0 0; min-height: 1.4em; font-size: 13px; color: #cdd8e4; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9); }
+  body.tv-box #readouts { display: none; }   /* thrust vectoring's own instrument is in its place (tv-view.js) */
   body:has(#status.failed) #first .wait { visibility: hidden; }
   #first .t { display: none; }
   @media (pointer: coarse) { #first .t { display: inline; } #first .k, #first .ways kbd { display: none; } #first .ways b { margin-right: 0; } }

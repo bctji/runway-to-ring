@@ -54,7 +54,7 @@ export function tvStatus(t, s, touch = false) {
   if (state === 'waits') {
     if (Math.round(t.why) === TV_NO.deck) return null;   // the deck hold's own line says more: its height and its speed
     const how = {
-      [TV_NO.ground]: 'it takes up ten metres off the runway', [TV_NO.thrust]: `it takes up over ${THROTTLE_IN * 100}% throttle`, [TV_NO.prop]: 'the drive is out',
+      [TV_NO.ground]: 'it takes up ten metres off the runway', [TV_NO.thrust]: touch ? `THR up, over ${THROTTLE_IN * 100}%: it wakes` : 'Z: full power, and it wakes', [TV_NO.prop]: 'the drive is out',
     }[Math.round(t.why)] || '';
     return { line: `HAND · TV WAITS: ${whyText(t.why)}`, hint: [how, off].filter(Boolean).join(' · ') };
   }
@@ -68,7 +68,7 @@ export function tvStatus(t, s, touch = false) {
   return {
     line: 'TV · THE STICK TURNS THE CRAFT',
     hint: touch ? `stick: nose, roll · YAW: swing it · nose high, THR ${stand}: it stands`
-      : slow ? `nose high and the throttle at ${stand}: it stands on its thrust · ${off}` : `S: pull, past the stall · Q E: swing the nose · A D: roll · ${off}`,
+      : slow ? `to hang in the air: the nose straight up, the throttle at ${stand} · \`: level flight again` : `S: pull, past the stall · Q E: swing the nose · A D: roll · ${off}`,
   };
 }
 
