@@ -107,10 +107,11 @@ export const STAGES = {
       return [];
     },
     text(s, m) {
-      if (s.t < 20 || !m.wall) return 'Sixty tonnes, half of it propellant, and one fiction: a drive of 2,000 s of specific impulse. The crew lets the brakes go at 20 s.';
-      if (s.onGround) return s.tas < 90 ? `The take-off roll: ${s.tas.toFixed(0)} m/s` : 'Rotate at 95 m/s';
-      return `Airborne, turning east to 090: ${km(s.alt)} km`;
+      if (s.t < 20 || !m.wall) return 'Sixty tonnes, half of it propellant. One thing here is made up: an engine four times as thrifty as the best rocket\'s. The crew lets the brakes go in a moment.';
+      if (s.onGround) return s.tas < 90 ? `Rolling, ${s.tas.toFixed(0)} m/s: at 95 the nose comes up.` : 'The nose comes up.';
+      return `Airborne, and turning east, the way the Earth turns, for the help of it: ${km(s.alt)} km up.`;
     },
+    warp: (s) => (s.t > 3 && s.t < 17 ? 2 : 1),   // the crew's twenty seconds at the brakes are long for whoever only watches
     // not on the step that gives the reset: that step's state is from before it, wherever the tour was started
     // (in orbit it is high and moving, and the tour went on to the climb with the craft parked on the runway)
     next: (s, m) => (m.wall > 0 && !s.onGround && s.alt > 1500 ? 'climb' : null),
@@ -119,10 +120,9 @@ export const STAGES = {
     enter: { warp: 2 },
     title: 'Through the air',
     text(s, m) {
-      const bits = [`Mach ${s.mach.toFixed(2)} at ${km(s.alt)} km, ${(s.qbar / 1000).toFixed(1)} kPa of dynamic pressure`];
-      if (m.mach1) bits.push(`through Mach 1 at ${km(m.mach1)} km`);
-      if (m.qMax > 20000 && s.qbar < 0.8 * m.qMax) bits.push(`the most it felt, ${(m.qMax / 1000).toFixed(1)} kPa, is behind it`);
-      return bits.join('; ') + '.';
+      const push = (q) => `${(q / 9806.65).toFixed(1)} tonnes on a square metre`, at = `Mach ${s.mach.toFixed(2)}, ${km(s.alt)} km up.`;
+      if (m.qMax > 20000 && s.qbar < 0.8 * m.qMax) return `${at}${m.mach1 ? ` It went through the speed of sound at ${km(m.mach1)} km.` : ''} The air thins, and the most it pushed back, ${push(m.qMax)}, is behind it.`;
+      return `${at} The air is thick here, and at this speed it pushes back: ${push(s.qbar)}.`;
     },
     watch(s, m) {
       m.qMax = Math.max(m.qMax || 0, s.qbar);
@@ -133,27 +133,27 @@ export const STAGES = {
   space: {
     enter: { warp: 25 },
     title: 'Above the air',
-    text: (s) => `The crew steers by powered explicit guidance, the Shuttle's method, for a round orbit at 500 km: ${km(s.alt)} km, ${(s.vorb / 1000).toFixed(2)} km/s, ${s.g.toFixed(2)} g.`,
+    text: (s) => `The sky is black. High enough is soon done; to stay up takes speed, 7.6 km/s for a round orbit at 500 km: ${(s.vorb / 1000).toFixed(1)} so far, ${km(s.alt)} km up.`,
     next: (s) => (s.phase >= 6 ? 'orbit' : null),
   },
   orbit: {
     enter: { warp: 1 },
     title: 'In orbit',
-    text: (s) => `${km(s.apo)} × ${km(s.peri)} km at ${(s.vorb / 1000).toFixed(2)} km/s, round the Earth in 94 minutes. The Ring waits ${km(s.ringRange)} km ahead.`,
+    text: (s) => `The engine is off, and it falls round the Earth at ${(s.vorb / 1000).toFixed(2)} km/s, once in 94 minutes. The Ring waits ${km(s.ringRange)} km ahead.`,
     next: (s, m) => (m.wall > 8 ? 'dock' : null),
   },
   dock: {
     enter: { commands: ['dock'], warp: 100 },
     title: 'To the Ring',
-    warp: (s) => (s.dockRange > 2500 ? 100 : s.dockRange > 400 ? 25 : s.dockRange > 40 ? 5 : 2),
+    warp: (s) => (s.dockRange > 2500 ? 100 : s.dockRange > 400 ? 25 : s.dockRange > 60 ? 10 : 4),   // the last three hundred metres are five minutes: here, three quarters of one
     view: (s) => (s.dockRange < 700 && !s.docked ? 'from the Ring' : null),
     text(s) {
       switch (s.dockPhase) {
         case DPH.align: return 'Lining up with the hub\'s port, which turns with the Ring at 2.5° a second: the crew turns with it.';
-        case DPH.close: return `Closing on the port: ${s.dockRange.toFixed(1)} m, ${Math.abs(s.closing).toFixed(2)} m/s.`;
-        case DPH.captured: return 'Captured: the probe is in the drogue.';
+        case DPH.close: return `Into the port, slower than a walk: ${s.dockRange.toFixed(s.dockRange < 20 ? 1 : 0)} m to go, at ${Math.abs(s.closing).toFixed(1)} m/s.`;
+        case DPH.captured: return 'Caught: the latches draw the craft in.';
         case DPH.docked: return 'Docked. The craft rides the Ring now, turning with it.';
-        default: return `The crew flies to a point 300 m off the hub's port on the small thrusters: ${s.dockRange > 2000 ? km(s.dockRange) + ' km' : s.dockRange.toFixed(0) + ' m'} to go.`;
+        default: return `On its small thrusters, to a point 300 m in front of the wheel's hub: ${s.dockRange > 2000 ? km(s.dockRange) + ' km' : s.dockRange.toFixed(0) + ' m'} to go.`;
       }
     },
     watch(s, m) { if (s.docked && m.dockedAt === undefined) m.dockedAt = m.wall; },
@@ -162,13 +162,13 @@ export const STAGES = {
   aboard: {
     enter: { walk: 'hatch' },
     title: 'Aboard: the hub',
-    text: () => 'The lobby, 149 m from the axis: a thirtieth of a g. The Ring turns once in 142 s.',
+    text: () => 'Here by the axis the turning is hardly felt: everything weighs a thirtieth of what it does at home. The lifts go down to the floor, five kilometres below.',
     next: (s, m) => (m.wall > 9 ? 'floor' : null),
   },
   floor: {
     enter: { walk: 'floor' },
     title: 'The floor, 5 km from the axis',
-    text: () => 'One g, from the turn alone, after a lift ride of five and a half minutes (skipped). The floor rises ahead and behind, and meets itself overhead.',
+    text: () => 'Down here the turning, once in 142 s, presses you to the floor as hard as the Earth would. The land rises ahead and behind, and meets itself ten kilometres overhead.',
     next: (s, m) => (m.wall > 15 ? 'deck' : null),
   },
   // Back aboard and let go of the port, to the hold point; and there, when it will come down by daylight, the autoland: out into
@@ -220,8 +220,8 @@ export const STAGES = {
       switch (s.retPhase) {
         case RET_PH.none: return 'The crew takes the craft home, from the Ring to 17C.';   // the stage's first frame, before RETURN has been given
         case RET_PH.depart: return 'The crew backs away from the Ring on the small thrusters.';
-        case RET_PH.wait: return 'Waiting for a pass that brings it down at KDFW: skipping ahead to the burn.';
-        case RET_PH.burn: return `The de-orbit burn, tail first: ${s.dv.toFixed(0)} m/s, to bring the bottom of the orbit down into the air.`;
+        case RET_PH.wait: return 'The Earth turns under the orbit: the crew waits for the round that passes over Dallas. Skipping ahead to it.';
+        case RET_PH.burn: return `Tail first, the engine takes off ${s.dv.toFixed(0)} m/s, no more: enough for the far side of the orbit to dip into the air.`;
         default: return `Falling toward the air, half a world from home: ${km(s.alt)} km.`;
       }
     },
@@ -236,17 +236,17 @@ export const STAGES = {
   entry: {
     enter: { warp: 25 },
     title: 'Entry',
-    text: (s) => `${(s.tas / 1000).toFixed(2)} km/s at ${km(s.alt)} km; ${(s.heat / 1000).toFixed(0)} kW/m² on the nose (the most, ${(s.heatPeak / 1000).toFixed(0)}), ${s.load.toFixed(2)} g. The crew banks to steer its drag, and learns its model's error as it goes.`,
+    text: (s) => `Into the air at ${(s.tas / 1000).toFixed(1)} km/s, ${km(s.alt)} km up, belly first. It glows: ${(s.heat / 1000).toFixed(0)} kW on each square metre of the nose. The crew banks it this way and that, to come down neither short nor long.`,
     next: (s) => (s.retPhase >= RET_PH.terminal ? 'land' : null),
   },
   land: {
     enter: { warp: 10 },
     title: 'KDFW, 17C',
-    warp: (s) => (s.retPhase <= RET_PH.terminal ? 10 : s.retPhase === RET_PH.approach ? 2 : 1),
+    warp: (s) => (s.retPhase <= RET_PH.terminal ? (s.alt > 4000 ? 25 : 10) : s.retPhase === RET_PH.approach ? (s.alt > 200 ? 4 : 2) : 1),
     text(s) {
-      if (s.retPhase <= RET_PH.terminal) return `Gliding home: ${km(s.togo)} km to go, ${km(s.alt)} km up, Mach ${s.mach.toFixed(2)}.`;
-      if (s.retPhase === RET_PH.approach) return `On the approach to 17C: ${s.tas.toFixed(0)} m/s, ${s.alt.toFixed(0)} m.`;
-      if (s.retPhase === RET_PH.flare) return 'The flare.';
+      if (s.retPhase <= RET_PH.terminal) return `An aeroplane again, and gliding: ${km(s.togo)} km to go, ${km(s.alt)} km up, Mach ${s.mach.toFixed(2)}.`;
+      if (s.retPhase === RET_PH.approach) return `On the way down to runway 17C, where it began: ${s.tas.toFixed(0)} m/s, ${s.alt.toFixed(0)} m up.`;
+      if (s.retPhase === RET_PH.flare) return 'The nose comes up, and the ground takes it.';
       return `Down ${s.tdAlong.toFixed(0)} m past the threshold, ${Math.abs(s.tdOff).toFixed(2)} m off the line, sinking ${s.tdSink.toFixed(2)} m/s.`;
     },
     next: (s) => (s.retPhase === RET_PH.stopped ? 'done' : null),
