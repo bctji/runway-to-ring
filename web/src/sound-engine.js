@@ -39,14 +39,14 @@ export const TRIM = {
   // the air at the skin, and the cabin
   wind: 0.115, plasma: 0.0982, plasCrack: 0.0975, cabin: 0.108, rattle: 0.0785,
   // the open Ring's place, and the rooms
-  leaves: 0.0813, water: 0.108, falls: 0.104, town: 0.12, room: 0.141, airy: 0.11, canal: 0.16, draught: 0.17, rush: 0.144, lift: 0.186,
+  tram: 0.113, launch: 0.0993, crickets: 0.073, leaves: 0.0813, water: 0.108, falls: 0.104, town: 0.12, room: 0.141, airy: 0.11, canal: 0.16, draught: 0.17, rush: 0.144, lift: 0.186,
   // the ways to the ear: through the cabin's wall, to a camera outside; the limiter's own gain taken off
   wall: 1.38, out: 1, makeup: 0.74,
   // what a knock, the tyres and the brakes send to a camera outside
   strikeAir: 0.0791, rollAir: 0.16, brakeAir: 0.4,
   // moments, by their peaks
   strike: 56.8, joint: 2.69, thump: 0.451, screech: 3.83, motor: 0.0242, hiss: 0.228, step: 0.299, door: 1.1,
-  pad: 0.271, puff: 0.516, boom: 1.77, chime: 0.0291, ball: 0.151, clunk: 0.168, tick: 0.12, creak: 0.35, bell: 0.072, speak: 0.35,
+  pad: 0.271, puff: 0.516, boom: 1.77, chime: 0.0291, ball: 0.151, clunk: 0.168, tick: 0.12, creak: 0.35, bell: 0.072, speak: 0.35, breath: 0.12, heart: 0.13, song: 0.067, cry: 0.15, bleat: 0.29,
 };
 
 // What a steady note gives the hull's modes. A note is felt through the structure directly; the modes are
@@ -66,6 +66,7 @@ const FOLLOW = {
   floorOut: [0.15, 0.15], skyOut: [0.15, 0.15], knocksAir: [0.3, 0.3], outDelay: [0.12, 0.12], floorDelay: [0.12, 0.12], skyDelay: [0.12, 0.12], outHz: [0.15, 0.15],
   hall: [0.1, 0.1], hallOut: [0.15, 0.15], hallAboard: [0.15, 0.15], place: [3.2, 0.3], placeAboard: [3.2, 0.3],
   leaves: [1.2, 1.2], water: [1.2, 1.2], falls: [1.2, 1.2], town: [1.5, 1.5], wheel: [1.5, 1.5], leavesPan: [0.6, 0.6], waterPan: [0.6, 0.6], fallsPan: [0.6, 0.6], townPan: [0.6, 0.6],
+  tram: [0.2, 0.2], tramPan: [0.1, 0.1], tramRate: [0.1, 0.1], launch: [0.4, 0.4], launchPan: [0.3, 0.3], crickets: [3, 1.5],
   room: [0.6, 0.6], airy: [0.6, 0.6], ring: [0.5, 0.5],
   lift: [0.25, 0.4], brake: [0.12, 0.2], default: [0.06, 0.06], hz: [0.1, 0.1], rate: [0.12, 0.12],
   hover: [0.25, 0.5], duct: [0.15, 0.3], whine: [0.12, 0.25], posts: [0.03, 0.12], postsPan: [0.03, 0.03], actuator: [0.03, 0.06],
@@ -142,7 +143,7 @@ const unitDir = (v, d) => {
 
 // What a footfall sounds like on each surface: its parts, each a burst of filtered noise (noise: the filter's
 // type, hz, q) or a note (tone: hz, falling to `to`), its peak, attack and decay (s to 1/e), and when it comes
-// after the heel. Made up; the surfaces are the floor's plan's (sound-mix.js, underfoot).
+// after the heel. Made up; the surfaces are the floor's plan's (sound-walk.js, underfoot).
 const STEPS = {
   grass: [{ noise: 'lowpass', hz: 450, q: 0.7, peak: 0.55, attack: 0.006, decay: 0.035 }, { noise: 'bandpass', hz: 3200, q: 0.7, peak: 0.12, attack: 0.008, decay: 0.05, at: 0.01 },
     { tone: 70, peak: 0.18, attack: 0.004, decay: 0.03 }],
@@ -156,6 +157,9 @@ const STEPS = {
     { tone: 310, peak: 0.15, decay: 0.05 }],
   grip: [{ noise: 'lowpass', hz: 600, q: 0.7, peak: 0.55, attack: 0.002, decay: 0.025 }, { tone: 85, peak: 0.25, decay: 0.03 },
     { noise: 'bandpass', hz: 1500, q: 1, peak: 0.1, attack: 0.001, decay: 0.01 }],
+  water: [{ noise: 'bandpass', hz: 850, q: 0.7, peak: 0.55, attack: 0.012, decay: 0.07 }, { noise: 'bandpass', hz: 2700, q: 0.8, peak: 0.35, attack: 0.02, decay: 0.1, at: 0.015 },
+    { tone: 420, to: 780, peak: 0.16, attack: 0.003, decay: 0.03, at: 0.06 }, { tone: 640, to: 1150, peak: 0.1, attack: 0.003, decay: 0.024, at: 0.11 }],
+  rung: [{ noise: 'bandpass', hz: 2500, q: 1.2, peak: 0.34, attack: 0.0005, decay: 0.006 }, { tone: 287, peak: 0.3, decay: 0.11 }, { tone: 771, peak: 0.13, decay: 0.08 }, { tone: 1490, peak: 0.05, decay: 0.05 }],
   car: [{ noise: 'bandpass', hz: 1600, q: 1, peak: 0.4, attack: 0.0006, decay: 0.008 }, { tone: 190, peak: 0.25, decay: 0.12 },
     { tone: 512, peak: 0.12, decay: 0.07 }, { tone: 1130, peak: 0.06, decay: 0.04 }],
 };
@@ -519,6 +523,21 @@ export class Engine {
       this.follow(`${key}Pan`, p.pan);
       p.connect(place);
     }
+    // what goes about there: the nearest tram, its motor and its wheels, higher as it comes and lower as it goes; the nearest launch;
+    // the crickets at night
+    const tramPan = panner(ac, 0), tramIn = gainOf(ac, 1), motor = oscillator(ac, 'sawtooth', 96), motorLP = filter(ac, 'lowpass', 520, 0.8), motorG = gainOf(ac, 0.5), rails = this.loop('tyres', 'rails on the land', 1.5);
+    wire(motorLP, motorG, tramIn);
+    this.voice('tram', tramIn, tramPan, [[motor, motorLP], [rails, tramIn]]);
+    this.follow('tramRate', motor.frequency, 96);
+    this.follow('tramRate', rails.playbackRate, 1.5);
+    this.follow('tramPan', tramPan.pan);
+    tramPan.connect(place);
+    const launchPan = panner(ac, 0), launchIn = gainOf(ac, 1), putter = oscillator(ac, 'triangle', 61), puttG = gainOf(ac, 0.9), wash = this.loop('water', 'a launch\'s wash', 1.2);
+    puttG.connect(launchIn);
+    this.voice('launch', launchIn, launchPan, [[putter, puttG], [wash, launchIn]]);
+    this.follow('launchPan', launchPan.pan);
+    launchPan.connect(place);
+    this.voice('crickets', this.loop('crickets'), place);
     this.voice('wheel', this.loop('wheel'), place);
     const gWheel = gainOf(ac);
     gWheel.connect(this.rest(this.hullOut));
@@ -939,6 +958,70 @@ export class Engine {
     if (this.wait) this.bakery.get('bell', make); else make(this.bakery.now('bell'));
   }
 
+  // A bird singing, d m off and to one side: whose (0..1) says which of five kinds it is, and its song, the same each time it sings.
+  sing(t, whose = 0.5, d = 20, pan = 0) {
+    this.openAir(false);
+    const ac = this.ac, r = rng(1 + Math.floor(whose * 2 ** 30)), o = ac.createOscillator(), g = gainOf(ac), p = panner(ac, fin(pan, 0, -1, 1)), k = TRIM.song * Math.pow(6 / Math.max(6, d), 0.7), kind = Math.floor(5 * r());
+    let at = t;
+    // a note from hz to `to`, `long` s, as loud as a; and then a rest
+    const note = (hz, to, long, a, rest) => {
+      o.frequency.setValueAtTime(hz, at);
+      o.frequency.linearRampToValueAtTime(to, at + long);
+      g.gain.setValueAtTime(0, at);
+      g.gain.linearRampToValueAtTime(a * k, at + 0.18 * long);
+      g.gain.setValueAtTime(a * k, at + 0.7 * long);
+      g.gain.linearRampToValueAtTime(0, at + long);
+      at += long + rest;
+    };
+    const base = 2100 + 1700 * r();
+    if (kind === 0) for (let n = 2 + Math.floor(3 * r()); n > 0; n--) { const hz = base * (0.85 + 0.4 * r()); note(hz, hz * (0.9 + 0.16 * r()), 0.14 + 0.18 * r(), 0.9, 0.06 + 0.09 * r()); }        // a whistler
+    else if (kind === 1) { const hz = 1.6 * base, every = 0.045 + 0.035 * r(), n = 9 + Math.floor(9 * r()), fall = 0.9 + 0.14 * r(); for (let j = 0; j < n; j++) note(hz * fall ** (j / n), 0.93 * hz * fall ** (j / n), 0.7 * every, 0.5 + 0.4 * (j / n), 0.3 * every); }   // a trill
+    else if (kind === 2) { let hz = 1.3 * base; for (let n = 7 + Math.floor(7 * r()); n > 0; n--) { hz = Math.min(5600, Math.max(2300, hz * (0.8 + 0.42 * r()))); note(hz, hz * (0.86 + 0.3 * r()), 0.045 + 0.05 * r(), 0.75, 0.018 + 0.02 * r()); } }   // a warbler
+    else if (kind === 3) { const lo = 1.35 * base, hi = lo * (1.12 + 0.12 * r()); for (let j = 0, n = 5 + Math.floor(4 * r()); j < n; j++) note(j % 2 ? lo : hi, (j % 2 ? lo : hi) * 0.94, 0.085, 0.7, 0.14); }   // two notes, turn about
+    else { const three = [0, 1, 2].map(() => base * (0.9 + 0.55 * r())); for (let j = 0, n = 2 + Math.floor(2 * r()); j < n; j++) { for (const hz of three) note(hz, hz * 1.03, 0.1 + 0.06 * r(), 0.85, 0.035); at += 0.16; } }   // one that says it again
+    wire(o, g, p, this.place);
+    o.start(t);
+    o.stop(at + 0.05);
+  }
+
+  // A flock over the water: two or three of them calling, each a cry that falls.
+  cry(t, whose = 0.5, d = 60, pan = 0) {
+    this.openAir(false);
+    const ac = this.ac, r = rng(7 + Math.floor(whose * 2 ** 30)), k = TRIM.cry * Math.pow(12 / Math.max(12, d), 0.6), p = panner(ac, fin(pan, 0, -1, 1));
+    p.connect(this.place);
+    for (let n = 2 + Math.floor(3 * this.random()), at = t; n > 0; n--, at += 0.3 + 0.25 * this.random()) {
+      const o = ac.createOscillator(), g = gainOf(ac), hz = (1050 + 350 * r()) * (0.95 + 0.1 * this.random()), long = 0.2 + 0.14 * this.random();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(0.8 * hz, at);
+      o.frequency.linearRampToValueAtTime(1.25 * hz, at + 0.22 * long);
+      o.frequency.exponentialRampToValueAtTime(0.72 * hz, at + long);
+      g.gain.setValueAtTime(0, at);
+      g.gain.setTargetAtTime(k, at, 0.012);
+      g.gain.setTargetAtTime(0, at + 0.6 * long, 0.18 * long);
+      wire(o, filter(ac, 'bandpass', 2.1 * hz, 1.6), g, p);
+      o.start(at);
+      o.stop(at + 2 * long);
+    }
+  }
+
+  // A sheep: its throat's buzz, shaken eight or ten times a second, through an open mouth. Lower and longer the bigger it is.
+  bleat(t, whose = 0.5, d = 20, pan = 0) {
+    this.openAir(false);
+    const ac = this.ac, r = rng(3 + Math.floor(whose * 2 ** 30)), hz = 135 + 190 * r() * r(), long = 0.5 + 0.45 * r(), o = ac.createOscillator(), shake = ac.createOscillator(), depth = gainOf(ac, 0.38), tremor = gainOf(ac, 0.62), g = gainOf(ac), p = panner(ac, fin(pan, 0, -1, 1));
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(0.93 * hz, t);
+    o.frequency.linearRampToValueAtTime(1.06 * hz, t + 0.25 * long);
+    o.frequency.linearRampToValueAtTime(0.86 * hz, t + long);
+    shake.frequency.value = 7.5 + 3 * r();
+    wire(shake, depth, tremor.gain);
+    g.gain.setValueAtTime(0, t);
+    g.gain.setTargetAtTime(TRIM.bleat * Math.pow(8 / Math.max(8, d), 0.7), t, 0.035);
+    g.gain.setTargetAtTime(0, t + 0.72 * long, 0.11 * long);
+    for (const [f, a, q] of [[640, 1, 5], [1560, 0.7, 7], [2500, 0.35, 8]]) wire(o, filter(ac, 'bandpass', f * (0.94 + 0.12 * r()), q), gainOf(ac, a), tremor);
+    wire(tremor, g, p, this.place);
+    for (const x of [o, shake]) { x.start(t); x.stop(t + 1.6 * long); }
+  }
+
   // The craft speaking to its pilot (sound-alerts.js, SAYINGS): over everything, at the volume.
   speak(t, what, strength = 1) {
     const ac = this.ac;
@@ -1002,6 +1085,31 @@ export class Engine {
     wire(p, dry, this.near);
     p.connect(this.wet);
     this.parts(t, list, p, Math.min(1.6, Math.max(0, weight)) * TRIM.step, 0.08);
+  }
+
+  // One's own breath, drawn in or let go: a throat's noise shaped by the mouth, open and high going in, lower coming out. It is heard in
+  // the head, so in any air or in none.
+  breathe(t, draw, strength = 0.5, seconds = 1) {
+    this.ring();
+    const ac = this.ac, k = fin(strength, 0.5), n = fin(seconds, 1, 0.2, 4), g = gainOf(ac), src = this.long(t, 1.4 * n);
+    g.gain.setValueAtTime(0, t);
+    g.gain.setTargetAtTime(k * TRIM.breath, t, 0.24 * n);
+    g.gain.setTargetAtTime(0, t + 0.62 * n, 0.15 * n);
+    for (const [hz, q, a] of draw ? [[1650, 1.4, 1], [3300, 2.2, 0.55]] : [[820, 1.3, 1], [1900, 2, 0.4]]) {
+      const f = filter(ac, 'bandpass', hz, q);
+      f.frequency.setValueAtTime(0.85 * hz, t);
+      f.frequency.linearRampToValueAtTime(1.12 * hz, t + n);
+      wire(src, f, gainOf(ac, a), g);
+    }
+    g.connect(this.near);
+  }
+
+  // And one's own heart: two soft thuds, the second a little higher and sooner than half a beat after.
+  heart(t, strength = 0.5) {
+    this.ring();
+    const k = fin(strength, 0.5) * TRIM.heart;
+    this.parts(t, [{ tone: 46, to: 38, peak: 1, attack: 0.012, decay: 0.05 }], this.near, k);
+    this.parts(t + 0.27, [{ tone: 58, to: 47, peak: 0.7, attack: 0.01, decay: 0.036 }], this.near, k);
   }
 
   // A jump's landing, or any drop onto the feet: both feet, and the body's weight coming onto them.
@@ -1095,11 +1203,16 @@ export const CUES = {
   door: (e, t, p) => e.door(t, p.open ?? true, fin(p.distance, 3, 0.3, 300), unitDir(p.dir, [0, 0, -1])),
   brake: (e, t, p) => e.brake(t, p.aboard ?? true, fin(p.distance, 0, 0, 300), unitDir(p.dir, [0, -1, 0])),
   hatch: (e, t, p) => e.hatch(t, p.open ?? true),
+  breathe: (e, t, p) => e.breathe(t, p.draw ?? true, fin(p.strength, 0.5), fin(p.seconds, 1, 0.2, 4)),
+  heart: (e, t, p) => e.heart(t, fin(p.strength, 0.5)),
   bubble: (e, t, p) => e.bubble(t, fin(p.radius, 0.005, 0.0015, 0.02), fin(p.strength, 1)),
   tick: (e, t, p) => e.tick(t, fin(p.strength, 0.5), fin(p.distance, 0, 0, 300), unitDir(p.dir, [0, 0, -1])),
   creak: (e, t, p) => e.creak(t, fin(p.strength, 0.5)),
   bell: (e, t, p) => e.bell(t, fin(p.ratio, 1, 0.25, 4), fin(p.distance, 1000, 9, 20000), fin(p.pan, 0, -1, 1), fin(p.strength, 1)),
   seated: (e, t) => e.seated(t),
+  sing: (e, t, p) => e.sing(t, fin(p.whose, 0.5), fin(p.distance, 20, 1, 500), fin(p.pan, 0, -1, 1)),
+  cry: (e, t, p) => e.cry(t, fin(p.whose, 0.5), fin(p.distance, 60, 1, 2000), fin(p.pan, 0, -1, 1)),
+  bleat: (e, t, p) => e.bleat(t, fin(p.whose, 0.5), fin(p.distance, 20, 1, 1000), fin(p.pan, 0, -1, 1)),
   speak: (e, t, p) => e.speak(t, Object.hasOwn(SAYINGS, p.what) ? p.what : 'prop', fin(p.strength, 1)),
   chime: (e, t) => e.chime(t),
 };

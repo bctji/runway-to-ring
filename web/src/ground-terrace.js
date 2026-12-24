@@ -219,7 +219,7 @@ export function buildRiser(kind, seed = 1) {
       k.ink(MAT.ashlar, ...PALE, { ao: 0.6 }); hoop(k, y, -0.9, q + 0.05, 0.16, 0.12, N);
       // the passage: seen from within, darker as it goes
       k.ink(MAT.plaster, ...plaster([0.5, 0.5, 0.48]), {});
-      k.sheet(N, 6, (u, v) => { const a = u * TAU; return [q * Math.cos(a), y + q * Math.sin(a), -0.9 - L * v, u * 12, v * L]; }, { flip: true, ao: (u, v) => 0.5 - 0.22 * v });
+      k.sheet(N, 6, (u, v) => { const a = u * TAU; return [q * Math.cos(a), y + q * Math.sin(a), -0.9 - L * v, u * 12, v * L]; }, { ao: (u, v) => 0.5 - 0.22 * v });
       k.ink(MAT.metal, 0.16, 0.17, 0.17, { ao: 0.5, gloss: 0.5 }); for (let i = 1; i < 6; i++) hoop(k, y, -0.9 - i * 1.55, q - 0.05, 0.06, 0.12, N);
       k.ink(MAT.lamp, 0.9, 0.72, 0.5); for (let i = 1; i < 6; i += 2) hoop(k, y, -0.72 - i * 1.55, q - 0.02, 0.018, 0.03, N);
       k.ink(MAT.flags, 0.4, 0.4, 0.38, { ao: 0.4 }); k.box(-1.35, 1.35, y - Math.sqrt(q * q - 1.35 * 1.35) - 0.02, y - Math.sqrt(q * q - 1.35 * 1.35), -0.9 - L, 0, 'u');

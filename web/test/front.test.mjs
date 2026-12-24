@@ -80,7 +80,7 @@ test('the key a button shows gives the same command, and is in the help', () => 
   for (const [c, key] of Object.entries(KEYS)) {
     if (own[c]) assert.equal(key.toLowerCase(), own[c]);
     else if (c === 'sas-next') for (const n of '123456') assert.deepEqual(press(n), [`sas${n - 1}`]);
-    else if (key === 'Shift-C') assert.deepEqual(press('C', { shiftKey: true }), [c]);
+    else if (key === 'Shift-C' || key === 'Shift-G') assert.deepEqual(press(key.at(-1), { shiftKey: true }), [c]);
     else assert.deepEqual(press(key === 'Space' ? ' ' : key.length === 1 ? key.toLowerCase() : key), [c], key);
     if (c !== 'sas-next') assert.ok(caps.includes(key), `${key} is not in the help`);
   }
@@ -287,4 +287,12 @@ test('the title\'s eye goes round with the count, never fast, and is behind the 
     // never lower than a person, for the ground is level there: the eye is over the craft's own height by dist sin(el)
     assert.ok(a.dist * Math.sin(a.el) > 3, `${a.dist * Math.sin(a.el)} m`);
   }
+});
+
+test('no title over an address that says where to begin', () => {
+  const said = html.match(/if \(\/(.+?)\/\.test\(location\.search\)\)/);
+  assert.ok(said, 'the title\'s own script asks the address');
+  const where = new RegExp(said[1]);
+  for (const q of ['?at=60', '?scene=orbit', '?challenge=pad', '?tour', '?tour=landing', '?q=low&tour', '?walk=floor', '?sticks', '?bare']) assert.ok(where.test(q), q);
+  for (const q of ['', '?q=low', '?world=roofed', '?date=2026-11-12', '?perf', '?volume=0.5']) assert.ok(!where.test(q), q);
 });

@@ -11,6 +11,7 @@
 #include "orbit_deck.h"
 #include "orbit_dock.h"
 #include "orbit_fd.h"
+#include "orbit_guard.h"
 #include "orbit_return.h"
 #include "orbit_ring_air.h"
 #include "orbit_scene.h"
@@ -144,6 +145,7 @@ struct Controls { double pitch, roll, yaw, throttle, tx, ty, tz; int gearDown; d
 #include "tv_state.h"       // oc::TvState: tv.cpp's own
 #include "show_state.h"     // oc::ShowState: show.cpp's own
 #include "boom_state.h"     // oc::BoomState: boom.cpp's own
+#include "guard_state.h"    // oc::GuardState: guard.cpp's own
 
 namespace oc {
 
@@ -182,6 +184,7 @@ struct State {
     TvState tv;
     ShowState show;
     BoomState boom;
+    GuardState guard;
 };
 
 struct Site { double lat, lon, hdg; V3 e, n, u, p0; };   // the start point, Earth-fixed
@@ -229,6 +232,11 @@ struct GearLoad { V3 force, moment; int contact; };   // force in ECI, moment in
 GearLoad gearLoad(const State& s, V3 r, V3 v, Q q, V3 w);
 V3 thrustAxis(double nozzle);   // the drive's thrust, a unit vector in the body, with the swivel at nozzle
 void integrate(State& s);   // one RK4 step of OC_DT
+void whoFlies(State& s, const Local& L, double* throttle);   // a step's commands, the pilot's or the crew's that has been called
+void takesUpAfresh(State& s, const Local& L);                // a crew that had to wait begins from here
+void driveFollows(State& s, double throttle);   // the thrust and the swivel, a step of them, toward what the step's law asked
+void pilot(State& s, const Local& L, double* throttle);   // a step's commands from the pilot's hands
+double cd0(double mach);    // the drag coefficient at no lift
 
 // ---- the laws a crew mode flies through ---------------------------------------------------------
 
@@ -372,6 +380,20 @@ void boomHash(const State& s, unsigned& h);        // its own hash's (oc_boom_ha
 
 // craft.cpp: what the craft's own parts are doing (orbit_craft.h), read from the state; it too only observes.
 void craftWriteOut(const State& s);
+
+// guard.cpp: the guard against flying into the ground (orbit_guard.h). Switched on, it stands in pilot()'s place: it lets
+// the pilot's step stand while the recovery it would fly from where that step leads still clears the ground, and flies the
+// recovery when it would not. groundHeight is the ground, for whoever asks: m over the sphere at a place, Earth-fixed.
+double groundHeight(V3 place);
+void guardReset(State& s);
+void guardPilot(State& s, const Local& L, double* throttle);   // a step's commands, the pilot's or its own
+double guardLook(const State& s);                              // m: the least clearance of the best of its recoveries flown from s, by its model
+double guardReach(const State& s, const Local& L);             // m of height from which up no recovery can reach the ground, so that it need not look
+void guardTake(State& s, const Local& L);                      // has it take the craft here and now, by the best of its ways: for tests
+int guardFly(State& s, const Local& L, double* throttle);      // a step's commands of that recovery; 1 once the craft can be given back
+extern long long guardLooks, guardSteps;   // recoveries looked at, and the model's steps in them: for tests, nothing in flight reads them
+void guardWriteOut(const State& s);
+void guardHash(const State& s, unsigned& h);       // folds nothing in while it is off
 
 void writeOut();   // orbit_core.cpp: every readouts block, from the state as it stands
 void startFlight();   // orbit_core.cpp: the flight as it begins, on the runway at the start point there is; oc_reset's, and a scene's (scene.cpp)

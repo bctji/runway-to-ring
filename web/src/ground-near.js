@@ -171,7 +171,7 @@ export class NearWorld {
     for (let i = 0; i < 24 && !wet; i++) { const a = i * 2.4, d = 4 + i * 5; wet = this.field.at(n.at.s + d * Math.cos(a), n.at.c + d * Math.sin(a), 1) > 0; }
     this.water.mesh.visible = wet;
     if (!wet) return;
-    const flat_ = [this.ground.mesh, this.water.mesh, ...this.grass.beds.map((b) => b.mesh)];
+    const flat_ = [this.ground.mesh, this.water.mesh, this.life.feet, ...this.grass.beds.map((b) => b.mesh)].filter((m) => m.visible);
     for (const m of flat_) m.visible = false;
     this.water.draw(r, this.mirrorScene(), camera, this.uniforms.uMirror);
     this.scene.add(this.group);

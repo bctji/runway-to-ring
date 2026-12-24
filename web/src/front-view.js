@@ -3,14 +3,16 @@
 // panels, and what the crew cannot do from here is not shown; under a phone's thumbs are the few that matter now. The help
 // is pages of keys over the scene, and the flight waits while it is read. front.js has the rules. MIT.
 
+import { autoland } from './autoland-view.js';
 import { AUTO, PH } from './core.js';
+import { fd } from './fd-view.js';
 import { BEHIND, GROUPS, KEYS, SHOWS, lit, offers, thumbs, titleEye, waitLine } from './front.js';
 import { coach } from './hud.js';
 import { HELP_PAGES, HELP_TOUCH, HELP_TOUCH_PAGES, helpHtml } from './input.js';
 import { RET_PH, canReturn } from './return-view.js';
 import { HAND_KEYS, tour } from './tour.js';
 
-const SHORT = { Backspace: '⌫', 'Shift-C': '⇧C', Enter: '↵' };   // a key's name, where it must fit on a button
+const SHORT = { Backspace: '⌫', 'Shift-C': '⇧C', 'Shift-G': '⇧G', Enter: '↵' };   // a key's name, where it must fit on a button
 const EVERY_MS = 150;                                            // how often what is shown is looked at again
 
 export const front = {
@@ -66,6 +68,9 @@ export const front = {
   clear(on) {
     if (on === document.body.classList.contains('clear')) return;
     document.body.classList.toggle('clear', on);
+    // and the gates drawn in the air for a pilot to fly through, on a layer the camera does not see
+    const path = autoland.path || {};
+    for (const aid of [fd.gates, path.lines, path.pad]) if (aid) aid.layers.set(on ? 1 : 0);
     if (on) this.ctx.say(`The view alone: ${this.touch ? 'a tap on it' : '], or a click on it,'} brings the panels back`);
   },
 
