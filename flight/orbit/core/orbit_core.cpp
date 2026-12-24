@@ -5,6 +5,7 @@
 // autoland.cpp, thrust vectoring tv.cpp, the sound barrier boom.cpp, the start points scene.cpp, the guard against flying
 // into the ground guard.cpp.
 
+#include "orbit_hover.h"
 #include "internal.h"
 #include "skyline.h"
 #include "tv_internal.h"   // tv::wingsGive
@@ -727,6 +728,7 @@ void pilot(State& s, const Local& L, double* throttle) {
         if (s.tv.on || s.tv.flying) tvYield(s, OC_TV_NO_DECK);
         return;
     }
+    if (s.hover.on && hoverPilot(s, L, throttle)) return;   // held over a spot, or on the way there or away (hover.cpp)
     tvLeaves(s, L);
     if ((s.tv.on || s.tv.flying || s.tv.free) && tvPilot(s, L, throttle)) return;   // thrust vectoring, the way back from it, or free hands (tv.cpp)
     const bool wheels = s.onGround || L.wheels;   // on the runway, or on the open Ring's floor
@@ -801,6 +803,7 @@ void stepOnce(State& s) {
     if (dockRide(s)) { ++s.n; return; }   // docked, or wrecked on the ring: the ring carries the craft (dock.cpp)
     if (s.crashed) { ++s.n; return; }
     const Local L = localOf(s);
+    if (s.hover.on && s.autoMode != OC_AUTO_OFF) hoverLetGo(s, OC_HOVER_NO_CREW);   // a crew called takes the craft from the hover too
     boomSee(s, L);     // the sound barrier only looks (boom.cpp)
     s.rcs = {0, 0, 0};
     s.nozzleCmd = 0;   // a law that does not swivel the drive flies with it aft
@@ -853,6 +856,7 @@ void startFlight() {
     ringAirReset(g);
     autolandReset(g);
     tvReset(g);     // off: oc_tv sets it
+    hoverReset(g);  // off: oc_hover sets it
     showReset(g);
     boomReset(g);
     guardReset(g);  // off: oc_guard sets it
@@ -966,6 +970,7 @@ void writeOut() {
     ringAirWriteOut(s);
     autolandWriteOut(s);
     tvWriteOut(s);
+    hoverWriteOut(s);
     showWriteOut(s);
     boomWriteOut(s);
     guardWriteOut(s);
@@ -989,6 +994,7 @@ unsigned flightHash() {
     ringAirHash(g, h);    // nothing while the Ring is roofed
     autolandHash(g, h);   // nothing until it is asked for
     tvHash(g, h);         // nothing with the mode off
+    hoverHash(g, h);      // nor with the hover off
     showHash(g, h);       // nothing but in the display
     guardHash(g, h);      // nothing with the guard off
     return h;

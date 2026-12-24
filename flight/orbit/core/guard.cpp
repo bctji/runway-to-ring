@@ -883,7 +883,7 @@ int silentFor(const State& s, const Local& L) {
     if (s.crashed || s.dock.held) return OC_GUARD_NO_WRECK;
     if (s.autoMode != OC_AUTO_OFF && !s.guard.minds) return OC_GUARD_NO_CREW;
     if (s.onGround || s.deck.onDeck) return OC_GUARD_NO_GROUND;
-    if (s.sas == OC_SAS_DECK && s.deck.armed) return OC_GUARD_NO_DECK;
+    if ((s.sas == OC_SAS_DECK && s.deck.armed) || hoverKeepsClear(s)) return OC_GUARD_NO_DECK;
     if (L.alt > topFor(-L.vs)) return OC_GUARD_NO_HIGH;
     return OC_GUARD_NO_NONE;
 }
