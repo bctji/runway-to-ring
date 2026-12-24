@@ -75,11 +75,13 @@ export const hands = {
   pose(ctx, base, { axes, P, up }) {
     const t = ctx.core.tv, s = ctx.core.s, guard = ctx.core.guard;
     const mine = s.crashed < 0.5 && Math.round(s.auto) === AUTO.off && (t.free > 0.5 || (Math.round(t.hands) === HANDS.free && t.on < 0.5 && s.onGround < 0.5 && guard && guard.flying > 0.5 && !!this.chase.dir && s.gear < 0.5));
+    const dt = Math.min(0.25, Math.max(0, s.t - (this.at ?? s.t)));   // by the flight's own time: stopped, the picture stands, and slowed it goes slowly
+    this.at = s.t;
     let seen = base;
     if (ctx.VIEWS[ctx.state.view] !== 'chase' || s.ringRange < 2e5 || s.crashed > 0 || !ctx.state.heading || (Math.round(s.auto) === AUTO.off && t.on > 0.5)) this.chase.clear();
     else if (mine || this.chase.dir) {
       const w = wayInBody(s.alpha, s.beta), way = add(add(scale(axes.fwd, w[0]), scale(axes.right, w[1])), scale(axes.down, w[2]));
-      this.chase.step(mine ? (s.tas > 25 ? unit(way) : axes.fwd) : ctx.state.heading, mine ? scale(axes.down, -1) : up, up, Math.min(0.1, ctx.dt || 0.016), ctx.state.heading);
+      this.chase.step(mine ? (s.tas > 25 ? unit(way) : axes.fwd) : ctx.state.heading, mine ? scale(axes.down, -1) : up, up, dt, ctx.state.heading);
       if (!mine && this.chase.level(ctx.state.heading, up)) this.chase.clear();
       else {
         seen = this.chase.eye(P, ctx.input.look);

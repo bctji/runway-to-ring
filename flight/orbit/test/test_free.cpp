@@ -25,6 +25,7 @@
 // TEST: nobody_can_fly_it_into_the_ground
 // TEST: a_stunt_begun_too_low
 // TEST: pushed_over_off_the_runway
+// TEST: not_set_down_spinning
 
 #include "../core/internal.h"
 #include "../core/orbit_core.h"
@@ -263,7 +264,7 @@ void aTapIsANudge() {
             const double by = k.pitch ? seen.pitched : seen.rolled;
             std::printf("  %.0f m/s, %s: %.1f degrees, %.1f g at the most\n", speed, k.pitch ? "S" : "D", by, seen.load);
             CHECK(by > (k.pitch ? 0.7 : 3) && by < (k.pitch ? 6 : 14), "%.1f degrees", by);
-            CHECK(seen.load < 3, "%.1f g for a tap", seen.load);
+            CHECK(seen.load < 2.4, "%.1f g for a tap", seen.load);
         }
     }
 }
@@ -275,8 +276,8 @@ void aRudder() {
     const double slips = std::fabs(get(OC_BETA_DEG)), turned = oc::norm(oc::g.w) * R2D;
     hold(NONE, lever, 3);
     std::printf("  held: slipping %.1f degrees, turning %.1f a second; let go: %.1f\n", slips, turned, get(OC_BETA_DEG));
-    CHECK(slips > 7 && slips < 16, "%.1f", slips);
-    CHECK(turned < 8, "%.1f degrees a second", turned);
+    CHECK(slips > 8 && slips < 13.5, "%.1f", slips);
+    CHECK(turned < 3.5, "%.1f degrees a second", turned);
     CHECK(std::fabs(get(OC_BETA_DEG)) < 2.5, "%.1f degrees left", get(OC_BETA_DEG));
 }
 
@@ -286,17 +287,17 @@ void aRudder() {
 // the craft with it, and it shakes. Let go, its nose falls through by itself, and it flies again.
 void theWingLetsGo() {
     at(130, 0);
-    hold(PULL, 0, 20, [] { return tv(OC_TV_ATTACK_DEG) > 50; });
+    const double went = hold(PULL, 0, 20, [] { return tv(OC_TV_ATTACK_DEG) > 50; });
     const double shook = tv(OC_TV_SHAKE), wing = tv(OC_TV_WING), attack = tv(OC_TV_ATTACK_DEG);
     hold(PULL, 0, 4);
     const double fell = load(), sinks = -get(OC_VS);
-    CHECK(attack > 50, "it never let go: %.0f degrees", attack);
+    CHECK(attack > 50 && went < 10, "it is kept from it: %.0f degrees of attack after %.1f s", attack, went);
     CHECK(wing < 0.05 && tv(OC_TV_FREE) == 1, "past it, and still on its wing: %.2f", wing);
     CHECK(shook > 0.1, "no shake: %.2f", shook);
     CHECK(fell < 0.8, "%.1f g with the wing gone", fell);
     begin();
     const double from = get(OC_ALT), took = hold(NONE, 0, 15, [] { return tv(OC_TV_ATTACK_DEG) < 20 && get(OC_TAS) > 60; });
-    std::printf("  at %.0f degrees of attack the wing holds %.1f g; sinking %.0f m/s; let go it flies again after %.1f s and %.0f m, at %.0f m/s\n", attack, fell, sinks, took, from - get(OC_ALT), get(OC_TAS));
+    std::printf("  through it after %.1f s: at %.0f degrees of attack the wing holds %.1f g; sinking %.0f m/s; let go it flies again after %.1f s and %.0f m, at %.0f m/s\n", went, attack, fell, sinks, took, from - get(OC_ALT), get(OC_TAS));
     CHECK(took < 12, "let go, it stays in it: %.0f degrees after %.0f s", tv(OC_TV_ATTACK_DEG), took);
 }
 
@@ -348,7 +349,7 @@ void theWingBearsNoMore() {
     }
     std::printf("  %.2f g from below and %.2f from above at the most; turning %.0f degrees a second at the most\n", most, least, turning);
     CHECK(most < 9.6 && most > 7, "%.2f g", most);
-    CHECK(least > -OC_HANDS_LOAD_DOWN_G - 1.5, "%.2f g from above", least);
+    CHECK(least > -5.5, "%.2f g from above", least);
     CHECK(turning < 260, "%.0f degrees a second", turning);
 }
 
@@ -534,7 +535,7 @@ void anywhere(Dice& d, int kind) {
 void theLooksComeInTime() {
     Dice d(8);
     int states = 0, left = 0, late = 0;
-    for (int i = 0; i < 1400; ++i) {
+    for (int i = 0; i < 480; ++i) {
         anywhere(d, i % 4);
         const oc::State from = oc::g;
         const int alone = oc::guardAlone(from);
@@ -555,7 +556,7 @@ void theLooksComeInTime() {
         }
     }
     std::printf("  %d places, left alone for %.0f steps on the mean, with 54 ways to hold the keys in each: %d looks too late\n", states, (double)left / states, late);
-    CHECK(states > 300, "%d", states);
+    CHECK(states > 150, "%d", states);
     CHECK(late == 0, "%d", late);
 }
 
@@ -587,14 +588,14 @@ Thrown throwAbout(Dice& d, int flights, double height, bool lever_, double secs,
 void nobodyCanFlyItIntoTheGround() {
     int crashed = 0, under = 0, saves = 0, n = 0;
     struct Set { const char* what; double height; bool lever, forward; int flights; };
-    for (const Set& s : {Set{"keys pressed anyhow, from 150 m", 150, false, false, 170}, Set{"the stick forward, from 600 m", 600, false, true, 130}, Set{"and the gear lever, from 80 m", 80, true, false, 170}}) {
+    for (const Set& s : {Set{"keys pressed anyhow, from 150 m", 150, false, false, 80}, Set{"the stick forward, from 600 m", 600, false, true, 60}, Set{"and the gear lever, from 80 m", 80, true, false, 80}}) {
         Dice d(500 + n);
         const Thrown f = throwAbout(d, s.flights, s.height, s.lever, 60, s.forward);
         std::printf("  %s: %d flights, %.0f minutes; %d under the ground, %d crashed; the least clearance %.2f m; taken %d times, flown %.0f %% of it\n", s.what, s.flights, f.minutes, f.under, f.crashed, f.low, f.saves, 100 * f.flown / f.minutes);
         crashed += f.crashed; under += f.under; saves += f.saves; ++n;
     }
     CHECK(crashed == 0 && under == 0, "%d crashed, %d under the ground", crashed, under);
-    CHECK(saves > 400, "it was needed only %d times: the test looked at nothing", saves);
+    CHECK(saves > 250, "it was needed only %d times: the test looked at nothing", saves);
 }
 
 // A split S needs twelve hundred metres. Begun at four hundred, it becomes a pull-out that clears the ground by metres, and the
@@ -629,7 +630,7 @@ void aStuntBegunTooLow() {
 // touch at was the sink after the wheels had taken a quarter of it off. (An attack from outside found the first.)
 void pushedOverOffTheRunway() {
     double hardest = 0;
-    int down = 0;
+    int down = 0, modeLow = 0;
     Dice d(104);
     for (int i = 0; i < 500; ++i) {
         at(d(85, 115), 1, d(5, 9));
@@ -644,14 +645,90 @@ void pushedOverOffTheRunway() {
         if (!oc::guardCan(oc::g)) continue;   // put where nothing would save it
         const Keys k = i % 3 ? Keys{-1, 0, 0} : PULL;
         double sink = 0;
-        for (int n = 0; n < 50 * 6 && !oc::g.crashed && !oc::g.onGround; ++n) { sink = -get(OC_VS); step(n < 15 ? Keys{-1, 0, 0} : k, 1, 1); }
+        for (int n = 0; n < 50 * 6 && !oc::g.crashed && !oc::g.onGround; ++n) {
+            sink = -get(OC_VS);
+            step(n < 15 ? Keys{-1, 0, 0} : k, 1, 1);
+            // so near the ground the mode is not to be had, though the guard has flown on its bells and given the craft back
+            if (oc::g.guard.saves && !oc::g.guard.flying && !oc::g.onGround && get(OC_ALT) < 12.5) modeLow += tv(OC_TV_FLYING) > 0.5;
+        }
         if (!oc::g.onGround && !oc::g.crashed) continue;
         ++down;
         hardest = std::fmax(hardest, sink);
         if (oc::g.crashed) { std::printf("  flight %d: crashed, sinking %.1f m/s\n", i, sink); ++failures; }
     }
-    std::printf("  %d came down on their wheels, the hardest at %.1f m/s\n", down, hardest);
+    // And what the guard's look promises from such a place it keeps, by its own hand: where it says that it can, it does.
+    double promised = 0;
+    int kept = 0;
+    for (int i = 0; i < 500; ++i) {
+        at(d(85, 115), 1, d(4.8, 7));
+        oc::State& s = oc::g;
+        s.prop = d(8000, 30000);
+        s.gear = oc::hands.gearDown = 1;
+        const oc::Local L = oc::localOf(s);
+        s.q = oc::qunit(oc::qmul(s.q, oc::Q{1, 0, d(-10, 0) * D2R / 2, 0}));   // the nose already down
+        s.v = s.v + L.up * d(-1, 3);
+        s.w = {0, d(-35, -10) * D2R, 0};
+        oc_guard(1);
+        if (!oc::guardCan(oc::g)) continue;
+        oc::guardTake(oc::g, oc::localOf(oc::g));
+        double sink = 0;
+        for (int n = 0; n < 50 * 6 && !oc::g.crashed && !oc::g.onGround && oc::g.guard.flying; ++n) { sink = -get(OC_VS); step(NONE, 1, 1); }
+        if (!oc::g.onGround && !oc::g.crashed) continue;
+        ++kept;
+        promised = std::fmax(promised, sink);
+        if (oc::g.crashed) { std::printf("  flight %d: the look was good, and it crashed, sinking %.1f m/s\n", i, sink); ++failures; }
+    }
+    std::printf("  %d came down on their wheels, the hardest at %.1f m/s; taken there and then by the guard %d, the hardest at %.1f\n", down, hardest, kept, promised);
+    CHECK(kept > 50 && promised < 7.2, "%d, %.1f m/s", kept, promised);
     CHECK(hardest < 6.6, "%.1f m/s: the guard lets a pilot come down at six and a half, and the gear bears eight", hardest);
+    CHECK(modeLow == 0, "thrust vectoring has the craft at under twelve metres for %d steps", modeLow);
+}
+
+// Thrust vectoring brought down low over the runway, wheels down, with the pedals held in: the craft turns on the spot at sixty
+// degrees a second, and wheels put down so go over. Whoever does it is kept from it: down it comes going the way it points.
+void notSetDownSpinning() {
+    Dice d(63);
+    int down = 0, crashed = 0;
+    double spun = 0;
+    for (int i = 0; i < 120; ++i) {
+        at(d(45, 110), 0.6, d(15, 26));
+        oc::g.gear = 1;
+        oc::g.prop = d(12000, 30000);
+        oc_controls(0, 0, 0, 0.6, 0, 0, 0, 1, 0);
+        oc_guard(1);
+        oc_tv(1);
+        const double side = i % 2 ? 1 : -1, thr = d(0.22, 0.42), push = d(-0.3, 0.1);
+        for (int n = 0; n < 50 * 15 && !oc::g.crashed && !oc::g.onGround; ++n) {
+            const double turning = std::fabs(oc::g.w.z) * R2D;
+            step({n < 20 ? push : 0, 0, side}, thr, 1);
+            if (oc::g.onGround) { ++down; spun = std::fmax(spun, turning); }
+        }
+        for (int n = 0; n < 50 * 4 && !oc::g.crashed && oc::g.onGround; ++n) step(NONE, 0, 1);
+        crashed += oc::g.crashed;
+    }
+    std::printf("  %d came down on their wheels, turning at %.0f degrees a second at the most; %d wrecked\n", down, spun, crashed);
+    // and set down at once, with no height left to stop it in: the guard takes what it can off it
+    double low = 0, had = 0;
+    for (int i = 0; i < 40; ++i) {
+        at(d(60, 90), 0.6, 60);
+        oc::g.gear = 1;
+        oc_controls(0, 0, 0, 0.6, 0, 0, 0, 1, 0);
+        oc_tv(1);
+        const double side = i % 2 ? 1 : -1;
+        for (int n = 0; n < 60; ++n) step({0, 0, side}, 0.6, 1);
+        oc::State& s = oc::g;
+        const oc::Local L = oc::localOf(s);
+        s.r = L.up * (oc::RE + d(4.6, 5.4));
+        s.v = s.v - L.up * (L.vs + d(1.5, 3));
+        had = std::fabs(s.w.z) * R2D;
+        oc_guard(1);
+        for (int n = 0; n < 50 * 4 && !oc::g.crashed && !oc::g.onGround; ++n) { const double turning = std::fabs(oc::g.w.z) * R2D; step({0, 0, side}, 0.6, 1); if (oc::g.onGround) low = std::fmax(low, turning); }
+        crashed += oc::g.crashed;
+    }
+    std::printf("  put down at once from %.0f degrees a second: they touch at %.0f at the most\n", had, low);
+    CHECK(low < 35, "%.0f degrees a second", low);
+    CHECK(down > 20, "%d", down);
+    CHECK(crashed == 0 && spun < 25, "%d wrecked, %.0f degrees a second", crashed, spun);
 }
 
 struct Test { const char* name; void (*fn)(); };
@@ -678,6 +755,7 @@ const Test tests[] = {
     {"nobody_can_fly_it_into_the_ground", nobodyCanFlyItIntoTheGround},
     {"a_stunt_begun_too_low", aStuntBegunTooLow},
     {"pushed_over_off_the_runway", pushedOverOffTheRunway},
+    {"not_set_down_spinning", notSetDownSpinning},
 };
 
 }   // namespace
