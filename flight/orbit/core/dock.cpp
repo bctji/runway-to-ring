@@ -563,16 +563,14 @@ int dockSolidAt(const State& s, double t, V3 p, double r) {
     return touchMast(p, r, std::atan2(sl.x, sl.z), std::atan2(sl.y, std::hypot(sl.x, sl.z)));
 }
 
-// What of the Ring any part of the craft stands within margin of, as it is; the probe's head at the port apart.
+// What of the Ring any part of the craft stands within margin of, as it is; the probe's head at the port's face apart, whose spring
+// bears a touch, or does not: dockAfterStep's to say.
 int dockWithin(const State& s, double margin) {
     const double t = timeOf(s);
     const Frame f = frameAt(t);
     for (int i = 0; i < NBALLS; ++i) {
         const V3 p = toRing(f, s.r + rot(s.q, BALLS[i].at));
-        if (i == 0 && std::hypot(p.x, p.z) < OC_DOCK_TOL_OFFSET_M + 1 && p.y < 0) {   // coming in to the port, or on it
-            if (p.y + OC_HUB_PORT_M > OC_DOCK_STROKE_M) return OC_DOCK_HIT_PORT;
-            continue;
-        }
+        if (i == 0 && atFace(p) && p.y + OC_HUB_PORT_M > -3 && std::hypot(p.x, p.z) < OC_HUB_RADIUS_M - 5) continue;
         if (const int what = dockSolidAt(s, t, p, BALLS[i].r + margin)) return what;
     }
     return OC_DOCK_HIT_NONE;
@@ -609,7 +607,7 @@ double dockRests(const State& s) {
     for (int i = 0; i < NBALLS; ++i) {
         const V3 p = toRing(f, s.r + rot(s.q, BALLS[i].at));
         const double rho = std::hypot(p.x, p.z);
-        if (i == 0 && rho < OC_DOCK_TOL_OFFSET_M + 1 && p.y < 0) { room = std::fmin(room, OC_DOCK_STROKE_M + 1 - (p.y + OC_HUB_PORT_M)); continue; }
+        if (i == 0 && atFace(p) && p.y + OC_HUB_PORT_M > -3) continue;
         room = std::fmin(room, dockSwept(rho, p.y, ringOpen(s)) - BALLS[i].r);
     }
     return room;
