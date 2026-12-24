@@ -3,10 +3,12 @@
 
 import { RANGE, RangeLand, mapFrom } from './range-land.js';
 import { RangeView, SPLIT } from './range-view.js';
+import { sky } from './sky.js';
 
 const SIGHT = 420000;            // m from its middle: nearer than this it is drawn
 const READY = 900000;            // and nearer than this it is made, out of the way of what is being looked at
 const OFF_GROUND = 3.5;          // m: the eye is kept so far over it
+const START_AT = 11;             // orbit_scene.h, OC_SCENE_RANGE
 
 let ctx = null, map = null, land = null, view = null, failed = '', lifted = 0;
 
@@ -35,7 +37,10 @@ export const range = {
     map = mapFrom(ctx.START.lat, ctx.START.lon);
     ctx.siteEcef = ctx.frames.siteAxes(ctx.START.lat, ctx.START.lon);
     ctx.groundUnder = groundUnder;
-    ctx.range = { map, get land() { make(); return land; }, get view() { return view; }, enter: () => enter() };
+    ctx.range = { map, among: false, get land() { make(); return land; }, get view() { return view; }, enter };   // among: a pilot flies low between them
+    // asked for by the address, and nobody has gone there yet
+    const s = ctx.s;
+    if (new URLSearchParams(location.search).get('scene') === 'range' && Math.hypot(...map.of([s.siteE, s.siteN, s.siteU]).slice(0, 2)) > RANGE.half) enter();
   },
 
   // the eye over the ground, however the drag or the hill behind swings it
@@ -49,7 +54,8 @@ export const range = {
   },
 
   update(c) {
-    const eye = map.of(c.cam), off = Math.hypot(eye[0], eye[1], eye[2]);
+    const eye = map.of(c.cam), off = Math.hypot(eye[0], eye[1], eye[2]), at = map.of(c.P);
+    c.range.among = at[3] && Math.hypot(at[0], at[1]) < RANGE.half * 1.3 && at[2] < 9000 && Math.round(c.s.auto) === c.AUTO.off;
     if (off < READY) make();
     if (!view) return;
     const on = eye[3] && off < SIGHT;
@@ -79,7 +85,8 @@ export const range = {
 
 // The start point, for the address (?scene=range) and whoever else asks: as any start is taken, the flight and the eye afresh.
 function enter() {
-  if (ctx.core.m._oc_scene(11) !== 1) return false;
+  if (ctx.core.m._oc_scene(START_AT) !== 1) return false;
+  sky.begin(ctx, 'range');
   const s = ctx.core.read(), hands = ctx.input.hands;
   Object.assign(hands, { throttle: s.throttle, gear: false, brake: 0, pitch: 0, roll: 0, yaw: 0 });
   Object.assign(ctx.state, { warp: 1, skipping: false, debt: 0, view: 0, heading: null, cut: true });

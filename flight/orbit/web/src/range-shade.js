@@ -15,7 +15,7 @@ export const RANGE_VERTEX = /* glsl */ `
   precision highp int;
   precision highp isampler2D;
   attribute vec4 node;         // a piece's south-west corner on the map, m; m between its corners; its level
-  uniform isampler2D uTable;   // the coarse table, quarters of a metre
+  uniform isampler2D uTable;   // the coarse table, eighths of a metre
   uniform highp sampler2D uWindow;   // the net's corners about the eye: the ground, and the ground without what is finer than the table
   uniform vec2 uEyeAt;         // the eye on the map: whole net squares, m, and the rest
   uniform vec2 uEyeOff;

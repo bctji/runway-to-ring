@@ -200,7 +200,7 @@ bool canBeSaved() {   // whether there was a way out where a flight was begun
 
 // ---- the land ------------------------------------------------------------------------------------------------------
 
-const unsigned LAND = 0xbabbe3d4u, NET = 0xbd4d4449u;   // the table's hash and the net's: written down from this build, and every other must have them
+const unsigned LAND = 0xff3ab807u, NET = 0x8d7c3415u;   // the table's hash and the net's: written down from this build, and every other must have them
 
 void theSameLand() {
     const auto began = std::chrono::steady_clock::now();
@@ -212,9 +212,9 @@ void theSameLand() {
     for (size_t k = 0; k < all; ++k) if (t[k] > top) { top = t[k]; at = k; }
     const unsigned land = hashOf(t, all * sizeof(short));
     unsigned net = 2166136261u;
-    for (int k = 0; k < 400; ++k) { Dice d(9000 + k); net = hashOf(oc_range_tile((int)d(110, 400), (int)d(110, 400)), sizeof(float) * 2 * (OC_RANGE_TILE + 1) * (OC_RANGE_TILE + 1), net); }
-    std::printf("  unpacked in %.0f ms; its top %.0f m, at %.0f, %.0f; the table %08x, the net %08x\n", ms, top / 4.0, ((double)(at % OC_RANGE_TABLE) - OC_RANGE_TABLE / 2) * 32, ((double)(at / OC_RANGE_TABLE) - OC_RANGE_TABLE / 2) * 32, land, net);
-    CHECK(top / 4.0 > 2900 && top / 4.0 < OC_RANGE_TOP_M, "%.0f m", top / 4.0);
+    for (int k = 0; k < 400; ++k) { Dice d(9000 + k); const int i = (int)d(110, 400), j = (int)d(110, 400); net = hashOf(oc_range_tile(i, j), sizeof(float) * 2 * (OC_RANGE_TILE + 1) * (OC_RANGE_TILE + 1), net); }
+    std::printf("  unpacked in %.0f ms; its top %.0f m, at %.0f, %.0f; the table %08x, the net %08x\n", ms, top / (double)OC_RANGE_UNITS, ((double)(at % OC_RANGE_TABLE) - OC_RANGE_TABLE / 2) * 32, ((double)(at / OC_RANGE_TABLE) - OC_RANGE_TABLE / 2) * 32, land, net);
+    CHECK(top > 2900 * OC_RANGE_UNITS && top < OC_RANGE_TOP_M * OC_RANGE_UNITS, "%.0f m", top / (double)OC_RANGE_UNITS);
     CHECK(land == LAND && net == NET, "another land than was written down: %08x %08x", land, net);
     // the middle's axes are written out; they are the latitude's and the longitude's
     const V3 p = oc::rangePlace(0, 0);
@@ -356,15 +356,15 @@ void itIsSolid() {
     Dice d(11);
     int in = 0, over = 0, n = 0;
     for (int k = 0; k < 60; ++k) {
-        const double x = d(-15000, 15000), y = d(-15000, 15000), h = oc::rangeGround(x, y);
+        const double x = d(-15000, 15000), y = d(-15000, 15000), h = oc::rangeGround(x, y), course = d(0, 6.28);
         if (h < 100) continue;
         ++n;
-        put(x, y, h - 6, 100, d(0, 6.28), 0, 0, 9000);
+        put(x, y, h - 6, 100, course, 0, 0, 9000);
         oc_step(1);
         in += oc::g.crashed != 0;
         double top = 0;   // as high as the ground within a wing's length
         for (int a = 0; a < 40; ++a) for (int r = 0; r <= 24; r += 4) top = std::fmax(top, oc::rangeGround(x + r * std::cos(a * 0.157), y + r * std::sin(a * 0.157)));
-        put(x, y, top + 9, 100, d(0, 6.28), 0, 0, 9000);
+        put(x, y, top + 9, 100, course, 0, 0, 9000);
         oc_step(1);
         over += !oc::g.crashed;
     }
@@ -378,7 +378,8 @@ void notIntoAMountain() {
         for (int i = 0; f.flights < (on ? 40 : 24) && i < 200; ++i) {   // straight and level at whatever is ahead
             Dice d(300 + i);
             const double x = d(-14000, 14000), y = d(-14000, 14000), speed = d(80, 420);
-            put(x, y, oc::rangeGround(x, y) + d(100, 500), speed, d(0, 6.2832), 0, 0, d(3000, 30000));
+            const double over = d(100, 500), course = d(0, 6.2832);   // one after another: which argument of a call is worked out first is each compiler's own
+            put(x, y, oc::rangeGround(x, y) + over, speed, course, 0, 0, d(3000, 30000));
             if (!canBeSaved()) continue;
             oc_guard(on);
             const int was = f.crashed;
@@ -399,7 +400,8 @@ void thrownAboutInIt() {
             const double* w = way((int)(d.u() * ways()));
             const bool within = i % 2;
             const double x = within ? w[0] : d(-15000, 15000), y = within ? w[1] : d(-15000, 15000);
-            put(x, y, oc::rangeGround(x, y) + d(60, 500), d(80, 330), d(0, 6.2832), 0, 0, d(2000, 30000));
+            const double over = d(60, 500), speed = d(80, 330), course = d(0, 6.2832);
+            put(x, y, oc::rangeGround(x, y) + over, speed, course, 0, 0, d(2000, 30000));
             if (i % 5 == 0) oc_tv(1);
             if (!canBeSaved()) continue;
             oc_guard(on);

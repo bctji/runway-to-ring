@@ -20,7 +20,7 @@ namespace {
 
 const int CELLS = RANGE_CELLS, NET = (int)(RANGE_CELL / OC_RANGE_NET_M), SIDE = CELLS * NET;   // the net's squares to a table's cell, and in all
 const int TILE = OC_RANGE_TILE, TILES = SIDE / TILE, KEPT = 32;                                // KEPT squared pieces are kept
-static_assert(CELLS == OC_RANGE_TABLE && RANGE_LAT == OC_RANGE_LAT && RANGE_LON == OC_RANGE_LON && RANGE_HALF == OC_RANGE_OUT_M, "the plan and the header tell of two places");
+static_assert(CELLS == OC_RANGE_TABLE && RANGE_UNITS == OC_RANGE_UNITS && RANGE_LAT == OC_RANGE_LAT && RANGE_LON == OC_RANGE_LON && RANGE_HALF == OC_RANGE_OUT_M, "the plan and the header tell of two places");
 
 int16_t table[CELLS * CELLS];
 bool ready = false;
@@ -66,6 +66,76 @@ void indexOf(const std::vector<WayAt>& line, int16_t* near) {   // the nearest p
     }
 }
 
+double cell(int i, int j) { return i < 0 || j < 0 || i >= CELLS || j >= CELLS ? 0 : table[(size_t)j * CELLS + i] * (1.0 / RANGE_UNITS); }
+
+// The table between its places, by Catmull and Rom's curve each way: u, v in cells.
+double coarse(double u, double v) {
+    const int i = (int)std::floor(u), j = (int)std::floor(v);
+    const double s = u - i, t = v - j;
+    const auto curve = [](double a, double b, double c, double d, double x) { return b + 0.5 * x * (c - a + x * (2 * a - 5 * b + 4 * c - d + x * (3 * (b - c) + d - a))); };
+    double row[4];
+    for (int q = 0; q < 4; ++q) row[q] = s == 0 ? cell(i, j - 1 + q) : curve(cell(i - 1, j - 1 + q), cell(i, j - 1 + q), cell(i + 1, j - 1 + q), cell(i + 2, j - 1 + q), s);
+    return t == 0 ? row[1] : curve(row[0], row[1], row[2], row[3], t);
+}
+
+struct Beside { double off, z, floor; bool any, lake; };   // m from a line, across it, and what the line has there
+Beside beside(const std::vector<WayAt>& line, const int16_t* near, double x, double y, bool closed) {
+    const double wide = 2 * RANGE_HALF / ROUGH;
+    const int i = (int)clampd(std::floor((x + RANGE_HALF) / wide), 0, ROUGH - 1), j = (int)clampd(std::floor((y + RANGE_HALF) / wide), 0, ROUGH - 1), n = (int)line.size();
+    int k = near[j * ROUGH + i];
+    if (k < 0) return {1e9, 0, 0, false, false};
+    const auto far = [&](int a) { const double dx = line[(size_t)a].x - x, dy = line[(size_t)a].y - y; return dx * dx + dy * dy; };
+    const auto next = [&](int a, int by) { return closed ? (a + by + n) % n : a + by < 0 ? 0 : a + by >= n ? n - 1 : a + by; };
+    double best = far(k);
+    for (int by : {8, 4, 2, 1})   // down to the nearest of its places
+        for (int way_ : {-by, by})
+            for (int o = next(k, way_); far(o) < best; o = next(o, way_)) { best = far(o); k = o; }
+    // and between it and the next
+    const WayAt& a = line[(size_t)k];
+    const double along = (x - a.x) * a.hx + (y - a.y) * a.hy;
+    const WayAt& b = line[(size_t)next(k, along > 0 ? 1 : -1)];
+    const double gap = std::sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y)), t = gap > 1 ? clampd(std::fabs(along) / gap, 0, 1) : 0;
+    const double px = a.x + (b.x - a.x) * t, py = a.y + (b.y - a.y) * t;
+    return {std::sqrt((x - px) * (x - px) + (y - py) * (y - py)), a.z + (b.z - a.z) * t, a.floor + (b.floor - a.floor) * t, true, a.z > RANGE_LAKE - 4 && a.z < RANGE_LAKE + 4};
+}
+
+// The valleys' floors, level across from side to side, laid into the table once it is unpacked, for the packing is off by a metre or two: the river's way
+// out first, and the Way's over it. And the lake, wherever the land about it is lower than its water.
+struct Floor { double h; bool lake; };
+Floor floored(double h, double x, double y) {
+    const Beside o = beside(outlet, nearOut, x, y, false), w = beside(way, nearWay, x, y, true);
+    if (o.any) h += (o.z - h) * smooth(1.1 * o.floor, 0.86 * o.floor, o.off);
+    if (w.any) h += (w.z - h) * smooth(1.1 * w.floor, 0.86 * w.floor, w.off);
+    return {h, w.any && w.lake && w.off < 1.6 * w.floor};
+}
+void layFloors() {
+    const double wide = 2 * RANGE_HALF / ROUGH;
+    const int per = CELLS / ROUGH;
+    for (int b = 0; b < ROUGH; ++b)
+        for (int a = 0; a < ROUGH; ++a) {
+            const double mx = (a + 0.5) * wide - RANGE_HALF, my = (b + 0.5) * wide - RANGE_HALF, corner = 0.7072 * wide;
+            bool any = false;
+            const auto within = [&](const std::vector<WayAt>& line, int k) { if (k >= 0) { const WayAt& l = line[(size_t)k]; const double dx = l.x - mx, dy = l.y - my, far = 1.6 * l.floor + corner + 60; any = any || dx * dx + dy * dy < far * far; } };
+            within(way, nearWay[b * ROUGH + a]);
+            within(outlet, nearOut[b * ROUGH + a]);
+            if (!any) continue;
+            for (int j = b * per; j < (b + 1) * per; ++j)
+                for (int i = a * per; i < (a + 1) * per; ++i) {
+                    int16_t& c = table[j * CELLS + i];
+                    const Floor f = floored(c * (1.0 / RANGE_UNITS), i * RANGE_CELL - RANGE_HALF, j * RANGE_CELL - RANGE_HALF);
+                    c = (int16_t)std::floor((f.lake && f.h < RANGE_LAKE ? RANGE_LAKE : f.h) * RANGE_UNITS + 0.5);
+                }
+        }
+}
+
+// The ground at a corner of the net, m; `plain`: without what is finer than the table.
+float corner(int i, int j, float* plain) {
+    if (i <= 0 || j <= 0 || i >= SIDE || j >= SIDE) { *plain = 0; return 0; }
+    const double h = clampd(coarse((double)i / NET, (double)j / NET), 0, OC_RANGE_TOP_M);
+    *plain = (float)h;
+    return (float)h;
+}
+
 void prepare() {
     if (ready) return;
     ready = true;
@@ -79,67 +149,25 @@ void prepare() {
             packed[at + 2] = (uint8_t)(v >> 16);
         }
     if (!rangeUnpack(packed.data(), RANGE_BYTES, table, CELLS)) std::memset(table, 0, sizeof table);   // a plain where the mountains were: a test sees it
-    for (int b = 0; b < BLOCKS; ++b)
-        for (int a = 0; a < BLOCKS; ++a) {
-            int most = 0;
-            for (int j = b * BLOCK - 1; j <= (b + 1) * BLOCK + 1; ++j) for (int i = a * BLOCK - 1; i <= (a + 1) * BLOCK + 1; ++i) if (i >= 0 && j >= 0 && i < CELLS && j < CELLS && table[j * CELLS + i] > most) most = table[j * CELLS + i];
-            highest[b * BLOCKS + a] = (int16_t)most;
-        }
     way = rangeWay();
     outlet = rangeOutlet();
     told.clear();
     for (const WayAt& w : way) for (double v : {w.x, w.y, w.z, w.floor, w.rim, w.s, w.hx, w.hy}) told.push_back(v);
     indexOf(way, nearWay);
     indexOf(outlet, nearOut);
-}
-
-double cell(int i, int j) { return i < 0 || j < 0 || i >= CELLS || j >= CELLS ? 0 : table[(size_t)j * CELLS + i] * (1.0 / RANGE_UNITS); }
-
-// The table between its places, by Catmull and Rom's curve each way: u, v in cells.
-double coarse(double u, double v) {
-    const int i = (int)std::floor(u), j = (int)std::floor(v);
-    const double s = u - i, t = v - j;
-    const auto curve = [](double a, double b, double c, double d, double x) { return b + 0.5 * x * (c - a + x * (2 * a - 5 * b + 4 * c - d + x * (3 * (b - c) + d - a))); };
-    double row[4];
-    for (int q = 0; q < 4; ++q) row[q] = s == 0 ? cell(i, j - 1 + q) : curve(cell(i - 1, j - 1 + q), cell(i, j - 1 + q), cell(i + 1, j - 1 + q), cell(i + 2, j - 1 + q), s);
-    return t == 0 ? row[1] : curve(row[0], row[1], row[2], row[3], t);
-}
-
-struct Beside { double off, z, floor, rim; bool any; };   // m from a line, across it, and what the line has there
-Beside beside(const std::vector<WayAt>& line, const int16_t* near, double x, double y, bool closed) {
-    const double wide = 2 * RANGE_HALF / ROUGH;
-    const int i = (int)clampd(std::floor((x + RANGE_HALF) / wide), 0, ROUGH - 1), j = (int)clampd(std::floor((y + RANGE_HALF) / wide), 0, ROUGH - 1), n = (int)line.size();
-    int k = near[j * ROUGH + i];
-    if (k < 0) return {1e9, 0, 0, 0, false};
-    const auto far = [&](int a) { const double dx = line[(size_t)a].x - x, dy = line[(size_t)a].y - y; return dx * dx + dy * dy; };
-    const auto next = [&](int a, int by) { return closed ? (a + by + n) % n : a + by < 0 ? 0 : a + by >= n ? n - 1 : a + by; };
-    double best = far(k);
-    for (int by : {8, 4, 2, 1})   // down to the nearest of its places
-        for (int way_ : {-by, by})
-            for (int o = next(k, way_); far(o) < best; o = next(o, way_)) { best = far(o); k = o; }
-    // and between it and the next
-    const WayAt& a = line[(size_t)k];
-    const double along = (x - a.x) * a.hx + (y - a.y) * a.hy;
-    const WayAt& b = line[(size_t)next(k, along > 0 ? 1 : -1)];
-    const double gap = std::sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y)), t = gap > 1 ? clampd(std::fabs(along) / gap, 0, 1) : 0;
-    const double px = a.x + (b.x - a.x) * t, py = a.y + (b.y - a.y) * t;
-    return {std::sqrt((x - px) * (x - px) + (y - py) * (y - py)), a.z + (b.z - a.z) * t, a.floor + (b.floor - a.floor) * t, a.rim + (b.rim - a.rim) * t, true};
-}
-
-// The ground at a corner of the net, m; `plain`: without what is finer than the table.
-float corner(int i, int j, float* plain) {
-    if (i <= 0 || j <= 0 || i >= SIDE || j >= SIDE) { *plain = 0; return 0; }
-    const double x = i * OC_RANGE_NET_M - RANGE_HALF, y = j * OC_RANGE_NET_M - RANGE_HALF;
-    const double r = std::sqrt(x * x + y * y), here = 1 - smooth(RANGE_OUT - 1500, RANGE_OUT, r);
-    if (here <= 0) { *plain = 0; return 0; }
-    double h = coarse((double)i / NET, (double)j / NET);
-    // the floors of the valleys, level across from side to side, and the lake: the river's way out first, and the Way's over it
-    const Beside o = beside(outlet, nearOut, x, y, false), w = beside(way, nearWay, x, y, true);
-    if (o.any) h += (o.z - h) * smooth(1.1 * o.floor, 0.86 * o.floor, o.off);
-    if (w.any) h += (w.z - h) * smooth(1.1 * w.floor, 0.86 * w.floor, w.off);
-    h = clampd(h * here, 0, OC_RANGE_TOP_M);
-    *plain = (float)h;
-    return (float)h;
+    layFloors();
+    const double edge = RANGE_OUT - 1500;   // and it runs out to nothing before its edge
+    for (int j = 0; j < CELLS; ++j)
+        for (int i = 0; i < CELLS; ++i) {
+            const double x = i * RANGE_CELL - RANGE_HALF, y = j * RANGE_CELL - RANGE_HALF, q = x * x + y * y;
+            if (q > edge * edge) table[j * CELLS + i] = (int16_t)(table[j * CELLS + i] * (1 - smooth(edge, RANGE_OUT - 200, std::sqrt(q))));
+        }
+    for (int b = 0; b < BLOCKS; ++b)
+        for (int a = 0; a < BLOCKS; ++a) {
+            int most = 0;
+            for (int j = b * BLOCK - 1; j <= (b + 1) * BLOCK + 1; ++j) for (int i = a * BLOCK - 1; i <= (a + 1) * BLOCK + 1; ++i) if (i >= 0 && j >= 0 && i < CELLS && j < CELLS && table[j * CELLS + i] > most) most = table[j * CELLS + i];
+            highest[b * BLOCKS + a] = (int16_t)most;
+        }
 }
 
 const Piece& piece(int a, int b) {   // of the net, whole

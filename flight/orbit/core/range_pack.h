@@ -12,9 +12,9 @@
 
 namespace oc {
 
-const int RANGE_UNITS = 4;                            // heights are in quarters of a metre
+const int RANGE_UNITS = 8;                            // heights are in eighths of a metre
 const int RANGE_COARSE = 64;                          // places between the first ones told
-const int RANGE_STEP[7] = {20, 14, 10, 8, 4, 4, 4};    // a step of what is told, in those units, for places 1, 2, 4, 8, 16, 32 apart: never off by more than half of it; and
+const int RANGE_STEP[7] = {40, 28, 20, 16, 8, 8, 8};    // a step of what is told, in those units, for places 1, 2, 4, 8, 16, 32 apart: never off by more than half of it; and
 // for the first three so many times that as each block of RANGE_COARSE places has it: once where one flies, more far from there
 const int RANGE_KINDS = 12, RANGE_FAR = 14, RANGE_SIGNS = 2 * RANGE_FAR + 2;   // how rough it is about a place; the furthest told in a sign; and the signs, the last for more than that
 const int RANGE_TABLES = 4 * RANGE_KINDS;
