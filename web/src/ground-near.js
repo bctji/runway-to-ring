@@ -15,6 +15,7 @@ import { NearLife } from './ground-life.js';
 import { NearTrees } from './ground-trees.js';
 import { NearFalls } from './ground-falls.js';
 import { NearWalls, wallLamps } from './ground-walls.js';
+import { STATION, stationLamps, stationsNear } from './ground-station.js';
 import { NearWater } from './ground-water.js';
 import { KINDS } from './ring-tree-paint.js';
 import { SPECIES } from './ring-land-paint.js';
@@ -148,8 +149,9 @@ export class NearWorld {
     this.mapped = { s, c };
     this.ways.draw(r, this.place, s, c);
     const trees = this.place.treesNear(s, c, m).map((t) => ({ s: t.s, c: t.c, r: t.h * CROWN[t.kind] }));
-    const lamps = [...this.place.lampsNear(s, c, m).map((l) => ({ s: l.s, c: l.c, h: l.kind === 'quay' || l.kind === 'street' ? 5 : 3.4 })), ...wallLamps(this.place, s, c, m)];
-    this.over.draw(r, s, c, this.place.housesNear(s, c, m), trees, lamps);
+    const lamps = [...this.place.lampsNear(s, c, m).map((l) => ({ s: l.s, c: l.c, h: l.kind === 'quay' || l.kind === 'street' ? 5 : 3.4 })), ...wallLamps(this.place, s, c, m)], roofs = stationsNear(s, c, m);
+    for (const { k } of roofs) lamps.push(...stationLamps(k));
+    this.over.draw(r, s, c, [...this.place.housesNear(s, c, m), ...roofs.map((q) => ({ s: q.s, c: q.c, a: 0, l: 1.7 * STATION.floor, w: 1.7 * STATION.floor }))], trees, lamps);
   }
 
   // What the light here is made of, from where the Sun and the Earth stand

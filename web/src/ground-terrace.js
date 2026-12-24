@@ -267,7 +267,7 @@ export function buildLevel(kind, seed = 1) {
       row(F + 0.7, 0.6, ['bloom', 'tuft'], 0.32); row(F + 1.9, 0.9, ['bush', 'bloom'], 0.5); row(B - 1.2, 0.8, ['bush', 'bloom'], 0.5);
     } else {   // rows of what is eaten, and a frame of glass over the tender ones
       k.ink(MAT.planks, 0.45, 0.37, 0.29, { ao: 0.7, top: 0.95 });
-      for (const z of [F + 0.55, F + 2.35, F + 4.1]) { k.box(-HX + 0.5, HX - 0.5, 0, 0.4, -z - 0.62, -z + 0.62, 'lrfb'); k.ink(MAT.soil, 0.5, 0.45, 0.4, { ao: 0.9 }); k.box(-HX + 0.54, HX - 0.54, 0.3, 0.36, -z - 0.58, -z + 0.58, 'u'); k.ink(MAT.planks, 0.45, 0.37, 0.29, { ao: 0.7, top: 0.95 }); for (const e of [-0.28, 0.28]) row(z + e, 0.45, z > F + 3 ? ['bush'] : ['tuft', 'bush'], 0.2, 0.36); }
+      for (const z of [F + 0.55, F + 2.35, F + 4.1]) { k.box(-HX + 0.5, HX - 0.5, 0, 0.4, -z - 0.62, -z + 0.62, 'lrfb'); k.ink(MAT.soil, 0.5, 0.45, 0.4, { ao: 0.9 }); k.box(-HX + 0.5, HX - 0.5, 0.3, 0.4, -z - 0.62, -z + 0.62, 'u'); k.ink(MAT.planks, 0.45, 0.37, 0.29, { ao: 0.7, top: 0.95 }); for (const e of [-0.28, 0.28]) row(z + e, 0.45, z > F + 3 ? ['bush'] : ['tuft', 'bush'], 0.2, 0.36); }
     }
   });
 }
@@ -294,11 +294,14 @@ export function buildSpout(w) {
       k.F = F;
     }
     k.quad(-X, y0, z1, X, y0, z1, X, 2 * STEP_M + 0.14, z1, -X, 2 * STEP_M + 0.14, z1, -X, y0, X, y0 + 1.3, 200, 255);   // its end, under the lip
-    k.quad(-X, y0, m + A, -X, y0, z1, X, y0, z1, X, y0, m + A, 0, 0, z1 - m - A, 2 * X, 150, 150);                         // and the underside past the vault
+    k.quad(-X, y0, m + A + 0.45, X, y0, m + A + 0.45, X, y0, z1, -X, y0, z1, 0, 0, 2 * X, z1 - m - A, 150, 150);           // the underside past the vault, the pier that stands on the terrace's edge,
+    k.quad(-X, STEP_M, m + A + 0.45, X, STEP_M, m + A + 0.45, X, y0, m + A + 0.45, -X, y0, m + A + 0.45, 0, 0, 2 * X, y0 - STEP_M, 170, 200);
+    k.ink(MAT.skin, 0.16, 0.3, 0.3, { ao: 0.9 }); k.quad(-X + 0.7, 2 * STEP_M + 0.2, z1, X - 0.7, 2 * STEP_M + 0.2, z1, X - 0.7, 2 * STEP_M + 0.2, z0, -X + 0.7, 2 * STEP_M + 0.2, z0);   // and the water in it
+    k.ink(MAT.ashlar, ...PALE, { ao: 0.75, top: 1 });
     for (const x of [-X + 0.35, 0, X - 0.35]) { k.shade(0.6, 0.9); k.box(x - 0.18, x + 0.18, y0 - 0.55, y0, m + A - 0.1, z1 - 0.35, 'lrdf'); }
     for (let i = 0; i < n; i++) {   // the vault, seen from the path under it
       const t0 = Math.PI * (1 - i / n), t1 = Math.PI * (1 - (i + 1) / n), za = m + A * Math.cos(t0), ya = S + rise * Math.sin(t0), zb = m + A * Math.cos(t1), yb = S + rise * Math.sin(t1);
-      k.quad(X, ya, za, -X, ya, za, -X, yb, zb, X, yb, zb, 0, i * 0.6, 2 * X, i * 0.6 + 0.6, 110, 110);
+      k.quad(-X, ya, za, X, ya, za, X, yb, zb, -X, yb, zb, 0, i * 0.6, 2 * X, i * 0.6 + 0.6, 110, 110);
     }
     for (let i = 0; i < 9; i++) { const g = i % 2 ? 1 : -1; put('tuft', g * (X - 0.35), y1 + 0.18, z0 + 1 + (z1 - z0 - 1.6) * r(), r() * 6, 0.3 + 0.15 * r()); }
   });

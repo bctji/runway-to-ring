@@ -357,7 +357,7 @@ const FRAGMENT = /* glsl */ `
 
     // the open ground: turf in the land's own colour, soil under trees and where it is worn
     vec4 T = stuffAt(${MAT.grass}, world), S = stuffAt(${MAT.soil}, world);
-    float litter = 1.0 - O.b, bare = clamp(litter * 1.15 + smoothstep(0.3, 0.8, wood) * 0.6 + (1.0 - green) * 0.7 + (mid - 0.62) * 0.7, 0.0, 1.0);
+    float litter = 1.0 - O.b, dry = 1.0 - smoothstep(0.03, 0.12, F.w), bare = clamp(litter * 1.15 + smoothstep(0.3, 0.8, wood) * 0.6 + (1.0 - green) * 0.7 * dry + (mid - 0.62) * mix(0.25, 0.7, dry), 0.0, 1.0);   // what is straw-coloured and stands tall is hay, not earth
     float strand = smoothstep(-2.2, -0.3, F.y);
     float toSoil = smoothstep(-0.15, 0.15, bare - 0.45 + 0.4 * (S.a - T.a));
     vec3 turf = T.rgb / vMeanT * C.rgb * mix(vec3(1.0), vec3(1.12, 1.02, 0.78), smoothstep(0.45, 0.8, big) * 0.5) * (0.82 + 0.36 * mid);
@@ -412,7 +412,7 @@ const FRAGMENT = /* glsl */ `
 
     float calm = 1.0 - smoothstep(60.0, 220.0, d);
     vec3 n = normalize(up - spin * (vSlope.x + slope.x * calm) - axis * (vSlope.y + slope.y * calm));
-    float open_ = O.r, vis = vSlope.z, sun = vis > 0.001 ? vis * nearSun(vPos, normalize(up - spin * vSlope.x - axis * vSlope.y)) : 0.0;
+    float open_ = 0.3 + 0.7 * O.r, vis = vSlope.z, sun = vis > 0.001 ? vis * nearSun(vPos, normalize(up - spin * vSlope.x - axis * vSlope.y)) : 0.0;
     float night = dusk(vis, dot(up, uSun));
   #if TIER < 2
     vec3 fill = vFill * open_ * mix(1.0, hollow, calm);

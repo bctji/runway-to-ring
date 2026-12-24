@@ -93,10 +93,15 @@ export class OpenPlace {
   civicNear(s, c, m, mc = m) { return this.land.civic.filter((h) => inSpan(h.s, s, m + 60) && Math.abs(h.c - c) < mc + 60); }
   fallsNear(s, m) { return this.land.falls.filter((f) => inSpan(f.s, s, m)); }
 
-  // Whether a thing `r` m about itself at (s, c) stands clear of every way: asked once for each, and kept
-  clear(thing, s, c, r) {
-    if (thing.clear === undefined) thing.clear = !this.waysNear(s, 6).some((p) => this.offWay(p, s, c) < r);
+  // Whether a thing `r` m about itself at (s, c) stands clear of every way, and `wall` m clear of every house: asked once for
+  // each, and kept
+  clear(thing, s, c, r, wall = 0) {
+    if (thing.clear === undefined) thing.clear = !this.waysNear(s, 6).some((p) => this.offWay(p, s, c) < r) && !(wall && this.atHouse(s, c, wall));
     return thing.clear;
+  }
+  // Whether (s, c) is in a house, or within m of its walls
+  atHouse(s, c, m) {
+    return this.housesNear(s, c, m).some((h) => { const x = along(s, h.s), y = c - h.c, a = Math.cos(h.a), b = Math.sin(h.a); return Math.abs(x * a + y * b) < h.l / 2 + m && Math.abs(y * a - x * b) < h.w / 2 + m; });
   }
 
   // The trees within m of (s, c): [{ s, c, g, h, kind, own }], g the ground's height there, h its own
@@ -109,7 +114,7 @@ export class OpenPlace {
       for (let t = P.from[i]; t < P.from[i + 1]; t++) {
         const o = t * STRIDE, D = P.data;
         if (Math.abs(D[o + 1] - c) > m || Math.abs(along(D[o], s)) > m) continue;
-        if (!this.clear(this.trunks[t] || (this.trunks[t] = {}), D[o], D[o + 1], 0.35)) continue;
+        if (!this.clear(this.trunks[t] || (this.trunks[t] = {}), D[o], D[o + 1], 0.35, 1.1)) continue;
         out.push({ s: D[o], c: D[o + 1], g: D[o + 2], h: D[o + 3], kind: D[o + 4], own: D[o + 5], id: t });
       }
     }
