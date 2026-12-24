@@ -252,3 +252,28 @@ test('the wheel is heard turning in every place inside it, and the open band\'s 
   L.fly(6);
   for (const k of ['leaves', 'water', 'wheel', 'eyeWind']) assert.ok(gate(L, k) > 0, `the place's ${k}`);
 });
+
+test('a climb out of the air by the mast: a rung every thirty centimetres, the place thinning away below, and then one\'s own breath and heart, faster as the breath goes, and the way back down into the air', { skip }, async () => {
+  const L = await stand({ view: 'chase' });
+  start(L, SCENE.deck, WORLD.open);
+  L.watch('step', 'breathe', 'heart');
+  const w = on(L, 2), still = { fwd: 0, right: 0, heading: 0, pitch: 0, run: false, jump: false, use: false };
+  w.put(2024, 174.4);
+  w.controls(still); w.step(1); w.controls({ ...still, use: true }); w.step(1); w.controls(still); w.step(1);
+  assert.equal(w.o.climbing, 1);
+  L.after = () => { w.controls({ ...still, fwd: 1 }); w.step(1); };
+  const place = () => L.ctx.sound.targets.place * L.ctx.sound.targets.wheel;
+  for (let k = 0; k < 20 * 50; k++) L.frame(0.02);
+  const low = place(), rungs = names(L, 'step');
+  assert.ok(rungs.every((e) => e.args[0] === 'rung') && Math.abs(rungs.length - w.o.h / 0.3) < 3, `${rungs.length} rungs in ${w.o.h.toFixed(1)} m`);
+  assert.equal(names(L, 'breathe').length + names(L, 'heart').length, 0, 'in good air nobody hears themselves');
+  while (w.o.breath > 0.3) L.frame(0.02);
+  assert.ok(w.o.sigma < 0.1 && place() < 0.3 * low, `the place at ${(place() / low).toFixed(2)} of itself, ${w.o.h.toFixed(0)} m up`);
+  const n = names(L, 'heart').length, beats = names(L, 'heart').map((e) => e.at), pace = (a, b) => (beats.slice(a, b).at(-1) - beats[a]) / (beats.slice(a, b).length - 1);
+  assert.ok(n > 8 && names(L, 'breathe').length > 4 && pace(n - 5, n) < 0.8 * pace(0, 5), `${n} beats, from ${pace(0, 5).toFixed(2)} s apart to ${pace(n - 5, n).toFixed(2)}`);
+  for (let k = 0; k < 60 * 50 && !(w.o.breath > 0.98 && w.o.h < 32); k++) L.frame(0.02);
+  const quiet = names(L, 'heart').length;
+  assert.ok(w.o.breath > 0.98, 'down again, and breathing');
+  for (let k = 0; k < 50; k++) L.frame(0.02);
+  assert.ok(names(L, 'heart').length <= quiet + 1, 'and no longer heard');
+});

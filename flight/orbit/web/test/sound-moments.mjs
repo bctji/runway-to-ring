@@ -83,5 +83,17 @@ export const MOMENTS = {
   canal: walking(12, { s: 1500, c: 34, heading: 0 }, () => ({})),
   lobby: walking(14, { place: 'hatch' }, (t) => ({ fwd: t > 2 && t < 9 ? 1 : 0 })),
   lift: walking(40, { place: 'lift' }, (t) => ({ use: t > 1 && t < 1.2 })),
+  // the land and who lives on it, a turn of the wheel at each: in a wood, on a pasture, at a wall's foot by the trams
+  wood: walking(142, { s: 5258, c: 250, heading: 0 }, () => ({}), true),
+  pasture: walking(142, { s: 10626, c: 164, heading: 0 }, () => ({}), true),
+  tramway: walking(142, { s: 9000, c: 409, heading: 0 }, () => ({}), true),
+  // up the mast by the flight deck, out of the air, until the breath is gone and the hands bring the climber down (orbit_walk.h)
+  mast: { ...walking(48, { s: 2024, c: 174.4, heading: 0 }, () => ({ fwd: 1 }), true), start(L) {
+    MOMENTS.openBand.start(L);
+    const w = L.walk, still = { fwd: 0, right: 0, heading: 0, pitch: 0, run: false, jump: false, use: false };
+    w.put(2024, 174.4); w.controls(still); w.step(1); w.controls({ ...still, use: true }); w.step(1); w.controls(still); w.step(1);
+    for (let n = 0; w.o.h < 28 && n < 5000; n++) { w.controls({ ...still, fwd: 1 }); w.step(1); }
+    if (!(w.o.climbing > 0.5)) L.log('frame: not on the mast');
+  } },
   openBand: walking(20, { s: 1500, c: 120, heading: 0 }, (t) => ({ fwd: t > 2 && t < 12 ? 1 : 0 }), true),
 };
