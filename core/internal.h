@@ -389,8 +389,10 @@ void craftWriteOut(const State& s);
 
 // guard.cpp: the guard against flying into the ground (orbit_guard.h). Switched on, it stands in pilot()'s place: it lets
 // the pilot's step stand while the recovery it would fly from where that step leads still clears the ground, and flies the
-// recovery when it would not. groundHeight is the ground, for whoever asks: m over the sphere at a place, Earth-fixed (skyline.cpp).
-double groundHeight(V3 place);
+// recovery when it would not. groundHeight is the ground, for whoever asks: m over the sphere at a place,
+// Earth-fixed, and a time of the flight, for water moves (skyline.cpp).
+double groundHeight(V3 place, double t);
+double hillAt(V3 r, double t);   // the same under a place in the core's own axes, for a craft: nought at once where all is flat (orbit_core.cpp)
 void guardReset(State& s);
 void guardPilot(State& s, const Local& L, double* throttle);   // a step's commands, the pilot's or its own
 double guardLook(const State& s);                              // m: the least clearance of the best of its recoveries flown from s, by its model
