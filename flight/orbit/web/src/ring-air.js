@@ -11,7 +11,7 @@ export const RING_AIR_OUT = ['open', 'height', 'inside', 'sigma', 'pressure', 'n
   'wind', 'windAlong', 'windAcross', 'windUp', 'refused', 'pitch', 'bank'];
 export const AIR = { rho: 0, pressure: 1, temp: 2, sound: 3, sigma: 4 };
 export const WORLD = { roofed: 0, open: 1 };
-export const AIR_TOP_M = 50, AIR_PLATEAU_M = 30, WORLD_CLEAR_M = 8000;
+export const AIR_TOP_M = 300, WORLD_CLEAR_M = 8000;
 
 // The Ring's air h m over the floor and y m along the axis from its plane, by the core: { rho, pressure, temp, sound, sigma }.
 export function airAt(core, h, y = 0) {
@@ -40,7 +40,7 @@ export function sigmaIn(table, h) {
 // craft is docked, on the deck or near: the walls do not move under a craft. s: the readouts; dock, deck: docking's and the
 // deck's, where the page has them.
 export function worldText(open, done, s, dock = null, deck = null) {
-  if (done) return open ? 'The open Ring: no roof over the band, and 50 m of air on its floor' : 'The roofed Ring: glass over the town, the deck in vacuum between bulkheads';
+  if (done) return open ? `The open Ring: no roof over the band, and air on its floor that thins to nothing ${AIR_TOP_M} m up` : 'The roofed Ring: glass over the town, the deck in vacuum between bulkheads';
   const does = open ? 'opens' : 'closes';
   if (dock && dock.docked > 0.5) return `The Ring ${does} only while nothing is docked at it: its walls do not move with a craft held to them`;
   if (deck && deck.onDeck > 0.5) return `The Ring ${does} only while nothing is on its deck: its walls do not move with a craft among them`;
@@ -92,7 +92,7 @@ export const ringAir = {
       b.id = 'btn-world';
       b.dataset.cmd = 'world';
       b.textContent = 'OPEN RING';
-      b.title = 'The Ring with no roof over its band, and 50 m of air on its floor: the world the autoland flies in';
+      b.title = 'The Ring with no roof over its band, and air on its floor: the world the autoland flies in';
       b.addEventListener('click', (e) => { ctx.input.commands.push('world'); e.stopPropagation(); });
       (grid.querySelector('.group') || grid).appendChild(b);
       this.button = b;
