@@ -21,7 +21,7 @@
 //             everything the mix keeps sounding step back while it does (sound-bus.js)
 //   master    a limiter, a soft ceiling, the volume
 
-import { SAYINGS } from './sound-alerts.js';
+import { MEET, SAYINGS } from './sound-alerts.js';
 import { BEDS, Bakery, PLACE_BEDS, fillNoise, rng } from './sound-beds.js';
 import { FAR, HULL, MAX_DELAY, SHEAR_RATIO } from './sound-mix.js';
 import { BELL_WAYS, C_OPEN, SKY_HZ, inBand } from './sound-ring.js';
@@ -43,14 +43,14 @@ export const TRIM = {
   // the air at the skin, and the cabin
   wind: 0.114, plasma: 0.0982, plasCrack: 0.0975, cabin: 0.108, rattle: 0.0785,
   // the open Ring's place, and the rooms
-  tram: 0.113, launch: 0.0993, crickets: 0.073, leaves: 0.0813, water: 0.108, falls: 0.104, town: 0.12, room: 0.141, airy: 0.11, canal: 0.16, draught: 0.17, rush: 0.144, lift: 0.186,
+  tram: 0.113, launch: 0.0993, crickets: 0.073, leaves: 0.0813, water: 0.108, falls: 0.104, town: 0.12, room: 0.141, airy: 0.11, canal: 0.16, draught: 0.17, rush: 0.144, lift: 0.186, hands: 0.1,
   // the ways to the ear: through the cabin's wall, to a camera outside; the limiter's own gain taken off
   wall: 1.38, out: 1, makeup: 0.74,
   // what a knock, the tyres and the brakes send to a camera outside
   strikeAir: 0.0791, rollAir: 0.16, brakeAir: 0.4,
   // moments, by their peaks
   strike: 56.8, joint: 2.69, thump: 0.451, screech: 3.83, motor: 0.0242, hiss: 0.228, step: 0.299, door: 1.1,
-  pad: 0.271, puff: 0.516, boom: 1.77, chime: 0.0291, ball: 0.151, clunk: 0.168, tick: 0.12, creak: 0.35, bell: 0.072, speak: 0.35, breath: 0.12, heart: 0.13, song: 0.067, cry: 0.15, bleat: 0.29,
+  pad: 0.271, puff: 0.516, boom: 1.77, chime: 0.0291, ball: 0.151, clunk: 0.168, tick: 0.12, creak: 0.35, bell: 0.072, speak: 0.35, held: 0.09, breath: 0.12, heart: 0.13, song: 0.067, cry: 0.15, bleat: 0.29,
 };
 
 // What a steady note gives the hull's modes. A note is felt through the structure directly; the modes are
@@ -72,7 +72,7 @@ const FOLLOW = {
   leaves: [1.2, 1.2], water: [1.2, 1.2], falls: [1.2, 1.2], town: [1.5, 1.5], wheel: [1.5, 1.5], leavesPan: [0.6, 0.6], waterPan: [0.6, 0.6], fallsPan: [0.6, 0.6], townPan: [0.6, 0.6],
   tram: [0.2, 0.2], tramPan: [0.1, 0.1], tramRate: [0.1, 0.1], launch: [0.4, 0.4], launchPan: [0.3, 0.3], crickets: [3, 1.5],
   room: [0.6, 0.6], airy: [0.6, 0.6], ring: [0.5, 0.5],
-  lift: [0.25, 0.4], brake: [0.12, 0.2], default: [0.06, 0.06], hz: [0.1, 0.1], rate: [0.12, 0.12],
+  hands: [0.08, 0.12], lift: [0.25, 0.4], brake: [0.12, 0.2], default: [0.06, 0.06], hz: [0.1, 0.1], rate: [0.12, 0.12],
   hover: [0.25, 0.5], duct: [0.15, 0.3], whine: [0.12, 0.25], posts: [0.03, 0.12], postsPan: [0.03, 0.03], actuator: [0.03, 0.06],
   hullAir: [0.15, 0.15], cabinAir: [0.15, 0.15], canal: [0.4, 0.4], canalPan: [0.3, 0.3], draught: [0.6, 0.9], rush: [0.3, 0.3],
   verbBand: [0.5, 0.5], verbHub: [0.5, 0.5], verbCar: [0.15, 0.3],
@@ -453,6 +453,11 @@ export class Engine {
     this.ui = gainOf(ac);
     this.ui.connect(ac.destination);
     this.follow('ui', this.ui.gain);
+    // the guard's two hands, closing about the craft's way (sound-alerts.js, handsOf): a soft note under and one over
+    const hands = filter(ac, 'lowpass', 900, 0.6), under = oscillator(ac, 'triangle', 196), upper = oscillator(ac, 'triangle', 441);
+    this.voice('hands', hands, this.ui, [[under, hands], [upper, hands]]);
+    this.follow('handsLow', under.frequency);
+    this.follow('handsHigh', upper.frequency);
   }
 
   // Plain noise in stereo, for a voice of another part's to cut its own sound from; made if one asks.
@@ -1069,6 +1074,25 @@ export class Engine {
     }
   }
 
+  // The guard takes the craft: something large and soft closes round it, and a chord that says it is held. And gives it back: two notes, rising.
+  caught(t) {
+    this.thump(t, 0.4, 96, 58, 0.22);
+    for (const [hz, a, at] of [[MEET / 2, 1, 0], [(MEET * 3) / 4, 0.7, 0.02], [MEET, 0.8, 0.04], [(MEET * 5) / 4, 0.55, 0.06]]) this.held(t + at, hz, a, 0.05, 1.1);
+  }
+  freed(t) { this.held(t, MEET, 1.5, 0.012, 0.16); this.held(t + 0.17, (MEET * 3) / 2, 1.5, 0.012, 0.4); }
+  // A soft note over the world, `loud` of TRIM.held: up in `rise` s, and gone in a few times `fall`.
+  held(t, hz, loud, rise, fall) {
+    const ac = this.ac, o = ac.createOscillator(), g = gainOf(ac);
+    o.type = 'triangle';
+    o.frequency.value = hz;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(loud * TRIM.held, t + rise);
+    g.gain.setTargetAtTime(0, t + rise, fall / 3);
+    wire(o, filter(ac, 'lowpass', 1400, 0.6), g, this.ui);
+    o.start(t);
+    o.stop(t + rise + 3 * fall);
+  }
+
   // The port's latches home, the craft hard against the hub: one heavy knock, and the whole of it one structure.
   seated(t) { this.strike(t, 0.7, 420); this.thump(t, 0.75, 64, 34, 0.7); this.strike(t + 0.06, 0.35, 240); }
 
@@ -1229,6 +1253,8 @@ export const CUES = {
   sing: (e, t, p) => e.sing(t, fin(p.whose, 0.5), fin(p.distance, 20, 1, 500), fin(p.pan, 0, -1, 1)),
   cry: (e, t, p) => e.cry(t, fin(p.whose, 0.5), fin(p.distance, 60, 1, 2000), fin(p.pan, 0, -1, 1)),
   bleat: (e, t, p) => e.bleat(t, fin(p.whose, 0.5), fin(p.distance, 20, 1, 1000), fin(p.pan, 0, -1, 1)),
+  caught: (e, t) => e.caught(t),
+  freed: (e, t) => e.freed(t),
   speak: (e, t, p) => e.speak(t, Object.hasOwn(SAYINGS, p.what) ? p.what : 'prop', fin(p.strength, 1)),
   chime: (e, t) => e.chime(t),
 };

@@ -16,6 +16,7 @@ import { DOCK_OUT } from '../src/dock-hud.js';
 import { RE, add, bodyAxes, cross, dot, scale, sub, unit } from '../src/frames.js';
 import { SETTINGS } from '../src/quality.js';
 import { RING_AIR_OUT, WORLD, airAt } from '../src/ring-air.js';
+import { GUARD_OUT } from '../src/guard-hud.js';
 import { TV_OUT } from '../src/tv-hud.js';
 import { fakeAudio } from './fake-audio.mjs';
 import { cameraPose, viewMatrix } from './sound-camera.mjs';
@@ -38,7 +39,7 @@ let modules = 0;
 export async function stand({ view = 'chase', tier = 'high', wait = false, on = true, saved = null } = {}) {
   const core = new Core(await createRequire(import.meta.url)(built)());
   core.reset(START);
-  for (const [key, names, fn] of [['dock', DOCK_OUT, 'dock'], ['deck', DECK_OUT, 'deck'], ['ringAir', RING_AIR_OUT, 'ring_air'], ['autoland', AUTOLAND_OUT, 'autoland'], ['tv', TV_OUT, 'tv']]) core.addBlock(key, `_oc_${fn}_out`, `_oc_${fn}_out_len`, names);
+  for (const [key, names, fn] of [['dock', DOCK_OUT, 'dock'], ['deck', DECK_OUT, 'deck'], ['ringAir', RING_AIR_OUT, 'ring_air'], ['autoland', AUTOLAND_OUT, 'autoland'], ['tv', TV_OUT, 'tv'], ['guard', GUARD_OUT, 'guard']]) core.addBlock(key, `_oc_${fn}_out`, `_oc_${fn}_out_len`, names);
   core.m._oc_world(WORLD.roofed);
   core.read();
 

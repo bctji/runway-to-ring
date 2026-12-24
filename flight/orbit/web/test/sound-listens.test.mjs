@@ -158,6 +158,30 @@ test('the craft speaks when a person flies it with the wheels up on short final,
   }
 });
 
+test('flown at the ground with the guard on: its two notes close for some seconds, it takes the craft with one chord and gives it back with two notes, and says nothing else', { skip }, async () => {
+  const L = await stand({ view: 'cockpit' }), g = L.core.guard;
+  L.until((s) => s.alt > 7000, 10);
+  L.core.auto(AUTO.off);
+  L.core.m._oc_guard(1);
+  L.watch('caught', 'freed', 'speak');
+  Object.assign(L.ctx.input.hands, { throttle: 0.4, gear: false, pitch: -0.6 });
+  L.after = (core) => { if (g.flying > 0.5) core.s.prop = 1400; };   // while it has the craft there would be something else to say: it waits
+  const heard = [];
+  let taken = NaN;
+  for (let k = 0; k < 90 * 60 && !(g.saves > 0 && !(g.flying > 0.5) && g.since > 1); k++) {
+    if (g.flying > 0.5 && Number.isNaN(taken)) taken = L.core.s.t;
+    if (L.core.s.vs < -160 || g.saves > 0) L.ctx.input.hands.pitch = g.saves > 0 ? 0.1 : 0;   // down, and left at it
+    L.frame();
+    const m = L.ctx.sound.targets;
+    if (m.hands > 0) heard.push([L.core.s.t, m.hands, m.handsHigh / m.handsLow]);
+  }
+  assert.ok(g.saves === 1 && !(L.core.s.crashed > 0), `taken ${g.saves} times`);
+  const before = heard.filter(([t]) => t <= taken);
+  assert.ok(before.length > 1.5 * 60 && before.at(-1)[0] - before[0][0] < 6, `${(before.length / 60).toFixed(1)} s of warning`);
+  assert.ok(before.at(-1)[1] > 4 * before[Math.floor(before.length / 3)][1] && before.at(-1)[2] < 1.25 && before[0][2] > 1.9, `from ${before[0][2].toFixed(2)} apart to ${before.at(-1)[2].toFixed(2)}`);
+  assert.deepEqual(names(L, 'caught').length, 1); assert.deepEqual(names(L, 'freed').length, 1); assert.deepEqual(names(L, 'speak').map((e) => e.args[0]), []);
+});
+
 test('muted, nothing is let through, the pilot\'s alerts among it; a hidden page is a silent one, and wakes when it is seen again', { skip }, async () => {
   const L = await stand({ view: 'cockpit' }), e = L.ctx.sound.engine;
   L.fly(0.2);

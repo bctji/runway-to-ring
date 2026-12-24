@@ -13,7 +13,7 @@ const OUT = ['roar', 'tear', 'crack', 'wash', 'eyeWind'], PLACE = ['leaves', 'wa
 const stateOf = (k) => ({
   ...(OUT.includes(k) ? { thr: 1, onGround: 0, outside: 1, delay: 0.2, path: 70, range: 70 } : PLACE.includes(k) ? { onGround: 0, open: 1, outside: 1, delay: 0.2, path: 70 }
     : RING.includes(k) ? { scene: 1 } : CAR.includes(k) ? { scene: 3, car: 1, lift: 1 } : { thr: 1, onGround: 0, tas: 270, mach: 0.8, qbar: 36600, nozzle: 90 }),
-  ...(k === 'edge' ? { open: 1, tas: 60, mach: 0.18, qbar: 650, thr: 0 } : k === 'buffet' ? { tas: 100, mach: 0.3, qbar: 8000, alpha: 40, thr: 0.5 } : k === 'plasma' || k === 'plasCrack' ? { thr: 0, heat: 1, rho: 3e-4, tas: 6500, mach: 22 } : k === 'roll' || k === 'brake' ? { thr: 0, onGround: 1, tas: 90, nozzle: 0 } : k === 'wheel' ? { thr: 0, onRing: 1, nozzle: 0 } : {}),
+  ...(k === 'hands' ? { hands: 1, handsLow: 294, handsHigh: 294 } : k === 'edge' ? { open: 1, tas: 60, mach: 0.18, qbar: 650, thr: 0 } : k === 'buffet' ? { tas: 100, mach: 0.3, qbar: 8000, alpha: 40, thr: 0.5 } : k === 'plasma' || k === 'plasCrack' ? { thr: 0, heat: 1, rho: 3e-4, tas: 6500, mach: 22 } : k === 'roll' || k === 'brake' ? { thr: 0, onGround: 1, tas: 90, nozzle: 0 } : k === 'wheel' ? { thr: 0, onRing: 1, nozzle: 0 } : {}),
 });
 
 async function play(seconds, set, extra = null, fine = true) {
@@ -25,7 +25,7 @@ async function play(seconds, set, extra = null, fine = true) {
 }
 
 // What a voice asked for 1 is to come out at: REF_LUFS, and the craft's own CRAFT_DB under it.
-export const refOf = (k) => REF_LUFS + (PLACE.includes(k) || RING.includes(k) || CAR.includes(k) || k === 'eyeWind' ? 0 : CRAFT_DB);
+export const refOf = (k) => REF_LUFS + (PLACE.includes(k) || RING.includes(k) || CAR.includes(k) || k === 'eyeWind' || k === 'hands' ? 0 : CRAFT_DB);
 
 // The voice `k` alone at `level` (1), at the master's full: its measures, and the gain it lacks to come out where it should.
 export async function voice(k, level = 1, fine = true) {

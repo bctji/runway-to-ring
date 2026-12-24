@@ -13,7 +13,7 @@ import { heightOf } from './frames.js';
 import { AIR_TOP_M, airAt, airTable, sigmaIn } from './ring-air.js';
 import { LAND_PLAN, landHeard, newPlace } from './sound-land.js';
 import { lifeHeard, newLife, ringLife, sunAt } from './sound-life.js';
-import { needleOf, newWatch, watchFor } from './sound-alerts.js';
+import { handsOf, newHands, needleOf, newWatch, watchFor } from './sound-alerts.js';
 import { rng } from './sound-beds.js';
 import { joinSound, joined, onJoin, taken } from './sound-bus.js';
 import { CUES, Engine, FIRST_BEDS, SHARED, fin } from './sound-engine.js';
@@ -72,6 +72,7 @@ const st = {
   struck: NaN, rung: [],                 // the spoke the Sun stood over (bells), and which were struck
   wind: { hard: 0, breaths: 0, beats: 0 }, breathAt: 0, heartAt: 0,   // a walker's own breath and heart, and when the next is due
   saidTill: 0,          // the craft is speaking to its pilot until then
+  hands: newHands(),    // the guard's (sound-alerts.js)
   watch: newWatch(), needle: { deck: null, tv: null, dots: NaN }, field: null,
   random: rng(0x50),   // what varies from one moment to the next, the same in every run
 };
@@ -343,6 +344,8 @@ function listen(ctx, owned) {
   i.lift = st.set.lift;
   i.car = 0; i.canal = 0; i.draught = 0;
   i.barrier = taken('transonic') || ctx.boom ? 0 : 1;
+  const g = handsOf(owned ? null : ctx.core.guard, piloted(ctx, i), st.hands);   // the guard's two, not the pilot's
+  i.hands = g.level; i.handsLow = g.low; i.handsHigh = g.high;
   i.warp = owned ? 1 : ctx.state.running ?? ctx.state.warp;   // as it runs: a part of the page may hold the time back
   i.skipping = ctx.state.skipping ? 1 : 0;
   i.volume = st.volume;
@@ -410,6 +413,9 @@ function lifeFor(ctx, arc, y, h, right, i) {
 const CALL = { song: 'sing', flock: 'cry', sheep: 'bleat' };
 function calls(t, span) { for (const c of st.lives.calls) st.engine[CALL[c.what]](t + c.at * span, c.own, c.d, c.pan); }
 
+// Whether a person has the controls, of a craft that can still be flown.
+const piloted = (ctx, i) => Math.round(ctx.s.auto) === ctx.AUTO.off && !i.docked && !(i.crashed > 0.5);
+
 // One frame of sound: the mix onto the instrument, and the moments that happened since the last.
 function play(ctx, owned) {
   const e = st.engine, i = listen(ctx, owned);
@@ -451,7 +457,8 @@ function play(ctx, owned) {
   if (st.random() < creakRate(ctx.s.g, st.dg) * st.passed && !(ctx.s.onGround > 0.5)) e.creak(t, Math.min(1, 0.25 + 0.12 * Math.abs(ctx.s.g) + 0.1 * Math.abs(st.dg)));
   if (i.open > 0.5) { bells(ctx.s, st.earAt.arc, st.earAt.y, st.right, t); calls(t, Math.min(0.1, Math.max(0, ctx.dt || 0))); }
   else st.struck = NaN;
-  const said = watchFor(st.watch, ctx.s, needles(ctx), Math.round(ctx.s.auto) === ctx.AUTO.off && !i.docked && !(i.crashed > 0.5));
+  if (st.hands.said) e[st.hands.said](t);
+  const said = watchFor(st.watch, ctx.s, needles(ctx), piloted(ctx, i) && !st.hands.held);   // the guard has it: no use telling the pilot
   if (said) { e.speak(t, said); st.saidTill = now + 1.8; }
   others(ctx, false);
 }

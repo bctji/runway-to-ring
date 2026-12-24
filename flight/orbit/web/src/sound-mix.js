@@ -80,6 +80,7 @@ export const LEVEL = {
   draught: 0.06,       // the wind where a lift's doors stand open
   rush: 0.1,           // a lift's car at its cruise: the air in the tube, the rails
   lift: 0.12,          // a spoke's lift, moving: its motor, aboard the car
+  hands: 0.3,          // the guard about to take the craft: its two notes, as they meet
 };
 
 export const EDGE_M = 0.012;       // m: how thick a probe on the craft's nose is (chosen)
@@ -292,6 +293,7 @@ export function newInputs() {
     canal: 0,        // 0..1, the roofed band's canal, as heard from here (canalHeard)
     canalPan: 0,     // -1..1, from which side
     draught: 0,      // 0..1, the wind at an open lift door, as near it as the ear is
+    hands: 0, handsLow: 196, handsHigh: 441,   // the guard's two notes: 0..1, and Hz (sound-alerts.js, handsOf)
     warp: 1,         // the clock's rate
     skipping: 0,
     volume: 0.7,     // the master
@@ -308,7 +310,7 @@ export const MIX_KEYS = [
   'leaves', 'leavesPan', 'water', 'waterPan', 'falls', 'fallsPan', 'town', 'townPan', 'tram', 'tramPan', 'tramRate', 'launch', 'launchPan', 'crickets', 'wheel', 'turning', 'place', 'placeAboard',
   'hullView', 'cabinView', 'jetAboard', 'skinAboard', 'hullAir', 'cabinAir', 'out', 'outX', 'outY', 'outZ', 'knocksAir', 'outDelay', 'outHz',
   'floorOut', 'floorDelay', 'skyOut', 'skyDelay', 'hall', 'hallOut', 'hallAboard',
-  'ring', 'life', 'master', 'ui',
+  'hands', 'handsLow', 'handsHigh', 'ring', 'life', 'master', 'ui',
 ];
 
 export function newMix() {
@@ -505,6 +507,11 @@ export function mix(i, out) {
   out.place = there && (outside || land) ? rEar * hushed : 0;
   out.placeAboard = there && flight && !outside ? WALL.place * rSkin * hushed : 0;
   out.ring = inRing ? 1 : 0;
+
+  // the guard's hands, closing: only at a clock near real time, as the moments are
+  out.hands = flight && num(i.warp) > 0 && num(i.warp) <= 2 && !(num(i.skipping) > 0.5) ? LEVEL.hands * sat(num(i.hands)) * alive : 0;
+  out.handsLow = clamp(num(i.handsLow), 60, 2000);
+  out.handsHigh = clamp(num(i.handsHigh), 60, 2000);
 
   // after a crash, silence; the clock's rate; the master
   out.life = alive;
