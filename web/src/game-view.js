@@ -10,7 +10,7 @@ import { CALLS_OUT, DONE_OUT, END, NERVE, NERVE_OUT, NerveNews, actWords, keepBe
 
 const CSS = `
   #nerve { position: absolute; left: 0; top: 0; width: 226px; padding: 8px 14px 9px; border-radius: 9px; background: linear-gradient(to right, rgba(5, 8, 13, 0.62), rgba(5, 8, 13, 0.4) 60%, rgba(5, 8, 13, 0.05)); pointer-events: none; will-change: transform; font-family: var(--sans); color: #fff; opacity: 0; transition: opacity 0.35s; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8); }
-  #nerve.shown { opacity: 1; }
+  #nerve.shown { opacity: 1; } #nerve.told { min-height: 66px; }
   #nerve .times { display: flex; align-items: baseline; gap: 10px; }
   #nerve .times b { font: 300 46px/1 var(--sans); letter-spacing: -0.01em; transform-origin: 0 80%; }
   #nerve .times b:empty { display: none; }
@@ -108,6 +108,8 @@ export const game = {
     if (!chain && this.acts.childElementCount && ctx.now > this.until) this.acts.replaceChildren();
     const on = byHand && (chain || ctx.now < (this.until || 0));
     if (this.box.classList.contains('shown') !== on) this.box.classList.toggle('shown', on);
+    const told = ctx.now < (this.until || 0);
+    if (this.box.classList.contains('told') !== told) this.box.classList.toggle('told', told);
     Object.assign(ctx.game, { on: Math.round(n.why) === 0 && n.on > 0.5, near: n.hot, chain: links });
     if (this.in > 0 && ctx.camera.fov !== this.lens) { ctx.camera.fov = this.lens; ctx.camera.updateProjectionMatrix(); }   // the sky's telescope has put its own back
     this.place(ctx);
