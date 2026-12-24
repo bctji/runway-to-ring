@@ -6,55 +6,56 @@ up to date at each milestone; the newest state is under **Now**. When the push i
 
 ## Now
 
-*2026-12-23, 23:25 UTC. If you are the integrating session with your memory summarised: read this whole file, then `git log
+*2026-12-23, 23:55 UTC. If you are the integrating session with your memory summarised: read this whole file, then `git log
 --oneline -15`, `git status`, `ReadNotifications` until none remain, and the lanes' heads; then go on at **Next**.*
 
-**The owner has the first updated page** (https://claude.ai/artifact/PB6pcca87oqNiikJSXQRbo, version 1798067595-a16e, 23:13, made
-from ae738b7) and has been told, in plain words, what is new, what to try, and what is wrong with it. They want it kept
-updated, "max quality", and this file kept current (asked five times; the last at 23:20).
+**The owner has a page** (https://claude.ai/artifact/PB6pcca87oqNiikJSXQRbo, version 1798068008-7699, from fa909ce) **and a zip of
+the same page to keep** (asked for at 23:21; made by copying `build-web/index.html`, `LICENSE` and `.lane/integration/zip-readme.txt`
+into a folder and zipping it; tried from the unpacked folder with the network off by `ziptest.cjs`). They were told a fresh zip
+follows with the guard, the new deck and the eye-level graphics. They want as much done as can be by 6 p.m. their time, and
+wrote "good work, keep going!!!!".
 
-**The hotfix is out** (23:20, version 1798068008-7699, the base for the next update): the page's core had 64 KB of stack and went 52
-KB deep and more; it has a megabyte now (`CMakeLists.txt`). In hand now: the merge round of the table below, from fa909ce on.
+**One thing told wrongly and to be put right in the zip's words**: at START AT 6 (Into the Ring) the autoland is flying already;
+Shift-C there waves off (it still lands, from the hover). Watch it, or Space to fly it by hand. The owner has been told in passing.
 
-- `orbit-sketch` at fa909ce and after, pushed. In it: the contracts; ring-air 7738b2d; autoland c7937e2 and its display and tours c97f6b1;
-  thrust-vectoring d1e8590; sonic-boom b94794c; craft-fx 70b5fc4; earth 4065d4c; ring-scenery 2150156; sound 7a88c91; walk 9f27d51;
-  pads-scenes 9215699; the ultra tier; the open Ring as the page's default; `alive.test.mjs`; `shaders.test.mjs`.
-- Native ctest 343 of 343 (six minutes at `-j2`); 75 of 77 page files green; the crew's flight ends with hash 7b2cae00.
-- Known red, both with their lanes: `boom-sound.test.mjs`, `earth-half.test.mjs`. Known wrong and not red: clouds in small blocks at
-  medium and high, crumbs from orbit; the Ring grey from 25 km; the floor on foot still the old paving; R pressed in the middle
-  of a thrust-vectoring figure crashes one time in three (fixed in the lane's newer head); no ground guard yet.
-- `integration/wip` on GitHub is this session's backup of work not yet green.
+- Work stands on `integration/wip` (GitHub), ahead of `orbit-sketch` (6510553, what the page is made of); `orbit-sketch` follows
+  when the suites are green. In it at 690c294: ring-air 81a110b, autoland 9105b34, autoland-display ac06cfe, thrust-vectoring
+  16bdde1, sonic-boom 991d1aa, craft-fx cd51bde, earth 60d4943, ring-scenery b2026b4, ring-ground c70581f, walk 4d8f433, sound
+  3afca22, pads-scenes c78b94f. A round of both suites on it began at 23:53 (`round.sh`).
+- Not in: **flight-deck** (145b6af and after; asked at 23:26 to merge integration/wip itself, for ring-scenery had made a second
+  deck: flight-deck's wins, the best of the other's goes into it; FEATURES order given), **guard** (see below), unreal 2b98491
+  (second handover, fit to merge: `ORBIT_UNREAL=OFF` leaves it out; wrap-core and Readouts.h as before), manual.
+- **The guard attacked from outside** (`.lane/integration/attack.cpp`, kinds held, player, nocrew, worst, worstgear, dives, land; at
+  087dd76): no crash in 900 minutes with a person flying; 20 crashes in 300 flights where Space or R hands a dive near the
+  ground to a crew, or a person takes it back seconds before the ground; one belly landing with the tank dry (dives #21); a few
+  scrapes. Told to the lane at 23:42: the crew gets the craft only when the recovery is done. Merge when that is closed, and
+  attack the merged core again before the owner gets it.
+- ring-air flew the open Ring by real keys and is putting right what is wrong by hand (the lever staying up in the hold, the
+  view's up, no height shown: `ring-fly.js`), and will build the guard's recovery for the Ring's band behind the same switch.
+- Two replays of a landing were made: pads-scenes' (`[`, any landing) and autoland-display's film (after an approach); both in,
+  one command: the film when it is the last landing's.
+- `inv.py <lane>` settles INVARIANTS.md in a merge by what a row promises, not by its number.
 
-**Handovers waiting to be merged** (each lane's own gate green but for `earth-half`; heads as seen at 23:15)
+**The second wave**, launched at 23:28 on integration/wip, rules in `.lane/BRIEF.md`:
 
-| lane | head | what is new, and what to mind |
-|---|---|---|
-| ring-air | 81a110b | nine defects from its review fixed (the deck hold flew into the floor backward or askew; walls and terraces solid where drawn; no false boom at the top of the Ring's air). INVARIANTS: keep its O20 to O23 |
-| autoland | 16a0413 | flies in a wind; a plan made again is looked at too |
-| autoland-display | 84b27fa | the stack; a scripted hand-flown landing scores 97; AUTOLAND 220 s, 1,370 kg, 0.25 m/s |
-| thrust-vectoring | 6d855e3 | the eleven faults, R in a figure among them; wait for its message, or take it if its log says done |
-| pads-scenes | 02a6375 | challenges, a replay, rumble |
-| sonic-boom | 3a9ba9e | the area tables for the new craft; a redrawn event is coming |
-| ring-scenery | 632b55d | not gated: walls as arches, the Ring from outside; it asks to be taken at its next report. `smoothstep` with reversed edges to be cured in boom-draw.js:411, fx-light.js:39, fx-puffs.js:52, fx-ribbons.js:36 |
-| craft-fx | a8e5848 | the craft lit as the Earth is, the exhaust and the entry's fire drawn anew |
-| earth | 58ac940 | shadows of trees and houses |
-| sound | 237a699 | levels with the boom |
-| walk, ring-ground | 753e322, 6d6a82b | they have merged each other: take both together |
-| flight-deck | 4409348 | tested; asked to hand over |
-| guard | 61ffdb5 | works in thrust vectoring already; not handed over |
-| unreal | da20156 | fit to merge: 74 of its tests; a new `core/*.cpp` turns `unreal.wrappers` red until `cmake -P flight/orbit/unreal/tools/wrap-core.cmake`; new readouts go into `Bridge/Readouts.h` |
-| manual | 530530b | second edition being written; knows that the page opens on the open Ring |
+| # | lane | branch | session | does |
+|---|---|---|---|---|
+| 17 | playtest | `lane/playtest` | session_01E4nrb9a5sW3DPM6uo1nvgR | the first person to play it whole, by real keys; fixes what is small |
+| 18 | speed | `lane/speed` | session_01E4nrb85Pw8JSTDqMZUnL9M | cost per tier and place against 8acf1c7, hitches, start-up, leaks; makes it faster |
+| 19 | audit | `lane/audit` | session_01E4nrb7YgEcUTaWdtS8Mftp | the physics checked by someone who did not write it; test_audit.cpp |
+| 20 | look | `lane/look` | session_01E4nrbBAKBnMPZSn7q5yziA | the first second, one exposure and one camera for all parts, what looks cheap |
 
 **Next**
 
-1. Merge the table, in about its order, with `m.sh` and `res.py`; build, both suites, look; push; update the page; tell the owner.
-2. Try hard to crash the craft with the guard on, by hands of every kind, before it goes to the owner: promised to them.
+1. Results of the round; fix what the merge broke; look at the page (menu, ground view and back, deck, floor, Mach 1); fast-forward
+   `orbit-sketch`; update the page and send a fresh zip.
+2. Merge flight-deck, then the guard (attack again), then unreal, then what the second wave finds.
 3. Tell the manual the commit for its final plates.
-4. A second wave of fresh eyes on the merged build: physics audit, play-test, speed per tier, a look at every picture.
 
 Tools of the integrating session, kept in `.lane/integration/` (their paths point at a scratchpad: set `S` and `R` at their top):
 `trial.sh "<lanes>"` merges lanes in a throwaway worktree and builds; `m.sh` defines `m <lane> <words>`, which merges for good;
-`res.py <file> AB,BA,A,B` keeps both sides of conflicts in the order given; `pages.sh <orbit> <logs>` runs the page suite in
+`mm.sh` defines `mm <lane> <words>` (starts a merge and shows its conflicts) and `mc` (finishes it);
+`res.py <file> AB,BA,A,B` keeps both sides of conflicts in the order given; `round.sh` builds everything and runs both suites; `pages.sh <orbit> <logs>` runs the page suite in
 three streams; `pick.py` sets chosen moments before beside after; the `.cjs` files photograph the menu, Mach 1, thrust vectoring
 and the open Ring. `tools/moments.mjs` is in the tree; its baseline pictures are made from the page of 8acf1c7.
 

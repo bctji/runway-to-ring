@@ -28,10 +28,11 @@ struct BoomEar {
 };
 
 struct BoomState {
-    int valid;                     // 1 once a step has been seen
+    int valid;                     // 1 once a step has been seen in the air it is in:
+    int air;                       // 2 the open Ring's, 1 the Earth's, 0 none to speak of
     double machLast;               // the last step's
     double veLast, vnLast, vuLast; // m/s: its velocity over the ground, for
-    double ae, an, au;             // m/s2: how it changes
+    double ae, an, au;             // m/s2: how it changes, smoothed
     int super, armed;              // past Mach 1 as counted; and far enough from it since for the next passing to count at once
     int crossings, downs;          // up through Mach 1, and back down
     int crossUp;                   // the last crossing's way

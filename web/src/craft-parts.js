@@ -5,27 +5,27 @@
 // and the glass. No three.js here, so the tests can measure it. MIT.
 
 import {
-  Shape, add3, ball, box, cut, draw, grid, heightfield, lathe, lerp, look, mul3, panel, plate, rod, skin, smooth, unit3, well,
+  Shape, add3, ball, box, cut, draw, grid, heightfield, lathe, lerp, look, mul3, panel, plate, rim, rod, skin, smooth, stitch, unit3, well,
 } from './craft-mesh.js';
 import {
-  BELL, BONE, DOORS, DUCT, ENGINES, FIN, GEAR, GROUND, HINGE, LAMPS, PROBE, SPAN, TAIL, canopyProud, edgeAt, finAt, finLeading, finTrailing, fuselageWidth, halfSpan,
-  innerSpan, inset, lowY, navLights, thrusters, topY, trailing, wingOut,
+  BELL, BONE, DOORS, DUCT, ENGINES, FIN, GEAR, GROUND, HINGE, LAMPS, PROBE, SPAN, STICK, TAIL, edgeAt, finAt, finLeading, finTrailing, fuselageWidth, halfSpan,
+  innerSpan, inset, lowY, navLights, thrusters, topY, trailing,
 } from './craft-shape.js';
 
 // The zones the paint knows (craft-skin.js): what pattern, if any, a corner's surface is given.
-export const ZONE = { plain: 0, skin: 1, tiles: 2, carbon: 3, fin: 4, nozzle: 5, rubber: 6, well: 7, screen: 8 };
+export const ZONE = { plain: 0, skin: 1, tiles: 2, carbon: 3, fin: 4, nozzle: 5, rubber: 6, well: 7, screen: 8, cabin: 9 };
 // Which of the craft's glows lights a surface: the whole part of its glow (craft.js sets how bright each is).
 export const GLOW = { bell: 1, liftJet: 2, posts: 3, brakes: 4, screens: 5, lamps: 6, strips: 7 };
 
 const WHITE = [0.80, 0.80, 0.775], BLACK = [0.035, 0.036, 0.04], CARBON = [0.05, 0.05, 0.054], TILE = [0.05, 0.05, 0.052];
 const STEEL = [0.42, 0.43, 0.45], DARK = [0.055, 0.057, 0.062], CHROME = [0.62, 0.63, 0.65], RUBBER = [0.018, 0.018, 0.019], WELL = [0.20, 0.215, 0.20];
-const ORANGE = [0.86, 0.17, 0.02], SUIT = [0.62, 0.63, 0.64];
+const ORANGE = [0.86, 0.17, 0.02], SUIT = [0.085, 0.092, 0.105];
 
 // How finely each tier's craft is made: the stations kept along the body, lines across the body and the wing,
 // segments round a turned part, and whether the small parts and the cockpit's inside are made at all.
 export const DETAIL = [
   { every: 3, body: 8, wing: 2, round: 12, edge: 4, fine: 0 },
-  { every: 2, body: 16, wing: 5, round: 20, edge: 6, fine: 1 },
+  { every: 2, body: 16, wing: 5, round: 18, edge: 6, fine: 1 },
   { every: 1, body: 22, wing: 7, round: 32, edge: 8, fine: 2 },
 ];
 
@@ -40,9 +40,8 @@ const stations = (every) => [...KEEP, ...MORE.filter((x, i) => i % every === 0 |
 const AFT = [HINGE, -14, -14.6, -15.1, TAIL];
 const SIDE = 2.72;                                 // m: the body's side aft of the hinge, where the elevons begin
 
-// What the top's paint is told at each corner: how far the canopy stands over the body there, and how far out on
-// the wing it is; the paint's edges are drawn from them (craft-skin.js).
-const paintTop = (x, z) => look(WHITE, ZONE.skin, 0.36, 0, 0, [Math.max(-1, canopyProud(x, z)), wingOut(x, z)]);
+// The top's paint: its edges are worked out in the shader, from where a point is (craft-skin.js).
+const paintTop = look(WHITE, ZONE.skin, 0.36, 0, 0, [0, 0]);
 const paintLow = () => look(TILE, ZONE.tiles, 0.75, 0, 0);
 const darkMetal = look(DARK, ZONE.plain, 0.55, 0.4), steel = look(STEEL, ZONE.plain, 0.38, 0.75), chrome = look(CHROME, ZONE.plain, 0.16, 0.95);
 const inside = look(WELL, ZONE.well, 0.7, 0.1), black = look(BLACK, ZONE.plain, 0.7, 0);
@@ -68,15 +67,21 @@ function across(x, D) {
     while (i < n - 1 && s[i + 1] < want) i++;
     out.push(j === D.body ? foot : (foot * (i + (want - s[i]) / Math.max(1e-9, s[i + 1] - s[i]))) / n);
   }
-  if (x > HINGE - 1e-6 || x === HINGE) for (let j = 1; j <= D.wing; j++) out.push(lerp(foot, si, j / D.wing));
+  if (x > HINGE - 1e-6) {
+    // over the wing: evenly to a metre and a half off the strip, then lines that run along it, close where the surface
+    // turns down to the edge, so that no facet crosses the stripe painted there
+    const w = si - foot, near = D.fine ? [Math.min(1.5, 0.62 * w), Math.min(0.95, 0.42 * w), Math.min(0.5, 0.24 * w), Math.min(0.18, 0.1 * w)] : [Math.min(1.2, 0.5 * w)], n = D.wing - (D.fine ? 2 : 1);
+    for (let j = 1; j <= n; j++) out.push(lerp(foot, si - near[0], j / n));
+    for (const e of [...near.slice(1), 0]) out.push(si - e);
+  }
   return out;
 }
 
 // The windows, right half, in plan: the windscreen's half, the raked quarter light, the side light. Convex.
 export const WINDOWS = [
-  [[12.40, 0], [12.24, 0.53], [11.32, 0.60], [11.27, 0]],
-  [[12.10, 0.63], [11.24, 0.70], [10.88, 0.92], [10.95, 1.035], [11.72, 0.935]],
-  [[10.70, 0.93], [9.78, 0.95], [9.52, 1.035], [9.60, 1.062], [10.74, 1.045]],
+  [[12.40, 0], [12.24, 0.53], [10.97, 0.61], [10.92, 0]],
+  [[12.10, 0.63], [10.93, 0.71], [10.60, 0.92], [10.68, 1.045], [11.72, 0.935]],
+  [[10.47, 0.93], [9.68, 0.95], [9.42, 1.035], [9.50, 1.062], [10.50, 1.052]],
 ];
 
 const both = (f) => { f(false, 1, 'R'); f(true, -1, 'L'); };
@@ -88,10 +93,13 @@ const rect = (d, z = [0, d.z]) => [[d.x[0], z[0]], [d.x[1], z[0]], [d.x[1], z[1]
 function hull(out, glass, D) {
   const xs = stations(D.every), rows = xs.map((x) => across(x, D)), aft = AFT.map((x) => across(x, D).slice(0, D.body + 1));
   let top = [...grid(xs, (i) => rows[i]), ...grid(AFT, (i) => aft[i])];
-  const panes = [];
+  let panes = [];
   for (const w of WINDOWS) { const c = cut(top, w); panes.push(c.inside); top = c.outside; }
   const jetTop = cut(top, rect(DOORS.jetTop));
-  top = jetTop.outside;
+  const sewn = stitch([jetTop.outside, jetTop.inside, ...panes]);
+  top = sewn[0];
+  jetTop.inside = sewn[1];
+  panes = sewn.slice(2);
 
   // the belly: straight lines from the nose to the tail, cut by the wells
   const share = [0, 0.12, 0.24, 0.38, 0.52, 0.66, 0.78, 0.88, 0.95, 1].filter((_, i) => D.fine > 0 || i % 2 === 0 || i === 9);
@@ -101,6 +109,9 @@ function hull(out, glass, D) {
   for (const [name, outline] of Object.entries({
     nose: chamfer(D1.nose), inner: rect(D1.inner, D1.inner.z), leg: rect(D1.leg, D1.leg.z), jetLow: rect(D1.jetLow), post: rect(D1.post, D1.post.z),
   })) { const c = cut(low, outline); holes[name] = c.inside; low = c.outside; }
+  const lower = stitch([low, ...Object.values(holes)]);
+  low = lower[0];
+  Object.keys(holes).forEach((name, i) => { holes[name] = lower[i + 1]; });
 
   both((mirror, s, S) => {
     const o = { mirror };
@@ -126,23 +137,34 @@ function hull(out, glass, D) {
     let run = 0;
     const along = new Map(tip.map((x, i) => { if (i) run += Math.hypot(x - tip[i - 1], halfSpan(x) - halfSpan(tip[i - 1])); return [x, run]; }));
     const strip = { ...skin(edgeAt, (_, x, a) => [0, Math.cos(a), Math.sin(a)], (x, a) => [along.get(x) ?? 0, a / Math.PI]) };
-    draw(out, grid(tip, as), strip, look(CARBON, ZONE.carbon, 0.42, 0.1), o);
+    const carbon = look(CARBON, ZONE.carbon, 0.42, 0.1), outer = BONE['elevonOut' + S];   // aft of the hinge the tip turns with the outer elevon
+    draw(out, grid(tip.filter((x) => x >= HINGE), as), strip, carbon, o);
+    draw(out, grid(tip.filter((x) => x <= HINGE), as), strip, carbon, { mirror, bone: outer });
     // its end, at the trailing edge, and its inboard face beside the elevon
     const end = trailing(9), ring = as.map((a) => edgeAt(end, a)), mid = [end, ring[0][1] / 2 + ring[D.edge][1] / 2, innerSpan(end)];
-    const c0 = out.corner(side(mid, s), [-1, 0, 0], [0, 0], black), rk = ring.map((p) => out.corner(side(p, s), [-1, 0, 0], [0, 0], black));
+    const c0 = out.corner(side(mid, s), [-1, 0, 0], [0, 0], black, outer), rk = ring.map((p) => out.corner(side(p, s), [-1, 0, 0], [0, 0], black, outer));
     for (let i = 0; i < D.edge; i++) out.tri(c0, rk[i], rk[i + 1]);
-    const zi = innerSpan(-14) + 0.002;
-    wall(out, [HINGE, -14.2, end], (x) => [x, topY(x, zi), zi], (x) => [x, lowY(x, zi), zi], [0, 0, -1], black, s);
 
     // the body's side aft of the hinge, the coves the elevons turn in, and the tail's closing plate
     wall(out, AFT, (x) => [x, topY(x, SIDE), SIDE], (x) => [x, lowY(x, SIDE), SIDE], [0, 0, 1], look(WHITE, ZONE.plain, 0.5), s);
     const zs = [SIDE, 4, 5.4, 7, innerSpan(-13)];
     wall(out, zs, (z) => [HINGE + 0.24, topY(HINGE + 0.24, z) - 0.02, z], (z) => [HINGE + 0.24, lowY(HINGE + 0.24, z) + 0.02, z], [-1, 0, 0], black, s);
     base(out, D, s);
-    for (const [name, z0, z1] of [['elevonIn', SIDE + 0.05, 5.72], ['elevonOut', 5.79, innerSpan(-14) - 0.03]]) elevon(out, D, z0, z1, BONE[name + S], mirror, s);
+    for (const [name, z0, z1] of [['elevonIn', SIDE + 0.05, 5.72], ['elevonOut', 5.79, innerSpan(-14)]]) elevon(out, D, z0, z1, BONE[name + S], mirror, s);
     fin(out, D, BONE['rudder' + S], mirror, s);
-    // the glass, a hair proud of its frames
-    for (const p of panes) draw(glass, p, TOP, look([0.02, 0.03, 0.035], ZONE.plain, 0.05), { mirror, lift: 0.004 });
+    // the cabin's lining, a hand's breadth inside the canopy, and the windows' deep edges between the two
+    if (D.fine) {
+      const lined = cut(top, [[8.84, 0], [12.62, 0], [12.62, SILL + 0.12], [8.84, SILL + 0.12]]).inside;
+      draw(out, lined, TOP, look([0.105, 0.108, 0.115], ZONE.cabin, 0.85), { mirror, lift: -0.055, flip: true });
+      for (const p of panes) for (const [a, b] of rim(p)) {
+        if (Math.abs(a[1]) < 1e-6 && Math.abs(b[1]) < 1e-6) continue;   // the windscreen's halves meet there: no edge
+        const at = (q, d) => add3(TOP.at(q[0], q[1]), mul3(TOP.normal(q[0], q[1]), d)), m = p.flat().reduce((t, q) => [t[0] + q[0], t[1] + q[1]], [0, 0]).map((v) => v / p.flat().length);
+        const pa = at(a, 0), pb = at(b, 0), into = add3(TOP.at(m[0], m[1]), mul3(add3(pa, pb), -0.5));
+        out.quad([pa, pb, at(b, -0.055), at(a, -0.055)].map((q) => side(q, s)), side(into, s), look([0.05, 0.052, 0.056], ZONE.cabin, 0.7));
+      }
+    }
+    // the glass, flush with its frames
+    for (const p of panes) draw(glass, p, TOP, look([0.02, 0.03, 0.035], ZONE.plain, 0.05), { mirror });
   });
 }
 
@@ -197,7 +219,12 @@ function fin(out, D, bone, mirror, s) {
   const cells = grid(cs, hs), gap = 0.006;
   const rudder = cut(cells, [[FIN.hinge, FIN.rudder[0]], [1.01, FIN.rudder[0]], [1.01, FIN.rudder[1]], [FIN.hinge, FIN.rudder[1]]]);
   for (const f of [1, -1]) {
-    const S = skin((c, h) => finAt(c, h, f), () => [0, -Math.sin(FIN.cant) * f, Math.cos(FIN.cant) * f], (c, h) => [finAt(c, h)[0], h * FIN.height], 0.004);
+    const S = skin((c, h) => finAt(Math.min(1, Math.max(0, c)), h, f), () => [0, -Math.sin(FIN.cant) * f, Math.cos(FIN.cant) * f], (c, h) => [finAt(c, h)[0], h * FIN.height], 0.004), side_ = S.normal;
+    S.normal = (c, h) => {   // the leading edge itself faces ahead, square to the way it runs
+      if (c > 1e-6) return side_(c, h);
+      const a = finAt(0, Math.max(0, h - 0.01)), b = finAt(0, Math.min(1, h + 0.01)), t = unit3(add3(b, mul3(a, -1)));
+      return unit3(add3([1, 0, 0], mul3(t, -t[0])));
+    };
     draw(out, rudder.outside, S, paint, { mirror });
     const R = { ...S, at: (c, h) => S.at(lerp(FIN.hinge + gap, 1, (c - FIN.hinge) / (1 - FIN.hinge)), h) };
     draw(out, rudder.inside, R, paint, { mirror, bone });
@@ -265,7 +292,7 @@ function gear(out, D) {
     if (D.fine) {
       // the trunnion's cross-tube, a drag brace, the torque links behind the leg
       rod(out, p(-0.42, g.trunnion + 0.05, 0), p(0.42, g.trunnion + 0.05, 0), r * 0.8, paint, { n, bone: leg });
-      rod(out, p(i ? 0.05 : -0.05, lerp(g.trunnion, mid, 0.85), 0), p(i ? 0.85 : -0.9, g.trunnion + 0.05, 0), r * 0.42, paint, { n: 8, bone: leg });
+      rod(out, p(i ? 0.05 : -0.05, lerp(g.trunnion, mid, 0.85), 0), p(i ? 0.85 : -0.46, g.trunnion + 0.05, 0), r * 0.42, paint, { n: 8, bone: leg });
       const links = [p(-0.1, mid - 0.02, 0), p(-0.34, lerp(mid, axle, 0.42), 0), p(-0.1, axle + 0.1, 0)];
       rod(out, links[0], links[1], 0.035, steel, { n: 6, bone: leg });
       rod(out, links[1], links[2], 0.035, steel, { n: 6, bone: piston });
@@ -298,43 +325,74 @@ function gear(out, D) {
 
 // ---- the cockpit ------------------------------------------------------------------------------------------
 
-function person(out, x, y, z, D) {
-  const suit = look(SUIT, ZONE.plain, 0.8), helmet = look([0.82, 0.82, 0.8], ZONE.plain, 0.25), n = [7, 10, 14][D.fine];
-  ball(out, [x, y + 0.60, z], 0.175, helmet, { n, squash: [1.05, 1.08, 0.95] });
-  ball(out, [x + 0.045, y + 0.605, z], 0.158, look([0.24, 0.13, 0.03], ZONE.plain, 0.08, 0.85), { n, squash: [1.05, 0.72, 0.86] });
-  ball(out, [x - 0.02, y + 0.18, z], 0.25, suit, { n, squash: [0.72, 1.12, 1] });
+function person(out, x, y, z, D, bone = 0) {
+  const suit = look(SUIT, ZONE.cabin, 0.8), helmet = look([0.82, 0.82, 0.8], ZONE.cabin, 0.25), n = [7, 10, 14][D.fine];
+  ball(out, [x, y + 0.60, z], 0.175, helmet, { n, squash: [1.05, 1.08, 0.95], bone });
+  ball(out, [x + 0.045, y + 0.605, z], 0.158, look([0.24, 0.13, 0.03], ZONE.cabin, 0.08, 0.85), { n, squash: [1.05, 0.72, 0.86], bone });
+  ball(out, [x - 0.02, y + 0.18, z], 0.25, suit, { n, squash: [0.72, 1.12, 1], bone });
   if (!D.fine) return;
   for (const s of [-1, 1]) {
-    rod(out, [x + 0.02, y + 0.33, z + s * 0.24], [x + 0.26, y + 0.10, z + s * 0.27], 0.07, suit, { n: 7 });
-    rod(out, [x + 0.26, y + 0.10, z + s * 0.27], [x + 0.52, y + 0.16, z + s * 0.20], 0.055, suit, { n: 7 });
-    rod(out, [x, y - 0.06, z + s * 0.11], [x + 0.5, y + 0.0, z + s * 0.12], 0.085, suit, { n: 7 });
+    rod(out, [x + 0.02, y + 0.33, z + s * 0.24], [x + 0.26, y + 0.10, z + s * 0.27], 0.07, suit, { n: 7, bone });
+    rod(out, [x + 0.26, y + 0.10, z + s * 0.27], [x + 0.52, y + 0.16, z + s * 0.20], 0.055, suit, { n: 7, bone });
+    rod(out, [x, y - 0.06, z + s * 0.11], [x + 0.5, y + 0.0, z + s * 0.12], 0.085, suit, { n: 7, bone });
   }
 }
 
+const SILL = 1.22;   // m: how far out the cabin's lining comes down
+
+// The panel: three displays under a glare shield, the middle one the pilot's own; where each stands on it, across (z)
+// and up its face, and half its size, m. craft-panel.js draws what they show.
+export const DISPLAYS = [{ z: -0.505, w: 0.225, k: 1 }, { z: 0, w: 0.235, k: 2 }, { z: 0.505, w: 0.225, k: 3 }];
+
 function cockpit(out, D) {
-  const grey = look([0.075, 0.08, 0.088], ZONE.plain, 0.8), floor = 0.36, seat = look([0.05, 0.055, 0.06], ZONE.plain, 0.85), trim = look([0.16, 0.165, 0.17], ZONE.plain, 0.6);
+  const grey = look([0.085, 0.09, 0.098], ZONE.cabin, 0.85), floor = 0.36, seat = look([0.045, 0.05, 0.056], ZONE.cabin, 0.9), trim = look([0.15, 0.155, 0.165], ZONE.cabin, 0.6);
+  const lamp = (c, k) => look(c, ZONE.cabin, 0.4, 0, GLOW.screens + k);
   // the tub: a floor, two sides that lean in under the sills, the bulkhead behind and the footwell ahead
   box(out, [10.55, floor - 0.02, 0], [1.75, 0.02, 0.98], grey);
   for (const s of [-1, 1]) {
-    out.quad([[12.25, floor, s * 0.62], [8.85, floor, s * 0.94], [8.85, 0.98, s * 1.0], [12.0, 0.90, s * 0.78]], [0, 0.2, -s], grey);
-    box(out, [10.55, 0.72, s * 0.76], [0.62, 0.05, 0.14], trim);                                // the side consoles
-    if (D.fine) for (let k = 0; k < 3; k++) box(out, [10.95 - k * 0.32, 0.775, s * 0.76], [0.11, 0.006, 0.1], look([0.25, 0.75, 0.85], ZONE.screen, 0.3, 0, GLOW.screens + 0.35));
+    out.quad([[12.25, floor, s * 0.62], [8.85, floor, s * 0.94], [8.85, 1.02, s * 1.03], [12.2, 0.96, s * 0.80]], [0, 0.2, -s], grey);
+    box(out, [10.62, 0.84, s * 0.78], [0.72, 0.05, 0.15], trim);                                // the side consoles
+    if (!D.fine) continue;
+    for (let k = 0; k < 4; k++) for (let j = 0; j < 3; j++) {                                    // their keys, lit from within
+      const on = (k * 3 + j + (s > 0 ? 1 : 0)) % 5;
+      box(out, [11.06 - k * 0.13, 0.897, s * (0.70 + j * 0.075)], [0.042, 0.007, 0.026], on === 0 ? lamp([0.9, 0.55, 0.1], 0.45) : on < 3 ? lamp([0.3, 0.8, 0.85], 0.28) : look([0.04, 0.042, 0.046], ZONE.cabin, 0.5));
+    }
   }
-  out.quad([[8.85, floor, -0.96], [8.85, floor, 0.96], [8.85, 1.6, 0.7], [8.85, 1.6, -0.7]], [1, 0, 0], grey);
-  // the panel, leaning away, three displays and a strip of lights, under a glare shield
-  const up = unit3([0.34, 0.94, 0]), face = [-up[1], up[0], 0], centre = [11.62, 0.88, 0];
-  box(out, add3(centre, mul3(face, -0.05)), [0.26, 0.05, 0.72], trim, { axes: [up, face, [0, 0, 1]] });
-  for (const [z, w, k] of [[-0.46, 0.2, 1], [0, 0.22, 2], [0.46, 0.2, 3]]) {
-    const at = (a, b) => add3(add3(centre, mul3(face, 0.006)), [up[0] * a, up[1] * a, z + b]);
-    out.quad([at(-0.19, -w), at(-0.19, w), at(0.19, w), at(0.19, -w)], face, look([k, 0, 0], ZONE.screen, 0.25, 0, GLOW.screens + 0.9), 0, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+  // the bulkhead up to the lining, and a sill from the tub's sides out to it, so that nothing is seen of outside but by a window
+  const shut = [0, 0.25, 0.5, 0.75, 0.95, SILL], sill = [8.85, 9.4, 10, 10.6, 11.2, 11.8, 12.3, 12.6], lid = (x, z) => topY(x, z) - 0.03;
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < shut.length - 1; i++) out.quad([[8.85, floor, s * shut[i]], [8.85, floor, s * shut[i + 1]], [8.85, lid(8.85, shut[i + 1]), s * shut[i + 1]], [8.85, lid(8.85, shut[i]), s * shut[i]]], [1, 0, 0], grey);
+    const edge = (x) => { const t = (x - 8.85) / 3.35, z = lerp(1.03, 0.80, t) - 0.01; return [x, Math.min(lerp(1.02, 0.96, t) - 0.01, lid(x, z) - 0.02), s * z]; }, skin_ = (x) => { const z = Math.min(SILL, innerSpan(x) - 0.08); return [x, lid(x, z), s * z]; };
+    for (let i = 0; i < sill.length - 1; i++) out.quad([edge(sill[i]), edge(sill[i + 1]), skin_(sill[i + 1]), skin_(sill[i])], [0, 1, -0.4 * s], grey);
   }
-  box(out, [11.88, 1.10, 0], [0.24, 0.018, 0.74], look([0.02, 0.021, 0.023], ZONE.plain, 0.95));
-  // the seats and the crew: one ahead on the centreline, two behind
-  for (const [x, y, z] of [[10.55, 0.62, 0], [9.45, 0.66, -0.46], [9.45, 0.66, 0.46]]) {
+  // the panel, leaning away from the pilot, its displays each in a raised frame with keys below it, and a row of warning lamps
+  const up = unit3([0.30, 0.95, 0]), face = [-up[1], up[0], 0], centre = [11.60, 0.955, 0], at = (a, b, out_ = 0) => add3(add3(centre, mul3(face, out_)), [up[0] * a, up[1] * a, b]);
+  box(out, at(0, 0, -0.05), [0.245, 0.05, 0.80], trim, { axes: [up, face, [0, 0, 1]] });
+  for (const { z, w, k } of DISPLAYS) {
+    out.quad([at(-0.172, z - w, 0.013), at(-0.172, z + w, 0.013), at(0.215, z + w, 0.013), at(0.215, z - w, 0.013)], face, look([k, 0, 0], ZONE.screen, 0.18, 0, GLOW.screens + 0.98), 0, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+    if (!D.fine) continue;
+    for (const [a, h, b, l] of [[-0.182, 0.010, z, w + 0.012], [0.225, 0.010, z, w + 0.012]]) box(out, at(a, b, 0.010), [h, 0.014, l], look([0.03, 0.031, 0.034], ZONE.cabin, 0.45), { axes: [up, face, [0, 0, 1]] });
+    for (const b of [z - w - 0.010, z + w + 0.010]) box(out, at(0.0215, b, 0.010), [0.20, 0.014, 0.010], look([0.03, 0.031, 0.034], ZONE.cabin, 0.45), { axes: [up, face, [0, 0, 1]] });
+    for (let i = 0; i < 6; i++) box(out, at(-0.213, z - w + 0.04 + (i * (2 * w - 0.08)) / 5, 0.012), [0.014, 0.012, 0.022], i % 3 === 1 ? lamp([0.35, 0.8, 0.85], 0.3) : look([0.045, 0.047, 0.05], ZONE.cabin, 0.5), { axes: [up, face, [0, 0, 1]] });
+  }
+  // the glare shield over it, curved down at its near edge, and the deck ahead of it to the windscreen's foot
+  const hood = look([0.018, 0.019, 0.021], ZONE.cabin, 0.96), lip = [[11.555, 1.150], [11.57, 1.185], [11.63, 1.200], [11.90, 1.175], [12.42, 1.02]];
+  for (let i = 0; i < lip.length - 1; i++) {
+    const [a, b] = [lip[i], lip[i + 1]], wa = lerp(0.80, 0.52, (a[0] - 11.555) / 0.87), wb = lerp(0.80, 0.52, (b[0] - 11.555) / 0.87);
+    out.quad([[a[0], a[1], -wa], [a[0], a[1], wa], [b[0], b[1], wb], [b[0], b[1], -wb]], [-0.3, 1, 0], hood);
+  }
+  if (D.fine) for (let i = 0; i < 7; i++) box(out, [11.560, 1.163, (i - 3) * 0.062], [0.006, 0.008, 0.024], i === 3 ? lamp([0.95, 0.5, 0.08], 0.5) : lamp([0.2, 0.75, 0.35], 0.34));
+  // the stick between the pilot's knees and the throttle on the left console
+  rod(out, STICK, [10.93, 0.90, 0], 0.018, look([0.10, 0.10, 0.11], ZONE.cabin, 0.4, 0.5), { n: 8, bone: BONE.stick });
+  ball(out, [10.925, 0.945, 0], 0.036, look([0.03, 0.03, 0.033], ZONE.cabin, 0.6), { n: 8, squash: [0.9, 1.9, 0.9], bone: BONE.stick });
+  box(out, [10.62, 0.96, -0.70], [0.02, 0.075, 0.018], look([0.12, 0.12, 0.13], ZONE.cabin, 0.4, 0.5), { bone: BONE.lever });
+  box(out, [10.62, 1.035, -0.70], [0.032, 0.022, 0.05], look([0.75, 0.16, 0.03], ZONE.cabin, 0.5), { bone: BONE.lever });
+  // the seats and the crew: one ahead on the centreline, raised to see over the nose, two behind
+  for (const [x, y, z, bone] of [[10.50, 0.80, 0, BONE.pilot], [9.45, 0.66, -0.46, 0], [9.45, 0.66, 0.46, 0]]) {
     box(out, [x + 0.12, y - 0.17, z], [0.28, 0.05, 0.24], seat);
-    box(out, [x - 0.24, y + 0.28, z], [0.05, 0.45, 0.24], seat, { axes: [unit3([0.98, 0.17, 0]), unit3([-0.17, 0.98, 0]), [0, 0, 1]] });
-    box(out, [x - 0.02, y - 0.22, z], [0.1, 0.1, 0.12], trim);
-    person(out, x, y, z, D);
+    box(out, [x - 0.24, y + 0.28, z], [0.05, 0.45, 0.24], seat, { axes: [unit3([0.98, 0.17, 0]), unit3([-0.17, 0.98, 0]), [0, 0, 1]], bone });
+    box(out, [x - 0.02, y - 0.26, z], [0.1, 0.14, 0.12], trim);
+    person(out, x, y, z, D, bone);
   }
 }
 
@@ -347,7 +405,7 @@ function port(out, t, n) {
   const b = unit3([normal[1] * flat[2] - normal[2] * flat[1], normal[2] * flat[0] - normal[0] * flat[2], normal[0] * flat[1] - normal[1] * flat[0]]);
   const at = (r, th, lift) => {
     const q = add3(add3(t.p, mul3(flat, (Math.cos(th) * r) / lean)), mul3(b, Math.sin(th) * r));
-    return add3(up ? [q[0], topY(q[0], q[2]), q[2]] : q, mul3(normal, lift));
+    return add3(up && normal[1] > 0.55 ? [q[0], topY(q[0], q[2]), q[2]] : q, mul3(normal, lift + (up && normal[1] <= 0.55 ? 0.012 : 0)));
   };
   const all = [[0, 0.004, [0.006, 0.006, 0.007]], [0.085, 0.004, [0.02, 0.02, 0.022]], [0.105, 0.010, [0.30, 0.29, 0.28]], [0.135, 0.004, [0.20, 0.19, 0.18]]];
   const rings = n > 6 ? all : [all[0], all[3]];
@@ -405,15 +463,10 @@ function fittings(out, D) {
     }
   }
   // a low ridge along the spine to the beacon and on, blade aerials, the actuators' fairings under the hinge, vents
-  const ridge = [5.2, 3.2, 0, -3, -6, -9, -12, -14.8];
+  const ridge = [5.2, 4.4, 3.2, 0, -3, -6, -9, -12, -13.6, -14.8], tall = (x) => 0.085 * smooth(5.2, 3.6, x) * smooth(-14.8, -12.6, x);
   for (let i = 0; i < ridge.length - 1; i++) {
-    const [a, b] = [ridge[i], ridge[i + 1]], w = 0.13, h = (x) => 0.075 * smooth(5.2, 4, x) * smooth(-14.8, -13, x) + 0.004;
-    for (const s of [-1, 1]) {
-      const p = [[a, topY(a, 0) + h(a), 0], [b, topY(b, 0) + h(b), 0], [b, topY(b, w) + h(b) * 0.5, s * w * 0.7], [a, topY(a, w) + h(a) * 0.5, s * w * 0.7]];
-      const q = [[a, topY(a, w) + h(a) * 0.5, s * w * 0.7], [b, topY(b, w) + h(b) * 0.5, s * w * 0.7], [b, topY(b, w * 1.1) - 0.01, s * w], [a, topY(a, w * 1.1) - 0.01, s * w]];
-      out.quad(p, [0, 1, 0], look(WHITE, ZONE.plain, 0.4));
-      out.quad(q, [0, 0.4, s], look([0.62, 0.62, 0.6], ZONE.plain, 0.5));
-    }
+    const [a, b] = [ridge[i], ridge[i + 1]], at = (x, z) => [x, topY(x, z) + tall(x) * (1 - (z / 0.34) ** 2) + 0.004, z];
+    for (const s of [-1, 1]) for (const [p, q] of [[0, 0.17], [0.17, 0.34]]) out.quad([at(a, s * p), at(b, s * p), at(b, s * q), at(a, s * q)], [0, 1, 0.3 * s], look(WHITE, ZONE.plain, 0.36));
   }
   for (const [x, z, h, up] of [[4.0, 0, 0.42, 1], [-1.4, 0, 0.30, 1], [4.6, 0, 0.30, -1], [-6.4, 0.6, 0.24, -1], [-6.4, -0.6, 0.24, -1]]) {
     const y = up > 0 ? topY(x, z) + 0.05 : lowY(x, z);

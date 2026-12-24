@@ -24,6 +24,9 @@ const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a
 
 // The heights the two layers are drawn at, m, and the fair-weather cumulus round the start: base and tallest top.
 export const LAYERS = { low: 2000, high: 9500 };
+// The way the low cloud's streets are drawn out, Earth-fixed, by three times: over the start from the south-south-east,
+// as its wind mostly blows; over the rest of the globe wherever that way lies along the ground.
+export const STREETS = { along: [-0.3729, 0.5385, 0.7556], drawn: 0.68 };
 export const FAIR = { base: 1250, top: 2650, clear: 9000, near: 5.5e5, far: 1.5e6 };
 
 /** The day's lows and cyclones: where, how wide, how far wound, which way. */
@@ -132,9 +135,11 @@ export function paintWeather({ w = 1024, seed = 1974, day = 316, blocks, start =
       }
       // how much low cloud: little over the deserts and the trades, more through the westerlies and the far south
       let share = 0.27 + 0.2 * tropics - 0.02 * trades + 0.18 * west + 0.16 * far - 0.25 * dry + 0.5 * cold - 0.06 * land;
-      share *= 0.3 + 1.35 * smooth(0.18, 0.85, mix);
-      share = Math.max(share * (1 - 0.8 * clear), low * (0.7 + 0.32 * mid));
+      share *= 0.12 + 1.5 * smooth(0.27, 0.78, mix);
+      share = Math.max(share * (1 - 0.8 * clear), low * (0.7 + 0.32 * mid), 0.44 * clear * (1 - land));
       let sheet = clamp01(cold * 1.35 + 0.5 * west * smooth(0.45, 0.8, mix) + low * 0.8 + polar);
+      // the cold air behind a front, out over the warmer sea, boils into open cells: rings of cloud round clear middles
+      if (!land) sheet += (0.5 - sheet) * clear * (1 - low);
       // the belt's storms, in clusters, each with its anvil; and cirrus drawn out along the winds elsewhere
       const cluster = tropics * smooth(0.55, 0.85, 0.6 * mid + 0.4 * fine) + rains * land * (1 - dry) * smooth(0.62, 0.9, 0.7 * mid + 0.3 * fine);
       storm = Math.max(storm, cluster);
@@ -145,7 +150,10 @@ export function paintWeather({ w = 1024, seed = 1974, day = 316, blocks, start =
         const d = Math.acos(Math.min(1, qx * here[0] + qy * here[1] + qz * here[2])) * RE;
         if (d < FAIR.far + 2e5) {
           const fair = 1 - smooth(FAIR.near, FAIR.far, d + 3e5 * (mid - 0.5));
-          share = share * (1 - fair) + fair * (0.2 + 0.1 * mid);
+          // in bands a few hundred kilometres wide with clear country between them, and some always in sight of the field
+          const g = STREETS.along, on = 0.62 * (qx * g[0] + qy * g[1] + qz * g[2]), bx = qx - g[0] * on, by = qy - g[1] * on, bz = qz - g[2] * on;
+          const band = 0.62 * N(bx * 5.2 + 0.31, by * 5.2 + off, bz * 5.2, 0) + 0.38 * N(bx * 11.5, by * 11.5 + off, bz * 11.5 + 0.4, 1);
+          share = share * (1 - fair) + fair * Math.max(0.03 + 0.42 * smooth(0.4, 0.78, band), 0.235 * Math.exp(-((d / 1.3e5) ** 2)));
           sheet *= 1 - fair;
           storm *= 1 - fair;
           veil = veil * (1 - fair) + fair * 0.16 * smooth(0.5, 0.95, broad);

@@ -185,7 +185,7 @@ void fromTheAirAndInAWind() {
     }
     std::printf("  %d of 9 begun in the air: the longest %.0f s, %.0f m from the middle at most, every figure within %.0f m of the height it began at\n", flown, longest, far, off);
     int windy = 0;
-    for (unsigned seed : {3u, 8u, 21u}) {
+    for (unsigned seed : {3u, 5u, 8u, 9u, 15u, 21u}) {   // the slowest of forty among them
         oc_reset(LAT, LON, HDG);
         oc_wind(seed, 1.5);
         oc_auto(OC_AUTO_SHOW);
@@ -197,7 +197,7 @@ void fromTheAirAndInAWind() {
         if (failures == before) ++windy;
         far = std::fmax(far, r.far);
     }
-    std::printf("  %d of 3 through winds between a light day and a moderate one, %.0f m from the middle at most\n", windy, far);
+    std::printf("  %d of 6 through winds between a light day and a moderate one, %.0f m from the middle at most\n", windy, far);
 }
 
 // Space, at any moment of it: the stick is the person's, with the same law under it; and let alone, or with the mode
@@ -300,26 +300,15 @@ void hashCoversTheDisplay() {
     oc::g = was;
 }
 
-// Twice, the display is the same to the bit; and stopped at every second of it, with another display flown in between, it
+// Twice, the display is the same to the bit; and stopped three times in every second of it, another display flown in between, it
 // goes on as the straight one did, and from a few of them to where the straight one ends.
 void theSameTwiceAndResumed() {
-    const int N = 11000, EVERY = 50, ON = 150;
-    struct Stop { oc::State s; oc::Controls hands; };
-    std::vector<Stop> stops;
-    std::vector<unsigned> hashes;
+    const int EVERY = 15, N = 733 * EVERY, BACK = 10;   // steps between the stops; and each taken up again ten stops on, three seconds
+    struct Stop { oc::State s; oc::Controls hands; int at; };
+    auto take = [](const Stop& k) { oc::g = k.s; oc::hands = k.hands; };
     unsigned end[2];
     double flown[OC_COUNT];
-    for (unsigned& e : end) {
-        stops.clear();
-        hashes.clear();
-        oc_reset(LAT, LON, HDG);
-        oc_auto(OC_AUTO_SHOW);
-        for (int i = 0; i < N; ++i) {
-            if (i % EVERY == 0) { stops.push_back({oc::g, oc::hands}); hashes.push_back(oc_hash()); }
-            oc_step(1);
-        }
-        e = oc_hash();
-    }
+    for (unsigned& e : end) { oc_reset(LAT, LON, HDG); oc_auto(OC_AUTO_SHOW); oc_step(N); e = oc_hash(); }
     std::memcpy(flown, oc_out(), sizeof flown);
     CHECK(end[0] == end[1] && get(OC_AUTO) == OC_AUTO_SHOW, "%08x and %08x", end[0], end[1]);
     oc_reset(LAT, LON, HDG);
@@ -327,21 +316,33 @@ void theSameTwiceAndResumed() {
     oc_auto(OC_AUTO_SHOW);
     CHECK(there == 1 && get(OC_AUTO) == OC_AUTO_SHOW, "no other display to fly in between");
     const oc::State other = oc::g;   // from the air: flown for a while, whatever its crew might remember outside the state is of this one
-    int differ = 0, far = 0, farDiffer = 0;
-    for (size_t k = 0; k + ON / EVERY < stops.size(); ++k) {
-        oc::g = other;
-        oc_step(60);
-        oc::g = stops[k].s;
-        oc::hands = stops[k].hands;
-        oc_step(ON);
-        if (oc_hash() != hashes[k + ON / EVERY]) ++differ;
-        if (k % 37 != 5) continue;
-        oc_step(N - (int)k * EVERY - ON);
-        ++far;
-        if (oc_hash() != end[0] || std::memcmp(flown, oc_out(), sizeof flown) != 0) ++farDiffer;
+    std::vector<Stop> last(BACK), few;
+    int stops = 0, differ = 0, astray = 0;
+    oc_reset(LAT, LON, HDG);
+    oc_auto(OC_AUTO_SHOW);
+    for (int k = 0; k * EVERY < N; ++k) {
+        const Stop here{oc::g, oc::hands, k * EVERY};
+        if (k >= BACK) {
+            const unsigned h = oc_hash();
+            oc::g = other;
+            oc_step(60);
+            take(last[k % BACK]);
+            oc_step(BACK * EVERY);
+            ++stops;
+            if (oc_hash() != h) ++differ;
+            take(here);
+        }
+        last[k % BACK] = here;
+        if (k % 123 == 17) few.push_back(here);
+        oc_step(EVERY);
     }
-    std::printf("  hash %08x; stopped at %zu places and flown on three seconds, %d go elsewhere; at %d of them to the end, %d end elsewhere\n", end[0], stops.size() - ON / EVERY, differ, far, farDiffer);
-    CHECK(differ == 0 && farDiffer == 0 && far >= 5, "%d and %d of %d", differ, farDiffer, far);
+    for (const Stop& k : few) {
+        take(k);
+        oc_step(N - k.at);
+        if (oc_hash() != end[0] || std::memcmp(flown, oc_out(), sizeof flown) != 0) ++astray;
+    }
+    std::printf("  hash %08x; stopped at %d places and flown on three seconds, %d go elsewhere; at %zu of them to the end, %d end elsewhere\n", end[0], stops, differ, few.size(), astray);
+    CHECK(differ == 0 && astray == 0 && stops > 700 && few.size() >= 5, "%d and %d of %d", differ, astray, stops);
 }
 
 struct Test { const char* name; void (*fn)(); };

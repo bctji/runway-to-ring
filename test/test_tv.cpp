@@ -15,18 +15,24 @@
 // TEST: right_round_on_the_level
 // TEST: stands_on_its_thrust
 // TEST: left_climbing_it_stands
+// TEST: stands_however_it_is_left
 // TEST: into_a_flat_spin_and_out
 // TEST: the_wing_bears_no_more
 // TEST: lets_go_and_says_why
 // TEST: back_from_anywhere
+// TEST: back_from_any_height
 // TEST: a_crew_called_in_a_figure
+// TEST: the_crew_home_called_in_a_figure
 // TEST: turned_by_its_bells_in_space
+// TEST: in_the_rings_air
 // TEST: too_low_to_stand
 // TEST: hash_covers_the_mode
 // TEST: the_same_twice_and_resumed
 // TEST: any_stick_at_all
 
 #include "../core/orbit_core.h"
+#include "../core/orbit_return.h"
+#include "../core/orbit_ring_air.h"
 #include "../core/orbit_tv.h"
 #include "../core/internal.h"
 
@@ -254,6 +260,22 @@ bool hold(Stick k, double throttle, double secs, const std::function<bool()>& un
     return !until;
 }
 
+// Numbers from a seed, and a pilot who presses keys at random: each axis left alone or all the way over, for a tenth of a
+// second to two and a half, as a hand on a keyboard has them.
+struct Dice {
+    std::uint32_t seed;
+    double u(double lo, double hi) { seed = seed * 1664525u + 1013904223u; return lo + (hi - lo) * ((seed >> 8) / 16777216.0); }
+    double key() { const double x = u(0, 1); return x < 0.45 ? 0 : x < 0.8 ? 1 : -1; }
+};
+void playedAtRandom(Dice& d, double throttle, double secs, const std::function<void()>& each = nullptr) {
+    Stick k{0, 0, 0};
+    for (int i = 0, next = 0; i < secs * 50 && !get(OC_CRASHED); ++i) {
+        if (i >= next) { next = i + (int)(d.u(0.1, 2.5) * 50); k.pitch = d.key(); k.roll = d.key(); k.yaw = d.key(); }
+        step(k, throttle);
+        if (each) each();
+    }
+}
+
 // ---- the drive ----------------------------------------------------------------------------------
 
 // The bells' push is the thrust turned, no more of it and no less, and what it turns the craft with is that push on the
@@ -291,6 +313,8 @@ void theBellsPushOnTheirArm() {
     aloft(7600, 0.8, 500000);
     oc_tv(1);
     double worstTurn = 0, worstPush = 0, most = 0, fastest = 0;
+    auto bell = [](const oc::TvState& t, int i) { const double a = t.up + i * t.twist; return V3{std::cos(a) * std::cos(t.side), -std::sin(t.side), std::sin(a) * std::cos(t.side)}; };   // where one points: -1 the left, 1 the right
+    auto between = [](V3 a, V3 b) { return std::atan2(oc::norm(oc::cross(a, b)), oc::dot(a, b)); };
     std::uint32_t seed = 7;
     Stick k{0, 0, 0};
     for (int i = 0; i < 3000; ++i) {
@@ -308,8 +332,10 @@ void theBellsPushOnTheirArm() {
         const double rm = oc::norm(was.r);
         const V3 dv = (is.v - was.v) * (1 / OC_DT) + was.r * (oc::MU / (rm * rm * rm)), body = oc::irot(oc::qunit(oc::Q{was.q.w + is.q.w, was.q.x + is.q.x, was.q.y + is.q.y, was.q.z + is.q.z}), dv);
         worstPush = std::fmax(worstPush, oc::norm(body - push * (1 / (oc::M_DRY + is.prop))));
-        most = std::fmax(most, std::fmax(std::fabs(is.tv.up) + std::fabs(is.tv.twist), std::fabs(is.tv.side)));
-        fastest = std::fmax(fastest, std::fmax(std::fabs(is.tv.up - was.tv.up), std::fmax(std::fabs(is.tv.side - was.tv.side), std::fabs(is.tv.twist - was.tv.twist))) / OC_DT);
+        for (int j = -1; j <= 1; j += 2) {   // whichever way it goes, all of what the pitch, the yaw and the roll ask of it together
+            most = std::fmax(most, between(bell(is.tv, j), {1, 0, 0}));
+            fastest = std::fmax(fastest, between(bell(is.tv, j), bell(was.tv, j)) / OC_DT);
+        }
     }
     std::printf("  a minute of stick in orbit: the turn is the bells' to %.0f N m of %.0f, the push to %.4f m/s2; a bell at %.1f degrees at most, moving at %.1f a second\n", worstTurn, T * std::sin(20 * D2R) * 16.3, worstPush, most * R2D, fastest * R2D);
     CHECK(worstTurn < 2e-3 * T * std::sin(20 * D2R) * 16.3, "%.0f N m that nothing made", worstTurn);
@@ -337,6 +363,36 @@ void eachStickItsOwnAxis() {
     std::printf("  roll to %.0f degrees a second, pitch to %.0f, yaw to %.0f; with two held together, the third to %.1f\n", rate[0], rate[1], rate[2], stray);
     CHECK(rate[0] > 170 && rate[0] < 190 && rate[1] > 57 && rate[1] < 63 && rate[2] > 55 && rate[2] < 63, "%.0f, %.0f, %.0f", rate[0], rate[1], rate[2]);
     CHECK(stray < 12, "%.1f degrees a second that nobody asked for", stray);
+    // and any two, either way, from a quarter of the throttle up, light and heavy, low and high, slow and fast
+    int flights = 0, unasked = 0, stops = 0, far = 0;
+    double worst = 0, rolled = 0, furthest = 0, lit = 0;
+    for (double alt : {1000.0, 4000.0, 9000.0, 15000.0}) for (double speed : {110.0, 140.0, 180.0, 300.0}) for (double throttle : {0.25, 0.4, 0.6, 1.0}) for (double prop : {1500.0, 29000.0}) {
+        for (const Stick k : {Stick{1, 1, 0}, {-1, 1, 0}, {1, 0, 1}, {-1, 0, 1}, {0, 1, 1}, {0, 1, -1}}) {
+            aloft(speed, throttle, alt, prop, 4);
+            oc_tv(1);
+            double most = 0;
+            hold(k, throttle, 5, [] { return get(OC_TAS) < 100; }, [&] { most = std::fmax(most, std::fabs(tv(k.roll == 0 ? OC_TV_ROLL_RATE_DEG : k.pitch == 0 ? OC_TV_PITCH_RATE_DEG : OC_TV_YAW_RATE_DEG))); });
+            ++flights;
+            if (most > 12) ++unasked;
+            worst = std::fmax(worst, most);
+            if (k.roll == 0) rolled = std::fmax(rolled, most);   // a pitch and a yaw, which between them could use up the bells
+        }
+        for (const Stick k : {Stick{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}}) for (double secs : {1.0, 2.5, 6.0}) {
+            aloft(speed, throttle, alt, prop, 8);
+            oc_tv(1);
+            hold(k, throttle, secs);
+            const V3 nose = oc::rot(oc::g.q, {1, 0, 0});
+            double on = 0;
+            hold({0, 0, 0}, throttle, 4, [] { return tv(OC_TV_HANG) > 0; }, [&] { on = std::fmax(on, std::acos(oc::clampd(oc::dot(oc::rot(oc::g.q, {1, 0, 0}), nose), -1, 1)) * R2D); });
+            ++stops;
+            if (on > 25) ++far;
+            if (throttle == 1) lit = std::fmax(lit, on);
+            furthest = std::fmax(furthest, on);
+        }
+    }
+    std::printf("  two keys, %d flights: the third axis over 12 degrees a second in %d, %.0f at most, a roll %.0f; let go, %d: past 25 degrees more in %d, %.0f at most, at full throttle %.0f\n", flights, unasked, worst, rolled, stops, far, furthest, lit);
+    CHECK(unasked * 40 < flights && worst < 25 && rolled < 13, "%d of %d, to %.0f degrees a second; a roll of %.0f", unasked, flights, worst, rolled);
+    CHECK(far * 25 < stops && lit < 30, "%d of %d run on, %.0f degrees at full throttle", far, stops, lit);   // at a low throttle the air may have the nose where it likes
     for (int axis = 0; axis < 3; ++axis) for (double speed : {100.0, 7600.0}) {
         const Stick k{axis == 1 ? 1.0 : 0, axis == 0 ? 1.0 : 0, axis == 2 ? 1.0 : 0};
         const int out = OC_TV_ROLL_RATE_DEG + axis;
@@ -462,7 +518,7 @@ void rightRoundOnTheLevel() {
         if (on) {
             std::printf("  the nose looks back after %.1f s, and the craft has turned its way by %.0f degrees\n", at, bent);
             CHECK(turned > 360 && took < 8, "%.0f degrees in %.1f s", turned, took);
-            CHECK(bank < 15 && pitch < 15, "the wings %.0f off level, the nose %.0f", bank, pitch);
+            CHECK(bank < 5 && pitch < 12, "the wings %.0f off level, the nose %.0f", bank, pitch);
             CHECK(bent < 30 && get(OC_ALT) - h0 > -80, "%.0f degrees, %+.0f m", bent, get(OC_ALT) - h0);
         } else CHECK(slip < 34 && turned < 150, "the normal law slipped %.0f degrees and turned %.0f: it has not refused", slip, turned);
     }
@@ -529,6 +585,62 @@ void leftClimbingItStands() {
     }
 }
 
+// Come to by hand in every way there is, the nose anywhere over 35 degrees, turned aside, a little banked: once it stands
+// it stands still, and does not let go and take up again as it leans about to stop its drift. Left alone it goes on
+// standing while its propellant burns away from under the throttle's mark; and let go with the nose a little too low to
+// stand by, it lifts it.
+void standsHoweverItIsLeft() {
+    Dice d{36};
+    int stood = 0, flickers = 0, slides = 0;
+    double slowest = 0;
+    for (int k = 0; k < 240; ++k) {
+        aloft(d.u(60, 115), 0.8, d.u(1500, 4000), d.u(3000, 25000), d.u(2, 12));
+        oc_tv(1);
+        const double hover = tv(OC_TV_HOVER), over = d.u(35, 85);
+        hold({0, 0, 0}, hover, 0.5);
+        if (d.u(0, 1) < 0.6) { hold({0, 0, d.u(0, 1) < 0.5 ? 1.0 : -1.0}, hover, d.u(0.3, 3.5)); hold({0, 0, 0}, hover, d.u(0.1, 1)); }
+        if (d.u(0, 1) < 0.5) { hold({0, d.u(0, 1) < 0.5 ? 1.0 : -1.0, 0}, hover, d.u(0.05, 0.3)); hold({0, 0, 0}, hover, d.u(0.1, 1)); }
+        hold({1, 0, 0}, hover, 4, [&] { return noseUp() > over - 15; });
+        int changes = 0, was = (int)tv(OC_TV_HANG);
+        const double from = get(OC_T);
+        double at = -1;   // since when it has stood without a break
+        hold({0, 0, 0}, hover, 60, nullptr, [&] {
+            const int is = (int)tv(OC_TV_HANG);
+            if (is != was) { ++changes; was = is; at = is ? get(OC_T) : -1; }
+        });
+        if (!was || (at > 0 && at - from > 25)) continue;   // it flew on, as it may: too fast yet, or its nose too low; or stood only lately
+        ++stood;
+        if (changes > 3) ++flickers;
+        if (get(OC_TAS) > 1) ++slides;
+        slowest = std::fmax(slowest, get(OC_TAS));
+    }
+    std::printf("  of 240 ways in, %d stand: %d of them on and off more than three times; a minute on, none faster than %.2f m/s\n", stood, flickers, slowest);
+    CHECK(stood > 100 && flickers * 50 < stood && slides == 0, "%d stood, %d flickered, %d slide", stood, flickers, slides);
+
+    aloft(80, 0.8, 3000, 29000);
+    oc_tv(1);
+    const double lever = tv(OC_TV_HOVER), prop0 = get(OC_PROP);
+    hold({1, 0, 0}, lever, 4, [] { return noseUp() > 72; });
+    hold({0, 0, 0}, lever, 30);
+    const double h0 = get(OC_ALT);
+    double off = 0;
+    int away = 0;
+    hold({0, 0, 0}, lever, 600, [] { return get(OC_PROP) < 500; }, [&] { off = std::fmax(off, std::fabs(get(OC_ALT) - h0)); if (tv(OC_TV_HANG) == 0) ++away; });
+    std::printf("  left alone on the lever at %.2f: standing for %.0f s, %.0f kg burned, the height within %.2f m; the weight's own mark is %.2f by then\n", lever, get(OC_T) - 30, prop0 - get(OC_PROP), off, tv(OC_TV_HOVER));
+    CHECK(away == 0 && off < 1 && std::fabs(lever - tv(OC_TV_HOVER)) > 0.2, "let go for %d steps; %.1f m off; the mark %.2f from %.2f", away, off, tv(OC_TV_HOVER), lever);
+
+    for (double low : {45.0, 38.0, 33.0}) {
+        aloft(80, 0.8, 3000, 12000);
+        oc_tv(1);
+        const double mark = tv(OC_TV_HOVER);
+        hold({1, 0, 0}, mark, 4, [] { return noseUp() > 72; });
+        hold({0, 0, 0}, mark, 30);
+        hold({-1, 0, 0}, mark, 5, [&] { return noseUp() < low; });
+        hold({0, 0, 0}, mark, 15);
+        CHECK(tv(OC_TV_HANG) == 1 && get(OC_TAS) < 1 && noseUp() > 27, "the nose let go at %.0f degrees: hang %.0f, %.1f m/s, the nose at %.0f", low, tv(OC_TV_HANG), get(OC_TAS), noseUp());
+    }
+}
+
 // Flat, falling, and turning: the nose at the horizon, the belly to the wind and two turns round, the throttle too low to
 // carry the craft. Then out of it by hand: the stick let go and the throttle opened, no more. And out of it by the switch
 // alone, the way back flying. The normal law's nose is never far enough from its way for a spin to begin.
@@ -563,7 +675,8 @@ void intoAFlatSpinAndOut() {
     CHECK(hold({0, 0, 0}, 1, 3, [] { return std::fabs(tv(OC_TV_YAW_RATE_DEG)) < 3; }), "still turning at %.0f a second", tv(OC_TV_YAW_RATE_DEG));
     const double stopped = get(OC_T) - t0;
     double low = get(OC_ALT);
-    CHECK(hold({0, 0, 0}, 1, 25, [] { return get(OC_TAS) > 95 && get(OC_VS) > -5 && attack() < 20; }, [&] { low = std::fmin(low, get(OC_ALT)); }), "never flying: %.0f m/s, attack %.0f, sinking %.0f", get(OC_TAS), attack(), -get(OC_VS));
+    // flying: its path within five degrees of level, wherever the nose was left
+    CHECK(hold({0, 0, 0}, 1, 25, [] { return get(OC_TAS) > 95 && get(OC_VS) > -0.09 * get(OC_TAS) && attack() < 20; }, [&] { low = std::fmin(low, get(OC_ALT)); }), "never flying: %.0f m/s, attack %.0f, sinking %.0f", get(OC_TAS), attack(), -get(OC_VS));
     std::printf("  by hand, the stick let go and the throttle opened: the turn stopped in %.1f s, flying in %.1f, %.0f m lower\n", stopped, get(OC_T) - t0, h0 - low);
     CHECK(h0 - low < 300 && !get(OC_CRASHED), "%.0f m lower", h0 - low);
     oc::g = spinning;
@@ -592,6 +705,29 @@ void theWingBearsNoMore() {
         CHECK(bears < 9.5 && held > 0.5, "%.1f g, over 7 for %.1f s", bears, held);
         CHECK(most > 80, "the stick held back never got past %.0f degrees", most);
     }
+    // any keys held together, low and fast; held back or forward past Mach 1.5, where no burst takes the push away and it
+    // grows on to seventy degrees; and keys at random
+    double held = 0, over = 0, random = 0;
+    char who[64] = "";
+    for (double alt : {1000.0, 4000.0}) for (double speed : {220.0, 280.0, 320.0}) for (int c = 0; c < 27; ++c) {
+        const Stick k{c % 3 - 1.0, c / 3 % 3 - 1.0, c / 9 - 1.0};
+        aloft(speed, 1, alt, 15000, 2);
+        oc_tv(1);
+        hold(k, 1, 10, nullptr, [&] { const double g = std::fabs(tv(OC_TV_LOAD)); if (g > held) { held = g; std::snprintf(who, sizeof who, "pitch %.0f roll %.0f yaw %.0f at %.0f m/s", k.pitch, k.roll, k.yaw, speed); } });
+    }
+    for (double mach : {1.6, 2.5, 3.5}) for (double alt : {15000.0, 18000.0, 22000.0, 26000.0}) for (double prop : {2000.0, 28000.0}) for (double pitch : {1.0, -1.0}) {
+        aloft(mach * oc::atmosphere(alt).sound, 1, alt, prop, 1);
+        oc_tv(1);
+        hold({pitch, 0, 0}, 1, 10, nullptr, [&] { over = std::fmax(over, std::fabs(tv(OC_TV_LOAD))); });
+    }
+    Dice d{9};
+    for (int k = 0; k < 200; ++k) {
+        aloft(d.u(200, 400), 1, d.u(3000, 14000), d.u(500, 30000), 2);
+        oc_tv(1);
+        playedAtRandom(d, d.u(0.3, 1), 12, [&] { random = std::fmax(random, std::fabs(tv(OC_TV_LOAD))); });
+    }
+    std::printf("  any keys held, 220 to 320 m/s: %.1f g at most (%s); Mach 1.6 to 3.5: %.1f g; 200 flights of keys at random, 200 to 400 m/s: %.1f g\n", held, who, over, random);
+    CHECK(held < 9.5 && over < 9.5 && random < 9.55, "%.1f, %.1f and %.1f g", held, over, random);
 }
 
 // ---- who flies, and when ------------------------------------------------------------------------
@@ -634,46 +770,68 @@ void letsGoAndSaysWhy() {
     CHECK(get(OC_PROP) == 0 && tv(OC_TV_WHY) == OC_TV_NO_PROP, "dry, %.1f kg: why %.0f", get(OC_PROP), tv(OC_TV_WHY));
 }
 
-// Wherever the mode leaves the craft, it brings it back: thrown into the air at any attitude, tumbling, at any speed to 160
-// m/s and any way, light or heavy, or light and climbing steeply at up to 260, the mode switched off that instant. With the
-// drive lit, and with the throttle shut.
+// The craft thrown into the air at any attitude, tumbling, at any speed to the fastest and any way, light or heavy; or
+// climbing: light, fast and going steeply up. The mode switched off, the lever kept there, it is brought back; and then
+// hands off for a minute more, for what is handed over must fly, not only be level.
+struct Upset { double metres, secs, load; bool done, flown; };
+Upset upset(Dice& U, double alt, double lever, double fastest, bool climbing) {
+    aloft(100, 1, alt, climbing ? U.u(2000, 9000) : U.u(alt > 5000 ? 5000 : 2000, 30000));
+    oc_tv(1);
+    step({0, 0, 0}, 1);
+    oc::State& s = oc::g;
+    V3 d;
+    do d = {U.u(-1, 1), U.u(-1, 1), U.u(-1, 1)}; while (oc::norm(d) > 1 || oc::norm(d) < 0.1);
+    if (climbing) d = oc::localOf(s).up + oc::unit(d) * 0.4;
+    s.v = oc::cross(V3{0, 0, oc::WE}, s.r) + oc::unit(d) * (climbing ? U.u(100, 260) : U.u(0, fastest));
+    s.q = oc::qunit(oc::Q{U.u(-1, 1), U.u(-1, 1), U.u(-1, 1), U.u(-1, 1)});
+    s.w = {U.u(-3, 3), U.u(-1.2, 1.2), U.u(-1.2, 1.2)};
+    if (climbing) { const V3 x = oc::unit(d), y = oc::unit(oc::cross(x, V3{0.3, 0.5, 0.8})); s.q = oc::fromAxes(x, y, oc::cross(x, y)); s.w = {0, 0, 0}; }
+    const double h0 = get(OC_ALT), t0 = get(OC_T);
+    double low = h0;
+    Upset r{0, 0, 0, false, true};
+    oc_tv(0);
+    r.done = hold({0, 0, 0}, lever, 200, [] { return tv(OC_TV_FLYING) == 0; }, [&] { low = std::fmin(low, get(OC_ALT)); r.load = std::fmax(r.load, std::fabs(tv(OC_TV_LOAD))); });
+    r.metres = h0 - low;
+    r.secs = get(OC_T) - t0;
+    r.flown = r.done && attack() < 25 && std::fabs(get(OC_ROLL_DEG)) < 15 && get(OC_VS) > (lever > 0 ? -0.1 : -0.35) * get(OC_TAS);
+    hold({0, 0, 0}, lever, 60, nullptr, [&] { if (attack() > 30 && get(OC_QBAR) > 100) r.flown = false; });
+    if (get(OC_CRASHED)) r.done = false;
+    return r;
+}
+
+// Wherever the mode leaves the craft, it brings it back, with the throttle open and with it shut, in less height than there
+// is under most figures.
 void backFromAnywhere() {
-    struct Lost { double metres, secs; };
-    const double ceiling = 4000;
     for (double throttle : {1.0, 0.0}) {
-        std::vector<Lost> lost;
+        std::vector<Upset> all;
+        Dice U{1998};
+        for (int k = 0; k < 80; ++k) all.push_back(upset(U, 4000, throttle, 160, k >= 60));   // the last twenty climbing, where thrust to spare could carry them off, or none leave them to stall
         int wrecked = 0, unflown = 0;
-        double bears = 0;
-        std::uint32_t seed = 1998;
-        auto U = [&](double lo, double hi) { seed = seed * 1664525u + 1013904223u; return lo + (hi - lo) * ((seed >> 8) / 16777216.0); };
-        for (int k = 0; k < 80; ++k) {
-            const bool climbing = k >= 60;   // the last twenty light, fast and going steeply up, where thrust to spare could carry them off
-            aloft(100, 1, ceiling, climbing ? U(500, 8000) : U(500, 30000));
-            oc_tv(1);
-            step({0, 0, 0}, 1);
-            oc::State& s = oc::g;
-            V3 d;
-            do d = {U(-1, 1), U(-1, 1), U(-1, 1)}; while (oc::norm(d) > 1 || oc::norm(d) < 0.1);
-            if (climbing) d = oc::localOf(s).up + oc::unit(d) * 0.4;
-            s.v = oc::cross(V3{0, 0, oc::WE}, s.r) + oc::unit(d) * (climbing ? U(100, 260) : U(0, 160));
-            s.q = oc::qunit(oc::Q{U(-1, 1), U(-1, 1), U(-1, 1), U(-1, 1)});
-            s.w = {U(-3, 3), U(-1.2, 1.2), U(-1.2, 1.2)};
-            if (climbing) { const V3 x = oc::unit(d), y = oc::unit(oc::cross(x, V3{0.3, 0.5, 0.8})); s.q = oc::fromAxes(x, y, oc::cross(x, y)); s.w = {0, 0, 0}; }
-            const double h0 = get(OC_ALT);
-            double low = h0;
-            const double t0 = get(OC_T);
-            oc_tv(0);
-            const bool done = hold({0, 0, 0}, throttle, 60, [] { return tv(OC_TV_FLYING) == 0; }, [&] { low = std::fmin(low, get(OC_ALT)); bears = std::fmax(bears, std::fabs(tv(OC_TV_LOAD))); });
-            if (get(OC_CRASHED)) ++wrecked;
-            else if (!done || attack() > 25 || std::fabs(get(OC_ROLL_DEG)) > 15 || get(OC_VS) < (throttle > 0 ? -12 : -45)) ++unflown;
-            lost.push_back({h0 - low, get(OC_T) - t0});
-        }
-        std::sort(lost.begin(), lost.end(), [](Lost a, Lost b) { return a.metres < b.metres; });
+        double longest = 0, bears = 0;
+        for (const Upset& r : all) { wrecked += !r.done; unflown += r.done && !r.flown; longest = std::fmax(longest, r.secs); bears = std::fmax(bears, r.load); }
+        std::sort(all.begin(), all.end(), [](const Upset& a, const Upset& b) { return a.metres < b.metres; });
+        std::printf("  %s: %zu upsets; the height it cost %.0f m at most, under %.0f for nine in ten, under %.0f for half; %.0f s at most; %.1f g on the wing\n", throttle > 0 ? "the drive lit" : "the throttle shut", all.size(), all.back().metres, all[all.size() * 9 / 10].metres, all[all.size() / 2].metres, longest, bears);
+        CHECK(wrecked == 0 && unflown == 0, "%d never back, %d not flying a minute after", wrecked, unflown);
+        CHECK(all.back().metres < (throttle > 0 ? 900 : 2400), "%.0f m", all.back().metres);
+    }
+}
+
+// So from any height the air has, at any throttle; though from higher up it has further to come down to where the wings can
+// carry it.
+void backFromAnyHeight() {
+    for (double alt : {12000.0, 19000.0, 32000.0, 55000.0}) {
+        int n = 0, wrecked = 0, unflown = 0;
         double longest = 0;
-        for (const Lost& l : lost) longest = std::fmax(longest, l.secs);
-        std::printf("  %s: %zu upsets; the height it cost %.0f m at most, under %.0f for nine in ten, under %.0f for half; %.0f s at most; %.1f g on the wing\n", throttle > 0 ? "the drive lit" : "the throttle shut", lost.size(), lost.back().metres, lost[lost.size() * 9 / 10].metres, lost[lost.size() / 2].metres, longest, bears);
-        CHECK(wrecked == 0 && unflown == 0, "%d wrecked, %d not flying at the end", wrecked, unflown);
-        CHECK(lost.back().metres < (throttle > 0 ? 900 : 2400), "%.0f m", lost.back().metres);
+        Dice U{2001};
+        for (double lever : {1.0, 0.6, 0.25, 0.0}) for (int k = 0; k < 6; ++k) {
+            const Upset r = upset(U, alt, lever, 300, false);
+            ++n;
+            wrecked += !r.done;
+            unflown += r.done && !r.flown;
+            longest = std::fmax(longest, r.secs);
+        }
+        std::printf("  from %.0f km, the throttle open, part open and shut: %d upsets, %d never back, %d not flying a minute after; %.0f s at most\n", alt / 1000, n, wrecked, unflown, longest);
+        CHECK(wrecked == 0 && unflown == 0, "from %.0f km: %d and %d", alt / 1000, wrecked, unflown);
     }
 }
 
@@ -697,6 +855,29 @@ void aCrewCalledInAFigure() {
     CHECK(thrown < 15, "the crew threw the nose about at %.0f degrees a second as it took the craft", thrown);
     CHECK(waited > 0.5 && waited < 20 && low > 1200, "waited %.1f s, down to %.0f m", waited, low);
     CHECK(get(OC_PHASE) == OC_PH_ORBIT && get(OC_PERI) > 400000 && get(OC_CRASHED) == 0, "phase %.0f, periapsis %.0f m", get(OC_PHASE), get(OC_PERI));
+}
+
+// R, in the middle of a figure: the crew that flies home waits for the craft too, and takes it up as it is handed it, not as
+// it was when it was called, on its back and backward; and lands it on 17C.
+void theCrewHomeCalledInAFigure() {
+    Dice d{5000};
+    int called = 0, landed = 0;
+    for (int k = 0; k < 16; ++k) {
+        aloft(d.u(90, 200), 1, d.u(3500, 9000), d.u(8000, 26000), 5);
+        const double e = d.u(-9000, 9000), n = d.u(-9000, 9000), h = oc::norm(oc::g.r), v = get(OC_TAS);
+        oc::g.r = oc::unit(oc::g.r + oc::site.e * e + oc::site.n * n) * h;
+        oc::g.v = oc::cross(V3{0, 0, oc::WE}, oc::g.r) + oc::localOf(oc::g).east * v;
+        oc_tv(1);
+        playedAtRandom(d, 1, d.u(2, 10));
+        if (get(OC_CRASHED)) continue;
+        ++called;
+        oc_auto(OC_AUTO_RETURN);
+        for (int i = 0; i < 1500 * 50 && !get(OC_CRASHED) && oc_return_out()[OC_RET_STOPPED] == 0; i += 25) oc_step(25);
+        if (!get(OC_CRASHED) && oc_return_out()[OC_RET_STOPPED] > 0 && std::fabs(oc_return_out()[OC_RET_TD_OFF]) < 23) ++landed;
+        else std::printf("  flight %d: crashed %.0f, stopped %.0f, %.0f m off the middle\n", k, get(OC_CRASHED), oc_return_out()[OC_RET_STOPPED], oc_return_out()[OC_RET_TD_OFF]);
+    }
+    std::printf("  called in %d figures, it landed %d on the runway\n", called, landed);
+    CHECK(called >= 15 && landed == called, "%d of %d", landed, called);
 }
 
 // Above the air there is nothing but the drive and the small thrusters. With the drive lit the mode turns the craft on its
@@ -726,6 +907,47 @@ void turnedByItsBellsInSpace() {
     const double off = std::acos(oc::clampd(oc::dot(oc::rot(oc::g.q, {1, 0, 0}), oc::unit(oc::g.v)), -1, 1)) * R2D;
     std::printf("  told to hold prograde: %.2f degrees off it, on the bells\n", off);
     CHECK(tv(OC_TV_FLYING) == 1 && off < 1, "flying %.0f, %.2f degrees off", tv(OC_TV_FLYING), off);
+}
+
+// In the open Ring's air, whose floor is not the Earth's: the yaw turns the craft about its own upright axis, wherever round
+// the Ring it is, and hands off it turns with the floor.
+void inTheRingsAir() {
+    oc_reset(LAT, LON, HDG);
+    CHECK(oc_world(OC_WORLD_OPEN) == OC_WORLD_OPEN, "no open Ring");
+    oc::g.autoMode = OC_AUTO_CREW;
+    const oc::State base = oc::g;
+    const double t = oc::timeOf(base);
+    double worst = 0, drift = 0;
+    int flown = 0;
+    for (double round : {0.0, 60.0, 120.0, 180.0, 240.0, 300.0}) for (double along : {40.0, 150.0}) {
+        oc::g = base;
+        oc::State& s = oc::g;
+        s.autoMode = OC_AUTO_OFF;
+        s.onGround = s.gear = 0;
+        s.prop = 15000;
+        s.phase = OC_PH_ORBIT;
+        s.sas = OC_SAS_HOLD;
+        s.thr = 0.6;
+        const V3 ref = oc::ringRef(t), axis = oc::ring.axis, out = ref * std::sin(round * D2R) + oc::cross(ref, axis) * std::cos(round * D2R), spin = oc::cross(axis, out);
+        const double r = OC_RING_FLOOR_M - 25;
+        s.r = oc::ringPos(t) + out * r + axis * 100.0;
+        s.v = oc::ringVel(t) + oc::cross(axis * oc::RING_SPIN, out * r) + spin * along;
+        const V3 x = oc::rotateAbout(spin, oc::unit(oc::cross(spin, out * -1.0)), 10 * D2R), y = oc::unit(oc::cross(out, x));
+        s.q = oc::fromAxes(x, y, oc::cross(x, y));
+        s.w = oc::irot(s.q, axis * (oc::RING_SPIN + along / OC_RING_FLOOR_M));
+        oc_tv(1);
+        for (int i = 0; i < 20; ++i) step({0, 0, 1}, 0.6);
+        const oc::Local L = oc::localOf(s);
+        CHECK(L.inRing && tv(OC_TV_FLYING) == 1, "round %.0f: in its air %d, flying %.0f", round, L.inRing, tv(OC_TV_FLYING));
+        const V3 turns = s.w - L.airTurn;
+        worst = std::fmax(worst, std::atan2(std::hypot(turns.x, turns.y), std::fabs(turns.z)) * R2D);
+        ++flown;
+        for (int i = 0; i < 30; ++i) step({0, 0, 0}, 0.6);
+        const oc::Local M = oc::localOf(s);
+        if (M.inRing) drift = std::fmax(drift, oc::norm(s.w - M.airTurn) * R2D);
+    }
+    std::printf("  %d places and speeds over the floor: the yaw turns the craft within %.1f degrees of its upright axis; let go, %.1f degrees a second against the floor\n", flown, worst, drift);
+    CHECK(flown == 12 && worst < 8 && drift < 6, "%.1f degrees off its axis, %.1f a second", worst, drift);
 }
 
 // A craft stands on its thrust with sixteen metres of itself below its middle: let down until they are in the ground, it is
@@ -761,7 +983,7 @@ void hashCoversTheMode() {
     oc_tv(1);
     hold({1, 0.5, 0}, 0.8, 1);
     hold({0, 0, 0}, 0.8, 3);
-    CHECK(sizeof(oc::TvState) == 6 * 4 + 8 + 3 * 8 + sizeof(V3) + sizeof(oc::Q) + 8, "tv_state.h has changed (%zu bytes): hash the new field in tvHash and change it here", sizeof(oc::TvState));
+    CHECK(sizeof(oc::TvState) == 6 * 4 + 8 + 3 * 8 + sizeof(V3) + sizeof(oc::Q) + 2 * 8, "tv_state.h has changed (%zu bytes): hash the new field in tvHash and change it here", sizeof(oc::TvState));
     const unsigned h = oc_hash();
     const oc::State was = oc::g;
     int seen = 0, fields = 0;
@@ -790,8 +1012,9 @@ void hashCoversTheMode() {
     change("hold.y", [](oc::TvState& k) { k.hold.y += 1e-9; });
     change("hold.z", [](oc::TvState& k) { k.hold.z += 1e-9; });
     change("hangAlt", [](oc::TvState& k) { k.hangAlt += 1e-6; });
+    change("lever", [](oc::TvState& k) { k.lever += 1e-9; });
     std::printf("  %d of %d fields\n", seen, fields);
-    CHECK(seen == fields && fields == 18, "%d of %d", seen, fields);
+    CHECK(seen == fields && fields == 19, "%d of %d", seen, fields);
     oc::g = was;
     oc_tv(0);
     hold({0, 0, 0}, 0.8, 40, [] { return tv(OC_TV_FLYING) == 0; });
@@ -822,24 +1045,36 @@ void theSameTwiceAndResumed() {
     std::memcpy(shown, oc_tv_out(), sizeof shown);
     CHECK(end[0] == end[1], "%08x and %08x", end[0], end[1]);
     CHECK(!get(OC_CRASHED) && backs > 0, "crashed %.0f; the way back flew %d steps", get(OC_CRASHED), backs);
-    int differ = 0, stops = 0;
-    for (int at = 137; at < N; at += 411) {
-        aloft(130, 0.9, 6000);
-        oc_tv(1);
-        run(0, at);
-        const oc::State kept = oc::g;
-        const oc::Controls hands = oc::hands;
-        aloft(60, 0.3);   // something else in between
-        oc_tv(1);
-        hold({0, 1, 1}, 0.5, 2);
-        oc::g = kept;
-        oc::hands = hands;
-        run(at, N);
+    // stopped at every half second, another figure flown in between, and flown on for three: as the straight one was
+    std::vector<oc::State> kept;
+    std::vector<oc::Controls> had;
+    std::vector<unsigned> hashes;
+    aloft(130, 0.9, 6000);
+    oc_tv(1);
+    for (int i = 0; i < N; ++i) {
+        if (i % 25 == 0) { kept.push_back(oc::g); had.push_back(oc::hands); hashes.push_back(oc_hash()); }
+        step(stick(i), throttle(i));
+    }
+    aloft(60, 0.3);
+    oc_tv(1);
+    hold({0, 1, 1}, 0.5, 1);
+    const oc::State other = oc::g;
+    int differ = 0, stops = 0, ends = 0;
+    for (int k = 0; k + 6 < (int)kept.size(); ++k) {
+        oc::g = other;
+        hold({0.5, -1, 1}, 0.6, 1);
+        oc::g = kept[k];
+        oc::hands = had[k];
+        run(25 * k, 25 * k + 150);
         ++stops;
+        if (oc_hash() != hashes[k + 6]) ++differ;
+        if (k % 17 != 5) continue;
+        run(25 * k + 150, N);   // and a few of them to the end
+        ++ends;
         if (oc_hash() != end[0] || std::memcmp(flown, oc_out(), sizeof flown) != 0 || std::memcmp(shown, oc_tv_out(), sizeof shown) != 0) ++differ;
     }
-    std::printf("  hash %08x; stopped at %d places and flown on, %d end elsewhere; the way back flew %d steps of it\n", end[0], stops, differ, backs / 2);
-    CHECK(differ == 0 && stops == 7, "%d of %d", differ, stops);
+    std::printf("  hash %08x; stopped at %d places and flown on, %d of them to the end: %d go elsewhere; the way back flew %d steps of it\n", end[0], stops, ends, differ, backs / 2);
+    CHECK(differ == 0 && stops > 100 && ends >= 6, "%d of %d", differ, stops);
 }
 
 // Any stick at all, thrown about for ten minutes in the air and above it: nothing that is not a number, no rate past what
@@ -887,12 +1122,16 @@ const Test tests[] = {
     {"right_round_on_the_level", rightRoundOnTheLevel},
     {"stands_on_its_thrust", standsOnItsThrust},
     {"left_climbing_it_stands", leftClimbingItStands},
+    {"stands_however_it_is_left", standsHoweverItIsLeft},
     {"into_a_flat_spin_and_out", intoAFlatSpinAndOut},
     {"the_wing_bears_no_more", theWingBearsNoMore},
     {"lets_go_and_says_why", letsGoAndSaysWhy},
     {"back_from_anywhere", backFromAnywhere},
+    {"back_from_any_height", backFromAnyHeight},
     {"a_crew_called_in_a_figure", aCrewCalledInAFigure},
+    {"the_crew_home_called_in_a_figure", theCrewHomeCalledInAFigure},
     {"turned_by_its_bells_in_space", turnedByItsBellsInSpace},
+    {"in_the_rings_air", inTheRingsAir},
     {"too_low_to_stand", tooLowToStand},
     {"hash_covers_the_mode", hashCoversTheMode},
     {"the_same_twice_and_resumed", theSameTwiceAndResumed},

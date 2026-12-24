@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { below, direction, heapTop, insideCloud, lowAt, weatherAt } from '../src/earth-below.js';
 import { noiseBlocks } from '../src/earth-noise.js';
+import { why } from './three-here.mjs';
 import { FAIR, LAYERS, paintWeather, storms } from '../src/earth-weather.js';
 
 const START = [32.91569901, -97.02600098], blocks = noiseBlocks(64);
@@ -83,11 +84,30 @@ test('a heap is taller the thicker the cloud, and one is inside it only between 
   assert.ok(heapTop(0.1) < heapTop(0.3) && heapTop(1) <= FAIR.top && heapTop(0) >= FAIR.base);
   let found = 0;
   for (let i = 0; i < 6000 && found < 25; i++) {
-    const lat = 33.4 + ((i * 0.0137) % 1.4), lon = -98.6 + ((i * 0.0291) % 1.5), h = lowAt(world, direction(lat, lon), weatherAt(world, lat, lon));
+    const lat = 29 + ((i * 0.0137) % 2.4), lon = -98 + ((i * 0.0291) % 3.5), h = lowAt(world, direction(lat, lon), weatherAt(world, lat, lon));
     if (h < 0.3) continue;
     found++;
     assert.ok(insideCloud(world, lat, lon, 1700) > 0.2, `${lat}, ${lon}: ${insideCloud(world, lat, lon, 1700)} at 1,700 m where the cloud stands ${h.toFixed(2)}`);
     for (const z of [0, FAIR.base - 1, FAIR.top + 1, 9000]) assert.equal(insideCloud(world, lat, lon, z), 0);
   }
   assert.ok(found > 5, `${found} heaps found`);
+});
+
+test('a far pixel hides as much as the puffs in it do together, though its noise is their average', { skip: why }, async () => {
+  const { CLOUD_GLSL } = await import('../src/earth-cloud.js');
+  const body = /float lowOver\(float h, float foot\) \{([^}]+)\}/.exec(CLOUD_GLSL)[1].replace('float b', 'const b').replace(/exp|sqrt/g, 'Math.$&');
+  const let_ = new Function('h', 'foot', body), cover = (h) => (h <= 0 ? 0 : 1 - Math.exp(-h * (4 + 26 * h)));   // lowCover, as earth-below.js has it
+  let seed = 1;
+  const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+  for (const foot of [500, 2000, 4000]) {
+    let all = 0, drawn = 0, plain = 0;
+    for (let i = 0; i < 900; i++) {
+      const lat = 30 + 7 * rnd(), lon = -104 + 14 * rnd(), w = weatherAt(world, lat, lon);
+      let h = 0, c = 0;
+      for (let k = 0; k < 36; k++) { const v = lowAt(world, direction(lat + (((k % 6) + 0.5) / 6 - 0.5) * foot / 111200, lon + ((Math.floor(k / 6) + 0.5) / 6 - 0.5) * foot / 93400), w); h += v / 36; c += cover(v) / 36; }
+      all += c; drawn += cover(let_(h, foot)); plain += cover(h);
+    }
+    assert.ok(Math.abs(drawn / all - 1) < 0.1, `${foot} m a pixel: ${(drawn / all).toFixed(2)} of the cloud`);
+    if (foot === 4000) assert.ok(plain / all < 0.7, `without it ${(plain / all).toFixed(2)}`);
+  }
 });

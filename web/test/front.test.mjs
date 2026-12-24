@@ -11,7 +11,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { AUTO, Core, PH, SAS } from '../src/core.js';
 import { DECK_OUT } from '../src/deck-hud.js';
 import { DOCK_OUT } from '../src/dock-hud.js';
-import { GROUPS, KEYS, SHOWS, lit, offers, thumbs, waitLine } from '../src/front.js';
+import { BEHIND, GROUPS, KEYS, SHOWS, lit, offers, thumbs, titleEye, waitLine } from '../src/front.js';
 import { LIFT_MS, coach, status } from '../src/hud.js';
 import { HELP, HELP_PAGES, HELP_TOUCH, Input, helpHtml } from '../src/input.js';
 import { SCENE } from '../src/scenes-cards.js';
@@ -75,7 +75,7 @@ test('the key a button shows gives the same command, and is in the help', () => 
     input.held.clear();
     return input.commands.splice(0);
   };
-  const own = { tour: '0', 'tour-landing': 'shift-0', show: 'f4', map: 'n', sound: 'y' };   // kept by their own parts (tour.js, tv-show.js, map.js, sound.js)
+  const own = { tour: '0', 'tour-landing': 'shift-0', show: 'f4', map: 'n', sound: 'y', replay: '[' };   // kept by their own parts (tour.js, tv-show.js, map.js, sound.js, replay-view.js)
   const caps = HELP.flatMap(([k]) => k.split(/[\s,]+/)).concat(',', '.', '/');
   for (const [c, key] of Object.entries(KEYS)) {
     if (own[c]) assert.equal(key.toLowerCase(), own[c]);
@@ -151,6 +151,8 @@ test('what the crew can do from here is shown, and nothing it would refuse: at e
       // where the page is stricter than the core: it does not set out for home from the runway (canReturn), nor fly a docked craft (dock-view.js)
       if (!offered.has(job) && (job === 'return' || docked)) continue;
       assert.equal(offered.has(job), Math.round(c.s.auto) === mode, `${place}: ${job} is ${offered.has(job) ? 'shown, and the core refuses it' : 'taken by the core, and not shown'}`);
+      // while it is done it stays, lit
+      if (offered.has(job)) assert.ok(offers(c.s, { dock: c.dock, deck: c.deck }).has(job) && lit(c.s, { brake: 0 }, { dock: c.dock }).has(job), `${place}: ${job} goes from the panel as it starts`);
     }
   }
   // and what a person would look for there
@@ -163,6 +165,10 @@ test('what the crew can do from here is shown, and nothing it would refuse: at e
   assert.deepEqual(shown.docked.sort(), ['dock', 'return', 'walk']);
   has('on the deck', 'takeoff');
   has('coming home', 'return');
+  // in orbit with the Ring far off, or passing it fast, nothing of the Ring's: the way home alone
+  PLACES['in orbit'](c);
+  c.read();
+  for (const away of [{ ringRange: 228700 }, { vrelE: 713 }]) assert.deepEqual([...offers({ ...c.s, ...away }, { dock: c.dock, deck: c.deck, home: true })], ['crew', 'return'], JSON.stringify(away));
 });
 
 test('crashed, or walking, only what still makes sense is shown', () => {
@@ -204,6 +210,14 @@ test('under a phone\'s thumbs: five, of buttons there are; CREW, VIEW and TIME +
   assert.ok(here['in orbit'].includes('dock') && here['in orbit'].includes('deck'));
   assert.deepEqual(here.docked.slice(0, 3), ['walk', 'return', 'dock']);
   assert.ok(here['on the deck'].includes('takeoff'));
+  // a landing just made is one tap from being watched again; in the air it is not in the way
+  PLACES['on the deck'](c);
+  c.read();
+  const on = offers(c.s, { dock: c.dock, deck: c.deck });
+  assert.equal(thumbs(c.s, on, { deck: c.deck, there, again: true })[1], 'replay');
+  PLACES['over Dallas'](c);
+  c.read();
+  assert.ok(!thumbs(c.s, offers(c.s, { dock: c.dock, deck: c.deck }), { deck: c.deck, there, again: true }).includes('replay'));
 });
 
 test('the hint line teaches the take-off: a person who does only what it says is flying within 25 s, and the crew can go on to orbit', { skip: noCore }, async () => {
@@ -258,4 +272,19 @@ test('the crew lifts the nose at the speed the hint names', () => {
   assert.equal(Number(src.match(/if \(L\.tas >= ([\d.]+)\) s\.phase = OC_PH_ROTATE;/)[1]), LIFT_MS);
   assert.equal(waitLine({ window: 12.3 }), 'Or only watch: the crew lets the brakes go in 13 seconds, and flies it up');
   assert.match(waitLine({ window: 0.4 }), /now/);
+});
+
+test('the title\'s eye goes round with the count, never fast, and is behind the craft when the brakes go', () => {
+  assert.deepEqual(titleEye(20), BEHIND);
+  assert.deepEqual(titleEye(400), BEHIND);
+  const main = readFileSync(join(here, '..', 'src', 'main.js'), 'utf8');
+  assert.ok(main.includes(`Object.assign(input.look, { az: ${BEHIND.az}, el: ${BEHIND.el}, dist: ${BEHIND.dist} })`), 'where a start again puts it');
+  const from = titleEye(0);
+  assert.ok(from.az > 2 && from.az < 2.8 && from.dist < 50, 'off the nose, and close');
+  for (let t = 0; t < 20; t += 0.1) {
+    const a = titleEye(t), b = titleEye(t + 0.1);
+    assert.ok(b.az <= a.az && (a.az - b.az) / 0.1 < 0.2, `${(((a.az - b.az) / 0.1) * 180) / Math.PI} degrees a second at ${t} s`);
+    // never lower than a person, for the ground is level there: the eye is over the craft's own height by dist sin(el)
+    assert.ok(a.dist * Math.sin(a.el) > 3, `${a.dist * Math.sin(a.el)} m`);
+  }
 });
