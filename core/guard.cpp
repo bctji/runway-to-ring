@@ -49,6 +49,8 @@ const double SHUT = 1.2, SHUT_PATH = -0.25;      // the drive shut diving steepe
 struct Way { double wing; bool inward; double falls, opens, open; };
 const Way WAYS[] = {{1.0, true, 1e9, OPENS, OPEN}, {3.0, false, 1e9, OPENS, OPEN}, {0.4, true, 1e9, OPENS, OPEN}, {1.0, true, 250, OPENS, OPEN}, {1.0, true, 1e9, 0.80, 0.97}};
 const int ACROSS = 3, LEVEL_FIRST = 4;
+const double FROM_SPACE = 1500;                  // m/s of sink from which it may go broadside at all: low down, at a thousand, what that promises changes by thirty metres from one
+                                                 // step to the next, and chosen for a lucky look it lost craft that a plain pull would have saved
 const double LEAN_LEAST = 0.2, NOSE_LEAVES = 8 * D2R;   // rad: how far ahead of straight up the thrust leans at the least while the craft climbs on it; and the pitch it goes ahead at
 const double BELLS_LIT = 0.3;                    // of the lever: the drive open enough for hands to turn the craft on it
 const double WING_FLIES = 1.7;                   // g: what the wing must be able to give for the craft to go back to a pilot
@@ -851,7 +853,7 @@ Verdict judgeAs(Ride b, Sky a, double floor, bool best) {   // best: not the fir
     if (side && (best || !good(l, a, floor))) tries(0, -side);   // nearly upside down: the other way round
     for (int other = 1; other < ACROSS && kind == SLOW && (best || !good(l, a, floor)); ++other) tries(other, 0);
     if ((a.town >= 0 || a.needs > 0) && !good(l, a, floor)) tries(LEVEL_FIRST, side);
-    if (b.v.z < -WAYS[ACROSS].falls && l.low < 0) tries(ACROSS, 0);   // when all the others strike, and never waited for: begun late enough it is four hundred g
+    if (b.v.z < -FROM_SPACE && l.low < 0) tries(ACROSS, 0);   // when all the others strike, and never waited for: begun late enough it is four hundred g
     return {l, OUT, way, round, way != ACROSS && good(l, a, floor), l.low - std::fmin(floor, keepOf(l, a)), keepOf(l, a)};
 }
 
