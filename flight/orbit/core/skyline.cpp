@@ -250,7 +250,8 @@ bool groundWater(V3 place, double t) { return !hostHeight && seaThere(place) && 
 
 double groundHighest(V3 from, V3 to, double t, double over) {
     if (hostHeight) return std::fmax(groundHeight((from + to) * 0.5, t), groundHeight(to, t));   // asked no oftener than it must be: a host's is a grid of its own
-    return std::fmax(rangeHighest(from, to, over), std::fmax(seaHeight((from + to) * 0.5, t), seaHeight(to, t)));
+    const auto water = [&](V3 p) { return seaThere(p) ? seaKeptAt(p, t) : 0.0; };   // the great wave as the guard has it (groundKept), for it is what stands in the way
+    return std::fmax(rangeHighest(from, to, over), std::fmax(water((from + to) * 0.5), water(to)));
 }
 
 // Round the field for as far as the page stands things up; on the field's own ground nothing stands (web/src/earth-standing.js, tractAt).
