@@ -1724,6 +1724,9 @@ ground for the rest between. Hands are put on a rung, on the ground, before the 
 light on the ground they stand on. From 2,476 to 3,882 triangles whole, within 14 m at medium; about 1,000 to 1,500 past that; past 32 m, 356 to 518. Twelve at 50 m are 5,880 triangles, and as many
 for their shadows: at low 86 → 93 ms a frame in software (SwiftShader, four cores), at medium nothing that could be told from the noise; working out their poses takes 0.6 ms of the processor there.
 
+**To look at them**: `node flight/orbit/tools/folk.mjs --out <folder>`, nine running to the eye across the platform's deck with the great wave behind them, four at five metres, and some about the
+craft with two on its ladder; it is also the call, made three times.
+
 **What is not here.** They walk through one another and through things: whoever puts them says where they go. A foot does not feel a slope or a step. Their
 shadows fall on a plane and not on what stands on it, and nothing else's shadow falls on them but by `shade`. The two of a rope are not tied by it.
 
