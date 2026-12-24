@@ -43,7 +43,7 @@ test('the first passage: time held at one to one, the cloud, two blows, the word
       const look = () => {
         const s = o.core.s, k = o.core.boom, d = [0, 1, 2].map((i) => o.ctx.cam[i] - o.ctx.P[i]), at = o.ctx.camera.position.clone().set(...o.ctx.rel(o.ctx.P)).project(o.ctx.camera);
         out.push({
-          t: s.t, M: k.mach, n: k.crossings, x: k.crossT, running: o.state.running, words: Number(title.style.opacity), title: title.firstChild?.textContent || '', line: title.lastChild?.textContent || '', far: Math.hypot(...d),
+          t: s.t, M: k.mach, n: k.crossings, x: k.crossT, running: o.state.running, words: Number(title.style.opacity), title: title.firstChild?.textContent || '', side: title.className, line: title.lastChild?.textContent || '', far: Math.hypot(...d),
           across: at.x, up: at.y, ahead: at.z < 1, hush: hud.classList.contains('hush'), cloud: Boolean(b.vapour && b.vapour.mesh.visible), torn: Boolean(b.torn && b.torn.mesh.visible), s: { auto: s.auto, phase: s.phase, alt: s.alt, vorb: s.vorb },
         });
         if (k.crossings > 0 && s.t > k.crossT + 12) done({ out, strikes, blows, warp: o.state.warp }); else requestAnimationFrame(look);
@@ -61,6 +61,7 @@ test('the first passage: time held at one to one, the cloud, two blows, the word
     assert.ok(before.length > 5 && before.every((f) => /^0\.9\d\d$/.test(f.title)), `before it: ${[...new Set(before.map((f) => f.title))].slice(-3)}`);
     assert.ok(up.length > 0 && up[0].t >= blows[1].t - 0.08 && up[0].t - blows[1].t < 0.4 && up[up.length - 1].t - cross < 7, 'the words were early, late, or stayed');
     assert.deepEqual([...new Set(up.map((f) => f.line).filter(Boolean))], ['7,455 m up, −33 °C', 'sound goes 310 m/s here, 340 at the runway']);
+    assert.equal(new Set(up.map((f) => f.side)).size, 1, 'the words went from one side to the other');
     // the instruments step back for it, and are back
     assert.ok(out.filter((f) => f.t > cross && f.t < cross + 4).every((f) => f.hush) && !out[out.length - 1].hush, 'the instruments stayed, or did not come back');
     // the two shells go over the eye, the nose's and then the tail's, a third to half a second apart; and what stands on the craft

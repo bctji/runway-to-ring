@@ -14,6 +14,7 @@
 //   ground   the low pass, from the ground beside its path        home      the way home, from beside runway 17C
 // from and to: seconds from Mach 1; for the last two, from the boom's own hour there. --still takes single pictures at those seconds instead of a film. <folder>/<take>.mp4, and .wav.
 
+import { HOURS } from '../src/hours.js';
 import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -51,7 +52,7 @@ async function open(browser, take, { w, h, q }) {
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
   await p.addInitScript(CLOCK);
-  await p.goto(`${pathToFileURL(page).href}?res=fixed&q=${q}${take.at ? `&at=${take.at}` : ''}`);
+  await p.goto(`${pathToFileURL(page).href}?res=fixed&q=${q}${take.at ? `&at=${take.at}&date=${HOURS.runway}` : ''}`);
   await p.waitForFunction(() => window.orbitSketch || document.getElementById('status')?.className === 'failed', null, { polling: 100 });
   const said = await p.evaluate(() => (window.orbitSketch ? '' : document.getElementById('status').textContent));
   if (said) throw new Error(`the page says ${said}`);

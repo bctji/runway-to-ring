@@ -221,13 +221,15 @@ export const boom = {
     return { eye: where, target, up: base.up };
   },
 
-  // What the Sun and the sky throw on a white cloud here: two colours, from the lights the near things have this frame. And what is
-  // blinding here (glare): white, by noon's light 1; less of it, and warmer, where the Sun is low and the eye used to little.
+  // What the Sun and the sky throw on a white cloud here: two colours, from the lights the near things have this frame; a low Sun's
+  // rather more than it is, down where it is weak (chosen), and none so strong that the cloud loses its colour and its folds. And
+  // what is blinding here (glare): white, by noon's light 1; less of it, and warmer, the darker it is round about.
   lamps(ctx, up) {
-    const all = ctx.near.children, sun = all.find((l) => l.isDirectionalLight), sky = all.find((l) => l.isHemisphereLight), of = (c, k) => [c.r * k, c.g * k, c.b * k];
+    const all = ctx.near.children, sun = all.find((l) => l.isDirectionalLight), sky = all.find((l) => l.isHemisphereLight), of = (c, k) => [c.r * k, c.g * k, c.b * k], mean = (c) => (c[0] + c[1] + c[2]) / 3;
     if (!sun || !sky) return [[2.4, 2.4, 2.3], [0.3, 0.35, 0.45]];
-    const above = of(sky.color, 1.7 * sky.intensity), below = of(sky.groundColor, 0.16 * sky.intensity), light = of(sun.color, sun.intensity * (0.6 + 1.5 * (1 - smooth(0.03, 0.30, dot(ctx.sunSite, up))))), round = above.map((x, i) => x + below[i]);
-    const sum = 0.3 * (light[0] + round[0]) + 0.6 * (light[1] + round[1]) + 0.1 * (light[2] + round[2]), k = clamp((sum / 2.8) ** 0.7, 0.10, 1), warm = 0.3 * smooth(0, 0.05, light[0]);
+    const low = 1 - smooth(0.03, 0.30, dot(ctx.sunSite, up)), full = of(sun.color, sun.intensity), most = Math.max(...full, 1e-6), light = full.map((x) => x * Math.min(0.6 + 1.5 * low, (2.6 - 0.8 * low) / most));
+    const above = of(sky.color, sky.intensity), below = of(sky.groundColor, sky.intensity), round = above.map((x, i) => 1.7 * x + 0.16 * below[i]);
+    const k = clamp(Math.min((mean(light.map((x, i) => x + round[i])) / 2.8) ** 0.7, Math.sqrt((mean(above) + mean(below)) / 0.56)), 0.10, 1), warm = 0.3 * smooth(0, 0.05, light[0]);
     this.glare = light.map((x) => k * (1 - warm + (warm * x) / Math.max(light[0], 1e-6)));
     return [light, round];
   },
@@ -630,12 +632,11 @@ export const boom = {
         this.fronts.draw(renderer, camera, this.copy.take(renderer, pipeline), { index: indexStep(1, p, rho), fade, white, hard: (view === GROUND_VIEW || this.beside ? 1.5 : 1) * (pipeline.target ? 1.25 : 1), open: view !== GROUND_VIEW && !this.beside, going: three(fast ? this.flown.newest.dir : [1, 0, 0]), drift: three(ctx.cam), sun: three(ctx.sunSite) });
       }
     }
-    // the calm: the cone, of glass, where the cloud has cleared; from straight behind it would be a hoop, and is left out
-    const along = dot(ctx.axes.fwd, unit(sub(ctx.P, ctx.cam))), aside = smooth(0.35, 0.72, Math.sqrt(Math.max(0, 1 - along * along)));
-    const glass = ev && ev.up && view !== 'cockpit' && view !== 'from the Ring' ? 0.9 * aside * ev.k * ev.air * smooth(0.7, 1.5, since) * (1 - smooth(2.6, 4.6, since)) * (1 - smooth(1.10, 1.22, b.mach)) * smooth(0.995, 1.002, b.mach) : 0;
+    // the calm: two clean cones on the craft, of glass, where the cloud has cleared
+    const glass = ev && ev.up && view !== 'cockpit' && view !== 'from the Ring' ? ev.k * ev.air * smooth(0.8, 1.5, since) * (1 - smooth(3.2, 5.2, since)) * (1 - smooth(1.10, 1.22, b.mach)) * smooth(0.995, 1.002, b.mach) : 0;
     if (glass > 0.01 && ctx.craft.group.visible) {
       this.things(ctx);
-      this.glass.draw(renderer, camera, this.copy.take(renderer, pipeline), { at: ctx.rel(ctx.P), fwd: three(ctx.axes.fwd), up: three(scale(ctx.axes.down, -1)), right: three(ctx.axes.right), sun: three(ctx.sunSite), look: clingOf(1.4), k: glass, white });
+      this.glass.draw(renderer, camera, this.copy.take(renderer, pipeline), { at: ctx.rel(ctx.P), fwd: three(ctx.axes.fwd), up: three(scale(ctx.axes.down, -1)), right: three(ctx.axes.right), sun: three(ctx.sunSite), k: glass, white });
     }
     // the moment: the shells' bending, the flash, the blows
     const shells = view === 'from the Ring' ? [] : this.shells.filter((h) => h.on && h.bend > 0.01).map((h) => ({ at: ctx.rel(h.c), way: three(h.way), r: h.r, over: heightOver(h.c), k: h.bend * (this.calm ? 0.35 : 1) }));
@@ -677,7 +678,10 @@ export const boom = {
     if (hush) hud.classList.toggle('flown', s.auto < 0.5 && !(e && e.up && x >= 0 && x < 1.6));   // a hand on the stick keeps its mark, but for the moment itself
     if (this.afield !== (view === GROUND_VIEW)) { this.afield = view === GROUND_VIEW; hud.classList.toggle('field', this.afield); }
     if (on > 0) {
-      const line = lines.find((q) => hit >= q[0] && hit < q[1]), say = line ? line[2] : '', right = view === 'cockpit' || (view === 'chase' && this.eye && this.eye.side > 0), key = `${kind} ${title} ${say} ${right}`;
+      // on the side away from the craft; and the moment's own words stay where they struck, wherever the eye goes then
+      let aside = Boolean(this.eye && this.eye.side > 0);
+      if (kind === 'one') aside = e.aside = e.aside ?? aside;
+      const line = lines.find((q) => hit >= q[0] && hit < q[1]), say = line ? line[2] : '', right = view === 'cockpit' || (view === 'chase' && aside), key = `${kind} ${title} ${say} ${right}`;
       if (this.shown !== key) {
         this.shown = key;
         el.className = `${kind}${right ? ' right' : ''}`;
@@ -685,7 +689,7 @@ export const boom = {
       }
       // struck: it comes in wide and bright and is drawn together within a tenth of a second; its line comes up softly
       const k = this.calm || kind === 'count' || kind === 'later' || kind === 'struck' || kind === 'faint' ? 0 : Math.exp(-hit / 0.075), first = el.firstChild, under = el.lastChild;
-      first.style.letterSpacing = k > 0.004 ? `${(0.30 * k - 0.01).toFixed(3)}em` : '';
+      first.style.letterSpacing = k > 0.004 ? `${(0.22 * k - 0.01).toFixed(3)}em` : '';
       el.style.transform = k > 0.004 ? `scale(${(1 + 0.40 * k).toFixed(3)})` : '';
       el.style.filter = k > 0.02 ? `brightness(${(1 + 1.5 * k).toFixed(2)})` : '';
       under.style.opacity = line ? (smooth(line[0], line[0] + 0.35, hit) * (1 - smooth(line[1] - 0.3, line[1], hit))).toFixed(2) : '0';
