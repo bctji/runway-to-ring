@@ -148,11 +148,12 @@ export const fx = {
     this.depth = new CraftDepth();
     this.parts = {
       plumes: new Plumes(steps, this.depth), sheath: new Sheath(steps, this.depth), ports: new Ports(), pool: new Pool(),
-      ribbons: new Ribbons(), smoke: new Puffs(q.detail > 1 ? 320 : 200, q.detail === 0), spray: new Puffs(q.detail > 1 ? 320 : 200, q.detail === 0), haze: new Haze(), beam: new Beam(),
+      ribbons: new Ribbons(), smoke: new Puffs(q.detail > 1 ? 320 : 200, q.detail === 0), spray: new Puffs(q.detail > 1 ? 320 : 200, q.detail === 0), haze: new Haze(), beam: q.detail > 0 ? new Beam() : null,   // a phone does without the landing lights' shaft
       mist: q.detail > 0 ? new Mist(Math.round(steps * 1.6), this.depth) : null,
     };
     const p = this.parts;
-    this.group.add(p.plumes.mesh, p.sheath.mesh, p.ports.mesh, p.beam.mesh);
+    this.group.add(p.plumes.mesh, p.sheath.mesh, p.ports.mesh);
+    if (p.beam) this.group.add(p.beam.mesh);
     if (p.mist) this.group.add(p.mist.mesh);
     ctx.near.add(this.group, p.pool.mesh, p.ribbons.mesh, p.smoke.mesh);
     ctx.ring.spin.add(p.spray.mesh);
@@ -275,7 +276,7 @@ export const fx = {
     craft.uniforms.uNight.value = night;
     // the landing lights' shaft, by what air there is to see it by; dark is the sky's, or the Ring's own night
     const dark = inRing ? 1 - Math.min(1, craft.uniforms.uSunIn.value) : night;
-    p.beam.update(s.gear > 0.5 && pose.gear > 0.9 && s.crashed < 0.5 && !inside ? dark : 0, dense, LAMPS[0].p, [0.985, -0.174, 0], floor && floor.height < 200 ? three(floor.up) : null, floor ? new THREE.Vector3(...three(floor.up)).dot(craft.group.position) - floor.height : 0);
+    p.beam?.update(s.gear > 0.5 && pose.gear > 0.9 && s.crashed < 0.5 && !inside ? dark : 0, dense, LAMPS[0].p, [0.985, -0.174, 0], floor && floor.height < 200 ? three(floor.up) : null, floor ? new THREE.Vector3(...three(floor.up)).dot(craft.group.position) - floor.height : 0);
     this.watch(ctx, onDeck, t, jumped ? 0 : dt);
     const lampsUp = onDeck && floor.height < 120 ? 1 - floor.height / 120 : 0;
     if (ctx.deckBounce) craft.uniforms.uFill.value.set(...ctx.deckBounce);                     // what the Ring's lit plating gives back (ring-deck-view.js)
