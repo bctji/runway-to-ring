@@ -168,7 +168,7 @@ bool hitsTower(const State& s) {
 }
 
 double groundHeight(V3 place, double t) {
-    if (!hostHeight) return std::fmax(rangeHeight(place), seaHeight(place, t));
+    if (!hostHeight) return seaThere(place) ? seaHeight(place, t) : rangeHeight(place);   // a trough lies under the sphere, and there are no mountains in the sea
     return hostHeight(std::asin(clampd(place.z / std::fmax(norm(place), 1.0), -1, 1)) / D2R, std::atan2(place.y, place.x) / D2R, hostWho);
 }
 bool groundUneven(V3 place, double within) { return hostHeight != nullptr || rangeNear(place, within) || seaNear(place, within); }
@@ -176,6 +176,8 @@ double groundMost(V3 place, double within) {
     if (hostHeight) return hostMost;
     return std::fmax(rangeNear(place, within) ? rangeMost() : 0, seaNear(place, within) ? seaMost() : 0);
 }
+bool groundHilly(V3 place, double within) { return hostHeight != nullptr || rangeNear(place, within); }
+double groundLevel(V3 place, double within) { return hostHeight ? 0 : seaKept(place, within); }
 
 // Round the field for as far as the page stands things up; on the field's own ground nothing stands (web/src/earth-standing.js, tractAt).
 double treetops(V3 at) {

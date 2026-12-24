@@ -25,6 +25,9 @@ double treetops(V3 at);                     // m: how high the houses and the tr
 // of the mountains (range.h) and the water (sea.h). Whoever asks for it asks these first, for where all is flat they cost nothing.
 bool groundUneven(V3 place, double within);  // whether any of it may be other than flat within so many m of a place, Earth-fixed
 double groundMost(V3 place, double within);  // m: the highest it may be there
+// And as the guard has it, which cannot go by each wave: hills to be gone over one by one, or a level, which over the sea lies among its highest crests.
+bool groundHilly(V3 place, double within);
+double groundLevel(V3 place, double within);
 void skylineReset(const Site& at);          // the towers, for a start point
 
 }   // namespace oc

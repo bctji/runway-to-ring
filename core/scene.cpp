@@ -13,6 +13,7 @@
 
 #include "autoland_internal.h"
 #include "internal.h"
+#include "sea.h"
 
 #include <cmath>
 
@@ -35,6 +36,9 @@ const double FINAL_T = 9300, FINAL_RANGE = 14900, FINAL_SPEED = 125, FINAL_PATH 
 // farthest for its height, 5.8 m to the metre (README.md, "Start points"). That is a quarter more height than the straight
 // way in wants, for the pilot to be rid of. The gear is up, and the flight director off: what it shows wants a drive.
 const double GLIDE_T = 9500, GLIDE_RANGE = 12000, GLIDE_ALT = 2700, GLIDE_SPEED = 122;
+
+// Low over the Gulf, the platform ahead and the last of the afternoon's Sun behind it and to the right: the swell goes by from the left.
+const double GULF_T = 12600, GULF_COURSE = 226 * D2R, GULF_RANGE = 8000, GULF_ALT = 50, GULF_SPEED = 200, GULF_PROP = 15000;
 
 const double EDGE_ALT = 100000;   // m: the crew's climb, stopped here, where space is commonly said to begin
 const double ORBIT_SETTLE = 40;   // s after the engine stops: its thrust run down and the nose come round to the Ring
@@ -197,6 +201,14 @@ void gliding() {
     oc_fd(0);
 }
 
+void overTheGulf() {
+    startAt(GULF_T, OC_AUTO_OFF, OC_SAS_HOLD, OC_PH_ORBIT, GULF_PROP);
+    const V3 r = fromEarth(seaPlace(-std::sin(GULF_COURSE) * GULF_RANGE, -std::cos(GULF_COURSE) * GULF_RANGE), GULF_T) * (RE + GULF_ALT);
+    flyLevel(r, alongCourse(r, GULF_COURSE), GULF_SPEED);
+    handsAt(g.thr, 0, 0);
+    homeward();
+}
+
 // The crew's own climb, as far as done says: from the runway, where startFlight leaves the craft. False if it did not
 // get there.
 bool climb(bool (*done)(), double settle) {
@@ -287,7 +299,9 @@ extern "C" int oc_scene(int scene) {
     case OC_SCENE_DECK: onTheDeck(); break;
     case OC_SCENE_ENTRY: entry(); break;
     case OC_SCENE_GLIDE: gliding(); break;
-    default: break;   // the runway: as every flight starts
+    case OC_SCENE_GULF: overTheGulf(); break;
+    case OC_SCENE_RUNWAY: break;   // as every flight starts
+    default: there = false;        // not built yet
     }
     if (!there) { g = was; hands = handsWere; }   // the crew did not make the climb from this start point: nothing changed
     writeOut();
