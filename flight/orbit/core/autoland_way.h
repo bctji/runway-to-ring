@@ -29,10 +29,11 @@ struct WayFelt { double wing, seat, floor, all; };   // m/s2: the wings' push th
 
 void wayRates(const double* x, const double* u, const WayAir& air, double* rates, WayFelt* felt);
 void wayAt(const WayDown& w, double t, const WayAir& air, double* x, double* u);   // where it is at t, and what it does
-void wayGuess(WayDown& w, double t, const double* from, const WayAir& air, const WayGoal& goal, double at[][WAY_X]);   // a first one, by simple rules
+bool wayGuess(WayDown& w, double t, const double* from, const WayAir& air, const WayGoal& goal, double at[][WAY_X], int which = 0);   // a first one, by simple rules, any of WAY_GUESSES ways; false if it does not get there
 // The way made better by one go, from where the craft is now: true if it was. `at`: a guess's own places, its first time; else null.
 // Whether it was or not, w is a way from here. moved: the most it now differs, up or across, from what it was with
 // as long to go, m.
+const int WAY_GUESSES = 3;
 bool wayImprove(WayDown& w, double t, const double* now, const WayAir& air, const WayGoal& goal, double* moved, const double at[][WAY_X] = nullptr);
 // Whether it is one to be flown: it ends at its goal, and nowhere on it is the craft past what it can do or what it may: the wing's
 // burst, the load, the drive pushing backward, the bells or the legs on the floor, the yoke that crosses the band short of the deck.

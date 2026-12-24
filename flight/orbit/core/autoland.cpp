@@ -102,7 +102,7 @@ const double SEAT = 2 * D2R;         // how far forward of straight up through t
 // Out of hand: taken turning faster than this, or pointing so far from how it should, or going this much along (over the deck), up
 // or across, or pushed so much, that no passenger's law would have it back in time; and thrown so far, or so fast, off the reference
 const double WILD_TURN = 5 * D2R, WILD_TILT = 15 * D2R, WILD_V[3] = {6, 6, 3}, WILD_A[3] = {2.5, 2.5, 1.2};
-const double THROWN = 15, THROWN_V = 4, THROWN_TURN = 12 * D2R, THROWN_TILT = 15 * D2R;   // m, m/s off the way: another is sought from scratch; rad/s, rad: and before that
+const double THROWN = 15, THROWN_V = 4, THROWN_TURN = 15 * D2R, THROWN_TILT = 15 * D2R;   // m, m/s off the way: another is sought from scratch; rad/s, rad: and before that
                                      // the craft is brought to hand
 const double STOP[3] = {2.5, 4, 2.5};   // m/s2: what it is then stopped with, along, up or down, across
 const double STILL_TURN = 2.5 * D2R, STILL_TILT = 4 * D2R, STILL_V[3] = {1.5, 1.2, 0.6}, STILL_A[3] = {1.2, 1.2, 0.6};   // and stopped, for the passenger's law to go on from
@@ -111,7 +111,7 @@ const double JOIN_ROOM = 25, IN_HAND = 40;   // m clear of the Ring's walls and 
                                      // to come to hand
 // the capture's plan
 const double FIX_FAST[2] = {98, 104};   // m/s along the floor at the fix, airliner's and carrier's: of 80 to 118 the way down from there costs least at 98
-const double FIX_TAKES = 63.5, FIX_GIVES = 187, WAVE_DOWN = 23;   // s, m/s: the way down from the fix, about, until it is solved; s: from a wave-off's hover, about
+const double FIX_TAKES = 63.5, FIX_GIVES[2] = {187, 150}, WAVE_DOWN = 23;   // s, m/s: the way down from the fix, about, until it is solved, airliner's and carrier's; s: from a wave-off's hover, about
 const double TOUCH_GIVES = 9;        // m/s: what the last metre and the drive's running down take over what the way has
 const double FIX_NOSE = 15 * D2R, FIX_MASS = 33500;   // rad up; kg, near enough what it has there
 const double SMOOTH = 0.6;           // m/s of delta-v that a change of the push by 1 m/s2 is worth, from node to node: without it a first push came out
@@ -375,13 +375,14 @@ void hold(const Want& w, const Over& o, double s, double* fb) {
 
 // ---- the phases ------------------------------------------------------------------------------------------
 
-const int SEEK = 40;                 // goes at a first way from one guess, at most
+const int SEEK = 50;                 // goes at a first way from one guess, at most
 
 double decideOut() { return (OC_AL_DECIDE_M - H_HOVER) / SLOPE; }
 
 void beginSeek(AutolandState& k) {
     k.way = WayDown{};
     k.seek = SEEK;
+    k.tries = 0;
     k.held = 0;
     k.calm = 0;
 }
@@ -521,7 +522,7 @@ const double SOLVE_EVERY = 0.2, SOLVE_LAST = 0.8;   // s: gone over again so oft
 const int SETTLED = 25;                             // goes, after which one solved ahead, before the craft is at the fix, is gone over
 const double SOLVE_AHEAD = 2;                       // only so often, s
 const double MEAN = 6;                               // s: the wind it reckons with is the mean of about so long
-const double SPARE = 10;                             // kg: kept back for what a way costs more flown than solved
+const double SPARE = 30;                             // kg: kept back for what a way costs more flown than solved
 const double HELD = 2, OFF_WAY = 4, OFF_WAY_V = 1.5;   // s without a new way, and m or m/s off the one it has: then a first one is sought again, the craft held meanwhile
 const double BALK = 0.8;                             // m/s of drift at which it does not sit down
 const double LAST = 1.1;                             // m: the last of it is flown on the velocity alone, by settle
@@ -529,7 +530,8 @@ const double WAY_P = 0.3, WAY_D = 0.9;              // 1/s2, 1/s: back toward it
 const double WAY_JERK[3] = {1.5, 1.5, 0.8};         // m/s3, along, up, across: the most the push it asks for changes by
 const int GOES = 4;                                  // at a time, at most
 const int SEEK_LEAST = 8;                            // goes at a first way, at the least
-const int SOUGHT = 3;                                // guesses, before it is refused: there is none from there
+const int SEEK_AT_ONCE = 100;                        // goes in one step, when it needs another at once: two or three guesses' worth
+const int SOUGHT = 3;                                // guesses' worth of goes more, before it is refused: there is none from there
 
 // What the way from x is to come to.
 WayGoal goalOf(const AutolandState& k, const double* x) {
@@ -571,18 +573,21 @@ void taken(AutolandState& k, const WayDown& w, double t, const WayAir& air, doub
     k.held = 0;
     ++k.solves;
 }
-// A first way from x at t, a go a step: true once there is one to be flown.
+// A first way from x at t, a go at a time: true once there is one to be flown. From a guess, gone over until it is as good as it gets; if that
+// is no way, from another guess, of another kind, from where the craft is then.
 bool seekOn(AutolandState& k, double now, double t, const double* x, const WayAir& air) {
     double at[WAY_MOST][WAY_X], moved = 0;
     const bool first = k.way.n == 0;
-    if (first) wayGuess(k.way, t, x, air, goalOf(k, x), at);
-    const double cost = k.way.cost;
-    const bool good = goOver(k, k.way, t, x, air, &moved, first ? at : nullptr);
     k.air = air;
+    if (first && !wayGuess(k.way, t, x, air, goalOf(k, x), at, k.tries)) { ++k.tries; return false; }
+    const WayDown was = k.way;
+    bool good = goOver(k, k.way, t, x, air, &moved, first ? at : nullptr);
     --k.seek;
-    if (good && !first && SEEK - k.seek >= SEEK_LEAST && k.way.cost >= 0.97 * cost) k.seek = 0;
-    else if (k.seek > 0) return false;
-    else if (!good) { k.way = WayDown{}; k.seek = SEEK; return false; }   // none came of that guess: another, from where the craft is then
+    // as good as it gets: bettered by next to nothing, or, with the shortest of steps, by nothing
+    bool settled = !first && SEEK - k.seek >= SEEK_LEAST && ((good && k.way.cost < was.cost && k.way.cost >= 0.99 * was.cost) || k.way.stiff > 0.09);
+    if (!good && !first && was.t0 == t && k.way.cost > 0.9 * was.cost && wayFit(was, air, goalOf(k, x))) { k.way = was; good = settled = true; }   // a little cheaper, but past what the craft may: as it was, then
+    if (!settled && k.seek > 0) return false;
+    if (!good) { k.way = WayDown{}; k.seek = SEEK; ++k.tries; return false; }
     k.seek = 0;
     taken(k, WayDown(k.way), now, air, moved);
     return true;
@@ -607,7 +612,7 @@ void seekNow(State& s, const Frame& f, const Over& o) {
     double x[WAY_X];
     beginSeek(k);
     spotOf(s, f, o, x);
-    for (int i = 0; i < SEEK && !seekOn(k, t, t, x, airNow(s, f, o, t, OC_DT)); ++i) {}
+    for (int i = 0; i < SEEK_AT_ONCE && !seekOn(k, t, t, x, airNow(s, f, o, t, OC_DT)); ++i) {}
     if (k.seek == 0 && was.n > 0 && t < was.end) k.moved = apart(was, k.way, k.air);
 }
 // Waved off: another way, to a hover over the pad and over the thick of the air, WAVE_H up; and from there down.
@@ -1279,13 +1284,13 @@ Left leftOf(const AutolandState& k, double t, double h) {
     if (k.phase >= OC_AL_PH_FINAL) {
         if (k.phase == OC_AL_PH_HOVER) return {WAVE_DOWN, WAVE_DOWN * W * W * R + TOUCH_GIVES};
         if (k.phase == OC_AL_PH_DESCEND && h < H_CONTACT + LAST) { const double down = std::fmax(h - H_CONTACT, 0.0) / mannerOf(k).touch; return {down, down * W * W * R + TOUCH_GIVES}; }
-        if (!solved) return {0, FIX_GIVES + TOUCH_GIVES};
+        if (!solved) return {0, FIX_GIVES[k.manner == OC_AL_CARRIER] + TOUCH_GIVES};
         const double go = std::fmax(0.0, k.way.end - t);
         Left L{go, k.wayDv * go / std::fmax(k.way.end - k.solvedAt, OC_DT) + TOUCH_GIVES};
         if (k.phase == OC_AL_PH_WAVEOFF) { L.time += WAVE_DOWN; L.dv += WAVE_DOWN * W * W * R; }
         return L;
     }
-    const Left L{solved ? k.way.end - k.way.t0 : FIX_TAKES, (solved ? k.wayDv : FIX_GIVES) + TOUCH_GIVES};
+    const Left L{solved ? k.way.end - k.way.t0 : FIX_TAKES, (solved ? k.wayDv : FIX_GIVES[k.manner == OC_AL_CARRIER]) + TOUCH_GIVES};
     if (k.plan.n == 0 || k.search > 0) return {0, L.dv + 205};
     return leftOfPlan(k, t, L);
 }
@@ -1527,7 +1532,7 @@ void wayDown(State& s, const Local& L, const Frame& f, const Over& o, V3 tide, d
         if (!good && k.held) {
             double at[WAY_MOST][WAY_X];
             wayGuess(w, t, x, air, goalOf(k, x), at);
-            for (int i = 0; i < 2 * GOES && !good; ++i) good = goOver(k, w, t, x, air, &moved, i ? nullptr : at) && i >= GOES;
+            for (int i = 0; w.n > 0 && i < 2 * GOES && !good; ++i) good = goOver(k, w, t, x, air, &moved, i ? nullptr : at) && i >= GOES;
             most = std::fabs(w.end - k.way.end) * 10;   // another way altogether
         }
         if (good) taken(k, w, t, air, most);
@@ -1676,8 +1681,13 @@ int landsFrom(const State& s, const AutolandState& n) {
     double x[WAY_X], cost = 0, moved = 0;
     const double t = timeOf(c);
     spotOf(c, f, o, x);
-    for (int i = 0; i < SEEK && std::fabs(k.way.cost - cost) > 0.01 * cost; ++i) { cost = k.way.cost; goOver(k, k.way, t, x, k.air, &moved); }
-    if (!wayFit(k.way, k.air, goalOf(k, x)) || !wayClear(c)) return no;
+    for (int i = 0; i < SEEK && std::fabs(k.way.cost - cost) > 0.004 * cost; ++i) {
+        WayDown w = k.way;
+        cost = w.cost;
+        if (!goOver(k, w, t, x, k.air, &moved)) break;
+        k.way = w;
+    }
+    if (!wayClear(c)) return no;
     return c.prop - propFor(c, 1.02 * wayGives(k.way, k.air) + TOUCH_GIVES) - SPARE < OC_AL_RESERVE_KG ? (int)OC_AL_NO_RESERVE : (int)OC_DECK_NO_NONE;
 }
 
