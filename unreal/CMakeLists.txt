@@ -161,4 +161,8 @@ add_test(NAME unreal.words COMMAND ${CMAKE_COMMAND} -E env RTR_WORDS_DUMP=$<TARG
 # the craft as it is given away (tools/craft); its last test paints it in a browser, where there is one
 add_test(NAME unreal.craft COMMAND ${RTR_NODE} --test ${CMAKE_CURRENT_SOURCE_DIR}/test/craft.test.mjs)
 set_tests_properties(unreal.craft PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP three.js is not installed" TIMEOUT 600)
+# all of it packed for another project, unpacked, built and flown (tools/package-craft.mjs). The two bake the same paint, and so not at once
+add_test(NAME unreal.package COMMAND ${RTR_NODE} --test ${CMAKE_CURRENT_SOURCE_DIR}/test/package.test.mjs)
+set_tests_properties(unreal.package PROPERTIES SKIP_REGULAR_EXPRESSION "SKIP three.js is not installed;SKIP there is no browser" TIMEOUT 1800 PROCESSORS 4)
+set_tests_properties(unreal.craft unreal.package PROPERTIES RESOURCE_LOCK rtr_craft_paint)
 add_test(NAME unreal.rig COMMAND ${CMAKE_COMMAND} -E env RTR_RIG_DUMP=$<TARGET_FILE:rtr_rig_dump> ${RTR_NODE} --test ${CMAKE_CURRENT_SOURCE_DIR}/test/rig.test.mjs)

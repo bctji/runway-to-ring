@@ -18,6 +18,7 @@
 #include "orbit_dock.h"
 #include "orbit_fd.h"
 #include "orbit_guard.h"
+#include "orbit_range.h"
 #include "orbit_return.h"
 #include "orbit_rig.h"
 #include "orbit_ring_air.h"

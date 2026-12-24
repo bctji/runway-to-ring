@@ -75,6 +75,8 @@ plume are not paint: \`Ideas/\` has them.
 of Unreal's has ever seen them.
 `;
 
+const FLAT = 'for-the-plugin.glb';   // the same craft as the plugin's own reader wants it (craft.mjs, flatGlb): not for `out`, but where it is comes back
+
 /** Everything, in `out`. fast: neither the finest paint nor pictures, for a test. Returns what was made. */
 export async function makeCraft(out, { say = () => {}, fast = false } = {}) {
   const id = `${madeFrom()}${fast ? '-fast' : ''}`, store = join(kept, id);
@@ -93,6 +95,7 @@ export async function makeCraft(out, { say = () => {}, fast = false } = {}) {
     put('spaceplane-clay-gear-down.obj', C.clayObj(made[0], S, {}));
     put('spaceplane-hull.obj', C.hullObj(H.pieces));
     put('axes.glb', glb(axes(P.THREE)));
+    put(FLAT, C.flatGlb(made[0], S));
     put('rig.json', `${JSON.stringify({ ...RIG, materials: GLOWS, parts: made[0].parts.map(({ name, parent, pivot, moves, hidden }) => ({ name, parent, hinge: pivot, moves, ...(hidden ? { hidden_by: hidden } : {}) })) }, null, 1)}\n`);
     put('measures.json', `${JSON.stringify(measures, null, 1)}\n`);
     // two at a time: a browser of this kind keeps two cores busy
@@ -106,7 +109,7 @@ export async function makeCraft(out, { say = () => {}, fast = false } = {}) {
     rmSync(store, { recursive: true, force: true });
     renameSync(part, store);
   } else say(`the craft is as it was made before (${id})`);
-  cpSync(store, out, { recursive: true, filter: (f) => !f.endsWith('made.json') });
-  return { ...JSON.parse(readFileSync(join(store, 'made.json'), 'utf8')), bytes: sizeOf(out) };
+  cpSync(store, out, { recursive: true, filter: (f) => !f.endsWith('made.json') && !f.endsWith(FLAT) });
+  return { ...JSON.parse(readFileSync(join(store, 'made.json'), 'utf8')), bytes: sizeOf(out), flat: join(store, FLAT) };
 }
 const sizeOf = (d) => readdirSync(d, { withFileTypes: true }).reduce((s, e) => s + (e.isDirectory() ? sizeOf(join(d, e.name)) : statSync(join(d, e.name)).size), 0);

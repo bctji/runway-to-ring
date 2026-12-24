@@ -58,7 +58,8 @@ bool Desk::ask(const Command& c, Asked what, int detail) {
     if (c.call == Call::Start) crew_ = OC_AUTO_CREW;
     if (c.call == Call::Start || c.call == Call::Scene || c.call == Call::Begin) {   // a flight starts without the guard and with calm hands: asked for in the same breath, before a step is flown
         if (guard_) { next_.add(command(Call::Guard, 1)); ++sent_; }
-        if (free_) { next_.add(command(Call::Hands, OC_HANDS_FREE)); ++sent_; }
+        next_.add(command(Call::Hands, free_ ? OC_HANDS_FREE : OC_HANDS_EASY));
+        ++sent_;
         toldFree_ = false;
         follow_.clear();
     }
@@ -497,7 +498,7 @@ void Desk::flightTakes(Press p) {
     case Press::Hands:
         free_ = !free_;
         toldFree_ = true;
-        ask(command(Call::Hands, free_ ? OC_HANDS_FREE : OC_HANDS_CALM));
+        ask(command(Call::Hands, free_ ? OC_HANDS_FREE : OC_HANDS_EASY));   // the page's calm is the core's easy: an airliner's, but that the tail is kept off the runway
         say(free_ ? "Free hands: loops, rolls, stalls, all of it" : "Calm hands: the stick moves a pitch and a bank that are held; no loops, no rolls, no stall");
         break;
     case Press::Full: if (!crewFlies()) hands_.throttle = 1; break;
@@ -707,6 +708,7 @@ void Desk::notice(const Snapshot& was) {
     if (s.dock[OC_DOCK_C_T] != was.dock[OC_DOCK_C_T] && s.dock[OC_DOCK_C_T] > 0) say(contactText(s));
     if (s.out[OC_CRASHED] > 0 && !(was.out[OC_CRASHED] > 0)) say(crashText(s));
     if (s.deck[OC_DECK_TD_T] != was.deck[OC_DECK_TD_T] && s.deck[OC_DECK_TD_T] > 0 && whole(s.deck[OC_DECK_TD_VERDICT]) != OC_DECK_V_CRASHED) say(touchdownText(s));
+    if (s.ret[OC_RET_TD_T] != was.ret[OC_RET_TD_T] && s.ret[OC_RET_TD_T] > 0 && who == OC_AUTO_OFF && !landingText(s).empty()) say(landingText(s));
     if (before == OC_AUTO_TAKEOFF && who == OC_AUTO_APPROACH) say("At the hold point: the approach's crew holds the craft there. R flies home");
     if (phase != whole(was.deck[OC_DECK_PHASE])) {
         if (phase == OC_DECK_PH_LIFT && who == OC_AUTO_TAKEOFF) say("Lifting off: the drive straight down, the brakes off");

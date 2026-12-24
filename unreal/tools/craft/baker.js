@@ -166,10 +166,13 @@ window.shade = async ({ sheet, size, ways }) => {
   await put(`${sheet}-shade`, bytes);
   for (const x of [seen, sum, out]) x.dispose();
 };
-// The cockpit's three displays as the page paints them, for one moment of a flight.
+// The cockpit's three displays as the page paints them, for one moment of a flight. The page's picture is as wide as they are together, and no power of two
+// high: an engine makes no smaller ones of such a picture for the distance, nor presses it. So it is drawn a third larger and brought to one that is; its corners stay the picture's.
 window.displays = async (moment) => {
-  const p = new PanelScreens(3072);
+  const p = new PanelScreens(4096), to = Object.assign(document.createElement('canvas'), { width: 4096, height: 1024 }), g = to.getContext('2d');
   p.update(1, 0, moment, {});
-  await put('screens', await new Promise((r) => p.canvas.toBlob(r, 'image/png')));
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(p.canvas, 0, 0, to.width, to.height);
+  await put('screens', await new Promise((r) => to.toBlob(r, 'image/png')));
 };
 window.ready = true;

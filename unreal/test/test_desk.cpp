@@ -225,7 +225,8 @@ void theKeysDoWhatThePageDoes() {
     k[Axis::Pitch] = 0.6;
     for (int i = 0; i < 600 && g.now().out[OC_ALT] < 200; ++i) g.frame(1.0 / 60, k);
     CHECK(g.now().out[OC_ALT] >= 200, "it does not fly: %.0f m", g.now().out[OC_ALT]);
-    g.press(Press::Gear, "The stick is free");   // with the wheels away it is, and that is said after "Gear up"
+    g.press(Press::Gear);
+    CHECK(g.run(1, 6, [&] { return g.said().find("The stick is free") != std::string::npos; }), "with the wheels away the stick is free, and nobody says so but \"%s\"", g.said().c_str());
     g.frame();
     CHECK(!g.desk->picture().gearDown, "the gear stays down");
     for (int i = 0; i < 300; ++i) g.frame();
@@ -648,9 +649,9 @@ void freeHandsLoopAndTheEyeGoesWithThem() {
     CHECK(freed.jump < 6, "the picture jumped: %.1f rad/s", freed.jump);
     CHECK(!(g.now().out[OC_CRASHED] > 0), "a wreck");
     g.press(Press::Hands);
-    CHECK(law() == OC_HANDS_CALM, "still free");
+    CHECK(law() == OC_HANDS_EASY, "still free");
     const auto calm = pull();
-    CHECK(law() == OC_HANDS_CALM, "calm by the player's wish, and free again with the next flight");
+    CHECK(law() == OC_HANDS_EASY, "calm by the player's wish, and free again with the next flight");
     std::printf("  calm: %.0f degrees round, the roof %.2f of the way up at the least\n", calm.round / RAD, calm.over);
     CHECK(calm.over > 0, "calm hands went over the top");
 }
