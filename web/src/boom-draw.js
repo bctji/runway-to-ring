@@ -392,7 +392,7 @@ export class Vapour {
 // of a second long, shake a skin of dust loose behind the line, a man's height at most and gone in seconds; and the line itself,
 // bright and then dark, the shadow the bent light throws. Each patch lies where one of the craft's rays came down, from when it
 // did; they are drawn from the seed as the craft flies on, so the same flight raises the same dust.
-const PUFFS = 1400, LIFE = 5.5;
+const PUFFS = 2600, LIFE = 5.5;
 export class Ground {
   constructor() {
     const quad = new THREE.PlaneGeometry(1, 1), g = new THREE.InstancedBufferGeometry();
@@ -422,7 +422,7 @@ export class Ground {
           if (age < 0.0 || age > ${LIFE.toFixed(1)} || k <= 0.0) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); vA = 0.0; return; }
           // a skin of dust shaken loose, far wider than it is high: seen as such a flat thing is, on edge from the ground and
           // spread out from above
-          float wide = (18.0 + 26.0 * when.w) * (0.55 + 0.6 * (1.0 - exp(-age))), tall = (0.8 + 2.2 * k * when.w) * (1.0 - exp(-age * 5.0)) + 0.35 * age;
+          float wide = (20.0 + 34.0 * when.w) * (0.55 + 0.6 * (1.0 - exp(-age))), tall = (1.1 + 2.9 * k * when.w) * (1.0 - exp(-age * 5.0)) + 0.45 * age;
           vec3 at = uHome + where + uUp * (tall * 0.42), to = normalize(at), side = normalize(cross(to, uUp) + vec3(1e-5, 0.0, 0.0)), over = cross(side, to);
           float down = dot(to, uUp), high = sqrt(tall * tall * (1.0 - down * down) + 0.36 * wide * wide * down * down);
           vec4 mv = viewMatrix * vec4(at + side * position.x * wide + over * position.y * high, 1.0);
@@ -437,12 +437,12 @@ export class Ground {
         ${NOISE}
         void main() {
           float r = length(vQ), n = noise3(vec3(vQ.x * 3.4, vQ.y * 1.6, vSeed * 40.0)) * 0.6 + noise3(vec3(vQ.x * 8.0, vQ.y * 3.0, vSeed * 71.0)) * 0.4;
-          float a = 0.55 * vA * (1.0 - smoothstep(0.1, 1.0, r + 0.6 * (n - 0.5))) * (0.25 + 1.0 * n);
+          float a = 1.15 * vA * (1.0 - smoothstep(0.1, 1.0, r + 0.6 * (n - 0.5))) * (0.25 + 1.0 * n);
           if (a < 0.004) discard;
           gl_FragColor = vec4(uColour * uLight * (0.75 + 0.35 * vQ.y), 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
-          gl_FragColor.a = min(a, 0.5);
+          gl_FragColor.a = min(a, 0.72);
         }`,
     }));
     this.mesh.frustumCulled = false;
@@ -454,23 +454,24 @@ export class Ground {
   clear() { this.home = null; this.t0 = 0; this.made = 0; this.next = 0; this.lastStrike = -1e9; this.upTo = null; this.when.array.fill(0); this.when.needsUpdate = true; }
 
   // Puffs for the way flown from t0 to t1, h over the ground, where the shock strikes harder than it takes to lift dust.
-  raise(flown, t0, t1, near, up, heightOver, seed) {
+  // over: how high a place is over what is struck, whose own height is `floor`; back: 2 where the wave comes back off it
+  raise(flown, t0, t1, near, up, over, seed, floor = 0, back = 2) {
     if (t1 < this.lastT) this.clear();
     this.lastT = t1;
-    const rate = 260, n0 = Math.ceil(t0 * rate), n1 = Math.floor(t1 * rate);
+    const rate = 460, n0 = Math.ceil(t0 * rate), n1 = Math.floor(t1 * rate);
     if (n1 - n0 > 4 * rate) return;
     for (let i = n0; i <= n1; i++) {
       const s = flown.at(i / rate);
       if (!s || s.mach <= 1.001) continue;
-      const h = heightOver(s.P);
+      const h = over(s.P);
       if (h > 2500) continue;
-      const around = (draw(seed, i, 1) * 2 - 1) * 1.45, k = strikes(s, h, around, up);
+      const side = draw(seed, i, 1) * 2 - 1, around = side * Math.abs(side) ** 0.5 * 1.45, k = strikes(s, h, around, up);
       if (!k) continue;
-      const pa = 2 * near.at(k.way * Math.sqrt(1 - 1 / (s.mach * s.mach))).dp, hard = Math.min(1, Math.max(0, (pa - 250) / 2600));
+      const pa = back * near.at(k.way * Math.sqrt(1 - 1 / (s.mach * s.mach))).dp, hard = Math.min(1, Math.max(0, (pa - 250) / 2600));
       if (hard <= 0 || k.way > 4000) continue;
       if (!this.home) { this.home = [k.p[0], k.p[1], 0]; this.t0 = s.t; }
       const d = [k.p[0] - this.home[0] + (draw(seed, i, 2) - 0.5) * 6, k.p[1] - this.home[1] + (draw(seed, i, 3) - 0.5) * 6];
-      const ground = -(k.p[0] * k.p[0] + k.p[1] * k.p[1]) / (2 * RE);
+      const ground = floor - (k.p[0] * k.p[0] + k.p[1] * k.p[1]) / (2 * RE);
       const j = this.next;
       this.next = (this.next + 1) % PUFFS;
       this.where.array.set([d[0], ground, -d[1]], 3 * j);
@@ -493,7 +494,7 @@ export class Ground {
 }
 
 // The line itself, where the fronts meet the ground now: a ribbon laid along it.
-export const LINE_N = 81;
+export const LINE_N = 122;   // two halves, one after the other: the leading one from side to side, and the trailing one back
 export class GroundLine {
   constructor() {
     const g = new THREE.BufferGeometry(), n = LINE_N * 4;
@@ -526,7 +527,7 @@ export class GroundLine {
   }
 
   // points: along the line, { p (site), f (which way it runs, unit, level), k (how hard, 0..1) }, or null for a gap; wide: m
-  set(points, cam, wide, light) {
+  set(points, cam, wide, light, floor = 0) {
     this.mesh.visible = points.some(Boolean);
     if (!this.mesh.visible) return;
     let last = points.find(Boolean);
@@ -535,7 +536,7 @@ export class GroundLine {
       if (q) last = q;   // a gap folds up on the point before it, unseen
       for (let k = 0; k < 4; k++) {
         const x = [-1, -0.33, 0.33, 1][k], j = 4 * i + k;
-        this.pos.set(three(sub([last.p[0] + last.f[0] * x * wide, last.p[1] + last.f[1] * x * wide, 0.15 - (last.p[0] ** 2 + last.p[1] ** 2) / (2 * RE)], cam)), 3 * j);
+        this.pos.set(three(sub([last.p[0] + last.f[0] * x * wide, last.p[1] + last.f[1] * x * wide, floor + 0.15 - (last.p[0] ** 2 + last.p[1] ** 2) / (2 * RE)], cam)), 3 * j);
         this.a.set([x, q ? q.k : 0], 2 * j);
       }
     }
