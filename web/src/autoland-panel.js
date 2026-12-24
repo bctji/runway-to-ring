@@ -6,16 +6,27 @@
 // the time; under them the sink, the height and the propellant. Once down it shows how it was flown. What it reads and
 // where it stands are autoland-score.js's. MIT.
 
-import { AL_PH, DOT, STEPS, phaseLabel } from './autoland-hud.js';
+import { AL_PH, DOT, STEPS, fmtTime, phaseLabel } from './autoland-hud.js';
 import { DECIDE_OUT, FIX_OUT, GATE, arcOf, gateList, pathHeight, wheelView } from './autoland-math.js';
 import { goText, readings, through } from './autoland-score.js';
+import { along, held, heldText, slowed } from './autoland-way.js';
 import { DECK } from './deck-hud.js';
-import { AIR_TOP_M } from './ring-air.js';
 
 const INK = '#eef3f8', DIM = '#bccad8', LINE = 'rgba(170, 200, 230, 0.16)';
-// Each colour means one thing here: pink the path and what the guidance wants, blue what is measured, violet the weight, green
-// well, and amber only what is not.
-const CYAN = '#7cc7ff', PATH = '#ff7ad9', GREEN = '#6fe08a', AMBER = '#ffb35c', WEIGHT = '#bfa8ff', AIR = [150, 210, 255];
+// Each colour means one thing here: pink the path and what the guidance wants, blue what is measured, violet the weight, the pale
+// green-blue the way the autoland has solved, green well, and amber only what is not. Who holds the craft up: the wings the air's own
+// light, the drive its plume's blue, the small thrusters grey.
+const CYAN = '#7cc7ff', PATH = '#ff7ad9', GREEN = '#6fe08a', AMBER = '#ffb35c', WEIGHT = '#bfa8ff', SOLVED = '#8ff5e6';
+const HOLDS = { air: '#d3ecff', drive: '#3d7dff', rcs: '#8492a3' };
+// The air as dense as it is, from black where there is none to the brightness of a morning where it is whole: sigma is its density over
+// the floor's. The same on the scale and in the picture of the way.
+const SKY = [[0, [3, 5, 10]], [0.05, [9, 20, 42]], [0.25, [24, 66, 124]], [0.5, [52, 122, 196]], [0.75, [116, 184, 238]], [1, [212, 238, 255]]];
+export function airColour(sigma, alpha = 1) {
+  let i = 0;
+  while (i < SKY.length - 2 && SKY[i + 1][0] < sigma) i++;
+  const [a, ca] = SKY[i], [b, cb] = SKY[i + 1], f = Math.min(1, Math.max(0, (sigma - a) / (b - a)));
+  return `rgba(${ca.map((v, k) => Math.round(v + (cb[k] - v) * f)).join(', ')}, ${alpha})`;
+}
 const MONO = 'ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace', SANS = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 const GATES = gateList();
 
@@ -119,50 +130,94 @@ function drawPlan(g, r, s, c, drift) {
   g.restore();
 }
 
-// ---- the wheel -----------------------------------------------------------------------------------------------------------
-// air: sigma by height (ring-air.js's table); flown: how each gate was flown (0 ahead, 1 through, 2 outside); pitch: the
-// nose's angle up from level with the floor, rad.
-function drawWheel(g, r, al, R, { sigmaAt, flown, pitch }) {
+// ---- the scale of the air ------------------------------------------------------------------------------------------------------
+// Space at its top and the floor at its foot, as high as the air is deep, as bright at each height as the air there is dense; and the craft
+// sliding down it, with how much air there is where it is. air: { top, sigmaAt }; up: the craft's wheels over the floor, m; sigma: the
+// density at the craft over the floor's; flag: whether there is room for that beside it.
+function drawScale(g, r, { top, sigmaAt }, up, sigma, flag) {
+  const y = (h) => r.y + r.h * (1 - Math.min(1, Math.max(0, h / top))), n = Math.ceil(r.h);
+  g.save();
+  box(g, r.x, r.y, r.w, r.h, 4); g.clip();
+  for (let i = 0; i < n; i++) { g.fillStyle = airColour(sigmaAt(top * (1 - (i + 0.5) / n))); g.fillRect(r.x, r.y + (r.h * i) / n, r.w, r.h / n + 0.6); }
+  if (flag) {
+    g.strokeStyle = 'rgba(200, 220, 240, 0.35)'; g.lineWidth = 1;
+    for (let h = top / 6; h < top - 1; h += top / 6) { const q = y(h), long = Math.round(h / (top / 6)) % 2 === 0; poly(g, [[r.x + r.w - (long ? 7 : 4), q], [r.x + r.w, q]]); g.stroke(); }
+  }
+  g.restore();
+  g.strokeStyle = 'rgba(190, 215, 240, 0.4)'; g.lineWidth = 1; box(g, r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1, 4); g.stroke();
+  const cy = y(up), x = r.x + r.w + 1.5;
+  if (flag) {
+    if (cy > r.y + 24) label(g, 'SPACE', x + 6, r.y + 8, { size: 8.5, space: 0.4 });
+    if (cy < r.y + r.h - 22) label(g, '1 ATM', x + 6, r.y + r.h - 1, { size: 8.5, space: 0.4 });
+    const str = sigma <= 0 ? '0' : sigma < 0.0095 ? sigma.toFixed(3) : sigma.toFixed(2), fy = Math.min(r.y + r.h - 8, Math.max(r.y + 8, cy));
+    text(g, str, x + 6, fy + 5, { size: 14, colour: airColour(Math.max(0.62, sigma)) });
+  }
+  // the craft
+  g.fillStyle = INK; g.strokeStyle = 'rgba(4, 8, 14, 0.9)'; g.lineWidth = 1;
+  g.beginPath(); g.moveTo(x - 6, cy); g.lineTo(x + 3, cy - 5); g.lineTo(x + 3, cy + 5); g.closePath(); g.fill(); g.stroke();
+  g.strokeStyle = 'rgba(4, 8, 14, 0.75)'; g.lineWidth = 3.4; poly(g, [[r.x + 1, cy], [x - 5, cy]]); g.stroke();
+  g.strokeStyle = INK; g.lineWidth = 1.6; poly(g, [[r.x, cy], [x - 4, cy]]); g.stroke();
+}
+
+// ---- the way down ------------------------------------------------------------------------------------------------------------
+// The Ring from its side, to scale: the floor curving up behind the craft, the path down it, the air over it, the weight that grows as it
+// slows; and the way the autoland has solved from here to the touch, the ones it has given up fading behind it.
+// air: { top, sigmaAt }; flown: how each gate was flown (0 ahead, 1 through, 2 outside); pitch: the nose's angle up from level with
+// the floor, rad; ways: autoland-way.js's; t: the flight's clock.
+function drawWay(g, r, al, R, { air, flown, pitch, ways, t }) {
   const v = wheelView(R.left, al.height, r.w, r.h, { edge: r.h > 70 ? 13 : 9 }), at = (s, h) => { const p = v.at(s, h); return [r.x + p[0], r.y + p[1]]; };
   const line = (a, b, h, n) => arcOf(v, a, b, h, n).map(([x, y]) => [r.x + x, r.y + y]);
   g.save();
   box(g, r.x, r.y, r.w, r.h, 5);
-  g.fillStyle = 'rgba(2, 4, 8, 0.45)'; g.fill();
+  g.fillStyle = 'rgba(2, 4, 8, 0.72)'; g.fill();
   g.strokeStyle = LINE; g.lineWidth = 1; g.stroke();
   g.clip();
   const from = v.from, to = v.to, floor = line(from, to, 0);
-  // what is outside the wheel, below its floor; the whole wheel is a ring of it
-  const earth = g.createLinearGradient(0, r.y + r.h * 0.2, 0, r.y + r.h);
-  earth.addColorStop(0, 'rgba(86, 104, 124, 0.30)'); earth.addColorStop(1, 'rgba(40, 52, 66, 0.55)');
-  g.fillStyle = v.whole ? 'rgba(120, 142, 166, 0.55)' : earth;
-  poly(g, [...floor, ...line(from, to, v.whole ? -5 / v.k : -90 / v.k).reverse()], true); g.fill();
-  // the air, as dense as it is
-  const N = v.k * AIR_TOP_M < 6 ? 2 : 12;
+  // the air, layer on layer: as many as there is room to tell apart
+  const high = Math.min(air.top, (1.4 * r.h) / v.k), N = Math.max(3, Math.min(44, Math.round((v.k * high) / 2.2)));
   for (let i = 0; i < N; i++) {
-    const h0 = (AIR_TOP_M * i) / N, h1 = (AIR_TOP_M * (i + 1)) / N, a = sigmaAt((h0 + h1) / 2);
-    poly(g, [...line(from, to, h0), ...line(from, to, h1).reverse()], true);
-    g.fillStyle = `rgba(${AIR.join(', ')}, ${(0.36 * a).toFixed(3)})`; g.fill();
+    const h0 = (high * i) / N, h1 = (high * (i + 1)) / N + 0.4 / v.k, a = air.sigmaAt((h0 + h1) / 2);
+    if (a < 0.004) continue;
+    poly(g, [...line(from, to, h0, 30), ...line(from, to, h1, 30).reverse()], true);
+    g.fillStyle = airColour(a, (0.3 + 0.6 * a).toFixed(3)); g.fill();
   }
-  g.strokeStyle = 'rgba(214, 228, 242, 0.75)'; g.lineWidth = 1.4;
+  // what is outside the wheel, below its floor; the whole wheel is a ring of it
+  const under = g.createLinearGradient(0, r.y + r.h * 0.2, 0, r.y + r.h);
+  under.addColorStop(0, 'rgb(38, 47, 58)'); under.addColorStop(1, 'rgb(22, 28, 36)');
+  g.fillStyle = v.whole ? 'rgba(120, 142, 166, 0.55)' : under;
+  poly(g, [...floor, ...line(from, to, v.whole ? -5 / v.k : -90 / v.k).reverse()], true); g.fill();
+  g.strokeStyle = 'rgba(226, 238, 250, 0.85)'; g.lineWidth = 1.4;
   poly(g, floor); g.stroke();
   // the pad
   g.strokeStyle = GREEN; g.lineWidth = Math.max(2.5, 2.2 * v.k);
   poly(g, line(-Math.max(25, 5 / v.k), Math.max(25, 5 / v.k), 0, 6)); g.stroke();
-  // the path: what is flown of it dim
-  const s = Math.max(0, Math.min(al.toGo, FIX_OUT));
+  // the path: what is flown of it dim, and all of it thin where there is a way of the autoland's own to look at
+  const s = Math.max(0, Math.min(al.toGo, FIX_OUT)), way = ways && ways.way;
   g.strokeStyle = 'rgba(255, 122, 217, 0.30)'; g.lineWidth = 1.2;
   if (s < FIX_OUT - 5) { poly(g, line(s, FIX_OUT, null)); g.stroke(); }
-  g.strokeStyle = PATH; g.lineWidth = 1.6;
+  g.strokeStyle = way ? 'rgba(255, 122, 217, 0.55)' : PATH; g.lineWidth = way ? 1 : 1.6;
   if (s > 2) { poly(g, line(0, s, null)); g.stroke(); }
   GATES.forEach((q, i) => {
+    if (way && q.kind === 'gate' && !flown[i]) return;
     const [x, y] = at(q.s, q.h), [x1, y1] = at(q.s, q.h + 10), n = Math.hypot(x1 - x, y1 - y) || 1, half = Math.max(q.kind === 'gate' ? 3 : 5, (GATE.h / 2) * v.k);
     g.strokeStyle = flown[i] === 1 ? 'rgba(111, 224, 138, 0.9)' : flown[i] === 2 ? AMBER : q.kind === 'gate' ? 'rgba(255, 122, 217, 0.75)' : INK;
     g.lineWidth = q.kind === 'gate' ? 1 : 1.4;
     poly(g, [[x - ((x1 - x) / n) * half, y - ((y1 - y) / n) * half], [x + ((x1 - x) / n) * half, y + ((y1 - y) / n) * half]]); g.stroke();
   });
+  // the ways solved: given up, fading; and the one flown now, bright, brighter for a moment when it is new
+  if (way) {
+    const draw = (w, n = 44) => poly(g, along(w, t, n).map((p) => at(p.s, p.h)));
+    for (const old of ways.ghosts(t)) { g.strokeStyle = SOLVED; g.globalAlpha = 0.34 * old.share; g.lineWidth = 1; draw(old.way, 24); g.stroke(); }
+    const fresh = Math.max(0, 1 - (t - way.taken) / 0.35), end = way.rows[way.rows.length - 1], [ex, ey] = at(end.s, 0);
+    g.globalAlpha = 1; g.strokeStyle = SOLVED; g.lineWidth = 2 + 0.9 * fresh; g.shadowColor = SOLVED; g.shadowBlur = 3 + 6 * fresh;
+    draw(way); g.stroke();
+    g.shadowBlur = 0;
+    g.lineWidth = 1.5; poly(g, [[ex, ey - 9], [ex, ey]]); g.stroke();                        // where it comes down
+    g.fillStyle = SOLVED; poly(g, [[ex, ey - 1], [ex - 3.2, ey - 7], [ex + 3.2, ey - 7]], true); g.fill();
+  }
   // the craft, where it is and as it is pitched, and its weight
   const [cx, cy] = at(al.toGo, al.height), [ux, uy] = at(al.toGo, al.height + 10), un = Math.hypot(ux - cx, uy - cy) || 1, up = [(ux - cx) / un, (uy - cy) / un], fore = [-up[1], up[0]];
-  const len = R.pull.value * 30;
+  const len = R.pull.value * 26;
   if (len > 2) {
     const tip = [cx - up[0] * (len + 5), cy - up[1] * (len + 5)];
     g.strokeStyle = WEIGHT; g.fillStyle = WEIGHT; g.lineWidth = 2;
@@ -174,22 +229,64 @@ function drawWheel(g, r, al, R, { sigmaAt, flown, pitch }) {
   g.fillStyle = INK; g.strokeStyle = 'rgba(4, 8, 14, 0.9)'; g.lineWidth = 1.2;
   poly(g, [craft(1, 0.02), craft(0.35, 0.15), craft(-0.45, 0.16), craft(-0.85, 0.42), craft(-0.98, 0.42), craft(-0.9, 0.0), craft(-0.9, -0.1), craft(0.5, -0.11)], true);
   g.fill(); g.stroke();
-  // once there is room for the word, where the air begins, and the point where it is decided; and the scale, which changes on
-  // the way in: a length of floor in round metres
-  if (AIR_TOP_M * v.k > 15) {
-    g.strokeStyle = 'rgba(150, 210, 255, 0.55)'; g.lineWidth = 1; g.setLineDash([3, 3]);
-    poly(g, line(from, to, AIR_TOP_M)); g.stroke(); g.setLineDash([]);
-    const y = at(from * 0.6, AIR_TOP_M)[1];
-    if (y > r.y + 4) label(g, 'AIR', r.x + r.w - 7, y + 12, { colour: 'rgba(170, 220, 255, 0.95)', size: 9.5, align: 'right' });
+  // where the air begins, while that is in the picture; the decision point by name; and the scale, which changes on the way in: a length
+  // of floor in round metres
+  if (air.top * v.k > 15 && !v.whole) {
+    g.strokeStyle = 'rgba(150, 210, 255, 0.4)'; g.lineWidth = 1; g.setLineDash([3, 3]);
+    poly(g, line(from, to, air.top)); g.stroke(); g.setLineDash([]);
   }
-  if (s > DECIDE_OUT + 60 && s < 2600) { const [x, y] = at(DECIDE_OUT, pathHeight(DECIDE_OUT)); label(g, 'DECIDE', x + 5, y - 9, { size: 8.5, colour: 'rgba(214, 226, 238, 0.8)' }); }
+  if (s > DECIDE_OUT + 60 && s < 2600) { const [x, y] = at(DECIDE_OUT, pathHeight(DECIDE_OUT)); label(g, 'DECIDE', x + 5, y - 9, { size: 8.5, colour: 'rgba(226, 236, 246, 0.85)' }); }
   if (!v.whole) {
-    const m = [10, 20, 50, 100, 200, 500, 1000, 2000].filter((q) => q * v.k < r.w * 0.24).pop() || 10, x1 = r.x + r.w - 8, x0 = x1 - m * v.k, y = r.y + 8;
-    g.strokeStyle = 'rgba(214, 226, 238, 0.7)'; g.lineWidth = 1;
+    const m = [10, 20, 50, 100, 200, 500, 1000, 2000].filter((q) => q * v.k < r.w * 0.22).pop() || 10, x1 = r.x + r.w - 8, x0 = x1 - m * v.k, y = r.y + 8;
+    g.strokeStyle = 'rgba(226, 236, 246, 0.7)'; g.lineWidth = 1;
     poly(g, [[x0, y - 3], [x0, y], [x1, y], [x1, y - 3]]); g.stroke();
     label(g, m < 1000 ? `${m} m` : `${m / 1000} km`, x0 - 5, y + 2, { size: 9, font: MONO, space: 0, weight: 500, align: 'right' });
   } else label(g, 'THE WHEEL,', r.x + 9, r.y + 16, { size: 8.5 }) && label(g, 'FROM ITS SIDE', r.x + 9, r.y + 28, { size: 8.5 });
   if (v.whole) { const [hx, hy] = at(0, 5000); g.strokeStyle = 'rgba(200, 220, 240, 0.5)'; g.lineWidth = 1; g.beginPath(); g.arc(hx, hy, 2.2, 0, 7); g.stroke(); }   // the hub
+  g.restore();
+}
+
+// ---- who holds it up ------------------------------------------------------------------------------------------------------------
+// The shares of what holds the craft up, by the way left to the pad: the drive's from the foot, the small thrusters' over it, the wings'
+// from the top, so that the wings come down into the picture as they take the craft and go up out of it again. What is to come is blank.
+// at: autoland-way.js's HeldBy's; now: held()'s; s: the way left.
+function drawHeld(g, r, at, now, s) {
+  const X = (q) => r.x + r.w * Math.min(1, Math.max(0, 1 - q / FIX_OUT)), Y = (f) => r.y + r.h * (1 - f), x = X(s);
+  g.save();
+  box(g, r.x, r.y, r.w, r.h, 5);
+  g.fillStyle = 'rgba(124, 199, 255, 0.05)'; g.fill();
+  g.strokeStyle = LINE; g.lineWidth = 1; g.stroke();
+  g.clip();
+  const pts = now ? [...at, { s, air: now.air, drive: now.drive, rcs: now.rcs }] : at;
+  const band = (lo, hi, colour) => { if (pts.length < 2) return; g.fillStyle = colour; poly(g, [...pts.map((p) => [X(p.s), Y(lo(p))]), ...pts.map((p) => [X(p.s), Y(hi(p))]).reverse()], true); g.fill(); };
+  band(() => 0, (p) => p.drive, HOLDS.drive);
+  band((p) => p.drive, (p) => p.drive + p.rcs, HOLDS.rcs);
+  band((p) => p.drive + p.rcs, () => 1, HOLDS.air);
+  g.strokeStyle = 'rgba(200, 220, 240, 0.14)'; g.lineWidth = 1;
+  for (const f of [0.25, 0.5, 0.75]) { poly(g, [[r.x, Y(f)], [r.x + r.w, Y(f)]]); g.stroke(); }
+  if (now) {
+    g.strokeStyle = INK; g.lineWidth = 1.5; poly(g, [[x, r.y], [x, r.y + r.h]]); g.stroke();
+    // the names and the shares, on the side with room, each by its own band; close together, moved apart
+    const right = x < r.x + r.w * 0.5, tx = right ? x + 6 : x - 6, align = right ? 'left' : 'right', rows = [];
+    if (now.air > 0.04) rows.push([Y(1 - now.air / 2), 'WINGS', now.air, HOLDS.air, '#0b1a2c']);
+    if (now.drive > 0.04) rows.push([Y(now.drive / 2), 'DRIVE', now.drive, HOLDS.drive, '#ffffff']);
+    rows.forEach((q) => { q[0] = Math.min(r.y + r.h - 4, Math.max(r.y + 11, q[0] + 4)); });
+    if (rows.length === 2 && rows[1][0] - rows[0][0] < 12) { const mid = (rows[0][0] + rows[1][0]) / 2; rows[0][0] = Math.max(r.y + 11, mid - 6); rows[1][0] = rows[0][0] + 12; }
+    for (const [y, name, f, colour, onIt] of rows) {
+      const c = right ? (colour === HOLDS.drive ? '#8db4ff' : colour) : onIt, pc = `${Math.round(f * 100)}`;
+      if (right) { const w = text(g, pc, tx, y, { size: 11, colour: c }); label(g, name, tx + w + 4, y, { size: 8.5, colour: c, space: 0.4 }); }
+      else { const w = label(g, name, tx, y, { size: 8.5, colour: c, align, space: 0.4 }); text(g, pc, tx - w - 4, y, { size: 11, colour: c, align }); }
+    }
+  }
+  g.restore();
+}
+// The same in one bar, for a line: what holds it up, or slows it.
+function drawShares(g, x, y, w, name, of) {
+  const lw = label(g, name, x, y, { size: 8.5, space: 0.4 }), bx = x + 60, bw = w - 60;
+  void lw;
+  g.save(); box(g, bx, y - 6.5, bw, 6, 2); g.clip();
+  g.fillStyle = 'rgba(170, 200, 230, 0.16)'; g.fillRect(bx, y - 6.5, bw, 6);
+  if (of) { let at = bx; for (const [k, colour] of [['drive', HOLDS.drive], ['rcs', HOLDS.rcs], ['air', HOLDS.air]]) { g.fillStyle = colour; g.fillRect(at, y - 6.5, bw * of[k], 6); at += bw * of[k]; } }
   g.restore();
 }
 
@@ -240,7 +337,7 @@ function drawHead(g, w, R, al, { hand, flash, warp, tight = false, names = true 
 
 const kg = (v) => Math.round(v).toLocaleString('en'), metres = (h) => `${h < 100 ? h.toFixed(1) : h.toFixed(0)} m`;
 // Which way a wind blows, by the craft's own nose, up the panel.
-function drawWay(g, x, y, way) {
+function drawAim(g, x, y, way) {
   const at = (f, r) => [x + f * Math.sin(way) + r * Math.cos(way), y - f * Math.cos(way) + r * Math.sin(way)];
   g.strokeStyle = CYAN; g.fillStyle = CYAN; g.lineWidth = 1.5;
   poly(g, [at(-5.5, 0), at(2, 0)]); g.stroke();
@@ -251,7 +348,7 @@ function drawFoot(g, w, y, R) {
   const put = (name, value) => { x += label(g, name, x, y, { size: 9.5 }) + 5; x += text(g, value, x, y, { size: 11, weight: 500 }) + 14; };
   put('HEIGHT', metres(R.height));
   put('SINK', `${Math.abs(R.sink).toFixed(1)} m/s`);
-  if (R.wind) { const at = x; put('WIND', `  ${R.wind.text}`); drawWay(g, at + 40, y - 4, R.wind.way); }
+  if (R.wind) { const at = x; put('WIND', `  ${R.wind.text}`); drawAim(g, at + 40, y - 4, R.wind.way); }
   const left = R.prop.left > 0 ? `${kg(R.prop.used)} kg used, ${kg(R.prop.left)} left once down` : `${kg(R.prop.used)} kg used: not enough to get down`;
   const vw = text(g, left, w - 14, y, { size: 11, align: 'right', weight: 500, colour: R.prop.ok ? INK : AMBER });
   label(g, 'PROPELLANT', w - 14 - vw - 6, y, { size: 9.5, align: 'right' });
@@ -327,31 +424,64 @@ export class Panel {
     drawHead(g, w, R, al, { hand: more.hand, flash: Math.min(1, this.flash * 2), warp: more.warp, tight: !wide, names: wide || tall });
     const over = R.phase >= AL_PH.hover && R.phase <= AL_PH.landed;
     const gate = (r) => (over ? drawPlan(g, r, al.toGo, al.loc, more.drift) : drawGate(g, r, R, more.cue));
-    const wheel = (r) => drawWheel(g, r, al, R, more);
+    const wheel = (r) => drawWay(g, r, al, R, more);
     // where it is from the path, under the gate: for a person flying, which way to go; over the pad, from its middle
     const off = (x, y, size) => label(g, over ? `${Math.hypot(al.toGo, al.loc).toFixed(1)} m off pad centre` : !R.meets ? R.felt : more.hand ? goText(al) : R.off, x, y, { font: MONO, size, space: 0, weight: 500, align: 'center', colour: over || !R.meets ? DIM : !R.gate.ok ? AMBER : more.hand && goText(al) !== 'on the path' ? PATH : DIM });
     const speed = (r, big) => drawNumber(g, r, 'SPEED', R.speed.text, 'm/s', R.speed.share, { ref: R.speed.ref, ok: R.speed.ok, big });
     const weight = (r, big) => drawNumber(g, r, 'WEIGHT', R.pull.value.toFixed(2), 'g', R.pull.share, { colour: WEIGHT, ticks: 4, big });
-    const air = (r, big, under) => drawNumber(g, r, 'AIR', R.air.text, '%', R.air.sigma, { colour: `rgb(${AIR.join(', ')})`, under: under ? R.air.under : '', dim: !(R.air.sigma > 0), big });
+    const air = (r, big, under) => drawNumber(g, r, 'AIR', R.air.text, '%', R.air.sigma, { colour: airColour(Math.max(0.6, R.air.sigma)), under: under ? R.air.under : '', dim: !(R.air.sigma > 0), big });
+    // for the autoland, who holds the craft up; for a person, or a core that does not say, the gate to fly through
+    const now = held(al), shares = !more.hand && now !== null, { air: sky } = more, up = R.height, solves = more.ways && more.ways.way;
+    const touch = () => {   // the touch as it is foreseen, and how it is come by
+      if (!solves || R.phase === AL_PH.landed) return null;
+      return [`${fmtTime(al.touchT)}, ${Math.hypot(al.touchS, al.touchC).toFixed(1)} m off, ${al.touchSink.toFixed(2)} m/s`, `${Math.round(al.solveN)}`];
+    };
     if (wide) {
-      const nw = 178, gw = 124, top = 53, nx = w - 14 - nw;
-      gate({ x: 14, y: top, w: gw, h: gw / 2 });
-      off(14 + gw / 2, top + gw / 2 + 15, 10);
-      wheel({ x: 14 + gw + 14, y: top - 2, w: w - 28 - gw - nw - 32, h: h - top - 25 });
-      speed({ x: nx, y: top - 5, w: nw, h: 29 }, 16);
-      weight({ x: nx, y: top + 25, w: nw, h: 29 }, 16);
-      air({ x: nx, y: top + 55, w: nw, h: 29 }, 16, true);
+      const nw = Math.min(160, w * 0.235), cw = Math.min(150, w * 0.215), top = 52, ph = h - top - 42, wx = 86, ww = w - wx - 14 - cw - 14 - nw - 14, cx = wx + ww + 14, nx = w - 14 - nw, base = top + ph + 15;
+      drawScale(g, { x: 14, y: top, w: 26, h: ph }, sky, up, R.air.sigma, true);
+      wheel({ x: wx, y: top, w: ww, h: ph });
+      if (shares) {
+        drawHeld(g, { x: cx, y: top, w: cw, h: ph - 20 }, more.heldBy.at, now, Math.max(0, al.toGo));
+        drawShares(g, cx, top + ph - 1, cw, 'SLOWED BY', slowed(al));
+        label(g, 'HELD UP BY', cx, base, { size: 8.5, space: 0.4 });
+        text(g, heldText(now), cx + 60, base, { size: 10.5, font: SANS, weight: 500 });
+      } else {
+        const gw = Math.min(cw, (ph - 26) * 2);
+        gate({ x: cx + (cw - gw) / 2, y: top, w: gw, h: gw / 2 });
+        off(cx + cw / 2, top + gw / 2 + 15, 10);
+        if (now) drawShares(g, cx, base, cw, 'HELD UP BY', now);
+      }
+      const told = touch();
+      if (told) {
+        let x = 14 + label(g, 'TOUCH IN', 14, base, { size: 8.5, colour: SOLVED, space: 0.4 }) + 5;
+        x += text(g, told[0], x, base, { size: 10.5, weight: 500 }) + 12;
+        const sw = text(g, told[1], wx + ww, base, { size: 10.5, weight: 500, align: 'right' });
+        if (wx + ww - sw - 50 > x) label(g, 'SOLVED', wx + ww - sw - 5, base, { size: 8.5, colour: SOLVED, align: 'right', space: 0.4 });
+      }
+      speed({ x: nx, y: top - 4, w: nw, h: 30 }, 16);
+      weight({ x: nx, y: top + 28, w: nw, h: 30 }, 16);
+      air({ x: nx, y: top + 60, w: nw, h: 30 }, 16, nw > 150);
       drawFoot(g, w, h - 10, R);
     } else {
-      const top = tall ? 44 : 36, y = h - 42, gh = tall ? 56 : Math.min(58, y - top - 4), gw = gh * 2, cols = (w - 28 - (tall ? 24 : 20)) / 3, step = cols + (tall ? 12 : 10), big = tall ? 14 : 12.5;
-      gate({ x: 14, y: top, w: gw, h: gh });
-      wheel({ x: 14 + gw + 10, y: top, w: w - 28 - gw - 10, h: gh });
-      if (tall) {   // a line for the height and the sink, which a phone's screen has nowhere else
-        off(14 + gw / 2, top + gh + 13, 9.5);
-        const v = `${Math.abs(R.sink).toFixed(1)} m/s`, vw = text(g, v, w - 14, top + gh + 13, { size: 10.5, align: 'right', weight: 500 }), sx = w - 14 - vw - 5, sw = label(g, 'SINK', sx, top + gh + 13, { size: 9, align: 'right' });
-        const hx = sx - sw - 14, hw = text(g, metres(R.height), hx, top + gh + 13, { size: 10.5, align: 'right', weight: 500 });
-        label(g, 'HEIGHT', hx - hw - 5, top + gh + 13, { size: 9, align: 'right' });
-        if (R.wind) { const wx = 14 + gw + 2 + label(g, 'WIND', 14 + gw + 2, top + gh + 13, { size: 9 }); drawWay(g, wx + 9, top + gh + 9, R.wind.way); text(g, R.wind.text.replace(' m/s', ''), wx + 18, top + gh + 13, { size: 10, weight: 500 }); }
+      const top = tall ? 44 : 36, y = h - 42, gh = tall ? 53 : Math.min(58, y - top - 4), gw = shares ? Math.min(112, gh * 2) : gh * 2, cols = (w - 28 - (tall ? 24 : 20)) / 3, step = cols + (tall ? 12 : 10), big = tall ? 14 : 12.5;
+      drawScale(g, { x: 14, y: top, w: 14, h: gh }, sky, up, R.air.sigma, false);
+      wheel({ x: 37, y: top, w: w - 51 - gw - 9, h: gh });
+      const cx = w - 14 - gw;
+      if (shares) drawHeld(g, { x: cx, y: top, w: gw, h: gh }, more.heldBy.at, now, Math.max(0, al.toGo)); else gate({ x: cx, y: top, w: gw, h: gh });
+      if (tall) {   // two lines for what a phone's screen has nowhere else: the height and the sink, the wind; and where it is from the path, or the touch to come
+        const l1 = top + gh + 12, l2 = l1 + 13;
+        let x = 14 + label(g, 'HEIGHT', 14, l1, { size: 9 }) + 5;
+        x += text(g, metres(R.height), x, l1, { size: 10.5, weight: 500 }) + 12;
+        x += label(g, 'SINK', x, l1, { size: 9 }) + 5;
+        x += text(g, `${Math.abs(R.sink).toFixed(1)} m/s`, x, l1, { size: 10.5, weight: 500 }) + 12;
+        if (R.wind) { x += label(g, 'WIND', x, l1, { size: 9 }) + 9; drawAim(g, x, l1 - 4, R.wind.way); text(g, R.wind.text.replace(' m/s', ''), x + 9, l1, { size: 10, weight: 500 }); }
+        const told = touch();
+        if (told) {
+          const lw = label(g, 'TOUCH IN', 14, l2, { size: 9, colour: SOLVED }) + 5;
+          text(g, told[0], 14 + lw, l2, { size: 10.5, weight: 500 });
+          const sw = text(g, told[1], w - 14, l2, { size: 10.5, weight: 500, align: 'right' });
+          label(g, 'SOLVED', w - 14 - sw - 5, l2, { size: 9, colour: SOLVED, align: 'right' });
+        } else off(14 + 60, l2, 9.5);
       }
       speed({ x: 14, y, w: cols, h: 36 }, big);
       weight({ x: 14 + step, y, w: cols, h: 36 }, big);
