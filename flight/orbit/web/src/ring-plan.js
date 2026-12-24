@@ -149,13 +149,34 @@ export function radiators() {
   return out;
 }
 
+// A member half metres to each side of its line, seen from where a pixel is px metres wide: how far to each side it is drawn, and
+// the share of what is behind it that it hides then. The two together never change how much of the picture it takes (ring-thin.js).
+export const LEAST_PX = 1.15;   // pixels: the narrowest a member is drawn (chosen: under one, some of its length falls between them)
+export function drawn(half, px, least = LEAST_PX) {
+  const wide = Math.max(1, (0.5 * least * px) / half);
+  return { half: half * wide, cover: 1 / wide };
+}
+
+// Whether figures on the hull are read spinward (1) or the other way (-1) by someone outside who has their tops up: n the way the
+// face looks and top the way the figures' tops point, both as they stand at angle 0, [0, 0, 1], where spinward is +x.
+export const reads = (n, top) => Math.sign(top[1] * n[2] - top[2] * n[1]);
+
+const RUN_S = 12;   // s: how long the open Ring's running light takes round the rim (chosen)
+
 // Lights: { p, c (linear, brighter than white where they should glow), size (px), blink: [period s,
 // phase, duty] or null, night: lit only out of the Sun }. `spin`: the lights on what turns; `still`:
 // on the solar mast, which does not. open: in the open world, which has no bulkheads to carry any.
 export function lights(settings, open = false) {
   const spin = [], still = [];
   const add = (list, p, c, size, blink = null, night = false) => list.push({ p, c, size, blink, night });
-  const radii = [RING.rim + 6, RING.hull - 6, RING.roof, RING.floor - 60, RING.floor - 160].slice(0, settings.lightRings);
+  // The open Ring is lit by what is in it. On its rims there is a lamp to each ten degrees, red on the port's side and green on the
+  // other, and one white flash that runs round each, spinward, in RUN_S seconds: which way the wheel turns, from as far as it is seen.
+  for (const side of open ? [-1, 1] : []) for (let j = 0; j < 36; j++) {
+    const a = (j / 36) * TAU, p = at(RING.rim + 5, a, side * (HALF - 8));
+    add(spin, p, SIDE_COLOURS[side].map((v) => v * 4), 1.6);
+    add(spin, at(RING.rim + 3, a, side * (HALF - 8)), [16, 17, 19], 2.4, [RUN_S, 1 - j / 36, 0.045]);
+  }
+  const radii = open ? [] : [RING.rim + 6, RING.hull - 6, RING.roof, RING.floor - 60, RING.floor - 160].slice(0, settings.lightRings);
   for (const side of [-1, 1]) {
     radii.forEach((r, i) => {
       for (let j = 0; j < settings.lights; j++) {
@@ -167,7 +188,7 @@ export function lights(settings, open = false) {
     });
   }
   // along each spoke's chords, and a beacon at each end
-  const every = settings.struts ? 220 : 440;
+  const every = settings.struts && !open ? 220 : 440;
   for (let k = 0; k < RING.spokes; k++) {
     const a = spokeAngle(k), e = round(a), h = RING.spoke / 2 + 2;
     for (let r = COLLAR.r + every; r < RING.roof - 50; r += every) {
