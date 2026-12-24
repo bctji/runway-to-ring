@@ -36,7 +36,17 @@ Vec3 wayOf(const Moment& m, double pitchDeg, double headingDeg, double siteLat) 
 Desk::Desk(Link* link, const Options& options) : link_(link), options_(options), sketch_(options.sketch), air_(airTable()) {
     guard_ = options.guard;
     free_ = options.freeHands;
-    ask(command(options_.start));
+    few_ = options.guest;
+    if (options_.guest) begin(options_.place); else ask(command(options_.start));
+}
+
+void Desk::begin(const Place& p) {
+    options_.place = p;
+    options_.start.lat = p.lat;   // the site's axes are this place's from now on
+    options_.start.lon = p.lon;
+    options_.start.hdg = p.hdg;
+    ask(command(p), Asked::Begin);
+    expect_ = OC_AUTO_OFF;
 }
 
 bool Desk::ask(const Command& c, Asked what, int detail) {
@@ -46,7 +56,7 @@ bool Desk::ask(const Command& c, Asked what, int detail) {
     if (c.call == Call::Auto) expect_ = (int)c.a[0];
     if (c.call == Call::Auto && expect_ != OC_AUTO_OFF) crew_ = expect_;
     if (c.call == Call::Start) crew_ = OC_AUTO_CREW;
-    if (c.call == Call::Start || c.call == Call::Scene) {   // a flight starts without the guard and with calm hands: asked for in the same breath, before a step is flown
+    if (c.call == Call::Start || c.call == Call::Scene || c.call == Call::Begin) {   // a flight starts without the guard and with calm hands: asked for in the same breath, before a step is flown
         if (guard_) { next_.add(command(Call::Guard, 1)); ++sent_; }
         if (free_) { next_.add(command(Call::Hands, OC_HANDS_FREE)); ++sent_; }
         toldFree_ = false;
@@ -178,7 +188,30 @@ void Desk::handOver() {
 
 // ---- the keys ----
 
+// A hint without what it says of this game's own crews: its parts stand between dots.
+std::string Desk::forGuests(const std::string& hint) {
+    const std::string dot = T_DOT;
+    std::string out;
+    for (size_t from = 0; from <= hint.size();) {
+        size_t to = hint.find(dot, from);
+        if (to == std::string::npos) to = hint.size();
+        const std::string part = hint.substr(from, to - from);
+        if (!part.empty() && part.find("crew") == std::string::npos && part.find("Space") == std::string::npos) out += (out.empty() ? "" : dot) + part;
+        from = to + dot.size();
+    }
+    return out;
+}
+
+bool Desk::forGuests(Press p) {
+    switch (p) {
+    case Press::Gear: case Press::Brake: case Press::Guard: case Press::Hands: case Press::NextView: case Press::Numbers: case Press::Full: case Press::Cut:
+    case Press::Vectoring: case Press::Restart: case Press::Help: case Press::SaveTape: return true;
+    default: return false;
+    }
+}
+
 void Desk::press(Press p) {
+    if (options_.guest && !forGuests(p)) return;
     wordsIn_ = 0;   // what a key did shows in the next frame
     // what only changes what is shown
     switch (p) {
@@ -493,6 +526,7 @@ void Desk::flightTakes(Press p) {
     }
     case Press::NextScene: sceneTries_ = 0; nextScene(scene_); break;
     case Press::Restart:
+        if (options_.guest) { begin(options_.place); break; }
         if (scene_ != OC_SCENE_RUNWAY) { scene(scene_); break; }   // at the start point last chosen
         toRunway();
         say("Back on 17C");
@@ -597,6 +631,17 @@ void Desk::answered(const Pending& p, int yes) {
             say(std::string("Start: ") + sceneName(p.detail));
         } else if (++sceneTries_ < OC_SCENE_COUNT) nextScene(p.detail);
         else say(std::string("Not built yet: a start ") + sceneName(p.detail));
+        break;
+    case Asked::Begin:
+        pic_.refused = !yes;
+        if (!yes) { say("It cannot begin there: too low, or too slow to be held up"); break; }
+        hands_ = found();
+        clock_.settle();
+        look_ = Look{};
+        look_.el = 0.16;
+        look_.dist = 62;
+        help_ = false;
+        say("The spaceplane is yours. H: the keys");
         break;
     case Asked::World:
         say(worldText(p.detail == OC_WORLD_OPEN, yes != 0, s));
@@ -714,7 +759,7 @@ const Picture& Desk::frame(double seconds, const Sticks& sticks) {
     // while a start point is being fetched, which can take the core a few frames: a flight begins where its scene puts it.
     double part = 1;
     bool fetching = false;
-    for (const Pending& p : pending_) fetching = fetching || p.what == Asked::Scene;
+    for (const Pending& p : pending_) fetching = fetching || p.what == Asked::Scene || p.what == Asked::Begin;
     if (fetching) {
         clock_.settle();
         next_.steps = 0;
@@ -747,6 +792,8 @@ const Picture& Desk::frame(double seconds, const Sticks& sticks) {
     const bool had = any_;
     const unsigned long long last = frame_.id;
     any_ = link_->latest(&frame_, id_, options_.patience);
+    if (options_.guest) for (Snapshot* s : {&frame_.before, &frame_.now})   // there is no Ring: nothing here is to find itself near one
+        s->out[OC_RING_RANGE] = s->out[OC_PORT_RANGE] = s->dock[OC_DOCK_RANGE] = s->deck[OC_DECK_HEIGHT] = 1e12;
     if (any_ && (!had || frame_.id != last)) {
         size_t done = 0;
         while (done < outstanding_.size() && outstanding_[done].id <= frame_.id) ++done;
@@ -817,7 +864,10 @@ void Desk::draw(double seconds, double f) {
     else { c = chase(m, look_, &heading_); place = 5; }
     eyes(m, &c);
 
-    if (options_.still == Still::Near) {
+    if (options_.still == Still::Craft) {
+        p.zero = m.craft;
+        place += 10;
+    } else if (options_.still == Still::Near) {
         // a twentieth past each edge before the way back is taken, so that nothing sits on one and flickers
         const int stood = place_ / 10;
         const double ring = length(m.craft - m.ring.centre), field = length(m.craft);
@@ -841,6 +891,8 @@ void Desk::draw(double seconds, double f) {
     p.lens = lens_;
     p.camera = toWorld(c, p.zero);
     p.height = heightOf(c.eye);
+    p.where = whereIs(m.craft, options_.start.lat, options_.start.lon);
+    p.level = levelAt(p.where, m.craft, p.zero);
     p.craft = {toWorld(m.craft, p.zero), craftToWorld(m.turn)};
     p.craftShown = p.walking || view_ != View::Cockpit;
     p.gearDown = s.out[OC_GEAR] > 0.5;
@@ -873,6 +925,7 @@ void Desk::draw(double seconds, double f) {
 
     p.view = view_;
     p.actuators = motion_.step(s);
+    p.brakes = std::fmax(motion_.brakeHeat(0), motion_.brakeHeat(1));
     if (flier() == OC_AUTO_OFF && !p.walking) {   // a person's own hands are on them
         p.actuators.stick[0] = hands_.pitch;
         p.actuators.stick[1] = hands_.roll;
@@ -898,11 +951,12 @@ void Desk::draw(double seconds, double f) {
         p.status = status(s, at);
         if (frame_.playing == Playing::Replaying) p.status = {"TAPE" T_DOT + p.status.line, num(100.0 * (double)frame_.tapeAt / (double)std::max(1LL, frame_.tapeEnd), 0) + " % of it flown" T_DOT "any key of the flight takes over"};
         p.lines = readouts(s, at);
+        if (options_.guest) p.status.hint = forGuests(p.status.hint);
     }
     p.help.clear();
     if (help_) {
         int n;
-        const HelpRow* rows = helpRows(&n);
+        const HelpRow* rows = options_.guest ? guestHelpRows(&n) : helpRows(&n);
         for (int i = 0; i < n; ++i) {
             std::string keys = rows[i].keys;
             if (keys.size() < 20) keys.append(20 - keys.size(), ' ');
@@ -929,8 +983,9 @@ void Desk::mark(const Moment& m) {
         if (s.out[OC_QBAR] < 400) v = v + cross(Vec3{0, turn * std::cos(la), turn * std::sin(la)}, m.craft - EARTH_CENTRE);
     }
     if (length(v) > 0.5 && (ringNear || s.out[OC_TAS] > 5)) p.way = at(m.craft + unit(v) * away);
-    if (inSight(m.craft, m.ring.centre, -10000)) p.station = at(m.ring.centre);
     p.nose = at(m.craft + m.body.fwd * away);
+    if (options_.guest) return;   // nothing else of this game's is there
+    if (inSight(m.craft, m.ring.centre, -10000)) p.station = at(m.ring.centre);
     if (s.out[OC_FD_VALID] > 0.5 && flier() == OC_AUTO_OFF)
         p.director = at(m.craft + wayOf(m, s.out[OC_FD_PITCH_DEG], s.out[OC_FD_HDG_DEG], options_.start.lat) * away);
     if (s.dock[OC_DOCK_RANGE] < 5000 && !(s.dock[OC_DOCK_DOCKED] > 0.5)) p.port = at(m.ring.out({0, -OC_HUB_PORT_M, 0}));

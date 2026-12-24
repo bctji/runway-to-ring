@@ -99,11 +99,29 @@ const HelpRow HELP[] = {
     {"H", "this help"},
 };
 
+const HelpRow GUEST[] = {
+    {"W S / up, down", "nose down / up"},
+    {"A D / left, right", "roll left / right"},
+    {"Q E", "rudder (nose wheel on the ground)"},
+    {"= -", "throttle up / down, held;  Z full, X cut"},
+    {"V", "outside / in the cockpit"},
+    {"mouse, wheel", "look round, zoom"},
+    {"G  B", "gear;  brakes"},
+    {"N", "thrust vectoring on / off: the stick turns the craft on its own thrust"},
+    {"Shift-F", "free hands, or calm: calm holds a pitch and a bank, and will not loop, roll over or stall"},
+    {"Shift-G", "the guard on / off: it does not let you fly into the ground"},
+    {"I K  J L  U M", "small thrusters, for over the air: fore/aft, left/right, up/down"},
+    {"'", "the numbers: every one, or the few you fly by"},
+    {"Backspace", "begin again"},
+    {"H", "this help"},
+};
+
 }   // namespace
 
 const PressKey* pressKeys(int* count) { *count = sizeof PRESSES / sizeof PRESSES[0]; return PRESSES; }
 const AxisKey* axisKeys(int* count) { *count = sizeof AXES / sizeof AXES[0]; return AXES; }
 const HelpRow* helpRows(int* count) { *count = sizeof HELP / sizeof HELP[0]; return HELP; }
+const HelpRow* guestHelpRows(int* count) { *count = sizeof GUEST / sizeof GUEST[0]; return GUEST; }
 
 Press withShift(Press p) {
     for (const PressKey& plain : PRESSES) if (plain.what == p && !plain.shift)

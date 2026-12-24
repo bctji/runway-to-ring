@@ -123,6 +123,18 @@ function nodesOf(L, S, state, plain) {
   });
 }
 const ABOUT = { axes: 'x forward, y up, z to the right wing', unit: 'm', origin: 'the centre of mass', moves: 'each node\'s extras say where its hinge is in the craft\'s frame, and what turns or slides it: rig.json explains them' };
+/** The craft for the plugin's own reader (Bridge/Shapes.h, readGlb): a node to each part, its corners where they stand in the craft's frame as it
+ *  is drawn, for the plugin moves each part by its whole matrix (Bridge/Rig.h). No pictures are named: the materials are found by their names. */
+export function flatGlb(L, S) {
+  const nodes = nodesOf(L, S, S.REST, false).map((n) => {
+    const h = n.extras.hinge;
+    return { name: n.name, parent: null, translation: [0, 0, 0], rotation: null, faces: n.faces.map((f) => ({ ...f, position: f.position.map((v, i) => v + h[i % 3]) })) };
+  });
+  const colours = { skin: [0.62, 0.62, 0.6], works: [0.09, 0.09, 0.095], glass: [0.004, 0.006, 0.008], screens: [0.02, 0.05, 0.08] };   // the average of each, for an engine that has not made the paint yet
+  const materials = Object.fromEntries(['skin', 'works', ...Object.values(GLOWS), 'screens', 'glass'].map((n) => [n, { pbrMetallicRoughness: { baseColorFactor: [...(colours[n] ?? colours.works), n === 'glass' ? 0.55 : 1], metallicFactor: 0, roughnessFactor: 0.5 }, ...(n === 'glass' ? { alphaMode: 'BLEND' } : {}) }]));
+  return glb(nodes, materials, [], ABOUT);
+}
+
 /** One level as { name, bytes }, and the pictures it wants beside it. */
 export function craftGlb(L, S, { name, paint }) { const m = painted(paint); return { name: `${name}.glb`, bytes: glb(nodesOf(L, S, S.REST, false), m.materials, m.images, ABOUT), images: m.images }; }
 export const clayGlb = (L, S) => ({ name: 'spaceplane-clay.glb', bytes: glb(nodesOf(L, S, S.REST, true), clay, [], ABOUT) });
