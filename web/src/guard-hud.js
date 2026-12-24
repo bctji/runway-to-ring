@@ -39,7 +39,7 @@ export function doingText(doing) {
     case GUARD_DO.glide: return 'gliding it down';
     case GUARD_DO.brake: return 'stopping it short';
     case GUARD_DO.away: return 'going round';
-    case GUARD_DO.hover: return 'stopping it, to a hover';
+    case GUARD_DO.hover: return 'stopping it to a hover';
     default: return '';
   }
 }
@@ -59,6 +59,7 @@ const has = (g, s) => g.flying > 0.5 && !(s.crashed > 0);
 export function guardLines(g, s, narrow = false) {
   if (!byHand(s) && !has(g, s)) return [];
   const no = Math.round(g.silent);
+  if (!(g.on > 0.5) && s.ringRange < 8000) return [narrow ? 'GUARD off' : 'GUARD off: the Ring is real'];
   if (!(g.on > 0.5)) return s.alt < 45000 ? [narrow ? 'GUARD off' : 'GUARD off: the ground is real'] : [];
   if (no === GUARD_NO.high || no === GUARD_NO.wreck) return [];
   if (g.flying > 0.5) return [`GUARD ${narrow ? 'FLIES' : `FLIES: ${doingText(g.doing)}`}  ${fixed(g.load, 1)} g`];

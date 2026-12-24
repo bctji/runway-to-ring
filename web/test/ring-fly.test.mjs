@@ -13,7 +13,8 @@ import { DECK_OUT } from '../src/deck-hud.js';
 import { add, bodyAxes, cross, dot, length, scale, sub, unit } from '../src/frames.js';
 import { RING_AIR_OUT, WORLD } from '../src/ring-air.js';
 import { STEPS, STEP_M, STEP_W, LAND } from '../src/ring-land.js';
-import { MIDDLE, SPRING, floorEye, floorLines, floorOf, floorStatus, flownInside, goingOver, headingOver, inBand, leverBack, leverForWings, ownWay } from '../src/ring-fly.js';
+import { MIDDLE, SPRING, floorEye, floorLines, floorOf, floorStatus, flownInside, goingOver, headingOver, inBand, leftHovering, leverBack, leverForWings, ownWay } from '../src/ring-fly.js';
+import { GUARD_OUT } from '../src/guard-hud.js';
 import { SCENE } from '../src/scenes-cards.js';
 
 const D2R = Math.PI / 180, near = (a, b, eps, what) => assert.ok(Math.abs(a - b) <= eps, `${what}: ${a} against ${b}`);
@@ -187,4 +188,36 @@ test('W flies it the way its nose points and D to its right, in the picture the 
     }
     assert.equal(core.s.crashed, 0);
   }
+});
+
+test('given back by the guard in a hover, the lever is in its middle; given back otherwise, it is left alone', () => {
+  const s = { auto: AUTO.off, crashed: 0 };
+  assert.ok(leftHovering({ flown: true, sas: SAS.hold }, { flown: false, sas: SAS.deck }, s));
+  assert.ok(!leftHovering({ flown: true, sas: SAS.deck }, { flown: false, sas: SAS.deck }, s), 'in the hold already, the pilot\'s lever is the pilot\'s');
+  assert.ok(!leftHovering({ flown: true, sas: SAS.hold }, { flown: false, sas: SAS.hold }, s), 'on the wings');
+  assert.ok(!leftHovering({ flown: false, sas: SAS.hold }, { flown: false, sas: SAS.deck }, s), 'the pilot asked for the hold');
+  assert.ok(!leftHovering({ flown: true, sas: SAS.hold }, { flown: true, sas: SAS.deck }, s), 'it still has it');
+  assert.ok(!leftHovering({ flown: true, sas: SAS.hold }, { flown: false, sas: SAS.deck }, { ...s, crashed: 1 }) && !leftHovering({ flown: true, sas: SAS.hold }, { flown: false, sas: SAS.deck }, { ...s, auto: AUTO.deck }));
+});
+
+test('off the hover with the drive shut, the guard catches the craft over the floor, and the page leaves it hovering', { skip: noCore }, async () => {
+  const { core, input, fly } = await onThePad();
+  core.addBlock('guard', '_oc_guard_out', '_oc_guard_out_len', GUARD_OUT);
+  core.m._oc_guard(1);
+  fly(1); fly(1.2, 0.6); fly(8);
+  assert.equal(core.deck.onDeck, 0);
+  core.sas(SAS.hold);
+  let was = { flown: false, sas: SAS.hold }, caught = 0, left = 0;
+  for (let i = 0; i < 50 * 40; i++) {
+    if (Math.round(core.s.sas) !== SAS.deck) input.hands.throttle = 0;
+    core.controls(input.hands);
+    core.step(1);
+    const now = { flown: core.guard.flying > 0.5, sas: Math.round(core.s.sas) };
+    caught += now.flown && !was.flown;
+    if (leftHovering(was, now, core.s)) { input.hands.throttle = MIDDLE; left++; }
+    was = now;
+  }
+  assert.equal(core.s.crashed, 0);
+  assert.ok(caught >= 1 && left === 1, `caught ${caught} times, left hovering ${left}`);
+  assert.ok(core.deck.height > 6 && Math.abs(core.deck.vertical) < 0.1 && Math.round(core.s.sas) === SAS.deck, `${core.deck.height} m up, ${core.deck.vertical} m/s`);
 });

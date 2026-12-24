@@ -9,7 +9,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AUTO, Core } from '../src/core.js';
 import {
-  GUARD_DO, GUARD_NO, GUARD_OUT, HAND, HELD, LETS_GO_S, OPEN_AT, SWITCHED, TAKES_S, followClose, guardLines, guardSays, guardStatus, handsAt, runs, wanted,
+  GUARD_DO, GUARD_NO, GUARD_OUT, HAND, HELD, LETS_GO_S, OPEN_AT, SWITCHED, TAKES_S, followClose, guardLines, guardSays, guardStatus, handsAt, offText, runs, wanted,
 } from '../src/guard-hud.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -53,6 +53,14 @@ test('the status line is the guard\'s only while it has the craft, and says when
   assert.match(guardStatus({ ...G, flying: 1, doing: 2 }, S, true).hint, / GUARD: off$/);
   assert.match(guardStatus({ ...G, flying: 1, doing: 2, hopeless: 1 }, S).line, /TOO LOW TO BE SURE/);
   assert.match(guardStatus({ ...G, flying: 1, doing: 6 }, { ...S, prop: 0 }).hint, /cannot save everything/);
+  // near the Ring: what it does, and what it keeps the craft off
+  const R = { ...S, alt: 5e5, ringRange: 5000 };
+  assert.match(guardStatus({ ...G, flying: 1, doing: GUARD_DO.hover, off: 7 }, R).line, /^GUARD · STOPPING IT TO A HOVER · OFF THE RING'S FLOOR$/);
+  assert.match(guardStatus({ ...G, flying: 1, doing: GUARD_DO.away, off: 4 }, R).line, /GOING ROUND · OFF A SPOKE$/);
+  assert.match(guardStatus({ ...G, flying: 1, doing: GUARD_DO.brake, off: 0 }, R).line, /^GUARD · STOPPING IT SHORT$/);
+  assert.match(guardStatus({ ...G, flying: 1, doing: GUARD_DO.brake, hopeless: 1 }, R).line, /TOO NEAR TO BE SURE/);
+  assert.deepEqual(guardLines({ ...G, on: 0 }, R), ['GUARD off: the Ring is real']);
+  for (let off = 0; off < 12; off++) assert.equal(offText(off) !== '', off > 0, `hit ${off} has a name`);
 });
 
 test('it speaks the first time it takes the craft in a flight, and when the tank is empty; not every time', () => {
