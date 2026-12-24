@@ -50,6 +50,7 @@ const double A_STICK = 1.5, A_HOLD = 2.0;    // m/s2: the speed a stick held at 
 const double V_CLIMB = 8.0;                  // m/s: the throttle's climb and sink at its stops; centred, the height held
 const double YAW_RATE = 12 * D2R;            // rad/s at full pedal
 const double HOLD_LEAD = V_TRC + 3;          // m/s: in the open Ring the speed the hold keeps runs no further ahead of the craft's than this
+const double LEAN_CLEAR = 1.8;       // m: and near the floor no more than leaves its tail and wingtips this far off it; leaning, it sinks up to 1.7 m until the drive follows
 const double HOLD_SHARE = 0.9, HOLD_LEAN = 27 * D2R;   // and for the way along it asks no more of the drive, nor more lean, than leaves the height its own
 const double HOLD_GRIP = 0.6;                // nor goes faster than leaves it this over what the air's moment takes to hold its attitude
 // the tyres at rest: a spring and a damper to their spot, as stiff as the legs' own (GEAR_K, GEAR_C), as far as
@@ -1112,6 +1113,15 @@ static V3 heightFirst(const State& s, const Over& o, V3 fs, V3 nose, V3 up) {
     const V3 need = fs - air, ahead = unit(nose - up * dot(nose, up)), side = cross(ahead, up);
     const double most = HOLD_SHARE * T_MAX * (1 + s.deck.kT) / (M_DRY + s.prop), high = clampd(dot(need, up), 0, most), lean = std::tan(HOLD_LEAN) * high;
     double x = std::fmax(dot(need, ahead), -lean), y = clampd(dot(need, side), -lean, lean);
+    // Leaning back or over it puts its tail or a wingtip down: low, no further than leaves them LEAN_CLEAR over the floor. The
+    // lean's tangent stands for its sine, which is less. (Stopping from 10 m/s with the wheels 4 m up, a craft pitched 21
+    // degrees and put its bells through the floor: found flying the page's keys.)
+    const double back = std::fmax(-x, 0.0) / std::fmax(high, 0.1), over = std::fabs(y) / std::fmax(high, 0.1);
+    const double reaches = std::fmax(17.8 * back + 1.3 * over, 14.0 * back + 9.0 * over), free = std::fmax(o.h - 1.05 - LEAN_CLEAR, 0.0);   // HARD's bells and wingtips
+    const double wheels = 3.0 * back + 3.5 * over, off = std::fmax(o.h - H_CONTACT - LEAN_CLEAR / 3, 0.0);                                 // and, nearer still, the main wheels
+    const double fits = std::fmin(1.0, std::fmin(reaches > free ? free / reaches : 1.0, wheels > off ? off / wheels : 1.0));
+    y *= fits;
+    if (x < 0) x *= fits;
     const double along = std::hypot(x, y), room = std::sqrt(most * most - high * high);
     if (along > room) { x *= room / along; y *= room / along; }
     return dot(need, up) < 0 ? fs : air + up * high + ahead * x + side * y;

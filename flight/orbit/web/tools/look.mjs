@@ -3,7 +3,7 @@
 // the chase camera and saves a picture. For judging the Earth and the sky by eye, before and after a change. MIT.
 //
 //   node tools/look.mjs --out <folder> [--page <index.html>] [--only a,b,land-*] [--q medium] [--w 1280] [--h 720]
-//                       [--par 2] [--extra '&...'] [--list]
+//                       [--par 2] [--extra '&...'] [--do '<JavaScript run in the page before the picture>'] [--list]
 //
 // Anywhere but on the crew's flight the core's readouts are overwritten after each step, in the page only: the
 // flight itself stands still. Playwright and its Chromium must be installed (npm root -g). Pictures are not committed.
@@ -19,7 +19,7 @@ const require = createRequire(import.meta.url);
 const opt = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d; };
 const page0 = resolve(opt('page', join(here, '..', '..', 'build-web', 'index.html'))), out = resolve(opt('out', 'look'));
 const q = opt('q', 'medium'), W = Number(opt('w', 1280)), H = Number(opt('h', 720)), par = Number(opt('par', 2));
-const only = opt('only', '') ? opt('only', '').split(',') : null, extra = opt('extra', '');
+const only = opt('only', '') ? opt('only', '').split(',') : null, extra = opt('extra', ''), first = opt('do', '');
 const ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 
 // date: UTC; at: seconds of the crew's real flight; place: anywhere (lat, lon, alt m, hdg deg, pitch deg)
@@ -72,6 +72,8 @@ export const SHOTS = {
   'desc-6km': { date: '2026-11-12T20:30Z', place: [33.25, -97.3, 6e3, 120], look: [0, 0.24, 70] },
   'final-long': { date: '2026-11-12T20:30Z', place: [33.04, -97.026, 760, 180, -3], look: [0, 0.1, 70] },
   'final-short': { date: '2026-11-12T20:30Z', place: [32.945, -97.026, 180, 180, -3], look: [0, 0.1, 70] },
+  'suburbs-150m': { date: '2026-11-12T20:30Z', place: [32.99, -97.05, 150, 200, -2], look: [0.4, 0.12, 70] },
+  'suburbs-500m': { date: '2026-11-12T20:30Z', place: [33.0, -97.05, 500, 180, -2], look: [0.4, 0.3, 70] },
   'final-night': { date: '2026-11-13T02:30Z', place: [33.04, -97.026, 760, 180, -3], look: [0, 0.1, 70] },
   'dallas-night-3km': { date: '2026-11-13T02:30Z', place: [32.95, -97.1, 3000, 130], look: [0, 0.3, 70] },
   'dallas-3km': { date: '2026-11-12T20:30Z', place: [32.95, -97.1, 3000, 130], look: [0, 0.3, 70] },
@@ -143,12 +145,14 @@ async function main() {
       p.on('pageerror', (e) => errs.push(e.message));
       p.on('console', (m) => { if ((m.type() === 'error' || m.type() === 'warning') && !/GPU stall/.test(m.text())) errs.push(m.text().slice(0, 1500)); });
       try {
-        const url = `${pathToFileURL(page0).href}?q=${q}&res=fixed${cfg.date ? `&date=${cfg.date}` : ''}${cfg.at ? `&at=${cfg.at}` : ''}${extra}`;
+        // (an `at` of any kind leaves out the page's title screen)
+        const url = `${pathToFileURL(page0).href}?q=${q}&res=fixed${cfg.date ? `&date=${cfg.date}` : ''}&at=${cfg.at || 1}${extra}`;
         await p.goto(url, { timeout: 180000 });
         await p.waitForFunction(() => window.orbitSketch || /^Failed/.test((document.querySelector('#status') || {}).textContent || ''), null, { timeout: 180000 });
         const st = await p.$eval('#status', (e) => e.textContent);
         if (/^Failed/.test(st)) throw new Error(st);
         await p.evaluate(`(${INIT})(${JSON.stringify(cfg)})`);
+        if (first) await p.evaluate(`(() => { const o = window.orbitSketch; ${first}; })()`);
         await p.evaluate(`(${settle})(${cfg.frames || 4})`);
         writeFileSync(join(out, `${name}.png`), await p.screenshot({ timeout: 120000 }));
         console.log(`${name} ${((Date.now() - t) / 1000).toFixed(1)} s${errs.length ? `  ! ${[...new Set(errs)].slice(0, 3).join(' | ')}` : ''}`);

@@ -27,7 +27,10 @@ export function openLight() {
     uLamp: { value: new THREE.Vector3(0.078, 0.092, 0.115) },   // the lamps along the walls' tops, on level ground in the band's middle
     uGlow: { value: new THREE.Vector3(1.0, 0.62, 0.3) },    // the lamps along the ways, and the windows
     uAir: { value: null },                                  // the air's density over the floor's, by height: 0 to AIR_TOP across the texture
+    uSkyline: { value: null },                              // the blocks along the walls: how high, and how brightly lit (skylineTexture)
     uTime: { value: 0 },
+    uNear: { value: new THREE.Vector3() },                  // someone on foot (ground-near.js): where they are,
+    uNearM: { value: new THREE.Vector4(0, 0, 0, 0) },       // and how far from them the ground, the houses, the trees and the walls' feet are theirs to draw, m
   };
 }
 
@@ -42,11 +45,46 @@ export function airTexture(table) {
   return t;
 }
 
+// The two walls' skylines, for what mirrors them: once round the floor across the texture; r how high the blocks stand on the
+// port's wall over 400 m and g how much light they give by night, b and a the same of the other.
+export function skylineTexture(skylineAt, glowOf, n = 2048) {
+  const bytes = new Uint8Array(n * 4);
+  for (const side of [-1, 1]) for (let i = 0; i < n; i++) {
+    const { top, cell } = skylineAt(((i + 0.5) / n) * 2 * Math.PI * RING.floor, side), k = 4 * i + (side > 0 ? 2 : 0);
+    bytes[k] = Math.round((255 * clamp(top, 0, 400)) / 400);
+    bytes[k + 1] = Math.round(255 * clamp(glowOf(cell), 0, 1));
+  }
+  const t = new THREE.DataTexture(bytes, n, 1, THREE.RGBAFormat, THREE.UnsignedByteType);
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.generateMipmaps = true;
+  t.wrapS = THREE.RepeatWrapping;
+  t.wrapT = THREE.ClampToEdgeWrapping;
+  t.needsUpdate = true;
+  return t;
+}
+
 // ---- as GLSL. TIER is the graphics tier: 0 low, 1 medium, 2 high --------------------------------
+
+// A big plain surface at the low tier has what changes slowly over it, the air before it and all the light on it but the
+// Sun's, worked out at its corners: its shaders put AT_CORNERS before RING_LIGHT, its vertex shader calls atCorners(), and
+// AIR and FILL are then what came over; everywhere else they are airLight() and fillLight().
+export const AT_CORNERS = /* glsl */ `
+  #if TIER == 0
+  varying vec4 vHaze;
+  varying vec3 vFill;
+  #define AIR(p, vis) vHaze
+  #define FILL(p, n) vFill
+  #endif
+`;
 
 export const RING_LIGHT = /* glsl */ `
   #ifndef TIER
   #define TIER 1
+  #endif
+  #ifndef AIR
+  #define AIR(p, vis) airLight(p, vis)
+  #define FILL(p, n) fillLight(p, n)
   #endif
   const float RF = ${f(RING.floor)};
   const float RIM = ${f(RING.rim)};
@@ -61,7 +99,10 @@ export const RING_LIGHT = /* glsl */ `
   uniform vec3 uLamp;
   uniform vec3 uGlow;
   uniform sampler2D uAir;
+  uniform sampler2D uSkyline;
   uniform float uTime;
+  uniform vec3 uNear;
+  uniform vec4 uNearM;
 
   float hash12(vec2 p) {
     vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -87,14 +128,15 @@ export const RING_LIGHT = /* glsl */ `
 
   // Over the wall's top on the Sun's side, its inner edge edge metres from the plane, which cuts light on its way in
   // toward the axis; light on its way out is cut by the outer one.
-  float wallReach(vec3 p, float edge) {
+  float wallReach(vec3 p, float edge, float soft0) {
     float side = uSun.y < 0.0 ? -1.0 : 1.0, ay = max(abs(uSun.y), 1e-3);
     float t = (edge - side * p.y) / ay;
     vec2 q = p.xz + t * uSun.xz;
     if (dot(q, uSun.xz) > 0.0) { t += (HALF - edge) / ay; q = p.xz + t * uSun.xz; }
-    float soft = 1.0 + ${f(SUN)} * t;
+    float soft = soft0 + ${f(SUN)} * t;
     return smoothstep(-soft, soft, RIM - length(q));
   }
+  float wallReach(vec3 p, float edge) { return wallReach(p, edge, 1.0); }
   // The yokes' and the spokes' shadow at p: where the light crosses the yokes' two faces, how far round it is from
   // the spoke's line; where it crosses the spokes' plane, how far from the nearest one.
   float frameShade(vec3 p) {
@@ -131,21 +173,34 @@ export const RING_LIGHT = /* glsl */ `
     return v;
   }
 
-  // The light that is not the Sun's own, on a surface facing n at p: the lamps along the two walls' tops, the
-  // Earth's, and what the wall across from the Sun gives back while the Sun is on it.
+  // How far on in the evening it is where the Sun stands sunUp over the floor: 0 by day, 1 by night. The lamps and the
+  // windows go by this, all along the band at once, and by no shadow: the shade of a wall or a yoke at noon is not a night.
+  float dusk(float sunUp) { return 1.0 - smoothstep(0.03, 0.3, sunUp); }
+  float dusk(float vis, float sunUp) { return dusk(sunUp); }
+
+  // The light that is not the Sun's own, on a surface facing n at p: the lamps along the two walls' tops and, by night,
+  // the walls' own windows; the Earth's; by day what the lit land gives back to what stands on it, and what the wall that
+  // is in the Sun gives to the wall across from it and to the land between, each by the share of the view it fills.
   vec3 fillLight(vec3 p, vec3 n) {
+    const float TALL = RF - RIM;
     float r = length(p.xz);
     vec3 up = vec3(-p.x, 0.0, -p.z) / max(r, 1.0);
-    float rise = r - ${f(LAMP_R)}, a = EDGE - p.y, b = -EDGE - p.y, nu = dot(n, up);
+    float rise = r - ${f(LAMP_R)}, a = EDGE - p.y, b = EDGE + p.y, nu = dot(n, up), sunUp = dot(up, uSun), h = clamp(RF - r, 0.0, TALL);
     float da = rise * rise + a * a + 4900.0, db = rise * rise + b * b + 4900.0;   // a line of lamps spread over its rail: no point is at one
-    float lamps = (max(nu * rise + n.y * a, 0.0) + 0.12 * sqrt(da)) / da + (max(nu * rise + n.y * b, 0.0) + 0.12 * sqrt(db)) / db;
+    float lamps = (max(nu * rise + n.y * a, 0.0) + 0.12 * sqrt(da)) / da + (max(nu * rise - n.y * b, 0.0) + 0.12 * sqrt(db)) / db;
     vec3 light = uLamp * lamps * 405.0;
     light += uEarthLight * (0.35 + 0.65 * max(dot(n, uEarth), 0.0)) * smoothstep(-0.3, 0.35, dot(up, uEarth));
-    float side = uSun.y < 0.0 ? -1.0 : 1.0, high = max(dot(up, uSun), 0.0), ay = abs(uSun.y);
-    float lit = clamp(2.0 * EDGE * high / (max(ay, 0.02) * (RF - RIM)), 0.0, 1.0);   // the share of that wall's height the Sun is on
-    float x = EDGE + side * p.y;                                                    // m to it
-    light += uSunLight * vec3(0.11, 0.115, 0.07) * high * wallReach(p, EDGE) * (0.9 - 0.9 * nu);   // off the sunlit ground, onto what stands on it
-    light += uSunLight * vec3(0.5, 0.46, 0.4) * ay * lit * (1.0 - x / sqrt(x * x + 144400.0)) * (0.55 + 0.45 * n.y * side) * (0.6 + 0.4 * nu);
+    // the share of the view a wall fills, from the level (its foot seen along the floor), and from a face turned to it
+    float wa = max(a, 4.0), wb = max(b, 4.0), ta = TALL - h;
+    vec2 flat_ = 0.5 * (1.0 - vec2(wa, wb) / sqrt(vec2(wa * wa, wb * wb) + ta * ta));
+    vec2 face = 0.5 * (ta / sqrt(vec2(wa * wa, wb * wb) + ta * ta) + h / sqrt(vec2(wa * wa, wb * wb) + h * h));
+    vec2 seen = flat_ * max(nu, 0.0) + face * vec2(max(n.y, 0.0), max(-n.y, 0.0));                 // of the wall at +y, and at -y
+    light += uGlow * vec3(0.17, 0.18, 0.2) * dusk(sunUp) * (seen.x + seen.y);                      // chosen: a wall front with its windows lit
+    float high = max(sunUp, 0.0), ay = abs(uSun.y);
+    float lit = clamp(2.0 * EDGE * high / (max(ay, 0.02) * TALL), 0.0, 1.0);                       // how much of that wall's height the Sun is on
+    light += uSunLight * vec3(0.6, 0.55, 0.46) * ay * lit * (uSun.y < 0.0 ? seen.x : seen.y);
+    light += uSunLight * vec3(0.1, 0.11, 0.065) * high * (0.5 - 0.5 * nu) * 1.6;                   // off the land
+    light += uSunLight * vec3(0.066, 0.076, 0.09) * smoothstep(-0.06, 0.34, sunUp);                // and what has been round the valley more than once (chosen), which keeps the shade a cooler day
     return light;
   }
 
@@ -185,13 +240,11 @@ export const RING_LIGHT = /* glsl */ `
       vec3 tau = AIR_B * (rho + 0.9 * skin) * run / float(N);
   #if TIER == 0
       float v = vis;
-  #elif TIER == 1
-      float v = wallReach(q, EDGE);
   #else
-      float v = sunReach(q, EDGE);
+      float v = wallReach(q, EDGE, 60.0);                                                  // the shade in the air has no edge an eye could find
   #endif
       vec3 e = exp(-tau);
-      S += T * (1.0 - e) * (uSunLight * v * phase * 0.62 + fill);
+      S += T * (1.0 - e) * (uSunLight * v * phase * 0.4 + fill);
       T *= e;
     }
     return vec4(S, dot(T, vec3(0.3333)));
@@ -202,20 +255,20 @@ export const RING_LIGHT = /* glsl */ `
   vec3 shine(vec3 albedo, vec3 p, vec3 n, float vis, vec3 glow) {
     return albedo * (uSunLight * max(dot(n, uSun), 0.0) * vis + fillLight(p, n) + glow);
   }
-  // Lamps and windows are out while the Sun is on them, and come on as it leaves.
-  float dusk(float vis, float sunUp) { return 1.0 - 0.975 * smoothstep(0.02, 0.5, vis * smoothstep(-0.02, 0.12, sunUp)); }
-  // Which stretches of the walls' galleries are lit from top to bottom at night (ring-walls.js), 0 to 1: id the bay, g the
-  // gallery, own the hall's own number; and what the walls at (s, h) shine with, seen from afar, in the water.
-  float busyHall(float id, float g, float own) { return smoothstep(0.5, 0.64, vnoise(vec2(id * 0.19 + g * 17.0, g * 3.1)) + 0.2 * (own - 0.5)); }
-  float wallGlow(float s, float h) {
-    float y = (h - 66.0) / 74.0, g = floor(clamp(y, 0.0, 2.0)), u = y - g;
-    return (0.06 + 0.4 * busyHall(s / 21.8166, g, 0.5)) * smoothstep(-0.08, 0.1, u) * (1.0 - smoothstep(0.7, 0.92, u));
+  // What the wall on that side (1 or -1) shines with at (s, h) by night, seen from afar or in the water: its skyline, and over it
+  // the great arches. blur: over how many times 15 m of the wall, as a power of two.
+  float wallGlow(float s, float h, float side, float blur) {
+    vec4 k = textureLod(uSkyline, vec2(s / ${f(2 * Math.PI * RING.floor)}, 0.5), blur);
+    vec2 w = side > 0.0 ? k.ba : k.rg;
+    float top = w.x * 400.0, soft = 5.0 + 14.0 * blur;
+    return mix(0.04 * (1.0 - smoothstep(300.0, 330.0, h)), w.y, 1.0 - smoothstep(top - soft, top + soft, h)) * smoothstep(50.0, 60.0, h);
   }
+  float wallGlow(float s, float h, float side) { return wallGlow(s, h, side, 0.0); }
 `;
 
 // The end of every fragment shader of the open Ring: through the air, and out.
 export const RING_OUT = /* glsl */ `
-    vec4 air = airLight(vPos, vis);
+    vec4 air = AIR(vPos, vis);
     gl_FragColor = vec4(colour * air.a + air.rgb, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
