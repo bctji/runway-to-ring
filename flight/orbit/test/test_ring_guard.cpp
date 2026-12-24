@@ -20,6 +20,7 @@
 // TEST: it_lands_before_the_tank_is_dry
 // TEST: crews_are_left_alone
 // TEST: a_reviewers_five
+// TEST: a_crew_has_the_craft_at_once
 // TEST: says_what_it_does
 // TEST: every_field_in_the_hash
 // TEST: the_same_twice_and_resumed
@@ -29,6 +30,7 @@
 #include "../core/orbit_core.h"
 #include "../core/orbit_dock.h"
 #include "../core/orbit_guard.h"
+#include "../core/orbit_scene.h"
 
 #include <algorithm>
 #include <chrono>
@@ -647,7 +649,10 @@ void aReviewersFive() {
         oc_controls(0, 0, 0, 0, 0, 0, 0, 1, 0);
         for (int i = 0; i < 500 && gd(OC_GUARD_FLYING) == 0; ++i) oc_step(1);
         oc_auto(crew);
-        for (int i = 0; i < 50 * 60 && get(OC_CRASHED) == 0; ++i) oc_step(1);
+        for (int i = 0; i < 50 * 60 && get(OC_CRASHED) == 0; ++i) {
+            oc_step(1);
+            CHECK(gd(OC_GUARD_OFF) >= 0 && gd(OC_GUARD_OFF) <= OC_DOCK_HIT_YOKE, "kept off %g, which is nothing there is", gd(OC_GUARD_OFF));
+        }
         ++flown;
         struck += get(OC_CRASHED) > 0;
     }
@@ -655,12 +660,58 @@ void aReviewersFive() {
     std::printf("  a crew called while the craft falls at the floor: %d of %d struck\n", struck, flown);
 }
 
+// A crew that can fly from where a person calls it has the craft at once, and flies to the bit as with no guard: a second and a half
+// after letting go of the port, the hub still near; at the page's start on the way in; and given back on the way in after half a
+// second of hands. (Held for ever, held until the autoland fell out, and landed off the pad: found by the Unreal version's tests.)
+void aCrewHasTheCraftAtOnce() {
+    struct Call { const char* what; int scene, crew; double togo; };
+    const Call calls[] = {{"off the port, the deck's crew", OC_SCENE_PORT, OC_AUTO_DECK, 0}, {"off the port, the docking crew", OC_SCENE_PORT, OC_AUTO_DOCK, 0}, {"off the port, the crew home", OC_SCENE_PORT, OC_AUTO_RETURN, 0},
+                          {"on the way in, the autoland", OC_SCENE_APPROACH, OC_AUTO_AUTOLAND, 0}, {"the autoland given back 2,400 m out", OC_SCENE_PORT, OC_AUTO_AUTOLAND, 2400}, {"and 500 m out", OC_SCENE_PORT, OC_AUTO_AUTOLAND, 500}};
+    int alike = 0;
+    for (const Call& c : calls) {
+        std::vector<double> flown[2];
+        double held = 0;
+        for (int on = 0; on < 2; ++on) {
+            oc_reset(32.8968, -97.0380, 180.0);
+            oc_world(OC_WORLD_OPEN);
+            if (!oc_scene(c.scene)) { CHECK(false, "no such start"); return; }
+            oc_guard(on);
+            if (get(OC_AUTO) != 0) oc_auto(OC_AUTO_OFF);
+            if (c.togo > 0) {
+                oc_step(25);
+                oc_auto(OC_AUTO_AUTOLAND);
+                for (int i = 0; i < 20000 && !(dk(OC_DECK_HEIGHT) < 400 && std::fabs(oc_autoland_out()[OC_AL_TO_GO]) < c.togo && std::fabs(oc_autoland_out()[OC_AL_TO_GO]) > 1); ++i) oc_step(1);
+                oc_auto(OC_AUTO_OFF);
+            } else if (c.scene == OC_SCENE_PORT) {
+                oc_auto(OC_AUTO_DOCK);
+                for (int i = 0; i < 40000 && !oc::g.dock.held; ++i) oc_step(1);
+                CHECK(oc::g.dock.held, "not docked to begin with");
+                oc_undock();
+                oc_step(50);
+            }
+            oc_sas(OC_SAS_DECK);
+            oc_controls(0, 0, 0, 0.5, 0, 0, 0, 1, 0);
+            oc_step(25);
+            oc_auto(c.crew);
+            CHECK((int)get(OC_AUTO) == c.crew, "%s: refused", c.what);
+            for (int i = 0; i < 60; ++i) {
+                for (int j = 0; j < 50; ++j) { oc_step(1); held += gd(OC_GUARD_FLYING) * OC_DT; }
+                for (int j = 0; j < oc_out_len(); ++j) flown[on].push_back(oc_out()[j]);
+            }
+            CHECK(get(OC_CRASHED) == 0, "%s: wrecked", c.what);
+        }
+        alike += flown[0] == flown[1];
+        CHECK(flown[0] == flown[1] && held == 0, "%s: held for %.1f s of the first minute, and %s", c.what, held, flown[0] == flown[1] ? "the same" : "another flight");
+    }
+    std::printf("  a crew called off the port, at the start on the way in, and given back there: %d of %zu fly to the bit as without the guard, from the first step\n", alike, sizeof calls / sizeof calls[0]);
+}
+
 struct Test { const char* name; void (*fn)(); };
 const Test tests[] = {
     {"random_hands_in_the_band", inTheBand}, {"random_hands_about_the_hub", aboutTheHub}, {"random_hands_inside_the_wheel", insideTheWheel}, {"random_hands_from_afar", fromAfar},
     {"random_hands_off_the_deck", offTheDeck}, {"random_hands_under_the_roof", underTheRoof}, {"aimed_at_the_floor_and_the_walls", aimedLow}, {"aimed_at_the_spokes_and_the_hub", aimedHigh},
     {"a_good_pilot_docks_and_lands", docksAndLands}, {"a_good_pilot_flies_round", fliesRound}, {"through_between_the_spokes", betweenSpokes}, {"off_the_floor_and_back", offAndBack},
-    {"it_lands_before_the_tank_is_dry", beforeTheTankIsDry}, {"crews_are_left_alone", crewsAlone}, {"a_reviewers_five", aReviewersFive}, {"says_what_it_does", saysWhatItDoes}, {"every_field_in_the_hash", everyFieldInTheHash}, {"the_same_twice_and_resumed", sameTwice},
+    {"it_lands_before_the_tank_is_dry", beforeTheTankIsDry}, {"crews_are_left_alone", crewsAlone}, {"a_reviewers_five", aReviewersFive}, {"a_crew_has_the_craft_at_once", aCrewHasTheCraftAtOnce}, {"says_what_it_does", saysWhatItDoes}, {"every_field_in_the_hash", everyFieldInTheHash}, {"the_same_twice_and_resumed", sameTwice},
 };
 
 }   // namespace
