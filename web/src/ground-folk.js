@@ -6,6 +6,7 @@
 import { Kit, MAT } from './ground-kit.js';
 import { ROUND, WATER_M, along, wrapS } from './ground-plan.js';
 import { chance } from './ground-street.js';
+import { STATION, stationsNear } from './ground-station.js';
 
 const TAU = 2 * Math.PI;
 
@@ -32,6 +33,7 @@ export function figure(kind, fine = 1) {
     part(L ? BONE.shinL : BONE.shinR, skirt ? DYE.skin : DYE.legs, () => tube(-0.01, 0.07, g * 0.085, 0, 0.51, g * 0.085, 0.036, 0.053, 7));
     part(L ? BONE.shinL : BONE.shinR, DYE.shoes, () => { k.box(-0.075, 0.17, 0, 0.055, g * 0.085 - 0.042, g * 0.085 + 0.042); k.box(-0.075, 0.05, 0.05, 0.1, g * 0.085 - 0.038, g * 0.085 + 0.038); });
     part(L ? BONE.armL : BONE.armR, DYE.top, () => tube(-0.01, 1.13, g * 0.238, 0, 1.4, g * 0.185, 0.037, 0.05, 6));
+    part(L ? BONE.armL : BONE.armR, DYE.top, () => egg(0, 1.378, g * 0.176, 0.06, 0.072, 0.062));   // the shoulder, that the arm turns in
     part(L ? BONE.foreL : BONE.foreR, coat || chance(kind, 3) < 0.5 ? DYE.top : DYE.skin, () => tube(0.0, 0.89, g * 0.262, -0.01, 1.14, g * 0.238, 0.028, 0.037, 6));
     part(L ? BONE.foreL : BONE.foreR, DYE.skin, () => egg(0.01, 0.84, g * 0.268, 0.03, 0.055, 0.02));
   }
@@ -91,6 +93,7 @@ export function walkers(place, s, c, m, t, most) {
         const run = (start + pace * t) % (2 * long), back = run > long, u = b * long + (back ? 2 * long - run : run), [ps, pc, turn] = onWay(p, u);
         const side = (chance(b * 97 + i, id, 5) - 0.5) * 2 * (p.half - 0.75) * (p.kind === 'quay' || p.kind === 'street' ? 0.72 : 0.6), x = ps - Math.sin(turn) * side, z = pc + Math.cos(turn) * side;
         if (Math.abs(along(x, s)) > m || Math.abs(z - c) > m) continue;
+        if (stationsNear(x, z, -STATION.eaves + 4.4).length) continue;   // a lift's own ground
         out.push({ s: wrapS(x), c: z, turn: turn + (back ? Math.PI : 0), pace, phase: own * TAU + (pace * t) / 0.72 * Math.PI, kind: Math.floor(own * 2.999), own, scale: own < 0.1 ? 0.68 : 0.93 + 0.14 * chance(b * 97 + i, id, 6) });
         // one in three walks with another
         if (own > 0.68) { const g = chance(i, id, 7) < 0.5 ? 0.62 : -0.62; out.push({ s: wrapS(x - Math.sin(turn) * g), c: z + Math.cos(turn) * g, turn: turn + (back ? Math.PI : 0), pace, phase: own * 20 + (pace * t) / 0.72 * Math.PI, kind: Math.floor(((own * 31) % 1) * 2.999), own: (own * 53) % 1, scale: 0.95 + 0.1 * chance(i, id, 8) }); }
