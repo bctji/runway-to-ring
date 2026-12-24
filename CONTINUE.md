@@ -17,7 +17,7 @@ Two went on by themselves after midnight, which the owner was at first told wron
 ring-air, which was let finish the guard near the Ring and told to stop then.
 
 **The owner has the third updated page** (https://claude.ai/artifact/PB6pcca87oqNiikJSXQRbo, made from f9495bb: the version is
-under **Then, 3**), a zip of the second and a picture of three places before and after. `orbit-sketch` is what the page is made of.
+under **Then, 3**), a zip of it, and a picture of three places before and after. `orbit-sketch` is what the page is made of.
 Native ctest 408 of 408; page files 91 of 93. Known red, both the look of the phones' tier only: `earth-half.test.mjs` (the Earth
 from half size), `ring-far.test.mjs` (the Ring's night at low 3 parts of 255 warmer than its green, not the 6 it promises).
 
@@ -146,7 +146,7 @@ walk after ring-ground; sound; the manual last.
 2. Decide whether the open Ring is the page's default (the core's stays roofed, so its hashes stand).
 3. Release: README, the pull request's text (https://github.com/bochen2029-pixel/a32x-cbt/pull/1, a draft: never merged
    without the owner's word), the hosted page (https://claude.ai/artifact/PB6pcca87oqNiikJSXQRbo, slug
-   b3921353-b829-4240-ae83-b213319c961a, base version for the next update 1798074986-cd61; never while a key on the page answers
+   b3921353-b829-4240-ae83-b213319c961a, base version for the next update 1798081044-39a3; never while a key on the page answers
    "not built yet"), the manual's final plates and PDF,
    `node flight/orbit/tools/standalone.mjs --force` and `orbit-standalone`, the handoff zip (its canon file,
    `ARCHITECTURE.md`, is only in the zip the owner has).
