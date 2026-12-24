@@ -9,8 +9,6 @@ decide, don't ask. `flight/orbit/CONTINUE.md` says who is doing what, by which s
 
 ## Starting
 
-0. Keep up to a million tokens of context: merge `{"modelSettings":{"claude-opus-5-6":{"autoCompactWindow":1000000}}}` into
-   `~/.claude/settings.json` on your own machine, keeping whatever else is there.
 1. In the background: `bash flight/orbit/tools/setup.sh` (about ten minutes: the pinned Emscripten into ~/toolchains, npm
    packages, both builds, the page). Later page builds: `node flight/orbit/web/tools/build.mjs --core
    flight/orbit/build-wasm/orbit_core.js --core-js flight/orbit/build-wasm/orbit_core_plain.js`.

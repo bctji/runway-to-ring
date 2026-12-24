@@ -41,5 +41,6 @@ double treetops(V3 at);                     // m: how high the houses and the tr
 bool groundUneven(V3 place, double within);  // whether any of it may be other than flat within so many m of a place, Earth-fixed
 double groundMost(V3 place, double within);  // m: the highest it may be there
 void skylineReset(const Site& at);          // the towers, for a start point
+void skylineNone();                         // and none, nor trees, until the next: on a host's Earth (oc_begin)
 
 }   // namespace oc
