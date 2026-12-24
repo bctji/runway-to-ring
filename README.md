@@ -1037,7 +1037,7 @@ From the tests and runs (`test/test_boom.cpp`, 30 tests; `web/test/boom*.test.mj
 | the front the page draws, over a listener under a low pass | 1 ms and 4 % from the core's own boom |
 | the first crossing in the page, time set to 50× | held at 1× throughout; the nose's shock over the camera 2.62 s after Mach 1, the canopy's, the wing's and the bells' 0.15, 0.37 and 0.55 s later, 0.93 kPa the first and the last |
 | the cloud, 12 m of it, half as thick in the mean as at the shock | hides 98 % at 300 m, 32 % at 7,455 m, 9 % at 10 km; its drops 2.8, 0.8 and 0.4 µm in radius when the shock ends them |
-| the boom rendered | nothing above −60 dBFS before the shock, with the craft gone over; two shocks 131.0 ms apart for a wave of 131; −4.6 dBFS at its peak for 2.3 kPa, −14.7 for 34 Pa; aboard, 12 dB quieter in the seconds after Mach 1 than before the buffet |
+| the boom rendered | nothing above −60 dBFS before the shock, with the craft gone over; two shocks 131.0 ms apart for a wave of 131; −4.6 dBFS at its peak for 2.3 kPa, −14.7 for 34 Pa; aboard, the buffet adds 2.5 dB to the drive at the climb's 0.095 g and 3.4 at 0.2, and after Mach 1 it is 13 dB quieter than in it and 8 than before it |
 | what it costs | watching, 2 to 5 µs of a step of the core in the air; the readouts, once a call, 33 µs in still air and 104 in a wind while the boom comes down, under 2 while it does not; in the page's frame outside the event, 0.13 ms |
 
 **What is stronger than life.** A shock bends light by a hundred-thousandth of a radian, a hundredth of a pixel:

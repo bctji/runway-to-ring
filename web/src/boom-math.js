@@ -171,9 +171,8 @@ export function frontGrid(flown, t, which, near, up, origin, rings, around, out)
 }
 
 // How far out the first shock has got, T s after Mach 1, while the Mach number grows by k a second: what left when it was x past
-// Mach 1 has gone a (T - x) along rays sqrt(2 k x) off the way, the most of it with x a third of T. And when it has got so far.
+// Mach 1 has gone a (T - x) along rays sqrt(2 k x) off the way, the most of it with x a third of T.
 export const reach = (T, a, k) => ((2 * a * T) / 3) * Math.sqrt((2 * k * T) / 3);
-export const reached = (r, a, k) => ((1.5 * r) / a) ** (2 / 3) / ((2 / 3) * k) ** (1 / 3);
 
 // The front over a place that itself may move. Sound that left at te is there at te + way / a. Off the cone that hour stands
 // still, at its least, for a moment inside the way flown past Mach 1: all that left about then is there at once, the shock.
@@ -208,6 +207,71 @@ export function strikes(s, h, around, up) {
   const way = h / down;
   return { p: add(add(add(s.P, scale(s.fwd, NOSE)), scale(n, way)), scale(s.wind, way / s.a)), t: s.t + way / s.a, way };
 }
+
+// Where the shocks' foot stands on the ground now (h(P): how high the craft was over it), for one way round the cone: the rays of a
+// craft speeding up through Mach 1 do not come down in the order they leave. The first to land left some seconds after Mach 1;
+// from then on there are two feet, that of the cone, which keeps up with the craft, and that of the wave that folds, the sound
+// of the first moments, which is no faster than sound and falls back from it: some tens of metres apart for as long as the craft
+// is not much faster. So the foot is a lens that opens a little behind the craft and runs on with it, wider and wider. { on, back }: a strike each, or null.
+export function footOf(flown, t, around, up, h) {
+  const f = flown.fast();
+  if (!f) return { on: null, back: null };
+  const at = (te) => { const s = flown.at(te), k = s.mach > 1 ? strikes(s, h(s.P), around, up) : null; return k && { ...k, s }; }, end = Math.min(f.to, t), when = (te) => { const k = at(te); return k ? k.t : 1e9; };
+  let lo = f.from + 1e-4, hi = end, first = lo;
+  if (f.begun) {   // the earliest to land
+    for (let i = 0; i < 24; i++) { const a = lo + 0.382 * (hi - lo), b = lo + 0.618 * (hi - lo); if (when(a) < when(b)) hi = b; else lo = a; }
+    first = (lo + hi) / 2;
+  }
+  if (when(first) > t) return { on: null, back: null };
+  const last = (a, b) => { for (let i = 0; i < 20; i++) { const m = (a + b) / 2; if (when(m) <= t) a = m; else b = m; } return at(a); };   // between one that is down and one that is not
+  const on = when(end) > t ? last(first, end) : null, back = f.begun ? last(first, f.from + 1e-4) : null;
+  return { on, back };
+}
+
+// ---- the moment, as it is shown ------------------------------------------------------------------------
+
+// Where and when Mach 1 is, and which way everything goes, is the core's and the air's. What follows is chosen, for a passage that
+// anybody sees and hears for what it is (README, "What is stronger than life").
+//
+// Two shells go out from it: the sound that left the nose as it went through, and that which left the tail, GAP later: balls that
+// open at the speed of sound about the place in the air where each was let go, as a blast's do. In life those are where the shocks begin, and
+// are felt as shocks only close by; here each is one all the way. For whoever is beside the craft the two are GAP apart, a third to half a
+// second, as the Shuttle's two were on the ground; the craft's own length would give them a tenth of one (close by, 34 m at 310 m/s).
+export const GAP = 0.38;   // s
+export const LET_GO = [{ which: 'nose', at: NOSE, after: 0, k: 1 }, { which: 'tail', at: TAIL, after: GAP, k: 0.92 }];
+// A shell `age` after it was let go: how far out it is (r, m), how deep the veil behind its rim (w, m), what a metre of that hides
+// (k, 1/m), how much of it is torn away (tear, 0 to 1), and how hard it bends the light (bend, 0 to 1).
+export function shellOf(age, sound, air = 1) {
+  if (!(age > 0)) return { r: 0, w: 1, k: 0, tear: 0, bend: 0 };
+  const r = sound * age, end = 1 - smooth(1.0, 1.9, age);
+  return { r, w: Math.min(3 + 0.07 * r, 22), k: air * 0.30 * (50 / (r + 50)) * end * smooth(0, 0.03, age), tear: 0.38 + 0.26 * smooth(0.05, 1.3, age), bend: air * end / (1 + r / 260) };
+}
+
+// The cloud: from the first white at Mach 0.94 on the shoulders and the canopy, through a collar, to a disc at Mach 1 that is
+// wider than the craft is long; then, `since` s after it, let go: it opens to a ring, tears, and is gone. air: 0 where the air is
+// too thin or too high for any, 1 low down. wide: its rim's radius, m; bell: how it opens, 1 a cone, 2 a trumpet's mouth; shock, sweep: its
+// flat back, where on the craft it is (m ahead of its middle) and how far it leans; thick: what a metre of it hides; hole: how wide its middle has gone, m; flash: the light in it.
+export const DISC = 22;   // m
+export const CLOUDS_FROM = 0.94;
+export function discOf(mach, since = -1, air = 1) {
+  if (since >= 0) {
+    const open = 1 - Math.exp(-since / 0.26);
+    return { wide: DISC + 30 * open, bell: 2.0, sweep: 0.03, shock: -9 - 7 * open, rag: 0.3 + 2.3 * open, collar: 0, thick: air * 0.90 * (1 - smooth(0.22, 0.75, since)), tear: 0.85 * smooth(0, 0.7, since), hole: 26 * smooth(0, 0.42, since), flash: flashOf(since) };
+  }
+  if (!(mach > CLOUDS_FROM - 0.01) || mach > 1) return { wide: 8, bell: 1, sweep: 0.02, shock: -4, rag: 0.4, collar: 0, thick: 0, tear: 0, hole: 0, flash: 0 };
+  const g = smooth(CLOUDS_FROM, 1.0, mach), late = smooth(0.975, 1.0, mach);
+  return {
+    wide: 7.5 + 6.5 * g + (DISC - 14) * late, bell: 0.80 + 0.45 * late, sweep: 0.03, shock: -1.5 - 7.5 * smooth(0.92, 1.0, mach), rag: 0.45 - 0.33 * late, collar: smooth(0.952, 0.985, mach),
+    thick: air * (0.12 + 0.78 * g) * smooth(CLOUDS_FROM - 0.01, CLOUDS_FROM + 0.02, mach), tear: 0.30 * (1 - g), hole: 0, flash: 0,
+  };
+}
+// The flash: as the cloud lets go it is lit through from inside, two frames of it hard and the rest gone in a quarter of a second.
+export const flashOf = (since) => (since < 0 ? 0 : 9 * Math.exp(-since / 0.055) + 1.6 * Math.exp(-since / 0.16));
+// How much of all this the air has in it: none where it is too thin to be flown in, less high up.
+export const airOf = (qbar, height) => smooth(1500, 9000, qbar) * (1 - 0.25 * smooth(4000, 11000, height)) * (1 - smooth(14000, 21000, height));
+// How hard the picture shakes, g as the shake counts them, for the core's own buffet of g: a tenth of a g is felt in the seat and
+// hardly seen; so it is drawn by its root, some ten times over at a tenth. Past Mach 1 it is as the core says: gone.
+export const shudder = (g) => 3.4 * Math.sqrt(Math.max(0, g)) * smooth(0, 0.03, g);
 
 // ---- the light through it ---------------------------------------------------------------------------
 
@@ -301,14 +365,7 @@ export function mistTable(c, D, seconds, out = new Float32Array(4 * TABLE.across
   return out;
 }
 
-// When there is a cone at all, and how far it reaches out from the craft: from the first pocket at Mach 0.90, growing as Mach 1
-// nears and the pocket spreads, to its widest there, half as wide again as the wing, while the shock that ends it walks back along
-// the wing: at its shoulder at Mach 0.92, two thirds of the way at Mach 1, and off the trailing edge just past it, and the cloud with it.
 export const SHOULDER = 6.5;   // m ahead of the centre of mass: behind the canopy, where the air begins to run faster than the craft
-export function coneShape(mach) {
-  const on = smooth(0.90, 0.965, mach) * (1 - smooth(1.012, 1.06, mach)), near = clamp(1 - Math.abs(mach - 1) / 0.1, 0, 1);
-  return { on, wide: 8.5 + 4.5 * near * near, sweep: lerp(0.02, 0.35, smooth(0.985, 1.05, mach)), shock: -1.5 - 7.5 * smooth(0.92, 1.0, mach) - 5.5 * smooth(1.0, 1.045, mach) };   // m, how wide at the back; how far the back leans; where on the craft it is, m ahead of its middle
-}
 
 // The craft's body as the cloud's shader takes it, read off the shape that is drawn, each metre from the nose: its middle, up from
 // the centreline, its half depth and its half width; past the tail, the two bells.
@@ -402,5 +459,13 @@ export function boomLines(b, s, narrow = false) {
 }
 
 // ---- the ground --------------------------------------------------------------------------------------
+
+// What the shocks of a craft at `height` strike first on their way down, of what lies under it (earth-below.js): the tops of a
+// cloud that hides most of the ground, or the land, or the sea. { h: how high it is, m; kind }.
+export function floorUnder(under, height) {
+  const c = under && under.cloud;
+  if (c && c.cover > 0.5 && height > c.top + 60) return { h: c.top, kind: 'cloud' };
+  return { h: 0, kind: under && under.surface === 'sea' ? 'sea' : 'land' };
+}
 
 export const heightOver = (p) => length([p[0], p[1], p[2] + RE]) - RE;

@@ -80,6 +80,46 @@ test('the first crossing: time held at one to one, the words, the shocks over th
   }
 });
 
+// The same from the chase view, by hand at 300 m: the shot of the crossing; then, when the core's first ray lands, the cut to the eye
+// beside the path, its own shocks over it, the ground's ring under it; and back.
+test('a low pass from the chase view: the second shot, when the ground is struck', { skip: why, timeout: 600000 }, async () => {
+  const browser = await chromium.launch({ args: ARGS });
+  const watchdog = setTimeout(() => { browser.close().catch(() => {}); }, 580000);
+  try {
+    const { p, errors } = await open(browser, '');
+    const got = await p.evaluate(async (pilot) => {
+      const o = window.orbitSketch, s = o.core.s, k = o.core.boom, b = o.ctx.boom, frame = () => new Promise((done) => requestAnimationFrame(() => done())), out = [], hits = [], was = b.strike;
+      o.state.warp = 0;
+      b.strike = function (ctx, h) { hits.push({ t: h.t, which: h.which }); return was.call(this, ctx, h); };
+      const fly = (0, eval)(`(${pilot})`)(o.core, o.ctx.input.hands, { alt: 300, hdg: 150 });
+      while (s.t < 200 && k.mach < 0.95) fly(5);
+      while (k.crossings === 0 || s.t < k.crossT + 9.6) {
+        fly(k.crossings ? 5 : 20);
+        await frame();
+        const d = [0, 1, 2].map((i) => o.ctx.cam[i] - o.ctx.P[i]), at = o.ctx.camera.position.clone().set(...o.ctx.rel(o.ctx.P)).project(o.ctx.camera);
+        if (k.crossings) out.push({ t: s.t - k.crossT, second: Boolean(b.beside), far: Math.hypot(...d), x: at.x, y: at.y, ahead: at.z < 1, lands: b.event?.lands ? b.event.lands - k.crossT : 0, words: document.getElementById('mach').firstChild?.textContent || '', line: Boolean(b.line && b.line.mesh.visible), dust: Boolean(b.ground && b.ground.mesh.visible) });
+      }
+      return { out, hits: hits.map((h) => ({ ...h, t: h.t - k.crossT })), crashed: s.crashed };
+    }, lowPass.toString());
+    const { out, hits } = got, shot = out.filter((f) => f.second), lands = shot[0]?.lands;
+    console.log(`  the first ray lands ${lands?.toFixed(2)} s after Mach 1; the second shot from ${shot[0]?.t.toFixed(2)} to ${shot[shot.length - 1]?.t.toFixed(2)} s; the shocks over the eye at ${hits.map((h) => h.t.toFixed(2)).join(', ')}`);
+    assert.ok(shot.length > 10 && lands > 4 && lands < 8.4 && shot[0].t < lands - 0.7 && shot[shot.length - 1].t > lands + 1.9, 'no second shot, or at another time');
+    assert.ok(shot.every((f) => f.ahead && Math.abs(f.x) < 0.95 && Math.abs(f.y) < 1), 'the craft leaves the picture');
+    assert.ok(Math.max(...shot.map((f) => f.x)) - Math.min(...shot.map((f) => f.x)) > 0.3, 'it does not go across it');
+    assert.ok(shot.filter((f) => f.t > lands + 0.3).every((f) => f.line && f.dust && /^2\.\d kPa on the ground$/.test(f.words)), 'the ground is not struck in it');
+    // each of the four over the first camera, and bow and tail at least over the second, in their order
+    assert.deepEqual(hits.filter((h) => h.t < 4.5).map((h) => h.which), ['bow', 'canopy', 'wing', 'tail']);
+    const over = hits.filter((h) => h.t >= 4.5), end = shot[shot.length - 1].t;
+    assert.deepEqual(over.map((h) => h.which), ['bow', 'tail'], 'over the second: the two that go all the way, once each');
+    assert.ok(over[0].t > lands && over[1].t < end - 0.5 && over[1].t - over[0].t > 0.1 && over[1].t - over[0].t < 0.25, 'before the ground is struck, or as the shot ends');
+    assert.ok(Math.abs(out[out.length - 1].far - 70) < 3 && got.crashed === 0, 'the chase view is not back');
+    assert.deepEqual(errors, []);
+  } finally {
+    clearTimeout(watchdog);
+    await browser.close().catch(() => {});
+  }
+});
+
 // A pilot low over the fields, watched from the ground: silence and a count while the craft goes by; then, at the core's hour, the
 // boom: the picture jolts, the words say what it was, the dust is up; and the horizon was in the picture all the while.
 test('a low pass from the ground: the horizon, the count, and the boom at the core\'s hour', { skip: why, timeout: 600000 }, async () => {

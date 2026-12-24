@@ -5,8 +5,8 @@ export function lowPass(core, hands, { alt = 300, hdg = 150 } = {}) {
   core.auto(0);
   core.sas(0);
   const wrap = (a) => ((a + 540) % 360) - 180, clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-  return (n) => {   // n core steps, in fives
-    for (let i = 0; i < n; i += 5) {
+  return (n) => {   // n core steps, in fives; for none, the hands alone, where the page steps the core itself
+    for (let i = 0; i < Math.max(n, 1); i += 5) {
       const s = core.s;
       Object.assign(hands, { brake: 0, throttle: 1, gear: s.alt < 40 && s.vs < 15, yaw: 0, tx: 0, ty: 0, tz: 0 });
       let pitch = s.tas > 95 ? 10 : 0;
@@ -19,7 +19,7 @@ export function lowPass(core, hands, { alt = 300, hdg = 150 } = {}) {
       hands.pitch = clamp((pitch - s.pitch) * 0.05, -1, 1);
       hands.roll = clamp((bank - s.roll) * 0.05, -1, 1);
       core.controls(hands);
-      core.step(Math.min(5, n - i));
+      if (n > 0) core.step(Math.min(5, n - i));
     }
   };
 }
