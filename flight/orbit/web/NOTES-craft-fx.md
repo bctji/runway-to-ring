@@ -70,21 +70,30 @@ Medium: entry 44, 23.3 k; final 42, 26.9 k; deck-hover 76, 141 k; deck-down 60, 
 
 ## State
 
-- 2026-12-23, 23:05 UTC: second version. A subagent read the first version's pictures cold and wrote fifteen faults; all but
-  the lens flares (sky.js, the earth lane's) and the split rudder are dealt with. New since the first: the cockpit
-  (`craft-panel.js`), the craft's light printed as the Earth's is, the exhaust and the entry rewritten, the edge pass, the
-  field lowered to the round ground (`main.js`), the exposure closing for an entry.
-- Tests: `test_craft` in the core; in `web/test`: `craft`, `panel`, `fx`, `fx-page` (compiles every effect's shader at every
-  tier: a comment once swallowed half a shader line and nothing but a picture showed it).
-- `earth-half.test.mjs` fails on the main line at a2eb90a with or without this lane's work (the new Earth's; reported).
-- Lessons: cast rays only where the gas is; one bone a corner needs one matrix fetched, not four; a sheet laid on the floor
-  must be no bigger than what it shows; puffs keep their places in the picture's axes from the start point; the
-  environment map is drawn from the printed Earth, so it must be taken back before the craft is printed; paint edges
-  belong in the shader as curves, never interpolated from corners; an edge blur must leave letters alone.
+- 2026-12-24, 22:10 UTC: third version, on top of integration/wip and the deep air's function (lane/ring-air). The integrating
+  session's word of 19:48 that day: only two things now, how Mach 1 looks (`handoff/BOOM.md`, led by lane sonic-boom) and the
+  Ring's deep air (`handoff/DEEP_AIR.md`); no cockpit, no wreckage; report when each is worth merging, say what to photograph,
+  then stop: the week's allowance has to last the week.
+- **Mach 1.** The boom lane drew the whole event itself (`boom-draw.js`: cone, flash, shells, blow), so the shells and the blow
+  written here for the pipeline were taken out again (they are in ffe34f4, should anyone want a rim worked out per pixel).
+  Ours: the wing smokes from Mach 0.88 (`transonic`, `leeMist` in `fx-math.js`), ends at the same shock as their cloud (the
+  formula is the same on both sides, and neither imports the other's), gone by 1.02. `ctx.fx.flash = { p, size, colour }`, set for
+  a frame, lights the craft, the mist and the ground.
+- **Deep air.** The jet by the pressure alone (`chamberAt`: the throttle's fourth root), a hard cone with a skin in thick air
+  (`uSpear`, `fx-plume.js`), a ghost in thin; ropes and threads off the wings in the Ring's damp air, kept in the turning
+  Ring's frame (`frameOf`, `out`); the landing lights' shaft (`fx-beam.js`).
+- **The wreck** was nearly done when that word came and is finished: `fx-wreck.js` (mechanics), `fx-debris.js`, `fx-crash.js`. The
+  core let the Earth turn away under a wreck; `lieStill` in `orbit_core.cpp` puts that right.
+- Tests: `test_craft` in the core; in `web/test`: `craft`, `panel`, `camera`, `fx`, `wreck`, `fx-page` (compiles every effect's
+  shader at every tier, looks for black that is not a number, and crashes the craft on the ground and on the deck).
+- Known reds of others: `boom-sound`, `earth-half` (at 23 December's main line).
+- Lessons: cast rays only where the gas is, and sum in closed form what has one; a skin thinner than the samples must be
+  widened to them, or it is hatched; `tanh` of a large number is not a number on some cards; never divide a long run by a
+  size that changes along it; one bone a corner needs one matrix fetched, not four; paint edges belong in the shader as
+  curves; an edge blur must leave letters alone; a feature's own fields must not take a hook's name (`going`).
 
 ## Next
 
-1. The stretch list: the chase camera's weight and a flyby camera (`main.js`, `cameraPose`; the sonic-boom lane moves that
-   camera too: read `boom-view.js` first), wreckage that is more than a stop, a split rudder on the roll-out.
-2. The open Ring's deck: look at the exhaust's last fifty metres there (`?world=open`), with the air's readouts live.
-3. High and ultra: look at them (the Sun's shadow map on the craft), and time them again.
+1. A split rudder on the roll-out; the craft's crew hatch, its ladder and the drive's cooling that the walk lane asked for on the
+   23rd (its message was read only on the 24th; ask whether it has drawn them itself).
+2. Time high and ultra again; give ultra its own (`craft.detail` 3, ambient occlusion), as the integrating session asked.

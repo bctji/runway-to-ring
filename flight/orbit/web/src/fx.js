@@ -5,7 +5,6 @@
 // without a browser; how much of it is drawn is the tier's (quality.js). MIT.
 
 import * as THREE from 'three';
-import { smooth } from './craft-mesh.js';
 import { CRAFT_OUT, Motion } from './craft-motion.js';
 import { PanelScreens } from './craft-panel.js';
 import { LAMPS } from './craft-shape.js';
@@ -94,12 +93,13 @@ export const fx = {
     if (this.crash && (s.crashed < 0.5 || t < this.crash.at)) { this.crash.dispose(ctx.craft); this.crash = null; }
     if (s.crashed < 0.5 || this.crash) return;
     const { deck, ringAir } = ctx.core, nearRing = s.ringRange < 12000, was = ctx.craft.state;
-    const floor = floorUnder({ s, P: ctx.P, up: ctx.up, deck, ringAir }), near = Boolean(floor), v =   // a floor within four hundred metres: off a tower the pieces fall to the street
-       this.went && this.went.t > t - 2 ? this.went.v : [0, 0, 0];
+    const floor = floorUnder({ s, P: ctx.P, up: ctx.up, deck, ringAir }), v = this.went && this.went.t > t - 2 ? this.went.v : [0, 0, 0];
+    // high over the floor it is something that stands which it struck, a tower or the Ring's own hub: that stops it with the whole
+    // of its speed for a blow, and what is left of it falls to the street, or where there is nothing to fall to drifts back a little
+    const aloft = !floor || floor.height > 25, share = !floor ? -0.15 : aloft ? 0.12 : 1;
     const how = {
-      v: near ? v : v.map((x) => -0.15 * x),   // off a hub or a spoke, whose shape is not known here, it only comes back a little
-      up: near ? alongCraft(ctx.axes, floor.up) : [0, 1, 0], height: near ? Math.max(0.3, floor.height) : null, g: near ? 9.81 : 0, gear: was.gear > 0.5, swivel: was.swivel,
-      air: nearRing ? (ringAir && ringAir.open > 0.5 ? ringAir.nozzleSigma : 0) : this.airAt(s.alt).rho / 1.225, soft: !nearRing && !this.paved(ctx.P), seed: 1 + (Math.round(t * 50) % 997),
+      v: v.map((x) => share * x), blow: aloft ? Math.hypot(...v) : null, up: floor ? alongCraft(ctx.axes, floor.up) : [0, 1, 0], height: floor ? Math.max(0.3, floor.height) : null, g: floor ? 9.81 : 0,
+      air: nearRing ? (ringAir && ringAir.open > 0.5 ? ringAir.nozzleSigma : 0) : this.airAt(s.alt).rho / 1.225, soft: !nearRing && !this.paved(ctx.P), gear: was.gear > 0.5, swivel: was.swivel, seed: 1 + (Math.round(t * 50) % 997),
     };
     this.crash = new Crash({ at: t, how, prop: s.prop / 1000, group: this.group, detail: this.tier.craft.detail });
   },

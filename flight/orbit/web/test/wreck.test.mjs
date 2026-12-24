@@ -67,6 +67,15 @@ test('the harder the blow the more of it comes apart: a heavy landing takes the 
   assert.ok(blowOf([80, -2, 0], [0, 1, 0], true) < 8 && blowOf([80, -2, 0], [0, 1, 0], false) > 80);
 });
 
+test('stopped by a tower high up it comes apart by the speed it had, and what is left falls to the street', () => {
+  const w = crash({ v: [15, -1, 0], blow: 130, height: 180, soft: false });
+  assert.equal(w.bodies.length, PARTS.length - 3, 'all but the legs, which were up');
+  let was = 1e9;
+  for (let t = 0.5; t < 3; t += 0.5) { w.to(t); const h = Math.max(...w.bodies.map((b) => dot3(b.p, w.up))) - w.floor; assert.ok(h < was); was = h; }
+  w.to(REST_AFTER);
+  for (const b of w.bodies) assert.ok(dot3(b.p, w.up) - w.floor < 2.2 && len3(b.v) < 0.25, 'something is still up there');
+});
+
 test('whole, it slides on its belly the right way up, about as far as friction and the air let it', () => {
   const w = crash({ v: [75, -0.8, 0], height: 2, air: 0, soft: false });
   w.to(REST_AFTER);
@@ -139,6 +148,10 @@ test('the shards are thrown, held back by the air at once, and lie flat on the f
     assert.ok(x.p[1] >= -2 && x.p[1] < -1.9, `one hangs at ${(x.p[1] + 2).toFixed(2)} m`);
     assert.ok(s.axes(x).n[1] > 0.99 && Math.abs(dot3(s.axes(x).x, s.axes(x).n)) < 1e-9, 'one stands on its edge');
   }
+  // high up, each comes to fall as fast as its weight drives it through the air: v2 = 2 m g / (rho Cd A), Cd 1.1
+  const high = make({ floor: -2000 }).to(9), from = high.all.map((x) => x.p[1]);
+  high.to(10);
+  high.all.forEach((x, i) => { const due = Math.sqrt((2 * x.heavy * 9.81) / (1.225 * 1.1)), got = from[i] - x.p[1]; assert.ok(Math.abs(got / due - 1) < 0.05, `a plate of ${x.heavy.toFixed(0)} kg to the m2 falls at ${got.toFixed(1)} m/s, not ${due.toFixed(1)}`); });
   const free = make({ air: 0, g: 0, floor: null }), v = free.all.map((x) => [...x.v]);
   free.to(10);
   free.all.forEach((x, i) => assert.ok(len3(sub3(x.v, v[i])) < 1e-9));
