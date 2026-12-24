@@ -9,7 +9,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Kit, MAT, archEdge, turned } from '../src/ground-kit.js';
 import { buildHouse, castHouse, houseSolids } from '../src/ground-house.js';
-import { birds, figure, walkers } from '../src/ground-folk.js';
+import { BONE, JOINT, KINDS, STEP_M as PACE_M, person, phaseAt, reach, stride } from '../src/folk-shape.js';
+import { birds, standers, walkers } from '../src/ground-folk.js';
 import { OpenPlace, along, runsNear } from '../src/ground-plan.js';
 import { OpenSolids } from '../src/ground-solid.js';
 import { BAY, GREATS, LEVELS, RISERS, SMALL, STEP_M, STEP_W, bayAt, buildGreat, buildLevel, buildRiser, buildSpout, greatAt } from '../src/ground-terrace.js';
@@ -88,12 +89,13 @@ test('every face of the kit\'s shapes is wound the way it faces, and a closed on
 
 test('the street\'s shapes, the trees, the people, the bridges: none with its faces inside out', () => {
   for (const [name, make] of Object.entries(SHAPES)) assert.ok(look(make()).bad < 0.02, `${name}: ${(100 * look(make()).bad).toFixed(1)} % of it faces in`);
-  for (const kind of [0, 1, 2]) {
-    const { kit, bones } = figure(kind), l = look(kit);
-    assert.ok(l.bad < 0.01, `figure ${kind}`);
-    assert.equal(bones.length, kit.nv, 'a bone to each corner');
-    assert.ok(l.lo[1] >= -0.01 && l.hi[1] > 1.65 && l.hi[1] < 1.85, `a person stands ${l.hi[1].toFixed(2)} m tall on the ground`);
+  for (const [name, kind] of Object.entries(KINDS)) for (const fine of [1, 0.6, 0.42]) {
+    const { kit, bones, dyes } = person(kind, fine), l = look(kit);
+    assert.ok(l.bad < 0.02, `${name}, ${fine}: ${(100 * l.bad).toFixed(1)} % of it faces in`);
+    assert.ok(bones.length === kit.nv && dyes.length === kit.nv, 'a bone and a dye to each corner');
+    assert.ok(Math.abs(l.lo[1]) < 0.005 && l.hi[1] > 1.65 && l.hi[1] < 1.85, `${name} stands ${l.lo[1].toFixed(3)} to ${l.hi[1].toFixed(2)} m`);
   }
+  assert.ok(person(0, 0.42).kit.triangles < 0.5 * person(0, 1).kit.triangles, 'fewer pieces further off');
   for (const s of SPECIES) for (const fine of [0, 1]) { const k = growTree(s, 5, fine), l = look(k); assert.ok(l.hi[1] > 0.7 && l.hi[1] < 1.35 && l.lo[1] > -0.4, `${s}: a metre tall, more or less: ${l.lo[1].toFixed(2)} to ${l.hi[1].toFixed(2)}`); assert.ok(k.triangles > 60, s); }
   for (const g of ['ivy', 'ivyUp', 'trail', 'bloom', 'tuft', 'bush', 'reed']) assert.ok(growClump(g).triangles >= 12, g);
   for (const b of place.land.bridges.slice(0, 20)) assert.ok(look(buildBridge(b)).bad < 0.02, `a bridge at ${b.s0.toFixed(0)}`);
@@ -302,6 +304,32 @@ test('people keep to their ways, go at a walk, and are where they were asked aga
   assert.ok(turns <= 2, `${turns} moved more than a tenth of a second's walk`);
   const flock = birds(1500, 26, 300, 50);
   assert.ok(flock.every((b) => b.h > 3 && b.h < 30), 'birds keep to the thick air');
+});
+
+test('whoever walks keeps the foot that bears them where it was put down, and a limb is one skin over its joint', () => {
+  for (const pace of [0.95, 1.4, 2.2, 4.2]) {
+    const far = reach(pace), step = PACE_M * far;
+    // the hips go forward a step in half a stride; the foot, straight down the leg from them
+    for (let at = 0, first = null; at < 0.5; at += 0.05) { const x = 2 * step * at + JOINT.hip * Math.sin(stride(at, far).hip); first ??= x; assert.ok(Math.abs(x - first) < 1e-9, `${pace} m/s: the foot slid ${(1000 * (x - first)).toFixed(1)} mm`); }
+    assert.ok(Math.abs(phaseAt(step, pace) - Math.PI) < 1e-9, 'a step is half a turn');
+    // and the leg comes forward with the knee bent, and is straight again to be stood on
+    assert.ok(stride(0.7, far).knee > 0.7 && stride(0.999, far).knee < 0.1 && stride(0.1, far).knee < 0.2);
+    assert.ok(Math.abs(stride(0.999999, far).hip - stride(0, far).hip) < 1e-3 && Math.abs(stride(0.4999999, far).hip - stride(0.5, far).hip) < 1e-3, 'without a jump');
+  }
+  // of a leg's corners some have none of the knee's bend, some all of it, and some between
+  const { bones } = person(0), of = (b) => bones.filter((x) => Math.floor(x + 1e-6) === b).map((x) => x % 1);
+  for (const b of [BONE.legL, BONE.legR, BONE.armL, BONE.armR]) assert.ok(of(b).some((k) => k < 1e-6) && of(b).some((k) => k > 0.97) && of(b).some((k) => k > 0.2 && k < 0.8), `limb ${b}`);
+});
+
+test('those who stand and talk stand together, turned to one another, by the side of the way and not in the water', () => {
+  const all = standers(place, 1500, 26, 200, 400);
+  assert.ok(all.length >= 8, `${all.length} by the basin`);
+  assert.deepEqual(all, standers(place, 1500, 26, 200, 400));
+  for (const w of all) {
+    const near_ = all.filter((q) => q !== w && Math.hypot(along(q.s, w.s), q.c - w.c) < 1.3), ahead = near_.some((q) => { const to = Math.atan2(q.c - w.c, along(q.s, w.s)); return Math.cos(to - w.turn) > 0.7; });
+    assert.ok(near_.length >= 1 && ahead, `alone, or turned away, at ${w.s.toFixed(0)}, ${w.c.toFixed(0)}`);
+    assert.ok(place.wetAt(w.s, w.c) < 0, 'in the water');
+  }
 });
 
 test('the light: the eye settles toward what it sees and not all the way, and the Sun\'s map holds still under a walker', { skip: why }, () => {
