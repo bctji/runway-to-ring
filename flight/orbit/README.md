@@ -215,6 +215,7 @@ over, how well, and what lost it. Row and words are checked as the page starts, 
 | `first-light` | off 17C at dawn, out over the towers and through Mach 1 | between two of the towers; Mach 1 under 300 m | done well, 1:41 |
 | `between-appointments` | past the fortieth floor of Dallas's tallest tower on three sides, each a frame 80 m wide beside its wall, in four minutes | between two walls on a wing's edge; 12,000 of nerve | done, 1:47 |
 | `the-milk-run` | a crate for a hut under the glacier: up the Range's valley, through its gorge, over the lake, past the door at 165 m/s or less, and never far over the ground | 6,000 of nerve on the way; within three minutes | done beautifully, 2:57, low along the river at 235 m/s, 6,600 |
+| `house-call` | a doctor from 17C to the hub in one go, never over three g; the crew may fly any of it, and time runs faster at a key | all of it within 25 minutes; all of it by hand | done, 30:06, by the crew alone |
 | `knock-gently` | from 300 m off, dock by hand | at 0.12 m/s or less; within 4½ minutes | done beautifully, 4:05, 0.09 m/s |
 | `the-quiet-one` | the tank dry 12 km from 17C at 2,700 m: land it, by hand | at 1.5 m/s or less; 300 to 600 m down it and on the line | done well, 2:32: 348 m, 0.4 m/s, 7 m off the line |
 
@@ -225,6 +226,10 @@ reads a sentence, the marks and the measures, and the best three moments are see
 
 **The radio** (`game-radio.js`) is the wheel's dispatcher, in words at the foot of the picture: one line for a thing done, for the time running out, now and then for the guard's work, and a last one at the end, by the
 mark. One at a time, none talked over in its first second and a half, none twice in a flight. The words are the job's own, in `jobs.json`; what a pilot has to know is never only in them.
+
+**Dallas from twenty metres** (`earth-town.js`). The towers' boxes, which are solid, have walls built four ways (punched windows, bands of glass, piers, a wall all of glass), glass that throws back the sky or the town across the street, and behind it a
+room worked out from the eye's ray, some of them lit. Between them lie streets the globe knows nothing of: kerbs, crossings, car parks, trees, cars that stand and cars that go. Every point asks the town's own boxes whether one stands in the Sun's way, so the light comes down the streets as it
+should at any hour. Nothing is loaded. At medium, in software, the street costs 14 % more a frame than the plain boxes did (529 to 549 ms against 464 to 478, 960 by 450); at low the walls are plainer and there are no streets.
 
 What is where: `game-view.js` nerve beside the craft, `game-sound.js` its voice, `game-log.js` a job flown, `game-log-page.js` the book, `game-jobs.js` and
 `game-nerve.js` what of it needs no browser. `game.test.mjs` flies them all with made-up pilots; `game-page.test.mjs` goes from the title into the first by real keys on
