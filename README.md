@@ -627,7 +627,7 @@ From the tests (`test/test_ring_air.cpp`; `invariants.open_ring_ledger`, `invari
 | driven at the floor, or at a wall, at 50 m/s to 7 km/s, 288 ways | wrecked at its face, to 1.5 m, and said to be: 140 m a step or not |
 | let down by hand at eleven places round the floor, under yokes and by the terraces | down at 0.31 m/s, and 0.2 mm in a minute after |
 | let down from 900 m over the floor, the throttle shut | on it in 128 s, sinking at 8 m/s at most and at 0.31 at the touch, 1.8 t left of 3.7 |
-| the crew, from the hold point and back | on the pad in 119 s for 707 kg, 0.298 m/s, 0.94 m from its centre (roofed 711 kg, 0.296 m/s, 0.96 m); off it and at the hold point in 123 s for 734 kg (730) |
+| the crew, from the hold point and back | on the pad in 119 s for 711 kg, 0.298 m/s, 0.95 m from its centre; off it and at the hold point in 123 s for 732 kg |
 | the crew's take-off from every 2° of the floor at five places across the band, 150 in all | nothing touched; 890 kg on the mean, about 1,420 from under a yoke; from off a pad refused with less than 1,300 kg, and more under a yoke |
 | and from right beside a terrace, whichever way it stands | 0.4 m nearer to it on the way up, at most, than it stood |
 | at rest over the floor, at 2,000 places in the layer, turned any way | 2 × 10⁻¹¹ m/s through the air, and no push at all |
@@ -639,13 +639,14 @@ From the tests (`test/test_ring_air.cpp`; `invariants.open_ring_ledger`, `invari
 | the crew's landing, 200 draws of the deck's own disturbances, and the suck-down up to a quarter off what the crew reckons | 197 land inside every tolerance and one crashes; roofed, on the same draws, 198 and the same one (`INVARIANTS.md`, G25); 0.318 m/s on the mean against 0.312 |
 | the hold along the floor to 80 m/s, 3.9 kPa | its 20 m kept to 13 mm; let go, the craft brakes nose high, on its wings, off its height by 1.6 m at most, and comes back to it |
 | the hold whichever way the stick is held, the nose with the spin, against it and across, in still air and in the strongest wind: 48 ways | never more than 3.1 m off its height; to 98 m/s nose first, 83 tail first, 24 sideways; let go, stopped in 66 s at most |
-| on the wings from 100 m/s against the spin, 50 s | 34 to 38 m up, its pitch held over a floor whose level turned 73°; it feels 0.330 g against a pull of 0.331 |
+| on the wings from 100 m/s against the spin, 50 s | 33.8 to 37.7 m up, its pitch held over a floor whose level turned 73°; it feels 0.330 g against a pull of 0.331 |
 | banked 15° and 30° there | the path bends at the pull times the bank's tangent to 8 %; the sideslip under 0.12° |
 | the wind, 60 days of it at 12,000 places | as much air comes as goes to 3 × 10⁻⁷ /s, among gradients of 0.04 /s; through a wall or the floor, 2 × 10⁻¹⁴ m/s |
 | 200 days of it at strength 1 | 1.9 m/s on the mean at a person's head, 2.9 at 10 m, 3.5 at 30 m; gusts of 0.45, 0.52 and 0.45 m/s along, across and up; never over 7.9; 106 of the 200 spinward |
 | the crew's landing in 24 winds, at strengths 1 and 3, to 15 m/s | all inside every tolerance: 0.30 m/s, 0.97 m off the centre, drift under 0.01 m/s |
 | the hold, hands off for a minute 20 m up in six winds of strength 3 | within 4 mm of its place (1.8 m if it knew nothing of the wind) |
 | no wind set, or one of strength 0 | the same flight, bit for bit |
+| off the hold at 80 and 95 m/s, 15 to 40 m up, no hand on it for a minute | the nose goes to where the wing carries it: 14.6 to 45.2 m up all the while |
 | once round, by the pilot's controls alone | off the floor after 515 m at 101 m/s; the lap at 27.99 to 28.04 m up and 0.1 m off the centre line at most, feeling 0.2983 g against a pull of 0.2983, on 3.2 % of the drive; down at 79 m/s, sinking 0.44 m/s, and stopped in 1,465 m on the line; six minutes, 506 kg |
 | parked in the plain hold for five minutes, in still air and in a wind of strength 3 | moved 0.2 mm, and 8 mm |
 | rolling at 6 to 7 m/s, the pedals over | it turns as its wheel base says, to 7 % |
@@ -653,6 +654,13 @@ From the tests (`test/test_ring_air.cpp`; `invariants.open_ring_ledger`, `invari
 | docking and leaving, in either world | the same flight, bit for bit |
 
 Every number of the layer is chosen, and the skin is a fiction; what the air then does is not.
+
+**By hand on the page** (`web/src/ring-fly.js`, `web/test/ring-fly.test.mjs`). Inside the band the eye sits behind the nose, by the floor's up
+and not the Earth's, and the mark of the way the craft goes is its way over the floor. The readouts give the height, the speed over the
+floor and the attitude to it; the status line says which way it is being flown: in the deck's hold, on the wings, on the wheels. In the
+hold the throttle keys are the climb and the sink, and let go they spring to the middle, which keeps the height; leaving it, the lever is
+set to what the drive gives then. Off the hold (1) at 80 m/s against the spin and faster, the craft goes over from its jets to its wing by
+itself; slower than that it falls, and the guard has it.
 
 ### The autoland into the open Ring
 
@@ -2535,8 +2543,37 @@ flight, where the step alone takes 4 µs.
 
 **What it does not do.** Gusts it cannot know, only leave room for. With no thrust left it glides the craft down to the softest
 arrival there is, and says that it cannot save everything. It asks for the ground's height at a place through one function,
-which is nought everywhere today; mountains would need it to turn away as well as up. The Ring is not guarded yet
-(`INVARIANTS.md`, GK1 to GK7).
+which is nought everywhere today; mountains would need it to turn away as well as up (`INVARIANTS.md`, GK1 to GK11).
+
+**Near the Ring** (`core/ring_guard.cpp`; the same switch, the same signs). Within 8 km of its centre, and from as far out as the craft
+comes in from in forty seconds, it is the Ring it keeps the craft off, open or roofed: the floor, the rim walls and their terraces, the
+yokes, the spokes that come round every 23.6 s, the hub, its radiators and its mast. The argument is the one above: a step of the
+hands stands only if a way out remains from where it leads. What differs is the look: there is no model. The core flies the recovery
+itself, on a copy of its state, with its own contacts to say whether it struck, so the path that was looked at is the path that is
+flown, step for step. It knows eight ways and asks for the first that serves: to coast; over the floor, to stop and stand on the drive,
+the craft level, or first with the drive's axis turned straight up from however it lies; on its wing, to stay there; on its wheels, to
+brake; among the stars, to stop at a place nothing sweeps through, or to push out of the way; and to land while the tank still
+allows it. Over the floor it leaves the craft hovering in the deck's hold, and the page sets the lever to its middle and says so; from the
+wing it leaves it on the wing. A docking the latches take and a touchdown the legs bear are not crashes, and are let happen. A crew
+called while the craft tumbles or falls waits until it is brought to order; one called in good order has it at once, to the bit.
+
+Measured by the tests (`test/test_ring_guard.cpp`, 18), the hands thrown from a seed: keys held for moments, the lever and the gear
+lever thrown, the holds and thrust vectoring switched, in the open band with a wind on some days:
+
+| | without it | with it |
+|---|---|---|
+| aimed at a part of the Ring and pushed for a minute and a half, again and again: 40 pilots at the floor, the walls and the yokes, 40 at the spokes, the hub and its fittings | 78 wrecked | none |
+| hands thrown about for 45 to 60 s: 390 flights in the band, off the deck, about the hub, inside the wheel, from afar at up to 1.5 km/s, and under the roof | 207 wrecked | none |
+| the same, 2,200 more, flown once and apart from the tests, on the guard as it was before its reviewer's five ways past it were mended | | none |
+| a child at the keys, two minutes each from the page's start points at the Ring, by a program that knows nothing of the guard: 440 flights | 125 of 150 | none |
+| a good pilot: docking at 0.1 m/s, landing on a pad, a lap on the wings 23 m up, weaving, along the floor in the hold, nine times through the wheel between the spokes at 60 to 900 m/s | | never met it |
+| the nose pushed down on the wings at 95 m/s, 20 m up | the lake | taken at the last, 4.0 m up at the lowest, given back after 4.7 s on the wing |
+| the drive shut in a hover 25 m up | the floor | caught 3.2 m up, and left hovering |
+| left hovering until dry: 30, 220 and 450 m up | | down on its wheels with 229 and 320 kg left; and from over the walls' tops out past the Ring |
+
+It costs more than over the ground: a look flies up to twelve seconds ahead at some 5 µs a step, and near the floor every step of the
+hands is looked at. By that child's flights, native, four at once on this machine: 0.4 ms a step on the mean, over 8 ms ten to thirty
+times in a minute of flight, over 16 ms once in two or three minutes, 0.1 s at the most. In WebAssembly it is a third more.
 
 ### Rigour
 
