@@ -101,7 +101,7 @@ const SHEET_FRAG = /* glsl */ `
   uniform float uFocal;      // pixels per radian at the middle of the picture
   uniform float uIndex;      // the index's step per pascal, times how much stronger than life it is drawn
   uniform float uFade;
-  uniform float uWhite;      // what white is in the picture: 1 on the canvas, more in light
+  uniform vec3 uWhite;       // what white is in the picture: about 1 on the canvas, more in light, and less of it, and gold, at dawn
   uniform float uHard;       // how plainly the light and shade are drawn
   uniform float uOpen;       // 1 where the far and the near side of a front are left out
   uniform vec3 uDrift;
@@ -147,7 +147,7 @@ export class Fronts {
     const n = rings * around;
     this.scene = new THREE.Scene();
     this.uniforms = {
-      uFrame: { value: null }, uSize: { value: new THREE.Vector2(1, 1) }, uFocal: { value: 1000 }, uIndex: { value: 0 }, uFade: { value: 1 }, uWhite: { value: 1 }, uHard: { value: 1 }, uOpen: { value: 1 }, uGoing: { value: new THREE.Vector3(1, 0, 0) },
+      uFrame: { value: null }, uSize: { value: new THREE.Vector2(1, 1) }, uFocal: { value: 1000 }, uIndex: { value: 0 }, uFade: { value: 1 }, uWhite: { value: new THREE.Vector3(1, 1, 1) }, uHard: { value: 1 }, uOpen: { value: 1 }, uGoing: { value: new THREE.Vector3(1, 0, 0) },
       uDrift: { value: new THREE.Vector3() }, uSun: { value: new THREE.Vector3(0, 0, -1) },
     };
     const index = [];
@@ -194,7 +194,7 @@ export class Fronts {
     u.uFocal.value = (0.5 * h) / Math.tan((camera.fov * Math.PI) / 360);
     u.uIndex.value = index * MAGNIFIED;
     u.uFade.value = fade;
-    u.uWhite.value = white;
+    u.uWhite.value.set(...white);
     u.uHard.value = hard;
     // A shock just made is a flat disc, and its line runs up from the craft, round, and back past the eye: a hoop. From beside the
     // craft only what stands up and down from it is drawn, and fades where it would turn (chosen: a hoop is not what a shock is).
@@ -213,7 +213,7 @@ export class Fronts {
 // (chosen: the shocks of a craft just past Mach 1 lie nearly flat across its way, and no eye sees them).
 export class Glass {
   constructor() {
-    this.uniforms = { uFrame: { value: null }, uSize: { value: new THREE.Vector2(1, 1) }, uK: { value: 0 }, uWhite: { value: 1 }, uWide: { value: 12 }, uBell: { value: 0.85 }, uBack: { value: -14 }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uAt: { value: new THREE.Vector3() }, uX: { value: new THREE.Vector3(1, 0, 0) }, uY: { value: new THREE.Vector3(0, 1, 0) }, uZ: { value: new THREE.Vector3(0, 0, 1) } };
+    this.uniforms = { uFrame: { value: null }, uSize: { value: new THREE.Vector2(1, 1) }, uK: { value: 0 }, uWhite: { value: new THREE.Vector3(1, 1, 1) }, uWide: { value: 12 }, uBell: { value: 0.85 }, uBack: { value: -14 }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uAt: { value: new THREE.Vector3() }, uX: { value: new THREE.Vector3(1, 0, 0) }, uY: { value: new THREE.Vector3(0, 1, 0) }, uZ: { value: new THREE.Vector3(0, 0, 1) } };
     this.scene = new THREE.Scene();
     const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 96, 24), new THREE.ShaderMaterial({
       uniforms: this.uniforms, side: THREE.DoubleSide, transparent: true, depthWrite: false, toneMapped: false,
@@ -237,7 +237,8 @@ export class Glass {
       fragmentShader: /* glsl */ `
         uniform sampler2D uFrame;
         uniform vec2 uSize;
-        uniform float uK, uWhite;
+        uniform float uK;
+        uniform vec3 uWhite;
         uniform vec3 uSun;
         varying vec3 vN, vP;
         varying float vU;
@@ -257,7 +258,7 @@ export class Glass {
   draw(renderer, camera, frame, { at, fwd, up, right, sun, look, k, white }) {
     const u = this.uniforms;
     u.uSun.value.set(...sun).applyQuaternion(camera.quaternion.clone().invert());
-    u.uFrame.value = frame; u.uSize.value.set(renderer.domElement.width, renderer.domElement.height); u.uK.value = k; u.uWhite.value = white;
+    u.uFrame.value = frame; u.uSize.value.set(renderer.domElement.width, renderer.domElement.height); u.uK.value = k; u.uWhite.value.set(...white);
     u.uWide.value = look.wide; u.uBell.value = look.bell; u.uBack.value = look.shock - look.sweep * look.wide * 0.5;
     u.uAt.value.set(...at); u.uX.value.set(...fwd); u.uY.value.set(...up); u.uZ.value.set(...right);
     renderer.render(this.scene, camera);
@@ -277,7 +278,7 @@ export class Blow {
     const v4 = () => new THREE.Vector4(0, 0, -1, 0);
     this.uniforms = {
       uFrame: { value: null }, uSize: { value: new THREE.Vector2(1, 1) }, uTan: { value: 0.577 }, uHits: { value: [v4(), v4()] }, uShells: { value: [v4(), v4()] }, uWays: { value: [new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 0, -1)] }, uHard: { value: new THREE.Vector2() }, uUp: { value: new THREE.Vector3(0, 1, 0) }, uOver: { value: new THREE.Vector2(1e5, 1e5) },
-      uFlash: { value: new THREE.Vector3(0, 0, 0) }, uWhite: { value: 1 }, uSun: { value: new THREE.Vector3(0, 1, 0) },
+      uFlash: { value: new THREE.Vector3(0, 0, 0) }, uWhite: { value: new THREE.Vector3(1, 1, 1) }, uLinear: { value: 0 }, uBlind: { value: 1 }, uSun: { value: new THREE.Vector3(0, 1, 0) },
     };
     this.scene = new THREE.Scene();
     const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
@@ -286,15 +287,15 @@ export class Blow {
       fragmentShader: /* glsl */ `
         uniform sampler2D uFrame;
         uniform vec2 uSize, uHard, uOver;
-        uniform float uTan, uWhite;
-        uniform vec3 uUp, uSun;
+        uniform float uTan, uLinear, uBlind;   // uLinear: whether the picture is still in light, or on the canvas; uBlind: how much of the blow's glare there is, 1 out in the air
+        uniform vec3 uUp, uSun, uWhite;
         uniform vec4 uHits[2], uShells[2];
         uniform vec3 uWays[2];
         uniform vec3 uFlash;
         varying vec2 u;
         ${NOISE}
         // (where the picture is still in light, it is put together as the eye will have it, or the brightest thing in a streak would bleach it)
-        vec3 seen(vec2 at) { vec3 c = textureLod(uFrame, clamp(at, vec2(0.001), vec2(0.999)), 0.0).rgb; return uWhite > 1.5 ? c / (0.6 + c) : c; }
+        vec3 seen(vec2 at) { vec3 c = textureLod(uFrame, clamp(at, vec2(0.001), vec2(0.999)), 0.0).rgb; return uLinear > 0.5 ? c / (0.6 + c) : c; }
         void main() {
           vec2 wide = vec2(uSize.x / uSize.y, 1.0), p = (u * 2.0 - 1.0) * wide, off = vec2(0.0);
           vec3 d = normalize(vec3(p * uTan, -1.0));
@@ -356,18 +357,22 @@ export class Blow {
               all += w;
             }
             c = sum / all;
-            c = clamp(mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 1.0 + 0.35 * blur) * (1.0 + 0.55 * blur * (spike - 0.42)), 0.0, uWhite > 1.5 ? 0.97 : 1.0);
+            c = clamp(mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 1.0 + 0.35 * blur) * (1.0 + 0.55 * blur * (spike - 0.42)), 0.0, uLinear > 0.5 ? 0.97 : 1.0);
           } else {
             vec2 split = off * 0.035 + out_ * 0.012 * kick;
             c = vec3(seen((at + split) / wide * 0.5 + 0.5).r, seen(at / wide * 0.5 + 0.5).g, seen((at - split) / wide * 0.5 + 0.5).b);
           }
-          if (uWhite > 1.5) c = 0.6 * c / max(vec3(0.02), 1.0 - c);
-          c += uWhite * blur * (vec3(1.0, 0.98, 0.94) * 0.42 * exp(-far * far * 3.0) + vec3(0.8, 0.9, 1.0) * 0.10 * exp(-far * 1.2));
+          if (uLinear > 0.5) c = 0.6 * c / max(vec3(0.02), 1.0 - c);
+          // overexposed for a moment, most in the middle and at the edges: what is dark stays dark, and is no fog
+          c *= 1.0 + uBlind * (1.1 * blur * exp(-far * 1.3) + 0.55 * min(veil, 1.5) * smoothstep(0.7, 2.1, far));
+          c += uWhite * uBlind * blur * blur * 0.45 * exp(-far * far * 3.6);
           c *= max(0.30, 1.0 + min(line, 0.0) * 0.8);
           c *= 1.0 + max(line, 0.0);
-          c = mix(c, vec3(0.93, 0.96, 1.0) * uWhite * 1.05, clamp(0.18 * veil * smoothstep(0.7, 2.1, far), 0.0, 0.4));
+          // the flash: the picture is overexposed by it, which keeps its colours, and only its middle is white of its own (in light the
+          // glow, pipeline.js, spreads it further by itself)
           float r = length(p - uFlash.xy);
-          c += uWhite * uFlash.z * (vec3(1.0, 0.90, 0.74) * 0.30 * exp(-r * r * 2.2) + vec3(0.80, 0.88, 1.0) * (uWhite > 1.5 ? 0.16 : 0.55) * exp(-r * 1.5));   // in light the glow (pipeline.js) spreads it further by itself
+          c *= 1.0 + uFlash.z * (uLinear > 0.5 ? 0.9 : 0.45) * exp(-r * 0.9);
+          c += uWhite * uFlash.z * (vec3(1.0, 0.92, 0.80) * 0.30 * exp(-r * r * 2.2) + (uLinear > 0.5 ? 0.05 : 0.30) * exp(-r * 1.5));
           gl_FragColor = vec4(c, 1.0);
         }`,
     }));
@@ -376,12 +381,14 @@ export class Blow {
     this.eye = new THREE.Camera();
   }
 
-  draw(renderer, camera, frame, { hits = [], shells = [], up = [0, 1, 0], sun = [0, 1, 0], flash = null, white = 1 }) {
+  draw(renderer, camera, frame, { hits = [], shells = [], up = [0, 1, 0], sun = [0, 1, 0], flash = null, white = [1, 1, 1], linear = false, blind = 1 }) {
     const u = this.uniforms, back = camera.quaternion.clone().invert(), v = new THREE.Vector3();
     u.uFrame.value = frame;
     u.uSize.value.set(renderer.domElement.width, renderer.domElement.height);
     u.uTan.value = Math.tan((camera.fov * Math.PI) / 360);
-    u.uWhite.value = white;
+    u.uWhite.value.set(...white);
+    u.uLinear.value = linear ? 1 : 0;
+    u.uBlind.value = blind;
     u.uHits.value.forEach((q, i) => { const h = hits[i]; if (h) q.set(h.x, h.y, h.age, h.k); else q.set(0, 0, -1, 0); });
     u.uShells.value.forEach((q, i) => { const h = shells[i]; if (h) { v.set(...h.at).applyQuaternion(back); q.set(v.x, v.y, v.z, h.r); u.uWays.value[i].set(...h.way).applyQuaternion(back); } else q.set(0, 0, 0, 0); });
     u.uHard.value.set(shells[0] ? shells[0].k : 0, shells[1] ? shells[1].k : 0);
@@ -497,7 +504,7 @@ export class Vapour {
     this.uniforms = {
       ...this.depth.uniforms, uNoise: { value: noiseBlock() }, uClock: { value: 0 }, uDrops: { value: this.drops }, uLow: { value: new THREE.Vector3(-20, -14, -14) }, uHigh: { value: new THREE.Vector3(12, 14, 14) },
       uThick: { value: 0 }, uReach: { value: 15 }, uWide: { value: 12 }, uBell: { value: 1 }, uSweep: { value: 0.1 }, uShock: { value: -9 }, uRag: { value: 1 }, uRun: { value: 0 }, uCollar: { value: 0 }, uWall: { value: 0.5 }, uTear: { value: 0 }, uHole: { value: 0 }, uAlone: { value: 0 }, uFlash: { value: 0 },
-      uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunLight: { value: new THREE.Color(1, 1, 1) }, uSky: { value: new THREE.Color(0.3, 0.4, 0.55) },
+      uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunLight: { value: new THREE.Color(1, 1, 1) }, uSky: { value: new THREE.Color(0.3, 0.4, 0.55) }, uGlare: { value: new THREE.Color(1, 0.93, 0.82) },
       uShape: { value: sections().map((v) => new THREE.Vector3(...v)) },
     };
     const n1 = (x) => x.toFixed(2);
@@ -520,11 +527,11 @@ export class Vapour {
         uniform sampler2D uDrops;
         uniform vec3 uLow, uHigh;
         uniform float uThick, uReach, uWide, uBell, uSweep, uShock, uRag, uRun, uCollar, uWall, uTear, uHole, uAlone, uFlash;
-        uniform vec3 uSun, uSunLight, uSky;
+        uniform vec3 uSun, uSunLight, uSky, uGlare;
         uniform vec3 uShape[${SECTIONS}];
         vec3 craft(float x) { float s = clamp(${n1(NOSE)} - x, 0.0, ${(SECTIONS - 1.001).toFixed(3)}); int i = int(s); return mix(uShape[i], uShape[i + 1], s - float(i)); }
         // the cloud at q: how much of its full thickness (x), how far from the shoulder to the shock (y), and how far out its flank is (z)
-        float fold_;   // the big folds' own noise, where it was last looked up
+        float fold_, streak_;   // the big folds' own noise, and the streaks', where they were last looked up
         vec3 cloud(vec3 q) {
           vec2 a = vec2(q.y - ${n1(MID)}, q.z);
           float r = length(a), x = r / uWide;
@@ -559,6 +566,7 @@ export class Vapour {
           some *= smoothstep(uHole - 3.0, uHole + 4.0, r + 9.0 * (s.x - 0.5));
           float f = FINE == 1 ? textureLod(uNoise, vec3((q.x + uRun) * 0.050, a * 0.120), 0.0).r : n.y, grain_ = 0.52 * n.x + 0.48 * f, e = 0.04 + 0.78 * uTear;
           fold_ = n.x;
+          streak_ = s.x;
           return vec3(some * mix(1.0, smoothstep(e, e + 0.26, grain_ + 0.10), 0.35 + 0.65 * smoothstep(0.0, 0.3, uTear)), clamp(u, 0.0, 1.0), uWide);
         }
         void main() {
@@ -585,8 +593,10 @@ export class Vapour {
             float b = dot(a, uSun.yz), deep = 0.22 * uThick * (sqrt(max(0.0, b * b + s2 * max(0.0, c.z * c.z - dot(a, a)))) - b) / s2;
             float fold = fold_ - textureLod(uNoise, vec3((q.x + 3.0 * uSun.x + uRun) * 0.011, (a + 3.0 * uSun.yz) * 0.030), 0.0).r;
             vec3 lit = mix(vec3(0.86), drop, exp(-0.55 * (deep + tau))) / (1.0 + 0.30 * min(deep, 9.0)) * clamp(1.0 + (1.5 + 3.0 * uTear) * fold, 0.30, 1.8);
-            vec3 glow = uFlash * vec3(1.0, 0.93, 0.82) * (0.45 + 0.8 * exp(-sq((r - 0.55 * uWide) / (0.28 * uWide))));
-            sum += clear * take * (uSunLight * lit + uSky + glow);
+            float thread = mix(0.60, 1.30, smoothstep(0.30, 0.66, streak_));   // combed: its thick threads white, and the air between them not
+            lit *= thread;
+            vec3 glow = uFlash * uGlare * (0.45 + 0.8 * exp(-sq((r - 0.55 * uWide) / (0.28 * uWide))));
+            sum += clear * take * (uSunLight * lit + uSky * (0.4 + 0.6 * thread) + glow);
             clear *= 1.0 - take;
             tau += k * dt;
             if (clear < 0.03) { clear = 0.0; break; }
@@ -609,7 +619,7 @@ export class Vapour {
   // at: its frame's middle from the eye; fwd, up, right the frame's axes; all three.js's. mist: { liquid, D (the vapour's diffusion),
   // seconds }: the drops, for their colours; look: boom-math.js's discOf; run: how far the air has gone by, m; sun toward it; light and sky,
   // what falls on it; alone: it has let go of the craft.
-  set(ctx, { at, fwd, up, right, mist, look, run, sun, light, sky, alone }) {
+  set(ctx, { at, fwd, up, right, mist, look, run, sun, light, sky, glare = [1, 1, 1], alone }) {
     this.mesh.visible = look.thick > 0.004;
     if (!this.mesh.visible) return;
     const x = new THREE.Vector3(...fwd), y = new THREE.Vector3(...up), z = new THREE.Vector3(...right), u = this.uniforms;
@@ -632,6 +642,7 @@ export class Vapour {
     u.uHigh.value.set(look.collar > 0.01 ? 11 : SHOULDER, MID + R, R);
     u.uSunLight.value.setRGB(...light);
     u.uSky.value.setRGB(...sky);
+    u.uGlare.value.setRGB(glare[0], 0.93 * glare[1], 0.82 * glare[2]);
     const lo = u.uLow.value, hi = u.uHigh.value;
     this.volume.within(eye.x > lo.x - 0.8 && eye.x < hi.x + 0.8 && eye.y > lo.y - 0.8 && eye.y < hi.y + 0.8 && eye.z > lo.z - 0.8 && eye.z < hi.z + 0.8);
     // the exhaust is behind the cloud: seen from behind it is in front of it, and drawn after
