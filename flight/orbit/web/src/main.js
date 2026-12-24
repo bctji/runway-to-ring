@@ -319,7 +319,7 @@ async function main() {
       case 'reset':   // the start again: the flight, the time, and the camera as it starts (chase, undragged)
         s = core.reset(START);
         Object.assign(input.hands, { throttle: 0, gear: true, brake: 1 });
-        Object.assign(state, { warp: 1, skipping: false, debt: 0, view: 0, heading: null });
+        Object.assign(state, { warp: 1, skipping: false, debt: 0, view: 0, heading: null, cut: true });
         Object.assign(input.look, { az: 0, el: 0.2, dist: 70 });
         say('Back on 17C', now);
         break;
@@ -417,6 +417,7 @@ async function main() {
     const axes = bodyAxes([s.qw, s.qx, s.qy, s.qz]);
     let pose = cameraPose(s, axes, P, up);
     for (const f of FEATURES) if (f.pose) pose = f.pose(ctx, pose, { axes, P, up }) || pose;   // a feature may place the eye itself
+    state.cut = false;   // set by a start at another place (scenes.js): its first picture is its own, with no going over from the last
     const cam = pose.eye;
     const rel = (p) => three(sub(p, cam));
 

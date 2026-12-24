@@ -9,7 +9,7 @@
 // lamps are ring-deck.js's. MIT.
 
 import * as THREE from 'three';
-import { byHand } from './autoland-hud.js';
+import { aboutTheDeck, byHand } from './autoland-hud.js';
 import { AUTO, SAS } from './core.js';
 import { add, cross, dot, scale, sub, unit } from './frames.js';
 import {
@@ -348,7 +348,7 @@ export const deck = {
   },
 
   // A person flying the autoland's path has the deck's hold, and the approach's words (autoland-view.js), not the deck's.
-  approach(ctx) { return Boolean(ctx.core.autoland) && byHand(ctx.s, ctx.core.autoland); },
+  approach(ctx) { return Boolean(ctx.core.autoland) && byHand(ctx.s, ctx.core.autoland) && !aboutTheDeck(ctx.s, ctx.core.autoland); },
 
   hud(ctx) { return this.approach(ctx) ? [] : deckLines(ctx.s, this.d, window.innerWidth < 560, this.lastCrew); },
 

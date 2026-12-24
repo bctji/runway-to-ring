@@ -31,7 +31,7 @@ export const front = {
     this.help.innerHTML = helpHtml(this.touch ? HELP_TOUCH_PAGES : HELP_PAGES, 'CONTROLS',
       this.touch ? 'The flight waits. A tap puts this away.' : 'The flight waits. Press any of these and it happens; H or Esc goes back.');
     this.help.addEventListener('click', () => this.help.classList.remove('shown'));
-    if (!this.touch) document.getElementById('readouts').addEventListener('click', () => ctx.input.commands.push('numbers'));
+    document.getElementById('readouts').addEventListener('click', () => ctx.input.commands.push('numbers'));
     window.addEventListener('keydown', (e) => this.key(ctx, e), true);
     this.ctx = ctx;
     this.pressed(ctx.renderer.domElement);
