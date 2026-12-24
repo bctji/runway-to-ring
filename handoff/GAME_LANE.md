@@ -5,9 +5,10 @@ Branch `lane/game`, begun from `integration/wip` on 2026-12-24. The brief is `TH
 ## Where it stands
 
 - **Nerve** (`core/nerve.*`, `orbit_nerve.h`): the score of flying near and fast, fifteen acts, a chain, broken by the guard. Beside the craft: `web/src/game-view.js`; its voice, `game-sound.js`.
-- **The log** (`core/job.*`, `orbit_job.h`; `web/data/jobs.json`): jobs 1, 2, 3, 8 and 11, each a few rows of numbers, its keys and its words. The dispatcher's voice in words: `game-radio.js`. The book: `game-log-page.js`; a job flown and its ending: `game-log.js`; what is seen again behind it: `game-reel.js`.
+- **The log** (`core/job.*`, `orbit_job.h`; `web/data/jobs.json`): jobs 1, 2, 3, 7, 8 and 11, each a few rows of numbers, its keys and its words. The dispatcher's voice in words: `game-radio.js`. The book: `game-log-page.js`; a job flown and its ending: `game-log.js`; what is seen again behind it: `game-reel.js`.
 - **The title** has three ways: the log (Enter: the first job at once), free flight (`\`), the tour (0). The menu's pages: the log, free flight, the challenges; `C` turns them.
-- **Next:** 7 (what is there), 10 (its stones are a part of the core still to be written); 9 and 12 want the deep air (lane/ring-air), 4 and 6 the hover (lane/thrust-vectoring), 5 the storm (lane/ocean); 13 last. The hut's place in 3 is mine until lane/mountains has built one (asked at 22:49).
+- **Dallas** as one flies through it: `web/src/earth-town.js`.
+- **Next:** 10 (its stones are a part of the core still to be written); 9 and 12 want the deep air (lane/ring-air), 4 and 6 the hover (lane/thrust-vectoring), 5 the storm (lane/ocean); 13 last. The hut's place in 3 is mine until lane/mountains has built one (asked at 22:49).
 
 ## What was decided, and why
 
@@ -34,7 +35,7 @@ Branch `lane/game`, begun from `integration/wip` on 2026-12-24. The brief is `TH
 
 ## Looking at it
 
-`?job=first-light`, `between-appointments`, `the-milk-run`, `knock-gently`, `the-quiet-one`; or `?scene=streets` for free flight between the towers. Hands off, `streets` flies through four gaps by itself: nerve has something to show within ten seconds.
+`?job=first-light`, `between-appointments`, `the-milk-run`, `house-call`, `knock-gently`, `the-quiet-one`; or `?scene=streets` for free flight between the towers. Hands off, `streets` flies through four gaps by itself: nerve has something to show within ten seconds.
 Stills of a chain, a save, a bank and an ending: `node web/tools/game-shots.mjs`. Made-up pilots for them all are in `web/test/game.test.mjs`, a person's hand (late, coarse) in `web/test/player.mjs`.
 
 ## Files of others touched
