@@ -5,7 +5,7 @@
 //
 // It knows where the flight is (moodOf) and gets out of the way. On the runway it waits. Through the take-off and the thick air it
 // is silent: nothing would be heard of it, and nothing should be. As the roar dies away with the air it comes up in its place, with a pulse, and
-// stops dead with the drive; then, in orbit, it is wide and slow. Near the Ring it hangs on chords that want to go home and do
+// goes on until the drive stops; then, in orbit, it is wide and slow. Near the Ring it hangs on chords that want to go home and do
 // not, until the craft is at the port: then they do. Down into the Ring's air, or onto the runway, it says nothing, for that is the
 // craft's and the place's to be heard in; and when the drive has stopped and the echo has gone, it comes home once more, softly.
 //
@@ -48,22 +48,25 @@ export const MOODS = {
 };
 
 // Where the flight is, for the score: { mood, amount: 0..1 of its level }. s: the core's readouts; x: { dock, deck, autoland, tv (their
-// readouts or null), walking, breath (a walker's, 1 with none about), still: s since the craft last came to rest or touched down, flown: whether it has left the ground }.
+// readouts or null), air (ring-air.js's, or null), aside: m along the Ring's axis from its plane, walking, breath (a walker's, 1 with none about), still:
+// s since the craft last came to rest or touched down, flown: whether it has left the ground, way: 1 going up, -1 coming down, as last it clearly did,
+// climbing: on the drive since it was in the air, sunk: s it has been coming down with the drive out }.
 export function moodOf(s, x, out) {
   const set = (mood, amount = 1) => { out.mood = amount > 0 ? mood : 'none'; out.amount = clamp(amount, 0, 1); return out; };
   if (num(s.crashed) > 0.5) return set('none', 0);
   if (x.walking) return set('walk', smooth(0.6, 0.95, x.breath ?? 1));
-  const dock = x.dock, deck = x.deck, lit = num(s.throttle) > 0.02, alt = num(s.alt), vs = num(s.vs), tas = num(s.tas);
+  const dock = x.dock, deck = x.deck, air = x.air, lit = num(s.throttle) > 0.02, alt = num(s.alt), tas = num(s.tas), near = num(s.ringRange);
   if (dock && num(dock.docked) > 0.5) return set('home');
-  if (deck && num(deck.onDeck) > 0.5) return set('home', lit ? 0 : smooth(8, 14, num(x.still)));              // the echo first, and then the place
-  if (deck && num(deck.height) > 0 && Math.abs(num(deck.height)) < 600 && num(s.ringRange) < 9000 && Math.abs(num(deck.sectorS)) < 3000) return set('near', smooth(330, 480, deck.height));   // down into the Ring's air, or up out of it
-  if (num(s.onGround) > 0.5) return lit || tas > 1.5 ? set('none', 0) : x.flown ? set('home', smooth(4, 9, num(x.still))) : set('wait');
+  if (deck && num(deck.onDeck) > 0.5) return set('home', lit ? 0 : smooth(4, 8, num(x.still)));   // the echo off the walls first
+  // down into the open Ring's air, wherever round the wheel, or to the roofed one's deck; or up from it
+  const open = air && num(air.open) > 0.5, over = open ? (Math.abs(num(x.aside)) < 700 ? num(air.height) : Infinity) : deck && Math.abs(num(deck.sectorS)) < 3000 ? num(deck.height) : Infinity;
+  if (near < 9000 && over > -50 && over < 600) return set('near', smooth(330, 480, over));
+  if (num(s.onGround) > 0.5) return lit || tas > 1.5 ? set('none', 0) : x.flown ? set('home', smooth(4, 8, num(x.still))) : set('wait');
   if (x.tv && num(x.tv.on) > 0.5) return set('none', 0);
-  if (alt > 90000 && num(s.ringRange) < 60000) return set('near');
-  if (alt > 118000 && !(lit && num(s.peri) < 100000 && vs > 0)) return set('orbit');
-  if (lit && vs > 0) return set('climb', 0.35 * smooth(18000, 32000, alt) + 0.65 * smooth(32000, 100000, alt));
-  if (vs < 0 && alt > 25000) return set('entry', 1 - 0.8 * smooth(0.25, 0.8, num(x.heat)));                       // an entry's fire is its own music
-  if (vs < 0 && alt > 1200) return set('glide', smooth(1200, 3000, alt));
+  if (x.climbing) return set('climb', 0.35 * smooth(18000, 32000, alt) + 0.65 * smooth(32000, 100000, alt));
+  if (alt > 118000) return set(near < 12000 ? 'near' : 'orbit');
+  if (x.way < 0 && alt > 25000) return set('entry', 1 - 0.8 * smooth(0.25, 0.8, num(x.heat)));   // an entry's fire is its own music
+  if (x.way < 0 && !lit && alt > 1200) return set('glide', smooth(1200, 3000, alt) * smooth(6, 14, num(x.sunk)));   // a dive is no glide
   return set('none', 0);
 }
 
@@ -98,7 +101,7 @@ export class Composer {
     const fresh = mood !== this.mood, seconds = M.bar[0] + (M.bar[1] - M.bar[0]) * r();
     if (fresh) { this.figure = this.invent(); this.said = 1; }
     this.mood = mood;
-    if (fresh && M.home) this.chord = 'G';
+    if (fresh && M.home && this.chord !== 'G') this.chord = 'G';   // home; and from home to home by way of another
     else {
       const may = {};
       for (const c of M.chords) if (c !== this.chord) may[c] = (NEXT[this.chord] || {})[c] || 0.5;

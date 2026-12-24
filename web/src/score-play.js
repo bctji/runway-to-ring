@@ -3,9 +3,10 @@
 // (sound-bus.js), as any other part's voice is. score.js says what to play. MIT.
 
 import { Composer, MOODS, moodOf, room } from './score.js';
+import { LEVEL } from './sound-mix.js';
 
 const AHEAD = 0.6;             // s before a bar begins that it is set
-export const LOUD = 0.054;     // the held notes' gain with the score at its loudest, set by measuring it (score-render.test.mjs)
+export const LOUD = 0.054;     // the held notes' gain with the score at its loudest, set by measuring it (sound-moments.test.mjs)
 
 export class Player {
   // bus: sound-bus.js's; seed: another gives another flight's music.
@@ -16,6 +17,9 @@ export class Player {
     this.mood = 'none';
     this.next = 0;             // when the next bar begins, by the context's clock
     this.now = null;           // the bar that sounds: its own gain
+    this.level = 0;            // where `out` was last sent
+    this.bars = [];            // those set, and when each has sounded out
+    this.seed = seed;
     const ac = this.ac, gain = (v) => { const g = ac.createGain(); g.gain.value = v; return g; };
     this.out = gain(0);        // how loud, by the mood and by what else is to be heard
     this.out.connect(bus.over);
@@ -36,12 +40,16 @@ export class Player {
     return p;
   }
 
-  // Each frame: the mood, how much of it, and how far to step back (score.js: moodOf, room). It fades by itself; a new mood that
-  // comes home does so at once, and any other at the next bar.
-  frame(mood, amount, room) {
+  // Another flight: the same music from the beginning.
+  again() { this.hush(0.5); this.composer = new Composer(this.seed); this.mood = 'none'; }
+
+  // Each frame: the mood, how much of it, and how far to step back (score.js: moodOf, room). It fades by itself, sinking in `fall` s to 1/e and
+  // coming back slowly; a new mood that comes home does so at once, and any other at the next bar.
+  frame(mood, amount, room, fall = 0.9) {
     const ac = this.ac, now = ac.currentTime, M = MOODS[mood] || MOODS.none, to = M.level * amount * room;
-    this.out.gain.setTargetAtTime(to, now, to < this.level ? 0.9 : 2.2);
-    this.level = to;
+    // sent only as it moves: sent again where it stands, a fall would go on at the pace of a rise
+    if (Math.abs(to - this.level) > 0.004 || (to === 0 && this.level !== 0)) { this.out.gain.setTargetAtTime(to, now, to < this.level ? fall : 2.2); this.level = to; }
+    while (this.bars.length && now > this.bars[0].over) { const b = this.bars.shift(); b.dry.disconnect(); b.wet.disconnect(); }
     if (!(to > 0.01)) { if (this.now && !(this.quiet >= 0)) this.quiet = now; if (this.quiet >= 0 && now - this.quiet > 5) this.hush(0.5); return; }
     this.quiet = -1;
     if (mood !== this.mood && M.home && this.now) { this.hush(1.6); this.next = now + 0.4; }
@@ -66,6 +74,7 @@ export class Player {
     for (const n of notes) this[n.voice](t + n.at, n, n.voice === 'glass' || n.voice === 'pulse' ? e : g, bright);
     this.now = g;
     this.next = t + seconds;
+    this.bars.push({ dry: g, wet: e, over: t + seconds + 10 });
   }
 
   tone(type, hz, from, to, a, into) {
@@ -131,25 +140,40 @@ export class Player {
 }
 
 // The one that follows the flight and has it played: each frame, whether the score is wanted or not (it keeps its own watch of when
-// the craft last came to rest). ctx: the page's; what is loud is read off the sound's own mix (ctx.sound.targets).
+// the craft last came to rest, and which way it goes). ctx: the page's; what is loud is read off the sound's own mix (ctx.sound.targets).
+const CLEARLY = 4;   // m/s up or down: less is level, and changes nothing
 export class Conductor {
-  constructor(bus, seed) { this.player = new Player(bus, seed); this.x = { dock: null, deck: null, autoland: null, tv: null, walking: false, breath: 1, still: 0, flown: false, heat: 0 }; this.m = { mood: 'none', amount: 0 }; this.t = NaN; this.restAt = NaN; }
+  constructor(bus, seed) {
+    this.player = new Player(bus, seed);
+    this.x = { dock: null, deck: null, autoland: null, tv: null, air: null, aside: 0, walking: false, breath: 1, still: 0, flown: false, heat: 0, way: 0, climbing: false, sunk: 0 };
+    this.m = { mood: 'none', amount: 0 };
+    this.t = -1;
+    this.restAt = NaN;
+    this.sankAt = NaN;
+  }
 
   frame(ctx, wanted) {
     const s = ctx.s, x = this.x, walk = ctx.walk && ctx.walk.v && ctx.walk.v.on ? ctx.walk.v.core : null, core = ctx.core;
-    if (s.t < this.t) { x.flown = false; this.restAt = NaN; }   // a new flight
+    if (s.t < this.t) { Object.assign(x, { flown: false, way: 0, climbing: false }); this.restAt = this.sankAt = NaN; this.player.again(); }   // a new flight
     this.t = s.t;
-    const down = s.onGround > 0.5 || (core.deck && core.deck.onDeck > 0.5), rest = down && !(s.throttle > 0.003) && (s.onGround > 0.5 ? s.tas < 1.5 : true);
+    const down = s.onGround > 0.5 || (core.deck && core.deck.onDeck > 0.5), rest = down && !(s.throttle > 0.003) && (s.onGround > 0.5 ? s.tas < 1.5 : true), lit = s.throttle > 0.02;
     if (!down) x.flown = true;
     if (!rest) this.restAt = NaN; else if (Number.isNaN(this.restAt)) this.restAt = s.t;
     x.still = rest ? s.t - this.restAt : 0;
-    x.dock = core.dock || null; x.deck = core.deck || null; x.autoland = core.autoland || null; x.tv = core.tv || null;
+    x.way = down ? 0 : s.vs > CLEARLY ? 1 : s.vs < -CLEARLY ? -1 : x.way;
+    x.climbing = lit && !down && (x.climbing || (x.way > 0 && s.alt < 118000));
+    if (!(x.way < 0) || lit) this.sankAt = NaN; else if (Number.isNaN(this.sankAt)) this.sankAt = s.t;
+    x.sunk = Number.isNaN(this.sankAt) ? 0 : s.t - this.sankAt;
+    x.dock = core.dock || null; x.deck = core.deck || null; x.autoland = core.autoland || null; x.tv = core.tv || null; x.air = core.ringAir || null;
+    x.aside = (s.siteE - s.ringE) * s.ringAxE + (s.siteN - s.ringN) * s.ringAxN + (s.siteU - s.ringU) * s.ringAxU;
     x.walking = Boolean(walk); x.breath = walk && Number.isFinite(walk.o.breath) ? walk.o.breath : 1;
     const m = ctx.sound.targets;
-    x.heat = m.plasma / 0.66;
+    x.heat = m.plasma / LEVEL.plasma;
     moodOf(s, x, this.m);
-    // what is loud at the ear and not of the hull: the drive and the air. And while the craft speaks to its pilot nothing else does
+    // what is loud at the ear and not of the hull: the drive and the air
     const loud = Math.max((m.roar + m.wash) * Math.max(m.out, m.jetAboard), 0.6 * (m.wind + m.buffet + m.plasma) * Math.max(m.skinAboard, m.out), m.eyeWind);
-    this.player.frame(this.m.mood, wanted ? this.m.amount : 0, room(loud) * (ctx.sound.speaking ? 0.25 : 1));
+    // and while the craft speaks to its pilot, or the guard's hands close, it is soon nearly gone
+    const warned = Math.max(ctx.sound.speaking ? 1 : 0, Math.min(1, (m.hands || 0) / LEVEL.hands * 4));
+    this.player.frame(this.m.mood, wanted ? this.m.amount : 0, room(loud) * (1 - 0.8 * warned), warned > 0 ? 0.12 : wanted ? 0.9 : 0.3);
   }
 }

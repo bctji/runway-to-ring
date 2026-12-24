@@ -33,7 +33,7 @@ export const score = {
     }
     window.addEventListener('keydown', (e) => {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || !e.shiftKey || (e.target && e.target.tagName === 'INPUT')) return;
-      if (e.code === 'KeyY' || e.key === 'Y') ctx.input.commands.push('music');
+      if (e.code === 'KeyY' || e.key === 'Y') this.command('music', ctx);   // at once, as Y is: on foot the flight's commands wait, and the score does not
     });
     this.show();
   },

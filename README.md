@@ -2068,10 +2068,10 @@ twice the same but by the same flight. It is off until asked for, and on in the 
 follow one another by kinship, their notes moving as little as they can, and now and then a figure of three to five notes, made up
 afresh for each part of the flight, is said and left alone. It stands on the bells' own scale, whole ratios over the same G, so
 that a bell across the band is always in tune with it. It knows the flight and gets out of its way: on the runway it waits;
-from the first thrust until the air is thin it is silent, and then comes up in the dying roar's place, with a pulse; in orbit it is
-wide and slow; near the Ring it hangs on chords that want to go home, until the craft is at the port, and then they do. Down to a
-deck or a runway it says nothing, nor for eight seconds after; and it steps back for the drive, an entry's fire and the craft's
-own warnings. −32 LUFS in orbit, −27.5 at the top of the climb.
+from the first thrust until the air is thin it is silent, and then comes up in the dying roar's place, with a pulse, until the drive stops; in orbit it is
+wide and slow; near the Ring it hangs on chords that want to go home, until the craft is at the port, and then they do. Down into the open Ring's
+air, to a deck or a runway it says nothing, nor for four seconds after, while the echo goes; and it steps back for the drive and an entry's fire, and in
+a fifth of a second for the craft's own warnings. −32 LUFS in orbit, −27.5 at the top of the climb.
 
 **The guard** (`orbit_guard.h`) is heard as its sign is seen, two hands closing about the way the craft goes: two soft notes, a fifth over and a
 fifth under the one they will meet on, that draw together and grow in the four seconds before it takes the craft; a low warm chord as it
