@@ -125,3 +125,22 @@ export function hardest(channels) {
   }
   return worst;
 }
+
+// What a laptop's loudspeakers give of it: nothing much under 200 Hz (two Butterworth highpasses there, 24 dB an octave; chosen as a
+// typical one's fall). A sound that has only weight is not heard on them; its overtones are.
+export function laptop(channels) {
+  const w = Math.tan((Math.PI * 200) / FS);
+  return channels.map((x) => { let y = x; for (const q of [0.5412, 1.3066]) { const n = 1 / (1 + w / q + w * w); y = biquad(y, [n, -2 * n, n, 2 * (w * w - 1) * n, (1 - w / q + w * w) * n]); } return Float32Array.from(y); });
+}
+
+// The blows in a sound: where its level, over 25 ms, stands highest, and the next highest at least `apart` s from it: [{ at, db }, ...] in
+// the order they come, and how far the level falls between them, dB under the lesser.
+export function blows(channels, apart = 0.2) {
+  const n = Math.round(0.025 * FS), hop = Math.round(0.005 * FS), e = [];
+  for (let i = 0; i + n < channels[0].length; i += hop) { let s = 0; for (const x of channels) for (let k = i; k < i + n; k++) s += x[k] * x[k]; e.push(s / n / channels.length); }
+  const top = (ok) => e.reduce((a, v, k) => (ok(k) && (a < 0 || v > e[a]) ? k : a), -1), one = top(() => true), two = top((k) => Math.abs(k - one) * hop / FS >= apart), [a, b] = one < two ? [one, two] : [two, one];
+  let least = Infinity;
+  for (let k = a; k <= b; k++) least = Math.min(least, e[k]);
+  const dbOf = (v) => 10 * Math.log10(Math.max(1e-12, v));
+  return { blows: [a, b].map((k) => ({ at: (k * hop + n / 2) / FS, db: dbOf(e[k]) })), apart: ((b - a) * hop) / FS, dip: Math.min(dbOf(e[a]), dbOf(e[b])) - dbOf(least) };
+}
