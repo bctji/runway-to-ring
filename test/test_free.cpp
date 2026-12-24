@@ -17,6 +17,7 @@
 // TEST: the_wing_bears_no_more
 // TEST: as_calm_as_ever_to_land
 // TEST: calm_until_it_climbs_away
+// TEST: the_bells_stay_over_the_runway
 // TEST: calm_out_of_the_air
 // TEST: the_key_still_there
 // TEST: hash_covers_the_hands
@@ -165,6 +166,10 @@ void offUntilAsked() {
     unsigned h = 1998;
     oc::tvHash(oc::g, h);
     CHECK(h == 1998, "calm, they still put something in the hash");
+    oc_hands(OC_HANDS_EASY);
+    CHECK(tv(OC_TV_HANDS) == OC_HANDS_EASY && oc_hash() != hash[0], "easy hands are not in the hash");
+    oc_hands(77);
+    CHECK(tv(OC_TV_HANDS) == OC_HANDS_CALM, "hands there are none of, and it takes them for %.0f", tv(OC_TV_HANDS));
 }
 
 // Free hands are a person's: the crew flies to orbit and home the same flight, bit for bit, whatever they are set to.
@@ -385,14 +390,58 @@ void asCalmAsEverToLand() {
     CHECK(std::memcmp(r[0], r[1], sizeof r[0]) == 0 && std::memcmp(v[0], v[1], sizeof v[0]) == 0, "another landing with free hands");
 }
 
-// Off the runway by hand: the same flight as with calm hands until the wheels come up or it climbs away, and free from there.
+// How high the bells are over the ground: the lowest of the craft once it rotates.
+double bells() {
+    const oc::Local L = oc::localOf(oc::g);
+    const V3 up = oc::irot(oc::g.q, L.up);
+    return L.alt - 17.8 * up.x + 1.05 * up.z - 1.3 * std::fabs(up.y);
+}
+
+// Hauled off the runway by somebody who has never done it, at any weight and from any speed, the stick back at its stop: the bells stay
+// over the runway, where calm hands as the core has them drag them two metres through it, and the craft flies away all the same.
+// Free hands and easy ones; and landing, nothing of it is there, for a flare needs the nose as high as it goes.
+void theBellsStayOverTheRunway() {
+    double lowest = 1e9, before = 1e9, latest = 0;
+    for (int law : {(int)OC_HANDS_CALM, (int)OC_HANDS_FREE, (int)OC_HANDS_EASY}) {
+        for (double prop : {2000.0, 15000.0, 30000.0}) for (double at : {40.0, 70.0, 95.0, 120.0}) for (double back : {1.0, 0.5}) {
+            oc_reset(LAT, LON, HDG);
+            oc_auto(OC_AUTO_OFF);
+            oc_hands(law);
+            oc::g.prop = prop;
+            double low = 1e9, off = -1;
+            bool pull = false;
+            for (int k = 0; k < 50 * 40 && (off < 0 || k * OC_DT < off + 6); ++k) {
+                pull = pull || get(OC_TAS) > at;
+                oc_controls(pull ? back : 0, 0, 0, 1, 0, 0, 0, get(OC_ALT) < 15, 0);
+                oc_step(1);
+                if (get(OC_ALT) < 40) low = std::fmin(low, bells());
+                if (off < 0 && !oc::g.onGround) off = k * OC_DT;
+            }
+            if (law == OC_HANDS_CALM) { before = std::fmin(before, low); continue; }
+            lowest = std::fmin(lowest, low);
+            latest = std::fmax(latest, off);
+            CHECK(low > 0, "%s hands, %.0f kg, from %.0f m/s: the bells %.2f m", law == OC_HANDS_FREE ? "free" : "easy", prop, at, low);
+            CHECK(off > 0 && get(OC_ALT) > 60 && get(OC_CRASHED) == 0, "it did not get away: off at %.1f s, %.0f m up", off, get(OC_ALT));
+        }
+    }
+    std::printf("  the bells no lower than %.2f m over the runway, %.2f with calm hands; the last off after %.1f s\n", lowest, before, latest);
+    CHECK(before < -1.5, "%.2f: nothing to keep them from", before);
+    // a landing, the throttle closed: the nose goes where the flare wants it
+    oc_reset(LAT, LON, HDG);
+    oc_scene(OC_SCENE_FINAL);
+    oc_auto(OC_AUTO_OFF);
+    oc_hands(OC_HANDS_EASY);
+    CHECK(oc::g.tv.leaves == 0, "coming in to land it thinks that it takes off");
+}
+
+// Off the runway by hand: the same flight as with easy hands until the wheels come up or it climbs away, and free from there.
 void calmUntilItClimbsAway() {
     for (int fold = 0; fold < 2; ++fold) {
         double r[2][3], v[2][3], freeAt = -1, height = 0;
         for (int law = 0; law < 2; ++law) {
             oc_reset(LAT, LON, HDG);
             oc_auto(OC_AUTO_OFF);
-            oc_hands(law);
+            oc_hands(law ? OC_HANDS_FREE : OC_HANDS_EASY);
             for (int k = 0; k < 50 * 60 && freeAt < 0; ++k) {
                 const bool away = fold && get(OC_ALT) > 60;
                 oc_controls(get(OC_TAS) > 85 && get(OC_PITCH_DEG) < 12 ? 0.6 : 0, 0, 0, 1, 0, 0, 0, !away, 0);
@@ -472,12 +521,13 @@ void hashCoversTheHands() {
     };
     turn("free", [](oc::TvState& k) { k.free = 0; });
     turn("calm", [](oc::TvState& k) { k.calm = 1; });
+    turn("leaves", [](oc::TvState& k) { k.leaves = 1; });
     turn("pace", [](oc::TvState& k) { k.pace += 1; });
     turn("stick", [](oc::TvState& k) { k.stick.x += 0.01; });
     turn("held", [](oc::TvState& k) { k.held = 1 - k.held; });
     turn("hold", [](oc::TvState& k) { k.hold.w += 0.01; });
     oc::g = was;
-    CHECK(oc_hash() == h && n == 6, "put back, it is another");
+    CHECK(oc_hash() == h && n == 7, "put back, it is another");
 }
 
 // Any keys, twice, and once more parked in the middle and taken up again: one flight.
@@ -747,6 +797,7 @@ const Test tests[] = {
     {"the_wing_bears_no_more", theWingBearsNoMore},
     {"as_calm_as_ever_to_land", asCalmAsEverToLand},
     {"calm_until_it_climbs_away", calmUntilItClimbsAway},
+    {"the_bells_stay_over_the_runway", theBellsStayOverTheRunway},
     {"calm_out_of_the_air", calmOutOfTheAir},
     {"the_key_still_there", theKeyStillThere},
     {"hash_covers_the_hands", hashCoversTheHands},

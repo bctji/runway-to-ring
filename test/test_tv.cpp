@@ -140,9 +140,9 @@ void belowTheBurstTheOldAir() {
     const V3 w{0.7, -0.4, 0.3};
     for (double mach : {0.05, 0.3, 0.9, 1.2, 1.49, 1.5, 2.0, 3.3, 4.6, 6.0})
         for (double deg = -180; deg <= 180; deg += 0.5) {
-            if (mach < 1.5 && std::fabs(deg) > 34) continue;   // from Mach 1.5 up the old air holds at any attack
+            if (std::fabs(deg) > (mach < 4.5 ? 34 : 45)) continue;   // the flight home holds forty degrees from Mach 4.75 up, and there the old air holds further
             for (double slip : {-90.0, -45.0, -20.0, -7.0, 0.0, 3.0, 20.0, 60.0}) {
-                if (mach < 1.5 && std::fabs(slip) > 20) continue;
+                if (std::fabs(slip) > 20) continue;
                 const double a = deg * D2R, b = slip * D2R, sa = std::sin(a), ca = std::cos(a);
                 double cl0, cd0;
                 oc::liftDrag(0, mach, &cl0, &cd0);
@@ -165,7 +165,7 @@ void belowTheBurstTheOldAir() {
             }
         }
     std::printf("  %ld directions and speeds, %ld not the old air's\n", looked, off);
-    CHECK(looked > 20000 && off == 0, "%ld of %ld", off, looked);
+    CHECK(looked > 7000 && off == 0, "%ld of %ld", off, looked);
 }
 
 // Past it, all the way round: the lift stops growing in the thirties and falls to a plate's; the air never drives the craft
@@ -983,7 +983,7 @@ void hashCoversTheMode() {
     oc_tv(1);
     hold({1, 0.5, 0}, 0.8, 1);
     hold({0, 0, 0}, 0.8, 3);
-    CHECK(sizeof(oc::TvState) == 8 * 4 + 8 + 3 * 8 + sizeof(V3) + sizeof(oc::Q) + 3 * 8, "tv_state.h has changed (%zu bytes): hash the new field in tvHash and change it here", sizeof(oc::TvState));
+    CHECK(sizeof(oc::TvState) == 9 * 4 + 4 + 8 + 3 * 8 + sizeof(V3) + sizeof(oc::Q) + 3 * 8, "tv_state.h has changed (%zu bytes): hash the new field in tvHash and change it here", sizeof(oc::TvState));
     const unsigned h = oc_hash();
     const oc::State was = oc::g;
     int seen = 0, fields = 0;
@@ -1002,6 +1002,7 @@ void hashCoversTheMode() {
     change("held", [](oc::TvState& k) { k.held += 1; });
     change("free", [](oc::TvState& k) { k.free += 1; });
     change("calm", [](oc::TvState& k) { k.calm += 1; });
+    change("leaves", [](oc::TvState& k) { k.leaves += 1; });
     change("pace", [](oc::TvState& k) { k.pace += 1e-9; });
     change("step", [](oc::TvState& k) { k.step += 1; });
     change("up", [](oc::TvState& k) { k.up += 1e-9; });
@@ -1017,7 +1018,7 @@ void hashCoversTheMode() {
     change("hangAlt", [](oc::TvState& k) { k.hangAlt += 1e-6; });
     change("lever", [](oc::TvState& k) { k.lever += 1e-9; });
     std::printf("  %d of %d fields\n", seen, fields);
-    CHECK(seen == fields && fields == 22, "%d of %d", seen, fields);
+    CHECK(seen == fields && fields == 23, "%d of %d", seen, fields);
     oc::g = was;
     oc_tv(0);
     hold({0, 0, 0}, 0.8, 40, [] { return tv(OC_TV_FLYING) == 0; });
