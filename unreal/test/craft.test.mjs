@@ -67,6 +67,25 @@ test('its form is the page\'s: every corner of the page\'s is there, every new o
     return n;
   };
   const before = edges(was), bare = [...edges(craft)].filter(([k, n]) => n === 1 && before.get(k) !== 1).length;
+  // and it is smooth where the page's grid was not, at the canopy's foot and where the strake begins: no face of the skin stands more than 6 mm off the true surface but
+  // a few of some centimetres at the fins' roots and the elevons' corners, where the surface has a corner of its own. (These were a sawtooth in the clay once, and every test had passed.)
+  const strays = (s) => {
+    let n = 0, most = 0;
+    for (let t = 0; t < s.idx.length; t += 3) {
+      const c = [0, 1, 2].map((j) => s.idx[t + j]), P = c.map((i) => [0, 1, 2].map((k) => s.pos[3 * i + k]));
+      if (!c.every((i) => s.nor[3 * i + 1] > 0.05 && Math.abs(from.S.topY(s.pos[3 * i], s.pos[3 * i + 2]) - s.pos[3 * i + 1]) < 2e-4)) continue;
+      const u = [0, 1, 2].map((k) => P[1][k] - P[0][k]), v = [0, 1, 2].map((k) => P[2][k] - P[0][k]), plan = Math.abs(u[2] * v[0] - u[0] * v[2]), long = Math.max(...[u, v, u.map((x, k) => x - v[k])].map((d) => Math.hypot(d[0], d[2])));
+      if (plan < 0.03 * long * long) continue;   // a sliver over the plan
+      const m = [0, 1, 2].map((k) => (P[0][k] + P[1][k] + P[2][k]) / 3), d = 1e-3, sx = (from.S.topY(m[0] + d, m[2]) - from.S.topY(m[0] - d, m[2])) / (2 * d), sz = (from.S.topY(m[0], m[2] + d) - from.S.topY(m[0], m[2] - d)) / (2 * d);
+      const off = Math.abs(from.S.topY(m[0], m[2]) - m[1]) / Math.hypot(1, sx, sz);   // square to the surface, not straight up
+      most = Math.max(most, off);
+      if (off > 0.006) ++n;
+    }
+    return { n, most };
+  };
+  const rough = strays(was), fine = strays(craft);
+  t.diagnostic(`faces of the skin more than 6 mm off the true surface: ${rough.n} of the page's, by up to ${(1000 * rough.most).toFixed(0)} mm; ${fine.n} of these, by up to ${(1000 * fine.most).toFixed(1)} mm`);
+  assert.ok(rough.n > 500 && fine.n <= 12 && fine.most < 0.02, `${fine.n} faces stand off the surface, by up to ${(1000 * fine.most).toFixed(1)} mm`);
   t.diagnostic(`${was.idx.length / 3} triangles cut into ${craft.idx.length / 3}, no new corner ${off.toExponential(0)} m off, ${bare} new bare edges`);
   assert.equal(bare, 0, `the skin has come apart at ${bare} edges`);
 });
