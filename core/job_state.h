@@ -7,7 +7,8 @@ struct JobRow {
     double is[OC_JOB_FIELDS];
     int stands;              // 1 done, or still holding; 0 not yet; -1 broken
     double got;              // its progress
-    double from;             // what was counted already as it began
+    double from;             // what was counted already as it began, or where it was a step ago
+    double lap;              // rad about the Ring's axis, against its floor
     long long at;            // the step it was settled at
 };
 

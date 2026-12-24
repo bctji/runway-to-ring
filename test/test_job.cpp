@@ -12,13 +12,17 @@
 // TEST: a_rule_broken_loses_it
 // TEST: nerve_is_banked_at_the_end
 // TEST: docked_and_landed_by_the_numbers
+// TEST: low_still_round_and_over
 // TEST: it_replays_and_changes_nothing
 
 #include "../core/orbit_core.h"
 #include "../core/orbit_job.h"
 #include "../core/orbit_scene.h"
 #include "../core/orbit_skyline.h"
+#include "../core/deck_internal.h"
 #include "../core/internal.h"
+#include "../core/orbit_dock.h"
+#include "../core/orbit_sea.h"
 #include "../core/skyline.h"
 
 #include <cmath>
@@ -230,6 +234,61 @@ void dockedAndLandedByTheNumbers() {
     CHECK(until(OC_JOB_DONE, 120), "down on pad 2, and not done: %.0f", job(OC_JOB_NOW));
 }
 
+// What the later jobs ask: never high, held beside a place, once round the wheel, and over the great wave.
+void lowStillRoundAndOver() {
+    // below 100 m: 84 m up in the street it holds, and once pulled up over it, after the second it is given it is broken
+    begin();
+    CHECK(ask({{OC_ASK_UP, OC_JOB_MUST, 0, 5000}, {OC_ASK_BELOW, OC_JOB_KEEP, 0, 100, 1}}), "refused");
+    fly(4);
+    CHECK(stands(1) == 1 && got(1) > 80 && got(1) < 90, "84 m up: %d, %.1f", stands(1), got(1));
+    oc::hands.pitch = 0.6;
+    oc::hands.throttle = 1;
+    int over = 0;
+    for (int k = 0; k < 20 * 50 && job(OC_JOB_NOW) == OC_JOB_ON; ++k) { oc_step(1); over += norm(oc::g.r) - oc::RE > 100; }
+    CHECK(job(OC_JOB_NOW) == OC_JOB_LOST && job(OC_JOB_WHY) == 2 && over >= 50 && over <= 52, "lost by row %.0f after %d steps over it", job(OC_JOB_WHY), over);
+    // held: within so far of a place, no faster than so: at 160 m/s it is and it is not
+    const V3 on = street(1000, 84);
+    for (const double fast : {200.0, 100.0}) {
+        begin();
+        CHECK(ask({{OC_ASK_HOLD, OC_JOB_MUST, 0, on.x, on.y, on.z, 320, 3, fast}}), "refused");
+        const bool done = until(OC_JOB_DONE, 10);
+        CHECK(done == (fast > 160) && std::fabs(got(0) - (done ? 3 : 0)) < 0.03, "held %.2f s at no more than %.0f m/s", got(0), fast);
+    }
+    // no faster than so past a place
+    for (const double fast : {-170.0, -150.0}) {
+        begin();
+        ask({{OC_ASK_PASS, OC_JOB_MUST, 0, on.x, on.y, on.z, 30, 0, fast}});
+        CHECK(until(OC_JOB_DONE, 8) == (fast < -160), "past it at 160 m/s, and no more than %.0f was asked", -fast);
+    }
+    // round the wheel: carried round by the test itself, a step at a time, along its floor, 60 m up; then half of it over 300 m, which does not count
+    for (const int high : {0, 1}) {
+        begin(OC_SCENE_APPROACH);
+        CHECK(ask({{OC_ASK_LAP, OC_JOB_MUST, 0, 1, 250}}), "refused");
+        const double rho = oc::deck::R - 60;
+        const int steps = 4000;
+        const oc::State was = oc::g;
+        for (int k = 0; k <= steps * 1.02 && oc::g.job.now == OC_JOB_ON; ++k) {
+            const oc::JobState kept = oc::g.job;
+            oc::g = was;
+            oc::g.job = kept;
+            oc::g.n = was.n + k;
+            const oc::deck::Frame f = oc::deck::frameAt(oc::timeOf(oc::g));
+            const double at = -2 * oc::PI * k / steps, r = high && k > steps / 2 ? rho - 400 : rho;
+            oc::g.r = f.c + oc::deck::fromRing(f, {r * std::cos(at), 0, r * std::sin(at)});
+            oc::jobAfterStep(oc::g);
+        }
+        oc::writeOut();
+        CHECK(high ? job(OC_JOB_NOW) == OC_JOB_ON && std::fabs(got(0) - 0.5) < 0.01 : job(OC_JOB_NOW) == OC_JOB_DONE && std::fabs(got(0) - 1) < 0.001, "%s: %.3f of the way round", high ? "half of it high up" : "along the floor", got(0));
+    }
+    // over the wave: flown toward the platform 260 m up, and the crest goes by under it
+    begin(OC_SCENE_GULF);
+    oc::g.r = oc::g.r + oc::unit(oc::g.r) * 210;
+    CHECK(oc_wave(OC_WAVE_SOON) == 1 && ask({{OC_ASK_CREST, OC_JOB_MUST, 0, 0}, {OC_ASK_CREST, OC_JOB_MAY, 0, 50}}), "refused");
+    for (int k = 0; k < 120 * 50 && job(OC_JOB_NOW) == OC_JOB_ON; ++k) oc_step(1);
+    CHECK(job(OC_JOB_NOW) == OC_JOB_DONE && got(0) > 60 && got(0) < 230 && stands(1) == 0 && std::fabs(oc_sea_out()[OC_SEA_WAVE_AWAY]) < 6, "over it: %.0f, %.0f m, %.1f m from its crest", job(OC_JOB_NOW), got(0), oc_sea_out()[OC_SEA_WAVE_AWAY]);
+    std::printf("  the crest went by %.0f m under it\n", got(0));
+}
+
 void itReplaysAndChangesNothing() {
     const V3 end = street(-350, 84);
     const auto flown = [&](int by, bool asked) {
@@ -262,6 +321,7 @@ const Test tests[] = {
     {"a_rule_broken_loses_it", aRuleBrokenLosesIt},
     {"nerve_is_banked_at_the_end", nerveIsBankedAtTheEnd},
     {"docked_and_landed_by_the_numbers", dockedAndLandedByTheNumbers},
+    {"low_still_round_and_over", lowStillRoundAndOver},
     {"it_replays_and_changes_nothing", itReplaysAndChangesNothing},
 };
 

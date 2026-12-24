@@ -21,7 +21,7 @@ export function player(s, h, m, { at, speed = 190, level = null }) {
   m.track = track;
   // Standing on its tail, as the guard leaves a craft it has hauled up a wall: over the top of it first, the wings as they are.
   if (s.pitch > 50) { m.next = { roll: 0, pitch: -1, yaw: 0, throttle: 1 }; return { err, far, track }; }
-  const next = { roll: clamp(1.5 * off - 0.4 * rollRate, -1, 1), pitch: Math.abs(off) > 1.2 ? 0 : clamp(turn / most + 0.35 * (turn - had), -1, 1), yaw: 0, throttle: s.pitch > 25 ? 1 : clamp(0.3 + (speed - s.tas) * 0.03, 0.03, 1) };
+  const next = { roll: clamp(1.5 * off - 0.4 * rollRate, -1, 1), pitch: Math.abs(off) > 1.2 ? 0 : clamp(turn / most + 0.35 * (turn - had), -1, 1), yaw: 0, throttle: s.pitch > 25 ? 1 : s.tas > speed + 15 ? 0 : clamp(0.3 + (speed - s.tas) * 0.03, 0.03, 1) };   // open however little, free hands' drive keeps the speed up; shut, it goes
   if (s.alt < 25 && s.vs < 0) next.pitch = 1;
   m.next = next;
   return { err, far, track };

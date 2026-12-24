@@ -8,7 +8,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AUTO, Core, SAS } from '../src/core.js';
+import { AUTO, Core, SAS, START } from '../src/core.js';
 import { DECK_OUT } from '../src/deck-hud.js';
 import { DOCK_OUT } from '../src/dock-hud.js';
 import { ACT, ACTS, CALLS_OUT, DONE_OUT, END, NERVE, NERVE_NO, NERVE_OUT, NerveNews, actWords, keepBest, loadBest, points } from '../src/game-nerve.js';
@@ -17,6 +17,7 @@ import { Radio } from '../src/game-radio.js';
 import { moments, reelOf } from '../src/game-reel.js';
 import { noteOf } from '../src/game-sound.js';
 import { HELP_PAGES } from '../src/input.js';
+import { RangeLand, mapFrom } from '../src/range-land.js';
 import { SCENE, handsFor } from '../src/scenes-cards.js';
 import { alongLine, ontoLine, player, racer } from './player.mjs';
 
@@ -209,6 +210,19 @@ test('the places the jobs name are where the towers are: beside the tallest\'s t
   assert.ok(towers.filter((t) => Math.hypot(t[0] - over.e, t[1] - over.n) < over.within).length > 15, 'nothing much to fly over');
 });
 
+test('the Milk Run goes along the Way: into the gorge, round its bends, over the lake, and to a hut on level ground', { skip: noCore }, async () => {
+  const c = await core(), land = new RangeLand(c), map = mapFrom(START.lat, START.lon), job = jobOf('the-milk-run');
+  const told = job.asks.filter((q) => q.ask === 'pass').map((q) => {
+    const [x, y, h] = map.of([q.e, q.n, q.u]), w = land.way.reduce((a, b) => (Math.hypot(b.x - x, b.y - y) < Math.hypot(a.x - x, a.y - y) ? b : a));
+    return { along: w.along, off: Math.hypot(w.x - x, w.y - y), over: h - w.z, w, q };
+  });
+  for (let i = 1; i < told.length; i++) assert.ok(told[i].along > told[i - 1].along + 2000, 'in their order');
+  const [gorge, bends, lake, hut] = told;
+  for (const t of [gorge, bends]) assert.ok(t.w.rim > 500 && t.off < 5 && t.over > 80 && t.over < 200 && t.q.within < t.w.rim, `${t.q.words}: ${t.off.toFixed(0)} m off, ${t.over.toFixed(0)} up, walls of ${t.w.rim.toFixed(0)}`);
+  assert.ok(lake.off < 5 && land.way.some((w) => w.along > lake.along && w.along < lake.along + 3000 && w.floor > 500), 'no lake there');
+  assert.ok(hut.off > 60 && hut.off < hut.w.floor && hut.over > 20 && hut.over < 60, `the hut ${hut.off.toFixed(0)} m off the Way, on a floor ${hut.w.floor.toFixed(0)} m to a side`);
+});
+
 // Made-up players, one for each job: from what is on the screen, ten times a second.
 const PLAYERS = {
   // off the runway, faster than sound low over the fields, slower again, round to the north of town and down the street east of the tallest tower
@@ -225,6 +239,15 @@ const PLAYERS = {
     const [from, to] = passes[m.i], a = ontoLine(s, { from, to, alt: 192 }, m);
     if (m.stage === 1 && (a.along > 1750 || (a.along > 1000 && Math.abs(a.off) > 90))) { m.stage = 0; for (let k = 0; k < 3; k++) { m.i = (m.i + 1) % 3; if (!(stands[m.i] > 0)) break; } }
     player(s, h, m, { at: a.at, speed: m.stage === 0 ? 160 : 140 });
+  },
+  // up the valley and through the gorge, low along the river, over the lake, and slower for the hut
+  'the-milk-run': ({ s, h, m, c }) => {
+    const land = (m.land ??= new RangeLand(c)), map = (m.map ??= mapFrom(START.lat, START.lon)), way = land.way, [x, y] = map.of([s.siteE, s.siteN, s.siteU]);
+    m.at ??= 0;
+    const ahead = (w) => (w.x - x) * w.hx + (w.y - y) * w.hy;
+    while (m.at < 1400 && ahead(way[m.at]) < 2.5 * s.tas && Math.hypot(way[m.at].x - x, way[m.at].y - y) < 9000) m.at++;
+    const w = way[m.at], hut = w.along > 29000, up = hut ? Math.min(885, w.z + 34) : w.z + 26, at = map.at(hut ? -5038 : w.x, hut ? 6674 : w.y, up);   // so far from the runway its up is not theirs
+    player(s, h, m, { at: [at[0], at[1], up], speed: w.along > 23500 ? 145 : 235 });
   },
   // the thrusters' keys, as the challenge's pilot has them (challenges.test.mjs): in as fast as the way left allows, kept in the middle
   'knock-gently': ({ s, h, dock: d }) => {
@@ -264,7 +287,7 @@ export async function flyJob(c, job, hand, most = 600) {
   const h = { ...handsFor(c.s, c.deck, SAS), ...(job.ready || {}) }, m = {}, t0 = c.s.t, news = new NerveNews(), acts = [], lines = new Set();
   news.look(c.nerve, c.calls);
   while (Math.round(c.job.now) === JOB.on && c.s.t - t0 < most) {
-    hand({ s: c.s, h, m, dock: c.dock, deck: c.deck, job: c.job, stands: job.asks.map((_, i) => c.rows[`stands${i}`]) });
+    hand({ c, s: c.s, h, m, dock: c.dock, deck: c.deck, job: c.job, stands: job.asks.map((_, i) => c.rows[`stands${i}`]) });
     c.controls(h);
     c.step(5);
     acts.push(...news.look(c.nerve, c.calls).filter((e) => e.act));
