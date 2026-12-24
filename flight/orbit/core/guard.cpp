@@ -707,13 +707,15 @@ void pilotFlies(State& s, const Local& L, double* throttle) {
 // The pilot's step flown on, on a copy and by the core itself, with the hands held as they are: whether the wheels come down
 // within a second and a half, no harder than this and with nothing but them on the ground.
 bool pilotLands(State s, double sink, double bells) {
+    double came = 0;   // m/s: the sink a step before. The wheels take two of eight metres a second off in the step they touch in, and it is what they met that counts.
     for (int i = 0; i < 75; ++i) {
         const Local L = localOf(s);
         if (s.gear && L.alt < 25) {
             const V3 up = irot(s.q, L.up);
             const bool clean = L.alt + body(up) >= BRUSH && L.alt + tail(up) >= bells && std::fabs(up.y) < BANKED;
-            if (L.alt + wheels(up) <= 0 || L.alt + body(up) < BRUSH) return -L.vs <= sink && clean;
+            if (L.alt + wheels(up) <= 0 || L.alt + body(up) < BRUSH) return std::fmax(-L.vs, came) <= sink && clean;
         }
+        came = -L.vs;
         double throttle = 0;
         s.rcs = {0, 0, 0};
         s.nozzleCmd = 0;
@@ -857,6 +859,18 @@ double guardLook(const State& s) { return judge(s, localOf(s), 1e9).look.low; }
 
 double guardReach(const State& s, const Local& L) { return worstLoss(s, L); }
 
+int guardAlone(const State& s) {
+    const Local L = localOf(s);
+    const Verdict now = judge(s, L, 1e9);
+    return now.good ? (int)leftAlone(now.spare, now.look.kind, s.tv.on || s.tv.flying || s.tv.free, L) : 0;
+}
+
+bool guardCan(const State& s) {
+    const Local L = localOf(s);
+    const Look l = judge(s, L, 1e9).look;
+    return good(l, skyOf(s, L), l.high);
+}
+
 int guardFly(State& s, const Local& L, double* throttle) {
     thinkAgain(s, L);
     const Ride b = rideOf(s, L);
@@ -957,7 +971,8 @@ void guardPilot(State& s, const Local& L, double* throttle) {
     if (!safe && room && then.gear && pilotLands(then, HARD, SCRAPE)) return;
     // Tumbling, a hair decides which way round a recovery goes, and one that starts right at such an edge may go the other way
     // than it was judged by. There the hands are followed a little further, and the craft is taken before the edge.
-    if (safe && vectored && now.look.kind != CALM) {
+    // Free hands on their wing do nothing of the kind, and there the guard waits as long as it does for calm ones.
+    if (safe && vectored && now.look.kind != CALM && (now.look.kind == SLOW || s.tv.on || !s.tv.free)) {
         for (int i = 1; i < EDGE; ++i) {
             then.rcs = {0, 0, 0};
             then.nozzleCmd = 0;
