@@ -2,10 +2,13 @@
 // on the first day in place of its plain shapes, and what can be imported to make real assets from.
 //
 //     (cd flight/web && npm ci)                                        once: it is the page's three.js that builds them
-//     node flight/orbit/unreal/tools/export-shapes.mjs [--out <folder>] [--tier low|medium|high|ultra] [--painted]
+//     node flight/orbit/unreal/tools/export-shapes.mjs [--out <folder>] [--tier low|medium|high|ultra] [--painted] [--land]
 //
-// Writes craft.glb, a node for each of its moving parts, ring.glb, mast.glb and arrays.glb. Without --out they go to the plugin's Shapes folder, which
-// git ignores: they are made, not written, and the plugin draws them where it finds them (Private/RtrShapes.cpp, Load).
+// Writes craft.glb, a node for each of its moving parts; ring.glb; ring-open.glb, the Ring with no roof and the land in it
+// (open-ring.mjs); mast.glb and arrays.glb. Without --out they go to the plugin's Shapes folder, which git ignores: they are
+// made, not written, and the plugin draws them where it finds them (Private/RtrShapes.cpp, Load). With --land that land's
+// maps and lists go in a folder beside them, land/: heights in 16 bits, colours, masks, every tree, house and lamp; land.json
+// says how to read them.
 // With --painted the page's painted textures go in as well, for Unreal's importer; the plugin's own reader wants none, and
 // without it each material has the average of its paint. Then axes.glb is written too: arrows of 1, 2 and 3 m along the
 // file's x, y and z, to see what an importer makes of them before trusting it with anything else.
@@ -21,6 +24,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { deflateSync } from 'node:zlib';
+import { landFiles, openRing } from './open-ring.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url)), web = join(here, '..', '..', 'web', 'src');
 // flight/web's three.js, or the sketch's own where it is a repository by itself (flight/orbit/tools/standalone.mjs)
@@ -43,8 +47,13 @@ export async function page() {
     globalThis.document = { createElement: () => ({ width: 1, height: 1, canvas: true, getContext: () => pen }) };
   }
   const at = (f) => import(pathToFileURL(join(web, f)).href);
-  const [THREE, parts, shape, ring, quality] = [await import('three'), await at('craft-parts.js'), await at('craft-shape.js'), await at('ring.js'), await at('quality.js')];
-  return { THREE, buildCraft: parts.buildCraft, ZONE: parts.ZONE, BONES: shape.BONES, Ring: ring.Ring, SETTINGS: quality.SETTINGS };
+  const [THREE, parts, shape, ring, quality, core] = [await import('three'), await at('craft-parts.js'), await at('craft-shape.js'), await at('ring.js'), await at('quality.js'), await at('core.js')];
+  // and the open Ring's: its plan, its paint, what is built on it, its walls (open-ring.mjs)
+  const [land, paint, built, walls, light, open, leaves] = [await at('ring-land.js'), await at('ring-land-paint.js'), await at('ring-built.js'), await at('ring-walls.js'), await at('ring-light.js'), await at('ring-open.js'), await at('ring-tree-paint.js')];
+  return {
+    THREE, buildCraft: parts.buildCraft, ZONE: parts.ZONE, BONES: shape.BONES, Ring: ring.Ring, SETTINGS: quality.SETTINGS,
+    land, paint, built, walls, light: light.openLight, OPEN_TIERS: open.OPEN_TIERS, paintTrees: leaves.paintTrees, wall: { HALF: core.RING.width / 2, rim: core.RING.rim, yoke: core.RING.yoke.r1 },
+  };
 }
 
 const CANVASED = { colour: [0.05, 0.055, 0.06], roughness: 0.6, metallic: 0.55 };
@@ -89,10 +98,10 @@ function material(THREE, m, shared) {
 
 // What the Ring's materials are, in the order its class lists them (ring.js, build), for the names in the files. Where the
 // list is not as long as this expects it has changed, and the parts are numbered instead.
-function namesOf(ring, q) {
+function namesOf(ring, q, open = false) {
   const names = new Map(), give = (list, of) => { if (list.length === of.length) of.forEach((m, i) => names.set(m, list[i])); };
-  give(['hull', 'end walls', 'inner walls', 'hub', 'town', 'metal', 'plain', 'dark', 'radiators', 'cells', 'glass', 'lamps', 'deck', 'bulkheads',
-    ...(q.city >= 2 ? ['facades', 'roofs'] : []), ...(q.struts ? [] : ['lattice']), 'lifts', 'port', 'port mouth'], ring.materials);
+  give(['hull', 'end walls', 'inner walls', 'hub', 'town', 'metal', 'plain', 'dark', 'radiators', 'cells', 'glass', 'lamps', ...(open ? [] : ['deck', 'bulkheads']),
+    ...(q.city >= 2 && !open ? ['facades', 'roofs'] : []), ...(q.struts ? [] : ['lattice']), 'lifts', 'port', 'port mouth'], ring.materials);
   return names;
 }
 
@@ -138,13 +147,14 @@ export function partsOf(THREE, root, { skip = () => false, shared = null, names 
 
 const CRC = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; ++k) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
 const crc = (b) => { let c = 0xffffffff; for (const v of b) c = CRC[(c ^ v) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
-/** A PNG of width by height texels, `channels` bytes to each (3 or 4), as at(i, k) gives them. */
-export function png(width, height, channels, at) {
-  const rows = Buffer.alloc(height * (1 + width * channels));
-  for (let y = 0, o = 0; y < height; ++y) { rows[o++] = 0; for (let x = 0; x < width; ++x) for (let k = 0; k < channels; ++k) rows[o++] = at(y * width + x, k); }
+/** A PNG of width by height texels, `channels` bytes to each (1, 3 or 4), as at(i, k) gives them; or of 16 bits of grey, from their bytes. */
+export function png(width, height, channels, at, sixteen = null) {
+  const wide = width * (sixteen ? 2 : channels), rows = Buffer.alloc(height * (1 + wide));
+  if (sixteen) for (let y = 0; y < height; ++y) sixteen.copy(rows, y * (1 + wide) + 1, y * wide, (y + 1) * wide);
+  else for (let y = 0, o = 0; y < height; ++y) { rows[o++] = 0; for (let x = 0; x < width; ++x) for (let k = 0; k < channels; ++k) rows[o++] = at(y * width + x, k); }
   const chunk = (type, data) => { const b = Buffer.concat([Buffer.from(type), data]), l = Buffer.alloc(4), c = Buffer.alloc(4); l.writeUInt32BE(data.length); c.writeUInt32BE(crc(b)); return Buffer.concat([l, b, c]); };
   const head = Buffer.alloc(13);
-  head.writeUInt32BE(width, 0); head.writeUInt32BE(height, 4); head[8] = 8; head[9] = channels === 4 ? 6 : 2;
+  head.writeUInt32BE(width, 0); head.writeUInt32BE(height, 4); head[8] = sixteen ? 16 : 8; head[9] = sixteen || channels === 1 ? 0 : channels === 4 ? 6 : 2;
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', deflateSync(rows, { level: 9 })), chunk('IEND', Buffer.alloc(0))]);
 }
 
@@ -253,7 +263,16 @@ function craftNodes({ buildCraft, ZONE, BONES }, detail) {
   return nodes.filter((n) => n.parts.length).map(({ name, parts }) => ({ name, parts }));
 }
 
-/** Every file's nodes: { craft, ring, mast, arrays }, each [{ name, parts }]. */
+/** The open Ring: what is outside its band from the page's Ring, built as it is in that world but for what the band holds, which is open-ring.mjs's to make solid. */
+export function openShapes(P, tier) {
+  const ring = new P.Ring(P.SETTINGS[tier]);
+  ring.air = { sigma: [1, 0] };   // there is some: which world it is
+  ring.buildOpen = () => {};
+  ring.build();
+  return openRing(P, tier, partsOf(P.THREE, ring.spin, { skip: (o) => o.isPoints, shared: ring.shared, names: namesOf(ring, P.SETTINGS[tier].ring, true) }));
+}
+
+/** Every file's nodes: { craft, ring, mast, arrays }, each [{ name, parts }]; the open Ring apart (openShapes). */
 export function shapes(P, tier = 'medium') {
   const { THREE, Ring, SETTINGS } = P, ring = new Ring(SETTINGS[tier]), out = { craft: craftNodes(P, SETTINGS[tier].craft.detail) }, one = (name, parts) => [{ name, parts }];
   if (ring.stale) ring.build();   // it is made when it is first placed (ring.js)
@@ -279,18 +298,25 @@ export function axes(THREE) {
 }
 
 async function main() {
-  const { values: a } = parseArgs({ options: { out: { type: 'string' }, tier: { type: 'string', default: 'medium' }, painted: { type: 'boolean', default: false } } });
+  const { values: a } = parseArgs({ options: { out: { type: 'string' }, tier: { type: 'string', default: 'medium' }, painted: { type: 'boolean', default: false }, land: { type: 'boolean', default: false } } });
   const P = await page();
   if (!P) { console.error('three.js is not installed: npm ci in flight/web'); process.exit(1); }
   if (!P.SETTINGS[a.tier]) { console.error(`no tier called ${a.tier}: ${Object.keys(P.SETTINGS).join(', ')}`); process.exit(2); }
   const out = resolve(a.out ?? join(here, '..', 'RunwayToRing', 'Shapes'));
   mkdirSync(out, { recursive: true });
-  const all = shapes(P, a.tier);
+  const all = { ...shapes(P, a.tier), 'ring-open': openShapes(P, a.tier) };
   if (a.painted) all.axes = axes(P.THREE);
   for (const [name, nodes] of Object.entries(all)) {
     const bytes = glb(nodes, { painted: a.painted }), parts = nodes.flatMap((n) => n.parts);
     writeFileSync(join(out, `${name}.glb`), bytes);
-    console.log(`${name}.glb: ${nodes.length > 1 ? `${nodes.length} moving parts, ` : ''}${new Set(parts.map((p) => p.material)).size} materials, ${parts.reduce((n, p) => n + p.index.length / 3, 0)} triangles, ${(bytes.length / 1e6).toFixed(2)} MB`);
+    console.log(`${name}.glb: ${name === 'craft' ? `${nodes.length} moving parts, ` : ''}${new Set(parts.map((p) => p.material)).size} materials, ${parts.reduce((n, p) => n + p.index.length / 3, 0)} triangles, ${(bytes.length / 1e6).toFixed(2)} MB`);
+  }
+  if (a.land) {
+    mkdirSync(join(out, 'land'), { recursive: true });
+    for (const [name, bytes] of Object.entries(landFiles(P, a.tier, png))) {
+      writeFileSync(join(out, 'land', name), bytes);
+      console.log(`land/${name}: ${(bytes.length / 1e6).toFixed(2)} MB`);
+    }
   }
 }
 
