@@ -14,6 +14,9 @@
 #include "autoland_internal.h"
 #include "internal.h"
 #include "orbit_fd.h"
+#include "range.h"
+#include "range_plan.h"
+#include "sea.h"
 #include "skyline.h"
 
 #include <cmath>
@@ -42,6 +45,11 @@ const double GLIDE_T = 9500, GLIDE_RANGE = 12000, GLIDE_ALT = 2700, GLIDE_SPEED 
 // In line with a street of Dallas, from the east, and under the roofs on both sides of it: four pairs of towers one after another, the
 // narrowest 43 m from wall to wall, so that a craft let alone goes through the middle of them all. Light: 1.7 times its weight in thrust.
 const double STREET_T = 9900, STREET_FROM = 1700, STREET_ROW = -142.5, STREET_ALT = 84, STREET_SPEED = 160, STREET_PROP = 12000;
+// In the Range, 930 km from the runway: over the river in the mouth of its broad valley, 200 m up, flying in, where the Way through the
+// mountains begins 5 km on (range_plan.h). Half a tank, as over Dallas.
+const double RANGE_T = 900, RANGE_UP = 200, RANGE_SPEED = 200, RANGE_PROP = 15000;
+// Low over the Gulf, the platform ahead and the last of the afternoon's Sun behind it and to the right: the swell goes by from the left.
+const double GULF_T = 12600, GULF_COURSE = 226 * D2R, GULF_RANGE = 8000, GULF_ALT = 50, GULF_SPEED = 200, GULF_PROP = 15000;
 
 const double EDGE_ALT = 100000;   // m: the crew's climb, stopped here, where space is commonly said to begin
 const double ORBIT_SETTLE = 40;   // s after the engine stops: its thrust run down and the nose come round to the Ring
@@ -220,6 +228,24 @@ bool inTheStreet() {
     return true;
 }
 
+void intoTheRange() {
+    startAt(RANGE_T, OC_AUTO_OFF, OC_SAS_HOLD, OC_PH_ORBIT, RANGE_PROP);
+    const V3 here = rangePlace(RANGE_START_X, RANGE_START_Y), r = fromEarth(here, RANGE_T) * (RE + rangeGround(RANGE_START_X, RANGE_START_Y) + RANGE_UP);
+    const V3 up = unit(r), to = fromEarth(rangePlace(RANGE_AHEAD_X, RANGE_AHEAD_Y), RANGE_T);
+    flyLevel(r, unit(to - up * dot(to, up)), RANGE_SPEED);
+    handsAt(g.thr, 0, 0);
+    oc_fd(0);   // it would show the way to orbit
+}
+
+void overTheGulf() {
+    startAt(GULF_T, OC_AUTO_OFF, OC_SAS_HOLD, OC_PH_ORBIT, GULF_PROP);
+    const V3 r = fromEarth(seaPlace(-std::sin(GULF_COURSE) * GULF_RANGE, -std::cos(GULF_COURSE) * GULF_RANGE), GULF_T) * (RE + GULF_ALT);
+    flyLevel(r, alongCourse(r, GULF_COURSE), GULF_SPEED);
+    handsAt(g.thr, 0, 0);
+    homeward();
+    oc_fd(0);   // there is nowhere it should show the way to
+}
+
 // The crew's own climb, as far as done says: from the runway, where startFlight leaves the craft. False if it did not
 // get there.
 bool climb(bool (*done)(), double settle) {
@@ -359,7 +385,8 @@ extern "C" int oc_scene(int scene) {
     case OC_SCENE_DECK: onTheDeck(); break;
     case OC_SCENE_ENTRY: entry(); break;
     case OC_SCENE_GLIDE: gliding(); break;
-    case 11: case 12: there = false; break;   // the mountains and the sea: not built yet (orbit_scene.h)
+    case OC_SCENE_RANGE: intoTheRange(); break;
+    case OC_SCENE_GULF: overTheGulf(); break;
     case OC_SCENE_STREETS: there = inTheStreet(); break;
     default: break;   // the runway: as every flight starts
     }

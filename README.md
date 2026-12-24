@@ -112,8 +112,8 @@ The core is one program in parts, each with its own header, readouts and tests: 
 (the flight, the crew to orbit, the approach), `return.cpp` (the flight home), `dock.cpp` (docking and
 contact with the Ring), `deck.cpp` (the flight deck, and the craft as a jet), `fd.cpp` (the flight
 director), `wind.cpp` (the wind), `ring_air.cpp` (the open Ring's air), `ring_wind.cpp` (a wind over its floor),
-`autoland.cpp` (the autoland), `tv.cpp` (thrust vectoring), `show.cpp` (its display), `guard.cpp` (the guard against flying into the ground), `craft.cpp` (what the craft's drawing asks), `boom.cpp` (the sound barrier), `walk.cpp` (a person inside the
-Ring), `scene.cpp` (the start points); `internal.h` is what they share. The
+`autoland.cpp` (the autoland), `tv.cpp` (thrust vectoring), `show.cpp` (its display), `guard.cpp` (the guard against flying into the ground), `craft.cpp` (what the craft's drawing asks), `boom.cpp` (the sound barrier), `sea.cpp` (the Gulf's water), `walk.cpp` (a person inside the
+Ring), `scene.cpp` (the start points), `skyline.cpp` and `range.cpp` (what stands on the Earth); `internal.h` is what they share. The
 page is the same: `web/src/main.js` flies and draws, and each further part is a module of its own
 (`web/src/features.js` lists them and says what each may do). The Ring's shape is one set of numbers,
 in `orbit_core.h`, that the core and the drawing both use.
@@ -142,7 +142,9 @@ and leaves out what is this Earth's own, the towers, the trees and the Ring, unt
 | `deck` | on pad 2, the drive idle, the brakes on | you, in the deck hold | 7 takes off |
 | `entry` | 115.4 km up at 7,542 m/s, 11,015 km from the runway, 13 s before the air begins to glow | the crew | time faster; Space |
 | `final` | 14.9 km from 17C and in line, level at 752 m, the gear down, 900 m short of the glide path's start | you | the magenta gates; R: the crew lands it |
+| `range` | in the mouth of the Range's broad valley, 200 m over its river, flying in at 200 m/s, half a tank; mid-morning there | you | up the valley, and through |
 | `glide` | 12 km from 17C and in line, 2,700 m up at 122 m/s, the gear up and nothing in the tank | you | a challenge's (below), with no card of its own: it glides 5.7 m for each it sinks |
+| `gulf` | 50 m over the Gulf at 200 m/s, 8 km from where the platform is to stand, the Sun 10° up behind it | you | down to ten metres; no card of its own yet ("The Gulf", below) |
 
 **How they are made.** The edge of space and the orbit are the crew's own climb, stopped: flown on from the edge, the
 crew ends in the orbit's state to the last bit. The rest are set: the clock, the place, the velocity, the attitude
@@ -972,6 +974,32 @@ What is round the walker on the land, the ground, the water, the houses, the tre
 Not in it yet: nobody works on the deck; the water is waded, not swum; the hangar, the mast and the walls stop a walker and
 a ball but not a craft (INVARIANTS.md).
 
+### The Range
+
+Nine hundred kilometres north-west of 17C, where the map has high country, stands a range of mountains sixty kilometres across, made up for flying
+through (`core/orbit_range.h`, `core/range.cpp`; `web/src/range*.js`; `?scene=range`). A loop runs through it, the **Way**, 57.7 km round: up a broad
+valley along its river, through a gorge three hundred metres wide with walls six hundred high and four bends of nine hundred metres in it, over a
+lake, up past a glacier's trough to a pass at 2,320 m between two peaks, and down a long valley to where it began. The highest of them is 3,494 m.
+
+- **It is solid, and one function has it.** The ground is a net of triangles four metres apart, and the wheels, the wreck, the guard and the page all
+  ask the same one; near the eye the page draws those very triangles, so what is seen is what is hit. A wing, the nose or a fin in a wall is a wreck,
+  not only the belly on the ground (`hitsHill`, `core/skyline.cpp`), and the guard keeps all of them out.
+- **Where it comes from.** Nobody's height map: `tools/range_make.cpp` raises the land and wears it down by its own rivers, a minute's work on
+  one machine, with the plan's valleys (`core/range_plan.h`) held at their heights, and then cuts the walls. What comes of it is packed into 600 KB
+  (`core/range_pack.h`): exact to 2.5 m where one flies, to 15 m where one only looks, and the valleys' floors and the lake laid exactly over it. It is unpacked
+  when somebody first comes near, in a tenth of a second, the same to the last bit natively and as WebAssembly.
+- **On the page** one square of 32 by 32 is set down some 130 times, larger the further off, 300,000 triangles in two draws at medium, in the globe's own
+  light and air. The far ground, from four kilometres on, is drawn before the near things with depths of its own (`under`, `features.js`).
+
+From the tests (`test/test_range.cpp`, 10; `web/test/range.test.mjs`, 5; `web/test/range-page.test.mjs`, 3):
+
+| | |
+|---|---|
+| flown by a hand that can | the whole Way at 150 and at 165 m/s, 130 m over the water: never nearer the ground than 57 m nor further than 51 m from its line in the gorge; the guard, on, never had the craft |
+| flown at the mountains, straight and level, at 80 to 420 m/s | without the guard 21 of 24 end in them; with it none of 40, 7.0 m clear at the least |
+| a child at the keys among them | without it 20 of 20; with it none of 40, 6.0 m clear at the least, held a fifth of the time |
+| what a step costs there | 0.09 ms on the mean with the guard on, 0.17 with a child at the keys |
+
 ### The wind
 
 The air has its own motion over the turning Earth only when a wind is set: `oc_wind(seed, strength)`
@@ -1097,6 +1125,39 @@ infrasound no loudspeaker gives. Aboard a real craft Mach 1 is hardly felt at al
 down as a second, far, faint boom; no sound creeping into the shadow past the carpet's edge, which is silent here;
 the gusts carry no ray, only the mean wind does. A focus is held by a cube-root law with one chosen length, not
 solved. The craft has no measured aerodynamics: its area is the drawing's, its boom a sketch's.
+
+### The Gulf
+
+Off Texas's coast, 517 km south-south-east of 17C, the sea moves, and is solid (`core/sea.cpp`, `orbit_sea.h`; `?scene=gulf`). Everywhere else
+the sea is a colour and a glint, as it was.
+
+The surface is a sum of fourteen deep-water waves, a function of the place and the flight's time and of nothing else: a swell of some eleven
+seconds from the south-east, 134 to 214 m from crest to crest, and on it the waves a fresh wind has raised, down to 31 m. Each goes at the speed water gives its
+length, the long ones faster, so the pattern never comes round; and their crests are sharpened, and their troughs flattened, by what Stokes's second order adds. The lengths,
+ways and heights are chosen; the speeds are water's. They stand full for 300 km round the platform's place and die away toward the shore and out to 450 km.
+
+**A craft that goes into it is a wreck,** on its wheels or off them, for water bears no wheels; half a metre of a wing may cut a crest. **The guard keeps the craft off it.** It cannot
+go by each wave, with one every second under a craft at speed, so it takes the sea for a level 2.5 m up and keeps its three metres over that: more than the highest crest there can
+be. Ten metres over it at two hundred metres a second, on purpose, nobody minds.
+
+**What is drawn is what is solid.** The page takes the waves' numbers from the core and lifts a fan of rings by them, laid out afresh under the eye each frame and out past the horizon (`web/src/sea-water.js`).
+What it draws within reach of the craft stands no more than a hand's breadth over what would wreck it. Shorter waves are paint: they tilt the mirror and lift nothing. The water mirrors the sky's own
+table, takes the Sun off the facets that face it, and stands in the globe's own air; a wave too small or too far off for a pixel to tell is not left out but counted, as roughness, so that
+far off, and from high up, it goes over into the globe's sea and no edge shows.
+
+From the tests (`test/test_sea.cpp`, 10; `web/test/sea.test.mjs`, 7), shown able to fail by breaking the code one way at a time (20 ways; three went unnoticed at first, and their tests ask more now):
+
+| | |
+|---|---|
+| the surface, 400,000 places and times | from −3.33 to 4.04 m, never over the 4.97 all its crests could make; 3.5 m from trough to crest as the highest third is reckoned; never steeper than 0.25, nor rising faster than 3.0 m/s |
+| a child at the keys over it, the wheels thrown up and down too | without the guard 28 of 30 flights end in it; with it none of 160, 107 minutes, 3.68 m from the water at the least |
+| the stick held forward for two minutes, wheels up and down; let down onto it as onto a runway | none of 16 wet, 4.71 m; none of 12, taken in each, 2.62 m |
+| level ten to twelve metres over it, 130 to 280 m/s | never met the guard; 4.95 m from a crest at the least |
+| the page's height against the core's | the same to a millionth of a metre; the shader's to 2 cm |
+| what is drawn over what is solid, near the craft | 7.8 cm at the most at low, 2.3 at medium, 0.9 at high |
+| the same place and time | the same height natively and as WebAssembly to a thousandth of a millimetre |
+
+**What it costs.** Over it the core's step takes what it takes over land, with the guard or without (13 and 15 µs on the mean, thrown about, on this machine). The page's part has not been measured on a real graphics card.
 
 ### The flight home
 
@@ -2445,6 +2506,7 @@ To try it: START AT, 2. The throttle can be left where it is.
 
 - **Hold S.** A loop: right over the top and round, 1,230 m high, in 21 s.
 - **Hold D or A.** Rolls, one every two seconds. Let go on its back, or on its side, and there it stays.
+- **Off the runway** the stick can be hauled back as hard as one likes: the nose comes up no faster than the tail has room for.
 - **D for a moment, then S.** A turn as hard as the bank and the pull make it. From its back, S is the other half of a loop,
   downward: twelve hundred metres of it.
 - **Q and E** are a rudder.
@@ -2479,7 +2541,7 @@ the flights they were, to the bit; at the Ring, and in space. Wheels up, and the
 craft lies still in the picture and the world turns round it. From upside down it rights itself once the craft is the right way up
 or has stopped pulling. Nothing in the picture jumps: 1.5 degrees from one frame to the next is the most in a loop.
 
-Measured by the tests (`test/test_free.cpp`, 23; `web/test/hands.test.mjs`, 8):
+Measured by the tests (`test/test_free.cpp`, 24; `web/test/hands.test.mjs`, 8):
 
 | flown | what came of it |
 | --- | --- |
@@ -2490,7 +2552,8 @@ Measured by the tests (`test/test_free.cpp`, 23; `web/test/hands.test.mjs`, 8):
 | S held from 130 m/s, the drive shut | through the stall after 7.3 s, 0.3 g left; let go, flying again after 7.9 s and 328 m |
 | S held for eight seconds at 70 m/s | the nose 325° round with the drive open, 38 with it shut |
 | any keys at all, 60 flights from 60 to 480 m/s | 8.9 g from below at the most, 4.5 from above |
-| a hand-flown landing, and a take-off as far as wheels up, free and calm | the same, to the bit |
+| a hand-flown landing, free and calm; a take-off as far as wheels up, free and the page's calm | the same, to the bit |
+| hauled off the runway at 32 to 60 t, from 40 to 120 m/s, 24 times | the bells never under 0.15 m over it; the core's own hands put them up to 2.2 m into it. The full craft leaves two seconds later, at 125 m/s, for its tail allows it six degrees of nose |
 
 **With the guard.** The hands can do more now in a tenth of a second than its looks were measured for, so they were measured
 again: in 1,099 places near the ground, fast, slow, supersonic and landing, with all 54 ways of holding the keys, they used up at
@@ -2544,6 +2607,14 @@ Decided openly:
   the old air. The burst fades out from Mach 1 to 1.5, by choice: a burst has been seen at Mach 2, but where the flow square
   to the wing's edge is itself supersonic, as on the entry, the rolled-up vortex that bursts does not form, and the entry's
   guidance and its tests were built on the air they have.
+- Faster than sound there is still a most that a stream can push. An audit found the wing pushing with 3.4 of the dynamic pressure at
+  Mach 1.5 and 75°, where the pressure behind the shock on the whole face and nothing at the back come to 2.17. So past the stall it is
+  a plate there too: nine tenths of that pressure by the square of the sine, and not half of that nothing, 1.65 broadside. That is
+  chosen, to agree with the four fifths that the audit has measured plates at. It comes in from 34° of attack up to Mach 4 and from 45°
+  above Mach 4.5, for the flight home holds 40 from Mach 4.75 up; and not at all under half a pascal, 120 km up, where the orbits hang on the
+  old air's last digits. The surfaces keep their grip there.
+- The wing the core flies has 150 m² on 18 m of span; the one the page draws, by `craft-shape.js`, 283 m². The flights, the guidance and
+  their tests were built on the first, and it stays.
 
 **The drive on its gimbals** (`core/tv.cpp`). In the normal law the gimbal is a torque of 0.35 rad/s². In this mode it is
 what it is: two bells 16.3 m behind the centre of mass and 1.35 m to each side, each turning 20° off its axis, whichever

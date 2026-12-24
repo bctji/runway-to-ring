@@ -814,7 +814,7 @@ std::string autolandRefusal(int why, const Snapshot& s) {
     case OC_DECK_NO_LANDED: return "On the deck already. The approach is flown from outside: take off first (7)";
     case OC_DECK_NO_PROP: return "Too little propellant for a landing on the Ring";
     case OC_DECK_NO_RIDING: return "The craft turns with the Ring but is not over the deck: fly over it first, or out to the hold point";
-    case OC_DECK_NO_STOP: return "The craft is moving along the deck too fast to stop before its end";
+    case OC_DECK_NO_STOP: return "The craft is too far over, or going too fast, to be steadied over the deck from here: level it and slow it first";
     case OC_DECK_NO_NOT_DOWN: return "That is for a craft on the deck, or hovering low over it";
     case OC_DECK_NO_PLAN: return "No way onto the glide path was found from here: from the hold point there is one";
     case OC_AL_NO_ROOFED: return "The autoland needs the open Ring: this one has a roof over the way in";
@@ -957,8 +957,8 @@ const char* directorLabel(int phase) {
 }
 const char* sceneName(int scene) {
     static const char* const W[] = {"on 17C", "in the air over Dallas", "on long final to 17C", "at the edge of space", "in orbit, the Ring ahead", "at the hold point off the hub's port", "in the open Ring, at the autoland's fix",
-        "hovering over the deck", "on a pad", "coming home, at the edge of the air", "in line with 17C, high, the tank dry", "in the mountains", "over the sea",
-        "low over Dallas, in line with a street"};
+        "hovering over the deck", "on a pad", "coming home, at the edge of the air", "in line with 17C, high, the tank dry",
+        "in the mouth of the Range's valley, low over its river", "low over the Gulf, the platform ahead", "low over Dallas, in line with a street"};
     return pick(W, scene);
 }
 

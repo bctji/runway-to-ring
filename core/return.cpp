@@ -1505,7 +1505,7 @@ void returnAfterStep(State& s) {
         const V3 vb = irot(s.q, vAir);
         const double alpha = std::atan2(vb.z, vb.x), beta = std::asin(clampd(vb.y / tas, -1, 1));
         double cl, cd;
-        liftDrag(alpha, tas / air.sound, &cl, &cd);
+        liftDrag(alpha, tas / air.sound, &cl, &cd, qbar);
         const V3 vhat = vb * (1.0 / tas);
         f = f + (vhat * (-cd) + unit(cross(V3{0, 1, 0}, vhat)) * cl + V3{0, CY_BETA * beta, 0}) * (qbar * S_REF);
     }

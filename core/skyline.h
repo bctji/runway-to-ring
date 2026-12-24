@@ -34,12 +34,19 @@ struct Passing {
 };
 Passing passing(int town, const Posed& craft, V3 v, double most, double far);
 double reaches(V3 way);                     // m: how far the craft goes from its centre of mass along a way in its own axes, a unit vector
+bool hitsHill(const State& s);              // whether a wing, the nose, the back or the tail is in ground that is not flat
+double clearOfHills(V3 place, double high, V3 x, V3 y, V3 z, double t, double bells, double most);   // m from the nearest of the craft's outermost points down to the ground under it, for its centre of mass over a place, so high over the sphere, and its nose, right wing and belly ways, Earth-fixed; the bells' mouths let so far lower than the rest; no more than `most`
 double treetops(V3 at);                     // m: how high the houses and the trees may stand here
 
 // groundHeight (internal.h) is the surface there is at a place and a time: the host's if it has given one (oc_ground_by), else the higher
 // of the mountains (range.h) and the water (sea.h). Whoever asks for it asks these first, for where all is flat they cost nothing.
 bool groundUneven(V3 place, double within);  // whether any of it may be other than flat within so many m of a place, Earth-fixed
 double groundMost(V3 place, double within);  // m: the highest it may be there
+double groundHighest(V3 from, V3 to, double t, double over);   // m: the highest it is on the way between two places a hundred metres or so apart, so that no crest stands between two looks at it; where that is not over `over`, any height that is not
+// And as the guard has it, which cannot go by each wave: hills to be gone over one by one, or a level, which over the sea lies among its highest crests.
+bool groundHilly(V3 place, double within, double t);
+double groundLevel(V3 place, double within);
+double groundKept(V3 place, double t);
 void skylineReset(const Site& at);          // the towers, for a start point
 void skylineNone();                         // and none, nor trees, until the next: on a host's Earth (oc_begin)
 
