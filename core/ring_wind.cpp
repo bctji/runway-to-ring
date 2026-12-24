@@ -2,13 +2,14 @@
 // motion in the Ring's turning frame, a function of the place on the floor, the height and the time, made from a seed.
 // ring_air.cpp adds it to the air's velocity where the air is asked for, so that whatever feels the air feels it moving.
 //
-// Two parts, and each is a flow such a layer could have: as much air comes into any place as leaves it, none goes through
-// the floor or a rim wall, and it meets itself after once round.
+// Two parts, and each is a flow the band could have: as much comes into any place as leaves it, by its volume (what thins the
+// air going up and thickens it coming down is the field that holds it), none goes through the floor or a rim wall, and it
+// meets itself after once round.
 //   the breeze  along the band, one way or the other by the seed, wandering between the walls in bends a few
 //               kilometres long that drift and change over tens of minutes: a stream function that is constant along
 //               each wall. Its speed grows with height by the logarithmic law over ROUGH, from nothing at the floor.
 //   the gusts   a sum of MODES eddies from 300 m to 12 m across, their shares von Karman's spectrum for a length of 30 m,
-//               about the layer's depth; each a standing wave across the band and up, so that at the walls and the
+//               a tenth of the air's depth; each a standing wave across the band and up, so that at the walls and the
 //               floor it runs along them, and carried along by the breeze (Taylor's hypothesis), fading and growing.
 // At strength 1 a gentle breeze, 2 to 3.5 m/s 10 m up before its bends, and gusts of half a metre a second (one standard
 // deviation). Every number is this sketch's, and none describes any real place's weather. MIT.

@@ -426,9 +426,12 @@ bool stands(const State& s, const Frame& f, const Over& o, double askew) {
         if (o.h - under(s, o) - 0.8 * sink - sink * sink / (2 * spare) < 24) return false;
     } else if (s.thr * all(s) * dot(rot(s.q, thrustAxis(s.nozzle)), fromRing(f, o.out * -1.0)) < 0.7 * weight - 1) return false;
     if (!holdsLane(s, o)) return false;
-    if (ringOpen(s) && o.h < OC_AIR_TOP_M + 10) {   // in the air, or about to be: no faster than a hover bears there, by which way it meets it (the hold's own limits are 98 m/s ahead, 70 back and 51 to the side; faster, the air presses it down)
+    if (ringOpen(s)) {   // through the air no faster than a hover bears, by which way it meets it and how thick it is where the craft stops going down (in whole air the hold goes 98 m/s ahead, 70 back and 51 to the side; faster, the air presses it down)
+        const double sink = std::fmax(-o.hd, 0.0);
+        double air[OC_AIR_FIELDS];
+        oc_ring_air(std::fmax(o.h - 0.8 * sink - sink * sink / (2 * spare), 0.0), o.c, air);
         const V3 way = irot(s.q, fromRing(f, o.spin * o.us + V3{0, o.u.y, 0}));
-        if (std::hypot(way.x / (way.x > 0 ? 95 : 65), way.y / 50) > 1) return false;
+        if (std::hypot(way.x / (way.x > 0 ? 95 : 65), way.y / 50) * std::sqrt(air[OC_AIR_SIGMA]) > 1) return false;
     }
     const double top = o.h + (o.hd > 0 ? o.hd * o.hd / (2 * std::fmax(0.25 * o.rho * o.psid * o.psid, 0.5)) : 0);   // where it stops going up: it leans to stop, and so pushes up as well
     if (o.hd > 12 && top > R - OC_YOKE_R1_M - ROOM) return false;
@@ -442,7 +445,7 @@ bool stands(const State& s, const Frame& f, const Over& o, double askew) {
 
 // Or WING, flying level on the wing, or up a little, with lift to spare and clear to the sides: it can go on round so.
 bool cruises(const State& s, const Local& L, const Over& o) {
-    return winging(s, L, o, PI) && L.alpha < 0.21 && o.hd > -1.5 && o.hd < 12 && o.h - under(s, o) > 12 && o.h < 46 && norm(s.w) < 0.3 && std::fabs(o.c + 4 * o.cd) < OC_RING_LAND_M - 40;
+    return winging(s, L, o, PI) && L.alpha < 0.21 && o.hd > -1.5 && o.hd < 12 && o.h - under(s, o) > 12 && o.h < 200 && tv::wingsGive(s, L, WING_ALPHA) > 1.3 * o.rho * o.psid * o.psid && norm(s.w) < 0.3 && std::fabs(o.c + 4 * o.cd) < OC_RING_LAND_M - 40;
 }
 
 // (Strides of three steps for one, while the craft was high, cost a third and were not the same flight: the pilot was let go on where
