@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 import { RE, add, dot, scale, siteAxes, sub, three, unit } from './frames.js';
-import { FANS, GREAT, LEVEL, REACH, SEA_OUT, TO_SHORE, alongShore, crestAhead, ecefOf, fanFor, frameAt, greatAt, onLevel, phasesAt, ripples, toSite } from './sea-level.js';
+import { FANS, GREAT, LEVEL, REACH, SEA_OUT, TO_SHORE, alongShore, crestAhead, ecefOf, fanFor, frameAt, greatAt, onLevel, phasesAt, ripples, toSite, waveAsked } from './sea-level.js';
 import { KIND, RIG_OUT, boxesOf } from './rig-shape.js';
 import { Rig } from './rig-view.js';
 import { seeded } from './fx-math.js';
@@ -40,6 +40,20 @@ export const sea = {
     this.site = siteAxes(ctx.START.lat, ctx.START.lon);
     this.at = [1e9, 1e9];
     ctx.sea = this;   // for whatever must stand clear of the water, or on it
+    const first = typeof document === 'undefined' ? null : document.querySelector('#buttons .group') || document.getElementById('buttons');
+    if (first) {
+      const b = this.button = Object.assign(document.createElement('button'), { type: 'button', id: 'btn-wave', textContent: 'WAVE', title: 'The great wave, two minutes from the platform; again: gone (Shift-T)' });
+      b.dataset.cmd = 'wave';
+      b.style.display = 'none';   // there only where there is a sea
+      b.addEventListener('click', (e) => { ctx.input.commands.push('wave'); e.stopPropagation(); });
+      first.append(b);
+    }
+  },
+
+  command(c, ctx) {
+    if (c !== 'wave') return false;
+    waveAsked(this.k, (seconds) => this.letGo(ctx, seconds), ctx.say);
+    return true;
   },
 
   // Lets the great wave go, to be at the platform in so many seconds; 0 takes it away. Whether the core took it.
@@ -65,6 +79,7 @@ export const sea = {
 
   update(ctx) {
     // low over it by hand there is nowhere for the flight director to show the way to, and its instrument would cover the water (fd-view.js)
+    if (this.button) { const there = this.k.near > 0 ? '' : 'none'; if (this.button.style.display !== there) this.button.style.display = there; }
     ctx.atSea = this.k.near > 0 && ctx.s.alt < 3000 && Math.round(ctx.s.auto) === ctx.AUTO.off;
     const at = this.at = onLevel(ecefOf(ctx.cam, this.site)), near = ctx.alt < SEEN[1] && dot(ecefOf(ctx.cam, this.site), this.site.up) > 0 && Math.hypot(...at) < REACH.gone + MARGIN && at[1] < REACH.north + MARGIN && at[0] > REACH.west - MARGIN;
     if (!near) { if (this.water) this.water.mesh.visible = false; if (this.rig) this.rig.group.visible = this.rig.flame.visible = false; if (this.spray) this.walls.mesh.visible = this.spray.mesh.visible = this.drift.mesh.visible = false; return; }

@@ -25,7 +25,7 @@ Branch `lane/ocean`, begun from `integration/wip` at 5860c07 on 2026-12-24. The 
 - **What a pixel cannot tell is counted, not dropped:** a wave shorter than some pixels goes from the normal into the roughness, which widens the Sun's road and dulls the mirror. So the near sea becomes the far one without an edge.
 - **On a host's own Earth there is no Gulf** (`oc_begin`, `oc_ground_by`; `seaHere`).
 
-- **Over water the guard asks by time, not by the way.** `needOf` (`guard.cpp`) asked what stands on the craft's own way, and one that hung still was asked nothing: it levelled its climb and the wave had it. It came out only when the mountains' merge had changed
+- **A slow craft the guard asks by the clock** (`comesUp`, `guard.cpp`, the integrating session's). It asked only what stands on the craft's own way, and one that hung still was asked nothing: it levelled its climb and the wave had it. It came out only when free hands' merge had changed
   the stand on the drive. Run `sea.nor_into_the_great_wave` after every merge that touches the guard.
 - **What the water costs** (software, medium): the filtering of three half-float textures at a slant was half of the frame; so bytes, twice as long as wide at the most, and none of a tile where a pixel is too wide for it. The light and the haze come from the mesh's corners;
   the solid waves' slopes near by from a map of 256 texels a side, drawn once a frame; the two foam maps have one frame in four each, and what is stirred meanwhile waits for its map.
