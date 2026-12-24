@@ -696,7 +696,7 @@ void pilot(State& s, const Local& L, double* throttle) {
         if (s.tv.on || s.tv.flying) tvYield(s, OC_TV_NO_DECK);
         return;
     }
-    if ((s.tv.on || s.tv.flying) && tvPilot(s, L, throttle)) return;   // thrust vectoring, or the way back from it (tv.cpp)
+    if ((s.tv.on || s.tv.flying || s.tv.free) && tvPilot(s, L, throttle)) return;   // thrust vectoring, the way back from it, or free hands (tv.cpp)
     const bool wheels = s.onGround || L.wheels;   // on the runway, or on the open Ring's floor
     const bool air = wheels || L.qbar > (s.atmoLaw ? 200 : 400);
     V3 wc;

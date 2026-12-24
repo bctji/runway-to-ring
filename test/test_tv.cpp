@@ -983,7 +983,7 @@ void hashCoversTheMode() {
     oc_tv(1);
     hold({1, 0.5, 0}, 0.8, 1);
     hold({0, 0, 0}, 0.8, 3);
-    CHECK(sizeof(oc::TvState) == 6 * 4 + 8 + 3 * 8 + sizeof(V3) + sizeof(oc::Q) + 2 * 8, "tv_state.h has changed (%zu bytes): hash the new field in tvHash and change it here", sizeof(oc::TvState));
+    CHECK(sizeof(oc::TvState) == 8 * 4 + 8 + 3 * 8 + sizeof(V3) + sizeof(oc::Q) + 3 * 8, "tv_state.h has changed (%zu bytes): hash the new field in tvHash and change it here", sizeof(oc::TvState));
     const unsigned h = oc_hash();
     const oc::State was = oc::g;
     int seen = 0, fields = 0;
@@ -1000,6 +1000,9 @@ void hashCoversTheMode() {
     change("back", [](oc::TvState& k) { k.back += 1; });
     change("hang", [](oc::TvState& k) { k.hang += 1; });
     change("held", [](oc::TvState& k) { k.held += 1; });
+    change("free", [](oc::TvState& k) { k.free += 1; });
+    change("calm", [](oc::TvState& k) { k.calm += 1; });
+    change("pace", [](oc::TvState& k) { k.pace += 1e-9; });
     change("step", [](oc::TvState& k) { k.step += 1; });
     change("up", [](oc::TvState& k) { k.up += 1e-9; });
     change("side", [](oc::TvState& k) { k.side += 1e-9; });
@@ -1014,7 +1017,7 @@ void hashCoversTheMode() {
     change("hangAlt", [](oc::TvState& k) { k.hangAlt += 1e-6; });
     change("lever", [](oc::TvState& k) { k.lever += 1e-9; });
     std::printf("  %d of %d fields\n", seen, fields);
-    CHECK(seen == fields && fields == 19, "%d of %d", seen, fields);
+    CHECK(seen == fields && fields == 22, "%d of %d", seen, fields);
     oc::g = was;
     oc_tv(0);
     hold({0, 0, 0}, 0.8, 40, [] { return tv(OC_TV_FLYING) == 0; });

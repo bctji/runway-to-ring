@@ -29,5 +29,6 @@ bool groundUneven(V3 place, double within);  // whether any of it may be other t
 double groundMost(V3 place, double within);  // m: the highest it may be there
 double groundHighest(V3 from, V3 to, double t, double over);   // m: the highest it is on the way between two places a hundred metres or so apart, so that no crest stands between two looks at it; where that is not over `over`, any height that is not
 void skylineReset(const Site& at);          // the towers, for a start point
+void skylineNone();                         // and none, nor trees, until the next: on a host's Earth (oc_begin)
 
 }   // namespace oc
