@@ -61,6 +61,7 @@ const double HARD = 6.5, SOFT = 3.0, TOUCH = 1.2;    // m/s of sink at the wheel
 const double GENTLE = 1.8, GENTLE_TAIL = -2.0;       // and what the pilot's own hands must promise, m/s and m of the bells, for a flare begun to be given back
 const double BRUSH = -1.05, SCRAPE = -2.6, BANKED = 0.21;   // m: the lowest the rest of the craft may be at the touch, and the bells: a heavy rotation pulled hard puts the wings' hind corners 0.4 under and the bells 2.1; and the sine of the most bank, 12 degrees
 const double SOFT_GLIDE = 4.5, HOLD_GLIDE = 80, ROOM = 0.6;      // with nothing to burn a harder touch is good enough too, m of height are kept in hand while it is stalled, and this much under the craft for the wheels to come down
+const double SPUN = 0.35, ASKEW = 0.35;               // rad/s and rad: turning faster than that as the wheels touch, or going so far sideways, it goes over its wing
 const double FLARE = 5.0, FLARE_LEAD = 0.5;          // m/s2: how fast the flare takes the sink off; and s ahead that it is begun, for the nose to come up
 const double LAND_SPEED = 160, LAND_PATH = -0.14, LAND_LEAN = 0.8, LAND_CRAB = 0.94;   // m/s; the path's sine; the cosines of the bank and the crab: past these it is a dive, not a landing
 const double LAND_WING = 2.3;                        // g the wing could give: about there its throttle keeps the speed in a landing, open under it and shut over
@@ -712,7 +713,7 @@ bool pilotLands(State s, double sink, double bells) {
         const Local L = localOf(s);
         if (s.gear && L.alt < 25) {
             const V3 up = irot(s.q, L.up);
-            const bool clean = L.alt + body(up) >= BRUSH && L.alt + tail(up) >= bells && std::fabs(up.y) < BANKED;
+            const bool clean = L.alt + body(up) >= BRUSH && L.alt + tail(up) >= bells && std::fabs(up.y) < BANKED && std::fabs(s.w.z) < SPUN && std::fabs(L.beta) < ASKEW;
             if (L.alt + wheels(up) <= 0 || L.alt + body(up) < BRUSH) return std::fmax(-L.vs, came) <= sink && clean;
         }
         came = -L.vs;
@@ -784,7 +785,9 @@ void giveBack(State& s, const Local& L) {
     k.since = s.n;
     k.next = 0;
     k.hopeless = 0;
-    if ((!s.tv.on && !s.tv.free) || s.autoMode != OC_AUTO_OFF) tvYield(s, OC_TV_NO_NONE);   // the bells back to the normal law, which does not turn on them; thrust vectoring and free hands have them as they are
+    // The bells back to the normal law, which does not turn on them; thrust vectoring and free hands have them as they are. But so
+    // near the ground the mode is not to be had, and what the guard flew on its bells does not count as its flying.
+    if ((!s.tv.on && !s.tv.free) || s.autoMode != OC_AUTO_OFF || (s.tv.on && L.alt < tv::CLEAR_M)) tvYield(s, OC_TV_NO_NONE);
     // The pilot's own law holds a pitch and a bank: from here on, those the craft is about to have, so that it is asked at
     // first for the very rates it is turning at, and nothing jumps.
     s.thetaT = L.pitch;
