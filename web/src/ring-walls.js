@@ -174,7 +174,7 @@ const FRAGMENT = /* glsl */ `
       float near = 1.0 - smoothstep(0.5, 1.2, max(px / m, py / H)), mid = 1.0 - smoothstep(0.5, 1.3, max(px / (4.0 * m), py / (3.0 * H)));
       float busy = 0.12 + 0.36 * fract(own * 7.31), room = hash12(rm + own * 91.0), some = hash12(floor(id / vec2(4.0, 3.0)) + own * 57.0 + 3.0);
       float part_ = busy * mix(1.0, 0.35 + 1.3 * some, mid);
-      float lit = mix(part_ * 1.0, mix(0.035, 0.4 + 1.5 * sq(fract(room * 57.0)), step(1.0 - part_, room)) * (0.75 + 0.5 * hash12(id + 0.5)), near);
+      float lit = mix(part_, mix(0.035, 0.4 + 1.5 * sq(fract(room * 57.0)), step(1.0 - part_, room)) * (0.75 + 0.5 * hash12(id + 0.5)), near);
       vec3 tint = lampTint(mix(0.35 + 0.3 * fract(own * 17.0), fract(room * 13.0), near));
       vec3 pane = vec3(0.045, 0.054, 0.062);
       float on = night;
@@ -197,7 +197,7 @@ const FRAGMENT = /* glsl */ `
         albedo = mix(mix(tile * 1.35, tile * 0.7, edge(h - wave, py)), vStone * 1.05, edge(min(h - 52.4, 62.6 - h), py));
         glass = 0.2 * edge(52.4 - h, py) * edge(h - 62.6, py);
         float sill = edge(h - 52.0, py);
-        emit = vec3(1.0, 0.86, 0.66) * mix(max(night, 0.0), night, 1.0) * edge(abs(h - 51.0) - 0.4, py) * 4.0 + uGlow * 0.12 * night * (1.0 - sill);
+        emit = vec3(1.0, 0.86, 0.66) * night * edge(abs(h - 51.0) - 0.4, py) * 4.0 + uGlow * 0.12 * night * (1.0 - sill);
         albedo = mix(albedo, vec3(0.62, 0.595, 0.54), sill);
         if (h < FOOT - 1.0) {   // a gate's foot, down to the deck: dressed stone in courses, a tall door between lamps, lit from the ground
           float q = abs(vU), door = edge(max(q - 5.0, h - 17.0), p1), leaf_ = share(vU + 5.0, 2.5, 0.0, 0.05, px);
@@ -264,7 +264,7 @@ const FRAGMENT = /* glsl */ `
           albedo = vec3(0.6, 0.555, 0.465) * wear * (1.0 - 0.1 * share(h, 7.1, 0.0, 0.05, py));
           albedo *= 1.0 + 0.1 * edge(pier - 2.6, px) - 0.22 * edge(abs(pier - 2.9) - 0.3, px) * step(SILL, h);          // a flat shaft up it, its edges cut in
           albedo = mix(albedo, vec3(0.68, 0.64, 0.56), edge(abs(a - 1.6) - 1.6, p1) * step(SPRING - 4.0, h));           // the arch's own ring
-          albedo *= 1.0 - 0.3 * edge(abs(h - SPRING + 6.0) - 0.4, py) * (1.0 - in_) - 0.3 * edge(abs(h - SPRING - 0.0) - 0.4, py) * (1.0 - in_);
+          albedo *= 1.0 - 0.3 * edge(abs(h - SPRING + 6.0) - 0.4, py) * (1.0 - in_) - 0.3 * edge(abs(h - SPRING) - 0.4, py) * (1.0 - in_);
           float disc = length(vec2(pier, h - 316.0)) - 5.4;                                           // between each two arches a round window
           albedo = mix(albedo, vec3(0.05, 0.06, 0.07), edge(disc, p1));
           albedo *= 1.0 - 0.35 * edge(abs(disc - 0.9) - 0.4, p1);
@@ -370,7 +370,7 @@ const FRAGMENT = /* glsl */ `
       // its number, on the leaf that has slid aside or on the shut door, read from the deck
       float no = 2.0 * id + (side > 0.0 ? 2.0 : 1.0), tens = floor(no / 10.0);
       vec2 r = vec2(-side * q.x, q.y - 9.0) / vec2(7.5, 13.0) + vec2(ajar > 20.0 ? 0.0 : 1.12, 0.0);
-      if (ajar > 20.0) r = vec2(-side * q.x - 0.0, q.y - 32.6) / vec2(3.8, 6.4) + vec2(1.12, 0.0);
+      if (ajar > 20.0) r = vec2(-side * q.x, q.y - 32.6) / vec2(3.8, 6.4) + vec2(1.12, 0.0);
       float marks = figure(r, tens) + figure(r - vec2(1.24, 0.0), mod(no, 10.0));
       door = mix(door, vec3(0.75, 0.75, 0.72), marks * step(ajar, 20.0) * edge(p1 - 2.2, 1.0));
       albedo = mix(albedo, door, in_);
@@ -416,7 +416,7 @@ const FRAGMENT = /* glsl */ `
       // that light what it crosses. x is across the band, h over its underside (or, under and on top, from its middle).
       float nu = dot(n, up), side = step(abs(nu), 0.5), under = step(nu, -0.9), bev = (1.0 - side) * step(abs(nu), 0.9);
       albedo = vec3(0.6, 0.595, 0.57) * (0.9 + 0.12 * vnoise(vec2(x * 0.05, h * 0.2))) * (1.0 - 0.22 * max(lineAt(x, 23.5, 0.16, px), lineAt(h, 8.0, 0.12, py)));
-      float deep = side * edge(abs(h - 20.0) - 9.5, py), brace = min(abs(cell(x + h * 0.0, 23.5)), 40.0);
+      float deep = side * edge(abs(h - 20.0) - 9.5, py), brace = abs(cell(x, 23.5));
       float diag = abs(abs(cell(x, 47.0)) - (h - 10.5) * 1.18) * 0.65;                             // the web of the girder, before the glass
       float web = max(edge(diag - 0.7, p1), max(edge(brace - 0.6, px), edge(abs(h - 20.0) - 0.35, py)));
       float win = deep * (1.0 - web), who = hash12(vec2(floor(x / 4.7), floor((h - 10.5) / 4.75)));

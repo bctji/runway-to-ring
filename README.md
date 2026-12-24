@@ -1168,9 +1168,21 @@ gives its kind (water, wood, town, path, field, house, ...), its name, the groun
   nothing tall: everything within 60 m of the path's line stands at least 30 m below a 3° glide path.
 - **The Round Town** stands overhead from the deck, ten kilometres up and beside the hub, a wheel of streets about a round
   basin, by night a wheel of lights.
-- **The rim walls** are a street elevation 380 m high: three planted terraces on arcades in the open air; over them an arcade of
-  gardens to a lit cornice 50 m up, which marks the top of the air; above it, where there is none, three galleries of glass
-  between piers, and a ribbed parapet with the lamps along its top. Along the deck they stand back 30 m and hold its hangars.
+- **The rim walls** are cliffs with a town on them. At the foot are three planted terraces on arcades, in the open air, and over
+  them an arcade of gardens to a lit cornice 50 m up, which marks the top of the air. Above it, where there is none, the wall is
+  a giant order: 360 arches round the wheel, 87 m from pier to pier, a degree to each, so that the wall is a dial the whole
+  valley can read; every pier has its number on it, and here and there an arch is glazed from pier to pier over a garden of
+  trees five floors deep. Before them stand the town's sealed blocks (`web/src/ring-wall-plan.js`: which stands where, how far
+  out and how high, as plain numbers): a skyline, tall over the towns below and low along the woods and the farms, a tower at each
+  spoke that takes the lifts up to its yoke, and no stretch of either wall like another.
+- **The flight deck** (`web/src/ring-deck.js`) is laid out for an eye coming in over the water at 60 m: a threshold of bars, a lane
+  120 m wide, arrows, a target 120 m across round each pad with its number beside it as tall as a house, curved ways to the
+  hangars, and at its two ends gate towers as high as the wall, where the walls step back 30 m. On the aprons before the hangars
+  (`web/src/ring-yard-plan.js`) stand craft of the page's own kind, pods, tanks, masts of lamps, screens against the jets, and
+  tugs that go up and down their lane; the doors, some of them open, throw their light out over the plates at night.
+- **From outside** (`web/src/ring-hull.js`) the wheel can be read as well: round each edge runs the colour of the reach inside,
+  every tenth degree is numbered 50 m tall, belts of solar cells go the whole way round, since every part of the hull passes
+  under the Sun once a turn, and a gallery of windows runs along the keel.
 - Nothing outside the deck stands more than 25 m over the floor, since the air is ordinary only to 30 m; the open ground is as
   flat as the core's floor (within 0.76 m), so that a craft down on a meadow stands on it, and the hills, to 8.5 m, are under
   the woods.
@@ -1183,33 +1195,44 @@ gives its kind (water, wood, town, path, field, house, ...), its name, the groun
 **The light** (`web/src/ring-light.js`; the Sun's part in plain numbers in `web/src/ring-sun.js`). The Sun stands where it is, and
 the Ring turns under it once in 142 s, so its light comes in over one wall's top and sweeps along the band, and the shadows of
 that wall, of the yokes and of the spokes go round with it. They are worked out for each pixel, not mapped, soft by the Sun's
-width at their distance; and so are the shadows of trees, houses and hills, by a short walk toward the Sun over a map of
-heights. For most of a turn the light is the Ring's own: cool lamps along the walls' tops, warm ones by the ways and in the
-windows, which go out in the Sun and come on again behind the shadow, so that a wave of lights runs round the wheel after it.
-Besides: the Earth's light, by how much of the face toward the Ring is lit; the wall across giving back what falls on it; and the
-lakes, which mirror the far side of the wheel, the walls and the Earth going by.
+width at their distance; so are the shadows each block on the wall throws on the next, each arch on what is in it, each house
+and each tree that stands by itself on the ground; and the woods' and the hills', by a short walk toward the Sun over a map of
+heights. In the shade it is a cooler day and not a night: a lit wall gives back what falls on it to the wall across and to the
+land between, by the share of the view it fills, and so does the land. By night the light is the Ring's own: cool lamps along
+the walls' tops, warm ones by the ways, and some of the windows of each house and each block. They go by the hour, not by the
+shade, so that an evening of them goes round the wheel after the Sun. Besides: the Earth's light, by how much of the face toward
+the Ring is lit; and the water, which mirrors the far side of the wheel, the walls with their windows, and the Earth going by.
 
 **The air** is the core's own (`airTable`, `web/src/ring-air.js`: a table filled from `oc_ring_air` once, and no formula for it in
 any shader): a haze lit where the Sun is on it, with a faint sheet where the skin thins out, so that the layer's top can be seen
 from inside it. How much light it scatters is chosen, that of a hazy morning.
 
+**Mist** (`web/src/ring-mist.js`) gathers on the water in the last of the night, lies in banks a few metres deep, takes the first
+of the Sun and is gone by the middle of the morning, some forty seconds in all: a belt of it goes round the wheel ahead of every
+dawn. It is a picture only; the core knows nothing of it.
+
 **What moves** (`web/src/ring-moves.js`): launches on the lakes and the canals, trams along the walls' feet, sheep, birds over the
-water. Where each is comes from the flight's clock and a seed, so a flight flown again meets the same boats. The craft's own
-shadow runs over the land under it.
+water, tugs on the deck. Where each is comes from the flight's clock and a seed, so a flight flown again meets the same boats. The
+craft's own shadow runs over the land, the water and the deck under it.
 
 **How it is drawn.** The plan is painted once into three maps round the whole band (`web/src/ring-land-paint.js`): colour and
 lamplight; metres to the shore and to a way's edge, the height of what stands there and of the ground; the slope, the rows, the
 woods. Distances stay sharp between two samples 4 m apart where a painted edge would smear. The land is one shader over patches
-drawn fine near the eye and coarse far off, three draws in all; the trees near by, of some 143,000 planted, are two triangles each,
-painted by code from six heights of the eye and lit leaf by leaf (`web/src/ring-trees.js`); the houses are one shape drawn many times.
+drawn fine near the eye and coarse far off, three draws in all; the trees near by, of some 140,000 planted at medium, are two
+triangles each, painted by code from six heights of the eye and lit leaf by leaf (`web/src/ring-trees.js`); the houses are one
+shape drawn many times, a long one painted as a row of fronts by the rule the houses near a walker are built by
+(`web/src/ring-fronts.js`). The walls' blocks are solids, and what is on them, and on the hull and the deck, is worked out in
+the shader as the share of a pixel each line and window fills, so that it greys with distance and does not crawl; what is in the
+arches is found by the way the eye looks into them. The land takes a second or two to make and is kept when the tier changes.
 
 | | low | medium | high | ultra |
 |---|---|---|---|---|
 | the land's maps, round by across | 4,096 × 128 | 8,192 × 256 | 8,192 × 512 | the same |
 | trees drawn at once, and how far off | 1,100, 620 m | 7,000, 1.3 km | 16,000, 1.9 km | 30,000, 2.6 km |
-| houses, and how far off | 160, 900 m | 620, 2 km | all, 5 km | the same |
+| houses, and how far off | 220, 1.2 km | 760, 3 km | all, 6 km | the same |
+| trees and houses with shadows of their own | 300 and those to 400 m | 1,600 and to 1.3 km | 4,000 and to 2.5 km | 8,000 and to 2.5 km |
 | steps toward the Sun for the shadows on the land | 1 | 5 | 9 | 9 |
-| samples of the air on each line of sight | 2, at the corners of the land's pieces | 4 | 7, each with its own shadow | the same |
+| samples of the air on each line of sight | 2, at the corners of the land's, the walls' and the deck's pieces | 4 | 7 | 7 |
 
 What it costs, against the roofed Ring from the same seven places (2026-12-23, 1,280 × 720, the page of febed09 and this one run
 in turn, twice each, the lower kept; a frame's time from the pipeline's start to a one-pixel read that waits for it, in
