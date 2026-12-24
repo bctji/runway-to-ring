@@ -27,27 +27,21 @@ asked for four things, numbers 11 to 14 below. Each has a brief in `handoff/`, a
 | hands like a fighter's, and still no crash | `handoff/FREE_HANDS.md` | thrust-vectoring; the guard is looked after here |
 | pictures | | this session |
 
-**In hand: the hotfix, on `integration/wip` (83b89a7 and the notes after it), a few commits over `orbit-sketch`.** The page the owner has (from 085a32d) has a guard that can
-fly away with a good hand-flown landing on 17C (14 of 60) until the tank is dry; the audit found it. Mended in `core/guard.cpp`: its flare goes
-on down (`LOW_OVER`, `DOWN_LEAST`), it gives the craft back as soon as the pilot's own hands fly on safely (`pilotFliesOn`), a slow gentle touch
-is a landing (`BRUSH`), it looks higher the faster the craft falls (`topFor`: dives from over 195 km), and it knows how low the tail swings
-when the nose is yanked up just off the ground (`tailHasRoom`). Tests `an_ordinary_landing_is_the_pilots`, `from_the_edge_of_space`, `hauled_up_off_the_runway`:
-each fails without its cure, passes now.
+**Released at 20:25: the guard's mending** (`orbit-sketch` bd0f5b3; the page is version 1798143931-69c9; a zip was sent). Native 413 of 413, page files 91 of 93. Good landings by hand are
+no longer flown away with, dives from space are seen in time, the tail has room at a hauled-up take-off.
 
-- Checked on 18a5e23: the hash; `a_good_pilot_never_meets_it` 0 of 33; ordinary landings 40 of 40, never taken from a steady hand; 141 flights by a
-  child at the keys and 250 foolish landings, none crashed; 1,054 take-offs hauled up off 17C by a fool, thrust vectoring thrown on and off, **one
-  crashed** (`attack takeoff 104`, a push-over at 6 m with vectoring on: with thrust-vectoring to look at, who has been told).
-- **Not yet run on it:** the guard's whole suite again (its last full run, one change earlier, had 42 of 43, the one red mended since), the rest of
-  ctest, the page suite, the attacks `fast dives nocrew worst entry ring`.
-- **The round is running since 19:54** (`round.log` in the scratchpad ends with ROUND DONE; all the tests' own words are in `build/Testing/Temporary/LastTest.log`).
-- Then the README's section *The guard* gets its new numbers from that log: 26 tests, not 24; a landing given back; the rows for ordinary landings, dives
-  from space, hauled-up take-offs; and any older row that has moved.
-- `build-web/index.html` is built from it. Not released.
+**In hand, on the branch `skyline` = `integration/wip`, in a worktree of its own at `<scratchpad>/sky`** (the main checkout stays on what is released):
+
+- **What stands is solid** (`core/skyline.*`, `orbit_skyline.h`, `test/test_skyline.cpp`, `web/test/skyline.test.mjs`): the 136 towers of three downtowns, a host's hills through `oc_ground_by`, the treetops with the wheels
+  up; the guard goes over them or lets one fly between. Tried apart from its tests with `.lane/integration/city.cpp` (headon, street, child, slow, model, hills), as `attack.cpp` is.
+- The recovery's swivel gives only what the wing lacks, so that a slow craft is given back in seconds (`holds.cpp`: over 10 s in 5 of 1,047 where it was 27 of 891; still 20 of 826 in thrust vectoring: to do with the new hands).
+- Merged: the audit whole (178a1c9: two holes of the Ring's guard closed, 15 tests, `handoff/AUDIT.md`), playtest's first list (f78f8d9), speed's one line (6cf6e9e: the page opened with the eye 900 km off).
+- To do before it is released: the round (`round2.sh <orbit> <folder>`; do nothing else heavy beside it, the sound's renders have a limit of 280 s), the README's numbers of the guard from
+  `build/Testing/Temporary/LastTest.log` (its section says 24 tests of 72a19cc's state), the attacks of every kind, a look at the towers from near by.
 
 **Next**
 
-1. Release the hotfix: `round.sh` in the background (25 minutes; both suites), the remaining attacks beside it; then fast-forward and push `orbit-sketch`,
-   update the hosted page (**Then, 3**), make the zip, tell the owner plainly that the version they had could fly away with a good landing.
+1. Finish and release what is in hand (above).
 2. As lanes report: judge by film and picture, merge, run the round, update the page, send pictures. A merge order for the deep air: ring-air,
    autoland, autoland-display, sound, ring-scenery, craft-fx. For the boom: sonic-boom with sound and craft-fx's part; its film is to
    lie at `.lane/boom/film.mp4` on its branch, for the owner (see it and hear it first).
@@ -57,7 +51,7 @@ each fails without its cure, passes now.
 5. The manual, once look has settled the picture and the deep air is in: its text on the air, the guard, the hands and the boom changes too.
 6. At the very end: README, the pull request's words, the lanes' notes out, `orbit-standalone`, the `runway-to-ring` repository.
 
-**State of the tests** on what is released (085a32d): native ctest 410 of 410; page files 91 of 93. Known red, both the look of the phones' tier only:
+**State of the tests** on what is released (bd0f5b3): native ctest 413 of 413; page files 91 of 93. Known red, both the look of the phones' tier only:
 `earth-half.test.mjs` (the Earth from half size), `ring-far.test.mjs` (the Ring's night at low 3 parts of 255 warmer than its green, not the 6 it
 promises).
 
@@ -65,7 +59,8 @@ promises).
 the second is fixed to the bit, so only the drawing or the camera can help); nothing has run on a real graphics card or through Direct3D; the readouts' panel covers the craft in a small window (`]` clears
 the view; with playtest); a craft lifted off the pad by hand reads "ON THE APPROACH", and the guard says "off the Ring's floor" of a wall too (both with
 autoland-display); the autoland taken up from the middle of something else can end in a wreck (`attack ring 7015 7016 1 crews`, `ring 7051 7052 1
-crews`; gap GK8; with autoland); the roofed Ring's deck not looked at since the merge; WebAssembly's own ctest not run on the last merges.
+crews`; gap GK8; with autoland); **a crew called just off the hub's port is held by the Ring's guard for ever**, and an autoland given back far out lands off the pad (found by the unreal
+lane's tests at 20:13; with ring-air, first of all); slow landings by hand are still taken for a moment, for up to 4 s in a wind (GK12, audit); the first Mach 1 on Windows waits for the Ring's shaders to compile (with speed); the roofed Ring's deck not looked at since the merge; WebAssembly's own ctest not run on the last merges.
 
 **Tools of this session**, kept in `.lane/integration/` (their paths point at the scratchpad `/tmp/claude-0/s/508311917994/scratchpad`; on another machine set
 them anew at their tops):
@@ -149,9 +144,9 @@ them with the `send_message` tool. A session that has stopped wakes when it gets
 | 14 | ring-ground | session_01E4nrb7GX99GQTfLy2YDb4D | 3233ad3 | stopped; asks whether to go on |
 | 15 | guard | session_01E4nrb7gbyqMdk1kogj667y | 72a19cc | stopped, its memory nearly full: dear to wake; the integrating session keeps its files |
 | 16 | flight-deck | session_01E4nrbATKNBmwwGquDLXvwL | 6ae4633 | stopped |
-| 17 | playtest | session_01E4nrb9a5sW3DPM6uo1nvgR | | **at work**: the first person to play it whole, on a laptop's window; fixes what is small |
+| 17 | playtest | session_01E4nrb9a5sW3DPM6uo1nvgR | f78f8d9 | **at work**: the first person to play it whole, on a laptop's window; fixes what is small |
 | 18 | speed | session_01E4nrb85Pw8JSTDqMZUnL9M | | **at work**: cost per tier and place against 8acf1c7, a laptop's medium above all |
-| 19 | audit | session_01E4nrb7YgEcUTaWdtS8Mftp | | **at work**: the physics checked by someone who did not write it (a63ffc1, its programs, not merged) |
+| 19 | audit | session_01E4nrb7YgEcUTaWdtS8Mftp | 178a1c9 | done and stopped; left open: G91, G92 (the air past the stall over Mach 1, with thrust-vectoring), G93 (which wing is the craft's, 150 or 283 m2), three old numbers in the manual (`guide/guide.html` 312, 390, 417) |
 | 20 | look | session_01E4nrbBAKBnMPZSn7q5yziA | | **at work**: the title and the sunrise, then one exposure and one camera for all parts |
 
 Who owns which file is in every lane's brief: ring-air has `core/ring_air.*`, `core/dock.cpp`, `deckBand()` and the gear's
@@ -191,7 +186,7 @@ walk after ring-ground; sound; the manual last.
 2. Decide whether the open Ring is the page's default (the core's stays roofed, so its hashes stand).
 3. Release: README, the pull request's text (https://github.com/bochen2029-pixel/a32x-cbt/pull/1, a draft: never merged
    without the owner's word), the hosted page (https://claude.ai/artifact/PB6pcca87oqNiikJSXQRbo, slug
-   b3921353-b829-4240-ae83-b213319c961a, base version for the next update 1798086079-e39f; never while a key on the page answers
+   b3921353-b829-4240-ae83-b213319c961a, base version for the next update 1798143931-69c9; never while a key on the page answers
    "not built yet"), the manual's final plates and PDF,
    `node flight/orbit/tools/standalone.mjs --force` and `orbit-standalone`, the handoff zip (its canon file,
    `ARCHITECTURE.md`, is only in the zip the owner has).
