@@ -6,20 +6,26 @@ up to date at each milestone; the newest state is under **Now**. When the push i
 
 ## Now
 
-*2026-12-24, 01:30 UTC. If you are the integrating session with your memory summarised: read this whole file, then `git log
+*2026-12-24, 03:00 UTC. If you are the integrating session with your memory summarised: read this whole file, then `git log
 --oneline -15`, `git status`, `ReadNotifications` until none remain, and the lanes' heads; then go on at **Next**.*
 
-**The week's usage limit ran out at 23:47 UTC and stopped eighteen of the twenty sessions; it renewed at 00:00.** What is spent
-now is the owner's new week. They had written, half an hour before, that they wanted as much done as could be by 6 p.m. So nobody
-was woken but flight-deck, to finish its merge; ring-ground and ring-scenery, still running, were asked to
-hand over and stop; both, and flight-deck, have. **Ask the owner before waking the rest** (a wake is a `send_message`; each reads
-its whole context again, 400 to 770 thousand tokens). What each would do next is in its own notes and in its last message.
+**The week's usage limit ran out at 23:47 UTC and stopped most of the twenty sessions; it renewed at 00:00.** What is spent now is
+the owner's new week. **They have been asked whether to wake five of them (flying and the guard inside the Ring, look, speed, playtest,
+audit), and have not answered yet: wake nobody before they do** (a wake is a `send_message`; each reads its whole context again).
+Two went on by themselves after midnight, which the owner was at first told wrongly (one was said): ring-scenery, stopped at
+01:59 by an interrupt, with six files (the walls in eight pieces, quicker at low) it was told at 02:46 to commit and push; and
+ring-air, which was let finish the guard near the Ring and told to stop then.
 
-**The owner has the second updated page** (https://claude.ai/artifact/PB6pcca87oqNiikJSXQRbo, version 1798074986-cd61, 01:16, made from
-e1cbdcb), **a zip of it, and a picture of three places before and after.** `orbit-sketch` and `integration/wip` are the same commit.
-Native ctest 389 of 389; page files 90 of 92 (the whole round on 01363d9, what changed after it run again). Known red, both the look of the phones' tier only: `earth-half.test.mjs` (the Earth from half
-size), `ring-far.test.mjs` (the Ring's night at low 3 parts of 255 warmer than its green, not the 6 it promises: the deck's white floods).
+**The owner has the third updated page** (https://claude.ai/artifact/PB6pcca87oqNiikJSXQRbo, made from f9495bb: the version is
+under **Then, 3**), a zip of the second and a picture of three places before and after. `orbit-sketch` is what the page is made of.
+Native ctest 408 of 408; page files 91 of 93. Known red, both the look of the phones' tier only: `earth-half.test.mjs` (the Earth
+from half size), `ring-far.test.mjs` (the Ring's night at low 3 parts of 255 warmer than its green, not the 6 it promises).
 
+- **The guard near the Ring is in** (ring-air 6a20199: `core/ring_guard.cpp`, behind the same switch) **and so is flying by hand in its
+  air** (`web/src/ring-fly.js`). Attacked from outside (`attack.cpp`, kinds `ring`, `ringoff`; a third argument past the step `crews` calls crews
+  too): without it 125 of 150 flights by hand at the Ring end in a wreck, with it 1 of 180 (`ring 85`: a leaning recovery 6 m over
+  the deck). ring-air is mending that and five more its reviewer found; its next head replaces 6a20199. Then attack again with
+  `crews`. Its words say "off the Ring's floor" also when it is a wall.
 - In it: every lane's newest head but these: autoland 05cb3c8 (a departure and a carrier's approach: not handed over),
   autoland-display 6aee47f (a wind on the page: conflict in front.js), look ac089ad (wip: the runway at sunrise), audit a63ffc1, speed ef28177 (wip, just begun), unreal 2b98491 (fit to merge), manual
   a02f996 (second edition, being written).
@@ -27,7 +33,7 @@ size), `ring-far.test.mjs` (the Ring's night at low 3 parts of 255 warmer than i
   at the keys, crews called and dismissed at random (45 hours), none crashed; keys held, none; 700 dives, 1,992 flights low and
   supersonic, 13 look-ahead adversaries, none; 180 entries flown by hand from orbit to the ground (75 hours), one, a dead-stick landing with the tank
   dry. It had let 13 of the 1,992 through: the bound between its looks was measured to 350 m/s only; mended in `usedUp`,
-  held by `guard.low_and_supersonic`. **Not guarded: the Ring** (its floor, walls, spokes, hub); ring-air had agreed to build that.
+  held by `guard.low_and_supersonic`. The Ring has a guard of its own, above.
 - Two replays: pads-scenes' (`[`, `#btn-replay`, any landing) and autoland-display's film (Shift-V, `#btn-film`, an approach).
 - `web/tools/boom-table.mjs` measures the craft's area for the boom again when it is redrawn.
 - Known and not mended: the readouts' panel covers the craft in a small window (`]` clears the view); the page has never been drawn
