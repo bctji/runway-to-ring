@@ -90,6 +90,33 @@ test('the first passage: time held at one to one, the cloud, two blows, the word
 });
 
 // The brief's own words: "every time the craft goes from under the speed of sound to over it".
+test('the very step of Mach 1 has its cloud: the core counts a passage one step late, and the page does not wait for it', { skip: why, timeout: 300000 }, async () => {
+  const browser = await chromium.launch({ args: ARGS });
+  const watchdog = setTimeout(() => { browser.close().catch(() => {}); }, 280000);
+  try {
+    const { p, errors } = await open(browser, 'at=95');
+    const seen = await p.evaluate(async () => {
+      const o = window.orbitSketch, k = o.core.boom, b = o.ctx.boom, frame = () => new Promise((d) => requestAnimationFrame(() => d())), out = [];
+      o.state.warp = 0;
+      while (k.mach < 0.9985) { o.core.step(10); await frame(); }
+      await frame();
+      const look = () => out.push({ M: k.mach, n: k.crossings, cloud: Boolean(b.vapour && b.vapour.mesh.visible) });
+      for (let i = 0; i < 60 && !(k.mach >= 1); i++) { o.core.step(1); await frame(); await frame(); look(); }   // a frame for every step of the core's
+      for (let i = 0; i < 3; i++) { o.core.step(1); await frame(); await frame(); look(); }
+      return out;
+    });
+    const over = seen.findIndex((f) => f.M >= 1);
+    console.log(`  ${seen.slice(over - 1).map((f) => `Mach ${f.M.toFixed(5)}, ${f.n} counted, ${f.cloud ? 'cloud' : 'none'}`).join('; ')}`);
+    assert.ok(over > 0 && seen.length === over + 4 && seen[seen.length - 1].n === 1, 'it did not go through Mach 1 here');
+    assert.ok(seen.every((f) => f.cloud), 'a frame of the passage has no cloud');
+    assert.deepEqual(errors, []);
+    await p.close();
+  } finally {
+    clearTimeout(watchdog);
+    await browser.close().catch(() => {});
+  }
+});
+
 test('a second passage in the same flight is the whole event again, but for the words; and a craft that hangs on Mach 1 does not boom each time', { skip: why, timeout: 600000 }, async () => {
   const browser = await chromium.launch({ args: ARGS });
   const watchdog = setTimeout(() => { browser.close().catch(() => {}); }, 580000);
