@@ -12,12 +12,11 @@ export const HELP_PAGES = [
   { name: 'To begin with', rows: [
     ['0', 'the tour: the whole loop flown by the crew, with words; any key takes over'],
     ['Shift-0', 'the landing: the hub, the glide path and the pad, flown and told in two and a half minutes'],
-    ['\\', 'start at: twelve places to begin, the runway, the Ring, the mountains, the sea; C there: challenges'],
+    ['\\', 'start at: twelve places, on Earth and at the Ring; C there: challenges'],
     ['F4', 'the display: thrust vectoring\'s figures, and a landing'],
     ['Space', 'take the controls; give them back to the crew'],
     ['O', 'skip ahead to orbit, the crew flying'],
     [', .', 'time slower / faster (slower than 1× stops it)'],
-    ['Shift-T', 'over the Gulf: the great wave, two minutes from the platform; again: gone'],
     ['Backspace', 'start again, at the start point last chosen'],
     ['H', 'this help'],
   ] },
@@ -49,6 +48,9 @@ export const HELP_PAGES = [
     ['I K', 'small thrusters: ahead, back'],
     ['J L', 'small thrusters: left, right'],
     ['U M', 'small thrusters: up, down'],
+  ] },
+  { name: 'Over the Gulf', rows: [
+    ['Shift-T', 'the great wave, two minutes from the platform; again: gone'],
   ] },
   { name: 'Looking about', rows: [
     ['drag, wheel', 'look round the craft; nearer, farther'],
