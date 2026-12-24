@@ -659,7 +659,7 @@ void aReviewersFive() {
     CHECK(struck == 0, "a crew called while the craft falls: %d of %d struck", struck, flown);
     std::printf("  a crew called while the craft falls at the floor: %d of %d struck\n", struck, flown);
     struck = flown = 0;   // and one called out of another's flight, which is the person's call as much: the deck's crew, while the take-off climbs
-    for (int at = 25; at < 1500; at += 100) {
+    for (int at : {130, 330, 430, 450, 480, 630, 830}) {   // (at 430, 450 and 480 steps of the climb the deck's crew strikes the deck)
         oc_reset(32.8968, -97.0380, 180.0);
         oc_world(OC_WORLD_OPEN);
         oc_scene(OC_SCENE_HOVER);
@@ -676,52 +676,6 @@ void aReviewersFive() {
     }
     CHECK(struck == 0, "the deck's crew called while the take-off climbs: %d of %d struck", struck, flown);
     std::printf("  the deck's crew called while the take-off climbs: %d of %d struck\n", struck, flown);
-}
-
-// A crew that can fly from where a person calls it has the craft at once, and flies to the bit as with no guard: a second and a half
-// after letting go of the port, the hub still near; at the page's start on the way in; and given back on the way in after half a
-// second of hands. (Held for ever, held until the autoland fell out, and landed off the pad: found by the Unreal version's tests.)
-void aCrewHasTheCraftAtOnce() {
-    struct Call { const char* what; int scene, crew; double togo; };
-    const Call calls[] = {{"off the port, the deck's crew", OC_SCENE_PORT, OC_AUTO_DECK, 0}, {"off the port, the docking crew", OC_SCENE_PORT, OC_AUTO_DOCK, 0}, {"off the port, the crew home", OC_SCENE_PORT, OC_AUTO_RETURN, 0},
-                          {"on the way in, the autoland", OC_SCENE_APPROACH, OC_AUTO_AUTOLAND, 0}, {"the autoland given back 2,400 m out", OC_SCENE_PORT, OC_AUTO_AUTOLAND, 2400}, {"and 500 m out", OC_SCENE_PORT, OC_AUTO_AUTOLAND, 500}};
-    int alike = 0;
-    for (const Call& c : calls) {
-        std::vector<double> flown[2];
-        double held = 0;
-        for (int on = 0; on < 2; ++on) {
-            oc_reset(32.8968, -97.0380, 180.0);
-            oc_world(OC_WORLD_OPEN);
-            if (!oc_scene(c.scene)) { CHECK(false, "no such start"); return; }
-            oc_guard(on);
-            if (get(OC_AUTO) != 0) oc_auto(OC_AUTO_OFF);
-            if (c.togo > 0) {
-                oc_step(25);
-                oc_auto(OC_AUTO_AUTOLAND);
-                for (int i = 0; i < 20000 && !(dk(OC_DECK_HEIGHT) < 400 && std::fabs(oc_autoland_out()[OC_AL_TO_GO]) < c.togo && std::fabs(oc_autoland_out()[OC_AL_TO_GO]) > 1); ++i) oc_step(1);
-                oc_auto(OC_AUTO_OFF);
-            } else if (c.scene == OC_SCENE_PORT) {
-                oc_auto(OC_AUTO_DOCK);
-                for (int i = 0; i < 40000 && !oc::g.dock.held; ++i) oc_step(1);
-                CHECK(oc::g.dock.held, "not docked to begin with");
-                oc_undock();
-                oc_step(50);
-            }
-            oc_sas(OC_SAS_DECK);
-            oc_controls(0, 0, 0, 0.5, 0, 0, 0, 1, 0);
-            oc_step(25);
-            oc_auto(c.crew);
-            CHECK((int)get(OC_AUTO) == c.crew, "%s: refused", c.what);
-            for (int i = 0; i < 60; ++i) {
-                for (int j = 0; j < 50; ++j) { oc_step(1); held += gd(OC_GUARD_FLYING) * OC_DT; }
-                for (int j = 0; j < oc_out_len(); ++j) flown[on].push_back(oc_out()[j]);
-            }
-            CHECK(get(OC_CRASHED) == 0, "%s: wrecked", c.what);
-        }
-        alike += flown[0] == flown[1];
-        CHECK(flown[0] == flown[1] && held == 0, "%s: held for %.1f s of the first minute, and %s", c.what, held, flown[0] == flown[1] ? "the same" : "another flight");
-    }
-    std::printf("  a crew called off the port, at the start on the way in, and given back there: %d of %zu fly to the bit as without the guard, from the first step\n", alike, sizeof calls / sizeof calls[0]);
 }
 
 // A crew that can fly from where a person calls it has the craft at once, and flies to the bit as with no guard: a second and a half
