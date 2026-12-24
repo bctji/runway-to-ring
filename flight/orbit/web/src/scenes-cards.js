@@ -29,10 +29,11 @@ export const CARDS = [
   },
   {
     scene: SCENE.aerobatics, name: 'Over Dallas', where: '3 km up, 200 m/s', part: 'out',
-    text: 'Half a tank and clear air: the drive can stand the craft on its tail and still climb. Trimmed, level, and yours.',
+    text: 'Half a tank and clear air, and nothing the craft will not do: pull until it has gone right round, roll it, stall it. The guard sees to the ground.',
     press: [
-      { key: 'W S A D', touch: 'the stick', does: 'pitch and roll; = for power', doesTouch: 'pitch and roll; THR for power', hands: { pitch: 1, roll: 0.5 } },
-      { key: '`', touch: 'TV', does: 'thrust vectoring', cmd: 'tv' },
+      { key: 'S', touch: 'the stick', does: 'held: a loop', doesTouch: 'pitch and roll; THR for power', hands: { pitch: 1 } },
+      { key: 'A D', touch: 'FREE', does: 'held: rolls', doesTouch: 'loops, rolls, stalls: on or off', hands: { roll: 1 } },
+      { key: '`', touch: 'TV', does: 'the nose on the drive\'s own thrust', cmd: 'tv' },
       { key: 'R', touch: 'RETURN', does: 'the crew lands it', cmd: 'return', auto: AUTO.return },
     ],
     view: 'chase', look: { az: 0, el: 0.16, dist: 62 }, homeward: true,

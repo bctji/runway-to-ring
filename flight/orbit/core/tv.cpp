@@ -38,7 +38,6 @@ const double STICK_RISE = 10.0;                // 1/s: a key is all or nothing, 
 const double NUDGE = 8 * D2R;                  // let go this near to what the stick asked for, the craft goes on to it exactly
 const double LOAD_MAX = 0.97 * OC_TV_LOAD_G, LOAD_SIDE = 4.0;   // g: the attack has no limit, the wing's load has; aimed a little under, for what the limit lets by
 const double THROTTLE_OUT = OC_TV_THROTTLE_OUT, THROTTLE_IN = OC_TV_THROTTLE_IN;   // under the first the mode lets go, and from the second takes up again
-const double CLEAR_M = 13.0;                   // m of height before it takes up: the wheels ten metres off the runway
 const double AIR_TOP = 60000;                  // m: above this there is too little air to fall out of
 const double HOLDS_SOON = 500;                 // m/s: the way back, on the drive, waits for the wings to carry the craft level if they will by this
 
@@ -571,7 +570,7 @@ bool tvPilot(State& s, const Local& L, double* throttle) {
     if (k.flying && k.step != s.n - 1) tvYield(s, OC_TV_NO_NONE);   // docked since, or wrecked: the hold it had is no longer the craft's
     const bool was = k.flying != 0;
     int why = OC_TV_NO_NONE;
-    if (s.onGround || s.deck.onDeck || (!was && L.alt < CLEAR_M)) why = OC_TV_NO_GROUND;
+    if (s.onGround || s.deck.onDeck || (!was && L.alt < tv::CLEAR_M)) why = OC_TV_NO_GROUND;
     else if (s.prop <= 0) why = OC_TV_NO_PROP;
     else if (*throttle < (was && !k.back ? THROTTLE_OUT : THROTTLE_IN)) why = OC_TV_NO_THRUST;
     k.why = why;
