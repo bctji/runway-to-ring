@@ -8,7 +8,7 @@ struct Dice { unsigned long long x; double u() { x ^= x << 13; x ^= x >> 7; x ^=
 int main(int argc, char** argv) {
     const int from = argc > 1 ? atoi(argv[1]) : 0, count = argc > 2 ? atoi(argv[2]) : 40, on = argc > 3 ? atoi(argv[3]) : 1, talk = argc > 4 ? atoi(argv[4]) : 1, world = argc > 5 ? atoi(argv[5]) : 1;
     std::map<std::string, int> hits; int crashed = 0, hopeless = 0; double cost = 0, worstStep = 0, flown = 0, held = 0, saves = 0;
-    for (int run = from; run < from + count; ++run) {
+    for (int run = from; run < from + count; ++run) { const double c0 = cost, f0 = flown;
         Dice d{0x9E3779B97F4A7C15ull * (run + 1)}; for (int i = 0; i < 8; ++i) d.u();
         start(d.r(1500, 6000), world); oc_guard(on);
         const int kind = run % 4;   // the wings, the hold, thrust vectoring, adrift
@@ -24,14 +24,15 @@ int main(int argc, char** argv) {
             if (left-- <= 0) { left = (int)d.r(5, 150); const double w = d.u(); auto st = [&] { const double q = d.u(); return q < 0.35 ? 0.0 : q < 0.65 ? 1.0 : q < 0.9 ? -1.0 : d.r(-1, 1); }; p = st(); r = st(); y = d.u() < 0.6 ? 0 : st(); if (w < 0.3) th = d.u() < 0.3 ? 1 : d.u() < 0.4 ? 0 : d.u(); if (d.u() < 0.1) gear = !gear; if (d.u() < 0.08) oc_sas(d.u() < 0.5 ? OC_SAS_DECK : OC_SAS_HOLD); }
             oc_controls(p, r, y, th, 0, 0, 0, gear, 0);
             t0 = now(); oc_step(1); const double dt = now() - t0; cost += dt; worstStep = std::fmax(worstStep, dt); ++flown;
-            held += oc_guard_out()[OC_GUARD_FLYING]; if (talk > 1) { static int hw = 0, fw = 0; const int hp = oc_guard_out()[OC_GUARD_HOPELESS] > 0, fl = (int)oc_guard_out()[OC_GUARD_FLYING];
+            held += oc_guard_out()[OC_GUARD_FLYING]; if (talk > 1) { static int hw = 0, fw = 0, kindWas = 0; const auto q_kind = [] { return oc::g.ringGuard.kind; }; const int hp = oc_guard_out()[OC_GUARD_HOPELESS] > 0, fl = (int)oc_guard_out()[OC_GUARD_FLYING];
                 if ((hp && !hw) || (talk > 2 && fl != fw)) { V3 turn; const oc::Local L = oc::ringFloor(oc::g, oc::localOf(oc::g), &turn); const oc::RingGuardState& q = oc::g.ringGuard;
-                    std::printf("    %6.2f s %s: kind %d off %d | h %.1f c %.1f along %.1f across %.1f up %.1f | pitch %.0f bank %.0f w %.2f swivel %.0f thr %.2f prop %.0f | low %.1f\n", i * 0.02, hp && !hw ? "HOPELESS" : fl ? "takes" : "gives", q.kind, q.off, dk(OC_DECK_HEIGHT), dk(OC_DECK_C), dk(OC_DECK_ALONG), dk(OC_DECK_ACROSS), dk(OC_DECK_VERTICAL), L.pitch * oc::R2D, L.roll * oc::R2D, oc::norm(oc::g.w), oc::g.nozzle * oc::R2D, oc::g.thr, get(OC_PROP), oc_guard_out()[OC_GUARD_LOW_M]); }
+                    std::printf("    %6.2f s %s: kind %d off %d | h %.1f c %.1f along %.1f across %.1f up %.1f | pitch %.0f bank %.0f w %.2f swivel %.0f thr %.2f prop %.0f | low %.1f since %.2f was %d\n", i * 0.02, hp && !hw ? (oc::g.n - oc::g.guard.since < 3 ? "HOPELESS AT ONCE" : "HOPELESS LATER") : fl ? "takes" : "gives", q.kind, q.off, dk(OC_DECK_HEIGHT), dk(OC_DECK_C), dk(OC_DECK_ALONG), dk(OC_DECK_ACROSS), dk(OC_DECK_VERTICAL), L.pitch * oc::R2D, L.roll * oc::R2D, oc::norm(oc::g.w), oc::g.nozzle * oc::R2D, oc::g.thr, get(OC_PROP), oc_guard_out()[OC_GUARD_LOW_M], (oc::g.n - oc::g.guard.since) * 0.02, kindWas); }
+                kindWas = q_kind();
                 hw = hp; fw = fl; }
             hope |= oc_guard_out()[OC_GUARD_HOPELESS] > 0;
             if (get(OC_CRASHED) > 0) { was = i * 0.02; break; }
         }
-        saves += oc_guard_out()[OC_GUARD_SAVES]; hopeless += hope;
+        saves += oc_guard_out()[OC_GUARD_SAVES]; hopeless += hope; if ((cost - c0) / (flown - f0) * 1e6 > 900) std::printf("    run %d (kind %d) costs %.0f us a step; ends h %.0f c %.0f along %.0f up %.0f, way %d\n", run, kind, (cost - c0) / (flown - f0) * 1e6, dk(OC_DECK_HEIGHT), dk(OC_DECK_C), dk(OC_DECK_ALONG), dk(OC_DECK_VERTICAL), oc::g.ringGuard.kind);
         if (get(OC_CRASHED) > 0) { ++crashed; const char* names[] = {"none", "hub", "spoke", "rim", "roof", "hull", "port", "deck", "bulkhead", "radiator", "mast", "yoke"}; const int h = (int)oc_dock_out()[OC_DOCK_HIT]; ++hits[names[h]];
             if (talk) std::printf("  run %d (%s): struck the %s after %.1f s, h %.1f c %.1f, along %.1f across %.1f up %.1f, prop %.0f, flying %g hopeless %d saves %g\n", run, kind == 0 ? "wings" : kind == 1 ? "hold" : kind == 2 ? "vectoring" : "adrift", names[h], was, dk(OC_DECK_HEIGHT), dk(OC_DECK_C), dk(OC_DECK_ALONG), dk(OC_DECK_ACROSS), dk(OC_DECK_VERTICAL), get(OC_PROP), oc_guard_out()[OC_GUARD_FLYING], hope, oc_guard_out()[OC_GUARD_SAVES]); }
     }

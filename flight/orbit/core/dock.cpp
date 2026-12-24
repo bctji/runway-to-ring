@@ -494,7 +494,10 @@ void dockAfterStep(State& s) {
             int what = touch(p, BALLS[i].r, open);
             if (i == 0 && what == OC_DOCK_HIT_HUB && atFace(p)) what = OC_DOCK_HIT_NONE;   // the head at the port: below
             if (!what) what = touchMast(p, BALLS[i].r, sunAz + RING_SPIN * back, sunEl);
-            if (!what && plunging && BALLS[i].part == OC_DOCK_PART_BODY && std::fabs(p.y) < OC_RING_WIDTH_M / 2 && std::hypot(p.x, p.z) > OC_RING_FLOOR_M - BELLY) what = OC_DOCK_HIT_DECK;
+            if (!what && plunging && BALLS[i].part == OC_DOCK_PART_BODY && std::fabs(p.y) < OC_RING_WIDTH_M / 2) {   // as far as the hull: beyond it is open space. (Without that a craft flying out past the Ring's edge struck a floor that was not there.)
+                const double rho = std::hypot(p.x, p.z);
+                if (rho > OC_RING_FLOOR_M - BELLY && rho < OC_RING_HULL_M) what = OC_DOCK_HIT_DECK;
+            }
             if (what) { hit = what; by = i; hitBack = back; break; }
         }
     }
