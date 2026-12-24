@@ -12,7 +12,8 @@ import { AUTO, Core, SAS } from '../src/core.js';
 import { DECK_OUT } from '../src/deck-hud.js';
 import { DOCK_OUT } from '../src/dock-hud.js';
 import { ACT, ACTS, CALLS_OUT, DONE_OUT, END, NERVE, NERVE_NO, NERVE_OUT, NerveNews, actWords, keepBest, loadBest, points } from '../src/game-nerve.js';
-import { ASKS, FIELDS, JOB, JOBS, JOB_OUT, JOB_ROWS_OUT, KEPT, MARKS, ROWS, WAYS, beginJob, gotWords, jobOf, keepDone, lineOf, loadLog, nextJob, readLog, rowOf, saidOf } from '../src/game-jobs.js';
+import { ASKS, FIELDS, JOB, JOBS, JOB_OUT, JOB_ROWS_OUT, KEPT, MARKS, RADIO, ROWS, WAYS, beginJob, gotWords, jobOf, keepDone, lineOf, loadLog, nextJob, readLog, rowOf, saidOf } from '../src/game-jobs.js';
+import { Radio } from '../src/game-radio.js';
 import { moments, reelOf } from '../src/game-reel.js';
 import { noteOf } from '../src/game-sound.js';
 import { HELP_PAGES } from '../src/input.js';
@@ -94,8 +95,12 @@ test('jobs.json is whole, its words are few, and a job that asks for what there 
     assert.ok(keys.length <= 6 && new Set(keys).size === keys.length, `${j.name}: ${keys}`);
     for (const k of keys) assert.ok(HELP.some((w) => w.split(/[ ,·]+/).includes(k)), `${j.name}: ${k} is on no page of the help`);
     assert.ok(j.touch === null || /^[A-Z].*[.]$/.test(j.touch), j.name);
+    // the dispatcher's words: a sentence or two, short enough for a glance, and none said for two things
+    const heard = [...j.asks.map((q) => q.said).filter(Boolean), ...(j.count || []), ...(j.left || []).map((x) => x[1]), ...(j.after || []).map((x) => x[1]), ...j.done, ...(j.gone ? [j.gone] : [])];
+    for (const w of heard) assert.ok(w.length <= 92 && /^[A-Z].*[.!?]$/.test(w), `${j.name}: "${w}"`);
+    assert.equal(new Set(heard).size, heard.length, j.name);
   }
-  const good = { id: 'x', no: 99, name: 'X', where: 'here', minutes: 1, scene: 'runway', text: ['A.', 'B.'], keys: [['S', 'pulls']], touch: null, asks: [{ must: 0, ask: 'up', over: 5, line: 'up', words: 'up' }, { may: true, ask: 'mach', mach: 1, words: 'fast' }, { kept: true, ask: 'unsaved', words: 'alone' }] };
+  const good = { id: 'x', no: 99, name: 'X', where: 'here', minutes: 1, scene: 'runway', text: ['A.', 'B.'], keys: [['S', 'pulls']], touch: null, asks: [{ must: 0, ask: 'up', over: 5, line: 'up', words: 'up' }, { may: true, ask: 'mach', mach: 1, words: 'fast' }, { kept: true, ask: 'unsaved', words: 'alone' }], done: ['One.', 'Two.', 'Three.'] };
   assert.equal(readLog({ jobs: [good] })[0].rows[0].join(), '1,0,0,5,0,0,0,0,0');
   const but = (change) => { const j = structuredClone(good); change(j); return () => readLog({ jobs: [j] }); };
   assert.throws(but((j) => { j.asks[0].ask = 'fly'; }), /no asking for "fly"/);
@@ -109,6 +114,10 @@ test('jobs.json is whole, its words are few, and a job that asks for what there 
   assert.throws(but((j) => { j.text = ['One.']; }), /two sentences/);
   assert.throws(but((j) => { j.keys = [['S']]; }), /its keys/);
   assert.throws(but((j) => { delete j.touch; }), /no touch/);
+  assert.throws(but((j) => { j.done.pop(); }), /three last words/);
+  assert.throws(but((j) => { j.count = ['A.', 'B.']; }), /not one for each/);
+  assert.throws(but((j) => { j.left = [[5, 'Soon.']]; }), /no time to be left/);
+  assert.throws(but((j) => { j.musik = 1; }), /has no "musik"/);
   assert.throws(but((j) => { j.asks.push({ keep: true, ask: 'time', within: 5, words: 'soon' }); }), /nothing to say when it is broken/);
   assert.throws(() => readLog({ jobs: [good, good] }), /twice/);
   assert.throws(() => rowOf({ ask: 'up', over: 1, words: 'w', must: 0, may: true, line: 'l' }, 'there'), /there: one of/);
@@ -129,6 +138,28 @@ test('the best of each is kept: the mark, the time and the nerve each by itself'
   assert.deepEqual(loadLog(storage), {});
   kept[KEPT] = 'nonsense';
   assert.deepEqual(loadLog(storage), {});
+});
+
+test('the radio: a word for a thing done, one at a time and never twice; the guard spoken of now and then; the time while there is some left', () => {
+  const job = readLog({ jobs: [{ id: 'x', no: 99, name: 'X', where: 'here', minutes: 1, scene: 'runway', text: ['A.', 'B.'], keys: [['S', 'pulls']], touch: null, count: ['First.', 'Second.', 'Third.'], left: [[20, 'Twenty left.']], after: [[3, 'Three gone.']], done: ['1.', '2.', '3.'], gone: 'Gone.',
+    asks: [{ must: 0, ask: 'up', over: 5, line: 'up', words: 'up' }, { must: 0, ask: 'mach', mach: 1, line: 'on', words: 'fast', said: 'Fast.' }, { must: 0, ask: 'mach', mach: 2, line: 'on', words: 'faster' }, { keep: true, ask: 'time', within: 60, words: 'soon', lost: 'late' }, { may: true, ask: 'bank', points: 5, words: 'a', said: 'Rich.' }, { may: true, ask: 'bank', points: 9, words: 'b' }] }] })[0];
+  const common = { saved: ['Saved.', 'Again.'], wreck: 'Tea.' }, r = new Radio(job, common), stands = [0, 0, 0, 1, 0, 0], heard = [];
+  const at = (t, change = () => {}, saved = 0) => { change(); const w = r.hear({ t, saved }, stands); if (w && w !== heard.at(-1)) heard.push(w); return w; };
+  assert.equal(at(0.1), '', 'nothing has happened: a rule that holds is no news');
+  assert.equal(at(1, () => { stands[0] = 1; }), 'First.');
+  assert.equal(at(1.1, () => { stands[2] = 1; }), 'First.', 'talked over');
+  assert.equal(at(1.2, () => { stands[1] = 1; }), 'First.');
+  assert.equal(at(2.6), 'Fast.', 'of two that waited, the newer');
+  for (let t = 2.7; t < 30; t += 0.1) at(t);
+  assert.ok(heard.includes('Three gone.') || r.told.has('Three gone.'));
+  assert.equal(at(31, () => {}, 1), 'Saved.');
+  assert.equal(at(33.6, () => {}, 2), '', 'every save spoken of');
+  assert.equal(at(40.1), 'Twenty left.');
+  assert.equal(at(55, () => {}, 3), 'Again.');
+  assert.equal(at(56.9, () => { stands[4] = stands[5] = 1; }, 3), 'Rich.');
+  assert.equal(new Set(heard).size, heard.length, `${heard}`);
+  assert.deepEqual([{ done: true, mark: 2 }, { done: false, why: 4 }, { done: false, why: 0 }].map((e) => Radio.last(job, common, e)), ['2.', 'Gone.', 'Tea.']);
+  assert.ok(RADIO.saved.length >= 4 && [...RADIO.saved, RADIO.wreck].every((w) => w.length <= 92));
 });
 
 test('what is seen again: the acts that were worth most, apart from each other, in the order they came; a landing as it is always seen', () => {

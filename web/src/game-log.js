@@ -7,9 +7,10 @@ import { AUTO } from './core.js';
 import { fd } from './fd-view.js';
 import { game } from './game-view.js';
 import { NerveNews, points } from './game-nerve.js';
-import { JOB, JOBS, JOB_OUT, JOB_ROWS_OUT, MARKS, beginJob, clock, gotWords, jobOf, keepDone, lineOf, loadLog, saidOf } from './game-jobs.js';
+import { JOB, JOBS, JOB_OUT, JOB_ROWS_OUT, MARKS, RADIO, beginJob, clock, gotWords, jobOf, keepDone, lineOf, loadLog, saidOf } from './game-jobs.js';
 import { SkyMark } from './game-mark.js';
 import { capsOf } from './game-log-page.js';
+import { Radio } from './game-radio.js';
 import { aside, reelCamera, reelOf, scratchFor, setUp } from './game-reel.js';
 import { coach } from './hud.js';
 import { lastTouch } from './replay.js';
@@ -26,6 +27,10 @@ const CSS = `
   #job h2 { margin: 2px 0 10px; font: 200 clamp(36px, 4.9vw, 78px)/1.04 var(--sans); letter-spacing: 0.01em; }
   #job p { margin: 0; font: 400 clamp(14.5px, 1.25vw, 18px)/1.5 var(--sans); color: #f0f4f8; max-width: 36em; text-wrap: pretty; }
   #job .caps { margin-top: 16px; font-size: clamp(13px, 1.1vw, 15px); color: #fff; } #job .caps kbd { background: rgba(4, 7, 12, 0.45); text-shadow: none; }
+  #radio { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); width: max-content; max-width: min(640px, calc(100vw - 710px)); pointer-events: none; opacity: 0; transition: opacity 0.35s; display: grid; grid-template-columns: auto 1fr; gap: 0 13px; align-items: baseline; padding: 9px 17px 10px; border-radius: 8px; background: rgba(5, 8, 13, 0.5); color: #fff; font: 400 16.5px/1.42 var(--sans); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8); text-wrap: balance; }
+  #radio.shown { opacity: 1; } #radio b { font: 600 11.5px/1.4 var(--mono); letter-spacing: 0.1em; color: var(--target); }
+  @media (max-width: 1040px) { #radio { bottom: 128px; max-width: calc(100vw - 60px); } }
+  @media (pointer: coarse) { #radio { bottom: auto; top: calc(var(--edge-t, 10px) + 86px); max-width: calc(100vw - 40px); font-size: 14.5px; } }
   body.naming #readouts { opacity: 0; } body.naming #say { visibility: hidden; }
   #ending { position: fixed; inset: 0; z-index: 6; display: none; pointer-events: auto; color: #fff; }
   #ending.shown { display: block; }
@@ -33,6 +38,7 @@ const CSS = `
   #ending .in { position: absolute; left: clamp(20px, 6vw, 110px); top: 0; bottom: 0; width: min(470px, calc(100vw - 40px)); display: flex; flex-direction: column; justify-content: center; }
   #ending small.name { font: 600 13px/1.4 var(--sans); letter-spacing: 0.14em; text-transform: uppercase; color: var(--target); }
   #ending h2 { margin: 6px 0 14px; font: 200 clamp(30px, 3.6vw, 50px)/1.12 var(--sans); text-wrap: balance; }
+  #ending p.last { margin: -4px 0 16px; font: 400 16.5px/1.5 var(--sans); color: #e6ecf3; text-wrap: pretty; } #ending p.last b { font: 600 11.5px/1.4 var(--mono); letter-spacing: 0.1em; color: var(--target); margin-right: 10px; }
   #ending .marks { display: flex; gap: 10px; margin: 0 0 18px; }
   #ending .marks i { width: 15px; height: 15px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.55); }
   #ending .marks i.on { background: var(--target); border-color: var(--target); box-shadow: 0 0 14px rgba(255, 179, 92, 0.6); }
@@ -76,7 +82,9 @@ export const log = {
     this.ending.setAttribute('role', 'dialog');
     this.ending.setAttribute('aria-label', 'How it went');
     this.mark = new SkyMark(hud, 'job-mark');
-    hud.append(this.card, this.ending);
+    this.told = el('div', { id: 'radio' }, el('b', { textContent: 'RING' }), (this.words = el('span')));
+    this.told.setAttribute('role', 'status');
+    hud.append(this.card, this.told, this.ending);
     window.addEventListener('keydown', (e) => { if (this.result && this.shown) this.key(e); }, true);
     const asked = new URLSearchParams(location.search).get('job');
     if (asked !== null) {
@@ -101,6 +109,7 @@ export const log = {
     // The flight director has another way in mind (quiet, below), and the status line would offer the crew the way home at every moment: asked for, they still get it.
     this.home = ret.homeward;
     ret.homeward = false;
+    this.radio = new Radio(job, RADIO, this.radio ? this.radio.tries : 0);
     this.acts = [];
     this.news = new NerveNews();
     this.news.look(core.nerve, core.nerveCalls);
@@ -125,6 +134,7 @@ export const log = {
     this.ending.classList.remove('shown');
     document.body.classList.remove('ended', 'naming');
     this.card.classList.remove('shown');
+    this.told.classList.remove('shown');
     this.mark.hide();
     if (this.director) { fd.mode = this.director; this.director = ''; }
     if (this.home) ret.homeward = true;
@@ -164,6 +174,10 @@ export const log = {
     if (this.reel) { this.lens(ctx); return; }   // after those that set the page's own
     const j = this.j, now = Math.round(j.now), next = Math.round(j.next);
     for (const e of this.news.look(ctx.core.nerve, ctx.core.nerveCalls)) if (e.act) this.acts.push(e);
+    // what the dispatcher has to say; not while the card is up, which is the dispatcher's
+    const words = this.result ? '' : this.radio.hear(j, this.job.asks.map((_, i) => this.rows[`stands${i}`]));
+    if (words && this.words.textContent !== words) this.words.textContent = words;
+    if (this.told.classList.contains('shown') !== (!!words && !naming)) this.told.classList.toggle('shown', !!words && !naming);
     const q = !this.result && next > 0 ? this.job.asks[next - 1] : null;
     if (q && q.e !== undefined) this.mark.show(ctx, [q.e, q.n, q.u], q.mark || '');
     else this.mark.hide();
@@ -202,8 +216,9 @@ export const log = {
       ...(lost ? [] : [el('span', {}, 'Time', el('b', { textContent: clock(j.t) }), better && better.t && !better.first ? el('u', { textContent: 'your best' }) : best ? `best ${clock(best.t)}` : '')]))] : [];
     const marks = el('div', { className: 'marks' }, ...[1, 2, 3].map((k) => el('i', { className: !lost && mark >= k ? 'on' : '' })));
     marks.setAttribute('role', 'img');
+    const last = Radio.last(job, RADIO, { done: !lost, mark, why: Math.round(j.why) });
     marks.setAttribute('aria-label', lost ? 'not done' : MARKS[mark]);
-    this.ending.replaceChildren(el('div', { className: 'in' }, el('small', { className: 'name', textContent: `No. ${job.no} · ${job.name}` }), el('h2', { textContent: saidOf(job, j) }), marks, el('ul', {}, ...rows.map(li)), ...nerve,
+    this.ending.replaceChildren(el('div', { className: 'in' }, el('small', { className: 'name', textContent: `No. ${job.no} · ${job.name}` }), el('h2', { textContent: saidOf(job, j) }), ...(last ? [el('p', { className: 'last' }, el('b', { textContent: 'RING' }), last)] : []), marks, el('ul', {}, ...rows.map(li)), ...nerve,
       el('div', { className: 'keys' }, way('reset', 'Again', 'Enter'), way('scenes', 'The log', '\\'), way('job-on', 'Fly on', 'Esc'))));
     this.shown = true;
     this.ending.classList.add('shown');
