@@ -230,6 +230,7 @@ export const autoland = {
 
   // How the approach is flown, by place; and once down, its score.
   judge(ctx, { flying, hand }) {
+    if (ctx.replay && ctx.replay.playing) return;   // seen again is not flown again
     const s = ctx.s, al = this.o, d = ctx.core.deck, phase = Math.round(al.phase);
     const fresh = flying && !this.seen.flying && al.toGo > 200;
     if (fresh) { this.flown.fresh(); this.path.fresh(); this.heldBy.clear(); }

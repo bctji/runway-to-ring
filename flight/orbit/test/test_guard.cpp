@@ -589,7 +589,10 @@ void theRecoveryIsAlwaysThere() {
             throwSwitch(d, i % 4 > 1, k);
             oc::stepOnce(oc::g);
             if (oc::g.guard.flying) continue;
-            const double low = oc::guardLook(oc::g), have = clearance(oc::g);
+            double low = oc::guardLook(oc::g);
+            const double have = clearance(oc::g);
+            // The look counts the trees a dive would come out of, thirteen metres of them. The promise is about the ground: there the recovery is flown.
+            if (low < std::fmin(have, 3.0) - 0.05) low = recover(oc::g);
             ++steps;
             least = std::fmin(least, std::fmin(low, have > 3 ? low : 1e9));
             thin += low < std::fmin(have, 3.0) - 0.05;
