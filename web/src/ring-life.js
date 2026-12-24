@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { DECK_S0, DECK_S1, LAND, POOL, RF, TRAM_C, WATER_M, fallLean, land, wrapS } from './ring-land.js';
 import { RING_LIGHT, RING_OUT } from './ring-light.js';
+import { MIST } from './ring-mist.js';
 import { TRAMS, TRAM_CAR, boats, flocks, sheep, trams } from './ring-moves.js';
 
 const TAU = 2 * Math.PI;
@@ -145,6 +146,7 @@ const BOAT_VERTEX = /* glsl */ `
 `;
 const BOAT_FRAGMENT = /* glsl */ `
   ${RING_LIGHT}
+  ${MIST}
   varying vec3 vPos;
   varying vec3 vN;
   varying vec3 vAt;
