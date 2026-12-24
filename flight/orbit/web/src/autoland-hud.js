@@ -55,7 +55,7 @@ export function refusedText(refused, { s = null, al = null, touch = false } = {}
     case DECK_NO.landed: return `On the deck already. The approach is flown from outside: take off first (${touch ? 'TAKE OFF' : '7'})`;
     case DECK_NO.prop: return 'Too little propellant for a landing on the Ring';
     case DECK_NO.riding: return 'The craft turns with the Ring but is not over the deck: fly over it first, or out to the hold point';
-    case DECK_NO.stop: return 'The craft is moving along the deck too fast to stop before its end';
+    case DECK_NO.stop: return 'The craft is too far over, or going too fast, to be steadied over the deck from here: level it and slow it first';
     case DECK_NO.notDown: return 'That is for a craft on the deck, or hovering low over it';
     case DECK_NO.plan: return 'No way onto the glide path was found from here: from the hold point there is one';
     case AL_NO.roofed: return 'The autoland needs the open Ring: this one has a roof over the way in';
@@ -125,6 +125,7 @@ export const padText = (asked, got) => (got === asked ? `Autoland to ${padName(g
 // A person's place on the approach, in the autoland's phases, for the instrument: the core gives a pilot no phase.
 export function phaseOf(s, al) {
   if (!byHand(s, al)) return round(al.phase);
+  if (aboutTheDeck(s, al)) return al.height < 17 && Math.abs(al.toGo) < 30 ? AL_PH.descend : AL_PH.hover;
   if (Math.abs(al.toGo) < 30 && Math.abs(al.speed) < 6) return al.height < 17 ? AL_PH.descend : AL_PH.hover;
   return al.height > AUTOLAND.decide || al.toGo > 800 ? AL_PH.final : AL_PH.convert;
 }
@@ -148,6 +149,13 @@ export function keepHand(was, s, al, onDeck = false) {
   if (!cued(s, al) || onDeck) return 0;
   return comingIn(al) || (was > 0 && al.toGo > -150 && al.toGo < 4200 && Math.abs(al.gs) < 90 && Math.abs(al.loc) < 140) ? 1 : 0;
 }
+// A person flying about over the deck, and not down the path to it: near the pad, or no faster toward it than the path's last
+// sixty metres are flown (the core's schedule, 14 m/s there). The keys are the hover's then, W the way the nose points, so the
+// eye stands behind the nose (ring-fly.js) and the words are the hover's (deck-hud.js): a play-test found W going to the right
+// of the screen and D toward whoever looked, under a line that said to fly the blue ring into the pink one. So it is for somebody
+// who came down the path and for somebody who lifted off; the instrument stays with the first (byHand).
+export const ABOUT = { m: 60, speed: 12 };
+export const aboutTheDeck = (s, al) => cued(s, al) && !(al.toGo > ABOUT.m && al.speed > ABOUT.speed);
 
 export const fmtTime = (t) => (t >= 0 && Number.isFinite(t) ? `${Math.floor(Math.max(0, round(t)) / 60)}:${String(Math.max(0, round(t)) % 60).padStart(2, '0')}` : '');
 
@@ -156,6 +164,7 @@ export function autolandStatus(s, al, d, touch = false) {
   const take = touch ? 'CREW: take the controls' : 'Space: take the controls', again = touch ? 'AUTOLAND' : 'Shift-C';
   if (s.crashed > 0) return null;   // a crash is docking's to say: it keeps the record of what hit what
   const phase = round(al.phase), pad = padName(round(al.pad)), left = al.time > 0 ? ` · ${fmtTime(al.time)}` : '';
+  if (aboutTheDeck(s, al)) return null;
   if (byHand(s, al)) {
     return { line: `HAND · ON THE APPROACH · ${pad} ${fmtDistance(Math.abs(al.toGo))}`, hint: touch ? 'Fly the blue ring into the pink one: the stick faster, across · THR up, down · CREW: the autoland' : 'Fly the blue ring into the pink one: W faster · A D across · = up · − down · Space: the autoland' };
   }

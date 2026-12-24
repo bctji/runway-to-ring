@@ -14,12 +14,15 @@ const orbit = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 // Whether a source works the Ring's air out for itself. The metres in which it thins are the formula's and nobody else's
 // business; and an exponential in one statement with those 75 m and a height, or with the air's top, by the header's names,
-// the page's or a shader's, is the formula written again. So is the one it had when it was fifty metres deep.
+// the page's or a shader's, or a name this source gives the 75, is the formula written again; and so is an exponential with a
+// fourth power. So is the one it had when it was fifty metres deep.
 export function holdsTheAir(source) {
   const code = source.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:])\/\/.*$/gm, '$1');
   if (/\b(?:OC_)?AIR_(?:SCALE|SKIN|PLATEAU)_M\b/.test(code)) return true;
   const said = code.split(/;|\n\s*\n/).filter((s) => /\bexp\s*\(/.test(s));
   if (said.some((s) => /exp\s*\(\s*-?\s*\(?\s*(?:h|hh|height|over|up|alt)\b[^;]*?\/\s*75(?:\.0*)?(?![\w.])/i.test(s))) return true;
+  const named = [...code.matchAll(/\b(\w+)\s*=\s*75(?:\.0*)?(?![\w.])/g)].map((m) => m[1]);
+  if (said.some((s) => named.some((n) => new RegExp(`/\\s*${n}\\b`).test(s)) || /\*\*\s*4\b|\bpow\s*\([^;]*,\s*4(?:\.0*)?\s*\)/.test(s))) return true;
   if (said.some((s) => /(?<![\w.])75(?:\.0*)?(?![\w.])/.test(s) && /(?<![\w.])300(?:\.0*)?(?![\w.])/.test(s))) return true;
   return said.some((s) => /plateau|(?:air|layer)_?skin|skin_?(?:width|m\b)|\bAIR_TOP|airTop/i.test(s));
 }
@@ -38,6 +41,7 @@ test('the check finds the air\'s formula, in C++, in JavaScript and in a shader,
   assert.ok(holdsTheAir('const s = Math.exp(-h / AIR_SCALE_M);'), 'a module\'s, by its name');
   assert.ok(holdsTheAir('const x = h / AIR_TOP_M, s = Math.exp(-k * x) * (1 - x ** 4) ** 2;'), 'a module\'s, by the top');
   assert.ok(holdsTheAir('float s = exp(-height / 75.) * pow(1.0 - pow(height / 300., 4.0), 2.0);'), 'a shader\'s, in plain numbers');
+  assert.ok(holdsTheAir('const DEEP = 75, thin = (z) => Math.exp(-z / DEEP);'), 'a module\'s, by a name of its own');
   assert.ok(holdsTheAir('sigma = exp(-pow(h - plateau, 2.0) / (2.0 * w * w));'), 'the one before it, by its names');
   assert.ok(!holdsTheAir('// exp(-h / 75) in a comment\nconst a = airAt(core, h).sigma;'), 'a call of the core\'s, whatever the comment says');
   assert.ok(!holdsTheAir('else if (alt < 120000) rho = 6.958e-6 * std::exp(-(alt - 86000) / 5910.0);'), 'the Earth\'s own exponentials');

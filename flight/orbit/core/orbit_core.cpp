@@ -6,6 +6,7 @@
 // into the ground guard.cpp.
 
 #include "internal.h"
+#include "skyline.h"
 #include "tv_internal.h"   // tv::wingsGive
 
 #include <cmath>
@@ -318,7 +319,14 @@ struct Deriv { V3 rd, vd; Q qd; V3 wd; double propd; };
 // down, and through the centre of mass at every angle between.
 V3 thrustAxis(double nozzle) { return {std::cos(nozzle), 0, -std::sin(nozzle)}; }
 
-GearLoad gearLoad(const State& s, V3 r, V3 v, Q q, V3 w) {
+// The ground under a place in the core's own axes at a time, m over the sphere: nought, and asked no further, but where it may be uneven.
+double hillAt(V3 r, double t) {
+    if (norm(r) > RE + 12000) return 0;
+    const V3 place = earthFixed(r, t);
+    return groundUneven(place, 100) ? groundHeight(place, t) : 0;
+}
+
+GearLoad gearLoad(const State& s, V3 r, V3 v, Q q, V3 w, double hill) {
     GearLoad out{{0, 0, 0}, {0, 0, 0}, 0};
     if (!s.gear) return out;
     const V3 xb = rot(q, {1, 0, 0});
@@ -326,7 +334,7 @@ GearLoad gearLoad(const State& s, V3 r, V3 v, Q q, V3 w) {
         const V3 arm = rot(q, GEAR[i]);
         const V3 p = r + arm;
         const double pm = norm(p);
-        const double depth = RE - pm;
+        const double depth = RE + hill - pm;
         if (depth <= 0) continue;
         // The ground is level where a plumb line says: square to gravity and the Earth's turn together,
         // as the real, oblate Earth's surface is. Square to the sphere instead, a parked craft would
@@ -379,7 +387,7 @@ Deriv deriv(const State& s, double t, V3 r, V3 v, Q q, V3 w, double prop) {
     acc = acc + rot(q, fBody) * (1.0 / mass);
     if (ringOpen(s)) acc = acc + ringSuck(s, t, r, q, thrust) * ((1 + s.ringAir.suckOff) / mass);   // the jets near the open Ring's floor (ring_air.cpp)
 
-    const GearLoad gl = gearLoad(s, r, v, q, w);
+    const GearLoad gl = gearLoad(s, r, v, q, w, hillAt(r, t));
     acc = acc + gl.force * (1.0 / mass);
     mom = mom + gl.moment;
     const GearLoad dl = deckGearLoad(s, t, r, v, q, w);   // the gear on the ring's deck (deck.cpp)
@@ -702,7 +710,7 @@ void pilot(State& s, const Local& L, double* throttle) {
             // hover holds it level, and off that at 92 m/s with no hand on it the craft sank onto the floor in a quarter of a minute.)
             if (L.inRing && !wheels && s.nozzle > 45 * D2R && std::fabs(L.beta) < 0.2 && std::fabs(L.alpha) < 0.3) {
                 const double carries = A.pull * 0.1 / std::fmax(tv::wingsGive(s, L, 0.1), 1e-6);   // rad of attack, here;
-                if (carries * L.air.rho / OC_AIR_FLOOR_RHO < 7 * D2R) s.thetaT = std::fmin(carries, 8 * D2R);   // and lower down, where the air is whole: from up in the skin it comes down to where it does
+                if (carries * L.air.rho / OC_AIR_FLOOR_RHO < 7 * D2R) s.thetaT = std::fmin(carries, 8 * D2R);   // and low down, where the air is thickest: from high up in it, it comes down to where it does
             }
         }
         s.atmoLaw = 1;
@@ -778,13 +786,15 @@ void stepOnce(State& s) {
     const double vsBefore = L.vs;
     integrate(s);
     ++s.n;
-    const GearLoad gl = gearLoad(s, s.r, s.v, s.q, s.w);
-    const double alt = norm(s.r) - RE;
+    const double hill = hillAt(s.r, timeOf(s));
+    const GearLoad gl = gearLoad(s, s.r, s.v, s.q, s.w, hill);
+    const double alt = norm(s.r) - RE - hill;
     if (gl.contact && !s.onGround && vsBefore < -8) s.crashed = 1;
     if (alt < 0.4 || (!s.gear && alt < 2.0)) s.crashed = 1;
     // The tail, for a craft that stands on its thrust too near the ground. It is let 3 m under before it counts: the crew's
     // own rotation dips the bells 0.6 m into the runway, and one pulled hard by hand 1.7 (test_tv.cpp).
     if (alt < 20 && alt + dot(rot(s.q, {TAIL_X, 0, 0}), unit(s.r)) < -3) s.crashed = 1;
+    if (hitsTower(s)) s.crashed = 1;   // what stands is solid (skyline.cpp)
     s.onGround = gl.contact;
     returnAfterStep(s);
     dockAfterStep(s);
@@ -962,6 +972,7 @@ void oc_reset(double lat_deg, double lon_deg, double heading_deg) {
     site.e = {-std::sin(lo), std::cos(lo), 0};
     site.n = cross(site.u, site.e);
     site.p0 = site.u * RE;
+    skylineReset(site);
     startFlight();
     placeRing();
     writeOut();
@@ -1012,6 +1023,7 @@ void oc_auto(int mode) {
     // readout: who was flying flies on, with their laws' memory and the flight director's. (The audit of 60e2582:
     // the director took up the guidance afresh before the refusal, and the pilot's pitch cue jumped 0.9 degrees.)
     if (g.autoMode == was) { g.atmoLaw = atmoLaw; g.holdValid = holdValid; writeOut(); return; }
+    if (was != OC_AUTO_OFF && g.autoMode != OC_AUTO_OFF && g.guard.on && ringGuardHas(g)) g.guard.minds = 1;   // called out of another crew's flight, near the Ring: looked at before it has the craft, as one called from the hands is (ring_guard.cpp)
     fdHanded(g, was);   // the flight director takes up the guidance afresh (fd.cpp)
     if (g.autoMode != OC_AUTO_CREW) { writeOut(); return; }
     crewTakesUp(g, localOf(g));

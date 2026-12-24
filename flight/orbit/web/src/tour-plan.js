@@ -66,7 +66,7 @@ export function landingWarp(s) {
 export const MORNING = 205, TURN = 142, WAITING = 12, LASTS = 212, DAY = 32;
 // How long after the deck's noon the touch would be, s, were the autoland asked for now; within DAY of it, it is by day.
 export const lightAt = (s) => { const r = (((LASTS - s.noon) % TURN) + TURN) % TURN; return r > TURN / 2 ? r - TURN : r; };
-const WAIT_CAPTION = ['Waiting for morning', 'The Ring, 10 km across, turning once in 142 s: that is one g at its floor, and a day there 71 s long and a night the same. The craft waits off the hub, on the axis, where nothing weighs anything, for morning on the deck.'];
+const WAIT_CAPTION = ['Waiting for morning', 'The Ring, 10 km across, turning once in 142 s: that is one g at its floor, and at each turn some fifty seconds of sun over the wall and ninety of night. The craft waits off the hub, on the axis, where nothing weighs anything, for morning on the deck.'];
 const atHold = (s) => s.portRange < 6 && s.ringRange < 2000;
 export const morningCome = (s, ahead) => { const late = (((ahead - s.noon) % TURN) + TURN) % TURN; return late < 9; };   // just past the moment
 

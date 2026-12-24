@@ -182,7 +182,7 @@ void vectored(State& s, const Local& L, V3 fs, V3 nose, V3 up, V3 spin, double t
 // 3.1), where and as fast as the navigation has the craft, in the wind its air data find there. The drive answers through
 // a lag of TAU_LEAD, so it is asked for what is wanted now and TAU_LEAD times how fast that is changing, which undoes the
 // lag: the air's push a tenth of a second on, the craft gone on as it is asked to and turned with the level (spin), the
-// wind as it is, less its push now. The small thrusters make up what is wanted now. (Taken off as it is now alone, the push fading as the craft slows through the skin left the
+// wind as it is, less its push now. The small thrusters make up what is wanted now. (Taken off as it is now alone, the push fading as the craft slowed through an air that ended in twenty metres left the
 // drive 0.6 m/s2 behind, and the crew touched down at 0.59 m/s.) The force as asked in the roofed world.
 Asked lessAir(const State& s, V3 fs, V3 spin) {
     if (!ringOpen(s)) return {fs, fs};
@@ -1353,7 +1353,7 @@ void deckAfterStep(State& s) {
     tyres(s, f);
     if (legs == 3 && norm(o.u) < 0.05) ++k.still;
     else if (!legs) k.still = 0;
-    if (k.still >= 50 && legs == 3 && s.autoMode != OC_AUTO_TAKEOFF) {   // at rest on the deck: the crew's landing is done, and the pilot has it
+    if (k.still >= 50 && legs == 3 && s.autoMode != OC_AUTO_TAKEOFF && !(s.autoMode == OC_AUTO_AUTOLAND && s.autoland.out)) {   // at rest on the deck: the crew's landing is done, and the pilot has it
         k.phase = OC_DECK_PH_LANDED;
         if (s.autoMode == OC_AUTO_DECK || s.autoMode == OC_AUTO_AUTOLAND) {
             s.autoMode = OC_AUTO_OFF;
