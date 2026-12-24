@@ -15,6 +15,7 @@
 // TEST: the_flight_home_reckoned_again
 // TEST: mach_one_on_the_climb
 // TEST: measured_booms
+// TEST: who_hears_a_pass
 // TEST: the_sky_by_another_ephemeris
 // TEST: the_walk_from_outside
 // TEST: walls_are_solid_where_drawn
@@ -32,6 +33,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <vector>
 
 namespace {
 
@@ -422,6 +424,57 @@ void measured_booms() {
     }
 }
 
+// Someone on the ground under a craft that is carried along a level line, so that its motion is known exactly. A shock reaches them when
+// the sound of two moments arrives together: where t + |ear - nose(t)| / a stands still (Whitham, Linear and Nonlinear Waves, 1974,
+// ch. 9), counted here along straight rays at the mean of the speeds of sound above and below. Steady and faster than sound, one;
+// slower, none; speeding up through Mach 1, two, the cone's and the wave that left before it; slowing down, one.
+void who_hears_a_pass() {
+    const struct { const char* name; double mach, h, gains, ahead; int booms; } pass[] = {
+        {"Mach 1.2 at 300 m", 1.2, 300, 0, 6000, 1}, {"Mach 1.5 at 1,000 m", 1.5, 1000, 0, 9000, 1}, {"Mach 0.98 at 300 m", 0.98, 300, 0, 6000, 0},
+        {"from Mach 0.95, gaining 6 m/s2", 0.95, 1000, 6, 9000, 2}, {"from Mach 1.3, losing 8 m/s2", 1.3, 1000, -8, 12000, 1}};
+    const double* ear = oc_boom_ears_out() + OC_BOOM_EAR_COUNT;
+    const double lat0 = 32.9 * PI / 180, lon = -97 * PI / 180;
+    for (const auto& c : pass) {
+        kdfw();
+        handsOff();
+        oc_scene(OC_SCENE_AEROBATICS);
+        oc_auto(OC_AUTO_OFF);
+        oc::State& g = oc::g;
+        double rho, p;
+        const double a = std::sqrt(1.4 * 287.053 * standard(c.h, &rho, &p)), low = 340.29, t0 = oc::timeOf(g), lasts = 1.6 * c.ahead / (c.mach * a) + 12;
+        oc_boom_ear(1, (lat0 + c.ahead / RE) * 180 / PI, -97, 0);
+        std::vector<double> heard, due;
+        double way = 0, V = c.mach * a, count = 0;
+        for (int i = 0; i < (int)(lasts / OC_DT); ++i) {
+            const double th = WE * oc::timeOf(g), at = lat0 + way / (RE + c.h);   // due north
+            const auto turned = [&](V3 x) { return V3{std::cos(th) * x.x - std::sin(th) * x.y, std::sin(th) * x.x + std::cos(th) * x.y, x.z}; };
+            const V3 up = turned({std::cos(at) * std::cos(lon), std::cos(at) * std::sin(lon), std::sin(at)}), on = turned({-std::sin(at) * std::cos(lon), -std::sin(at) * std::sin(lon), std::cos(at)}), wing = unit(cross(on, up));
+            g.r = up * (RE + c.h);
+            g.v = on * V + cross(V3{0, 0, WE}, g.r);
+            g.q = oc::fromAxes(on, wing, cross(on, wing));
+            g.w = {0, 0, 0};
+            g.gear = g.onGround = 0;
+            oc_step(1);
+            way += V * OC_DT;
+            V += c.gains * OC_DT;
+            if (ear[OC_BOOM_EAR_HEARD] > count) { count = ear[OC_BOOM_EAR_HEARD]; heard.push_back(ear[OC_BOOM_EAR_LAST_T] - t0); }
+        }
+        double last = 0, goes = 0;
+        for (double t = 0; t < lasts; t += 0.0005) {   // the shocks' sound is counted from the nose, 16 m ahead
+            const double x = c.mach * a * t + c.gains * t * t / 2 + 16 - c.ahead, now = t + std::sqrt(x * x + c.h * c.h) / ((a + low) / 2);
+            if (goes != 0 && (now - last) * goes < 0) due.push_back(last);
+            if (t > 0) goes = now - last;
+            last = now;
+        }
+        std::sort(due.begin(), due.end());
+        std::printf("  %-32s %d heard, %d due", c.name, (int)heard.size(), (int)due.size());
+        for (size_t i = 0; i < heard.size() && i < due.size(); ++i) std::printf("; at %.2f s, for %.2f", heard[i], due[i]);
+        std::printf("\n");
+        CHECK((int)heard.size() == c.booms && (int)due.size() == c.booms, "%s: %d heard, %d due", c.name, (int)heard.size(), (int)due.size());
+        for (size_t i = 0; i < heard.size() && i < due.size(); ++i) CHECK(std::fabs(heard[i] - due[i]) < 0.12, "%s: at %.2f s, not %.2f", c.name, heard[i], due[i]);
+    }
+}
+
 // The Sun and the Moon as another program has them: astropy 8.0.3's apparent places (ERFA, the IAU's own routines), turned to the
 // Earth's axes by its apparent sidereal time, with UT1 taken for UTC. The core's directions, from its site frame at t = 0.
 void the_sky_by_another_ephemeris() {
@@ -576,6 +629,7 @@ const Test tests[] = {
     {"the_flight_home_reckoned_again", the_flight_home_reckoned_again, false},
     {"mach_one_on_the_climb", mach_one_on_the_climb, false},
     {"measured_booms", measured_booms, false},
+    {"who_hears_a_pass", who_hears_a_pass, false},
     {"the_sky_by_another_ephemeris", the_sky_by_another_ephemeris, false},
     {"the_walk_from_outside", the_walk_from_outside, false},
     {"walls_are_solid_where_drawn", walls_are_solid_where_drawn, false},
