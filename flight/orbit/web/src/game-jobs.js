@@ -88,7 +88,6 @@ export function gotWords(q, got, ret = null) {
     case 'pad': return got > 0 ? `${got.toFixed(1)} m off its middle` : '';
     case 'time': return clock(got);
     case 'load': return `${got.toFixed(1)} g`;
-    case 'pass': case 'gate': return got < 1e8 ? `${Math.round(got)} m` : '';
     default: return '';
   }
 }

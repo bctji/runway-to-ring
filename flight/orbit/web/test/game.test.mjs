@@ -17,7 +17,7 @@ import { moments, reelOf } from '../src/game-reel.js';
 import { noteOf } from '../src/game-sound.js';
 import { HELP_PAGES } from '../src/input.js';
 import { SCENE, handsFor } from '../src/scenes-cards.js';
-import { alongLine, ontoLine, player } from './player.mjs';
+import { alongLine, ontoLine, player, racer } from './player.mjs';
 
 const HELP = JSON.stringify(HELP_PAGES).match(/"[^"]*"/g).map((w) => w.slice(1, -1));
 const here = dirname(fileURLToPath(import.meta.url)), require = createRequire(import.meta.url);
@@ -258,6 +258,40 @@ for (const job of JOBS) {
     assert.deepEqual([again.t, again.mark, again.nerve, again.acts.length], [r.t, r.mark, r.nerve, r.acts.length]);
   });
 }
+
+// Ninety seconds from the street's start, by four who fly it: what each has banked, the most that ever stood beside the craft, and what the guard took.
+test('the score tells who has flown: over the roofs, high in the street, let alone, and straight round for another', { skip: noCore }, async (t) => {
+  const town = { mid: TOWN, turn: TURN }, street = (alt, speed) => ({ s, h, m }) => { const a = alongLine(s, { from: uv(1500, -142.5), to: uv(-1500, -142.5), alt }); player(s, h, m, { at: a.at, speed }); };
+  const flown = {
+    roofs: street(330, 150), careful: street(125, 110), alone: () => {},
+    round: ({ s, h, m }) => racer(s, h, m, { town, rows: [{ v: -142.5, dir: -1 }, { v: 237.5, dir: 1 }], speed: 120 }),
+    greedy: ({ s, h, m }) => racer(s, h, m, { town, rows: [{ v: -142.5, dir: -1 }, { v: 332.5, dir: 1 }], speed: 150 }),
+  };
+  const told = {};
+  for (const [name, hand] of Object.entries(flown)) {
+    const c = await core();
+    assert.equal(c.m._oc_scene(SCENE.streets), 1);
+    c.m._oc_guard(1);
+    c.m._oc_hands(1);
+    c.m._oc_nerve(NERVE.earth);
+    c.read();
+    const h = handsFor(c.s, c.deck, SAS), m = {}, news = new NerveNews(), r = told[name] = { bank: 0, most: 0, links: 0, lost: 0, saves: 0 };
+    news.look(c.nerve, c.calls);
+    for (let i = 0; i < 900; i++) {
+      hand({ s: c.s, h, m });
+      c.controls(h);
+      c.step(5);
+      if (c.nerve.worth > r.most) { r.most = c.nerve.worth; r.links = Math.round(c.nerve.links); }
+      for (const e of news.look(c.nerve, c.calls)) if (e.end === END.saved) { r.lost += e.worth; r.saves++; }
+    }
+    r.bank = c.nerve.bank;
+    t.diagnostic(`${name}: banked ${points(r.bank)}; at the most ${points(r.most)}, ${r.links} different; lost to the guard ${points(r.lost)}`);
+  }
+  assert.equal(told.roofs.most, 0);
+  assert.ok(told.careful.bank > 100 && told.careful.bank < told.alone.bank / 3, 'who holds back gets little');
+  assert.ok(told.round.bank > 2 * told.alone.bank && told.round.links >= 5, 'who comes straight round has more than twice what the start gives by itself');
+  assert.ok(told.greedy.most > 2 * told.alone.bank && told.greedy.lost > told.greedy.bank, 'and who pushes on loses it');
+});
 
 test('left alone, each that can be lost is lost, and says why in a sentence', { skip: noCore }, async () => {
   const c = await core();
