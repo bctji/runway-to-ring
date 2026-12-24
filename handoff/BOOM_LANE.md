@@ -315,6 +315,11 @@ station that is off; make the tables again as that test reckons them, then measu
 - 22:35: merged 0dcc1642 (the Range, the Gulf, the play-tester's list). `free.not_set_down_spinning` fails in WebAssembly alone (18 come down on their wheels,
   natively 22, more than 20 wanted): not this lane's.
 - The rings' band of sphere may not be narrowed to save time: their cloud is deep, and it cuts corners off them.
-- 23:00: both suites whole on 02500547 in the background, the film being made.
-- **Next**: the suites' and every page file's result; the costs once more with nothing else running (the README has those from before the rings got their band back);
-  the film to `.lane/boom/film.mp4`; the second report; then take the film off the branch and stop.
+- 23:03: the film of the new look on the branch (5151a1c0, `.lane/boom/film.mp4`) and a word to the integrating session: for the owner; not to be merged yet.
+- 23:15: found by its own test: down through Mach 1 there was a softer blow only if the craft slowed fast, for it was dated from Mach 1 and the core is sure
+  of a passage down at Mach 0.98. It lets go then (`when`, in `crossings`). And the camera is shaken before the cloud is laid out (`shaken` stands before it in
+  `update`): the cloud is thin where the craft is behind it, and had a hole of the craft's shape beside the craft in the frames of a blow.
+- 23:18: running in the background, on the head as it is: both suites whole (the core is as in 02500547), then every page file one at a time. 25 breaks of the
+  page's code, each caught by the assertion meant for it.
+- **Next**: their results; the costs once more with nothing else running; the newest origin/integration/wip merged and the boom's own tests on it; the film off the
+  branch; the last report; stop.
