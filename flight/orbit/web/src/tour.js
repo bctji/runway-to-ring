@@ -28,7 +28,7 @@ const CSS = `
 `;
 
 // commands that only change what is shown: they leave the tour running
-const LOOKING = new Set(['help', 'map', 'moon', 'sound', 'view', 'fd', 'quality']);
+const LOOKING = new Set(['help', 'map', 'moon', 'sound', 'music', 'view', 'fd', 'quality']);
 // The keys that fly the craft or walk the walker, held rather than pressed (input.js, walk-view.js): they are no
 // command, but a hand on them takes over as a command does, the throttle's (= + −) as the stick's. Looking about
 // (a drag, the wheel) does not, nor do Shift and Ctrl alone, which also change other keys (shift-N, the map's

@@ -662,7 +662,7 @@ export class Engine {
     const ac = this.ac, gains = [], input = (into) => { const g = gainOf(ac, 1); g.connect(into); gains.push(g.gain); return g; };
     const ear = input(this.ext);
     return {
-      name, ac, where, ear, hull: input(this.hullIn), body: input(this.hullOut), cabin: input(this.cabin), skin: input(this.skin),
+      name, ac, where, ear, hull: input(this.hullIn), body: input(this.hullOut), cabin: input(this.cabin), skin: input(this.skin), over: input(this.ui),
       now: () => ac.currentTime + 0.005,
       at: (dir) => {
         const g = gainOf(ac, 1), p = placer(ac), d = unitDir(dir, [0, 0, -1]);

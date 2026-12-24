@@ -11,7 +11,9 @@
 //     takes: ['boom', 'nwave', 'transonic'],   // what the instrument then leaves to this voice (TAKES, below)
 //     build(bus) { ... },                      // once, when the instrument is made: on the person's first key or tap
 //     frame(bus, ctx) { ... },                 // each frame the flight is heard, after the mix; not while the clock
-//   });                                        // runs past twice real time or is skipping ahead, nor while muted
+//                                              // runs past twice real time or is skipping ahead, nor while muted
+//     always: true,                            // then each frame there is sound at all, whatever the clock, and in the walk
+//   });
 //
 // The bus. Its inputs are audio nodes to connect to; a sound goes to as many of them as it has ways to the ear:
 //   bus.ac      the AudioContext. Start a moment at bus.now() (its clock, a few milliseconds on) or later
@@ -23,6 +25,8 @@
 //               way there, thinned by it and from where the craft is
 //   bus.ear     a sound of the air as it meets the ear, wherever the ear is: nothing delays it, thins it or colours it.
 //               For a wave that passes the listener, whose time and strength the voice has worked out itself
+//   bus.over    over the world and no part of it, as the page's own tones are: at the volume, muted with it, whatever the clock does,
+//               and past the limiter, so it is for what is quiet
 //   bus.at([x, y, z])  a new input into bus.ear, heard from that direction through a head (HRTF): x right, y up, z back
 //   bus.level(v, seconds = 0.05)   the whole bus, 1 to begin with, led there smoothly
 //   bus.duck({ t, depth = 12, attack = 0.02, hold = 0.2, release = 0.8 })   everything the mix keeps sounding (the drive,

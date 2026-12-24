@@ -66,6 +66,7 @@ export const HELP_PAGES = [
   { name: 'This page', rows: [
     ['/', 'sticks, throttles and pedals: what is connected, and what does what'],
     ['Y', 'sound off / on (it starts with your first key or tap)'],
+    ['Shift-Y', 'music: a quiet score, on or off (the tour has it on)'],
     ['9', 'graphics: auto, low, medium, high, ultra'],
     ['F2', 'the frame meter: how fast this machine draws, and what'],
   ] },
