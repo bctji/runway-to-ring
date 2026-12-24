@@ -68,8 +68,7 @@ export const HELP_PAGES = [
   ] },
   { name: 'This page', rows: [
     ['/', 'sticks, throttles, pedals: what does what'],
-    ['Y', 'sound off / on'],
-    ['Shift-Y', 'music, off / on: a quiet score'],
+    ['Y, Shift-Y', 'sound; and a quiet score with it: off / on'],
     ["'", 'the numbers: a few, or all of them'],
     [']', 'the view alone, every panel put away'],
     ['9', 'graphics: auto, low, medium, high, ultra'],
