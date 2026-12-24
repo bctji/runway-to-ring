@@ -99,7 +99,7 @@ export const game = {
       else this.ended(e);
     }
     for (const p of this.acts.children) if (ctx.now > Number(p.dataset.until)) { if (p.classList.contains('old')) p.remove(); else { p.classList.add('old'); p.dataset.until = ctx.now + 400; } }
-    const chain = n.sum > 0, links = Math.round(n.links), worth = links > 1 ? `×${links}` : '';
+    const links = Math.round(n.links), chain = n.sum > 0 && (links > 0 || !(ctx.now < (this.until || 0))), worth = links > 1 ? `×${links}` : '';   // what the last one came to is read first, unless the next has an act already
     if (this.links.textContent !== worth) this.links.textContent = worth;
     const sum = chain ? points(n.sum) : '';
     if (this.sum.textContent !== sum) this.sum.textContent = sum;
@@ -116,6 +116,7 @@ export const game = {
   },
 
   called(e) {
+    if (this.ctx.now < (this.until || 0)) { this.until = 0; this.gone.className = 'over'; }
     const p = el('p', { className: e.nth > 1 ? 'again' : '' }, actWords(e), el('i', { textContent: `+${points(e.worth)}` }));
     p.dataset.until = this.ctx.now + 3600;
     this.acts.prepend(p);
