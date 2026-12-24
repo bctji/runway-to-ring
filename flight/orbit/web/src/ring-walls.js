@@ -133,7 +133,9 @@ export const ARCADE = /* glsl */ `
     }
   #endif
     colour = mix(colour, leafy * (0.35 + 1.5 * grain_ * (0.3 + 0.7 * light)), in_);
-    return vec4(mix(colour, vec3(0.035, 0.051, 0.018), far_), mix(in_ * grain_ * (0.2 + 1.7 * light * light) + 0.04, 0.25, far_));
+    // where its trees cannot be told apart, its clumps still can, and the dark under each floor; and only then its mean
+    float clump = mix(0.45 + 1.1 * hash12(vec2(floor(x / (0.45 * tall)) + floor(seed * 91.0), k + 3.0)), 1.0, smoothstep(0.16, 0.5, px / tall)) * (1.1 - 0.7 * share(y, tall, 0.84, 1.0, px));
+    return vec4(mix(colour, vec3(0.035, 0.051, 0.018) * clump, far_), mix(in_ * grain_ * (0.2 + 1.7 * light * light) + 0.04, 0.25 * clump, far_));
   }
   vec3 lampTint(float k) { return mix(vec3(1.3, 0.68, 0.27), vec3(1.12, 0.96, 0.74), k); }      // a room's lamps, from a fire's to an office's
   // What the lamps under its floors make of a garden's leaves by night: some are left dark, some lit for the people and some for the plants.
@@ -259,8 +261,8 @@ const FRAGMENT = /* glsl */ `
       float lit = mix(part_, mix(0.035, 0.4 + 1.5 * sq(fract(room * 57.0)), step(1.0 - part_, room)) * (0.75 + 0.5 * hash12(id + 0.5)), near);
       vec3 tint = lampTint(mix(0.35 + 0.3 * fract(own * 17.0), fract(room * 13.0), near));
       // Behind the glass: a dark room, and blinds let down as far as whoever lives there likes them; no two windows alike
-      float drawn_ = fract(room * 31.7), blind = mix(0.2, (1.0 - step(0.6, drawn_)) * edge(half_.y * (1.0 - 3.2 * drawn_) - (c0.y - mid0.y), py), near);
-      vec3 pane = mix(vec3(0.03, 0.036, 0.042), vec3(0.5, 0.45, 0.35) * mix(0.25, 1.0, sunny * step(0.02, sn)), blind * 0.8);
+      float drawn_ = fract(room * 31.7), blind = mix(0.13, (1.0 - step(0.42, drawn_)) * edge(half_.y * (1.0 - 4.4 * drawn_) - (c0.y - mid0.y), py), near);
+      vec3 pane = mix(vec3(0.03, 0.036, 0.042), mix(vec3(0.3, 0.26, 0.19), 0.5 * vStone, 0.5) * mix(0.35, 1.0, sunny * step(0.02, sn)), blind * 0.75);
       if (style > 0.5 && style < 1.5) {                                                            // the galleries' tubs
         float tub = edge(c0.y - mid0.y + half_.y - 0.9 - 0.7 * vnoise(vec2(u * 1.3, id.y * 7.1)), py + 0.1);
         pane = mix(pane, CLIMBER * (0.7 + 1.0 * leaves(vec2(u, h) * 2.1)), mix(0.3, tub, near));
@@ -280,7 +282,7 @@ const FRAGMENT = /* glsl */ `
         lit = 0.0;
       }
       if (style > 5.5) { pane = vec3(0.045, 0.054, 0.062); blind = 0.0; }
-      if (style > 6.5) { lit = 0.35 + 0.3 * fract(room * 57.0); tint = vec3(1.05, 1.0, 0.86); }
+      if (style > 6.5) { lit = mix(0.17, 0.05 + step(0.66, room) * (0.25 + 0.5 * fract(room * 57.0)), near); tint = vec3(1.1, 0.88, 0.6); }
       emit += tint * g * lit * on * 1.55 * (1.0 - 0.55 * blind);
       emit += lampTint(0.4) * (1.0 - g) * busy * night * 0.05 * step(style, 4.5);                  // what the windows give the stone round them
       albedo = mix(wall, pane, g);
@@ -309,7 +311,7 @@ const FRAGMENT = /* glsl */ `
         emit = mix(emit, vec3(1.0, 0.84, 0.62) * mix(0.05, 0.34, night) * (1.0 - bars_), in_) + vec3(1.0, 0.84, 0.62) * car * 4.0;
         glass = mix(glass, 1.0 - bars_, in_);
       }
-      if (style > 6.5) emit += vec3(0.72, 0.84, 1.0) * edge(abs(abs(vU) - w + 4.6) - 0.55, px) * step(FOOT + 14.0, h) * mix(0.5, 5.0, night) * min(1.0, 1.1 / px);
+      if (style > 6.5) emit += vec3(0.72, 0.84, 1.0) * edge(abs(abs(vU) - w + 4.6) - 0.55, px) * step(FOOT + 14.0, h) * mix(0.5, 3.2, night) * min(1.0, 1.1 / px);
       if (vCell.y > 250.0 && style < 5.5) emit += vec3(0.62, 0.78, 1.0) * edge(abs(h - top + 0.8) - 0.4, py) * night * 1.6 * min(1.0, 0.8 / py);   // the tall ones' brows
 
       // The shadow of the block beside it, where that stands further out: the way to the Sun from here, out through the
