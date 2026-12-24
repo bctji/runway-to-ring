@@ -35,6 +35,7 @@ enum class Call : int {
     Waveoff,        // oc_autoland_waveoff
     RingWind,       // oc_ring_wind: the wind over the open Ring's floor: the seed, the strength
     Guard,          // oc_guard: 1 on, 0 off
+    Hands,          // oc_hands: OC_HANDS_*, what a person's stick asks for
     Count
 };
 

@@ -108,7 +108,7 @@ void frameRatesMakeOneFlight() {
         }
         const Tape t = parsed(g.tape());
         std::printf("  %-36s %6d frames, %zu marks, at step 36000 %08x\n", NAMES[kind], frames, t.marks.size(), t.marks.size() > 11 ? t.marks[11].hash : 0);
-        CHECK(t.marks.size() == 12 && t.rows.size() == 2 && t.rows[1].what.call == Call::Guard && t.rows[1].at == 0, "%zu marks and %zu rows", t.marks.size(), t.rows.size());   // nobody touched it: the start, and the guard asked for with it
+        CHECK(t.marks.size() == 12 && t.rows.size() == 3 && t.rows[1].what.call == Call::Guard && t.rows[2].what.call == Call::Hands && t.rows[2].at == 0, "%zu marks and %zu rows", t.marks.size(), t.rows.size());   // nobody touched it: the start, and the guard and free hands asked for with it
         if (kind == 0) first = t;
         else CHECK(sameMarks(first, t), "the flight at %s is another", NAMES[kind]);
     }
