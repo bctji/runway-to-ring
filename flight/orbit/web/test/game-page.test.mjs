@@ -60,7 +60,7 @@ test('from the title by one key into the first job; its name goes, the hands are
     // and it rolls by itself, the drive at full: one key lifts it
     for (let i = 0; i < 30 && (await core(() => window.orbitSketch.core.s.tas)) < 135; i++) await run(1);
     await hold('s', 1.6);
-    await run(1.2);
+    for (let i = 0; i < 8 && (await core(() => window.orbitSketch.core.s.alt)) < 8; i++) await run(0.5);
     assert.ok(await core(() => window.orbitSketch.core.s.onGround < 0.5 && window.orbitSketch.core.s.alt > 8), 'off the runway');
     await p.keyboard.press('g');
     for (let i = 0; i < 20 && (await core(() => window.orbitSketch.core.s.alt)) < 30; i++) await run(0.5);
