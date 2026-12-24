@@ -360,7 +360,7 @@ function listen(ctx, owned) {
   i.byGap = by.gap; i.byPast = by.past; i.byPan = by.pan;
   if (!st.range && st.range !== null) st.range = Range.of(ctx.core.m, ctx.START);
   const v = st.valley, near = !owned && st.range && s.alt < 5000 ? st.range.at(s.lat, s.lon, s.alt, ctx.camera && ctx.camera.matrixWorldInverse ? ctx.camera.matrixWorldInverse.elements : null, v) : Object.assign(v, newValley());
-  i.valley = near.closed; i.valleyLeft = near.left; i.valleyRight = near.right; i.valleyPan = near.pan; i.river = near.river; i.riverPan = near.riverPan;
+  i.valley = near.closed; i.valleyLeft = near.left; i.valleyRight = near.right; i.valleyPan = near.pan; i.river = near.river; i.riverPan = near.riverPan; i.cataract = near.falls; i.cataractPan = near.fallsPan;
   if (!idle) {   // the Gulf moves with the flight's time
     const sea = seaHeard(owned ? null : ctx.core.sea, ctx.core.rig || null, dt, st.sea);
     i.sea = sea.on ? 1 : 0; i.swash = sea.swash; i.drain = sea.drain; i.dread = sea.dread; i.dreadHz = sea.dreadHz; i.hill = sea.hill; i.hillOpen = sea.open;
@@ -444,6 +444,7 @@ function play(ctx, owned) {
   if (i.sea > 0.5) e.openSea();
   if (i.valley > 0) e.openValley();
   if (i.river > 0.01) e.openRiver();
+  if (i.cataract > 0.005) e.openFalls();
   bakeSoon();
   const now = st.ac.currentTime;   // read when whatever had to be built is built: a moment is for now, not for before it
   e.apply(mix(i, st.mix), now);

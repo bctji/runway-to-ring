@@ -14,12 +14,12 @@ import { GULF } from './sea-level.js';
 import { RANGE_AT } from './sound-range.js';
 
 // The places. from, until: m, the first mark and the last, each half as far as the one before; out: m, how far one must have been for there to be another way in; came: and for
-// there to be a homecoming; path: the chords on the way, and the last hangs; lat, lon, up: where it is, if not on the runway (home) or wherever the core has it (the Ring).
+// there to be a homecoming; path: the chords on the way, and the last hangs; lat, lon, up: where it is, m over the sphere, if not on the runway (home) or wherever the core has it (the Ring, the pass).
 export const PLACES = {
   home: { from: 1024e3, until: 8e3, out: 40e3, came: 5e3, path: ['Em', 'C', 'Am', 'D'] },
   ring: { from: 2048e3, until: 125, out: 20e3, came: 1e3, path: ['Em', 'Bm', 'C', 'Am', 'D'] },
   gulf: { from: 256e3, until: 1e3, out: 20e3, came: 2e3, path: ['Am', 'Em', 'D'], lat: GULF.lat, lon: GULF.lon, up: 40 },
-  pass: { from: 512e3, until: 2e3, out: 15e3, came: 10e3, path: ['Bm', 'Em', 'Am', 'D'], lat: RANGE_AT.lat, lon: RANGE_AT.lon, x: -5767, y: -83, up: 2321 },   // the highest place of the Way; a test asks the core
+  pass: { from: 512e3, until: 2e3, out: 15e3, came: 10e3, path: ['Bm', 'Em', 'Am', 'D'], lat: RANGE_AT.lat, lon: RANGE_AT.lon },   // the highest place of the Way through the mountains, by the core (survey)
 };
 const mark = (p, j) => p.from / 2 ** j;
 export const marks = (p) => Math.round(Math.log2(p.from / p.until)) + 1;
@@ -44,19 +44,19 @@ export class Nearing {
   // site: { lat, lon } of the start, whose axes the core's places are told in.
   constructor(site, seed = 0x2e1f) {
     this.seed = seed;
-    const A = siteAxes(site.lat, site.lon);
-    this.at = {};
-    for (const [name, p] of Object.entries(PLACES)) {
-      const o = [0, 0, 0];
-      if (p.lat !== undefined) {
-        const P = siteAxes(p.lat, p.lon), x = (p.x || 0) / RE, y = (p.y || 0) / RE, z = Math.sqrt(1 - x * x - y * y), e = [0, 1, 2].map((k) => (RE + p.up) * (P.up[k] * z + P.east[k] * x + P.north[k] * y));
-        o[0] = dot(e, A.east); o[1] = dot(e, A.north); o[2] = dot(e, A.up) - RE;
-      }
-      this.at[name] = o;
-    }
+    this.site = siteAxes(site.lat, site.lon);
+    this.at = { home: [0, 0, 0], ring: [0, 0, 0], gulf: this.sited(PLACES.gulf, 0, 0, PLACES.gulf.up), pass: [NaN, NaN, NaN] };
     this.due = { what: '', place: '', mark: -1, seconds: 0, pan: 0 };
     this.again();
   }
+
+  // Where something is that lies x m east and y north of a place's lat and lon, `up` m over the sphere: site axes, m.
+  sited(p, x, y, up) {
+    const P = siteAxes(p.lat, p.lon), a = x / RE, b = y / RE, z = Math.sqrt(1 - a * a - b * b), e = [0, 1, 2].map((k) => (RE + up) * (P.up[k] * z + P.east[k] * a + P.north[k] * b));
+    return [dot(e, this.site.east), dot(e, this.site.north), dot(e, this.site.up) - RE];
+  }
+  // The mountains' pass, from the Way the core has through them (sound-range.js, Range), or null where it has none.
+  survey(range) { if (range) this.at.pass = this.sited(PLACES.pass, ...range.top()); }
 
   again() {
     this.composer = new Composer(this.seed);
