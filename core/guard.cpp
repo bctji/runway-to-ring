@@ -287,7 +287,7 @@ Q turnedBy(V3 turn) {   // and back
 V3 placeOf(const Sky& a, V3 at) { return a.at + a.x * at.x + a.y * at.y + a.z * at.z; }
 V3 wayOf(const Sky& a, V3 way) { return a.x * way.x + a.y * way.y + a.z * way.z; }
 
-double hillUnder(const Sky& a, V3 at, double later) { return groundHeight(a.place + a.east * at.x + a.north * at.y, a.t + later); }   // m over the sphere, so many s after the look began
+double hillUnder(const Sky& a, V3 at, double later) { return groundKept(a.place + a.east * at.x + a.north * at.y, a.t + later); }   // m over the sphere, so many s after the look began
 
 // How steep its way has to be from here to pass over what stands in it.
 double needOf(const Ride& b, const Sky& a, double later) {
@@ -678,7 +678,7 @@ Sky skyOf(const State& s, const Local& L) {
     const double within = NEAR + NEAR_S * L.tas;
     a.town = townAbout(a.at, within);
     a.t = timeOf(s);
-    a.hills = groundHilly(a.place, within);
+    a.hills = groundHilly(a.place, within, a.t);
     a.most = a.hills ? groundMost(a.place, within) : 0;
     a.level = groundLevel(a.place, within);
     a.water = a.level > 0;
