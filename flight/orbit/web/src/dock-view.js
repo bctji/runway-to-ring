@@ -102,7 +102,8 @@ function probe() {
 // The reticle, drawn on the HUD's own canvas from dock-hud.js's layout, centred at cx, cy with radius R.
 const GREEN = '#6fe08a', AMBER = '#ffb35c', INK = 'rgba(232, 238, 244, 0.85)', FAINT = 'rgba(232, 238, 244, 0.28)', CYAN = '#7cc7ff';
 
-function drawReticle(g, cx, cy, R, d) {
+// beside: the numbers to its right, over the window: under it, where a phone has them, they lay on the cockpit's own instrument.
+function drawReticle(g, cx, cy, R, d, beside = false) {
   const L = reticle(d, R);
   const line = (x0, y0, x1, y1) => { g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); };
   const circle = (x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.stroke(); };
@@ -155,13 +156,13 @@ function drawReticle(g, cx, cy, R, d) {
     [`key ${fmtSigned(d.roll, 1)}°   spin ${fmtSigned(d.rollRate, 2)}°/s`, L.ok.roll && L.ok.rollRate],
   ];
   g.font = '600 13px ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace';
-  const wide = Math.max(...rows.map(([t]) => g.measureText(t).width)) + 18, top = R + 16;
+  const wide = Math.max(...rows.map(([t]) => g.measureText(t).width)) + 18, tall = rows.length * 18 + 10, top = beside ? -tall / 2 : R + 16, mid = beside ? R + 26 + wide / 2 : 0;
   g.shadowBlur = 0;
   g.fillStyle = 'rgba(6, 10, 16, 0.6)';
-  g.fillRect(-wide / 2, top, wide, rows.length * 18 + 10);
+  g.fillRect(mid - wide / 2, top, wide, tall);
   g.textAlign = 'center';
   g.textBaseline = 'top';
-  rows.forEach(([t, ok], i) => { g.fillStyle = ok ? INK : AMBER; g.fillText(t, 0, top + 6 + i * 18); });
+  rows.forEach(([t, ok], i) => { g.fillStyle = ok ? INK : AMBER; g.fillText(t, mid, top + 6 + i * 18); });
   g.restore();
 }
 
@@ -241,7 +242,8 @@ export const dock = {
     aim.project(ctx.camera);
     const onScreen = ahead.z < -1 && Math.abs(aim.x) < 0.75 && Math.abs(aim.y) < 0.75;
     const cx = onScreen ? ((aim.x + 1) / 2) * w : w / 2, cy = onScreen ? ((1 - aim.y) / 2) * h : h * 0.45;
-    drawReticle(this.g, cx, cy, Math.max(70, Math.min(170, Math.min(w, h) * 0.2)), d);
+    const R = Math.max(70, Math.min(170, Math.min(w, h) * 0.2));
+    drawReticle(this.g, cx, cy, R, d, cx + R + 270 < w - (this.touch ? 0 : 214));   // 214: the buttons down the side
     this.drawn = true;
   },
 

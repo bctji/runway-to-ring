@@ -124,7 +124,8 @@ export function dockedText(d, touch = false) {
 // The status line while the crew docks, while docked or captured, while a pilot flies the port hold near
 // it, and after a crash on the Ring; null leaves the flight's own line.
 export function dockStatus(s, d, touch = false) {
-  const k = touch ? { take: 'CREW: take the controls', reset: 'RESTART' } : { take: 'Space: take the controls', reset: 'Backspace' };
+  // the crew's docking takes minutes, five of them over the last 300 m: time faster is offered with the controls
+  const k = touch ? { take: 'CREW: take the controls · TIME +: faster', reset: 'RESTART' } : { take: 'Space: take the controls · .: faster', reset: 'Backspace' };
   const phase = round(d.phase), auto = round(s.auto);
   if (s.crashed > 0) return d.hit > 0 ? { line: `CRASHED · ${hitText(d)}`, hint: `${k.reset} to start again` } : null;
   if (phase === DPH.docked) return { line: 'DOCKED AT THE HUB · turning with the Ring', hint: dockedKeys(touch) };

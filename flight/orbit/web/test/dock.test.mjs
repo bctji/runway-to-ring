@@ -163,6 +163,9 @@ test('the status line follows the docking: the crew\'s phases, captured, docked,
   assert.equal(dockStatus(crew, { ...D, phase: DPH.transfer }).line, 'DOCKING · 24.3 km to the hold point');
   assert.equal(dockStatus(crew, { ...near, phase: DPH.align }).line, 'DOCKING · LINING UP · key +0.4°, spin +0.01°/s');
   assert.equal(dockStatus(crew, { ...near, phase: DPH.close }).line, 'DOCKING · CLOSING · 42.2 m, closing 1.00 m/s');
+  // five minutes for the last three hundred metres: the line says how to have them faster, as the autoland's does
+  assert.equal(dockStatus(crew, { ...near, phase: DPH.close }).hint, 'Space: take the controls · .: faster');
+  assert.equal(dockStatus(crew, { ...near, phase: DPH.close }, true).hint, 'CREW: take the controls · TIME +: faster');
   assert.match(dockStatus(crew, { ...near, phase: DPH.close }).hint, /^Space/);
   assert.equal(dockStatus(S, { ...D, docked: 1, phase: DPH.captured }).line, 'CAPTURED · the latches draw the craft in');
   const docked = dockStatus({ ...S, auto: AUTO.off }, { ...D, docked: 1, phase: DPH.docked }, true);
