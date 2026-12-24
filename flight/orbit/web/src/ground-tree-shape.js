@@ -136,14 +136,14 @@ export function growClump(name, seed = 5) {
 
 // How wide a leaf is at t of its length, 0 its stalk's end to 1 its tip, half its width over its length
 const LEAF = {
-  oak: { wide: 0.3, long: 0.085, n: 420, at: (t) => Math.pow(Math.sin(Math.PI * Math.pow(t, 0.75)), 0.7) * (0.76 + 0.24 * Math.cos(t * 26)) },
-  lime: { wide: 0.42, long: 0.07, n: 520, at: (t) => Math.pow(Math.sin(Math.PI * Math.pow(t, 0.5)), 0.8) },
-  poplar: { wide: 0.44, long: 0.06, n: 620, at: (t) => Math.min(1, t * 3.4) * Math.pow(1 - t, 0.8) * 1.15 },
+  oak: { wide: 0.3, long: 0.058, n: 760, at: (t) => Math.pow(Math.sin(Math.PI * Math.pow(t, 0.75)), 0.7) * (0.76 + 0.24 * Math.cos(t * 26)) },
+  lime: { wide: 0.42, long: 0.05, n: 800, at: (t) => Math.pow(Math.sin(Math.PI * Math.pow(t, 0.5)), 0.8) },
+  poplar: { wide: 0.44, long: 0.046, n: 820, at: (t) => Math.min(1, t * 3.4) * Math.pow(1 - t, 0.8) * 1.15 },
   pine: { needles: true, n: 120, long: 0.24 },
-  birch: { wide: 0.38, long: 0.052, n: 600, at: (t) => Math.min(1, t * 3.4) * (1 - t) * 1.25 },
+  birch: { wide: 0.38, long: 0.042, n: 800, at: (t) => Math.min(1, t * 3.4) * (1 - t) * 1.25 },
   blossom: { petals: true, n: 150, long: 0.052, twigs: 9 },
-  willow: { wide: 0.1, long: 0.12, n: 480, at: (t) => Math.sin(Math.PI * Math.pow(t, 0.8)) },
-  shrub: { wide: 0.36, long: 0.055, n: 700, at: (t) => Math.pow(Math.sin(Math.PI * Math.pow(t, 0.8)), 0.7) },
+  willow: { wide: 0.1, long: 0.1, n: 640, at: (t) => Math.sin(Math.PI * Math.pow(t, 0.8)) },
+  shrub: { wide: 0.36, long: 0.044, n: 980, at: (t) => Math.pow(Math.sin(Math.PI * Math.pow(t, 0.8)), 0.7) },
   reed: { blades: 46, long: 0.98, wide: 0.0085, heads: 7 },
   ivy: { wide: 0.5, long: 0.075, n: 460, at: (t) => Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(t, 0.55))), 0.75) * (0.8 + 0.2 * Math.cos(t * 14)) },   // five blunt points
   grass: { blades: 64, long: 0.95, wide: 0.007, heads: 0 },
@@ -210,9 +210,16 @@ export function paintLeaves(size = 256, seed = 77) {
         if (L.green) leaf(x - 0.008, y, 0, 0.016, (t) => Math.sqrt(Math.max(0, 1 - (2 * t - 1) ** 2)), 0.5, 1.4, 0.45);   // its eye
       }
     } else {
-      const twigs = name === 'willow' ? 9 : 11;
-      const T = Array.from({ length: twigs }, (_, q) => (name === 'willow' ? { x: 0.08 + 0.1 * q + 0.04 * r(), y: 0.99, a: -Math.PI / 2 + (r() - 0.5) * 0.14, l: 0.7 + 0.26 * r() } : { x: 0.5 + 0.2 * (r() - 0.5), y: 0.5 + 0.2 * (r() - 0.5), a: (q / twigs) * 6.283 + r() * 0.8, l: 0.25 + 0.2 * r() }));
-      for (const t of T) twig(t.x, t.y, t.x + Math.cos(t.a) * t.l, t.y + Math.sin(t.a) * t.l, 0.0035);
+      // a spray of twigs, each parting into four or five, so that a card's outline is leaves and not a few great bunches of them
+      const T = [];
+      if (name === 'willow') for (let q = 0; q < 9; q++) T.push({ x: 0.08 + 0.1 * q + 0.04 * r(), y: 0.99, a: -Math.PI / 2 + (r() - 0.5) * 0.14, l: 0.7 + 0.26 * r() });
+      else for (let q = 0; q < 8; q++) {
+        const a = (q / 8) * 6.283 + r() * 0.7, l = 0.2 + 0.16 * r(), x = 0.5 + 0.1 * (r() - 0.5), y = 0.5 + 0.1 * (r() - 0.5);
+        T.push({ x, y, a, l });
+        for (let e = 0, m = 3 + Math.floor(2.5 * r()); e < m; e++) { const u = 0.25 + (0.75 * (e + r())) / m, b = a + (e % 2 ? 1 : -1) * (0.35 + 0.55 * r()); T.push({ x: x + Math.cos(a) * l * u, y: y + Math.sin(a) * l * u, a: b, l: Math.min(0.1 + 0.13 * r(), 0.475 - Math.hypot(x + Math.cos(a) * l * u - 0.5, y + Math.sin(a) * l * u - 0.5) + 0.03) }); }
+      }
+      const twigs = T.length;
+      for (const t of T) twig(t.x, t.y, t.x + Math.cos(t.a) * t.l, t.y + Math.sin(t.a) * t.l, 0.0032);
       for (let i = 0; i < L.n; i++) {   // leaves off the twigs, either side by turns, the last ones over the first
         const t = T[i % twigs], u = Math.sqrt(r()) * 0.98, side = i % 2 ? 1 : -1, x = t.x + Math.cos(t.a) * t.l * u, y = t.y + Math.sin(t.a) * t.l * u;
         leaf(x, y, t.a + side * (name === 'willow' ? 0.35 : 0.9) * (0.6 + 0.7 * r()), L.long * (0.75 + 0.5 * r()), L.at, L.wide, 0.72 + 0.62 * (i / L.n) * (0.6 + 0.8 * r()), r());

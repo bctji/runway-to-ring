@@ -202,6 +202,7 @@ const FOAM_FRAGMENT = /* glsl */ `
   varying vec3 vPos;
   varying vec4 vAt;
   void main() {
+    if (uNearM.w > 0.0 && vAt.z > 0.5 && distance(vPos, uNear) < uNearM.w + 6.0) discard;   // a fall by someone on foot: ground-falls.js has it
     vec3 up = upAt(vPos);
     float vis = sunReach(vPos, EDGE), a;
     if (vAt.z < 0.5) {

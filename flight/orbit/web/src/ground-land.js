@@ -383,13 +383,17 @@ const FRAGMENT = /* glsl */ `
       vec2 a = vec2(g.y, -g.x), q = vec2(W.x, W.y);
       int kind = ${MAT.gravel};
       float line = 0.0;
-      if (W.z > 4.5) kind = ${MAT.flags};
+      if (W.z > 4.5) {                                          // a quay: flags, a band of setts along each side of it, and one across it every dozen metres
+        float across_ = abs(fract(q.x / 12.0 + 0.5) - 0.5) * 12.0 - 0.45, along_ = abs(edge - 2.1) - 0.55, band = min(max(across_, -edge + 2.1), along_);
+        kind = band < 0.0 ? ${MAT.setts} : ${MAT.flags};
+        line = 1.0 - smoothstep(0.02, 0.05 + 0.5 * foot, abs(band));
+        line *= 1.0 - smoothstep(0.05, 0.4, foot);
+      }
       else if (W.z > 3.5) { kind = edge < 1.35 ? ${MAT.flags} : ${MAT.setts}; line = 1.0 - smoothstep(0.02, 0.05, abs(edge - 1.35)); }
-      else if (W.z < 1.5) kind = ${MAT.soil};
-      float trod = exp(-pow(W.y / max(W.w * 0.62, 0.5), 2.0));    // worn paler along the middle, where people go
+            float trod = exp(-pow(W.y / max(W.w * 0.62, 0.5), 2.0));    // worn paler along the middle, where people go
       vec4 P = stuffAt(kind, q), N = reliefAt(kind, q);
       vec3 way = P.rgb * (0.86 + 0.2 * big + 0.12 * trod) * (0.9 + 0.2 * mid);
-      if (kind == ${MAT.soil}) way = P.rgb * vec3(1.55, 1.4, 1.2);
+      if (W.z < 1.5) way *= vec3(0.74, 0.6, 0.46);                // a trail: trodden earth
       way *= 1.0 - 0.5 * line;
       // moss and grass in the joints toward the edges, and where it is always shaded
       float grown = (1.0 - smoothstep(0.05, 0.55, edge)) * 0.8 + (1.0 - smoothstep(0.45, 0.85, O.r)) * 0.35;

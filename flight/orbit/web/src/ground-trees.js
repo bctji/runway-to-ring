@@ -131,7 +131,7 @@ const FRAGMENT = /* glsl */ `
       float night = dusk(vis, dot(up, uSun));
       if (night > 0.02) colour += leaf * uGlow * night * 1.6 * (lampAt(vPos, vec3(0.0)) + 0.02) * (1.15 - 0.6 * open_);   // lamps stand under the crowns, and light them from below
       vec3 flat_ = normalize(cross(dFdx(vPos), dFdy(vPos)));
-      if (sun > 0.0) colour += uSunLight * sun * glint(dot(flat_, v) < 0.0 ? -flat_ : flat_, v, 0.45, 0.04) * 0.35 * (1.0 - t.b);
+      if (sun > 0.0) colour += uSunLight * sun * min(glint(dot(flat_, v) < 0.0 ? -flat_ : flat_, v, 0.5, 0.04), 0.35) * 0.22 * (1.0 - t.b) * t.r;
   #endif
     }
   #if TIER < 2
