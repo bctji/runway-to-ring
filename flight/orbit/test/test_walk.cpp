@@ -1097,9 +1097,9 @@ void thinAir() {
     for (int i = 0; i < 9000 && get(OC_WALK_CLIMBING) == 2; ++i) { oc_walk_step(1); lowest = get(OC_WALK_H); }
     std::printf("  the breath starts to go %.1f m up (%.0f kPa at the head); the hands stop at %.1f m (%.1f kPa), and bring the walker down %.0f s later\n", thin, OC_WALK_BREATH_PA / 1000,
                 stopped, [&] { double a[OC_AIR_FIELDS]; oc_ring_air(stopped + OC_WALK_EYE_M, 0, a); return a[OC_AIR_PRESSURE] / 1000; }(), down - tTop);
-    CHECK(thin > OC_AIR_PLATEAU_M && thin < 36, "good air to %.1f m", thin);
+    CHECK(thin > 30 && thin < 36, "good air to %.1f m", thin);
     CHECK(stopped > 40 && stopped < OC_WALK_MAST_M - 1.9 && std::fabs(stopped - top) < 0.05, "the hands stopped at %.2f m, the highest was %.2f", stopped, top);
-    CHECK(least == 0 && down > tTop && lowest < OC_AIR_PLATEAU_M + 5 && get(OC_WALK_BREATH) > OC_WALK_BREATH_HANDS, "and brought them down to %.1f m, breath %.2f", lowest, get(OC_WALK_BREATH));
+    CHECK(least == 0 && down > tTop && lowest < 35 && get(OC_WALK_BREATH) > OC_WALK_BREATH_HANDS, "and brought them down to %.1f m, breath %.2f", lowest, get(OC_WALK_BREATH));
     CHECK(get(OC_WALK_CLIMBING) != 0 && finite(), "still on the ladder, holding forward");
     still();
     oc_walk_controls(-1, 0, AXIS, 0, 0, 0, 0);

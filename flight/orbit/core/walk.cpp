@@ -1099,7 +1099,7 @@ void stepOnce() {
     else ballStep();
     if (w.open) {
         breathe();
-        if (w.breath <= 0 && !w.climb && w.ground && inOpen() && w.groundH > OC_AIR_PLATEAU_M) { mount(); w.climb = 2; }   // off a grating too: down to air
+        if (w.breath <= 0 && !w.climb && w.ground && inOpen() && headPressure() < OC_WALK_BREATH_PA) { mount(); w.climb = 2; }   // off a grating too: down to air
     }
     ++w.n;
 }
