@@ -42,6 +42,16 @@ export class FrameCopy {
     }
     if (!this.target) this.target = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false });
     if (this.target.width !== w || this.target.height !== h) this.target.setSize(w, h);
+    this.prepare();
+    this.quad.material.uniforms.t.value = pipeline.target.texture;
+    renderer.setRenderTarget(this.target);
+    renderer.render(this.scene, this.eye);
+    renderer.setRenderTarget(pipeline.target);
+    return this.target.texture;
+  }
+
+  // The pass it copies by, where there is a target to copy; and that for warm.js: [scene, camera].
+  prepare() {
     if (!this.quad) {
       this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
         uniforms: { t: { value: null } }, depthTest: false, depthWrite: false, toneMapped: false,
@@ -53,12 +63,8 @@ export class FrameCopy {
       this.scene.add(this.quad);
       this.eye = new THREE.Camera();
     }
-    this.quad.material.uniforms.t.value = pipeline.target.texture;
-    renderer.setRenderTarget(this.target);
-    renderer.render(this.scene, this.eye);
-    renderer.setRenderTarget(pipeline.target);
-    return this.target.texture;
   }
+  asides(pipeline) { if (!pipeline.target) return []; this.prepare(); return [[this.scene, this.eye]]; }
 
   dispose() { this.canvas?.dispose(); this.target?.dispose(); this.canvas = this.target = null; }
 }

@@ -21,6 +21,7 @@ import {
 import { FrameCopy, Fronts, Ground, GroundLine, LINE_N, Ripple, Struck, Vapour } from './boom-draw.js';
 import { BoomSound } from './boom-sound.js';
 import { fmtDistance } from './hud.js';
+import { inSteps } from './warm.js';
 import { RE, add, cross, dot, heightOf, latLonOf, length, scale, siteAxes, sub, three, unit } from './frames.js';
 
 const GROUND_VIEW = 'from the ground';
@@ -68,6 +69,7 @@ export const boom = {
     ctx.boom = this;   // for the page's other parts and its tests
     this.flown = new Flown();
     this.sound = new BoomSound(ctx);
+    this.making = inSteps((c) => this.make(c));
     this.forget();
     const style = document.createElement('style');
     style.textContent = CSS;
@@ -90,18 +92,22 @@ export const boom = {
     this.sound?.forget();
   },
 
-  // Three.js's things, made the first time they are wanted, so that the page starts no slower for them.
-  things(ctx) {
-    if (this.fronts) return;
+  // Three.js's things: made while there is time, a step a frame (features.js, ahead), or the first time they are wanted, so that the
+  // page starts no slower for them.
+  ahead(ctx) { return this.making.ahead(ctx); },
+  things(ctx) { this.making.now(ctx); },
+  *make(ctx) {
     const steps = { low: 16, medium: 24, high: 36, ultra: 48 }[ctx.quality.name] || 16, fine = ctx.quality.name === 'low';
-    this.copy = new FrameCopy();
-    this.fronts = new Fronts(fine ? { rings: 34, around: 41 } : {});
-    this.ripple = new Ripple();
-    this.vapour = new Vapour(steps);
-    this.ground = new Ground();
-    this.line = new GroundLine();
-    this.struck = new Struck();
-    ctx.near.add(this.vapour.mesh, this.ground.mesh, this.line.mesh, this.struck.group);
+    const copy = new FrameCopy(), fronts = new Fronts(fine ? { rings: 34, around: 41 } : {}), ripple = new Ripple();
+    yield;
+    const vapour = new Vapour(steps);
+    yield;
+    const ground = new Ground();
+    yield;
+    const line = new GroundLine(), struck = new Struck();
+    Object.assign(this, { copy, fronts, ripple, vapour, ground, line, struck });   // all of them or none, for whoever looks
+    ctx.near.add(vapour.mesh, ground.mesh, line.mesh, struck.group);
+    ctx.warmer?.also([...copy.asides(ctx.pipeline), [fronts.scene, ctx.camera, !ctx.pipeline.target], [ripple.scene, ctx.camera, !ctx.pipeline.target]]);
   },
 
   command(c, ctx) {

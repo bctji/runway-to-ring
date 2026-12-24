@@ -125,6 +125,13 @@ export const fx = {
     this.parts = null;
   },
 
+  // What is looked through asks for the craft's depth first, which is a pass of its own.
+  ahead(ctx) {
+    if (this.told === this.depth || !(ctx.quality.craft.detail > 0)) return null;
+    this.told = this.depth;
+    return (function* (depth) { ctx.warmer.also(depth.asides(ctx.craft)); yield; })(this.depth);
+  },
+
   update(ctx) {
     if (this.tier !== ctx.quality) this.build(ctx);
     const { core, craft } = ctx, s = core.s, t = s.t, p = this.parts, lt = this.last;

@@ -165,6 +165,9 @@ const grown = new Array(CELLS);
 export const planted = (i) => grown[i] !== undefined;
 export const treesIn = (i) => grown[i] || (grown[i] = grow(i));
 
+// Every cell planted, a few at a time, for who will want them all (plant) and has time now.
+export function* planting(few = 2) { for (let i = 0, n = 0; i < CELLS; i++) if (!planted(i)) { treesIn(i); if (++n % few === 0) yield; } }
+
 // The whole Ring's at once, for who wants them so: data as treesIn has it, cell after cell, and from, where each begins.
 let all = null;
 export function plant() {

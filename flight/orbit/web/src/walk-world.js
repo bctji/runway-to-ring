@@ -23,6 +23,7 @@ const HOUSING = WALK.carTall + WALK.shaftWall;
 const SPOKE = RING.spoke / 2;
 const WATER = -1.4;                   // the canal's water: h below the floor (chosen)
 const RIBS = 1200;                    // the roof's ribs round the ring: one every 24.6 m (chosen)
+const WORK_MS = 5;                    // of a frame on foot, for the near world where it is not whole yet
 const DECK_INNER = 470;               // the deck's markings are laid out from here, as ring.js paints them (ring-plan.js's INNER)
 const f = (x) => Number(x).toFixed(4);   // a number as GLSL reads a float
 
@@ -1000,7 +1001,25 @@ export class WalkWorld {
     const q = NEAR_TIERS[this.tier];
     if (this.low && (this.tier !== 'low' || this.low.open !== ring.open)) { this.low.dispose(); this.low = null; }
     if (!this.low && this.tier === 'low' && ring.open) this.low = new LowLand(ring.open);
-    if (!this.near && q && ring.open && this.ctx.pipeline && this.ctx.pipeline.canFloat) this.near = new NearWorld(this.scene, this.ctx, q, ring.open);
+    if (this.begun && (this.begun.far !== ring.open || this.begun.q !== q)) { this.begun.dispose(); this.begun = null; }   // begun for another tier's
+    if (!this.near && this.hasNear()) {
+      const near = this.begun ||= new NearWorld(this.scene, this.ctx, q, ring.open);
+      // Somebody who gets out before it was made on the way here walks through the land as it is drawn from the air, for the second or
+      // two that it still takes, a few milliseconds of each frame: the picture does not stand still for it.
+      if (this.ctx.ahead ? !near.work(WORK_MS) || !this.ctx.warmer.whole([near.group, ...near.asides().map(([scene]) => scene)]) : !near.finish()) return;
+      near.group.visible = true;
+      this.near = near;
+      this.begun = null;
+      this.jumped = true;
+    }
+  }
+  hasNear() { const ring = this.ctx.ring; return Boolean(this.open && NEAR_TIERS[this.tier] && ring && ring.open && this.ctx.pipeline && this.ctx.pipeline.canFloat); }
+
+  // The near world made ahead of a walk, a step at a time: some seconds of it, which would stand between a key and the first step.
+  *nearAhead() {
+    if (this.near || !this.hasNear()) return;
+    const near = this.begun ||= new NearWorld(this.scene, this.ctx, NEAR_TIERS[this.tier], this.ctx.ring.open);
+    while (this.begun === near && !near.work()) yield;   // or taken over by the walk itself, or let go
   }
 
   // What a frame needs before its own passes, the camera being where it will be drawn from: what stands near built and
@@ -1037,7 +1056,8 @@ export class WalkWorld {
     if (this.low) this.low.dispose();
     this.low = null;
     if (this.near) this.near.dispose();
-    this.near = null;
+    if (this.begun) this.begun.dispose();
+    this.near = this.begun = null;
     this.scene.traverse((o) => { if (o.geometry && !(this.ctx.ring && within(o, this.ctx.ring.group))) o.geometry.dispose(); });
     for (const m of Object.values(this.mats)) m.dispose();
   }
@@ -1050,6 +1070,7 @@ export class WalkWorld {
   // settings: a graphics tier's (quality.js); the walk takes its name. Rebuilds the shaders when it changes.
   setQuality(settings) {
     const name = settings && WALK_TIERS[settings.name] ? settings.name : 'medium';
+    this.scene.userData.shadows(Boolean(settings && settings.shadowMap > 0));
     if (name === this.tier) return;
     this.tier = name;
     const t = WALK_TIERS[name];

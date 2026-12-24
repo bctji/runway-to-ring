@@ -13,44 +13,60 @@
 
 import * as THREE from 'three';
 
-const quiet = () => {};
+const quiet = () => {}, CAST = [THREE.BackSide, THREE.FrontSide, THREE.DoubleSide];   // the side of a thing that throws its shadow, by the side that is drawn
 export const WARM = {
   ahead: 6,          // shaders asked for and not yet there, at most: the browser compiles on its other threads, and those are few
   lookMs: 700,       // how often the scenes are gone through for things not seen yet
   spareMs: 3,        // a frame's time for this: past it, no second thing
+  hastyMs: 4,        // and for what comes into sight unasked for
   tiredMs: 9,        // one thing took so long: the next waits
   restMs: 60,        // so long
 };
+
+// Something made in steps, and once: ahead() is the steps, for whoever has time for one now and then (features.js, ahead), and null
+// when they are all done; now() runs through whatever of them is left. make: a generator function.
+export function inSteps(make) {
+  let steps = null, done = false;
+  const begun = (ctx) => (steps ||= (function* () { yield* make(ctx); done = true; })());
+  return { ahead: (ctx) => (done ? null : begun(ctx)), now(ctx) { if (!done) for (const step of begun(ctx)) void step; }, get done() { return done; }, again() { steps = null; done = false; } };
+}
+
+// What three.js has another shader for, though the material is the same.
+const KIND = (o) => (o.isInstancedMesh ? 1 : 0) + (o.isInstancedMesh && o.instanceColor ? 2 : 0) + (o.isSkinnedMesh ? 4 : 0) + (o.isBatchedMesh ? 8 : 0);
 
 export class Warmer {
   // renderer, and target(): what the frame is drawn into (a render target, or null for the canvas).
   constructor(renderer, target = () => null) {
     this.renderer = renderer;
     this.target = target;
-    this.scenes = [];            // { scene, camera, off: things its own hook would do, not wanted here }
+    this.asked = new WeakMap();  // a material -> for each kind of thing it is on (KIND), what was asked for: { version, there }
+    this.scenes = [];            // { scene, camera, drawn }: those whose things are looked after
     this.known = new WeakMap();  // a thing -> the scenes and materials it has been made ready with
     this.queue = [];
     this.waiting = [];           // asked for: { thing, scene, material }
     this.jobs = [];              // whatever else is to be made ahead, a step at a time (add)
+    this.casts = new Map();      // a kind of thing that throws a shadow -> the shader it does it with (cast)
     this.made = 0;
     this.leftOut = 0;            // draws left out for want of a shader, so far
     this.lookedAt = -1e9;
     this.rest = 0;
-    this.parallel = Boolean(renderer.extensions.get('KHR_parallel_shader_compile'));
+    this.hastyMs = 0;
+    this.parallel = renderer.extensions.has('KHR_parallel_shader_compile');
     this.on = false;             // the guard: whether what is not ready is left out
     this.guard();
   }
 
-  // A scene whose things are to be ready before they are in sight, seen by camera.
-  watch(scene, camera) {
-    if (!this.scenes.some((s) => s.scene === scene)) this.scenes.push({ scene, camera });
+  // A scene whose things are to be ready before they are in sight, seen by camera; drawn(): whether the tier draws it at all.
+  watch(scene, camera, drawn = null) {
+    if (!this.scenes.some((s) => s.scene === scene)) this.scenes.push({ scene, camera, drawn });
   }
+  unwatch(scene) { this.scenes = this.scenes.filter((s) => s.scene !== scene); }
 
   // What is drawn in passes of its own and may be wanted later: [thing, camera, screen], its shaders asked for in their turn.
   also(asides) { for (const [root, camera, screen] of asides) root.traverse((o) => { if (o.material) for (const material of [o.material].flat()) this.queue.push({ thing: o, scene: root, camera, material, screen, aside: true }); }); }
 
   // A new tier: nearly every shader is another, and the picture is a first one again.
-  again() { Object.assign(this, { known: new WeakMap(), queue: [], waiting: [], jobs: [], wanted: null, lookedAt: -1e9 }); }
+  again() { Object.assign(this, { asked: new WeakMap(), known: new WeakMap(), queue: [], waiting: [], jobs: [], casts: new Map(), wanted: null, lookedAt: -1e9 }); }
 
   // Something to make ahead that is not a thing in a scene yet: step() is called once a frame, at most, until it returns true.
   add(name, step) { if (!this.jobs.some((j) => j.name === name)) this.jobs.push({ name, step }); }
@@ -59,22 +75,44 @@ export class Warmer {
   guard() {
     const r = this.renderer, draw = r.renderBufferDirect;
     r.renderBufferDirect = (camera, scene, geometry, material, object, group) => {
-      if (this.on && this.parallel && scene && !material.userData.must && !this.ready(material) && this.scenes.some((s) => s.scene === scene)) {
-        if (!r.properties.get(material).currentProgram) this.ask({ thing: object, scene, camera, material });
-        if (!this.ready(material)) { this.leftOut++; return; }
+      if (this.on && this.parallel) {
+        if (scene === null && material.isMeshDepthMaterial) { if (!this.ready(this.cast(object, material), object)) { this.leftOut++; return; } }   // no shadow yet
+        else if (scene && !material.userData.must && !this.ready(material, object) && this.scenes.some((s) => s.scene === scene)) {
+          const e = this.asked.get(material)?.[KIND(object)];
+          if (!(e && this.fresh(e, material)) && this.hastyMs < WARM.hastyMs) { const from = performance.now(); this.ask({ thing: object, scene, camera }); this.hastyMs += performance.now() - from; }
+          if (!this.ready(material, object)) { this.leftOut++; return; }
+        }
       }
       draw.call(r, camera, scene, geometry, material, object, group);
     };
   }
 
-  // Whether a material has been drawn with, or its shader is there: what has been drawn once needs no asking again.
-  ready(material) {
-    const p = this.renderer.properties.get(material).currentProgram;
-    if (p === undefined) return false;
-    if (p.warmReady) return true;
-    if (!p.isReady()) return false;
-    p.warmReady = true;
-    return true;
+  // Whether the shader of a material is there, for such a thing as this; or, with no thing, whichever was asked for last.
+  ready(material, thing = null) {
+    const by = this.asked.get(material), e = by && (thing ? by[KIND(thing)] : by.last);
+    if (!e || !this.fresh(e, material)) return false;
+    if (!e.there) { e.there = true; for (const program of this.renderer.properties.get(material).programs.values()) if (!program.isReady()) e.there = false; }
+    return e.there;
+  }
+  // Whether that was asked of the material as it is now. (three.js draws a see-through thing of two sides in two passes, and marks its
+  // material as changed for each of them, every time: that is no change.)
+  fresh(e, material) { return e.version === material.version || e.twice; }
+  // The shader a thing throws its shadow with, asked for when first met. three.js draws every shadow with one material of its own,
+  // set to each thing's side, picture and holes in turn, and has a shader for each kind of thing it meets so: here a stand-in for
+  // each kind asks for the same one, in a scene lit as that thing's is and with no haze, as the pass itself has none.
+  cast(thing, material) {
+    const kind = KIND(thing) + 16 * material.side + (material.map ? 64 : 0) + (material.alphaMap ? 128 : 0) + (material.alphaTest > 0 ? 256 : 0) + (material.displacementMap ? 512 : 0) + (thing.geometry.attributes.normal ? 1024 : 0);
+    let stand = this.casts.get(kind);
+    if (!stand) {
+      this.casts.set(kind, stand = material.clone());
+      let scene = thing;
+      while (scene.parent) scene = scene.parent;
+      const was = thing.material, fog = scene.fog;
+      thing.material = stand;
+      scene.fog = null;
+      try { this.ask({ thing, scene, camera: this.scenes[0].camera, aside: true }); } finally { thing.material = was; scene.fog = fog; }
+    }
+    return stand;
   }
   // Its shader asked for, for the scene it stands in, and not waited for. aside: it is drawn in a pass of its own, into a target
   // of its own, or, screen, straight to the canvas.
@@ -83,6 +121,12 @@ export class Warmer {
     thing.children = [];        // the thing alone, and not what hangs on it
     r.setRenderTarget(aside ? (screen ? null : this.anywhere()) : this.target());
     try { r.compile(thing, camera, scene); } finally { thing.children = children; r.setRenderTarget(was); }
+    for (const material of [thing.material].flat()) {
+      if (!r.properties.get(material).programs) continue;
+      let by = this.asked.get(material);
+      if (!by) this.asked.set(material, by = {});
+      by.last = by[KIND(thing)] = { version: material.version, there: false, twice: material.transparent && material.side === THREE.DoubleSide && !material.forceSinglePass };
+    }
   }
   // Some target that is not the canvas: a shader drawn into one is written another way than one for the screen.
   anywhere() { return this.spare || (this.spare = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false })); }
@@ -99,13 +143,14 @@ export class Warmer {
       this.wanted = now;
     }
     if (!this.parallel) return true;                          // nobody to ask: it is waited for as it is drawn
-    this.wanted = this.wanted.filter((w) => !this.ready(w.material));
-    return this.wanted.length === 0;
+    this.wanted = this.wanted.filter((w) => !this.ready(w.material, w.thing));
+    return this.wanted.length === 0 && [...this.casts.values()].every((m) => this.ready(m));
   }
 
   // The scenes gone through: what is new in them joins the queue, what is in sight first.
   look() {
-    for (const { scene, camera } of this.scenes) {
+    for (const { scene, camera, drawn } of this.scenes) {
+      if (drawn && !drawn()) continue;
       const seen = [], unseen = [];       // in sight now, and not
       const go = (o, shown) => {
         shown = shown && o.visible;
@@ -113,8 +158,11 @@ export class Warmer {
           if (!material || material.userData.cold) continue;
           let by = this.known.get(o);
           if (!by) this.known.set(o, by = new Map());
-          if (by.get(scene) === material) continue;
-          by.set(scene, material);
+          if (!by.has(scene)) by.set(scene, new Map());
+          const e = this.asked.get(material)?.[KIND(o)];
+          if (by.get(scene).has(material) && (by.get(scene).get(material) === material.version || (e && this.fresh(e, material)))) continue;
+          by.get(scene).set(material, material.version);
+          if (o.castShadow && this.parallel && this.renderer.shadowMap.enabled && scene.children.some((l) => l.isDirectionalLight && l.castShadow)) this.cast(o, o.customDepthMaterial || new THREE.MeshDepthMaterial({ side: material.shadowSide ?? CAST[material.side], map: material.map, alphaMap: material.alphaMap, alphaTest: material.alphaTest, displacementMap: material.displacementMap }));
           (shown ? seen : unseen).push({ thing: o, scene, camera, material, shown });
         }
         for (const c of o.children) go(c, shown);
@@ -124,22 +172,32 @@ export class Warmer {
     }
   }
 
+  // Whether everything that hangs on these has its shader. What the scenes have not been gone through for since is asked for next.
+  whole(roots) {
+    let all = true;
+    if (this.parallel) for (const root of roots) root.traverse((o) => {
+      if (o.material && o.geometry) for (const material of [o.material].flat()) if (!material.userData.cold && !this.ready(material, o)) { all = false; if (!this.known.has(o)) this.lookedAt = -1e9; }
+    });
+    return all;
+  }
+
   get left() { return this.queue.length + this.waiting.length + this.jobs.length; }
 
   // Once a frame, before the picture is begun (its target is cleared after). now: ms.
   step(now) {
+    this.hastyMs = 0;
     if (now < this.rest) return;
     if (now - this.lookedAt > WARM.lookMs) { this.lookedAt = now; this.look(); }
     const from = performance.now(), spent = () => performance.now() - from;
     // what has its shader now is drawn once, out of sight
-    const k = this.waiting.findIndex((w) => this.ready(w.material) && (w.thing.userData.needs || []).every((m) => this.ready(m)));   // needs: materials of the passes it draws of itself
+    const k = this.waiting.findIndex((w) => this.ready(w.material, w.thing) && (w.thing.userData.needs || []).every((m) => this.ready(m)));   // needs: materials of the passes it draws of itself
     if (k >= 0) {
       const [w] = this.waiting.splice(k, 1);
       if (!w.aside) this.draw(w);
       this.made++;
     }
     // (one that is there, and waits for what it needs, holds up no other: it might be what it waits for)
-    while (this.queue.length && this.waiting.filter((x) => !this.parallel || !this.ready(x.material)).length < (this.parallel ? WARM.ahead : 3) && spent() < WARM.spareMs) {
+    while (this.queue.length && this.waiting.filter((x) => !this.parallel || !this.ready(x.material, x.thing)).length < (this.parallel ? WARM.ahead : 3) && spent() < WARM.spareMs) {
       const w = this.queue.shift();
       if (!w.aside && !w.thing.parent) continue;   // taken away since
       this.ask(w);
@@ -159,11 +217,11 @@ export class Warmer {
     for (let i = path.length - 1; i > 0; i--) for (const c of path[i].children) if (c !== path[i - 1] && !c.isLight) show(c, false);
     for (const o of path) show(o, true);
     for (const c of thing.children) show(c, false);
-    const culled = thing.frustumCulled, hook = scene.onBeforeRender, world = scene.matrixWorldAutoUpdate, shadows = r.shadowMap.autoUpdate, was = r.getRenderTarget(), target = this.target(), on = this.on;
+    const culled = thing.frustumCulled, hook = scene.onBeforeRender, after = scene.onAfterRender, world = scene.matrixWorldAutoUpdate, shadows = r.shadowMap.autoUpdate, was = r.getRenderTarget(), target = this.target(), on = this.on;
     const cut = target || r, size = new THREE.Vector4(), test = target ? target.scissorTest : r.getScissorTest();
     if (target) size.copy(target.scissor); else r.getScissor(size);
     thing.frustumCulled = false;
-    scene.onBeforeRender = quiet;
+    scene.onBeforeRender = scene.onAfterRender = quiet;
     scene.matrixWorldAutoUpdate = false;
     if (!thing.castShadow) r.shadowMap.autoUpdate = false;
     this.on = false;
@@ -178,6 +236,7 @@ export class Warmer {
       r.shadowMap.autoUpdate = shadows;
       scene.matrixWorldAutoUpdate = world;
       scene.onBeforeRender = hook;
+      scene.onAfterRender = after;
       thing.frustumCulled = culled;
       for (const [o, v] of put) o.visible = v;
     }
