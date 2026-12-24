@@ -130,7 +130,7 @@ const YELLOW = [0.6, 0.41, 0.045], STEEL = [0.36, 0.37, 0.38], BANDS = [[0.5, 0.
 // a craft on its wheels (craft-shape.js: they touch 3 m under its middle), its fins, its two mouths
 function craft(G, own, fine) {
   const nx = fine ? 22 : 10, nz = fine ? 12 : 6, band = BANDS[Math.floor(own * 3.999)], X = (u) => 15.9 - 31.2 * u;
-  for (const [face, up] of [[topY, 1], [lowY, 0]]) G.sheet(nx, nz, LOOK.skin, band, (u, v) => { const x = X(u), z = (up ? 1 - 2 * v : 2 * v - 1) * halfSpan(x) * 0.995; return [x, 3 + face(x, z) + (up ? 0 : 0), z]; });
+  for (const [face, up] of [[topY, 1], [lowY, 0]]) G.sheet(nx, nz, LOOK.skin, band, (u, v) => { const x = X(u), z = (up ? 1 - 2 * v : 2 * v - 1) * halfSpan(x) * 0.995; return [x, 3 + face(x, z), z]; });
   for (const g of [-1, 1]) {
     const P = [[-10.6, 4.3, g * 4.1], [-15.2, 4.3, g * 4.1], [-16.2, 8.1, g * 5.6], [-14.2, 8.1, g * 5.6]];
     G.quad(P, LOOK.metal, [0.7, 0.695, 0.68]);
