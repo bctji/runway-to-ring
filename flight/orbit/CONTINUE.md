@@ -6,35 +6,32 @@ up to date at each milestone; the newest state is under **Now**. When the push i
 
 ## Now
 
-*2026-12-23, 23:55 UTC. If you are the integrating session with your memory summarised: read this whole file, then `git log
+*2026-12-24, 01:05 UTC. If you are the integrating session with your memory summarised: read this whole file, then `git log
 --oneline -15`, `git status`, `ReadNotifications` until none remain, and the lanes' heads; then go on at **Next**.*
 
+**The week's usage limit ran out at 23:47 UTC and stopped eighteen of the twenty sessions; it renewed at 00:00.** What is spent
+now is the owner's new week. They had written, half an hour before, that they wanted as much done as could be by 6 p.m. So nobody
+was woken but flight-deck, to finish its merge; ring-ground and ring-scenery, still running, were asked to
+hand over and stop; both, and flight-deck, have. **Ask the owner before waking the rest** (a wake is a `send_message`; each reads
+its whole context again, 400 to 770 thousand tokens). What each would do next is in its own notes and in its last message.
+
 **The owner has a page** (https://claude.ai/artifact/PB6pcca87oqNiikJSXQRbo, version 1798068008-7699, from fa909ce) **and a zip of
-the same page to keep** (asked for at 23:21; made by copying `build-web/index.html`, `LICENSE` and `.lane/integration/zip-readme.txt`
-into a folder and zipping it; tried from the unpacked folder with the network off by `ziptest.cjs`). They were told a fresh zip
-follows with the guard, the new deck and the eye-level graphics. They want as much done as can be by 6 p.m. their time, and
-wrote "good work, keep going!!!!".
+it.** The next, far better, is what `integration/wip` holds now; a round of both suites on 01363d9 began at 00:45.
 
-**One thing told wrongly and to be put right in the zip's words**: at START AT 6 (Into the Ring) the autoland is flying already;
-Shift-C there waves off (it still lands, from the hover). Watch it, or Space to fly it by hand. The owner has been told in passing.
-
-- Work stands on `integration/wip` (GitHub), ahead of `orbit-sketch` (6510553, what the page is made of); `orbit-sketch` follows
-  when the suites are green. In it at 690c294: ring-air 81a110b, autoland 9105b34, autoland-display ac06cfe, thrust-vectoring
-  16bdde1, sonic-boom 991d1aa, craft-fx cd51bde, earth 60d4943, ring-scenery b2026b4, ring-ground c70581f, walk 4d8f433, sound
-  3afca22, pads-scenes c78b94f. A round of both suites on it began at 23:53 (`round.sh`).
-- Not in: **flight-deck** (145b6af and after; asked at 23:26 to merge integration/wip itself, for ring-scenery had made a second
-  deck: flight-deck's wins, the best of the other's goes into it; FEATURES order given), **guard** (see below), unreal 2b98491
-  (second handover, fit to merge: `ORBIT_UNREAL=OFF` leaves it out; wrap-core and Readouts.h as before), manual.
-- **The guard attacked from outside** (`.lane/integration/attack.cpp`, kinds held, player, nocrew, worst, worstgear, dives, land; at
-  087dd76): no crash in 900 minutes with a person flying; 20 crashes in 300 flights where Space or R hands a dive near the
-  ground to a crew, or a person takes it back seconds before the ground; one belly landing with the tank dry (dives #21); a few
-  scrapes. Told to the lane at 23:42: the crew gets the craft only when the recovery is done. Merge when that is closed, and
-  attack the merged core again before the owner gets it.
-- ring-air flew the open Ring by real keys and is putting right what is wrong by hand (the lever staying up in the hold, the
-  view's up, no height shown: `ring-fly.js`), and will build the guard's recovery for the Ring's band behind the same switch.
-- Two replays of a landing were made: pads-scenes' (`[`, any landing) and autoland-display's film (after an approach); both in,
-  one command: the film when it is the last landing's.
-- `inv.py <lane>` settles INVARIANTS.md in a merge by what a row promises, not by its number.
+- In it, at 01363d9: every lane's newest head but these: autoland 05cb3c8 (a departure and a carrier's approach: not handed over),
+  autoland-display 6aee47f (a wind on the page: conflict in front.js), flight-deck 6ae4633 (one small commit, takes cleanly: do),
+  look ac089ad (wip: the runway at sunrise), audit a63ffc1, speed ef28177 (wip, just begun), unreal 2b98491 (fit to merge), manual
+  a02f996 (second edition, being written).
+- **The guard is in, attacked, and mended.** With what a player's keys can do (`.lane/integration/attack.cpp`): 900 flights by a child
+  at the keys, crews called and dismissed at random (45 hours), none crashed; keys held, none; 700 dives, 1,992 flights low and
+  supersonic, 13 look-ahead adversaries, none; 180 entries flown by hand from orbit to the ground (75 hours), one, a dead-stick landing with the tank
+  dry. It had let 13 of the 1,992 through: the bound between its looks was measured to 350 m/s only; mended in `usedUp`,
+  held by `guard.low_and_supersonic`. **Not guarded: the Ring** (its floor, walls, spokes, hub); ring-air had agreed to build that.
+- Two replays: pads-scenes' (`[`, `#btn-replay`, any landing) and autoland-display's film (Shift-V, `#btn-film`, an approach).
+- `web/tools/boom-table.mjs` measures the craft's area for the boom again when it is redrawn.
+- Known and not mended: the readouts' panel covers the craft in a small window (`]` clears the view); the page has never been drawn
+  by a real graphics card or through Direct3D; the flight deck costs 16 to 29 % more at low; the roofed Ring's deck not looked at
+  since the merge.
 
 **The second wave**, launched at 23:28 on integration/wip, rules in `.lane/BRIEF.md`:
 
@@ -47,10 +44,12 @@ Shift-C there waves off (it still lands, from the hover). Watch it, or Space to 
 
 **Next**
 
-1. Results of the round; fix what the merge broke; look at the page (menu, ground view and back, deck, floor, Mach 1); fast-forward
-   `orbit-sketch`; update the page and send a fresh zip.
-2. Merge flight-deck, then the guard (attack again), then unreal, then what the second wave finds.
-3. Tell the manual the commit for its final plates.
+1. Results of the round; flight-deck 6ae4633; build; `alive`, `page`, `play`, `ring-land`, `ring-deck*`; fast-forward `orbit-sketch`; update the
+   page; send a fresh zip with a before and after picture.
+2. Ask the owner whether the sleeping lanes go on this week, and which. First worth it: ring-air (flying by hand in the Ring, the
+   guard there), look, speed, playtest, audit; then the manual; then the rest.
+3. unreal 2b98491; the manual's final plates from the commit the owner has.
+4. At the very end: README, the pull request's words, the lanes' notes out, `orbit-standalone`, the `runway-to-ring` repository.
 
 Tools of the integrating session, kept in `.lane/integration/` (their paths point at a scratchpad: set `S` and `R` at their top):
 `trial.sh "<lanes>"` merges lanes in a throwaway worktree and builds; `m.sh` defines `m <lane> <words>`, which merges for good;
