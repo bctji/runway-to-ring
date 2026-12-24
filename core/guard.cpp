@@ -102,6 +102,7 @@ const double WITHIN_S = 6, WITHIN = 150, SIDE = 13, OVER = 21, STEEPLY = 3;   //
 const double DOUBT = 0.006;                      // m of clearance not counted on for each m on the way there
 const double STAND_CLIMB = 40;                   // m/s: how fast it climbs out on the drive with walls about it
 const double WALLS = 60;                         // m: a wall this near is about it
+const int AHEAD = 12;                            // how finely the readouts look along the way for the moment a wall takes the pilot's last way out
 const double NEAR_S = 9, NEAR = 400;             // s and m: how near a downtown it begins to look for its towers
 
 // ---- the craft, where it may not touch ----------------------------------------------------------
@@ -1105,18 +1106,33 @@ void guardWriteOut(const State& s) {
     Sky a = skyOf(s, L);
     const Feel f = feel(b, a);
     const double over = b.at.z - groundUnder(b, a);
+    const bool stands = a.town >= 0 || a.hills;
+    a.needs = needOf(b, a);
     if (k.flying) { a.plan = k.plan; a.way = k.way; a.round = k.round; }
     const V3 way = siteDir(rot(s.q, recovery(b, a, f, over, OC_DT).way), timeOf(s));
     out[OC_GUARD_WAY_E] = way.x;
     out[OC_GUARD_WAY_N] = way.y;
     out[OC_GUARD_WAY_U] = way.z;
-    if (k.flying) { out[OC_GUARD_LEFT] = 0; out[OC_GUARD_CLOSE] = 1; return; }
-    if (over > worstLoss(s, L)) return;
+    if (k.flying) {
+        out[OC_GUARD_LEFT] = 0;
+        out[OC_GUARD_CLOSE] = 1;
+        out[OC_GUARD_OFF] = a.needs <= 0 ? 0 : a.town >= 0 ? OC_GUARD_OFF_TOWER : OC_GUARD_OFF_HILL;
+        return;
+    }
+    if (std::fmin(over, b.at.z - tallest(a)) > worstLoss(s, L)) return;
     const Verdict v = judge(b, a, 1e9);
     const double sink = -b.v.z, falls = -speedsUp(b, a, f).z;
     out[OC_GUARD_LOW_M] = v.look.low;
     if (v.plan == OUT) out[OC_GUARD_LEFT] = lasts(v.look.low - v.keep, sink, falls);
     else if (sink > HARD) out[OC_GUARD_LEFT] = lasts(over + wheels(f.up) - flareNeeds(sink), sink, falls);
+    if (stands && v.good)   // toward something that stands it is not the sink that uses them up but the way ahead: looked at from where that leads
+        for (int i = 1; i <= AHEAD; ++i) {
+            Ride on = b;
+            on.at = on.at + on.v * (OC_GUARD_SHOW_S * i / AHEAD);
+            if (judge(on, a, 1e9).good) continue;
+            out[OC_GUARD_LEFT] = std::fmin(out[OC_GUARD_LEFT], OC_GUARD_SHOW_S * (i - 0.5) / AHEAD);
+            break;
+        }
     out[OC_GUARD_CLOSE] = grab(1 - out[OC_GUARD_LEFT] / OC_GUARD_SHOW_S);
 }
 
