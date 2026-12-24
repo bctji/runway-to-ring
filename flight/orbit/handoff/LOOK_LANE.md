@@ -31,5 +31,5 @@ slant), `earth-cloud.js` (fibres in the high cloud), `earth-night.js`, `autoland
 1. By daylight the field and the land under the final are plain: brown slabs of one height from 700 m up, lawn without a blade from 12.
 2. The hub from the port: flat white on black, with nothing between; it wants a grey of its own and something small beside it.
 3. On the wet deck a flood's reflection near the eye is a white sheet cut off along a slab's edge; and the pools of light have hard rims.
-4. The guide (`guide/guide.html`) still gives one in the afternoon for the flight from the runway.
+4. The guide (`guide/guide.html`) is an edition of 21 November; its next one has the hours to tell of.
 5. Dawn costs low a fifth more on the roll and in the climb than one in the afternoon does, in the globe's own shader (the README's figures).
