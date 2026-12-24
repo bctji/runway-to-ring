@@ -25,6 +25,7 @@ import { Puffs } from './fx-puffs.js';
 import { Ribbons, Track } from './fx-ribbons.js';
 import { CraftDepth } from './fx-volume.js';
 
+const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const D2R = Math.PI / 180, THRUST = 706e3;   // N, the drive's at full (orbit_core's T_MAX)
 const PLUME_LIGHT = [120, 160, 240], LAMP_LIGHT = [9000, 8600, 7700], RUNWAY = [0.21, 0.205, 0.19], DECK = [0.085, 0.09, 0.10];
 
@@ -135,7 +136,9 @@ export const fx = {
     const floor = floorUnder({ s, P, up: ctx.up, deck, ringAir }), onDeck = floor?.kind === 'deck', air = this.airAt(s.alt);
     const inRing = onDeck && ringAir && ringAir.open > 0.5, pressure = inRing ? Math.max(ringAir.nozzlePressure, air.p) : air.p;
     const dense = inRing ? ringAir.nozzleSigma : air.rho / 1.225, damp = inRing ? 0.5 : humidity(s.alt);
-    const sunSite = ctx.sunSite, lit = inSight(add(P, scale(sunSite, 2e7)), P, 0), night = lit && (s.alt > 30000 || dot(sunSite, ctx.up) > 0.02) ? 0 : 1;
+    const sunSite = ctx.sunSite, lit = inSight(add(P, scale(sunSite, 2e7)), P, 0);
+    // how far it is night for the craft's own lamps: they come up as the Sun goes down, and none is left on in its light
+    const night = lit ? clamp01((0.055 - dot(sunSite, ctx.up)) / 0.06) * clamp01((30000 - s.alt) / 12000) : 1;
     const swivel = (deck && Number.isFinite(deck.nozzle) ? deck.nozzle : 0) * D2R, gimballed = tv && tv.flying > 0.5;
     const flow = flowPast(s.alpha, s.beta), upCraft = floor ? alongCraft(axes, floor.up) : [0, 1, 0];
 
@@ -181,8 +184,8 @@ export const fx = {
     ctx.renderer.toneMappingExposure = this.exposure * stopDown(glow.strength);
     // the Sun and the sky on the craft: the Earth's own exposure (earth.js), and its scale; less of the scene's plain sky
     // light where the craft has the real one to reflect
-    const gain = ctx.earth.uniforms.uGain ? Math.min(2.2, Math.max(0.85, ctx.earth.uniforms.uGain.value)) : 1;
-    craft.uniforms.uPrint.value.x = 1 + (gain - 1) * (lit ? 1 : 0);
+    const gain = 1 + ((ctx.earth.uniforms.uGain ? Math.min(2.2, Math.max(0.85, ctx.earth.uniforms.uGain.value)) : 1) - 1) * (lit ? 1 : 0) * clamp01((ctx.alt - 20000) / 60000);   // in the air the scene's lights have the exposure in them (main.js)
+    craft.uniforms.uPrint.value.x = gain;
     craft.uniforms.uSky.value = craft.envMap ? 0.35 : 1;
     craft.uniforms.uSky2.value = 1 / (gain * 1.45);
     craft.shared.uDaylight.value = 1 - night;
