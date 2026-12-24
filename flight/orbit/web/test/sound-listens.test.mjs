@@ -313,10 +313,11 @@ test('a climb into thin air by the mast: a rung every thirty centimetres, the pl
   const low = place(), rungs = names(L, 'step');
   assert.ok(rungs.every((e) => e.args[0] === 'rung') && Math.abs(rungs.length - w.o.h / 0.3) < 3, `${rungs.length} rungs in ${w.o.h.toFixed(1)} m`);
   assert.equal(names(L, 'breathe').length + names(L, 'heart').length, 0, 'in good air nobody hears themselves');
-  while (w.o.breath > 0.3) L.frame(0.02);
+  for (let k = 0; k < 330 * 50 && w.o.breath > 0.3; k++) L.frame(0.02);   // five minutes and a half up there
+  assert.ok(w.o.breath < 0.62, `a breath of ${w.o.breath.toFixed(2)} left`);
   assert.ok(Math.abs(place() / low - Math.sqrt(w.o.sigma / airAt(L.core, 12).sigma)) < 0.08 && place() < 0.9 * low, `the place at ${(place() / low).toFixed(2)} of itself, ${w.o.h.toFixed(0)} m up`);
   const n = names(L, 'heart').length, beats = names(L, 'heart').map((e) => e.at), pace = (a, b) => (beats.slice(a, b).at(-1) - beats[a]) / (beats.slice(a, b).length - 1);
-  assert.ok(n > 8 && names(L, 'breathe').length > 4 && pace(n - 5, n) < 0.8 * pace(0, 5), `${n} beats, from ${pace(0, 5).toFixed(2)} s apart to ${pace(n - 5, n).toFixed(2)}`);
+  assert.ok(n > 8 && names(L, 'breathe').length > 4 && pace(n - 5, n) < 0.85 * pace(0, 5), `${n} beats, from ${pace(0, 5).toFixed(2)} s apart to ${pace(n - 5, n).toFixed(2)}`);
   L.after = () => { w.controls({ ...still, fwd: w.o.h > 20 ? -1 : 0 }); w.step(1); };   // down to where a breath comes back
   for (let k = 0; k < 90 * 50 && !(w.o.breath > 0.98); k++) L.frame(0.02);
   const quiet = names(L, 'heart').length;

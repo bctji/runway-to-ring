@@ -63,7 +63,7 @@ test('while a voice has the rest step back, everything the mix keeps sounding do
   for (const k of Object.keys(LEVEL)) if (k !== 'joint') assert.ok(reach(voice(e, KEY[k] || k), ac.destination) > 0, `${k} sounds`);
   for (const p of e.ducked) p.value = 0;   // all the way down
   for (const k of Object.keys(LEVEL)) {
-    if (k === 'joint') continue;           // a moment: one knock at each joint
+    if (k === 'joint' || k === 'hands') continue;   // a moment, one knock at each joint; and the guard's word to the pilot, over the world
     const v = voice(e, KEY[k] || k);
     assert.ok(v, `the voice ${k}`);
     assert.equal(reach(v, ac.destination), 0, `${k} does not step back`);
