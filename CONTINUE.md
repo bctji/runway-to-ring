@@ -120,6 +120,7 @@ them anew at their tops):
 
 16. (2026-12-24, not in a hurry) **The craft packed as a zip for another Unreal project of theirs**, to feed to the agent that works there: the shape (they like it very
    much), the core, the ideas, the plugin, so that it can be flown there in first and third person with everything it has. Unreal Engine 5.8, exactly. `handoff/CRAFT_PACKAGE.md`; the unreal lane.
+   **The sonic boom whole in it: logic, look and sound** (asked for by name).
    That project is private: it is not named or described here.
 
 Still open from November: a public repository of its own, `runway-to-ring`. The owner said yes. Only the owner can create it,

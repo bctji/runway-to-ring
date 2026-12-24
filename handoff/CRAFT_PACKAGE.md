@@ -23,13 +23,25 @@ In Unreal all of it is C++, and can be the faster for it. (Their project is thei
 4. **`Unreal/`, the plugin cut down to the craft**: a pawn that can be dropped into any map, first and third person, keyboard, mouse and pad, the head-up display, the
    plume, the vapour, the sonic boom, the guard's signs; a console command that starts it. **For Unreal Engine 5.8, exactly** (the owner,
    2026-12-24): what 5.8's documentation says is what is written, with no second way for other versions.
-5. **`Ideas/`**: each idea on a page or two in plain words with its formulas and its numbers, so that an agent could write its own from them: a fighter's hands (rates, no
+5. **`Boom/`, the sonic boom, whole** (the owner asked for this by name, 2026-12-24): every time the craft passes Mach 1 upward there, it has to go off there as it does here,
+   seen, heard and felt. So not only the core's part of it (when, by the air's temperature at that height; how strong; when an ear on the ground hears it), but:
+   - **the event as a timetable**, from Mach 0.94 to the calm after it: what each part does when, as curves in a file that a program reads, the same that the page plays;
+   - **the picture as parts Unreal has**: the vapour's collar and disc, the two shells with the world bent behind them, the flash, the blur outward and the split of
+     colour as the shells pass the eye, the ring over the clouds, the cone that stays: for each its geometry, its material written out for Unreal (the shader's mathematics as
+     HLSL for a custom node, the parameters it is driven by), and where it goes in the frame (translucent, distortion, post process); done in the plugin as far as C++ can
+     make it without the editor, and the rest as steps a hand can follow;
+   - **the shake and the camera**, as curves; for the cockpit and for the chase;
+   - **the sound as files to play**: nose crack, tail crack, the weight under each, the long roll, the cockpit's two slams, the quiet after, the ground's double boom, rendered from the page's
+     own synthesis at 48 kHz for several heights, as separate layers with the times and levels to mix them by, so that nothing of it depends on a browser; and how it is
+     synthesised, for whoever would rather make it live;
+   - a film of the page's own, with its sound, to hold it against.
+6. **`Ideas/`**: each idea on a page or two in plain words with its formulas and its numbers, so that an agent could write its own from them: a fighter's hands (rates, no
    limits); the promise the guard keeps and why it holds (a step stands only if a way out remains from where it leads); the recovery; what the craft does past
    the stall; how the bells, the swivel and the small thrusters share a turn; the speed of sound by the air's temperature, and the boom; the plume by the
    pressure; frames, steps and the drawing between them.
-6. **`Proof/`**: flights recorded from the core at fifty steps a second, hands and all: a climb, a loop, a stall and what follows, a dive the guard ends, a landing; and
+7. **`Proof/`**: flights recorded from the core at fifty steps a second, hands and all: a climb, a loop, a stall and what follows, a dive the guard ends, a passage of Mach 1, a landing; and
    a small program that flies them again and says where it parted. For a port: how near is near enough, by quantity.
-7. `LICENSE` (MIT) and what came from where.
+8. `LICENSE` (MIT) and what came from where.
 
 ## How
 
