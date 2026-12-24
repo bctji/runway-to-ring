@@ -57,7 +57,10 @@ INVARIANTS rows with the known gaps; best pictures before and after by SendUserF
 - The plan is plain numbers (ring-deck-plan.js, no three.js), with the rule for what may stand where; the lamps' light on
   the plating is worked out once from it into a map (ring-deck-light.js), so that every pool has its lamp and every
   shadow its thing.
-- ring-scenery keeps the walls over the deck from 50 m up; the deck and the walls' first 50 m are this lane's.
+- ring-scenery keeps the walls over the deck from 50 m up (its blocks and arches); the deck and the walls' first 50 m are this lane's. ring-scenery made
+  a deck too: on 24 December the two became this one, with its threshold, its sister craft and its tugs, and its files went.
+- At high and ultra the plating mirrors what stands on it (ring-deck-mirror.js): a second eye under the deck, camera layer 11.
+- The floods are a clear white and tight about the pad; the town is warm. That contrast is the night's picture.
 
 ## How to look
 
@@ -68,4 +71,6 @@ flight/orbit/build-wasm/orbit_core_plain.js`.
 
 ## Where it stands
 
-- 22:20 UTC: read everything; the shots' tool made; ring-scenery's branch merged; the plan next.
+- 00:45 UTC, 24 December: merged with integration/wip e1805ee, one deck; handed over. The numbers are in the README, "The flight deck, as a place".
+- Next, if it goes on: the walk to take `standing()` as solid things (a person walks through the fences now); the craft in the mirror on foot; the
+  bus, the crates and the signal house's stair are plain close to; a cold look by fresh eyes at every tier and hour, in both worlds.
