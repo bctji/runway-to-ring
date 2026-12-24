@@ -397,6 +397,8 @@ void guardReset(State& s);
 void guardPilot(State& s, const Local& L, double* throttle);   // a step's commands, the pilot's or its own
 double guardLook(const State& s);                              // m: the least clearance of the best of its recoveries flown from s, by its model
 double guardReach(const State& s, const Local& L);             // m of height from which up no recovery can reach the ground, so that it need not look
+int guardAlone(const State& s);                                // steps, near the ground, that it would leave the hands alone from here before it looks again; 0, it looks at the next: for tests
+bool guardCan(const State& s);                                 // whether a recovery begun here keeps what it should off the ground: for tests
 void guardTake(State& s, const Local& L);                      // has it take the craft here and now, by the best of its ways: for tests
 int guardFly(State& s, const Local& L, double* throttle);      // a step's commands of that recovery; 1 once the craft can be given back
 extern long long guardLooks, guardSteps;   // recoveries looked at, and the model's steps in them: for tests, nothing in flight reads them
