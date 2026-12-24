@@ -12,7 +12,7 @@ export const HELP_PAGES = [
   { name: 'To begin with', rows: [
     ['0', 'the tour: the whole loop flown by the crew, with words; any key takes over'],
     ['Shift-0', 'the landing: the hub, the glide path and the pad, flown and told in two and a half minutes'],
-    ['\\', 'start at: ten places to begin, from the runway to the Ring and home; C there: challenges'],
+    ['\\', 'start at: twelve places, on Earth and at the Ring; C there: challenges'],
     ['F4', 'the display: thrust vectoring\'s figures, and a landing'],
     ['Space', 'take the controls; give them back to the crew'],
     ['O', 'skip ahead to orbit, the crew flying'],
@@ -40,7 +40,7 @@ export const HELP_PAGES = [
     ['R', 'flies home to KDFW; again, skips the wait for a pass'],
     ['Enter', 'docked: go aboard the Ring and walk; on a pad of the open Ring: down the ladder'],
   ] },
-  { name: 'In orbit, by hand', rows: [
+  { name: 'In orbit, by hand; and at sea', rows: [
     ['1', 'hold the attitude'],
     ['2 3', 'hold the nose the way it goes; the other way (prograde, retrograde)'],
     ['4 5', 'hold the nose on the Ring; on the hub\'s port, turning with it'],
@@ -48,6 +48,7 @@ export const HELP_PAGES = [
     ['I K', 'small thrusters: ahead, back'],
     ['J L', 'small thrusters: left, right'],
     ['U M', 'small thrusters: up, down'],
+    ['Shift-T', 'over the Gulf: the great wave, two minutes from the platform; again: gone'],
   ] },
   { name: 'Looking about', rows: [
     ['drag, wheel', 'look round the craft; nearer, farther'],
@@ -81,13 +82,14 @@ export const HELP_TOUCH_PAGES = [
   { name: 'To begin with', rows: [
     ['TOUR', 'the whole loop flown by the crew, with words; any button takes over'],
     ['THE LANDING', 'the hub, the glide path and the pad, flown and told in two and a half minutes'],
-    ['START AT', 'ten places to begin, from the runway to the Ring and home'],
+    ['START AT', 'twelve places to begin: the runway, the Ring, the mountains, the sea'],
     ['CHALLENGES', 'five things to fly by hand, against a mark; the best of each is kept'],
     ['SHOW', 'the display: thrust vectoring\'s figures over the field, and a landing; the stick takes over'],
     ['OPEN RING', 'the Ring with no roof over its band, or with one: from 8 km off'],
     ['CREW', 'take the controls; give them back to the crew'],
     ['TO ORBIT', 'skip ahead to orbit, the crew flying'],
     ['TIME + −', 'time faster / slower (slower than 1× stops it)'],
+    ['WAVE', 'over the Gulf: the great wave, two minutes from the platform; again: gone'],
     ['MORE', 'the rest of the buttons; any of them closes it'],
     ['RESTART', 'start again, at the start point last chosen'],
   ] },
@@ -200,7 +202,7 @@ export class Input {
         1: 'sas0', 2: 'sas1', 3: 'sas2', 4: 'sas3', 5: 'sas4', 6: 'sas5', 7: 'takeoff', c: 'deck', z: 'full', x: 'cut', Backspace: 'reset', p: 'dock', r: 'return', Enter: 'walk',
         f: 'moon', 9: 'quality', 8: 'fd', '`': 'tv', '~': 'tv', '\\': 'scenes', '/': 'pads', '?': 'pads', ']': 'clear', "'": 'numbers',
       };
-      const c = e.shiftKey && k === 'c' ? 'autoland' : e.shiftKey && k === 'v' ? 'film' : e.shiftKey && k === 'g' ? 'guard' : e.shiftKey && k === 'f' ? 'hands' : map[k] ?? (e.code === 'Backquote' ? 'tv' : e.shiftKey && SHIFTED[e.code] ? map[SHIFTED[e.code]] : undefined);   // Shift held, for + or from habit
+      const c = e.shiftKey && k === 'c' ? 'autoland' : e.shiftKey && k === 'v' ? 'film' : e.shiftKey && k === 'g' ? 'guard' : e.shiftKey && k === 'f' ? 'hands' : e.shiftKey && k === 't' ? 'wave' : map[k] ?? (e.code === 'Backquote' ? 'tv' : e.shiftKey && SHIFTED[e.code] ? map[SHIFTED[e.code]] : undefined);   // Shift held, for + or from habit
       if (c !== undefined) this.commands.push(c);
     }
     if (down) this.held.add(k);
