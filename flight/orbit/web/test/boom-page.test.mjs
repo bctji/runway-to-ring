@@ -57,6 +57,7 @@ test('the first passage: time held at one to one, the cloud, two blows, the word
     assert.ok(near.every((f) => f.running === 1), `about Mach 1 it ran at ${[...new Set(near.map((f) => f.running))]}`);
     for (let i = 1; i < near.length; i++) assert.ok(near[i].t - near[i - 1].t < 0.3, `a frame of ${(near[i].t - near[i - 1].t).toFixed(2)} s`);
     assert.ok(out.filter((f) => f.M > 0.9 && f.M < 1).every((f) => f.running <= 1), 'the buffet was hurried');
+    assert.deepEqual(blows.map((b) => b.which), ['nose', 'tail'], `the blows: ${JSON.stringify(blows)}`);
     // before it the number counts up; the words come with it and not before, one line and then the next
     const before = out.filter((f) => f.t < cross && f.words > 0.5), up = out.filter((f) => f.title === 'MACH 1' && f.words > 0.95);
     assert.ok(before.length > 5 && before.every((f) => /^0\.9\d\d$/.test(f.title)), `before it: ${[...new Set(before.map((f) => f.title))].slice(-3)}`);
@@ -67,7 +68,6 @@ test('the first passage: time held at one to one, the cloud, two blows, the word
     assert.ok(out.filter((f) => f.t > cross && f.t < cross + 4).every((f) => f.hush) && !out[out.length - 1].hush, 'the instruments stayed, or did not come back');
     // the two shells go over the eye, the nose's and then the tail's, a third to half a second apart; and what stands on the craft
     // after does not strike it again as the camera catches up
-    assert.deepEqual(blows.map((b) => b.which), ['nose', 'tail'], JSON.stringify(blows));
     const apart = blows[1].t - blows[0].t;
     assert.ok(blows[0].t > cross + 0.05 && blows[0].t < cross + 0.45 && apart > 0.3 && apart < 0.55, `${(blows[0].t - cross).toFixed(2)} s after Mach 1, ${apart.toFixed(2)} s apart`);
     assert.ok(blows.every((b) => b.k > 0.7) && strikes.filter((s) => s.t - cross < 5).length === 0, 'softly, or more than twice');
@@ -283,6 +283,7 @@ test('coming home: beside the runway the double boom comes before the craft does
       return { ...seen, airBefore, air, hash, none, hour, spot, mach: k.mach, dur: field().lastDur, last: field().lastT };
     });
     const down = got.view.filter((f) => f.t > 0.1);
+    assert.ok(Number.isFinite(got.hour) && got.hour > 0 && down.length > 0, `no boom comes down to the field: its hour is ${got.hour}`);
     console.log(`  the boom over the field at ${got.hour.toFixed(1)} s, ${got.dur.toFixed(2)} s from shock to shock, the craft ${(down[0].far / 1000).toFixed(0)} km off at Mach ${got.mach.toFixed(2)}; aboard: "${got.said.find((t) => /field/.test(t))}"`);
     assert.ok(got.airBefore === 0 && got.air > 20, `the listeners' wind: ${got.airBefore} and then ${got.air}`);
     assert.equal(got.hash, got.none, 'that wind is in the flight');
