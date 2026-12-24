@@ -58,10 +58,14 @@ is typed nowhere here. The new parts' readouts (the autoland's, the Ring's air's
 sonic boom's) are in the snapshot whole, by the names their headers give them. The start points are taken by
 number.
 
-**The craft's moving parts** are worked out here as well (`Bridge/Rig.h`): forty of them, the page's bones, from the
+**The craft's moving parts** are worked out here as well (`Bridge/Rig.h`): forty-three of them, the page's bones, from the
 core's readouts by the page's own rules. The elevons and rudders take the share of the control that each step used, the
-ducts swivel, the legs swing and are pressed in by the floor. The page's craft, exported, has a node for each by name,
-and the pawn a component for each.
+ducts swivel, the legs swing and are pressed in by the floor, the stick and the lever follow the hands. The page's craft,
+exported, has a node for each by name, and the pawn a component for each.
+
+**The guard** (`orbit_guard.h`), which does not let a pilot fly into the ground, is asked for as each flight begins, as the
+page asks: the core by itself starts without it. `Shift-G` switches it. Its sign, two hands that close about the mark of
+the craft's way as the seconds run out, is worked out in the bridge and drawn by the head-up display.
 
 ## What is checked, and what each check cannot show
 
@@ -75,8 +79,8 @@ left out, and said, where there is none.
 | `unreal.tape` | the crew's flight ends with the core's hash at any frame rate; a flight by hand, the crews at the Ring and the walk fly again to the bit; a changed bit is found | that two compilers give the same: they need not (O12) |
 | `unreal.link` | nothing lost, nothing twice; the game waits no longer than it says. Its tests were also run once under ThreadSanitizer and AddressSanitizer, by hand, without a report | Unreal's threads |
 | `unreal.effects`, `unreal.shapes` | the numbers for particles and sound; the shapes stand where the core has weight on, docks and lands, and are wound one way | |
-| `unreal.words` | the page's lines, letter for letter, over 5,915 moments of ten flights, but for the two hints that mean to differ and the vectoring's key; the captions; the lists behind what is said in passing (refusals, phases, figures); 20,000 numbers written as JavaScript writes them | the lines that are the plugin's own: the path's numbers, the Ring's air's, the director's |
-| `unreal.rig` | the craft's forty moving parts are where the page has them, to the last bits, over 4,360 moments that use every one | |
+| `unreal.words` | the page's lines, letter for letter, over 15,426 moments of eleven flights, but for the three hints that mean to differ and the vectoring's key; the captions; the lists behind what is said in passing (refusals, phases, figures); 20,000 numbers written as JavaScript writes them | the lines that are the plugin's own: the path's numbers, the Ring's air's, the director's |
+| `unreal.rig` | the craft's forty-three moving parts are where the page has them, to the last bits, over 4,360 moments that use every one | |
 | `unreal.readouts` | no block of the core's readouts is missing from the snapshot, and the proof's hash is the one `INVARIANTS.md` gives | |
 | `unreal.proof` | the proof an engine's build is asked for holds here | |
 | `unreal.engine` | the whole module compiled as C++20 with no exceptions and no run-time types, against `mock/`, and played: runway to Ring, tapes, a second world, no thread; the first picture lit | **that Unreal takes it.** A stand-in is what its author believed of the engine |
@@ -85,6 +89,7 @@ left out, and said, where there is none.
 | `unreal.install_scripts` | the PC's scripts, by PowerShell 7.7 on Linux, against a folder that stands for an engine | Windows, and its PowerShell 5.1 |
 | `unreal.wrappers` | every file of the core has its two includes | |
 | `unreal.export` | the page's craft and Ring, exported, stand on the core's numbers | what Unreal's importer makes of them (`axes.glb` is for that) |
+| `unreal.open_ring` | the open Ring's land, exported: the ground at the plan's height at every corner, the water where the plan has it, every house, the walls, deck and yokes on the core's numbers, every face out; the maps and lists beside it | how it looks in the engine |
 
 **Read against the documentation.** On 2026-12-23 the engine side was read, class by class, against Epic's 5.8 pages by
 a reviewer who had not written it. Nothing was found that would surely not compile, and nothing that would crash. Three

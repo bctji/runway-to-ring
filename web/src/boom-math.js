@@ -11,6 +11,7 @@
 
 import * as Craft from './craft-shape.js';
 import { RE, add, cross, dot, length, scale, sub, unit } from './frames.js';
+import { humidity, saturation } from './fx-math.js';
 
 const GAMMA = 1.4, R_AIR = 287.05287;
 export const LENGTH = 34.3, NOSE = 16, TAIL = -18.3;   // m: the craft along its axis (craft-shape.js)
@@ -33,7 +34,9 @@ export class Flown {
     const last = this.s[this.s.length - 1];
     if (last && (q.t < last.t || q.t - last.t > this.span)) this.clear();
     else if (last && q.t === last.t) return;
-    this.s.push(q);
+    // how the speed of sound goes with height, 1/s: as the craft has just met it, climbing or diving; flying level, as in the standard air
+    const h = heightOver(q.P), then = this.at(q.t - 2), up = then ? h - heightOver(then.P) : 0;
+    this.s.push({ ...q, lapse: Math.abs(up) > 20 ? clamp((q.a - then.a) / up, -0.006, 0.006) : h < 11000 ? -0.0039 : 0 });
     // the newest is always kept; the one before it only if it is a gap on from the one before that
     const n = this.s.length;
     if (n >= 3 && this.s[n - 1].t - this.s[n - 3].t < this.gap) this.s.splice(n - 2, 1);
@@ -51,7 +54,7 @@ export class Flown {
     while (hi - lo > 1) { const m = (lo + hi) >> 1; if (s[m].t <= t) lo = m; else hi = m; }
     const a = s[lo], b = s[hi], f = (t - a.t) / (b.t - a.t);
     return {
-      t, P: mix3(a.P, b.P, f), dir: unit(mix3(a.dir, b.dir, f)), fwd: unit(mix3(a.fwd, b.fwd, f)), mach: lerp(a.mach, b.mach, f), a: lerp(a.a, b.a, f),
+      t, P: mix3(a.P, b.P, f), dir: unit(mix3(a.dir, b.dir, f)), fwd: unit(mix3(a.fwd, b.fwd, f)), mach: lerp(a.mach, b.mach, f), a: lerp(a.a, b.a, f), lapse: lerp(a.lapse, b.lapse, f),
       wind: mix3(a.wind, b.wind, f),
     };
   }
@@ -75,17 +78,21 @@ export class Flown {
 // ---- the shocks' own numbers, from the core ---------------------------------------------------------
 
 // oc_boom_near's table, at a few distances: the bow shock's jump, Pa, the metres from it to the tail shock, and its lead over
-// the nose's Mach line. Asked in between, on the logarithm of the distance.
+// the nose's Mach line. Asked in between, on the logarithm of the distance. That is of a craft long past Mach 1; the lead is what
+// the louder parts of the wave have gained on sound since, and takes a second or so to gain (GAIN, chosen), so shocks new made
+// stand on what makes them, and draw apart: `grown`, 0 to 1, by the time since Mach 1.
 export const NEAR_AT = [1, 4, 16, 64, 256, 1024, 4096];
 export class NearShocks {
-  constructor(rows) { this.rows = rows; }   // rows[i] = { dp, length, lead } at NEAR_AT[i]
+  constructor(rows) { this.rows = rows; this.grown = 1; }   // rows[i] = { dp, length, lead } at NEAR_AT[i]
 
   at(r) {
     const x = Math.log(clamp(r, NEAR_AT[0], NEAR_AT[NEAR_AT.length - 1]) / NEAR_AT[0]) / Math.log(4), i = Math.min(NEAR_AT.length - 2, Math.floor(x)), f = x - i;
     const a = this.rows[i], b = this.rows[i + 1];
-    return { dp: a.dp > 0 && b.dp > 0 ? Math.exp(lerp(Math.log(a.dp), Math.log(b.dp), f)) : lerp(a.dp, b.dp, f), length: lerp(a.length, b.length, f), lead: lerp(a.lead, b.lead, f) };
+    return { dp: a.dp > 0 && b.dp > 0 ? Math.exp(lerp(Math.log(a.dp), Math.log(b.dp), f)) : lerp(a.dp, b.dp, f), length: LENGTH + this.grown * (lerp(a.length, b.length, f) - LENGTH), lead: this.grown * lerp(a.lead, b.lead, f) };
   }
 }
+const GAIN = 1.1;   // s
+export const grownBy = (since) => 1 - Math.exp(-((Math.max(0, since) / GAIN) ** 2));
 export function nearShocks(core) {
   const m = core.m, p = m._malloc(32), rows = [];
   try {
@@ -104,15 +111,28 @@ export function across(dir, up) {
   return { u, r: cross(dir, u) };
 }
 
+// The shocks that stand on the craft: where on its axis each starts (m ahead of the centre of mass), and how much of the bow
+// shock's strength it has near by. The core has the two that go all the way, bow and tail. Between them the canopy and the crank
+// of the wing send out their own, weaker (shares chosen), which run into the others within a few of the craft's lengths (`last`, m).
+export const SHOCKS = { bow: { at: NOSE, share: 1 }, canopy: { at: 10.5, share: 0.3, last: 110 }, wing: { at: Craft.CRANK, share: 0.55, last: 170 }, tail: { at: TAIL, share: 1 } };
+// How far a shock has got ahead of where sound would be, and how strong it is, r from the way: the whole wave is drawn out
+// evenly between the bow shock, which gains, and the tail's, which falls back.
+export function shockOf(which, near, r) {
+  const k = SHOCKS[which], n = near ? near.at(r) : { dp: 0, length: LENGTH, lead: 0 }, f = (NOSE - k.at) / (NOSE - TAIL), back = -Math.max(0, n.length - LENGTH - n.lead);
+  return { off: lerp(n.lead, back, f), dp: n.dp * k.share * (k.last ? 1 - smooth(0.35 * k.last, k.last, r) : 1) };
+}
+
+// How fast sound goes on its way from where it left to a place `up` m over that: the mean of its speed at either end, by how that
+// changes with height (s.lapse, 1/s: minus four thousandths in the lower air). A shock that keeps up with a climbing craft goes with it
+// into the same colder air: with the speed it left at, it would stand metres ahead of itself, and too narrow by half.
+const meanSound = (s, up) => s.a + 0.5 * (s.lapse || 0) * up;
+
 // Where the sound that left at s.t stands at t: { c, r, n (the share of its normal along the way, 1/M, and across it) }: a ring
-// about the way, its middle c, its radius r. which: 'bow' leaves the nose and runs ahead by the shock's lead; 'tail' leaves the
-// tail and falls back by what the wave has grown.
+// about the way, its middle c, its radius r, for the shock `which` of those above.
 export function ringOf(s, t, which, near) {
-  const age = Math.max(0, t - s.t), k = 1 / Math.max(s.mach, 1), q = Math.sqrt(Math.max(0, 1 - k * k)), r = s.a * age * q;
-  const n = near ? near.at(r) : { dp: 0, length: LENGTH, lead: 0 };
-  const off = which === 'bow' ? n.lead : -Math.max(0, n.length - LENGTH - n.lead);
-  const from = add(s.P, scale(s.fwd, which === 'bow' ? NOSE : TAIL));
-  return { c: add(add(from, scale(s.wind, age)), scale(s.dir, s.a * age * k + off)), r, along: k, out: q, dp: n.dp };
+  const age = Math.max(0, t - s.t), k = 1 / Math.max(s.mach, 1), q = Math.sqrt(Math.max(0, 1 - k * k)), a = meanSound(s, s.a * age * k * dot(s.dir, unit([s.P[0], s.P[1], s.P[2] + RE]))), r = a * age * q, n = shockOf(which, near, r);
+  const from = add(s.P, scale(s.fwd, SHOCKS[which].at));
+  return { c: add(add(from, scale(s.wind, age)), scale(s.dir, a * age * k + n.off)), r, along: k, out: q, dp: n.dp };
 }
 
 // The moments whose rings are drawn, newest first: close together near the craft, where the rings are small and the eye is,
@@ -124,7 +144,8 @@ export function moments(from, to, n) {
 }
 
 // The front as a grid: rings by around. Fills pos (site frame less origin), nor, dp and age; returns how many rings.
-// rim: 1 on the ring where the front is widest and folds, falling off a ring or two to either side.
+// here: 1 over the front as it runs out from the craft, going to nought at the ring where it is widest: there it folds, and what
+// comes back behind it is the first moment's sound, a wave the ear takes for a rumble and no eye would see.
 export function frontGrid(flown, t, which, near, up, origin, rings, around, out) {
   const f = flown.fast();
   if (!f) return 0;
@@ -133,7 +154,7 @@ export function frontGrid(flown, t, which, near, up, origin, rings, around, out)
   all.forEach(({ g }, k) => { if (g.r > all[widest].g.r) widest = k; });
   const folds = f.begun && widest > 0 && widest < rings - 1;
   for (let k = 0; k < rings; k++) {
-    const { s, g } = all[k], { u, r } = across(s.dir, up), rim = folds ? Math.exp(-0.5 * (k - widest) ** 2) : 0;
+    const { s, g } = all[k], { u, r } = across(s.dir, up), here = !folds ? 1 : k > widest ? 0 : 1 - smooth(0.76, 0.99, g.r / all[widest].g.r);
     for (let j = 0; j < around; j++, i++) {
       const a = (j / (around - 1)) * 2 * Math.PI, c = Math.cos(a), w = Math.sin(a);
       const e = [c * u[0] + w * r[0], c * u[1] + w * r[1], c * u[2] + w * r[2]];
@@ -143,23 +164,16 @@ export function frontGrid(flown, t, which, near, up, origin, rings, around, out)
       }
       out.dp[i] = g.dp;
       out.age[i] = t - ts[k];
-      if (out.rim) out.rim[i] = rim;
+      if (out.here) out.here[i] = here;
     }
   }
   return rings;
 }
 
-// Where the front folds, its widest ring: { c, r, u, v (across the way), dp }; null if it has none, begun faster than sound. On
-// it the rays run together, and the wave is a focus's few times stronger (three, chosen: docs/provenance.md, 1h).
-export function widest(flown, t, which, near, up) {
-  const f = flown.fast();
-  if (!f || !f.begun) return null;
-  const end = Math.min(f.to, t), r = (te) => ringOf(flown.at(te), t, which, near).r;
-  let lo = f.from, hi = end;
-  for (let i = 0; i < 40; i++) { const a = lo + (hi - lo) / 3, b = hi - (hi - lo) / 3; if (r(a) > r(b)) hi = b; else lo = a; }
-  const s = flown.at((lo + hi) / 2), g = ringOf(s, t, which, near), { u, r: v } = across(s.dir, up);
-  return g.r > 0.5 ? { c: g.c, r: g.r, u, v, dp: 3 * g.dp } : null;
-}
+// How far out the first shock has got, T s after Mach 1, while the Mach number grows by k a second: what left when it was x past
+// Mach 1 has gone a (T - x) along rays sqrt(2 k x) off the way, the most of it with x a third of T. And when it has got so far.
+export const reach = (T, a, k) => ((2 * a * T) / 3) * Math.sqrt((2 * k * T) / 3);
+export const reached = (r, a, k) => ((1.5 * r) / a) ** (2 / 3) / ((2 / 3) * k) ** (1 / 3);
 
 // The front over a place that itself may move. Sound that left at te is there at te + way / a. Off the cone that hour stands
 // still, at its least, for a moment inside the way flown past Mach 1: all that left about then is there at once, the shock.
@@ -169,9 +183,9 @@ export function widest(flown, t, which, near, up) {
 export function gone(flown, C, t, which, near) {
   const f = flown.fast();
   if (!f) return null;
-  const end = which === 'bow' ? NOSE : TAIL, arrive = (te) => {
+  const end = SHOCKS[which].at, arrive = (te) => {
     const s = flown.at(te), d = sub(C, add(add(s.P, scale(s.fwd, end)), scale(s.wind, t - te)));
-    return te + length(d) / s.a;
+    return te + length(d) / meanSound(s, heightOver(C) - heightOver(s.P));
   };
   const ts = moments(f.from, Math.min(f.to, t), 60).reverse(), x = ts.map(arrive);
   let at = -1;
@@ -180,8 +194,8 @@ export function gone(flown, C, t, which, near) {
   let lo = ts[at - 1], hi = ts[at + 1];
   for (let i = 0; i < 30; i++) { const a = lo + (hi - lo) / 3, b = hi - (hi - lo) / 3; if (arrive(a) < arrive(b)) hi = b; else lo = a; }
   const te = (lo + hi) / 2, s = flown.at(te), d = sub(C, add(s.P, scale(s.wind, t - te))), along = dot(d, s.dir), r = Math.sqrt(Math.max(0, dot(d, d) - along * along));
-  const n = near.at(r), ahead = which === 'bow' ? n.lead : -Math.max(0, n.length - LENGTH - n.lead);
-  return { ago: t - arrive(te) + ahead / (s.a * Math.max(1, s.mach)), dp: n.dp, r, left: te };
+  const n = shockOf(which, near, r);
+  return { ago: t - arrive(te) + n.off / (s.a * Math.max(1, s.mach)), dp: n.dp, r, left: te };
 }
 
 // The trace of the front on level ground, h below: for the ground's ring of dust. A moment's rays to the ground, each with
@@ -205,56 +219,107 @@ export const indexStep = (dp, p, rho) => 2.77e-4 * (rho / 1.225) * (dp / (GAMMA 
 
 // ---- the vapour -------------------------------------------------------------------------------------
 
-// Water over Texas on a damp spring day, chosen: 7.5 g to a kilogram of air at the ground, 70 % of what air at 15 C holds,
-// falling by e in 2.2 km as the water vapour of the air does; above 12 km next to none.
-export const WET = { q0: 0.0075, fall: 2200, top: 12000 };
-export const water = (z) => (z > WET.top ? 3e-6 : WET.q0 * Math.exp(-Math.max(0, z) / WET.fall));   // kg/kg
-// what air at T and p can hold: Magnus's formula, over water
-export const holds = (T, p) => { const c = T - 273.15, e = 611.2 * Math.exp((17.62 * c) / (243.12 + c)); return p > 1.2 * e ? (0.622 * e) / (p - e) : 1; };
+// The water in the air is the page's own (fx-math.js, humidity: a fair autumn day over Texas), so that the cloud at Mach 1, the mist
+// of a hard turn and the trail in the cold are of the same air. kg/kg, at a height, a temperature and a pressure; and what air
+// at T and p can hold.
+export const holds = (T, p) => { const e = saturation(T); return p > 1.2 * e ? (0.622 * e) / (p - e) : 1; };
+export const water = (z, T, p) => { const e = humidity(z) * saturation(T, T < 236); return (0.622 * e) / Math.max(p - e, 1); };
 
 // The flow over the wings goes faster than the craft: past Mach 0.8 there is a pocket of it past Mach 1, and near Mach 1 it
 // reaches 1.3 (chosen, as wind-tunnel pictures of wings have it). It cools by the energy it gains, (1 + 0.2 M^2) / (1 + 0.2 Ml^2):
-// 25 to 35 degrees. What the cold cannot hold comes out as a mist, warming the air a little as it does. Returns the cold air's
-// temperature, the liquid, kg/m3, and mist, how much of the light a metre of it takes out (its extinction, 1/m).
-export function condense(z, mach, T, p, q = water(z)) {
+// 25 to 35 degrees. What the cold cannot hold comes out as drops, warming the air a little as it does.
+//
+// How big they are when the shock ends it is what the eye sees. A drop forms on each speck of haze, SPECKS of them in a cubic
+// metre (chosen: 15,000 to the cubic centimetre, a city's air low down, and what the clouds of a warm afternoon leave aloft), and
+// grows by the vapour that diffuses to it, its radius squared as the time, until they have taken up what there is: 3 microns in
+// the 40 ms it takes to cross the wing in the warm air low down, under one up where there is little water to come. So the cloud
+// begins as nothing at the shoulder and thickens toward the shock of itself; it is dense low down, a veil at 7 km, a ghost at 10.
+//
+// Returns the cold air's temperature, the liquid it would come to (kg/m3), the drops' radius as they reach the shock after
+// `seconds` in the cold (r, m), and mist, how much of the light a metre of it takes out there (its extinction, 1/m).
+export const SPECKS = 1.5e10;
+const WATER = 1000, LCP = 2.5e6 / 1005;
+export const spread = (T, p) => 2.11e-5 * Math.pow(T / 273.15, 1.94) * (101325 / p);   // m2/s: how fast vapour diffuses through air
+export function condense(z, mach, T, p, seconds = 0.045, q = water(z, T, p)) {
   const Ml = mach < 0.8 ? mach : mach < 1 ? 0.95 + 1.85 * (mach - 0.8) : 1.32 + 0.6 * (mach - 1);
-  const cool = (1 + 0.2 * mach * mach) / (1 + 0.2 * Ml * Ml), Tc = T * cool, pc = p * Math.pow(cool, 3.5), LCP = 2.5e6 / 1005;
+  const cool = (1 + 0.2 * mach * mach) / (1 + 0.2 * Ml * Ml), Tc = T * cool, pc = p * Math.pow(cool, 3.5), dew = q / holds(T, p);
   const short = q - holds(Tc, pc);
-  if (!(short > 0)) return { T: Tc, liquid: 0, mist: 0, dew: q / holds(T, p) };
+  if (!(short > 0)) return { T: Tc, liquid: 0, r: 0, mist: 0, dew };
   let lo = Tc, hi = Tc + LCP * q;   // where the heat it gives up leaves it: T + L/c q_s(T) kept
   for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (m - Tc > LCP * (q - holds(m, pc))) hi = m; else lo = m; }
-  // it has thirty milliseconds over the wing: near saturation few drops start, at three times it they all do (chosen)
-  const share = smooth(1, 3, q / holds(Tc, pc)), rho = pc / (R_AIR * lo), liquid = rho * (q - holds(lo, pc)) * share;
-  return { T: lo, liquid, mist: (1.5 * liquid) / (1000 * 2e-6), dew: q / holds(T, p) };   // drops of two microns' radius
+  const liquid = (pc / (R_AIR * lo)) * (q - holds(lo, pc)), r = grown(liquid, spread(lo, pc), seconds);
+  return { T: lo, liquid, r, mist: SPECKS * Math.PI * r * r * hides(r, 0.55e-6), dew };
+}
+// The radius of the drops, m, after so long in air with `liquid` kg/m3 of vapour too much, diffusing at D m2/s: r dr/dt = D (what is
+// still too much) / (water's density), stopping where all of it has gone into them. By quarter steps of the whole.
+export function grown(liquid, D, seconds, n = 64) {
+  if (!(liquid > 0)) return 0;
+  const all = Math.cbrt((3 * liquid) / (4 * Math.PI * WATER * SPECKS)), k = (2 * D * liquid * seconds) / (WATER * all * all), steps = Math.max(n, Math.ceil(5 * k));
+  if (k > 12) return all;
+  let s = 0;   // the radius over its last, squared
+  for (let i = 0; i < steps; i++) { const a = 1 - Math.pow(s, 1.5), m = Math.min(1, s + (0.5 * k * a) / steps), b = 1 - Math.pow(m, 1.5); s = Math.min(1, s + (k * b) / steps); }
+  return all * Math.sqrt(s);
+}
+// How much of the light a drop takes out, in its own shadows: two for a big one, which bends aside as much as it stops; nought
+// for one smaller than the light's wave; most, over three, between (van de Hulst's anomalous diffraction, water in air).
+export function hides(r, wave) {
+  const x = (4 * Math.PI * r * 0.333) / wave;
+  return x < 1e-2 ? (x * x) / 2 : 2 - (4 / x) * Math.sin(x) + (4 / (x * x)) * (1 - Math.cos(x));
+}
+// Bessel's J1, by its integral; and Airy's pattern from it, (2 J1(z) / z)^2, out of a table made the first time it is asked for.
+export function j1(x) { let s = 0; const n = 24 + Math.ceil(Math.abs(x)); for (let i = 0; i < n; i++) { const a = (Math.PI * (i + 0.5)) / n; s += Math.cos(a - x * Math.sin(a)); } return s / n; }
+let rings = null;
+export function airy(z) {
+  if (!rings) rings = Float64Array.from({ length: 1202 }, (_, i) => (i ? ((2 * j1(i / 20)) / (i / 20)) ** 2 : 1));
+  if (z >= 60) return 4 / (Math.PI * z * z * z);   // its mean, far out
+  const i = Math.floor(z * 20), f = z * 20 - i;
+  return rings[i] + (rings[i + 1] - rings[i]) * f;
+}
+// Where drops send the light, against sending it every way alike: half of it is bent round them into a narrow light about the
+// Sun, whose rings are the corona (Airy's pattern, its first dark ring at 0.61 of a wave over the radius), and as each colour's
+// are its own size, new drops, all of a size, shine there like mother-of-pearl; the other half goes through them, mostly on.
+export function scatter(r, wave, angle) {
+  const x = (2 * Math.PI * r) / wave, g = 0.72, round = angle < Math.PI / 2 ? x * x * airy(x * Math.sin(angle)) * ((1 + Math.cos(angle)) / 2) ** 2 : 0;
+  return 0.5 * round + (0.5 * (1 - g * g)) / Math.pow(1 + g * g - 2 * g * Math.cos(angle), 1.5);
+}
+
+// The same for the picture: a table of the cloud, across from where the air first cools (0) to the shock (1), up by the angle
+// from the Sun (its share of a half turn, squared, so that the glory round the Sun has its rows). In each place how bright a little of
+// it is in red, green and blue, 1 for a thick white cloud in the Sun, and how much of the light a metre takes out.
+export const TABLE = { across: 24, up: 48 };
+const WAVES = [0.61e-6, 0.55e-6, 0.465e-6];
+export function mistTable(c, D, seconds, out = new Float32Array(4 * TABLE.across * TABLE.up)) {
+  for (let i = 0; i < TABLE.across; i++) {
+    const u = i / (TABLE.across - 1), r = grown(c.liquid, D, seconds * u, 12), area = SPECKS * Math.PI * r * r, k = WAVES.map((w) => area * hides(r, w));
+    for (let j = 0; j < TABLE.up; j++) {
+      const angle = Math.PI * (j / (TABLE.up - 1)) ** 2, o = 4 * (j * TABLE.across + i);
+      // a third of what one drop sends the eye's way, and a floor of what has gone from drop to drop (both chosen)
+      for (let n = 0; n < 3; n++) out[o + n] = k[1] > 0 ? Math.min(12, (0.34 + 0.36 * scatter(r, WAVES[n], angle)) * (k[n] / k[1])) : 0;
+      out[o + 3] = k[1];
+    }
+  }
+  return out;
 }
 
 // When there is a cone at all, and how far it reaches out from the craft: from the first pocket at Mach 0.90, growing as Mach 1
-// nears and the pocket spreads, to its widest there, while the shock that ends it walks back along the wing, from its shoulder
-// to two thirds of the way at Mach 1 and the trailing edge just past it, where the cloud is blown off by Mach 1.06.
+// nears and the pocket spreads, to its widest there, half as wide again as the wing, while the shock that ends it walks back along
+// the wing: at its shoulder at Mach 0.92, two thirds of the way at Mach 1, and off the trailing edge just past it, and the cloud with it.
+export const SHOULDER = 6.5;   // m ahead of the centre of mass: behind the canopy, where the air begins to run faster than the craft
 export function coneShape(mach) {
   const on = smooth(0.90, 0.965, mach) * (1 - smooth(1.012, 1.06, mach)), near = clamp(1 - Math.abs(mach - 1) / 0.1, 0, 1);
-  return { on, wide: 10.5 + 7 * near * near, sweep: lerp(0.05, 0.45, smooth(0.985, 1.05, mach)), shock: -1.5 - 7.5 * smooth(0.92, 1.0, mach) - 5.5 * smooth(1.0, 1.045, mach) };   // m, how wide at the back; how far the back leans; where on the craft it is, m ahead of its middle
+  return { on, wide: 8.5 + 4.5 * near * near, sweep: lerp(0.02, 0.35, smooth(0.985, 1.05, mach)), shock: -1.5 - 7.5 * smooth(0.92, 1.0, mach) - 5.5 * smooth(1.0, 1.045, mach) };   // m, how wide at the back; how far the back leans; where on the craft it is, m ahead of its middle
 }
 
-// The craft as the cloud's shader takes it, read off the shape that is drawn. Each metre from the nose: the body's middle, up
-// from the centreline, its half depth and half width, and the wing's half span; past the tail, the two bells.
-export const SECTIONS = 36, WING_Y = -0.6;   // m: the wing's plate
+// The craft's body as the cloud's shader takes it, read off the shape that is drawn, each metre from the nose: its middle, up from
+// the centreline, its half depth and its half width; past the tail, the two bells.
+export const SECTIONS = 36;
 export function sections() {
   return Array.from({ length: SECTIONS }, (_, i) => {
     const x = NOSE - i;
-    if (x < Craft.MOUTH) return [0, 0, 0, 0];
-    if (x < Craft.TAIL) return [Craft.ENGINES[1].y, Craft.BELL.exit, Craft.ENGINES[1].z + Craft.BELL.exit, 0];
+    if (x < Craft.MOUTH) return [0, 0, 0];
+    if (x < Craft.TAIL) return [Craft.ENGINES[1].y, Craft.BELL.exit, Craft.ENGINES[1].z + Craft.BELL.exit];
     const h = Craft.surfaces(x, 0);
-    return [(h.top + h.bottom) / 2, (h.top - h.bottom) / 2, Craft.fuselageWidth(x), Craft.halfSpan(x)];
-  });
-}
-// Its fins as flat plates, each by its square, its own way up, its foot and its edges' x at foot and tip: the leading edge as the
-// straight line it is over most of its height, without the curve it leaves the back by.
-export function finPlates() {
-  const lead = [Craft.finLeading(0.42) + (Craft.finLeading(0.42) - Craft.finLeading(1)) * (0.42 / 0.58), Craft.finLeading(1)], trail = [Craft.finTrailing(0), Craft.finTrailing(1)];
-  return [-1, 1].map((side) => {
-    const c = Math.cos(Craft.FIN.cant), s = Math.sin(Craft.FIN.cant) * side;
-    return { n: [0, -s, c], up: [0, c, s], root: [0, Craft.FIN.foot[0], Craft.FIN.foot[1] * side], height: Craft.FIN.height, lead, trail };
+    return [(h.top + h.bottom) / 2, (h.top - h.bottom) / 2, Craft.fuselageWidth(x)];
   });
 }
 
@@ -312,13 +377,13 @@ export const blowOf = (pa) => 0.052 * Math.sqrt(Math.max(0, pa));
 
 // ---- the words --------------------------------------------------------------------------------------
 
-const thousands = (v) => String(Math.round(v)).replace(/\B(?=(\d{3})+$)/g, ' ');
-// At the first crossing: Mach 1, and what it is made of there.
+const thousands = (v) => String(Math.round(v)).replace(/\B(?=(\d{3})+$)/g, ',');
+// At a crossing: Mach 1, where it was, and how fast sound goes there, against the runway's where that is another thing.
 export function machWords(b) {
-  const kmh = b.crossTas * 3.6, c = b.crossTemp - 273.15;
+  const c = b.crossTemp - 273.15, a = b.crossTas.toFixed(0);
   return {
     title: b.crossUp > 0.5 ? 'MACH 1' : 'BACK BELOW MACH 1',
-    lines: [`${thousands(b.crossAlt)} m up · ${c < 0 ? '−' : ''}${Math.abs(c).toFixed(0)} °C`, `sound goes ${b.crossTas.toFixed(0)} m/s here, ${thousands(kmh)} km/h · at the runway 340 m/s`],
+    lines: [`${thousands(b.crossAlt)} m up, ${c < 0 ? '−' : ''}${Math.abs(c).toFixed(0)} °C`, `sound goes ${a} m/s here, ${Math.abs(b.crossTas - 340) > 6 ? '340 at the runway' : `${thousands(b.crossTas * 3.6)} km/h`}`],
   };
 }
 

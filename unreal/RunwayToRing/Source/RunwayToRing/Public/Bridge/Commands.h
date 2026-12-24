@@ -34,6 +34,7 @@ enum class Call : int {
     AutolandPad,    // oc_autoland_pad: the pad to land on, or -1 for the crew's choice
     Waveoff,        // oc_autoland_waveoff
     RingWind,       // oc_ring_wind: the wind over the open Ring's floor: the seed, the strength
+    Guard,          // oc_guard: 1 on, 0 off
     Count
 };
 

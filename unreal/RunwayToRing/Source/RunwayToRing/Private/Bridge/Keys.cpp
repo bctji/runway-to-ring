@@ -22,6 +22,7 @@ const PressKey PRESSES[] = {
     {Press::Takeoff, "Seven", false},
     {Press::Return, "R", false},
     {Press::Gear, "G", false},               {Press::Gear, "Gamepad_FaceButton_Top", false},
+    {Press::Guard, "G", true},
     {Press::Brake, "B", false},              {Press::Brake, "Gamepad_Special_Left", false},
     {Press::NextView, "V", false},           {Press::NextView, "Gamepad_FaceButton_Right", false},
     {Press::Slower, "Comma", false},         {Press::Slower, "Gamepad_LeftShoulder", false},
@@ -71,6 +72,7 @@ const HelpRow HELP[] = {
     {"I K  J L  U M", "small thrusters: fore/aft, left/right, up/down"},
     {"1 2 3 4 5 6", "attitude hold, prograde, retrograde, the Ring, the hub's port, the deck (hover)"},
     {"G  B", "gear;  brakes"},
+    {"Shift-G", "the guard on / off: it does not let you fly into the ground"},
     {"T", "in orbit: the crew flies the approach"},
     {"P", "the crew docks at the hub; docked: let go"},
     {"Enter", "docked, go aboard the Ring and walk; on a pad of the open Ring, down the ladder (E: use, F: a ball)"},
@@ -106,7 +108,7 @@ Press withShift(Press p) {
 }
 
 const char* nameOf(Press p) {
-    static const char* const N[] = {"Crew", "Approach", "Orbit", "Dock", "Deck", "Takeoff", "Return", "Autoland", "Show", "Gear", "Brake", "NextView", "Slower", "Faster", "Hold0", "Hold1", "Hold2", "Hold3", "Hold4", "Hold5",
+    static const char* const N[] = {"Crew", "Approach", "Orbit", "Dock", "Deck", "Takeoff", "Return", "Autoland", "Show", "Gear", "Brake", "Guard", "NextView", "Slower", "Faster", "Hold0", "Hold1", "Hold2", "Hold3", "Hold4", "Hold5",
         "NextHold", "Full", "Cut", "Restart", "Director", "Vectoring", "World", "NextScene", "Tour", "Walk", "Ball", "Help", "Lines", "SaveTape", "FlyTape"};
     static_assert(sizeof N / sizeof N[0] == (size_t)Press::Count, "a name for every Press");
     return (int)p >= 0 && p < Press::Count ? N[(int)p] : "";

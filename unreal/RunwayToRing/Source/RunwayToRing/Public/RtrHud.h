@@ -30,4 +30,5 @@ private:
 	void Say(const FString& Text, float X, float Y, int32 Points, const FLinearColor& Colour);
 	void SayInTheMiddle(const FString& Text, float Y, int32 Points, const FLinearColor& Colour);
 	void MarkAt(const rtr::Mark& Mark, const TCHAR* Name, const FLinearColor& Colour, float Size, bool bCross);
+	void DrawGuard(const rtr::Picture& Picture);
 };

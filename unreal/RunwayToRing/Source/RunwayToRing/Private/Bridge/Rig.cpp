@@ -17,11 +17,11 @@ namespace {
 const char* const NAMES[BONES] = {
     "body", "elevonInL", "elevonOutL", "rudderL", "elevonInR", "elevonOutR", "rudderR", "ductL0", "ductL1", "ductL2", "ductL3", "ductL4", "ductR0", "ductR1", "ductR2", "ductR3", "ductR4",
     "legN", "pistonN", "wheelN", "legL", "pistonL", "wheelL", "legR", "pistonR", "wheelR", "noseDoorL", "innerDoorL", "legDoorL", "jetTopL", "jetLowL", "postL", "noseDoorR", "innerDoorR", "legDoorR", "jetTopR", "jetLowR", "postR",
-    "probe", "probeDoor",
+    "probe", "probeDoor", "pilot", "stick", "lever",
 };
 enum Bone { Body, ElevonInL, ElevonOutL, RudderL, ElevonInR, ElevonOutR, RudderR, DuctL0, DuctR0 = DuctL0 + 5, LegN = DuctR0 + 5, PistonN, WheelN, LegL, PistonL, WheelL, LegR, PistonR, WheelR, NoseDoorL, InnerDoorL, LegDoorL, JetTopL, JetLowL, PostL,
-            NoseDoorR, InnerDoorR, LegDoorR, JetTopR, JetLowR, PostR, Probe, ProbeDoor };
-static_assert(ProbeDoor == BONES - 1, "a name for every bone, in order");
+            NoseDoorR, InnerDoorR, LegDoorR, JetTopR, JetLowR, PostR, Probe, ProbeDoor, Pilot, Stick, Lever };
+static_assert(Lever == BONES - 1, "a name for every bone, in order");
 
 struct Leg { double x, z, wheel, trunnion; };
 const Leg LEGS[3] = {{10, 0, 0.45, -0.42}, {-3, -3.5, 0.55, -0.47}, {-3, 3.5, 0.55, -0.47}};
@@ -57,7 +57,7 @@ void ducts(int side, const Actuators& a, Rigid out[JOINTS]) {
     for (int k = 0; k < JOINTS; ++k) {
         const Vec3 p{JOINT_X - k * JOINT_STEP, DUCT_Y, side * DUCT_Z};
         m = m * turn(p, Z, a.swivel / JOINTS);
-        if (k == JOINTS - 1) m = m * turn(p, Z, -a.gimbalPitch) * turn(p, Y, a.gimbalYaw);
+        if (k == JOINTS - 1) m = m * turn(p, Z, -(a.gimbalPitch + side * a.gimbalRoll)) * turn(p, Y, a.gimbalYaw);
         out[k] = m;
     }
 }
@@ -103,6 +103,9 @@ void pose(const Actuators& a, Pose out[BONES]) {
     m[PistonN] = piston;
     m[WheelN] = piston * turn({n.x, FOOT + n.wheel, 0}, Z, a.spin[0]);
     m[Probe] = shift(-2.85 * (1 - a.probe), 0, 0);
+    const Vec3 grip{10.98, 0.62, 0};   // the foot of the stick, between the pilot's knees
+    m[Stick] = turn(grip, Z, 0.24 * a.stick[0]) * turn(grip, X, 0.24 * a.stick[1]);
+    m[Lever] = shift(0.26 * a.lever, 0, 0);
     m[ProbeDoor] = turn({15.32, 0.21, 0}, Z, 1.9 * smooth(0, 0.35, a.probe));
     for (int k = 0; k < BONES; ++k) out[k] = inActor(m[k]);
 }
@@ -166,7 +169,13 @@ const Actuators& Motion::step(const Snapshot& s) {
     const bool gimballed = s.tv[OC_TV_FLYING] > 0.5;
     const double drive = o[OC_THROTTLE] > 0.02 && !onFloor ? 1 : 0;
     a_.gimbalPitch = set ? 0 : ease(a_.gimbalPitch, gimballed ? s.tv[OC_TV_GIMBAL_PITCH_DEG] * RAD : drive * c[OC_CRAFT_TURN_Y] * GIMBAL, d, GIMBAL_S);
+    a_.gimbalRoll = set ? 0 : ease(a_.gimbalRoll, gimballed ? s.tv[OC_TV_GIMBAL_ROLL_DEG] * RAD : 0, d, GIMBAL_S);
     a_.gimbalYaw = set ? 0 : ease(a_.gimbalYaw, gimballed ? s.tv[OC_TV_GIMBAL_YAW_DEG] * RAD : drive * c[OC_CRAFT_TURN_Z] * GIMBAL, d, GIMBAL_S);
+
+    // In the cockpit, what the step used of each: the pilot's own hands, where they fly, are the caller's to put in (steer).
+    a_.stick[0] = c[OC_CRAFT_TURN_Y];
+    a_.stick[1] = c[OC_CRAFT_TURN_X];
+    a_.lever = o[OC_THROTTLE];
 
     // The legs and the wheels: pressed as the floor presses them, turning with it while they touch it.
     a_.steer = -c[OC_CRAFT_STEER_DEG] * RAD;

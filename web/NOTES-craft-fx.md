@@ -70,19 +70,21 @@ Medium: entry 44, 23.3 k; final 42, 26.9 k; deck-hover 76, 141 k; deck-down 60, 
 
 ## State
 
-- 2026-12-23, 22:45 UTC: first version handed over and reported (merged with the main line at a2eb90a). Everything on the
-  list works; `README.md`, "The craft, and what the flight does to it", says how, with the numbers; `INVARIANTS.md` O20, P1, P2.
-- Tests: `test_craft` in the core; `web/test/craft.test.mjs`, `fx.test.mjs`, `fx-page.test.mjs` (compiles every effect's
-  shader at every tier: a comment once swallowed half a shader line and nothing but a picture showed it).
-- Frame times against the old page (software, 960 x 540): low 0.84 to 1.08, medium 0.93 to 1.14, high 1.18 to 1.37.
-- Lessons: cast rays only where the gas is (the entry went from 2.4 times the old page's frame to 0.9 by a prism round
-  the wake and steps by the distance to the hull); one bone a corner needs one matrix fetched, not four; a sheet laid on the
-  floor must be no bigger than what it shows; puffs keep their places in the picture's axes from the start point.
+- 2026-12-23, 23:05 UTC: second version. A subagent read the first version's pictures cold and wrote fifteen faults; all but
+  the lens flares (sky.js, the earth lane's) and the split rudder are dealt with. New since the first: the cockpit
+  (`craft-panel.js`), the craft's light printed as the Earth's is, the exhaust and the entry rewritten, the edge pass, the
+  field lowered to the round ground (`main.js`), the exposure closing for an entry.
+- Tests: `test_craft` in the core; in `web/test`: `craft`, `panel`, `fx`, `fx-page` (compiles every effect's shader at every
+  tier: a comment once swallowed half a shader line and nothing but a picture showed it).
+- `earth-half.test.mjs` fails on the main line at a2eb90a with or without this lane's work (the new Earth's; reported).
+- Lessons: cast rays only where the gas is; one bone a corner needs one matrix fetched, not four; a sheet laid on the floor
+  must be no bigger than what it shows; puffs keep their places in the picture's axes from the start point; the
+  environment map is drawn from the printed Earth, so it must be taken back before the craft is printed; paint edges
+  belong in the shader as curves, never interpolated from corners; an edge blur must leave letters alone.
 
 ## Next
 
-1. What a fresh eye says of the pictures (a subagent looks at them cold); fix it.
-2. Stretch: the cockpit to fly from (its inside is modelled: `craft-parts.js`, `cockpit()`; `main.js` hides the craft in
-   the cockpit view and puts the eye at 11.6 m, 1.85 m, which is over the canopy: it wants 10.55, 1.24), its screens lit;
-   the chase camera's weight; a flyby camera; wreckage.
-3. Re-time high; the main line's bigger page may have moved everything.
+1. The stretch list: the chase camera's weight and a flyby camera (`main.js`, `cameraPose`; the sonic-boom lane moves that
+   camera too: read `boom-view.js` first), wreckage that is more than a stop, a split rudder on the roll-out.
+2. The open Ring's deck: look at the exhaust's last fifty metres there (`?world=open`), with the air's readouts live.
+3. High and ultra: look at them (the Sun's shadow map on the craft), and time them again.

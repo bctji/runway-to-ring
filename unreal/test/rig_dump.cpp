@@ -25,7 +25,7 @@ void say(const char* flight) {
     read(&s);
     s.flight = flights;
     const Actuators& a = motion.step(s);
-    const double state[] = {a.gear, a.compress[0], a.compress[1], a.compress[2], a.spin[0], a.spin[1], a.spin[2], a.steer, a.elevon[0], a.elevon[1], a.elevon[2], a.elevon[3], a.rudder[0], a.rudder[1], a.swivel, a.gimbalPitch, a.gimbalYaw, a.jet, a.probe, motion.brakeHeat(0), motion.brakeHeat(1)};
+    const double state[] = {a.gear, a.compress[0], a.compress[1], a.compress[2], a.spin[0], a.spin[1], a.spin[2], a.steer, a.elevon[0], a.elevon[1], a.elevon[2], a.elevon[3], a.rudder[0], a.rudder[1], a.swivel, a.gimbalPitch, a.gimbalYaw, a.jet, a.probe, motion.brakeHeat(0), motion.brakeHeat(1), a.gimbalRoll, a.stick[0], a.stick[1], a.lever};
     const Floor f = floorUnder(s);
     std::printf("{\"flight\":\"%s\"", flight);
     numbers("out", s.out, OC_COUNT);

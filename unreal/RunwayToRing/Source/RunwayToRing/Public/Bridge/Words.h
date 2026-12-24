@@ -71,6 +71,12 @@ RTR_API Vectoring vectoring(const Snapshot& s);
 RTR_API const char* vectoringWhy(int why);
 RTR_API std::string vectoringSays(Vectoring was, Vectoring is, const Snapshot& s);
 
+// The guard (orbit_guard.h): what it is doing with the craft, what it keeps it off near the Ring, and what is said as it
+// takes the craft for the first time in a flight, and as the tank runs dry.
+RTR_API const char* guardDoing(int doing);
+RTR_API const char* guardOff(int what);
+RTR_API std::string guardSays(const Snapshot& was, const Snapshot& s);
+
 // The display: each figure's name, whether it is best seen from the field, and what is said of it as it goes.
 struct Caption {
     std::string title, text;     // nothing, both empty

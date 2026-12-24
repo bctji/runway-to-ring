@@ -156,6 +156,8 @@ struct FMath
 	template <class T>
 	static T Min(T A, T B) { return A < B ? A : B; }
 	template <class T>
+	static T Abs(T V) { return V < 0 ? -V : V; }
+	template <class T>
 	static T Clamp(T V, T Lo, T Hi) { return V < Lo ? Lo : V > Hi ? Hi : V; }
 };
 

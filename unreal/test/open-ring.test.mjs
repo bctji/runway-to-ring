@@ -20,7 +20,7 @@ const skip = !P ? 'three.js is not installed: npm ci in flight/web' : !info ? 'R
 const header = readFileSync(join(here, '..', '..', 'core', 'orbit_core.h'), 'utf8');
 const K = Object.fromEntries([...header.matchAll(/^#define (OC_\w+) (-?[\d.]+)/gm)].map((m) => [m[1], Number(m[2])]));
 
-let nodes, land, L;
+let nodes, land, L;   // the lowest tier, for speed
 before(() => { if (skip) return; nodes = openShapes(P, 'low'); land = nodes.find((n) => n.name === 'land').parts; L = P.land; });
 
 const place = (x, y, z) => ({ s: L.wrapS(Math.atan2(x, z) * L.RF), c: y, h: L.RF - Math.hypot(x, z) });
@@ -90,17 +90,20 @@ test('it is the core\'s Ring: the deck, the walls, the yokes and the hub where t
     assert.ok(whole.rim >= K.OC_RING_HULL_M - 0.01 && whole.rim < K.OC_RING_HULL_M + 15, `it reaches ${whole.rim} m from the axis`);
     assert.ok(whole.high[2] >= K.OC_RING_WIDTH_M / 2 - 0.01 && whole.high[2] < K.OC_RING_WIDTH_M / 2 + 15, `the band reaches ${whole.high[2]} m`);
     assert.ok(whole.inward <= whole.triangles * 0.002, `${whole.inward} faces look in`);
-    for (const n of ['hull', 'end walls', 'hub', 'port', 'flight deck', 'yokes', 'wall glass', 'tile 1', 'tile 6', 'water']) assert.ok(names.includes(n), `no ${n} among ${names.join(', ')}`);
+    for (const n of ['hull', 'end walls', 'hub', 'port', 'flight deck', 'yokes', 'terraces', 'hangar doors', 'water']) assert.ok(names.includes(n), `no ${n} among ${names.join(', ')}`);
     assert.ok(!names.includes('town') && !names.includes('glass'), 'the roofed Ring\'s town or roof is in it');
   } finally { rmSync(T, { recursive: true, force: true }); }
   const mid = K.OC_DECK_ANGLE_DEG * (Math.PI / 180) * K.OC_RING_FLOOR_M;
   for (const q of corners(named(/^flight deck$/)[0])) assert.ok(Math.abs(q.s - mid) < K.OC_DECK_ARC_M / 2 + 5 && Math.abs(q.c) <= K.OC_RING_WIDTH_M / 2 + 1e-6 && q.h < 1e-3 && q.h > -4.01, 'the deck is elsewhere');   // its corners are 32-bit numbers: half a millimetre
-  // the walls stand at the band's inner faces, and at the deck, whose sides they are, at its outer ones; from the terraces to the rim
-  for (const p of named(/^(wall |tile |cornice|parapet|deck walls|hangar doors)/)) for (const q of corners(p)) {
-    const deck = Math.abs(L.along(q.s, mid)) < K.OC_DECK_ARC_M / 2 + 0.01, at = Math.abs(q.c);
-    assert.ok(Math.abs(at - L.EDGE) < 1e-3 || (deck && Math.abs(at - K.OC_RING_WIDTH_M / 2) < 1e-3) || p.material.name === 'wall ends', `${p.material.name} at ${q.c} m`);
+  // the walls stand from the band's inner faces inward, over the terraces, and at the deck, whose sides they are, at its outer ones
+  let stones = 0;
+  for (const p of named(/^(wall |deck |hangar doors)/)) for (const q of corners(p)) {
+    const deck = Math.abs(L.along(q.s, mid)) < K.OC_DECK_ARC_M / 2 + 31, at = Math.abs(q.c);
+    assert.ok(deck ? at <= K.OC_RING_WIDTH_M / 2 + 1e-3 : at > L.LAND - 1 && at <= K.OC_RING_WIDTH_M / 2 + 1e-3, `${p.material.name} at ${q.c} m`);
     assert.ok(q.h > -4.01 && q.h < K.OC_RING_FLOOR_M - P.wall.rim + 1e-3, `${p.material.name} ${q.h} m up`);
+    if (/^wall /.test(p.material.name)) ++stones;
   }
+  assert.ok(stones > 1000, 'no walls');
   let low = 1e9;
   for (const q of corners(named(/^yokes$/)[0])) low = Math.min(low, q.h);
   assert.ok(Math.abs(low - (K.OC_RING_FLOOR_M - P.wall.yoke)) < 0.2, `the yokes hang ${low} m over the floor`);   // flat below, so a little lower at their edges

@@ -10,10 +10,11 @@
 
 import * as THREE from 'three';
 import { AUTO } from './core.js';
-import { add, scale, sub, three, unit } from './frames.js';
+import { add, scale, three } from './frames.js';
 import { fixed, fmtDistance } from './hud.js';
 import { Coach } from './tv-coach.js';
 import { BURST_DEG, CATCH, GIMBAL_DEG, STILL, TV_OUT, Trail, groundIn, lookAlong, slideOf, tvLines, tvSays, tvState, tvStatus, wayInBody } from './tv-hud.js';
+import { YawStrip } from './tv-yaw.js';
 
 const D2R = Math.PI / 180;
 const INK = 'rgba(236, 242, 248, 0.94)', DIM = 'rgba(176, 192, 208, 0.9)', FAINT = 'rgba(236, 242, 248, 0.28)', GLASS = 'rgba(5, 8, 13, 0.7)', EDGE = 'rgba(170, 200, 230, 0.26)';
@@ -198,12 +199,21 @@ function drawInView(g, ctx, way, attack, w, h, clear) {
   if (!going.in) {   // the way it goes, off the screen: from the cockpit, nearly always, past the stall
     const c = Math.cos(going.toward), s = Math.sin(going.toward);   // to the edge of what the panels leave of the screen
     const k = Math.min(Math.abs(c) < 1e-6 ? 1e9 : (c > 0 ? clear.right - w / 2 : w / 2 - clear.left) / Math.abs(c), Math.abs(s) < 1e-6 ? 1e9 : (s > 0 ? clear.foot - h / 2 : h / 2 - clear.head) / Math.abs(s));
+    if (k < 48) { g.restore(); return; }   // no room for it on a small screen: the dial says the same
     const x = w / 2 + c * k, y = h / 2 + s * k;
     g.strokeStyle = g.fillStyle = WAY; g.lineWidth = 2.5;
     arrow(g, x - c * 26, y - s * 26, x, y, 11);
     words(g, `the way it goes: ${fixed(attack)}°`, x - c * 40, y - s * 40 + 4, WAY, `600 11px ${SANS}`, c > 0.4 ? 'right' : c < -0.4 ? 'left' : 'center');
   }
   g.restore();
+}
+
+const flies = (state) => state === 'flies' || state === 'stands' || state === 'returns';
+
+// The way the craft goes through the air, a unit vector in the axes its own are given in.
+function wayOf(s, axes) {
+  const b = wayInBody(s.alpha, s.beta);
+  return add(add(scale(axes.fwd, b[0]), scale(axes.right, b[1])), scale(axes.down, b[2]));
 }
 
 export const tv = {
@@ -223,6 +233,8 @@ export const tv = {
     this.coach = new Coach();
     this.was = 'off';
     this.look = null;
+    const thumbs = document.getElementById('touch');
+    this.yaw = this.touch && thumbs ? new YawStrip(thumbs, ctx.input) : null;
     if (buttons) {
       const style = document.createElement('style');
       style.textContent = '#buttons button[data-cmd="tv"][aria-pressed="true"] { border-color: #7cc7ff; color: #7cc7ff; }';
@@ -266,33 +278,25 @@ export const tv = {
     const flown = Math.round(s.auto) === AUTO.off ? this.coach.feed(s, t) : '';   // a word on what a person has just flown
     if (flown) ctx.say(flown);
     if (this.button) this.button.setAttribute('aria-pressed', String(t.on > 0.5));
-    const flying = state === 'flies' || state === 'stands' || state === 'returns';
+    const flying = flies(state);
+    if (this.yaw) this.yaw.show((state === 'flies' || state === 'stands') && Math.round(s.auto) === AUTO.off);
     if (flying) this.trail.push(s.t, s.tas); else this.trail.clear();
-    const body = wayInBody(s.alpha, s.beta), way = add(add(scale(ctx.axes.fwd, body[0]), scale(ctx.axes.right, body[1])), scale(ctx.axes.down, body[2]));
-    this.view(ctx, flying, scale(way, s.tas));
-    this.display(ctx, flying, state, way);
+    this.display(ctx, flying, state, wayOf(s, ctx.axes));
   },
 
-  // The chase camera, turned about the craft from where main.js put it, behind the nose, to look along the way the craft
-  // goes; dragging turns it from there as ever. It goes back behind the nose when the mode has let go.
-  view(ctx, flying, going) {
-    if (ctx.VIEWS[ctx.state.view] !== 'chase' || ctx.s.ringRange < 2e5 || ctx.s.crashed > 0 || (!flying && !this.look)) { this.look = null; return; }
-    const up = ctx.up || unit(add(ctx.P, [0, 0, ctx.RE])), dt = Math.min(0.1, ctx.dt || 0.016);
-    this.look = lookAlong(this.look || ctx.state.heading, going, ctx.axes.fwd, up, flying, dt);
-    if (!this.look || !ctx.state.heading) return;
-    const h = ctx.state.heading;
-    if (!flying && this.look[0] * h[0] + this.look[1] * h[1] + this.look[2] * h[2] > 0.9999) { this.look = null; return; }
-    const { az, el, dist } = ctx.input.look, k = this.look;
+  // The chase camera's eye, turned about the craft from behind its nose, where main.js has it, to look along the way the craft
+  // goes; dragging turns it from there as ever. It goes back behind the nose when the mode has let go. Placed here, before
+  // anything is drawn from it, so that the ground and the shadows are too.
+  pose(ctx, base, { axes, P, up }) {
+    const s = ctx.core.s, state = s.crashed > 0 ? 'off' : tvState(ctx.core.tv), flying = flies(state);
+    if (ctx.VIEWS[ctx.state.view] !== 'chase' || s.ringRange < 2e5 || s.crashed > 0 || !ctx.state.heading || (!flying && !this.look)) { this.look = null; return null; }
+    this.look = lookAlong(this.look || ctx.state.heading, scale(wayOf(s, axes), s.tas), axes.fwd, up, flying, Math.min(0.1, ctx.dt || 0.016));
+    const h = ctx.state.heading, k = this.look;
+    if (!k || (!flying && k[0] * h[0] + k[1] * h[1] + k[2] * h[2] > 0.9999)) { this.look = null; return null; }
+    const { az, el, dist } = ctx.input.look;
     const side = [k[1] * up[2] - k[2] * up[1], k[2] * up[0] - k[0] * up[2], k[0] * up[1] - k[1] * up[0]];
     const dir = add(scale(k, Math.cos(az)), scale(side, Math.sin(az)));
-    const eye = this.over(add(ctx.P, add(scale(dir, -Math.cos(el) * dist), scale(up, Math.sin(el) * dist))), up);
-    const shift = three(sub(ctx.cam, eye));
-    for (const o of [ctx.craft.group, ctx.ring.group, ctx.airport.group]) o.position.add(new THREE.Vector3(...shift));
-    ctx.cam = eye;
-    ctx.rel = (p) => three(sub(p, eye));
-    ctx.camera.up.set(...three(up));
-    ctx.camera.lookAt(new THREE.Vector3(...ctx.rel(add(ctx.P, scale(up, 2.5)))));
-    ctx.camera.updateMatrixWorld();
+    return { eye: this.over(add(P, add(scale(dir, -Math.cos(el) * dist), scale(up, Math.sin(el) * dist))), up), target: base.target, up };
   },
 
   over(eye, up) {   // never under the ground
@@ -316,23 +320,24 @@ export const tv = {
     const slide = still ? { view: 'side', attack: 0, angle: s.pitch * D2R } : slideOf(s.alpha, s.beta, this.slide || 'side');
     this.slide = slide.view;
     const m = {
-      ...slide, state, still, soon: groundIn(s), attack: still ? 0 : t.attack, pitch: s.pitch, height: s.alt, g: s.g, speed: s.tas, rate: this.trail.rate(), trail: this.trail.at, span: this.trail.secs,
+      ...slide, state, still, soon: ctx.core.guard && ctx.core.guard.flying > 0.5 ? 0 : groundIn(s), attack: still ? 0 : t.attack, pitch: s.pitch, height: s.alt, g: s.g, speed: s.tas, rate: this.trail.rate(), trail: this.trail.at, span: this.trail.secs,
       thrust: s.throttle, lever: Math.round(s.auto) === AUTO.off ? ctx.input.hands.throttle : s.throttle, hover: s.alt < 60000 ? t.hover : 1, gimbalPitch: t.gimbalPitch, gimbalYaw: t.gimbalYaw, gimbalRoll: t.gimbalRoll, swivel: t.swivel,
     };
     const small = w < 700 || this.touch, pw = small ? 214 : 424, ph = small ? 112 : 158;
-    const readouts = document.getElementById('readouts')?.getBoundingClientRect();
+    const readouts = document.getElementById('readouts')?.getBoundingClientRect(), lever = this.touch && w > h ? document.getElementById('throttle')?.getBoundingClientRect() : null;
     let x = (w - pw) / 2, y = h - ph - 14;
-    if (this.touch) y = h - ph - 178;   // above the stick and the throttle
+    if (lever && lever.width) { x = lever.right - pw; y = lever.top - ph - 5; }   // a phone on its side: at the right, over the throttle
+    else if (this.touch) y = h - ph - Math.max(178, this.yaw ? this.yaw.top() + 8 : 0);   // above the stick, the throttle and the yaw
     else if (readouts && readouts.right + 14 > x) x = Math.min(w - pw - 14, readouts.right + 14);
     const shown = Math.round(s.auto) === AUTO.show;   // the display: its caption over the view, and seen from beside the runway neither the nose nor the way points anywhere
     if (s.tas > 5 && s.qbar > 20 && ctx.VIEWS[ctx.state.view] !== 'from the Ring' && !(shown && ctx.camera.fov < 49)) {
-      drawInView(g, ctx, way, t.attack, w, h, { left: 40, right: w - (small ? 40 : 225), head: small ? 90 : shown ? 176 : 78, foot: y - 26 });
+      drawInView(g, ctx, way, t.attack, w, h, { left: 40, right: w - (small ? 40 : 225), head: small ? (readouts && readouts.right > w / 2 - 60 ? readouts.bottom + 12 : 90) : shown ? 176 : 78, foot: lever ? h - 140 : y - 26 });
     }
     drawPanel(g, x, y, m, small);
     this.drawn = true;
   },
 
-  hud(ctx) { return tvLines(ctx.core.tv, ctx.s, window.innerWidth < 560); },
+  hud(ctx) { return tvLines(ctx.core.tv, ctx.s, window.innerWidth < 560 || this.touch); },
 
   status(ctx) { return tvStatus(ctx.core.tv, ctx.s, this.touch); },
 };

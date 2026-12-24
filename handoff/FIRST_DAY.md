@@ -94,13 +94,15 @@ here; its `.gitignore` is written.
 
    **That is the first day's aim: the craft climbing out of DFW.** The rest is more of the same.
 4. Press `O` to skip ahead to orbit, or `\` to go round the starting places: over Dallas, long final, the edge
-   of space, in orbit, off the port, on the glide path into the open Ring, hovering, on a pad, coming home.
+   of space, in orbit, off the port, on the glide path into the open Ring, hovering, on a pad, coming home, and in line with
+   17C with the tank dry.
 
    ![In orbit, the Ring 25 km ahead](first-day/orbit.png)
 
    Then `P` and the crew docks, `Enter` goes aboard to walk, `Shift-C` flies the autoland down a glide path into
    the open Ring, `Enter` on the pad goes down the ladder, `7` takes off again, `R` flies home. `Space` gives
-   you the controls at any point and gives them back. `V` changes the view, the mouse looks round, `9` puts the
+   you the controls at any point and gives them back; near the ground a guard takes them for a moment, if you
+   were about to fly into it (`Shift-G` switches it off). `V` changes the view, the mouse looks round, `9` puts the
    white lines away, `H` shows every key.
 
    For a show without leaving the field: `F4` on the runway. A crew flies the thrust vectoring's figures over it,
@@ -184,8 +186,9 @@ cd <the repository>\flight\orbit\unreal\tools
 node export-shapes.mjs --out C:\Flight\RingFlight\Plugins\RunwayToRing\Shapes
 ```
 
-**Expect** four `.glb` files, and at the next Play the page's craft and Ring in place of the plain ones; the log
-names each file. The craft comes in its forty moving parts, and they move: the gear folds away behind its doors, the
+**Expect** five `.glb` files (the craft, the Ring, its mast, its arrays, and the open Ring with its land), and at the
+next Play the page's craft and Ring in place of the plain ones; the log
+names each file. The craft comes in its forty-three moving parts, and they move: the gear folds away behind its doors, the
 elevons and rudders work, the ducts swivel down for the hover. Glass is left out, since the day-one material cannot be
 seen through. No import is needed: the plugin reads the files itself.
 
@@ -206,7 +209,7 @@ the paint in (`export-shapes.mjs --painted --tier ultra --out <a folder>`), impo
 1, 2 and 3 m along the file's x, y and z: which way each points in the editor is what the importer does to
 everything, and Epic's pages do not say), then the rest, with *Build Nanite* ticked. Make a Blueprint of
 `ARtrCraft` and of `ARtrRing`, put the meshes on them, untick *Made By Code*, and name the Blueprints in one of
-`ARtrGameMode`. The craft's forty meshes go on its forty *Parts*, which are named after the same bones and go on being
+`ARtrGameMode`. The craft's forty-three meshes go on its forty-three *Parts*, which are named after the same bones and go on being
 moved. Cut the Ring's floor and hull into sectors: a single mesh ten kilometres across has a poor
 distance field and is never out of view.
 

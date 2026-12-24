@@ -26,6 +26,7 @@ void text(const char* key, const std::string& s) {
 }
 
 Vectoring vectoringWas = Vectoring::Off;
+Snapshot saidLast;
 
 // A word for each number of a kind, as the core counts them.
 template <class F>
@@ -51,6 +52,9 @@ void say(const char* flight, const Snapshot& s, const Seat& seat) {
     numbers("autoland", s.autoland, OC_AL_COUNT);
     numbers("tv", s.tv, OC_TV_COUNT);
     numbers("show", s.show, OC_SHOW_COUNT);
+    numbers("guard", s.guard, OC_GUARD_COUNT);
+    text("guardSays", guardSays(saidLast, s));
+    saidLast = s;
     const Caption c = showCaption(s);
     text("captionTitle", c.title);
     text("captionText", c.text);
@@ -75,17 +79,20 @@ struct Game {
     std::unique_ptr<Link> link;
     std::unique_ptr<Desk> desk;
     const char* name;
-    explicit Game(const char* n) : name(n) {
+    explicit Game(const char* n, bool guard = true) : name(n) {
         std::string why;
         link.reset(new Link(Flight::claim(&why), false));
-        desk.reset(new Desk(link.get(), Options{}));
+        Options o;
+        o.guard = guard;
+        desk.reset(new Desk(link.get(), o));
         desk->frame(0.02, {});
     }
     const Snapshot& now() const { return desk->last().now; }
     // `seconds` of flight at `warp`, said every `every` frames
     void run(double warp, double seconds, int every, const Sticks& k = {}) {
         const double end = now().out[OC_T] + seconds;
-        for (int i = 0; i < 400000 && now().out[OC_T] < end; ++i) {
+        for (int i = 0, wrecked = 0; i < 400000 && now().out[OC_T] < end && wrecked < 30; ++i) {
+            wrecked += now().out[OC_CRASHED] > 0;
             desk->setWarp(warp);
             desk->frame(1.0 / 60, k);
             if (i % every == 0) say(name, now(), desk->seat());
@@ -162,8 +169,31 @@ int main() {
         }
         for (Press p : {Press::Slower, Press::Slower, Press::Slower, Press::Slower}) g.press(p);
     }
+    {   // the ground, and what keeps the craft out of it: dived at, upside down, slow, with no propellant, and with it off
+        Game g("the guard");
+        g.desk->scene(OC_SCENE_AEROBATICS);
+        g.run(1, 0.5, 5);
+        Sticks k;
+        k[Axis::Pitch] = -1;
+        g.run(5, 40, 3, k);
+        k[Axis::Pitch] = 0; k[Axis::Roll] = 1;
+        g.run(2, 8, 3, k);
+        k[Axis::Pitch] = -0.8;
+        g.run(5, 40, 3, k);
+        g.press(Press::Cut);
+        g.run(5, 40, 3, k);
+        g.desk->scene(OC_SCENE_GLIDE);
+        g.run(1, 0.5, 5);
+        k = Sticks{};
+        k[Axis::Pitch] = -0.5;
+        g.run(5, 60, 3, k);
+        g.desk->scene(OC_SCENE_AEROBATICS);
+        g.run(1, 0.5, 5);
+        g.press(Press::Guard);
+        g.run(5, 40, 3, k);
+    }
     {   // into the open Ring: the autoland, another pad, a wave-off, the pilot on its path and back; out of the craft on the pad
-        Game g("the way in");
+        Game g("the way in", false);   // the guard off: INVARIANTS.md, UG9
         g.press(Press::World);
         g.desk->scene(OC_SCENE_PORT);
         g.run(1, 1, 10);
@@ -258,6 +288,8 @@ int main() {
     list("autolandWaved", OC_AL_WO_PAD + 1, autolandWaved);
     list("vectoringWhy", OC_TV_NO_DECK + 1, vectoringWhy);
     list("figures", OC_SHOW_HOME + 1, figureName);
+    list("guardDoing", OC_GUARD_DO_HOVER + 1, guardDoing);
+    list("guardOff", OC_DOCK_HIT_YOKE + 1, guardOff);
     list("fromField", OC_SHOW_HOME + 1, [](int f) { return figureFromField(f) ? "field" : "chase"; });
     list("showRefusal", OC_SHOW_NO_CRAFT + 1, showRefusal);
     {   // the autoland's refusals carry numbers: a craft with 1,712 kg that would want 1,204
