@@ -103,6 +103,7 @@ double topFor(double sink) { return std::fmin(TOP_MOST, TOP + TOP_LEAD * std::fm
 // be flown between two. And the look follows its path through what stands, not only over it, and trusts that the less the further on.
 const double WITHIN_S = 6, WITHIN = 150, SIDE = 13, OVER = 21, STEEPLY = 3;   // s, m, m from the middle of the craft, m from its centre of mass over the roof, for the tail hangs down
 const double DOUBT = 0.006;                      // m of clearance not counted on for each m on the way there
+const double COMES_S = 12;                       // s: how far ahead it looks for a wave that comes at it
 const double STAND_CLIMB = 40;                   // m/s: how fast it climbs out on the drive with walls about it
 const double WALLS = 60;                         // m: a wall this near is about it
 const double BESIDE = 90;                        // m of clearance under the middle of the craft, at and over which no wing of it can be in a hill, steep as they are
@@ -305,7 +306,16 @@ double needOf(const Ride& b, const Sky& a, double later) {
     if (a.town < 0 && !a.hills) return 0;
     const double fast = std::hypot(b.v.x, b.v.y), within = WITHIN_S * fast + WITHIN;
     double need = a.town < 0 ? 0 : overRoofs(a.town, placeOf(a, b.at), wayOf(a, b.v), within, SIDE, OVER);
-    if (a.hills && fast > 0.5)
+    if (a.hills && a.water) {   // a wave comes on whether the craft goes or stands: what is asked is not what stands on its way, but what will be under it, and when
+        const V3 v{b.v.x, b.v.y, 0};
+        const double secs = std::fmin(COMES_S, within / std::fmax(fast, 0.5));
+        for (int i = 1; i <= 24; ++i) {
+            const double when = secs * i / 24, was = secs * (i - 1) / 24;
+            const auto there = [&](double t) { const V3 at = b.at + v * t; return a.place + a.east * at.x + a.north * at.y; };
+            const double lacks = groundHighest(there(was), there(when), a.t + later + when, b.at.z - OVER) + OVER - b.at.z;
+            if (lacks > 0) need = std::fmax(need, lacks / std::fmax(fast * (when + was) / 2, 1));
+        }
+    } else if (a.hills && fast > 0.5)
         for (int i = 1; i <= 24; ++i) {   // the highest between each two places, for a sharp crest would stand between them unseen
             const double far = within * i / 24, was = within * (i - 1) / 24;
             const auto there = [&](double d) { const V3 at = b.at + V3{b.v.x, b.v.y, 0} * (d / fast); return a.place + a.east * at.x + a.north * at.y; };
@@ -512,7 +522,7 @@ double past(const Ride& from, const Ride& to, const Sky& a, double dt, double go
         if (a.town >= 0) room = clearOfTowers(a.town, {placeOf(a, at), wayOf(a, rot(q, {1, 0, 0})), wayOf(a, rot(q, {0, 1, 0})), wayOf(a, rot(q, {0, 0, 1}))}, most);
         if (a.hills) {
             const double middle = at.z - hillUnder(a, at, later + t) + under(irot(q, V3{0, 0, 1}), a.gear, a.water);
-            room = std::fmin(room, middle < BESIDE ? clearOfHill(a, at, q, later + t, middle) : middle);
+            room = std::fmin(room, middle < BESIDE && !a.water ? clearOfHill(a, at, q, later + t, middle) : middle);   // what the water keeps clear of has the craft's length in it (sea.h, seaKeptAt)
         }
         least = std::fmin(least, room - DOUBT * (gone + swift * t));
         if (t >= dt) return least;
@@ -599,7 +609,7 @@ Look lookAhead(Ride b, Sky a) {
     const bool stands = a.town >= 0 || a.hills;
     const bool dives = kindOf(b, start) != CALM;
     double high = over + under(start.up, a.gear, a.water) - (dives ? treesUnder(b, a) : 0), gone = 0;
-    if (a.hills && high < BESIDE) high = clearOfHill(a, b.at, b.q, 0, high);
+    if (a.hills && high < BESIDE && !a.water) high = clearOfHill(a, b.at, b.q, 0, high);
     if (a.town >= 0) high = std::fmin(high, clearOfTowers(a.town, {placeOf(a, b.at), wayOf(a, rot(b.q, {1, 0, 0})), wayOf(a, rot(b.q, {0, 1, 0})), wayOf(a, rot(b.q, {0, 0, 1}))}, std::fmax(high, 1.0)));
     Look r{high, high, kindOf(b, start), 0, 0, 0};
     double when = 0;   // s since it began
