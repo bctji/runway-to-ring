@@ -1754,7 +1754,11 @@ land from the air goes on, up the valley and overhead. The parts are modules of 
   where the land from the air has them, with depth: front doors, workshops, fountains, trellises and potteries in the
   arches, a pierced parapet with green falling over it, paths, beds, hedges and pergolas on the levels, galleries hung with
   gardens in the great arches; and a window on the stars at the end of a round passage every hundred metres, or filling a
-  great arch's back, a wheel of bronze with the sky going by behind it.
+  great arch's back, a wheel of bronze with the sky going by behind it. Where water is let down the wall (`ground-falls.js`)
+  every parcel of it keeps its look from the lip to the pool, so its streaks draw out as it quickens, and it leans as the
+  turning frame has it.
+- **The lifts' feet** (`ground-station.js`). A ring of twelve columns and a tiled roof round each tube, with the wheel laid in
+  its floor; its posts and benches are solid from the same numbers.
 - **The street** (`ground-street.js`). The quays' walls with their coping, posts and steps, bridges with their arch stones, jetties,
   benches, boats tied up, and lamps: a hoop with a globe at its hub, which is the wheel again.
 - **Water** (`ground-water.js`). Ripples of the breeze, clear to the bed at the edge. It mirrors the far side of the wheel,
