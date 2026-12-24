@@ -107,7 +107,7 @@ export const boom = {
     const line = new GroundLine(), struck = new Struck();
     Object.assign(this, { copy, fronts, ripple, vapour, ground, line, struck });   // all of them or none, for whoever looks
     ctx.near.add(vapour.mesh, ground.mesh, line.mesh, struck.group);
-    ctx.warmer?.also([...copy.asides(ctx.pipeline), [fronts.scene, ctx.camera, !ctx.pipeline.target], [ripple.scene, ctx.camera, !ctx.pipeline.target]]);
+    ctx.warmer?.also([...copy.asides(ctx.pipeline), ...vapour.depth.asides(ctx.craft), [fronts.scene, ctx.camera, !ctx.pipeline.target], [ripple.scene, ctx.camera, !ctx.pipeline.target]]);
   },
 
   command(c, ctx) {
