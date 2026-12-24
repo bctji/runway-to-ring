@@ -2683,7 +2683,7 @@ lever thrown, the holds and thrust vectoring switched, in the open band with a w
 | aimed at a part of the Ring and pushed for a minute and a half, again and again: 40 pilots at the floor, the walls and the yokes, 40 at the spokes, the hub and its fittings | 79 wrecked | none |
 | hands thrown about for 45 to 60 s: 390 flights in the band, off the deck, about the hub, inside the wheel, from afar at up to 1.5 km/s, and under the roof | 208 wrecked | none |
 | the same, 2,200 more, flown once and apart from the tests, on the guard as it was before its reviewer's five ways past it were mended, in the fifty metres of air the Ring had then | | none |
-| a child at the keys, two minutes each from the page's start points at the Ring, by a program that knows nothing of the guard: 300 flights | 125 of 150 | none |
+| a child at the keys, two minutes each from the page's start points at the Ring, by a program that knows nothing of the guard: 300 flights; and 260 more in which it calls crews, too, and drops them | 125 of 150 | none |
 | every crew a person can call at every start point there, just off the port, and an autoland given back on its way in: 33 calls | | each has the craft at once, and flies to the bit as without it |
 | a good pilot: docking at 0.1 m/s, landing on a pad, a lap on the wings 23 m up, weaving, along the floor in the hold, nine times through the wheel between the spokes at 60 to 900 m/s | | never met it |
 | the nose pushed down on the wings at 95 m/s, 20 m up | the lake | taken at the last, 5.4 m up at the lowest, given back after 3.5 s on the wing |
@@ -2691,8 +2691,8 @@ lever thrown, the holds and thrust vectoring switched, in the open band with a w
 | left hovering until dry: 30, 220 and 450 m up | | down on its wheels with 228 and 321 kg left; and from over the walls' tops out past the Ring |
 
 It costs more than over the ground: a look flies up to twelve seconds ahead at some 5 µs a step, and near the floor every step of the
-hands is looked at. By that child's flights, native, four at once on this machine: 0.4 ms a step on the mean, over 8 ms ten to thirty
-times in a minute of flight, over 16 ms once in two or three minutes, 0.1 s at the most. In WebAssembly it is a third more.
+hands is looked at. By that child's flights, native, four at once on this machine: 0.4 ms a step on the mean, over 8 ms ten
+times in a minute of flight, over 16 ms once in three or four minutes, 0.06 s at the most, and at a crew's call up to 0.12. In WebAssembly it is a third more.
 
 ### Rigour
 
