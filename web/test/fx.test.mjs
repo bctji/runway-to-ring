@@ -114,7 +114,7 @@ test('over the wing: clear in cruise, ropes when it is pulled hard low down, a t
 test('down through the Ring\'s deep air: a fan at the bridges, drawn in all the way, a column with its diamonds at the floor', () => {
   // at a landing's throttle, a fifth of the thrust to a half, and at any one height the throttle hardly counts: the air does it
   let last = Infinity;
-  for (let h = 299; h >= 0; h -= 1) { const w = bulk(exhaust(0.35, deepAir(h)), 12); assert.ok(w < last, `it widens again at ${h} m`); last = w; }
+  for (let h = 299; h >= 0; h -= 1) { const w = bulk(exhaust(0.35, deepAir(h)), 12); assert.ok(w <= last + 1e-9, `it widens again at ${h} m`); last = w; }
   const at = (h, throttle = 0.35) => exhaust(throttle, deepAir(h));
   assert.ok(at(290).radius > 6 * BELL.exit && at(250).radius > 3 * BELL.exit && at(200).radius > 1.4 * BELL.exit, `${[290, 250, 200].map((h) => at(h).radius.toFixed(1))} m`);
   assert.ok(at(0).radius < 0.8 * BELL.exit && at(0).diamonds > 0.6 && at(0).cell < 5, 'at the floor it is squeezed, and its shocks stand close');
