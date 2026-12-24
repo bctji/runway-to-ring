@@ -4,7 +4,7 @@
 
 import { RE, siteAxes } from './frames.js';
 
-export const RANGE = { lat: 37.5, lon: -105.5, half: 32768, out: 31000, net: 4, tile: 32, table: 2048, cell: 32, top: 3600, units: 8 };   // orbit_range.h's and range_plan.h's; a test reads the headers
+export const RANGE = { lat: 37.5, lon: -105.5, half: 32768, out: 31000, net: 4, tile: 32, table: 2048, cell: 32, top: 3600, units: 8, told: 3 };   // orbit_range.h's and range_plan.h's; a test reads the headers
 export const WAY = ['x', 'y', 'z', 'floor', 'rim', 'along', 'hx', 'hy'];
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -32,17 +32,18 @@ export function mapFrom(lat0, lon0) {
 export class RangeLand {
   constructor(core) {
     this.m = core.m;
-    for (const f of ['_oc_range_table', '_oc_range_tile', '_oc_range_way_out', '_oc_range_height']) if (typeof this.m[f] !== 'function') throw new Error(`the flight core has no ${f}: rebuild it`);
+    for (const f of ['_oc_range_table', '_oc_range_tile', '_oc_range_wet', '_oc_range_way_out', '_oc_range_height']) if (typeof this.m[f] !== 'function') throw new Error(`the flight core has no ${f}: rebuild it`);
     const n = RANGE.table;
     this.table = new Int16Array(this.m.HEAPF64.buffer, this.m._oc_range_table(), n * n).slice();   // its own copy: the graphics card is sent it whole
+    this.wet = new Int8Array(this.m.HEAPF64.buffer, this.m._oc_range_wet(), n * n).slice();   // m within water, or under nought how far from it
     const at = this.m._oc_range_way_out() / 8, len = this.m._oc_range_way_out_len(), H = this.m.HEAPF64;
     if (len % WAY.length) throw new Error('the core and the page do not tell the Way alike: rebuild one of them');
     this.way = Array.from({ length: len / WAY.length }, (_, i) => Object.fromEntries(WAY.map((k, j) => [k, H[at + i * WAY.length + j]])));
     this.pyramid();
   }
 
-  /** The corners of one piece of the net, 33 a side, two numbers each: the ground, and the ground without what is finer than the table. */
-  tile(i, j) { return new Float32Array(this.m.HEAPF64.buffer, this.m._oc_range_tile(i, j), (RANGE.tile + 1) ** 2 * 2); }
+  /** The corners of one piece of the net, 33 a side, three numbers each: the ground, the ground without what is finer than the table, and m within water. */
+  tile(i, j) { return new Float32Array(this.m.HEAPF64.buffer, this.m._oc_range_tile(i, j), (RANGE.tile + 1) ** 2 * RANGE.told); }
 
   /** The table's height at a place of the map, m, between its places in a straight line: for whatever wants no more than that. */
   rough(x, y) {

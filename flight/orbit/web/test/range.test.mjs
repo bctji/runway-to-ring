@@ -21,7 +21,7 @@ const dice = (n) => { let s = n * 2654435761 >>> 0 || 1; return () => { s ^= s <
 test('the page and the headers tell of one Range', () => {
   const h = readFileSync(join(core_, 'orbit_range.h'), 'utf8'), plan = readFileSync(join(core_, 'range_plan.h'), 'utf8');
   const is = (name) => Number(new RegExp(`#define ${name} (-?[0-9.]+)`).exec(h)[1]);
-  assert.deepEqual([RANGE.lat, RANGE.lon, RANGE.half, RANGE.net, RANGE.tile, RANGE.table, RANGE.top, RANGE.units], ['LAT', 'LON', 'OUT_M', 'NET_M', 'TILE', 'TABLE', 'TOP_M', 'UNITS'].map((n) => is(`OC_RANGE_${n}`)));
+  assert.deepEqual([RANGE.lat, RANGE.lon, RANGE.half, RANGE.net, RANGE.tile, RANGE.table, RANGE.top, RANGE.units, RANGE.told], ['LAT', 'LON', 'OUT_M', 'NET_M', 'TILE', 'TABLE', 'TOP_M', 'UNITS', 'TOLD'].map((n) => is(`OC_RANGE_${n}`)));
   assert.equal(RANGE.out, Number(/RANGE_OUT = ([0-9.]+)/.exec(plan)[1]));
   assert.equal(RANGE.cell, Number(/RANGE_CELL = ([0-9.]+)/.exec(plan)[1]));
   const names = [...h.slice(h.indexOf('OC_WAY_X = 0')).matchAll(/OC_WAY_([A-Z]+)/g)].map((m) => m[1].toLowerCase());
@@ -34,8 +34,8 @@ test('a place is where the core has it, by the map and by latitude and longitude
   for (let k = 0; k < 4000; k++) {
     const x = (r() - 0.5) * 60000, y = (r() - 0.5) * 60000, h = r() * 5000, p = map.at(x, y, h), back = map.of(p);
     assert.ok(Math.hypot(back[0] - x, back[1] - y, back[2] - h) < 1e-5 && back[3], `${x}, ${y}, ${h} came back as ${back}`);
-    const i = Math.floor((x + RANGE.half) / 4), j = Math.floor((y + RANGE.half) / 4), t = L.tile(i >> 5, j >> 5), s = (x + RANGE.half) / 4 - i, v = (y + RANGE.half) / 4 - j;
-    const at = (a, b) => t[2 * (((j & 31) + b) * 33 + (i & 31) + a)], sw = at(0, 0), se = at(1, 0), nw = at(0, 1), ne = at(1, 1);
+    const i = Math.floor((x + RANGE.half) / 4), j = Math.floor((y + RANGE.half) / 4), t = L.tile(i >> 5, j >> 5), T = RANGE.told, s = (x + RANGE.half) / 4 - i, v = (y + RANGE.half) / 4 - j;
+    const at = (a, b) => t[T * (((j & 31) + b) * 33 + (i & 31) + a)], sw = at(0, 0), se = at(1, 0), nw = at(0, 1), ne = at(1, 1);
     const drawn = s >= v ? sw + (se - sw) * s + (ne - se) * v : sw + (nw - sw) * v + (ne - nw) * s;   // the triangle the page draws there
     const [lat, lon] = latLonOf(p, START.lat, START.lon);
     worst = Math.max(worst, Math.abs(drawn - (Math.hypot(x, y) < RANGE.out ? L.height(lat, lon) : drawn)));
@@ -46,7 +46,7 @@ test('a place is where the core has it, by the map and by latitude and longitude
 test('the coarse table is the net at every eighth corner, so that the far ground meets the near', { skip }, async () => {
   const L = await land(), r = dice(9);
   for (let k = 0; k < 600; k++) {
-    const i = 200 + Math.floor(r() * 1600), j = 200 + Math.floor(r() * 1600), t = L.tile(i >> 2, j >> 2), plain = t[2 * (((j & 3) * 8) * 33 + (i & 3) * 8) + 1];
+    const i = 200 + Math.floor(r() * 1600), j = 200 + Math.floor(r() * 1600), t = L.tile(i >> 2, j >> 2), plain = t[RANGE.told * (((j & 3) * 8) * 33 + (i & 3) * 8) + 1];
     assert.ok(Math.abs(plain - L.table[j * RANGE.table + i] / RANGE.units) < 1e-3, `${plain} against ${L.table[j * RANGE.table + i] / RANGE.units} at ${i}, ${j}`);
   }
 });

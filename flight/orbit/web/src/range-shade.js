@@ -1,26 +1,44 @@
 // The Range's ground as light: the shader every piece of it is drawn with. It stands in the globe's own light and air (earth-air.js, earth-sky.js),
-// at the globe's exposure, so that the mountains, the sky behind them and the craft before them are one photograph. MIT.
+// at the globe's exposure, so that the mountains, the sky behind them and the craft before them are one photograph. What the ground is made of
+// comes of where it is: how high, how steep, whether it is a hollow or a rib, which way it faces, and how near water. MIT.
 
 import { AIR_GLSL } from './earth-air.js';
 import { PRINT_GLSL, SKY_VIEW_GLSL } from './earth-sky.js';
 import { RE } from './frames.js';
 import { RANGE } from './range-land.js';
+import { SHADE_MID } from './range-light.js';
 
 const f = (v) => { const s = String(v); return /[.e]/.test(s) ? s : `${s}.0`; };
 
 export const WINDOW = 1024;            // corners of the net to a side of the window that is kept round the eye
+
+// The heights, for a vertex shader: the net's corners about the eye, or the table's places.
+export const HEIGHTS = /* glsl */ `
+  uniform isampler2D uTable;   // the coarse table, eighths of a metre
+  uniform highp sampler2D uWindow;   // the net's corners about the eye: the ground, and the ground without what is finer than the table
+  vec2 ground(vec2 p, bool fine) {
+    if (fine) return texelFetch(uWindow, ivec2(floor(p / ${f(RANGE.net)} + 0.5)) & ${WINDOW - 1}, 0).rg;
+    ivec2 c = ivec2(floor(p / ${f(RANGE.cell)} + 0.5)) + ${RANGE.table / 2};
+    float h = any(lessThan(c, ivec2(0))) || any(greaterThan(c, ivec2(${RANGE.table - 1}))) ? 0.0 : float(texelFetch(uTable, c, 0).r) * ${f(1 / RANGE.units)};
+    return vec2(h);
+  }
+`;
+// A place of the map as the page draws it, from the eye: round the Earth, the drop of the level from differences, so that small numbers stay small.
+export const PLACED = /* glsl */ `
+  uniform vec2 uEyeAt;         // the eye on the map: whole net squares, m, and the rest
+  uniform vec2 uEyeOff;
+  uniform float uEyeH;
+  uniform mat3 uAxes;          // the map's east, north and up as the page draws
+  vec3 placed(vec2 p, vec2 off, float z) {
+    return uAxes * vec3(off + (p * z - (uEyeAt + uEyeOff) * uEyeH) / ${f(RE)}, z - uEyeH - dot(off, p + uEyeAt + uEyeOff) / ${f(2 * RE)});
+  }
+`;
 
 export const RANGE_VERTEX = /* glsl */ `
   precision highp float;
   precision highp int;
   precision highp isampler2D;
   attribute vec4 node;         // a piece's south-west corner on the map, m; m between its corners; its level
-  uniform isampler2D uTable;   // the coarse table, eighths of a metre
-  uniform highp sampler2D uWindow;   // the net's corners about the eye: the ground, and the ground without what is finer than the table
-  uniform vec2 uEyeAt;         // the eye on the map: whole net squares, m, and the rest
-  uniform vec2 uEyeOff;
-  uniform float uEyeH;
-  uniform mat3 uAxes;          // the map's east, north and up as the page draws
   uniform float uNear;         // a piece is cut in four while it is nearer than so many times its size
   uniform vec2 uFade;          // m from the eye: what is finer than the table goes between these
   varying vec3 vRel;
@@ -28,28 +46,19 @@ export const RANGE_VERTEX = /* glsl */ `
   varying float vHigh;
   varying float vFar;
   varying float vDepth;
-
-  vec2 ground(vec2 p, bool fine) {
-    if (fine) return texelFetch(uWindow, ivec2(floor(p / ${f(RANGE.net)} + 0.5)) & ${WINDOW - 1}, 0).rg;
-    ivec2 c = ivec2(floor(p / ${f(RANGE.cell)} + 0.5)) + ${RANGE.table / 2};
-    float h = any(lessThan(c, ivec2(0))) || any(greaterThan(c, ivec2(${RANGE.table - 1}))) ? 0.0 : float(texelFetch(uTable, c, 0).r) * ${f(1 / RANGE.units)};
-    return vec2(h);
-  }
+  ${HEIGHTS}
+  ${PLACED}
   void main() {
     float apart = node.z;
     bool fine = node.w < 2.5;
-    vec2 p = node.xy + position.xy * apart, odd = mod(position.xy, 2.0) * apart;
-    vec2 off = p - uEyeAt - uEyeOff;
+    vec2 p = node.xy + position.xy * apart, odd = mod(position.xy, 2.0) * apart, off = p - uEyeAt - uEyeOff;
     vec2 g = ground(p, fine);
     float far = length(vec3(off, g.x - uEyeH));
     // on the way out to where the next coarser piece takes over, the corners it does not have come down onto its edges
     float reach = uNear * apart * 64.0, m = smoothstep(0.85, 1.0, far / reach);
     if (m > 0.0) g = mix(g, 0.5 * (ground(p - odd, fine) + ground(p + odd, fine)), m);
     float h = mix(g.x, g.y, smoothstep(uFade.x, uFade.y, far));
-    float z = h - position.z * apart * 2.5;   // the skirt, for whatever crack is left between two pieces
-    // round the Earth: the drop of the level, from differences so small numbers stay small
-    vec3 at = vec3(off + (p * z - (uEyeAt + uEyeOff) * uEyeH) / ${f(RE)}, z - uEyeH - dot(off, p + uEyeAt + uEyeOff) / ${f(2 * RE)});
-    vRel = uAxes * at;
+    vRel = placed(p, off, h - position.z * apart * 2.5);   // the skirt, for whatever crack is left between two pieces
     vMap = p;
     vHigh = h;
     vFar = far;
@@ -59,64 +68,242 @@ export const RANGE_VERTEX = /* glsl */ `
   }
 `;
 
-export const RANGE_FRAGMENT = /* glsl */ `
-  precision highp float;
-  precision highp int;
+// What the fragment shaders of everything that stands in the Range share: the light, the mountains' shade, the craft's, and the air.
+export const LIT = /* glsl */ `
   const float RE = ${f(RE)};
   const float PI = 3.14159265;
-  uniform sampler2D uSlopes;   // the table's own slopes, by the root, with smaller copies for afar
-  uniform sampler2D uFine;     // the net's, about the eye
   uniform vec3 uEarthC;
   uniform vec3 uSun;
   uniform float uAlt;
   uniform float uSunE;
   uniform mat3 uAxes;
-  uniform vec2 uFade;
   uniform float uEyeH;
+  uniform sampler2D uShade;    // how high the mountains' shadow stands over each place, and how far off what throws it is, km
+  uniform sampler2D uOpen;     // how much of the sky each place sees, and how much of it near things leave
+  uniform vec3 uCraftAt;       // the craft from the eye, and its nose, back and right wing ways, the page's axes
+  uniform mat3 uCraftAxes;
+  uniform sampler2D uPlan;     // its outline from above, by the distance inside it (craft.js)
+  uniform float uCraftOn;
+  uniform vec3 uMist;          // what lies in the valleys: how thick at its bottom, a metre; its scale height; and where its bottom is
+  ${AIR_GLSL}
+  ${SKY_VIEW_GLSL}
+  ${PRINT_GLSL}
+  // How thick air of a scale height is between two heights, against the ground's.
+  float between(float a, float b, float scale) { float d = (b - a) / scale; return exp(-a / scale) * (abs(d) < 0.01 ? 1.0 - 0.5 * d : (1.0 - exp(-d)) / d); }
+  // How much of the Sun clears the mountains at a place: its disc is half a degree wide, so far shadows are soft.
+  float cleared(vec2 map, float h) {
+    vec2 s = textureLod(uShade, map / ${f(2 * RANGE.half)} + 0.5, 0.0).rg;
+    float soft = 5.0 + s.y * 4.7;
+    return smoothstep(-soft, soft, h - (s.x + ${f(SHADE_MID)}) - 3.0);
+  }
+  // And the craft's shadow, thrown as the Sun throws it: up from here toward the Sun until the plane of its wings.
+  float unwinged(vec3 rel) {
+    if (uCraftOn < 0.5) return 1.0;
+    vec3 v = rel - uCraftAt;
+    float lean = dot(uSun, uCraftAxes[1]);
+    lean = abs(lean) < 0.10 ? (lean < 0.0 ? -0.10 : 0.10) : lean;
+    float t = -dot(v, uCraftAxes[1]) / lean;
+    if (t < 0.0 || t > 9000.0) return 1.0;
+    v += uSun * t;
+    vec2 at = vec2(dot(v, uCraftAxes[0]), dot(v, uCraftAxes[2])), uv = vec2((at.x + 22.0) / 40.0, at.y / 24.0 + 0.5), out_ = max(max(-uv, uv - 1.0), 0.0) * vec2(40.0, 24.0);
+    if (max(out_.x, out_.y) > 30.0) return 1.0;
+    float in_ = (textureLod(uPlan, clamp(uv, 0.004, 0.996), 0.0).r - 0.5) * 12.0 - length(out_), soft = 0.25 + 0.0047 * t;
+    return 1.0 - smoothstep(-soft, soft, in_) * min(1.0, 7.0 / soft);
+  }
+  // The air before a thing so far off, at a height, the light it leaves and the light that has gone astray into it.
+  vec3 seen(vec3 back, vec3 rel, float far, float high) {
+    vec3 d = rel / max(far, 1e-3), through;
+    float mist = uMist.x * between(max(uEyeH - uMist.z, 0.0), max(high - uMist.z, 0.0), uMist.y);
+    vec3 T = exp(-far * (AIR_R * between(uEyeH, high, 8000.0) + AIR_MX * between(uEyeH, high, 1200.0) + vec3(0.92, 0.97, 1.05) * mist));
+    vec3 veil = skyLight(normalize(d - uUp * (dot(d, uUp) - 0.004)), false, dot(d, uSun), through) * (1.0 - T) / max(1.0 - through, vec3(0.02));
+    return print(uSunE * (back * T + veil));
+  }
+`;
+
+// What the ground is made of. uGrain and uBump are the globe's blocks of noise (earth-noise.js), cut through at a place in space, so that a wall and
+// a meadow take them alike.
+export const STUFF = /* glsl */ `
+  uniform highp sampler3D uGrain;
+  uniform highp sampler3D uBump;
+  const float TREES = 1720.0;    // m: about where the woods end
+  const float SNOWS = 1960.0;    // m: and where the snow begins
+  // How thick the woods stand, 0 to 1. slope: the ground's, by thirty-two metres.
+  float woods(vec2 p, float h, vec2 slope, float wet) {
+    vec4 a = textureLod(uGrain, vec3(p / 2300.0, 0.37), 0.0), b = textureLod(uGrain, vec3(p / 610.0, 0.71), 0.0);
+    float s = length(slope), south = clamp(-slope.y / (s + 0.05), -1.0, 1.0) * min(1.0, 2.0 * s);
+    float line = TREES + 190.0 * (a.r - 0.5) * 2.0 + 90.0 * (b.g - 0.5) * 2.0 - 90.0 * south;
+    float up = 1.0 - smoothstep(line - 130.0, line + 40.0, h), steep = 1.0 - smoothstep(0.80, 1.12, s + 0.25 * (b.r - 0.5));
+    float flat_ = 1.0 - smoothstep(0.03, 0.16, s), glade = smoothstep(0.34, 0.50, 0.55 * a.g + 0.45 * b.b + 0.10 * min(1.0, 3.0 * s) - 0.26 * flat_ + 0.05);
+    return up * steep * glade * smoothstep(-12.0, -34.0, wet);
+  }
+  // Which of the trees are larches, gone gold for the autumn.
+  float larches(vec2 p, float h) { return smoothstep(0.52, 0.72, textureLod(uGrain, vec3(p / 900.0, 0.13), 0.0).g + 0.16 * smoothstep(900.0, 1700.0, h) - 0.05); }
+`;
+
+export const RANGE_FRAGMENT = /* glsl */ `
+  precision highp float;
+  precision highp int;
+  precision highp isampler2D;
+  uniform sampler2D uSlopes;   // the table's own: its slopes by the root, whether it is a rib or a hollow, how far within water; with smaller copies for afar
+  uniform sampler2D uFine;     // the net's, about the eye
+  uniform isampler2D uTable;
+  uniform vec2 uFade;
   uniform vec2 uCut;           // m ahead of the eye: drawn between these, for the rest is another picture's
+  uniform float uClock;        // s
   varying vec3 vRel;
   varying vec2 vMap;
   varying float vHigh;
   varying float vFar;
   varying float vDepth;
-  ${AIR_GLSL}
-  ${SKY_VIEW_GLSL}
-  ${PRINT_GLSL}
+  ${LIT}
+  ${STUFF}
 
-  vec2 slopeOf(vec2 s) { vec2 q = s * 2.0 - 1.0; return q * abs(q) * 4.0; }
-  // how thick air of a scale height is between two heights, against the ground's
-  float between(float a, float b, float scale) { float d = (b - a) / scale; return exp(-a / scale) * (abs(d) < 0.01 ? 1.0 - 0.5 * d : (1.0 - exp(-d)) / d); }
+  vec2 slopeOf(vec2 s) { vec2 q = s * 2.0 - 1.0; return q * abs(q) * 5.0; }
+  vec2 mapUV(vec2 m) { return (m / ${f(RANGE.cell)} + ${f(RANGE.table / 2 + 0.5)}) / ${f(RANGE.table)}; }
+
+  // Rock, stones, earth, grass, wood and snow: the tone of a place. n: its normal on the map; fine: how much of the small things to look at
+  struct Made { vec3 tone; float snow; float leaf; };
+  Made madeOf(vec2 p, float h, vec3 n, vec2 broad, float hollow, float wet, float fine) {
+    Made g;
+    float s = length(broad), steep = 1.0 - n.z;
+    vec4 a = texture(uGrain, vec3(p / 5300.0, h / 5300.0)), b = texture(uGrain, vec3(p / 730.0, h / 730.0) + 0.31), c = vec4(0.5), d = vec4(0.5);
+    if (fine > 0.0) { c = mix(vec4(0.5), texture(uGrain, vec3(p, h) / 71.0 + 0.17), fine); d = mix(vec4(0.5), texture(uGrain, vec3(p, h) / 13.0 + 0.53), fine); }
+    // rock: a warm grey and a cold, broken upright and along its beds, with the dark ways water takes down it
+    float bed = h + 0.055 * p.x - 0.030 * p.y + 22.0 * (a.r - 0.5), bedded = smoothstep(0.40, 0.62, a.b);
+    vec4 beds = texture(uGrain, vec3(p / 3900.0, bed / 190.0) + 0.7), streak = texture(uGrain, vec3(p / 61.0, h / 1300.0) + 0.2);
+    vec3 rock = mix(vec3(0.150, 0.142, 0.137), vec3(0.218, 0.182, 0.146), smoothstep(0.35, 0.70, 0.65 * a.g + 0.35 * b.r));
+    rock *= 0.80 + 0.40 * mix(b.g, beds.g, 0.35 + 0.5 * bedded);
+    rock *= 1.0 - 0.40 * smoothstep(0.52, 0.80, streak.r) * smoothstep(0.35, 0.6, steep);
+    if (fine > 0.0) {
+      vec4 upright = mix(vec4(0.5), texture(uGrain, vec3(p / 17.0, h / 120.0) + 0.45), fine), slab = mix(vec4(0.5), texture(uGrain, vec3(p / 90.0, bed / 11.0) + 0.6), fine);
+      rock *= (0.70 + 0.60 * upright.r) * (0.80 + 0.40 * slab.g) * (0.90 + 0.20 * d.r);
+      rock *= 1.0 - 0.45 * fine * smoothstep(0.66, 0.80, max(upright.g, slab.r));   // joints
+    }
+    // stones lie at their own slope under it, paler, for they are newly broken
+    vec3 stones = mix(vec3(0.200, 0.186, 0.168), vec3(0.245, 0.222, 0.190), b.g) * (0.82 + 0.36 * d.b);
+    // grass: green by the water, tawny on the slopes, brown over the woods
+    float lush = smoothstep(-160.0, -10.0, wet) * 0.6 + 0.5 * (a.b - 0.4) + 0.35 * (b.g - 0.5);
+    vec3 grass = mix(vec3(0.172, 0.140, 0.066), vec3(0.092, 0.110, 0.036), clamp(lush + 0.25, 0.0, 1.0));
+    grass = mix(grass, vec3(0.128, 0.104, 0.066), smoothstep(1500.0, 1900.0, h)) * (0.84 + 0.32 * c.r) * (0.90 + 0.20 * d.g);
+    float bare = smoothstep(0.265, 0.345, steep + 0.07 * (b.a - 0.5) + 0.05 * (c.r - 0.5) - 0.05 * hollow);
+    float loose = smoothstep(0.50, 0.58, s + 0.10 * (b.r - 0.5)) * (1.0 - bare) * smoothstep(750.0, 1250.0, h + 500.0 * (b.g - 0.5) + 260.0 * s);
+    loose = max(loose, smoothstep(1700.0, 2150.0, h + 160.0 * (c.b - 0.5)) * (1.0 - bare));
+    g.tone = mix(mix(grass, stones, loose), rock, bare);
+    // gravel along the water
+    g.tone = mix(g.tone, vec3(0.215, 0.205, 0.190) * (0.75 + 0.5 * d.b), smoothstep(-26.0 - 22.0 * (c.g - 0.5), -4.0, wet) * (1.0 - bare));
+    // the woods from above: dark, the light lost between the trees
+    float tree = woods(p, h, broad, wet);
+    vec3 leaf = mix(vec3(0.026, 0.036, 0.017), vec3(0.150, 0.094, 0.026), larches(p, h) * 0.55 * smoothstep(0.30, 0.62, b.r * 0.5 + d.g * 0.5)) * (0.62 + 0.76 * d.b) * (0.8 + 0.4 * c.b);
+    g.leaf = tree * (1.0 - bare * 0.8);
+    g.tone = mix(g.tone, leaf, g.leaf * 0.93);
+    // snow: by height, less where it is steep, more in the hollows and on the side away from the Sun
+    float shy = clamp(broad.y / (s + 0.1), -1.0, 1.0) * min(1.0, 1.5 * s);   // over nought: it falls to the south
+    float lies = h - SNOWS + 330.0 * hollow - 210.0 * -shy * -1.0 + 200.0 * (a.r - 0.5) + 130.0 * (b.b - 0.5) + 60.0 * (c.g - 0.5) - 1050.0 * max(0.0, steep - 0.20);
+    g.snow = smoothstep(-40.0, 130.0, lies) * (1.0 - smoothstep(0.40, 0.58, steep + 0.08 * (c.r - 0.5))) * (1.0 - g.leaf * 0.75);
+    g.tone = mix(g.tone, vec3(0.80, 0.835, 0.88) * (0.95 + 0.08 * d.r), g.snow);
+    return g;
+  }
+
+  float tableAt(vec2 m) {   // the table's height, between its places
+    vec2 q = m / ${f(RANGE.cell)} + ${f(RANGE.table / 2)}, i = floor(q), r = q - i;
+    ivec2 c = clamp(ivec2(i), ivec2(0), ivec2(${RANGE.table - 2}));
+    vec4 v = vec4(texelFetch(uTable, c, 0).r, texelFetch(uTable, c + ivec2(1, 0), 0).r, texelFetch(uTable, c + ivec2(0, 1), 0).r, texelFetch(uTable, c + ivec2(1, 1), 0).r);
+    return mix(mix(v.x, v.y, r.x), mix(v.z, v.w, r.x), r.y) * ${f(1 / RANGE.units)};
+  }
+  vec3 lightOn(vec3 tone, vec3 n, vec2 p, float h, float open, float clear, vec3 sun, vec3 sky, float mus) {
+    float lit = max(dot(uAxes * n, uSun), 0.0) * clear;
+    vec3 round_ = (sun * max(mus, 0.12) * 0.75 + sky) * 0.20;   // what the slopes about it hand on
+    return tone * (sun * lit + sky * open * (0.66 + 0.34 * n.z) + round_ * (1.0 - open * 0.75)) / PI;
+  }
+
+  #if WATER
+  // What is mirrored in water at a place, looking along r (on the map): the mountains if the way meets them, else the sky.
+  vec3 mirrored(vec3 at, vec3 r, float mus, vec3 sun, vec3 sky) {
+    vec3 through, d = uAxes * r;
+    vec3 back = skyLight(normalize(d + uUp * max(0.0, 0.02 - dot(d, uUp))), false, min(dot(d, uSun), 0.995), through);
+    float t = 14.0, was = 0.0;
+    for (int k = 0; k < 26; k++) {
+      vec3 q = at + r * t;
+      if (q.z > ${f(RANGE.top)}) return back;
+      float h = tableAt(q.xy);
+      if (h > q.z) {
+        float a = was, b = t;
+        for (int j = 0; j < 4; j++) { float m = 0.5 * (a + b); if (tableAt((at + r * m).xy) > at.z + r.z * m) b = m; else a = m; }
+        vec2 m = (at + r * b).xy;
+        vec4 q4 = textureLod(uSlopes, mapUV(m), 1.0);
+        vec2 s = slopeOf(q4.rg);
+        vec3 n = normalize(vec3(-s, 1.0));
+        float hh = at.z + r.z * b;
+        Made g = madeOf(m, hh, n, s, q4.b * 2.0 - 1.0, -127.0, 0.0);
+        vec3 light = lightOn(g.tone, n, m, hh, textureLod(uOpen, m / ${f(2 * RANGE.half)} + 0.5, 0.0).r, cleared(m, hh), sun, sky, mus);
+        float T = exp(-b / 38000.0);
+        return light * T + back * (1.0 - T) * 0.8;
+      }
+      was = t;
+      t *= 1.31;
+    }
+    return back;
+  }
+  #endif
 
   void main() {
     if (vDepth < uCut.x || vDepth > uCut.y) discard;
-    float r = length(vMap), edge = smoothstep(${f(RANGE.out)}, ${f(RANGE.out - 1500)}, r);
+    float r = length(vMap), edge = smoothstep(${f(RANGE.out - 100)}, ${f(RANGE.out - 1500)}, r) * smoothstep(0.2, 6.0, vHigh);
     if (edge <= 0.0) discard;
-    vec3 d = vRel / max(vFar, 1e-3);
     // what the Earth's own curve hides
     if (vFar > 30000.0) { float t = clamp(dot(vRel, uEarthC) / dot(vRel, vRel), 0.0, 1.0); if (length(vRel * t - uEarthC) < RE - 3.0) discard; }
-    vec2 slope = slopeOf(texture2D(uSlopes, (vMap / ${f(RANGE.cell)} + ${f(RANGE.table / 2 + 0.5)}) / ${f(RANGE.table)}).rg);
-    float close = 1.0 - smoothstep(uFade.x, uFade.y, vFar);
-    if (close > 0.0) slope = mix(slope, slopeOf(texture2D(uFine, (vMap / ${f(RANGE.net)}) / ${f(WINDOW)}).rg), close);
-    vec3 n = normalize(vec3(-slope, 1.0)), N = uAxes * n, up = uAxes * vec3(vMap / RE, 1.0);
-    up = normalize(up);
-
-    // plain ground yet: grass, wood, rock and snow by height and slope
-    float steep = 1.0 - n.z;
-    vec3 grass = vec3(0.115, 0.125, 0.048), wood = vec3(0.030, 0.042, 0.020), rock = vec3(0.190, 0.172, 0.150), scree = vec3(0.230, 0.215, 0.195), snow = vec3(0.80, 0.84, 0.90);
-    vec3 tone = mix(grass, wood, smoothstep(0.02, 0.06, steep) * (1.0 - smoothstep(1500.0, 1800.0, vHigh)));
-    tone = mix(tone, scree, smoothstep(1600.0, 2000.0, vHigh));
-    tone = mix(tone, rock, smoothstep(0.24, 0.38, steep));
-    tone = mix(tone, snow, smoothstep(2000.0, 2500.0, vHigh - 1400.0 * steep) * (1.0 - smoothstep(0.42, 0.62, steep)));
-
-    float mus = dot(up, uSun);
+    vec4 table = texture(uSlopes, mapUV(vMap));
+    vec2 broad = slopeOf(table.rg), slope = broad;
+    float hollow = table.b * 2.0 - 1.0, wet = table.a * 255.0 - 128.0, close = 1.0 - smoothstep(uFade.x, uFade.y, vFar), small = 1.0 - smoothstep(500.0, 2600.0, vFar), crease = 0.0;
+    if (close > 0.0) {
+      vec4 net = texture(uFine, (vMap / ${f(RANGE.net)}) / ${f(WINDOW)});
+      close *= smoothstep(0.0, 0.004, net.a);   // nought where a piece has not come yet
+      slope = mix(slope, slopeOf(net.rg), close);
+      crease = (net.b * 2.0 - 1.0) * close;
+      wet = mix(wet, net.a * 255.0 - 128.0, close);
+    }
+    vec3 n = normalize(vec3(-slope, 1.0)), up = normalize(uAxes * vec3(vMap / RE, 1.0));
+    float mus = dot(up, uSun), steep = 1.0 - n.z;
     vec3 sun = airSun(vHigh, mus), sky = airSky(mus);
-    float lit = max(dot(N, uSun), 0.0);
-    vec3 back = tone * (sun * lit + sky * (0.55 + 0.45 * n.z) + (0.5 - 0.5 * n.z) * 0.12 * (sun * max(mus, 0.0) + sky)) / PI;
-
-    // the air before it, and the light that has gone astray into it
-    vec3 through, T = exp(-vFar * (AIR_R * between(uEyeH, vHigh, 8000.0) + AIR_MX * between(uEyeH, vHigh, 1200.0)));
-    vec3 veil = skyLight(normalize(d - uUp * (dot(d, uUp) - 0.004)), false, dot(d, uSun), through) * (1.0 - T) / max(1.0 - through, vec3(0.02));
-    gl_FragColor = vec4(print(uSunE * (back * T + veil)), edge);
+    vec2 open = texture(uOpen, vMap / ${f(2 * RANGE.half)} + 0.5).rg;
+    float clear = cleared(vMap, vHigh) * unwinged(vRel);
+    vec3 back;
+    #if WATER
+    if (wet > 0.0 && vHigh > 1.0) {
+      // water: the sky and the mountains in it, the more the flatter one looks, and its own milky green, for a glacier feeds it
+      vec3 d = transpose(uAxes) * (vRel / vFar);
+      bool lake = vHigh > ${f(698.5)} && vHigh < ${f(701.5)} && length(vMap - vec2(-700.0, 10300.0)) < 6000.0;
+      float t = uClock, rough = lake ? 1.0 : 3.2;
+      vec3 w1 = texture(uBump, vec3(vMap / 23.0 + vec2(0.021, 0.013) * t * rough, t * 0.045)).rgb - 0.5, w2 = texture(uBump, vec3(vMap / 5.7 - vec2(0.03, -0.05) * t * rough, t * 0.09)).rgb - 0.5;
+      float calm = exp(-vFar / (lake ? 900.0 : 2200.0));
+      vec3 wn = normalize(vec3((w1.xy * 0.055 + w2.xy * 0.045) * rough * mix(0.35, 1.0, calm), 1.0));
+      vec3 rd = reflect(d, wn);
+      rd.z = max(rd.z, 0.012);
+      rd = normalize(rd);
+      float cv = clamp(-dot(d, wn), 0.02, 1.0), fres = 0.02 + 0.98 * pow(1.0 - cv, 5.0);
+      vec3 image = mirrored(vec3(vMap, vHigh), rd, mus, sun, sky);
+      float deep = smoothstep(0.0, lake ? 40.0 : 16.0, wet);
+      vec3 body = mix(vec3(0.150, 0.165, 0.130), lake ? vec3(0.012, 0.070, 0.074) : vec3(0.030, 0.092, 0.084), deep);
+      // white where it runs down steeply
+      float falls = smoothstep(0.035, 0.11, length(slope)) , foam = falls * smoothstep(0.35, 0.75, texture(uGrain, vec3(vMap / 19.0, t * 0.35 - vHigh / 26.0)).r + 0.5 * falls);
+      vec3 h_ = normalize(transpose(uAxes) * uSun - d);
+      float s2 = 0.0016 * rough, ch = max(dot(wn, h_), 1e-3), glint = exp(-(1.0 - ch * ch) / (ch * ch * s2)) / (4.0 * PI * s2 * cv * ch * ch * ch * ch) * (0.02 + 0.98 * pow(1.0 - max(dot(h_, transpose(uAxes) * uSun), 0.0), 5.0));
+      back = mix(body * (sun * max(mus, 0.0) * clear + sky * open.r) / PI, image, fres) + sun * min(glint, 60.0) * clear;
+      back = mix(back, vec3(0.80) * (sun * (0.25 + 0.75 * max(mus, 0.0)) * clear + sky * open.r) / PI, max(foam, falls * 0.55));
+    } else
+    #endif
+    {
+      if (small > 0.0) {   // the small unevenness of whatever it is
+        vec3 q = vec3(vMap, vHigh * 0.45), b1 = texture(uBump, q / 33.0).rgb - 0.5, b2 = texture(uBump, vec3(vMap, vHigh * 0.7).yzx / 7.1 + 0.4).rgb - 0.5;
+        float rocky = smoothstep(0.22, 0.42, steep);
+        n = normalize(n + small * ((0.22 + 0.26 * rocky) * b1 + (0.14 + 0.30 * rocky) * b2));
+      }
+      Made g = madeOf(vMap, vHigh, normalize(vec3(-slope, 1.0)), broad, clamp(hollow + 0.6 * crease, -1.0, 1.0), wet, small);
+      n = normalize(mix(n, normalize(vec3(-broad, 1.0)), 0.55 * g.snow));                          // snow lies smooth over what is under it
+      float shut = mix(open.g, 1.0, 0.25) * (1.0 - 0.45 * max(-crease, 0.0)) * (1.0 - 0.30 * g.leaf);   // creases and the floor of a wood see little of the sky
+      back = lightOn(g.tone, n, vMap, vHigh, open.r * shut, clear, sun, sky, mus);
+    }
+    gl_FragColor = vec4(seen(back, vRel, vFar, vHigh), edge);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }

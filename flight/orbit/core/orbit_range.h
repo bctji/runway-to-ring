@@ -30,8 +30,13 @@ double oc_range_height(double lat_deg, double lon_deg);
    without what is finer than that. The first call that needs them unpacks them, some tens of milliseconds. */
 const short* oc_range_table(void);
 
+/* And for the same places how far each is within water, m to the shore (or in the lake something like it), or under nought how far from it; -127 for far. */
+const signed char* oc_range_wet(void);
+
 /* The corners of one piece of the net, OC_RANGE_TILE + 1 to a side, row by row from the south-west, for the piece i east and j north of the
-   south-west corner of all: two floats each, m, the ground's height and the same without what is finer than the table. Good until the next call. */
+   south-west corner of all: OC_RANGE_TOLD floats each: the ground's height, m, where there is water the water's; the same without what is finer than the
+   table; and how far within water it is, as oc_range_wet has it. Good until the next call. */
+#define OC_RANGE_TOLD 3
 const float* oc_range_tile(int i, int j);
 
 /* The Way, places some 25 m apart in the order it is flown, OC_WAY_FIELDS numbers each; it closes on itself. */

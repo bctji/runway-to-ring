@@ -1,6 +1,7 @@
 // The Range on the page (core/orbit_range.h, handoff/MOUNTAINS.md): made when one comes within sight of it, drawn from the core's own ground, and
 // the eye kept out of that ground. ?scene=range starts in the mouth of its valley. MIT.
 
+import * as THREE from 'three';
 import { RANGE, RangeLand, mapFrom } from './range-land.js';
 import { RangeView, SPLIT } from './range-view.js';
 import { sky } from './sky.js';
@@ -10,15 +11,31 @@ const READY = 900000;            // and nearer than this it is made, out of the 
 const OFF_GROUND = 3.5;          // m: the eye is kept so far over it
 const START_AT = 11;             // orbit_scene.h, OC_SCENE_RANGE
 
+const turn = new THREE.Matrix4();
 let ctx = null, map = null, land = null, view = null, failed = '', lifted = 0;
 
 function make() {
   if (land || failed) return;
   try {
     land = new RangeLand(ctx.core);
-    view = new RangeView(land, ctx.earth.uniforms);
+    view = new RangeView(land, ctx.earth.uniforms, ctx.quality.name);
     ctx.near.add(view.close);
   } catch (e) { failed = `The mountains cannot be drawn: ${e.message || e}`; }
+}
+
+// An eye down between walls opens: by how much of the sky the ground hides from it, along sixteen ways, less one way and the other smoothly as it goes.
+let opened = 1;
+function adapt(c, eye) {
+  let shut = 0;
+  for (let k = 0; k < 16; k++) {
+    const a = (k * Math.PI) / 8, dx = Math.cos(a), dy = Math.sin(a);
+    let up = 0;
+    for (let r = 90; r < 3200; r *= 1.55) up = Math.max(up, (land.rough(eye[0] + dx * r, eye[1] + dy * r) - eye[2]) / r);
+    shut += up / Math.hypot(1, up) / 16;
+  }
+  const want = 1 + 1.15 * Math.min(1, Math.max(0, (shut - 0.30) / 0.50));
+  opened = c.state.cut || c.range.look ? want : opened + (want - opened) * (1 - Math.exp(-c.dt / 1.6));
+  c.earth.adapt = opened;
 }
 
 /** The ground's height under a point of the site frame, m over the sphere: the core's own; nought where there is only the plain. */
@@ -45,6 +62,10 @@ export const range = {
 
   // the eye over the ground, however the drag or the hill behind swings it
   pose(c, base, { up }) {
+    if (c.range.look) {   // the eye put somewhere on the map, for pictures: [x, y, h] and what it looks at, h over the sphere, or over the ground with `over`
+      const { from, at, fov } = c.range.look, place = ([x, y, h, over]) => map.at(x, y, h + (over ? groundUnder(map.at(x, y, 0)) : 0)), e = place(from);
+      return { eye: e, target: place(at), up: c.frames.unit(c.frames.add(e, [0, 0, 6371000])), fov: fov || 60 };
+    }
     const eye = base.eye, [x, y, h, there] = map.of(eye);
     if (!there || x * x + y * y > RANGE.out ** 2) { lifted = 0; return null; }
     const lacks = groundUnder(eye) + OFF_GROUND - h;
@@ -55,6 +76,7 @@ export const range = {
 
   update(c) {
     const eye = map.of(c.cam), off = Math.hypot(eye[0], eye[1], eye[2]), at = map.of(c.P);
+    c.earth.adapt = 1;
     c.range.among = at[3] && Math.hypot(at[0], at[1]) < RANGE.half * 1.3 && at[2] < 9000 && Math.round(c.s.auto) === c.AUTO.off;
     if (off < READY) make();
     if (!view) return;
@@ -62,14 +84,25 @@ export const range = {
     view.on = on;
     view.close.visible = view.under.visible = on;
     if (!on) return;
-    view.near = { low: 1.4, medium: 2, high: 2.6, ultra: 3.2 }[c.quality.name] || 2;
-    view.fill(c.renderer, eye, view.count.made ? 3 : 90);   // the first time, enough to stand on
+    adapt(c, eye);
+    const first = !view.count.made, u = view.shared, craft = c.craft.group;
+    view.fill(c.renderer, eye, first ? 90 : 3);   // the first time, enough to stand on
     view.update(eye, map, c.camera);
+    view.lit = first;
+    u.uClock.value = c.s.t % 3600;
+    u.uPlan.value = c.craft.contact.material.uniforms.uPlan.value;
+    u.uCraftOn.value = u.uPlan.value && at[2] < 9000 ? 1 : 0;
+    u.uCraftAt.value.copy(craft.position);
+    u.uCraftAxes.value.setFromMatrix4(turn.makeRotationFromQuaternion(craft.quaternion));
   },
 
   // between the globe and the near things: all of it that is further off than SPLIT, with depths of its own
   under(c) {
-    if (!view || !view.on || !view.under.geometry.instanceCount) return;
+    if (!view || !view.on) return;
+    const sun = c.earth.uniforms.uSun.value.toArray(), way = (v) => { const t = c.frames.three(v); return t[0] * sun[0] + t[1] * sun[1] + t[2] * sun[2]; };
+    view.light.update(c.renderer, [way(map.E), way(map.N), way(map.U)], view.lit);
+    for (const k of ['uShade', 'uOpen']) view.shared[k].value = view.light.reads[k].value;
+    if (!view.under.geometry.instanceCount) return;
     const cam = c.camera, was = [cam.near, cam.far];
     c.renderer.clearDepth();
     cam.near = SPLIT * 0.95;
