@@ -1,13 +1,16 @@
 // boom-view.js — the sound barrier on the page (orbit_boom.h): what is seen, felt and heard of Mach 1. The core says when the
-// craft goes through it, how the air shakes it and when a listener on the ground hears it; boom-math.js where the shock
-// waves stand; boom-draw.js draws them; boom-sound.js plays them. This file is the event: it holds the time at one to one for
-// the first crossing, moves the eye, shakes it, and puts up the words.
+// craft goes through it, how the air shakes it and when a listener on the ground hears it; boom-math.js has the moment's sums;
+// boom-draw.js draws it; boom-sound.js plays it. This file is the event: it moves the eye, shakes it, and gives each blow its hour.
 //
-// The chase camera, the first time, is a chase plane's: it draws level with the craft off its flank as Mach 1 nears, close, and
-// shakes with it. At Mach 1 the shocks stand up on the nose, the canopy, the wing and the tail, and grow; it eases out to where
-// they are all in the picture; and then, as such a plane must, it falls behind, slower than sound: the craft goes across the
-// picture, and one after another the shocks go over the eye, each seen as a line only when the eye is in its plane. That is what
-// a sonic boom is; an eye that kept up with the craft would stay between them. Then it catches up. Low down there is a second shot:
+// Every passage up through Mach 1 is the whole of it. From Mach 0.94 the air tears white off the wings and the canopy, thickens to a
+// collar and then to a disc wider than the craft is long, and the picture shakes harder and harder. At Mach 1 it goes off: a flash in
+// the cloud, the cloud torn off and left behind, and two shells thrown out from where the nose went through and then the tail; each goes
+// over the eye with a blow. Then the calm, the shocks standing on the craft like glass, and no shake at all. The first
+// time the clock is held at one to one all the way, the eye is a chase plane's off the craft's flank, and the words are put up.
+// Down through Mach 1 the shocks let go and run on ahead: one softer blow.
+//
+// The chase plane draws level as Mach 1 nears, and at Mach 1 it brakes: it is slower than sound, and the craft is not. So the craft
+// leaves it, and the shells do not. Then it catches up. Low down there is a second shot:
 // the rays that went down have a few seconds' way, and when the first of them lands the eye is beside the path, low, with the craft,
 // its shocks and the field they strike in one picture: their foot opens on the ground a little behind the craft and runs on with
 // it, wider and wider, and the dust stands up behind; and then they go over the eye. A person who drags the view, or flies from
@@ -19,20 +22,22 @@
 import * as THREE from 'three';
 import { BOOM_OUT, EARS, KIND, ears } from './boom-hud.js';
 import {
-  Flown, SHOCKS, SHOULDER, across, blowOf, boomLines, clamp, coneShape, condense, draw, floorUnder, footOf, gone, grownBy, heightOver, indexStep, machWords, nearShocks, reach, reached, shake, smooth, spread,
+  Flown, LET_GO, SHOCKS, SHOULDER, across, airOf, blowOf, boomLines, clamp, condense, discOf, draw, flashOf, floorUnder, footOf, gone, grownBy, heightOver, indexStep, machWords, nearShocks, shake, shellOf, shudder, smooth, spread,
 } from './boom-math.js';
-import { FrameCopy, Fronts, Ground, GroundLine, LINE_N, Ripple, Struck, Vapour } from './boom-draw.js';
+import { Blow, FrameCopy, Fronts, Ground, GroundLine, LINE_N, Rings, Shells, Struck, Vapour } from './boom-draw.js';
 import { BoomSound } from './boom-sound.js';
 import { fmtDistance } from './hud.js';
 import { RE, add, cross, dot, heightOf, latLonOf, length, scale, siteAxes, sub, three, unit } from './frames.js';
 
 const GROUND_VIEW = 'from the ground';
 const SEED = 1947;                       // everything random here is drawn from it
-const HOLD_FROM = 0.90, HOLD_FOR = 8;    // the first crossing at one to one: from this Mach number, to so many seconds after
+const HOLD_FROM = 0.90, HOLD_FOR = 6;    // the first passage at one to one: from this Mach number, to so many seconds after
+const AGAIN_FROM = 0.985, AGAIN_FOR = 2.2;   // and every later one, however fast the time was running
 // The chase camera's places from the centre of mass, m: along the way, to the side, and above (across the way): close by the
-// shoulder; and out where the whole craft and its shocks are in the picture. It then falls behind at `lose` m/s, in `ease` s.
-const CLOSE = { along: 11, out: 31, up: 5 }, WIDE = { along: 27, out: 50, up: 11 };
-const FALL = { lose: 140, ease: 0.35 };
+// shoulder; and out where the whole disc is in the picture. At Mach 1 it falls behind at `lose` m/s, in `ease` s.
+const CLOSE = { along: 11, out: 32, up: 4 }, WIDE = { along: 15, out: 58, up: 7 };
+const WORDS_AT = 0.62;   // s after Mach 1: with the second blow
+const FALL = { lose: 150, ease: 0.10, back: 1.1 };
 // Low down there is a second shot. The rays that go down have a few seconds' way, so the ground is struck some six seconds after
 // Mach 1 by a craft at 300 m; then, for a little over three seconds, the eye hangs in the air beside the path, so many of the
 // craft's heights out and so many up. The front widens as the time to the power of three halves (boom-math.js, reach), or a little
@@ -45,8 +50,8 @@ const THROWN = { land: [0.74, 0.65, 0.50], sea: [0.80, 0.84, 0.86], cloud: [0.95
 const CSS = `
 #mach { position: absolute; left: 6%; bottom: 9%; text-align: left; transform-origin: 0 100%; pointer-events: none; opacity: 0; color: #f6f9ff; text-shadow: 0 0 22px rgba(110, 165, 255, 0.45), 0 1px 4px rgba(0, 0, 0, 0.85); white-space: nowrap; }
 #mach.right { left: auto; right: 6%; text-align: right; transform-origin: 100% 100%; }
-#mach b { display: block; font: 200 min(11vw, 84px)/1 var(--sans); letter-spacing: 0.12em; margin-right: -0.12em; font-variant-numeric: tabular-nums; }
-#mach.count b { font-size: min(6vw, 44px); letter-spacing: 0.06em; margin-right: -0.06em; }
+#mach b { display: block; font: 800 min(12vw, 96px)/0.95 var(--sans); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+#mach.count b { font-size: min(7vw, 52px); font-weight: 700; letter-spacing: 0; }
 #mach.later b { font-size: min(6vw, 34px); }
 #mach.struck b { font-size: min(4.4vw, 26px); font-weight: 300; letter-spacing: 0.04em; }
 #mach span { display: block; min-height: 1.5em; margin-top: 8px; font: 300 min(3.6vw, 21px)/1.4 var(--sans); letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
@@ -95,7 +100,7 @@ export const boom = {
   forget() {
     this.flown.clear();
     Object.assign(this, {
-      last: null, seen: null, event: null, blows: [], hits: [], over_: {}, eye: null, letGo: false, rate: 0, beside: null, spot: null, heard: null, near: null, run: 0, gauge: 0, shown: '',
+      last: null, seen: null, event: null, blows: [], hits: [], over_: {}, shells: [], least: 0, lastFull: -1e9, eye: null, letGo: false, rate: 0, beside: null, spot: null, heard: null, near: null, run: 0, gauge: 0, shown: '',
     });
     this.ground?.clear();
     this.sound?.forget();
@@ -104,15 +109,17 @@ export const boom = {
   // Three.js's things, made the first time they are wanted, so that the page starts no slower for them.
   things(ctx) {
     if (this.fronts) return;
-    const steps = { low: 16, medium: 24, high: 36, ultra: 48 }[ctx.quality.name] || 16, fine = ctx.quality.name === 'low';
+    const steps = { low: 18, medium: 28, high: 44, ultra: 64 }[ctx.quality.name] || 16, fine = ctx.quality.name === 'low';
     this.copy = new FrameCopy();
     this.fronts = new Fronts(fine ? { rings: 34, around: 41 } : {});
-    this.ripple = new Ripple();
+    this.blow = new Blow(fine ? 8 : 14);
     this.vapour = new Vapour(steps);
+    this.shellsDrawn = new Shells();
+    this.rings = new Rings();
     this.ground = new Ground();
     this.line = new GroundLine();
     this.struck = new Struck();
-    ctx.near.add(this.vapour.mesh, this.ground.mesh, this.line.mesh, this.struck.group);
+    ctx.near.add(this.vapour.mesh, this.shellsDrawn.group, this.rings.group, this.ground.mesh, this.line.mesh, this.struck.group);
   },
 
   command(c, ctx) {
@@ -122,8 +129,8 @@ export const boom = {
     return false;
   },
 
-  // The most the time may run at now (main.js asks each frame): one to one from Mach 0.9 to eight seconds past the first
-  // crossing, coming down to it as it nears, so that no frame jumps the barrier; and one to one while a shock is about to
+  // The most the time may run at now (main.js asks each frame): one to one from Mach 0.9 to some seconds past the first
+  // crossing, and through the moment itself of every later one, coming down to it as it nears, so that no frame jumps the barrier; and one to one while a shock is about to
   // reach whoever is watching from the ground.
   slow(ctx) {
     const s = ctx.s, b = ctx.core.boom;
@@ -137,6 +144,8 @@ export const boom = {
     if (this.letGo || s.onGround > 0.5 || s.alt > 60000) return Infinity;
     if (b.crossings > 0) {
       if (b.crossings === 1 && b.crossUp > 0.5 && this.event && this.event.first && s.t < Math.max(b.crossT + HOLD_FOR, this.lands(s) ? this.event.lands + BESIDE.after + 0.4 : 0)) { this.holding = true; return 1; }
+      if (this.event && this.event.up && s.t < this.event.t + AGAIN_FOR) { this.holding = true; return 1; }
+      if (b.mach < 1 && this.rate > 1e-4 && b.mach > 0.9) return b.mach >= AGAIN_FROM ? 1 : Math.max(1, (AGAIN_FROM - b.mach) / this.rate / (3 * Math.max(ctx.dt, 1 / 60)));
       return Infinity;
     }
     if (!(this.rate > 1e-4) || b.mach < 0.5) return Infinity;
@@ -160,33 +169,27 @@ export const boom = {
     if (this.calm || ctx.state.skipping) return null;
     const at = `${look.az.toFixed(3)} ${look.el.toFixed(3)} ${look.dist.toFixed(1)}`;
     if (!e) {
-      // from Mach 0.955 up, the first time; and not where a pilot is close to the ground or turning hard
-      const wanted = b.crossings === 0 && b.mach > 0.955 && b.mach < 1 && this.rate > 1e-3 && s.onGround < 0.5 && s.crashed < 0.5 && !this.letGo;
+      // from Mach 0.95 up, the first time; and not where a pilot is close to the ground or turning hard
+      const wanted = b.crossings === 0 && b.mach > 0.95 && b.mach < 1 && this.rate > 1e-3 && s.onGround < 0.5 && s.crashed < 0.5 && !this.letGo;
       if (!wanted || Math.abs(s.roll) > 45 || s.alt + 4 * Math.min(0, s.vs) < 60 || this.refused === at) return null;
       const { r } = across(this.airway(s, axes), up), sun = [s.sunE, s.sunN, s.sunU];
-      this.eye = { from: t, side: dot(sun, r) > 0 ? -1 : 1, at, go: null, wide: WIDE };   // on the side away from the Sun: the vapour glows
+      this.eye = { from: t, side: dot(sun, r) > 0 ? -1 : 1, at, go: null };   // on the side away from the Sun: the vapour glows
       return null;
     }
     if (e.at !== at && t > e.from + 0.1) { this.refused = at; if (!e.back) e.back = t; }   // a hand on the view: it is theirs
     const ev = this.event && this.event.first ? this.event : null, dir = this.airway(s, axes), { u, r } = across(dir, up);
     if (!e.back && !ev && (b.mach < 0.94 || t - e.from > 25)) e.back = t;       // it did not come to it
-    if (ev && e.go === null) {
-      [ev.side, ev.look] = [e.side, at];
-      // It falls behind when the first shock has grown a third past where it stands, and not later than it can hold its breath: a
-      // craft that comes slowly through is watched from nearer in.
-      const k = Math.max(this.rate, 1e-3), out = clamp(reach(3.3, b.sound, k) / 1.35, 26, WIDE.out), q = out / WIDE.out;
-      e.wide = { along: WIDE.along * q, out, up: WIDE.up * q };
-      e.go = ev.t + clamp(reached(1.35 * Math.hypot(out, e.wide.up), b.sound, k) - 0.45, 0.9, 3.4);
-    }
-    const x = e.go === null ? -1 : t - e.go, pull = ev && e.go !== null ? smooth(ev.t + 0.15, e.go, t) : 0, lost = x > 0 ? FALL.lose * (x - FALL.ease * (1 - Math.exp(-x / FALL.ease))) : 0;
-    const mix = (k) => CLOSE[k] + (e.wide[k] - CLOSE[k]) * pull, along = mix('along') - lost, out = mix('out'), high = mix('up');
-    if (!e.back && x > 1.15) e.back = t;
-    const back = e.back ? smooth(0, 1.9, t - e.back) : 0, k = smooth(0, 3.2, t - e.from) * (1 - back);
+    if (ev && e.go === null) { [ev.side, ev.look] = [e.side, at]; e.go = ev.t; }
+    // it draws out as the disc opens, so that the disc fills the same half of the picture; and at Mach 1 it brakes
+    const x = e.go === null ? -1 : t - e.go, pull = ev ? 1 : smooth(0.968, 0.999, b.mach), lost = x > 0 ? FALL.lose * (x - FALL.ease * (1 - Math.exp(-x / FALL.ease))) : 0;
+    const mix = (k) => CLOSE[k] + (WIDE[k] - CLOSE[k]) * pull, along = mix('along') - lost, out = mix('out'), high = mix('up');
+    if (!e.back && x > FALL.back) e.back = t;
+    const back = e.back ? smooth(0, 1.9, t - e.back) : 0, k = smooth(0, 2.4, t - e.from) * (1 - back);
     if (back >= 1) { this.eye = null; this.refused = at; return null; }
     const eye = add(add(add(P, scale(dir, along)), scale(r, out * e.side)), scale(u, high));
     // where it looks: at the craft while it keeps up; as it falls behind it turns after it by less than half, so that the craft
     // goes across the picture; and then after it all the way. The craft a little over the middle: the words are under it.
-    const turn = Math.atan2(-along, out), after = 1 - 0.55 * smooth(-0.6, 0.1, x) * (1 - smooth(0.62, 1.25, x)), a = turn * after + 0.08;   // the nose a little away from the words' corner
+    const turn = Math.atan2(-along, out), after = 1 - 0.42 * smooth(0, 0.12, x) * (1 - smooth(0.25, 0.75, x)), a = turn * after + 0.05;   // the nose a little away from the words' corner
     const way = add(add(scale(dir, Math.sin(a)), scale(r, -e.side * Math.cos(a))), scale(u, -0.92 * (high / Math.hypot(out, along)) - 0.05));
     const target = add(scale(base.target, 1 - k), scale(add(eye, scale(unit(way), Math.hypot(out, along))), k));
     let where = add(scale(base.eye, 1 - k), scale(eye, k));
@@ -194,6 +197,9 @@ export const boom = {
     if (h < 2) where = add(where, scale(up, 2 - h));
     return { eye: where, target, up: base.up };
   },
+
+  // How long to Mach 1, as the Mach number goes: for a craft on its way through it, and not for one that hangs on it.
+  nearly(b) { return b.mach < 1 && this.rate > 2e-3 && 1 - this.least > 0.010 ? (1 - b.mach) / this.rate : Infinity; },
 
   // Whether this first crossing is one whose shocks come down soon and hard enough for the second shot.
   lands(s) { const ev = this.event; return Boolean(ev && ev.first && ev.lands && ev.lands - ev.t < BESIDE.wait && s.alt < 700 && s.onGround < 0.5 && s.crashed < 0.5 && this.refused === ev.look); },
@@ -311,47 +317,67 @@ export const boom = {
     const fast = this.flown.fast(), low = heightOver(ctx.P);
     this.near = b.mach > 1 ? nearShocks(core) : this.near;
     if (this.near) this.near.grown = fast && fast.begun ? grownBy(t - fast.from) : 1;
+    this.least = Math.min(this.least, b.mach);
     this.crossings(ctx, view);
     this.ears(ctx, view);
-    if (fast && this.near && view !== 'cockpit' && view !== GROUND_VIEW && length(sub(cam, ctx.P)) < 5000) this.passing(ctx, fast, cam, t);
+    this.thrown(ctx, view, cam, t);
+    // the shocks that stand on the craft, over an eye that is not the moment's own
+    if (fast && this.near && view !== 'cockpit' && view !== GROUND_VIEW && length(sub(cam, ctx.P)) < 5000 && !(this.event && this.event.up && t - this.event.t < 5 && !this.beside)) this.passing(ctx, fast, cam, t);
     else if (view !== GROUND_VIEW) this.over_ = {};
 
-    // the vapour round the wings: what the air there gives up, and how big its drops have grown when the shock ends them
-    const shape = coneShape(b.mach), press = s.qbar > 1 && b.mach > 0.1 ? s.qbar / (0.7 * b.mach * b.mach) : 0;
-    const wet = shape.on > 0 && press > 0 && low < 14000 && s.onGround < 0.5 && view !== 'cockpit' && s.crashed < 0.5 && length(sub(cam, ctx.P)) < 9000;
-    if (wet) this.things(ctx);
+    // the cloud: on the craft below Mach 1, and let go of at Mach 1, left where it was in the air
+    const ev = this.event && this.event.up && t >= this.event.t ? this.event : null, since = ev ? t - ev.t : -1, day = clamp(dot(ctx.sunSite, up) * 3 + 0.1, 0, 1);
+    const air = airOf(s.qbar, low) * (s.onGround < 0.5 && s.crashed < 0.5 ? 1 : 0), near = length(sub(cam, ctx.P)) < 9000 && view !== 'from the Ring';
+    const light = [2.5 * day, 2.4 * day, 2.25 * day], sky = [0.30 * day + 0.01, 0.35 * day + 0.012, 0.44 * day + 0.016];
+    if (b.mach > 0.8 && air > 0 && near) this.things(ctx);
     if (this.vapour) {
       this.vapour.none();
-      if (wet) {
-        const seconds = (SHOULDER - shape.shock) / Math.max(s.tas, 100), c = condense(low, b.mach, b.temp, press, seconds);
-        // the air is not evenly damp: the cloud comes and goes a little as the craft runs through it
-        const puff = 0.86 + 0.14 * Math.sin(t * 9.7 + 3 * draw(SEED, Math.floor(t * 0.7))) + 0.30 * (draw(SEED, Math.floor(t * 7), 3) - 0.5), day = clamp(dot(ctx.sunSite, up) * 3 + 0.1, 0, 1);
+      const loose = ev && since < 0.8, look = loose ? discOf(1, since, ev.air * ev.k) : discOf(b.mach, -1, air * smooth(0, 0.9, t - (b.crossUp < 0.5 && b.downs > 0 ? b.crossT : -1e9)));
+      if (near && look.thick > 0.004 && view !== 'cockpit') {
+        const press = b.mach > 0.1 ? s.qbar / (0.7 * b.mach * b.mach) : 0, seconds = (SHOULDER - look.shock) / Math.max(s.tas, 100), c = condense(Math.min(low, 9000), Math.max(b.mach, 0.97), b.temp, press, seconds);
+        // the air is not evenly damp: the cloud beats as the craft runs through it
+        if (!loose) look.thick *= clamp(0.86 + 0.20 * Math.sin(t * 9.7 + 3 * draw(SEED, Math.floor(t * 0.7))) + 0.40 * (draw(SEED, Math.floor(t * 9), 3) - 0.5), 0.5, 1.2);
+        const at = loose ? { ...ev.frame, P: add(ev.frame.P, scale(ev.frame.wind, since)) } : { P: ctx.P, fwd: ctx.axes.fwd, down: ctx.axes.down, right: ctx.axes.right };
         this.vapour.set(ctx, {
-          at: ctx.rel(ctx.P), fwd: three(ctx.axes.fwd), up: three(scale(ctx.axes.down, -1)), right: three(ctx.axes.right), mist: { liquid: c.liquid, D: spread(c.T, press * 0.67), seconds }, on: shape.on * clamp(puff, 0.3, 1.25),
-          shape, run: this.run, sun: three(ctx.sunSite), light: [1.32 * day, 1.27 * day, 1.2 * day], sky: [0.15 * day + 0.01, 0.19 * day + 0.012, 0.26 * day + 0.016],
+          at: ctx.rel(at.P), fwd: three(at.fwd), up: three(scale(at.down, -1)), right: three(at.right), mist: { liquid: Math.max(c.liquid, 3e-4), D: spread(c.T, press * 0.67), seconds }, look, alone: Boolean(loose),
+          run: loose ? ev.run : this.run, sun: three(ctx.sunSite), light, sky,
         });
       }
     }
+    if (this.shellsDrawn) this.shellsDrawn.set(this.shells.map((h) => (h.on && near && view !== 'cockpit' ? { at: three(sub(h.c, cam)), way: three(h.way), r: h.r, w: h.w, k: h.veil, tear: h.tear, over: heightOver(h.c) } : null)), { up: three(up), sun: three(ctx.sunSite), light, sky });
+    // the flash lights the craft too: the sky's light on it, for as long
+    const lit = ev ? flashOf(since) * ev.k * ev.air : 0;
+    if (lit > 0.05) for (const l of ctx.near.children) if (l.isHemisphereLight) { l.intensity *= 1 + 0.55 * lit; }
 
     // what lies under a low pass: the land, the sea, or the tops of a cloud
     const floor = fast && this.near ? floorUnder(this.under(ctx), low) : { h: 0, kind: 'land' }, over = low - floor.h;
     this.floor = floor.kind;
     if (fast && this.near && over < 2500) {
       this.things(ctx);
-      const colour = THROWN[floor.kind], day = clamp(dot(ctx.sunSite, up) * 3 + 0.15, 0.03, 1);
+      const colour = THROWN[floor.kind], bright = clamp(dot(ctx.sunSite, up) * 3 + 0.15, 0.03, 1);
       if (dt > 0) this.ground.raise(this.flown, Math.max(fast.from, t - dt), Math.min(fast.to, t), this.near, up, (P) => heightOver(P) - floor.h, SEED, floor.h, floor.kind === 'cloud' ? 1 : 2);
-      this.line.set(this.trace(t, up, floor), cam, view === GROUND_VIEW ? 11 : floor.kind === 'cloud' ? 14 : this.beside ? 7 : 3.2, day * (view === GROUND_VIEW ? 0.8 : 1), floor.h);   // over the grass at one's feet it is a gust, not a line
-      this.ground.set({ t, cam, up, colour, light: 1.05 * day });
+      this.line.set(this.trace(t, up, floor), cam, view === GROUND_VIEW ? 11 : floor.kind === 'cloud' ? 14 : this.beside ? 7 : 3.2, bright * (view === GROUND_VIEW ? 0.8 : 1), floor.h);   // over the grass at one's feet it is a gust, not a line
+      this.ground.set({ t, cam, up, colour, light: 1.05 * bright });
     } else if (this.ground) {
       this.line.mesh.visible = false;
       this.ground.set({ t, cam, up, colour: THROWN.land, light: 1 });
     }
 
+    // where the two shells come down on it: a ring each
+    if (this.rings) {
+      const under = this.shells.some((h) => h.on) && low < 2500 ? floorUnder(this.under(ctx), low) : null;
+      this.rings.set(this.shells.map((h) => {
+        if (!under || !h.on || !h.c) return null;
+        const high = heightOver(h.c) - under.h, r = h.r > high ? Math.sqrt(h.r * h.r - high * high) : 0, k = h.hard * smooth(0, 25, r) * (1 - smooth(1.5, 2.4, t - h.t)) * clamp(700 / (high + 250), 0, 1) * (view === GROUND_VIEW ? 0 : 1);
+        return { at: three(sub(sub(h.c, scale(unit(add(h.c, [0, 0, RE])), high - 0.4)), cam)), r, k, age: t - h.t };
+      }), { colour: THROWN[under ? under.kind : 'land'], light: 1.05 * clamp(dot(ctx.sunSite, up) * 3 + 0.15, 0.03, 1) });
+    }
+
     // at the feet of whoever stands on the ground, as the shock comes over the field to them
-    const h = view === GROUND_VIEW && this.spot ? this.heard : null, near = h && h.waiting > 0 && h.nextT - t < 1.2, late = h && h.lastT > 0 && t - h.lastT < 7;
-    if (near || late) {
+    const h = view === GROUND_VIEW && this.spot ? this.heard : null, soon = h && h.waiting > 0 && h.nextT - t < 1.2, late = h && h.lastT > 0 && t - h.lastT < 7;
+    if (soon || late) {
       this.things(ctx);
-      const [age, az, el, dp] = near ? [t - h.nextT, h.nextAz, h.nextEl, h.nextDp] : [t - h.lastT, h.lastAz, h.lastEl, h.lastDp];
+      const [age, az, el, dp] = soon ? [t - h.nextT, h.nextAz, h.nextEl, h.nextDp] : [t - h.lastT, h.lastAz, h.lastEl, h.lastDp];
       this.struck.set({
         age, az, el, dp, a: b.sound, at: three(sub(sub(this.spot.p, scale(up, 1.7)), cam)), up: three(up), colour: THROWN[floorUnder(this.under(ctx), 0).kind], light: 1.05 * clamp(dot(ctx.sunSite, up) * 3 + 0.15, 0.03, 1),
         pixels: (0.5 * ctx.renderer.domElement.height) / Math.tan((ctx.camera.fov * Math.PI) / 360),
@@ -364,7 +390,7 @@ export const boom = {
     this.spark(ctx, view);
 
     this.shaken(ctx, view, t);
-    this.sound.update(ctx, { view, near: this.near, fast, flown: this.flown, ears: this.allEars, spot: this.spot, over: this.over_ });
+    this.sound.update(ctx, { view, ears: this.allEars, spot: this.spot, to: this.nearly(b) });
     this.wordsNow(ctx, view, t);
   },
 
@@ -429,13 +455,56 @@ export const boom = {
     if (n === this.seen) return;
     this.seen = n;
     if (s.t - b.crossT > 1.5 || ctx.state.skipping) return;   // gone by in a skip, or at a hundredfold: no show for it
-    const upward = b.crossUp > 0.5, first = upward && b.crossings === 1;
-    this.event = { t: b.crossT, up: upward, first, words: machWords(b) };
-    // the craft's own part: the pressure ridge it has been pushing ahead goes over it, nose and then tail, and the hull rings
-    const g = (first ? 1 : 0.45) * (0.9 + 1.9 * clamp(b.crossQbar / 70000, 0, 1)) * (upward ? 1 : 0.5), apart = 34.3 / Math.max(b.crossTas, 200);
-    this.blows.push({ t: b.crossT, g, inside: true }, { t: b.crossT + apart, g: 0.8 * g, inside: true });
-    if (view === 'cockpit') this.hits.push({ t: b.crossT, x: 0, y: 0.1, k: 0.35 * clamp(g, 0, 1.6) });
-    this.sound.crossed(ctx, this.event, { g, apart });
+    const upward = b.crossUp > 0.5, first = upward && b.crossings === 1, at = this.flown.at(b.crossT) || this.flown.newest;
+    // A passage is one that comes from under Mach 1: a craft that hangs on it, a thousandth over and a thousandth under, does not
+    // boom each time. The whole of it for a hundredth under, and for one that comes some seconds after the last.
+    const dip = 1 - this.least, k = (dip > 0.010 ? 1 : 0.45 * smooth(0.001, 0.010, dip)) * (b.crossT - this.lastFull < 2 ? 0.4 : 1), air = airOf(b.crossQbar, heightOver(at.P));
+    this.least = upward ? 2 : this.least;
+    this.event = { t: b.crossT, up: upward, first, words: machWords(b), k, air, run: this.run, frame: { P: at.P, fwd: ctx.axes.fwd, down: ctx.axes.down, right: ctx.axes.right, wind: at.wind } };
+    if (k * air < 0.05) return;
+    if (upward && k > 0.9) this.lastFull = b.crossT;
+    this.things(ctx);
+    // up: the nose's shell and the tail's. Down: what stood on the craft lets go, once, and softer
+    this.shells = (upward ? LET_GO : [{ ...LET_GO[0], k: 0.4 }]).map((l) => ({ ...l, t: b.crossT + l.after, hard: l.k * k * air, on: false, c: null, r: 0, wind: at.wind, hit: false }));
+  },
+
+  // The two shells: let go each at its hour where its end of the craft then is, going out at the speed of sound in the air, and over
+  // the eye with a blow. In the cockpit the hull has them as they leave it. Whoever stands on the ground has the core's own hour, and
+  // for them these are only seen, close by the craft.
+  thrown(ctx, view, cam, t) {
+    const sound = ctx.core.boom.sound;
+    for (const h of this.shells) {
+      const age = t - h.t;
+      if (age < 0) continue;
+      if (!h.c) { const q = this.flown.at(h.t) || this.flown.newest; h.c0 = add(q.P, scale(q.fwd, h.at)); h.wind = q.wind; h.a = q.a; h.way = q.dir; }
+      h.c = add(h.c0, scale(h.wind, age));
+      const o = shellOf(age, h.a || sound, h.hard), far = length(sub(cam, h.c));
+      Object.assign(h, { r: o.r, w: o.w, tear: o.tear, veil: o.k, bend: o.bend, on: o.k > 1e-5 });
+      if (view === GROUND_VIEW) { h.veil *= 1 - smooth(120, 260, o.r); h.bend *= 1 - smooth(120, 260, o.r); h.hit = true; continue; }
+      if (h.hit || view === 'from the Ring') continue;
+      const aboard = view === 'cockpit';
+      if (!aboard && far >= o.r) continue;
+      h.hit = true;
+      if (age > 1.2) continue;
+      const back = aboard ? age : clamp((o.r - far) / (2 * (h.a || sound)), 0, Math.max(0, ctx.dt)), up = ctx.up;
+      this.struckBy(ctx, { t: t - back, which: h.which, k: h.hard, from: aboard ? scale(ctx.axes.fwd, 1) : sub(h.c, cam), aboard, far });
+    }
+    this.shells = this.shells.filter((h) => t - h.t < 2.5);
+  },
+
+  // One of the moment's blows: the kick, the streaks and the split of the picture, the hull ringing, the crack.
+  struckBy(ctx, h) {
+    this.blows.push({ t: h.t, g: 2.9 * h.k });
+    const at = this.onScreen(ctx, h.from);
+    this.hits.push({ t: h.t, x: at.x, y: at.y, k: h.k });
+    if (this.hits.length > 2) this.hits.shift();
+    this.sound.blow(ctx, h);
+  },
+
+  // Where a direction is on the picture: its half height 1, held within reach of its edges; what is behind the eye is out of it.
+  onScreen(ctx, way) {
+    const q = new THREE.Vector3(...three(unit(way))).applyQuaternion(ctx.camera.quaternion.clone().invert()), f = 1 / Math.tan((ctx.camera.fov * Math.PI) / 360), z = Math.max(0.2, -q.z);
+    return { x: clamp((q.x / z) * f, -3, 3), y: clamp((q.y / z) * f, -3, 3), ahead: q.z < 0 };
   },
 
   // A shock over the eye: it was ahead of it and is behind, or the other way. An eye the front's rim only grazes, now in it and
@@ -464,21 +533,20 @@ export const boom = {
     }
   },
 
-  // A shock goes over the eye: the shake, the picture's ripple, the crack.
+  // One of the craft's standing shocks goes over the eye, or a boom comes down on it: the shake, the picture's kick, the crack.
   strike(ctx, h) {
     this.things(ctx);
     this.blows.push({ t: h.t, g: blowOf(h.dp) });
-    const q = new THREE.Vector3(...three(unit(h.from))).applyQuaternion(ctx.camera.quaternion.clone().invert()), f = 1 / Math.tan((ctx.camera.fov * Math.PI) / 360);
-    const z = Math.max(0.2, -q.z);
-    this.hits.push({ t: h.t, x: clamp((q.x / z) * f, -3, 3), y: clamp((q.y / z) * f, -3, 3), k: clamp((h.ground ? 1.5 : 1) * blowOf(h.dp) / 2.2, 0.08, 1.4) });
-    if (this.hits.length > 4) this.hits.shift();
+    const at = this.onScreen(ctx, h.from);
+    this.hits.push({ t: h.t, x: at.x, y: at.y, k: clamp((h.ground ? 1.5 : 1) * blowOf(h.dp) / 2.6, 0.08, 1) });
+    if (this.hits.length > 2) this.hits.shift();
     if (h.camera) this.sound.crack(ctx, h);
   },
 
   shaken(ctx, view, t) {
     this.blows = this.blows.filter((x) => t - x.t < 6);
     const b = ctx.core.boom, inside = view === 'cockpit' ? 1 : view === 'chase' ? 0.5 : 0;
-    const blows = this.blows.filter((x) => !x.inside || inside > 0).map((x) => (x.inside ? { t: x.t, g: x.g * inside } : x)), rms = b.buffetG * inside;
+    const blows = this.blows.filter((x) => !x.inside || inside > 0).map((x) => (x.inside ? { t: x.t, g: x.g * inside } : x)), rms = shudder(b.buffetG) * (view === 'cockpit' ? 0.8 : view === 'chase' ? 1 : 0);
     const hud = document.getElementById('hud');
     if (!(rms > 0.002) && blows.length === 0) { if (this.moved) { hud.style.transform = ''; this.moved = false; } return; }
     const k = shake(t, { rms, blows, calm: this.calm, seed: SEED }), c = ctx.camera, narrow = c.fov / 60;   // a long lens shakes no more on the screen
@@ -494,23 +562,36 @@ export const boom = {
 
   // Over the finished scenes, the frame's own target still bound (main.js).
   over(ctx) {
-    const t = ctx.s.t, b = ctx.core.boom, fast = this.flown.fast(), view = ctx.VIEWS[ctx.state.view];
-    const since = this.event ? t - this.event.t : 1e9, last = this.event && this.event.first ? [11, 17] : [4, 7];
-    // the fronts are drawn for the seconds of a crossing, and for as long as a low pass has them strong
-    let fade = 1 - smooth(last[0], last[1], since);
-    if (ctx.s.qbar > 30000 && b.mach > 1) fade = Math.max(fade, 0.8);
+    const t = ctx.s.t, b = ctx.core.boom, fast = this.flown.fast(), view = ctx.VIEWS[ctx.state.view], { renderer, pipeline, camera } = ctx;
+    const ev = this.event, since = ev ? t - ev.t : 1e9;
+    // the shocks standing on the craft like glass: from when the blows are over, for the calm's seconds, and for as long as a low pass has them strong
+    let fade = ev && ev.up && since < 11 ? smooth(0.75, 1.5, since) * (1 - smooth(6, 11, since)) : 0;
+    if (ctx.s.qbar > 30000 && b.mach > 1 && since > 1) fade = Math.max(fade, 0.8);
     if (view === GROUND_VIEW) fade = this.spot && length(sub(ctx.P, this.spot.p)) < 2500 ? 0.9 : 0;   // coming down the sky at whoever stands there
-    const near = this.near && fast && fade > 0.01 && view !== 'from the Ring' && ctx.alt < 30000;
-    const hits = this.hits.map((h) => ({ ...h, age: t - h.t, k: h.k * (this.calm ? 0.2 : 1) })).filter((h) => h.age >= 0 && h.age < 0.7);
-    this.hits = this.hits.filter((h) => t - h.t < 0.7);
-    if (!near && !hits.length) return;
-    this.things(ctx);
-    const { renderer, pipeline, camera } = ctx;
-    if (near && this.fronts.set(this.flown, t, this.near, ctx.up, ctx.cam)) {
-      const p = ctx.s.qbar / (0.7 * b.mach * b.mach), rho = (1.4 * p) / (b.sound * b.sound);
-      this.fronts.draw(renderer, camera, this.copy.take(renderer, pipeline), { index: indexStep(1, p, rho), fade, white: pipeline.target ? 3 : 1, hard: (view === GROUND_VIEW || this.beside ? 1.5 : 1) * (pipeline.target ? 1.25 : 1), open: view !== GROUND_VIEW && !this.beside, going: three(fast ? this.flown.newest.dir : [1, 0, 0]), drift: three(ctx.cam), sun: three(ctx.sunSite) });
+    const near = this.near && fast && fade > 0.01 && view !== 'from the Ring' && ctx.alt < 30000, white = pipeline.target ? 3 : 1, calm = this.calm ? 0.2 : 1;
+    const hits = this.hits.map((h) => ({ ...h, age: t - h.t, k: h.k * calm })).filter((h) => h.age >= 0 && h.age < 0.6);
+    this.hits = this.hits.filter((h) => t - h.t < 0.6);
+    if (near) {
+      this.things(ctx);
+      if (this.fronts.set(this.flown, t, this.near, ctx.up, ctx.cam)) {
+        const p = ctx.s.qbar / (0.7 * b.mach * b.mach), rho = (1.4 * p) / (b.sound * b.sound);
+        this.fronts.draw(renderer, camera, this.copy.take(renderer, pipeline), { index: indexStep(1, p, rho), fade, white, hard: (view === GROUND_VIEW || this.beside ? 1.5 : 1) * (pipeline.target ? 1.25 : 1), open: view !== GROUND_VIEW && !this.beside, going: three(fast ? this.flown.newest.dir : [1, 0, 0]), drift: three(ctx.cam), sun: three(ctx.sunSite) });
+      }
     }
-    if (hits.length) this.ripple.draw(renderer, this.copy.take(renderer, pipeline), hits);
+    // the moment: the shells' bending, the flash, the blows, and from the seat the mist going by
+    const shells = view === 'from the Ring' ? [] : this.shells.filter((h) => h.on && h.bend > 0.01).map((h) => ({ at: ctx.rel(h.c), way: three(h.way), r: h.r, over: heightOver(h.c), k: h.bend * (this.calm ? 0.35 : 1) }));
+    let flash = null, mist = null;
+    if (ev && ev.up && since >= 0 && since < 0.8 && view !== 'from the Ring') {
+      const at = this.onScreen(ctx, view === 'cockpit' ? this.airway(ctx.s, ctx.axes) : sub(add(ev.frame.P, scale(ev.frame.fwd, -4)), ctx.cam)), far = view === 'cockpit' ? 40 : length(sub(ev.frame.P, ctx.cam));
+      flash = { x: at.x, y: at.y, k: at.ahead ? 0.17 * flashOf(since) * ev.k * ev.air * calm * clamp(75 / far, 0.02, 1.3) : 0 };
+    }
+    if (view === 'cockpit') {
+      const thick = ev && ev.up && since >= 0 && since < 0.5 ? 1 - smooth(0.05, 0.45, since) : b.mach < 1 ? smooth(0.95, 0.999, b.mach) * 0.85 : 0, at = this.onScreen(ctx, this.airway(ctx.s, ctx.axes));
+      if (thick > 0.01) mist = { x: at.x, y: at.y, k: thick * airOf(ctx.s.qbar, ctx.s.alt) * (this.calm ? 0.5 : 1), run: this.run * 0.09 };
+    }
+    if (!shells.length && !hits.length && !(flash && flash.k > 0.004) && !mist) return;
+    this.things(ctx);
+    this.blow.draw(renderer, camera, this.copy.take(renderer, pipeline), { hits, shells, up: three(ctx.up), flash, mist, white });
   },
 
   // ---- the words ----
@@ -524,10 +605,10 @@ export const boom = {
       const twice = Math.round(h.lastKind) === KIND.n && h.lastDur > 0.03;
       [kind, title, hit, on] = ['boom', 'SONIC BOOM', down, 1 - smooth(4.2, 5.5, down)];
       lines = [[0.9, 5.5, `${h.lastDp < 100 ? h.lastDp.toFixed(0) : (h.lastDp / 1000).toFixed(1)} ${h.lastDp < 100 ? 'Pa' : 'kPa'}${twice ? `, twice, ${h.lastDur.toFixed(2)} s apart` : ''}`]];
-    } else if (e && x >= 0 && view !== GROUND_VIEW && !(this.beside && t > e.lands)) {
+    } else if (e && x >= WORDS_AT && (e.first || !e.up) && view !== GROUND_VIEW && !(this.beside && t > e.lands)) {
       const stay = !e.first ? 2.2 : this.lands(s) ? 4.0 : 5.2;   // gone before the second shot
-      [kind, title, hit, on] = [e.first ? 'one' : 'later', e.words.title, x, 1 - smooth(stay, stay + 1.2, x)];
-      lines = e.first ? [[0.7, 2.7, e.words.lines[0]], [2.7, 9, e.words.lines[1]]] : [[0, 9, e.words.lines[0]]];
+      [kind, title, hit, on] = [e.first ? 'one' : 'later', e.words.title, x - WORDS_AT, 1 - smooth(stay, stay + 1.2, x)];
+      lines = e.first ? [[0.5, 2.5, e.words.lines[0]], [2.5, 9, e.words.lines[1]]] : [[0, 9, e.words.lines[0]]];
     } else if (e && this.beside && t > e.lands) {   // low down, once the ground has been struck
       const y = t - e.lands;
       [kind, title, on] = ['struck', `${(e.hard / 1000).toFixed(1)} kPa on the ${this.floor === 'sea' ? 'sea' : this.floor === 'cloud' ? 'cloud' : 'ground'}`, smooth(0, 0.2, y)];
@@ -536,7 +617,7 @@ export const boom = {
     }
     // the instruments step back for the moment itself, and for whoever stands in a field, who has none
     const soon = view === GROUND_VIEW && h && ((h.waiting > 0 && h.nextT - t < 9) || (down >= 0 && down < 5));
-    const hush = !this.calm && (soon || ((view === 'chase' || view === 'cockpit') && (kind === 'count' ? b.mach > 0.975 : kind === 'one' && x < 5.4 || this.beside))), hud = document.getElementById('hud');
+    const hush = !this.calm && (soon || ((view === 'chase' || view === 'cockpit') && (kind === 'count' ? b.mach > 0.965 : e && e.up && e.k * e.air > 0.5 && x >= 0 && x < (e.first ? 5.4 : 1.6) || this.beside || this.nearly(b) < 0.35))), hud = document.getElementById('hud');
     if (this.hushed !== hush) { hud.classList.toggle('hush', hush); this.hushed = hush; }
     if (hush) { hud.classList.toggle('flown', s.auto < 0.5); hud.classList.toggle('cabin', view === 'cockpit'); }   // aboard they stay, and shake
     if (this.afield !== (view === GROUND_VIEW)) { this.afield = view === GROUND_VIEW; hud.classList.toggle('field', this.afield); }
@@ -549,8 +630,8 @@ export const boom = {
       }
       // struck: it comes in wide and bright and is drawn together within a tenth of a second; its line comes up softly
       const k = this.calm || kind === 'count' || kind === 'later' || kind === 'struck' ? 0 : Math.exp(-hit / 0.075), first = el.firstChild, under = el.lastChild;
-      first.style.letterSpacing = kind === 'count' || kind === 'struck' ? '' : `${(0.12 + 0.45 * k).toFixed(3)}em`;
-      el.style.transform = k > 0.004 ? `scale(${(1 + 0.22 * k).toFixed(3)})` : '';
+      first.style.letterSpacing = k > 0.004 ? `${(0.30 * k - 0.01).toFixed(3)}em` : '';
+      el.style.transform = k > 0.004 ? `scale(${(1 + 0.55 * k).toFixed(3)})` : '';
       el.style.filter = k > 0.02 ? `brightness(${(1 + 1.5 * k).toFixed(2)})` : '';
       under.style.opacity = line ? (smooth(line[0], line[0] + 0.35, hit) * (1 - smooth(line[1] - 0.3, line[1], hit))).toFixed(2) : '0';
     } else this.shown = '';

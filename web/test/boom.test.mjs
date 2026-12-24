@@ -9,8 +9,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BOOM_OUT, EARS, EAR_OUT, KIND, ears } from '../src/boom-hud.js';
 import {
-  CALM, Flown, LENGTH, MODES, NEAR_AT, NOSE, NearShocks, SECTIONS, SHAKE_MOST, SHOCKS, SPECKS, TABLE, TAIL, airy, blowOf, boomLines, condense, coneShape, draw, floorUnder, footOf, frontGrid, gone, grown, grownBy, hides, holds, indexStep, j1,
-  machWords, mistTable, nearShocks, reach, reached, ringOf, scatter, sections, shake, shockOf, spread, strikes, water,
+  CALM, Flown, GAP, LENGTH, LET_GO, MODES, NEAR_AT, NOSE, NearShocks, SECTIONS, SHAKE_MOST, SHOCKS, SPECKS, TABLE, TAIL, airOf, airy, blowOf, boomLines, condense, discOf, draw, flashOf, floorUnder, footOf, frontGrid, gone, grown, grownBy, hides, holds, indexStep, j1,
+  machWords, mistTable, nearShocks, reach, ringOf, scatter, sections, shake, shellOf, shockOf, shudder, spread, strikes, water,
 } from '../src/boom-math.js';
 import { Core, START } from '../src/core.js';
 import * as S from '../src/craft-shape.js';
@@ -101,7 +101,7 @@ test('through Mach 1 the front begins as a disc about the craft, grows by the th
   const law = (T) => ((2 * a * T) / 3) * Math.sqrt((2 * k * T) / 3);   // sound's a (T - x) at sqrt(2 k x) off the way, at its widest x = T / 3, while the Mach number is near 1
   for (const T of [0.5, 1, 2]) {
     assert.ok(Math.abs(widest(t1 + T) / law(T) - 1) < 0.02, `after ${T} s ${widest(t1 + T).toFixed(1)} m out, not ${law(T).toFixed(1)}`);
-    assert.ok(Math.abs(reach(T, a, k) / law(T) - 1) < 1e-9 && Math.abs(reached(law(T), a, k) / T - 1) < 1e-9, 'and the camera waits by the same law');
+    assert.ok(Math.abs(reach(T, a, k) / law(T) - 1) < 1e-9);
   }
   assert.ok(Math.abs(ringOf(f.at(got.from), t1 + 2, 'bow', plain).r) < 0.5, 'the first moment\'s sound is on the way itself: the front is closed');
   // and one that slows below Mach 1 lets go of it: the front goes on, ahead of the craft
@@ -135,11 +135,33 @@ test('what is cold enough rains: dense and white low down, a veil at 7 km, a gho
   assert.equal(at(300, 0.98, 0.0002).mist, 0, 'dry air rained');
   assert.equal(at(300, 0.5).mist, 0, 'at Mach 0.5');
   assert.ok(low.liquid > 0 && low.liquid < (water(300, T, p) * p) / (287.05 * T), 'more came out than was in');
-  assert.equal(coneShape(0.85).on, 0);
-  assert.equal(coneShape(1.1).on, 0);
-  assert.ok(coneShape(0.99).on > 0.9 && coneShape(0.99).wide > coneShape(0.93).wide && coneShape(1).wide < 1.6 * (S.SPAN / 2), 'widest at Mach 1, half as wide again as the wing');
-  let back = 0;
-  for (let M = 0.9; M < 1.06; M += 0.005) { const x = coneShape(M).shock; assert.ok(x <= back + 1e-9 && x > -16, `the shock went forward at Mach ${M.toFixed(3)}`); back = x; }
+});
+
+// The moment as it is shown is chosen (README, "What is stronger than life"); what it promises is here.
+test('the cloud: nothing under Mach 0.93, wider at Mach 1 than the craft is long, let go of there, torn and gone within a second; lit through as it goes', () => {
+  assert.equal(discOf(0.92).thick, 0);
+  assert.equal(discOf(1.0001).thick, 0, 'past Mach 1 the air is clear');
+  let before = discOf(0.9401);
+  for (let M = 0.941; M <= 1; M += 0.001) {
+    const d = discOf(M);
+    assert.ok(d.wide >= before.wide - 1e-9 && d.thick >= before.thick - 1e-9 && d.shock <= before.shock + 1e-9 && d.shock > TAIL, `at Mach ${M.toFixed(3)} it shrinks, or its back goes forward`);
+    before = d;
+  }
+  assert.ok(2 * before.wide > 1.2 * LENGTH && 1 - Math.exp(-before.thick * 6) > 0.98, `${(2 * before.wide).toFixed(0)} m across, and six metres of it hide ${(100 * (1 - Math.exp(-before.thick * 6))).toFixed(0)} %`);
+  const off = discOf(1, 0);
+  assert.ok(Math.abs(off.wide - before.wide) < 1 && Math.abs(off.shock - before.shock) < 0.5, 'it jumps as it is let go');
+  for (let t = 0.02, was = off; t < 1; t += 0.02) { const d = discOf(1, t); assert.ok(d.wide >= was.wide && d.hole >= was.hole && d.tear >= was.tear && d.thick <= was.thick + 1e-9, `${t.toFixed(2)} s: it does not open`); was = d; }
+  assert.equal(discOf(1, 0.8).thick, 0);
+  assert.ok(flashOf(0) > 8 && flashOf(0.25) < 0.06 * flashOf(0) && flashOf(-0.01) === 0, 'the flash');
+  // none of it where there is hardly any air: in orbit, coming home from there, at the top of the Ring's
+  assert.ok(airOf(150, 60000) === 0 && airOf(200, 100) === 0 && airOf(27000, 7455) > 0.75 && airOf(68000, 300) === 1);
+});
+
+test('the shells: two, from the nose and the tail, a third to half a second apart, out at the speed of sound; hundreds of metres in a second or two', () => {
+  assert.ok(GAP >= 1 / 3 && GAP <= 0.5 && LET_GO.length === 2 && LET_GO[0].at === NOSE && LET_GO[1].at === TAIL && LET_GO[1].after - LET_GO[0].after === GAP);
+  for (const a of [295, 340]) for (const t of [0.1, 0.5, 1, 1.5]) assert.ok(Math.abs(shellOf(t, a).r / (a * t) - 1) < 1e-12);
+  assert.ok(shellOf(1, 310).r > 300 && shellOf(1, 310).bend > 0.1 && shellOf(0.2, 310).k > shellOf(1, 310).k && shellOf(1.95, 310).k === 0 && shellOf(0, 310).k === 0 && shellOf(0.5, 310, 0).bend === 0);
+  assert.ok(shudder(0) === 0 && shudder(0.095) > 0.8 && shudder(0.2) > shudder(0.095) && shudder(0.2) < 2, `a tenth of a g is drawn as ${shudder(0.1).toFixed(2)}`);
 });
 
 test('the drops grow by what diffuses to them, take no more than there is, and bend the light as their size says', () => {
