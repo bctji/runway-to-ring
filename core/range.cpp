@@ -32,7 +32,7 @@ int16_t nearWay[ROUGH * ROUGH], nearOut[ROUGH * ROUGH];
 bool watered[ROUGH * ROUGH];               // whether a floor or water may be there
 
 const int BLOCK = 4, BLOCKS = CELLS / BLOCK;   // cells to a side of the squares whose highest is known, and how many of those there are
-const double MORE = 12;                    // m: what the ground may be over the table's highest there: the curve between its places, and what is finer
+const double MORE = 30;                    // m: what the ground may be over the table's highest there: the curve between its places, and what is finer (16.5 m at the most, of 49,000 of these squares looked at)
 int16_t highest[BLOCKS * BLOCKS];
 
 const int TOLD = OC_RANGE_TOLD;            // numbers to a corner
@@ -117,10 +117,10 @@ Beside beside(const std::vector<WayAt>& line, const int16_t* near, double x, dou
     const double px = a.x + (b.x - a.x) * t, py = a.y + (b.y - a.y) * t, off = std::sqrt((x - px) * (x - px) + (y - py) * (y - py)), across = (x - px) * a.hy - (y - py) * a.hx;
     const bool ends = std::fabs(b.s - a.s) > 200;   // over the seam of the loop
     Beside o{off, across >= 0 ? off : -off, a.z + (b.z - a.z) * t, a.floor + (b.floor - a.floor) * t, ends ? a.s : a.s + (b.s - a.s) * t, 1e9, true, false};
-    o.lake = closed && a.z > RANGE_LAKE - 4 && a.z < RANGE_LAKE + 4 && a.s > lip - 1;
+    o.lake = closed && a.z > RANGE_LAKE - 1 && a.z < RANGE_LAKE + 0.6 && a.s > lip - 1;
     if (closed && std::fabs(o.s - lip) < 500) {   // the falls stand in a horseshoe, further up in the middle than at the sides
         o.fall = o.s - lip + off * off / 190;
-        o.z = under + (RANGE_LAKE - under) * smooth(-6, 5, o.fall);
+        o.z = under + (RANGE_LAKE - under) * smooth(-11, 0, o.fall);
         o.lake = o.fall > 0;
     }
     return o;
