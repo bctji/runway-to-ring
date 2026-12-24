@@ -218,6 +218,10 @@ for (const s of ['L', 'R']) for (let k = 0; k < DUCT.joints; k++) names.push(`du
 for (const g of ['N', 'L', 'R']) names.push(`leg${g}`, `piston${g}`, `wheel${g}`);
 for (const s of ['L', 'R']) names.push(`noseDoor${s}`, `innerDoor${s}`, `legDoor${s}`, `jetTop${s}`, `jetLow${s}`, `post${s}`);
 names.push('probe', 'probeDoor', 'pilot', 'stick', 'lever');
+// The hull itself is seven pieces, which lie together as one until it breaks (fx-wreck.js, whose PARTS begin with them): the
+// middle is 'body'.
+export const CHUNKS = ['body', 'nose', 'wingL', 'wingR', 'tail', 'finL', 'finR'];
+names.push(...CHUNKS.slice(1));
 export const BONES = names;
 export const BONE = Object.fromEntries(names.map((n, i) => [n, i]));
 
@@ -227,6 +231,7 @@ export const DOORS = {
   jetTop: { x: [5.45, 7.55], z: 0.74 }, jetLow: { x: [5.65, 7.3], z: 0.55 }, post: { x: [-6.55, -5.65], z: [4.15, 4.85] },
 };
 export const REST = {
+  wreck: null,   // or a matrix for each of a wreck's parts (fx-wreck.js): where they lie
   aboard: 0, stick: [0, 0], lever: 0,   // aboard: the eye is the pilot's, who is then not seen; the stick back and to the right, and the throttle, by share
   gear: 1, compress: [0, 0, 0], spin: [0, 0, 0], steer: 0, elevon: [0, 0, 0, 0], rudder: [0, 0], swivel: 0, gimbalPitch: 0, gimbalYaw: 0, gimbalRoll: 0, jet: 0, probe: 0,
 };
@@ -260,6 +265,22 @@ export function mouth(side, pose = {}) {
   const e = ENGINES[side < 0 ? 0 : 1], m = ductPose(side, pose)[DUCT.joints - 1];
   return { p: moved(m, [MOUTH, e.y, e.z]), d: turned(m, [-1, 0, 0]) };
 }
+
+// Which piece of the hull a point drawn at (x, y, z) belongs to; fin: it is the fin's own skin, as are the strips and caps that
+// stand on the body along the fin's slant.
+export function chunkAt(x, y, z, fin = false) {
+  const az = Math.abs(z), side = z < 0 ? 'L' : 'R', slant = Math.abs((y - FIN.foot[0]) * Math.sin(CANT) - (az - FIN.foot[1]) * Math.cos(CANT));
+  if (fin || (x < -4.4 && az > 1.7 && slant < 0.36 && y > topY(Math.max(x, TAIL), z) + 0.05)) return `fin${side}`;
+  return x > 7.7 ? 'nose' : az > 2.72 ? `wing${side}` : x < -9.4 ? 'tail' : 'body';
+}
+// And which of a wreck's parts carries each moving one: the legs, with the doors that hang open by them, and the ducts go for
+// themselves.
+const PARTS = [...CHUNKS, 'gearN', 'gearL', 'gearR', 'ductL', 'ductR'];
+const CARRIED = names.map((n) => {
+  if (CHUNKS.includes(n)) return CHUNKS.indexOf(n);
+  const side = n.replace(/\d$/, '').slice(-1);
+  return PARTS.indexOf(/^duct/.test(n) ? `duct${n[4]}` : /^(leg|piston|wheel)[NLR]$|^legDoor/.test(n) ? `gear${side}` : /^noseDoor/.test(n) ? 'gearN' : /^rudder/.test(n) ? `fin${side}` : /^probe|^pilot|^stick|^lever/.test(n) ? 'nose' : /^innerDoor|^jet/.test(n) ? 'body' : `wing${side}`);
+});
 
 // Every bone's matrix for a state of the craft (REST's keys): twelve numbers each, craft-mesh.js's rows.
 export function pose(state) {
@@ -299,5 +320,5 @@ export function pose(state) {
   set('lever', shift([0.26 * s.lever, 0, 0]));
   set('probe', shift([-2.85 * (1 - s.probe), 0, 0]));
   set('probeDoor', turn([15.32, 0.21, 0], Z, 1.9 * smooth(0, 0.35, s.probe)));
-  return m;
+  return s.wreck ? m.map((own, k) => times(s.wreck[CARRIED[k]], own)) : m;
 }

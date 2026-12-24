@@ -454,7 +454,7 @@ async function main() {
       const depth = ringDepth(ay, length(sub(c, scale(ringAxis, ay))), length(ringRel));
       let stuff = null;
       const span = (lo, hi) => { stuff = stuff ? { min: Math.min(stuff.min, lo), max: Math.max(stuff.max, hi) } : { min: lo, max: hi }; };
-      if (craft.group.visible && craftNear) span(Math.max(0, length(craftRel) - 30), length(craftRel) + 30);
+      if (craft.group.visible && craftNear) span(Math.max(0, length(craftRel) - craft.reach), length(craftRel) + craft.reach);
       if (airport.group.visible) span(0, NEAR);
       const plan = depthSlices(depth, stuff, { base: baseNear, far: NEAR * 1.2, cosEdge: cornerCos(camera.fov, camera.aspect) });
       if (plan.some((p) => p.scene === 'ring')) mid.add(ring.group);

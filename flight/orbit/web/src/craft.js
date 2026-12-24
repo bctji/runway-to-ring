@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { buildCraft } from './craft-parts.js';
 import { craftMaterial, glassMaterial } from './craft-skin.js';
-import { BONES, MOUTH, REST, halfSpan, navLights, pose, trailing } from './craft-shape.js';
+import { BONES, CHUNKS, MOUTH, REST, halfSpan, navLights, pose, trailing } from './craft-shape.js';
 import { lightPoints, lightsMaterial } from './glow.js';
 
 export { section } from './craft-shape.js';
@@ -103,6 +103,7 @@ export class Craft {
     this.envMap = null;
     this.state = { ...REST };
     this.plumes = [];   // the drive's plumes are fx.js's
+    this.reach = 30;    // m: how far from its middle anything of it is drawn; further, once it is a wreck (fx-crash.js)
     this.swivels = true;   // it has its own swivelling ducts, jets and probe: deck-view.js and dock-view.js need add none
     // light thrown on the craft from its own frame: place, size of the source, colour times power (W/sr-like, chosen
     // against the scene's Sun of 3.2); fx.js sets them each frame
@@ -187,6 +188,13 @@ export class Craft {
       out[o + 12] = m[3]; out[o + 13] = m[7]; out[o + 14] = m[11]; out[o + 15] = 1;
     }
     this.skeleton.boneTexture.needsUpdate = true;
+    // broken, its torn skin is seen from both sides; the glass goes with the cabin; no lamp burns
+    const broken = this.state.wreck !== null, side = broken ? THREE.DoubleSide : THREE.FrontSide;
+    if (this.mesh.material.side !== side) { this.mesh.material.side = side; this.mesh.material.needsUpdate = true; }
+    this.navLights.visible = !broken;
+    this.glass.matrixAutoUpdate = !broken;
+    if (broken) { const g = this.state.wreck[CHUNKS.indexOf('nose')]; this.glass.matrix.set(...g, 0, 0, 0, 1); } else if (this.wasBroken) { this.glass.matrix.identity(); }
+    this.wasBroken = broken;
   }
 
   // Carry what lights the craft from its own frame into the camera's, just before it is drawn: the camera may still

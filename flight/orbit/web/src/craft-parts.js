@@ -8,7 +8,7 @@ import {
   Shape, add3, ball, box, cut, draw, grid, heightfield, lathe, lerp, look, mul3, panel, plate, rim, rod, skin, smooth, stitch, unit3, well,
 } from './craft-mesh.js';
 import {
-  BELL, BONE, DOORS, DUCT, ENGINES, FIN, GEAR, GROUND, HINGE, LAMPS, PROBE, SPAN, STICK, TAIL, edgeAt, finAt, finLeading, finTrailing, fuselageWidth, halfSpan,
+  BELL, BONE, DOORS, DUCT, ENGINES, FIN, GEAR, GROUND, HINGE, LAMPS, PROBE, SPAN, STICK, TAIL, chunkAt, edgeAt, finAt, finLeading, finTrailing, fuselageWidth, halfSpan,
   innerSpan, inset, lowY, navLights, thrusters, topY, trailing,
 } from './craft-shape.js';
 
@@ -482,6 +482,26 @@ function fittings(out, D) {
   }
 }
 
+// What is fixed to the hull, given to the hull's pieces a whole triangle at a time, by where its middle is; a corner that two
+// pieces share is made twice, so that nothing is drawn out between them when they part.
+function intoPieces(shape) {
+  const owner = new Map(), n = shape.idx.length;
+  for (let i = 0; i < n; i += 3) {
+    const k = [shape.idx[i], shape.idx[i + 1], shape.idx[i + 2]];
+    if (shape.bone[k[0]] !== 0 && !owner.has(k[0]) && !k.some((c) => owner.has(c))) continue;   // a moving part's
+    const mid = k.reduce((s, c) => add3(s, mul3(shape.at(c), 1 / 3)), [0, 0, 0]), to = BONE[chunkAt(...mid, shape.tone[4 * k[0] + 3] === ZONE.fin)];
+    k.forEach((c, j) => {
+      if (!owner.has(c)) { owner.set(c, new Map([[to, c]])); shape.bone[c] = to; return; }
+      const own = owner.get(c);
+      if (!own.has(to)) {
+        const l = { c: shape.tone.slice(4 * c, 4 * c + 3), zone: shape.tone[4 * c + 3], rough: shape.surf[3 * c], metal: shape.surf[3 * c + 1], glow: shape.surf[3 * c + 2], mark: shape.mark.slice(2 * c, 2 * c + 2) };
+        own.set(to, shape.corner(shape.at(c), shape.normal(c), shape.uv.slice(2 * c, 2 * c + 2), l, to));
+      }
+      shape.idx[i + j] = own.get(to);
+    });
+  }
+}
+
 // Build it. detail: 0 to 2 (DETAIL). Returns { craft, glass }, two Shapes in the craft's own frame, the gear
 // drawn down, the drive straight, the doors shut, the probe out: the pose every bone is still in.
 export function buildCraft(detail = 1) {
@@ -491,6 +511,7 @@ export function buildCraft(detail = 1) {
   gear(craft, D);
   cockpit(craft, D);
   fittings(craft, D);
+  intoPieces(craft);
   return { craft, glass };
 }
 export { SPAN, inset };
