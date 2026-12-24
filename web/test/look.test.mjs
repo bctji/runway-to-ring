@@ -145,5 +145,5 @@ test('the crew\'s shots go round the craft slowly all the way up, over the groun
   // down on a pad it comes in, from where it stood, at under six degrees a second; and not on a view somebody has turned
   assert.equal(landedLook(own, 0), own);
   for (let t = 0; t < 14; t += 0.1) { const a = landedLook(own, t), b = landedLook(own, t + 0.1); assert.ok(b.dist <= a.dist && b.dist > 35 && Math.abs(b.az - a.az) / 0.1 < 6 * D, `${t}`); }
-  assert.equal(landedLook({ ...own, az: 0.3 }, 9).az, 0.3);
+  assert.equal(landedLook({ ...own, az: 0.3 }, 9, true).az, 0.3);
 });

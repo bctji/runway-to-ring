@@ -108,6 +108,7 @@ export const scenes = {
     Object.assign(ctx.input.hands, handsFor(core.s, core.deck, ctx.SAS));
     Object.assign(ctx.state, { warp: 1, debt: 0, skipping: false, heading: null, flier: undefined, view: Math.max(0, ctx.VIEWS.indexOf(card.view)) });
     Object.assign(ctx.input.look, card.look);
+    if (ctx.opening) ctx.opening.rest = { ...card.look };   // as it starts is nobody's doing: a crew called from here has its own shots
     // CREW, from a pilot on the way home, is the crew flying home (return-view.js, homewardNext)
     Object.assign(ret, { homeward: !!card.homeward, homePhase: 0, lastT: core.s.t, skipping: false, announce: false });
     document.getElementById('help')?.classList.remove('shown');
