@@ -57,12 +57,12 @@ double dock(int i) { return oc_dock_out()[i]; }
 double deck(int i) { return oc_deck_out()[i]; }
 double ret(int i) { return oc_return_out()[i]; }
 
-const char* NAMES[OC_SCENE_COUNT] = {"the runway", "over Dallas", "long final", "the edge of space", "in orbit", "the port", "the approach", "the hover", "the deck", "the entry", "the glide", "the range", "over the Gulf"};
+const char* NAMES[OC_SCENE_COUNT] = {"the runway", "over Dallas", "long final", "the edge of space", "in orbit", "the port", "the approach", "the hover", "the deck", "the entry", "the glide", "the mountains, not built yet", "over the Gulf"};
 
-// Every scene there is; the mountains are not built yet.
+// Every scene there is; 11, the mountains', is not built yet.
 std::vector<int> scenes() {
     std::vector<int> all;
-    for (int i = 0; i < OC_SCENE_COUNT; ++i) if (i != OC_SCENE_RANGE) all.push_back(i);
+    for (int i = 0; i < OC_SCENE_COUNT; ++i) if (i != 11) all.push_back(i);
     return all;
 }
 
@@ -124,7 +124,7 @@ void noSuchSceneChangesNothing() {
     oc_reset(LAT, LON, HDG);
     oc_step(5000);
     const Seen was = see();
-    for (int scene : {-1, (int)OC_SCENE_RANGE, (int)OC_SCENE_COUNT, 1000}) {
+    for (int scene : {-1, 11, (int)OC_SCENE_COUNT, 1000}) {
         CHECK(oc_scene(scene) == 0, "scene %d was taken", scene);
         CHECK(same(was, see()), "scene %d, refused, changed the flight", scene);
     }
