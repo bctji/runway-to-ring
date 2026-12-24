@@ -115,14 +115,15 @@ export function bakeDeck(w, h) {
 export const PAD_MAP = 112;   // m: the pad's map reaches this far from its middle each way
 
 // What the mast at (+along, +across) gives level plating at (x, y) from the pad's middle, nothing between: a long pool laid
-// over the pad from the mast's foot out past the far side, as such a head's own glasses shape it, so that the four cross on the
-// pad and their ends show beyond it; and a little that spills about the foot.
-export const POOL = { on: 0.42, long: 66, wide: 38, past: 6, spill: 110 };
+// over the pad from the mast's foot out past the far side, as such a head's own glasses shape it, so that the four together light the
+// pad evenly to its rim and are gone soon past the fences: a bright round stage, and the dark about it for the wet plating to mirror it in.
+// And a little that spills about the foot.
+export const POOL = { on: 0.33, long: 56, wide: 38, inner: 0.55, past: 4, spill: 110 };   // inner: the share of it that is even
 export function mastLight(x, y) {
   const n = Math.hypot(MAST.headAlong, MAST.headAcross), ux = -MAST.headAlong / n, uy = -MAST.headAcross / n;
   const a = x * ux + y * uy - POOL.past, b = -x * uy + y * ux, e = Math.hypot(a / POOL.long, b / POOL.wide), dx = x - MAST.headAlong, dy = y - MAST.headAcross, h = MAST.tall - 0.7;
   const near = 1 + 0.35 * smooth(20, -50, a);                              // brighter toward the mast
-  return POOL.on * near * (1 - smooth(0.42, 1, e)) + (POOL.spill * h) / (dx * dx + dy * dy + h * h) ** 1.5;
+  return POOL.on * near * (1 - smooth(POOL.inner, 1, e)) + (POOL.spill * h) / (dx * dx + dy * dy + h * h) ** 1.5;
 }
 // The map: one channel, its root over MOST, n by n; the fences' slats in its way. all: the four masts together, for the low tier's one look-up.
 export function bakeMast(n, all = false) {

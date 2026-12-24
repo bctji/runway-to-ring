@@ -4,7 +4,7 @@
 // (ring-deck-floor.js), so that a lamp and its light never disagree. One draw. MIT.
 
 import * as THREE from 'three';
-import { FLUSH, HALF_S, MASTS, PADS, THREAD_STEP, flush, inRing, lamps } from './ring-deck-plan.js';
+import { FLUSH, HALF_S, LIGHT, MASTS, PADS, THREAD_STEP, flush, inRing, lamps } from './ring-deck-plan.js';
 import { RING_LIGHT } from './ring-light.js';
 
 const f = (x) => { const t = Number(x).toFixed(5).replace(/0+$/, ''); return t.endsWith('.') ? `${t}0` : t; };
@@ -25,6 +25,7 @@ export const LAMP_LEVELS = /* glsl */ `
   uniform vec3 uPad;
   uniform vec4 uYours;
   uniform float uBeat;
+  const vec3 LAMP_FLOOD = vec3(${LIGHT.pad.map(f).join(', ')});           // the pads' floods
   const vec3 LAMP_YOURS = vec3(0.32, 1.0, 0.5), LAMP_OTHER = vec3(0.42, 0.62, 1.0), LAMP_WHITE = vec3(1.0, 0.93, 0.8), LAMP_BLUE = vec3(0.07, 0.2, 1.0), LAMP_TAXI = vec3(0.1, 0.85, 0.34);
   float padS(float k) { return (k - ${f((PADS.length - 1) / 2)}) * ${f(PADS.length > 1 ? PADS[1] - PADS[0] : 0)}; }
   // The thread's light at s: a run of light from the deck's end up to the pad that is yours, every ${f(RUN.every)} s.
@@ -60,6 +61,7 @@ const VERTEX = /* glsl */ `
   attribute vec3 aTint;        // a fixed one's colour
   uniform float uPixelRatio;
   uniform float uPixel;        // rad to a pixel
+  uniform float uMirrored;     // 1 while this is drawn for the plating to mirror: then the lamps sunk in it are left out
   varying vec3 vColour;
   void main() {
     vec3 p = position, up = upAt(p);
@@ -74,7 +76,7 @@ const VERTEX = /* glsl */ `
     } else if (kind < 7.5) {
       vec3 level = uPad;
       float k = aLamp.y < 0.5 ? level.x : aLamp.y < 1.5 ? level.y : level.z;
-      light = vec3(1.0, 0.86, 0.66) * (0.6 + 13.0 * k) * night;
+      light = LAMP_FLOOD * (0.6 + 10.0 * k) * night;
     } else light = aTint * mix(1.0, night, step(8.5, kind) < 0.5 ? 1.0 : 0.0);
     mv.xyz *= kind < 6.5 ? 0.94 : 1.0 - min(0.5, (0.12 + 0.003 * d) / d);                  // a flush one well clear of the plating, that would cut it in half
     // as large as it is near by; from far a few pixels, giving less the further off
@@ -82,7 +84,7 @@ const VERTEX = /* glsl */ `
     vColour = light * clamp(pow(2200.0 / d, 0.75), 0.12, 1.0);
     gl_PointSize = min(seen * 2.0, 220.0);
     gl_Position = projectionMatrix * mv;
-    if (max(light.r, max(light.g, light.b)) < 0.02) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
+    if (max(light.r, max(light.g, light.b)) < 0.02 || (uMirrored > 0.5 && kind < 6.5)) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
   }
 `;
 const FRAGMENT = /* glsl */ `
@@ -115,7 +117,7 @@ export function lampPoints(light, deck, pixel, more = []) {
   p.name = 'deck.lamps';
   return p;
 }
-const lampMaterial = (light, deck, pixel) => new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...light, ...deck, ...pixel }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+const lampMaterial = (light, deck, pixel) => new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...light, ...deck, ...pixel }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });   // light added, and the picture's alpha left alone
 
 // The lamps that go about: the trucks' head lamps and their turning ones, put where they are each frame.
 export class MovingLamps {

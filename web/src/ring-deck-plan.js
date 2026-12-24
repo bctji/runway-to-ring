@@ -42,7 +42,7 @@ export function mayStand(s, c) {
 // ---- the masts and the lamps ----------------------------------------------------------------------
 
 export const LIGHT = {             // the lamps' colours, linear: chosen
-  pad: [1.0, 0.85, 0.64],          // the floods over the pads: a warm white
+  pad: [0.93, 0.97, 1.0],          // the floods over the pads: a clear white, the one cool light in a warm town, so that a pad stands out in it from the other side of the Ring
   road: [1.0, 0.62, 0.3],          // the lamps along the roads, as the town's are
   mouth: [1.0, 0.68, 0.34],        // the hangars
   cool: [0.74, 0.88, 1.0],         // over the stands
