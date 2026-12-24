@@ -8,8 +8,10 @@ up to date at each milestone; the newest state is under **Now**. When the push i
 
 *2026-12-24, 19:58 UTC.*
 
-**If you are the integrating session and your memory has just been summarised, do this first, in this order:** (1) read this whole file;
-(2) `cd /home/user/a32x-cbt && git status -sb && git log --oneline -8`; (3) `ReadNotifications` until none remain; (4) `git fetch origin` and
+**If you are the integrating session and your memory has just been summarised, do this first, in this order:** (1) read this whole file, the
+three briefs it names in `handoff/` (BOOM, DEEP_AIR, FREE_HANDS) and `.lane/BRIEF.md`, and the owner's own words since the push began: `python3 -I
+.lane/integration/words.py 2026-12-23T20` (they are for the session's eyes, not for the repository); check that every wish of theirs is under **What the owner
+asked for**; (2) `cd /home/user/a32x-cbt && git status -sb && git log --oneline -8`; (3) `ReadNotifications` until none remain; (4) `git fetch origin` and
 look at the lanes' heads, newest first (`git for-each-ref --sort=-committerdate refs/remotes/origin | head -16`); (5) go on at **Next**.
 If anything here and the summary differ, git decides.
 The work is on the local branch `integration/wip`, which is pushed at every commit; `orbit-sketch`, the pull request's branch, is moved up to it only when both
@@ -109,6 +111,12 @@ them anew at their tops):
 14. (2026-12-24) **Hands like a fighter's, not an airliner's: no limit on roll, pitch or yaw, stunts and stalls allowed, and still no way
    to crash**, by a recovery at the last moment with go-around power. The guard is that already; the hand's law is not (80 degrees of
    pitch, 75 of bank, 12 a second). `handoff/FREE_HANDS.md`.
+
+15. (2026-12-23 and again 12-24, three times) **Not into the ground, nor into mountains, nor any terrain.** The core's Earth is smooth: there is no mountain to hit, the relief
+   is painted. But things that stand are drawn and are ghosts to the core and to the guard: the towers of three downtowns (`towers()` in
+   `web/src/earth-lights.js`: 136 boxes, to 250 m), sheds, houses and trees to 13 m (`earth-standing.js`). They are to be solid, and the guard to keep the craft
+   off them, over or between: the integrating session does it, in a new `core/skyline.cpp` and `judge()` of `core/guard.cpp`. Real mountains or a canyon to
+   fly low through would be a new thing; the owner has been asked whether they want it.
 
 Still open from November: a public repository of its own, `runway-to-ring`. The owner said yes. Only the owner can create it,
 in a form that the `offer_new_repository` tool shows them; then push `orbit-standalone:main` to it.
