@@ -103,7 +103,7 @@ const SURFACE = /* glsl */ `
     float blot = mid > 0.0 ? mix(0.5, vnoise(sc * 0.31 + 3.0), mid) : 0.5;
   #endif
     float lot = hash12(vec2(floor(s / 48.0), floor((c + 20.0) / 40.0)) + 61.0);                                  // each stretch between the great joints was laid and coated at one time
-    albedo = vec3(0.168, 0.175, 0.184) * (0.62 + 0.72 * worn) * (0.88 + 0.24 * lot) * (1.0 + 0.1 * (tone - 0.5) * (0.25 + 0.75 * mid));
+    albedo = vec3(0.112, 0.118, 0.126) * (0.62 + 0.72 * worn) * (0.88 + 0.24 * lot) * (1.0 + 0.1 * (tone - 0.5) * (0.25 + 0.75 * mid));
   #if TIER > 0
     albedo *= mix(vec3(1.0), vec3(1.07, 0.99, 0.9), smoothstep(0.55, 0.9, vnoise(sc * 0.047 + 50.0)));          // a little rust in it
   #endif
@@ -155,7 +155,7 @@ const SURFACE = /* glsl */ `
       float ring = r < 5.6 ? 0.0 : r < 11.6 ? 1.0 : r < 18.2 ? 2.0 : 3.0, n = ring < 0.5 ? 6.0 : ring < 1.5 ? 12.0 : ring < 2.5 ? 18.0 : 24.0;
       float turn = (ang / 6.2831853 + 0.5) * n + 0.5 * mod(ring, 2.0), who = hash12(vec2(floor(turn) + 40.0 * k, ring + 3.0)), who2 = hash12(vec2(floor(turn) + 77.0, ring + 9.0 * k));
       float gap = min(min(abs(r - 5.6), abs(r - 11.6)), abs(r - 18.2)), cut = min(gap, abs(fract(turn) - 0.5 + (fract(turn) < 0.5 ? 0.5 : -0.5)) * 6.2831853 * r / n);
-      vec3 plate = mix(vec3(0.31, 0.295, 0.27), vec3(0.21, 0.207, 0.2), who) * (0.86 + 0.28 * blot);
+      vec3 plate = mix(vec3(0.24, 0.23, 0.212), vec3(0.165, 0.163, 0.158), who) * (0.86 + 0.28 * blot);
       plate *= 1.0 - 0.55 * edge(cut - 0.035, p1) - 0.12 * edge(cut - 0.2, p1);
       // each plate is held down by four bolts, and close to is crazed with fine cracks
       if (near1 > 0.0) {
@@ -248,11 +248,11 @@ const SURFACE = /* glsl */ `
       float in2 = edge(grate, p1), frame_ = edge(abs(grate) - 0.22, p1), bar = lineAt(q.x, 0.5, 0.11, px), rib = lineAt(q.y, 1.45, 0.07, py);
       float solid = max(bar, rib);
       float deep = clamp(1.0 - 3.2 * dot(v, up), 0.0, 1.0);                                                        // looked along, the bars hide the shaft
-      vec3 steel = vec3(0.17, 0.165, 0.16) * (0.7 + 0.5 * blot);
+      vec3 steel = vec3(0.115, 0.11, 0.106) * (0.7 + 0.5 * blot);
       albedo = mix(albedo, mix(vec3(0.012), steel, mix(solid, 1.0, 0.75 * deep)), in2);
-      albedo = mix(albedo, vec3(0.24, 0.235, 0.23), frame_);
-      metal = mix(metal, 0.75, max(in2, frame_));
-      rough = mix(rough, 0.46, max(in2, frame_));
+      albedo = mix(albedo, vec3(0.17, 0.167, 0.163), frame_);
+      metal = mix(metal, 0.2, max(in2, frame_));
+      rough = mix(rough, 0.62, max(in2, frame_));
       wetness *= 1.0 - in2; pool *= 1.0 - in2;
       // it glows for a while after a craft has stood over it, bright in the middle, the shaft brighter than its bars
       float hot = (q.x > 0.0 ? uHot.x : uHot.y) * (abs(k - uYours.x) < 0.5 ? 1.0 : 0.0), t = hot * (1.15 - 0.055 * dot(vec2(abs(q.x) - 17.6, q.y), vec2(abs(q.x) - 17.6, q.y))) * (0.82 + 0.3 * vnoise(q * 1.3));
@@ -468,7 +468,7 @@ const FRAGMENT = /* glsl */ `
     vec3 colour = albedo * (1.0 - 0.6 * metal) * (uSunLight * max(dot(n, uSun), 0.0) * vis + amb + lamps + LAMP_FLOOD * flood * night + round_ + fire);
 
     // ---- what it mirrors: the Sun, the floods, the walls with their windows and their open hangars
-    if (vis > 0.0) shineOut += uSunLight * vis * glint(n, v, uSun, max(a2, 0.012), f0);
+    if (vis > 0.0) shineOut += uSunLight * vis * min(glint(n, v, uSun, max(a2 * 0.5, 0.006), f0) * 0.06, vec3(5.0));   // held down (chosen): as it is, it would be a white hole in the picture
   #if TIER > 0
     if (night > 0.02) {
       float kn = k;
