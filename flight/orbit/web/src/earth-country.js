@@ -454,6 +454,7 @@ export class Country {
   }
 
   // The scenes the maps are drawn from: made once, on first use.
+  prepare(grain, grainN) { if (!this.scene) this.build(grain, grainN); }
   build(grain, grainN) {
     const mat = (fragmentShader, vertexShader, uniforms, extra = {}) => new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3, fragmentShader, vertexShader, uniforms: { uAt: this.uAt, ...uniforms }, depthTest: false, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, blending: THREE.NoBlending, ...extra,
@@ -529,7 +530,7 @@ export class Country {
   // The maps that are wanted and stale, drawn; how many are drawn in a row from the coarsest is what the shader reads.
   draw(renderer, grain, grainN) {
     if (!this.wanted[0]) { this.reads.uCountryOn.value.x = 0; return; }
-    if (!this.scene) this.build(grain, grainN);
+    this.prepare(grain, grainN);
     const was = renderer.getRenderTarget(), face = renderer.getActiveCubeFace(), mip = renderer.getActiveMipmapLevel(), auto = renderer.autoClear;
     let touched = false;
     LEVELS.forEach((side, k) => {

@@ -12,9 +12,14 @@ export const GROUND_GLSL = /* glsl */ `
   uniform highp sampler3D uGrain;
   uniform highp sampler3D uBump;
   uniform float uGrainN;       // the blocks' side, texels
-  // Done once where the condition holds. A loop and not an if: software GL, and some GPUs, work out both sides of an
-  // if at every pixel, and a loop that no pixel of a group enters costs nothing
-  #define WHEN(c) for (int once = 0; once < 1 && (c); once++)
+  // Done once where the condition holds. Software GL works out both sides of an if at every pixel, and a loop that no
+  // pixel of a group enters costs it nothing: there it is a loop. On a card it is an if: Direct3D's compiler was three to
+  // four times as long over the loops (this shader at ultra 9.4 s against 3.1; tools/d3d.mjs measures it).
+  #if WHEN_LOOPS
+    #define WHEN(c) for (int once = 0; once < 1 && (c); once++)
+  #else
+    #define WHEN(c) if (c)
+  #endif
   uniform vec2 uMapTexel;      // m a texel at the equator: the land's maps, the shape's
   uniform vec2 uIceEdge;       // the sine of the latitude where the sea's ice begins, north and south
 

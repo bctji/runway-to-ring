@@ -197,6 +197,9 @@ export class CumulusPass {
     }
   }
 
+  // Its two passes, for warm.js: [thing, camera].
+  asides(camera) { return this.material ? [this.material, this.smooth].map((m) => [new THREE.Mesh(this.mesh.geometry, m), camera]) : []; }
+
   // How much of the heaps an eye at this height sees: all of them low down, none from 52 km up.
   static weight(alt) { return Math.min(1, Math.max(0, (VOLUME.high - alt) / (VOLUME.high - VOLUME.low))); }
 

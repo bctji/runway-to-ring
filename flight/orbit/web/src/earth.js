@@ -409,8 +409,10 @@ function bandGeometry(n = 256) {
 
 export class Earth {
   // maskWidth: the land mask's width, texels (the tier's earth.mask, where quality is given);
-  // siteUp: the start point, Earth-fixed; quality: a tier's settings (quality.js).
-  constructor({ maskWidth = 4096, siteUp = [1, 0, 0], quality = null } = {}) {
+  // siteUp: the start point, Earth-fixed; quality: a tier's settings (quality.js); software: drawn by the processor,
+  // whose shaders are written for it (earth-ground.js, WHEN).
+  constructor({ maskWidth = 4096, siteUp = [1, 0, 0], quality = null, software = false } = {}) {
+    this.software = software;
     this.uniforms = {
       uInvProj: { value: new THREE.Matrix4() },
       uCamWorld: { value: new THREE.Matrix4() },
@@ -489,6 +491,7 @@ export class Earth {
     this.composite = drawn(2, { ...this.uniforms, ...this.band, uLow: { value: null } });
     this.bandMaterial = drawn(3, { ...this.uniforms, ...this.band }, VERTEX_BAND);
     this.bandMaterial.side = THREE.DoubleSide;   // the strip faces the eye either way round
+    for (const m of [this.material, this.composite, this.bandMaterial]) m.userData.must = true;   // no picture without it (warm.js)
     this.lowUniforms = { ...this.uniforms, uPixelAngle: { value: 0.001 } };
     this.low = new THREE.ShaderMaterial({
       vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: this.lowUniforms, depthTest: false, depthWrite: false,
@@ -564,7 +567,7 @@ export class Earth {
         this.setCamera(camera, this.viewportHeight);
         this.cumulus.draw(renderer, camera, target, this.uniforms.uAlt.value, this.uniforms.uPixelAngle.value, this.scratch());
       }
-      const half = this.resolution < 1 && !(target && target.isWebGLCubeRenderTarget) && !this.bandFills(camera);
+      const half = this.resolution < 1 && !(target && target.isWebGLCubeRenderTarget) && !this.bandFills(camera) && this.halfReady();
       this.full.visible = !half;
       this.comp.visible = this.strip.visible = half;
     };
@@ -587,6 +590,19 @@ export class Earth {
     this.comp.visible = this.strip.visible = s < 1;
     if (s >= 1 && this.lowTarget) { this.lowTarget.dispose(); this.lowTarget = null; }
   }
+
+  // What it draws in passes of its own, for warm.js: [scene, camera]. at a fraction of the size, that pass too.
+  asides() {
+    this.country.prepare(this.uniforms.uGrain, this.uniforms.uGrainN);
+    const any = new THREE.Camera(), c = this.country;
+    return [[this.sky.scene, any], [c.marks, any], [c.scene, any], [c.lit, any], ...this.cumulus.asides(any), ...(this.resolution < 1 ? [[this.lowScene, any]] : [])];
+  }
+
+  later() { return this.resolution < 1 ? [] : [[this.lowScene, new THREE.Camera()]]; }
+
+  // Whether the shaders of the Earth at a fraction of the size are there: until they are it is drawn in full, for they are the
+  // largest the page has, and the frame rate's controller asks for them in mid-flight. ready: warm.js's, set by the page.
+  halfReady() { return !this.ready || [this.composite, this.bandMaterial, this.low].every((m) => this.ready(m)); }
 
   scratch() { return this.tmp || (this.tmp = { size: new THREE.Vector2(), cut: new THREE.Vector4(), view: new THREE.Vector4(), any: new THREE.Vector3(), sun: new THREE.Vector3() }); }
 
@@ -669,7 +685,7 @@ export class Earth {
     this.night.setQuality(q);
     this.standing.set(this.blocks, q.lights, q.homes);
     const costs = {
-      BANDS: q.bands, CLOUD_SHADOWS: q.cloudShadows ? 1 : 0, GLITTER: q.glitter ? 1 : 0, RELIEF_BROAD: '8.0', RELIEF_FINE: '4.6',
+      BANDS: q.bands, CLOUD_SHADOWS: q.cloudShadows ? 1 : 0, GLITTER: q.glitter ? 1 : 0, RELIEF_BROAD: '8.0', RELIEF_FINE: '4.6', WHEN_LOOPS: this.software ? 1 : 0,
     };
     for (const m of [this.material, this.composite, this.bandMaterial, this.low]) {
       const pass = m.defines.EARTH_PASS;

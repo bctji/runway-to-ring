@@ -55,12 +55,21 @@ export function placeOf(lat0) {
     if (Math.min(Math.abs(ax), Math.abs(bx)) < 40000 && Math.min(Math.abs(ay), Math.abs(by)) < 40000) segs.push([ax, ay, bx, by, kind]);
   }
   const off = ([ax, ay, bx, by], x, y) => { const u = bx - ax, v = by - ay, t = Math.min(1, Math.max(0, ((x - ax) * u + (y - ay) * v) / (u * u + v * v || 1))); return Math.hypot(x - ax - u * t, y - ay - v * t); };
+  const inside = (l, x, y) => { let odd = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) if ((l[i][1] > y) !== (l[j][1] > y) && x < ((l[j][0] - l[i][0]) * (y - l[i][1])) / (l[j][1] - l[i][1]) + l[i][0]) odd = !odd; return odd; };
   return {
     town,
     // the highways' margins, as the painter's marks have them: 1 beside one, nought a kilometre off
     margin: (x, y) => { let m = 0; for (const s of segs) { const w = s[4] ? 480 : 1100; if (Math.abs(x - (s[0] + s[2]) / 2) < w + Math.abs(s[0] - s[2]) / 2 && Math.abs(y - (s[1] + s[3]) / 2) < w + Math.abs(s[1] - s[3]) / 2) m = Math.max(m, 1 - smooth(0.35 * w, w, off(s, x, y))); } return m; },
     // on or beside a highway, or in a lake
-    taken: (x, y, r) => segs.some((s) => off(s, x, y) < (s[4] ? 26 : 62) + r) || lakes.some((l) => { let odd = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) if ((l[i][1] > y) !== (l[j][1] > y) && x < ((l[j][0] - l[i][0]) * (y - l[i][1])) / (l[j][1] - l[i][1]) + l[i][0]) odd = !odd; return odd; }),
+    taken: (x, y, r) => segs.some((s) => off(s, x, y) < (s[4] ? 26 : 62) + r) || lakes.some((l) => inside(l, x, y)),
+    // the same question for places in one tract only (r up to `most`), asked of the few roads and lakes that come near it: there
+    // are hundreds in all, and a tract asks thousands of times
+    takenIn: (tract, most) => {
+      const x0 = tract.i * HALF, y0 = tract.j * HALF, x1 = x0 + HALF, y1 = y0 + HALF, m = 62 + most;
+      const by = segs.filter((s) => Math.min(s[0], s[2]) < x1 + m && Math.max(s[0], s[2]) > x0 - m && Math.min(s[1], s[3]) < y1 + m && Math.max(s[1], s[3]) > y0 - m);
+      const wet = lakes.filter((l) => l.some((p) => p[0] > x0) && l.some((p) => p[0] < x1) && l.some((p) => p[1] > y0) && l.some((p) => p[1] < y1));
+      return (x, y, r) => by.some((s) => off(s, x, y) < (s[4] ? 26 : 62) + r) || wet.some((l) => inside(l, x, y));
+    },
   };
 }
 
@@ -82,10 +91,10 @@ const clearOfMiles = (x, y, r) => Math.min(Math.abs(x - Math.round(x / MILE) * M
 
 /** The sheds of a tract of works: { x, y, w, d (half its width and depth), h, turn, tone }, each the painter's own roof. */
 export function shedsOf(place, tract) {
-  const out = [], S = tract.a < 0.4 ? 155 : tract.a < 0.75 ? 235 : 340, x0 = tract.i * HALF, y0 = tract.j * HALF;
+  const out = [], S = tract.a < 0.4 ? 155 : tract.a < 0.75 ? 235 : 340, x0 = tract.i * HALF, y0 = tract.j * HALF, taken = place.takenIn(tract, S / 2);
   for (let cx = Math.floor(x0 / S); cx * S < x0 + HALF; cx++) for (let cy = Math.floor(y0 / S); cy * S < y0 + HALF; cy++) {
     const r = rnd(cx, cy, 13), s = rnd(cx, cy, 14), x = (cx + 0.5) * S, y = (cy + 0.5) * S, w = (S / 2) * (0.45 + 0.38 * r), d = (S / 2) * (0.4 + 0.4 * s);
-    if (x - w < x0 + 3 || x + w > x0 + HALF - 3 || y - d < y0 + 3 || y + d > y0 + HALF - 3 || !clearOfMiles(x, y, Math.max(w, d) + 12) || place.taken(x, y, Math.max(w, d))) continue;
+    if (x - w < x0 + 3 || x + w > x0 + HALF - 3 || y - d < y0 + 3 || y + d > y0 + HALF - 3 || !clearOfMiles(x, y, Math.max(w, d) + 12) || taken(x, y, Math.max(w, d))) continue;
     const tone = r < 0.24 ? [0.36, 0.35, 0.33].map((c) => c * (0.65 + 0.5 * s)) : r < 0.66 ? [0.215, 0.2, 0.177] : [0.14, 0.13, 0.12];
     out.push({ x, y, w, d, h: 6 + 6 * s, turn: 0, tone });
   }
@@ -94,7 +103,7 @@ export function shedsOf(place, tract) {
 
 /** The houses of a tract of homes, on the painter's roofs along its curving streets. soft: smaller(blocks, n / 4). */
 export function homesOf(place, tract, soft) {
-  const out = [], th = tract.a < 0.45 ? 0 : (tract.a - 0.72) * 1.7, c = Math.cos(th), s = Math.sin(th), x0 = tract.i * HALF, y0 = tract.j * HALF;
+  const out = [], th = tract.a < 0.45 ? 0 : (tract.a - 0.72) * 1.7, c = Math.cos(th), s = Math.sin(th), x0 = tract.i * HALF, y0 = tract.j * HALF, taken = place.takenIn(tract, 14);
   // the painter adds 0.7 to all three of the block's axes here
   const bend = (x, y) => [0, 1].map((k) => 210 * (grainAt(soft, (TILT[0] * x + TILT[3] * y) / 5200 + 0.7, (TILT[1] * x + TILT[4] * y) / 5200 + 0.7, (TILT[2] * x + TILT[5] * y) / 5200 + 0.7, k) - 0.5));
   let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
@@ -114,7 +123,7 @@ export function homesOf(place, tract, soft) {
       if (n === 0 && (x < x0 - 130 || x > x0 + HALF + 130 || y < y0 - 130 || y > y0 + HALF + 130)) break;
       w = bend(x, y);
     }
-    if (x < x0 + 8 || x > x0 + HALF - 8 || y < y0 + 8 || y > y0 + HALF - 8 || !clearOfMiles(x, y, 24) || place.taken(x, y, 14)) continue;
+    if (x < x0 + 8 || x > x0 + HALF - 8 || y < y0 + 8 || y > y0 + HALF - 8 || !clearOfMiles(x, y, 24) || taken(x, y, 14)) continue;
     last = w;
     out.push({ x, y, w: 5.6 + 1.6 * r, d: 5.4 + 2 * k, h: 4.8, turn: -th, tone: r < 0.4 ? [0.13, 0.115, 0.1] : r < 0.75 ? [0.19, 0.165, 0.135] : [0.085, 0.08, 0.078], seed: k });
   }
@@ -123,11 +132,11 @@ export function homesOf(place, tract, soft) {
 
 /** Trees where the painter has canopy in a tract of homes or of open ground: { x, y, w (across), h, seed }. */
 export function treesOf(place, tract, blocks, soft, count) {
-  const out = [];
+  const out = [], taken = place.takenIn(tract, 6);
   for (let k = 0; k < count; k++) {
     const x = (tract.i + rnd(tract.i * 4096 + k, tract.j, 31)) * HALF, y = (tract.j + rnd(tract.i * 4096 + k, tract.j, 32)) * HALF, s = rnd(tract.i * 4096 + k, tract.j, 33);
     const canopy = tract.kind === 'open' ? grainOf(blocks, x, y, 2400, 0.3, 2) - 0.67 : grainOf(soft, x, y, 118, 0.2, 2) - 0.63;
-    if (canopy < 0 || !clearOfMiles(x, y, 18) || place.taken(x, y, 6)) continue;
+    if (canopy < 0 || !clearOfMiles(x, y, 18) || taken(x, y, 6)) continue;
     out.push({ x, y, w: 6.5 + 6 * s, h: 6 + 7 * s, seed: s });
   }
   return out;
@@ -289,6 +298,28 @@ function boxGeometry() {
   return { at, n };
 }
 
+// What stands, as the numbers the card takes: kept by the tract, so that a picture's worth is only laid end to end.
+function boxesOf(all) {
+  const n = all.length, box = new Float32Array(4 * n), stand = new Float32Array(4 * n), tone = new Float32Array(3 * n);
+  all.forEach((b, i) => { box.set([b.w, b.d, b.h, b.seed === undefined ? 0 : 1.6 + 1.2 * b.seed], 4 * i); stand.set([b.x, b.y, Math.cos(b.turn), Math.sin(b.turn)], 4 * i); tone.set(b.tone, 3 * i); });
+  return { n, box, stand, tone };
+}
+function crownsOf(all) {
+  const n = all.length, tree = new Float32Array(4 * n), seed = new Float32Array(n);
+  all.forEach((t, i) => { tree.set([t.x, t.y, t.w, t.h], 4 * i); seed[i] = t.seed; });
+  return { n, tree, seed };
+}
+function joined(g, parts, sizes) {
+  const n = parts.reduce((a, p) => a + p.n, 0);
+  for (const [key, size] of Object.entries(sizes)) {
+    const all = new Float32Array(size * n);
+    let at = 0;
+    for (const p of parts) { all.set(p[key], at); at += size * p.n; }
+    g.setAttribute(key, new THREE.InstancedBufferAttribute(all, size));
+  }
+  return n;
+}
+
 const BELT = { reach: 9000, trees: 14000, seen: 22000 };   // m from the start: the sheds and the belt of trees always there; how many; from how far
 const ROUND = { high: 900, gone: 1500 };     // m: as the eye climbs from one height to the next the houses and trees round it sink away
 
@@ -301,6 +332,7 @@ export class Standing {
     this.group.name = 'orbit.standing';
     this.share = 0;
     this.cache = new Map();
+    this.ahead = [];     // tracts to lay out before they are wanted: [i, j], the nearest last
     this.at = '';
     const of = (vertexShader, fragmentShader, own) => new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: { ...uniforms, ...own }, side: THREE.DoubleSide });
     this.belt = { uKeep: { value: 1 }, uEyeAt: { value: new THREE.Vector3(0, 0, 1e9) } };
@@ -308,22 +340,18 @@ export class Standing {
     this.materials = { sheds: of(BOX_VERTEX, BOX_FRAGMENT, this.belt), belt: of(TREE_VERTEX, TREE_FRAGMENT, this.belt), homes: of(BOX_VERTEX, BOX_FRAGMENT, this.round), trees: of(TREE_VERTEX, TREE_FRAGMENT, this.round) };
   }
 
-  boxes(name, all) {
-    const { at, n } = this.box || (this.box = boxGeometry()), g = new THREE.InstancedBufferGeometry(), f = (a, k) => new THREE.InstancedBufferAttribute(Float32Array.from(a), k);
+  // parts: lists of what is to stand, each as boxesOf or crownsOf has made numbers of it.
+  boxes(name, parts) {
+    const { at, n } = this.box || (this.box = boxGeometry()), g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3));
-    g.setAttribute('box', f(all.flatMap((b) => [b.w, b.d, b.h, b.seed === undefined ? 0 : 1.6 + 1.2 * b.seed]), 4));
-    g.setAttribute('stand', f(all.flatMap((b) => [b.x, b.y, Math.cos(b.turn), Math.sin(b.turn)]), 4));
-    g.setAttribute('tone', f(all.flatMap((b) => b.tone), 3));
-    this.put(name, g, all.length);
+    this.put(name, g, joined(g, parts, { box: 4, stand: 4, tone: 3 }));
   }
 
-  crowns(name, all) {
-    const g = new THREE.InstancedBufferGeometry(), f = (a, k) => new THREE.InstancedBufferAttribute(Float32Array.from(a), k);
+  crowns(name, parts) {
+    const g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
-    g.setAttribute('tree', f(all.flatMap((t) => [t.x, t.y, t.w, t.h]), 4));
-    g.setAttribute('seed', f(all.map((t) => t.seed), 1));
-    this.put(name, g, all.length);
+    this.put(name, g, joined(g, parts, { tree: 4, seed: 1 }));
   }
 
   put(name, geometry, count) {
@@ -341,32 +369,46 @@ export class Standing {
     this.cache.clear();
     const n = Math.ceil(BELT.reach / HALF), tracts = [];
     for (let i = -n; i < n; i++) for (let j = -n; j < n; j++) { const t = tractAt(this.place, i, j); if (t.kind && Math.hypot(t.x, t.y) < BELT.reach) tracts.push(t); }
-    this.boxes('sheds', tracts.filter((t) => t.kind === 'works').flatMap((t) => shedsOf(this.place, t)));
+    this.boxes('sheds', [boxesOf(tracts.filter((t) => t.kind === 'works').flatMap((t) => shedsOf(this.place, t)))]);
     // tall ones, and thickest by the airfield's fence, whence the runway sees them
     const wooded = tracts.filter((t) => t.kind !== 'works').map((t) => ({ t, by: Math.max(Math.abs(t.x + 900) - 3500, Math.abs(t.y + 1150) - 4300) < 2100 ? 4 : 1 })), all = wooded.reduce((a, b) => a + b.by, 0);
-    this.crowns('belt', fence(this.blocks, Math.round(24000 * share)).concat(wooded.flatMap(({ t, by }) => treesOf(this.place, t, this.blocks, this.soft, Math.ceil((BELT.trees * share * 2.7 * by) / Math.max(1, all))).map((b) => ({ ...b, w: b.w * 1.5, h: b.h * 1.5 })))));
+    this.crowns('belt', [crownsOf(fence(this.blocks, Math.round(24000 * share)).concat(wooded.flatMap(({ t, by }) => treesOf(this.place, t, this.blocks, this.soft, Math.ceil((BELT.trees * share * 2.7 * by) / Math.max(1, all))).map((b) => ({ ...b, w: b.w * 1.5, h: b.h * 1.5 })))))]);
   }
 
-  // The tracts round the eye, laid out as it comes to them and kept for a while.
+  // The tracts round the eye, kept for a while. Those one tract further out than any that shows are laid out ahead, one a frame,
+  // the nearest first: when the eye comes into the next tract all it wants is there, and is only put together. (Laid out as they
+  // were wanted, a row of them stopped the picture for a fifth of a second every eight seconds of the approach.)
   near(east, north) {
-    const I = Math.floor(east / HALF), J = Math.floor(north / HALF), at = `${I},${J}`;
-    if (at === this.at) return;
-    this.at = at;
-    const n = Math.ceil(this.homes / HALF), homes = [], trees = [];
-    for (let i = I - n; i <= I + n; i++) for (let j = J - n; j <= J + n; j++) {
-      const key = `${i},${j}`;
-      let c = this.cache.get(key);
-      if (!c) {
-        const t = tractAt(this.place, i, j);
-        c = { homes: t.kind === 'homes' ? homesOf(this.place, t, this.softer) : [], trees: t.kind === 'homes' || t.kind === 'open' ? treesOf(this.place, t, this.blocks, this.soft, Math.round(1500 * this.share)) : [] };
-        this.cache.set(key, c);
-        if (this.cache.size > 320) this.cache.delete(this.cache.keys().next().value);
-      }
-      homes.push(...c.homes);
-      trees.push(...c.trees);
+    const I = Math.floor(east / HALF), J = Math.floor(north / HALF), at = `${I},${J}`, n = Math.ceil(this.homes / HALF);
+    if (at === this.at) {
+      let key = this.ahead.pop();
+      while (key && this.cache.has(key.join())) key = this.ahead.pop();
+      if (key) this.tract(...key);
+      return;
     }
+    this.at = at;
+    const homes = [], trees = [], far = [];
+    for (let i = I - n - 1; i <= I + n + 1; i++) for (let j = J - n - 1; j <= J + n + 1; j++) {
+      if (Math.max(Math.abs(i - I), Math.abs(j - J)) > n) { if (!this.cache.has(`${i},${j}`)) far.push([i, j]); continue; }
+      const c = this.tract(i, j);
+      homes.push(c.homes);
+      trees.push(c.trees);
+    }
+    const x = east / HALF - 0.5, y = north / HALF - 0.5;
+    this.ahead = far.sort((a, b) => Math.hypot(b[0] - x, b[1] - y) - Math.hypot(a[0] - x, a[1] - y));   // the nearest last, for pop()
     this.boxes('homes', homes);
     this.crowns('trees', trees);
+  }
+
+  tract(i, j) {
+    const key = `${i},${j}`;
+    let c = this.cache.get(key);
+    if (c) { this.cache.delete(key); this.cache.set(key, c); return c; }   // to the end of the line: the one longest unused goes first
+    const t = tractAt(this.place, i, j);
+    c = { homes: boxesOf(t.kind === 'homes' ? homesOf(this.place, t, this.softer) : []), trees: crownsOf(t.kind === 'homes' || t.kind === 'open' ? treesOf(this.place, t, this.blocks, this.soft, Math.round(1500 * this.share)) : []) };
+    this.cache.set(key, c);
+    if (this.cache.size > 420) this.cache.delete(this.cache.keys().next().value);
+    return c;
   }
 
   // Each frame: the eye, m east and north of the start and up.
