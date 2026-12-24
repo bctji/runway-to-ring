@@ -266,12 +266,14 @@ double goes(State& s, const Local& L, const Here& h, double e, double n, double 
 void settles(State& s, const Local& L, const Here& h, double* throttle) {
     HoverState& k = s.hover;
     // It stays about where it comes to a stand, and does not climb back to where it was asked; but on its tail it needs the room for it.
-    k.alt = std::fmax(clampd(k.alt, L.alt - 8, L.alt + 8), h.ground + 6 + 17.8 * std::fmax(0.0, std::sin(k.pitch)));
+    // Low and still fast it goes up for that first: level over the ground it has nothing to brake with.
+    const double level = std::hypot(h.ve, h.vn);
+    k.alt = std::fmax(clampd(k.alt, L.alt - 8, L.alt + 8), h.ground + std::fmax(6 + 17.8 * std::fmax(0.0, std::sin(k.pitch)), REAR_ROOM * clampd((level - 15) / 20, 0, 1)));
     // Under this speed no wing holds it. Until the swivel is out the nose has to be up, for the drive to point down: left to find the
     // best near where it is, it lay flat, the drive shut, and fell.
     const double steep = std::asin(clampd((L.alt - h.ground - 3) / 18.5, 0.1, 1)), stands = std::fmin(78 * D2R - s.nozzle, steep), tips = steep < 89 * D2R ? steep : 125 * D2R;
-    const double high = goes(s, L, h, 0, 0, climbTo(s, L, 4), REST, stands, tips, clampd(2.5 + 0.4 * std::hypot(h.ve, h.vn), 3, A_STOPS), throttle);
-    if (std::hypot(h.ve, h.vn) < 0.8 && std::fabs(h.vu) < 1 && std::fabs(high) < 6 * D2R && std::fabs(k.pitch) < TIPS && norm(s.w) < 0.12) {
+    const double high = goes(s, L, h, 0, 0, clampd(K_ALT * (k.alt - L.alt), -4, 7), REST, stands, tips, clampd(2.5 + 0.4 * level, 3, A_STOPS), throttle);
+    if (level < 0.8 && std::fabs(h.vu) < 1 && std::fabs(high) < 6 * D2R && std::fabs(k.pitch) < TIPS && norm(s.w) < 0.12) {
         begins(s, OC_HOVER_HOLD);
         keeps(s, h);
         k.keptAlt = 1;
@@ -427,9 +429,20 @@ bool hoverPilot(State& s, const Local& L, double* throttle) {
     return true;
 }
 
-// Slow enough that it is the drive that carries it, and it minds the ground and the walls itself: the guard, whose way out is a climb at
-// full thrust, would take a craft being set down for one that falls.
-bool hoverKeepsClear(const State& s) { return s.hover.on && (s.hover.phase == OC_HOVER_HOLD || s.hover.phase == OC_HOVER_DOWN); }
+// Whether it is the hover that keeps the craft off the ground now, and off the walls: the guard, whose way out is to fly on, would take a craft
+// that stands still, or is being set down, for one that falls. Coming to a stand it is so as soon as the drive can stop whatever fall
+// there is within the height there is.
+bool hoverKeepsClear(const State& s) {
+    const HoverState& k = s.hover;
+    if (!k.on) return false;
+    if (k.phase == OC_HOVER_HOLD || k.phase == OC_HOVER_DOWN) return true;
+    if (k.phase != OC_HOVER_SETTLE) return false;
+    const Local L = localOf(s);
+    const Here h = hereOf(s, L);
+    const double spare = 0.8 * (h.most - h.weight), points = std::acos(clampd(dot(rot(s.q, {std::cos(s.nozzle), 0, -std::sin(s.nozzle)}), L.up), -1, 1));
+    const double t = std::fmax(0.0, points - 25 * D2R) / (50 * D2R), then = std::fmax(0.0, -h.vu) + 0.7 * h.weight * t;   // s to turn the thrust under it, and the fall it has by then
+    return spare > 0 && 0.5 * (std::fmax(0.0, -h.vu) + then) * t + then * then / (2 * spare) + 6 < h.over;
+}
 
 void hoverReset(State& s) { s.hover = HoverState{}; }
 
