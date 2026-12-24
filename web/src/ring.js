@@ -628,7 +628,7 @@ export class Ring {
   // The painting it takes, for hands.js; and whether that is done, or will not be done but here.
   work() { return [...(this.air ? openWork(this.tier) : []), ...deckWork(this.tier), ...Object.values(surfacesOf(this.tier.ring || this.tier, Boolean(this.air)))]; }
   asides() { return this.deck ? this.deck.asides() : []; }
-  get painted() { return this.work().every((w) => hands.ready(...w)); }
+  get painted() { return Boolean(this.making) || this.work().every((w) => hands.ready(...w)); }   // (once it is being put together its maps are taken, and no longer lie ready)
 
   // The world the core says the Ring is in: air, its air by height, in the open one; null in the roofed one.
   setOpen(air) {

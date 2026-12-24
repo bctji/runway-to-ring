@@ -11,10 +11,10 @@ import { hullMesh } from './ring-hull.js';
 import { Life } from './ring-life.js';
 import { hands } from './hands.js';
 import { adoptLand } from './ring-land.js';
+import { adoptLamps } from './ring-land-paint.js';
 import { lampPoints } from './ring-lamps.js';
 import { airTexture, openLight, skylineTexture } from './ring-light.js';
 import { Trees, treeSheets } from './ring-trees.js';
-import { skylineAt } from './ring-wall-plan.js';
 import { wallMesh } from './ring-walls.js';
 
 // What each graphics tier (quality.js) draws of it. map: the land's maps, samples round the band by across it; ground:
@@ -48,12 +48,13 @@ function mapTexture(bytes, w, h, srgb, anisotropy) {
 let kept = null;
 const fits = (q) => kept && kept.w >= q.map[0] && 2 * kept.h >= q.map[1] && 1.4 * kept.treeSize >= q.treeSize;
 // The painting it takes, for hands.js: none where what is kept will do.
-export function openWork(quality) { const q = OPEN_TIERS[quality.name] || OPEN_TIERS.high; return fits(q) ? [] : [['ringLand', ...q.map], ['trees', q.treeSize]]; }
+export function openWork(quality) { const q = OPEN_TIERS[quality.name] || OPEN_TIERS.high; return [['skyline'], ...(fits(q) ? [] : [['ringLand', ...q.map], ['trees', q.treeSize]])]; }
 function landFor(q, tier, anisotropy) {
   if (fits(q)) return kept;
   forgetLand();
-  const { w, h, colour, distance, detail, plan } = hands.get('ringLand', ...q.map);
+  const { w, h, colour, distance, detail, plan, lamps } = hands.get('ringLand', ...q.map);
   adoptLand(plan);
+  adoptLamps(lamps);
   kept = {
     w, h, treeSize: q.treeSize, trees: treeSheets(q.treeSize),
     maps: { colour: mapTexture(colour, w, h, true, anisotropy), distance: mapTexture(distance, w, h, false, tier ? anisotropy : 1), detail: mapTexture(detail, w, h, false, tier ? anisotropy : 1) },
@@ -75,7 +76,7 @@ export class OpenRing {
     this.light = openLight();
     this.air = airTexture(air);
     this.light.uAir.value = this.air;
-    this.skyline = skylineTexture(skylineAt, (c) => (c.depth > 0 ? 0.16 + 0.3 * ((c.own * 7.31) % 1) : 0.05));   // about what the shader's rooms add up to (ring-walls.js, busy)
+    this.skyline = skylineTexture(hands.get('skyline'));
     this.light.uSkyline.value = this.skyline;
     this.still = [];
     this.steps = this.parts(quality, q, tier, around, pixelRatio);

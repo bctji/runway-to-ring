@@ -273,16 +273,19 @@ async function main() {
   // What the first picture takes besides its scenes: the passes of its own that each part draws.
   const asides = () => {
     const g = env && env.pmrem, any = new THREE.Camera(), shape = g && g._lodMeshes && g._lodMeshes[0] && g._lodMeshes[0].geometry;
-    return [...earth.asides(), ...pipeline.asides(), ...(shape ? [g._cubemapMaterial, g._ggxMaterial].filter(Boolean).map((m) => [new THREE.Mesh(shape, m), any]) : [])];
+    return [...earth.asides(), ...pipeline.asides(), ...(ring.stale ? [] : ring.asides()), ...(shape ? [g._cubemapMaterial, g._ggxMaterial].filter(Boolean).map((m) => [new THREE.Mesh(shape, m), any]) : [])];
   };
   // While the picture's shaders are made, how far that is, so that a long wait is seen to be one.
   function waited(done = false) { statusEl.textContent = done ? core.note || '' : `Making the picture: ${warmer.wanted.length} of its parts to go`; }
   // All it takes is there: from here on nothing is waited for, but left out until it is ready.
   function begin() {
     state.whole = true;
+    if (!warmer.on) warmer.also(earth.later());
     warmer.on = true;
-    warmer.also(earth.later());
   }
+  // The eye is somewhere else at once (START AT, or starting again): what is in sight there and has no shader yet is waited for as at
+  // the start, the flight standing and the page saying so, rather than come up piece by piece.
+  ctx.cut = () => { if (state.whole) { state.whole = false; warmer.cut(); } };
   // The Ring while it is out of sight: its maps painted by the other hands, and then it is put together, a step a frame. In sight
   // before that, it is waited for: the flight stands meanwhile, and the page says so.
   function ringAhead() {
@@ -385,6 +388,7 @@ async function main() {
         Object.assign(input.hands, { throttle: 0, gear: true, brake: 1 });
         Object.assign(state, { warp: 1, skipping: false, debt: 0, view: 0, heading: null });
         Object.assign(input.look, { az: 0, el: 0.2, dist: 70 });
+        ctx.cut();
         say('Back on 17C', now);
         break;
       default:
@@ -519,7 +523,11 @@ async function main() {
     const ringSeen = inSight(cam, R, -10000);
     if (ring.stale && ahead) {
       ringAhead();
-      if (ringSeen && !ring.painted) { hold(() => ring.painted, 'Making the Ring'); requestAnimationFrame(frame); return; }
+      if (ringSeen) {   // as much of it in a frame as leaves the page time to breathe
+        hold(() => { for (const until = performance.now() + 14; ring.painted && performance.now() < until;) if (ring.step()) return true; return false; }, 'Making the Ring');
+        requestAnimationFrame(frame);
+        return;
+      }
     }
     if (!ring.stale || ringSeen) ring.update(ringRel, ringAxis, three([s.ringRefE, s.ringRefN, s.ringRefU]), now / 1000, sun, shadowed ? 0 : 1, renderer.getPixelRatio());
     const ringNear = length(ringRel) < NEAR;
@@ -637,7 +645,7 @@ async function main() {
     requestAnimationFrame(frame);
   }
 
-  window.orbitSketch = { core, renderer, earth, ring, craft, state, ctx, quality, pipeline, governor, gpuTime, warmer, command: (c) => command(c, performance.now()) };   // for tests
+  window.orbitSketch = { core, renderer, earth, ring, craft, state, ctx, quality, pipeline, governor, gpuTime, warmer, hands, command: (c) => command(c, performance.now()) };   // for tests
   statusEl.textContent = core.note || '';
   requestAnimationFrame(frame);
 }

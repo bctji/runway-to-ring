@@ -12,8 +12,11 @@ import { paintWeather } from './earth-weather.js';
 import { maskBytes, paintLights, placesOf } from './land.js';
 import { paintMoon } from './moon-face.js';
 import { bakeDeck, bakeMast } from './ring-deck-light.js';
-import { landPlan } from './ring-land.js';
-import { LandMaps } from './ring-land-paint.js';
+import { turnedAbout } from './ring-fronts.js';
+import { groundUnder, land, landPlan } from './ring-land.js';
+import { LandMaps, lamps } from './ring-land-paint.js';
+import { skylineBytes } from './ring-light.js';
+import { skylineAt } from './ring-wall-plan.js';
 import { paintTrees } from './ring-tree-paint.js';
 import { paintMilkyWay } from './sky-milky.js';
 
@@ -31,7 +34,12 @@ export const WORK = {
   home: (lat, share) => homeLights(lat, share),
   milky: (grain, w) => paintMilkyWay(noise(grain), w),
   moon: (w) => { const { width, height, albedo, relief } = paintMoon(w); return { width, height, albedo, relief }; },
-  ringLand: (w, h) => { const m = new LandMaps(w, h).paint(); return { w, h, colour: m.colourBytes(), distance: m.distanceBytes(), detail: m.detailBytes(), plan: landPlan() }; },
+  ringLand: (w, h) => {
+    const m = new LandMaps(w, h).paint();
+    for (const x of land().houses) { groundUnder(x); turnedAbout(x); }   // kept with each house, and so in the plan
+    return { w, h, colour: m.colourBytes(), distance: m.distanceBytes(), detail: m.detailBytes(), plan: landPlan(), lamps: lamps() };
+  },
+  skyline: () => skylineBytes(skylineAt, (c) => (c.depth > 0 ? 0.16 + 0.3 * ((c.own * 7.31) % 1) : 0.05)),   // about what the shader's rooms add up to (ring-walls.js, busy)
   trees: (size) => paintTrees(size),
   deck: (w, h) => bakeDeck(w, h),
   mast: (n, all) => bakeMast(n, all),

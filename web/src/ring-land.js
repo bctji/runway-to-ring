@@ -276,6 +276,8 @@ export function land() {
   return made;
 }
 // The same as numbers alone, for whoever works it out in one place and wants it in another (hands.js); and taken in there.
+// (up: the height of the ground a house stands on, kept with it.)
+export const groundUnder = (h) => h.up ??= Math.max(0, heightAt(h.s, h.c));
 export function landPlan() { const { walkAt, ...plan } = land(); return plan; }
 export function adoptLand(plan) { if (!made && plan) made = { ...plan, walkAt: walkBy(plan.bank) }; }
 

@@ -213,7 +213,7 @@ export const fx = {
 
     // the craft's own depth, for whatever is looked through this frame; low goes without
     const through = [p.plumes.mesh, p.sheath.mesh, p.mist?.mesh].some((m) => m && m.visible);
-    if (through && drawn && this.tier.craft.detail > 0) this.depth.draw(ctx.renderer, craft, ctx.camera, ctx.renderer.domElement.width, ctx.renderer.domElement.height);
+    if (through && drawn && this.tier.craft.detail > 0 && ctx.ready(this.depth.material)) this.depth.draw(ctx.renderer, craft, ctx.camera, ctx.renderer.domElement.width, ctx.renderer.domElement.height);
     else this.depth.uniforms.uCraftOn.value = 0;
 
     this.strands(ctx, { t, air, damp, gas, mist, glow, day, inRing, lived });
