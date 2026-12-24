@@ -6,7 +6,7 @@
 import { AUTO } from './core.js';
 import { fd } from './fd-view.js';
 import { game } from './game-view.js';
-import { ACTS, NerveNews, points } from './game-nerve.js';
+import { NerveNews, points } from './game-nerve.js';
 import { JOB, JOBS, JOB_OUT, JOB_ROWS_OUT, MARKS, beginJob, clock, gotWords, jobOf, keepDone, lineOf, loadLog, saidOf } from './game-jobs.js';
 import { SkyMark } from './game-mark.js';
 import { reelCamera, reelOf, scratchFor, setUp } from './game-reel.js';
@@ -146,7 +146,7 @@ export const log = {
 
   // ---- while it is flown -----------------------------------------------------------------------------------------------
 
-  status(ctx) {
+  line(ctx) {
     if (!this.job || this.result) return null;
     const line = lineOf(this.job, this.j, this.rows);
     return line ? { line, hint: coach(ctx.s, ctx.input.hands, this.touch) || (this.job.asks.filter((q) => q.may || q.kept).map((q) => q.words).join(' · ')) } : null;
@@ -265,4 +265,5 @@ export const log = {
     return 0;
   },
 };
-export const actNames = ACTS;   // for the page's tests
+// The job's line, for features.js to have before the lines of the ways of flying.
+export const jobLine = { name: 'job-line', status: (ctx) => log.line(ctx) };

@@ -49,10 +49,17 @@ export const CLOUD_GLSL = /* glsl */ `
     if (w.b < 0.02) return -1.0;
     vec4 a = textureLod(uGrain, q * vec3(1.0, 1.0, 1.7) / 640000.0 + 0.6, grainLod(foot, 400000.0));
     vec4 b = textureLod(uGrain, (q + 15000.0 * (a.rgb - 0.5)) * vec3(1.0, 1.0, 4.6) / 163000.0, grainLod(foot, 36000.0));
-    float n = clamp((0.6 * a.r + 0.4 * b.g - 0.5) * 1.5 + 0.5, 0.0, 1.0), wisps = 0.5 * (n - 1.0 + w.b);
+    float n = (0.6 * a.r + 0.4 * b.g - 0.5) * 1.5 + 0.5, comb = 0.0, near = 1.0 - smoothstep(350.0, 1200.0, foot);
+    if (near > 0.0) {   // from under it, and from beside it: the fibres themselves, combed out along the wind, without which it is a smooth white pebble
+      vec4 d = textureLod(uGrain, (q + 5200.0 * (b.rgb - 0.5)) * vec3(1.0, 1.0, 5.5) / 31000.0 + 0.31, grainLod(foot, 5600.0));
+      comb = (0.45 * d.g + 0.35 * d.b + 0.2 * d.a - 0.5) * near;
+    }
+    n = clamp(n + comb, 0.0, 1.0);
+    float wisps = 0.5 * (n - 1.0 + w.b);
+    if (wisps > 0.0) wisps *= mix(1.0, wisps / (wisps + 0.10), near);   // and no edge to them: they thin away
     if (w.a < 0.02) return wisps;
     vec4 c = textureLod(uGrain, TURN * q / 74000.0 + 0.05 * a.rgb, grainLod(foot, 74000.0));
-    return max(wisps, clamp((0.35 * a.b + 0.65 * c.b - 0.5) * 1.5 + 0.5, 0.0, 1.0) - 1.0 + min(1.0, w.a * 1.15));
+    return max(wisps, clamp((0.35 * a.b + 0.65 * c.b - 0.5) * 1.5 + 0.5 + 0.8 * comb, 0.0, 1.0) - 1.0 + min(1.0, w.a * 1.15));
   }
   float lowCover(float h) { return h <= 0.0 ? 0.0 : 1.0 - exp(-h * (4.0 + 26.0 * h)); }
   // The noise is averaged over a far pixel before it is held against the share, and an average of puffs and gaps seldom

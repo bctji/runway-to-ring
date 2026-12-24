@@ -13,6 +13,31 @@ milestone. It is not part of the product: the integrating session may drop it wh
    air past the burst in `core/orbit_core.cpp`, and `test/test_tv.cpp`.
 4. Update this file at each milestone, and commit and push after every commit.
 
+## 0a · THE TASK NOW (2026-12-24): FREE HANDS. Read this before anything below, which is the finished first task
+
+The brief is `handoff/FREE_HANDS.md`, the integrating session's, in the owner's words: on the page a person's hands are a
+fighter's from the first second in the air, with no key; the stall allowed; calm on the runway, on an approach with the wheels
+down and at the Ring; the guard the only thing that says no; every crew's flight and the core's default the same to the bit.
+"First version within an hour and a half; tell me what to photograph, and how it feels in ten seconds to somebody who has never
+flown. Then finish and stop: the week's allowance has to last the week."
+
+**Built, all pushed:**
+- `core/tv.cpp`: `freely` (who has it, and when it is calm), `fly(..., free)`, `onWing`, `withTheWay`, `forThePull`, `stiffen`;
+  `oc_hands` in `core/orbit_tv.h`; three new fields in `tv_state.h` (free, calm, pace), hashed. Numbers at the head of tv.cpp.
+- `core/guard.cpp`: free hands count as `vectored`; four mends of its own (a landing good from here too; the touch's sink a step
+  before; no thrust vectoring under 13 m after a give-back, no spinning touch; wheels kept down while it flies).
+- Page: `web/src/hands-hud.js` (words, buffet, `Chase` the eye), `hands-view.js` (switch, button, Shift-F, pose);
+  the instrument past the stall in `tv-view.js`; a loop's word in `tv-coach.js`; START AT 2's card; the help.
+- Tests: `test/test_free.cpp` (23), `web/test/hands.test.mjs` (8). 31 breakages of the core, all caught.
+- README "Free hands"; INVARIANTS V9 to V14, GV11, GV12.
+
+**How it was attacked:** `.lane/integration/attack.cpp` with `oc_hands(OC_HANDS_FREE)` after each `oc_guard(1)`.
+
+**Chosen, and why:** the stick's stop at 16 degrees of attack, because at 21 to 31 a held S lost its speed and fell over the top;
+the drive keeping the speed a pull began with, because START AT 2 begins at 12 % throttle and nobody new thinks of the lever.
+
+**If it is taken further:** a wing that drops at the stall (GV11); a heavy craft's loop (GV12); a rumble in a game pad.
+
 ## 1 · The brief (the integrating session's, in its words, shortened only where it repeats the house rules)
 
 Runway to Ring, a browser spaceplane: it takes off from runway 17C at DFW, climbs to orbit, docks at a 5 km ring

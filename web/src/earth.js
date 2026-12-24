@@ -118,12 +118,15 @@ const SHARED = /* glsl */ `
   ${PRINT_GLSL}
 
   // The airglow: oxygen's green in a thin shell 95 km up and a faint red haze round 250, seen edge-on at the limb; seen
-  // where the Sun is well under the horizon.
+  // where the Sun is well under the horizon. Edge-on is some 750 km of it: an eye in the shell or under it, looking up and
+  // out, looks through its 11 km at a slant, and sees a fiftieth of that overhead, not a green sky.
   vec3 airglow(vec3 o, vec3 d, float b) {
     vec3 pt = o + d * max(-b, 0.0);
-    float r = length(pt), hc = (r - RE) * 0.001, dark = smoothstep(0.05, -0.28, dot(pt / r, uDay));
+    float r = length(pt), hc = (r - RE) * 0.001, dark = smoothstep(0.05, -0.28, dot(pt / r, uDay)), down = smoothstep(0.02, -0.02, b / length(o));
     float shell = exp(-(hc - 95.0) * (hc - 95.0) / 26.0) + 0.16 * smoothstep(60.0, 95.0, hc) * smoothstep(135.0, 98.0, hc) + 0.05 * smoothstep(0.0, 60.0, hc) * smoothstep(100.0, 95.0, hc);
-    float haze = exp(-(hc - 245.0) * (hc - 245.0) / 5200.0);
+    float slant = sqrt(max(0.0, 1.0 - (dot(o, o) - b * b) / ((RE + 95000.0) * (RE + 95000.0))));
+    shell = shell * down + smoothstep(108.0, 90.0, uAlt * 0.001) * min(0.5, 0.0146 / max(slant, 0.02));
+    float haze = exp(-(hc - 245.0) * (hc - 245.0) / 5200.0) * (uAlt > 245000.0 ? down : 1.0);
     return dark * step(uAlt, 1.2e6) * (vec3(0.10, 0.34, 0.13) * 0.115 * shell + vec3(0.30, 0.07, 0.05) * 0.020 * haze);
   }
   // What the night sky sheds: airglow and starlight, blue-grey, so that cloud and coast show faintly under it; and
@@ -361,7 +364,7 @@ const MAIN = /* glsl */ `
 const FRAGMENT = SHARED + MAIN;
 
 const DEFAULT = { mask: 4096, cities: 4096, map: 2048, weather: 1024, grain: 64, country: 1024, skyWidth: 64, skyRows: 128, viewSteps: 24, bands: 5, cloudShadows: 1, glitter: true, cumulusSteps: 40, cumulusShare: 0.5, lights: 0.7, homes: 1900 };
-const SUNLIGHT = 3.2;   // the irradiance three.js's own Sun has, for the craft and the Ring
+export const SUNLIGHT = 3.2;   // the irradiance three.js's own Sun has, for the craft and the Ring
 const DAY = 316;   // 12 November, the day the flight has unless another is asked for
 const RA = RE + RA_HEIGHT;
 
