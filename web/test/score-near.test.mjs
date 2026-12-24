@@ -3,10 +3,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { START } from '../src/core.js';
+import { RE, siteAxes } from '../src/frames.js';
 import { SCENE } from '../src/scenes-cards.js';
 import { CHORDS, LOWEST } from '../src/score.js';
 import { Nearing, PLACES, marks, nearer } from '../src/score-near.js';
 import { Conductor } from '../src/score-play.js';
+import { RANGE_AT, Range } from '../src/sound-range.js';
 import { fakeAudio } from './fake-audio.mjs';
 import { AUTO, skip, stand } from './sound-stand.mjs';
 
@@ -38,9 +40,12 @@ test('the way to a place is halved, and there is a note; once on a way, never on
 test('the places are where the core has them', { skip }, async () => {
   const L = await stand({ view: 'chase' }), n = new Nearing(START), m = L.core.m, off = (name) => Math.hypot(n.at[name][0] - L.core.s.siteE, n.at[name][1] - L.core.s.siteN, n.at[name][2] - L.core.s.siteU);
   assert.equal(m._oc_scene(SCENE.gulf), 1); L.core.read(); near(off('gulf'), 7990, 120, 'the platform from where that start is');   // 5.7 km east and 5.6 north of it
-  const len = m._oc_range_way_out_len(), way = m.HEAPF64.subarray(m._oc_range_way_out() / 8, m._oc_range_way_out() / 8 + len); let top = 0;
-  for (let i = 0; i < len; i += 8) if (way[i + 2] > way[top + 2]) top = i;
-  near(PLACES.pass.x, way[top], 1); near(PLACES.pass.y, way[top + 1], 1); near(PLACES.pass.up, way[top + 2], 1, 'the highest of the Way');
+  // the pass is the highest place of the Way through the mountains: put the craft there by the mountains' own map, and it is there
+  assert.ok(Number.isNaN(n.at.pass[0]), 'not before the core is asked'); n.survey(Range.of(m, START));
+  const r = Range.of(m, START), [x, y, up] = r.top(), A = siteAxes(RANGE_AT.lat, RANGE_AT.lon); assert.ok(up > 2000 && r.way.every((v, k) => k % 8 !== 2 || v <= up));
+  const p = [0, 1, 2].map((k) => (RE + n.at.pass[2]) * r.site.up[k] + n.at.pass[0] * r.site.east[k] + n.at.pass[1] * r.site.north[k]), far = Math.hypot(...p);
+  near(far - RE, up, 0.01); near((RE * (p[0] * A.east[0] + p[1] * A.east[1] + p[2] * A.east[2])) / far, x, 0.01); near((RE * (p[0] * A.north[0] + p[1] * A.north[1] + p[2] * A.north[2])) / far, y, 0.01);
+  const none = new Nearing(START); none.survey(null); assert.equal(none.frame(readouts(), REST, 0.5, null), null, 'a core without mountains');
 });
 
 test('home: a way back from a hundred kilometres is halved four times, and then nothing until the craft has stood for five seconds; and a stop that comes from nowhere is no homecoming', () => {
@@ -55,7 +60,8 @@ test('home: a way back from a hundred kilometres is halved four times, and then 
 });
 
 test('over the pass, and when the drive first stops above the air, something opens: once, and it waits a while for silence', () => {
-  const n = new Nearing(START), [E, N, U] = n.at.pass, s = readouts({ siteN: N, siteU: U + 200, alt: 2500 });
+  const n = new Nearing(START); n.at.pass = n.sited(PLACES.pass, -5767, -83, 2321);
+  const [E, N, U] = n.at.pass, s = readouts({ siteN: N, siteU: U + 200, alt: 2500 });
   const seen = fly(n, s, E + 60e3, E + 300, 100).map((q) => q[0]); assert.deepEqual([...new Set(seen)], ['mark pass', 'open pass']);
   assert.ok(seen.filter((q) => q === 'open pass').length > 4, 'it waits for silence'); n.done(); assert.deepEqual(fly(n, s, E + 300, E - 300, 100), []);
   assert.equal(fly(n, s, E - 300, E + 60e3, 100).length, 0); assert.ok(fly(n, s, E + 60e3, E, 100).some((q) => q[0] === 'open pass'), 'and another time round, again');

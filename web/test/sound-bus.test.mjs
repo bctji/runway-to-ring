@@ -57,6 +57,7 @@ test('while a voice has the rest step back, everything the mix keeps sounding do
   e.openAir();
   e.openSea();
   e.openRiver();
+  e.openFalls();
   e.openValley();
   // everything at once: every voice led to something, so that every one is joined to its loops
   const m = run({ thr: 0.8, nozzle: 60, nozzleRate: 5, onGround: 0, rho: 1, tas: 300, mach: 0.5, qbar: 36000, alpha: 25, rcs: 0.5, heat: 0.5 });

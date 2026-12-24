@@ -7,6 +7,7 @@ import { Nearing } from './score-near.js';
 import { CHORDS, Composer, LOWEST, MOODS, WAVE, moodOf, room } from './score.js';
 import { START } from './core.js';
 import { LEVEL } from './sound-mix.js';
+import { Range } from './sound-range.js';
 
 const AHEAD = 0.6;             // s before a bar begins that it is set
 export const LOUD = 0.054;     // the held notes' gain with the score at its loudest, set by measuring it (sound-moments.test.mjs)
@@ -273,6 +274,7 @@ export class Conductor {
     // coming nearer: silent on foot, in a wreck, while anything is said or the guard has its hands on the craft, in a chain of nerve and for a while after it, before the great wave, between walls that answer,
     // and when the clock runs; and what would be drowned is left out, as is anything with the drive more than half open, however thick the hull. With the score on there is only what rings, out of the score's own chord, for it has its homes itself
     const space = room(Math.max(loud, 0.5 * s.throttle)), hush = !figure || walk || s.crashed > 0.5 || warned > 0 || now - this.chainAt < 8 || Math.abs(x.wave) < WAVE || m.valleyOut + m.valleyAboard > 0 || !(rate > 0 && rate <= 10);
+    if (!this.surveyed && core.m) { this.surveyed = true; this.nearing.survey(Range.of(core.m, START)); }
     const due = this.nearing.frame(s, x, dt, ctx.camera && ctx.camera.matrixWorldInverse ? ctx.camera.matrixWorldInverse.elements : null);
     this.near.to(hush ? 0 : space > 0.5 ? 0.75 + 0.25 * Math.min(1, loud / 0.2) : 0.3, warned > 0 ? 0.12 : 0.4);
     if (!due || hush || !(space > 0.5) || now < this.near.till) return;

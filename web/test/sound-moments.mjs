@@ -4,6 +4,7 @@
 
 import { RE, siteAxes } from '../src/frames.js';
 import { Nearing } from '../src/score-near.js';
+import { Range } from '../src/sound-range.js';
 import { SCENE } from '../src/scenes-cards.js';
 import { alongShore, crestAhead, greatAt } from '../src/sea-level.js';
 
@@ -85,7 +86,7 @@ export const MOMENTS = {
   // coming nearer: the craft held as it is, and the way to a place halved each nine seconds, from args.from m: the Ring in the quiet above the air (and at 45 s its port), or with args.pass the mountains, at cruise
   nearing: { seconds: 66, start: (L) => {
     const a = L.args;
-    if (a.pass) { L.core.m._oc_scene(SCENE.gulf); L.core.read(); L.n = new Nearing(L.ctx.START).at.pass; } else { L.toOrbit(); L.core.auto(L.AUTO.off); L.core.read(); }
+    if (a.pass) { L.core.m._oc_scene(SCENE.gulf); L.core.read(); const n = new Nearing(L.ctx.START); n.survey(Range.of(L.core.m, L.ctx.START)); L.n = n.at.pass; } else { L.toOrbit(); L.core.auto(L.AUTO.off); L.core.read(); }
     L.hold = true; L.t0 = L.core.s.t; Object.assign(L.core.s, { gear: 0, throttle: a.pass ? a.thr ?? 0.3 : 0, ...(a.pass ? { tas: 200, mach: 0.6, qbar: 22000, onGround: 0 } : {}) }); },
     before: (L, t) => {
       const s = L.core.s, a = L.args, d = (a.from ?? 20e3) * 2 ** (-(a.pass ? t : Math.min(t, 45)) / 9);

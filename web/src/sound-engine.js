@@ -43,7 +43,7 @@ export const TRIM = {
   // the air at the skin, and the cabin
   wind: 0.114, plasma: 0.0982, plasCrack: 0.0975, cabin: 0.108, rattle: 0.0785,
   // the open Ring's place, and the rooms
-  tram: 0.113, launch: 0.0993, crickets: 0.073, leaves: 0.0813, water: 0.108, falls: 0.104, town: 0.12, room: 0.141, airy: 0.11, canal: 0.16, draught: 0.17, rush: 0.144, lift: 0.186, hands: 0.1, by: 0.0556, river: 0.076, swash: 0.0821, drain: 0.0643, dread: 0.39, growl: 0.0908, hill: 0.072,
+  tram: 0.113, launch: 0.0993, crickets: 0.073, leaves: 0.0813, water: 0.108, falls: 0.104, town: 0.12, room: 0.141, airy: 0.11, canal: 0.16, draught: 0.17, rush: 0.144, lift: 0.186, hands: 0.1, by: 0.0556, river: 0.076, cataract: 0.0688, swash: 0.0821, drain: 0.0643, dread: 0.39, growl: 0.0908, hill: 0.072,
   // the ways to the ear: through the cabin's wall, to a camera outside; the limiter's own gain taken off
   wall: 1.38, out: 1, makeup: 0.74,
   // what a knock, the tyres and the brakes send to a camera outside
@@ -72,7 +72,7 @@ const FOLLOW = {
   leaves: [1.2, 1.2], water: [1.2, 1.2], falls: [1.2, 1.2], town: [1.5, 1.5], wheel: [1.5, 1.5], leavesPan: [0.6, 0.6], waterPan: [0.6, 0.6], fallsPan: [0.6, 0.6], townPan: [0.6, 0.6],
   tram: [0.2, 0.2], tramPan: [0.1, 0.1], tramRate: [0.1, 0.1], launch: [0.4, 0.4], launchPan: [0.3, 0.3], crickets: [3, 1.5],
   room: [0.6, 0.6], airy: [0.6, 0.6], ring: [0.5, 0.5],
-  answerLeft: [0.4, 0.4], answerRight: [0.4, 0.4], lateLeft: [0.25, 0.25], lateRight: [0.25, 0.25], valleyPan: [0.2, 0.2], valleyOut: [0.4, 0.4], valleyAboard: [0.4, 0.4], river: [0.6, 0.6], riverPan: [0.3, 0.3],
+  answerLeft: [0.4, 0.4], answerRight: [0.4, 0.4], lateLeft: [0.25, 0.25], lateRight: [0.25, 0.25], valleyPan: [0.2, 0.2], valleyOut: [0.4, 0.4], valleyAboard: [0.4, 0.4], river: [0.6, 0.6], riverPan: [0.3, 0.3], cataract: [0.6, 0.6], cataractHz: [0.6, 0.6], cataractPan: [0.3, 0.3],
   swash: [0.6, 0.6], drain: [0.4, 0.8], dread: [1.5, 1.5], growl: [1.5, 1.5], dreadHz: [1, 1], hill: [0.25, 0.4], hillHz: [0.2, 0.4], by: [0.025, 0.06], byLate: [0.03, 0.03], byBeat: [0.05, 0.05], byDeep: [0.03, 0.03], byPan: [0.05, 0.05], byHz: [0.03, 0.05], hands: [0.08, 0.12], lift: [0.25, 0.4], brake: [0.12, 0.2], default: [0.06, 0.06], hz: [0.1, 0.1], rate: [0.12, 0.12],
   hover: [0.25, 0.5], duct: [0.15, 0.3], whine: [0.12, 0.25], posts: [0.03, 0.12], postsPan: [0.03, 0.03], actuator: [0.03, 0.06],
   hullAir: [0.15, 0.15], cabinAir: [0.15, 0.15], canal: [0.4, 0.4], canalPan: [0.3, 0.3], draught: [0.6, 0.9], rush: [0.3, 0.3],
@@ -626,6 +626,18 @@ export class Engine {
     const ac = this.ac, p = panner(ac, 0), body = filter(ac, 'lowpass', 3800, 0.4);
     this.voice('river', body, p, [[this.loop('falls', 'white water', 0.7), body], [this.loop('water', 'its lumps', 0.6), body]]);
     this.follow('riverPan', p.pan);
+    p.connect(this.rest(this.around));
+  }
+
+  // The falls: the weight of the water coming down, which is what is heard from afar, and the white of it.
+  openFalls() {
+    if (this.fallsBuilt) return;
+    this.fallsBuilt = true;
+    const ac = this.ac, p = panner(ac, 0), body = filter(ac, 'lowpass', 1000, 0.4), weight = gainOf(ac, 0.9);
+    this.voice('cataract', body, p, [[this.loop('falls', 'the cataract', 0.42), body], [this.loop('falls', 'the white of it', 0.9), body], [this.loop('rumble', 'its weight', 1.4), weight]]);
+    weight.connect(body);
+    this.follow('cataractHz', body.frequency);
+    this.follow('cataractPan', p.pan);
     p.connect(this.rest(this.around));
   }
 

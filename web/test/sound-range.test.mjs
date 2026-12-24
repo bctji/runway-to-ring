@@ -44,6 +44,25 @@ test('the river is loud where it falls and by its side, still on the lake, and h
   assert.ok(at(16000, 10).river > 4 * at(16000, 250).river); assert.ok(at(16000, 10, 80).riverPan < -0.8 && at(16000, 10, 80, -1).riverPan > 0.8);
 });
 
+// a core whose Way comes down all at once: 79 m, sixteen kilometres in; the present one's runs down
+function withFalls(m) {
+  const at = m._oc_range_way_out() / 8, w = Float64Array.from(m.HEAPF64.subarray(at, at + m._oc_range_way_out_len()));
+  let i = 0; while (w[i + 5] < 16000) i += 8;
+  const low = w[i + 2]; for (let j = i + 8; j < w.length && w[j + 5] < 40000; j += 8) w[j + 2] = Math.max(w[j + 2], low + 79);
+  return { w: w.subarray(i, i + 8), low, core: { HEAPF64: w, _oc_range_way_out: () => 0, _oc_range_way_out_len: () => w.length } };
+}
+test('where the river comes down all at once there are falls: found from the Way itself, loud at their foot, heard two kilometres off and from the side they are on; and a core without them has none', { skip }, async () => {
+  const { L, r } = await mountains(), f = withFalls(L.core.m), falls = Range.of(f.core, START), view = (yaw) => viewMatrix({ eye: [0, 0, 0], target: [Math.sin(yaw), Math.cos(yaw), 0], up: [0, 0, 1] });
+  assert.equal(r.falls, null, 'this core has the river run down'); near(falls.falls.tall, 79, 3, 'as tall'); near(falls.falls.x, f.w[0], 30); near(falls.falls.y, f.w[1], 30);
+  const from = (m, north, up = 40, yaw = 0) => { const [lat, lon] = degrees(falls.falls.x, falls.falls.y - m * north); return falls.at(lat, lon, f.low + up, view(yaw), newValley()); };
+  assert.ok(from(120, 1).falls > 0.85, `at their foot ${from(120, 1).falls.toFixed(2)}`);
+  const by = [120, 500, 1000, 2000, 5000, 12000].map((d) => from(d, 1).falls); assert.ok(by.every((v, k) => !k || v < by[k - 1]) && by[3] > 0.03 && by[5] < 0.01, by.map((v) => v.toFixed(3)).join(', '));
+  assert.ok(from(800, 1, 40, Math.PI / 2).fallsPan < -0.8 && from(800, 1, 40, -Math.PI / 2).fallsPan > 0.8 && Math.abs(from(800, 1).fallsPan) < 0.12, 'looking east, west and at them');
+  const m = (cataract) => mix(Object.assign(newInputs(), { onGround: 0, outside: 1, delay: 0.2, path: 70, cataract }), newMix());
+  assert.ok(m(1).cataract > 0 && m(1).cataractHz > 5 * m(0.02).cataractHz && m(0).cataract === 0 && m(NaN).cataract === 0, 'from far off its weight alone');
+  L.fly(0.5); assert.ok(!L.ctx.sound.engine.fallsBuilt);
+});
+
 test('anywhere else there is neither; and a place that is no number is no place', { skip }, async () => {
   const { L, r } = await mountains(), none = (o) => o.closed === 0 && o.river === 0;
   assert.ok(none(r.at(START.lat, START.lon, 200, null, newValley())) && none(r.at(-37.5, 74.5, 200, null, newValley())), 'on 17C, and on the other side of the Earth');

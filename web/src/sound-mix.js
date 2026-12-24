@@ -82,6 +82,7 @@ export const LEVEL = {
   lift: 0.12,          // a spoke's lift, moving: its motor, aboard the car
   hands: 0.3,          // the guard about to take the craft: its two notes, as they meet
   river: 0.3,          // the Range's river at its whitest, beside it
+  cataract: 0.55,      // and at the foot of its falls
   swash: 0.14,         // the Gulf: the swell about one, close over it
   drain: 0.42,         // the water going down a platform's legs before the great wave
   dread: 0.5,          // the wave's note under hearing, as its crest comes
@@ -303,7 +304,7 @@ export function newInputs() {
     canal: 0,        // 0..1, the roofed band's canal, as heard from here (canalHeard)
     canalPan: 0,     // -1..1, from which side
     draught: 0,      // 0..1, the wind at an open lift door, as near it as the ear is
-    valley: 0, valleyLeft: 1e9, valleyRight: 1e9, valleyPan: 0, river: 0, riverPan: 0,   // the Range's: 0..1, m to either wall, -1..1 (sound-range.js)
+    valley: 0, valleyLeft: 1e9, valleyRight: 1e9, valleyPan: 0, river: 0, riverPan: 0, cataract: 0, cataractPan: 0,   // the Range's: 0..1, m to either wall, -1..1 (sound-range.js)
     swash: 0, drain: 0, dread: 0, dreadHz: 24, hill: 0, hillOpen: 0, sea: 0,   // the Gulf's, 0..1 each, and Hz (sound-sea.js)
     byGap: 999, byPast: 0, byPan: 0,   // the nearest solid thing: m off, m/s past it, and on which side (sound-nerve.js)
     hands: 0, handsLow: 196, handsHigh: 441,   // the guard's two notes: 0..1, and Hz (sound-alerts.js, handsOf)
@@ -323,7 +324,7 @@ export const MIX_KEYS = [
   'leaves', 'leavesPan', 'water', 'waterPan', 'falls', 'fallsPan', 'town', 'townPan', 'tram', 'tramPan', 'tramRate', 'launch', 'launchPan', 'crickets', 'wheel', 'turning', 'place', 'placeAboard',
   'hullView', 'cabinView', 'jetAboard', 'skinAboard', 'hullAir', 'cabinAir', 'out', 'outX', 'outY', 'outZ', 'knocksAir', 'outDelay', 'outHz',
   'floorOut', 'floorDelay', 'skyOut', 'skyDelay', 'hall', 'hallOut', 'hallAboard',
-  'answerLeft', 'answerRight', 'lateLeft', 'lateRight', 'valleyPan', 'valleyOut', 'valleyAboard', 'river', 'riverPan', 'swash', 'drain', 'dread', 'growl', 'dreadHz', 'hill', 'hillHz', 'gulf', 'gulfAboard', 'by', 'byLate', 'byBeat', 'byDeep', 'byPan', 'byHz', 'byRate', 'hands', 'handsLow', 'handsHigh', 'ring', 'life', 'master', 'ui',
+  'answerLeft', 'answerRight', 'lateLeft', 'lateRight', 'valleyPan', 'valleyOut', 'valleyAboard', 'river', 'riverPan', 'cataract', 'cataractHz', 'cataractPan', 'swash', 'drain', 'dread', 'growl', 'dreadHz', 'hill', 'hillHz', 'gulf', 'gulfAboard', 'by', 'byLate', 'byBeat', 'byDeep', 'byPan', 'byHz', 'byRate', 'hands', 'handsLow', 'handsHigh', 'ring', 'life', 'master', 'ui',
 ];
 
 export function newMix() {
@@ -533,6 +534,10 @@ export function mix(i, out) {
   out.valleyAboard = between > 0 && !outside ? WALL.jet * rSkin : 0;
   out.river = flight ? LEVEL.river * (outside ? 1 : WALL.place) * rEar * sat(num(i.river)) : 0;
   out.riverPan = 0.8 * clamp(num(i.riverPan), -1, 1);
+  const cataract = flight ? sat(num(i.cataract)) : 0;
+  out.cataract = LEVEL.cataract * (outside ? 1 : WALL.place) * rEar * cataract;
+  out.cataractHz = 320 * Math.pow(20, Math.sqrt(cataract));   // from far off its weight alone
+  out.cataractPan = 0.8 * clamp(num(i.cataractPan), -1, 1);
 
   // The Gulf: the air's, all but the wave's low note, which goes through a cabin's wall as if it were not there. The hill opens as it comes: dark far off, white overhead.
   const gulf = flight && num(i.sea) > 0.5;
