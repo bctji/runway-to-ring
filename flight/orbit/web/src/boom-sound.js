@@ -1,23 +1,27 @@
 // boom-sound.js — the sound barrier, heard: by the crew, by the camera, and by someone on the ground, each what they would.
-// It plays on sound.js's engine: its hull, its mix, its limiter and its volume. boom-tone.js makes the waves; the core and
-// boom-view.js say when they come. MIT.
+// boom-tone.js makes the waves; the core and boom-view.js say when they come. It is the loudest thing in the flight, and is let be: it goes
+// past sound.js's limiter to a ceiling of its own, and everything else steps back for it, half a second before it comes, as a
+// breath is held. MIT.
 //
-//   aboard   the buffet's rumble growing in the hull; at Mach 1 the pressure ridge going over it, nose and then tail, two blows
-//            that ring the structure; and then the strange quiet: the drive's roar cannot catch the craft up any more, and for
-//            a few seconds the ear, which has had it since the runway, hears only that it is gone
-//   camera   each shock as it goes over the eye, a crack with all the edge it has close by; low down, its echo off the ground
-//   ground   nothing at all, while the craft goes over; then both shocks at once, as far apart as the core has worked out,
-//            and the roll of it off the land and the clouds; and only behind them the drive, from where the craft was when that
-//            sound left it, which near the shock is heard from two places in the sky at the same time
+//   camera   boom, boom: each of the two shells as it goes over the eye, the nose's bright and the tail's heavy, a third to half a
+//            second apart; and the long roll of it going away
+//   aboard   the buffet's rumble growing in the hull; at Mach 1 two slams through it, everything loose rattling; and then the
+//            strange quiet: the drive's roar cannot catch the craft up any more, and for a few seconds the ear, which has had it
+//            since the runway, hears only that it is gone
+//   ground   nothing at all, while the craft goes over; then both, as far apart as the core has worked out, and the roll of them
+//            off the land and the clouds; and only behind them the drive, from where the craft was when that sound left it, which
+//            near the shock is heard from two places in the sky at the same time
 
-import { clamp, smooth } from './boom-math.js';
-import { LEAD, ROLL_RATE, crack, peakOf, roll } from './boom-tone.js';
+import { GAP, clamp } from './boom-math.js';
+import { LEAD, NOSE_BOOM, ROLL_RATE, TAIL_BOOM, blast, peakOf, rattle, roll } from './boom-tone.js';
 
 const GROUND = 'from the ground';
 const SEED = 1947;
 const DRIVE_AT = 70, DRIVE = 0.13;   // m, and the drive's level there at full thrust, root mean square ahead of the volume (sound.js's REF, and a little for its lows)
 // How far off the drive is still heard: its level goes as the distance to this power, for a loudspeaker has not the ear's range (chosen)
 const FAR = 0.55;
+// What a boom and its roll, whose samples peak at 1, are played at into their ceiling.
+const HIT = 1.3, ROLL = 0.42;
 
 const gainOf = (ac, v = 0) => { const g = ac.createGain(); g.gain.value = v; return g; };
 const filter = (ac, type, hz, q) => { const f = ac.createBiquadFilter(); f.type = type; f.frequency.value = hz; f.Q.value = q; return f; };
@@ -29,7 +33,9 @@ export class BoomSound {
   forget() {
     this.log = [];        // for the ear on the ground: when the sound that left the craft then arrives, and how loud
     this.played = 0;      // the last ground wave given to the instrument, by its hour
-    this.quietAt = -1e9;
+    this.heldTo = -1;     // the instrument's time until which the breath is held
+    this.last = -1e9;     // the flight's, of the last blow
+    this.ready = 0;
   }
 
   // The instrument's part of this, made on sound.js's engine when there is one.
@@ -37,19 +43,26 @@ export class BoomSound {
     if (this.built && this.built.engine === engine) return this.built;
     const ac = engine.ac, bus = gainOf(ac, 1);
     bus.connect(engine.limiter || engine.mixBus);
+    // the booms' own way out: a soft ceiling as high as the instrument's, and then the volume; at less than the full volume, a
+    // little of the room that leaves over (never past the top)
+    const loud = gainOf(ac, 0.25), top = ac.createWaveShaper(), curve = new Float32Array(4097), room = gainOf(ac, 1);
+    for (let i = 0; i < curve.length; i++) curve[i] = 0.80 * Math.tanh(1.5 * 4 * ((2 * i) / (curve.length - 1) - 1));   // 1 comes out at 0.72, and nothing past 0.8 but a tenth of that, which taking it at twice the rate adds
+    top.curve = curve;
+    top.oversample = '2x';
+    wire(loud, top, room, engine.master || engine.mixBus);
     // the buffet: the flow coming off the wings in lumps, too low to be a note, shaken into the hull, and its grain in the skin
     const lumps = gainOf(ac), grain = gainOf(ac), beat = gainOf(ac, 0.6), slow = filter(ac, 'lowpass', 7, 0.7);
     wire(engine.air, filter(ac, 'lowpass', 46, 1.1), beat, lumps);
     wire(engine.nB, slow, gainOf(ac, 26), beat.gain);
     lumps.connect(engine.hullIn);
     wire(lumps, gainOf(ac, 0.35), bus);
-    wire(engine.bed, filter(ac, 'bandpass', 170, 0.8), beat);
+    wire(engine.bed, filter(ac, 'bandpass', 150, 0.7), gainOf(ac, 1.7), beat);   // what a small loudspeaker can sound of it
     wire(engine.nA, filter(ac, 'bandpass', 420, 0.7), grain, engine.hullIn);
     // the drive, far off: what is left of it, all lows
     const far = gainOf(ac), air = filter(ac, 'lowpass', 300, 0.6);
     wire(engine.bed, air, far, bus);
     wire(engine.bed, filter(ac, 'lowpass', 70, 0.8), gainOf(ac, 1.5), far);
-    this.built = { engine, ac, bus, lumps, grain, far, air, ext: 1 };
+    this.built = { engine, ac, bus, loud, room, lumps, grain, far, air, ext: 1 };
     return this.built;
   }
 
@@ -63,10 +76,12 @@ export class BoomSound {
     }
     return this.made.get(key);
   }
-  crackOf(ac, dp, dur, one = false) {   // to the twentieth of its strength and the half millisecond
-    const d = Math.exp(Math.round(Math.log(Math.max(dp, 5)) * 10) / 10), t = Math.round(dur * 2000) / 2000;
-    return this.wave(ac, `crack ${d.toFixed(1)} ${t} ${one}`, (rate) => crack(rate, { dp: d, dur: t, one, seed: SEED }));
+  // The nose's boom or the tail's, to the tenth of how sharp it is.
+  blastOf(ac, which, hard) {
+    const h = Math.round(clamp(hard, 0, 1) * 8) / 8, kind = which === 'tail' ? TAIL_BOOM : NOSE_BOOM;
+    return this.wave(ac, `blast ${which === 'tail' ? 'tail' : 'nose'} ${h}`, (rate) => blast(rate, { ...kind, hard: h }));
   }
+  rattleOf(ac) { return this.wave(ac, 'rattle', (rate) => rattle(rate)); }
   rollOf(ac, dur, bright) { const t = Math.round(dur * 50) / 50, b = Math.round(bright / 200) * 200; return this.wave(ac, `roll ${t} ${b}`, (rate) => roll(rate, { dur: Math.max(0.06, t), seed: SEED, bright: b }), ROLL_RATE); }
 
   // One of them, at the context's time t, so loud, from pan (-1 left to 1 right), into to.
@@ -89,18 +104,28 @@ export class BoomSound {
   }
 
   // Each frame, muted or not, for the log must be whole when the sound comes on.
-  update(ctx, { view, ears, spot }) {
+  update(ctx, { view, ears, spot, to = Infinity }) {
     const s = ctx.s, b = ctx.core.boom, t = s.t, ground = view === GROUND && spot;
     const e = ground && ears ? ears[spot.own] : null;
     if (e) this.follow(s, e, ctx.P, spot);
     else if (this.log.length) this.log = [];
     const p = this.engineOf(ctx);
     if (!p) return;
-    const { ac } = p, now = ac.currentTime, near1 = ctx.state.running === undefined || ctx.state.running <= 2;
-    const inside = view === 'cockpit' ? 1 : view === 'chase' ? 0.3 : 0, buffet = near1 ? inside * clamp(b.buffetG / 0.2, 0, 1.4) : 0;
-    // the rumble is felt sooner than it is loud: the root of the force
-    p.lumps.gain.setTargetAtTime(13 * Math.sqrt(buffet) * (0.35 + 0.65 * buffet), now, 0.12);
-    p.grain.gain.setTargetAtTime(1.8 * buffet, now, 0.12);
+    const { ac, engine } = p, now = ac.currentTime, near1 = ctx.state.running === undefined || ctx.state.running <= 2;
+    const inside = near1 ? (view === 'cockpit' ? 1 : view === 'chase' ? 0.3 : 0) : 0, buffet = clamp(b.buffetG / 0.2, 0, 1.4);
+    // The rumble goes as the force: a tenth of a g, the crew's climb, is to be felt through the drive, and a fifth, low
+    // down, to be more than it (boom-sound.test.mjs has what it adds; past that the instrument's limiter has it at the drive's cost).
+    // Half a second before Mach 1 the breath is held: all of it, this too, and everything the instrument sounds.
+    const seen = view === 'cockpit' || view === 'chase', held = now < this.heldTo;
+    if (seen && near1 && to < 0.5 && to > 0 && !held && s.t - this.last > 1.5) {
+      this.heldTo = now + to + GAP + 0.45;
+      engine.duck?.({ t: now, depth: 26, attack: 0.16, hold: to + GAP + 0.25, release: 2.6 });
+    }
+    const hush = now < this.heldTo ? 0.05 : 1;
+    p.lumps.gain.setTargetAtTime(14 * inside * buffet * hush, now, hush < 1 ? 0.05 : 0.12);
+    p.grain.gain.setTargetAtTime(2.6 * inside * buffet * hush, now, hush < 1 ? 0.05 : 0.12);
+    const volume = Math.max(0.05, engine.master ? engine.master.gain.value : 1);
+    p.room.gain.setTargetAtTime(clamp(0.84 / (0.80 * volume), 1, 1.4), now, 0.1);
     // on the ground the craft is not the camera's neighbour: sound.js's own way of hearing it is shut, and this one's is open
     const ext = ground ? 0 : 1;
     if (p.ext !== ext) { p.ext = ext; p.engine.ext.gain.setTargetAtTime(ext, now, 0.08); }
@@ -109,17 +134,17 @@ export class BoomSound {
       const h = this.heardNow(t);
       loud = h.loud; hz = h.hz;
       // the wave on its way, handed to the instrument a fifth of a second early, to come to the sample
-      if (e.waiting > 0 && e.nextT > this.played + 1e-6 && e.nextT - t < 1.5) { this.crackOf(ac, e.nextDp, e.nextDur); this.rollOf(ac, e.nextDur, this.bright(e.nextDp)); }
+      if (e.waiting > 0 && e.nextT > this.played + 1e-6 && e.nextT - t < 1.5) { for (const w of ['nose', 'tail']) this.blastOf(ac, w, this.hardOf(e.nextDp)); this.rollOf(ac, e.nextDur, this.bright(e.nextDp)); }
       if (e.waiting > 0 && e.nextT > this.played + 1e-6 && e.nextT - t < 0.2) this.overhead(ctx, p, { t: e.nextT, dp: e.nextDp, dur: e.nextDur, az: e.nextAz, el: e.nextEl }, now + (e.nextT - t));
     }
     p.far.gain.setTargetAtTime(loud, now, 0.05);
     p.air.frequency.setTargetAtTime(hz, now, 0.08);
-    // made ready while there is time: the two shocks the camera will go through, and the hull's
-    if (b.mach > 0.93 && b.mach < 1 && b.crossings === 0) { const dp = b.crossings ? 0 : this.nearDp(s); this.crackOf(ac, dp, 0.15, true); this.crackOf(ac, 1200, 0.11); }
+    // made ready while there is time, one a frame: each is some hundredths of a second's work
+    if (b.mach > 0.90 && b.mach < 1.2) { const want = [() => this.blastOf(ac, 'nose', 1), () => this.blastOf(ac, 'tail', 1), () => this.rattleOf(ac), () => this.rollOf(ac, 0.12, 900)]; if (this.ready < want.length) want[this.ready++](); }
   }
 
-  // About what a shock has 40 m off just past Mach 1, for the wave to be made ready (boom_ray.cpp says it exactly when it is there).
-  nearDp(s) { return clamp(0.052 * s.qbar, 200, 4500); }
+  // How sharp a shock of dp pascals still is: 1 for a low pass's two thousand, a quarter for the forty of one from 25 km up.
+  hardOf(dp) { return clamp(0.30 * Math.log10(Math.max(dp, 5) / 6), 0, 1) * (dp > 1200 ? 1.25 : 1); }
   bright(dp) { return clamp(300 + 0.5 * dp, 320, 1500); }
 
   // ---- the ground ----
@@ -157,9 +182,10 @@ export class BoomSound {
   // The boom comes down on whoever stands there: at is the context's time of the bow shock.
   overhead(ctx, p, w, at) {
     this.played = w.t;
-    const { ac, bus } = p, up = ctx.cam ? this.panOf(ctx, w.az, w.el) : 0, gain = peakOf(w.dp);
-    this.play(ac, this.crackOf(ac, w.dp, w.dur), at - LEAD, 0.95 * gain * LOUD, 0.35 * up, bus);
-    this.play(ac, this.rollOf(ac, w.dur, this.bright(w.dp)), at + w.dur, 0.34 * gain * LOUD, 0, bus);   // the nearest wall is a tenth of a second off
+    const { ac, loud } = p, pan = 0.3 * (ctx.cam ? this.panOf(ctx, w.az, w.el) : 0), hard = this.hardOf(w.dp), gain = peakOf(w.dp);
+    this.play(ac, this.blastOf(ac, 'nose', hard), at - LEAD, HIT * gain, pan, loud);
+    this.play(ac, this.blastOf(ac, 'tail', hard), at + w.dur - LEAD, HIT * gain, pan, loud);
+    this.play(ac, this.rollOf(ac, w.dur, this.bright(w.dp)), at + w.dur + 0.05, ROLL * gain, 0, loud);
   }
 
   // Which side of the picture it comes from, -1 to 1.
@@ -169,42 +195,44 @@ export class BoomSound {
     return m ? clamp(m[0] * x + m[8] * z, -1, 1) : 0;
   }
 
-  // ---- the camera ----
+  // ---- the moment ----
 
-  // A shock over the camera, bow or tail, on its own: they come as far apart as the camera is slow.
+  // One of the two booms, as its shell goes over the eye, or as the hull has it: h: { t, which, k (0 to 1), aboard, from }.
+  blow(ctx, h) {
+    const p = this.engineOf(ctx);
+    if (!p || ctx.state.running > 2) return;
+    const { ac, engine, loud } = p, now = ac.currentTime, t = now + 0.004, tail = h.which === 'tail', k = clamp(h.k, 0, 1), w = this.blastOf(ac, h.which, 1);
+    this.last = ctx.s.t;
+    if (h.aboard) {
+      // through the skin and the frames: no snap left in it, the structure rung, and whatever is loose
+      const dull = filter(ac, 'lowpass', tail ? 620 : 820, 0.8), slam = gainOf(ac, 1.5 * k), ring = gainOf(ac, 1.1 * k);
+      this.play(ac, w, t - LEAD, 1, 0, dull);
+      wire(dull, slam, loud);
+      wire(dull, ring, engine.hullIn);
+      this.play(ac, this.rattleOf(ac), t + 0.010, 0.22 * k, tail ? 0.2 : -0.2, loud);
+      if (tail) engine.duck?.({ t: now, depth: 15, attack: 0.05, hold: 2.6, release: 5 });   // the drive cannot catch the craft up any more
+      return;
+    }
+    const from = ctx.camera && ctx.camera.matrixWorldInverse ? ctx.camera.matrixWorldInverse.elements : null, x = h.from, n = x ? Math.hypot(x[0], x[1], x[2]) || 1 : 1;
+    const pan = from && x ? clamp((from[0] * x[0] + from[4] * x[2] - from[8] * x[1]) / n, -1, 1) * 0.35 : 0;
+    this.play(ac, w, t - LEAD, HIT * k, pan, loud);
+    if (tail) {
+      this.play(ac, this.rollOf(ac, 0.12, 900), t + 0.09, ROLL * k, 0, loud);
+      engine.duck?.({ t: now, depth: 16, attack: 0.05, hold: 0.5, release: 2.4 });
+    }
+  }
+
+  // One of the shocks that stand on the craft, over a camera it flies away from, on its own: they come as far apart as the camera is slow.
   crack(ctx, h) {
     const p = this.engineOf(ctx);
     if (!p || ctx.state.running > 2) return;
-    const { ac, bus } = p, now = ac.currentTime, late = clamp(ctx.s.t - h.t, 0, 0.1), t = now + 0.012 - Math.min(late, 0.012), gain = Math.min(1, 1.15 * peakOf(h.dp)) * (h.which === 'tail' ? 0.92 : 1);
-    this.play(ac, this.crackOf(ac, h.dp, 0.15, true), t - LEAD, gain * LOUD, 0, bus);
+    const { ac, loud } = p, now = ac.currentTime, late = clamp(ctx.s.t - h.t, 0, 0.1), t = now + 0.012 - Math.min(late, 0.012), gain = Math.min(1, 1.15 * peakOf(h.dp)) * (h.which === 'bow' || h.which === 'tail' ? 1 : 0.6);
+    this.play(ac, this.blastOf(ac, h.which === 'tail' ? 'tail' : 'nose', this.hardOf(h.dp)), t - LEAD, HIT * gain, 0, loud);
     // off the ground under it, once, late by the way down and back
     const low = ctx.alt, back = (2 * low) / ctx.core.boom.sound;
-    if (low < 2200 && back > 0.05) this.play(ac, this.rollOf(ac, 0.12, 900), t + back, (0.5 * gain * LOUD) / (1 + low / 500), 0, bus);
+    if (low < 2200 && back > 0.05 && h.which === 'tail') this.play(ac, this.rollOf(ac, 0.12, 900), t + back, (0.8 * ROLL * gain) / (1 + low / 500), 0, loud);
   }
 
-  // ---- aboard ----
-
-  // Through Mach 1, either way: two blows on the hull, and going up, the quiet.
-  crossed(ctx, ev, { g, apart }) {
-    const p = this.engineOf(ctx), view = ctx.VIEWS[ctx.state.view];
-    if (!p || ctx.state.running > 2 || view === GROUND || view === 'from the Ring') return;
-    const { ac, bus, engine } = p, now = ac.currentTime, inside = view === 'cockpit', k = clamp(g / 1.9, 0.12, 1.3) * (inside ? 1 : 0.4);
-    const w = this.crackOf(ac, 1200, apart);
-    const dull = filter(ac, 'lowpass', inside ? 240 : 420, 0.7), hull = gainOf(ac, 0.55 * k);
-    this.play(ac, w, now + 0.004, 1, 0, dull);          // through the skin it is a thud, and the structure rings
-    wire(dull, gainOf(ac, 0.9 * k * LOUD), bus);
-    wire(dull, hull, engine.hullIn);
-    if (!inside || !ev.up || !ev.first) return;
-    // the quiet: everything else sinks to a third in the half second after, and is back in about five
-    const m = engine.mixBus.gain;
-    this.quietAt = now;
-    m.cancelScheduledValues(now);
-    m.setTargetAtTime(0.30, now + 0.30, 0.16);
-    m.setTargetAtTime(1, now + 2.4, 1.5);
-  }
+  // Down through Mach 1: what stood on the craft lets go: one softer blow, and no quiet after it. Up, the two shells have each their own (blow).
+  crossed() {}
 }
-
-// What a wave whose samples peak at 1 is played at, ahead of the limiter: its peak leaves the instrument at 0.8 of full scale
-// at the volume's own 1 (web/test/boom-sound.test.mjs renders it and measures).
-export const LOUD = 2.3;
-export const quietShape = (x) => (x < 0.3 ? 1 : 1 - 0.7 * smooth(0.3, 0.8, x) * (1 - smooth(2.4, 6, x)));
