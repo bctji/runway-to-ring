@@ -45,6 +45,9 @@ const FALL = { lose: 150, ease: 0.10, back: 1.1 };
 // about 1.12 T. So the eye is where the craft will be at T and `on` of T more, well inside the front's rim, and the shocks go over
 // it a moment after the craft has. Only where the first ray lands within `wait` s.
 const BESIDE = { out: 0.95, high: 0.35, on: 0.22, before: 1.1, after: 2.6, wait: 8.4, fov: 62 };
+// The way home. In still air the craft's boom is bent up and away short of the field; with the west wind that an autumn day has over
+// Texas it comes down to it (chosen; orbit_boom.h, oc_boom_air: the listeners', and nothing that flies feels it).
+const WEST = 35;   // m/s, 11 km up
 const THROWN = { land: [0.74, 0.65, 0.50], sea: [0.80, 0.84, 0.86], cloud: [0.95, 0.96, 0.98] };   // what a shock shakes loose, in the Sun: dust, spray, mist
 
 const CSS = `
@@ -52,8 +55,10 @@ const CSS = `
 #mach.right { left: auto; right: 6%; text-align: right; transform-origin: 100% 100%; }
 #mach b { display: block; font: 800 min(12vw, 96px)/0.95 var(--sans); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
 #mach.count b { font-size: min(7vw, 52px); font-weight: 700; letter-spacing: 0; }
-#mach.later b { font-size: min(6vw, 34px); }
-#mach.struck b { font-size: min(4.4vw, 26px); font-weight: 300; letter-spacing: 0.04em; }
+#mach.later b { font-size: min(6vw, 34px); font-weight: 700; }
+#mach.boom b { font-size: min(9vw, 68px); }
+#mach.faint b { font-size: min(6vw, 38px); font-weight: 700; }
+#mach.struck b { font-size: min(4.4vw, 28px); font-weight: 700; }
 #mach span { display: block; min-height: 1.5em; margin-top: 8px; font: 300 min(3.6vw, 21px)/1.4 var(--sans); letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
 @media (pointer: coarse) { #mach, #mach.right { left: auto; right: calc(var(--edge-r) + 60px); bottom: auto; top: calc(var(--edge-t) + 62px); text-align: right; transform-origin: 100% 0; } #mach b { font-size: min(9vw, 52px); } #mach span { font-size: min(3.4vw, 15px); } }
 #hud > * { transition: opacity 0.9s; }
@@ -62,7 +67,7 @@ const CSS = `
 #hud > #mach { transition: none; }
 #hud.field > #readouts, #hud.field > #fpm, #hud.field > #target { opacity: 0; }
 #ground-note { position: absolute; left: 6%; bottom: 9%; text-align: left; font: 300 min(3.4vw, 17px)/1.5 var(--sans); color: #f6f9ff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85), 0 0 16px rgba(0, 0, 0, 0.4); white-space: pre; pointer-events: none; font-variant-numeric: tabular-nums; }
-#ground-note b { display: block; font: 200 min(6vw, 44px)/1.2 var(--sans); letter-spacing: 0.04em; }
+#ground-note b { display: block; font: 700 min(6vw, 40px)/1.2 var(--sans); }
 @media (pointer: coarse) { #ground-note { left: auto; right: calc(var(--edge-r) + 60px); bottom: auto; top: calc(var(--edge-t) + 62px); text-align: right; } }
 #ground-note:empty { display: none; }
 `;
@@ -100,7 +105,7 @@ export const boom = {
   forget() {
     this.flown.clear();
     Object.assign(this, {
-      last: null, seen: null, event: null, blows: [], hits: [], over_: {}, shells: [], least: 0, lastFull: -1e9, eye: null, letGo: false, rate: 0, beside: null, spot: null, heard: null, near: null, run: 0, gauge: 0, shown: '',
+      last: null, seen: null, event: null, blows: [], hits: [], over_: {}, shells: [], least: 0, lastFull: -1e9, home: false, west: 0, field: null, eye: null, letGo: false, rate: 0, beside: null, spot: null, heard: null, near: null, run: 0, gauge: 0, shown: '',
     });
     this.ground?.clear();
     this.sound?.forget();
@@ -204,6 +209,14 @@ export const boom = {
     return { eye: where, target, up: base.up };
   },
 
+  // Whether the craft is on its way home; and the listeners' wind, blowing while it is, on a day that has none of its own.
+  homeward(ctx) {
+    const r = ctx.core.ret, want = r && r.phase > 0 && this.calmDay(ctx) ? WEST : 0;
+    this.home = Boolean(r && r.phase > 0);
+    if (this.west !== want && ctx.core.m._oc_boom_air) { ctx.core.m._oc_boom_air(want); this.west = want; }
+  },
+  calmDay(ctx) { const m = ctx.core.m, w = m._oc_wind_out ? m._oc_wind_out() >> 3 : 0; return !(w && m.HEAPF64[w] > 0); },
+
   // How long to Mach 1, as the Mach number goes: for a craft on its way through it, and not for one that hangs on it.
   nearly(b) { return b.mach < 1 && this.rate > 2e-3 && 1 - this.least > 0.010 ? (1 - b.mach) / this.rate : Infinity; },
 
@@ -263,13 +276,14 @@ export const boom = {
       ctx.core.read();
       return { p: siteOf(lat, lon, 1.7, start), name, own: 1, t: s.t, off };
     };
-    if (s.alt < 3000 && b.mach > 0.6 && vh > 150 && field > 2500) {
+    // coming home they stand by the runway, where the boom comes before the craft does
+    if (!this.home && s.alt < 3000 && b.mach > 0.6 && vh > 150 && field > 2500) {
       // low and fast: seven seconds ahead, and off to the side by half as much again as it is high, so that the craft, the field
       // and the shocks' foot on it are in one picture; on the Sun's side, with the light on what they watch
       const f = [V[0] / vh, V[1] / vh], way = clamp(vh * 7, 1500, 4000), side = clamp(1.6 * s.alt, 170, 700) * (f[1] * s.sunE - f[0] * s.sunN > 0 ? 1 : -1);
       return place(P[0] + f[0] * way + f[1] * side, P[1] + f[1] * way - f[0] * side, 'under the path');
     }
-    if (b.reaches > 0.5 && field > 30000) {
+    if (!this.home && b.reaches > 0.5 && field > 30000) {
       const g = siteOf(b.groundLat, b.groundLon, 0, start), f = vh > 1 ? [V[0] / vh, V[1] / vh] : [0, 0];
       return place(g[0] + f[0] * vh * 6 - f[1] * 400, g[1] + f[1] * vh * 6 + f[0] * 400, 'under the path');
     }
@@ -280,7 +294,8 @@ export const boom = {
   fromTheGround(ctx, P) {
     const s = ctx.s, b = ctx.core.boom;
     // a new place when there is none, or when this one has had its boom and the craft has gone on, or has none to come
-    if (!this.spot || s.t < this.spot.t) this.spot = this.seat(ctx, P);
+    if (!this.spot || s.t < this.spot.t || (this.home && this.spot.own !== 0)) this.spot = this.seat(ctx, P);
+    else if (this.home) this.spot.t = s.t;
     else {
       const h = this.heard, far = length(sub(P, this.spot.p));
       const done = h && h.waiting < 0.5 && (h.lastT > 0 ? s.t - h.lastT > 9 : true) && far > Math.max(9000, 1.5 * s.alt);
@@ -321,6 +336,7 @@ export const boom = {
     }
 
     const fast = this.flown.fast(), low = heightOver(ctx.P);
+    this.homeward(ctx);
     this.near = b.mach > 1 ? nearShocks(core) : this.near;
     if (this.near) this.near.grown = fast && fast.begun ? grownBy(t - fast.from) : 1;
     this.least = Math.min(this.least, b.mach);
@@ -524,6 +540,13 @@ export const boom = {
   // The shocks' coming to the person on the ground, from the core.
   ears(ctx, view) {
     this.allEars = ears(ctx.core);
+    // on the way home whoever is aboard, or watches from anywhere else, has it from the field, faintly, as over the radio
+    const field = this.allEars[0];
+    if (this.home && this.field && field.heard > this.field.heard && ctx.s.t - field.lastT < 1 && view !== GROUND_VIEW && !ctx.state.skipping) {
+      this.sound.fromAfar(ctx, field);
+      ctx.say(`They have heard you over the field: two booms, ${field.lastDur.toFixed(2)} s apart`);
+    }
+    this.field = field;
     const own = view === GROUND_VIEW && this.spot ? this.spot.own : -1, e = own >= 0 ? this.allEars[own] : null, before = this.heard;
     this.heard = e;
     if (!e || !before || before.own !== own) { if (e) e.own = own; return; }
@@ -609,7 +632,7 @@ export const boom = {
     let kind = '', title = '', lines = [], on = 0, hit = 9;
     if (down >= 0 && down < 5.5 && h.lastDp > 5) {
       const twice = Math.round(h.lastKind) === KIND.n && h.lastDur > 0.03;
-      [kind, title, hit, on] = ['boom', 'SONIC BOOM', down, 1 - smooth(4.2, 5.5, down)];
+      [kind, title, hit, on] = h.lastDp > 30 ? ['boom', 'SONIC BOOM', down, 1 - smooth(4.2, 5.5, down)] : ['faint', 'Boom, boom', down, 1 - smooth(4.2, 5.5, down)];
       lines = [[0.9, 5.5, `${h.lastDp < 100 ? h.lastDp.toFixed(0) : (h.lastDp / 1000).toFixed(1)} ${h.lastDp < 100 ? 'Pa' : 'kPa'}${twice ? `, twice, ${h.lastDur.toFixed(2)} s apart` : ''}`]];
     } else if (e && x >= WORDS_AT && (e.first || !e.up) && view !== GROUND_VIEW && !(this.beside && t > e.lands)) {
       const stay = !e.first ? 2.2 : this.lands(s) ? 4.0 : 5.2;   // gone before the second shot
@@ -635,7 +658,7 @@ export const boom = {
         el.replaceChildren(Object.assign(document.createElement('b'), { textContent: title }), Object.assign(document.createElement('span'), { textContent: say }));
       }
       // struck: it comes in wide and bright and is drawn together within a tenth of a second; its line comes up softly
-      const k = this.calm || kind === 'count' || kind === 'later' || kind === 'struck' ? 0 : Math.exp(-hit / 0.075), first = el.firstChild, under = el.lastChild;
+      const k = this.calm || kind === 'count' || kind === 'later' || kind === 'struck' || kind === 'faint' ? 0 : Math.exp(-hit / 0.075), first = el.firstChild, under = el.lastChild;
       first.style.letterSpacing = k > 0.004 ? `${(0.30 * k - 0.01).toFixed(3)}em` : '';
       el.style.transform = k > 0.004 ? `scale(${(1 + 0.55 * k).toFixed(3)})` : '';
       el.style.filter = k > 0.02 ? `brightness(${(1 + 1.5 * k).toFixed(2)})` : '';
