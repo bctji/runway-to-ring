@@ -504,7 +504,8 @@ From thrust vectoring (V1 to V8):
   back would need.
 - **GV8.** Nine g is a number for the wing. What the crew bears, or the gear left down, is not reckoned.
 - **GV9.** In the open Ring's air the mode turns the craft and keeps its attitude against the Ring, but neither carries it nor
-  stands it on its thrust: which way is up there is the deck hold's to know (6), and the air is fifty metres deep.
+  stands it on its thrust: which way is up there is the deck hold's to know (6). With 300 m of air to fly it in, it would be
+  worth telling the mode.
 - **GV10.** The law holds the craft against the air by what thrust it has. At a quarter of the throttle, heavy, past the stall and
   over 100 m/s, the air's moment is the greater, and the nose goes where the wind has it: let go there it went 76° on at the worst
   of 1,152 tries (V5). The page does not say so.
@@ -571,7 +572,7 @@ From building the open Ring (`handoff/RING_AIR_SPEC.md`, A1, A2, A4 and D1), 202
 - **G27.** The air data step at the air's top, 300 m up, from the Earth's last trace (7,100 m/s of airspeed and a hundred-thousandth
   of a pascal) to the Ring's: they are each right for the air the craft is in, but a display that shows the airspeed
   must say whose it is (`OC_RA_INSIDE`). The flight home's own readouts of heat, load and dynamic pressure (`return.cpp`)
-  are reckoned in the Earth's air everywhere, the Ring's layer included.
+  are reckoned in the Earth's air everywhere, the Ring's included.
 - **G28.** The craft's push in the layer is the free air's: no ground effect on the wings near the floor, which would lift
   a craft skimming it on its wings a little more, and no wake or gust from the walls.
 
