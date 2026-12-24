@@ -1034,6 +1034,7 @@ std::vector<std::string> readouts(const Snapshot& s, const Seat& seat) {
         say({"ENG  thrust ", num(o[OC_THROTTLE] * 100, 0), "%   propellant ", num(o[OC_PROP] / 1000, 2), " t (", num(o[OC_PROP] / PROP_FULL * 100, 0), "%)   gear ", o[OC_GEAR] > 0.5 ? "DOWN" : "up", brakes ? "   BRAKES" : ""}),
         say({"RING ", distance(o[OC_RING_RANGE]), "   ", o[OC_RING_RATE] <= 0 ? "closing " + num(-o[OC_RING_RATE], 1) : "opening " + num(o[OC_RING_RATE], 1), " m/s   rel ", num(passing(s), 1), " m/s"}),
     };
+    if (o[OC_RING_RANGE] > 1e11) out.pop_back();   // a guest's: there is no Ring to be so far from (Desk.cpp)
     guardLines(s, &out);
     dockLines(s, &out);
     vectoringLines(s, &out);

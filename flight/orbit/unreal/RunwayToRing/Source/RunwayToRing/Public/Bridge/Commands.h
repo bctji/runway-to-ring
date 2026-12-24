@@ -36,6 +36,7 @@ enum class Call : int {
     RingWind,       // oc_ring_wind: the wind over the open Ring's floor: the seed, the strength
     Guard,          // oc_guard: 1 on, 0 off
     Hands,          // oc_hands: OC_HANDS_*, what a person's stick asks for
+    Begin,          // oc_begin: a flight from anywhere: latitude, longitude, heading, height, speed, propellant (Flight.h, Place)
     Count
 };
 
