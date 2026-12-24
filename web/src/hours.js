@@ -7,9 +7,9 @@
 //   15:00 UTC        22 degrees up     55 degrees                     44 s of 142
 //   19:00 UTC        38 degrees up     69 degrees                     57 s of 142
 //
-// So the runway begins at sunrise, for the take-off, the climb through lit cloud and the Sun breaking over the limb; the
-// start points at the Ring at the core's own hour, for the light on the deck; those that land at Dallas late in the
-// afternoon. ?date= in the address is for all of them. No browser here: sky.js sets the hour. MIT.
+// So the runway begins at sunrise, for the take-off, the climb through lit cloud and the Sun breaking over the limb, and
+// the two starts on that climb with it; those at the Ring at the core's own hour, for the light on the deck; the entry into a sunrise; and those that land
+// at Dallas in the last of the afternoon. ?date= in the address is for all of them. No browser here: sky.js sets the hour. MIT.
 
 import { parseDate } from './sky-model.js';
 
@@ -17,6 +17,12 @@ export const CORE = '2026-11-12T19:00Z';   // the core's own (OC_SKY_DEFAULT_EPO
 // The date and time at the clock's nought, by the start point's name (scenes-cards.js); what is not here has the core's.
 export const HOURS = {
   runway: '2026-11-12T13:05Z',
+  edge: '2026-11-12T13:05Z',         // the same climb, stopped: the Sun has come clear of the limb ahead
+  orbit: '2026-11-12T13:05Z',        // and stopped again, the Sun beside the Ring and its light on the sea under it
+  entry: '2026-11-12T17:28Z',        // over the western Pacific as the Sun rises there, ahead: the air's fire against the dark, then dawn on the cloud
+  aerobatics: '2026-11-12T20:12Z',   // an hour before Dallas's sunset, and the same for the ways home to the runway
+  final: '2026-11-12T20:12Z',
+  glide: '2026-11-12T20:12Z',
 };
 export const hourOf = (name) => parseDate(HOURS[name] ?? CORE);
 
