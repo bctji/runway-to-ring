@@ -9,11 +9,11 @@ const KEY = { crackle: 'crack', plasmaCrackle: 'plasCrack' };
 export const VOICES = Object.keys(LEVEL).filter((k) => k !== 'joint').map((k) => KEY[k] || k);
 // Where each is judged: the drive's by the chase view; the open Ring's by an ear in its air; the rooms' in the band or a
 // car; the rest aboard. Its notes are those of the state it is loudest in.
-const GULF = ['swash', 'drain', 'dread', 'growl', 'hill'], OUT = ['roar', 'tear', 'crack', 'wash', 'eyeWind'], PLACE = ['leaves', 'water', 'falls', 'town', 'tram', 'launch', 'crickets'], RING = ['room', 'airy', 'canal', 'draught'], CAR = ['rush', 'lift'];
+const RIVER = ['river'], GULF = ['swash', 'drain', 'dread', 'growl', 'hill'], OUT = ['roar', 'tear', 'crack', 'wash', 'eyeWind'], PLACE = ['leaves', 'water', 'falls', 'town', 'tram', 'launch', 'crickets'], RING = ['room', 'airy', 'canal', 'draught'], CAR = ['rush', 'lift'];
 const stateOf = (k) => ({
   ...(OUT.includes(k) ? { thr: 1, onGround: 0, outside: 1, delay: 0.2, path: 70, range: 70 } : PLACE.includes(k) ? { onGround: 0, open: 1, outside: 1, delay: 0.2, path: 70 }
     : RING.includes(k) ? { scene: 1 } : CAR.includes(k) ? { scene: 3, car: 1, lift: 1 } : { thr: 1, onGround: 0, tas: 270, mach: 0.8, qbar: 36600, nozzle: 90 }),
-  ...(GULF.includes(k) ? { sea: 1, thr: 0, onGround: 0, outside: 1, delay: 0.2, path: 70, dreadHz: 27, hillOpen: 0.8 } : k === 'by' ? { byGap: 6, byPast: 150, tas: 150, mach: 0.45, qbar: 13800, outside: 1, delay: 0.2, path: 70 } : k === 'hands' ? { hands: 1, handsLow: 294, handsHigh: 294 } : k === 'edge' ? { open: 1, tas: 60, mach: 0.18, qbar: 650, thr: 0 } : k === 'buffet' ? { tas: 100, mach: 0.3, qbar: 8000, alpha: 40, thr: 0.5 } : k === 'plasma' || k === 'plasCrack' ? { thr: 0, heat: 1, rho: 3e-4, tas: 6500, mach: 22 } : k === 'roll' || k === 'brake' ? { thr: 0, onGround: 1, tas: 90, nozzle: 0 } : k === 'wheel' ? { thr: 0, onRing: 1, nozzle: 0 } : {}),
+  ...(RIVER.includes(k) ? { river: 1, thr: 0, onGround: 0, outside: 1, delay: 0.2, path: 70 } : GULF.includes(k) ? { sea: 1, thr: 0, onGround: 0, outside: 1, delay: 0.2, path: 70, dreadHz: 27, hillOpen: 0.8 } : k === 'by' ? { byGap: 6, byPast: 150, tas: 150, mach: 0.45, qbar: 13800, outside: 1, delay: 0.2, path: 70 } : k === 'hands' ? { hands: 1, handsLow: 294, handsHigh: 294 } : k === 'edge' ? { open: 1, tas: 60, mach: 0.18, qbar: 650, thr: 0 } : k === 'buffet' ? { tas: 100, mach: 0.3, qbar: 8000, alpha: 40, thr: 0.5 } : k === 'plasma' || k === 'plasCrack' ? { thr: 0, heat: 1, rho: 3e-4, tas: 6500, mach: 22 } : k === 'roll' || k === 'brake' ? { thr: 0, onGround: 1, tas: 90, nozzle: 0 } : k === 'wheel' ? { thr: 0, onRing: 1, nozzle: 0 } : {}),
 });
 
 async function play(seconds, set, extra = null, fine = true) {
@@ -25,7 +25,7 @@ async function play(seconds, set, extra = null, fine = true) {
 }
 
 // What a voice asked for 1 is to come out at: REF_LUFS, and the craft's own CRAFT_DB under it.
-export const refOf = (k) => REF_LUFS + (PLACE.includes(k) || RING.includes(k) || CAR.includes(k) || k === 'eyeWind' || k === 'hands' || GULF.includes(k) ? 0 : CRAFT_DB);
+export const refOf = (k) => REF_LUFS + (PLACE.includes(k) || RING.includes(k) || CAR.includes(k) || k === 'eyeWind' || k === 'hands' || GULF.includes(k) || RIVER.includes(k) ? 0 : CRAFT_DB);
 
 // The voice `k` alone at `level` (1), at the master's full: its measures, and the gain it lacks to come out where it should.
 export async function voice(k, level = 1, fine = true) {
@@ -33,6 +33,8 @@ export async function voice(k, level = 1, fine = true) {
     const i = Object.assign(newInputs(), stateOf(k), { volume: 1 }), m = mix(i, newMix());
     if (i.open || i.onRing) e.openAir();
     if (i.sea) e.openSea();
+    if (i.river) e.openRiver();
+    if (i.valley) e.openValley();
     if (i.scene > 0.5) e.roomFor(i.scene, i.open > 0.5);
     for (const other of VOICES) m[other] = 0;
     for (const w of ['floorOut', 'skyOut', 'hall', 'verbBand', 'verbHub', 'verbCar']) m[w] = 0;   // the straight way alone
@@ -78,6 +80,8 @@ export async function scene({ over, fine = true, only = '', moments = false }) {
     const i = Object.assign(newInputs(), { volume: 0.7 }, over), m = mix(i, newMix());
     if (i.open || i.onRing) e.openAir();
     if (i.sea) e.openSea();
+    if (i.river) e.openRiver();
+    if (i.valley) e.openValley();
     if (i.scene > 0.5) e.roomFor(i.scene, i.open > 0.5);
     if (only) for (const k of VOICES) if (k !== only) m[k] = 0;
     e.apply(m, 0, true);

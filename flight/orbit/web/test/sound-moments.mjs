@@ -2,6 +2,7 @@
 // then happens while it is heard. All of it is the core's own flight, flown by its crews or by a script of the hands. Each:
 // { seconds, start(L), before(L, t) each frame ahead of the core's steps, each(L, t) after them }. MIT.
 
+import { RE, siteAxes } from '../src/frames.js';
 import { SCENE } from '../src/scenes-cards.js';
 import { alongShore, crestAhead, greatAt } from '../src/sea-level.js';
 
@@ -80,6 +81,14 @@ export const MOMENTS = {
       Object.assign(L.core.s, L.stands, { throttle: L.args.throttle || 0, onGround: 1, tas: 0, mach: 0, qbar: 0, vs: 0, alpha: 0, g: 1, gear: 1, crashed: 0, auto: 0 });
       Object.assign(k, { x: 0, y: 0, near: 1, over: Math.max(2, (L.args.over || 42) - h), waveAway: k.wave > 0.5 ? along - k.waveCrest - crestAhead(aside) : 0 });
       if (Math.round(60 * t) % 300 === 0) L.log(`${k.waveEta.toFixed(0)} s to the crest: water ${h.toFixed(0)} m, gone ${L.core.rig.gone}`); } },
+  // between the gorge's walls, args.along m into the Way and args.up over the river, the craft held there: half throttle, and at 4 s none
+  gorge: { seconds: 12, start: (L) => {
+    const a = L.args, m = L.core.m, p = m._oc_range_way_out() / 8, n = m._oc_range_way_out_len(), w = m.HEAPF64.subarray(p, p + n), A = siteAxes(37.5, -105.5);
+    let i = 0; while (i < n - 8 && w[i + 5] < (a.along ?? 16000)) i += 8;
+    const [hx, hy] = [w[i + 6], w[i + 7]], x = w[i] + hy * (a.off || 0), y = w[i + 1] - hx * (a.off || 0), q = [0, 1, 2].map((k) => A.up[k] * Math.sqrt(1 - (x * x + y * y) / RE ** 2) + (A.east[k] * x) / RE + (A.north[k] * y) / RE);
+    L.until((s) => s.tas > 120 && s.onGround < 0.5, 5); L.core.auto(L.AUTO.off); L.core.read(); L.hold = true;
+    Object.assign(L.core.s, { lat: (Math.asin(q[2]) * 180) / Math.PI, lon: (Math.atan2(q[1], q[0]) * 180) / Math.PI, alt: w[i + 2] + (a.up ?? 120), gear: 0, throttle: 0.55, tas: a.tas ?? 0, mach: (a.tas ?? 0) / 340, qbar: 0.6 * (a.tas ?? 0) ** 2 }); },
+    before: (L, t) => { if (t > (L.args.cut ?? 4)) L.core.s.throttle = Math.max(0, 0.55 - (t - (L.args.cut ?? 4)) * 4); } },
   // down a street: the craft held as it is just off the runway, at 160 m/s, and towers going by on either side; what nerve reads of them made up here as
   // the core works it out (orbit_nerve.h): the nearest solid thing, m off, the way there, m/s past it; and an act called at each it goes by closely
   street: { seconds: 16, start: (L) => { L.until((s) => s.tas > 158 && s.onGround < 0.5, 5); L.core.auto(L.AUTO.off); L.core.read(); L.hold = true; Object.assign(L.core.s, { gear: 0, throttle: L.args.throttle ?? 0.5 });
