@@ -11,7 +11,7 @@ import { PanelScreens } from './craft-panel.js';
 import { LAMPS } from './craft-shape.js';
 import { START } from './core.js';
 import { add, dot, inSight, length, scale, sub, three } from './frames.js';
-import { coneShape, shake } from './boom-math.js';
+import { shake } from './boom-math.js';
 import { Flyby, Weight, jolt, roughness } from './fx-camera.js';
 import { Beam } from './fx-beam.js';
 import { Crash } from './fx-crash.js';
@@ -242,7 +242,7 @@ export const fx = {
     if (flash || this.flashed) { const l = craft.lamps[3]; l.colour.set(...(flash ? flash.colour : [0, 0, 0])); if (flash) { l.p.set(...flash.p); l.size = flash.size; } }
     this.flashed = Boolean(flash);
     const sunCraft = this.group.worldToLocal(new THREE.Vector3(...sunT).add(this.group.position)).normalize().toArray();
-    p.mist?.update(mist, flow, wind.v, t, eye, sunCraft, day.sun.map((v) => v * 0.31), day.sky.map((v) => v * 0.31), slab, near, { barrier: [coneShape(mach).shock, smooth(0.86, 0.93, mach) * sonic.on ** 0.25, sonic.on], flash });
+    p.mist?.update(mist, flow, wind.v, t, eye, sunCraft, day.sun.map((v) => v * 0.31), day.sky.map((v) => v * 0.31), slab, near, { barrier: [sonic.shock, sonic.formed, sonic.on], flash });
 
     // the small thrusters, valve by valve; in thick air the surfaces have the work
     const free = s.qbar < 900 && s.onGround < 0.5 && !(core.dock && core.dock.docked > 0.5) && s.crashed < 0.5, c = core.craft;

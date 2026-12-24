@@ -131,11 +131,11 @@ test('the Ring\'s low air is damp: a wing at a landing\'s speed draws its first 
 });
 
 test('toward the speed of sound the wing draws ever more out of the air, as Prandtl and Glauert have it, and past it no more', () => {
-  assert.deepEqual(transonic(0), { grown: 1, own: 0, on: 0 });
+  assert.deepEqual(transonic(0), { grown: 1, own: 0, on: 0, shock: -1.5, formed: 0 });
   assert.ok(Math.abs(transonic(0.8).grown - 1 / 0.6) < 1e-12 && transonic(0.6).on === 0);
   let was = 0;
   for (let m = 0; m <= 1; m += 0.01) { const n = transonic(m).grown; assert.ok(n >= was && n < 4.2, `${n} at Mach ${m.toFixed(2)}`); was = n; }
-  assert.deepEqual(transonic(1.03), { grown: 1, own: 0, on: 0 });
+  assert.deepEqual(transonic(1.03), { grown: 1, own: 0, on: 0, shock: -9, formed: 0 });
   // one dynamic pressure and a level wing, low down in damp air and in dry
   const low = { T: 285, p: 97000, damp: 0.75 }, sheet = (mach, air = low, alpha = 0) => leeMist(alpha, 55000, air, null, mach).sheet;
   assert.equal(sheet(0.6), 0, 'level and slower, nothing');
