@@ -2307,7 +2307,7 @@ nose, the ground and the way the craft goes, so whatever it does a person can; a
 a hand on the stick, has the same law under it. Between figures it brings the craft to where the next begins, along one line
 over the field and back, turning at its ends over the top where there is height to gain and underneath where there is height
 to lose. Begun at rest on the runway the craft is loaded light for it, 14 t of propellant; begun in the air it is flown with
-what it has, at the height it is at. Each figure has its name, a sentence and its own numbers as they come, and is watched
+what it has, at the height it is at, back over the field first from up to 15 km away. Each figure has its name, a sentence and its own numbers as they come, and is watched
 from beside the runway with a long lens or from behind the craft; V takes the view. Too high, too fast, across the runway or
 too dry, it is refused and says why; asked again it starts from the runway.
 
@@ -2342,7 +2342,7 @@ points and holds a key or does not, 45 t, 1 to 4 km up:
 | R in the middle of 16 figures, 3.5 to 9 km up | landed on 17C, all 16 |
 | what the bells say against what the craft does, a minute of stick in orbit | the moment to 90 N m in 3.9 million, the push to 1 mm/s²; neither bell over 20.0° off its axis nor faster than 80.0 °/s |
 | the display (`test/test_show.cpp`, 6; `web/test/show.test.mjs`, 5) | nine figures in 248 s, never more than 2.8 km from the middle of the field nor, the take-off past, under 360 m; 8.0 g on the wing at most; then down on 17C at 0.7 m/s. Each held to its name: 101° of attack in the cobra, 358° over the tail, the wings within 9° of level right round, the tail slide from a stand at 172° of attack |
-| the display begun in the air, light to heavy and any way; through six winds; taken over | 9 of 9, within 3.5 km; 6 of 6, within 5.3; at 30 moments, the stick answering at once and the craft brought back from every one |
+| the display begun in the air, light to heavy and any way; through six winds; taken over | 9 of 9, within 3.5 km; 6 of 6, within 4.5; 8 of 8 called from 6 and 13 km away, no figure begun over 2.5 km from the middle; at 30 moments, the stick answering at once and the craft brought back from every one |
 | the coach (`web/test/coach.test.mjs`, 3) | ten things flown on the page's core and each named, once, at 50 frames a second and at 10 |
 
 What it does not do is bring the path round sooner. The craft has to stop on its thrust and start again: 12.4 s to be going
