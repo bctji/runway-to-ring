@@ -14,7 +14,7 @@ import { BALL, BOX, LIFT, NO, PLACE, SOLID, SOLID_FIELDS, USE, WALK, WALK_OUT, W
 import {
   DECK_LEN, DECK_MID, HALF, bulkheadAhead, RF, RIM_R, SEALED, S_RIM, STREET, W, WALK_TIERS, between, bearingName, decked, feltUp, floorPlace, fromDeck, outward,
   ringDirToSite, ringFrame, ringToSite, siteDirToRing, skyWindow, spinward, sunFor, sunReach, sunReachMarched, surfaceAt, turnAboutAxis, viewAxes,
-  walkLines, walkLinesNarrow, walkStatus,
+  firstSteps, walkFew, walkLines, walkLinesNarrow, walkStatus,
 } from '../src/walk-math.js';
 import { DECK, DECK_A, DECK_HALF, DECK_WALL, bulkheads } from '../src/ring-plan.js';
 import { SETTINGS, TIERS } from '../src/quality.js';
@@ -187,6 +187,14 @@ test('words for where the walker is and what the Sun does', () => {
   assert.match(walkLines(o, 1, sun).join('\n'), /SUN .* up, toward .*: shining in · sets in \d+ s/);
   // on a phone: what was just tried (the jump, the ball, the lift) is kept, where the first five lines alone
   // left it off the screen (2026-11-21's play-test); six lines, the spaces closed up
+  // in a laptop's window the few that are looked at, each to its first word: nothing of Coriolis's push to three places
+  const some = walkFew(walkLines(o, 1, sun));
+  assert.deepEqual(some.map((l) => l.split(' ')[0]).filter((w) => ['SPEED', 'CORIOLIS', 'AIR'].includes(w)), []);
+  assert.ok(some[0].startsWith('WALK ') && !/ring turns/.test(some[0]) && /^WEIGHT [\d.]+ g$/.test(some[2]) && some.some((l) => /^SUN /.test(l)), some.join(' | '));
+  // who has just stepped out is told how to walk before how to go back
+  assert.equal(firstSteps('E: up the ladder, back aboard'), 'W A S D: walk · drag: look · Shift: run · E: up the ladder, back aboard');
+  assert.equal(firstSteps('USE: up the ladder', true), 'the stick: walk · drag: look · USE: up the ladder');
+  assert.equal(firstSteps('W A S D: walk · drag or click: look · Shift: run · Space: jump'), 'W A S D: walk · drag or click: look · Shift: run · Space: jump', 'once is enough');
   const narrow = walkLinesNarrow(walkLines(o, 1, sun));
   assert.ok(narrow.length <= 6);
   assert.match(narrow[0], /^WALK T\+01:01 TIME 1× /);

@@ -209,7 +209,7 @@ it has. Any key that does something puts the title away as it does it, and so do
 brakes go.
 
 **Taking the controls teaches the take-off.** From the title the craft stands off its brakes, and the hint under the
-status line, said aloud as it changes, is the next thing to do and no more: hold = for power; at 95 m/s hold S; G; then
+status line, said aloud as it changes, is the next thing to do and no more: hold the = key for power; at 95 m/s hold S; G; then
 fly it, or give it back. Flown by a made-up person who does only what the line says, and 0.3, 0.7 or 1.5 s behind it
 (`front.test.mjs`): off the ground 13.5 to 15.9 s from the start, through 3,000 m within 56 s, and the crew, handed it
 after a minute, goes on to orbit.
