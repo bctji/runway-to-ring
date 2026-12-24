@@ -2888,10 +2888,14 @@ MetaSounds) is compiled here against stand-ins of our own and played in them, fr
 
 `handoff/FIRST_DAY.md` has the steps on Windows, from the zip to the craft climbing out of DFW, with what to expect at
 each and what to do when one fails. `unreal/README.md` says how it is made, what each check shows and cannot show, and
-what was measured. `INVARIANTS.md` has its promises (U1 to U11) and its gaps (UG1 to UG9).
+what was measured. `INVARIANTS.md` has its promises (U1 to U15) and its gaps (UG1 to UG11).
 
 Its tests are `ctest -R unreal`; `-DORBIT_UNREAL=OFF` leaves them out. `node
 flight/orbit/unreal/tools/export-shapes.mjs` writes this page's craft and Ring as glTF files for it.
+
+**The craft alone, for another project.** `node flight/orbit/unreal/tools/package-craft.mjs` makes one zip of it: the shape with its paint baked and its pictures, the core with what
+proves it, a second plugin that is a guest in a project not its own, the ideas in plain words with their numbers, and recorded flights to hold a port against. `handoff/CRAFT_PACKAGE.md`
+says what for, `unreal/README.md` how it is made and what has been checked; `ctest -R unreal.package` unpacks it in an empty folder, builds it and flies it.
 
 ## Build and test
 

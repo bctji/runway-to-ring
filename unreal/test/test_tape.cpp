@@ -264,11 +264,7 @@ void aSkipAheadIsTheSameFlight() {
 // The longest of them: to orbit, docked, let go, down on the deck, off it and to the hold point, each by its key as soon as
 // it can be, at a hundred times. The crews' plans, made again as they fly, come back the same.
 void theCrewsAtTheRingReplay() {
-    // The guard is off here: with it on, on 2026-12-24, the core held a craft that had let go of the port where it was, for as
-    // long as a crew was called to it (INVARIANTS.md, UG9).
-    Options o;
-    o.guard = false;
-    Game g(o);
+    Game g;   // with the guard on, as in any flight: a craft that had let go of the port was once held there by it for good (INVARIANTS.md, UG9)
     g.frame(0.02);
     g.desk->press(Press::Orbit);
     while (g.now().out[OC_PHASE] < OC_PH_ORBIT || g.desk->seat().skipping) g.frame(0.02);
