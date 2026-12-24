@@ -205,6 +205,28 @@ Known gaps:
 - **GN4.** The roofed world is drawn as it was.
 - **GN5.** People walk through one another, and stop for nothing.
 
+### People, anywhere
+
+What `folk.js` promises whoever calls it (README, "People, anywhere"). In `web/test/folk.test.mjs`, but where another file is named; each shown able to fail by the change named, sixteen in all, none unnoticed.
+
+| # | Invariant | Why it holds | Enforced by |
+|---|---|---|---|
+| Y1 | **A foot that bears stays where it was put down**, at any pace, walking or running, and no sole goes 4.5 cm into the ground whatever they do. | The gait's stance is as long as its owner goes in that time; the leg is bent to reach it. | "the foot that bears…", to a nanometre at six paces; fifteen things they do, five people, for a second and a half. Able to fail: a stance that eases; hips too high for the legs. |
+| Y2 | **A runner is off the ground twice a stride, a walker never**, and leans into it. | The share of a stride a foot bears is under a half by the run's own numbers. | "a runner is off the ground…". Able to fail: 55 parts in a hundred; a lean turned round. |
+| Y3 | **A limb is whole at its joints and as long as it is.** | Two lengths and a hinge square to the plane they bend in. | "a limb is whole…", to a thousandth of a millimetre. Able to fail: a hinge that is not square. |
+| Y4 | **A hand is where it is said to be**: before the brow, on the helmet, over the head, on the ground or what there is to hold, on a rung; and never both off a ladder. | Each is a place the arm is bent to reach. | "a hand is where…", "on a ladder…". Able to fail: a shield thirty centimetres low; hands between the rungs. |
+| Y5 | **The head follows what it is given, to 12 degrees, and never right round.** | It is turned by the angles to the point, less the body's own. | "the head follows…". Able to fail: the angle up taken as down. |
+| Y6 | **Nothing jumps**, within what they do or from one thing to the next: no part of them faster than 17 m/s about their feet. | Smooth curves, and a third of a second between two things; a hand goes round its shoulder. | "nothing jumps…". Able to fail: a cut; a hand gone straight through. It found an elbow that turned over in the run. |
+| Y7 | **The same moment has the same people.** | A pose is a function of what it is given; the clothes, of a number. | "nothing jumps…", "every kind has its clothes…". |
+| Y8 | **Put, they are there in that frame; not put, they are gone**, with their shadows and the open hatch, and the shader compiler has nothing to say. | The list is taken afresh each frame. | `folk-page.test.mjs`, at low and at medium. Able to fail: the last list kept; shadows of three parts in a hundred, which the test at first did not see. |
+| Y9 | **A dozen far off are under 8,000 triangles**, and as many for their shadows. | Three finenesses; the last has nothing small. | "a skin's shares are shares…". Able to fail: one fineness for all. |
+
+Known gaps:
+
+- **GY1.** Their shadows fall on a plane, each their own or one for all; a step, a slope and other people do not take them.
+- **GY2.** A foot does not feel the ground it is put on: on a slope it is level, unless `up` leans the whole of them.
+- **GY3.** Not enforced: that they are believed at five metres. That is by eye.
+
 ### The first shot, the hours and the light
 
 What the picture as a whole promises (README, "The hours" and "The first shot, and the crew's"). In `web/test/look.test.mjs`, but where

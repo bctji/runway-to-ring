@@ -212,7 +212,7 @@ export const FACE = /* glsl */ `
     c = mix(c, vec3(0.022, 0.014, 0.01), 0.85 * line(e.y - lid, 0.0013, px) * inEdge(abs(e.x) - 0.0155, 0.001));             // the lashes
     float brow = q.y - 1.6325 - 0.0045 * sin((x - 0.012) * 70.0);
     c = mix(c, mix(vec3(0.02, 0.013, 0.01), c, 0.25), 0.9 * line(brow, 0.003, px) * smoothstep(0.0125, 0.0175, x) * inEdge(x - 0.0495, 0.0035));
-    float m = q.y - 1.5445 + 0.6 * q.x * q.x / 0.023, wide = 1.0 - q.x * q.x / 0.00053;
+    float m = q.y - 1.5445 - 0.14 * q.x * q.x / 0.023, wide = 1.0 - q.x * q.x / 0.00053;
     c = mix(c, c * vec3(1.0, 0.56, 0.54), 0.72 * inEdge(abs(m + 0.0006) - 0.0066 * max(wide, 0.0), px));                         // the lips, and the line between them
     c = mix(c, vec3(0.05, 0.02, 0.016), 0.7 * line(m - 0.0006, 0.001, px) * smoothstep(0.0, 0.25, wide) / (1.0 + px * 500.0));
     c *= 1.0 - 0.6 * inEdge(length(vec2(x - 0.0062, (q.y - 1.5595) * 1.5)) - 0.0022, 0.001 + px);                               // the nostrils

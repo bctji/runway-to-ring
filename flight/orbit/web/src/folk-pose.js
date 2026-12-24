@@ -251,7 +251,7 @@ export function skin({ kit, bones: made, dyes }) {
   for (let i = 0; i < n; i++) {
     const b = Math.floor(made[i] + 0.005), k = clamp((made[i] + 0.005 - b) * 1.03), y = kit.pos[i * 3 + 1], z = kit.pos[i * 3 + 2], dye = dyes[i], left = b === BONE.legL || b === BONE.armL || b === BONE.footL || b === BONE.wandL;
     let a = J.hips, c = J.chest, d = 0, s = 0, r = 0, fly = 0;
-    if (b === BONE.body) { s = smooth(0.94, 1.24, y); if (dye === DYE.top || dye === DYE.coat) fly = 0.22 * smooth(1.05, 0.86, y); }
+    if (b === BONE.body) { s = smooth(0.94, 1.24, y); if (dye === DYE.top) fly = 0.22 * smooth(1.05, 0.86, y); if (dye === DYE.coat) fly = smooth(0.97, 0.5, y); }   // a coat above the waist as below it, or it would part there
     else if (b === BONE.pack) { a = J.chest; }
     else if (b === BONE.head || b === BONE.bun) { a = J.chest; c = J.head; s = dye === DYE.skin && b === BONE.head ? smooth(1.42, 1.51, y) : 1; if (dye === DYE.hair) fly = 0.4 * smooth(1.62, 1.46, y); }
     else if (b === BONE.legL || b === BONE.legR) { a = left ? J.thighL : J.thighR; c = left ? J.shinL : J.shinR; s = k; if (dye === DYE.legs) fly = 0.16 * smooth(0.62, 0.2, y); }
