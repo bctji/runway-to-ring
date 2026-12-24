@@ -186,7 +186,7 @@ function start(ctx, place) {
   document.body.classList.add('walking');
   const use = ctx.hud && ctx.hud.touch ? 'USE' : 'E';
   const words = {
-    [PLACE.hatch]: 'Aboard the Ring: the hub\'s lobby, at three hundredths of a g. The lifts are ahead.', [PLACE.lift]: `In lift 1's car, at the hub. ${use}: ride down.`,
+    [PLACE.hatch]: 'Aboard the Ring: the hub\'s lobby, at three hundredths of a g. Follow the yellow line: the lift\'s door is round the far side.', [PLACE.lift]: `In lift 1's car, at the hub. ${use}: ride down.`,
     [PLACE.floor]: 'On the floor, at one g, by lift 1.', [PLACE.craft]: `Down on the deck, in the open air. The ladder, and ${use}, take you back aboard`,
   };
   say(ctx, words[place]);

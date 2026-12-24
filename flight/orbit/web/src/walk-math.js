@@ -459,6 +459,9 @@ function sunLine(sun) {
   return `SUN    ${where2}: ${shines ? 'shining in' : sun.el < 0 ? 'the ring\'s night' : 'in shade'}${when}`;
 }
 
+// Up against the side of the lift's housing that has no door, the one that is seen from the hatch: all of it a blank wall.
+const atLiftsBack = (o) => { const round = 2 * Math.PI * WALK.lobby, s = o.s - Math.round(o.s / round) * round, half = WALK.car / 2 + WALK.shaftWall; return Math.abs(s) < half + 1.5 && o.c > WALK.liftC - half - 16 && o.c < WALK.liftC; };
+
 // The status line and its hint: where the walker is, and what they can do next. place: the open land's, there.
 export function walkStatus(o, warp = 1, touch = false, place = null) {
   if (outside(o) && !(o.aboard > 0.5)) return openStatus(o, touch, place);
@@ -475,6 +478,7 @@ export function walkStatus(o, warp = 1, touch = false, place = null) {
   let hint;
   if (moving(o)) hint = `holding the rail${warp < 10 ? ` · ${faster}` : ''}`;
   else if (use) hint = use;
+  else if (where === WHERE.hub && atLiftsBack(o)) hint = 'the lift\'s door is on the far side: follow the yellow line round';
   else hint = touch ? 'stick: walk · drag: look · JUMP · RUN' : 'W A S D: walk · drag or click: look · Shift: run · Space: jump';
   return { line, hint };
 }
