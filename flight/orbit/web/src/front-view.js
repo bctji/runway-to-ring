@@ -3,19 +3,22 @@
 // panels, and what the crew cannot do from here is not shown; under a phone's thumbs are the few that matter now. The help
 // is pages of keys over the scene, and the flight waits while it is read. front.js has the rules. MIT.
 
+import { autoland } from './autoland-view.js';
 import { AUTO, PH } from './core.js';
-import { GROUPS, KEYS, SHOWS, lit, offers, thumbs, waitLine } from './front.js';
+import { fd } from './fd-view.js';
+import { BEHIND, GROUPS, KEYS, SHOWS, lit, offers, thumbs, titleEye, waitLine } from './front.js';
 import { coach } from './hud.js';
 import { HELP_PAGES, HELP_TOUCH, HELP_TOUCH_PAGES, helpHtml } from './input.js';
 import { RET_PH, canReturn } from './return-view.js';
 import { HAND_KEYS, tour } from './tour.js';
 
-const SHORT = { Backspace: '⌫', 'Shift-C': '⇧C', Enter: '↵' };   // a key's name, where it must fit on a button
+const SHORT = { Backspace: '⌫', 'Shift-C': '⇧C', 'Shift-G': '⇧G', Enter: '↵' };   // a key's name, where it must fit on a button
 const EVERY_MS = 150;                                            // how often what is shown is looked at again
 
 export const front = {
   name: 'front',
   first: null,      // the title, while it stands
+  eye: null,        // where the title has the eye: { az, el, dist }; null once anyone else has moved it
   waiting: null,    // the time as it ran before the help was opened: { warp }
   count: 0,         // the buttons arranged so far
   shownAt: -1e9,
@@ -29,6 +32,8 @@ export const front = {
       this.touch ? 'The flight waits. A tap puts this away.' : 'The flight waits. Press any of these and it happens; H or Esc goes back.');
     this.help.addEventListener('click', () => this.help.classList.remove('shown'));
     window.addEventListener('keydown', (e) => this.key(ctx, e), true);
+    this.ctx = ctx;
+    this.pressed(ctx.renderer.domElement);
     if (document.body.classList.contains('first')) this.open(ctx, document.getElementById('first'));
     queueMicrotask(() => this.show(ctx));   // the parts after this one add their buttons as they start
   },
@@ -38,16 +43,35 @@ export const front = {
   open(ctx, title) {
     this.first = title;
     title.dataset.ready = '1';
+    const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!still) Object.assign(ctx.input.look, (this.eye = titleEye(ctx.core.s.t, window.innerWidth < window.innerHeight)));
     title.addEventListener('click', (e) => {
       const way = e.target.closest ? e.target.closest('button') : null;
       if (way) { e.stopPropagation(); ctx.input.commands.push(way.dataset.first); }
     });
     if (title.dataset.asked) ctx.input.commands.push(title.dataset.asked);   // chosen while the page loaded
-    // beside it, a drag looks about as ever; a click or a tap that is no drag puts it away
-    const view = ctx.renderer.domElement;
+  },
+
+  // On the view, beside everything, a drag looks about as ever. A click or a tap that is no drag puts the title away, and
+  // brings the panels back.
+  pressed(view) {
     let from = null;
     view.addEventListener('pointerdown', (e) => { from = [e.clientX, e.clientY]; });
-    view.addEventListener('pointerup', (e) => { if (this.first && from && Math.hypot(e.clientX - from[0], e.clientY - from[1]) < 6) this.leave(); from = null; });
+    view.addEventListener('pointerup', (e) => {
+      if (from && Math.hypot(e.clientX - from[0], e.clientY - from[1]) < 6) { this.leave(); this.clear(false); }
+      from = null;
+    });
+  },
+
+  // The view alone: every panel, mark and display put away, and what the page says and the tour tells left. The same key, or a
+  // click on the view, brings them back, and so does anything that has a page of its own to show.
+  clear(on) {
+    if (on === document.body.classList.contains('clear')) return;
+    document.body.classList.toggle('clear', on);
+    // and the gates drawn in the air for a pilot to fly through, on a layer the camera does not see
+    const path = autoland.path || {};
+    for (const aid of [fd.gates, path.lines, path.pad]) if (aid) aid.layers.set(on ? 1 : 0);
+    if (on) this.ctx.say(`The view alone: ${this.touch ? 'a tap on it' : '], or a click on it,'} brings the panels back`);
   },
 
   leave() {
@@ -66,7 +90,8 @@ export const front = {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'Escape') {
       if (this.help.classList.contains('shown')) this.help.classList.remove('shown');
-      else this.leave();
+      else if (this.first) this.leave();
+      else this.clear(false);
       return;
     }
     if (!this.first) return;
@@ -82,17 +107,35 @@ export const front = {
     } else if (e.key.length === 1 && !(e.key === ' ' && at >= 0)) this.typed = true;   // gone with the frame, once its command has been seen
   },
 
+  // The eye goes round with the count while the title stands, and comes home behind the craft in a second or so when it goes.
+  // A drag, a wheel, a start point's own view: whoever else moves it has it.
+  look(ctx) {
+    const look = ctx.input.look, eye = this.eye;
+    if (!eye) return;
+    if (look.az !== eye.az || look.el !== eye.el || look.dist !== eye.dist || ctx.VIEWS[ctx.state.view] !== 'chase') { this.eye = null; return; }
+    if (this.first) this.eye = titleEye(ctx.s.t, window.innerWidth < window.innerHeight);
+    else {
+      const k = Math.exp(-ctx.dt / 0.4), near = Math.abs(eye.az) < 0.003 && Math.abs(eye.dist - BEHIND.dist) < 0.1;
+      this.eye = near ? null : Object.fromEntries(Object.entries(BEHIND).map(([n, to]) => [n, to + (eye[n] - to) * k]));
+      if (near) { Object.assign(look, BEHIND); return; }
+    }
+    Object.assign(look, this.eye);
+  },
+
   command(c) {
     if (this.first) {
       this.mine = c === 'crew';
       this.leave();
     }
     if (c !== 'help') this.help.classList.remove('shown');   // what was read is being done
+    if (c === 'clear') { this.clear(!document.body.classList.contains('clear')); return true; }
+    if (['help', 'scenes', 'challenges', 'pads', 'map', 'reset'].includes(c)) this.clear(false);
     return false;
   },
 
   update(ctx) {
     const s = ctx.s, hands = ctx.input.hands, byHand = Math.round(s.auto) === AUTO.off;
+    this.look(ctx);
     if (this.first) {
       if (this.typed || byHand || Math.round(s.phase) !== PH.hold) this.leave();
       else {
@@ -174,11 +217,10 @@ export const front = {
     const waits = Math.round(s.auto) === AUTO.return && ret && [RET_PH.wait, RET_PH.depart].includes(Math.round(ret.phase));
     const offered = offers(s, { dock, deck, home: !!ret && canReturn(s, ret, deck).ok, skips: !!waits,
       stepOut: !!deck && deck.onDeck > 0.5 && Math.round(s.auto) === AUTO.off && !!ctx.core.ringAir && ctx.core.ringAir.open > 0.5, walking: !!(ctx.walk && ctx.walk.v.on) });
-    const on = lit(s, hands, { dock, skipping }), five = thumbs(s, offered, { deck, hands, there: (c) => this.there.has(c) });
+    const on = lit(s, hands, { dock, skipping }), five = thumbs(s, offered, { deck, hands, there: (c) => this.there.has(c), again: !!(ctx.replay && ctx.replay.button && !ctx.replay.button.hidden) });
     for (const b of all) {
       const c = b.dataset.cmd, at = c === 'more' ? five.length : five.indexOf(c);
-      const hide = GROUPS.crew.includes(c) && !offered.has(c);
-      if (b.hidden !== hide) b.hidden = hide;
+      if (GROUPS.crew.includes(c) && b.hidden === offered.has(c)) b.hidden = !offered.has(c);   // the others are their own parts' to hide
       if (SHOWS.includes(c) && b.getAttribute('aria-pressed') !== String(on.has(c))) b.setAttribute('aria-pressed', String(on.has(c)));
       if (b.classList.contains('quick') !== at >= 0) b.classList.toggle('quick', at >= 0);
       if (at >= 0 && b.dataset.at !== String(at)) { b.dataset.at = String(at); b.style.setProperty('--at', at); }

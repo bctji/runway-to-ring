@@ -89,7 +89,15 @@ enum { OC_AUTO_OFF = 0, OC_AUTO_CREW = 1, OC_AUTO_APPROACH = 2, OC_AUTO_RETURN =
 /* The open Ring's yokes (orbit_ring_air.h). With no roof for a spoke to end in, each ends in a beam across the
    band, from rim wall to rim wall: from OC_YOKE_R0_M to OC_YOKE_R1_M from the axis, so that its underside is
    where the roof was, 300 m over the floor, and OC_YOKE_HALF_M each way along the arc from the spoke's middle.
-   In the roofed world there are none. */
+   In the roofed world there are none. And off the flight deck's sector, where its rim walls' inner faces are open to a
+   craft, they are OC_RING_WALL_M thick, with OC_TERRACES planted steps at their feet inside, each OC_TERRACE_TALL_M
+   high and OC_TERRACE_WIDE_M wide, as the page draws them: the land between is OC_RING_LAND_M each way from the
+   Ring's plane. */
+#define OC_RING_WALL_M 30.0
+#define OC_TERRACES 3
+#define OC_TERRACE_TALL_M 8.0
+#define OC_TERRACE_WIDE_M 12.0
+#define OC_RING_LAND_M (OC_RING_WIDTH_M / 2 - OC_RING_WALL_M - OC_TERRACES * OC_TERRACE_WIDE_M)   /* 434 */
 #define OC_YOKE_R0_M 4660.0
 #define OC_YOKE_R1_M 4700.0
 #define OC_YOKE_HALF_M 35.0

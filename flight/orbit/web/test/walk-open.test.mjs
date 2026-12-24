@@ -15,7 +15,9 @@ import { DECK } from '../src/ring-plan.js';
 import { BALL, BOX, NO, PLACE, USE, WALK, WHERE, WalkCore } from '../src/walk-core.js';
 import { LandTeller, TILE_C, TILE_S, solidsOf, tileOf } from '../src/walk-land.js';
 import { DECK_MID, G0, RF, S_RIM, W, airWords, earthPath, inHall, openPlace, overFloor, screenPose, surfaceOn, throwSpeed, walkLines, walkStatus, wayOut, wrapPi } from '../src/walk-math.js';
-import { HALL, PAINT, STUFF, lamps, onTheFloor, yard } from '../src/walk-yard-parts.js';
+import { HALL, PAINT, STUFF, TUBE, lamps, liftTube, onTheFloor, yard } from '../src/walk-yard-parts.js';
+import { LIFT_C, heightAt, placeAt } from '../src/ring-land.js';
+import { OpenSolids } from '../src/ground-solid.js';
 
 const here = dirname(fileURLToPath(import.meta.url)), require = createRequire(import.meta.url);
 const built = resolve(process.env.ORBIT_CORE || join(here, '..', '..', 'build-wasm', 'orbit_core.js'));
@@ -160,6 +162,30 @@ test('the deck\'s paint, laid flat a span at a time for the air, is laid on the 
   assert.equal(onTheFloor(new Array(30).fill(1), null, 24), null, 'a lamp is not paint');
 });
 
+test('the gates open on the land\'s own footpaths, and each lift onto level ground with nothing in its door', { skip }, async () => {
+  const s0 = DECK_MID - DECK.arc / 2, s1 = DECK_MID + DECK.arc / 2, plan = new OpenSolids();
+  for (const [s, out, gates] of [[s0, -1, [WALK.gateA0, WALK.gateA1]], [s1, 1, [WALK.gateB0, WALK.gateB1]]]) {
+    for (const c of gates) {
+      const way = [2, 5, 8].map((d) => [-3, 0, 3].map((x) => placeAt(s + out * d, c + x).path)).flat();
+      assert.ok(way.some((p) => p === 'walk'), `the gate at s ${s.toFixed(0)}, c ${c} opens on ${way}`);
+    }
+    for (const c of [gates[0], 0, gates[1]]) for (let d = 1; d < 6; d++) near(heightAt(s + out * d, c), 0, 0.05, `the ground ${d} m out of the gate at c ${c}`);
+  }
+  assert.equal(LIFT_C, WALK.liftC);
+  for (let k = 0; k < RING.spokes; k++) {
+    const s = (k * S_RIM) / RING.spokes, step = Math.max(...[...Array(13).keys()].map((i) => Math.max(...[...Array(9).keys()].map((j) => Math.abs(heightAt(s - 12 + i * 2, LIFT_C - 4 + j * 2))))));
+    assert.ok(step < 0.05, `lift ${k + 1} comes down onto ground ${step.toFixed(2)} m off the level`);
+    const door = { s, c: LIFT_C + TUBE.half + 1.2 }, inWay = plan.solids(s - 4, s + 4).filter((q) => q.kind !== 'bridge' && Math.abs(wrapPi((q.s - door.s) / RF) * RF) < 1 + (q.r || Math.max(q.l, q.w) / 2) && Math.abs(q.c - door.c) < 1.2 + (q.r || Math.max(q.l, q.w) / 2) && q.h1 > WALK.step);
+    assert.deepEqual(inWay, [], `before lift ${k + 1}'s door`);
+  }
+  // and the tube its car runs in stands where the core has its walls, to under the hub, its door's way clear
+  const p = liftTube(), H = TUBE.half, xs = [], ys = [], zs = [];
+  for (let i = 0; i < p.n; i++) { xs.push(p.at[i * 3]); ys.push(p.at[i * 3 + 1]); zs.push(p.at[i * 3 + 2]); }
+  near(H, WALK.car / 2 + WALK.shaftWall, 1e-12, 'half its width');
+  assert.ok(Math.max(...xs) < H + 0.2 && Math.min(...xs) > -H - 0.2 && Math.max(...zs) < H + 0.2 && Math.min(...zs) > -H - 0.2 && Math.min(...ys) === 0 && Math.abs(Math.max(...ys) - (RF - RING.hub)) < 1e-9);
+  for (let i = 0; i < p.n; i++) assert.ok(!(ys[i] > 0.1 && ys[i] < WALK.doorTall && zs[i] > H - 0.5 && Math.abs(xs[i]) < WALK.door / 2), 'something across the lift\'s door');
+});
+
 test('the pads\' lamps are let into the plates where the flight sees them, no higher than a hand', () => {
   const at = [], n = 16, th = DECK_MID / RF;
   for (let k = 0; k < n; k++) { const a = (k / n) * 2 * Math.PI, p = overFloor(th, 24 * Math.cos(a), 24 * Math.sin(a), 0.2); at.push({ x: p[0], y: p[1], z: p[2], tint: [0, 1, 0] }); }
@@ -202,7 +228,7 @@ test('the page says why it will not let somebody out, and where it will', { skip
   assert.match(words(open, { settling: true }).say, /crew/);
   const c = new Core(await require(built)());
   c.reset();
-  assert.match(wayOut({ refusal: new WalkCore(c.m).refusal(PLACE.craft), docked: false }).say, /docked at the hub, or standing on the open Ring/);
+  assert.match(wayOut({ refusal: new WalkCore(c.m).refusal(PLACE.craft), docked: false }).say, /dock there first.*on a pad of the open Ring/);
   assert.match(wayOut({ refusal: NO.drive, docked: false }).say, /drive is lit.*\(X\)/);
   assert.match(wayOut({ refusal: NO.drive, docked: false, touch: true }).say, /THR/);
   assert.deepEqual(wayOut({ refusal: NO.craft, docked: true }), { place: PLACE.hatch }, 'docked, the hub\'s own way in');
@@ -350,7 +376,7 @@ test('the words for a place in the open: the deck\'s own, the land\'s from its p
   assert.equal(surfaceOn(land, { kind: 'town', path: 'trail' }), 'gravel');
   assert.equal(airWords(w.o), '');
   assert.match(airWords({ breath: 0.9, pressure: 60000 }), /Thin air/);
-  assert.match(airWords({ breath: 0.3, pressure: 60000 }), /go down/);
+  assert.match(airWords({ breath: 0.3, pressure: 60000 }), /hands will not take you higher/);
   assert.match(airWords({ breath: 0, pressure: 9000 }), /bringing you down/);
   const lines = walkLines(w.o, 1, null, null);
   assert.ok(lines.some((l) => /^AIR .*kPa/.test(l)) && lines.some((l) => /^CRAFT /.test(l)), lines.join('\n'));

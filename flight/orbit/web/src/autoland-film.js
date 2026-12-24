@@ -20,10 +20,10 @@ const CSS = `
 @media (max-width: 560px) { #al-film .foot { gap: 9px; padding: 0 14px; } #al-film .foot em { font-size: 11px; } }
 body.replay #al-film { opacity: 1; visibility: visible; transition: opacity 0.35s; pointer-events: auto; }
 body.replay :is(#top, #readouts, #buttons, #touch, #say, #autoland-panel, #deck-approach, #fpm, #target, #help, #tour-caption, #al-pad, #al-way, #al-fd) { display: none !important; }
-#btn-replay { position: absolute; right: 12px; bottom: 9px; padding: 6px 12px; border-radius: 6px; border: 1px solid rgba(255, 122, 217, 0.6); background: rgba(255, 122, 217, 0.12); color: #ffd9f3; font: 600 11px/1 var(--sans); letter-spacing: 0.08em;
+#btn-film { position: absolute; right: 12px; bottom: 9px; padding: 6px 12px; border-radius: 6px; border: 1px solid rgba(255, 122, 217, 0.6); background: rgba(255, 122, 217, 0.12); color: #ffd9f3; font: 600 11px/1 var(--sans); letter-spacing: 0.08em;
   cursor: pointer; pointer-events: auto; display: none; }
-#btn-replay:hover { background: rgba(255, 122, 217, 0.24); }
-#btn-replay:focus-visible { outline: 2px solid var(--vector); outline-offset: 2px; }
+#btn-film:hover { background: rgba(255, 122, 217, 0.24); }
+#btn-film:focus-visible { outline: 2px solid var(--vector); outline-offset: 2px; }
 `;
 
 export class Film {
@@ -46,9 +46,9 @@ export class Film {
     [this.bar, this.name, this.hint] = ['.bar', 'span', 'em'].map((q) => this.el.querySelector(q));
     this.hint.textContent = this.touch ? 'a tap: back' : 'V: the next camera · any key: back';
     this.button = document.createElement('button');
-    Object.assign(this.button, { type: 'button', id: 'btn-replay', textContent: 'REPLAY', title: 'The landing again, from the bridge, the wing, a gate and the pad (Shift-V)' });
-    this.button.dataset.cmd = 'replay';
-    this.button.addEventListener('click', (e) => { ctx.input.commands.push('replay'); e.stopPropagation(); });
+    Object.assign(this.button, { type: 'button', id: 'btn-film', textContent: 'REPLAY', title: 'The landing again, from the bridge, the wing, a gate and the pad (Shift-V)' });
+    this.button.dataset.cmd = 'film';
+    this.button.addEventListener('click', (e) => { ctx.input.commands.push('film'); e.stopPropagation(); });
     card.appendChild(this.button);
     this.el.addEventListener('pointerdown', (e) => { if (this.on) { this.end(ctx); e.stopPropagation(); } });
     window.addEventListener('keydown', (e) => { if (this.on && !e.repeat && (e.key === 'Escape' || HAND_KEYS.has(e.key.length === 1 ? e.key.toLowerCase() : e.key))) this.end(ctx); });

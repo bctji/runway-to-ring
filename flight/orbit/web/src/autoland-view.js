@@ -96,7 +96,8 @@ export const autoland = {
   },
 
   command(c, ctx) {
-    if (c === 'replay') {
+    // The film of an approach into the open Ring, by five cameras; any landing at all is shown again by the page's replay ([, replay-view.js).
+    if (c === 'film') {
       if (!this.film.start(ctx)) ctx.say('Nothing to show again yet: it keeps the last landing by the approach into the open Ring');
       return true;
     }

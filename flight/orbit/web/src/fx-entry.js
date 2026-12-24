@@ -34,7 +34,7 @@ const FRAG = /* glsl */ `
   ${RAY}
   ${SPAN_AT}
   uniform vec3 uFlow, uHot, uRim;
-  uniform float uStrength, uFar;
+  uniform float uStrength, uFar, uAboard;   // uAboard: 1 for an eye in the cockpit
   // The craft as a slab, near enough for its glow: how far out of it q is, and the way out.
   vec4 offCraft(vec3 q) {
     float s = spanAt(clamp(q.x, -15.4, 15.99)), side = abs(q.z) - s, fore = q.x - 15.9, aft = -15.4 - q.x;
@@ -46,7 +46,7 @@ const FRAG = /* glsl */ `
   }
   void main() {
     vec3 o = vEye, d = normalize(vHere - o);
-    float up = max(uFlow.y, 0.12), t0 = 0.0, t1 = toCraft(), start = speck();
+    float up = max(uFlow.y, 0.12), t0 = uClear, t1 = toCraft(), start = speck();
     // the ray in the carried axes, where it is a straight line too: cut to the hull
     float b0 = (o.y + 0.5) / up, b1 = d.y / up;
     vec2 p0 = o.xz - uFlow.xz * b0, p1 = d.xz - uFlow.xz * b1;
@@ -70,11 +70,14 @@ const FRAG = /* glsl */ `
       vec4 off = offCraft(q);
       float dt = clamp(off.w * 0.62, 0.26, 5.0) * (i == 0 ? 0.35 + 0.65 * start : 1.0), past = max(0.0, -15.4 - q.x);
       float square_ = clamp((0.22 - dot(off.xyz, uFlow)) / 1.22, 0.0, 1.0), stand = 0.42 + 0.042 * (16.0 - max(q.x, -16.0));
-      float close_ = exp(-off.w / (stand * 0.42)), shock = exp(-pow((off.w - stand) / (0.34 * stand), 2.0));
-      float layer = (close_ + 0.34 * shock) * square_ * square_ * exp(-past / 5.0) * (1.0 + 2.2 * smoothstep(10.5, 16.0, q.x));
-      sum += (uHot * layer * (1.0 + 0.6 * layer) + uRim * layer * 0.55) * min(dt, to - t);
+      float close_ = exp(-off.w / (stand * 0.42)), shock = exp(-sq((off.w - stand) / (0.34 * stand)));
+      // fiercest and thinnest at the nose, fading back along the belly; past the tail it is torn off into the wake
+      float ahead = smoothstep(-15.0, 16.0, q.x), lick = 0.80 + 0.9 * (textureLod(uNoise, vec3(q.x * 0.045 + uClock * 1.7, q.z * 0.11, off.w * 0.2), 0.0).r - 0.5);
+      float layer = (close_ + 0.34 * shock) * square_ * square_ * exp(-past / 3.2) * lick * (0.55 + 0.75 * ahead + 1.7 * smoothstep(10.5, 16.0, q.x));
+      sum += (uHot * layer * (1.0 + 0.9 * layer) + uRim * layer * 0.75) * min(dt, to - t);
       t += dt;
     }
+    vec3 near_ = sum;
     // what streams away behind: two sheets from the edges, dark between them close behind the craft, that meet some way
     // back; torn along their length
     from = t0; to = t1;
@@ -85,21 +88,38 @@ const FRAG = /* glsl */ `
       for (int i = 0; i < WAKE; i++, t += dt) {
         float back = b0 + b1 * t;
         vec2 p = p0 + p1 * t;
-        float edge = min(min(spanAt(p.x) - abs(p.y), (p.x + 15.6) * up), 16.0 - p.x), draw_ = 0.105 * back;
+        float edge = min(min(spanAt(p.x) - sqrt(p.y * p.y + 0.4), (p.x + 15.6) * up), 16.0 - p.x), draw_ = 0.105 * back;
         vec3 along = vec3(back * 0.0060 + p.x * uFlow.x * 0.006 - run, p.x * 0.030, p.y * 0.046);
         #if WAKE > 8
           float ribs = smoothstep(0.32, 0.80, textureLod(uNoise, along, 0.0).r * 0.75 + textureLod(uNoise, along * vec3(2.1, 2.2, 1.9), 0.0).r * 0.35);
         #else
           float ribs = smoothstep(0.30, 0.72, textureLod(uNoise, along * 1.3, 0.0).r);
         #endif
-        float sheet = exp(-pow((edge - draw_) / (0.40 + 0.05 * back), 2.0));
+        float sheet = exp(-sq((edge - draw_) / (0.85 + 0.06 * back)));
         float middle = smoothstep(draw_ - 0.5, draw_ + 5.0, edge) * smoothstep(14.0, 40.0, back) * 0.42;
-        float wake = (sheet * (0.30 + 0.30 * smoothstep(0.0, 16.0, back)) + middle) * ribs * exp(-back / 30.0) * smoothstep(3.0, 13.0, back + 5.0 * sheet) * smoothstep(uFar, uFar - 16.0, back);
-        sum += (uRim + uHot * 0.9 * exp(-back / 9.0)) * wake * dt;
+        // it leaves the edges as the layer's own fire, thins as it is drawn out, and gathers again where the sheets meet
+        float root = 0.8 * exp(-back / 5.0) * smoothstep(-0.2, 1.8, back);
+        float wake = (sheet * (0.34 + root) + middle) * ribs * exp(-back / 26.0) * (1.0 - smoothstep(uFar - 16.0, uFar, back));
+        #if WAKE > 8
+          // sparks: shreds of the hot layer, quick and thin, each gone in a few lengths
+          float spark = textureLod(uNoise, vec3(back * 0.012 - uClock * 2.9, p.x * 0.17, p.y * 0.19), 0.0).g * textureLod(uNoise, vec3(back * 0.009 - uClock * 2.4, p.y * 0.12, p.x * 0.14), 0.0).r;
+          wake += 2.0 * pow(smoothstep(0.34, 0.62, spark), 1.5) * (sheet + 0.6 * middle) * exp(-back / 20.0);
+        #endif
+        if (uAboard > 0.5) {
+          // from the seat it is close overhead: threads of it no wider than a hand, racing back, that gather and break
+          float fine = textureLod(uNoise, vec3(back * 0.011 - uClock * 2.3, p.x * 0.16, p.y * 0.19), 0.0).g * textureLod(uNoise, vec3(back * 0.017 - uClock * 3.1, p.y * 0.41, p.x * 0.33), 0.0).g;
+          wake *= 0.03 + 6.5 * pow(smoothstep(0.16, 0.50, fine), 1.6);
+        }
+        sum += (uRim * vec3(1.0, 1.0 - 0.55 * smoothstep(4.0, 34.0, back), 1.0 - 0.7 * smoothstep(4.0, 34.0, back)) + uHot * 1.1 * exp(-back / 6.5)) * wake * dt;   // yellow, orange, deep red
       }
     }
-    float quiver = 1.0 + 0.10 * (texture(uNoise, vec3(uClock * 0.9, 0.3, uClock * 0.37)).r - 0.5);
-    gl_FragColor = vec4(sum * uStrength * quiver, 1.0);
+    // the sheet on the near side lies between the eye and the craft: thinned there, so that the craft stands dark in its fire (chosen)
+    if (uAboard < 0.5 && toCraft() < 1e8) sum = near_ * 0.75 + (sum - near_) * 0.22;
+    float quiver = 1.0 + 0.10 * (textureLod(uNoise, vec3(uClock * 0.9, 0.3, uClock * 0.37), 0.0).r - 0.5);
+    // and now and then a flash: the wake behind lighting up at once, a few times a second, never twice alike
+    if (uAboard > 0.5) quiver *= 0.72 + 1.5 * smoothstep(0.60, 0.80, textureLod(uNoise, vec3(uClock * 0.41, 0.71, uClock * 0.23), 0.0).g);
+    sum *= uStrength * quiver;
+    gl_FragColor = vec4(sum, 1.0 - exp(-0.30 * dot(sum, vec3(0.5, 0.4, 0.1))));   // and what is behind the thick of it is hidden
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`;
@@ -123,16 +143,17 @@ export class Sheath {
   constructor(steps, depth) {
     this.uniforms = {
       ...depth.uniforms, uNoise: { value: noiseBlock() }, uClock: { value: 0 }, uFar: { value: 40 },
-      uFlow: { value: new THREE.Vector3(-1, 0, 0) }, uHot: { value: new THREE.Vector3() }, uRim: { value: new THREE.Vector3() }, uStrength: { value: 0 },
+      uFlow: { value: new THREE.Vector3(-1, 0, 0) }, uHot: { value: new THREE.Vector3() }, uRim: { value: new THREE.Vector3() }, uStrength: { value: 0 }, uAboard: { value: 0 },
     };
-    this.volume = new Volume(prism(), { vertexShader: VERT, fragmentShader: FRAG, uniforms: this.uniforms, defines: steps < 10 ? { LAYER: 4, WAKE: 4 } : { LAYER: Math.min(18, Math.round(steps * 0.8) + 2), WAKE: Math.min(24, Math.round(steps * 1.15) + 1) }, order: 4 });
+    this.volume = new Volume(prism(), { vertexShader: VERT, fragmentShader: FRAG, uniforms: this.uniforms, defines: steps < 10 ? { LAYER: 4, WAKE: 4 } : { LAYER: Math.min(18, Math.round(steps * 0.8) + 2), WAKE: Math.min(30, Math.round(steps * 1.5) + 1) }, blending: THREE.CustomBlending, order: 4 });
+    for (const m of [this.volume.outside, this.volume.inside]) Object.assign(m, { blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
     this.mesh = this.volume.mesh;
     this.reach = steps < 10 ? 0.55 : 1;
   }
 
   // glow: sheath's; flow: the air's way past the craft, the craft's frame; eye: in that frame; near: how close to the
-  // eye the picture starts, m.
-  update(glow, flow, clock, eye, near = 1) {
+  // eye the picture starts, m; aboard: whether it is in the cockpit.
+  update(glow, flow, clock, eye, near = 1, aboard = false) {
     this.mesh.visible = glow.strength > 0.004;
     if (!this.mesh.visible) return;
     const u = this.uniforms, far = (14 + 44 * glow.strength) * this.reach, up = Math.max(flow[1], 0.12), back = (eye[1] + 0.5) / up;   // far: how far back the wake is drawn
@@ -140,9 +161,10 @@ export class Sheath {
     u.uFar.value = far;
     u.uFlow.value.set(...flow);
     u.uClock.value = clock % 1000;
-    u.uHot.value.set(...glow.core).multiplyScalar(2.0);
-    u.uRim.value.set(...glow.edge).multiplyScalar(0.85);
+    u.uHot.value.set(...glow.core).multiplyScalar(4.6);
+    u.uRim.value.set(...glow.edge).multiplyScalar(1.9);
     u.uStrength.value = glow.strength;
+    u.uAboard.value = aboard ? 1 : 0;
     this.volume.within(back > AHEAD - near / up && back < far + near / up && HULL.every(([a, b, c]) => a * x + b * z < c + 1.6 * near));
   }
 

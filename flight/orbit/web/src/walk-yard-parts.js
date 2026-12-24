@@ -423,7 +423,7 @@ export function endWall(boxes, end) {
     P.box(at - out * half - 0.02, at - out * half + 0.02, b.c0, b.c1, 0.0, 0.22, { stuff: STUFF.paint, tint: YELLOW, own: 1, ao: 0.9 }, out > 0 ? 's' : 'S');   // on the deck's side, the deck's warning along its foot
   }
   const steel = { stuff: STUFF.steel, tint: [0.1, 0.17, 0.2], ao: [0.8, 1] }, words = { stuff: STUFF.paint, tint: WHITE, ao: 1 };
-  const gates = [-WALK.gateC, 0, WALK.gateC];
+  const gates = end < 0 ? [WALK.gateA0, 0, WALK.gateA1] : [WALK.gateB0, 0, WALK.gateB1];
   gates.forEach((c, k) => {
     for (const side of [-1, 1]) {   // a post each side, a lamp on it
       const p = c + side * (WALK.gate / 2 + 0.16);
@@ -432,7 +432,7 @@ export function endWall(boxes, end) {
     }
     P.box(at - 0.12, at + 0.12, c - WALK.gate / 2, c + WALK.gate / 2, 3.0, 3.62, steel, 'sSud');
     // the way each side leads
-    const name = ['GATE 1', 'GATE 2', 'GATE 3'][k], size = 0.32, toLand = `${name}  THE LAND`, toDeck = `${name}  FLIGHT DECK`;
+    const name = `GATE ${(end < 0 ? 1 : 4) + k}`, size = 0.32, toLand = `${name}  THE LAND`, toDeck = `${name}  FLIGHT DECK`;
     const lay = (text, dir) => { const l = wordsLong(text, size); P.letters(text, [at + dir * 0.125, c + (dir > 0 ? 1 : -1) * (l / 2), 3.15], [0, dir > 0 ? -1 : 1, 0], [0, 0, 1], size, words); };
     lay(toLand, -out);
     lay(toDeck, out);
@@ -468,6 +468,41 @@ export function onTheFloor(at, uv, indices) {
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = first + j * (nu + 1) + i, d = a + nu + 1; out.index.push(a, d, a + 1, d, d + 1, a + 1); }
   }
   return out;
+}
+
+// ---- a lift's tube -------------------------------------------------------------------------------
+
+// In the open Ring, where there is no roof for it to come through: four posts and the frames that hold them, from a cage
+// round the station on the land, past the yoke's end and along the spoke to under the hub, the car running inside. As the
+// core has it: a square of a car and a wall each way about (its spoke's line, OC_WALK_LIFT_C_M), its door toward +c. It
+// stands square, not on the floor's curve: its axes are the station's.
+export const TUBE = { half: WALK.car / 2 + WALK.shaftWall, top: RF - RING.hub, cage: WALK.carTall + WALK.shaftWall };
+export function liftTube() {
+  const P = new Part('tube', 0, WALK.liftC), H = TUBE.half, post = 0.13, steel = { stuff: STUFF.steel, tint: [0.44, 0.47, 0.48], ao: 1 }, dark = { ...steel, tint: [0.10, 0.17, 0.20] };
+  P.local = (s, c, h) => [s, h, c - WALK.liftC];
+  const C = WALK.liftC, bar = (s0, s1, c0, c1, h0, h1, look = steel) => {   // a box, uncut: the tube is straight
+    const v = (s, c, h) => P.local(s, c, h), add = (a, b, c, d, n) => { const f = P.n; for (const [q, u, w] of [[a, 0, 0], [b, 1, 0], [c, 1, 1], [d, 0, 1]]) P.vertex(v(...q), n, u, w, look, 1); P.index.push(f, f + 1, f + 2, f, f + 2, f + 3); };
+    add([s0, c0, h0], [s0, c1, h0], [s0, c1, h1], [s0, c0, h1], [-1, 0, 0]);
+    add([s1, c1, h0], [s1, c0, h0], [s1, c0, h1], [s1, c1, h1], [1, 0, 0]);
+    add([s1, c0, h0], [s0, c0, h0], [s0, c0, h1], [s1, c0, h1], [0, 0, -1]);
+    add([s0, c1, h0], [s1, c1, h0], [s1, c1, h1], [s0, c1, h1], [0, 0, 1]);
+    if (h1 - h0 < 1) { add([s0, c0, h1], [s0, c1, h1], [s1, c1, h1], [s1, c0, h1], [0, 1, 0]); add([s0, c0, h0], [s1, c0, h0], [s1, c1, h0], [s0, c1, h0], [0, -1, 0]); }
+  };
+  for (const x of [-1, 1]) for (const z of [-1, 1]) for (let h = 0; h < TUBE.top; h += 500) bar(x * H - post, x * H + post, C + z * H - post, C + z * H + post, h, Math.min(TUBE.top, h + 500));
+  const frame = (h, thick, look) => {
+    for (const z of [-1, 1]) bar(-H, H, C + z * H - thick, C + z * H + thick, h - thick, h + thick, look);
+    for (const x of [-1, 1]) bar(x * H - thick, x * H + thick, C - H, C + H, h - thick, h + thick, look);
+  };
+  for (let h = 12.5, i = 1; h < TUBE.top - 5; h += h < 330 ? 12.5 : 25, i++) {
+    frame(h, 0.1);
+    if (i % 4 === 0) bar(-0.35, 0.35, C - H - 0.16, C - H - 0.1, h - 0.12, h + 0.12, { stuff: STUFF.lamp, tint: WARM, ao: 1 });
+  }
+  // the cage at its foot: rails close enough to be a wall, on the three sides with no door; a lintel and jambs on the fourth
+  frame(TUBE.cage, 0.16, dark);
+  for (let h = 0.25; h < TUBE.cage - 0.2; h += 0.42) { bar(-H, H, C - H - 0.03, C - H + 0.03, h - 0.025, h + 0.025); for (const x of [-1, 1]) bar(x * H - 0.03, x * H + 0.03, C - H, C + H, h - 0.025, h + 0.025); }
+  for (let k = 1; k < 4; k++) { const q = -H + (2 * H * k) / 4; bar(q - 0.03, q + 0.03, C - H - 0.04, C - H + 0.04, 0, TUBE.cage); for (const x of [-1, 1]) bar(x * H - 0.04, x * H + 0.04, C + q - 0.03, C + q + 0.03, 0, TUBE.cage); }
+  for (const x of [-1, 1]) for (let h = 0.25; h < TUBE.cage - 0.2; h += 0.42) bar(x > 0 ? WALK.door / 2 + 0.12 : -H, x > 0 ? H : -WALK.door / 2 - 0.12, C + H - 0.03, C + H + 0.03, h - 0.025, h + 0.025);
+  return P;
 }
 
 // ---- the lamps let into the deck -----------------------------------------------------------------

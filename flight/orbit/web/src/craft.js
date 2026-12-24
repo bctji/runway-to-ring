@@ -99,14 +99,14 @@ const V = (a) => new THREE.Vector3(a[0], a[1], a[2]);
 export class Craft {
   constructor(quality = null) {
     this.group = new THREE.Group();
-    this.shared = { uTime: { value: 0 }, uPixelRatio: { value: 1 }, uDaylight: { value: 1 } };
+    this.shared = { uTime: { value: 0 }, uPixelRatio: { value: 1 }, uDaylight: { value: 1 } };   // fx.js turns the lamps up when it is dark
     this.envMap = null;
     this.state = { ...REST };
     this.plumes = [];   // the drive's plumes are fx.js's
     this.swivels = true;   // it has its own swivelling ducts, jets and probe: deck-view.js and dock-view.js need add none
     // light thrown on the craft from its own frame: place, size of the source, colour times power (W/sr-like, chosen
     // against the scene's Sun of 3.2); fx.js sets them each frame
-    this.lamps = Array.from({ length: 4 }, () => ({ p: new THREE.Vector3(), size: 1, colour: new THREE.Vector3() }));
+    this.lamps = Array.from({ length: 6 }, () => ({ p: new THREE.Vector3(), size: 1, colour: new THREE.Vector3() }));
     this.flow = new THREE.Vector3(0, -1, 0);   // the way the entry's air comes from, the craft's frame
     this.setQuality(quality || { craft: { detail: 1 }, anisotropy: 8 });
   }
@@ -118,7 +118,7 @@ export class Craft {
     this.body.name = 'craft.body';
     this.group.add(this.body);
     const built = buildCraft(q.detail ?? 1);
-    const skin = craftMaterial(q.detail ?? 1), glass = glassMaterial();
+    const skin = craftMaterial(q.detail ?? 1), glass = glassMaterial(skin.uniforms);
     this.uniforms = skin.uniforms;
     this.materials.push(skin.material, glass);
     this.textures.push(...skin.textures);
@@ -142,8 +142,9 @@ export class Craft {
     this.body.add(mesh, this.glass);
     this.owned.push(mesh, this.glass);
 
-    // the shade under it; where the tier has a shadow map the Sun's is the map's, and only the sky's is drawn
-    this.mapped = quality.shadowMap > 0;
+    // the shade under it; where the tier's shadow map is large enough for the ground too, the Sun's is the map's, and only the
+    // sky's is drawn (main.js, setShadows)
+    this.mapped = quality.shadowMap >= 2048;
     const plan = planTexture(), shade = shadeMaterial(plan);
     this.textures.push(plan);
     this.materials.push(shade);
@@ -156,7 +157,7 @@ export class Craft {
 
     const lightM = lightsMaterial(this.shared);
     this.materials.push(lightM);
-    this.navLights = lightPoints(navLights().map((l) => ({ ...l, size: 2.4 })), lightM);
+    this.navLights = lightPoints(navLights().map((l) => ({ ...l, size: 1.7, night: true })), lightM);
     this.group.add(this.navLights);
     this.owned.push(this.navLights);
 
