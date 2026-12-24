@@ -534,7 +534,7 @@ double past(const Ride& from, const Ride& to, const Sky& a, double dt, double go
         if (a.town >= 0) room = clearOfTowers(a.town, {placeOf(a, at), wayOf(a, rot(q, {1, 0, 0})), wayOf(a, rot(q, {0, 1, 0})), wayOf(a, rot(q, {0, 0, 1}))}, most);
         if (a.hills) {
             const double middle = at.z - hillUnder(a, at, later + t) + under(irot(q, V3{0, 0, 1}), a.gear, a.water);
-            room = std::fmin(room, middle < BESIDE ? clearOfHill(a, at, q, later + t, middle) : middle);
+            room = std::fmin(room, middle < BESIDE && !a.water ? clearOfHill(a, at, q, later + t, middle) : middle);   // what the water keeps clear of has the craft's length in it (sea.h, seaKeptAt)
         }
         least = std::fmin(least, room - DOUBT * (gone + swift * t));
         if (t >= dt) return least;
@@ -621,7 +621,7 @@ Look lookAhead(Ride b, Sky a) {
     const bool stands = a.town >= 0 || a.hills;
     const bool dives = kindOf(b, start) != CALM;
     double high = over + under(start.up, a.gear, a.water) - (dives ? treesUnder(b, a) : 0), gone = 0;
-    if (a.hills && high < BESIDE) high = clearOfHill(a, b.at, b.q, 0, high);
+    if (a.hills && high < BESIDE && !a.water) high = clearOfHill(a, b.at, b.q, 0, high);
     if (a.town >= 0) high = std::fmin(high, clearOfTowers(a.town, {placeOf(a, b.at), wayOf(a, rot(b.q, {1, 0, 0})), wayOf(a, rot(b.q, {0, 1, 0})), wayOf(a, rot(b.q, {0, 0, 1}))}, std::fmax(high, 1.0)));
     Look r{high, high, kindOf(b, start), 0, 0, 0};
     double when = 0;   // s since it began
