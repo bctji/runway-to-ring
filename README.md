@@ -2671,9 +2671,11 @@ the craft level, or first with the drive's axis turned straight up from however 
 brake; among the stars, to stop at a place nothing sweeps through, or to push out of the way; and to land while the tank still
 allows it. Over the floor it leaves the craft hovering in the deck's hold, and the page sets the lever to its middle and says so; from the
 wing it leaves it on the wing. A docking the latches take and a touchdown the legs bear are not crashes, and are let happen. A crew
-called while the craft tumbles or falls waits until it is brought to order; one called in good order has it at once, to the bit.
+that can fly from where a person calls it has the craft at once, to the bit: the core flies it ahead on a copy, for twenty seconds, or
+the autoland all the way to the pad, and looks whether it strikes anything. One that cannot waits until the craft is brought to order,
+and begins from there; and one that cannot even then gives the craft back.
 
-Measured by the tests (`test/test_ring_guard.cpp`, 18), the hands thrown from a seed: keys held for moments, the lever and the gear
+Measured by the tests (`test/test_ring_guard.cpp`, 19), the hands thrown from a seed: keys held for moments, the lever and the gear
 lever thrown, the holds and thrust vectoring switched, in the open band with a wind on some days:
 
 | | without it | with it |
@@ -2681,7 +2683,8 @@ lever thrown, the holds and thrust vectoring switched, in the open band with a w
 | aimed at a part of the Ring and pushed for a minute and a half, again and again: 40 pilots at the floor, the walls and the yokes, 40 at the spokes, the hub and its fittings | 79 wrecked | none |
 | hands thrown about for 45 to 60 s: 390 flights in the band, off the deck, about the hub, inside the wheel, from afar at up to 1.5 km/s, and under the roof | 208 wrecked | none |
 | the same, 2,200 more, flown once and apart from the tests, on the guard as it was before its reviewer's five ways past it were mended, in the fifty metres of air the Ring had then | | none |
-| a child at the keys, two minutes each from the page's start points at the Ring, by a program that knows nothing of the guard: 440 flights | 125 of 150 | none |
+| a child at the keys, two minutes each from the page's start points at the Ring, by a program that knows nothing of the guard: 300 flights | 125 of 150 | none |
+| every crew a person can call at every start point there, just off the port, and an autoland given back on its way in: 33 calls | | each has the craft at once, and flies to the bit as without it |
 | a good pilot: docking at 0.1 m/s, landing on a pad, a lap on the wings 23 m up, weaving, along the floor in the hold, nine times through the wheel between the spokes at 60 to 900 m/s | | never met it |
 | the nose pushed down on the wings at 95 m/s, 20 m up | the lake | taken at the last, 5.4 m up at the lowest, given back after 3.5 s on the wing |
 | the drive shut in a hover 25 m up | the floor | caught 3.6 m up, and left hovering |

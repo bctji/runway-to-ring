@@ -33,7 +33,7 @@ void theTableIsTheCoresAir() {
     CHECK(worst < 2e-4, "the table is %.6f off", worst);
     CHECK(t.sigmaAt(0) == 1.0f && t.sigmaAt(-3) == 1.0f, "the floor's air is not whole");
     CHECK(t.sigmaAt(std::nan("")) == 0, "a height that is no number has air");
-    CHECK(t.sigmaAt(1.7) > 0.999f && std::fabs(t.sigmaAt(40) - 0.34823) < 2e-4, "the specification's own values (2.2)");
+    CHECK(std::fabs(t.sigmaAt(1.7) - 0.97759) < 2e-4 && std::fabs(t.sigmaAt(40) - 0.58628) < 2e-4, "the specification's own values (2.2)");
 }
 
 // Up through the Earth's air the plume lengthens, widens and loses its diamonds, never going back; and over the open
