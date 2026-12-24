@@ -116,10 +116,23 @@ double under(const State& s, const Over& o) {
 
 // What is wanted of the drive over the floor, m/s2, ECI: to stop with it at STAND_M or over, or to go down onto it. The height
 // first; what is over goes to the rest. now: with what the small thrusters are to make up besides; high: how much of it is up.
+// How fast it lets the craft down h m over what is under it, m/s: 8 near the floor, and faster the higher it is. (At 8 all the way a
+// craft that began down from 1,670 m hung on the drive for three minutes, and ran dry 980 m up.)
+const double SINK = 8, SINK_MOST = 32, SINK_FROM = 60, SINK_GROWS = 0.08;   // m/s, m/s, m, 1/s
+double sinkAt(double h) { return clampd(SINK + SINK_GROWS * (h - SINK_FROM), SINK, SINK_MOST); }
+double sinkTime(double h) {   // s from there to 15 m up
+    const double fast = SINK_FROM + (SINK_MOST - SINK) / SINK_GROWS;
+    return std::fmax(0.0, std::fmin(h, SINK_FROM) - 15) / SINK + (h > SINK_FROM ? std::log(sinkAt(std::fmin(h, fast)) / SINK) / SINK_GROWS : 0) + std::fmax(0.0, h - fast) / SINK_MOST;
+}
+// And with too little left for that: it falls, and brakes late, at HURRY over its weight, which is the least a landing can cost but for
+// some margin. (After a climb away from a wall on the last of the tank it came down at the pace above, and ran dry 150 m up.)
+const double HURRY = 8, HURRY_MOST = 60, HURRY_FROM = 30;   // m/s2, m/s, m
+double sinkShort(double h) { return std::fmin(HURRY_MOST, SINK + std::sqrt(2 * HURRY * std::fmax(0.0, h - HURRY_FROM))); }
+double toLand(const State& s, const Over& o);
 V3 wantedOver(const State& s, const Frame& f, const Over& o, bool down, V3* now, double* high) {
     const double most = all(s), h = o.h - under(s, o);
     const V3 up = fromRing(f, o.out * -1.0), tide = pull(s.r) - pull(f.c);
-    double wh = down ? -clampd(0.45 * (h - H_CONTACT) + 0.3, 0.3, 8) : h < STAND_M ? clampd(0.6 * (STAND_M - h), 0, 8) : 0;
+    double wh = down ? -clampd(0.45 * (h - H_CONTACT) + 0.3, 0.3, s.prop < toLand(s, o) ? sinkShort(h) : sinkAt(h)) : h < STAND_M ? clampd(0.6 * (STAND_M - h), 0, 8) : 0;
     if (!down && ringOpen(s)) {   // not at the yokes' height: down under them, or up over
         const double low = R - OC_YOKE_R1_M - 65, high_ = R - OC_YOKE_R0_M + 65, mid = R - (OC_YOKE_R0_M + OC_YOKE_R1_M) / 2;
         if (o.h > low && o.h < mid) wh = -clampd(0.3 * (o.h - low), 0, 8);
@@ -362,13 +375,18 @@ int coasts(const State& s, const Frame& f, double ball = ROOM, double* room = nu
     return what;
 }
 
-// The propellant a landing from here takes, kg: the weight held up for as long as the way down lasts, and the stop.
+// The propellant a landing from here takes, kg: the weight held up for as long as the way down lasts, from as high as the climb it is
+// in will take it, and the stop. (The climb left out, a craft going up at 57 m/s was told to come down with half of what that took.)
 double toLand(const State& s, const Over& o) {
-    const double weight = o.rho * W * W, time = 10 + std::fmax(0.0, o.h - 15) / 8 + 4;
+    const double weight = o.rho * W * W, top = o.h + (o.hd > 0 ? o.hd * o.hd / (2 * std::fmax(weight, 1.0)) : 0), time = 10 + sinkTime(std::fmin(top, R)) + 4;
     return (M_DRY + s.prop) * (weight * time * 1.3 + std::fabs(o.us) + std::fabs(o.cd)) / (ISP * G0) + 30;
 }
 
-bool dry(const State& s, const Over& o) { return overBand(s, o) && !s.deck.onDeck && s.prop < toLand(s, o); }   // what is left is what that takes: down, now
+// Whether it is on its way out of the wheel: as fast up as takes it over the walls' tops by itself, for what it weighs at the speed it
+// goes round. To bring that one down costs the most there is, and to let it go next to nothing.
+bool leaves(const Over& o) { return o.hd > 0 && o.h + o.hd * o.hd / (2 * std::fmax(o.rho * o.psid * o.psid, 0.05)) > R - OC_RING_RIM_M; }
+
+bool dry(const State& s, const Over& o) { return overBand(s, o) && !s.deck.onDeck && !leaves(o) && s.prop < toLand(s, o); }   // what is left is what that takes: down, now
 
 struct Look { bool safe, clear; double low, room; int off; int steps; };   // safe: over, or as good as; clear: at least nothing struck for as long as it was followed; low: the least height of any part of it over the floor; room: how clear the ball about it stays of the rest, WIDE at most
 
@@ -587,6 +605,9 @@ int waysFrom(const State& s, const Frame& f, const Over& o, Way* w) {
 }
 
 Way kept(const RingGuardState& r) { return {r.kind, V3{r.to[0], r.to[1], r.to[2]}, r.turn}; }
+// The way it would go on from here: the one it had, but that a craft let down stands on its wheels now, and what stops it there is its
+// brakes. (Kept as the way down, which is over, that let hands nudge the craft at a terrace until it struck, and then braked with none.)
+Way held(const State& s) { return s.deck.onDeck && s.gear && s.ringGuard.kind == SETTLE ? Way{ROLL, {0, 0, 0}, 0} : kept(s.ringGuard); }
 void keep(RingGuardState& r, const Way& w) { r.kind = w.kind; r.to[0] = w.to.x; r.to[1] = w.to.y; r.to[2] = w.to.z; r.turn = w.turn; }
 
 // The way that serves from a state: the one kept, or to coast, or one of the others, TRIES of them a look, in turn; the one that
@@ -787,7 +808,7 @@ void ringGuardPilot(State& s, const Local& L, double* throttle) {
     driveFollows(then, *throttle);
     integrate(then);
     ++then.n;
-    Way w = kept(r);
+    Way w = held(s);
     Look l;
     const Frame f = frameAt(timeOf(then));
     const Over o = overOf(then.r, then.v, f);
@@ -814,7 +835,7 @@ void ringGuardPilot(State& s, const Local& L, double* throttle) {
     const double wall = std::fabs(e.cd) > 3 ? (OC_RING_LAND_M - e.c * (e.cd > 0 ? 1 : -1)) / std::fabs(e.cd) : 1e9, floor = e.hd < -1 ? -e.h / e.hd : 1e9;
     if (overBand(s, e) && wall < 15 && wall < floor) r.off = OC_DOCK_HIT_RIM;
     if (!r.off) r.off = overBand(s, overOf(s.r, s.v, frameAt(timeOf(s)))) ? OC_DOCK_HIT_DECK : OC_DOCK_HIT_NONE;
-    w = kept(r);
+    w = held(s);
     findWay(s, false, bareOf(s), true, WAYS, &r.looked, &w, &l);
     k.hopeless = !l.clear;
     keep(r, w);

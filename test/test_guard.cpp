@@ -11,6 +11,7 @@
 // TEST: low_and_supersonic
 // TEST: an_ordinary_landing_is_the_pilots
 // TEST: from_the_edge_of_space
+// TEST: hauled_up_off_the_runway
 // TEST: nor_in_thrust_vectoring
 // TEST: a_crew_called_in_trouble
 // TEST: from_any_upset
@@ -427,6 +428,38 @@ void fromTheEdgeOfSpace() {
         std::printf("  from %.0f km, straight down under full thrust at up to %.0f m/s: out at %.0f m\n", top / 1000, fastest, lowest);
         CHECK(!oc::g.crashed && lowest > 100, "from %.0f km: crashed %d, lowest %.0f m", top / 1000, oc::g.crashed, lowest);
     }
+}
+
+// Off 17C by somebody who has never done it: hauled up at some speed, let go, pushed, hauled up again, thrust vectoring switched on and
+// off in it. A hard pull just off the ground swings the bells down at ten metres a second, faster than a nose already on its way
+// stops, and that they have room for it is not the wheels' to say.
+void hauledUpOffTheRunway() {
+    Dice d(20005);
+    int crashed = 0, flights = 0;
+    double lowest = 1e9, flying = 0, minutes = 0;
+    for (int i = 0; i < 60; ++i, ++flights) {
+        oc_reset(32.91569901, -97.02600098, 180.3);
+        oc_auto(OC_AUTO_OFF);
+        oc_guard(1);
+        oc::g.prop = d(4000, 30000);
+        const double pullAt = d(75, 110);
+        double pitch = 0, next = 1e9, off = -1;
+        for (int k = 0; k < 50 * 60 && !oc::g.crashed && (off < 0 || k * OC_DT < off + 14); ++k) {
+            const double t = k * OC_DT, *o = oc_out();
+            if (next > 1e8 && o[OC_TAS] > pullAt) { pitch = 1; next = t + d(0.3, 3); }
+            if (t >= next) { pitch = d(0, 1) < 0.5 ? 1 : d.stop(); next = t + d(0.1, 1.5); if (d(0, 1) < 0.15) oc_tv(!oc::g.tv.on); }
+            oc_controls(pitch, 0, 0, 1, 0, 0, 0, 1, 0);
+            oc_step(1);
+            if (off < 0 && !oc::g.onGround) off = t;
+            // under the wheels there is a runway: what may not touch it is the rest of the craft, which stands two metres over it on them
+            if (off >= 0 && !oc::g.onGround) lowest = std::fmin(lowest, clearance(oc::g));
+            flying += oc::g.guard.flying ? OC_DT / 60 : 0;
+            minutes += OC_DT / 60;
+        }
+        crashed += oc::g.crashed;
+    }
+    std::printf("  %d of %d crashed; the hull's lowest point came down to %.2f m; the guard flew %.0f %% of it\n", crashed, flights, lowest, 100 * flying / minutes);
+    CHECK(crashed == 0, "%d of %d", crashed, flights);
 }
 
 void balanced(double h, double speed, double prop, double path, int gear);
@@ -940,6 +973,7 @@ const Test tests[] = {
     {"low_and_supersonic", lowAndSupersonic},
     {"an_ordinary_landing_is_the_pilots", anOrdinaryLanding},
     {"from_the_edge_of_space", fromTheEdgeOfSpace},
+    {"hauled_up_off_the_runway", hauledUpOffTheRunway},
     {"nor_in_thrust_vectoring", norInThrustVectoring},
     {"a_crew_called_in_trouble", aCrewCalledInTrouble},
     {"from_any_upset", fromAnyUpset},
