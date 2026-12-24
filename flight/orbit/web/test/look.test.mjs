@@ -10,7 +10,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { boards, chevrons, pavement, within } from '../src/airfield-plan.js';
 import { morning } from '../src/airfield-math.js';
-import { Core, START } from '../src/core.js';
+import { AUTO, Core, START } from '../src/core.js';
+import { crewLook, lookBetween } from '../src/crew-shots.js';
 import { RE, add, cross, dot, inSight, scale, sub, unit } from '../src/frames.js';
 import { CORE, HOURS, hourOf, startOf } from '../src/hours.js';
 import { OPENING, REST, eased, lensBetween, openingPose, openingShare } from '../src/opening.js';
@@ -115,4 +116,26 @@ test('the mist is the morning\'s: there at sunrise, gone by ten and at night\'s 
   const at = (deg, east) => morning(Math.sin(deg * D), east);
   assert.ok(at(2, 0.9).mist > 0.9 && at(15, 0.7).mist === 0 && at(38, -0.2).mist === 0 && at(2, -0.9).mist === 0);
   assert.ok(at(2, 0.9).damp > 0.9 && at(38, -0.2).damp < 0.2);
+});
+
+test('the crew\'s shots go round the craft slowly all the way up, over the ground, and end square behind it in orbit', { skip: why }, async () => {
+  const core = new Core(await createRequire(import.meta.url)(built)());
+  let s = core.reset(), was = null, most = 0;
+  assert.equal(crewLook(s), null, 'while the brakes are on the opening has the picture');
+  for (; s.phase < 6; s = core.step(5)) {
+    const look = crewLook(s);
+    if (!look) continue;
+    if (was) most = Math.max(most, Math.abs(look.az - was.az) / 0.1, Math.abs(look.el - was.el) / 0.1);
+    assert.ok(look.dist > 40 && look.dist < 90 && s.alt + 2 + look.dist * Math.sin(look.el) > 4, `${JSON.stringify(look)} at ${s.t.toFixed(1)} s`);
+    was = look;
+  }
+  assert.ok(most < 0.13, `${(most / D).toFixed(1)} degrees a second`);
+  const end = crewLook(core.step(500));
+  assert.ok(Math.abs(end.az) < 0.02 && Math.abs(end.dist - 70) < 0.5, `in orbit ${JSON.stringify(end)}`);
+  // nobody's but a crew's
+  assert.equal(crewLook({ ...s, auto: AUTO.off }), null);
+  assert.equal(crewLook({ ...s, auto: AUTO.dock }), null);
+  const own = { az: 0, el: 0.2, dist: 70, dragging: false };
+  assert.equal(lookBetween(own, null, 1), own);
+  assert.deepEqual(lookBetween(own, { az: 1, el: 0, dist: 50 }, 0.5), { az: 0.5, el: 0.1, dist: 60, dragging: false });
 });

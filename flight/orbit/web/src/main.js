@@ -345,7 +345,10 @@ async function main() {
       const eye = sub(R, scale(axis, HUB_PORT_M + 120));
       return { eye, target: P, up: unit(add(eye, [0, 0, RE])) };
     }
-    // chase: behind the nose's heading, above, turned by the drag
+    return chasePose(s, axes, P, up, look);
+  }
+  // chase: behind the nose's heading, above, turned by look: the drag, or the shot of whoever places the eye (opening-view.js)
+  function chasePose(s, axes, P, up, look) {
     let h = sub(axes.fwd, scale(up, dot(axes.fwd, up)));
     if (length(h) < 0.2 && state.heading) h = state.heading;
     h = unit(h);
@@ -356,6 +359,7 @@ async function main() {
     const eye = keepAbove(add(P, scale(back, look.dist)), up);   // never under the ground, however the drag swings it
     return { eye, target: add(P, scale(up, 2.5)), up };
   }
+  ctx.chase = chasePose;
 
   function screenOf(rel) {   // a point from the eye, three.js axes -> CSS pixels, or null behind
     const v = new THREE.Vector3(rel[0], rel[1], rel[2]);
