@@ -82,7 +82,7 @@ export class OpenRing {
     this.ones = new OneOffs(this.light, q, tier);
     this.life = new Life(this.light, q, tier);
     this.yard = new Yard(this.light, this.maps, q, tier);
-    this.still = [hullMesh(this.light, around, tier), wallMesh(this.light, around, tier), deckMesh(this.light, this.ground.craft, around, tier), gamesMesh(this.light, this.maps, tier), lampPoints(this.light, pixelRatio, { every: q.lamps, along: q.along })];
+    this.still = [hullMesh(this.light, this.maps, around, tier), wallMesh(this.light, this.maps, around, tier), deckMesh(this.light, this.ground.craft, around, tier), gamesMesh(this.light, this.maps, tier), lampPoints(this.light, pixelRatio, { every: q.lamps, along: q.along })];
     this.group.add(this.ground.group, this.trees.mesh, this.trees.shade, this.houses.mesh, this.houses.shade, this.ones.group, this.life.group, this.yard.group, ...this.still);
     // Where the eye is in the Ring's frame is asked as the picture is about to be drawn: others move the camera, by
     // moving the Ring, after ring.update has placed it (deck-view.js). three.js calls this first of all in a render.
