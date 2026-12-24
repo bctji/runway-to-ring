@@ -85,8 +85,9 @@ const fragment = (WAVES, SMALL) => /* glsl */ `
       stirred = max(stirred, w.b);
     }
     else {
+      float shaken = 0.8 * fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);   // each place looks back at moments of its own, or the steps show as a comb
       for (int i = 1; i < 17; i++) {   // what the last seconds would have left; the small waves were then what they are now, less far down the wind
-        float ago = float(i) * 0.42, b = smoothstep(0.34, 0.50, much * (2.2 * folded(g, ago) * steep + smallFold(g + ago * vec2(${f((SMALL_PACE * Math.sin(WIND)).toFixed(4))}, ${f((SMALL_PACE * Math.cos(WIND)).toFixed(4))}), uAcross) * mix(1.0, steep, 0.5)));
+        float ago = (float(i) - shaken) * 0.42, b = smoothstep(0.34, 0.50, much * (2.2 * folded(g, ago) * steep + smallFold(g + ago * vec2(${f((SMALL_PACE * Math.sin(WIND)).toFixed(4))}, ${f((SMALL_PACE * Math.cos(WIND)).toFixed(4))}), uAcross) * mix(1.0, steep, 0.5)));
         was = max(was, b * vec2(exp(-ago / ${f(FOAM.fresh)}), 0.92 * exp(-ago / ${f(FOAM.old)})));
       }
       vec2 off = abs(g - uWideMid);
