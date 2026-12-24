@@ -30,7 +30,7 @@ export class SkyMark {
     v.applyQuaternion(ctx.camera.quaternion.clone().invert());
     const k = h / 2 / Math.tan((ctx.camera.fov * Math.PI) / 360), z = Math.max(1, Math.abs(v.z));
     let x = (v.x * k) / z, y = (-v.y * k) / z;
-    const far = Math.max(Math.abs(x) / (w / 2 - 60), Math.abs(y) / (h / 2 - 70)), off = v.z > -1 || far > 1;
+    const far = Math.max(Math.abs(x) / (w / 2 - 88), Math.abs(y) / (h / 2 - 70)), off = v.z > -1 || far > 1;
     if (off) { const f = Math.max(far, 1e-6); x /= f; y /= f; }
     this.box.style.display = 'block';
     this.box.classList.toggle('off', off);

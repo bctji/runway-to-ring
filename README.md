@@ -140,14 +140,14 @@ and leaves out what is this Earth's own, the towers, the trees and the Ring, unt
 | `orbit` | the crew's own orbit 40 s after its engine stops, the Ring 25.0 km ahead | the crew | P docks, C lands on the deck |
 | `port` | 300 m off the hub's port, lined up and turning with it | you, in the hold on the port | I and K |
 | `approach` | in the open Ring at the autoland's fix, 200 m up on the glide path to pad 2 and 80 m/s down it, the gear down, 3.95 t in the tank | the autoland, which lands it 87 s on | nothing: watch it down; Space takes it, on the display's cues |
-| `hover` | 20 m over pad 2, still, on the swivelled drive | you, in the deck hold, the lever in its middle | = and −; W S A D; C lands it |
+| `hover` | 20 m over pad 2, still, on the swivelled drive; no card of its own | you, in the deck hold, the lever in its middle | = and −; W S A D; C lands it |
 | `deck` | on pad 2, the drive idle, the brakes on | you, in the deck hold | 7 takes off |
 | `entry` | 115.4 km up at 7,542 m/s, 11,015 km from the runway, 13 s before the air begins to glow | the crew | time faster; Space |
 | `final` | 14.9 km from 17C and in line, level at 752 m, the gear down, 900 m short of the glide path's start | you | the magenta gates; R: the crew lands it |
 | `range` | in the mouth of the Range's broad valley, 200 m over its river, flying in at 200 m/s, half a tank; mid-morning there | you | up the valley, and through |
 | `glide` | 12 km from 17C and in line, 2,700 m up at 122 m/s, the gear up and nothing in the tank | you | a challenge's (below), with no card of its own: it glides 5.7 m for each it sinks |
 | `gulf` | 50 m over the Gulf at 200 m/s, 8 km from the platform and flying at it, the Sun 10° up behind it | you | down to ten metres; under its decks; Shift-T sends the great wave ("The Gulf", below) |
-| `streets` | 84 m over the east side of Dallas at 160 m/s, 1.7 km from its middle, under the roofs and in line with a street, 12 t in the tank: thrust 1.7 times the weight | you | hands off it goes through four gaps, the narrowest 43 m from wall to wall; the second job's, with no card of its own |
+| `streets` | 84 m over the east side of Dallas at 160 m/s, 1 km from its middle and at the town's edge, under the roofs and in line with a street, 12 t in the tank: thrust 1.7 times the weight | you | hands off it goes through four gaps, the narrowest 43 m from wall to wall; then come round again |
 
 **How they are made.** The edge of space and the orbit are the crew's own climb, stopped: flown on from the edge, the
 crew ends in the orbit's state to the last bit. The rest are set: the clock, the place, the velocity, the attitude
@@ -197,11 +197,11 @@ act, three times as slowly near something solid or in a pull of over 4 g low dow
 lives and the chain is gone, and what was banked stays. With the guard switched off everything counts twice, and the ground is real. A crew's
 flight earns nothing, and with nerve off, which is how the core starts, nothing of it is in the flight or its hash.
 
-**Who has flown can be told from it** (`game.test.mjs`), in ninety seconds from the street's start: over the roofs, 0; careful, high in the street, 815; hands off, 9,681, three different acts; straight round low
-and in at the next street, 26,241, six of them; the same a little faster, 28,260 beside the craft, and then the guard had it.
+**Who has flown can be told from it** (`game.test.mjs`), in ninety seconds from the street's start: over the roofs, 0; careful, high in the street, 775; hands off, 9,645, three different acts; straight round
+and in at the next street 90 m up, 23,928, six of them; the same ten metres lower, 25,128 beside the craft, and then the guard had it.
 
 From the tests (`test/test_nerve.cpp`, 10): hands off through the street, four gaps told as 55.2, 43.4, 59.3 and 43.0 m wide where the towers' own table says the same to
-0.1 m, and 9,681 points banked, 19,335 without the guard; the same four gaps a second time worth 670 where they were 1,350; ten made-up children who pull
+0.1 m, and 9,645 points banked, 19,263 without the guard; the same four gaps a second time worth 670 where they were 1,350; ten made-up children who pull
 at everything for a hundred seconds each: 22 acts, 12 saves, and never a score that is not whole.
 
 **The log** is a book of jobs, any of them in any order: `\`, or `?job=<id>` in the address. Each is a page with what the dispatcher says, what has to be done and two things
@@ -212,15 +212,15 @@ over, how well, and what lost it. Row and words are checked as the page starts, 
 
 | `?job=` | what to do | for the marks | a made-up pilot, who sees only what is on the screen |
 |---|---|---|---|
-| `first-light` | off 17C at dawn, out over the towers and through Mach 1 | between two of the towers; Mach 1 under 300 m | done well, 1:41 |
-| `between-appointments` | past the fortieth floor of Dallas's tallest tower on three sides, each a frame 80 m wide beside its wall, in four minutes | between two walls on a wing's edge; 12,000 of nerve | done, 1:47 |
+| `first-light` | off 17C at dawn, out over the towers and through Mach 1 | between two of the towers; Mach 1 under 300 m | done well, 1:43 |
+| `between-appointments` | past the fortieth floor of Dallas's tallest tower on three sides, each a frame 80 m wide beside its wall, drawn in the sky with the way through, in four minutes | between two walls on a wing's edge; 12,000 of nerve | done, 2:47 |
 | `the-milk-run` | a crate for a hut under the glacier: up the Range's valley, through its gorge, over the lake, past the door at 165 m/s or less, and never far over the ground | 6,000 of nerve on the way; within three minutes | done beautifully, 2:57, low along the river at 235 m/s, 6,600 |
 | `house-call` | a doctor from 17C to the hub in one go, never over three g; the crew may fly any of it, and time runs faster at a key | all of it within 25 minutes; all of it by hand | done, 30:06, by the crew alone |
 | `knock-gently` | from 300 m off, dock by hand | at 0.12 m/s or less; within 4½ minutes | done beautifully, 4:05, 0.09 m/s |
 | `the-quiet-one` | the tank dry 12 km from 17C at 2,700 m: land it, by hand | at 1.5 m/s or less; 300 to 600 m down it and on the line | done well, 2:32: 348 m, 0.4 m/s, 7 m off the line |
 
 A job begins with its name over the place it begins at, and the keys it is flown by, for four seconds, and the hands are the pilot's from the first. One line says what to do next, and a mark
-stands in the sky on it. **Again** is one key at any moment (Backspace), at the start of the job with no words between. At its end the core stands still while one
+stands in the sky on it. With the last of it done its clock stops, and it is not over in the middle of something: it waits for the chain in the air to end, and in a town for the craft to be out of it, a minute at the most. **Again** is one key at any moment (Backspace), at the start of the job with no words between. At its end the core stands still while one
 reads a sentence, the marks and the measures, and the best three moments are seen again behind them from cameras the flight was not flown by
 (`game-reel.js`, from the same tape as "The last landing again"); Enter is again.
 

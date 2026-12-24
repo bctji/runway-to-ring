@@ -202,7 +202,8 @@ test('the places the jobs name are where the towers are: beside the tallest\'s t
     const wall = Math.abs(ew ? u : v) - (ew ? w : d) / 2 - q.wide;
     assert.ok(wall > 0 && wall < 4 && Math.abs(ew ? v : u) < 3, `${q.words}: ${wall.toFixed(1)} m from the wall, ${(ew ? v : u).toFixed(1)} to a side`);
     assert.ok(Math.abs(Math.sin((q.way + turn / D - (ew ? 0 : 90)) * D)) < 0.01, `${q.words}: ${q.way} degrees`);
-    assert.ok(q.u - q.high < 165 && q.u + q.high < tall + 2, `${q.u} m up a tower of ${tall.toFixed(0)}`);
+    const roof = tall - (x * x + y * y) / (2 * 6371000);   // in the site's axes, whose level the ground has fallen away from by here
+    assert.ok(q.u + q.high < roof - 15 && q.u - q.high > roof - tall + 100, `from ${q.u - q.high} to ${q.u + q.high} m, beside a tower from ${(roof - tall).toFixed(0)} to ${roof.toFixed(0)}`);
     return ew ? (u > 0 ? 'east' : 'west') : v > 0 ? 'north' : 'south';
   });
   assert.deepEqual(sides, ['east', 'west', 'south']);
@@ -232,12 +233,12 @@ const PLAYERS = {
     const a = ontoLine(s, { from: uv(47.5, 2600), to: uv(47.5, -1300), alt: 84 }, m, { turns: 600 }), out = Math.hypot(s.siteE - TOWN[0], s.siteN - TOWN[1]);
     player(s, h, m, { at: m.stage ? a.at : [a.at[0], a.at[1], 150], speed: out > 9000 ? 400 : out > 5000 ? 230 : 180 });
   },
-  // three passes: each side of the tower in turn, from as far out as it takes to turn onto the line, and again if it was missed
+  // three passes: the south side, which lies ahead, and then the west and the east, from as far out as it takes to turn onto the line; and again if it was missed
   'between-appointments': ({ s, h, m, stands }) => {
-    const passes = [[uv(68, -1500), uv(68, 1500)], [uv(-68, 1500), uv(-68, -1500)], [uv(-1500, -58), uv(1500, -58)]];
+    const passes = [[uv(1500, -50), uv(-1500, -50)], [uv(-50, 1500), uv(-50, -1500)], [uv(50, -1500), uv(50, 1500)]];
     m.i ??= 0;
-    const [from, to] = passes[m.i], a = ontoLine(s, { from, to, alt: 192 }, m);
-    if (m.stage === 1 && (a.along > 1750 || (a.along > 1000 && Math.abs(a.off) > 90))) { m.stage = 0; for (let k = 0; k < 3; k++) { m.i = (m.i + 1) % 3; if (!(stands[m.i] > 0)) break; } }
+    const [from, to] = passes[m.i], a = ontoLine(s, { from, to, alt: 172 }, m);
+    if (m.stage === 1 && (a.along > 1750 || (a.along > 1000 && Math.abs(a.off) > 90))) { m.stage = 0; for (let k = 0; k < 3; k++) { m.i = (m.i + 1) % 3; if (!(stands[[2, 1, 0][m.i]] > 0)) break; } }
     player(s, h, m, { at: a.at, speed: m.stage === 0 ? 160 : 140 });
   },
   // up the valley and through the gorge, low along the river, over the lake, and slower for the hut
@@ -323,9 +324,9 @@ for (const job of JOBS) {
 test('the score tells who has flown: over the roofs, high in the street, let alone, and straight round for another', { skip: noCore }, async (t) => {
   const town = { mid: TOWN, turn: TURN }, street = (alt, speed) => ({ s, h, m }) => { const a = alongLine(s, { from: uv(1500, -142.5), to: uv(-1500, -142.5), alt }); player(s, h, m, { at: a.at, speed }); };
   const flown = {
-    roofs: street(330, 150), careful: street(125, 110), alone: () => {},
-    round: ({ s, h, m }) => racer(s, h, m, { town, rows: [{ v: -142.5, dir: -1 }, { v: 237.5, dir: 1 }], speed: 140 }),
-    greedy: ({ s, h, m }) => racer(s, h, m, { town, rows: [{ v: -142.5, dir: -1 }, { v: 332.5, dir: 1 }], speed: 150 }),
+    roofs: street(330, 150), careful: street(145, 110), alone: () => {},
+    round: ({ s, h, m }) => racer(s, h, m, { town, rows: [{ v: -142.5, dir: -1 }, { v: 237.5, dir: 1 }], alt: 90, speed: 140 }),
+    greedy: ({ s, h, m }) => racer(s, h, m, { town, rows: [{ v: -142.5, dir: -1 }, { v: 332.5, dir: 1 }], alt: 80, speed: 120 }),
   };
   const told = {};
   for (const [name, hand] of Object.entries(flown)) {

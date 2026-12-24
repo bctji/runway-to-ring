@@ -81,7 +81,7 @@ test('between the towers: nerve beside the craft and never over it, the guard\'s
   try {
     for (const [width, height] of [[1366, 641], [900, 560]]) {
       const { p, c, errors, run, hold, text, core } = await open(browser, '?q=low&job=between-appointments', { width, height });
-      await run(10.6);
+      await run(6.2);
       assert.equal(await text('#nerve .times b'), '×2');
       const sum = Number((await text('#nerve .times span')).replace(/,/g, ''));
       assert.ok(sum > 500 && sum === await core(() => window.orbitSketch.core.nerve.sum), `${sum}`);
@@ -106,7 +106,7 @@ test('between the towers: nerve beside the craft and never over it, the guard\'s
       await hold('w', 3);
       for (let i = 0; i < 20 && !(await core(() => window.orbitSketch.core.nerve.ends > 0)); i++) await hold('w', 0.3);
       await run(0.1);
-      assert.match(await text('#nerve .over'), /^SAVED\s+[\d,]+$/);
+      assert.match(await text('#nerve .over'), /^CHAIN LOST\s+[\d,]+\s+the guard saved you/);
       assert.equal(await core(() => window.orbitSketch.core.s.crashed), 0);
       // again: at the start, with no words between
       await run(1);
