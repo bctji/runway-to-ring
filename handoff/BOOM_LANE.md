@@ -16,17 +16,25 @@ owner is on a laptop. Film it with its sound, look at it as a stranger would, an
 just happened here?" A first version with the film (`.lane/boom/film.mp4`, under 8 MB, taken off again before the last handover) went
 first; then the second passage, the ground's view, the flight home; then stop: the week's allowance has to last the week.
 
-**How it is made now** (the files as section 7, but): `boom-math.js` has the moment's sums (`discOf` the cloud, `shellOf` the shells,
-`LET_GO` and `GAP` 0.38 s, `flashOf`, `airOf`, `shudder`); `boom-draw.js` has `Vapour` (the cone: streaked, a knife's edge at the
-back; torn off at Mach 1), `Shells` (the veil behind each rim, two faces of a ball, most of it square across the way), `Blow` (one
-pass over the finished picture: the shells' bending and rims, the kick, the streaks, the split colours, the flash, the mist from
-the seat), `Rings` (where the shells meet the ground), `Fronts` (the calm); `boom-view.js`: `crossings` makes the event and lets go
-the shells, `thrown` moves them and finds when each goes over the eye, `struckBy` strikes it, `fromTheFlank` is the chase plane that brakes
-at Mach 1; `boom-sound.js`: the breath (`engine.duck`), `blow`, `overhead` (the ground, the core's hours), a ceiling of its own past the
-limiter; `boom-tone.js`: `blast` (NOSE_BOOM, TAIL_BOOM), `rattle`, `roll`.
+**How it is made now** (the files as section 7, but):
 
-**Tools**: `web/tools/boom-film.mjs --out <folder> --take climb|low|cockpit|cabin|again` films the page as a player has it, with its sound
-(`--still x,-0.1,0,0.1` for single pictures); two to three minutes at 1280 x 720 on four cores, in the background. `boom-shoot.mjs` as before.
+- `boom-math.js` has the moment's sums, all of them pure and tested without a browser: `discOf` (the cloud up to Mach 1, and its skirt after it
+  has let go), `clingOf` (what stays on the craft, a second and a half), `shellOf`, `LET_GO`, `GAP` 0.38 s, `flashOf`, `airOf`, `lampsOf` (the cloud's
+  light and what is blinding, from the scene's own lamps: gold at dawn), `shudder`.
+- `boom-draw.js`: `Vapour` (the cone, twice: on the craft, and `torn`, left behind in the air), `Shells` (two torn rings of cloud), `Blow` (one pass over the
+  finished picture: the shells' bending, the kick, the streaks, the split colours, the flash; it overexposes and does not whiten; `blind` 0.15 from the seat),
+  `Glass` (the calm: two cones with no hoop at the end), `Stream` (the cloud past the canopy), `Fronts` (the shocks as lines: second shot and ground),
+  `Ground`, `GroundLine`, `Struck`.
+- `boom-view.js`: `crossings` makes the event and lets go the shells, `thrown` moves them and finds when each went over the eye (between two frames),
+  `struckBy` strikes it, `fromTheFlank` is the chase plane that brakes at Mach 1, `lamps` hands the scene's lights to `lampsOf`, `warm` makes every shader
+  ready at Mach 0.93, `busy` keeps the frame governor out of it, `homeward` gives the listeners their west wind (`oc_boom_air`) on the way home. `due`: the core
+  counts a passage one step late, and that step has Mach 1's cloud all the same.
+- `boom-sound.js`: the breath (`engine.duck`), `blow`, `overhead` (the ground, at the core's hours), `fromAfar` (home, from aboard), a ceiling of its own past
+  the limiter; `boom-tone.js`: `blast` (NOSE_BOOM, TAIL_BOOM), `rattle`, `roll`.
+
+**Tools**: `web/tools/boom-film.mjs --out <folder> --take climb|low|cockpit|cabin|again|ground|home` films the page as a player has it, with its sound
+(`--still x,-0.1,0,0.1` for single pictures), in the runway's own hour, sunrise. Look at every change at both hours: at 7.5 km the sunrise is eight
+times as bright as on the runway, and what is right in one burns out in the other. `boom-shoot.mjs` as before.
 
 Then see section 9 (the log and the exact next step), the section that changes with every commit.
 
@@ -291,6 +299,13 @@ station that is off; make the tables again as that test reckons them, then measu
 - 21:00: the way home. `oc_boom_air(35)` gives the listeners a west wind (state grew to 1760 bytes); `homeward` in boom-view.js turns it on
   with the return; beside 17C 8.8 Pa, 0.304 s, 540 s before the craft stands still; aboard `sound.fromAfar` and a line.
 - A trap for the tools: the title's own shot leaves `input.look.az` turned; V sets it to 0, a script that sets `state.view` must too.
-- README, INVARIANTS (O46, O24, O25, G32), provenance rewritten for it. 21:10: the native suite running on it.
-- **Next**: the gate (native, WebAssembly, every page file); the costs at medium into the README (COSTLOW, COSTMEDIUM stand there until then);
-  a new film (the low pass) in `.lane/boom/`; the second report; then take the film off the branch and stop.
+- README, INVARIANTS (O46, O24, O25, G32), provenance rewritten for it.
+- 21:15: merged the integration branch: the page begins at **sunrise** now, and all near things have one light. The cloud's light and the glare were
+  made for noon: grey fog over a dawn, white-out at 7.5 km, the cabin lost in it. Hence `lampsOf`, the flash as overexposure, `blind`.
+- A stricter look at the calm: the glass bell read as a bubble because of the hoop at its end. Two cones from the nose and the tail, no hoop.
+- 21:50: at four frames a second a test failed now and then, "no cloud on the craft at 0.00 s": the hole of one step at Mach 1 itself, in every passage there
+  had ever been. Load is a good tester. 22 breaks of the page's code, each caught by the assertion meant for it (scratch: `break.py`).
+- The main line's own red at 3b2e231: `unreal.words` (the plugin has an older sentence for a refused deck landing than `autoland-hud.js`). Not this lane's.
+- 22:05: both suites whole in the background on 771b689; the film being made at sunrise.
+- **Next**: strangers on three frames of the new film; the suites' and every page file's result; the film to `.lane/boom/film.mp4`; the second report; then take
+  the film off the branch and stop.
