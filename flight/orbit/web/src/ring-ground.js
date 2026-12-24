@@ -58,10 +58,11 @@ export const SEEN = /* glsl */ `
     vec2 sky = side > 0.0 ? k.ba : k.rg;
     float x = abs(fract(s / ${f(ROUND / 360)}) - 0.5) * ${f(ROUND / 360)}, e = 2.0 + spread, up_ = smoothstep(66.0 - e, 66.0 + e, h) * (1.0 - smoothstep(300.0 - e, 322.0 + e, h));
     float arch_ = up_ * mix(1.0 - smoothstep(35.5 - min(e, 35.0), 35.5 + e, x), 0.8, smoothstep(12.0, 40.0, spread));
-    float block = 1.0 - smoothstep(sky.x * 400.0 - e, sky.x * 400.0 + e, h);
-    vec3 stone = mix(vec3(0.55, 0.51, 0.43), vec3(0.2, 0.215, 0.225), arch_);
+    float block = 1.0 - smoothstep(sky.x * 400.0 - e, sky.x * 400.0 + e, h), grown = step(0.0, side) * (1.0 - smoothstep(110.0, 300.0, h));
+    vec3 stone = mix(mix(vec3(0.6, 0.52, 0.4), vec3(0.07, 0.12, 0.035), 0.75 * grown), vec3(0.12, 0.125, 0.12), arch_);   // on the wall at +y, its piers grown over
     stone = mix(stone, vec3(0.44, 0.42, 0.37), block * step(52.0, h));
     stone = mix(vec3(0.07, 0.12, 0.04), stone, smoothstep(22.0 - 0.5 * e, 34.0 + 0.5 * e, h));                    // the terraces
+    stone = mix(stone, vec3(0.21, 0.34, 0.28), smoothstep(336.0 - e, 336.0 + e, h));                               // the parapet's copper
     vec3 seen = stone * (uSunLight * max(-side * uSun.y, 0.0) * wallReach(at, EDGE, 8.0) + fillLight(at, vec3(0.0, -side, 0.0)));
     return seen + (uGlow * 2.1 * wallGlow(s, h, side, clamp(log2(spread / 15.0), 0.0, 4.0)) + vec3(0.5, 0.36, 0.21) * 16.0 / (16.0 + spread) * (1.0 - smoothstep(2.0, 18.0 + spread, abs(h - 44.0)))) * dusk(dot(upAt(at), uSun));
   }
@@ -73,12 +74,13 @@ export const SEEN = /* glsl */ `
     return c.rgb * (uSunLight * max(sunUp, 0.0) * wallReach(g, EDGE, 10.0) + uSunLight * 0.07 * smoothstep(-0.06, 0.34, sunUp) + uLamp * 1.1) + uGlow * c.a * (0.25 + c.rgb) * dusk(sunUp);
   }
   // What a look finds in the valley that comes in at p, on the inner face of one rim wall, along d: its floor, the wall across,
-  // or over that the dark. far: m the look has come before that; cone: how much it widens for each metre.
-  vec3 valleySeen(vec3 p, vec3 d, float far, float cone) {
+  // or over that the dark; hit: where. far: m the look has come before that; cone: how much it widens for each metre.
+  vec3 valleySeen(vec3 p, vec3 d, float far, float cone, out vec3 hit) {
     float side = d.y < 0.0 ? -1.0 : 1.0, tw = (EDGE - side * p.y) / max(abs(d.y), 1e-3);
     float A = max(dot(d.xz, d.xz), 1e-6), B = dot(p.xz, d.xz), C = dot(p.xz, p.xz) - RF * RF, tf = (-B + sqrt(max(B * B - A * C, 0.0))) / A;
-    if (tf < tw) return landSeen(p + tf * d, max((far + tf) * cone, 1.0));
-    vec3 q = p + tw * d;
+    hit = p + min(tf, tw) * d;
+    if (tf < tw) return landSeen(hit, max((far + tf) * cone, 1.0));
+    vec3 q = hit;
     float h = RF - length(q.xz), s = max((far + tw) * cone, 1.0);
     return mix(wallSeen(atan(q.x, q.z) * RF, clamp(h, 0.0, 380.0), side, q, s), spaceSeen(d, 0.02), smoothstep(380.0 - s, 380.0 + s, h));
   }

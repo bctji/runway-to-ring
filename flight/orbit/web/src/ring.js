@@ -13,6 +13,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { HUB_PORT_M } from './core.js';
 import { lightPoints, lightsMaterial } from './glow.js';
 import { mergeStatic } from './merge.js';
+import { thinned, watchPixels } from './ring-thin.js';
 import { OpenRing, forgetLand } from './ring-open.js';
 import { Paint, rng } from './paint.js';
 import {
@@ -425,10 +426,11 @@ function annulus({ r0, r1, y, segs, facing, uTiles = 1, vTiles = 1, a0 = 0, a1 =
 }
 
 // Boxes from the plan's members, merged: position, normal, a shade per member in the colour, and uv
-// along each member (u: its length in units of its width) for a painted lattice.
-export function membersGeometry(list, jitter = 0.08, seed = 5) {
+// along each member (u: its length in units of its width) for a painted lattice. thin: with how far each corner is
+// from its member's own line (ring-thin.js).
+export function membersGeometry(list, jitter = 0.08, seed = 5, thin = false) {
   const r = rng(seed);
-  const pos = [], nor = [], col = [], uv = [], idx = [];
+  const pos = [], nor = [], col = [], uv = [], idx = [], off = [];
   const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
   for (const m of list) {
     const A = v3(...m.a), B = v3(...m.b), L = B.clone().sub(A);
@@ -448,7 +450,11 @@ export function membersGeometry(list, jitter = 0.08, seed = 5) {
     for (const [n, out, across, half] of faces) {
       const base = pos.length / 3;
       const pts = [];
-      for (const P of [A, B]) for (const s of [-1, 1]) pts.push(P.clone().addScaledVector(n, out).addScaledVector(across, s * half));
+      for (const P of [A, B]) for (const s of [-1, 1]) {
+        const o = n.clone().multiplyScalar(out).addScaledVector(across, s * half);
+        off.push(o.x, o.y, o.z);
+        pts.push(P.clone().add(o));
+      }
       for (const q of pts) { pos.push(q.x, q.y, q.z); nor.push(n.x, n.y, n.z); col.push(shade, shade, shade); }
       uv.push(0, 0, 0, 1, len / m.w, 0, len / m.w, 1);
       // pts: A-, A+, B-, B+; wound so that the front is the side n points to
@@ -460,13 +466,16 @@ export function membersGeometry(list, jitter = 0.08, seed = 5) {
     for (const [P, n] of [[A, L.clone().negate()], [B, L]]) {
       const base = pos.length / 3;
       const pts = [corner(P, -1, -1), corner(P, 1, -1), corner(P, 1, 1), corner(P, -1, 1)];
+      for (const q of pts) off.push(q.x - P.x, q.y - P.y, q.z - P.z);
       for (const q of pts) { pos.push(q.x, q.y, q.z); nor.push(n.x, n.y, n.z); col.push(shade, shade, shade); uv.push(0, 0); }
       const c = v3().crossVectors(pts[1].clone().sub(pts[0]), pts[2].clone().sub(pts[0]));
       if (c.dot(n) > 0) idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
       else idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
     }
   }
-  return build(pos, nor, uv, idx, col);
+  const g = build(pos, nor, uv, idx, col);
+  if (thin) g.setAttribute('aOff', new THREE.Float32BufferAttribute(off, 3));
+  return g;
 }
 
 // The buildings of every repeat of the town: boxes standing in from the floor, walls and roofs apart
@@ -674,7 +683,7 @@ export class Ring {
     this.mast.name = 'ring.mast';
     this.group.add(this.mast);
     const S = this.shared, T = q.texture, segs = q.around;
-    const add = (g, m, parent = this.body) => { const mesh = new THREE.Mesh(g, m); parent.add(mesh); this.owned.push(mesh); return mesh; };
+    const add = (g, m, parent = this.body) => { const mesh = new THREE.Mesh(g, m); parent.add(mesh); this.owned.push(mesh); return m.userData.px ? watchPixels(mesh) : mesh; };
 
     const open = Boolean(this.air);   // whose hull and walls, inside and out, are ring-open.js's
     const hull = open ? {} : textures(paintHull(T, 11), q, aniso, { normal: 2 });
@@ -717,12 +726,12 @@ export class Ring {
     // trusses, ribs, yokes, the lift tubes and their towers (in the open world the yokes are ring-walls.js's)
     const st = structure(q, open), spokeEnd = open ? YOKE.r0 : RING.roof;
     const members = [...(open ? [] : st.yokes), ...st.ribs, ...st.stringers, ...st.rims, ...st.hub, ...(q.struts ? st.spokes : [])];
-    add(membersGeometry(members), metal);
+    add(membersGeometry(members, 0.08, 5, open), open ? thinned(metal) : metal);
     if (!q.struts) {   // the spokes as boxes with the truss painted on, its gaps cut out
       const lattice = paintLattice();
       const tex = dataTexture(lattice.bytes, lattice.w, lattice.h, { anisotropy: aniso });
       this.textures.push(tex);
-      const latticeM = new THREE.MeshStandardMaterial({ color: 0xb8bcc2, roughness: 0.5, metalness: 0.5, alphaMap: tex, alphaTest: 0.5, side: THREE.DoubleSide });
+      const latticeM = new THREE.MeshStandardMaterial({ color: 0xb8bcc2, roughness: 0.5, metalness: 0.5, alphaMap: tex, side: THREE.DoubleSide, ...(open ? { alphaTest: 0.03, transparent: true, forceSinglePass: true } : { alphaTest: 0.5 }) });   // open: far off its gaps and its bars are one grey
       this.materials.push(latticeM);
       add(membersGeometry(st.spokes), latticeM);
     }
@@ -740,7 +749,14 @@ export class Ring {
     }
     const pale = new THREE.MeshStandardMaterial({ color: 0xa9aeb4, roughness: 0.42, metalness: 0.35 });   // the open world's lift tubes: seen against the dark from the land under them
     this.materials.push(pale);
-    add(mergeGeometries(tubes.map(strip)), open ? pale : dark);
+    const lifts = mergeGeometries(tubes.map(strip));
+    if (open) {
+      const n = lifts.attributes.normal, off = new Float32Array(n.count * 3);
+      for (let i = 0; i < off.length; i++) off[i] = 9 * n.array[i];   // a tube's own line is its radius back along its normal
+      lifts.setAttribute('aOff', new THREE.BufferAttribute(off, 3));
+      thinned(pale);
+    }
+    add(lifts, open ? pale : dark);
     if (towers.length) add(mergeGeometries(towers.map(strip)), plain);
     // the lift cars, two a spoke, one going each way: one mesh drawn twelve times, each where update() puts it
     this.cars = [];
