@@ -36,6 +36,11 @@ export const inReach = (s) => s.ringRange < REACH.m && Math.hypot(s.vrelE, s.vre
 // is flying by doing what the line says (front.test.mjs flies it so): the brakes, the power, the nose up at the speed the crew
 // lifts it at (orbit_core.cpp, OC_PH_ROLL), the gear; and on the way in the gear and the brakes. Empty where nothing is due.
 export const LIFT_MS = 95, ROLL_POWER = 0.6;
+const DIRECTED = 14, FLARE_M = 22;   // orbit_fd.h's OC_FD_PH_APPROACH: the director's marks are the path's; and how high the nose comes up
+// Whether it climbs away, and the wheels are to come up: on its power, or well up and on no way down to the runway. A float in the
+// flare is none, nor a foot too high on the path: the line said G there, five metres over the runway, and whoever obeyed it would
+// have landed on the craft's belly.
+export const climbsAway = (s, hands) => s.vs > 1 && ((hands ? hands.throttle : 1) >= 0.4 || (s.alt > 60 && ![DIRECTED, DIRECTED + 1].includes(Math.round(s.fdPhase))));
 export function coach(s, hands, touch = false) {
   if (!hands || s.tas === undefined) return '';
   const power = hands.throttle;
@@ -48,8 +53,14 @@ export function coach(s, hands, touch = false) {
     return touch ? `at ${LIFT_MS} m/s, pull the stick back` : `Q E: keep to the centre line · at ${LIFT_MS} m/s, S lifts the nose`;
   }
   if (!(s.alt < 3000)) return '';
-  if (s.gear > 0.5 && s.vs > 1) return touch ? 'GEAR: gear up' : 'G: gear up';
+  const away = climbsAway(s, hands);
+  if (s.gear > 0.5 && away) return touch ? 'GEAR: gear up' : 'G: gear up';
   if (s.gear < 0.5 && s.vs < -1 && s.alt < 700 && s.tas < 160) return touch ? 'GEAR: gear down' : 'G: gear down';
+  // on the way down to 17C by hand: who does only this lands (found by flying it so, keys alone)
+  if (s.gear > 0.5 && s.tas < 160) {
+    if (s.alt < FLARE_M && power < 0.4 && s.tas > 40) return touch ? 'the stick back, a little: let it settle' : 'S, a little: the nose up, and let it settle';
+    if (Math.round(s.fdPhase) === DIRECTED) return touch ? 'the stick: keep the white mark on the pink one · THR: the power' : 'W S A D: keep the white mark on the pink one · = −: the power';
+  }
   if (s.gear < 0.5 && s.vs > 1) return touch ? 'fly it, or CREW: the crew goes on from here' : 'fly it, or Space: the crew goes on from here';
   return '';
 }

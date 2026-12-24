@@ -6,7 +6,7 @@ up to date at each milestone; the newest state is under **Now**. When the push i
 
 ## Now
 
-*2026-12-24, 21:45 UTC.*
+*2026-12-24, 22:12 UTC.*
 
 **If you are the integrating session and your memory has just been summarised, do this first, in this order:** (1) read this whole file, the
 design and the briefs in `handoff/` (THE_GAME first; BOOM, DEEP_AIR, FREE_HANDS, MOUNTAINS, OCEAN) and `.lane/BRIEF.md`, and the owner's own words since the push began: `python3 -I
@@ -34,8 +34,13 @@ wreck (`attack land 90035`, thrust vectoring on a landing; free hands' mends clo
 What that project is stays out of this repository. The unreal lane's own package replaces it when it comes, with the paint, the new boom and its sounds.
 
 **In hand, on `integration/wip`, worked on in the worktree `<scratchpad>/sky`, branch `skyline`** (pushed as `skyline:integration/wip`; the main checkout stands on `rel`, what is released): on top of the release are merged the autoland called out of hand (b6d5657), the Unreal plugin
-(bf1fd2d), free hands' first version (9ba4cd0), **the Range** (75aa94a) and **the Gulf** (66402f0), both solid and plain, and ring-air's mend of crews held for ever off the hub's port (its patch; the deep air itself is not in). **Always build whole before pushing here:** two merges that were only read
-broke everybody's build at 21:05 and 21:20.
+(bf1fd2d), free hands whole (0e8878f), **the Range** (75aa94a, plain), **the Gulf with the great wave and the platform** (c94880b), playtest's closing list (2af028e), and ring-air's mend of crews held for ever off the hub's port (its patch; the deep air itself is not in).
+Head 55c9172; **the round on it runs since 22:10** (`sky-round.log`, `sky-round/`). 839 attack flights of eight kinds with free hands on be26867 (`FREE=1` in the environment of `attack.cpp`, `city.cpp`): none crashed.
+
+**Three rules paid for today.** (1) Merge the commit a lane has reported, never its branch's head: it goes on working there. (2) Before a push to `integration/wip`: build whole (`round2.sh <orbit> <folder> 2 build`), then **start the page and look**: `probe.cjs "q=low" x.png`, and each new place (`&scene=range`, `&scene=gulf`), with
+`look-page.html` copied from `build-web/index.html`. `why.cjs <page> [query]` prints what it says while it fails. Three times today everybody pulled a head that did not build or did not start. (3) Nothing heavy beside a round.
+
+**Waiting to be merged, in this order:** ring-air's deep air when it is handed over; sonic-boom when handed over; then sound 9969ece (it has pieces of both in it); autoland's live way; autoland-display; the game lane's first handover (nerve, four jobs); the mountains' second coat; speed.
 
 - To do before it is released: the round (`round2.sh`), the attacks with free hands and over the Range and the Gulf, contracts.test #5 (a card for start point 11 and 12: game's), the page's size (7.6 MB: the land sits in both cores), the README's numbers of the guard.
 
@@ -135,7 +140,7 @@ them with the `send_message` tool. A session that has stopped wakes when it gets
 |---|---|---|---|---|
 | 1 | ring-air | session_01E4nrbB2KEE26PEMHHnLJgg | 4cc1b34 | **at work**: the deep air; the function is c1041a3, the rest of the core follows |
 | 2 | autoland | session_01E4nrbABJgyGwqfFi4VRmtQ | b6d5657 | **at work**: the way down solved as it is flown lands in still air (185 s, 592 kg, 0.25 m/s); in the strongest wind some go wild still |
-| 3 | thrust-vectoring | session_01E4nrb6cgKRBmS38BYLKFSs | 9ba4cd0 | **at work**: free hands; then a hover anywhere on the Earth |
+| 3 | thrust-vectoring | session_01E4nrb6cgKRBmS38BYLKFSs | 0e8878f | **at work**: free hands; then a hover anywhere on the Earth |
 | 4 | ring-scenery | session_01E4nrb9jXtxspXPP985d1FG | 1bf6184 | **waits for the owner's yes, typed in that session**: its machine will not let it commit its six files (the low tier's speed-ups, the walls in eight pieces) on anybody else's word, and nobody works round that; after it, the air as it is seen. The owner has been told |
 | 5 | craft-fx | session_01E4nrb6rdTbMdLaobe5Dcyk | cd51bde | **at work**: the vapour at Mach 1, the plume through the deep air |
 | 6 | earth | session_01E4nrb8YHhHC3RePXa1nM1N | 60d4943 | stopped |
@@ -149,13 +154,13 @@ them with the `send_message` tool. A session that has stopped wakes when it gets
 | 14 | ring-ground | session_01E4nrb7GX99GQTfLy2YDb4D | 3233ad3 | stopped; asks whether to go on |
 | 15 | guard | session_01E4nrb7gbyqMdk1kogj667y | 72a19cc | stopped, its memory nearly full: dear to wake; the integrating session keeps its files |
 | 16 | flight-deck | session_01E4nrbATKNBmwwGquDLXvwL | 6ae4633 | stopped |
-| 17 | playtest | session_01E4nrb9a5sW3DPM6uo1nvgR | f78f8d9 | **at work**: the first person to play it whole, on a laptop's window; fixes what is small |
+| 17 | playtest | session_01E4nrb9a5sW3DPM6uo1nvgR | 2af028e | done; plays the game lane's first four jobs when they come, then stops |
 | 18 | speed | session_01E4nrb85Pw8JSTDqMZUnL9M | | **at work**: cost per tier and place against 8acf1c7, a laptop's medium above all |
 | 19 | audit | session_01E4nrb7YgEcUTaWdtS8Mftp | 178a1c9 | done and stopped; left open: G91, G92 (the air past the stall over Mach 1, with thrust-vectoring), G93 (which wing is the craft's, 150 or 283 m2), three old numbers in the manual (`guide/guide.html` 312, 390, 417) |
 | 20 | look | session_01E4nrbBAKBnMPZSn7q5yziA | 2346eac | **at work**: one kit of people for deck, town, mountains and sea; then it stops |
 | 21 | mountains | session_01E4nrb6UUTLowTRLNwG9URK | 75aa94a | **at work** since 20:50: the Range, `handoff/MOUNTAINS.md` |
 | 22 | game | session_01E4nrb8yDe111BcNmJphWvv | | **at work** since 20:50: nerve and the log of jobs, `handoff/THE_GAME.md`; it has `scenes*.js`, `front*.js`, `challenges*.js`, `core/scene.cpp` now |
-| 23 | ocean | session_01E4nrb8M6kpxhESAZd2w3Un | 66402f0 | **at work** since 20:50: the sea, the platform, the great wave, then the storm, `handoff/OCEAN.md` |
+| 23 | ocean | session_01E4nrb8M6kpxhESAZd2w3Un | c94880b | **at work** since 20:50: the sea, the platform, the great wave, then the storm, `handoff/OCEAN.md` |
 
 Who owns which file is in every lane's brief: ring-air has `core/ring_air.*`, `core/dock.cpp`, `deckBand()` and the gear's
 contact in `core/deck.cpp`, the air in `localOf` and `deriv`; autoland `core/autoland.*`, the rest of `core/deck.cpp`,

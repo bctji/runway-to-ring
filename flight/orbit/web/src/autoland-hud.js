@@ -144,7 +144,7 @@ export const byHand = (s, al) => round(s.auto) === AUTO.off && round(s.sas) === 
 // eye stands behind the nose (ring-fly.js) and the words are the hover's (deck-hud.js): a play-test found W going to the right
 // of the screen and D toward whoever looked, under a line that said to fly the blue ring into the pink one.
 export const ABOUT = { m: 60, speed: 12 };
-export const aboutTheDeck = (s, al) => byHand(s, al) && !(al.toGo > ABOUT.m && al.speed > ABOUT.speed) && al.height < 60;
+export const aboutTheDeck = (s, al) => byHand(s, al) && !(al.toGo > ABOUT.m && al.speed > ABOUT.speed);
 
 export const fmtTime = (t) => (t >= 0 && Number.isFinite(t) ? `${Math.floor(Math.max(0, round(t)) / 60)}:${String(Math.max(0, round(t)) % 60).padStart(2, '0')}` : '');
 
