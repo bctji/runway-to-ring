@@ -602,10 +602,11 @@ From thrust vectoring (V1 to V8):
   from no more than 85 km (`topFor`): dives from 172 to 240 km by hand, the throttle open, are saved, the last of them after it
   had said that it might not be enough. One that comes in faster still is not tried.
 - **GK8.** Open. Once a crew has the craft near the Ring the flight is the crew's own, and the guard does not watch it: watched, it would
-  stop the crew's take-off, which passes the spokes nearer than a pilot is let. What it looks at is the first twenty seconds. Of 260
-  flights of two minutes by hands that called crews and dropped them at random, 2 ended in a wreck, each under a crew that had had the
-  craft for longer than that (7 did while crews were judged by how the craft lay, 11 of 130 before any waited). A call costs the look:
-  up to 0.12 s where the autoland is flown ahead to its pad, once 0.29.
+  stop the crew's take-off, which passes the spokes nearer than a pilot is let. What it looks at is the first twenty seconds, and
+  what a crew does after them is the crew's to answer for. Of 260 flights of two minutes by hands that called crews and dropped them at
+  random none ended in a wreck. (It was 11 of 130 before any crew waited, 7 of 260 while they were judged by how the craft lay, and 2
+  while a crew called out of another crew's flight was not looked at.) A call costs the look: up to 0.12 s where the autoland is flown
+  ahead to its pad, once 0.29.
 - **GK9.** Open. The cost near the floor, 0.4 ms a step on the mean and now and then 20 to 100: that is when the way it had no longer
   serves and others are tried, for the step waits for the answer. It could take the craft at once and look on over the next steps,
   at the price of taking it more often; it does not. `oc_guard(0)` takes the cost away.
