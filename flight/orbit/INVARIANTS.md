@@ -231,7 +231,7 @@ Known gaps:
 
 `unreal/` is the core's View in Unreal Engine 5.8, written where there is no engine: what it promises, and what has
 been shown of it without one. Its tests are `unreal.*` in the same `ctest`; `unreal/README.md` says what each cannot
-show. Its gaps are UG1 to UG9, under "Not yet enforced".
+show. Its gaps are UG1 to UG11, under "Not yet enforced".
 
 | # | Invariant | Why it holds | Enforced by |
 |---|---|---|---|
@@ -246,6 +246,11 @@ show. Its gaps are UG1 to UG9, under "Not yet enforced".
 | U9 | **The craft's parts move as the page's do.** The forty-three bones, the ducts' mouths and every actuator are where the page has them, given the same readouts. | The page's rules, written again in the bridge; both go by the flight's clock. | `unreal.rig`: 4,360 moments of five flights that use every part, 1.3e-15 at worst |
 | U10 | **The guard is on unless the player switched it off,** in every flight and from every start, and what it is about to do is on the display before it does it. | The desk asks for it in the same breath as the start; the sign follows its readouts. | `unreal.desk.the_guard_is_asked_for_and_shown`: dived at the ground, a wreck without it and still flying with it, three seconds of warning |
 | U11 | **Free hands go right round, and the eye goes with them.** They are a player's in every flight until the player makes them calm; the picture follows the craft over the top and never jumps. | Asked for with the start, as the guard is; the page's own chase eye written again in the bridge. | `unreal.desk.free_hands_loop_and_the_eye_goes_with_them`; `unreal.rig`: 2,249 frames of a loop, a roll and level flight, 4.4e-16 from the page's |
+
+| U12 | **A guest leaves no trace.** Whoever's project the craft is flown in has its view, its keys and its cursor back as they were, however the flight ends: left, refused, or the level gone; and what the host has taken for itself meanwhile is the host's. | One place takes and one gives back; the host's picture is taken only when there is one of ours. | `unreal.guest_engine.it_comes_and_goes_and_leaves_no_trace`, `the_keys_are_its_own_while_it_flies`, `what_cannot_be_is_said_and_nothing_is_taken` |
+| U13 | **The guest's core is not told of lower ground than there is, near by,** nor of another place's: it stands where the host has it, on a map or on an Earth of any size and turn. | Two grids round the craft, their points at whole numbers of a step wherever the craft is; the far one keeps the highest of five places for each. | `unreal.guest.the_ground_is_served_from_grids`, `a_bad_pilot_among_a_hosts_mountains`, `unreal.guest_engine.it_lies_true_on_any_earth` |
+| U14 | **The craft that is given away is the page's craft:** every corner, every part's every move, its paint where it lies on it, in the files' own bytes. | Made by running the page's own modules and its own shader; nothing is drawn again. | `unreal.craft`; three.js's reader loads it, and its pictures are taken from the files alone |
+| U15 | **The package proves itself where it is unpacked,** with a compiler and nothing else, by the lines its own pages print; and no page of it says a number that the craft does not have. | Everything said of the core is asked of the core as the package is made; each idea names its pieces of the source. | `unreal.package`. Able to fail: four of its seven did when they were written, on faults of the package |
 
 ## The tolerances, and where they come from
 
@@ -583,10 +588,13 @@ From the Unreal plugin, 2026-12-23:
   A walker on the open land is told no place's name: the plan that knows them is the page's (`web/src/ring-land.js`), and
   the plugin does not tell the core's walk the land (`oc_walk_tile`), so there it is bare floor.
 - **UG8.** Not built: what the page says to a pilot who flies by hand inside the Ring away from its deck (`ring-fly.js`), the tour, the map, sound (its numbers are worked out and handed on), stars, terrain, clouds, VR.
-- **UG9.** Open, and the core's (told to its lane on 2026-12-24). With the guard on, a craft that has let go of the hub's port
-  is held where it is for as long as a crew is called to it; and an autoland given back by a pilot more than 2 km out is taken
-  from its crew on the way down and set beside the pad. `unreal.tape.the_crews_at_the_ring_replay`,
-  `unreal.desk.the_autoland_is_asked_again` and one flight of `unreal.words` fly with the guard off for it.
+- **UG9.** Closed. With the guard on, a craft that had let go of the hub's port was held where it was for as long as a crew was called to it, and an autoland
+  given back by a pilot more than 2 km out was taken from its crew. The core's lane mended both on 2026-12-24, and the three flights of the plugin's tests
+  that had the guard off for it have it on again, and say and end the same.
+- **UG10.** Not built, in the guest (`unreal/Spaceplane`): any sound, the vapour, the sonic boom's picture (its place is kept in the package, `Boom/`), lamps that light
+  anything, static meshes in the place of the procedural ones, a second player. Its display is the pilot's alone: no way to the Ring, none to the runway.
+- **UG11.** Open. The guest's ground is a grid: a wall steeper than it can hold between two of its points, 38 m apart near by, is leaned by it. A host's towers and
+  bridges are none to it, nor to its guard.
 
 From thrust vectoring (V1 to V6):
 

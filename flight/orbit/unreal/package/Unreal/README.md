@@ -53,13 +53,13 @@ game mode, level, setting, light, sky, weather or time.
 @KEYS@
 | Escape | leave it |
 
-A pad: left stick roll and pitch, right stick the eye, triggers the throttle.
+A pad: the left stick pitch and roll, the right one sideways the rudder, the right trigger opens the throttle and the left one shuts it, the top button the gear, the right one the view, the small left one the brakes, the cross the small thrusters. The eye is the mouse's alone.
 
 ## What it is not, yet
 
 - **It makes no sound.** The numbers for one are in every frame's `Picture.sound`.
 - **The sonic boom is a line of words and a shake.** `Boom/` says what is coming and what can be done today.
 - **No vapour over the wings**; `Ideas/7` has its sums, and `Picture` the numbers.
-- **The craft is a procedural mesh**, one section to each material of each part, made as the game runs. It has no Nanite, no Lumen card worth the name and no collision (it never pushes anything of yours; the core has its own). For Nanite, import `Craft/spaceplane.glb` and put static meshes in the parts' place: the parts and their moves are the same, by name (`Craft/rig.json`).
+- **The craft is a procedural mesh**, one section to each material of each part, made as the game runs. It has no Nanite, nobody has seen what Lumen makes of it, and it has no collision (it never pushes anything of yours; the core has its own). For Nanite, import `Craft/spaceplane.glb` and put static meshes in the parts' place: the parts and their moves are the same, by name (`Craft/rig.json`).
 - **Its shadow on the ground** is whatever your light makes of it; it carries lamps, but they light nothing.
 - **Nothing for more than one player.** The core is one flight in a process.

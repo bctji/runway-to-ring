@@ -226,7 +226,7 @@ int main() {
         g.run(5, 10, 3, k);
     }
     {   // into the open Ring: the autoland, another pad, a wave-off, the pilot on its path and back; out of the craft on the pad
-        Game g("the way in", false);   // the guard off: INVARIANTS.md, UG9
+        Game g("the way in");
         g.press(Press::World);
         g.desk->scene(OC_SCENE_PORT);
         g.run(1, 1, 10);

@@ -12,6 +12,7 @@
 
 #include "Bridge/Desk.h"
 #include "Bridge/Display.h"
+#include "Bridge/Earth.h"
 #include "Bridge/Ground.h"
 #include "check.h"
 
@@ -127,6 +128,16 @@ void thePlaceIsTheEarths() {
     }
     std::printf("  4,000 places: at worst %.1e m off, and the ways %.1e rad\n", worst, turn);
     CHECK(worst < 1e-6 && turn < 1e-5, "%.2e m, %.2e", worst, turn);
+    // laid on a host's Earth, whichever way that lies and wherever the flight has come to: what stands so by the level frame here stands so by the host's there.
+    // (Near the start this level is the site's own axes, and the turns may be multiplied either way about: nobody would see it until a thousand kilometres on.)
+    const auto any = [&] { return Pose{Vec3{u(r), u(r), u(r)} * 1e6, unit(Quat{u(r), u(r), u(r), u(r)})}; };
+    const auto by = [](const Pose& frame, const Pose& thing) { return Pose{frame.at + rotate(frame.turn, thing.at), frame.turn * thing.turn}; };
+    double off = 0;
+    for (int i = 0; i < 1000; ++i) {
+        const Pose level = any(), host = any(), thing = any(), is = laid(by(level, thing), level, host), should = by(host, thing);
+        off = std::fmax(off, length(is.at - should.at) + length(rotate(is.turn, {1, 2, 3}) - rotate(should.turn, {1, 2, 3})));
+    }
+    CHECK(off < 1e-6, "laid on a host's Earth it stands %.2e off", off);
 }
 
 // The keys of the crews, the Ring and the other start points do nothing, and no word of them is said.

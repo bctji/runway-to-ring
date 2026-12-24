@@ -264,11 +264,7 @@ void theKeysDoWhatThePageDoes() {
 // it takes another pad, and on the path it waves off. A pilot who takes the controls there, and gives them back, changes
 // nothing about how the craft is going. Too near a roofed Ring, it says why not.
 void theAutolandIsAskedAgain() {
-    // The guard is off here: with it on, on 2026-12-24, an autoland given back this far out was taken from its crew on the way
-    // down and set beside the pad (INVARIANTS.md, UG9).
-    Options o;
-    o.guard = false;
-    Game g(o);
+    Game g;   // with the guard on, as in any flight: it once took an autoland given back this far out from its crew, and set it beside the pad (INVARIANTS.md, UG9)
     g.toOrbit();
     CHECK(!g.desk->picture().open, "the Ring is open already");
     g.press(Press::Autoland);
