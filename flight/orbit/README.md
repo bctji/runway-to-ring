@@ -73,12 +73,12 @@ From the tests (`test/test_orbit.cpp`), the crew's flight:
 
 | | |
 |---|---|
-| brakes off, rotate, airborne | 20 s, 34 s at 95 m/s, 43 s |
+| brakes off, rotate, off the ground, 40 m up | 20 s, 34 s at 95 m/s, 39 s at 128 m/s, 43 s |
 | turn to the launch azimuth, 090 | from 300 m, banked 30° |
 | highest dynamic pressure | 36.6 kPa, at Mach 0.8 and 2 km, the throttle eased |
 | highest load | 2.09 g, at the end of the burn |
 | above the air (q̄ under 1 kPa) | 38.6 km, 192 s |
-| engine off, in orbit | 753 s: 500.4 × 499.7 km, inclined 32.84° |
+| engine off, in orbit | 753 s: 500.4 × 499.7 km, inclined 32.84°; 501.2 × 500.0 km once the thrust has died away, 0.3 m/s later |
 | propellant left | 4.39 t of 30: about 2.7 km/s of Δv |
 | the Ring | 25.0 km ahead, closing at 0.3 m/s |
 | the crew's approach | 729 s to the hold point, 300 m off the hub's port, on the small thrusters |
@@ -91,7 +91,7 @@ From the tests (`test/test_orbit.cpp`), the crew's flight:
 | part | how | from |
 |---|---|---|
 | the Earth | a sphere of 6,371 km, its gravity a point mass's, turning once a sidereal day; the ground level to the local plumb line, so a parked craft stays parked | ours |
-| the air | the 1976 standard atmosphere to 86 km; above it, exponentials through the standard's densities at 86, 120, 200 and 500 km (within 20 %) | the standard's, to 86 km; ours above |
+| the air | the 1976 standard atmosphere to 86 km; above it, exponentials through the standard's densities at 86, 120, 200 and 500 km, to 4 % there; between them up to twice too dense (1.2 times at 100 km, 2.0 at 150, 1.6 at 300), where the air is too thin for a flight to tell | the standard's, to 86 km; ours above |
 | the wind | none unless set (`oc_wind`, "The wind" below): a field of height, place and time from a seed, the mean wind of MIL-F-8785C's log law near the ground up to a jet stream 10 to 12 km up, and von Kármán's gusts at that specification's intensities and lengths near the ground, its lengths above (the intensity there is the sketch's) | MIL-F-8785C; von Kármán; Kraichnan's random Fourier modes |
 | the craft | 60 t, half of it propellant; a delta lifting body, 150 m², 18 m span; Polhamus's lift for a slender delta, blending to Newtonian impact from Mach 1.5 to 5; past 34° of attack at low speed the vortices burst and it is a stalled plate ("Thrust vectoring", below); static and damping derivatives; three gear legs | ours; Polhamus's method; Wentz and Kohlman's burst |
 | the drive | 1.2 × the take-off weight, 706 kN, at 2,000 s of specific impulse: **the one fiction**. At 450 s, the best of chemical rockets, half the craft's mass in propellant would buy 3 km/s, a third of what orbit takes. Thrust follows the throttle with a 0.4 s lag | ours |
@@ -653,7 +653,16 @@ From the tests (`test/test_ring_air.cpp`; `invariants.open_ring_ledger`, `invari
 | a run through the skin in a wind, and eighty seconds by hand in the hold, on the wheels and on the wings: in pieces, and taken up again on the way | the same, hash for hash |
 | docking and leaving, in either world | the same flight, bit for bit |
 
-Every number of the layer is chosen, and the skin is a fiction; what the air then does is not.
+Every number of the layer is chosen, and the skin is a fiction; what the air then does is not, but for one thing.
+
+**What really holds it.** Not the spin. That gives the air under 30 m the weight it would have on the Earth, and so the right
+fall of pressure with height, 359 Pa in 30 m; the other 100,966 of the floor's 101,325 Pa the field presses down with, ten
+tonnes on each square metre. Let go, the air would fill the wheel, three quarters as thick at the hub as on the floor, and
+leave over the walls (a ring whose spin alone keeps its air, open to space, is some two hundred times this one's size: Appendix B of
+`handoff/RING_AIR_SPEC.md`). And a field that holds the air and touches nothing else would throw out everything else. Whatever
+comes into the layer has to push its own volume of air aside at that pressure: 38 MJ for the craft's 380 m³, all that it has at 48 m/s;
+in the skin, where the pressure falls by 8 kPa a metre, it would be pushed up with 7 to 9 g, and a ball shot out. Nothing here is:
+the field is taken to bear up what stands in the air's place as it held the air (`INVARIANTS.md`, G90).
 
 **By hand on the page** (`web/src/ring-fly.js`, `web/test/ring-fly.test.mjs`). Inside the band the eye sits behind the nose, by the floor's up
 and not the Earth's, and the mark of the way the craft goes is its way over the floor. The readouts give the height, the speed over the
@@ -689,7 +698,7 @@ the craft must sit nose up by as much. Slowed at a constant rate, light as it is
 31° there and by 11° at the decision point. So it is the lean that is held, not the slowing: 13° back from the vertical
 all the way down, the cabin still at 15° nose up, the push always through the seats. The slowing then grows by itself as
 the weight comes on, from 0.6 m/s² at the fix to 2.1, and in the last 8 s the lean and the nose come off together to a
-level stop. At the fix the curve of the floor puts the pad 15° above level: the nose points at it.
+level stop. At the fix the curve of the floor puts the pad 16° above level, and the nose points within 2° of it.
 
 **On the path** the crew flies by a clock on that schedule. What the craft is off it by when a phase begins is carried in
 the reference and eased away, its speed, its pull and that pull's change all bounded, so that no phase begins with a
@@ -697,8 +706,8 @@ step; the feedback is the deck hover's, gain for gain, so that there is nothing 
 the air gives it below 50 m the crew takes off what it asks of the drive (the ring's air is known to it).
 
 **Onto the path** it flies a plan of least propellant, solved in the core as the deck crew's are ("The flight deck",
-above), but one made for passengers. Its end is the path's beginning, the push and all: 142 m/s of the floor's 221.5
-taken up. The push is a force that runs straight from node to node, not in steps, so that it can be held to 9 m/s², to a
+above), but one made for passengers. Its end is the path's beginning, the push and all: from rest among the
+stars to 133 m/s, which is the 213 the wheel goes round at 200 m over the floor less the path's 80. The push is a force that runs straight from node to node, not in steps, so that it can be held to 9 m/s², to a
 change of 1 m/s³ (0.6 in the last 18 s), and to a turn of 4° a second, because the cabin turns with it. From the hold
 point: out, still looking at the hub, pushed away from it through the seats; 75 s of coast, weightless, while the wheel
 goes round and the craft turns over once, slowly; and belly first into one push of 31 s, at most 0.92 g, which swings up
@@ -821,7 +830,7 @@ what is drawn. The sky is drawn only in the part of the picture where it can be 
 from the eye is traced out over the rim walls as the Sun's light is, and the rest is the ring's inside. The floor is painted from where it is (grass, the canal's promenade, streets and bridges, the
 spokes' plazas, lanes, paths under the walls); the blocks carry storeys and windows; the roof is glass on a
 lattice with lamps along it. The Sun lights the band only where it gets in over a rim wall's top, worked out
-for each pixel, with the lattice's soft shadow: on the 12th of November it stands 23.7° out of the ring's
+for each pixel, with the lattice's soft shadow: on the 12th of November it stands 21.0° out of the ring's
 plane, so the middle of the band has about 50 s of sunlight in each turn and the strip under the wall on the
 Sun's side none. A fill from the roof's lamps lights the rest, and the band's air hazes what is seen through
 it. The view leans a quarter of the way toward the felt up, so the lift's sideways push is felt.
@@ -841,7 +850,7 @@ scene and a graphics card hardly at all; before, it drew those tiers with no mul
 
 Not in the walk under the roof: people, furnishing, doors into the blocks (they are solid), water to swim in (the
 parapets keep the walker out), the flight deck itself (a vacuum: the page says so), shadows of the blocks, the spokes and the hub on the floor, the
-way from the port to the hatch, the Earth's tide across the ring (six parts in ten thousand of a g). The town
+way from the port to the hatch, the Earth's tide across the ring (1.3 thousandths of a g at the most). The town
 the walk is laid out on is its own (`walk.cpp`'s plan); the Ring drawn from outside paints another
 (`ring-plan.js`), and the two do not match. The Earth's light is in:
 where the Earth stands above the floor's level, the band takes a soft blue light from its sunlit part.
@@ -1608,10 +1617,9 @@ Over the seven places that is 10 % less time at low, 13 % at medium and 17 % at 
 more, and the land is three draws. Making the open Ring when the page starts in it, or when the world is changed, takes about
 three seconds of one processor at medium, the plan and its maps two of them.
 
-**What is not here**: doors that open, people, the craft's lights on the land, rain. The core's floor runs to the band's edge,
-500 m from the plane, and its walls stand there; the drawn walls stand at 470 m and their terraces from 434, all round but at
-the deck, so a craft flown into them goes through the picture before it meets the core's wall. The walk at eye level is another
-drawing (`web/src/walk-world.js`).
+**What is not here**: doors that open, people, the craft's lights on the land, rain. The walls and their terraces stop a craft
+where they are drawn (`test_audit`, `walls_are_solid_where_drawn`); what stands on the land does not. The walk at eye level is
+another drawing (`web/src/walk-world.js`).
 
 ### The flight deck, as a place
 
