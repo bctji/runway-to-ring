@@ -1,5 +1,4 @@
-// The open Ring's land painted from its plan (ring-land.js) into three maps the land's shader reads, and the trees
-// planted on it. Distances rather than edges are what most of a map holds: a shore or a path kept as the metres to
+// The open Ring's land painted from its plan (ring-land.js) into three maps the land's shader reads. Distances rather than edges are what most of a map holds: a shore or a path kept as the metres to
 // it stays sharp between two samples 4 m apart, where a painted edge would be a smear. No three.js here. MIT.
 //
 //   colour     r g b the ground's colour (sRGB), a the lamplight that falls on it at night
@@ -254,7 +253,7 @@ export class LandMaps {
   }
 }
 
-// ---- lamps and trees ----------------------------------------------------------------------------
+// ---- lamps --------------------------------------------------------------------------------------
 
 // The lamps along the ways: { s, c, h, power, reach (m of ground it lights), warm }.
 let lampList = null;
@@ -280,102 +279,4 @@ export function lamps() {
   return out;
 }
 
-export const SPECIES = ['oak', 'lime', 'poplar', 'pine', 'birch', 'blossom', 'willow', 'shrub'];
-export const TREE = Object.fromEntries(SPECIES.map((k, i) => [k, i]));
-
-// The trees, planted by the maps' own samples: a list of numbers, STRIDE to a tree, in order round the band, and
-// `from`, where each CELL metres of it starts. Within a cell they are in no order, so the first part of a cell is
-// a thinning of the whole. spacing: m between trees in a wood.
-export const STRIDE = 6;   // s, c, the ground's height, its own height, its species, a number 0..1 of its own
-export const CELL = 64;
-export function plant(maps, { spacing = 9 } = {}) {
-  const r = rng(90210), cells = Math.ceil(ROUND / CELL);
-  // the trees as they are planted, one after another, and which cell each falls in; put in order at the end
-  let room = 1 << 17, seeds = new Float32Array(room * STRIDE), cellOf = new Uint16Array(room), many = 0;
-  const put = (cell, s, c, g, h, kind, own) => {
-    if (many === room) { room *= 2; const a = new Float32Array(room * STRIDE), b = new Uint16Array(room); a.set(seeds); b.set(cellOf); seeds = a; cellOf = b; }
-    const o = many * STRIDE;
-    seeds[o] = s; seeds[o + 1] = c; seeds[o + 2] = g; seeds[o + 3] = h; seeds[o + 4] = kind; seeds[o + 5] = own;
-    cellOf[many++] = cell;
-  };
-  const L = land();
-  const add = (s, c, tall, kind) => {
-    s = Math.fround(wrapS(s));   // as it will be kept, so that it is counted in the cell it is kept in
-    const k = maps.index(s, c), g = Math.max(0, maps.ground[k]);
-    const h = Math.min(tall, TOP_M - 0.5 - g);
-    put(Math.min(cells - 1, Math.floor(s / CELL)), s, c, g, h, kind, r());
-  };
-  // whether a tree may stand at (s, c): on dry open ground, clear of ways and houses
-  const free = (s, c, m) => { const k = maps.index(s, c); return maps.water[k] < -1.5 && (maps.water[k] < -9 || waterAt(wrapS(s), c) < -1.5) && maps.path[k] < -m && maps.kind[k] !== KIND.house && maps.kind[k] !== KIND.deck && maps.kind[k] !== KIND.sport; };
-  // the woods, the parks' clumps, single trees in the meadows and the gardens
-  const across = Math.floor((2 * LAND) / spacing), round = Math.floor(ROUND / spacing);
-  for (let i = 0; i < round; i++) for (let j = 0; j < across; j++) {
-    const s = (i + 0.15 + 0.7 * r()) * spacing, c = -LAND + (j + 0.15 + 0.7 * r()) * spacing, k = maps.index(s, c), kind = maps.kind[k], u = r();
-    if (s > DECK_S0 - 40 && s < DECK_S1 + 40) continue;
-    if (kind === KIND.wood) {
-      if (!free(s, c, 2.5)) continue;
-      const reach = reachAt(s), slow = noise(s, c, 240, 71);
-      const pine = reach === 4 ? slow < 0.47 : slow < 0.28, birch = slow > 0.7;
-      add(s, c, (woodTall(s, c) + 1) * (0.72 + 0.36 * r()), pine ? TREE.pine : birch ? TREE.birch : u < 0.62 ? TREE.oak : TREE.lime);
-    } else if (kind === KIND.park) {
-      const clump = noise(s, c, 78, 81);
-      if ((clump > 0.66 ? u < 0.55 : u < 0.03) && free(s, c, 3)) add(s, c, 8 + 6 * r(), clump > 0.8 ? TREE.birch : r() < 0.5 ? TREE.lime : TREE.oak);
-    } else if (kind === KIND.meadow || kind === KIND.heath) {
-      const low = s > DECK_S1 && s < DECK_S1 + 1500 && Math.abs(c) < 190;
-      if (!low && u < (kind === KIND.heath ? 0.025 : 0.035) && free(s, c, 3)) add(s, c, 6 + 6 * r(), kind === KIND.heath ? (r() < 0.6 ? TREE.pine : TREE.birch) : r() < 0.7 ? TREE.oak : TREE.birch);
-      else if (!low && maps.water[k] > -16 && u < 0.2 && free(s, c, 2)) add(s, c, 6 + 4 * r(), TREE.willow);
-    } else if (kind === KIND.town) {
-      if (u < 0.17 && free(s, c, 1.5)) add(s, c, 4.5 + 4.5 * r(), r() < 0.25 ? TREE.blossom : r() < 0.5 ? TREE.lime : TREE.oak);
-    } else if (kind === KIND.beach && u < 0.12 && free(s, c, 2)) add(s, c, 5 + 4 * r(), TREE.willow);
-  }
-  // the avenues, and the lanes' own trees
-  for (const p of L.paths) {
-    const every = p.trees || (p.bare ? 0 : p.kind === 'lane' ? 34 : p.kind === 'walk' ? 40 : 0);
-    if (!every) continue;
-    const pts = resample(p.pts, 1.5), n = Math.max(1, Math.round(every / 1.5)), kind = p.trees ? (p.kind === 'quay' ? TREE.lime : TREE.poplar) : TREE.oak;
-    for (let i = Math.floor(n / 2); i < pts.length; i += n) {
-      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-      for (const side of [-1, 1]) {
-        if (!p.trees && r() < 0.45) continue;
-        const m = side * (p.half + 1.7), s = pts[i][0] - ((b[1] - a[1]) / l) * m, c = pts[i][1] + ((b[0] - a[0]) / l) * m, k = maps.index(s, c);
-        if (s > DECK_S0 - 20 && s < DECK_S1 + 20) continue;
-        if (waterAt(wrapS(s), c) > -1 || maps.kind[k] === KIND.house || maps.kind[k] === KIND.sport || maps.path[k] > 0.4 || Math.abs(c) > LAND - 4) continue;
-        add(s, c, p.trees ? (p.kind === 'quay' ? 9 : 10) + r() * 1.5 : 7 + 5 * r(), kind);
-      }
-    }
-  }
-  // the orchards, in rows; hedgerow trees and hedges round the parcels
-  for (const p of L.parcels) {
-    if (p.crop === 'flowers') continue;
-    const mid = (p.s0 + p.s1) / 2, lo = Math.abs(L.walkAt(mid, p.side)) + 8, wide = WALL_LANE - 8 - lo;
-    if (p.crop === 'orchard') {
-      const bloom = p.seed < 0.55;
-      for (let s = p.s0 + 6; s < p.s1 - 4; s += 7.6) {
-        const a = Math.abs(L.walkAt(s, p.side)) + 8, d = WALL_LANE - 8 - a;
-        for (let c = a + p.v0 * d + 6; c < a + p.v1 * d - 4; c += 7) if (free(s, p.side * c, 1.5) && r() < 0.95) add(s + (r() - 0.5) * 0.7, p.side * (c + (r() - 0.5) * 0.7), 3.8 + r() * 0.9, bloom ? TREE.blossom : TREE.shrub);
-      }
-    }
-    const hedge = (s, c) => { if (free(s, c, 0.8)) add(s, c, r() < 0.1 ? 7 + 4 * r() : 1.9 + r() * 1.1, r() < 0.1 ? TREE.oak : TREE.shrub); };
-    for (let v = p.v0; v < p.v1; v += 3.4 / wide) hedge(p.s0 + 1, p.side * (lo + v * wide));
-    for (let s = p.s0; s < p.s1; s += 3.4) hedge(s, p.side * (Math.abs(L.walkAt(s, p.side)) + 8 + p.v1 * (WALL_LANE - 16 - Math.abs(L.walkAt(s, p.side))) - 1));
-  }
-  // the terraces along the walls' feet: small trees on the first two, shrubs and hanging green on the last
-  for (const side of [-1, 1]) for (let t = 0; t < 3; t++) {
-    const every = t === 2 ? 5.5 : 9.5, h = STEP_M * (t + 1);
-    for (let at = r() * every; at < ROUND; at += every * (0.75 + 0.5 * r())) {
-      const s = Math.fround(at);
-      if (s > DECK_S0 - 8 && s < DECK_S1 + 8) continue;
-      if (L.falls.some((f) => f.side === side && Math.abs(along(s, f.s)) < f.w)) continue;
-      const c = side * (LAND + t * STEP_W + 3.2 + r() * 4), cell = Math.min(cells - 1, Math.floor(s / CELL));
-      put(cell, s, c, h, t === 2 ? 0.9 : t === 1 ? 4 + 3 * r() : 5 + 5 * r(), t === 2 ? TREE.shrub : r() < 0.4 ? TREE.poplar : r() < 0.5 ? TREE.blossom : TREE.lime, r());
-    }
-  }
-  const n = many, data = new Float32Array(n * STRIDE), from = new Uint32Array(cells + 1), order = new Uint32Array(n);
-  for (let i = 0; i < n; i++) from[cellOf[i] + 1]++;
-  for (let i = 0; i < cells; i++) from[i + 1] += from[i];
-  const next = from.slice(0, cells);
-  for (let i = 0; i < n; i++) order[next[cellOf[i]]++] = i;
-  for (let i = 0; i < cells; i++) for (let a = from[i], j = from[i + 1] - a - 1; j > 0; j--) { const q = Math.floor(r() * (j + 1)), t = order[a + j]; order[a + j] = order[a + q]; order[a + q] = t; }   // in no order
-  for (let i = 0; i < n; i++) data.set(seeds.subarray(order[i] * STRIDE, order[i] * STRIDE + STRIDE), i * STRIDE);
-  return { data, from, count: n };
-}
+export { CELL, SPECIES, STRIDE, TREE, plant, treesIn } from './ring-wood.js';   // the trees, which ask nothing of these maps
