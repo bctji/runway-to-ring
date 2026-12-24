@@ -135,7 +135,7 @@ async function main() {
   near.add(airport.group);
   const toEcef = threeToEcef(START.lat, START.lon);
   await maps;
-  const earth = new Earth({ siteUp, quality: quality.settings, software: inSoftware(report) });
+  const earth = new Earth({ siteUp, quality: quality.settings, software: !ahead });
   let stars = new Stars(quality.settings.stars);
   far.add(stars.points, earth.mesh);
 
@@ -258,6 +258,7 @@ async function main() {
       ctx.stars = stars;
       warmer.again();
       state.whole = false;
+      later = true;
     }
     setEnv(q);
     setShadows(q);
@@ -273,15 +274,17 @@ async function main() {
   // What the first picture takes besides its scenes: the passes of its own that each part draws.
   const asides = () => {
     const g = env && env.pmrem, any = new THREE.Camera(), shape = g && g._lodMeshes && g._lodMeshes[0] && g._lodMeshes[0].geometry;
-    return [...earth.asides(), ...pipeline.asides(), ...(ring.stale ? [] : ring.asides()), ...(shape ? [g._cubemapMaterial, g._ggxMaterial].filter(Boolean).map((m) => [new THREE.Mesh(shape, m), any]) : [])];
+    return [...earth.asides(), ...pipeline.asides(), ...(ring.stale ? [] : ring.asides()), ...FEATURES.flatMap((f) => (f.asides ? f.asides(ctx) : [])), ...(shape ? [g._cubemapMaterial, g._ggxMaterial].filter(Boolean).map((m) => [new THREE.Mesh(shape, m), any]) : [])];
   };
   // While the picture's shaders are made, how far that is, so that a long wait is seen to be one.
   function waited(done = false) { statusEl.textContent = done ? core.note || '' : `Making the picture: ${warmer.wanted.length} of its parts to go`; }
   // All it takes is there: from here on nothing is waited for, but left out until it is ready.
+  let later = true;   // what the first picture did without is still to be asked for
   function begin() {
     state.whole = true;
-    if (!warmer.on) warmer.also(earth.later());
     warmer.on = true;
+    if (later) warmer.also(earth.later());
+    later = false;
   }
   // The eye is somewhere else at once (START AT, or starting again): what is in sight there and has no shader yet is waited for as at
   // the start, the flight standing and the page saying so, rather than come up piece by piece.
@@ -462,7 +465,9 @@ async function main() {
     if (owner) {   // a feature that draws the whole frame itself
       renderer.info.reset();   // the pipeline counts a frame's draws when it draws; here the feature does
       if (ahead && state.whole) warmer.step(now);
+      else if (ahead) warmer.on = true;   // its first picture lacks what is not ready; the next has it all, and is waited for as the flight's first is
       owner.frame(ctx, dt);
+      if (!state.whole && warmer.first(asides())) begin();
       s = core.s;
       gpuTime.end();
       requestAnimationFrame(frame);
