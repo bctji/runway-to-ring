@@ -92,8 +92,9 @@ export const CARDS = [
   },
   {
     scene: SCENE.deck, name: 'On the deck', where: 'pad 2, at one g', part: 'ring',
-    text: 'Parked on the inside of the wheel, held down by nothing but its turning. Lift off, or watch the crew climb out through the roof.',
+    text: 'Parked on the inside of the wheel, held down by nothing but its turning. Go down the ladder and walk about, or fly out again.',
     press: [
+      { key: 'Enter', touch: 'WALK', does: 'down the ladder, on foot', cmd: 'walk' },
       { key: '7', touch: 'TAKE OFF', does: 'the crew takes off', cmd: 'takeoff', auto: AUTO.takeoff },
       { key: '=', touch: 'THR', does: 'lift off yourself', hands: { throttle: 0.9 } },
     ],
