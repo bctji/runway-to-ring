@@ -120,7 +120,7 @@ test('the very step of Mach 1 has its cloud: the core counts a passage one step 
   }
 });
 
-test('a second passage in the same flight is the whole event again, but for the words; and a craft that hangs on Mach 1 does not boom each time', { skip: why, timeout: 600000 }, async () => {
+test('a second passage in the same flight is the whole event again, but for the words; down through Mach 1 between them there is one blow, a softer one; and a craft that hangs on Mach 1 does not boom each time', { skip: why, timeout: 600000 }, async () => {
   const browser = await chromium.launch({ args: ARGS });
   const watchdog = setTimeout(() => { browser.close().catch(() => {}); }, 580000);
   try {
@@ -128,11 +128,11 @@ test('a second passage in the same flight is the whole event again, but for the 
     const got = await p.evaluate(async (pilot) => {
       const o = window.orbitSketch, s = o.core.s, k = o.core.boom, b = o.ctx.boom, h = o.ctx.input.hands, frame = () => new Promise((done) => requestAnimationFrame(() => done())), out = [], blows = [], was = b.struckBy;
       o.state.warp = 0;
-      b.struckBy = function (ctx, x) { blows.push({ t: x.t, which: x.which, k: x.k, n: k.crossings }); return was.call(this, ctx, x); };
+      b.struckBy = function (ctx, x) { blows.push({ t: x.t, which: x.which, k: x.k, n: k.crossings, up: b.event.up }); return was.call(this, ctx, x); };
       const fly = (0, eval)(`(${pilot})`)(o.core, h, { alt: 300, hdg: 150 }), slow = () => { fly(0); h.throttle = 0; o.core.controls(h); o.core.step(5); };
       while (s.t < 200 && k.mach < 0.95) fly(5);
       for (const until of [() => k.crossings === 1 && s.t > k.crossT + 1.4, null, () => k.crossings === 2 && s.t > k.crossT + 3]) {
-        if (!until) { while (k.mach > 0.93 && s.t < 400) { slow(); if (s.t % 0.5 < 0.1) await frame(); } continue; }
+        if (!until) { while (k.mach > 0.93 && s.t < 400) { slow(); if (Math.abs(k.mach - 1) < 0.02 || s.t % 0.5 < 0.1) await frame(); } continue; }
         while (!until() && s.t < 400) {
           fly(5);
           await frame();
@@ -148,13 +148,15 @@ test('a second passage in the same flight is the whole event again, but for the 
       return { out, blows, two, made };
     }, lowPass.toString());
     const { out, blows } = got, second = out.filter((f) => f.n === 2 && f.t < 3), before = out.filter((f) => f.n === 1 && !f.first === false && f.M < 1 && f.M > 0.985);
-    console.log(`  ${blows.map((b) => `passage ${b.n}: the ${b.which}'s, ${b.k.toFixed(2)}`).join('; ')}; hanging on it: ${got.made.map((v) => v.toFixed(2)).join(' ')}`);
+    console.log(`  ${blows.map((b) => `${b.up ? `passage ${b.n}` : 'down'}: the ${b.which}'s, ${b.k.toFixed(2)}`).join('; ')}; hanging on it: ${got.made.map((v) => v.toFixed(2)).join(' ')}`);
     assert.ok(got.two.crossings === 2 && got.two.downs === 1 && got.two.crashed === 0, JSON.stringify(got.two));
     for (const n of [1, 2]) {
-      const own = blows.filter((b) => b.n === n);
+      const own = blows.filter((b) => b.n === n && b.up);
       assert.deepEqual(own.map((b) => b.which), ['nose', 'tail'], `passage ${n}`);
       assert.ok(own[1].t - own[0].t > 0.3 && own[1].t - own[0].t < 0.55 && own.every((b) => b.k > 0.85), `passage ${n}: ${JSON.stringify(own)}`);
     }
+    const down = blows.filter((b) => !b.up);
+    assert.ok(down.length === 1 && down[0].k > 0.2 && down[0].k < 0.5, `down through Mach 1: ${JSON.stringify(down)}`);
     assert.ok(second.every((f) => f.k > 0.9 && !f.first) && second.filter((f) => f.t < 0.9).every((f) => f.cloud && f.hush), 'the second is less than the first');
     assert.ok(second.every((f) => f.words !== 'MACH 1') && second.every((f) => !f.flank), 'the words, or the camera\'s move, a second time');
     assert.ok(second.filter((f) => f.t < 2).every((f) => f.slow === 1) && before.every((f) => f.slow <= 1) && second.filter((f) => f.t > 2.4).every((f) => f.slow > 1), 'a clock running fast would run through it');
