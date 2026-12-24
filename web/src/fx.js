@@ -409,7 +409,7 @@ export const fx = {
         for (; this.last.dust > 1; this.last.dust -= 1) {
           const n = ++this.count, a = seeded(n, 1) * Math.PI * 2, r = 1.6 + 2.4 * seeded(n, 2), speed = 13 + 15 * seeded(n, 3), out = new THREE.Vector3().addScaledVector(fwd, Math.cos(a)).addScaledVector(side, Math.sin(a));
           const hit = [0, 1, 2].map((k) => j.p[k] + j.d[k] * way), local = out.clone().applyQuaternion(q.clone().invert());
-          puff([hit[0] + local.x * r, hit[1] + local.y * r + 0.3 * upCraftY(U, q), hit[2] + local.z * r], out.clone().multiplyScalar(speed).addScaledVector(U, 1.2 + 2 * seeded(n, 4)), { drag: 1.5, size: 1.1, grow: 3.4, life: 1.6 + 1.9 * seeded(n, 6), rise: 0.7, tint, hide: (onDeck ? 0.15 : 0.24) * power }, n);
+          puff([hit[0] + local.x * r, hit[1] + local.y * r + 0.3 * upCraftY(U, q), hit[2] + local.z * r], out.clone().multiplyScalar(speed).addScaledVector(U, 1.2 + 2 * seeded(n, 4)), { drag: 1.5, size: 1.1, grow: 3.4, life: 1.6 + 1.9 * seeded(n, 6), rise: 0.7, tint, hide: (onDeck ? 0.085 : 0.24) * power }, n);
         }
       });
       if (!onDeck && floor.height < 6 && s.throttle > 0.35 && swivel < 0.3) {   // the take-off's wash along the ground behind

@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildCraft } from '../src/craft-parts.js';
-import { BONES, CHUNKS, pose } from '../src/craft-shape.js';
+import { BONES, CHUNKS, SKELETON, poseAll } from '../src/craft-shape.js';
 import { add3, dot3, len3, moved, mul3, sub3, turned, unit3 } from '../src/craft-mesh.js';
 import { PARTS, REST_AFTER, STEP, Shards, Wreck, blaze, blowOf, smoulder } from '../src/fx-wreck.js';
 
@@ -118,8 +118,8 @@ test('every part starts where it was on the craft; a leg that is up goes with wh
 });
 
 test('the corners each part lies on are the drawn part\'s own', () => {
-  const { craft } = buildCraft(1), m = pose({ gear: 1 }), parts = Object.fromEntries(PARTS.map((p) => [p.name, []]));
-  const moves = PARTS.map((_, k) => [1, 0, 0, 1000 * (k + 1), 0, 1, 0, 0, 0, 0, 1, 0]), far = pose({ gear: 1, wreck: moves });   // each part sent its own way tells whose a corner is
+  const { craft } = buildCraft(1, true), m = poseAll({ gear: 1 }), parts = Object.fromEntries(PARTS.map((p) => [p.name, []]));
+  const moves = PARTS.map((_, k) => [1, 0, 0, 1000 * (k + 1), 0, 1, 0, 0, 0, 0, 1, 0]), far = poseAll({ gear: 1 }, moves);   // each part sent its own way tells whose a corner is
   for (const i of new Set(craft.idx)) {
     const b = craft.bone[i], here = moved(m[b], craft.at(i)), k = Math.round((moved(far[b], craft.at(i))[0] - here[0]) / 1000) - 1;
     parts[PARTS[k].name].push(here);
@@ -134,7 +134,9 @@ test('the corners each part lies on are the drawn part\'s own', () => {
     }
     assert.ok(out < 0.75, `the drawn ${p.name} stands ${out.toFixed(2)} m out of its corners toward ${worst}`);
   }
-  assert.ok(BONES.length > PARTS.length);
+  // and nobody who only draws the craft whole is given them
+  assert.deepEqual(SKELETON, [...BONES, ...CHUNKS.slice(1)]);
+  assert.ok(buildCraft(0).craft.bone.every((b) => b < BONES.length) && buildCraft(0, true).craft.bone.some((b) => b >= BONES.length));
 });
 
 test('the shards are thrown, held back by the air at once, and lie flat on the floor; without air they fly on', () => {

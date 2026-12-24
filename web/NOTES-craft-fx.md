@@ -70,7 +70,8 @@ Medium: entry 44, 23.3 k; final 42, 26.9 k; deck-hover 76, 141 k; deck-down 60, 
 
 ## State
 
-- 2026-12-24, 22:10 UTC: third version, on top of integration/wip and the deep air's function (lane/ring-air). The integrating
+- 2026-12-24, 22:50 UTC: third version, on integration/wip at 3b2e231 and the deep air's function (lane/ring-air, 8514014),
+  reported to the integrating session as worth merging; stopped there as asked. The integrating
   session's word of 19:48 that day: only two things now, how Mach 1 looks (`handoff/BOOM.md`, led by lane sonic-boom) and the
   Ring's deep air (`handoff/DEEP_AIR.md`); no cockpit, no wreckage; report when each is worth merging, say what to photograph,
   then stop: the week's allowance has to last the week.
@@ -86,7 +87,10 @@ Medium: entry 44, 23.3 k; final 42, 26.9 k; deck-hover 76, 141 k; deck-down 60, 
   core let the Earth turn away under a wreck; `lieStill` in `orbit_core.cpp` puts that right.
 - Tests: `test_craft` in the core; in `web/test`: `craft`, `panel`, `camera`, `fx`, `wreck`, `fx-page` (compiles every effect's
   shader at every tier, looks for black that is not a number, and crashes the craft on the ground and on the deck).
-- Known reds of others: `boom-sound`, `earth-half` (at 23 December's main line).
+- Known reds of others at that head: `earth-half`, `ring-far` 4, `front-page` 3 (GUARD over the stick), `contracts` 2, three of
+  `guard`; and those the deep air turned red (`handoff/DEEP_AIR.md` on lane/ring-air names their owners).
+- The craft's bones (`BONES`) are a contract with the Unreal package (`unreal.rig`): the pieces a wreck breaks into are in
+  `SKELETON`, for the page alone (`buildCraft(detail, true)`, `poseAll`).
 - Lessons: cast rays only where the gas is, and sum in closed form what has one; a skin thinner than the samples must be
   widened to them, or it is hatched; `tanh` of a large number is not a number on some cards; never divide a long run by a
   size that changes along it; one bone a corner needs one matrix fetched, not four; paint edges belong in the shader as

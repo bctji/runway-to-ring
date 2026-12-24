@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { buildCraft } from './craft-parts.js';
 import { craftMaterial, glassMaterial } from './craft-skin.js';
-import { BONES, CHUNKS, MOUTH, REST, halfSpan, navLights, pose, trailing } from './craft-shape.js';
+import { CHUNKS, MOUTH, REST, SKELETON, halfSpan, navLights, poseAll, trailing } from './craft-shape.js';
 import { lightPoints, lightsMaterial } from './glow.js';
 
 export { section } from './craft-shape.js';
@@ -101,7 +101,7 @@ export class Craft {
     this.group = new THREE.Group();
     this.shared = { uTime: { value: 0 }, uPixelRatio: { value: 1 }, uDaylight: { value: 1 } };   // fx.js turns the lamps up when it is dark
     this.envMap = null;
-    this.state = { ...REST };
+    this.state = { ...REST, wreck: null };   // wreck: where a wreck's parts lie (fx-wreck.js), or null
     this.plumes = [];   // the drive's plumes are fx.js's
     this.reach = 30;    // m: how far from its middle anything of it is drawn; further, once it is a wreck (fx-crash.js)
     this.swivels = true;   // it has its own swivelling ducts, jets and probe: deck-view.js and dock-view.js need add none
@@ -118,7 +118,7 @@ export class Craft {
     this.body = new THREE.Group();
     this.body.name = 'craft.body';
     this.group.add(this.body);
-    const built = buildCraft(q.detail ?? 1);
+    const built = buildCraft(q.detail ?? 1, true);
     const skin = craftMaterial(q.detail ?? 1), glass = glassMaterial(skin.uniforms);
     this.uniforms = skin.uniforms;
     this.materials.push(skin.material, glass);
@@ -127,7 +127,7 @@ export class Craft {
     const g = geometryOf(built.craft), mesh = new THREE.SkinnedMesh(g, skin.material);
     mesh.name = 'craft.skin';
     mesh.bindMode = THREE.DetachedBindMode;
-    this.skeleton = skeletonOf(BONES.length);
+    this.skeleton = skeletonOf(SKELETON.length);
     this.skeleton.computeBoneTexture();
     mesh.bind(this.skeleton, new THREE.Matrix4());
     mesh.frustumCulled = false;   // always in front of the camera, or drawn by nobody
@@ -179,7 +179,7 @@ export class Craft {
   // Pose it: craft-shape.js's REST says what the keys are.
   move(state) {
     Object.assign(this.state, state);
-    const out = this.skeleton.boneMatrices, all = pose(this.state);
+    const out = this.skeleton.boneMatrices, all = poseAll(this.state, this.state.wreck);
     for (let k = 0; k < all.length; k++) {
       const m = all[k], o = 16 * k;   // rows to three.js's columns
       out[o] = m[0]; out[o + 1] = m[4]; out[o + 2] = m[8]; out[o + 3] = 0;
