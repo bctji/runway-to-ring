@@ -7,7 +7,7 @@ import { AUTO } from './core.js';
 import { fd } from './fd-view.js';
 import { game } from './game-view.js';
 import { NerveNews, points } from './game-nerve.js';
-import { JOB, JOBS, JOB_OUT, JOB_ROWS_OUT, MARKS, RADIO, beginJob, clock, gotWords, jobOf, keepDone, lineOf, loadLog, saidOf } from './game-jobs.js';
+import { JOB, JOBS, JOB_OUT, JOB_ROWS_OUT, MARKS, RADIO, nerveOf, beginJob, clock, gotWords, jobOf, keepDone, lineOf, loadLog, saidOf } from './game-jobs.js';
 import { Gates } from './game-gates.js';
 import { SkyMark } from './game-mark.js';
 import { capsOf } from './game-log-page.js';
@@ -28,7 +28,7 @@ const CSS = `
   #job small { display: block; font: 600 13px/1.4 var(--sans); letter-spacing: 0.14em; text-transform: uppercase; color: var(--target); }
   #job h2 { margin: 2px 0 10px; font: 200 clamp(36px, 4.9vw, 78px)/1.04 var(--sans); letter-spacing: 0.01em; }
   #job p { margin: 0; font: 400 clamp(14.5px, 1.25vw, 18px)/1.5 var(--sans); color: #f0f4f8; max-width: 36em; text-wrap: pretty; }
-  #job .caps { margin-top: 16px; font-size: clamp(13px, 1.1vw, 15px); color: #fff; } #job .caps kbd { background: rgba(4, 7, 12, 0.45); text-shadow: none; }
+  #job .caps { margin-top: 16px; font-size: clamp(13px, 1.1vw, 15px); color: #fff; } #job .caps kbd { background: rgba(4, 7, 12, 0.45); text-shadow: none; } #job p.how { margin-top: 13px; font-size: clamp(13px, 1.1vw, 15.5px); color: var(--target); }
   #radio { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); width: max-content; max-width: min(640px, calc(100vw - 710px)); pointer-events: none; opacity: 0; transition: opacity 0.35s; display: grid; grid-template-columns: auto 1fr; gap: 0 13px; align-items: baseline; padding: 9px 17px 10px; border-radius: 8px; background: rgba(5, 8, 13, 0.5); color: #fff; font: 400 16.5px/1.42 var(--sans); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8); text-wrap: balance; }
   #radio.shown { opacity: 1; } #radio b { font: 600 11.5px/1.4 var(--mono); letter-spacing: 0.1em; color: var(--target); }
   @media (max-width: 1040px) { #radio { bottom: 128px; max-width: calc(100vw - 60px); } }
@@ -120,7 +120,7 @@ export const log = {
     this.where.textContent = `No. ${job.no} · ${job.where}`;
     this.title.textContent = job.name;
     this.text.textContent = again ? '' : job.text.join(' ');
-    this.caps.replaceChildren(...(again ? [] : [capsOf(job, this.touch)]));
+    this.caps.replaceChildren(...(again ? [] : [capsOf(job, this.touch), ...(nerveOf(job) ? [el('p', { className: 'how', textContent: nerveOf(job) })] : [])]));
     this.naming = again ? 1.3 : CARD_S;
     document.getElementById('say').textContent = '';
     ctx.say('');

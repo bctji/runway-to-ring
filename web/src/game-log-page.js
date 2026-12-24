@@ -1,7 +1,7 @@
 // game-log-page.js — the log as one reads it: a page of the menu (scenes.js), a line for each job with its marks, and beside them the one the
 // eye is on, told whole: its picture, what the dispatcher says, what is asked and what one may, and the best there has been of it. MIT.
 
-import { JOBS, MARKS, clock, nextJob } from './game-jobs.js';
+import { JOBS, MARKS, clock, nerveOf, nextJob } from './game-jobs.js';
 import { points } from './game-nerve.js';
 import { drawArt } from './scenes-art.js';
 
@@ -35,8 +35,9 @@ export const LOG_CSS = `
   #scenes .log .one .go span { font: 12.5px/1.4 var(--sans); color: var(--dim); }
   .caps { display: flex; flex-wrap: wrap; gap: 5px 16px; font: 13px/1.4 var(--sans); color: #c6d0db; } .caps span { white-space: nowrap; }
   .caps kbd { display: inline-block; min-width: 11px; margin-right: 4px; padding: 2px 5px; text-align: center; font: 600 11.5px/1.25 var(--mono); color: #fff; border: 1px solid rgba(255, 255, 255, 0.42); border-radius: 4px; }
-  #scenes .log .one .caps { margin: 0 0 14px; }
+  #scenes .log .one .caps { margin: 0 0 14px; } #scenes .log .one p.how { margin: -6px 0 12px; font-size: 13px; color: var(--target); }
   @media (max-width: 860px) { #scenes .log { grid-template-columns: minmax(0, 1fr); gap: 14px; } #scenes .log .one { order: -1; } }
+  @media (max-height: 720px) { #scenes .log .one canvas { aspect-ratio: 16 / 3.7; } #scenes .log .one > div { padding: 10px 18px 12px; } #scenes .log .one p { margin-bottom: 8px; } #scenes .log .one ul { margin-bottom: 9px; } #scenes .log .one .caps { margin-bottom: 11px; } }
   @media (max-height: 560px) { #scenes .log .one canvas { display: none; } #scenes .log .line { padding: 5px 8px 5px 4px; } }
 `;
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -90,7 +91,7 @@ export class LogPage {
     const begin = el('button', { type: 'button' }, best ? 'Fly it again' : 'Fly it', ...(this.touch ? [] : [el('kbd', { textContent: 'Enter' })]));
     begin.addEventListener('click', (e) => { e.stopPropagation(); this.push(`job-${job.id}`); });
     this.one.replaceChildren(canvas, el('div', {}, el('h3', { textContent: job.name }), el('h4', { textContent: `${job.where} · ${job.minutes} minutes` }), el('p', { textContent: job.text.join(' ') }),
-      el('ul', {}, el('li', {}, el('em', { textContent: 'to do' }), asked.join(', ')), ...may.map((w, i) => el('li', {}, el('em', { textContent: i ? '' : 'if you like' }), w))), capsOf(job, this.touch),
+      el('ul', {}, el('li', {}, el('em', { textContent: 'to do' }), asked.join(', ')), ...may.map((w, i) => el('li', {}, el('em', { textContent: i ? '' : 'if you like' }), w))), ...(nerveOf(job) ? [el('p', { className: 'how', textContent: nerveOf(job) })] : []), capsOf(job, this.touch),
       el('div', { className: 'go' }, ...(this.touch && !job.touch ? [] : [begin]), el('span', { textContent: best ? `${MARKS[best.mark]} · best ${clock(best.t)}${best.nerve > 0 ? ` · nerve ${points(best.nerve)}` : ''}` : '' }))));
     this.canvas = canvas;
     this.draw();

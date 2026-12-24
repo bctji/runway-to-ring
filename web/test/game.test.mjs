@@ -12,7 +12,7 @@ import { AUTO, Core, SAS, START } from '../src/core.js';
 import { DECK_OUT } from '../src/deck-hud.js';
 import { DOCK_OUT } from '../src/dock-hud.js';
 import { ACT, ACTS, CALLS_OUT, DONE_OUT, END, NERVE, NERVE_NO, NERVE_OUT, NerveNews, actWords, keepBest, loadBest, points } from '../src/game-nerve.js';
-import { ASKS, FIELDS, JOB, JOBS, JOB_OUT, JOB_ROWS_OUT, KEPT, MARKS, RADIO, ROWS, WAYS, beginJob, gotWords, jobOf, keepDone, lineOf, loadLog, nextJob, readLog, rowOf, saidOf } from '../src/game-jobs.js';
+import { ASKS, FIELDS, JOB, JOBS, JOB_OUT, JOB_ROWS_OUT, KEPT, MARKS, RADIO, ROWS, WAYS, beginJob, gotWords, jobOf, keepDone, lineOf, loadLog, nerveOf, nextJob, readLog, rowOf, saidOf } from '../src/game-jobs.js';
 import { Radio } from '../src/game-radio.js';
 import { moments, reelOf } from '../src/game-reel.js';
 import { noteOf } from '../src/game-sound.js';
@@ -160,6 +160,7 @@ test('the radio: a word for a thing done, one at a time and never twice; the gua
   assert.equal(at(56.9, () => { stands[4] = stands[5] = 1; }, 3), 'Rich.');
   assert.equal(new Set(heard).size, heard.length, `${heard}`);
   assert.deepEqual([{ done: true, mark: 2 }, { done: false, why: 4 }, { done: false, why: 0 }].map((e) => Radio.last(job, common, e)), ['2.', 'Gone.', 'Tea.']);
+  assert.ok(nerveOf(jobOf('between-appointments')).length > 40 && nerveOf(jobOf('between-appointments')).length < 130 && nerveOf(jobOf('knock-gently')) === '', 'how points are earned, where some are asked for');
   assert.ok(RADIO.saved.length >= 4 && [...RADIO.saved, RADIO.wreck].every((w) => w.length <= 92));
 });
 
