@@ -9,7 +9,8 @@ import { gamesMesh } from './ring-games.js';
 import { Ground } from './ring-ground.js';
 import { hullMesh } from './ring-hull.js';
 import { Life } from './ring-life.js';
-import { LandMaps } from './ring-land-paint.js';
+import { hands } from './hands.js';
+import { adoptLand } from './ring-land.js';
 import { lampPoints } from './ring-lamps.js';
 import { airTexture, openLight, skylineTexture } from './ring-light.js';
 import { Trees, treeSheets } from './ring-trees.js';
@@ -45,13 +46,17 @@ function mapTexture(bytes, w, h, srgb, anisotropy) {
 // tier need not make again. It is kept from one open Ring to the next, and does for any tier that asks no finer map than
 // it has round the band, nor twice as fine a one across it; forgetLand lets it go, when the roofed Ring is back.
 let kept = null;
+const fits = (q) => kept && kept.w >= q.map[0] && 2 * kept.h >= q.map[1] && 1.4 * kept.treeSize >= q.treeSize;
+// The painting it takes, for hands.js: none where what is kept will do.
+export function openWork(quality) { const q = OPEN_TIERS[quality.name] || OPEN_TIERS.high; return fits(q) ? [] : [['ringLand', ...q.map], ['trees', q.treeSize]]; }
 function landFor(q, tier, anisotropy) {
-  if (kept && kept.w >= q.map[0] && 2 * kept.h >= q.map[1] && 1.4 * kept.treeSize >= q.treeSize) return kept;
+  if (fits(q)) return kept;
   forgetLand();
-  const maps = new LandMaps(...q.map).paint(), { w, h } = maps;
+  const { w, h, colour, distance, detail, plan } = hands.get('ringLand', ...q.map);
+  adoptLand(plan);
   kept = {
     w, h, treeSize: q.treeSize, trees: treeSheets(q.treeSize),
-    maps: { colour: mapTexture(maps.colourBytes(), w, h, true, anisotropy), distance: mapTexture(maps.distanceBytes(), w, h, false, tier ? anisotropy : 1), detail: mapTexture(maps.detailBytes(), w, h, false, tier ? anisotropy : 1) },
+    maps: { colour: mapTexture(colour, w, h, true, anisotropy), distance: mapTexture(distance, w, h, false, tier ? anisotropy : 1), detail: mapTexture(detail, w, h, false, tier ? anisotropy : 1) },
   };
   return kept;
 }
@@ -72,14 +77,25 @@ export class OpenRing {
     this.light.uAir.value = this.air;
     this.skyline = skylineTexture(skylineAt, (c) => (c.depth > 0 ? 0.16 + 0.3 * ((c.own * 7.31) % 1) : 0.05));   // about what the shader's rooms add up to (ring-walls.js, busy)
     this.light.uSkyline.value = this.skyline;
+    this.still = [];
+    this.steps = this.parts(quality, q, tier, around, pixelRatio);
+  }
+
+  // Its parts, one after another: whoever makes one runs through these, at once or a step at a time (ring.js, step).
+  *parts(quality, q, tier, around, pixelRatio) {
     const land = landFor(q, tier, quality.anisotropy || 4);
     this.maps = land.maps;
+    yield;
     this.ground = new Ground(this.light, this.maps, q, tier);
+    yield;
     this.trees = new Trees(this.light, land, q, tier);
+    yield;
     this.houses = new Houses(this.light, this.maps, q, tier);
+    yield;
     this.ones = new OneOffs(this.light, q, tier);
+    yield;
     this.life = new Life(this.light, q, tier);
-    this.still = [hullMesh(this.light, this.maps, around, tier), wallMesh(this.light, this.maps, around, tier), gamesMesh(this.light, this.maps, tier), lampPoints(this.light, pixelRatio, { every: q.lamps, along: q.along })];
+    for (const make of [() => hullMesh(this.light, this.maps, around, tier), () => wallMesh(this.light, this.maps, around, tier), () => gamesMesh(this.light, this.maps, tier), () => lampPoints(this.light, pixelRatio, { every: q.lamps, along: q.along })]) { yield; this.still.push(make()); }
     this.group.add(this.ground.group, this.trees.mesh, this.trees.shade, this.houses.mesh, this.houses.shade, this.ones.group, this.life.group, ...this.still);
     // Where the eye is in the Ring's frame is asked as the picture is about to be drawn: others move the camera, by
     // moving the Ring, after ring.update has placed it (deck-view.js). three.js calls this first of all in a render.
@@ -130,11 +146,7 @@ export class OpenRing {
   }
 
   dispose() {
-    this.ground.dispose();
-    this.trees.dispose();
-    this.houses.dispose();
-    this.ones.dispose();
-    this.life.dispose();
+    for (const part of [this.ground, this.trees, this.houses, this.ones, this.life]) part?.dispose();
     for (const m of this.still) { m.geometry.dispose(); m.material.dispose(); }
     this.air.dispose();
     this.skyline.dispose();

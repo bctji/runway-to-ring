@@ -7,11 +7,11 @@
 import * as THREE from 'three';
 import { airTexture, openLight } from './ring-light.js';
 import { builtMaterial, builtMesh } from './ring-deck-built.js';
-import { bakePlates, floorMesh } from './ring-deck-floor.js';
+import { bakePlates, floorMesh, platesPass } from './ring-deck-floor.js';
 import { shafts, spray } from './ring-deck-haze.js';
 import { BEAT, MovingLamps, deckUniforms, lampPoints } from './ring-deck-lamps.js';
 import { Life } from './ring-deck-life.js';
-import { bakeDeck, bakeMast } from './ring-deck-light.js';
+import { hands } from './hands.js';
 import { Mirror } from './ring-deck-mirror.js';
 import { SIGNAL, WALK_MAST, inRing, onDeck } from './ring-deck-plan.js';
 import { Shade } from './ring-deck-shade.js';
@@ -40,6 +40,11 @@ function map(bytes, w, h, { mips = true, anisotropy = 1, one = false } = {}) {
 }
 const kept = new Map();   // the light's maps by their size: a tier gone back to, or a world changed, does not work them out again
 function baked(key, make) { if (!kept.has(key)) kept.set(key, make()); return kept.get(key); }
+// The painting it takes, for hands.js: none where what is kept will do.
+export function deckWork(quality) {
+  const q = DECK_TIERS[quality.name] || DECK_TIERS.medium;
+  return [...(kept.has(`deck ${q.lit}`) ? [] : [['deck', ...q.lit]]), ...(kept.has(`mast ${q.mast}`) ? [] : [['mast', q.mast, !q.level]])];
+}
 
 export class FlightDeck {
   // quality: a tier's settings (quality.js); light: the open Ring's uniforms (ring-light.js), or null in the roofed one; pixelRatio: a uniform, shared
@@ -56,8 +61,8 @@ export class FlightDeck {
     this.light = light;
     this.deck = {
       ...deckUniforms(),
-      uLit: { value: map(baked(`deck ${q.lit}`, () => bakeDeck(...q.lit)), ...q.lit, { anisotropy: quality.anisotropy || 4 }) },
-      uMast: { value: map(baked(`mast ${q.mast}`, () => bakeMast(q.mast, !q.level)), q.mast, q.mast, { mips: false, one: true }) },
+      uLit: { value: map(baked(`deck ${q.lit}`, () => hands.get('deck', ...q.lit)), ...q.lit, { anisotropy: quality.anisotropy || 4 }) },
+      uMast: { value: map(baked(`mast ${q.mast}`, () => hands.get('mast', q.mast, !q.level)), q.mast, q.mast, { mips: false, one: true }) },
       uCraft: { value: new THREE.Vector3(0, 1e6, 0) }, uNose: { value: new THREE.Vector3(1, 0, 0) }, uWing: { value: new THREE.Vector3(0, 1, 0) },
       uFire: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 1e6, 0, 1)) }, uFireLight: { value: [0, 1, 2].map(() => new THREE.Vector3()) },
       uHot: { value: new THREE.Vector2() }, uFoot: { value: 0 }, uWet: { value: this.open ? 1 : 0 }, uPlates: { value: null },
@@ -68,6 +73,8 @@ export class FlightDeck {
     if (this.shade) this.shade.clear();
     this.built = builtMaterial(uniforms, q.level, this.open);
     this.floor = floorMesh(uniforms, q.level, this.open);
+    this.pass = q.level ? null : platesPass(uniforms);     // at low the plating is painted once, for the view from the air
+    if (this.pass) this.floor.userData.needs = [this.pass.material];
     this.things = builtMesh(this.built, q.level);
     this.walks = builtMesh(this.built, q.level, true);      // what the walk draws for itself when someone is on foot here
     this.walls = wallsMesh(uniforms, q.level, this.open);
@@ -175,10 +182,14 @@ export class FlightDeck {
     L.end();
   }
 
-  // The Sun's shadows, drawn before the picture is: only by day, and only from where the deck is seen.
-  before(renderer) {
+  // What it draws in passes of its own, for warm.js: [scene, camera].
+  asides() { return [...(this.pass ? [[this.pass.scene, this.pass.camera]] : []), ...(this.shade ? [[this.shade.scene, this.shade.cam || new THREE.Camera()]] : [])]; }
+
+  // The Sun's shadows, drawn before the picture is: only by day, and only from where the deck is seen. ready(material): whether its shader
+  // is there; the plates are painted once it is, or once the plating is itself about to be drawn without them.
+  before(renderer, ready = () => true) {
     this.due = true;
-    if (!this.q.level && !this.plates) { this.plates = bakePlates(renderer, this.floor.material.uniforms); this.deck.uPlates.value = this.plates.texture; }   // at low the plating is painted once, for the view from the air
+    if (this.pass && !this.plates && (ready(this.pass.material) || ready(this.floor.material))) { this.plates = bakePlates(renderer, this.pass); this.deck.uPlates.value = this.plates.texture; }
     {
       const sun = this.light.uSun.value, mid = 0.5 * -sun.x - Math.cos(Math.PI / 6) * sun.z;      // how high it stands over the deck's middle
       this.deck.uDay.value = this.light.uSunLight.value.x > 0.01 && mid > -0.2 ? 1 : 0;
@@ -196,6 +207,7 @@ export class FlightDeck {
     this.life.dispose();
     this.moving.dispose();
     this.plates?.dispose();
+    this.pass?.dispose();
     this.deck.uLit.value.dispose();
     this.deck.uMast.value.dispose();
     this.shade?.dispose();

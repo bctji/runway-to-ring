@@ -58,8 +58,8 @@
     if (typeof w === 'string') return w;
     const path = [];
     for (let o = w.object; o; o = o.parent) if (o.name) path.unshift(o.name);
-    const m = w.material;
-    return `${w.scene ? `${w.scene}: ` : ''}${path.join('/') || w.object?.type || '?'} [${m?.name || m?.type || ''}]`;
+    const m = w.material, own = !path.length && !m?.name && m?.uniforms ? ` ${Object.keys(m.uniforms).slice(-3).join(',')}` : '';   // a thing with no name goes by the last of what it is told
+    return `${w.scene ? `${w.scene}: ` : ''}${path.join('/') || w.object?.type || '?'} [${m?.name || m?.type || ''}${own}]`;
   };
 
   // ---- the frame: the first callback of each animation frame begins one

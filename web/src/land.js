@@ -42,10 +42,10 @@ export function isLand(latDeg, lonDeg, land = ringsOf(LAND), lakes = ringsOf(LAK
 // The land mask, equirectangular: white land, black water; lakes cut out.
 export function paintMask(width) {
   const height = width / 2;
-  const c = document.createElement('canvas');
+  const c = typeof document === 'undefined' ? new OffscreenCanvas(width, height) : document.createElement('canvas');   // in a worker (hands.js) there is no page
   c.width = width;
   c.height = height;
-  const g = c.getContext('2d');
+  const g = c.getContext('2d', { willReadFrequently: true });   // read back at once: drawn where it is read, and the same by whoever draws it
   g.fillStyle = '#000';
   g.fillRect(0, 0, width, height);
   const fill = (set, colour) => {

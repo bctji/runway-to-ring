@@ -24,14 +24,12 @@ import { CLOUD_GLSL } from './earth-cloud.js';
 import { COUNTRY_GLSL, Country, REACH } from './earth-country.js';
 import { CUMULUS_GLSL, CUMULUS_MAIN, CumulusPass, VOLUME } from './earth-cumulus.js';
 import { GROUND_GLSL } from './earth-ground.js';
-import { paintLand, paintShape, temperature } from './earth-map.js';
-import { Night } from './earth-night.js';
+import { temperature } from './earth-map.js';
+import { Night, nightWork } from './earth-night.js';
 import { Standing } from './earth-standing.js';
-import { noiseBlocks } from './earth-noise.js';
 import { PRINT_GLSL, SKY_VIEW_GLSL, SkyView, airUniforms } from './earth-sky.js';
-import { paintWeather } from './earth-weather.js';
 import { RE } from './frames.js';
-import { maskBytes, paintLights } from './land.js';
+import { hands } from './hands.js';
 import { sunSeen } from './sky-model.js';
 
 // Where the Earth is worked out at a fraction of the picture's size (resolution under 1), the band round the
@@ -407,7 +405,15 @@ function bandGeometry(n = 256) {
   return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
 }
 
+const startOf = (siteUp) => [Math.asin(siteUp[2]) * 180 / Math.PI, Math.atan2(siteUp[1], siteUp[0]) * 180 / Math.PI];   // the start's latitude and longitude, deg
+
 export class Earth {
+  // The painting a tier's Earth takes, for hands.js, the longest first.
+  static work(quality, siteUp, day = DAY) {
+    const q = { ...DEFAULT, ...(quality.earth || quality) }, start = startOf(siteUp);
+    return [['weather', q.weather, day, start, q.grain], ['shape'], ['noise', q.grain], ['land', q.map, day], ...nightWork(q, start), ['mask', q.mask], ['cities', q.cities]];
+  }
+
   // maskWidth: the land mask's width, texels (the tier's earth.mask, where quality is given);
   // siteUp: the start point, Earth-fixed; quality: a tier's settings (quality.js); software: drawn by the processor,
   // whose shaders are written for it (earth-ground.js, WHEN).
@@ -449,7 +455,7 @@ export class Earth {
     };
     this.day = DAY;
     this.country = null;
-    this.start = [Math.asin(siteUp[2]) * 180 / Math.PI, Math.atan2(siteUp[1], siteUp[0]) * 180 / Math.PI];
+    this.start = startOf(siteUp);
     this.held = 0;   // bytes of the painted maps
     this.country = new Country(this.start[0], this.start[1]);
     this.cumulus = new CumulusPass();
@@ -517,6 +523,7 @@ export class Earth {
       m.renderOrder = 10;
       this.mesh.add(m);
     }
+    this.comp.userData.needs = [this.low];     // drawn just before it (drawLow)
     this.mesh.renderOrder = 10;
     // whatever camera draws it (the view's, or the six of the reflected sky's cube) sets its own rays
     this.full.onBeforeRender = (renderer, scene, camera) => {
@@ -663,7 +670,7 @@ export class Earth {
     const q = { ...DEFAULT, ...(quality.earth || quality) };
     if (this.maskWidth !== q.mask) {
       this.uniforms.uLand.value?.dispose();
-      const tex = new THREE.DataTexture(maskBytes(q.mask), q.mask, q.mask / 2, THREE.RedFormat, THREE.UnsignedByteType);
+      const tex = new THREE.DataTexture(hands.get('mask', q.mask), q.mask, q.mask / 2, THREE.RedFormat, THREE.UnsignedByteType);
       Object.assign(tex, { wrapS: THREE.RepeatWrapping, wrapT: THREE.ClampToEdgeWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true });
       tex.needsUpdate = true;
       this.uniforms.uLand.value = tex;
@@ -672,7 +679,7 @@ export class Earth {
     }
     if (this.citiesWidth !== q.cities) {
       this.uniforms.uCities.value?.dispose();
-      const tex = new THREE.DataTexture(paintLights(q.cities), q.cities, q.cities / 2, THREE.RedFormat, THREE.UnsignedByteType);
+      const tex = new THREE.DataTexture(hands.get('cities', q.cities), q.cities, q.cities / 2, THREE.RedFormat, THREE.UnsignedByteType);
       Object.assign(tex, { wrapS: THREE.RepeatWrapping, wrapT: THREE.ClampToEdgeWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true });
       tex.needsUpdate = true;
       this.uniforms.uCities.value = tex;
@@ -709,7 +716,7 @@ export class Earth {
     const put = (name, tex) => { u[name].value?.dispose(); u[name].value = tex; };
     const round = 2 * Math.PI * RE;
     if (made.grain !== q.grain) {
-      const b = this.blocks = noiseBlocks(q.grain);
+      const b = this.blocks = hands.get('noise', q.grain);
       for (const [name, data] of [['uGrain', b.grain], ['uBump', b.bump]]) {
         const t = new THREE.Data3DTexture(data, b.n, b.n, b.n);
         Object.assign(t, { format: THREE.RGBAFormat, type: THREE.UnsignedByteType, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, wrapR: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapNearestFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, unpackAlignment: 1 });
@@ -721,13 +728,13 @@ export class Earth {
       made.weather = null;
     }
     if (!u.uShape.value) {
-      const s = paintShape();
+      const s = hands.get('shape');
       put('uShape', flat(s.data, s.w, s.h, false));
       u.uMapTexel.value.y = round / s.w;
       made.shape = s.w;
     }
     if (made.map !== q.map || made.day !== this.day) {
-      const m = paintLand(q.map, this.day);
+      const m = hands.get('land', q.map, this.day);
       put('uGround', flat(m.ground, m.w, m.h, true));
       put('uGrowth', flat(m.growth, m.w, m.h, true));
       u.uMapTexel.value.x = round / m.w;
@@ -737,7 +744,7 @@ export class Earth {
       u.uIceEdge.value.set(edge(1), edge(-1));
     }
     if (made.weather !== q.weather || made.day !== this.day) {
-      const m = paintWeather({ w: q.weather, day: this.day, blocks: this.blocks, start: this.start });
+      const m = hands.get('weather', q.weather, this.day, this.start, q.grain);
       this.weather = m;
       this.night.setWeather(m);
       put('uWeather', flat(m.data, m.w, m.h, false));
