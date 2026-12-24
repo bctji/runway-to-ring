@@ -9,10 +9,10 @@ import { gamesMesh } from './ring-games.js';
 import { Ground } from './ring-ground.js';
 import { hullMesh } from './ring-hull.js';
 import { Life } from './ring-life.js';
-import { LandMaps, plant } from './ring-land-paint.js';
+import { LandMaps } from './ring-land-paint.js';
 import { lampPoints } from './ring-lamps.js';
 import { airTexture, openLight, skylineTexture } from './ring-light.js';
-import { Trees, standingAlone, treeSheets } from './ring-trees.js';
+import { Trees, treeSheets } from './ring-trees.js';
 import { deckMesh } from './ring-deck.js';
 import { skylineAt } from './ring-wall-plan.js';
 import { wallMesh } from './ring-walls.js';
@@ -21,14 +21,14 @@ import { Yard } from './ring-yard.js';
 // What each graphics tier (quality.js) draws of it. map: the land's maps, samples round the band by across it; ground:
 // a patch's cells along and across at its three levels, groundFar: where one gives way to the next, m; trees and houses:
 // the most drawn at once, treeFar and houseFar how far off, treeShades and shadeFar the same of their shadows on the ground,
-// treeSize the side of a tree's picture, spacing the woods' trees, m; lamps: one in so many of the ways' lamps; round: how finely round things are cut;
+// treeSize the side of a tree's picture, treeShare how much of the woods is drawn; lamps: one in so many of the ways' lamps; round: how finely round things are cut;
 // yardFar and lifeFar: how far off the deck's aprons, and what moves on the land, are drawn, m; birds: whether there are any.
 export const OPEN_TIERS = {
-  low: { level: 0, map: [4096, 128], ground: [[14, 12], [6, 5], [2, 1]], groundFar: [400, 1300], trees: 1100, treeFar: 620, treeSize: 48, treeShades: 300, spacing: 12, houses: 220, houseFar: 1200, shadeFar: 400, lamps: 2, along: 360, round: 8, yardFar: 1700, lifeFar: 1200, birds: false },
-  medium: { level: 1, map: [8192, 256], ground: [[36, 30], [14, 12], [4, 3]], groundFar: [600, 1700], trees: 7000, treeFar: 1300, treeSize: 96, treeShades: 1600, spacing: 9, houses: 760, houseFar: 3000, shadeFar: 1300, lamps: 1, along: 720, round: 16, yardFar: 4000, lifeFar: 2600, birds: true },
-  high: { level: 2, map: [8192, 512], ground: [[44, 38], [20, 16], [6, 5]], groundFar: [600, 1800], trees: 16000, treeFar: 1900, treeSize: 128, treeShades: 4000, spacing: 8.5, houses: 1300, houseFar: 6000, shadeFar: 2500, lamps: 1, along: 1440, round: 24, yardFar: 7000, lifeFar: 4500, birds: true },
+  low: { level: 0, map: [4096, 128], ground: [[14, 12], [6, 5], [2, 1]], groundFar: [400, 1300], trees: 1100, treeFar: 620, treeSize: 48, treeShades: 300, treeShare: 0.4, houses: 220, houseFar: 1200, shadeFar: 400, lamps: 2, along: 360, round: 8, yardFar: 1700, lifeFar: 1200, birds: false },
+  medium: { level: 1, map: [8192, 256], ground: [[36, 30], [14, 12], [4, 3]], groundFar: [600, 1700], trees: 7000, treeFar: 1300, treeSize: 96, treeShades: 1600, treeShare: 0.8, houses: 760, houseFar: 3000, shadeFar: 1300, lamps: 1, along: 720, round: 16, yardFar: 4000, lifeFar: 2600, birds: true },
+  high: { level: 2, map: [8192, 512], ground: [[44, 38], [20, 16], [6, 5]], groundFar: [600, 1800], trees: 16000, treeFar: 1900, treeSize: 128, treeShades: 4000, treeShare: 1, houses: 1300, houseFar: 6000, shadeFar: 2500, lamps: 1, along: 1440, round: 24, yardFar: 7000, lifeFar: 4500, birds: true },
 };
-OPEN_TIERS.ultra = { ...OPEN_TIERS.high, ground: [[60, 52], [26, 22], [8, 6]], groundFar: [800, 2400], trees: 30000, treeFar: 2600, treeSize: 160, treeShades: 8000, spacing: 8 };
+OPEN_TIERS.ultra = { ...OPEN_TIERS.high, ground: [[60, 52], [26, 22], [8, 6]], groundFar: [800, 2400], trees: 30000, treeFar: 2600, treeSize: 160, treeShades: 8000 };
 
 function mapTexture(bytes, w, h, srgb, anisotropy) {
   const t = new THREE.DataTexture(bytes, w, h, THREE.RGBAFormat, THREE.UnsignedByteType);
@@ -43,16 +43,16 @@ function mapTexture(bytes, w, h, srgb, anisotropy) {
   return t;
 }
 
-// The land itself, painted and planted, and the trees' pictures: what takes a second or two to make, and what a change of
+// The land itself, painted, and the trees' pictures: what takes a second or two to make, and what a change of
 // tier need not make again. It is kept from one open Ring to the next, and does for any tier that asks no finer map than
 // it has round the band, nor twice as fine a one across it; forgetLand lets it go, when the roofed Ring is back.
 let kept = null;
 function landFor(q, tier, anisotropy) {
   if (kept && kept.w >= q.map[0] && 2 * kept.h >= q.map[1] && 1.4 * kept.treeSize >= q.treeSize) return kept;
   forgetLand();
-  const maps = new LandMaps(...q.map).paint(), planted = plant(maps, { spacing: q.spacing }), { w, h } = maps;
+  const maps = new LandMaps(...q.map).paint(), { w, h } = maps;
   kept = {
-    w, h, treeSize: q.treeSize, planted, alone: standingAlone(planted, maps), trees: treeSheets(q.treeSize),
+    w, h, treeSize: q.treeSize, trees: treeSheets(q.treeSize),
     maps: { colour: mapTexture(maps.colourBytes(), w, h, true, anisotropy), distance: mapTexture(maps.distanceBytes(), w, h, false, tier ? anisotropy : 1), detail: mapTexture(maps.detailBytes(), w, h, false, tier ? anisotropy : 1) },
   };
   return kept;

@@ -5,10 +5,10 @@
 // a soft-edged crown and a trunk laid on the ground the way the Sun throws them, in one more draw. MIT.
 
 import * as THREE from 'three';
-import { CELL, STRIDE, TREE } from './ring-land-paint.js';
 import { RF, ROUND } from './ring-land.js';
 import { RING_LIGHT, RING_OUT } from './ring-light.js';
 import { COLUMNS, REACH, paintTrees } from './ring-tree-paint.js';
+import { CELL, CELLS, STRIDE, planted, plant, treesIn } from './ring-wood.js';
 
 const ROWS = 8;
 const f = (x) => { const t = Number(x).toFixed(6).replace(/0+$/, ''); return t.endsWith('.') ? `${t}0` : t; };
@@ -144,24 +144,17 @@ function sheet(bytes, w, h, srgb, anisotropy) {
   return t;
 }
 
-// Which of the planted trees (ring-land-paint.js's plant()) stand by themselves, and so are given a shadow: in a wood the
-// ground is dark already. 1, or -1 for a narrow one. maps: the LandMaps they were planted by.
-export function standingAlone(planted, maps) {
-  const out = new Int8Array(planted.count), D = planted.data;
-  for (let i = 0, o = 0; i < planted.count; i++, o += STRIDE) if (D[o + 3] > 3.2 && maps.wood[maps.index(D[o], D[o + 1])] < 0.6 && D[o + 2] < 1.5) out[i] = D[o + 4] === TREE.poplar ? -1 : 1;
-  return out;
-}
 export function treeSheets(size) {
   const P = paintTrees(size);
   return [sheet(P.colour, P.w, P.h, true, 1), sheet(P.facing, P.w, P.h, false, 1)];
 }
 
+const FRESH = 14;   // stretches of 64 m planted in one frame at the most: a millisecond or so each
+
 export class Trees {
-  // land: ring-open.js's: { planted, alone, trees: the two sheets }; q: the tier's (OPEN_TIERS): trees (how many at
-  // once), treeFar, treeShades (how many shadows)
+  // land: ring-open.js's: { trees: the two sheets }; q: the tier's (OPEN_TIERS): trees (how many at once), treeFar,
+  // treeShare (of a cell's trees, how many), treeShades (how many shadows)
   constructor(light, land, q, tier) {
-    this.planted = land.planted;
-    this.lone = land.alone;
     this.q = q;
     this.material = new THREE.ShaderMaterial({
       vertexShader: VERTEX, fragmentShader: FRAGMENT, defines: { TIER: Math.min(tier, 1) }, side: THREE.DoubleSide,
@@ -194,31 +187,35 @@ export class Trees {
     this.last = null;
   }
 
+  // the whole Ring's trees (ring-wood.js), for who wants them at once
+  get planted() { return plant(); }
+
   // eye: the Ring's frame, m; ahead: the way it looks (unit, the Ring's frame) and its half-angle's cosine, or null:
   // the cells of trees within reach and in sight, each thinned by its distance, the nearest first until the count is met.
   refresh(eye, ahead = null, cos = -1) {
     const l = this.last;
     if (l && Math.hypot(eye.x - l.x, eye.y - l.y, eye.z - l.z) < 6 && (!ahead || !l.ahead || ahead.dot(l.ahead) > 0.9993)) return;
     this.last = { x: eye.x, y: eye.y, z: eye.z, ahead: ahead ? ahead.clone() : null };
-    const { planted: P, q } = this, far = q.treeFar, cells = P.from.length - 1, r = Math.hypot(eye.x, eye.z);
-    let n = 0, m = 0;
+    const { q } = this, far = q.treeFar, r = Math.hypot(eye.x, eye.z);
+    let n = 0, m = 0, fresh = 0;
     if (r > RF - far && Math.abs(eye.y) < 470 + far) {
       const s = ((Math.atan2(eye.x, eye.z) * RF) % ROUND + ROUND) % ROUND, i0 = Math.floor(s / CELL), reach = Math.ceil(far / CELL) + 1;
       for (let k = 0; k <= 2 * reach && n < q.trees; k++) {
-        const i = ((i0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2)) % cells + cells) % cells, a = ((i + 0.5) * CELL) / RF;
+        const i = ((i0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2)) % CELLS + CELLS) % CELLS, a = ((i + 0.5) * CELL) / RF;
         const mx = RF * Math.sin(a) - eye.x, mz = RF * Math.cos(a) - eye.z, near = Math.max(0, Math.hypot(mx, mz) - CELL / 2);
         if (near > far) continue;
         // the share of the cell to draw: all of it near, thinner as it goes away
-        const part = Math.min(1, Math.pow(Math.max(0, 1 - near / far), 1.3) * 1.9), from = P.from[i], to = from + Math.ceil((P.from[i + 1] - from) * part);
-        for (let t = from; t < to && n < q.trees; t++) {
-          const o = t * STRIDE, D = P.data, c = D[o + 1], x0 = D[o] / RF, R = RF - D[o + 2] + 0.25;
+        if (!planted(i) && ++fresh > FRESH) { this.last = null; continue; }   // the rest of them at the next frame
+        const { data: D, count, alone } = treesIn(i), to = Math.ceil(count * q.treeShare * Math.min(1, Math.pow(Math.max(0, 1 - near / far), 1.3) * 1.9));
+        for (let t = 0; t < to && n < q.trees; t++) {
+          const o = t * STRIDE, c = D[o + 1], x0 = D[o] / RF, R = RF - D[o + 2] + 0.25;
           const x = R * Math.sin(x0), z = R * Math.cos(x0), dx = x - eye.x, dy = c - eye.y, dz = z - eye.z, d = Math.hypot(dx, dy, dz);
           if (d > far * (0.55 + 0.45 * D[o + 5])) continue;
           if (ahead && d > 60 && dx * ahead.x + dy * ahead.y + dz * ahead.z < d * cos - 20) continue;
           this.foot.array[n * 3] = x; this.foot.array[n * 3 + 1] = c; this.foot.array[n * 3 + 2] = z;
           this.tree.array[n * 3] = D[o + 3]; this.tree.array[n * 3 + 1] = D[o + 4]; this.tree.array[n * 3 + 2] = D[o + 5];
           n++;
-          const g = this.lone[t];
+          const g = alone[t];
           if (g && m < q.treeShades) { this.alone.array[m * 4] = x; this.alone.array[m * 4 + 1] = c; this.alone.array[m * 4 + 2] = z; this.alone.array[m++ * 4 + 3] = g * D[o + 3]; }
         }
       }
