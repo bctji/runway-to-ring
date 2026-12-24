@@ -1,6 +1,6 @@
 // range.cpp — see orbit_range.h: the Range's ground. A coarse table of heights, made once by tools/range_make.cpp and packed into range_data.inc, read
 // smoothly between its places; over it the floors of the Way's valleys, laid exactly; and what is finer. That is worked out at the corners of
-// a net of triangles, and the ground is the net: so it costs a look-up, for its pieces near by are kept. MIT.
+// a net of triangles, and the ground is the net: so it costs a look-up, for the corners near by are kept once made. MIT.
 
 #include "range.h"
 #include "orbit_range.h"
@@ -34,10 +34,13 @@ bool watered[ROUGH * ROUGH];               // whether a floor or water may be th
 const int BLOCK = 4, BLOCKS = CELLS / BLOCK;   // cells to a side of the squares whose highest is known, and how many of those there are
 const double MORE = 30;                    // m: what the ground may be over the table's highest there: the curve between its places, and what is finer (16.5 m at the most, of 49,000 of these squares looked at)
 int16_t highest[BLOCKS * BLOCKS];
+uint8_t leans[BLOCKS * BLOCKS];            // and how steep the ground is in and about each, rise over run, LEANS to one
+const double LEANS = 24, ROUGHER = 1.8;    // chosen: the net against the table's own steepest there. Of 64,000 squares the net is 1.7 times as steep in the middle, 3.2 times in one of a hundred
 
 const int TOLD = OC_RANGE_TOLD;            // numbers to a corner
 int8_t wetted[CELLS * CELLS];              // how far within water each place of the table is, m, or under nought how far from it
-struct Piece { int i = -1, j = -1, missed = 0; bool full = false; float h[(TILE + 1) * (TILE + 1) * TOLD]; };
+const float UNMADE = -1;                   // a corner nobody has asked for yet: each is made when somebody does, for a look far ahead comes by a piece once
+struct Piece { int i = -1, j = -1; float h[(TILE + 1) * (TILE + 1)]; };
 Piece kept[KEPT * KEPT];
 
 struct Axes { V3 e, n, u; };
@@ -97,7 +100,7 @@ double coarse(double u, double v, double* gx, double* gy) {
 }
 
 struct Beside { double off, side, z, floor, s, fall; bool any, lake; };   // m from a line; the same with a sign, right of it over nought; and what the line has there. fall: m along it past the lip of the falls
-double lip = -1e9, under = 0;              // m along the Way: where the falls are; and the pool's height under them
+double lip = -1e9, under = 0, ends = 0;    // m along the Way: where the falls are; the pool's height under them; and where the lake over them begins
 Beside beside(const std::vector<WayAt>& line, const int16_t* near, double x, double y, bool closed) {
     const double wide = 2 * RANGE_HALF / ROUGH;
     const int i = (int)clampd(std::floor((x + RANGE_HALF) / wide), 0, ROUGH - 1), j = (int)clampd(std::floor((y + RANGE_HALF) / wide), 0, ROUGH - 1), n = (int)line.size();
@@ -115,9 +118,9 @@ Beside beside(const std::vector<WayAt>& line, const int16_t* near, double x, dou
     const WayAt& b = line[(size_t)next(k, along > 0 ? 1 : -1)];
     const double gap = std::sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y)), t = gap > 1 ? clampd(std::fabs(along) / gap, 0, 1) : 0;
     const double px = a.x + (b.x - a.x) * t, py = a.y + (b.y - a.y) * t, off = std::sqrt((x - px) * (x - px) + (y - py) * (y - py)), across = (x - px) * a.hy - (y - py) * a.hx;
-    const bool ends = std::fabs(b.s - a.s) > 200;   // over the seam of the loop
-    Beside o{off, across >= 0 ? off : -off, a.z + (b.z - a.z) * t, a.floor + (b.floor - a.floor) * t, ends ? a.s : a.s + (b.s - a.s) * t, 1e9, true, false};
-    o.lake = closed && a.z > RANGE_LAKE - 1 && a.z < RANGE_LAKE + 0.6 && a.s > lip - 1;
+    const bool seam = std::fabs(b.s - a.s) > 200;   // of the loop
+    Beside o{off, across >= 0 ? off : -off, a.z + (b.z - a.z) * t, a.floor + (b.floor - a.floor) * t, seam ? a.s : a.s + (b.s - a.s) * t, 1e9, true, false};
+    o.lake = closed && a.s > lip - 1 && a.s < ends;
     if (closed && std::fabs(o.s - lip) < 500) {   // the falls stand in a horseshoe, further up in the middle than at the sides
         o.fall = o.s - lip + off * off / 190;
         o.z = under + (RANGE_LAKE - under) * smooth(-11, 0, o.fall);
@@ -128,8 +131,9 @@ Beside beside(const std::vector<WayAt>& line, const int16_t* near, double x, dou
 
 // The ground with the valleys' floors laid level into it across, for the packing is off by a metre or two; and how far within water a place is, m.
 struct Laid { double h, wet; bool lake; };   // lake: its shore is near, which the table has by its bed
+const double FAR = -100, ICE = 27;         // wet, where no water is near; and that much under it where the ground is ice
 Laid laid(double h, double x, double y, bool fine) {
-    double wet = -127;
+    double wet = FAR;
     bool lake = false;
     const Beside o = beside(outlet, nearOut, x, y, false), w = beside(way, nearWay, x, y, true);
     const auto river = [&](const Beside& b, int on) {   // cut into whatever is there; its banks a man's height or two over the water, lower on one side than the other
@@ -148,19 +152,27 @@ Laid laid(double h, double x, double y, bool fine) {
             h += (w.z - h) * smooth(1.12 * w.floor, 0.90 * w.floor, w.off);
             if (w.fall > -1) { if (w.off < w.floor) wet = std::fmax(wet, 30.0); }
             else {   // the pool they have dug, round at its lower end
-                const double a = (w.fall + 270) / 270, b = w.off / (0.88 * w.floor), d = a > 0 ? (1 - std::sqrt((1 - a) * (1 - a) + b * b)) * 110 : -127;
+                const double a = (w.fall + 270) / 270, b = w.off / (0.88 * w.floor), d = a > 0 ? (1 - std::sqrt((1 - a) * (1 - a) + b * b)) * 110 : FAR;
                 if (d > -40) { wet = std::fmax(wet, d); h = d > 0 ? w.z : w.z + (std::fmax(h, w.z + 1.5) - w.z) * smooth(0, 14, -d); }
             }
-        } else if (!w.lake && w.off < 1.1 * w.floor) { const double up = w.floor > 380 ? 40 : 14; h += (clampd(h, w.z, w.z + up) - h) * smooth(1.1 * w.floor, 0.86 * w.floor, w.off); }
-        if (w.lake && w.off < 1.7 * w.floor + 60 && h < RANGE_LAKE + 60) { lake = w.fall > 40; wet = std::fmax(wet, clampd((RANGE_LAKE - h) * 1.5, -127, 127)); if (h < RANGE_LAKE) h = RANGE_LAKE; }
+        } else if (!w.lake && w.off < 1.1 * w.floor) {
+            const bool dry = w.s > RANGE_SNOUT && w.s < RANGE_SPRING;   // heaps of stones, and ice, which are the table's own
+            h += (clampd(h, w.z - (dry ? 16 : 0), w.z + (dry || w.floor > 380 ? 40 : 14)) - h) * smooth(1.1 * w.floor, 0.86 * w.floor, w.off);
+            if (dry) h += (clampd(h, w.z - 3, w.z + 5) - h) * smooth(0.40 * w.floor, 0.10 * w.floor, w.off);   // and under the line itself as high as that is told
+        }
+        if (w.lake && w.off < 1.7 * w.floor + 60 && h < RANGE_LAKE + 60) { lake = w.fall > 40; wet = std::fmax(wet, clampd((RANGE_LAKE - h) * 1.5, FAR, 127)); if (h < RANGE_LAKE) h = RANGE_LAKE; }
         else if (w.off < w.floor) river(w, 0);
+        if (wet <= FAR && w.s > RANGE_SNOUT && w.s < RANGE_ICE && w.off < 0.9 * w.floor) {   // more of it the nearer the middle, so that a picture knows where it is on the ice
+            const double q = w.off / (0.9 * w.floor);
+            wet = FAR - ICE * smooth(RANGE_SNOUT, RANGE_SNOUT + 60, w.s) * smooth(RANGE_ICE, RANGE_ICE - 500, w.s) * (0.12 * smooth(1, 0.95, q) + 0.88 * (1 - q * q));
+        }
     }
     return {h, wet, lake};
 }
 void layFloors() {
     const double wide = 2 * RANGE_HALF / ROUGH;
     const int per = CELLS / ROUGH;
-    std::memset(wetted, -127, sizeof wetted);
+    std::memset(wetted, (int)FAR, sizeof wetted);
     for (int b = 0; b < ROUGH; ++b)
         for (int a = 0; a < ROUGH; ++a) {
             const double mx = (a + 0.5) * wide - RANGE_HALF, my = (b + 0.5) * wide - RANGE_HALF, corner = 0.7072 * wide;
@@ -184,7 +196,7 @@ void layFloors() {
 float corner(int i, int j, float* told_ = nullptr, double apart = OC_RANGE_NET_M) {
     float none[TOLD], *t = told_ ? told_ : none;
     t[0] = t[1] = 0;
-    t[2] = -127;
+    t[2] = (float)FAR;
     if (i <= 0 || j <= 0 || i >= SIDE || j >= SIDE) return 0;
     rock::Place p{i * OC_RANGE_NET_M - RANGE_HALF, j * OC_RANGE_NET_M - RANGE_HALF, 0, 0, 0};
     p.h = clampd(coarse((double)i / NET, (double)j / NET, &p.gx, &p.gy), 0, OC_RANGE_TOP_M);
@@ -228,7 +240,8 @@ void prepare() {
     outlet = rangeOutlet();
     told.clear();
     for (const WayAt& w : way) for (double v : {w.x, w.y, w.z, w.floor, w.rim, w.s, w.hx, w.hy}) told.push_back(v);
-    for (size_t k = 1; k < way.size(); ++k) if (way[k].fall > 0) { lip = way[k].s; under = way[k - 1].z; }
+    for (size_t k = 1; k < way.size(); ++k) if (way[k].fall > 0) { lip = ends = way[k].s; under = way[k - 1].z; }
+    for (const WayAt& w : way) if (w.s > lip && w.z < RANGE_LAKE + 0.6 && w.s < ends + 60) ends = w.s;
     indexOf(way, nearWay);
     indexOf(outlet, nearOut);
     layFloors();
@@ -244,16 +257,28 @@ void prepare() {
             for (int j = b * BLOCK - 1; j <= (b + 1) * BLOCK + 1; ++j) for (int i = a * BLOCK - 1; i <= (a + 1) * BLOCK + 1; ++i) if (i >= 0 && j >= 0 && i < CELLS && j < CELLS && table[j * CELLS + i] > most) most = table[j * CELLS + i];
             highest[b * BLOCKS + a] = (int16_t)most;
         }
+    std::vector<float> own((size_t)BLOCKS * BLOCKS);
+    for (int b = 0; b < BLOCKS; ++b)
+        for (int a = 0; a < BLOCKS; ++a) {
+            int most = 0;   // of the squares of what each place has over or under the next east and north
+            for (int j = b * BLOCK; j < (b + 1) * BLOCK && j < CELLS - 1; ++j)
+                for (int i = a * BLOCK; i < (a + 1) * BLOCK && i < CELLS - 1; ++i) { const int16_t* c = &table[j * CELLS + i]; const int e = c[1] - c[0], n = c[CELLS] - c[0]; if (e * e + n * n > most) most = e * e + n * n; }
+            own[(size_t)b * BLOCKS + a] = (float)std::sqrt((double)most) * (float)(ROUGHER / (RANGE_CELL * RANGE_UNITS));
+        }
+    for (int b = 0; b < BLOCKS; ++b)
+        for (int a = 0; a < BLOCKS; ++a) {
+            float most = 0;
+            for (int j = b > 0 ? b - 1 : 0; j <= b + 1 && j < BLOCKS; ++j) for (int i = a > 0 ? a - 1 : 0; i <= a + 1 && i < BLOCKS; ++i) most = std::fmax(most, own[(size_t)j * BLOCKS + i]);
+            leans[b * BLOCKS + a] = (uint8_t)std::fmin(255.0, most * LEANS + 0.5);
+        }
 }
 
-const Piece& piece(int a, int b) {   // of the net, whole
+Piece& piece(int a, int b) {   // of the net: the corners of it that have been made
     Piece& p = kept[(b & (KEPT - 1)) * KEPT + (a & (KEPT - 1))];
-    if (p.i == a && p.j == b && p.full) return p;
+    if (p.i == a && p.j == b) return p;
     p.i = a;
     p.j = b;
-    p.full = true;
-    float* h = p.h;
-    for (int j = 0; j <= TILE; ++j) for (int i = 0; i <= TILE; ++i, h += TOLD) corner(a * TILE + i, b * TILE + j, h);
+    for (float& h : p.h) h = UNMADE;
     return p;
 }
 
@@ -274,22 +299,23 @@ double rangeGround(double x, double y) {
     if (x * x + y * y >= RANGE_OUT * RANGE_OUT) return 0;
     prepare();
     const double u = (x + RANGE_HALF) * (1 / OC_RANGE_NET_M), v = (y + RANGE_HALF) * (1 / OC_RANGE_NET_M);
-    const int i = (int)u, j = (int)v, a = i / TILE, b = j / TILE;
+    const int i = (int)u, j = (int)v;
     const double s = u - i, t = v - j;
-    Piece& p = kept[(b & (KEPT - 1)) * KEPT + (a & (KEPT - 1))];
-    double sw, se, nw, ne;
-    // A piece is worth making once it has been asked for a few times: a look far ahead comes by a place once.
-    if (p.i == a && p.j == b && (p.full || ++p.missed > 6)) {
-        const float* h = piece(a, b).h + TOLD * ((j % TILE) * (TILE + 1) + i % TILE);
-        sw = h[0]; se = h[TOLD]; nw = h[TOLD * (TILE + 1)]; ne = h[TOLD * (TILE + 1) + TOLD];
-        return s >= t ? sw + (se - sw) * s + (ne - se) * t : sw + (nw - sw) * t + (ne - nw) * s;
-    }
-    if (!(p.i == a && p.j == b)) { p.i = a; p.j = b; p.missed = 1; p.full = false; }
-    sw = corner(i, j);
-    ne = corner(i + 1, j + 1);
-    if (s >= t) { se = corner(i + 1, j); return sw + (se - sw) * s + (ne - se) * t; }
-    nw = corner(i, j + 1);
+    float* h = piece(i / TILE, j / TILE).h + (j % TILE) * (TILE + 1) + i % TILE;
+    const auto at = [&](int p, int q) { float& c = h[q * (TILE + 1) + p]; if (c == UNMADE) c = corner(i + p, j + q); return (double)c; };
+    const double sw = at(0, 0), ne = at(1, 1);
+    if (s >= t) { const double se = at(1, 0); return sw + (se - sw) * s + (ne - se) * t; }
+    const double nw = at(0, 1);
     return sw + (nw - sw) * t + (ne - nw) * s;
+}
+
+double rangeSteep(V3 place) {
+    if (!rangeNear(place, 0)) return 0;
+    prepare();
+    const RangeMap m = rangeMap(place);
+    const double wide = BLOCK * RANGE_CELL;
+    const int i = (int)((m.x + RANGE_HALF) / wide), j = (int)((m.y + RANGE_HALF) / wide);
+    return i < 0 || j < 0 || i >= BLOCKS || j >= BLOCKS ? 0 : leans[j * BLOCKS + i] * (1 / LEANS);
 }
 
 double rangeHighest(V3 from, V3 to, double over) {
@@ -329,17 +355,19 @@ const float* oc_range_wide(int i, int j) {
     float* t = h;
     for (int q = 0; q <= OC_RANGE_TILE; ++q) for (int p = 0; p <= OC_RANGE_TILE; ++p, t += OC_RANGE_TOLD) {
         t[0] = t[1] = 0;
-        t[2] = -127;
+        t[2] = (float)oc::FAR;
         if (i >= 0 && j >= 0 && i < n && j < n) oc::corner((i * OC_RANGE_TILE + p) * per, (j * OC_RANGE_TILE + q) * per, t, OC_RANGE_WIDE_M);
     }
     return h;
 }
 const signed char* oc_range_wet(void) { oc::prepare(); return oc::wetted; }
 const float* oc_range_tile(int i, int j) {
-    static const float none[(OC_RANGE_TILE + 1) * (OC_RANGE_TILE + 1) * OC_RANGE_TOLD] = {};
-    if (i < 0 || j < 0 || i >= oc::TILES || j >= oc::TILES) return none;
+    static float h[(OC_RANGE_TILE + 1) * (OC_RANGE_TILE + 1) * OC_RANGE_TOLD];
+    if (i < 0 || j < 0 || i >= oc::TILES || j >= oc::TILES) { std::memset(h, 0, sizeof h); return h; }
     oc::prepare();
-    return oc::piece(i, j).h;
+    float *t = h, *keep = oc::piece(i, j).h;   // the craft will want this ground too
+    for (int q = 0; q <= OC_RANGE_TILE; ++q) for (int p = 0; p <= OC_RANGE_TILE; ++p, t += OC_RANGE_TOLD) *keep++ = oc::corner(i * OC_RANGE_TILE + p, j * OC_RANGE_TILE + q, t);
+    return h;
 }
 const double* oc_range_way_out(void) { oc::prepare(); return oc::told.data(); }
 int oc_range_way_out_len(void) { oc::prepare(); return (int)oc::told.size(); }

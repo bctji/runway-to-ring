@@ -40,7 +40,7 @@ function adapt(c, eye) {
     for (let r = 90; r < 3200; r *= 1.55) up = Math.max(up, (land.rough(eye[0] + dx * r, eye[1] + dy * r) - eye[2]) / r);
     shut += up / Math.hypot(1, up) / 16;
   }
-  const want = 1 + 0.9 * Math.min(1, Math.max(0, (shut - 0.26) / 0.46)) + 0.35 * (1 - inSun(c, eye));
+  const want = 1 + 1.15 * Math.min(1, Math.max(0, (shut - 0.24) / 0.44)) + (0.25 + 0.55 * Math.min(1, Math.max(0, (shut - 0.2) / 0.3))) * (1 - inSun(c, eye));
   opened = c.state.cut || c.range.look ? want : opened + (want - opened) * (1 - Math.exp(-c.dt / 1.6));
   c.earth.adapt = opened;
 }
@@ -111,6 +111,7 @@ export const range = {
     const sun = c.earth.uniforms.uSun.value.toArray(), way = (v) => { const t = c.frames.three(v); return t[0] * sun[0] + t[1] * sun[1] + t[2] * sun[2]; };
     view.light.update(c.renderer, [way(map.E), way(map.N), way(map.U)], view.lit);
     for (const k of ['uShade', 'uOpen']) view.shared[k].value = view.light.reads[k].value;
+    if (view.relief) view.relief.update(c.renderer, map.of(c.cam), view.lit ? 99 : 1);
     if (!view.under.geometry.instanceCount) return;
     const cam = c.camera, was = [cam.near, cam.far];
     c.renderer.clearDepth();

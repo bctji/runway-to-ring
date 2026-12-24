@@ -444,7 +444,23 @@ int main(int argc, char** argv) {
             }
         });
     }
-    rows(N, [&](int j) { for (int i = 0; i < N; ++i) { const size_t k = (size_t)j * N + i; const WayAt& p = way.at[(size_t)near[k].k]; if (p.z > RANGE_LAKE - 1 && p.z < RANGE_LAKE + 0.6 && p.fall == 0) { const double q = near[k].off / p.floor; if (q < 1.02) G.h[k] = (float)(p.z + 5 - 45 * (1 - q * q)); } else if (p.rim > 0 && near[k].off < p.floor * (p.rim > 330 ? 0.72 : 0.86)) G.h[k] = (float)p.z; } });
+    // the floors laid level, but for the lake's bed; and where no river runs, over the pass, stones lie on them in heaps and they rise to the sides as a saddle
+    // does, and the glacier lies in its valley highest in its middle, with what it has brought down heaped along its edges
+    rows(N, [&](int j) {
+        for (int i = 0; i < N; ++i) {
+            const size_t k = (size_t)j * N + i;
+            const WayAt& p = way.at[(size_t)near[k].k];
+            const double q = near[k].off / p.floor, x = X(i), y = X(j);
+            if (p.z > RANGE_LAKE - 1 && p.z < RANGE_LAKE + 0.6 && p.fall == 0 && p.s < RANGE_SNOUT) {
+                if (q < 1.02) G.h[k] = (float)(p.z + 5 - 45 * (1 - q * q));
+            } else if (p.s > RANGE_SNOUT && p.s < RANGE_SPRING) {
+                if (q > 1.1) continue;
+                const double ice = smooth(RANGE_SNOUT, RANGE_SNOUT + 250, p.s) * (1 - smooth(RANGE_ICE - 500, RANGE_ICE, p.s)), end = smooth(RANGE_SNOUT, RANGE_SNOUT + 400, p.s) * (1 - smooth(RANGE_SPRING - 400, RANGE_SPRING, p.s));
+                const double saddle = 20 * q * q + (3.0 * noise(x / 150, y / 150, 620) + 2.2 * noise(x / 70, y / 70, 621)) * smooth(0, 0.4, q), glacier = 3 - 15 * q * q + 26 * std::exp(-(q - 0.93) * (q - 0.93) / 0.006);
+                G.h[k] = (float)(G.h[k] + (p.z + (saddle + (glacier - saddle) * ice) * end - G.h[k]) * smooth(1.1, 0.88, q));
+            } else if (p.rim > 0 && q < (p.rim > 330 ? 0.72 : 0.86)) G.h[k] = (float)p.z;
+        }
+    });
 
     double top = 0;
     size_t at = 0;

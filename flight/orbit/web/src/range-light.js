@@ -3,7 +3,8 @@
 // tree. MIT.
 //
 // The shadow's height is the greatest, along the way to the Sun, of the ground there less what the ray has climbed by then. The first pass knows
-// one step of the way, the next two, the next four: eleven have sixty kilometres of it. A step or two a frame keep up with the Sun.
+// one step of the way, the next two, the next four: eleven have sixty kilometres of it. A step or two a frame keep up with the Sun. The way begins
+// a pixel and a half off, so that no place throws a shadow on itself; what lies turned from the Sun is dark by the way it leans.
 
 import * as THREE from 'three';
 import { RANGE } from './range-land.js';
@@ -12,19 +13,22 @@ const f = (v) => { const s = String(v); return /[.e]/.test(s) ? s : `${s}.0`; };
 export const SHADE_MID = 1800;     // m: heights are kept from here, for half a float has a metre in two thousand
 
 const VERTEX = 'varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+const TABLE = /* glsl */ `
+  uniform isampler2D uTable;
+  float h(vec2 m) { vec2 p = clamp(m, vec2(0.0), vec2(${f(RANGE.table - 1.01)})), q = floor(p), r = p - q; ivec2 c = ivec2(q);
+    vec4 v = vec4(texelFetch(uTable, c, 0).r, texelFetch(uTable, c + ivec2(1, 0), 0).r, texelFetch(uTable, c + ivec2(0, 1), 0).r, texelFetch(uTable, c + ivec2(1, 1), 0).r);
+    return mix(mix(v.x, v.y, r.x), mix(v.z, v.w, r.x), r.y) * ${f(1 / RANGE.units)}; }
+`;
 const FIRST = /* glsl */ `
   precision highp float;
   precision highp int;
   precision highp isampler2D;
-  uniform isampler2D uTable;
-  uniform float uSide;
+  uniform vec2 uWay;
+  uniform float uFar;
+  uniform float uClimb;
   varying vec2 vUv;
-  void main() {
-    ivec2 c = ivec2(floor(vUv * ${f(RANGE.table)})), n = ivec2(${RANGE.table - 1});
-    int h = texelFetch(uTable, c, 0).r;
-    if (uSide < ${f(RANGE.table)}) { h = max(h, texelFetch(uTable, min(c + ivec2(1, 0), n), 0).r); h = max(h, max(texelFetch(uTable, min(c + ivec2(0, 1), n), 0).r, texelFetch(uTable, min(c + 1, n), 0).r)); }
-    gl_FragColor = vec4(float(h) * ${f(1 / RANGE.units)} - ${f(SHADE_MID)}, 0.0, 0.0, 1.0);
-  }
+  ${TABLE}
+  void main() { gl_FragColor = vec4(h(vUv * ${f(RANGE.table)} + uWay * uFar / ${f(RANGE.cell)}) - uFar * uClimb - ${f(SHADE_MID)}, uFar * 0.001, 0.0, 1.0); }
 `;
 const NEXT = /* glsl */ `
   precision highp float;
@@ -44,11 +48,8 @@ const OPEN = /* glsl */ `
   precision highp float;
   precision highp int;
   precision highp isampler2D;
-  uniform isampler2D uTable;
   varying vec2 vUv;
-  float h(vec2 m) { vec2 p = clamp(m, vec2(0.0), vec2(${f(RANGE.table - 1.01)})), q = floor(p), r = p - q; ivec2 c = ivec2(q);
-    vec4 v = vec4(texelFetch(uTable, c, 0).r, texelFetch(uTable, c + ivec2(1, 0), 0).r, texelFetch(uTable, c + ivec2(0, 1), 0).r, texelFetch(uTable, c + ivec2(1, 1), 0).r);
-    return mix(mix(v.x, v.y, r.x), mix(v.z, v.w, r.x), r.y) * ${f(1 / RANGE.units)}; }
+  ${TABLE}
   void main() {
     vec2 at = vUv * ${f(RANGE.table)};
     float here = h(at) + 2.0, near = 0.0, wide = 0.0;
@@ -78,7 +79,7 @@ export class RangeLight {
     this.openness = new THREE.WebGLRenderTarget(s, s, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, depthBuffer: false, stencilBuffer: false, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true });
     this.openness.texture.name = 'orbit.range.open';
     const of = (fragmentShader, uniforms) => new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader, uniforms, depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false });
-    this.first = of(FIRST, { uTable: { value: table }, uSide: { value: side } });
+    this.first = of(FIRST, { uTable: { value: table }, uWay: { value: new THREE.Vector2(1, 0) }, uFar: { value: 1.5 * (2 * RANGE.half) / side }, uClimb: { value: 0.3 } });
     this.next = of(NEXT, { uFrom: { value: null }, uWay: { value: new THREE.Vector2(1, 0) }, uFar: { value: 32 }, uClimb: { value: 0.3 } });
     this.open = of(OPEN, { uTable: { value: table } });
     this.scene = new THREE.Scene();
@@ -112,8 +113,11 @@ export class RangeLight {
     let n = all || moved > 0.03 ? 99 : 1;
     for (; this.at >= 0 && n > 0; n--) {
       const [a, b] = [0, 1, 2].filter((k) => k !== this.front), up = Math.max(0.012, this.sun[2]), flat = Math.hypot(this.sun[0], this.sun[1]) || 1e-6;
-      if (this.at === 0) this.pass(renderer, this.first, this.targets[a]);
-      else {
+      if (this.at === 0) {
+        this.first.uniforms.uWay.value.set(this.sun[0] / flat, this.sun[1] / flat);
+        this.first.uniforms.uClimb.value = up / flat;
+        this.pass(renderer, this.first, this.targets[a]);
+      } else {
         const odd = this.at % 2, u = this.next.uniforms;
         u.uFrom.value = this.targets[odd ? a : b].texture;
         u.uWay.value.set(this.sun[0] / flat, this.sun[1] / flat);
