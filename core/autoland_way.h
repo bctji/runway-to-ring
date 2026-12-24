@@ -22,7 +22,8 @@ struct WayDown {
 };
 struct WayAir { double mass, wind[2]; };   // kg; m/s ten metres up, ahead (against the spin) and across: taken to be so all the way, but for its growing with height
 double windGrows(double h);   // how much stronger than ten metres up it is h m up: the logarithmic law, as over a low town
-struct WayGoal { double h, sink; int down; };   // the end: over the pad's middle, still, h up and sinking so; down: with the legs on it
+// The end: over the pad's middle, still, h up and sinking so; down: with the legs on it. brisk: 1 as passengers like it; more, and it is flown sooner and harder.
+struct WayGoal { double h, sink; int down; double brisk = 1; };
 struct WayFelt { double wing, seat, floor, all; };   // m/s2: the wings' push through the seats; all through them; along the cabin's floor; and in all
 
 void wayRates(const double* x, const double* u, const WayAir& air, double* rates, WayFelt* felt);

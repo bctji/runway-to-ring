@@ -44,7 +44,7 @@ const double LINE = 0.0015, ACROSS = 0.004;                // off the glide path
 const double ATTACK = 30, NOSE = 27, LOAD = 1.10;          // deg, deg, g: the wing's vortices burst at 34
 const double TAIL = 4.0;                                   // m of air under the bells until the last seconds
 const double STEEP = 0.5, STEEP_M = 15;                    // over the floor it keeps this much for each metre from the pad, up to so many
-const double SINK0 = 0.29, SINK = 0.28, SURE = 0.75;       // m/s: how fast it goes down in the last SURE m, the navigation's error and more, and for
+const double SINK0 = 0.29, SINK = 0.28, SURE = 1.0;        // m/s: how fast it goes down in the last SURE m, the navigation's error and more, and for
                                                            // each metre over that
 const double CEILING = 250;                                // m: under the yokes, whose undersides are at 300
 const double BRAKE = 0.35;                                 // m/s2 backward, which the small thrusters give and the drive cannot
@@ -97,34 +97,35 @@ double attackOf(const double* y, const WayAir& air) {
 void costs(const double* x, const double* u, const double* y, const WayFelt& before, const WayFelt& after, double dt, double tau, const WayAir& air, const WayGoal& goal, double* r) {
     const double d = std::sqrt(2 * dt), s = y[WX_S], h = y[WX_H], nose = y[WX_NOSE];
     const double attack = attackOf(y, air), flying = clampd((-y[WX_SD] - air.wind[0] * windGrows(h) - 8) / 10, 0, 1);
-    const double far = clampd(s / 400, 0, 1), over = std::fmax(h - goal.h, 0.0), along = std::hypot(y[WX_SD], y[WX_CD]);
+    const double far = clampd(s / 400, 0, 1), over = std::fmax(h - goal.h, 0.0), along = std::hypot(y[WX_SD], y[WX_CD]), soft = 1 / goal.brisk;
     int k = 0;
     r[k++] = d * std::sqrt(USE * std::sqrt(x[WX_UP] * x[WX_UP] + x[WX_ON] * x[WX_ON] + 0.01));
-    r[k++] = d * std::sqrt(TIME);
+    r[k++] = d * std::sqrt(TIME * goal.brisk * goal.brisk);
     r[k++] = d * std::sqrt(FORWARD) * x[WX_ON];
-    r[k++] = d * std::sqrt(TURNS) * u[WU_TURN] * R2D;
-    r[k++] = d * std::sqrt(TURNING) * y[WX_TURN] * R2D;
+    r[k++] = d * std::sqrt(TURNS * soft * soft) * u[WU_TURN] * R2D;
+    r[k++] = d * std::sqrt(TURNING * soft * soft) * y[WX_TURN] * R2D;
     r[k++] = d * std::sqrt(BANKED) * y[WX_BANK] * R2D;
     r[k++] = d * std::sqrt(BANKING) * u[WU_BANK] * R2D;
-    r[k++] = d * std::sqrt(PUSHES) * u[WU_UP];
-    r[k++] = d * std::sqrt(PUSHES) * u[WU_ON];
+    r[k++] = d * std::sqrt(PUSHES * soft) * u[WU_UP];
+    r[k++] = d * std::sqrt(PUSHES * soft) * u[WU_ON];
     r[k++] = d * std::sqrt(ASIDE) * u[WU_SIDE];
-    r[k++] = d * std::sqrt(FELT) * (after.seat - before.seat) / dt;
+    r[k++] = d * std::sqrt(FELT * soft) * (after.seat - before.seat) / dt;
     r[k++] = d * std::sqrt(LINE) * far * tamed(h - H_HOVER - SLOPE * std::fmax(s, 0.0) - (goal.down ? 0 : goal.h - H_HOVER), 30);
     r[k++] = d * std::sqrt(ACROSS) * tamed(y[WX_C], 15);
     r[k++] = d * flying * (hinge(attack - ATTACK) + hinge(1 - attack));
-    r[k++] = d * 63 * hinge(after.all / G0 - LOAD);
+    r[k++] = d * 63 * hinge(after.all / G0 - LOAD - 0.1 * (goal.brisk - 1));
     r[k++] = d * (hinge(nose * R2D - NOSE) + hinge(-2 - nose * R2D));
     r[k++] = d * 12 * (hinge(-y[WX_UP]) + hinge(-y[WX_ON] - BRAKE));
     r[k++] = d * 2 * hinge(TAIL - (goal.down ? 1.2 * clampd(1 - tau / 6, 0, 1) : 0) - (h + TAIL_X * std::sin(std::fabs(nose))));
     r[k++] = d * hinge((goal.down ? H_CONTACT : goal.h) + std::fmin(STEEP_M, STEEP * std::fabs(s)) - h);
-    r[k++] = goal.down ? d * 3 * hinge(along - 0.05 - 0.2 * hinge(over - 2 * SURE) - 0.06 * hinge(over - 4) * hinge(over - 4)) : 0;   // straight down in the end
-    r[k++] = d * 8 * hinge(-y[WX_HD] - SINK0 - SINK * hinge(over - SURE));
+    r[k++] = goal.down ? d * 8 * hinge(along - 0.05 - 0.2 * hinge(over - 2 * SURE) - 0.06 * hinge(over - 4) * hinge(over - 4)) : 0;   // straight down in the end
+    r[k++] = d * 30 * hinge(-y[WX_HD] - SINK0 - SINK * goal.brisk * hinge(over - SURE));   // dear: every second longer over the pad costs ten
     r[k++] = d * 0.3 * hinge(h - CEILING) * (s > 1800 && s < 3300 ? 1 : 0);
 }
-// And of how far from the goal it ends.
+// And of how far from the goal it ends: still, which matters, and near the middle of the pad, which matters less: held to it as closely as
+// still, the last metres went after every third of a metre that the navigation was wrong by, and came down sliding.
 void ends(const double* x, const WayGoal& goal, double* r) {
-    r[0] = x[WX_S] / 0.1; r[1] = (x[WX_H] - goal.h) / 0.05; r[2] = x[WX_C] / 0.1;
+    r[0] = x[WX_S] / 0.3; r[1] = (x[WX_H] - goal.h) / 0.05; r[2] = x[WX_C] / 0.3;
     r[3] = x[WX_SD] / 0.05; r[4] = (x[WX_HD] + goal.sink) / 0.03; r[5] = x[WX_CD] / 0.05;
     r[6] = x[WX_NOSE] * R2D / 0.3; r[7] = x[WX_TURN] * R2D / 0.3; r[8] = x[WX_BANK] * R2D / 0.3;
 }
@@ -233,11 +234,11 @@ int wayFault(const WayDown& w, const WayAir& air, const WayGoal& goal) {
         wayRates(x, w.u[i], air, rates, &felt);
         const double tail = x[WX_H] + TAIL_X * std::sin(std::fabs(x[WX_NOSE]));
         if (!(attackOf(x, air) < 36 || -x[WX_SD] - air.wind[0] * windGrows(x[WX_H]) < 15)) return WAY_BURST;
-        if (!(felt.all < 1.3 * G0)) return WAY_HEAVY;
+        if (!(felt.all < (1.3 + 0.1 * (goal.brisk - 1)) * G0)) return WAY_HEAVY;
         if (!(std::fmin(x[WX_UP], x[WX_ON]) > -1)) return WAY_PULLED;
         if (!(std::fmin(tail, x[WX_H] - (goal.down ? 0 : goal.h - 10)) > 1.5)) return WAY_LOW;
     }
-    const bool there = std::hypot(x[WX_S], x[WX_C]) < 0.4 && std::fabs(x[WX_H] - goal.h) < 0.2 && std::hypot(x[WX_SD], x[WX_CD]) < 0.15 && std::fabs(x[WX_HD] + goal.sink) < 0.15;
+    const bool there = std::hypot(x[WX_S], x[WX_C]) < 1.5 && std::fabs(x[WX_H] - goal.h) < 0.2 && std::hypot(x[WX_SD], x[WX_CD]) < 0.15 && std::fabs(x[WX_HD] + goal.sink) < 0.15;
     return there ? WAY_FIT : WAY_MISSES;
 }
 
