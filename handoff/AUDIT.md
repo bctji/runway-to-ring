@@ -19,17 +19,19 @@ programs.
 4. **A dive from over 180 km was first looked at at 45 km**, too late, 9 of 9. *Mended (0d81212, `topFor`): 4 of 4 saved.*
 5. **On its wheels by a terrace the guard had no brakes**: a landed craft nudged at 0.9 m/s struck it, "recovered" by a way down that was
    over. *Mended here (`held`).*
-6. **The air pushes too hard past 35° of attack from Mach 1 to 5** (`orbit_core.cpp`, `wholeWing`). Open, INVARIANTS G91. No stream can push a
+6. **The guard still takes a hand in most slow landings**, for a moment: 30 of 50 in still air, under 6 m up; 44 of 50 in winds of strength 0 to
+   2, from as high as 17 m and for up to 4 s. All get down. Open, GK12: whether a person minds it is for a person to say.
+7. **The air pushes too hard past 35° of attack from Mach 1 to 5** (`orbit_core.cpp`, `wholeWing`). Open, INVARIANTS G91. No stream can push a
    plate with more than the stagnation pressure behind a normal shock on its face and vacuum at its back (Rayleigh's pitot
    formula, NACA Report 1135): 2.17 of its dynamic pressure at Mach 1.5. The core reaches 3.4. A pilot meets it in thrust
    vectoring, high and fast; the flight home never does. `test_audit no_push_past_the_pitots`.
-7. **Edge-on above Mach 1 the push jumps** by 2 to 3 of a coefficient within 0.07°, for the angle of attack has no meaning there. Open, G92.
+8. **Edge-on above Mach 1 the push jumps** by 2 to 3 of a coefficient within 0.07°, for the angle of attack has no meaning there. Open, G92.
    `test_audit edge_on_there_is_one_force`.
-8. **The Ring's skin would throw out whatever came in**, were its field to hold the air and touch nothing else, as three documents said: the
+9. **The Ring's skin would throw out whatever came in**, were its field to hold the air and touch nothing else, as three documents said: the
    pressure falls there by 8 kPa a metre, 7 to 9 g on the craft's 380 m³. The core has none of it, which is a choice; the
    README now says it, and that the spin holds 359 Pa of the floor's 101,325 and the field the rest. G90.
-9. **The core's wing is not the drawn one**: 150 m² and an aspect ratio of 2.16, against 283 m² and 1.14; the burst's angles are the second's. Open, G93.
-10. **Numbers in the README** that were not so, now put right: off the runway at 39 s, not 43; the orbit 501.2 × 500.0 km once the thrust has died;
+10. **The core's wing is not the drawn one**: 150 m² and an aspect ratio of 2.16, against 283 m² and 1.14; the burst's angles are the second's. Open, G93.
+11. **Numbers in the README** that were not so, now put right: off the runway at 39 s, not 43; the orbit 501.2 × 500.0 km once the thrust has died;
     the air above 86 km up to twice too dense between its four anchors, not "within 20 %"; the pad 16° above level at the
     fix, not 15; the capture's push to 133 m/s, not 142; the Sun 21.0° out of the Ring's plane, not 23.7; the tide 1.3
     thousandths of a g, not six ten-thousandths; walls that a craft no longer flies through (GS1). And the tour gave the deck
@@ -69,7 +71,7 @@ notes were kept and whose own programs were not run again after the merge.
 The docking and the roofed deck's crew (three audits before had them), the page's sound beyond how a listener on the ground
 hears the craft (it has no Doppler shift of the drive's noise, and claims none), the thrust-vectoring figures' own times in the
 README, the Shuttle's boom with its real shape, and the guide. The guard was attacked in still air and in winds to strength 3 near the Ring, over
-Dallas in still air only.
+Dallas in still air but for 50 landings.
 
 ## Worth knowing
 
