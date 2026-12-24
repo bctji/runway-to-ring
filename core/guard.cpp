@@ -791,7 +791,8 @@ double overGround(const State& s, const Local& L) { return hillsThere() ? L.alt 
 void pilotFlies(State& s, const Local& L, double* throttle) {
     const int lever = hands.gearDown;
     const double over = overGround(s, L);
-    if (s.gear && !lever && over < 25 && over + wheels(irot(s.q, L.up)) < WHEELS_UP) hands.gearDown = 1;
+    // Nor lower than what stands under it: with the wheels up the tops of the trees are the ground, and the craft would be under it.
+    if (s.gear && !lever && over < 60 && over - treetops(fromStart(earthFixed(s.r, timeOf(s)))) + wheels(irot(s.q, L.up)) < WHEELS_UP) hands.gearDown = 1;
     whoFlies(s, L, throttle);
     hands.gearDown = lever;
 }
@@ -977,7 +978,10 @@ int guardFly(State& s, const Local& L, double* throttle) {
     a.way = s.guard.way;
     a.round = s.guard.round;
     const double over = b.at.z - groundUnder(b, a);
-    s.gear = a.plan != OUT || hands.gearDown || (s.gear && over + wheels(f.up) < WHEELS_UP) ? 1 : 0;   // a landing begun is landed, whatever the lever says
+    // A landing begun is landed, whatever the lever says; and wheels that are down stay down until the craft is given back. Folded low
+    // over a wood they made the tops of the trees its ground in the middle of a pull, thirteen metres higher, and it flew on under
+    // them with the nose held down. (Thrown levers over the city found it, 2026-12-24.)
+    s.gear = a.plan != OUT || hands.gearDown || s.gear ? 1 : 0;
     a.gear = s.gear;
     s.brake = clampd(hands.brake, 0, 1);
     s.steer = 0;
