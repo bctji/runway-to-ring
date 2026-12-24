@@ -207,6 +207,7 @@ void overTheGulf() {
     flyLevel(r, alongCourse(r, GULF_COURSE), GULF_SPEED);
     handsAt(g.thr, 0, 0);
     homeward();
+    oc_fd(0);   // there is nowhere it should show the way to
 }
 
 // The crew's own climb, as far as done says: from the runway, where startFlight leaves the craft. False if it did not
