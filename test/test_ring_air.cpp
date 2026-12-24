@@ -898,7 +898,7 @@ void theJetStrikesWhereItPoints() {
 // mass 2 %, the swivel lagging up to 0.3 s, the navigation 0.3 m and 0.05 m/s out an axis, the start 50 m and 0.5 m/s off)
 // and the suck-down up to a quarter off what the crew reckons it is, either way, the deck's crew comes down through the
 // skin and the plateau onto a pad inside every tolerance.
-struct Pool { int n = 0, good = 0, crashed = 0; };
+struct Pool { int n = 0, good = 0, crashed = 0;  double sink; };
 Pool airPool(int world, unsigned from, unsigned to) {
     if (!toTheHoldPoint(world)) return {};
     const oc::State hold = oc::g;
@@ -935,11 +935,13 @@ Pool airPool(int world, unsigned from, unsigned to) {
     }
     std::printf("  %s, draws %u to %u: %d of %d inside every tolerance, %d crashed; sink %.3f m/s on the mean, to %.3f, drift to %.3f, %.2f m off; %.0f kg on the mean, %.0f at most; %.0f Pa at most in the layer\n",
                 world ? "open" : "roofed", from, to, good, n, crashed, sinks / n, sink, drift, off, prop / n, propMost, q);
-    return {n, good, crashed};
+    return {n, good, crashed, sinks / n};
 }
 void theCrewLandsInTheAir() {
     const Pool p = airPool(OC_WORLD_OPEN, 1, 40);
     CHECK(p.n == 40 && p.good == p.n && p.crashed == 0, "%d of %d, %d crashed", p.good, p.n, p.crashed);
+    const Pool none = airPool(OC_WORLD_ROOFED, 1, 40);   // and no harder than where there is none: the drive is led by its lag
+    CHECK(p.sink < none.sink + 0.005, "down at %.4f m/s on the mean; in vacuum at %.4f", p.sink, none.sink);
 }
 // The air costs the crew nothing it can measure: over 200 draws, half of them (40001 to 40100) drawn after its law was
 // settled and flown once, it lands in the open Ring as it does in the roofed one, to a draw or two, and crashes no more.
