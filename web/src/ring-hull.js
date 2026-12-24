@@ -2,15 +2,17 @@
 // It is dressed so that the wheel can be read from anywhere: round each edge runs the colour of the reach of land inside
 // (ring-walls.js's tiles); every tenth degree is numbered, 50 m tall; belts of solar cells go the whole way round, since
 // every part of the hull passes under the Sun once a turn; between them pale plate, and a gallery of windows along the keel.
-// The faces are the walls' giant order again, and its arches are windows right through: whoever comes in from afar, square
-// to the wheel, sees the valley shine through 360 of them, green where it is day in there and gold where it is night. No texture: every line
-// is worked out in the shader as the share of a pixel it fills, so that it greys with distance and does not crawl. MIT.
+// The faces are the walls' giant order again in dark bronze, and its arches are windows right through: whoever comes in from
+// afar, square to the wheel, sees the valley shine through 360 of them, green and blue where it is day in there and gold where
+// it is night. Pale stone here would outshine it, for the Sun is on it. No texture: every line is worked out in the shader as
+// the share of a pixel it fills, so that it greys with distance and does not crawl. MIT.
 
 import * as THREE from 'three';
 import { DECK_S0, DECK_S1, RF, ROUND } from './ring-land.js';
 import { EDGE, HALF, RING_LIGHT } from './ring-light.js';
 import { RING } from './core.js';
 import { PLAN, SEEN } from './ring-ground.js';
+import { reads } from './ring-plan.js';
 import { ARCADE, DRAWN, REACH_TILE } from './ring-walls.js';
 
 const f = (x) => { const t = Number(x).toFixed(6).replace(/0+$/, ''); return t.endsWith('.') ? `${t}0` : t; };
@@ -42,7 +44,8 @@ const FRAGMENT = /* glsl */ `
   varying vec3 vN;
   varying vec2 vAt;
   flat varying float vPart;
-  // The number of the ten degrees next to x, its figures w wide and tall high from y = 0, just spinward of that degree's rib: 1 on them.
+  // The number of the ten degrees next to x, its figures w wide and tall high from y = 0, just spinward of that degree's rib: 1 on
+  // them. flip: 1 where they are read spinward, -1 where the other way (the reader is outside, the figures' tops where y grows).
   float numeral(float x, float y, float w, float tall, float flip, float p1) {
     float ten = floor(x / (10.0 * DEGREE) + 0.5), no = mod(ten * 10.0, 360.0), u = (x - ten * 10.0 * DEGREE - 14.0 - 1.7 * w) * flip / w + 1.7;
     vec2 q = vec2(u, y / tall);
@@ -91,7 +94,7 @@ const FRAGMENT = /* glsl */ `
       float ribbon = edge(abs(ay - 452.0) - 34.0, py);
       albedo = mix(albedo, tile * 1.25 * (0.9 + 0.2 * tone * near), ribbon * 0.92);
       albedo = mix(albedo, vec3(0.7), edge(abs(abs(ay - 452.0) - 35.5) - 1.5, py));
-      float no = numeral(x, y > 0.0 ? 477.0 - y : y + 477.0, 19.0, 50.0, y > 0.0 ? 1.0 : -1.0, p1);
+      float no = numeral(x, y > 0.0 ? 477.0 - y : y + 477.0, 19.0, 50.0, y > 0.0 ? ${f(reads([0, 0, 1], [0, -1, 0]))} : ${f(reads([0, 0, 1], [0, 1, 0]))}, p1);
       albedo = mix(albedo, vec3(0.74, 0.73, 0.7), no);
     } else if (vPart < 1.5) {
       // A rim wall's outer face, y m in from the hull. The floor's works, with the degrees on them; the giant order again, its
@@ -100,39 +103,49 @@ const FRAGMENT = /* glsl */ `
       float side = n.y > 0.0 ? 1.0 : -1.0, h = y - ${f(RING.hull - RING.floor)}, dist = distance(uEye, vPos), wear = 0.92 + 0.12 * vnoise(vec2(x * 0.02, h * 0.012));
       vec3 up = upAt(vPos);
       vec2 q = vec2(cell(x, DEGREE), h);
-      const float FOOT = 9.0;
-      float a = max(arch(q, ARCH_W, ARCH_H), FOOT - h), in_ = edge(a, p1), many = smoothstep(9.0, 30.0, p1);
-      in_ = mix(in_, 0.79 * smoothstep(FOOT - p1, FOOT + p1, h) * (1.0 - smoothstep(ARCH_H - p1, ARCH_H + 40.0 + p1, h)), many);
-      float pier = DEGREE * 0.5 - abs(q.x), disc = length(vec2(pier, h - 316.0)) - 5.4;
-      albedo = vec3(0.63, 0.6, 0.54) * wear * (1.0 - 0.1 * share(h, 7.1, 0.0, 0.05, py)) * (1.0 + 0.08 * edge(pier - 2.6, px) - 0.2 * edge(abs(pier - 2.9) - 0.3, px));
-      albedo = mix(albedo, vec3(0.7, 0.67, 0.6), edge(abs(a - 1.6) - 1.6, p1) * step(ARCH_H - 4.0, h));
-      albedo = mix(albedo, vec3(0.05, 0.06, 0.07), edge(disc, p1));
-      emit += uGlow * 1.2 * edge(disc, p1) * night;
+      const float FOOT = 1.0, OUT_W = 40.5, OUT_H = 311.0;                                         // each opening widens toward the outside
+      float a = max(arch(q, OUT_W, OUT_H), FOOT - h), in_ = edge(a, p1), many = smoothstep(9.0, 30.0, p1);
+      in_ = mix(in_, 0.9 * smoothstep(FOOT - p1, FOOT + p1, h) * (1.0 - smoothstep(OUT_H - p1, OUT_H + 40.0 + p1, h)), many);
+      float pier = DEGREE * 0.5 - abs(q.x), disc = length(vec2(pier, h - 349.0)) - 5.4;
+      albedo = vec3(0.085, 0.082, 0.08) * wear * (1.0 - 0.2 * share(h, 7.1, 0.0, 0.05, py)) * (1.0 + 0.3 * edge(pier - 2.6, px) - 0.4 * edge(abs(pier - 2.9) - 0.3, px));
+      albedo = mix(albedo, vec3(0.4, 0.33, 0.21), edge(abs(a - 1.6) - 1.6, p1) * step(FOOT, h));                     // the arch's own ring, brighter metal
+      albedo = mix(albedo, vec3(0.03, 0.036, 0.042), edge(disc, p1));
+      // Its lamps go by the hour inside, not by the Sun on this face; and each arch is lit as it is, the brighter the more town
+      // there is behind it: far off, where an arch is a pixel or two, that is a string of lights and not a glow.
+      float hour = dusk(dot(up, uSun)), who = hash12(vec2(floor(x / DEGREE), 60.0 + side));
+      vec4 sky_ = textureLod(uSkyline, vec2(x / ${f(ROUND)}, 0.5), 3.0);
+      float lantern = 0.15 + 6.0 * who * who * who * (0.3 + 1.4 * (side > 0.0 ? sky_.a : sky_.g));
+      emit += uGlow * 6.0 * edge(disc, p1) * hour;
       float works = edge(y - 42.0, py);
-      albedo = mix(albedo, vec3(0.36, 0.365, 0.37) * (0.8 + 0.3 * share(y, 7.0, 0.2, 1.0, py)) * (1.0 - 0.25 * share(x, 10.9, 0.0, 0.1, px)), works);
-      albedo = mix(albedo, vec3(0.74, 0.73, 0.7), numeral(x, y - 5.0, 12.0, 31.0, -side, p1));
+      albedo = mix(albedo, vec3(0.2, 0.2, 0.2) * (0.8 + 0.3 * share(y, 7.0, 0.2, 1.0, py)) * (1.0 - 0.25 * share(x, 10.9, 0.0, 0.1, px)), works);
+      albedo = mix(albedo, vec3(0.74, 0.73, 0.7), numeral(x, y - 5.0, 12.0, 31.0, side * ${f(reads([0, 1, 0], [0, 0, -1]))}, p1));
+      // chosen: an eye out here in the dark makes the most of the light through the glass, and more the smaller the wheel is
+      float bright = mix(1.3, 2.2, smoothstep(5000.0, 22000.0, dist));
       if (in_ > 0.0) {
         vec3 e = vec3(dot(-v, spin), dot(-v, up), max(dot(-v, -n), 0.03));
         vec2 b = q + e.xy / e.z * 5.0;
-        float back = max(edge(max(arch(b, ARCH_W, ARCH_H), FOOT - b.y), p1), many);
-        vec2 bars_ = leads(b, px, py);
+        float back = max(edge(max(arch(b, OUT_W, OUT_H), FOOT - b.y), p1), many);
+        vec2 bars_ = leads(b, 0.03, 72.0, px, py);
         vec4 inn = rooms(b, floor(x / DEGREE) * 7.0 + side + 50.0, px, py);
+        vec3 lamps = (inn.rgb * inn.a * bars_.y * 3.0 + lampTint(0.0) * 0.06) * bright * lantern * hour;
         float solid_ = max(bars_.x, bars_.y * 0.9);
-        vec3 through = valleySeen(vPos - v * ((HALF - EDGE) / max(abs(v.y), 0.03)), -v, dist, min(px, py) / dist);
+        vec3 hit, through = valleySeen(vPos - v * ((HALF - EDGE) / max(abs(v.y), 0.03)), -v, dist, min(px, py) / dist, hit);
+        vec4 air = airLight(hit, 1.0);
+        through = through * air.a + air.rgb;
+        through = max(mix(vec3(dot(through, vec3(0.2126, 0.7152, 0.0722))), through, 1.3), 0.0) * bright;
         if (gardenArch(x, side)) {   // between the look and the valley, a garden's trees
           vec4 trees = garden(b.x, b.y - 66.0, 43.6, hash12(vec2(floor(x / DEGREE), side)), p1);
-          vec3 leafy = trees.rgb * (uSunLight * 0.5 * smoothstep(0.0, 0.3, dot(up, uSun)) + 0.1) + vec3(0.58, 0.95, 0.26) * trees.a * 0.8 * dusk(dot(up, uSun));
-          through = mix(through, leafy, 0.75 * step(66.0, b.y));
+          vec3 leafy = trees.rgb * (uSunLight * 0.5 * smoothstep(0.0, 0.3, dot(up, uSun)) + 0.1) + growing(trees, hash12(vec2(floor(x / DEGREE), side))) * dusk(dot(up, uSun));
+          through = mix(through, leafy, 0.6 * step(66.0, b.y));
           solid_ = bars_.x;
         }
-        vec3 frame_ = mix(vec3(0.4, 0.4, 0.38), vec3(0.3, 0.29, 0.27), bars_.y);
-        albedo = mix(albedo, mix(vec3(0.5, 0.48, 0.43), frame_ * solid_ + vec3(0.012), back), in_);
-        emit = mix(emit, back * (through * (1.0 - solid_) * 0.9 + inn.rgb * inn.a * bars_.y * dusk(dot(up, uSun)) * 1.6), in_);
+        vec3 frame_ = mix(vec3(0.085, 0.082, 0.08), vec3(0.12, 0.115, 0.105), bars_.y);
+        albedo = mix(albedo, mix(vec3(0.15, 0.135, 0.11), frame_ * solid_ + vec3(0.006), back), in_);
+        emit = mix(emit, back * (through * (1.0 - solid_) * 0.95 + lamps), in_);
         glass = in_ * back * (1.0 - solid_);
       }
-      albedo *= 1.0 - 0.3 * edge(abs(y - 366.0) - 0.8, py);
-      albedo = mix(albedo, tile * 1.25, edge(abs(y - 384.0) - 13.0, py));
-      albedo = mix(albedo, vec3(0.72), edge(abs(abs(y - 384.0) - 14.6) - 1.6, py));
+      albedo = mix(albedo, tile * 1.25, edge(abs(y - 404.0) - 8.0, py));
+      albedo = mix(albedo, vec3(0.72), edge(abs(abs(y - 404.0) - 9.2) - 1.2, py));
       emit += vec3(0.8, 0.9, 1.0) * edge(abs(y - 417.0) - 0.8, py) * mix(0.3, 2.4, night) * min(1.0, 1.4 / py);
     } else {
       albedo = vec3(0.4, 0.4, 0.39) * (1.0 - 0.3 * share(x, 10.9, 0.0, 0.05, px));                 // the walls' tops: a deck to walk on, a rail of lamps along the middle

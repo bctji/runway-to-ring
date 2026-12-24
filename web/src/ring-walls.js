@@ -118,17 +118,25 @@ export const ARCADE = /* glsl */ `
     return vec4(mix(air, tree, in_), in_ * leaf * (0.12 + 1.15 * light * light) + 0.03);
   }
   vec3 lampTint(float k) { return mix(vec3(1.3, 0.68, 0.27), vec3(1.12, 0.96, 0.74), k); }      // a room's lamps, from a fire's to an office's
-  // A wall of glass from the floor to the arch: its leads, thin ones 3.55 m by 4 and stout ones every fifth, and the galleries
-  // that cross it every 36 m, two floors of rooms with a rail before them. x the bars and the floors, y the galleries.
-  vec2 leads(vec2 b, float px, float py) {
-    float thin = max(share(b.x + ARCH_W, 3.55, 0.0, 0.05, px), share(b.y, 4.0, 0.0, 0.05, py)), stout = share(b.x + ARCH_W, 17.75, 0.0, 0.045, px);
-    return vec2(max(thin, stout), share(b.y - 66.0, 36.0, 0.0, 0.2, py));
+  // What the lamps under its floors make of a garden's leaves by night: some are left dark, some lit for the people and some for the plants.
+  vec3 growing(vec4 trees, float seed) {
+    float k = fract(seed * 17.0);
+    vec3 lamp = k < 0.4 ? vec3(0.05, 0.055, 0.05) : k < 0.75 ? vec3(1.25, 1.0, 0.6) : vec3(0.85, 1.05, 0.9);
+    return lamp * trees.rgb * trees.a * 4.5;
   }
-  // The rooms along a gallery: a at a window, rgb the light in it by night.
+  // A wall of glass from the floor to the arch: its leads, thin ones 3.55 m by 4 (fine: the share of the glass they take) and stout
+  // ones every fifth, and the galleries that cross it each every metres, two floors of rooms with a rail before them. x the bars
+  // and the floors, y the galleries.
+  vec2 leads(vec2 b, float fine, float every, float px, float py) {
+    float thin = max(share(b.x + ARCH_W, 3.55, 0.0, fine, px), share(b.y, 4.0, 0.0, fine, py)), stout = share(b.x + ARCH_W, 17.75, 0.0, 0.045, px);
+    return vec2(max(thin, stout), share(b.y - 66.0, every, 0.0, 7.2 / every, py));
+  }
+  // The rooms along a gallery, seed the bay's number: a at a window, rgb the light in it by night. A gallery is as busy as it is.
   vec4 rooms(vec2 b, float seed, float px, float py) {
     float win = share(b.x + ARCH_W, 3.55, 0.2, 0.8, px) * share(b.y - 66.0, 3.6, 0.22, 0.78, py), near = 1.0 - smoothstep(0.9, 3.2, max(px, py));
-    float room = hash12(vec2(floor((b.x + ARCH_W) / 3.55), floor((b.y - 66.0) / 3.6)) + seed), on = mix(0.32, step(0.68, room) * (0.5 + 1.4 * fract(room * 37.0)), near);
-    return vec4(lampTint(mix(0.4, fract(room * 13.0), near)) * on, win);
+    float who = hash12(vec2(floor((b.y - 66.0) / 36.0) + 3.0, seed)), busy = 0.08 + 0.62 * who * who;
+    float room = hash12(vec2(floor((b.x + ARCH_W) / 3.55), floor((b.y - 66.0) / 3.6)) + seed), on = mix(busy, step(1.0 - busy, room) * (0.45 + 1.3 * fract(room * 37.0)), near);
+    return vec4(lampTint(mix(fract(who * 7.0), fract(room * 13.0), 0.55 * near)) * on, win);
   }
 `;
 
@@ -151,6 +159,7 @@ const FRAGMENT = /* glsl */ `
   const float BAY = ${f(BAY)};
   const float FOOT = ${f(WALL_FOOT)};
   const float LEAF = 0.62;     // how much of the arcades is grown over (chosen)
+  const vec3 CLIMBER = vec3(0.058, 0.098, 0.027);
 
 
   void main() {
@@ -294,9 +303,9 @@ const FRAGMENT = /* glsl */ `
           float a = max(arch(q, ARCH_W, ARCH_H), SILL - h), in_ = edge(a, p1), many = smoothstep(9.0, 30.0, p1);
           in_ = mix(in_, 0.76 * smoothstep(SILL - p1, SILL + p1, h) * (1.0 - smoothstep(ARCH_H - p1, ARCH_H + 40.0 + p1, h)), many);   // from far off, their mean
           float pier = DEGREE * 0.5 - abs(q.x);                                                       // m from the pier's middle
-          albedo = vec3(0.6, 0.555, 0.465) * wear * (1.0 - 0.1 * share(h, 7.1, 0.0, 0.05, py));
+          albedo = vec3(0.64, 0.55, 0.425) * wear * (1.0 - 0.1 * share(h, 7.1, 0.0, 0.05, py));
           albedo *= 1.0 + 0.1 * edge(pier - 2.6, px) - 0.22 * edge(abs(pier - 2.9) - 0.3, px) * step(SILL, h);          // a flat shaft up it, its edges cut in
-          albedo = mix(albedo, vec3(0.68, 0.64, 0.56), edge(abs(a - 1.6) - 1.6, p1) * step(ARCH_H - 4.0, h));           // the arch's own ring
+          albedo = mix(albedo, vec3(0.72, 0.65, 0.53), edge(abs(a - 1.6) - 1.6, p1) * step(ARCH_H - 4.0, h));           // the arch's own ring
           albedo *= 1.0 - 0.3 * edge(abs(h - ARCH_H + 6.0) - 0.4, py) * (1.0 - in_) - 0.3 * edge(abs(h - ARCH_H) - 0.4, py) * (1.0 - in_);
           float disc = length(vec2(pier, h - 316.0)) - 5.4;                                           // between each two arches a round window
           albedo = mix(albedo, vec3(0.05, 0.06, 0.07), edge(disc, p1));
@@ -310,6 +319,13 @@ const FRAGMENT = /* glsl */ `
             albedo = mix(albedo, vec3(0.1, 0.1, 0.105), marks * (1.0 - smoothstep(0.6, 2.4, p1)));
           }
           emit += lampTint(0.35) * (1.0 - in_) * step(SILL, h) * night * 0.42 * exp(-(h - SILL) / 70.0) * (0.3 + 0.7 * edge(pier - 4.0, 3.0));   // lit from their feet
+          if (wide > 0.0 && in_ < 1.0) {                                                              // and climbers go up its piers, some to the arches' heads
+            float to = 80.0 + 230.0 * sq(hash12(vec2(floor(x / DEGREE + 0.5), 5.0))), up_ = (h - 60.0) / to;
+            float n0 = vnoise(vec2(x * 0.09, h * 0.045)), n1 = mix(0.6 * vnoise(vec2(x * 0.42, h * 0.3)) + 0.4 * vnoise(vec2(x * 1.7, h * 1.1)), 0.5, smoothstep(2.0, 7.0, p1));
+            float on = smoothstep(0.0, 0.05, 0.62 * n0 + 0.38 * n1 + 0.06 - 0.75 * up_ * up_) * step(64.0, h) * (1.0 - in_);
+            vec3 leafy = CLIMBER * (0.5 + 1.15 * mix(vnoise(vec2(x, h) * 0.95), 0.5, smoothstep(1.0, 4.0, p1))) * (0.75 + 0.5 * n1);
+            albedo = mix(albedo, leafy, on);
+          }
           if (in_ > 0.0) {
             vec3 e = vec3(dot(-v, way), dot(-v, up), max(dot(-v, -n), 0.03));
             vec2 b = q + e.xy / e.z * SET;                                                            // where the look meets the glass
@@ -322,24 +338,32 @@ const FRAGMENT = /* glsl */ `
               if (h > ARCH_H) bar = max(share(atan(q.x, h - ARCH_H) + 0.13, 0.3927, 0.0, 0.07, p1 / max(r_, 1.0)), edge(abs(r_ - 17.0) - 0.4, p1));
               float sash = max(bar, max(edge(abs(abs(q.x) - 11.8) - 0.9, px), edge(abs(a + 0.9) - 0.9, p1)));
               bay = mix(trees.rgb, vec3(0.5, 0.48, 0.42), sash);
-              glow_ = (vec3(0.58, 0.95, 0.26) * trees.a * 0.75 + vec3(1.1, 1.0, 0.6) * 2.2 * share(h - SILL, 43.6, 0.955, 0.985, py)) * (1.0 - sash) * night;
+              glow_ = growing(trees, hash12(vec2(deg, wide))) * (1.0 - sash) * night;
               back = 1.0;
               clear_ = 1.0 - sash;
             } else {
-              vec2 bars_ = leads(b, px, py);
+              vec2 bars_ = leads(b, 0.05, 36.0, px, py);
               vec4 inn = rooms(b, deg * 7.0 + wide, px, py);
               float solid_ = max(bars_.x, bars_.y);
-              bay = mix(vec3(0.02, 0.024, 0.03), mix(vec3(0.42, 0.41, 0.38), mix(vec3(0.34, 0.33, 0.3), vec3(0.03, 0.036, 0.042), inn.a), bars_.y), solid_);
+              bay = mix(vec3(0.02, 0.024, 0.03), mix(vec3(0.15, 0.135, 0.11), mix(vec3(0.44, 0.39, 0.31), vec3(0.03, 0.036, 0.042), inn.a), bars_.y), solid_);
               glow_ = inn.rgb * inn.a * bars_.y * night * 1.5 + lampTint(0.4) * bars_.y * (1.0 - inn.a) * night * 0.07;
               glow_ += spaceSeen(-v, 0.01) * (1.0 - solid_) * 0.85;                                   // out through it
               clear_ = 1.0 - solid_;
+            }
+            if (wide > 0.0) {                                                                         // on the wall that faces the Sun, plants hang from every gallery's rail
+              float below = 36.0 - mod(b.y - 66.0 - 3.6, 36.0), drop = 15.0 * vnoise(vec2(b.x * 0.21 + deg * 9.0, floor((b.y - 69.6) / 36.0) * 5.3)) * (0.2 + 0.7 * vnoise(vec2(b.x * 0.9, deg)) + 0.35 * vnoise(vec2(b.x * 3.1, deg)));
+              float hang = mix(edge(below - drop, py + 0.6), 0.16, smoothstep(5.0, 16.0, py)) * step(66.0, b.y) * (green ? 0.0 : 1.0);
+              vec3 leafy = CLIMBER * (0.55 + 1.1 * mix(vnoise(b * 0.9), 0.5, smoothstep(1.0, 4.0, p1)));
+              bay = mix(bay, leafy, hang);
+              glow_ *= 1.0 - 0.8 * hang;
+              clear_ *= 1.0 - hang;
             }
             // the bay's side, where the look ends on that: how deep it is there, and which way it faces
             float t = clamp(a / min(a - ab, -1e-3), 0.0, 1.0);
             vec2 m = mix(q, b, t), nr = m.y > ARCH_H ? -normalize(vec2(m.x, m.y - ARCH_H) + 1e-4) : vec2(-sign(m.x), 0.0);
             vec3 side3 = way * nr.x + up * nr.y;
             float sideLit = edge(max(arch(m + slide * t * SET * 1.02, ARCH_W, ARCH_H), 0.0) - 0.05, p1 + 0.3);
-            vec3 side_ = vec3(0.57, 0.53, 0.45) * (0.75 + 0.25 * (1.0 - t));
+            vec3 side_ = vec3(0.6, 0.52, 0.405) * (0.75 + 0.25 * (1.0 - t));
             float backLit = green ? 1.0 : edge(arch(b + slide * SET, ARCH_W, ARCH_H), p1 + 0.4);
             shade = mix(1.0, mix(1.0, backLit, back), in_);
             albedo = mix(albedo, mix(side_, bay, back), in_);
@@ -354,12 +378,14 @@ const FRAGMENT = /* glsl */ `
             albedo = mix(mix(tile * 1.35, tile * 0.7, edge(h - wave, py)), albedo, edge(min(h - 52.4, 62.6 - h), py));
           }
         } else {
-          // the parapet: ribs, a rail, the lamps
+          // the parapet: a skirt of copper with standing seams, a coping, the lamps
           float r = cell(x, BAY / 4.0) / (BAY / 4.0), fade = 1.0 - smoothstep(0.8, 3.0, px);
           nn = normalize(n + way * 0.75 * sin(r * 6.2831853) * fade);
-          albedo = vec3(0.5, 0.485, 0.45) * (0.94 + 0.1 * wear) * (1.0 - 0.3 * edge(abs(h - 338.0) - 1.2, py));
-          albedo = mix(albedo, vec3(0.66, 0.645, 0.6), edge(366.0 - h, py));
-          emit += vec3(0.8, 0.9, 1.0) * edge(${f(TALL - 1.4)} - h, py) * 1.1;
+          float old = vnoise(vec2(x * 0.06, h * 0.02)) * 0.6 + 0.4 * vnoise(vec2(x * 0.31, h * 0.05));                        // copper long gone green, streaked down from the coping
+          albedo = mix(vec3(0.13, 0.27, 0.225), vec3(0.3, 0.42, 0.345), old) * (0.94 + 0.1 * wear) * (1.0 - 0.3 * edge(abs(h - 338.0) - 1.2, py));
+          albedo = mix(albedo, vec3(0.19, 0.115, 0.06), 0.5 * smoothstep(0.7, 0.9, old) * smoothstep(340.0, 362.0, h) * (1.0 - smoothstep(1.0, 4.0, p1)));
+          albedo = mix(albedo, vec3(0.68, 0.6, 0.475), edge(366.0 - h, py));
+          emit += vec3(0.8, 0.9, 1.0) * edge(${f(TALL - 1.4)} - h, py) * min(1.0, 2.8 / py) * 1.1;
         }
         if (sn > 0.02) {
           bool first = slide.x < 0.0;
