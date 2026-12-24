@@ -89,18 +89,20 @@ test('while a crew flies and nobody touches anything, the buttons and the number
   const browser = await chromium.launch({ args: ARGS });
   try {
     const { p, errors } = await open(browser, 'q=low&scene=orbit', { width: 960, height: 540 });
-    const seen = () => p.evaluate(() => ({ quiet: document.body.classList.contains('quiet'), auto: Math.round(window.orbitSketch.core.s.auto), buttons: Number(getComputedStyle(document.querySelector('#buttons')).opacity) }));
+    const seen = () => p.evaluate(() => ({ quiet: document.body.classList.contains('quiet'), numbers: Number(getComputedStyle(document.querySelector('#readouts')).opacity), auto: Math.round(window.orbitSketch.core.s.auto), buttons: Number(getComputedStyle(document.querySelector('#buttons')).opacity) }));
     await p.evaluate(() => { if (Math.round(window.orbitSketch.core.s.auto) === 0) window.orbitSketch.command('crew'); });
     await p.waitForFunction(() => document.body.classList.contains('quiet') && Number(getComputedStyle(document.querySelector('#buttons')).opacity) < 0.05, null, WAIT);
     assert.ok((await seen()).auto > 0, 'a crew has it');
     await p.mouse.move(300, 200);
     await p.waitForFunction(() => !document.body.classList.contains('quiet') && Number(getComputedStyle(document.querySelector('#buttons')).opacity) > 0.95, null, WAIT);
-    // a person flying keeps every one of them, however still their hands
+    // a person flying keeps the numbers, however still their hands; the buttons go while nothing points at them, and are back with the mouse
     await p.keyboard.press(' ');
     await p.waitForFunction(() => Math.round(window.orbitSketch.core.s.auto) === 0, null, WAIT);
     await p.evaluate(() => new Promise((d) => setTimeout(d, 8000)));
     const by = await seen();
-    assert.ok(!by.quiet && by.buttons > 0.95, JSON.stringify(by));
+    assert.ok(!by.quiet && by.numbers > 0.95 && by.buttons < 0.05, JSON.stringify(by));
+    await p.mouse.move(320, 210);
+    await p.waitForFunction(() => Number(getComputedStyle(document.querySelector('#buttons')).opacity) > 0.95, null, WAIT);
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });
