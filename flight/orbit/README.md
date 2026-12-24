@@ -2564,14 +2564,14 @@ lever thrown, the holds and thrust vectoring switched, in the open band with a w
 
 | | without it | with it |
 |---|---|---|
-| aimed at a part of the Ring and pushed for a minute and a half, again and again: 40 pilots at the floor, the walls and the yokes, 40 at the spokes, the hub and its fittings | 78 wrecked | none |
-| hands thrown about for 45 to 60 s: 390 flights in the band, off the deck, about the hub, inside the wheel, from afar at up to 1.5 km/s, and under the roof | 207 wrecked | none |
-| the same, 2,200 more, flown once and apart from the tests, on the guard as it was before its reviewer's five ways past it were mended | | none |
+| aimed at a part of the Ring and pushed for a minute and a half, again and again: 40 pilots at the floor, the walls and the yokes, 40 at the spokes, the hub and its fittings | 79 wrecked | none |
+| hands thrown about for 45 to 60 s: 390 flights in the band, off the deck, about the hub, inside the wheel, from afar at up to 1.5 km/s, and under the roof | 208 wrecked | none |
+| the same, 2,200 more, flown once and apart from the tests, on the guard as it was before its reviewer's five ways past it were mended, in the fifty metres of air the Ring had then | | none |
 | a child at the keys, two minutes each from the page's start points at the Ring, by a program that knows nothing of the guard: 440 flights | 125 of 150 | none |
 | a good pilot: docking at 0.1 m/s, landing on a pad, a lap on the wings 23 m up, weaving, along the floor in the hold, nine times through the wheel between the spokes at 60 to 900 m/s | | never met it |
-| the nose pushed down on the wings at 95 m/s, 20 m up | the lake | taken at the last, 4.0 m up at the lowest, given back after 4.7 s on the wing |
-| the drive shut in a hover 25 m up | the floor | caught 3.2 m up, and left hovering |
-| left hovering until dry: 30, 220 and 450 m up | | down on its wheels with 229 and 320 kg left; and from over the walls' tops out past the Ring |
+| the nose pushed down on the wings at 95 m/s, 20 m up | the lake | taken at the last, 5.4 m up at the lowest, given back after 3.5 s on the wing |
+| the drive shut in a hover 25 m up | the floor | caught 3.6 m up, and left hovering |
+| left hovering until dry: 30, 220 and 450 m up | | down on its wheels with 228 and 321 kg left; and from over the walls' tops out past the Ring |
 
 It costs more than over the ground: a look flies up to twelve seconds ahead at some 5 µs a step, and near the floor every step of the
 hands is looked at. By that child's flights, native, four at once on this machine: 0.4 ms a step on the mean, over 8 ms ten to thirty
