@@ -109,7 +109,7 @@ test('the whole loop, stage by stage, with the commands a person would give', ()
   const warpAt = (stage, i = 0) => outs.filter((o) => o.stage === stage && o.warp)[i]?.warp;
   assert.equal(outs[0].warp, 1);
   const dockWarps = outs.slice(8, 13).map((o) => o.warp);
-  assert.deepEqual(dockWarps, [100, 25, 5, 2, 2]);
+  assert.deepEqual(dockWarps, [100, 25, 10, 4, 2]);
   assert.equal(outs[10].view, 'from the Ring', 'the last of the approach seen from the Ring');
   assert.ok(warpAt('land') >= 1);
   assert.equal(outs[41].warp, 1, 'the touchdown at one to one');
@@ -287,8 +287,28 @@ test('the climb remembers Mach 1 and the most dynamic pressure', () => {
     stage = o.stage; memory = o.memory;
   }
   const last = outs.at(-1).caption.text;
-  assert.match(last, /through Mach 1 at 7\.0 km/);
-  assert.match(last, /36\.6 kPa, is behind it/);
+  assert.match(last, /through the speed of sound at 7\.0 km/);
+  assert.match(last, /3\.7 tonnes on a square metre, is behind it/);   // 36.6 kPa
+});
+
+test('the way out and the way home are told to somebody who has never flown: no unit or name that wants explaining', () => {
+  const told = ORDER.filter((k) => k !== 'deck').flatMap((k) => [
+    {}, { t: 25, tas: 60 }, { onGround: false, alt: 9000, mach: 1.2, qbar: 20000, vorb: 1400, retPhase: RET_PH.burn, dv: 125 }, { onGround: false, dockPhase: DPH.close, dockRange: 120, closing: 1, retPhase: RET_PH.wait },
+    { onGround: false, dockPhase: DPH.captured, retPhase: RET_PH.entry, tas: 7500, alt: 80000, heat: 358000 }, { onGround: false, retPhase: RET_PH.approach, alt: 500, tas: 110 }, { retPhase: RET_PH.flare },
+  ].map((x) => [k, STAGES[k].text({ ...base, ...x }, { wall: 1, qMax: 36600, mach1: 7000 })]));
+  for (const [k, text] of told) {
+    assert.doesNotMatch(text, /kPa|kW\/m|specific impulse|explicit guidance|dynamic pressure|drogue|probe|\b090\b|undefined|NaN/, `${k}: ${text}`);
+    assert.ok(text.length < 230, `${k}: ${text.length} letters`);
+  }
+  assert.ok(told.length > 60);
+});
+
+test('what only waits goes by quickly: the crew\'s count at the brakes, the last of the docking, the glide home', () => {
+  const warp = (stage, x) => STAGES[stage].warp({ ...base, ...x }, {});
+  assert.deepEqual([0, 2, 10, 18, 40].map((t) => warp('runway', { t })), [1, 1, 2, 1, 1], 'and the brakes go at one to one');
+  // 300 m to the port at 1 m/s and then slower (orbit_dock.h) are 290 s of flight; watched, under a minute
+  assert.deepEqual([290, 100, 59, 5].map((dockRange) => warp('dock', { dockRange })), [10, 10, 4, 4]);
+  assert.deepEqual([[RET_PH.terminal, 25000], [RET_PH.terminal, 3000], [RET_PH.approach, 600], [RET_PH.approach, 100], [RET_PH.flare, 10]].map(([retPhase, alt]) => warp('land', { retPhase, alt })), [25, 10, 4, 2, 1]);
 });
 
 test('the way home\'s first frame, before RETURN has been given, says what comes and not that it is falling', () => {
