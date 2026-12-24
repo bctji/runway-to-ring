@@ -137,10 +137,10 @@
     #buttons:not(.open) button.quick { order: var(--at, 9); }
     body:not(.walking) #buttons #btn-more { display: flex; }
     #buttons button small { display: none; }
-    #buttons.open { left: var(--edge-l); right: var(--edge-r); bottom: calc(var(--edge-b) + 160px); padding: 9px; border-radius: 8px; box-sizing: border-box; max-height: calc(100% - var(--edge-t) - var(--edge-b) - 222px);
-      overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; align-content: start; gap: 5px; background: rgba(5, 8, 13, 0.94); border: 1px solid var(--line); grid-template-columns: repeat(4, minmax(0, 1fr)); z-index: 4; }
-    #buttons.open .group:not(.bare)::before { display: block; padding: 5px 1px 1px; }
-    #buttons.open button { min-height: 38px; padding: 5px 2px; font-size: 10.5px; letter-spacing: 0.02em; touch-action: pan-y; background: rgba(190, 214, 240, 0.09); }
+    #buttons.open { left: var(--edge-l); right: var(--edge-r); bottom: calc(var(--edge-b) + 154px); padding: 8px; border-radius: 8px; box-sizing: border-box; max-height: calc(100% - var(--edge-t) - var(--edge-b) - 216px);
+      overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; align-content: start; gap: 4px; background: rgba(5, 8, 13, 0.94); border: 1px solid var(--line); grid-template-columns: repeat(4, minmax(0, 1fr)); z-index: 4; }
+    #buttons.open .group:not(.bare)::before { display: block; padding: 3px 1px 0; }   /* eight rows of buttons under five names: all of it on a phone's 664 px */
+    #buttons.open button { min-height: 36px; padding: 5px 2px; font-size: 10.5px; letter-spacing: 0.02em; touch-action: pan-y; background: rgba(190, 214, 240, 0.09); }
     #buttons.open button:not([hidden]) { display: flex; }
     #buttons #btn-quality { grid-column: auto; justify-content: center; }
   }
