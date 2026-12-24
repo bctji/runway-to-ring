@@ -100,6 +100,7 @@ const double REACH = 18.1;                       // m: no part of the craft is f
 const double KEEP = 3.0, KEEP_OF_LOST = 0.03, KEEP_OF_SLOW = 0.05;   // m between the ground and the craft, and this much more of the height a recovery takes, and more yet of a slow one's;
 const double SLACK = 1.0;                        // m a recovery may fall short of what it promised before another is taken instead, and that one must gain as much
 const double WHEELS_UP = 4.0;                    // m under the wheels before they are let fold
+const double KEEP_SWIFT = 0.02, SWIFT_FROM = 900;   // and for each m/s over so many: a twentieth of a second's error in the wing's taking hold is metres by the ten there
 const double KEEP_WIND = 0.15, KEEP_WIND_OF_LOST = 0.004;   // and more of both for each m/s of wind it feels: where there is a wind there are gusts, and those it cannot know
 const double LEVEL_LEAN = 0.6;                   // the cosine of the lean a crew is handed the craft at, or better
 const int EDGE = 8;                              // steps: how far along the pilot's own path it looks for a fork
@@ -608,6 +609,7 @@ struct Look {
     int touched;         // the wheels came down on the way: 1 on a touch good enough, -1 on one that is not
     double sink;         // m/s, there
     int round;           // the way round it began to roll, if it had so far to go that the other might do better; else 0
+    double speed = 0;    // m/s through the air, where it begins
 };
 
 int kindOf(const Ride& b, const Feel& f) {
@@ -630,7 +632,7 @@ Look lookAhead(Ride b, Sky a) {
     double high = over + under(start.up, a.gear, a.water) - (dives ? treesUnder(b, a) : 0), gone = 0;
     if (a.hills && high < BESIDE && !a.water) high = clearOfHill(a, b.at, b.q, 0, high);
     if (a.town >= 0) high = std::fmin(high, clearOfTowers(a.town, {placeOf(a, b.at), wayOf(a, rot(b.q, {1, 0, 0})), wayOf(a, rot(b.q, {0, 1, 0})), wayOf(a, rot(b.q, {0, 0, 1}))}, std::fmax(high, 1.0)));
-    Look r{high, high, kindOf(b, start), 0, 0, 0};
+    Look r{high, high, kindOf(b, start), 0, 0, 0, start.tas};
     double when = 0;   // s since it began
     looksAbout(b, a, 0);
     Ask k = recovery(b, a, start, over, OC_DT);
@@ -794,7 +796,7 @@ long long leftAlone(double spare, int kind, bool vectored, const Local& L) {   /
 // The clearance to keep, by the height a recovery takes: the more it takes, the more wrong the model can be about it.
 double keepOf(const Look& l, const Sky& a) {
     const double wind = norm(a.wind);
-    return KEEP + KEEP_WIND * wind + (KEEP_OF_LOST + (l.kind == SLOW ? KEEP_OF_SLOW : 0) + KEEP_WIND_OF_LOST * wind) * (l.high - l.low);
+    return KEEP + KEEP_WIND * wind + KEEP_SWIFT * std::fmax(0.0, l.speed - SWIFT_FROM) + (KEEP_OF_LOST + (l.kind == SLOW ? KEEP_OF_SLOW : 0) + KEEP_WIND_OF_LOST * wind) * (l.high - l.low);
 }
 
 // A recovery is good if it keeps that; or, begun lower than that, goes no lower than `floor`, where the craft is now; or puts
