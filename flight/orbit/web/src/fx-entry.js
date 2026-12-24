@@ -83,20 +83,23 @@ const FRAG = /* glsl */ `
     from = t0; to = t1;
     if (abs(b1) > 1e-6) { float s = -b0 / b1; if (b1 > 0.0) from = max(from, s); else to = min(to, s); } else if (b0 < 0.0) to = from;
     if (to > from) {
-      float dt = (to - from) / float(WAKE), run = uClock * 0.54;
+      // so many steps where it is looked along, and fewer where it is only crossed, but six at the least; from the seat, where it goes
+      // by at arm's length, always as many
+      float len = to - from, dt = uAboard > 0.5 ? len / float(SEAT) : max(len / float(WAKE), min(STRIDE, len / 6.0)), run = uClock * 0.54;
       t = from + dt * start;
-      for (int i = 0; i < WAKE; i++, t += dt) {
+      for (int i = 0; i < WAKE && t < to; i++, t += dt) {
         float back = b0 + b1 * t;
         vec2 p = p0 + p1 * t;
         float edge = min(min(spanAt(p.x) - sqrt(p.y * p.y + 0.4), (p.x + 15.6) * up), 16.0 - p.x), draw_ = 0.105 * back;
+        float sheet = exp(-sq((edge - draw_) / (0.85 + 0.06 * back)));
+        float middle = smoothstep(draw_ - 0.5, draw_ + 5.0, edge) * smoothstep(14.0, 40.0, back) * 0.42;
+        if (sheet + middle < 0.006) continue;                                  // nothing here to look the noise up for
         vec3 along = vec3(back * 0.0060 + p.x * uFlow.x * 0.006 - run, p.x * 0.030, p.y * 0.046);
         #if WAKE > 8
           float ribs = smoothstep(0.32, 0.80, textureLod(uNoise, along, 0.0).r * 0.75 + textureLod(uNoise, along * vec3(2.1, 2.2, 1.9), 0.0).r * 0.35);
         #else
           float ribs = smoothstep(0.30, 0.72, textureLod(uNoise, along * 1.3, 0.0).r);
         #endif
-        float sheet = exp(-sq((edge - draw_) / (0.85 + 0.06 * back)));
-        float middle = smoothstep(draw_ - 0.5, draw_ + 5.0, edge) * smoothstep(14.0, 40.0, back) * 0.42;
         // it leaves the edges as the layer's own fire, thins as it is drawn out, and gathers again where the sheets meet
         float root = 0.8 * exp(-back / 5.0) * smoothstep(-0.2, 1.8, back);
         float wake = (sheet * (0.34 + root) + middle) * ribs * exp(-back / 26.0) * (1.0 - smoothstep(uFar - 16.0, uFar, back));
@@ -139,13 +142,19 @@ function prism() {
   return g;
 }
 
+// How finely it is looked through, by the tier's steps: through the layer close round the craft (LAYER) and through the wake (WAKE, at the
+// most; SEAT from the cockpit; STRIDE, m, what a step across it is at the least).
+const marching = (steps) => (steps < 10 ? { LAYER: 4, WAKE: 4, SEAT: 4, STRIDE: '1.5' } : {
+  LAYER: Math.min(18, Math.round(steps * 0.8) + 2), WAKE: Math.min(30, Math.round(steps * 1.5) + 1), SEAT: steps < 20 ? 16 : Math.min(30, Math.round(steps * 1.5) + 1), STRIDE: steps < 20 ? '1.5' : steps < 32 ? '0.9' : '0.6',
+});
+
 export class Sheath {
   constructor(steps, depth) {
     this.uniforms = {
       ...depth.uniforms, uNoise: { value: noiseBlock() }, uClock: { value: 0 }, uFar: { value: 40 },
       uFlow: { value: new THREE.Vector3(-1, 0, 0) }, uHot: { value: new THREE.Vector3() }, uRim: { value: new THREE.Vector3() }, uStrength: { value: 0 }, uAboard: { value: 0 },
     };
-    this.volume = new Volume(prism(), { vertexShader: VERT, fragmentShader: FRAG, uniforms: this.uniforms, defines: steps < 10 ? { LAYER: 4, WAKE: 4 } : { LAYER: Math.min(18, Math.round(steps * 0.8) + 2), WAKE: Math.min(30, Math.round(steps * 1.5) + 1) }, blending: THREE.CustomBlending, order: 4 });
+    this.volume = new Volume(prism(), { vertexShader: VERT, fragmentShader: FRAG, uniforms: this.uniforms, defines: marching(steps), blending: THREE.CustomBlending, order: 4 });
     for (const m of [this.volume.outside, this.volume.inside]) Object.assign(m, { blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
     this.mesh = this.volume.mesh;
     this.reach = steps < 10 ? 0.55 : 1;
