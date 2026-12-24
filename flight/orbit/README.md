@@ -1537,7 +1537,7 @@ For a browser that asks for less motion it keeps still, and cuts.
 **The crew's shots** (`web/src/crew-shots.js`). Square on behind the craft is what one flies by, and a dull place to watch from. So
 while a crew flies, up or home, and nobody has touched the view, the chase camera goes with the flight: low by the wing on the
 runway, toward the Sun; round behind as the craft turns east into the light; off its shoulder as the horizon falls away and
-bends; and square behind it again in orbit, where the Ring is dead ahead. It is a function of the readouts, so the same
+bends; and in orbit nearly behind it again, so far to one side that the Ring, dead ahead, stands beside it. It is a function of the readouts, so the same
 moment has the same picture, and never goes round faster than 7½° a second of the crew's own climb.
 
 **The field round the start** (`web/src/airfield-view.js`, its layout in `airfield-plan.js`), over flight/web's drawing of KDFW: the

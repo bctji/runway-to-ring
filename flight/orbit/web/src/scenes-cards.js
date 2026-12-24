@@ -56,7 +56,7 @@ export const CARDS = [
       { key: 'C', touch: 'LAND DECK', does: 'the crew lands on the deck', cmd: 'deck', auto: AUTO.deck },
       { key: '.', touch: 'TIME +', does: 'time faster, on the way', cmd: 'faster' },
     ],
-    view: 'chase', look: { az: 0, el: 0.1, dist: 70 },
+    view: 'chase', look: { az: -0.2, el: 0.1, dist: 64 },   // the crew's shot there (crew-shots.js, AHEAD)
     say: 'In orbit, the Ring 25 km ahead',
   },
   {
