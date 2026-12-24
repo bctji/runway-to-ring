@@ -15,6 +15,7 @@
 #include "orbit_return.h"
 #include "orbit_ring_air.h"
 #include "orbit_scene.h"
+#include "orbit_sea.h"
 #include "orbit_show.h"
 #include "orbit_tv.h"
 
@@ -140,6 +141,7 @@ struct Controls { double pitch, roll, yaw, throttle, tx, ty, tz; int gearDown; d
 #include "return_state.h"   // oc::ReturnState: return.cpp's own
 #include "fd_state.h"       // oc::FdState: fd.cpp's own
 #include "wind_state.h"     // oc::WindState: wind.cpp's own
+#include "sea_state.h"      // oc::SeaState: sea.cpp's own
 #include "ring_air_state.h" // oc::RingAirState: ring_air.cpp's own
 #include "autoland_state.h" // oc::AutolandState: autoland.cpp's own
 #include "tv_state.h"       // oc::TvState: tv.cpp's own
@@ -180,6 +182,7 @@ struct State {
     DeckState deck;
     FdState fd;
     WindState wind;
+    SeaState sea;
     RingAirState ringAir;
     AutolandState autoland;
     TvState tv;
@@ -392,7 +395,7 @@ void craftWriteOut(const State& s);
 // recovery when it would not. groundHeight is the ground, for whoever asks: m over the sphere at a place,
 // Earth-fixed, and a time of the flight, for water moves (skyline.cpp).
 double groundHeight(V3 place, double t);
-double hillAt(V3 r, double t);   // the same under a place in the core's own axes, for a craft: nought at once where all is flat (orbit_core.cpp)
+double hillAt(V3 r, double t, bool wheels = false);   // the same under a place in the core's own axes, for a craft: nought at once where all is flat (orbit_core.cpp); for its wheels, what bears them, which water does not
 void guardReset(State& s);
 void guardPilot(State& s, const Local& L, double* throttle);   // a step's commands, the pilot's or its own
 double guardLook(const State& s);                              // m: the least clearance of the best of its recoveries flown from s, by its model
@@ -412,6 +415,10 @@ void ringGuardWriteOut(const State& s, double* out);                 // oc_guard
 void ringGuardHash(const State& s, unsigned& h);
 int ringGuardTry(State& s, int kind, V3 to, double turn, int steps, bool on);   // for tests: a way flown, until it is over or on: steps, -1 struck, -2 not over
 int ringGuardLook(const State& s, double* low, int* off, int* steps);   // for tests: the recovery that serves from here, counted from 1; 0 none
+
+// sea.cpp: the Gulf's water (orbit_sea.h; sea.h for what the ground, the wreck and the guard ask of it).
+void seaWriteOut(const State& s);
+void seaHash(const State& s, unsigned& h);         // folds nothing in until the great wave has been let go
 
 void writeOut();   // orbit_core.cpp: every readouts block, from the state as it stands
 void startFlight();   // orbit_core.cpp: the flight as it begins, on the runway at the start point there is; oc_reset's, and a scene's (scene.cpp)

@@ -140,7 +140,7 @@ function counting() {
 }
 
 test('every card has a picture made by code, that draws at any size and never with a number that is not one', () => {
-  assert.deepEqual(Object.keys(ART).sort(), [...CARDS.map((c) => nameOf(c.scene)), ...CHALLENGES.map((c) => c.art)].sort());
+  assert.deepEqual(Object.keys(ART).sort(), [...new Set([...[...CARDS, ...OFF_MENU].map((c) => nameOf(c.scene)), ...CHALLENGES.map((c) => c.art)])].sort());
   for (const scene of Object.keys(SCENE)) {
     for (const [w, h] of [[476, 208], [139, 114], [900, 300], [40, 90]]) {
       const g = counting();
