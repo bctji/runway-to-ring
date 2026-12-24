@@ -65,9 +65,17 @@ Camera deckChase(const Moment& m, const Look& look) {
     return camera(eye, m.craft + up * 2.5 - eye, up);
 }
 
+// Ahead of the hub's port and aside of the way in, which the craft comes along (view-math.js, eyeFromRing).
 Camera fromRing(const Moment& m) {
-    const Vec3 eye = m.ring.centre - m.ring.y * (OC_HUB_PORT_M + 120);
+    constexpr double AHEAD = 120, ASIDE = 62, ABOVE = 18;   // m
+    const Vec3 axis = m.ring.y, up = verticalAt(m.ring.centre), level = cross(axis, up);
+    const Vec3 side = length(level) > 0.05 ? unit(level) : unit(cross(axis, std::fabs(axis.x) < 0.9 ? Vec3{1, 0, 0} : Vec3{0, 1, 0}));
+    const Vec3 eye = m.ring.centre - axis * (OC_HUB_PORT_M + AHEAD) + side * ASIDE + cross(side, axis) * ABOVE;
     return camera(eye, m.craft - eye, verticalAt(eye));
+}
+
+bool worthSeeing(View v, const Snapshot& s) {
+    return v != View::FromRing || s.out[OC_RING_RANGE] < 2e5;
 }
 
 Camera fromField(const Moment& m, double centreE, double centreN, double line) {

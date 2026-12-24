@@ -54,7 +54,7 @@ goes past the field at 7 km/s, and an engine that keeps shadows and light by the
 them anew in every frame.
 
 **The open Ring's air** is a table filled at load from the core's own `oc_ring_air` (`Bridge/Air.h`); its formula
-is typed nowhere here. The new parts' readouts (the autoland's, the Ring's air's, the thrust vectoring's, the
+is typed nowhere here. The downtowns' towers, which are solid, are drawn from the core's own table. The new parts' readouts (the autoland's, the Ring's air's, the thrust vectoring's, the
 sonic boom's) are in the snapshot whole, by the names their headers give them. The start points are taken by
 number.
 
@@ -153,5 +153,5 @@ engine's console.
 
 ## Not here
 
-The tour, the map, the sound itself (its numbers are), the stars, the runway's surroundings, clouds, terrain,
+The words and the view of a pilot who flies by hand inside the Ring away from its deck; the tour, the map, the sound itself (its numbers are), the stars, the runway's surroundings, clouds, terrain,
 VR. The walk has its eye, its keys and its words, but the town it walks in is the shell of the Ring only.

@@ -99,6 +99,8 @@ void skylineReset(const Site& at) {
     }
 }
 
+void skylineNone() { townCount = towerCount = 0; field = false; }
+
 int townAbout(V3 at, double within) {
     int found = -1;
     double best = within;

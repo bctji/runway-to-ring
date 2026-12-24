@@ -25,6 +25,7 @@ const PressKey PRESSES[] = {
     {Press::Guard, "G", true},
     {Press::Brake, "B", false},              {Press::Brake, "Gamepad_Special_Left", false},
     {Press::NextView, "V", false},           {Press::NextView, "Gamepad_FaceButton_Right", false},
+    {Press::Numbers, "Apostrophe", false},
     {Press::Slower, "Comma", false},         {Press::Slower, "Gamepad_LeftShoulder", false},
     {Press::Faster, "Period", false},        {Press::Faster, "Gamepad_RightShoulder", false},
     {Press::Hold0, "One", false},            {Press::Hold1, "Two", false},
@@ -84,10 +85,11 @@ const HelpRow HELP[] = {
     {"F4", "the display: thrust vectoring's figures over the field, and a landing; a hand on the stick takes over"},
     {", .", "time slower / faster"},
     {"V", "view: chase, cockpit, from the Ring"},
+    {"'", "the numbers: every one, or the few you fly by"},
     {"mouse, wheel", "look round the craft, zoom"},
     {"8", "the flight director on / off"},
     {"N", "thrust vectoring on / off: the stick turns the craft on its own thrust"},
-    {"\\", "start at: ten places, from the runway to the Ring and home, in turn"},
+    {"\\", "start at: eleven places, from the runway to the Ring and home, in turn"},
     {"F7", "the Ring roofed / open, while clear of it"},
     {"F6, Shift-F6", "write this flight's tape;  fly the last one again"},
     {"9", "the shapes as lines"},
@@ -108,7 +110,7 @@ Press withShift(Press p) {
 }
 
 const char* nameOf(Press p) {
-    static const char* const N[] = {"Crew", "Approach", "Orbit", "Dock", "Deck", "Takeoff", "Return", "Autoland", "Show", "Gear", "Brake", "Guard", "NextView", "Slower", "Faster", "Hold0", "Hold1", "Hold2", "Hold3", "Hold4", "Hold5",
+    static const char* const N[] = {"Crew", "Approach", "Orbit", "Dock", "Deck", "Takeoff", "Return", "Autoland", "Show", "Gear", "Brake", "Guard", "NextView", "Numbers", "Slower", "Faster", "Hold0", "Hold1", "Hold2", "Hold3", "Hold4", "Hold5",
         "NextHold", "Full", "Cut", "Restart", "Director", "Vectoring", "World", "NextScene", "Tour", "Walk", "Ball", "Help", "Lines", "SaveTape", "FlyTape"};
     static_assert(sizeof N / sizeof N[0] == (size_t)Press::Count, "a name for every Press");
     return (int)p >= 0 && p < Press::Count ? N[(int)p] : "";

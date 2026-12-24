@@ -25,5 +25,6 @@ double treetops(V3 at);                     // m: how high the houses and the tr
 bool hillsThere();                          // whether it has
 double hillsMost();                         // m: and the highest of it
 void skylineReset(const Site& at);          // the towers, for a start point
+void skylineNone();                         // and none, nor trees, until the next: on a host's Earth (oc_begin)
 
 }   // namespace oc

@@ -11,11 +11,11 @@ import { execFileSync } from 'node:child_process';
 import { register } from 'node:module';
 import { before, test } from 'node:test';
 import { AUTO, OUT, SAS } from '../../web/src/core.js';
-import { AUTOLAND_OUT, autolandCommand, autolandLines, autolandStatus, byHand, engagedText, refusedText, wavedText } from '../../web/src/autoland-hud.js';
+import { aboutTheDeck, AUTOLAND_OUT, autolandCommand, autolandLines, autolandStatus, byHand, engagedText, refusedText, wavedText } from '../../web/src/autoland-hud.js';
 import { DOCK_OUT, DPH, REFUSED, dockCommand, dockLines, dockStatus, engagedText as dockEngaged } from '../../web/src/dock-hud.js';
 import { DECK_OUT, deckCommand, deckLines, deckStatus, engagedText as deckEngaged } from '../../web/src/deck-hud.js';
 import { fdLabel } from '../../web/src/fd-hud.js';
-import { fixed, fmtClock, fmtDistance, readouts, status } from '../../web/src/hud.js';
+import { few, fixed, fmtClock, fmtDistance, readouts, status } from '../../web/src/hud.js';
 import { GUARD_OUT, doingText, guardLines, guardSays, guardStatus, offText } from '../../web/src/guard-hud.js';
 import { worldText } from '../../web/src/ring-air.js';
 import { FIGURES, SHOW_OUT, captionOf, nameOf, refusedText as showRefused, showStatus } from '../../web/src/tv-figures.js';
@@ -53,11 +53,12 @@ function page(m) {
     if (auto === AUTO.off && m.homeward) { const own = status(s, m.warp, false, hands); return { line: own.line, hint: own.hint || 'Space: the crew flies home from here' }; }
     return auto === AUTO.return ? R.returnStatus(r, s, { skipping: Boolean(m.skipping) }) : null;
   };
-  const a = named(AUTOLAND_OUT, m.autoland), t = named(TV_OUT, m.tv), w = named(SHOW_OUT, m.show), g = named(GUARD_OUT, m.guard), hand = byHand(s, a);
+  const a = named(AUTOLAND_OUT, m.autoland), t = named(TV_OUT, m.tv), w = named(SHOW_OUT, m.show), g = named(GUARD_OUT, m.guard), hand = byHand(s, a) && !aboutTheDeck(s, a), open = m.ringAir[0] > 0.5;
   // in the order of the page's own list (features.js)
-  const st = guardStatus(g, s) || dockStatus(s, d) || nozzle(tvStatus(t, s)) || showStatus(s, w) || home() || (hand ? null : deckStatus(s, k)) || own(autolandStatus(s, a, k)) || status(s, m.warp, false, hands);
+  const st = guardStatus(g, s) || dockStatus(s, d) || nozzle(tvStatus(t, s)) || showStatus(s, w) || home() || (hand ? null : deckStatus(s, k, false, open)) || own(autolandStatus(s, a, k)) || status(s, m.warp, false, hands);
   const warp = m.skipping ? 'MAX' : m.warp;
-  return { ...st, lines: [...readouts(s, { warp, view: m.view, hands }).split('\n'), ...guardLines(g, s), ...dockLines(s, d), ...tvLines(t, s), ...R.returnHud(r, s), ...(hand ? [] : deckLines(s, k, false, m.lastCrew)), ...autolandLines(s, a)] };
+  const extra = [...guardLines(g, s), ...dockLines(s, d), ...tvLines(t, s), ...R.returnHud(r, s), ...(hand ? [] : deckLines(s, k, false, m.lastCrew)), ...autolandLines(s, a)], seat = { warp, view: m.view, hands };
+  return { ...st, lines: [...readouts(s, seat).split('\n'), ...extra], few: few(s, seat, extra).split('\n') };
 }
 // its key in the game is N: the page's opens the engine's console
 // and by hand on the approach the page speaks of the rings it draws there, which the game has not got
@@ -81,6 +82,7 @@ test('at every moment the game says what the page says', { skip }, (t) => {
     p.lines.forEach((l, i) => say(`line ${i + 1}`, ours[i], l));
     if (ours.length !== p.lines.length) wrong.push(`${m.flight}, T ${m.out[0].toFixed(1)}: the game has ${ours.length} lines, the page ${p.lines.length}: ${ours.slice(p.lines.length).join(' / ')}`);
     if (!m.walking) {
+      say('the few numbers', m.few.join(' / '), p.few.join(' / '));
       const s = named(OUT, m.out), a = named(AUTOLAND_OUT, m.autoland), t = named(TV_OUT, m.tv), w = named(SHOW_OUT, m.show), d = named(DOCK_OUT, m.dock), k = named(DECK_OUT, m.deck);
       const c = captionOf(s, t, w);
       say('the caption', `${m.captionTitle}: ${m.captionText}`, c ? `${c.title}: ${c.text}` : ': ');

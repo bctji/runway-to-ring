@@ -39,6 +39,7 @@ RTR_API Camera chase(const Moment& m, const Look& look, Vec3* heading);
 // that the deck runs ahead and rises like a ramp.
 RTR_API Camera deckChase(const Moment& m, const Look& look);
 RTR_API Camera fromRing(const Moment& m);
+RTR_API bool worthSeeing(View v, const Snapshot& s);   // whether it has the craft in it, from where it is
 // Someone stands by the runway with a long lens, and follows the craft: to one side of the display's middle and a little
 // short of it (tv-figures.js, standAt). centre: the display's middle, east and north, m; line: its heading, degrees.
 RTR_API Camera fromField(const Moment& m, double centreE, double centreN, double line);

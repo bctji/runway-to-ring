@@ -35,6 +35,7 @@ struct Seat {
     double warp = 1;
     bool skipping = false;     // running ahead as fast as the machine can
     const char* view = "";     // which view
+    bool few = false;          // the few numbers a person flies by, not every one
     Hands hands;               // the pilot's, for the brakes held on the ground
     bool homeward = false;     // the pilot has taken the controls on the way home: CREW gives them back to that crew
     int lastDeckCrew = OC_AUTO_DECK;   // the deck crew's job last asked: names the propellant it used
@@ -64,6 +65,8 @@ RTR_API std::string autolandEngaged(const Snapshot& s, bool opened);
 RTR_API const char* autolandDoing(int phase);
 RTR_API std::string autolandWaved(int why);
 RTR_API bool approachByHand(const Snapshot& s);
+RTR_API bool aboutTheDeck(const Snapshot& s);   // so flown, but over the deck and not down the path to it: the hover's keys and words
+RTR_API bool downThePath(const Snapshot& s);    // the one and not the other
 
 // Thrust vectoring: off; on, and another law flies; flying; standing on its thrust; bringing the craft back to level flight.
 enum class Vectoring : int { Off, Waits, Flies, Stands, Returns };

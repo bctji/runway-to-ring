@@ -522,12 +522,10 @@ void theViewsLookWhereTheyShould() {
     const Vec3 nose = rotate(p.craft.turn, {1, 0, 0}), roof = rotate(p.craft.turn, {0, 0, 1});
     CHECK(dot(ahead(), nose) > 0.99 && dot(up(), roof) > 0.99, "the cockpit does not look over the nose");
     CHECK(std::fabs(dot(p.camera.at - p.craft.at, nose) - 1160) < 0.1 && std::fabs(dot(p.camera.at - p.craft.at, roof) - 185) < 0.1, "the pilot's eye is not in its seat");
+    // from the Ring there is nothing to see of a craft over Texas: that view is passed over, until the craft is near
     g.desk->press(Press::NextView);
     g.frame();
-    CHECK(dot(ahead(), unit(p.craft.at - p.camera.at)) > 0.999999 && length(p.camera.at - p.ring.at) < 50000, "the Ring's view is not from the Ring, of the craft");
-    // the marks lead where they say
-    g.desk->press(Press::NextView);
-    g.frame();
+    CHECK(g.desk->seat().view == std::string("chase"), "after the cockpit comes %s", g.desk->seat().view);
     const Vec3 on = rotate(p.craft.turn, {1, 0, 0});
     CHECK(p.nose.shown && dot(unit(p.nose.at - p.craft.at), on) > 0.999999, "the nose's mark is not off the nose");
     CHECK(p.way.shown && dot(unit(p.way.at - p.craft.at), on) > 0.95, "climbing, the craft goes %.2f along its nose", dot(unit(p.way.at - p.craft.at), on));
@@ -535,6 +533,14 @@ void theViewsLookWhereTheyShould() {
     g.frame();
     g.frame();
     CHECK(p.director.shown && dot(unit(p.director.at - p.craft.at), nose) > 0.98, "taken from the crew, the director points elsewhere");
+    g.desk->scene(OC_SCENE_PORT);
+    for (int i = 0; i < 5; ++i) g.frame();
+    for (int i = 0; i < 3 && g.desk->seat().view != std::string("from the Ring"); ++i) g.press(Press::NextView);
+    CHECK(g.desk->seat().view == std::string("from the Ring"), "off the port, the Ring's view is passed over");
+    CHECK(dot(ahead(), unit(p.craft.at - p.camera.at)) > 0.999999 && length(p.camera.at - p.ring.at) < 50000, "the Ring's view is not from the Ring, of the craft");
+    // beside the way in, not on it: the craft comes along the axis to the port
+    const Vec3 axis = rotate(p.ring.turn, {0, 0, 1}), off = p.camera.at - p.ring.at, beside = off - axis * dot(off, axis);
+    CHECK(length(beside) > 5000 && length(beside) < 8000, "the eye is %.0f m off the way in", length(beside) / CM);
 }
 
 // One key does one thing, and the help names every key there is something on.

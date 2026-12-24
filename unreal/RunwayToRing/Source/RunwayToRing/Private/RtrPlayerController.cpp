@@ -45,7 +45,7 @@ FKey ARtrPlayerController::KeyNamed(const char* Name)
 		RTR_KEY(Gamepad_Special_Left), RTR_KEY(V), RTR_KEY(Gamepad_FaceButton_Right), RTR_KEY(Comma),
 		RTR_KEY(Gamepad_LeftShoulder), RTR_KEY(Period), RTR_KEY(Gamepad_RightShoulder), RTR_KEY(One), RTR_KEY(Two),
 		RTR_KEY(Three), RTR_KEY(Four), RTR_KEY(Five), RTR_KEY(Six), RTR_KEY(Gamepad_FaceButton_Left), RTR_KEY(Z),
-		RTR_KEY(X), RTR_KEY(BackSpace), RTR_KEY(Eight), RTR_KEY(N), RTR_KEY(Backslash), RTR_KEY(Zero), RTR_KEY(Enter),
+		RTR_KEY(X), RTR_KEY(BackSpace), RTR_KEY(Eight), RTR_KEY(N), RTR_KEY(Apostrophe), RTR_KEY(Backslash), RTR_KEY(Zero), RTR_KEY(Enter),
 		RTR_KEY(F), RTR_KEY(H), RTR_KEY(Nine), RTR_KEY(F4), RTR_KEY(F6), RTR_KEY(F7), RTR_KEY(S), RTR_KEY(Down), RTR_KEY(W), RTR_KEY(Up),
 		RTR_KEY(Gamepad_LeftY), RTR_KEY(D), RTR_KEY(Right), RTR_KEY(A), RTR_KEY(Left), RTR_KEY(Gamepad_LeftX), RTR_KEY(E),
 		RTR_KEY(Q), RTR_KEY(Gamepad_RightX), RTR_KEY(Equals), RTR_KEY(Add), RTR_KEY(Hyphen), RTR_KEY(Subtract),

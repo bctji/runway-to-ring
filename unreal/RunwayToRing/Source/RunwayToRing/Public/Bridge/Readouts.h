@@ -22,6 +22,7 @@
 #include "orbit_ring_air.h"
 #include "orbit_scene.h"
 #include "orbit_show.h"
+#include "orbit_skyline.h"
 #include "orbit_sky.h"
 #include "orbit_tv.h"
 #include "orbit_walk.h"
@@ -31,6 +32,8 @@
 #include <type_traits>
 
 namespace rtr {
+
+constexpr int TOWERS_MOST = 160;   // of the downtowns' (orbit_skyline.h): there are fewer
 
 struct Snapshot {
     long long step = 0;     // steps since this flight began
@@ -47,6 +50,8 @@ struct Snapshot {
     double autoland[OC_AL_COUNT] = {};
     double tv[OC_TV_COUNT] = {};
     double show[OC_SHOW_COUNT] = {};
+    int towers = 0;         // the boxes of the downtowns within sight of the start point, which are solid
+    double tower[TOWERS_MOST][OC_TOWER_FIELDS] = {};
     double guard[OC_GUARD_COUNT] = {};
     double boom[OC_BOOM_COUNT] = {};
     double ears[OC_BOOM_EARS * OC_BOOM_EAR_COUNT] = {};   // the sonic boom's listeners, one after another (orbit_boom.h)

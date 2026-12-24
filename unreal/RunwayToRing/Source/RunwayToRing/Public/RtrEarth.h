@@ -67,10 +67,14 @@ public:
 	TObjectPtr<UProceduralMeshComponent> Field;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Runway to Ring")
+	TObjectPtr<UProceduralMeshComponent> Towers;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Runway to Ring")
 	TObjectPtr<UProceduralMeshComponent> Moon;
 
 private:
 	std::vector<rtr::Line> Lines;
 	FVector SkyAt = FVector(0.0, 0.0, 0.0);   // where the sky was last looked at from
 	bool bSkyPlaced = false;
+	int32 TowersDrawn = 0;                    // the core has none until its first flight has begun
 };

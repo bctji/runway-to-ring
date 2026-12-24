@@ -126,6 +126,10 @@ address takes its name. Choosing one is instant: the core takes 0.1 ms for most,
 settle), 20 ms for the edge of space and 60 for the orbit, which it flies to. The flight waits while the menu is
 open, and starting again (Backspace, RESTART) comes back to the place last chosen.
 
+A host with an Earth of its own (the Unreal package's guest) begins where it likes: `oc_begin(latitude, longitude, heading, height,
+speed, propellant)`, in the same file, sets the craft flying level there, or, with no speed, on its wheels on the host's ground,
+and leaves out what is this Earth's own, the towers, the trees and the Ring, until the next `oc_reset`.
+
 | `?scene=` | where | who flies | to try first |
 |---|---|---|---|
 | `runway` | on 17C, as every flight starts | the crew | Space takes it; O skips to orbit |
