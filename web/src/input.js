@@ -26,8 +26,8 @@ export const HELP_PAGES = [
     ['Q E', 'the rudder; on the ground, the nose wheel'],
     ['Shift-F', 'free hands, or calm: calm holds a pitch and a bank, and will not loop, roll over or stall'],
     ['= −, Z X', 'throttle up / down, held (+ too); full, shut'],
-    ['G', 'gear up / down'],
-    ['B', 'brakes on / off'],
+    ['G B', 'gear up / down; brakes on / off'],
+    ['6', 'hover: it comes to a stand by itself; then W S A D move it slowly, = − are height; again: away'],
     ['Shift-G', 'the guard, on / off: it does not let you fly into the ground'],
     ['` ~', 'thrust vectoring, on / off: the stick turns the craft on its own thrust'],
   ] },
@@ -102,7 +102,8 @@ export const HELP_TOUCH_PAGES = [
     ['FREE', 'free hands, on / off: loops, rolls and stalls; off, the stick holds a pitch and a bank'],
     ['YAW', 'with TV: slide it to swing the nose flat, or to turn on the spot'],
   ] },
-  { name: 'The crew does it for you', rows: [
+  { name: 'The craft does it for you, or the crew', rows: [
+    ['HOVER', 'comes to a stand by itself, and holds; the stick moves it slowly, THR is height; again: flies away'],
     ['APPROACH', 'in orbit: to 300 m off the hub'],
     ['DOCK', 'docks at the hub; docked, lets go'],
     ['AUTOLAND', 'down a glide path into the open Ring; again: another pad, or a wave-off'],

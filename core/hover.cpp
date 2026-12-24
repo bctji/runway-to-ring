@@ -52,7 +52,7 @@ const double LEANS = 0.35;                    // s: how late the craft leans
 const double K_CLIMB = 1.4, K_HEIGHT = 3.0, A_CLIMB = 5.0, K_ALT = 0.8;   // the climb, coming to a stand and in the hold, where a deck may heave under it; and the height
 const double A_STICK = 3.2, A_MORE = 1.6, A_LET = 4.0, JERK = 2.5, GOES_MOST = 40;   // m/s2, m/s3 and m/s: how the way of the place it keeps follows the stick; past what the stick asks, held at its stop; let go; how fast any of that changes, which is as fast as a lean comes and goes; and the most of it
 const double YAW_RATE = 30 * D2R, YAW_ACC = 0.25;   // rad/s at full pedal, and rad/s2: how fast that comes and goes, which is what turns it there
-const double LEVER_DEAD = 0.12, LEVER_MOVED = 0.02;   // of the lever: about its middle nothing is asked; and how far it has to be moved to be listened to
+const double LEVER_DEAD = 0.12;              // of the lever: about its middle nothing is asked
 const double SINK_EASE = 0.35, TOUCH = 0.45; // 1/s and m/s: the sink let down to the ground by the height left, to this at the touch
 const double GEAR_OUT = 25;                  // m over the ground: under it the wheels come out
 const double KEEPS_WALL = 4.0, KEEPS_GROUND = 2.5;   // m from a wall, and from a slope or a cliff
@@ -395,10 +395,10 @@ void settles(State& s, const Local& L, const Here& h, double* throttle) {
     }
 }
 
-// What the lever asks: m/s up. Nothing until it has been moved since the hover took the craft, or has stood in its middle.
+// What the lever asks: m/s up. Nothing until it has been through its middle since the hover took the craft: it stood where a flight had it.
 double leverAsks(HoverState& k) {
     const double at = clampd(hands.throttle, 0, 1), off = (at - 0.5) / 0.5;
-    if (!k.leverSeen && (std::fabs(at - k.lever) > LEVER_MOVED || std::fabs(off) < LEVER_DEAD)) k.leverSeen = 1;
+    if (!k.leverSeen && (std::fabs(off) < LEVER_DEAD || off * (k.lever - 0.5) < 0)) k.leverSeen = 1;
     if (!k.leverSeen || std::fabs(off) < LEVER_DEAD) return 0;
     return (off - std::copysign(LEVER_DEAD, off)) / (1 - LEVER_DEAD) * OC_HOVER_CLIMB;
 }
@@ -739,6 +739,9 @@ void hoverWriteOut(const State& s) {
     out[OC_HOVER_NEAR] = k.slowed;
     HoverState asks = k;
     out[OC_HOVER_LEVER] = k.phase == OC_HOVER_HOLD || k.phase == OC_HOVER_DOWN ? leverAsks(asks) : 0;
+    out[OC_HOVER_WAITS] = !asks.leverSeen;
+    out[OC_HOVER_HEADING] = k.heading * R2D;
+    out[OC_HOVER_BEARS] = bears(s);
 }
 
 void hoverHash(const State& s, unsigned& h) {

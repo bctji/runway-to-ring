@@ -7,7 +7,8 @@
    Held, the stick asks for a way over the ground, in the nose's axes: 10 m/s at its stop, and more the longer it is held there; let
    go, it stops and keeps the place, in any wind the core has. The pedals turn it on the spot. The lever, from its middle, climbs and
    sinks; in the middle it keeps the height. Close over the ground the sink is eased, the wheels come out by themselves, and it sets
-   itself down; the lever over its middle lifts it off again. It keeps off walls and slopes by slowing before them.
+   itself down; the lever over its middle lifts it off again. It goes no nearer to a wall or a cliff than a few metres, climbs over ground
+   that rises before it, and over water, which bears no wheels, stays up.
    Kept until it is let go, a crew has the craft, or the flight starts again. */
 #ifndef ORBIT_HOVER_H
 #define ORBIT_HOVER_H
@@ -57,6 +58,9 @@ enum {
     OC_HOVER_LASTS,         /* s it can hold with what is in the tank */
     OC_HOVER_NEAR,          /* 1 while something solid has slowed it */
     OC_HOVER_LEVER,         /* m/s of climb the lever asks */
+    OC_HOVER_WAITS,         /* 1 while the lever, wherever that stood when the hover took the craft, has not been through its middle yet, and asks nothing */
+    OC_HOVER_HEADING,       /* degrees from north, right: the way it keeps its nose, on the level */
+    OC_HOVER_BEARS,         /* 1 while wheels could stand on what is under it: water does not bear them */
     OC_HOVER_COUNT
 };
 const double* oc_hover_out(void);
