@@ -38,6 +38,8 @@ enum {
     OC_ASK_NONE = 0,
     OC_ASK_UP,       /* over A m, off the ground. m up */
     OC_ASK_PASS,     /* within D m of the place A B C (site axes, m), leaning by E degrees or more, at F m/s or more. m from it, the least so far */
+    OC_ASK_GATE,     /* through an upright frame, either way: its middle A B C (site axes, m), the way through it by D, degrees from north, half its width E
+                        and half its height F, m. m from its middle in its plane when that was last crossed */
     OC_ASK_ACT,      /* act A of nerve's (orbit_nerve.h), B times, of a size under C (0: any); between two walls on edge is between two walls. how often so far */
     OC_ASK_BANK,     /* A points of nerve banked since it began. points; the chain that is running not among them until it is over */
     OC_ASK_CHAIN,    /* a chain worth A. the best so far */
@@ -66,7 +68,7 @@ enum {
     OC_JOB_STAGE,         /* the stage it is at */
     OC_JOB_MARK,          /* 1 done, 2 well, 3 beautifully: as it would be if it were over now */
     OC_JOB_WHY,           /* the row that lost it, counted from 1; 0 the wreck of the craft */
-    OC_JOB_NEXT,          /* the row to do next, counted from 1: of the stage's, the nearest place there is to pass; 0 with none left */
+    OC_JOB_NEXT,          /* the row to do next, counted from 1: of the stage's, the nearest place or gate there is; 0 with none left */
     OC_JOB_BANKED,        /* points of nerve since it began, and with it over all of them */
     OC_JOB_SAVED,         /* how often the guard took the craft since */
     OC_JOB_OVER_T,        /* the flight's time when it was over, s */

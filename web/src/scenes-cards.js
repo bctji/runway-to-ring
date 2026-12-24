@@ -6,7 +6,7 @@
 import { AUTO } from './core.js';
 
 // orbit_scene.h's, held equal to it by a test
-export const SCENE = { runway: 0, aerobatics: 1, final: 2, edge: 3, orbit: 4, port: 5, approach: 6, hover: 7, deck: 8, entry: 9, glide: 10, range: 11, gulf: 12, streets: 13 };
+export const SCENE = { runway: 0, aerobatics: 1, final: 2, edge: 3, orbit: 4, port: 5, approach: 6, hover: 7, deck: 8, entry: 9, glide: 10, streets: 13 };
 
 // What to press first. key: as a keyboard has it; touch: the same on a screen, null where a screen has no such thing; does:
 // what it does (doesTouch where a screen's words differ). For a test to press it: cmd, the page's command where it is one, and auto, who then flies; or hands, what

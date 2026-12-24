@@ -35,6 +35,7 @@ const CSS = `
   @media (prefers-reduced-motion: reduce) { #nerve .acts p, #nerve.up .times b { animation: none; } }
   body.walking #nerve, body.replaying #nerve { visibility: hidden; }
 `;
+const LITTLE = 150;                 // points
 const OFF = 46, WIDE = 9.6;   // CSS px between the wing's tip and the numbers; m from the craft's middle to that tip
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 
@@ -100,6 +101,7 @@ export const game = {
   },
 
   ended(e) {
+    if (e.end === END.banked && e.worth < LITTLE) return;   // some seconds low over a field: it is in the bank, and not worth a word
     this.until = this.ctx.now + 1900;
     this.acts.replaceChildren();
     const saved = e.end !== END.banked, worth = points(e.worth);
@@ -111,16 +113,17 @@ export const game = {
     if (!saved && e.worth > this.best) { this.best = e.worth; keepBest(this.best, () => window.localStorage); }
   },
 
-  // Off the right wing's tip on the screen, whichever way the craft lies, and inside the picture; it follows a little late, so that it does not shake
-  // with the craft.
+  // Off the right wing's tip on the screen, whichever way the craft lies, or off the left one's where a small window has no room there; and inside the
+  // picture. It follows a little late, so that it does not shake with the craft.
   place(ctx) {
     const { camera } = ctx, w = window.innerWidth, h = window.innerHeight, v = new THREE.Vector3(...ctx.rel(ctx.P));
     const far = v.length(), ahead = v.clone().applyQuaternion(camera.quaternion.clone().invert());
     if (ahead.z > -1) return;
     v.project(camera);
     const x = ((v.x + 1) / 2) * w, y = ((1 - v.y) / 2) * h, tip = (WIDE / far) * (h / 2) / Math.tan((camera.fov * Math.PI) / 360), box = this.box.offsetWidth || 230;
-    const inside = ctx.VIEWS[ctx.state.view] === 'cockpit', side = document.body.classList.contains('clear') ? 16 : 236;   // the buttons' panels stand at the right
-    const to = inside ? [w * 0.62, h * 0.3] : [Math.min(x + Math.max(tip, 84) + OFF, w - side - box), Math.min(h - 210, Math.max(70, y - 62))];
+    const inside = ctx.VIEWS[ctx.state.view] === 'cockpit', { classList: on } = document.body, side = on.contains('clear') || on.contains('alone') ? 16 : 236;   // the buttons' panels stand at the right
+    const off = Math.max(tip, 84) + OFF, right = Math.min(x + off, w - side - box), left = x - off - box;
+    const to = inside ? [w * 0.62, h * 0.3] : [right < x + off - OFF && left > 12 ? left : right, Math.min(h - 210, Math.max(70, y - 62))];
     const k = this.at ? 1 - Math.exp(-Math.min(0.1, ctx.dt) / 0.09) : 1;
     this.at = this.at && !ctx.state.cut ? this.at.map((p, i) => p + (to[i] - p) * k) : to;
     this.box.style.transform = `translate(${this.at[0].toFixed(1)}px, ${this.at[1].toFixed(1)}px)`;

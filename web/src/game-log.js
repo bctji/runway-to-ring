@@ -15,6 +15,7 @@ import { lastTouch } from './replay.js';
 import { ret } from './return-view.js';
 import { scenes } from './scenes.js';
 import { SCENE } from './scenes-cards.js';
+import { tour } from './tour.js';
 
 const CARD_S = 3.2, SETTLE = 1.3;   // s the name stands; and between the end and what is said of it, to see it happen
 const CSS = `
@@ -65,6 +66,7 @@ export const log = {
     this.still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.done = loadLog(() => window.localStorage);
     scenes.log = this;
+    scenes.flown.push(this);
     document.head.append(el('style', { textContent: CSS }));
     const hud = document.getElementById('hud');
     this.card = el('div', { id: 'job' }, (this.where = el('small')), (this.title = el('h2')), (this.text = el('p')));
@@ -129,15 +131,15 @@ export const log = {
   command(c, ctx) {
     if (c.startsWith('job-')) { scenes.show(ctx, false); this.start(ctx, c.slice(4)); return true; }
     if (!this.job || scenes.placing) return false;
+    if (tour.issuing) { this.end(); return false; }   // the crew's flight now
     if (c === 'reset' || (this.shown && c === 'walk')) { this.start(ctx, this.job.id, { again: true }); return true; }   // Backspace, and Enter on the end's card
-    if (this.shown && (c === 'scenes' || c === 'challenges')) { this.end(); scenes.show(ctx, true, 'log'); return true; }
+    if (this.shown && ['scenes', 'log', 'places', 'challenges'].includes(c)) { this.end(); scenes.show(ctx, true, c === 'scenes' ? 'log' : c); return true; }
     if (c === 'crew' && this.home && !this.result && Math.round(ctx.core.s.auto) === AUTO.off && ctx.core.s.prop > 0) {
       ret.homeward = true;
       ctx.core.auto(AUTO.return);
       ctx.say('The crew has it: home to KDFW 17C from here');
       return true;
     }
-    if (c === 'tour' || c.startsWith('scene-') || c.startsWith('task-')) { this.end(); return false; }
     if (this.shown && !['help', 'quality', 'sound'].includes(c)) { this.end(); return c === 'job-on'; }   // flown on: it has been read
     return false;
   },
@@ -160,7 +162,7 @@ export const log = {
     const j = this.j, now = Math.round(j.now), next = Math.round(j.next);
     for (const e of this.news.look(ctx.core.nerve, ctx.core.nerveCalls)) if (e.act) this.acts.push(e);
     const q = !this.result && next > 0 ? this.job.asks[next - 1] : null;
-    if (q && q.ask === 'pass') this.mark.show(ctx, [q.e, q.n, q.u], q.mark || '');
+    if (q && q.e !== undefined) this.mark.show(ctx, [q.e, q.n, q.u], q.mark || '');
     else this.mark.hide();
     if (!this.result && (now === JOB.done || now === JOB.lost)) {
       const better = now === JOB.done ? keepDone(this.done, this.job.id, { mark: Math.round(j.mark), t: j.t, nerve: j.banked }, () => window.localStorage) : null;

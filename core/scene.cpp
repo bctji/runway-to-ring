@@ -359,7 +359,7 @@ extern "C" int oc_scene(int scene) {
     case OC_SCENE_DECK: onTheDeck(); break;
     case OC_SCENE_ENTRY: entry(); break;
     case OC_SCENE_GLIDE: gliding(); break;
-    case OC_SCENE_RANGE: case OC_SCENE_GULF: there = false; break;   // not built yet
+    case 11: case 12: there = false; break;   // the mountains and the sea: not built yet (orbit_scene.h)
     case OC_SCENE_STREETS: there = inTheStreet(); break;
     default: break;   // the runway: as every flight starts
     }

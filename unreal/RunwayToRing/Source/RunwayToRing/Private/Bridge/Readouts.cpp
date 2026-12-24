@@ -21,6 +21,11 @@ void read(Snapshot* s) {
     std::memcpy(s->tv, oc_tv_out(), sizeof s->tv);
     std::memcpy(s->show, oc_show_out(), sizeof s->show);
     std::memcpy(s->guard, oc_guard_out(), sizeof s->guard);
+    std::memcpy(s->nerve, oc_nerve_out(), sizeof s->nerve);
+    std::memcpy(s->nerveCalls, oc_nerve_calls_out(), sizeof s->nerveCalls);
+    std::memcpy(s->nerveActs, oc_nerve_acts_out(), sizeof s->nerveActs);
+    std::memcpy(s->job, oc_job_out(), sizeof s->job);
+    std::memcpy(s->jobRows, oc_job_rows_out(), sizeof s->jobRows);
     s->towers = std::min(TOWERS_MOST, oc_towers(&s->tower[0][0], TOWERS_MOST));
     std::memcpy(s->boom, oc_boom_out(), sizeof s->boom);
     std::memcpy(s->ears, oc_boom_ears_out(), sizeof s->ears);
@@ -44,6 +49,11 @@ bool blocksAgree(std::string* why) {
         {"oc_tv_out", oc_tv_out_len(), OC_TV_COUNT},
         {"oc_show_out", oc_show_out_len(), OC_SHOW_COUNT},
         {"oc_guard_out", oc_guard_out_len(), OC_GUARD_COUNT},
+        {"oc_nerve_out", oc_nerve_out_len(), OC_NERVE_OUT_COUNT},
+        {"oc_nerve_calls_out", oc_nerve_calls_out_len(), OC_NERVE_CALLS * OC_CALL_FIELDS},
+        {"oc_nerve_acts_out", oc_nerve_acts_out_len(), 2 * OC_ACT_COUNT},
+        {"oc_job_out", oc_job_out_len(), OC_JOB_OUT_COUNT},
+        {"oc_job_rows_out", oc_job_rows_out_len(), OC_JOB_ROWS * 3},
         {"oc_boom_out", oc_boom_out_len(), OC_BOOM_COUNT},
         {"oc_boom_ears_out", oc_boom_ears_out_len(), OC_BOOM_EARS * OC_BOOM_EAR_COUNT},
         {"oc_craft_out", oc_craft_out_len(), OC_CRAFT_COUNT},

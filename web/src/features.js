@@ -59,6 +59,7 @@ import { walk } from './walk-view.js';
 // its sign comes with the flight director's, over the view.
 // tv before ret: its line stands for the hand's while the mode is on, on the way home too, and free hands' line after it, for
 // the mode's comes first; and showing after sky, for the lens. The opening's shot is the first of those that place the eye: all
-// the others are for a craft that is on its way. The score of nerve (game) comes before the log, which begins a job with it on, and both
-// after the start points they are flown from; but a job's line stands before anybody's but the guard's.
-export const FEATURES = [front, tour, guard, jobLine, ringAir, ringView, deckView, sky, dock, opening, tv, hands, showing, ret, walk, map, deck, autoland, boom, replay, challenges, scenes, game, log, pads, guardSign, fd, airfield, fx, sound, perf];
+// the others are for a craft that is on its way. The score of nerve (game) comes before the log, which begins a job with it on; the log and
+// the challenges come before the start points, whose starting again is another go at them while one is flown; and a job's line stands before
+// anybody's but the guard's.
+export const FEATURES = [front, tour, guard, jobLine, ringAir, ringView, deckView, sky, dock, opening, tv, hands, showing, ret, walk, map, deck, autoland, boom, replay, challenges, game, log, scenes, pads, guardSign, fd, airfield, fx, sound, perf];
