@@ -62,6 +62,9 @@ export const MOMENTS = {
   // the autoland into the open Ring: from a little over its air (args.from, m up) to well after the touch
   openRing: { seconds: 75, start: (L) => { approach(L); L.until(() => L.core.deck.height < (L.args.from || 62), 5); },
     each: (L, t) => { if (L.args.trace && Math.round(60 * t) % 300 === 0) { const a = L.core.ringAir, d = L.core.deck; L.log(`${t.toFixed(0)} s: ${d.height.toFixed(0)} m up, ${a.airspeed.toFixed(0)} m/s, air ${a.sigma.toFixed(3)}, at the bells ${a.nozzleSigma.toFixed(3)}, q ${a.qbar.toFixed(0)} Pa, thrust ${L.core.s.throttle.toFixed(2)}, wing ${L.core.s.alpha.toFixed(0)}`); } } },
+  // the way there by the deck's crew, from over the top of the air: out of a vacuum. It says when it is in the air, and how high
+  overTop: { seconds: 40, start: (L) => { L.toOrbit(); L.core.m._oc_world(L.WORLD.open); L.core.auto(L.AUTO.deck); L.until(() => L.core.deck.phase >= L.DECK_PH.glide && L.core.deck.height < (L.args.from || 480), 5); },
+    each: (L, t) => { if (!L.into && Math.max(L.core.ringAir.sigma, L.core.ringAir.nozzleSigma) > 0) { L.into = true; L.log(`air ${t.toFixed(3)} ${L.core.deck.height.toFixed(1)}`); } } },
   // and the last twenty metres of it alone
   openHover: { seconds: 12, start: (L) => { approach(L); L.until(() => L.core.autoland.phase >= L.AL_PH.hover, 5); } },
   // thrust vectoring by a script of the stick: over the top and round, a snap to the side, a second pull; the speed bled away and won back

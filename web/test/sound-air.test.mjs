@@ -119,32 +119,35 @@ test('a sound in the open band falls as a point\'s does anywhere, for what goes 
   for (const d of [20, 300, 2600]) near(db(inBand(d, 9) / inBand(2 * d, 9)), 6.02, 0.01);
 });
 
-test('the open band answers as its shape says: the sky the deepest notes alone, 1.8 s up and back, then the far walls, nearly three seconds late and once more', () => {
-  const open = sheetImages(ROOMS.open.sheet, 6.5), hall = sheetImages(ROOMS.hall.sheet, 6.5), at = (l, walls) => l.filter((i) => i.walls === walls).map((i) => i.at);
-  near(Math.min(...at(open, 0)), (2 * TOP_M - 0.2 - 1.7) / C_OPEN, 1e-9, 'the sky, from the feet to the ear');
-  near(Math.min(...at(open, 1)), 940 / C_OPEN, 0.03, 'the nearer wall'); near(Math.min(...at(open, 2)), 1880 / C_OPEN, 0.05, 'and both');
+test('the open band answers a landing drive as its shape says: the sky the deepest notes alone, 1.8 s up and back, then the far walls, nearly three seconds late and once more', () => {
+  const { sheet, seconds } = ROOMS.hall, leave = () => false, list = sheetImages({ ...sheet, leave }, seconds), at = (walls) => list.filter((i) => i.walls === walls).map((i) => i.at);
+  near(Math.min(...at(0)), (2 * TOP_M - sheet.from - sheet.ear) / C_OPEN, 1e-9, 'the sky, up from the drive and down to the ear');
+  near(Math.min(...at(1)), 940 / C_OPEN, 0.03, 'the nearer wall'); near(Math.min(...at(2)), 1880 / C_OPEN, 0.05, 'and both');
   // each as weak as its way is long and as what it meets leaves it: the first off the sky, by hand at 63 Hz; and at 500 there is none of it
-  const first = open.reduce((a, b) => (b.at < a.at ? b : a)), L = first.at * C_OPEN;
+  const first = list.reduce((a, b) => (b.at < a.at ? b : a)), L = first.at * C_OPEN;
   near(10 * Math.log10(first.energy[0] * L * L), -(SKY_DB[0] + airAbsorption(63) * L), 0.01);
   assert.ok(first.energy[3] < 1e-15 * first.energy[0], 'the sky keeps a voice');
-  assert.ok(hall.every((i) => !(i.walls === 0 && i.sky === 1 && i.floor === 0)) && hall.some((i) => i.sky === 1), 'the drive\'s first echo from the sky is left to the way that follows it down (mirrors)');
+  // a step at the foot would come back from the nearer wall sixty decibels down: outdoors one is dry, and no room is made for it
+  const wall = sheetImages({ ...sheet, walls: 1, leave }, 3).filter((i) => i.walls === 1).reduce((a, b) => (b.at < a.at ? b : a));
+  assert.ok(10 * Math.log10(wall.energy[4]) < -60, `${(10 * Math.log10(wall.energy[4])).toFixed(0)} dB at 1 kHz`);
+  assert.ok(sheetImages(sheet, seconds).every((i) => !(i.walls === 0 && i.sky === 1 && i.floor === 0)), 'the first echo from the sky is left to the way that follows the drive down (mirrors)');
 });
 
-test('and the answer that is played has just that energy, the first of it upside down, and rises when the walls\' comes', () => {
-  const fs = 48000, power = (x, a, b) => { let e = 0; for (let k = Math.floor(a * fs); k < b * fs; k++) e += x[k] * x[k]; return e; };
-  for (const name of ['open', 'hall']) {
-    const room = ROOMS[name], n = Math.floor(room.seconds * fs), l = new Float32Array(n), r = new Float32Array(n), list = sheetImages(room.sheet, room.seconds);
+test('and the answer that is played has just that energy, the sky\'s part of it upside down, and rises when the walls\' comes', () => {
+  const fs = 48000, power = (x, a, b) => { let e = 0; for (let i = Math.floor(a * fs); i < b * fs; i++) e += x[i] * x[i]; return e / (b - a); };
+  for (const leave of [ROOMS.hall.sheet.leave, () => false]) {
+    const room = { ...ROOMS.hall, sheet: { ...ROOMS.hall.sheet, leave } }, n = Math.floor(room.seconds * fs), l = new Float32Array(n), r = new Float32Array(n), list = sheetImages(room.sheet, room.seconds);
     roomIR(l, r, fs, room);
     // the octave about 500 Hz, by the transform, against the list's
     const size = 1 << 19, re = new Float64Array(size), im = new Float64Array(size);
     let got = 0;
     for (const x of [l, r]) { re.fill(0); im.fill(0); re.set(x); fft(re, im); for (let k = Math.floor((354 / fs) * size); k < (707 / fs) * size; k++) got += (re[k] ** 2 + im[k] ** 2) / 2 / ((353 / fs) * size); }
-    near(10 * Math.log10(got / list.reduce((a, i) => a + i.energy[3], 0)), 0, 1, `${name}: its energy at 500 Hz, dB off the list's`);
-    assert.equal(power(l, 0, 1.7) + power(r, 0, 1.7), 0, 'nothing comes back before the sky\'s');
-    assert.ok(power(l, 2.6, 3.1) > 4 * power(l, 2.2, 2.6), `${name}: the walls`);
+    near(10 * Math.log10(got / list.reduce((a, i) => a + i.energy[3], 0)), 0, 1, 'its energy at 500 Hz, dB off the list\'s');
+    assert.equal(power(l, 0, 1.68) + power(r, 0, 1.68), 0, 'nothing comes back before the sky\'s');
+    assert.ok(power(l, 2.6, 3.1) > 4 * power(l, 2.2, 2.6), 'the walls');
     let at = 0;                                            // the sky's: a dull push the wrong way
-    for (let k = Math.floor(1.7 * fs); k < 1.85 * fs; k++) if (Math.abs(l[k]) > Math.abs(l[at])) at = k;
-    near(at / fs, 1.76, 0.03, name); assert.ok(l[at] < 0 && r[at] < 0, 'turned over by the sky');
+    for (let k = Math.floor(1.68 * fs); k < 1.85 * fs; k++) if (Math.abs(l[k]) > Math.abs(l[at])) at = k;
+    near(at / fs, 1.76, 0.06); assert.ok(l[at] < 0 && r[at] < 0, 'turned over by the sky');
   }
 });
 

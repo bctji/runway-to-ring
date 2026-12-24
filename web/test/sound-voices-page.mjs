@@ -34,7 +34,7 @@ export async function voice(k, level = 1, fine = true) {
     if (i.open || i.onRing) e.openAir();
     if (i.scene > 0.5) e.roomFor(i.scene, i.open > 0.5);
     for (const other of VOICES) m[other] = 0;
-    for (const w of ['floorOut', 'skyOut', 'hall', 'verbBand', 'verbHub', 'verbCar', 'verbOpen']) m[w] = 0;   // the straight way alone
+    for (const w of ['floorOut', 'skyOut', 'hall', 'verbBand', 'verbHub', 'verbCar']) m[w] = 0;   // the straight way alone
     if (OUT.includes(k)) m.out = 1;
     m.place = PLACE.includes(k) ? 1 : 0;
     m[k] = level;

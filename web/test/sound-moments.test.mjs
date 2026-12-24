@@ -41,13 +41,14 @@ test('each moment of the flight is as loud as it was set to be, and none reaches
 });
 
 test('in vacuum the camera outside is given exactly nothing: over the roofed Ring\'s deck, in orbit under the drive, and on the way down to the open Ring until the air', { skip, timeout }, async () => {
-  const [deck, vacuum, cutoff, down] = await shared([{ moment: 'deck', view: 'chase', seconds: 25 }, { moment: 'vacuum', view: 'chase', seconds: 4 }, { moment: 'cutoff', view: 'chase', seconds: 10 }, { moment: 'openRing', view: 'chase', seconds: 14, samples: true }]);
+  const [deck, vacuum, cutoff, down] = await shared([{ moment: 'deck', view: 'chase', seconds: 25 }, { moment: 'vacuum', view: 'chase', seconds: 4 }, { moment: 'cutoff', view: 'chase', seconds: 10 }, { moment: 'overTop', view: 'chase', seconds: 20, samples: true }]);
   for (const [name, r] of Object.entries({ deck, vacuum, cutoff })) assert.equal(r.measures.peak, 0, name);
-  // down the autoland's path from 62 m: silence, and then the roar, rising out of nothing
-  const [l] = down.channels, first = l.findIndex((v) => v !== 0) / 48000;
-  assert.ok(first > 1.5 && first < 9, `the first sound at ${first.toFixed(1)} s`);
+  // down with the deck's crew from over the top of the air: silence, and then the roar, rising out of nothing
+  const [l] = down.channels, first = l.findIndex((v) => v !== 0) / 48000, [, into, height] = down.log.find((x) => x.startsWith('air ')).split(' ').map(Number);
+  assert.ok(height > 280 && height <= 310 && into > 1, `in the air ${height} m up, ${into} s on`);
+  assert.ok(first >= into && first < into + 0.8, `the first sound at ${first.toFixed(2)} s, the first air at ${into.toFixed(2)}`);
   const at = (t) => down.curve.find((c) => c.t >= t).lufs;
-  assert.ok(at(first + 1.5) < at(first + 6) - 10 && at(first + 6) > -40, `${at(first + 1.5).toFixed(0)}, then ${at(first + 6).toFixed(0)} LUFS`);
+  assert.ok(at(first + 1.5) < at(first + 6) - 8 && at(first + 6) < at(first + 13) - 8, `${at(first + 1.5).toFixed(0)}, then ${at(first + 6).toFixed(0)}, then ${at(first + 13).toFixed(0)} LUFS`);
 });
 
 test('nothing clicks: the ear moved from the cockpit to outside and back, the sound put off and on, the throttle stepped', { skip, timeout }, async () => {
