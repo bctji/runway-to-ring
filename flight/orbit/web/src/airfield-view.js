@@ -8,14 +8,23 @@
 import * as THREE from 'three';
 import { morning, smooth } from './airfield-math.js';
 import { boards, chevrons, pavement, within } from './airfield-plan.js';
-import { AIR_GLSL } from './earth-air.js';
+import { AIR_GLSL, airTables } from './earth-air.js';
 import { PRINT_GLSL, SKY_VIEW_GLSL } from './earth-sky.js';
 import { RE } from './frames.js';
 
 const PAVED = 14;                                  // how many paved pieces the grass near the eye is told of
 const HIGH = { grass: 26, mist: 60 };              // m: the eye's height by which each has gone
-export const RINGS = { from: 9, to: 2600 };        // m: the mist is hung on rings round the eye, from here to there
+export const RINGS = { from: 30, to: 2600, high: 7 };   // m: the mist is hung on rings round the eye, from here to there, so high
 
+const HASHES = /* glsl */ `
+  uint mixed(uvec2 v) { v = v * uvec2(1597334677u, 3812015801u); uint n = (v.x ^ v.y) * 1597334677u; n ^= n >> 15; n *= 2246822519u; return n ^ (n >> 13); }
+  float rnd(vec2 c, float k) { return float(mixed(uvec2(ivec2(floor(c))) + uvec2(uint(k) * 7919u, uint(k) * 104729u))) * (1.0 / 4294967296.0); }
+  float noise(vec2 p, float k) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(rnd(i, k), rnd(i + vec2(1.0, 0.0), k), f.x), mix(rnd(i + vec2(0.0, 1.0), k), rnd(i + vec2(1.0, 1.0), k), f.x), f.y);
+  }
+`;
 const COMMON = /* glsl */ `
   precision highp float;
   const float RE = ${RE.toFixed(1)};
@@ -28,13 +37,7 @@ const COMMON = /* glsl */ `
   ${AIR_GLSL}
   ${SKY_VIEW_GLSL}
   ${PRINT_GLSL}
-  uint mixed(uvec2 v) { v = v * uvec2(1597334677u, 3812015801u); uint n = (v.x ^ v.y) * 1597334677u; n ^= n >> 15; n *= 2246822519u; return n ^ (n >> 13); }
-  float rnd(vec2 c, float k) { return float(mixed(uvec2(ivec2(floor(c))) + uvec2(uint(k) * 7919u, uint(k) * 104729u))) * (1.0 / 4294967296.0); }
-  float noise(vec2 p, float k) {
-    vec2 i = floor(p), f = fract(p);
-    f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(rnd(i, k), rnd(i + vec2(1.0, 0.0), k), f.x), mix(rnd(i + vec2(0.0, 1.0), k), rnd(i + vec2(1.0, 1.0), k), f.x), f.y);
-  }
+  ${HASHES}
   // the air before a near thing, as the globe's own shader has it, and the print
   vec3 seenIn(vec3 back, vec3 world) {
     float dist = length(world);
@@ -49,13 +52,22 @@ const COMMON = /* glsl */ `
 // A square of tufts that goes along ahead of the eye, each at the nearest place that is its own: a tuft stays where it is while
 // the square passes over it. Sinks into the painted ground at the square's edge and as the eye climbs.
 const GRASS_VERTEX = /* glsl */ `
-  ${COMMON}
+  precision highp float;
+  const float RE = ${RE.toFixed(1)};
+  ${HASHES}
+  ${PRINT_GLSL}
   attribute vec4 blade;        // where in its tuft, m; which way it leans; how tall against the rest
+  uniform vec3 uSun;
+  uniform vec3 uUp;
+  uniform float uPixelAngle;
+  uniform vec3 uBeam;          // the Sun's light here and the sky's, times pi under: the same for every blade of it
+  uniform vec3 uShed;
   uniform vec2 uEyeAt;         // the eye, m east and north of the start
   uniform vec2 uAhead;         // the way it looks, level
   uniform vec4 uTuft;          // m from tuft to tuft, how many a side, a blade's half width, how much of it stands
   uniform vec4 uPaved[${PAVED}];      // the paved pieces about: the middle, half across, half along
   uniform vec2 uPavedWay[${PAVED}];
+  uniform int uPieces;
   uniform float uTime;
   varying vec3 vColour;
   void main() {
@@ -66,10 +78,9 @@ const GRASS_VERTEX = /* glsl */ `
     vec2 at = mid + mod((cell + r) * uTuft.x - mid + 0.5 * side, side) - 0.5 * side;
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     vColour = vec3(0.0);
-    for (int i = 0; i < ${PAVED}; i++) {
+    for (int i = 0; i < uPieces; i++) {
       vec2 v = at - uPaved[i].xy, w = uPavedWay[i];
-      float inside = min(uPaved[i].z - abs(v.x * w.y - v.y * w.x), uPaved[i].w - abs(dot(v, w)));
-      off = max(off, inside + 0.35);
+      off = max(off, min(uPaved[i].z - abs(v.x * w.y - v.y * w.x), uPaved[i].w - abs(dot(v, w))) + 0.35);
     }
     if (off > 0.0) return;     // on the concrete, or a hand's breadth from it
     vec2 q = abs(at - mid) / (0.5 * side);
@@ -82,15 +93,15 @@ const GRASS_VERTEX = /* glsl */ `
     float wide = max(uTuft.z * (1.0 - 0.75 * t), 0.36 * far * uPixelAngle);   // never so thin that it only flickers
     vec2 p = at + blade.xy + vec2(cos(a), sin(a)) * (lean + sway) + vec2(-sin(a), cos(a)) * position.x * wide;
     vec4 world = modelMatrix * vec4(p.x, tall * t - dot(p, p) / (2.0 * RE) + 0.02, -p.y, 1.0);
-    // lit as leaves are: by the sky, and by the Sun through them, the tips first when it stands low
+    // lit as leaves are: by the sky, and by the Sun through them, the tips first when it stands low; so near the eye that the air
+    // before it is nothing
     float mus = dot(uUp, uSun), ahead = max(dot(normalize(world.xyz), uSun), 0.0);
-    vec3 sun = airSun(2.0, mus), sky = airSky(mus);
     float catches = mix(smoothstep(0.35, 1.0, t), 1.0, smoothstep(0.05, 0.5, mus));
     vec3 leaf = mix(mix(vec3(0.118, 0.128, 0.050), vec3(0.172, 0.158, 0.075), patch_), vec3(0.300, 0.250, 0.140), 0.65 * stalk + 0.3 * r.x * lush);
-    vec3 back = leaf * (sun * catches * (0.10 + 0.55 * max(mus, 0.0) + 1.9 * ahead * ahead * ahead * ahead) + sky * mix(0.12, 0.95, t)) / PI;
+    vec3 back = leaf * (uBeam * catches * (0.10 + 0.55 * max(mus, 0.0) + 1.9 * ahead * ahead * ahead * ahead) + uShed * mix(0.12, 0.95, t));
     // toward the square's edge it takes the tone of the painted field it ends in (earth-country.js, lawn)
-    back = mix(back, mix(vec3(0.180, 0.166, 0.088), vec3(0.158, 0.156, 0.074), patch_) * (sun * max(mus, 0.0) + sky) / PI, smoothstep(0.35, 0.95, max(q.x, q.y)) * 0.85);
-    vColour = seenIn(back * mix(1.0, 1.7, smoothstep(0.12, -0.03, mus)), world.xyz);
+    back = mix(back, mix(vec3(0.180, 0.166, 0.088), vec3(0.158, 0.156, 0.074), patch_) * (uBeam * max(mus, 0.0) + uShed), smoothstep(0.35, 0.95, max(q.x, q.y)) * 0.85);
+    vColour = print(back * mix(1.0, 1.7, smoothstep(0.12, -0.03, mus)));
     gl_Position = projectionMatrix * viewMatrix * world;
   }
 `;
@@ -147,11 +158,13 @@ const DAMP_FRAGMENT = /* glsl */ `
     vec3 n = normalize(uUp + vec3(lean.x, 0.0, -lean.y)), r = reflect(d, n);
     r = normalize(r + uUp * max(0.0, 0.004 - dot(r, uUp)));
     vec3 T, sky = skyLight(r, false, min(dot(r, uSun), 0.985), T);
-    float glance = 0.02 + 0.98 * pow(1.0 - cv, 5.0), hidden = max(egg(vWorld, r, uCraft, uCraftWay, vec3(16.5, 1.35, 4.2)), egg(vWorld, r, uCraft - uCraftWay * 14.0 + uUp * 2.6, uCraftWay, vec3(2.6, 2.4, 3.4)));
+    float glance = 0.02 + 0.98 * pow(1.0 - cv, 5.0), hidden = egg(vWorld, r, uCraft, uCraftWay, vec3(16.5, 1.35, 4.2));
     vec3 h = normalize(uSun - d);
-    float ch = max(dot(uUp, h), 1e-3), t2 = (1.0 - ch * ch) / (ch * ch), s2 = mix(0.012, 0.0022, wet);
-    float glint = min((0.02 + 0.98 * pow(1.0 - max(dot(h, uSun), 0.0), 5.0)) * exp(-t2 / s2) / (4.0 * PI * s2 * cv * ch * ch * ch * ch), 6.0);
+    float ch = max(dot(uUp, h), 1e-3), t2 = (1.0 - ch * ch) / (ch * ch), s2 = mix(0.014, 0.0040, wet);
+    float glint = (0.02 + 0.98 * pow(1.0 - max(dot(h, uSun), 0.0), 5.0)) * exp(-t2 / s2) / (4.0 * PI * s2 * cv * ch * ch * ch * ch);
+    glint /= 1.0 + 0.30 * glint;   // its slopes are not all one: the brightest of it spreads
     vec3 back = (sky * glance * (1.0 - 0.94 * hidden) + airSun(2.0, mus) * glint * (1.0 - hidden)) * wet * 0.82;
+    back = mix(vec3(dot(back, vec3(0.2126, 0.7152, 0.0722))), back, 0.74);   // off concrete, not off glass: some of its own grey is in it
     vec3 fades = exp(-dist * (AIR_R + AIR_MX));
     gl_FragColor = vec4(print(uSunE * back * fades), 1.0);
     #include <tonemapping_fragment>
@@ -162,46 +175,51 @@ const DAMP_FRAGMENT = /* glsl */ `
 
 // ---- the mist --------------------------------------------------------------------------------------------------
 // Rings round the eye, far to near, each the mist between it and the next: what stands before one is before that much mist. It
-// lies in patches that keep their places, a few metres deep, and shines as fine drops do, most of all toward the Sun.
+// lies in patches that keep their places, a few metres deep, and shines as fine drops do, most of all toward the Sun. The light
+// in it changes slowly round a ring and is worked out at its corners; where it lies, at every pixel. None is hung nearer than a ring as
+// high as it is seen: that would hide nothing and cover the picture.
 const MIST_VERTEX = /* glsl */ `
+  ${COMMON}
   attribute float ring;        // 0 the farthest to 1 the nearest
   uniform vec2 uEyeAt;
   uniform float uRatio;        // one ring's distance to the next's
-  varying vec3 vWorld;
   varying vec3 vIn;            // m east and north of the start, and up
-  varying float vDeep;         // m of mist this ring stands for
+  varying vec2 vDeep;          // m of mist this ring stands for; and how far a look falls in crossing them
+  varying vec3 vShine;
   void main() {
-    float far = ${RINGS.from.toFixed(1)} * pow(${(RINGS.to / RINGS.from).toFixed(4)}, 1.0 - ring), high = 9.0 + 0.004 * far;
+    float far = ${RINGS.from.toFixed(1)} * pow(${(RINGS.to / RINGS.from).toFixed(4)}, 1.0 - ring), high = ${RINGS.high.toFixed(1)};
     vec2 at = uEyeAt + far * vec2(cos(position.x), sin(position.x));
     float up = position.y * high;
     vIn = vec3(at, up);
-    vDeep = far * (uRatio - 1.0);
-    vec4 w = modelMatrix * vec4(at.x, up - dot(at, at) / (2.0 * ${RE.toFixed(1)}), -at.y, 1.0);
-    vWorld = w.xyz;
+    vec4 w = modelMatrix * vec4(at.x, up - dot(at, at) / (2.0 * RE), -at.y, 1.0);
+    vec3 d = normalize(w.xyz);
+    vDeep = vec2(far * (uRatio - 1.0), -w.y / far);
+    vec3 sun = airSun(3.0, dot(uUp, uSun)), sky = airSky(dot(uUp, uSun));
+    vShine = seenIn(sun * (0.55 * airPhaseM(min(dot(d, uSun), 0.97)) + 0.045) + sky * 0.21, w.xyz);
     gl_Position = projectionMatrix * viewMatrix * w;
   }
 `;
 const MIST_FRAGMENT = /* glsl */ `
-  ${COMMON}
+  precision highp float;
+  ${HASHES}
   uniform float uMist;
   uniform float uTime;
-  varying vec3 vWorld;
   varying vec3 vIn;
-  varying float vDeep;
+  varying vec2 vDeep;
+  varying vec3 vShine;
   void main() {
     vec2 at = vIn.xy + vec2(0.45, -0.2) * uTime;
-    float lie = 0.5 * noise(at / 210.0, 21.0) + 0.32 * noise(at / 64.0, 22.0) + 0.18 * noise(at / 19.0, 23.0);
-    float deep = 0.8 + 3.4 * smoothstep(0.32, 0.75, lie), dens = uMist * 0.0042 * smoothstep(0.24, 0.66, lie) * exp(-vIn.z / deep) * (1.0 - smoothstep(0.6, 1.0, vIn.z / 9.0));
-    vec3 d = normalize(vWorld);
+    #if FINE > 0
+      float lie = 0.62 * noise(at / 180.0, 21.0) + 0.38 * noise(at / 41.0, 22.0);
+    #else
+      float lie = 0.12 + 0.76 * noise(at / 120.0, 21.0);
+    #endif
+    float deep = 0.8 + 3.4 * smoothstep(0.32, 0.75, lie), dens = uMist * 0.0042 * smoothstep(0.24, 0.66, lie) * exp(-vIn.z / deep) * (1.0 - smoothstep(0.6, 1.0, vIn.z / ${RINGS.high.toFixed(1)}));
     // a look down meets the ground before the next ring is reached: only so much of the mist between, or each ring would
     // leave its edge on the grass
-    float falls = max(-d.y, 0.0) / max(length(d.xz), 1e-3) * vDeep;
-    float a = 1.0 - exp(-dens * vDeep * clamp(vIn.z / max(falls, 1e-3), 0.0, 1.0));
+    float a = 1.0 - exp(-dens * vDeep.x * clamp(vIn.z / max(max(vDeep.y, 0.0) * vDeep.x, 1e-3), 0.0, 1.0));
     if (a < 0.002) discard;
-    float mus = dot(uUp, uSun), nu = dot(d, uSun);
-    vec3 sun = airSun(3.0, mus), sky = airSky(mus);
-    vec3 shine = sun * (0.55 * airPhaseM(min(nu, 0.97)) + 0.045) + sky * 0.21;
-    gl_FragColor = vec4(seenIn(shine, vWorld), a);
+    gl_FragColor = vec4(vShine, a);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
     gl_FragColor.rgb *= gl_FragColor.a;
@@ -284,7 +302,7 @@ export const airfield = {
 
   lay() {
     const paved = Array.from({ length: PAVED }, () => new THREE.Vector4(1e6, 1e6, 0, 0)), way = Array.from({ length: PAVED }, () => new THREE.Vector2(0, 1));
-    this.near = { uPaved: { value: paved }, uPavedWay: { value: way }, uAhead: { value: new THREE.Vector2(0, 1) } };
+    this.near = { uPaved: { value: paved }, uPavedWay: { value: way }, uPieces: { value: 0 }, uAhead: { value: new THREE.Vector2(0, 1) }, uBeam: { value: new THREE.Vector3() }, uShed: { value: new THREE.Vector3() } };
     this.grassMaterial = new THREE.ShaderMaterial({ vertexShader: GRASS_VERTEX, fragmentShader: GRASS_FRAGMENT, uniforms: { ...this.shared, ...this.near, uTuft: { value: new THREE.Vector4(0.3, 100, 0.006, 1) } }, side: THREE.DoubleSide });
     this.mistMaterial = new THREE.ShaderMaterial({
       vertexShader: MIST_VERTEX, fragmentShader: MIST_FRAGMENT, uniforms: { ...this.shared, uMist: { value: 0 }, uRatio: { value: 1.2 } }, side: THREE.DoubleSide, transparent: true, depthWrite: false,
@@ -305,11 +323,13 @@ export const airfield = {
       this.group.add(this.grass);
     }
     if (q.mist > 0) {
-      const g = new THREE.InstancedBufferGeometry(), at = [], n = 64, ring = [];
+      const g = new THREE.InstancedBufferGeometry(), at = [], n = q.damp > 0 ? 144 : 72, ring = [];
       for (let i = 0; i < n; i++) { const a = (i / n) * 2 * Math.PI, b = ((i + 1) / n) * 2 * Math.PI; at.push(a, 0, 0, b, 0, 0, b, 1, 0, a, 0, 0, b, 1, 0, a, 1, 0); }
       for (let i = 0; i < q.mist; i++) ring.push(i / (q.mist - 1));
       g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)).setAttribute('ring', new THREE.InstancedBufferAttribute(Float32Array.from(ring), 1));
       g.instanceCount = q.mist;
+      this.mistMaterial.defines = { FINE: q.damp };
+      this.mistMaterial.needsUpdate = true;
       this.mistMaterial.uniforms.uRatio.value = (RINGS.to / RINGS.from) ** (1 / (q.mist - 1));
       this.mist = Object.assign(new THREE.Mesh(g, this.mistMaterial), { frustumCulled: false, renderOrder: 2, name: 'orbit.mist' });
       this.group.add(this.mist);
@@ -342,6 +362,10 @@ export const airfield = {
     const reach = t.x * t.y, mid = [cam[0] + (f.x / flat) * reach * 0.4, cam[1] - (f.z / flat) * reach * 0.4];
     let k = 0;
     for (const p of this.paved) if (k < PAVED && within(p, mid[0], mid[1], reach * 0.75)) { this.near.uPaved.value[k].set(p.e, p.n, p.a, p.l); this.near.uPavedWay.value[k++].set(p.way[0], p.way[1]); }
-    for (; k < PAVED; k++) this.near.uPaved.value[k].set(1e6, 1e6, 0, 0);
+    this.near.uPieces.value = k;
+    // the light on it, worked out here once and not at every blade
+    const A = airTables(), mus = u.uUp.value.dot(u.uSun.value), E = u.uSunE.value / Math.PI;
+    this.near.uBeam.value.set(...A.sun(2, mus, [0, 0, 0])).multiplyScalar(E);
+    this.near.uShed.value.set(...A.skyLight(mus)).multiplyScalar(E);
   },
 };

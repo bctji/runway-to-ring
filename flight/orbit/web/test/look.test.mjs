@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { boards, chevrons, pavement, within } from '../src/airfield-plan.js';
 import { morning } from '../src/airfield-math.js';
 import { AUTO, Core, START } from '../src/core.js';
-import { crewLook, lookBetween } from '../src/crew-shots.js';
+import { crewLook, landedLook, lookBetween } from '../src/crew-shots.js';
 import { RE, add, cross, dot, inSight, scale, sub, unit } from '../src/frames.js';
 import { CORE, HOURS, hourOf, startOf } from '../src/hours.js';
 import { OPENING, REST, eased, lensBetween, openingPose, openingShare } from '../src/opening.js';
@@ -142,4 +142,8 @@ test('the crew\'s shots go round the craft slowly all the way up, over the groun
   const own = { az: 0, el: 0.2, dist: 70, dragging: false };
   assert.equal(lookBetween(own, null, 1), own);
   assert.deepEqual(lookBetween(own, { az: 1, el: 0, dist: 50 }, 0.5), { az: 0.5, el: 0.1, dist: 60, dragging: false });
+  // down on a pad it comes in, from where it stood, at under six degrees a second; and not on a view somebody has turned
+  assert.equal(landedLook(own, 0), own);
+  for (let t = 0; t < 14; t += 0.1) { const a = landedLook(own, t), b = landedLook(own, t + 0.1); assert.ok(b.dist <= a.dist && b.dist > 35 && Math.abs(b.az - a.az) / 0.1 < 6 * D, `${t}`); }
+  assert.equal(landedLook({ ...own, az: 0.3 }, 9).az, 0.3);
 });

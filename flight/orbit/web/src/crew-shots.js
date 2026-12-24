@@ -6,7 +6,7 @@
 // nothing jumps when time runs fast. Plain numbers; opening-view.js places the eye by them. MIT.
 
 import { AUTO, PH } from './core.js';
-import { smooth } from './opening.js';
+import { REST, smooth } from './opening.js';
 
 // By height, m: how far round the craft, radians (over nought looks to its right), how far over it, how far off, m.
 const UP = [
@@ -35,3 +35,12 @@ export function crewLook(s) {
 }
 /** So much of it, from the page's own: k from 0 to 1. */
 export const lookBetween = (own, crew, k) => (crew && k > 0 ? { ...own, ...toward({ az: own.az, el: own.el, dist: own.dist }, crew, k) } : own);
+
+/**
+ * Down on a pad, the eye that watched the legs meet it from across the plating comes in to the craft and lower, over ten seconds, and
+ * a third of the way round to its nose. own: the look round it; since: s of flight since the touch; untouched as all these are.
+ */
+export function landedLook(own, since) {
+  const k = smooth(1.2, 11, since);
+  return k > 0 && own.az === REST.az && own.el === REST.el && own.dist === REST.dist ? { ...own, az: own.az - 0.62 * k, el: own.el - 0.012 * k, dist: own.dist * (1 - 0.44 * k) } : own;
+}
