@@ -200,7 +200,7 @@ test('in the page: the shader\'s water is the core\'s, it is drawn over the Gulf
       const up_ = sea.drawn(ctx, by), t2 = c.s.t, solid = by.map((a) => c.m._oc_sea_level_at(sea.at[0] + a[0], sea.at[1] + a[1], t2)), great = Math.max(...up_.map((h, i) => Math.abs(h - solid[i]))), crest = Math.max(...solid), ridge = sea.water.ridge.visible;
       // the eye put into a wave is lifted out of it
       const P = [c.s.siteE, c.s.siteN, c.s.siteU], up = [P[0], P[1], P[2] + 6371000], r = Math.hypot(...up), n = up.map((v) => v / r), down = P.map((v, i) => v - n[i] * (c.s.alt + 4));
-      const pose = sea.pose(ctx, { eye: down, target: P, up: n }, { up: n }), e = pose.eye, over = Math.hypot(e[0], e[1], e[2] + 6371000) - 6371000 - sea.under(ctx, e);
+      const pose = sea.pose(ctx, { eye: down, target: P, up: n }, { up: n }), e = pose.eye, over = Math.hypot(e[0], e[1], e[2] + 6371000) - 6371000 - sea.waterUnder(ctx, e);
       return { great, crest, ridge, rig: Boolean(sea.rig && sea.rig.group.visible && sea.rig.group.parent === ctx.near), worst, tall, over, visible: sea.water.mesh.visible, parent: sea.water.mesh.parent === ctx.near };
     });
     assert.ok(seen.worst < 0.02, `the shader's height is off the core's by ${seen.worst} m`);
