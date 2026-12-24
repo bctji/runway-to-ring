@@ -4,13 +4,16 @@
 
 import * as THREE from 'three';
 import { three } from './frames.js';
-import { RANGE, SQUARES, choose } from './range-land.js';
+import { FINE, RANGE, SQUARES, WIDE, choose } from './range-land.js';
 import { RangeLight } from './range-light.js';
+import { RangeFalls } from './range-falls.js';
 import { RANGE_FRAGMENT, RANGE_VERTEX, WINDOW } from './range-shade.js';
+import { FACE, rockFace } from './range-rock.js';
+import { RangeWood } from './range-wood.js';
 
 export const SPLIT = 4000;                       // m ahead of the eye: nearer is drawn among the near things
 const SPAN = WINDOW / RANGE.tile;                // pieces of the net to a side of the window kept round the eye
-const FADE = [1250, 1750];                       // m: between these what is finer than the table goes
+const FADE = [1250, 1750, 5600, 7400];           // m: between the first two the net gives way to the wide net, between the others that to the table
 const MOST = 1400;                               // pieces to a pass
 
 // The square: 33 corners a side, and round its edge a skirt that hangs down behind the next piece's.
@@ -33,10 +36,70 @@ function square() {
 const share = (v) => Math.round(127.5 + 127.5 * Math.min(1, Math.max(-1, v)));
 const byte = (s) => { const q = Math.sign(s) * Math.sqrt(Math.min(1, Math.abs(s) / 5)); return Math.round(127.5 + 127.5 * q); };   // a slope, by the root, 5 to 1 at the ends
 
+// A net's corners about the eye, kept on the graphics card in a window that goes along with it: each at its place modulo the window's side, so that
+// only what comes into it is sent. Beside them the slopes between them, whether they crease or edge, and how far within water each is.
+class Net {
+  constructor(name, apart, tile) {
+    this.apart = apart;
+    this.tile = tile;
+    this.made = 0;
+    const T = RANGE.tile, of = (data, w, format, type, more) => Object.assign(new THREE.DataTexture(data, w, w, format, type), { generateMipmaps: false, needsUpdate: true, ...more });
+    const near = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, internalFormat: 'RG32F' };
+    this.corners = of(new Float32Array(WINDOW * WINDOW * 2), WINDOW, THREE.RGFormat, THREE.FloatType, { name: `orbit.range.${name}`, ...near });
+    this.slopes = of(new Uint8Array(WINDOW * WINDOW * 4), WINDOW, THREE.RGBAFormat, THREE.UnsignedByteType, { name: `orbit.range.${name}.slopes`, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping });
+    this.patch = [of(new Float32Array(T * T * 2), T, THREE.RGFormat, THREE.FloatType, near), of(new Uint8Array(T * T * 4), T, THREE.RGBAFormat, THREE.UnsignedByteType, {})];
+    this.has = new Int32Array(SPAN * SPAN).fill(-1);   // which piece of the net each place of the window holds
+    this.most = (2 * RANGE.half) / apart / T;          // pieces to a side of all there is
+    this.wants = [];
+    this.at = '';
+  }
+
+  fill(renderer, eye, budget) {
+    const T = RANGE.tile, wide = T * this.apart, ci = Math.floor((eye[0] + RANGE.half) / wide), cj = Math.floor((eye[1] + RANGE.half) / wide), half = SPAN / 2 - 1, began = performance.now();
+    if (this.at !== `${ci},${cj}`) {
+      this.at = `${ci},${cj}`;
+      this.wants = [];
+      for (let j = Math.max(0, cj - half); j <= Math.min(this.most - 1, cj + half); j++) for (let i = Math.max(0, ci - half); i <= Math.min(this.most - 1, ci + half); i++) {
+        if (this.has[(j & (SPAN - 1)) * SPAN + (i & (SPAN - 1))] !== j * 1024 + i) this.wants.push([i, j, (i - ci) ** 2 + (j - cj) ** 2]);
+      }
+      this.wants.sort((a, b) => b[2] - a[2]);   // the nearest last, to be taken off the end
+    }
+    while (this.wants.length && performance.now() - began < budget) {
+      const [i, j] = this.wants.pop(), h = this.tile(i, j), N = RANGE.told, R = N * (T + 1), c = this.patch[0].image.data, f = this.patch[1].image.data;
+      for (let q = 0, k = 0; q < T; q++) for (let p = 0; p < T; p++, k++) {
+        const o = q * R + p * N, e = h[o + N] - h[o], g = h[o + R] - h[o];
+        c[2 * k] = h[o];
+        c[2 * k + 1] = h[o + 1];
+        f[4 * k] = byte((e + h[o + R + N] - h[o + R]) / (2 * this.apart));
+        f[4 * k + 1] = byte((g + h[o + R + N] - h[o + N]) / (2 * this.apart));
+        f[4 * k + 2] = share((e + g - (p > 0 ? h[o] - h[o - N] : e) - (q > 0 ? h[o] - h[o - R] : g)) / (1.25 * this.apart));   // a crease or an edge
+        f[4 * k + 3] = Math.max(1, Math.min(255, Math.round(h[o + 2]) + 128));
+      }
+      const to = new THREE.Vector2((i & (SPAN - 1)) * T, (j & (SPAN - 1)) * T);
+      renderer.copyTextureToTexture(this.patch[0], this.corners, null, to);
+      renderer.copyTextureToTexture(this.patch[1], this.slopes, null, to);
+      this.has[(j & (SPAN - 1)) * SPAN + (i & (SPAN - 1))] = j * 1024 + i;
+      this.made++;
+    }
+  }
+
+  // Whether the window has all the corners of a square, 2^level of its pieces to a side.
+  holds(level, i, j) {
+    const m = 1 << level;
+    for (let q = 0; q <= m; q++) for (let p = 0; p <= m; p++) {
+      const a = Math.min(i * m + p, this.most - 1), b = Math.min(j * m + q, this.most - 1);
+      if (this.has[(b & (SPAN - 1)) * SPAN + (a & (SPAN - 1))] !== b * 1024 + a) return false;
+    }
+    return true;
+  }
+
+  dispose() { this.corners.dispose(); this.slopes.dispose(); }
+}
+
 export class RangeView {
   constructor(land, uniforms, quality) {
     this.land = land;
-    this.tier = { low: { side: 1024, near: 1.4, water: 0 }, medium: { side: 2048, near: 2, water: 1 }, high: { side: 2048, near: 2.6, water: 1 }, ultra: { side: 2048, near: 3.2, water: 1 } }[quality] || { side: 2048, near: 2, water: 1 };
+    this.tier = { low: { side: 1024, near: 1.4, water: 0, wood: 0 }, medium: { side: 2048, near: 2, water: 1, wood: 1100 }, high: { side: 2048, near: 2.6, water: 1, wood: 1500 }, ultra: { side: 2048, near: 3.2, water: 1, wood: 1800 } }[quality];
     const n = RANGE.table, a = land.table, clip = (v) => (v < 0 ? 0 : v >= n ? n - 1 : v), slopes = new Uint8Array(n * n * 4), per = 1 / (2 * RANGE.cell * RANGE.units);
     for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k += 4) {
       const c = j * n + i;
@@ -51,28 +114,25 @@ export class RangeView {
     Object.assign(table, { name: 'orbit.range.table', internalFormat: 'R16I', minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false, unpackAlignment: 2, needsUpdate: true });
     const mapped = new THREE.DataTexture(slopes, n, n, THREE.RGBAFormat, THREE.UnsignedByteType);
     Object.assign(mapped, { name: 'orbit.range.slopes', minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: 4, needsUpdate: true });
-    // the window about the eye: the net's corners, and the slopes between them, each at its place modulo the window's side
-    const corners = new THREE.DataTexture(new Float32Array(WINDOW * WINDOW * 2), WINDOW, WINDOW, THREE.RGFormat, THREE.FloatType);
-    Object.assign(corners, { name: 'orbit.range.corners', internalFormat: 'RG32F', minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false, needsUpdate: true });
-    const fine = new THREE.DataTexture(new Uint8Array(WINDOW * WINDOW * 4), WINDOW, WINDOW, THREE.RGBAFormat, THREE.UnsignedByteType);
-    Object.assign(fine, { name: 'orbit.range.fine', minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, generateMipmaps: false, needsUpdate: true });
-    this.textures = { table, mapped, corners, fine };
+    this.nets = [new Net('net', RANGE.net, (i, j) => land.tile(i, j)), new Net('wide', RANGE.wide, (i, j) => land.tileWide(i, j))];
+    const face = new THREE.DataTexture(rockFace(FACE.side), FACE.side, FACE.side, THREE.RGBAFormat, THREE.UnsignedByteType);
+    Object.assign(face, { name: 'orbit.range.face', wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: 4, needsUpdate: true });
+    this.textures = { table, mapped, face };
     this.light = new RangeLight(table, this.tier.side);
-    this.patch = {
-      corners: Object.assign(new THREE.DataTexture(new Float32Array(RANGE.tile ** 2 * 2), RANGE.tile, RANGE.tile, THREE.RGFormat, THREE.FloatType), { internalFormat: 'RG32F' }),
-      fine: new THREE.DataTexture(new Uint8Array(RANGE.tile ** 2 * 4), RANGE.tile, RANGE.tile, THREE.RGBAFormat, THREE.UnsignedByteType),
-    };
-    this.has = new Int32Array(SPAN * SPAN).fill(-1);   // which piece of the net each place of the window holds
     this.shared = {
-      ...uniforms, uTable: { value: table }, uWindow: { value: corners }, uSlopes: { value: mapped }, uFine: { value: fine },
+      ...uniforms, uTable: { value: table }, uSlopes: { value: mapped }, uWindow: { value: this.nets[0].corners }, uFine: { value: this.nets[0].slopes }, uWider: { value: this.nets[1].corners }, uFiner: { value: this.nets[1].slopes },
       uEyeAt: { value: new THREE.Vector2() }, uEyeOff: { value: new THREE.Vector2() }, uEyeH: { value: 0 }, uAxes: { value: new THREE.Matrix3() },
-      uNear: { value: 2 }, uFade: { value: new THREE.Vector2(...FADE) }, uClock: { value: 0 }, uMist: { value: new THREE.Vector3(4.2e-5, 300, 260) },
+      uNear: { value: 2 }, uFade: { value: new THREE.Vector4(...FADE) }, uClock: { value: 0 }, uFace: { value: face }, uMist: { value: new THREE.Vector3(4.2e-5, 300, 260) },
       uCraftAt: { value: new THREE.Vector3() }, uCraftAxes: { value: new THREE.Matrix3() }, uPlan: { value: null }, uCraftOn: { value: 0 }, ...this.light.reads,
     };
     this.far = new THREE.Scene();
     this.under = this.piece('orbit.range.far', [SPLIT * 0.97, 1e9]);
     this.close = this.piece('orbit.range.near', [0, SPLIT]);
     this.far.add(this.under);
+    this.wood = this.tier.wood ? new RangeWood(this.shared, this.tier.wood) : null;
+    if (this.wood) this.close.add(this.wood.group);
+    this.falls = this.tier.water ? new RangeFalls(this.shared, land) : null;
+    if (this.falls) { this.close.add(this.falls.group[0]); this.far.add(this.falls.group[1]); }
     this.near = this.tier.near;
     this.frustum = new THREE.Frustum();
     this.tmp = { m: new THREE.Matrix4(), s: new THREE.Sphere() };
@@ -96,45 +156,15 @@ export class RangeView {
     return mesh;
   }
 
-  // The net's corners about the eye, sent to the graphics card a piece at a time, the nearest first, for no more than so many milliseconds.
+  // The corners about the eye, sent to the graphics card for no more than so many milliseconds, the near net's first.
   fill(renderer, eye, budget) {
-    const T = RANGE.tile, wide = T * RANGE.net, ci = Math.floor((eye[0] + RANGE.half) / wide), cj = Math.floor((eye[1] + RANGE.half) / wide), half = SPAN / 2 - 1, began = performance.now();
-    if (this.at !== `${ci},${cj}`) {
-      this.at = `${ci},${cj}`;
-      this.wants = [];
-      for (let j = cj - half; j <= cj + half; j++) for (let i = ci - half; i <= ci + half; i++) {
-        if (i < 0 || j < 0 || i >= RANGE.table * 8 / T || j >= RANGE.table * 8 / T) continue;
-        if (this.has[(j & (SPAN - 1)) * SPAN + (i & (SPAN - 1))] !== j * 1024 + i) this.wants.push([i, j, (i - ci) ** 2 + (j - cj) ** 2]);
-      }
-      this.wants.sort((a, b) => b[2] - a[2]);   // the nearest last, to be taken off the end
-    }
-    while (this.wants.length && performance.now() - began < budget) {
-      const [i, j] = this.wants.pop(), h = this.land.tile(i, j), W = T + 1, N = RANGE.told, R = N * W, c = this.patch.corners.image.data, f = this.patch.fine.image.data;
-      for (let q = 0, k = 0; q < T; q++) for (let p = 0; p < T; p++, k++) {
-        const o = (q * W + p) * N, e = h[o + N] - h[o], g = h[o + R] - h[o];
-        c[2 * k] = h[o];
-        c[2 * k + 1] = h[o + 1];
-        f[4 * k] = byte((e + h[o + R + N] - h[o + R]) / (2 * RANGE.net));
-        f[4 * k + 1] = byte((g + h[o + R + N] - h[o + N]) / (2 * RANGE.net));
-        f[4 * k + 2] = share((e + g - (p > 0 ? h[o] - h[o - N] : e) - (q > 0 ? h[o] - h[o - R] : g)) / 5);   // a crease or an edge
-        f[4 * k + 3] = Math.max(0, Math.min(255, Math.round(h[o + 2]) + 128));
-      }
-      const to = new THREE.Vector2((i & (SPAN - 1)) * T, (j & (SPAN - 1)) * T);
-      renderer.copyTextureToTexture(this.patch.corners, this.textures.corners, null, to);
-      renderer.copyTextureToTexture(this.patch.fine, this.textures.fine, null, to);
-      this.has[(j & (SPAN - 1)) * SPAN + (i & (SPAN - 1))] = j * 1024 + i;
-      this.count.made++;
-    }
+    const began = performance.now(), left = () => budget - (performance.now() - began);
+    this.nets[0].fill(renderer, eye, this.count.made ? budget * 0.7 : budget * 0.5);
+    this.nets[1].fill(renderer, eye, Math.max(0.4, left()));
+    this.count.made = this.nets[0].made + this.nets[1].made;
   }
-  // Whether the window holds all the net's corners a piece wants.
-  holds(level, i, j) {
-    const m = 1 << level;
-    for (let q = 0; q <= m; q++) for (let p = 0; p <= m; p++) {
-      const a = Math.min(i * m + p, 511), b = Math.min(j * m + q, 511);
-      if (this.has[(b & (SPAN - 1)) * SPAN + (a & (SPAN - 1))] !== b * 1024 + a) return false;
-    }
-    return true;
-  }
+  // Whether a piece of a level has the corners it wants at hand.
+  holds(level, i, j) { return level >= WIDE || this.nets[level < FINE ? 0 : 1].holds(level < FINE ? level : level - 2, i, j); }
 
   // Each frame, once the eye is placed: eye on the map; map: mapFrom's; camera, whose place is the origin.
   update(eye, map, camera) {
@@ -159,7 +189,7 @@ export class RangeView {
     };
     const a = this.under.geometry.attributes.node.array, b = this.close.geometry.attributes.node.array;
     let na = 0, nb = 0;
-    choose(this.land, eye, this.near, (level, i, j) => this.holds(level, i, j) && this.holds(level, i + 1, j) && this.holds(level, i, j + 1) && this.holds(level, i + 1, j + 1), seen, (x, y, level, off, low, high) => {
+    choose(this.land, eye, this.near, (level, i, j) => this.holds(level, 2 * i, 2 * j) && this.holds(level, 2 * i + 1, 2 * j) && this.holds(level, 2 * i, 2 * j + 1) && this.holds(level, 2 * i + 1, 2 * j + 1), seen, (x, y, level, off, low, high) => {
       const size = SQUARES * RANGE.net * 2 ** level, apart = RANGE.net * 2 ** level;
       const reach = Math.hypot(Math.max(Math.abs(x - eye[0]), Math.abs(x + size - eye[0])), Math.max(Math.abs(y - eye[1]), Math.abs(y + size - eye[1])), Math.max(Math.abs(low - eye[2]), Math.abs(high - eye[2])));
       if (off < SPLIT * 2.2 && nb < MOST) { b.set([x, y, apart, level], nb * 4); nb++; }       // the cut is by depth ahead, and a thing to the side is further than its depth
@@ -173,16 +203,22 @@ export class RangeView {
       node.addUpdateRange(0, k * 4);
       node.needsUpdate = true;
     }
+    if (this.wood) this.wood.update(eye, this.land, seen);
+    if (this.falls) this.falls.update(eye);
+    this.count.trees = this.wood ? Math.round(this.wood.count) : 0;
     this.count.pieces = na + nb;
     this.count.triangles = (na + nb) * this.shape.idx.length / 3;
   }
 
-  bytes() { return RANGE.table ** 2 * (2 + 4 * 4 / 3) + WINDOW ** 2 * 12 + this.light.bytes(); }
+  bytes() { return RANGE.table ** 2 * (2 + 4 * 4 / 3) + WINDOW ** 2 * 24 + this.light.bytes(); }
 
   dispose() {
     for (const m of [this.under, this.close]) { m.parent?.remove(m); m.geometry.dispose(); m.material.dispose(); }
     for (const t of Object.values(this.textures)) t.dispose();
     this.light.dispose();
+    this.wood?.dispose();
+    this.falls?.dispose();
+    for (const n of this.nets) n.dispose();
   }
 }
 

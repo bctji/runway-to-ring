@@ -4,7 +4,7 @@
 
 import { RE, siteAxes } from './frames.js';
 
-export const RANGE = { lat: 37.5, lon: -105.5, half: 32768, out: 31000, net: 4, tile: 32, table: 2048, cell: 32, top: 3600, units: 8, told: 3 };   // orbit_range.h's and range_plan.h's; a test reads the headers
+export const RANGE = { lat: 37.5, lon: -105.5, half: 32768, out: 31000, net: 4, tile: 32, table: 2048, cell: 32, top: 3600, units: 8, told: 3, wide: 16 };   // orbit_range.h's and range_plan.h's; a test reads the headers
 export const WAY = ['x', 'y', 'z', 'floor', 'rim', 'along', 'hx', 'hy'];
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -32,7 +32,7 @@ export function mapFrom(lat0, lon0) {
 export class RangeLand {
   constructor(core) {
     this.m = core.m;
-    for (const f of ['_oc_range_table', '_oc_range_tile', '_oc_range_wet', '_oc_range_way_out', '_oc_range_height']) if (typeof this.m[f] !== 'function') throw new Error(`the flight core has no ${f}: rebuild it`);
+    for (const f of ['_oc_range_table', '_oc_range_tile', '_oc_range_wide', '_oc_range_wet', '_oc_range_way_out', '_oc_range_height']) if (typeof this.m[f] !== 'function') throw new Error(`the flight core has no ${f}: rebuild it`);
     const n = RANGE.table;
     this.table = new Int16Array(this.m.HEAPF64.buffer, this.m._oc_range_table(), n * n).slice();   // its own copy: the graphics card is sent it whole
     this.wet = new Int8Array(this.m.HEAPF64.buffer, this.m._oc_range_wet(), n * n).slice();   // m within water, or under nought how far from it
@@ -42,8 +42,11 @@ export class RangeLand {
     this.pyramid();
   }
 
-  /** The corners of one piece of the net, 33 a side, three numbers each: the ground, the ground without what is finer than the table, and m within water. */
+  /** The corners of one piece of the net, 33 a side, three numbers each: the ground, the ground as the wide net has it, and m within water. */
   tile(i, j) { return new Float32Array(this.m.HEAPF64.buffer, this.m._oc_range_tile(i, j), (RANGE.tile + 1) ** 2 * RANGE.told); }
+
+  /** And of one piece of the wide net, its corners four times as far apart. */
+  tileWide(i, j) { return new Float32Array(this.m.HEAPF64.buffer, this.m._oc_range_wide(i, j), (RANGE.tile + 1) ** 2 * RANGE.told); }
 
   /** The table's height at a place of the map, m, between its places in a straight line: for whatever wants no more than that. */
   rough(x, y) {
@@ -82,12 +85,13 @@ export class RangeLand {
 }
 
 export const SQUARES = 32;              // to a side of every piece drawn, whatever its size
-export const FINE = 3;                  // the levels under this one are drawn from the net's own corners, those from it on from the table
+export const FINE = 3;                  // the levels under this one are drawn from the net's own corners,
+export const WIDE = 5;                  // those under this from the wide net's, and those from it on from the table
 export const sizeOf = (level) => SQUARES * RANGE.net * 2 ** level;   // m
 
 /**
  * What to draw from an eye at (x, y, h) of the map: the squares of a quadtree, each as fine as its nearness asks. near: a square is cut in four
- * while it is nearer than so many times its size. fine(level, i, j): whether the net's corners there are at hand. seen(x, y, size, low, high): whether
+ * while it is nearer than so many times its size. fine(level, i, j): whether the corners a piece wants are at hand, the net's or the wide net's. seen(x, y, size, low, high): whether
  * the view has any of it. into(x, y, level, nearest, low, high) takes each.
  */
 export function choose(land, eye, near, fine, seen, into) {
@@ -98,7 +102,7 @@ export function choose(land, eye, near, fine, seen, into) {
     if (!seen(x, y, size, low, high)) return;
     const dx = Math.max(x - eye[0], 0, eye[0] - x - size), dy = Math.max(y - eye[1], 0, eye[1] - y - size), dz = Math.max(low - eye[2], 0, eye[2] - high);
     const off = Math.sqrt(dx * dx + dy * dy + dz * dz);
-    if (level > 0 && off < near * size && (level > FINE || fine(level - 1, i, j))) {
+    if (level > 0 && off < near * size && (level > WIDE || fine(level - 1, i, j))) {
       for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) visit(level - 1, 2 * i + a, 2 * j + b);
       return;
     }
