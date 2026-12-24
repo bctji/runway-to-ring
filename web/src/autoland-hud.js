@@ -137,7 +137,17 @@ export function onApproach(s, al) {
   if (auto === AUTO.autoland) return phase >= AL_PH.depart;
   return byHand(s, al);
 }
-export const byHand = (s, al) => round(s.auto) === AUTO.off && round(s.sas) === SAS.deck && al.fdValid > 0.5;
+// A person's approach. The core has the director's velocity for the deck's hold anywhere near the pads (fdValid), for a craft just
+// lifted off one too, so that does not tell an approach. Coming in does: toward the pad, on the path or near it. And having come in it
+// stays one, over the pad as well, until the craft is down or well away; since a hover over a pad looks the same however it was come
+// to, the page keeps that beside the readouts (al.hand, by keepHand each frame).
+const cued = (s, al) => round(s.auto) === AUTO.off && round(s.sas) === SAS.deck && al.fdValid > 0.5;
+export const comingIn = (al) => al.toGo > 60 && al.toGo < 3900 && al.speed > 5 && Math.abs(al.gs) < 45 && Math.abs(al.loc) < 70;
+export const byHand = (s, al) => cued(s, al) && (al.hand === undefined ? comingIn(al) || Math.abs(al.toGo) <= 60 : al.hand > 0);
+export function keepHand(was, s, al, onDeck = false) {
+  if (!cued(s, al) || onDeck) return 0;
+  return comingIn(al) || (was > 0 && al.toGo > -150 && al.toGo < 4200 && Math.abs(al.gs) < 90 && Math.abs(al.loc) < 140) ? 1 : 0;
+}
 
 export const fmtTime = (t) => (t >= 0 && Number.isFinite(t) ? `${Math.floor(Math.max(0, round(t)) / 60)}:${String(Math.max(0, round(t)) % 60).padStart(2, '0')}` : '');
 
