@@ -9,6 +9,7 @@
 //                        its lens is not the page's; or null to leave base, which may be an earlier feature's
 //   going(ctx)           the craft's velocity, site frame, by which the page's marker shows its way, or null
 //   update(ctx)          each frame, after the core has stepped and the camera is placed, before drawing
+//   under(ctx)           drawn over the globe and under the near things, with depths of its own (the mountains)
 //   over(ctx)            drawn over the finished scenes, before the glow and the tone curve
 //   hud(ctx)             more readout lines: an array of strings
 //   status(ctx)          { line, hint } to stand for the status line, or null
@@ -38,11 +39,13 @@ import { hands } from './hands-view.js';
 import { map } from './map.js';
 import { opening } from './opening-view.js';
 import { pads } from './pads-view.js';
+import { range } from './range.js';
 import { replay } from './replay-view.js';
 import { ret } from './return-view.js';
 import { ringAir } from './ring-air.js';
 import { ringView } from './ring-view.js';
 import { scenes } from './scenes.js';
+import { sea } from './sea.js';
 import { sky } from './sky.js';
 import { perf } from './perf.js';
 import { sound } from './sound.js';
@@ -57,9 +60,10 @@ import { walk } from './walk-view.js';
 // and last the sound barrier's shake) come before the flight director and the effects, so that what those draw is drawn
 // from where the eye is. The guard stands before all that have a status line, for while it has the craft the line is its own;
 // its sign comes with the flight director's, over the view.
+// The sea after all that place the eye, for it keeps the eye out of the water, whoever put it there.
 // tv before ret: its line stands for the hand's while the mode is on, on the way home too, and free hands' line after it, for
 // the mode's comes first; and showing after sky, for the lens. The opening's shot is the first of those that place the eye: all
-// the others are for a craft that is on its way. The score of nerve (game) comes before the log, which begins a job with it on; the log and
-// the challenges come before the start points, whose starting again is another go at them while one is flown; and a job's line stands before
-// anybody's but the guard's.
-export const FEATURES = [front, tour, guard, jobLine, ringAir, ringView, deckView, sky, dock, opening, tv, hands, showing, ret, walk, map, deck, autoland, boom, replay, challenges, game, log, scenes, pads, guardSign, fd, airfield, fx, sound, perf];
+// the others are for a craft that is on its way. The mountains come after them all, for they keep the eye out of the ground wherever it
+// was put. The score of nerve (game) comes before the log, which begins a job with it on; the log and the challenges come before the start
+// points, whose starting again is another go at them while one is flown; and a job's line stands before anybody's but the guard's.
+export const FEATURES = [front, tour, guard, jobLine, ringAir, ringView, deckView, sky, dock, opening, tv, hands, showing, ret, walk, map, deck, autoland, boom, replay, challenges, game, log, scenes, pads, sea, range, guardSign, fd, airfield, fx, sound, perf];

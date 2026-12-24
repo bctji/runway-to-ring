@@ -20,7 +20,8 @@ enum {
     OC_SCENE_DECK = 8,        /* on a pad */
     OC_SCENE_ENTRY = 9,       /* coming home: the edge of the air, tail burnt, belly down */
     OC_SCENE_GLIDE = 10,      /* in line with 17C, high, the tank dry: a glide, and one try */
-    /* 11 is kept for the mountains and 12 for the sea: neither is built yet, and asked for they are refused */
+    OC_SCENE_RANGE = 11,      /* in the mouth of the Range's broad valley (orbit_range.h), low over its river, flying in */
+    OC_SCENE_GULF = 12,       /* low over the Gulf in late light, the platform ahead */
     OC_SCENE_STREETS = 13,    /* low over the edge of Dallas, in line with a street between its towers */
     OC_SCENE_COUNT
 };

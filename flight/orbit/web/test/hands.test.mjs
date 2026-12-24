@@ -8,7 +8,8 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { AUTO, Core } from '../src/core.js';
 import { bodyAxes, cross, dot, length, scale, sub, unit, add } from '../src/frames.js';
-import { Chase, HANDS, KEPT, SHAKES, SWITCHED, buffet, handsSay, handsStatus, stall, wantedHands } from '../src/hands-hud.js';
+import { Chase, HANDS, KEPT, SHAKES, SWITCHED, buffet, handsFor, handsSay, handsStatus, stall, wantedHands } from '../src/hands-hud.js';
+import { challengeOf } from '../src/challenges.js';
 import { SCENE } from '../src/scenes-cards.js';
 import { Coach } from '../src/tv-coach.js';
 import { TV_OUT, tvLines, tvState, tvStatus, wayInBody } from '../src/tv-hud.js';
@@ -21,7 +22,8 @@ const S = (o = {}) => ({ auto: AUTO.off, crashed: 0, onGround: 0, gear: 0, alt: 
 const HOLD = { throttle: 0.5, brake: 0 };
 
 test('the hands are free unless it is said otherwise, here or before; and calm on a phone until they are asked for', () => {
-  assert.equal(HANDS.calm, +header.match(/OC_HANDS_CALM = (\d)/)[1]);
+  assert.equal(HANDS.core, +header.match(/OC_HANDS_CALM = (\d)/)[1]);
+  assert.equal(HANDS.calm, +header.match(/OC_HANDS_EASY = (\d)/)[1]);
   assert.equal(HANDS.free, +header.match(/OC_HANDS_FREE = (\d)/)[1]);
   assert.equal(wantedHands('', null), HANDS.free);
   assert.equal(wantedHands('', null, true), HANDS.calm);
@@ -32,6 +34,10 @@ test('the hands are free unless it is said otherwise, here or before; and calm o
   assert.equal(wantedHands('?hands=what', 'nonsense'), HANDS.free);
   assert.notEqual(KEPT, 'runway-to-ring.guard');
   assert.ok(SWITCHED[HANDS.free] && SWITCHED[HANDS.calm]);
+  assert.equal(handsFor(HANDS.free, 'slalom'), HANDS.free);
+  assert.equal(handsFor(HANDS.free, 'glide'), HANDS.calm, 'the glide home on a dry tank is a landing');
+  assert.equal(handsFor(HANDS.free, 'glide', true), HANDS.free);
+  assert.ok(challengeOf('glide') && challengeOf('slalom'), 'the challenges are called something else now');
 });
 
 test('the words say what the stick does now: free, calm while the wheels are down, the wing gone', () => {
@@ -45,7 +51,7 @@ test('the words say what the stick does now: free, calm while the wheels are dow
   assert.match(gone.hint, /let go: the nose falls, and it flies again/);
   assert.match(handsStatus(T({ wing: 0 }), S({ tas: 20 }), { throttle: 1, brake: 0 }).line, /ON THE DRIVE ALONE/);
   // and nothing where another part has the words: a crew, the mode, the runway, space, calm hands asked for, a wreck
-  for (const [t, s] of [[T(), S({ auto: AUTO.crew })], [T({ on: 1, free: 0 }), S()], [T({ free: 0 }), S({ onGround: 1, gear: 1 })], [T({ free: 0 }), S({ alt: 4e5, airLaw: 0 })], [T({ hands: 0, free: 0 }), S()], [T(), S({ crashed: 1 })]]) {
+  for (const [t, s] of [[T(), S({ auto: AUTO.crew })], [T({ on: 1, free: 0 }), S()], [T({ free: 0 }), S({ onGround: 1, gear: 1 })], [T({ free: 0 }), S({ alt: 4e5, airLaw: 0 })], [T({ hands: 0, free: 0 }), S()], [T({ hands: 2, free: 0 }), S()], [T(), S({ crashed: 1 })]]) {
     assert.equal(handsStatus(t, s, HOLD), null, JSON.stringify(s));
   }
   for (const touch of [false, true]) for (const wing of [0, 1]) for (const shake of [0, 0.5]) for (const gear of [0, 1]) {
