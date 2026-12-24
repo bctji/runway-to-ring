@@ -149,6 +149,7 @@ struct Controls { double pitch, roll, yaw, throttle, tx, ty, tz; int gearDown; d
 #include "ring_air_state.h" // oc::RingAirState: ring_air.cpp's own
 #include "autoland_state.h" // oc::AutolandState: autoland.cpp's own
 #include "tv_state.h"       // oc::TvState: tv.cpp's own
+#include "hover_state.h"    // oc::HoverState: hover.cpp's own
 #include "show_state.h"     // oc::ShowState: show.cpp's own
 #include "boom_state.h"     // oc::BoomState: boom.cpp's own
 #include "ring_guard_state.h"   // oc::RingGuardState: ring_guard.cpp's own
@@ -189,6 +190,7 @@ struct State {
     RingAirState ringAir;
     AutolandState autoland;
     TvState tv;
+    HoverState hover;
     ShowState show;
     BoomState boom;
     GuardState guard;
@@ -368,6 +370,12 @@ void autolandHash(const State& s, unsigned& h);    // folds nothing in until it 
 // While it flies, the drive pushes where its bells point: tvDrive gives the push, N, and its moment about the centre of
 // mass, N m, in the body, for deriv's stages. When the mode ends with the craft past the stall, whoever is to fly next
 // waits while tvBack, true as long as it flies, brings it to level flight.
+bool hoverPilot(State& s, const Local& L, double* throttle);   // hover.cpp: a person's step while the hover has the craft
+void hoverLetGo(State& s, int why);
+bool hoverKeepsClear(const State& s);   // slow, carried by the drive, and minding the ground and the walls itself
+void hoverReset(State& s);
+void hoverWriteOut(const State& s);
+void hoverHash(const State& s, unsigned& h);   // folds nothing in while it is off
 void tvReset(State& s);
 void tvLeaves(State& s, const Local& L);   // whether a person is taking off, seen to each step they fly
 double tvTailLets(const State& s, const Local& L, double rate);   // of this nose-up rate, rad/s, what the tail has room for then
