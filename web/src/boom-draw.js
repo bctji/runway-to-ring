@@ -367,7 +367,7 @@ export class Blow {
           if (uLinear > 0.5) c = 0.6 * c / max(vec3(0.02), 1.0 - c);
           // overexposed for a moment, most in the middle and at the edges: what is dark stays dark, and is no fog
           c *= 1.0 + uBlind * (1.1 * blur * exp(-far * 1.3) + 0.55 * min(veil, 1.5) * smoothstep(0.7, 2.1, far));
-          c += uWhite * uBlind * blur * blur * 0.45 * exp(-far * far * 3.6);
+          c += uWhite * uBlind * pow(clamp(blur, 0.0, 1.0), 5.0) * 0.55 * exp(-far * far * 3.6);   // (for its first instant only: a little of it over a dark sky is a brown haze)
           c *= max(0.30, 1.0 + min(line, 0.0) * 0.8);
           c *= 1.0 + max(line, 0.0);
           // the flash: the picture is overexposed by it, which keeps its colours, and only its middle is white of its own (in light the
