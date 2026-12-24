@@ -318,7 +318,7 @@ export const deck = {
     const s = ctx.s, d = this.d;
     const auto = Math.round(s.auto), sas = Math.round(s.sas), phase = Math.round(d.phase);
     const show = !ctx.onApproach && s.crashed === 0 && d.pad >= 0 &&   // the autoland's own instrument is up (autoland-view.js)
-      ((auto === AUTO.deck && phase >= DECK_PH.wait) || (auto === AUTO.off && sas === SAS.deck && s.ringRange < WITHIN_M && d.height < 1500));
+      ((auto === AUTO.deck && phase >= DECK_PH.wait) || (auto === AUTO.off && sas === SAS.deck && d.onDeck < 0.5 && s.ringRange < WITHIN_M && d.height < 1500));   // parked on it, there is nothing to line up
     const w = window.innerWidth, h = window.innerHeight, dpr = Math.min(window.devicePixelRatio || 1, 2);
     if (!show) {
       if (this.drawn) { this.g.setTransform(1, 0, 0, 1, 0, 0); this.g.clearRect(0, 0, this.canvas.width, this.canvas.height); this.drawn = false; }
@@ -352,6 +352,6 @@ export const deck = {
 
   hud(ctx) { return this.approach(ctx) ? [] : deckLines(ctx.s, this.d, window.innerWidth < 560, this.lastCrew); },
 
-  status(ctx) { return this.approach(ctx) ? null : deckStatus(ctx.s, this.d, this.touch); },
+  status(ctx) { return this.approach(ctx) ? null : deckStatus(ctx.s, this.d, this.touch, Boolean(ctx.core.ringAir) && ctx.core.ringAir.open > 0.5); },
 };
 
