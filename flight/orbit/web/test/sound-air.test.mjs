@@ -1,4 +1,4 @@
-// The open Ring's air, heard: a craft comes down out of a vacuum into fifty metres of it. Stated as physics or as what the
+// The open Ring's air, heard: a craft comes down out of a vacuum into three hundred metres of it, thicker all the way. Stated as physics or as what the
 // ear should meet, against made-up readouts and against the core's own air (the WebAssembly build's; ORBIT_CORE names
 // another). handoff/RING_AIR_SPEC.md, 3.4 and 5.2, is the design. MIT.
 import { test } from 'node:test';
@@ -9,8 +9,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AUTO, Core, PH, RING } from '../src/core.js';
 import { AIR_TOP_M, airAt, airTable, sigmaIn } from '../src/ring-air.js';
-import { newMix, newInputs, mix, OUTSIDE } from '../src/sound-mix.js';
-import { BELLS, C_OPEN, GIVES_BACK, SKY_HZ, TOP_M, arcTo, bellArc, bellsStruck, carry, inBand, inRing, mirrors, plumeNote, plumeWidth, sunSpoke, throughRing, washAt } from '../src/sound-ring.js';
+import { LEVEL, newMix, newInputs, mix, OUTSIDE } from '../src/sound-mix.js';
+import { BELLS, BELL_WAYS, C_OPEN, GIVES_BACK, SKY_HZ, TOP_M, arcTo, bellArc, bellsStruck, carry, inBand, inRing, mirrors, plumeNote, plumeWidth, sunSpoke, throughRing, washAt } from '../src/sound-ring.js';
 import { fft } from '../src/sound-beds.js';
 import { OCTAVES, ROOMS, SKY_DB, airAbsorption, roomIR, sheetImages } from '../src/sound-rooms.js';
 import { Engine } from '../src/sound.js';
@@ -68,6 +68,17 @@ test('the roar comes in deep and climbs as the air closes round the plume', { sk
   assert.ok(plumeNote(airAt(core, 250).sigma) < 0.2 && plumeNote(airAt(core, 200).sigma) < 0.35 && last > 0.999, 'from two octaves and a half under its note to all of it');
 });
 
+test('the wind comes out of nothing: next to none under the top of the air, a thread at the fix, a rush where the wings carry; and its thin note is the speed\'s, a fifth of it over the edge\'s width', { skip }, async () => {
+  const core = await make(), at = (h, v, more = {}) => { const s = airAt(core, h).sigma; return run({ ...DOWN, outside: 0, rho: 1.225 * s, jetAir: s, tas: v, mach: v / C_OPEN, qbar: 0.5 * 1.225 * s * v * v, alpha: 10, ...more }); };
+  assert.equal(at(300, 80).wind + at(300, 80).edge + at(300, 80).windLow, 0);
+  let last = 0;
+  for (let h = 299; h >= 60; h -= 1) { const w = at(h, 80).wind; assert.ok(w > last && (last < 0.01 || w < 1.13 * last), `at ${h} m`); last = w; }   // at 4 m/s down: never faster than 4 dB a second
+  const loud = (h, v) => db(at(h, v).wind / LEVEL.wind);
+  assert.ok(loud(290, 80) < -36 && loud(200, 80) > -16 && loud(75, 55) > loud(200, 80) + 4, `${loud(290, 80).toFixed(0)}, ${loud(200, 80).toFixed(0)}, ${loud(75, 55).toFixed(0)} dB`);
+  for (const v of [20, 40, 80]) near(at(100, v).edgeHz, (0.2 * v) / 0.012, 1e-9);
+  assert.equal(at(100, 80, { open: 0 }).edge, 0, 'over the Earth it is lost in the rest');
+});
+
 test('the deck and the top of the air each send it back: longer ways by the images\' geometry, the sky\'s upside down', () => {
   const w = new Float64Array(4);
   // 20 m up, the ear 34 up and 70 off across the deck: by the deck, the straight line to the source's image under it
@@ -87,6 +98,20 @@ test('the deck and the top of the air each send it back: longer ways by the imag
   const m = run({ ...DOWN, rho: 1.225, jetAir: 1, earAir: 1, floorM: 17, floorGives: 0.7, skyM: 13, skyGives: -0.8 });
   near(m.floorDelay - m.outDelay, 17 / 340.294, 1e-9); near(m.skyOut / m.out, -0.8, 1e-12);
   assert.equal(run({ ...DOWN, open: 0, rho: 1.225, skyGives: -0.8 }).skyOut, 0);
+});
+
+test('in the instrument the deck\'s echo comes whole and the sky\'s through a filter that leaves the deepest notes; a bell far round the band comes also off the two rim walls', () => {
+  const { ac } = fakeAudio(), e = new Engine(ac);
+  const before = (key) => { const d = e.params.find((p, i) => e.keys[i] === key).owner; return ac.nodes.filter((n) => n.to.includes(d)); };
+  const corner = (key) => Math.min(...before(key).map((n) => (n.kind === 'filter' && n.type === 'lowpass' ? n.frequency.value : Infinity)));
+  assert.equal(corner('skyDelay'), SKY_HZ); assert.ok(corner('floorDelay') > 2 * SKY_HZ);
+  // a bell 2 km off: struck once, heard three times, each later and weaker by its longer way
+  const n = ac.nodes.length;
+  e.bell(1, 1, 2000, 0, 1);
+  const struck = ac.nodes.slice(n).filter((x) => x.kind === 'source').map((x) => x.at).sort((x, y) => x - y), walls = BELL_WAYS.slice(1).map((x) => (Math.hypot(2000, x) - 2000) / C_OPEN);
+  assert.equal(struck.length, 3); near(struck[0], 1 + 2000 / C_OPEN, 1e-9, 'straight');
+  walls.forEach((w, k) => near(struck[k + 1] - struck[0], w, 1e-9, 'off a wall'));
+  assert.ok(walls[0] > 0.4 && walls[1] < 1, 'half a second and nearly one behind it');
 });
 
 test('a sound in the open band falls as a point\'s does anywhere, for what goes up does not come back', () => {

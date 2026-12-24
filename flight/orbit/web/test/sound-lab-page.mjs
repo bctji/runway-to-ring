@@ -14,6 +14,7 @@ import { RING_AIR_OUT, WORLD, airAt } from '../src/ring-air.js';
 import { Conductor } from '../src/score-play.js';
 import { joinSound, leaveAll } from '../src/sound-bus.js';
 import { sound } from '../src/sound.js';
+import { LEVEL } from '../src/sound-mix.js';
 import { TV_OUT } from '../src/tv-hud.js';
 import { PLACE, WHERE, WalkCore } from '../src/walk-core.js';
 import { FS, loudnessCurve, measure } from './loudness.mjs';
@@ -37,7 +38,7 @@ async function freshCore() {
 
 // Play a moment and render it. spec: { moment (a name in MOMENTS), view ('chase', 'cockpit', 'from the Ring', 'deck'),
 // tier, seconds, volume, samples (give them back), args (the moment's own), deaf (fly it and leave the sound's part out), music (the score
-// too), warp (the clock's rate) }.
+// too), warp (the clock's rate), level (levels to try in place of sound-mix.js's LEVEL, by name: 0 to leave a voice out) }.
 // Gives { measures, curve, said, log, seconds, ms, hash (the flight's, at its end) }.
 export async function render(spec) {
   const moment = MOMENTS[spec.moment];
@@ -64,6 +65,8 @@ export async function render(spec) {
   const boom = moment.boom ? new BoomSound(ctx) : null;   // the sound barrier's own part, where the moment goes through it
   if (boom) { ctx.boom = boom; ctx.state.running = 1; }
   leaveAll();
+  const LEVELS = { ...LEVEL };
+  Object.assign(LEVEL, spec.level);
   if (spec.music) { let c = null; joinSound({ name: 'score', always: true, build: (bus) => { c = new Conductor(bus); if (spec.music === 'alone') c.alone = true; }, frame: (bus, x) => { c.frame(x, true); if (spec.moods && c.m.mood !== L.mood) { L.mood = c.m.mood; L.log(`${x.s.t.toFixed(1)} s: ${L.mood} ${c.m.amount.toFixed(2)}`); } } }); }
   try {
     sound.init(ctx);
@@ -102,6 +105,7 @@ export async function render(spec) {
     if (spec.samples) out.samples = channels.map(base64);
     return out;
   } finally {
+    Object.assign(LEVEL, LEVELS);
     globalThis.AudioContext = wasAC;
     globalThis.requestAnimationFrame = wasRAF;
   }
