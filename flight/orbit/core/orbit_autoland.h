@@ -115,8 +115,45 @@ enum {
     OC_AL_FD_ALONG,      /* m/s against the deck, as OC_DECK_ALONG, ACROSS, VERTICAL */
     OC_AL_FD_ACROSS,
     OC_AL_FD_VERTICAL,
+    /* who holds the craft up and who slows it, m/s2, of the step just flown, whoever flies, on the way in: the air on its wings and its
+       body and under its jets; the drive; the small thrusters. UP toward the Ring's axis: what the craft weighs there, but for what it
+       is speeding up by; BACK against its way over the floor */
+    OC_AL_UP_AIR,
+    OC_AL_UP_DRIVE,
+    OC_AL_UP_RCS,
+    OC_AL_BACK_AIR,
+    OC_AL_BACK_DRIVE,
+    OC_AL_BACK_RCS,
+    OC_AL_TURN_AIR,      /* 0 to 1: of the turning moment asked for, how much the surfaces give; the rest the thrusters and the swivel */
+    /* the way down, solved as it is flown (oc_autoland_way) */
+    OC_AL_SOLVE_N,       /* ways solved and taken up since it was asked for */
+    OC_AL_SOLVE_AGE,     /* s since the one it has was solved */
+    OC_AL_SOLVE_STATE,   /* OC_AL_SV_* */
+    OC_AL_SOLVE_MOVED,   /* m: the most it then changed, up or across, from the one before at the same time to go */
+    OC_AL_TOUCH_T,       /* s from now to the touch it foresees; 0: none */
+    OC_AL_TOUCH_S,       /* m from the pad's centre, + spinward, + toward the +axis */
+    OC_AL_TOUCH_C,
+    OC_AL_TOUCH_SINK,    /* m/s */
+    OC_AL_TOUCH_SPREAD,  /* m: a bound: of the Monte Carlo's touches none was further from where it had been foreseen */
     OC_AL_COUNT
 };
+enum { OC_AL_SV_NONE = 0, OC_AL_SV_SOLVED = 1, OC_AL_SV_HELD = 2 };   /* no way yet; as last solved; the last try found none that can be flown: the one before it is */
+
+/* The way down as it was last solved, the rest of it: OC_AL_WAY_NODES rows, evenly in time, of OC_AL_WAY_FIELDS each, the first where the
+   craft is now, the last the touch, or a wave-off's hover. While the craft is still on its way to the fix, the second is the fix. A row that is
+   not used has -1 for its time. */
+#define OC_AL_WAY_NODES 32
+enum {
+    OC_AL_WAY_T = 0,     /* s from now */
+    OC_AL_WAY_S,         /* m of the floor's arc to the pad, as OC_AL_TO_GO */
+    OC_AL_WAY_H,         /* m over the floor, the centre of mass */
+    OC_AL_WAY_C,         /* m across */
+    OC_AL_WAY_SPEED,     /* m/s over the floor */
+    OC_AL_WAY_PITCH,     /* degrees, the nose up from the floor */
+    OC_AL_WAY_FIELDS
+};
+const double* oc_autoland_way(void);
+int oc_autoland_way_len(void);   /* OC_AL_WAY_NODES * OC_AL_WAY_FIELDS */
 const double* oc_autoland_out(void);
 int oc_autoland_out_len(void);
 
