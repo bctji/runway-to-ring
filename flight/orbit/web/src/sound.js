@@ -68,7 +68,7 @@ const st = {
   stepAt: 0, stepSide: 1, sleep: 0, meter: null, scratch: null, warned: {},
   walking: false, ticked: false, canal: new Float64Array(2), liftOut: new Float64Array(2), ear: new Float64Array(3), bubbleDebt: 0,
   buses: new Map(),    // each joined voice's bus, by its name; null for one that failed
-  hot: 0, g: 1, dg: 0, passed: 0,        // the drive's bells, 0..1; the load factor and how fast it changes; s lived since the last frame
+  hot: 0, g: 1, dg: 0, passed: 0, idle: 0,        // the drive's bells, 0..1; the load factor and how fast it changes; s lived since the last frame; s of the page's since the core last stepped
   struck: NaN, rung: [],                 // the spoke the Sun stood over (bells), and which were struck
   wind: { hard: 0, breaths: 0, beats: 0 }, breathAt: 0, heartAt: 0,   // a walker's own breath and heart, and when the next is due
   saidTill: 0,          // the craft is speaking to its pilot until then
@@ -206,9 +206,13 @@ function setVolume(v) {
 function listen(ctx, owned) {
   const s = ctx.s, i = st.inputs, hands = ctx.input.hands;
   const dt = st.simT >= 0 ? s.t - st.simT : 0, lived = dt > 0 && dt <= 1;
+  // A page draws oftener than the core steps, which is every 20 ms: on a fast screen two frames of three have no step in them. On those what was
+  // worked out from the last step's difference stands; only after a quarter of a second without one does the clock stand still.
+  st.idle = dt === 0 && st.simT >= 0 ? st.idle + Math.max(0, ctx.dt || 0) : 0;
+  const idle = dt === 0 && st.simT >= 0 && st.idle < 0.25;
   airOf(s, st.air);
   i.thr = s.throttle;
-  i.thrRate = lived ? (s.throttle - st.thr) / dt : 0;
+  if (!idle) i.thrRate = lived ? (s.throttle - st.thr) / dt : 0;
   i.rho = st.air.rho; i.jetAir = NaN; i.earAir = NaN;
   i.sound = st.air.sound;
   i.tas = s.tas; i.mach = s.mach; i.qbar = s.qbar; i.alpha = s.alpha;
@@ -220,7 +224,7 @@ function listen(ctx, owned) {
   if (lived && s.onGround > 0.5) st.rolled += Math.max(0, held(s.tas)) * dt;
   // the brakes, from the speed lost along the runway
   const slowing = lived && s.onGround > 0.5 ? (st.tas - s.tas) / dt : 0;
-  st.decel = held(st.decel + (slowing - st.decel) * Math.min(1, lived ? dt / 0.25 : 1));
+  if (!idle) st.decel = held(st.decel + (slowing - st.decel) * Math.min(1, lived ? dt / 0.25 : 1));
   i.decel = st.decel;
   // the small thrusters: the pilot's hands or the crew's, and the craft's turning
   const pilot = Math.round(s.auto) === ctx.AUTO.off;
@@ -240,20 +244,20 @@ function listen(ctx, owned) {
       if (!Number.isFinite(st.acc[k])) st.acc[k] = 0;
     }
     st.w0.set(st.w1);
-  } else { i.att = 0; st.acc.fill(0); }
+  } else if (!idle) { i.att = 0; st.acc.fill(0); }
   st.q0.set(st.q1);
   st.haveQ = true;
   // the flight deck's swivel, where the deck's readouts are
   const nozzle = deck && Number.isFinite(deck.nozzle) ? deck.nozzle : 0;
   i.nozzle = nozzle;
-  i.nozzleRate = lived && Number.isFinite(st.nozzle) ? (nozzle - st.nozzle) / dt : 0;
+  if (!idle) i.nozzleRate = lived && Number.isFinite(st.nozzle) ? (nozzle - st.nozzle) / dt : 0;
   st.nozzle = nozzle;
   jetWork(st.acc[0], st.acc[1], jetBorne(s.throttle, nozzle), st.work);
   i.posts = st.work[0]; i.postsSide = st.work[1]; i.liftJet = st.work[2];
   // thrust vectoring: how far the plume is swung and how fast, and what the wing does past its smooth angle
   const tv = ctx.core.tv, gp = tv && Number.isFinite(tv.gimbalPitch) ? tv.gimbalPitch : 0, gy = tv && Number.isFinite(tv.gimbalYaw) ? tv.gimbalYaw : 0;
   const swung = lived ? Math.hypot(gp - st.gimbal[0], gy - st.gimbal[1]) / dt : 0;
-  st.gimbalRate = held(st.gimbalRate + (swung - st.gimbalRate) * Math.min(1, lived ? dt / 0.03 : 1));
+  if (!idle) st.gimbalRate = held(st.gimbalRate + (swung - st.gimbalRate) * Math.min(1, lived ? dt / 0.03 : 1));
   st.gimbal[0] = gp; st.gimbal[1] = gy;
   i.gimbal = Math.hypot(gp, gy);
   i.gimbalRate = s.throttle > 0.003 ? st.gimbalRate : 0;
@@ -344,7 +348,7 @@ function listen(ctx, owned) {
   i.lift = st.set.lift;
   i.car = 0; i.canal = 0; i.draught = 0;
   i.barrier = taken('transonic') || ctx.boom ? 0 : 1;
-  const g = handsOf(owned ? null : ctx.core.guard, piloted(ctx, i) && lived, st.hands);   // the guard's two, not the pilot's; a restart gives nothing back
+  const g = handsOf(owned ? null : ctx.core.guard, piloted(ctx, i), st.hands, dt < 0 || dt > 1);   // the guard's two, not the pilot's
   i.hands = g.level; i.handsLow = g.low; i.handsHigh = g.high;
   i.warp = owned ? 1 : ctx.state.running ?? ctx.state.warp;   // as it runs: a part of the page may hold the time back
   i.skipping = ctx.state.skipping ? 1 : 0;
@@ -380,7 +384,7 @@ function rightHand(s, view, arc) {
 // the approach's speed the drive is over it), onto the mix's inputs.
 function landFor(arc, y, h, right, breeze, i) {
   const now = st.ac.currentTime;
-  if (!(now - st.placeAt < 0.25) || now < st.placeAt) {
+  if (Number.isFinite(arc + y + h) && (!(now - st.placeAt < 0.25) || now < st.placeAt)) {   // a place that is no number for a moment: what was heard last
     st.placeAt = now;
     landHeard(LAND_PLAN, arc, y, Math.max(0, h), right, breeze, st.place);
   }

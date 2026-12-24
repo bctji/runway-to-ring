@@ -104,16 +104,17 @@ export function watchFor(watch, s, d, flying) {
 }
 
 // The guard's two notes: where they meet, Hz, and how far off each begins, a fifth. g: orbit_guard.h's readouts, or null; mem: what it was
-// handed back, { held }; out: { level: 0 to 1, low, high: Hz, said: 'caught', 'freed' or '' }. flying: a person has the controls.
+// handed back: { held, level: 0 to 1, low, high: Hz, said: 'caught', 'freed' or '' }. flying: a person has the controls. jumped: the flight's
+// time went back or on by more than a frame, to another start point, say: then nothing was taken or given back.
 export const MEET = 294, APART = 3 / 2;
 export function newHands() { return { held: false, level: 0, low: MEET / APART, high: MEET * APART, said: '' }; }
-export function handsOf(g, flying, mem, out = mem) {
+export function handsOf(g, flying, mem, jumped = false) {
   const held = Boolean(g && g.on > 0.5 && g.flying > 0.5), c = g && g.on > 0.5 && flying && !held ? Math.min(1, Math.max(0, num(g.close))) : 0;
-  out.level = c * c;
-  if (c > 0) { out.low = MEET * APART ** (c - 1); out.high = MEET * APART ** (1 - c); }   // let go of, they fade where they are
-  out.said = held === mem.held || !g ? '' : held ? 'caught' : flying ? 'freed' : '';
+  mem.level = c * c;
+  if (c > 0) { mem.low = MEET * APART ** (c - 1); mem.high = MEET * APART ** (1 - c); }   // let go of, they fade where they are
+  mem.said = held === mem.held || !g || jumped ? '' : held ? 'caught' : flying ? 'freed' : '';
   mem.held = held;
-  return out;
+  return mem;
 }
 
 // What each sounds like. A voice without words: a glottis's buzz shaped by two resonances, as a mouth shapes one, so

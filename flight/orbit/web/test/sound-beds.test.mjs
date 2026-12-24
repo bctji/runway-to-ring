@@ -2,7 +2,7 @@
 // without a seam, is the same every time, and is made a little at a time. Measured on the samples themselves. MIT.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { BEDS, BELL_HZ, BUFFET_HZ, Bakery, DRONE_HZ, PLACE_BEDS, ROAR_HZ, fft, makeBed, rng, shaped } from '../src/sound-beds.js';
 
 const near = (a, b, tol, what = '') => assert.ok(Math.abs(a - b) <= tol, `${what} ${a} is not ${b} within ${tol}`);
@@ -124,7 +124,9 @@ test('made between frames they are the same samples, each told to whoever waits 
 });
 
 test('no chance that is not seeded anywhere in the sound: a render is the same every time', () => {
-  for (const f of ['sound.js', 'sound-engine.js', 'sound-beds.js', 'sound-rooms.js', 'sound-mix.js', 'sound-ring.js', 'sound-land.js', 'sound-walk.js', 'sound-alerts.js']) {
+  const files = readdirSync(new URL('../src/', import.meta.url)).filter((f) => /^(sound|score).*\.js$/.test(f));
+  assert.ok(files.length > 12, files.join(', '));
+  for (const f of files) {
     assert.ok(!/Math\.random|Date\.now/.test(readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8')), f);
   }
 });

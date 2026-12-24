@@ -59,42 +59,93 @@ test('no chord twice running, the figure never in two bars together and always h
   for (const f of ['score.js', 'score-play.js', 'score-view.js']) assert.ok(!/Math\.random|Date\.now/.test(readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8')), f);
 });
 
-test('it steps back for what is loud', () => {
+test('it steps back for what is loud, and knows a glide from a dive', () => {
   assert.equal(room(0), 1); assert.ok(room(0.2) < 1 && room(0.5) < 0.11);
-  const at = (s, x = {}) => moodOf({ crashed: 0, onGround: 0, throttle: 0, alt: 5000, vs: 0, tas: 200, peri: -6e6, ringRange: 1e7, ...s }, { dock: null, deck: null, tv: null, walking: false, breath: 1, still: 0, flown: true, heat: 0, ...x }, {});
+  const at = (s, x = {}) => moodOf({ crashed: 0, onGround: 0, throttle: 0, alt: 5000, vs: 0, tas: 200, peri: -6e6, ringRange: 1e7, ...s }, { dock: null, deck: null, tv: null, air: null, walking: false, breath: 1, still: 0, flown: true, heat: 0, way: -1, climbing: false, sunk: 60, ...x }, {});
   assert.equal(at({ crashed: 1 }, { walking: true }).amount, 0);
-  assert.equal(at({ alt: 60000, throttle: 1, vs: 800 }, { tv: { on: 1 } }).amount, 0, 'thrust vectoring is its own show');
+  assert.equal(at({ alt: 60000, throttle: 1, vs: 800 }, { climbing: true, tv: { on: 1 } }).amount, 0, 'thrust vectoring is its own show');
   assert.ok(at({}, { walking: true }).amount === 1 && at({}, { walking: true, breath: 0.4 }).amount === 0, 'one\'s own breath, and nothing else');
-  assert.ok(at({ alt: 60000, vs: -100, tas: 6000 }, { heat: 1 }).amount < 0.3 && at({ alt: 90000, vs: -100, tas: 7600 }).amount > 0.9, 'an entry\'s fire');
+  assert.ok(at({ alt: 60000 }, { heat: 1 }).amount < 0.3 && at({ alt: 90000 }).amount > 0.9, 'an entry\'s fire');
+  assert.ok(at({}).mood === 'glide' && at({}).amount === 1 && at({}, { sunk: 5 }).amount === 0 && at({ throttle: 0.5 }).amount === 0, 'a dive, or a descent on the drive, is no glide');
 });
 
-test('through the crew\'s own flight: waiting on the brakes, silent from the first thrust until the air is thin, then the climb, and orbit at rest; near the Ring it hangs, and at the port it comes home', { skip }, async () => {
+// The conductor over the page's part and a real clock's worth of gains: what the score's own gain really is, by the falls and rises it was sent.
+function follow(c, ac) {
+  const g = c.player.out.gain, sent = [], send = g.setTargetAtTime.bind(g);
+  g.setTargetAtTime = (v, t, tau) => { sent.push([v, t, tau]); send(v, t, tau); };
+  return (t) => { let v = 0; sent.forEach(([to, from, tau], k) => { const end = Math.min(t, sent[k + 1] ? sent[k + 1][1] : Infinity); if (end > from) v = to + (v - to) * Math.exp(-(end - from) / tau); }); return v; };
+}
+
+test('through the crew\'s own flight: waiting on the brakes, silent from the first thrust until the air is thin, the climb until the drive stops, orbit at rest; near the Ring it hangs, and at the port it comes home', { skip }, async () => {
   const L = await stand({ view: 'cockpit' }), { ac } = fakeAudio(), bus = { ac, over: ac.createGain() }, c = new Conductor(bus), seen = [];
-  const look = () => { ac.currentTime += 0.5; L.frame(1 / 60); c.frame(L.ctx, true); const now = c.m.amount > 0.05 ? c.m.mood : 'none'; if (seen.at(-1)?.[0] !== now) seen.push([now, L.core.s.t, L.core.s.alt]); };
+  const look = () => { ac.currentTime += 0.5; L.frame(1 / 60); c.frame(L.ctx, true); const now = c.m.amount > 0.05 ? c.m.mood : 'none'; if (seen.at(-1)?.[0] !== now) seen.push([now, L.core.s.t, L.core.s.alt, L.core.s.throttle]); };
   for (let k = 0; k < 40000 && L.core.s.phase < 7 && L.core.s.t < 1500; k++) { L.core.step(20); look(); }
   L.orbit(); look();
+  for (let k = 0; k < 60; k++) { L.core.step(50); look(); }   // a minute's coast
   L.core.auto(AUTO.dock);
   for (let k = 0; k < 6000 && !(L.core.dock.docked > 0.5); k++) { L.core.step(50); look(); }
   look();
-  const names = seen.map(([m]) => m);
-  assert.deepEqual(names.slice(0, 3), ['wait', 'none', 'climb'], JSON.stringify(seen.slice(0, 5)));
+  assert.deepEqual(seen.map(([m]) => m), ['wait', 'none', 'climb', 'orbit', 'near', 'home'], JSON.stringify(seen));
   assert.ok(seen[1][1] < 25 && seen[2][2] > 18000 && seen[2][2] < 40000, `it comes up at ${(seen[2][2] / 1000).toFixed(0)} km`);
-  assert.ok(names.includes('near') && names.at(-1) === 'home', names.join());
+  assert.ok(seen[3][3] <= 0.02, `the climb gives way with the drive at ${seen[3][3]}`);
 });
 
-test('down to the open Ring\'s deck it says nothing, nor until the echo has gone; then it comes home', { skip }, async () => {
-  const L = await stand({ view: 'chase' }), { ac } = fakeAudio(), c = new Conductor({ ac, over: ac.createGain() }), d = L.core.deck;
-  L.core.m._oc_world(WORLD.open); assert.equal(L.core.m._oc_scene(SCENE.approach), 1); L.core.auto(AUTO.autoland);
+test('down into the open Ring\'s air it says nothing, over the pads or anywhere else round the wheel, nor until the echo has gone; then it comes home', { skip }, async () => {
+  const L = await stand({ view: 'chase' }), { ac } = fakeAudio(), c = new Conductor({ ac, over: ac.createGain() }), d = L.core.deck, air = L.core.ringAir;
+  L.core.m._oc_world(WORLD.open); assert.equal(L.core.m._oc_scene(SCENE.approach), 1); L.core.auto(AUTO.autoland); L.core.read();
+  assert.ok(Math.abs(d.sectorS) > 3000 && air.height < 260, 'from the fix, well short of the deck');
   let touch = NaN, first = NaN, over = 0;
   for (let k = 0; k < 9000 && !(L.core.s.t - touch > 20); k++) {
     L.core.step(5); ac.currentTime += 0.1; L.frame(1 / 60); c.frame(L.ctx, true);
-    if (d.onDeck < 0.5 && d.height < 75) over = Math.max(over, c.player.level);
+    if (air.sigma > 0 && d.onDeck < 0.5) over = Math.max(over, c.player.level);
     if (d.onDeck > 0.5 && Number.isNaN(touch)) touch = L.core.s.t;
     if (!Number.isNaN(touch) && c.player.level > 0.02 && Number.isNaN(first)) first = L.core.s.t;
   }
-  assert.equal(over, 0, 'over the deck');
-  assert.ok(first - touch > 7 && first - touch < 16, `${(first - touch).toFixed(1)} s after the touch`);
+  assert.equal(over, 0, 'in its air');
+  assert.ok(first - touch > 3.5 && first - touch < 9, `${(first - touch).toFixed(1)} s after the touch`);
   assert.equal(c.player.composer.chord === '' ? 'G' : c.player.composer.chord, 'G');
+  // over the towns on the wheel's other side, and up out of the air again
+  const m = { mood: 'none', amount: 0 }, s = { ...L.core.s, throttle: 0.3, onGround: 0, ringRange: 5000, alt: 5e5 }, at = (height, aside = 0) => moodOf(s, { ...c.x, deck: { ...d, onDeck: 0, sectorS: 14000 }, air: { ...air, height }, aside }, m).amount;
+  assert.ok(at(299) === 0 && at(100) === 0 && at(480) === 1 && at(100, 5000) === 1);
+});
+
+test('level flight by hand changes nothing: the sign of a drift of centimetres a second is not a climb or a glide', { skip }, async () => {
+  const L = await stand({ view: 'cockpit' }), { ac } = fakeAudio(), c = new Conductor({ ac, over: ac.createGain() }), seen = [];
+  L.until((s) => s.alt > 3500, 10); L.core.auto(AUTO.off);
+  for (const [alt, throttle] of [[3500, 0.4], [30000, 0.4], [30000, 0], [3500, 0]]) for (let k = 0; k < 600; k++) {
+    L.after = (core) => Object.assign(core.s, { alt, vs: 0.3 * Math.sin(k / 20), throttle, onGround: 0 });
+    ac.currentTime += 0.5; L.frame(1 / 60); c.frame(L.ctx, true);
+    const now = `${alt} ${throttle} ${c.m.mood} ${c.m.amount > 0}`; if (seen.at(-1) !== now) seen.push(now);
+  }
+  assert.equal(seen.length, 4, seen.join(', '));
+});
+
+test('for a word to the pilot, or the guard\'s hands, it is soon out of the way, and put off it goes at once; it comes back slowly', { skip }, async () => {
+  const L = await stand({ view: 'cockpit' }), { ac } = fakeAudio(), c = new Conductor({ ac, over: ac.createGain() }), level = follow(c, ac);
+  L.orbit();
+  let speaking = false, hands = 0, wanted = true;
+  const sound = { targets: null, get speaking() { return speaking; } }, ctx = { core: L.core, get s() { return L.core.s; }, walk: null, sound };
+  const run = (seconds) => { for (let k = 0; k < seconds * 60; k++) { ac.currentTime += 1 / 60; L.frame(1 / 60); sound.targets = { ...L.ctx.sound.targets, hands }; c.frame(ctx, wanted); } return level(ac.currentTime); };
+  const full = run(20), dB = (v) => 20 * Math.log10(v / full);
+  assert.ok(full > 0.7, `${full.toFixed(2)}`);
+  speaking = true; assert.ok(dB(run(0.4)) < -10, 'a word');
+  speaking = false; assert.ok(dB(run(0.5)) < -6 && dB(run(9)) > -1, 'and back');
+  hands = 0.15; assert.ok(dB(run(0.4)) < -10, 'the guard\'s');
+  hands = 0; run(9);
+  wanted = false; assert.ok(dB(run(1.5)) < -30, 'put off');
+});
+
+test('a new flight has the same music from its first bar; and from the port into the wheel no chord comes twice', () => {
+  const { ac } = fakeAudio(), told = [], targets = { roar: 0, wash: 0, out: 0, jetAboard: 0, wind: 0, buffet: 0, plasma: 0, skinAboard: 0, eyeWind: 0, hands: 0 };
+  const s = { t: 0, alt: 5e5, throttle: 0, vs: 0, tas: 7600, onGround: 0, crashed: 0, ringRange: 5000, peri: 5e5 }, core = { dock: { docked: 0 }, deck: null }, walker = { v: { on: false, core: { o: { breath: 1 } } } };
+  const c = new Conductor({ ac, over: ac.createGain() }), bar = c.player.bar.bind(c.player); c.player.bar = (t, b) => { told.push([b.chord, b.seconds, b.notes.length]); bar(t, b); };
+  const flight = () => { told.length = 0; for (let k = 0; k < 60 * 160; k++) { s.t = k / 60; core.dock.docked = s.t > 60 ? 1 : 0; walker.v.on = s.t > 64; ac.currentTime += 1 / 60; c.frame({ s, core, walk: walker, sound: { targets, speaking: false } }, true); } return structuredClone(told); };
+  const one = flight(), two = flight();
+  assert.ok(one.length > 8); assert.deepEqual(two, one);
+  one.forEach(([chord], k) => assert.ok(!k || chord !== one[k - 1][0], one.map(([x]) => x).join(' ')));
+  assert.ok(one.some(([chord], k) => chord === 'G' && k > 0), 'it comes home');
+  // and what has sounded is let go of
+  assert.ok(c.player.bars.length <= 3, `${c.player.bars.length} bars held`);
 });
 
 test('the player: bars one after another without a gap, let go when nothing is wanted, all in numbers; put off, it is silent', () => {
