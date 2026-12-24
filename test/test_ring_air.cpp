@@ -38,6 +38,7 @@
 // TEST: what_a_touchdown_takes
 // TEST: the_skin_is_no_sound_barrier
 // TEST: replays_in_the_ring_s_air
+// TEST: the_hold_low_down_keeps_its_tail_up
 // TEST: replays_by_hand
 // TEST: hash_covers_the_ring_air
 // TEST: the_wind_is_a_flow
@@ -1322,6 +1323,40 @@ void replaysInTheRingsAir() {
     std::printf("  %zu marks to the deck and a minute on it, parked in the skin at %d: the same\n", one.size(), parkedAt);
 }
 
+// Hovering a few metres up is where a hand first tries the hold, and a hand moves the stick from stop to stop. From 4 to 12 m over
+// the open floor, whichever way, held, thrown over the other way and let go, the craft leans no further than its tail and its
+// wingtips have room for: nothing touches, the height stays, and it still answers.
+void theHoldLowDownKeepsItsTailUp() {
+    double worst = 1e9, off = 0, slowest = 1e9, most = 0;
+    for (double h : {4.0, 5.0, 6.0, 7.2, 9.0, 12.0}) for (int way = 0; way < 16; ++way) {
+        if (!overTheRing(OC_WORLD_OPEN)) return;
+        placeOver(150, 40, h, 0, 0, 0, 0.8 * way);
+        oc_sas(OC_SAS_DECK);
+        oc_controls(0, 0, 0, 0.5, 0, 0, 0, 1, 0);
+        oc_step(200);
+        const double a = way * oc::PI / 8, p = -std::cos(a), r = std::sin(a);
+        double reached = 0;
+        for (int i = 0; i < 1400 && get(OC_CRASHED) == 0; ++i) {
+            const double k = i < 300 ? 1 : i < 700 ? -1 : 0;   // six seconds, eight the other way, and let go
+            oc_controls(k * p, k * r, 0, 0.5, 0, 0, 0, 1, 0);
+            oc_step(1);
+            if (i < 300) reached = std::hypot(dk(OC_DECK_ALONG), dk(OC_DECK_ACROSS));
+            off = std::fmax(off, std::fabs(dk(OC_DECK_HEIGHT) - h));
+            V3 turn;
+            const oc::Local L = oc::ringFloor(oc::g, oc::localOf(oc::g), &turn);
+            most = std::fmax(most, std::fmax(std::fabs(L.pitch), std::fabs(L.roll)) / DEG);
+            for (const V3 at : {V3{-17.8, 1.3, 1.05}, V3{-17.8, -1.3, 1.05}, V3{-14, 9, 0.6}, V3{-14, -9, 0.6}, V3{15.5, 0, 0.5}}) {
+                const double low = dk(OC_DECK_HEIGHT) + at.x * std::sin(L.pitch) - (at.y * std::sin(L.roll) + at.z * std::cos(L.roll)) * std::cos(L.pitch);
+                worst = std::fmin(worst, low);
+            }
+        }
+        slowest = std::fmin(slowest, reached);
+        CHECK(get(OC_CRASHED) == 0, "from %.1f m, the stick %.1f degrees round: struck %s, its height %.2f", h, a / DEG, hitName(hit()), dk(OC_DECK_HEIGHT));
+    }
+    std::printf("  96 throws of the stick from 4 to 12 m up: tail, wingtips and nose never under %.2f m, leaning to %.1f deg; off its height by %.2f m at most; at least %.1f m/s in six seconds\n", worst, most, off, slowest);
+    CHECK(worst > 0.8 && off < 2 && slowest > 3, "%.2f m, %.2f off, %.1f m/s", worst, off, slowest);
+}
+
 // A person's flight there replays too: in a wind, the hold with the stick here and there, down onto the floor, a roll along
 // it on the wheels with the pedals, off it on the wings and round in a bank, the controls changed each second as a tape
 // has them. In one call between changes, in pieces of seven steps, and taken up again from each quarter of it: the same.
@@ -1608,6 +1643,7 @@ const Test tests[] = {
     {"what_a_touchdown_takes", whatATouchdownTakes},
     {"the_skin_is_no_sound_barrier", theSkinIsNoSoundBarrier},
     {"replays_in_the_ring_s_air", replaysInTheRingsAir},
+    {"the_hold_low_down_keeps_its_tail_up", theHoldLowDownKeepsItsTailUp},
     {"replays_by_hand", replaysByHand},
     {"hash_covers_the_ring_air", hashCoversTheRingAir},
     {"the_wind_is_a_flow", theWindIsAFlow},
