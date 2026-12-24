@@ -78,7 +78,7 @@ export function landingCaption(s) {
     case AL_PH.depart: return ['Out into the wheel', 'A push out from the hub, 5 km over the floor. This Ring has no roof: between the bridges at its spokes\' ends the land lies open to the sky.'];
     case AL_PH.capture:
       if (s.g < 0.15) return ['Weightless', `The craft drifts out as the wheel turns past it, the floor going by at ${Math.abs(s.deckAlong).toFixed(0)} m/s. Out here everything falls together: only what the wheel carries round weighs anything.`];
-      return ['Joining the turn', `One long push brings it almost to the floor\'s own speed: ${Math.abs(s.deckAlong).toFixed(0)} m/s between them now. What goes round with the wheel is pressed to its floor: the craft weighs ${pull}.`];
+      return ['Joining the turn', `One long push almost matches the floor: ${Math.abs(s.deckAlong).toFixed(0)} m/s between them now. What goes round with the wheel is pressed to its floor: the craft weighs ${pull}.`];
     case AL_PH.final:
       if (s.alToGo > CUTS.wing) return ['The glide path', 'Three degrees down, as at an airport, and yet the pad is above you: the floor curves up ahead, and the way down curves up with it.'];
       if (s.alToGo > CUTS.pad) return ['Into the air', `The Ring\'s air thickens all the way down: ${air} of the floor\'s here${s.alWings > 0.9 ? `, and that is enough. The wings carry the whole craft, ${pull}, and the drive is still: it glides.` : s.alWings > 0.08 ? `. The wings feel it, and carry ${pc(s.alWings)} of the craft, ${pull}.` : `. The wings begin to feel it. The craft weighs ${pull}.`}`];
