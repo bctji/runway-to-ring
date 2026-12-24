@@ -218,12 +218,12 @@ for (const s of ['L', 'R']) for (let k = 0; k < DUCT.joints; k++) names.push(`du
 for (const g of ['N', 'L', 'R']) names.push(`leg${g}`, `piston${g}`, `wheel${g}`);
 for (const s of ['L', 'R']) names.push(`noseDoor${s}`, `innerDoor${s}`, `legDoor${s}`, `jetTop${s}`, `jetLow${s}`, `post${s}`);
 names.push('probe', 'probeDoor', 'pilot', 'stick', 'lever');
+export const BONES = names;   // whoever draws the craft elsewhere has these, by name and in this order (unreal/, handoff/)
 // The hull itself is seven pieces, which lie together as one until it breaks (fx-wreck.js, whose PARTS begin with them): the
-// middle is 'body'.
+// middle is 'body'. The page's own skeleton has a bone for each, after the moving parts'.
 export const CHUNKS = ['body', 'nose', 'wingL', 'wingR', 'tail', 'finL', 'finR'];
-names.push(...CHUNKS.slice(1));
-export const BONES = names;
-export const BONE = Object.fromEntries(names.map((n, i) => [n, i]));
+export const SKELETON = [...names, ...CHUNKS.slice(1)];
+export const BONE = Object.fromEntries(SKELETON.map((n, i) => [n, i]));
 
 // Where the doors hinge: z of the hinge and which way the leaf runs from it.
 export const DOORS = {
@@ -231,7 +231,6 @@ export const DOORS = {
   jetTop: { x: [5.45, 7.55], z: 0.74 }, jetLow: { x: [5.65, 7.3], z: 0.55 }, post: { x: [-6.55, -5.65], z: [4.15, 4.85] },
 };
 export const REST = {
-  wreck: null,   // or a matrix for each of a wreck's parts (fx-wreck.js): where they lie
   aboard: 0, stick: [0, 0], lever: 0,   // aboard: the eye is the pilot's, who is then not seen; the stick back and to the right, and the throttle, by share
   gear: 1, compress: [0, 0, 0], spin: [0, 0, 0], steer: 0, elevon: [0, 0, 0, 0], rudder: [0, 0], swivel: 0, gimbalPitch: 0, gimbalYaw: 0, gimbalRoll: 0, jet: 0, probe: 0,
 };
@@ -276,7 +275,7 @@ export function chunkAt(x, y, z, fin = false) {
 // And which of a wreck's parts carries each moving one: the legs, with the doors that hang open by them, and the ducts go for
 // themselves.
 const PARTS = [...CHUNKS, 'gearN', 'gearL', 'gearR', 'ductL', 'ductR'];
-const CARRIED = names.map((n) => {
+const CARRIED = SKELETON.map((n) => {
   if (CHUNKS.includes(n)) return CHUNKS.indexOf(n);
   const side = n.replace(/\d$/, '').slice(-1);
   return PARTS.indexOf(/^duct/.test(n) ? `duct${n[4]}` : /^(leg|piston|wheel)[NLR]$|^legDoor/.test(n) ? `gear${side}` : /^noseDoor/.test(n) ? 'gearN' : /^rudder/.test(n) ? `fin${side}` : /^probe|^pilot|^stick|^lever/.test(n) ? 'nose' : /^innerDoor|^jet/.test(n) ? 'body' : `wing${side}`);
@@ -320,5 +319,12 @@ export function pose(state) {
   set('lever', shift([0.26 * s.lever, 0, 0]));
   set('probe', shift([-2.85 * (1 - s.probe), 0, 0]));
   set('probeDoor', turn([15.32, 0.21, 0], Z, 1.9 * smooth(0, 0.35, s.probe)));
-  return s.wreck ? m.map((own, k) => times(s.wreck[CARRIED[k]], own)) : m;
+  return m;
+}
+
+// The same for the page's whole skeleton, the hull's pieces with it; wreck: a matrix for each of a wreck's parts (fx-wreck.js),
+// where they lie, or null while it is whole.
+export function poseAll(state, wreck = null) {
+  const m = [...pose(state), ...CHUNKS.slice(1).map(still)];
+  return wreck ? m.map((own, k) => times(wreck[CARRIED[k]], own)) : m;
 }

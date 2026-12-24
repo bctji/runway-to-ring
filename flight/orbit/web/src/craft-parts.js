@@ -502,16 +502,17 @@ function intoPieces(shape) {
   }
 }
 
-// Build it. detail: 0 to 2 (DETAIL). Returns { craft, glass }, two Shapes in the craft's own frame, the gear
-// drawn down, the drive straight, the doors shut, the probe out: the pose every bone is still in.
-export function buildCraft(detail = 1) {
+// Build it. detail: 0 to 2 (DETAIL); pieces: the hull given to a bone for each of the pieces it breaks into (craft-shape.js,
+// CHUNKS), for the page, which breaks it. Returns { craft, glass }, two Shapes in the craft's own frame, the gear drawn down, the
+// drive straight, the doors shut, the probe out: the pose every bone is still in.
+export function buildCraft(detail = 1, pieces = false) {
   const D = DETAIL[Math.max(0, Math.min(DETAIL.length - 1, detail))], craft = new Shape(), glass = new Shape();
   hull(craft, glass, D);
   drive(craft, D);
   gear(craft, D);
   cockpit(craft, D);
   fittings(craft, D);
-  intoPieces(craft);
+  if (pieces) intoPieces(craft);
   return { craft, glass };
 }
 export { SPAN, inset };
