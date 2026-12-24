@@ -51,7 +51,7 @@ can be run faster (`.` or TIME +), or **TO ORBIT** skips ahead. Take the control
 | drag, wheel | | look round the craft, zoom |
 | \\ | | START AT: ten places to begin; then a number, a click, or the arrows and Enter; C there: the challenges |
 | [ | | the last landing or docking again, from outside (REPLAY) |
-| ] | | the view alone: every panel put away (CLEAR VIEW); again, Esc or a click on the view brings them back |
+| ] | | the view alone: every panel put away, and the gates drawn in the air (CLEAR VIEW); again, Esc or a click on the view brings them back |
 | / | | STICKS: every stick, throttle, pedal and game pad connected, moving as you move it, and what does what |
 | H, Backspace | | help, which stops the flight while it is read; start again, at the start point last chosen |
 | N | | the map: the orbit, the Ring close to, the ground track; shift-N the next of them |
@@ -181,7 +181,7 @@ tried by made-up pilots who read what is on the screen and move what a hand move
 | `?challenge=` | what to do | what counts | a made-up pilot's |
 |---|---|---|---|
 | `dock` | from 300 m off, touch the port in its middle at 0.1 m/s | the touch 400, the middle 300, the time 300 (all of it within 240 s) | 991: 0.09 m/s, 2 cm off, 4:06 |
-| `path` | take the approach from the autoland at the fix and fly the glide path's gates down to the pad, on the display's cues | the path 600, the touch 400, as the display judges any approach (by place, not time) | 965: 17 gates of 17, never 0.8 of a dot off, 0.27 m/s |
+| `path` | take the approach from the autoland at the fix and fly the glide path's gates down to the pad, on the display's cues | the path 600, the touch 400, as the display judges any approach (by place, not time) | 965: 17 gates of 17, at most 0.8 of a dot off, 0.27 m/s |
 | `pad` | from over pad 2, the length of the deck to pad 3, and down in its middle | the middle 400, the sink 200, the drift 100, the time 300 (within 60 s) | 961: on its middle, 0.30 m/s, 1:16; 958 in the roofed Ring |
 | `glide` | 17C with the tank dry: down 300 to 600 m past the threshold, and stop on the runway | where 400, how softly 300, the line 200, the stop 100 | 972: 461 m, 0.5 m/s, turning from side to side to be rid of the height |
 | `slalom` | seven rings, 140 m across, from over Dallas to the runway's numbers | the rings 500, the time from the first 500 (all of it within 58 s) | all seven: 786 at 170 m/s, 880 at 200, 946 at 225, 999 at 250 and 2.3 g |
@@ -226,7 +226,8 @@ places, and two that go with the flight (BRAKES and TO ORBIT standing on the run
 flight waits while it is read, and a key pressed there does what it says. Every key that gives a command is on it, and
 every button on the phone's, which a test holds.
 
-Each promise was shown able to fail: the rules broken 30 ways, the built page 13, none unnoticed.
+Each promise was shown able to fail: the rules broken 30 ways, the built page 18. One of the page's went unnoticed, the title
+showing while a page loads whose address says where to begin; its test looks from the first moment now.
 
 ### Sticks, throttles, pedals and game pads
 
