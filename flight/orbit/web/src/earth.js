@@ -314,7 +314,13 @@ const SHARED = /* glsl */ `
 
 `;
 
+// TONED: where the picture goes straight to the canvas (low), the pass at a fraction of the size gives its light already by the camera's
+// curve and in the canvas's own coding, so that the curve, which is a good part of what the composite costs, is worked out at a
+// quarter of the pixels; the airglow's line, which only the composite has, is put through it there.
 const MAIN = /* glsl */ `
+  #if TONED && EARTH_PASS == 1
+    #include <tonemapping_pars_fragment>
+  #endif
   void main() {
     #if EARTH_PASS >= 2
       vec3 d = pixelRay();
@@ -327,7 +333,14 @@ const MAIN = /* glsl */ `
       float tHit = hitOf(d);
       vec4 c = textureLod(uLow, (gl_FragCoord.xy - uViewport.xy) / uViewport.zw, 0.0);   // bilinear; no mipmaps, and after a discard no derivatives to choose one by
       if (tHit > 0.0) c.a = 0.0;
-      else c.rgb += airglow(-uEarthC, d, dot(-uEarthC, d));
+      else {
+        vec3 glow = airglow(-uEarthC, d, dot(-uEarthC, d));
+        #if TONED
+          if (glow.r + glow.g > 1e-5) c.rgb += linearToOutputTexel(vec4(toneMapping(glow), 1.0)).rgb;
+        #else
+          c.rgb += glow;
+        #endif
+      }
       if (uDebug == 5) c = vec4(0.0, 0.0, 0.0, 0.0);   // what the band draws shows magenta; the rest black
     #else
       #if EARTH_PASS == 3
@@ -345,7 +358,10 @@ const MAIN = /* glsl */ `
       #endif
     #endif
     #if EARTH_PASS == 1
-      gl_FragColor = c;   // the pass at a fraction of the size: linear, its depth the composite's
+      gl_FragColor = c;   // the pass at a fraction of the size: linear but where TONED, its depth the composite's
+      #if TONED
+        gl_FragColor.rgb = sRGBTransferOETF(vec4(AgXToneMapping(c.rgb), 1.0)).rgb;
+      #endif
     #else
       if (tHit > 0.0) {
         float zv = max(tHit * dot(d, uCamFwd), uNear);
@@ -354,8 +370,10 @@ const MAIN = /* glsl */ `
         gl_FragDepth = 1.0;
       }
       gl_FragColor = c;
-      #include <tonemapping_fragment>
-      #include <colorspace_fragment>
+      #if EARTH_PASS != 2 || !TONED
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      #endif
     #endif
   }
 `;
@@ -421,8 +439,10 @@ export class Earth {
   // maskWidth: the land mask's width, texels (the tier's earth.mask, where quality is given);
   // siteUp: the start point, Earth-fixed; quality: a tier's settings (quality.js); software: drawn by the processor,
   // whose shaders are written for it (earth-ground.js, WHEN).
-  constructor({ maskWidth = 4096, siteUp = [1, 0, 0], quality = null, software = false } = {}) {
+  // agx: the picture goes through three.js's AgX, which may then be worked out ahead of the canvas (TONED).
+  constructor({ maskWidth = 4096, siteUp = [1, 0, 0], quality = null, software = false, agx = false } = {}) {
     this.software = software;
+    this.agx = agx;
     this.uniforms = {
       uInvProj: { value: new THREE.Matrix4() },
       uCamWorld: { value: new THREE.Matrix4() },
@@ -694,10 +714,10 @@ export class Earth {
     };
     for (const m of [this.material, this.composite, this.bandMaterial, this.low]) {
       const pass = m.defines.EARTH_PASS;
-      m.defines = { ...costs, EARTH_PASS: pass, SMOOTH_ONLY: pass === 1 ? 1 : 0 };
+      m.defines = { ...costs, EARTH_PASS: pass, SMOOTH_ONLY: pass === 1 ? 1 : 0, TONED: this.agx && quality.hdr === false ? 1 : 0 };
       m.needsUpdate = true;
     }
-    this.cumulus.setQuality(VERTEX, SHARED + CUMULUS_GLSL + CUMULUS_MAIN, { ...costs, EARTH_PASS: 4, SMOOTH_ONLY: 1 }, q.cumulusSteps, q.cumulusShare);
+    this.cumulus.setQuality(VERTEX, SHARED + CUMULUS_GLSL + CUMULUS_MAIN, { ...costs, EARTH_PASS: 4, SMOOTH_ONLY: 1, TONED: 0 }, q.cumulusSteps, q.cumulusShare);
     this.quality = q;
     this.setResolution(q.resolution ?? 1);
   }

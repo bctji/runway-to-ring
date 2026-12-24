@@ -138,7 +138,7 @@ async function main() {
   near.add(airport.group);
   const toEcef = threeToEcef(START.lat, START.lon);
   await maps;
-  const earth = new Earth({ siteUp, quality: quality.settings, software: !ahead });
+  const earth = new Earth({ siteUp, quality: quality.settings, software: !ahead, agx: renderer.toneMapping === THREE.AgXToneMapping });
   let stars = new Stars(quality.settings.stars);
   far.add(stars.points, earth.mesh);
 

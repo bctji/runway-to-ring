@@ -97,7 +97,7 @@ export const boom = {
   ahead(ctx) { return this.making.ahead(ctx); },
   things(ctx) { this.making.now(ctx); },
   *make(ctx) {
-    const steps = { low: 16, medium: 24, high: 36, ultra: 48 }[ctx.quality.name] || 16, fine = ctx.quality.name === 'low';
+    const steps = { low: 9, medium: 12, high: 20, ultra: 30 }[ctx.quality.name] || 9, fine = ctx.quality.name === 'low';
     const copy = new FrameCopy(), fronts = new Fronts(fine ? { rings: 34, around: 41 } : {}), ripple = new Ripple();
     yield;
     const vapour = new Vapour(steps);
