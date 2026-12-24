@@ -472,6 +472,8 @@ repository; `web/data/earth.js` and `web/data/country.js` carry each file's size
 | NASA MODIS, land cover type (MCD12Q1, the IGBP's classes, 2020) and monthly vegetation index (MOD13A3, 2021), as maps from NASA's Global Imagery Browse Services (GIBS), whose published colour maps turn each colour back into its class or its NDVI | a work of the US government. The LP DAAC, which holds both, has it that "MODIS data and products acquired through the LP DAAC have no restrictions on subsequent use, sale, or redistribution"; read on 2026-12-23 as Google Earth Engine's catalogue quotes it, the LP DAAC's own page being out of reach that day. GIBS asks for an acknowledgement: we acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS) | the land's cover, gathered into 12 kinds at 20 km a cell, and its greenness in the year's best month at 28 km in 16 steps: 156 KB |
 | NASA, *Blue Marble: Next Generation* (R. Stöckli and others, NASA's Earth Observatory, 2005), August 2004, from GIBS | NASA's: "NASA content – images, audio, video, and media files used in the rendition of 3-dimensional models, such as texture maps and polygon data in any format – generally are not subject to copyright in the United States", with leave for "computer graphical simulations and Internet Web pages" (nasa.gov, Images and Media Usage Guidelines) | not the picture: only how light, how red and how blue bare ground is, read where the cover says it is bare and averaged to three quarters of a degree: 73 KB. And, by eye, the range of tones forests, crops and deserts have in it |
 | Natural Earth 1:10m lakes, lakes of North America, rivers and lake centrelines, rivers of North America, roads and urban areas, from `nvkelso/natural-earth-vector` at `ca96624` | public domain (its `LICENSE.md`, as in the row above for its 1:50m land) | what lies within 300 km of KDFW, simplified: 33 lakes, 51 towns' outlines, 62 stretches of river and 336 of road: 47 KB |
+| G. B. Airy, "Tides and waves", *Encyclopaedia Metropolitana* (1845); G. G. Stokes, "On the theory of oscillatory waves", *Transactions of the Cambridge Philosophical Society* 8 (1847); M. S. Longuet-Higgins, "The effect of non-linearities on statistical distributions in the theory of sea waves", *Journal of Fluid Mechanics* 17 (1963) | textbook; the papers' methods | the Gulf's waves (`core/sea.cpp`): the speed deep water gives a wave's length, and what the second order adds to a sum of them, the crests sharpened and the troughs flattened. The waves themselves are chosen |
+| E. Bruneton, F. Neyret and N. Holzschuch, "Real-time realistic ocean lighting using seamless transitions from geometry to BRDF", *Computer Graphics Forum* 29(2), 2010 | the paper's method; none of its code | the idea that a wave too small for a pixel goes from the shape into the roughness, and the mean of what a rough sea mirrors (its fit to the mean Fresnel share); the working here is this project's (`web/src/sea-water.js`) |
 | E. Bruneton and F. Neyret, "Precomputed atmospheric scattering", *Computer Graphics Forum* 27(4), 2008; E. Bruneton, *Precomputed Atmospheric Scattering: a New Implementation* (2017) | the papers' method, and ozone's cross-section as physical data; the implementation's code (BSD-3-Clause) is not used | the layout of the transmittance table, by the distance to the air's top and to the horizon; ozone's absorption at 612, 549 and 464 nm against its value at 550 |
 | S. Hillaire, "A scalable and production ready sky and atmosphere rendering technique", *Computer Graphics Forum* 39(4), 2020 | the paper's method; no code read | the light scattered more than once as a table of second scatterings summed as a geometric series, and the sky from the eye as one small table a frame. Taking the ground's haze from the same table, its layout for eyes above the air, and keeping the phases out of it are ours |
 | W. M. Cornette and J. G. Shanks, "Physically reasonable analytic expression for the single-scattering phase function", *Applied Optics* 31(16), 1992 | the paper's formula | the haze's phase function |
@@ -591,6 +593,24 @@ and its README says so. The coastlines are real; the land's colours and the clou
 here is fit for navigation, and none of it describes a real vehicle.
 
 ---
+
+#### The Unreal plugin
+
+`flight/orbit/unreal` is ours, MIT: a plugin for Unreal Engine 5.8, a project to fly it in, their scripts and tests. No
+source, header, asset or generated file of Epic's is in it: none was opened for it. The engine is not on the machine it
+was written on. Its stand-ins for the engine's headers (`unreal/mock`) are this project's own, written from the
+documentation and from memory, and declare only what the plugin calls.
+
+| source | licence | what is taken |
+|---|---|---|
+| Epic Games, the documentation of Unreal Engine 5.8 at dev.epicgames.com, read on 2026-12-23 through a web reader; the pages are listed in `flight/orbit/handoff/SOURCES.md`, U1 to U8 | © Epic Games, read as documentation | the names of classes, functions, macros, configuration sections and console variables, their arguments, and what the pages say they do. No sample is copied. Each file names the pages it rests on |
+| Epic's forum, four threads: on `FPSemantics` in a module (`forums.unrealengine.com/t/debug-game-development/2668723`), and on the colour parameter of the engine's basic shapes' material (`.../simple-changing-of-base-color-for-static-mesh-material-from-c/25547`), and two on the sky (`.../new-sky-atmosphere-model-in-4-24/133086`, `.../skyatmosphere-and-world-rebasing/134939`) | © their authors | four facts: that a module may ask for precise floating point since 5.4; that the parameter is called `Color`; that what lies under the surface of the sky's planet gets no sunlight; and that a sky light sees the sky from where it stands |
+| the Khronos Group, *glTF 2.0*, the specification of the file format; ISO/IEC 15948, *Portable Network Graphics* | the formats, free to implement | the layout of a `.glb` file and of a PNG, written and read by code of our own (`tools/export-shapes.mjs`, `Private/Bridge/Glb.cpp`). The specification's page could not be opened on that day: from knowledge of the format |
+| the page's own craft and Ring (`flight/orbit/web/src/craft.js`, `ring.js`) | MIT, ours | their shapes and paint, exported by running them |
+| this project | — | the bridge, its tests, the plain shapes, which are made from the core's header, and everything else |
+
+The plugin claims nothing about any real vehicle, and is not affiliated with Epic Games. Unreal and Unreal Engine are
+Epic's trademarks.
 
 ## 2 · Third-party dependencies
 

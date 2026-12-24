@@ -34,6 +34,7 @@ V3 east{1, 0, 0}, north{0, 1, 0}, up{0, 0, 1};
 double (*hostHeight)(double, double, void*) = nullptr;   // the ground by the host, if it has hills
 void* hostWho = nullptr;
 double hostMost = 0;
+bool ownEarth = true;                    // whether what lies on the Earth is this one's: the towers, the trees, the Gulf; not a host's (oc_begin)
 bool field = false;                      // whether the start point is 17C, whose own ground treetops() knows
 
 // The page's rand3 (web/src/earth-noise.js): a hash of whole numbers to 0..1.
@@ -66,6 +67,8 @@ V3 earthFixed(V3 x, double t) {
 }
 
 void skylineReset(const Site& at) {
+    ownEarth = true;
+    seaHere(!hostHeight);
     east = at.e;
     north = at.n;
     up = at.u;
@@ -100,6 +103,8 @@ void skylineReset(const Site& at) {
         }
     }
 }
+
+void skylineNone() { townCount = towerCount = 0; field = false; ownEarth = false; seaHere(false); }
 
 int townAbout(V3 at, double within) {
     int found = -1;
@@ -201,6 +206,7 @@ void oc_ground_by(double (*height)(double, double, void*), void* who, double hig
     oc::hostHeight = height;
     oc::hostWho = who;
     oc::hostMost = height && highest > 0 ? highest : 0;
+    oc::seaHere(oc::ownEarth && !height);   // who gives the ground gives the sea
 }
 
 }

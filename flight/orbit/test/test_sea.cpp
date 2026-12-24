@@ -18,6 +18,7 @@
 #include "../core/orbit_return.h"
 #include "../core/orbit_scene.h"
 #include "../core/orbit_sea.h"
+#include "../core/orbit_skyline.h"
 #include "../core/orbit_tv.h"
 #include "../core/internal.h"
 #include "../core/sea.h"
@@ -272,6 +273,20 @@ void stillEverywhereElse() {
     double off = 0;   // it dies away toward the shore, and is gone at the beach
     for (int i = 0; i < 2000; ++i) off = std::fmax(off, std::fabs(oc_sea_level_at((OC_GULF_SHORE_M + i) * std::sin(OC_GULF_SHORE_DEG * D2R), (OC_GULF_SHORE_M + i) * std::cos(OC_GULF_SHORE_DEG * D2R), 1.7 * i)));
     CHECK(off == 0, "%.3f m at the beach", off);
+    // on a host's Earth, which has a ground of its own, there is no Gulf of this one's; and it is back with this Earth
+    const double lat = OC_GULF_LAT, lon = OC_GULF_LON;
+    const auto moves = [&] { double most = 0; for (int i = 0; i < 40; ++i) { most = std::fmax(most, std::fabs(oc_sea_at(lat, lon + 0.003 * i))); } return most; };
+    const double ours = moves();
+    oc_ground_by([](double, double, void*) { return 0.0; }, nullptr, 0);
+    const double hosts = moves();
+    oc_ground_by(nullptr, nullptr, 0);
+    const double again = moves();
+    oc_begin(lat, lon, 90, 300, 150, 9000);
+    const double begun = moves();
+    oc_reset(LAT, LON, HDG);
+    oc_step(500);
+    std::printf("  the highest wave of forty places: %.2f m; %.2f over a host's ground; %.2f once it is gone; %.2f in a flight begun on a host's Earth; %.2f after a reset\n", ours, hosts, again, begun, moves());
+    CHECK(ours > 0.5 && hosts == 0 && again == ours && begun == 0 && moves() == ours, "%.2f, %.2f, %.2f, %.2f", ours, hosts, again, begun);
     CHECK(oc_sea_out()[OC_SEA_NEAR] == 0 && oc_sea_out()[OC_SEA_HEIGHT] == 0 && std::fabs(oc_sea_out()[OC_SEA_OVER] - oc_out()[OC_ALT]) < 1e-6, "17C is in the sea");
 }
 

@@ -28,6 +28,18 @@ extern "C" {
 
 void oc_tv(int on);   /* the mode, for a pilot: kept until it is switched off or the flight starts again */
 
+/* FREE HANDS. What the stick asks for when a person flies by hand in the air, with no mode switched on.
+   Calm, which is how the core starts every flight, is an airliner's: the stick moves a pitch and a bank that are held, at 12 and
+   45 degrees a second, within 80 and 75 degrees. Free is a fighter's: the stick asks for the craft's own turning, as fast as its
+   surfaces and the wing's nine g allow, with no limit on any angle; let go, it stops turning and keeps what it has, a bank as a
+   turn in balance. It loops, rolls and flies on its back or its side; the pedals are a rudder. Nothing keeps it from the stall:
+   where the wing's lift ends the stick is heavy for a second, and held through that the nose goes on, on the drive's bells if the
+   throttle is open and not for long if it is shut. Low and slow with the wheels down, coming in to land or just off the runway,
+   and at the Ring and in space, free hands are the calm ones. Kept until it is set again or the flight starts again. */
+enum { OC_HANDS_CALM = 0, OC_HANDS_FREE = 1 };
+void oc_hands(int law);
+#define OC_HANDS_LOAD_DOWN_G 4.0   /* the most free hands push on the wing from above, with the stick forward */
+
 /* why the law is not flying although the mode is on */
 enum {
     OC_TV_NO_NONE = 0,
@@ -57,6 +69,10 @@ enum {
     OC_TV_SWIVEL_DEG,         /* the drive's swivel: 0 aft, up to 60 in this mode */
     OC_TV_HOVER,              /* 0 to 1: the throttle whose thrust is the craft's weight here */
     OC_TV_LOAD,               /* g: the air's push square to the wing, + from below */
+    OC_TV_HANDS,              /* OC_HANDS_*: the hands as they were set */
+    OC_TV_FREE,               /* 1 while free hands fly the craft: FLYING is 1 then too */
+    OC_TV_WING,               /* 0 to 1: how far the craft flies on its wing; under it, on the drive or not at all */
+    OC_TV_SHAKE,              /* 0 to 1: the buffet, from where the vortices begin to burst, by the air's push */
     OC_TV_COUNT
 };
 const double* oc_tv_out(void);
