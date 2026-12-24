@@ -79,6 +79,28 @@ test('over the Ring\'s deck: the gear on the plating once, and in the open Ring 
   }
 });
 
+test('down to the open Ring by the autoland, from the pilot\'s seat: the structure alone, a thread of wind out of nothing, the wings\' rush, the plume\'s voice over it, the deck\'s answer; each in its turn, over a minute', { skip }, async () => {
+  const L = await stand({ view: 'cockpit' }), d = L.core.deck;
+  start(L, SCENE.approach, WORLD.open);
+  L.core.auto(AUTO.autoland);
+  const when = {}, once = (k, on) => { if (on && !(k in when)) when[k] = { t: L.core.s.t, h: d.height }; };
+  let most = 0, mostAt = 0, was = null;
+  for (let k = 0; k < 400 * 60 && !(d.onDeck > 0.5); k++) {
+    L.frame();
+    const m = L.ctx.sound.targets, roar = m.roar * m.jetAboard, wash = m.wash * m.jetAboard;
+    if (L.core.ringAir.sigma === 0) assert.equal(m.wind + roar + wash, 0, `${d.height.toFixed(0)} m up, where there is no air`);
+    once('structure', m.vib > 0.02); once('thread', m.wind > 0.05); once('rush', m.wind > 0.13); once('plume', roar > m.wind); once('deck', wash > 0.1);
+    if (m.wind > most) { most = m.wind; mostAt = d.height; }
+    // nothing of the air's comes in with a bump: no frame is louder than the last by half a decibel, once it is loud enough to be heard at all
+    if (was) for (const [k2, v] of Object.entries({ wind: m.wind, roar })) if (was[k2] > 0.02) assert.ok(v < 1.06 * was[k2], `${k2} jumps at ${d.height.toFixed(0)} m`);
+    was = { wind: m.wind, roar };
+  }
+  const { structure, thread, rush, plume, deck } = when, told = JSON.stringify(when, (k, v) => (typeof v === 'number' ? Math.round(v) : v));
+  assert.ok(structure.t <= thread.t && thread.t < rush.t && rush.t < plume.t && plume.t < deck.t, told);
+  assert.ok(deck.t - structure.t > 50, `all in ${(deck.t - structure.t).toFixed(0)} s: ${told}`);
+  assert.ok(rush.h > 80 && mostAt > 40 && mostAt < 110 && L.ctx.sound.targets.wind < 0.03 * most, `the rush is greatest ${mostAt.toFixed(0)} m up, and over by the touch`);
+});
+
 test('the drive is heard from where it is, and what stands on the Ring\'s floor from its own side, from a camera and on foot', { skip }, async () => {
   const L = await stand({ view: 'chase' });
   L.until((s) => s.t > 20, 10);

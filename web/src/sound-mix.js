@@ -369,12 +369,13 @@ export function mix(i, out) {
   const qn = Math.min(1.3, q / Q_REF), stall = grounded ? 0 : Math.max(smooth(14, 28, Math.abs(num(i.alpha))), sat(num(i.burst)));
   const transonic = num(i.barrier) > 0.5 ? Math.exp(-(((mach - 1) / 0.12) ** 2)) * Math.min(1, q / 15000) : 0;
   const gearOut = !grounded && num(i.gear) > 0.5 ? Math.min(1, q / 6000) : 0;   // the legs in the stream
-  // (Down into the open Ring's air a craft comes out of minutes of silence, and an ear that has had nothing to hear hears a thread of wind that
-  // it would not notice elsewhere: there the least of it counts for more.)
-  const ears = open ? 0.3 : 0.72;
-  out.wind = LEVEL.wind * Math.min(1.1, Math.pow(qn, ears) * (1 - 0.35 * stall) + 0.16 * gearOut * (open ? 0.3 : 1));
+  // (Down into the open Ring's air a craft comes out of a long silence at a walking pace of dynamic pressure, a fiftieth of the ascent's at most.
+  // An ear that has had nothing to hear hears there what it would not notice elsewhere, so a little of it counts for eight times as much: still out of
+  // nothing at the top, then a thread, and a rush by the time the wings carry.)
+  const rush = Math.pow(qn, 0.72), windy = open ? (8 * rush) / (1 + 7 * rush) : rush;
+  out.wind = LEVEL.wind * Math.min(1.1, windy * (1 - 0.35 * stall) + 0.16 * gearOut);
   out.windRate = 0.5 + 0.85 * Math.min(1, tas / 330) + 0.25 * Math.min(1, mach / 4);
-  out.windLow = LEVEL.windLow * Math.min(1, 0.6 * Math.pow(qn, open ? 0.4 : 0.72) + 0.8 * transonic + 0.4 * gearOut);
+  out.windLow = LEVEL.windLow * Math.min(1, 0.6 * windy + 0.8 * transonic + 0.4 * gearOut);
   out.buffet = LEVEL.buffet * stall * Math.min(1, Math.pow(q / 8000, 0.45));
   out.buffetRate = clamp(tas / 100, 0.35, 2.2);
 
