@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AL_NO, AL_PH, AL_WO, AUTOLAND, DOT, STEPS, autolandCommand, autolandLines, autolandStatus, byHand, engagedText, keepHand, onApproach, padText, phaseLabel, phaseOf, refusedText, wavedText } from '../src/autoland-hud.js';
 import {
-  DECIDE_OUT, EYE, FIX_OUT, GATE, ROUND, SLOPE, approachEye, behindYoke, cockpitLook, deckNoon, gateCorners, gateList, leftToGo, overPad, padAngle, pathHeight, standEye, waysAt, wheelView,
+  DECIDE_OUT, EYE, FIX_OUT, GATE, ROUND, SLOPE, approachEye, behindYoke, bridgeOut, cockpitLook, deckNoon, driftAt, gateCorners, gateList, leftToGo, lensBy, overPad, padAngle, pathHeight, standEye, waysAt, wheelView,
 } from '../src/autoland-math.js';
 import { EVERY_M, Flown, LENS, PARTS, goText, lensFor, offCentre, offText, placePanel, readings, through } from '../src/autoland-score.js';
 import { AUTO, PH, RING, SAS } from '../src/core.js';
@@ -75,7 +75,7 @@ function screens() {
   return SIZES.map(({ name, W, H, at }) => { const panel = placePanel(W, H, at), lens = lensFor(H, panel.free); return { name, W, H, at, panel, lens, off: offCentre(W, H, panel.free, lens) }; });
 }
 function onScreen(e, p, { W, H, lens }) {
-  const f = unit(sub(e.target, e.eye)), right = unit(cross(f, e.up)), up = cross(right, f), d = sub(p, e.eye), z = dot(d, f), k = H / 2 / Math.tan(lens / 2 / R2D);
+  const f = unit(sub(e.target, e.eye)), right = unit(cross(f, e.up)), up = cross(right, f), d = sub(p, e.eye), z = dot(d, f), k = H / 2 / Math.tan(lensBy(lens, e.lens ?? 1) / 2 / R2D);
   return z <= 0 ? null : [W / 2 + (dot(d, right) / z) * k, H / 2 - (dot(d, up) / z) * k];
 }
 const eyeAt = (r, s, look) => approachEye({ place: r.place, velocity: r.velocity, pad: 1, toGo: r.autoland.toGo, aspect: s.W / s.H, off: s.off, room: s.off.room }, look);
@@ -175,6 +175,27 @@ test('the drag and the wheel turn the eye round the craft and bring it nearer', 
   near(length(sub(eyeAt(r, s, { ...look, dist: 140 }).eye, r.place)) / length(sub(home.eye, r.place)), 2, 1e-6, 'twice as far');
 });
 
+test('as the bridge goes over the lens opens and closes again, over the lake the eye leans out, and at the touch it is low and near', () => {
+  const s = screens()[0], out = bridgeOut(1), at = (t) => { const r = rehearse(t), e = eyeAt(r, s); return { ...r, e, toGo: r.autoland.toGo, from: sub(e.eye, r.place), v: waysAt(r.place) }; };
+  let widest = 0, where = 0, was = null;
+  for (let t = 0; t < LAND.hoverAt(); t += 0.1) {
+    const a = at(t);
+    if (a.e.lens > widest) { widest = a.e.lens; where = a.toGo; }
+    if (was) assert.ok(Math.abs(a.e.lens - was) < 0.02, `${t.toFixed(1)} s: the lens goes ${was.toFixed(3)} to ${a.e.lens.toFixed(3)} in a tenth of a second`);
+    was = a.e.lens;
+  }
+  assert.ok(widest > 1.2 && Math.abs(where - out) < 150, `widest ${widest.toFixed(2)} at ${where.toFixed(0)} m to go, the bridge at ${out.toFixed(0)}`);
+  assert.equal(at(1).e.lens, 1, 'the screen\'s own before it');
+  const side = (t) => { const a = at(t); return Math.atan2(Math.abs(dot(a.from, a.v.axis)), dot(a.from, a.v.spin)) * R2D; };   // off from straight behind
+  assert.ok(side(2) < 1 && side(30) > 6 && side(LAND.hoverAt()) > 30, `${[2, 30, LAND.hoverAt()].map((t) => side(t).toFixed(0))} degrees round`);
+  const touch = at(LAND.touchAt() + 0.5), low = RING.floor - Math.hypot(touch.e.eye[0], touch.e.eye[2]);
+  assert.ok(length(touch.from) < 54 && low > 3 && low < 4.2 && dot(touch.from, touch.v.axis) > 25, `${length(touch.from).toFixed(0)} m off, ${low.toFixed(1)} m up`);
+  // and then slowly round, by the flight's clock: begun gently, half a degree a second, for a minute
+  assert.equal(driftAt(-1), 0);
+  for (let x = 0; x < 70; x += 0.5) { const w = ((driftAt(x + 0.5) - driftAt(x)) * R2D) / 0.5; assert.ok(w >= 0 && w <= 0.5 + 1e-9, `${x} s: ${w} degrees a second`); }
+  assert.ok(driftAt(60) * R2D > 25 && driftAt(60) === driftAt(500));
+});
+
 test('from the deck the lens holds the craft at one size while it is far, and as it comes near has the pad in the picture too', () => {
   let last = null, both = 0;
   for (let t = 0; t < LAND.touchAt(); t += 1) {
@@ -261,19 +282,22 @@ test('the wheel\'s picture is to scale and holds the craft and the pad all the w
 
 // ---- the instrument's readings -----------------------------------------------------------------------------------------------------
 
-test('the instrument reads what the readouts say: the pull grows to one g, the air is nothing until 50 m and then counts up', () => {
-  let pull = 0;
-  const sigmaAt = (h) => Math.max(0, 1 - h / 50);   // any air that thins to nothing at its top: the core's is held in contracts.test.mjs
+test('the instrument reads what the readouts say: the pull grows to one g, and the air from next to nothing at the fix to all of it', () => {
+  let pull = 0, air = 0;
+  const sigmaAt = (h) => Math.max(0, 1 - h / AIR_TOP_M) ** 3;   // any air that thins to nothing at its top: the core's is held in contracts.test.mjs
   for (let t = 0; t < LAND.touchAt(); t += 1) {
     const r = rehearse(t, { sigmaAt }), x = readings({ ...S, ...r.flight }, r.autoland, r.ringAir);
-    assert.ok(x.pull.value >= pull - 1e-3, 'it only grows');
-    pull = x.pull.value;
-    if (r.autoland.height >= AIR_TOP_M) { assert.equal(x.air.sigma, 0); assert.equal(x.air.text, '0'); assert.match(x.air.under, /^(begins \d+ m below|at the wheels)$/); }
-    else { assert.ok(x.air.sigma > 0); assert.match(x.air.under, /kPa$/); }
+    assert.ok(x.pull.value >= pull - 1e-3 && x.air.sigma >= air - 1e-9, 'both only grow');
+    [pull, air] = [x.pull.value, x.air.sigma];
+    assert.match(x.air.under, /kPa$/);
     assert.ok(x.gate.ok && x.speed.ok, 'on the path');
     const f = through(r.autoland.phase, r.autoland);
     assert.ok(f >= 0 && f <= 1);
   }
+  assert.ok(air > 0.9, 'all but all of it at the touch');
+  const over = readings(S, { ...A, phase: AL_PH.capture, height: AIR_TOP_M + 103 }, OPEN);
+  assert.equal(over.air.text, '0');
+  assert.equal(over.air.under, 'begins 100 m below', 'its wheels are three metres under it');
   near(pull, 1, 0.01, 'at the touch');
   const x = readings({ ...S, prop: 3000 }, { ...A, phase: AL_PH.final, gs: 7.2, loc: -12, speed: 61, speedRef: 55, propNeed: 1200, propUsed: 800 }, OPEN);
   assert.equal(x.off, '7.2 m high  12 m right');       // toward -axis: the right wing's side, the nose against the spin

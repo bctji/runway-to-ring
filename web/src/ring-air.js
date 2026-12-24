@@ -76,7 +76,7 @@ export const windSeen = ({ along, across }) => ({ speed: Math.hypot(along, acros
 
 export function windText(i, open) {
   if (!open) return 'The roofed Ring\'s deck is in vacuum: a wind wants the open Ring (OPEN RING, from 8 km off)';
-  return ['Calm over the Ring\'s floor', 'A breeze over the Ring\'s floor, a few metres a second, and it wanders. Over 50 m there is none',
+  return ['Calm over the Ring\'s floor', 'A breeze over the Ring\'s floor, a few metres a second, and it wanders',
     'A fresh wind over the Ring\'s floor. The last of the way in is in it', 'A strong wind over the Ring\'s floor, and gusts to match: the last of the way in is in it'][i];
 }
 

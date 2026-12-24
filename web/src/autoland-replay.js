@@ -4,7 +4,7 @@
 // nothing here is flown twice. autoland-view.js runs it. MIT.
 
 import { AL_PH } from './autoland-hud.js';
-import { FIX_OUT, gateList, overPad, padAngle, pathHeight, ringFrame, standEye, waysAt } from './autoland-math.js';
+import { FIX_OUT, bridgeOut, gateList, overPad, pathHeight, ringFrame, standEye, waysAt } from './autoland-math.js';
 import { RING } from './core.js';
 import { add, cross, dot, length, scale, sub, unit } from './frames.js';
 
@@ -104,13 +104,6 @@ const lens = (away, fills, long, wide) => clamp((2 * Math.atan((9 * fills) / Mat
 // A camera's lens on a screen of this shape (width over height): wider up and down on a phone held upright, or a craft that
 // fills a wide picture would be cut off at both ends.
 export const lensOn = (fov, aspect) => Math.min(Math.max(fov, 84), (2 * Math.atan(Math.tan((fov * D2R) / 2) * Math.max(1, 1.45 / aspect) ** 0.75)) / D2R);
-
-// Where the open Ring's bridge on the way in stands: m of floor from the pad. The pads are between two spokes, and the craft
-// comes from spinward, under the next one's yoke.
-export function bridgeOut(pad) {
-  const step = (2 * Math.PI) / RING.spokes, a = padAngle(pad), next = Math.ceil(a / step - 1e-9) * step;
-  return (next - a) * R;
-}
 
 // Under the bridge's near edge, well to one side: the craft comes in from far down the wheel, passes below and goes on to the
 // pad. (From near the line over it the eye would have to spin on its heel.)

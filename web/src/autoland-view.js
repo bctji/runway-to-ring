@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { AUTO, RING } from './core.js';
 import { AL_PH, AUTOLAND_OUT, autolandCommand, autolandLines, autolandStatus, byHand, engagedText, fmtTime, keepHand, onApproach, padText, phaseOf, refusedText, wavedText } from './autoland-hud.js';
-import { FIX_OUT, approachEye, aside, behindYoke, cockpitLook, overPad, padAngle, ringFrame, smooth, standEye, velocityOver, waysAt } from './autoland-math.js';
+import { FIX_OUT, approachEye, aside, behindYoke, cockpitLook, driftAt, lensBy, overPad, padAngle, ringFrame, smooth, standEye, velocityOver, waysAt } from './autoland-math.js';
 import { Film } from './autoland-film.js';
 import { PANEL_CSS, Panel } from './autoland-panel.js';
 import { SkyPath } from './autoland-path.js';
@@ -177,7 +177,7 @@ export const autoland = {
     if (this.film.on) { this.again(ctx); return; }
     const s = ctx.s, al = this.o, d = ctx.core.deck, dt = ctx.dt, phase = phaseOf(s, al), hand = byHand(s, al), flying = onApproach(s, al), watching = this.watching(ctx);
     if (phase !== this.seen.phase) {
-      if (phase === AL_PH.waveoff) ctx.say(`Waved off: ${wavedText(al.waved) || 'off the approach'}. It stops over the air, and takes the pad from there`);
+      if (phase === AL_PH.waveoff) ctx.say(`Waved off: ${wavedText(al.waved) || 'off the approach'}. It stops high over the pad, and goes down from there`);
       this.seen.phase = phase;
     }
     this.judge(ctx, { flying, hand });
@@ -284,7 +284,12 @@ export const autoland = {
     if (this.share === 0 || sky.telescope || s.crashed > 0) return null;
     const share = smooth(0, 1, this.share), off = this.settle(ctx.dt), site = (e) => ({ eye: F.point(e.eye), target: F.point(e.target), up: F.fromRing(e.up) });
     const seen = (pose, lens) => { this.lens = lens; return { ...pose, fov: lens }; };
-    if (view === 'chase') return seen(between(base, site(approachEye({ place, velocity, pad, toGo: al.toGo, aspect: ctx.camera.aspect, off, room: off.room }, look)), share), LENS.own + (off.lens - LENS.own) * share);
+    if (view === 'chase') {
+      const down = Math.round(al.phase) === AL_PH.landed && ctx.core.deck.tdT > 0, dragged = Math.abs(look.az) > 1e-3 || Math.abs(look.el - 0.2) > 1e-3;
+      if (!down) this.drift = 0; else if (!dragged) this.drift = driftAt(s.t - ctx.core.deck.tdT);   // round the craft on its pad, by the flight's clock; a hand on the view, and it stays there
+      const e = approachEye({ place, velocity, pad, toGo: al.toGo, aspect: ctx.camera.aspect, off, room: off.room, drift: this.drift }, look);
+      return seen(between(base, site(e), share), lensBy(LENS.own + (off.lens - LENS.own) * share, 1 + (e.lens - 1) * share));
+    }
     if (view === 'from the Ring') { const e = standEye({ place, pad, off: this.placed.share }, look); return seen(site(e), e.fov); }
     if (view !== 'cockpit' || Math.abs(look.az) > 0.02) return null;   // the cockpit, looking where the pilot has not turned it
     const up = scale(axes.down, -1), way = aside(cockpitLook(axes.fwd, up, unit(sub(F.point(overPad(pad, 0, 0)), base.eye)), al.toGo), up, off);

@@ -86,22 +86,35 @@ export function velocityOver(p, d) {
 // the page's readouts, and over the pad sinks to a few metres over the deck, to watch the legs meet it. Worked out from where
 // the craft is and nothing else, so that it is the same at any frame rate; look (the drag and the wheel, input.js) turns it
 // round the craft.
-export const EYE = { back: 78, rise: 15, near: 66, high: 13, low: 5, swing: 38 * D2R, share: 0.42, most: 16 * D2R, coming: 5 * D2R, craft: 7.5 * D2R };
+// On the way it does what makes the most of what goes by, all of it by place: as the bridge comes over the lens opens and the eye drops a
+// little, so that the beam goes by overhead; over the lake it draws in and leans out to one side, where the wings, the plume and what
+// the air does to them are seen; and at the touch it is low and near by a longer lens, and afterwards goes slowly round.
+export const EYE = {
+  back: 78, rise: 15, lake: 64, near: 52, high: 13, low: 3.6, lean: 15 * D2R, swing: 36 * D2R, share: 0.42, most: 16 * D2R, coming: 5 * D2R, craft: 7.5 * D2R,
+  bridge: { before: 460, after: 120, wide: 1.26, drop: 0.055 }, touch: 0.84, drift: 0.5 * D2R, driftFor: 60,
+};
+
+// How far round the eye has gone since the touch, rad: half a degree a second for a minute, begun gently; back toward the tail, which is
+// the way the deck's trucks leave open (ring-deck-crew.js).
+export const driftAt = (since) => { const x = clamp(since, 0, EYE.driftFor); return EYE.drift * (x - 3 * (1 - Math.exp(-x / 3))); };
 
 // place, velocity: the craft's, in the Ring's frame; pad: the pad's number; toGo: m of floor to it; aspect: the picture's, a
 // narrow one swinging less. off: { right, up }, the angles from the picture's middle to the middle of what is free of panels,
 // where the craft and the pad are to be, room: half the height of what is free, as an angle: where it is too low for both, the
-// craft is the one kept in it, whole. Returns the eye, a point to look at and the up, all in the Ring's frame.
-export function approachEye({ place, velocity, pad, toGo, aspect = 1.6, off = { right: 0, up: 0 }, room = 1 }, look = { az: 0, el: 0.2, dist: 70 }) {
+// craft is the one kept in it, whole. drift: how far round it has gone since the touch, rad. Returns the eye, a point to look at
+// and the up, all in the Ring's frame, and lens: how much wider or longer than the screen's own its lens is, as a share of its picture.
+export function approachEye({ place, velocity, pad, toGo, aspect = 1.6, off = { right: 0, up: 0 }, room = 1, drift = 0 }, look = { az: 0, el: 0.2, dist: 70 }) {
   const v = waysAt(place), height = R - Math.hypot(place[0], place[2]);
   // the way it is going, over the wheel; near a hover, the way it came: against the spin
   const going = add(velocity, scale(v.spin, -25)), level = sub(going, scale(v.up, dot(going, v.up)));
   const ahead = unit(length(level) > 1 ? level : scale(v.spin, -1)), wide = cross(ahead, v.up);
   const near = 1 - smooth(160, 720, Math.abs(toGo)), down = near * (1 - smooth(DECK.gate - 2, DECK.hover + 4, height));   // 0 on the path, 1 by the pad; and down on it
-  const az = look.az - EYE.swing * near * clamp(aspect / 1.3, 0.55, 1), zoom = clamp(look.dist / 70, 0.36, 12);
-  const dist = mix(Math.hypot(EYE.back, EYE.rise), EYE.near, near) * zoom;
+  const side = clamp(aspect / 1.3, 0.55, 1), lake = height < 1000 ? smooth(2350, 1150, toGo) * (1 - near) : 0, b = EYE.bridge, past = bridgeOut(pad < 0 ? 1 : pad) - toGo;
+  const beam = height < 300 ? smooth(-b.before, -b.before * 0.25, past) * (1 - smooth(b.after * 0.1, b.after * 1.9, past)) : 0;
+  const az = look.az - (EYE.lean * lake + EYE.swing * near) * side + drift, zoom = clamp(look.dist / 70, 0.36, 12);
+  const dist = mix(mix(Math.hypot(EYE.back, EYE.rise), EYE.lake, lake), EYE.near, near) * zoom;
   // over the craft by an angle: the path's, a little more as it swings out; and low over the deck at the end
-  const over = Math.atan2(EYE.rise, EYE.back) + 0.05 * near, low = Math.asin(clamp((EYE.low - height) / dist, -0.9, 0.9));
+  const over = Math.atan2(EYE.rise, EYE.back) + 0.05 * near - b.drop * beam, low = Math.asin(clamp((EYE.low - height) / dist, -0.9, 0.9));
   const el = clamp(mix(over, low, down) + (look.el - 0.2), -1.3, 1.45);
   const back = sub(scale(wide, Math.sin(az)), scale(ahead, Math.cos(az)));
   let eye = add(place, add(scale(back, dist * Math.cos(el)), scale(v.up, dist * Math.sin(el))));
@@ -115,8 +128,10 @@ export function approachEye({ place, velocity, pad, toGo, aspect = 1.6, off = { 
   const most = Math.max(0, Math.min(mix(EYE.most, EYE.coming, coming), room - EYE.craft));
   const share = Math.min(EYE.share, most / Math.max(apart, 1e-6)) * smooth(0.2, 0.9, Math.cos(look.az)) * (1 - smooth(1.4, 2.2, apart));
   const way = aside(unit(add(scale(toCraft, 1 - share), scale(toPad, share))), v.up, off);
-  return { eye, target: add(eye, scale(way, 100)), up: v.up, ahead, near, down };
+  return { eye, target: add(eye, scale(way, 100)), up: v.up, ahead, near, down, lens: mix(1, b.wide, beam) * mix(1, EYE.touch, down) };
 }
+// A lens of fov degrees made wider or longer by k: k times as much in the picture's height.
+export const lensBy = (fov, k) => (k === 1 ? fov : 2 * Math.atan(Math.tan((fov * D2R) / 2) * k) / D2R);
 
 // The way the picture's middle is to look, for mid to lie in the middle of what is free of panels: off's angles from it.
 export function aside(mid, up, off) {
@@ -148,6 +163,13 @@ export function cockpitLook(fwd, up, toPad, toGo) {
   const under = Math.atan2(-dot(toPad, up), dot(toPad, fwd));                               // the pad, under the nose
   const want = clamp(under - 6 * D2R, rest, NECK.most), a = mix(rest, want, 1 - smooth(150, 900, Math.abs(toGo)));
   return add(scale(fwd, Math.cos(a)), scale(up, -Math.sin(a)));
+}
+
+// Where the open Ring's bridge on the way in stands: m of floor from the pad. The pads are between two spokes, and the craft
+// comes from spinward, under the next one's yoke.
+export function bridgeOut(pad) {
+  const turn = (2 * Math.PI) / RING.spokes, a = padAngle(pad), next = Math.ceil(a / turn - 1e-9) * turn;
+  return (next - a) * R;
 }
 
 // Whether one of the open Ring's yokes, the bridges across the band at its spokes' ends, stands between two points of the

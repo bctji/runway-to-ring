@@ -117,6 +117,13 @@ test('a person on the page\'s cues, on the keys, flies it from the fix down to t
   t.diagnostic(`down at ${d.tdSink.toFixed(2)} m/s, ${d.tdOff.toFixed(2)} m from the centre; scored ${r.score}, ${r.gates.clean} of ${r.gates.flown} gates: ${r.say}`);
 });
 
+// The core stepped until something is so, for ten minutes of flight at the most: a flight gone another way is a failure that says so.
+async function until(core, so, what) {
+  const t0 = core.s.t;
+  while (!so() && core.s.t - t0 < 600 && !core.s.crashed) core.step(10);
+  assert.ok(so(), `${what}: after ${(core.s.t - t0).toFixed(0)} s the autoland is at phase ${core.autoland.phase}, ${core.autoland.toGo.toFixed(0)} m to go, auto ${core.s.auto}, refused ${core.autoland.refused}`);
+}
+
 test('handed back part of the way down, the autoland takes it from there; asked again on the way in it changes pads, and on the final waves off', { skip: why }, async (t) => {
   const { core, al, d, none } = await engaged();
   if (none || typeof core.m._oc_autoland_pad !== 'function') { t.skip(NONE); return; }
@@ -125,7 +132,7 @@ test('handed back part of the way down, the autoland takes it from there; asked 
   assert.equal(core.m._oc_autoland_pad(next), next);
   while (Math.round(al.phase) !== AL_PH.final && core.s.t < 4000 && !core.s.crashed) core.step(10);
   assert.equal(Math.round(al.pad), next, 'to the pad asked for');
-  while (al.toGo > 2600) core.step(10);
+  await until(core, () => al.toGo <= 2600, 'on the final to 2.6 km');
   core.auto(AUTO.off);
   core.sas(SAS.deck);
   const hands = person(core);
@@ -133,7 +140,7 @@ test('handed back part of the way down, the autoland takes it from there; asked 
   core.auto(AUTO.autoland);
   assert.equal(core.s.auto, AUTO.autoland, `refused ${al.refused}`);
   assert.equal(Math.round(al.phase), AL_PH.final, 'on the path from there');
-  while (al.toGo > 1500) core.step(10);
+  await until(core, () => al.toGo <= 1500, 'on down to 1.5 km');
   assert.equal(core.m._oc_autoland_waveoff(), 1);
   core.read();
   assert.equal(Math.round(al.phase), AL_PH.waveoff);
