@@ -361,7 +361,7 @@ const MAIN = /* glsl */ `
 const FRAGMENT = SHARED + MAIN;
 
 const DEFAULT = { mask: 4096, cities: 4096, map: 2048, weather: 1024, grain: 64, country: 1024, skyWidth: 64, skyRows: 128, viewSteps: 24, bands: 5, cloudShadows: 1, glitter: true, cumulusSteps: 40, cumulusShare: 0.5, lights: 0.7 };
-const SUNLIGHT = 3.2;   // the irradiance three.js's own Sun has, for the craft and the Ring
+export const SUNLIGHT = 3.2;   // the irradiance three.js's own Sun has, for the craft and the Ring
 const DAY = 316;   // 12 November, the day the flight has unless another is asked for
 const RA = RE + RA_HEIGHT;
 
