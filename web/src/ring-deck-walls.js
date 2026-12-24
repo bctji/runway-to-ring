@@ -220,7 +220,7 @@ const FRAGMENT = /* glsl */ `
       float bay = 47.0, bx = cell(x, bay), id = floor(x / bay), spring = 196.0;
       float lean = max(0.0, h - spring), wide = mix(3.4, 1.5, smoothstep(0.0, 260.0, h));
       float rib = abs(abs(bx) - 23.5) - wide;                                    // the piers
-      float curve = abs(abs(bx) - 23.5 * pow(clamp(1.0 - lean / 92.0, 0.0, 1.0), 0.55)) - 1.15, second = abs(abs(bx) - 11.75 * (1.0 - 0.0 * h)) - 0.62;
+      float curve = abs(abs(bx) - 23.5 * pow(max(1.0 - lean / 92.0, 0.0), 0.55)) - 1.15, second = abs(abs(bx) - 11.75 * (1.0 - 0.0 * h)) - 0.62;
       float arch_ = h > spring ? curve : 99.0, mullion = h < spring + 58.0 ? second : 99.0;
       float solid = min(min(rib, arch_), mullion);
       solid = min(solid, abs(cell(h, 49.0)) - 0.75);                              // bridges across, floor over floor
