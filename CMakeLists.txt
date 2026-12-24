@@ -15,11 +15,11 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 
-# A step keeps copies of the whole state on the stack, 17 kB each and several deep where a crew looks ahead: more than
-# Emscripten's 64 kB, past which it went on over its own data, in one test with a trap and in another with nothing but
-# another flight. A megabyte, and a check that says so should that ever not do.
+# A WebAssembly program's stack is 64 KB unless it asks for more, and one that runs over writes on into what lies beside it
+# and says nothing. The core's state is 17 KB, and is copied on the stack by a crew that looks ahead and by a start point that
+# may have to be put back: on 2026-12-23 what the page flies went 52 KB deep, measured, and two tests' own copies went over.
 if(EMSCRIPTEN)
-  add_link_options(-sSTACK_SIZE=1048576 -sSTACK_OVERFLOW_CHECK=1)
+  add_link_options(-sSTACK_SIZE=1048576 -sSTACK_OVERFLOW_CHECK=1)   # and a check that says so should that ever not do
 endif()
 
 # The core is every core/*.cpp, for the library and the page's two modules alike: a part is its source there, its header

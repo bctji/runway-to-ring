@@ -147,7 +147,7 @@ at 10°/s; a State is 17 kB and WebAssembly's stack 64.
 | stretch: the departure (`oc_autoland_depart`), any pad, taken part way down, the carrier's manner (`oc_autoland_manner`) | done |
 | `test/test_autoland.cpp`, 30 tests but one flown; the development pool, draws 1 to 100: 100 land | done, native |
 | each test shown able to fail: `.lane/autoland/mut_autoland.py`, 58 breakages | see §6 |
-| README, INVARIANTS.md (O26 to O29, O34, O35, G50 to G53), the spec's section 4 as built | done, but for the held-out pool's row |
+| README, INVARIANTS.md (A1 to A6, G50 to G53), the spec's section 4 as built | done, but for the held-out pool's row |
 | an independent review of 16a0413 | asked for; its findings to be fixed (§6) |
 | the held-out pool | **not flown**: draws 40001 to 40100, once, when the law is final (`monte_carlo_held_out`) |
 | the gate on the final head, both builds and the page; the handover report | to do |
@@ -182,7 +182,7 @@ prints what it does at febed09 (20 s): the deck crew's flights to the bit. The m
 
 1. The review's findings: fix them, a test with each.
 2. The mutations again on what comes of that.
-3. The held-out pool, once; its row in the README (`@@POOLS@@`) and its place in O26 (`@@HELD@@`).
+3. The held-out pool, once; its row in the README (`@@POOLS@@`) and its place in A1 (`@@HELD@@`).
 4. Merge origin/orbit-sketch; the whole gate; the handover report to the integrating session, under 300 words.
 5. After that, as asked for: merges, what the page's lanes find, the page's commands for the departure and the manner if no
    other lane has them.
