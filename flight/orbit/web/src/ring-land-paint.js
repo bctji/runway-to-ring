@@ -255,7 +255,7 @@ export class LandMaps {
 
 // ---- lamps --------------------------------------------------------------------------------------
 
-// The lamps along the ways: { s, c, h, power, reach (m of ground it lights), warm }.
+// The lamps along the ways: { s, c, h, up (the ground's height there), power, reach (m of ground it lights), warm }.
 let lampList = null;
 export function lamps() {
   if (lampList) return lampList;
@@ -275,8 +275,10 @@ export function lamps() {
     const dx = b.s1 - b.s0, dy = b.c1 - b.c0, l = Math.hypot(dx, dy);
     out.push({ s: wrapS(b.s0 + dx * f - (dy / l) * g * b.half), c: b.c0 + dy * f + (dx / l) * g * b.half, h: bridgeRise(b) + 3, power: 0.4, reach: 12, kind: 'bridge' });
   }
+  for (const l of out) l.up = Math.max(0, heightAt(l.s, l.c));   // the ground under it
   lampList = out;
   return out;
 }
+export function adoptLamps(list) { lampList ||= list || null; }   // worked out by another hand (hands.js)
 
 export { CELL, SPECIES, STRIDE, TREE, plant, treesIn } from './ring-wood.js';   // the trees, which ask nothing of these maps

@@ -66,7 +66,9 @@ export class Warmer {
   also(asides) { for (const [root, camera, screen] of asides) root.traverse((o) => { if (o.material) for (const material of [o.material].flat()) this.queue.push({ thing: o, scene: root, camera, material, screen, aside: true }); }); }
 
   // A new tier: nearly every shader is another, and the picture is a first one again.
-  again() { Object.assign(this, { asked: new WeakMap(), known: new WeakMap(), queue: [], waiting: [], jobs: [], casts: new Map(), wanted: null, lookedAt: -1e9 }); }
+  again() { Object.assign(this, { asked: new WeakMap(), known: new WeakMap(), queue: [], waiting: [], jobs: [], casts: new Map(), wanted: null, lookedAt: -1e9, on: false }); }
+  // Somewhere else at once: what comes into sight there is waited for as the first picture is, and not left out.
+  cut() { this.wanted = null; }
 
   // Something to make ahead that is not a thing in a scene yet: step() is called once a frame, at most, until it returns true.
   add(name, step) { if (!this.jobs.some((j) => j.name === name)) this.jobs.push({ name, step }); }
@@ -131,16 +133,20 @@ export class Warmer {
   // Some target that is not the canvas: a shader drawn into one is written another way than one for the screen.
   anywhere() { return this.spare || (this.spare = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false })); }
 
-  // The first picture. All it takes is asked for at once, so that a browser that compiles on other threads does it side by
-  // side, and then asked after; true when it is all there. asides: what is drawn in passes of its own, [thing, camera, screen].
+  // The first picture, and the first from somewhere else. All that is in sight and has no shader yet is asked for at once, so that a
+  // browser that compiles on other threads does it side by side, and then asked after; true when it is all there. asides: what is
+  // drawn in passes of its own, [thing, camera, screen].
   first(asides = []) {
     if (!this.wanted) {
       this.look();
-      const now = this.queue.filter((w) => w.shown), later = this.queue.filter((w) => !w.shown);
-      this.queue = later;
-      for (const [root, camera, screen] of asides) root.traverse((o) => { if (o.material) for (const material of [o.material].flat()) now.push({ thing: o, scene: root, camera, material, screen, aside: true }); });
-      for (const w of now) this.ask(w);
-      this.wanted = now;
+      const now = this.wanted = [], want = (w) => { if (!this.ready(w.material, w.thing)) { this.ask(w); now.push(w); } };
+      const go = (thing, scene, camera, more) => {
+        if (!thing.visible) return;
+        if (thing.geometry && thing.material) for (const material of [thing.material].flat()) if (!material.userData.cold) want({ thing, scene, camera, material, ...more });
+        for (const c of thing.children) go(c, scene, camera, more);
+      };
+      for (const { scene, camera, drawn } of this.scenes) if (!drawn || drawn()) go(scene, scene, camera, {});
+      for (const [root, camera, screen] of asides) go(root, root, camera, { screen, aside: true });
     }
     if (!this.parallel) return true;                          // nobody to ask: it is waited for as it is drawn
     this.wanted = this.wanted.filter((w) => !this.ready(w.material, w.thing));
