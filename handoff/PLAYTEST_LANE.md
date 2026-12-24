@@ -10,8 +10,9 @@ software, so nothing here is about speed; and nobody has heard it.
    its name. In the middle of any of it lay a hand on S or D: it is yours. This is the best first minute there is, and it is
    the fighter game of their childhood. Alone: \ 2, then `, Z, and hold S. In five seconds the craft is on its back.
 2. **\ 6, Into the Ring.** Do nothing for a minute and a half: down between the walls, under the bridge, over the lake, to the
-   pad. Then Enter, down the ladder, and turn round once on foot. The land goes up on both sides and meets overhead. Then
-   \ 7, and fly about over the deck: W away, D to the right, - to set it down.
+   pad. Shift-V shows it again from the bridge, the wing and the pad. Then Enter, down the ladder, and turn round once on foot:
+   the land goes up on both sides and meets overhead. Then \ 7, and fly about over the deck: W away, D to the right, - held to
+   set it down.
 3. **0, the tour,** once they want to know how it hangs together. Twelve minutes, and the docking seen from the Ring is worth them.
 
 After that \ 0 and land at 17C by hand: keep the white mark on the pink one, then the nose up, a little. It works the first time.
@@ -21,7 +22,8 @@ After that \ 0 and land at 17C by hand: keep the white mark on the pink one, the
 The numbers lay over the craft in a laptop's window and on a phone. Hovering by hand was seen from the side. The eye went home
 through the Earth for two seconds after a start chosen in the Ring. A docking was flown through the camera. The menu opened unseen
 at Mach 1. V led to an empty sky. Aboard the hub one stood before a blank wall, the lift's door being on its far side. People
-ran through the deck's fences. The tour spoke in kilopascals. INVARIANTS, "In a person's hands", holds them.
+ran through the deck's fences. The tour spoke in kilopascals. After one replay ([) the other (Shift-V) showed a craft that never
+moved. INVARIANTS, "In a person's hands", holds them.
 
 ## What still stands in the way
 
