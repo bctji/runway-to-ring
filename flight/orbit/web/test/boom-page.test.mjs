@@ -186,7 +186,7 @@ test('from the ground: V has a place there, the caption counts to the core\'s ho
       await frame(2);
       return { long: after0, cleared, views, note0, note, own: spot.own, h: camera, calm, next: e.nextT, t: o.core.s.t, after: document.getElementById('ground-note').textContent, fov: o.ctx.camera.fov };
     });
-    assert.deepEqual(got.views, ['chase', 'cockpit', 'from the Ring', 'from the ground']);
+    assert.deepEqual(got.views, ['chase', 'cockpit', 'from the ground'], 'the Ring, thousands of kilometres off, is passed over');
     assert.match(got.note0, /On the ground under the path, \d+(\.\d+)? km from the runway\nthe craft [\d.]+ km away, Mach \d/);
     assert.equal(got.own, 1);
     assert.ok(got.next > got.t + 100, `the boom is due at ${got.next}, minutes on`);

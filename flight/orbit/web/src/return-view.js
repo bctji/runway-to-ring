@@ -68,8 +68,8 @@ export function skipDone(r, auto, AUTO) {
 export function returnStatus(r, s, { touch = false, skipping = false } = {}) {
   const ph = Math.round(r.phase);
   const k = touch
-    ? { skip: 'RETURN again: skip ahead to the burn', take: 'CREW: take the controls', reset: 'RESTART' }
-    : { skip: 'R again: skip ahead to the burn', take: 'Space: take the controls', reset: 'Backspace: start again' };
+    ? { skip: 'RETURN again: skip ahead to the burn', take: 'CREW: take the controls', faster: 'TIME +: faster', done: 'REPLAY: see it again · START AT: somewhere else' }
+    : { skip: 'R again: skip ahead to the burn', take: 'Space: take the controls', faster: '.: faster', done: '[: see it again · \\: start somewhere else · Backspace: start again' };
   const togo = fmtDistance(r.togo);
   // within a minute of it there is nothing left to skip (skipDone stops there): the skip is not offered
   const skip = r.tEvent >= SKIP_UNTIL ? `${k.skip} · ` : '';
@@ -91,11 +91,11 @@ export function returnStatus(r, s, { touch = false, skipping = false } = {}) {
     case RET_PH.burn:
       return { line: `HOME · DE-ORBIT BURN · ${r.dv.toFixed(0)} m/s`, hint: k.take };
     case RET_PH.coast:
-      return { line: `HOME · FALLING TO THE AIR · entry in ${fmtWait(r.tEvent)}`, hint: k.take };
+      return { line: `HOME · FALLING TO THE AIR · entry in ${fmtWait(r.tEvent)}`, hint: `${k.take} · ${k.faster}` };
     case RET_PH.entry:
-      return { line: `HOME · ENTRY · Mach ${s.mach.toFixed(0)} · ${togo} to go`, hint: k.take };
+      return { line: `HOME · ENTRY · Mach ${s.mach.toFixed(0)} · ${togo} to go`, hint: `${k.take} · ${k.faster}` };
     case RET_PH.terminal:
-      return { line: `HOME · TERMINAL AREA · ${togo} to go`, hint: k.take };
+      return { line: `HOME · TERMINAL AREA · ${togo} to go`, hint: `${k.take} · ${k.faster}` };
     case RET_PH.approach:
       return { line: `HOME · APPROACH · 17C in ${togo}`, hint: k.take };
     case RET_PH.flare:
@@ -103,7 +103,7 @@ export function returnStatus(r, s, { touch = false, skipping = false } = {}) {
     case RET_PH.rollout:
       return { line: `HOME · ROLLOUT · ${s.tas.toFixed(0)} m/s`, hint: '' };
     case RET_PH.stopped:
-      return { line: `HOME · STOPPED ON 17C · ${fmtDistance(r.stopAlong)} down`, hint: k.reset };
+      return { line: `HOME · STOPPED ON 17C · ${fmtDistance(r.stopAlong)} down`, hint: k.done };
     default:
       return null;
   }
