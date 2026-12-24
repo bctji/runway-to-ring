@@ -5,7 +5,7 @@
 import { Composer, MOODS, moodOf, room } from './score.js';
 
 const AHEAD = 0.6;             // s before a bar begins that it is set
-export const LOUD = 0.085;     // the held notes' gain with the score at its loudest, set by measuring it (score-render.test.mjs)
+export const LOUD = 0.054;     // the held notes' gain with the score at its loudest, set by measuring it (score-render.test.mjs)
 
 export class Player {
   // bus: sound-bus.js's; seed: another gives another flight's music.
@@ -98,9 +98,9 @@ export class Player {
     f.connect(g); g.connect(p); p.connect(into);
   }
   low(t, n, into) {
-    const g = this.swell(t, n.long, 1.5 * LOUD * n.loud, 1.2, 1.5), end = t + n.long + 8;
+    const g = this.swell(t, n.long, 1.05 * LOUD * n.loud, 1.2, 1.5), end = t + n.long + 8;
     this.tone('sine', n.hz, t, end, 1, g);
-    this.tone('sine', 2 * n.hz, t, end, 0.3, g);          // for a loudspeaker that has not the lowest
+    this.tone('sine', 2 * n.hz, t, end, 0.42, g);          // for a loudspeaker that has not the lowest
     this.tone('triangle', 3 * n.hz, t, end, 0.05, g);
     g.connect(into);
   }

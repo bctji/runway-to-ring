@@ -41,9 +41,12 @@ export const MOMENTS = {
   // the core's own flight, flown by the crew
   takeoff: { seconds: 46, start: (L) => L.until((s) => s.t >= 17, 10) },
   climb: { seconds: 60, start: (L) => L.until((s) => s.t >= 60, 10) },
+  // through Mach 1 on the crew's climb, with the sound barrier's own part of the sound
+  mach1: { seconds: 14, boom: true, start: (L) => { L.until((s) => s.mach >= 0.93 && s.t > 20, 2); } },
   thinning: { seconds: 130, start: (L) => L.until((s) => s.t >= 100, 10) },
   vacuum: { seconds: 15, start: (L) => L.until((s) => s.t >= 400) },
   cutoff: { seconds: 24, start: (L) => { L.until((s) => s.t >= 600); L.until((s) => s.throttle < 0.5, 10); L.until((s) => s.throttle < 0.2, 5); } },
+  coast: { seconds: 40, start: (L) => { L.toOrbit(); L.until((s) => s.t >= L.core.s.t + 20); } },
   docking: { seconds: 26, start: (L) => { L.toOrbit(); L.core.auto(L.AUTO.dock); L.until(() => L.core.dock.phase === 3 && L.core.dock.gap < 1.2 && L.core.dock.gap > -1, 25); } },
   deck: { seconds: 55, start: (L) => { L.toOrbit(); L.core.auto(L.AUTO.deck); L.until(() => L.core.deck.phase === L.DECK_PH.glide, 25); L.until(() => L.core.deck.phase > L.DECK_PH.glide || (L.core.deck.planTime > 0 && L.core.deck.planTime < 14), 5); } },
   hover: { seconds: 6, start: (L) => { L.toOrbit(); L.core.auto(L.AUTO.deck); L.until(() => L.core.deck.phase >= L.DECK_PH.hover, 5); } },

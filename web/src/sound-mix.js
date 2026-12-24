@@ -59,7 +59,7 @@ export const LEVEL = {
   roll: 0.4,           // the tyres at take-off speed
   joint: 1.0,          // the runway's joints, each a knock: its strength at speed
   brake: 0.2,
-  cabin: 0.07,         // the cabin: heard, never noticed
+  cabin: 0.125,        // the cabin: heard, never noticed
   rattle: 0.06,        // a loose panel, when everything shakes
   hover: 0.16,         // the flight deck, through the structure: the hover's loaded thrum, all the thrust through the swivel
   duct: 0.16,          // the drive's flow turned down in the swivel's duct, full power, straight down

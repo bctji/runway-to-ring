@@ -1,7 +1,7 @@
 // Each voice of the instrument alone, rendered on a blank page by its ordinary way to the ear and measured: what holds
 // the instrument's trims (sound-engine.js, TRIM) to one loudness. Bundled by sound-lab.mjs. MIT.
 
-import { CUES, Engine, REF_LUFS, TRIM } from '../src/sound-engine.js';
+import { CRAFT_DB, CUES, Engine, REF_LUFS, TRIM } from '../src/sound-engine.js';
 import { LEVEL, mix, newInputs, newMix } from '../src/sound-mix.js';
 import { FS, measure } from './loudness.mjs';
 
@@ -24,7 +24,10 @@ async function play(seconds, set, extra = null, fine = true) {
   return [buf.getChannelData(0), buf.getChannelData(1)];
 }
 
-// The voice `k` alone at `level` (1), at the master's full: its measures, and the gain it lacks to come out at REF_LUFS.
+// What a voice asked for 1 is to come out at: REF_LUFS, and the craft's own CRAFT_DB under it.
+export const refOf = (k) => REF_LUFS + (PLACE.includes(k) || RING.includes(k) || CAR.includes(k) || k === 'eyeWind' ? 0 : CRAFT_DB);
+
+// The voice `k` alone at `level` (1), at the master's full: its measures, and the gain it lacks to come out where it should.
 export async function voice(k, level = 1, fine = true) {
   const ch = await play(6, (e) => {
     const i = Object.assign(newInputs(), stateOf(k), { volume: 1 }), m = mix(i, newMix());
@@ -38,13 +41,13 @@ export async function voice(k, level = 1, fine = true) {
     e.apply(m, 0, true);
   }, null, fine);
   const r = measure(ch.map((x) => x.subarray(FS / 2)));
-  return { ...r, off: REF_LUFS + 20 * Math.log10(level) - r.lufs };
+  return { ...r, ref: refOf(k), off: refOf(k) + 20 * Math.log10(level) - r.lufs };
 }
 // The drive's roar at 1 through the cabin's wall: what TRIM.wall makes up for.
 export async function wall() {
   const ch = await play(6, (e) => { const m = mix(Object.assign(newInputs(), { thr: 1, onGround: 0, volume: 1 }), newMix()); for (const k of VOICES) m[k] = 0; m.roar = 1; m.jetAboard = 1; e.apply(m, 0, true); });
   const r = measure(ch.map((x) => x.subarray(FS / 2)));
-  return { ...r, off: REF_LUFS - r.lufs };
+  return { ...r, ref: refOf('roar'), off: refOf('roar') - r.lufs };
 }
 
 // A scene by its inputs, 5 s of it: { over, fine, only: one voice kept, moments: the deck's played in it }.

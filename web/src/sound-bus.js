@@ -25,13 +25,16 @@
 //               way there, thinned by it and from where the craft is
 //   bus.ear     a sound of the air as it meets the ear, wherever the ear is: nothing delays it, thins it or colours it.
 //               For a wave that passes the listener, whose time and strength the voice has worked out itself
+//   bus.slam    for what is to be the loudest thing there is, once: past the limiter, so that a crack stays one, into a ceiling of its
+//               own. What has a peak of a half leaves as it came, one of 1 at 0.85, of 2 at 0.93, at the volume's 1. Heard whatever
+//               the view: the voice sees to where the ear is. Have the rest step back while it is used (bus.duck, from half a second before)
 //   bus.over    over the world and no part of it, as the page's own tones are: at the volume, muted with it, whatever the clock does,
 //               and past the limiter, so it is for what is quiet
 //   bus.at([x, y, z])  a new input into bus.ear, heard from that direction through a head (HRTF): x right, y up, z back
 //   bus.level(v, seconds = 0.05)   the whole bus, 1 to begin with, led there smoothly
 //   bus.duck({ t, depth = 12, attack = 0.02, hold = 0.2, release = 0.8 })   everything the mix keeps sounding (the drive,
-//               the wind, the cabin, the Ring) steps back by depth dB from t, for hold seconds, and comes back; what goes
-//               into this bus, and the other moments, do not
+//               the wind, the cabin, the Ring) and the score step back by depth dB from t, which may lie ahead, for hold seconds,
+//               and come back; what goes into this bus, and the other moments, do not
 //   bus.noise(t, seconds)   a piece of seeded noise, uniform on -1/2..1/2, started at t: a source to connect
 //   bus.where() where the ear is now: { aboard, outside, ring, air (the density at the craft over sea level's), sound (m/s
 //               there), delay (s, the craft's sound to the ear), path (m), heard (0..1), dir (to the craft, the ear's axes) }

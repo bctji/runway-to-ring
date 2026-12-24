@@ -31,6 +31,9 @@ import { C_RING, ROOMS, answerOf } from './sound-rooms.js';
 // drive at full power as the chase view hears it. TRIM is each voice's gain to make that so, measured by rendering the
 // voice alone (test/sound-render.test.mjs holds every one of them to it).
 export const REF_LUFS = -16;
+// But the craft's own, aboard and outside, stand CRAFT_DB under that, whatever they are: its drive at full power is the loudest of
+// what goes on, and room is left over it for what happens once, the sound barrier above all (slam).
+export const CRAFT_DB = -5;
 export const TRIM = {
   // the drive, outside
   roar: 0.1, tear: 0.107, crack: 0.0993, wash: 0.1,
@@ -46,7 +49,7 @@ export const TRIM = {
   strikeAir: 0.0791, rollAir: 0.16, brakeAir: 0.4,
   // moments, by their peaks
   strike: 56.8, joint: 2.69, thump: 0.451, screech: 3.83, motor: 0.0242, hiss: 0.228, step: 0.299, door: 1.1,
-  pad: 0.271, puff: 0.516, boom: 1.77, chime: 0.0291, ball: 0.151, clunk: 0.168, tick: 0.12, creak: 0.35, bell: 0.072, speak: 0.35, breath: 0.12, heart: 0.13, song: 0.067, cry: 0.15, bleat: 0.29,
+  pad: 0.271, puff: 0.516, boom: 1.77, chime: 0.0291, ball: 0.151, clunk: 0.168, tick: 0.12, creak: 0.35, bell: 0.072, speak: 0.35, breath: 0.12, heart: 0.13, song: 0.067, cry: 0.15, bleat: 0.29, rattled: 0.12,
 };
 
 // What a steady note gives the hull's modes. A note is felt through the structure directly; the modes are
@@ -217,7 +220,7 @@ export class Engine {
     const hullIn = this.rest(this.hullIn), hullOut = this.rest(this.hullOut), jet = this.rest(this.jet), skin = this.rest(this.skin), cabin = this.rest(this.cabin);
     // (around: what stands about a camera or a walker, and the breeze at the ear: beside ext, the craft's way to that ear, which the
     // sound barrier's part shuts while someone on the ground is listening)
-    const aboard = gainOf(ac, 1), ext = gainOf(ac, 1), around = gainOf(ac, 1), life = gainOf(ac, 1), mixBus = gainOf(ac, 1);
+    const aboard = gainOf(ac, 1), ext = gainOf(ac, 1), around = gainOf(ac, 1), life = gainOf(ac, 1), mixBus = gainOf(ac, 1), craft = gainOf(ac, Math.pow(10, CRAFT_DB / 20));
     // what a knock, a thump or the tyres send out through the air to a camera: as much as there is air to carry it
     const knocks = gainOf(ac, 1);
     this.mixBus = mixBus; this.ext = ext; this.around = around; this.aboard = aboard; this.life = life; this.knocks = knocks;
@@ -415,8 +418,8 @@ export class Engine {
       this.follow(`${way}Delay`, d.delayTime);
     }
     this.join('out', [[outIn, low]]);
-    wire(aboard, life, mixBus);
-    ext.connect(life);
+    wire(aboard, craft, life, mixBus);
+    ext.connect(craft);
     around.connect(life);
     this.follow('life', life.gain);
 
@@ -434,6 +437,12 @@ export class Engine {
     this.limiter = comp;   // for a voice of another part's that is to be under the limiter and nothing else
     wire(mixBus, comp, gainOf(ac, 0.25 * TRIM.makeup), shaper(ac, ceiling, fine ? '2x' : 'none'), this.master, ac.destination);
     this.follow('master', this.master.gain);
+    // For what is to be the loudest thing there is: past the limiter, which would press a crack flat, into a ceiling of its own just under
+    // full scale. What comes in at 1 or more goes out at 0.93, what is under a half as it is. Have the rest step back (duck) while it is used.
+    const top = new Float32Array(4097);
+    for (let i = 0; i < top.length; i++) { const x = 4 * ((2 * i) / (top.length - 1) - 1), a = Math.abs(x); top[i] = Math.sign(x) * (a < 0.5 ? a : 0.5 + 0.43 * Math.tanh((a - 0.5) / 0.43)); }
+    this.slam = gainOf(ac, 0.25);
+    wire(this.slam, shaper(ac, top, fine ? '2x' : 'none'), this.master);
     this.ui = gainOf(ac);
     this.ui.connect(ac.destination);
     this.follow('ui', this.ui.gain);
@@ -662,7 +671,7 @@ export class Engine {
     const ac = this.ac, gains = [], input = (into) => { const g = gainOf(ac, 1); g.connect(into); gains.push(g.gain); return g; };
     const ear = input(this.ext);
     return {
-      name, ac, where, ear, hull: input(this.hullIn), body: input(this.hullOut), cabin: input(this.cabin), skin: input(this.skin), over: input(this.ui),
+      name, ac, where, ear, hull: input(this.hullIn), body: input(this.hullOut), cabin: input(this.cabin), skin: input(this.skin), slam: input(this.slam), over: input(this.rest(this.ui)),
       now: () => ac.currentTime + 0.005,
       at: (dir) => {
         const g = gainOf(ac, 1), p = placer(ac), d = unitDir(dir, [0, 0, -1]);
@@ -801,6 +810,22 @@ export class Engine {
     const k = Math.min(1, Math.max(0, speed) / 2);
     this.strike(t, Math.min(1, 0.22 + 0.9 * k), 380 + 2600 * k);
     this.thump(t, Math.min(1, 0.2 + 0.9 * k), 85 - 15 * k, 50 - 20 * k, 0.25 + 0.3 * k);
+  }
+
+  // Whatever is loose aboard, shaken hard at t and settling over `seconds`.
+  rattled(t, seconds = 1.2, strength = 1) {
+    const ac = this.ac, n = fin(seconds, 1.2, 0.1, 8), k = fin(strength, 1), make = (bed) => {
+      const b = ac.createBuffer(1, Math.min(bed.channels[0].length, Math.floor((2 * n + 0.5) * bed.fs)), bed.fs), s = ac.createBufferSource(), g = gainOf(ac), at = Math.max(t, ac.currentTime + 0.005);
+      b.getChannelData(0).set(bed.channels[0].subarray(0, b.length));
+      s.buffer = b;
+      s.playbackRate.value = 1.15;
+      g.gain.setValueAtTime(0, at);
+      g.gain.setTargetAtTime(k * TRIM.rattled, at, 0.006);
+      g.gain.setTargetAtTime(0, at + 0.35 * n, 0.3 * n);
+      wire(s, g, this.cabin);
+      s.start(at);
+    };
+    if (this.wait) this.bakery.get('rattle', make); else make(this.bakery.now('rattle'));
   }
 
   latch(t, n = 4) {   // the port's latches, one after another
@@ -1210,6 +1235,7 @@ export const CUES = {
   creak: (e, t, p) => e.creak(t, fin(p.strength, 0.5)),
   bell: (e, t, p) => e.bell(t, fin(p.ratio, 1, 0.25, 4), fin(p.distance, 1000, 9, 20000), fin(p.pan, 0, -1, 1), fin(p.strength, 1)),
   seated: (e, t) => e.seated(t),
+  rattled: (e, t, p) => e.rattled(t, fin(p.seconds, 1.2, 0.1, 8), fin(p.strength, 1)),
   sing: (e, t, p) => e.sing(t, fin(p.whose, 0.5), fin(p.distance, 20, 1, 500), fin(p.pan, 0, -1, 1)),
   cry: (e, t, p) => e.cry(t, fin(p.whose, 0.5), fin(p.distance, 60, 1, 2000), fin(p.pan, 0, -1, 1)),
   bleat: (e, t, p) => e.bleat(t, fin(p.whose, 0.5), fin(p.distance, 20, 1, 1000), fin(p.pan, 0, -1, 1)),

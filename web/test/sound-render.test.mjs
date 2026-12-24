@@ -1,5 +1,5 @@
 // The sound, rendered: the instrument played on an OfflineAudioContext in a browser, as it plays in the page,
-// and measured. Every voice asked for 1 comes out at one loudness; every cue plays without a fault, sounds, peaks
+// and measured. Every voice asked for 1 comes out at one loudness, the craft's own five decibels under the rest; every cue plays without a fault, sounds, peaks
 // under full scale and makes no NaN; over the deck in vacuum a camera outside hears exactly nothing while the cockpit hears the
 // structure; the hover's level follows the thrust; footsteps on paving are brighter than on grass; the ducking takes off what it
 // says; a phone's instrument is as loud as a desktop's. Needs Chromium through Playwright and the page's esbuild
@@ -26,12 +26,12 @@ const skip = whyNot(), timeout = 300000;
 
 test('every voice asked for 1 comes out at one loudness, ahead of the volume, by its ordinary way to the ear', { skip, timeout }, async () => {
   const lab = await openLab({ entry });
-  const { voices, ref } = await lab.evaluate((L) => ({ voices: L.VOICES, ref: L.REF_LUFS }));
+  const voices = await lab.evaluate((L) => L.VOICES);
   await lab.close();
   assert.ok(voices.length > 30, `${voices.length} voices`);
   const got = await shared([...voices, 'wall'], (l, k) => (k === 'wall' ? l.evaluate((L) => L.wall()) : l.evaluate((L, v) => L.voice(v, 0.25), k)));
   // at a quarter, clear of the limiter: 12 dB under the reference, and each within a decibel of it
-  for (const [k, r] of got) { assert.equal(r.bad, 0, k); near(r.lufs, k === 'wall' ? ref : ref + 20 * Math.log10(0.25), 1, `${k}, LUFS`); }
+  for (const [k, r] of got) { assert.equal(r.bad, 0, k); near(r.lufs, k === 'wall' ? r.ref : r.ref + 20 * Math.log10(0.25), 1, `${k}, LUFS`); }
 });
 
 test('every cue plays, sounds, peaks under full scale and makes no NaN', { skip, timeout }, async () => {

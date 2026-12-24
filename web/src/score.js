@@ -44,7 +44,7 @@ export const MOODS = {
   home: { level: 0.7, chords: ['G', 'C', 'Em'], bar: [10, 14], pad: 3, glass: 0.45, low: 0.5, bright: 0.5, home: true },
   entry: { level: 0.75, chords: ['Em', 'C', 'Bm'], bar: [9, 12], pad: 2, glass: 0, low: 1, bright: 0.25 },
   glide: { level: 0.55, chords: ['C', 'G', 'Am', 'D'], bar: [9, 12], pad: 2, glass: 0.3, low: 0.4, bright: 0.5 },
-  walk: { level: 0.45, chords: ['G', 'C', 'Em', 'Am'], bar: [12, 18], pad: 1, glass: 0.6, low: 0.2, bright: 0.45, home: true },
+  walk: { level: 0.45, chords: ['G', 'C', 'Em', 'Am'], bar: [12, 18], pad: 2, glass: 0.6, low: 0.2, bright: 0.45, home: true },
 };
 
 // Where the flight is, for the score: { mood, amount: 0..1 of its level }. s: the core's readouts; x: { dock, deck, autoland, tv (their
@@ -116,7 +116,7 @@ export class Composer {
     const near = (v, of) => {
       let best = 0, cost = Infinity;
       for (const t of of) for (let hz = LOWEST * t; hz < 560; hz *= 2) {
-        if (hz < 130 || next.some((x) => x && Math.abs(x - hz) < 1)) continue;
+        if (hz < 130 || next.some((x) => x && Math.abs(Math.log2(x / hz)) < 0.14)) continue;   // nor rubbing against another
         const c = Math.abs(Math.log2(hz / this.held[v])) + 0.4 * Math.abs(Math.log2(hz / (170 * 1.5 ** v)));   // near where it was, and near its own place
         if (c < cost) { cost = c; best = hz; }
       }
