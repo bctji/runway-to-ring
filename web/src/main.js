@@ -27,7 +27,7 @@ import { Pipeline } from './pipeline.js';
 import { SETTINGS, earthResolution, isPhone, nextChoice, pixelRatioFor, resolveTier } from './quality.js';
 import { Ring } from './ring.js';
 import { cornerCos, depthSlices, ringDepth } from './slices.js';
-import { AIR_LAW_PA, inertialVelocity, keepAbove } from './view-math.js';
+import { AIR_LAW_PA, eyeFromRing, inertialVelocity, keepAbove, worthSeeing } from './view-math.js';
 
 const NEAR = 3e5;                                   // m: nearer than this is drawn in the near pass
 const EXPOSURE = 1.4;                               // for AgX: a sunlit grey card at middle grey
@@ -298,7 +298,10 @@ async function main() {
         input.hands.brake = input.hands.brake > 0 ? 0 : 1;
         say(input.hands.brake > 0 ? 'Brakes on' : 'Brakes off', now);
         break;
-      case 'view': state.view = (state.view + 1) % VIEWS.length; input.look.az = 0; break;
+      case 'view':
+        do state.view = (state.view + 1) % VIEWS.length; while (!worthSeeing(VIEWS[state.view], s));   // chase always is
+        input.look.az = 0;
+        break;
       case 'help': help.classList.toggle('shown'); break;
       case 'quality': {
         const choice = nextChoice(quality.choice);
@@ -341,8 +344,8 @@ async function main() {
     }
     if (VIEWS[state.view] === 'from the Ring') {
       const R = [s.ringE, s.ringN, s.ringU], axis = [s.ringAxE, s.ringAxN, s.ringAxU];
-      const eye = sub(R, scale(axis, HUB_PORT_M + 120));
-      return { eye, target: P, up: unit(add(eye, [0, 0, RE])) };
+      const top = unit(add(R, [0, 0, RE]));
+      return { eye: eyeFromRing(R, axis, top, HUB_PORT_M), target: P, up: top };
     }
     // chase: behind the nose's heading, above, turned by the drag
     let h = sub(axes.fwd, scale(up, dot(axes.fwd, up)));
