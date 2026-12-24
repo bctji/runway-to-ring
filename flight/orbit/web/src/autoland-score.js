@@ -1,7 +1,7 @@
 // autoland-score.js — what the autoland's instrument reads and where it stands on the screen, and how well an approach was
 // flown, without a browser. autoland-panel.js draws them. MIT.
 
-import { AL_PH, AUTOLAND, DOT, fmtTime, phaseLabel, phaseOf } from './autoland-hud.js';
+import { AL_PH, AUTOLAND, DOT, WHEELS_M, fmtTime, phaseOf, phaseWords, wheelsUp } from './autoland-hud.js';
 import { DECIDE_OUT, FIX_OUT, gateList, leftToGo } from './autoland-math.js';
 import { DECK, DECK_V, padName } from './deck-hud.js';
 import { fixed, fmtDistance } from './hud.js';
@@ -13,11 +13,11 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v)), round = Math.round;
 export const SPEED_FULL = 90;    // m/s: the speed's bar, end to end
 export function readings(s, al, ra) {
   const phase = phaseOf(s, al), onPath = phase === AL_PH.final || phase === AL_PH.convert, slow = al.speed - al.speedRef;
-  const over = al.height - AIR_TOP_M, sigma = ra ? ra.sigma : 0;
-  const spare = s.prop - AUTOLAND.reserve - al.propNeed, coming = phase === AL_PH.depart || phase === AL_PH.capture;
+  const up = wheelsUp(al), over = up - AIR_TOP_M, sigma = ra ? ra.sigma : 0;
+  const left = s.prop - al.propNeed, coming = phase === AL_PH.depart || phase === AL_PH.capture;
   return {
-    phase, label: phaseLabel(phase), pad: padName(round(al.pad)).toUpperCase(),
-    toGo: phase === AL_PH.landed ? 'on the pad' : phase === AL_PH.hover || phase === AL_PH.descend ? `${Math.max(0, al.height - 3).toFixed(1)} m up`
+    phase, ...phaseWords(phase, padName(round(al.pad))),
+    toGo: phase === AL_PH.landed ? '' : phase === AL_PH.hover || phase === AL_PH.descend ? `${up.toFixed(1)} m up`
       : phase === AL_PH.depart ? '' : fmtDistance(coming ? leftToGo(al.toGo) : Math.abs(al.toGo)),
     left: phase === AL_PH.depart ? 1e9 : coming ? leftToGo(al.toGo) : Math.max(0, al.toGo),   // m of floor, for the wheel's picture
     time: al.time > 0 ? fmtTime(al.time) : '',
@@ -25,15 +25,28 @@ export function readings(s, al, ra) {
     // on the way in there is no path to be on yet: what is felt instead
     meets: !(coming && (Math.abs(al.gs) > 3 * DOT.gs || Math.abs(al.loc) > 3 * DOT.loc)), felt: s.g < 0.02 ? 'weightless' : `pushed at ${s.g.toFixed(2)} g`,
     gate: { x: al.loc / DOT.loc, y: -al.gs / DOT.gs, ok: Math.abs(al.loc) <= DOT.loc && Math.abs(al.gs) <= DOT.gs },
-    up: Math.abs(al.gs) < 0.5 ? 'on the path' : `${Math.abs(al.gs).toFixed(Math.abs(al.gs) < 9.95 ? 1 : 0)} m ${al.gs > 0 ? 'high' : 'low'}`,
-    side: Math.abs(al.loc) < 0.5 ? 'on the line' : `${Math.abs(al.loc).toFixed(Math.abs(al.loc) < 9.95 ? 1 : 0)} m ${al.loc > 0 ? 'left' : 'right'}`,
+    off: offText(al),
     speed: { value: al.speed, text: fixed(al.speed, 1), share: clamp(al.speed / SPEED_FULL, 0, 1), ref: onPath ? clamp(al.speedRef / SPEED_FULL, 0, 1) : null, ok: !onPath || Math.abs(slow) <= 5 },
-    sink: al.sink, height: al.height,
+    sink: al.sink, height: up,
     pull: { value: al.pull, share: clamp(al.pull, 0, 1) },
     // the air: how much of the floor's there is here, and its pressure; until there is any, how far below it begins
-    air: { sigma, text: sigma > 0 && sigma < 0.0995 ? (sigma * 100).toFixed(1) : (sigma * 100).toFixed(0), under: sigma > 0 ? `${(ra.pressure / 1000).toFixed(ra.pressure < 9950 ? 1 : 0)} kPa` : over < 2000 ? `${over.toFixed(0)} m below` : 'far below' },
-    prop: { used: al.propUsed, need: al.propNeed, spare, ok: spare > 0 },
+    air: { sigma, text: sigma > 0 && sigma < 0.0995 ? (sigma * 100).toFixed(1) : (sigma * 100).toFixed(0), under: sigma > 0 ? `${(ra.pressure / 1000).toFixed(ra.pressure < 9950 ? 1 : 0)} kPa` : over < 0.5 ? 'at the wheels' : over < 2000 ? `begins ${over.toFixed(0)} m below` : 'far below' },
+    // the propellant: what the way in has used, and what there will be in the tank once down, which is to be enough to leave on
+    prop: { used: al.propUsed, need: al.propNeed, left, ok: left > AUTOLAND.reserve },
   };
+}
+
+// Where the craft is from the path, in words: a tenth of a metre while it is near, what is within half a metre left out.
+export function offText(al) {
+  const m = (v) => Math.abs(v).toFixed(Math.abs(v) < 9.95 ? 1 : 0);
+  const off = [Math.abs(al.gs) < 0.5 ? '' : `${m(al.gs)} m ${al.gs > 0 ? 'high' : 'low'}`, Math.abs(al.loc) < 0.5 ? '' : `${m(al.loc)} m ${al.loc > 0 ? 'left' : 'right'}`].filter(Boolean);
+  return off.length ? off.join('  ') : 'on the path';
+}
+// And for a person flying it, which way to go to be on it: they read "7 m right" as an order.
+export function goText(al) {
+  const m = (v) => Math.abs(v).toFixed(Math.abs(v) < 9.95 ? 1 : 0);
+  const go = [Math.abs(al.gs) < 0.5 ? '' : `${al.gs > 0 ? '↓' : '↑'} ${m(al.gs)} m`, Math.abs(al.loc) < 0.5 ? '' : `${al.loc > 0 ? '→' : '←'} ${m(al.loc)} m`].filter(Boolean);
+  return go.length ? go.join('   ') : 'on the path';
 }
 
 // How far through its present phase the approach is, 0 to 1, for the row of phases.
@@ -43,7 +56,7 @@ export function through(phase, al) {
     case AL_PH.final: return clamp((FIX_OUT - al.toGo) / (FIX_OUT - DECIDE_OUT), 0, 1);
     case AL_PH.convert: return clamp(1 - al.toGo / DECIDE_OUT, 0, 1);
     case AL_PH.hover: return 0.5;
-    case AL_PH.descend: return clamp(1 - (al.height - 3) / (DECK.hover - 3), 0, 1);
+    case AL_PH.descend: return clamp(1 - wheelsUp(al) / (DECK.hover - WHEELS_M), 0, 1);
     default: return 1;
   }
 }
@@ -54,7 +67,7 @@ export function through(phase, al) {
 // is aimed so that the craft and the pad are in the middle of that, and the panel is never in it. W, H: the window; top: the
 // status line's foot; low: the top of what stands at the foot of the screen (a phone's stick, a desktop's nothing); left,
 // right: what the page's other parts leave at its sides; told: the foot of the tour's words over the view, where there are any.
-export const SIZE = { most: 660, least: 500, h: 150, tall: 146 };
+export const SIZE = { most: 660, least: 500, h: 168, tall: 164 };
 export function placePanel(W, H, { top = 60, low = H - 12, under = low, left = 0, right = W, told = 0, touch = false } = {}) {
   const seen = Math.max(top, told);
   if (touch && W > H) {   // under: the foot of what is free beside it, which on a phone on its side is lower than the stick's top
@@ -155,7 +168,8 @@ export function verdict(r) {
   const lost = { path: PARTS.path - r.got.path, sink: PARTS.sink - r.got.sink, drift: PARTS.drift - r.got.drift, off: PARTS.off - r.got.off, tilt: PARTS.tilt - r.got.tilt };
   const worst = Object.entries(lost).sort((a, b) => b[1] - a[1])[0], w = r.worst, at = (x) => fmtDistance(x.s);
   if (r.crashed) return 'Down past what the gear takes';
-  if (worst[1] < 3) return `Within ${w.dots < 0.95 ? `${Math.max(0.1, w.dots).toFixed(1)} of a dot` : `${w.dots.toFixed(1)} dots`} of the path all the way, and down softly`;
+  const far = Math.max(Math.abs(w.gs.v), Math.abs(w.loc.v));
+  if (worst[1] < 3) return far < 1 ? 'On the path all the way, and down softly' : `Never more than ${Math.ceil(far)} m from the path, and down softly`;
   switch (worst[0]) {
     case 'sink': return `Down at ${r.touch.sink.toFixed(1)} m/s where ${DECK.tolSink} is soft: less sink over the last few metres`;
     case 'drift': return `Drifting ${r.touch.drift.toFixed(1)} m/s at the touch: let the stick go, and let it settle, before the last metres`;

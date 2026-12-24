@@ -273,7 +273,7 @@ export function airTables() { return shared || (shared = new AirTables()); }
 // out afresh from where the eye is and what it looks at, with nothing remembered: the same place looks the same. Three
 // more rays go through the air over the horizon where the Sun is or will be, so that the band of dawn along the limb,
 // too thin for the others to meet, closes the eye before it burns out.
-export const EXPOSE = { day: 0.075, power: 0.72, most: 900, least: 0.85, albedo: 0.18, width: 0.62 };
+export const EXPOSE = { day: 0.075, low: 1.3, power: 0.72, most: 900, least: 0.85, albedo: 0.18, width: 0.62 };
 export function exposure(tables, alt, up, sun, fwd, k = EXPOSE) {
   const h = Math.max(0.5, alt), dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   const mus = clamp(dot3(up, sun), -1, 1), fu = dot3(fwd, up);
@@ -303,7 +303,9 @@ export function exposure(tables, alt, up, sun, fwd, k = EXPOSE) {
   const sf = sun.map((x, i) => x - mus * up[i]), to = Math.atan2(dot3(side, sf), dot3(flat, sf)), lean = clamp(to, -1.3, 1.3);
   for (const km of [6, 14, 30]) look(lean, h > 20000 ? -(km * 1000) / Math.max(4e5, (RE + h) * -mh) : -km / 110, 0.5);
   const mean = sum / Math.max(1e-9, all);
-  return clamp((k.day / Math.max(1e-12, mean)) ** k.power, k.least, k.most);
+  // under the air's thick part a clear day is taken a third brighter, for the ground's sake: from above it the clouds are the subject
+  const day = k.day * (1 + (k.low - 1) * clamp((14000 - h) / 11000, 0, 1));
+  return clamp((day / Math.max(1e-12, mean)) ** k.power, k.least, k.most);
 }
 // How far along a ray from any height the ground is, or -1.
 export function groundAt(h, mu) {

@@ -22,7 +22,7 @@ namespace oc {
 
 namespace {
 
-const double R = OC_RING_FLOOR_M, WIDE = OC_RING_WIDTH_M;
+const double R = OC_RING_FLOOR_M, WIDE = OC_RING_WIDTH_M - 2 * OC_RING_WALL_M;   // m between the walls' inner faces
 const double ROUGH = 0.1;                      // m: the roughness of a low town
 const double H10 = 10.0;                       // m: where the breeze is reckoned
 const int BENDS = 3, MODES = 24;
@@ -94,7 +94,8 @@ void makeDay(unsigned seed) {
 }   // namespace
 
 V3 ringWindAt(const RingAirState& w, double th, double c, double h, double t) {
-    if (!(w.wind > 0) || !(std::fabs(c) <= WIDE / 2)) return {0, 0, 0};
+    if (!(w.wind > 0) || !(std::fabs(c) <= OC_RING_WIDTH_M / 2)) return {0, 0, 0};
+    c = clampd(c, -WIDE / 2, WIDE / 2);   // along the flight deck, whose walls stand back: as at the others' faces
     if (!day.valid || day.seed != w.windSeed) makeDay(w.windSeed);
     h = std::fmax(h, 0.0);
     // the breeze: the stream function breeze c + cos(pi c / WIDE) sum of a (R / n) sin(n th + ...), times the log law

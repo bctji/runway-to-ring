@@ -2,16 +2,17 @@
 //
 // Switched on, and flown by a person with the drive lit, the stick asks for body rates and nothing holds the attack down:
 // the drive's two bells, turned up to OC_TV_GIMBAL_DEG on their gimbals, turn the craft on its own thrust while it slides
-// on the way it was going. Hands off, it keeps the attitude it was left in. Two limits are left: the wing's load, and the
-// sideslip the roll can be held in (tv.cpp, bounded).
+// on the way it was going. Hands off, it keeps the attitude it was left in. Three things are still kept: the wing's load, the
+// sideslip the roll can be held in, and two fast rates at once to what there is to answer them (tv.cpp, bounded, answered).
 //
 // The hang: the throttle near the weight, and the craft slow with its nose 28 degrees up or more, or left with it 60 up at
 // any speed under 160 m/s: the law takes the throttle, brings the craft to a stand on its thrust, stops its drift and keeps
-// its height; the yaw then turns it about the vertical. Moving the throttle away ends it. The deck's swivel, up to 60
-// degrees of it, helps carry the weight whenever the craft is slow.
+// its height; the yaw then turns it about the vertical. Moving the throttle away ends it; left alone it lasts as long as the
+// propellant. The deck's swivel, up to 60 degrees of it, helps carry the weight whenever the craft is slow.
 //
 // It lets go by itself under OC_TV_THROTTLE_OUT, on the ground, with no propellant, and to a crew. Let go past the stall, or
-// switched off there, it first brings the craft back to level flight (OC_TV_BACK), and only then hands it over.
+// switched off there, it first brings the craft back to level flight (OC_TV_BACK), and only then hands it over, at a pitch
+// the throttle it is left with can hold.
 // README.md, "Thrust vectoring", has the numbers. Off, nothing here changes any flight. MIT.
 #pragma once
 

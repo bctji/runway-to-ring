@@ -8,7 +8,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { BELL, thrusters } from '../src/craft-shape.js';
 import {
   CHAMBER, CP, DROP, EXIT_MACH, GAMMA, LATENT, R_AIR, R_VAPOUR, SIGMA, TURN_MOST, areaAt, brakeTemp, bulk, burstAt, condensed, contrail, exhaust, follow, hotLight, humidity, leeMist,
-  machAt, plumeBox, plumeLamp, portsFor, rim, saturation, seeded, sheath, splash, stopDown, suction, tipPull, tyreSmoke, valve, veil,
+  machAt, plumeBox, plumeLamp, portsFor, rim, saturation, seeded, sheath, splash, stopDown, suction, tipPull, transonic, tyreSmoke, valve, veil,
 } from '../src/fx-math.js';
 import { flowPast, floorUnder, jetsNow } from '../src/fx-now.js';
 
@@ -106,6 +106,20 @@ test('over the wing: clear in cruise, ropes when it is pulled hard low down, a t
   assert.equal(burstAt(20), 0);
   assert.ok(suction(20).core > suction(20).sheet, 'the vortex\'s core is the lowest pressure over the wing');
   assert.ok(tipPull(5, 50000, 1.1, 120, 95000) > tipPull(1, 50000, 1.1, 120, 95000) && tipPull(1, 50000, 0, 7000, 0) === 0);
+});
+
+test('toward the speed of sound the wing draws ever more out of the air, as Prandtl and Glauert have it, and past it no more', () => {
+  assert.deepEqual(transonic(0), { grown: 1, own: 0, on: 0 });
+  assert.ok(Math.abs(transonic(0.8).grown - 1 / 0.6) < 1e-12 && transonic(0.6).on === 0);
+  let was = 0;
+  for (let m = 0; m <= 1; m += 0.01) { const n = transonic(m).grown; assert.ok(n >= was && n < 4.2, `${n} at Mach ${m.toFixed(2)}`); was = n; }
+  assert.deepEqual(transonic(1.03), { grown: 1, own: 0, on: 0 });
+  // one dynamic pressure and a level wing, low down in damp air and in dry
+  const low = { T: 285, p: 97000, damp: 0.75 }, sheet = (mach, air = low, alpha = 0) => leeMist(alpha, 55000, air, null, mach).sheet;
+  assert.equal(sheet(0.6), 0, 'level and slower, nothing');
+  assert.ok(sheet(0.97) > 1 && sheet(0.97) > sheet(0.93) && sheet(0.93) >= sheet(0.88), 'it does not thicken as the barrier nears');
+  assert.equal(sheet(1.03), 0, 'it hangs on past Mach 1');
+  assert.equal(sheet(0.97, { ...low, damp: 0.02 }), 0, 'dry air gives none');
 });
 
 test('a trail between about 8 and 12 km, and not low down where it is warm nor high up where there is nothing to make it', () => {

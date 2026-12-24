@@ -188,7 +188,8 @@ int touchMast(V3 p, double r, double sunAz, double sunEl) {
 }
 
 // The open world's band (oc_world; handoff/RING_AIR_SPEC.md, D1): no roof over the floor and no bulkheads across it.
-// What stands is the two rim walls, thin, from their tops out to the hull and met from either side; the floor's
+// What stands is the two rim walls, from their tops out to the hull and met from either side, thin along the flight deck
+// and OC_RING_WALL_M thick round the rest of the band, where the terraces stand at their feet inside; the floor's
 // structure, from the floor out to the hull; and a yoke across the band where each spoke ends, a beam from wall to
 // wall, square to the spoke, its underside at the roof's old level. The floor's upper face, all the way round, is
 // deck.cpp's contact, as the deck's is in the roofed world: the gear lands on it and the rest of the craft crashes on
@@ -198,6 +199,14 @@ int touchOpenBand(V3 p, double r, double rho, double ay) {
     if (rho < OC_RING_RIM_M - r) return OC_DOCK_HIT_NONE;
     const double side = ay - OC_RING_WIDTH_M / 2;
     if (std::hypot(side, std::fmax(std::fmax(OC_RING_RIM_M - rho, rho - OC_RING_HULL_M), 0.0)) < r) return OC_DOCK_HIT_RIM;
+    if (side < 0 && ay > OC_RING_LAND_M - r) {
+        const double in = OC_DECK_ARC_M / 2 / OC_RING_FLOOR_M - std::fabs(wrap(std::atan2(p.x, p.z) - OC_DECK_ANGLE_DEG * D2R));   // rad, how far inside the deck's sector
+        const double open = in > 0 ? rho * std::sin(std::fmin(in, PI / 2)) : 0;
+        for (int k = 0; k <= OC_TERRACES; ++k) {   // each terrace, and last the wall itself: a face, and a top
+            const double face = OC_RING_LAND_M + k * OC_TERRACE_WIDE_M, top = k < OC_TERRACES ? OC_RING_FLOOR_M - (k + 1) * OC_TERRACE_TALL_M : OC_RING_RIM_M;
+            if (std::hypot(std::hypot(std::fmax(face - ay, 0.0), std::fmax(std::fmax(top - rho, rho - OC_RING_HULL_M), 0.0)), open) < r) return OC_DOCK_HIT_RIM;
+        }
+    }
     const double mid = (OC_RING_FLOOR_M + OC_RING_HULL_M) / 2, half = (OC_RING_HULL_M - OC_RING_FLOOR_M) / 2;
     if (!(side < 0 && rho < mid) && outsideBox(std::fabs(rho - mid) - half, side) < r) return OC_DOCK_HIT_HULL;
     if (rho > OC_YOKE_R0_M - r - 1 && rho < OC_YOKE_R1_M + r + 1) {
@@ -309,9 +318,10 @@ V3 dockHoldRates(const State& s) {
 // axis the ring is a band from the rim walls' lips out to the hull, 1 km long; the way round goes out
 // past the hull and down its outside. Inside the rim it leaves along the axis by the nearer end, and
 // that crosses the spokes' plane with no eye for the spokes: the one case it does not make safe.
-V3 dockSafeAim(const State& s, V3 goal) {
+V3 dockSafeAim(const State& s, V3 goal) { return dockSafeAim(s.r, timeOf(s), goal); }
+V3 dockSafeAim(V3 r, double t, V3 goal) {
     if (!ring.valid) return goal;
-    const V3 c = ringPos(timeOf(s)), a = ring.axis, d = s.r - c;
+    const V3 c = ringPos(t), a = ring.axis, d = r - c;
     const double y = dot(d, a);
     const V3 lat = d - a * y;
     const double rho = norm(lat);
@@ -467,6 +477,12 @@ void dockAfterStep(State& s) {
     const V3 sl = dirToRing(f, sunEci);
     const double sunAz = std::atan2(sl.x, sl.z), sunEl = std::atan2(sl.y, std::hypot(sl.x, sl.z));
     const bool open = ringOpen(s);
+    // Down onto the open floor faster than FAST its own contact (deck.cpp) may meet the craft when it is through: the body
+    // is stopped here at the floor's face, its belly on it. (Found by the review of e63320a: from 1,500 m/s some wrecks
+    // lay 20 m under the floor and were called the hull's.)
+    const double FAST = 100, BELLY = 1.2;
+    const V3 here = toRing(f, s.r);
+    const bool plunging = open && here.x * u.x + here.z * u.z > FAST * std::hypot(here.x, here.z);
     int hit = OC_DOCK_HIT_NONE, by = -1;
     double hitBack = -1;
     for (int i = 0; i < NBALLS; ++i) {
@@ -478,10 +494,18 @@ void dockAfterStep(State& s) {
             int what = touch(p, BALLS[i].r, open);
             if (i == 0 && what == OC_DOCK_HIT_HUB && atFace(p)) what = OC_DOCK_HIT_NONE;   // the head at the port: below
             if (!what) what = touchMast(p, BALLS[i].r, sunAz + RING_SPIN * back, sunEl);
+            if (!what && plunging && BALLS[i].part == OC_DOCK_PART_BODY && std::fabs(p.y) < OC_RING_WIDTH_M / 2) {   // as far as the hull: beyond it is open space. (Without that a craft flying out past the Ring's edge struck a floor that was not there.)
+                const double rho = std::hypot(p.x, p.z);
+                if (rho > OC_RING_FLOOR_M - BELLY && rho < OC_RING_HULL_M) what = OC_DOCK_HIT_DECK;
+            }
             if (what) { hit = what; by = i; hitBack = back; break; }
         }
     }
-    if (by >= 0) { wreck(s, f, hit, BALLS[by].part, hitBack); return; }
+    if (by >= 0) {
+        if (hit == OC_DOCK_HIT_DECK) { s.deck.verdict = OC_DECK_V_CRASHED; s.deck.tdT = timeOf(s) - hitBack; }
+        wreck(s, f, hit, BALLS[by].part, hitBack);
+        return;
+    }
 
     // The head at the port's face.
     const double pen = now[0].y + OC_HUB_PORT_M;   // how far through the face
@@ -528,6 +552,66 @@ void dockAfterStep(State& s) {
 }
 
 int dockTouches(const State& s, V3 p, double r) { return touch(p, r, ringOpen(s)); }
+
+// ---- for the guard, which flies ahead (ring_guard.cpp): the same shapes, asked other questions ----------------------------
+
+// As dockTouches, at time t, with the mast and its arrays, which stand still while the rest turns: p in the ring's frame then.
+int dockSolidAt(const State& s, double t, V3 p, double r) {
+    if (const int what = touch(p, r, ringOpen(s))) return what;
+    if (p.y < OC_HUB_PORT_M - r) return OC_DOCK_HIT_NONE;
+    const V3 sl = dirToRing(frameAt(t), sunEci);
+    return touchMast(p, r, std::atan2(sl.x, sl.z), std::atan2(sl.y, std::hypot(sl.x, sl.z)));
+}
+
+// What of the Ring any part of the craft stands within margin of, as it is; the probe's head at the port's face apart, whose spring
+// bears a touch, or does not: dockAfterStep's to say.
+int dockWithin(const State& s, double margin) {
+    const double t = timeOf(s);
+    const Frame f = frameAt(t);
+    for (int i = 0; i < NBALLS; ++i) {
+        const V3 p = toRing(f, s.r + rot(s.q, BALLS[i].at));
+        if (i == 0 && atFace(p) && p.y + OC_HUB_PORT_M > -3 && std::hypot(p.x, p.z) < OC_HUB_RADIUS_M - 5) continue;
+        if (const int what = dockSolidAt(s, t, p, BALLS[i].r + margin)) return what;
+    }
+    return OC_DOCK_HIT_NONE;
+}
+
+// How far a place is, m, from everything the Ring sweeps through as it turns, each part taken as solid all the way round, and the
+// open band's air with its floor: rho from the axis, y along it. A craft at rest among the stars there is never met.
+double dockSwept(double rho, double y, bool open) {
+    const double ay = std::fabs(y);
+    double room = 1e9;
+    const auto box = [&](double r0, double r1, double y0, double y1, double at) {
+        room = std::fmin(room, std::hypot(std::fmax(std::fmax(r0 - rho, rho - r1), 0.0), std::fmax(std::fmax(y0 - at, at - y1), 0.0)));
+    };
+    box(0, OC_HUB_RADIUS_M, 0, OC_HUB_PORT_M, ay);
+    box(0, OC_HUB_COLLAR_M, 0, OC_HUB_COLLAR_HALF_M, ay);
+    box(OC_RADIATOR_R0_M, OC_RADIATOR_R1_M + 1, OC_RADIATOR_Y0_M, OC_RADIATOR_Y1_M, y);
+    box(0, OC_ARRAY_ROOT_M + OC_ARRAY_SPAN_M + 1, OC_HUB_PORT_M, OC_HUB_PORT_M + OC_MAST_M + OC_ARRAY_CHORD_M / 2, y);
+    box(0, OC_RING_ROOF_M, 0, OC_RING_SPOKE_M / 2, ay);
+    if (open) {
+        box(OC_YOKE_R0_M, OC_YOKE_R1_M + 1, 0, OC_RING_WIDTH_M / 2, ay);
+        box(OC_RING_RIM_M, OC_RING_HULL_M, OC_RING_LAND_M, OC_RING_WIDTH_M / 2, ay);
+        box(OC_RING_FLOOR_M - OC_AIR_TOP_M, OC_RING_HULL_M, 0, OC_RING_WIDTH_M / 2, ay);
+    } else {
+        box(OC_RING_RIM_M, OC_RING_HULL_M, 0, OC_RING_WIDTH_M / 2, ay);
+    }
+    return room;
+}
+
+// The same for the craft as it lies, its nearest part: at rest so, nothing that goes round comes nearer than this. The probe's
+// head at the port, whose face only turns under it, apart.
+double dockRests(const State& s) {
+    const Frame f = frameAt(timeOf(s));
+    double room = 1e9;
+    for (int i = 0; i < NBALLS; ++i) {
+        const V3 p = toRing(f, s.r + rot(s.q, BALLS[i].at));
+        const double rho = std::hypot(p.x, p.z);
+        if (i == 0 && atFace(p) && p.y + OC_HUB_PORT_M > -3) continue;
+        room = std::fmin(room, dockSwept(rho, p.y, ringOpen(s)) - BALLS[i].r);
+    }
+    return room;
+}
 
 // A crash elsewhere on the ring (deck.cpp's: the deck itself), recorded and left as docking's own are.
 void dockWreck(State& s, int what, int part, double back) {

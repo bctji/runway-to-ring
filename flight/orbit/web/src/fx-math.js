@@ -159,12 +159,23 @@ export function suction(alphaDeg) {
 // after where slender deltas' bursting reaches their apex).
 export const burstAt = (alphaDeg) => smooth(28, 55, Math.abs(alphaDeg));
 
+// Near the speed of sound the air is drawn over a wing harder still: Prandtl and Glauert's 1 / sqrt(1 - M2) on every
+// suction, held at its value at 0.97 where their straight-line theory runs out; and the craft's own thickness, which
+// speeds the air past it even where it lifts nothing, comes to count (its share of the dynamic pressure chosen: OWN). The mist it
+// draws there is shown up to 3.2 times as thick as this gives it (chosen: README, What is stronger than life). Past
+// Mach 1 the shock has gone to the trailing edge and that is over within a fiftieth. on: how near to it all this is, 0 to 1.
+const OWN = 0.16;
+export function transonic(mach) {
+  const m = clamp(mach, 0, 0.97), past = smooth(1.0, 1.02, mach), grown = lerp(1 / Math.sqrt(1 - m * m), 1, past);
+  return { grown, own: OWN * (grown - 1), on: smooth(0.86, 0.98, mach) * (1 - past) };
+}
+
 // The mist over the wing: { core, sheet, wake }, each what it hides a metre. air: { T, p, damp }; burst 0 to 1, or null.
-export function leeMist(alphaDeg, qbar, air, burst = null) {
-  const s = suction(alphaDeg), b = burst ?? burstAt(alphaDeg), most = 0.86;   // no pull takes more than this of the pressure
+export function leeMist(alphaDeg, qbar, air, burst = null, mach = 0) {
+  const n = transonic(mach), raw = suction(alphaDeg), s = { core: raw.core * n.grown, sheet: raw.sheet * n.grown + n.own, wake: raw.wake }, b = burst ?? burstAt(alphaDeg), most = 0.86;   // no pull takes more than this of the pressure
   const at = (cp) => veil(condensed(air.T, air.p, air.damp, 1 - Math.min(most, (cp * qbar) / air.p)));
   const windward = alphaDeg > 0 ? 1 : 0;
-  return { core: at(s.core) * (1 - 0.85 * b) * windward, sheet: at(s.sheet) * (1 - b) * windward, wake: at(s.wake) * smooth(20, 45, alphaDeg), burst: b };
+  return { core: at(s.core) * (1 - 0.85 * b) * windward, sheet: at(s.sheet) * (1 - b) * Math.max(windward, n.on) * (1 + 2.2 * n.on), wake: at(s.wake) * smooth(20, 45, alphaDeg), burst: b };
 }
 
 // A wing tip's vortex: its core's pull goes with the square of the lift it carries over its speed, so with load and
@@ -271,4 +282,21 @@ export function portsFor(push, turn) {
 // part of each `period` they are open. Each port has a phase of its own, so they do not all bark together.
 export function valve(share, t, port, period = 0.16) {
   return share > 0.995 || (share > 0.02 && ((t / period + seeded(port, 9)) % 1 + 1) % 1 < Math.max(0.18, share));
+}
+
+// ---- a blast wave going by (pipeline-blow.js) -------------------------------------------------------
+
+export const BLOW_LASTS = 0.45;   // s: and nearly all of it in the first tenth
+
+// How much a thin shell of pressed air, r in radius and w thick, turns a ray that passes b from its middle: 0 none, 1 the
+// most there is (the shader's own sum, written here for the tests): 1 / sqrt is the tangent of the slant with the shell's thickness let into it.
+export function graze(b, r, w) {
+  const u = (r - b) / w;
+  return u < 0 ? Math.exp(-3 * u * u) : Math.exp(-u / 3.5) / Math.sqrt(1 + 1.6 * u);
+}
+// The picture's kick for one blow, by its age, s: how far it is thrown out from where the blow came (a share of the way to a
+// point), how long the smear, and how much brighter it is.
+export function kick(age) {
+  if (!(age >= 0) || age > BLOW_LASTS) return { throw_: 0, smear: 0, lift: 0 };
+  return { throw_: 0.055 * Math.cos(38 * age) * Math.exp(-age / 0.075), smear: 0.13 * Math.exp(-age / 0.045), lift: 0.22 * Math.exp(-age / 0.030) };
 }

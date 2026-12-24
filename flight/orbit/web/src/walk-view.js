@@ -83,6 +83,11 @@ const CSS = `
   #walk-touch button { width: 62px; height: 62px; border-radius: 50%; font: 600 11px/1 var(--sans); letter-spacing: 0.06em; color: var(--ink);
     background: var(--glass); border: 1px solid var(--line); touch-action: none; -webkit-user-select: none; user-select: none; }
   #walk-touch button.on { border-color: var(--vector); color: var(--vector); }
+  @media (pointer: coarse) {   /* before the hangar's screen: its two keys, a way back, and nothing over the glass or under it */
+    body.walking.walk-reading #buttons, body.walking.walk-reading #stick, body.walking.walk-reading #walk-touch .ball, body.walking.walk-reading #walk-dot { display: none !important; }
+    body.walking.walk-reading #walk-touch { left: var(--edge-l); grid-template-columns: 2fr 1fr 1fr; }
+    body.walking.walk-reading #walk-touch button { width: auto; border-radius: 12px; }
+  }
   #walk-dot { display: none; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%;
     background: rgba(232, 238, 244, 0.75); box-shadow: 0 0 2px #000; }
   body.walking #walk-dot { display: block; }
@@ -198,6 +203,7 @@ function stop(ctx, text) {
     ctx.sound.set('walk', NaN);
   }
   document.body.classList.remove('walking');
+  relabel(false);
   for (const id of ['walk-power', 'walk-air']) { const el = document.getElementById(id); if (el) el.style.display = 'none'; }
   if (document.pointerLockElement) document.exitPointerLock();
   if (v.stage) v.stage.leave(ctx);
@@ -314,11 +320,21 @@ function bindTouch() {
   button('USE', () => { v.usePulse = true; });
   button('RUN', (b) => { if (atScreen('r')) return; v.touchRun = !v.touchRun; b.classList.toggle('on', v.touchRun); });
   // tapped, it drops a ball; held, it winds up a throw
-  button('BALL', () => { v.wind = { from: performance.now(), key: false }; }, () => {
+  const ball = button('BALL', () => { v.wind = { from: performance.now(), key: false }; }, () => {
     if (!v.wind || v.wind.key) return;
     if (performance.now() - v.wind.from < 220) { v.wind = null; v.touchBall = true; } else letGo();
   });
+  ball.className = 'ball';
   hud.appendChild(box);
+}
+
+// The touch screen's buttons as the hangar's screen has them, or as the walk does.
+const KEYS_THERE = { JUMP: 'SPACE', RUN: 'R', USE: 'BACK' };
+function relabel(reading) {
+  document.body.classList.toggle('walk-reading', reading);
+  for (const b of document.querySelectorAll('#walk-touch button')) {
+    for (const [walk, there] of Object.entries(KEYS_THERE)) if (b.textContent === (reading ? walk : there)) { b.textContent = reading ? there : walk; break; }
+  }
 }
 
 // What the walker means to do this frame: from the keys, a gamepad, the screen's stick and buttons.
@@ -461,7 +477,7 @@ function draw(ctx, o, f) {
   }
   aimWalk(eye, view.fwd, lean, fov, aspect);
   if (open) v.play.seen(eye);
-  if (v.world.before) v.world.before(v.cam);   // what it draws for itself first: its shadows, its mirrors
+  if (v.world.before) v.world.before(renderer, v.cam);   // what it draws for itself first: its shadows, its mirrors
   // an eye that opens in the dark: as the near world has it out of doors, and further in the hangar
   const indoors = open ? inHall(o.s, o.c) : 0;
   v.hall += (indoors - v.hall) * (v.hall < 0 ? 1 : 1 - Math.exp(-ctx.dt / 0.9));
@@ -477,7 +493,7 @@ function draw(ctx, o, f) {
     passes();
   }
 }
-const SEEN = new Set(['sky', 'ringView']);   // the features whose update is of what is seen, whoever looks
+const SEEN = new Set(['sky', 'ringView', 'flightDeck']);   // the features whose update is of what is seen, whoever looks
 
 // Draw fn with the picture cut to win (skyWindow's), into the target in hand: the pipeline's, or the canvas.
 function scissored(renderer, win, fn) {
@@ -545,7 +561,7 @@ function drawPasses(ctx, { open, near, enclosed, camera, rel, alt, eye, sunSite,
     if (!open) continue;
     v.stage.render(renderer, cam, from === NEAR_SPLIT);
     renderer.render(v.play.scene, cam);
-    if (v.terminal) renderer.render(v.terminal.scene, cam);
+    if (v.terminal && from < NEAR_SPLIT && Math.hypot(...v.terminal.pose.at.map((x, i) => x - eye[i])) < NEAR_SPLIT) renderer.render(v.terminal.scene, cam);   // from further off it is a spot of light, which the bench has already
   }
 }
 const WHOLE = { x0: 0, x1: 1, y0: 0, y1: 1 };
@@ -589,6 +605,7 @@ function again(ctx) {
   v.cur = { ...v.core.o };
   v.look = { heading: v.core.o.heading, pitch: 0 };
   Object.assign(v, { down: null, readingOn: false, reading: 0, wind: null, ballMark: null, hall: -1 });
+  relabel(false);
   if (v.play) v.play.clear();
   if (v.world.markAt) v.world.markAt(null);
   if (v.world.jump) v.world.jump();
@@ -636,8 +653,8 @@ export const walk = {
         // the flight's commands wait until the walk is over; said, rather than nothing, for those that are not
         // also the walk's own keys (Space, Enter, F and G are its jump, use and ball)
         if (!WALK_KEYS.has(c)) {
-          const touch = ctx.hud && ctx.hud.touch, use = touch ? 'USE' : 'E', where = v.core.o.craft > 0.5 ? 'at the craft\'s ladder' : 'at the hatch';
-          say(ctx, `Out of the craft: the flight's ${touch ? 'buttons wait' : 'keys wait'} until you are back aboard (${use} ${where})`);
+          const touch = ctx.hud && ctx.hud.touch, use = touch ? 'USE' : 'E', out = v.core.o.craft > 0.5;
+          say(ctx, `${out ? 'Out of the craft' : 'Aboard the Ring'}: the flight's ${touch ? 'buttons wait' : 'keys wait'} until you are back aboard (${use} at the ${out ? 'craft\'s ladder' : 'hatch'})`);
         }
         break;
     }
@@ -709,6 +726,7 @@ function lean(ctx) {
   v.readingOn = !v.readingOn;
   if (v.readingOn && document.pointerLockElement) document.exitPointerLock();
   if (v.readingOn && v.terminal) v.terminal.wake();
+  relabel(v.readingOn);
 }
 
 // A ball let go: dropped (speed nothing), or thrown.

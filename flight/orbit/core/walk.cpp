@@ -294,10 +294,10 @@ void planDeck() {
         addDeck(OC_BOX_RAIL, ms - g + rail, ms + g - rail, mc + g - rail, mc + g, h, h + high);
     }
     // the walls along the deck's ends, and the gates in them
-    const double gate = OC_WALK_GATE_M / 2, side = OC_WALK_GATE_C_M, edge = OC_RING_WIDTH_M / 2;
-    const double runs[][2] = {{-edge, -side - gate}, {-side + gate, -gate}, {gate, side - gate}, {side + gate, edge}};
+    const double gate = OC_WALK_GATE_M / 2, edge = OC_RING_WIDTH_M / 2, side[2][2] = {{OC_WALK_GATE_A0_M, OC_WALK_GATE_A1_M}, {OC_WALK_GATE_B0_M, OC_WALK_GATE_B1_M}};
     for (int end = -1; end <= 1; end += 2) {
-        const double s = land::DECK_MID + end * land::DECK_HALF, t = OC_WALK_END_WALL_M / 2;
+        const double s = land::DECK_MID + end * land::DECK_HALF, t = OC_WALK_END_WALL_M / 2, *c = side[end > 0];
+        const double runs[][2] = {{-edge, c[0] - gate}, {c[0] + gate, -gate}, {gate, c[1] - gate}, {c[1] + gate, edge}};
         for (const double* r : runs) addDeck(OC_BOX_END, s - t, s + t, r[0], r[1], 0, OC_WALK_END_TALL_M);
     }
 }

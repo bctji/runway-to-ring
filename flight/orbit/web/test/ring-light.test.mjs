@@ -81,5 +81,5 @@ test('the air the shaders sample is the table they are given, height for height,
   for (let i = 0; i <= 256; i++) assert.ok(Math.abs(t.image.data[i * 4] / 255 - table[i]) <= 0.5 / 255 + 1e-6, `at ${i}`);
   assert.equal(t.image.width, 257);
   const source = light.RING_LIGHT;
-  assert.ok(!/exp\(\s*-\s*h\b|8429|8430/.test(source), 'and no formula of its own for it');
+  assert.ok(!/exp\(\s*-\s*h\b(?!\s*\*\s*mix)|8429|8430/.test(source), 'and no formula of its own for it');   // the mist thins with height by a law of its own (mix)
 });

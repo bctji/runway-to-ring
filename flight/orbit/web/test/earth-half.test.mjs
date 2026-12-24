@@ -39,10 +39,12 @@ const COMPARE = `(() => {
   o.earth.setResolution(was);
   const d = new Float64Array(W * H);
   let sum = 0, over = 0, inFull = 0;
+  const lean = [0, 0, 0];   // brighter or darker on the whole, by colour
   for (let i = 0; i < W * H; i++) {
     const k = i * 4;
     d[i] = Math.max(Math.abs(full[k] - half[k]), Math.abs(full[k + 1] - half[k + 1]), Math.abs(full[k + 2] - half[k + 2]));
     sum += d[i];
+    for (let c = 0; c < 3; c++) lean[c] += (full[k + c] - half[k + c]) / (W * H);
     if (d[i] > 8) over++;
     if (mask[k] > 40) inFull++;
   }
@@ -55,7 +57,7 @@ const COMPARE = `(() => {
   }
   blocks.sort((a, b) => a - b);
   const sorted = Array.from(d).sort((a, b) => a - b);
-  return { mean: sum / (W * H), p99: sorted[Math.floor(0.99 * sorted.length)], over8: over / (W * H), inFull: inFull / (W * H), soft: blocks.reduce((a, b) => a + b, 0) / blocks.length, soft99: blocks[Math.floor(0.99 * blocks.length)] };
+  return { lean: Math.max(...lean.map(Math.abs)), mean: sum / (W * H), p99: sorted[Math.floor(0.99 * sorted.length)], over8: over / (W * H), inFull: inFull / (W * H), soft: blocks.reduce((a, b) => a + b, 0) / blocks.length, soft99: blocks[Math.floor(0.99 * blocks.length)] };
 })()`;
 
 const CASES = [
@@ -78,11 +80,12 @@ test('the Earth from half the size looks as it does in full, but for sharp detai
       await p.evaluate(() => { window.orbitSketch.state.warp = 0; });
       await p.evaluate(() => new Promise((done) => { let n = 3; const tick = () => (--n > 0 ? requestAnimationFrame(tick) : done()); requestAnimationFrame(tick); }));
       const r = await p.evaluate(COMPARE);
-      const say = `${c.name}: mean ${r.mean.toFixed(3)}, 99th percentile ${r.p99}, over 8 levels ${(r.over8 * 100).toFixed(2)} %, worked out in full ${(r.inFull * 100).toFixed(1)} %; over 4 x 4 blocks mean ${r.soft.toFixed(2)}, 99th percentile ${r.soft99.toFixed(1)}`;
+      const say = `${c.name}: mean ${r.mean.toFixed(3)}, 99th percentile ${r.p99}, over 8 levels ${(r.over8 * 100).toFixed(2)} %, worked out in full ${(r.inFull * 100).toFixed(1)} %; on the whole ${r.lean.toFixed(2)} apart, over 4 x 4 blocks mean ${r.soft.toFixed(2)}, 99th percentile ${r.soft99.toFixed(1)}`;
       assert.deepEqual(errors, [], `${c.name}: errors`);
       console.log(`# ${say}`);
       assert.ok(r.soft < 1.6, say);
-      assert.ok(r.soft99 < 18, say);
+      assert.ok(r.lean < 0.8, say);
+      assert.ok(r.soft99 < 22, say);   // small bright clouds a pixel or two across, from orbit in a small picture
       assert.ok(r.mean < 3, say);
       assert.ok(r.over8 < 0.09, say);
       assert.ok(r.inFull < 0.1, say);
