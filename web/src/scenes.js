@@ -8,6 +8,7 @@ import { CHALLENGES, medal } from './challenges.js';
 import { CARDS, SCENE, cardOf, handsFor, reachesOrbit, sceneAsked, sceneNames } from './scenes-cards.js';
 import { drawArt } from './scenes-art.js';
 import { ret } from './return-view.js';
+import { sky } from './sky.js';
 import { tour } from './tour.js';
 
 export { SCENE } from './scenes-cards.js';
@@ -100,12 +101,14 @@ export const scenes = {
       try { ctx.command('reset'); } finally { this.placing = false; }
     }
     const there = core.m._oc_scene(scene) === 1;
+    sky.begin(ctx, there ? nameOf(scene) : 'runway');   // each at the hour chosen for its light (hours.js)
     core.read();
     this.current = there ? scene : SCENE.runway;
     if (!there) { ctx.say(`${card ? card.name : 'That start point'}: not built yet`); return false; }
     Object.assign(ctx.input.hands, handsFor(core.s, core.deck, ctx.SAS));
     Object.assign(ctx.state, { warp: 1, debt: 0, skipping: false, heading: null, flier: undefined, cut: true, view: Math.max(0, ctx.VIEWS.indexOf(card.view)) });
     Object.assign(ctx.input.look, card.look);
+    if (ctx.opening) ctx.opening.rest = { ...card.look };   // as it starts is nobody's doing: a crew called from here has its own shots
     // CREW, from a pilot on the way home, is the crew flying home (return-view.js, homewardNext)
     Object.assign(ret, { homeward: !!card.homeward, homePhase: 0, lastT: core.s.t, skipping: false, announce: false });
     document.getElementById('help')?.classList.remove('shown');
