@@ -38,6 +38,7 @@
 // TEST: what_a_touchdown_takes
 // TEST: the_skin_is_no_sound_barrier
 // TEST: replays_in_the_ring_s_air
+// TEST: past_the_hull_there_is_nothing_to_strike
 // TEST: the_hold_low_down_keeps_its_tail_up
 // TEST: replays_by_hand
 // TEST: hash_covers_the_ring_air
@@ -1323,6 +1324,24 @@ void replaysInTheRingsAir() {
     std::printf("  %zu marks to the deck and a minute on it, parked in the skin at %d: the same\n", one.size(), parkedAt);
 }
 
+// Outside the hull is open space, however fast a craft crosses it: flying out under the Ring, 40 to 80 m beyond the hull's skin and
+// across the whole width of the band, it strikes nothing in either world; ten metres further in it strikes the hull.
+void pastTheHullThereIsNothingToStrike() {
+    int past = 0;
+    for (int world : {OC_WORLD_ROOFED, OC_WORLD_OPEN}) for (double out : {150.0, 400.0, 1200.0}) for (double side : {-900.0, 0.0, 900.0}) for (double clear : {40.0, 80.0}) {
+        if (!overTheRing(world)) return;
+        placeOver(75, side < 0 ? 520 : side > 0 ? -520 : 100, R - OC_RING_HULL_M - clear, 0, -out, side, 1.0);
+        oc_step(150);
+        CHECK(get(OC_CRASHED) == 0, "world %d, %.0f m outside the hull, going out at %.0f m/s and %.0f along the axis: struck %s", world, clear, out, side, hitName(hit()));
+        ++past;
+    }
+    if (!overTheRing(OC_WORLD_OPEN)) return;
+    placeOver(75, 100, R - OC_RING_HULL_M - 40, 0, 200, 0, 1.0);
+    oc_step(20);
+    CHECK(get(OC_CRASHED) > 0 && hit() == OC_DOCK_HIT_HULL, "going in at 200 m/s from under it: struck %s", hitName(hit()));
+    std::printf("  %d flights out past the hull, at 150 to 1,200 m/s: nothing struck; and one going in, the hull\n", past);
+}
+
 // Hovering a few metres up is where a hand first tries the hold, and a hand moves the stick from stop to stop. From 4 to 12 m over
 // the open floor, whichever way, held, thrown over the other way and let go, the craft leans no further than its tail and its
 // wingtips have room for: nothing touches, the height stays, and it still answers.
@@ -1643,6 +1662,7 @@ const Test tests[] = {
     {"what_a_touchdown_takes", whatATouchdownTakes},
     {"the_skin_is_no_sound_barrier", theSkinIsNoSoundBarrier},
     {"replays_in_the_ring_s_air", replaysInTheRingsAir},
+    {"past_the_hull_there_is_nothing_to_strike", pastTheHullThereIsNothingToStrike},
     {"the_hold_low_down_keeps_its_tail_up", theHoldLowDownKeepsItsTailUp},
     {"replays_by_hand", replaysByHand},
     {"hash_covers_the_ring_air", hashCoversTheRingAir},
