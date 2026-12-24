@@ -271,6 +271,16 @@ double seaHeight(V3 place, double t) {
     return level(x, y, t);
 }
 
+void seaAlong(V3 place, double* along, double* aside) {
+    double x, y;
+    onLevel(place, &x, &y);
+    alongShoreward(x, y, along, aside);
+}
+void seaWays(V3* along, V3* aside, V3* up) {
+    *along = GULF.e * GULF.toShoreX + GULF.n * GULF.toShoreY;
+    *aside = GULF.e * GULF.toShoreY - GULF.n * GULF.toShoreX;
+    *up = GULF.u;
+}
 V3 seaPlace(double x, double y) { return (GULF.u * std::sqrt(RE * RE - x * x - y * y) + GULF.e * x + GULF.n * y) * (1 / RE); }
 
 double seaMost() { return GULF.most + (g.sea.wave ? HIGHER * RUN.most : 0); }

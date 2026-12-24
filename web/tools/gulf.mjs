@@ -19,6 +19,7 @@ const page0 = resolve(opt('page', join(here, '..', '..', 'build-web', 'index.htm
 const q = opt('q', 'medium'), W = Number(opt('w', 960)), H = Number(opt('h', 540)), par = Number(opt('par', 2)), only = opt('only', '') ? opt('only', '').split(',') : null, extra = opt('extra', '');
 const ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 
+const wave = (left) => ({ do: `o.ctx.sea.letGo(o.ctx, ${left + 60}); o.core.sas(0)`, at: 60 }), AM = '&date=2026-11-12T10:20Z';   // let go a minute sooner, for it to have risen
 export const SHOTS = {
   start: { at: 0 },
   'start-5': { at: 5 },
@@ -31,6 +32,16 @@ export const SHOTS = {
   high: { at: 2, do: 'high(600)', look: [0.3, 0.25, 70] },
   higher: { at: 2, do: 'high(2500)', look: [0.3, 0.35, 70] },
   highest: { at: 2, do: 'high(4200)', look: [0.3, 0.35, 70] },
+  // the great wave, from where the platform's deck is to be: so many seconds before it is there; by the evening's light and by the morning's
+  'wave-far': { ...wave(200), eye: { from: [0, 0, 36], to: [643, -766, 34], fov: 40 } },
+  'wave-60': { ...wave(60), eye: { from: [0, 0, 36], to: [643, -766, 60] } },
+  'wave-15': { ...wave(15), eye: { from: [0, 0, 36], to: [643, -766, 160] } },
+  'wave-60-am': { ...wave(60), query: AM, eye: { from: [0, 0, 36], to: [643, -766, 60] } },
+  'wave-15-am': { ...wave(15), query: AM, eye: { from: [0, 0, 36], to: [643, -766, 160] } },
+  'wave-face': { ...wave(8), query: AM, eye: { from: [-120, -100, 60], to: [400, -300, 60] } },
+  'wave-along': { ...wave(6), query: AM, eye: { from: [900, 760, 150], to: [100, -500, 60] } },
+  'wave-over': { ...wave(3), eye: { from: [60, -60, 190], to: [-400, 600, 0] } },
+  'wave-high': { ...wave(60), eye: { from: [-2500, -500, 1200], to: [1500, -2200, 0] } },
 };
 
 const HELPER = `(cfg) => {

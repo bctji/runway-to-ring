@@ -6,7 +6,11 @@ import { RE, add, cross, dot, scale, siteAxes, sub, unit } from './frames.js';
 
 // orbit_sea.h's, held equal to it by a test
 export const GULF = { lat: 28.79, lon: -94.53, shoreDeg: 320, shoreM: 60000, depth: 150 };
-export const SEA_OUT = ['near', 'height', 'over', 'x', 'y', 'most'];
+export const SEA_OUT = ['near', 'height', 'over', 'x', 'y', 'most', 'wave', 'waveEta', 'waveAway', 'waveHigh', 'wavePace', 'waveCrest', 'waveFront', 'waveBack', 'waveDraw', 'waveDrawAt', 'waveDrawLong', 'waveBreaks'];
+// the great wave's, in the deep and from side to side; and its own length there, m, by the third order (sea.cpp, Run)
+export const GREAT = { tall: 110, full: 4500, gone: 11000, bow: 45000, soon: 30, late: 3600 };
+export const STEEPNESS = GREAT.tall / GULF.depth;
+export const GREAT_LONG = GULF.depth / (Math.sqrt(0.75 * STEEPNESS) * (1 - (5 * STEEPNESS) / 8 + (71 * STEEPNESS * STEEPNESS) / 128));
 export const SEA_WAVES = 14, WAVE = { east: 0, north: 1, tall: 2, turns: 3, phase: 4, fields: 5 };
 // where the waves are whole and where they are gone (sea.cpp, share): m from the platform; on the way to the shore; east of it; north
 export const REACH = { full: 300000, gone: 450000, shoal: 40000, shore: 59500, west: -270000, westFull: -215000, north: 75000, northFull: 40000 };
@@ -34,19 +38,40 @@ export function shareAt(x, y) {
 // A wave stands up in the mesh where a step from corner to corner is no more of its turn than the first of these, rad, and not at all past the second.
 export const CARRIED = [1.2, 2.6];
 
+// ---- the great wave (sea.cpp, greatAt): k, the core's readouts of it ------------------------------------------------
+/** A place on the Gulf's level as so many m along the way to the shore, and to the right of that way. */
+export const alongShore = (x, y) => [x * TO_SHORE[0] + y * TO_SHORE[1], x * TO_SHORE[1] - y * TO_SHORE[0]];
+export function profile(u) {
+  const a = Math.exp(-Math.abs(u)), s = (2 * a) / (1 + a * a), s2 = s * s, t2 = 1 - s2, e = STEEPNESS;
+  return s2 - 0.75 * e * s2 * t2 + e * e * (0.625 * s2 * t2 - 1.2625 * s2 * s2 * t2);
+}
+const across = (b) => 1 - smooth(GREAT.full, GREAT.gone, Math.abs(b));
+/** How far the crest stands ahead of its middle so far to the right of it, m. */
+export const crestAhead = (b) => 15 * Math.sin(b / 377) + 9 * Math.sin(b / 163 + 2) - (b * b) / (2 * GREAT.bow);
+const higher = (b) => 1 + 0.045 * Math.sin(b / 510 + 1.1) + 0.03 * Math.sin(b / 211 + 4);
+/** Its height at a place so far along and aside, m, and how far on it has carried the water there. */
+export function greatAt(k, along, aside) {
+  if (!(k && k.wave > 0) || Math.abs(aside) >= GREAT.gone) return [0, 0];
+  const x = along - k.waveCrest - crestAhead(aside), u = x / (x > 0 ? k.waveFront : k.waveBack), v = (x - k.waveDrawAt) / k.waveDrawLong, much = across(aside);
+  const h = (Math.abs(u) < 9 ? k.waveHigh * higher(aside) * profile(u) : 0) - (Math.abs(v) < 5 ? k.waveDraw / Math.cosh(v) ** 2 : 0);
+  return [much * h, (much * k.waveHigh * GREAT_LONG * (1 - Math.tanh(Math.min(9, Math.max(-9, u))))) / GULF.depth];
+}
+
 /**
  * The water's height at a place on the Gulf's level and a time, m: waves is the core's block (oc_sea_waves_out). apart: as a mesh
- * whose corners stand so far apart draws it, m.
+ * whose corners stand so far apart draws it, m. great: the core's readouts at that time, where the great wave is let go.
  */
-export function heightAt(waves, x, y, t, apart = 0) {
-  const much = shareAt(x, y);
-  if (much <= 0) return 0;
+export function heightAt(waves, x, y, t, apart = 0, great = null) {
+  const much = shareAt(x, y), [lifted, carried] = great ? greatAt(great, ...alongShore(x, y)) : [0, 0];
+  if (much <= 0) return lifted;
+  x -= TO_SHORE[0] * carried;
+  y -= TO_SHORE[1] * carried;
   let c = 0, s = 0, ck = 0, sk = 0;
   for (let i = 0; i < waves.length; i += WAVE.fields) {
     const kx = waves[i], ky = waves[i + 1], k = Math.hypot(kx, ky), a = waves[i + 2] * (1 - smooth(CARRIED[0], CARRIED[1], k * apart)), at = kx * x + ky * y - waves[i + 3] * t + waves[i + 4], ac = a * Math.cos(at), as = a * Math.sin(at);
     c += ac; s += as; ck += k * ac; sk += k * as;
   }
-  return much * (c + 0.5 * much * (c * ck - s * sk));
+  return lifted + much * (c + 0.5 * much * (c * ck - s * sk));
 }
 
 /**
@@ -58,6 +83,7 @@ export function frameAt(cam, site) {
   const one = unit(sub(LEVEL.east, scale(up, dot(LEVEL.east, up)))), two = cross(up, one);
   return {
     up: toSite(up, site), one: toSite(one, site), two: toSite(two, site), high: n - RE,
+    east: toSite(LEVEL.east, site), north: toSite(LEVEL.north, site), upward: toSite(LEVEL.up, site),
     turn: [dot(one, LEVEL.east), dot(one, LEVEL.north), dot(two, LEVEL.east), dot(two, LEVEL.north)],
     at: onLevel(e),
   };

@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 import { add, dot, scale, siteAxes, three, unit } from './frames.js';
-import { FANS, REACH, SEA_OUT, ecefOf, fanFor, frameAt, onLevel, phasesAt, ripples } from './sea-level.js';
+import { FANS, GREAT, REACH, SEA_OUT, alongShore, crestAhead, ecefOf, fanFor, frameAt, onLevel, phasesAt, ripples } from './sea-level.js';
 import { Water, heightsDrawn } from './sea-water.js';
 
 const MARGIN = 65000;          // m past where the waves are gone: the water is made when the eye comes so near, for that is as far out as it is laid
@@ -16,7 +16,7 @@ export const sea = {
 
   init(ctx) {
     const m = ctx.core.m;
-    for (const n of ['_oc_sea_waves_out', '_oc_sea_at']) if (typeof m[n] !== 'function') throw new Error(`the flight core has no sea (${n}): rebuild it`);
+    for (const n of ['_oc_sea_waves_out', '_oc_sea_at', '_oc_wave']) if (typeof m[n] !== 'function') throw new Error(`the flight core has no sea (${n}): rebuild it`);
     this.k = ctx.core.addBlock('sea', '_oc_sea_out', '_oc_sea_out_len', SEA_OUT);
     const at = m._oc_sea_waves_out() / 8, n = m._oc_sea_waves_out_len();
     this.waves = Float64Array.from(m.HEAPF64.subarray(at, at + n));
@@ -24,6 +24,13 @@ export const sea = {
     this.site = siteAxes(ctx.START.lat, ctx.START.lon);
     this.at = [1e9, 1e9];
     ctx.sea = this;   // for whatever must stand clear of the water, or on it
+  },
+
+  // Lets the great wave go, to be at the platform in so many seconds; 0 takes it away. Whether the core took it.
+  letGo(ctx, seconds) {
+    const did = ctx.core.m._oc_wave(seconds) === 1;
+    ctx.core.read();
+    return did;
   },
 
   // The water's height under a point of the site frame now, as the core has it, m over the sphere.
@@ -67,6 +74,19 @@ export const sea = {
     // out past the horizon, in as near as what is straight below; as wide as the view is, or all the way round where it looks down
     const [first, last] = fanFor(F.high), [mid, half] = this.sector(ctx, F);
     u.uFan.value.set(first, last, mid, half);
+    // the great wave, from the eye
+    const k = this.k, [along, aside] = alongShore(...F.at), off = along - k.waveCrest;
+    this.water.ridge.visible = k.wave > 0 && k.waveHigh > 0.5;
+    u.uGreat.value.set(off, aside, k.wave > 0 ? k.waveHigh : 0, k.waveBreaks);
+    if (k.wave > 0) {
+      u.uGreatLong.value.set(k.waveFront, k.waveBack, k.waveDraw, k.waveDrawAt);
+      u.uDrawLong.value = k.waveDrawLong;
+      u.uGulfE.value.set(...three(F.east));
+      u.uGulfN.value.set(...three(F.north));
+      u.uGulfU.value.set(...three(F.upward));
+      const near = Math.max(-GREAT.gone, Math.min(GREAT.gone, aside));
+      u.uRidge.value.set(near, Math.max(12, 0.05 * Math.hypot(off - crestAhead(near), aside - near)));
+    }
   },
 
   // The heights the shader gives at places, m from the eye's own on the Gulf's level: for a test.

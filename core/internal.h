@@ -13,6 +13,7 @@
 #include "orbit_fd.h"
 #include "orbit_guard.h"
 #include "orbit_return.h"
+#include "orbit_rig.h"
 #include "orbit_ring_air.h"
 #include "orbit_scene.h"
 #include "orbit_sea.h"
@@ -418,6 +419,7 @@ int ringGuardLook(const State& s, double* low, int* off, int* steps);   // for t
 
 // sea.cpp: the Gulf's water (orbit_sea.h; sea.h for what the ground, the wreck and the guard ask of it).
 void seaWriteOut(const State& s);
+void rigWriteOut(const State& s);                  // rig.cpp: the platform's (orbit_rig.h)
 void seaHash(const State& s, unsigned& h);         // folds nothing in until the great wave has been let go
 
 void writeOut();   // orbit_core.cpp: every readouts block, from the state as it stands
