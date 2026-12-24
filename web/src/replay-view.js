@@ -21,6 +21,8 @@ const CSS = `
 `;
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 
+const OFFERED = 60;   // s after a touch that it is spoken of: with time run on, the words came on the way home, a quarter of an hour late
+
 export const replay = {
   name: 'replay',
   tape: null,
@@ -87,7 +89,7 @@ export const replay = {
     if (this.touch && !this.touch.clip && s.t > this.touch.t + AFTER + 0.5) this.touch.clip = this.tape.cut(this.touch.t - BEFORE, this.touch.t + AFTER + 0.5);
     const there = !!this.touch && (!!this.touch.clip || s.t > this.touch.t + 1.5);
     if (this.button && this.button.hidden === there) this.button.hidden = !there;
-    if (there && this.touch.clip && this.told !== this.touch.t && ctx.state.warp === 1) {
+    if (there && this.touch.clip && this.told !== this.touch.t && ctx.state.warp === 1 && s.t < this.touch.t + OFFERED) {
       this.told = this.touch.t;
       if (!document.querySelector('#tour-caption.shown') && !document.body.classList.contains('tasked')) ctx.say(`${this.phone ? 'REPLAY' : '['} shows that again, from outside`);
     }
