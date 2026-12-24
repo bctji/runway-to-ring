@@ -70,14 +70,77 @@ export function crack(rate, { dp, dur, seconds = 1.1, body = 0.6, crackle = 0.24
   return level(x);
 }
 
+// Noise from a seed, -1 to 1 (Marsaglia's xorshift).
+export function grit(n, seed) {
+  const x = new Float32Array(n);
+  let h = ((seed * 2654435761) >>> 0) || 1;
+  for (let i = 0; i < n; i++) { h ^= h << 13; h >>>= 0; h ^= h >>> 17; h ^= h << 5; h >>>= 0; x[i] = h / 2147483648 - 1; }
+  return x;
+}
+
+// One of the two booms as it is played: not the wave as a microphone has it, most of which no loudspeaker gives, but what it does to
+// whoever it goes over. The snap of the shock, a few milliseconds of everything at once; the tearing behind it; the blast, a gust
+// of low noise a fifth of a second long; and the thump under it, a note that falls from `from` hertz to `to` and is driven hard enough
+// that a small loudspeaker, which has nothing under 150, still sounds its overtones. hard: 1 for a shock close by, 0 for one that has come
+// thirty kilometres and has no edge left. The nose's is bright and quick and the tail's deeper and longer, so that anybody can tell
+// the one from the other. Two channels, their noise their own.
+export const NOSE_BOOM = { from: 260, to: 78, long: 0.070, bright: 1, body: 3.4, seed: 11 }, TAIL_BOOM = { from: 170, to: 46, long: 0.17, bright: 0.8, body: 5.6, seed: 23 };
+export function blast(rate, { hard = 1, from, to, long, bright, body, seed, seconds = 1.5 }) {
+  const n = Math.ceil(seconds * rate), at = Math.floor(LEAD * rate), T = Math.max(0.0021 * (1 - hard) ** 2, 0.3 / rate), thump = new Float32Array(n), out = [];
+  let ph = 0;
+  for (let i = at; i < n; i++) {
+    const t = (i - at) / rate;
+    ph += (2 * Math.PI * (to + (from - to) * Math.exp(-t / 0.032))) / rate;
+    thump[i] = (Math.sin(ph) + 0.75 * Math.sin(2 * ph + 0.4) + 0.62 * Math.sin(3 * ph + 1.1) + 0.45 * Math.sin(5 * ph)) * (1 - Math.exp(-t / 0.0012)) * Math.exp(-t / long);
+  }
+  for (let c = 0; c < 2; c++) {
+    const snap = grit(n, seed + 100 * c), tear = pass(grit(n, seed + 100 * c + 1), rate, 1100, true), gust = pass(pass(grit(n, seed + 100 * c + 2), rate, 260, false), rate, 34, true), mid = pass(pass(grit(n, seed + 100 * c + 3), rate, 1500, false), rate, 240, true), x = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const t = i / rate - LEAD, on = 0.5 * (1 + Math.tanh(t / T));
+      if (t < -6 * T) continue;
+      const p = Math.max(0, t);
+      x[i] = on * (1.25 * Math.exp(-p / 0.016) + hard * bright * (1.5 * snap[i] * Math.exp(-p / 0.0030) + 0.85 * tear[i] * Math.exp(-p / 0.020)) + (0.35 + 0.65 * hard) * body * mid[i] * Math.exp(-p / (0.045 + 0.35 * long))
+        + 3.4 * gust[i] * (1 - Math.exp(-p / 0.004)) * Math.exp(-p / (1.4 * long))) + 1.35 * thump[i];
+    }
+    // the small sharp shocks that the turbulence breaks off the great one
+    for (let j = 0; j < 40; j++) {
+      const t = 0.002 + 0.09 * draw(seed, j, 3) ** 1.6, i0 = at + Math.floor(t * rate), a = 1.1 * hard * bright * Math.exp(-t / 0.035) * (0.3 + 0.9 * draw(seed, j, 4 + c)) * (draw(seed, j, 6) < 0.5 ? -1 : 1), w = rate * (0.00010 + 0.00030 * draw(seed, j, 7));
+      for (let i = Math.max(0, i0 - Math.ceil(4 * w)); i < Math.min(n, i0 + Math.ceil(6 * w)); i++) { const u = (i - i0) / w; x[i] += a * u * Math.exp(0.5 - 0.5 * u * u); }
+    }
+    for (let i = 0; i < n; i++) x[i] = Math.tanh(1.9 * x[i]);   // driven: the overtones of what is too low to be heard
+    pass(x, rate, 24, true);
+    const fade = Math.floor(0.25 * rate);
+    for (let i = 0; i < fade; i++) x[n - 1 - i] *= i / fade;
+    out.push(x);
+  }
+  let m = 0;
+  for (const x of out) for (const v of x) m = Math.max(m, Math.abs(v));
+  for (const x of out) for (let i = 0; i < n; i++) x[i] /= m || 1;
+  return out;
+}
+
+// Everything loose in the cabin after a slam: a hundred small knocks of plastic and metal, thick at first and thinning over a second.
+export function rattle(rate, { seed = 77, seconds = 1.5, knocks = 130 } = {}) {
+  const n = Math.ceil(seconds * rate), out = [new Float32Array(n), new Float32Array(n)];
+  for (let j = 0; j < knocks; j++) {
+    const t0 = 0.006 + seconds * 0.8 * draw(seed, j, 1) ** 2.3, hz = 700 + 4300 * draw(seed, j, 2) ** 1.5, long = 0.003 + 0.016 * draw(seed, j, 3) ** 2, a = (0.25 + 0.75 * draw(seed, j, 4) ** 2) * Math.exp(-t0 / 0.5), pan = draw(seed, j, 5), i0 = Math.floor(t0 * rate);
+    for (let i = i0; i < Math.min(n, i0 + Math.ceil(7 * long * rate)); i++) {
+      const t = (i - i0) / rate, v = a * Math.exp(-t / long) * (Math.sin(2 * Math.PI * hz * t) + 0.5 * Math.sin(2 * Math.PI * hz * 2.71 * t));
+      out[0][i] += v * Math.sqrt(1 - pan); out[1][i] += v * Math.sqrt(pan);
+    }
+  }
+  let m = 0;
+  for (const x of out) for (const v of x) m = Math.max(m, Math.abs(v));
+  for (const x of out) for (let i = 0; i < n; i++) x[i] /= m || 1;
+  return out;
+}
+
 // What comes after, on the ground: the wave again off the woods, the walls and the undersides of the clouds, each later one
 // softer and duller, running together into a roll. Two channels, from the shock on. There is nothing in it above 2 kHz, so it is
 // made at ROLL_RATE, a quarter of the work.
 export const ROLL_RATE = 12000;
 export function roll(rate, { dur, seconds = 7, seed = 5, bright = 1400 } = {}) {
-  const n = Math.ceil(seconds * rate), out = [new Float32Array(n), new Float32Array(n)], grit = new Float32Array(n);
-  let h = (seed * 2654435761) >>> 0;   // noise, once, and each part takes it from a place of its own (Marsaglia's xorshift)
-  for (let i = 0; i < n; i++) { h ^= h << 13; h >>>= 0; h ^= h >>> 17; h ^= h << 5; h >>>= 0; grit[i] = h / 2147483648 - 1; }
+  const n = Math.ceil(seconds * rate), out = [new Float32Array(n), new Float32Array(n)], hiss = grit(n, seed);   // noise, once, and each part takes it from a place of its own
   // in five parts, each through its own low-pass, darker as it is later: the air takes the high notes out by the way
   const parts = 5;
   for (let c = 0; c < 2; c++) {
@@ -91,7 +154,7 @@ export function roll(rate, { dur, seconds = 7, seed = 5, bright = 1400 } = {}) {
       const from = Math.floor(n * draw(seed + 31 + c, p));   // and what lies between them
       for (let i = 0; i < n; i++) {
         const t = i / rate, w = 1 - Math.abs((t - (t0 + t1) / 2) / (0.75 * (t1 - t0)));
-        if (w > 0) x[i] += 0.3 * grit[(i + from) % n] * w * w * Math.exp(-t / 1.7) * (1 - Math.exp(-t / 0.05)) * Math.sqrt(1400 / hz);
+        if (w > 0) x[i] += 0.3 * hiss[(i + from) % n] * w * w * Math.exp(-t / 1.7) * (1 - Math.exp(-t / 0.05)) * Math.sqrt(1400 / hz);
       }
       pass(pass(x, rate, hz, false), rate, 24, true);
       for (let i = 0; i < n; i++) out[c][i] += x[i];

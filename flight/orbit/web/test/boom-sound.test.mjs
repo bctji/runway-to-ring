@@ -1,7 +1,8 @@
 // The sonic boom, rendered: boom-sound.js on sound.js's engine, on an OfflineAudioContext in a browser, stepped a frame at a
-// time as the page steps it, and measured. On the ground nothing at all is heard until the shocks come, though the craft has
-// gone over; then two, as far apart as the core said, under full scale; and then the drive. Aboard, the buffet's rumble
-// grows with the shaking, and after Mach 1 it goes quiet. The waves themselves are measured as numbers first. Needs Chromium
+// time as the page steps it, and measured. Beside the craft: a breath held, and then two booms that anybody can tell apart, over
+// everything else by a wide margin, and their roll. On the ground nothing at all until the shocks come, though the craft has gone
+// over; then two, as far apart as the core said; and then the drive. Aboard, the buffet's rumble grows with the shaking, there are two
+// slams at Mach 1, and it goes quiet. Never past full scale. The waves themselves are measured as numbers first. Needs Chromium
 // through Playwright and the page's esbuild, as sound-render.test.mjs does; without them that half is skipped, and says so. MIT.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,7 +10,7 @@ import { existsSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { LEAD, ROLL_RATE, crack, nWave, peakOf, riseOf, roll, shocksIn } from '../src/boom-tone.js';
+import { LEAD, NOSE_BOOM, ROLL_RATE, TAIL_BOOM, blast, nWave, pass, peakOf, rattle, riseOf, roll } from '../src/boom-tone.js';
 
 const RATE = 48000;
 const db = (v) => (v > 0 ? 20 * Math.log10(v) : -Infinity);
@@ -29,21 +30,55 @@ test('the N-wave is one: up by dp, down in a straight line to as much below, up 
   assert.ok(Math.abs(up(0.9) - up(0.1) - 2.2 * riseOf(35)) < 2e-4, `it rises in ${((up(0.9) - up(0.1)) * 1000).toFixed(2)} ms`);
 });
 
-test('the boom as it is played has its two shocks as far apart as the wave is long, and never passes full scale', () => {
-  for (const [dp, dur] of [[2500, 0.143], [900, 0.16], [35, 0.37], [60, 1.3]]) {
-    // when a shock comes can be told to about its own thickness, 3 T: 60 microseconds of a hard one, 4 ms of a weak one
-    const x = crack(RATE, { dp, dur, seconds: dur + 1 }), thick = 3 * riseOf(dp), s = shocksIn(x, RATE, 0.42, 0.06, Math.max(0.0012, thick));
-    assert.equal(s.length, 2, `${dp} Pa, ${dur} s: ${s.length} shocks`);
-    assert.ok(Math.abs(s[0] - LEAD) < 0.0015 + thick && Math.abs(s[1] - s[0] - dur) < 0.0005 + thick, `${dp} Pa: ${(s[1] - s[0]).toFixed(4)} s apart, not ${dur}`);
-    let m = 0;
-    for (const v of x) { assert.ok(Number.isFinite(v)); m = Math.max(m, Math.abs(v)); }
-    assert.ok(m <= 1 + 1e-6 && m > 0.99, `peak ${m}`);
+// When a blow falls, near a time it is looked for at: where the notes over hz jump the most over what they were in the hundredth of a
+// second before. By how much, too.
+const blowAt = (x, near, hz = 700, reach = 0.03) => {
+  const from = Math.max(0, Math.floor((near - reach - 0.05) * RATE)), y = pass(Float32Array.from(x.slice(from, Math.floor((near + reach + 0.05) * RATE))), RATE, hz, true);
+  const power = new Float64Array(y.length + 1);
+  for (let i = 0; i < y.length; i++) power[i + 1] = power[i] + y[i] * y[i];
+  const mean = (a, b) => (power[b] - power[a]) / (b - a);
+  let best = 0, at = 0;
+  for (let t = near - reach; t < near + reach; t += 0.00025) { const i = Math.round(t * RATE) - from, k = mean(i, i + 192) / (mean(i - 480, i - 24) + 1e-9); if (k > best) { best = k; at = t; } }
+  return { t: at, by: Math.sqrt(best) };
+};
+
+// How much of a sound's power lies over hz, by a plain sum over its spectrum at a few hundred notes.
+const over = (x, hz, to = 8000) => {
+  const n = Math.min(x.length, 0.4 * RATE), step = 12; let low = 0, high = 0;
+  for (let f = 30; f < to; f *= 1.045) {
+    let a = 0, b = 0; const w = (2 * Math.PI * f) / RATE;
+    for (let i = 0; i < n; i += f < 1500 ? step / 2 : 1) { a += x[i] * Math.cos(w * i); b += x[i] * Math.sin(w * i); }
+    const p = (a * a + b * b) * f * (f < 1500 ? (step / 2) ** 2 : 1);   // a share of an octave each
+    if (f < hz) low += p; else high += p;
   }
-  assert.deepEqual(crack(RATE, { dp: 500, dur: 0.15 }), crack(RATE, { dp: 500, dur: 0.15 }), 'the same twice');
+  return high / (low + high);
+};
+const middle = (x) => { let lo = 60, hi = 4000; for (let i = 0; i < 9; i++) { const m = Math.sqrt(lo * hi); if (over(x, m) > 0.5) lo = m; else hi = m; } return Math.sqrt(lo * hi); };   // half its power on either side
+
+test('the two booms: struck in a millisecond, never past full scale, the tail\'s deeper and longer; and a small loudspeaker has both', () => {
+  const nose = blast(RATE, { ...NOSE_BOOM, hard: 1 }), tail = blast(RATE, { ...TAIL_BOOM, hard: 1 }), far = blast(RATE, { ...NOSE_BOOM, hard: 0.2 });
+  const of = (x, a, b) => { let q = 0; for (let i = Math.floor((LEAD + a) * RATE); i < (LEAD + b) * RATE; i++) q += x[i] * x[i]; return Math.sqrt(q / ((b - a) * RATE)); };
+  for (const [name, [l, r_]] of [['nose', nose], ['tail', tail], ['far', far]]) {
+    let m = 0;
+    for (const v of l) { assert.ok(Number.isFinite(v)); m = Math.max(m, Math.abs(v)); }
+    for (const v of r_) m = Math.max(m, Math.abs(v));
+    assert.ok(m <= 1 + 1e-6 && m > 0.99, `${name}: peak ${m}`);
+    assert.ok(of(l, -0.011, -0.004) < 2e-3, `${name}: something before it`);
+    assert.ok(of(l, 0, 0.05) > 0.3 && of(l, 1.0, 1.4) < 0.02, `${name}: it is no blow, or it does not end`);
+  }
+  const first = (x) => x.findIndex((v) => Math.abs(v) > 0.5) / RATE - LEAD;
+  assert.ok(Math.abs(first(nose[0])) < 0.0012 && Math.abs(first(tail[0])) < 0.0015, `half its height after ${(1000 * first(nose[0])).toFixed(2)} and ${(1000 * first(tail[0])).toFixed(2)} ms`);
+  const [mn, mt] = [middle(nose[0]), middle(tail[0])], small = [over(nose[0], 180), over(tail[0], 180)], snap = [over(nose[0], 2000), over(far[0], 2000)];
+  console.log(`  half their power over ${mn.toFixed(0)} and ${mt.toFixed(0)} Hz; over 180 Hz, which a laptop has, ${small.map((v) => `${(100 * v).toFixed(0)} %`).join(' and ')}; 0.3 to 0.4 s on, ${db(of(nose[0], 0.3, 0.4) / of(nose[0], 0, 0.1)).toFixed(0)} and ${db(of(tail[0], 0.3, 0.4) / of(tail[0], 0, 0.1)).toFixed(0)} dB`);
+  assert.ok(mt < 0.8 * mn && of(tail[0], 0.2, 0.3) > 1.8 * of(nose[0], 0.2, 0.3), 'the one is not to be told from the other');
+  assert.ok(small.every((v) => v > 0.3), 'a small loudspeaker would have next to nothing of it');
+  assert.ok(snap[0] > 3 * snap[1], `one from far off has kept its edge: ${snap.map((v) => (100 * v).toFixed(1)).join(' and ')} % over 2 kHz`);
+  assert.deepEqual(blast(RATE, { ...NOSE_BOOM, hard: 1 })[1], nose[1], 'the same twice');
   assert.ok(peakOf(2500) > 3.5 * peakOf(35) && peakOf(1e5) === 1 && peakOf(0) === 0, 'harder is louder, to a limit');
-  const r = roll(ROLL_RATE, { dur: 0.14 });
-  const by = (a, b) => { let q = 0; for (let i = a * ROLL_RATE; i < b * ROLL_RATE; i++) q += r[0][i] ** 2; return Math.sqrt(q / ((b - a) * ROLL_RATE)); };
-  assert.ok(by(0, 2) > 5 * by(4, 6) && by(4, 6) > 0, 'the roll dies away');
+  const r_ = roll(ROLL_RATE, { dur: 0.14 }), loose = rattle(RATE);
+  const by = (x, rate, a, b) => { let q = 0; for (let i = Math.floor(a * rate); i < b * rate; i++) q += x[i] ** 2; return Math.sqrt(q / ((b - a) * rate)); };
+  assert.ok(by(r_[0], ROLL_RATE, 0, 2) > 5 * by(r_[0], ROLL_RATE, 4, 6) && by(r_[0], ROLL_RATE, 4, 6) > 0, 'the roll dies away');
+  assert.ok(by(loose[0], RATE, 0, 0.3) > 3 * by(loose[0], RATE, 0.9, 1.2), 'what is loose does not come to rest');
 });
 
 // ---- rendered ---------------------------------------------------------------------------------------
@@ -80,7 +115,7 @@ window.fly = async (seconds, view, make) => {
       ctx.s.t = t;
       const over = step(t) || {};
       e.apply(M.mix(Object.assign(inputs, { volume: 1, sampleRate: FS, thr: 0, onGround: 0, rho: 1.2, outside: view === 'cockpit' ? 0 : 1, heard: 0 }, over.mix), mix), ac.currentTime, k === 0);
-      boom.update(ctx, { view, ears: over.ears || null, spot: over.spot || null });
+      boom.update(ctx, { view, ears: over.ears || null, spot: over.spot || null, to: over.to });
     };
     if (k === 0) go(); else ac.suspend(t).then(() => { go(); ac.resume(); });
   }
@@ -136,15 +171,14 @@ test('rendered: silence, the double boom where the core says, the drive behind i
       assert.ok(mono.every(Number.isFinite), 'not a number');
       assert.ok(peak < 0.99, `${name}: clipped, ${db(peak).toFixed(1)} dBFS`);
       assert.ok(most(mono, 0, at - 0.004) < 1e-3, `${name}: heard before the shock, ${db(most(mono, 0, at - 0.004)).toFixed(0)} dBFS, with the craft overhead at ${t0} s`);
-      const s = shocksIn(mono.slice(Math.floor((at - 0.05) * RATE), Math.floor((at + wave.dur + 0.05) * RATE)), RATE, 0.42, 0.06, Math.max(0.0012, 3 * riseOf(wave.dp)));
-      assert.equal(s.length, 2, `${name}: ${s.length} shocks`);
-      // the engine's limiter looks 6 ms ahead and its soft ceiling is oversampled: all it plays comes out about 10 ms late, this too
-      assert.ok(s[0] - 0.05 > 0 && s[0] - 0.05 < 0.013, `${name}: it came ${((s[0] - 0.05) * 1000).toFixed(1)} ms off its hour`);
-      assert.ok(Math.abs(s[1] - s[0] - wave.dur) < 0.001 + 3 * riseOf(wave.dp), `${name}: ${(1000 * (s[1] - s[0])).toFixed(1)} ms apart, not ${1000 * wave.dur}`);
+      // the engine's ceiling is worked out at twice the rate: what goes through it comes out a millisecond or two late
+      const s = [blowAt(mono, at), blowAt(mono, at + wave.dur, name === 'low' ? 700 : 200)];
+      assert.ok(s[0].t - at > -0.002 && s[0].t - at < 0.013, `${name}: it came ${((s[0].t - at) * 1000).toFixed(1)} ms off its hour`);
+      assert.ok(Math.abs(s[1].t - s[0].t - wave.dur) < (name === 'low' ? 0.004 : 0.010) && s[1].by > 1.6, `${name}: ${(1000 * (s[1].t - s[0].t)).toFixed(1)} ms apart, not ${1000 * wave.dur}; the second ${s[1].by.toFixed(1)} times over what went before`);
       const after = rms(mono, at + 2.5, at + 3.5);
       assert.ok(after > 2e-3, `${name}: nothing behind the boom, ${db(after).toFixed(0)} dBFS`);
       got[name] = { peak: most(mono, at, at + 0.3), loud: rms(mono, at, at + 0.4) };
-      console.log(`  ${name}: boom ${db(got[name].peak).toFixed(1)} dBFS at its peak, ${db(got[name].loud).toFixed(1)} rms over 0.4 s; the shocks ${(1000 * (s[1] - s[0])).toFixed(1)} ms apart; ${db(after).toFixed(0)} dBFS three seconds on`);
+      console.log(`  ${name}: boom ${db(got[name].peak).toFixed(1)} dBFS at its peak, ${db(got[name].loud).toFixed(1)} rms over 0.4 s; the two ${(1000 * (s[1].t - s[0].t)).toFixed(1)} ms apart, the second ${s[1].by.toFixed(1)} times over what went before it; ${db(after).toFixed(0)} dBFS three seconds on`);
     }
     assert.ok(db(got.low.loud) - db(got.high.loud) > 6, 'the low pass is no louder than the high one');
 
@@ -159,32 +193,45 @@ test('rendered: silence, the double boom where the core says, the drive behind i
     console.log(`  aboard: ${db(calm).toFixed(1)} dBFS with no buffet; 0.03 g of it adds ${added(some).toFixed(1)}, the climb's 0.095 g ${added(climb).toFixed(1)}: ${db(climb).toFixed(1)} in all; 0.2 g ${added(hard).toFixed(1)}: ${db(hard).toFixed(1)}`);
     assert.ok(added(hard) > added(some) + 6 && added(climb) > added(some) + 3 && db(climb) > db(calm) + 1.5 && db(hard) > db(climb) + 0.8, 'the rumble does not grow with the shaking');
 
-    // then Mach 1, the blows, and the quiet
-    const aboard = await page.evaluate(`window.fly(12, 'cockpit', (ctx, boom) => (t) => {
-      const b = ctx.core.boom;
-      b.buffetG = t < 1 ? 0 : t < 2.5 ? 0.03 : t < 4 ? 0.2 : 0;
-      b.mach = t < 4 ? 0.97 : 1.02; b.crossings = t < 4 ? 0 : 1; ctx.s.qbar = 60000;
-      if (t >= 4 && !ctx.done) { ctx.done = true; boom.crossed(ctx, { up: true, first: true, t }, { g: 1.9, apart: 0.11 }); }
-      return { mix: { ...${CLIMB}, mach: b.mach } };
-    })`);
+    // then Mach 1: the breath, two slams, and the quiet
+    const T = 4, moment = (view) => `window.fly(12, '${view}', (ctx, boom) => (t) => {
+      const b = ctx.core.boom, up = t >= ${T};
+      b.buffetG = t < 1 ? 0 : t < 2.5 ? 0.03 : up ? 0 : 0.2;
+      b.mach = up ? 1.02 : 0.97; b.crossings = up ? 1 : 0; ctx.s.qbar = 60000;
+      for (const [which, at, k] of [['nose', ${T}, 1], ['tail', ${T} + 0.38, 0.92]]) if (t >= at - 1e-9 && !ctx[which]) { ctx[which] = true; boom.blow(ctx, { t: at, which, k, aboard: ${view === 'cockpit'}, from: [0, 1, 0] }); }
+      return { mix: { ...${CLIMB}, mach: b.mach }, to: up ? Infinity : ${T} - t };
+    })`;
+    const aboard = await page.evaluate(moment('cockpit'));
     keep('cockpit', aboard);
     const c = aboard[0].map((v, i) => (v + aboard[1][i]) / 2), at = (a, b) => rms(c, a, b), peak = Math.max(most(aboard[0]), most(aboard[1]));
     assert.ok(peak < 0.99, `aboard: ${db(peak).toFixed(1)} dBFS`);
-    const none = at(0.4, 1), full = at(3, 4), blow = most(c, 4, 4.4), quiet = at(5.2, 6.2), back = at(10.5, 11.9);
-    console.log(`  Mach 1 ${db(blow).toFixed(1)} dBFS at its peak, the buffet before it ${db(full).toFixed(1)}; then ${db(quiet).toFixed(1)}, against ${db(none).toFixed(1)} before it all, and ${db(back).toFixed(1)} again six seconds on`);
-    assert.ok(blow > 2 * full, 'the moment is lost in the rumble');
+    const none = at(0.4, 1), full = at(2.6, 3.4), breath = at(3.75, 3.99), slam = [at(4.01, 4.11), at(4.39, 4.49)], quiet = at(5.6, 6.6), back = at(11, 11.9);
+    console.log(`  aboard: the buffet ${db(full).toFixed(1)} dBFS, the breath ${db(breath).toFixed(1)}, the slams ${slam.map((v) => db(v).toFixed(1)).join(' and ')} over a tenth of a second; then ${db(quiet).toFixed(1)}, against ${db(none).toFixed(1)} before it all, and ${db(back).toFixed(1)} again seven seconds on`);
+    assert.ok(db(breath) < db(full) - 12, 'no breath is held');   // the hull rings on a little
+    assert.ok(slam.every((v) => db(v) > db(full) + 5), 'the moment is lost in the rumble');
     assert.ok(db(quiet) < db(none) - 6 && db(back) > db(none) - 2, `the quiet: ${db(quiet).toFixed(1)} against ${db(none).toFixed(1)} before`);
 
-    // the camera, let go of: two shocks over it, 0.16 s apart
+    // beside it: boom, boom, that can be told apart, the loudest thing there is, and the roll
+    const beside = await page.evaluate(moment('chase'));
+    keep('chase', beside);
+    const o = beside[0].map((v, i) => (v + beside[1][i]) / 2), of = (a, b) => rms(o, a, b), drive = of(2.6, 3.4), booms = [of(4.01, 4.11), of(4.39, 4.49)], dip = of(4.28, 4.37), held = of(3.75, 3.99), rolls = [of(5, 6), of(7, 8), of(10, 11.5)];
+    console.log(`  beside: the drive ${db(drive).toFixed(1)} dBFS, the breath ${db(held).toFixed(1)}, the booms ${booms.map((v) => db(v).toFixed(1)).join(' and ')}, ${db(dip).toFixed(1)} between them; the roll ${rolls.map((v) => db(v).toFixed(1)).join(', ')}; its peak ${db(Math.max(most(beside[0]), most(beside[1]))).toFixed(1)}`);
+    assert.ok(Math.max(most(beside[0]), most(beside[1])) < 0.99, 'clipped');
+    assert.ok(booms.every((v) => db(v) > db(drive) + 10), 'they are not the loudest thing in the flight by a wide margin');
+    assert.ok(db(dip) < db(Math.min(...booms)) - 9, 'the two run into one');
+    assert.ok(db(held) < db(drive) - 18 && rolls[0] > rolls[1], 'no breath before it, or no roll after');
+
+    // and the shocks that stand on the craft, over an eye it flies away from later: 0.16 s apart there
     const camera = await page.evaluate(`window.fly(4, 'chase', (ctx, boom) => (t) => {
       const hit = (which, at) => { if (t >= at && !ctx[which]) { ctx[which] = true; boom.crack(ctx, { t: at, dp: 1500, which }); } };
       hit('bow', 1.0); hit('tail', 1.16);
       return {};
     })`);
     keep('camera', camera);
-    const k = camera[0], s = shocksIn(k.slice(0, Math.floor(1.6 * RATE)), RATE, 0.4);
+    const k = camera[0], q = [blowAt(k, 1.0), blowAt(k, 1.16)];
     assert.ok(most(k) < 0.99 && most(k) > 0.25, `the cracks: ${db(most(k)).toFixed(1)} dBFS`);
-    assert.ok(s.length === 2 && Math.abs(s[1] - s[0] - 0.16) < 0.021, `the cracks ${s.map((x) => x.toFixed(3)).join(' and ')} s: a frame's length of 0.16 apart`);
+    assert.ok(q.every((x) => x.by > 1.6) && Math.abs(q[1].t - q[0].t - 0.16) < 0.021, `the cracks ${q.map((x) => x.t.toFixed(3)).join(' and ')} s: a frame's length of 0.16 apart`);
+
     assert.deepEqual(errors, []);
   } finally {
     clearTimeout(watchdog);
