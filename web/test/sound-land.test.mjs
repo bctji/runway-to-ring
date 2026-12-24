@@ -10,7 +10,7 @@ import { validateAirport } from '../../../web/src/airport-layout.js';
 import { AUTO, Core, START } from '../src/core.js';
 import { ilsDeviation, ilsGeometry } from '../src/fd-hud.js';
 import { SCENE } from '../src/scenes-cards.js';
-import { ALERTS, GAP, HELD, ORDER, PROP_LAST, PROP_LOW, SAYINGS, TIMES, needleOf, newWatch, watchFor } from '../src/sound-alerts.js';
+import { ALERTS, APART, GAP, HELD, MEET, ORDER, PROP_LAST, PROP_LOW, SAYINGS, TIMES, handsOf, needleOf, newHands, newWatch, watchFor } from '../src/sound-alerts.js';
 import { KINDS, POOL, SPOKE_S } from '../src/ring-land.js';
 import { LAND_PLAN, LEAFY, landHeard, newPlace, shares } from '../src/sound-land.js';
 import { Engine } from '../src/sound.js';
@@ -200,4 +200,17 @@ test('each has a tune of its own, over in under a second and a quarter, and play
     assert.ok(sent.length > 6 && sent.every(([, v, t]) => Number.isFinite(v) && Number.isFinite(t)), name);
   }
   assert.equal(tunes.size, Object.keys(SAYINGS).length, 'no two alike');
+});
+
+test('the guard is heard as it is seen: two notes a fifth over and under that close as its seconds run out, louder all the way, and meet as it takes the craft; caught, and given back, once each; to a crew nothing', () => {
+  const m = newHands(), at = (close, more = {}, flying = true) => ({ ...handsOf({ on: 1, flying: 0, close, ...more }, flying, m) });
+  assert.equal(at(0).level, 0);
+  let last = at(0.01);
+  near(last.low, MEET / APART, 2); near(last.high, MEET * APART, 3);
+  for (let c = 0.05; c <= 1.0001; c += 0.05) { const h = at(c); assert.ok(h.level > last.level && h.low > last.low && h.high < last.high && h.said === ''); last = h; }
+  near(last.low, MEET, 1e-9); near(last.high, MEET, 1e-9); assert.equal(last.level, 1);
+  assert.deepEqual([at(1, { flying: 1 }), at(1, { flying: 1 }), at(0.5), at(0.2)].map((h) => [h.said, h.level > 0]), [['caught', false], ['', false], ['freed', true], ['', true]]);
+  assert.deepEqual([at(1, {}, false).level, at(1, { on: 0 }).level, handsOf(null, true, m).level], [0, 0, 0], 'a crew flying; the guard off; no guard');
+  assert.equal(at(1, { flying: 1 }, false).said, 'caught', 'for a crew that waits it is taken all the same'); assert.equal(at(0, {}, false).said, '', 'and the crew needs no telling');
+  assert.ok(handsOf({ on: 1, close: NaN }, true, newHands()).level === 0);
 });
