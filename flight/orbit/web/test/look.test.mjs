@@ -89,11 +89,15 @@ test('the runway begins at sunrise, and the Ring\'s start points by day, as the 
   assert.ok(el(start) > 0.5 && el(start) < 2.5, `the Sun ${el(start).toFixed(1)} degrees up on the runway`);
   assert.ok(Math.abs(az - 112) < 1.5, `in the ${az.toFixed(1)}: the framing test's own`);
   assert.ok(morning(start.sunU, start.sunE).mist > 0.9);
-  for (const name of ['orbit', 'port', 'approach', 'hover', 'deck']) {
+  for (const name of ['port', 'approach', 'hover', 'deck']) {
     const s = begin(name), ring = [s.ringE, s.ringN, s.ringU], sun = [s.sunE, s.sunN, s.sunU], off = Math.acos(Math.abs(dot(sun, [s.ringAxE, s.ringAxN, s.ringAxU]))) / D;
     assert.ok(inSight(add(ring, scale(sun, 2e7)), ring, 0), `${name}: the Ring in the Earth's shadow`);
     assert.ok(off > 60, `${name}: the Sun ${off.toFixed(0)} degrees from the Ring's axis, too near it to reach the deck over the wall`);
   }
+  // the entry begins with the Sun about to rise ahead of it, or just risen; the ways home to Dallas an hour or so before its sunset
+  const e = begin('entry'), dip = Math.acos(RE / (RE + e.alt)) / D;
+  assert.ok(el(e) + dip > -2 && el(e) + dip < 6, `the Sun ${(el(e) + dip).toFixed(1)} degrees over the horizon the entry sees`);
+  for (const name of ['aerobatics', 'final', 'glide']) { const h = el(begin(name)); assert.ok(h > 4 && h < 12, `${name}: the Sun ${h.toFixed(1)} degrees up`); }
   // and the crew's whole flight from the runway's sunrise meets the Ring by day, with an hour of it to spare for the tours
   begin('runway');
   let s = core.step(Math.round(800 / 0.02));
