@@ -211,6 +211,29 @@ bool hitsTower(const State& s) {
     return clearOfTowers(town, p, 1) < 0;
 }
 
+// The same against ground that is not flat, where a wing can be in a wall that the middle of the craft is well clear of. The bells may dip as far
+// as on a runway (stepOnce, orbit_core.cpp), and the rest as far as its lowest does in a hard touch.
+bool hitsHill(const State& s) {
+    if (norm(s.r) > RE + 12000) return false;
+    const double t = timeOf(s);
+    if (!groundUneven(earthFixed(s.r, t), HULL_OUT)) return false;
+    for (const V3& h : HULL) {
+        const V3 p = earthFixed(s.r + rot(s.q, h), t);
+        if (norm(p) - RE - groundHeight(p, t) < (h.x < -17 ? -3.0 : -1.05)) return true;
+    }
+    return false;
+}
+double clearOfHills(V3 place, double high, V3 x, V3 y, V3 z, double t, double bells, double most) {
+    const V3 plumb = unit(place);
+    double least = most;
+    for (const V3& h : {V3{18, 0, 0}, V3{-14, -9, 0.6}, V3{-14, 9, 0.6}, V3{-14.6, -3.9, -5.1}, V3{-14.6, 3.9, -5.1}, V3{-2, 0, -2.1}, V3{0.5, -4.5, 0.4}, V3{0.5, 4.5, 0.4}}) {
+        const V3 o = x * h.x + y * h.y + z * h.z;
+        least = std::fmin(least, high + dot(o, plumb) - groundHeight(place + o, t));
+    }
+    const V3 tail = x * -17.8 + z * 1.05;
+    return std::fmin(least, high + dot(tail, plumb) - groundHeight(place + tail, t) + bells);
+}
+
 double groundHeight(V3 place, double t) {
     if (!hostHeight) return !seaThere(place) ? rangeHeight(place) : rigDeck(place, t) ? OC_RIG_DECK_M : seaHeight(place, t);   // a trough lies under the sphere, and there are no mountains in the sea
     return hostHeight(std::asin(clampd(place.z / std::fmax(norm(place), 1.0), -1, 1)) / D2R, std::atan2(place.y, place.x) / D2R, hostWho);
@@ -224,6 +247,11 @@ bool groundHilly(V3 place, double within, double t) { return hostHeight != nullp
 double groundLevel(V3 place, double within) { return hostHeight ? 0 : seaKept(place, within); }
 double groundKept(V3 place, double t) { return !hostHeight && seaThere(place) && !rigDeck(place, t) ? seaKeptAt(place, t) : groundHeight(place, t); }
 bool groundWater(V3 place, double t) { return !hostHeight && seaThere(place) && !rigDeck(place, t); }
+
+double groundHighest(V3 from, V3 to, double t, double over) {
+    if (hostHeight) return std::fmax(groundHeight((from + to) * 0.5, t), groundHeight(to, t));   // asked no oftener than it must be: a host's is a grid of its own
+    return std::fmax(rangeHighest(from, to, over), std::fmax(seaHeight((from + to) * 0.5, t), seaHeight(to, t)));
+}
 
 // Round the field for as far as the page stands things up; on the field's own ground nothing stands (web/src/earth-standing.js, tractAt).
 double treetops(V3 at) {

@@ -58,7 +58,7 @@ export class Film {
 
   // Kept while the approach is flown (flying) and a few seconds after its touch. fresh: a new approach begins.
   take(ctx, flying, fresh) {
-    if (this.on) return;
+    if (this.on || (ctx.replay && ctx.replay.playing)) return;   // the other replay's readouts are no flight: its time going back began this tape anew
     if (fresh) { this.tape.clear(); this.film = null; }
     const { tape } = this, touch = tape.touch;
     if (flying || (ctx.core.deck.onDeck > 0.5 && tape.length > 0 && (touch === null || ctx.core.s.t < touch + AFTER_S + 0.5))) { tape.take(ctx.core); this.film = null; }

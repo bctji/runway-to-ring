@@ -14,6 +14,8 @@
 #include "autoland_internal.h"
 #include "internal.h"
 #include "orbit_fd.h"
+#include "range.h"
+#include "range_plan.h"
 #include "sea.h"
 #include "skyline.h"
 
@@ -40,6 +42,9 @@ const double FINAL_T = 9300, FINAL_RANGE = 14900, FINAL_SPEED = 125, FINAL_PATH 
 // way in wants, for the pilot to be rid of. The gear is up, and the flight director off: what it shows wants a drive.
 const double GLIDE_T = 9500, GLIDE_RANGE = 12000, GLIDE_ALT = 2700, GLIDE_SPEED = 122;
 
+// In the Range, 930 km from the runway: over the river in the mouth of its broad valley, 200 m up, flying in, where the Way through the
+// mountains begins 5 km on (range_plan.h). Half a tank, as over Dallas.
+const double RANGE_T = 900, RANGE_UP = 200, RANGE_SPEED = 200, RANGE_PROP = 15000;
 // Low over the Gulf, the platform ahead and the last of the afternoon's Sun behind it and to the right: the swell goes by from the left.
 const double GULF_T = 12600, GULF_COURSE = 226 * D2R, GULF_RANGE = 8000, GULF_ALT = 50, GULF_SPEED = 200, GULF_PROP = 15000;
 
@@ -208,6 +213,15 @@ void gliding() {
     oc_fd(0);
 }
 
+void intoTheRange() {
+    startAt(RANGE_T, OC_AUTO_OFF, OC_SAS_HOLD, OC_PH_ORBIT, RANGE_PROP);
+    const V3 here = rangePlace(RANGE_START_X, RANGE_START_Y), r = fromEarth(here, RANGE_T) * (RE + rangeGround(RANGE_START_X, RANGE_START_Y) + RANGE_UP);
+    const V3 up = unit(r), to = fromEarth(rangePlace(RANGE_AHEAD_X, RANGE_AHEAD_Y), RANGE_T);
+    flyLevel(r, unit(to - up * dot(to, up)), RANGE_SPEED);
+    handsAt(g.thr, 0, 0);
+    oc_fd(0);   // it would show the way to orbit
+}
+
 void overTheGulf() {
     startAt(GULF_T, OC_AUTO_OFF, OC_SAS_HOLD, OC_PH_ORBIT, GULF_PROP);
     const V3 r = fromEarth(seaPlace(-std::sin(GULF_COURSE) * GULF_RANGE, -std::cos(GULF_COURSE) * GULF_RANGE), GULF_T) * (RE + GULF_ALT);
@@ -356,6 +370,7 @@ extern "C" int oc_scene(int scene) {
     case OC_SCENE_DECK: onTheDeck(); break;
     case OC_SCENE_ENTRY: entry(); break;
     case OC_SCENE_GLIDE: gliding(); break;
+    case OC_SCENE_RANGE: intoTheRange(); break;
     case OC_SCENE_GULF: overTheGulf(); break;
     case OC_SCENE_RUNWAY: break;   // as every flight starts
     default: there = false;        // not built yet
