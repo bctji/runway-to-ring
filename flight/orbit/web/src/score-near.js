@@ -111,7 +111,7 @@ export class Nearing {
       while (low > 84) low /= 2;
       out.push({ voice: 'low', at: 0, hz: low, long, loud: 0.7, pan: 0 });
       C.lead(tones, 3).forEach((hz, v) => out.push({ voice: 'pad', at: 0.7 * v * (0.6 + 0.4 * r()), hz, long: long - 0.5 * v, loud: 0.95 - 0.1 * v, pan: [-0.35, 0.4, 0.05][v] }));
-      if (due.what === 'home') { C.figure = C.invent(); C.say(out, tones, long); }
+      if (due.what === 'home') { C.figure = C.invent(); C.say(out, tones.slice(0, 3), long); }   // and it ends on the chord itself, not on its ninth
       else {   // up through the chord, and out at the top of it on its ninth
         const up = [3, 1, 2].map((k) => tones[k]).sort((a, b) => a - b);
         [...up.map((t) => 8 * LOWEST * t), 16 * LOWEST * (9 / 8)].forEach((hz, k) => out.push({ voice: 'glass', at: 1.6 + 0.62 * k + 0.12 * r(), hz, long: 3.4, loud: 0.62 + 0.06 * k, pan: 0.5 * (k % 2 ? 1 : -1) }));
