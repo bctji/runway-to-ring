@@ -88,7 +88,7 @@ export function platform(boxes, { gone = false, fine = 1 } = {}) {
   // the legs: painted over the splash, rusted through it, and grown over below; under the water the braces that tie them
   const legs = of(KIND.leg), r = 2.1;
   legs.forEach((b, i) => {
-    const [x, z] = mid(b), top = gone ? Math.min(b.y1, 14 + 9 * any(i, 1)) : b.y1, lean = gone ? [1.6 * any(i, 2), 1.2 * (any(i, 3) - 0.5)] : [0, 0], at = (y) => [x + lean[0] * Math.max(0, y + 60) / 80, y, z + lean[1] * Math.max(0, y + 60) / 80];
+    const [x, z] = mid(b), top = gone ? Math.min(b.y1, 14 + 9 * any(i, 1)) : b.y1, lean = gone ? [0.5 * any(i, 2), 0.5 * (any(i, 3) - 0.5)] : [0, 0], at = (y) => [x + lean[0] * Math.max(0, y + 60) / 80, y, z + lean[1] * Math.max(0, y + 60) / 80];
     S.ink(YELLOW).tube(at(6.5), at(Math.min(top, 11)), r, r, 18);
     S.ink(PALE).tube(at(11), at(top), r, r, 18, gone);
     S.ink(RUST).tube(at(2.4), at(6.5), r, r, 18);

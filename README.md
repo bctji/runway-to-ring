@@ -143,7 +143,7 @@ and leaves out what is this Earth's own, the towers, the trees and the Ring, unt
 | `entry` | 115.4 km up at 7,542 m/s, 11,015 km from the runway, 13 s before the air begins to glow | the crew | time faster; Space |
 | `final` | 14.9 km from 17C and in line, level at 752 m, the gear down, 900 m short of the glide path's start | you | the magenta gates; R: the crew lands it |
 | `glide` | 12 km from 17C and in line, 2,700 m up at 122 m/s, the gear up and nothing in the tank | you | a challenge's (below), with no card of its own: it glides 5.7 m for each it sinks |
-| `gulf` | 50 m over the Gulf at 200 m/s, 8 km from where the platform is to stand, the Sun 10° up behind it | you | down to ten metres; no card of its own yet ("The Gulf", below) |
+| `gulf` | 50 m over the Gulf at 200 m/s, 8 km from the platform and flying at it, the Sun 10° up behind it | you | down to ten metres; under its decks; no card of its own yet ("The Gulf", below) |
 
 **How they are made.** The edge of space and the orbit are the crew's own climb, stopped: flown on from the edge, the
 crew ends in the orbit's state to the last bit. The rest are set: the clock, the place, the velocity, the attitude
@@ -1118,7 +1118,23 @@ What it draws within reach of the craft stands no more than a hand's breadth ove
 table, takes the Sun off the facets that face it, and stands in the globe's own air; a wave too small or too far off for a pixel to tell is not left out but counted, as roughness, so that
 far off, and from high up, it goes over into the globe's sea and no edge shows.
 
-From the tests (`test/test_sea.cpp`, 10; `web/test/sea.test.mjs`, 7), shown able to fail by breaking the code one way at a time (20 ways; three went unnoticed at first, and their tests ask more now):
+**The platform** (`core/rig.cpp`, `orbit_rig.h`; `web/src/rig-*.js`) stands where the Gulf's own level has its middle, 28.79° N, 94.53° W: six legs in a hundred and fifty metres of water, decks with
+machinery between them, a derrick to 93 m, a crane, a flare, and on its seaward side a landing deck fifty-six metres square, forty over the sea. It is made of boxes, as the towers of the downtowns are, and
+solid as they are; the page builds it by code round the same boxes, and the shadows it casts, on itself and on the water, are theirs. The craft stands on the landing deck as it does on the ground. There are
+twenty-one metres of air under the decks, and a hand that can flies through between the legs at a hundred metres a second. PATIENCE is painted on it.
+
+**The great wave** is let go by a call: `oc_wave(180)`, and its crest is at the platform in three minutes. It is a single hill of water a hundred and ten metres high and some twenty kilometres from side to
+side. In the deep it is the solitary wave of a hundred and fifty metres of water, its shape and its pace the third-order solution's: 49.85 m/s, half its height 164 m either side of the
+crest, nowhere steeper than 24°. So nothing about it hurries: over the deck's height it takes the last five seconds, and the minutes before are the line on the horizon that is a little too thick. The water it
+passes is lifted and carried on some three hundred metres, by the wave's own volume over the depth, and the other waves ride on that water, drawn together up its face and let out again down its back. The sea draws down
+sixteen metres before it, twenty-one seconds ahead, and shows the braces between the legs; **that is chosen**, for the wonder of it: a tsunami may come trough first, a solitary wave does not. Off the shore the ground
+rises: it steepens, stands 124 m high 7.7 km from the beach, breaks, and is on the beach 22 minutes after the platform, 25 m of white water. That run in is chosen too, after what such waves are seen to do on such a slope.
+Where it has been over the platform there are six legs and a bent deck, and nothing to land on.
+
+It is solid, and the guard sees it coming, for it looks where the water will be when the craft is there. Fly at it, along it or away from it, or all but hang before it with the hands off: the craft is taken over it. It stands
+before the Sun, and its shadow comes up the platform's legs first; the light comes through its top, green where it is thin.
+
+From the tests (`test/test_sea.cpp`, 17; `test/test_rig.cpp`, 8; `web/test/sea.test.mjs`, 9), shown able to fail by breaking the code one way at a time (35 ways; four went unnoticed at first, and their tests ask more now):
 
 | | |
 |---|---|
@@ -1129,6 +1145,12 @@ From the tests (`test/test_sea.cpp`, 10; `web/test/sea.test.mjs`, 7), shown able
 | the page's height against the core's | the same to a millionth of a metre; the shader's to 2 cm |
 | what is drawn over what is solid, near the craft | 7.8 cm at the most at low, 2.3 at medium, 0.9 at high |
 | the same place and time | the same height natively and as WebAssembly to a thousandth of a millimetre |
+| the wave's crest, over ten minutes and ten more | 49.85 m/s, where the third order has 49.85; its back off the profile by under 0.2 % of its height |
+| asked for in 300 s | at the platform at 299.7 s, 111 m high; over thirty metres 5.2 s before that |
+| flown at it, through it from behind, along it, before it and slower than it, all but still before it, by hands that do not know it is there | with the guard none of 120 wet, 6.1 m from the water at the least; without, 32 of 60 end in it or in the sea |
+| a child at the keys before it and over it | none of 80 with the guard, 5.3 m; all of 40 without |
+| the platform | each of its 21 boxes a wreck to fly into; 12 of 12 through under the decks; flown at, thrown about near it, slowly on the drive: none of 120 lost with the guard, 5.2 m from a box at the least |
+| left standing on the landing deck when the wave comes | lost 5.5 s before the crest is there |
 
 **What it costs.** Over it the core's step takes what it takes over land, with the guard or without (13 and 15 µs on the mean, thrown about, on this machine). The page's part has not been measured on a real graphics card.
 
