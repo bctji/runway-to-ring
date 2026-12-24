@@ -44,7 +44,7 @@ const double GLIDE_T = 9500, GLIDE_RANGE = 12000, GLIDE_ALT = 2700, GLIDE_SPEED 
 
 // In line with a street of Dallas, from the east, and under the roofs on both sides of it: four pairs of towers one after another, the
 // narrowest 43 m from wall to wall, so that a craft let alone goes through the middle of them all. Light: 1.7 times its weight in thrust.
-const double STREET_T = 9900, STREET_FROM = 1700, STREET_ROW = -142.5, STREET_ALT = 84, STREET_SPEED = 160, STREET_PROP = 12000;
+const double STREET_T = 9900, STREET_FROM = 1000, STREET_ROW = -142.5, STREET_ALT = 84, STREET_SPEED = 160, STREET_PROP = 12000;
 // In the Range, 930 km from the runway: over the river in the mouth of its broad valley, 200 m up, flying in, where the Way through the
 // mountains begins 5 km on (range_plan.h). Half a tank, as over Dallas.
 const double RANGE_T = 900, RANGE_UP = 200, RANGE_SPEED = 200, RANGE_PROP = 15000;

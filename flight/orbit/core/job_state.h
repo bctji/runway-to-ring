@@ -16,6 +16,8 @@ struct JobState {
     int now;                 // OC_JOB_ON, _DONE, _LOST; 0 none
     int rows, stage, why, next;
     long long began, over;   // steps
+    long long settled;       // the step the last thing to do was done at; 0 not yet
+    int chains;              // how many of nerve's chains had ended then, or one fewer if none was running
     double bank;             // what nerve had banked as it began
     int saves;               // and how often the guard had taken the craft
     double contactT, landT, padT;   // the last touches there were then, s

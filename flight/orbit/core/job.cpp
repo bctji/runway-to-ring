@@ -17,6 +17,8 @@ namespace {
 double given[OC_JOB_ROWS * OC_JOB_FIELDS], out[OC_JOB_OUT_COUNT], told[OC_JOB_ROWS * 3];
 
 const double NOWHERE = 1e8;   // a row's `from` that has not been anywhere yet
+const double ROUND_TO = 1500;  // m: chosen, how much farther a gate square across the way counts
+const double LINGERS = 60;    // s
 int whole(const JobRow& r, int i) { return (int)std::lround(r.is[i]); }
 bool under(double most, double v) { return most <= 0 || v <= most; }   // nought: however much
 
@@ -146,6 +148,25 @@ void watch(const State& s, JobRow& r) {
     }
 }
 
+// How far off a place is to one who chooses what to do next, m: a gate that has to be gone round to counts as farther than one straight ahead.
+double offTo(const State& s, V3 at, const JobRow& r) {
+    const double far = norm(at - V3{r.is[OC_JOB_ROW_A], r.is[OC_JOB_ROW_B], r.is[OC_JOB_ROW_C]});
+    if (whole(r, OC_JOB_ROW_WHAT) != OC_ASK_GATE) return far;
+    const V3 v = alongStart(earthFixed(s.v - cross(V3{0, 0, WE}, s.r), timeOf(s)));
+    const double level = std::hypot(v.x, v.y), d = r.is[OC_JOB_ROW_D] * D2R;
+    return level < 1 ? far : far + ROUND_TO * (1 - std::fabs(v.x * std::sin(d) + v.y * std::cos(d)) / level);
+}
+
+// Whether what is going on is not to be cut short: the chain that ran as the last thing was done, or the craft still among the towers.
+bool inTheMiddle(const State& s) {
+    const JobState& k = s.job;
+    if (!s.nerve.on || s.onGround || s.deck.onDeck || s.dock.held || (s.n - k.settled) * OC_DT > LINGERS) return false;
+    const double t = timeOf(s);
+    const V3 place = earthFixed(s.r, t);
+    const int town = norm(s.r) - RE < 1500 ? townAbout(place, 0, t) : -1;
+    return s.nerve.ends <= k.chains || (town >= 0 && townHome(town));
+}
+
 bool placed(const JobRow& r) { const int w = whole(r, OC_JOB_ROW_WHAT); return w == OC_ASK_PASS || w == OC_ASK_GATE || w == OC_ASK_HOLD; }
 bool holding(const JobRow& r) { const int w = whole(r, OC_JOB_ROW_WAY); return w == OC_JOB_KEEP || w == OC_JOB_KEPT; }
 
@@ -184,10 +205,10 @@ void jobAfterStep(State& s) {
             const bool must = whole(r, OC_JOB_ROW_WAY) == OC_JOB_MUST;
             const int was = r.stands;
             if (must && whole(r, OC_JOB_ROW_STAGE) != k.stage) { left = left || (whole(r, OC_JOB_ROW_STAGE) > k.stage); continue; }
-            if (pass == 0 || must) { if (holding(r) ? r.stands > 0 : r.stands == 0) watch(s, r); }
+            if ((pass == 0 || must) && !(k.settled && holding(r))) { if (holding(r) ? r.stands > 0 : r.stands == 0) watch(s, r); }
             if (r.stands != was) r.at = s.n;
             if (must && r.stands <= 0) {
-                const double far = placed(r) ? norm(at - V3{r.is[OC_JOB_ROW_A], r.is[OC_JOB_ROW_B], r.is[OC_JOB_ROW_C]}) : 1e17;
+                const double far = placed(r) ? offTo(s, at, r) : 1e17;
                 if (far < near) { near = far; k.next = i + 1; }
             }
         }
@@ -200,6 +221,8 @@ void jobAfterStep(State& s) {
         if (k.row[i].stands < 0 && (way == OC_JOB_KEEP || way == OC_JOB_MUST)) { over(s, OC_JOB_LOST, i + 1); return; }
     }
     if (k.next || left) return;
+    if (!k.settled) { k.settled = s.n; k.chains = s.nerve.ends - (s.nerve.sum > 0 ? 0 : 1); }
+    if (inTheMiddle(s)) return;
     nerveBank(s);   // what is still in the air when it is done is the pilot's
     for (int i = 0; i < k.rows; ++i)   // and may be what one of the rest was waiting for
         if (k.row[i].stands == 0 && whole(k.row[i], OC_JOB_ROW_WAY) == OC_JOB_MAY) { watch(s, k.row[i]); if (k.row[i].stands) k.row[i].at = s.n; }
@@ -212,7 +235,8 @@ void jobWriteOut(const State& s) {
     std::memset(told, 0, sizeof told);
     if (!k.now) return;
     out[OC_JOB_NOW] = k.now;
-    out[OC_JOB_T] = ((k.now == OC_JOB_ON ? s.n : k.over) - k.began) * OC_DT;
+    out[OC_JOB_T] = ((k.settled ? k.settled : k.now == OC_JOB_ON ? s.n : k.over) - k.began) * OC_DT;
+    out[OC_JOB_SETTLED] = k.settled > 0;
     out[OC_JOB_STAGE] = k.stage;
     out[OC_JOB_MARK] = k.now == OC_JOB_LOST ? 0 : markOf(k);
     out[OC_JOB_WHY] = k.why;
@@ -230,7 +254,7 @@ void jobWriteOut(const State& s) {
 void jobHash(const State& s, unsigned& h) {
     const JobState& k = s.job;
     if (!k.now) return;
-    const double v[] = {(double)k.now, (double)k.rows, (double)k.stage, (double)k.why, (double)k.next, (double)k.began, (double)k.over, k.bank, (double)k.saves, k.contactT, k.landT, k.padT};
+    const double v[] = {(double)k.now, (double)k.rows, (double)k.stage, (double)k.why, (double)k.next, (double)k.began, (double)k.over, (double)k.settled, (double)k.chains, k.bank, (double)k.saves, k.contactT, k.landT, k.padT};
     hashDoubles(h, v, sizeof v / sizeof v[0]);
     for (int i = 0; i < k.rows; ++i) {
         const JobRow& r = k.row[i];

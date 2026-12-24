@@ -16,7 +16,7 @@ export const WAYS = ['must', 'may', 'keep', 'kept'];
 const RULES = new Set(['time', 'load', 'hand', 'unsaved', 'left', 'below']);
 export const ROWS = 12, FIELDS = 9;   // OC_JOB_ROWS, OC_JOB_FIELDS
 export const JOB = { none: 0, on: 1, done: 2, lost: 3 };
-export const JOB_OUT = ['now', 't', 'stage', 'mark', 'why', 'next', 'banked', 'saved', 'overT'];
+export const JOB_OUT = ['now', 't', 'stage', 'mark', 'why', 'next', 'banked', 'saved', 'overT', 'settled'];
 export const JOB_ROWS_OUT = Array.from({ length: ROWS }, (_, i) => [`stands${i}`, `got${i}`, `at${i}`]).flat();
 
 // ---- the data, held to that ---------------------------------------------------------------------------------------
@@ -35,7 +35,8 @@ export function rowOf(q, where) {
     return v;
   });
   if (q.tell && !['sink', 'off'].includes(q.tell)) throw wrong(`it cannot tell of its ${q.tell}`);
-  const known = new Set(['ask', 'line', 'words', 'mark', 'lost', 'tell', 'said', ...WAYS, ...ASKS[q.ask]]);
+  if (q.at && !(q.at.length === 3 && q.at.every(Number.isFinite))) throw wrong('where its mark stands is three numbers');
+  const known = new Set(['ask', 'line', 'words', 'mark', 'at', 'lost', 'tell', 'said', ...WAYS, ...ASKS[q.ask]]);
   for (const k of Object.keys(q)) if (!known.has(k)) throw wrong(`"${q.ask}" has no "${k}"`);
   if (!q.words) throw wrong('no words for it');
   if (way[0] === 'must' && !q.line) throw wrong('no line to fly it by');
@@ -91,7 +92,7 @@ export function gotWords(q, got, ret = null) {
     case 'mach': return got > 0.1 ? `Mach ${got.toFixed(2)}` : '';
     case 'bank': case 'chain': return got > 0 ? points(got) : '';
     case 'dock': return got > 0 ? `${got.toFixed(2)} m/s` : '';
-    case 'land': return got !== 0 ? `${Math.round(got)} m down it` : '';
+    case 'land': return got === 0 ? '' : got < 0 ? `${points(-got)} m short of it` : `${Math.round(got)} m down it`;
     case 'pad': return got > 0 ? `${got.toFixed(1)} m off its middle` : '';
     case 'time': return clock(got);
     case 'load': return `${got.toFixed(1)} g`;
@@ -101,9 +102,10 @@ export function gotWords(q, got, ret = null) {
   }
 }
 
-// The line to fly by now: what comes next, how many of its kind are left, and the time where it runs out.
+// The line to fly by now: what comes next, how many of its kind are left, and the time where it runs out; and with all of it done, that it is.
 export function lineOf(job, j, rows) {
   const next = Math.round(j.next);
+  if (j.settled > 0) return `That is the job, in ${clock(j.t)}. Finish what you are at`;
   if (!(next > 0)) return '';
   const q = job.asks[next - 1], stage = job.asks.map((x, i) => [x, i]).filter(([x]) => x.must === q.must);
   const left = stage.filter(([, i]) => Math.round(rows[`stands${i}`]) === 0).length, limit = job.asks.find((x) => x.keep && x.ask === 'time');

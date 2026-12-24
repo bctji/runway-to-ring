@@ -24,7 +24,7 @@ export class SkyMark {
 
   hide() { this.box.style.display = 'none'; }
 
-  // at: the place, site frame, m; words: what stands before the distance.
+  // at: the place, site frame, m; words: what stands before the distance, which is the craft's from it and not the eye's.
   show(ctx, at, words = '') {
     const w = window.innerWidth, h = window.innerHeight, v = new THREE.Vector3(...ctx.rel(at)), d = v.length();
     v.applyQuaternion(ctx.camera.quaternion.clone().invert());
@@ -36,7 +36,7 @@ export class SkyMark {
     this.box.classList.toggle('off', off);
     if (off) this.box.style.setProperty('--turn', `${(Math.atan2(y, x) * 180) / Math.PI}deg`);
     this.box.style.transform = `translate(${(w / 2 + x).toFixed(1)}px, ${(h / 2 + y).toFixed(1)}px)`;
-    const said = `${words ? `${words} · ` : ''}${fmtDistance(d)}`;
+    const said = `${words ? `${words} · ` : ''}${fmtDistance(ctx.P ? Math.hypot(ctx.P[0] - at[0], ctx.P[1] - at[1], ctx.P[2] - at[2]) : d)}`;
     if (this.far.textContent !== said) this.far.textContent = said;
   }
 }

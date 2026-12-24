@@ -10,7 +10,7 @@ import { CALLS_OUT, DONE_OUT, END, NERVE, NERVE_OUT, NerveNews, actWords, keepBe
 
 const CSS = `
   #nerve { position: absolute; left: 0; top: 0; width: 226px; padding: 8px 14px 9px; border-radius: 9px; background: linear-gradient(to right, rgba(5, 8, 13, 0.62), rgba(5, 8, 13, 0.4) 60%, rgba(5, 8, 13, 0.05)); pointer-events: none; will-change: transform; font-family: var(--sans); color: #fff; opacity: 0; transition: opacity 0.35s; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8); }
-  #nerve.shown { opacity: 1; } #nerve.told { min-height: 66px; }
+  #nerve.shown { opacity: 1; } #nerve.told { min-height: 74px; }
   #nerve .times { display: flex; align-items: baseline; gap: 10px; }
   #nerve .times b { font: 300 46px/1 var(--sans); letter-spacing: -0.01em; transform-origin: 0 80%; }
   #nerve .times b:empty { display: none; }
@@ -31,7 +31,7 @@ const CSS = `
   #nerve .over small.key { margin-top: 5px; font-weight: 500; letter-spacing: 0.02em; color: #dfe8f1 !important; }
   #nerve .over.banked { animation: banked 1.9s ease-out; } #nerve .over.banked small { color: var(--target); }
   @keyframes banked { 0% { opacity: 0; transform: translateY(16px); } 12% { opacity: 1; transform: none; } 70% { opacity: 1; transform: translateY(-8px); } 100% { opacity: 0; transform: translateY(-30px); } }
-  #nerve .over.saved { animation: saved 1.9s ease-in; color: #9fb0a5; } #nerve .over.saved small { color: #6fe08a; text-decoration: none; } #nerve .over.saved u { text-decoration: line-through; text-decoration-thickness: 1.5px; }
+  #nerve .over.saved { animation: saved 1.9s ease-in; color: #9fb0a5; } #nerve .over.saved small { color: #6fe08a; letter-spacing: 0.04em; text-decoration: none; } #nerve .over.saved small.lost { color: #ff9a7a; letter-spacing: 0.14em; } #nerve .over.saved u { text-decoration: line-through; text-decoration-thickness: 1.5px; }
   @keyframes saved { 0% { opacity: 1; transform: none; } 45% { opacity: 1; transform: translateY(5px) rotate(1.2deg); } 100% { opacity: 0; transform: translateY(74px) rotate(7deg); } }
   @media (max-width: 760px), (max-height: 480px) { #nerve { width: 170px; } #nerve .times b { font-size: 34px; } #nerve .times span { font-size: 15px; } #nerve .acts p { font-size: 10.5px; } #nerve .over { font-size: 25px; } }
   @media (prefers-reduced-motion: reduce) { #nerve .acts p, #nerve.up .times b { animation: none; } }
@@ -131,7 +131,7 @@ export const game = {
     this.acts.replaceChildren();
     const saved = e.end !== END.banked, worth = points(e.worth);
     this.gone.className = 'over';
-    this.gone.replaceChildren(...(saved ? [el('small', { textContent: e.end === END.saved ? 'SAVED' : 'LOST' }), el('u', { textContent: worth })]
+    this.gone.replaceChildren(...(saved ? [el('small', { className: 'lost', textContent: 'CHAIN LOST' }), el('u', { textContent: worth }), ...(e.end === END.saved ? [el('small', { textContent: 'the guard saved you' })] : [])]
       : [el('small', { textContent: e.worth > this.best ? 'BANKED · YOUR BEST' : 'BANKED' }), `+${worth}`]),
       ...((this.again || 0) < 2 && this.keys && e.worth >= 500 ? [el('small', { className: 'key', textContent: 'Backspace: again from the start' })] : []));
     void this.gone.offsetWidth;

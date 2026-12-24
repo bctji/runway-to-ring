@@ -31,9 +31,9 @@
       "keys": [["S W", "the nose up, down"], ["A D", "lean"], ["=", "power"]], "touch": "The stick is under your left thumb, the power under your right.",
       "text": ["A man on the fortieth floor holds the paper on your engines and wants to see the number on your side.", "He is free for four minutes: past his window on three sides, near enough to read."],
       "asks": [
-        { "must": 0, "ask": "gate", "e": 21211, "n": -14913, "u": 185, "way": -7.8, "wide": 40, "high": 45, "line": "Past the fortieth floor, three sides of the tallest tower", "words": "past his window on the east", "mark": "his window" },
-        { "must": 0, "ask": "gate", "e": 21074, "n": -14932, "u": 185, "way": -7.8, "wide": 40, "high": 45, "line": "Past the fortieth floor, three sides of the tallest tower", "words": "on the west", "mark": "his window" },
-        { "must": 0, "ask": "gate", "e": 21151, "n": -14979, "u": 185, "way": 82.2, "wide": 40, "high": 45, "line": "Past the fortieth floor, three sides of the tallest tower", "words": "and on the south", "mark": "his window" },
+        { "must": 0, "ask": "gate", "e": 21211, "n": -14913, "u": 112, "way": -7.8, "wide": 40, "high": 42, "line": "Past the fortieth floor, three sides of the tallest tower", "words": "past his window on the east", "mark": "his window" },
+        { "must": 0, "ask": "gate", "e": 21074, "n": -14932, "u": 112, "way": -7.8, "wide": 40, "high": 42, "line": "Past the fortieth floor, three sides of the tallest tower", "words": "on the west", "mark": "his window" },
+        { "must": 0, "ask": "gate", "e": 21151, "n": -14979, "u": 112, "way": 82.2, "wide": 40, "high": 42, "line": "Past the fortieth floor, three sides of the tallest tower", "words": "and on the south", "mark": "his window" },
         { "keep": true, "ask": "time", "within": 240, "words": "before his next appointment", "lost": "Four minutes are up, and he has gone in to his next appointment" },
         { "may": true, "ask": "act", "act": "edge", "times": 1, "words": "between two walls on a wing's edge", "said": "On its side, he says. He had to turn his head to read it." },
         { "may": true, "ask": "bank", "points": 12000, "words": "12,000 of nerve, for the rest of the building", "said": "The whole building is at the windows now." }
@@ -98,7 +98,7 @@
       "keys": [["S W", "the nose up, down"], ["A D", "lean"], ["G", "the wheels, when you are over the grass"]], "touch": "The stick is under your left thumb, and GEAR puts the wheels down.",
       "text": ["Something the size of a pea went through your tank up there, and what was in it is a cloud over Louisiana now.", "There is no drive, no second try, and no hurry: bring it down on 17C."],
       "asks": [
-        { "must": 0, "ask": "land", "from": 0, "to": 3000, "sink": 6, "off": 22, "line": "Glide it in, and stop on 17C: G puts the wheels down", "words": "down on 17C, and stopped", "lost": "Down, and in one piece, but that is not runway 17C" },
+        { "must": 0, "ask": "land", "from": 0, "to": 3000, "sink": 6, "off": 22, "line": "Glide it in, and stop on 17C: G puts the wheels down", "words": "down on 17C, and stopped", "mark": "17C", "at": [0, -450, 2], "lost": "Down, and in one piece, but that is not runway 17C" },
         { "keep": true, "ask": "hand", "words": "by hand", "lost": "There is nothing in the tank for a crew to fly with" },
         { "may": true, "ask": "land", "from": 0, "to": 3000, "sink": 1.5, "off": 22, "tell": "sink", "words": "at 1.5 m/s or less" },
         { "may": true, "ask": "land", "from": 300, "to": 600, "sink": 6, "off": 5, "tell": "off", "words": "300 to 600 m down it, and on the line" }

@@ -8,10 +8,12 @@ import { fd } from './fd-view.js';
 import { game } from './game-view.js';
 import { NerveNews, points } from './game-nerve.js';
 import { JOB, JOBS, JOB_OUT, JOB_ROWS_OUT, MARKS, RADIO, beginJob, clock, gotWords, jobOf, keepDone, lineOf, loadLog, saidOf } from './game-jobs.js';
+import { Gates } from './game-gates.js';
 import { SkyMark } from './game-mark.js';
 import { capsOf } from './game-log-page.js';
 import { Radio } from './game-radio.js';
 import { aside, reelCamera, reelOf, scratchFor, setUp } from './game-reel.js';
+import { handsStatus } from './hands-hud.js';
 import { coach } from './hud.js';
 import { lastTouch } from './replay.js';
 import { ret } from './return-view.js';
@@ -19,7 +21,7 @@ import { scenes } from './scenes.js';
 import { SCENE } from './scenes-cards.js';
 import { tour } from './tour.js';
 
-const CARD_S = 4.2, SETTLE = 1.3;   // s the name stands; and between the end and what is said of it, to see it happen
+const CARD_S = 4.2, EXTRAS_S = 15, SETTLE = 1.3;   // s the name stands; until when what one may is told, after which the line is for how to fly; and between the end and what is said of it, to see it happen
 const CSS = `
   #job { position: absolute; left: clamp(20px, 6vw, 110px); bottom: 17vh; max-width: min(560px, 33vw); pointer-events: none; opacity: 0; transition: opacity 0.5s; color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8), 0 0 26px rgba(0, 0, 0, 0.55); }
   #job.shown { opacity: 1; }
@@ -110,6 +112,7 @@ export const log = {
     this.home = ret.homeward;
     ret.homeward = false;
     this.radio = new Radio(job, RADIO, this.radio ? this.radio.tries : 0);
+    this.gates = new Gates(ctx, job);
     this.acts = [];
     this.news = new NerveNews();
     this.news.look(core.nerve, core.nerveCalls);
@@ -129,6 +132,8 @@ export const log = {
   // Nothing of it left on the page, whoever goes on.
   end() {
     this.stopReel();
+    if (this.gates) this.gates.dispose(this.ctx);
+    this.gates = null;
     this.job = this.result = null;
     this.shown = false;
     this.ending.classList.remove('shown');
@@ -145,6 +150,7 @@ export const log = {
     if (c.startsWith('job-')) { scenes.show(ctx, false); this.start(ctx, c.slice(4)); return true; }
     if (!this.job || scenes.placing) return false;
     if (tour.issuing) { this.end(); return false; }   // the crew's flight now
+    if (c === 'walk' && !this.shown && !(ctx.core.dock.docked > 0.5) && !(ctx.core.deck.onDeck > 0.5)) return true;   // Enter, by whoever has just begun it with that key: there is nowhere to walk to
     if (c === 'reset' || (this.shown && c === 'walk')) { this.start(ctx, this.job.id, { again: true }); return true; }   // Backspace, and Enter on the end's card
     if (this.shown && ['scenes', 'log', 'places', 'challenges'].includes(c)) { this.end(); scenes.show(ctx, true, c === 'scenes' ? 'log' : c); return true; }
     if (c === 'crew' && this.home && !this.result && Math.round(ctx.core.s.auto) === AUTO.off && ctx.core.s.prop > 0) {
@@ -161,9 +167,12 @@ export const log = {
 
   line(ctx) {
     if (!this.job || this.result) return null;
-    const line = lineOf(this.job, this.j, this.rows);
-    const wheels = ctx.s.onGround > 0.5 || ctx.s.gear > 0.5;   // on them a word on how to fly; off them, what one may
-    return line ? { line, hint: (wheels && coach(ctx.s, ctx.input.hands, this.touch)) || (this.job.asks.filter((q) => q.may || q.kept).map((q) => q.words).join(' · ')) } : null;
+    const line = lineOf(this.job, this.j, this.rows), hands = ctx.input.hands, own = handsStatus(ctx.core.tv, ctx.s, hands, { touch: this.touch });
+    if (!line) return null;
+    // under it: the wing letting go before anything; how to fly it, on the wheels; what one may, for a while after the card and once all is done; and then the hands
+    const extras = this.job.asks.filter((q, i) => (q.may || q.kept) && !(this.j.settled > 0 && this.rows[`stands${i}`] !== 0)).map((q) => q.words).join(' · ');
+    const goes = own && /WING/.test(own.line) ? own.hint : '', wheels = ctx.s.onGround > 0.5 || ctx.s.gear > 0.5;
+    return { line, hint: goes || (wheels && coach(ctx.s, hands, this.touch)) || (this.j.t < EXTRAS_S || this.j.settled > 0 ? extras : '') || (own && own.hint) || extras };
   },
 
   update(ctx) {
@@ -179,7 +188,8 @@ export const log = {
     if (words && this.words.textContent !== words) this.words.textContent = words;
     if (this.told.classList.contains('shown') !== (!!words && !naming)) this.told.classList.toggle('shown', !!words && !naming);
     const q = !this.result && next > 0 ? this.job.asks[next - 1] : null;
-    if (q && q.e !== undefined) this.mark.show(ctx, [q.e, q.n, q.u], q.mark || '');
+    this.gates.update(ctx, this.result ? 0 : next, this.job.asks.map((_, i) => Math.round(this.rows[`stands${i}`])));
+    if (q && (q.at || q.e !== undefined)) this.mark.show(ctx, q.at || [q.e, q.n, q.u], q.mark || '');
     else this.mark.hide();
     if (!this.result && (now === JOB.done || now === JOB.lost)) {
       const better = now === JOB.done ? keepDone(this.done, this.job.id, { mark: Math.round(j.mark), t: j.t, nerve: j.banked }, () => window.localStorage) : null;
