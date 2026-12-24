@@ -123,6 +123,18 @@ export function dockedText(d, touch = false) {
 
 // The status line while the crew docks, while docked or captured, while a pilot flies the port hold near
 // it, and after a crash on the Ring; null leaves the flight's own line.
+// Docking by hand, a tap at a time: which thruster now, by where the craft is off the port's axis and how it slides, and by how
+// fast it closes for how far there is still to go. With I alone it drifts eight metres aside on the way in: a craft in front of
+// the hub is on an orbit of its own (found by a play-test, which held I and missed). Somebody who does no more than it says docks
+// (dock.test.mjs). '' where nothing is due: it goes as it should.
+export function portCoach(d) {
+  const aside = (off, rate) => { const want = -Math.sign(off) * Math.min(0.35, Math.abs(off) / 14), more = want - rate; return Math.abs(more) > (Math.abs(off) < 1 ? 0.035 : 0.09) ? Math.sign(more) : 0; };
+  const y = aside(d.offY, d.rateY), z = aside(d.offZ, d.rateZ), keys = [y < 0 ? 'J' : y > 0 ? 'L' : '', z < 0 ? 'U' : z > 0 ? 'M' : ''].filter(Boolean);
+  const off = Math.hypot(d.offY, d.offZ), may = Math.max(0.1, Math.min(4, d.gap / 55)), most = off > Math.max(0.3, d.gap / 20) ? 0.5 * may : may;
+  const speed = d.closing > 1.35 * most + 0.03 ? 'K: slower' : d.closing > -0.05 && d.closing < 0.55 * most - 0.01 ? 'I: closer' : '';   // backing away on purpose is let be
+  return [speed, keys.length ? `tap ${keys.join(' and ')}: ${off < 0.3 ? 'it slides' : `${off.toFixed(off < 10 ? 1 : 0)} m off the middle`}` : ''].filter(Boolean).join(' · ');
+}
+
 export function dockStatus(s, d, touch = false) {
   // the crew's docking takes minutes, five of them over the last 300 m: time faster is offered with the controls
   const k = touch ? { take: 'CREW: take the controls · TIME +: faster', reset: 'RESTART' } : { take: 'Space: take the controls · .: faster', reset: 'Backspace' };
@@ -136,7 +148,7 @@ export function dockStatus(s, d, touch = false) {
     return { line: `DOCKING · CLOSING · ${fmtNear(d.gap)}, ${fmtWay(d.closing)}`, hint: k.take };
   }
   if (auto === AUTO.off && round(s.sas) === SAS.port && d.range < 5000) {
-    return { line: `HAND · ON THE PORT · ${fmtNear(d.gap)}, ${fmtWay(d.closing)}`, hint: touch ? '' : 'I K in, out · J L left, right · U M up, down' };
+    return { line: `HAND · ON THE PORT · ${fmtNear(d.gap)}, ${fmtWay(d.closing)}`, hint: touch ? '' : portCoach(d) || 'I K in, out · J L left, right · U M up, down' };
   }
   return null;
 }
