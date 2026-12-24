@@ -129,6 +129,18 @@ export const boom = {
     ctx.near.add(this.vapour.mesh, this.torn.mesh, this.stream.mesh, this.shellsDrawn.group, this.ground.mesh, this.line.mesh, this.struck.group);
   },
 
+  // Every shader of the moment made ready while there is time (from over(), with the frame's own target bound, for which they are made): on
+  // a real card the first frame of it would be late by all of them. Again where the picture has got another kind of target.
+  warm(ctx) {
+    const kind = ctx.pipeline.target ? 'light' : 'canvas', r = ctx.renderer, c = ctx.camera;
+    if (this.warmed === kind) return;
+    this.warmed = kind;
+    for (const v of [this.vapour, this.torn]) for (const m of [v.volume.inside, v.volume.outside]) { v.mesh.material = m; r.compile(v.mesh, c, ctx.near); }
+    for (const m of [this.shellsDrawn.group, this.stream.mesh]) r.compile(m, c, ctx.near);
+    for (const x of [this.fronts, this.glass, this.blow]) r.compile(x.scene, c);
+    this.copy.take(r, ctx.pipeline);
+  },
+
   command(c, ctx) {
     if (c === 'faster' && this.holding) { this.letGo = true; return false; }   // asked for by hand, time runs on
     if (c === 'reset') this.forget();
@@ -361,6 +373,7 @@ export const boom = {
         // the air is not evenly damp: the cloud beats as the craft runs through it
         on.thick *= clamp(0.86 + 0.20 * Math.sin(t * 9.7 + 3 * draw(SEED, Math.floor(t * 0.7))) + 0.40 * (draw(SEED, Math.floor(t * 9), 3) - 0.5), 0.5, 1.2);
         const mist = { liquid: Math.max(c.liquid, 3e-4), D: spread(c.T, press * 0.67), seconds }, of = (f) => ({ at: ctx.rel(f.P), fwd: three(f.fwd), up: three(scale(f.down, -1)), right: three(f.right) }), rest = { mist, sun: three(ctx.sunSite), light, sky };
+        if (this.calm) for (const q of [on, off]) if (q) q.flash *= 0.2;   // for who asks for less, hardly a flash
         if (off) this.torn.set(ctx, { ...of({ ...ev.frame, P: add(ev.frame.P, scale(ev.frame.wind, since)) }), ...rest, look: off, alone: true, run: ev.run });
         this.vapour.set(ctx, { ...of({ P: ctx.P, ...ctx.axes }), ...rest, look: on, alone: false, run: this.run });
         if (!this.vapour.mesh.visible) this.vapour.depth.draw(ctx.renderer, ctx.craft, ctx.camera, ctx.renderer.domElement.width, ctx.renderer.domElement.height);
@@ -369,8 +382,8 @@ export const boom = {
       const thick = view !== 'cockpit' ? 0 : cling ? (1 - smooth(0.04, 0.42, since)) * ev.k * ev.air : b.mach < 1 ? 0.62 * smooth(0.955, 1, b.mach) ** 1.6 * air : 0;
       this.stream.set(thick * (this.calm ? 0.6 : 1), three(this.airway(s, ctx.axes)), this.run, light, ev ? 0.25 * flashOf(since) * ev.k * ev.air : 0);
     }
+    // the torn rings; each thins as it comes over the eye, which is to see the blow and not a fog
     if (this.shellsDrawn) this.shellsDrawn.set(this.shells.map((h) => (h.on && near && view !== 'cockpit' ? { at: three(sub(h.c, cam)), way: three(h.way), r: h.r, w: h.w, k: h.veil * (h.hit ? 0.2 * (1 - smooth(0, 0.08, t - h.hitAt)) : 0.2 + 0.8 * smooth(5, 32, length(sub(h.c, cam)) - h.r)), tear: h.tear, over: heightOver(h.c) } : null)), { up: three(up), sun: three(ctx.sunSite), light, sky });
-    // (a ring thins as it comes over the eye, which is to see the blow and not a fog)
     // the flash lights the craft too: the sky's light on it, for as long
     const lit = ev ? flashOf(since) * ev.k * ev.air : 0;
     if (lit > 0.05) for (const l of ctx.near.children) if (l.isHemisphereLight) { l.intensity *= 1 + 0.16 * lit; }
@@ -589,6 +602,7 @@ export const boom = {
   over(ctx) {
     const t = ctx.s.t, b = ctx.core.boom, fast = this.flown.fast(), view = ctx.VIEWS[ctx.state.view], { renderer, pipeline, camera } = ctx;
     const ev = this.event, since = ev ? t - ev.t : 1e9;
+    if (this.fronts) this.warm(ctx);
     // the shocks as they stand, lines where the eye looks along them: for the second shot, for whoever stands on the ground as they
     // come down the sky, and for as long as a low pass has them strong
     let fade = ctx.s.qbar > 30000 && b.mach > 1 && since > 5 ? 0.8 : 0;

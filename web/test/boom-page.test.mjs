@@ -213,6 +213,59 @@ test('a low pass from the ground: the horizon, the count, and the boom at the co
   }
 });
 
+// The Shuttle's own moment: the craft is still tens of kilometres off and slow, and out of a clear sky the field hears it come.
+test('coming home: beside the runway the double boom comes before the craft does, at the core\'s hour; aboard it is faint; and the wind that brings it is the listeners\' alone', { skip: why, timeout: 600000 }, async () => {
+  const browser = await chromium.launch({ args: ARGS });
+  const watchdog = setTimeout(() => { browser.close().catch(() => {}); }, 580000);
+  try {
+    const { p, errors } = await open(browser, 'at=775');
+    const got = await p.evaluate(async () => {
+      const o = window.orbitSketch, s = o.core.s, k = o.core.boom, b = o.ctx.boom, m = o.core.m, frame = (n = 1) => new Promise((done) => { const f = () => (--n > 0 ? requestAnimationFrame(f) : done()); requestAnimationFrame(f); });
+      const seen = { hits: [], said: [], afar: 0, view: [], notes: [] }, was = b.strike, say = o.ctx.say, afar = b.sound.fromAfar;
+      b.strike = function (ctx, h) { seen.hits.push({ t: h.t, which: h.which, dp: h.dp }); return was.call(this, ctx, h); };
+      o.ctx.say = (t) => { seen.said.push(t); say(t); };
+      b.sound.fromAfar = function (ctx, e) { seen.afar++; return afar.call(this, ctx, e); };
+      o.state.warp = 0;
+      await frame(2);
+      const airBefore = b.west;
+      o.command('return');
+      await frame(2);
+      const air = b.west, hash = m._oc_hash() >>> 0;
+      m._oc_boom_air(0); const none = m._oc_hash() >>> 0; m._oc_boom_air(air);
+      while (!(s.alt < 27000 && k.mach < 1.7) && !(s.crashed > 0)) o.core.step(200);
+      const field = () => b.allEars[0];
+      while (!(field().waiting > 0) && s.t < 1e4 && !(s.crashed > 0)) { o.core.step(100); await frame(); }
+      const hour = field().nextT;
+      while (s.t < hour - 3) o.core.step(5);
+      o.command('view');
+      for (let i = 0; i < 5 && o.ctx.VIEWS[o.state.view] !== 'from the ground'; i++) o.command('view');
+      await frame(2);
+      const spot = { own: b.spot.own, name: b.spot.name, note: document.getElementById('ground-note').textContent };
+      while (s.t < hour + 0.7) { o.core.step(5); await frame(); seen.view.push({ t: s.t - hour, title: document.getElementById('mach').firstChild?.textContent || '', on: Number(document.getElementById('mach').style.opacity), far: Math.hypot(...o.ctx.P.map((x, i) => x - b.spot.p[i])) }); }
+      // the same hour again, for whoever is aboard: the readout set back one, and the next frame has it
+      o.state.view = 0;
+      b.field = { ...b.field, heard: b.field.heard - 1 };
+      o.core.step(1);
+      await frame();
+      return { ...seen, airBefore, air, hash, none, hour, spot, mach: k.mach, dur: field().lastDur, last: field().lastT };
+    });
+    const down = got.view.filter((f) => f.t > 0.1);
+    console.log(`  the boom over the field at ${got.hour.toFixed(1)} s, ${got.dur.toFixed(2)} s from shock to shock, the craft ${(down[0].far / 1000).toFixed(0)} km off at Mach ${got.mach.toFixed(2)}; aboard: "${got.said.find((t) => /field/.test(t))}"`);
+    assert.ok(got.airBefore === 0 && got.air > 20, `the listeners' wind: ${got.airBefore} and then ${got.air}`);
+    assert.equal(got.hash, got.none, 'that wind is in the flight');
+    assert.ok(got.spot.own === 0 && /^boom in [23]\.\d sBeside runway 17C/.test(got.spot.note), `they stand ${got.spot.name}: ${got.spot.note}`);
+    assert.deepEqual(got.hits.map((h) => h.which), ['bow', 'tail']);
+    assert.ok(Math.abs(got.hits[0].t - got.hour) < 1e-6 && got.dur > 0.25 && got.dur < 0.4 && Math.abs(got.hits[1].t - got.hits[0].t - got.dur) < 1e-6, 'not at the core\'s hour, or not two');
+    assert.ok(down[0].far > 20000 && got.mach < 1, 'the craft is there before its boom');
+    assert.ok(got.view.filter((f) => f.t < 0).every((f) => f.on === 0) && down.some((f) => f.title === 'Boom, boom' && f.on > 0.9), 'the words');
+    assert.ok(got.afar === 1 && got.said.some((t) => /heard you over the field: two booms, 0\.3\d s apart/.test(t)), 'aboard nobody is told');
+    assert.deepEqual(errors, []);
+  } finally {
+    clearTimeout(watchdog);
+    await browser.close().catch(() => {});
+  }
+});
+
 test('from the ground: V has a place there, the caption counts to the core\'s hour; and less motion is less', { skip: why, timeout: 600000 }, async () => {
   const browser = await chromium.launch({ args: ARGS });
   const watchdog = setTimeout(() => { browser.close().catch(() => {}); }, 580000);

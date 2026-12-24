@@ -993,37 +993,51 @@ by Whitham's equal-area rule. And the boom on the ground:
   wave that left earlier and folded at its focus. One stands beside 17C from the start; `oc_boom_ear` puts two
   more anywhere.
 
-**What a player gets.** The first time in a flight, everything. Time comes down to one to one before Mach 0.90,
-however fast it ran, and is given back eight seconds after (TIME + in between lets it go). The buffet shakes the
-eye and the instruments in five low modes of the hull. The chase camera draws level, close by the shoulder; the
-Mach number counts up in the corner, 0.994, 0.995; the instruments step back. The air over the wings, cooled by
-its own speed, gives up its water: drops grow on the haze as they cross the wing, so the cloud begins as nothing at the
-shoulder, thickens, and ends flat at the shock, dense and white at 300 m, a veil at 7 km, a ghost at 10, with a
-corona's colours toward the Sun. At Mach 1 come two blows on the hull, and the words: the height and the
-temperature, and then the speed of sound there. Four shocks stand up on the craft, on its nose, its canopy, its
-wing and its bells, and grow outward: seen as lines, and only where the eye looks along them, as schlieren
-pictures have them. The camera eases out to 50 m, and then, as a chase plane must, stays under the speed of sound: the
-craft goes across the picture and out of it, and one after another the shocks go over the eye, each a line that
-stands clearest as it strikes. Then it catches up. (A hand on the view, or the cockpit, keeps its own eye; a system
-that asks for less motion gets an eighth of the shake and no such flight of the camera.) From the cockpit it goes
-strangely quiet: the drive's roar cannot catch the craft up. Later crossings are true and brief. Low down the shocks
-strike the ground in a line that races along under the craft and shakes a skin of dust loose.
+**What a player gets.** Every time the craft goes up through Mach 1, all of it. From Mach 0.94 the air tears white off the
+canopy and the shoulders of the wing and thickens to a cone with a flat back, 44 m across at Mach 1, a third more than
+the craft is long. The buffet shakes the eye and the instruments, in five low modes of the hull, harder and harder. For the
+last half second everything else goes quiet, a breath held. Then it goes off. A flash runs through the cloud; the cone's
+skirt lets go, is left behind in the air, opens to a ring and is gone; and two shells go out, the sound that left the
+nose as it went through Mach 1 and, 0.38 s after, that which left the tail: at the speed of sound, about the place in the air where each was
+let go, most of each square across the craft's way, a torn ring of cloud with the world bent behind it. Each goes over
+the eye with a blow. The picture is kicked outward from the craft, drawn out in streaks and split in its colours
+for a tenth of a second; and it is heard: *boom*, the nose's, and *boom*, the tail's, deeper and longer; and the roll of
+them goes away over the land. What stays of the cone slides back along the craft and clears, for some seconds, to glass,
+and nothing shakes any more. Down through Mach 1 the shocks let go and run on ahead: one softer blow. A craft that
+only hangs there, a thousandth over and a thousandth under, does not boom each time.
+
+The first time in a flight, more: time comes down to one to one before Mach 0.90, however fast it ran, and is given back
+six seconds after (TIME + in between lets it go; later passages are held only through the moment itself). The Mach number counts up, 0.998, 0.999;
+the instruments step back; the chase camera draws level 32 m off the flank, draws out as the cone opens, and at Mach
+1 it brakes, for a chase plane is slower than sound: the craft leaves it, and the shells do not. Then it catches up. The words
+are struck with the second blow: the height and the temperature, and then the speed of sound there. (A hand on the view
+keeps its own eye; a system that asks for less motion gets an eighth of the shake, a fifth of the flash and the blows,
+and no such flight of the camera.) Low down there is a second shot, when the first of the craft's own shocks lands, some six
+seconds after: from beside the path, the craft, its shocks as lines where the eye looks along them, and the dust where
+they strike.
+
+From the cockpit the cloud goes by outside the glass in streaks, there are two slams through the hull, everything loose
+rattles, and then it is strangely quiet: the drive's roar cannot catch the craft up.
 
 **From the ground** (V). Someone 1.7 m tall: beside 17C while the craft is near it; to the side of a low pass, by half as
 much again as it is high; or where the shocks leaving now will come down. Their lens keeps the horizon in the
 picture for as long as it can. The craft crosses in silence while the count runs down to the core's hour, its shocks
 raking down the sky and closing on them; then two cracks at once, the picture jolts, the grit jumps off the
 field and a skin of dust stands up behind the shock; and only after it comes the drive, from where the craft was
-when that sound left it.
+when that sound left it. Coming home they stand beside 17C, and the double boom rolls over the field out of an empty
+sky, nine minutes before the craft stands on the runway. In still air it would not: its last ray is bent away 25 km short. So for
+the way home, on a day without a wind of its own, the listeners have one (`oc_boom_air`), the west wind that an autumn jet
+has over Texas, 35 m/s at 11 km and less above and below; nothing that flies feels it. Whoever is aboard has it faintly, as by
+radio.
 
-From the tests and runs (`test/test_boom.cpp`, 30 tests; `web/test/boom*.test.mjs`; native, no wind unless said):
+From the tests and runs (`test/test_boom.cpp`, 31 tests; `web/test/boom*.test.mjs`; native, no wind unless said):
 
 | | |
 |---|---|
 | the crew's climb | up through Mach 1 at 98.88 s, 7,455 m, −33 °C, 310.4 m/s, 27.0 kPa, the nose 51° up; the buffet 0.095 g rms at its worst, at 92 s |
 | what the ground hears of it | nothing for 100 s more: it climbs so steeply that its shocks go up and forward. The first ray down leaves at 199.5 s, Mach 2.10, 41.8 km up, and lands 136 km from the runway at 553 s; those after it land nearer, back to 126.5 km, where the two families of rays meet: 90 Pa there, 2.9 times a steady craft's. Nobody hears anything nearer than that; 3 km farther they hear it twice |
 | a pilot at 300 m over Dallas | through Mach 1 38 s after letting the brakes go, the buffet 0.21 g; 2.3 kPa on the ground in the focus just past it, 1.8 at Mach 1.1 (38 lb/ft²; the strongest ever measured is 144, an F-4 at 95 ft), 0.146 s from bow to tail |
-| the flight home | down through Mach 1 23.2 km up, 78 km from the field. In still air no boom reaches the runway: the last ray grazes the ground 25 km short of it; under its path, at Mach 2.5 to 1.5 and 30 km up, 36 to 39 Pa and 0.4 s. On six of seven days of light to severe wind a faint one does, 0.2 to 5.0 Pa, from the north-west, 7 to 8½ minutes before the touchdown |
+| the flight home | down through Mach 1 23.2 km up, 78 km from the field. In still air no boom reaches the runway: the last ray grazes the ground 25 km short of it; under its path, at Mach 2.5 to 1.5 and 30 km up, 36 to 39 Pa and 0.4 s. On six of seven days of light to severe wind a faint one does, 0.2 to 5.0 Pa, from the north-west, 7 to 8½ minutes before the touchdown. With the listeners' own west wind, 8.8 Pa and 0.304 s, from 303°, 540 s before the craft stands still on the runway: it is 36 km off then, 11.5 km up, at Mach 0.37. Any such wind from 30 to 36 m/s, from the west to the west-north-west, brings between 6.9 and 8.8 Pa |
 | still, uniform air | Whitham's closed form for the age, the pressure and the length, to 2 × 10⁻¹⁵, from Mach 1.02 to 4 and 300 m to 15 km |
 | air that moves as a whole, 15 to 110 m/s | the same wave to 2 × 10⁻¹⁵ |
 | the ray tubes against TP-1122's charts, 10 to 40 km | the pressure's factor within 4.5 %, the duration's within 2.6 %, the distance's within 2.5 %. His program's atmosphere was the 1962 standard; no number of his is in ours |
@@ -1034,16 +1048,31 @@ From the tests and runs (`test/test_boom.cpp`, 30 tests; `web/test/boom*.test.mj
 | what the readouts say of the ground against a listener put there, 8 places, 4 windy | 0.1 ms, 0.2 % of the pressure, 0.1 % of the length |
 | a fold, held | flying level at 10 km, 246 Pa on the ground at 10⁻⁵, 10⁻⁶ and 10⁻⁷ of Mach over the cut-off, the cube-root law's 245 or 246; climbing at 37.14° at 40 km and Mach 2, 83 for 83. A craft speeding up at 5 m/s² at Mach 1.3: at a² M β² / A, 20.7 km along the ray, 3.0 times as strong (flights: "on the order of two to five", NASA SP-2014-622) |
 | the front the page draws, over a listener under a low pass | 1 ms and 4 % from the core's own boom |
-| the first crossing in the page, time set to 50× | held at 1× throughout; the nose's shock over the camera 2.62 s after Mach 1, the canopy's, the wing's and the bells' 0.15, 0.37 and 0.55 s later, 0.93 kPa the first and the last |
-| the cloud, 12 m of it, half as thick in the mean as at the shock | hides 98 % at 300 m, 32 % at 7,455 m, 9 % at 10 km; its drops 2.8, 0.8 and 0.4 µm in radius when the shock ends them |
-| the boom rendered | nothing above −60 dBFS before the shock, with the craft gone over; two shocks 131.0 ms apart for a wave of 131; −4.6 dBFS at its peak for 2.3 kPa, −14.7 for 34 Pa; aboard, the buffet adds 2.5 dB to the drive at the climb's 0.095 g and 3.4 at 0.2, and after Mach 1 it is 13 dB quieter than in it and 8 than before it |
-| what it costs | watching, 2 to 5 µs of a step of the core in the air; the readouts, once a call, 33 µs in still air and 104 in a wind while the boom comes down, under 2 while it does not; in the page's frame outside the event, 0.13 ms |
+| the first passage in the page, time set to 50× | held at 1× throughout; filmed at 25 frames a second, the nose's blow 0.24 s after Mach 1 and the tail's 0.36 s after that. In a second passage, by hand, the same two again, as hard. A craft made to waver five ten-thousandths of Mach either side of Mach 1, three times a second: none |
+| three single frames of the first film's half second, shown to someone who knew nothing of it | "a rocket spaceplane breaks the sound barrier while climbing above the clouds"; of the version before that, "a force field" |
+| the cloud that the air of the day would give by itself, 12 m of it | hides 98 % at 300 m, 32 % at 7,455 m, 9 % at 10 km; its drops 2.8, 0.8 and 0.4 µm in radius when the shock ends them, which is where its colours toward the Sun come from. As it is drawn, six metres of it hide 99 % anywhere below 14 km |
+| the boom rendered, at the full volume | beside the craft: the drive −16.3 dBFS, the breath −38.5, the two booms −6.4 each over a tenth of a second and −28.1 between them, the roll −15.0 and then −21.0 before the drive is back; −1.2 at its peak. Half the nose's power is over 217 Hz and half the tail's over 108; 60 and 30 % is over 180, which a laptop has. On the ground nothing above −60 dBFS before the shock, with the craft gone over; two blows 132 ms apart for a wave of 131; −1.3 dBFS at its peak for 2.3 kPa, −7.8 for 34 Pa. Aboard: the buffet adds 2.5 dB to the drive at the climb's 0.095 g and 3.4 at 0.2; the slams −5.6 and −5.9; then −34.3 against −20.8 before it all, and −20.6 again seven seconds on |
+| the same in the film of the climb, at the page's own volume | by the loudness of 0.4 s: the drive −25 LUFS, the breath −51, the booms −8 |
+| what it costs | watching, 2 to 5 µs of a step of the core in the air; the readouts, once a call, 33 µs in still air and 104 in a wind while the boom comes down, under 2 while it does not; in the page's frame outside the event, 0.13 ms. The event itself, in software drawing at 960 × 540, over the same frame without it: COSTLOW; COSTMEDIUM. The governor that sizes the picture by the frame rate (`adapt.js`) leaves those seconds out |
 
-**What is stronger than life.** A shock bends light by a hundred-thousandth of a radian, a hundredth of a pixel:
-the sheets are drawn bending it 400 times as much, and the dark and the bright line of each, which a shadowgraph has and
-an eye seldom does, are drawn by eye. The canopy's and the wing's shocks are shares of the bow's, chosen. The
-shake is what a hull this size might do, made large enough to see. The low note under each crack stands for the
-infrasound no loudspeaker gives. Aboard a real craft Mach 1 is hardly felt at all; the two blows are the page's.
+**What is stronger than life.** Where and when Mach 1 is, which way everything goes and when the ground hears it are the core's.
+What a passage looks and sounds like is made for somebody to see and hear it for what it is, and chosen:
+
+- **The cloud.** Such a cone stands on fighters low over the sea on a damp day. Here it is as thick at 7.5 km as down there,
+  44 m wide, and lets go at Mach 1 all at once, with a flash no cloud has.
+- **The shells.** Where they are is where the sound of that moment has got to. But it is a shock only close by; the cloud
+  behind it is a blast's; and it bends light as nothing in the air does. (The craft's own shocks, in the second shot and
+  from the ground, are drawn bending it 400 times as much as they do, a hundred-thousandth of a radian; the dark and the
+  bright line of each, which a shadowgraph has and an eye seldom does, are drawn by eye, and the canopy's and the wing's
+  are shares of the bow's.)
+- **The two blows.** For the eye beside the craft they are let go 0.38 s apart, as the Shuttle's two were on the ground; the craft's own
+  length would make it 0.11. On the ground they are as far apart as the core says.
+- **The shake** before it is the buffet's root, ten times over at a tenth of a g. Aboard a real craft Mach 1 is hardly
+  felt at all; the blows are the page's.
+- **The calm's cone** of glass: a craft just past Mach 1 has its shocks nearly flat across its way, and no eye sees them.
+- **The sound**: not the wave a microphone has, most of which no loudspeaker gives, but a snap, a blast and a falling
+  thump with overtones that a small one can sound. The low note stands for the infrasound.
+- **The wind on the way home**, the listeners' alone.
 
 **What it does not do.** Only the direct rays: none that go up, turn in the stratosphere or the thermosphere and come
 down as a second, far, faint boom; no sound creeping into the shadow past the carpet's edge, which is silent here;
