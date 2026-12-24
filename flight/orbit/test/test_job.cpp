@@ -7,6 +7,7 @@
 // TEST: what_it_does_not_know_it_refuses
 // TEST: in_their_order
 // TEST: a_place_passed_as_asked
+// TEST: through_a_gate_and_not_beside_it
 // TEST: what_one_may_makes_the_mark
 // TEST: a_rule_broken_loses_it
 // TEST: nerve_is_banked_at_the_end
@@ -16,6 +17,7 @@
 #include "../core/orbit_core.h"
 #include "../core/orbit_job.h"
 #include "../core/orbit_scene.h"
+#include "../core/orbit_skyline.h"
 #include "../core/internal.h"
 #include "../core/skyline.h"
 
@@ -129,6 +131,21 @@ void aPlacePassedAsAsked() {
     CHECK(job(OC_JOB_NOW) == OC_JOB_DONE, "leaning as asked it does not pass: %.1f m", got(0));
 }
 
+// A frame across the street: through it either way, not beside it, over it or along it.
+void throughAGateAndNotBesideIt() {
+    const V3 mid = street(300, 84), far = street(300, 84 + 30);
+    const double turn = oc_towers_out()[OC_TOWER_TURN] / oc::D2R, along = 90 - turn, across = -turn;   // the street's way, and square to it, degrees from north
+    struct Try { V3 at; double way, wide, high; bool passes; const char* words; };
+    const V3 aside = oc::inTown(0, 300, -142.5 + 30);
+    for (const Try& y : {Try{mid, along, 20, 20, true, "through it"}, Try{mid, along + 180, 20, 20, true, "from its other side"}, Try{far, along, 20, 20, false, "under it"}, Try{far, along, 20, 40, true, "a higher one"},
+                         Try{{aside.x, aside.y, mid.z}, along, 20, 20, false, "beside it"}, Try{{aside.x, aside.y, mid.z}, along, 40, 20, true, "a wider one"}, Try{{aside.x, aside.y, mid.z}, across, 400, 20, false, "along it"}}) {
+        begin();
+        CHECK(ask({{OC_ASK_GATE, OC_JOB_MUST, 0, y.at.x, y.at.y, y.at.z, y.way, y.wide, y.high}}), "refused");
+        const bool done = until(OC_JOB_DONE, 14);
+        CHECK(done == y.passes, "%s: %s, %.1f m from its middle", y.words, done ? "passed" : "not passed", got(0));
+    }
+}
+
 void whatOneMayMakesTheMark() {
     const V3 end = street(-350, 84);
     const Row pass{OC_ASK_PASS, OC_JOB_MUST, 0, end.x, end.y, end.z, 30}, gaps{OC_ASK_ACT, OC_JOB_MAY, 0, OC_ACT_THREAD, 4}, five{OC_ASK_ACT, OC_JOB_MAY, 0, OC_ACT_THREAD, 5}, narrow{OC_ASK_ACT, OC_JOB_MAY, 0, OC_ACT_THREAD, 2, 45},
@@ -236,6 +253,7 @@ const Test tests[] = {
     {"what_it_does_not_know_it_refuses", whatItDoesNotKnowItRefuses},
     {"in_their_order", inTheirOrder},
     {"a_place_passed_as_asked", aPlacePassedAsAsked},
+    {"through_a_gate_and_not_beside_it", throughAGateAndNotBesideIt},
     {"what_one_may_makes_the_mark", whatOneMayMakesTheMark},
     {"a_rule_broken_loses_it", aRuleBrokenLosesIt},
     {"nerve_is_banked_at_the_end", nerveIsBankedAtTheEnd},

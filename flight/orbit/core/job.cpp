@@ -35,6 +35,17 @@ void watch(const State& s, JobRow& r) {
         done(far <= d && std::fabs(up.y) >= std::sin(e * D2R) - 1e-9 && fast >= f);
         break;
     }
+    case OC_ASK_GATE: {
+        // which side of its plane the craft is on, and by how much: from nought to the other side, and it has gone through
+        const V3 at = sitePos(s.r, t) - V3{a, b, c};
+        const double n = std::sin(d * D2R), m = std::cos(d * D2R), on = at.x * n + at.y * m, across = at.x * m - at.y * n;
+        if (r.from * on < 0 && std::fabs(on) < 100) {
+            r.got = std::hypot(across, at.z);
+            done(std::fabs(across) <= e && std::fabs(at.z) <= f);
+        }
+        r.from = on;
+        break;
+    }
     case OC_ASK_ACT:
         // counted as they are called, of the size asked: the last few are kept (nerve.cpp)
         for (int i = (int)r.from; i < s.nerve.called; ++i)
@@ -101,6 +112,7 @@ void watch(const State& s, JobRow& r) {
     }
 }
 
+bool placed(const JobRow& r) { const int w = whole(r, OC_JOB_ROW_WHAT); return w == OC_ASK_PASS || w == OC_ASK_GATE; }
 bool holding(const JobRow& r) { const int w = whole(r, OC_JOB_ROW_WAY); return w == OC_JOB_KEEP || w == OC_JOB_KEPT; }
 
 int markOf(const JobState& k) {
@@ -141,7 +153,7 @@ void jobAfterStep(State& s) {
             if (pass == 0 || must) { if (holding(r) ? r.stands > 0 : r.stands == 0) watch(s, r); }
             if (r.stands != was) r.at = s.n;
             if (must && r.stands <= 0) {
-                const double far = whole(r, OC_JOB_ROW_WHAT) == OC_ASK_PASS ? norm(at - V3{r.is[OC_JOB_ROW_A], r.is[OC_JOB_ROW_B], r.is[OC_JOB_ROW_C]}) : 1e17;
+                const double far = placed(r) ? norm(at - V3{r.is[OC_JOB_ROW_A], r.is[OC_JOB_ROW_B], r.is[OC_JOB_ROW_C]}) : 1e17;
                 if (far < near) { near = far; k.next = i + 1; }
             }
         }
@@ -219,7 +231,7 @@ int oc_job(int rows) {
         if (what == OC_ASK_ACT && (r.is[OC_JOB_ROW_A] < 1 || r.is[OC_JOB_ROW_A] >= OC_ACT_COUNT)) return 0;
         must = must || way == OC_JOB_MUST;
         r.stands = rule ? 1 : 0;
-        r.got = what == OC_ASK_PASS ? 1e9 : 0;
+        r.got = what == OC_ASK_PASS || what == OC_ASK_GATE ? 1e9 : 0;
         r.from = what == OC_ASK_ACT ? g.nerve.called : what == OC_ASK_CHAIN ? g.nerve.ends : 0;
         r.at = g.n;
     }

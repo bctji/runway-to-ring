@@ -12,20 +12,32 @@ export function player(s, h, m, { at, speed = 190, level = null }) {
   m.was = { t: s.t, e: s.siteE, n: s.siteN, roll: s.roll, pitch: s.pitch };
   const track = Math.hypot(ve, vn) > 5 ? Math.atan2(ve, vn) : s.hdg * D, to = Math.atan2(at[0] - s.siteE, at[1] - s.siteN), far = Math.hypot(at[0] - s.siteE, at[1] - s.siteN);
   const err = wrap(to - track), bank = s.roll * D, v = Math.max(60, s.tas);
-  const lean = level !== null ? level : s.vs > 40 && s.alt > at[2] + 60 ? 0 : clamp(4.5 * err, -1.42, 1.42), off = wrap(lean - bank);
-  const climbs = clamp((at[2] - s.alt) * (far < 2500 ? 0.7 : 0.4), s.alt > 200 ? -80 : -45, 45), more = clamp(1.3 * (climbs - s.vs), -34, 30), c = Math.cos(bank);
-  let load = c > 0.12 ? (G + more) / c : 8 * G;
-  if (level === null && Math.abs(err) > 0.5) load = Math.max(load, 6 * G);
-  load = clamp(load, -2.6 * G, 8 * G);
+  const climbs = clamp((at[2] - s.alt) * (far < 2500 ? 0.7 : 0.4), s.alt > 200 ? -80 : -45, 45), rise = G + clamp(1.3 * (climbs - s.vs), -34, 30), c = Math.cos(bank);
+  // what the way has to be bent by, across (the circle that leads through the place) and up; and so the bank, and the load on the wing
+  // (thrown up high by the guard it comes down first, and turns after)
+  const across = s.vs > 25 && s.alt > at[2] + 70 ? 0 : clamp((2 * v * v * Math.sin(clamp(err, -1.57, 1.57))) / clamp(far, 2.3 * v, 1200), -7.6 * G, 7.6 * G), over = rise < 0 && Math.abs(across) < 6 ? 0 : Math.atan2(across, Math.max(1.5, rise));
+  const off = wrap((level !== null ? level : over) - bank), load = clamp(rise < 0 && over === 0 ? rise : Math.hypot(across, Math.max(1.5, rise)), -2.6 * G, 8.2 * G);
   const turn = (load - G * c) / v, most = Math.min(1.05, ((load < 0 ? 5 : 9.5) * G) / v + 0.244), had = Math.abs(bank) < 0.5 ? rises : turn;
-  const next = { roll: clamp(1.5 * off - 0.4 * rollRate, -1, 1), pitch: Math.abs(off) > 1.2 ? 0 : clamp(turn / most + 0.35 * (turn - had), -1, 1), yaw: 0, throttle: clamp(0.3 + (speed - s.tas) * 0.03, 0.03, 1) };
+  m.track = track;
+  // Standing on its tail, as the guard leaves a craft it has hauled up a wall: over the top of it first, the wings as they are.
+  if (s.pitch > 50) { m.next = { roll: 0, pitch: -1, yaw: 0, throttle: 1 }; return { err, far, track }; }
+  const next = { roll: clamp(1.5 * off - 0.4 * rollRate, -1, 1), pitch: Math.abs(off) > 1.2 ? 0 : clamp(turn / most + 0.35 * (turn - had), -1, 1), yaw: 0, throttle: s.pitch > 25 ? 1 : clamp(0.3 + (speed - s.tas) * 0.03, 0.03, 1) };
   if (s.alt < 25 && s.vs < 0) next.pitch = 1;
   m.next = next;
   return { err, far, track };
 }
 
+// Onto a street's line from anywhere: first to the side of its beginning that the craft is on, as far off as it takes to turn in, and then down it. m: the
+// player's notes, whose stage this keeps: 0 on the way there, 1 on the line. Tells what to fly at, as player() takes it.
+export function ontoLine(s, line, m, { ahead = 400, turns = 540 } = {}) {
+  const a = alongLine(s, line, ahead), u = [(line.to[0] - line.from[0]) / a.len, (line.to[1] - line.from[1]) / a.len], side = a.off > 0 ? 1 : -1;
+  const at = [line.from[0] + turns * side * u[1] - 150 * u[0], line.from[1] - turns * side * u[0] - 150 * u[1]], far = Math.hypot(s.siteE - at[0], s.siteN - at[1]);
+  if (!m.stage && (far < 330 || (Math.abs(a.off) < 140 && a.along > -900 && a.along < 500 && m.track !== undefined && Math.cos(m.track - Math.atan2(u[0], u[1])) > 0.8))) m.stage = 1;
+  return { ...a, at: m.stage ? a.at : [...at, line.alt + 15] };
+}
+
 // Along a street: from outside the town onto its line, and down the middle of it. line: { from: [e, n], to: [e, n], alt }. Tells how far along it is, m, and how far off.
-export function alongLine(s, line, ahead = 320) {
+export function alongLine(s, line, ahead = 400) {
   const d = [line.to[0] - line.from[0], line.to[1] - line.from[1]], len = Math.hypot(d[0], d[1]), u = [d[0] / len, d[1] / len];
   const x = s.siteE - line.from[0], y = s.siteN - line.from[1], along = x * u[0] + y * u[1], off = x * u[1] - y * u[0];
   const on = Math.min(len + 2000, along + Math.max(ahead, 1.25 * Math.abs(off)));   // far off it, it comes in at a slant

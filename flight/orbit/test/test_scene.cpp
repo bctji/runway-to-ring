@@ -57,12 +57,12 @@ double dock(int i) { return oc_dock_out()[i]; }
 double deck(int i) { return oc_deck_out()[i]; }
 double ret(int i) { return oc_return_out()[i]; }
 
-const char* NAMES[OC_SCENE_COUNT] = {"the runway", "over Dallas", "long final", "the edge of space", "in orbit", "the port", "the approach", "the hover", "the deck", "the entry", "the glide"};
+const char* NAMES[OC_SCENE_COUNT] = {"the runway", "over Dallas", "long final", "the edge of space", "in orbit", "the port", "the approach", "the hover", "the deck", "the entry", "the glide", "the mountains", "the sea", "the street"};
 
 // Every scene there is.
 std::vector<int> scenes() {
     std::vector<int> all;
-    for (int i = 0; i < OC_SCENE_COUNT; ++i) all.push_back(i);
+    for (int i = 0; i < OC_SCENE_COUNT; ++i) if (i != 11 && i != 12) all.push_back(i);   // those two are kept for what is not built yet (orbit_scene.h)
     return all;
 }
 
@@ -124,7 +124,7 @@ void noSuchSceneChangesNothing() {
     oc_reset(LAT, LON, HDG);
     oc_step(5000);
     const Seen was = see();
-    for (int scene : {-1, (int)OC_SCENE_COUNT, 1000}) {
+    for (int scene : {-1, (int)OC_SCENE_COUNT, 1000, 11, 12}) {
         CHECK(oc_scene(scene) == 0, "scene %d was taken", scene);
         CHECK(same(was, see()), "scene %d, refused, changed the flight", scene);
     }
@@ -201,6 +201,10 @@ void eachIsWhereItSays() {
         oc_step(100);
         CHECK(get(OC_THROTTLE) == 0 && get(OC_PROP) == 0, "the drive gives %.2f on an empty tank", get(OC_THROTTLE));
     }
+
+    oc_scene(OC_SCENE_STREETS);
+    std::printf("  the street: %.1f m up, %.0f m/s, heading %.1f, %.1f t in the tank, thrust %.2f times its weight\n", get(OC_ALT), get(OC_TAS), get(OC_HDG_DEG), get(OC_PROP) / 1000, oc::T_MAX / (get(OC_MASS) * oc::G0));
+    CHECK(std::fabs(get(OC_ALT) - 84) < 0.5 && std::fabs(get(OC_TAS) - 160) < 0.5 && get(OC_AUTO) == OC_AUTO_OFF && get(OC_GEAR) == 0 && oc::T_MAX / (get(OC_MASS) * oc::G0) > 1.6, "%.1f m up at %.1f m/s", get(OC_ALT), get(OC_TAS));
 
     oc_scene(OC_SCENE_EDGE);
     std::printf("  the edge of space: %.1f km up, climbing at %.0f m/s, the top of its path %.0f km\n", get(OC_ALT) / 1000, get(OC_VS), get(OC_APO) / 1000);

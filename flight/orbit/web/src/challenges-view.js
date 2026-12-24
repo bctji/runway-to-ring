@@ -11,6 +11,7 @@ import { three } from './frames.js';
 import { SkyMark } from './game-mark.js';
 import { ret } from './return-view.js';
 import { scenes } from './scenes.js';
+import { tour } from './tour.js';
 
 const SETTLE = 1.6;   // s of flight between the end and the card, to see it happen
 const CSS = `
@@ -57,6 +58,7 @@ export const challenges = {
     this.touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
     this.bests = loadBests(() => window.localStorage);
     scenes.bests = this.bests;
+    scenes.flown.push(this);
     document.head.append(el('style', { textContent: CSS }));
     const hud = document.getElementById('hud');
     this.panel = el('div', { id: 'task' }, el('b', {}, (this.title = el('u', { style: 'text-decoration: none' })), (this.clock = el('i'))), (this.goal = el('span')), (this.how = el('em')));
@@ -122,6 +124,7 @@ export const challenges = {
       return true;
     }
     if (!this.task || scenes.placing) return false;
+    if (tour.issuing) { this.end(); return false; }   // the crew's flight now
     if (c === 'reset') { this.start(ctx, this.task.id); return true; }
     if (c === 'scenes' && this.shown) c = 'challenges';                       // from the card, the others
     if (c === 'challenges') { this.closeCard(); scenes.show(ctx, true, 'challenges'); return true; }
@@ -133,8 +136,7 @@ export const challenges = {
       } else ctx.say('Nothing in the tank: the crew has no drive to fly it with. It is yours to land');
       return true;
     }
-    if (c === 'tour' || c.startsWith('scene-')) this.end();
-    else if (this.shown && c !== 'help' && c !== 'quality') this.end();       // flown on: the card has been read
+    if (this.shown && c !== 'help' && c !== 'quality') this.end();       // flown on: the card has been read
     return false;
   },
 

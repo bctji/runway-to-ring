@@ -13,6 +13,7 @@ import { DECK_OUT } from '../src/deck-hud.js';
 import { DOCK_OUT } from '../src/dock-hud.js';
 import { HELP, HELP_TOUCH } from '../src/input.js';
 import { CHALLENGES } from '../src/challenges.js';
+import { JOBS } from '../src/game-jobs.js';
 import { ART, drawArt } from '../src/scenes-art.js';
 import { CARDS, OFF_MENU, SCENE, cardOf, handsFor, reachesOrbit, sceneAsked } from '../src/scenes-cards.js';
 
@@ -140,7 +141,7 @@ function counting() {
 }
 
 test('every card has a picture made by code, that draws at any size and never with a number that is not one', () => {
-  assert.deepEqual(Object.keys(ART).sort(), [...CARDS.map((c) => nameOf(c.scene)), ...CHALLENGES.map((c) => c.art)].sort());
+  assert.deepEqual(Object.keys(ART).sort(), [...new Set([...CARDS.map((c) => nameOf(c.scene)), ...CHALLENGES.map((c) => c.art), ...JOBS.map((j) => j.art || j.scene)])].sort());
   for (const scene of Object.keys(SCENE)) {
     for (const [w, h] of [[476, 208], [139, 114], [900, 300], [40, 90]]) {
       const g = counting();

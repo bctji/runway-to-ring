@@ -13,14 +13,14 @@
       ]
     },
     {
-      "id": "between-appointments", "no": 2, "name": "Between Appointments", "where": "Dallas, late in the afternoon", "minutes": 3,
+      "id": "between-appointments", "no": 2, "name": "Between Appointments", "where": "Dallas, late in the afternoon", "minutes": 4,
       "scene": "streets",
-      "text": ["A man on the fortieth floor holds the paper on your engines and wants to see the number on your side.", "He is free for three minutes: past his window on three sides, near enough to read."],
+      "text": ["A man on the fortieth floor holds the paper on your engines and wants to see the number on your side.", "He is free for four minutes: past his window on three sides, near enough to read."],
       "asks": [
-        { "must": 0, "ask": "pass", "e": 21192, "n": -14915, "u": 132, "within": 40, "line": "Past the fortieth floor, three sides of the tallest tower", "words": "past his window on the east", "mark": "his window" },
-        { "must": 0, "ask": "pass", "e": 21096, "n": -14928, "u": 132, "within": 40, "line": "Past the fortieth floor, three sides of the tallest tower", "words": "on the west", "mark": "his window" },
-        { "must": 0, "ask": "pass", "e": 21150, "n": -14969, "u": 132, "within": 40, "line": "Past the fortieth floor, three sides of the tallest tower", "words": "and on the south", "mark": "his window" },
-        { "keep": true, "ask": "time", "within": 180, "words": "before his next appointment", "lost": "Three minutes are up, and he has gone in to his next appointment" },
+        { "must": 0, "ask": "gate", "e": 21211, "n": -14913, "u": 185, "way": -7.8, "wide": 40, "high": 45, "line": "Past the fortieth floor, three sides of the tallest tower", "words": "past his window on the east", "mark": "his window" },
+        { "must": 0, "ask": "gate", "e": 21074, "n": -14932, "u": 185, "way": -7.8, "wide": 40, "high": 45, "line": "Past the fortieth floor, three sides of the tallest tower", "words": "on the west", "mark": "his window" },
+        { "must": 0, "ask": "gate", "e": 21151, "n": -14979, "u": 185, "way": 82.2, "wide": 40, "high": 45, "line": "Past the fortieth floor, three sides of the tallest tower", "words": "and on the south", "mark": "his window" },
+        { "keep": true, "ask": "time", "within": 240, "words": "before his next appointment", "lost": "Four minutes are up, and he has gone in to his next appointment" },
         { "may": true, "ask": "act", "act": "edge", "times": 1, "words": "between two walls on a wing's edge" },
         { "may": true, "ask": "bank", "points": 12000, "words": "12,000 of nerve, for the rest of the building" }
       ]

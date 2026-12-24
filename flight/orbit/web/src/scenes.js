@@ -81,6 +81,7 @@ export const scenes = {
   open: false,
   page: 'log',             // or 'places', or 'challenges'
   log: null,               // game-log.js, for the best of each job
+  flown: [],               // the jobs and the challenges, each with an end(): whatever was being flown is over when the flight begins anywhere
   bests: {},               // the challenges', by id: challenges-view.js's
 
   init(ctx) {
@@ -89,7 +90,7 @@ export const scenes = {
     this.build(ctx);
     const asked = sceneAsked(location.search);
     if (asked === null) ctx.say(`No start point called ${new URLSearchParams(location.search).get('scene')}: there are ${sceneNames()}`);
-    else if (asked !== undefined) this.go(ctx, asked, { fresh: true });
+    else if (asked !== undefined) { this.page = 'places'; this.go(ctx, asked, { fresh: true }); }
   },
 
   // ---- going there -------------------------------------------------------------------------------------------------
@@ -98,6 +99,7 @@ export const scenes = {
   // the last flight, the telescope, the hands, the time), unless it is new already (fresh, at the start).
   go(ctx, scene, { fresh = false } = {}) {
     const card = cardOf(scene), core = ctx.core;
+    for (const f of this.flown) f.end();
     if (!fresh) {
       if (ctx.walk && ctx.walk.v.on) ctx.walk.stop(null);
       this.placing = true;

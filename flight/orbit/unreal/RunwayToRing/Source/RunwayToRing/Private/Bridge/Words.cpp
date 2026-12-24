@@ -957,7 +957,8 @@ const char* directorLabel(int phase) {
 }
 const char* sceneName(int scene) {
     static const char* const W[] = {"on 17C", "in the air over Dallas", "on long final to 17C", "at the edge of space", "in orbit, the Ring ahead", "at the hold point off the hub's port", "in the open Ring, at the autoland's fix",
-        "hovering over the deck", "on a pad", "coming home, at the edge of the air", "in line with 17C, high, the tank dry"};
+        "hovering over the deck", "on a pad", "coming home, at the edge of the air", "in line with 17C, high, the tank dry", "in the mountains", "over the sea",
+        "low over Dallas, in line with a street"};
     return pick(W, scene);
 }
 
