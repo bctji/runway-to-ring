@@ -44,9 +44,9 @@ export function doingText(doing) {
   }
 }
 
-// What it keeps the craft off near the Ring, by orbit_dock.h's hits; '' for the ground, which goes without saying.
+// What it keeps the craft off: near the Ring by orbit_dock.h's hits, over the Earth by orbit_guard.h's; '' for the ground, which goes without saying.
 export function offText(off) {
-  return ['', 'the Ring\'s hull', 'the Ring\'s roof', 'a rim wall', 'a spoke', 'the hub', 'the port', 'the Ring\'s floor', 'a bulkhead', 'a radiator', 'the solar mast', 'a yoke'][Math.round(off || 0)] || '';
+  return ['', 'the Ring\'s hull', 'the Ring\'s roof', 'a rim wall', 'a spoke', 'the hub', 'the port', 'the Ring\'s floor', 'a bulkhead', 'a radiator', 'the solar mast', 'a yoke', 'a tower', 'a hill'][Math.round(off || 0)] || '';
 }
 const nearRing = (g, s) => s.alt > 45000 && Math.round(g.doing) > 0;
 
@@ -76,7 +76,7 @@ export function guardStatus(g, s, touch = false) {
   if (!byHand(s) && !(g.hopeless > 0.5)) return { line: `GUARD · ${doingText(g.doing).toUpperCase()}`, hint: 'the crew has it as soon as it is clear of the ground' };
   if (g.hopeless > 0.5) return { line: nearRing(g, s) ? 'GUARD · TOO NEAR TO BE SURE' : 'GUARD · TOO LOW TO BE SURE', hint: 'it flies the best there is from here' };
   if (s.prop <= 0) return { line: `GUARD · NO PROPELLANT · ${doingText(g.doing).toUpperCase()}`, hint: 'the softest arrival there is from here: without thrust it cannot save everything' };
-  return { line: `GUARD · ${doingText(g.doing).toUpperCase()}`, hint: `yours again as soon as it is clear of the ground · ${off}` };
+  return { line: `GUARD · ${doingText(g.doing).toUpperCase()}${from}`, hint: `yours again as soon as it is clear of ${kept ? kept.replace(/^a /, 'the ') : 'the ground'} · ${off}` };
 }
 
 // What the page says as things change, or '' for nothing: the first time it takes the craft in a flight, and when the tank is

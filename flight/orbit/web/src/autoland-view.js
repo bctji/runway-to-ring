@@ -6,7 +6,8 @@
 
 import * as THREE from 'three';
 import { AUTO, RING } from './core.js';
-import { AL_PH, AUTOLAND_OUT, autolandCommand, autolandLines, autolandStatus, byHand, engagedText, onApproach, padText, phaseOf, refusedText, wavedText } from './autoland-hud.js';
+import { landedLook } from './crew-shots.js';
+import { AL_PH, AUTOLAND_OUT, aboutTheDeck, autolandCommand, autolandLines, autolandStatus, byHand, engagedText, onApproach, padText, phaseOf, refusedText, wavedText } from './autoland-hud.js';
 import { FIX_OUT, approachEye, aside, behindYoke, cockpitLook, overPad, ringFrame, smooth, standEye, velocityOver, waysAt } from './autoland-math.js';
 import { Film } from './autoland-film.js';
 import { PANEL_CSS, Panel } from './autoland-panel.js';
@@ -20,6 +21,7 @@ import { WORLD, airTable, ringAir, sigmaIn } from './ring-air.js';
 import { sky } from './sky.js';
 
 const GLIDE_S = 2.4;     // s of the watcher's time for the eye to go from one view's place to the approach's, and back
+const AWAY_M = 50000;     // m: further from the Ring than the autoland begins (OC_DOCK_ENGAGE_M)
 const SCORE_S = 40;      // s the score stays up, unless a command or a lift-off puts it away
 
 // While the approach is on, the page's own marks for the Ring's hub and the orbit's velocity give way to the approach's, and
@@ -179,10 +181,10 @@ export const autoland = {
     this.shown = step(this.shown, flying && phase !== AL_PH.waveoff ? 1 : 0, dt / 1.5);
     this.path.aim(pad);
     const over = phase >= AL_PH.hover && phase <= AL_PH.landed;
-    this.path.update(ctx, { at: al.toGo, shown: this.shown, near: over ? Math.max(0.4, 1 - smooth(DECK.gate, DECK.hover, al.height)) : 0 });
-    this.mark(ctx, { F, place, velocity, pad, flying, hand });
-    // the instrument
-    if ((flying || watching || this.score) && s.crashed === 0) {
+    this.path.update(ctx, { at: al.toGo, shown: this.shown, lines: 1 - (ctx.quiet || 0), near: over ? Math.max(0.4, 1 - smooth(DECK.gate, DECK.hover, al.height)) : 0 });
+    this.mark(ctx, { F, place, velocity, pad, flying, hand: hand && !aboutTheDeck(s, al) });
+    // the instrument; but not on a phone whose pilot flies about the deck: the eye is behind the craft then, and the box stood on it
+    if ((flying || watching || this.score) && s.crashed === 0 && !(this.touch && aboutTheDeck(s, al))) {
       const w = waysAt(place), fwd = F.toRing(ctx.axes.fwd), right = scale(w.axis, -1), ahead = scale(w.spin, -1);
       this.panel.draw(this.placed.panel, s, al, ctx.core.ringAir, d, {
         dt, hand, score: this.score && !flying ? this.score : null, flown: this.flown.through, sigmaAt: (h) => sigmaIn(this.air, h),
@@ -250,12 +252,17 @@ export const autoland = {
   // before it places the scene, so that the Ring's detail and the slices of its depth are worked out for this eye, and what
   // comes after draws from it. It goes over from the page's own, and back, in GLIDE_S.
   pose(ctx, base, { axes, P }) {
-    const s = ctx.s, al = this.o, view = ctx.VIEWS[ctx.state.view], look = ctx.input.look;
+    const s = ctx.s, al = this.o, view = ctx.VIEWS[ctx.state.view], down = ctx.core.deck, landed = down && down.onDeck > 0.5 && Math.round(al.phase) === AL_PH.landed && s.t >= down.tdT;
+    const look = landed ? landedLook(ctx.input.look, s.t - down.tdT, Boolean(ctx.opening) && ctx.opening.turned(ctx.input.look)) : ctx.input.look;   // and once down, closer (crew-shots.js)
     if (this.film.on) { const e = this.film.pose(ringFrame(s), P, axes, ctx.camera.aspect); this.lens = e.fov; return e; }
     const F = ringFrame(s), place = F.place(P), pad = al.pad >= 0 ? Math.round(al.pad) : 1, velocity = velocityOver(place, ctx.core.deck);
     this.where = { F, place, velocity, pad };
     if (ctx.now - this.placedAt > 700) { this.placed = this.place(); this.placedAt = ctx.now; }
-    this.share = step(this.share, this.watching(ctx) ? 1 : 0, ctx.dt / GLIDE_S);
+    // gone over to, and back; but with the craft suddenly far from the Ring (a start somewhere else, chosen on the glide path)
+    // there is no way back: the eye would come home through the Earth, two seconds of it
+    // And a start on the path is a cut to its picture, not a swing round to it
+    const to = this.watching(ctx) && !aboutTheDeck(s, al) ? 1 : 0;
+    this.share = s.ringRange > AWAY_M ? 0 : ctx.state.cut ? to : step(this.share, to, ctx.dt / GLIDE_S);
     this.lens = 0;
     if (this.share === 0) this.aim = null;   // begun afresh next time
     if (this.share === 0 || sky.telescope || s.crashed > 0) return null;

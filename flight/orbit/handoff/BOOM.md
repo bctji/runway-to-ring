@@ -45,3 +45,9 @@ Film it as the player sees it, thirty frames a second for six seconds, with its 
 cockpit, from the ground, on the crew's climb and by hand at 300 m over Dallas; look at it as a stranger would, loud. Then ask a
 fresh pair of eyes, of three single frames, "what has just happened here?" The answer has to be "it broke the sound barrier". Then
 do it again on the same flight: slow down, and go through a second time.
+
+## And it goes on to Unreal
+
+The owner wants this same event in the package for their Unreal project (`CRAFT_PACKAGE.md`, `Boom/`): the logic, the look and the sound. So build it to be carried: the
+timetable and every curve in one plain module of data, apart from what draws; each shader's mathematics in a function of its own, with its parameters named; the
+sound's layers able to be rendered one by one to a file (`web/tools/listen.mjs` does such things). The unreal lane takes it from there.
