@@ -3,6 +3,7 @@
 // { seconds, start(L), before(L, t) each frame ahead of the core's steps, each(L, t) after them }. MIT.
 
 import { SCENE } from '../src/scenes-cards.js';
+import { alongShore, crestAhead, greatAt } from '../src/sea-level.js';
 
 // ---- the walk ------------------------------------------------------------------------------------
 
@@ -67,6 +68,18 @@ export const MOMENTS = {
     each: (L, t) => { if (!L.into && Math.max(L.core.ringAir.sigma, L.core.ringAir.nozzleSigma) > 0) { L.into = true; L.log(`air ${t.toFixed(3)} ${L.core.deck.height.toFixed(1)}`); } } },
   // and the last twenty metres of it alone
   openHover: { seconds: 12, start: (L) => { approach(L); L.until(() => L.core.autoland.phase >= L.AL_PH.hover, 5); } },
+  // the great wave, from beside a craft that stands on the platform with its drive stopped: let go by the core for its crest to come args.wave s from now, heard from args.from
+  // of them on. The core's own craft is elsewhere: what is read of it is put on the platform here, and of the sea what the core has at the platform
+  greatWave: { seconds: 150, start: (L) => {
+    L.core.m._oc_scene(SCENE.gulf); if (L.core.m._oc_wave(L.args.wave || 170) !== 1) L.log('frame: the wave is refused');
+    L.core.read();
+    L.until(() => L.core.sea.waveEta <= (L.args.from || 125), 25);
+    L.stands = Object.fromEntries(['siteE', 'siteN', 'siteU', 'alt', 'qw', 'qx', 'qy', 'qz', 'pitch', 'roll', 'hdg', 'beta'].map((key) => [key, L.core.s[key]])); },
+    each: (L, t) => {
+      const k = L.core.sea, [along, aside] = alongShore(0, 0), h = greatAt(k, along, aside)[0];
+      Object.assign(L.core.s, L.stands, { throttle: L.args.throttle || 0, onGround: 1, tas: 0, mach: 0, qbar: 0, vs: 0, alpha: 0, g: 1, gear: 1, crashed: 0, auto: 0 });
+      Object.assign(k, { x: 0, y: 0, near: 1, over: Math.max(2, (L.args.over || 42) - h), waveAway: k.wave > 0.5 ? along - k.waveCrest - crestAhead(aside) : 0 });
+      if (Math.round(60 * t) % 300 === 0) L.log(`${k.waveEta.toFixed(0)} s to the crest: water ${h.toFixed(0)} m, gone ${L.core.rig.gone}`); } },
   // down a street: the craft held as it is just off the runway, at 160 m/s, and towers going by on either side; what nerve reads of them made up here as
   // the core works it out (orbit_nerve.h): the nearest solid thing, m off, the way there, m/s past it; and an act called at each it goes by closely
   street: { seconds: 16, start: (L) => { L.until((s) => s.tas > 158 && s.onGround < 0.5, 5); L.core.auto(L.AUTO.off); L.core.read(); L.hold = true; Object.assign(L.core.s, { gear: 0, throttle: L.args.throttle ?? 0.5 });

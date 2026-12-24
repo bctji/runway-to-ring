@@ -11,7 +11,9 @@ import { DECK_OUT, DECK_PH } from '../src/deck-hud.js';
 import { DOCK_OUT } from '../src/dock-hud.js';
 import { RE, add, bodyAxes, scale, unit } from '../src/frames.js';
 import { SETTINGS } from '../src/quality.js';
+import { RIG_OUT } from '../src/rig-shape.js';
 import { RING_AIR_OUT, WORLD, airAt } from '../src/ring-air.js';
+import { SEA_OUT } from '../src/sea-level.js';
 import { Conductor } from '../src/score-play.js';
 import { joinSound, leaveAll } from '../src/sound-bus.js';
 import { sound } from '../src/sound.js';
@@ -29,7 +31,7 @@ async function freshCore() {
   built = built || await globalThis.createOrbitCore();
   const core = new Core(built);
   core.reset(START);
-  for (const [key, names, fn] of [['dock', DOCK_OUT, 'dock'], ['deck', DECK_OUT, 'deck'], ['ringAir', RING_AIR_OUT, 'ring_air'], ['autoland', AUTOLAND_OUT, 'autoland'], ['tv', TV_OUT, 'tv'], ['boom', BOOM_OUT, 'boom']]) {
+  for (const [key, names, fn] of [['dock', DOCK_OUT, 'dock'], ['deck', DECK_OUT, 'deck'], ['ringAir', RING_AIR_OUT, 'ring_air'], ['autoland', AUTOLAND_OUT, 'autoland'], ['tv', TV_OUT, 'tv'], ['sea', SEA_OUT, 'sea'], ['rig', RIG_OUT, 'rig'], ['boom', BOOM_OUT, 'boom']]) {
     core.addBlock(key, `_oc_${fn}_out`, `_oc_${fn}_out_len`, names);
   }
   core.m._oc_world(WORLD.roofed);

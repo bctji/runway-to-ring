@@ -4,7 +4,7 @@
 // through Playwright, the page's esbuild and the core's module; without them it is skipped, and says so. MIT.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { blows, hardest, laptop, measure } from './loudness.mjs';
+import { blows, hardest, laptop, loudnessCurve, measure } from './loudness.mjs';
 import { openLab, whyNot } from './sound-lab.mjs';
 import { STREET, STREET_MS } from './sound-moments.mjs';
 
@@ -116,4 +116,17 @@ test('down a street at 160 m/s each tower is heard as it goes by, the nearer the
   // the chain by itself is what the one has over the other: about as loud as the street at the height of it, no louder
   const chain = runs[5].channels.map((x, c) => x.map((v, i) => v - runs[4].channels[c][i])), by = measure(chain).shortTerm;
   assert.ok(by > -27 && by < -20, `the chain at ${by.toFixed(1)} LUFS`);
+});
+
+test('the great wave comes over the platform: the sea falls silent, a note under hearing, the water, the hill; thirty decibels from the least to the most, and on a laptop\'s loudspeakers the note is there by its overtones', { skip, timeout }, async () => {
+  const at = { moment: 'greatWave', samples: true, view: 'chase' }, [r, plain] = await shared([{ ...at, seconds: 175, args: { wave: 170, from: 160 } }, { ...at, seconds: 10, args: { wave: 100, from: 60 }, level: { growl: 1e-6 } }]);
+  const curve = loudnessCurve(r.channels, 3), T = (s) => curve.reduce((a, c) => (Math.abs(160 - c.t - s) < Math.abs(160 - a.t - s) ? c : a)).lufs;   // by the seconds to its crest
+  const most = Math.max(...curve.map((c) => c.lufs));
+  assert.ok(T(107) < T(150) - 5 && T(107) < -48, `the swell at ${T(150).toFixed(0)}, and nothing: ${T(107).toFixed(0)}`);
+  assert.ok(T(75) > T(107) && T(50) > T(75) + 2 && T(28) > T(50) + 8, `the note, and then the water: ${[75, 50, 28].map((s) => T(s).toFixed(0)).join(', ')}`);
+  assert.ok(Math.abs(most + 17.5) < 1.5 && most > T(107) + 30 && Math.abs(curve.find((c) => c.lufs === most).t - 160) < 4, `the hill at ${most.toFixed(1)}`);
+  assert.ok(r.measures.truePeak < 0.7);
+  // forty-five seconds before it, through a laptop: with the overtones and without
+  const small = (x, from) => { const l = laptop(x.map((c) => c.slice(from * 48000, (from + 6) * 48000))); return 10 * Math.log10(l.reduce((s, c) => s + c.reduce((a, v) => a + v * v, 0), 0)); };
+  assert.ok(small(r.channels, 160 - 58) > small(plain.channels, 60 - 58) + 5, 'nothing of it on a laptop');
 });

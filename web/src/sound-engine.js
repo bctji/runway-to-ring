@@ -43,14 +43,14 @@ export const TRIM = {
   // the air at the skin, and the cabin
   wind: 0.114, plasma: 0.0982, plasCrack: 0.0975, cabin: 0.108, rattle: 0.0785,
   // the open Ring's place, and the rooms
-  tram: 0.113, launch: 0.0993, crickets: 0.073, leaves: 0.0813, water: 0.108, falls: 0.104, town: 0.12, room: 0.141, airy: 0.11, canal: 0.16, draught: 0.17, rush: 0.144, lift: 0.186, hands: 0.1, by: 0.0556,
+  tram: 0.113, launch: 0.0993, crickets: 0.073, leaves: 0.0813, water: 0.108, falls: 0.104, town: 0.12, room: 0.141, airy: 0.11, canal: 0.16, draught: 0.17, rush: 0.144, lift: 0.186, hands: 0.1, by: 0.0556, swash: 0.0821, drain: 0.0643, dread: 0.39, growl: 0.0908, hill: 0.072,
   // the ways to the ear: through the cabin's wall, to a camera outside; the limiter's own gain taken off
   wall: 1.38, out: 1, makeup: 0.74,
   // what a knock, the tyres and the brakes send to a camera outside
   strikeAir: 0.0791, rollAir: 0.16, brakeAir: 0.4,
   // moments, by their peaks
   strike: 56.8, joint: 2.69, thump: 0.451, screech: 3.83, motor: 0.0242, hiss: 0.228, step: 0.299, door: 1.1,
-  pad: 0.271, puff: 0.516, boom: 1.77, chime: 0.0291, ball: 0.151, clunk: 0.168, tick: 0.12, creak: 0.35, bell: 0.072, speak: 0.35, held: 0.09, whip: 0.5, breath: 0.12, heart: 0.13, song: 0.067, cry: 0.15, bleat: 0.29,
+  pad: 0.271, puff: 0.516, boom: 1.77, chime: 0.0291, ball: 0.151, clunk: 0.168, tick: 0.12, creak: 0.35, bell: 0.072, speak: 0.35, held: 0.09, whip: 0.5, swept: 0.4, breath: 0.12, heart: 0.13, song: 0.067, cry: 0.15, bleat: 0.29,
 };
 
 // What a steady note gives the hull's modes. A note is felt through the structure directly; the modes are
@@ -72,7 +72,7 @@ const FOLLOW = {
   leaves: [1.2, 1.2], water: [1.2, 1.2], falls: [1.2, 1.2], town: [1.5, 1.5], wheel: [1.5, 1.5], leavesPan: [0.6, 0.6], waterPan: [0.6, 0.6], fallsPan: [0.6, 0.6], townPan: [0.6, 0.6],
   tram: [0.2, 0.2], tramPan: [0.1, 0.1], tramRate: [0.1, 0.1], launch: [0.4, 0.4], launchPan: [0.3, 0.3], crickets: [3, 1.5],
   room: [0.6, 0.6], airy: [0.6, 0.6], ring: [0.5, 0.5],
-  by: [0.025, 0.06], byLate: [0.03, 0.03], byBeat: [0.05, 0.05], byDeep: [0.03, 0.03], byPan: [0.05, 0.05], byHz: [0.03, 0.05], hands: [0.08, 0.12], lift: [0.25, 0.4], brake: [0.12, 0.2], default: [0.06, 0.06], hz: [0.1, 0.1], rate: [0.12, 0.12],
+  swash: [0.6, 0.6], drain: [0.4, 0.8], dread: [1.5, 1.5], growl: [1.5, 1.5], dreadHz: [1, 1], hill: [0.25, 0.4], hillHz: [0.2, 0.4], by: [0.025, 0.06], byLate: [0.03, 0.03], byBeat: [0.05, 0.05], byDeep: [0.03, 0.03], byPan: [0.05, 0.05], byHz: [0.03, 0.05], hands: [0.08, 0.12], lift: [0.25, 0.4], brake: [0.12, 0.2], default: [0.06, 0.06], hz: [0.1, 0.1], rate: [0.12, 0.12],
   hover: [0.25, 0.5], duct: [0.15, 0.3], whine: [0.12, 0.25], posts: [0.03, 0.12], postsPan: [0.03, 0.03], actuator: [0.03, 0.06],
   hullAir: [0.15, 0.15], cabinAir: [0.15, 0.15], canal: [0.4, 0.4], canalPan: [0.3, 0.3], draught: [0.6, 0.9], rush: [0.3, 0.3],
   verbBand: [0.5, 0.5], verbHub: [0.5, 0.5], verbCar: [0.15, 0.3],
@@ -596,6 +596,38 @@ export class Engine {
     this.hallRoom = conv;
   }
 
+  // The Gulf's, built the first time one comes to it: the swell's wash, slow and heavy; the water sucked down past steel; the wave's low note, which beats against itself every few
+  // seconds and never quite the same, with a trace of its overtones; and the wave, a roar behind a filter that opens as it comes.
+  openSea() {
+    if (this.seaBuilt) return;
+    this.seaBuilt = true;
+    const ac = this.ac, gulf = gainOf(ac, 1), gOut = gainOf(ac), gIn = gainOf(ac);
+    const swashIn = filter(ac, 'lowpass', 1500, 0.5), drainIn = gainOf(ac, 1), throat = filter(ac, 'bandpass', 620, 0.8), hiss = filter(ac, 'highpass', 1500, 0.6), low = gainOf(ac, 1), hillIn = filter(ac, 'lowpass', 200, 0.6);
+    this.voice('swash', swashIn, gulf, [[this.loop('falls', 'the swell', 0.4), swashIn], [this.loop('water', 'at the legs', 0.5), swashIn]]);
+    wire(throat, gainOf(ac, 1.6), drainIn);
+    wire(hiss, gainOf(ac, 0.5), drainIn);
+    this.voice('drain', drainIn, gulf, [[this.loop('falls', 'down the legs', 0.8), throat], [this.loop('water', 'and gurgling', 0.75), throat], [this.loop('falls', 'down the legs'), hiss]]);
+    const upper = gainOf(ac, 1), all = this.rest(this.around), tones = (into, list) => list.map(([ratio, a]) => { const o = oscillator(ac, 'sine', 24 * ratio), g = gainOf(ac, a); g.connect(into); this.follow('dreadHz', o.frequency, ratio); return [o, g]; });
+    this.voice('dread', low, all, tones(low, [[1, 1], [1.0125, 0.5], [0.9921, 0.45], [2, 0.2], [3.01, 0.085]]));
+    this.voice('growl', upper, all, tones(upper, [[6, 0.5], [7.004, 0.8], [8, 1], [9.005, 0.9], [10, 0.7], [11.006, 0.5]]));
+    this.voice('hill', hillIn, gulf, [[this.loop('rumble', 'the hill', 0.9), hillIn], [this.loop('falls', 'its face', 0.34), hillIn], [this.loop('wind', 'the air it shoves', 0.62), hillIn]]);
+    this.follow('hillHz', hillIn.frequency);
+    gOut.connect(this.rest(this.around));
+    gIn.connect(this.rest(this.wall));
+    this.follow('gulf', gOut.gain, 1, [[gulf, gOut]]);
+    this.follow('gulfAboard', gIn.gain, 1, [[gulf, gIn]]);
+  }
+  // The platform swept away: a blow that goes on, and its steel going, piece by piece, over three seconds.
+  swept(t, strength = 1) {
+    const k = fin(strength, 1), r = rng(0x5e4);
+    this.thump(t, k, 74, 24, 1.6);
+    this.thump(t + 0.18, 0.8 * k, 58, 26, 1.8);
+    for (let j = 0; j < 22; j++) {
+      const at = t + 0.05 + 3 * r() ** 1.8, hz = 130 * 5 ** r(), loud = k * (0.35 + 0.65 * r()) * Math.exp(-(at - t) / 2) * TRIM.swept;
+      this.parts(at, [[1, 1, 0.22], [1.72, 0.6, 0.15], [2.89, 0.4, 0.09], [4.6, 0.2, 0.05]].map(([ratio, peak, decay]) => ({ tone: hz * ratio, to: 0.94 * hz * ratio, peak, attack: 0.003, decay })), this.ext, loud);
+    }
+  }
+
   // The Ring's rooms, built the first time one is wanted. Their air: everything far off in the roofed band, the
   // air handling, the canal, the draught at an open lift door, a car's ride and its motor.
   // What happens near the ear (footsteps, a ball, doors) comes in two ways: dry, thinned by its distance, and
@@ -958,7 +990,7 @@ export class Engine {
 
   // The airframe taking a load: a joint sticks and slips, a run of small knocks close enough to be a groan, its pitch their pace,
   // sounding through the frames about it.
-  creak(t, strength = 0.5) {
+  creak(t, strength = 0.5, into = null) {
     const ac = this.ac, k = fin(strength, 0.5, 0.1), len = 0.16 + 0.3 * this.random(), pace = 26 + 34 * this.random(), o = ac.createOscillator(), g = gainOf(ac), body = 300 + 420 * this.random();
     o.type = 'sawtooth';
     o.frequency.setValueAtTime(pace, t);
@@ -967,8 +999,7 @@ export class Engine {
     g.gain.setTargetAtTime(k * TRIM.creak, t, 0.02);
     g.gain.setTargetAtTime(0, t + 0.7 * len, 0.12 * len);
     for (const [ratio, a, q] of [[1, 1, 11], [1.63, 0.6, 13], [2.9, 0.3, 15]]) wire(o, filter(ac, 'bandpass', body * ratio, q), gainOf(ac, a), g);
-    g.connect(this.hullOut);
-    wire(g, gainOf(ac, TOUCH), this.hullIn);
+    if (into) g.connect(into); else { g.connect(this.hullOut); wire(g, gainOf(ac, TOUCH), this.hullIn); }
     o.start(t);
     o.stop(t + len + 0.25);
   }
@@ -1283,6 +1314,7 @@ export const CUES = {
   sing: (e, t, p) => e.sing(t, fin(p.whose, 0.5), fin(p.distance, 20, 1, 500), fin(p.pan, 0, -1, 1)),
   cry: (e, t, p) => e.cry(t, fin(p.whose, 0.5), fin(p.distance, 60, 1, 2000), fin(p.pan, 0, -1, 1)),
   bleat: (e, t, p) => e.bleat(t, fin(p.whose, 0.5), fin(p.distance, 20, 1, 1000), fin(p.pan, 0, -1, 1)),
+  swept: (e, t, p) => e.swept(t, fin(p.strength, 1)),
   whip: (e, t, p) => e.whip(t, fin(p.strength, 0.5), fin(p.pan, 0, -1, 1)),
   caught: (e, t) => e.caught(t),
   freed: (e, t) => e.freed(t),

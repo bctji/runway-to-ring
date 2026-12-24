@@ -2093,6 +2093,7 @@ listens: it reads the readouts and writes nothing back.
 | `sound-alerts.js` | what the craft tells its pilot |
 | `sound-bus.js` | how another part of the page plays in the sound |
 | `sound-nerve.js` | nerve: what goes by, and on which side |
+| `sound-sea.js` | the Gulf's swell, and the great wave |
 | `score.js`, `score-chain.js`, `score-play.js`, `score-view.js` | the score, and the chain of nerve as music: composed, played, and their switch |
 
 The ear is aboard in the cockpit view and with the camera in the others, and what reaches it comes three
@@ -2239,13 +2240,30 @@ between frames, and asked for while the Ring is still 300 km off, or the rooms' 
 | the hub's lobby | near-silence: its vents, the wheel, no town |
 | the hatch | its latches, the seal's breath, its weight swinging shut, going in and coming back aboard |
 
+**The Gulf, and the great wave** (`orbit_sea.h`, `web/src/sound-sea.js`). Low over the water there is its swell, hissing as it runs back, by the very waves that are solid under one. The great
+wave is heard by what stops. It is told by the seconds until its crest is over one; from beside a craft that stands on the platform with its drive stopped, the loudness of three seconds, LUFS at the page's volume:
+
+| s before | what is heard | outside | aboard |
+|---|---|---|---|
+| over 160 | the swell about the legs | −43 | −42, its own fans |
+| 160 to 112 | it dies away; and then for some seconds nothing at all | −51 | −42 |
+| 104 to 48 | a note under hearing, 24 Hz and very slowly rising, that beats against itself every few seconds: felt first, and stronger by nineteen decibels a minute. A small loudspeaker cannot give it, so its sixth to eleventh overtones go with it, softly, and in them an ear finds the note that is not there | −50 to −42 | −42 to −39 |
+| 48 to 22 | the water going down the platform's legs, as fast as the core has it sink, sixteen metres in half a minute and fastest at 28 s; the steel groaning as it is left to carry itself | −31 | −33 |
+| 22 | it turns: a hush | | |
+| 21 to 8 | the water coming up again, slower | −31 to −25 | −31 to −27 |
+| 4.5 | the platform goes, all at once | | |
+| 8 to 0 | the wave: a roar that opens as the hill climbs, a hundred metres in seven seconds | −17.7 | −20 |
+| after | water running off what is left, and in a minute the sea again | | |
+
+A smooth hill of water is all but silent in truth: its roar and its low note are chosen. When the water sinks and climbs, and how fast, is the core's.
+
 **The score** (`web/src/score.js`, `score-play.js`, `score-view.js`; MUSIC, or Shift-Y) is a quiet one, composed as the flight goes and never
 twice the same but by the same flight. It is off until asked for, and on in the tour unless put off. No tune is written down: chords
 follow one another by kinship, their notes moving as little as they can, and now and then a figure of three to five notes, made up
 afresh for each part of the flight, is said and left alone. It stands on the bells' own scale, whole ratios over the same G, so
 that a bell across the band is always in tune with it. It knows the flight and gets out of its way: on the runway it waits;
 from the first thrust until the air is thin it is silent, and then comes up in the dying roar's place, with a pulse, until the drive stops; in orbit it is
-wide and slow; near the Ring it hangs on chords that want to go home, until the craft is at the port, and then they do. Down into the open Ring's
+wide and slow; before the great wave it is silent; near the Ring it hangs on chords that want to go home, until the craft is at the port, and then they do. Down into the open Ring's
 air, to a deck or a runway it says nothing, nor for four seconds after, while the echo goes; and it steps back for the drive and an entry's fire, and in
 a fifth of a second for the craft's own warnings. −32 LUFS in orbit, −27.5 at the top of the climb.
 
@@ -2343,7 +2361,7 @@ Other parts play their moments through `ctx.sound`:
 
 | call | does |
 |---|---|
-| `cue(name, params)` | plays a moment: `strike` {strength, hz}, `thump` {strength, from, to, seconds}, `contact` {speed m/s}, `latch` {n}, `capture`, `seated`, `release`, `hiss` {seconds, strength}, `boom` {n}, `nwave` {strength, seconds}, `ignition`, `shutdown`, `gear` {down}, `touchdown` {strength, screech}, `pad` {strength, sink}, `liftoff`, `swivel` {strength}, `puff` {strength, side}, `crash`, `tick` {strength, distance, dir}, `creak` {strength}, `step` {surface, side, weight}, `land` {surface, strength}, `ball` {strength, distance, dir, surface}, `door` {open, distance, dir}, `brake` {aboard, distance, dir}, `hatch` {open}, `bubble` {radius, strength}, `breathe` {draw, strength, seconds}, `heart` {strength}, `sing`, `cry`, `bleat` {whose 0–1, distance, pan}, `bell` {ratio, distance, pan, strength}, `speak` {what: `gear`, `attack`, `path low`, `path high`, `prop`, `prop last`}, `whip` {strength, pan}, `caught`, `freed`, `chime`; each also takes `delay` (s). What is not a number in its range gets its default. An unknown name is refused and said once |
+| `cue(name, params)` | plays a moment: `strike` {strength, hz}, `thump` {strength, from, to, seconds}, `contact` {speed m/s}, `latch` {n}, `capture`, `seated`, `release`, `hiss` {seconds, strength}, `boom` {n}, `nwave` {strength, seconds}, `ignition`, `shutdown`, `gear` {down}, `touchdown` {strength, screech}, `pad` {strength, sink}, `liftoff`, `swivel` {strength}, `puff` {strength, side}, `crash`, `tick` {strength, distance, dir}, `creak` {strength}, `step` {surface, side, weight}, `land` {surface, strength}, `ball` {strength, distance, dir, surface}, `door` {open, distance, dir}, `brake` {aboard, distance, dir}, `hatch` {open}, `bubble` {radius, strength}, `breathe` {draw, strength, seconds}, `heart` {strength}, `sing`, `cry`, `bleat` {whose 0–1, distance, pan}, `bell` {ratio, distance, pan, strength}, `speak` {what: `gear`, `attack`, `path low`, `path high`, `prop`, `prop last`}, `whip` {strength, pan}, `swept` {strength}, `caught`, `freed`, `chime`; each also takes `delay` (s). What is not a number in its range gets its default. An unknown name is refused and said once |
 | `join(voice)` | a voice of the caller's own on a bus of its own: five ways to the ear (the hull's modes, the structure, the cabin, the craft's skin, the ear itself), a place through a head, one over the world, a level, and `duck()`, which has everything the mix keeps sounding step back while it plays, from any time named. `sound-bus.js` has the agreement |
 | `set(name, value)` | a standing condition: `heat` 0–1 (the entry's heating, in place of the one derived; NaN derives it again), `path` (the glide path's needle, dots, + above it, for an approach the sound does not know of; NaN: none), `lift` 0–1 (a lift's motor, beside the walk's own), `walk` m/s and `surface` (footsteps at that speed, on that, in a frame another part draws where no walk runs: the walk's own come from its readouts) |
 | `scene(name)` | where the ear is: `flight`, `ring` (the band), `hub`, `car`, or null to follow the walk's readouts, or the flight |
