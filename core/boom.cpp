@@ -72,7 +72,7 @@ Source sourceOf(const State& s, const Local& L, const Over& o) {
     double cl = 0, cd = 0;
     V3 lift{0, 0, 0};
     if (L.tas > 1) {   // as orbit_core.cpp pushes the craft: across the wind, in its plane of symmetry
-        liftDrag(L.alpha, L.mach, &cl, &cd);
+        liftDrag(L.alpha, L.mach, &cl, &cd, L.qbar);
         lift = toEarth(rot(s.q, unit(cross(V3{0, 1, 0}, L.vAirBody * (1 / L.tas)))), timeOf(s)) * (cl * L.qbar * S_REF);
     }
     src.lift[0] = dot(lift, o.east);
@@ -463,7 +463,7 @@ void oc_boom_near(double r, double* out4) {
     const Local L = localOf(g);
     if (!(r >= 1) || !std::isfinite(r) || !(L.mach > 1) || !(L.qbar > 0)) return;
     double cl, cd;
-    liftDrag(L.alpha, L.mach, &cl, &cd);
+    liftDrag(L.alpha, L.mach, &cl, &cd, L.qbar);
     const BoomShape b = craftShape(L.mach, L.qbar, cl * L.qbar * S_REF);
     BoomShape exhaust;
     const bool blows = exhaustShape(g.prop > 0 ? g.thr * T_MAX : 0, L.air.p, &exhaust);
