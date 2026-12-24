@@ -42,20 +42,23 @@ MUTATIONS = [
  ('taken up as if it were on the path', A, 'k.off[i] = at[i] - w.at[i];', 'k.off[i] = 0;', T + 'joined_part_way'),
  # from anywhere
  ('planned from beside the port', A, 'if (planFromHere(o)) beginCapture(s, t);', 'beginCapture(s, t);', T + 'from_anywhere'),
+ ('the push\'s changes for nothing', A, 'const double SMOOTH = 0.6; ', 'const double SMOOTH = 0.0; ', T + 'from_all_over_the_wheel'),
  ('less time to turn at each go', A, 'if (again >= 0) quiet = std::fmax(quiet, k.quiet);', '', T + 'from_all_over_the_wheel'),
  ('a push left at the coast\'s ends', P, 'tn[k] >= sp.coastFrom - 1e-9 && tn[k] <= sp.coastTo + 1e-9)', 'tn[k] > sp.coastFrom + 1e-9 && tn[k] < sp.coastTo - 1e-9)', T + 'from_all_over_the_wheel'),
  ('the spoke that is coming not looked for', A, 'planFromHere(o) ? swept(o) :', 'planFromHere(o) ? false :', T + 'from_all_over_the_wheel'),
  ('a plan not looked at before it is flown', A, ' || !planClear(s, k.plan)) return -1;', ') return -1;', T + 'looked_at_before_it_is_flown'),
  ('the way to the hold point not looked at', A, 'if (!roomAt(s, p, room)) return false;', '', T + 'looked_at_before_it_is_flown'),
+ ('the crew blind to the wind', K, 'const V3 wind = ringWind(s, t, s.r);', 'const V3 wind{0, 0, 0};', T + 'lands_in_a_wind'),
+ ('flown on with the roof put back', A, 'if (!ringOpen(s)) {   // the roof put back on', 'if (false) {   // the roof put back on', T + 'a_roof_put_back_ends_it'),
  # what it says, and a person flying by it
  ('five seconds more than it takes', A, 'L.time += settle;', 'L.time += settle + 5;', T + 'what_it_says_comes_true'),
  ('no sink in the cues', A, 'q->rate[1] = SLOPE * (so > 0 ? -p.u : 0) + over;', 'q->rate[1] = over;', T + 'flown_by_hand_on_the_cues'),
  ('the hold no faster down from high up', K, 'down = ringOpen(s) ?', 'down = false ?', T + 'flown_by_hand_on_the_cues'),
- ('the director\'s capture not flown on', F, 'F.source = SRC_LAND;', 'F.source = 0;', T + 'the_director_flies_the_capture_on'),
+ ('the director\'s capture not flown on', F, 'from == OC_AUTO_AUTOLAND ? s.autoland : AutolandState{};', 'AutolandState{};', T + 'the_director_flies_the_capture_on'),
  # with everything wrong
  ('no feedback along the deck', A, 'fb[0] = K_HV_H * (K_HP_H * (w.at[0] - s) + (w.rate[0] - o.sd));', 'fb[0] = 0;', T + 'monte_carlo_development'),
  # the start point at the fix
  ('the start point at the fix with the roof on', S, '    g.ringAir.open = OC_WORLD_OPEN;\n', '', C + 'each_is_where_it_says'),
- ('at the fix with the gear up', A, '    s.gear = 1;\n    s.onGround = 0;\n', '    s.onGround = 0;\n', C + 'each_is_where_it_says'),
+ ('at the fix, the hands holding the gear up', S, 'handsAt(0.5, 1, 0);\n    return autolandAtFix', 'handsAt(0.5, 0, 0);\n    return autolandAtFix', C + 'each_is_where_it_says'),
  ('at the fix with the cabin still', A, '    s.w = irot(s.q, f.y * o.psid);\n', '    s.w = {0, 0, 0};\n', C + 'starts_in_balance'),
 ]

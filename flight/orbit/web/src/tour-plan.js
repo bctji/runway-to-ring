@@ -76,11 +76,11 @@ export function landingCaption(s) {
     case AL_PH.transfer: return ['To the approach', 'First to the hold point off the hub. From there the way down is an airliner\'s: a glide path, a decision, a landing. Only the runway is the inside of a wheel.'];
     case AL_PH.depart: return ['Out into the wheel', 'A push out from the hub, 5 km over the floor. This Ring has no roof: between the bridges at its spokes\' ends the land lies open to the sky.'];
     case AL_PH.capture:
-      if (s.g < 0.15) return ['Weightless', `The craft drifts out, and the wheel turns past it: the floor goes by at ${Math.abs(s.deckAlong).toFixed(0)} m/s. In orbit everything falls together, and nothing weighs anything but what the wheel carries round.`];
-      return ['Joining the turn', `One long push takes up the floor\'s speed, all but 80 m/s of it: ${Math.abs(s.deckAlong).toFixed(0)} m/s between them now. What goes round with the wheel is pressed toward its floor, and the craft begins to weigh something: ${pull}.`];
+      if (s.g < 0.15) return ['Weightless', `The craft drifts out as the wheel turns past it, the floor going by at ${Math.abs(s.deckAlong).toFixed(0)} m/s. Out here everything falls together: only what the wheel carries round weighs anything.`];
+      return ['Joining the turn', `One long push matches the floor but for 80 m/s: ${Math.abs(s.deckAlong).toFixed(0)} m/s between them now. What goes round with the wheel is pressed to its floor: the craft weighs ${pull}.`];
     case AL_PH.final:
       if (s.alToGo > CUTS.cockpit) return ['The glide path', 'Three degrees down, as at an airport, and yet the pad is above you: the floor curves up ahead, and the path, which keeps to the floor, curves up with it.'];
-      if (s.alToGo > CUTS.pad) return ['From the cockpit', `The craft comes in against the spin, so it goes round slower than the floor and weighs less: ${pull}. The slower it goes over the floor, the faster it goes round with it, and its weight grows to one g.`];
+      if (s.alToGo > CUTS.pad) return ['From the cockpit', `Coming in against the spin, the craft goes round slower than the floor, and weighs less: ${pull}. As it slows, its weight grows to one g.`];
       return ['From the pad', `${fmtDistance(s.alToGo)} away and not a sound: there is nothing between you and it to carry one. The Ring\'s air lies on its floor 50 m deep, and above that is space.`];
     case AL_PH.convert:
       if (!(s.sigma > 0)) return ['The decision point', `${Math.max(0, wheelsUp({ height: s.alHeight }) - 50).toFixed(0)} m over the air. The drive points at the floor already, and the craft slows as a jump jet does, ${s.alSpeed.toFixed(0)} m/s, to stand still over the pad.`];

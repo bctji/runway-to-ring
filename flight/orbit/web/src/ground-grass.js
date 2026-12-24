@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { FIELD, MAPS } from './ground-land.js';
 import { RING_LIGHT, VERTEX_LIGHT } from './ground-light.js';
 import { BREEZE } from './ground-mesh.js';
-import { EDGE, RF, ROUND, wrapS } from './ground-plan.js';
+import { EDGE, LAND, RF, ROUND, wrapS } from './ground-plan.js';
 import { rng } from './paint.js';
 
 const f = (x) => { const t = Number(x).toFixed(8).replace(/0+$/, ''); return t.endsWith('.') ? `${t}0` : t; };
@@ -40,7 +40,7 @@ const VERTEX = /* glsl */ `
     float d = length(rel);
     if (d > uTuft.w || d < uInner * (0.85 + 0.3 * r2.x)) return;
     vec4 F = fieldAt(m);
-    if (F.w < 0.015 || F.y > -0.35 || F.z > 1.02) return;
+    if (F.w < 0.015 || F.y > -0.35 || F.z > 1.02 || abs(uGridAt.y + m.y) > ${f(LAND - 0.2)}) return;
     vec4 O = overAt(m), W = wayAt(m);
     float edge = W.z > 0.5 ? W.w - abs(W.y) : -9.0;
     if (edge > -0.05 - 0.25 * r2.y || r2.x > O.g * 1.15 || r2.y * 0.9 > O.b + 0.12) return;
@@ -52,13 +52,13 @@ const VERTEX = /* glsl */ `
     tall *= mix(1.0, 1.5, smoothstep(-0.9, -0.15, edge) * step(W.z, 4.5));   // longer where the mower misses, by a path
 
     float c = cos(aBlade.z + r.x * 6.283), s = sin(aBlade.z + r.x * 6.283), t = position.y, high = tall * aBlade.w;
-    float bloom = step(1.5, position.z), has = step(0.965 - 0.05 * smoothstep(0.5, 0.8, vnoise(wide * 0.11 + 40.0)), r2.x) * step(0.1, F.w) * step(F.w, 0.5);
+    float bloom = step(1.5, position.z), patch_ = smoothstep(0.42, 0.78, vnoise(wide * 0.09 + 40.0)), has = step(0.97 - 0.3 * patch_ * patch_, r2.x) * step(0.1, F.w) * step(F.w, 0.5);   // flowers come in drifts
     if (bloom > 0.5 && has < 0.5) return;
     vec2 at = m + aBlade.xy * (1.0 + 1.5 * F.w);
     float bow = (0.25 + 0.5 * r.y) * high * t * t, w = uTuft.z * (1.0 - t * t * 0.9) * (0.7 + 0.6 * r2.y) * (1.0 + 0.045 * d);
     vec3 q = vec3(at.x + c * bow - s * position.x * w, 0.0, at.y + s * bow + c * position.x * w);
     float h = high * t * (1.0 - 0.25 * t * r.y);
-    if (bloom > 0.5) { float k = 0.014 + 0.012 * r.y; q = vec3(at.x + c * bow + position.x * k, 0.0, at.y + s * bow + (position.z - 3.0) * k); h = high * 1.06 + position.x * k * 0.3; }
+    if (bloom > 0.5) { float k = (0.015 + 0.013 * r.y) * (1.0 + 0.05 * d); q = vec3(at.x + c * bow + position.x * k, 0.0, at.y + s * bow + (position.z - 3.0) * k); h = high * 1.06 + position.x * k * 0.3; }
     vHead = vec3(position.x, position.z - 3.0, step(0.5, bloom));
     float a = q.x / RF, R = RF - (F.x + h), hs = sin(0.5 * a);
     vec3 p = vec3(R * sin(a), F.x + h + 2.0 * R * hs * hs, q.z);
@@ -71,9 +71,9 @@ const VERTEX = /* glsl */ `
     vLit = vec4(t, vis, vis, O.r);
     if (vis > 0.001) vLit.z *= sunOnce(vPos + uSun * 0.05);
     vFill = ((fillLight(vPos, up) + uOverhead) * mix(0.55, 1.0, t)) * O.r + uBounce * 0.12 + uGlow * dusk(vis, dot(up, uSun)) * 0.05;
-    vec3 leaf = C.rgb * (0.75 + 0.6 * r.y) * mix(vec3(1.0), vec3(1.35, 1.18, 0.7), smoothstep(0.55, 0.9, r2.y) * 0.8);
+    vec3 leaf = C.rgb * mix(vec3(0.86, 1.05, 0.8), vec3(1.0), smoothstep(0.35, 0.7, lush)) * (0.75 + 0.6 * r.y) * mix(vec3(1.0), vec3(1.3, 1.16, 0.72), smoothstep(0.6, 0.95, r2.y) * 0.7);
     vColour = leaf * mix(0.42, 1.25, t);
-    if (bloom > 0.5) { float k = fract(r.x * 7.0 + 0.4 * vnoise(wide * 0.06)); vColour = k < 0.42 ? vec3(0.72, 0.7, 0.64) : k < 0.62 ? vec3(0.7, 0.5, 0.05) : k < 0.8 ? vec3(0.62, 0.07, 0.04) : vec3(0.28, 0.2, 0.55); }
+    if (bloom > 0.5) { float k = fract(0.35 * r.x + 1.7 * vnoise(wide * 0.05 + 11.0)); vColour = k < 0.42 ? vec3(0.72, 0.7, 0.64) : k < 0.62 ? vec3(0.7, 0.5, 0.05) : k < 0.8 ? vec3(0.62, 0.07, 0.04) : vec3(0.28, 0.2, 0.55); }
     gl_Position = projectionMatrix * (modelViewMatrix * vec4(p, 1.0) + viewMatrix * vec4(push, 0.0));
   }
 `;

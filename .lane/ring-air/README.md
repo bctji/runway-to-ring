@@ -4,7 +4,7 @@ Not part of the product: a working file of this branch. The integrating session 
 (this lane removes it before its last handover). **On resuming, or after a compaction: read this file first,
 then `git log --oneline -15`, `git status`, `git fetch origin`, and the message box (ReadNotifications).**
 
-Last brought up to date: 2026-12-23 22:52 UTC: the review's findings fixed, the gate running.
+Last brought up to date: 2026-12-24 03:52 UTC.
 
 ## The task, in short
 
@@ -38,17 +38,35 @@ file at a time; a README section; INVARIANTS rows with the known gaps; an attack
 
 ## Where it stands
 
-- [x] D1, A2, A4, the jet's strike, the wind over the floor, the wheels in the open Ring, the walls and terraces as drawn.
-- [x] A fresh reader's review at e63320a: nine findings, all fixed, each with a test (below). 90 mutations in five files,
-      all caught (one, the hold's attitude bound, shows only under the thrust-vectoring lane's aerodynamics).
-- [x] A trial merge with lane/autoland (1c46646) and lane/thrust-vectoring (d1e8590), in the scratchpad's `trial/`: merges
-      with one small conflict in `pilot()` (keep theirs, with `wheels` in the test for `air`); suite running at 22:52.
-- [ ] The gate on this branch's head: native, WebAssembly, all 45 page test files, one at a time.
-- [ ] Then the report of the first handover to the integrating session.
-- [ ] After lane/thrust-vectoring is merged: re-run the numbers of the README's open-Ring table that its aerodynamics move
-      (the hold every way, the wings, the once-round, the crew's 200 draws) and `mut_review.py`'s last mutation.
-- [ ] `boomSee` counts a false boom at the skin's top (told the integrating session 22:20; still so at a2eb90a): look again
-      when lane/sonic-boom is merged next.
+- [x] D1, A2, A4, the jet's strike, the wind, the wheels, the walls and terraces; the review's nine findings. Handed over at
+      81a110b (23:05 UTC); merged by the integrating session into integration/wip 2b6cca7, whose own cure of the false boom stays.
+- [x] The gate at 81a110b: native 290, WebAssembly 291, page 44 of 45 (`earth-half` fails on the base alone, too); with the whole
+      integration merged, native 350 of 350.
+- [x] **Flying by hand inside the Ring on the page** (asked of this lane by the integrating session, 23:24): `web/src/ring-fly.js`,
+      its test, small edits in ring-air.js, deck-view.js (pose), input.js (who moved the lever), main.js (`going`), features.js,
+      scenes-cards.js (look 0). Found on the way: the hold leaned its tail into the floor low down (`LEAN_CLEAR`, deck.cpp).
+- [x] **The guard's Ring half** (`core/ring_guard.cpp`, `ring_guard_state.h`, `test/test_ring_guard.cpp`, 18 tests; hooks in guard.cpp),
+      behind the guard's one switch. A fresh reader of the code thought of five ways past it, each of which wrecked the craft when flown:
+      no brakes on the wheels, a tank that runs dry over the walls' tops, a dry tank pushed by the small thrusters, the port's edge, a crew
+      called while the craft falls. All mended (`a_reviewers_five`). On the final code: 440 flights of two minutes by the integrating session's
+      attack (`atk.sh ring A B 1`), nothing struck; with crews called at random (`atk.sh ring A B 1 crews`) 7 of 260, each under a crew that
+      had the craft (GK8). `mut_guard.py`: 12 of 14 caught; the two that survive are rules no flight here has needed.
+- [x] Off the hold at 80 m/s and faster the craft goes over onto its wing by itself (`pilot()` in orbit_core.cpp, `off_the_hover_onto_the_wings`).
+      It was pushed before the word to leave it out was read; the integrating session may drop it.
+- [x] The README's open-Ring numbers under the merged aerodynamics; README and INVARIANTS (K8 to K10, GK5, GK8 to GK11) for the guard's Ring half.
+
+**Told to stop here** (integrating session, 01:57 and 02:00: the owner's new week of usage is being spent, and they have not said whether the
+lanes go on). Do nothing new before the owner or the integrating session asks. What would come next, if they do:
+- The autoland called from over the deck or inside the wheel flies into a wall or the floor (5 of 260 flights), and taken up one second after
+  hands off at the page's `approach` start it wrecks the craft with no guard at all (`exp/crewwatch.cpp`, before-numbers in both worlds): autoland's.
+- A guard that watches crews too must know their own flight ahead as one of the ways, or it stops the take-off by a spoke (`crewwatch.cpp`).
+- The spikes (GK9): take the craft at once and look on over the next steps. A step costs 0.4 ms native on the mean, a third more in WebAssembly.
+- The nose held to 5 degrees on the wheels in the open Ring (tail strikes at 6); a wind on the page (`oc_ring_wind`).
+- [ ] Nothing on the page sets the wind yet.
+
+Tools: `quick.sh`, `mutate.py` with `mut_*.py`; `mut_fly.py flight/orbit` (the page's part; works on a copy: a mutant once ran for
+ever and its killed run left the source broken); `look/` flies the built page by real keys (`wasd.mjs`, `wings.mjs`) or by the
+page's controls (`lap.mjs --page ... --stops ... --hud`) and photographs it. Give every long command a `timeout`.
 
 ## The review (its programs are in `attack/`), and what was done
 

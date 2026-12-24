@@ -291,32 +291,50 @@ void refusedChangesNothing() {
     std::printf("  refused %d ways, each with its reason, and each flight goes on bit for bit\n", (int)(sizeof cases / sizeof cases[0]));
 }
 
+// Places drawn at random, from a seed.
+struct Draws {
+    unsigned long long x;
+    double operator()() { x += 0x9e3779b97f4a7c15ULL; unsigned long long z = x; z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ULL; z = (z ^ (z >> 27)) * 0x94d049bb133111ebULL; z ^= z >> 31; return ((z >> 11) + 0.5) / 9007199254740992.0; }
+};
+V3 inWheel(double rho, double deg, double y) { return {rho * std::sin(deg * D2R), y, rho * std::cos(deg * D2R)}; }   // m from the axis, degrees round it as the spokes', m along it
+// The craft at rest among the stars at a place in the Ring's frame, and the autoland asked for. False if it did not take it.
+bool adriftAndAsked(V3 at) {
+    const oc::RingFrame f = oc::ringFrameAt(now());
+    g.r = f.c + f.x * at.x + f.y * at.y + f.z * at.z;
+    g.v = f.vc;
+    oc_step(1);
+    oc_auto(OC_AUTO_AUTOLAND);
+    return g.autoMode == OC_AUTO_AUTOLAND;
+}
+
 // It is refused if it would land with less than OC_AL_RESERVE_KG, and so, taken with as little as it is taken with, it
-// lands with that much: found by halving from the hold point, to a kilogram.
+// lands with that much: found by halving, to a kilogram, from the hold point, where what it reckons before it has a plan is
+// enough, and from a place among the spokes whose plan costs more than that, which only the second look can know.
 void keepsTheReserve() {
     if (!toHold(PROP)) return;
     static oc::State hold;
     hold = g;
-    double no = 1000, yes = 6000;
-    while (yes - no > 1) {
-        g = hold;
-        g.prop = 0.5 * (no + yes);
-        oc_auto(OC_AUTO_AUTOLAND);
-        oc_step(50);   // its plan made, which is asked again
-        (g.autoMode == OC_AUTO_AUTOLAND ? yes : no) = 0.5 * (no + yes);
+    for (int spokes = 0; spokes < 2; ++spokes) {
+        auto ask = [&](double prop) {
+            g = hold;
+            g.prop = prop;
+            oc_autoland_pad(1);
+            if (spokes) adriftAndAsked(inWheel(2749, 58, 27));
+            else oc_auto(OC_AUTO_AUTOLAND);
+            oc_step(50);   // its plan made, which is asked again
+            return g.autoMode == OC_AUTO_AUTOLAND;
+        };
+        double no = 1000, yes = 6000;
+        while (yes - no > 1) { const double mid = 0.5 * (no + yes); (ask(mid) ? yes : no) = mid; }
+        ask(no);
+        CHECK((int)al(OC_AL_REFUSED) == OC_AL_NO_RESERVE, "with %.0f kg it gives %.0f", no, al(OC_AL_REFUSED));
+        ask(yes);
+        const double cost = g.autoland.plan.cost;
+        const Flight F = fly();
+        std::printf("  from %s, by a plan of %.0f m/s: taken with %.0f kg and no less, it lands with %.0f\n", spokes ? "among the spokes" : "the hold point", cost, yes, g.prop);
+        CHECK(F.landed, "it did not land");
+        CHECK(g.prop >= OC_AL_RESERVE_KG && g.prop < OC_AL_RESERVE_KG + 100, "it lands with %.0f kg", g.prop);
     }
-    g = hold;
-    g.prop = no;
-    oc_auto(OC_AUTO_AUTOLAND);
-    oc_step(50);
-    CHECK((int)al(OC_AL_REFUSED) == OC_AL_NO_RESERVE, "with %.0f kg it gives %.0f", no, al(OC_AL_REFUSED));
-    g = hold;
-    g.prop = yes;
-    oc_auto(OC_AUTO_AUTOLAND);
-    const Flight F = fly();
-    std::printf("  taken with %.0f kg and no less, it lands with %.0f\n", yes, g.prop);
-    CHECK(F.landed, "it did not land");
-    CHECK(g.prop >= OC_AL_RESERVE_KG && g.prop < OC_AL_RESERVE_KG + 100, "it lands with %.0f kg", g.prop);
 }
 
 // The schedule down the path, as motion among the stars: a point that keeps to it, over a floor turning with the Ring, has
@@ -610,6 +628,7 @@ void fromAnywhere() {
     oc_step(100);
     g.prop = PROP;
     oc_auto(OC_AUTO_AUTOLAND);
+    CHECK(phase() == OC_AL_PH_TRANSFER, "from beside the port it plans, in %s: it is to back off first", phaseName(phase()));
     done("let go from the port", 1.3);
     const double inside[][3] = {{1200, -300, 900}, {-2000, -120, 1900}, {600, 200, -2600}};
     for (const double* p : inside) {   // at rest among the stars, inside the wheel
@@ -629,21 +648,6 @@ void fromAnywhere() {
         oc_auto(OC_AUTO_AUTOLAND);
         done("hovering over the deck", 1.5);
     }
-}
-
-// Places drawn at random, from a seed.
-struct Draws {
-    unsigned long long x;
-    double operator()() { x += 0x9e3779b97f4a7c15ULL; unsigned long long z = x; z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ULL; z = (z ^ (z >> 27)) * 0x94d049bb133111ebULL; z ^= z >> 31; return ((z >> 11) + 0.5) / 9007199254740992.0; }
-};
-// The craft at rest among the stars at a place in the Ring's frame, and the autoland asked for. False if it did not take it.
-bool adriftAndAsked(V3 at) {
-    const oc::RingFrame f = oc::ringFrameAt(now());
-    g.r = f.c + f.x * at.x + f.y * at.y + f.z * at.z;
-    g.v = f.vc;
-    oc_step(1);
-    oc_auto(OC_AUTO_AUTOLAND);
-    return g.autoMode == OC_AUTO_AUTOLAND;
 }
 
 // Adrift inside the wheel, at rest among the stars while it turns round the craft, anywhere the deck's crew plans from: it is taken
@@ -671,6 +675,23 @@ void fromAllOverTheWheel() {
         for (int p = 0; p < 10; ++p) if (F.landed && p != OC_AL_PH_LANDED) jerk = std::fmax(jerk, F.jerk[p]), turn = std::fmax(turn, F.turn[p]);
     }
     std::printf("  %d taken, %d refused, %d landed, %d struck; at most %.2f m/s3 and %.1f deg/s; %d plans made again failed\n", asked, refused, landed, struck, jerk, turn, failed);
+    // In and near the spokes' plane, where how long the craft needs to turn and which way it then goes hang on each other: each is
+    // planned from where it is, by a plan the cabin can follow and that can be made again on the way.
+    const double plane[][4] = {{451, 287, -46, 2}, {2493, 287, 15, 2}, {4011, 316, -294, 1}, {500, 345, -50, 1}, {1772, 296, 3, 1}};
+    double swing = 0;
+    int bad = 0;
+    for (const double* p : plane) {
+        g = hold;
+        oc_autoland_pad((int)p[3]);
+        const bool taken = adriftAndAsked(inWheel(p[0], p[1], p[2]));
+        oc_step(30);
+        const bool planned = taken && phase() == OC_AL_PH_DEPART;
+        const Flight F = fly(1500);
+        bad += !planned || !F.landed || g.autoland.planFails > 0;
+        for (int q = 0; q < 10; ++q) if (q != OC_AL_PH_LANDED) swing = std::fmax(swing, F.turn[q]);
+    }
+    std::printf("  in and near the spokes' plane, 5 places: %d not planned from there, or its plan not made again, or not landed; at most %.1f deg/s\n", bad, swing);
+    CHECK(bad == 0 && swing < 7, "%d of 5, %.1f deg/s", bad, swing);
     CHECK(asked >= 25 && landed == asked && struck == 0, "%d of %d", landed, asked);
     CHECK(jerk < 1.3 && turn < 12, "%.2f m/s3 and %.1f deg/s", jerk, turn);
 }
@@ -941,7 +962,7 @@ void fieldsOf(oc::AutolandState& k, std::vector<Field>& f) {
     D("turn.x", &k.turn.x); D("turn.y", &k.turn.y); D("turn.z", &k.turn.z); I("turning", &k.turning);
     I("plan.n", &k.plan.n); D("plan.t0", &k.plan.t0); D("plan.tf", &k.plan.tf); D("plan.cost", &k.plan.cost); D("planEnd", &k.planEnd); D("planNext", &k.planNext); D("quiet", &k.quiet);
     I("side", &k.side); I("coasted", &k.coasted); I("planSolves", &k.planSolves); I("planFails", &k.planFails); I("planStatus", &k.planStatus);
-    I("search", &k.search); D("gsA", &k.gsA); D("gsB", &k.gsB); D("gsC", &k.gsC); D("gsD", &k.gsD); D("gsJc", &k.gsJc); D("gsJd", &k.gsJd); D("gsBest", &k.gsBest); D("gsAt", &k.gsAt);
+    I("search", &k.search); I("tries", &k.tries); D("gsA", &k.gsA); D("gsB", &k.gsB); D("gsC", &k.gsC); D("gsD", &k.gsD); D("gsJc", &k.gsJc); D("gsJd", &k.gsJd); D("gsBest", &k.gsBest); D("gsAt", &k.gsAt);
     D("st0", &k.st0); D("sm0", &k.sm0); D("sr0.x", &k.sr0.x); D("sr0.y", &k.sr0.y); D("sr0.z", &k.sr0.z); D("sv0.x", &k.sv0.x); D("sv0.y", &k.sv0.y); D("sv0.z", &k.sv0.z);
     for (int j = 0; j <= oc::PLAN_MAX; ++j) {
         D("plan.t", &k.plan.t[j]); D("plan.z", &k.plan.z[j]);
@@ -950,7 +971,7 @@ void fieldsOf(oc::AutolandState& k, std::vector<Field>& f) {
     }
 }
 void hashCoversTheAutoland() {
-    static_assert(sizeof(oc::AutolandState) == 4352, "autoland_state.h has changed: list its fields in fieldsOf");
+    static_assert(sizeof(oc::AutolandState) == 4360, "autoland_state.h has changed: list its fields in fieldsOf");
     if (!toHold(PROP)) return;
     oc_auto(OC_AUTO_AUTOLAND);
     oc_step(3000);

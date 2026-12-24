@@ -16,19 +16,26 @@ TO PLAY
 
 FIRST THINGS TO TRY
 
-0         watch the whole flight, out and home, told as it goes
-Space     take the controls (hold = for power, S to lift off)
-\         start somewhere else: ten places
-`         thrust vectoring: start "Over Dallas", press it, full power, hold S
-Shift-C   autoland into the Ring: start "Into the Ring", then press it
-Enter     on the Ring's deck, engine off: climb out and walk
-/         joystick, throttle and pedals
-H         every key
+0           watch the whole flight, out and home, told as it goes
+Space       take the controls (hold = for power, S to lift off)
+\           start somewhere else: ten places; C there: challenges
+\ then 2    over Dallas: press ` for thrust vectoring, hold = and S
+\ then 6    the autoland flies you into the Ring: just watch, or Space to take over
+Enter       on the Ring's deck, engine off: climb down and walk
+[           after a landing: watch it again
+]           the view alone, every panel put away
+/           joystick, throttle and pedals
+H           every key
 
 
-THIS VERSION: 23 December 2026, 23:20 UTC. It is a work in progress.
+THE GUARD
 
-Still to come: the fly-by-wire that keeps you from hitting the ground, the new
-flight deck, better graphics on foot, better clouds. You can still crash.
+It is on by default: it does not let you fly into the ground. Hold the stick
+forward and see. It watches the Ring's floor and walls as well. Shift-G turns it
+off and on. It is very hard to beat, not impossible: with an empty tank it cannot
+save every landing.
+
+
+THIS VERSION: 24 December 2026, 04:30 UTC. Still a work in progress.
 
 A sketch for fun, not a model of any real vehicle. MIT licence, in LICENSE.txt.

@@ -292,15 +292,22 @@ void startsInBalance() {
 
     oc_scene(OC_SCENE_APPROACH);
     {   // down the path from the first step, with no lurch; and on to the pad
-        double off = 0, lurch = 0, was = get(OC_G);
+        double off = 0, lurch = 0, was = get(OC_G), nod = 0;
+        auto pitch = [] {   // the nose over the floor's level there
+            const V3 d = oc::g.r - oc::ringPos(get(OC_T)), out = oc::unit(d - oc::ring.axis * oc::dot(d, oc::ring.axis));
+            return std::asin(oc::clampd(-oc::dot(oc::rot(oc::g.q, {1, 0, 0}), out), -1, 1)) / D2R;
+        };
+        const double nose = pitch();
         for (int i = 0; i < 500; ++i) {
             oc_step(1);
+            nod = std::fmax(nod, std::fabs(pitch() - nose));
             off = std::fmax(off, std::fabs(oc_autoland_out()[OC_AL_GS_M]));
             lurch = std::fmax(lurch, std::fabs(get(OC_G) - was));
             was = get(OC_G);
         }
         while (get(OC_AUTO) == OC_AUTO_AUTOLAND && get(OC_T) < 1400) oc_step(10);
         std::printf("  the approach, 10 s: %.1e m off the path at the most, the weight never changing by more than %.1e g in a step; down at %.0f s, verdict %.0f\n", off, lurch, get(OC_T) - 1230, deck(OC_DECK_TD_VERDICT));
+        CHECK(nod < 0.1, "the cabin, turning with the path 1.6 degrees a second, nods by %.2f degrees", nod);
         CHECK(off < 0.05 && lurch < 0.002 && deck(OC_DECK_TD_VERDICT) == OC_DECK_V_LANDED && get(OC_CRASHED) == 0, "%.3f m off, %.4f g in a step, verdict %.0f", off, lurch, deck(OC_DECK_TD_VERDICT));
     }
 
