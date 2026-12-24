@@ -130,3 +130,14 @@ test('the great wave comes over the platform: the sea falls silent, a note under
   const small = (x, from) => { const l = laptop(x.map((c) => c.slice(from * 48000, (from + 6) * 48000))); return 10 * Math.log10(l.reduce((s, c) => s + c.reduce((a, v) => a + v * v, 0), 0)); };
   assert.ok(small(r.channels, 160 - 58) > small(plain.channels, 60 - 58) + 5, 'nothing of it on a laptop');
 });
+
+test('coming nearer: before the first mark there is not a trace of it; in the quiet above the air a note is some decibels over the cabin, at cruise no louder than it, and the homecoming stands out', { skip, timeout }, async () => {
+  const at = { moment: 'nearing', view: 'cockpit', seconds: 66, samples: true }, hills = { ...at, args: { pass: 1, from: 40e3 } };
+  const [ring, quiet, pass, cruise] = await shared([{ ...at, music: 'near' }, at, { ...hills, music: 'near' }, hills]);
+  const alone = (r, plain) => loudnessCurve(r.channels.map((c, k) => c.map((v, i) => v - plain.channels[k][i])), 3), from = (l, a, b) => Math.max(...l.filter((c) => c.t > a && c.t < b).map((c) => c.lufs)), cabin = (r) => from(r.short, 3, 9);
+  const up = alone(ring, quiet), low = alone(pass, cruise);
+  assert.ok(from(up, 0, 9) < -100 && from(low, 0, 9) < -100, 'before the first');
+  const marks = [[12, 20], [21, 29], [30, 38], [39, 45]].map(([a, b]) => from(up, a, b) - cabin(quiet)); assert.ok(marks.every((v) => v > 3 && v < 10), `over the cabin: ${marks.map((v) => v.toFixed(1)).join(', ')} dB`);
+  const by = [[12, 20], [21, 29], [30, 38], [39, 45]].map(([a, b]) => from(low, a, b) - cabin(cruise)); assert.ok(by.every((v) => v > -8 && v < 1.5), `at cruise: ${by.map((v) => v.toFixed(1)).join(', ')} dB`);
+  assert.ok(from(up, 52, 66) > Math.max(...marks) + cabin(quiet) + 1.5, `home at ${from(up, 52, 66).toFixed(1)}`);
+});

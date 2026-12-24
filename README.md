@@ -2095,7 +2095,7 @@ listens: it reads the readouts and writes nothing back.
 | `sound-nerve.js` | nerve: what goes by, and on which side |
 | `sound-range.js` | the mountains: a gorge's two walls, and the river |
 | `sound-sea.js` | the Gulf's swell, and the great wave |
-| `score.js`, `score-chain.js`, `score-play.js`, `score-view.js` | the score, and the chain of nerve as music: composed, played, and their switch |
+| `score.js`, `score-near.js`, `score-chain.js`, `score-play.js`, `score-view.js` | the score, coming nearer, and the chain of nerve as music: composed, played, and their switch |
 
 The ear is aboard in the cockpit view and with the camera in the others, and what reaches it comes three
 ways. Through the air: the drive's roar, its torn edge and its crackle (shocklets at random, 900 a second as
@@ -2273,6 +2273,15 @@ from the first thrust until the air is thin it is silent, and then comes up in t
 wide and slow; before the great wave it is silent; near the Ring it hangs on chords that want to go home, until the craft is at the port, and then they do. Down into the open Ring's
 air, to a deck or a runway it says nothing, nor for four seconds after, while the echo goes; and it steps back for the drive and an entry's fire, and in
 a fifth of a second for the craft's own warnings. −32 LUFS in orbit, −27.5 at the top of the climb.
+
+**Coming nearer** (`web/src/score-near.js`) is music too, and is there without being asked for. Each time the way to a place is halved there is a note: to the Ring from 2,048 km down to 125 m, to 17C
+on the way down from 1,024 km to eight, to the platform in the Gulf, to the pass in the mountains. Nothing goes by a clock, so it cannot go round and round. Far off they are minutes
+apart and alone; the nearer one is, the sooner the next one comes, and the more there is of it: one note, then two, then three, on chords that want to go home, the last of which hangs. Short of
+the place it stops, and the landing or the docking has the silence to itself. Home is one chord, five seconds after everything is still. A sight is not a home: the drive stopped above the air for
+the first time in a flight, and four seconds of nothing after it, or the pass with the mountains lying there, opens on another. Each mark is passed once on a way, and there is no other way in before one has been away
+again. It is silent under a drive more than half open or in wind that would drown it, while the craft warns or the guard has its hands on it, in a chain of nerve and for eight seconds after, between walls that answer, before
+the great wave and after it, on foot, and with the clock faster than ten; what is passed in silence is not made up for. In the quiet above the air a note is 5 to 8 dB over a cabin at −42 LUFS, and the homecoming 11; aboard at
+200 m/s it is no louder than the cabin, −31, and the pass stands 3 over that. MUSIC put off puts it off; with the score on it is only what rings, out of the score's own chord.
 
 **The guard** (`orbit_guard.h`) is heard as its sign is seen, two hands closing about the way the craft goes: two soft notes, a fifth over and a
 fifth under the one they will meet on, that draw together and grow in the four seconds before it takes the craft; a low warm chord as it

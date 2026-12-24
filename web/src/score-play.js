@@ -3,7 +3,9 @@
 // (sound-bus.js), as any other part's voice is. score.js says what to play. MIT.
 
 import { Chain, STEPS, STEP_S, homeRun, standing } from './score-chain.js';
-import { CHORDS, Composer, LOWEST, MOODS, moodOf, room } from './score.js';
+import { Nearing } from './score-near.js';
+import { CHORDS, Composer, LOWEST, MOODS, WAVE, moodOf, room } from './score.js';
+import { START } from './core.js';
 import { LEVEL } from './sound-mix.js';
 
 const AHEAD = 0.6;             // s before a bar begins that it is set
@@ -29,6 +31,9 @@ class Instruments {
     const some = gain(wet);
     left.connect(some); right.connect(some); some.connect(this.all);
   }
+
+  // A way out both straight and through the echo.
+  both() { if (!this.pair) { this.pair = this.ac.createGain(); this.pair.connect(this.all); this.pair.connect(this.echo); } return this.pair; }
 
   pan(v) {
     if (typeof this.ac.createStereoPanner !== 'function') return this.ac.createGain();
@@ -185,9 +190,6 @@ export class ChainPlayer extends Instruments {
 
   to(level, tau) { if (Math.abs(level - this.level) > 0.01 || (level === 0 && this.level !== 0)) { this.level = level; this.out.gain.setTargetAtTime(BRAVE * level, this.ac.currentTime, tau); } }
 
-  // A way out both straight and through the echo.
-  both() { if (!this.pair) { this.pair = this.ac.createGain(); this.pair.connect(this.all); this.pair.connect(this.echo); } return this.pair; }
-
   // An act, at once: struck on the side it was done, a note of the chord higher for each different one; the same act again only touches it.
   stroke(t, links, nth, pan) {
     const hz = 4 * LOWEST * CHORDS.Em[links % 4] * (links > 5 ? 2 : 1), loud = nth > 1 ? 0.5 : 1;
@@ -205,6 +207,21 @@ export class ChainPlayer extends Instruments {
   }
 }
 
+// What is played for coming nearer (score-near.js): a few notes at a time, and nothing in between.
+export const AFAR = 1.15;      // so much louder than the score, for a cabin at cruise; three quarters of that in the quiet above the air (chosen by what comes of it: README.md)
+export class NearPlayer extends Instruments {
+  constructor(bus) { super(bus, 0.55); this.till = 0; }   // till: until when, by the context's clock, nothing else is begun
+
+  // Each frame: how much of it there may be, 0..1; and how soon it sinks.
+  to(level, tau) { if (Math.abs(level - this.level) > 0.02 || (level === 0 && this.level !== 0)) { this.out.gain.setTargetAtTime(AFAR * level, this.ac.currentTime, level < this.level ? tau : 0.3); this.level = level; } }
+
+  play(notes, bright, rest) {
+    const t = this.ac.currentTime + 0.03;
+    for (const n of notes) this[n.voice](t + n.at, n, n.voice === 'glass' ? this.both() : this.all, bright);
+    this.till = t + rest;
+  }
+}
+
 // The one that follows the flight and has it played: each frame, whether the score is wanted or not (it keeps its own watch of when
 // the craft last came to rest, and which way it goes). ctx: the page's; what is loud is read off the sound's own mix (ctx.sound.targets).
 const CLEARLY = 4;   // m/s up or down: less is level, and changes nothing
@@ -212,8 +229,10 @@ export class Conductor {
   constructor(bus, seed) {
     this.player = new Player(bus, seed);
     this.chain = new ChainPlayer(bus);
+    this.nearing = new Nearing(START);
+    this.near = new NearPlayer(bus);
     this.chainAt = -1e9;       // when a chain of nerve last stood: the score leaves it the room
-    this.x = { dock: null, deck: null, autoland: null, tv: null, air: null, aside: 0, walking: false, breath: 1, still: 0, flown: false, heat: 0, way: 0, climbing: false, sunk: 0, wave: Infinity };
+    this.x = { dock: null, deck: null, autoland: null, tv: null, air: null, aside: 0, walking: false, breath: 1, still: 0, flown: false, heat: 0, way: 0, climbing: false, sunk: 0, wave: Infinity, onRig: false, onRing: false };
     this.m = { mood: 'none', amount: 0 };
     this.t = -1;
     this.restAt = NaN;
@@ -223,9 +242,10 @@ export class Conductor {
   // wanted: the score; figure: a chain's music, which is the game's and is there unless music has been put off.
   frame(ctx, wanted, figure = wanted) {
     const s = ctx.s, x = this.x, walk = ctx.walk && ctx.walk.v && ctx.walk.v.on ? ctx.walk.v.core : null, core = ctx.core;
-    if (s.t < this.t) { Object.assign(x, { flown: false, way: 0, climbing: false }); this.restAt = this.sankAt = NaN; this.player.again(); }   // a new flight
+    if (s.t < this.t) { Object.assign(x, { flown: false, way: 0, climbing: false }); this.restAt = this.sankAt = NaN; this.player.again(); this.nearing.again(); }   // a new flight
+    const dt = this.t >= 0 ? Math.max(0, s.t - this.t) : 0;
     this.t = s.t;
-    const down = s.onGround > 0.5 || (core.deck && core.deck.onDeck > 0.5), rest = down && !(s.throttle > 0.003) && (s.onGround > 0.5 ? s.tas < 1.5 : true), lit = s.throttle > 0.02;
+    const down = s.onGround > 0.5 || (core.deck && core.deck.onDeck > 0.5), held = Boolean(core.dock && core.dock.docked > 0.5), rest = held || (down && !(s.throttle > 0.003) && (s.onGround > 0.5 ? s.tas < 1.5 : true)), lit = s.throttle > 0.02;
     if (!down) x.flown = true;
     if (!rest) this.restAt = NaN; else if (Number.isNaN(this.restAt)) this.restAt = s.t;
     x.still = rest ? s.t - this.restAt : 0;
@@ -236,6 +256,7 @@ export class Conductor {
     x.dock = core.dock || null; x.deck = core.deck || null; x.autoland = core.autoland || null; x.tv = core.tv || null; x.air = core.ringAir || null;
     x.aside = (s.siteE - s.ringE) * s.ringAxE + (s.siteN - s.ringN) * s.ringAxN + (s.siteU - s.ringU) * s.ringAxU;
     const k = core.sea; x.wave = k && k.near > 0 && k.wave > 0.5 ? k.waveAway / Math.max(5, k.wavePace) : Infinity;
+    x.onRig = Boolean(core.rig && core.rig.onDeck > 0.5); x.onRing = held || (down && s.ringRange < 5000);
     x.walking = Boolean(walk); x.breath = walk && Number.isFinite(walk.o.breath) ? walk.o.breath : 1;
     const m = ctx.sound.targets;
     x.heat = m.plasma / LEVEL.plasma;
@@ -249,5 +270,14 @@ export class Conductor {
     const after = now - this.chainAt < 4;
     this.chain.frame(nerve, core.nerveCalls || null, figure, (m.byPan || 0) / 0.85);
     this.player.frame(this.m.mood, wanted && !after ? this.m.amount : 0, room(loud) * (1 - 0.8 * warned), warned > 0 ? 0.12 : wanted && !after ? 0.9 : 0.3);
+    // coming nearer: silent on foot, in a wreck, while anything is said or the guard has its hands on the craft, in a chain of nerve and for a while after it, before the great wave, between walls that answer,
+    // and when the clock runs; and what would be drowned is left out, as is anything with the drive more than half open, however thick the hull. With the score on there is only what rings, out of the score's own chord, for it has its homes itself
+    const space = room(Math.max(loud, 0.5 * s.throttle)), hush = !figure || walk || s.crashed > 0.5 || warned > 0 || now - this.chainAt < 8 || Math.abs(x.wave) < WAVE || m.valleyOut + m.valleyAboard > 0 || !(rate > 0 && rate <= 10);
+    const due = this.nearing.frame(s, x, dt, ctx.camera && ctx.camera.matrixWorldInverse ? ctx.camera.matrixWorldInverse.elements : null);
+    this.near.to(hush ? 0 : space > 0.5 ? 0.75 + 0.25 * Math.min(1, loud / 0.2) : 0.3, warned > 0 ? 0.12 : 0.4);
+    if (!due || hush || !(space > 0.5) || now < this.near.till) return;
+    const plays = this.player.level > 0.05 && this.player.now, n = due.what === 'mark';
+    if (!n && wanted) this.nearing.done();
+    else { this.near.play(this.nearing.notes(due, plays ? this.player.composer.chord : ''), n ? 0.35 : 0.6, n ? 5 : 14); if (!n) this.nearing.done(); }
   }
 }

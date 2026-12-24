@@ -47,13 +47,15 @@ export const MOODS = {
   walk: { level: 0.45, chords: ['G', 'C', 'Em', 'Am'], bar: [12, 18], pad: 2, glass: 0.6, low: 0.2, bright: 0.45, home: true },
 };
 
+export const WAVE = 170;             // s before the great wave's crest, and after it, that there is no music
+
 // Where the flight is, for the score: { mood, amount: 0..1 of its level }. s: the core's readouts; x: { dock, deck, autoland, tv (their
 // readouts or null), air (ring-air.js's, or null), aside: m along the Ring's axis from its plane, walking, breath (a walker's, 1 with none about), still:
 // s since the craft last came to rest or touched down, flown: whether it has left the ground, way: 1 going up, -1 coming down, as last it clearly did,
 // wave: s until the Gulf's great wave has its crest here, or since, Infinity with none; climbing: on the drive since it was in the air, sunk: s it has been coming down with the drive out }.
 export function moodOf(s, x, out) {
   const set = (mood, amount = 1) => { out.mood = amount > 0 ? mood : 'none'; out.amount = clamp(amount, 0, 1); return out; };
-  if (num(s.crashed) > 0.5 || Math.abs(x.wave ?? Infinity) < 170) return set('none', 0);   // and before the great wave silence is stronger than anything
+  if (num(s.crashed) > 0.5 || Math.abs(x.wave ?? Infinity) < WAVE) return set('none', 0);   // and before the great wave silence is stronger than anything
   if (x.walking) return set('walk', smooth(0.6, 0.95, x.breath ?? 1));
   const dock = x.dock, deck = x.deck, air = x.air, lit = num(s.throttle) > 0.02, alt = num(s.alt), tas = num(s.tas), near = num(s.ringRange);
   if (dock && num(dock.docked) > 0.5) return set('home');
@@ -95,6 +97,25 @@ export class Composer {
     return list[list.length - 1][0];
   }
 
+  // A chord's held notes, `count` of them, Hz: one of them, whichever has least far to go, takes the note that colours the chord, and each other the nearest
+  // of the chord's that no one has.
+  lead(tones, count) {
+    const near = (v, of) => {
+      let best = 0, cost = Infinity;
+      for (const t of of) for (let hz = LOWEST * t; hz < 560; hz *= 2) {
+        if (hz < 130 || next.some((x) => x && Math.abs(Math.log2(x / hz)) < 0.14)) continue;   // nor rubbing against another
+        const c = Math.abs(Math.log2(hz / this.held[v])) + 0.4 * Math.abs(Math.log2(hz / (170 * 1.5 ** v)));   // near where it was, and near its own place
+        if (c < cost) { cost = c; best = hz; }
+      }
+      return [best, cost];
+    };
+    const next = new Array(count).fill(0), ways = next.map((_, v) => near(v, [tones[2]])), who = ways.reduce((a, w, v) => (w[1] < ways[a][1] ? v : a), 0);
+    if (count) next[who] = ways[who][0];
+    for (let v = 0; v < count; v++) if (!next[v]) next[v] = near(v, tones)[0];
+    next.forEach((hz, v) => { this.held[v] = hz; });
+    return next;
+  }
+
   // The next bar in this mood, `amount` of it: { seconds, chord, notes: [{ voice: 'pad', 'low', 'glass' or 'pulse', at: s from its start, hz, long: s, loud: 0..1, pan: -1..1 }] }.
   bar(mood, amount = 1) {
     const M = MOODS[mood], r = this.r, notes = [];
@@ -114,21 +135,8 @@ export class Composer {
     while (low > 84) low /= 2;
     notes.push({ voice: 'low', at: 0, hz: low, long: seconds, loud: M.low, pan: 0 });
 
-    // the held ones: one of them, whichever has least far to go, takes the note that colours the chord, and each other the nearest
-    // of the chord's that no one has
-    const near = (v, of) => {
-      let best = 0, cost = Infinity;
-      for (const t of of) for (let hz = LOWEST * t; hz < 560; hz *= 2) {
-        if (hz < 130 || next.some((x) => x && Math.abs(Math.log2(x / hz)) < 0.14)) continue;   // nor rubbing against another
-        const c = Math.abs(Math.log2(hz / this.held[v])) + 0.4 * Math.abs(Math.log2(hz / (170 * 1.5 ** v)));   // near where it was, and near its own place
-        if (c < cost) { cost = c; best = hz; }
-      }
-      return [best, cost];
-    };
-    const next = new Array(M.pad).fill(0), ways = next.map((_, v) => near(v, [tones[2]])), who = ways.reduce((a, w, v) => (w[1] < ways[a][1] ? v : a), 0);
-    if (M.pad) next[who] = ways[who][0];
-    for (let v = 0; v < M.pad; v++) if (!next[v]) next[v] = near(v, tones)[0];
-    next.forEach((hz, v) => { this.held[v] = hz; notes.push({ voice: 'pad', at: v * 0.18 * seconds * r(), hz, long: seconds, loud: 0.8 - 0.12 * v, pan: [-0.35, 0.4, 0.05][v] }); });
+    const next = this.lead(tones, M.pad);
+    next.forEach((hz, v) => { notes.push({ voice: 'pad', at: v * 0.18 * seconds * r(), hz, long: seconds, loud: 0.8 - 0.12 * v, pan: [-0.35, 0.4, 0.05][v] }); });
 
     // the figure: said now and then, never in two bars running; and by its last note it is on the chord
     if (this.said > 0 && r() < M.glass) { this.say(notes, tones, seconds); this.said = 0; } else this.said++;

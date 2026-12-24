@@ -1,5 +1,6 @@
 // score-view.js — the score's switch on the page: MUSIC, or Shift-Y. It is off until asked for, for a flight is its own music and not
-// everyone wants another; but the tour has it, being a thing to be watched, unless it has been put off. What was chosen is
+// everyone wants another; but the tour has it, being a thing to be watched, unless it has been put off. A chain of nerve's figure and the few notes of coming nearer
+// (score-near.js) are there without being asked for, until music is put off. What was chosen is
 // remembered. score.js composes it, score-play.js plays it, and it sounds through the page's sound (sound-bus.js): with SOUND off
 // there is none. MIT.
 
