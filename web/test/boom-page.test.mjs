@@ -6,6 +6,7 @@
 // picture is small. Build first (tools/build.mjs). Skipped without a built page or without Playwright and its Chromium. MIT.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { crewLook } from '../src/crew-shots.js';
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -41,7 +42,7 @@ test('the first crossing: time held at one to one, the words, the shocks over th
         const s = o.core.s, k = o.core.boom, d = [0, 1, 2].map((i) => o.ctx.cam[i] - o.ctx.P[i]), at = o.ctx.camera.position.clone().set(...o.ctx.rel(o.ctx.P)).project(o.ctx.camera);
         out.push({
           t: s.t, M: k.mach, n: k.crossings, x: k.crossT, running: o.state.running, words: Number(title.style.opacity), title: title.firstChild?.textContent || '', line: title.lastChild?.textContent || '', far: Math.hypot(...d),
-          across: at.x, hush: hud.classList.contains('hush'),
+          across: at.x, hush: hud.classList.contains('hush'), s: { auto: s.auto, phase: s.phase, alt: s.alt, vorb: s.vorb },
         });
         if (k.crossings > 0 && s.t > k.crossT + 12) done({ out, strikes, warp: o.state.warp }); else requestAnimationFrame(look);
       };
@@ -69,8 +70,8 @@ test('the first crossing: time held at one to one, the words, the shocks over th
     // the craft goes across the picture, from the side it was led on to the other; and the camera falls behind, and is back
     const pass = out.filter((f) => f.t > own[0].t - 0.6 && f.t < own[3].t + 0.7), xs = pass.map((f) => f.across);
     assert.ok(Math.max(...xs) - Math.min(...xs) > 0.35 && Math.max(...xs.map(Math.abs)) < 1, `it went ${Math.min(...xs).toFixed(2)} to ${Math.max(...xs).toFixed(2)} across the picture's half`);
-    const most = Math.max(...near.map((f) => f.far));
-    assert.ok(most > 100 && Math.abs(out[out.length - 1].far - 70) < 3, `it fell ${most.toFixed(0)} m behind and ended ${out[out.length - 1].far.toFixed(0)} m off`);
+    const most = Math.max(...near.map((f) => f.far)), last = out[out.length - 1], own_ = crewLook(last.s).dist;   // back where the crew's own shot has it (crew-shots.js)
+    assert.ok(most > 100 && Math.abs(last.far - own_) < 3, `it fell ${most.toFixed(0)} m behind and ended ${last.far.toFixed(0)} m off, for ${own_.toFixed(0)}`);
     assert.ok(seen.warp === 50 && out[out.length - 1].running > 10, `time was not given back: ${out[out.length - 1].running}`);
     assert.deepEqual(errors, []);
     await p.close();

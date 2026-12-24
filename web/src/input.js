@@ -21,11 +21,11 @@ export const HELP_PAGES = [
     ['H', 'this help'],
   ] },
   { name: 'In your hands', rows: [
-    ['W S / ↑ ↓', 'nose down / up'],
-    ['A D / ← →', 'bank left / right'],
-    ['Q E', 'yaw left / right; on the ground, the nose wheel'],
-    ['= −', 'throttle up / down, held (+ too)'],
-    ['Z X', 'throttle full; shut'],
+    ['W S / ↑ ↓', 'push / pull; S held, right round: a loop'],
+    ['A D / ← →', 'roll left / right, for as long as it is held'],
+    ['Q E', 'the rudder; on the ground, the nose wheel'],
+    ['Shift-F', 'free hands, or calm: calm holds a pitch and a bank, and will not loop, roll over or stall'],
+    ['= −, Z X', 'throttle up / down, held (+ too); full, shut'],
     ['G', 'gear up / down'],
     ['B', 'brakes on / off'],
     ['Shift-G', 'the guard, on / off: it does not let you fly into the ground'],
@@ -99,6 +99,7 @@ export const HELP_TOUCH_PAGES = [
     ['GUARD', 'the guard, on / off: it does not let you fly into the ground'],
     ['HOLD', 'what the craft holds to by itself, in turn: attitude, prograde, retrograde, the Ring, the hub\'s port, the deck (hover)'],
     ['TV', 'thrust vectoring, on / off: the stick turns the craft on its own thrust'],
+    ['FREE', 'free hands, on / off: loops, rolls and stalls; off, the stick holds a pitch and a bank'],
     ['YAW', 'with TV: slide it to swing the nose flat, or to turn on the spot'],
   ] },
   { name: 'The crew does it for you', rows: [
@@ -199,7 +200,7 @@ export class Input {
         1: 'sas0', 2: 'sas1', 3: 'sas2', 4: 'sas3', 5: 'sas4', 6: 'sas5', 7: 'takeoff', c: 'deck', z: 'full', x: 'cut', Backspace: 'reset', p: 'dock', r: 'return', Enter: 'walk',
         f: 'moon', 9: 'quality', 8: 'fd', '`': 'tv', '~': 'tv', '\\': 'scenes', '/': 'pads', '?': 'pads', ']': 'clear', "'": 'numbers',
       };
-      const c = e.shiftKey && k === 'c' ? 'autoland' : e.shiftKey && k === 'v' ? 'film' : e.shiftKey && k === 'g' ? 'guard' : map[k] ?? (e.code === 'Backquote' ? 'tv' : e.shiftKey && SHIFTED[e.code] ? map[SHIFTED[e.code]] : undefined);   // Shift held, for + or from habit
+      const c = e.shiftKey && k === 'c' ? 'autoland' : e.shiftKey && k === 'v' ? 'film' : e.shiftKey && k === 'g' ? 'guard' : e.shiftKey && k === 'f' ? 'hands' : map[k] ?? (e.code === 'Backquote' ? 'tv' : e.shiftKey && SHIFTED[e.code] ? map[SHIFTED[e.code]] : undefined);   // Shift held, for + or from habit
       if (c !== undefined) this.commands.push(c);
     }
     if (down) this.held.add(k);

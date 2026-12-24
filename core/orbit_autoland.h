@@ -31,6 +31,14 @@ extern "C" {
 #define OC_AL_PAD_LATE_S 12.0
 int oc_autoland_pad(int pad);
 
+/* How it is flown: as an airliner, for passengers, which is what every number above is of; or as onto a carrier: down the same
+   path and by the same rules, but tighter and faster, for a crew strapped in: it comes to the fix faster than OC_AL_FIX_SPEED
+   and slows harder, nose higher, is pushed harder and turned quicker on the way there, and goes down as soon as it is over
+   the pad. OC_AL_SPEED_REF is its own. Kept for the next time, until oc_reset; not changed once it has begun its way out into
+   the wheel. Returns the one it has. The way out (oc_autoland_depart) and the cues for a person are always the airliner's. */
+enum { OC_AL_AIRLINER = 0, OC_AL_CARRIER = 1 };
+int oc_autoland_manner(int manner);
+
 /* where the autoland stands */
 enum {
     OC_AL_PH_NONE = 0,      /* not flying it */
@@ -42,12 +50,20 @@ enum {
     OC_AL_PH_HOVER = 6,     /* over the pad */
     OC_AL_PH_DESCEND = 7,   /* down onto it */
     OC_AL_PH_LANDED = 8,    /* on the deck, the drive idle, the brakes on */
-    OC_AL_PH_WAVEOFF = 9    /* off the path: stopping over the air, then the pad from the hover */
+    OC_AL_PH_WAVEOFF = 9,   /* off the path: stopping over the air, then the pad from the hover */
+    /* the way out (oc_autoland_depart) */
+    OC_AL_PH_LIFT = 10,     /* straight up off the deck, the nose turned the way it will go */
+    OC_AL_PH_CLIMB = 11,    /* up the path and along the curve, the swivel coming aft as the speed comes */
+    OC_AL_PH_AWAY = 12      /* the push on out into the wheel, a coast, weightless, and a stop at the approach's hold point */
 };
 
 /* why oc_auto(OC_AUTO_AUTOLAND) was refused; a refusal leaves whoever was flying in charge. 1 to 11 are the
-   deck's (OC_DECK_NO_*, orbit_deck.h), for the same reasons. And why it gave the craft back after it had taken it: its plans
-   are made in the third of a second after it is asked, and if there is none (OC_DECK_NO_PLAN), or none that is clear of
+   deck's (OC_DECK_NO_*, orbit_deck.h), for the same reasons. Asked for over the deck or on the way in, whatever the craft is
+   doing, it flies the landing ahead first, on a copy, to the end, and is refused if that is not a landing: OC_DECK_NO_STOP over
+   the deck (on its side, or going too fast, for the height and the room there is), OC_DECK_NO_PLAN on the way in, and
+   OC_AL_NO_RESERVE for what would be left. The call takes as long as those steps take, a tenth of a second or two. (With the
+   guard on, a craft out of order is taken, brought to order by the guard, and looked at then: refused, the pilot has it.) And why it
+   gave the craft back after it had taken it: its plans are made in the third of a second after it is asked, and if there is none (OC_DECK_NO_PLAN), or none that is clear of
    every part of the Ring, the pilot has the craft again there and then, unmoved, or the approach's crew if it is at the
    hold point; the approach's crew, too, if the Ring is roofed again while the craft is still far off (OC_AL_NO_ROOFED) */
 enum {
@@ -68,6 +84,15 @@ enum {
 /* Call the wave-off: on the final or in the conversion it breaks off there and then, and comes to a hover over the pad
    above the air, from which it goes down. 1 if it has; 0, and nothing changed, at any other time. */
 int oc_autoland_waveoff(void);
+
+/* The way out that matches the way in: from the deck, standing on it or hovering low over it, straight up, and out along the
+   curve on the approach's own path seen in a mirror, against the spin, to 200 m and 80 m/s; and from there by a plan, as
+   gentle as the capture's, to the approach's hold point, whose crew then holds the craft. 1 if the autoland has the craft
+   (OC_AUTO_AUTOLAND, OC_AL_PH_LIFT); 0, and nothing changed but OC_AL_REFUSED, if not: the Ring roofed (OC_AL_NO_ROOFED), not
+   down on the deck nor low over it (OC_DECK_NO_NOT_DOWN), docked or crashed, or if it would come to the hold point with less
+   than OC_AL_HOME_KG (OC_AL_NO_RESERVE). On the way OC_AL_TO_GO is minus how far along the path the craft has come. */
+#define OC_AL_HOME_KG 500.0        /* kg: what the flight home from the hold point takes (the crew's: 413), and a little */
+int oc_autoland_depart(void);
 
 /* indices into oc_autoland_out() */
 enum {

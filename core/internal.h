@@ -389,12 +389,16 @@ void craftWriteOut(const State& s);
 
 // guard.cpp: the guard against flying into the ground (orbit_guard.h). Switched on, it stands in pilot()'s place: it lets
 // the pilot's step stand while the recovery it would fly from where that step leads still clears the ground, and flies the
-// recovery when it would not. groundHeight is the ground, for whoever asks: m over the sphere at a place, Earth-fixed (skyline.cpp).
-double groundHeight(V3 place);
+// recovery when it would not. groundHeight is the ground, for whoever asks: m over the sphere at a place,
+// Earth-fixed, and a time of the flight, for water moves (skyline.cpp).
+double groundHeight(V3 place, double t);
+double hillAt(V3 r, double t);   // the same under a place in the core's own axes, for a craft: nought at once where all is flat (orbit_core.cpp)
 void guardReset(State& s);
 void guardPilot(State& s, const Local& L, double* throttle);   // a step's commands, the pilot's or its own
 double guardLook(const State& s);                              // m: the least clearance of the best of its recoveries flown from s, by its model
 double guardReach(const State& s, const Local& L);             // m of height from which up no recovery can reach the ground, so that it need not look
+int guardAlone(const State& s);                                // steps, near the ground, that it would leave the hands alone from here before it looks again; 0, it looks at the next: for tests
+bool guardCan(const State& s);                                 // whether a recovery begun here keeps what it should off the ground: for tests
 void guardTake(State& s, const Local& L);                      // has it take the craft here and now, by the best of its ways: for tests
 int guardFly(State& s, const Local& L, double* throttle);      // a step's commands of that recovery; 1 once the craft can be given back
 extern long long guardLooks, guardSteps;   // recoveries looked at, and the model's steps in them: for tests, nothing in flight reads them
@@ -403,6 +407,7 @@ void guardHash(const State& s, unsigned& h);       // folds nothing in while it 
 // ring_guard.cpp: the guard's other half, where the Ring is what there is to fly into. guard.cpp hands it the watch.
 bool ringGuardHas(const State& s);                                   // near enough to the Ring, or coming at it fast enough, for it to have the watch
 void ringGuardPilot(State& s, const Local& L, double* throttle);     // in guardPilot's place there
+bool ringGuardHolds(const State& s);                                 // a crew called now would wait until the craft is in order
 void ringGuardWriteOut(const State& s, double* out);                 // oc_guard_out's numbers there
 void ringGuardHash(const State& s, unsigned& h);
 int ringGuardTry(State& s, int kind, V3 to, double turn, int steps, bool on);   // for tests: a way flown, until it is over or on: steps, -1 struck, -2 not over
