@@ -1,0 +1,19 @@
+// ring_guard_state.h — ring_guard.cpp's state, kept in oc::State so a run replays. Owned by ring_guard.cpp. All of it is nil while
+// the guard is off, or far from the Ring. MIT.
+#pragma once
+
+namespace oc {
+
+struct RingGuardState {
+    int kind;       // the recovery it would fly from here, or is flying: ring_guard.cpp's Way
+    double to[3];   // and where that goes: a place or a way, from the Ring's centre, not turning
+    double turn;    // and the throttle it turns the craft by
+    int off;        // OC_DOCK_HIT_*: what it keeps the craft from
+    int steady;     // steps the recovery has been over in, and the pilot's own hands safe
+    int looked;     // the candidate it tried last, so that the next look goes on from there
+    double askew;   // rad: how far the craft lay from the attitude the recovery wanted, a step ago
+    double lows;    // m: the clearance when it last looked, and
+    long long at;   // the step of that look: how fast it is going, for the page's marks
+};
+
+}   // namespace oc

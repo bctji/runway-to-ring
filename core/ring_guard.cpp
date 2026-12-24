@@ -1,0 +1,683 @@
+// ring_guard.cpp — the guard (orbit_guard.h) where the Ring is what there is to fly into: its floor, its walls and terraces, the
+// yokes, the spokes, the hub and what stands on it. guard.cpp has the ground's half, and hands the watch over near the Ring.
+//
+// The promise is guard.cpp's: a state is safe if a recovery flown from it stays clear all the way. The pilot's step is taken if it
+// leads to a safe state; if not, the recovery's step is, whose path was found clear a step ago. What differs is how the question is
+// asked. Near the Ring nothing is modelled: the recovery is flown ahead by the core itself, on a copy of the state, step by step, with
+// the wind there will be, and the core's own contacts (dock.cpp, deck.cpp) say whether it struck anything. So the path it flies is
+// the path it looked at.
+//
+// Its recoveries, the first that serves:
+//   DRIFT   cut the drive and coast: nothing is in the way for a minute. Most of the time, away from the floor, this is it.
+//   WING    over the open floor, fast, nose first and against the spin: the lift turned upright and pulled, and on round the band on
+//           the wing, which it can do as long as anyone likes.
+//   STAND   over the floor: stop with it, on the drive swung down, and hover there. The height first, then the walls, then the rest.
+//   RISE    the same from any way up: the drive turned straight up by the shortest turn, and the swivel swung down as it stands on it.
+//   SETTLE  the same, and down onto it: a hover empties the tank at 16 kg/s, and a landing has to be over before that.
+//   HALT    to rest among the stars, at a place that nothing sweeps through as the Ring turns.
+//   AWAY    too fast to stop: the whole drive square to the way it goes, until it coasts clear.
+//
+// A docking at the port and a touchdown on the floor that the gear bears are contacts the core bears, and so are let happen. MIT.
+#include "deck_internal.h"
+#include "tv_internal.h"
+
+#include <cmath>
+#include <cstring>
+
+namespace oc {
+namespace {
+
+using namespace deck;
+
+enum { DRIFT = 0, STAND = 1, SETTLE = 2, HALT = 3, AWAY = 4, WING = 5, RISE = 6 };
+struct Way { int kind; V3 to; double turn; };
+
+// ---- chosen -----------------------------------------------------------------------------------------------------------
+
+const double NEAR_M = 8000;                 // m from the centre: here the Ring has the watch,
+const double COMING_S = 40;                 // and from as many seconds further out as the craft comes in at
+const double ROOM = 25;                     // m: a ball about the craft, whichever way it lies (22 m to its furthest point), and three over
+const double COAST_S = 60;                  // s a coasting craft is followed for
+const double STAND_M = 22;                  // m over the floor it climbs to before it stands
+const double WALL_M = 1.0, FLOOR_M = 0.5;   // m: how near it lets its own path come to what stands, and to the floor
+const double GAIN = 10;                     // 1/s: the rates after what is asked (guard.cpp's)
+const double QUICK = 1.6, STOPS = 0.65;     // rad/s: how fast it turns the craft at most; and the share of what each axis can do that it counts on to stop that
+const double WIDE = 45;                     // m: how much room about that ball it can tell
+const double LANES = OC_RING_LAND_M - 60;   // m from the middle within which it stands
+const double PITCH_MOST = 40 * D2R;         // how far it raises the nose over the floor to push up with the drive before that has swung down
+const int MOST = 900, MOST_DOWN = 4000;     // steps a recovery is followed for at most, and a landing
+const int TRIES = 4;                        // other ways tried when the one it has does not serve, a look: the next look goes on from there
+const int AGAIN = 5;                        // steps between the looks at a recovery as it is flown
+const int TRUST = 25;                       // steps of the pilot's own hands, as they are, that must be safe before they have the craft back
+
+double all(const State& s) { return s.prop > 0 ? T_MAX / (M_DRY + s.prop) : 0; }   // m/s2: the whole drive
+
+// ---- turning the craft ---------------------------------------------------------------------------------------------------
+
+// At these body rates, on everything it has: the bells, the fins, the small thrusters and the jets (tv.cpp), that mode on or not.
+void turnAt(State& s, const Local& L, V3 w) {
+    const V3 off = w - s.w;
+    tv::turn(s, L, V3{IXX * off.x, IYY * off.y, IZZ * off.z} * GAIN + cross(s.w, V3{IXX * s.w.x, IYY * s.w.y, IZZ * s.w.z}));
+}
+
+// What it can turn the craft with about each axis now, rad/s2 (tv.cpp, reachOf). It is little with the drive swung down, when the
+// bells turn it hardly at all: 0.34 in roll and 0.17 in pitch in a hover, against 1.6 in pitch with the whole drive aft. (Counting on
+// 0.7 for all, the first hover this flew swung from side to side until it fell.)
+V3 grips(const State& s, const Local& L) {
+    const double T = s.prop > 0 ? s.thr * T_MAX : 0, k = std::sin(tv::GIMBAL_MAX), fwd = std::cos(s.nozzle), down = tv::BELL_DOWN * std::sin(s.nozzle), kq = L.qbar * S_REF;
+    const V3 fins = surfaceGrip(L.alpha, L.beta, L.mach);
+    return {RCS_ANG[0] + ROLL_POST_ANG * s.thr + (tv::BELL_OUT * T * fwd * k + kq * SPAN * CL_CTRL * fins.x) / IXX,
+            RCS_ANG[1] + LIFT_JET_ANG * s.thr * std::sin(s.nozzle) + (tv::BELL_AFT * T * fwd * k + kq * CHORD * CM_CTRL * fins.y) / IYY,
+            RCS_ANG[2] + (tv::BELL_AFT * T * std::hypot(fwd, down) * k + kq * SPAN * CN_CTRL * fins.z) / IZZ};
+}
+double rateFor(double angle, double grip) { return std::copysign(std::fmin(QUICK, std::fmin(2.5 * std::fabs(angle), std::sqrt(2 * STOPS * grip * std::fabs(angle)))), angle); }
+
+// The rates that turn the craft by a turn, rad about each body axis.
+V3 ratesFor(const State& s, const Local& L, V3 turn) {
+    const V3 g = grips(s, L);
+    return {rateFor(turn.x, g.x), rateFor(turn.y, g.y), rateFor(turn.z, g.z)};
+}
+
+// The rates toward an attitude, the short way, body axes; and how far it is, rad.
+V3 toward(const State& s, const Local& L, Q want, double* angle) {
+    Q e = qmul(qconj(s.q), want);
+    if (e.w < 0) e = {-e.w, -e.x, -e.y, -e.z};
+    const V3 v{e.x, e.y, e.z};
+    const double n = norm(v);
+    *angle = 2 * std::atan2(n, e.w);
+    return n > 1e-9 ? ratesFor(s, L, v * (*angle / n)) : V3{0, 0, 0};
+}
+
+// ---- the recoveries -------------------------------------------------------------------------------------------------------
+
+// What stands under the craft over the floor, m: a terrace or a wall's top, with the wings' reach.
+double under(const State& s, const Over& o) {
+    const double c = std::fabs(o.c) + 12;
+    if (!ringOpen(s) || c < OC_RING_LAND_M || std::fabs(wrap(o.th - A0)) < BETA) return 0;
+    const int k = (int)((c - OC_RING_LAND_M) / OC_TERRACE_WIDE_M) + 1;
+    return k > OC_TERRACES ? OC_RING_FLOOR_M - OC_RING_RIM_M : k * OC_TERRACE_TALL_M;
+}
+
+// What is wanted of the drive over the floor, m/s2, ECI: to stop with it at STAND_M or over, or to go down onto it. The height
+// first; what is over goes to the rest. now: with what the small thrusters are to make up besides; high: how much of it is up.
+V3 wantedOver(const State& s, const Frame& f, const Over& o, bool down, V3* now, double* high) {
+    const double most = all(s), h = o.h - under(s, o);
+    const V3 up = fromRing(f, o.out * -1.0), tide = pull(s.r) - pull(f.c);
+    const double wh = down ? -clampd(0.45 * (h - H_CONTACT) + 0.3, 0.3, 8) : h < STAND_M ? clampd(0.6 * (STAND_M - h), 0, 8) : 0;
+    const double hdd = clampd(2.0 * (wh - o.hd), -5, 2 * most);
+    const double edge = std::fabs(o.c) - LANES, wc = edge > 0 ? -std::copysign(std::fmin(8.0, 0.3 * edge), o.c) : 0;
+    const double cdd = clampd(0.6 * (wc - o.cd), -8, 8), sdd = clampd(0.5 * -o.sd, -4, 4);
+    const Asked a = lessAir(s, forceFor(o, f, sdd, hdd, cdd, tide), f.y * o.psid);
+    *now = a.now;
+    *high = clampd(dot(a.drive, up), 0, most);
+    V3 side = a.drive - up * dot(a.drive, up);
+    const double room = std::sqrt(std::fmax(0.0, most * most - *high * *high)), asks = norm(side);
+    return up * *high + (asks > room ? side * (room / asks) : side);
+}
+
+// The throttle for that force with the drive where it points now, the height served first; no less than turn, while there is far to turn.
+double throttleFor(const State& s, V3 want, V3 up, double high, double angle, double turn) {
+    const double most = all(s);
+    if (most <= 0) return 0;
+    const V3 axis = rot(s.q, thrustAxis(s.nozzle));
+    double thr = dot(want, axis) / most;
+    if (dot(axis, up) > 0.2) thr = std::fmax(thr, high / (most * dot(axis, up)));
+    return clampd(std::fmax(thr, turn * clampd(angle / 0.5 - 0.2, 0, 1)), 0, 1);
+}
+void restOf(State& s, V3 now) {   // what the drive does not give of it, the small thrusters, as far as they go
+    const V3 rest = irot(s.q, now) - thrustAxis(s.nozzle) * (s.thr * all(s));
+    s.rcs = {clampd(rest.x, -RCS_ACC, RCS_ACC), clampd(rest.y, -RCS_ACC, RCS_ACC), clampd(rest.z, -RCS_ACC, RCS_ACC)};
+}
+
+// Over the floor: stopped with it and held up on the drive, swung down, the craft level. Down: and let down onto it.
+double stand(State& s, const Local& L, const Frame& f, const Over& o, const Way& w, double* throttle) {
+    const double h = o.h - under(s, o);
+    const bool down = w.kind == SETTLE;
+    const V3 up = fromRing(f, o.out * -1.0), spin = f.y * o.psid;
+    V3 now;
+    double high;
+    V3 side = wantedOver(s, f, o, down, &now, &high);
+    side = side - up * high;
+    // the nose the way it points over the floor, or would come down to
+    const V3 nose = rot(s.q, {1, 0, 0}), belly = rot(s.q, {0, 0, 1});
+    V3 x0 = nose - up * dot(nose, up);
+    if (norm(x0) < 0.15) { x0 = belly * (dot(nose, up) > 0 ? 1.0 : -1.0); x0 = x0 - up * dot(x0, up); }
+    x0 = unit(x0);
+    const V3 z0 = up * -1.0, y0 = cross(z0, x0);
+    // near the floor no more lean than leaves the tail, the wingtips and the wheels off it
+    const double back = std::fmax(-dot(side, x0), 0.0) / std::fmax(high, 1.0), over = std::fabs(dot(side, y0)) / std::fmax(high, 1.0);
+    const double reaches = std::fmax(17.8 * back + 1.3 * over, 14.0 * back + 9.0 * over), free = std::fmax(h - 1.05 - 1.5, 0.0);
+    if (reaches > free) side = side * (free / reaches);
+    const V3 want = up * high + side, lean = up * std::fmax(high, 0.4 * o.rho * o.psid * o.psid) + side;   // what the air carries it need not, but it stands to it no less upright
+    const V3 t = unit(lean);
+    V3 yb = y0 - t * dot(t, y0);
+    yb = norm(yb) > 1e-6 ? unit(yb) : y0;
+    V3 xb = unit(x0 - yb * dot(x0, yb)), zb = cross(xb, yb);
+    const double g = std::atan2(-dot(t, zb), dot(t, xb));      // how far over the nose the force lies
+    // pitched so that the drive, as its swivel stands now, pushes that way; as far as the tail leaves room for, and the nose
+    const double raise = std::fmin(L.qbar > 1500 ? 20 * D2R : PITCH_MOST, std::asin(clampd((h - 1.05 - 1.5) / 17.8, 0.0, 1.0))), lower = std::fmin(20 * D2R, std::asin(clampd((h - 2.0) / 18.0, 0.0, 1.0)));
+    const double pitch = clampd(g - s.nozzle, -lower, raise);
+    xb = rotateAbout(xb, yb, pitch);
+    zb = rotateAbout(zb, yb, pitch);
+    double angle;
+    const V3 rates = toward(s, L, fromAxes(xb, yb, zb), &angle);
+    s.nozzleCmd = NOZZLE_MAX;
+    *throttle = throttleFor(s, want, up, high, angle, w.turn);
+    turnAt(s, L, rates + irot(s.q, spin));
+    restOf(s, now);
+    if (down || h < 8) s.gear = 1;
+    s.brake = 0;
+    s.steer = 0;
+    return angle;
+}
+
+// The same from any way up. The drive's axis lies in the craft's plane of symmetry, so with that turned straight up, by the shortest
+// turn there is, the wings are level however it began; and as the swivel swings down the nose comes down with it to a hover. It
+// stands on its tail on the way, so it needs the room.
+double rise(State& s, const Local& L, const Frame& f, const Over& o, const Way& w, double* throttle) {
+    const V3 up = fromRing(f, o.out * -1.0), spin = f.y * o.psid;
+    V3 now;
+    double high;
+    const V3 want = wantedOver(s, f, o, false, &now, &high), t = irot(s.q, unit(up * std::fmax(high, 0.5 * all(s)) + (want - up * high))), axis = thrustAxis(s.nozzle);
+    const double angle = std::acos(clampd(dot(axis, t), -1, 1));
+    V3 about = cross(axis, t);
+    about = norm(about) > 1e-6 ? unit(about) : V3{0, 1, 0};
+    s.nozzleCmd = angle < 0.5 ? NOZZLE_MAX : s.nozzle;   // not before it is nearly there: the bells turn the craft hard only with the drive aft
+    turnAt(s, L, ratesFor(s, L, about * angle) + irot(s.q, spin) + (angle < 0.5 && s.nozzle < NOZZLE_MAX - 0.01 ? V3{0, -NOZZLE_RATE, 0} : V3{0, 0, 0}));
+    *throttle = throttleFor(s, want, up, high, angle, w.turn);
+    restOf(s, now);
+    s.brake = 0;
+    s.steer = 0;
+    return std::fmax(angle, NOZZLE_MAX - s.nozzle > 60 * D2R ? 1.0 : 0.0);   // on its tail it is not yet standing
+}
+
+// On its wing over the open floor: the lift turned the way that is wanted of it, up and a little toward the middle, no more of it than
+// the wing gives short of its stall; the drive aft, for the speed. Low it climbs, high it comes down into the air again.
+const double WING_ALPHA = 16 * D2R, WING_MS = 95;
+double wing(State& s, const Local& L, const Frame& f, const Over& o, const Way& w, double* throttle) {
+    const V3 up = fromRing(f, o.out * -1.0), go = rot(s.q, unit(L.vAirBody));   // through the air
+    const double h = o.h - under(s, o), wh = h < 14 ? 5 : clampd(0.25 * (28 - h), -2, 4);
+    const double lift = o.rho * o.psid * o.psid + clampd(1.6 * (wh - o.hd), -4, 18);
+    const double edge = std::fabs(o.c) - LANES + 80, wc = edge > 0 ? -std::copysign(std::fmin(6.0, 0.15 * edge), o.c) : 0;
+    V3 want = up * std::fmax(lift, 1.0) + f.y * clampd(0.5 * (wc - o.cd), -6, 6);
+    want = want - go * dot(want, go);
+    const double per = std::fmax(tv::wingsGive(s, L, 0.12) / 0.12, 5.0), alpha = clampd(norm(want) / per, 0.0, WING_ALPHA);
+    const V3 back = unit(want), side = cross(go, back) ;   // its back to the lift; the right wing where that leaves it
+    const V3 nose = go * std::cos(alpha) + back * std::sin(alpha), belly = go * std::sin(alpha) - back * std::cos(alpha);
+    double angle;
+    const V3 rates = toward(s, L, fromAxes(nose, side, belly), &angle);
+    turnAt(s, L, rates + irot(s.q, f.y * o.psid));
+    s.nozzleCmd = 0;
+    const double speed = L.tas, thr = 0.04 + 0.03 * (WING_MS - speed) + (norm(want) / per > WING_ALPHA ? 0.4 : 0);
+    *throttle = clampd(std::fmax(thr, angle > 0.3 ? w.turn : 0.0), 0, 1);
+    s.rcs = {0, 0, 0};
+    return angle;
+}
+
+// This acceleration, m/s2, ECI, in the open: the craft turned the shortest way that brings the drive onto it, and the swivel swung
+// the way that helps.
+void thrust(State& s, const Local& L, V3 a, double turn, double* throttle) {
+    const double most = all(s), m = norm(a);
+    const V3 b = irot(s.q, a);
+    s.nozzleCmd = s.nozzle;
+    if (m < 0.9 * RCS_ACC || most <= 0) {   // the small thrusters' own
+        s.rcs = {clampd(b.x, -RCS_ACC, RCS_ACC), clampd(b.y, -RCS_ACC, RCS_ACC), clampd(b.z, -RCS_ACC, RCS_ACC)};
+        *throttle = 0;
+        turnAt(s, L, {0, 0, 0});
+        return;
+    }
+    const V3 t = b * (1 / m), now = thrustAxis(s.nozzle);
+    const double angle = std::acos(clampd(dot(now, t), -1, 1));
+    V3 about = cross(now, t);
+    about = norm(about) > 1e-6 ? unit(about) : V3{0, 1, 0};
+    turnAt(s, L, ratesFor(s, L, about * angle));
+    if (std::hypot(t.x, t.z) > 0.3) s.nozzleCmd = clampd(std::atan2(-t.z, t.x), 0, NOZZLE_MAX);
+    double thr = angle < 1.2 ? m / most * std::cos(angle) : 0;
+    if (angle > 0.1) thr = std::fmax(thr, turn);
+    *throttle = clampd(thr, 0, 1);
+    const V3 rest = b - now * (s.thr * most);
+    s.rcs = {clampd(rest.x, -RCS_ACC, RCS_ACC), clampd(rest.y, -RCS_ACC, RCS_ACC), clampd(rest.z, -RCS_ACC, RCS_ACC)};
+}
+
+// To rest at a place among the stars: as fast toward it as it can stop from.
+void halt(State& s, const Local& L, const Frame& f, const Way& w, double* throttle) {
+    const V3 d = w.to - (s.r - f.c), u = s.v - f.vc, tide = pull(s.r) - pull(f.c);
+    const double dist = norm(d), in = dist > 1e-6 ? std::fmin(std::sqrt(2 * 0.5 * std::fmax(all(s), RCS_ACC) * dist), 0.6 * dist) / dist : 0;
+    V3 a = (d * in - u) * 1.2 - tide;
+    const double m = norm(a), most = std::fmax(all(s) * 0.95, RCS_ACC);
+    if (m > most) a = a * (most / m);
+    thrust(s, L, a, w.turn, throttle);
+}
+
+// A step of a way: the commands; and how far the craft lies from the attitude it wants, rad.
+double fly(State& s, const Local& L, const Frame& f, const Over& o, const Way& w, double* throttle) {
+    switch (w.kind) {
+        case STAND: case SETTLE: return stand(s, L, f, o, w, throttle);
+        case WING: return wing(s, L, f, o, w, throttle);
+        case RISE: return rise(s, L, f, o, w, throttle);
+        case HALT: halt(s, L, f, w, throttle); break;
+        case AWAY: thrust(s, L, w.to * all(s), w.turn, throttle); break;
+        default: turnAt(s, L, {0, 0, 0}); *throttle = 0; s.nozzleCmd = s.nozzle; break;   // coast, turning no more
+    }
+    return 0;
+}
+
+// ---- looking ahead ----------------------------------------------------------------------------------------------------------
+
+bool overBand(const State& s, const Over& o) {   // over the floor, under the walls' tops; roofed, over the deck's sector
+    return std::fabs(o.c) < W2 && o.h < R - OC_RING_RIM_M && o.h > -5 && (ringOpen(s) || std::fabs(wrap(o.th - A0)) < BETA);
+}
+
+// What a craft left to itself meets first within COAST_S, from this place at this velocity (from the Ring's centre, ECI): an
+// OC_DOCK_HIT_*, or 0: it is out of the Ring's reach by then, or in it still and clear of all that turns.
+int meets(const State& s, const Frame& f, V3 p, V3 u) {
+    const bool open = ringOpen(s);
+    const double t = timeOf(s), PIECE = 14;   // m, of the ball's 25 to each side
+    const V3 a = toRing(f, pull(s.r) - pull(f.c)), p0 = toRing(f, p), u0 = toRing(f, u);   // in the Ring's axes as they stand now, which are left standing
+    double x = 0;
+    int last = OC_DOCK_HIT_NONE;
+    for (int i = 0; i < 2000 && x < COAST_S; ++i) {
+        const V3 q = p0 + u0 * x + a * (x * x / 2), v = u0 + a * x;
+        const double rho = std::hypot(q.x, q.z), rr = dot(q, q), speed = norm(v);
+        if (rr > 5200.0 * 5200.0 && dot(q, v) >= 0) return OC_DOCK_HIT_NONE;
+        const double free = dockSwept(rho, q.y, open) - ROOM;
+        if (free > 0) { x += std::fmax(free / std::fmax(speed, 0.5), 0.05); last = OC_DOCK_HIT_NONE; continue; }
+        if (open && rho > OC_RING_FLOOR_M - OC_AIR_TOP_M - ROOM && std::fabs(q.y) < W2) return OC_DOCK_HIT_DECK;   // into the air, which goes round with the floor
+        const double c = std::cos(W * x), k = std::sin(W * x);   // the Ring turned on by then
+        last = dockSolidAt(s, t + x, {q.x * c - q.z * k, q.y, q.x * k + q.z * c}, ROOM);
+        if (last) return last;
+        last = OC_DOCK_HIT_SPOKE;   // between what goes round: not to stay there
+        x += PIECE / (speed + W * rho + 1);
+    }
+    return last;
+}
+int coasts(const State& s, const Frame& f) {   // the same, the drive cut now: it dies away over TAU_LEAD
+    const V3 left = rot(s.q, thrustAxis(s.nozzle)) * (all(s) * s.thr * TAU_LEAD);
+    return meets(s, f, s.r - f.c - left * TAU_LEAD, s.v - f.vc + left);
+}
+
+// The propellant a landing from here takes, kg: the weight held up for as long as the way down lasts, and the stop.
+double toLand(const State& s, const Over& o) {
+    const double weight = o.rho * W * W, time = 10 + std::fmax(0.0, o.h - 15) / 8 + 4;
+    return (M_DRY + s.prop) * (weight * time * 1.3 + std::fabs(o.us) + std::fabs(o.cd)) / (ISP * G0) + 30;
+}
+
+struct Look { bool safe; double low, room; int off; int steps; };   // low: the least height of any part of it over the floor; room: how clear the ball about it stays of the rest, WIDE at most
+
+// Whether the craft flies over the floor on its wing, against the spin, where it is light, with the swivel no further down than this.
+bool winging(const State& s, const Local& L, const Over& o, double swivel) {
+    return L.inRing && L.qbar > 2500 && o.us < -60 && std::fabs(L.beta) < 0.2 && L.alpha > 0 && L.alpha < 0.3 && dot(rot(s.q, {0, 0, 1}), fromRing(frameAt(timeOf(s)), o.out)) > 0.8 && s.nozzle < swivel;
+}
+
+// Whether the recovery is over: STAND and RISE, the craft lying as its law wants it (askew, rad, how far it does not), not sinking,
+// with the drive for its weight, clear to the sides: what is left is only to go on. Stopping, it may lean a long way: against the
+// spin it weighs little, and nearly all of the drive is for that.
+bool stands(const State& s, const Frame& f, const Over& o, double askew) {
+    const double weight = o.rho * o.psid * o.psid;
+    if (askew > 0.2 || o.hd < -0.4 || o.hd > 25 || norm(s.w - irot(s.q, f.y * o.psid)) > 0.3) return false;
+    if (weight > 0.85 * all(s)) return false;
+    if (s.thr * all(s) * dot(rot(s.q, thrustAxis(s.nozzle)), fromRing(f, o.out * -1.0)) < 0.7 * weight - 1) return false;
+    if (std::fabs(o.c + 2.5 * o.cd) > OC_RING_LAND_M - 25 || std::fabs(o.cd) > 6) return false;
+    const double top = o.h + (o.hd > 0 ? o.hd * o.hd / (2 * std::fmax(o.rho * o.psid * o.psid, 0.5)) : 0);   // where it stops going up
+    if (o.hd > 12 && top > R - OC_YOKE_R1_M - ROOM) return false;
+    if (ringOpen(s) && top > R - OC_YOKE_R1_M - ROOM) {   // among the yokes: none within the way it takes to stop
+        const double step = 2 * PI / OC_RING_SPOKES, stop = o.us * std::fabs(o.us) / 6 + o.us;
+        const double a = o.th / step, b = (o.th + stop / o.rho) / step, half = (OC_YOKE_HALF_M + ROOM) / o.rho / step;
+        if (std::floor(std::fmax(a, b) + half) != std::floor(std::fmin(a, b) - half)) return false;
+    }
+    return s.prop > toLand(s, o);
+}
+
+// Or WING, flying level on the wing, or up a little, with lift to spare and clear to the sides: it can go on round so.
+bool cruises(const State& s, const Local& L, const Over& o) {
+    return winging(s, L, o, PI) && L.alpha < 0.21 && o.hd > -1.5 && o.hd < 12 && o.h - under(s, o) > 12 && o.h < 46 && norm(s.w) < 0.3 && std::fabs(o.c + 4 * o.cd) < OC_RING_LAND_M - 40;
+}
+
+// The lowest of the craft's points over what stands under it, m: its wheels apart.
+double lowest(const State& s, const Frame& f, const Over& o) {
+    const V3 down = irot(s.q, fromRing(f, o.out));
+    const V3 at[] = {{18, 0, 0}, {15.5, 0, 0.5}, {10.6, 0, -1.7}, {9, 0, 1.25}, {-12, 0, 1.25}, {-2, 0, -2.1}, {-17.8, -1.3, 1.05}, {-17.8, 1.3, 1.05}, {-14, -9, 0.6}, {-14, 9, 0.6}, {-14.6, -3.9, -5.1}, {-14.6, 3.9, -5.1}};
+    double low = 1e9;
+    for (const V3& p : at) low = std::fmin(low, o.h - dot(p, down));
+    return low;
+}
+
+// The flight a stride of n steps on, the commands as they are: the core's own step for one; for more, one step of its integrator as
+// long as those, with the drive's mean over it.
+void stride(State& s, double throttle, int n) {
+    if (n == 1) { driveFollows(s, throttle); integrate(s); ++s.n; return; }
+    double thr = 0, nozzle = 0;
+    for (int i = 0; i < n; ++i) { driveFollows(s, throttle); thr += s.thr / n; nozzle += s.nozzle / n; }
+    const double thrThen = s.thr, nozzleThen = s.nozzle;
+    s.thr = thr;
+    s.nozzle = nozzle;
+    rk4(s, n * OC_DT, timeOf(s));
+    s.thr = thrThen;
+    s.nozzle = nozzleThen;
+    s.n += n;
+}
+
+// The recovery flown from here, on a copy, to where it is over or strikes something. fresh: the state has just been stepped, and
+// its contacts are still to be judged. bare: how near the floor the craft was already: lower than FLOOR_M it is only kept from
+// going lower.
+Look ahead(State s, const Way& w, bool fresh, double bare) {
+    Look l{false, 1e9, WIDE, OC_DOCK_HIT_NONE, 0};
+    const double keepFloor = clampd(bare, 0.05, FLOOR_M);
+    double keepWall = WALL_M, askew = 1;
+    const int most = w.kind == SETTLE ? MOST_DOWN : MOST;
+    for (int i = 0, n = 1; i <= most; i += n) {
+        l.steps = i;
+        const Frame f = frameAt(timeOf(s));
+        const Over o = overOf(s.r, s.v, f);
+        const bool band = overBand(s, o);
+        if (i > 0 || fresh) {
+            const double low = band && o.h < 100 ? lowest(s, f, o) : band ? o.h - 20 : 1e9;
+            if (band && o.h < 28) {
+                deckAfterStep(s);
+                if (s.crashed) { l.off = OC_DOCK_HIT_DECK; l.low = std::fmin(l.low, 0.0); return l; }
+            }
+            l.low = std::fmin(l.low, low);
+            if (low < keepFloor) { l.off = OC_DOCK_HIT_DECK; return l; }
+        }
+        const double t = timeOf(s);
+        while (l.room > 0 && dockSolidAt(s, t, o.p, ROOM + l.room)) l.room = l.room > 4 ? l.room * 0.6 : 0;
+        if (l.room <= 0) {
+            if (i == 0) while (keepWall > 0.01 && dockWithin(s, keepWall)) keepWall *= 0.5;   // and nearer than that to a wall, no nearer
+            if (const int what = dockWithin(s, keepWall)) { l.off = what; l.low = std::fmin(l.low, 0.0); return l; }
+        }
+        const Local L = localOf(s);
+        if (w.kind == STAND || w.kind == RISE ? stands(s, f, o, askew) : w.kind == WING ? cruises(s, L, o) : w.kind == SETTLE ? s.deck.onDeck && norm(o.u) < 1 && s.thr < 0.05
+            : (i % 12 == 0 && coasts(s, f) == OC_DOCK_HIT_NONE) || (w.kind == HALT && norm(s.v - f.vc) < 0.05 && dockRests(s) > 0.5)) { l.safe = true; return l; }
+        if (w.kind == DRIFT) { l.off = coasts(s, f); return l; }   // it does nothing: what it meets it meets
+        double throttle = 0;
+        s.rcs = {0, 0, 0};
+        s.nozzleCmd = 0;
+        askew = fly(s, L, f, o, w, &throttle);
+        if (o.h > 8) s.deck.near = 0;   // the legs are far from the floor: no need to step finely for them
+        n = band && o.h < 60 && std::fabs(o.c) < W2 ? 1 : 3;
+        stride(s, throttle, n);
+    }
+    return l;
+}
+double bareOf(const State& s) {   // how near the floor the craft's lowest point is, its wheels apart; far, where there is none under it
+    const Frame f = frameAt(timeOf(s));
+    const Over o = overOf(s.r, s.v, f);
+    return overBand(s, o) && o.h < 60 ? lowest(s, f, o) : 1e9;
+}
+
+
+// ---- the ways there are ------------------------------------------------------------------------------------------------------
+
+// A place to rest that nothing sweeps through, from where the craft would come to a stop: dir 0 there itself, 1 and 2 along the
+// axis either way, 3 toward it, 4 away from it. False if there is none within reach that way.
+bool refuge(const State& s, const Frame& f, int dir, V3* to) {
+    const V3 p = s.r - f.c, u = s.v - f.vc;
+    const double speed = norm(u);
+    const V3 stop = p + u * (speed > 2 ? 1.5 : 0.2) + u * (speed / std::fmax(all(s), RCS_ACC));   // at half the drive
+    const double y = dot(stop, ring.axis);
+    V3 out = stop - ring.axis * y;
+    const double rho = norm(out);
+    out = rho > 1 ? out * (1 / rho) : f.x;
+    if (dir == 0) { *to = stop; return dockSwept(rho, y, ringOpen(s)) > ROOM; }
+    for (double d = 15; d < 1200; d += 15) {
+        const double yy = y + (dir == 1 ? d : dir == 2 ? -d : 0), r = rho + (dir == 4 ? d : dir == 3 ? -d : 0);
+        if (r < 0) return false;
+        if (dockSwept(r, yy, ringOpen(s)) > ROOM + 10) { *to = ring.axis * yy + out * r; return true; }
+    }
+    return false;
+}
+
+const int WAYS = 26;
+int waysFrom(const State& s, const Frame& f, const Over& o, Way* w) {
+    int n = 0;
+    const bool band = overBand(s, o) && std::fabs(o.us) < 260, dry = band && s.prop < 1.3 * toLand(s, o);
+    if (dry) w[n++] = {SETTLE, {0, 0, 0}, 0.35};
+    if (band && ringOpen(s) && o.us < -55 && o.h < 90) w[n++] = {WING, {0, 0, 0}, 0.35};
+    if (band) { w[n++] = {STAND, {0, 0, 0}, 0.35}; w[n++] = {RISE, {0, 0, 0}, 1.0}; w[n++] = {RISE, {0, 0, 0}, 0.35}; w[n++] = {STAND, {0, 0, 0}, 0.0}; }
+    for (int dir = 0; dir < 5; ++dir) { V3 to; if (refuge(s, f, dir, &to)) { w[n++] = {HALT, to, 0.35}; w[n++] = {HALT, to, 1.0}; } }
+    const V3 u = s.v - f.vc;
+    if (norm(u) > 30) {
+        const V3 on = unit(u);
+        V3 a = cross(on, ring.axis);
+        a = norm(a) > 0.1 ? unit(a) : unit(cross(on, f.x));
+        const V3 b = cross(on, a);
+        for (int i = 0; i < 8; ++i) w[n++] = {AWAY, a * std::cos(i * PI / 4) + b * std::sin(i * PI / 4), 1.0};
+    }
+    if (band && !dry) w[n++] = {SETTLE, {0, 0, 0}, 0.35};
+    return n;
+}
+
+Way kept(const RingGuardState& r) { return {r.kind, V3{r.to[0], r.to[1], r.to[2]}, r.turn}; }
+void keep(RingGuardState& r, const Way& w) { r.kind = w.kind; r.to[0] = w.to.x; r.to[1] = w.to.y; r.to[2] = w.to.z; r.turn = w.turn; }
+
+// The way that serves from a state: the one kept, or to coast, or one of the others, TRIES of them a look, in turn; the one that
+// strikes last, if none does.
+bool findWay(const State& s, bool fresh, double bare, int tries, int* turn, Way* way, Look* look) {
+    const Way had = *way;
+    Look best = ahead(s, had, fresh, bare);
+    if (best.safe) { *look = best; *turn = 0; return true; }
+    const auto better = [&](const Way& w) {
+        const Look l = ahead(s, w, fresh, bare);
+        if (l.safe || l.steps > best.steps) { best = l; *way = w; }
+        return l.safe;
+    };
+    bool good = had.kind != DRIFT && better({DRIFT, {0, 0, 0}, 0});
+    if (!good) {
+        Way list[WAYS];
+        const Frame f = frameAt(timeOf(s));
+        const int n = waysFrom(s, f, overOf(s.r, s.v, f), list);
+        for (int i = 0; i < tries && i < n && !good; ++i) good = better(list[(*turn)++ % n]);
+    }
+    *look = best;
+    return good;
+}
+
+// How many steps the pilot may be left alone for: what the hands can use up meanwhile is less than there is to spare. Over the
+// floor by the clearance the recovery kept; in the open by how far the nearest of the Ring is.
+int leftAlone(const State& s, const Frame& f, const Over& o, const Way& w, const Look& l) {
+    if (w.kind == DRIFT) {
+        double near = 1500;
+        if (overBand(s, o)) near = std::fmin(near, o.h - (ringOpen(s) ? OC_AIR_TOP_M : 0));
+        const double t = timeOf(s);
+        for (double r = 1000; r > 40; r *= 0.6) if (near > r && dockSolidAt(s, t, o.p, r)) near = r * 0.6;
+        return (int)clampd((near - 30) / 100 / OC_DT, 0, 40);
+    }
+    const bool floor = w.kind == STAND || w.kind == SETTLE || w.kind == WING || w.kind == RISE;
+    return (int)clampd(std::fmin(l.room / (floor ? 100 : 250), floor ? (l.low - FLOOR_M - 1) / 90 : 1) / OC_DT, 0, 8);
+}
+
+// ---- who flies ------------------------------------------------------------------------------------------------------------------
+
+void handBack(State& s, const Local& L) {
+    GuardState& k = s.guard;
+    k.flying = 0;
+    k.doing = OC_GUARD_DO_NONE;
+    k.since = s.n;
+    k.next = 0;
+    k.hopeless = 0;
+    s.ringGuard.steady = 0;
+    if (!s.tv.on || s.autoMode != OC_AUTO_OFF) tvYield(s, OC_TV_NO_NONE);
+    s.thetaT = L.pitch;
+    s.phiT = L.roll;
+    s.atmoLaw = 0;
+    s.holdValid = 0;
+}
+
+// The mode the pilot comes back to: over the floor, off the wing, the deck's hold, which stands there with no hand on it.
+void leaveIn(State& s, bool band, bool wing) {
+    if (band && !wing && !s.tv.on && s.sas != OC_SAS_DECK) { s.sas = OC_SAS_DECK; s.holdValid = 0; }
+    if (s.sas == OC_SAS_DECK) s.deck.armed = 0;
+}
+
+int doingOf(const Way& w) { return w.kind == WING ? OC_GUARD_DO_PULL : w.kind == STAND || w.kind == RISE ? OC_GUARD_DO_HOVER : w.kind == SETTLE ? OC_GUARD_DO_FLARE : w.kind == HALT ? OC_GUARD_DO_BRAKE : OC_GUARD_DO_AWAY; }
+
+// A step of the recovery; and whether it is over, and the pilot can have the craft back.
+bool flyOn(State& s, const Local& L, double* throttle) {
+    GuardState& k = s.guard;
+    RingGuardState& r = s.ringGuard;
+    const Frame f = frameAt(timeOf(s));
+    const Over o = overOf(s.r, s.v, f);
+    Way w = kept(r);
+    if ((s.n - k.since) % AGAIN == AGAIN - 1) {
+        Look l;
+        const bool good = findWay(s, false, bareOf(s), TRIES, &r.looked, &w, &l);
+        k.hopeless = !good;
+        k.low = std::fmin(l.low, 999);
+        keep(r, w);
+        if (l.off) r.off = l.off;
+        // over, and safe in the pilot's hands as they are for half a second?
+        const bool band = overBand(s, o), wing = winging(s, L, o, 45 * D2R);
+        const bool over = good && (w.kind == STAND || w.kind == RISE ? stands(s, f, o, r.askew) : w.kind == WING ? cruises(s, L, o) : w.kind == SETTLE ? false : coasts(s, f) == OC_DOCK_HIT_NONE || dockRests(s) > 0.5);
+        if (over) {
+            State then = s;
+            handBack(then, L);
+            leaveIn(then, band, wing);
+            for (int i = 0; i < TRUST; ++i) {
+                double power = 0;
+                const Local M = localOf(then);
+                then.rcs = {0, 0, 0};
+                then.nozzleCmd = 0;
+                whoFlies(then, M, &power);
+                driveFollows(then, power);
+                integrate(then);
+                ++then.n;
+            }
+            Way next = w;
+            Look m;
+            if (findWay(then, true, bareOf(s), 1, &r.looked, &next, &m)) { keep(r, next); handBack(s, L); leaveIn(s, band, wing); return true; }
+        }
+        if (w.kind == SETTLE && s.deck.onDeck && norm(o.u) < 0.5) { handBack(s, L); leaveIn(s, true, false); return true; }
+    }
+    k.doing = doingOf(w);
+    s.gear = s.gear || o.h < 8 ? s.gear : s.gear;
+    r.askew = fly(s, L, f, o, w, throttle);
+    k.load = std::fmax(k.load, s.thr * all(s) / G0);
+    return false;
+}
+
+}   // namespace
+
+bool ringGuardHas(const State& s) {
+    if (!ring.valid) return false;
+    const double t = timeOf(s);
+    const V3 p = s.r - ringPos(t), u = s.v - ringVel(t);
+    const double d = norm(p);
+    return d < NEAR_M || d < NEAR_M + COMING_S * std::fmax(0.0, -dot(p, u) / d);
+}
+
+void ringGuardPilot(State& s, const Local& L, double* throttle) {
+    GuardState& k = s.guard;
+    RingGuardState& r = s.ringGuard;
+    const bool called = s.autoMode != OC_AUTO_OFF;
+    k.silent = s.crashed || s.dock.held ? OC_GUARD_NO_WRECK : called ? OC_GUARD_NO_CREW : OC_GUARD_NO_NONE;
+    if (k.silent) {
+        if (k.flying) handBack(s, L);
+        k.minds = 0;
+        k.next = 0;
+        if (called && s.tv.flying) { if (tvBack(s, L, throttle)) return; takesUpAfresh(s, L); }
+        whoFlies(s, L, throttle);
+        return;
+    }
+    k.minds = 1;
+    if (k.flying && !flyOn(s, L, throttle)) return;
+    s.rcs = {0, 0, 0};
+    s.nozzleCmd = 0;
+    *throttle = 0;
+    if (s.n < k.next) { whoFlies(s, L, throttle); return; }
+    const State was = s;
+    whoFlies(s, L, throttle);
+    if (s.deck.onDeck && s.gear && *throttle == 0) {   // on the deck and staying there
+        const Over o = overOf(s.r, s.v, frameAt(timeOf(s)));
+        if (norm(o.u) < 0.5) { k.silent = OC_GUARD_NO_GROUND; k.low = 0; return; }
+    }
+    State then = s;
+    driveFollows(then, *throttle);
+    integrate(then);
+    ++then.n;
+    Way w = kept(r);
+    Look l;
+    if (findWay(then, true, bareOf(was), TRIES, &r.looked, &w, &l)) {
+        keep(r, w);
+        const Frame f = frameAt(timeOf(then));
+        k.next = s.n + 1 + leftAlone(then, f, overOf(then.r, then.v, f), w, l);
+        k.low = std::fmin(l.low, 999);
+        k.keep = FLOOR_M;
+        k.hopeless = 0;
+        r.lows = l.low;
+        r.at = s.n;
+        return;
+    }
+    // That step is the one too many. The recovery from here, found a step ago, instead.
+    r.off = l.off;
+    s = was;
+    w = kept(r);
+    k.hopeless = !findWay(s, false, bareOf(s), WAYS, &r.looked, &w, &l);
+    keep(r, w);
+    k.low = std::fmin(l.low, 999);
+    k.flying = 1;
+    ++k.saves;
+    k.since = s.n;
+    k.load = 0;
+    r.steady = 0;
+    r.askew = 1;
+    flyOn(s, L, throttle);
+}
+
+void ringGuardWriteOut(const State& s, double* out) {
+    const GuardState& k = s.guard;
+    out[OC_GUARD_FLYING] = k.flying;
+    out[OC_GUARD_DOING] = k.doing;
+    out[OC_GUARD_SILENT] = k.silent;
+    out[OC_GUARD_LOW_M] = k.low;
+    out[OC_GUARD_KEEP_M] = k.keep;
+    out[OC_GUARD_LOAD] = k.load;
+    out[OC_GUARD_SAVES] = k.saves;
+    out[OC_GUARD_SINCE] = (s.n - k.since) * OC_DT;
+    out[OC_GUARD_HOPELESS] = k.hopeless;
+    out[OC_GUARD_LEFT] = k.flying ? 0 : OC_GUARD_LEFT_MOST;
+    out[OC_GUARD_CLOSE] = k.flying;
+    out[OC_GUARD_WAY_U] = 1;
+    out[OC_GUARD_OFF] = k.flying ? s.ringGuard.off : 0;
+}
+
+void ringGuardHash(const State& s, unsigned& h) {
+    const RingGuardState& r = s.ringGuard;
+    const double v[] = {(double)r.kind, r.to[0], r.to[1], r.to[2], r.turn, (double)r.off, (double)r.steady, (double)r.looked, r.askew, r.lows, (double)r.at};
+    hashDoubles(h, v, sizeof v / sizeof v[0]);
+}
+
+// for tests: a way flown from here for so many steps, or until it is over: how many it took, or -1 if it struck something
+int ringGuardTry(State& s, int kind, V3 to, double turn, int steps, bool on) {
+    const Way w{kind, to, turn};
+    for (int i = 0; i < steps; ++i) {
+        const Frame f = frameAt(timeOf(s));
+        const Over o = overOf(s.r, s.v, f);
+        const Local L = localOf(s);
+        if (!on && (kind == STAND || kind == RISE ? stands(s, f, o, s.ringGuard.askew) : kind == WING ? cruises(s, L, o) : i % 10 == 0 && coasts(s, f) == 0)) return i;
+        double throttle = 0;
+        s.rcs = {0, 0, 0};
+        s.nozzleCmd = 0;
+        s.ringGuard.askew = fly(s, L, f, o, w, &throttle);
+        driveFollows(s, throttle);
+        integrate(s);
+        ++s.n;
+        dockAfterStep(s);
+        deckAfterStep(s);
+        if (s.crashed) return -1;
+    }
+    return on ? 0 : -2;
+}
+
+// for tests: whether a recovery serves from here, and which
+int ringGuardLook(const State& s, double* low, int* off, int* steps) {
+    Way w = kept(s.ringGuard);
+    Look l;
+    int turn = 0;
+    const bool good = findWay(s, false, bareOf(s), WAYS, &turn, &w, &l);
+    if (low) *low = l.low;
+    if (off) *off = l.off;
+    if (steps) *steps = l.steps;
+    return good ? w.kind + 1 : 0;
+}
+
+}   // namespace oc
