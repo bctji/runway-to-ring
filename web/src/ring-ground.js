@@ -43,6 +43,47 @@ export const LAND_REACH = /* glsl */ `
   }
 `;
 
+// What is seen of the band from across it or through it, blurred by as much as one look takes in: for the water's mirror, and
+// for the windows in the rim walls. After RING_LIGHT and PLAN, with uColour the land's colour.
+export const SEEN = /* glsl */ `
+  // the Earth, 136 degrees wide, or the dark, a way d out of the wheel
+  vec3 spaceSeen(vec3 d, float rough) {
+    float c = dot(d, uEarth);
+    return uEarthLight * vec3(0.55, 0.75, 1.0) * 1.3 * smoothstep(0.34 - rough, 0.42 + rough, c);
+  }
+  // A rim wall at (s, h), side which: by day its arches and its blocks in the Sun or out of it, by night their windows;
+  // spread the metres of it one look takes in, over which its lights are spread as well.
+  vec3 wallSeen(float s, float h, float side, vec3 at, float spread) {
+    vec4 k = textureLod(uSkyline, vec2(s / ${f(ROUND)}, 0.5), clamp(log2(spread / 15.0), 0.0, 4.0));
+    vec2 sky = side > 0.0 ? k.ba : k.rg;
+    float x = abs(fract(s / ${f(ROUND / 360)}) - 0.5) * ${f(ROUND / 360)}, e = 2.0 + spread, up_ = smoothstep(66.0 - e, 66.0 + e, h) * (1.0 - smoothstep(300.0 - e, 322.0 + e, h));
+    float arch_ = up_ * mix(1.0 - smoothstep(35.5 - min(e, 35.0), 35.5 + e, x), 0.8, smoothstep(12.0, 40.0, spread));
+    float block = 1.0 - smoothstep(sky.x * 400.0 - e, sky.x * 400.0 + e, h);
+    vec3 stone = mix(vec3(0.55, 0.51, 0.43), vec3(0.2, 0.215, 0.225), arch_);
+    stone = mix(stone, vec3(0.44, 0.42, 0.37), block * step(52.0, h));
+    stone = mix(vec3(0.07, 0.12, 0.04), stone, smoothstep(22.0 - 0.5 * e, 34.0 + 0.5 * e, h));                    // the terraces
+    vec3 seen = stone * (uSunLight * max(-side * uSun.y, 0.0) * wallReach(at, EDGE, 8.0) + fillLight(at, vec3(0.0, -side, 0.0)));
+    return seen + (uGlow * 2.1 * wallGlow(s, h, side, clamp(log2(spread / 15.0), 0.0, 4.0)) + vec3(0.5, 0.36, 0.21) * 16.0 / (16.0 + spread) * (1.0 - smoothstep(2.0, 18.0 + spread, abs(h - 44.0)))) * dusk(dot(upAt(at), uSun));
+  }
+  // The land at g, by the maps: in the Sun or out of it, and by night under its lamps.
+  vec3 landSeen(vec3 g, float spread) {
+    vec3 up = upAt(g);
+    vec4 c = textureLod(uColour, planUv(vec2(atan(g.x, g.z) * RF, clamp(g.y, -EDGE, EDGE))), clamp(log2(spread / 3.8), 0.0, 7.0));
+    float sunUp = dot(up, uSun);
+    return c.rgb * (uSunLight * max(sunUp, 0.0) * wallReach(g, EDGE, 10.0) + uSunLight * 0.07 * smoothstep(-0.06, 0.34, sunUp) + uLamp * 1.1) + uGlow * c.a * (0.25 + c.rgb) * dusk(sunUp);
+  }
+  // What a look finds in the valley that comes in at p, on the inner face of one rim wall, along d: its floor, the wall across,
+  // or over that the dark. far: m the look has come before that; cone: how much it widens for each metre.
+  vec3 valleySeen(vec3 p, vec3 d, float far, float cone) {
+    float side = d.y < 0.0 ? -1.0 : 1.0, tw = (EDGE - side * p.y) / max(abs(d.y), 1e-3);
+    float A = max(dot(d.xz, d.xz), 1e-6), B = dot(p.xz, d.xz), C = dot(p.xz, p.xz) - RF * RF, tf = (-B + sqrt(max(B * B - A * C, 0.0))) / A;
+    if (tf < tw) return landSeen(p + tf * d, max((far + tf) * cone, 1.0));
+    vec3 q = p + tw * d;
+    float h = RF - length(q.xz), s = max((far + tw) * cone, 1.0);
+    return mix(wallSeen(atan(q.x, q.z) * RF, clamp(h, 0.0, 380.0), side, q, s), spaceSeen(d, 0.02), smoothstep(380.0 - s, 380.0 + s, h));
+  }
+`;
+
 // The craft's own shadow on the land and the deck. After RING_LIGHT.
 export const CRAFT_REACH = /* glsl */ `
   uniform vec3 uCraft;         // where the craft is, and its nose and right wing, in the Ring's frame
@@ -98,6 +139,7 @@ const FRAGMENT = /* glsl */ `
   ${RING_LIGHT}
   ${MIST}
   ${LAND_REACH}
+  ${SEEN}
   uniform sampler2D uDetail;
   ${CRAFT_REACH}
   varying vec2 vPlan;
@@ -128,21 +170,6 @@ const FRAGMENT = /* glsl */ `
     }
     float r = sqrt(best);
     return vec4(-at * 1.5, smoothstep(0.35, 0.8, r), hash12(who + 3.0));
-  }
-
-  // What a ray that leaves the water sees of a rim wall at (s, h), side which: by day its arches and its blocks in the Sun or
-  // out of it, by night their windows; spread the metres of it one look takes in.
-  vec3 wallSeen(float s, float h, float side, vec3 at, float spread) {
-    vec4 k = textureLod(uSkyline, vec2(s / ${f(ROUND)}, 0.5), clamp(log2(spread / 15.0), 0.0, 4.0));
-    vec2 sky = side > 0.0 ? k.ba : k.rg;
-    float x = abs(fract(s / ${f(ROUND / 360)}) - 0.5) * ${f(ROUND / 360)}, e = 2.0 + spread, up_ = smoothstep(66.0 - e, 66.0 + e, h) * (1.0 - smoothstep(300.0 - e, 322.0 + e, h));
-    float arch_ = up_ * mix(1.0 - smoothstep(35.5 - min(e, 35.0), 35.5 + e, x), 0.8, smoothstep(12.0, 40.0, spread));
-    float block = 1.0 - smoothstep(sky.x * 400.0 - e, sky.x * 400.0 + e, h);
-    vec3 stone = mix(vec3(0.55, 0.51, 0.43), vec3(0.2, 0.215, 0.225), arch_);
-    stone = mix(stone, vec3(0.44, 0.42, 0.37), block * step(52.0, h));
-    stone = mix(vec3(0.07, 0.12, 0.04), stone, smoothstep(22.0 - 0.5 * e, 34.0 + 0.5 * e, h));                    // the terraces
-    vec3 seen = stone * (uSunLight * max(-side * uSun.y, 0.0) * wallReach(at, EDGE, 8.0) + fillLight(at, vec3(0.0, -side, 0.0)));
-    return seen + (uGlow * 2.1 * wallGlow(s, h, side, clamp(log2(spread / 15.0), 0.0, 4.0)) + vec3(0.5, 0.36, 0.21) * (1.0 - smoothstep(2.0, 18.0 + spread, abs(h - 44.0)))) * dusk(dot(upAt(at), uSun));
   }
 
   // Water at p, d metres from its shore: its own colour lit through it, and what it mirrors: the walls, the other side
@@ -190,8 +217,7 @@ const FRAGMENT = /* glsl */ `
     vec3 light = body * (uSunLight * max(dot(up, uSun), 0.0) * vis + fill + 0.4 * glow);
     vec3 r = reflect(-v, n);
     r = normalize(r + up * max(0.0, 0.02 - dot(r, up)));
-    // over the wall, the Earth, 136 degrees wide
-    vec3 seen = uEarthLight * vec3(0.55, 0.75, 1.0) * 1.3 * smoothstep(0.34 - rough, 0.42 + rough, dot(r, uEarth));
+    vec3 seen = spaceSeen(r, rough);
   #if TIER > 0
     if (fres > 0.03) {
       // where the look meets the wall's plane, and how high over the floor it is there: over the wall, on it, or past the far side of the band first
@@ -201,9 +227,7 @@ const FRAGMENT = /* glsl */ `
       float land_ = 1.0 - smoothstep(-s, s, hr), wall_ = (1.0 - land_) * (1.0 - smoothstep(380.0 - s, 380.0 + s, hr));
       if (land_ > 0.0) {
         float rr = max(dot(r.xz, r.xz), 1e-4), far = -2.0 * dot(p.xz, r.xz) / rr;
-        vec3 g = p + far * r, hu = upAt(g);
-        vec3 land = textureLod(uColour, planUv(vec2(atan(g.x, g.z) * RF, clamp(g.y, -EDGE, EDGE))), clamp(log2(far * rough * 2.0 / 3.8), 1.0, 6.0)).rgb;
-        seen = mix(seen, land * (uSunLight * max(dot(hu, uSun), 0.0) * wallReach(g, EDGE, 10.0) + uLamp * 1.1), land_);
+        seen = mix(seen, landSeen(p + far * r, max(far * rough * 2.0, 8.0)), land_);
       }
       if (wall_ > 0.0) seen = mix(seen, wallSeen(atan(h.x, h.z) * RF, clamp(hr, 0.0, 380.0), side, h, s), wall_);
     }
