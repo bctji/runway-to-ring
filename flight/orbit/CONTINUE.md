@@ -6,7 +6,7 @@ up to date at each milestone; the newest state is under **Now**. When the push i
 
 ## Now
 
-*2026-12-24, 19:58 UTC.*
+*2026-12-24, 20:40 UTC.*
 
 **If you are the integrating session and your memory has just been summarised, do this first, in this order:** (1) read this whole file, the
 three briefs it names in `handoff/` (BOOM, DEEP_AIR, FREE_HANDS) and `.lane/BRIEF.md`, and the owner's own words since the push began: `python3 -I
@@ -30,7 +30,8 @@ asked for four things, numbers 11 to 14 below. Each has a brief in `handoff/`, a
 **Released at 20:25: the guard's mending** (`orbit-sketch` bd0f5b3; the page is version 1798143931-69c9; a zip was sent). Native 413 of 413, page files 91 of 93. Good landings by hand are
 no longer flown away with, dives from space are seen in time, the tail has room at a hauled-up take-off.
 
-**In hand, on the branch `skyline` = `integration/wip`, in a worktree of its own at `<scratchpad>/sky`** (the main checkout stays on what is released):
+**In hand, on `integration/wip`** (the main checkout). The round on cec95a4 runs since 20:26 in a worktree of its own, `<scratchpad>/sky` (`sky-round.log`, `sky-round/ctest.log`, `sky-round/pages.txt`); f88b861 after it
+changes only what the guard says (what it keeps the craft off, and its hands closing before a wall):
 
 - **What stands is solid** (`core/skyline.*`, `orbit_skyline.h`, `test/test_skyline.cpp`, `web/test/skyline.test.mjs`): the 136 towers of three downtowns, a host's hills through `oc_ground_by`, the treetops with the wheels
   up; the guard goes over them or lets one fly between. Tried apart from its tests with `.lane/integration/city.cpp` (headon, street, child, slow, model, hills), as `attack.cpp` is.
@@ -42,7 +43,10 @@ no longer flown away with, dives from space are seen in time, the tail has room 
 **Next**
 
 1. Finish and release what is in hand (above).
-2. As lanes report: judge by film and picture, merge, run the round, update the page, send pictures. A merge order for the deep air: ring-air,
+2. **The boom's first film was sent to the owner at 20:27** (sonic-boom goes on with my list: streaks, torn cloud, the ring over the clouds, the camera's kick, then the other views). **Two pictures of the deep air's landing at 20:38**
+   (autoland-display a2a2562 on ring-air 53df024, taken with `web/tools/rehearse.mjs out.png 27` and `64`; the solver's numbers in them are staged and the owner has been told). It waits for the autoland's readouts.
+   The owner was asked at 20:28 whether they want mountains or a canyon in the browser version; no answer yet.
+   As lanes report: judge by film and picture, merge, run the round, update the page, send pictures. A merge order for the deep air: ring-air,
    autoland, autoland-display, sound, ring-scenery, craft-fx. For the boom: sonic-boom with sound and craft-fx's part; its film is to
    lie at `.lane/boom/film.mp4` on its branch, for the owner (see it and hear it first).
 3. The guard with the new hands (thrust-vectoring's) has to be attacked again, every kind, before it goes to the owner.
