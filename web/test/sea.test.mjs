@@ -11,6 +11,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { FANS, GREAT, GULF, LEVEL, REACH, SEA_OUT, SEA_WAVES, WAVE, apartAt, fanFor, frameAt, heightAt, onLevel, phasesAt, ringAt, ripples, shareAt } from '../src/sea-level.js';
 import { RE, add, dot, scale, siteAxes, sub } from '../src/frames.js';
+import { BOX, KIND, RIG, RIG_OUT, boxesOf, platform, skySeen } from '../src/rig-shape.js';
 
 const here = dirname(fileURLToPath(import.meta.url)), require = createRequire(import.meta.url);
 const built = resolve(process.env.ORBIT_CORE || join(here, '..', '..', 'build-wasm', 'orbit_core.js')), page = resolve(process.env.ORBIT_PAGE || join(here, '..', '..', 'build-web', 'index.html'));
@@ -108,6 +109,37 @@ test('what is drawn stands no higher than what is solid by more than a hand\'s b
     assert.ok(over < 0.1 && under < 0.12, `${tier}, the eye ${high} m up: drawn ${over.toFixed(3)} m over the water, ${under.toFixed(3)} under`);
   }
   console.log(`  cm: ${out.join('; ')}`);
+});
+
+test('the platform one sees is the one the core is solid at: nothing of it above the water stands out of its boxes, and every box is filled', { skip: noCore }, async () => {
+  const { m } = await core(), at = m._oc_rig_boxes_out() / 8, block = Array.from(m.HEAPF64.subarray(at, at + m._oc_rig_boxes_out_len())), boxes = boxesOf(block);
+  const text = readFileSync(join(here, '..', '..', 'core', 'orbit_rig.h'), 'utf8'), num = (n) => Number(text.match(new RegExp(`#define ${n}\\s+\\(?(-?[\\d.]+)`))[1]);
+  assert.deepEqual(RIG, { deck: num('OC_RIG_DECK_M'), side: num('OC_RIG_DECK_SIDE_M'), along: num('OC_RIG_DECK_ALONG_M') });
+  const list = (from, to) => [...text.slice(text.indexOf(`${from} = 0`), text.indexOf(to, text.indexOf(`${from} = 0`))).replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/\bOC_(?:RIG|BOX)_([A-Z_]+)\b/g)].map((x) => x[1].toLowerCase().replace(/_([a-z])/g, (_, c) => c.toUpperCase()));
+  assert.deepEqual(RIG_OUT, list('OC_RIG_ALONG', 'OC_RIG_COUNT'));
+  assert.deepEqual(list('OC_BOX_ALONG', 'OC_BOX_FIELDS').map((n) => BOX[n]), [0, 1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(list('OC_RIG_LEG', '};').map((n) => KIND[n]), [0, 1, 2, 3, 4, 5, 6, 7]);
+  assert.equal(block.length % BOX.fields, 0);
+  const out = (p, b) => Math.hypot(Math.max(b.x0 - p[0], p[0] - b.x1, 0), Math.max(b.y0 - p[1], p[1] - b.y1, 0), Math.max(b.z0 - p[2], p[2] - b.z1, 0));
+  for (const gone of [false, true]) for (const fine of [0, 1, 2]) {
+    const S = platform(boxes, { gone, fine }), there = boxes.filter((b) => b.kind === KIND.leg || (b.kind === KIND.left) === gone), filled = there.map(() => [1e9, -1e9]);
+    assert.ok(S.index.length > 6000 && S.index.length < 75000, `${S.index.length / 3} triangles`);
+    let far = 0, who = null, on = 0;
+    for (let i = 0; i < S.at.length; i += 3) {
+      const p = S.at.slice(i, i + 3);
+      if (p[1] < -4) continue;   // under the water it is nobody's to hit
+      let least = 1e9;
+      there.forEach((b, k) => { const d = out(p, b); least = Math.min(least, d); if (d < 0.3) { filled[k][0] = Math.min(filled[k][0], p[1]); filled[k][1] = Math.max(filled[k][1], p[1]); } });
+      if (least > 0.5) on++;
+      if (least > far) { far = least; who = p; }
+    }
+    console.log(`  gone ${gone}, fine ${fine}: ${(S.index.length / 3)} triangles; the furthest corner ${far.toFixed(2)} m out of every box, at ${who.map((v) => v.toFixed(1))}; ${on} of ${S.at.length / 3} over half a metre`);
+    const rails = 7;   // the rails, dishes and stairs, which break and bruise nobody
+    assert.ok(far < rails, `gone ${gone}, fine ${fine}: ${far.toFixed(2)} m out of every box at ${who.map((v) => v.toFixed(1))}`);
+    assert.ok(on < 0.03 * S.at.length / 3, `gone ${gone}, fine ${fine}: ${on} of ${S.at.length / 3} corners stand out of the boxes`);
+    if (!gone) there.forEach((b, k) => assert.ok(filled[k][1] > b.y1 - 2.6 && filled[k][0] < Math.max(b.y0, 0) + 2.6, `box ${k} (${b.kind}) is drawn from ${filled[k][0].toFixed(1)} to ${filled[k][1].toFixed(1)}, and is solid from ${b.y0} to ${b.y1}`));
+    assert.ok(skySeen(S, boxes, 6).every((v) => v >= 0 && v <= 1));
+  }
 });
 
 // ---- the built page ------------------------------------------------------------------------------------------------
