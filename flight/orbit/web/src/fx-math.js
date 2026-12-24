@@ -68,12 +68,21 @@ export function exhaust(throttle, pressure) {
   };
 }
 
+// The jet's outer edge x m down from the mouth, m: it leaves the lip at the angle the gas turns there and bends round to
+// run with the column, a third wider than the bulk. Squeezed, the edge is the column's own. Near square to the axis an
+// edge has no slope to speak of, so past 77 degrees it is drawn at that.
+export function rim(e, x) {
+  if (!(e.turn > 0)) return bulk(e, x);
+  const end = Math.max(1.02, Math.min(1.35 * e.radius, 60)), slope = Math.tan(Math.min(e.turn, 1.35));
+  return end - (end - BELL.exit) * Math.exp((-x * slope) / (end - BELL.exit));
+}
+
 // The size the picture needs of it, m: how far down it is worth drawing and how wide its bulk grows by there. Far from
 // the air the light is spread too thin to see long before the gas stops. reach: a share of that, for a tier that draws less.
 export function plumeBox(e, reach = 1) {
   if (e.throttle === 0) return { length: 0, width: 0 };
   const far = 1 / (1 / (1.6 * e.reach) + 1 / (170 * reach)), length = (6 + far) * (0.45 + 0.55 * e.throttle);
-  return { length, width: Math.min(bulk(e, length) * 2.1 + 1, 60 * reach) };
+  return { length, width: Math.min(Math.max(bulk(e, length) * 2.1 + 1, 1.1 * rim(e, length)), 60 * reach) };
 }
 // The bulk's radius x m down from the mouth: from the bell's own to the column's, the way it turns at the lip.
 export function bulk(e, x) {
@@ -87,7 +96,7 @@ export function bulk(e, x) {
 export function plumeLamp(e) {
   if (e.throttle === 0) return { power: 0, back: 0, size: 1 };
   const thin = smooth(3, 40, e.radius);
-  return { power: Math.pow(e.throttle, 0.9) * lerp(1, 0.55, thin), back: lerp(3.2, 7, thin), size: lerp(1.6, 5, thin) };
+  return { power: Math.pow(e.throttle, 0.9) * lerp(1, 0.2, thin), back: lerp(3.2, 6, thin), size: lerp(1.6, 4, thin) };
 }
 
 // A jet that meets a floor h m below its mouth, in air of the given pressure (Pa): the push it still has there, as a
@@ -209,10 +218,14 @@ export function sheath(heat, speed) {
   const strength = smooth(0.16, 0.74, Math.sqrt(Math.max(0, heat) / 6e5)), hot = smooth(2500, 7600, speed);
   return {
     strength,
-    core: [1.0, lerp(0.40, 0.62, hot), lerp(0.12, 0.34, hot)],
-    edge: [lerp(0.95, 1.0, hot), lerp(0.16, 0.23, hot), lerp(0.03, 0.16, hot)],
+    core: [1.0, lerp(0.34, 0.56, hot), lerp(0.06, 0.20, hot)],
+    edge: [lerp(0.85, 1.0, hot), lerp(0.10, 0.17, hot), lerp(0.012, 0.035, hot)],
   };
 }
+
+// How far the camera closes down for the fire of an entry, as a share of its daylight exposure: a camera set for
+// sunlit cloud would show the glow as a pale veil, and one set for the glow shows a dark craft in a fire (chosen).
+export const stopDown = (strength) => 1 - 0.58 * smooth(0.05, 0.9, strength);
 
 // The wheels' brakes, by their heat (craft-motion.js, 0 to 1): how hot, K.
 export const brakeTemp = (heat) => 300 + 900 * clamp(heat, 0, 1);

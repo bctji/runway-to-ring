@@ -12,7 +12,7 @@ MUTATIONS = [
  ('the suck-down from 40 m', A, 'SUCK_TOP = 30.0', 'SUCK_TOP = 40.0', T + 'the_jets_pull_down_near_the_floor'),
  ('the suck-down beginning with a step', A, '(near * near - first * first)', '(near * near)', T + 'the_jets_pull_down_near_the_floor'),
  ('the suck-down not in the force', C, 'if (ringOpen(s)) acc = acc + ringSuck(', 'if (false) acc = acc + ringSuck(', I + 'open_ring_ledger'),
- ('the suck-down\'s readout blind to a test\'s error', A, ' : 0)) * (1 + s.ringAir.suckOff);', ' : 0));', T + 'the_jets_pull_down_near_the_floor'),
+ ('the suck-down\'s readout blind to a test\'s error', A, 'norm(ringSuck(s, t, s.r, s.q, thrust)) * (1 + s.ringAir.suckOff);', 'norm(ringSuck(s, t, s.r, s.q, thrust));', T + 'the_jets_pull_down_near_the_floor'),
  ('nothing fed forward', K, 'return {fs - air - (next - air) * (TAU_LEAD / on), fs - air};', 'return {fs, fs};', T + 'the_crew_lands_in_the_air'),
  ('fed forward without the drive\'s lag', K, 'return {fs - air - (next - air) * (TAU_LEAD / on), fs - air};', 'return {fs - air, fs - air};', T + 'the_crew_lands_in_the_air'),
  ('the crew learning the air as its drive', K, 'if (ringOpen(s)) model = model + toRing(', 'if (false) model = model + toRing(', T + 'the_crew_lands_in_the_air'),
@@ -22,7 +22,7 @@ MUTATIONS = [
  ('the floor\'s level not turning', C, 'if (L.inRing) wc = wc + irot(s.q, turn);', '', T + 'the_wings_ride_the_skin'),
  ('a turn by the Earth\'s pull', A, 'L.pull = rate * rate * rho;', '', T + 'a_banked_turn_is_balanced'),
  ('the open world changing more than the band', C, 'if (ringOpen(s)) acc = acc + ringSuck(', 'if (ringOpen(s)) acc = acc + ring.axis * 1e-9 + ringSuck(', T + 'docking_is_the_same_in_either_world'),
- ('the suck-down\'s error not hashed', A, 'const double v[] = {(double)s.ringAir.open, s.ringAir.suckOff};', 'const double v[] = {(double)s.ringAir.open, 0};', T + 'hash_covers_the_ring_air'),
+ ('the suck-down\'s error not hashed', A, 's.ringAir.suckOff, s.ringAir.wind, (double)', '0, s.ringAir.wind, (double)', T + 'hash_covers_the_ring_air'),
  ('the open state in the roofed hash', A, 'void ringAirHash(const State& s, unsigned& h) {\n    if (!ringOpen(s)) return;', 'void ringAirHash(const State& s, unsigned& h) {', T + 'hash_covers_the_ring_air'),
  ('the floor\'s density off', A, 'a[OC_AIR_RHO] = OC_AIR_FLOOR_RHO * sigma;', 'a[OC_AIR_RHO] = 1.2250001 * sigma;', T + 'the_floor'),
 ]

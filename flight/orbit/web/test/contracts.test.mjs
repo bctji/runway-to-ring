@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { AL_NO, AL_PH, AL_WO, AUTOLAND, AUTOLAND_OUT, refusedText } from '../src/autoland-hud.js';
 import { BOOM_OUT } from '../src/boom-hud.js';
 import { AUTO, Core } from '../src/core.js';
+import { GUARD_DO, GUARD_NO, GUARD_OUT, SHOW_S, doingText } from '../src/guard-hud.js';
 import { AIR, AIR_PLATEAU_M, AIR_TOP_M, RING_AIR_OUT, WORLD, WORLD_CLEAR_M, airAt, airTable, sigmaIn } from '../src/ring-air.js';
 import { SCENE } from '../src/scenes-cards.js';
 import { TV_NO, TV_OUT, whyText } from '../src/tv-hud.js';
@@ -55,6 +56,15 @@ test('thrust vectoring: its readouts and its names are orbit_tv.h\'s, and every 
   assert.deepEqual(TV_OUT, outOf('orbit_tv.h', 'OC_TV_', 'OC_TV_ON', 'OC_TV_COUNT'));
   assert.deepEqual(TV_NO, enumOf('orbit_tv.h', 'OC_TV_NO_'));
   for (const [name, no] of Object.entries(TV_NO)) assert.equal(whyText(no) !== '', name !== 'none', name);
+});
+
+test('the guard: its readouts, its names and its numbers are orbit_guard.h\'s, and all it does has words', () => {
+  const h = 'orbit_guard.h';
+  assert.deepEqual(GUARD_OUT, outOf(h, 'OC_GUARD_', 'OC_GUARD_ON', 'OC_GUARD_COUNT'));
+  assert.deepEqual(GUARD_NO, enumOf(h, 'OC_GUARD_NO_'));
+  assert.deepEqual(GUARD_DO, enumOf(h, 'OC_GUARD_DO_'));
+  assert.equal(SHOW_S, define(h, 'OC_GUARD_SHOW_S'));
+  for (const [name, doing] of Object.entries(GUARD_DO)) assert.equal(doingText(doing) !== '', name !== 'none', name);
 });
 
 test('the sound barrier\'s readouts and the scenes are their headers\'', () => {

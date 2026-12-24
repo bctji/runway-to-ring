@@ -532,7 +532,9 @@ bool planRamped(const RampSpec& sp, PlanResult& out) {
         P.G.endRow();
         P.h.push_back(m2 * (1 + z0[k]));
         if (tn[k] <= sp.tOrient + 1e-9 && sp.tOrient > 0) { P.G.add(U(k, 3), 1); P.G.endRow(); P.h.push_back(sp.turningMost / AU); }
-        if (tn[k] > sp.coastFrom + 1e-9 && tn[k] < sp.coastTo - 1e-9) { P.G.add(U(k, 3), 1); P.G.endRow(); P.h.push_back(sp.coastMost / AU); }
+        // both ends of the coast too: the force runs straight from node to node, and its intervals are long, so a push left at
+        // either end would run on into it
+        if (k > 0 && sp.coastTo > sp.coastFrom && tn[k] >= sp.coastFrom - 1e-9 && tn[k] <= sp.coastTo + 1e-9) { P.G.add(U(k, 3), 1); P.G.endRow(); P.h.push_back(sp.coastMost / AU); }
         if (k < N) {
             P.G.add(J(k), 1);
             P.G.endRow();

@@ -8,6 +8,7 @@ struct RingAirState {
     double suckOff;    // the jets' suck-down as it is over what its law, which the crew knows, says, less one: a test's (oc_ring_air_disturb)
     double wind;       // the strength of the wind over the open floor (oc_ring_wind); 0: none, and the air turns with the Ring and nothing else
     unsigned windSeed; // which wind
+    int refused;       // OC_RING_NO_*: the last oc_world's answer; in no hash, for a refused call changes no flight
 };
 
 }   // namespace oc

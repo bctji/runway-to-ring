@@ -5,7 +5,7 @@
 // tour is a director, not a pilot: it flies only through the crew's own modes, as a person pressing the buttons
 // would. Pure (no page, no drawing), so a test can run it on made-up states. MIT.
 
-import { AL_PH, wavedText } from './autoland-hud.js';
+import { AL_PH, wavedText, wheelsUp } from './autoland-hud.js';
 import { deckNoon } from './autoland-math.js';
 import { AUTO } from './core.js';
 import { DECK_PH } from './deck-hud.js';
@@ -76,19 +76,19 @@ export function landingCaption(s) {
     case AL_PH.transfer: return ['To the approach', 'First to the hold point off the hub. From there the way down is an airliner\'s: a glide path, a decision, a landing. Only the runway is the inside of a wheel.'];
     case AL_PH.depart: return ['Out into the wheel', 'A push out from the hub, 5 km over the floor. This Ring has no roof: between the bridges at its spokes\' ends the land lies open to the sky.'];
     case AL_PH.capture:
-      if (s.g < 0.15) return ['Weightless', `The craft drifts out, and the wheel turns past it: the floor goes by at ${Math.abs(s.deckAlong).toFixed(0)} m/s. In orbit everything falls together, and nothing weighs anything but what the wheel carries round.`];
-      return ['Joining the turn', `One long push takes up the floor\'s speed, all but 80 m/s of it: ${Math.abs(s.deckAlong).toFixed(0)} m/s between them now. What goes round with the wheel is pressed toward its floor, and the craft begins to weigh something: ${pull}.`];
+      if (s.g < 0.15) return ['Weightless', `The craft drifts out as the wheel turns past it, the floor going by at ${Math.abs(s.deckAlong).toFixed(0)} m/s. Out here everything falls together: only what the wheel carries round weighs anything.`];
+      return ['Joining the turn', `One long push takes up all but 80 m/s of the floor\'s speed: ${Math.abs(s.deckAlong).toFixed(0)} m/s between them now. What goes round with the wheel is pressed to its floor: the craft begins to weigh, ${pull}.`];
     case AL_PH.final:
       if (s.alToGo > CUTS.cockpit) return ['The glide path', 'Three degrees down, as at an airport, and yet the pad is above you: the floor curves up ahead, and the path, which keeps to the floor, curves up with it.'];
-      if (s.alToGo > CUTS.pad) return ['From the cockpit', `The craft comes in against the spin, so it goes round slower than the floor and weighs less: ${pull}. The slower it goes over the floor, the faster it goes round with it, and its weight grows to one g.`];
+      if (s.alToGo > CUTS.pad) return ['From the cockpit', `Coming in against the spin, the craft goes round slower than the floor and weighs less: ${pull}. As it slows over the floor it goes round faster, and its weight grows to one g.`];
       return ['From the pad', `${fmtDistance(s.alToGo)} away and not a sound: there is nothing between you and it to carry one. The Ring\'s air lies on its floor 50 m deep, and above that is space.`];
     case AL_PH.convert:
-      if (!(s.sigma > 0)) return ['The decision point', `${Math.max(0, s.alHeight - 50).toFixed(0)} m over the air. The drive points at the floor already, and the craft slows as a jump jet does, ${s.alSpeed.toFixed(0)} m/s, to stand still over the pad.`];
-      if (s.sigma < 0.97) return ['Into the air', `The air comes up through the hull in a few seconds, ${(s.sigma * 100).toFixed(0)} % of the floor\'s, ${s.kPa.toFixed(0)} kPa, and with it the sound of the drive.`];
+      if (!(s.sigma > 0)) return ['The decision point', `${Math.max(0, wheelsUp({ height: s.alHeight }) - 50).toFixed(0)} m over the air. The drive points at the floor already, and the craft slows as a jump jet does, ${s.alSpeed.toFixed(0)} m/s, to stand still over the pad.`];
+      if (s.sigma < 0.97) return ['Into the air', `There is air now, ${(s.sigma * 100).toFixed(0)} % of the floor\'s, ${s.kPa.toFixed(0)} kPa, and thicker every second: enough to carry a sound, and the drive is heard.`];
       return ['Into the air', `Sea level\'s air, ${pull}, ${s.alSpeed.toFixed(0)} m/s: slower is heavier, all the way to the hover.`];
     case AL_PH.hover: case AL_PH.descend:
-      return ['Over the pad', `Standing on the drive at ${pull}, ${Math.max(0, s.alHeight - 3).toFixed(1)} m up. Seen from the stars, the craft and the pad go round together at 221 m/s.`];
-    case AL_PH.landed: return ['On the Ring', `Down at ${s.deckSink.toFixed(2)} m/s, ${Math.abs(s.deckOff).toFixed(1)} m from the middle of the pad, on ${s.alUsed.toFixed(0)} kg of propellant. The weight in the legs is the turn, and nothing else.`];
+      return ['Over the pad', `Standing on the drive at ${pull}, ${wheelsUp({ height: s.alHeight }).toFixed(1)} m up. Seen from the stars, the craft and the pad go round together at 221 m/s.`];
+    case AL_PH.landed: return ['On the Ring', `Down at ${s.deckSink.toFixed(2)} m/s, ${Math.abs(s.deckOff).toFixed(1)} m from the middle of the pad, on ${Math.round(s.alUsed).toLocaleString('en')} kg of propellant. The weight in the legs is the turn, and nothing else.`];
     case AL_PH.waveoff: return ['Waved off', `The crew breaks off: ${wavedText(s.alWaved) || 'off the approach'}. It stops over the air, and takes the pad from the hover.`];
     default: return ['To the deck', 'Let go of the port, the crew backs off to the hold point, 300 m out along the axis. The way down starts there.'];
   }

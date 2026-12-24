@@ -15,6 +15,10 @@
 // TEST: a_yoke_is_solid
 // TEST: nothing_flies_through_the_floor
 // TEST: the_floor_takes_the_gear_all_the_way_round
+// TEST: the_floor_ends_at_the_terraces
+// TEST: from_high_over_the_floor
+// TEST: beside_the_walls_the_worlds_are_one
+// TEST: off_from_beside_a_terrace
 // TEST: the_deck_crew_flies_the_open_ring
 // TEST: the_crew_takes_off_from_anywhere
 // TEST: still_air_turns_with_the_ring
@@ -26,12 +30,15 @@
 // TEST: the_jet_strikes_where_it_points
 // TEST: the_crew_lands_in_the_air
 // TEST: the_hold_keeps_the_craft_at_speed
+// TEST: the_hold_keeps_its_height_every_way
 // TEST: the_wings_ride_the_skin
 // TEST: a_banked_turn_is_balanced
 // TEST: once_round_on_the_wings
 // TEST: on_its_wheels
 // TEST: what_a_touchdown_takes
+// TEST: the_skin_is_no_sound_barrier
 // TEST: replays_in_the_ring_s_air
+// TEST: replays_by_hand
 // TEST: hash_covers_the_ring_air
 // TEST: the_wind_is_a_flow
 // TEST: the_wind_is_gentle
@@ -190,7 +197,7 @@ void atRestInTheRing() {
     CHECK(std::fabs(ra(OC_RA_AIRSPEED) - 7) < 1e-6 && std::fabs(ra(OC_RA_QBAR) - 0.5 * 1.225 * sigma(20) * 49) < 1e-5, "7 m/s along the axis reads %g", ra(OC_RA_AIRSPEED));
     oc::g.ringAir.open = OC_WORLD_ROOFED;   // behind oc_world's back, which refuses this near
     oc::writeOut();
-    for (int i = 0; i < OC_RA_COUNT; ++i) CHECK(i == OC_RA_HEIGHT ? std::fabs(ra(i) - 20) < 1e-6 : ra(i) == 0, "roofed, readout %d is %g", i, ra(i));
+    for (int i = 0; i < OC_RA_COUNT; ++i) CHECK(i == OC_RA_HEIGHT ? std::fabs(ra(i) - 20) < 1e-6 : ra(i) == 0, "roofed, readout %d is %g", i, ra(i));   // nor is anything refused
 }
 
 // RA6, its second half: a flight that never comes near the band is the same flight in either world, bit for bit; the
@@ -221,21 +228,21 @@ void theOpenWorldFarAway() {
 // changes; nor is there a third world.
 void theWallsStayUnderACraft() {
     oc_reset(LAT, LON, HDG);
-    CHECK(oc_world(2) == OC_WORLD_ROOFED && oc_world(-1) == OC_WORLD_ROOFED, "a world there is not was taken");
+    CHECK(oc_world(2) == OC_WORLD_ROOFED && oc_world(-1) == OC_WORLD_ROOFED && ra(OC_RA_REFUSED) == OC_RING_NO_SUCH, "a world there is not was taken");
     putInTheRing(200, 0);
     const unsigned h0 = oc_hash();
-    CHECK(oc_world(OC_WORLD_OPEN) == OC_WORLD_ROOFED && oc_hash() == h0, "the roof went with the craft under it");
+    CHECK(oc_world(OC_WORLD_OPEN) == OC_WORLD_ROOFED && oc_hash() == h0 && ra(OC_RA_REFUSED) == OC_RING_NO_NEAR, "the roof went with the craft under it, or it is not said why it did not");
     const double t = oc::timeOf(oc::g);
     oc::g.r = oc::ringPos(t) + oc::ring.normal * (OC_WORLD_CLEAR_M - 1);
     CHECK(oc_world(OC_WORLD_OPEN) == OC_WORLD_ROOFED, "taken a metre inside %g m", OC_WORLD_CLEAR_M);
     oc::g.r = oc::ringPos(t) + oc::ring.normal * (OC_WORLD_CLEAR_M + 1);
     oc::g.dock.held = 1;
-    CHECK(oc_world(OC_WORLD_OPEN) == OC_WORLD_ROOFED, "taken docked");
+    CHECK(oc_world(OC_WORLD_OPEN) == OC_WORLD_ROOFED && ra(OC_RA_REFUSED) == OC_RING_NO_DOCKED, "taken docked");
     oc::g.dock.held = 0;
     oc::g.deck.onDeck = 1;
-    CHECK(oc_world(OC_WORLD_OPEN) == OC_WORLD_ROOFED, "taken on the deck");
+    CHECK(oc_world(OC_WORLD_OPEN) == OC_WORLD_ROOFED && ra(OC_RA_REFUSED) == OC_RING_NO_ON_DECK, "taken on the deck");
     oc::g.deck.onDeck = 0;
-    CHECK(oc_world(OC_WORLD_OPEN) == OC_WORLD_OPEN, "refused a metre outside %g m", OC_WORLD_CLEAR_M);
+    CHECK(oc_world(OC_WORLD_OPEN) == OC_WORLD_OPEN && ra(OC_RA_REFUSED) == OC_RING_NO_NONE, "refused a metre outside %g m", OC_WORLD_CLEAR_M);
 }
 
 // ---- the open world's solid shape (RING_AIR_SPEC.md, D1) --------------------------------------------------------
@@ -281,7 +288,8 @@ void placeOver(double deg, double y, double h, double along = 0, double up = 0, 
 }
 
 // The open band's structure and the spokes into it, written here from the header's numbers and no other code of the
-// core's: how far p, in the Ring's frame, is from the nearest of them. The floor's slab counts only where the core's
+// core's: how far p, in the Ring's frame, is from the nearest of them. The walls are thin along the flight deck, and 30 m
+// thick with three terraces at their feet round the rest. The floor's slab counts only where the core's
 // sweep has it: from outside the band, or past half way through it.
 double farFromTheOpenBand(V3 p, int* what) {
     const double rho = std::hypot(p.x, p.z), y = std::fabs(p.y), half = OC_RING_WIDTH_M / 2;
@@ -289,6 +297,15 @@ double farFromTheOpenBand(V3 p, int* what) {
     double best = std::hypot(past(rho, OC_RING_RIM_M, OC_RING_HULL_M), y - half);
     *what = OC_DOCK_HIT_RIM;
     auto take = [&](double d, int w) { if (d < best) { best = d; *what = w; } };
+    // off the deck: into its sector the thick walls and the terraces end at a plane through the axis, at each end of it
+    const double end = OC_DECK_ARC_M / 2 / R, from = std::acos(std::fmin(1.0, std::fmax(-1.0, (p.x * std::sin(OC_DECK_ANGLE_DEG * DEG) + p.z * std::cos(OC_DECK_ANGLE_DEG * DEG)) / rho)));
+    const double inside = from < end ? rho * std::sin(end - from) : 0;
+    if (y < half) {
+        take(std::hypot(inside, std::hypot(past(rho, 4620, 5040), past(y, 470, 500))), OC_DOCK_HIT_RIM);
+        take(std::hypot(inside, std::hypot(past(rho, 4976, 5040), past(y, 458, 500))), OC_DOCK_HIT_RIM);
+        take(std::hypot(inside, std::hypot(past(rho, 4984, 5040), past(y, 446, 500))), OC_DOCK_HIT_RIM);
+        take(std::hypot(inside, std::hypot(past(rho, 4992, 5040), past(y, 434, 500))), OC_DOCK_HIT_RIM);
+    }
     if (y >= half || rho >= (OC_RING_FLOOR_M + OC_RING_HULL_M) / 2) take(std::hypot(past(rho, OC_RING_FLOOR_M, OC_RING_HULL_M), past(y, 0, half)), OC_DOCK_HIT_HULL);
     for (int k = 0; k < OC_RING_SPOKES; ++k) {
         const double a = 2 * oc::PI * k / OC_RING_SPOKES, along = p.x * std::sin(a) + p.z * std::cos(a), across = std::fabs(p.x * std::cos(a) - p.z * std::sin(a));
@@ -316,6 +333,8 @@ void theOpenBandStandsWhereItIsDrawn() {
         double a = u(0, 2 * oc::PI), rho = u(4500, 5070), y = u(-530, 530);
         if (i % 4 == 0) { a = std::floor(u(0, 6)) * oc::PI / 3 + u(-60, 60) / 4680; rho = u(4600, 4760); }              // round a yoke
         if (i % 4 == 1) y = std::copysign(500 + u(-3, 3), y);                                                          // round a wall
+        if (i % 8 == 2) { rho = u(4960, 5010); y = std::copysign(u(425, 505), y); }                                    // round the terraces
+        if (i % 8 == 6) { a = (OC_DECK_ANGLE_DEG * DEG + (u(0, 1) < 0.5 ? -1 : 1) * (OC_DECK_ARC_M / 2 + u(-12, 12)) / R); y = std::copysign(u(425, 505), y); }   // and where they end, at the deck
         const V3 p{rho * std::sin(a), y, rho * std::cos(a)};
         int what;
         const double d = farFromTheOpenBand(p, &what);
@@ -393,25 +412,31 @@ void aYokeIsSolid() {
 }
 
 // Nothing goes through the open floor, or a wall, however fast: driven at either at 50 m/s to 7 km/s, 140 m in a step,
-// the craft is wrecked at its face.
+// wherever in its step it meets it, the craft is wrecked at its face, a craft's length short of it at most, and it is said
+// what it struck: the floor, or the wall. (To 2 m: at 7 km/s the layer's 47 kg over each square metre slow it by some
+// hundreds of metres a second in the step it strikes in, and the sweep takes its path there for a straight one.)
 void nothingFliesThroughTheFloor() {
-    for (double v : {50.0, 400.0, 1500.0, 4000.0, 7000.0}) {
+    double deep = -1e9, short_ = 0;
+    for (double v : {50.0, 400.0, 1500.0, 2000.0, 4000.0, 7000.0}) for (int k = 0; k < 24; ++k) {
         for (int way = 0; way < 2; ++way) {   // down onto the floor; across at a wall
             if (!overTheRing(OC_WORLD_OPEN)) return;
-            placeOver(200, way ? 440 : 0, way ? 120 : 370, 0, way ? 0 : -v, way ? v : 0);
+            placeOver(200, way ? 440 - v * OC_DT * k / 24 : 0, way ? 120 : 220 + v * OC_DT * k / 24, 0, way ? 0 : -v, way ? v : 0);
             oc::g.thr = 0;
             const int down = flyOn(12);
-            const double at = way ? std::fabs(dk(OC_DECK_C)) - OC_RING_WIDTH_M / 2 : -dk(OC_DECK_HEIGHT);   // past the floor's or the wall's face
-            CHECK(down == 1 && hit() == (way ? OC_DOCK_HIT_RIM : v < 4000 ? OC_DOCK_HIT_DECK : hit()), "%s at %g m/s: struck %s", way ? "across" : "down", v, hitName(hit()));
-            CHECK(at > -25 && at < 20, "%s at %g m/s: wrecked %.1f m past the face", way ? "across" : "down", v, at);
+            const double at = way ? std::fabs(dk(OC_DECK_C)) - (OC_RING_WIDTH_M / 2 - OC_RING_WALL_M) : -dk(OC_DECK_HEIGHT);   // past the floor's or the wall's face
+            CHECK(down == 1 && hit() == (way ? OC_DOCK_HIT_RIM : OC_DOCK_HIT_DECK) && (way || dk(OC_DECK_TD_VERDICT) == OC_DECK_V_CRASHED), "%s at %g m/s: struck %s, verdict %.0f", way ? "across" : "down", v, hitName(hit()), dk(OC_DECK_TD_VERDICT));
+            deep = std::fmax(deep, at);
+            short_ = std::fmin(short_, at);
         }
     }
+    std::printf("  288 of them: wrecked from %.1f m short of the face to %.2f m past it\n", -short_, deep);
+    CHECK(deep < 2 && short_ > -17, "wrecked %.2f m past the face, or %.1f m short of it", deep, -short_);
 }
 
 // The open floor is landable everywhere: let down by hand in the deck's hold at eleven places round it, in the town,
-// under yokes and close by the walls, the craft comes down on its gear inside the touchdown's limits, and stays put.
+// under yokes and close by the terraces at the walls' feet, the craft comes down on its gear inside the touchdown's limits, and stays put.
 void theFloorTakesTheGear() {
-    const double at[][3] = {{30, 0, 0}, {75, 0, 0}, {90, 100, 1}, {120, 0, 0}, {120.6, -250, 2}, {150, 0, 3}, {200, 440, 0}, {270, -460, 0}, {300.3, 0, 0}, {359, 60, -1}, {45, 0, 0}};
+    const double at[][3] = {{30, 0, 0}, {75, 0, 0}, {90, 100, 1}, {120, 0, 0}, {120.6, -250, 2}, {150, 0, 3}, {200, 405, 0}, {270, -405, 0}, {300.3, 0, 0}, {359, 60, -1}, {45, 0, 0}};
     double worstSink = 0, worstMove = 0;
     int down = 0;
     for (const double* p : at) {
@@ -432,6 +457,65 @@ void theFloorTakesTheGear() {
     }
     std::printf("  %d places: down at %.3f m/s at most, and in a minute moved %.1e m at most\n", down, worstSink, worstMove);
     CHECK(down == 11 && worstMove < 1e-3, "%d down, moved %.3g m", down, worstMove);
+}
+
+// The gear is held up by the floor from terrace to terrace, and along the flight deck, whose walls stand back, from wall to
+// wall; nowhere past them.
+void theFloorEndsAtTheTerraces() {
+    const struct { double deg, y; int held; } legs[] = {{100, 0, 1}, {100, 429, 1}, {100, -429, 1}, {100, 439, 0}, {100, 480, 0}, {100, -520, 0}, {100, 580, 0},
+                                                        {OC_DECK_ANGLE_DEG, 429, 1}, {OC_DECK_ANGLE_DEG, -490, 1}, {OC_DECK_ANGLE_DEG, 505, 0}, {OC_DECK_ANGLE_DEG, 580, 0}};
+    for (const auto& k : legs) {
+        if (!overTheRing(OC_WORLD_OPEN)) return;
+        placeOver(k.deg, k.y, 2.95);   // the legs pressed 5 cm, 3.5 m each side of the middle
+        oc::State& s = oc::g;
+        s.deck.near = 1;
+        const oc::GearLoad got = oc::deckGearLoad(s, oc::timeOf(s), s.r, s.v, s.q, s.w);
+        CHECK(got.contact == k.held && (oc::norm(got.force) > 0) == (k.held == 1), "at %.0f deg, %.0f m across: held %d, %.0f N", k.deg, k.y, got.contact, oc::norm(got.force));
+    }
+}
+
+// From 900 m over the floor, the throttle right back, the hold sinks at its 8 m/s until there is only the height left to
+// brake in, and sets the craft down gently on the last of 3.7 t: 2 m/s all the way, as over the roofed deck, runs it dry
+// 370 m up. And let down on a rim wall's top, or by it, it stops over it, whichever way it lies across.
+void fromHighOverTheFloor() {
+    if (!overTheRing(OC_WORLD_OPEN)) return;
+    placeOver(200, 0, 900);
+    oc::g.prop = 3700;
+    oc_sas(OC_SAS_DECK);
+    oc_controls(0, 0, 0, 0, 0, 0, 0, 1, 1);
+    double fastest = 0;
+    const double t0 = get(OC_T);
+    while (get(OC_T) - t0 < 300 && get(OC_CRASHED) == 0 && dk(OC_DECK_PHASE) != OC_DECK_PH_LANDED) { oc_step(1); fastest = std::fmax(fastest, -dk(OC_DECK_VERTICAL)); }
+    std::printf("  down from 900 m in %.0f s, sinking at %.1f m/s at most, %.2f at the touch, %.0f kg left\n", get(OC_T) - t0, fastest, dk(OC_DECK_TD_SINK), get(OC_PROP));
+    CHECK(get(OC_CRASHED) == 0 && dk(OC_DECK_ON_DECK) == 1 && dk(OC_DECK_TD_SINK) < OC_DECK_TOL_SINK && get(OC_PROP) > 1000 && fastest > 7.9, "struck %s, %.2f m/s, %.0f kg left", hitName(hit()), dk(OC_DECK_TD_SINK), get(OC_PROP));
+    for (double c : {452.0, 470.0, 485.0, 498.0, 510.0})
+        for (double heading : {0.0, oc::PI / 2, -oc::PI / 2}) {
+            if (!overTheRing(OC_WORLD_OPEN)) return;
+            placeOver(200, c, 440, 0, 0, 0, heading);
+            oc_sas(OC_SAS_DECK);
+            oc_controls(0, 0, 0, 0, 0, 0, 0, 1, 0);
+            CHECK(flyOn(60) == 0 && std::fabs(dk(OC_DECK_HEIGHT) - (R - OC_RING_RIM_M + 15)) < 2, "%.0f m across, nose %.0f: %s, %.1f m up", c, heading / DEG, hitName(hit()), dk(OC_DECK_HEIGHT));
+        }
+}
+
+// Beside the band the two worlds are one flight, bit for bit but for the hash: 25 m outside a wall, falling past it with the
+// gear down, and in the hold 60 m outside, let down from over its top to where the roof's level stops it.
+void besideTheWallsTheWorldsAreOne() {
+    std::vector<double> marks[2];
+    for (int world : {OC_WORLD_ROOFED, OC_WORLD_OPEN})
+        for (int k = 0; k < 2; ++k) {
+            if (!overTheRing(world)) return;
+            placeOver(200, k ? 560 : 525, k ? 450 : 60);
+            if (k == 0) oc::g.thr = 0;
+            else oc_sas(OC_SAS_DECK);
+            oc_controls(0, 0, 0, 0, 0, 0, 0, 1, 0);
+            for (int i = 0; i < 400; ++i) {
+                oc_step(k ? 10 : 1);
+                for (const double* v : {oc_out(), oc_dock_out(), oc_deck_out()}) marks[world].insert(marks[world].end(), v, v + (v == oc_out() ? oc_out_len() : v == oc_dock_out() ? oc_dock_out_len() : oc_deck_out_len()));
+            }
+        }
+    CHECK(marks[0].size() == marks[1].size() && std::memcmp(marks[0].data(), marks[1].data(), marks[0].size() * sizeof(double)) == 0, "the flights part");
+    std::printf("  falling past a wall, and in the hold beside it: %zu readouts the same to the bit\n", marks[0].size());
 }
 
 // To the hold point, 300 m off the hub's port, by the crew's flight to orbit and its approach.
@@ -483,7 +567,7 @@ void theDeckCrewFliesTheOpenRing() {
 // crew lifts the craft off and has it at the hold point, never so near what stands over the floor that any part of the
 // craft could touch it, however it were turned.
 void takesOffFromAnywhere() {
-    const double at[][2] = {{30, 300}, {75, 0}, {90, -200}, {117, 200}, {120, 0}, {120, 440}, {121.5, -430}, {122, -200}, {122, 200}, {124, 0}, {128, 200}, {150, 440}, {239, 0}, {300.5, 0}, {5, -440}};
+    const double at[][2] = {{30, 300}, {75, 0}, {90, -200}, {117, 200}, {120, 0}, {120, 405}, {121.5, -405}, {122, -200}, {122, 200}, {124, 0}, {128, 200}, {150, 405}, {239, 0}, {300.5, 0}, {5, -405}};
     double most = 0, sum = 0;
     int n = 0;
     for (const auto& p : at) {
@@ -527,6 +611,31 @@ void takesOffFromAnywhere() {
             CHECK(get(OC_CRASHED) == 0 && get(OC_AUTO) == OC_AUTO_APPROACH && get(OC_PROP) > 0, "%.1f deg with %.0f kg: struck %s, %.0f kg left", deg, prop, hitName(hit()), get(OC_PROP));
         }
     }
+}
+
+// The craft may stand any way round, and right beside the terraces at a wall's foot: the crew lifts it straight up, turns its
+// nose its own way only over them, steadily, and is never nearer to them than it stood.
+void offFromBesideATerrace() {
+    double nearer = 0;
+    int n = 0;
+    for (double c : {417.0, -417.0})
+        for (double heading : {0.0, 0.8, 2.3, oc::PI, -2.3, -0.8}) {
+            if (!overTheRing(OC_WORLD_OPEN)) return;
+            placeOver(90, c, 2.95, 0, 0, 0, heading);
+            oc::g.thr = 0;
+            oc_sas(OC_SAS_DECK);
+            oc_step(100);
+            CHECK(dk(OC_DECK_ON_DECK) == 1 && get(OC_CRASHED) == 0, "it cannot stand there");
+            oc_auto(OC_AUTO_TAKEOFF);
+            for (const double t0 = get(OC_T); get(OC_T) - t0 < 600 && get(OC_CRASHED) == 0 && get(OC_AUTO) == OC_AUTO_TAKEOFF;) {
+                oc_step(1);
+                if (get(OC_T) - t0 < 25) nearer = std::fmax(nearer, std::fabs(dk(OC_DECK_C)) - std::fabs(c));
+            }
+            CHECK(get(OC_CRASHED) == 0 && get(OC_AUTO) == OC_AUTO_APPROACH, "%.0f m across, nose %.0f: struck %s, refused %.0f", c, heading / DEG, hitName(hit()), dk(OC_DECK_REFUSED));
+            ++n;
+        }
+    std::printf("  %d of them, 417 m across: %.3f m nearer to the terraces than it stood, at most\n", n, nearer);
+    CHECK(nearer < 0.5, "%.2f m nearer", nearer);
 }
 
 // ---- what the air does (RING_AIR_SPEC.md, 3) ------------------------------------------------------------------------
@@ -886,6 +995,47 @@ void theHoldKeepsTheCraftAtSpeed() {
     }
 }
 
+// Whichever way the stick is held, the hold keeps the craft's height, and lets it stop. From a hover 20 m up, its nose
+// with the spin, against it and across, each of the stick's eight ways held at its stop until the walls are near or a
+// minute is up, in still air and in the strongest wind: backward and askew the air presses the craft down, and there is a
+// speed it does not pass, but it is never let down for the sake of going faster; let go, it slows at once, and stops.
+void theHoldKeepsItsHeightEveryWay() {
+    const double sq[8][2] = {{1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}, {0, -1}, {1, -1}};   // the stick: forward, right
+    for (double wind : {0.0, OC_RING_WIND_MAX}) {
+        double off = 0, slowest = 1e9, fastest[3] = {0, 0, 0}, longest = 0;   // fastest: forward, sideways, backward
+        int wrecked = 0, moving = 0;
+        for (double heading : {0.0, oc::PI, 1.5})
+            for (const double* k : sq) {
+                if (!overTheRing(OC_WORLD_OPEN)) return;
+                if (wind > 0) oc_ring_wind(3, wind);
+                const double over = k[0] * std::sin(heading) + k[1] * std::cos(heading);   // the way across this goes
+                placeOver(140, std::fabs(over) < 0.1 ? 0 : over > 0 ? -400 : 400, 20, 0, 0, 0, heading);
+                oc_sas(OC_SAS_DECK);
+                oc_controls(-k[0], k[1], 0, 0.5, 0, 0, 0, 1, 0);
+                double most = 0, letGo = 0;
+                for (const double t0 = get(OC_T); get(OC_T) - t0 < 140 && get(OC_CRASHED) == 0;) {
+                    const double v = std::hypot(dk(OC_DECK_ALONG), dk(OC_DECK_ACROSS)), cd = dk(OC_DECK_ACROSS), left = 415 - dk(OC_DECK_C) * (cd > 0 ? 1 : -1);
+                    if (letGo == 0 && (get(OC_T) - t0 > 60 || left < std::fabs(cd) * (v / 3.6 + 2))) { letGo = get(OC_T); oc_controls(0, 0, 0, 0.5, 0, 0, 0, 1, 0); }
+                    if (letGo > 0 && (v < 0.3 || get(OC_T) - letGo > 70)) break;
+                    oc_step(1);
+                    most = std::fmax(most, v);
+                    off = std::fmax(off, std::fabs(dk(OC_DECK_HEIGHT) - 20));
+                }
+                wrecked += get(OC_CRASHED) != 0;
+                longest = std::fmax(longest, get(OC_T) - letGo);
+                slowest = std::fmin(slowest, most);
+                if (k[1] == 0) fastest[k[0] > 0 ? 0 : 2] = std::fmax(fastest[k[0] > 0 ? 0 : 2], most);
+                if (k[0] == 0) fastest[1] = std::fmax(fastest[1], most);
+                oc_step(1000);
+                moving += std::hypot(dk(OC_DECK_ALONG), dk(OC_DECK_ACROSS)) > 0.2 || std::fabs(dk(OC_DECK_HEIGHT) - 20) > 0.3;
+                if (get(OC_CRASHED) != 0) std::printf("    nose %.0f, stick %.0f forward %.0f right: struck %s at %.1f m/s, %.0f m across\n", heading / DEG, k[0], k[1], hitName(hit()), most, dk(OC_DECK_C));
+            }
+        std::printf("  the wind at strength %.0f, 24 ways: off its height by %.2f m at most; to %.0f m/s forward, %.0f sideways, %.0f backward; stopped in %.0f s at most\n", wind, off, fastest[0], fastest[1], fastest[2], longest);
+        CHECK(wrecked == 0 && moving == 0, "%d wrecked, %d not at rest over their places", wrecked, moving);
+        CHECK(off < 4 && slowest > 10 && longest < 70, "off by %.2f m; the slowest way %.1f m/s; %.0f s to stop", off, slowest, longest);
+    }
+}
+
 // On its wings: at 100 m/s against the spin the craft weighs a third of a g, the wings carry that in the plateau, and the
 // air law holds its pitch over the floor, not over the Earth or among the stars, while the floor's level turns under it by
 // a third of a turn. At a fixed pitch and a little thrust it climbs to the skin and stays on it: higher the air is too
@@ -1104,6 +1254,36 @@ void whatATouchdownTakes() {
     }
 }
 
+// Coming out through the top of the Ring's air, or into it, the craft changes one air for another, and its Mach number with
+// them, from a few hundredths to 26; that is no passing of Mach 1, and nobody hears a boom. Flying faster than sound in the
+// Ring's air is.
+void theSkinIsNoSoundBarrier() {
+    auto boom = [](int i) { return oc_boom_out()[i]; };
+    if (!overTheRing(OC_WORLD_OPEN)) return;
+    placeOver(140, 0, 20);
+    oc_sas(OC_SAS_DECK);
+    oc_step(10);
+    const double up0 = boom(OC_BOOM_CROSSINGS), at0 = boom(OC_BOOM_CROSS_T);
+    double top = 0;
+    oc_controls(0, 0, 0, 1, 0, 0, 0, 1, 0);
+    for (int i = 0; i < 700; ++i) { oc_step(1); top = std::fmax(top, get(OC_MACH)); }
+    const double high = dk(OC_DECK_HEIGHT);
+    oc_controls(0, 0, 0, 0, 0, 0, 0, 1, 0);
+    oc_step(900);
+    CHECK(high > 80 && dk(OC_DECK_HEIGHT) < 40 && top > 20, "to %.0f m and back to %.0f, at Mach %.1f at most", high, dk(OC_DECK_HEIGHT), top);
+    CHECK(boom(OC_BOOM_CROSSINGS) == up0 && boom(OC_BOOM_CROSS_T) == at0, "%g passings of Mach 1, the last at %.1f m/s", boom(OC_BOOM_CROSSINGS) - up0, boom(OC_BOOM_CROSS_TAS));
+    if (!overTheRing(OC_WORLD_OPEN)) return;
+    placeOver(140, 0, 25, -330, 0, 0, oc::PI);
+    oc::g.nozzle = 0;
+    oc::g.gear = 0;
+    oc::g.thr = 1;
+    oc_controls(0, 0, 0, 1, 0, 0, 0, 0, 0);
+    const double up1 = boom(OC_BOOM_CROSSINGS);
+    for (int i = 0; i < 100 && ra(OC_RA_INSIDE) == 1 && get(OC_MACH) < 1.05; ++i) oc_step(1);
+    std::printf("  up through the skin and down again, Mach %.2f at most: no passing; along the floor to Mach %.2f: one, at %.1f m/s\n", top, get(OC_MACH), boom(OC_BOOM_CROSS_TAS));
+    CHECK(boom(OC_BOOM_CROSSINGS) == up1 + 1 && std::fabs(boom(OC_BOOM_CROSS_TAS) - 340.29) < 1, "%g passings, the last at %.1f m/s", boom(OC_BOOM_CROSSINGS) - up1, boom(OC_BOOM_CROSS_TAS));
+}
+
 // A flight through the Ring's air replays: the deck landing, a wind over the floor and the suck-down off what the crew
 // reckons, in one call between marks and in pieces of seven steps, and taken up again from where it was parked in the
 // skin: hash for hash.
@@ -1142,10 +1322,51 @@ void replaysInTheRingsAir() {
     std::printf("  %zu marks to the deck and a minute on it, parked in the skin at %d: the same\n", one.size(), parkedAt);
 }
 
+// A person's flight there replays too: in a wind, the hold with the stick here and there, down onto the floor, a roll along
+// it on the wheels with the pedals, off it on the wings and round in a bank, the controls changed each second as a tape
+// has them. In one call between changes, in pieces of seven steps, and taken up again from each quarter of it: the same.
+void replaysByHand() {
+    auto tape = [](int k) {   // what the hands do in second k
+        seedOf = 77 + k;
+        const double a = draw(-1, 1), b = draw(-1, 1);
+        if (k == 0 || k == 40) oc_sas(k ? OC_SAS_HOLD : OC_SAS_DECK);
+        if (k < 20) { oc_controls(k % 5 == 0 ? -1 : a, 0.5 * b, 0, 0.5 + 0.2 * b, 0, 0, 0, 1, 0); }
+        else if (k < 40) { oc_controls(0, 0, 0, 0, 0, 0, 0, 1, 1); }
+        else if (k < 55) { oc_controls(0, 0, 0.03 * a, 0.35, 0, 0, 0, 1, 0); }
+        else oc_controls(k == 55 ? 0.45 : 0.01 * a, k % 4 == 0 ? 0.1 : k % 4 == 2 ? -0.1 : 0, 0, 0.08, 0, 0, 0, 0, 0);
+    };
+    const int seconds = 80;
+    std::vector<unsigned> one, pieces;
+    oc::State parked[3];
+    oc::Controls hands[3];
+    for (int run = 0; run < 2; ++run) {
+        if (!overTheRing(OC_WORLD_OPEN)) return;
+        oc_ring_wind(12, 2);
+        placeOver(330, 0, 18, 0, 0, 0, oc::PI);
+        for (int k = 0; k < seconds; ++k) {
+            if (run == 0 && k > 0 && k % 20 == 0) { parked[k / 20 - 1] = oc::g; hands[k / 20 - 1] = oc::hands; }
+            tape(k);
+            if (run) { for (int i = 0; i < 7; ++i) oc_step(7); oc_step(1); }
+            else oc_step(50);
+            (run ? pieces : one).push_back(oc_hash());
+        }
+        if (run == 0) CHECK(get(OC_CRASHED) == 0 && get(OC_TAS) > 30, "the tape struck %s, or did not fly: %.0f m/s", hitName(hit()), get(OC_TAS));
+    }
+    CHECK(one == pieces, "in pieces it is another flight");
+    for (int j = 0; j < 3; ++j) {
+        oc::g = parked[j];
+        oc::hands = hands[j];
+        std::vector<unsigned> again;
+        for (int k = 20 * (j + 1); k < seconds; ++k) { tape(k); oc_step(50); again.push_back(oc_hash()); }
+        CHECK(std::equal(again.begin(), again.end(), one.begin() + 20 * (j + 1)), "taken up at %d s it is another flight", 20 * (j + 1));
+    }
+    std::printf("  %d s by hand, ending at %.0f m/s, %.0f m up: the same in pieces, and taken up again at 20, 40 and 60 s\n", seconds, get(OC_TAS), dk(OC_DECK_HEIGHT));
+}
+
 // The hash covers the part's state in the open world, every field of it (ring_air_state.h), each changed alone by its
 // least step; and in the roofed world folds none of it in, which is why the roofed world's hashes are what they were.
 void hashCoversTheRingAir() {
-    static_assert(sizeof(oc::RingAirState) == 32, "ring_air_state.h has changed: list its fields here");
+    static_assert(sizeof(oc::RingAirState) == 32, "ring_air_state.h has changed: list its fields here");   // refused is in no hash: the_walls_stay_under_a_craft
     if (!overTheRing(OC_WORLD_OPEN)) return;
     oc::RingAirState& k = oc::g.ringAir;
     const unsigned open = oc_hash();
@@ -1166,7 +1387,7 @@ void hashCoversTheRingAir() {
     k.wind = 1;
     CHECK(oc_hash() == roofed, "the roofed world's hash has the open one's state in it");
     // what is no error, or no wind, is refused, and a new flight starts without either
-    k = oc::RingAirState{OC_WORLD_OPEN, 0.25, 2.0, 7};
+    k = oc::RingAirState{OC_WORLD_OPEN, 0.25, 2.0, 7, OC_RING_NO_NONE};
     oc_ring_air_disturb(-1.5);
     oc_ring_air_disturb(std::nan(""));
     for (double bad : {-0.1, OC_RING_WIND_MAX + 0.01, std::nan(""), HUGE_VAL}) oc_ring_wind(8, bad);
@@ -1191,12 +1412,12 @@ void theWindIsAFlow() {
     for (unsigned seed = 1; seed <= 60; ++seed) {
         oc_ring_wind(seed, 1);
         for (int i = 0; i < 200; ++i, ++n) {
-            const double th = draw(0, 2 * oc::PI), c = draw(-499, 499), h = draw(0.1, 49.9), t = draw(0, 5000), e = 0.01, rho = R - h;
+            const double th = draw(0, 2 * oc::PI), c = draw(-469, 469), h = draw(0.1, 49.9), t = draw(0, 5000), e = 0.01, rho = R - h;
             const V3 s1 = windAt(th + e / rho, c, h, t), s0 = windAt(th - e / rho, c, h, t), c1 = windAt(th, c + e, h, t), c0 = windAt(th, c - e, h, t), h1 = windAt(th, c, h + e, t), h0 = windAt(th, c, h - e, t);
             const double ds = (s1.x - s0.x) / (2 * e), dc = (c1.y - c0.y) / (2 * e), dh = ((rho - e) * h1.z - (rho + e) * h0.z) / (2 * e * rho);
             divergence = std::fmax(divergence, std::fabs(ds + dc + dh));
             gradient += ds * ds + dc * dc + dh * dh;
-            through = std::fmax(through, std::fmax(std::fabs(windAt(th, c, 0, t).z), std::fmax(std::fabs(windAt(th, 500, h, t).y), std::fabs(windAt(th, -500, h, t).y))));
+            through = std::fmax(through, std::fmax(std::fabs(windAt(th, c, 0, t).z), std::fmax(std::fabs(windAt(th, 470, h, t).y), std::fabs(windAt(th, -470, h, t).y))));   // the walls' inner faces
             seam = std::fmax(seam, oc::norm(windAt(th + 2 * oc::PI, c, h, t) - windAt(th, c, h, t)));
             jump = std::fmax(jump, oc::norm(windAt(th, c, h, t + OC_DT) - windAt(th, c, h, t)));
         }
@@ -1364,6 +1585,10 @@ const Test tests[] = {
     {"a_yoke_is_solid", aYokeIsSolid},
     {"nothing_flies_through_the_floor", nothingFliesThroughTheFloor},
     {"the_floor_takes_the_gear_all_the_way_round", theFloorTakesTheGear},
+    {"the_floor_ends_at_the_terraces", theFloorEndsAtTheTerraces},
+    {"from_high_over_the_floor", fromHighOverTheFloor},
+    {"beside_the_walls_the_worlds_are_one", besideTheWallsTheWorldsAreOne},
+    {"off_from_beside_a_terrace", offFromBesideATerrace},
     {"the_deck_crew_flies_the_open_ring", theDeckCrewFliesTheOpenRing},
     {"the_crew_takes_off_from_anywhere", takesOffFromAnywhere},
     {"still_air_turns_with_the_ring", stillAirTurnsWithTheRing},
@@ -1375,12 +1600,15 @@ const Test tests[] = {
     {"the_jet_strikes_where_it_points", theJetStrikesWhereItPoints},
     {"the_crew_lands_in_the_air", theCrewLandsInTheAir},
     {"the_hold_keeps_the_craft_at_speed", theHoldKeepsTheCraftAtSpeed},
+    {"the_hold_keeps_its_height_every_way", theHoldKeepsItsHeightEveryWay},
     {"the_wings_ride_the_skin", theWingsRideTheSkin},
     {"a_banked_turn_is_balanced", aBankedTurnIsBalanced},
     {"once_round_on_the_wings", onceRoundOnTheWings},
     {"on_its_wheels", onItsWheels},
     {"what_a_touchdown_takes", whatATouchdownTakes},
+    {"the_skin_is_no_sound_barrier", theSkinIsNoSoundBarrier},
     {"replays_in_the_ring_s_air", replaysInTheRingsAir},
+    {"replays_by_hand", replaysByHand},
     {"hash_covers_the_ring_air", hashCoversTheRingAir},
     {"the_wind_is_a_flow", theWindIsAFlow},
     {"the_wind_is_gentle", theWindIsGentle},
