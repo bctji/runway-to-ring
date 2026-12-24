@@ -181,6 +181,10 @@ test('words for where the walker is and what the Sun does', () => {
   assert.match(walkStatus(ride).hint, /^holding the rail/);
   assert.match(walkLines(ride, 1, null).join('\n'), /CORIOLIS 1\.500 m\/s² antispinward/);
   assert.equal(walkStatus({ ...o, where: WHERE.hub, g: 0.0298, use: USE.hatch }).hint, 'E: go back aboard the craft');
+  // up against the lift's housing from the hatch, a blank wall: where its door is; and not once round it, nor by the hatch
+  const inHub = (s, c) => walkStatus({ ...o, where: WHERE.hub, g: 0.0298, s, c, use: USE.nothing }).hint;
+  for (const [s, c] of [[0, 34], [0, 44.7], [2 * Math.PI * 150 - 1, 40]]) assert.match(inHub(s, c), /door is on the far side/, `${s}, ${c}`);
+  for (const [s, c] of [[0, 20], [0, 54], [40, 40]]) assert.match(inHub(s, c), /^W A S D/, `${s}, ${c}`);
   assert.equal(walkStatus({ ...o, where: WHERE.lift, lift: LIFT.atHub, use: USE.ride }, 1, true).hint, 'USE: ride down to the floor');
   const sun = sunFor({ ...o, upTheta: 0, eyeX: 0, eyeY: 0, eyeZ: RF - 1.7 }, [0, -0.4, -0.9165]);
   assert.ok(sun.el > 1 && sun.reach > 0.5, 'high over the band and shining in');
