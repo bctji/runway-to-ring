@@ -2,7 +2,7 @@
 // own calibration, the gates, and a peak between two samples. MIT.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FS, db, hardest, integrated, kWeighted, loudest, loudnessCurve, measure, truePeak } from './loudness.mjs';
+import { FS, blows, db, hardest, integrated, kWeighted, laptop, loudest, loudnessCurve, measure, truePeak } from './loudness.mjs';
 
 const near = (a, b, tol, what = '') => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} is not ${b} within ${tol}`);
 const sine = (hz, amp, seconds, phase = 0) => Float32Array.from({ length: Math.round(seconds * FS) }, (_, i) => amp * Math.sin((2 * Math.PI * hz * i) / FS + phase));
@@ -49,4 +49,16 @@ test('a click is found in a noise and in a note, and neither is one by itself', 
     const cut = Float32Array.from(clean, (v, i) => (i === FS ? v + 0.12 : v)), h = hardest([cut]);
     assert.ok(h.ratio > 4 && Math.abs(h.at - 1) < 0.01, `${h.ratio.toFixed(1)} at ${h.at.toFixed(3)} s`);
   }
+});
+
+test('a laptop has half of a note at 200 Hz, a sixteenth of the pressure an octave under it, and all of one well over', () => {
+  const gain = (hz) => { const [y] = laptop([sine(hz, 1, 1)]); let e = 0; for (let i = FS / 2; i < y.length; i++) e += y[i] * y[i]; return 10 * Math.log10((4 * e) / FS); };
+  near(gain(200), -3.01, 0.05, 'at its corner'); near(gain(100), -24.1, 0.2, 'an octave under it'); near(gain(1000), 0, 0.02, 'over it');
+});
+
+test('two blows in a noise are found where they are, with how far it falls between them', () => {
+  let x = 11;
+  const r = () => { x = (x * 48271) % 2147483647; return (2 * x) / 2147483647 - 1; }, blow = (t, a) => (t < 0 ? 0 : a * Math.exp(-t / 0.04)), y = Float32Array.from({ length: 2 * FS }, (_, i) => r() * (0.01 + blow(i / FS - 0.7, 0.5) + blow(i / FS - 1.1, 0.4)));
+  const b = blows([y, y]);
+  near(b.apart, 0.4, 0.012, 'apart'); near(b.blows[0].at, 0.713, 0.012, 'the first'); assert.ok(b.dip > 20 && b.dip < 36, `${b.dip.toFixed(1)} dB between them`);
 });
