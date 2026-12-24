@@ -543,7 +543,7 @@ bool planRamped(const RampSpec& sp, PlanResult& out) {
         for (const int at : {eAt[k], sAt[k]})
             if (at >= 0) { P.G.add(at, -1); P.G.endRow(); P.h.push_back(0); }
         if (sAt[k] >= 0) { P.G.add(X(k, 1), -sp.side); P.G.add(sAt[k], -1); P.G.endRow(); P.h.push_back(-sp.ySide / LU); }
-        if (sp.way && k > 0 && k < N && tn[k] >= sp.leastFrom && dot(sp.way[k], sp.way[k]) > 0.5) {
+        if (sp.way && k > 0 && k < N && tn[k] >= sp.leastFrom && tn[k] <= sp.leastTo && dot(sp.way[k], sp.way[k]) > 0.5) {
             for (int i = 0; i < 3; ++i) P.G.add(U(k, i), -comp(sp.way[k], i));
             P.G.endRow();
             P.h.push_back(-sp.least / AU);
