@@ -37,6 +37,7 @@ test('the landing again: by its button, from the tape, the core standing still, 
     await p.waitForFunction(() => document.body.classList.contains('replay') && document.querySelector('#al-film span').textContent, null, WAIT);
     await p.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     const before = await real(), first = await seen();
+    const lever = await p.evaluate(() => window.orbitSketch.ctx.input.hands.throttle);   // in the deck's hold it goes back to its middle by itself (ring-fly.js)
     assert.equal(first.shot, 'FROM THE BRIDGE');
     assert.ok(first.on && first.toGo > 2300 && first.onDeck === 0 && first.craft, JSON.stringify(first));
     assert.deepEqual([first.bars, first.buttons], ['visible', 'none'], 'a film, and nothing of the page over it');
@@ -55,7 +56,7 @@ test('the landing again: by its button, from the tape, the core standing still, 
       look();
     }));
     assert.deepEqual(then, before, 'the core stands still while it plays, and nothing acts on what is only shown');
-    assert.equal(await p.evaluate(() => window.orbitSketch.ctx.input.hands.throttle), 0.47);
+    assert.equal(await p.evaluate(() => window.orbitSketch.ctx.input.hands.throttle), lever, 'and the lever is where the film found it');
     await p.keyboard.press('w');
     await p.waitForFunction(() => !document.body.classList.contains('replay'), null, WAIT);
     const after = await seen();
