@@ -74,6 +74,9 @@ const double LAT = 32.91569901, LON = -97.02600098, HDG = 180.3;   // KDFW 17C, 
 double get(int i) { return oc_out()[i]; }
 double guard(int i) { return oc_guard_out()[i]; }
 
+// Never two draws among one call's arguments, nor either side of one operator: their order there is the compiler's own, and the
+// native build and WebAssembly flew different tries. Where there were, they are drawn one at a time (a9 before a1: last argument
+// first, as the native build drew them, so that its tries are the ones it always flew).
 // SplitMix64, so that every build throws the same hands about.
 struct Dice {
     std::uint64_t s;
@@ -598,7 +601,7 @@ void aCrewCalledInTrouble() {
     Dice d(62);
     for (int i = 0; i < 12; ++i) {
         const double speed = d(110, 240), course = d(-3, 3);
-        balanced(d(120, 800), speed, d(9000, 25000), 1 * D2R, 0);
+        { const auto a3 = d(9000, 25000); const auto a1 = d(120, 800); balanced(a1, speed, a3, 1 * D2R, 0); }
         oc::hands.throttle = 0.5;
         (void)course;
         oc_guard(1);
@@ -1016,7 +1019,7 @@ void theSameTwiceAndResumed() {
         for (int k = from; k < to;) {
             Dice d(600 + k / 25);
             const double nose = d(0, 1) < 0.6 ? -1 : d.stop();
-            oc_controls(nose, d.stop(), d.stop(), d(0, 1), 0, 0, 0, d(0, 1) < 0.2, 0);
+            { const auto a8 = d(0, 1) < 0.2; const auto a4 = d(0, 1); const auto a3 = d.stop(); const auto a2 = d.stop(); oc_controls(nose, a2, a3, a4, 0, 0, 0, a8, 0); }
             const int n = std::min(piece, std::min(to - k, 25 - k % 25));
             oc_step(n);
             k += n;
