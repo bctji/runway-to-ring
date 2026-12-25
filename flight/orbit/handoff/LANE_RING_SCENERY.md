@@ -47,3 +47,11 @@ mutate.mjs [filter]: plain promises broken in copies; mutpage.py <file> <from> <
 table3.sh <runs> then tab3.py: cost against 8acf1c7 (shots/base8.html), nothing else running. gate.sh [--no-core]. wood.mjs: the planting's time.
 Build the core: source ~/toolchains/emsdk/emsdk_env.sh; cmake --build build; cmake --build build-wasm. Browser tests: NODE_PATH=$(npm root -g).
 Worktrees of mine in the scratchpad: gate-wt, base-wt (8acf1c7); remove at the end.
+
+## Merged into the line, 2026-12-25 (by another session, on `lane/ring-scenery-in`)
+The head above (bb902f0) is merged into the main line as it stood at cf9d2b8. The gardens are one of the open Ring's steps; their plan
+comes from the hand that paints the land; the radiators of the open world are a surface asked of the hands (`radOpen`); the cornice's
+height is `WALL_FOOT`, for the air is 300 m deep now. INVARIANTS: S13 the fronts, S14 the far view, S15 the trees, S16 the gardens;
+gaps GS6 to GS8. The cost against the line before, and what was looked at, are in the README ("The open Ring, as a place"). The
+last six files of this lane, which never left its machine (the low tier's speed-ups, the walls in eight pieces), are not in it.
+Still as To do 4 says: the hub's fins and spoke stubs are plain, trams are boxes.
