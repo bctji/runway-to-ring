@@ -151,3 +151,38 @@ test('the falls come off a lip that is there and fall as far as the wall does', 
     assert.ok(t.z - t.drop > Math.min(at(24), at(30), at(36)) - 6 && at(36) < t.z - 0.8 * t.drop, 'its foot hangs in the air, or its lip leans back');
   }
 });
+
+test('the current the rivers are drawn by runs where the core has its water, and down it', { skip }, async () => {
+  const { OUTLET, STREAM, WATERS, riversOf, streamOf } = await import('../src/range-stream.js'), plan = readFileSync(join(core_, 'range_plan.h'), 'utf8');
+  // the plan's own numbers, said again on the page
+  const rows = [...plan.slice(plan.indexOf('RANGE_OUTLET[]'), plan.indexOf('RANGE_OUTLET_PLACES')).matchAll(/\{(-?\d+), (-?\d+), (-?\d+), (\d+),/g)].map((m) => [Number(m[1]), Number(m[2]), Number(m[4])]);
+  assert.deepEqual(OUTLET, rows);
+  assert.deepEqual([WATERS.snout, WATERS.spring, WATERS.meet], ['SNOUT', 'SPRING', 'MEET'].map((n) => Number(new RegExp(`RANGE_${n} = (\\d+)`).exec(plan)[1])));
+  const L = await land(), rivers = riversOf(L.way), s = RANGE.net * RANGE.tile;
+  const told = (x, y, which) => { const i = Math.floor((x + RANGE.half) / s), j = Math.floor((y + RANGE.half) / s), p = Math.round((x + RANGE.half - i * s) / RANGE.net), q = Math.round((y + RANGE.half - j * s) / RANGE.net); return L.tile(i, j)[(q * (RANGE.tile + 1) + p) * RANGE.told + which]; }, wetAt = (x, y) => told(x, y, 2);
+  assert.deepEqual(rivers.map((r) => r.length > 600), [true, true, true]);
+  // every place of a river's middle is in the core's water, about as far in as the river is half wide there; and the water's height falls along it
+  // (but for the way out's first two kilometres, where its bed and the Way's lie across one another)
+  rivers.forEach((line, k) => {
+    let off = 0;
+    for (const [x, y, half] of line) { const w = wetAt(x, y); assert.ok(w > 1, `river ${k}: its middle at ${x.toFixed(0)}, ${y.toFixed(0)} is ${w.toFixed(1)} m within water`); if (w < 30) off = Math.max(off, Math.abs(w - half)); }
+    assert.ok(off < 9, `river ${k}: its half width is off by ${off.toFixed(1)} m`);
+    for (let i = k === 2 ? 120 : 40; i < line.length; i += 40) assert.ok(told(line[i][0], line[i][1], 0) < told(line[i - 40][0], line[i - 40][1], 0) + 0.5, `river ${k} runs uphill at its place ${i}`);
+  });
+  // and the map made of them says of a place beside one how far down it is and on which side
+  const map = streamOf(L.way), n = STREAM.side, cell = (2 * RANGE.half) / n, read = (x, y) => { const at = 4 * (Math.floor((y + RANGE.half) / cell) * n + Math.floor((x + RANGE.half) / cell)); return [Math.atan2(map[at + 1] - 128, map[at] - 128) * STREAM.round / (2 * Math.PI), ((map[at + 2] - 128) / 127) * STREAM.wide, Math.hypot(map[at] - 128, map[at + 1] - 128), (map[at + 3] - 128) / 127]; };
+  assert.equal(map.length, n * n * 4);
+  assert.ok(read(-20000, 20000)[2] === 0, 'a current where no river is');
+  const alone = (line, x, y) => rivers.every((other) => other === line || other.every((q) => Math.hypot(q[0] - x, q[1] - y) > 150));   // (where two meet, the nearer has the place)
+  for (const line of rivers) for (let i = 30; i + 30 < line.length; i += 23) {
+    if (!alone(line, line[i][0], line[i][1])) continue;
+    const [ax, ay] = line[i], [bx, by] = line[i + 2], dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy), here = read(ax, ay), on = read(bx, by), right = read(ax + (dy / len) * 60, ay - (dx / len) * 60);
+    const out = ((on[0] - here[0] - len) % STREAM.round + STREAM.round * 1.5) % STREAM.round - STREAM.round / 2, went = len + out;   // (the map's way down comes round every 256 m)
+    assert.ok(here[2] > 100 && Math.abs(out) < 48,   // (a place of the map is 32 m wide, and read here at its middle)
+      `${len.toFixed(0)} m down the river at ${ax.toFixed(0)}, ${ay.toFixed(0)} the map says ${went.toFixed(0)} m`);
+    assert.ok(Math.abs(here[1]) < 32 && right[1] > 28 && right[1] < 92, `60 m to the right of it the map says ${right[1].toFixed(0)} m`);
+  }
+  // a bend to the left is over nought: the gorge's first, which the Way takes to the right going up, the water takes to the left coming down
+  const turns = rivers[0].map(([x, y]) => read(x, y)[3]);
+  assert.ok(Math.max(...turns) > 0.25 && Math.min(...turns) < -0.25, 'the rivers have no bends');
+});
