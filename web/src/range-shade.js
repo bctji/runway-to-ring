@@ -363,7 +363,9 @@ export const RANGE_FRAGMENT = /* glsl */ `
     #else
     const int STEPS = 26, HALVES = 4; const float FIRST = 14.0, MORE = 1.31;
     #endif
-    float t = FIRST * (0.72 + 0.62 * fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453)), was = 0.0;   // begun a little otherwise at every pixel, so that what falls between two steps is lost in the ripples and not in bands
+    // begun a little otherwise at every pixel, so that what falls between two steps is lost in the ripples and not in bands: by a pattern that has no
+    // clumps in it (interleaved gradient noise), for white noise left the mirrored skyline in specks
+    float t = FIRST * (0.72 + 0.62 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))), was = 0.0;
     for (int k = 0; k < STEPS; k++) {
       vec3 q = at + r * t;
       if (q.z > ${f(RANGE.top)}) return back;
@@ -453,17 +455,22 @@ export const RANGE_FRAGMENT = /* glsl */ `
       float cv = clamp(-dot(d, wn), 0.02, 1.0), fres = 0.02 + 0.98 * pow(1.0 - cv, 5.0);
       vec3 image = mirrored(vec3(vMap, vHigh), rd, mus, sun, sky);
       float deep = smoothstep(0.0, lake ? 40.0 : 16.0, wet);
-      vec3 body = mix(vec3(0.150, 0.165, 0.130), lake ? vec3(0.012, 0.070, 0.074) : vec3(0.030, 0.092, 0.084), deep);
+      vec3 body = mix(vec3(0.150, 0.165, 0.130), lake ? vec3(0.012, 0.070, 0.074) : vec3(0.070, 0.150, 0.132), deep);   // the river is the milkier: the glacier's flour has not sunk yet
       // white where it runs down steeply
       float falls = max(lake ? 0.0 : 0.75 * smoothstep(0.030, 0.085, length(broad)), smoothstep(0.55, 1.2, length(slope))), foam = 0.0;
       #if DRY
       foam = falls * smoothstep(0.35, 0.75, texture(uFlat, vMap / 19.0 + vec2(0.0, t * 0.35 - vHigh / 26.0)).r + 0.5 * falls);
+      // and a river runs: broken white over its stones, in streaks that go with it, so that in a wall's shadow it is still water and no road
+      if (!lake) foam = max(foam, 0.42 * smoothstep(0.50, 0.74, texture(uFlat, vMap / 6.3 + vec2(0.11, 0.07) * t).r * (0.55 + 0.9 * texture(uFlat, vMap.yx / 31.0 - vec2(0.02, 0.013) * t).g)) * (1.0 - 0.7 * deep * deep));
       #endif
      
       vec3 h_ = normalize(transpose(uAxes) * uSun - d);
       float s2 = 0.0016 * rough, ch = max(dot(wn, h_), 1e-3), glint = exp(-(1.0 - ch * ch) / (ch * ch * s2)) / (4.0 * PI * s2 * cv * ch * ch * ch * ch) * (0.02 + 0.98 * pow(1.0 - max(dot(h_, transpose(uAxes) * uSun), 0.0), 5.0));
-      back = mix(body * (sun * max(mus, 0.0) * clear + sky * open.r) / PI, image, fres) + sun * min(glint, 60.0) * clear;
-      back = mix(back, vec3(0.80) * (sun * (0.25 + 0.75 * max(mus, 0.0)) * clear + sky * open.r) / PI, max(foam, falls * 0.55));
+      // a river's milk scatters what sky there is over it, down between walls too, where the ground about it has little
+      float skied = lake ? open.r : max(open.r, 0.45);
+      if (!lake) fres = max(fres, 0.07);   // and broken water mirrors a little from wherever it is seen
+      back = mix(body * (sun * max(mus, 0.0) * clear + sky * skied) / PI, image, fres) + sun * min(glint, 60.0) * clear;
+      back = mix(back, vec3(0.80) * (sun * (0.25 + 0.75 * max(mus, 0.0)) * clear + sky * skied) / PI, max(foam, falls * 0.55));
     }
     #if DRY
     else
