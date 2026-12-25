@@ -88,16 +88,29 @@ test('what the cards say to press, the core takes: the crews fly, and the hands 
   assert.ok(pressed >= 18, `${pressed} pressed`);
 });
 
+// Left alone for a second. Where a person or a crew that leaves the drive be has the craft, the drive is where it was. The autoland at its fix
+// is neither: its way down takes the drive off as the wings take the weight, a third of it in the first second from whatever push the craft
+// is given there (measured from 0.8 to 2 m/s2 of it: the landing is the same to the second and the kilogram), so the drive falls, by 0.032 of
+// its range. What a person is kept from is a jump, and that is held of every scene step by step: the drive follows what is asked of it with
+// 0.4 s of lag, so a step of under 0.001 is a drive that was put within 0.02 of what its crew asks from the first.
 test('the hands start where the craft is: left alone, nothing jumps', { skip: noCore }, async () => {
   const c = await core();
   for (const card of CARDS.filter((k) => k.built !== false)) {
     c.m._oc_scene(card.scene);
     c.read();
-    const g = c.s.g, gear = c.s.gear, thr = c.s.throttle, on = c.deck.onDeck;
+    const g = c.s.g, gear = c.s.gear, thr = c.s.throttle, on = c.deck.onDeck, solving = Math.round(c.s.auto) === AUTO.autoland;
     c.controls(handsFor(c.s, c.deck, SAS));
-    c.step(50);
+    let step = 0, rose = 0;
+    for (let k = 0, was = thr; k < 50; k++) {
+      c.step(1);
+      step = Math.max(step, Math.abs(c.s.throttle - was));
+      rose = Math.max(rose, c.s.throttle - was);
+      was = c.s.throttle;
+    }
     assert.equal(c.s.gear, gear, `${card.name}: the gear moved`);
-    assert.ok(Math.abs(c.s.throttle - thr) < 0.02, `${card.name}: the drive went from ${thr} to ${c.s.throttle}`);
+    assert.ok(step < 0.001, `${card.name}: the drive moved by ${step} in one step`);
+    if (solving) assert.ok(rose <= 0 && thr - c.s.throttle < 0.04, `${card.name}: the drive went from ${thr} to ${c.s.throttle}, rising by ${rose} in a step`);
+    else assert.ok(Math.abs(c.s.throttle - thr) < 0.02, `${card.name}: the drive went from ${thr} to ${c.s.throttle}`);
     assert.equal(c.deck.onDeck, on, card.name);
     if (card.scene !== SCENE.runway) assert.ok(Math.abs(c.s.g - g) < 0.05, `${card.name}: from ${g} g to ${c.s.g}`);
   }
