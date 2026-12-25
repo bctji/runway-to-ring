@@ -239,6 +239,22 @@ export function footOf(flown, t, around, up, h) {
 // one all the way. For whoever is beside the craft the two are GAP apart, a third to half a second, as the Shuttle's two were on
 // the ground; the craft's own length would give them a tenth of one (close by, 34 m at 310 m/s).
 export const GAP = 0.38;   // s
+// Seconds until a shell about a place `to` (from the eye, m), r across by now and growing at a, is over an eye that goes at `eye`, m/s: |to - eye x| = r + a x,
+// its first root. An eye that runs from it as fast as it comes has it never: `most`.
+export function until(to, r, eye, a, most = 1.5) {
+  const dot3 = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2], left = dot3(to, to) - r * r, b = dot3(to, eye) + r * a, d = b * b - (dot3(eye, eye) - a * a) * left;
+  if (left <= 0) return 0;
+  const x = d >= 0 ? left / (b + Math.sqrt(d)) : -1;
+  return x > 0 && x < most ? x : most;
+}
+// When the second is to be let go, s from now, so that it comes to the eye GAP after the first, which is over it in `first` s (under nought: it has been).
+// to: from the eye to the craft's tail as it is now, m; v: the craft's way, m/s. An eye far behind has the tail's sound on its way for longer than the nose's: level
+// behind a craft that climbs steeply it would come 0.6 s after. (And not before now.)
+export function letGoIn(first, to, v, eye, a) {
+  let wait = GAP;
+  for (let i = 0; i < 16; i++) wait = Math.max(0, 0.5 * (wait + first + GAP - until(to.map((x, k) => x + (v[k] - eye[k]) * wait), 0, eye, a)));
+  return wait;
+}
 export const LET_GO = [{ which: 'nose', at: NOSE, after: 0, k: 1 }, { which: 'tail', at: TAIL, after: GAP, k: 0.92 }];
 // A shell `age` after it was let go: how far out it is (r, m), how deep the torn cloud behind it (w, m), what a metre of that hides
 // (k, 1/m), how much of it is torn away (tear, 0 to 1), and how hard it bends the light (bend, 0 to 1).
@@ -274,6 +290,17 @@ export function clingOf(since, air = 1) {
   if (!(since >= 0) || since > 1.5) return NO_CLOUD;
   const go = smooth(0.1, 1.4, since);
   return { wide: 16.5 - 5 * go, bell: 1.15, sweep: 0.06 + 0.40 * go, shock: -8 - 6 * go, rag: 0.10, collar: 1 - smooth(0.1, 0.9, since), thick: air * 0.56 * (1 - smooth(0.35, 1.5, since)), tear: 0.40 * go, hole: 0, wall: 0.16, flash: 0.22 * flashOf(since) };
+}
+// How hard one of the moment's two is on the eye, g as the shake counts them, for a shell of strength 1 (LET_GO).
+export const BLOW = 2.9;
+// The chase camera in the first passage, from the craft's middle, m: along the way, out on the side away from the Sun, and up (across the way). Close by
+// the shoulder; then behind the quarter as the cone opens, where its round is seen and the craft before and behind it; and at Mach 1 it all
+// but stops in the air, so that the rings open whole and the craft flies out of them: it loses `stop` m/s at first and `lose` after, in `ease` s. After
+// `back` s it catches up.
+export const EYE = { close: { along: 5, out: 32, up: 4 }, wide: { along: -34, out: 54, up: 9 }, from: 0.968, to: 0.999, stop: 310, lose: 110, ease: 0.16, back: 1.1 };
+export function eyeOf(mach, since = -1) {
+  const pull = since >= 0 ? 1 : smooth(EYE.from, EYE.to, mach), x = Math.max(0, since), mix = (k) => EYE.close[k] + (EYE.wide[k] - EYE.close[k]) * pull;
+  return { along: mix('along') - (EYE.lose * x + (EYE.stop - EYE.lose) * EYE.ease * (1 - Math.exp(-x / EYE.ease))), out: mix('out'), up: mix('up') };
 }
 // The flash: as the cloud lets go it is lit through from inside, two frames of it hard and the rest gone in a quarter of a second.
 export const flashOf = (since) => (since < 0 ? 0 : 5.0 * Math.exp(-since / 0.055) + 1.4 * Math.exp(-since / 0.16));

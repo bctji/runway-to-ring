@@ -122,6 +122,32 @@ test('the very step of Mach 1 has its cloud: the core counts a passage one step 
   }
 });
 
+test('from plain behind in the crew\'s steep climb, for somebody who asks for less motion, the two are as far apart as from beside', { skip: why, timeout: 300000 }, async () => {
+  const browser = await chromium.launch({ args: ARGS });
+  const watchdog = setTimeout(() => { browser.close().catch(() => {}); }, 280000);
+  try {
+    const { p, errors } = await open(browser, 'at=80', { reducedMotion: 'reduce' });
+    const got = await p.evaluate(async () => {
+      const o = window.orbitSketch, k = o.core.boom, s = o.core.s, b = o.ctx.boom, frame = () => new Promise((d) => requestAnimationFrame(() => d())), blows = [], was = b.struckBy;
+      o.state.warp = 0;
+      b.struckBy = function (ctx, x) { blows.push({ t: x.t - k.crossT, which: x.which }); return was.call(this, ctx, x); };
+      while (k.mach < 0.995) { o.core.step(10); await frame(); }
+      while (!(k.crossings > 0 && s.t > k.crossT + 1.2)) { o.core.step(2); await frame(); }
+      return { blows, calm: b.calm, eye: Boolean(b.eye) };
+    });
+    console.log(`  ${got.blows.map((q) => `the ${q.which}'s ${q.t.toFixed(2)} s after Mach 1`).join(', ')}`);
+    assert.ok(got.calm && !got.eye, 'the camera made its own move all the same');
+    assert.deepEqual(got.blows.map((q) => q.which), ['nose', 'tail']);
+    const apart = got.blows[1].t - got.blows[0].t;
+    assert.ok(apart > 0.33 && apart < 0.45, `${apart.toFixed(2)} s apart`);
+    assert.deepEqual(errors, []);
+    await p.close();
+  } finally {
+    clearTimeout(watchdog);
+    await browser.close().catch(() => {});
+  }
+});
+
 test('a second passage in the same flight is the whole event again, but for the words; down through Mach 1 between them there is one blow, a softer one; and a craft that hangs on Mach 1 does not boom each time', { skip: why, timeout: 600000 }, async () => {
   const browser = await chromium.launch({ args: ARGS });
   const watchdog = setTimeout(() => { browser.close().catch(() => {}); }, 580000);

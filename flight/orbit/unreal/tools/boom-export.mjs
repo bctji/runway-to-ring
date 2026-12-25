@@ -22,10 +22,8 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url)), src = join(here, '..', '..', 'web', 'src');
 const T = await import(join(src, 'boom-tone.js')), M = await import(join(src, 'boom-math.js')), { BOOM_OUT } = await import(join(src, 'boom-hud.js'));
-const RATE = 48000, HIT = 1.3, ROLL = 1.1;            // boom-sound.js: what a boom and its roll are played at into the ceiling
-const ceiling = (x) => 0.80 * Math.tanh(1.5 * x);     // and that ceiling
-const hardOf = (dp) => M.clamp(0.30 * Math.log10(Math.max(dp, 5) / 6), 0, 1) * (dp > 1200 ? 1.25 : 1);
-const brightOf = (dp) => M.clamp(300 + 0.5 * dp, 320, 1500);
+const RATE = 48000, P = T.PLAYED, { hardOf, brightOf } = T;   // what the page plays them at, and by what rule: boom-tone.js, which boom-sound.js reads too
+const ceiling = (x) => P.ceiling * Math.tanh(P.into * x);
 const r = (v, n = 5) => (Number.isFinite(v) ? Number(v.toFixed(n)) : null);
 
 // 24 bits, little end first; channels of the same length, -1 to 1.
@@ -54,13 +52,22 @@ const lowPass = (x, hz, q) => {   // Web Audio's own lowpass: the cookbook's biq
   return y;
 };
 const blast = (which, hard = 1) => T.blast(RATE, { ...(which === 'tail' ? T.TAIL_BOOM : T.NOSE_BOOM), hard });
-const roll = (dur, bright) => T.roll(T.ROLL_RATE, { dur: Math.max(0.06, dur), seed: 1947, bright }).map((x) => finer(x));
+const roll = (dur, bright) => T.roll(T.ROLL_RATE, { dur: Math.max(0.06, dur), seed: T.SEED, bright }).map((x) => finer(x));
 // Several of them laid over one another, each from its own second and at its own gain, through the ceiling.
 function mix(seconds, parts) {
   const n = Math.ceil(seconds * RATE), out = [new Float32Array(n), new Float32Array(n)];
   for (const { x, at, gain } of parts) for (let c = 0; c < 2; c++) { const y = x[c] || x[0], i0 = Math.round(at * RATE); for (let i = Math.max(0, -i0); i < y.length && i0 + i < n; i++) out[c][i0 + i] += gain * y[i]; }
   for (const x of out) { for (let i = 0; i < n; i++) x[i] = ceiling(x[i]); const fade = Math.floor(0.3 * RATE); for (let i = 0; i < fade; i++) x[n - 1 - i] *= i / fade; }
   return out;
+}
+
+// When the two go over the camera of the first passage (eyeOf), for a craft at Mach 1 where sound goes at a: the nose's from the step of Mach 1, the tail's
+// let go so that it comes GAP after. By halves.
+export function strikes(a = 340) {
+  const root = (f, lo, hi) => { for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (f(m) < 0) lo = m; else hi = m; } return lo; };
+  const over = (from, go) => root((x) => { const e = M.eyeOf(1, x); return a * (x - go) - Math.hypot(a * go + from - (a * x + e.along), e.out, e.up); }, go, go + 2);
+  const nose = over(M.NOSE, 0), go = root((g) => over(M.TAIL, g) - nose - M.GAP, 0.1, 0.6);
+  return { nose, go, tail: over(M.TAIL, go) };
 }
 
 // ---- what the core knows ------------------------------------------------------------------------------------------
@@ -91,26 +98,26 @@ export async function write(out, file) {
 
   // ---- the sounds ----
   const shot = (name, x, more) => { put(`sounds/one-shots/${name}.wav`, wav(x)); files.push({ file: `one-shots/${name}.wav`, channels: x.length, seconds: r(x[0].length / RATE, 3), ...more }); };
-  for (const [word, hard] of [['close', 1], ['some-kilometres-off', 0.6], ['from-high-up', 0.25]]) for (const which of ['nose', 'tail']) shot(`${which}-boom-${word}`, blast(which, hard), { what: `the ${which}'s boom, hardness ${hard}: ${word.replaceAll('-', ' ')}`, bang_at_s: LEAD, play_at: HIT });
-  shot('roll-after', roll(0.12, 900), { what: 'the long roll going away behind the tail\'s', play_at: ROLL, start_after_tail_s: 0.09 });
-  shot('roll-on-the-ground', roll(0.3, 400), { what: 'the same off woods, walls and clouds, for a boom from high up', play_at: ROLL, start_after_tail_s: 0.05 });
-  shot('cabin-rattle', T.rattle(RATE), { what: 'everything loose in the cabin after a slam', play_at: 0.22, start_after_bang_s: 0.010 });
+  for (const [word, hard] of [['close', 1], ['some-kilometres-off', 0.6], ['from-high-up', 0.25]]) for (const which of ['nose', 'tail']) shot(`${which}-boom-${word}`, blast(which, hard), { what: `the ${which}'s boom, hardness ${hard}: ${word.replaceAll('-', ' ')}`, bang_at_s: LEAD, play_at: P.boom });
+  shot('roll-after', roll(P.after.dur, P.after.bright), { what: 'the long roll going away behind the tail\'s', play_at: P.roll, start_after_tail_s: P.after.wait });
+  shot('roll-on-the-ground', roll(0.3, 400), { what: 'the same off woods, walls and clouds, for a boom from high up', play_at: P.roll, start_after_tail_s: 0.05 });
+  shot('cabin-rattle', T.rattle(RATE), { what: 'everything loose in the cabin after a slam', play_at: P.aboard.rattle, start_after_bang_s: P.aboard.late });
   for (const [dp, dur] of [[2300, 0.10], [100, 0.20], [35, 0.35]]) shot(`pressure-wave-${dp}-pa`, [T.crack(RATE, { dp, dur })], { what: `the N-wave of ${dp} Pa itself, ${dur} s from bow to tail shock, as an ear has it: truer and less loud than the booms above`, bang_at_s: LEAD, second_bang_at_s: LEAD + dur });
 
   const whole = (name, seconds, parts, more) => { put(`sounds/whole/${name}.wav`, wav(mix(seconds, parts))); files.push({ file: `whole/${name}.wav`, channels: 2, seconds, play_at: 1, ...more }); };
-  const t0 = 0.05, nose = blast('nose'), tail = blast('tail');
-  whole('beside-the-craft', 9, [{ x: nose, at: t0 - LEAD, gain: HIT }, { x: tail, at: t0 + GAP - LEAD, gain: 0.92 * HIT }, { x: roll(0.12, 900), at: t0 + GAP + 0.09, gain: 0.92 * ROLL }], { what: 'boom, boom, and the roll: the camera beside or behind the craft', bangs_at_s: [t0, r(t0 + GAP)] });
-  const inside = (x, hz) => x.map((y) => lowPass(y, hz, 0.8)), rattle = T.rattle(RATE);
-  whole('in-the-cockpit', 4, [{ x: inside(nose, 820), at: t0 - LEAD, gain: 1.5 }, { x: rattle, at: t0 + 0.010, gain: 0.22 }, { x: inside(tail, 620), at: t0 + GAP - LEAD, gain: 1.5 * 0.92 }, { x: rattle, at: t0 + GAP + 0.010, gain: 0.22 * 0.92 }], { what: 'two slams through the hull and everything loose rattling; after it duck the drive by 15 dB for 2.6 s', bangs_at_s: [t0, r(t0 + GAP)] });
+  const t0 = 0.05, k2 = M.LET_GO[1].k, A = P.aboard, nose = blast('nose'), tail = blast('tail');
+  whole('beside-the-craft', 9, [{ x: nose, at: t0 - LEAD, gain: P.boom }, { x: tail, at: t0 + GAP - LEAD, gain: k2 * P.boom }, { x: roll(P.after.dur, P.after.bright), at: t0 + GAP + P.after.wait, gain: k2 * P.roll }], { what: 'boom, boom, and the roll: the camera beside or behind the craft', bangs_at_s: [t0, r(t0 + GAP)] });
+  const inside = (x, hz) => x.map((y) => lowPass(y, hz, A.q)), rattle = T.rattle(RATE);
+  whole('in-the-cockpit', 4, [{ x: inside(nose, A.nose), at: t0 - LEAD, gain: A.slam }, { x: rattle, at: t0 + A.late, gain: A.rattle }, { x: inside(tail, A.tail), at: t0 + GAP - LEAD, gain: A.slam * k2 }, { x: rattle, at: t0 + GAP + A.late, gain: A.rattle * k2 }], { what: `two slams through the hull and everything loose rattling; after it duck the drive by ${P.quiet.depth} dB for ${P.quiet.hold} s. (In the page the hull's own modes ring with them as well: they are its instrument's, sound-engine.js, and not in here.)`, bangs_at_s: [t0, r(t0 + GAP)] });
   const ground = [];
   for (const [word, height, mach] of [['300-m', 300, 1.15], ['3-km', 3000, 1.2], ['10-km', 10000, 1.4], ['20-km', 20000, 2.0]]) {
     const w = c && under(c, height, mach);
     if (!w) continue;
     const gain = T.peakOf(w.dp), hard = hardOf(w.dp);
-    whole(`on-the-ground-from-${word}`, 9, [{ x: blast('nose', hard), at: t0 - LEAD, gain: HIT * gain }, { x: blast('tail', hard), at: t0 + w.dur - LEAD, gain: HIT * gain }, { x: roll(w.dur, brightOf(w.dp)), at: t0 + w.dur + 0.05, gain: ROLL * gain }],
+    whole(`on-the-ground-from-${word}`, 9, [{ x: blast('nose', hard), at: t0 - LEAD, gain: P.boom * gain }, { x: blast('tail', hard), at: t0 + w.dur - LEAD, gain: P.boom * gain }, { x: roll(w.dur, brightOf(w.dp)), at: t0 + w.dur + 0.05, gain: P.roll * gain }],
       { what: `standing on the ground, the craft over at ${word.replace('-', ' ')} and Mach ${mach}: ${r(w.dp, 1)} Pa, ${r(w.dur, 3)} s between the two`, bangs_at_s: [t0, r(t0 + w.dur)], comes_after_it_left_the_craft_s: r(w.later, 2) });
   }
-  put('sounds/sounds.json', `${JSON.stringify({ rate: RATE, bits: 24, ceiling: 'the page sends all of these through y = 0.80 tanh(1.5 x): the files under whole/ have been through it, the one-shots have not', levels: { boom: HIT, roll: ROLL }, files }, null, 1)}\n`);
+  put('sounds/sounds.json', `${JSON.stringify({ rate: RATE, bits: 24, ceiling: `the page sends all of these through y = ${P.ceiling} tanh(${P.into} x): the files under whole/ have been through it, the one-shots have not`, levels: P, files }, null, 1)}\n`);
 
   // ---- the curves ----
   const disc = ['wide', 'bell', 'sweep', 'shock', 'rag', 'collar', 'thick', 'tear', 'hole', 'wall', 'flash'], shell = ['r', 'w', 'k', 'tear', 'bend'];
@@ -121,8 +128,12 @@ export async function write(out, file) {
   csv('flash-by-seconds', ['since_s', 'light'], range(0, 1, 0.005).map((t) => [t, M.flashOf(t)]));
   csv('shake-by-buffet', ['buffet_g_rms', 'drawn_g'], range(0, 0.4, 0.01).map((g) => [g, M.shudder(g)]));
   csv('blow-by-pressure', ['pascals', 'blow_g'], [5, 10, 20, 35, 50, 100, 200, 500, 1000, 2000, 2500, 5000].map((p) => [p, M.blowOf(p)]));
-  const blows = [{ t: 0, g: 2.6 }, { t: GAP, g: 2.4 }], axes = ['pitch', 'yaw', 'roll', 'x', 'y', 'z'];
+  const blows = M.LET_GO.map((l) => ({ t: l.which === 'tail' ? GAP : 0, g: M.BLOW * l.k })), axes = ['pitch', 'yaw', 'roll', 'x', 'y', 'z'];
   csv('camera-shake-by-seconds', ['since_s', 'pitch_rad', 'yaw_rad', 'roll_rad', 'x_m', 'y_m', 'z_m'], range(0, 3, 1 / 120).map((t) => { const s = M.shake(t, { blows }); return [t, ...axes.map((k) => s[k])]; }));
+  const at = strikes(), goneAt = range(0, 3, 0.01).find((t) => t > 0.2 && M.shellOf(t, 340).k === 0), clear = range(0, 3, 0.01).find((t) => t > 0.2 && M.clingOf(t).thick === 0);
+  const eye = (e) => [e.along, e.out, e.up];
+  csv('eye-before-by-mach', ['mach', 'along_m', 'out_m', 'up_m'], range(0.95, 1, 0.001).map((m) => [m, ...eye(M.eyeOf(m))]));
+  csv('eye-by-seconds', ['since_s', 'along_m', 'out_m', 'up_m'], range(0, M.EYE.back, 0.01).map((t) => [t, ...eye(M.eyeOf(1, t))]));
   csv('air-share-by-height', ['height_m', 'share_at_9_kpa'], range(0, 22000, 500).map((h) => [h, M.airOf(9000, h)]));
   if (c && typeof c.m._oc_begin === 'function') {
     const air = [];
@@ -135,21 +146,23 @@ export async function write(out, file) {
     what: 'A passage of Mach 1 upward, in seconds from the step the craft passes it (oc_boom_out()[OC_BOOM_CROSSINGS] goes up by one; OC_BOOM_CROSS_T is the flight\'s time of it). Every passage is one, however many there are.',
     before: { by: 'OC_BOOM_MACH', cloud_from_mach: M.CLOUDS_FROM, cloud: 'cloud-before-by-mach.csv', shaking: 'OC_BOOM_BUFFET_G through shake-by-buffet.csv, in the modes below' },
     events: [
-      { at_s: -0.5, what: 'the breath is held', sound: 'everything else ducked by 26 dB in 0.16 s, until 0.63 s after Mach 1; back over 2.6 s' },
+      { at_s: -P.breath.before, what: 'the breath is held', sound: `everything else ducked by ${P.breath.depth} dB in ${P.breath.attack} s, until ${r(GAP + P.breath.past)} s after Mach 1; back over ${P.breath.release} s` },
       { at_s: 0, what: 'the nose: the cloud lets go of its disc, the flash, the first shell', picture: ['disc-let-go-by-seconds.csv', 'cloud-that-clings-by-seconds.csv', 'flash-by-seconds.csv', 'shells-by-seconds.csv'], sound: 'nose-boom-close', heard: 'when the shell goes over the ear; aboard at once' },
-      { at_s: GAP, what: 'the tail: the second shell', picture: ['shells-by-seconds.csv (its age from here, its cloud 0.92 of the first\'s)'], sound: 'tail-boom-close, then roll-after', sound_after: 'the drive ducked by 18 dB for 2.2 s outside, by 15 dB for 2.6 s aboard: it cannot catch the craft up any more' },
-      { at_s: 1.5, what: 'the last of the cloud is gone' }, { at_s: 1.6, what: 'the shells are gone' },
+      { at_s: GAP, what: 'the tail: the second shell', picture: [`shells-by-seconds.csv (its age from here, its cloud ${k2} of the first's)`], sound: 'tail-boom-close, then roll-after', heard: `outside, ${GAP} s after the nose's at the same ear, wherever that is: let it go a little sooner or later for it (letGoIn in boom-math.js)`, sound_after: `the drive ducked by ${P.away.depth} dB for ${P.away.hold} s outside, by ${P.quiet.depth} dB for ${P.quiet.hold} s aboard: it cannot catch the craft up any more` },
+      { at_s: r(clear, 2), what: 'the last of the cloud is gone' }, { at_s: r(at.go + goneAt, 2), what: 'the shells are gone' },
     ],
+    for_the_eye_of_the_first_passage: { nose_over_it_s: r(at.nose, 3), tail_let_go_s: r(at.go, 3), tail_over_it_s: r(at.tail, 3), where_sound_goes_at_m_s: 340 },
     shells: M.LET_GO.map((s) => ({ which: s.which, let_go_m_ahead_of_the_middle: s.at, after_s: s.after, strength: s.k, radius: 'the speed of sound there (OC_BOOM_SOUND) times its age', centre: 'the place in the air, not on the craft, where it was let go' })),
     columns: {
       cloud_and_disc: { wide: 'm, its rim\'s radius', bell: 'how it opens: 1 a cone, 2 a trumpet\'s mouth', sweep: 'how far its flat back leans', shock: 'm ahead of the craft\'s middle, where that back is', rag: 'how torn its edge is', collar: '0 to 1, the ring round the canopy', thick: '1/m, what a metre of it hides', tear: '0 to 1, how much is torn away', hole: 'm, how wide its middle has gone', wall: 'how much of it is inside its wall', flash: 'the light in it, 1 is white' },
       shells: { w: 'm, how deep the torn cloud behind it is', k: '1/m, what a metre of that hides', tear: '0 to 1', bend: '0 to 1, how hard it bends the light' },
     },
     air_share: 'thick, k and bend are for thick air; multiply them by airOf(q, h) = s(1500, 9000, q) (1 - 0.25 s(4000, 11000, h)) (1 - s(14000, 21000, h)), s the smoothstep, q the dynamic pressure in Pa, h the height in m',
-    shake: { modes: M.MODES, most: M.SHAKE_MOST, calm_share: M.CALM, blow: 'each blow of g rings every mode: g exp(-damp 2 pi f t) sin(2 pi f t) times what the mode does to the eye; the sum held under `most` by most tanh(x / most)', a_passage: 'blows of 2.6 g at 0 and 2.4 g at the tail\'s: camera-shake-by-seconds.csv' },
+    shake: { modes: M.MODES, most: M.SHAKE_MOST, calm_share: M.CALM, blow: 'each blow of g rings every mode: g exp(-damp 2 pi f t) sin(2 pi f t) times what the mode does to the eye; the sum held under `most` by most tanh(x / most)', a_passage: `blows of ${M.BLOW} g as the nose's shell goes over the eye and ${r(M.BLOW * k2, 2)} as the tail's does: camera-shake-by-seconds.csv, from the first of them on` },
+    eye: `the camera of the first passage, from the craft's middle: eye-before-by-mach.csv and then eye-by-seconds.csv; along the way, out to the side away from the Sun, and up. It all but stops in the air at Mach 1, so that the rings open whole and the craft flies out of them; after ${M.EYE.back} s it catches up`,
     ground: 'an ear on the ground: oc_boom_ears_out() says when its wave comes, how hard and how long; ground.csv has the same for level flight. Hardness of the sound 0.30 log10(max(dp, 5) / 6), its level (dp / 2400)^0.3',
   }, null, 1)}\n`);
-  return { sounds: files.length, curves: 10 + (ground.length ? 2 : 0) };
+  return { sounds: files.length, curves: 12 + (ground.length ? 2 : 0) };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
