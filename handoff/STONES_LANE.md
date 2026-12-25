@@ -117,6 +117,20 @@ for this job: a stone is what the job is about. Not this lane's file, and nothin
   no wreck, the first stone off within a minute and a half in every one, 26 done at the least; and not beautifully every time); the job's own player, a practised hand by the
   readouts: beautifully, in 1:36 with 4.2 t.
 
+## Looked at (the built page, flown by real keys from the line alone, 0.3 s late)
+
+`?job=stones` at 1280 x 720, `q=high` and `q=low`, and in a phone's shape on its side: at the start, with each stone far, coming and being braked at, and the end's card. By the
+line alone the page's flight is the tool's: done well, in 4:17, with 3.5 t.
+
+- From the line and the hint alone a stranger knows what to press: every line that wants a key begins with it, and the others say wait. Between two stones the hint changes
+  four times in a second and a half (shut, the bells, the nose, the bells), as the leaving of one stone is read as a way in to the next. It settles, and it is still a flicker.
+- **The eye that looks back** had the stone behind the tail's fins at a stop forty metres off (it was made for stops at fourteen): `STONE_EYE` is 16 m aside and 9 m above now
+  (`game-reel.js`, the game lane's file: a commit of its own).
+- **The mark** stood on the stone, ring and words: its ring goes round a thing of a size now (`ringOf`; `SkyMark.show`'s fourth argument, `game-mark.js`, the same commit), so
+  that a stone has it about it from where it is more than a speck.
+- The snow shows as specks about the stone and the plume's blue on it, at both tiers; at `q=low` the stone has fewer corners and reads the same.
+- On the phone the line and the thumb's hint fit their box at 664 x 390; "HOLD: the Ring: the nose at the next stone" has a colon too many for a first reading.
+
 ## Where it stands, and what is next
 
 - The marks are as they were (three minutes, 3.4 t): a practised hand has both; a slow one has one of them or neither.
