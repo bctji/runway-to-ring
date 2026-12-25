@@ -8,6 +8,34 @@ up to date at each milestone; the newest state is under **Now**. When the push i
 
 **`PLAN.md`, beside this file, is what is left in one page, for somebody who has none of this in their head** (asked for by the owner on 2026-12-25 at 00:52, in case the allowance ends first). Keep the two in step: when a step of its section 4 is done, say so there.
 
+*2026-12-25, 07:35 UTC.* **The owner has asked for a flight director with a goal, and the line at d9e5ac50 is the candidate for release 2.** What stands under this block is older; where they differ, this one is right.
+
+**The owner's new request (07:25), in their sense:** not an autopilot and not a flight that takes great skill, but something to chase: a director that knows the goal (the runway to docked at the hub; or the landing inside the turning wheel), works out again from wherever the craft is what to do to finish (never a fixed path to rejoin: "as a car's navigation does when an exit is missed"), shows the dot, the throttle and any rudder to chase, and can be taken up at any moment after playing about; in the core, in C++, for Unreal. What there is (`core/fd.cpp`: the crew's guidance in the shadow, to orbit, home, and into the open Ring) lacks: a goal; any cue near the Ring (approach, docking); any way to the Ring from far along its orbit (`placeRing` puts the Ring where the crew arrives; a minute late is 450 km); cues shaped for a hand; knowing when one only plays. Three lanes on d9e5ac50 (`briefs/frame-d9e5ac50.md`, sha256 begins f405132a4b843cdf):
+
+| session | lane | what |
+|---|---|---|
+| session_01QsTG4PnEqEUy8xLWYkH4R3 | `director` | `core/fd.cpp`, `fd-view.js`, `fd-hud.js`: a goal in the core (`oc_fd_goal`), no silent stretch, within reach or not, made for a hand, the page, a page for Unreal |
+| session_01QsTG4NnQUoWTKb7J88hGjq | `rendezvous` | a crew's law from any orbit within reach to the hold point, worked out again as it flies (new `core/rendezvous.cpp`); the runway's moment; what it exposes, the director wires |
+| session_01QsTG4PisvWBKTBPcTHqXbv | `director-envelope` | `.lane/integration/director.cpp`: made-up people who wander and then follow; table 1 on the line as it is, then on each hand-back of the other two (send it their artifacts' slugs); "within reason" in plain words for the owner |
+
+**Merged since 06:40**, each lane's tree checked against its own:
+
+| commit | what |
+|---|---|
+| d960c629, 546111e6, 6d6c3a6e, 3b5d3ce9 | the first hour's last, the Ring's scenery 2, Dallas's middle, the boom in the wheel |
+| 6b68334e, 9dc54f3d, e24ceba7 | the autoland's tests 2 and 3; the storm's design (`handoff/STORM.md`); the hub's hall: twelve wells in the floor, people at the rail |
+| 1c946db4, a4a415d3 | **the guard's wrecks with propellant, five causes mended** (`landsOn`/`fitAhead`, `clearOn`, the short way round, `hoverStays`, `brakedShort`) with `.lane/integration/places.cpp`; its notes and the Unreal page on the recovery (`unreal.package` green). INVARIANTS: its row is K17, the wheels' gap GK15 |
+| 0f687641, 24c890ef | three long-known reds cured: `free.not_set_down_spinning` (two dice among one call's arguments: the two builds flew different tries), `play-tool` (a clock with a fraction losing a step at a power of two), `earth-half` (a bound from an emptier sky; a fourth case that compared a picture with itself) |
+| e1dc7947 | the great wave's look: its face dark and clean, spray off the crest, old foam in lines |
+| 740ee064 | the first job on a phone, parts 1 and 2 |
+| d9e5ac50 | INVARIANTS: J26, J27, N19, N20, GK15 for five numbers two lanes had each taken |
+
+**Checked here at d9e5ac50:** the hash, the fingerprint; `guard|skyline|begin|free|tv|hover|range|job|nerve|audit|ring_guard|rig|sea` 234 of 234 on the merge of the guard's; natively `unreal|free|job|nerve|stones` 154 of 154. **The guard attacked on the combined line** (from 40000, 55 s a kind): attack 904 flights, one lost (an entry, dry); city 652, none; mach5 237 dives, none struck; `places` town 64 none, the Gulf 41 and three dry, **the Range 19 and one with propellant**: `ONLY=40024 ./places range 40024 40025 child trace`, on the hover, walked sideways by the stick into what is steep, the guard silent because the hover has the craft: with the wrecks lane, first. False takes unmoved (the Range 89 and 68 false, the Gulf 44 and 3, 17C 108 and 93). **A step's cost has risen** where the mends look at the ground (city hills 2.62 ms on the mean, 24 at the most; `places range` 56 ms at the most): with the wrecks lane, second.
+
+**Round 7 is running on d9e5ac50** on the three test machines (asked at 07:27). If it is green whole, release 2 is made from that commit as release 1 was (the READ ME from `.lane/integration/zip-readme.txt` rewritten: ten jobs, what was run, the one wreck on the hover and the step's cost said as known; `/home/user/tools/make-zip.py`; the zip opened offline), and then the fourth edition of the Unreal package.
+
+**Sent to lanes at 07:00 to 07:35:** the second stranger's findings to those who own them (the Ring's two jobs, the Range, the wave, the guard's false saves); a new lane for Twenty Seconds' first minute (session_01QsTG4NqSnrE4ZuGoA2L7Wi); the wrecks lane told to move onto d9e5ac50 and take #40024, the step's cost, and the phone's calm hands at take-off; the Ring's jobs' lane to redo its phone commit on d9e5ac50 (its seventh commit is NOT merged) and to leave `fd-*.js` to `director`.
+
 *2026-12-25, 06:40 UTC.* **The owner has said: start the lanes that were held back, and go on by your own best judgement in everything.** The full line is at 33fbd1bb. What stands under this block is older; where they differ, this one is right.
 
 **Merged since 06:15**, each lane's tree checked against its own, each built here and the tests it touches run:
