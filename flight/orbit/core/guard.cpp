@@ -69,6 +69,11 @@ const double CARRY_MOST = 60 * D2R;              // and the furthest the swivel 
 const double EASE = 1.6, EASE_LEAST = 1.2, EASE_MOST = 5.0;   // 1/s: how the climb is brought to what it should be, by the root of the pitching the craft has: faster than the nose can follow, it hunts
 const double CLIMB = 0.06, CLIMB_LEAST = 2.5, CLIMB_MOST = 14;   // the climb it leaves the craft in: this much of its speed, m/s
 const double NUDGE = RCS_ACC;                    // m/s2: the small thrusters, straight up
+// A craft it has saved and nobody takes: kept level, at the speed at which the wing could give HOLD_WING g, until a hand is on the stick again or the lever
+// as it stands holds that speed (the drag made good HOLD_SURE times over). STILL: a stick nearer its middle than this is nobody's.
+const double HOLD_WING = 4.0, HOLD_SURE = 1.05, STILL = 0.02;   // g; -; of the stick's way
+const double HOLD_OVER = 150, HOLD_CLIMB = 1.0;                // m over the ground: it climbs to there as after any save, and from there on only so fast, m/s: what is let go level and a hair too slow sinks
+const double HOLD_SINK = 1.5, HOLD_FALLS = 0.6, HOLD_TURN = 0.1, HOLD_LEAN = 0.985;   // m/s off that, m/s2, rad/s and the cosine of the bank: within these it is level, and carried by its wing
 
 // ---- chosen: a landing --------------------------------------------------------------------------
 // What the core's gear bears was measured (test_guard.cpp, what_the_gear_bears): a sink under 8 m/s at the touch, at any crab;
@@ -200,6 +205,7 @@ struct Sky {             // what stays the same while it looks
     double turn, rise;   // on the way along a valley: the push to the left that it asks for, m/s2, and the climb, m/s
     double comes;        // m/s: how fast it has to climb, being slow, for the ground not to come up at it; 0 if none does
     bool rocks;          // whether those hills are the Range's, whose steepness and whose valleys it knows (range.h)
+    bool holds;          // keeping a craft level that nobody takes: no climb but what the ground asks, and the drive for a speed
 };
 
 double drive(const Ride& b) { return b.left > 0 ? b.thr * T_MAX : 0; }   // N
@@ -405,7 +411,7 @@ bool passes(const Ride& b, const Sky& a) { return (a.needs <= 0 || b.v.z > 1.02 
 double rises(const Ride& b, const Sky& a, const Feel& f, double over, double* push) {
     *push = 0;
     if (a.plan == OUT) {
-        const double climb = std::fmax(std::fmax(a.rise, clampd(CLIMB * f.tas, CLIMB_LEAST, CLIMB_MOST)), a.needs > 0 ? f.tas * STEEPLY * a.needs / std::sqrt(1 + STEEPLY * STEEPLY * a.needs * a.needs) : 0);
+        const double climb = std::fmax(std::fmax(a.rise, a.holds && over > HOLD_OVER ? HOLD_CLIMB : clampd(CLIMB * f.tas, CLIMB_LEAST, CLIMB_MOST)), a.needs > 0 ? f.tas * STEEPLY * a.needs / std::sqrt(1 + STEEPLY * STEEPLY * a.needs * a.needs) : 0);
         // Under something it does not climb to be away from the ground, but for the ground that is near, or rises: what hangs over it is as near as HEADROOM, and
         // a craft that went under an arch with twenty metres of air over its fins was reckoned to be lifted to eight, less than it keeps, and so taken.
         return a.ceiling < NONE ? clampd((a.ceiling - b.at.z) / 1.5, -CLIMB_MOST, over < UNDER_FROM ? climb : std::fmax(0.0, a.rise)) : climb;
@@ -475,7 +481,7 @@ Ask pullOut(const Ride& b, const Sky& a, const Feel& f, double over, double time
     // roll are asked for the roll the craft will have by the time they come, not for the one it is on its way to.
     const double has = dot(b.w, way), rolling = has + clampd(roll - has, f.least.x / GAIN, f.most.x / GAIN);
     k.w = V3{way.x * roll, way.y * rolling, way.z * rolling} + V3{0, pitch, K_SLIP * f.slip};
-    k.throttle = a.plan == GLIDE ? 0 : a.way == ALONG && a.plan == OUT ? grab(0.35 + 0.05 * (ALONG_SPEED - f.tas) + 1.2 * a.rise / f.tas) : a.plan == LAND ? grab(0.2 + (LAND_WING - f.wing) * 1.2) : f.wing > LOAD * SHUT * SHUT && climbs < SHUT_PATH ? 0 : 1;
+    k.throttle = a.plan == GLIDE ? 0 : a.holds && a.plan == OUT ? grab(0.35 + 0.05 * f.tas * (std::sqrt(HOLD_WING / f.wing) - 1) + 1.2 * a.rise / f.tas) : a.way == ALONG && a.plan == OUT ? grab(0.35 + 0.05 * (ALONG_SPEED - f.tas) + 1.2 * a.rise / f.tas) : a.plan == LAND ? grab(0.2 + (LAND_WING - f.wing) * 1.2) : f.wing > LOAD * SHUT * SHUT && climbs < SHUT_PATH ? 0 : 1;
     // The swivel carries what the wing does not; but once the craft climbs faster than it need the thrust goes behind it, for the speed that lets the
     // pilot have it again. (Left down, it lifted a light craft on at sixty metres a second, ever steeper, for a minute.)
     const double eased = grab(1 + off / CLIMB_OVER);
@@ -810,6 +816,7 @@ Sky skyOf(const State& s, const Local& L) {
     a.turn = a.rise = 0;
     a.rocks = groundRocky(a.place, within);
     a.bare = false;
+    a.holds = false;
     return a;
 }
 
@@ -1043,6 +1050,7 @@ void take(State& s, const Verdict& v) {
     k.low = v.look.low;
     k.keep = v.keep;
     k.flying = 1;
+    k.holds = 0;
     k.plan = v.plan;
     k.way = v.way;
     k.round = v.round;
@@ -1056,6 +1064,7 @@ bool hasFree(const State& s) { return s.tv.free == OC_HANDS_FREE; }
 void giveBack(State& s, const Local& L) {
     GuardState& k = s.guard;
     k.flying = 0;
+    k.holds = 0;
     k.doing = OC_GUARD_DO_NONE;
     k.since = s.n;
     k.next = 0;
@@ -1112,6 +1121,18 @@ bool recovered(const State& s, const Local& L, const Ride& b, const Sky& a, cons
     return L.vs > 1.5 && k.doing == OC_GUARD_DO_EASE && (b.left > RESERVE || b.left <= 0 || judge(b, a, 1e9).good);
 }
 
+// Saved, and nobody takes it. What free hands let go of holds its nose where it is, whatever the lever says; and a craft given back climbing, with a lever
+// that cannot hold it up, slows, stalls, falls, and is saved again, for as long as nobody touches it. A save that leads to the next save is not a save. So
+// with no hand on the stick the guard goes on: it levels the craft, at a speed the wing is sure of, and gives it back there if the lever as it stands holds
+// that; if not it keeps it so, at what power that takes, until a hand is on the stick. That hand has it at once, to stall it again if it likes: this
+// limits nothing that anybody does.
+bool handsOff() { return std::fabs(hands.pitch) < STILL && std::fabs(hands.roll) < STILL && std::fabs(hands.yaw) < STILL; }
+bool keptLevel(const State& s, const Local& L, const Ride& b, const Sky& a, const Feel& f, double over) {   // whether it may be given back from that
+    if (!handsOff()) return true;
+    const bool level = over > HOLD_OVER && std::fabs(L.vs - HOLD_CLIMB) < HOLD_SINK && std::fabs(speedsUp(b, a, f).z) < HOLD_FALLS && norm(s.w) < HOLD_TURN && -f.up.z > HOLD_LEAN && f.wing > 0.8 * HOLD_WING && a.needs <= 0 && a.comes <= 0;
+    return level && hands.throttle * T_MAX * f.through.x > -HOLD_SURE * dot(f.force, f.through);
+}
+
 // What a recovery promised rested on a model of the craft and on the wind it felt when it began. So it is looked at again as it
 // is flown, ten times a second, and if another has become clearly the better one from here, or this one no longer ends as it
 // should, that takes its place. Each such change gains height, so that it cannot go to and fro between two.
@@ -1163,6 +1184,7 @@ int guardFly(State& s, const Local& L, double* throttle) {
     Sky a = skyOf(s, L);
     const Feel f = feel(b, a);
     a.plan = b.left > 0 ? s.guard.plan : f.wing < SPENT ? GLIDE : OUT;
+    a.holds = s.guard.holds != 0;
     a.way = s.guard.way;
     a.round = s.guard.round;
     const double over = b.at.z - groundUnder(b, a);
@@ -1185,7 +1207,12 @@ int guardFly(State& s, const Local& L, double* throttle) {
     s.guard.round = a.round;
     s.guard.doing = k.doing;
     s.guard.load = std::fmax(s.guard.load, -f.force.z / (a.mass * G0));
-    return recovered(s, L, b, a, f, k, over) ? 1 : 0;
+    if (a.plan != OUT || s.gear || s.autoMode != OC_AUTO_OFF) s.guard.holds = 0;   // a landing, a glide and a crew's flight end as they did
+    if (s.guard.holds) return keptLevel(s, L, b, a, f, over) ? 1 : 0;
+    if (!recovered(s, L, b, a, f, k, over)) return 0;
+    if (a.plan != OUT || s.gear || s.autoMode != OC_AUTO_OFF || f.wing < WING_FLIES || !handsOff()) return 1;
+    s.guard.holds = 1;   // over, and nobody takes it: on, to where it flies by itself
+    return 0;
 }
 
 void guardPilot(State& s, const Local& L, double* throttle) {
@@ -1356,7 +1383,7 @@ void guardWriteOut(const State& s) {
 void guardHash(const State& s, unsigned& h) {
     const GuardState& k = s.guard;
     if (!k.on) return;
-    const double v[] = {(double)k.on, (double)k.flying, (double)k.doing, (double)k.silent, (double)k.hopeless, (double)k.saves, (double)k.vectored, (double)k.minds, (double)k.plan, (double)k.way, (double)k.round, (double)k.next, (double)k.since, k.low, k.keep, k.load};
+    const double v[] = {(double)k.on, (double)k.flying, (double)k.doing, (double)k.silent, (double)k.hopeless, (double)k.saves, (double)k.holds, (double)k.vectored, (double)k.minds, (double)k.plan, (double)k.way, (double)k.round, (double)k.next, (double)k.since, k.low, k.keep, k.load};
     hashDoubles(h, v, sizeof v / sizeof v[0]);
     ringGuardHash(s, h);
 }
