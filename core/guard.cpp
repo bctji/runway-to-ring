@@ -5,6 +5,7 @@
 
 #include "tv_internal.h"
 #include "skyline.h"
+#include "orbit_hover.h"
 
 #include <cmath>
 #include <cstring>
@@ -1298,6 +1299,14 @@ void guardPilot(State& s, const Local& L, double* throttle) {
     }
     if (safe) return;
     s = was;
+    // Let go of the hover where the guard itself has no way out, low over a slope it was sinking onto: the hover is the way out, and keeps the craft.
+    // (Taken there by the guard, it stood on its drive and put its tail into the slope: an attack's find, 2026-12-25.)
+    if (s.hover.on && s.hover.phase == OC_HOVER_AWAY && !good(now.look, a, floor)) {
+        hoverStays(s, L);
+        k.next = 0;
+        pilotFlies(s, L, throttle);
+        return;
+    }
     k.hopeless = !good(now.look, a, floor);
     take(s, now.look.kind == SLOW ? judge(b, a, 1e9, true) : now);
     guardFly(s, L, throttle);

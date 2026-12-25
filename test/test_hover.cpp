@@ -14,6 +14,7 @@
 // TEST: a_deck_that_heaves
 // TEST: beside_a_cliff
 // TEST: up_a_slope
+// TEST: let_go_low_over_a_slope
 // TEST: any_keys_among_towers
 // TEST: any_keys_in_the_mountains
 // TEST: over_the_sea
@@ -453,6 +454,37 @@ void upASlope() {
     oc_ground_by(nullptr, nullptr, 0);
 }
 
+// Let go low over a slope it is being sunk onto and driven up, the hover would fly away; but from there the guard, which watches a craft that flies away, has no way
+// out of its own, and its best one put the tail into the hill (an attack's find, 2026-12-25). There the hover keeps the craft; higher, it is let go as ever.
+void letGoLowOverASlope() {
+    int tries = 0, crashed = 0, kept = 0, away = 0;
+    for (double steep : {0.3, 0.5, 0.8})
+        for (double sunkTo : {7.0, 9.0, 11.0, 14.0})
+            for (double lever : {0.0, 0.3}) {
+                oc_reset(LAT, LON, HDG);
+                oc_ground_by(slope, &steep, 3000);
+                CHECK(held(25, 15000, PI / 2, false), "no hold");
+                fly(1, {0, 0, 0, 0.5});
+                for (int i = 0; i < 50 * 30 && !g.crashed && hover(OC_HOVER_HEIGHT) > sunkTo; ++i) step({-1, 0, 0, lever});   // up the slope, and down onto it
+                oc_hover(0);
+                bool stayed = false;
+                fly(1.0, {-1, 0, 0, lever}, [&] { stayed = stayed || hover(OC_HOVER_PHASE) == OC_HOVER_HOLD; });
+                fly(25, {-1, 0, 0, lever});
+                ++tries;
+                crashed += g.crashed != 0;
+                kept += stayed;
+                if (g.crashed) std::printf("  a slope of %.0f in a hundred, let go %.0f m over it, the lever at %.1f: wrecked\n", steep * 100, sunkTo, lever);
+            }
+    oc_ground_by(nullptr, nullptr, 0);
+    // and well clear of flat ground it goes as it is told
+    CHECK(held(60, 15000), "no hold");
+    oc_hover(0);
+    fly(20, {0, 0, 0, 0.5});
+    away += hover(OC_HOVER_ON) == 0 && !g.crashed;
+    std::printf("  let go low over a slope %d times: %d wrecked, %d kept by the hover; and from 60 m over flat ground it %s\n", tries, crashed, kept, away ? "flew away" : "did not fly away");
+    CHECK(crashed == 0 && away == 1, "%d wrecked of %d; away %d", crashed, tries, away);
+}
+
 // Somebody hits any keys at all, for a minute.
 void anyKeys(Dice& d, double seconds, const std::function<void()>& see) {
     for (double t = 0; t < seconds && !g.crashed;) {
@@ -777,6 +809,7 @@ const Test tests[] = {
     {"a_deck_that_heaves", aDeckThatHeaves},
     {"beside_a_cliff", besideACliff},
     {"up_a_slope", upASlope},
+    {"let_go_low_over_a_slope", letGoLowOverASlope},
     {"any_keys_among_towers", anyKeysAmongTowers},
     {"any_keys_in_the_mountains", anyKeysInTheMountains},
     {"over_the_sea", overTheSea},
