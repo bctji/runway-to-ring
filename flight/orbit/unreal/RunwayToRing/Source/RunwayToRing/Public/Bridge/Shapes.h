@@ -29,6 +29,7 @@ struct Shape {
     std::vector<Vec3> at;         // cm
     std::vector<Vec3> normal;     // unit
     std::vector<Vec2> uv;
+    std::vector<Vec3> tangent;    // the way a picture goes across the surface, where the file has it: what a normal map wants. None is mirrored
     std::vector<int> triangles;   // three to a triangle
     Vec3 colour{0.5, 0.5, 0.5};   // linear
     double roughness = 0.6, metallic = 0;

@@ -18,6 +18,8 @@ export function flank(x, y) {
   for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (topY(x, -m) > y) lo = m; else hi = m; }
   return (lo + hi) / 2;
 }
+// The ladder, in the craft's axes: its foot on the ground, its head at the sill, half its width; its nine rungs from `first` of the way up it, an eighth of nine tenths apart.
+export const LADDER = { foot: [X, GROUND, -WALK.ladderY], sill: [X, SILL - 0.02, -(flank(X, SILL) + 0.24)], half: 0.24, first: 0.085, rungs: 9, apart: 0.9 / 8 };
 // A place on the flank, and the way it faces: u along the craft from the opening's aft side, v up it, 0 to 1 in the opening
 function onFlank(u, v, lift = 0) {
   const at = (a, b) => { const x = X + (a - 0.5) * WIDE, y = SILL + b * (HEAD - SILL); return [x, y, -flank(x, y)]; };
@@ -152,13 +154,13 @@ export function hatchway() {
   add(turnUp(patch(-0.020, 10, 12)), cut(lining));
   for (const u of [-0.02, 1.02]) add(rod([onFlank(u, 0.62, 0.02).p, up(onFlank(u, 0.42, -0.02).p)], 0.012), metal);   // its struts
   // the ladder: from the deck to the sill, past the chine; its rails go on up to hold by
-  const foot = [GROUND, -WALK.ladderY], sill = [SILL - 0.02, -(flank(X, SILL) + 0.24)], half = 0.24, on = (k) => [foot[0] + (sill[0] - foot[0]) * k, foot[1] + (sill[1] - foot[1]) * k];
+  const [, ...foot] = LADDER.foot, [, ...sill] = LADDER.sill, half = LADDER.half, on = (k) => [foot[0] + (sill[0] - foot[0]) * k, foot[1] + (sill[1] - foot[1]) * k];
   for (const side of [-half, half]) {
     add(rod([[X + side, ...on(0)], [X + side, ...on(0.5)], [X + side, ...on(1)], [X + side, SILL + 0.42, -(flank(X, SILL + 0.42) + 0.17)], [X + side, SILL + 0.58, -(flank(X, SILL + 0.58) + 0.02)]], 0.021), metal);
     add(new THREE.BoxGeometry(0.09, 0.02, 0.17).translate(X + side, GROUND + 0.01, foot[1]), grip);
   }
   const lean = Math.atan2(sill[1] - foot[1], sill[0] - foot[0]);
-  for (let k = 0; k < 9; k++) { const [y, z] = on(0.085 + (k * 0.9) / 8); add(new THREE.BoxGeometry(2 * half, 0.026, 0.082).rotateX(lean * 0.35).translate(X, y, z), k < 8 ? grip : metal); }
+  for (let k = 0; k < 9; k++) { const [y, z] = on(LADDER.first + (k * 0.9) / 8); add(new THREE.BoxGeometry(2 * half, 0.026, 0.082).rotateX(lean * 0.35).translate(X, y, z), k < 8 ? grip : metal); }
   add(rod([[X - half, SILL - 0.06, sill[1] + 0.02], [X - half, SILL - 0.05, -(flank(X, SILL) - 0.02)]], 0.016), metal);   // its hooks over the sill
   add(rod([[X + half, SILL - 0.06, sill[1] + 0.02], [X + half, SILL - 0.05, -(flank(X, SILL) - 0.02)]], 0.016), metal);
   return g;

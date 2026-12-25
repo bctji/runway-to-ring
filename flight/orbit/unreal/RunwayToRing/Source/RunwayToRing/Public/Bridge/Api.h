@@ -7,7 +7,10 @@
 // machine's own code page must read the same thing. MIT.
 #pragma once
 
-#if defined(RUNWAYTORING_API)
+#if defined(SPACEPLANE_API)   // the craft alone, a guest in somebody's project (unreal/Spaceplane)
+#include "HAL/Platform.h"
+#define RTR_API SPACEPLANE_API
+#elif defined(RUNWAYTORING_API)
 #include "HAL/Platform.h"
 #define RTR_API RUNWAYTORING_API
 #else

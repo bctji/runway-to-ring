@@ -108,7 +108,7 @@ void frameRatesMakeOneFlight() {
         }
         const Tape t = parsed(g.tape());
         std::printf("  %-36s %6d frames, %zu marks, at step 36000 %08x\n", NAMES[kind], frames, t.marks.size(), t.marks.size() > 11 ? t.marks[11].hash : 0);
-        CHECK(t.marks.size() == 12 && t.rows.size() == 2 && t.rows[1].what.call == Call::Guard && t.rows[1].at == 0, "%zu marks and %zu rows", t.marks.size(), t.rows.size());   // nobody touched it: the start, and the guard asked for with it
+        CHECK(t.marks.size() == 12 && t.rows.size() == 3 && t.rows[1].what.call == Call::Guard && t.rows[2].what.call == Call::Hands && t.rows[2].at == 0, "%zu marks and %zu rows", t.marks.size(), t.rows.size());   // nobody touched it: the start, and the guard and free hands asked for with it
         if (kind == 0) first = t;
         else CHECK(sameMarks(first, t), "the flight at %s is another", NAMES[kind]);
     }
@@ -264,11 +264,7 @@ void aSkipAheadIsTheSameFlight() {
 // The longest of them: to orbit, docked, let go, down on the deck, off it and to the hold point, each by its key as soon as
 // it can be, at a hundred times. The crews' plans, made again as they fly, come back the same.
 void theCrewsAtTheRingReplay() {
-    // The guard is off here: with it on, on 2026-12-24, the core held a craft that had let go of the port where it was, for as
-    // long as a crew was called to it (INVARIANTS.md, UG9).
-    Options o;
-    o.guard = false;
-    Game g(o);
+    Game g;   // with the guard on, as in any flight: a craft that had let go of the port was once held there by it for good (INVARIANTS.md, UG9)
     g.frame(0.02);
     g.desk->press(Press::Orbit);
     while (g.now().out[OC_PHASE] < OC_PH_ORBIT || g.desk->seat().skipping) g.frame(0.02);

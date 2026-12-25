@@ -90,7 +90,7 @@ test('every face of the kit\'s shapes is wound the way it faces, and a closed on
 
 test('the street\'s shapes, the trees, the people, the bridges: none with its faces inside out', () => {
   for (const [name, make] of Object.entries(SHAPES)) assert.ok(look(make()).bad < 0.02, `${name}: ${(100 * look(make()).bad).toFixed(1)} % of it faces in`);
-  for (const [name, kind] of Object.entries(KINDS)) for (const fine of [1, 0.6, 0.42]) {
+  for (const [name, kind] of Object.entries(KINDS)) for (const fine of [1, 0.6, 0.42, 0.2]) {
     const { kit, bones, dyes } = person(kind, fine), l = look(kit);
     assert.ok(l.bad < 0.02, `${name}, ${fine}: ${(100 * l.bad).toFixed(1)} % of it faces in`);
     assert.ok(bones.length === kit.nv && dyes.length === kit.nv, 'a bone and a dye to each corner');
@@ -399,7 +399,7 @@ test('of what is drawn many times, the slice of the picture close to has all tha
 
 test('nothing of the near world is by chance, by the clock, or by a formula for the air', () => {
   const src = join(here, '..', 'src');
-  for (const f of readdirSync(src).filter((n) => n.startsWith('ground-'))) {
+  for (const f of readdirSync(src).filter((n) => /^(ground-|folk)/.test(n))) {
     const text = readFileSync(join(src, f), 'utf8');
     assert.ok(!/Math\.random|Date\.now|performance\.now/.test(text), `${f} asks chance or the clock`);
     assert.ok(!/8429|287\.05|101325|1\.225/.test(text), `${f} knows the air's numbers`);
@@ -413,7 +413,7 @@ test('no shader here leans on what GLSL leaves undefined: a smoothstep from high
     for (const m of code.matchAll(/(?<!Math\.)\bpow\(\s*(1\.0 -|sin|cos|dot)/g)) found.push(m[0]);
     return found;
   };
-  for (const f of readdirSync(src).filter((n) => n.startsWith('ground-'))) assert.deepEqual(check(readFileSync(join(src, f), 'utf8')), [], f);
+  for (const f of readdirSync(src).filter((n) => /^(ground-|folk)/.test(n))) assert.deepEqual(check(readFileSync(join(src, f), 'utf8')), [], f);
   assert.equal(check('smoothstep(1.0, 0.5, x) + pow(1.0 - c, 5.0)').length, 2, 'the check finds one of each');
 });
 export { MAT };
