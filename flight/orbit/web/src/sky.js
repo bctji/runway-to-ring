@@ -161,6 +161,27 @@ const MILKY_FRAGMENT = /* glsl */ `
     #include <colorspace_fragment>
   }
 `;
+// At low each thing carries the camera's curve itself, and the Milky Way, which lies over most of a night's sky, is little else: there its
+// map goes through the curve once, into a picture of its own (toneMilky), and that is hung up.
+const TONED_VERTEX = /* glsl */ `
+  varying vec2 vAt;
+  void main() { vAt = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }
+`;
+const TONED_FRAGMENT = /* glsl */ `
+  #include <tonemapping_pars_fragment>
+  uniform sampler2D uMap;
+  uniform float uSeen;
+  varying vec2 vAt;
+  void main() {
+    vec3 c = texture2D(uMap, vAt).rgb;
+    gl_FragColor = vec4(sRGBTransferOETF(vec4(AgXToneMapping(c * c * (0.35 + 0.9 * c.g) * uSeen), 1.0)).rgb, 1.0);
+  }
+`;
+const HUNG_FRAGMENT = /* glsl */ `
+  uniform sampler2D uToned;
+  varying vec2 vAt;
+  void main() { gl_FragColor = vec4(texture2D(uToned, vAt).rgb, 1.0); }
+`;
 
 const STAR_FRAGMENT = /* glsl */ `
   varying vec3 vColour;
@@ -321,7 +342,34 @@ export const sky = {
       transparent: true, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending,
     }));
     Object.assign(this.milky, { matrixAutoUpdate: false, frustumCulled: false, renderOrder: 0, visible: false });
+    if (ctx.renderer.toneMapping === THREE.AgXToneMapping) {
+      const target = new THREE.WebGLRenderTarget(m.w, m.h, { depthBuffer: false, wrapS: THREE.RepeatWrapping, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, generateMipmaps: false });
+      target.texture.name = 'orbit.sky.milky';
+      const scene = new THREE.Scene(), whole = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)),
+        new THREE.ShaderMaterial({ vertexShader: TONED_VERTEX, fragmentShader: TONED_FRAGMENT, uniforms: this.milkyUniforms, depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false }));
+      whole.frustumCulled = false;
+      scene.add(whole);
+      const full = this.milky.material, hung = full.clone();
+      Object.assign(hung, { fragmentShader: HUNG_FRAGMENT, uniforms: { uToned: { value: target.texture } }, toneMapped: false });
+      this.toned = { target, scene, camera: new THREE.Camera(), whole: whole.material, full, hung, at: -1 };
+      if (ctx.quality.hdr === false) this.milky.material = hung;
+      ctx.milky = this.milky;   // for a test, with both its materials
+      this.milky.userData.full = full;
+      ctx.warmer?.watch(scene, this.toned.camera);   // its shader is asked for ahead (warm.js)
+    }
     ctx.far.add(this.milky);
+  },
+
+  // The Milky Way as the tier has it: at low by the picture of it with the curve in it, made again when it is a fiftieth fainter or brighter.
+  toneMilky(ctx, seen) {
+    const t = this.toned, by = t && ctx.quality.hdr === false && (!ctx.ready || ctx.ready(t.whole));
+    this.milky.material = by ? t.hung : t ? t.full : this.milky.material;
+    if (!by || Math.abs(seen - t.at) <= 0.02 * t.at) return;   // (t.at is under nought before the first)
+    t.at = seen;
+    const was = ctx.renderer.getRenderTarget();
+    ctx.renderer.setRenderTarget(t.target);
+    ctx.renderer.render(t.scene, t.camera);
+    ctx.renderer.setRenderTarget(was);
   },
 
   // The date and time at the clock's nought, in the core; the readouts again for it.
@@ -405,6 +453,7 @@ export const sky = {
       const seen = this.milkyUniforms.uSeen.value = 0.15 * dark * dark * (0.1 + 0.9 * clamp01(-high / 0.12));
       // it lies over most of the sky, so where nothing of it would come through it is not drawn; and a phone goes without the trace by day
       this.milky.visible = seen > (ctx.quality.name === 'low' ? 0.02 : 0.0015);
+      if (this.milky.visible) this.toneMilky(ctx, seen);
     }
     if (this.planetsAt === null || Math.abs(k.jd - this.planetsAt) > 0.02) {   // where they are, every half hour of the flight's clock
       this.planetsAt = k.jd;
