@@ -527,7 +527,7 @@ const double HELD = 2, OFF_WAY = 4, OFF_WAY_V = 1.5;   // s without a new way, a
 const double BALK = 0.8;                             // m/s of drift at which it does not sit down
 const double LAST = 1.1;                             // m: the last of it is flown on the velocity alone, by settle
 const double WAY_P = 0.3, WAY_D = 0.9;              // 1/s2, 1/s: back toward it
-const double WAY_JERK = 1.5;                         // m/s3: the most the push it asks for changes by; and across, half of it
+const double WAY_JERK = 1.5;                         // m/s3: the most that what it asks beyond the way's own push changes by; and across, half of it
 const int GOES = 4;                                  // at a time, at most
 const int SEEK_LEAST = 8;                            // goes at a first way, at the least
 const int SEEK_AT_ONCE = 100;                        // goes in one step, when it needs another at once: two or three guesses' worth
@@ -681,17 +681,21 @@ void flyWay(State& s, const Local& L, const Frame& f, const Over& o, V3 tide, do
     wayAt(k.way, std::fmin(t + TAU_LEAD, k.way.end), k.air, y, v);
     wayRates(y, v, k.air, l, nullptr);
     const double so = arcTo(o, padAngle(k.pad)), back[3] = {x[WX_S] - so, x[WX_H] - o.h, x[WX_C] - o.c}, slow[3] = {x[WX_SD] - o.sd, x[WX_HD] - o.hd, x[WX_CD] - o.cd};
-    // No faster than WAY_JERK from what was last asked, whatever changed it: a new way, a gust, the navigation's noise. (Not held so, the small thrusters
-    // threw over from one side to the other as the last metres were solved again.)
-    double acc[3], lead[3], change[3];
+    // The way's own push as it comes, which is priced for what it does to those who sit in it; but what is asked beyond it, to come back to it or
+    // because the way is another now, changes no faster than WAY_JERK. (Not held so, the small thrusters threw over from one side to the other
+    // as the last metres were solved again; and all of it held so, the craft could not follow a way that let it fall to get under the yoke.)
+    double acc[3], lead[3], beyond[3], change[3], z[WAY_X], q[WAY_X];
     lastAsked(k, o, acc);
+    wayAt(k.way, std::fmax(t - OC_DT, k.way.t0), k.air, z, v);
+    wayRates(z, v, k.air, q, nullptr);
     for (int i = 0; i < 3; ++i) {
-        change[i] = r[WX_SD + i] + clampd(WAY_P * back[i] + WAY_D * slow[i], -1.5, 1.5) - acc[i];
+        beyond[i] = acc[i] - q[WX_SD + i];
+        change[i] = clampd(WAY_P * back[i] + WAY_D * slow[i], -1.5, 1.5) - beyond[i];
         lead[i] = l[WX_SD + i] - r[WX_SD + i];
     }
     change[2] = clampd(change[2], -WAY_JERK / 2 * OC_DT, WAY_JERK / 2 * OC_DT);   // which the small thrusters do, at once
     const double much = std::hypot(change[0], std::hypot(change[1], change[2])), most = WAY_JERK * (change[1] > 0 ? hardness(o.h, -o.hd) : 1) * OC_DT;
-    for (int i = 0; i < 3; ++i) acc[i] += change[i] * (much > most ? most / much : 1);
+    for (int i = 0; i < 3; ++i) acc[i] = r[WX_SD + i] + beyond[i] + change[i] * (much > most ? most / much : 1);
     const V3 up = fromRing(f, o.out * -1.0), ahead = fromRing(f, o.spin * -1.0);
     const double cn = std::cos(x[WX_NOSE]), sn = std::sin(x[WX_NOSE]);
     const V3 nose = ahead * cn + up * sn, top = rotateAbout(up * cn - ahead * sn, nose, x[WX_BANK]);

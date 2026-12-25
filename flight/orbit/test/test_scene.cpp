@@ -228,7 +228,7 @@ void eachIsWhereItSays() {
         std::printf("  the approach: in the open Ring, %.0f m out from pad %.0f, %.3f m up, %.2f m/s down the path, %.1e m off it, %.2f g, %.0f s to the touchdown\n", a[OC_AL_TO_GO], a[OC_AL_PAD] + 1,
                     a[OC_AL_HEIGHT], a[OC_AL_SPEED], std::hypot(a[OC_AL_GS_M], a[OC_AL_LOC_M]), a[OC_AL_PULL], a[OC_AL_TIME]);
         CHECK(oc_world(OC_WORLD_OPEN) == OC_WORLD_OPEN && get(OC_AUTO) == OC_AUTO_AUTOLAND && a[OC_AL_PHASE] == OC_AL_PH_FINAL, "flown by %.0f, phase %.0f", get(OC_AUTO), a[OC_AL_PHASE]);
-        CHECK(std::fabs(a[OC_AL_HEIGHT] - OC_AL_FIX_M) < 1e-3 && std::hypot(a[OC_AL_GS_M], a[OC_AL_LOC_M]) < 1e-3 && std::fabs(a[OC_AL_SPEED] - OC_AL_FIX_SPEED) < 0.1, "%.3f m up, %.2f m/s", a[OC_AL_HEIGHT], a[OC_AL_SPEED]);
+        CHECK(std::fabs(a[OC_AL_HEIGHT] - OC_AL_FIX_M) < 1e-3 && std::hypot(a[OC_AL_GS_M], a[OC_AL_LOC_M]) < 1e-3 && std::fabs(a[OC_AL_SPEED] - OC_AL_FIX_FAST) < 0.1, "%.3f m up, %.2f m/s", a[OC_AL_HEIGHT], a[OC_AL_SPEED]);
         CHECK(get(OC_GEAR) == 1, "the gear is up");
     }
 
@@ -291,24 +291,27 @@ void startsInBalance() {
     CHECK(get(OC_PORT_RANGE) < 0.1 && dock(OC_DOCK_ANGLE_DEG) < 0.05 && std::fabs(dock(OC_DOCK_ROLL_DEG)) < 0.05, "%.3f m off the hold point", get(OC_PORT_RANGE));
 
     oc_scene(OC_SCENE_APPROACH);
-    {   // down the path from the first step, with no lurch; and on to the pad
+    {   // on the way it has solved from the first step, near the path's line, with no lurch, the nose coming up as gently as the wings take the weight; and on to the pad
         double off = 0, lurch = 0, was = get(OC_G), nod = 0;
         auto pitch = [] {   // the nose over the floor's level there
             const V3 d = oc::g.r - oc::ringPos(get(OC_T)), out = oc::unit(d - oc::ring.axis * oc::dot(d, oc::ring.axis));
             return std::asin(oc::clampd(-oc::dot(oc::rot(oc::g.q, {1, 0, 0}), out), -1, 1)) / D2R;
         };
-        const double nose = pitch();
+        double nose = pitch();
         for (int i = 0; i < 500; ++i) {
             oc_step(1);
-            nod = std::fmax(nod, std::fabs(pitch() - nose));
+            const double now = pitch();
+            nod = std::fmax(nod, std::fabs(now - nose) / OC_DT);
+            nose = now;
             off = std::fmax(off, std::fabs(oc_autoland_out()[OC_AL_GS_M]));
             lurch = std::fmax(lurch, std::fabs(get(OC_G) - was));
             was = get(OC_G);
         }
         while (get(OC_AUTO) == OC_AUTO_AUTOLAND && get(OC_T) < 1400) oc_step(10);
-        std::printf("  the approach, 10 s: %.1e m off the path at the most, the weight never changing by more than %.1e g in a step; down at %.0f s, verdict %.0f\n", off, lurch, get(OC_T) - 1230, deck(OC_DECK_TD_VERDICT));
-        CHECK(nod < 0.1, "the cabin, turning with the path 1.6 degrees a second, nods by %.2f degrees", nod);
-        CHECK(off < 0.05 && lurch < 0.002 && deck(OC_DECK_TD_VERDICT) == OC_DECK_V_LANDED && get(OC_CRASHED) == 0, "%.3f m off, %.4f g in a step, verdict %.0f", off, lurch, deck(OC_DECK_TD_VERDICT));
+        std::printf("  the approach, 10 s: %.1f m off the path's line at the most, the nose turning by %.2f degrees a second over the floor, the weight never changing by more than %.1e g in a step; down at %.0f s, verdict %.0f\n", off, nod, lurch, get(OC_T) - 1230,
+                    deck(OC_DECK_TD_VERDICT));
+        CHECK(nod < 3, "the nose turns by %.2f degrees a second", nod);
+        CHECK(off < 20 && lurch < 0.003 && deck(OC_DECK_TD_VERDICT) == OC_DECK_V_LANDED && get(OC_CRASHED) == 0, "%.3f m off, %.4f g in a step, verdict %.0f", off, lurch, deck(OC_DECK_TD_VERDICT));
     }
 
     for (int s : {(int)OC_SCENE_HOVER, (int)OC_SCENE_DECK}) {

@@ -29,7 +29,7 @@ using namespace deck;
 namespace {
 
 const double SLOPE = std::tan(OC_AL_GLIDE_DEG * D2R);
-const int COSTS = 22, ENDS = 11;
+const int COSTS = 23, ENDS = 11;
 
 // ---- chosen: what a way is to be like -----------------------------------------------------------------------
 // The unit is a metre a second of the drive's, about 1.7 kg. Each is per second of what it names, squared where that has a size.
@@ -42,6 +42,7 @@ const double FELT = 0.8;                                   // the push through t
 const double LINE = 0.0015, ACROSS = 0.004;                // off the glide path's line, m, far out; off the pad's, m
 // and past these it costs a great deal
 const double ATTACK = 30, NOSE = 27, LOAD = 1.10;          // deg, deg, g: the wing's vortices burst at 34
+const double JOLT = 1.2;                                   // m/s3 of that
 const double TAIL = 4.0;                                   // m of air under the bells until the last seconds
 const double STEEP = 0.5, STEEP_M = 15;                    // over the floor it keeps this much for each metre from the pad, up to so many
 const double SINK0 = 0.29, SINK = 0.28, SURE = 1.0;        // m/s: how fast it goes down in the last SURE m, the navigation's error and more, and for
@@ -111,6 +112,7 @@ void costs(const double* x, const double* u, const double* y, const WayFelt& bef
     r[k++] = d * std::sqrt(PUSHES * soft) * u[WU_ON];
     r[k++] = d * std::sqrt(ASIDE) * u[WU_SIDE];
     r[k++] = d * std::sqrt(FELT * soft) * (after.seat - before.seat) / dt;
+    r[k++] = d * 8 * hinge(std::fabs(after.seat - before.seat) / dt - JOLT * goal.brisk);
     r[k++] = d * std::sqrt(LINE) * far * tamed(h - H_HOVER - SLOPE * std::fmax(s, 0.0) - (goal.down ? 0 : goal.h - H_HOVER), 30);
     r[k++] = d * std::sqrt(ACROSS) * tamed(y[WX_C], 15);
     r[k++] = d * flying * (hinge(attack - ATTACK) + hinge(1 - attack));
