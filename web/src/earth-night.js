@@ -67,7 +67,11 @@ const HOME_VERTEX = /* glsl */ `
     vec4 p = modelMatrix * vec4(at.x, at.z - dot(at.xy, at.xy) / (2.0 * RE), -at.y, 1.0);
     float d = length(p.xyz);
     float b = light.x * uDark * exp(-d / 42000.0);
-    vColour = lampTint(light.y) * b * clamp(1700.0 / d, 0.035, 1.35) * 2.6;
+    // As the day comes the lamps go out, each at its own moment (seven in ten are out with the Sun a degree up), and those still lit
+    // are sodium's amber against the daylight, not white points on lit ground. The cars keep theirs. By night nothing is changed.
+    float day = 1.0 - smoothstep(0.3, 0.95, uDark), standing = step(abs(light.z), 0.0), late = fract(sin(dot(position.xy, vec2(12.9898, 78.233))) * 43758.5453);
+    b *= mix(1.0, step(late, 0.22 + 0.78 * smoothstep(0.15, 0.75, uDark)), standing);
+    vColour = mix(lampTint(light.y), lampTint(light.y) * vec3(1.0, 0.50, 0.16), day * standing) * b * clamp(1700.0 / d, 0.035, 1.35) * 2.6;
     gl_PointSize = uPixel * clamp(uFocal / uPixel * 1.6 / d, light.x > 0.45 ? 1.9 : 1.5, 7.0);
     gl_Position = b < 0.004 ? vec4(3.0, 3.0, 3.0, 1.0) : projectionMatrix * viewMatrix * p;
   }
