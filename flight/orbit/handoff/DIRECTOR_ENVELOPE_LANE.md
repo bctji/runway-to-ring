@@ -81,7 +81,29 @@ centreline, under 5 m/s, stopped on the runway. Its heat, load and pressure limi
   most by the sink, 5.0 to 6.4 m/s (#36, #72, #132), and the guard took the craft from a following person in 50 of the 96
   flights, 40 of them under 40 m up: it is flaring what the cue left to fall.
 
+## The hub to a pad inside the open Ring (144 flights: 35 land on a pad, 72 are down on the deck)
+
+`.lane/integration/director/pad-d9e5ac50.txt`. The autoland is asked for from orbit with the Ring open, and its flight is kept at
+nine moments; a person takes it at one. Three people, a stick, 0.3, 0.6 and 1.0 s late. Until the fix they follow the director,
+the stick by the view's cue, since the craft is at any bank there. Once it says the final they do as the page tells a person: the
+deck's hold, and the velocity the path wants, moved toward as `test_autoland.cpp`'s hand does, a reaction time late.
+
+- **Before the fix the capture cannot be flown by its cues.** The attitude cue is the autoland's (followed within a degree), but
+  the throttle cue for the push to the fix shows 0.04 for two seconds and goes back to nought, where the autoland itself burns at
+  up to 0.44 for 25 s from 1,183 m up. The craft falls on at 65 m/s, the guard takes it 530 m over the floor (#24, #48, #72), and
+  after that nothing is said. Taken at any of the four moments before the fix, nobody lands (60 flights, the wanders among them).
+- **From the fix on it works.** Taken 2 to 50 s past the fix, 0.3 and 0.6 s late, every one lands on the pad; 1.0 s late lands
+  from 26 s past and is firm or 5 m off the pad before (#98, #122).
+- **A lapse of 5 s just past the fix is too much:** the craft is then 18 m/s faster than the path wants, the cue cannot slow it
+  in the way that is left, it passes the pad at 55 m/s, and past the pad nothing is said: it is left hovering 21 m up, 600 m on
+  (#600). From 14 s past the fix 15 s of letting go still lands; from 26 s past, 5 s does and 15 s does not (#816).
+- **Without the deck's hold** the attitude and throttle cues of the final do not land it (#1104: down firm, 6.8 km from the pad).
+- **By hand from the hold point with the Ring open,** the autoland never asked for, nothing is said (#1128).
+- **The guard** had the craft in 88 of the 144 flights.
+- **A step's cost:** in the capture the shadow makes the autoland's plan again as the person flies: 0.063 ms a step on the mean
+  where it is 0.008 with the director off, and its dearest step was 12.3 ms (`director cost pad`, the machine busy with other
+  flights). From the fix on it adds 0.002 ms and no dear step.
+
 ## Where it stands, and what is next
 
-Flown: the runway to orbit, orbit to the hold point and to docked, round the field; the flight home is being flown. Next: the
-hub to a pad in the open Ring; then the same numbers on the two lanes' hand-backs (`director`, `rendezvous`), and "within reason" in plain words.
+Flown: the runway to orbit, orbit to the hold point and to docked, round the field, the hub to a pad; the flight home is being flown. Next: the same numbers on the two lanes' hand-backs (`director`, `rendezvous`), and "within reason" in plain words.

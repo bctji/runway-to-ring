@@ -1,0 +1,146 @@
+THE HUB TO A PAD INSIDE THE OPEN RING: 144 flights; landed on a pad, by the deck's own verdict: 35; down on the deck, not wrecked: 72
+
+each mark a person: 0.3s stick lever free; 0.6s stick lever free; 1.0s stick lever free;
+  A landed on a pad  b down on the deck outside a tolerance  L led wrong: the cues followed, and wrecked, never down, or the push to the fix never asked for; g the same after a wander  x wrecked  s silence  ? never down
+
+taken the burn out into the wheel begun 5 s          LLg   #0..
+taken the coast begun 20 s                           LLg   #24..
+taken half way to the fix                            LLg   #48..
+taken 30 s before the fix                            Lgg   #72..
+taken 2 s past the fix                               AAb   #96..
+taken 14 s past the fix                              AAb   #120..
+taken 26 s past the fix                              AAA   #144..
+taken 38 s past the fix                              AAA   #168..
+taken 50 s past the fix                              AAA   #192..
+the burn out into the wheel begun 5 s: let go for 5 s ggg   #216..
+the burn out into the wheel begun 5 s: let go for 15 s ggg   #240..
+the burn out into the wheel begun 5 s: child for 5 s ggg   #264..
+the burn out into the wheel begun 5 s: child for 15 s sss   #288..
+the coast begun 20 s: let go for 5 s                 ggg   #312..
+the coast begun 20 s: let go for 15 s                ggg   #336..
+the coast begun 20 s: child for 5 s                  gss   #360..
+the coast begun 20 s: child for 15 s                 sss   #384..
+half way to the fix: let go for 5 s                  ggg   #408..
+half way to the fix: let go for 15 s                 ggg   #432..
+half way to the fix: child for 5 s                   gss   #456..
+half way to the fix: child for 15 s                  gss   #480..
+30 s before the fix: let go for 5 s                  ggg   #504..
+30 s before the fix: let go for 15 s                 sss   #528..
+30 s before the fix: child for 5 s                   sgb   #552..
+30 s before the fix: child for 15 s                  sss   #576..
+2 s past the fix: let go for 5 s                     bbb   #600..
+2 s past the fix: let go for 15 s                    bbb   #624..
+2 s past the fix: child for 5 s                      bsb   #648..
+2 s past the fix: child for 15 s                     sgb   #672..
+14 s past the fix: let go for 5 s                    AAb   #696..
+14 s past the fix: let go for 15 s                   AAA   #720..
+14 s past the fix: child for 5 s                     bbb   #744..
+14 s past the fix: child for 15 s                    Agb   #768..
+26 s past the fix: let go for 5 s                    AAA   #792..
+26 s past the fix: let go for 15 s                   bbb   #816..
+26 s past the fix: child for 5 s                     bbA   #840..
+26 s past the fix: child for 15 s                    AAA   #864..
+38 s past the fix: let go for 5 s                    bbb   #888..
+38 s past the fix: let go for 15 s                   bbb   #912..
+38 s past the fix: child for 5 s                     Abb   #936..
+38 s past the fix: child for 15 s                    bbg   #960..
+50 s past the fix: let go for 5 s                    AAA   #984..
+50 s past the fix: let go for 15 s                   AAA   #1008..
+50 s past the fix: child for 5 s                     bAA   #1032..
+50 s past the fix: child for 15 s                    gbb   #1056..
+taken 30 s before the fix; never the deck's hold: the attitude and throttle cues only sss   #1080..
+taken 2 s past the fix; never the deck's hold: the attitude and throttle cues only bbs   #1104..
+at the hold point, the Ring open, the autoland never asked for sss   #1128..
+
+THE ENVELOPE. For each moment and each way of wandering, by the seconds wandered: how many of the 3 people then arrive, and how many meet the lesser goal (down on the deck, not wrecked);
+and how far off the crew's flight the worst wander that all still arrived from had left the craft as the following began.
+taken the burn out into the wheel begun 5 s  | 0 s: 0                                       | 0         |    0.00 km    0.0 m/s    0 deg | at 0 s: #0 LED WRONG: the push to the fix not asked for (the throttle cue 0.08 at the most); the guard took it 4484 m over the floor at 1745 s; nothing said from 1888 s
+taken the coast begun 20 s                   | 0 s: 0                                       | 0         |    0.00 km    0.0 m/s    0 deg | at 0 s: #24 LED WRONG: the push to the fix not asked for (the throttle cue 0.04 at the most); the guard took it 532 m over the floor at 1602 s; nothing said from 1618 s
+taken half way to the fix                    | 0 s: 0                                       | 0         |    0.00 km    0.0 m/s    0 deg | at 0 s: #48 LED WRONG: the push to the fix not asked for (the throttle cue 0.04 at the most); the guard took it 531 m over the floor at 1602 s; nothing said from 1618 s
+taken 30 s before the fix                    | 0 s: 0                                       | 0         |    0.00 km    0.0 m/s    0 deg | at 0 s: #72 LED WRONG: the push to the fix not asked for (the throttle cue 0.05 at the most); the guard took it 529 m over the floor at 1602 s; nothing said from 1618 s
+taken 2 s past the fix                       | 0 s: 2                                       | 5         |    0.00 km    0.0 m/s    0 deg | at 0 s: #98 down on the deck, firm: 0.98 m/s, 30.4 m from the pad's centre
+taken 14 s past the fix                      | 0 s: 2                                       | 3         |    0.00 km    0.0 m/s    0 deg | at 0 s: #122 down on the deck, off the pad: 0.16 m/s, 5.5 m from the pad's centre
+taken 26 s past the fix                      | 0 s: 3                                       | 3         |    0.00 km    0.0 m/s    0 deg | -
+taken 38 s past the fix                      | 0 s: 3                                       | 3         |    0.00 km    0.0 m/s    0 deg | -
+taken 50 s past the fix                      | 0 s: 3                                       | 3         |    0.00 km    0.0 m/s    0 deg | -
+the burn out into the wheel begun 5 s: let go | 5 s: 0  15 s: 0                              | 0 0       |    0.00 km    0.0 m/s    0 deg | at 5 s: #216 the push to the fix not asked for (the throttle cue 0.01 at the most); the guard took it 4467 m over the floor at 1862 s; nothing said from 1877 s
+the burn out into the wheel begun 5 s: child | 5 s: 0  15 s: 0                              | 0 0       |    0.00 km    0.0 m/s    0 deg | at 5 s: #264 the push to the fix not asked for (the throttle cue 0.01 at the most); the guard took it 4884 m over the floor at 1585 s; nothing said from 1577 s
+the coast begun 20 s: let go                 | 5 s: 0  15 s: 0                              | 0 0       |    0.00 km    0.0 m/s    0 deg | at 5 s: #312 the push to the fix not asked for (the throttle cue 0.04 at the most); the guard took it 532 m over the floor at 1602 s; nothing said from 1618 s
+the coast begun 20 s: child                  | 5 s: 0  15 s: 0                              | 0 0       |    0.00 km    0.0 m/s    0 deg | at 5 s: #360 the push to the fix not asked for (the throttle cue 0.00 at the most); the guard took it 515 m over the floor at 1608 s; nothing said from 1574 s
+half way to the fix: let go                  | 5 s: 0  15 s: 0                              | 0 0       |    0.00 km    0.0 m/s    0 deg | at 5 s: #408 the push to the fix not asked for (the throttle cue 0.04 at the most); the guard took it 531 m over the floor at 1602 s; nothing said from 1618 s
+half way to the fix: child                   | 5 s: 0  15 s: 0                              | 0 0       |    0.00 km    0.0 m/s    0 deg | at 5 s: #456 the push to the fix not asked for (the throttle cue 0.04 at the most); the guard took it 531 m over the floor at 1602 s; nothing said from 1618 s
+30 s before the fix: let go                  | 5 s: 0  15 s: 0                              | 0 0       |    0.00 km    0.0 m/s    0 deg | at 5 s: #504 the push to the fix not asked for (the throttle cue 0.00 at the most); the guard took it 525 m over the floor at 1602 s; nothing said from 1618 s
+30 s before the fix: child                   | 5 s: 0  15 s: 0                              | 1 0       |    0.00 km    0.0 m/s    0 deg | at 5 s: #552 silence: nothing said from 1619 s, 4499 m from the Ring's centre and 501 m over its floor
+2 s past the fix: let go                     | 5 s: 0  15 s: 0                              | 3 3       |    0.00 km    0.0 m/s    0 deg | at 5 s: #600 down on the deck, off the pad: 0.47 m/s, 616.6 m from the pad's centre
+2 s past the fix: child                      | 5 s: 0  15 s: 0                              | 2 1       |    0.00 km    0.0 m/s    0 deg | at 5 s: #648 down on the deck, firm: 0.53 m/s, 388.0 m from the pad's centre
+14 s past the fix: let go                    | 5 s: 2  15 s: 3                              | 3 3       |    0.00 km    0.0 m/s    0 deg | at 5 s: #698 down on the deck, firm: 0.79 m/s, 5.2 m from the pad's centre
+14 s past the fix: child                     | 5 s: 0  15 s: 1                              | 3 2       |    0.00 km    0.0 m/s    0 deg | at 5 s: #744 down on the deck, off the pad: 0.47 m/s, 1065.7 m from the pad's centre
+26 s past the fix: let go                    | 5 s: 3  15 s: 0                              | 3 3       |    0.00 km    0.0 m/s    0 deg | at 15 s: #816 down on the deck, off the pad: 0.47 m/s, 418.0 m from the pad's centre
+26 s past the fix: child                     | 5 s: 1  15 s: 3                              | 3 3       |    0.00 km    0.0 m/s    0 deg | at 5 s: #840 down on the deck, off the pad: 0.47 m/s, 11115.6 m from the pad's centre
+38 s past the fix: let go                    | 5 s: 0  15 s: 0                              | 3 3       |    0.00 km    0.0 m/s    0 deg | at 5 s: #888 down on the deck, off the pad: 0.47 m/s, 327.8 m from the pad's centre
+38 s past the fix: child                     | 5 s: 1  15 s: 0                              | 3 2       |    0.00 km    0.0 m/s    0 deg | at 5 s: #937 down on the deck, off the pad: 0.47 m/s, 410.7 m from the pad's centre
+50 s past the fix: let go                    | 5 s: 3  15 s: 3                              | 3 3       |    0.00 km    0.0 m/s    0 deg | -
+50 s past the fix: child                     | 5 s: 2  15 s: 0                              | 3 2       |    0.00 km    0.0 m/s    0 deg | at 5 s: #1032 down on the deck, firm: 0.53 m/s, 2.0 m from the pad's centre
+
+WHY NOT:
+  LED WRONG: the push to the fix not asked for; the guard took it; then nothing said     7  e.g. #0 #1 #24 #25 #48 #49
+  down on the deck, firm                                       9  e.g. #98 #648 #698 #960 #961 #1032
+  down on the deck, off the pad                               28  e.g. #122 #554 #600 #601 #602 #624
+  silence                                                     28  e.g. #288 #289 #290 #361 #362 #384
+  the push to the fix not asked for; the guard took it; then nothing said    37  e.g. #2 #26 #50 #73 #74 #216
+
+LED WRONG, every one (the cues followed faithfully, 90 % of the time within 5 deg of pitch and 10 of bank, and the goal not met):
+  #0      taken the burn out into the wheel begun 5 s        0.3s stick lever free  the push to the fix not asked for (the throttle cue 0.08 at the most); the guard took it 4484 m over the floor at 1745 s; nothing said from 1888 s; ended at 2087 s, silent; 0 m to go, 3372 m up, 0.0 m/s; the worst off the path after 15 s 0.0 m; following began 4.98 km, -651.8 m/s, 0 deg off the crew's
+  #1      taken the burn out into the wheel begun 5 s        0.6s stick lever free  the push to the fix not asked for (the throttle cue 0.09 at the most); the guard took it 4501 m over the floor at 1745 s; nothing said from 1802 s; ended at 2087 s, orbit; 0 m to go, 3657 m up, 0.0 m/s; the worst off the path after 15 s 0.0 m; following began 4.98 km, -651.8 m/s, 0 deg off the crew's
+  #24     taken the coast begun 20 s                         0.3s stick lever free  the push to the fix not asked for (the throttle cue 0.04 at the most); the guard took it 532 m over the floor at 1602 s; nothing said from 1618 s; ended at 2087 s, orbit; 0 m to go, -54059 m up, 0.0 m/s; the worst off the path after 15 s 0.0 m; following began 2.39 km, -386.7 m/s, 0 deg off the crew's
+  #25     taken the coast begun 20 s                         0.6s stick lever free  the push to the fix not asked for (the throttle cue 0.05 at the most); the guard took it 532 m over the floor at 1602 s; nothing said from 1618 s; ended at 2087 s, orbit; 0 m to go, -54574 m up, 0.0 m/s; the worst off the path after 15 s 0.0 m; following began 2.39 km, -386.7 m/s, 0 deg off the crew's
+  #48     taken half way to the fix                          0.3s stick lever free  the push to the fix not asked for (the throttle cue 0.04 at the most); the guard took it 531 m over the floor at 1602 s; nothing said from 1618 s; ended at 2087 s, orbit; 0 m to go, -53743 m up, 0.0 m/s; the worst off the path after 15 s 0.0 m; following began 1.39 km, -217.7 m/s, 0 deg off the crew's
+  #49     taken half way to the fix                          0.6s stick lever free  the push to the fix not asked for (the throttle cue 0.04 at the most); the guard took it 531 m over the floor at 1602 s; nothing said from 1618 s; ended at 2087 s, orbit; 0 m to go, -54265 m up, 0.0 m/s; the worst off the path after 15 s 0.0 m; following began 1.39 km, -217.7 m/s, 0 deg off the crew's
+  #72     taken 30 s before the fix                          0.3s stick lever free  the push to the fix not asked for (the throttle cue 0.05 at the most); the guard took it 529 m over the floor at 1602 s; nothing said from 1618 s; ended at 2087 s, orbit; 0 m to go, -39772 m up, 0.0 m/s; the worst off the path after 15 s 0.0 m; following began 0.94 km, -140.0 m/s, 0 deg off the crew's
+
+THE GUARD took the craft from a person who was following (5 s and more after the following began) in 88 flights:
+  #0      taken the burn out into the wheel begun 5 s        0.3s stick lever free  first at 1744.8 s, 4484 m up, 1 times; LED WRONG: the push to the fix not asked for (the throttle cue 0.08 at the most); the guard took it 4484 m over the floor at 1745 s; nothing said from 1888 s
+  #1      taken the burn out into the wheel begun 5 s        0.6s stick lever free  first at 1745.4 s, 4501 m up, 1 times; LED WRONG: the push to the fix not asked for (the throttle cue 0.09 at the most); the guard took it 4501 m over the floor at 1745 s; nothing said from 1802 s
+  #2      taken the burn out into the wheel begun 5 s        1.0s stick lever free  first at 1698.0 s, 4614 m up, 1 times; the push to the fix not asked for (the throttle cue 0.10 at the most); the guard took it 4614 m over the floor at 1698 s; nothing said from 1684 s
+  #24     taken the coast begun 20 s                         0.3s stick lever free  first at 1601.6 s, 532 m up, 1 times; LED WRONG: the push to the fix not asked for (the throttle cue 0.04 at the most); the guard took it 532 m over the floor at 1602 s; nothing said from 1618 s
+  #25     taken the coast begun 20 s                         0.6s stick lever free  first at 1601.6 s, 532 m up, 1 times; LED WRONG: the push to the fix not asked for (the throttle cue 0.05 at the most); the guard took it 532 m over the floor at 1602 s; nothing said from 1618 s
+  #26     taken the coast begun 20 s                         1.0s stick lever free  first at 1601.4 s, 543 m up, 1 times; the push to the fix not asked for (the throttle cue 0.05 at the most); the guard took it 543 m over the floor at 1601 s; nothing said from 1618 s
+  #48     taken half way to the fix                          0.3s stick lever free  first at 1601.6 s, 531 m up, 1 times; LED WRONG: the push to the fix not asked for (the throttle cue 0.04 at the most); the guard took it 531 m over the floor at 1602 s; nothing said from 1618 s
+  #49     taken half way to the fix                          0.6s stick lever free  first at 1601.6 s, 531 m up, 1 times; LED WRONG: the push to the fix not asked for (the throttle cue 0.04 at the most); the guard took it 531 m over the floor at 1602 s; nothing said from 1618 s
+  #50     taken half way to the fix                          1.0s stick lever free  first at 1601.5 s, 534 m up, 1 times; the push to the fix not asked for (the throttle cue 0.04 at the most); the guard took it 534 m over the floor at 1602 s; nothing said from 1618 s
+  #72     taken 30 s before the fix                          0.3s stick lever free  first at 1601.7 s, 529 m up, 1 times; LED WRONG: the push to the fix not asked for (the throttle cue 0.05 at the most); the guard took it 529 m over the floor at 1602 s; nothing said from 1618 s
+  #73     taken 30 s before the fix                          0.6s stick lever free  first at 1601.7 s, 529 m up, 1 times; the push to the fix not asked for (the throttle cue 0.06 at the most); the guard took it 529 m over the floor at 1602 s; nothing said from 1618 s
+  #74     taken 30 s before the fix                          1.0s stick lever free  first at 1601.3 s, 554 m up, 1 times; the push to the fix not asked for (the throttle cue 0.06 at the most); the guard took it 554 m over the floor at 1601 s; nothing said from 1618 s
+  #98     taken 2 s past the fix                             1.0s stick lever free  first at 1881.1 s, 19 m up, 1 times; down on the deck, firm: 0.98 m/s, 30.4 m from the pad's centre
+  #122    taken 14 s past the fix                            1.0s stick lever free  first at 1884.6 s, 19 m up, 15 times; down on the deck, off the pad: 0.16 m/s, 5.5 m from the pad's centre
+  #216    the burn out into the wheel begun 5 s: let go for 5 s 0.3s stick lever free  first at 1862.3 s, 4467 m up, 1 times; the push to the fix not asked for (the throttle cue 0.01 at the most); the guard took it 4467 m over the floor at 1862 s; nothing said from 1877 s
+  #217    the burn out into the wheel begun 5 s: let go for 5 s 0.6s stick lever free  first at 1862.2 s, 4467 m up, 1 times; the push to the fix not asked for (the throttle cue 0.01 at the most); the guard took it 4467 m over the floor at 1862 s; nothing said from 1872 s
+  #218    the burn out into the wheel begun 5 s: let go for 5 s 1.0s stick lever free  first at 1768.2 s, 4629 m up, 1 times; the push to the fix not asked for (the throttle cue 0.08 at the most); the guard took it 4629 m over the floor at 1768 s; nothing said from 1756 s
+  #240    the burn out into the wheel begun 5 s: let go for 15 s 0.3s stick lever free  first at 1862.3 s, 4467 m up, 1 times; the push to the fix not asked for (the throttle cue 0.01 at the most); the guard took it 4467 m over the floor at 1862 s; nothing said from 1877 s
+  #241    the burn out into the wheel begun 5 s: let go for 15 s 0.6s stick lever free  first at 1862.1 s, 4466 m up, 1 times; the push to the fix not asked for (the throttle cue 0.01 at the most); the guard took it 4466 m over the floor at 1862 s; nothing said from 1872 s
+  #242    the burn out into the wheel begun 5 s: let go for 15 s 1.0s stick lever free  first at 1639.8 s, 4835 m up, 1 times; the push to the fix not asked for (the throttle cue 0.05 at the most); the guard took it 4835 m over the floor at 1640 s; nothing said from 1653 s
+  #264    the burn out into the wheel begun 5 s: child for 5 s 0.3s stick lever free  first at 1585.2 s, 4884 m up, 1 times; the push to the fix not asked for (the throttle cue 0.01 at the most); the guard took it 4884 m over the floor at 1585 s; nothing said from 1577 s
+  #265    the burn out into the wheel begun 5 s: child for 5 s 0.6s stick lever free  first at 1568.5 s, 4980 m up, 1 times; the push to the fix not asked for (the throttle cue 0.01 at the most); the guard took it 4980 m over the floor at 1569 s; nothing said from 1805 s
+  #266    the burn out into the wheel begun 5 s: child for 5 s 1.0s stick lever free  first at 1563.9 s, 4931 m up, 1 times; the push to the fix not asked for (the throttle cue 0.00 at the most); the guard took it 4931 m over the floor at 1564 s; nothing said from -1 s
+  #312    the coast begun 20 s: let go for 5 s               0.3s stick lever free  first at 1601.6 s, 532 m up, 1 times; the push to the fix not asked for (the throttle cue 0.04 at the most); the guard took it 532 m over the floor at 1602 s; nothing said from 1618 s
+  #313    the coast begun 20 s: let go for 5 s               0.6s stick lever free  first at 1601.6 s, 532 m up, 1 times; the push to the fix not asked for (the throttle cue 0.05 at the most); the guard took it 532 m over the floor at 1602 s; nothing said from 1618 s
+  #314    the coast begun 20 s: let go for 5 s               1.0s stick lever free  first at 1601.3 s, 553 m up, 1 times; the push to the fix not asked for (the throttle cue 0.04 at the most); the guard took it 553 m over the floor at 1601 s; nothing said from 1618 s
+  #336    the coast begun 20 s: let go for 15 s              0.3s stick lever free  first at 1601.6 s, 532 m up, 1 times; the push to the fix not asked for (the throttle cue 0.04 at the most); the guard took it 532 m over the floor at 1602 s; nothing said from 1618 s
+  #337    the coast begun 20 s: let go for 15 s              0.6s stick lever free  first at 1601.5 s, 538 m up, 1 times; the push to the fix not asked for (the throttle cue 0.05 at the most); the guard took it 538 m over the floor at 1602 s; nothing said from 1618 s
+  #338    the coast begun 20 s: let go for 15 s              1.0s stick lever free  first at 1602.1 s, 499 m up, 1 times; the push to the fix not asked for (the throttle cue 0.06 at the most); the guard took it 499 m over the floor at 1602 s; nothing said from 1618 s
+  #360    the coast begun 20 s: child for 5 s                0.3s stick lever free  first at 1608.0 s, 515 m up, 2 times; the push to the fix not asked for (the throttle cue 0.00 at the most); the guard took it 515 m over the floor at 1608 s; nothing said from 1574 s
+  #408    half way to the fix: let go for 5 s                0.3s stick lever free  first at 1601.6 s, 531 m up, 1 times; the push to the fix not asked for (the throttle cue 0.04 at the most); the guard took it 531 m over the floor at 1602 s; nothing said from 1618 s
+  #409    half way to the fix: let go for 5 s                0.6s stick lever free  first at 1601.6 s, 532 m up, 1 times; the push to the fix not asked for (the throttle cue 0.04 at the most); the guard took it 532 m over the floor at 1602 s; nothing said from 1618 s
+  #410    half way to the fix: let go for 5 s                1.0s stick lever free  first at 1601.3 s, 547 m up, 1 times; the push to the fix not asked for (the throttle cue 0.05 at the most); the guard took it 547 m over the floor at 1601 s; nothing said from 1618 s
+  #432    half way to the fix: let go for 15 s               0.3s stick lever free  first at 1601.5 s, 524 m up, 1 times; the push to the fix not asked for (the throttle cue 0.00 at the most); the guard took it 524 m over the floor at 1602 s; nothing said from 1618 s
+  #433    half way to the fix: let go for 15 s               0.6s stick lever free  first at 1601.5 s, 524 m up, 1 times; the push to the fix not asked for (the throttle cue 0.00 at the most); the guard took it 524 m over the floor at 1602 s; nothing said from 1618 s
+  #434    half way to the fix: let go for 15 s               1.0s stick lever free  first at 1601.2 s, 548 m up, 1 times; the push to the fix not asked for (the throttle cue 0.00 at the most); the guard took it 548 m over the floor at 1601 s; nothing said from 1618 s
+  #456    half way to the fix: child for 5 s                 0.3s stick lever free  first at 1601.6 s, 531 m up, 1 times; the push to the fix not asked for (the throttle cue 0.04 at the most); the guard took it 531 m over the floor at 1602 s; nothing said from 1618 s
+  #457    half way to the fix: child for 5 s                 0.6s stick lever free  first at 1603.0 s, 568 m up, 2 times; silence: nothing said from 1585 s, 3370 m from the Ring's centre and 1635 m over its floor
+  #480    half way to the fix: child for 15 s                0.3s stick lever free  first at 1600.8 s, 1676 m up, 1 times; the push to the fix not asked for (the throttle cue 0.00 at the most); the guard took it 1676 m over the floor at 1601 s; nothing said from 1618 s
+  #504    30 s before the fix: let go for 5 s                0.3s stick lever free  first at 1601.6 s, 525 m up, 1 times; the push to the fix not asked for (the throttle cue 0.00 at the most); the guard took it 525 m over the floor at 1602 s; nothing said from 1618 s
+  ... and 48 more (the lines have them)
+
+PROPELLANT of those who arrived: 2854 kg on the mean, 2173 at the least (#936).
+
+steps: 0.1184 ms on the mean, 51.67 at the most (#385 at 1565.7 s, the guard watching), natively, the director's shadow and the guard in every one

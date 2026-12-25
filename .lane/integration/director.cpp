@@ -10,8 +10,8 @@
 //   director <stretch> table                  the table again, from director-<stretch>.tsv
 //   director <stretch> <number> [trace]       one flight: its line; trace: a line each second of it
 //   director <stretch> list                   what each number is
-//   director cost                             what the director's shadow costs a step, natively
-// Stretches: climb (the runway to orbit), ring (orbit to the hold point; the hold point to docked), round (off the runway and round to land again), home (the Ring to runway 17C; `director home check` first shows that its start points are the crew's flight).
+//   director cost [pad]                       what the director's shadow costs a step, natively: on the climb; on the way in to a pad
+// Stretches: climb (the runway to orbit), ring (orbit to the hold point; the hold point to docked), round (off the runway and round to land again), pad (the hub to a pad in the open Ring), home (the Ring to runway 17C; `director home check` first shows that its start points are the crew's flight).
 //
 // THE PEOPLE (test_fd.cpp's person is the first of them). They see the cues and the craft's attitude late, and move the stick in proportion to each
 // cue's error (with calm hands full at 10 degrees of pitch, 60 of bank in the air; with free hands, which turn the craft faster, at 25 and 240; above the
@@ -21,11 +21,14 @@
 // says shut. A number is a scenario times 24 and a person: the hand's delay (0.3, 0.6, 1.0 s) x (stick, keys) x (throttle by keys, slammed) x
 // (free hands, calm).
 #include "internal.h"
+#include "orbit_autoland.h"
 #include "orbit_core.h"
+#include "orbit_deck.h"
 #include "orbit_dock.h"
 #include "orbit_fd.h"
 #include "orbit_guard.h"
 #include "orbit_return.h"
+#include "orbit_ring_air.h"
 #include "orbit_scene.h"
 #include "orbit_tv.h"
 #include <algorithm>
@@ -100,6 +103,7 @@ struct Hand {
     int gear = 1;
     int keyDir[3] = {0, 0, 0}, keyLeft[3] = {0, 0, 0};
     long sinceKeys = 0;
+    bool byTheView = false;   // above the air, the stick by the view's cue (the pad's stretch)
     // how they followed
     Seen last{};
     long after = 0, judged = 0, faithful = 0, silent = 0, followed = 0;
@@ -133,7 +137,21 @@ struct Hand {
         // which is IG_GRAB's flight.
         const bool freeLaw = !who.calm && s.airLaw < 0.5 && s.alt < 60000 && s.alt > 5;
         const bool freeAir = freeLaw && ignore != IG_GRAB, air = s.airLaw > 0.5 || freeLaw;
-        const double want[3] = {clampd(ePitch / (freeAir ? 25 : 10), -1, 1), clampd(eBank / (freeAir ? 240 : air ? 60 : 20), -1, 1), air ? 0 : clampd(eHdg / 10, -1, 1)};
+        double want[3] = {clampd(ePitch / (freeAir ? 25 : 10), -1, 1), clampd(eBank / (freeAir ? 240 : air ? 60 : 20), -1, 1), air ? 0 : clampd(eHdg / 10, -1, 1)};
+        if (byTheView && !air) {
+            // At the Ring the craft is at any bank, and a pitch bar over the symbol is then no call for the stick back. The person goes by the view's cue
+            // instead (README, "The flight director": a ring with wings where the director wants the nose, a W where the nose is): up and right as the craft
+            // has them. Wings level it is the same hand.
+            const double d2r = M_PI / 180, th = s.aPitch * d2r, ps = s.aHdg * d2r, ph = s.aRoll * d2r, tt = s.pitch * d2r, tp = s.hdg * d2r;
+            const double n[3] = {std::cos(th) * std::cos(ps), std::cos(th) * std::sin(ps), std::sin(th)}, r0[3] = {-std::sin(ps), std::cos(ps), 0};
+            const double u0[3] = {-std::sin(th) * std::cos(ps), -std::sin(th) * std::sin(ps), std::cos(th)}, t[3] = {std::cos(tt) * std::cos(tp), std::cos(tt) * std::sin(tp), std::sin(tt)};
+            double up = 0, right = 0, ahead = 0;
+            for (int k = 0; k < 3; ++k) { up += t[k] * (u0[k] * std::cos(ph) + r0[k] * std::sin(ph)); right += t[k] * (r0[k] * std::cos(ph) - u0[k] * std::sin(ph)); ahead += t[k] * n[k]; }
+            const double far = ahead < 0 ? 1 : 0;   // behind: round the shorter way, hard
+            want[0] = clampd(far ? (up >= 0 ? 1 : -1) : std::asin(clampd(up, -1, 1)) / d2r / 10, -1, 1);
+            want[2] = clampd(far ? 0 : std::asin(clampd(right, -1, 1)) / d2r / 10, -1, 1);
+            if (far || std::hypot(up, right) > 0.5) want[1] = 0;   // the nose first, then the wings
+        }
         double stick[3];
         if (!who.keys) {
             for (int k = 0; k < 3; ++k) stick[k] = want[k];
@@ -717,6 +735,212 @@ Result flyRound(int number, bool trace) {
     return R;
 }
 
+// ---- the hub to a pad inside the open Ring -------------------------------------------------------------------------------------------------------------
+// The autoland's way, by hand. The crew's autoland is asked for from the orbit's start point with the Ring open, and flies out from the hold point into the
+// wheel, to the fix and down; its flight is kept at nine moments, and the person takes it at one. Until the fix they follow the director (attitude and
+// throttle: OC_FD_PH_AL_CAPTURE). When it says the final they do what the page tells a person there: the deck's hold (OC_SAS_DECK), and the velocity the
+// path wants (OC_AL_FD_*), looked at five times a second, the stick and the lever moved toward it as test_autoland.cpp's hand moves them
+// (flown_by_hand_on_the_cues), a reaction time late. Arrived: the deck's own verdict, landed on a pad.
+double al(int i) { return oc_autoland_out()[i]; }
+double dk(int i) { return oc_deck_out()[i]; }
+std::vector<Moment> padMoments;
+Moment padHold{"", 0, {}, {}};
+double padLand = 0, padProp = 0, padSink = 0, padOff = 0;
+const char* const PAD_MOMENTS[] = {"the burn out into the wheel begun 5 s", "the coast begun 20 s", "half way to the fix", "30 s before the fix", "2 s past the fix", "14 s past the fix",
+                                   "26 s past the fix", "38 s past the fix", "50 s past the fix"};
+const int N_PAD = 9;
+enum { PAD_NO_HOLD = 7 };   // Scn.ignore: the deck's hold never pressed, the director's attitude and throttle followed all the way down
+void toOrbitOpen() {
+    oc_reset(LAT, LON, HDG);
+    oc_guard(1);
+    while (get(OC_PHASE) != OC_PH_ORBIT) oc_step(50);
+    oc_step(2000);
+    oc_world(OC_WORLD_OPEN);
+}
+void preparePad() {
+    double begun[16] = {0};
+    std::vector<double> at;
+    for (int pass = 0; pass < 2; ++pass) {
+        toOrbitOpen();
+        oc_auto(OC_AUTO_AUTOLAND);
+        if (pass) {
+            const double d = begun[OC_AL_PH_DEPART], c = begun[OC_AL_PH_CAPTURE], f = begun[OC_AL_PH_FINAL];
+            at = {d + 5, c + 20, (c + f) / 2, f - 30, f + 2, f + 14, f + 26, f + 38, f + 50};
+        }
+        size_t k = 0;
+        int last = -1;
+        long down = 0;
+        while (get(OC_CRASHED) < 0.5 && get(OC_T) < 6000 && down < 200) {
+            const int ph = (int)al(OC_AL_PHASE);
+            if (!pass && ph != last && ph < 16) { if (begun[ph] == 0) begun[ph] = get(OC_T); last = ph; }
+            if (pass && k < at.size() && get(OC_T) + 1e-9 >= at[k]) { padMoments.push_back({PAD_MOMENTS[k], get(OC_T), oc::g, oc::hands}); ++k; }
+            oc_step(1);
+            down = dk(OC_DECK_ON_DECK) > 0.5 ? down + 1 : 0;
+        }
+    }
+    padLand = get(OC_T); padProp = get(OC_PROP); padSink = dk(OC_DECK_TD_SINK); padOff = dk(OC_DECK_TD_OFF);
+    // and the hold point with the Ring open, the autoland never asked for
+    toOrbitOpen();
+    oc_auto(OC_AUTO_APPROACH);
+    while ((get(OC_PORT_RANGE) > 5 || get(OC_T) < 1600) && get(OC_T) < 6000) oc_step(50);
+    padHold = {"at the hold point, the Ring open, the autoland never asked for", get(OC_T), oc::g, oc::hands};
+}
+std::vector<Scn> padScenarios() {
+    std::vector<Scn> v;
+    for (int m = 0; m < N_PAD; ++m) v.push_back({1, (double)m, 0, W_NONE, IG_NONE});
+    for (int m = 0; m < N_PAD; ++m)
+        for (int kind : {W_LETGO, W_CHILD})
+            for (double D : {5.0, 15.0}) v.push_back({1, (double)m, D, kind, IG_NONE});
+    v.push_back({1, 3, 0, W_NONE, PAD_NO_HOLD});
+    v.push_back({1, 4, 0, W_NONE, PAD_NO_HOLD});
+    v.push_back({2, 0, 0, W_NONE, IG_NONE});
+    return v;
+}
+std::string padScnName(const Scn& s) {
+    char b[128];
+    if (s.from == 2) std::snprintf(b, sizeof b, "at the hold point, the Ring open, the autoland never asked for");
+    else if (s.ignore == PAD_NO_HOLD) std::snprintf(b, sizeof b, "taken %s; never the deck's hold: the attitude and throttle cues only", PAD_MOMENTS[(int)s.T]);
+    else if (s.kind == W_NONE) std::snprintf(b, sizeof b, "taken %s", PAD_MOMENTS[(int)s.T]);
+    else std::snprintf(b, sizeof b, "%s: %s for %.0f s", PAD_MOMENTS[(int)s.T], KIND[s.kind], s.D);
+    return b;
+}
+bool padFlies(int person) { return person < 3; }   // a stick, 0.3, 0.6 and 1.0 s late: at the Ring free hands are the calm ones, and the lever is the hover's
+
+Result flyPad(int number, bool trace) {
+    static const std::vector<Scn> scns = padScenarios();
+    const Scn sc = scns[number / PEOPLE];
+    const Moment& m = sc.from == 2 ? padHold : padMoments[(int)sc.T];
+    Result R;
+    R.number = number;
+    Hand h;
+    h.who = whoOf(number % PEOPLE);
+    Child child((unsigned long long)number + 1);
+    oc::g = m.g;
+    oc::hands = m.hands;
+    oc_hands(OC_HANDS_FREE);
+    oc_auto(OC_AUTO_OFF);
+    h.throttle = get(OC_THROTTLE); h.gear = get(OC_GEAR) > 0.5; h.brake = 0;
+    h.byTheView = true;
+    const double t0 = m.t, tBack = t0 + (sc.kind == W_NONE ? 0 : sc.D), tCap = padLand + 400;
+    const int delay = h.delaySteps();
+    struct Cue { double valid, along, across, vertical, vAlong, vAcross; };
+    std::vector<Cue> cues;
+    bool following = false, deck = (int)get(OC_SAS) == OC_SAS_DECK;
+    long down = 0, blind = 0, looked = 0;
+    double stick = 0, side = 0, lever = 0.5, lastSaves = guard(OC_GUARD_SAVES), offPath = 0, pushAsked = 0, quietAt = -1, quietRange = 0, quietUp = 0;
+    for (long i = 0;; ++i) {
+        const double t = get(OC_T);
+        const bool follow = t + 1e-9 >= tBack;
+        if (follow && !following) { following = true; h.wake(); R.tFollow = t; R.altAt = dk(OC_DECK_HEIGHT); R.tasAt = al(OC_AL_SPEED); R.offKm = al(OC_AL_GS_M) / 1000; R.offMs = al(OC_AL_LOC_M); }
+        cues.push_back({al(OC_AL_FD_VALID), al(OC_AL_FD_ALONG), al(OC_AL_FD_ACROSS), al(OC_AL_FD_VERTICAL), dk(OC_DECK_ALONG), dk(OC_DECK_ACROSS)});
+        if (!follow) {
+            h.look();
+            if (sc.kind == W_LETGO) h.pitch = h.roll = h.yaw = 0;
+            if (sc.kind == W_CHILD) child.play(h);
+            h.give();
+        } else {
+            // the deck's hold, once the director says the path has begun (or straight away, where the autoland was already on it)
+            if (!deck && sc.ignore != PAD_NO_HOLD && ((get(OC_FD_VALID) > 0.5 && get(OC_FD_PHASE) >= OC_FD_PH_AL_FINAL) || (get(OC_FD_VALID) < 0.5 && al(OC_AL_FD_VALID) > 0.5))) {
+                deck = true;
+                oc_sas(OC_SAS_DECK);
+                lever = 0.5; stick = side = 0;
+            }
+            if (!deck) h.follow();
+            else {
+                h.look();
+                if (i % 10 == 0) {   // a look, five times a second, at what the display showed a reaction time ago
+                    const Cue& c = cues[cues.size() > (size_t)delay ? cues.size() - 1 - delay : 0];
+                    ++looked;
+                    if (c.valid < 0.5) { ++blind; stick = side = 0; lever = 0.5; if (R.silentFrom < 0) R.silentFrom = t; }
+                    else {
+                        const double slow = c.along - c.vAlong, climb = clampd(c.vertical, -7, 7), aside = c.across - c.vAcross;
+                        stick = slow > 0 ? clampd(0.12 * slow, 0, 0.85) : clampd(0.5 * slow, -1, 0);
+                        side = clampd(-0.1 * aside, -0.5, 0.5);
+                        lever = std::fabs(climb) < 0.05 ? 0.5 : 0.5 + 0.5 * (std::copysign(0.12, climb) + climb / 8 * 0.88);
+                    }
+                }
+                h.pitch = stick; h.roll = side; h.yaw = 0; h.throttle = lever; h.gear = 1;
+                h.give();
+                if (al(OC_AL_TO_GO) > 5 && t > R.tFollow + 15) offPath = std::fmax(offPath, std::fabs(al(OC_AL_GS_M)));
+            }
+        }
+        const auto c0 = std::chrono::steady_clock::now();
+        oc_step(1);
+        const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - c0).count();
+        R.costMs += ms; ++R.steps;
+        if (ms > R.costMost) { R.costMost = ms; R.costMostT = get(OC_T); R.costMostGuard = guard(OC_GUARD_FLYING) > 0.5 ? 2 : guard(OC_GUARD_SILENT) < 0.5 ? 1 : 0; }
+        R.maxG = std::fmax(R.maxG, get(OC_G));
+        if (follow && !deck && get(OC_FD_VALID) > 0.5 && get(OC_FD_PHASE) == OC_FD_PH_AL_CAPTURE && R.savesFollowing == 0) pushAsked = std::fmax(pushAsked, get(OC_FD_THROTTLE));
+        if (follow && quietAt < 0 && get(OC_FD_VALID) < 0.5 && al(OC_AL_FD_VALID) < 0.5) { quietAt = get(OC_T); quietRange = get(OC_RING_RANGE); quietUp = dk(OC_DECK_HEIGHT); }
+        if (guard(OC_GUARD_SAVES) > lastSaves) {
+            ++R.saves;
+            if (follow && get(OC_T) > R.tFollow + 5) { ++R.savesFollowing; if (R.saveT < 0) { R.saveT = get(OC_T); R.saveAlt = dk(OC_DECK_HEIGHT); } }
+            lastSaves = guard(OC_GUARD_SAVES);
+        }
+        if (trace && i % 50 == 49)
+            std::printf("%7.1f %s%s %-10s %s | to go %7.0f m, %6.1f m up, %+6.1f m off the path, %+6.1f m aside | along %6.1f cue %6.1f | sink %5.1f cue %5.1f | across %5.1f cue %5.1f | pitch %6.1f cue %6.1f | "
+                        "thr %.3f cue %.3f | stick %+.2f %+.2f %+.2f lever %.3f | pull %.2f g | prop %.0f | the hub %.0f m\n", get(OC_T), follow ? "follow" : "wander", guard(OC_GUARD_FLYING) > 0.5 ? " GUARD" : "",
+                        get(OC_FD_VALID) > 0.5 ? FDPH[(int)get(OC_FD_PHASE)] : al(OC_AL_FD_VALID) > 0.5 ? "the path" : "SILENT", deck ? "deck hold" : "         ", al(OC_AL_TO_GO), dk(OC_DECK_HEIGHT), al(OC_AL_GS_M),
+                        al(OC_AL_LOC_M), -dk(OC_DECK_ALONG), -al(OC_AL_FD_ALONG), -dk(OC_DECK_VERTICAL), -al(OC_AL_FD_VERTICAL), dk(OC_DECK_ACROSS), al(OC_AL_FD_ACROSS), get(OC_PITCH_DEG), get(OC_FD_PITCH_DEG),
+                        get(OC_THROTTLE), get(OC_FD_THROTTLE), h.pitch, h.roll, h.yaw, h.throttle, al(OC_AL_PULL), get(OC_PROP), get(OC_RING_RANGE));
+        down = dk(OC_DECK_ON_DECK) > 0.5 ? down + 1 : 0;
+        if (get(OC_CRASHED) > 0.5 || down >= 200 || get(OC_T) > tCap) break;
+    }
+    R.tEnd = get(OC_T); R.prop = get(OC_PROP); R.ringKm = get(OC_RING_RANGE) / 1000;
+    R.faithful = h.judged ? 100.0 * h.faithful / h.judged : 0;
+    R.silentS = h.silent * OC_DT + blind * 0.2;
+    if (R.silentFrom < 0) R.silentFrom = h.silentFrom;
+    const bool crashed = get(OC_CRASHED) > 0.5, on = dk(OC_DECK_ON_DECK) > 0.5;
+    const int verdict = (int)dk(OC_DECK_TD_VERDICT);
+    R.soft = !crashed && on;
+    R.arrived = R.atRing = R.soft && verdict == OC_DECK_V_LANDED;
+    R.apo = dk(OC_DECK_TD_OFF); R.peri = dk(OC_DECK_TD_SINK); R.inc = offPath;
+    char b[200];
+    std::snprintf(b, sizeof b, "%s%s; %.0f m to go, %.0f m up, %.1f m/s; the worst off the path after 15 s %.1f m", get(OC_FD_VALID) > 0.5 ? FDPH[(int)get(OC_FD_PHASE)] : al(OC_AL_FD_VALID) > 0.5 ? "the path" : "silent",
+                  deck ? " (deck hold)" : "", al(OC_AL_TO_GO), dk(OC_DECK_HEIGHT), al(OC_AL_SPEED), offPath);
+    R.where = b;
+    static const char* const VERDICT[] = {"none", "landed", "crashed", "firm", "drifting", "tilted", "off the pad"};
+    static const char* const HIT[] = {"nothing", "the hull", "the roof", "a rim wall", "a spoke", "the hub", "the port", "the floor", "a bulkhead", "a radiator", "the mast", "a yoke"};
+    const bool true_ = deck ? blind * 10 < looked : R.faithful >= 90;
+    if (R.arrived) R.mark = 'A';
+    else if (R.soft) {
+        R.mark = 'b';
+        std::snprintf(b, sizeof b, "down on the deck, %s: %.2f m/s, %.1f m from the pad's centre", verdict >= 0 && verdict < 7 ? VERDICT[verdict] : "?", dk(OC_DECK_TD_SINK), dk(OC_DECK_TD_OFF));
+        R.cause = b;
+    } else if (crashed) {
+        const int hit = (int)oc_dock_out()[OC_DOCK_HIT];
+        R.mark = true_ && sc.kind == W_NONE ? 'L' : 'x';
+        R.cause = std::string(R.mark == 'L' ? "LED WRONG: " : "") + "wrecked on " + (hit >= 0 && hit < 12 ? HIT[hit] : "the Ring");
+    } else if (!deck && R.savesFollowing > 0 && sc.from != 2 && sc.ignore != PAD_NO_HOLD) {
+        // the capture followed, and the guard had the craft before the fix: what the throttle cue had asked for by then
+        R.mark = R.faithful >= 90 && sc.kind == W_NONE ? 'L' : 'g';
+        std::snprintf(b, sizeof b, "%sthe push to the fix not asked for (the throttle cue %.2f at the most); the guard took it %.0f m over the floor at %.0f s; nothing said from %.0f s", R.mark == 'L' ? "LED WRONG: " : "",
+                      pushAsked, R.saveAlt, R.saveT, quietAt);
+        R.cause = b;
+    } else if (R.silentS > 5 || quietAt >= 0) {
+        R.mark = 's';
+        std::snprintf(b, sizeof b, "silence: nothing said from %.0f s, %.0f m from the Ring's centre and %.0f m over its floor", quietAt, quietRange, quietUp);
+        R.cause = b;
+    } else { R.mark = true_ ? 'L' : '?'; R.cause = true_ ? "LED WRONG: never down" : "never down"; }
+    return R;
+}
+
+// The autoland's own flight from the coast on, a line every two seconds: what the person's flight is to be held against.
+void checkPad() {
+    const Moment& m = padMoments[1];
+    oc::g = m.g; oc::hands = m.hands;
+    long down = 0;
+    for (long i = 0; get(OC_CRASHED) < 0.5 && down < 200 && get(OC_T) < 6000; ++i) {
+        if (i % 100 == 0)
+            std::printf("%7.1f the autoland, phase %.0f | to go %7.0f m, %7.1f m up, along %6.1f m/s, sink %6.1f m/s | pitch %6.1f | thr %.2f | pull %.2f g | prop %.0f | the guard %s\n", get(OC_T), al(OC_AL_PHASE),
+                        al(OC_AL_TO_GO), dk(OC_DECK_HEIGHT), -dk(OC_DECK_ALONG), -dk(OC_DECK_VERTICAL), get(OC_PITCH_DEG), get(OC_THROTTLE), al(OC_AL_PULL), get(OC_PROP),
+                        guard(OC_GUARD_FLYING) > 0.5 ? "FLYING" : guard(OC_GUARD_SILENT) > 0.5 ? "not watching" : "watching");
+        oc_step(1);
+        down = dk(OC_DECK_ON_DECK) > 0.5 ? down + 1 : 0;
+    }
+    std::printf("the autoland's own: down at %.1f s, verdict %.0f, %.2f m/s, %.2f m from the pad's centre, %.0f kg left\n", dk(OC_DECK_TD_T), dk(OC_DECK_TD_VERDICT), dk(OC_DECK_TD_SINK), dk(OC_DECK_TD_OFF), get(OC_PROP));
+}
+
 // ---- lines, and the table ----------------------------------------------------------------------------------------------------------------------
 std::string lineOf(const Result& r) {
     char b[1024];
@@ -925,6 +1149,9 @@ const Stretch STRETCHES[] = {
     {"round", "OFF THE RUNWAY, AND ROUND TO LAND AGAIN", "landed as the flight home's own judge has a landing (the first 900 m, 3 m of the centreline, under 5 m/s)", "down and stopped on the runway",
      "A landed inside every limit  b down and stopped on the runway, outside one; B the same, the cues followed faithfully  L led wrong  c climbed away on the climb's cues, not followed closely  x wrecked  d dry  f down, not on the runway  ? never down",
      roundScenarios, roundScnName, eight, flyRound, noPrepare},
+    {"pad", "THE HUB TO A PAD INSIDE THE OPEN RING", "landed on a pad, by the deck's own verdict", "down on the deck, not wrecked",
+     "A landed on a pad  b down on the deck outside a tolerance  L led wrong: the cues followed, and wrecked, never down, or the push to the fix never asked for; g the same after a wander  x wrecked  s silence  ? never down",
+     padScenarios, padScnName, padFlies, flyPad, preparePad},
 };
 const Stretch* stretchOf(const std::string& name) { for (const Stretch& s : STRETCHES) if (name == s.name) return &s; return nullptr; }
 
@@ -985,6 +1212,9 @@ void tableOf(const Stretch& S, const std::vector<Result>& all) {
         std::string k = r.cause;   // the kind of thing, without its numbers
         if (k.find(", but") != std::string::npos) k = k.substr(0, k.find(", but") + 5) + " ...";
         else if (k.find(": touched") != std::string::npos) k = k.substr(0, k.find(": touched"));
+        else if (k.find("the push to the fix not asked for") != std::string::npos) k = k.substr(0, k.find(" (the throttle cue")) + "; the guard took it; then nothing said";
+        else if (k.find("down on the deck, ") != std::string::npos) k = k.substr(0, k.find(":"));
+        else if (k.find("silence: nothing said from") != std::string::npos && k.find("over its floor") != std::string::npos) k = "silence";
         else if (k.find("silence: nothing said") != std::string::npos) k = "silence: nothing said from within 5.9 km of the Ring's centre" + std::string(k.find("5.8 km") != std::string::npos ? " (on the way in)" : " (begun there)");
         why[k].push_back(r.number);
     }
@@ -1068,11 +1298,35 @@ void costOf() {
         }
 }
 
+// The same for the way in to the open Ring, where the shadow is the autoland's capture, its plan made again as the person flies: a minute from the coast, the
+// hands off, the guard off so that the cost is the shadow's; and from the fix, the path by place.
+void costOfPad() {
+    preparePad();
+    for (int m : {1, 4})
+        for (int on = 1; on >= 0; --on) {
+            oc::g = padMoments[m].g; oc::hands = padMoments[m].hands;
+            oc_guard(0);
+            oc_auto(OC_AUTO_OFF);
+            oc_fd(on);
+            oc_controls(0, 0, 0, 0, 0, 0, 0, 1, 0);
+            double sum = 0, most = 0, mostAt = 0; long n = 0;
+            for (long i = 0; i < 40 * 50 && get(OC_CRASHED) < 0.5; ++i) {
+                const auto c0 = std::chrono::steady_clock::now();
+                oc_step(1);
+                const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - c0).count();
+                sum += ms; ++n;
+                if (ms > most) { most = ms; mostAt = get(OC_T); }
+            }
+            std::printf("a person, hands off, %s, 40 s, the guard off, the director %s: a step %.4f ms on the mean, %.2f at the most (at %.1f s)\n", padMoments[m].name, on ? "on " : "off", sum / n, most, mostAt);
+        }
+}
+
 }   // namespace
 
 int main(int argc, char** argv) {
+    if (argc > 2 && !std::strcmp(argv[1], "cost") && !std::strcmp(argv[2], "pad")) { costOfPad(); return 0; }
     if (argc > 1 && !std::strcmp(argv[1], "cost")) { costOf(); return 0; }
-    if (argc < 3) { std::printf("director <climb|home|ring|round> all [jobs] [every] [from] [to] | table | list | check | <number> [trace];  director cost\n"); return 2; }
+    if (argc < 3) { std::printf("director <climb|home|ring|round|pad> all [jobs] [every] [from] [to] | table | list | check | <number> [trace];  director cost\n"); return 2; }
     const std::string stretch = argv[1], what = argv[2], file = std::string(getenv("OUT") ? getenv("OUT") : "director-" + stretch) + ".tsv";
     const Stretch* S = stretchOf(stretch);
     if (!S) { std::printf("no stretch named %s\n", stretch.c_str()); return 2; }
@@ -1085,6 +1339,7 @@ int main(int argc, char** argv) {
     if (what == "table" && stretch != "climb") { tableOf(*S, readLines(file)); return 0; }
     S->prepare();   // the crew's own flight, to begin from and to measure against: before the workers part, so that each has it
     if (what == "check" && stretch == "home") { checkHome(); return 0; }
+    if (what == "check" && stretch == "pad") { checkPad(); return 0; }
     if (what == "all") {
         const int jobs = argc > 3 ? std::atoi(argv[3]) : 4, every = argc > 4 ? std::max(1, std::atoi(argv[4])) : 1;
         const int from = argc > 5 ? std::atoi(argv[5]) : 0, to = argc > 6 ? std::min(n, std::atoi(argv[6])) : n;
