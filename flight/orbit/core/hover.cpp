@@ -730,7 +730,11 @@ void hoverWriteOut(const State& s) {
     if (k.phase == OC_HOVER_HOLD) {
         HoverState then = k;
         double e = 0, nn = 0;
-        for (int i = 0; i < 200 && !then.kept; ++i) { movesOn(then, 0, 0, A_LET, 0.1); e += then.goE * 0.1; nn += then.goN * 0.1; }
+        // what is asked now goes on being done until the hands are next looked at, which is up to a tenth of a second off; and from then on in the flight's own steps: by
+        // tenths of a second, and without that wait, the mark stood a metre or two from where the craft then stood, more or less by where in the look the stick was let go
+        const int waits = (LOOKS - (int)((s.n - k.since) % LOOKS)) % LOOKS;
+        for (int i = 0; i < waits; ++i) { movesOn(then, k.wantE, k.wantN, k.wantMost, OC_DT); e += then.goE * OC_DT; nn += then.goN * OC_DT; }
+        for (int i = 0; i < 1500 && !then.kept; ++i) { movesOn(then, 0, 0, A_LET, OC_DT); e += then.goE * OC_DT; nn += then.goN * OC_DT; }
         spot = k.spot + earthFixed(L.east * e + L.north * nn, t);
         const V3 off = k.spot - h.place, up = unit(h.place);
         out[OC_HOVER_OFF_M] = norm(off - up * dot(off, up));
