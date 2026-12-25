@@ -794,6 +794,7 @@ void whoFlies(State& s, const Local& L, double* throttle) {
     else if (s.autoMode == OC_AUTO_DECK || s.autoMode == OC_AUTO_TAKEOFF) deckCrew(s, L, throttle);   // deck.cpp
     else if (s.autoMode == OC_AUTO_AUTOLAND) autolandCrew(s, L, throttle);   // autoland.cpp
     else if (s.autoMode == OC_AUTO_SHOW) showCrew(s, L, throttle);       // show.cpp
+    else if (s.autoMode == OC_AUTO_RENDEZVOUS) rdvCrew(s, L, throttle);  // rendezvous.cpp
     else pilot(s, L, throttle);
 }
 
@@ -884,6 +885,7 @@ void startFlight() {
     stonesReset(g); // none: oc_stones lets them come
     nerveReset(g);  // off: oc_nerve sets it
     jobReset(g);    // none: oc_job begins one
+    rdvReset(g);    // not flying: oc_auto asks for it
     hands.gearDown = 1;
     hands.brake = 1;
     const V3 fwd = site.e * std::sin(site.hdg) + site.n * std::cos(site.hdg);
@@ -1004,6 +1006,7 @@ void writeOut() {
     craftWriteOut(s);
     seaWriteOut(s);
     rigWriteOut(s);
+    rdvWriteOut(s);
 }
 
 // FNV-1a over the doubles that are the state, then the features' own; the flight director's apart (oc_hash)
@@ -1031,6 +1034,7 @@ unsigned flightHash() {
     jobHash(g, h);        // nothing with no job begun
     seaHash(g, h);        // nothing until the great wave is let go
     rigHash(g, h);        // nor until somebody has set out for a craft on the platform
+    rdvHash(g, h);        // nor until the rendezvous has been asked for
     return h;
 }
 
@@ -1084,7 +1088,7 @@ void oc_auto(int mode) {
     // it let go of the deck and struck a rim wall in its first step. From the deck the crew's take-off goes first.)
     if (mode == OC_AUTO_CREW && returnRefusal(g)) { writeOut(); return; }
     const bool known = mode == OC_AUTO_CREW || mode == OC_AUTO_APPROACH || mode == OC_AUTO_RETURN || mode == OC_AUTO_DOCK || mode == OC_AUTO_DECK || mode == OC_AUTO_TAKEOFF ||
-                       mode == OC_AUTO_AUTOLAND || mode == OC_AUTO_SHOW;
+                       mode == OC_AUTO_AUTOLAND || mode == OC_AUTO_SHOW || mode == OC_AUTO_RENDEZVOUS;
     const int was = g.autoMode, atmoLaw = g.atmoLaw, holdValid = g.holdValid;
     g.autoMode = known ? mode : OC_AUTO_OFF;
     g.atmoLaw = 0;
@@ -1095,6 +1099,7 @@ void oc_auto(int mode) {
     if (g.autoMode == OC_AUTO_TAKEOFF) deckTakeoff(g);
     if (g.autoMode == OC_AUTO_AUTOLAND) autolandEngage(g, was);
     if (g.autoMode == OC_AUTO_SHOW) showEngage(g, was);
+    if (g.autoMode == OC_AUTO_RENDEZVOUS) rdvEngage(g, was);
     // Refused by its crew (docking, the deck's landing or take-off, the autoland), the call changes nothing but the refusal's
     // readout: who was flying flies on, with their laws' memory and the flight director's. (The audit of 60e2582:
     // the director took up the guidance afresh before the refusal, and the pilot's pitch cue jumped 0.9 degrees.)
