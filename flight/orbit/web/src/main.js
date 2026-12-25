@@ -210,7 +210,7 @@ async function main() {
   const sayEl = document.getElementById('say');
   let sayUntil = 0;
   const say = (text, now) => { sayEl.textContent = text; sayUntil = now + 3500; };
-  const state = { warp: 1, view: 0, skipping: false, debt: 0, last: performance.now(), heading: null, whole: false };
+  const state = { warp: 1, view: 0, skipping: false, debt: 0, last: performance.now(), heading: null, whole: false, stood: 0 };   // stood: the frames the flight has stood waiting in (tools/play.mjs does not count them as flown)
   // What the features see (features.js): fixed parts here, the frame's own filled in each frame.
   const ctx = {
     frames, core, get s() { return s; }, renderer, camera, near, far, craft, ring, airport, earth, stars, input, hud,
@@ -468,14 +468,14 @@ async function main() {
 
   function frame(now) {
     if (state.held) {
-      if (!state.held.until()) { statusEl.textContent = state.held.words; state.last = now; requestAnimationFrame(frame); return; }
+      if (!state.held.until()) { statusEl.textContent = state.held.words; state.last = now; state.stood++; requestAnimationFrame(frame); return; }
       state.held = null;
       statusEl.textContent = core.note || '';
     }
     // The first picture, and the first at another tier, waits for its shaders: not standing still, and with the flight's time
     // standing. What comes after is made ready as it flies, and never waited for.
     if (state.whole === false && warmer.wanted) {
-      if (!warmer.first()) { state.last = now; waited(); requestAnimationFrame(frame); return; }
+      if (!warmer.first()) { state.last = now; state.stood++; waited(); requestAnimationFrame(frame); return; }
       begin();
       waited(true);
     }

@@ -2,8 +2,16 @@
 // play.mjs: the built page played by real keys, a real mouse and real touches, in the flight's own time, for whoever wants to
 // play a change before handing it over. Drawn in software a frame takes a second or so, and the page steps a tenth of a second
 // at most in one: a key held for a second would be held for a tenth of a second of flight. Here the page's clock is this tool's:
-// a key held for a second is held for sixty frames, however long a picture takes, and a frame nobody looks at is worked out and
-// not painted (about a millisecond at any tier). window.orbitSketch is read, to know what really happened; never to steer. MIT.
+// a key held for a second is held for fifty frames, however long a picture takes, and a frame nobody looks at is worked out and
+// not painted (about a millisecond at any tier). window.orbitSketch is read, to know what really happened; never to steer.
+//
+// A frame here is one step of the flight, 20 ms, and the clock counts in whole milliseconds from a whole one: the page then
+// flies exactly one step in each, whatever came before, and the same keys give the same flight to the last bit, twice and on
+// any machine. (It was sixty frames a second from wherever the wall's clock stood when the page came up: a frame's time was
+// then 20 ms give or take the last bit of a large number, the page's sum of them fell either side of a step, and a second of a
+// key was 49 steps one time and 50 the next.) A frame in which the page stands and waits (for its shaders after a start at
+// another place, for a part being made: main.js counts them in state.stood) takes as long as this machine needs, so it is not
+// counted: time asked for is time flown. MIT.
 //
 //   NODE_PATH=$(npm root -g) node flight/orbit/tools/play.mjs [--port 9400] [--q low|medium|high|ultra] [--size 1366x641]
 //        [--query '?scene=deck'] [--device 'iPhone 13'] [--side] [--page <index.html>] [--out <folder for pictures>]
@@ -28,7 +36,7 @@ import { parseArgs } from 'node:util';
 
 const here = dirname(fileURLToPath(import.meta.url)), require = createRequire(import.meta.url);
 const PAGE = resolve(here, '..', 'build-web', 'index.html'), OUT = resolve(here, '..', 'build', 'play');
-const FRAME = 1000 / 60, LONG = 600000;
+const FRAME = 20, LONG = 600000;   // FRAME: the flight's step (core.js, DT), in whole ms
 const ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'];
 
 // The page's clock, put in before any of its scripts: its own while it loads, then this tool's.
@@ -44,11 +52,24 @@ const CLOCK = () => {
   window.cancelAnimationFrame = (i) => { queue = queue.filter(([k]) => k !== i); };
   window.playClock = {
     later, draws: true, reflects: false, reflected: 0,
-    take() { now = now0(); mine = true; },
-    run(n, ms, draw) {   // n frames of the page, ms apart; draw: whether they are painted
+    stood: () => 0,      // how many frames the page has stood waiting in (READY)
+    take() { now = Math.ceil(now0()); mine = true; return now; },
+    // n frames of the page flown, ms apart (whole ms, or 0 for a picture of the moment); draw: whether they are painted. A frame
+    // the page stood waiting in is given again once this machine has had a moment, and is not one of the n.
+    async run(n, ms, draw) {
+      if (!Number.isInteger(ms) || ms < 0) throw new Error(`playClock.run: whole milliseconds, not ${ms}`);
       this.draws = draw;
-      for (let i = 0; i < n; i++) { now += ms; const q = queue; queue = []; for (const [, f] of q) f(now); }
-      this.draws = true;
+      try {
+        for (let i = 0, waits = 0; i < n;) {
+          const before = this.stood();
+          now += ms;
+          const q = queue; queue = [];
+          for (const [, f] of q) f(now);
+          if (this.stood() === before) { i++; continue; }
+          if (++waits > 30000) throw new Error('playClock.run: the page has stood waiting for two minutes');
+          await new Promise((done) => later(done, 4));
+        }
+      } finally { this.draws = true; }
     },
   };
 };
@@ -68,7 +89,10 @@ const READY = () => {
     inside = true;
     try { if (C.draws) whole(draw); else { pl.eye = null; R.info.reset(); draw(); } } finally { inside = false; }
   };
-  C.take();
+  // from here the page's time is this tool's: what it had not flown yet of the wall's time is let go, and its last frame was now
+  o.state.last = C.take();
+  o.state.debt = 0;
+  C.stood = () => o.state.stood || 0;
   C.said = [];
   for (const sel of ['#say', '#hint', '#tour-caption']) {
     const e = document.querySelector(sel);
@@ -95,7 +119,9 @@ export async function play({ page = PAGE, query = '', q = 'low', size = [1366, 6
   p.on('pageerror', (e) => faults.push(e.message));
   await p.addInitScript(CLOCK);
 
-  const run = async (sec) => { for (let n = Math.max(1, Math.round((sec * 1000) / FRAME)); n > 0; n -= 30) await p.evaluate(([k, ms]) => window.playClock.run(k, ms, false), [Math.min(30, n), FRAME]); };
+  const frames = async (n) => { for (; n > 0; n -= 25) await p.evaluate(([k, ms]) => window.playClock.run(k, ms, false), [Math.min(25, n), FRAME]); };
+  const STEPS = 1000 / FRAME, whole = (sec) => Math.round(sec * STEPS + 1e-9);   // (half a frame goes up, 0.05 s too, which is not quite 2.5)
+  const run = (sec) => frames(Math.max(1, whole(sec)));
   const hands = {
     p, context,
     async open(address = query) {
@@ -110,13 +136,13 @@ export async function play({ page = PAGE, query = '', q = 'low', size = [1366, 6
       await p.evaluate(READY);
       await run(0.1);
     },
-    run,                                                                       // sec of the page's time, unpainted
+    run, frames,                                                               // sec of the page's time, unpainted, to the nearest fiftieth; or so many frames of it
     down: (key) => p.keyboard.down(key), up: (key) => p.keyboard.up(key),
     async tap(key, sec = 0.08) { await p.keyboard.down(key); await run(sec); await p.keyboard.up(key); await run(0.05); },
     async hold(keys, sec) {                                                    // one, or several at once; the keyboard repeats the last, as they do
       const all = [].concat(keys);
       for (const k of all) await p.keyboard.down(k);
-      for (let left = sec; left > 1e-6; left -= 0.25) { await run(Math.min(0.25, left)); if (left > 0.25) await p.keyboard.down(all.at(-1)); }
+      for (let left = Math.max(1, whole(sec)); left > 0; left -= 10) { await frames(Math.min(10, left)); if (left > 10) await p.keyboard.down(all.at(-1)); }
       for (const k of all) await p.keyboard.up(k);
     },
     async press(selector) {                                                    // a button, by the mouse or on a phone by a thumb
@@ -144,9 +170,11 @@ export async function play({ page = PAGE, query = '', q = 'low', size = [1366, 6
     },
     // the page's time passes until a test holds: an expression of o (orbitSketch), s (the readouts), c (the core); at most sec
     async until(test, sec = 60, step = 0.25) {
-      for (let t = 0; t < sec; t += step) {
+      for (let t = 0, flown = 0; t < sec; t += step) {   // (the frames flown keep to the time asked: a step of 0.25 s is 12 and 13 in turn)
         if (await p.evaluate((src) => { const o = window.orbitSketch; return !!new Function('o', 's', 'c', `return (${src})`)(o, o.core.s, o.core); }, test)) return true;
-        await run(step);
+        const n = Math.max(flown + 1, whole(t + step)) - flown;
+        await frames(n);
+        flown += n;
       }
       return false;
     },
@@ -174,10 +202,10 @@ export async function play({ page = PAGE, query = '', q = 'low', size = [1366, 6
     }),
     // a picture, the reflections brought up to date first; no time passes. Returns its file.
     async shot(name = 'play', { reflect = true } = {}) {
-      await p.evaluate((mirrors) => {
+      await p.evaluate(async (mirrors) => {
         const C = window.playClock, was = C.reflected;
-        if (mirrors && window.orbitSketch.quality.settings.envMap) { C.reflects = true; for (let i = 0; i < 60 && C.reflected === was; i++) C.run(1, 1e-3, false); C.reflects = false; }
-        C.run(1, 1e-3, true);
+        if (mirrors && window.orbitSketch.quality.settings.envMap) { C.reflects = true; try { for (let i = 0; i < 60 && C.reflected === was; i++) await C.run(1, 0, false); } finally { C.reflects = false; } }
+        await C.run(1, 0, true);
       }, reflect);
       mkdirSync(out, { recursive: true });
       const file = join(out, `${name}.png`), { data } = await cdp.send('Page.captureScreenshot', { format: 'png' });
