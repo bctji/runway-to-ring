@@ -9,6 +9,7 @@ import { RANGE } from './range-land.js';
 import { SHADE_MID } from './range-light.js';
 import { FACE } from './range-rock.js';
 import { STUFF } from './range-stuff.js';
+import { STREAM } from './range-stream.js';
 
 const f = (v) => { const s = String(v); return /[.e]/.test(s) ? s : `${s}.0`; };
 
@@ -214,6 +215,7 @@ export const RANGE_FRAGMENT = /* glsl */ `
   uniform vec2 uCut;           // m ahead of the eye: drawn to here, for the rest is another picture's
   uniform float uClock;        // s
   uniform sampler2D uFace;     // a face of rock (range-rock.js)
+  uniform sampler2D uStream;   // the rivers as a current: the way down one as a phase, m across it, how it bends (range-stream.js)
   varying vec3 vRel;
   varying vec2 vMap;
   varying float vHigh;
@@ -319,7 +321,9 @@ export const RANGE_FRAGMENT = /* glsl */ `
         ground = mix(ground, vec3(0.235, 0.218, 0.190) * (0.8 + 0.4 * d.r), 0.9 * smoothstep(0.7, -0.7, lane) * (1.0 - smoothstep(1500.0, 4000.0, vFar)));
       }
       // gravel along the water
-      ground = mix(ground, vec3(0.205, 0.196, 0.182) * (0.80 + 0.25 * d.r + 0.20 * c.g) * (1.0 + 0.5 * face.tone * fine), smoothstep(-26.0 - 26.0 * (c.g - 0.5), -4.0, wet));
+      // (here a bar some twenty metres wide, there the grass down to the water: an even grey band along it was a road's verge)
+      float shingle = smoothstep(-6.0 - 15.0 * smoothstep(0.38, 0.66, b.r) - 6.0 * (c.g - 0.5), -1.0, wet) * (0.72 + 0.28 * smoothstep(0.30, 0.55, d.g));
+      ground = mix(ground, mix(vec3(0.190, 0.180, 0.165), vec3(0.275, 0.262, 0.238), d.r) * (0.85 + 0.30 * c.g) * (1.0 + 0.5 * face.tone * fine), shingle);
       g.tone += (1.0 - bare) * ground;
     }
     if (g.leaf > 0.0) {
@@ -363,15 +367,34 @@ export const RANGE_FRAGMENT = /* glsl */ `
     #else
     const int STEPS = 26, HALVES = 4; const float FIRST = 14.0, MORE = 1.31;
     #endif
-    // begun a little otherwise at every pixel, so that what falls between two steps is lost in the ripples and not in bands: by a pattern that has no
-    // clumps in it (interleaved gradient noise), for white noise left the mirrored skyline in specks
-    float t = FIRST * (0.72 + 0.62 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))), was = 0.0;
+    // The heights are read from the smaller copy whose places are as far apart as the steps are there, and every pixel's steps begin alike. (They began a
+    // little otherwise at each, to lose in the ripples what falls between two steps: but a ridge thinner than a step was then met by one pixel's steps and
+    // missed by its neighbour's, and the far shore's mountains stood in the lake as a weave of specks.) So what is mirrored from afar is a rounder
+    // mountain, and whole. But never from a copy coarser than the way is high over the water there: a shore's wall, spread over the water at its foot,
+    // would stand in the way of all that looks low across a lake, and the lake be a plain.
+    float t = FIRST, was = 0.0, b = -1.0, graze = 1e9, grazed = 0.0, last = 0.0;
     for (int k = 0; k < STEPS; k++) {
       vec3 q = at + r * t;
-      if (q.z > ${f(RANGE.top)}) return back;
-      if (tableAt(q.xy) > q.z) {
-        float a = was, b = t;
-        for (int j = 0; j < HALVES; j++) { float m = 0.5 * (a + b); if (tableAt((at + r * m).xy) > at.z + r.z * m) b = m; else a = m; }
+      if (q.z > ${f(RANGE.top)}) break;
+      float lod = max(0.0, log2(min(t * (MORE - 1.0), q.z - at.z) * ${f(1 / RANGE.cell)})), over = q.z - textureLod(uTall, mapUV(q.xy), lod).r;
+      if (over < 0.0) {
+        float a = was;
+        b = t;
+        for (int j = 0; j < HALVES; j++) { float m = 0.5 * (a + b); if (textureLod(uTall, mapUV((at + r * m).xy), lod).r > at.z + r.z * m) b = m; else a = m; }
+        break;
+      }
+      float g = over / (t * (MORE - 1.0));   // how nearly it touched, by the step there, where the ground was coming up to it
+      if (over < last && g < graze) { graze = g; grazed = t; }
+      last = over;
+      was = t;
+      t *= MORE;
+    }
+    // what only just went by a crest has a share of it, so that the mirrored skyline is an edge and no row of dots
+    float share = b < 0.0 ? 1.0 - smoothstep(0.0, 0.22, graze) : 1.0;
+    if (share <= 0.0) return back;
+    if (b < 0.0) b = grazed;
+    {
+      {
         vec2 m = (at + r * b).xy;
         vec4 q4 = textureLod(uSlopes, mapUV(m), 1.0);
         vec2 s = slopeOf(q4.rg);
@@ -389,12 +412,9 @@ export const RANGE_FRAGMENT = /* glsl */ `
         #endif
         vec3 light = lightOn(tone, n, m, hh, textureLod(uOpen, m / ${f(2 * RANGE.half)} + 0.5, 0.0).r, cleared(m, hh), sun, sky, mus);
         float T = exp(-b / 38000.0);
-        return light * T + back * (1.0 - T) * 0.8;
+        return mix(back, light * T + back * (1.0 - T) * 0.8, share);
       }
-      was = t;
-      t *= MORE;
     }
-    return back;
   }
   #endif
 
@@ -445,32 +465,87 @@ export const RANGE_FRAGMENT = /* glsl */ `
       // water: the sky and the mountains in it, the more the flatter one looks, and its own milky green, for a glacier feeds it
       vec3 d = transpose(uAxes) * (vRel / vFar);
       bool lake = vHigh > ${f(698.5)} && vHigh < ${f(701.5)} && length(vMap - vec2(-700.0, 10300.0)) < 6000.0;
-      float t = uClock, rough = lake ? 1.0 : 3.2;
-      vec3 w1 = texture(uWaves, vMap / (lake ? 23.0 : 8.5) + vec2(0.021, 0.013) * t * rough).rgb - 0.5, w2 = texture(uWaves, vMap.yx / (lake ? 5.7 : 2.3) - vec2(0.03, -0.05) * t * rough).rgb - 0.5;
-      float calm = exp(-vFar / (lake ? 500.0 : 1500.0));
-      vec3 wn = normalize(vec3((w1.xy * 0.055 + w2.xy * 0.045) * rough * mix(0.10, 1.0, calm), 1.0));
+      float t = uClock, rough = lake ? 1.0 : 3.2, calm = exp(-vFar / (lake ? 500.0 : 1500.0)), deep = smoothstep(0.0, lake ? 40.0 : 16.0, wet), foam = 0.0, bar = 0.0, stone = 0.0, least = lake ? 0.0 : 0.07;
+      vec3 body = mix(vec3(0.150, 0.165, 0.130), lake ? vec3(0.012, 0.070, 0.074) : vec3(0.070, 0.150, 0.132), deep);   // the river is the milkier: the glacier's flour has not sunk yet
+      vec2 tilt;
+      #if DRY
+      // A river runs. Where it is on its way down, and how far from its middle, the map of the current tells (range-stream.js): by that it is drawn out
+      // in streaks that go with it, quicker in the middle and round the outside of a bend, shallow and pale on the inside, deep and green on the outside,
+      // broken white where it runs over a shoal and behind each stone, and smooth enough between to hold the sky and the wall opposite.
+      vec4 st = texture(uStream, vMap / ${f(2 * RANGE.half)} + 0.5);
+      vec2 ph = st.rg * 2.0 - 1.0;
+      float runs = lake ? 0.0 : smoothstep(0.30, 0.70, length(ph)), across = (st.b * 2.0 - 1.0) * ${f(STREAM.wide)}, pp = max(dot(ph, ph), 0.01);
+      // (how the way down changes from pixel to pixel, taken from the phase's two parts: the way itself jumps where the phase comes round)
+      vec2 gx = vec2((ph.x * dFdx(ph.y) - ph.y * dFdx(ph.x)) / pp * ${f(STREAM.round / (2 * Math.PI))}, dFdx(across)), gy = vec2((ph.x * dFdy(ph.y) - ph.y * dFdy(ph.x)) / pp * ${f(STREAM.round / (2 * Math.PI))}, dFdy(across));
+      if (runs > 0.0) {
+        float along = atan(ph.y, ph.x) * ${f(STREAM.round / (2 * Math.PI))}, bend = st.a * 2.0 - 1.0, inner = clamp(-bend * across / 9.0, -1.0, 1.0);   // inner: over nought on the inside of a bend
+        vec4 lie = texture(uFlat, vMap / 430.0 + 0.37);                                      // the bed, as it lies on the map: shoals and pools
+        float shoal = smoothstep(0.47, 0.64, lie.r + 5.0 * length(broad)), mid = smoothstep(0.0, 9.0, wet);
+        float depth = wet * (1.0 - 0.82 * max(inner, 0.0)) * (1.0 + 0.6 * max(-inner, 0.0)) * (1.0 - 0.45 * shoal);
+        float fast = (1.5 + 3.5 * shoal) * (0.30 + 0.70 * mid) * (1.0 - 0.45 * inner);        // m/s
+        // the same streaks twice, each carried down for three seconds and then begun again while the other is seen: so the middle may outrun the banks for ever
+        vec2 turn = fract(t / 3.0 + vec2(0.0, 0.5)), seen = 1.0 - abs(2.0 * turn - 1.0), down = along - fast * 3.0 * (turn - 0.5) + vec2(0.0, 37.0);
+        const vec2 LONG = vec2(${f(1 / STREAM.round)}, ${f(1 / 37)}), FINE_ = vec2(${f(3 / STREAM.round)}, ${f(1 / 11)});   // drawn out seven times as long as wide, twice over
+        vec3 r1 = textureGrad(uWaves, vec2(down.x, across) * FINE_, gx * FINE_, gy * FINE_).rgb - 0.5, r2 = textureGrad(uWaves, vec2(down.y, across) * FINE_ + 0.31, gx * FINE_, gy * FINE_).rgb - 0.5;
+        vec2 f1 = textureGrad(uFlat, vec2(down.x, across) * LONG, gx * LONG, gy * LONG).rg, f2 = textureGrad(uFlat, vec2(down.y, across) * LONG + 0.57, gx * LONG, gy * LONG).rg;
+        float streak = 0.5 + (0.62 * (f1.r * seen.x + f2.r * seen.y - 0.5) + 0.38 * (r1.z * seen.x + r2.z * seen.y)) / length(seen);
+        rough = mix(1.1, 4.2, shoal) * (1.0 - 0.4 * smoothstep(3.0, 12.0, depth));
+        tilt = (r1.xy * seen.x + r2.xy * seen.y) * 0.11 * rough * mix(0.10, 1.0, calm);
+        float white = smoothstep(0.0, 0.20, streak - mix(0.72, 0.56, shoal) + 0.05 * (1.0 - mid)), fine = r1.z * seen.x + r2.z * seen.y;   // where it is white, and that in threads
+        foam = white * smoothstep(-0.22, 0.10, fine / length(seen) + 0.5 * (white - 0.6)) * (0.30 + 0.70 * shoal) * runs;
+        if (foam > 0.01 && vFar < 700.0) {   // and near by the threads' own threads
+          const vec2 THIN = vec2(${f(12 / STREAM.round)}, ${f(1 / 3.1)});
+          float thin = textureGrad(uFlat, vec2(down.x, across) * THIN + 0.23, gx * THIN, gy * THIN).g * seen.x + textureGrad(uFlat, vec2(down.y, across) * THIN + 0.71, gx * THIN, gy * THIN).g * seen.y;
+          foam *= mix(1.0, smoothstep(-0.20, 0.12, (thin - 0.5) / length(seen) + 0.6 * (white - 0.5)), 1.0 - smoothstep(350.0, 700.0, vFar));
+        }
+        // gravel bars: on the inside of a bend, and where a shoal comes out of the water
+        bar = runs * smoothstep(0.35, -0.25, depth - (4.5 * max(inner, 0.0) + 3.0 * shoal) * smoothstep(0.38, 0.62, lie.g + 0.25 * (f1.g - 0.5)));
+        #if WATER > 1
+        float nearby = 1.0 - smoothstep(900.0, 1700.0, vFar);
+        if (nearby > 0.0) {   // stones, each with the water piled white before it and drawn out in a tongue behind
+          const vec2 CELL = vec2(${f(STREAM.round / 12)}, 9.0);
+          vec2 at = vec2(along, across) / CELL, in_ = floor(at);
+          for (int k = 0; k < 2; k++) {   // the cell's own stone, and the one upstream, whose tongue reaches here
+            vec2 id = in_ - vec2(float(k), 0.0), key = vec2(mod(id.x + 6.0, 12.0), id.y);
+            vec3 h = fract(sin(vec3(dot(key, vec2(127.1, 311.7)), dot(key, vec2(269.5, 183.3)), dot(key, vec2(419.2, 371.9)))) * 43758.5453);
+            vec2 rel = (at - id - 0.15 - 0.70 * h.xy) * CELL;   // m down the river from it, and to the right
+            float r = 0.35 + 0.65 * h.z, has = step(h.z * 0.6 + 0.4 * h.x, 0.10 + 0.42 * shoal) * nearby * step(1.5 * r, wet), dn = max(rel.x, 0.0), off = abs(rel.y), far_ = length(rel * vec2(0.85, 1.0));
+            float arms = exp(-pow((off - 0.7 * r - 0.20 * dn) / (0.30 * r + 0.07 * dn), 2.0)) * exp(-dn / (9.0 * r)), wash = exp(-dn / (3.5 * r)) * smoothstep(1.1 * r, 0.2 * r, off);
+            float pile = exp(-pow((far_ - 1.35 * r) / (0.32 * r), 2.0)) * step(rel.x, 0.3 * r);
+            foam = max(foam, has * max(step(0.0, rel.x) * max(arms, wash), 0.9 * pile) * (0.55 + 0.45 * shoal + 0.3 * mid));
+            stone = max(stone, has * smoothstep(r, 0.8 * r, far_));
+          }
+        }
+        #endif
+        // shallow water is pale over its gravel, deep water dark and green
+        body = mix(vec3(0.250, 0.255, 0.190), vec3(0.030, 0.098, 0.080), smoothstep(0.2, 12.0, depth) * runs + deep * (1.0 - runs));
+        least = mix(0.10, 0.05, shoal);
+      } else
+      #endif
+      {
+        vec3 w1 = texture(uWaves, vMap / (lake ? 23.0 : 8.5) + vec2(0.021, 0.013) * t * rough).rgb - 0.5, w2 = texture(uWaves, vMap.yx / (lake ? 5.7 : 2.3) - vec2(0.03, -0.05) * t * rough).rgb - 0.5;
+        tilt = (w1.xy * 0.055 + w2.xy * 0.045) * rough * mix(0.10, 1.0, calm);
+      }
+      vec3 wn = normalize(vec3(tilt, 1.0));
       vec3 rd = reflect(d, wn);
       rd.z = max(rd.z, 0.012);
       rd = normalize(rd);
-      float cv = clamp(-dot(d, wn), 0.02, 1.0), fres = 0.02 + 0.98 * pow(1.0 - cv, 5.0);
+      float cv = clamp(-dot(d, wn), 0.02, 1.0), fres = max(0.02 + 0.98 * pow(1.0 - cv, 5.0), least);   // (broken water mirrors a little from wherever it is seen)
       vec3 image = mirrored(vec3(vMap, vHigh), rd, mus, sun, sky);
-      float deep = smoothstep(0.0, lake ? 40.0 : 16.0, wet);
-      vec3 body = mix(vec3(0.150, 0.165, 0.130), lake ? vec3(0.012, 0.070, 0.074) : vec3(0.070, 0.150, 0.132), deep);   // the river is the milkier: the glacier's flour has not sunk yet
       // white where it runs down steeply
-      float falls = max(lake ? 0.0 : 0.75 * smoothstep(0.030, 0.085, length(broad)), smoothstep(0.55, 1.2, length(slope))), foam = 0.0;
+      float falls = max(lake ? 0.0 : 0.75 * smoothstep(0.030, 0.085, length(broad)), smoothstep(0.55, 1.2, length(slope)));
       #if DRY
-      foam = falls * smoothstep(0.35, 0.75, texture(uFlat, vMap / 19.0 + vec2(0.0, t * 0.35 - vHigh / 26.0)).r + 0.5 * falls);
-      // and a river runs: broken white over its stones, in streaks that go with it, so that in a wall's shadow it is still water and no road
-      if (!lake) foam = max(foam, 0.42 * smoothstep(0.50, 0.74, texture(uFlat, vMap / 6.3 + vec2(0.11, 0.07) * t).r * (0.55 + 0.9 * texture(uFlat, vMap.yx / 31.0 - vec2(0.02, 0.013) * t).g)) * (1.0 - 0.7 * deep * deep));
+      foam = max(foam, falls * smoothstep(0.35, 0.75, texture(uFlat, vMap / 19.0 + vec2(0.0, t * 0.35 - vHigh / 26.0)).r + 0.5 * falls));
       #endif
-     
       vec3 h_ = normalize(transpose(uAxes) * uSun - d);
       float s2 = 0.0016 * rough, ch = max(dot(wn, h_), 1e-3), glint = exp(-(1.0 - ch * ch) / (ch * ch * s2)) / (4.0 * PI * s2 * cv * ch * ch * ch * ch) * (0.02 + 0.98 * pow(1.0 - max(dot(h_, transpose(uAxes) * uSun), 0.0), 5.0));
       // a river's milk scatters what sky there is over it, down between walls too, where the ground about it has little
       float skied = lake ? open.r : max(open.r, 0.45);
-      if (!lake) fres = max(fres, 0.07);   // and broken water mirrors a little from wherever it is seen
-      back = mix(body * (sun * max(mus, 0.0) * clear + sky * skied) / PI, image, fres) + sun * min(glint, 60.0) * clear;
+      vec3 falling = sun * max(mus, 0.0) * clear + sky * skied;
+      back = mix(body * falling / PI, image, fres) + sun * min(glint, 60.0) * clear;
       back = mix(back, vec3(0.80) * (sun * (0.25 + 0.75 * max(mus, 0.0)) * clear + sky * skied) / PI, max(foam, falls * 0.55));
+      back = mix(back, vec3(0.265, 0.250, 0.225) * (0.70 + 0.6 * texture(uFlat, vMap / 3.1).g) * falling / PI, bar);
+      back = mix(back, vec3(0.115, 0.108, 0.098) * (sun * (0.3 + 0.7 * max(mus, 0.0)) * clear + sky * skied) / PI, stone);
     }
     #if DRY
     else
