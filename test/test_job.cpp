@@ -354,6 +354,14 @@ void lowStillRoundAndOver() {
     for (int k = 0; k < 120 * 50 && job(OC_JOB_NOW) == OC_JOB_ON; ++k) oc_step(1);
     CHECK(job(OC_JOB_NOW) == OC_JOB_DONE && got(0) > 60 && got(0) < 230 && stands(1) == 0 && std::fabs(oc_sea_out()[OC_SEA_WAVE_AWAY]) < 6, "over it: %.0f, %.0f m, %.1f m from its crest", job(OC_JOB_NOW), got(0), oc_sea_out()[OC_SEA_WAVE_AWAY]);
     std::printf("  the crest went by %.0f m under it\n", got(0));
+    // a MAY with a stage of its own counts from that stage only: the same flight, and a place far off to be passed first, which it never is. The crest goes by under it
+    // as near as before, and the one that waits for the stage does not stand; the one that does not wait does
+    begin(OC_SCENE_GULF);
+    oc::g.r = oc::g.r + oc::unit(oc::g.r) * 210;
+    CHECK(oc_wave(OC_WAVE_SOON) == 1 && ask({{OC_ASK_PASS, OC_JOB_MUST, 0, 0, 0, 0, 30}, {OC_ASK_CREST, OC_JOB_MUST, 1, 0}, {OC_ASK_CREST, OC_JOB_MAY, 1, 500}, {OC_ASK_CREST, OC_JOB_MAY, 0, 500}}), "refused");
+    for (int k = 0; k < 120 * 50 && stands(3) == 0; ++k) oc_step(1);
+    for (int k = 0; k < 100; ++k) oc_step(1);
+    CHECK(job(OC_JOB_NOW) == OC_JOB_ON && stands(2) == 0 && got(2) == 0 && stands(3) == 1 && got(3) > 60, "a stage too soon: it stands at %d with %.0f m, and the one without a stage at %d with %.0f m", stands(2), got(2), stands(3), got(3));
 }
 
 void aRuleUntilAStage() {

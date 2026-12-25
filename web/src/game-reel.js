@@ -14,6 +14,7 @@ export const EARTH = { up: (p) => upAt(p), over: (p) => Math.hypot(p[0], p[1], p
 const LEAD = 0.7;     // s before the moment itself, and
 const TAKES = { by: [1.7, 1.2, 0.6], nose: [1.6, 1.6, 0.7], wing: [1.8, 1.4, 0.5] };   // each camera's s before and after it, and how fast it is shown
 const ORDER = ['by', 'nose', 'wing'];
+const STANDS = { moves: 40, aside: 36, back: 24, over: 9 };   // m: a craft that goes less far than this in a shot stands; and where the eye that goes by is put then, from it
 
 // The moments: the acts that were worth most, no two within three seconds of each other, in the order they came; or, with none, how it ended.
 export function moments(acts, over, from, most = 3) {
@@ -61,7 +62,10 @@ export function setUp(shot, clip, into, frame = EARTH) {
   }
   const s0 = clip.at(Math.min(clip.to, Math.max(clip.from, shot.at - LEAD)), into).s, here = placeOf(s0), up = frame.up(here, s0), low = frame.over(here, s0) < 16;   // close over the ground there is no room under it
   const next = at(shot.at - LEAD + 0.1), way = unit(sub(next, here)), side = frame.level ? unit([way[1], -way[0], 0]) : unit(cross(way, up));
-  const eye = add(here, add(scale(side, 5), scale(up, low ? 10 : -6.5)));
+  // A craft that stands in the air through the shot, on the hover, does not go by: an eye put under its way looks up at its black underside for as long as the shot
+  // lasts (a stranger's ending of Twenty Seconds was that). It is looked at from behind its right wing and above, where the light is on it.
+  const stands = length(sub(at(shot.to), at(shot.from))) < STANDS.moves, a0 = bodyAxes([s0.qw, s0.qx, s0.qy, s0.qz]);
+  const eye = stands ? add(here, add(add(scale(a0.right, STANDS.aside), scale(a0.fwd, -STANDS.back)), scale(up, STANDS.over))) : add(here, add(scale(side, 5), scale(up, low ? 10 : -6.5)));
   return frame.hold ? { held: frame.hold(eye, clip.at(Math.min(clip.to, Math.max(clip.from, shot.at - LEAD)), into)), up } : { eye, up };   // by the readouts of that moment, once more
 }
 
@@ -99,4 +103,19 @@ export const STONE_EYE = { back: 30, aside: 10, over: 5, from: 500, turns: 1.6 }
 export function stoneEyeOf(P, stone, up) {
   const away = unit(sub(P, stone)), side = unit(cross(away, up)), over = cross(side, away);
   return { eye: add(P, add(scale(away, STONE_EYE.back), add(scale(side, STONE_EYE.aside), scale(over, STONE_EYE.over)))), target: stone, up: over };
+}
+
+// The eye on the way to a stand over a place on the hover (game-jobs.js, standOf): the chase's, taken round to a side of the craft, lifted and drawn back, and looking
+// at a point between the craft and the ring on the ground, where the craft would stand were the stick let go now. From behind the tail the craft itself covers that
+// ring, which is what one flies there by: 200 m ahead of it at 40 m/s and 90 m under; from higher behind it, its nose does; and under a craft that stands, from
+// anywhere behind, its whole length. From a side its length lies across the picture, and what is under it is seen. round, lifts: rad; back: times as far from the
+// craft; toward: of the way from the craft to the ring, where the eye looks, most: m from the craft at the most; turns: s to go there.
+export const STAND_EYE = { round: 0.7, lifts: 0.42, back: 1.5, toward: 0.33, most: 45, turns: 1.4 };
+/** That eye: base the chase's { eye, target, up }; P the craft, up there, spot the ring's middle, all in the site's axes; u: 0 to 1, how far it has gone there. */
+export function standEyeOf(base, P, up, spot, u = 1) {
+  const from = sub(base.eye, P), c = Math.cos(STAND_EYE.round * u), n = Math.sin(STAND_EYE.round * u), back = add(add(scale(from, c), scale(cross(up, from), n)), scale(up, dot(up, from) * (1 - c)));
+  const axis = unit(cross(back, up)), a = STAND_EYE.lifts * u, k = 1 + (STAND_EYE.back - 1) * u;
+  const eye = add(P, scale(add(scale(back, Math.cos(a)), scale(cross(axis, back), Math.sin(a))), k));
+  const to = sub(spot, P), far = length(to), by = Math.min(STAND_EYE.most, STAND_EYE.toward * far) * u;
+  return { ...base, eye, target: add(base.target, far > 0 ? scale(to, by / far) : [0, 0, 0]) };
 }

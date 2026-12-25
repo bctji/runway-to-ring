@@ -86,7 +86,7 @@ export function hoverChanges(was, now, h, s, touch = false) {
 
 // Its way over the ground and up, site axes, for the page's mark: through the air a craft that stands in a wind seems to go. forward and right are along the
 // heading it keeps, from north where the craft is, which far from the start point is not the site's. up: there; lat: the start point's.
-const headed = (h, up, lat) => {
+export const headed = (h, up, lat = START.lat) => {
   const la = lat * Math.PI / 180, a = h.heading * Math.PI / 180, east = unit(cross([0, Math.cos(la), Math.sin(la)], up));
   return add(scale(cross(up, east), Math.cos(a)), scale(east, Math.sin(a)));
 };
