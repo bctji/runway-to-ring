@@ -25,7 +25,7 @@ Say this to a Claude session in that folder:
 | branch | what it is |
 |---|---|
 | `orbit-sketch` | released at 00:05 on 25 December, tested whole; the draft pull request |
-| `integration/wip` | newer: six missions, the new sonic boom, people. Core tests green; page tests not run whole yet |
+| `integration/wip` | newer: six missions, the new sonic boom, people. All 642 core tests green; the page's tests not run whole yet |
 | `wip/next` | newest: also the deep air, the landing that solves its way down, the new sounds. Merged, not built yet. If it does not build, start from `integration/wip` |
 
 ## 3. Done
@@ -47,10 +47,9 @@ Merge the commit named here, not whatever the branch has moved on to since.
 4. **The plumes in the deep air,** `lane/craft-fx` 1e195ab. Conflicts in INVARIANTS.md (keep both, renumber) and `core/orbit_core.cpp` (`lieStill` is in already: keep the main line's).
 5. **No more waiting, twice the speed on the deck,** `lane/speed` 35e81e8. Conflicts in `boom-draw.js`, `boom-view.js`, `main.js`. Keep the boom's pictures exactly as they are on the main line, but make them ahead of time, a step a frame, as `lane/speed` does. Nothing may stop to prepare graphics at Mach 1.
 6. **The mountains' second coat,** `lane/mountains` a0d613a: river, bridge, village, huts, waterfalls, clouds. Conflicts in `core/skyline.cpp` and `hours.js`: keep both sides.
-7. **The hover,** `lane/thrust-vectoring` d30c143. Conflicts in `features.js`, `front.js`, `front.test.mjs`: keep both sides.
-8. **The mission "Twenty Seconds",** which needs only the hover: land on the platform, hold while nine people run aboard, leave over the crest of the wave. The people are ready (`ctx.folk`, README "People, anywhere").
-9. **The crew and the supply ship at the platform,** `lane/ocean` ad32d78. Conflicts in `core/sea.*`, `core/skyline.cpp`, `core/orbit_core.cpp`.
-10. **The Ring's scenery:** six finished files that exist only on that session's cloud machine. The owner has to type yes there: https://claude.ai/code/session_01E4nrb9jXtxspXPP985d1FG
+7. **The mission "Twenty Seconds", with the hover and the platform's crew,** all three in `lane/game` b6d02be: land on the platform by the hover, hold while nine people run aboard, leave over the crest of the wave. Two made-up pilots fly it whole; no tests run on it as a whole yet. Conflicts in `features.js`, `front.js`, `game.test.mjs`: keep both sides. Look at it: `?job=twenty-seconds`.
+8. **The supply ship at the platform,** `lane/ocean` ad32d78. Conflicts in `core/sea.*`, `core/skyline.cpp`, `core/orbit_core.cpp`.
+9. **The Ring's scenery:** six finished files that exist only on that session's cloud machine. The owner has to type yes there: https://claude.ai/code/session_01E4nrb9jXtxspXPP985d1FG
 
 ## 5. Checks, after every step
 
@@ -79,11 +78,11 @@ cd flight/orbit/web && for f in test/*.test.mjs; do node --test --test-timeout=9
 3. Update the hosted page: https://claude.ai/artifact/PB6pcca87oqNiikJSXQRbo
 4. Push the commit to `orbit-sketch`, and write what changed into `CONTINUE.md`. The pull request is merged only on the owner's word.
 
-Release after step 1 to 5, again after 6 to 9. Smaller and sooner is better than everything at once.
+Release after steps 1 to 5, again after 6 to 8. Smaller and sooner is better than everything at once.
 
 ## 7. After that
 
-- **Missions still to make** (`handoff/THE_GAME.md`): The Ledge (needs the hover), Night Shift and Once Round (need the deep air), Stones (begun on `lane/game`), Eye (needs the storm), and All of It, last.
+- **Missions still to make** (`handoff/THE_GAME.md`): The Ledge (needs the hover), Night Shift and Once Round (need the deep air), Stones (its core is done on `lane/game`, the page is not), Eye (needs the storm), and All of It, last.
 - **The storm and a shore** for the Gulf (`handoff/OCEAN.md`).
 - **The space manual**, second edition, half written on `lane/manual` a02f996, then its PDF.
 - **A repository of its own**, `runway-to-ring`: the owner creates it, then `node flight/orbit/tools/standalone.mjs --force` and push.
