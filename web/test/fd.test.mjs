@@ -12,7 +12,7 @@ import { localMetres, origin } from '../../../web/src/scene-math.js';
 import KDFW from '../../../web/data/kdfw.json' with { type: 'json' };
 import { AUTO, Core, START } from '../src/core.js';
 import {
-  FD_PH, ILS, SOFT, directionAt, fdCues, fdLabel, fdLines, fdShown, fmtBank, fmtHdg, glidePathGates, ilsDeviation, ilsGeometry, ilsShown, stunt, wrap180,
+  FD_PH, ILS, SOFT, directionAt, fdCues, fdLabel, fdLines, fdShown, fdWanted, fmtBank, fmtHdg, glidePathGates, ilsDeviation, ilsGeometry, ilsShown, stunt, wrap180,
 } from '../src/fd-hud.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -247,4 +247,15 @@ test('in a stunt the director is out of the way: on the side, on the back, strai
   const at = (more) => stunt({ alt: 2000, onGround: 0, roll: 0, pitch: 0, ...more });
   for (const [what, more] of Object.entries({ back: { roll: -178 }, edge: { roll: 85 }, up: { pitch: 82 }, dive: { pitch: -55 } })) assert.equal(at(more), true, what);
   for (const [what, more] of Object.entries({ level: {}, turn: { roll: 45 }, climb: { alt: 7455, pitch: 51 }, entry: { alt: 60000, pitch: 38, roll: -72 }, landing: { alt: 40, pitch: 7 }, runway: { onGround: 1, roll: 80 } })) assert.equal(at(more), false, what);
+});
+
+test('where the flight began at a place to fly about in, the director keeps out until the runway\'s approach is flown or it is asked for', async () => {
+  const { CARDS, SCENE, cardOf } = await import('../src/scenes-cards.js');
+  // a street of Dallas and the air over it are such places, and no other start point is: the final to 17C has its director
+  assert.deepEqual(CARDS.filter((c) => c.play).map((c) => c.scene), [SCENE.aerobatics, SCENE.streets]);
+  assert.ok(!cardOf(SCENE.final).play && !cardOf(SCENE.runway).play);
+  assert.equal(fdWanted(true, 'hand', null), false, 'in the street: not there');
+  assert.equal(fdWanted(true, 'hand', { loc: { valid: true } }), true, 'on the ILS: there');
+  assert.equal(fdWanted(true, 'always', null), true, 'asked for with 8: there');
+  assert.equal(fdWanted(false, 'hand', null), true, 'from the runway, or on the way home from orbit: as ever');
 });

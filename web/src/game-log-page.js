@@ -1,7 +1,7 @@
 // game-log-page.js — the log as one reads it: a page of the menu (scenes.js), a line for each job with its marks, and beside them the one the
 // eye is on, told whole: its picture, what the dispatcher says, what is asked and what one may, and the best there has been of it. MIT.
 
-import { JOBS, MARKS, clock, nerveOf, nextJob } from './game-jobs.js';
+import { JOBS, MARKS, clock, nerveOf, nextJob, numberOf } from './game-jobs.js';
 import { points } from './game-nerve.js';
 import { drawArt } from './scenes-art.js';
 
@@ -59,7 +59,7 @@ export class LogPage {
     this.touch = touch;
     this.lines = JOBS.map((job) => {
       const marks = el('span');
-      const button = el('button', { type: 'button', className: 'line' }, el('i', { textContent: String(job.no) }), el('span', {}, el('b', { textContent: job.name }), el('small', { textContent: job.where })), marks);
+      const button = el('button', { type: 'button', className: 'line' }, el('i', { textContent: String(numberOf(job)) }), el('span', {}, el('b', { textContent: job.name }), el('small', { textContent: job.where })), marks);
       button.dataset.job = job.id;
       const barred = this.touch && !job.touch;
       button.addEventListener('focus', () => this.tell(job));

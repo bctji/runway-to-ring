@@ -5,11 +5,13 @@
 import * as THREE from 'three';
 import { AUTO } from './core.js';
 import { add, dot, scale, sub } from './frames.js';
-import { CALLS_OUT, DONE_OUT, END, NERVE, NERVE_OUT, NerveNews, actWords, keepBest, loadBest, points } from './game-nerve.js';
+import { markBoxes } from './game-mark.js';
+import { CALLS_OUT, DONE_OUT, END, NERVE, NERVE_OUT, NerveNews, actWords, clearOf, keepBest, loadBest, points } from './game-nerve.js';
 
 const CSS = `
   #nerve { position: absolute; left: 0; top: 0; width: 226px; padding: 8px 14px 9px; border-radius: 9px; background: linear-gradient(to right, rgba(5, 8, 13, 0.62), rgba(5, 8, 13, 0.4) 60%, rgba(5, 8, 13, 0.05)); pointer-events: none; will-change: transform; font-family: var(--sans); color: #fff; opacity: 0; transition: opacity 0.35s; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8); }
-  #nerve.shown { opacity: 1; } #nerve.told { min-height: 74px; }
+  #nerve.shown { opacity: 1; } #nerve.told { min-height: 89px; }
+  #nerve .what { display: block; margin: 0 0 3px; font: 600 10px/1.2 var(--sans); letter-spacing: 0.16em; color: var(--target); }
   #nerve .times { display: flex; align-items: baseline; gap: 10px; }
   #nerve .times b { font: 300 46px/1 var(--sans); letter-spacing: -0.01em; transform-origin: 0 80%; }
   #nerve .times b:empty { display: none; }
@@ -25,7 +27,7 @@ const CSS = `
   @keyframes called { from { transform: translateX(-14px); opacity: 0; } }
   #nerve.up .times b { animation: up 0.34s ease-out; }
   @keyframes up { 0% { transform: scale(1.65); color: var(--target); } 100% { transform: none; } }
-  #nerve .over { position: absolute; left: 14px; top: 8px; font: 300 34px/1.1 var(--sans); opacity: 0; white-space: nowrap; }
+  #nerve .over { position: absolute; left: 14px; top: 23px; font: 300 34px/1.1 var(--sans); opacity: 0; white-space: nowrap; }
   #nerve .over small { display: block; font: 600 12px/1.4 var(--sans); letter-spacing: 0.14em; }
   #nerve .over small.key { margin-top: 5px; font-weight: 500; letter-spacing: 0.02em; color: #dfe8f1 !important; }
   #nerve .over.banked { animation: banked 1.9s ease-out; } #nerve .over.banked small { color: var(--target); }
@@ -40,6 +42,7 @@ const LITTLE = 150;                 // points
 const COMES = 0.3, GOES = 1.1, NEARER = 0.24, LOWER = 0.35, WIDER = 8;   // the eye while it runs: s to come in and to go back; how much nearer and lower, shares; and degrees of lens
 const OFF = 46, WIDE = 9.6;   // CSS px between the wing's tip and the numbers; m from the craft's middle to that tip
 const UNDER = 66;             // px: and so much lower while the guard has the craft
+const SMALL = 30, CORNER = 210;   // px: a craft whose wing is shorter than this on the screen is seen from far off, and the numbers stand in the picture's corner, so far over its foot, not in the sky beside a speck
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 
 export const game = {
@@ -55,7 +58,7 @@ export const game = {
     ctx.game = { on: false, near: 0, chain: 0, job: null };   // for whoever draws or sounds by it: whether it counts now, 0 to 1 how much it runs, and the chain's different acts; and the job being flown (game-log.js)
     document.head.append(el('style', { textContent: CSS }));
     this.box = el('div', { id: 'nerve' },
-      el('div', { className: 'times' }, (this.links = el('b')), (this.sum = el('span'))),
+      (this.what = el('small', { className: 'what', textContent: 'NERVE' })), el('div', { className: 'times' }, (this.links = el('b')), (this.sum = el('span'))),
       el('div', { className: 'line' }, (this.line = el('i'))),
       (this.acts = el('div', { className: 'acts' })), (this.gone = el('div', { className: 'over' })));
     this.box.setAttribute('aria-hidden', 'true');
@@ -103,7 +106,7 @@ export const game = {
     const sum = chain ? points(n.sum) : '';
     if (this.sum.textContent !== sum) this.sum.textContent = sum;
     this.line.style.transform = `scaleX(${chain ? Math.max(0, Math.min(1, n.left)).toFixed(3) : 0})`;
-    this.line.parentNode.style.visibility = this.box.querySelector('.times').style.visibility = chain ? '' : 'hidden';
+    this.line.parentNode.style.visibility = this.what.style.visibility = this.box.querySelector('.times').style.visibility = chain ? '' : 'hidden';
     if (!chain && this.acts.childElementCount && ctx.now > this.until) this.acts.replaceChildren();
     const on = byHand && (chain || ctx.now < (this.until || 0));
     if (this.box.classList.contains('shown') !== on) this.box.classList.toggle('shown', on);
@@ -148,9 +151,11 @@ export const game = {
     const x = ((v.x + 1) / 2) * w, y = ((1 - v.y) / 2) * h, tip = (WIDE / far) * (h / 2) / Math.tan((camera.fov * Math.PI) / 360), box = this.box.offsetWidth || 230;
     const inside = ctx.VIEWS[ctx.state.view] === 'cockpit', { classList: on } = document.body, side = on.contains('clear') || on.contains('alone') ? 16 : 236;   // the buttons' panels stand at the right
     const off = Math.max(tip, 84) + OFF, right = Math.min(x + off, w - side - box), left = x - off - box;
-    const to = inside ? [w * 0.62, h * 0.3] : [right < x + off - OFF && left > 12 ? left : right, Math.min(h - 210, Math.max(70, y - 62)) + (ctx.core.guard && ctx.core.guard.flying > 0.5 ? UNDER : 0)];
+    const afar = tip < SMALL && this.keys && !inside;   // seen from the ground, or from the Ring
+    const want = inside ? [w * 0.62, h * 0.3] : afar ? [w - side - box, h - CORNER] : [right < x + off - OFF && left > 12 ? left : right, Math.min(h - 210, Math.max(70, y - 62)) + (ctx.core.guard && ctx.core.guard.flying > 0.5 ? UNDER : 0)];
+    const size = [box, this.box.offsetHeight || 74], marks = markBoxes(), room = [70, h - 110], to = clearOf(want, size, marks, room);
     const k = this.at ? 1 - Math.exp(-Math.min(0.1, ctx.dt) / 0.09) : 1;
-    this.at = this.at && !ctx.state.cut ? this.at.map((p, i) => p + (to[i] - p) * k) : to;
+    this.at = clearOf(this.at && !ctx.state.cut ? this.at.map((p, i) => p + (to[i] - p) * k) : to, size, marks, room);   // and on its way there it goes round a mark, not through it
     this.box.style.transform = `translate(${this.at[0].toFixed(1)}px, ${this.at[1].toFixed(1)}px)`;
   },
 };

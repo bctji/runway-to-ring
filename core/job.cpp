@@ -24,6 +24,29 @@ const double STOOD = 0.5;     // m/s: on its wheels, and slower than this, it st
 int whole(const JobRow& r, int i) { return (int)std::lround(r.is[i]); }
 bool under(double most, double v) { return most <= 0 || v <= most; }   // nought: however much
 
+// Whether the craft is among the towers of the start point's town: over its ground and low.
+bool amongTowers(const State& s) {
+    const double t = timeOf(s);
+    const int town = norm(s.r) - RE < 1500 ? townAbout(earthFixed(s.r, t), 0, t) : -1;
+    return town >= 0 && townHome(town);
+}
+
+// Whether it flies between two of them and not over them: a tower square beside its way on either side, each wall within `most` m of it and each roof
+// higher than its lowest point (skyline.h, Passing), and not at a walk.
+bool betweenTowers(const State& s, double most) {
+    const double t = timeOf(s);
+    const V3 place = earthFixed(s.r, t), v = s.v - cross(V3{0, 0, WE}, s.r);
+    const int town = norm(s.r) - RE < 1500 ? townAbout(place, 0, t) : -1;
+    if (town < 0 || !townHome(town) || norm(v) < OC_NERVE_SLOW) return false;
+    Posed p;
+    p.at = inTown(town, place);
+    p.x = alongTown(town, earthFixed(rot(s.q, {1, 0, 0}), t));
+    p.y = alongTown(town, earthFixed(rot(s.q, {0, 1, 0}), t));
+    p.z = alongTown(town, earthFixed(rot(s.q, {0, 0, 1}), t));
+    const Passing by = passing(town, p, alongTown(town, earthFixed(v, t)), most, 0);
+    return by.left >= 0 && by.right >= 0;
+}
+
 // How a row stands after this step.
 void watch(const State& s, JobRow& r) {
     const JobState& k = s.job;
@@ -63,6 +86,10 @@ void watch(const State& s, JobRow& r) {
                 if ((call.act == asked || (asked == OC_ACT_THREAD && call.act == OC_ACT_EDGE)) && under(c, call.size)) r.got += 1;   // on edge it is between two walls all the same
             }
         r.from = s.nerve.called;
+        // Asked loosely (D, m), between two walls is also what anybody would call it: a tower square beside the craft's way on either side, each within
+        // so far and its roof higher than the craft. Nerve's own act wants the two walls under 105 m apart and none over 60 m off, and whoever flew
+        // down a street 13 m from one wall, the next tower across a car park, was told at the end that they had not been between two of the towers.
+        if (d > 0 && r.got < b && std::lround(a) == OC_ACT_THREAD && betweenTowers(s, d)) r.got = b;
         done(r.got >= b);
         break;
     case OC_ASK_BANK:
@@ -176,10 +203,7 @@ double offTo(const State& s, V3 at, const JobRow& r) {
 bool inTheMiddle(const State& s) {
     const JobState& k = s.job;
     if (!s.nerve.on || s.onGround || s.deck.onDeck || s.dock.held || (s.n - k.settled) * OC_DT > LINGERS) return false;
-    const double t = timeOf(s);
-    const V3 place = earthFixed(s.r, t);
-    const int town = norm(s.r) - RE < 1500 ? townAbout(place, 0, t) : -1;
-    return s.nerve.ends <= k.chains || (town >= 0 && townHome(town));
+    return s.nerve.ends <= k.chains || amongTowers(s);
 }
 
 bool placed(const JobRow& r) { const int w = whole(r, OC_JOB_ROW_WHAT); return w == OC_ASK_PASS || w == OC_ASK_GATE || w == OC_ASK_HOLD; }
