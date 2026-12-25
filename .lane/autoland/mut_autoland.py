@@ -96,6 +96,8 @@ MUTATIONS = [
  ('too high said of a craft that is too low', A, 'else if (up >= JOIN_HIGH) is(OC_AL_HOW_HIGH, up - JOIN_HIGH);', 'else if (up >= JOIN_HIGH) is(OC_AL_HOW_LOW, up - JOIN_HIGH);', T + 'refused_it_says_what_to_change'),
  ('what stands in the way of a call never read out', A, 'out[OC_AL_NO_HOW] = how;', 'out[OC_AL_NO_HOW] = 0;', T + 'refused_it_says_what_to_change'),
  ('how much too fast said in the wrong measure', A, 'else if (-o.sd >= fastest) is(OC_AL_HOW_FAST, -o.sd - fastest);', 'else if (-o.sd >= fastest) is(OC_AL_HOW_FAST, -o.sd);', T + 'refused_it_says_what_to_change'),
+ ('no harder plan tried before the craft is given back', A, 'if (!k.refused && !held && !k.out && k.manner == OC_AL_AIRLINER) { k.manner = HARDER; beginCapture(s, t); return; }', '', T + 'taken_on_the_way_to_the_fix_and_called_again'),
+ ('set down sliding faster than the deck allows, so long as it is under 0.8 m/s', A, 'const double BALK = 0.28;', 'const double BALK = 0.8;', T + 'sliding_it_does_not_sit_down'),
  ('five seconds more than it takes', A, 'Left L{go, k.wayDv * go /', 'Left L{go + 5, k.wayDv * go /', T + 'what_it_says_comes_true'),
  ('the propellant of the way down left out', A, 'Left L{go, k.wayDv * go /', 'Left L{go, 0.8 * k.wayDv * go /', T + 'what_it_says_comes_true'),
  ('the way drawn from where it was solved, not from where the craft is', A, ') at[i] = from + (k.way.end - from) * (i - first)', ') at[i] = k.solvedAt + (k.way.end - from) * (i - first)', T + 'flies_the_way_it_solved'),

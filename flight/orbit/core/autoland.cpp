@@ -94,12 +94,17 @@ struct Manner {
 const Manner AIRLINER{13 * D2R, 15 * D2R, 8, 9.0, 3.0, 1.0, 0.6, 18, 4 * D2R, 6.5 * D2R, 1.0, 0.4, 85, 165, 16, 36, 24, 5 * D2R, 3 * D2R, {0.6, 1.0, 0.4}, 50, 2.0, A_DESCENT, 0.25, 1};
 const Manner CARRIER{22 * D2R, 24 * D2R, 5, 13.0, 3.0, 2.5, 1.5, 12, 8 * D2R, 13 * D2R, 3.0, 1.2, 55, 130, 12, 28, 20, 10 * D2R, 8 * D2R, {1.2, 2.0, 0.8}, 10, 3.5, 0.9, 0.3, 2};
 const Manner& manner(int which) { return which == OC_AL_CARRIER ? CARRIER : AIRLINER; }
-const Manner& mannerOf(const AutolandState& k) { return manner(k.out ? OC_AL_AIRLINER : k.manner); }   // the way out is always a passenger's
+// (HARDER: a passenger's landing flown as onto a carrier because no plan a passenger would like was clear from where the craft was called: until it is down.)
+const int HARDER = 2;
+int which(const AutolandState& k) { return k.out || !k.manner ? (int)OC_AL_AIRLINER : (int)OC_AL_CARRIER; }   // the way out is always a passenger's
+const Manner& mannerOf(const AutolandState& k) { return manner(which(k)); }
 const double K_TURN = 2;             // 1/s: the cabin's turns, near where they stop
 const double WAVE_H = 60;            // m: the hover a wave-off comes to, where the air is 0.45 of the floor's
 const double OFF_UP = 15, OFF_SPEED = 10;   // m, m/s: as far off a pad's path as each other, for telling whose path a pilot is on
-// how far off the path at most the autoland is taken part way down it, asked for there by a pilot
-const double JOIN_SIDE = 80, JOIN_LOW = 60, JOIN_HIGH = 120, JOIN_FAST = 25, REACH = 1000;   // and how far out past the fix
+// How far off the path at most the autoland is taken part way down it, asked for there by a pilot: wide, for a craft flown about over the floor. It is the look
+// ahead that says whether there is a landing from there (landsFrom: a way found, room to everything, the reserve); these only say where it is worth a look. (At
+// 80 m to a side, 60 under to 120 over and 25 m/s, 347 of 1,982 calls from all over the Ring's air were taken; so, 529; and every one of either lands.)
+const double JOIN_SIDE = 380, JOIN_LOW = 200, JOIN_HIGH = 250, JOIN_FAST = 60, REACH = 1000;   // and how far out past the fix
 // comfort: what a passenger is asked to take. A lift's jerk is about 1 to 2 m/s3, a train's braking under 1.
 // taking up a new path, along, up and across: m/s3 and m/s2 at most, and the slowing onto it; across, no more than the
 // small thrusters give, so that the wings stay level
@@ -224,7 +229,6 @@ double between(double y0, double y1, double d0, double d1, double x) {
 // ---- the reference --------------------------------------------------------------------------------------
 
 // The schedule of the manner it is flown in, by the time to go and by the place.
-int which(const AutolandState& k) { return k.out ? OC_AL_AIRLINER : k.manner; }
 Schedule scheduleOf(const AutolandState& k, double tau) { return autolandSchedule(tau, which(k)); }
 double toGoOf(const AutolandState& k, double s) { return autolandToGo(s, which(k)); }
 
@@ -534,7 +538,7 @@ const double SOLVE_AHEAD = 2;                       // only so often, s
 const double MEAN = 6;                               // s: the wind it reckons with is the mean of about so long
 const double SPARE = 30;                             // kg: kept back for what a way costs more flown than solved
 const double HELD = 2, OFF_WAY = 4, OFF_WAY_V = 1.5;   // s without a new way, and m or m/s off the one it has: then a first one is sought again, the craft held meanwhile
-const double BALK = 0.8;                             // m/s of drift at which it does not sit down
+const double BALK = 0.28;                            // m/s of drift at which it does not sit down: under what the deck calls drifting, 0.3 (at 0.8 it sat down at 0.54)
 const double LAST = 1.1;                             // m: the last of it is flown on the velocity alone, by settle
 const double KEPT = 1.0;                             // m over that: so far up again by its navigation, a craft that settle has is the way's once more
 const double WAY_P = 0.3, WAY_D = 0.9;              // 1/s2, 1/s: back toward it
@@ -643,7 +647,7 @@ void waveOff(State& s, int why) {
 void solveAhead(AutolandState& k, double t, double mass) {
     if (t < k.solveNext) return;
     double x[WAY_X];
-    fixSpot(k.manner, mass, x);
+    fixSpot(which(k), mass, x);
     if (k.way.n > 0 && k.way.t0 != k.planEnd) { k.way.end += k.planEnd - k.way.t0; k.way.t0 = k.planEnd; }
     const WayAir air{mass, {0, 0}};   // no wind that it knows of yet
     if (k.seek > 0) { seekOn(k, t, k.planEnd, x, air); return; }
@@ -798,7 +802,7 @@ bool captureFrom(const AutolandState& k, const Start& st, double tf, double quie
         if (!k.out) sp.leastFrom = tf - M.softFor;
         else if (whole) { sp.leastFrom = 0; sp.leastTo = OUT_KEEP; }
     }
-    const Fix fix = k.out ? Fix{HOLD_AT, {0, 0, 0}, {0, 0, 0}, {0, -1, 0}, {1, 0, 0}} : fixOf(k.pad, k.manner);
+    const Fix fix = k.out ? Fix{HOLD_AT, {0, 0, 0}, {0, 0, 0}, {0, -1, 0}, {1, 0, 0}} : fixOf(k.pad, which(k));
     sp.t0 = st.t; sp.r0 = st.r; sp.v0 = st.v; sp.m0 = st.m;
     sp.tf = tf; sp.n = n; sp.nodes = nodes;
     sp.rN = fix.at; sp.vN = fix.v; sp.uEnd = fix.push;
@@ -1317,7 +1321,7 @@ Left leftOf(const AutolandState& k, double t, double h) {
     if (k.phase >= OC_AL_PH_FINAL) {
         if (k.phase == OC_AL_PH_HOVER) return {WAVE_DOWN, WAVE_DOWN * W * W * R + TOUCH_GIVES};
         if (k.phase == OC_AL_PH_DESCEND && (k.calm || h < H_CONTACT + LAST)) { const double down = std::fmax(h - H_CONTACT, 0.0) / mannerOf(k).touch; return {down, down * W * W * R + TOUCH_GIVES}; }
-        if (!solved) return {0, FIX_GIVES[k.manner == OC_AL_CARRIER] + TOUCH_GIVES};
+        if (!solved) return {0, FIX_GIVES[which(k) == OC_AL_CARRIER] + TOUCH_GIVES};
         const double go = std::fmax(0.0, k.way.end - t);
         Left L{go, k.wayDv * go / std::fmax(k.way.end - k.solvedAt, OC_DT) + TOUCH_GIVES};
         if (k.phase == OC_AL_PH_WAVEOFF) { L.time += WAVE_DOWN; L.dv += WAVE_DOWN * W * W * R; }
@@ -1326,7 +1330,7 @@ Left leftOf(const AutolandState& k, double t, double h) {
     // On the way to the fix the way down's own counts once it is as good as it gets (solveAhead). The first one found is drawn at once, to be seen bettered,
     // but it is not yet the one that will be flown. (Reckoned with from its first go, a way of 206 m/s that settled at 189 had the propellant to come 8.8 % out.)
     const bool ahead = solved && k.solves > SETTLED;
-    const Left L{ahead ? k.way.end - k.way.t0 : FIX_TAKES, (ahead ? k.wayDv : FIX_GIVES[k.manner == OC_AL_CARRIER]) + TOUCH_GIVES};
+    const Left L{ahead ? k.way.end - k.way.t0 : FIX_TAKES, (ahead ? k.wayDv : FIX_GIVES[which(k) == OC_AL_CARRIER]) + TOUCH_GIVES};
     if (k.plan.n == 0 || k.search > 0) return {0, L.dv + 205};
     return leftOfPlan(k, t, L);
 }
@@ -1392,6 +1396,11 @@ void giveUp(State& s, double t) {
     k.plan = Flown{};
     const bool held = norm(s.r - holdPoint(t)) < 100;
     if (!k.refused && !held && transferClear(s, t, k.last)) { k.phase = OC_AL_PH_TRANSFER; k.planNext = t + 10; return; }
+    // No plan that passengers would like is clear, and no way round by the hold point: before the craft is given back as it is, a plan that pushes and turns as
+    // hard as onto a carrier, and the landing flown so. (Taken by a hand in the last push to the fix and called again, a kilometre up and falling at 48 m/s,
+    // the craft was given back at once 16 times in 40; so, 8.)
+    if (!k.refused && !held && !k.out && k.manner == OC_AL_AIRLINER) { k.manner = HARDER; beginCapture(s, t); return; }
+    if (k.manner == HARDER) k.manner = OC_AL_AIRLINER;
     if (!k.refused) k.refused = OC_DECK_NO_PLAN;
     k.phase = OC_AL_PH_NONE;
     k.turning = 0;
@@ -1645,7 +1654,7 @@ void leaveDeck(State& s, int was) {
     const bool over = ring.valid && std::fabs(wrap(o.th - A0)) < BETA && std::fabs(o.c) < W2 - 30 && o.h < 100 && o.h > 0;
     AutolandState n{};
     n.chosen = k.chosen;
-    n.manner = k.manner;
+    n.manner = k.manner == HARDER ? (int)OC_AL_AIRLINER : k.manner;   // each call begins as it was asked for
     n.out = 1;
     n.from = o.th;
     n.pad = nearestPad(o);
@@ -1789,7 +1798,7 @@ void autolandEngage(State& s, int was) {
     const bool later = ringGuardHolds(s);
     AutolandState n{};   // as it would begin
     n.chosen = k.chosen;
-    n.manner = k.manner;
+    n.manner = k.manner == HARDER ? (int)OC_AL_AIRLINER : k.manner;   // each call begins as it was asked for
     n.pad = k.chosen ? k.chosen - 1 : nearestPad(o);
     n.side = o.c <= 0 ? -1 : 1;
     n.phase = OC_AL_PH_TRANSFER;
@@ -1897,12 +1906,17 @@ void autolandWriteOut(const State& s) {
     if (s.autoMode != OC_AUTO_AUTOLAND && !landingBarred(s) && ridingWith(o)) {   // what stands in the way of a call now, where the rules of place and speed do
         AutolandState n{};
         n.chosen = k.chosen;
-        n.manner = k.manner;
+        n.manner = k.manner == HARDER ? (int)OC_AL_AIRLINER : k.manner;   // each call begins as it was asked for
         int how = 0;
         double by = 0;
         joinFrom(n, o, false, &how, &by);
         out[OC_AL_NO_HOW] = how;
         out[OC_AL_NO_BY] = by;
+    } else if (s.autoMode != OC_AUTO_AUTOLAND && !landingBarred(s) && o.h > 0 && o.h < OC_AIR_TOP_M && std::fabs(o.c) < W2) {
+        // in the Ring's air, and over the floor faster than a craft that turns with the Ring goes (half the floor's own speed): no way in is joined so, and a
+        // plan for no air is no plan there
+        out[OC_AL_NO_HOW] = OC_AL_HOW_FAST;
+        out[OC_AL_NO_BY] = std::fabs(o.us) - 0.5 * W * o.rho;
     }
     // the path's numbers are for the pad it is flying to; with a person flying, for the pad their way in is to; else none
     const bool flying = k.phase != OC_AL_PH_NONE && k.phase != OC_AL_PH_LANDED;
@@ -1929,7 +1943,7 @@ void autolandWriteOut(const State& s) {
     const bool cue = cueAt(s, o, pad, &q);
     if (pad >= 0 && (flying || cue || k.phase == OC_AL_PH_LANDED)) {
         const double so = arcTo(o, padAngle(pad)), c = std::cos(GLIDE), sn = std::sin(GLIDE), scale = o.rho / R;
-        const int how = flying ? k.manner : (int)OC_AL_AIRLINER;
+        const int how = flying ? which(k) : (int)OC_AL_AIRLINER;
         const Schedule p = autolandSchedule(autolandToGo(so, how), how);
         const Off e = offPath(k, o, so);
         out[OC_AL_PAD] = pad;
@@ -2031,7 +2045,7 @@ int oc_autoland_manner(int how) {
     const bool flying = oc::g.autoMode == OC_AUTO_AUTOLAND && k.phase != OC_AL_PH_TRANSFER;
     if (!flying && (how == OC_AL_AIRLINER || how == OC_AL_CARRIER)) k.manner = how;
     oc::writeOut();
-    return k.manner;
+    return k.manner > OC_AL_CARRIER ? (flying ? OC_AL_CARRIER : OC_AL_AIRLINER) : k.manner;   // flown harder for once (HARDER) is not what was chosen
 }
 
 int oc_autoland_depart(void) {

@@ -152,9 +152,10 @@ enum {
     OC_AL_NO_BY,
     OC_AL_COUNT
 };
-/* A call from in the Ring's air is taken on the way in to a pad or over the deck. On the way in: from 40 m to 4,435 m of the floor's arc short of a pad, within 80 m of
-   its line, from 60 m under the glide path to 120 m over it and over 25 m up, no slower than the path's speed there less 25 m/s and no faster than the carrier's and
-   12.5. Over the deck: slower than 25 m/s. The first of those that it does not meet: */
+/* A call from in the Ring's air is taken on the way in to a pad or over the deck, if the look ahead then finds a landing from there. On the way in: from 40 m to
+   4,435 m of the floor's arc short of a pad, within 380 m of its line, from 200 m under the glide path to 250 m over it and over 25 m up, no slower than the path's
+   speed there less 60 m/s and no faster than the carrier's and 30, nor than a craft that turns with the Ring goes (half the floor's own speed). Over the deck: slower
+   than 25 m/s. The first of those that it does not meet: */
 enum {
     OC_AL_HOW_NONE = 0,
     OC_AL_HOW_PAST = 1,       /* over the floor but on no pad's way in: beside the deck or past it */

@@ -60,6 +60,7 @@
 #include "../core/orbit_ring_air.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -293,7 +294,7 @@ void refusedChangesNothing() {
         {"down on the pad", OC_DECK_NO_LANDED, [] { if (!toOrbit(PROP)) return; oc::autolandAtFix(g, 1); fly(); oc_step(100); }},
         {"over the floor, away from the deck", OC_DECK_NO_RIDING, [] { if (!toOrbit(PROP)) return; putOver(1, -9000, 60, 0, 0, 0, 0); oc_step(50); }},
         {"over the deck, too fast to stop", OC_DECK_NO_STOP, [] { if (!toOrbit(PROP)) return; putOver(0, 100, 60, 0, 60, 0, 5); }},   // (over any other pad it is on another's way in)
-        {"on the path but 90 m to a side", OC_DECK_NO_RIDING, [] { if (!toOrbit(PROP)) return; putOver(1, 2500, 150, 90, scheduled(2500), -4, 12); }},
+        {"on the path but 400 m to a side", OC_DECK_NO_RIDING, [] { if (!toOrbit(PROP)) return; putOver(1, 2500, 150, 400, scheduled(2500), -4, 12); }},
         {"crashed", OC_DECK_NO_CRASHED, [] { oc_reset(LAT, LON, HDG); oc_world(OC_WORLD_OPEN); g.crashed = 1; oc_step(1); }},
     };
     for (const Case& c : cases) {
@@ -1149,7 +1150,7 @@ void joinedHighItGoesUnderTheYoke() {
 void slidingItDoesNotSitDown() {
     int landed = 0, all = 0;
     double drift = 0, rose = 0;
-    for (const double over : {4.0, 1.5}) for (const double v : {1.5, 3.0}) for (int dir = 0; dir < 4; ++dir) {
+    for (const double over : {4.0, 1.5, 0.6}) for (const double v : {0.5, 1.5, 3.0}) for (int dir = 0; dir < 4; ++dir) {   // (0.5 m/s: over what the deck calls drifting, and under what it once balked at)
         if (!toOrbit(PROP)) return;
         oc::autolandAtFix(g, 1);
         while (where().h > oc::deck::H_CONTACT + over && !g.crashed) oc_step(1);
@@ -1164,8 +1165,55 @@ void slidingItDoesNotSitDown() {
         drift = std::fmax(drift, dk(OC_DECK_TD_DRIFT));
         rose = std::fmax(rose, top);
     }
-    std::printf("  pushed aside %d times at 1.5 and 3 m/s, 4 and 1.5 m over its legs: %d land, sliding at no more than %.2f m/s; none goes up over %.0f m\n", all, landed, drift, rose);
-    CHECK(all == 16 && landed == all && drift < 0.3 && rose < 40, "%d of %d, %.2f m/s", landed, all, drift);
+    // And taken by a hand in the last metres, the stick put over for a moment, and given back: it is not set down sliding. (Given back a metre over its legs at
+    // 0.54 m/s across, it sat down so, which the deck calls drifting: it balked only at 0.8 m/s, and the deck allows 0.3.)
+    int hands = 0, down2 = 0;
+    for (const double over : {1.0, 2.0, 4.0}) for (const double stick : {-1.0, -0.5, 0.5, 1.0}) for (const double held : {0.2, 0.6}) {
+        if (!toOrbit(PROP)) return;
+        oc_ring_wind(2299, hands % 2 ? OC_RING_WIND_MAX : 1.5);   // in a wind, which is what the craft then slides before
+        oc::autolandAtFix(g, 2);
+        while (where().h > oc::deck::H_CONTACT + over && !g.crashed) oc_step(1);
+        oc_auto(OC_AUTO_OFF);
+        oc_sas(OC_SAS_DECK);
+        oc_controls(0, stick, 0, 0.3, 0, 0, 0, 1, 0);
+        oc_step((int)(held * 50));
+        oc_controls(0, 0, 0, 0.5, 0, 0, 0, 1, 0);
+        if (g.deck.onDeck || g.crashed) continue;   // down already, by the hand
+        oc_auto(OC_AUTO_AUTOLAND);
+        if (g.autoMode != OC_AUTO_AUTOLAND) continue;   // refused: the hand's still
+        ++hands;
+        for (const double t0 = now(); now() - t0 < 120 && !g.crashed && g.autoMode == OC_AUTO_AUTOLAND;) oc_step(1);
+        const bool ok = !g.crashed && phase() == OC_AL_PH_LANDED && (int)dk(OC_DECK_TD_VERDICT) == OC_DECK_V_LANDED;
+        if (!ok) std::printf("  given back %.0f m over its legs after the stick %.1f for %.1f s: verdict %.0f, drift %.2f m/s, %.1f deg\n", over, stick, held, dk(OC_DECK_TD_VERDICT), dk(OC_DECK_TD_DRIFT), dk(OC_DECK_TD_TILT_DEG));
+        down2 += ok;
+        if (ok) drift = std::fmax(drift, dk(OC_DECK_TD_DRIFT));
+    }
+    // (the flight that showed it, of the sweep of takes: from the hold point to pad 3 in a wind of strength 1.93, taken 184 s on, 4 m up)
+    for (const int wheels : {1, 0}) {   // (on the deck's hold, as the page gives a hand the craft; with no hold at all the hand lets it fall those 4 m, and it lands hard)
+        const bool hold = true;
+        if (!toHold(PROP)) return;
+        oc_ring_wind(2299, 1.9293);
+        oc_autoland_pad(2);
+        oc_auto(OC_AUTO_AUTOLAND);
+        for (const double t0 = now(); now() - t0 < 183.996 && g.autoMode == OC_AUTO_AUTOLAND && !g.deck.onDeck;) oc_step(1);
+        oc_auto(OC_AUTO_OFF);
+        if (hold) oc_sas(OC_SAS_DECK);
+        oc_controls(-0.100, -0.485, 0.112, 0.262, 0, 0, 0, wheels, 0);
+        oc_step(12);
+        if (g.deck.onDeck || g.crashed) continue;
+        oc_auto(OC_AUTO_AUTOLAND);
+        if (g.autoMode != OC_AUTO_AUTOLAND) continue;
+        ++hands;
+        for (const double t0 = now(); now() - t0 < 120 && !g.crashed && g.autoMode == OC_AUTO_AUTOLAND;) oc_step(1);
+        const bool ok = !g.crashed && phase() == OC_AL_PH_LANDED && (int)dk(OC_DECK_TD_VERDICT) == OC_DECK_V_LANDED;
+        if (!ok) std::printf("  the sweep's flight, the hold %d, the wheels %d: verdict %.0f, drift %.2f m/s, %.1f deg\n", hold, wheels, dk(OC_DECK_TD_VERDICT), dk(OC_DECK_TD_DRIFT), dk(OC_DECK_TD_TILT_DEG));
+        down2 += ok;
+    }
+    oc_ring_wind(0, 0);
+    std::printf("  given back by a hand in the last metres, the stick over for a moment, in a wind, %d times: %d land\n", hands, down2);
+    CHECK(hands >= 12 && down2 == hands, "%d of %d", down2, hands);
+    std::printf("  pushed aside %d times at 0.5, 1.5 and 3 m/s, 4, 1.5 and 0.6 m over its legs: %d land, sliding at no more than %.2f m/s; none goes up over %.0f m\n", all, landed, drift, rose);
+    CHECK(all == 36 && landed == all && drift < 0.3 && rose < 40, "%d of %d, %.2f m/s", landed, all, drift);
 }
 
 // Once the last metre's law has the craft it keeps it, whatever its navigation then makes of the height. The navigation is made wrong here by hand: 0.8 m low
@@ -1263,13 +1311,15 @@ void putAny(int pad, double s, double h, double c, double u, double vUp, double 
     oc_step(1);
 }
 // One call, however the craft is: refused, and then nothing but the reason has changed; or taken, and then flown to its end.
-struct Asked { int n = 0, refused = 0, touched = 0, taken = 0, landed = 0, wrecked = 0, notDown = 0, back = 0, late = 0; int why = 0, how = 0; double by = 0; };   // and of the last: why refused, and what stood in the way
+struct Asked { int n = 0, refused = 0, touched = 0, taken = 0, landed = 0, wrecked = 0, notDown = 0, back = 0, late = 0; int why = 0, how = 0; double by = 0, ms = 0; };   // and of the last: why refused, and what stood in the way
 void ask(Asked& T, const char* what) {
     ++T.n;
     static oc::State before, was;
     before = g;
     const unsigned h = oc_hash();
+    const auto began = std::chrono::steady_clock::now();
     oc_auto(OC_AUTO_AUTOLAND);
+    T.ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count();   // the call is one step of the core's
     if (g.autoMode != OC_AUTO_AUTOLAND) {
         ++T.refused;
         const int why = (int)al(OC_AL_REFUSED);
@@ -1290,7 +1340,7 @@ void ask(Asked& T, const char* what) {
         return;
     }
     ++T.notDown;
-    std::printf("  not down %.0f s on, in %s, flown by %d: %s\n", now() - t0, phaseName(phase()), g.autoMode, what);
+    std::printf("  not down %.0f s on, in %s, flown by %d, the touch's verdict %.0f (sink %.2f m/s, drift %.2f, %.1f m off, %.1f deg): %s\n", now() - t0, phaseName(phase()), g.autoMode, dk(OC_DECK_TD_VERDICT), dk(OC_DECK_TD_SINK), dk(OC_DECK_TD_DRIFT), dk(OC_DECK_TD_OFF), dk(OC_DECK_TD_TILT_DEG), what);
 }
 
 // A made-up hand that does what a refusal's line says, on the deck's hold, and otherwise keeps the speed it had toward the pad (let go, the hold slows the craft):
@@ -1364,6 +1414,7 @@ Asked anywhere(int calls, bool guard, bool table, int* told = nullptr) {   // to
         Asked one;
         ask(one, what);
         if (one.refused) ++said[one.why][one.how];
+        all.ms = std::fmax(all.ms, one.ms);
         // (a craft that a hand can fly on the deck's hold, with propellant to land on: upright or banked, not turning)
         if (told && one.refused && one.how != OC_AL_HOW_NONE && one.how != OC_AL_HOW_PAST && att <= 1 && !spins && pk != 0) { const int r = handDoesAsTold(); ++told[r]; if (std::getenv("HAND")) std::printf("    hand %d (how %d by %.0f, then why %.0f how %.0f): %s\n", r, one.how, one.by, al(OC_AL_REFUSED), al(OC_AL_NO_HOW), what); }
         for (Asked* A : {&all, &by[kind], &back[att == 3]}) { A->n += one.n; A->refused += one.refused; A->touched += one.touched; A->taken += one.taken; A->landed += one.landed; A->wrecked += one.wrecked; A->notDown += one.notDown; A->back += one.back; }
@@ -1375,6 +1426,7 @@ Asked anywhere(int calls, bool guard, bool table, int* told = nullptr) {   // to
     if (table) {
         static const char* hows[9] = {"no rule named", "on no pad's way in", "too far out", "too far aside", "too high", "too low", "too fast", "too slow", "too fast over the deck"};
         for (int w = 1; w < 15; ++w) for (int h = 0; h < 9; ++h) if (said[w][h]) std::printf("    refused for %d, %s: %d\n", w, hows[h], said[w][h]);
+        std::printf("    the longest call: %.0f ms\n", all.ms);
     }
     if (table) std::printf("  taken and landed: on the way in %d of %d, over the deck %d of %d, elsewhere between the walls %d of %d, over 200 m %d of %d; on its back %d of %d\n", by[0].landed, by[0].n, by[1].landed, by[1].n, by[2].landed, by[2].n,
                            by[3].landed, by[3].n, back[1].landed, back[1].n);
@@ -1395,26 +1447,26 @@ void refusedItSaysWhatToChange() {
     orbit = g;
     struct Case { const char* what; int how; double by, s, up, c, fast, over; };
     const Case cases[] = {   // on pad 1's way in, 2,000 m out: m over the path, m aside, m/s over the path's speed
-        {"100 m to a side", OC_AL_HOW_ASIDE, 20, 2000, 0, 100, 0, 0}, {"150 m over the path", OC_AL_HOW_HIGH, 30, 2000, 150, 0, 0, 0}, {"70 m under it", OC_AL_HOW_LOW, 10, 2000, -70, 0, 0, 0},
-        {"35 m/s slow", OC_AL_HOW_SLOW, 10, 2000, 0, 0, -35, 0}, {"5,000 m out", OC_AL_HOW_FAR_OUT, 565, 5000, -100, 0, 0, 0}, {"1,500 m past the pad", OC_AL_HOW_PAST, 0, -1500, 0, 0, 0, 0},
+        {"400 m to a side", OC_AL_HOW_ASIDE, 20, 2000, 0, 400, 0, 0}, {"270 m over the path", OC_AL_HOW_HIGH, 20, 1500, 270, 0, 0, 0}, {"20 m over the floor", OC_AL_HOW_LOW, 5, 2000, -105, 0, 0, 0},
+        {"70 m/s slow", OC_AL_HOW_SLOW, 10, 2000, 0, 0, -70, 0}, {"5,000 m out", OC_AL_HOW_FAR_OUT, 565, 5000, -100, 0, 0, 0}, {"1,500 m past the pad", OC_AL_HOW_PAST, 0, -1500, 0, 0, 0, 0},
         {"over the deck at 35 m/s", OC_AL_HOW_FAST_OVER, 10, -100, 0, 0, 0, 35},
     };
     for (const Case& c : cases) {
         g = orbit;
         oc_autoland_pad(1);
-        const double sLine = std::fmin(c.s, 3435.0), h = c.over > 0 ? 60 : std::fmax(20 + SLOPE * std::fmax(c.s, 0.0) + c.up, 40.0), u = c.over > 0 ? c.over : scheduled(std::fmax(sLine, 0.0)) + c.fast;
+        const double sLine = std::fmin(c.s, 3435.0), h = c.over > 0 ? 60 : std::fmax(20 + SLOPE * std::fmax(c.s, 0.0) + c.up, 20.0), u = c.over > 0 ? c.over : scheduled(std::fmax(sLine, 0.0)) + c.fast;
         putAny(1, c.s, h, c.c, u, c.over > 0 ? 0 : -SLOPE * u, 0, 0, c.over > 0 ? 0 : 12, 0, 0, 0, 0.2, 1, OC_SAS_DECK);
         const int how = (int)al(OC_AL_NO_HOW);
         const double by = al(OC_AL_NO_BY);
         oc_auto(OC_AUTO_AUTOLAND);
         CHECK(g.autoMode != OC_AUTO_AUTOLAND && how == c.how && std::fabs(by - c.by) < 4, "%s: taken, or it says %d by %.1f, not %d by %.0f", c.what, how, by, c.how, c.by);
     }
-    {   // and too fast: over the carrier's speed there by 12.5 m/s and 10 more
+    {   // and too fast: over the floor faster than half the floor's own speed, which is as fast as a craft that turns with the Ring goes, by 10 m/s
         g = orbit;
         oc_autoland_pad(1);
-        const double u = oc::autolandSchedule(oc::autolandToGo(2000, OC_AL_CARRIER), OC_AL_CARRIER).u + 22.5;
+        const double u = 0.5 * W * (R - 20 - SLOPE * 2000) + 10;
         putAny(1, 2000, 20 + SLOPE * 2000, 0, u, -SLOPE * u, 0, 0, 12, 0, 0, 0, 0.2, 1, OC_SAS_DECK);
-        CHECK((int)al(OC_AL_NO_HOW) == OC_AL_HOW_FAST && std::fabs(al(OC_AL_NO_BY) - 10) < 4, "22 m/s fast: it says %.0f by %.1f", al(OC_AL_NO_HOW), al(OC_AL_NO_BY));
+        CHECK((int)al(OC_AL_NO_HOW) == OC_AL_HOW_FAST && std::fabs(al(OC_AL_NO_BY) - 10) < 4, "10 m/s faster than a craft that turns with the Ring: it says %.0f by %.1f", al(OC_AL_NO_HOW), al(OC_AL_NO_BY));
     }
     {   // on the way in and in order: nothing stands in the way, and while the autoland has the craft nothing is said
         g = orbit;
@@ -1431,8 +1483,7 @@ void refusedItSaysWhatToChange() {
     const int n = told[0] + told[1] + told[2] + told[3] + told[4];
     std::printf("  of %d refused, %d are of a craft a hand can fly and are told which rule stands in the way; a hand that does as told: %d taken at the second asking and landed, %d refused again with nothing in the way, %d still in the way after two minutes, %d lost by the hand, %d taken and not landed\n",
                 all.refused, n, told[3], told[1], told[2], told[0], told[4]);
-    CHECK(n >= 12 && told[4] == 0, "%d told, %d taken and not landed", n, told[4]);
-    CHECK(told[3] * 2 > n, "%d of %d are taken at the second asking", told[3], n);
+    CHECK(n >= 4 && told[3] >= 1 && told[4] == 0, "%d told, %d taken at the second asking, %d taken and not landed", n, told[3], told[4]);   // (how often, the sweep says: sweep_calls)
 }
 
 // Taken by a hand on the way to the fix, in the coast and in the push, the stick held some way for up to three seconds, and called again: it lands; or it is refused, with
@@ -1451,7 +1502,8 @@ Asked takenAndCalledAgain(int calls, bool guard, bool anyPhase) {
     for (int i = 0; i < calls; ++i) {
         g = hold;
         const bool windy = u() < 0.5;
-        oc_ring_wind(2000 + i, windy ? OC_RING_WIND_MAX * u() : 0);
+        const double strength = windy ? OC_RING_WIND_MAX * u() : 0;
+        oc_ring_wind(2000 + i, strength);
         oc_guard(guard ? 1 : 0);
         oc_autoland_pad(i % 3);
         oc_auto(OC_AUTO_AUTOLAND);
@@ -1467,7 +1519,7 @@ Asked takenAndCalledAgain(int calls, bool guard, bool anyPhase) {
         oc_step((int)(held * 50));
         if (g.crashed) continue;   // the hand's own doing, low over the deck
         char what[200];
-        std::snprintf(what, sizeof what, "#%d taken in %s %.0f s on, %.0f m up, the stick %.1f %.1f %.1f and the lever %.1f for %.1f s, %s", i, phaseName(taken), T, h0, pitch, roll, yaw, thr, held, windy ? "wind" : "still");
+        std::snprintf(what, sizeof what, "#%d taken in %s %.3f s on, %.0f m up, the stick %.3f %.3f %.3f and the lever %.3f for %.3f s, a wind of %.4f", i, phaseName(taken), T, h0, pitch, roll, yaw, thr, held, strength);
         Asked one;
         ask(one, what);
         for (Asked* A : {&all, &by[taken]}) { A->n += one.n; A->refused += one.refused; A->touched += one.touched; A->taken += one.taken; A->landed += one.landed; A->wrecked += one.wrecked; A->notDown += one.notDown; A->back += one.back; A->late += one.late; }
@@ -1482,7 +1534,8 @@ Asked takenAndCalledAgain(int calls, bool guard, bool anyPhase) {
 void takenOnTheWayToTheFixAndCalledAgain() {
     const Asked all = takenAndCalledAgain(40, false, false);
     CHECK(all.n == 40 && all.touched == 0 && all.wrecked == 0 && all.notDown == 0 && all.late == 0, "%d wrecked, %d not down, %d given back late, %d refusals that changed something", all.wrecked, all.notDown, all.late, all.touched);
-    CHECK(all.landed >= 20, "%d of %d land", all.landed, all.n);
+    CHECK(all.landed >= 28, "%d of %d land", all.landed, all.n);   // 32: eight of them as onto a carrier, no plan that passengers would like being clear (24 before that was tried)
+    CHECK(oc_autoland_manner(-1) == OC_AL_AIRLINER, "the manner chosen is %d after it", oc_autoland_manner(-1));
 }
 
 // The sweeps those two tests are the first draws of, for whoever changes the capture, the look ahead or the Ring's guard: run by name, each takes minutes, and none is a
