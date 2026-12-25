@@ -11,6 +11,8 @@ import { WORLD_CLEAR_M, worldText } from './ring-air.js';
 export const AUTOLAND_OUT = [
   'phase', 'pad', 'toGo', 'time', 'gs', 'loc', 'speed', 'speedRef', 'height', 'sink', 'pull', 'propUsed', 'propNeed', 'refused', 'waved',
   'fdValid', 'fdAlong', 'fdAcross', 'fdVertical',
+  'upAir', 'upDrive', 'upRcs', 'backAir', 'backDrive', 'backRcs', 'turnAir',                                        // who holds it up, and slows it, m/s2
+  'solveN', 'solveAge', 'solveState', 'solveMoved', 'touchT', 'touchS', 'touchC', 'touchSink', 'touchSpread',      // the way down as last solved (autoland-way.js)
 ];
 export const AUTOLAND = { glide: 3, fix: 200, decide: 60, fixSpeed: 80, decideSpeed: 47.6, reserve: 1500 };
 export const AL_PH = { none: 0, transfer: 1, depart: 2, capture: 3, final: 4, convert: 5, hover: 6, descend: 7, landed: 8, waveoff: 9, lift: 10, climb: 11, away: 12 };
@@ -29,16 +31,18 @@ const round = Math.round;
 const LABELS = ['', 'TO THE HOLD POINT', 'OUT', 'CAPTURE', 'FINAL', 'CONVERT', 'HOVER', 'DOWN', 'LANDED', 'WAVE-OFF'];
 export const phaseLabel = (phase) => LABELS[round(phase)] || '';
 // The same for whoever has never flown: what the craft is doing, large, and where to.
-const PLAIN = ['', ['TO THE HOLD POINT', 'off the hub'], ['OUT FROM THE HUB', 'into the wheel'], ['LINING UP', 'with the way in'], ['GLIDING IN', 'to'], ['SLOWING', 'to a hover over'], ['HOVERING', 'over'],
+const PLAIN = ['', ['TO THE HOLD POINT', 'off the hub'], ['OUT FROM THE HUB', 'into the wheel'], ['LINING UP', 'with the way in'], ['GLIDING IN', 'to'], ['SLOWING', 'for'], ['HOVERING', 'over'],
   ['SETTING DOWN', 'on'], ['LANDED', 'on'], ['WAVED OFF', 'a hover first, then']];
 export function phaseWords(phase, pad) {
   const [what, where] = PLAIN[round(phase)] || ['', ''], named = [AL_PH.final, AL_PH.convert, AL_PH.hover, AL_PH.descend, AL_PH.landed, AL_PH.waveoff].includes(round(phase));
   return { what, where: named ? `${where} ${pad}` : where };
 }
-// the phases a watcher sees go by, in the order they are flown, for the instrument's row of them
-export const STEPS = [AL_PH.capture, AL_PH.final, AL_PH.convert, AL_PH.hover, AL_PH.descend, AL_PH.landed];
+// The phases a watcher sees go by, in the order they are flown, for the instrument's row of them. A hover over the pad, a person's or after
+// a wave-off, is the beginning of the way down; the autoland makes none.
+export const STEPS = [AL_PH.capture, AL_PH.final, AL_PH.convert, AL_PH.descend, AL_PH.landed];
+export const stepOf = (phase) => STEPS.indexOf(phase === AL_PH.hover ? AL_PH.descend : phase);
 
-const DOING = ['', 'on its way to the hold point', 'on its way out into the wheel', 'coasting to the path, weightless', 'on the final approach', 'slowing to the hover',
+const DOING = ['', 'on its way to the hold point', 'on its way out into the wheel', 'coasting to the path, weightless', 'on the final approach', 'slowing for the pad',
   'hovering over the pad', 'descending', 'down', 'waved off, and going round to the pad from the hover'];
 
 // Why the core refused the autoland (OC_AL_NO_*, and the deck's OC_DECK_NO_* for the same reasons), said to a person. s: the
@@ -138,13 +142,24 @@ export function onApproach(s, al) {
   if (auto === AUTO.autoland) return phase >= AL_PH.depart;
   return byHand(s, al);
 }
-export const byHand = (s, al) => round(s.auto) === AUTO.off && round(s.sas) === SAS.deck && al.fdValid > 0.5;
+// A person's approach. The core has the director's velocity for the deck's hold anywhere near the pads (fdValid), for a craft just
+// lifted off one too, so that does not tell an approach. Coming in does: toward the pad, on the path or near it. And having come in it
+// stays one, over the pad as well, until the craft is down or well away; since a hover over a pad looks the same however it was come
+// to, the page keeps that beside the readouts (al.hand, by keepHand each frame).
+const cued = (s, al) => round(s.auto) === AUTO.off && round(s.sas) === SAS.deck && al.fdValid > 0.5;
+export const comingIn = (al) => al.toGo > 60 && al.toGo < 3900 && al.speed > 5 && Math.abs(al.gs) < 45 && Math.abs(al.loc) < 70;
+export const byHand = (s, al) => cued(s, al) && (al.hand === undefined ? comingIn(al) || Math.abs(al.toGo) <= 60 : al.hand > 0);
+export function keepHand(was, s, al, onDeck = false) {
+  if (!cued(s, al) || onDeck) return 0;
+  return comingIn(al) || (was > 0 && al.toGo > -150 && al.toGo < 4200 && Math.abs(al.gs) < 90 && Math.abs(al.loc) < 140) ? 1 : 0;
+}
 // A person flying about over the deck, and not down the path to it: near the pad, or no faster toward it than the path's last
 // sixty metres are flown (the core's schedule, 14 m/s there). The keys are the hover's then, W the way the nose points, so the
 // eye stands behind the nose (ring-fly.js) and the words are the hover's (deck-hud.js): a play-test found W going to the right
-// of the screen and D toward whoever looked, under a line that said to fly the blue ring into the pink one.
+// of the screen and D toward whoever looked, under a line that said to fly the blue ring into the pink one. So it is for somebody
+// who came down the path and for somebody who lifted off; the instrument stays with the first (byHand).
 export const ABOUT = { m: 60, speed: 12 };
-export const aboutTheDeck = (s, al) => byHand(s, al) && !(al.toGo > ABOUT.m && al.speed > ABOUT.speed);
+export const aboutTheDeck = (s, al) => cued(s, al) && !(al.toGo > ABOUT.m && al.speed > ABOUT.speed);
 
 export const fmtTime = (t) => (t >= 0 && Number.isFinite(t) ? `${Math.floor(Math.max(0, round(t)) / 60)}:${String(Math.max(0, round(t)) % 60).padStart(2, '0')}` : '');
 
@@ -166,7 +181,7 @@ export function autolandStatus(s, al, d, touch = false) {
     case AL_PH.convert: return { line: `AUTOLAND · CONVERT · ${pad} ${fmtDistance(al.toGo)}${left}`, hint: `${take} · ${again}: wave off` };
     case AL_PH.hover: return { line: `AUTOLAND · HOVER over ${pad} · ${wheelsUp(al).toFixed(1)} m`, hint: take };
     case AL_PH.descend: return { line: `AUTOLAND · DOWN · ${pad} · ${wheelsUp(al).toFixed(1)} m · ${Math.abs(al.sink).toFixed(1)} m/s`, hint: take };
-    case AL_PH.waveoff: return { line: `AUTOLAND · WAVE-OFF · ${wavedText(al.waved) || 'off the approach'}`, hint: `it goes to the pad from a hover over the air · ${take}` };
+    case AL_PH.waveoff: return { line: `AUTOLAND · WAVE-OFF · ${wavedText(al.waved) || 'off the approach'}`, hint: `it stops high over the pad, and goes down from there · ${take}` };
     default: return { line: `AUTOLAND${phaseLabel(phase) ? ` · ${phaseLabel(phase)}` : ''}`, hint: take };
   }
 }

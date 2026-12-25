@@ -1,7 +1,7 @@
 // rehearsal.mjs — a made-up flight of the autoland for the page's tests and for looking at what it draws: the readouts of
 // orbit_autoland.h, orbit_deck.h and orbit_ring_air.h, and the craft's place and attitude, moved along the header's path as
-// a point mass would go down it. It stands for the core where a test wants a flight it can choose (a craft off the path, a
-// wave-off, a firm touch), and it is not the core: nothing it says is a measurement. Pure, but for overlay(), which writes
+// a point mass would go down it: a person's flight, since the autoland flies a way of its own. It stands for the core where a test
+// wants a flight it can choose (a craft off the path, a wave-off, a firm touch), and it is not the core: nothing it says is a measurement. Pure, but for overlay(), which writes
 // it over a core's readouts. MIT.
 //
 // Its clock is t, seconds from the fix: under 0 the coast and the burn that put the craft on the path, then the final, the
@@ -67,7 +67,7 @@ function onTable(tau) {
 // The flight at t. off(t): how far a person flying it is off the path there, { gs, loc, fast } in m, m and m/s (none: on it).
 // sigmaAt(h): the air's density over the floor's, h m up (a test gives the core's own function). waved: the wave-off's reason,
 // from waveAt on. Returns the craft in the Ring's frame (place, velocity against the floor, fwd, right, down) and the blocks.
-export function rehearse(t, { pad = 1, off = null, hand = false, sigmaAt = (h) => (h < AIR_TOP_M ? 1 : 0), prop0 = 4388, waveAt = Infinity, waved = 1, verdict = DECK_V.landed } = {}) {
+export function rehearse(t, { pad = 1, off = null, hand = false, sigmaAt = (h) => (h < AIR_TOP_M ? 1 : 0), airTop = AIR_TOP_M, prop0 = 4388, waveAt = Infinity, waved = 1, verdict = DECK_V.landed } = {}) {
   const T = table(), end = T.at(-1)[0], lean0 = T.at(-1)[3];
   let phase, s, h, along, up, lean = 0, c = 0, across = 0, used, place, velocity, coasting = false;
   const e = off ? off(t) : { gs: 0, loc: 0, fast: 0 }, e1 = off ? off(t + 0.05) : e;
@@ -126,7 +126,7 @@ export function rehearse(t, { pad = 1, off = null, hand = false, sigmaAt = (h) =
   const pitch = phase === AL_PH.landed || lean0 === 0 ? 0 : (15 * D2R * lean) / lean0;
   const fwd = add(scale(w.spin, -Math.cos(pitch)), scale(w.up, Math.sin(pitch))), roof = add(scale(w.spin, Math.sin(pitch)), scale(w.up, Math.cos(pitch)));
   const down = scale(roof, -1), right = cross(down, fwd);
-  const sigma = h < AIR_TOP_M ? sigmaAt(h) : 0, speed = Math.hypot((along * R) / (R - h), up), mass = MASS - used, force = coasting || phase === AL_PH.landed ? 0 : (mass * g) / Math.cos(lean);
+  const sigma = h < airTop ? sigmaAt(h) : 0, speed = Math.hypot((along * R) / (R - h), up), mass = MASS - used, force = coasting || phase === AL_PH.landed ? 0 : (mass * g) / Math.cos(lean);
   const ref = t < 0 ? AUTOLAND.fixSpeed : t < end ? onTable(end - t)[2] / Math.cos(AUTOLAND.glide * D2R) : 0, landed = phase === AL_PH.landed;
   const touch = LAND.touchAt(), valid = t >= 0 && !landed ? 1 : 0;
   const al = {
@@ -134,6 +134,14 @@ export function rehearse(t, { pad = 1, off = null, hand = false, sigmaAt = (h) =
     propUsed: used, propNeed: Math.max(0, 1430 - used), refused: 0, waved: t >= waveAt ? waved : 0,
     fdValid: valid, fdAlong: -ref * Math.cos(AUTOLAND.glide * D2R) * ((R - h) / R), fdAcross: -0.25 * c, fdVertical: t < end ? -ref * Math.sin(AUTOLAND.glide * D2R) - 0.3 * e.gs : up,
   };
+  // who holds it up and slows it: a delta's lift and drag at its attack in that air, the drive the rest, the small thrusters a touch of both. It
+  // solves nothing: it is a person's path, down the header's slope, and the autoland's own way is the core's
+  const q = 0.5 * 1.225 * sigma * speed * speed, attack = pitch + AUTOLAND.glide * D2R, S = 150 / mass, flying = !coasting && !landed, slow = flying ? g * Math.tan(lean) : 0;
+  const air = flying ? q * S * 2.4 * Math.sin(attack) * Math.cos(attack) : 0, drag = flying ? q * S * (0.03 + 1.4 * Math.sin(attack) ** 2) : 0, jets = flying ? 0.05 * g * (1 - sigma) + 0.01 * g : 0;
+  Object.assign(al, {
+    upAir: air, upDrive: flying ? Math.max(0, g - air - jets) : 0, upRcs: jets, backAir: drag, backDrive: Math.max(0, slow - drag), backRcs: 0.02 * slow, turnAir: Math.min(1, (q / 700) ** 0.7),
+    solveN: 0, solveAge: 0, solveState: 0, solveMoved: 0, touchT: 0, touchS: 0, touchC: 0, touchSink: 0, touchSpread: 0,
+  });
   const deck = {
     phase: landed ? DECK_PH.landed : DECK_PH.none, pad, onDeck: landed ? 1 : 0, s, c, height: h, along, across, vertical: up, apparentG: g / G0,
     nozzle: landed ? 90 : coasting ? 0 : 90 - (pitch - lean) / D2R, loc: c, gs: al.gs, fdAlong: al.fdAlong, fdAcross: al.fdAcross, fdVertical: al.fdVertical,
@@ -143,8 +151,8 @@ export function rehearse(t, { pad = 1, off = null, hand = false, sigmaAt = (h) =
   };
   const nozzleH = h - 1;
   const ringAir = {
-    open: 1, height: h, inside: h < AIR_TOP_M ? 1 : 0, sigma, pressure: 101325 * sigma, nozzleSigma: nozzleH < AIR_TOP_M ? sigmaAt(nozzleH) : 0,
-    nozzlePressure: 101325 * (nozzleH < AIR_TOP_M ? sigmaAt(nozzleH) : 0), nozzleHeight: nozzleH, airspeed: Math.hypot(along, up, across), qbar: 0.5 * 1.225 * sigma * (along * along + up * up), suck: 0,
+    open: 1, height: h, inside: h < airTop ? 1 : 0, sigma, pressure: 101325 * sigma, nozzleSigma: nozzleH < airTop ? sigmaAt(nozzleH) : 0,
+    nozzlePressure: 101325 * (nozzleH < airTop ? sigmaAt(nozzleH) : 0), nozzleHeight: nozzleH, airspeed: Math.hypot(along, up, across), qbar: 0.5 * 1.225 * sigma * (along * along + up * up), suck: 0,
   };
   const flight = {
     auto: landed || hand ? AUTO.off : AUTO.autoland, sas: landed || hand ? SAS.deck : SAS.hold, crashed: 0, phase: 6, onGround: 0, throttle: landed ? 0 : force / T_MAX,

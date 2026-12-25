@@ -7,6 +7,7 @@
 
 import { AL_PH, wavedText, wheelsUp } from './autoland-hud.js';
 import { deckNoon } from './autoland-math.js';
+import { held } from './autoland-way.js';
 import { AUTO } from './core.js';
 import { DECK_PH } from './deck-hud.js';
 import { DPH } from './dock-hud.js';
@@ -33,7 +34,7 @@ export function snapshot(core, walking, wall, extra = {}) {
     deckPhase: Math.round(k.phase || 0), deckHeight: k.height ?? 0, deckG: k.apparentG ?? 0, nozzle: k.nozzle ?? 0,
     deckAlong: k.along ?? 0, deckSink: k.tdSink ?? 0, deckOff: k.tdOff ?? 0, deckVerdict: Math.round(k.tdVerdict || 0),
     alPhase: Math.round(a.phase || 0), alPad: Math.round(a.pad ?? -1), alToGo: a.toGo ?? 0, alHeight: a.height ?? 0, alSpeed: a.speed ?? 0, alSink: a.sink ?? 0,
-    alPull: a.pull ?? 0, alUsed: a.propUsed ?? 0, alWaved: Math.round(a.waved || 0), open: o.open > 0.5, noon: Number.isFinite(s.sunE) && Number.isFinite(s.ringAxE) ? deckNoon(s) : 0, sigma: o.sigma ?? 0, kPa: (o.pressure ?? 0) / 1000,
+    alPull: a.pull ?? 0, alUsed: a.propUsed ?? 0, alWaved: Math.round(a.waved || 0), alWings: held(a)?.air ?? 0, alDrive: held(a)?.drive ?? 0, alSolved: a.solveN ?? 0, open: o.open > 0.5, noon: Number.isFinite(s.sunE) && Number.isFinite(s.ringAxE) ? deckNoon(s) : 0, sigma: o.sigma ?? 0, kPa: (o.pressure ?? 0) / 1000,
     walking, wall, skipping: !!extra.skipping,   // the flight home skipping ahead to its burn (return-view.js)
     touch: !!extra.touch,                        // a touch screen: the buttons' names in the captions
   };
@@ -41,11 +42,11 @@ export function snapshot(core, walking, wall, extra = {}) {
 
 // ---- the autoland, as the tours show it ------------------------------------------------------------------------------
 // Three places to watch from, as a film is cut: behind the craft from the hub to the path and on to the bridge over it; the
-// cockpit for a third of the way, where the curve of the path is plainest; the pad, by a long lens, as the craft comes down
-// through its gates; and behind it again for the last of it, which the eye rides down to the deck.
-export const CUTS = { cockpit: 2400, pad: 1560, behind: 900 };   // m of floor to the pad where the view changes
+// wing for a third of the way, as it takes the craft from the drive; the pad, by a long lens, as the craft comes down its road;
+// and behind it again for the last of it, which the eye rides down to the deck.
+export const CUTS = { wing: 2700, pad: 1560, behind: 900 };   // m of floor to the pad where the view changes
 export function landingView(s) {
-  if (s.alPhase === AL_PH.final) return s.alToGo > CUTS.cockpit ? 'chase' : s.alToGo > CUTS.pad ? 'cockpit' : s.alToGo > CUTS.behind ? 'from the Ring' : 'chase';
+  if (s.alPhase === AL_PH.final) return s.alToGo > CUTS.wing ? 'chase' : s.alToGo > CUTS.pad ? 'from the wing' : s.alToGo > CUTS.behind ? 'from the Ring' : 'chase';
   return s.alPhase >= AL_PH.depart ? 'chase' : null;
 }
 export function landingWarp(s) {
@@ -56,13 +57,13 @@ export function landingWarp(s) {
     default: return 1;
   }
 }
-// When to ask for it, waiting at the hold point: so that the day comes up on the deck while the craft is on the path, and the
-// touch is well inside it. From there the craft meets the path at about 126 s and touches at about 220 (flown); the deck's noon
-// is wanted MORNING seconds after the asking, so its sunrise 35 s before that. (Asked for from the port, how long the way takes
-// goes with how the wheel stands.) The tours wait with time run faster: a day and a night there are only the Ring's turn, 142 s.
-// Where the touch would be by day as it is, the whole tour goes on at once: at 2,199 s of its flight the Ring goes into the
-// Earth's shadow, and it is night all the way round.
-export const MORNING = 205, TURN = 142, WAITING = 12, LASTS = 212, DAY = 32;
+// When to ask for it, waiting at the hold point: so that the craft glides in by night, the day comes up on the deck as the wings let go
+// of it, and there is most of a minute of day left once it is down. From there it touches after 167 to 208 s, by how the wheel stands as it is
+// asked (flown from seven stands of it, LASTS about the middle); the deck's noon is wanted MORNING seconds after the asking, some 15 s after the
+// touch, so its sunrise, 35 s before noon, 20 s before the touch. The tours wait with time run faster: a day and a night there are only the Ring's turn, 142 s.
+// Where the touch would be by day as it is, the whole tour goes on at once. (The Ring is in the Sun until 3,670 s of its flight, when it
+// goes into the Earth's shadow and it is night all the way round: 1,400 s after the touch.)
+export const MORNING = 187, TURN = 142, WAITING = 12, LASTS = 188, DAY = 20;
 // How long after the deck's noon the touch would be, s, were the autoland asked for now; within DAY of it, it is by day.
 export const lightAt = (s) => { const r = (((LASTS - s.noon) % TURN) + TURN) % TURN; return r > TURN / 2 ? r - TURN : r; };
 const WAIT_CAPTION = ['Waiting for morning', 'The Ring, 10 km across, turning once in 142 s: that is one g at its floor, and at each turn some fifty seconds of sun over the wall and ninety of night. The craft waits off the hub, on the axis, where nothing weighs anything, for morning on the deck.'];
@@ -71,25 +72,26 @@ export const morningCome = (s, ahead) => { const late = (((ahead - s.noon) % TUR
 
 // What is strange about it and why, in plain words, with the numbers of the moment: a title and a text.
 export function landingCaption(s) {
-  const pull = `${s.alPull.toFixed(2)} g`;
+  const pull = `${s.alPull.toFixed(2)} g`, pc = (v) => `${Math.round(v * 100)} %`, air = pc(s.sigma);
   switch (s.alPhase) {
-    case AL_PH.transfer: return ['To the approach', 'First to the hold point off the hub. From there the way down is an airliner\'s: a glide path, a decision, a landing. Only the runway is the inside of a wheel.'];
+    case AL_PH.transfer: return ['To the approach', 'First to the hold point off the hub. From there the way down is an airliner\'s: a glide, a flare, a landing. Only the runway is the inside of a wheel.'];
     case AL_PH.depart: return ['Out into the wheel', 'A push out from the hub, 5 km over the floor. This Ring has no roof: between the bridges at its spokes\' ends the land lies open to the sky.'];
     case AL_PH.capture:
       if (s.g < 0.15) return ['Weightless', `The craft drifts out as the wheel turns past it, the floor going by at ${Math.abs(s.deckAlong).toFixed(0)} m/s. Out here everything falls together: only what the wheel carries round weighs anything.`];
-      return ['Joining the turn', `One long push matches the floor but for 80 m/s: ${Math.abs(s.deckAlong).toFixed(0)} m/s between them now. What goes round with the wheel is pressed to its floor: the craft weighs ${pull}.`];
+      return ['Joining the turn', `One long push almost matches the floor: ${Math.abs(s.deckAlong).toFixed(0)} m/s between them now. What goes round with the wheel is pressed to its floor: the craft weighs ${pull}.`];
     case AL_PH.final:
-      if (s.alToGo > CUTS.cockpit) return ['The glide path', 'Three degrees down, as at an airport, and yet the pad is above you: the floor curves up ahead, and the path, which keeps to the floor, curves up with it.'];
-      if (s.alToGo > CUTS.pad) return ['From the cockpit', `Coming in against the spin, the craft goes round slower than the floor, and weighs less: ${pull}. As it slows, its weight grows to one g.`];
-      return ['From the pad', `${fmtDistance(s.alToGo)} away and not a sound: there is nothing between you and it to carry one. The Ring\'s air lies on its floor 50 m deep, and above that is space.`];
+      if (s.alToGo > CUTS.wing) return ['The glide path', 'Three degrees down, as at an airport, and yet the pad is above you: the floor curves up ahead, and the way down curves up with it.'];
+      if (s.alToGo > CUTS.pad) return ['Into the air', `The Ring\'s air thickens all the way down: ${air} of the floor\'s here${s.alWings > 0.9 ? `, and that is enough. The wings carry the whole craft, ${pull}, and the drive is still: it glides.` : s.alWings > 0.08 ? `. The wings feel it, and carry ${pc(s.alWings)} of the craft, ${pull}.` : `. The wings begin to feel it. The craft weighs ${pull}.`}`];
+      if (s.alSolved > 0) return ['Solved as it is flown', 'The pale road is the rest of the way as the crew has just solved it, a rung for every second. It solves it again from where it really is, in the wind it really has.'];
+      return ['From the pad', `${fmtDistance(s.alToGo)} away, and coming down through air that is ${air} of the floor\'s. It goes round slower than the floor does, against the spin, and so weighs less: ${pull}.`];
     case AL_PH.convert:
-      if (!(s.sigma > 0)) return ['The decision point', `${Math.max(0, wheelsUp({ height: s.alHeight }) - 50).toFixed(0)} m over the air. The drive points at the floor already, and the craft slows as a jump jet does, ${s.alSpeed.toFixed(0)} m/s, to stand still over the pad.`];
-      if (s.sigma < 0.97) return ['Into the air', `There is air now, ${(s.sigma * 100).toFixed(0)} % of the floor\'s, ${s.kPa.toFixed(0)} kPa, and thicker every second: enough to carry a sound, and the drive is heard.`];
-      return ['Into the air', `Sea level\'s air, ${pull}, ${s.alSpeed.toFixed(0)} m/s: slower is heavier, all the way to the hover.`];
+      if (s.alToGo > 260) return ['Slowing', s.alWings > 0.9 ? `${s.alSpeed.toFixed(0)} m/s, in ${air} of the floor\'s air. The nose comes up and the wings brake the craft, and carry the whole of it still, ${pull}.`
+        : `${s.alSpeed.toFixed(0)} m/s, in ${air} of the floor\'s air. The wings let go as it slows, and the drive takes what they leave: ${pc(s.alDrive)} of the craft now, ${pull}.`];
+      return ['Onto its jets', `Too slow for wings. The drive points at the floor and has ${pc(s.alDrive)} of the craft now, ${pull}. It sets it down as a jump jet is set down.`];
     case AL_PH.hover: case AL_PH.descend:
-      return ['Over the pad', `Standing on the drive at ${pull}, ${wheelsUp({ height: s.alHeight }).toFixed(1)} m up. Seen from the stars, the craft and the pad go round together at 221 m/s.`];
+      return ['Over the pad', `Standing on the drive at ${pull}, ${wheelsUp({ height: s.alHeight }).toFixed(1)} m up. Seen from the stars, craft and pad go round together at 221 m/s, once in 142 seconds.`];
     case AL_PH.landed: return ['On the Ring', `Down at ${s.deckSink.toFixed(2)} m/s, ${Math.abs(s.deckOff).toFixed(1)} m from the middle of the pad, on ${Math.round(s.alUsed).toLocaleString('en')} kg of propellant. The weight in the legs is the turn, and nothing else.`];
-    case AL_PH.waveoff: return ['Waved off', `The crew breaks off: ${wavedText(s.alWaved) || 'off the approach'}. It stops over the air, and takes the pad from the hover.`];
+    case AL_PH.waveoff: return ['Waved off', `The crew breaks off: ${wavedText(s.alWaved) || 'off the approach'}. It stops high over the pad, and goes down from there.`];
     default: return ['To the deck', 'Let go of the port, the crew backs off to the hold point, 300 m out along the axis. The way down starts there.'];
   }
 }

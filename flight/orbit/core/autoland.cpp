@@ -596,13 +596,13 @@ bool seekOn(AutolandState& k, double now, double t, const double* x, const WayAi
 }
 // How far apart two ways are at the most, up or across, at the same time to go.
 double apart(const WayDown& a, const WayDown& b, const WayAir& air) {
-    double most = 0;
-    for (double left = std::fmin(a.end - a.t0, b.end - b.t0); left > 0; left -= 1) {
-        double x[WAY_X], y[WAY_X], u[WAY_U];
-        wayAt(a, a.end - left, air, x, u);
-        wayAt(b, b.end - left, air, y, u);
-        most = std::fmax(most, std::hypot(x[WX_H] - y[WX_H], x[WX_C] - y[WX_C]));
-    }
+    const int N = 40;
+    const double go = std::fmin(a.end - a.t0, b.end - b.t0);
+    double ta[N], tb[N], x[N][WAY_X], y[N][WAY_X], most = 0;
+    for (int i = 0; i < N; ++i) { ta[i] = a.end - go * (N - i) / N; tb[i] = b.end - go * (N - i) / N; }
+    wayAlong(a, air, ta, N, x);
+    wayAlong(b, air, tb, N, y);
+    for (int i = 0; i < N; ++i) most = std::fmax(most, std::hypot(x[i][WX_H] - y[i][WX_H], x[i][WX_C] - y[i][WX_C]));
     return most;
 }
 // A way sought from where the craft is, there and then, for as many goes as it takes. If none comes of it, it is sought on, a go a step, the craft
@@ -646,29 +646,28 @@ void wayRows(const State& s, double* rows) {
     for (int i = 0; i < OC_AL_WAY_NODES * OC_AL_WAY_FIELDS; ++i) rows[i] = i % OC_AL_WAY_FIELDS == OC_AL_WAY_T ? -1 : 0;
     const double t = timeOf(s);
     if (!ring.valid || s.autoMode != OC_AUTO_AUTOLAND || k.out || k.way.n == 0 || k.seek > 0 || k.phase == OC_AL_PH_HOVER || s.deck.onDeck) return;
-    double x[WAY_X], u[WAY_U];
+    double x[WAY_X];
     const Frame f = frameAt(t);
     const double last = settling(k, overOf(s.r, s.v, f).h);
     if (last == 0 && t >= k.way.end) return;
-    auto row = [&](int i, double at) {
-        const double all[OC_AL_WAY_FIELDS] = {at - t, x[WX_S], x[WX_H], x[WX_C], std::hypot(x[WX_SD] * (R - x[WX_H]) / R, x[WX_CD]), x[WX_NOSE] * R2D};
+    auto row = [&](int i, double at, const double* q) {
+        const double all[OC_AL_WAY_FIELDS] = {at - t, q[WX_S], q[WX_H], q[WX_C], std::hypot(q[WX_SD] * (R - q[WX_H]) / R, q[WX_CD]), q[WX_NOSE] * R2D};
         std::memcpy(rows + i * OC_AL_WAY_FIELDS, all, sizeof all);
     };
     spotOf(s, f, overOf(s.r, s.v, f), x);
-    row(0, t);
+    row(0, t, x);
     if (last > 0) {
         const double h = x[WX_H];
         x[WX_SD] = x[WX_CD] = x[WX_NOSE] = 0;
-        for (int i = 1; i < OC_AL_WAY_NODES; ++i) { x[WX_H] = h + (H_CONTACT - h) * i / (OC_AL_WAY_NODES - 1); row(i, t + last * i / (OC_AL_WAY_NODES - 1)); }
+        for (int i = 1; i < OC_AL_WAY_NODES; ++i) { x[WX_H] = h + (H_CONTACT - h) * i / (OC_AL_WAY_NODES - 1); row(i, t + last * i / (OC_AL_WAY_NODES - 1), x); }
         return;
     }
     const double from = std::fmax(t, k.way.t0);
     const int first = k.way.t0 > t + OC_DT ? 1 : 0;   // the fix in the second row
-    for (int i = 1; i < OC_AL_WAY_NODES; ++i) {
-        const double at = from + (k.way.end - from) * (i - first) / (OC_AL_WAY_NODES - 1 - first);
-        wayAt(k.way, at, k.air, x, u);
-        row(i, at);
-    }
+    double at[OC_AL_WAY_NODES], there[OC_AL_WAY_NODES][WAY_X];
+    for (int i = 1; i < OC_AL_WAY_NODES; ++i) at[i] = from + (k.way.end - from) * (i - first) / (OC_AL_WAY_NODES - 1 - first);
+    wayAlong(k.way, k.air, at + 1, OC_AL_WAY_NODES - 1, there + 1);
+    for (int i = 1; i < OC_AL_WAY_NODES; ++i) row(i, at[i], there[i]);
 }
 
 // The craft flown along it: the way's own motion there as the push it takes, less what the air is giving, which leaves the drive's and the
@@ -1648,14 +1647,17 @@ void join(State& s, const Frame& f, const Over& o) {
 // A way down looked at whole: with room to every part of the Ring but the floor, or no nearer than it is where it begins.
 bool wayClear(const State& s) {
     const AutolandState& k = s.autoland;
-    double room = JOIN_ROOM;
-    for (double t = k.way.t0; t < k.way.end; t += 0.25) {
-        double x[WAY_X], u[WAY_U];
-        wayAt(k.way, t, k.air, x, u);
-        const double th = padAngle(k.pad) + x[WX_S] / R, rho = R - x[WX_H];
-        const V3 p{std::sin(th) * rho, x[WX_C], std::cos(th) * rho};
-        if (t == k.way.t0) while (room > 0 && dockTouches(s, p, room)) room -= 1;
-        if (room > 1 && dockTouches(s, p, room - 1)) return false;
+    const int N = 40;   // at a time, a quarter of a second apart
+    double room = JOIN_ROOM, t[N], at[N][WAY_X];
+    for (int done = 0; k.way.t0 + 0.25 * done < k.way.end; done += N) {
+        for (int i = 0; i < N; ++i) t[i] = std::fmin(k.way.t0 + 0.25 * (done + i), k.way.end);
+        wayAlong(k.way, k.air, t, N, at);
+        for (int i = 0; i < N; ++i) {
+            const double th = padAngle(k.pad) + at[i][WX_S] / R, rho = R - at[i][WX_H];
+            const V3 p{std::sin(th) * rho, at[i][WX_C], std::cos(th) * rho};
+            if (done + i == 0) while (room > 0 && dockTouches(s, p, room)) room -= 1;
+            if (room > 1 && dockTouches(s, p, room - 1)) return false;
+        }
     }
     return true;
 }

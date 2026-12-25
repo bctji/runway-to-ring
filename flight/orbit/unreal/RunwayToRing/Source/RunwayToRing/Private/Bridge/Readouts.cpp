@@ -20,6 +20,7 @@ void read(Snapshot* s) {
     std::memcpy(s->rig, oc_rig_out(), sizeof s->rig);
     std::memcpy(s->ringAir, oc_ring_air_out(), sizeof s->ringAir);
     std::memcpy(s->autoland, oc_autoland_out(), sizeof s->autoland);
+    std::memcpy(s->way, oc_autoland_way(), sizeof s->way);
     std::memcpy(s->tv, oc_tv_out(), sizeof s->tv);
     std::memcpy(s->show, oc_show_out(), sizeof s->show);
     std::memcpy(s->guard, oc_guard_out(), sizeof s->guard);
@@ -45,6 +46,7 @@ bool blocksAgree(std::string* why) {
         {"oc_rig_out", oc_rig_out_len(), OC_RIG_COUNT},
         {"oc_ring_air_out", oc_ring_air_out_len(), OC_RA_COUNT},
         {"oc_autoland_out", oc_autoland_out_len(), OC_AL_COUNT},
+        {"oc_autoland_way", oc_autoland_way_len(), OC_AL_WAY_NODES * OC_AL_WAY_FIELDS},
         {"oc_tv_out", oc_tv_out_len(), OC_TV_COUNT},
         {"oc_show_out", oc_show_out_len(), OC_SHOW_COUNT},
         {"oc_guard_out", oc_guard_out_len(), OC_GUARD_COUNT},

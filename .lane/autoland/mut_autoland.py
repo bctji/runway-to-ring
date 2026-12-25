@@ -85,7 +85,7 @@ MUTATIONS = [
  # what it says, and a person flying by it
  ('five seconds more than it takes', A, 'Left L{go, k.wayDv * go /', 'Left L{go + 5, k.wayDv * go /', T + 'what_it_says_comes_true'),
  ('the propellant of the way down left out', A, 'Left L{go, k.wayDv * go /', 'Left L{go, 0.8 * k.wayDv * go /', T + 'what_it_says_comes_true'),
- ('the way drawn from where it was solved, not from where the craft is', A, '        const double at = from + (k.way.end - from) * (i - first)', '        const double at = k.solvedAt + (k.way.end - from) * (i - first)', T + 'flies_the_way_it_solved'),
+ ('the way drawn from where it was solved, not from where the craft is', A, ') at[i] = from + (k.way.end - from) * (i - first)', ') at[i] = k.solvedAt + (k.way.end - from) * (i - first)', T + 'flies_the_way_it_solved'),
  ('no sink in the cues', A, 'q->rate[1] = SLOPE * (so > 0 ? -p.u : 0) + over;', 'q->rate[1] = over;', T + 'flown_by_hand_on_the_cues'),
  ('the hold no faster down from high up', K, 'down = ringOpen(s) ?', 'down = false ?', T + 'flown_by_hand_on_the_cues'),
  ('the director\'s capture not flown on', F, 'from == OC_AUTO_AUTOLAND ? s.autoland : AutolandState{};', 'AutolandState{};', T + 'the_director_flies_the_capture_on'),

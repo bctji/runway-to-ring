@@ -29,6 +29,7 @@ struct WayFelt { double wing, seat, floor, all; };   // m/s2: the wings' push th
 
 void wayRates(const double* x, const double* u, const WayAir& air, double* rates, WayFelt* felt);
 void wayAt(const WayDown& w, double t, const WayAir& air, double* x, double* u);   // where it is at t, and what it does
+void wayAlong(const WayDown& w, const WayAir& air, const double* t, int n, double at[][WAY_X]);   // the same at n times, each no sooner than the one before, in one go down it
 bool wayGuess(WayDown& w, double t, const double* from, const WayAir& air, const WayGoal& goal, double at[][WAY_X], int which = 0);   // a first one, by simple rules, any of WAY_GUESSES ways; false if it does not get there
 const int WAY_GUESSES = 3;
 // The way made better by one go, from where the craft is now: how much of what the go would have it do otherwise made it better, 1 for all of it down
