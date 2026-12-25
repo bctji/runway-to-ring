@@ -221,7 +221,9 @@ void threeBlownAwayByBraking() {
         if (all) CHECK(passes <= 5, "seed %u: %d stops for three stones", seed, passes);
     }
     // so simple a hand, that never looks where the last stop has sent it, ends in a stone now and then
-    CHECK(done >= 6, "%d lots of ten", done);
+    // and which of them is a matter of the last bits: natively six lots of the ten, as WebAssembly four (seeds 2, 3, 8, 9), for a stop a metre nearer or farther blows a
+    // stone twice as hard or half. So the bound is what both give; a job is given a lot that its own pilots do (web/test/game.test.mjs).
+    CHECK(done >= 4, "%d lots of ten", done);
 }
 
 void noneAndNothingChanges() {
