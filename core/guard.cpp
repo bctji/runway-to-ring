@@ -946,7 +946,7 @@ int silentFor(const State& s, const Local& L) {
     if (s.crashed || s.dock.held) return OC_GUARD_NO_WRECK;
     if (s.autoMode != OC_AUTO_OFF && !s.guard.minds) return OC_GUARD_NO_CREW;
     if (s.onGround || s.deck.onDeck) return OC_GUARD_NO_GROUND;
-    if (s.sas == OC_SAS_DECK && s.deck.armed) return OC_GUARD_NO_DECK;
+    if ((s.sas == OC_SAS_DECK && s.deck.armed) || hoverKeepsClear(s)) return OC_GUARD_NO_DECK;
     if (L.alt > topFor(-L.vs)) return OC_GUARD_NO_HIGH;
     return OC_GUARD_NO_NONE;
 }
@@ -1133,7 +1133,7 @@ void guardPilot(State& s, const Local& L, double* throttle) {
         giveBack(s, L);
         if (called) { k.minds = 2; takesUpAfresh(s, L); }
     }
-    const int vectored = s.tv.on || s.tv.flying || hasFree(s);   // free hands do what the mode does, and more slowly
+    const int vectored = s.tv.on || s.tv.flying || hasFree(s) || s.hover.on;   // free hands do what the mode does, and more slowly
     const bool lever = hands.gearDown != s.gear;   // moved: a landing is a dive with this step, or a dive a landing
     if (lever || vectored != k.vectored) k.next = 0;   // or other hands have it, that can do more
     k.vectored = vectored;
@@ -1156,7 +1156,7 @@ void guardPilot(State& s, const Local& L, double* throttle) {
     k.hopeless = 0;
     const bool swings = s.w.y > 0.05 && overGround(s, L) < 30;   // the nose coming up just over the ground: looked at every step
     const bool stands = a.town >= 0 || a.hills;   // with something near that stands, too: how fast hands can use up the way to a wall was not measured
-    const long long alone = now.good && !lever && !swings && !stands ? leftAlone(now.spare, now.look.kind, vectored, L) : 0;
+    const long long alone = now.good && !lever && !swings && !stands && !s.hover.on ? leftAlone(now.spare, now.look.kind, vectored, L) : 0;
     if (alone > 0) {   // far enough: whatever the hands do, the recovery still works when it looks again
         k.next = s.n + alone;
         pilotFlies(s, L, throttle);

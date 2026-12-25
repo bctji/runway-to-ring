@@ -192,9 +192,9 @@ export class Hud {
 }
 
 // The few numbers a person flies by, in words: how fast, how high and which way, the power and what is left, and near the Ring
-// how far it is. Of the features' lines only what no display on the view shows: how a landing went, and a lever that stands
-// elsewhere than the throttle.
-const KEPT = /^(DOWN|THR) /;
+// how far it is. Of the features' lines only what no display on the view shows: how a landing went, a lever that stands
+// elsewhere than the throttle, and how long the tank lasts in a hover.
+const KEPT = /^(DOWN|THR|TANK) /;
 export function few(s, view, extra = []) {
   const warp = typeof view.warp !== 'number' ? view.warp : view.warp === 0 ? '0× paused' : `${view.warp}×`;
   const brakes = view.hands && view.hands.brake > 0 && s.onGround > 0.5 && Math.round(s.auto) === AUTO.off;

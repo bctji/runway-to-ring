@@ -38,7 +38,7 @@ export const PRESSES = {
   view: 'View',
   tv: 'Thrust vectoring',
   'sas-next': 'Next hold',
-  sas0: 'Hold attitude', sas1: 'Hold prograde', sas2: 'Hold retrograde', sas3: 'Hold the Ring', sas4: 'Hold the port', sas5: 'Hold the deck',
+  sas0: 'Hold attitude', sas1: 'Hold prograde', sas2: 'Hold retrograde', sas3: 'Hold the Ring', sas4: 'Hold the port', sas5: 'Hover; at the Ring, hold the deck',
   orbit: 'To orbit', approach: 'Approach', dock: 'Dock, let go', deck: 'Land on the deck', autoland: 'Autoland',
   takeoff: 'Take off', return: 'Fly home', walk: 'Go aboard, walk',
   full: 'Full throttle', cut: 'Throttle shut',

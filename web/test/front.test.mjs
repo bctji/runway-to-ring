@@ -80,6 +80,7 @@ test('the key a button shows gives the same command, and is in the help', () => 
   for (const [c, key] of Object.entries(KEYS)) {
     if (own[c]) assert.equal(key.toLowerCase(), own[c]);
     else if (c === 'sas-next') for (const n of '123456') assert.deepEqual(press(n), [`sas${n - 1}`]);
+    else if (c === 'hover') assert.deepEqual(press(key), ['sas5']);   // the holds' last key: the hover's wherever the Ring's deck is not (hover-view.js)
     else if (['Shift-C', 'Shift-F', 'Shift-G', 'Shift-T'].includes(key)) assert.deepEqual(press(key.at(-1), { shiftKey: true }), [c]);
     else assert.deepEqual(press(key === 'Space' ? ' ' : key.length === 1 ? key.toLowerCase() : key), [c], key);
     if (c !== 'sas-next') assert.ok(caps.includes(key), `${key} is not in the help`);

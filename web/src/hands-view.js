@@ -7,6 +7,7 @@ import { AUTO } from './core.js';
 import { add, cross, length, scale, sub, unit } from './frames.js';
 import { challenges } from './challenges-view.js';
 import { Chase, HANDS, KEPT, SWITCHED, buffet, handsFor, handsSay, handsStatus, stall, wantedHands } from './hands-hud.js';
+import { LIFTS, hoverLifts, hoverWay } from './hover-hud.js';
 import { ret } from './return-view.js';
 import { wayInBody } from './tv-hud.js';
 
@@ -26,6 +27,7 @@ export const hands = {
     this.was = { free: false, past: '' };
     this.told = false;
     this.chase = new Chase();
+    this.lifted = 0;
     const buttons = document.getElementById('buttons'), beside = document.getElementById('btn-tv') || document.getElementById('btn-sas');
     if (buttons) {
       const style = document.createElement('style');
@@ -76,21 +78,26 @@ export const hands = {
     if (this.button && this.button.getAttribute('aria-pressed') !== lamp) this.button.setAttribute('aria-pressed', lamp);
   },
 
-  // The chase camera's eye carried along with the craft while free hands have it, and while the guard has it from them; and when
-  // they let go, brought back to where the page has it. Then the buffet: the picture shaken against the eye.
+  // The chase camera's eye carried along with the craft while free hands have it, and while the guard has it from them; along the hover's
+  // way while that has it (hover-hud.js), lifted to see the ground it stands over; and when they let go, brought back to where the page has
+  // it. Then the buffet: the picture shaken against the eye.
   pose(ctx, base, { axes, P, up }) {
-    const t = ctx.core.tv, s = ctx.core.s, guard = ctx.core.guard;
-    const mine = s.crashed < 0.5 && Math.round(s.auto) === AUTO.off && (t.free > 0.5 || (Math.round(t.hands) === HANDS.free && t.on < 0.5 && s.onGround < 0.5 && guard && guard.flying > 0.5 && !!this.chase.dir && s.gear < 0.5));
+    const t = ctx.core.tv, s = ctx.core.s, guard = ctx.core.guard, h = ctx.core.hover, hovers = Boolean(h) && h.on > 0.5 && s.crashed < 0.5;
+    const mine = hovers || s.crashed < 0.5 && Math.round(s.auto) === AUTO.off && (t.free > 0.5 || (Math.round(t.hands) === HANDS.free && t.on < 0.5 && s.onGround < 0.5 && guard && guard.flying > 0.5 && !!this.chase.dir && s.gear < 0.5));
     const dt = Math.min(0.25, Math.max(0, s.t - (this.at ?? s.t)));   // by the flight's own time: stopped, the picture stands, and slowed it goes slowly
     this.at = s.t;
     let seen = base;
-    if (ctx.VIEWS[ctx.state.view] !== 'chase' || s.ringRange < 2e5 || s.crashed > 0 || !ctx.state.heading || (Math.round(s.auto) === AUTO.off && t.on > 0.5)) this.chase.clear();
+    if (ctx.VIEWS[ctx.state.view] !== 'chase' || s.ringRange < 2e5 || s.crashed > 0 || !ctx.state.heading || (!hovers && Math.round(s.auto) === AUTO.off && t.on > 0.5)) { this.chase.clear(); this.lifted = 0; }
     else if (mine || this.chase.dir) {
       const w = wayInBody(s.alpha, s.beta), way = add(add(scale(axes.fwd, w[0]), scale(axes.right, w[1])), scale(axes.down, w[2]));
-      this.chase.step(mine ? (s.tas > 25 ? unit(way) : axes.fwd) : ctx.state.heading, mine ? scale(axes.down, -1) : up, up, dt, ctx.state.heading);
-      if (!mine && this.chase.level(ctx.state.heading, up)) this.chase.clear();
+      const to = hovers ? hoverWay(h, up) : mine ? (s.tas > 25 ? unit(way) : axes.fwd) : ctx.state.heading;
+      this.chase.step(to, mine && !hovers ? scale(axes.down, -1) : up, up, dt, ctx.state.heading);
+      this.lifted += ((hovers ? hoverLifts(h) : 0) - this.lifted) * (1 - Math.exp(-dt / 0.9));
+      if (!mine && this.lifted < 0.002 && this.chase.level(ctx.state.heading, up)) { this.chase.clear(); this.lifted = 0; }
       else {
-        seen = this.chase.eye(P, ctx.input.look);
+        const look = ctx.input.look;
+        seen = this.chase.eye(P, { az: look.az, el: look.el + this.lifted, dist: look.dist });
+        seen.target = add(seen.target, scale(up, -LIFTS.down * (this.lifted / LIFTS.most)));
         const high = Math.hypot(seen.eye[0], seen.eye[1], seen.eye[2] + 6371000) - 6371000;
         if (high < 2) seen.eye = add(seen.eye, scale(up, 2 - high));   // never under the ground
       }
