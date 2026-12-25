@@ -17,6 +17,7 @@ import { ASKS, FIELDS, JOB, JOBS, JOB_OUT, JOB_ROWS_OUT, KEPT, MARKS, RADIO, ROW
 import { EVERY, Lap, ahead, keepGhost, keyOf, loadGhost, packed, poseOf, unpacked } from '../src/game-ghost.js';
 import { Radio } from '../src/game-radio.js';
 import { moments, reelOf } from '../src/game-reel.js';
+import { JOB_HOURS, hourOf, jobHour } from '../src/hours.js';
 import { HOVER, HOVER_OUT } from '../src/hover-hud.js';
 import { HELP_PAGES } from '../src/input.js';
 import { RangeLand, mapFrom } from '../src/range-land.js';
@@ -402,6 +403,24 @@ test('Night Shift, three ways: down on the cross, done well; braking later, in a
   assert.ok(idle.t > 150 && idle.t < 300, `${idle.t} s`);
   const crew = await flyJob(c, job, ({ c: core_, s }) => { if (s.t > 1235 && Math.round(s.auto) === AUTO.off) core_.auto(AUTO.autoland); });
   assert.match(saidOf(job, crew.j), /^The crew has it/);
+});
+
+test('Night Shift is flown in the Earth\'s shadow, from the fix until five minutes on; and no other job has an hour that is not its start point\'s', { skip: noCore }, async () => {
+  const c = await core(), job = jobOf('night-shift');
+  assert.deepEqual(Object.keys(JOB_HOURS), ['night-shift']);
+  assert.equal(jobHour('once-round'), null);
+  assert.equal(c.m._oc_scene(SCENE[job.scene]), 1);
+  assert.equal(c.m._oc_sky_set_epoch(jobHour(job.id)), 1);
+  for (let t = 0; t <= 300; t += 60) {
+    c.m._oc_step(t ? 3000 : 0);   // none: the Sun where the new hour has it
+    const s = c.read(), sun = [s.sunE, s.sunN, s.sunU], r = [s.ringE, s.ringN, s.ringU + 6371000], along = r[0] * sun[0] + r[1] * sun[1] + r[2] * sun[2], off = Math.sqrt(r[0] ** 2 + r[1] ** 2 + r[2] ** 2 - along * along);
+    assert.ok(along < -6e6 && off < 6371000 - 3.5e6, `${t} s on: ${(-along / 1000).toFixed(0)} km behind the Earth, ${(off / 1000).toFixed(0)} km from the middle of its shadow`);
+  }
+  // at the core's own hour, which is the start point's, the Sun is on it
+  c.m._oc_sky_set_epoch(hourOf(job.scene));
+  c.m._oc_step(0);
+  const s = c.read(), r = [s.ringE, s.ringN, s.ringU + 6371000];
+  assert.ok(r[0] * s.sunE + r[1] * s.sunN + r[2] * s.sunU > 0, 'the start point\'s own hour is in the shadow too');
 });
 
 test('a ghost: a lap kept twice a second in whole numbers, small enough for the browser, read again as it was; and how far ahead of it one is', () => {

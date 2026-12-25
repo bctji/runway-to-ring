@@ -18,7 +18,7 @@ import { ladderEye } from './game-people.js';
 import { Radio } from './game-radio.js';
 import { EARTH, aside, joined, ownShots, reelCamera, reelOf, scratchFor, setUp } from './game-reel.js';
 import { handsStatus } from './hands-hud.js';
-import { hasHour } from './hours.js';
+import { jobHour } from './hours.js';
 import { hoverStatus } from './hover-hud.js';
 import { coach } from './hud.js';
 import { lastTouch } from './replay.js';
@@ -126,7 +126,7 @@ export const log = {
     if (!job || !scenes.go(ctx, SCENE[job.scene], { fresh })) return;
     this.job = ctx.game.job = job;
     const { core, input, state } = ctx;
-    if (hasHour(job.id)) sky.begin(ctx, job.id);   // its own hour, where its start point's is another (hours.js)
+    if (jobHour(job.id) !== null && !sky.fixed) sky.date(core, jobHour(job.id));   // its own hour, where its start point's is another (hours.js); a date in the address holds for all
     if (Math.round(core.s.auto) !== AUTO.off) core.auto(AUTO.off);   // the runway's start has a crew on it
     Object.assign(input.hands, job.ready || {});
     game.ask(ctx);
