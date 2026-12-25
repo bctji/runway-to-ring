@@ -57,6 +57,7 @@ import { sea } from './sea.js';
 import { sky } from './sky.js';
 import { perf } from './perf.js';
 import { sound } from './sound.js';
+import { storm } from './storm.js';
 import { tour } from './tour.js';
 import { showing } from './tv-show.js';
 import { tv } from './tv-view.js';
@@ -75,5 +76,5 @@ import { walk } from './walk-view.js';
 // the others are for a craft that is on its way. The mountains come after them all, for they keep the eye out of the ground wherever it
 // was put. The score of nerve (game) comes before the log, which begins a job with it on; the log and the challenges come before the start
 // points, whose starting again is another go at them while one is flown; and a job's line stands before anybody's but the guard's. The people come after
-// every part that may have some of its own to draw (folk.js).
-export const FEATURES = [front, tour, guard, jobLine, ringAir, ringView, deckView, sky, dock, opening, hover, tv, hands, showing, ret, walk, map, deck, autoland, boom, replay, challenges, groundMark, game, log, scenes, pads, sea, range, guardSign, fd, airfield, folk, fx, sound, score, perf];
+// every part that may have some of its own to draw (folk.js). The storm's cloud is laid over the finished picture (its over), after the sea and the mountains have theirs.
+export const FEATURES = [front, tour, guard, jobLine, ringAir, ringView, deckView, sky, dock, opening, hover, tv, hands, showing, ret, walk, map, deck, autoland, boom, replay, challenges, groundMark, game, log, scenes, pads, sea, range, storm, guardSign, fd, airfield, folk, fx, sound, score, perf];
