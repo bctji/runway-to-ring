@@ -129,7 +129,7 @@ export function homesOf(place, tract, soft) {
     }
     if (x < x0 + 8 || x > x0 + HALF - 8 || y < y0 + 8 || y > y0 + HALF - 8 || !clearOfMiles(x, y, 24) || taken(x, y, 14)) continue;
     last = w;
-    out.push({ x, y, w: 5.6 + 1.6 * r, d: 5.4 + 2 * k, h: 4.8, turn: -th, tone: r < 0.4 ? [0.13, 0.115, 0.1] : r < 0.75 ? [0.19, 0.165, 0.135] : [0.085, 0.08, 0.078], seed: k });
+    out.push({ x, y, w: 5.6 + 1.6 * r, d: 5.4 + 2 * k, h: rnd(lot, id, 19) < 0.7 ? 3.1 : 5.8, turn: -th, tone: r < 0.4 ? [0.13, 0.115, 0.1] : r < 0.75 ? [0.19, 0.165, 0.135] : [0.085, 0.08, 0.078], seed: k });
   }
   return out;
 }
@@ -195,10 +195,13 @@ const BOX_VERTEX = /* glsl */ `
   varying vec3 vNormal;
   varying vec3 vTone;
   varying vec2 vWall;          // m along the face and up it
+  varying vec3 vFace;          // half the face's length, m; how high its eaves; which face: 1 the front, 2 the back, 0 an end, under nought the roof
   void main() {
     float round_ = distance(stand.xy, uEyeAt.xy), keep = uKeep * (1.0 - smoothstep(0.8, 1.0, round_ / uEyeAt.z));
     float ridge = position.y > 0.75 ? 1.0 : 0.0, eaves = box.z * keep, up = position.y <= 0.0 ? 0.0 : eaves + ridge * box.w * keep;
     vec3 s = vec3(position.x * box.x, up, position.z * box.y);
+    // a pitched roof comes out past its walls by half a metre, and down by what its slope makes of that
+    if (normal.y > 0.1 && box.w > 0.0) { s.x += sign(position.x) * 0.45; if (ridge < 0.5) { s.z += sign(position.z) * 0.5; s.y -= 0.5 * box.w / box.y * keep; } }
     vec2 q = vec2(s.x * stand.z - s.z * stand.w, s.x * stand.w + s.z * stand.z);
     vec3 at = vec3(stand.x + q.x, s.y - dot(stand.xy, stand.xy) / (2.0 * ${RE.toFixed(1)}), -(stand.y - q.y));
     vec3 n = normal;
@@ -208,6 +211,9 @@ const BOX_VERTEX = /* glsl */ `
     vWorld = w.xyz;
     vTone = tone;
     vWall = vec2(abs(normal.x) > 0.5 ? s.z : s.x, normal.y > 0.1 ? -1.0 : s.y);
+    vFace = vec3(abs(normal.x) > 0.5 ? box.y : box.x, box.z, normal.y > 0.1 ? -1.0 : abs(normal.x) > 0.5 ? 0.0 : normal.z > 0.0 ? 1.0 : 2.0);
+    if (normal.y > 0.1) vWall = vec2(s.x, abs(s.z) * sqrt(1.0 + box.w * box.w / (box.y * box.y)));   // along the ridge, and down the slope from it
+    vFace.x = box.w > 0.0 ? vFace.x : -vFace.x;   // a shed's wall, under nought
     gl_Position = keep > 0.004 ? projectionMatrix * viewMatrix * w : vec4(2.0, 2.0, 2.0, 1.0);
   }
 `;
@@ -222,12 +228,44 @@ const BOX_FRAGMENT = /* glsl */ `
   varying vec3 vNormal;
   varying vec3 vTone;
   varying vec2 vWall;
+  varying vec3 vFace;
+  // the share of a pixel w wide that lies within half_ of at
+  float within(float x, float at, float half_, float w) { return clamp((half_ - abs(x - at)) / max(w, 1e-3) + 0.5, 0.0, 1.0); }
   void main() {
-    // brick, siding or stone, by the house; a darker band of windows and doors, where they are big enough to see
-    float kind = fract(vTone.r * 977.0 + vTone.g * 311.0), lod = length(vWorld);
-    vec3 wall = kind < 0.45 ? vec3(0.27, 0.17, 0.125) : kind < 0.75 ? vec3(0.36, 0.33, 0.28) : vec3(0.30, 0.27, 0.225);
-    float pane = step(0.9, vWall.y) * step(vWall.y, 2.3) * step(0.55, fract(vWall.x / 3.3)) * (1.0 - smoothstep(250.0, 600.0, lod));
-    vec3 tone = vWall.y < 0.0 ? vTone * 1.2 : wall * (1.0 - 0.72 * pane);
+    // A house from the street: brick, siding or stone by the house, each its own shade; windows with their frames in every bay, a
+    // door and a garage's in the front, the course it stands on; shingles in rows on the roof. A pixel that holds a whole window has
+    // the wall's and the window's tones by their shares, so from a kilometre the same wall is only a little darker for its glass.
+    float kind = fract(vTone.r * 977.0 + vTone.g * 311.0), own = fract(kind * 37.0 + vFace.y * 0.37 + abs(vFace.x) * 1.3), w = max(fwidth(vWall.x), fwidth(vWall.y));
+    vec3 tone;
+    if (vFace.z < 0.0) {
+      // the roof: courses of shingles down the slope, close to; a darker cap along the ridge; flat roofs as they were
+      float courses = vFace.x > 0.0 ? 0.10 * (within(fract(vWall.y / 0.42), 0.5, 0.42, w / 0.42) - 0.84) * (1.0 - smoothstep(0.1, 0.3, w)) : 0.0;
+      tone = vTone * (1.14 + 0.16 * (own - 0.5) + courses) * (vFace.x > 0.0 ? 1.0 - 0.22 * within(vWall.y, 0.0, 0.22, w) : 1.0);
+    } else if (vFace.x < 0.0) {
+      // a shed's wall: ribbed sheet in one tone, a band of doors along its foot
+      tone = mix(vec3(0.36, 0.35, 0.33), vec3(0.27, 0.26, 0.25), own) * (0.94 + 0.06 * within(fract(vWall.x / 1.2), 0.5, 0.25, w / 1.2) * (1.0 - smoothstep(0.2, 0.6, w)));
+      tone = mix(tone, tone * 0.45, within(vWall.y, 2.0, 1.9, w) * within(fract(vWall.x / 9.0), 0.5, 0.2, w / 9.0));
+    } else {
+      vec3 wall = kind < 0.45 ? mix(vec3(0.27, 0.17, 0.125), vec3(0.20, 0.135, 0.105), own) : kind < 0.75 ? mix(vec3(0.38, 0.36, 0.32), vec3(0.30, 0.31, 0.30), own) : mix(vec3(0.33, 0.29, 0.235), vec3(0.24, 0.215, 0.185), own);
+      float half_ = vFace.x, floors = vFace.y > 4.5 ? 2.0 : 1.0, high = vFace.y / floors, bays = max(2.0, floor(half_ * 2.0 / 3.3)), bay = 2.0 * half_ / bays;
+      float x = vWall.x + half_, n = floor(x / bay), u = x - (n + 0.5) * bay, level = min(floor(vWall.y / high), floors - 1.0), v = vWall.y - level * high;
+      // which bay has the door, and which the garage: in the front only, and on the ground
+      float door = vFace.z == 1.0 && level == 0.0 && n == floor(own * (bays - 1.0)) ? 1.0 : 0.0, garage = vFace.z == 1.0 && level == 0.0 && n == bays - 1.0 && door == 0.0 ? 1.0 : 0.0;
+      float blank = vFace.z == 0.0 ? step(0.45, fract(own * 7.0 + n * 0.37)) : 0.0;   // an end wall has fewer
+      float glass = within(u, 0.0, 0.55, w) * within(v, 1.55, 0.62, w) * (1.0 - door) * (1.0 - garage) * (1.0 - blank) * step(vWall.y, vFace.y);
+      float frame = within(u, 0.0, 0.66, w) * within(v, 1.55, 0.73, w) * (1.0 - door) * (1.0 - garage) * (1.0 - blank) * step(vWall.y, vFace.y);
+      float bars = max(within(u, 0.0, 0.035, w), within(v, 1.55, 0.035, w)) * (1.0 - smoothstep(0.05, 0.14, w));
+      vec3 c = wall;
+      // brick in courses, boards in laps: only close to
+      c *= 1.0 + (kind < 0.45 ? 0.07 * (within(fract(vWall.y / 0.085), 0.5, 0.4, w / 0.085) - 0.8) * (1.0 - smoothstep(0.02, 0.06, w)) : kind < 0.75 ? 0.10 * (within(fract(vWall.y / 0.2), 0.5, 0.44, w / 0.2) - 0.88) * (1.0 - smoothstep(0.05, 0.15, w)) : 0.0);
+      c = mix(c, vec3(0.52, 0.51, 0.48), frame);
+      c = mix(c, mix(vec3(0.035, 0.045, 0.055), vec3(0.50, 0.49, 0.46), bars), glass);
+      c = mix(c, mix(vec3(0.16, 0.05, 0.04), vec3(0.06, 0.09, 0.13), step(0.5, fract(own * 13.0))), door * within(u, 0.0, 0.48, w) * within(v, 1.05, 1.05, w));
+      c = mix(c, vec3(0.46, 0.45, 0.42) * (0.9 + 0.1 * within(fract(v / 0.52), 0.5, 0.45, w / 0.52)), garage * within(u, 0.0, min(1.25, bay * 0.42), w) * within(v, 1.05, 1.05, w));
+      c = mix(c, vec3(0.30, 0.29, 0.27), within(vWall.y, 0.0, 0.22, w));                        // the course it stands on
+      c *= 1.0 - 0.35 * within(vWall.y, vFace.y, 0.3, w) * step(vWall.y, vFace.y + 0.02);       // and the eaves' shade under them
+      tone = c;
+    }
     gl_FragColor = vec4(seenIn(tone * lightOn(normalize(vNormal), 0.0) / 3.14159265, vWorld), 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
