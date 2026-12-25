@@ -5,7 +5,7 @@
 // (rehearsal.mjs); the core's own is held to the same path in autoland-core.test.mjs. MIT.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AL_NO, AL_PH, AL_WO, AUTOLAND, aboutTheDeck, DOT, STEPS, stepOf, autolandCommand, autolandLines, autolandStatus, byHand, engagedText, keepHand, onApproach, padText, phaseLabel, phaseOf, refusedText, wavedText } from '../src/autoland-hud.js';
+import { AL_HOW, AL_NO, AL_PH, AL_WO, AUTOLAND, aboutTheDeck, DOT, STEPS, stepOf, autolandCommand, autolandLines, autolandStatus, byHand, engagedText, keepHand, onApproach, padText, phaseLabel, phaseOf, refusedText, wavedText } from '../src/autoland-hud.js';
 import {
   DECIDE_OUT, EYE, FIX_OUT, GATE, ROUND, SLOPE, approachEye, behindYoke, bridgeOut, cockpitLook, deckNoon, gateCorners, gateList, leftToGo, lensBy, overPad, padAngle, pathHeight, standEye, waysAt, wheelView,
 } from '../src/autoland-math.js';
@@ -470,6 +470,14 @@ test('every refusal says why in words of its own, a phone\'s with its buttons\' 
   assert.match(refusedText(DECK_NO.docked, { touch: true }), /\(DOCK\)/);
   assert.match(refusedText(AL_NO.reserve, { s: { prop: 2100 }, al: { propNeed: 1430 } }), /under 1,500 kg.*It has 2,100 kg and would use 1,430 kg/);
   assert.equal(new Set(Object.values(AL_WO).map(wavedText)).size, Object.keys(AL_WO).length);
+  // refused for where the craft is or how it goes: which rule stands in the way now, and by how much, one thing at a time
+  const hows = Object.values(AL_HOW).filter(Boolean).map((noHow) => refusedText(noHow === AL_HOW.fastOver ? DECK_NO.stop : DECK_NO.riding, { al: { noHow, noBy: 23 } }));
+  assert.equal(new Set(hows).size, hows.length, 'each rule its own words');
+  for (const t of hows) assert.ok(t.length > 25 && t.length < 130 && !/undefined|NaN/.test(t), t);
+  assert.equal(refusedText(DECK_NO.riding, { al: { noHow: AL_HOW.aside, noBy: 23 } }), "Too far to a side of the way in: 30 m nearer the pad's line, and ask again");
+  assert.equal(refusedText(DECK_NO.riding, { al: { noHow: AL_HOW.slow, noBy: 2 } }), 'Too slow for the way in: 5 m/s faster toward the pad, and ask again');
+  assert.match(refusedText(DECK_NO.riding, { al: { noHow: AL_HOW.farOut, noBy: 565 } }), /600 m nearer/);
+  assert.equal(refusedText(DECK_NO.riding, { al: { noHow: 0, noBy: 0 } }), refusedText(DECK_NO.riding), 'no rule named: the reason as it was');
   // refused by the core after all: engagedText says so; taken: what it does first
   assert.equal(engagedText(S, { ...A, refused: AL_NO.reserve }), refusedText(AL_NO.reserve, { s: S, al: A }));
   assert.equal(engagedText({ ...S, auto: AUTO.autoland }, { ...A, phase: AL_PH.transfer }, { opened: true }), 'The Ring is open. Autoland to pad 2: first to the hold point, 24.3 km away');
