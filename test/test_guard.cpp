@@ -31,6 +31,8 @@
 // TEST: hash_covers_the_guard
 // TEST: the_same_twice_and_resumed
 // TEST: a_long_climb_is_not_doubted_away
+// TEST: a_climb_faster_than_it_need_ends_the_look
+// TEST: given_back_it_is_not_taken_with_the_same_step
 
 #include "../core/orbit_core.h"
 #include "../core/orbit_guard.h"
@@ -1064,6 +1066,56 @@ void aLongClimbIsNotDoubtedAway() {
     CHECK(look > 40, "%.1f m", look);
 }
 
+// Nor one that climbs faster than a recovery would: there the recovery lets the climb fall off by itself, and that is its end, not twenty seconds of
+// it. (Until the wing held the craft again the look went on, six kilometres, by when what it does not count on was more than the room it can reckon
+// over steep ground: way out after way out came to nothing, and a craft 280 m over the gorge at 38 degrees up was taken 32 times in one climb. The
+// state is the first of those, its hand rolling the wings level: 2026-12-25.)
+void aClimbFasterThanItNeedEndsTheLook() {
+    inTheRange({2056.0, 10291.4, 999.9, {-173.13, -1.26, 133.36}, {-0.7863, -0.0092, 0.6178}, {-0.6032, 0.2275, -0.7644}, {0.300, -0.001, 0.004}, 14632, 0.13});
+    const double look = oc::guardLook(oc::g);
+    double least = 1e9;
+    for (int i = 0; i < 50 * 4 && !oc::g.crashed; ++i) {
+        oc_controls(0, i < 30 ? -1 : 0, 0, 1, 0, 0, 0, 0, 0);
+        oc_step(1);
+        least = std::fmin(least, oc::norm(oc::g.r) - oc::RE - oc::hillAt(oc::g.r, oc::timeOf(oc::g)));
+    }
+    std::printf("  climbing at 38 degrees and 218 m/s, 280 m over the gorge: a recovery was reckoned to leave %.0f m; in four seconds taken %d times, never nearer the ground than %.0f m\n", look, oc::g.guard.saves, least);
+    CHECK(!oc::g.crashed && least > 200, "%.0f m", least);
+    CHECK(oc::g.guard.saves == 0, "taken %d times", oc::g.guard.saves);
+    CHECK(look > 15, "%.1f m", look);
+}
+
+// The guard has the craft or it has not: it is not given back and taken again in one step. (A recovery's own end and the judgement of a pilot's step
+// are two questions; where the first said yes and the second no, the craft was given back and taken with the same step, a save was counted, and so on,
+// step after step: landings by hand in a wind were taken 91 times in 40, the entry's attack counted 1,241 saves in one flight, and whoever keeps a score
+// by the saves lost it.) Now it is given back only with a step of the pilot's that may stand.
+void givenBackItIsNotTakenWithTheSameStep() {
+    int takes = 0, atOnce = 0, landed = 0, flights = 0;
+    Dice d(73);
+    for (int i = 0; i < 24; ++i, ++flights) {
+        const double sink = d(2.5, 5.5), speed = d(76, 105), flareAt = d(9, 18), slope = d(0.35, 0.6), aim = d(0.5, 1.4), tank = d(1500, 12000);
+        oc_reset(LAT, LON, HDG);
+        oc_scene(OC_SCENE_FINAL);
+        oc_auto(OC_AUTO_OFF);
+        oc_wind((unsigned)(1000 + i), d(0.5, 2));
+        oc::g.prop = tank;
+        oc_guard(1);
+        oc_hands(OC_HANDS_FREE);
+        Hands hand;
+        for (int k = 0; k < 50 * 400 && !oc::g.crashed && !(oc::g.onGround && oc_out()[OC_TAS] < 20); ++k) {
+            const int saves = oc::g.guard.saves, was = oc::g.guard.flying;
+            ordinary(hand, sink, speed, flareAt, slope, aim);
+            oc_step(1);
+            takes += oc::g.guard.saves - saves;
+            atOnce += was && oc::g.guard.saves > saves;
+        }
+        landed += oc::g.onGround && !oc::g.crashed;
+    }
+    std::printf("  %d landings by hand in a wind: %d landed; taken %d times, %d of them in the step they were given back in\n", flights, landed, takes, atOnce);
+    CHECK(landed == flights, "%d of %d", landed, flights);
+    CHECK(atOnce == 0, "%d", atOnce);
+}
+
 struct Test { const char* name; void (*fn)(); };
 const Test tests[] = {
     {"off_changes_nothing", offChangesNothing},
@@ -1093,6 +1145,8 @@ const Test tests[] = {
     {"hash_covers_the_guard", hashCoversTheGuard},
     {"the_same_twice_and_resumed", theSameTwiceAndResumed},
     {"a_long_climb_is_not_doubted_away", aLongClimbIsNotDoubtedAway},
+    {"a_climb_faster_than_it_need_ends_the_look", aClimbFasterThanItNeedEndsTheLook},
+    {"given_back_it_is_not_taken_with_the_same_step", givenBackItIsNotTakenWithTheSameStep},
 };
 
 }   // namespace
