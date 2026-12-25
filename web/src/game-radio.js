@@ -30,7 +30,7 @@ export class Radio {
         const nth = q.must === undefined ? -1 : this.count++;
         this.say(q.said || (nth >= 0 && job.count ? job.count[nth] : ''), t);
       }
-      if (is === 0) for (const [at, words] of q.during || []) if (got[i] >= at && got[i] < at + (q.ask === 'aboard' ? 1 : 3)) this.say(words, t);   // while it is held, or as they come in
+      if (is === 0) for (const [at, words] of q.during || []) if (got[i] >= at && got[i] < at + (q.ask === 'hold' ? 3 : 1)) this.say(words, t);   // while it is held, or as they come in, or go
       this.stood[i] = is;
     });
     const limit = job.wave ? { within: job.wave } : job.asks.find((q) => q.keep && q.ask === 'time') || job.asks.find((q) => q.kept && q.ask === 'time');   // the great wave is what time there is, where there is one

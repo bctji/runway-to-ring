@@ -85,3 +85,12 @@ export function waveEyeOf(P, up, shore, { climbed = 0, rise = 0 } = {}) {
   const level = unit(sub(shore, scale(up, dot(shore, up)))), side = cross(level, up), high = WAVE_EYE.over - WAVE_EYE.under * Math.max(0, climbed) * (1 - rise);
   return { eye: add(P, add(scale(level, WAVE_EYE.back), add(scale(side, WAVE_EYE.aside), scale(up, high)))), target: add(P, add(scale(level, -WAVE_EYE.ahead), add(scale(side, -WAVE_EYE.across), scale(up, high + WAVE_EYE.lift)))), up };
 }
+
+// The eye while the bells are turned to a stone: beyond the craft from it, a little aside and above, looking at the stone over the craft, so that one sees what the drive
+// does to it; from behind the tail, where the chase stands, the stone would be behind the eye. So far beyond, aside and above, m; nearer than `from` m, and s to go there.
+export const STONE_EYE = { back: 30, aside: 10, over: 5, from: 500, turns: 1.6 };
+/** That eye: P the craft, stone the stone's middle, up there, all in the site's axes. */
+export function stoneEyeOf(P, stone, up) {
+  const away = unit(sub(P, stone)), side = unit(cross(away, up)), over = cross(side, away);
+  return { eye: add(P, add(scale(away, STONE_EYE.back), add(scale(side, STONE_EYE.aside), scale(over, STONE_EYE.over)))), target: stone, up: over };
+}
