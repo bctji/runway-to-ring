@@ -37,6 +37,7 @@ enum class Call : int {
     Guard,          // oc_guard: 1 on, 0 off
     Hands,          // oc_hands: OC_HANDS_*, what a person's stick asks for
     Begin,          // oc_begin: a flight from anywhere: latitude, longitude, heading, height, speed, propellant (Flight.h, Place)
+    DirectorGoal,   // oc_fd_goal: OC_FD_GOAL_*, what the person flying means to reach
     Count
 };
 
