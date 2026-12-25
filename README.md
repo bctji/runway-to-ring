@@ -2381,6 +2381,9 @@ long and a simpler ceiling, and is slower than this machine by its own measure:
 | the way down to the open deck, aboard | – | 192 | 127 |
 | the hover over it, aboard; the chase view | – | 188; 195 | 117; 125 |
 | landed there, the drive stopped | – | 149 | 66 |
+| a climb at half throttle; down a street; through the gorge; the chase view | 81 | 61; 65; 68 | 53; 62; 61 |
+| through the gorge, aboard, and the same with no mountains about | 80 | 60; 51 | 57; 47 |
+| the great wave, the drive stopped | – | 63 | 54 |
 | the roofed band; its lobby; a lift | 217; 224; 119 | 170; 147; 61 | 87; 59; 56 |
 | walking the open band | – | 159 | 65 |
 
