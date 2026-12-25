@@ -52,8 +52,10 @@ const double SINK = 4, SINK_CORE = 6, SINK_OUT = 6000, SINK_TOP = 5500;         
 const double SHEATH = 2, SHEATH_IN = 5000, SHEATH_WIDE = 1000;                  // m/s down; m inside Rm; its half width
 const int BANDS = 3;
 const double BAND_TAN = 0.3057;                           // tan 17 degrees: how a band crosses the circles
-const double BAND_WIDE = 7000, BAND_FROM = 12000, BAND_TO = 200000;   // m: half width; outside Rm from here; to here from the middle
+const double BAND_WIDE = 7000, BAND_FROM = 22000, BAND_TO = 200000;   // m: half width; outside Rm from here; to here from the middle
+const double MOAT_IN = 4000, MOAT_OUT = 14000;             // m outside the wall's cloud: between the wall and the first of the bands the air is clear from the sea to the canopy, to here and from here
 const double BAND_RATE = 2 * PI / 10800;                  // rad/s: the bands go round in three hours
+const double CANOPY_WHOLE = 70000, CANOPY_ARM = 2.2;       // m: the canopy is whole to here from the middle; beyond, it lies along the bands, so many times as wide as they
 const double BAND_WIND = 0.08, BAND_LIFT = 3;             // more wind in a band; m/s: its cells
 const double CORE_RATE = 0.7 * VMAX / OC_STORM_RMAX_M;    // rad/s: the cores go round with most of the wind
 const double GUST = 0.04, GUST_BAND = 0.04, GUST_WALL = 0.08;   // of the wind there: anywhere, more in a band, more in the wall
@@ -198,14 +200,14 @@ double byHeight(double h, double inner) {
 }
 
 // How far inside a band of rain a place is, 0..1: the bands are spirals that come in anticlockwise, r = r0 exp(-BAND_TAN (th - th0)).
-double bandAt(const Made& M, double r, double th, double t) {
+double bandAt(const Made& M, double r, double th, double t, double wide = BAND_WIDE) {
     const double rm = OC_STORM_RMAX_M;
     const double reach = smooth(rm + BAND_FROM, rm + BAND_FROM + 10000, r) * (1 - smooth(BAND_TO - 30000, BAND_TO, r));
     if (reach <= 0) return 0;
     const double on = th + std::log(r / rm) / BAND_TAN - M.bandTurn - BAND_RATE * t;   // nought on the first band
     const double turn = 2 * PI / BANDS, off = on - turn * std::floor(on / turn + 0.5);  // rad from the nearest
     const double across = r * off * BAND_TAN / std::sqrt(1 + BAND_TAN * BAND_TAN);      // m square to it
-    const double q = across / BAND_WIDE;
+    const double q = across / wide;
     return reach * std::exp(-q * q);
 }
 
@@ -268,11 +270,14 @@ At field(const StormState& st, double x, double y, double h, double t) {
     // what falls and what hides
     const double wet = 1 - smooth(4500, 6000, h), dry = smooth(ri, ri + 2000, r);
     const double qr = (r - (rm + 3000)) / 5000;
-    o.rain = wet * dry * fade * (60 * std::exp(-qr * qr) + 25 * band + 3 * (1 - smooth(120000, 180000, r)));
+    const double past = smooth(ro + MOAT_IN, ro + MOAT_OUT, r);   // past the moat
+    o.rain = wet * dry * fade * (60 * std::exp(-qr * qr) + 25 * band + 3 * past * (1 - smooth(120000, 180000, r)));
     const double wall = smooth(ri - 600, ri + 600, r) * (1 - smooth(ro - 2500, ro + 2500, r)) * (1 - smooth(TOP - 1500, TOP, h)) * smooth(150, 500, h);
     const double banded = band * smooth(400, 900, h) * (1 - smooth(9000, 11000, h));
-    const double deck = 0.3 * smooth(ri, ri + 3000, r) * (1 - smooth(140000, 190000, r)) * smooth(1500, 2200, h) * (1 - smooth(6000, 7500, h));
-    const double canopy = smooth(ri, ri + 3000, r) * (1 - smooth(220000, 255000, r)) * smooth(11000, 12000, h) * (1 - smooth(14000, 15000, h));
+    // the grey between the bands near the middle; and over it all the canopy, whole to CANOPY_WHOLE and along the bands from there out
+    const double deck = 0.3 * past * (1 - smooth(90000, 130000, r)) * smooth(1500, 2200, h) * (1 - smooth(6000, 7500, h));
+    const double arms = std::fmax(1 - smooth(CANOPY_WHOLE, CANOPY_WHOLE + 40000, r), bandAt(M, r, th, t, CANOPY_ARM * BAND_WIDE));
+    const double canopy = smooth(ri, ri + 3000, r) * (1 - smooth(220000, 255000, r)) * smooth(11000, 12000, h) * (1 - smooth(14000, 15000, h)) * arms;
     o.cloud = std::fmax(std::fmax(wall, banded), std::fmax(deck, canopy));
     return o;
 }
@@ -392,7 +397,7 @@ void stormWriteOut(const State& s) {
     const double t = timeOf(s);
     const Made& M = madeOf(st.seed);
     const double sh[OC_STORM_SHAPE_COUNT] = {RMAX0, LEAN, VMAX, N_IN, A_OUT, X1, X2, OC_STORM_FULL_M, OC_STORM_END_M, TOP, WALL_IN, WALL_WIDE, WALL_FLARE, (double)BANDS, BAND_TAN, BAND_WIDE,
-                                             OC_STORM_RMAX_M + BAND_FROM, BAND_TO, M.bandTurn + BAND_RATE * t, BAND_RATE, (double)st.seed};
+                                             OC_STORM_RMAX_M + BAND_FROM, BAND_TO, M.bandTurn + BAND_RATE * t, BAND_RATE, (double)st.seed, CANOPY_WHOLE, CANOPY_ARM, MOAT_IN, MOAT_OUT};
     std::memcpy(shape, sh, sizeof shape);
     if (!st.on || !thisEarth()) return;
     out[OC_STORM_ON] = 1;

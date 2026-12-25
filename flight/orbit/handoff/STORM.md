@@ -57,12 +57,14 @@ One storm, always there on this Earth's Gulf (a host's own Earth has none, as it
 | the wind's end | whole to 200 km from the middle, none from 260 km | chosen, and not nature's (a real one blows a gale for 300 km): the platform, the great wave and the shore keep their own air, with 40 km to spare |
 | the eye | clear to 18 km at the sea, to 29 km at 14 km up | the calm (under 15 m/s) is the inner 6 km |
 | the wall's cloud | from 18 to 34 km at the sea, leaning out 0.8 km for each km of height, its top at 15 km | |
-| the wall's lift | 5 m/s round the ring at its most, 9 km up; cores to +20 m/s | cores: some 4 km across, carried round with the wind, made from the seed |
+| the wall's lift | 5.2 m/s round the ring at its most, 9 km up (4 everywhere, and cores to +20 m/s on a tenth of the ring) | cores: some 4 km across, carried round with the wind once in an hour, made from the seed |
 | the sinking beside it | to -4 m/s under the rain on the outer side, below 5 km; cores to -10; -2 m/s in a sheath 2 km thick on the eye's side | |
 | inflow | 22° at the sea, none from 1.5 km up, none inside the eye | |
 | by height | the factor on the wind: 0.90 at 10 m (0.80 outside the wall), 1.20 at 500 m, 1 at 3 km, 0.85 at 8 km, 0.5 at 12 km, none from 17 km | the outflow at the top is left out |
-| bands | three, logarithmic spirals crossing the circles at 17°, each 14 km wide, from the wall to 200 km | wind +8 %, lift in cells of 3 m/s, rain 25 mm/h |
-| gusts | a standing deviation of 6 % of the wind there, to 12 % in a band and 16 % in the wall | 4.5 m/s in the bands at 50 km, some 10 m/s in the wall: shaken, not broken |
+| bands | three, logarithmic spirals crossing the circles at 17°, each 14 km wide, from 46 km out to 200 km | wind +8 %, lift in cells of 3 m/s, rain 25 mm/h |
+| the moat | from the wall's cloud to the first of the bands, some 10 km | clear air from the sea to the canopy, as a strong storm has: so the wall can be seen standing before one is in it |
+| the canopy | 11 to 15 km up; whole to 70 km from the middle, and beyond along the bands, 2.2 times as wide as they | so that from above it is a disc with arms and not a plate |
+| gusts | a standard deviation of 4 % of the wind there, 8 % in a band, 12 % in the wall | measured: 1.2 m/s between the bands 110 km out, 5 to 6 m/s in the wall. First tried at 6, 12 and 16 %: single gusts of 20 m/s, which is a wreck's worth of load at 250 m/s |
 | pressure at the middle | 925 hPa | told by the probe; the air's density in the core does not know of it |
 
 **Where, and why there.** The solid sea moves whole within 300 km of the platform and is gone at 450 (`core/sea.cpp`); the shore's island is on the landward side. So the storm stands on the seaward
@@ -121,3 +123,16 @@ the eye's slow sinking (centimetres a second); the storm's change with time (it 
 Branch `lane/storm`, begun from the line at 33fbd1bb on 2026-12-25. In order: this file; the wind in the core; the storm seen; the job. Where it stands is added below at each hand-back.
 
 - *06:50Z.* This file. Nothing built yet.
+- *08:10Z.* **The wind in the core** (`core/storm.cpp`, `orbit_storm.h`, `storm_state.h`, `test/test_storm.cpp`; start point 15, `?scene=storm`).
+  - What is so: sixteen tests, natively and as WebAssembly; each of twenty-two deliberate breakages of `storm.cpp` turns at least one of them red. `orbit_run` ends 7b2cae00 and
+    `orbit_fingerprint` prints what it printed. Let alone from the start point the craft is carried by the wind to within 6 % (1.91 km east and 1.76 south in a minute), goes through
+    the wall into the eye by itself in 220 s between 0.37 and 1.97 g, and the guard never takes it.
+  - Where the air's push is reckoned (`orbit_core.cpp`, `return.cpp`) the question is now `airMoves`; `hover.cpp`'s copies keep the storm's air as they kept the wind's (`airStays`).
+  - **The storm's card is off the menu** (`scenes-cards.js`, `OFF_MENU`): the menu has twelve keys and twelve cards. It is whole, with its picture; whoever owns the menu says which gives way.
+  - **The guard in the storm** (`attack.cpp` and `falsetakes.cpp` of `.lane/integration`, each with one addition that begins every flight in the storm; the copies are not in the tree):
+    free hands, from number 30000, 50 s a kind, 26, 8 and 60 km from the middle. `fast` 489 flights, `player` 258, `nocrew` 240, `held` 187, `worst` 3, `worstgear` 4: none wrecked,
+    none under the sea. `dives` 142 flights, 17 wrecked, **every one with the tank dry**; the same numbers (30013, 30033, 30039, 30048, 30059, 30069) are wrecked there with the storm
+    taken away, and none of 51 over Dallas: it is the sea, which bears no wheels, and not the wind. Made-up decent hands straight through it at 3,000, 1,200, 400, 150 and 60 m, across
+    it, and round the wall with the wind and against it at 300 and 1,500 m: **not one take**. The probe's run at 100 m and 90 m/s: ten takes, each true (that hand by itself touches
+    the water). Nothing to mend was found; nothing of `guard.cpp` was touched.
+  - Not done: the storm's wind in `oc_wind_out` (the page's wind readouts know only the set wind; the storm's are `oc_storm_out`); a count of how often the field is worked out.

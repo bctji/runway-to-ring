@@ -319,7 +319,7 @@ void theSameEverywhereItIsBuilt() {
     fresh();
     // places all through it, at a time: what every build must give, to what a cosine may differ by
     const double want[][4] = {
-        {-16.359534, 59.392748, -5.117238, 55.376624},
+        {-16.359534, 59.392748, -5.117238, 52.376624},
         {-7.821155, -36.019698, 2.592212, 27.305220},
         {-33.138799, 1.644305, -0.191674, 3.000402},
         {0.856478, -19.047682, 0.146741, 0.000000},

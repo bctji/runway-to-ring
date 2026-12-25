@@ -80,6 +80,10 @@ enum {
     OC_STORM_SHAPE_BAND_TURN,   /* rad: how far round the bands are now, anticlockwise from east */
     OC_STORM_SHAPE_BAND_RATE,   /* rad/s */
     OC_STORM_SHAPE_SEED,
+    OC_STORM_SHAPE_CANOPY_WHOLE, /* m: the canopy is whole to here from the middle */
+    OC_STORM_SHAPE_CANOPY_ARM,   /* and beyond lies along the bands, so many times as wide as they */
+    OC_STORM_SHAPE_MOAT_IN,      /* m outside the wall's cloud: clear air from the sea to the canopy to here */
+    OC_STORM_SHAPE_MOAT_OUT,     /* and the grey and its rain whole from here */
     OC_STORM_SHAPE_COUNT
 };
 
