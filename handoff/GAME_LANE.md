@@ -40,7 +40,7 @@ the deck still 100 degrees off the nose; W held then flies past it at 40 m/s, ne
   the 93 m derrick between the craft and the deck (the stranger's NO NEARER at 92 m). Nothing said which way the deck was. Nothing taught the ring: W let go over the deck stands 200 m past it.
   The guard had no part in it.
 - **Chosen.** The start, the run-in and the hover are as they were. Once the hover holds, the page's foot turns the nose to the deck and keeps it there (`noseHand`: until the pilot's own is on
-  the pedals, or within 120 m); the line names one key at a time by the ring (`standOf`, `STAND_LINES`); the eye goes to a side and up so that the ring is seen (`standEyeOf`). Flying there
+  the pedals, or within 120 m); the line names one key at a time by the ring (`standOf`, `STAND_LINES`); the eye is lifted behind the craft so that the ring is seen before it (from a side it was clearer of the hull, and W went aslant) (`standEyeOf`). Flying there
   is the pilot's, and the marks are what they were.
 - **Tried and dropped.** A start nearer and slower: a new start point in the core, and a hundred seconds of waiting for the wave, whose hour the job's tests hold. A ring before the key showing
   where the stop would end: a twenty-second flight on a copy several times a second. The craft flown over the deck for the pilot: nothing left of the hover to learn. "6 once you are past it",
@@ -51,6 +51,17 @@ the deck still 100 degrees off the nose; W held then flies past it at 40 m/s, ne
 - **Small ones.** A thing one may counts from a stage of its own (`once`; `core/job.cpp`, `early`); an arrow at the picture's edge is kept off the readouts, the top line and the radio
   (`hud.js`, `clearOfPanels`); HEIGHT among the readouts is the hover's measure while the hover has the craft (92 beside 102 were the centre of mass over the still sea and the wheels over a
   sea drawn down before the wave); what is seen again of a craft that stood in the air is seen from behind its wing and above, not from under its way (`game-reel.js`, `STANDS`).
+- **More small ones.** A job or a start point the address names and the page does not know (`?job=milk-run`) was said as the page started and gone before a picture was seen: it is said
+  for six seconds of the flight from the first picture (`notice`, `game-log.js`). Lost with some aboard, the last word is not that all nine are in the boat (`goneWith`). On the deck the eye
+  stays lifted (the chase's, behind a craft that came from the shore, is behind the quarters' roof). The eye that sees the wave come stood 3 m from the quarters' corner, the wall in a third of
+  the picture and the craft behind its edge: now 34 m shoreward, 56 aside and 14 over, looking 36 degrees across the wave's way (`WAVE_EYE`).
+- **Found by flying the last build on the page, and mended.** A craft that came from the shore and stood 10 m shoreward of the deck's middle went down to 12 m and no lower (its tail at the
+  quarters' wall), and the line said "down" until the lifeboat went: the mark is 6 m seaward of the middle now, "over it" is 9 m and the ring "on it" 7, and stopped by something over the mark the
+  line names the key toward it. A hand with no lag at all waited for ever where the ring was on the mark and the craft, a little off its ring, was not yet over it: over is wider than on. One
+  who held = as told was 480 m up at the crest and saw nothing of it: the line says 120 m over the deck is enough. The test's older "stranger" set down by the deck's middle and was stopped
+  by the same wall once its nose pointed the new way: it makes for the mark.
+- **Phone.** The job's thumb lines stand in one row of a phone on its side (64 letters with the wave's time); what the radio says stood across the readouts there, and stands beside them.
+  The picture itself is crowded there by the buttons, which is the page's.
 - **Not mended.** The platform in the Sun's glare at the start: the Sun stands some 14 degrees right of the course and 10 up at that hour, its glitter beside the platform; another hour does not
   take it out of the picture before noon, and the wave's light is tuned to this one. A beacon on the derrick, or the flare lit, would find it (the sea's lane). The line's "= up, and over it"
   comes and goes each second while the craft climbs past what stopped it.

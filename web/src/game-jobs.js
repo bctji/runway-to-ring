@@ -52,7 +52,8 @@ export function rowOf(q, where) {
   for (const [k, of] of [['thumb', 'line'], ['hoverThumb', 'hover'], ['closeThumb', 'closeLine']]) if (q[k] !== undefined && !(q[of] && typeof q[k] === 'string' && q[k] && !namesKey(q[k]))) throw wrong(`${k}: the ${of} for a touch screen, which has no keys to name`);
   if (q.hover !== undefined && !(way[0] === 'must' && typeof q.hover === 'string' && q.hover)) throw wrong('hover: the line to fly it by once the hover holds the craft');
   if (q.close !== undefined && !(q.hover && q.at && q.close > 0 && q.closeLine)) throw wrong('close: m from its place within which, flying at it or past it, it is too late to ask for the hover, with a line that says so (closeLine)');
-  const known = new Set(['ask', 'line', 'missed', 'words', 'mark', 'at', 'lost', 'tell', 'said', 'until', 'during', 'doing', 'hover', 'thumb', 'hoverThumb', 'air', 'close', 'closeLine', 'closeThumb', 'once', ...WAYS, ...ASKS[q.ask]]);
+  if (q.enough !== undefined && !(way[0] === 'must' && q.ask === 'crest' && q.enough > 0 && q.enoughLine && !namesKey(q.enoughLine))) throw wrong('enough: m over the deck from which the craft is high enough for the crest, with a line that says so and names no key (enoughLine)');
+  const known = new Set(['ask', 'line', 'missed', 'words', 'mark', 'at', 'lost', 'tell', 'said', 'until', 'during', 'doing', 'hover', 'thumb', 'hoverThumb', 'air', 'close', 'closeLine', 'closeThumb', 'once', 'enough', 'enoughLine', ...WAYS, ...ASKS[q.ask]]);
   for (const k of Object.keys(q)) if (!known.has(k)) throw wrong(`"${q.ask}" has no "${k}"`);
   if (!q.words) throw wrong('no words for it');
   if (way[0] === 'must' && !q.line) throw wrong('no line to fly it by');
@@ -60,7 +61,7 @@ export function rowOf(q, where) {
   return [Object.keys(ASKS).indexOf(q.ask) + 1, WAYS.indexOf(way[0]), typeof q.must === 'number' ? q.must : q.until ?? q.once ?? 0, ...numbers, ...Array(6 - numbers.length).fill(0)];
 }
 
-const KNOWN = new Set(['id', 'no', 'name', 'where', 'minutes', 'scene', 'ready', 'art', 'text', 'keys', 'touch', 'asks', 'count', 'left', 'after', 'done', 'gone', 'wave', 'people', 'eye', 'ghost', 'dark', 'stones', 'view', 'nerve', 'firstLap']);
+const KNOWN = new Set(['id', 'no', 'name', 'where', 'minutes', 'scene', 'ready', 'art', 'text', 'keys', 'touch', 'asks', 'count', 'left', 'after', 'done', 'gone', 'goneWith', 'wave', 'people', 'eye', 'ghost', 'dark', 'stones', 'view', 'nerve', 'firstLap']);
 export function readLog(log) {
   const seen = new Set();
   return log.jobs.map((job) => {
@@ -79,6 +80,7 @@ export function readLog(log) {
     if (!(job.done && job.done.length === 3)) throw new Error(`jobs.json, ${where}: three last words, one for each mark`);
     if (job.count && job.count.length !== rows.filter((r) => r[1] === 0).length) throw new Error(`jobs.json, ${where}: ${job.count.length} words for the things to do, and not one for each`);
     if (job.left && !job.wave && !job.asks.some((q) => q.ask === 'time')) throw new Error(`jobs.json, ${where}: words for the time left, and no time to be left`);
+    if (job.goneWith !== undefined && !(job.gone && typeof job.goneWith === 'string' && job.goneWith.includes('%') && job.asks.some((q) => q.ask === 'aboard'))) throw new Error(`jobs.json, ${where}: goneWith: the last words of a job lost with some aboard, % being how many, beside those for none (gone)`);
     if (job.wave !== undefined && !(job.scene === 'gulf' && job.wave >= 30 && job.wave <= 3600)) throw new Error(`jobs.json, ${where}: the great wave is the Gulf's, and takes from 30 s to an hour`);
     if (job.stones !== undefined) {
       const k = job.stones;
@@ -157,10 +159,11 @@ export function gotWords(q, got, ret = null) {
 // from where it was asked for and with the nose any way round (README, "The hover"); a newcomer was left there twice, and stopped playing. So once it holds, the
 // page turns the nose to the place by the pedals, and keeps it there (noseHand), until the pilot's own foot is on them or the craft is nearly there: the place
 // is ahead and in the picture, and forward is toward it. Flying there stays the pilot's.
-// on: m, level, from the place's middle: the ring that near is on it, and a craft that near stands over it; slow: m/s, and no faster; turned: degrees off the
+// on: m, level, from the place's middle: the ring that near is on it; over: and a craft that near stands over it, which is a little more, for the craft stands a
+// little off its ring and would else wait for ever at the edge of it; slow: m/s, and no faster; turned: degrees off the
 // nose within which forward is toward it; eases: m, level: nearer than this the nose is left alone, for the bearing swings as one passes over;
 // leads: s: the ring is called on it so long before it is, by how fast it goes, for a hand lets go that much after it is told to.
-export const STAND = { on: 12, slow: 3, turned: 30, eases: 120, leads: 1 };
+export const STAND = { on: 7, over: 9, slow: 3, turned: 30, eases: 120, leads: 1 };
 // What is to be done next on the way to a stand over the place `at` (site frame, m), or null where the hover has not the craft in the air. H: the hover's
 // readouts; P: the craft, site frame. is: 'stops' while it comes to a stand by itself; then 'over' (it stands over the place), 'blocked' (something solid has
 // held it back), 'left' and 'right' (the place lies so far off the nose), 'on' (the ring is on it: let go), 'short' and 'past' (the ring is, along the
@@ -171,7 +174,9 @@ export function standOf(at, H, P, lat = START.lat) {
   if (phase < HOVER.hold) return { is: 'stops', far: Infinity, off: 0 };
   const up = unit([P[0], P[1], P[2] + RE]), nose = headed(H, up, lat), right = cross(nose, up), to = sub(at, P), ring = sub(at, [H.spotE, H.spotN, H.spotU]);
   const ahead = dot(to, nose), aside = dot(to, right), far = Math.hypot(ahead, aside), off = (Math.atan2(aside, ahead) * 180) / Math.PI, a = dot(ring, nose), b = dot(ring, right);
-  const is = far < STAND.on && going(H) < STAND.slow ? 'over' : H.near > 0.5 ? 'blocked' : far > STAND.eases && Math.abs(off) > STAND.turned ? (off < 0 ? 'left' : 'right')
+  // over it, and something solid has stopped it going down (a wall beside the place that its tail would touch): the way to the place's middle, which is where it can
+  if (far < STAND.over && going(H) < STAND.slow && H.near > 0.5 && far > 1) return { is: Math.abs(ahead) >= Math.abs(aside) ? (ahead > 0 ? 'short' : 'past') : aside < 0 ? 'leftward' : 'rightward', far, off };
+  const is = far < STAND.over && going(H) < STAND.slow ? 'over' : H.near > 0.5 ? 'blocked' : far > STAND.eases && Math.abs(off) > STAND.turned ? (off < 0 ? 'left' : 'right')
     : Math.hypot(a, b) < STAND.on || (Math.abs(b) < STAND.on && a > 0 && a < STAND.on + STAND.leads * H.forward) ? 'on' : Math.abs(a) >= Math.abs(b) ? (a > 0 ? 'short' : 'past') : b < 0 ? 'leftward' : 'rightward';
   return { is, far, off };
 }
@@ -190,19 +195,19 @@ export function noseHand(stand, asked, m) {
   const off = stand.off, rate = Math.min(30, Math.sqrt(20 * Math.abs(off)));
   return Math.abs(off) < 0.6 ? 0 : (Math.sign(off) * rate) / 30;
 }
-// The line for each of those: with keys, and for a thumb. %: the place's name.
+// The line for each of those: with keys, and for a thumb, which is short enough to stand in one row of a phone held on its side with the time left after it. %: the place's name.
 export const STAND_LINES = {
-  stops: ['Hands off: it stops by itself, and turns to %', 'Hands off: it stops by itself, and turns to %'],
+  stops: ['Hands off: it stops by itself, and turns to %', 'Hands off: it stops and turns to %'],
   turns: ['Hands off: it turns its nose to %', 'Hands off: it turns its nose to %'],
-  left: ['% is to your left: Q turns the nose to it', '% is to your left: turn the nose to it'],
-  right: ['% is to your right: E turns the nose to it', '% is to your right: turn the nose to it'],
+  left: ['% is to your left: Q turns the nose to it', '% is to your left: turn to it'],
+  right: ['% is to your right: E turns the nose to it', '% is to your right: turn to it'],
   behind: ['% is behind you: Q or E turns the nose', '% is behind you: turn the nose round'],
-  short: ['W to %: let go when the ring is on it', 'Stick forward to %: let go when the ring is on it'],
+  short: ['W to %: let go when the ring is on it', 'Stick forward until the ring is on %'],
   past: ['S: back, the ring is past %', 'Stick back: the ring is past %'],
   leftward: ['A: left, the ring is beside %', 'Stick left: the ring is beside %'],
   rightward: ['D: right, the ring is beside %', 'Stick right: the ring is beside %'],
-  on: ['Hands off: it comes to a stand over %', 'Hands off: it comes to a stand over %'],
-  blocked: ['Something stands in the way: = up, and over it', 'Something stands in the way: THR up, and over it'],
+  on: ['Hands off: it comes to a stand over %', 'Hands off: it stops over %'],
+  blocked: ['Something stands in the way: = up, and over it', 'Something is in the way: THR up, over it'],
 };
 const standLine = (stand, own, mark, touch) => {
   const is = (stand.is === 'left' || stand.is === 'right') && !own ? 'turns' : (stand.is === 'left' || stand.is === 'right') && Math.abs(stand.off) > 120 ? 'behind' : stand.is, line = STAND_LINES[is][touch ? 1 : 0].replace('%', mark);
@@ -212,17 +217,18 @@ const standLine = (stand, own, mark, touch) => {
 // The line to fly by now: what comes next, how many of its kind are left, and the time where it runs out; and with all of it done, that it is. people: the job's, as they run; coming: the platform's
 // are, so long; eta: s until the great wave is there; hover: the hover holds the craft, or has set it down, and a thing to do that has a line for that has that one;
 // stand: on the way to a stand over the place it is to go to (standOf), and own: with the pilot's own foot on the pedals (noseHand); far: m to that place, and past: it lies behind
+// above: m the wheels are over the deck it left, for a crest that says how high is enough (enough);
 // the nose, for a thing to do that says how near the hover may still be asked for (close: nearer, or past it and within CLOSE_BY, it is too late); air: the wheels have left the ground, for a taking
 // off, whose line would else go on asking for it until the craft is as high as it asks; touch: a touch screen, which has the line that names no key.
 const CLOSE_BY = 3000;   // m: farther off than this, one that has flown past is coming round again
-export function lineOf(job, j, rows, { people = peopleOf(job), coming = 0, eta = 0, hover = false, stand = null, own = false, far = Infinity, past = false, air = false, touch = false } = {}) {
+export function lineOf(job, j, rows, { people = peopleOf(job), coming = 0, eta = 0, hover = false, stand = null, own = false, far = Infinity, past = false, above = 0, air = false, touch = false } = {}) {
   const next = Math.round(j.next);
   if (j.settled > 0) return `That is the job, in ${clock(j.t)}. Finish what you are at`;
   if (!(next > 0)) return '';
   const q = job.asks[next - 1], stage = job.asks.map((x, i) => [x, i]).filter(([x]) => x.must === q.must);
   const left = stage.filter(([, i]) => Math.round(rows[`stands${i}`]) === 0).length, limit = job.asks.find((x) => x.keep && x.ask === 'time' && !(x.until <= j.stage));
   const held = q.ask === 'hold' ? rows[`got${next - 1}`] : 0, way = stand && q.at && q.mark && q.hover && stand.is !== 'over' ? standLine(stand, own, q.mark, touch) : '';
-  const words = [(held > 0 || coming > 0) && q.doing ? q.doing : way || (hover && q.hover ? (touch && q.hoverThumb) || q.hover : air && q.air ? q.air : q.close && !stand && (far < q.close || (past && far < CLOSE_BY)) ? (touch && q.closeThumb) || q.closeLine : (touch && q.thumb) || q.line)];
+  const words = [(held > 0 || coming > 0) && q.doing ? q.doing : way || (q.enough && above >= q.enough ? q.enoughLine : hover && q.hover ? (touch && q.hoverThumb) || q.hover : air && q.air ? q.air : q.close && !stand && (far < q.close || (past && far < CLOSE_BY)) ? (touch && q.closeThumb) || q.closeLine : (touch && q.thumb) || q.line)];
   if (stage.length > 1) words.push(`${stage.length - left} of ${stage.length}`);
   if (held > 0) words.push(people ? `${people.aboard(held)} of ${job.people.many} aboard` : `${Math.ceil(q.secs - held)} s more`);
   if (q.ask === 'stones' && job.stones) words.push(`${Math.round(rows[`got${next - 1}`])} of ${job.stones.many}`);

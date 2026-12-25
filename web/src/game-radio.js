@@ -8,6 +8,7 @@ const PATIENT = 20;                 // s between two words on the guard
 
 export const lasts = (words) => Math.max(LEAST, words.length * READS);
 
+const MANY = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
 export class Radio {
   // job: a job of readLog's; common: the log's own words, for any of them; tries: how often the guard has been spoken of before, so that it finds another
   constructor(job, common, tries = 0) {
@@ -46,5 +47,11 @@ export class Radio {
   }
 
   // The last word, for the card at the end.
-  static last(job, common, { done, mark, why }) { return done ? job.done[mark - 1] : why > 0 ? job.gone || '' : common.wreck; }
+  // aboard: how many came aboard before it was lost, where somebody does: with some in the craft, "all nine are in the boat" would not be so, and the job may have other words (goneWith).
+  static last(job, common, { done, mark, why, aboard = 0 }) {
+    if (done) return job.done[mark - 1];
+    if (!(why > 0)) return common.wreck;
+    const some = Math.round(aboard);
+    return some > 0 && job.goneWith ? job.goneWith.replace('%', MANY[some] || String(some)) : job.gone || '';
+  }
 }

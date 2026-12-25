@@ -34,6 +34,7 @@ import { LEVEL, TO_SHORE, toSite } from './sea-level.js';
 import { tour } from './tour.js';
 import { LADDER } from './walk-hatch.js';
 
+const NOTICE_S = 6;   // s of the flight, from its first picture, for which a wrong address is said
 const CARD_S = 4.2, EXTRAS_S = 15, SETTLE = 1.3;   // s the name stands; until when what one may is told, after which the line is for how to fly; and between the end and what is said of it, to see it happen
 const CSS = `
   #job { position: absolute; left: clamp(20px, 6vw, 110px); bottom: 17vh; max-width: min(560px, 33vw); pointer-events: none; opacity: 0; transition: opacity 0.5s; color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8), 0 0 26px rgba(0, 0, 0, 0.55); }
@@ -48,6 +49,8 @@ const CSS = `
   #radio.shown { opacity: 1; } #radio b { font: 600 11.5px/1.4 var(--mono); letter-spacing: 0.1em; color: var(--target); }
   @media (max-width: 1040px) { #radio { bottom: 128px; max-width: calc(100vw - 60px); } }
   @media (pointer: coarse) { #radio { bottom: auto; top: calc(var(--edge-t, 10px) + 86px); max-width: calc(100vw - 40px); font-size: 14.5px; } body.told #readouts { opacity: 0; } }   /* on a phone the dispatcher's words stand where the numbers do: the numbers step back while they are said */
+  @media (pointer: coarse) and (orientation: landscape) { #radio { left: auto; right: 12px; transform: none; top: calc(var(--edge-t, 10px) + 62px); max-width: calc(100vw - 384px); } }   /* beside the readouts, which stand at the left there: across the middle it was written through them */
+  @media (pointer: coarse) and (orientation: portrait) { #radio { top: calc(var(--edge-t, 10px) + 176px); } }   /* and under them */
   #ghost-gap { position: absolute; left: 50%; top: calc(var(--edge-t, 10px) + 64px); transform: translateX(-50%); pointer-events: none; display: none; text-align: center; color: var(--target); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85), 0 0 18px rgba(0, 0, 0, 0.5); font: 600 11px/1.3 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; }
   #ghost-gap b { display: block; font: 300 clamp(26px, 3vw, 40px)/1.05 var(--sans); letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; color: #fff; }
   #ghost-gap.ahead b { color: #9df0a6; } #ghost-gap.behind b { color: var(--target); } body.naming #ghost-gap, body.ended #ghost-gap { display: none !important; }
@@ -132,7 +135,7 @@ export const log = {
     const asked = new URLSearchParams(location.search).get('job');
     if (asked !== null) {
       if (jobOf(asked)) this.start(ctx, asked, { fresh: true });
-      else ctx.say(`No job called ${asked}: there are ${JOBS.map((j) => j.id).join(', ')}`);
+      else this.notice(`No job called ${asked}: there are ${JOBS.map((j) => j.id).join(', ')}`);
     }
   },
 
@@ -166,6 +169,7 @@ export const log = {
     this.early = null;
     this.foot = {};
     this.coming = this.near = this.out = this.back = this.high = 0;
+    this.stood = false;
     this.rock = null;
     this.low = null;
     this.acts = [];
@@ -229,8 +233,9 @@ export const log = {
 
   line(ctx) {
     if (!this.job || this.result) return null;
+    // (above: with the deck gone there is nothing left to be over, and the wave is there: high enough stays said)
     const q = this.job.asks[Math.round(this.j.next) - 1], place = q && q.close ? placeFrom(q.at, ctx.core.s) : {};
-    const line = lineOf(this.job, this.j, this.rows, { ...place, people: this.people, coming: this.boards ? this.coming : 0, eta: this.job.wave && ctx.core.sea.wave > 0.5 ? ctx.core.sea.waveEta : 0, hover: this.standing(ctx), stand: this.stand(ctx), own: this.foot.own, air: !(ctx.s.onGround > 0.5), touch: this.touch }), hands = ctx.input.hands, held = hoverStatus(ctx.core.hover, ctx.s, this.touch), own = held || handsStatus(ctx.core.tv, ctx.s, hands, { touch: this.touch });
+    const line = lineOf(this.job, this.j, this.rows, { ...place, above: q && q.enough && ctx.core.rig ? (ctx.core.rig.gone > 0.5 ? Infinity : ctx.core.rig.above) : 0, people: this.people, coming: this.boards ? this.coming : 0, eta: this.job.wave && ctx.core.sea.wave > 0.5 ? ctx.core.sea.waveEta : 0, hover: this.standing(ctx), stand: this.stand(ctx), own: this.foot.own, air: !(ctx.s.onGround > 0.5), touch: this.touch }), hands = ctx.input.hands, held = hoverStatus(ctx.core.hover, ctx.s, this.touch), own = held || handsStatus(ctx.core.tv, ctx.s, hands, { touch: this.touch });
     if (!line) return null;
     // under it: the wing letting go before anything; how to fly it, on the wheels; what one may, for a while after the card and once all is done; and then the hands
     const extras = this.job.asks.filter((q, i) => (q.may || q.kept) && !(this.j.settled > 0 && this.rows[`stands${i}`] !== 0)).map((q) => q.words).join(' · ');
@@ -265,7 +270,16 @@ export const log = {
     hands.yaw = noseHand(this.stand(ctx), hands.yaw, this.foot);
   },
 
+  // Something the address asked for that there is not: said from the first picture on, for six seconds of the flight. Said as the page starts, it was gone before anything was seen
+  // (a word stands three and a half seconds, and the page takes longer to come up), and ?job=milk-run opened the runway without a word.
+  notice(words) { this.unknown = { words, from: null }; },
+
   update(ctx) {
+    if (this.unknown) {
+      const u = this.unknown;
+      u.from ??= ctx.core.s.t;   // by the flight's own time: the first pictures of a page can take seconds each
+      if (ctx.core.s.t - u.from > NOTICE_S) this.unknown = null; else ctx.say(u.words);
+    }
     if (!this.job) return;
     if (fd.mode && fd.mode !== 'off') { this.director = fd.mode; fd.mode = 'off'; }   // kept, and given back at the end
     const naming = ctx.now < this.named + this.naming * 1000;
@@ -291,7 +305,7 @@ export const log = {
     if (!this.result && (now === JOB.done || now === JOB.lost)) {
       const better = now === JOB.done ? keepDone(this.done, this.job.id, { mark: Math.round(j.mark), t: j.t, nerve: j.banked }, () => window.localStorage) : null;
       const stands = this.job.asks.map((_, i) => ({ stands: Math.round(this.rows[`stands${i}`]), got: this.rows[`got${i}`] }));
-      this.result = { j: { ...j }, better, stands, ret: { ...ctx.core.ret } };
+      this.result = { j: { ...j }, better, stands, ret: { ...ctx.core.ret }, aboard: ctx.core.rig ? ctx.core.rig.aboard : 0 };
       if (this.ghost && better && (better.t || !this.ghost.best)) keepGhost(() => window.localStorage, this.job.id, this.ghost.lap);   // the lap to beat next time
       if (better && ctx.sound && ctx.sound.cue) ctx.sound.cue('chime');
     }
@@ -352,13 +366,17 @@ export const log = {
     this.lens(ctx);
     return { eye: c.eye, target: c.target, up: c.up };
   },
-  // On the way to a stand over a place, and down onto it, the eye is lifted to where the ring on the ground is seen before the craft (game-reel.js, standEyeOf): only
-  // from the chase, and never against a hand that looks about for itself.
+  // On the way to a stand over a place, down onto it, and while the craft stands there on its wheels, the eye is lifted to where the ring on the ground is seen before
+  // the craft (game-reel.js, standEyeOf): only from the chase, and never against a hand that looks about for itself. On the platform's deck the chase's own eye, behind
+  // the tail of a craft that came in from the shore, is behind the roof of the quarters.
   standEye(ctx, base, { P, up }) {
-    const stand = this.stand(ctx), h = ctx.core.hover, on = Boolean(stand) && stand.is !== 'stops' && ctx.VIEWS[ctx.state.view] === 'chase' && !ctx.input.look.dragging;
+    const stand = this.stand(ctx), h = ctx.core.hover, down = this.stood && h.on > 0.5 && Math.round(h.phase) === HOVER.down;
+    const on = ((Boolean(stand) && stand.is !== 'stops') || down) && !this.result && ctx.VIEWS[ctx.state.view] === 'chase' && !ctx.input.look.dragging;
+    if (stand) this.stood = true;
+    else if (!down) this.stood = false;
     this.high = Math.min(1, Math.max(0, (this.high || 0) + (on ? ctx.dt / STAND_EYE.turns : -ctx.dt / 1.2)));
     if (!(this.high > 0)) return base;
-    if (on) this.spot = [h.spotE, h.spotN, h.spotU];
+    if (on) this.spot = down ? add(P, scale(up, -3)) : [h.spotE, h.spotN, h.spotU];
     return standEyeOf(base, P, up, this.spot || P, this.still ? Number(this.high > 0.5) : eased(this.high));
   },
   waveEye(ctx, base, { P, up }) {
@@ -401,7 +419,7 @@ export const log = {
       ...(lost ? [] : [el('span', {}, 'Time', el('b', { textContent: time(j.t) }), better && better.t && !better.first ? el('u', { textContent: 'your best' }) : better && better.first && job.ghost ? 'kept: it flies beside you next time' : best ? `best ${time(best.t)}` : '')]))] : [];
     const marks = el('div', { className: 'marks' }, ...[1, 2, 3].map((k) => el('i', { className: !lost && mark >= k ? 'on' : '' })));
     marks.setAttribute('role', 'img');
-    const last = Radio.last(job, RADIO, { done: !lost, mark, why: Math.round(j.why) });
+    const last = Radio.last(job, RADIO, { done: !lost, mark, why: Math.round(j.why), aboard: this.result.aboard });
     marks.setAttribute('aria-label', lost ? 'not done' : MARKS[mark]);
     this.ending.replaceChildren(el('div', { className: 'in' }, el('small', { className: 'name', textContent: `No. ${numberOf(job)} · ${job.name}` }), el('h2', { textContent: saidOf(job, j) }), ...(last ? [el('p', { className: 'last' }, el('b', { textContent: 'RING' }), last)] : []), marks, el('ul', {}, ...rows.map(li)), ...nerve,
       el('div', { className: 'keys' }, way('reset', 'Again', 'Enter'), way('scenes', 'The log', '\\'), way('job-on', 'Fly on', 'Esc'))));
