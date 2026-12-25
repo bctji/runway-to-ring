@@ -929,11 +929,22 @@ bool roomAt(const State& s, V3 p, double room) {
 // that stand out from it, all of which are about the craft when it starts from beside the axis. (39 starts of 235 within 660 m
 // of it, 250 m to one side of the plane to 550 to the other, flew into one of them.) So what it comes to is looked at whole
 // before it is flown.
+// And it knows nothing of the air, which it is made for none of: so it may not meet more of it than the fix has, where it ends (243 Pa of the air's push
+// on a square metre there, 274 as onto a carrier). (A craft taken by a hand in the last push to the fix, a kilometre over the floor and sinking at 48 m/s, and
+// called again, was given a plan that first turned its cabin for 28 s: it came down to 67 m at 220 m/s over the floor, with 30 m to spare by the plan's own
+// lights and fifty times the fix's air in its face, and was wrecked. 4 of 163 such calls.)
+const double PLAN_AIR = 400;   // Pa: the most dynamic pressure a plan may come to
 bool planClear(const State& s, const Flown& p) {
     for (double t = p.t0; t < p.t0 + p.tf; t += 0.1) {
         V3 r, v, u, du;
         rampedAt(p, t, &r, &v, &u, &du);
         if (!roomAt(s, r, ROOM)) return false;
+        const double h = R - std::hypot(r.x, r.z);
+        if (ringOpen(s) && h < OC_AIR_TOP_M && std::fabs(r.y) < W2) {
+            double a[OC_AIR_FIELDS];
+            oc_ring_air(std::fmax(h, 0.0), r.y, a);
+            if (0.5 * a[OC_AIR_RHO] * dot(v, v) > PLAN_AIR) return false;
+        }
     }
     return true;
 }
