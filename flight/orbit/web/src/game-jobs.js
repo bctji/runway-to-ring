@@ -10,7 +10,7 @@ import { SCENE } from './scenes-cards.js';
 
 // orbit_job.h's: the kinds of asking in its order, each with the names of its numbers A to F; the ways a row counts; the readouts.
 export const ASKS = {
-  up: ['over'], pass: ['e', 'n', 'u', 'within', 'lean', 'fast'], gate: ['e', 'n', 'u', 'way', 'wide', 'high'], act: ['act', 'times', 'under'], bank: ['points'], chain: ['points'], mach: ['mach', 'under'], orbit: ['over'],
+  up: ['over'], pass: ['e', 'n', 'u', 'within', 'lean', 'fast'], gate: ['e', 'n', 'u', 'way', 'wide', 'high'], act: ['act', 'times', 'under', 'among'], bank: ['points'], chain: ['points'], mach: ['mach', 'under'], orbit: ['over'],
   dock: ['speed', 'off'], land: ['from', 'to', 'sink', 'off'], pad: ['pad', 'sink', 'off'], time: ['within'], load: ['most'], hand: [], unsaved: [], left: ['least'],
   below: ['over', 'secs'], hold: ['e', 'n', 'u', 'within', 'secs', 'fast'], lap: ['times', 'under'], crest: ['under'], aboard: ['many'], stones: ['clear'],
 };
@@ -119,7 +119,7 @@ export const aheadWords = (by) => (by === null || by === undefined || !Number.is
 export function gotWords(q, got, ret = null) {
   if (q.tell && ret && got !== 0) return q.tell === 'sink' ? `${ret.tdSink.toFixed(1)} m/s` : `${Math.abs(ret.tdOff).toFixed(1)} m off it`;
   switch (q.ask) {
-    case 'mach': return got > 0.1 ? `Mach ${got.toFixed(2)}` : '';
+    case 'mach': return got > 0.1 && got.toFixed(2) !== q.mach.toFixed(2) ? `Mach ${got.toFixed(2)}` : '';   // "Through Mach 1 ... Mach 1.00" told it twice, and the second stood by itself across the card
     case 'bank': case 'chain': return got > 0 ? points(got) : '';
     case 'dock': return got > 0 ? `${got.toFixed(2)} m/s` : '';
     case 'land': return got === 0 ? '' : got < 0 ? `${points(-got)} m short of it` : `${Math.round(got)} m down it`;

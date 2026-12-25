@@ -220,6 +220,12 @@ test('the numbers of nerve lie over no mark in the sky: under it or over it, whi
   assert.deepEqual(clearOf([936, 72], size, [[1000, 80, 1100, 106]], room), [936, 114]);
 });
 
+test('what a row came to is said where it tells more than the row\'s own words', () => {
+  const mach = { ask: 'mach', mach: 1 };
+  assert.deepEqual([0, 1.0, 1.004, 1.24].map((got) => gotWords(mach, got)), ['', '', '', 'Mach 1.24']);
+  assert.equal(gotWords({ ask: 'hold', secs: 12 }, 7.2), '7 s');
+});
+
 test('a line that names a key is known for one, and a line that names none is not', () => {
   for (const l of ['Hold S: lift off', 'hold = and let it run', '6 to hover, a kilometre before the platform', 'Over its deck by W A S D, and − down onto it', 'Space has the crew fly it', 'G puts the wheels down']) assert.ok(namesKey(l), l);
   for (const l of ['Out over the towers, toward the Sun', 'Glide it in, and stop on 17C: GEAR puts the wheels down', 'Up the glacier, and slowly by the hut at the pass: 165 m/s', 'THR to the top, and let it run', 'HOVER, a kilometre before the platform']) assert.ok(!namesKey(l), l);
@@ -444,6 +450,23 @@ for (const job of JOBS) {
     assert.deepEqual([again.t, again.mark, again.nerve, again.acts.length], [r.t, r.mark, r.nerve, r.acts.length]);
   });
 }
+
+test('First Light: down a street 14 m from a wall and under its roof is between two of the towers, as its words say; over the roofs is not', { skip: noCore }, async (t) => {
+  const c = await core(), job = jobOf('first-light'), row = job.asks.findIndex((q) => q.act === 'thread');
+  // the job's own player, down the street east of the tallest tower: no moment with a wall square on either side under 105 m apart, which is nerve's THREADED
+  const r = await flyJob(c, job, PLAYERS['first-light']);
+  t.diagnostic(`${saidOf(job, r.j)}; ${r.acts.map(actWords).join(', ')}`);
+  assert.ok(r.acts.some((a) => a.act === ACT.shave && a.size < 20) && !r.acts.some((a) => a.act === ACT.thread || a.act === ACT.edge), r.acts.map(actWords).join(', '));
+  assert.deepEqual([r.now, r.stands[row], r.mark], [JOB.done, 1, 3], saidOf(job, r.j));
+  // the same over the roofs, 150 m up all the way: not between them
+  const high = await flyJob(c, job, ({ s, h, m }) => {
+    if (s.onGround > 0.5 || s.gear > 0.5) return PLAYERS['first-light']({ s, h, m });
+    const a = ontoLine(s, { from: uv(47.5, 2600), to: uv(47.5, -1300), alt: 150 }, m, { turns: 600 }), out = Math.hypot(s.siteE - TOWN[0], s.siteN - TOWN[1]);
+    return player(s, h, m, { at: [a.at[0], a.at[1], 150], speed: out > 9000 ? 400 : out > 5000 ? 230 : 180 });
+  });
+  t.diagnostic(`over them: ${saidOf(job, high.j)}; ${high.acts.map(actWords).join(', ')}`);
+  assert.deepEqual([high.now, high.stands[row]], [JOB.done, 0], high.acts.map(actWords).join(', '));
+});
 
 test('the Milk Run flown steadily is done without a word from the guard, under the bridge once; and boldly, beautifully', { skip: noCore }, async (t) => {
   const c = await core(), job = jobOf('the-milk-run'), under = (r) => r.acts.filter((a) => a.act === ACT.under);

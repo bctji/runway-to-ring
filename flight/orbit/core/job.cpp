@@ -24,6 +24,13 @@ const double STOOD = 0.5;     // m/s: on its wheels, and slower than this, it st
 int whole(const JobRow& r, int i) { return (int)std::lround(r.is[i]); }
 bool under(double most, double v) { return most <= 0 || v <= most; }   // nought: however much
 
+// Whether the craft is among the towers of the start point's town: over its ground and low.
+bool amongTowers(const State& s) {
+    const double t = timeOf(s);
+    const int town = norm(s.r) - RE < 1500 ? townAbout(earthFixed(s.r, t), 0, t) : -1;
+    return town >= 0 && townHome(town);
+}
+
 // How a row stands after this step.
 void watch(const State& s, JobRow& r) {
     const JobState& k = s.job;
@@ -60,7 +67,11 @@ void watch(const State& s, JobRow& r) {
             if (s.nerve.called - i <= NERVE_CALLS) {
                 const NerveCall& call = s.nerve.calls[i % NERVE_CALLS];
                 const int asked = (int)std::lround(a);
-                if ((call.act == asked || (asked == OC_ACT_THREAD && call.act == OC_ACT_EDGE)) && under(c, call.size)) r.got += 1;   // on edge it is between two walls all the same
+                // Asked loosely (D), between two walls is also what anybody would call it: right through a town under its roofs, or past one wall of it
+                // closely, under that wall's roof, with the town's other towers about. Nerve's own act wants both walls square beside the craft at once and
+                // under 105 m apart, and a street flown 13 m from a wall, the towers staggered along it, has no such moment.
+                const bool loosely = d > 0 && asked == OC_ACT_THREAD && (call.act == OC_ACT_TOWN || (call.act == OC_ACT_SHAVE && amongTowers(s)));
+                if (loosely || ((call.act == asked || (asked == OC_ACT_THREAD && call.act == OC_ACT_EDGE)) && under(c, call.size))) r.got += 1;   // on edge it is between two walls all the same
             }
         r.from = s.nerve.called;
         done(r.got >= b);
@@ -175,10 +186,7 @@ double offTo(const State& s, V3 at, const JobRow& r) {
 bool inTheMiddle(const State& s) {
     const JobState& k = s.job;
     if (!s.nerve.on || s.onGround || s.deck.onDeck || s.dock.held || (s.n - k.settled) * OC_DT > LINGERS) return false;
-    const double t = timeOf(s);
-    const V3 place = earthFixed(s.r, t);
-    const int town = norm(s.r) - RE < 1500 ? townAbout(place, 0, t) : -1;
-    return s.nerve.ends <= k.chains || (town >= 0 && townHome(town));
+    return s.nerve.ends <= k.chains || amongTowers(s);
 }
 
 bool placed(const JobRow& r) { const int w = whole(r, OC_JOB_ROW_WHAT); return w == OC_ASK_PASS || w == OC_ASK_GATE || w == OC_ASK_HOLD; }
