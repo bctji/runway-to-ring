@@ -48,7 +48,7 @@ export function rowOf(q, where) {
   return [Object.keys(ASKS).indexOf(q.ask) + 1, WAYS.indexOf(way[0]), typeof q.must === 'number' ? q.must : q.until ?? 0, ...numbers, ...Array(6 - numbers.length).fill(0)];
 }
 
-const KNOWN = new Set(['id', 'no', 'name', 'where', 'minutes', 'scene', 'ready', 'art', 'text', 'keys', 'touch', 'asks', 'count', 'left', 'after', 'done', 'gone', 'wave', 'people', 'eye', 'ghost']);
+const KNOWN = new Set(['id', 'no', 'name', 'where', 'minutes', 'scene', 'ready', 'art', 'text', 'keys', 'touch', 'asks', 'count', 'left', 'after', 'done', 'gone', 'wave', 'people', 'eye', 'ghost', 'dark']);
 export function readLog(log) {
   const seen = new Set();
   return log.jobs.map((job) => {
@@ -70,6 +70,7 @@ export function readLog(log) {
     if (job.wave !== undefined && !(job.scene === 'gulf' && job.wave >= 30 && job.wave <= 3600)) throw new Error(`jobs.json, ${where}: the great wave is the Gulf's, and takes from 30 s to an hour`);
     if (job.eye && !(job.eye.length === 3 && job.eye.every(Number.isFinite))) throw new Error(`jobs.json, ${where}: the eye while people come aboard is a place`);
     if (job.ghost !== undefined && !(job.ghost === true && job.asks.some((q) => q.must !== undefined && q.ask === 'lap'))) throw new Error(`jobs.json, ${where}: a ghost is the best lap flown again, and wants a lap to be done`);
+    if (job.dark !== undefined && !(job.dark === true && job.asks.some((q) => q.must !== undefined && q.ask === 'pad'))) throw new Error(`jobs.json, ${where}: dark is the deck's floods out, for a job that ends on a pad`);
     if (job.people && !(job.asks[job.people.ask]?.ask === 'hold' && job.people.many > 0 && job.people.at?.length === 3 && Number.isFinite(job.people.way) && job.people.kind)) throw new Error(`jobs.json, ${where}: its people: so many of a kind, at a place, facing a way, and the holding they come aboard in`);
     return { ...job, rows };
   });

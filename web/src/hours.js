@@ -14,7 +14,8 @@
 import { parseDate } from './sky-model.js';
 
 export const CORE = '2026-11-12T19:00Z';   // the core's own (OC_SKY_DEFAULT_EPOCH)
-// The date and time at the clock's nought, by the start point's name (scenes-cards.js); what is not here has the core's.
+// The date and time at the clock's nought, by the start point's name (scenes-cards.js), or by a job's where it wants another than its start point's;
+// what is not here has the core's.
 export const HOURS = {
   runway: '2026-11-12T13:05Z',
   edge: '2026-11-12T13:05Z',         // the same climb, stopped: the Sun has come clear of the limb ahead
@@ -25,6 +26,7 @@ export const HOURS = {
   glide: '2026-11-12T20:12Z',
   streets: '2026-11-12T19:45Z',      // 16:30 there: the Sun ten degrees up at the far end of the street, a little to the left of it, and its light still down between the walls
   range: '2026-11-12T21:40Z',        // the Range's own afternoon: the Sun low in the south-west, its light raking the walls of the gorge and the shadows of the peaks on their way over the valleys
+  'night-shift': '2026-11-12T02:15Z',   // a job's own (jobs.json, by its name): the Ring in the middle of the Earth's shadow, ten minutes from either edge of it, over the Atlantic's night
 };
 export const hourOf = (name) => parseDate(HOURS[name] ?? CORE);
 
@@ -34,3 +36,6 @@ export function startOf(search) {
   const q = new URLSearchParams(search);
   return Number(q.get('at')) > 0 || q.has('walk') ? null : 'runway';
 }
+
+// Whether something has an hour of its own here.
+export const hasHour = (name) => Object.hasOwn(HOURS, name);

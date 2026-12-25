@@ -3,7 +3,7 @@
 // was banked, a job's ending, and the Milk Run in the gorge and at the hut. The craft is flown by the tests' made-up pilots (test/player.mjs) put into the page: the hands are theirs, the rest is
 // the page's own. The clock is tools/play.mjs's. MIT.
 //
-//   NODE_PATH=$(npm root -g) node flight/orbit/web/tools/game-shots.mjs [--q low|medium|high] [--size 1366x641] [--only chain,saved,banked,ending,gorge,hut,round,sound,lap,ghost] [--out <folder>]
+//   NODE_PATH=$(npm root -g) node flight/orbit/web/tools/game-shots.mjs [--q low|medium|high] [--size 1366x641] [--only chain,saved,banked,ending,gorge,hut,round,sound,lap,ghost,night] [--out <folder>]
 //
 // Some twenty seconds each at low, drawn in software.
 
@@ -52,7 +52,13 @@ const PLATFORM = `const D = Math.PI / 180, H = o.ctx.core.hover, r = o.ctx.core.
 // Once Round, by the Ring's hand (player.mjs, floorHand): as somebody flies it on a first evening, or a practised hand through the sound barrier.
 const FLOOR = (bold) => `floorHand(o.core.deck, o.core.ringAir, h, m, ${bold ? '{ high: 35, speed: 400, fine: true }' : '{ high: 35, speed: window.lapSpeed || 200 }'});`;
 const ENDED = "document.querySelector('#ending').classList.contains('shown')";
-const JOB = { round: 'once-round', sound: 'once-round', lap: 'once-round', ghost: 'once-round', gorge: 'the-milk-run', hut: 'the-milk-run', far: 'twenty-seconds', deck: 'twenty-seconds', aboard: 'twenty-seconds', crest: 'twenty-seconds', over: 'twenty-seconds' };
+// Night Shift, in the deck's hold, as game.test.mjs flies it: the stick forward while it should go faster, let go to slow, a little stick at the end, the lever down over the cross.
+const NIGHT = `const d = o.core.deck, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), to = d.sectorS, far = Math.abs(to), v = -d.along * Math.sign(to), want = Math.min(95, Math.sqrt(2 * Math.max(0, far - 8)));
+  h.pitch = far > 60 ? (v < want - 1.5 ? -1 : 0) : -clamp((0.3 * to) / 10, -0.85, 0.85);
+  h.roll = clamp(d.c * 0.03, -0.5, 0.5);
+  const over = far < 4 && Math.abs(d.along) < 1.5, sink = over ? -8 : clamp(0.4 * (Math.min(200, 22 + 0.06 * far) - d.height), -8, 3);
+  h.throttle = 0.5 + (Math.abs(sink) < 0.05 ? 0 : Math.sign(sink) * (0.12 + (0.88 * Math.min(8, Math.abs(sink))) / 8)) / 2;`;
+const JOB = { night: 'night-shift', round: 'once-round', sound: 'once-round', lap: 'once-round', ghost: 'once-round', gorge: 'the-milk-run', hut: 'the-milk-run', far: 'twenty-seconds', deck: 'twenty-seconds', aboard: 'twenty-seconds', crest: 'twenty-seconds', over: 'twenty-seconds' };
 const SHOTS = {
   // the Gulf: the platform and what is behind it; down on the deck with half of them in; the crest going by under
   far: async (g) => { await seat(g.p, PLATFORM); await g.run(24); return g.shot('far'); },
@@ -78,6 +84,20 @@ const SHOTS = {
     await g.until(ENDED, 220, 0.5);
     await g.run(2);
     return g.shot('ghost-2');
+  },
+  // the Ring in the Earth's shadow, the pads' floods out: the name over the fix; half way down; the deck coming, by the craft's own lamps; over the cross;
+  // down, and the floods come up; and what is said of it
+  night: async (g) => {
+    await g.p.evaluate(() => window.orbitSketch.command('job-night-shift'));
+    await g.run(1.6); await g.shot('night-0');
+    await seat(g.p, NIGHT);
+    await g.until('c.deck.height < 120', 90, 0.5); await g.shot('night-1');
+    await g.until('c.deck.sectorS < 330', 90, 0.5); await g.shot('night-2');
+    await g.until('c.deck.sectorS < 60', 90, 0.5); await g.shot('night-3');
+    await g.until('c.deck.height < 9 && c.deck.sectorS < 4', 90, 0.25); await g.shot('night-4');
+    await g.until('c.deck.onDeck > 0.5', 60, 0.1); await g.run(1.1); await g.shot('night-5');
+    await g.until(ENDED, 30, 0.25); await g.run(2); await g.shot('night-6'); await g.run(4);
+    return g.shot('night-7');
   },
   gorge: async (g) => { await seat(g.p, MILK); await g.until('c.job.next > 1', 200, 0.5); await g.run(6); return g.shot('gorge'); },
   hut: async (g) => { await seat(g.p, MILK); await g.until('c.job.next > 3', 260, 0.5); await g.run(37); return g.shot('hut'); },

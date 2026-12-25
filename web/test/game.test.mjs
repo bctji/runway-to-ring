@@ -306,6 +306,16 @@ const PLAYERS = {
     const nose = low ? Math.asin(s.vs / s.tas) / D + attack : clamp((s.tas - 115 - (m.side ? 0 : clamp(over * 0.35, 0, 45))) * 0.8, -12, 10) - 5;
     h.pitch = clamp((nose - s.pitch) * (low ? 0.3 : 0.05), -0.5, 0.5);
   },
+  // from the autoland's fix to the pad in the deck's hold: the stick held forward while the craft should go faster than it does and let go to slow down, which the
+  // hold does by itself; down a slope to twenty metres over the pad; the last of the way on a little stick; and the lever down once it stands over the cross
+  // (bold: braking later; short: down two hundred metres before the pad, on the bare deck)
+  'night-shift': ({ h, deck: d, bold = false, short = false }) => {
+    const to = d.sectorS - (short ? 200 : 0), far = Math.abs(to), v = -d.along * Math.sign(to), want = Math.min(95, Math.sqrt(2 * (bold ? 1.4 : 1) * Math.max(0, far - 8)));
+    h.pitch = far > 60 ? (v < want - 1.5 ? -1 : 0) : -clamp((0.3 * to) / 10, -0.85, 0.85);
+    h.roll = clamp(d.c * 0.03, -0.5, 0.5);
+    const over = far < 4 && Math.abs(d.along) < 1.5, sink = over ? -8 : clamp(0.4 * (Math.min(200, 22 + 0.06 * far) - d.height), -8, 3);
+    h.throttle = 0.5 + (Math.abs(sink) < 0.05 ? 0 : Math.sign(sink) * (0.12 + (0.88 * Math.min(8, Math.abs(sink))) / 8)) / 2;   // the lever: its middle holds the height
+  },
   // round the Ring's floor against the spin, as somebody does it on a first evening: 40 m up at 200 m/s, which is well under the speed that weighs nothing
   // (high: over the thick air most of the way; bold: a practised hand at 400 m/s, which is faster than sound; faster still, and the guard takes the craft at a yoke)
   'once-round': ({ h, m, deck, c, high = false, bold = false }) => floorHand(deck, c.ringAir, h, m, bold ? { high: 35, speed: 400, fine: true } : { high: high ? 85 : 35, speed: 200 }),
@@ -369,6 +379,29 @@ test('Once Round, three ways: high over the thick air, done; low, done well; low
   assert.ok(told.high.got[2] < 0.2, `${told.high.got[2]} of the way round under 60 m, by one who flew at 85`);
   assert.ok(told.bold.t < 90 && told.low.t > 120, `${told.bold.t.toFixed(1)} s and ${told.low.t.toFixed(1)} s`);
   assert.equal(told.bold.saved + told.low.saved + told.high.saved, 0, 'the guard had it');
+});
+
+test('Night Shift, three ways: down on the cross, done well; braking later, in a minute and a half, beautifully; and down short of the pad is not down on a pad', { skip: noCore }, async (t) => {
+  const job = jobOf('night-shift'), told = {};
+  for (const way of ['steady', 'bold']) {
+    const c = await core(), r = told[way] = await flyJob(c, job, (x) => PLAYERS['night-shift']({ ...x, bold: way === 'bold' }));
+    t.diagnostic(`${way}: ${saidOf(job, r.j)} (${lapClock(r.t)}): ${job.asks.map((q, i) => `${r.stands[i] > 0 ? '+' : '-'} ${q.words} ${gotWords(q, r.got[i], c.ret)}`).join(' | ')}; down at ${c.deck.tdSink.toFixed(2)} m/s, ${c.s.prop.toFixed(0)} kg left; saved ${r.saved}`);
+    assert.equal(r.now, JOB.done, saidOf(job, r.j));
+    assert.ok(c.deck.tdSink < 0.5 && c.deck.tdOff < 1 && Math.round(c.deck.tdPad) === 1, `${c.deck.tdSink} m/s, ${c.deck.tdOff} m from pad ${c.deck.tdPad + 1}'s middle`);
+  }
+  assert.deepEqual([told.steady.mark, told.bold.mark], [2, 3]);
+  assert.ok(told.bold.t < 90 && told.steady.t > 90 && told.steady.t < 110, `${told.bold.t.toFixed(1)} s and ${told.steady.t.toFixed(1)} s`);
+  // on the bare deck two hundred metres short: down, whole, and nothing done; and there it sits until the tank's rule ends it, which nothing does on its wheels
+  const c = await core(), short = await flyJob(c, job, (x) => PLAYERS['night-shift']({ ...x, short: true }), 150);
+  assert.ok(c.deck.onDeck > 0.5 && c.s.crashed < 0.5 && Math.abs(c.deck.sectorS - 200) < 6, `on the deck ${c.deck.onDeck}, ${c.deck.sectorS} m from pad 2`);
+  assert.deepEqual([short.now, short.stands[0]], [JOB.on, 0]);
+  // hands off it stops and hovers where it is, 190 m up, until the tank is as low as the job lets it be; and the autoland, called, loses it
+  const idle = await flyJob(c, job, () => {});
+  assert.equal(idle.now, JOB.lost);
+  assert.match(saidOf(job, idle.j), /^That was the tank/);
+  assert.ok(idle.t > 150 && idle.t < 300, `${idle.t} s`);
+  const crew = await flyJob(c, job, ({ c: core_, s }) => { if (s.t > 1235 && Math.round(s.auto) === AUTO.off) core_.auto(AUTO.autoland); });
+  assert.match(saidOf(job, crew.j), /^The crew has it/);
 });
 
 test('a ghost: a lap kept twice a second in whole numbers, small enough for the browser, read again as it was; and how far ahead of it one is', () => {
