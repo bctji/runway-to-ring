@@ -56,7 +56,7 @@ test('Once Round on the page: through the sound barrier with the eye behind the 
   try {
     const { p, errors, run, seat, ended, text, see } = await open(browser, '?q=low&job=once-round');
     assert.equal(await see(() => window.localStorage.getItem('runway-to-ring.ghost.once-round')), null);
-    await seat('floorHand(o.core.deck, o.core.ringAir, h, m, { high: 35, speed: window.lapSpeed || 400, fine: true }); window.fastest = Math.max(window.fastest || 0, o.core.s.mach); window.flank = window.flank || Boolean(o.ctx.boom.eye); window.rings = Math.max(window.rings || 0, (o.ctx.boomRings || []).length); window.kicks = Math.max(window.kicks || 0, o.ctx.boom.blows.length); window.said = (window.said || \'\') + \'|\' + document.getElementById(\'say\').textContent.slice(0, 14); window.drawn = Math.max(window.drawn || 0, ...o.ring.open.ground.craft.uBoomK.value);');
+    await seat('floorHand(o.core.deck, o.core.ringAir, h, m, { high: 35, speed: window.lapSpeed || 400, fine: true }); window.fastest = Math.max(window.fastest || 0, o.core.s.mach); window.flank = window.flank || Boolean(o.ctx.boom.eye); window.rings = Math.max(window.rings || 0, (o.ctx.boomRings || []).length); window.kicks = Math.max(window.kicks || 0, o.ctx.boom.blows.length); window.said = (window.said || \'\') + \'|\' + document.getElementById(\'say\').textContent.slice(0, 14); window.drawn = Math.max(window.drawn || 0, ...o.ring.open.ground.craft.uBoomK.value); if (document.getElementById(\'radio\').classList.contains(\'shown\')) window.heard = (window.heard || \'\') + \'|\' + document.querySelector(\'#radio span\').textContent.slice(0, 26);');
     await run(8);
     assert.match(await text('#statusline'), /^Once round, against the spin.* · \d\d\.\d km to go · 3:\d\d left$/);
     assert.equal(await see(() => window.orbitSketch.core.nerve.on), 2, 'nerve is not asked for about the Ring');
@@ -66,10 +66,11 @@ test('Once Round on the page: through the sound barrier with the eye behind the 
     const fast = await see(() => ({ mach: window.fastest, flank: window.flank }));
     assert.ok(fast.mach > 1.05 && fast.flank === false, `Mach ${fast.mach} at the most; the eye taken to the craft's flank: ${fast.flank}`);
     // the wheel's own boom: two blows through the picture at Mach 1, their rings on the floor for the land to draw, and met again coming round the other way
+    assert.match(await see(() => window.heard || ''), /\|We are keeping this lap\./, 'a first lap, and nothing said of the ghost to come');
     const wheel = await see(() => ({ rings: window.rings, kicks: window.kicks, drawn: window.drawn, mach: window.said.includes('|Mach 1, inside'), met: window.said.includes('|Your own boom') }));
     assert.ok(wheel.rings >= 3 && wheel.kicks >= 2 && wheel.drawn > 0.3 && wheel.mach && wheel.met, JSON.stringify(wheel));
     assert.match(await text('#ending h2'), /^Done beautifully, in 1:2\d$/);
-    assert.match(await text('#ending .nerve'), /^Nerve\s+[\d,]{5,}\s+most [\d,]+\s+Time\s+1:2\d\.\d/);   // nerve counts about the Ring here: the bang low over the floor, and the floor itself
+    assert.match(await text('#ending .nerve'), /^Nerve\s+[\d,]{5,}\s+most [\d,]+\s+Time\s+1:2\d\.\d\s+kept: it flies beside you next time$/);   // nerve counts about the Ring here: the bang low over the floor, and the floor itself
     assert.match(await text('#ending ul'), /Once round the wheel, under the yokes\s+✓\s+Round in 1:40\s+1:2\d\s+✓\s+All of it under 60 m/);
     const kept = JSON.parse(await see((k) => window.localStorage.getItem(k), keyOf('once-round')));
     assert.ok(kept.n > 160 && kept.n < 185 && kept.v.length === 7 * kept.n && JSON.stringify(kept).length < 9000, `${kept.n} marks, ${JSON.stringify(kept).length} characters`);
@@ -119,6 +120,35 @@ test('Night Shift on the page: the Ring in the Earth\'s shadow, the floods out, 
   } finally { await browser.close(); }
 });
 
+test('Night Shift by the words alone: a hand that does what the line under the job\'s says, and nothing else, is down on a pad; and down beside it is told so', { skip, timeout: 900000 }, async () => {
+  const browser = await chromium.launch({ args: ARGS });
+  try {
+    const { errors, run, seat, ended, text, see } = await open(browser, '?q=low&job=night-shift');
+    // it reads the hint, a look a quarter of a second late: holds the stick while it says hold, lets go when it says so, a little stick when it says a little, the lever down when it says sink
+    await seat(`const hint = document.getElementById('hint').textContent; m.said = (m.said || new Set()).add(hint.replace(/\\d+(\\.\\d)?( s| m| km)/g, '…'));
+      window.saidAll = [...m.said];
+      m.q = m.q || []; m.q.push(hint); const was = m.q.length > 3 ? m.q.shift() : '';
+      h.pitch = /^Hold W/.test(was) ? -1 : /: W, a little/.test(was) ? -0.5 : /: S, a little/.test(was) ? 0.5 : 0;
+      h.roll = 0;
+      h.throttle = /−: sink|hold −/.test(was) ? 0.1 : 0.5;`);
+    assert.ok(await ended(200), `not down: "${await text('#hint')}"`);
+    assert.match(await text('#ending h2'), /^Done( well| beautifully)?, in \d:\d\d$/);
+    const said = await see(() => window.saidAll);
+    assert.ok(said.some((w) => /^Hold W: as it goes it would stop …/.test(w)) && said.some((w) => /^Let go now/.test(w)) && said.some((w) => /^Over pad 2: hold −/.test(w)), said.join(' | '));
+    // again, the lever down from the first and nothing else, which is down on the bare deck short of the pad: it is told that this is no pad, in the line and by the dispatcher, and the pad is marked
+    await see(() => window.orbitSketch.command('reset'));
+    await seat('h.pitch = 0; h.roll = 0; h.throttle = 0; if (document.getElementById(\'radio\').classList.contains(\'shown\')) window.heard = (window.heard || \'\') + \'|\' + document.querySelector(\'#radio span\').textContent.slice(0, 30);');
+    for (let t = 0; t < 120 && !(await see(() => window.orbitSketch.core.deck.onDeck > 0.5)); t += 2) await run(2);
+    await run(1);
+    assert.match(await text('#statusline'), /^Down, but (\d+ m|\d\.\d km) from pad 2: = lifts off again$/);
+    assert.match(await text('#hint'), /^pad 2 is the ring of lights (ahead|behind)/);
+    await run(6);
+    assert.match(await see(() => window.heard || ''), /\|That is not the pad, Zero-One/);   // the dispatcher has said so, between two other lines
+    assert.equal(await see(() => getComputedStyle(document.getElementById('job-mark')).display !== 'none' && window.orbitSketch.core.job.now === 1), true, 'the pad is not marked, or the job is over');
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
 test('both on a phone, on its side and upright: the name clear of the line, the line for thumbs, how far ahead clear of the numbers, the ending on the screen', { skip, timeout: 900000 }, async () => {
   const browser = await chromium.launch({ args: ARGS });
   try {
@@ -145,7 +175,7 @@ test('both on a phone, on its side and upright: the name clear of the line, the 
       await see(() => window.orbitSketch.command('job-night-shift'));
       await seat('holdHand(o.core.deck, h);');
       await run(10);
-      assert.match(await text('#statusline'), /^Down on a pad: stick forward to keep going, THR down sinks$/, device);
+      assert.match(await text('#statusline'), /^Down on a pad: stick up is faster, let go stops, THR sinks$/, device);
       assert.ok(await ended(160), `${device}: not down`);
       await run(0.5);
       assert.deepEqual(await past(see, '#ending'), [], `${device}: the ending past the screen's edge`);

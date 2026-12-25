@@ -48,7 +48,7 @@ export function rowOf(q, where) {
   if (q.air !== undefined && !(q.ask === 'up' && way[0] === 'must' && typeof q.air === 'string' && q.air)) throw wrong('air: the line of a taking off once the wheels have left the ground');
   for (const [k, of] of [['thumb', 'line'], ['hoverThumb', 'hover']]) if (q[k] !== undefined && !(q[of] && typeof q[k] === 'string' && q[k] && !namesKey(q[k]))) throw wrong(`${k}: the ${of} for a touch screen, which has no keys to name`);
   if (q.hover !== undefined && !(way[0] === 'must' && typeof q.hover === 'string' && q.hover)) throw wrong('hover: the line to fly it by once the hover holds the craft');
-  const known = new Set(['ask', 'line', 'words', 'mark', 'at', 'lost', 'tell', 'said', 'until', 'during', 'doing', 'hover', 'thumb', 'hoverThumb', 'air', ...WAYS, ...ASKS[q.ask]]);
+  const known = new Set(['ask', 'line', 'missed', 'words', 'mark', 'at', 'lost', 'tell', 'said', 'until', 'during', 'doing', 'hover', 'thumb', 'hoverThumb', 'air', ...WAYS, ...ASKS[q.ask]]);
   for (const k of Object.keys(q)) if (!known.has(k)) throw wrong(`"${q.ask}" has no "${k}"`);
   if (!q.words) throw wrong('no words for it');
   if (way[0] === 'must' && !q.line) throw wrong('no line to fly it by');
@@ -56,7 +56,7 @@ export function rowOf(q, where) {
   return [Object.keys(ASKS).indexOf(q.ask) + 1, WAYS.indexOf(way[0]), typeof q.must === 'number' ? q.must : q.until ?? 0, ...numbers, ...Array(6 - numbers.length).fill(0)];
 }
 
-const KNOWN = new Set(['id', 'no', 'name', 'where', 'minutes', 'scene', 'ready', 'art', 'text', 'keys', 'touch', 'asks', 'count', 'left', 'after', 'done', 'gone', 'wave', 'people', 'eye', 'ghost', 'dark', 'stones', 'view', 'nerve']);
+const KNOWN = new Set(['id', 'no', 'name', 'where', 'minutes', 'scene', 'ready', 'art', 'text', 'keys', 'touch', 'asks', 'count', 'left', 'after', 'done', 'gone', 'wave', 'people', 'eye', 'ghost', 'dark', 'stones', 'view', 'nerve', 'firstLap']);
 export function readLog(log) {
   const seen = new Set();
   return log.jobs.map((job) => {
@@ -85,6 +85,7 @@ export function readLog(log) {
     if (job.eye && !(job.eye.length === 3 && job.eye.every(Number.isFinite))) throw new Error(`jobs.json, ${where}: the eye while people come aboard is a place`);
     if (job.ghost !== undefined && !(job.ghost === true && job.asks.some((q) => q.must !== undefined && q.ask === 'lap'))) throw new Error(`jobs.json, ${where}: a ghost is the best lap flown again, and wants a lap to be done`);
     if (job.nerve !== undefined && !(job.nerve === 'ring' && ['floor', 'approach', 'hover', 'deck'].includes(job.scene))) throw new Error(`jobs.json, ${where}: nerve: "ring" is for a job that begins in the Ring; elsewhere it counts without asking`);
+    if (job.firstLap !== undefined && !(job.ghost && typeof job.firstLap === 'string' && job.firstLap)) throw new Error(`jobs.json, ${where}: firstLap: what the dispatcher says on a lap that has no ghost yet, in a job that keeps one`);
     if (job.dark !== undefined && !(job.dark === true && job.asks.some((q) => q.must !== undefined && q.ask === 'pad'))) throw new Error(`jobs.json, ${where}: dark is the deck's floods out, for a job that ends on a pad`);
     if (job.people && !(job.asks[job.people.ask]?.ask === 'hold' && job.people.many > 0 && job.people.at?.length === 3 && Number.isFinite(job.people.way) && job.people.kind)) throw new Error(`jobs.json, ${where}: its people: so many of a kind, at a place, facing a way, and the holding they come aboard in`);
     return { ...job, rows };
@@ -164,6 +165,28 @@ export function lineOf(job, j, rows, { people = peopleOf(job), coming = 0, eta =
   if (limit) words.push(`${clock(Math.max(0, limit.within - j.t))} left`);
   if (job.wave && eta > 0) words.push(`the wave in ${clock(eta)}`);
   return words.join(' · ');
+}
+
+// Down to a pad in the deck's hold (Night Shift): what to do with the hands now, said under the job's line, and above all when to let go of the stick. In the
+// hold the stick held forward at its stop winds the speed up, at 1.5 m/s2, and let go the speed runs down, at 2 (deck.cpp, A_STICK, A_HOLD), to a stop: so the
+// craft is always either stopping short of the pad, which is the time to hold the stick, or about to stop over it, which is the time to let go, or going past.
+// How far it takes to stop is measured, not reckoned: from 94 m/s, as the job begins, 2,462 m, a ninth more than v2 / 4; from 116 m/s, 4,374 m, for the hold is
+// slower to shed what a long push has wound up (stopsIn). d: the deck's readouts; pad: which, 0 to 2; touch: on a screen. And on the floor anywhere but on a
+// pad, the line itself: that it is not one, how far the pad is, and how to be off again.
+export const HOLD_BRAKES = 2, PAD_M = RING.deck.padRadius;
+export const stopsIn = (v) => (v > 0 ? ((v * v) / (2 * HOLD_BRAKES)) * (1.11 + 0.018 * Math.max(0, v - 103)) : 0);
+export function padWay(d, pad, { touch = false } = {}) {
+  const to = d.sectorS - (pad - 1) * RING.deck.padSpacing, far = Math.hypot(to, d.c), v = -d.along * (Math.sign(to) || 1), short = far - stopsIn(v), name = `pad ${pad + 1}`;
+  const fwd = touch ? 'the stick up' : 'W', back = touch ? 'the stick down' : 'S', down = touch ? 'THR down' : '−', up = touch ? 'THR up' : '=', m = (x) => (x >= 950 ? `${(x / 1000).toFixed(1)} km` : `${Math.round(x / 10) * 10} m`);
+  if (d.onDeck > 0.5) return far > PAD_M ? { line: `Down, but ${m(far)} from ${name}: ${up} lifts off again`, hint: `${name} is the ring of lights ${to > 0 ? 'ahead' : 'behind'}: up, ${to > 0 ? fwd : back} to it, and ${down} over its cross` } : { line: null, hint: '' };
+  const sink = d.height > 40 + 0.09 * far ? ` · ${down}: sink` : '';
+  if (v > 3) {
+    if (short > 1.5 * v + 30) return { line: null, hint: `Hold ${fwd}: as it goes it would stop ${m(short)} short of ${name}${sink}` };
+    if (short > -v - 20) return { line: null, hint: `Let go now: it stops over ${name} by itself${sink}` };
+    return { line: null, hint: `Let go: it will stop ${m(-short)} past ${name}, and ${back} brings it back${sink}` };
+  }
+  if (far > PAD_M) return { line: null, hint: `Stopped ${m(far)} ${to > 0 ? 'short of' : 'past'} ${name}: ${to > 0 ? fwd : back}, a little${sink}` };
+  return { line: null, hint: `Over ${name}: hold ${down}, and it sets itself down` };
 }
 
 // What happened, in a sentence.
