@@ -168,6 +168,9 @@ export const fx = {
     this.parts = null;
   },
 
+  // What is looked through asks for the craft's depth first, which is a pass of its own. (At every tier: low draws it too, for an entry.)
+  asides(ctx) { return this.depth ? this.depth.asides(ctx.craft) : []; },
+
   update(ctx) {
     if (this.tier !== ctx.quality) this.build(ctx);
     const { core, craft } = ctx, s = core.s, t = s.t, p = this.parts, lt = this.last;
@@ -261,7 +264,7 @@ export const fx = {
     // the craft's own depth, for whatever is looked through this frame; low goes without but for an entry, whose fire is all
     // round the craft
     const through = [p.plumes.mesh, p.sheath.mesh, p.mist?.mesh].some((m) => m && m.visible);
-    if (through && drawn && (this.tier.craft.detail > 0 || p.sheath.mesh.visible)) this.depth.draw(ctx.renderer, craft, ctx.camera, ctx.renderer.domElement.width, ctx.renderer.domElement.height);
+    if (through && drawn && (this.tier.craft.detail > 0 || p.sheath.mesh.visible) && ctx.ready(this.depth.material)) this.depth.draw(ctx.renderer, craft, ctx.camera, ctx.renderer.domElement.width, ctx.renderer.domElement.height);
     else this.depth.uniforms.uCraftOn.value = 0;
 
     this.strands(ctx, { t, air, moist, wind, gas, mist, glow, day, inRing, lived, sonic });

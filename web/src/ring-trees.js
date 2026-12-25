@@ -7,7 +7,8 @@
 import * as THREE from 'three';
 import { RF, ROUND } from './ring-land.js';
 import { RING_LIGHT, RING_OUT } from './ring-light.js';
-import { COLUMNS, REACH, paintTrees } from './ring-tree-paint.js';
+import { hands } from './hands.js';
+import { COLUMNS, REACH } from './ring-tree-paint.js';
 import { CELL, CELLS, STRIDE, planted, plant, treesIn } from './ring-wood.js';
 
 const ROWS = 8;
@@ -145,7 +146,7 @@ function sheet(bytes, w, h, srgb, anisotropy) {
 }
 
 export function treeSheets(size) {
-  const P = paintTrees(size);
+  const P = hands.get('trees', size);
   return [sheet(P.colour, P.w, P.h, true, 1), sheet(P.facing, P.w, P.h, false, 1)];
 }
 

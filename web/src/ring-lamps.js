@@ -3,7 +3,7 @@
 // that a wave of lights runs round the wheel after the Sun. One draw. MIT.
 
 import * as THREE from 'three';
-import { DECK_S0, DECK_S1, RF, ROUND, WATER_M, heightAt, waterAt } from './ring-land.js';
+import { DECK_S0, DECK_S1, RF, ROUND, WATER_M, waterAt } from './ring-land.js';
 import { lamps } from './ring-land-paint.js';
 import { EDGE, LAMP_R, RING_LIGHT } from './ring-light.js';
 import { rng } from './paint.js';
@@ -51,7 +51,7 @@ export function lampPoints(light, pixelRatio, { every = 1, along = 720 }) {
   }
   lamps().forEach((l, i) => {
     if (i % every || (l.s > DECK_S0 && l.s < DECK_S1)) return;
-    P(l.s, l.c, RF - Math.max(0, heightAt(l.s, l.c)) - l.h);
+    P(l.s, l.c, RF - l.up - l.h);
     const k = l.kind === 'quay' || l.kind === 'bridge' ? 1.25 : l.kind === 'street' ? 1 : 0.8;
     lamp.push(3.4 * k, 2.05 * k, 0.95 * k, l.kind === 'lane' || l.kind === 'walk' ? 1.25 : 1.5);
     always.push(0);

@@ -100,7 +100,7 @@ export const deckView = {
     const grate = this.hot[0] > this.hot[1] ? 0 : 1, steam = [pad + (grate ? -17.6 : 17.6), 0, mine.pad >= 0 ? Math.max(this.hot[0], this.hot[1]) * (1 - Math.min(1, 4 * strike)) : 0];
     deck.setFlight({ strike: [along, cc, strike], steam, crew: { people, trucks }, t: s.t, craft: near && h < 3000 && ctx.craft.group.visible !== false ? c : near ? c : null, yours: [this.pad, this.looked, this.down, mine.down ? s.t - d.tdT : 0], floods: this.floods, fire, hot: this.hot, sway });
     if (deck.mirror && ctx.craft.mesh?.layers.isEnabled(MIRROR_LAYER) === false) deck.mirror.mark(ctx.craft.group, [ctx.craft.contact]);   // the craft as it now is: a tier changed makes it anew
-    deck.before(ctx.renderer);
+    deck.before(ctx.renderer, ctx.ready);
     this.lightCraft(ctx, { near, h, sc, cc, c, open: deck.open, thrust, floods: this.floods, daylight: ctx.ring.daylight });
   },
 

@@ -194,6 +194,33 @@ test('auto: a tier down when half the pixels are not enough, and never back up t
   assert.ok(gov.rung >= 1 && gov.rung <= 3, `low at rung ${gov.rung}`);
 });
 
+// A governor's flight on a device for so many seconds; load(t): how many times as long the picture then takes, the card having
+// its hands full with what is still being made; making(t): whether the page says that something is.
+function fly(dev, seconds, { tier = 'ultra', load = () => 1, making = () => false } = {}) {
+  const g = new Governor({ tier }), tiers = [];
+  for (let t = 0; t < seconds * 1000;) {
+    const { ms } = dev(g.rung, load(t)), step = g.frame(ms, { making: making(t) });
+    if (step && step.tier) { tiers.push({ t, tier: step.tier }); g.setTier(step.tier, true); }
+    t += ms;
+  }
+  return { g, tiers };
+}
+
+test('auto: a strong card that stumbles while things are made ahead keeps its tier, and has its whole picture back when they are', () => {
+  const strong = device({ gpu: 9 }), load = (t) => (t < 20000 ? 9 : 1);     // twenty seconds of 81 ms a frame
+  const { g, tiers } = fly(strong, 60, { load, making: (t) => t < 20000 });
+  assert.deepEqual(tiers, []);
+  assert.equal(g.rung, 0);
+  assert.equal(fly(strong, 60, { load }).tiers[0]?.tier, 'high', 'judged by the same frames, it would have lost the tier for good');
+});
+
+test('auto: a card too slow for its tier comes down once things are made, and is not kept waiting for ever', () => {
+  const weak = device({ gpu: 90 });
+  const done = fly(weak, 30, { making: (t) => t < 12000 }).tiers[0], never = fly(weak, 70, { making: () => true }).tiers[0];
+  assert.ok(done.t > 12000 && done.t < 16000, `down after ${done.t.toFixed(0)} ms`);
+  assert.ok(never.t > STEPS.makingMs && never.t < STEPS.makingMs + 4000, `down after ${never.t.toFixed(0)} ms, though things were still being made`);
+});
+
 test('auto: where fewer pixels do not help, a tier down only if the GPU\'s own time shows it busy', () => {
   // a GPU whose time is the tier's fixed costs (shadows, reflections, geometry), not the pixels'
   const busy = (rung, cost) => ({ ms: Math.ceil((28 * cost) / (1000 / 60) - 1e-9) * (1000 / 60), gpuMs: 28 * cost });

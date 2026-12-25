@@ -3,7 +3,7 @@
 // round garden's dome, the turn clock's mast, the bridges, the jetties), one mesh for all of them. MIT.
 
 import * as THREE from 'three';
-import { EDGE, LAND, RF, ROUND, STEP_W, WATER_M, bridgeRise, civicTall, heightAt, land, wrapS } from './ring-land.js';
+import { EDGE, LAND, RF, ROUND, STEP_W, WATER_M, bridgeRise, civicTall, groundUnder, heightAt, land, wrapS } from './ring-land.js';
 import { BAY_M, STOREY_M, frontsOf, turnedAbout } from './ring-fronts.js';
 import { roofOf } from './ring-land-paint.js';
 import { RING_LIGHT, RING_OUT } from './ring-light.js';
@@ -257,7 +257,7 @@ export class Houses {
     this.shade.name = 'open.shade.houses';
     // every house as the shader takes it, once
     this.all = list.map((h, i) => {
-      const a = h.s / RF, r = RF - Math.max(0, heightAt(h.s, h.c)), bays = Math.min(MOST_BAYS, Math.max(1, Math.floor(h.l / BAY_M)));
+      const a = h.s / RF, r = RF - groundUnder(h), bays = Math.min(MOST_BAYS, Math.max(1, Math.floor(h.l / BAY_M)));
       return { x: r * Math.sin(a), y: h.c, z: r * Math.cos(a), foot: [r * Math.sin(a), h.c, r * Math.cos(a), h.a], size: [h.l, h.w, h.h, h.ridge], roof: [...roofOf(h), h.seed], house: [i, turnedAbout(h) ? -1 : 1, bays, (h.seed * 61.7) % 1] };
     });
     this.last = null;

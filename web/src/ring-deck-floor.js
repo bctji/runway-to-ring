@@ -545,9 +545,9 @@ const FRAGMENT = /* glsl */ `
   }
 `;
 
-// The plating painted once, for the low tier: its colour's root and how wet it is, over the whole deck, w by h.
-export function bakePlates(renderer, uniforms, w = 2048, h = 1366) {
-  const target = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 2 });
+// The plating painted once, for the low tier: its colour's root and how wet it is, over the whole deck, w by h. The pass that paints
+// it, and the painting.
+export function platesPass(uniforms, w = 2048, h = 1366) {
   const m = new THREE.ShaderMaterial({
     uniforms, defines: { TIER: 0, OPEN: uniforms.uWet.value ? 1 : 0, BAKE: 1 }, depthTest: false, depthWrite: false,
     vertexShader: `varying vec3 vPos; varying vec2 vAt; varying vec4 vAir; varying vec3 vFill; void main() { vPos = vec3(0.0); vAir = vec4(0.0); vFill = vec3(0.0); vAt = position.xy * vec2(${f(HALF_S)}, ${f(HALF_C)}); gl_Position = vec4(position.xy, 0.0, 1.0); }`,
@@ -567,14 +567,16 @@ export function bakePlates(renderer, uniforms, w = 2048, h = 1366) {
         gl_FragColor = vec4(sqrt(albedo), max(wetness, pool));
       }`,
   });
-  const scene = new THREE.Scene(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m), was = renderer.getRenderTarget();
+  const scene = new THREE.Scene(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m);
   quad.frustumCulled = false;
   scene.add(quad);
+  return { scene, camera: new THREE.Camera(), material: m, w, h, dispose() { quad.geometry.dispose(); m.dispose(); } };
+}
+export function bakePlates(renderer, pass) {
+  const target = new THREE.WebGLRenderTarget(pass.w, pass.h, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 2 }), was = renderer.getRenderTarget();
   renderer.setRenderTarget(target);
-  renderer.render(scene, new THREE.Camera());
+  renderer.render(pass.scene, pass.camera);
   renderer.setRenderTarget(was);
-  quad.geometry.dispose();
-  m.dispose();
   return target;
 }
 

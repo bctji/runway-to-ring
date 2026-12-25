@@ -111,6 +111,7 @@ export const scenes = {
     const there = core.m._oc_scene(scene) === 1;
     sky.begin(ctx, there ? nameOf(scene) : 'runway');   // each at the hour chosen for its light (hours.js)
     core.read();
+    ctx.cut?.();
     this.current = there ? scene : SCENE.runway;
     if (!there) { ctx.say(`${card ? card.name : 'That start point'}: not built yet`); return false; }
     Object.assign(ctx.input.hands, handsFor(core.s, core.deck, ctx.SAS));

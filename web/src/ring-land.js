@@ -275,6 +275,17 @@ export function land() {
   if (!made) made = make();
   return made;
 }
+// The same as numbers alone, for whoever works it out in one place and wants it in another (hands.js); and taken in there.
+// (up: the height of the ground a house stands on, kept with it.)
+export const groundUnder = (h) => h.up ??= Math.max(0, heightAt(h.s, h.c));
+export function landPlan() { const { walkAt, ...plan } = land(); return plan; }
+export function adoptLand(plan) { if (!made && plan) made = { ...plan, walkAt: walkBy(plan.bank) }; }
+
+// The river walks' line on each side, m from the plane, by the banks as they are kept every 8 m or so.
+const walkBy = (bank) => {
+  const N = bank[1].length, ds = ROUND / N;
+  return (s, side) => { const x = wrapS(s) / ds, i = Math.floor(x) % N, t = x - Math.floor(x); return side * lerp(bank[side][i], bank[side][(i + 1) % N], t); };
+};
 
 function make() {
   const L = { paths: [], bridges: [], houses: [], civic: [], parcels: [], piers: [], falls: FALLS, games: GAMES };
@@ -304,7 +315,8 @@ function make() {
     for (let i = 0; i < N; i++) { let t = 0; for (let k = -5; k <= 5; k++) t += b[mod(i + k, N)]; f[i] = Math.max(b[i], t / 11); }
     bank[side] = f;
   }
-  L.walkAt = (s, side) => { const x = wrapS(s) / ds, i = Math.floor(x) % N, t = x - Math.floor(x); return side * lerp(bank[side][i], bank[side][(i + 1) % N], t); };
+  L.bank = bank;
+  L.walkAt = walkBy(bank);
 
   const path = (kind, half, pts, more = {}) => { const p = { kind, half, pts, ...more }; L.paths.push(p); return p; };
   // a way the whole length of the band, from the deck's one end round to its other, a point about every `step` metres

@@ -27,6 +27,7 @@ import {
 import { Blow, FrameCopy, Fronts, Glass, Ground, GroundLine, LINE_N, Shells, Stream, Struck, Vapour } from './boom-draw.js';
 import { BoomSound } from './boom-sound.js';
 import { fmtDistance } from './hud.js';
+import { inSteps } from './warm.js';
 import { RE, add, cross, dot, heightOf, latLonOf, length, scale, siteAxes, sub, three, unit } from './frames.js';
 
 const GROUND_VIEW = 'from the ground';
@@ -86,6 +87,7 @@ export const boom = {
     ctx.boom = this;   // for the page's other parts and its tests
     this.flown = new Flown();
     this.sound = new BoomSound(ctx);
+    this.making = inSteps((c) => this.make(c));
     this.forget();
     const style = document.createElement('style');
     style.textContent = CSS;
@@ -108,34 +110,59 @@ export const boom = {
     this.sound?.forget();
   },
 
-  // Three.js's things, made the first time they are wanted, so that the page starts no slower for them.
-  things(ctx) {
-    if (this.fronts) return;
+  // Three.js's things: made while there is time, a step a frame (features.js, ahead), or the first time they are wanted, so that the
+  // page starts no slower for them, and Mach 1 has nothing left to make.
+  ahead(ctx) { return this.making.ahead(ctx); },
+  things(ctx) { this.making.now(ctx); },
+  *make(ctx) {
     const steps = { low: 14, medium: 24, high: 40, ultra: 60 }[ctx.quality.name] || 16, small = ctx.quality.name === 'low';
-    this.copy = new FrameCopy();
-    this.fronts = new Fronts(small ? { rings: 34, around: 41 } : {});
-    this.blow = new Blow(small ? 8 : 14);
-    this.vapour = new Vapour(steps);
-    this.torn = new Vapour(Math.round(0.66 * steps), this.vapour.depth);   // what is left behind in the air
-    this.stream = new Stream();
-    this.shellsDrawn = new Shells(!small);
-    this.glass = new Glass();
-    this.ground = new Ground();
-    this.line = new GroundLine();
-    this.struck = new Struck();
-    ctx.near.add(this.vapour.mesh, this.torn.mesh, this.stream.mesh, this.shellsDrawn.group, this.ground.mesh, this.line.mesh, this.struck.group);
+    const copy = new FrameCopy(), fronts = new Fronts(small ? { rings: 34, around: 41 } : {});
+    yield;
+    const blow = new Blow(small ? 8 : 14);
+    yield;
+    const vapour = new Vapour(steps);
+    yield;
+    const torn = new Vapour(Math.round(0.66 * steps), vapour.depth);   // what is left behind in the air
+    yield;
+    const stream = new Stream(), shellsDrawn = new Shells(!small), glass = new Glass();
+    yield;
+    const ground = new Ground();
+    yield;
+    const line = new GroundLine(), struck = new Struck();
+    Object.assign(this, { copy, fronts, blow, vapour, torn, stream, shellsDrawn, glass, ground, line, struck });   // all of them or none, for whoever looks
+    ctx.near.add(vapour.mesh, torn.mesh, stream.mesh, shellsDrawn.group, ground.mesh, line.mesh, struck.group);
+    yield* this.asking(ctx);
   },
 
-  // Every shader of the moment made ready while there is time (from over(), with the frame's own target bound, for which they are made): on
-  // a real card the first frame of it would be late by all of them. Again where the picture has got another kind of target.
-  warm(ctx) {
-    const kind = ctx.pipeline.target ? 'light' : 'canvas', r = ctx.renderer, c = ctx.camera;
-    if (this.warmed === kind) return;
-    this.warmed = kind;
-    for (const v of [this.vapour, this.torn]) for (const m of [v.volume.inside, v.volume.outside]) { v.mesh.material = m; r.compile(v.mesh, c, ctx.near); }
-    for (const m of [this.shellsDrawn.group, this.stream.mesh]) r.compile(m, c, ctx.near);
-    for (const x of [this.fronts, this.glass, this.blow]) r.compile(x.scene, c);
-    this.copy.take(r, ctx.pipeline);
+  // The passes of its own that the moment is drawn in (features.js, asides): the copy of the picture, the craft's depth for the cloud, and
+  // over the finished picture the fronts, the glass and the blow: [thing, camera, whether it is drawn to the screen]. None until its
+  // things are made.
+  asides(ctx) {
+    if (!this.fronts) return [];
+    const screen = !ctx.pipeline.target;
+    return [...this.copy.asides(ctx.pipeline), ...this.vapour.depth.asides(ctx.craft), [this.fronts.scene, ctx.camera, screen], [this.glass.scene, ctx.camera, screen], [this.blow.scene, this.blow.eye, screen]];
+  },
+
+  // Every shader of the moment asked for while there is time, through the page's own way of it (warm.js), so that none is waited for and
+  // none compiled twice: on a real card the first frame of the moment would be late by all of them. Asked for here, one in a step, and
+  // not left to be found in the near scene: where the page makes nothing ahead (the processor draws) nobody would look, and whatever
+  // comes into sight unasked for is left out of its first frame, of which the moment has none to spare. A cloud is looked into by one
+  // shader and out of, from inside it, by another, which it wears only then: both. The passes of their own are asked for in their turn.
+  // Again, and at once, at another tier: nearly every shader is another there, and the picture may have another kind of target.
+  warm(ctx) { if (this.warmed !== ctx.quality) for (const step of this.asking(ctx)) void step; },
+  *asking(ctx) {
+    const w = ctx.warmer;
+    if (!w || this.warmed === ctx.quality) return;
+    this.warmed = ctx.quality;
+    w.also(this.asides(ctx));
+    const ask = (thing) => w.ask({ thing, scene: ctx.near, camera: ctx.camera });
+    for (const thing of [this.stream.mesh, ...this.shellsDrawn.group.children, this.ground.mesh, this.line.mesh, ...this.struck.group.children]) { ask(thing); yield; }
+    for (const v of [this.vapour, this.torn]) for (const m of [v.volume.inside, v.volume.outside]) {
+      const was = v.mesh.material;
+      v.mesh.material = m;
+      try { ask(v.mesh); } finally { v.mesh.material = was; }
+      yield;
+    }
   },
 
   command(c, ctx) {
@@ -624,6 +651,10 @@ export const boom = {
     const t = ctx.s.t, b = ctx.core.boom, fast = this.flown.fast(), view = ctx.VIEWS[ctx.state.view], { renderer, pipeline, camera } = ctx;
     const ev = this.event, since = ev ? t - ev.t : 1e9;
     if (this.fronts) this.warm(ctx);
+    // (and the copy of the picture, as large as the picture, is taken once while there is time: its first is work for the card as well.
+    // Where there is a target to copy, when the shader it is copied by is there.)
+    const kind = pipeline.target ? 'light' : 'canvas';
+    if (this.fronts && this.copied !== kind && (!pipeline.target || (this.copy.quad && ctx.ready(this.copy.quad.material)))) { this.copied = kind; this.copy.take(renderer, pipeline); }
     // the shocks as they stand, lines where the eye looks along them: for the second shot, for whoever stands on the ground as they
     // come down the sky, and for as long as a low pass has them strong
     let fade = ctx.s.qbar > 30000 && b.mach > 1 && since > 5 ? 0.8 : 0;
@@ -634,9 +665,11 @@ export const boom = {
     this.hits = this.hits.filter((h) => t - h.t < 0.6);
     if (near) {
       this.things(ctx);
-      if (this.fronts.set(this.flown, t, this.near, ctx.up, ctx.cam)) {
+      // (of each sheet only the cells that can show are sent, boom-draw.js, cells: by the same way, lens and openness as it is drawn with)
+      const going = three(fast ? this.flown.newest.dir : [1, 0, 0]), open = view !== GROUND_VIEW && !this.beside;
+      if (this.fronts.set(this.flown, t, this.near, ctx.up, ctx.cam, { going, fov: camera.fov, open })) {
         const p = ctx.s.qbar / (0.7 * b.mach * b.mach), rho = (1.4 * p) / (b.sound * b.sound);
-        this.fronts.draw(renderer, camera, this.copy.take(renderer, pipeline), { index: indexStep(1, p, rho), fade, white, hard: (view === GROUND_VIEW || this.beside ? 1.5 : 1) * (pipeline.target ? 1.25 : 1), open: view !== GROUND_VIEW && !this.beside, going: three(fast ? this.flown.newest.dir : [1, 0, 0]), drift: three(ctx.cam), sun: three(ctx.sunSite) });
+        this.fronts.draw(renderer, camera, this.copy.take(renderer, pipeline), { index: indexStep(1, p, rho), fade, white, hard: (view === GROUND_VIEW || this.beside ? 1.5 : 1) * (pipeline.target ? 1.25 : 1), open, going, drift: three(ctx.cam), sun: three(ctx.sunSite) });
       }
     }
     // the calm: two clean cones on the craft, of glass, where the cloud has cleared

@@ -182,18 +182,25 @@ export class NearTrees {
     this.material = new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, defines: { ...defines, MANY: 1 }, uniforms: all, side: THREE.DoubleSide, alphaToCoverage: true });
     this.cast = new THREE.ShaderMaterial({ vertexShader: CAST_VERTEX, fragmentShader: CAST_FRAGMENT, defines: { MANY: 1 }, uniforms: { ...all, uMirror: { value: 0 } }, side: THREE.DoubleSide, colorWrite: false });
     this.kinds = [];
-    SPECIES.forEach((name, kind) => {
+    this.list = [];
+    this.clumps = {};
+    this.steps = this.grow(parent, casters);
+  }
+
+  // Each kind's shapes grown, one after another: whoever makes these runs through them, at once or a step at a time.
+  *grow(parent, casters) {
+    const q = this.q;
+    for (const [kind, name] of SPECIES.entries()) {
       for (let v = 0; v < q.treeKinds; v++) {
         const seed = 900 + kind * 37 + v * 11, near = meshGeometry(growTree(name, seed, 0)), mid = meshGeometry(growTree(name, seed, 1));
         const T = { kind, v, near: stand(parent, null, manyGeometry(near, q.mostNear), this.material), mid: stand(parent, null, manyGeometry(mid, q.mostMid), this.material), cast: new THREE.Mesh(manyGeometry(mid, q.mostCast), this.cast), castNear: new THREE.Mesh(manyGeometry(near, q.mostNear), this.cast) };
         for (const m of [T.near, T.mid, T.cast, T.castNear]) { m.frustumCulled = false; m.matrixAutoUpdate = false; m.name = `near.${name}`; }
         casters.add(T.cast, T.castNear);
         this.kinds.push(T);
+        yield;
       }
-    });
-    this.list = [];
+    }
     // the small green of the town and the water's edge: one shape to a kind, put wherever it grows
-    this.clumps = {};
     for (const name of [...Object.keys(GREENS), 'ivyUp']) {
       const m = stand(parent, null, manyGeometry(meshGeometry(growClump(name)), q.mostClumps), this.material);
       m.frustumCulled = false;
@@ -201,6 +208,7 @@ export class NearTrees {
       m.visible = false;
       m.name = `near.${name}`;
       this.clumps[name] = m;
+      yield;
     }
   }
 

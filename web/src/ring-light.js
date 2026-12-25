@@ -47,14 +47,17 @@ export function airTexture(table) {
 
 // The two walls' skylines, for what mirrors them: once round the floor across the texture; r how high the blocks stand on the
 // port's wall over 400 m and g how much light they give by night, b and a the same of the other.
-export function skylineTexture(skylineAt, glowOf, n = 2048) {
+export function skylineBytes(skylineAt, glowOf, n = 2048) {
   const bytes = new Uint8Array(n * 4);
   for (const side of [-1, 1]) for (let i = 0; i < n; i++) {
     const { top, cell } = skylineAt(((i + 0.5) / n) * 2 * Math.PI * RING.floor, side), k = 4 * i + (side > 0 ? 2 : 0);
     bytes[k] = Math.round((255 * clamp(top, 0, 400)) / 400);
     bytes[k + 1] = Math.round(255 * clamp(glowOf(cell), 0, 1));
   }
-  const t = new THREE.DataTexture(bytes, n, 1, THREE.RGBAFormat, THREE.UnsignedByteType);
+  return bytes;
+}
+export function skylineTexture(bytes) {
+  const t = new THREE.DataTexture(bytes, bytes.length / 4, 1, THREE.RGBAFormat, THREE.UnsignedByteType);
   t.minFilter = THREE.LinearMipmapLinearFilter;
   t.magFilter = THREE.LinearFilter;
   t.generateMipmaps = true;

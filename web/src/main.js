@@ -23,11 +23,16 @@ import {
 import { Hud } from './hud.js';
 import { Input } from './input.js';
 import { Governor, TARGET } from './adapt.js';
+import { hands, inWorker, serve } from './hands.js';
 import { GpuTime } from './gpu-time.js';
 import { Pipeline } from './pipeline.js';
-import { SETTINGS, earthResolution, isPhone, nextChoice, pixelRatioFor, resolveTier } from './quality.js';
+import { SETTINGS, earthResolution, inSoftware, isPhone, nextChoice, pixelRatioFor, resolveTier } from './quality.js';
 import { Ring } from './ring.js';
 import { cornerCos, depthSlices, ringDepth } from './slices.js';
+import { sky } from './sky.js';
+import { Warmer } from './warm.js';
+import { within } from './cut.js';
+import { wayOut } from './ring-sun.js';
 import { AIR_LAW_PA, eyeFromRing, inertialVelocity, keepAbove, worthSeeing } from './view-math.js';
 
 const NEAR = 3e5;                                   // m: nearer than this is drawn in the near pass
@@ -35,13 +40,11 @@ const EXPOSURE = 1.4;                               // for AgX: a sunlit grey ca
 const WARPS = [0, 1, 2, 5, 10, 25, 50, 100];
 const VIEWS = ['chase', 'cockpit', 'from the Ring'];
 
-const statusEl = document.getElementById('status');
+const statusEl = inWorker ? null : document.getElementById('status');
 function fail(message) {
   statusEl.textContent = `Failed: ${message}`;
   statusEl.className = 'failed';
 }
-window.addEventListener('error', (e) => fail(e.message || String(e)));
-window.addEventListener('unhandledrejection', (e) => fail(e.reason?.message || String(e.reason)));
 
 // What the device says of itself, for the tier (quality.js, chooseTier). Read from a context of its
 // own, made and let go before the page's, because the page's is made to suit the tier.
@@ -79,11 +82,6 @@ function lights(scene) {
 }
 
 async function main() {
-  const core = await loadCore();
-  let s = core.reset(START);
-  // ?at=<seconds>: start that far into the crew's flight (for a quick look, and for the page's tests)
-  const at = Number(new URLSearchParams(location.search).get('at'));
-  if (at > 0) while (s.t < at && s.crashed === 0) s = core.step(Math.max(1, Math.min(500, Math.round((at - s.t) / DT))));
   const canvas = document.getElementById('view');
   const params = new URLSearchParams(location.search);
   const report = deviceReport();
@@ -93,6 +91,17 @@ async function main() {
   // the frame rate held (adapt.js): the picture's size from the frame times, and the tiers stepped while
   // the page chooses them; ?res=fixed keeps the tier's own size, for measuring
   const governor = new Governor({ target: isPhone(report) ? TARGET.phone : TARGET.desktop, tier: quality.tier, auto: quality.choice === 'auto', fixed: params.get('res') === 'fixed' });
+  // A card draws the picture: then what is not in sight yet can be made while the page is flown. Where the processor draws it,
+  // that would hold up the frames by as much as it saved later, and all is made as it is wanted (?warm asks for it all the same).
+  const ahead = !inSoftware(report) || params.has('warm');
+  // The Earth's maps are begun by the page's other hands (hands.js) while the core is read and the rest is made: nothing
+  // else keeps the first picture waiting so long.
+  const siteUp = siteAxes(START.lat, START.lon).up, maps = Promise.all(Earth.work(quality.settings, siteUp).map((w) => hands.ask(...w)));
+  const core = await loadCore();
+  let s = core.reset(START);
+  // ?at=<seconds>: start that far into the crew's flight (for a quick look, and for the page's tests)
+  const at = Number(params.get('at'));
+  if (at > 0) while (s.t < at && s.crashed === 0) s = core.step(Math.max(1, Math.min(500, Math.round((at - s.t) / DT))));
   // The canvas's own multisampling is fixed here, once: it is what smooths edges at low, and above low
   // the scene is drawn into a multisampled target instead, so a page that starts above low and is
   // turned down draws low without it until it is loaded again.
@@ -106,16 +115,19 @@ async function main() {
   const pipeline = new Pipeline(renderer);
   pipeline.setQuality(quality.settings);
   const gpuTime = new GpuTime(renderer.getContext(), { enabled: !governor.fixed });
+  const warmer = new Warmer(renderer, () => pipeline.target);   // the shaders ahead of the flight (warm.js)
 
   // three scenes: far (past 300 km, the Earth and the stars), near, and mid: the Ring alone, when it lies
   // at depths of its own (slices.js)
   const far = new THREE.Scene(), near = new THREE.Scene(), mid = new THREE.Scene();
-  near.fog = new THREE.FogExp2(0x000000, 0);
+  // Haze in all three, though only the near one has any: three.js writes a scene's lights, haze and shadows into every shader
+  // drawn in it, and what goes from one scene to another (the Ring, the craft) would be compiled again as it did.
+  for (const scene of [far, near, mid]) scene.fog = new THREE.FogExp2(0x000000, 0);
   const farLights = lights(far), nearLights = lights(near), midLights = lights(mid);
+  // one shadow map for the three, drawn once a frame, by the near scene (render, below)
+  farLights.sun.shadow = midLights.sun.shadow = nearLights.sun.shadow;
+  nearLights.sun.shadow.autoUpdate = false;
   const camera = new THREE.PerspectiveCamera(60, 1, 0.5, NEAR * 1.2);
-  const earth = new Earth({ siteUp: siteAxes(START.lat, START.lon).up, quality: quality.settings });
-  let stars = new Stars(quality.settings.stars);
-  far.add(stars.points, earth.mesh);
   const craft = new Craft(quality.settings), ring = new Ring(quality.settings);
   near.add(craft.group);
   const o = origin(START.lat, START.lon);
@@ -125,6 +137,10 @@ async function main() {
   airport.group.traverse((m) => { if (m.isMesh) m.receiveShadow = true; });
   near.add(airport.group);
   const toEcef = threeToEcef(START.lat, START.lon);
+  await maps;
+  const earth = new Earth({ siteUp, quality: quality.settings, software: !ahead, agx: renderer.toneMapping === THREE.AgXToneMapping });
+  let stars = new Stars(quality.settings.stars);
+  far.add(stars.points, earth.mesh);
 
   // The reflected sky, where the tier has it: the far scene (the Earth, its air, the stars) drawn into a
   // small cube every few frames and prefiltered for rough and smooth reflection alike (three's PMREM).
@@ -137,29 +153,40 @@ async function main() {
     if (craft.setEnvMap) craft.setEnvMap(null);
     if (!settings.envMap || !pipeline.canFloat) return;
     const target = new THREE.WebGLCubeRenderTarget(settings.envMap, { type: THREE.HalfFloatType });
-    env = { target, camera: new THREE.CubeCamera(1e4, 1e8, target), pmrem: new THREE.PMREMGenerator(renderer), out: null, every: settings.envEvery, n: 0 };
+    env = { target, camera: new THREE.CubeCamera(1e4, 1e8, target), pmrem: new THREE.PMREMGenerator(renderer), out: null, every: settings.envEvery, n: 0, drawn: false };
+    // Its picture's place is made now, empty: a metal that reflects something is another shader than one that reflects nothing, and
+    // would be compiled twice. (These are the generator's own parts, not its public ones; without them it is as it was.)
+    const g = env.pmrem;
+    if (g._setSize && g._allocateTargets) {
+      g._setSize(settings.envMap);
+      env.out = g._allocateTargets();
+      g.compileCubemapShader();
+      reflect();
+    }
+  }
+  function reflect() {
+    ring.setEnvMap(env.out.texture, 1);
+    if (craft.setEnvMap) craft.setEnvMap(env.out.texture, 1);
   }
   function updateEnv() {
     // every few frames, and at once when the flight's clock has jumped (skipping ahead, a high warp)
     const jumped = env && Math.abs(s.t - (env.t ?? -1e9)) > 30;
-    if (!env || (env.out && ++env.n % env.every !== 0 && !jumped)) return;
+    if (!env || (env.drawn && ++env.n % env.every !== 0 && !jumped)) return;
     env.t = s.t;
+    env.drawn = true;
     const autoClear = renderer.autoClear;
     renderer.autoClear = true;
     env.camera.update(renderer, far);
     renderer.autoClear = autoClear;
     const first = !env.out;
     env.out = env.pmrem.fromCubemap(env.target.texture, env.out);
-    if (first) {
-      ring.setEnvMap(env.out.texture, 1);
-      if (craft.setEnvMap) craft.setEnvMap(env.out.texture, 1);
-    }
+    if (first) reflect();
   }
   // The Sun's shadow, where the tier has it: a map round the craft, cast on itself, on the field and on
   // the hub when it is there.
   function setShadows(settings) {
     const L = nearLights.sun;
-    L.castShadow = settings.shadowMap > 0;
+    for (const l of [farLights, nearLights, midLights]) l.sun.castShadow = settings.shadowMap > 0;
     airport.group.traverse((m) => { if (m.isMesh) m.receiveShadow = settings.shadowMap >= 2048; });   // a small map is for the craft's own shadow on itself: the field's is drawn (craft.js, shade)
     if (L.shadow.map) { L.shadow.map.dispose(); L.shadow.map = null; }
     L.shadow.mapSize.set(settings.shadowMap || 512, settings.shadowMap || 512);
@@ -168,6 +195,9 @@ async function main() {
     L.shadow.bias = -0.0004;
     L.shadow.normalBias = 0.04;
     L.shadow.radius = 2;
+    // The map is made here and now, empty: the Earth and the Ring are drawn before the near scene, which draws it, and a card
+    // refuses a draw whose shadow has no map to be looked up in.
+    if (settings.shadowMap > 0) { L.shadow.needsUpdate = true; renderer.shadowMap.render([L], new THREE.Scene(), camera); }
   }
 
   const input = new Input(canvas);
@@ -179,7 +209,7 @@ async function main() {
   const sayEl = document.getElementById('say');
   let sayUntil = 0;
   const say = (text, now) => { sayEl.textContent = text; sayUntil = now + 3500; };
-  const state = { warp: 1, view: 0, skipping: false, debt: 0, last: performance.now(), heading: null };
+  const state = { warp: 1, view: 0, skipping: false, debt: 0, last: performance.now(), heading: null, whole: false };
   // What the features see (features.js): fixed parts here, the frame's own filled in each frame.
   const ctx = {
     frames, core, get s() { return s; }, renderer, camera, near, far, craft, ring, airport, earth, stars, input, hud,
@@ -189,9 +219,12 @@ async function main() {
     // the graphics tier's settings (quality.js): a feature that draws may scale itself by them, and
     // where quality.bloom is over zero the bright things glow by themselves
     get quality() { return quality.settings; }, pipeline,
+    // whether a material's shader is there, so that drawing with it keeps nobody waiting; and what a feature will want made ahead
+    ready: (material) => !warmer.on || warmer.ready(material), warmer, ahead,
   };
   for (const f of FEATURES) if (f.init) f.init(ctx);
-
+  // the Milky Way and the Moon's face come when they are painted, but where the first picture is one of the night sky
+  if (!ahead || s.alt > 15000 || dot([s.sunE, s.sunN, s.sunU], unit(add([s.siteE, s.siteN, s.siteU], [0, 0, RE]))) < 0.15) await sky.painted;
 
   const resize = () => {
     const w = window.innerWidth, h = window.innerHeight;
@@ -226,6 +259,9 @@ async function main() {
       stars = new Stars(q.stars);
       far.add(stars.points);
       ctx.stars = stars;
+      warmer.again();
+      state.whole = false;
+      later = true;
     }
     setEnv(q);
     setShadows(q);
@@ -235,10 +271,49 @@ async function main() {
   setEnv(quality.settings);
   setShadows(quality.settings);
   showQuality();
+  for (const scene of [far, near, mid]) warmer.watch(scene, camera);
+  warmer.watch(pipeline.bend, camera, () => pipeline.target !== null);
+  earth.ready = (material) => warmer.ready(material);
+  // What the first picture takes besides its scenes: the passes of its own that each part draws.
+  const asides = () => {
+    const g = env && env.pmrem, any = new THREE.Camera(), shape = g && g._lodMeshes && g._lodMeshes[0] && g._lodMeshes[0].geometry;
+    return [...earth.asides(), ...pipeline.asides(), ...(ring.stale ? [] : ring.asides()), ...FEATURES.flatMap((f) => (f.asides ? f.asides(ctx) : [])), ...(shape ? [g._cubemapMaterial, g._ggxMaterial].filter(Boolean).map((m) => [new THREE.Mesh(shape, m), any]) : [])];
+  };
+  // While the picture's shaders are made, how far that is, so that a long wait is seen to be one.
+  function waited(done = false) { statusEl.textContent = done ? core.note || '' : `Making the picture: ${warmer.wanted.length} of its parts to go`; }
+  // All it takes is there: from here on nothing is waited for, but left out until it is ready.
+  let later = true;   // what the first picture did without is still to be asked for
+  function begin() {
+    state.whole = true;
+    warmer.on = true;
+    if (later) warmer.also(earth.later());
+    later = false;
+  }
+  // The eye is somewhere else at once (START AT, or starting again): what is in sight there and has no shader yet is waited for as at
+  // the start, the flight standing and the page saying so, rather than come up piece by piece.
+  ctx.cut = () => { if (state.whole) { state.whole = false; warmer.cut(); } };
+  // The Ring while it is out of sight: its maps painted by the other hands, and then it is put together, a step a frame. In sight
+  // before that, it is waited for: the flight stands meanwhile, and the page says so.
+  function ringAhead() {
+    for (const w of ring.work()) hands.ask(...w);
+    warmer.add('the Ring', () => { if (ring.stale && !(ring.painted && ring.step())) return false; warmer.also(ring.asides()); return true; });
+  }
+  const hold = (until, words) => { state.held = { until, words }; };
+  // What the parts will want in a while (features.js, ahead).
+  const making = new Set();
+  function partsAhead() {
+    for (const f of FEATURES) {
+      if (!f.ahead || making.has(f)) continue;
+      const steps = f.ahead(ctx);
+      if (!steps) continue;
+      making.add(f);
+      warmer.add(f.name, () => { if (!steps.next().done) return false; making.delete(f); return true; });
+    }
+  }
   // Each frame's time to the governor; what it changes, done. Frames skipped ahead are the core's, and
-  // count for nothing.
+  // count for nothing; and what was made ahead in one (warm.js) is taken off its time: that is not the picture's.
   function govern(dtMs) {
-    const g = governor.frame(dtMs, { count: !state.skipping && !FEATURES.some((f) => f.busy && f.busy(ctx)), gpuMs: gpuTime.read() });
+    const g = governor.frame(Math.max(1, dtMs - warmer.took), { count: !state.skipping && !FEATURES.some((f) => f.busy && f.busy(ctx)), gpuMs: gpuTime.read(), making: warmer.left > 0 });
     if (!g) return;
     if (g.tier) {
       setQuality(g.tier, 'auto', `${quality.why}; ${g.why}`);
@@ -322,6 +397,7 @@ async function main() {
         Object.assign(input.hands, { throttle: 0, gear: true, brake: 1 });
         Object.assign(state, { warp: 1, skipping: false, debt: 0, view: 0, heading: null, cut: true });
         Object.assign(input.look, { az: 0, el: 0.2, dist: 70 });
+        ctx.cut();
         say('Back on 17C', now);
         break;
       default:
@@ -364,6 +440,22 @@ async function main() {
   }
   ctx.chase = chasePose;
 
+  // The part of the picture the far scene can show in. Between the open Ring's walls that is what is over their tops, and often nothing:
+  // on the pad the Earth, worked out behind the deck, was half of the whole frame.
+  const ALL = { x0: 0, x1: 1, y0: 0, y1: 1 }, toWheel = new THREE.Matrix4(), eyeAt = new THREE.Vector3(), way = { fwd: [0, 0, 0], right: [0, 0, 0], up: [0, 0, 0] };
+  function skySeen() {
+    const wheel = ring.open && !ring.stale && ring.group.visible && ring.group.parent === near ? ring.open.group : null;
+    if (!wheel) return ALL;
+    wheel.updateWorldMatrix(true, false);
+    toWheel.copy(wheel.matrixWorld).invert();
+    eyeAt.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(toWheel);
+    toWheel.multiply(camera.matrixWorld);
+    const e = toWheel.elements;
+    for (let k = 0; k < 3; k++) { way.right[k] = e[k]; way.up[k] = e[4 + k]; way.fwd[k] = -e[8 + k]; }
+    const box = wayOut(eyeAt.toArray(), way, camera.fov, camera.aspect);
+    return box && (box.x1 - box.x0) * (box.y1 - box.y0) > 0.97 ? ALL : box;
+  }
+
   function screenOf(rel) {   // a point from the eye, three.js axes -> CSS pixels, or null behind
     const v = new THREE.Vector3(rel[0], rel[1], rel[2]);
     const ahead = v.clone().applyQuaternion(camera.quaternion.clone().invert());
@@ -374,6 +466,18 @@ async function main() {
   }
 
   function frame(now) {
+    if (state.held) {
+      if (!state.held.until()) { statusEl.textContent = state.held.words; state.last = now; requestAnimationFrame(frame); return; }
+      state.held = null;
+      statusEl.textContent = core.note || '';
+    }
+    // The first picture, and the first at another tier, waits for its shaders: not standing still, and with the flight's time
+    // standing. What comes after is made ready as it flies, and never waited for.
+    if (state.whole === false && warmer.wanted) {
+      if (!warmer.first()) { state.last = now; waited(); requestAnimationFrame(frame); return; }
+      begin();
+      waited(true);
+    }
     // never back: a frame's time is when it was begun, and the first can have been begun while the page was still being made.
     // (It came out 1.4 s before the start; the approach's eye, gliding by the frame's time, began its way 900 km off.)
     const dt = Math.min(0.25, Math.max(0, (now - state.last) / 1000));
@@ -386,7 +490,10 @@ async function main() {
     const owner = FEATURES.find((f) => f.owns && f.owns(ctx));
     if (owner) {   // a feature that draws the whole frame itself
       renderer.info.reset();   // the pipeline counts a frame's draws when it draws; here the feature does
+      if (ahead && state.whole) warmer.step(now);
+      else if (ahead) warmer.on = true;   // its first picture lacks what is not ready; the next has it all, and is waited for as the flight's first is
       owner.frame(ctx, dt);
+      if (!state.whole && warmer.first(asides())) begin();
       s = core.s;
       gpuTime.end();
       requestAnimationFrame(frame);
@@ -445,10 +552,19 @@ async function main() {
     (craftNear ? near : far).add(craft.group);
     const R = [s.ringE, s.ringN, s.ringU];
     const ringRel = rel(R), ringAxis = three([s.ringAxE, s.ringAxN, s.ringAxU]);
-    ring.update(ringRel, ringAxis, three([s.ringRefE, s.ringRefN, s.ringRefU]), now / 1000, sun, shadowed ? 0 : 1, renderer.getPixelRatio());
+    const ringSeen = inSight(cam, R, -10000);
+    if (ring.stale && ahead) {
+      ringAhead();
+      if (ringSeen) {   // as much of it in a frame as leaves the page time to breathe
+        hold(() => { for (const until = performance.now() + 14; ring.painted && performance.now() < until;) if (ring.step()) return true; return false; }, 'Making the Ring');
+        requestAnimationFrame(frame);
+        return;
+      }
+    }
+    if (!ring.stale || ringSeen) ring.update(ringRel, ringAxis, three([s.ringRefE, s.ringRefN, s.ringRefU]), now / 1000, sun, shadowed ? 0 : 1, renderer.getPixelRatio());
     const ringNear = length(ringRel) < NEAR;
     (ringNear ? near : far).add(ring.group);
-    ring.group.visible = inSight(cam, R, -10000);
+    ring.group.visible = ringSeen;
     // The field is drawn flat, level at the start point; the ground is round, and lies 0.3 m under that level 2 km down the
     // runway: near the ground the field is lowered to meet it where the craft is, or wheels and shadow would sink in it.
     const out2 = P[0] * P[0] + P[1] * P[1], low = Math.min(1, Math.max(0, (2000 - heightOf(P)) / 1400));
@@ -518,14 +634,26 @@ async function main() {
     camera.far = 1e8;
     camera.updateProjectionMatrix();
     earth.update(camera, renderer.domElement.height, rel([0, 0, -RE]), alt, sun, toEcef);
+    if (state.whole === false) {
+      if (!warmer.first(asides())) { requestAnimationFrame(frame); return; }
+      begin();
+    } else if (ahead) {
+      partsAhead();
+      warmer.step(now);
+    }
     updateEnv();
+    const sky = skySeen();
     pipeline.render(() => {
       camera.near = 1e4;
       camera.far = 1e8;
       camera.updateProjectionMatrix();
-      renderer.render(far, camera);
-      for (const f of FEATURES) if (f.under) f.under(ctx);
+      if (sky === ALL) renderer.render(far, camera);
+      else if (sky) within(renderer, sky, () => renderer.render(far, camera));
+      if (sky) for (const f of FEATURES) if (f.under) f.under(ctx);   // what lies on the Earth and in the air under the near things
+      let cast = false;
       for (const slice of slices) {
+        // the shadow map is drawn with the near scene, which has what throws one; once, however many slices it is drawn in
+        if (slice.scene === near && !cast) cast = nearLights.sun.shadow.needsUpdate = true;
         renderer.clearDepth();
         camera.near = slice.near;
         camera.far = slice.far;
@@ -559,9 +687,15 @@ async function main() {
     requestAnimationFrame(frame);
   }
 
-  window.orbitSketch = { core, renderer, earth, ring, craft, state, ctx, quality, pipeline, governor, gpuTime, command: (c) => command(c, performance.now()) };   // for tests
+  window.orbitSketch = { core, renderer, earth, ring, craft, state, ctx, quality, pipeline, governor, gpuTime, warmer, hands, command: (c) => command(c, performance.now()) };   // for tests
   statusEl.textContent = core.note || '';
   requestAnimationFrame(frame);
 }
 
-main().catch((e) => fail(e.message || String(e)));
+// The page's own script is also what its workers are made of (hands.js): there it paints what it is told to, and is no page.
+if (inWorker) serve(globalThis);
+else {
+  window.addEventListener('error', (e) => fail(e.message || String(e)));
+  window.addEventListener('unhandledrejection', (e) => fail(e.reason?.message || String(e.reason)));
+  main().catch((e) => fail(e.message || String(e)));
+}
