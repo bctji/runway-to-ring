@@ -15,7 +15,11 @@ test('distances in a pilot\'s units', () => {
   assert.equal(fmtClock(75804), '21:03:24');
   assert.equal(fmtClock(3599), '59:59');
   // counted down to the brakes, and up from them: a pilot who takes it at once is not at T+0 for twenty seconds
-  assert.deepEqual([0, 0.02, 12.5, 19.99, 20, 81].map(mission), ['T−00:20', 'T−00:20', 'T−00:08', 'T−00:01', 'T+00:00', 'T+01:01']);
+  assert.deepEqual([0, 0.02, 12.5, 19.99, 20, 81].map((t) => mission(t)), ['T−00:20', 'T−00:20', 'T−00:08', 'T−00:01', 'T+00:00', 'T+01:01']);
+  // counted from a job's beginning, it is the job's own time: 1:43 into one begun 9,886 s into a flight is T+01:43, as its line says "in 1:43"
+  assert.deepEqual([mission(0, 0), mission(3, 0), mission(9886 + 103.4, 9886)], ['T+00:00', 'T+00:03', 'T+01:43']);
+  assert.match(few({ ...flying, t: 9989.4 }, { warp: 1, view: 'chase', from: 9886 }), /^T\+01:43 /);
+  assert.match(readouts({ ...flying, t: 3 }, { warp: 1, view: 'chase', from: 0 }), /^T\+00:03 /);
 });
 
 test('a readout that rounds to nought reads as nought, never minus nought', () => {
