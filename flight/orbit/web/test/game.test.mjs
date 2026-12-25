@@ -9,19 +9,23 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AUTO, Core, SAS, START } from '../src/core.js';
+import { bodyAxes } from '../src/frames.js';
 import { DECK_OUT } from '../src/deck-hud.js';
 import { DOCK_OUT } from '../src/dock-hud.js';
 import { ACT, ACTS, CALLS_OUT, DONE_OUT, END, NERVE, NERVE_NO, NERVE_OUT, NerveNews, actWords, keepBest, loadBest, points } from '../src/game-nerve.js';
-import { ASKS, FIELDS, JOB, JOBS, JOB_OUT, JOB_ROWS_OUT, KEPT, MARKS, RADIO, ROWS, WAYS, beginJob, gotWords, jobOf, keepDone, lineOf, loadLog, nerveOf, nextJob, readLog, rowOf, saidOf } from '../src/game-jobs.js';
+import { ASKS, FIELDS, JOB, JOBS, JOB_OUT, JOB_ROWS_OUT, KEPT, MARKS, RADIO, ROWS, WAYS, aheadWords, beginJob, gotWords, jobOf, keepDone, lapClock, lineOf, loadLog, nerveOf, nextJob, readLog, rowOf, saidOf } from '../src/game-jobs.js';
+import { EVERY, Lap, ahead, keepGhost, keyOf, loadGhost, packed, poseOf, unpacked } from '../src/game-ghost.js';
 import { Radio } from '../src/game-radio.js';
 import { moments, reelOf } from '../src/game-reel.js';
 import { HOVER, HOVER_OUT } from '../src/hover-hud.js';
 import { HELP_PAGES } from '../src/input.js';
 import { RangeLand, mapFrom } from '../src/range-land.js';
 import { RIG_OUT } from '../src/rig-shape.js';
+import { RING_AIR_OUT } from '../src/ring-air.js';
+import { floorOf } from '../src/ring-fly.js';
 import { SCENE, handsFor } from '../src/scenes-cards.js';
 import { SEA_OUT } from '../src/sea-level.js';
-import { alongLine, ontoLine, player, racer } from './player.mjs';
+import { alongLine, floorHand, ontoLine, player, racer } from './player.mjs';
 
 const HELP = JSON.stringify(HELP_PAGES).match(/"[^"]*"/g).map((w) => w.slice(1, -1));
 const here = dirname(fileURLToPath(import.meta.url)), require = createRequire(import.meta.url);
@@ -191,6 +195,7 @@ async function core() {
   c.addBlock('sea', '_oc_sea_out', '_oc_sea_out_len', SEA_OUT);
   c.addBlock('rig', '_oc_rig_out', '_oc_rig_out_len', RIG_OUT);
   c.addBlock('hover', '_oc_hover_out', '_oc_hover_out_len', HOVER_OUT);
+  c.addBlock('ringAir', '_oc_ring_air_out', '_oc_ring_air_out_len', RING_AIR_OUT);
   return c;
 }
 const D = Math.PI / 180, clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -301,6 +306,9 @@ const PLAYERS = {
     const nose = low ? Math.asin(s.vs / s.tas) / D + attack : clamp((s.tas - 115 - (m.side ? 0 : clamp(over * 0.35, 0, 45))) * 0.8, -12, 10) - 5;
     h.pitch = clamp((nose - s.pitch) * (low ? 0.3 : 0.05), -0.5, 0.5);
   },
+  // round the Ring's floor against the spin, as somebody does it on a first evening: 40 m up at 200 m/s, which is well under the speed that weighs nothing
+  // (high: over the thick air most of the way; bold: a practised hand at 400 m/s, which is faster than sound; faster still, and the guard takes the craft at a yoke)
+  'once-round': ({ h, m, deck, c, high = false, bold = false }) => floorHand(deck, c.ringAir, h, m, bold ? { high: 35, speed: 400, fine: true } : { high: high ? 85 : 35, speed: 200 }),
 };
 
 // Flies one as the page does: put where it begins, the guard and nerve on, the hands free, the job begun; then its player, till it is over.
@@ -322,7 +330,7 @@ export async function flyJob(c, job, hand, most = job.minutes > 6 ? 2400 : 600) 
     acts.push(...news.look(c.nerve, c.calls).filter((e) => e.act));
     const line = lineOf(job, c.job, c.rows);
     assert.doesNotMatch(line, /NaN|undefined|Infinity/);
-    if (line) lines.add(line.replace(/\d+:\d\d( left)?/, '…').replace(/\d of 9/, 'some of 9'));
+    if (line) lines.add(line.replace(/\d+:\d\d( left)?/, '…').replace(/\d of 9/, 'some of 9').replace(/[\d.]+ km to go/, 'so far to go'));
   }
   return { now: Math.round(c.job.now), mark: Math.round(c.job.mark), t: c.job.t, nerve: c.job.banked, saved: c.job.saved, acts, lines: [...lines], j: { ...c.job }, stands: job.asks.map((_, i) => Math.round(c.rows[`stands${i}`])), got: job.asks.map((_, i) => c.rows[`got${i}`]) };
 }
@@ -348,6 +356,85 @@ test('Twenty Seconds beautifully: down soon, and up only as the wave is there', 
   t.diagnostic(`${saidOf(job, r.j)}: ${job.asks.map((q, i) => `${r.stands[i] > 0 ? '+' : '-'} ${q.words} ${gotWords(q, r.got[i], c.ret)}`).join(' | ')}; saved ${r.saved}`);
   assert.equal(r.now, JOB.done, saidOf(job, r.j));
   assert.equal(r.mark, 3);
+});
+
+test('Once Round, three ways: high over the thick air, done; low, done well; low and through the sound barrier, beautifully', { skip: noCore }, async (t) => {
+  const job = jobOf('once-round'), told = {};
+  for (const way of ['high', 'low', 'bold']) {
+    const c = await core(), r = told[way] = await flyJob(c, job, (x) => PLAYERS['once-round']({ ...x, high: way === 'high', bold: way === 'bold' }));
+    t.diagnostic(`${way}: ${saidOf(job, r.j)} (${lapClock(r.t)}): ${job.asks.map((q, i) => `${r.stands[i] > 0 ? '+' : '-'} ${q.words} ${gotWords(q, r.got[i], c.ret)}`).join(' | ')}; saved ${r.saved}; Mach ${c.s.mach.toFixed(2)} at the line`);
+    assert.equal(r.now, JOB.done, saidOf(job, r.j));
+  }
+  assert.deepEqual([told.high.mark, told.low.mark, told.bold.mark], [1, 2, 3]);
+  assert.ok(told.high.got[2] < 0.2, `${told.high.got[2]} of the way round under 60 m, by one who flew at 85`);
+  assert.ok(told.bold.t < 90 && told.low.t > 120, `${told.bold.t.toFixed(1)} s and ${told.low.t.toFixed(1)} s`);
+  assert.equal(told.bold.saved + told.low.saved + told.high.saved, 0, 'the guard had it');
+});
+
+test('a ghost: a lap kept twice a second in whole numbers, small enough for the browser, read again as it was; and how far ahead of it one is', () => {
+  const lap = new Lap(), round = 2 * Math.PI * 5000;
+  // 150 s round at 209 m/s, weaving, the nose and the wings moving; marked at every frame, kept twice a second
+  for (let t = 0; t <= 150.001; t += 1 / 60) lap.mark(t, { sectorS: ((7854 - 209.44 * t + round + round / 2) % round) - round / 2, c: 80 * Math.sin(t / 9), height: 40 + 12 * Math.sin(t / 4), heading: 180 - 3 * Math.sin(t / 9) }, { pitch: 2 * Math.cos(t / 4), bank: 20 * Math.cos(t / 9) }, (209.44 * t) / round);
+  assert.equal(lap.marks.length, 301);
+  assert.equal(lap.t, 150);
+  const kept = JSON.stringify(packed(lap));
+  assert.ok(kept.length < 12000, `${kept.length} characters for a lap of 150 s`);
+  const again = unpacked(JSON.parse(kept));
+  for (const t of [0, 0.25, 31.7, 99.99, 149.9]) {
+    const a = lap.at(t), b = again.at(t);
+    a.forEach((v, k) => assert.ok(Math.abs(v - b[k]) < (k === 6 ? 2e-4 : 0.11), `at ${t} s, number ${k}: ${v} and ${b[k]}`));
+  }
+  // across the place where the way round begins again, and where the heading does, it goes the short way
+  const seam = lap.marks.findIndex((m, i) => i && Math.abs(m[0] - lap.marks[i - 1][0]) > 1000), mid = lap.at((seam - 0.5) * EVERY);
+  assert.ok(seam > 0 && Math.abs(Math.abs(mid[0]) - round / 2) < 60, `${mid[0]} m round, half way between ${lap.marks[seam - 1][0]} and ${lap.marks[seam][0]}`);
+  assert.ok(Math.abs(Math.abs(new Lap([[0, 0, 0, 179, 0, 0, 0], [0, 0, 0, -179, 0, 0, 0.1]]).at(0.25)[3]) - 180) < 1e-9);
+  assert.equal(lap.at(-1), null);
+  assert.equal(lap.at(150.2), null);
+  // ahead of it: the same way round sooner
+  assert.ok(Math.abs(ahead(lap, 70, 0.5) - 5) < 0.01, `${ahead(lap, 70, 0.5)} s ahead, half way round after 70 s where it took 75`);
+  assert.ok(Math.abs(ahead(lap, 80, 0.5) + 5) < 0.01);
+  assert.equal(ahead(lap, 10, 1.2), null, 'further than it ever came');
+  assert.equal(aheadWords(4.96), '5.0 s ahead of your best');
+  assert.equal(aheadWords(-0.31), '0.3 s behind your best');
+  assert.equal(aheadWords(null), '');
+  assert.equal(lapClock(104.96), '1:44.9');
+  assert.equal(lapClock(59.99), '0:59.9');
+  // kept by the job's name; what is not a lap is none; a page that may keep nothing goes on
+  const box = {}, storage = () => ({ getItem: (k) => box[k] ?? null, setItem: (k, v) => { box[k] = v; } });
+  assert.equal(loadGhost(storage, 'once-round'), null);
+  assert.equal(keepGhost(storage, 'once-round', lap), true);
+  assert.equal(loadGhost(storage, 'once-round').marks.length, 301);
+  for (const bad of ['nonsense', '{}', '{"n":3,"v":[1,2]}', '{"n":2,"v":[1,2,3,4,5,6,7,1,2,3,4,5,6,0.5]}', '{"n":1e9,"v":[]}']) { box[keyOf('once-round')] = bad; assert.equal(loadGhost(storage, 'once-round'), null, bad); }
+  const refuses = () => { throw new Error('no storage here'); };
+  assert.equal(loadGhost(refuses, 'x'), null);
+  assert.equal(keepGhost(refuses, 'x', lap), false);
+  const { rows: _, ...first } = JOBS[0];
+  assert.throws(() => readLog({ jobs: [{ ...first, ghost: true }] }), /wants a lap/);
+});
+
+test('a ghost stands in the picture where the craft was: its own mark is where it is and lies as it lies, and an old one is behind it on the same floor', { skip: noCore }, async () => {
+  const c = await core(), job = jobOf('once-round'), seen = [];
+  await flyJob(c, job, (x) => {
+    PLAYERS['once-round'](x);
+    const s = c.s, P = [s.siteE, s.siteN, s.siteU], f = floorOf(s, P), lap = new Lap();
+    lap.mark(0, c.deck, c.ringAir, 0);
+    if (seen.length % 50 === 20) x.h.roll = 1;   // leaning, now and then, so that a bank is among them
+    seen.push({ P, f, along: c.deck.sectorS, mark: lap.marks[0], axes: bodyAxes([s.qw, s.qx, s.qy, s.qz]), t: s.t, s: { ringE: s.ringE, ringN: s.ringN, ringU: s.ringU, ringAxE: s.ringAxE, ringAxN: s.ringAxN, ringAxU: s.ringAxU } });   // the wheel as it stood then: it goes by at seven kilometres a second
+  }, 30);
+  const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  let most = 0;
+  for (const e of seen) {
+    const p = poseOf(e.mark, e.f, e.along, e.P);
+    most = Math.max(most, Math.abs(e.mark[5]));
+    assert.ok(far(p.at, e.P) < 0.01, `${far(p.at, e.P)} m from itself`);
+    assert.ok(far(p.fwd, e.axes.fwd) < 0.02 && far(p.up, e.axes.down.map((v) => -v)) < 0.02, `at ${e.t}: its nose ${p.fwd} for ${e.axes.fwd}, its top ${p.up} against ${e.axes.down}, banked ${e.mark[5]}`);
+  }
+  assert.ok(most > 3, `banked ${most} degrees at the most`);
+  // the first mark, seen from where the craft is at the end: behind it, which against the spin is spinward, as far as it has come, and as high over the floor as it was
+  const a = seen[0], b = seen.at(-1), p = poseOf(a.mark, b.f, b.along, b.P), there = floorOf(b.s, p.at), chord = 2 * 5000 * Math.sin((a.along - b.along) / 10000);
+  assert.ok(a.along - b.along > 3000 && Math.abs(there.h - a.mark[2]) < 0.2 && Math.abs(there.c - a.mark[1]) < 0.2, `${there.h} m up for ${a.mark[2]}, ${there.c} m from the middle for ${a.mark[1]}`);
+  const way = [0, 1, 2].map((k) => p.at[k] - b.P[k]);
+  assert.ok(way[0] * b.f.spin[0] + way[1] * b.f.spin[1] + way[2] * b.f.spin[2] > 2500 && Math.abs(far(p.at, b.P) - Math.abs(chord)) < 60, `${far(p.at, b.P)} m off, and the chord is ${chord}`);
 });
 
 // Ninety seconds from the street's start, by four who fly it: what each has banked, the most that ever stood beside the craft, and what the guard took.
