@@ -24,16 +24,25 @@ namespace {
 const int EARTH_STEPS = 1500;   // steps a crew's flight is followed for at the most over the Earth: half a minute, which a flare, a touch and a lift-off are well within
 const int RING_STEPS = 6000;    // and at the Ring: two minutes, for the deck crew's way down from its burn and the carrier's from its capture take a minute and a half
 const int REST = 150;           // steps on the ground or the deck, unwrecked, after which it is down: three seconds
-const int EARTH_EVERY = 10, EARTH_LATER = 25, RING_EVERY = 50;   // steps between the moments it asks whether the recovery clears again; over the Earth so often for the first two seconds
+const int EARTH_EVERY = 10, EARTH_LATER = 25;   // steps between the moments it asks whether the recovery clears again over the Earth, where that is a quick look: so often for the first two seconds
+// At the Ring that look is the core flown ahead on every way out there is, and where a crew is committed none serves: there it asks after
+// GUARD_CREW_EVERY steps and then after twice as many each time. (Asked every second all the way down, the deck crew's burn through the gap
+// cost one step of a quarter of a second.)
+bool asksAt(bool ring, int j) {
+    if (!ring) return j % (j <= 100 ? EARTH_EVERY : EARTH_LATER) == 0;
+    if (j % GUARD_CREW_EVERY) return false;
+    const int k = j / GUARD_CREW_EVERY;
+    return (k & (k - 1)) == 0;
+}
 
 bool safeAt(const State& s) { return ringGuardHas(s) ? ringGuardLook(s, nullptr, nullptr, nullptr) != 0 : guardSafe(s); }
 
 }   // namespace
 
-int guardCrewThrough(State c) {
+int guardCrewThrough(State c, int most) {
     c.guard.on = 0;   // the crew's own flight, as it flies it with nobody under it
     c.fd.on = 0;      // and nobody to show it to
-    const int most = ringGuardHas(c) ? RING_STEPS : EARTH_STEPS;
+    if (most <= 0) most = ringGuardHas(c) ? RING_STEPS : EARTH_STEPS;
     int rests = 0;
     for (int j = 1; j <= most; ++j) {
         stepOnce(c);
@@ -44,8 +53,7 @@ int guardCrewThrough(State c) {
         if (rests >= REST) return j - REST + 1;
         if (down) continue;
         if (c.autoMode == OC_AUTO_OFF) return safeAt(c) ? j : 0;   // it gives the craft to a person there, who is watched from there
-        const int every = ringGuardHas(c) ? RING_EVERY : j <= 100 ? EARTH_EVERY : EARTH_LATER;
-        if (j % every == 0 && safeAt(c)) return j;
+        if (asksAt(ringGuardHas(c), j) && safeAt(c)) return j;
     }
     return 0;
 }
