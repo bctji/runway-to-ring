@@ -364,7 +364,13 @@ void keepsTheReserve() {
     if (!toOrbit(PROP)) return;
     static oc::State orbit;
     orbit = g;
-    const double from[][4] = {{300, 60, 200, 0}, {400, 40, 0, 0}, {1200, 20 + SLOPE * 1200, 0, 1}, {2200, 20 + SLOPE * 2200, 0, 1}};
+    // And that is so at every place on the path out to the fix and for every mass: with a little more than the least it is taken with, it is taken;
+    // never refused with more than it then needs. (A first way that stood 100 m/s dearer than its neighbours, and was called settled, refused the craft
+    // with up to 88 kg too many at 43 of 854 places and masses: the going over stopped at a hundredth of a go's change, or at the first way that could be flown.)
+    const double from[][4] = {{300, 60, 200, 0}, {400, 40, 0, 0}, {1200, 20 + SLOPE * 1200, 0, 1}, {2200, 20 + SLOPE * 2200, 0, 1},
+                              {2600, 20 + SLOPE * 2600, 0, 1}, {3000, 20 + SLOPE * 3000, 0, 1}, {3400, 20 + SLOPE * 3400, 0, 1}};
+    int asked = 0, refused = 0;
+    double most = 0, least = 1e9;
     for (const double* p : from) {
         auto ask = [&](double prop) {
             g = orbit;
@@ -382,7 +388,14 @@ void keepsTheReserve() {
         const Flight F = fly();
         std::printf("  joined %.0f m out, %.0f up, %.0f across: taken with %.0f kg and no less, it lands with %.0f\n", p[0], p[1], p[2], yes, g.prop);
         CHECK(F.landed && g.prop >= OC_AL_RESERVE_KG && g.prop < OC_AL_RESERVE_KG + (p[2] != 0 ? 400 : 60), "it lands with %.0f kg", g.prop);   // from far aside the way it finds is bettered as it flies
+        if (p[2] == 0) { most = std::fmax(most, g.prop); least = std::fmin(least, g.prop); }
+        if (p[3] > 0) for (double more = 12; more < 600; more += 12) {   // 49 masses over the least, at each place on the path
+            ++asked;
+            if (!ask(yes + more)) { ++refused; std::printf("    refused with %.0f kg, %.0f more than it is taken with\n", yes + more, more); }
+        }
     }
+    std::printf("  on the pad's line it lands with %.0f to %.0f kg of the least it is taken with; with 12 to 588 kg more than that, at five places on the path, it is refused %d times of %d\n", least, most, refused, asked);
+    CHECK(asked == 245 && refused == 0, "refused %d times of %d with more than it needs", refused, asked);
 }
 
 // The schedule down the path, as motion among the stars: a point that keeps to it, over a floor turning with the Ring, has

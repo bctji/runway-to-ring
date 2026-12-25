@@ -975,7 +975,7 @@ From the tests (`test/test_autoland.cpp`, 40 of them; the numbers are the tests'
 | in a wind, twelve days at each of three strengths, from the fix | all 36 land on their pads, none waved off; in winds of up to 7, 15 and 22 m/s as met on the way, the touch at 0.25 m/s and 0.36 m off at the worst, never more than 2.0 m off the pad's line; at most 0.8 m/s³ in a breeze, 2.3 in a fresh wind and 4.1 in the strongest |
 | the time and the propellant it says are left, looked at 374 times from the hold point to the pad | before its way down is settled the time out by 0.8 s at the most and the propellant by 3.7 %; from then on by 0.5 s and 5.2 %; in the last 20 s but the last 5, by 2 % (the tests hold 4 s and 8.5 %, 2 s and 7 %, 15 %). Called off, or taken high over the deck or aside of the pad: 4.4 s and 14 % (held: 15 s and 40 %) |
 | by hand, on the cues, taken over at five places from 2 to 50 s past the fix | landed on the pad each time, at 0.27 m/s; 9.4 m off the path at the most in the first quarter of a minute, and then 2.0 |
-| with as little propellant as it will take | from the hold point with 2,154 kg and no less, and it lands with 1,522; from among the spokes 2,218 and 1,525; joined over the deck, aside of the pad or on the path 1,200 and 2,200 m out, with 1,854 to 2,047, and lands with 1,532 to 1,548 (the reserve is 1,500) |
+| with as little propellant as it will take | from the hold point with 2,154 kg and no less, and it lands with 1,522; from among the spokes 2,218 and 1,525; joined over the deck, aside of the pad or on the path at five places from 1,200 m out to the fix, with 1,854 to 2,047, and lands with 1,532 to 1,548 (the reserve is 1,500); and with 12 to 588 kg more than the least, at those five places, it is never refused: 245 calls |
 | as onto a carrier, to each pad | 146 to 147 s, 660 to 661 kg; the touch at 0.30 m/s; at most 1.29 g, 2.5 m/s³, 12.3° a second. With the pools' errors and a wind of any strength, 40 of 40 land, the hardest at 0.41 m/s, at most 1.34 g and 3.2 m/s³ |
 | the way out, from each pad | at the hold point in 191 s for 1,253 kg, 0.04 m off it, still; at most 1.10 g, 1.07 m/s³, 5.5° a second; never sinking; 72 to 99 m clear |
 | the way out from where the deck's crew leaves the craft, facing the other way | 215 s, 1,615 kg |
@@ -1008,9 +1008,8 @@ A way solved again in flight is not run through the core's contact as a plan is:
 what a way may be, and knows nothing of the walls but the price of being off the pad's line. Thrown at 12 m/s and set spinning,
 which nothing in the sketch does, it is lost in the last few metres over the deck, where there is not the height to stop in. The
 pools fly in still air and the windy days with the drive, the mass and the navigation as the crew takes them: the two together
-are held only for the carrier's way and the way out, and for the airliner's were flown once (above). Joined far out on the path, a
-first way sometimes jams well above what it comes to, and the craft is refused with up to 88 kg more than it then needs
-(`INVARIANTS.md`, G66). A go at the way from the fix costs 0.8 ms natively and 0.9 as WebAssembly
+are held only for the carrier's way and the way out, and for the airliner's were flown once (above). A first way that
+jammed, 100 m/s dearer than its neighbours, and had the craft refused with up to 88 kg too many, is cured (`INVARIANTS.md`, G66). A go at the way from the fix costs 0.8 ms natively and 0.9 as WebAssembly
 (measured, alone), so the four of a solve are a fifth of a step's 20 ms; but thrown off its way the craft makes up to a hundred in one
 step, 16 ms and 20 when shoved 18 m on its wings, and a call from part way down is one step of up to 94 ms, in which the picture
 stands still. Of 91 ways the law was broken on purpose its tests catch 71 (`INVARIANTS.md`, G65). The capture holds only as its plans do: a

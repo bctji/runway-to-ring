@@ -599,7 +599,9 @@ bool seekOn(AutolandState& k, double now, double t, const double* x, const WayAi
     --k.seek;
     // as good as it gets: bettered by next to nothing though it took a good half of the go's step, or, with the shortest of steps, by nothing
     bool settled = !first && SEEK - k.seek >= SEEK_LEAST && ((good && took > 0.4 && k.way.cost >= 0.995 * was.cost) || k.way.stiff > 0.09);
-    if (!good && !first && was.t0 == t && k.way.cost > 0.9 * was.cost && wayFit(was, air, goalOf(k, x))) { k.way = was; good = settled = true; }   // a little cheaper, but past what the craft may: as it was, then
+    // Hardly cheaper, but past what the craft may: as it was, then. Hardly: not by a tenth, which a way does on its fifth go as well, with a third
+    // of its cost still to lose (a way joined 3,000 m out was taken so at 310 m/s that comes to 203); and not before it has been gone over SEEK_LEAST times.
+    if (!good && !first && was.t0 == t && SEEK - k.seek >= SEEK_LEAST && k.way.cost > 0.995 * was.cost && wayFit(was, air, goalOf(k, x))) { k.way = was; good = settled = true; }
     if (!settled && k.seek > 0) return false;
     if (!good) { k.way = WayDown{}; k.seek = SEEK; ++k.tries; return false; }
     k.seek = 0;

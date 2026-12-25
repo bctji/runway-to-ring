@@ -413,7 +413,10 @@ double wayImprove(WayDown& w, double t, const double* now, const WayAir& air, co
     // and forward, from where the craft is: first only answering that, then as much of what is better as is
     double least = 1e12;
     double better = 0;   // (and if nothing comes of it at all, the way is as it was)
-    for (const double share : {0.0, 1.0, 0.5, 0.2, 0.05, 0.01}) {
+    // (Down to a 2,500th of it. The prices have corners, where the drive begins to pull or the craft to slide over the deck, and what is worked out along
+    // the way does not see round one: on a way that stands in such a corner a hundredth of the change costs more and a 500th less. Stopped at a
+    // hundredth, such a way stood as it was however often it was gone over, 7 s longer than it need be and 100 m/s dearer: 39 of 854 joins on the path.)
+    for (const double share : {0.0, 1.0, 0.5, 0.2, 0.05, 0.01, 0.002, 0.0004}) {
         if (at && share == 0) continue;   // a guess's gaps are closed by the whole of it
         WayDown to = was;
         double x[WAY_X], y[WAY_X], r[COSTS], all = 0, left = go, most = 0;
