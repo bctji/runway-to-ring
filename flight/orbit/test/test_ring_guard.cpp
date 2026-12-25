@@ -468,6 +468,84 @@ void roundAtSpeed() {
     }
 }
 
+// With the spin the craft weighs 3 to 4.5 g at 150 to 250 m/s, which its wing carries and its drive, with a full tank, does not: the wing's
+// way is a way there too, and a craft so flying, its hands let go, is not stood on a drive that cannot hold it. (Before: the wing's way was
+// for against the spin alone; with it, a hover was all there was, and of 55 such starts with 9 t aboard 8 fell to the floor in 13 to 18 s.)
+void withTheSpin() {
+    for (double v = 150; v <= 250; v += 50) {
+        fresh(OC_WORLD_OPEN, 9000);
+        placeOver(100, 0, 40, v, 0, 0, 0, 0, 0);
+        oc::State& s = oc::g;
+        double low = 1e9, high = -1e9, most = 0;
+        int r = 0;
+        for (int i = 0; i < 20 * 50 && r >= 0; i += 5) {
+            r = oc::ringGuardTry(s, 5, {0, 0, 0}, 0.35, 5, true);
+            oc::writeOut();
+            low = std::fmin(low, dk(OC_DECK_HEIGHT)); high = std::fmax(high, dk(OC_DECK_HEIGHT)); most = std::fmax(most, get(OC_G));
+        }
+        std::printf("  the wing's way with the spin at %.0f m/s, 40 m up, 9 t in the tank, for 20 s: %s, %.0f to %.0f m, %.1f g at the most\n", v, r >= 0 ? "whole" : "STRUCK", low, high, most);
+        CHECK(r >= 0 && get(OC_CRASHED) == 0 && low > 12 && high < 120 && most < 9, "at %.0f m/s: %d, %.1f to %.1f m, %.1f g", v, r, low, high, most);
+    }
+    for (const double v : {165.0, 180.0, 210.0}) {
+        fresh(OC_WORLD_OPEN, 9000);
+        placeOver(100, -150, 55, v, 0, 0, 0, 0, 0);
+        oc_guard(1);
+        oc_hands(OC_HANDS_FREE);
+        double most = 0;
+        for (int i = 0; i < 50 * 40 && get(OC_CRASHED) == 0; ++i) { oc_controls(0, 0, 0, 0.5, 0, 0, 0, 0, 0); oc_step(1); if (gd(OC_GUARD_FLYING) > 0.5) most = std::fmax(most, get(OC_G)); }
+        std::printf("  with the spin at %.0f m/s, 55 m up, the hands let go for 40 s: crashed %.0f, taken %.0f times, %.1f g at the most in the guard's hands, %.0f m up and %.0f m/s at the end\n", v, get(OC_CRASHED), gd(OC_GUARD_SAVES), most, dk(OC_DECK_HEIGHT), dk(OC_DECK_ALONG));
+        CHECK(get(OC_CRASHED) == 0 && most < 9, "crashed %.0f, %.1f g", get(OC_CRASHED), most);
+    }
+}
+
+// On the wing over the floor with 300 kg, which is less than a landing on the drive takes from there: the wing costs next to nothing, and the
+// craft is left on it, or brought back to it, and not stood on the drive until that is dry. (Before: taken in the first step whatever the hands
+// did, hovering by 5 s, dry at 27 s, on the floor at 45 s: 21 of 21 so begun.)
+void littleLeftOnTheWing() {
+    struct Keys { double pitch, roll, power; const char* what; };
+    for (const Keys& k : {Keys{0, 0, 0.026, "nothing touched"}, Keys{1, 0, 0, "the stick held back for 2 s, the power off"}, Keys{-1, 0, 0.026, "the stick held forward for 2 s"}}) {
+        fresh(OC_WORLD_OPEN, 9000);
+        oc_scene(OC_SCENE_FLOOR);
+        oc::g.prop = 300;
+        oc_guard(1);
+        oc_hands(OC_HANDS_FREE);
+        int first = -1;
+        for (int i = 0; i < 50 * 60 && get(OC_CRASHED) == 0; ++i) {
+            oc_controls(i < 100 ? k.pitch : 0, i < 100 ? k.roll : 0, 0, k.power, 0, 0, 0, 0, 0);
+            oc_step(1);
+            if (first < 0 && gd(OC_GUARD_SAVES) > 0) first = i;
+        }
+        std::printf("  300 kg over the floor on the wing, %s, for a minute: crashed %.0f, first taken at %.1f s, %.0f times in all, %.0f kg left, %.0f m up at %.0f m/s\n", k.what, get(OC_CRASHED), first * OC_DT, gd(OC_GUARD_SAVES), get(OC_PROP), dk(OC_DECK_HEIGHT), -dk(OC_DECK_ALONG));
+        CHECK(get(OC_CRASHED) == 0 && get(OC_PROP) > 100 && dk(OC_DECK_HEIGHT) < 200 && -dk(OC_DECK_ALONG) > 60, "crashed %.0f, %.0f kg, %.0f m up, %.0f m/s", get(OC_CRASHED), get(OC_PROP), dk(OC_DECK_HEIGHT), -dk(OC_DECK_ALONG));
+        if (k.pitch == 0 && k.roll == 0) CHECK(gd(OC_GUARD_SAVES) == 0, "taken %.0f times with nothing touched", gd(OC_GUARD_SAVES));
+    }
+}
+
+// Going at a wall at speed, on the wing: 300 to 550 m/s along the floor and 20 to 60 m/s across it. Where the guard says that the wing's way
+// serves, the wing's way flown from there must not strike anything: it leans in a second and then turns at some 4 m/s2, and "flying on" has to
+// be judged by that. (Judged by four seconds of the speed across, at any speed, a craft at 47 m/s across 290 m from the terraces was let fly
+// on, and was on them at 20 m/s: two of 274 fast flights, which before the wing's way was offered at these speeds had been thrown out of the
+// wheel instead.)
+void atAWallAtSpeed() {
+    int said = 0, struck = 0, states = 0;
+    for (double v = 300; v <= 550; v += 125)
+        for (double across = 20; across <= 60; across += 10)
+            for (double from = 0; from <= 300; from += 75)
+                for (double h = 13; h <= 41; h += 14) {
+                    fresh(OC_WORLD_OPEN, 9000);
+                    placeOver(100, from, h, -v, 0, across, oc::PI, 0.5, 0);
+                    ++states;
+                    if (oc::ringGuardLook(oc::g, nullptr, nullptr, nullptr) != 6) continue;
+                    ++said;
+                    oc::State s = oc::g;
+                    bool whole = true;
+                    for (int i = 0; i < 20 * 50 && whole; i += 25) whole = oc::ringGuardTry(s, 5, {0, 0, 0}, 0.35, 25, true) >= 0 && !s.crashed;
+                    struck += !whole;
+                }
+    std::printf("  of %d ways of going at a wall, 300 to 550 m/s along and 20 to 60 m/s across, the guard says of %d that the wing's way serves; flown, it struck something in %d of those\n", states, said, struck);
+    CHECK(said > 20 && struck == 0, "said of %d, struck in %d", said, struck);
+}
+
 // Through the wheel between two spokes, coasting, at 60 to 900 m/s: nothing is in the way, and nobody is told so.
 void betweenSpokes() {
     int through = 0;
@@ -835,7 +913,7 @@ struct Test { const char* name; void (*fn)(); };
 const Test tests[] = {
     {"random_hands_in_the_band", inTheBand}, {"random_hands_about_the_hub", aboutTheHub}, {"random_hands_inside_the_wheel", insideTheWheel}, {"random_hands_from_afar", fromAfar},
     {"random_hands_off_the_deck", offTheDeck}, {"random_hands_under_the_roof", underTheRoof}, {"aimed_at_the_floor_and_the_walls", aimedLow}, {"aimed_at_the_spokes_and_the_hub", aimedHigh},
-    {"a_good_pilot_docks_and_lands", docksAndLands}, {"a_good_pilot_flies_round", fliesRound}, {"round_the_floor_at_speed", roundAtSpeed}, {"through_between_the_spokes", betweenSpokes}, {"off_the_floor_and_back", offAndBack},
+    {"a_good_pilot_docks_and_lands", docksAndLands}, {"a_good_pilot_flies_round", fliesRound}, {"round_the_floor_at_speed", roundAtSpeed}, {"with_the_spin_on_the_wing", withTheSpin}, {"little_left_on_the_wing", littleLeftOnTheWing}, {"at_a_wall_at_speed", atAWallAtSpeed}, {"through_between_the_spokes", betweenSpokes}, {"off_the_floor_and_back", offAndBack},
     {"it_lands_before_the_tank_is_dry", beforeTheTankIsDry}, {"falling_in_short_of_a_landing", fallingInShort}, {"crews_are_left_alone", crewsAlone}, {"a_reviewers_five", aReviewersFive}, {"a_crew_has_the_craft_at_once", aCrewHasTheCraftAtOnce}, {"says_what_it_does", saysWhatItDoes}, {"every_field_in_the_hash", everyFieldInTheHash}, {"the_same_twice_and_resumed", sameTwice},
 };
 
