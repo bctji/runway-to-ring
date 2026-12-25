@@ -11,6 +11,7 @@ import { BOOM_OUT, EARS, EAR_OUT, KIND, ears } from '../src/boom-hud.js';
 import {
   CALM, Flown, GAP, LENGTH, LET_GO, MODES, NEAR_AT, NOSE, NearShocks, SECTIONS, SHAKE_MOST, SHOCKS, SPECKS, TABLE, TAIL, airOf, airy, blowOf, boomLines, condense, discOf, draw, flashOf, floorUnder, footOf, frontGrid, gone, grown, grownBy, hides, holds, indexStep, j1,
   machWords, mistTable, nearShocks, reach, ringOf, scatter, sections, shake, shellOf, shockOf, shudder, spread, strikes, water, lampsOf, letGoIn, until, eyeOf,
+  lineSeen,
 } from '../src/boom-math.js';
 import { Core, START } from '../src/core.js';
 import * as S from '../src/craft-shape.js';
@@ -386,4 +387,17 @@ test('what opens over everything stays to be seen while the show of Mach 1 hides
   const shows = spared(readFileSync(new URL('../src/boom-view.js', import.meta.url), 'utf8'), '#hud.hush > '), clear = spared(readFileSync(new URL('../index.html', import.meta.url), 'utf8'), 'body.clear #hud');
   assert.ok(clear.length >= 6);
   for (const id of [...clear, '#guard-sign', '#task']) assert.ok(shows.includes(id), `${id} goes with the instruments`);
+});
+
+test('the line where the fronts meet the ground is the shock\'s foot from near by, and is not drawn as a hairline from a chase plane high over it', () => {
+  const pixels = 720 / (2 * Math.tan((60 * Math.PI) / 360));   // a picture 720 high through a lens of 60 degrees
+  // as a stranger saw it: 3.2 m, from 350 m and more, right across the picture: its core under two pixels
+  for (const far of [350, 450, 2000]) assert.equal(lineSeen(3.2, far, pixels), 0, `${far} m`);
+  // from beside the path, low (7 m wide there), as it comes over the eye; and to someone on the ground (11 m)
+  assert.equal(lineSeen(7, 60, pixels), 1);
+  assert.equal(lineSeen(11, 150, pixels), 1);
+  // and along it into the distance it goes, evenly, not at a step
+  let was = 1;
+  for (let far = 100; far < 3000; far += 50) { const k = lineSeen(11, far, pixels); assert.ok(k <= was && was - k < 0.35, `${far} m`); was = k; }
+  assert.equal(was, 0);
 });
