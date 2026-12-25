@@ -72,6 +72,14 @@ Object.assign(SHOTS, {
   'wave-crest-pm': { ...wave(12), run: 3, eye: { of: 'rig', from: [-250, 60, 120], to: [-700, -60, 104] } },
   'wave-crest-side': { ...wave(12), run: 3, query: AM, eye: { of: 'rig', from: [-560, 420, 128], to: [-640, -100, 100] } },
   'wave-specks': { ...wave(6), query: AM, eye: { of: 'rig', from: [150, 210, 80], to: [-150, 90, 60], fov: 30 } },
+  // the supply ship: beside the platform, and going up the great wave
+  ship: { run: 2, at: 6, query: AM, eye: { of: 'rig', from: [-96, -128, 17], to: [0, -52, 14] } },
+  'ship-near': { run: 2, at: 6, query: AM, eye: { of: 'rig', from: [-52, -96, 13], to: [0, -66, 9] } },
+  'ship-aft': { run: 2, at: 6, query: AM, eye: { of: 'rig', from: [66, -92, 16], to: [-8, -62, 10] } },
+  'ship-meets': { do: 'o.core.m._oc_guard(1); o.ctx.sea.letGo(o.ctx, 180); o.core.sas(0)', at: 159.5, run: 4, query: AM, eye: { of: 'ship', from: [34, -96, 4], to: [-4, 0, 16] } },
+  'ship-crest': { do: 'o.core.m._oc_guard(1); o.ctx.sea.letGo(o.ctx, 180); o.core.sas(0)', at: 161.5, run: 4, query: AM, eye: { of: 'ship', from: [70, -62, -4], to: [-6, 0, 12] } },
+  'ship-over': { do: 'o.core.m._oc_guard(1); o.ctx.sea.letGo(o.ctx, 180); o.core.sas(0)', at: 159.5, run: 4, eye: { of: 'ship', from: [60, 150, 40], to: [-20, 0, 14] } },
+  'ship-deck': { do: 'o.core.m._oc_guard(1); o.ctx.sea.letGo(o.ctx, 180); o.core.sas(0)', at: 156, run: 4, query: AM, eye: { of: 'rig', from: [-30, -22, 43], to: [-900, -66, 56], fov: 34 } },
   // the nine: at their work, and running to a craft that stands there
   nine: { at: 6, query: AM, eye: { of: 'rig', from: [-31, 17, 42.6], to: [-20, 4, 41] } },
   'nine-run': { run: 7, query: AM, stage: { at: [29.57, -35.24], up: 42.9, course: 140, gear: 1, lever: 0.05, deck: 0 }, eye: { of: 'rig', from: [-36, 19, 42.4], to: [-46, 2, 41.4] } },
@@ -96,6 +104,7 @@ export const HELPER = `(cfg) => {
     // of: 'rig': so many m along the way to the shore from the platform's middle, to the right of that, and up
     const place = (p, of) => {
       if (of === 'boat') { const b = o.ctx.sea.afloat; if (b) p = [p[0] + b.p[0], p[1] + b.p[2], p[2] + b.p[1]]; of = 'rig'; }   // so many m from the lifeboat, once it is on the water
+      if (of === 'ship') { const h = c.ship; p = [p[0] + h.along, p[1] + h.aside, p[2] + h.up]; of = 'rig'; }
       if (of === 'rig') { const w = 320 * D; p = [p[0] * Math.sin(w) + p[1] * Math.cos(w), p[0] * Math.cos(w) - p[1] * Math.sin(w), p[2]]; }
       const s = c.s, craft = [s.siteE, s.siteN, s.siteU];
       if (of === 'craft') { const e0 = [0, 1, 2].map((i) => site.east[i] * craft[0] + site.north[i] * craft[1] + site.up[i] * (craft[2] + RE)), r = Math.hypot(...e0), lat = Math.asin(e0[2] / r) / D, lon = Math.atan2(e0[1], e0[0]) / D, a = axes(lat, lon);

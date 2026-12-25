@@ -8,6 +8,11 @@
 // The great wave goes over it. What it leaves standing is the legs and the lowest deck: OC_RIG_GONE says so, and from then on there is no
 // deck to land on. No particular platform: it is made up. MIT.
 //
+// THE SHIP. A supply ship, seventy-three metres long, lies beside it with its bow to the sea, and heaves, pitches and rolls on the very waves the core is solid
+// at. When the great wave is let go it casts off and goes out to meet it, as a ship does that has the time, rides up its face and over, and lies
+// where the wave has carried it. Where it is and how it lies is a function of the flight's time and of when the wave was let go, and of nothing else. It
+// is solid: its boxes go with it.
+//
 // THE NINE. Nine people work on it. A craft that stands still on the landing deck, its drive all but idle, is one they come to: out of the door at the
 // deck's inner edge, across to the ladder under its nose, on the left, and up it one behind the other. From the middle of the deck that takes them
 // twenty seconds. A craft that moves, or opens its drive, leaves whoever is not in it standing there. Once in they stay in, until it stands still on firm ground
@@ -34,7 +39,8 @@ extern "C" {
 #define OC_RIG_LAST_S 8.0              /* and with one */
 
 /* what each of the boxes is, for the page to build it by */
-enum { OC_RIG_LEG = 0, OC_RIG_LANDING, OC_RIG_DECKS, OC_RIG_QUARTERS, OC_RIG_DERRICK, OC_RIG_CRANE, OC_RIG_FLARE, OC_RIG_LEFT /* what is left of the decks when the wave has gone over */ };
+enum { OC_RIG_LEG = 0, OC_RIG_LANDING, OC_RIG_DECKS, OC_RIG_QUARTERS, OC_RIG_DERRICK, OC_RIG_CRANE, OC_RIG_FLARE, OC_RIG_LEFT /* what is left of the decks when the wave has gone over */,
+       OC_SHIP_HULL, OC_SHIP_HOUSE, OC_SHIP_MAST, OC_SHIP_CARGO /* the ship's, in its own ways: ahead, to starboard, and up from its waterline amidships */ };
 /* the boxes, OC_BOX_FIELDS numbers each; those of OC_RIG_LEFT stand only once the rest but the legs is gone */
 enum {
     OC_BOX_ALONG = 0,                  /* m: its middle */
@@ -48,6 +54,8 @@ enum {
 };
 const double* oc_rig_boxes_out(void);
 int oc_rig_boxes_out_len(void);
+const double* oc_ship_boxes_out(void);
+int oc_ship_boxes_out_len(void);
 
 /* indices into oc_rig_out() */
 enum {
@@ -65,6 +73,19 @@ enum {
 };
 const double* oc_rig_out(void);
 int oc_rig_out_len(void);
+
+/* indices into oc_ship_out(): nought while the craft is a hundred kilometres off and more */
+enum {
+    OC_SHIP_ALONG = 0,                 /* m: its middle from the platform's, along */
+    OC_SHIP_ASIDE,
+    OC_SHIP_UP,                        /* m over the still sea: its waterline there */
+    OC_SHIP_PITCH_DEG,                 /* its bow up */
+    OC_SHIP_ROLL_DEG,                  /* its starboard side down; the bow is to the sea, so starboard is to the left of the way to the shore */
+    OC_SHIP_SPEED,                     /* m/s through the water, ahead */
+    OC_SHIP_COUNT
+};
+const double* oc_ship_out(void);
+int oc_ship_out_len(void);
 
 #ifdef __cplusplus
 }
