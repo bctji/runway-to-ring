@@ -11,7 +11,7 @@
 // square. That is why a shock is seen best at the very moment it is about to go over the eye: then the eye is in its plane.
 
 import * as THREE from 'three';
-import { MAGNIFIED, NOSE, SECTIONS, SHOCKS, SHOULDER, TABLE, TAIL, draw, frontGrid, mistTable, sections, strikes } from './boom-math.js';
+import { MAGNIFIED, NOSE, SECTIONS, SHOCKS, SHOULDER, TABLE, TAIL, draw, frontGrid, lineSeen, mistTable, sections, strikes } from './boom-math.js';
 import { RE, length, sub, three } from './frames.js';
 import { CraftDepth, RAY, Volume, noiseBlock } from './fx-volume.js';
 
@@ -898,8 +898,9 @@ export class GroundLine {
     this.mesh.visible = false;
   }
 
-  // points: along the line, { p (site), f (which way it runs, unit, level), k (how hard, 0..1) }, or null for a gap; wide: m
-  set(points, cam, wide, light, floor = 0) {
+  // points: along the line, { p (site), f (which way it runs, unit, level), k (how hard, 0..1) }, or null for a gap; wide: m; pixels: of the picture, for a
+  // tangent of one: where the line would be a hairline to the eye it is not drawn (boom-math.js, lineSeen)
+  set(points, cam, wide, light, floor = 0, pixels = 600) {
     this.mesh.visible = points.some(Boolean);
     if (!this.mesh.visible) return;
     let last = points.find(Boolean);
@@ -909,7 +910,7 @@ export class GroundLine {
       for (let k = 0; k < 4; k++) {
         const x = [-1, -0.33, 0.33, 1][k], j = 4 * i + k;
         this.pos.set(three(sub([last.p[0] + last.f[0] * x * wide, last.p[1] + last.f[1] * x * wide, floor + 0.15 - (last.p[0] ** 2 + last.p[1] ** 2) / (2 * RE)], cam)), 3 * j);
-        this.a.set([x, q ? q.k : 0], 2 * j);
+        this.a.set([x, q ? q.k * lineSeen(wide, Math.hypot(q.p[0] - cam[0], q.p[1] - cam[1], floor - cam[2]), pixels) : 0], 2 * j);
       }
     }
     this.mesh.geometry.attributes.position.needsUpdate = this.mesh.geometry.attributes.a.needsUpdate = true;

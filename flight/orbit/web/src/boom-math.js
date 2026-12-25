@@ -530,3 +530,9 @@ export function floorUnder(under, height) {
 }
 
 export const heightOver = (p) => length([p[0], p[1], p[2] + RE]) - RE;
+
+// How much of the line where the fronts meet the ground is drawn at a place: all of it where its bright core (three tenths of its half width, boom-draw.js)
+// is some pixels thick to the eye, none where that is a hairline. wide: m, its half width; far: m from the eye; pixels: of the picture, for a tangent of one.
+// From a chase plane 150 m up it was a white hair right across the picture, of nobody knew what; from beside the path, low, it is the shock's foot.
+export const LINE_CORE = 0.3, LINE_PX = [2.5, 6];
+export const lineSeen = (wide, far, pixels) => smooth(LINE_PX[0], LINE_PX[1], (LINE_CORE * wide * pixels) / Math.max(far, 1));
