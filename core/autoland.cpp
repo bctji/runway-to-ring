@@ -3,12 +3,23 @@
 // flies with the deck crew's hands (deck_internal.h). Every number marked as chosen is a design choice for the
 // sketch, not a measurement of any aircraft, ship or station. MIT.
 //
+// The way down. From the fix to its legs on the pad the autoland flies no path: it flies a way that is solved (autoland_way.h),
+// from where the craft is, for the mass it is believed to have and in the wind it has met, and gone over again five times a second
+// (wayDown, flyWay). The wings take the weight as the air thickens, their drag does the braking, the nose comes up as the speed
+// goes and the last of it is on the jets: none of that is laid down here, it comes out of the solving. Between solves the craft
+// keeps to its way by the way's own push, less what the air is giving, and a little feedback; thrown off it, it seeks another at
+// once (seekNow); out of hand, it is steadied first (steady); the last metre is flown on the velocity alone (settle). Called in the
+// middle of something it looks first, on a copy (landsFrom).
+//
+// What follows, the path and its schedule, is what a person is given to fly by (cueAt) and what the way out follows (wayOut);
+// until 24 December 2026 it was the autoland's own way in as well.
+//
 // The path. In the floor's own coordinates (deck.cpp: s out from the pad along the floor's arc, h up from it, c
 // across) it is a straight line, h = 20 m + s tan 3 deg, as an airliner's is over flat ground; the floor curves and
 // turns, and the path with it, so that among the stars the craft is in one long turn about the Ring's axis. It is
 // flown against the spin, the way the craft comes from anyway: at rest among the stars it already moves so against
-// the floor, and the weight the turning frame gives it is least that way, 0.38 g at the fix, growing to 1 g as it
-// slows.
+// the floor, and the weight the turning frame gives it is least that way, 0.38 g at the fix at the schedule's speed (0.30 at
+// the autoland's own, which is faster), growing to 1 g as it slows.
 //
 // The schedule. The drive swivels no further than straight down, so whatever slows the craft leans the thrust back
 // from the vertical and the craft must sit nose up by as much. So it is that lean that is held, LEAN of it, and not
@@ -18,8 +29,7 @@
 // schedule is worked back from that rest, once, as a table by the time to go; nothing in it is fitted.
 //
 // The reference is a clock on that schedule, not a speed looked up by place, which near the end would turn an error in
-// place into a jump in speed. Where a phase begins with the craft off the path (at the fix after its capture; waving
-// off), the reference begins where the craft is, moving and accelerating as it is, and is eased onto the path: so the
+// place into a jump in speed. Where a phase begins with the craft off the path, the reference begins where the craft is, moving and accelerating as it is, and is eased onto the path: so the
 // commands have no step at any change of phase, and the feedback only ever sees what the craft does not do.
 //
 // The feedback is the deck crew's hover's, gain for gain, all the way down: when the clock stops the craft is in that
@@ -28,11 +38,11 @@
 //
 // The capture. To the fix the craft flies a plan of least propellant (deck_plan.h, planRamped), as the deck crew does to
 // its gate: a push out from the hold point, a coast, weightless, while the wheel comes round, and one push that takes up
-// what of the floor's speed the final wants, 142 m/s of it. Its end is the final's beginning, the force and all. It
+// what of the floor's speed the way down wants at the fix, 119 m/s of it. Its end is the way's beginning (fixSpot), the force and all. It
 // is made for passengers: no more than PUSH_MOST, about their own weight; no jerk past JERK; and a push that turns no
 // faster than TURN, because the cabin turns with it and it comes always through the seats. So the craft turns once,
 // slowly, in the coast, from the way it left to the way it will be pushed; is pushed belly first; and as the push swings
-// up from along the floor to away from it, the nose comes down to the final's 15 degrees with the deck ahead.
+// up from along the floor to away from it, the nose comes down to the 15 degrees the way begins with, the deck ahead.
 
 //
 // The way out (oc_autoland_depart) is the way in seen in a mirror and run backward: straight up off the deck to the hover's
@@ -86,7 +96,7 @@ const Manner CARRIER{22 * D2R, 24 * D2R, 5, 13.0, 3.0, 2.5, 1.5, 12, 8 * D2R, 13
 const Manner& manner(int which) { return which == OC_AL_CARRIER ? CARRIER : AIRLINER; }
 const Manner& mannerOf(const AutolandState& k) { return manner(k.out ? OC_AL_AIRLINER : k.manner); }   // the way out is always a passenger's
 const double K_TURN = 2;             // 1/s: the cabin's turns, near where they stop
-const double WAVE_H = 60;            // m: the hover a wave-off comes to, 10 m over the air's top
+const double WAVE_H = 60;            // m: the hover a wave-off comes to, where the air is 0.45 of the floor's
 const double OFF_UP = 15, OFF_SPEED = 10;   // m, m/s: as far off a pad's path as each other, for telling whose path a pilot is on
 // how far off the path at most the autoland is taken part way down it, asked for there by a pilot
 const double JOIN_SIDE = 80, JOIN_LOW = 60, JOIN_HIGH = 120, JOIN_FAST = 25, REACH = 1000;   // and how far out past the fix
