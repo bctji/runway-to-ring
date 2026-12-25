@@ -96,30 +96,53 @@ export const ARCADE = /* glsl */ `
   const float DEGREE = ${f(ROUND / 360)};
   const float ARCH_W = 35.5;
   const float ARCH_H = 284.0;
+  // Leaves, p in metres times how many of them to a metre: turned from the wall's own lines, so that they lie in no rows
+  float leaves(vec2 p) {
+    vec2 a = vec2(p.x * 0.8 + p.y * 0.6, p.y * 0.8 - p.x * 0.6);
+  #if TIER == 0
+    return vnoise(a);
+  #else
+    return 0.6 * vnoise(a) + 0.4 * vnoise(a.yx * 2.3 + 5.0);
+  #endif
+  }
   float arch(vec2 q, float w, float spring) { return q.y < spring ? abs(q.x) - w : length(vec2(q.x, q.y - spring)) - w; }
   // whether the arch at x metres round, in the wall on that side (1 or -1), is glazed over a garden: more of them over the Woods and the Gardens
   bool gardenArch(float x, float side) {
     float who = hash12(vec2(mod(floor(x / DEGREE), 360.0) + 0.5, 11.0 - side * 7.0)), reach_ = floor(mod(x / ${f(SPOKE_S)}, 6.0));
     return who < (reach_ > 3.5 ? 0.42 : reach_ < 0.5 ? 0.16 : 0.24);
   }
-  // A garden behind glass, floors tall metres apart from foot up: trees standing on each, and the lamps under the floor over
-  // them. rgb its colour, a how brightly its leaves are lit by night. Far off, its mean.
+  // A garden behind glass, floors tall metres apart from foot up: trees standing on each over a bank of green, no two alike and here
+  // and there one in flower, and the lamps under the floor over them. rgb its colour, a how brightly its leaves are lit by night.
+  // Far off, its mean.
   vec4 garden(float x, float h, float tall, float seed, float px) {
-    float k = floor(h / tall), y = h - k * tall, far_ = smoothstep(1.5, 6.0, px);
-    float crown = tall * (0.3 + 0.52 * vnoise(vec2(x * 1.9 / tall + seed * 71.0, k * 3.7)));
-    float in_ = 1.0 - smoothstep(-0.04 * tall, 0.03 * tall, y - crown);
-    float leaf = mix(vnoise(vec2(x * 0.62 + seed * 40.0, h * 0.62)) * 0.65 + 0.35 * vnoise(vec2(x * 1.7, h * 1.7 + seed * 9.0)), 0.5, far_);
-    float light = smoothstep(0.0, 1.0, y / max(crown, 1.0));
-    vec3 tree = mix(vec3(0.016, 0.042, 0.012), vec3(0.1, 0.19, 0.035), leaf * (0.35 + 0.75 * light));
-    vec3 air = vec3(0.035, 0.05, 0.05);
-    return vec4(mix(air, tree, in_), in_ * leaf * (0.12 + 1.15 * light * light) + 0.03);
+    float k = floor(h / tall), y = h - k * tall, far_ = smoothstep(0.03, 0.14, px / tall), bank = tall * (0.07 + 0.13 * vnoise(vec2(x * 3.1 / tall + seed * 71.0, k * 3.7)));
+    vec3 leafy = vec3(0.05, 0.088, 0.024), colour = vec3(0.026, 0.036, 0.034);
+  #if TIER == 0
+    bank = tall * (0.3 + 0.5 * vnoise(vec2(x * 2.3 / tall + seed * 71.0, k * 3.7)));                 // at the low tier one bank of green, as tall as the trees
+  #endif
+    float in_ = 1.0 - smoothstep(-0.02 * tall, 0.02 * tall + px, y - bank), light = 0.35 * y / bank, grain_ = 0.5;
+  #if TIER > 0
+    grain_ = mix(leaves(vec2(x + seed * 40.0, h) * 0.7), 0.5, far_);
+    float sp = 0.4 * tall, at = x / sp;
+    for (int j = -1; j < 2; j++) {
+      float i = floor(at) + float(j), who = hash12(vec2(i + 0.5 + floor(seed * 71.0), k * 3.7 + seed * 5.0)), R = tall * (0.17 + 0.12 * fract(who * 7.0)), top = tall * (0.52 + 0.4 * fract(who * 13.0));
+      vec2 d = vec2(x - (i + 0.5 + 0.55 * (who - 0.5)) * sp, (y - top + R * 1.2) / 1.2);
+      float crown = 1.0 - smoothstep(0.84, 1.0 + px / R, length(d) / R + 0.7 * (grain_ - 0.5)), stem = (1.0 - smoothstep(0.012 * tall, 0.016 * tall + px, abs(d.x))) * step(d.y, 0.0) * step(0.0, y);
+      if (crown > in_) { in_ = crown; light = clamp(0.5 + 0.55 * d.y / R, 0.0, 1.0); leafy = fract(who * 23.0) > 0.88 ? vec3(0.3, 0.17, 0.19) : mix(vec3(0.034, 0.066, 0.024), vec3(0.085, 0.118, 0.026), fract(who * 31.0)); }
+      else colour = mix(colour, vec3(0.05, 0.038, 0.027), stem * (1.0 - in_));
+    }
+  #endif
+    colour = mix(colour, leafy * (0.35 + 1.5 * grain_ * (0.3 + 0.7 * light)), in_);
+    // where its trees cannot be told apart, its clumps still can, and the dark under each floor; and only then its mean
+    float clump = mix(0.45 + 1.1 * hash12(vec2(floor(x / (0.45 * tall)) + floor(seed * 91.0), k + 3.0)), 1.0, smoothstep(0.16, 0.5, px / tall)) * (1.1 - 0.7 * share(y, tall, 0.84, 1.0, px));
+    return vec4(mix(colour, vec3(0.035, 0.051, 0.018) * clump, far_), mix(in_ * grain_ * (0.2 + 1.7 * light * light) + 0.04, 0.25 * clump, far_));
   }
   vec3 lampTint(float k) { return mix(vec3(1.3, 0.68, 0.27), vec3(1.12, 0.96, 0.74), k); }      // a room's lamps, from a fire's to an office's
   // What the lamps under its floors make of a garden's leaves by night: some are left dark, some lit for the people and some for the plants.
   vec3 growing(vec4 trees, float seed) {
     float k = fract(seed * 17.0);
     vec3 lamp = k < 0.4 ? vec3(0.05, 0.055, 0.05) : k < 0.75 ? vec3(1.25, 1.0, 0.6) : vec3(0.85, 1.05, 0.9);
-    return lamp * trees.rgb * trees.a * 4.5;
+    return lamp * trees.rgb * trees.a * 7.0;
   }
   // A wall of glass from the floor to the arch: its leads, thin ones 3.55 m by 4 (fine: the share of the glass they take) and stout
   // ones every fifth, and the galleries that cross it each every metres, two floors of rooms with a rail before them. x the bars
@@ -155,7 +178,6 @@ const FRAGMENT = /* glsl */ `
   flat varying vec3 vStone;
   const float BAY = ${f(BAY)};
   const float FOOT = ${f(WALL_FOOT)};
-  const float LEAF = 0.62;     // how much of the arcades is grown over (chosen)
   const vec3 CLIMBER = vec3(0.058, 0.098, 0.027);
 
 
@@ -176,35 +198,59 @@ const FRAGMENT = /* glsl */ `
     wear = 0.92 + 0.1 * vnoise(vec2(x * 0.021, h * 0.05)) + 0.08 * vnoise(vec2(x * 0.17, h * 0.012));
   #endif
     vec3 albedo = stone * wear, emit = vec3(0.0), nn = n;
-    float shade = 1.0, glass = 0.0, leaf = 0.0;
+    float shade = 1.0, glass = 0.0, leaf = 0.0, hush = 0.0;                                        // hush: how far in under an arch the leaves are, out of the light
 
     if (part > 3.5 && part < 4.5) {
       // A sealed block's front, or a side of it: x metres from its middle, w half its width.
       float w = vCell.x, top = vCell.y, style = floor(vCell.z), own = fract(vCell.z), u = vU + w;
       px = max(length(vec2(dFdx(vU), dFdy(vU))), 1e-3);
       p1 = max(px, py);
-      // A storey 4 m high; the module of its openings, and the part of each, along and up, that is glass.
-      float M = 3.4, H = ${f(STOREY)}, lo = 0.24, hi = 0.76, y0 = 0.22, y1 = 0.8;                 // flats: a window to a room
-      if (style > 0.5 && style < 1.5) { M = 7.0; lo = 0.03; hi = 0.97; y0 = 0.38; y1 = 0.9; }     // bands of glass over white sills
-      else if (style > 1.5 && style < 2.5) { M = 1.75; lo = 0.17; hi = 0.83; y0 = 0.05; y1 = 0.94; }   // glass behind fins
-      else if (style > 2.5 && style < 3.5) { M = 5.2; lo = 0.1; hi = 0.9; y0 = 0.12; y1 = 0.86; } // loggias, a room's width and deep
+      // A storey 4 m high; the module of its openings, the part of each, along and up, that is open, and how deep its glass is set.
+      float M = 3.4, H = ${f(STOREY)}, lo = 0.27, hi = 0.73, y0 = 0.14, y1 = 0.8, set_ = 0.55;                 // flats: a tall window to a room
+      if (style > 0.5 && style < 1.5) { M = 7.0; lo = 0.03; hi = 0.97; y0 = 0.3; y1 = 0.92; set_ = 0.9; }      // galleries: glass from end to end, a hedge in tubs behind it
+      else if (style > 1.5 && style < 2.5) { M = 1.75; lo = 0.15; hi = 0.85; y0 = 0.05; y1 = 0.94; set_ = 1.1; }   // glass behind fins
+      else if (style > 2.5 && style < 3.5) { M = 5.2; H = 8.0; lo = 0.12; hi = 0.88; y0 = 0.08; y1 = 0.9; set_ = 1.9; }   // arcades, two storeys to an arch, the glass well back
       else if (style > 3.5 && style < 4.5) { M = 5.5; H = 8.0; lo = 0.04; hi = 0.96; y0 = 0.03; y1 = 0.97; }   // winter gardens: trees behind the panes
-      else if (style > 5.5) { M = 2.6; H = 6.0; lo = 0.1; hi = 0.9; y0 = 0.06; y1 = 0.94; }        // the lifts' towers and the deck's gates
+      else if (style > 5.5) { M = 2.6; H = 6.0; lo = 0.1; hi = 0.9; y0 = 0.06; y1 = 0.94; }                    // the lifts' towers and the deck's gates
       float count = max(floor(2.0 * w / M), 1.0), m = 2.0 * w / count, f0 = h - FOOT - 14.0;
-      float walk = floor(9.0 + 6.0 * fract(own * 5.3));                                            // every so many storeys a taller one, plain: a street in the air
-      float gang = style > 3.5 ? 0.0 : share(f0, walk * H, 1.0 - 1.0 / walk, 1.0, py);
-      float g = share(u, m, lo, hi, px) * share(f0, H, y0, y1, py) * (1.0 - 0.85 * gang);
+      bool arched = style > 2.5 && style < 3.5;
+      // every so many storeys two are left out for a garden under glass, the building's whole width
+      float walk = floor(9.0 + 6.0 * fract(own * 5.3)) * ${f(STOREY)}, gang = style > 3.5 || top < 110.0 ? 0.0 : share(f0 + 8.0, walk, 0.0, 8.0 / walk, py);
+      float g = share(u, m, lo, hi, px) * share(f0, H, y0, y1, py) * (arched ? 0.93 : 1.0);
+      vec2 c0 = (vec2(fract(u / m), fract(f0 / H)) - 0.5) * vec2(m, H), half_ = 0.5 * vec2((hi - lo) * m, (y1 - y0) * H), mid0 = vec2(0.0, (0.5 * (y0 + y1) - 0.5) * H);
+      float reveal = 0.0, sunny = 1.0;
+  #if TIER > 0
+      // near enough to tell, each opening as deep as it is: whether the look goes on to its glass or ends on the stone beside it, and how far the Sun comes in
+      float close_ = (1.0 - smoothstep(0.35, 0.9, p1)) * step(style, 3.5);
+      if (close_ > 0.0) {
+        vec3 e = vec3(dot(-v, way), dot(-v, up), max(dot(-v, -n), 0.08));
+        vec2 o0 = c0 - mid0, o1 = o0 + e.xy / e.z * set_, o2 = o1 + slide * set_;
+        float rise = half_.y - half_.x;
+        float in0 = arched ? edge(max(arch(o0, half_.x, rise), -half_.y - o0.y), p1) : edge(max(abs(o0.x) - half_.x, abs(o0.y) - half_.y), p1);
+        float in1 = arched ? edge(max(arch(o1, half_.x, rise), -half_.y - o1.y), p1) : edge(max(abs(o1.x) - half_.x, abs(o1.y) - half_.y), p1);
+        float in2 = arched ? edge(max(arch(o2, half_.x, rise), -half_.y - o2.y), p1 + 0.1) : edge(max(abs(o2.x) - half_.x, abs(o2.y) - half_.y), p1 + 0.1);
+        g = mix(g, in0 * in1, close_);
+        reveal = close_ * in0 * (1.0 - in1) * (o1.y < -half_.y ? 1.0 : o1.y > half_.y ? 0.35 : 0.65);   // the sill in the light, the head out of it
+        sunny = mix(1.0, in2, close_);
+        reveal = reveal * (1.0 - gang);
+      }
+  #endif
+      g *= 1.0 - gang;
       // its frame: corners, a cornice, a pier up the middle of the wide ones, a line of shadow under each storey's slab
       float pier = style > 0.5 && style < 1.5 ? 0.0 : share(u + 0.5 * m, m * floor(3.0 + 4.0 * fract(own * 3.7)), 0.0, 0.075, px);
-      float frame = max(max(edge(w - abs(vU) - 1.4, px), edge(top - 3.2 - h, py)), pier);
+      float frame = max(max(edge(w - abs(vU) - 1.4, px), edge(top - 3.2 - h, py)), arched ? 0.0 : pier);
       if (style > 5.5) frame = max(edge(w - abs(vU) - 2.6, px), edge(top - 5.0 - h, py));
       g *= (1.0 - frame) * step(FOOT + 14.0, h);
+      reveal *= (1.0 - frame) * step(FOOT + 14.0, h);
+      gang *= (1.0 - edge(w - abs(vU) - 1.4, px)) * step(FOOT + 14.0, h) * step(h, top - 3.2);
       vec3 wall = vStone * wear;
       if (style < 0.5) wall *= 1.0 - 0.16 * share(f0, H * 3.0, 0.0, 0.05, py);
-      if (style > 0.5 && style < 1.5) wall = mix(wall, vec3(0.7, 0.69, 0.66), 0.55);
-      if (style > 2.5 && style < 3.5) wall *= 1.0 - 0.35 * share(u, m, lo, hi, px) * share(f0, H, y0 - 0.1, y0, py);
+      if (style > 0.5 && style < 1.5) wall = mix(wall, vec3(0.6, 0.56, 0.48), 0.3);
+      if (style > 1.5 && style < 2.5) wall = mix(vec3(0.17, 0.15, 0.12), wall, 0.25);                // the fins: bronze
+      if (arched) wall *= 1.0 - 0.2 * share(f0, H, 0.0, 0.035, py);
       wall = mix(wall, vStone * 1.08, frame);
       wall *= 1.0 - 0.25 * edge(abs(h - top + 3.4) - 0.35, py);                                    // under the cornice
+      wall = mix(wall, vStone * reveal, clamp(reveal * 3.0, 0.0, 1.0));
       // By night: in the flats a room here and a room there, two windows to a room; in the workshops floor by floor, or half
       // a floor; the same from far off as their mean.
       vec2 id = vec2(floor(u / m), floor(f0 / H));
@@ -214,20 +260,33 @@ const FRAGMENT = /* glsl */ `
       float part_ = busy * mix(1.0, 0.35 + 1.3 * some, mid);
       float lit = mix(part_, mix(0.035, 0.4 + 1.5 * sq(fract(room * 57.0)), step(1.0 - part_, room)) * (0.75 + 0.5 * hash12(id + 0.5)), near);
       vec3 tint = lampTint(mix(0.35 + 0.3 * fract(own * 17.0), fract(room * 13.0), near));
-      vec3 pane = vec3(0.045, 0.054, 0.062);
+      // Behind the glass: a dark room, and blinds let down as far as whoever lives there likes them; no two windows alike
+      float drawn_ = fract(room * 31.7), blind = mix(0.13, (1.0 - step(0.42, drawn_)) * edge(half_.y * (1.0 - 4.4 * drawn_) - (c0.y - mid0.y), py), near);
+      vec3 pane = mix(vec3(0.03, 0.036, 0.042), mix(vec3(0.3, 0.26, 0.19), 0.5 * vStone, 0.5) * mix(0.35, 1.0, sunny * step(0.02, sn)), blind * 0.75);
+      if (style > 0.5 && style < 1.5) {                                                            // the galleries' tubs
+        float tub = edge(c0.y - mid0.y + half_.y - 0.9 - 0.7 * vnoise(vec2(u * 1.3, id.y * 7.1)), py + 0.1);
+        pane = mix(pane, CLIMBER * (0.7 + 1.0 * leaves(vec2(u, h) * 2.1)), mix(0.3, tub, near));
+      }
       float on = night;
       if (sn < 0.0) on = max(on, 0.13);                                                            // the wall that never has the Sun: some lamps all day
+      if (gang > 0.0) {                                                                            // a garden across the building
+        vec4 trees = garden(vU, mod(f0 + 8.0, walk), 8.0, own, p1);
+        albedo = mix(wall, trees.rgb, gang * (1.0 - share(vU + w, 5.2, 0.0, 0.05, px)));
+        emit += growing(trees, own) * gang * on;
+        wall = albedo;
+      }
       if (style > 3.5 && style < 4.5) {                                                            // a winter garden: leaves close behind the glass
         vec4 trees = garden(vU, f0, 16.0, own, p1);
         pane = trees.rgb;
-        lit = trees.a * 0.95 + 1.5 * share(f0, 16.0, 0.93, 0.985, py);
-        tint = vec3(0.6, 0.95, 0.27);
+        emit += growing(trees, own) * g * on;
+        lit = 0.0;
       }
-      if (style > 6.5) { lit = 0.55 + 0.35 * fract(room * 57.0); tint = vec3(1.05, 1.0, 0.86); }
-      emit += tint * g * lit * on * 1.55;
+      if (style > 5.5) { pane = vec3(0.045, 0.054, 0.062); blind = 0.0; }
+      if (style > 6.5) { lit = mix(0.17, 0.05 + step(0.66, room) * (0.25 + 0.5 * fract(room * 57.0)), near); tint = vec3(1.1, 0.88, 0.6); }
+      emit += tint * g * lit * on * 1.55 * (1.0 - 0.55 * blind);
       emit += lampTint(0.4) * (1.0 - g) * busy * night * 0.05 * step(style, 4.5);                  // what the windows give the stone round them
       albedo = mix(wall, pane, g);
-      glass = g;
+      glass = max(g * (1.0 - 0.6 * blind), 0.7 * gang);
       // the plinth: the reach's own tile, in a ribbon that runs on along the whole wall; under it the cornice and its light
       if (h < FOOT + 14.0) {
         float wave = 57.0 + 2.6 * sin(x * ${f(TAU / (BAY * 6))}) + 1.1 * sin(x * ${f(TAU / (BAY * 2.5))} + 1.0);
@@ -249,10 +308,10 @@ const FRAGMENT = /* glsl */ `
         float d = abs(abs(vU) - 15.0) - 6.0, in_ = edge(d, px), bars_ = max(share(h, 6.0, 0.0, 0.07, py), edge(abs(d + 0.4) - 0.4, px));
         float ride = 60.0 + 225.0 * (0.5 + 0.5 * sin(uTime * 0.05 + own * 40.0 + step(0.0, vU) * 2.6)), car = edge(abs(h - ride) - 3.2, py) * in_;
         albedo = mix(albedo, mix(vec3(0.05, 0.06, 0.07), vec3(0.45, 0.45, 0.44), bars_), in_);
-        emit = mix(emit, vec3(1.0, 0.84, 0.62) * mix(0.08, 0.7, night) * (1.0 - bars_), in_) + vec3(1.0, 0.84, 0.62) * car * 4.0;
+        emit = mix(emit, vec3(1.0, 0.84, 0.62) * mix(0.05, 0.34, night) * (1.0 - bars_), in_) + vec3(1.0, 0.84, 0.62) * car * 4.0;
         glass = mix(glass, 1.0 - bars_, in_);
       }
-      if (style > 6.5) emit += vec3(0.72, 0.84, 1.0) * edge(abs(abs(vU) - w + 4.6) - 0.55, px) * step(FOOT + 14.0, h) * mix(0.5, 5.0, night) * min(1.0, 1.1 / px);
+      if (style > 6.5) emit += vec3(0.72, 0.84, 1.0) * edge(abs(abs(vU) - w + 4.6) - 0.55, px) * step(FOOT + 14.0, h) * mix(0.5, 3.2, night) * min(1.0, 1.1 / px);
       if (vCell.y > 250.0 && style < 5.5) emit += vec3(0.62, 0.78, 1.0) * edge(abs(h - top + 0.8) - 0.4, py) * night * 1.6 * min(1.0, 0.8 / py);   // the tall ones' brows
 
       // The shadow of the block beside it, where that stands further out: the way to the Sun from here, out through the
@@ -274,11 +333,15 @@ const FRAGMENT = /* glsl */ `
         float a = arch(q, 7.4, 11.5), in_ = edge(a, p1);
         vec2 l = q + slide * 5.0;
         float reach = edge(arch(l, 7.4, 11.5), p1 + 0.6);
-        float grown = smoothstep(0.35, 0.75, vnoise(vec2(x * 0.21, h * 0.16)) + LEAF - 0.5 + 0.25 * smoothstep(0.0, 12.0, q.y));
+        float below = 46.4 - h, far_ = smoothstep(2.0, 7.0, px);
+        float drop = 3.0 + 9.0 * mix(vnoise(vec2(x * 0.045, 1.0)), 0.5, smoothstep(12.0, 40.0, px)) + 5.0 * mix(vnoise(vec2(x * 0.26, 6.0)), 0.5, far_) + 2.6 * mix(vnoise(vec2(x * 1.1, 8.0)), 0.5, far_);
+        float grown = edge(below - drop, py + 0.5);                                                 // curtains of leaves, down from the cornice between the arches and over their brows
+        albedo = mix(albedo, stone * 1.2, edge(abs(a - 0.6) - 0.6, p1) * step(14.0, h));
         albedo = mix(albedo, mix(stone * 0.5, vec3(0.05, 0.095, 0.028), 0.75), in_);
-        leaf = max(in_ * 0.8, (1.0 - in_) * grown * (1.0 - smoothstep(0.5, 9.0, a)) * step(4.0, q.y));
+        leaf = max(in_ * 0.8, grown);
+        hush = in_ * (1.0 - grown);
         shade = mix(1.0, reach, in_);
-        emit += uGlow * night * in_ * 0.7 * exp(-abs(q.y - 3.0) * 0.16);
+        emit += uGlow * night * in_ * (0.25 + 0.75 * hash12(vec2(floor(x / BAY), 17.0))) * exp(-abs(q.y - 3.0) * 0.16);
       } else if (h < ${f(WALL_FOOT + 2)}) {
         // the cornice at the top of the air, and the light along under it
         albedo = vec3(0.62, 0.595, 0.54);
@@ -296,6 +359,7 @@ const FRAGMENT = /* glsl */ `
         if (h < 336.0) {
           float deg = floor(x / DEGREE), wide = n.y > 0.0 ? -1.0 : 1.0;                                // which wall: 1 the one at +y
           bool green = gardenArch(x, wide);
+          float which = hash12(vec2(deg, 21.0 + wide)), every = which < 0.2 ? 25.2 : which < 0.74 ? 36.0 : 72.0;     // m from one gallery to the next: close, or as most, or one tall hall over another
           vec2 q = vec2(cell(x, DEGREE), h);
           float a = max(arch(q, ARCH_W, ARCH_H), SILL - h), in_ = edge(a, p1), many = smoothstep(9.0, 30.0, p1);
           in_ = mix(in_, 0.76 * smoothstep(SILL - p1, SILL + p1, h) * (1.0 - smoothstep(ARCH_H - p1, ARCH_H + 40.0 + p1, h)), many);   // from far off, their mean
@@ -316,12 +380,21 @@ const FRAGMENT = /* glsl */ `
             albedo = mix(albedo, vec3(0.1, 0.1, 0.105), marks * (1.0 - smoothstep(0.6, 2.4, p1)));
           }
           emit += lampTint(0.35) * (1.0 - in_) * step(SILL, h) * night * 0.42 * exp(-(h - SILL) / 70.0) * (0.3 + 0.7 * edge(pier - 4.0, 3.0));   // lit from their feet
-          if (wide > 0.0 && in_ < 1.0) {                                                              // and climbers go up its piers, some to the arches' heads
-            float to = 80.0 + 230.0 * sq(hash12(vec2(floor(x / DEGREE + 0.5), 5.0))), up_ = (h - 60.0) / to;
-            float n0 = vnoise(vec2(x * 0.09, h * 0.045)), n1 = mix(0.6 * vnoise(vec2(x * 0.42, h * 0.3)) + 0.4 * vnoise(vec2(x * 1.7, h * 1.1)), 0.5, smoothstep(2.0, 7.0, p1));
-            float on = smoothstep(0.0, 0.05, 0.62 * n0 + 0.38 * n1 + 0.06 - 0.75 * up_ * up_) * step(64.0, h) * (1.0 - in_);
-            vec3 leafy = CLIMBER * (0.5 + 1.15 * mix(vnoise(vec2(x, h) * 0.95), 0.5, smoothstep(1.0, 4.0, p1))) * (0.75 + 0.5 * n1);
-            albedo = mix(albedo, leafy, on);
+          // On the wall that faces the Sun three piers in four are glazed up the middle, and climbers go up inside, some to the arches'
+          // heads: this far over the floor there is no air for them outside.
+          float bed = hash12(vec2(floor(x / DEGREE + 0.5), 5.0));
+          if (wide > 0.0 && in_ < 1.0 && bed > 0.25) {
+            float slot = edge(max(arch(vec2(pier, h), 4.6, 292.0), 88.0 - h), p1);
+            if (slot > 0.0) {
+              float to = 40.0 + 210.0 * sq(fract(bed * 13.0)), up_ = (h - 88.0) / to;
+              float n0 = vnoise(vec2(x * 0.09, h * 0.045)), n1 = p1 < 7.0 ? mix(0.6 * vnoise(vec2(x * 0.42, h * 0.3)) + 0.4 * vnoise(vec2(x * 1.7, h * 1.1)), 0.5, smoothstep(2.0, 7.0, p1)) : 0.5;
+              float on = smoothstep(0.0, 0.05, 0.62 * n0 + 0.38 * n1 + 0.12 - 0.75 * up_ * up_), bars_ = max(max(edge(pier - 0.2, px), share(h, 4.0, 0.0, 0.05, py)), edge(4.2 - pier, px));
+              vec3 leafy = CLIMBER * (0.55 + 1.15 * (p1 < 4.0 ? mix(leaves(vec2(x, h) * 1.1), 0.5, smoothstep(1.0, 4.0, p1)) : 0.5)) * (0.75 + 0.5 * n1);
+              albedo = mix(albedo, mix(mix(vec3(0.028, 0.034, 0.04), leafy, on), vec3(0.15, 0.135, 0.11), bars_), slot);
+              emit *= 1.0 - slot;
+              emit += slot * (1.0 - bars_) * on * leafy * vec3(1.25, 1.0, 0.6) * night * 1.6 * exp(-(h - 88.0) / 60.0);
+              glass = slot * (1.0 - bars_);
+            }
           }
           if (in_ > 0.0) {
             vec3 e = vec3(dot(-v, way), dot(-v, up), max(dot(-v, -n), 0.03));
@@ -339,7 +412,7 @@ const FRAGMENT = /* glsl */ `
               back = 1.0;
               clear_ = 1.0 - sash;
             } else {
-              vec2 bars_ = leads(b, 0.05, 36.0, px, py);
+              vec2 bars_ = leads(b, 0.05, every, px, py);
               vec4 inn = rooms(b, deg * 7.0 + wide, px, py);
               float solid_ = max(bars_.x, bars_.y);
               bay = mix(vec3(0.02, 0.024, 0.03), mix(vec3(0.15, 0.135, 0.11), mix(vec3(0.44, 0.39, 0.31), vec3(0.03, 0.036, 0.042), inn.a), bars_.y), solid_);
@@ -347,10 +420,17 @@ const FRAGMENT = /* glsl */ `
               glow_ += spaceSeen(-v, 0.01) * (1.0 - solid_) * 0.85;                                   // out through it
               clear_ = 1.0 - solid_;
             }
-            if (wide > 0.0) {                                                                         // on the wall that faces the Sun, plants hang from every gallery's rail
-              float below = 36.0 - mod(b.y - 66.0 - 3.6, 36.0), drop = 15.0 * vnoise(vec2(b.x * 0.21 + deg * 9.0, floor((b.y - 69.6) / 36.0) * 5.3)) * (0.2 + 0.7 * vnoise(vec2(b.x * 0.9, deg)) + 0.35 * vnoise(vec2(b.x * 3.1, deg)));
-              float hang = mix(edge(below - drop, py + 0.6), 0.16, smoothstep(5.0, 16.0, py)) * step(66.0, b.y) * (green ? 0.0 : 1.0);
-              vec3 leafy = CLIMBER * (0.55 + 1.1 * mix(vnoise(b * 0.9), 0.5, smoothstep(1.0, 4.0, p1)));
+            if (wide > 0.0) {                                                                         // on the wall that faces the Sun, plants hang from every gallery, behind the glass
+              float bars_h = leads(b, 0.05, every, px, py).x;
+              float hang = 0.16;
+              vec3 leafy = CLIMBER * 1.1;
+              if (py < 14.0) {
+                float flr = floor((b.y - 69.6) / every), lush = smoothstep(0.3, 0.8, hash12(vec2(flr + 5.0, deg + 7.0)));                       // some galleries are gardens, and some are not
+                float below = every - mod(b.y - 69.6, every), drop = 22.0 * lush * vnoise(vec2(b.x * 0.21 + deg * 9.0, flr * 5.3)) * (0.2 + 0.7 * vnoise(vec2(b.x * 0.9, deg)) + 0.35 * vnoise(vec2(b.x * 3.1, deg)));
+                hang = mix(edge(below - drop, py + 0.6) * step(0.4, drop), hang, smoothstep(5.0, 14.0, py));
+                if (hang > 0.0 && p1 < 4.0) leafy = CLIMBER * (0.55 + 1.1 * mix(leaves(b * 1.0), 0.5, smoothstep(1.0, 4.0, p1)));
+              }
+              hang *= step(66.0, b.y) * (green ? 0.0 : 1.0) * (1.0 - bars_h);
               bay = mix(bay, leafy, hang);
               glow_ *= 1.0 - 0.8 * hang;
               clear_ *= 1.0 - hang;
@@ -393,18 +473,20 @@ const FRAGMENT = /* glsl */ `
         albedo *= 1.0 - dark;
       }
     } else if (part < 1.5) {
-      // a terrace's face: small arches, leaves falling over the edge from the terrace above
-      float w = BAY / 3.0;
+      // a terrace's face: small arches ringed in a paler stone, dark within; a coping; and falling over that, from the beds
+      // behind it, curtains of leaves, long and short
+      float w = BAY / 3.0, below = 7.2 - h;
       vec2 q = vec2(cell(x, w), h);
       float a = arch(q - vec2(0.0, -1.0), 2.35, 4.2), in_ = edge(a, p1);
       vec2 l = q + slide * 2.2;
-      float reach = edge(arch(l - vec2(0.0, -1.0), 2.35, 4.2), p1 + 0.4);
-      float hang = smoothstep(0.42, 0.6, vnoise(vec2(x * 0.33, 1.0 + h * 0.1)) + 0.5 * vnoise(vec2(x * 1.4, h * 0.8)) - 0.25 + 0.07 * (h - 4.0));
-      albedo = mix(stone * 1.02, stone * 0.32, in_);
+      float reach = edge(arch(l - vec2(0.0, -1.0), 2.35, 4.2), p1 + 0.4), far_ = smoothstep(1.0, 4.0, px);
+      float drop = 1.3 + 2.6 * mix(vnoise(vec2(x * 0.11, 2.0)), 0.5, smoothstep(4.0, 14.0, px)) + 1.5 * mix(vnoise(vec2(x * 0.9, 5.0)), 0.5, far_) + 0.8 * mix(vnoise(vec2(x * 3.1, 9.0)), 0.5, far_);
+      albedo = mix(stone * vec3(0.86, 0.84, 0.8) * (1.0 - 0.16 * lineAt(h, 0.9, 0.06, py)), vec3(0.075, 0.068, 0.055) * (1.2 - 0.12 * h), in_);
+      albedo = mix(albedo, stone * 1.18, edge(abs(a - 0.35) - 0.35, p1) * step(1.0, h));
+      albedo = mix(albedo, stone * 1.22, edge(below, py));
       shade = mix(1.0, 0.25 + 0.75 * reach, in_);
-      leaf = hang * LEAF * 1.3 * (1.0 - 0.6 * in_);
-      albedo *= 1.0 - 0.2 * lineAt(h, 0.9, 0.05, py) * (1.0 - in_);
-      emit += uGlow * night * in_ * 1.1 * exp(-max(q.y - 1.0, 0.0) * 0.3);
+      leaf = edge(below - drop, py + 0.35) * edge(-below, py + 0.1);
+      emit += uGlow * night * in_ * 1.1 * exp(-max(q.y - 1.0, 0.0) * 0.3) * (0.35 + 1.1 * fract(hash12(vec2(floor(x / w), 3.0 + floor(length(vPos.xz) * 0.1))) * 7.0));   // no two lit alike
     } else if (part < 2.5) {
       // a terrace: a parapet and a path along its edge, and beds behind
       float d = h;                                                                                // m in from its edge
@@ -416,8 +498,11 @@ const FRAGMENT = /* glsl */ `
       albedo = mix(albedo, stone * 1.1, edge(d - 0.7, py));
     } else if (part > 5.5) {
       // a block's roof, or the underside where it stands out over the cornice: plate, hatches, a lamp at the edge under it
-      albedo = vec3(0.3, 0.3, 0.295) * (0.85 + 0.3 * hash12(floor(vec2(x, h) / 7.0) + 3.0));
-      if (dot(n, up) < 0.0) { albedo = vStone * 0.8; emit += uGlow * night * 0.35; }
+      vec2 k = floor(vec2(x, h) / vec2(7.0, 5.0));
+      float who = hash12(k + 3.0), seam = max(share(x, 7.0, 0.0, 0.1, px), share(h, 5.0, 0.0, 0.12, py));
+      albedo = mix(who < 0.7 ? vec3(0.02, 0.03, 0.07) : vec3(0.27, 0.27, 0.26) * (0.8 + 0.6 * fract(who * 9.0)), vec3(0.4, 0.39, 0.36), seam);   // solar cells, and among them plate and hatches
+      if (who < 0.7) glass = 0.6 * (1.0 - seam);
+      if (dot(n, up) < 0.0) { albedo = vStone * 0.8; glass = 0.0; emit += uGlow * night * 0.35; }
     } else {
       // a yoke: a bridge of glass between two plated booms, wall to wall, its floors lit, and rows of lamps under it
       // that light what it crosses. x is across the band, h over its underside (or, under and on top, from its middle).
@@ -436,8 +521,8 @@ const FRAGMENT = /* glsl */ `
     }
 
     if (leaf > 0.0) {
-      float g = vnoise(vec2(x * 1.9, h * 1.7)), k = smoothstep(0.15, 0.75, leaf + (g - 0.5) * 0.7 * (1.0 - smoothstep(0.5, 2.0, p1)));
-      albedo = mix(albedo, mix(vec3(0.035, 0.075, 0.02), vec3(0.1, 0.15, 0.04), g), k);
+      float g = p1 < 2.2 ? mix(leaves(vec2(x, h) * 1.7), 0.5, smoothstep(0.5, 2.2, p1)) : 0.5, k = smoothstep(0.15, 0.75, leaf + (g - 0.5) * 0.7 * (1.0 - smoothstep(0.5, 2.0, p1)));
+      albedo = mix(albedo, mix(vec3(0.035, 0.075, 0.02), vec3(0.1, 0.15, 0.04), g) * (1.0 - 0.8 * hush), k);
       nn = normalize(nn + (way * (vnoise(vec2(x * 1.3 + 5.0, h * 1.3)) - 0.5) + up * (g - 0.35)) * k * 0.9);
     }
     float lit_ = vis * shade;
@@ -516,11 +601,14 @@ function town(G, side, tier) {
     slab(c, c.s0, c.s1, c.depth, foot, c.top, before, after, false);
     if (c.crown && tier > 0) slab(c, c.s0 + c.crown.inset, c.s1 - c.crown.inset, c.crown.depth, c.top, c.crown.top, before, after, true);
   }
-  for (let i = 0; i < n; i++) {   // the wall behind them, from the cornice or from the block's roof
-    const c = cells[i], before = cells[(i + n - 1) % n], after = cells[(i + 1) % n], w = (c.s1 - c.s0) / 2, y = side * c.plane;
-    const h0 = c.depth > 0 ? c.top : WALL_FOOT, cell = (u) => [u, w, c.depth, own(c)];
-    G.quad([P(c.s0, y, h0), P(c.s1, y, h0), P(c.s1, y, TALL), P(c.s0, y, TALL)], inward, [[c.s0, h0, PART.wall], [c.s1, h0, PART.wall], [c.s1, TALL, PART.wall], [c.s0, TALL, PART.wall]],
-      [cell(-w), cell(w), cell(w), cell(-w)], [...rel(c, 0, before), ...rel(c, 0, after)], c.stone);
+  for (let i = 0; i < n; i++) {   // the wall behind them, from the cornice or from the block's roof, in pieces short enough to keep to the curve: 240 m in one would leave the cornice by 1.4 m in its middle
+    const c = cells[i], before = cells[(i + n - 1) % n], after = cells[(i + 1) % n], w = (c.s1 - c.s0) / 2, y = side * c.plane, m = Math.ceil((c.s1 - c.s0) / (1.6 * BAY));
+    const h0 = c.depth > 0 ? c.top : WALL_FOOT - 0.4, cell = (u) => [u, w, c.depth, own(c)];
+    for (let j = 0; j < m; j++) {
+      const u0 = -w + (2 * w * j) / m, u1 = -w + (2 * w * (j + 1)) / m, a = c.s0 + w + u0, b = c.s0 + w + u1;
+      G.quad([P(a, y, h0), P(b, y, h0), P(b, y, TALL), P(a, y, TALL)], inward, [[a, h0, PART.wall], [b, h0, PART.wall], [b, TALL, PART.wall], [a, TALL, PART.wall]],
+        [cell(u0), cell(u1), cell(u1), cell(u0)], [...rel(c, 0, before), ...rel(c, 0, after)], c.stone);
+    }
   }
 }
 

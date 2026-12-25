@@ -7,7 +7,8 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { ROUND, placeAt } from '../src/ring-land.js';
+import { DECK_S0, DECK_S1, ROUND, placeAt } from '../src/ring-land.js';
+import { wallCells } from '../src/ring-wall-plan.js';
 import { sunOver } from '../src/ring-sun.js';
 
 const require = createRequire(import.meta.url);
@@ -50,12 +51,20 @@ test('the open world is drawn when the core says so; back in the roofed one the 
       o.command('world');
       await window.frames_(3);
       const second = { open: o.core.ringAir.open, land: has('open.ground') && has('open.walls') && has('open.lamps'), marks: has('deck.floor') && has('deck.lamps') };
+      // what the open world's own parts need painted is asked of the hands by name, and what was asked for is on them: a surface
+      // that is built from and not asked for comes back bare, and nothing says so
+      second.gardens = has('open.gardens');
+      second.painted = o.ring.work().filter((w) => w[0] === 'ringPaint').map((w) => w[1]);
+      second.paint = o.ring.materials.filter((m) => m.isMeshStandardMaterial && m.map && m.roughnessMap).length;
       o.command('world');
       await window.frames_(3);
       return { first, second, third: { open: o.core.ringAir.open, land: has('open.'), parts: window.parts() } };
     });
     assert.deepEqual([r.first.open, r.first.land], [0, false], 'the roofed world to begin with, and no open land');
     assert.deepEqual([r.second.open, r.second.land, r.second.marks], [1, true, true], 'the open one, its ground, walls and lamps, and the flight deck in it');
+    assert.ok(r.second.gardens, 'the gardens behind the houses are one of its parts');
+    assert.deepEqual(r.second.painted, ['hubOpen', 'radOpen', 'cells'], 'the hub, the radiators and the arrays of the open world are painted by the hands');
+    assert.equal(r.second.paint, r.second.painted.length, 'and each of them has its paint on it');
     assert.deepEqual([r.third.open, r.third.land], [0, false], 'and the roofed one again');
     assert.deepEqual(r.third.parts, r.first.parts, 'drawn as it was');
     assert.deepEqual(errors, []);
@@ -114,6 +123,55 @@ test('from over it the land is green, its lakes blue, its night dark but not bla
       assert.deepEqual(errors, []);
       await p.close();
     }
+  } finally { await browser.close(); }
+});
+
+test('no dark shows between a bare stretch of wall and the cornice it stands on', { skip: why, timeout: 600000 }, async () => {
+  const bare = [-1, 1].map((side) => wallCells()[side].filter((c) => c.depth === 0 && (c.s1 < DECK_S0 || c.s0 > DECK_S1)).sort((a, b) => (b.s1 - b.s0) - (a.s1 - a.s0))[0]);
+  assert.ok(bare.every((c) => c.s1 - c.s0 > 150), 'a long stretch with no block before it on either wall');
+  const browser = await chromium.launch({ args: ARGS });
+  try {
+    const { p, errors } = await open(browser, 'q=low&world=open');
+    for (const c of bare) {
+      const seen = await p.evaluate(async ({ s, side }) => {
+        const o = window.orbitSketch, V3 = o.ctx.camera.position.constructor, R = 5000, P = (s, c, h) => [(R - h) * Math.sin(s / R), c, (R - h) * Math.cos(s / R)];
+        const eye = { at: P(s, side * 446, 51), to: P(s, side * 470, 50) };   // level with the top of the cornice, 24 m from it, square on
+        if (!window.lookAt_) {
+          let world = null;
+          const was = o.ring.update.bind(o.ring), earth = o.earth.update.bind(o.earth);
+          o.ring.update = (rel, y, x, ...rest) => {
+            const z = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]];
+            world = (q) => [0, 1, 2].map((i) => x[i] * q[0] + y[i] * q[1] + z[i] * q[2]);
+            const e = world(window.lookAt_.at);
+            for (let i = 0; i < 3; i++) rel[i] = -e[i];
+            was(rel, y, x, ...rest);
+          };
+          o.earth.update = (camera, ...rest) => {
+            const l = window.lookAt_, r = Math.hypot(l.at[0], l.at[2]);
+            camera.up.set(...world([-l.at[0] / r, 0, -l.at[2] / r]));
+            camera.lookAt(new V3(...world([0, 1, 2].map((i) => l.to[i] - l.at[i]))));
+            camera.updateMatrixWorld();
+            o.craft.group.visible = false;
+            earth(camera, ...rest);
+          };
+        }
+        window.lookAt_ = eye;
+        // by day there: the core on until the Sun stands well over the place
+        const up = () => { const q = o.ring.sunLocal, a = s / R; return -(q.x * Math.sin(a) + q.z * Math.cos(a)); };
+        for (let i = 0; i < 60 && up() < 0.7; i++) { o.core.step(150); await window.frames_(1); }
+        await window.frames_(3);
+        const gl = o.renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(w * h * 4);
+        await new Promise((done) => { const render = o.pipeline.render.bind(o.pipeline); o.pipeline.render = (d) => { render(d); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); o.pipeline.render = render; done(); }; });
+        // the pale band the cornice makes with the wall's foot over it: 1.5 m each way of where they meet
+        const half = Math.round((1.5 / 24 / Math.tan((o.ctx.camera.fov * Math.PI) / 360)) * (h / 2));
+        let least = 999, sum = 0, n = 0;
+        for (let j = Math.floor(h / 2) - half; j < h / 2 + half; j++) for (let i = 0; i < w; i++) { const k = (j * w + i) * 4, v = px[k] + px[k + 1] + px[k + 2]; least = Math.min(least, v); sum += v; n++; }
+        return { least, mean: sum / n, up: up(), rows: 2 * half };
+      }, { s: (c.s0 + c.s1) / 2, side: c.side });
+      assert.ok(seen.up > 0.6 && seen.rows > 4, JSON.stringify(seen));
+      assert.ok(seen.least > 0.4 * seen.mean, `at s ${((c.s0 + c.s1) / 2).toFixed(0)}, side ${c.side}: the darkest of the band ${seen.least}, its mean ${seen.mean.toFixed(0)}`);
+    }
+    assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });
 
