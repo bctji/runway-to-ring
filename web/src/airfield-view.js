@@ -150,10 +150,12 @@ const DAMP_FRAGMENT = /* glsl */ `
     float dist = length(vWorld), cv = max(-dot(vWorld, uUp) / dist, 1e-3), mus = dot(uUp, uSun);
     vec3 d = vWorld / dist;
     // it stands in the hollows of the slabs and dries on their crowns; and where the wheels have polished it
-    float pool = 0.50 * noise(vAt / 12.7, 11.0) + 0.30 * noise(vAt / 3.9, 12.0) + 0.20 * noise(vAt / 0.8, 13.0);
+    // (broad and shallow, and longer the way the concrete was laid than across it: patches a few metres wide with hard rims made
+    // the runway a leopard's coat from the grass beside it, and the finest of them a glitter far off)
+    float pool = 0.62 * noise(vAt / vec2(21.0, 64.0), 11.0) + 0.28 * noise(vAt / vec2(6.5, 17.0), 12.0) + 0.10 * noise(vAt / 0.8, 13.0) * (1.0 - smoothstep(25.0, 90.0, dist)) + 0.05 * smoothstep(25.0, 90.0, dist);
     vec2 slab = abs(fract(vAt / 7.5) - 0.5) * 7.5;           // the joints drain, and dry last
     float joint = smoothstep(0.16 + 0.004 * dist, 0.02, 3.75 - max(slab.x, slab.y)) * (1.0 - smoothstep(60.0, 220.0, dist));
-    float wet = clamp(uDamp * (0.16 + 0.80 * smoothstep(0.40, 0.68, pool) + 0.25 * joint), 0.0, 1.0);
+    float wet = clamp(uDamp * (0.34 + 0.50 * smoothstep(0.30, 0.80, pool) + 0.25 * joint), 0.0, 1.0);
     vec2 lean = (vec2(noise(vAt / 0.9, 14.0), noise(vAt / 0.9, 15.0)) - 0.5) * mix(0.020, 0.006, wet) / (1.0 + dist / 90.0);
     vec3 n = normalize(uUp + vec3(lean.x, 0.0, -lean.y)), r = reflect(d, n);
     r = normalize(r + uUp * max(0.0, 0.004 - dot(r, uUp)));
