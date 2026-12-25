@@ -1,5 +1,5 @@
 // The sound, rendered: the instrument played on an OfflineAudioContext in a browser, as it plays in the page,
-// and measured. Every voice asked for 1 comes out at one loudness; every cue plays without a fault, sounds, peaks
+// and measured. Every voice asked for 1 comes out at one loudness, the craft's own five decibels under the rest; every cue plays without a fault, sounds, peaks
 // under full scale and makes no NaN; over the deck in vacuum a camera outside hears exactly nothing while the cockpit hears the
 // structure; the hover's level follows the thrust; footsteps on paving are brighter than on grass; the ducking takes off what it
 // says; a phone's instrument is as loud as a desktop's. Needs Chromium through Playwright and the page's esbuild
@@ -26,12 +26,12 @@ const skip = whyNot(), timeout = 300000;
 
 test('every voice asked for 1 comes out at one loudness, ahead of the volume, by its ordinary way to the ear', { skip, timeout }, async () => {
   const lab = await openLab({ entry });
-  const { voices, ref } = await lab.evaluate((L) => ({ voices: L.VOICES, ref: L.REF_LUFS }));
+  const voices = await lab.evaluate((L) => L.VOICES);
   await lab.close();
   assert.ok(voices.length > 30, `${voices.length} voices`);
   const got = await shared([...voices, 'wall'], (l, k) => (k === 'wall' ? l.evaluate((L) => L.wall()) : l.evaluate((L, v) => L.voice(v, 0.25), k)));
   // at a quarter, clear of the limiter: 12 dB under the reference, and each within a decibel of it
-  for (const [k, r] of got) { assert.equal(r.bad, 0, k); near(r.lufs, k === 'wall' ? ref : ref + 20 * Math.log10(0.25), 1, `${k}, LUFS`); }
+  for (const [k, r] of got) { assert.equal(r.bad, 0, k); near(r.lufs, k === 'wall' ? r.ref : r.ref + 20 * Math.log10(0.25), 1, `${k}, LUFS`); }
 });
 
 test('every cue plays, sounds, peaks under full scale and makes no NaN', { skip, timeout }, async () => {
@@ -62,6 +62,13 @@ test('a footstep on paving is brighter and harder than on grass; what the mix so
   const [paving, grass, open, ducked] = jobs.map((j) => got.get(j));
   assert.ok(paving.bright > 1.5 * grass.bright && paving.peak > grass.peak, `paving ${paving.bright.toFixed(4)}, grass ${grass.bright.toFixed(4)}`);
   near(open.lufs - ducked.lufs, 12, 0.7, 'ducked by 12 dB');
+});
+
+test('a wall going by beats as fast as its pillars go by, the harder the nearer, and is the same sound again as late as the way to it and back', { skip, timeout }, async () => {
+  const jobs = [{ byGap: 8, byPast: 150 }, { byGap: 20, byPast: 150 }, { byGap: 4, byPast: 220, tas: 220, mach: 0.65, qbar: 29000 }], got = await shared(jobs, (l, over) => l.evaluate((L, o) => L.wallBy(o), over));
+  const all = jobs.map((j) => got.get(j));
+  for (const [k, r] of all.entries()) { near(r.beat, r.told.beat, 0.6, `${JSON.stringify(jobs[k])}: beats a second`); near(r.late, r.told.late, 0.0006, 'late, s'); assert.ok(r.alike > 0.3, `${r.alike.toFixed(2)} alike`); }
+  assert.ok(all[0].deep > 0.3 && all[0].deep > 1.6 * all[1].deep, `beaten by ${all[0].deep.toFixed(2)} at 8 m, ${all[1].deep.toFixed(2)} at 20`);
 });
 
 test('a phone\'s instrument, its rooms\' answers shorter and its ceiling simpler, is as loud as a desktop\'s in every scene', { skip, timeout }, async () => {

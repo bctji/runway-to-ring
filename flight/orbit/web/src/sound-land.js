@@ -7,18 +7,15 @@
 //            it and a little way off.
 //   a town   its streets. Its murmur is low and the air leaves it alone, so here it is heard a very long way off (below).
 //   water    the nearest shore: a line, so 3 dB less each time it is twice as far.
-//   falls    where water is let down the rim walls: points, whose sound fills the fifty metres of air and then goes along it
-//            (sound-ring.js, inBand).
+//   falls    where water is let down the rim walls: points (sound-ring.js, inBand).
 //
-// What lies about a listener counts by rings of ground, each ring twice as wide as the last. Near by, a ring twice as far off is four
-// times the crowd at a quarter of the strength, and all rings count alike. But past the air's own depth what a source gives goes
-// round the band and not up, and is weakened by its distance and not its distance's square: then each ring counts for twice the
-// last, until the ground it skims over has taken it. So in the open Ring most of what is heard of a town is heard from far away,
-// and on the bare middle of the flight deck, half a mile from anything, the whole country murmurs.
+// What lies about a listener counts by rings of ground, each ring twice as wide as the last: a ring twice as far off is four times the
+// crowd at a quarter of the strength, so all rings count alike, until the ground a sound skims over and the air have taken it. So a town is
+// heard from half a mile off in its low murmur, and its wood hardly from beyond its edge.
 
 import { RING } from './core.js';
 import { DECK_S0, DECK_S1, FALLS, KINDS, POOL, groundAt, waterAt, wrapS } from './ring-land.js';
-import { TOP_M, arcTo, inBand } from './sound-ring.js';
+import { arcTo, inBand } from './sound-ring.js';
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const sat = (v) => clamp(v, 0, 1);
@@ -28,9 +25,7 @@ const sat = (v) => clamp(v, 0, 1);
 const RINGS = [6, 14, 32, 75, 170, 380, 800, 1600], WAYS = 10;
 export function shares(perKm) {
   const w = RINGS.map((r) => {
-    const from = r / 1.45, to = r * 1.45;   // near by, by its octaves; far, by its width over the air's depth
-    const near = Math.log(Math.max(1, Math.min(to, TOP_M) / Math.min(from, TOP_M))), far = Math.max(0, to - Math.max(from, TOP_M)) / TOP_M;
-    return (near + far) * Math.pow(10, (-perKm * r) / 10000);
+    return Math.pow(10, (-perKm * r) / 10000);
   }), all = w.reduce((a, b) => a + b, 0);
   return w.map((v) => v / all);
 }

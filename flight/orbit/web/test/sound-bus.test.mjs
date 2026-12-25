@@ -55,15 +55,19 @@ test('while a voice has the rest step back, everything the mix keeps sounding do
   const { ac, sent } = fakeAudio(), e = new Engine(ac), bus = e.bus('boom');
   e.ring();
   e.openAir();
+  e.openSea();
+  e.openRiver();
+  e.openFalls();
+  e.openValley();
   // everything at once: every voice led to something, so that every one is joined to its loops
   const m = run({ thr: 0.8, nozzle: 60, nozzleRate: 5, onGround: 0, rho: 1, tas: 300, mach: 0.5, qbar: 36000, alpha: 25, rcs: 0.5, heat: 0.5 });
   for (const k of Object.keys(LEVEL)) m[KEY[k] || k] = 0.5;
-  for (const k of ['ring', 'place', 'placeAboard', 'out', 'jetAboard']) m[k] = 1;
+  for (const k of ['ring', 'place', 'placeAboard', 'gulf', 'gulfAboard', 'out', 'jetAboard']) m[k] = 1;
   e.apply(m, 0, true);
   for (const k of Object.keys(LEVEL)) if (k !== 'joint') assert.ok(reach(voice(e, KEY[k] || k), ac.destination) > 0, `${k} sounds`);
   for (const p of e.ducked) p.value = 0;   // all the way down
   for (const k of Object.keys(LEVEL)) {
-    if (k === 'joint') continue;           // a moment: one knock at each joint
+    if (k === 'joint' || k === 'hands') continue;   // a moment, one knock at each joint; and the guard's word to the pilot, over the world
     const v = voice(e, KEY[k] || k);
     assert.ok(v, `the voice ${k}`);
     assert.equal(reach(v, ac.destination), 0, `${k} does not step back`);

@@ -15,7 +15,6 @@ import { ACT, ACTS, CALLS_OUT, DONE_OUT, END, NERVE, NERVE_NO, NERVE_OUT, NerveN
 import { ASKS, FIELDS, JOB, JOBS, JOB_OUT, JOB_ROWS_OUT, KEPT, MARKS, RADIO, ROWS, WAYS, beginJob, gotWords, jobOf, keepDone, lineOf, loadLog, nerveOf, nextJob, readLog, rowOf, saidOf } from '../src/game-jobs.js';
 import { Radio } from '../src/game-radio.js';
 import { moments, reelOf } from '../src/game-reel.js';
-import { noteOf } from '../src/game-sound.js';
 import { HELP_PAGES } from '../src/input.js';
 import { RangeLand, mapFrom } from '../src/range-land.js';
 import { SCENE, handsFor } from '../src/scenes-cards.js';
@@ -171,7 +170,6 @@ test('what is seen again: the acts that were worth most, apart from each other, 
   const clip = { from: 5, to: 51.5, parts: [] };
   for (const s of reelOf(clip, acts, 50)) assert.ok(s.from >= clip.from && s.to <= clip.to && s.to - s.from > 1.5 && s.speed > 0.3, JSON.stringify(s));
   assert.deepEqual(reelOf(clip, acts, 50, { kind: 'runway', t: 40 }).map((s) => s.cam), ['verge', 'wheels', 'behind']);
-  assert.ok(Math.abs(noteOf(5) / noteOf(0) - 2) < 1e-12 && [0, 1, 2, 3, 4].every((i) => noteOf(i + 1) > noteOf(i)));
 });
 
 // ---- flown ---------------------------------------------------------------------------------------------------------------

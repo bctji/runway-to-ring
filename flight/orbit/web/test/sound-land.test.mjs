@@ -10,7 +10,7 @@ import { validateAirport } from '../../../web/src/airport-layout.js';
 import { AUTO, Core, START } from '../src/core.js';
 import { ilsDeviation, ilsGeometry } from '../src/fd-hud.js';
 import { SCENE } from '../src/scenes-cards.js';
-import { ALERTS, GAP, HELD, ORDER, PROP_LAST, PROP_LOW, SAYINGS, TIMES, needleOf, newWatch, watchFor } from '../src/sound-alerts.js';
+import { ALERTS, APART, GAP, HELD, MEET, ORDER, PROP_LAST, PROP_LOW, SAYINGS, TIMES, handsOf, needleOf, newHands, newWatch, watchFor } from '../src/sound-alerts.js';
 import { KINDS, POOL, SPOKE_S } from '../src/ring-land.js';
 import { LAND_PLAN, LEAFY, landHeard, newPlace, shares } from '../src/sound-land.js';
 import { Engine } from '../src/sound.js';
@@ -41,13 +41,11 @@ test('a wood on one side is heard from that side, and from the other when the li
   assert.ok(a.leavesPan > 0.3 && near(a.leavesPan, -b.leavesPan, 1e-9) === undefined, `${a.leavesPan}`);
 });
 
-test('in a sheet of air what is far away counts for more: a town half a kilometre off all round is most of its murmur, a wood\'s leaves not', () => {
-  const town = shares(10), leaves = shares(31), sum = (l, from) => l.slice(from).reduce((a, b) => a + b, 0);
+test('each ring of ground twice as far counts alike until the way has taken it: a town is heard from half a mile off, a wood hardly from beyond its edge', () => {
+  const town = shares(10), leaves = shares(31), sum = (l, from) => l.slice(from).reduce((a, b) => a + b, 0), free = shares(0);
   near(sum(town, 0), 1, 1e-12); near(sum(leaves, 0), 1, 1e-12);
-  assert.ok(sum(town, 5) > 0.45 && sum(leaves, 5) < 0.15, `${sum(town, 5).toFixed(2)}, ${sum(leaves, 5).toFixed(2)}`);
-  // with nothing lost on the way, each ring past the air's depth is twice as wide and counts twice
-  const free = shares(0);
-  near(free[7] / free[6], 2, 0.01); near(free[1] / free[0], 1, 0.01, 'and near by all alike');
+  for (const v of free) near(v, 1 / free.length, 1e-12, 'with nothing lost on the way');
+  assert.ok(sum(town, 4) > 0.2 && sum(leaves, 4) < 0.6 * sum(town, 4) && sum(leaves, 6) < 0.01, `${sum(town, 4).toFixed(2)}, ${sum(leaves, 4).toFixed(2)}`);
 });
 
 test('water: full at its edge, 3 dB less each time it is twice as far, from the side it is on', () => {
@@ -79,7 +77,7 @@ test('the Ring\'s own land sounds as it is drawn: its woods of leaves, its towns
   assert.ok(hear(LAND_PLAN, SPOKE_S + 64, POOL.c - 6).falls > 0.8, 'at the foot of a fall by a spoke');
   // in the middle of the flight deck nothing grows and nothing runs: what is heard is a way off
   const deck = hear(LAND_PLAN, 2618, 0);
-  assert.ok(deck.leaves < 0.1 && deck.water < 0.1 && deck.town > 0.05 && deck.town < 0.5 && deck.falls > 0 && deck.falls < 0.2, JSON.stringify(deck));
+  assert.ok(deck.leaves < 0.05 && deck.water < 0.05 && deck.town > 0.01 && deck.town < 0.2 && deck.falls > 0 && deck.falls < 0.1, JSON.stringify(deck));
   for (const k of Object.keys(LEAFY)) assert.ok(KINDS.includes(k), `${k} is no kind of ground the plan has`);
 });
 
@@ -202,4 +200,17 @@ test('each has a tune of its own, over in under a second and a quarter, and play
     assert.ok(sent.length > 6 && sent.every(([, v, t]) => Number.isFinite(v) && Number.isFinite(t)), name);
   }
   assert.equal(tunes.size, Object.keys(SAYINGS).length, 'no two alike');
+});
+
+test('the guard is heard as it is seen: two notes a fifth over and under that close as its seconds run out, louder all the way, and meet as it takes the craft; caught, and given back, once each; to a crew nothing', () => {
+  const m = newHands(), at = (close, more = {}, flying = true) => ({ ...handsOf({ on: 1, flying: 0, close, ...more }, flying, m) });
+  assert.equal(at(0).level, 0);
+  let last = at(0.01);
+  near(last.low, MEET / APART, 2); near(last.high, MEET * APART, 3);
+  for (let c = 0.05; c <= 1.0001; c += 0.05) { const h = at(c); assert.ok(h.level > last.level && h.low > last.low && h.high < last.high && h.said === ''); last = h; }
+  near(last.low, MEET, 1e-9); near(last.high, MEET, 1e-9); assert.equal(last.level, 1);
+  assert.deepEqual([at(1, { flying: 1 }), at(1, { flying: 1 }), at(0.5), at(0.2)].map((h) => [h.said, h.level > 0]), [['caught', false], ['', false], ['freed', true], ['', true]]);
+  assert.deepEqual([at(1, {}, false).level, at(1, { on: 0 }).level, handsOf(null, true, m).level], [0, 0, 0], 'a crew flying; the guard off; no guard');
+  assert.equal(at(1, { flying: 1 }, false).said, 'caught', 'for a crew that waits it is taken all the same'); assert.equal(at(0, {}, false).said, '', 'and the crew needs no telling');
+  assert.ok(handsOf({ on: 1, close: NaN }, true, newHands()).level === 0);
 });

@@ -30,6 +30,11 @@ test('the page is silent until a key, and then sounds; its beds hold up no frame
     await p.waitForFunction(() => window.orbitSketch.ctx.sound.making.left === 0, null, { timeout: 120000 });
     const { longest } = await at(() => window.orbitSketch.ctx.sound.making);
     assert.ok(longest > 0 && longest < 120, `a bed held a frame up for ${longest.toFixed(0)} ms`);   // a machine that draws in software and is shared; 4 ms is what each is given
+    // the score has its own switch, and Shift-Y is not Y
+    assert.equal(await p.$eval('#btn-music', (b) => b.getAttribute('aria-pressed')), 'false', 'off until it is asked for');
+    await p.keyboard.press('Shift+Y');
+    await p.waitForFunction(() => document.querySelector('#btn-music').getAttribute('aria-pressed') === 'true', null, { timeout: 30000 });
+    assert.equal(await at(() => window.orbitSketch.ctx.sound.on), true);
     await p.keyboard.press('y');
     await p.waitForFunction(() => !window.orbitSketch.ctx.sound.on, null, { timeout: 30000 });
     assert.equal(await at(() => window.orbitSketch.ctx.sound.state), 'muted');
