@@ -288,7 +288,7 @@ prints what it does at febed09 (20 s): the deck crew's flights to the bit. The m
 The deep air's flight is done, merged, and written up. What is left:
 
 1. The pool nobody had flown (50001 to 50100) is flown, once, in still air and in a wind, 100 of 100 each way (README's table; G57),
-   and is spent. A first way that jams far out on the path, and refuses the craft with up to 88 kg too many, is not cured (G66).
+   and is spent. The first way that jammed far out on the path is cured (G66; section 7).
 2. Tests for the mutations that want one (section 4's table): the yoke, the frame that does not turn and the wind left out of the way
    are the three that are about what the law promises; four more are bounds to draw in.
 3. The solving's time on a slow machine, in a browser (G59): a call from part way down is one step of up to 94 ms here.
@@ -317,7 +317,11 @@ Seeds the deck's pools have used: 1 to 100, 9001 to 9100, 20001 to 20100, 30001 
   pulling is priced by more than the rest falls, the stiffness runs to its cap, and `seekOn` calls that settled. The craft
   is then refused with up to 88 kg more than it needs (`keeps_the_reserve` asks 1,200 and 2,200 m out). Flown, such a way is
   another within a second. With the price off none of the 46 at 3,400 m jams, but `joined_part_way` then jolts at
-  2.96 m/s³. Open: the price's shape, or the seek's last word.
+  2.96 m/s³. **Cured, 25 December** (G66): it was neither the price's shape
+  nor only the seek's last word. The jammed way stood in a corner of two other prices (the drive's pulling, and sliding over the deck:
+  it had come over the pad 20 s early and hovered), where a hundredth of a go's change cost more and a 500th less: `wayImprove` now
+  tries down to a 2,500th. And four of the 43 were the seek taking the first way that could be flown when the next go could not
+  and was under a tenth cheaper: now under a 200th, after `SEEK_LEAST` goes. 0 of 854 after; the jolt's price is as it was.
 
 ## 8. The review of 16a0413, and what became of it
 
