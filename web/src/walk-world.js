@@ -15,7 +15,7 @@ import { NEAR_TIERS, NearWorld } from './ground-near.js';
 import { LowLand } from './ground-low.js';
 import { OpenSolids } from './ground-solid.js';
 import { DIAL_GLSL, GLASS_WAY, HALL, HALL_GLSL, HALL_PAINT_GLSL, LINING_GLSL, REACH_COLOURS, WELLS, WELL_HALF, hallSkyBoxes } from './walk-hub-plan.js';
-import { HallFolk, furnishHall } from './walk-hub.js';
+import { HallFolk, PORT_BOARD, drawPortBoard, furnishHall } from './walk-hub.js';
 import { BULKHEADS, DECK_LEN, DECK_MID, HALF, RF, RIM_R, ROOF_R, SEALED, SECTOR, STREET, WALK_TIERS, fromDeck, outward, spinward } from './walk-math.js';
 
 const SECTORS = WALK.streets;         // the floor in sixty parts, each centred on its cross street
@@ -413,10 +413,12 @@ const BOX_FRAGMENT = /* glsl */ `
       emit += vec3(${REACH_COLOURS[0].map((x) => f(x * 0.45)).join(', ')}) * out_;
     } else if (kind == 6) {         // the lobby's end walls: rings and rays
       albedo = hallWall(p, th, r, emit);
-    } else if (kind == 9) {         // a well's lining: polished, and mirrors what is outside
+    } else if (kind == 9) {         // a well's lining: polished, and mirrors what is outside (at low, plain plate)
+  #if DETAIL > 0
       vec3 mirrored;
       albedo = hallLining(albedo, p, n, mirrored);
       emit += mirrored;
+  #endif
     } else if (kind == 8) {         // the hall's dial: a screen, its own light
       albedo = vec3(0.01);
       emit = hallDial(p);
@@ -948,6 +950,17 @@ function buildLobby(boxes, mats) {
     placed.add(sign(`TO THE FLOOR  \u00b7  ${(RF - RL).toLocaleString('en-US')} m  \u00b7  ${Math.floor(LIFT_S / 60)}\u00bd MIN  \u00b7  ONE g THERE`, B, k * SECTOR * RL, CC + SHAFT + 0.07, HOUSING + 0.58, 4.3));
   }
   for (const plate of signs) placed.add(plate);
+  // the port's board beside the hatch: drawn again when what is at the port changes (WalkWorld.update)
+  const canvas = document.createElement('canvas');
+  canvas.width = 512; canvas.height = 320;
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(PORT_BOARD.w, PORT_BOARD.tall), new THREE.MeshBasicMaterial({ map }));
+  board.position.set(...B.at(PORT_BOARD.s, WALK.lobbyC0 + 0.09, PORT_BOARD.h));
+  board.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...B.spin(PORT_BOARD.s)), new THREE.Vector3(...B.up(PORT_BOARD.s)), new THREE.Vector3(0, 1, 0)));
+  placed.add(board);
+  group.userData.port = { canvas, map, docked: null };
   group.userData.fine = new THREE.Mesh(fine.geometry(), mats.box);   // rails and posts: not at the lowest tier
   placed.add(group.userData.fine);
   group.add(new THREE.Mesh(floor.geometry(), mats.box), new THREE.Mesh(walls.geometry(), mats.box), placed);
@@ -1235,6 +1248,12 @@ export class WalkWorld {
     }
     const where = Math.round(o.where);
     this.lobby.visible = where === WHERE.hub || (where === WHERE.lift && o.liftR < RL + 400);
+    const port = this.lobby.userData.port, docked = Boolean(this.ctx.core && this.ctx.core.dock && this.ctx.core.dock.docked > 0.5);
+    if (port.docked !== docked) {   // what is at the port: drawn when it changes
+      drawPortBoard(port.canvas.getContext('2d'), docked);
+      port.docked = docked;
+      port.map.needsUpdate = true;
+    }
     if (this.lobby.visible && this.hallFolk && eye) {
       const L = this.light;
       this.hallFolk.update(o.t, eye, { sun: L.uSun.value.toArray(), sunLight: L.uSunLight.value.toArray(), lamp: L.uLobbyLight.value.toArray() });
