@@ -8,7 +8,7 @@ up to date at each milestone; the newest state is under **Now**. When the push i
 
 **`PLAN.md`, beside this file, is what is left in one page, for somebody who has none of this in their head** (asked for by the owner on 2026-12-25 at 00:52, in case the allowance ends first). Keep the two in step: when a step of its section 4 is done, say so there.
 
-*2026-12-25, 03:45 UTC.* **Another session has taken this up, on another account, and it cannot push.** It is session_01QsTG4NawALrSnpf3qSs7LL. GitHub is not linked
+*2026-12-25, 04:10 UTC.* **Another session has taken this up, on another account, and it cannot push.** It is session_01QsTG4NawALrSnpf3qSs7LL. GitHub is not linked
 there, so everything it does is a local commit, and reaches the owner in two ways, both private to them: **the line as git bundles** in the artifact "Runway to Ring: hand-over bundles"
 (https://claude.ai/artifact/HvidK7tXk3ZMbyEgUm4n9Q; its page says how: `git fetch origin`, `base64 -d wip-next.bundle.b64.txt > wip-next.bundle`, `git fetch wip-next.bundle wip/next:wip/next`), and
 **the built page** in the artifact "Runway to Ring" (https://claude.ai/artifact/AWwSNLCDTYqz2CM4Z4tWsq), which takes the place here of the hosted page named further down. The owner reintegrates into GitHub when they
@@ -59,10 +59,23 @@ Still owed for step 1: README's sections on the autoland, INVARIANTS O26 to O29,
 | session_01QsTG4Nu8nzErsr8bHxsKrT | test machine: the core's tests, natively and as WebAssembly (18 and 20 minutes) |
 | session_01QsTG4SgAYMD3XujntFzQQW | test machine: the page's files a to o (10 minutes) |
 | session_01QsTG4QELj6H3LVui817jGC | test machine: the page's files p to z (12 minutes) |
-| session_01QsTG4Qz1nKNzwBS7PaeQwi | lane: the new landing's red page tests (on steps 1 to 4, by replay) |
-| session_01QsTG4NDV5N7vxTGxhm9WfL | lane: the guard attacked on the merged line, at every place there is now; its wrecks mended; false saves measured |
-| session_01QsTG4NAhePuB9XL289xa9h | lane: the Range made whole: its gate, The Milk Run on the place as it is, HEIGHT over the ground, README; The Ledge if there is time |
-| session_01QsTG4N5y92w4MGHduarkEk | lane: Twenty Seconds whole, with the ship; the hover written down and tried elsewhere; Stones hooked up |
+| session_01QsTG4Qz1nKNzwBS7PaeQwi | lane: the new landing's red page tests: **done and in** (four commits: `scenes`, `sound-listens`, `sound-moments` green). Now: the words step 1 owes, from the drafts in the bundles' artifact under `drafts/`, on `release-1`; and the 88 mutations of the new law, run |
+| session_01QsTG4NDV5N7vxTGxhm9WfL | lane: the guard attacked on the merged line, at every place there is now; its wrecks mended; false saves measured (the Range lane's case: The Milk Run's pilot taken 91 times in the gorge's bend and carried over its walls); the owner's own case, a deep stall with the hands off, flown and written down |
+| session_01QsTG4NAhePuB9XL289xa9h | lane: the Range made whole: its gate (first two mends in, 9ea64b3e), The Milk Run on the place as it is, HEIGHT over the ground, README; The Ledge if there is time. It found that nothing on the page ever sets a wind |
+| session_01QsTG4N5y92w4MGHduarkEk | lane: Twenty Seconds whole, with the ship; the hover written down and tried elsewhere (`hover` is red in the mountains); the help, which no longer fits a 1280 x 720 screen (`front-page`); Stones hooked up |
+| session_01QsTG4SgCmgMXThY8ZnarFJ | lane: the Ring's two jobs that want little: Once Round (a lap of the floor against one's own ghost) and Night Shift (down through the deep air by one's own lights) |
+| session_01QsTG4PRNUBPBqi7F6dYfb2 | lane: the nine commits of `lane/ring-scenery` merged the main line's way, costed by tier, looked at beside the Ring as it is; its verdict: take, take without something, or leave |
+
+**How a lane's work comes in.** A lane makes `git format-patch base..HEAD` (a merge: a thin bundle) and puts the file into an artifact of its own with the artifact server's `publish_files`; it says the slug, the sum and its tree's hash in a
+message. Here: `read_file` with that slug and `paths` saves the file; `bash /home/user/tools/lane-take.sh <name> <base> <patch> <tree>` (it is this session's, outside the repository; it is twenty lines) applies it on a local branch
+`lanes/<name>` begun at the lane's base, unsigned and with the author's date as the committer's, so that the same patch taken again makes the same commits, and says whether the tree is the lane's to the bit. Then it is read, and merged. In the
+bundles' artifact every bundle also has a name that says its commit (`wip-next-cf9d2b84.bundle.b64.txt`, `release-1-c1e0b4b8.bundle.b64.txt`): a lane is told that name, for the plain names are refreshed under it.
+
+**`release-1` at 04:10 (c1e0b4b8)** has every red of steps 1 to 5 mended: the Unreal export (a6e70217), the landing's three page tests (to 0227f52c), the boom's gap (ec26698e: the look ahead goes by the way the chase plane's eye
+will go; it was wrong wherever a frame took 0.06 s or more), the autoland's three margins (082bd13e), the Ring guard's count of the tank over the walls' tops (c1e0b4b8). Its whole round is running on the test machines. `wip/next` has
+these as far as 0227f52c (cf9d2b84) and the Range lane's first two mends (9ea64b3e); the last three are to be merged into it when the round is in.
+
+**The round on all eight merges (fdbf1f39), the page's files a to o:** 49 of 54; new reds, each with its lane: `game` (The Milk Run by hand: "up over the ridges"), `front-page` (the help does not fit), `hover` (in the mountains: 40 s, 0 m/s).
 
 **Three rules paid for tonight.** (1) One machine of four cores does not hold a round, three investigations and the pictures at once: tests that go by a frame's time turn red by load (`challenges` did), and a round takes
 ten times as long. A round belongs on a machine that does nothing else. (2) A session that cannot push gives its line to others as a thin bundle (`git bundle create x.bundle wip/next --not --remotes=origin`, some tens of
