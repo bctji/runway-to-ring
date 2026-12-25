@@ -11,6 +11,7 @@ import { bake } from './bake.mjs';
 import { playwright } from './browser.mjs';
 import * as C from './craft.mjs';
 import { SHOTS, pictures } from './pictures.mjs';
+import { lettering } from '../../../web/src/craft-marks.js';
 
 const here = dirname(fileURLToPath(import.meta.url)), orbit = join(here, '..', '..', '..'), src = join(orbit, 'web', 'src'), kept = join(orbit, 'build', 'craft-package');
 
@@ -77,9 +78,12 @@ of Unreal's has ever seen them.
 
 const FLAT = 'for-the-plugin.glb';   // the same craft as the plugin's own reader wants it (craft.mjs, flatGlb): not for `out`, but where it is comes back
 
-/** Everything, in `out`. fast: neither the finest paint nor pictures, for a test. Returns what was made. */
-export async function makeCraft(out, { say = () => {}, fast = false } = {}) {
-  const id = `${madeFrom()}${fast ? '-fast' : ''}`, store = join(kept, id);
+/** Everything, in `out`. fast: neither the finest paint nor pictures, for a test. name: what is painted on the flanks in place of the craft's own
+ *  (web/src/craft-marks.js says what a name may hold). Returns what was made. */
+export async function makeCraft(out, { say = () => {}, fast = false, name = null } = {}) {
+  if (name) lettering(name.trim().toUpperCase());   // a letter that is not drawn is said now, not after the paint
+  const named = name ? `-named-${createHash('sha256').update(name.trim().toUpperCase()).digest('hex').slice(0, 8)}` : '';
+  const id = `${madeFrom()}${named}${fast ? '-fast' : ''}`, store = join(kept, id);
   if (!existsSync(join(store, 'made.json'))) {
     const s = await sources();
     if (!s) throw new Error('three.js is not installed: (cd flight/web && npm ci)');
@@ -100,7 +104,7 @@ export async function makeCraft(out, { say = () => {}, fast = false } = {}) {
     put('measures.json', `${JSON.stringify(measures, null, 1)}\n`);
     // two at a time: a browser of this kind keeps two cores busy
     const left = levels.map((l, k) => [l, made[k]]);
-    await Promise.all([0, 1].map(async () => { while (left.length) { const [l, L] = left.shift(); await bake(L, S, l, part, { say }); } }));
+    await Promise.all([0, 1].map(async () => { while (left.length) { const [l, L] = left.shift(); await bake(L, S, l, part, { say, name }); } }));
     if (!fast) await pictures(part, join(part, 'pictures'), { say });
     const about = { tris: made.map((L) => (L.craft.idx.length / 3).toLocaleString('en')), mm: (1000 / made[0].scales.skin).toFixed(1), pieces: H.pieces.length, out: Math.ceil(100 * C.outside(H)) };
     about.toString = () => new Date().toISOString().slice(0, 10);

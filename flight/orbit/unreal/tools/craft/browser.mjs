@@ -21,9 +21,10 @@ export function playwright() {
   try { return createRequire(join(execSync('npm root -g', { encoding: 'utf8' }).trim(), 'x.js'))('playwright'); } catch (e) { none.why = `no Playwright here: ${e.message.split('\n')[0]}`; return null; }
 }
 
-/** open(script, { data, files }): a page that has run `script` (a file beside this one). data: name to bytes, at /data/<name>; files: a folder at /files/.
+/** open(script, { data, files, set }): a page that has run `script` (a file beside this one). data: name to bytes, at /data/<name>; files: a folder at /files/;
+ *  set: globals the script and the page's modules find set before they run (the craft's name, CRAFT_NAME).
  *  Returns { page, took: name to bytes posted to /put/<name>, close }. */
-export async function open(script, { data = new Map(), files = null, size = { width: 1280, height: 720 }, scale = 1 } = {}) {
+export async function open(script, { data = new Map(), files = null, size = { width: 1280, height: 720 }, scale = 1, set = null } = {}) {
   const pw = playwright(), three = homes.find((h) => existsSync(join(h, 'build', 'three.module.js')));
   if (!pw) throw new Error(none.why);
   if (!three) throw new Error('three.js is not installed: (cd flight/web && npm ci)');
@@ -46,6 +47,7 @@ export async function open(script, { data = new Map(), files = null, size = { wi
     const page = await chromium.newPage({ viewport: size, deviceScaleFactor: scale }), said = [];
     page.on('console', (m) => { if ((m.type() === 'error' || m.type() === 'warning') && !/GPU stall due to ReadPixels/.test(m.text())) said.push(m.text()); });   // that one is how pictures are read back
     page.on('pageerror', (e) => said.push(String(e)));
+    if (set) await page.addInitScript((o) => Object.assign(globalThis, o), set);
     await page.goto(`http://127.0.0.1:${server.address().port}/`);
     await page.waitForFunction(() => window.ready === true, null, { timeout: 60000 }).catch(() => { throw new Error(`${script} did not start: ${said.join('\n').slice(0, 2000)}`); });
     return { page, took, said, close };

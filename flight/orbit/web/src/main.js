@@ -84,6 +84,7 @@ function lights(scene) {
 async function main() {
   const canvas = document.getElementById('view');
   const params = new URLSearchParams(location.search);
+  if (params.get('name')) globalThis.CRAFT_NAME = params.get('name');   // the name on the craft's flanks, for a host that paints it for itself (craft-marks.js says what it may hold)
   const report = deviceReport();
   // the tier: quality.settings is what everything below is built from
   const quality = { ...resolveTier({ query: params.get('q'), saved: savedChoice(), report }) };
