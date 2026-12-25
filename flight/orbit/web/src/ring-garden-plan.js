@@ -1,7 +1,7 @@
 // The gardens behind the open Ring's houses, as plain numbers: for each house as much ground as there is free on the side away
 // from its street, up to its neighbour's half. ring-gardens.js draws them, the tests read them. No three.js here. MIT.
 
-import { Column, KIND, LAND, along, land, wrapS } from './ring-land.js';
+import { Column, KIND, LAND, along, groundUnder, land, landPlan, wrapS } from './ring-land.js';
 import { turnedAbout } from './ring-fronts.js';
 
 export const DEEP_M = 16, LEAST_M = 4.5;   // m: how far a garden goes back from its house at the most, and the least worth a hedge
@@ -71,3 +71,10 @@ export function gardens() {
   made = out;
   return out;
 }
+// The plan as one thread hands it to another (hands.js, ringLand): the land's, with what is kept with each house once it has been
+// asked (the ground under it, which way it is turned), and the gardens. Half a second that whoever is handed it does not spend.
+export function wholePlan() {
+  for (const h of land().houses) { groundUnder(h); turnedAbout(h); }
+  return { plan: landPlan(), gardens: gardens() };
+}
+export function adoptGardens(plots) { if (!made && plots) made = plots; }

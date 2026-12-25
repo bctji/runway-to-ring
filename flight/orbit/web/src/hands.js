@@ -12,8 +12,7 @@ import { paintWeather } from './earth-weather.js';
 import { maskBytes, paintLights, placesOf } from './land.js';
 import { paintMoon } from './moon-face.js';
 import { bakeDeck, bakeMast } from './ring-deck-light.js';
-import { turnedAbout } from './ring-fronts.js';
-import { groundUnder, land, landPlan } from './ring-land.js';
+import { wholePlan } from './ring-garden-plan.js';
 import { LandMaps, lamps } from './ring-land-paint.js';
 import { skylineBytes } from './ring-light.js';
 import { skylineAt } from './ring-wall-plan.js';
@@ -36,8 +35,7 @@ export const WORK = {
   moon: (w) => { const { width, height, albedo, relief } = paintMoon(w); return { width, height, albedo, relief }; },
   ringLand: (w, h) => {
     const m = new LandMaps(w, h).paint();
-    for (const x of land().houses) { groundUnder(x); turnedAbout(x); }   // kept with each house, and so in the plan
-    return { w, h, colour: m.colourBytes(), distance: m.distanceBytes(), detail: m.detailBytes(), plan: landPlan(), lamps: lamps() };
+    return { w, h, colour: m.colourBytes(), distance: m.distanceBytes(), detail: m.detailBytes(), ...wholePlan(), lamps: lamps() };
   },
   skyline: () => skylineBytes(skylineAt, (c) => (c.depth > 0 ? 0.16 + 0.3 * ((c.own * 7.31) % 1) : 0.05)),   // about what the shader's rooms add up to (ring-walls.js, busy)
   trees: (size) => paintTrees(size),
