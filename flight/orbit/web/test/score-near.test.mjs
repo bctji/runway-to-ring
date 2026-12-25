@@ -109,10 +109,11 @@ test('there is none of it where something else is to be heard: the drive, a warn
   assert.deepEqual((await heard()).at, [64, 32, 16, 8].map((k) => Math.round(Math.sqrt((k * 1000) ** 2 - 9e6) / 1000)), 'left alone');
   const calls = { nth0: 1 };
   for (const [what, more, o] of [['the drive', () => {}, { thr: 1, view: 'chase' }], ['a warning', (L) => { L.ctx.sound.speaking = true; }], ['the guard', (L) => { L.ctx.sound.targets.hands = 1; }], ['a chain', (L) => { L.core.nerve = { on: 1, links: 3, acts: 3, ends: 0, left: 1, hot: 0.4 }; L.core.nerveCalls = calls; }],
-    ['the wave', (L) => { L.core.sea = { near: 1, wave: 1, waveAway: 5000, wavePace: 50 }; }], ['a gorge', (L) => { L.ctx.sound.targets.valleyAboard = 0.2; }], ['on foot', (L) => { L.ctx.walk = { v: { on: true, core: { o: { breath: 1 } } } }; }],
+    ['the wave', (L) => { L.core.sea = { near: 1, wave: 1, waveAway: 5000, wavePace: 50 }; }], ['a gorge', (L) => { L.ctx.sound.valley = { closed: 1 }; }], ['on foot', (L) => { L.ctx.walk = { v: { on: true, core: { o: { breath: 1 } } } }; }],
     ['a wreck', (L) => { L.core.s.crashed = 1; }], ['the clock', (L) => { L.ctx.state.running = 100; }], ['music put off', () => {}, { figure: false }]]) assert.deepEqual((await heard(more, o)).at, [], what);
   // so fast a way in that the next is due before the last has rung: it is left out, and none is played upon another
   const quick = await heard(() => {}, { faster: 40 }); assert.ok(quick.at.length < 4 && quick.times.every((t, k) => !k || t - quick.times[k - 1] >= 5), `${quick.at} km, ${quick.times} s`);
+  assert.equal((await heard((L) => { L.ctx.sound.valley = { closed: 0.2 }; })).at.length, 4, 'a cliff on one side is no gorge');
   const half = await heard((L) => { L.ctx.sound.speaking = L.core.s.siteE > 20e3; }); assert.deepEqual(half.at, [16, 7], 'not made up for');
   const over = await heard(() => {}, { wanted: true }); assert.ok(over.played.length > 0 && over.played.every(([, notes, chord]) => notes.every((q) => q.voice === 'glass' && CHORDS[chord].some((t) => Math.abs(overG(q.hz) / overG(LOWEST * t) - 1) < 1e-9))), 'with the score, of its chord');
 });
