@@ -15,9 +15,12 @@ import { ACT, ACTS, CALLS_OUT, DONE_OUT, END, NERVE, NERVE_NO, NERVE_OUT, NerveN
 import { ASKS, FIELDS, JOB, JOBS, JOB_OUT, JOB_ROWS_OUT, KEPT, MARKS, RADIO, ROWS, WAYS, beginJob, gotWords, jobOf, keepDone, lineOf, loadLog, nerveOf, nextJob, readLog, rowOf, saidOf } from '../src/game-jobs.js';
 import { Radio } from '../src/game-radio.js';
 import { moments, reelOf } from '../src/game-reel.js';
+import { HOVER, HOVER_OUT } from '../src/hover-hud.js';
 import { HELP_PAGES } from '../src/input.js';
 import { RangeLand, mapFrom } from '../src/range-land.js';
+import { RIG_OUT } from '../src/rig-shape.js';
 import { SCENE, handsFor } from '../src/scenes-cards.js';
+import { SEA_OUT } from '../src/sea-level.js';
 import { alongLine, ontoLine, player, racer } from './player.mjs';
 
 const HELP = JSON.stringify(HELP_PAGES).match(/"[^"]*"/g).map((w) => w.slice(1, -1));
@@ -92,7 +95,7 @@ test('jobs.json is whole, its words are few, and a job that asks for what there 
     assert.equal(jobOf(j.id), j);
     // its keys are keys there are, and few
     const keys = j.keys.flatMap(([k]) => k.split(' '));
-    assert.ok(keys.length <= 6 && new Set(keys).size === keys.length, `${j.name}: ${keys}`);
+    assert.ok(keys.length <= 7 && j.keys.length <= 4 && new Set(keys).size === keys.length, `${j.name}: ${keys}`);
     for (const k of keys) assert.ok(HELP.some((w) => w.split(/[ ,·]+/).includes(k)), `${j.name}: ${k} is on no page of the help`);
     assert.ok(j.touch === null || /^[A-Z].*[.]$/.test(j.touch), j.name);
     // the dispatcher's words: a sentence or two, short enough for a glance, and none said for two things
@@ -185,6 +188,9 @@ async function core() {
   c.addBlock('calls', '_oc_nerve_calls_out', '_oc_nerve_calls_out_len', CALLS_OUT);
   c.addBlock('job', '_oc_job_out', '_oc_job_out_len', JOB_OUT);
   c.addBlock('rows', '_oc_job_rows_out', '_oc_job_rows_out_len', JOB_ROWS_OUT);
+  c.addBlock('sea', '_oc_sea_out', '_oc_sea_out_len', SEA_OUT);
+  c.addBlock('rig', '_oc_rig_out', '_oc_rig_out_len', RIG_OUT);
+  c.addBlock('hover', '_oc_hover_out', '_oc_hover_out_len', HOVER_OUT);
   return c;
 }
 const D = Math.PI / 180, clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -261,6 +267,24 @@ const PLAYERS = {
     h.ty = key(clamp(-0.3 * d.offY, -0.5, 0.5) - d.rateY);
     h.tz = key(clamp(-0.3 * d.offZ, -0.5, 0.5) - d.rateZ);
   },
+  // low over the sea to the platform, the hover asked for by it, the keys tapped until the deck is under the craft, down, and still; then up, higher than the wave
+  // (bold: down already on the way there, and up only as the wave is there)
+  'twenty-seconds': ({ c, s, h, m, bold = false }) => {
+    const H = c.hover, r = c.rig, toShore = 320 * D, e = -(r.along * Math.sin(toShore) + r.aside * Math.cos(toShore)), n = -(r.along * Math.cos(toShore) - r.aside * Math.sin(toShore)), far = Math.hypot(e, n);
+    if (!m.hover) {
+      player(s, h, m, { at: [s.siteE + e, s.siteN + n, 85], speed: 200 });
+      if (far < 700) { m.hover = 1; Object.assign(h, { pitch: 0, roll: 0, yaw: 0, throttle: 0.5 }); c.controls(h); assert.equal(c.m._oc_hover(1), 1, 'the hover'); }
+      return;
+    }
+    const a = H.heading * D, tap = (off, going) => { const want = clamp(off * 0.25, -25, 25) - going; return (Math.abs(off) < 3 && Math.abs(going) < 1.5) || Math.abs(want) < 1.5 ? 0 : Math.sign(want); };
+    const near = Math.round(H.phase) === HOVER.hold && far < 9 && Math.hypot(H.forward, H.right) < 3;
+    if (m.hover === 1 && near) m.hover = 2;
+    if (m.hover === 2 && c.rows.stands0 > 0) m.hover = 3;
+    const moves = m.hover === 1 && H.phase >= HOVER.settle;
+    h.pitch = moves ? -tap(e * Math.sin(a) + n * Math.cos(a), H.forward) : 0;
+    h.roll = moves ? tap(e * Math.cos(a) - n * Math.sin(a), H.right) : 0;
+    h.throttle = m.hover === 3 ? (c.sea.over < 170 && !(bold && c.sea.waveEta > 15.5) ? 1 : 0.5) : (m.hover === 2 && !(r.onDeck > 0.5)) || (bold && moves && far < 400 && r.above > 14) ? 0 : 0.5;   // the lever: up, down, and its middle
+  },
   // the glide: the nose where it keeps the speed, what is too high flown off from side to side across the line, then the gear, a flare and the brakes
   'the-quiet-one': ({ s, h, m }) => {
     const c = Math.cos(0.3 * D), n = Math.sin(0.3 * D), along = -(s.siteN * c + s.siteE * n), off = -(s.siteE * c - s.siteN * n);
@@ -298,7 +322,7 @@ export async function flyJob(c, job, hand, most = job.minutes > 6 ? 2400 : 600) 
     acts.push(...news.look(c.nerve, c.calls).filter((e) => e.act));
     const line = lineOf(job, c.job, c.rows);
     assert.doesNotMatch(line, /NaN|undefined|Infinity/);
-    if (line) lines.add(line.replace(/\d+:\d\d left/, 'left'));
+    if (line) lines.add(line.replace(/\d+:\d\d( left)?/, '…').replace(/\d of 9/, 'some of 9'));
   }
   return { now: Math.round(c.job.now), mark: Math.round(c.job.mark), t: c.job.t, nerve: c.job.banked, saved: c.job.saved, acts, lines: [...lines], j: { ...c.job }, stands: job.asks.map((_, i) => Math.round(c.rows[`stands${i}`])), got: job.asks.map((_, i) => c.rows[`got${i}`]) };
 }
@@ -318,6 +342,13 @@ for (const job of JOBS) {
     assert.deepEqual([again.t, again.mark, again.nerve, again.acts.length], [r.t, r.mark, r.nerve, r.acts.length]);
   });
 }
+
+test('Twenty Seconds beautifully: down soon, and up only as the wave is there', { skip: noCore }, async (t) => {
+  const c = await core(), job = jobOf('twenty-seconds'), r = await flyJob(c, job, (x) => PLAYERS['twenty-seconds']({ ...x, bold: true }));
+  t.diagnostic(`${saidOf(job, r.j)}: ${job.asks.map((q, i) => `${r.stands[i] > 0 ? '+' : '-'} ${q.words} ${gotWords(q, r.got[i], c.ret)}`).join(' | ')}; saved ${r.saved}`);
+  assert.equal(r.now, JOB.done, saidOf(job, r.j));
+  assert.equal(r.mark, 3);
+});
 
 // Ninety seconds from the street's start, by four who fly it: what each has banked, the most that ever stood beside the craft, and what the guard took.
 test('the score tells who has flown: over the roofs, high in the street, let alone, and straight round for another', { skip: noCore }, async (t) => {

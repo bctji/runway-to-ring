@@ -5,10 +5,13 @@ Branch `lane/ocean`, begun from `integration/wip` at 5860c07 on 2026-12-24. The 
 ## Where it stands
 
 - **The sea (first handover).** `core/orbit_sea.h` says what there is. Fourteen waves, a function of place and time; solid (`seaTakes`); the guard takes it for a level 2.5 m up (`seaKept`), on which nothing is landed. `OC_SCENE_GULF` (12), `?scene=gulf`.
-  Drawn by `web/src/sea.js` (the feature), `sea-water.js` (mesh and shader), `sea-level.js` (all that needs no browser).
+  Drawn by `web/src/sea.js` (the feature), `sea-water.js` (mesh and shader), `sea-level.js` (all that needs no browser). A feature's `over`, `under`, `pose` and the rest are hooks the page calls (`features.js`): two methods of ours had such a name, and broke it.
 - **The great wave and the platform (second handover).** `oc_wave(seconds)`: the crest is at the platform then (30 to 3600; 0 takes it away). `oc_sea_out`'s `OC_SEA_WAVE_*` say where it is: `ETA`, `AWAY` (m ahead of the crest), `HIGH`. `orbit_rig.h`: the boxes, the landing
   deck (40 m up, 56 m square, its middle 46 m to seaward), `OC_RIG_ON_DECK`, `OC_RIG_GONE`. On the page `ctx.sea.letGo(ctx, seconds)`.
-- **Next:** beauty: foam, spray, a finer sea than fourteen ripples (an FFT), the shore, the ship, the people (the look lane's kit); then the storm.
+- **Beauty, the water (third handover).** The small waves by a fast Fourier transform on the card (`sea-spectrum.js`, `sea-small.js`), foam on maps that keep their places on the water (`sea-foam.js`), what a craft raises (`sea-blown.js` the sums, `sea-spray.js` the
+  puffs, the walls and the great wave's spindrift), its shadow and its jets' dishes in the water's shader. `ctx.sea.skySeen(ctx)`: the box of the picture anything beyond the water shows in, for whoever draws the far scene.
+- **The nine** (with the third handover). `core/rig.cpp`, `rigAfterStep`: who is aboard, on the way, by the boat, set down. `web/src/rig-crew.js`: where each is (no three.js); `rig-view.js` draws them with the look lane's figure (`folk-shape.js`), the ladder and the two boats (`uPiece`). For the game: `ctx.sea.r.aboard`, `.coming`, `.boat`, `.went`, `.home`.
+- **Next:** the shore (60 km along 320°: a long low island, its lighthouse, its harbour), the supply ship; then the storm.
 
 ## What was decided, and why
 
@@ -23,13 +26,23 @@ Branch `lane/ocean`, begun from `integration/wip` at 5860c07 on 2026-12-24. The 
 - **What a pixel cannot tell is counted, not dropped:** a wave shorter than some pixels goes from the normal into the roughness, which widens the Sun's road and dulls the mirror. So the near sea becomes the far one without an edge.
 - **On a host's own Earth there is no Gulf** (`oc_begin`, `oc_ground_by`; `seaHere`).
 
+- **A slow craft the guard asks by the clock** (`comesUp`, `guard.cpp`, the integrating session's). It asked only what stands on the craft's own way, and one that hung still was asked nothing: it levelled its climb and the wave had it. It came out only when free hands' merge had changed
+  the stand on the drive. Run `sea.nor_into_the_great_wave` after every merge that touches the guard.
+- **What the water costs** (software, medium): the filtering of three half-float textures at a slant was half of the frame; so bytes, twice as long as wide at the most, and none of a tile where a pixel is too wide for it. The light and the haze come from the mesh's corners;
+  the solid waves' slopes near by from a map of 256 texels a side, drawn once a frame; the two foam maps have one frame in four each, and what is stirred meanwhile waits for its map.
+- **The foam's new texels look back** at the waves as they were for the last seven seconds, and take what was stirred there from the wide map; so a turn of the head does not wipe out a track.
+
 ## Looking at it
 
 `NODE_PATH=$(npm root -g) node web/tools/gulf.mjs --out <folder> --only start,side,low,high` takes stills (some 20 s each in software); `--film <shot> --secs 4 --fps 15` the frames of a film.
 
 ## Files of others touched
 
-`core/guard.cpp` (a level and "water" in `Sky`: nothing is landed on it, the lowest part counts), `core/skyline.*` (`groundHilly`, `groundLevel`; the trough of a wave lies under the sphere), `core/orbit_core.cpp` (`hillAt` for wheels; the wreck),
+`core/guard.cpp` (`needOf` over water; a level and "water" in `Sky`: nothing is landed on it, the lowest part counts), `core/skyline.*` (`groundHilly`, `groundLevel`; the trough of a wave lies under the sphere), `core/orbit_core.cpp` (`hillAt` for wheels; the wreck),
 `core/skyline.*` again (each town along ways of its own, boxes with an underside: `townAbout` takes a place on the Earth and a time), `core/scene.cpp`, `orbit_scene.h` (the start), `web/src/features.js`, `fd-view.js` (one condition), `scenes-cards.js`, `scenes-art.js`, the Unreal bridge's lists.
+
+`stage` in a shot puts a craft where no flight has brought it (hovering, on its jets, at Mach 1 thirty metres up), and `run` lets the page's sea work for so many seconds before the picture, for spray and foam to have come about: `hover`, `standing`, `mach-side`, `mach-after`, `wave-crest`, `wave-crest-side`, `rig-hit`; and `nine`, `nine-run`, `nine-board`, `nine-air`, `boat-falls`, `boat-rides`, `boat-over`.
+
+The page's build tightens the text of the shaders (comments and indentation go): never patch one by replacing a piece of it at run time; the piece is not there. A `#if` is.
 
 Morning is the wave's hour: `?scene=gulf&date=2026-11-12T10:20Z` puts the Sun low behind it. `rig-wave-8`, `rig-wave-20`, `wave-face` in the tool are the pictures to show.

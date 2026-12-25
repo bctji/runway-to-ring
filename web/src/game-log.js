@@ -5,21 +5,26 @@
 
 import { AUTO } from './core.js';
 import { fd } from './fd-view.js';
+import { add, scale, siteAxes } from './frames.js';
 import { game } from './game-view.js';
 import { NerveNews, points } from './game-nerve.js';
-import { JOB, JOBS, JOB_OUT, JOB_ROWS_OUT, MARKS, RADIO, nerveOf, beginJob, clock, gotWords, jobOf, keepDone, lineOf, loadLog, saidOf } from './game-jobs.js';
+import { JOB, JOBS, JOB_OUT, JOB_ROWS_OUT, MARKS, RADIO, nerveOf, beginJob, clock, gotWords, jobOf, keepDone, lineOf, loadLog, peopleOf, saidOf } from './game-jobs.js';
 import { Gates } from './game-gates.js';
 import { SkyMark } from './game-mark.js';
 import { capsOf } from './game-log-page.js';
+import { ladderEye } from './game-people.js';
 import { Radio } from './game-radio.js';
-import { aside, reelCamera, reelOf, scratchFor, setUp } from './game-reel.js';
+import { aside, joined, ownShots, reelCamera, reelOf, scratchFor, setUp } from './game-reel.js';
 import { handsStatus } from './hands-hud.js';
+import { hoverStatus } from './hover-hud.js';
 import { coach } from './hud.js';
 import { lastTouch } from './replay.js';
 import { ret } from './return-view.js';
 import { scenes } from './scenes.js';
 import { SCENE } from './scenes-cards.js';
+import { LEVEL, TO_SHORE, toSite } from './sea-level.js';
 import { tour } from './tour.js';
+import { LADDER } from './walk-hatch.js';
 
 const CARD_S = 4.2, EXTRAS_S = 15, SETTLE = 1.3;   // s the name stands; until when what one may is told, after which the line is for how to fly; and between the end and what is said of it, to see it happen
 const CSS = `
@@ -33,7 +38,7 @@ const CSS = `
   #radio.shown { opacity: 1; } #radio b { font: 600 11.5px/1.4 var(--mono); letter-spacing: 0.1em; color: var(--target); }
   @media (max-width: 1040px) { #radio { bottom: 128px; max-width: calc(100vw - 60px); } }
   @media (pointer: coarse) { #radio { bottom: auto; top: calc(var(--edge-t, 10px) + 86px); max-width: calc(100vw - 40px); font-size: 14.5px; } }
-  body.naming #readouts { opacity: 0; } body.naming #say { visibility: hidden; }
+  body.naming #readouts { opacity: 0; } body.naming #say { visibility: hidden; } body.job-here #target { display: none !important; }
   #ending { position: fixed; inset: 0; z-index: 6; display: none; pointer-events: auto; color: #fff; }
   #ending.shown { display: block; }
   #ending::before { content: ""; position: absolute; inset: 0; background: linear-gradient(to right, rgba(4, 6, 10, 0.86), rgba(4, 6, 10, 0.62) 30%, rgba(4, 6, 10, 0) 62%), linear-gradient(to top, rgba(4, 6, 10, 0.5), rgba(4, 6, 10, 0) 22%); }
@@ -113,6 +118,10 @@ export const log = {
     ret.homeward = false;
     this.radio = new Radio(job, RADIO, this.radio ? this.radio.tries : 0);
     this.gates = new Gates(ctx, job);
+    this.people = peopleOf(job);
+    this.boards = Boolean(this.people) || job.asks.some((q) => q.ask === 'aboard');   // somebody comes aboard in it
+    this.early = null;
+    this.coming = this.near = 0;
     this.acts = [];
     this.news = new NerveNews();
     this.news.look(core.nerve, core.nerveCalls);
@@ -126,6 +135,7 @@ export const log = {
     ctx.say('');
     this.card.classList.add('shown');
     document.body.classList.add('naming');
+    document.body.classList.toggle('job-here', !job.asks.some((q) => ['orbit', 'dock', 'pad', 'lap'].includes(q.ask)));   // the Ring's own mark is for whoever is bound for it
     state.cut = true;
   },
 
@@ -133,11 +143,11 @@ export const log = {
   end() {
     this.stopReel();
     if (this.gates) this.gates.dispose(this.ctx);
-    this.gates = null;
+    this.gates = this.people = null;
     this.job = this.result = this.ctx.game.job = null;
     this.shown = false;
     this.ending.classList.remove('shown');
-    document.body.classList.remove('ended', 'naming');
+    document.body.classList.remove('ended', 'naming', 'job-here');
     this.card.classList.remove('shown');
     this.told.classList.remove('shown');
     this.mark.hide();
@@ -167,11 +177,11 @@ export const log = {
 
   line(ctx) {
     if (!this.job || this.result) return null;
-    const line = lineOf(this.job, this.j, this.rows), hands = ctx.input.hands, own = handsStatus(ctx.core.tv, ctx.s, hands, { touch: this.touch });
+    const line = lineOf(this.job, this.j, this.rows, { people: this.people, coming: this.boards ? this.coming : 0, eta: this.job.wave && ctx.core.sea.wave > 0.5 ? ctx.core.sea.waveEta : 0 }), hands = ctx.input.hands, held = hoverStatus(ctx.core.hover, ctx.s, this.touch), own = held || handsStatus(ctx.core.tv, ctx.s, hands, { touch: this.touch });
     if (!line) return null;
     // under it: the wing letting go before anything; how to fly it, on the wheels; what one may, for a while after the card and once all is done; and then the hands
     const extras = this.job.asks.filter((q, i) => (q.may || q.kept) && !(this.j.settled > 0 && this.rows[`stands${i}`] !== 0)).map((q) => q.words).join(' · ');
-    const goes = own && /WING/.test(own.line) ? own.hint : '', wheels = ctx.s.onGround > 0.5 || ctx.s.gear > 0.5;
+    const goes = held || (own && /WING/.test(own.line)) ? own.hint : '', wheels = ctx.s.onGround > 0.5 || ctx.s.gear > 0.5;
     return { line, hint: goes || (wheels && coach(ctx.s, hands, this.touch)) || (this.j.t < EXTRAS_S || this.j.settled > 0 ? extras : '') || (own && own.hint) || extras };
   },
 
@@ -180,16 +190,17 @@ export const log = {
     if (fd.mode && fd.mode !== 'off') { this.director = fd.mode; fd.mode = 'off'; }   // kept, and given back at the end
     const naming = ctx.now < this.named + this.naming * 1000;
     if (!naming && this.card.classList.contains('shown')) { this.card.classList.remove('shown'); document.body.classList.remove('naming'); }
+    if (this.boards) this.crowd(ctx);
     if (this.reel) { this.lens(ctx); return; }   // after those that set the page's own
     const j = this.j, now = Math.round(j.now), next = Math.round(j.next);
     for (const e of this.news.look(ctx.core.nerve, ctx.core.nerveCalls)) if (e.act) this.acts.push(e);
     // what the dispatcher has to say; not while the card is up, which is the dispatcher's
-    const words = this.result ? '' : this.radio.hear(j, this.job.asks.map((_, i) => this.rows[`stands${i}`]));
+    const words = this.result ? '' : this.radio.hear(j, this.job.asks.map((_, i) => this.rows[`stands${i}`]), this.job.asks.map((_, i) => this.rows[`got${i}`]));
     if (words && this.words.textContent !== words) this.words.textContent = words;
     if (this.told.classList.contains('shown') !== (!!words && !naming)) this.told.classList.toggle('shown', !!words && !naming);
     const q = !this.result && next > 0 ? this.job.asks[next - 1] : null;
     this.gates.update(ctx, this.result ? 0 : next, this.job.asks.map((_, i) => Math.round(this.rows[`stands${i}`])));
-    if (q && (q.at || q.e !== undefined)) this.mark.show(ctx, q.at || [q.e, q.n, q.u], q.mark || '');
+    if (q && (q.at || q.e !== undefined) && !(this.coming > 0)) this.mark.show(ctx, q.at || [q.e, q.n, q.u], q.mark || '');
     else this.mark.hide();
     if (!this.result && (now === JOB.done || now === JOB.lost)) {
       const better = now === JOB.done ? keepDone(this.done, this.job.id, { mark: Math.round(j.mark), t: j.t, nerve: j.banked }, () => window.localStorage) : null;
@@ -200,11 +211,31 @@ export const log = {
     if (this.result && !this.shown && (ctx.s.t >= this.result.j.overT + SETTLE || ctx.s.crashed > 0)) this.show(ctx);
   },
 
-  // The eye, while the reel runs: its shot's.
-  pose(ctx) {
+  // Who waits for the craft, and comes aboard while it stands: the job's own people, or the platform's nine, who are the sea's (rig-crew.js). It is all the core's readouts,
+  // so while the reel runs it is as it was. coming: s they have been at it, 0 while they are not.
+  crowd(ctx) {
+    const s = ctx.core.s, who = this.people, row = who ? this.job.people.ask : this.job.asks.findIndex((q) => q.ask === 'aboard'), got = this.rows[`got${row}`], left = !(this.rows[`stands${row}`] > 0);
+    this.coming = who ? (left && s.onGround > 0.5 ? got : 0) : ctx.core.rig.coming;
+    if (!left && !this.reel && !this.early && ctx.replay && ctx.replay.tape) this.early = ctx.replay.tape.cut(s.t - 21, s.t);   // kept for the end, before the tape wears it away
+    if (!who) return;
+    const list = who.list(got, { P: ctx.P, axes: ctx.axes, ladder: LADDER.foot, standing: this.coming > 0, aboard: (since, q) => ctx.folk.aboard(since, q) });
+    if (!list.length) return;
+    if (this.coming > 0) ctx.folk.hatch();
+    ctx.folk.put(list);
+  },
+
+  // The eye, while the reel runs: its shot's. And while the craft stands still for people to come aboard, which is nothing to do but wait: over there,
+  // where one sees them run; it goes round and comes back in a second or two, and only from the chase.
+  pose(ctx, base, at) {
     const r = this.reel;
-    if (!r) return null;
-    const seen = reelCamera(r.shots[r.i], r.set, ctx.core.s, r.t), c = window.innerWidth > 900 ? aside(seen, ctx.camera.aspect) : seen;
+    if (!r) {
+      const there = this.boards && this.coming > 0 && !this.result && ctx.input.hands.throttle < 0.6 && ctx.VIEWS[ctx.state.view] === 'chase';
+      this.near = Math.min(1, Math.max(0, (this.near || 0) + (there ? ctx.dt / 2.2 : -ctx.dt / 1.2)));
+      if (!this.boards || !(this.near > 0) || !this.job.eye) return null;
+      const u = this.still ? Number(this.near > 0.5) : eased(this.near), to = ladderEye(this.job.eye, this.coming, { ...at, ladder: LADDER.foot }), mix = (a, b) => a.map((x, i) => x + (b[i] - x) * u);
+      return { ...base, eye: mix(base.eye, to.eye), target: mix(base.target, to.target), up: mix(base.up, to.up) };
+    }
+    const seen = r.shots[r.i].cam === 'people' ? { ...ladderEye(this.job.eye, this.coming, { ...at, ladder: LADDER.foot }), fov: 50 } : reelCamera(r.shots[r.i], r.set, ctx.core.s, r.t), c = window.innerWidth > 900 ? aside(seen, ctx.camera.aspect) : seen;
     r.fov = c.fov;
     this.lens(ctx);
     return { eye: c.eye, target: c.target, up: c.up };
@@ -251,11 +282,12 @@ export const log = {
   // The core stands still, not a step taken, and hands the page the tape's readouts in place of its own, as replay-view.js does.
   startReel(ctx) {
     const { core, state } = ctx, tape = ctx.replay && ctx.replay.tape, over = this.result.j.overT;
-    const clip = tape && tape.cut(Math.max(over - 45, over - this.result.j.t), over + SETTLE + 0.2);
+    const late = tape && tape.cut(Math.max(over - 45, over - this.result.j.t), over + SETTLE + 0.2), clip = late && joined(this.early, late), done = Math.round(this.result.j.now) === JOB.done;
     if (!clip || clip.to - clip.from < 2) { this.reel = null; this.warp = state.warp; state.warp = 0; this.held = true; return; }
-    const touch = lastTouch(core), shots = reelOf(clip, this.acts, Math.min(over, clip.to), touch && touch.t > over - this.result.j.t ? touch : null);
+    const touch = this.job.asks.some((q) => ['land', 'pad', 'dock'].includes(q.ask)) ? lastTouch(core) : null, scratch = this.scratch = scratchFor(clip);
+    const own = ownShots(clip, Math.min(over, clip.to), scratch, { boards: this.boards && this.job.eye ? (was) => (this.people ? was.jobRows[`got${this.job.people.ask}`] : was.rig.coming) : null, way: this.job.wave && done ? toSite(add(scale(LEVEL.east, TO_SHORE[0]), scale(LEVEL.north, TO_SHORE[1])), siteAxes(ctx.START.lat, ctx.START.lon)) : null });
+    const shots = [...own, ...(own.length > 1 ? [] : reelOf(late, this.acts, Math.min(over, clip.to), touch && touch.t > over - this.result.j.t ? touch : null))];
     if (!shots.length) return;
-    this.scratch = scratchFor(clip);
     const was = { state: { warp: state.warp, view: state.view, heading: state.heading, flier: state.flier }, hands: { ...ctx.input.hands }, look: { ...ctx.input.look } };
     this.reel = { clip, shots, i: 0, t: shots[0].from, was, set: setUp(shots[0], clip, this.scratch) };
     core.read = () => clip.at(this.reel.t, core).s;

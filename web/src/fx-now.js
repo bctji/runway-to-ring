@@ -18,7 +18,8 @@ export function flowPast(alphaDeg, betaDeg) {
 // The floor under the craft, or null when there is none within 400 m: { kind: 'earth' | 'deck', up (site axes),
 // height (the centre of mass over it, m), speed (m/s along it) }. P: the craft's place and up, the Earth's up there,
 // site frame; deck and ringAir: the core's blocks. The Ring's floor is its flight deck, and in the open world all of it.
-export function floorUnder({ s, P, up, deck, ringAir }) {
+export function floorUnder({ s, P, up, deck, ringAir, sea }) {
+  if (sea && sea.near > 0) return null;   // over the Gulf the floor is water that moves: its shadows, its spray and its dish are the sea's own (sea.js)
   if (s.alt < 400) return { kind: 'earth', up, height: s.alt, speed: Math.sqrt(Math.max(0, s.tas * s.tas - s.vs * s.vs)) };
   if (!deck || !(s.ringRange < RING.hull + 800)) return null;
   const R = [s.ringE, s.ringN, s.ringU], axis = [s.ringAxE, s.ringAxN, s.ringAxU], rel = sub(P, R), along = dot(rel, axis);

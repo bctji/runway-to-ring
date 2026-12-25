@@ -4,6 +4,7 @@
 #include "deck_internal.h"
 #include "internal.h"
 #include "orbit_job.h"
+#include "orbit_rig.h"
 #include "sea.h"
 #include "skyline.h"
 
@@ -19,6 +20,7 @@ double given[OC_JOB_ROWS * OC_JOB_FIELDS], out[OC_JOB_OUT_COUNT], told[OC_JOB_RO
 const double NOWHERE = 1e8;   // a row's `from` that has not been anywhere yet
 const double ROUND_TO = 1500;  // m: chosen, how much farther a gate square across the way counts
 const double LINGERS = 60;    // s
+const double STOOD = 0.5;     // m/s: on its wheels, and slower than this, it stands
 int whole(const JobRow& r, int i) { return (int)std::lround(r.is[i]); }
 bool under(double most, double v) { return most <= 0 || v <= most; }   // nought: however much
 
@@ -122,7 +124,7 @@ void watch(const State& s, JobRow& r) {
         break;
     }
     case OC_ASK_HOLD:
-        if (norm(sitePos(s.r, t) - V3{a, b, c}) <= d && norm(s.v - cross(V3{0, 0, WE}, s.r)) <= f) r.got += OC_DT;
+        if (norm(sitePos(s.r, t) - V3{a, b, c}) <= d && (f > 0 ? norm(s.v - cross(V3{0, 0, WE}, s.r)) <= f : s.onGround && norm(s.v - cross(V3{0, 0, WE}, s.r)) < STOOD)) r.got += OC_DT;
         done(r.got >= e - 1e-9);
         break;
     case OC_ASK_LAP: {
@@ -132,6 +134,13 @@ void watch(const State& s, JobRow& r) {
         r.from = in ? o.th : NOWHERE;
         r.got = std::fabs(r.lap) / (2 * PI);
         done(r.got >= a - 1e-9);
+        break;
+    }
+    case OC_ASK_STONES: {
+        int struck = 0;
+        r.got = stonesPast(s, a, &struck);
+        if (struck) r.stands = -1;
+        else done(s.stones.n > 0 && r.got >= s.stones.n);
         break;
     }
     case OC_ASK_CREST: {
@@ -144,6 +153,11 @@ void watch(const State& s, JobRow& r) {
         r.from = there ? away : NOWHERE;
         break;
     }
+    case OC_ASK_ABOARD:
+        r.got = s.rig.aboard;
+        if (r.got >= a) r.stands = 1;
+        else if (OC_RIG_CREW - s.rig.boat - s.rig.home < a) r.stands = -1;
+        break;
     default: break;
     }
 }
@@ -169,6 +183,8 @@ bool inTheMiddle(const State& s) {
 
 bool placed(const JobRow& r) { const int w = whole(r, OC_JOB_ROW_WHAT); return w == OC_ASK_PASS || w == OC_ASK_GATE || w == OC_ASK_HOLD; }
 bool holding(const JobRow& r) { const int w = whole(r, OC_JOB_ROW_WAY); return w == OC_JOB_KEEP || w == OC_JOB_KEPT; }
+// A rule that has done its work: all of the job is done, or the job has come to the stage it was to hold until.
+bool past(const JobState& k, const JobRow& r) { const int until = whole(r, OC_JOB_ROW_STAGE); return holding(r) && (k.settled || (until > 0 && k.stage >= until)); }
 
 int markOf(const JobState& k) {
     int more = 0;
@@ -205,7 +221,7 @@ void jobAfterStep(State& s) {
             const bool must = whole(r, OC_JOB_ROW_WAY) == OC_JOB_MUST;
             const int was = r.stands;
             if (must && whole(r, OC_JOB_ROW_STAGE) != k.stage) { left = left || (whole(r, OC_JOB_ROW_STAGE) > k.stage); continue; }
-            if ((pass == 0 || must) && !(k.settled && holding(r))) { if (holding(r) ? r.stands > 0 : r.stands == 0) watch(s, r); }
+            if ((pass == 0 || must) && !past(k, r)) { if (holding(r) ? r.stands > 0 : r.stands == 0) watch(s, r); }
             if (r.stands != was) r.at = s.n;
             if (must && r.stands <= 0) {
                 const double far = placed(r) ? offTo(s, at, r) : 1e17;

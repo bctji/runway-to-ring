@@ -179,7 +179,7 @@ export const fx = {
 
     this.struck(ctx, s, t);
     // where the craft is and what is round it
-    const floor = floorUnder({ s, P, up: ctx.up, deck, ringAir }), onDeck = floor?.kind === 'deck', air = this.airAt(s.alt);
+    const floor = floorUnder({ s, P, up: ctx.up, deck, ringAir, sea: core.sea }), onDeck = floor?.kind === 'deck', air = this.airAt(s.alt);
     const inRing = onDeck && ringAir && ringAir.open > 0.5, pressure = inRing ? Math.max(ringAir.nozzlePressure, air.p) : air.p;
     const dense = inRing ? ringAir.nozzleSigma : air.rho / 1.225, damp = inRing ? ringDamp(ringAir.height) : humidity(s.alt);
     // the air that meets the wing, the Earth's or the Ring's

@@ -147,7 +147,7 @@ export function returnHud(r, s, narrow = false) {
     const from = Math.round(((Math.atan2(-r.windE, -r.windN) * 180) / Math.PI + 360) % 360);
     lines.push(`WIND ${String(from).padStart(3, '0')}° ${wind.toFixed(0)} m/s, as the crew reckons it from air data`);
   }
-  if (r.touched > 0) {
+  if (r.touched > 0 && Math.abs(r.tdAlong) < 2e4) {   // on the field, and not on a platform five hundred kilometres off
     const off = `${Math.abs(r.tdOff).toFixed(1)} m ${r.tdOff >= 0 ? 'right' : 'left'}`;
     const along = r.tdAlong < 0 ? `${fmtDistance(-r.tdAlong)} short of the runway` : `${r.tdAlong.toFixed(0)} m past the threshold`;
     if (narrow) lines.push(`DOWN ${r.tdAlong < 0 ? `${fmtDistance(-r.tdAlong)} short` : `${r.tdAlong.toFixed(0)} m`}  ${Math.abs(r.tdOff).toFixed(1)} ${r.tdOff >= 0 ? 'R' : 'L'}  ${r.tdSink.toFixed(1)} m/s`);

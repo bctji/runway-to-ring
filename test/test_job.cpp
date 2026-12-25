@@ -14,6 +14,8 @@
 // TEST: nerve_is_banked_at_the_end
 // TEST: docked_and_landed_by_the_numbers
 // TEST: low_still_round_and_over
+// TEST: a_rule_until_a_stage
+// TEST: standing_on_the_platform
 // TEST: it_replays_and_changes_nothing
 
 #include "../core/orbit_core.h"
@@ -23,7 +25,9 @@
 #include "../core/deck_internal.h"
 #include "../core/internal.h"
 #include "../core/orbit_dock.h"
+#include "../core/orbit_rig.h"
 #include "../core/orbit_sea.h"
+#include "../core/sea.h"
 #include "../core/skyline.h"
 
 #include <cmath>
@@ -323,6 +327,63 @@ void lowStillRoundAndOver() {
     std::printf("  the crest went by %.0f m under it\n", got(0));
 }
 
+void aRuleUntilAStage() {
+    // two places down the street, passed 3.8 and 8.8 s on, and five seconds to do it in: for all of it, for the first alone, and for the first when that is too late too
+    const V3 a = street(400, 84), b = street(-400, 84);
+    const auto place = [](V3 p, int stage) { return Row{OC_ASK_PASS, OC_JOB_MUST, (double)stage, p.x, p.y, p.z, 25}; };
+    for (const int until_ : {0, 1})
+        for (const double within : {6.0, 2.0}) {
+            plain();
+            CHECK(ask({place(a, 0), place(b, 1), {OC_ASK_TIME, OC_JOB_KEEP, (double)until_, within}}), "refused");
+            const bool kept = until_ == 1 && within == 6;
+            CHECK(until(kept ? OC_JOB_DONE : OC_JOB_LOST, 20), "until stage %d, %.0f s: %.0f", until_, within, job(OC_JOB_NOW));
+            CHECK(kept ? stands(2) == 1 && got(2) < within && job(OC_JOB_MARK) == 1 : stands(2) == -1 && job(OC_JOB_WHY) == 3 && std::fabs(job(OC_JOB_T) - within) < 0.03, "until stage %d, %.0f s: it stands at %d after %.2f s, and it was over at %.2f", until_, within, stands(2), got(2), job(OC_JOB_T));
+        }
+    // and one that is kept for the mark is given for the part it was asked for
+    plain();
+    ask({place(a, 0), place(b, 1), {OC_ASK_TIME, OC_JOB_KEPT, 1, 6}});
+    CHECK(until(OC_JOB_DONE, 20) && stands(2) == 1 && job(OC_JOB_MARK) == 2, "mark %.0f", job(OC_JOB_MARK));
+}
+
+void standingOnThePlatform() {
+    // put on the landing deck's middle, held there three seconds on its wheels; let fall onto it from a metre and a half up, which is not standing; and beside the place that was asked
+    const double along = OC_GULF_SHORE_DEG * oc::D2R;
+    for (const int how : {0, 1, 2}) {
+        begin(OC_SCENE_GULF, true, false);
+        const double t = oc::timeOf(oc::g), m = OC_RIG_DECK_ALONG_M + (how == 2 ? 12 : 0);
+        const auto stars = [t](V3 x) { const double th = oc::WE * t, c = std::cos(th), n = std::sin(th); return V3{c * x.x - n * x.y, n * x.x + c * x.y, x.z}; };   // from the Earth's axes
+        const V3 up = oc::seaPlace(m * std::sin(along), m * std::cos(along)), mid = oc::seaPlace(OC_RIG_DECK_ALONG_M * std::sin(along), OC_RIG_DECK_ALONG_M * std::cos(along));
+        const double high = oc::RE + OC_RIG_DECK_M + 3;
+        const V3 at = oc::sitePos(stars(mid) * high, t), u = stars(up), ahead = oc::unit(oc::cross(V3{0, 0, 1}, u));
+        oc::g.r = u * (high + (how == 1 ? 1.5 : 0));
+        oc::g.v = oc::cross(V3{0, 0, oc::WE}, oc::g.r);
+        oc::g.w = oc::irot(oc::g.q = oc::fromAxes(ahead, oc::cross(ahead, u), u * -1), V3{0, 0, oc::WE});
+        oc::g.thr = 0;
+        oc::g.gear = 1;
+        oc::hands = oc::Controls{};
+        oc::hands.gearDown = 1;
+        oc::hands.brake = 1;
+        CHECK(ask({{OC_ASK_HOLD, OC_JOB_MUST, 0, at.x, at.y, at.z, 6, 3, 0}}), "refused");
+        double fell = 0;
+        for (int k = 0; k < 12 * 50 && job(OC_JOB_NOW) == OC_JOB_ON && !oc::g.crashed; ++k) { oc_step(1); fell += oc::g.onGround ? 0 : OC_DT; }
+        std::printf("  %s: %.2f s in the air, %.2f s of standing there after %.2f s\n", how == 0 ? "put on it" : how == 1 ? "let fall onto it" : "12 m beside the place", fell, got(0), job(OC_JOB_T));
+        CHECK(how == 2 ? got(0) == 0 && job(OC_JOB_NOW) == OC_JOB_ON : job(OC_JOB_NOW) == OC_JOB_DONE && std::fabs(got(0) - 3) < 0.03 && job(OC_JOB_T) >= 3 + fell - 0.03, "%d: %.2f s, %.0f", how, got(0), job(OC_JOB_NOW));
+        if (how) continue;
+        // and the nine who come to it there, for all of them, and for four
+        for (const int many : {9, 4}) {
+            oc_job(0);
+            oc::g.rig = oc::RigState{};
+            CHECK(ask({{OC_ASK_ABOARD, OC_JOB_MUST, 0, (double)many}}) && until(OC_JOB_DONE, 40), "%d aboard: %.0f, and %.0f of them", many, job(OC_JOB_NOW), got(0));
+            std::printf("  %d of the platform's aboard after %.1f s\n", many, job(OC_JOB_T));
+            CHECK(got(0) == many && std::fabs(job(OC_JOB_T) - (many == 9 ? 20 : 13)) < 1.6, "%.0f of them after %.1f s", got(0), job(OC_JOB_T));
+        }
+    }
+    // with nobody there for them they go by the lifeboat, and then there are not nine
+    begin(OC_SCENE_GULF, true, false);
+    CHECK(oc_wave(OC_WAVE_SOON) == 1 && ask({{OC_ASK_ABOARD, OC_JOB_MUST, 0, 9}}) && until(OC_JOB_LOST, 20), "the boat has gone, and it is %.0f", job(OC_JOB_NOW));
+    CHECK(job(OC_JOB_WHY) == 1 && std::fabs(job(OC_JOB_T) - (OC_WAVE_SOON - OC_RIG_BOAT_S)) < 0.1, "lost by row %.0f after %.1f s", job(OC_JOB_WHY), job(OC_JOB_T));
+}
+
 void itReplaysAndChangesNothing() {
     const V3 end = street(-350, 84);
     const auto flown = [&](int by, bool asked) {
@@ -357,6 +418,8 @@ const Test tests[] = {
     {"nerve_is_banked_at_the_end", nerveIsBankedAtTheEnd},
     {"docked_and_landed_by_the_numbers", dockedAndLandedByTheNumbers},
     {"low_still_round_and_over", lowStillRoundAndOver},
+    {"a_rule_until_a_stage", aRuleUntilAStage},
+    {"standing_on_the_platform", standingOnThePlatform},
     {"it_replays_and_changes_nothing", itReplaysAndChangesNothing},
 };
 
