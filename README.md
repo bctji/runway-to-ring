@@ -2361,20 +2361,24 @@ anywhere is the core's to say (`ctx.core.ringAir`, `airAt`), never the sound's.
 | 30 m | 0.67 | −1.7 dB | 0.86 |
 | 10 m | 0.88 | −0.6 dB | 0.95 |
 
-So a landing's sound begins as nothing at all and takes a minute and a half to arrive. What a stranger hears of the autoland's, from the
-fix; the loudness of three seconds of it, LUFS at the page's volume:
+So a landing's sound begins as nothing at all and takes a minute to arrive. What a stranger hears of the autoland's, from the
+fix, on the way down as it is solved now (64 s to the pad, on its wings alone for half of them); the loudness of three seconds of it, LUFS
+at the page's volume, measured on 25 December:
 
 | s | the craft | what is heard | cockpit | chase view | beside the pad |
 |---|---|---|---|---|---|
-| 0 | 200 m up, 80 m/s | aboard, the structure alone: the drive's low drone, a fan. Outside, next to nothing. By the pad, the place: a breeze, leaves, a town far off | −38 | under −50 | −42 |
-| 5 to 20 | 180 to 120 m | a thread of wind: a thin note at the pitch of its speed, 1.3 kHz, and another a fifth under it, coming and going over a soft rush. Outside, the first of the roar, more flutter than note | −36 to −35 | −47 to −43 | −43 |
-| 25 to 45 | 100 to 47 m, 63 to 41 m/s | the wings carry and the rush is at its greatest; the thin note falls as the craft slows, 1,050 to 680 Hz; the roar draws together and climbs | −34 | −42 to −38 | −43 to −38 |
-| 50 to 65 | 37 to 21 m, down to a walk | the wind goes. The drive, opened up as the wings let go, takes its place, and the deck begins to answer it: notes swept out, sliding upward as the craft comes down | −33 to −31 | −37 to −34 | −38 to −31 |
-| 70 to 86 | the hover, and down | the plume finds the plating and tears along it; it is loudest at the touch | −31 to −28 | −32 to −24 | −30 to −25 |
-| 87 on | the drive stopped | gone in half a second, but for three seconds of it that come back from the walls, ten decibels down; and out of the end of that the place, the wheel turning, the bells ticking as they cool, a bird | −37, then −40 | −35, then −40 | −34, then −39 |
+| 0 | 200 m up, 94 m/s | aboard, the structure: the last of the drive's low drone, and already a thread of wind, a thin note at the pitch of its speed, 1.6 kHz. Outside, next to nothing. By the pad, the place: a breeze, leaves, a town far off | −38 | −52 | −40 |
+| 5 to 20 | 170 to 106 m, 93 to 76 m/s | the drive is shut, and the craft is on its wings: the thread swells to a rush as the air thickens, and the wing, held near its burst, beats on it. Outside, wind | −36 to −34 | −47 to −41 | −45 to −40 |
+| 25 to 40 | 88 to 38 m, 71 to 48 m/s | the rush at its greatest, 68 m up; the thin note falls as the craft slows, 1,200 to 800 Hz; the nose comes up and the beating with it | −34 | −39 to −37 | −44 to −40 |
+| 40 to 55 | 38 to 8 m, down to a walk | the wind goes. The drive, opened up as the wings let go, takes its place, and the deck begins to answer it: notes swept out, sliding upward as the craft comes down | −35 to −29 | −38 to −24 | −40 to −26 |
+| 55 to 65 | the last 8 m, and down | the plume finds the plating and tears along it; it is loudest just over it, in the last seconds before the touch | −28 | −25 to −23 | −27 to −24 |
+| 66 on | the drive stopped | gone in half a second, but for three seconds of it that come back from the walls, ten decibels down; and out of the end of that the place, the wheel turning, the bells ticking as they cool, a bird | −37, then −40 | −35, then −40 | −35, then −40 |
+
+Higher up, at that speed, the wind is nothing at 300 m, 42 dB under all it can be at 290 m, and 13 under at the fix (`web/test/sound-air.test.mjs`).
 
 The wind there has a hundredth or two of the dynamic pressure an ascent has, and elsewhere would not be noticed; but an ear that has had
-nothing to hear for minutes hears it, so a little of it counts for fourteen times as much there (chosen). Its thin note is an edge's: a stream
+nothing to hear for minutes hears it, so a little of it counts for ten times as much there (chosen: `THIN_EAR`; with it the thread at the
+fix and the rush at its greatest are as loud on a way down that comes in at 94 m/s as they were set to be on one that came in at 80, when it was fourteen). Its thin note is an edge's: a stream
 sings behind a round edge a fifth of its speed over the edge's width times a second (Strouhal's), and the edge is a finger's, 12 mm (chosen).
 
 Two things send the roar back. The deck's plating does, late by the way down and up. And so does the top of the air: a sound cannot go on
@@ -2540,11 +2544,13 @@ seconds of each moment, at the volume the page starts with (70 %), held within 1
 |---|---|---|---|---|---|---|
 | the take-off | −24.5 | −19.5 | | an entry at its hottest | −26.5 | nothing: outside its cone |
 | the climb at Mach 0.8 | −26.5 | | | the landing roll on 17C | −27 | −26 |
-| full power above the air | −30.5 | nothing | | down to the open Ring's deck; from beside the pad | −28 | −24; −24.5 |
+| full power above the air | −30.5 | nothing | | down to the open Ring's deck; from beside the pad | −28 | −22.5; −24 |
 | coasting in orbit | −41 | nothing | | on that deck, the drive stopped | −40 | −40 |
 | docking | −33.5 | nothing | | the roofed band; its lobby | −35.5; −41.5 | |
 | the roofed Ring's deck | −30.5 | nothing | | a street in the open Ring's town | −34 | |
 | down a street between towers, by hand | −23.5 | −21.5 | | the chain of nerve over it, at its height | −23 | −23 |
+
+(Down to the open Ring's deck the chase view was −24.5 until its camera came in from 66 m to 52 m for the touch: the same drive, heard from nearer.)
 
 **Mach 1 is louder than all of it.** The sound barrier's own part makes the booms ("The sound barrier", above); this one gives them room:
 the craft's five decibels, and `duck()`, by which everything the mix keeps sounding, the score too, steps back from half a second before. Flown by the
