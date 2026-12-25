@@ -367,15 +367,34 @@ export const RANGE_FRAGMENT = /* glsl */ `
     #else
     const int STEPS = 26, HALVES = 4; const float FIRST = 14.0, MORE = 1.31;
     #endif
-    // begun a little otherwise at every pixel, so that what falls between two steps is lost in the ripples and not in bands: by a pattern that has no
-    // clumps in it (interleaved gradient noise), for white noise left the mirrored skyline in specks
-    float t = FIRST * (0.72 + 0.62 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))), was = 0.0;
+    // The heights are read from the smaller copy whose places are as far apart as the steps are there, and every pixel's steps begin alike. (They began a
+    // little otherwise at each, to lose in the ripples what falls between two steps: but a ridge thinner than a step was then met by one pixel's steps and
+    // missed by its neighbour's, and the far shore's mountains stood in the lake as a weave of specks.) So what is mirrored from afar is a rounder
+    // mountain, and whole. But never from a copy coarser than the way is high over the water there: a shore's wall, spread over the water at its foot,
+    // would stand in the way of all that looks low across a lake, and the lake be a plain.
+    float t = FIRST, was = 0.0, b = -1.0, graze = 1e9, grazed = 0.0, last = 0.0;
     for (int k = 0; k < STEPS; k++) {
       vec3 q = at + r * t;
-      if (q.z > ${f(RANGE.top)}) return back;
-      if (tableAt(q.xy) > q.z) {
-        float a = was, b = t;
-        for (int j = 0; j < HALVES; j++) { float m = 0.5 * (a + b); if (tableAt((at + r * m).xy) > at.z + r.z * m) b = m; else a = m; }
+      if (q.z > ${f(RANGE.top)}) break;
+      float lod = max(0.0, log2(min(t * (MORE - 1.0), q.z - at.z) * ${f(1 / RANGE.cell)})), over = q.z - textureLod(uTall, mapUV(q.xy), lod).r;
+      if (over < 0.0) {
+        float a = was;
+        b = t;
+        for (int j = 0; j < HALVES; j++) { float m = 0.5 * (a + b); if (textureLod(uTall, mapUV((at + r * m).xy), lod).r > at.z + r.z * m) b = m; else a = m; }
+        break;
+      }
+      float g = over / (t * (MORE - 1.0));   // how nearly it touched, by the step there, where the ground was coming up to it
+      if (over < last && g < graze) { graze = g; grazed = t; }
+      last = over;
+      was = t;
+      t *= MORE;
+    }
+    // what only just went by a crest has a share of it, so that the mirrored skyline is an edge and no row of dots
+    float share = b < 0.0 ? 1.0 - smoothstep(0.0, 0.22, graze) : 1.0;
+    if (share <= 0.0) return back;
+    if (b < 0.0) b = grazed;
+    {
+      {
         vec2 m = (at + r * b).xy;
         vec4 q4 = textureLod(uSlopes, mapUV(m), 1.0);
         vec2 s = slopeOf(q4.rg);
@@ -393,12 +412,9 @@ export const RANGE_FRAGMENT = /* glsl */ `
         #endif
         vec3 light = lightOn(tone, n, m, hh, textureLod(uOpen, m / ${f(2 * RANGE.half)} + 0.5, 0.0).r, cleared(m, hh), sun, sky, mus);
         float T = exp(-b / 38000.0);
-        return light * T + back * (1.0 - T) * 0.8;
+        return mix(back, light * T + back * (1.0 - T) * 0.8, share);
       }
-      was = t;
-      t *= MORE;
     }
-    return back;
   }
   #endif
 
