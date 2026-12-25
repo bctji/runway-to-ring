@@ -157,7 +157,7 @@ void nothingOfThisEarthsInTheWay() {
     CHECK(oc_towers(nullptr, 0) == 0 && oc_scene(OC_SCENE_PORT) == 0, "something of this Earth's is left");
     // where the Range's mountains stand, and where the Gulf's waves go, a host that has told of no hills has its own level, dry or wet
     double lay = 0;
-    for (const auto& at : {oc::V3{OC_RANGE_LAT, OC_RANGE_LON, 0}, oc::V3{OC_RANGE_LAT + 0.1, OC_RANGE_LON - 0.12, 0}, oc::V3{OC_RANGE_LAT - 0.15, OC_RANGE_LON + 0.1, 0}, oc::V3{OC_GULF_LAT, OC_GULF_LON, 0}}) {
+    for (const auto& at : {oc::V3{OC_RANGE_LAT, OC_RANGE_LON, 0}, oc::V3{OC_RANGE_LAT + 0.01, OC_RANGE_LON, 0}, oc::V3{OC_RANGE_LAT + 0.1, OC_RANGE_LON - 0.12, 0}, oc::V3{OC_RANGE_LAT - 0.15, OC_RANGE_LON + 0.1, 0}, oc::V3{OC_GULF_LAT, OC_GULF_LON, 0}}) {
         lay = std::fmax(lay, oc_range_height(at.x, at.y));
         CHECK(oc_begin(at.x, at.y, 90, 0, 0, 5000) == 1, "refused");
         oc_step(100);
