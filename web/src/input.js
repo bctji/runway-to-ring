@@ -12,7 +12,7 @@ export const HELP_PAGES = [
   { name: 'To begin with', rows: [
     ['0', 'the tour: the whole loop flown by the crew, with words; any key takes over'],
     ['Shift-0', 'the landing: the hub, the glide path and the pad, flown and told in two and a half minutes'],
-    ['\\', 'start at: twelve places, on Earth and at the Ring; C there: challenges'],
+    ['\\', 'the log of jobs; C there turns the page: free flight, twelve places; challenges'],
     ['F4', 'the display: thrust vectoring\'s figures, and a landing'],
     ['Space', 'take the controls; give them back to the crew'],
     ['O', 'skip ahead to orbit, the crew flying'],
@@ -82,6 +82,7 @@ export const HELP_TOUCH_PAGES = [
   { name: 'To begin with', rows: [
     ['TOUR', 'the whole loop flown by the crew, with words; any button takes over'],
     ['THE LANDING', 'the hub, the glide path and the pad, flown and told in two and a half minutes'],
+    ['THE LOG', 'the jobs, in any order, and the best mark of each'],
     ['START AT', 'twelve places to begin: the runway, the Ring, the mountains, the sea'],
     ['CHALLENGES', 'five things to fly by hand, against a mark; the best of each is kept'],
     ['SHOW', 'the display: thrust vectoring\'s figures over the field, and a landing; the stick takes over'],

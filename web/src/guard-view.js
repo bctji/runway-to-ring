@@ -62,7 +62,7 @@ export const guard = {
 
   update(ctx) {
     const s = ctx.s, word = guardSays(this.was, this.g, s);
-    if (word) ctx.say(word);
+    if (word && !(ctx.game && ctx.game.job)) ctx.say(word);   // in a job the dispatcher speaks of it (game-radio.js)
     this.was = { flying: this.g.flying, prop: s.prop };
     if (this.button && this.button.getAttribute('aria-pressed') !== String(this.want)) this.button.setAttribute('aria-pressed', String(this.want));
   },

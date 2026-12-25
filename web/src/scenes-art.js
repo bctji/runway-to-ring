@@ -375,6 +375,30 @@ export const ART = {
     shot.paint();
   },
 
+  // down a street between the towers, on a wing's edge, into a low Sun
+  streets(g, w, h) {
+    sky(g, w, h, [[0, '#274a78'], [0.42, '#8fa6bd'], [0.62, '#f0cfa0'], [1, '#f6d9ac']], h * 0.86);
+    const shot = new Shot(g, w, h, { eye: [2, 74, 78], at: [-3, 80, -300], fov: 50, shift: [0.02, 0.02], sun: [-0.35, 0.3, -0.75], light: [255, 222, 176], dark: [74, 88, 118] });
+    sunAt(g, w * 0.47, h * 0.5, h, 0.95, '255,226,176');
+    const c = chance(41), haze = [226, 200, 164];
+    const wall = (x, y0, y1, z, deep, wide, side) => {   // a tower: the face to the street, the one to the eye, and its windows
+      const tone = mix(mix([134, 122, 104], [96, 108, 124], c()), haze, clamp(-z / 900, 0, 0.75)), pane = mix([58, 78, 104], haze, clamp(-z / 800, 0, 0.8)), out = side * wide;
+      shot.face([[x, y0, z], [x, y0, z - deep], [x, y1, z - deep], [x, y1, z]], tone, { n: [-side, 0, 0], bias: 4 });
+      shot.face([[x, y0, z], [x + out, y0, z], [x + out, y1, z], [x, y1, z]], mix(tone, [40, 48, 64], 0.35), { n: [0, 0, 1], bias: 4 });
+      const floors = Math.round((y1 - y0) / 7), bays = Math.round(deep / 7), fronts = Math.round(wide / 7);
+      for (let f = 0; f < floors; f++) {
+        const lo = y0 + 7 * f + 2, hi = lo + 3.4;
+        for (let b = 0; b < bays; b++) { const at = z - 7 * b - 1.6; shot.face([[x - side * 0.1, lo, at], [x - side * 0.1, lo, at - 4], [x - side * 0.1, hi, at - 4], [x - side * 0.1, hi, at]], c() > 0.9 ? [255, 214, 140] : pane, { n: [-side, 0, 0], glow: 0.35 }); }
+        for (let b = 0; b < fronts; b++) { const at = x + side * (7 * b + 1.6); shot.face([[at, lo, z + 0.1], [at + side * 4, lo, z + 0.1], [at + side * 4, hi, z + 0.1], [at, hi, z + 0.1]], mix(pane, [30, 40, 58], 0.3), { n: [0, 0, 1], glow: 0.35 }); }
+      }
+    };
+    for (const [side, x] of [[-1, -27], [1, 30]]) for (let i = 0; i < 5; i++) wall(side * Math.abs(x + 6 * (c() - 0.5)), 0, 70 + 95 * c(), 20 - 95 * i, 44, 46, side);
+    shot.paint();
+    const put = craft(shot, [1, 77, 18], pose(-3, 2, 76));
+    plume(shot, put, 20, { strength: 0.9 });
+    shot.paint();
+  },
+
   // straight up out of the blue
   edge(g, w, h) {
     sky(g, w, h, [[0, '#02040a'], [1, '#050a18']]);
@@ -577,6 +601,31 @@ export const ART = {
     pool(shot, [0, 0.1, 0], 28);
   },
 
+  gulf(g, w, h) {   // low over a sea in late light, its rows of waves going by, and the Sun's road on it
+    const shot = new Shot(g, w, h, { eye: [0, 22, 74], at: [4, 21, 0], fov: 34, sun: [0.55, 0.34, -0.76], light: [255, 226, 176], dark: [36, 48, 70] }), horizon = h * 0.44, sun = w * 0.72;
+    sky(g, w, h, [[0, '#4a6c92'], [0.55, '#a9b3b0'], [1, '#f3dcae']], horizon);
+    sunAt(g, sun, horizon - h * 0.2, h, 0.9, '255,232,190');
+    ground(g, w, h, horizon, [92, 96, 96], [10, 26, 40]);
+    const any = chance(12);
+    for (let i = 0; i < 46; i++) {   // the crests, closer together the farther off
+      const k = (i / 46) ** 2.1, y = horizon + (h - horizon) * (0.01 + 1.05 * k), tall = h * (0.002 + 0.028 * k);
+      g.beginPath();
+      g.moveTo(0, y);
+      for (let x = 0, up = any() * 6; x <= w; x += w / 40) g.lineTo(x, y - tall * Math.sin(up + (x / w) * (30 - 22 * k) + 1.5 * Math.sin((x / w) * 9 + i)));
+      g.lineTo(w, y + tall * 1.6); g.lineTo(0, y + tall * 1.6); g.closePath();
+      g.fillStyle = css(mix([70, 84, 92], [6, 18, 30], Math.min(1, k * 1.6)), 0.55);
+      g.fill();
+    }
+    for (let i = 0; i < 150; i++) {   // the Sun's road
+      const k = any() ** 1.7, y = horizon + (h - horizon) * k, wide = w * (0.03 + 0.1 * k), x = sun + (any() - 0.5) * 2 * wide;
+      g.fillStyle = `rgba(255,232,184,${0.75 * (1 - Math.abs(x - sun) / wide) * (1 - 0.5 * k)})`;
+      g.fillRect(x, y, w * (0.004 + 0.014 * k), Math.max(1, h * 0.006 * (0.4 + k)));
+    }
+    const put = craft(shot, [-6, 21, 8], pose(-24, 1, 16));
+    plume(shot, put, 22, { strength: 0.8 });
+    shot.paint();
+  },
+
   // the mouth of a valley in the morning: one wall behind another, paler and paler, the Sun on what faces it, and a river to follow in
   range(g, w, h) {
     const horizon = h * 0.6, any = chance(11), way = w * 0.47;
@@ -619,31 +668,6 @@ export const ART = {
   },
 
   // no flame: the runway a long way down, and one try
-  gulf(g, w, h) {   // low over a sea in late light, its rows of waves going by, and the Sun's road on it
-    const shot = new Shot(g, w, h, { eye: [0, 22, 74], at: [4, 21, 0], fov: 34, sun: [0.55, 0.34, -0.76], light: [255, 226, 176], dark: [36, 48, 70] }), horizon = h * 0.44, sun = w * 0.72;
-    sky(g, w, h, [[0, '#4a6c92'], [0.55, '#a9b3b0'], [1, '#f3dcae']], horizon);
-    sunAt(g, sun, horizon - h * 0.2, h, 0.9, '255,232,190');
-    ground(g, w, h, horizon, [92, 96, 96], [10, 26, 40]);
-    const any = chance(12);
-    for (let i = 0; i < 46; i++) {   // the crests, closer together the farther off
-      const k = (i / 46) ** 2.1, y = horizon + (h - horizon) * (0.01 + 1.05 * k), tall = h * (0.002 + 0.028 * k);
-      g.beginPath();
-      g.moveTo(0, y);
-      for (let x = 0, up = any() * 6; x <= w; x += w / 40) g.lineTo(x, y - tall * Math.sin(up + (x / w) * (30 - 22 * k) + 1.5 * Math.sin((x / w) * 9 + i)));
-      g.lineTo(w, y + tall * 1.6); g.lineTo(0, y + tall * 1.6); g.closePath();
-      g.fillStyle = css(mix([70, 84, 92], [6, 18, 30], Math.min(1, k * 1.6)), 0.55);
-      g.fill();
-    }
-    for (let i = 0; i < 150; i++) {   // the Sun's road
-      const k = any() ** 1.7, y = horizon + (h - horizon) * k, wide = w * (0.03 + 0.1 * k), x = sun + (any() - 0.5) * 2 * wide;
-      g.fillStyle = `rgba(255,232,184,${0.75 * (1 - Math.abs(x - sun) / wide) * (1 - 0.5 * k)})`;
-      g.fillRect(x, y, w * (0.004 + 0.014 * k), Math.max(1, h * 0.006 * (0.4 + k)));
-    }
-    const put = craft(shot, [-6, 21, 8], pose(-24, 1, 16));
-    plume(shot, put, 22, { strength: 0.8 });
-    shot.paint();
-  },
-
   glide(g, w, h) {
     const horizon = h * 0.36, haze = [226, 176, 140];
     sky(g, w, h, [[0, '#0b1c40'], [0.5, '#35598c'], [0.85, '#cf9a78'], [1, css(haze)]], horizon);
@@ -741,19 +765,19 @@ export function drawHands(g, w, h, hands) {
 }
 
 // Where across each picture the thing it is of stands, 0 to 1: a card narrower than WIDE shows the part round it.
-const FOCUS = { range: 0.5, runway: 0.34, aerobatics: 0.58, edge: 0.58, orbit: 0.45, port: 0.5, approach: 0.5, hover: 0.5, deck: 0.5, entry: 0.58, final: 0.55, touch: 0.55, band: 0.46, over: 0.52, glide: 0.52, rings: 0.55, gulf: 0.55 };
-const WIDE = 15 / 7;
+const FOCUS = { runway: 0.34, streets: 0.5, aerobatics: 0.58, edge: 0.58, orbit: 0.45, port: 0.5, approach: 0.5, hover: 0.5, deck: 0.5, entry: 0.58, final: 0.55, touch: 0.55, band: 0.46, over: 0.52, glide: 0.52, rings: 0.55, gulf: 0.55, range: 0.5 };
+const WIDE = 15 / 7, WIDER = 2.4;
 
 // Draws a card's picture to fill its canvas, w by h pixels. Tells whether there was one of that name.
 export function drawArt(name, g, w, h) {
   const art = ART[name];
   if (!art) return false;
-  const full = Math.max(w, h * WIDE), left = clamp(FOCUS[name] * full - w / 2, 0, full - w);
+  const full = Math.max(w, h * WIDE), left = clamp(FOCUS[name] * full - w / 2, 0, full - w), tall = Math.max(h, w / WIDER);   // and one wider than WIDER shows the middle of its height
   g.save();
   g.clearRect(0, 0, w, h);
   g.beginPath(); g.rect(0, 0, w, h); g.clip();
-  g.translate(-left, 0);
-  art(g, full, h);
+  g.translate(-left, (h - tall) * 0.55);
+  art(g, full, tall);
   g.restore();
   return true;
 }

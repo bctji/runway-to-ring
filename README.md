@@ -14,10 +14,11 @@ a simulation of any real vehicle and is fit for nothing but a look.
 ## Open it
 
 Build it (below) and open `flight/orbit/build-web/index.html`. It runs from `file://` and fetches
-nothing. It opens on a title with three ways in: **watch it flown** (0: the tour), **take the controls**
-(Space: the line at the top left then says what to do next, a step at a time, until you are flying), or
-**start somewhere else** (`\`, START AT: twelve places, the runway, the Ring, the mountains and the sea). Add
-`?scene=hover` to the address to begin at one of them ("Start points", below), `?at=775` for any number of
+nothing. It opens on a title with three ways in: **the log** (Enter: the first job at once, and once that is done the
+book of them all; "The log, and nerve", below), **free flight** (`\`: twelve places to begin: the runway, the Ring, the
+mountains and the sea), or **the tour** (0: the whole loop flown by the crew and told). Space takes the controls where the craft stands:
+the line at the top left then says what to do next, a step at a time, until you are flying. Add
+`?scene=hover` to the address to begin at one of the places ("Start points", below), `?job=first-light` at a job, `?at=775` for any number of
 seconds into the crew's flight, or `?bare` to go without the title.
 
 Left alone, the crew holds the brakes for 20 s, then flies the whole ascent: 12½ minutes to orbit. Time
@@ -50,7 +51,7 @@ can be run faster (`.` or TIME +), or **TO ORBIT** skips ahead. Take the control
 | 8 | | the flight director: shown while you fly, while the crew flies too, off |
 | 9 | | graphics: auto, low, medium, high, ultra (also GFX) |
 | drag, wheel | | look round the craft, zoom |
-| \\ | | START AT: twelve places to begin; then its key, a click, or the arrows and Enter; C there: the challenges |
+| \\ | | THE LOG: the jobs; C there turns the page, to free flight's twelve places to begin and to the challenges; then its key, a click, or the arrows and Enter |
 | [ | | the last landing or docking again, from outside (REPLAY) |
 | ] | | the view alone: every panel put away, and the gates drawn in the air (CLEAR VIEW); again, Esc or a click on the view brings them back |
 | / | | STICKS: every stick, throttle, pedal and game pad connected, moving as you move it, and what does what |
@@ -113,7 +114,7 @@ The core is one program in parts, each with its own header, readouts and tests: 
 (the flight, the crew to orbit, the approach), `return.cpp` (the flight home), `dock.cpp` (docking and
 contact with the Ring), `deck.cpp` (the flight deck, and the craft as a jet), `fd.cpp` (the flight
 director), `wind.cpp` (the wind), `ring_air.cpp` (the open Ring's air), `ring_wind.cpp` (a wind over its floor),
-`autoland.cpp` (the autoland), `tv.cpp` (thrust vectoring), `show.cpp` (its display), `guard.cpp` (the guard against flying into the ground), `craft.cpp` (what the craft's drawing asks), `boom.cpp` (the sound barrier), `sea.cpp` (the Gulf's water), `walk.cpp` (a person inside the
+`autoland.cpp` (the autoland), `tv.cpp` (thrust vectoring), `show.cpp` (its display), `guard.cpp` (the guard against flying into the ground), `nerve.cpp` (what flying near and fast is worth), `job.cpp` (what a flight is asked to do), `craft.cpp` (what the craft's drawing asks), `boom.cpp` (the sound barrier), `sea.cpp` (the Gulf's water), `walk.cpp` (a person inside the
 Ring), `scene.cpp` (the start points), `skyline.cpp` and `range.cpp` (what stands on the Earth); `internal.h` is what they share. The
 page is the same: `web/src/main.js` flies and draws, and each further part is a module of its own
 (`web/src/features.js` lists them and says what each may do). The Ring's shape is one set of numbers,
@@ -139,13 +140,14 @@ and leaves out what is this Earth's own, the towers, the trees and the Ring, unt
 | `orbit` | the crew's own orbit 40 s after its engine stops, the Ring 25.0 km ahead | the crew | P docks, C lands on the deck |
 | `port` | 300 m off the hub's port, lined up and turning with it | you, in the hold on the port | I and K |
 | `approach` | in the open Ring at the autoland's fix, 200 m up on the glide path to pad 2 and 80 m/s down it, the gear down, 3.95 t in the tank | the autoland, which lands it 87 s on | nothing: watch it down; Space takes it, on the display's cues |
-| `hover` | 20 m over pad 2, still, on the swivelled drive | you, in the deck hold, the lever in its middle | = and −; W S A D; C lands it |
+| `hover` | 20 m over pad 2, still, on the swivelled drive; no card of its own | you, in the deck hold, the lever in its middle | = and −; W S A D; C lands it |
 | `deck` | on pad 2, the drive idle, the brakes on | you, in the deck hold | 7 takes off |
 | `entry` | 115.4 km up at 7,542 m/s, 11,015 km from the runway, 13 s before the air begins to glow | the crew | time faster; Space |
 | `final` | 14.9 km from 17C and in line, level at 752 m, the gear down, 900 m short of the glide path's start | you | the magenta gates; R: the crew lands it |
 | `range` | in the mouth of the Range's broad valley, 200 m over its river, flying in at 200 m/s, half a tank; mid-morning there | you | up the valley, and through |
 | `glide` | 12 km from 17C and in line, 2,700 m up at 122 m/s, the gear up and nothing in the tank | you | a challenge's (below), with no card of its own: it glides 5.7 m for each it sinks |
 | `gulf` | 50 m over the Gulf at 200 m/s, 8 km from the platform and flying at it, the Sun 10° up behind it | you | down to ten metres; under its decks; Shift-T sends the great wave ("The Gulf", below) |
+| `streets` | 84 m over the east side of Dallas at 160 m/s, 1 km from its middle and at the town's edge, under the roofs and in line with a street, 12 t in the tank: thrust 1.7 times the weight | you | hands off it goes through four gaps, the narrowest 43 m from wall to wall; then come round again |
 
 **How they are made.** The edge of space and the orbit are the crew's own climb, stopped: flown on from the edge, the
 crew ends in the orbit's state to the last bit. The rest are set: the clock, the place, the velocity, the attitude
@@ -177,9 +179,65 @@ it runs dry on the way up, so the page says so instead (TO ORBIT).
 craft's own skin (`craft-shape.js`) and the Ring's own sizes put through a small camera and painted far to near, over
 painted skies.
 
+### The log, and nerve
+
+What there is to do. The guard ("The guard", below) will not let the craft be flown into anything, so nobody can lose their life here, and what is
+at stake is **nerve**: how near, how fast, how long, by the pilot's own hand. The core sees all of it at every step and keeps the score; the page
+shows it beside the craft, where the pilot is looking, and nowhere else.
+
+**Nerve** (`core/nerve.cpp`, `orbit_nerve.h`) runs while the craft goes past something solid within 40 m at more than 60 m/s: 400 points a second at
+5 m and 200 m/s, falling with the square of the distance, up to two and a half times that for going faster, half as much again on a wing's edge, twice
+on its back. One gets used to anything: three seconds after the last act it begins to run dry. **An act** wakes it again. There are fifteen, and each is
+called by its name and its size: threaded between two walls no more than 105 m apart (and threaded on edge), shaved a wall and rooftop
+(within 20 m), the brink (at something with less than 2 s left, and away by hand), on its shadow (under 18 m for two seconds), on its back, a low roll, a loop with its foot
+under 300 m, the way turned about low and hard, a double bang under 300 m, right through a downtown under its roofs, a tail slide, standing still in the air
+beside something, and under something that stands on legs, as the platform in the Gulf does. **The chain** is acts one after another, and is worth its points times the number of different acts in it. Another
+wall, roof or gap is as good as new; the same one again is worth half, then a third, and so is a second loop. It melts 6 s after the last
+act, three times as slowly near something solid or in a pull of over 4 g low down, and is banked when it has. **The guard breaks it**: taken by the guard the craft
+lives and the chain is gone, and what was banked stays. With the guard switched off everything counts twice, and the ground is real. A crew's
+flight earns nothing, and with nerve off, which is how the core starts, nothing of it is in the flight or its hash.
+
+**Who has flown can be told from it** (`game.test.mjs`), in ninety seconds from the street's start: over the roofs, 0; careful, high in the street, 775; hands off, 9,645, three different acts; straight round
+and in at the next street 90 m up, 23,928, six of them; the same ten metres lower, 25,128 beside the craft, and then the guard had it.
+
+From the tests (`test/test_nerve.cpp`, 10): hands off through the street, four gaps told as 55.2, 43.4, 59.3 and 43.0 m wide where the towers' own table says the same to
+0.1 m, and 9,645 points banked, 19,323 without the guard; the same four gaps a second time worth 670 where they were 1,350; ten made-up children who pull
+at everything for a hundred seconds each: 26 acts, 9 saves, and never a score that is not whole.
+
+**The log** is a book of jobs, any of them in any order: `\`, or `?job=<id>` in the address. Each is a page with what the dispatcher says, what has to be done and two things
+one may do, for one, two or three marks: done, done well, done beautifully. The best marks, time and nerve of each are kept in the browser. A job is **data**
+(`web/data/jobs.json`): its words, its keys, and rows of numbers that the page hands the core. The core knows only what can be asked (`core/job.cpp`, `orbit_job.h`: twenty-one askings,
+from passing a place or going through an upright frame to nerve banked, Mach, a docking, a landing, held beside a place, once round the wheel, over the great wave, never high, a time not to go over, or flown by hand all the way), watches each at every step, and says when it is
+over, how well, and what lost it. Row and words are checked as the page starts, and one that asks for what there is not stops it with the row's name.
+
+| `?job=` | what to do | for the marks | a made-up pilot, who sees only what is on the screen |
+|---|---|---|---|
+| `first-light` | off 17C at dawn, out over the towers and through Mach 1 | between two of the towers; Mach 1 under 300 m | done well, 1:43 |
+| `between-appointments` | past the fortieth floor of Dallas's tallest tower on three sides, each a frame 80 m wide beside its wall, drawn in the sky with the way through, in four minutes | between two walls on a wing's edge; 12,000 of nerve | done, 2:47 |
+| `the-milk-run` | a crate for a hut under the glacier: up the Range's valley, through its gorge, over the lake, past the door at 165 m/s or less, and never far over the ground | 6,000 of nerve on the way; within three minutes | done beautifully, 2:57, low along the river at 235 m/s, 6,600 |
+| `house-call` | a doctor from 17C to the hub in one go, never over three g; the crew may fly any of it, and time runs faster at a key | all of it within 25 minutes; all of it by hand | done, 30:06, by the crew alone |
+| `knock-gently` | from 300 m off, dock by hand | at 0.12 m/s or less; within 4½ minutes | done beautifully, 4:05, 0.09 m/s |
+| `the-quiet-one` | the tank dry 12 km from 17C at 2,700 m: land it, by hand | at 1.5 m/s or less; 300 to 600 m down it and on the line | done well, 2:32: 348 m, 0.4 m/s, 7 m off the line |
+
+A job begins with its name over the place it begins at, and the keys it is flown by, for four seconds, and the hands are the pilot's from the first. One line says what to do next, and a mark
+stands in the sky on it. With the last of it done its clock stops, and it is not over in the middle of something: it waits for the chain in the air to end, and in a town for the craft to be out of it, a minute at the most. **Again** is one key at any moment (Backspace), at the start of the job with no words between. At its end the core stands still while one
+reads a sentence, the marks and the measures, and the best three moments are seen again behind them from cameras the flight was not flown by
+(`game-reel.js`, from the same tape as "The last landing again"); Enter is again.
+
+**The radio** (`game-radio.js`) is the wheel's dispatcher, in words at the foot of the picture: one line for a thing done, for the time running out, now and then for the guard's work, and a last one at the end, by the
+mark. One at a time, none talked over in its first second and a half, none twice in a flight. The words are the job's own, in `jobs.json`; what a pilot has to know is never only in them.
+
+**Dallas from twenty metres** (`earth-town.js`). The towers' boxes, which are solid, have walls built four ways (punched windows, bands of glass, piers, a wall all of glass), glass that throws back the sky or the town across the street, and behind it a
+room worked out from the eye's ray, some of them lit. Between them lie streets the globe knows nothing of: kerbs, crossings, car parks, trees, cars that stand and cars that go. Every point asks the town's own boxes whether one stands in the Sun's way, so the light comes down the streets as it
+should at any hour. Nothing is loaded. At medium, in software, the street costs 14 % more a frame than the plain boxes did (529 to 549 ms against 464 to 478, 960 by 450); at low the walls are plainer and there are no streets.
+
+What is where: `game-view.js` nerve beside the craft, `game-sound.js` its voice, `game-log.js` a job flown, `game-log-page.js` the book, `game-jobs.js` and
+`game-nerve.js` what of it needs no browser. `game.test.mjs` flies them all with made-up pilots; `game-page.test.mjs` goes from the title into the first by real keys on
+the built page. `node web/tools/game-shots.mjs --only chain,saved,banked,ending` takes stills of it as it is played.
+
 ### Challenges
 
-Five things to fly by hand against a mark, each on a start point: CHALLENGES, or `C` in the START AT menu, or
+Five things to fly by hand against a mark, each on a start point: CHALLENGES, or `C` twice in the log, or
 `?challenge=<name>` in the address. A judge (`challenges.js`) reads the flight and changes nothing in it, says how it goes,
 and when it is over what it was worth, part by part, out of 1,000: gold from 900, silver from 700, bronze from 450. The best
 of each is kept in the browser. Starting again is another go; a crew given the craft ends it. The marks were chosen, then
@@ -208,7 +266,7 @@ not see it.
 ### The page's front
 
 A person who has never seen this should know within ten seconds what it is, and have three good things to press. The
-title is there before the core has loaded: the name, two sentences (33 words; 42 with the names of the three ways),
+title is there before the core has loaded: the name, two sentences (35 words; 43 with the names of the three ways),
 the three ways each with its key, and what happens if none is taken. Behind it is the first shot ("The first shot", under
 Graphics). A way chosen while the page still loads is taken once
 it has. Any key that does something puts the title away as it does it, and so does the crew when it lets the

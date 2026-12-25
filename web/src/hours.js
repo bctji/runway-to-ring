@@ -23,6 +23,7 @@ export const HOURS = {
   aerobatics: '2026-11-12T20:12Z',   // an hour before Dallas's sunset, and the same for the ways home to the runway
   final: '2026-11-12T20:12Z',
   glide: '2026-11-12T20:12Z',
+  streets: '2026-11-12T19:45Z',      // 16:30 there: the Sun ten degrees up at the far end of the street, a little to the left of it, and its light still down between the walls
   range: '2026-11-12T15:40Z',        // the Range's own morning: the Sun two hours up behind the right shoulder, its light raking the walls and the night still in the gorge
 };
 export const hourOf = (name) => parseDate(HOURS[name] ?? CORE);

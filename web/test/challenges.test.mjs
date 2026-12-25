@@ -251,6 +251,7 @@ test('on the page: chosen from the menu, flown, scored on a card, the best kept 
     await p.keyboard.press('\\');
     await until(() => document.querySelector('#scenes').classList.contains('shown'));
     await p.keyboard.press('c');
+    await p.keyboard.press('c');
     assert.deepEqual(await p.$$eval('#scenes .cards:not([hidden]) .card b', (b) => b.map((x) => x.textContent)), CHALLENGES.map((c) => c.name));
     assert.ok((await p.$$eval('#scenes .best', (b) => b.map((x) => x.textContent))).every((t) => t === 'not flown yet'));
     const keyOf = (id) => String(CHALLENGES.findIndex((c) => c.id === id) + 1);

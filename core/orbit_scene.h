@@ -22,6 +22,7 @@ enum {
     OC_SCENE_GLIDE = 10,      /* in line with 17C, high, the tank dry: a glide, and one try */
     OC_SCENE_RANGE = 11,      /* in the mouth of the Range's broad valley (orbit_range.h), low over its river, flying in */
     OC_SCENE_GULF = 12,       /* low over the Gulf in late light, the platform ahead */
+    OC_SCENE_STREETS = 13,    /* low over the edge of Dallas, in line with a street between its towers */
     OC_SCENE_COUNT
 };
 int oc_scene(int scene);   /* 1 when the craft is there; 0, and nothing changed, for a scene there is not (yet) */
