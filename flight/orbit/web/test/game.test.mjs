@@ -112,7 +112,7 @@ test('jobs.json is whole, its words are few, and a job that asks for what there 
     for (const k of keys) assert.ok(HELP.some((w) => w.split(/[ ,·]+/).includes(k)), `${j.name}: ${k} is on no page of the help`);
     assert.ok(j.touch === null || /^[A-Z].*[.]$/.test(j.touch), j.name);
     // the dispatcher's words: a sentence or two, short enough for a glance, and none said for two things
-    const heard = [...j.asks.map((q) => q.said).filter(Boolean), ...j.asks.map((q) => q.missed).filter(Boolean), ...(j.count || []), ...(j.left || []).map((x) => x[1]), ...(j.after || []).map((x) => x[1]), ...j.done, ...(j.gone ? [j.gone] : []), ...(j.firstLap ? [j.firstLap] : [])];
+    const heard = [...j.asks.map((q) => q.said).filter(Boolean), ...j.asks.map((q) => q.missed).filter(Boolean), ...(j.count || []), ...(j.left || []).map((x) => x[1]), ...(j.after || []).map((x) => x[1]), ...j.done, ...(j.gone ? [j.gone] : []), ...(j.firstLap ? [j.firstLap] : []), ...(j.goneWith ? [j.goneWith.replace('%', 'Seven')] : [])];
     for (const w of heard) assert.ok(w.length <= 92 && /^[A-Z].*[.!?]$/.test(w), `${j.name}: "${w}"`);
     assert.equal(new Set(heard).size, heard.length, j.name);
   }
@@ -203,6 +203,10 @@ test('with all aboard the eye goes round to the wave: shoreward of the craft and
   assert.ok(dot(sub(e.eye, P), level) > 30 * len(level) && dot(sub(e.target, P), level) < -100 * len(level), 'the eye toward the shore, and what it looks at out to sea');
   assert.ok(Math.abs(dot(sub(e.eye, P), up) - WAVE_EYE.over) < 0.05 && len(sub(e.eye, P)) > 45, 'a little over the craft, and outside the deck\'s quarters, which are 26 m to a side');
   assert.ok(seen(e, P).off < 30, `the craft ${seen(e, P).off.toFixed(0)} degrees from the middle of a picture that is 80 wide`);
+  // its look at a craft in the deck's middle goes clear of the quarters, which stand 29 to 43 m shoreward of that middle, 26 m to a side and 10 over the deck: by 8 m at the least
+  const side = [level[1] * up[2] - level[2] * up[1], level[2] * up[0] - level[0] * up[2], level[0] * up[1] - level[1] * up[0]].map((x) => x / len(level)), near = [];
+  for (let k = 0; k <= 1; k += 0.02) { const at = sub(e.eye, P).map((x, i) => x * k), a = dot(at, level) / len(level), b = Math.abs(dot(at, side)); near.push(Math.hypot(a < 29 ? 29 - a : a > 43 ? a - 43 : 0, Math.max(0, b - 26))); }
+  assert.ok(Math.min(...near) > 8, `${Math.min(...near).toFixed(1)} m from the quarters' wall`);
   // the craft 70 m up since, a late lift-off: the eye has stayed 11 m under it, the crest (110 m, 250 m out) stands over the eye, and both are in a picture 50 degrees high
   const high = P.map((x, i) => x + up[i] * 70), under = waveEyeOf(high, up, shore, { climbed: 70 });
   assert.ok(Math.abs(dot(sub(high, under.eye), up) - (WAVE_EYE.under * 70 - WAVE_EYE.over)) < 0.05);
@@ -272,7 +276,7 @@ test('the first job\'s line says what is to be done now: to take off on the grou
   assert.match(lineOf(t20, j1, r1, { touch: true }), /^HOVER, a kilometre before the platform/);
   assert.match(lineOf(t20, j1, r1, { touch: true, hover: true }), /^THR down onto the deck/);
   assert.match(lineOf(t20, j1, r1, { touch: true, hover: true, own: true, stand: { is: 'left', far: 500, off: -150 } }), /^The deck is behind you: turn the nose round$/);
-  assert.match(lineOf(t20, j1, r1, { touch: true, far: 300 }), /^Too near now to stop by it: RESTART begins again/);
+  assert.match(lineOf(t20, j1, r1, { touch: true, far: 300 }), /^Too near to stop by it: RESTART$/);
   assert.throws(() => rowOf({ must: 0, ask: 'up', over: 5, line: 'up', thumb: 'hold S', words: 'up' }, 'x'), /thumb/);
   assert.throws(() => rowOf({ must: 0, ask: 'mach', mach: 1, line: 'fast', air: 'faster', words: 'fast' }, 'x'), /air/);
 });
@@ -298,8 +302,14 @@ test('the line of a thing to do on the hover: when to ask for it and when it is 
   assert.match(at('over'), /^− down onto the deck$/);
   assert.match(lineOf(job, j, rows, { hover: true }), /^− down onto the deck$/, 'on its wheels, until they come');
   assert.match(lineOf(job, j, rows, { hover: true, stand: { is: 'short', far: 500, off: 0 }, coming: 2 }), /^Stand still · 0 of 9 aboard$/);
-  assert.match(lineOf(job, { ...j, next: 2, stage: 1 }, { ...rows, stands0: 1 }, { hover: true }), /^= up, and over the wave$/);
+  assert.match(lineOf(job, { ...j, next: 2, stage: 1 }, { ...rows, stands0: 1 }, { hover: true }), /^= up, and over the wave: 120 m over the deck is enough$/);
+  assert.match(lineOf(job, { ...j, next: 2, stage: 1 }, { ...rows, stands0: 1 }, { hover: true, above: 119 }), /^= up/);
+  assert.match(lineOf(job, { ...j, next: 2, stage: 1 }, { ...rows, stands0: 1 }, { hover: true, above: 121, touch: true }), /^High enough: here it comes$/);
+  assert.match(lineOf(job, { ...j, next: 2, stage: 1 }, { ...rows, stands0: 1 }, { hover: true, touch: true }), /^THR up: 120 m over the deck is enough$/);
   for (const is of Object.keys(STAND_LINES)) assert.ok(lineOf(job, j, rows, { hover: true, own: true, stand: { is, far: 500, off: -150 }, eta: 100 }).length <= 72, is);
+  // on a phone held on its side a row of the line has room for some 66 letters: every line of this job for a thumb stands in one, with the wave's time after it
+  const thumbs = [...Object.values(STAND_LINES).map((l) => l[1].replace('%', 'the deck')), ...job.asks.flatMap((q) => [q.thumb, q.hoverThumb, q.closeThumb, q.enoughLine, q.doing && `${q.doing} · 0 of 9 aboard`]).filter(Boolean)];
+  for (const w of thumbs) assert.ok(`${w} · the wave in 0:00`.length <= 64, `${w}: ${`${w} · the wave in 0:00`.length}`);
   // every one of them for a thumb too, with no key named in it; and with keys, each names the one key to hold, or says hands off
   for (const [is, [keys, thumb]] of Object.entries(STAND_LINES)) {
     assert.ok(!namesKey(thumb.replace('%', 'the deck')), `${is}: ${thumb}`);
@@ -327,7 +337,13 @@ test('to a stand over a place: what is to be done next goes by the ring on the g
   assert.equal(is([0, 500, 40], { spotN: 460, forward: 35 }), 'on');
   assert.equal(is([0, 500, 40], { near: 1 }), 'blocked');
   assert.equal(is([0, 8, 40]), 'over');
-  assert.equal(is([0, 8, 40], { forward: 6 }), 'on', 'over it, and not standing yet');
+  assert.equal(is([0, 6, 40], { forward: 6 }), 'on', 'over it, and not standing yet');
+  // the craft stands a little off its ring: where the ring is on the place the craft is over it, and never waits between the two
+  assert.ok(STAND.over > STAND.on + 1);
+  assert.equal(is([0, STAND.on + 1, 40], { spotN: 1.5 }), 'over');
+  // over it, and something solid has stopped it going down, as the quarters' wall does a tail: not "down" for ever, but the key toward the place's middle
+  assert.equal(is([0, 6, 40], { near: 1 }), 'short');
+  assert.equal(is([-6, 0, 40], { near: 1 }), 'leftward');
   assert.equal(is([60, 60, 40]), 'short', 'close by, the nose is left alone, and the ring\'s keys say the way');
   // the foot: the page's turns toward the place, slower as it comes onto it, and lets the pedals be within half a degree; the pilot's has them from its first touch
   const m = {};
@@ -347,20 +363,20 @@ test('to a stand over a place: what is to be done next goes by the ring on the g
 });
 
 test('on the way to a stand the eye is lifted until the ring on the ground is seen before the craft; and what is seen again of a craft that stood in the air is not its underside', () => {
-  // the chase's eye 40 m behind a craft 90 m up and 8 over it, the nose north; the ring 200 m ahead on the water, as at 40 m/s
-  const P = [0, 0, 90], up = [0, 0, 1], base = { eye: [0, -40, 98], target: [0, 0, 92], up }, spot = [0, 200, 0], seen = standEyeOf(base, P, up, spot);
+  // the chase's eye as the page has it over a craft that hovers 90 m up, the nose north: 70 m from it and 0.3 rad over the level; the ring 200 m ahead on the water, as at 40 m/s
+  const P = [0, 0, 90], up = [0, 0, 1], base = { eye: [0, -67, 111], target: [0, 0, 87], up }, spot = [0, 200, 0], seen = standEyeOf(base, P, up, spot);
   // where a place stands in the picture, degrees right of its middle and over it
   const on = (cam, at) => { const f = unit(sub(cam.target, cam.eye)), r = unit(cross(f, cam.up)), u = cross(r, f), v = sub(at, cam.eye), z = dot(v, f); return [Math.atan2(dot(v, r), z) * 180 / Math.PI, Math.atan2(dot(v, u), z) * 180 / Math.PI]; };
   const hull = [[0, 18, 90], [0, 9, 90], P, [0, -9, 89], [0, -18, 88]], apart = (cam, at) => Math.min(...hull.map((b) => Math.hypot(on(cam, at)[0] - on(cam, b)[0], on(cam, at)[1] - on(cam, b)[1])));
-  // from the chase the ring is behind the craft's tail in the picture, within two degrees of it
-  assert.ok(apart(base, spot) < 2.5, `the chase: ${apart(base, spot).toFixed(1)} degrees from the hull`);
-  // lifted and to a side it is clear of the hull, and both are in the picture: at 40 m/s, slower, close to a stand, standing, and over a deck 40 m up
-  for (const ring of [spot, [0, 100, 0], [0, 30, 0], [0, 0, 0], [0, 0, 40], [0, 60, 40]]) {
-    const cam = standEyeOf(base, P, up, ring);
-    assert.ok(apart(cam, ring) > 6, `the ring at ${ring}: ${apart(cam, ring).toFixed(1)} degrees from the hull`);
-    for (const at of [ring, ...hull]) assert.ok(Math.abs(on(cam, at)[0]) < 30 && Math.abs(on(cam, at)[1]) < 24, `the ring at ${ring}: ${at} stands at ${on(cam, at).map((v) => v.toFixed(0))} degrees`);
-  }
-  assert.ok(seen.eye[2] > 110 && Math.hypot(seen.eye[0], seen.eye[1]) > 30 && Math.abs(seen.eye[0]) > 20, `${seen.eye}`);
+  // from the chase the ring is behind the craft's tail in the picture; lifted, it is over the nose and clear of it, and the craft and the ring are both in the picture
+  assert.ok(apart(base, spot) < 2.5 && on(base, spot)[1] < on(base, hull[0])[1], `the chase: ${apart(base, spot).toFixed(1)} degrees from the hull`);
+  assert.ok(apart(seen, spot) > 4 && on(seen, spot)[1] > on(seen, hull[0])[1], `lifted: ${apart(seen, spot).toFixed(1)} degrees from the hull`);
+  for (const at of [spot, ...hull]) assert.ok(Math.abs(on(seen, at)[0]) < 1 && Math.abs(on(seen, at)[1]) < 26, `${at} stands at ${on(seen, at).map((v) => v.toFixed(0))} degrees`);
+  // straight behind still, so that forward is up the picture; higher, and further off
+  assert.ok(seen.eye[2] > 140 && Math.abs(seen.eye[0]) < 1e-9 && seen.eye[1] < -60, `${seen.eye}`);
+  // and standing over a deck 40 m up the ring is under the tail, where it is seen past the plumes
+  const down = standEyeOf(base, P, up, [0, 0, 40]);
+  assert.ok(on(down, [0, 0, 40])[1] < on(down, hull[4])[1] - 5 && on(down, [0, 0, 40])[1] > -24, `${on(down, [0, 0, 40])}`);
   assert.deepEqual(standEyeOf(base, P, up, spot, 0).eye.map((v) => Math.round(v * 1e6) / 1e6), base.eye);
   assert.ok(STAND_EYE.turns > 0.5 && STAND_EYE.turns < 3);
   // the tape of a craft that stands still 90 m up, nose north; and of one that goes by at 150 m/s
@@ -624,7 +640,7 @@ export async function flyJob(c, job, hand, most = job.minutes > 6 ? 2400 : 600) 
   news.look(c.nerve, c.calls);
   // the line as the page has it (game-log.js, line), and the page's foot on the pedals on the way to a stand over a place (steer)
   const foot = {}, standing = () => { const q = job.asks[Math.round(c.job.next) - 1]; return q && q.at && q.hover ? standOf(q.at, c.hover, [c.s.siteE, c.s.siteN, c.s.siteU]) : null; };
-  const lineNow = () => { const q = job.asks[Math.round(c.job.next) - 1]; return lineOf(job, c.job, c.rows, { coming: c.rig.coming, hover: c.hover.on > 0.5 && (Math.round(c.hover.phase) === HOVER.hold || Math.round(c.hover.phase) === HOVER.down), stand: standing(), own: Boolean(foot.own), ...(q && q.close ? placeFrom(q.at, c.s) : {}) }); };
+  const lineNow = () => { const q = job.asks[Math.round(c.job.next) - 1]; return lineOf(job, c.job, c.rows, { above: q && q.enough ? (c.rig.gone > 0.5 ? Infinity : c.rig.above) : 0, coming: c.rig.coming, hover: c.hover.on > 0.5 && (Math.round(c.hover.phase) === HOVER.hold || Math.round(c.hover.phase) === HOVER.down), stand: standing(), own: Boolean(foot.own), ...(q && q.close ? placeFrom(q.at, c.s) : {}) }); };
   while (Math.round(c.job.now) === JOB.on && c.s.t - t0 < most) {
     hand({ c, s: c.s, h, m, dock: c.dock, deck: c.deck, job: c.job, stands: job.asks.map((_, i) => c.rows[`stands${i}`]), line: lineNow() });
     c.controls({ ...h, yaw: noseHand(standing(), h.yaw || 0, foot) });
@@ -720,7 +736,8 @@ test('Stones is fair to a slow hand: whole keys by the line alone, looked at two
 // Somebody who has not flown it: the hover asked for where the line says, or sooner or later than that; then the keys held by the ring on the deck, coarse and late; − down;
 // and = when all are in, a second and a half after the dispatcher has said so. up: s before the crest at which the lever goes up, if that is later.
 const stranger = ({ at = 1000, lag = 0.4, looks = 0.5, up = 1e9 } = {}) => ({ c, s, h, m }) => {
-  const H = c.hover, r = c.rig, toShore = 320 * D, e = -(r.along * Math.sin(toShore) + r.aside * Math.cos(toShore)), n = -(r.along * Math.cos(toShore) - r.aside * Math.sin(toShore)), far = Math.hypot(e, n);
+  // (to the job's mark, which stands 6 m seaward of the deck's middle: a craft set down 10 m shoreward of that middle with its tail to the quarters is stopped 12 m up by their wall)
+  const H = c.hover, r = c.rig, toShore = 320 * D, along = r.along + 6, e = -(along * Math.sin(toShore) + r.aside * Math.cos(toShore)), n = -(along * Math.cos(toShore) - r.aside * Math.sin(toShore)), far = Math.hypot(e, n);
   m.ship = Math.min(m.ship ?? 1e9, Math.hypot(r.along + RIG.along - c.ship.along, r.aside - c.ship.aside));   // level, m, to the ship's middle
   if (!m.hover) {
     player(s, h, m, { at: [s.siteE + e, s.siteN + n, 50], speed: 200 });
@@ -750,27 +767,33 @@ test('Twenty Seconds by somebody who has not flown it: a coarse hand, late, the 
 
 // One who knows nothing but the line: flies on as the job begins, hands off; asks for the hover when the mark's distance is under what the line says (or twice that, or
 // less), and from then on holds the key the line names for as long as it names it, whole, looked at every `looks` s and done `lag` s later.
-const byTheLine = ({ at = 1000, lag = 0.4, looks = 0.5 } = {}) => ({ c, s, h, m, line }) => {
+const byTheLine = ({ at = 1000, lag = 0.4, looks = 0.5, lean = 0 } = {}) => ({ c, s, h, m, line }) => {
   const q = jobOf('twenty-seconds').asks[0], far = Math.hypot(q.at[0] - s.siteE, q.at[1] - s.siteN, q.at[2] - s.siteU), H = c.hover;
   const looked = lineHand(line, s, h, m, { lag, looks, hover: H.on > 0.5 });
+  if (!m.asks && far < at + 500 && !(H.on > 0.5)) h.roll = lean;   // a hand that leans a little on the stick as it comes: the hover turns the way the craft banks, and stands on the other side of the platform
   if (looked && !m.asks && /^6 to hover/.test(line) && far < at) m.asks = s.t + lag;
-  if (m.asks > 0 && s.t >= m.asks - 1e-6) { m.asks = -1; m.asked = far; c.controls(h); assert.equal(c.m._oc_hover(1), 1, 'the hover'); c.read(); }
+  if (m.asks > 0 && s.t >= m.asks - 1e-6) { m.asks = -1; m.asked = far; h.roll = 0; c.controls(h); assert.equal(c.m._oc_hover(1), 1, 'the hover'); c.read(); }
   if (!m.held && Math.round(H.phase) === HOVER.hold) { m.held = c.job.t; m.stood = Math.hypot(c.rig.along, c.rig.aside); }
-  if (!m.down && c.rig.onDeck > 0.5) m.down = c.job.t;
+  if (!m.down && c.rig.onDeck > 0.5) { m.down = c.job.t; m.at = [c.rig.along, c.rig.aside]; }
   if (!m.in && c.rows.stands0 > 0) { m.in = c.job.t; m.inEta = c.sea.waveEta; }
   m.words = (m.words || new Set()).add(line.split(' · ')[0]);
+  if ((m.seq ??= []).at(-1) !== line.split(' · ')[0]) m.seq.push(line.split(' · ')[0]);
 };
 
 test('Twenty Seconds by one who knows nothing but the line, late and coarse, from the job\'s own start: all nine aboard well before the crest in every try, and never told that the deck is behind', { skip: noCore }, async (t) => {
   const job = jobOf('twenty-seconds');
-  for (const [at, lag, looks] of [[1000, 0.4, 0.5], [1000, 0.8, 1], [2000, 0.4, 0.5], [2000, 0.8, 1], [1500, 0.8, 1], [700, 0.4, 0.5]]) {
-    const c = await core(), m = {}, r = await flyJob(c, job, (x) => { byTheLine({ at, lag, looks })(x); Object.assign(m, x.m); });
-    t.diagnostic(`6 at ${at} m, ${lag} s late, every ${looks} s: ${saidOf(job, r.j)}; asked for ${m.asked.toFixed(0)} m out; holding after ${m.held.toFixed(0)} s, ${m.stood.toFixed(0)} m off; on the deck after ${m.down.toFixed(0)} s; all in after ${m.in.toFixed(0)} s, ${m.inEta.toFixed(0)} s before the crest, which went ${r.got[1].toFixed(0)} m under; saved ${r.saved}`);
+  // late and coarse; and at once and fine, which stops nearest the edge of what counts as over the deck; and leaning, which stands seaward of the platform and comes in with the nose to the quarters
+  for (const [at, lag, looks, lean = 0] of [[1000, 0.4, 0.5], [1000, 0.8, 1], [2000, 0.4, 0.5], [2000, 0.8, 1], [1500, 0.8, 1], [700, 0.4, 0.5], [1000, 0, 0.1], [800, 0, 0.1], [1000, 0, 0.1, -0.3], [1000, 0.4, 0.5, -0.3], [1800, 0.4, 0.5, -0.3]]) {
+    const c = await core(), m = {}, r = await flyJob(c, job, (x) => { byTheLine({ at, lag, looks, lean })(x); Object.assign(m, x.m); });
+    assert.ok(m.down > 0, `6 at ${at} m, ${lag} s late${lean ? ', leaning' : ''}: never on the deck; ${[...m.words].slice(-3).join(' | ')}`);
+    t.diagnostic(`6 at ${at} m, ${lag} s late, every ${looks} s${lean ? ', leaning' : ''}: ${saidOf(job, r.j)}; asked for ${m.asked.toFixed(0)} m out; holding after ${m.held.toFixed(0)} s, ${m.stood.toFixed(0)} m off; on the deck after ${m.down.toFixed(0)} s, ${m.at[0].toFixed(0)} m shoreward of its middle; all in after ${m.in.toFixed(0)} s, ${m.inEta.toFixed(0)} s before the crest, which went ${r.got[1].toFixed(0)} m under; saved ${r.saved}`);
     assert.equal(r.now, JOB.done, `6 at ${at} m, ${lag} s late: ${saidOf(job, r.j)}`);
     assert.ok(m.inEta > 40, `6 at ${at} m, ${lag} s late: the last was in ${m.inEta.toFixed(1)} s before the crest`);
+    assert.ok(r.got[1] > 40 && r.got[1] < 140, `and the crest goes by where it is seen, ${r.got[1].toFixed(0)} m under one who stops going up when the line says it is enough`);
     assert.ok(r.mark >= 2 && r.saved === 0, `mark ${r.mark}, saved ${r.saved}`);
     assert.ok(![...m.words].some((w) => /behind you|to your (left|right)|Too near/.test(w)), [...m.words].join(' | '));
-    for (const w of ['6 to hover, a kilometre before the platform', 'Hands off: it stops by itself, and turns to the deck', 'W to the deck: let go when the ring is on it', '− down onto the deck', 'Stand still', '= up, and over the wave']) assert.ok(m.words.has(w), `${w}: ${[...m.words].join(' | ')}`);
+    assert.ok(!m.seq.slice(m.seq.indexOf('High enough: here it comes')).some((w) => /^= up/.test(w)), `high enough once, it is not asked to go up again as the deck goes: ${m.seq.slice(-4).join(' | ')}`);
+    for (const w of ['6 to hover, a kilometre before the platform', 'Hands off: it stops by itself, and turns to the deck', 'W to the deck: let go when the ring is on it', '− down onto the deck', 'Stand still', '= up, and over the wave: 120 m over the deck is enough', 'High enough: here it comes']) assert.ok(m.words.has(w), `${w}: ${[...m.words].join(' | ')}`);
   }
 });
 
@@ -793,6 +816,10 @@ test('Twenty Seconds is lost fairly: who hovers from the start is too late, and 
   const gone = await flyJob(c, { ...job, wave: wave - 4 }, stranger());
   assert.equal(gone.now, JOB.lost);
   assert.match(saidOf(job, gone.j), /^Too late/);
+  // and what the dispatcher says last is so: with some aboard, not that all nine are in the boat
+  assert.match(Radio.last(job, RADIO, { done: false, mark: 0, why: Math.round(gone.j.why), aboard: c.rig.aboard }), new RegExp(`^${['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'][c.rig.aboard]} with you, the rest riding over it in an orange boat`));
+  assert.match(Radio.last(job, RADIO, { done: false, mark: 0, why: 1, aboard: 0 }), /^All nine are dry/);
+  assert.match(Radio.last(job, RADIO, { done: false, mark: 0, why: 1 }), /^All nine are dry/);
   assert.ok(c.rig.aboard >= 5 && c.rig.aboard < 9 && c.rig.aboard + c.rig.boat === 9 && c.s.crashed === 0, `${c.rig.aboard} aboard, ${c.rig.boat} in the boat`);
 });
 

@@ -88,7 +88,9 @@ export function aside({ eye, target, up, fov }, aspect, share = 0.3) {
 // The eye that sees the great wave come, while the flight still goes on (game-log.js, with all aboard): so far shoreward of the craft, aside and above it, m; what it
 // looks at, so far out to sea, across the craft's line from the eye, and so much higher than the eye; of what the craft has climbed since, the share the eye stays under it, so that the water stands over the
 // eye while the craft goes up before it; and s to go round to it. Chosen, by looking: straight behind the craft the platform's quarters stood in the way.
-export const WAVE_EYE = { back: 44, aside: 44, over: 10, ahead: 150, across: 20, lift: 14, under: 0.3, turns: 2.4, rises: 3, risen: 0.5 };   // and from 3 s to half a second before the crest it comes up
+// And 44 m shoreward and 44 aside its look at the craft grazed their corner (3 m), and the wall stood in a third of the picture with the craft behind its edge: so further aside and higher,
+// and looking across the wave's way by thirty-six degrees, which shows the crest by its length.
+export const WAVE_EYE = { back: 34, aside: 56, over: 14, ahead: 110, across: 49, lift: 14, under: 0.3, turns: 2.4, rises: 3, risen: 0.5 };   // and from 3 s to half a second before the crest it comes up
 /** That eye: P the craft, up there, shore the level way to the shore, all in the site's axes; climbed: m the craft has risen since the eye went there; rise: 0 to 1, how
     far the eye has come up to the craft again, which it does as the crest arrives, for else that would have it. */
 export function waveEyeOf(P, up, shore, { climbed = 0, rise = 0 } = {}) {
@@ -106,17 +108,16 @@ export function stoneEyeOf(P, stone, up) {
   return { eye: add(P, add(scale(away, STONE_EYE.back), add(scale(side, STONE_EYE.aside), scale(over, STONE_EYE.over)))), target: stone, up: over };
 }
 
-// The eye on the way to a stand over a place on the hover (game-jobs.js, standOf): the chase's, taken round to a side of the craft, lifted and drawn back, and looking
-// at a point between the craft and the ring on the ground, where the craft would stand were the stick let go now. From behind the tail the craft itself covers that
-// ring, which is what one flies there by: 200 m ahead of it at 40 m/s and 90 m under; from higher behind it, its nose does; and under a craft that stands, from
-// anywhere behind, its whole length. From a side its length lies across the picture, and what is under it is seen. round, lifts: rad; back: times as far from the
-// craft; toward: of the way from the craft to the ring, where the eye looks, most: m from the craft at the most; turns: s to go there.
-export const STAND_EYE = { round: 0.7, lifts: 0.42, back: 1.5, toward: 0.33, most: 45, turns: 1.4 };
+// The eye on the way to a stand over a place on the hover (game-jobs.js, standOf): the chase's, lifted about the craft and drawn back, and looking at a point between
+// the craft and the ring on the ground, where the craft would stand were the stick let go now. From behind the tail the craft itself covers that ring, which is what
+// one flies there by, where it lies close before it; and the place it is flown to is wanted in the picture over the ring. Straight behind, so that forward is up the
+// picture (from a side the ring was clearer of the hull, and W went aslant). lifts: rad; back: times as far from the craft; toward: of the level way to the ring, what the
+// eye's aim moves by, most: m at the most; down: m lower; turns: s to go there.
+export const STAND_EYE = { lifts: 0.4, back: 1.3, toward: 0.45, most: 70, down: 6, turns: 1.4 };
 /** That eye: base the chase's { eye, target, up }; P the craft, up there, spot the ring's middle, all in the site's axes; u: 0 to 1, how far it has gone there. */
 export function standEyeOf(base, P, up, spot, u = 1) {
-  const from = sub(base.eye, P), c = Math.cos(STAND_EYE.round * u), n = Math.sin(STAND_EYE.round * u), back = add(add(scale(from, c), scale(cross(up, from), n)), scale(up, dot(up, from) * (1 - c)));
-  const axis = unit(cross(back, up)), a = STAND_EYE.lifts * u, k = 1 + (STAND_EYE.back - 1) * u;
+  const back = sub(base.eye, P), axis = unit(cross(back, up)), a = STAND_EYE.lifts * u, k = 1 + (STAND_EYE.back - 1) * u;
   const eye = add(P, scale(add(scale(back, Math.cos(a)), scale(cross(axis, back), Math.sin(a))), k));
-  const to = sub(spot, P), far = length(to), by = Math.min(STAND_EYE.most, STAND_EYE.toward * far) * u;
-  return { ...base, eye, target: add(base.target, far > 0 ? scale(to, by / far) : [0, 0, 0]) };
+  const to = sub(spot, P), level = sub(to, scale(up, dot(to, up))), far = length(level), by = Math.min(STAND_EYE.most, STAND_EYE.toward * far) * u;
+  return { ...base, eye, target: add(base.target, add(scale(far > 0 ? scale(level, 1 / far) : [0, 0, 0], by), scale(up, -STAND_EYE.down * u))) };
 }
