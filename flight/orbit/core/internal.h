@@ -150,6 +150,7 @@ struct Controls { double pitch, roll, yaw, throttle, tx, ty, tz; int gearDown; d
 #include "return_state.h"   // oc::ReturnState: return.cpp's own
 #include "fd_state.h"       // oc::FdState: fd.cpp's own
 #include "wind_state.h"     // oc::WindState: wind.cpp's own
+#include "storm_state.h"    // oc::StormState: storm.cpp's own
 #include "sea_state.h"      // oc::SeaState: sea.cpp's own
 #include "rig_state.h"      // oc::RigState: rig.cpp's own
 #include "ring_air_state.h" // oc::RingAirState: ring_air.cpp's own
@@ -196,6 +197,7 @@ struct State {
     DeckState deck;
     FdState fd;
     WindState wind;
+    StormState storm;
     SeaState sea;
     RigState rig;
     RingAirState ringAir;
@@ -344,6 +346,20 @@ void windReset(State& s);
 void windWriteOut(const State& s);
 void windHash(const State& s, unsigned& h);   // folds nothing in with the wind off, so the hash is what it was
 extern long long windCalls;
+
+// storm.cpp: the storm over the Gulf (orbit_storm.h), a place of this Earth. airMoves says whether the air at r (ECI) and t
+// has a motion of its own over the turning Earth, by a set wind or by the storm; airAt is that motion, ECI: what the air's
+// push is reckoned against wherever windAt was. Far from the storm, with no wind set, airMoves costs a sine and nothing
+// is changed by a bit. airStays is for a copy flown ahead of the flight: the air goes on as it goes where the copy begins.
+bool airMoves(const State& s, V3 r, double t);
+V3 airAt(const State& s, V3 r, double t);
+void airStays(State& copy);
+bool stormNear(const StormState& st, V3 r, double t);
+V3 stormAt(const StormState& st, V3 r, double t);
+V3 stormPlace(const StormState& st, double t, double bearing, double range);   // the way from the Earth's middle, Earth-fixed and unit, to the place so far (m) from the storm's middle at t along a bearing (rad from north, clockwise)
+void stormReset(State& s);
+void stormWriteOut(const State& s);
+void stormHash(const State& s, unsigned& h);   // folds nothing in while the storm is the Gulf's own, so the hash is what it was
 
 // ring_air.cpp: the open Ring and its air (orbit_ring_air.h). The world is part of the state, so a run replays in
 // the world it was flown in, and is kept across oc_reset. In the roofed world nothing of this part touches a flight.
