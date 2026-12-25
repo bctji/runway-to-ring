@@ -209,7 +209,7 @@ void theWavesGoAsDeepWaterGoes() {
     // a wave is followed at its own speed: where the whole sea is seen moving at a crest's pace, it moves with it; so the surface's own pattern goes toward the shore
     double toward = 0, away = 0;
     for (int i = 0; i < 4000; ++i) {
-        const double s = 7.0 * i, x = std::sin(OC_GULF_SHORE_DEG * D2R), y = std::cos(OC_GULF_SHORE_DEG * D2R), c = 16.5;
+        const double s = -7.0 * i, x = std::sin(OC_GULF_SHORE_DEG * D2R), y = std::cos(OC_GULF_SHORE_DEG * D2R), c = 16.5;   // out to sea from the platform: the other way lies the island
         toward += oc_sea_level_at(s * x, s * y, 100) * oc_sea_level_at((s + 2 * c) * x, (s + 2 * c) * y, 102);
         away += oc_sea_level_at(s * x, s * y, 100) * oc_sea_level_at((s - 2 * c) * x, (s - 2 * c) * y, 102);
     }
@@ -250,7 +250,7 @@ void theSameEverywhereItIsBuilt() {
         {1234.5, -678.9, 1000, 0.215863398395},
         {-40000, -52000, 12780, -1.223687840074},
         {25000, -9000, 43210.98, 0.522443382422},
-        {-20000, 24000, 777.7, -1.012440673058},
+        {-20000, 24000, 777.7, -0.992477029910},   // in the island's lee, eleven kilometres behind it (orbit_shore.h)
         {180000, -240000, 5000, -0.613279535063},
         {-240000, -250000, 64000, 0.395827223213},
         {52.5, 17.25, 71400, -0.510461003767},
@@ -278,8 +278,8 @@ void stillEverywhereElse() {
     oc_step(500);
     const double places[][2] = {{LAT, LON}, {32.78, -96.8}, {29.9, -95.4}, {30.3, -91}, {25.9, -97.4}, {21, -97}, {25, -80}, {40, -70}, {0, 0}, {-OC_GULF_LAT, OC_GULF_LON + 180}};
     for (const auto& p : places) CHECK(oc_sea_at(p[0], p[1]) == 0, "%.2f m at %.2f, %.2f", oc_sea_at(p[0], p[1]), p[0], p[1]);
-    double off = 0;   // it dies away toward the shore, and is gone at the beach
-    for (int i = 0; i < 2000; ++i) off = std::fmax(off, std::fabs(oc_sea_level_at((OC_GULF_SHORE_M + i) * std::sin(OC_GULF_SHORE_DEG * D2R), (OC_GULF_SHORE_M + i) * std::cos(OC_GULF_SHORE_DEG * D2R), 1.7 * i)));
+    double off = 0;   // it dies away toward the mainland, and is gone at its beach
+    for (int i = 0; i < 2000; ++i) off = std::fmax(off, std::fabs(oc_sea_level_at((OC_GULF_COAST_M + i) * std::sin(OC_GULF_SHORE_DEG * D2R), (OC_GULF_COAST_M + i) * std::cos(OC_GULF_SHORE_DEG * D2R), 1.7 * i)));
     CHECK(off == 0, "%.3f m at the beach", off);
     // on a host's Earth, which has a ground of its own, there is no Gulf of this one's; and it is back with this Earth
     const double lat = OC_GULF_LAT, lon = OC_GULF_LON;
@@ -306,7 +306,9 @@ void aCraftInItIsAWreck() {
     double worst = 0;
     for (int i = 0; i < 60; ++i) {
         Dice d(50 + i);
-        const double x = d(-40000, 40000), y = d(-40000, 20000), t = d(1000, 60000), course = d(0, 2 * oc::PI);
+        double x = d(-40000, 40000), y = d(-40000, 20000);
+        const double t = d(1000, 60000), course = d(0, 2 * oc::PI);
+        if (x * std::sin(OC_GULF_SHORE_DEG * D2R) + y * std::cos(OC_GULF_SHORE_DEG * D2R) > OC_GULF_SHORE_M - 3000) { x = -x; y = -y; }   // in the open sea: not at the island, nor in its lee (test_shore.cpp)
         const double at = oc_sea_level_at(x, y, std::llround(t / OC_DT) * OC_DT);
         const auto sits = [&](double off, int gear, bool flown) {   // the craft so far over the water, by its lowest part, level at 200 m/s: whether it is a wreck there and then, or a step on
             double h = at + 6;
@@ -385,7 +387,9 @@ void lowOverItIsThePilots() {
     for (int i = 0; i < 18; ++i) {
         Dice d(600 + i);
         const double h = 10 + i % 3, speed = 130 + 25.0 * (i % 7);
-        put(d(-60000, 60000), d(-60000, 30000), h, speed, d(0, 2 * oc::PI), 0, 0, 12000, d(1000, 70000));
+        double x = d(-60000, 60000), y = d(-60000, 30000);
+        if (x * std::sin(OC_GULF_SHORE_DEG * D2R) + y * std::cos(OC_GULF_SHORE_DEG * D2R) > 0) { x = -x; y = -y; }   // out at sea: level at ten metres toward an island's dunes the guard does take it
+        put(x, y, h, speed, d(0, 2 * oc::PI), 0, 0, 12000, d(1000, 70000));
         oc_guard(1);
         fly(f, 40, [&](double) { level(h, speed); mean += oc_out()[OC_ALT]; });
     }
@@ -462,9 +466,9 @@ void theGreatWaveGoesAsOneDoes() {
         for (double s = from; s <= to; s += 1) { const double h = oc_wave_at(s, 0, t); if (h > high) { high = h; at = s; } }
         return std::pair<double, double>(at, high);
     };
-    const auto a = top(600, -pace * 600 - 400, -pace * 600 + 400), b = top(1200, -400, 400), c = top(1800, pace * 600 - 400, pace * 600 + 400);
-    std::printf("  its crest goes at %.2f and %.2f m/s, where water %.0f m deep has it at %.2f; %.1f m high, then %.1f, then %.1f\n", (b.first - a.first) / 600, (c.first - b.first) / 600, OC_GULF_DEPTH_M, pace, a.second, b.second, c.second);
-    CHECK(std::fabs((b.first - a.first) / 600 - pace) < 0.01 && std::fabs((c.first - b.first) / 600 - pace) < 0.01, "%.3f, %.3f, not %.3f", (b.first - a.first) / 600, (c.first - b.first) / 600, pace);
+    const auto a = top(600, -pace * 600 - 400, -pace * 600 + 400), b = top(1200, -400, 400), c = top(1350, pace * 150 - 400, pace * 150 + 400);   // the floor is level for ten kilometres past the platform
+    std::printf("  its crest goes at %.2f and %.2f m/s, where water %.0f m deep has it at %.2f; %.1f m high, then %.1f, then %.1f\n", (b.first - a.first) / 600, (c.first - b.first) / 150, OC_GULF_DEPTH_M, pace, a.second, b.second, c.second);
+    CHECK(std::fabs((b.first - a.first) / 600 - pace) < 0.01 && std::fabs((c.first - b.first) / 150 - pace) < 0.01, "%.3f, %.3f, not %.3f", (b.first - a.first) / 600, (c.first - b.first) / 150, pace);
     CHECK(std::fabs(a.second - b.second) < 0.01 && std::fabs(b.second - c.second) < 0.01 && b.second > OC_GREAT_M && b.second < 1.08 * OC_GREAT_M, "%.2f, %.2f, %.2f m", a.second, b.second, c.second);
     // its back, where no trough lies, is the profile
     double off = 0;
@@ -544,7 +548,7 @@ void itBreaksOnTheShore() {
         CHECK(t < 64 || at > before, "it goes back at %.0f s", t);
         double steep = 0;
         for (double s = at; s < at + 400; s += 1) steep = std::fmax(steep, oc_wave_at(s, 0, t) - oc_wave_at(s + 1, 0, t));
-        if (at < 49000) CHECK(steep < 0.6 && std::fabs(top - 111.5) < 1, "%.1f m and %.2f steep, %.0f m from the shore", top, steep, OC_GULF_SHORE_M - at);
+        if (at < OC_GULF_SHORE_M - 11000) CHECK(steep < 0.6 && std::fabs(top - 111.5) < 1, "%.1f m and %.2f steep, %.0f m from the shore", top, steep, OC_GULF_SHORE_M - at);
         if (top > tallest) { tallest = top; high = at; }
         steepest = std::fmax(steepest, steep);
         if (atBeach == 0 && at >= OC_GULF_SHORE_M) { atBeach = t - start; highAtBeach = top; }
@@ -553,9 +557,9 @@ void itBreaksOnTheShore() {
     }
     std::printf("  highest %.0f m, %.1f km from the beach; as steep as %.2f; on the beach %.1f min after the platform, %.0f m high; spent %.1f km inland after %.1f min; never slower at sea than %.1f m/s\n", tallest, (OC_GULF_SHORE_M - high) / 1000, steepest, atBeach / 60, highAtBeach,
                 (last - OC_GULF_SHORE_M) / 1000, (spent - start) / 60, slowest);
-    CHECK(tallest > 120 && tallest < 135 && high > 50000 && high < 55000, "%.0f m at %.0f", tallest, high);
+    CHECK(tallest > 120 && tallest < 135 && high > OC_GULF_SHORE_M - 10000 && high < OC_GULF_SHORE_M - 5000, "%.0f m at %.0f", tallest, high);
     CHECK(steepest > 0.9, "%.2f: it does not steepen", steepest);
-    CHECK(highAtBeach > 18 && highAtBeach < 32 && atBeach > 1000 && atBeach < 1700, "%.0f m at %.0f s", highAtBeach, atBeach);
+    CHECK(highAtBeach > 18 && highAtBeach < 32 && atBeach > 400 && atBeach < 700, "%.0f m at %.0f s", highAtBeach, atBeach);
     CHECK(spent > 0 && last < OC_GULF_SHORE_M + 15000 && slowest > 10 && slowest < 40, "spent at %.0f s, %.0f m; %.1f m/s", spent, last, slowest);
 }
 

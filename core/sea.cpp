@@ -14,7 +14,9 @@
 // looked up where the water was before it came, and ride up its face, closer together, and down its back.
 
 #include "orbit_sea.h"
+#include "orbit_shore.h"
 #include "sea.h"
+#include "shore.h"
 #include "skyline.h"
 
 #include <cmath>
@@ -35,7 +37,7 @@ const Raised RAISED[OC_SEA_WAVES] = {
     {49, 351, 0.19, 0.198}, {42, 12, 0.155, 0.477}, {36, 328, 0.135, 0.971}, {31, 345, 0.11, 0.619},
 };
 const double FULL_TO = 300000, GONE_AT = 450000;       // m from the platform: the waves whole, and no more of them
-const double SHOAL = 40000, SHORE = 59500;             // m on the way to the shore: they begin to die away, and are gone
+const double SHOAL = 40000, SHORE = OC_GULF_COAST_M;             // m on the way to the shore: they begin to die away, and are gone
 const double WEST = -270000, WEST_FULL = -215000;      // m east of the platform: Mexico's coast, and clear of it
 const double NORTH = 75000, NORTH_FULL = 40000;        // m north of it: Louisiana's
 const double KEPT = 2.5;                               // m: the level the guard takes the sea for. With the 3 m it keeps of its own over that, the highest crest there can be stays under the craft
@@ -44,8 +46,8 @@ const double KEPT = 2.5;                               // m: the level the guard
 // solitary waves are seen to do on a slope as steep: higher and steeper until it breaks in some hundred metres of water, and then ever lower, with all its water behind it.
 struct Stage { double at, high, front, back, draw, breaks, deep; };
 const Stage STAGES[] = {
-    {50000, OC_GREAT_M, 1, 1, OC_GREAT_DRAW_M, 0, OC_GULF_DEPTH_M}, {52300, 122, 0.55, 1.15, 16, 0.15, 108}, {54000, 100, 0.22, 1.6, 15, 0.7, 70}, {56000, 58, 0.12, 2.6, 13, 1, 32},
-    {57500, 36, 0.09, 4, 12, 1, 12}, {OC_GULF_SHORE_M, 25, 0.08, 5, 11, 1, 3}, {62500, 11, 0.07, 6, 5, 1, 2}, {66000, 5, 0.08, 6, 2, 1, 4}, {72000, 0, 0.1, 6, 0, 1, 4},
+    {10000, OC_GREAT_M, 1, 1, OC_GREAT_DRAW_M, 0, OC_GULF_DEPTH_M}, {12300, 122, 0.55, 1.15, 16, 0.15, 108}, {14000, 100, 0.22, 1.6, 15, 0.7, 70}, {16000, 58, 0.12, 2.6, 13, 1, 32},
+    {17500, 36, 0.09, 4, 12, 1, 12}, {OC_GULF_SHORE_M, 25, 0.08, 5, 11, 1, 3}, {22500, 11, 0.07, 6, 5, 1, 2}, {26000, 5, 0.08, 6, 2, 1, 4}, {32000, 0, 0.1, 6, 0, 1, 4},
 };
 const int LAST = (int)(sizeof STAGES / sizeof STAGES[0]) - 1;
 const double RISES = 30;                               // s: it comes up out of the sea in
@@ -212,6 +214,7 @@ double share(double x, double y) {
     if (in > SHOAL) s *= 1 - smooth(SHOAL, SHORE, in);
     if (x < WEST_FULL) s *= smooth(WEST, WEST_FULL, x);
     if (y > NORTH_FULL) s *= 1 - smooth(NORTH_FULL, NORTH, y);
+    if (in > OC_GULF_SHORE_M + OC_SHORE_CALM_FAR_M) s *= shoreCalm(in, x * GULF.toShoreY - y * GULF.toShoreX);   // and the island takes what comes to it
     return s;
 }
 
@@ -337,7 +340,7 @@ bool seaTakes(const State& s) {
     if (high - level(x, y, t) > 3 * HULL_OUT) return false;   // no water here is so steep that the wing could be in it
     const auto under = [&](V3 p, double by) {
         const V3 at = earthFixed(s.r + rot(s.q, p), t);
-        return norm(at) - RE < seaHeight(at, t) - by;
+        return norm(at) - RE < seaHeight(at, t) - by && !shoreDry(at, t);   // what stands out of the water is the ground's to answer for
     };
     if (s.gear) for (const V3& w : GEAR) if (under(w, 0)) return true;
     for (const V3& h : HULL) if (under(h, DIP)) return true;
