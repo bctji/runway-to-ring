@@ -1051,7 +1051,7 @@ are held only for the carrier's way and the way out, and for the airliner's were
 jammed, 100 m/s dearer than its neighbours, and had the craft refused with up to 88 kg too many, is cured (`INVARIANTS.md`, G66). A go at the way from the fix costs 0.8 ms natively and 0.9 as WebAssembly
 (measured, alone), so the four of a solve are a fifth of a step's 20 ms; but thrown off its way the craft makes up to a hundred in one
 step, 16 ms and 20 when shoved 18 m on its wings, and a call from part way down is one step of up to 94 ms, in which the picture
-stands still. Of 98 ways the law was broken on purpose its tests catch 79 (`INVARIANTS.md`, G65). The capture holds only as its plans do: a
+stands still. Of 100 ways the law was broken on purpose (one of which no longer applies) its tests caught 79 in the last whole run and three more since (`INVARIANTS.md`, G65). The capture holds only as its plans do: a
 craft thrown far off its plan in the coast chooses again from where it is, and if no way is clear from there the pilot has it,
 moving; and a plan is looked at as it is planned, so a craft off its plan is that much nearer to things than was asked
 (`INVARIANTS.md`, G51). The small thrusters take no propellant, as everywhere in the sketch, and from far out in the wheel the

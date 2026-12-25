@@ -219,7 +219,7 @@ it first has the craft until the navigation has it a metre higher again).
 | the readouts and `oc_autoland_way()`, by the names autoland-display has them; LEARNT_* left out (nothing is learnt) | done; the page is built on them and its tests are green |
 | wave-off by call, the way out, a person's cues, the director's shadow, the carrier's manner, in the deep air | done |
 | `test/test_autoland.cpp`, 46 tests | green natively, run whole on 25 December |
-| mutations: `.lane/autoland/mut_autoland.py`, 98 | run whole on 25 December, after G66's cure: 79 caught, 19 not (below, and `INVARIANTS.md` G65) |
+| mutations: `.lane/autoland/mut_autoland.py`, 100 | run whole on 25 December on the line with the wider join: 79 caught, 20 not, one whose text is gone (a person given the carrier's cues: write it again); three of those caught since by bounds drawn in, each run alone (`INVARIANTS.md` G65). Next: run the list whole again, run `the_wings_carry_it`, `thrown_about_it_is_steadied` and `flies_the_way_it_solved` as WebAssembly, then the 17 left, in G65's order |
 | README ("The autoland into the open Ring", "The autoland on the page"), INVARIANTS.md (O26 to O29, O39, O40, G51 to G59, G65), RING_AIR_SPEC.md section 4, the header's words, the provenance row | written anew on 25 December from that run |
 | the WebAssembly build | built; the page's `autoland*`, `tour*`, `scenes`, `challenges` and `sound-listens` test files green on it; the autoland's own 40 tests and `scene.starts_in_balance` as WebAssembly (`ctest --test-dir build-wasm -R`), green on 25 December, 209 s four at a time |
 

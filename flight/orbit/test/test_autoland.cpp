@@ -552,7 +552,7 @@ void fliesTheWayItSolved() {
         oc_autoland_pad(pad);
         oc_auto(OC_AUTO_AUTOLAND);
         std::vector<Foreseen> all;
-        double place = 0, speed = 0, soon = 0, fixUp = 0, fixAside = 0, fixFast = 0, slowest = 1e9, next = 0;
+        double place = 0, speed = 0, soon = 0, fixUp = 0, fixAside = 0, fixFast = 0, slowest = 1e9, next = 0, ends = 0;
         int solved = 0, last = phase();
         const double t0 = now();
         while (now() - t0 < 600 && !g.crashed && g.autoMode == OC_AUTO_AUTOLAND) {
@@ -565,6 +565,7 @@ void fliesTheWayItSolved() {
             if (now() >= next) { next = now() + 4; all.push_back(Foreseen::now_()); CHECK((int)al(OC_AL_SOLVE_STATE) == OC_AL_SV_SOLVED && all.back().n() == OC_AL_WAY_NODES, "no way, %.0f s on", now() - t0); }
             solved = (int)al(OC_AL_SOLVE_N);
             slowest = std::fmin(slowest, al(OC_AL_SOLVE_AGE));
+            if ((int)al(OC_AL_SOLVE_STATE) == OC_AL_SV_SOLVED) ends = std::fmax(ends, std::fabs(oc_autoland_way()[(OC_AL_WAY_NODES - 1) * OC_AL_WAY_FIELDS + OC_AL_WAY_T] - al(OC_AL_TOUCH_T)));   // the way's last row is the touch, at every step
             for (const Foreseen& f : all) {
                 double q[OC_AL_WAY_FIELDS];
                 if (!f.on(now(), q)) continue;
@@ -580,6 +581,7 @@ void fliesTheWayItSolved() {
         CHECK(std::hypot(fixUp, fixAside) < 10 && std::fabs(fixFast) < 2, "the fix is missed");
         CHECK(all.size() > 12 && solved > 250, "%zu ways, %d solved", all.size(), solved);
         CHECK(place < 6 && speed < 0.8 && soon < 0.5, "%.2f m, %.2f m/s; soon %.2f m", place, speed, soon);
+        CHECK(ends < 0.001, "the way given ends %.3f s from the touch it foresees", ends);
         CHECK((int)dk(OC_DECK_TD_VERDICT) == OC_DECK_V_LANDED && (int)dk(OC_DECK_TD_PAD) == pad, "not landed");
         for (const Foreseen& f : all) CHECK(std::fabs(f.touch[0] - td) < 3 && std::hypot(f.touch[1], f.touch[2]) < 0.5 && std::fabs(f.touch[3] - dk(OC_DECK_TD_SINK)) < 0.1, "%.0f s before it: a touch in %.1f s, %.2f m along, %.2f across, at %.2f m/s",
                                                td - f.at, f.touch[0] - f.at, f.touch[1], f.touch[2], f.touch[3]);
@@ -668,7 +670,7 @@ void theWingsCarryIt() {
         std::printf("  a wind of %.0f: the wings and the body have %.0f %% of the weight at the fix, all but the whole push from %.0f m out to %.0f, and %.0f %% over the pad; of the speed to %.0f m/s they take %.0f m/s and the drive %.0f; at most %.0f %% of the turning; the shares are its acceleration to %.2f m/s2 up and %.2f back\n",
                     strength, high * 100, from, to, hover * 100, over, drag, burnt, turn * 100, wrong, back);
         CHECK((int)dk(OC_DECK_TD_VERDICT) == OC_DECK_V_LANDED, "not landed");
-        CHECK(wrong < 0.35 && back < 0.35, "the shares are off what happens by %.2f and %.2f m/s2", wrong, back);
+        CHECK(wrong < 0.12 && back < 0.12, "the shares are off what happens by %.2f and %.2f m/s2", wrong, back);   // 0.05 in a wind; with the drive's share reckoned straight down, 0.13 and 0.23
         CHECK(high < 0.6 && from > 2000 && to < 900 && best < 1.6 && std::fabs(hover) < 0.2, "%.2f at the fix, from %.0f to %.0f m, %.2f at most, %.2f over the pad", high, from, to, best, hover);
         CHECK(drag > 4 * std::fabs(burnt) && drag > 30, "of the speed the air takes %.1f m/s, the drive %.1f", drag, burnt);
         CHECK(turn > 0.4 && turn < 1 && small < 0.35, "%.2f of the turning, %.2f by the small thrusters", turn, small);
@@ -1699,7 +1701,7 @@ void thrownAboutItIsSteadied() {
         }
     }
     std::printf("  thrown %d times at 5 and 8 m/s, half of them set turning at 20 deg/s: %d land; at most %.0f m up and %.0f m aside\n", all, landed, rose, aside);
-    CHECK(all == 48 && landed == all && swung == 0 && rose < 60, "%d of %d, %.0f m up, %.0f aside", landed, all, rose, aside);
+    CHECK(all == 48 && landed == all && swung == 0 && rose < 20 && aside < 40, "%d of %d, %.0f m up, %.0f aside", landed, all, rose, aside);   // 7 and 24; flown on as if it were not turning, 48 and 51
 }
 
 // From outside the wheel, or low inside it, going toward it: the way to the hold point is flown ahead to its end as the craft goes now,

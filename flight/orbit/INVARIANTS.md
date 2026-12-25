@@ -981,21 +981,25 @@ From the autoland into the open Ring, 2026-12-23, and from its way down as it is
   are still given back, and the deck's hold then stops the craft, or the Ring's guard does; the autoland does not. And a hand
   that takes the craft in the last metres with no hold at all lets it fall, and given back it lands hard: no law stops that in 4 m. The Unreal
   plugin's words do not name the rule yet.
-- **G65.** Of 98 ways of breaking the law on purpose (`.lane/autoland/mut_autoland.py`), its tests catch 79 (run whole on 25
-  December, after G66's cure; three that were not caught the day before have tests now: the yoke forgotten, the way solved in a
-  frame that does not turn, the wind left out of the way). The 19 they do not, by what it would take. *A bound that is wider than
-  the flight, and should be drawn in:* the drive's share reckoned with the swivel straight down (the shares come to the
-  acceleration to 0.23 m/s², flown 0.05, held 0.35); spun, and flown as if it were not (48 m up and 51 aside, flown 7 and 24,
-  held 60); a way for a hover that ends still pulling down (a jolt of 3.48 m/s³, held 3.5); at the fix with the cabin still
-  (`scene.starts_in_balance`). *A case no test flies, and one should:* yawed at speed and the nose left where it is; falling, and
-  stopped no harder than on any day (G55's throws); its way run out above the deck and no other looked for; the way drawn from
-  where it was solved and not from where the craft is (the page's test holds it, O30; the core's does not); what the wind does
-  left out of the wings' share. *Seen only in what a way costs or in a harder day, which no test weighs:* nothing beyond the way
-  held to a rate, changes of the push for nothing in the way's price and in the plan's, the time to the touch not its own to
-  choose, nothing done about being off the way but solving again, the last of it held to the pad's very middle. *No matter:* the
-  guess on through the floor, and a guess's gaps taken for closed (the going over mends both); the price of sliding as steep high
-  up as over the deck, which stalled the solver until a go was tried by smaller shares (G66) and no longer does; and the start
-  point at the fix with the roof on, where the line taken out does nothing that the start before it has not done.
+- **G65.** Of 100 ways of breaking the law on purpose (`.lane/autoland/mut_autoland.py`), its tests caught 79 when the list was
+  last run whole (25 December, on the line with the wider join); one no longer applies (a person given the carrier's cues: the line it broke was rewritten when the harder plan came in, and the
+  mutation wants writing again); three of the 20 it missed have had their tests drawn in since
+  and are caught, each run by itself: the drive's share reckoned with the swivel straight down (the shares now held to 0.12
+  m/s², flown 0.05, the break 0.22), spun and flown as if it were not (held to 20 m up and 40 aside, flown 7 and 24, the break
+  54 aside), and the way drawn from where it was solved (the way's last row is the touch it foresees, to a thousandth of a
+  second; the break 0.22 s). So 82 caught and 17 not; the list has not been run whole since, and the three checks have not been run as
+  WebAssembly. The 17, by what it would take. *A bound that is wider than the flight:* a way for a hover that ends still pulling
+  down (a jolt of 3.48 m/s³, flown 3.39, held 3.5: too near to draw in, it wants a check at the hover's end); at the fix with the
+  cabin still (`scene.starts_in_balance`). *A case no test flies, and one should:* yawed at speed and the nose left where it is;
+  falling, and stopped no harder than on any day (G55's throws); its way run out above the deck and no other looked for; what
+  the wind does left out of the wings' share (not tried against the bound of 0.12); how much too fast said in the wrong measure
+  (caught when its test was written, missed in the whole run: `refused_it_says_what_to_change` should hold the amount of a call
+  that is too fast). *Seen only in what a way costs or in a harder day, which no test weighs:* nothing beyond the way held to a
+  rate, changes of the push for nothing in the way's price and in the plan's, the time to the touch not its own to choose,
+  nothing done about being off the way but solving again, the last of it held to the pad's very middle. *No matter:* the guess
+  on through the floor, and a guess's gaps taken for closed (the going over mends both); the price of sliding as steep high up
+  as over the deck (G66); and the start point at the fix with the roof on. The whole run's own list is the one to trust where
+  this and it differ.
 
 From the sticks and the page's front (O35, O36), 2026-12-23:
 
