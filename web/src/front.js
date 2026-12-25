@@ -88,3 +88,10 @@ export function waitLine(s) {
   const left = Math.ceil(Math.max(0, s.window));
   return left > 1 ? `Or only watch: the crew lets the brakes go in ${left} seconds, and flies it up` : 'Or only watch: the crew lets the brakes go now, and flies it up';
 }
+
+// Whether a move of the mouse, a press or a turn of its wheel is a hand come for the buttons, which then step forward (front-view.js): not while the
+// picture is being dragged to look round, nor a press or the wheel on the picture itself, which begin that and zoom it; nor the tremble of the hand in
+// the second after the drag is let go. Looking round with the mouse brought the whole panel of buttons up over what was being looked at.
+// what: the event's type; onPicture: it fell on the picture and on no button; dragging: the view is being dragged; since: s since a drag ended.
+export const LET_GO_S = 1;
+export const pointsAt = (what, { onPicture = false, dragging = false, since = Infinity } = {}) => !dragging && !(onPicture && (what === 'pointerdown' || what === 'wheel')) && !(what === 'pointermove' && since < LET_GO_S);

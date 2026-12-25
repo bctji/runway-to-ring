@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { START } from '../src/core.js';
 import { heightOf, length } from '../src/frames.js';
-import { FROM_RING, SEEN_FROM, eyeFromRing, inertialVelocity, keepAbove, worthSeeing } from '../src/view-math.js';
+import { FROM_RING, SEEN_FROM, eyeFromRing, inertialVelocity, keepAbove, skyOnly, worthSeeing } from '../src/view-math.js';
 import { HUB_PORT_M } from '../src/core.js';
 
 test('the chase eye, swung under the runway, is lifted to stand above it', () => {
@@ -45,4 +45,21 @@ test('the eye that looks from the Ring stands clear of the way in to the port, w
     assert.ok(Math.abs(along + HUB_PORT_M + FROM_RING.ahead) < 1e-6, `${axis}: ahead of the port`);
     assert.ok(off > 45 && off < 90, `${axis}: ${off.toFixed(1)} m aside of the axis, the craft being 33 m long and coming in along it`);
   }
+});
+
+test('a picture has only sky in it when every corner of it looks above the level', () => {
+  const tanY = Math.tan((30 * Math.PI) / 180), tanX = tanY * 16 / 9, unit = (v) => v.map((x) => x / Math.hypot(...v));
+  // looking level: the horizon goes across the middle. down is the picture's own down
+  assert.equal(skyOnly([0, -1, 0], tanX, tanY), false);
+  // straight up, a third of the way round a loop seen from behind: the ground is behind the eye
+  assert.equal(skyOnly([0, 0, 1], tanX, tanY), true);
+  // nose 50 degrees up, the lens 30 each way: the lowest corners look 15 and more above the level
+  assert.equal(skyOnly(unit([0, -Math.cos(50 * Math.PI / 180), Math.sin(50 * Math.PI / 180)]), tanX, tanY), true);
+  // 25 up: the foot of the picture is ground yet
+  assert.equal(skyOnly(unit([0, -Math.cos(25 * Math.PI / 180), Math.sin(25 * Math.PI / 180)]), tanX, tanY), false);
+  // on its side and nose up, the horizon stands upright at one edge: not sky alone until that corner is clear
+  assert.equal(skyOnly(unit([-Math.cos(34 * Math.PI / 180), 0, Math.sin(34 * Math.PI / 180)]), tanX, tanY), false);
+  assert.equal(skyOnly(unit([-Math.cos(60 * Math.PI / 180), 0, Math.sin(60 * Math.PI / 180)]), tanX, tanY), true);
+  // straight down is all ground, and no sky at all
+  assert.equal(skyOnly([0, 0, -1], tanX, tanY), false);
 });

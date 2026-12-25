@@ -4,7 +4,29 @@
 // where it was left. Which puff goes where is the caller's, from seeds; nothing here is random. MIT.
 
 import * as THREE from 'three';
+import { KEEP } from './fx-math.js';
 import { noiseBlock } from './fx-volume.js';
+
+// The craft kept in sight through what its own jets blow up as it sets down (fx-math.js, KEEP has the sizes and why): the one craft there is, for
+// every mist that may lie before it, these puffs and the flight deck's spray (ring-deck-haze.js). fx.js sets it each frame.
+export const keepUniforms = { uKeep: { value: new THREE.Vector4(0, 0, 0, 0) }, uKeepAlong: { value: new THREE.Vector3(1, 0, 0) } };
+// keep: { at: the craft's middle, along: from there to a place toward its nose, both in the picture's axes from the eye; much: 0 to 1 }, or none.
+export function setKeep(keep) {
+  if (keep && keep.much > 0) { keepUniforms.uKeep.value.set(keep.at[0], keep.at[1], keep.at[2], keep.much); keepUniforms.uKeepAlong.value.set(...keep.along); } else keepUniforms.uKeep.value.w = 0;
+}
+// How much of a mist is left at a place, seen: from the eye, in the eye's own axes. What is nearer than the hull and on the way to it is thinned to a
+// veil; beside the craft and behind it, all of it stays.
+export const KEPT = /* glsl */ `
+  uniform vec4 uKeep;       // the craft's middle, the picture's axes from the eye, and how much it is kept in sight (0: not at all)
+  uniform vec3 uKeepAlong;  // from its middle to a place toward its nose, and as far toward its tail
+  float kept(vec3 seen) {
+    if (uKeep.w <= 0.0) return 1.0;
+    vec3 way = normalize(seen), mid = (viewMatrix * vec4(uKeep.xyz, 1.0)).xyz, along = (viewMatrix * vec4(uKeepAlong, 0.0)).xyz;
+    float off = 1e9, far = 0.0;
+    for (int i = -1; i <= 1; i++) { vec3 c = mid + along * float(i); float t = dot(c, way); off = min(off, length(c - way * t)); far = max(far, t); }
+    float window = 1.0 - smoothstep(${KEEP.clear.toFixed(1)}, ${KEEP.all.toFixed(1)}, off), before = 1.0 - smoothstep(far - ${KEEP.behind.toFixed(1)}, far + ${KEEP.behind.toFixed(1)}, length(seen));
+    return 1.0 - uKeep.w * ${(1 - KEEP.veil).toFixed(2)} * window * before;
+  }`;
 
 const VERT = /* glsl */ `
   attribute vec4 aBorn;    // where, m from the anchor, and when, s
@@ -25,6 +47,7 @@ const VERT = /* glsl */ `
   varying float vClear;    // 0 for an eye within it, 1 well away
   varying vec3 vGlow;      // the lamps' light on it
   varying vec3 vToSun;     // the way to the Sun over the quad, as the noise is laid on it
+  varying vec3 vSeen;      // where this corner is from the eye, the eye's own axes
   uniform vec3 uSunWay;    // the camera's axes
   void main() {
     float age = uNow - aBorn.w, f = age / aSwell.z;
@@ -36,6 +59,7 @@ const VERT = /* glsl */ `
     vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
     vec3 corner = at + (right * position.x + up * position.y) * size;
     vQuad = position.xy;
+    vSeen = (viewMatrix * vec4(corner, 1.0)).xyz;
     vSeed = vec3(c * 0.22 + fract(aBorn.xy * 0.37), fract(aBorn.w * 1.13) + age * 0.05);
     vToSun = vec3(uSunWay.x * cos(turn) - uSunWay.y * sin(turn), uSunWay.x * sin(turn) + uSunWay.y * cos(turn), 0.0);
     float fire = step(1.0, aTint.a);
@@ -63,6 +87,8 @@ const FRAG = /* glsl */ `
   varying float vClear;
   varying vec3 vGlow;
   varying vec3 vToSun;
+  varying vec3 vSeen;
+  ${KEPT}
   // What burning gas looks like, from where it has all but gone out to its heart; its colours are chosen, by eye, dark enough
   // that the page's tone curve leaves them their red.
   vec3 flame(float h) {
@@ -82,7 +108,7 @@ const FRAG = /* glsl */ `
       float relief = n.x + 0.5 * n.y - dot(texture(uNoise, vSeed + vToSun * 0.05).rg - 0.5, vec2(1.0, 0.5));   // thicker here than toward the Sun: a billow's bright side
     #endif
     float thick = (1.0 - smoothstep(0.12, 1.0, r + n.x * 0.85 + n.y * 0.35)) * (1.0 - smoothstep(0.72, 1.0, r)) * vClear * smoothstep(0.0, 0.8 * vSize, vHeight + 0.12 * vSize);   // nothing at its rim, nor for an eye in it; and it lies on the floor, not cut by it
-    float a = vTint.a * thick;
+    float a = vTint.a * thick * (vFire > 0.0 ? 1.0 : kept(vSeen));   // a fire is not seen through
     if (a < 0.004) discard;
     vec3 round_ = vec3(vQuad, sqrt(1.0 - r * r) * 0.8 + n.x);   // lit as a ball is, softly, light coming through it
     float lit = clamp(0.40 + 0.60 * clamp(dot(normalize(round_), uSun) * 0.6 + 0.4, 0.0, 1.0) + 1.5 * relief, 0.12, 1.25);
@@ -112,6 +138,7 @@ export class Puffs {
       uNow: { value: 0 }, uUp: { value: new THREE.Vector3(0, 1, 0) }, uFloorAt: { value: -1e6 }, uNoise: { value: noiseBlock() },
       uLamp: { value: [new THREE.Vector4(0, 0, 0, 1), new THREE.Vector4(0, 0, 0, 1)] }, uLampColour: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uSunWay: { value: new THREE.Vector3(0, 1, 0) },
       uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunLight: { value: new THREE.Vector3(1, 1, 1) }, uSkyLight: { value: new THREE.Vector3(0.3, 0.3, 0.3) },
+      ...keepUniforms,
     };
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: this.uniforms, defines: plain ? { PLAIN: 1 } : {}, transparent: true, depthWrite: false }));
     this.mesh.frustumCulled = false;
