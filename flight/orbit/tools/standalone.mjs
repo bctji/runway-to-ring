@@ -197,7 +197,7 @@ function main() {
   writeFileSync(join(out, '.gitignore'), ['build/', 'build-wasm/', 'build-web/', 'node_modules/', 'guide/out/', ''].join('\n'));
   const readme = readFileSync(join(out, 'README.md'), 'utf8');
   writeFileSync(join(out, 'README.md'),
-    `> Split from a32x-cbt's \`flight/orbit\` at ${head}, with its history (${split.slice(0, 7)} is the last commit of it). MIT (\`LICENSE\`; others' code in a built page: \`NOTICE.md\`). \`vendor/flight-web\` is a32x-cbt's KDFW drawing, which the page reuses; \`tools/zip.mjs\` and \`tools/chrome.mjs\` are a32x-cbt's own. Build and test: \`CLAUDE.md\`.\n\n` + readme);
+    readme.replace(/\n*$/, '\n\n') + `> Split from a32x-cbt's \`flight/orbit\` at ${head}, with its history (${split.slice(0, 7)} is the last commit of it). MIT (\`LICENSE\`; others' code in a built page: \`NOTICE.md\`). \`vendor/flight-web\` is a32x-cbt's KDFW drawing, which the page reuses; \`tools/zip.mjs\` and \`tools/chrome.mjs\` are a32x-cbt's own. Build and test: \`CLAUDE.md\`.\n`);   // at the foot, under "Where it came from": the page's head is the game's
 
   // 5. one commit on top
   git(out, ['add', '-A']);
