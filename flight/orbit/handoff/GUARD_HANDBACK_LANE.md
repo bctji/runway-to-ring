@@ -47,7 +47,10 @@ What the pilots cannot do is theirs, not the guard's: under 25 m the page's play
   lever it is 6 s. Not while the tank is in its `RESERVE`: an attack's flight (entry 20003, hands off) was held level until the tank was dry and wrecked
   in the glide after it. Not within `HOLD_CLEAR` (200 m) of a tower of a downtown: kept there, the craft was flown on past walls nearer than
   the first look had promised, and `skyline.what_it_promises_there` went red (47 of 215); the platform, the ship and what is built in the Range do not
-  end it (tried: the hold then ended as the craft passed the platform, and it stalled there once more). Tried first without the climb and without asking that the wing carries the craft (`HOLD_FALLS`): it gave the craft back 20 m up
+  end it (tried: the hold then ended as the craft passed the platform, and it stalled there once more). Not while the hover flies (`s.hover.on`): its
+  stick is in the middle because the hover has the craft, and kept, it never flew away (`web/test/hover.test.mjs`, in the mountains).
+- **What to run after any change here**, beyond `ctest -R guard`: `skyline.what_it_promises_there`, `free.a_stunt_begun_too_low`, and of the page's
+  `game.test.mjs` (the Milk Run, bold) and `hover.test.mjs`. Each of those was red on a version of this lane that every guard test and the attack passed. Tried first without the climb and without asking that the wing carries the craft (`HOLD_FALLS`): it gave the craft back 20 m up
   with no lift on, and that sank into the next save. Not done for a landing, a glide, a crew, or with the wheels down. Not an alpha floor: a hand that
   pulls gets the stall (`kept_until_a_hand_takes_it_and_then_theirs`: 130 degrees of attack in the pilot's own hands).
 
