@@ -1467,18 +1467,24 @@ side. In the deep it is the solitary wave of a hundred and fifty metres of water
 crest, nowhere steeper than 24°. So nothing about it hurries: over the deck's height it takes the last five seconds, and the minutes before are the line on the horizon that is a little too thick. The water it
 passes is lifted and carried on some three hundred metres, by the wave's own volume over the depth, and the other waves ride on that water, drawn together up its face and let out again down its back. The sea draws down
 sixteen metres before it, twenty-one seconds ahead, and shows the braces between the legs; **that is chosen**, for the wonder of it: a tsunami may come trough first, a solitary wave does not. Off the shore the ground
-rises: it steepens, stands 124 m high 7.7 km from the beach, breaks, and is on the island's beach 9 minutes after the platform, 25 m of white water. That run in is chosen too, after what such waves are seen to do on such a slope.
+rises: it steepens, stands 124 m high 2.7 km from the beach, breaks, and is on the island's beach 2.8 minutes after the platform, 25 m of white water. That run in is chosen too, after what such waves are seen to do on such a slope.
 Where it has been over the platform there are six legs and a bent deck, and nothing to land on.
 
-**The island** the wave comes to lies twenty kilometres shoreward of the platform, across the wave's way (`core/shore.cpp`, `orbit_shore.h`): seven kilometres of it dry, some six hundred metres through. From the sea:
-a shoal three hundred metres off, half a metre to three metres under the still water; a beach that rises a metre in twenty to a berm; dunes, in ridges, to twenty metres; flats; a lee shore with a harbour's basin dug
-into it; and among the dunes the knoll a lighthouse is to stand on. Either end sinks into spits and shallows. It was to be sixty kilometres off, at the mainland; it is at twenty so that it is over the horizon of
-somebody on the platform's deck, forty metres up, and of the Gulf's start point, and so that the wave is at it nine minutes after the platform and not twenty-two.
+**The island** the wave comes to lies six kilometres shoreward of the platform, across the wave's way (`core/shore.cpp`, `orbit_shore.h`): seven kilometres of it dry, some six hundred metres through. From the sea:
+a shoal three hundred metres off, half a metre to three metres under the still water; a beach that rises a metre in twenty to a berm; dunes, in ridges that wander, to twenty-four metres; flats; a lee shore with a harbour's
+basin dug into it; and among the dunes the knoll a lighthouse stands on, its top sixty metres over the sea. Either end sinks into spits and shallows. It was to be sixty kilometres off, at the mainland. It is at six because a
+low island is a line: on the core's sphere nothing of it shows from sixty kilometres to somebody forty metres up, and from twenty and from ten it was under a pixel high; from six it is sand with a lighthouse on it, seen from the platform's
+deck (past the corner of the house, which stands in the way from the deck's middle) and from the Gulf's start, and the wave is on its beach 2.8 minutes after the platform.
 
 It is ground, part of the one ground: the craft stands on the beach and lands along it (at 62 and at 75 m/s it rolls out in 550 and 760 m of sand), a craft flown level into a dune is a wreck, and the guard keeps a craft it
 watches off it. Where it stands out of the water there is no sea; where the water is over it the water counts, and what is under bears wheels as any sea's floor would, so the wave's draw-down lays the shoal bare. Its height
-is a function of the place alone, flat between the corners of a ten-metre lattice, so that what the page draws on those corners is where the ground is. The sea's own waves die toward it as waves do that feel the bottom:
+is a function of the place alone, flat between the corners of a ten-metre lattice, so that what the page draws on those corners is where the ground is: at high no further from it than three centimetres, at medium twenty, at low eighty. The
+lighthouse, the keeper's house, the three arms of the mole, the light on its end and two sheds are boxes in the ground's table, as the platform's are, and drawn round them. The sea's own waves die toward the island as waves do that feel the bottom:
 on the shoal there is 38 % of them, at the waterline a tenth, which runs some twenty metres up and down the beach; in its lee the water lies still.
+
+On the page (`web/src/shore*.js`) the sand is wet and dark where the sea's own water has just been, with a line of lace at its edge, damp below the last tide's wrack and pale above it, rippled by the sea low down and by the wind on the dunes, which
+throw their shadows and carry marram; the shallows show green through the water, and where the sea's crests pass over the shoal and come to the beach they break, and leave lace that thins behind them. The lighthouse turns its lamp once in twelve seconds, so
+an eye anywhere sees it flash every six. In the harbour six boats lie on the water the core is solid at, and on the mud if that water goes. It is made in steps while nobody waits, as the Range is.
 
 It is solid, and the guard sees it coming, for it looks where the water will be when the craft is there. Fly at it, along it or away from it, or all but hang before it with the hands off: the craft is taken over it. It stands
 before the Sun, and its shadow comes up the platform's legs first; the light comes through its top, green where it is thin.

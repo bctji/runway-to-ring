@@ -27,7 +27,7 @@ export function frame() {
 export function inIsland(F, a, b, h) { const p = sub(ecefBy(SHORE.at + a, b, h), F.foot); return [dot(p, F.x), dot(p, F.y), dot(p, F.z)]; }
 
 /** The core's heights on the lattice over FIELD, row by row along; in steps (a generator): { na, nb, h }. by: (along, aside) -> m, the core's oc_shore_by. */
-export function* latticeOf(by, rows = 12) {
+export function* latticeOf(by, rows = 1) {
   const G = SHORE.grid, na = Math.round((FIELD.a1 - FIELD.a0) / G) + 1, nb = Math.round((FIELD.b1 - FIELD.b0) / G) + 1, h = new Float32Array(na * nb);
   for (let i = 0; i < na; i++) {
     for (let j = 0; j < nb; j++) h[i * nb + j] = by(SHORE.at + FIELD.a0 + i * G, FIELD.b0 + j * G);
@@ -59,7 +59,7 @@ function sag(L, i0, j0, n, step) {
  * The mesh for a tier, in steps: { at: Float32Array of x, y, z; way: Int8Array of normals, 4 each; high: Float32Array, m over the sphere; index; squares: how many of
  * each width; off: the furthest any of it lies from the lattice, m }.
  */
-export function* meshOf(L, tier = 'high', blocks = 240) {
+export function* meshOf(L, tier = 'high', blocks = 12) {
   const T = TIERS[tier] || TIERS.medium, G = SHORE.grid, n = FIELD.block, F = frame(), at = [], way = [], high = [], index = [], squares = {};
   let off = 0, done = 0;
   const slope = (i, j) => {   // the ground's own lean there, by its neighbours on the lattice

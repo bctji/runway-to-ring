@@ -6,7 +6,7 @@
 
 import { SHOTS, main } from './gulf.mjs';
 
-const MADE = 'if (!o.ctx.sea.water) o.ctx.sea.make(o.ctx); o.ctx.shore.make(o.ctx)', AM = '&date=2026-11-12T10:20Z', NOON = '&date=2026-11-12T18:00Z';
+const MADE = 'if (!o.ctx.sea.water) o.ctx.sea.make(o.ctx); if (o.ctx.shore) o.ctx.shore.make(o.ctx)', AM = '&date=2026-11-12T10:20Z', NOON = '&date=2026-11-12T18:00Z';
 const B = 6000, bow = (v) => (v * v) / 60000;
 // a craft set down on the beach, 70 m in from the waterline and 900 m to the left of the island's middle, its nose along the sand
 const at = (along, aside) => { const w = (320 * Math.PI) / 180; return [along * Math.sin(w) + aside * Math.cos(w), along * Math.cos(w) - aside * Math.sin(w)]; };

@@ -388,7 +388,8 @@ void lowOverItIsThePilots() {
         Dice d(600 + i);
         const double h = 10 + i % 3, speed = 130 + 25.0 * (i % 7);
         double x = d(-60000, 60000), y = d(-60000, 30000);
-        if (x * std::sin(OC_GULF_SHORE_DEG * D2R) + y * std::cos(OC_GULF_SHORE_DEG * D2R) > 0) { x = -x; y = -y; }   // out at sea: level at ten metres toward an island's dunes the guard does take it
+        const double sx = std::sin(OC_GULF_SHORE_DEG * D2R), sy = std::cos(OC_GULF_SHORE_DEG * D2R), along = x * sx + y * sy, aside = x * sy - y * sx;
+        if (along > -9000 && along < 26000 && std::fabs(aside) < 20000) { x -= 40000 * sx; y -= 40000 * sy; }   // forty kilometres further out, where forty seconds do not bring it to the island: level at ten metres toward dunes the guard does take it
         put(x, y, h, speed, d(0, 2 * oc::PI), 0, 0, 12000, d(1000, 70000));
         oc_guard(1);
         fly(f, 40, [&](double) { level(h, speed); mean += oc_out()[OC_ALT]; });
