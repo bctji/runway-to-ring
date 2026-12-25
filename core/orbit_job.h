@@ -7,7 +7,8 @@
 // A row says what (OC_ASK_*), how much, and which way it counts:
 //   OC_JOB_MUST   all of these, and it is done. Their stages say in what order: those of one stage in any, and none before the stage before it is.
 //                 One that can no longer be done loses it.
-//   OC_JOB_MAY    each of these makes it a better one: done, done well with one, done beautifully with two. They count until it is over.
+//   OC_JOB_MAY    each of these makes it a better one: done, done well with one, done beautifully with two. They count until it is over. With a stage of its own,
+//                 over nought, only from when the job is at that stage.
 //   OC_JOB_KEEP   this has to hold all the way: broken, the job is lost. With a stage of its own, over nought, only until the job is at that stage.
 //   OC_JOB_KEPT   this makes it a better one, as a MAY does, if it still holds when it is over.
 // A wreck loses it, and a crew given the craft where the job is a hand's (a KEEP of OC_ASK_HAND). It is over once: what comes after is any flight.
@@ -24,7 +25,7 @@ extern "C" {
 enum {
     OC_JOB_ROW_WHAT = 0,   /* OC_ASK_* */
     OC_JOB_ROW_WAY,        /* OC_JOB_* below */
-    OC_JOB_ROW_STAGE,      /* 0, 1, 2 ...: a MUST's place in the order */
+    OC_JOB_ROW_STAGE,      /* 0, 1, 2 ...: a MUST's place in the order; the stage a KEEP holds until; the stage a MAY counts from */
     OC_JOB_ROW_A,          /* what they mean is the asking's, below */
     OC_JOB_ROW_B,
     OC_JOB_ROW_C,

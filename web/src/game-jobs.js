@@ -46,17 +46,18 @@ export function rowOf(q, where) {
   if (q.tell && !['sink', 'off'].includes(q.tell)) throw wrong(`it cannot tell of its ${q.tell}`);
   if (q.at && !(q.at.length === 3 && q.at.every(Number.isFinite))) throw wrong('where its mark stands is three numbers');
   if (q.until !== undefined && !(way[0].startsWith('ke') && Number.isInteger(q.until) && q.until > 0)) throw wrong('until: the stage up to which a rule holds, 1 or later');
+  if (q.once !== undefined && !(way[0] === 'may' && Number.isInteger(q.once) && q.once > 0)) throw wrong('once: the stage from which a thing one may counts, 1 or later');
   if (q.during && !((q.ask === 'hold' || q.ask === 'aboard' || q.ask === 'stones') && q.during.every((d) => d.length === 2 && d[0] > 0 && d[0] < (q.secs ?? q.many ?? STONES_MOST) && d[1]))) throw wrong('during: words for so many seconds of holding, so many aboard, or so many stones seen to');
   if (q.air !== undefined && !(q.ask === 'up' && way[0] === 'must' && typeof q.air === 'string' && q.air)) throw wrong('air: the line of a taking off once the wheels have left the ground');
   for (const [k, of] of [['thumb', 'line'], ['hoverThumb', 'hover'], ['closeThumb', 'closeLine']]) if (q[k] !== undefined && !(q[of] && typeof q[k] === 'string' && q[k] && !namesKey(q[k]))) throw wrong(`${k}: the ${of} for a touch screen, which has no keys to name`);
   if (q.hover !== undefined && !(way[0] === 'must' && typeof q.hover === 'string' && q.hover)) throw wrong('hover: the line to fly it by once the hover holds the craft');
   if (q.close !== undefined && !(q.hover && q.at && q.close > 0 && q.closeLine)) throw wrong('close: m from its place within which, flying at it or past it, it is too late to ask for the hover, with a line that says so (closeLine)');
-  const known = new Set(['ask', 'line', 'words', 'mark', 'at', 'lost', 'tell', 'said', 'until', 'during', 'doing', 'hover', 'thumb', 'hoverThumb', 'air', 'close', 'closeLine', 'closeThumb', ...WAYS, ...ASKS[q.ask]]);
+  const known = new Set(['ask', 'line', 'words', 'mark', 'at', 'lost', 'tell', 'said', 'until', 'during', 'doing', 'hover', 'thumb', 'hoverThumb', 'air', 'close', 'closeLine', 'closeThumb', 'once', ...WAYS, ...ASKS[q.ask]]);
   for (const k of Object.keys(q)) if (!known.has(k)) throw wrong(`"${q.ask}" has no "${k}"`);
   if (!q.words) throw wrong('no words for it');
   if (way[0] === 'must' && !q.line) throw wrong('no line to fly it by');
   if ((way[0] === 'keep' || (way[0] === 'must' && (q.ask === 'land' || q.ask === 'aboard' || q.ask === 'stones'))) && !q.lost) throw wrong('nothing to say when it is broken');
-  return [Object.keys(ASKS).indexOf(q.ask) + 1, WAYS.indexOf(way[0]), typeof q.must === 'number' ? q.must : q.until ?? 0, ...numbers, ...Array(6 - numbers.length).fill(0)];
+  return [Object.keys(ASKS).indexOf(q.ask) + 1, WAYS.indexOf(way[0]), typeof q.must === 'number' ? q.must : q.until ?? q.once ?? 0, ...numbers, ...Array(6 - numbers.length).fill(0)];
 }
 
 const KNOWN = new Set(['id', 'no', 'name', 'where', 'minutes', 'scene', 'ready', 'art', 'text', 'keys', 'touch', 'asks', 'count', 'left', 'after', 'done', 'gone', 'wave', 'people', 'eye', 'ghost', 'dark', 'stones', 'view', 'nerve']);
