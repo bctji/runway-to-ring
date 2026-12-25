@@ -31,7 +31,7 @@
 // TEST: hash_covers_the_guard
 // TEST: the_same_twice_and_resumed
 // TEST: a_long_climb_is_not_doubted_away
-// TEST: a_climb_faster_than_it_need_ends_the_look
+// TEST: a_climb_that_falls_off_is_not_doubted_away
 // TEST: given_back_it_is_not_taken_with_the_same_step
 // TEST: under_the_bridge_with_air_over_the_fins
 // TEST: saved_and_let_go_it_flies_on
@@ -1070,11 +1070,13 @@ void aLongClimbIsNotDoubtedAway() {
     CHECK(look > 40, "%.1f m", look);
 }
 
-// Nor one that climbs faster than a recovery would: there the recovery lets the climb fall off by itself, and that is its end, not twenty seconds of
-// it. (Until the wing held the craft again the look went on, six kilometres, by when what it does not count on was more than the room it can reckon
-// over steep ground: way out after way out came to nothing, and a craft 280 m over the gorge at 38 degrees up was taken 32 times in one climb. The
-// state is the first of those, its hand rolling the wings level: 2026-12-25.)
-void aClimbFasterThanItNeedEndsTheLook() {
+// Nor one that climbs faster than a recovery would. There the recovery lets the climb fall off by itself, for twenty seconds and six kilometres from a
+// climb as steep as this; and a fiftieth of that way, which a look among mountains does not count on, is more than the room it can reckon over steep
+// ground: way out after way out came to nothing, and a craft 280 m over the gorge at 38 degrees up was taken 49 times in four seconds. While the craft climbs
+// faster than it need the way it goes adds no more to that: the recovery is looked at again ten times a second as it is flown. (The look is still followed
+// to where the wing holds the craft again: ended sooner, it called good what was not, and a bold hand on the Milk Run was saved ten times and thrown over
+// the ridges where two saves had done.) The state is the first of those takes, its hand rolling the wings level: 2026-12-25.
+void aClimbThatFallsOffIsNotDoubtedAway() {
     inTheRange({2056.0, 10291.4, 999.9, {-173.13, -1.26, 133.36}, {-0.7863, -0.0092, 0.6178}, {-0.6032, 0.2275, -0.7644}, {0.300, -0.001, 0.004}, 14632, 0.13});
     const double look = oc::guardLook(oc::g);
     double least = 1e9;
@@ -1264,7 +1266,7 @@ const Test tests[] = {
     {"hash_covers_the_guard", hashCoversTheGuard},
     {"the_same_twice_and_resumed", theSameTwiceAndResumed},
     {"a_long_climb_is_not_doubted_away", aLongClimbIsNotDoubtedAway},
-    {"a_climb_faster_than_it_need_ends_the_look", aClimbFasterThanItNeedEndsTheLook},
+    {"a_climb_that_falls_off_is_not_doubted_away", aClimbThatFallsOffIsNotDoubtedAway},
     {"given_back_it_is_not_taken_with_the_same_step", givenBackItIsNotTakenWithTheSameStep},
     {"under_the_bridge_with_air_over_the_fins", underTheBridgeWithAirOverTheFins},
     {"saved_and_let_go_it_flies_on", savedAndLetGoItFliesOn},
