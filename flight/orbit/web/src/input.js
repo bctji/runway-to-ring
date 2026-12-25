@@ -57,7 +57,7 @@ export const HELP_PAGES = [
     ['N', 'the map: orbit, the Ring close up, the ground track (Shift-N: the next)'],
     ['F', 'the Moon through a telescope, and back'],
     ['[', 'the last landing again, from outside'],
-    ['8', 'the flight director: when it shows'],
+    ['8, Shift-8', 'flight director: its goal; when it shows'],
   ] },
   { name: 'A game pad, unless you change it', rows: [
     ['left stick', 'fly; the right one yaws'],
@@ -102,6 +102,7 @@ export const HELP_TOUCH_PAGES = [
     ['BRAKES', 'brakes on / off'],
     ['GUARD', 'the guard, on / off: it does not let you fly into the ground'],
     ['HOLD', 'what the craft holds to by itself, in turn: attitude, prograde, retrograde, the Ring, the hub\'s port, the deck (hover)'],
+    ['GOAL', 'where you mean to go, in turn: none said, orbit, the dock, a pad in the Ring, home, only flying. The flight director leads there from wherever you are'],
     ['TV', 'thrust vectoring, on / off: the stick turns the craft on its own thrust'],
     ['FREE', 'free hands, on / off: loops, rolls and stalls; off, the stick holds a pitch and a bank'],
     ['YAW', 'with TV: slide it to swing the nose flat, or to turn on the spot'],
@@ -203,9 +204,9 @@ export class Input {
       const map = {
         ' ': 'crew', g: 'gear', b: 'brake', v: 'view', h: 'help', t: 'approach', o: 'orbit', ',': 'slower', '.': 'faster',
         1: 'sas0', 2: 'sas1', 3: 'sas2', 4: 'sas3', 5: 'sas4', 6: 'sas5', 7: 'takeoff', c: 'deck', z: 'full', x: 'cut', Backspace: 'reset', p: 'dock', r: 'return', Enter: 'walk',
-        f: 'moon', 9: 'quality', 8: 'fd', '`': 'tv', '~': 'tv', '\\': 'scenes', '/': 'pads', '?': 'pads', ']': 'clear', "'": 'numbers',
+        f: 'moon', 9: 'quality', 8: 'goal', '`': 'tv', '~': 'tv', '\\': 'scenes', '/': 'pads', '?': 'pads', ']': 'clear', "'": 'numbers',
       };
-      const c = e.shiftKey && k === 'c' ? 'autoland' : e.shiftKey && k === 'v' ? 'film' : e.shiftKey && k === 'g' ? 'guard' : e.shiftKey && k === 'f' ? 'hands' : e.shiftKey && k === 't' ? 'wave' : map[k] ?? (e.code === 'Backquote' ? 'tv' : e.shiftKey && SHIFTED[e.code] ? map[SHIFTED[e.code]] : undefined);   // Shift held, for + or from habit
+      const c = e.shiftKey && e.code === 'Digit8' ? 'fd' : e.shiftKey && k === 'c' ? 'autoland' : e.shiftKey && k === 'v' ? 'film' : e.shiftKey && k === 'g' ? 'guard' : e.shiftKey && k === 'f' ? 'hands' : e.shiftKey && k === 't' ? 'wave' : map[k] ?? (e.code === 'Backquote' ? 'tv' : e.shiftKey && SHIFTED[e.code] ? map[SHIFTED[e.code]] : undefined);   // Shift held, for + or from habit
       if (c !== undefined) this.commands.push(c);
     }
     if (down) this.held.add(k);

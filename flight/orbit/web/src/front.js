@@ -13,7 +13,7 @@ import { reachesOrbit } from './scenes-cards.js';
 export const GROUPS = {
   go: ['scenes', 'places', 'challenges', 'tour', 'tour-landing', 'show', 'world', 'wind', 'wave', 'replay'],
   crew: ['crew', 'orbit', 'approach', 'dock', 'autoland', 'deck', 'takeoff', 'return', 'walk'],
-  craft: ['gear', 'brake', 'sas-next', 'hover', 'tv', 'hands'],
+  craft: ['gear', 'brake', 'sas-next', 'goal', 'hover', 'tv', 'hands'],
   view: ['view', 'map', 'slower', 'faster'],
   page: ['help', 'sound', 'music', 'pads', 'clear', 'guard', 'reset', 'quality', 'more'],
 };
@@ -21,7 +21,7 @@ export const GROUPS = {
 // The key that does what the button does, shown on it where there is a keyboard, so that pressing it teaches the key.
 export const KEYS = {
   tour: '0', 'tour-landing': 'Shift-0', scenes: '\\', show: 'F4', crew: 'Space', orbit: 'O', approach: 'T', dock: 'P', deck: 'C', autoland: 'Shift-C', takeoff: '7', return: 'R', walk: 'Enter',
-  replay: '[', wave: 'Shift-T', gear: 'G', brake: 'B', 'sas-next': '1–6', hover: '6', tv: '`', hands: 'Shift-F', guard: 'Shift-G', view: 'V', map: 'N', slower: ',', faster: '.', help: 'H', sound: 'Y', music: 'Shift-Y', quality: '9', pads: '/', clear: ']', reset: 'Backspace',
+  replay: '[', wave: 'Shift-T', gear: 'G', brake: 'B', 'sas-next': '1–6', hover: '6', tv: '`', hands: 'Shift-F', guard: 'Shift-G', view: 'V', map: 'N', slower: ',', faster: '.', help: 'H', sound: 'Y', music: 'Shift-Y', quality: '9', goal: '8', pads: '/', clear: ']', reset: 'Backspace',
 };
 
 // The jobs of the crew's own, each with the mode that is it being done.
