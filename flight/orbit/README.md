@@ -1715,14 +1715,14 @@ the other in a third of a second. On anything else, the Ring's floor say, `new F
 | `does` | `stand`, `walk`, `run`, `hold` (or `crouch`: down on a knee, a hand on the ground, or on `grip`), `climb`, `sit`; and in one word `look`, `wave`, `shield`, `helmet`, `point` |
 | `arm`, beside any of them | `wave`, `shield` (the forearm before the brow), `helmet` (a hand on it), `point` |
 | `kind` | `suit` (orange, for the sea: a waistcoat that floats, a hood, a helmet), `climber` (harness, helmet, pack, rope), `hut` (wool and a cap), `doctor` (a long coat, open, and a red pack), `crew` (the flight deck's), `shirt`, `dress`, `pack` |
-| `light`, the second argument, what is not given being what near things there are lit by | `sun`, `sunLight`, `sky`, `ground`, `lamp`, `air`, `plane` (one floor for all, so that shadows that cross are no darker), `over`; and for each person `shade`, how much of the Sun gets to them |
+| `light`, the second argument, what is not given being what near things there are lit by | `sun`, `sunLight`, `sky`, `ground`, `lamp`, `air`, `plane` (the ground their shadows fall on, where it is not what each stands on: on a ladder nobody has a shadow without it), `over`; and for each person `shade`, how much of the Sun gets to them |
 
 **How they move** (`folk-pose.js`) is worked out as a skeleton of thirteen bones, in plain numbers. The feet are put where the gait has them and the legs bent to reach: on the ground a
 foot goes back exactly as fast as its owner goes forward, so it stays where it was put down; a runner at 4.6 m/s bears on each
 foot for 27 % of a stride and is off the ground for the other 46. Hands are put on a rung, on the ground, before the brow. A wind is leaned into as far as its push over their weight, and what they wear lies over with it and beats.
 
 **The drawing.** A person is a row of a small texture, bones and colours; a kind is a draw, and one more for its shadow, which is their own shape laid flat along the Sun's
-light on the ground they stand on. From 2,476 to 3,882 triangles whole, within 14 m at medium; 922 to 1,522 past that; past 32 m, 356 to 518. Twelve in suits at 50 m are 5,880 triangles, and as many
+light on the ground they stand on, and no darker where two cross. What is worn under something, trousers in a boot or a shirt under a coat, no wind moves, or it would come out through it. From 2,476 to 3,794 triangles whole, within 14 m at medium; 922 to 1,482 past that; past 32 m, 356 to 518. Twelve in suits at 50 m are 5,880 triangles, and as many
 again for their shadows, which low does not draw. In software (SwiftShader, four cores, 960×540, the middle of thirteen frames each way) low went from 86 to 93 ms a frame with them, and medium,
 shadows and all, from 457 to 441, which is to say that they are lost in its noise; working out their poses is 0.6 ms of the processor. On a graphics card it has not been timed.
 
