@@ -5,6 +5,7 @@
 //     record flights <folder>        the recorded flights
 //     record tables <folder>         the tables: the sound barrier's by height and Mach number
 //     record proof -                 the numbers that Flight/prove.cpp holds a core against
+//     record ask -                   the core asked by somebody else's program (native-core.cjs): the calls on standard input, one to a line; after each a line of JSON: whether the last flight began, the sound barrier's block, the flight's
 
 #include "../package/Proof/the_core.h"
 
@@ -234,6 +235,27 @@ int main(int argc, char** argv) {
         oc_reset(32.91569901, -97.02600098, 180.3);
         oc_step(3000);
         std::printf("{\"MINUTE\": \"%08x\", \"HASH\": \"%08x\", \"T\": %.2f, \"APO\": \"%.4f\", \"PERI\": \"%.4f\", \"INC\": \"%.5f\", \"PROP\": \"%.2f\", \"QBAR\": \"%.2f\", \"G\": \"%.4f\"}\n", oc_hash(), whole, end[0], end[1], end[2], end[3], end[4], q, g);
+        return 0;
+    }
+    if (what == "ask") {
+        char call[16];
+        double a[6];
+        int began = 0;
+        while (std::scanf("%15s", call) == 1) {
+            const std::string name = call;
+            const int wants = name == "reset" ? 3 : name == "begin" ? 6 : name == "step" ? 1 : 0;
+            if (!wants) { std::fprintf(stderr, "no such call: %s\n", call); return 2; }
+            for (int i = 0; i < wants; ++i) if (std::scanf("%lf", &a[i]) != 1) { std::fprintf(stderr, "%s wants %d numbers\n", call, wants); return 2; }
+            if (name == "reset") oc_reset(a[0], a[1], a[2]);
+            else if (name == "step") oc_step((int)a[0]);
+            else began = oc_begin(a[0], a[1], a[2], a[3], a[4], a[5]);
+            const auto block = [](const double* x, int n) { for (int i = 0; i < n; ++i) std::printf("%s%.17g", i ? "," : "", std::isfinite(x[i]) ? x[i] : 0.0); };
+            std::printf("{\"began\":%d,\"boom\":[", began);
+            block(oc_boom_out(), oc_boom_out_len());
+            std::printf("],\"out\":[");
+            block(oc_out(), oc_out_len());
+            std::printf("]}\n");
+        }
         return 0;
     }
     return 2;

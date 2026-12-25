@@ -39,7 +39,8 @@ namespace
 	UMaterialInterface* Asset(const FString& Name)
 	{
 		const FString Path = FString::Printf(TEXT("/Spaceplane/Craft/%s.%s"), *Name, *Name);
-		return LoadObject<UMaterialInterface>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet, nullptr);
+		// The names are string views in 5.8, and a view is not made from a nullptr: https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/CoreUObject/LoadObject?application_version=5.8
+		return LoadObject<UMaterialInterface>(nullptr, *Path, FStringView(), LOAD_NoWarn | LOAD_Quiet);
 	}
 
 	// The material each kind of surface wears (tools/craft/craft.mjs has the kinds; Content/Python/make_craft.py makes them)
@@ -124,7 +125,7 @@ bool rtr::LoadCraft(const TCHAR* Name, std::vector<Shape>* Shapes)
 void rtr::BuildPart(UProceduralMeshComponent* Mesh, const std::vector<Shape>& Shapes, TArray<FGlowing>& Glowing)
 {
 	Mesh->ClearAllMeshSections();
-	UMaterialInterface* Plain = LoadObject<UMaterialInterface>(nullptr, PlainPath, nullptr, LOAD_None, nullptr);
+	UMaterialInterface* Plain = LoadObject<UMaterialInterface>(nullptr, PlainPath);
 	int32 Index = 0;
 	for (const Shape& Each : Shapes)
 	{
