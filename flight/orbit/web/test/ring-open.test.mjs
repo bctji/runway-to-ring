@@ -51,12 +51,20 @@ test('the open world is drawn when the core says so; back in the roofed one the 
       o.command('world');
       await window.frames_(3);
       const second = { open: o.core.ringAir.open, land: has('open.ground') && has('open.walls') && has('open.lamps'), marks: has('deck.floor') && has('deck.lamps') };
+      // what the open world's own parts need painted is asked of the hands by name, and what was asked for is on them: a surface
+      // that is built from and not asked for comes back bare, and nothing says so
+      second.gardens = has('open.gardens');
+      second.painted = o.ring.work().filter((w) => w[0] === 'ringPaint').map((w) => w[1]);
+      second.paint = o.ring.materials.filter((m) => m.isMeshStandardMaterial && m.map && m.roughnessMap).length;
       o.command('world');
       await window.frames_(3);
       return { first, second, third: { open: o.core.ringAir.open, land: has('open.'), parts: window.parts() } };
     });
     assert.deepEqual([r.first.open, r.first.land], [0, false], 'the roofed world to begin with, and no open land');
     assert.deepEqual([r.second.open, r.second.land, r.second.marks], [1, true, true], 'the open one, its ground, walls and lamps, and the flight deck in it');
+    assert.ok(r.second.gardens, 'the gardens behind the houses are one of its parts');
+    assert.deepEqual(r.second.painted, ['hubOpen', 'radOpen', 'cells'], 'the hub, the radiators and the arrays of the open world are painted by the hands');
+    assert.equal(r.second.paint, r.second.painted.length, 'and each of them has its paint on it');
     assert.deepEqual([r.third.open, r.third.land], [0, false], 'and the roofed one again');
     assert.deepEqual(r.third.parts, r.first.parts, 'drawn as it was');
     assert.deepEqual(errors, []);
