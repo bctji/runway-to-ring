@@ -9,7 +9,9 @@ import * as THREE from 'three';
 const LONG = 95, WIDE = 0.15;   // m, and the tangent of half its spread
 
 export class Beam {
-  constructor() {
+  // long, wide: m, and the tangent of half its spread: the leg lamps' own; the floods turned to the floor are shorter and wide (fx.js)
+  constructor(long = LONG, wide = WIDE) {
+    const LONG = long, WIDE = wide;   // eslint-disable-line no-shadow
     this.uniforms = {
       uColour: { value: new THREE.Vector3() }, uUp: { value: new THREE.Vector3(0, 1, 0) }, uFloorAt: { value: -1e6 },
     };

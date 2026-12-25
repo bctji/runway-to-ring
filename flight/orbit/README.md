@@ -265,8 +265,13 @@ Ring from outside, receding).
 
 **Night Shift** (`?job=night-shift`). The hour is the job's own (`hours.js`, `JOB_HOURS`: 02:15 UTC, the Ring 6,800 km behind the Earth from the Sun and 820 km from the middle of its
 shadow at the fix, and in it for the five minutes after); the pads' floods are out (`ring-deck-view.js`, `out`) until the craft is down, and then come up, which is the dispatcher's last
-word; and what is left to see by is what a pilot has: the landing lamps' shaft and their pool on the plating from 90 m down, the deck's own lit marks, the town's windows, the wet of
-the deck. It is flown in the deck's hold (the start is the autoland's fix, taken from it): the stick held forward keeps the speed, let go it stops, the lever sinks. **The autoland's
+word; and what is left to see by is what a pilot has: the craft's own floods, the deck's lit marks, the town's windows, the wet of the deck. **The floods** (`craft-flood.js`) are the
+two lamps in the strakes' roots, turned to the floor when the wheels are down over the Ring's floor in the dark: on its jets the craft stands nose up, and the leg lamps with it, at
+nothing. They point 55 degrees ahead of straight down whichever way the nose stands, so that their pool lies 1.4 times as far before the craft as it is high, where the eye behind it is
+looking. They are on from 300 m; over 100 m their light on the floor falls as the square of the height, a quarter as bright from the fix as on the way in, which is how the pool comes up
+out of the dark; under 100 m they are turned down as the floor comes up, as a pilot would, so that it is never a glare. The pool lies on the lake and the land (in their own picture,
+`ring-ground.js`: water gives back a tenth), on the deck's plating (`fx-light.js`), and their shaft stands in the air (`fx-beam.js`). The strength, the spread, the 100 m and the land's
+share against the plating's are chosen. Trees and houses are not lit by them (GJ10). It is flown in the deck's hold (the start is the autoland's fix, taken from it): the stick held forward keeps the speed, let go it stops, the lever sinks. **The autoland's
 instrument stays and its way does not**: the box with the height, the sink, the speed, the weight, the air and who holds the craft up is the craft's own, and a pilot at night flies on
 it; the gates and the line drawn in the sky are what the autoland has solved, and with them the dark would be no job. Calling the autoland, or any crew, loses it; so does a tank under
 400 kg, which a craft left hovering 190 m up comes to within five minutes. Down anywhere but on a pad is not down: the job waits. Made-up pilots (`player.mjs`, `holdHand`): on the cross

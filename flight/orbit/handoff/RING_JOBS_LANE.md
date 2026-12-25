@@ -43,6 +43,11 @@ three marks (`web/test/game.test.mjs`), a person's hand for each in `web/test/pl
 - **The instrument stays, the way does not.** The box is the craft's own (height, sink, speed, weight, air, who holds it up) and is what a pilot flies on at
   night. The gates and the line in the sky are the autoland's solution; drawn, the dark would be no job. The approach's score (out of 100, against that
   way) is left out with it.
+- **The craft has floods that point at the floor** (second round: "the pool of them on the deck coming up out of the dark should be what one flies by").
+  The leg lamps point where the nose does, which on the jets is up. The strake lamps turn to the floor, 55 degrees ahead of straight down; their pool is
+  drawn on the land and the lake by the land's own shader and on the plating by the sheet that was there; full power over 100 m and dimmed under it.
+  First tries that were wrong: 18 and 35 degrees ahead (the pool was under the belly, hidden from the eye behind); a cone 53 degrees wide at 60 ahead (it lit
+  the lake to the horizon).
 - **The floods come up when the craft is down.** It is the dispatcher's last word, and the ending is seen by them.
 - **The hour is the job's own**, apart from the start points' (`JOB_HOURS`): the look test holds every key of `HOURS` to be a start point.
 - **The tank is the clock.** A hover 190 m up in next to no air costs some 16 kg a second; the job is lost under 400 kg.

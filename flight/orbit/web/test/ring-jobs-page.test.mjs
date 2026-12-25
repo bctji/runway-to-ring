@@ -102,6 +102,9 @@ test('Night Shift on the page: the Ring in the Earth\'s shadow, the floods out, 
     assert.ok(dark.behind > 6e6 && dark.off < 3e6, `the Ring ${dark.behind} m behind the Earth from the Sun, ${dark.off} m off the shadow's middle line`);
     assert.ok(dark.way === false && dark.panel !== 'none', `the way drawn: ${dark.way}; the instrument: ${dark.panel}`);
     assert.ok((await floods()).every((v) => v < 0.02), `the floods at ${await floods()}`);
+    // and its own floods are turned to the floor: their pool on the land under it from up here, at full power over 100 m, and their shaft in the air where the tier draws one
+    const own = await see(() => { const o = window.orbitSketch, u = o.ring.open.ground.craft.uFlood.value; return { h: o.core.deck.height, flood: o.ctx.flood, land: u.x, shaft: o.ctx.fx.parts.flood ? o.ctx.fx.parts.flood.mesh.visible : null, sheet: o.ctx.fx.parts.pool.mesh.visible }; });
+    assert.ok(own.h > 100 && own.h < 200 && own.flood && own.flood[0] === 690000 && own.land === own.flood[0] && own.shaft !== false && own.sheet, JSON.stringify(own));   // at the lowest tier there is no shaft (fx.js)
     assert.match(await text('#statusline'), /^Down on a pad/);
     assert.ok(await ended(160), 'not down');
     assert.match(await text('#ending h2'), /^Done well, in 1:3\d$/);
