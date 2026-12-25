@@ -119,3 +119,20 @@ test('a house is square to its street and fronts it; its drive runs from the fro
   }
   assert.ok(n > 800 && cars > 0.5 * n && cars < 0.75 * n && fences > 0.6 * n, `${n} houses, ${cars} cars, ${fences} fences`);
 });
+
+test('no house stands in a river: every one is clear of the river\'s eased line by its bed and more', { skip: why }, async () => {
+  const C = await import('../src/earth-country.js'), DATA = await import('../data/country.js');
+  const here = S.placeOf(LAT, LON), soft = S.smaller(blocks, 16);
+  const off = (l, x, y) => { let d = 1e9; for (let i = 0; i + 1 < l.length; i++) { const [ax, ay] = l[i], [bx, by] = l[i + 1], u = bx - ax, v = by - ay, t = Math.min(1, Math.max(0, ((x - ax) * u + (y - ay) * v) / (u * u + v * v || 1))); d = Math.min(d, Math.hypot(x - ax - u * t, y - ay - v * t)); } return d; };
+  const rivers = C.linesOf(DATA.RIVERS, LAT).map((r) => C.eased(r.line)).filter((l) => l.some((p) => Math.hypot(p[0] - 19500, p[1] + 15200) < 3000));
+  assert.ok(rivers.length > 0, 'a river passes south-west of Dallas');
+  let n = 0, nearest = 1e9, refused = 0;
+  for (let i = 21; i <= 26; i++) for (let j = -22; j <= -16; j++) {
+    const t = S.tractAt(here, i, j);
+    if (t.kind !== 'homes') continue;
+    for (const b of S.homesOf(here, t, soft)) { n++; nearest = Math.min(nearest, ...rivers.map((l) => off(l, b.x, b.y))); }
+    for (let k = 0; k < 200; k++) { const x = (i + S.rnd(k, i, 77)) * HALF, y = (j + S.rnd(k, j, 78)) * HALF; if (rivers.some((l) => off(l, x, y) < 40) && here.taken(x, y, 10)) refused++; }
+  }
+  assert.ok(n > 2000 && refused > 10, `${n} houses round the river, ${refused} places in it refused`);
+  assert.ok(nearest > 46, `the nearest house is ${nearest.toFixed(0)} m from the river's line`);
+});
