@@ -27,7 +27,7 @@ const orbit = resolve(here, '..');
 export const SOFTWARE_GL = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-precise-memory-info'];
 const LONG = 300_000;
 export const METER = readFileSync(join(here, 'gl-meter.js'), 'utf8');
-const SCENES = ['runway', 'aerobatics', 'final', 'edge', 'orbit', 'port', 'approach', 'hover', 'deck', 'entry'];
+const SCENES = ['runway', 'aerobatics', 'final', 'edge', 'orbit', 'port', 'approach', 'hover', 'deck', 'entry', 'streets'];
 
 // moments.mjs's flights, and each start point as a flight of one
 export const PLACES = [...FLIGHTS, ...SCENES.map((s) => ({ query: `scene=${s}`, moments: [[`scene-${s}`, `the start point ${s}`, '']] }))];
