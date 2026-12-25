@@ -66,6 +66,18 @@ the deck still 100 degrees off the nose; W held then flies past it at 40 m/s, ne
   take it out of the picture before noon, and the wave's light is tuned to this one. A beacon on the derrick, or the flare lit, would find it (the sea's lane). The line's "= up, and over it"
   comes and goes each second while the craft climbs past what stopped it.
 
+### Where lane/twenty-first-minute stopped (2026-12-25, 09:40 UTC, on the integrating session's word)
+
+- **Done, and whole at c03deee5 and after:** everything above. Run on it: `game.test.mjs` 45 of 45, `hud` 9, `hover` 7, `scenes` 9; `test_job` natively and as WebAssembly; the page's files
+  `game-page` 4 of 4, `front-page` 3 of 3, `page` 1 of 1, `look-page` 4 of 4, `ring-jobs-page` 2 of 2. Not run: `speed-page`, and the rest of the page's files.
+- **Tried last, and thrown away, not committed:** what stopped the craft short said for 2.5 s after it holds no more, against the flicker of "= up, and over it" (`stoodOff`, a few lines beside
+  `noseHand`). The hand 0.8 s late that asks at 1000 m then holds = too long, and has the nine in 38 s before the crest where it had 59. A shorter time, or said only while the craft does not climb, is next.
+- **Next, in this order:** the flicker; a test on the page of the notice for a wrong `?job=` or `?scene=` (it was looked at with `tools/play.mjs`, and no test holds it); the hover's turn side,
+  which for a level craft is the sign of a roll of nothing (`hover.cpp`, "as it banks already"): toward the side of the platform the deck is on would stand it seaward every time, the hover's lane;
+  asked 290 to 350 m out the hover stands 700 to 960 m up and the job is lost (GHV2: the line says too near from 380 m, and no more can be done outside the hover); the glare at the start
+  (the flare lit, or a lamp on the derrick: the sea's lane); the radio's place on a phone seen in a picture (it was measured: 338 to 652 px beside readouts that end at 290).
+- **scenes.js** is touched by one commit (305ee643): the words for a start point the page does not know go through the log's `notice` and not straight to `ctx.say`, three lines in `init`.
+
 ## What was decided, and why
 
 - **What a chain is worth is points times the number of different acts**, and not times the acts: so the way to more is to do something else next, and not the same again. Another wall is as good as new, for a street is a run of walls; the same one again is worth half, for else one flies round one tower.
