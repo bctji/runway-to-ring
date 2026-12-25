@@ -45,20 +45,20 @@
       "gone": "He is free again tomorrow at four."
     },
     {
-      "id": "the-milk-run", "no": 3, "name": "The Milk Run", "where": "The Range, on a cold morning", "minutes": 4,
+      "id": "the-milk-run", "no": 3, "name": "The Milk Run", "where": "The Range, on a cold afternoon", "minutes": 4,
       "scene": "range",
       "keys": [["S W", "the nose up, down"], ["A D", "lean"], ["=", "power"]], "touch": "The stick is under your left thumb, the power under your right.",
-      "text": ["There is a hut under the glacier with eleven schoolchildren in it, and no milk.", "Take the gorge and stay down in it: over the ridges the wind would have the crates off you."],
+      "text": ["There is a hut up at the pass with eleven schoolchildren in it, and no milk for their supper.", "Under the bridge and up the gorge, and stay down in it: over the ridges the wind would have the crates off you."],
       "asks": [
-        { "must": 0, "ask": "pass", "e": -736449, "n": 544000, "u": -65636, "within": 280, "line": "Up the valley, along the river, and into the gorge", "words": "into the gorge", "mark": "the gorge", "said": "In you go. It bends, and then it bends the other way." },
-        { "must": 1, "ask": "pass", "e": -738673, "n": 548011, "u": -66105, "within": 250, "line": "Through the gorge, under its walls and round its bends", "words": "round its bends", "mark": "the gorge", "said": "They can hear you already." },
-        { "must": 2, "ask": "pass", "e": -741040, "n": 549358, "u": -66389, "within": 260, "line": "Through the gorge, and out over the lake", "words": "out over the lake", "mark": "the lake", "said": "That is the lake. Left at the end of it, and up." },
-        { "must": 3, "ask": "pass", "e": -749315, "n": 546300, "u": -66953, "within": 110, "fast": -165, "line": "Low and slow past the hut's door: 165 m/s or less", "words": "past the door of the hut, slowly enough", "mark": "the hut" },
+        { "must": 0, "ask": "pass", "e": -736414, "n": 544034, "u": -65653, "within": 100, "line": "Up the valley, along the river, and under the bridge", "words": "under the bridge", "mark": "the bridge", "said": "Under it. A man up there has lost his hat." },
+        { "must": 1, "ask": "pass", "e": -738673, "n": 548011, "u": -66105, "within": 250, "line": "Through the gorge, under its walls and round its bends", "words": "round the gorge's bends", "mark": "the gorge", "said": "It bends, and then it bends the other way. Mind the falls." },
+        { "must": 2, "ask": "pass", "e": -747562, "n": 548751, "u": -67044, "within": 400, "line": "Up over the falls, down the lake and past the village", "words": "over the lake, past the village", "mark": "the village", "said": "That is the village. Past the church, and up the ice." },
+        { "must": 3, "ask": "pass", "e": -750608, "n": 539446, "u": -65042, "within": 150, "fast": -165, "line": "Up the glacier, and slowly by the hut at the pass: 165 m/s", "words": "by the door of the hut at the pass, slowly enough", "mark": "the hut" },
         { "keep": true, "ask": "below", "over": 650, "secs": 5, "words": "down between the mountains", "lost": "Up over the ridges, and the wind has had the crates: there is milk all over the mountain" },
-        { "may": true, "ask": "bank", "points": 6000, "words": "6,000 of nerve on the way", "said": "They are counting your bends on the blackboard." },
-        { "kept": true, "ask": "time", "within": 180, "words": "while it is still cold, in three minutes" }
+        { "may": true, "ask": "act", "act": "under", "times": 1, "under": 50, "words": "under the arch with 50 m of air or less over you", "said": "The man on the bridge says he could have had his hat back." },
+        { "kept": true, "ask": "time", "within": 225, "words": "in time for supper, in three and three quarter minutes" }
       ],
-      "left": [[60, "Two minutes gone. Somebody is laying the table."]],
+      "left": [[60, "A minute to supper. Somebody is laying the table."]],
       "done": ["It is milk. Mostly.", "They say thank you, and is there any cocoa.", "Eleven white moustaches, Zero-One, and a drawing of you on its way."],
       "gone": "They are having it on toast instead."
     },

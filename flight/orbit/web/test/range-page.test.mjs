@@ -32,13 +32,17 @@ test('?scene=range begins in the mouth of the valley in its afternoon, the mount
       await frames(p);
       const a = await p.evaluate(() => {
         const o = window.orbitSketch, c = o.ctx, s = o.core.s, eye = c.range.map.of(c.cam), at = c.range.map.of(c.P);
-        return { eye, at, over: at[2] - c.groundUnder(c.P), count: c.range.view.count, on: c.range.view.on, tas: s.tas, auto: Math.round(s.auto), jd: o.core.sky.jd - s.t / 86400, status: document.getElementById('status').textContent };
+        return { eye, at, alt: s.alt, over: at[2] - c.groundUnder(c.P), count: c.range.view.count, on: c.range.view.on, tas: s.tas, auto: Math.round(s.auto), jd: o.core.sky.jd - s.t / 86400, status: document.getElementById('status').textContent };
       });
       assert.ok(Math.hypot(a.at[0] - 13050, a.at[1] + 13060) < 3000 && a.over > 150 && a.over < 260, JSON.stringify(a));
       assert.ok(a.tas > 190 && a.tas < 210 && a.auto === 0);
       assert.ok(Math.abs(a.jd - hourOf('range')) < 2e-5);
-      assert.ok(a.on && a.count.pieces > 40 && a.count.pieces < 700 && a.count.made > 100, JSON.stringify(a.count));
+      assert.ok(a.on && a.count.pieces > 30 && a.count.pieces < 700 && a.count.made > 100, JSON.stringify(a.count));   // (39 at low since what the mountains hide is left out)
       assert.doesNotMatch(a.status, /Failed|cannot/);
+      // HEIGHT counts from the river under the craft, not from the sea
+      await p.waitForFunction(() => /HEIGHT/.test(document.getElementById('readouts').textContent), null, { timeout: 60000 });
+      const read = await p.evaluate(() => { const o = window.orbitSketch, c = o.ctx; return { line: document.getElementById('readouts').textContent.match(/HEIGHT\s+(\d+) m/), over: o.core.s.alt - c.groundUnder(c.P), alt: o.core.s.alt }; });
+      assert.ok(read.line && Math.abs(Number(read.line[1]) - read.over) < 25 && read.alt - read.over > 150, `HEIGHT ${read.line && read.line[1]} m, ${read.over.toFixed(0)} m over the ground and ${read.alt.toFixed(0)} over the sphere`);
       // the picture: the walls to the left and the right are not sky, and the sky over the valley is
       const px = await p.evaluate(async () => {
         const o = window.orbitSketch, gl = o.renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, out = {};

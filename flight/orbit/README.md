@@ -1134,9 +1134,10 @@ a ball but not a craft (INVARIANTS.md).
 
 Nine hundred kilometres north-west of 17C, where the map has high country, stands a range of mountains sixty kilometres across, made up for flying
 through (`core/orbit_range.h`, `core/range.cpp`; `web/src/range*.js`; `?scene=range`). A loop runs through it, the **Way**, 57.7 km round: up a broad
-valley along its river; through a gorge three hundred metres wide with walls six hundred high and four bends of nine hundred metres in it; up a horseshoe
-of falls, 79 m of them, at its head (23.4 km along) and over the lake they come from; up a glacier five kilometres long to a pass at 2,320 m between two
-peaks; and down a long valley to where it began. The highest summit stands in the middle of the loop, at 3,561 m.
+valley along its river; under a bridge and through a gorge three hundred metres wide with walls six hundred high and four bends of nine hundred metres in
+it; up a horseshoe of falls, 79 m of them, at its head (23.4 km along) and over the lake they come from, past a village at the lake's head; up a glacier five
+kilometres long to a pass at 2,321 m between two peaks, where a hut stands; and down a long valley to where it began. The highest summit stands in the
+middle of the loop, at 3,561 m. Its hour is its afternoon (`web/src/hours.js`): the Sun low in the south-west, the gorge half in shadow.
 
 - **It is solid, and one function has it.** The ground is a net of triangles four metres apart, and the wheels, the wreck, the guard and the page all
   ask the same one; near the eye the page draws those very triangles, so what is seen is what is hit. A wing, the nose or a fin in a wall is a wreck,
@@ -1155,20 +1156,43 @@ peaks; and down a long valley to where it began. The highest summit stands in th
   there for all of it, for the light far off to fall on (`range-relief.js`); the woods, spruces and larches gone gold, are worked out tree by tree where one is
   near and painted where one is not; the water mirrors the mountains by a march through their heights. An eye down between walls opens, and the globe
   behind it all is worked out at half its size, which nobody can tell. What the mountains will hide is not worked out at all.
+- **What is built there** (`core/range_built.cpp`, `oc_range_built_out`; drawn by `web/src/range-built.js`, `range-shape.js`): 92 boxes that stand upright, solid
+  as the ground is and kept off by the guard. A bridge square to the river 12.0 km along the Way, its deck 212 m over the water from tunnel to tunnel and an
+  arch of 415 m under it, in 45 pieces: the arch hangs 191 m over the water at the least within 60 m of the Way, and is to be flown under. A village of 33
+  houses and five barns at the head of the lake, with a church, a landing stage and boats. A hut at the pass, and a refuge on a ledge of the gorge's wall
+  15 km along, 298 m over the river, to hover beside. Roofs, and the train that crosses the bridge, are drawn and not solid.
+- **Falling water and cloud** (`range-falls.js`, `range-lips.js`, `range-cloud.js`): the horseshoe at the head of the gorge, thin falls off the gorge's rim,
+  and clouds that hang on the lee of the summits, all by the flight's own clock. The Way's water steps up at the horseshoe (`core/range_way.h`), and the
+  sound finds the falls from that step (`sound-range.js`).
+- **A wind among them** (`rangeWind`, `core/range.cpp`), when a wind is set (`oc_wind`): up the slopes that face it and down behind the ridges, faster over a
+  crest and slower in a valley, and more gusty in a ridge's lee. On a light day, 120 m over the ground: 16.2 m/s over the crests and 5.2 in the valleys,
+  5.6 m/s up where it meets a slope and 5.9 down behind one, nothing of it at 8,800 m. No start point and no job sets a wind yet, so on the page the air there
+  is still: see GR5.
+- **Nerve there** (`core/nerve.cpp`): under the bridge is an act, UNDER IT, called once however many pieces go by overhead, with the air there was over the
+  craft's back, at whatever height one goes under it; over its deck, or over a roof of the village, by less than twenty metres is a roof.
+- **The job there** is the Milk Run (`web/data/jobs.json`): a crate to the hut at the pass, under the bridge, round the gorge's bends, over the falls and the
+  lake past the village, up the glacier, and by the hut's door at 165 m/s or less; never more than 650 m over the ground for five seconds. Done better with
+  50 m of air or less over the craft under the arch, and in three and three quarter minutes.
+- **HEIGHT** on the screen and on the panel counts from the ground under the craft there, not from the sea (`hud.js`, `craft-panel.js`).
 - **Pictures.** `node tools/range_film.mjs --from 13.5 --stills 6 --secs 4 --out <folder>` flies the Way by hand and takes them, from the chase view or with
   `--view cockpit`; without `--stills` it makes a film. In the page's console `orbitSketch.ctx.range.look = { from: [x, y, h, 1], at: [x, y, h], fov: 60 }` puts the eye
   anywhere on the Range's map (with the 1, h over the ground).
 
-From the tests (`test/test_range.cpp`, 12; `web/test/range.test.mjs`, 7; `range-page.test.mjs`, 4; `range-way.test.mjs`, 1):
+From the tests (`test/test_range.cpp`, 17; `web/test/range.test.mjs`, 9; `range-page.test.mjs`, 4; `range-way.test.mjs`, 1; the Milk Run's in `game.test.mjs`), as run on 2026-12-25:
 
 | | |
 |---|---|
-| flown by a hand that can | the whole Way at 150 and at 165 m/s, 130 m over the water: never nearer the ground than @LEAST@ m nor further than @WIDE@ m from its line in the gorge; the guard, on, never had the craft |
-| flown at the mountains, straight and level, at 80 to 420 m/s | without the guard @SWITHOUT@ end in them; with it none of 40, @SLEAST@ m clear at the least |
-| a child at the keys among them | without it @CWITHOUT@; with it none of 40, @CLEAST@ m clear at the least |
-| the same two, many more times (902 flights, once, by a program of its own) | none in the mountains, 6.6 m clear at the least |
-| what a step costs there | @COST@ ms on the mean with the guard on, @CCOST@ with a child at the keys |
-| a frame at medium, drawn by software | @FRAME@ times the runway's |
+| flown by a hand that can | the whole Way at 150 and at 165 m/s, 130 m over the water: never nearer the ground than 52 m nor further than 51 m from its line in the gorge; the guard, on, never had the craft |
+| flown at the mountains, straight and level, at 80 to 420 m/s | without the guard 17 of 24 end in them; with it none of 40, 19.1 m clear at the least |
+| a child at the keys among them | without it 19 of 20; with it none of 40, 11.4 m clear at the least |
+| a child at the keys by the bridge | without it 14 of 16; with it none of 40, 16.3 m clear at the least |
+| under the bridge by hand, 60, 110 and 150 m over the water, at 140 and at 165 m/s | under it every time, and the guard had no word to say |
+| nerve under the bridge, at those three heights | UNDER IT once each, with 127, 77 and 37 m of air; over the deck by 15 m one roof and nothing under; over the village's first row three roofs, none twice |
+| the same two, many more times (902 flights, once, by a program of its own, before the second coat) | none in the mountains, 6.6 m clear at the least |
+| what a step costs there | 0.23 ms on the mean with the guard on, 0.39 with a child at the keys, 0.55 by the bridge |
+| the Milk Run, by a made-up pilot a hundred metres over the river, 165 m/s through the gorge | done in 3:50, the guard never; UNDER IT with 73 m of air; 270 m over the ground at the most |
+| the same by a bold one, 130 m over the river under the arch and 200 m/s through the gorge | done beautifully in 3:39, with 38 m of air; the guard twice |
+| a frame at medium, drawn by software at 960 by 540, in the valley's mouth | 1.07 to 1.10 times the runway's (the median of thirty frames, twice) |
 
 ### The wind
 
