@@ -56,6 +56,8 @@ test('home: a way back from a hundred kilometres is halved four times, and then 
   s.onGround = 1; let when = [];
   for (let still = 0; still < 60; still += 0.5) { const d = n.frame(s, { ...REST, still }, 0.5, null); if (d) { when.push([d.what, d.place, still]); if (when.length === 9) n.done(); } }
   assert.deepEqual(when[0], ['home', 'home', 5.5]); assert.ok(when.length === 9 && when.every((w) => w[0] === 'home'), 'due until it has been played, and then never again');
+  // it is not played again for as long as one stands there, on the runway or six kilometres from its threshold; nor is there one for a craft that was put there
+  for (const at of [0, 6000]) { const m = new Nearing(START), r = readouts({ siteU: 0 }); fly(m, r, 60e3, at, 200); r.onGround = 1; let told = 0; for (let still = 0; still < 600; still += 0.5) { const d = m.frame(r, { ...REST, still }, 0.5, null); if (d) { told++; m.done(); } } assert.equal(told, 1, `${at} m from it`); }
   const fresh = new Nearing(START); for (let still = 0; still < 60; still += 0.5) assert.equal(fresh.frame({ ...s, siteE: 0 }, { ...REST, still }, 0.5, null), null, 'where it was all along');
 });
 
@@ -70,7 +72,9 @@ test('over the pass, and when the drive first stops above the air, something ope
   const at = (alt, throttle, seconds) => { let k = 0; for (let t = 0; t < seconds; t += 0.5) { Object.assign(r, { alt, siteU: alt, throttle, siteE: 4e5 }); const d = up.frame(r, REST, 0.5, null); if (d && d.what === 'open') { k++; if (k === 1) at.first = t; } } return k; };
   assert.equal(at(60e3, 0, 10), 0, 'a pause in the climb'); assert.equal(at(150e3, 1, 60), 0); assert.ok(at(150e3, 0, 10) > 0); near(at.first, 3.5, 0.6, 's of silence first');
   up.done(); assert.equal(at(300e3, 1, 10) + at(300e3, 0, 60), 0, 'the first time alone');
-  const there = new Nearing(START); assert.equal(there.frame(readouts({ alt: 4e5, siteU: 4e5, throttle: 0, peri: 4e5 }), REST, 5, null), null, 'nor for one who starts up there');
+  const put = (from, over) => { const p = new Nearing(START); for (let k = 0; k < 20; k++) p.frame(from, REST, 0.5, null); for (let k = 0; k < 60; k++) if (p.frame(readouts({ alt: 4e5, siteU: 4e5, throttle: 0, peri: 4e5, ...over }), REST, 0.5, null)) return true; return false; };
+  assert.ok(!put(readouts({ alt: 4e5, siteU: 4e5, throttle: 0, peri: 4e5 })) && !put(readouts({ onGround: 1, alt: 0, siteU: 0, throttle: 0 })), 'nor for one who starts up there, or is put there from the runway');
+  assert.ok(put(readouts({ alt: 172e3, siteU: 172e3, throttle: 1, siteE: 6e5 })) && !put(readouts({ alt: 4e5, siteU: 4e5, throttle: 0.5, ringRange: 9e3 })), 'but for one who starts there on the drive; and not for the last of the way to the Ring');
 });
 
 const overG = (hz) => { let r = hz / LOWEST; while (r < 1 - 1e-9) r *= 2; while (r >= 2 - 1e-9) r /= 2; return r; };
@@ -116,6 +120,20 @@ test('there is none of it where something else is to be heard: the drive, a warn
   assert.equal((await heard((L) => { L.ctx.sound.valley = { closed: 0.2 }; })).at.length, 4, 'a cliff on one side is no gorge');
   const half = await heard((L) => { L.ctx.sound.speaking = L.core.s.siteE > 20e3; }); assert.deepEqual(half.at, [16, 7], 'not made up for');
   const over = await heard(() => {}, { wanted: true }); assert.ok(over.played.length > 0 && over.played.every(([, notes, chord]) => notes.every((q) => q.voice === 'glass' && CHORDS[chord].some((t) => Math.abs(overG(q.hz) / overG(LOWEST * t) - 1) < 1e-9))), 'with the score, of its chord');
+});
+
+test('one stands on the Ring\'s deck and it comes home once, not again and again; begun anew while it rings, it is let go; and with the clock running ten times as fast its notes are as short', { skip }, async () => {
+  const L = await stand({ view: 'cockpit' }), { ac } = fakeAudio(), c = new Conductor({ ac, over: ac.createGain() }), told = [], play = c.near.play.bind(c.near);
+  c.near.play = (notes, bright, rest) => { told.push([L.core.s.t, notes]); play(notes, bright, rest); };
+  const run = (seconds) => { for (let k = 0; k < 2 * seconds; k++) { L.core.step(24); L.frame(1 / 60); ac.currentTime += 0.5; c.frame(L.ctx, false, true); } };
+  L.core.m._oc_scene(SCENE.hover); L.core.read(); run(200); assert.ok(L.core.deck.onDeck > 0.5, 'set down by its own crew'); assert.ok(told.length <= 1, `${told.length} homecomings in 200 s`);
+  L.core.m._oc_scene(SCENE.deck); L.core.read(); told.length = 0; run(60); assert.equal(told.length, 0, 'nor for having been put there');
+  // home, and three seconds into it another flight
+  Object.assign(c.nearing.kept.ring, { far: 1e5 }); run(3); assert.equal(told.length, 1); const g = c.near.now.gain; assert.ok(g.value > 0.9 && c.near.till > ac.currentTime);
+  L.core.reset(START); L.core.read(); L.frame(1 / 60); c.frame(L.ctx, false, true); assert.ok(g.value === 0 && c.near.till === 0, 'let go');
+  const n = new Nearing(START), q = new Nearing(START), s = readouts({ siteU: 0 }), r = readouts({ siteU: 0 }); let slow = null, fast = null;
+  for (let e = 100e3; e > 60e3; e -= 100) { s.siteE = r.siteE = e; slow = n.frame(s, REST, 0.5, null, 1) ? n.due.seconds : slow; fast = q.frame(r, REST, 0.5, null, 10) ? q.due.seconds : fast; }
+  near(slow / fast, 10, 0.01);
 });
 
 test('through the crew\'s own flight, with music left as it is: nothing on the way up; when the drive stops, four seconds later, one chord; then a note now and then; and at the port, home', { skip }, async () => {

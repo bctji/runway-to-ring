@@ -13,6 +13,7 @@ const X = 0, Y = 1, Z = 2, FLOOR = 3, ALONG = 5, HX = 6, HY = 7, FIELDS = 8;   /
 export const OPEN = 480;                         // m: rock further off than this is not heard to answer
 const LOOKS = [25, 60, 100, 150, 210, 280, 360, 440];   // m: where rock is looked for, one place after another, when there was none or some might have come nearer
 const SQUARE = 0.07;                             // m a metre: a face that goes away from one's way so fast gives back half as much of it (chosen)
+const OTHER = 30, SETTLES = 45;                  // m further off or nearer from one look to the next than any rock one follows; and looks, three quarters of a second, until the other is heard
 const DRY = [3500, 1900];                        // m before the pass and after it along the Way, between which there is no water: from the glacier's foot to the spring on the other side
 const STEP = 20;                                 // m the water comes down at once to be a fall
 const DEG = Math.PI / 180;
@@ -23,7 +24,7 @@ const smooth = (a, b, v) => { const t = sat((v - a) / (b - a)); return t * t * (
 
 const NOWHERE = Object.freeze({ closed: 0, left: 1e9, right: 1e9, leftSquare: 0, rightSquare: 0, pan: 0, river: 0, riverPan: 0, falls: 0, fallsPan: 0 });
 // What is said of the mountains, and in `rock` what is kept from look to look: how far the rock on the left was found, and on the right.
-export function newValley() { return { ...NOWHERE, rock: [{ far: OPEN, look: 0, steep: 1, square: 0 }, { far: OPEN, look: 4, steep: 1, square: 0 }] }; }
+export function newValley() { return { ...NOWHERE, rock: [{ far: OPEN, look: 0, steep: 1, square: 0, fresh: 0 }, { far: OPEN, look: 4, steep: 1, square: 0, fresh: 0 }] }; }
 
 // The mountains of a core, or none. The core unpacks them when it is first asked for any of them, a third of a second's work and on a phone a second's: so it is not asked before the craft is near.
 export class Mountains {
@@ -79,9 +80,11 @@ export class Range {
   }
 
   // The rock on one side, as high as `alt`: followed from where it was found last (q), a few of the core's heights a look. nx, ny: the way out to it, level, a unit vector on the map.
-  // Into q: { far: m, OPEN where there is none; square: 0 to 1, how squarely its face there stands to the way past it }.
+  // Into q: { far: m, OPEN where there is none; square: 0 to 1, how squarely its face there stands to the way past it, and nought for some looks after other rock was found than before: its
+  // answer comes at another time, and is not to be heard sliding there }.
   face(q, x, y, alt, nx, ny) {
     const rock = (d, along) => this.height(x + nx * d - ny * along, y + ny * d + nx * along) - alt;
+    const was = q.far;
     q.look = (q.look + 1) % LOOKS.length;
     if (LOOKS[q.look] < q.far && rock(LOOKS[q.look], 0) > 0) q.far = LOOKS[q.look];
     q.square = 0;
@@ -95,7 +98,8 @@ export class Range {
       if (d <= 4 || d >= OPEN) break;
     }
     q.far = Math.min(OPEN, d);
-    if (!(q.far < OPEN)) return;
+    if (Math.abs(q.far - was) > OTHER) q.fresh = SETTLES; else if (q.fresh > 0) q.fresh--;
+    if (!(q.far < OPEN) || q.fresh > 0) return;
     const turned = (rock(d, 12) - rock(d, -12)) / 24 / Math.max(0.3, q.steep);
     q.square = 1 / (1 + (turned / SQUARE) ** 2);
   }

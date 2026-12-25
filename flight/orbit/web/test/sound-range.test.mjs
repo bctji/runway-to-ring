@@ -19,8 +19,8 @@ const A = siteAxes(RANGE_AT.lat, RANGE_AT.lon), S = siteAxes(START.lat, START.lo
 const degrees = (x, y) => { const q = [0, 1, 2].map((k) => A.up[k] * Math.sqrt(1 - (x * x + y * y) / RE ** 2) + (A.east[k] * x + A.north[k] * y) / RE); return [(Math.asin(q[2]) * 180) / Math.PI, (Math.atan2(q[1], q[0]) * 180) / Math.PI]; };
 async function mountains() {
   const L = await stand({ view: 'chase' }), r = Range.of(L.core.m, START), place = (along) => { for (let i = 0; i < r.way.length; i += 8) if (r.way[i + 5] >= along) return r.way.subarray(i, i + 8); throw new Error('past its end'); };
-  // `up` m over the river, `off` to the right of the Way; looking along it, or back; for as many looks as half a second has
-  const at = (along, up, off = 0, way = 1, v = newValley(), looks = 30) => {
+  // `up` m over the river, `off` to the right of the Way; looking along it, or back; for as many looks as a second and a half have
+  const at = (along, up, off = 0, way = 1, v = newValley(), looks = 90) => {
     const w = place(along), [hx, hy] = [w[6], w[7]], ahead = [0, 1, 2].map((k) => way * (A.east[k] * hx + A.north[k] * hy)), look = [dot(ahead, S.east), dot(ahead, S.north), dot(ahead, S.up)];
     const view = viewMatrix({ eye: [0, 0, 0], target: look, up: [dot(A.up, S.east), dot(A.up, S.north), dot(A.up, S.up)] }), [lat, lon] = degrees(w[0] + hy * off, w[1] - hx * off);
     for (let k = 0; k < looks; k++) r.at(lat, lon, w[2] + up, view, v);
@@ -43,7 +43,7 @@ test('its place and its size are orbit_range.h\'s; and the core is not asked to 
   L.fly(0.5); assert.ok(asked > 30, `in the valley's mouth ${asked} times`); music.frame(L.ctx, false, true); assert.ok(music.nearing.at.pass.every(Number.isFinite), 'and the music knows where the pass is');
 });
 
-test('in the gorge there is rock to either side, just where the core has it, found within half a second and kept hold of in flight; on the hand it is on, whichever way one looks', { skip }, async () => {
+test('in the gorge there is rock to either side, just where the core has it, found within a second and a half and kept hold of in flight; on the hand it is on, whichever way one looks', { skip }, async () => {
   const { at, rock } = await mountains();
   for (const [along, up, off] of [[16000, 20, 0], [16000, 120, 0], [16000, 120, 90], [14000, 250, -60], [19000, 60, 40]]) {
     const v = at(along, up, off); near(v.left, rock(along, up, off, -1), 1.5, `${along}, ${up}, ${off}: the left`); near(v.right, rock(along, up, off, 1), 1.5, 'and the right'); assert.ok(v.closed > (up < 200 && Math.abs(off) < 50 ? 0.95 : 0.3), `closed ${v.closed}`);
@@ -53,13 +53,23 @@ test('in the gorge there is rock to either side, just where the core has it, fou
   const v = newValley(); let lost = 0, n = 0, squares = [0, 0], was = [1, 1], both = 0, sum = [0, 0];
   for (let s = 13000; s < 18000; s += 2.75) {
     const q = at(s, 130, 0, 1, v, 1); n++;
-    if (n > 30 && n % 20 === 0 && !(Math.abs(q.left - rock(s, 130, 0, -1)) < 12 && Math.abs(q.right - rock(s, 130, 0, 1)) < 12)) lost++;
+    if (n > 90 && n % 20 === 0 && !(Math.abs(q.left - rock(s, 130, 0, -1)) < 12 && Math.abs(q.right - rock(s, 130, 0, 1)) < 12)) lost++;
     [q.leftSquare, q.rightSquare].forEach((k, j) => { if (k > 0.5 && was[j] <= 0.5) squares[j]++; was[j] = k; sum[j] += k; }); both += q.leftSquare * q.rightSquare;
   }
   assert.ok(lost <= 2, `lost ${lost} times of ${Math.floor(n / 20)}`);
   // its faces: two or three a second stand square to one, each side at its own time
   const seconds = n / 60, each = squares.map((k) => k / seconds); assert.ok(each.every((k) => k > 1.2 && k < 5), `${each.map((k) => k.toFixed(1)).join(' and ')} a second`);
   assert.ok(both / n < 1.25 * (sum[0] / n) * (sum[1] / n), 'not both at once');
+});
+
+test('low over the hills outside the gorge other rock is found than before again and again: its answer is not heard sliding from the one place to the other', { skip }, async () => {
+  const { r } = await mountains(), v = newValley(), x0 = -14000, y0 = -2000; let jumps = 0, slid = 0, heard = 0;
+  const h = (x) => Math.max(...[-60, 0, 60, 120].map((d) => r.height(x + d, y0)));
+  for (let k = 0, was = [1e9, 1e9], since = [99, 99]; k < 6000; k++) {   // a hundred seconds eastward at 200 m/s, sixty metres over the ground
+    const x = x0 + k * 3.33, [lat, lon] = degrees(x, y0); r.at(lat, lon, h(x) + 60, null, v);
+    [[v.left, v.leftSquare], [v.right, v.rightSquare]].forEach(([d, q], j) => { since[j] = Math.abs(Math.min(OPEN, d) - Math.min(OPEN, was[j])) > 30 ? 0 : since[j] + 1; if (since[j] === 0) jumps++; if (since[j] < 30 && q > 0) slid++; if (q > 0) heard++; was[j] = d; });
+  }
+  assert.ok(jumps > 10 && heard > 300, `${jumps} times, and rock heard in ${heard} looks`); assert.equal(slid, 0);
 });
 
 test('over the rim, in the broad valley and over the pass there is no gorge; and it closes in by degrees', { skip }, async () => {
