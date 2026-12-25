@@ -492,7 +492,15 @@ void whatItPromisesASlowClimber() {
         fresh();
         const double* t = tower(FIRST[0] + (int)(d.u() * COUNT[0]));
         const double course = d(0, 2 * oc::PI), away = d(40, 160), aside = d(-45, 45);
-        put(t[0] - std::sin(course) * away + std::cos(course) * aside, t[1] - std::cos(course) * away - std::sin(course) * aside, d(30, 0.8 * top(t)), d(35, 70), course, d(0.2, 0.7), d(-1.2, 1.2), d(1500, 30000));
+        // One draw a statement, in the order the native build has always drawn them, which for this call is its last argument first. Among one call's arguments the
+        // order is the compiler's own: as WebAssembly, which drew the first argument first, this test flew other climbs than it flew natively (169 of them with
+        // 13 short, over the bound by one by the luck of another sample, where the native build has 199 and 11). So drawn, both builds fly the same 199, try for try.
+        const double prop = d(1500, 30000);
+        const double bank = d(-1.2, 1.2);
+        const double path = d(0.2, 0.7);
+        const double fast = d(35, 70);
+        const double high = d(30, 0.8 * top(t));
+        put(t[0] - std::sin(course) * away + std::cos(course) * aside, t[1] - std::cos(course) * away - std::sin(course) * aside, high, fast, course, path, bank, prop);
         State& s = oc::g;
         s.w = {d(-0.5, 0.5), d(-0.3, 0.3), d(-0.3, 0.3)};
         double ground;
