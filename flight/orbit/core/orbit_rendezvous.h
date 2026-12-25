@@ -80,6 +80,20 @@ enum {
     OC_RDV_THROTTLE,     /* 0..1 */
     OC_RDV_PLANS,        /* times it has looked through every plan since it was asked */
     OC_RDV_CHANGES,      /* times it has changed its appointment for a better one */
+    /* On the ground, before the climb: what letting the brakes go now would leave to do in orbit, and when it would
+       be less. An estimate, by the crew's own flight turned with the Earth and the classical burns: see below. */
+    OC_RDV_GO,           /* 1 while these are given: on the ground, on the Earth */
+    OC_RDV_GO_LATE,      /* s after the crew's moment that now is; 0 until it */
+    OC_RDV_GO_AHEAD,     /* m along its orbit that the Ring would be ahead of the craft as its engine shuts; negative behind */
+    OC_RDV_GO_PLANE_DEG, /* degrees between the orbit it would reach and the Ring's */
+    OC_RDV_GO_DV,        /* m/s the rendezvous would then cost */
+    OC_RDV_GO_HOURS,     /* and the hours it would take */
+    OC_RDV_GO_REACH,     /* OC_RDV_REACH_*: whether that is within reach, with the propellant the crew's climb leaves */
+    OC_RDV_GO_PROP_AFTER,/* kg left at the Ring */
+    OC_RDV_WAIT_S,       /* s to wait until the Ring is within reach, the flight home's propellant kept; 0 if it is now */
+    OC_RDV_BEST_S,       /* s until the cheapest moment of the next turn of the Earth */
+    OC_RDV_BEST_DV,      /* m/s the rendezvous would cost from it */
+    OC_RDV_BEST_HOURS,   /* and its hours */
     OC_RDV_COUNT
 };
 
