@@ -1100,6 +1100,7 @@ void oc_auto(int mode) {
     // the director took up the guidance afresh before the refusal, and the pilot's pitch cue jumped 0.9 degrees.)
     if (g.autoMode == was) { g.atmoLaw = atmoLaw; g.holdValid = holdValid; writeOut(); return; }
     if (was != OC_AUTO_OFF && g.autoMode != OC_AUTO_OFF && g.guard.on && ringGuardHas(g)) g.guard.minds = 1;   // called out of another crew's flight, near the Ring: looked at before it has the craft, as one called from the hands is (ring_guard.cpp)
+    g.guard.next = 0;   // whoever has the craft now, the guard looks at their next step: what it had seen through was another's flight
     fdHanded(g, was);   // the flight director takes up the guidance afresh (fd.cpp)
     if (g.autoMode != OC_AUTO_CREW) { writeOut(); return; }
     crewTakesUp(g, localOf(g));

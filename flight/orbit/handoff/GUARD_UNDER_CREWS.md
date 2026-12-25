@@ -74,3 +74,67 @@ from which the guard's recovery keeps clear. A crew's step stands if either hold
 from here, where it was last found clear, and the crew waits as one called in trouble does. The second proof is what a landing, a
 docking, a burn through the gap and a lift-off in a wind are; and once found it stands for as many steps as were flown ahead, so it is
 asked seldom.
+
+## b · The design (built in c)
+
+**Who is watched.** Whoever has the controls. `stepOnce` calls `guardPilot` whenever the guard is on; `GuardState::minds` is 1 for a
+person, and for a crew just called that still waits for the craft to be brought to order; 2 for a crew that has the craft, on a flight
+it began itself as on one it was called to. It is never 0 again after the first step, and `OC_GUARD_NO_CREW` is never given.
+
+**What a crew's step is asked.** First what a person's is: the step is flown on a copy, the recovery from where it leads is looked
+at, and the step stands if that keeps clear. If it does not, a person's step is refused. A crew's is asked a second question
+(`core/guard_crew.cpp`, `guardCrewThrough`): the crew's own flight from here, flown on a copy by the core itself, guard off, contacts
+and all: does it come, without a wreck, to its end (on the ground or the deck for three seconds, docked) or to a state from which the
+recovery keeps clear again? If so the step stands, and the guard does not look again before the step that flight was seen through to.
+If not, the recovery is flown from here, where it was last found clear, and the crew waits as one called in trouble does: over the
+Earth until the craft climbs, upright, and is given back (`takesUpAfresh`: the flight home plans its way anew from there); at the
+Ring until the craft is in order and the crew's flight from there is seen clear (`crewClears`, as for a crew a person calls).
+
+**Why that may be promised.** The header of `guard_crew.cpp` has it: with "safe" read as either proof, a safe state is followed by a
+safe one. What it rests on beyond guard.cpp's own list: the crew's flight is a function of the state alone (no crew reads the hands:
+checked by reading every crew's file), so the flight looked at is the flight flown; and somebody who calls another crew, takes the
+craft or changes the wind inside a stretch that was seen through is looked at again when that stretch ends, not before: at the most
+half a minute over the Earth and two minutes at the Ring, mostly a second or less. That is the one place where this is weaker than
+the look at every step.
+
+**The last moment.** Over the Earth it is exact: the craft is taken at the step whose successor has neither proof. At the Ring a crew
+near something is looked at by its own flight ahead once a second (`GUARD_CREW_EVERY`) in place of the hands' look at every step,
+because that look costs up to a millisecond there; a step that leaves no way out is still refused at that step.
+
+**What the page shows.** Nothing new was needed: while a crew flies there is no guard line and the closing marks stay open (the marks
+are for hands, whose way out runs out; `guardWriteOut` keeps `OC_GUARD_LEFT` at its most under a crew). When the guard has the
+crew's craft the status line says what it does and "the crew has it as soon as it is clear of the ground", as it did for a crew
+called in trouble (`web/src/guard-hud.js`, unchanged).
+
+**The reference.** Not changed, and no number in the tree has to be: see the top of this file. With the guard on a crew's flight has
+another `oc_hash` than before, because the guard's memory (`minds`, `next`, its last look) is in the hash and a watching guard has
+one; it was not possible to give a watching guard a sleeping one's memory honestly, since what makes the watch cheap is exactly that
+it remembers until when it need not look. The flight itself is the same: `test_guard_crew` takes `oc_flight_hash` with the guard's
+memory left out (which is the guard-off hash) at every step of fifteen flights.
+
+## d · The owner's switch: every place where the guard is silenced, slept or bypassed
+
+The switch is `oc_guard` (`core/guard.cpp`), which the page calls from Shift-G, the GUARD button and `?guard=off`
+(`web/src/guard-view.js`). Nothing else in the core writes `guard.on` in the flight's own state. The list, from a search of every
+`core/*.cpp` for the guard's state and its calls:
+
+| where | what | stands or goes |
+|---|---|---|
+| `orbit_core.cpp` `startFlight` → `guardReset` | a new flight (`oc_reset`, and so every `oc_scene` and `oc_begin`) begins with the guard off | **stands, with a gap** (GKC3): it is how a flight that never asks is what it always was, and the reference depends on it; the page asks again before the next step of every frame (`guard-view.js` `slow`). A host that forgets has no guard. |
+| `orbit_core.cpp` `stepOnce`, the first lines | docked, or a wreck: no law flies | stands |
+| `orbit_core.cpp` `stepOnce`: a crew (not the display) whose craft thrust vectoring is still bringing back | `tvBack` flies those steps, not the guard, unless the crew was just called (`minds == 1`) or the guard has the craft | **stands**: it is the crew's own flight to the bit; it was `!(guard.on && minds)`, which with a crew always minded would have changed the display's hand-over to the flight home |
+| `orbit_core.cpp` `stepOnce`: `else if (s.guard.on) guardPilot` | was `&& (autoMode == OFF \|\| minds)`: a crew on its own flight bypassed the guard altogether | **gone** |
+| `guard.cpp` `guardPilot`: `silent \|\| (minds == 1 && out of reach)` → `whoFlies` | on the ground or the deck, in the deck's hold, above the air: the crew's step is not looked at | stands (the ground roll; above 45 km there is nothing to fly into). The second half was "a called crew out of reach is let go for good" (`minds = 0`): **gone**, it now has the craft and stays minded |
+| `guard.cpp` `silentFor`: `OC_GUARD_NO_CREW` | silent because a crew flies | **gone** |
+| `guard.cpp` `silentFor`: on the ground, the deck's hold or the hover's hold (`hoverKeepsClear`), above `topFor`, wrecked | | stands: a person's switches (the deck hold, the hover) and places with nothing to hit; a crew that is called lets go of the hover (`stepOnce`) |
+| `guard.cpp` `k.next` (four places): out of reach for two seconds at the most; `leftAlone`; after a crew's flight was seen through | the sleep | stands. A crew cannot lengthen it: the first two are worked out from height and speed alone and from what hands could use up, the third from the crew's own flight ahead; the hands' lever and mode no longer shorten it under a crew, since a crew does not read them |
+| `guard.cpp` `pilotLands`, `landsOn`; `ring_guard.cpp` the port's latches, a touch the legs bear, on the deck and staying | contacts that are not crashes | stand |
+| `ring_guard.cpp` `ringGuardPilot`: `called && !waits` → `OC_GUARD_NO_CREW`, `minds = 0` | a crew that had the craft at the Ring was never looked at again | **gone**: only the step it is handed the craft in is flown as before |
+| `ring_guard.cpp` `crewClears`, `guard_crew.cpp` `guardCrewThrough`, `autoland.cpp` `landsFrom`: `c.guard.on = 0` | on a **copy**, to fly the crew's own flight ahead | stand: the copy is thrown away, the flight's own switch is not touched |
+| `ring_guard.cpp` `flyOn`: a crew waits, and after `CREW_WAITS` in order the craft is the pilot's | not a silence | stands |
+| `fd.cpp` | the director flies the crews' guidance on a copy and writes only its own memory; it does not read or write the guard | nothing to change: `nothing_above_it_switches_it_off` flies with it on and off |
+| `hover.cpp` `hoverStays`, `hoverKeepsClear` | the hover is the way out where the guard has none; held, it keeps clear itself | stands (guard-attacks' mend); a person's mode, never a crew's |
+| `nerve.cpp`, `tv.cpp` | read `guard.on` and `guard.flying` | read only |
+
+So after this lane: a crew cannot switch the guard off, cannot have it say it is not watching, and cannot shorten its look; the
+director cannot touch it at all. What is left above the guard is `oc_reset` (a new flight), and the owner's switch.

@@ -1264,6 +1264,7 @@ void guardPilot(State& s, const Local& L, double* throttle) {
     if (ringGuardHas(s)) { ringGuardPilot(s, L, throttle); return; }   // the Ring is what there is to fly into (ring_guard.cpp)
     GuardState& k = s.guard;
     const bool called = s.autoMode != OC_AUTO_OFF;   // a crew: watched as a person is, its own flight too, all the way
+    if (!called && k.minds != 1) k.next = 0;   // hands have it from a crew: what was seen through was the crew's flight, not theirs
     if (!called) k.minds = 1;
     else if (!k.minds) k.minds = 2;   // one that began its own flight has had the craft from its first step
     k.silent = silentFor(s, L);

@@ -3484,8 +3484,27 @@ craft that all but stands still, how fast it is coming up. A host with an Earth 
 the wreck and the guard go by them.
 
 **A crew called in trouble.** Space in a dive used to be a wreck as often as not, for a crew holds the attitude it is handed. With
-the guard on, the crew waits while the craft is brought level, and is watched as the pilot was until the ground is out of its
-reach. A crew that begins its own flight is left alone, to the bit.
+the guard on, the crew waits while the craft is brought level, and is watched from then on as the pilot was.
+
+**Under the crews.** The guard is the lowest layer: it stands under whatever has the controls, a person's hands or a crew's law, and
+nothing that flies or shows the way can switch it off, quieten it or shorten its look. The switch is the owner's alone (Shift-G). A
+crew is watched all the way, on a flight it began itself as on one it was called to, and its step is asked what a person's is. But a
+crew's flight is known, where a person's hands are not: so a step that leaves no recovery stands all the same if the crew's own
+flight from there, flown ahead on a copy by the core itself, comes through to its end or to where a recovery clears again
+(`core/guard_crew.cpp`). A landing is that, and a docking, the deck crew's burn down through the roof's gap, a lift-off in a wind. So
+a flight a crew would have flown without the guard it flies with it, to the bit; and where its flight would end in a wreck the craft
+is taken at the last step from which the recovery clears, the crew waits, and has the craft again when it flies. The flight home
+called in the climb, before there is an orbit to come home from, used to be flown into the ground with half the propellant aboard;
+now it comes home. `handoff/GUARD_UNDER_CREWS.md` has what was measured before this was built (a watch that asked a crew's step
+only what it asks a person's broke 25 of 44 of the crews' own flights), and the list of every place where the guard is silent,
+asleep or stepped round, with why each stands. Measured by `test/test_guard_crew.cpp`, 11, and `.lane/integration/crews.cpp`:
+
+| | without the guard | with it |
+|---|---|---|
+| the crews' own flights, 44: to orbit, home, the entry, the approach, docking, the deck's landing and take-off in both worlds, the autoland to each pad as an airliner and as onto a carrier, waved off, its way out, the display; still air and winds to 3 | | each the same flight at every step, the guard never with the craft |
+| the flight home called at 45 to 495 s of the climb, 12 | 6 wrecked, 13 to 22 t aboard | none; all 12 home and stopped on the runway, taken 10 times in all |
+| the crew to orbit in a wind of 2.2 (day 42), which comes to the Ring a little otherwise than it was placed for | a wreck on the Ring | taken once, and past it |
+| every crew called at every start point in both worlds, the director on and off: 224 calls | | the guard on throughout, never silent because a crew flew |
 
 Measured by the tests (`test/test_guard.cpp`, 27, and what `test_skyline.cpp`, `test_range.cpp` and `test_sea.cpp` ask of it; `web/test/guard.test.mjs`, 7), the hands thrown from
 a seed: keys held for seconds, a stick anywhere, the throttle shut, wide open, the stick held forward:
@@ -3528,7 +3547,8 @@ down; a craft that comes in with too little for that is set down only if the lan
 wing it leaves it on the wing. A docking the latches take and a touchdown the legs bear are not crashes, and are let happen. A crew
 that can fly from where a person calls it has the craft at once, to the bit: the core flies it ahead on a copy, for twenty seconds, or
 the autoland all the way to the pad, and looks whether it strikes anything. One that cannot waits until the craft is brought to order,
-and begins from there; and one that cannot even then gives the craft back.
+and begins from there; and one that cannot even then gives the craft back. From then on it is watched ("Under the crews", above):
+near anything its own flight is flown ahead once a second, and a step that leaves no way out stands only if that flight comes through.
 
 Measured by the tests (`test/test_ring_guard.cpp`, 20), the hands thrown from a seed: keys held for moments, the lever and the gear
 lever thrown, the holds and thrust vectoring switched, in the open band with a wind on some days:
