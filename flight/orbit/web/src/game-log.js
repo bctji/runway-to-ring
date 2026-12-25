@@ -18,11 +18,14 @@ import { ladderEye } from './game-people.js';
 import { Radio } from './game-radio.js';
 import { EARTH, aside, joined, ownShots, reelCamera, reelOf, scratchFor, setUp } from './game-reel.js';
 import { handsStatus } from './hands-hud.js';
+import { hasHour } from './hours.js';
 import { hoverStatus } from './hover-hud.js';
 import { coach } from './hud.js';
 import { lastTouch } from './replay.js';
 import { ret } from './return-view.js';
+import { sky } from './sky.js';
 import { floorOf, inBand } from './ring-fly.js';
+import { deckView } from './ring-deck-view.js';
 import { scenes } from './scenes.js';
 import { SCENE } from './scenes-cards.js';
 import { LEVEL, TO_SHORE, toSite } from './sea-level.js';
@@ -41,6 +44,7 @@ const CSS = `
   #radio.shown { opacity: 1; } #radio b { font: 600 11.5px/1.4 var(--mono); letter-spacing: 0.1em; color: var(--target); }
   @media (max-width: 1040px) { #radio { bottom: 128px; max-width: calc(100vw - 60px); } }
   @media (pointer: coarse) { #radio { bottom: auto; top: calc(var(--edge-t, 10px) + 86px); max-width: calc(100vw - 40px); font-size: 14.5px; } }
+  body.naming #autoland-panel { opacity: 0; } body.approach #radio { bottom: 214px; }
   body.naming #readouts { opacity: 0; } body.naming #say { visibility: hidden; } body.job-here #target { display: none !important; }
   #ending { position: fixed; inset: 0; z-index: 6; display: none; pointer-events: auto; color: #fff; }
   #ending.shown { display: block; }
@@ -122,6 +126,7 @@ export const log = {
     if (!job || !scenes.go(ctx, SCENE[job.scene], { fresh })) return;
     this.job = ctx.game.job = job;
     const { core, input, state } = ctx;
+    if (hasHour(job.id)) sky.begin(ctx, job.id);   // its own hour, where its start point's is another (hours.js)
     if (Math.round(core.s.auto) !== AUTO.off) core.auto(AUTO.off);   // the runway's start has a crew on it
     Object.assign(input.hands, job.ready || {});
     game.ask(ctx);
@@ -160,6 +165,7 @@ export const log = {
     if (this.gates) this.gates.dispose(this.ctx);
     if (this.ghost) this.ghost.view.dispose(this.ctx);
     this.gates = this.people = this.ghost = null;
+    deckView.out = false;
     this.job = this.result = this.ctx.game.job = null;
     this.shown = false;
     this.ending.classList.remove('shown');
@@ -210,6 +216,7 @@ export const log = {
     if (!naming && this.card.classList.contains('shown')) { this.card.classList.remove('shown'); document.body.classList.remove('naming'); }
     if (this.boards) this.crowd(ctx);
     if (this.ghost) this.haunt(ctx);
+    deckView.out = Boolean(this.job.dark) && !this.result && !(this.j.settled > 0);   // the floods are out until the craft is down: then somebody finds the switch
     if (this.reel) { this.lens(ctx); return; }   // after those that set the page's own
     const j = this.j, now = Math.round(j.now), next = Math.round(j.next);
     for (const e of this.news.look(ctx.core.nerve, ctx.core.nerveCalls)) if (e.act) this.acts.push(e);
@@ -220,6 +227,7 @@ export const log = {
     const q = !this.result && next > 0 ? this.job.asks[next - 1] : null;
     this.gates.update(ctx, this.result ? 0 : next, this.job.asks.map((_, i) => Math.round(this.rows[`stands${i}`])));
     if (q && (q.at || q.e !== undefined) && !(this.coming > 0)) this.mark.show(ctx, q.at || [q.e, q.n, q.u], q.mark || '');
+    else if (q && q.ask === 'pad' && q.mark && ctx.P && ctx.core.deck.onDeck < 0.5) this.mark.show(ctx, poseOf([((q.pad >= 0 ? q.pad : 1) - 1) * RING.deck.padSpacing, 0, 0, 0, 0, 0], floorOf(ctx.s, ctx.P), ctx.core.deck.sectorS, ctx.P).at, q.mark);   // a pad goes round with the floor: where it is now (any pad asked: the middle one)
     else this.mark.hide();
     if (!this.result && (now === JOB.done || now === JOB.lost)) {
       const better = now === JOB.done ? keepDone(this.done, this.job.id, { mark: Math.round(j.mark), t: j.t, nerve: j.banked }, () => window.localStorage) : null;
