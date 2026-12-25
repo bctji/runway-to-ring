@@ -890,14 +890,18 @@ From the autoland into the open Ring, 2026-12-23, and from its way down as it is
   the fix to the pad 0.09 and 0.10 ms on the mean, 0.9 and 1.1 the longest; the step in which a craft shoved 18 m on its wings finds
   another way 16 and 20 ms; a call joined part way down, which is one step, 21 to 83 and 25 to 94 ms. A step is 20 ms of the
   flight: the last two are a frame or five in which the picture stands still. A slower machine has not been tried.
-- **G66.** Open. A first way can jam. Joined on the path 2.6 km out and further, the way found for some masses sticks well above
-  what its neighbours come to (258 to 322 m/s of the drive's against about 205: the mending session's count, at 19 of 295 masses
-  tried), going over it betters it by next to nothing, and it is reckoned as it stands: the craft is refused with more than it then
-  needs. Flown again here, 46 masses at each place: taken with as little as it will take it lands with 1,572 kg from 2,600 m out,
-  1,543 from 3,000 and 1,588 from 3,400, where the reserve is 1,500 and from 1,200 and 2,200 m it is 1,548 and 1,539. Flown, such a way
-  comes unstuck in under a second (the mending session's finding), so it costs only the refusal. `keeps_the_reserve` asks at 1,200
-  and 2,200 m and no further. The five goes that are waited for (`LULL`) and the metre that the last metre's law keeps the craft
-  for (`KEPT`) are chosen, not derived.
+- **G66.** Closed, 2026-12-25. A first way jammed: joined on the path, at 43 of 854 places and masses tried (400 m to 4,200 m out,
+  1,700 to 2,300 kg; 19 of 61 at 3,400 m), the way first found stood 23 to 106 m/s of the drive's dearer than its neighbours, was
+  called settled, and the craft was refused with up to 88 kg more than it then needed. Two causes. For 39, the going over took no
+  less than a hundredth of a go's change: the way stood in a corner of the prices, where the drive begins to pull and the craft to
+  slide over the deck, 7 s longer than it need be and hovering for 20, and there a hundredth cost more and a 500th less; so the
+  stiffness ran to its cap, which the seek took for the end. Now a go is tried down to a 2,500th. For 4, the seek took the first
+  way that could be flown when the go after it was not and was under a tenth cheaper: on the fifth go, with nine tenths of the
+  cost still to lose. Now only when that go betters it by under a 200th, and not before eight goes. After: none of the 854; and
+  `keeps_the_reserve` asks at five places on the path out to the fix: taken with as little as it will take it lands with 1,532
+  to 1,548 kg, and with 12 to 588 kg more than that it is refused 0 times of 245. Left: both numbers are chosen; a way that is
+  truly another (a second valley, not a corner) would still be taken, and nothing looks for one. The five goes that are waited
+  for (`LULL`) and the metre that the last metre's law keeps the craft for (`KEPT`) are chosen, not derived.
 - **G65.** Of 91 ways of breaking the law on purpose (`.lane/autoland/mut_autoland.py`), its tests catch 71. The 20 they do not, by
   what it would take. *A bound that is wider than the flight, and should be drawn in:* the drive's share reckoned with the swivel
   straight down (the shares come to the acceleration to 0.23 m/s², flown 0.05, held 0.35); spun, and flown as if it were not (48 m up
