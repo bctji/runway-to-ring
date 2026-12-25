@@ -78,3 +78,19 @@ export function wholePlan() {
   return { plan: landPlan(), gardens: gardens() };
 }
 export function adoptGardens(plots) { if (!made && plots) made = plots; }
+
+// Whether (s, c) is in somebody's garden, or within m metres of one: for whoever would put something there (ring-wood.js).
+let byCell = null;
+export function gardenAt(s, c, m = 0) {
+  if (!byCell) {
+    const n = Math.ceil((2 * Math.PI * 5000) / 64);
+    byCell = Array.from({ length: n }, () => []);
+    for (const p of gardens()) byCell[Math.min(n - 1, Math.floor(p.s / 64))].push(p);
+  }
+  const n = byCell.length, i = Math.min(n - 1, Math.floor(wrapS(s) / 64));
+  for (let j = -1; j <= 1; j++) for (const p of byCell[(i + j + n) % n]) {
+    const ds = along(s, p.s), dc = c - p.c, k = Math.cos(p.a), e = Math.sin(p.a);
+    if (Math.abs(ds * k + dc * e) < p.l / 2 + m && Math.abs(dc * k - ds * e) < p.d / 2 + m) return true;
+  }
+  return false;
+}

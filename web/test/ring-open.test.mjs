@@ -81,8 +81,8 @@ test('from over it the land is green, its lakes blue, its night dark but not bla
     let S = 0;
     while (S < ROUND && !(grass(S, 330) && grass(S, -330))) S += 20;
     assert.ok(S < ROUND, 'grass on both sides somewhere');
-    // the three largest gardens that have open grass beyond their far hedge, and a place 6 m out on it; with no tree over either,
-    // for trees are planted without a thought for the gardens, and a crown is not a lawn
+    // the three largest gardens that have open grass beyond their far hedge, and a place 6 m out on it; with no tree near either,
+    // for a crown beside a garden hangs over it, and a crown is not a lawn
     const beyond = (g) => [g.s - Math.sin(g.a) * g.back * (g.d / 2 + 6), g.c + Math.cos(g.a) * g.back * (g.d / 2 + 6)];
     const open_ = (s, c) => [-4, 0, 4].every((x) => [-4, 0, 4].every((y) => ['meadow', 'park'].includes(placeAt(s + x, c + y).kind)));
     const wood = plant(), bare = (s, c) => { for (let i = 0; i < wood.count; i++) if (Math.hypot(wood.data[i * STRIDE] - s, wood.data[i * STRIDE + 1] - c) < 14) return false; return true; };
