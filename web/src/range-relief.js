@@ -165,6 +165,9 @@ export class RangeRelief {
     this.todo = null;
   }
 
+  // Its passes, [thing, camera] each, for whoever asks for shaders ahead (warm.js): one thing for each of its six.
+  asides() { return (this.all ||= [this.rough, this.none, this.first, this.next, this.woods, this.cut].map((m) => [Object.assign(new THREE.Mesh(this.mesh.geometry, m), { frustumCulled: false }), this.camera])); }
+
   pass(renderer, material, target) {
     const was = renderer.getRenderTarget(), auto = renderer.autoClear;
     renderer.autoClear = false;

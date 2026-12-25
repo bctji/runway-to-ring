@@ -187,6 +187,9 @@ export class RangeView {
     this.count = { pieces: 0, triangles: 0, made: 0 };
   }
 
+  // The passes it draws of its own, into maps: the light's and the relief's (features.js, asides).
+  asides() { return [...this.light.asides(), ...this.relief.asides()]; }
+
   piece(name, cut, mask = 0, water = 0, dry = 1) {   // cut: 1 where it is to end at SPLIT; mask: for the depth buffer alone, to so many m ahead
     const { pos, idx } = this.shape || (this.shape = square()), g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
