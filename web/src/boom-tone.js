@@ -78,6 +78,21 @@ export function grit(n, seed) {
   return x;
 }
 
+// What the booms are played at, and how all else steps back for them: numbers and no more, for the page (boom-sound.js) and for whoever takes the
+// boom somewhere else (unreal/tools/boom-export.mjs). Gains; seconds; hertz; the ducks' depths in decibels.
+export const SEED = 1947;   // whatever is drawn by lot here is drawn from it
+export const PLAYED = {
+  boom: 1.3, roll: 1.1, ceiling: 0.80, into: 1.5,                             // a boom, and the roll behind the tail's, into y = ceiling tanh(into x)
+  after: { wait: 0.09, dur: 0.12, bright: 900 },                               // that roll: so long after the tail's, of a wave so long, and so bright
+  aboard: { nose: 820, tail: 620, q: 0.8, slam: 1.5, ring: 1.1, rattle: 0.22, late: 0.010 },   // through the skin: under so many hertz, so loud, the hull rung, what is loose
+  breath: { before: 0.5, depth: 26, attack: 0.16, past: 0.25, release: 2.6 },   // held from so long before Mach 1 until so long past the tail's
+  away: { depth: 18, attack: 0.05, hold: 2.2, release: 3.6 },                    // outside, while it rolls away
+  quiet: { depth: 15, attack: 0.05, hold: 2.6, release: 5 },                    // aboard: the drive cannot catch the craft up any more
+};
+// On the ground: how sharp a boom of so many pascals is, 0 to 1 and a little more close by; and how bright its roll, Hz.
+export const hardOf = (dp) => Math.min(1, Math.max(0, 0.30 * Math.log10(Math.max(dp, 5) / 6))) * (dp > 1200 ? 1.25 : 1);
+export const brightOf = (dp) => Math.min(1500, Math.max(320, 300 + 0.5 * dp));
+
 // One of the two booms as it is played: not the wave as a microphone has it, most of which no loudspeaker gives, but what it does to
 // whoever it goes over. The snap of the shock, a few milliseconds of everything at once; the tearing behind it; the blast, a gust
 // of low noise a fifth of a second long; and the thump under it, a note that falls from `from` hertz to `to` and is driven hard enough
