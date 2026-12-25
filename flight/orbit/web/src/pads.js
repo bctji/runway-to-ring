@@ -43,7 +43,7 @@ export const PRESSES = {
   takeoff: 'Take off', return: 'Fly home', walk: 'Go aboard, walk',
   full: 'Full throttle', cut: 'Throttle shut',
   slower: 'Time slower', faster: 'Time faster',
-  fd: 'Flight director', map: 'Map', moon: 'Telescope', scenes: 'Start at', reset: 'Start again', help: 'Help',
+  fd: 'Flight director', goal: 'Goal', map: 'Map', moon: 'Telescope', scenes: 'Start at', reset: 'Start again', help: 'Help',
 };
 export const HOLDS = {
   'throttle+': 'Throttle up, held', 'throttle-': 'Throttle down, held',
