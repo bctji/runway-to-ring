@@ -712,10 +712,8 @@ Look lookAhead(Ride b, Sky a) {
     double swift = start.tas, sideways = k.doing == OC_GUARD_DO_STAND ? 0 : start.slip;
     ++guardLooks;
     for (int n = 0; n < 500; ++n) {
-        // over the worst once it climbs, with nothing left to turn and the wing, or the drive, holding it there; or climbing faster than it need, which the
-        // wing lets fall off by itself. (Until it had, the look went on: for twenty seconds and six kilometres from a steep climb, by when what it does not count
-        // on was more than the room it can reckon over steep ground, and whoever climbed out of the gorge at forty degrees was taken for it.)
-        if (b.v.z > 1 && (acc.z > 0 || (k.doing == OC_GUARD_DO_EASE && k.spare > 0)) && (k.doing == OC_GUARD_DO_EASE || (k.doing == OC_GUARD_DO_STAND && b.v.z > CLIMB_LEAST)) && norm(b.w) < STEADY && std::fabs(sideways) < STEADY_SLIP && a.ceiling == NONE && a.way != ALONG && passes(b, a)) break;
+        // over the worst once it climbs, with nothing left to turn and the wing, or the drive, holding it there
+        if (b.v.z > 1 && acc.z > 0 && (k.doing == OC_GUARD_DO_EASE || (k.doing == OC_GUARD_DO_STAND && b.v.z > CLIMB_LEAST)) && norm(b.w) < STEADY && std::fabs(sideways) < STEADY_SLIP && a.ceiling == NONE && a.way != ALONG && passes(b, a)) break;
         if (a.way == ALONG && when > ALONG_FOR) break;
         // a landing is sure once the sink is steady, with height over what the flare will want
         if (a.plan == LAND && k.doing == OC_GUARD_DO_FLARE && acc.z > -1 && (b.v.z > 0 || over - 3.5 - flareNeeds(-b.v.z) > 4)) break;
@@ -749,7 +747,10 @@ Look lookAhead(Ride b, Sky a) {
         over = b.at.z - groundUnder(b, a, when + dt);
         if (stands) {
             r.low = std::fmin(r.low, past(was, b, a, dt, gone, std::fmax(r.low, 0.0) + 60, when));
-            gone += dt * 0.5 * (norm(was.v) + norm(b.v));
+            // While it climbs faster than it need, and lets that fall off, the way it goes adds nothing to what is not counted on: it is flown to its law, ten looks
+            // a second, and what the model had wrong so far is in already. (From a steep climb that is twenty seconds and six kilometres, by when a fiftieth of
+            // the way was more than the room that can be reckoned over steep ground, and whoever climbed out of the gorge at forty degrees was taken for it.)
+            if (!(b.v.z > 1 && k.doing == OC_GUARD_DO_EASE && k.spare > 0)) gone += dt * 0.5 * (norm(was.v) + norm(b.v));
             looksAbout(b, a, when + dt);
             if (r.low < 0 && a.plan != OUT) { r.touched = -1; return r; }   // that is no landing
         }
