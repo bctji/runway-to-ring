@@ -265,7 +265,10 @@ export const RANGE_FRAGMENT = /* glsl */ `
     // snow: by height, less where it is steep, more in the hollows and on the side away from the Sun
     float shy = clamp(broad.y / (s + 0.1), -1.0, 1.0) * min(1.0, 1.5 * s);   // over nought: it falls to the south
     float lies = h - SNOWS + 330.0 * hollow - 210.0 * shy + 200.0 * (a.r - 0.5) + 130.0 * (b.b - 0.5) + 60.0 * (c.g - 0.5) - 1050.0 * max(0.0, steep - 0.20);
-    g.snow = smoothstep(-40.0, 130.0, lies) * (1.0 - smoothstep(0.40, 0.58, steep + 0.08 * (c.r - 0.5)));
+    // (where it is too steep for snow the line is a sharp and ragged one near by, as rock's is: drawn soft, a knob of bare rock a few metres across
+    // stood in a snow slope as a dark smudge with a halo)
+    float rag = 0.09 - 0.06 * fine;
+    g.snow = smoothstep(-40.0, 130.0, lies) * (1.0 - smoothstep(0.49 - rag, 0.49 + rag, steep + 0.08 * (c.r - 0.5) + 0.16 * fine * (d.a - 0.5)));
     g.snow *= 1.0 - 0.90 * smoothstep(0.66, 0.76, 0.50 * d.a + 0.34 * c.g + 0.24 * b.a);   // but for a rock here and there
     // the woods from above: dark, the light lost between the trees
     vec2 wood = texture(uCover, p / ${f(2 * RANGE.half)} + 0.5).rg;
