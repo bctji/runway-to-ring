@@ -266,7 +266,7 @@ test('the first job\'s line says what is to be done now: to take off on the grou
   assert.match(lineOf(t20, j1, r1, { touch: true }), /^HOVER, a kilometre before the platform/);
   assert.match(lineOf(t20, j1, r1, { touch: true, hover: true }), /^THR down onto the deck/);
   assert.match(lineOf(t20, j1, r1, { touch: true, hover: true, own: true, stand: { is: 'left', far: 500, off: -150 } }), /^The deck is behind you: turn the nose round$/);
-  assert.match(lineOf(t20, j1, r1, { touch: true, far: 300 }), /^Too near now to stop by it: RESTART begins again/);
+  assert.match(lineOf(t20, j1, r1, { touch: true, far: 300 }), /^Too near to stop by it: RESTART$/);
   assert.throws(() => rowOf({ must: 0, ask: 'up', over: 5, line: 'up', thumb: 'hold S', words: 'up' }, 'x'), /thumb/);
   assert.throws(() => rowOf({ must: 0, ask: 'mach', mach: 1, line: 'fast', air: 'faster', words: 'fast' }, 'x'), /air/);
 });
@@ -295,8 +295,11 @@ test('the line of a thing to do on the hover: when to ask for it and when it is 
   assert.match(lineOf(job, { ...j, next: 2, stage: 1 }, { ...rows, stands0: 1 }, { hover: true }), /^= up, and over the wave: 120 m over the deck is enough$/);
   assert.match(lineOf(job, { ...j, next: 2, stage: 1 }, { ...rows, stands0: 1 }, { hover: true, above: 119 }), /^= up/);
   assert.match(lineOf(job, { ...j, next: 2, stage: 1 }, { ...rows, stands0: 1 }, { hover: true, above: 121, touch: true }), /^High enough: here it comes$/);
-  assert.match(lineOf(job, { ...j, next: 2, stage: 1 }, { ...rows, stands0: 1 }, { hover: true, touch: true }), /^THR up, and over the wave: 120 m/);
+  assert.match(lineOf(job, { ...j, next: 2, stage: 1 }, { ...rows, stands0: 1 }, { hover: true, touch: true }), /^THR up: 120 m over the deck is enough$/);
   for (const is of Object.keys(STAND_LINES)) assert.ok(lineOf(job, j, rows, { hover: true, own: true, stand: { is, far: 500, off: -150 }, eta: 100 }).length <= 72, is);
+  // on a phone held on its side a row of the line has room for some 66 letters: every line of this job for a thumb stands in one, with the wave's time after it
+  const thumbs = [...Object.values(STAND_LINES).map((l) => l[1].replace('%', 'the deck')), ...job.asks.flatMap((q) => [q.thumb, q.hoverThumb, q.closeThumb, q.enoughLine, q.doing && `${q.doing} · 0 of 9 aboard`]).filter(Boolean)];
+  for (const w of thumbs) assert.ok(`${w} · the wave in 0:00`.length <= 64, `${w}: ${`${w} · the wave in 0:00`.length}`);
   // every one of them for a thumb too, with no key named in it; and with keys, each names the one key to hold, or says hands off
   for (const [is, [keys, thumb]] of Object.entries(STAND_LINES)) {
     assert.ok(!namesKey(thumb.replace('%', 'the deck')), `${is}: ${thumb}`);
