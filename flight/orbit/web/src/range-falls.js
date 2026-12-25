@@ -55,7 +55,9 @@ const SHEET_FRAGMENT = /* glsl */ `
     // water let go falls faster and faster: the time since it left the lip is what its pattern goes by
     float since = sqrt(2.0 * max(vAt.y, 0.0) / 9.81), flow = (since - t) * 0.42;
     vec4 a = texture(uGrain, vec3(vAt.x / 17.0, flow, 0.31)), b = texture(uGrain, vec3(vAt.x / 5.3 + 0.2, flow * 2.3, 0.77)), c = texture(uGrain, vec3(vAt.x / 46.0, flow * 0.35, 0.5));
-    float strands = 0.55 * a.r + 0.30 * b.r + 0.25 * c.g, solid = 1.0 - smoothstep(0.0, 0.10, vAt.z);
+    // and strands a pace or two wide, that keep their place along the lip as they drop: without them the sheet, seen from over its lip, broke in blots as wide as a house
+    vec4 e = texture(uGrain, vec3(vAt.x / 1.9, flow * 0.9 + 0.4, 0.13));
+    float strands = 0.38 * a.r + 0.22 * b.r + 0.18 * c.g + 0.34 * e.r, solid = 1.0 - smoothstep(0.0, 0.22, vAt.z);
     float thick = smoothstep(0.30 + 0.20 * vAt.z, 0.62, strands + 0.35 * solid) * mix(1.0, 0.72, vAt.z);
     if (vAcross != 0.0) thick = smoothstep(0.34 + 0.24 * vAt.z, 0.66, strands + 0.4 * solid) * smoothstep(1.0, 0.35, abs(vAcross) + 0.5 * vAt.z * (a.g - 0.35)) * mix(1.0, 0.42, vAt.z * vAt.z);
     vec3 up = normalize(uAxes * vec3(vMap / RE, 1.0));
