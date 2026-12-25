@@ -240,6 +240,7 @@ bool overFloor(V3 r1, V3 v1, V3 r2, V3 v2, int k) {
     return nu2 >= nu1 && std::fmin(r, norm(r2)) >= RE + OC_RDV_FLOOR_M;
 }
 
+double priceOf(const State& s) { return (s.rdv.priced ? s.rdv.price : OC_RDV_PRICE) / 3600; }   // m/s a second
 double dvHave(const State& s) { return s.prop > OC_RDV_HOME_KG ? VE * std::log((M_DRY + s.prop) / (M_DRY + OC_RDV_HOME_KG)) : 0; }
 double dvAll(const State& s) { return 0.98 * VE * std::log((M_DRY + s.prop) / M_DRY); }
 
@@ -247,7 +248,7 @@ double dvAll(const State& s) { return 0.98 * VE * std::log((M_DRY + s.prop) / M_
 // home's propellant, 2 FAR out of reach, and on that the m/s and the price of the time.
 double worth(const State& s, double dv, double wait) {
     const int tier = dv <= dvHave(s) ? 0 : dv <= dvAll(s) ? 1 : 2;
-    return tier * FAR + dv + OC_RDV_PRICE / 3600 * wait;
+    return tier * FAR + dv + priceOf(s) * wait;
 }
 int reachOf(double cost) { return cost < FAR ? OC_RDV_REACH_YES : cost < 2 * FAR ? OC_RDV_REACH_NO_HOME : OC_RDV_REACH_NO; }
 
@@ -422,7 +423,7 @@ void search(const State& s, RdvState& K, double now) {
         const int n1 = (int)(OC_RDV_LONGEST_S / K.step1);
         for (int n = K.looked ? PAIRS : FIRST_PAIRS; n > 0 && K.stage == 0; --n) {
             const double t1 = K.from + LEAD + K.i1 * K.step1, t2 = t1 + TOF_LEAST + K.i2 * K.step2;
-            const double price = OC_RDV_PRICE / 3600;
+            const double price = priceOf(s);
             if (K.i1 >= n1 || t1 - K.from > OC_RDV_LONGEST_S - TOF_LEAST || price * (t1 + TOF_LEAST - K.from) > least) { K.stage = 1; K.slot = 0; break; }
             if (t1 < now + LEAD) { ++K.i1; K.i2 = 0; ++n; continue; }
             if (t2 - K.from > OC_RDV_LONGEST_S || price * (t2 - K.from) > least) { ++K.i1; K.i2 = 0; ++n; continue; }
@@ -462,7 +463,11 @@ int rdvRefusal(const State& s) {
 
 void rdvBegin(State& s) {
     RdvState& K = s.rdv;
+    const int priced = K.priced;
+    const double price = K.price;
     K = RdvState{};
+    K.priced = priced;
+    K.price = price;
     K.flown = 1;
     K.phase = OC_RDV_PH_SEARCH;
     K.nose = unit(s.v);
@@ -606,7 +611,7 @@ void rdvCrew(State& s, const Local& L, double* throttle) {
 
 // ---- the hooks ----------------------------------------------------------------------------------
 
-void rdvReset(State& s) { s.rdv = RdvState{}; }
+void rdvReset(State& s) { s.rdv = RdvState{}; }   // the price of time too: a new flight has the sketch's own
 
 // oc_auto(OC_AUTO_RENDEZVOUS). Refused, it sets s.autoMode back to was and says why; where the approach can be
 // asked for, it is the approach.
@@ -662,7 +667,7 @@ struct Go { double ahead, plane, dv, hours; };
 
 // What a climb begun `late` s after the crew's moment leaves to do. The climb is the crew's own turned with the
 // Earth by so much: it arrives that much later, where the crew arrives turned about the pole.
-Go goAt(double late) {
+Go goAt(double late, double price) {
     const double turn = WE * late, c = std::cos(turn), n = std::sin(turn), R = ring.radius, v = ring.rate * R, P = 2 * PI / ring.rate;
     auto turned = [&](V3 x) { return V3{c * x.x - n * x.y, n * x.x + c * x.y, x.z}; };
     const V3 craft = turned(rotateAbout(ring.e1, ring.normal, -RING_AHEAD / R)), normal = turned(ring.normal);
@@ -685,7 +690,7 @@ Go goAt(double late) {
             if (period < 0.5 * P || time > OC_RDV_LONGEST_S) continue;
             const double a = R * std::pow(period / P, 2.0 / 3);
             if (2 * a - R < RE + OC_RDV_FLOOR_M) continue;
-            const double dv = 2 * std::fabs(std::sqrt(MU * (2 / R - 1 / a)) - v), cost = dv + OC_RDV_PRICE / 3600 * time;
+            const double dv = 2 * std::fabs(std::sqrt(MU * (2 / R - 1 / a)) - v), cost = dv + price * time;
             if (cost < best) { best = cost; bestDv = dv; bestTime = time; }
         }
     }
@@ -707,7 +712,8 @@ int goReach(const Go& g, double arrive) {
 void runway(const State& s, double* o) {
     if (!ring.valid || !s.onGround || s.deck.onDeck || s.dock.held || s.crashed) return;
     const double now = timeOf(s), late = std::fmax(0.0, now - T_GO), arrive = s.prop - CLIMB_KG;
-    const Go g = goAt(late);
+    const double price = priceOf(s);
+    const Go g = goAt(late, price);
     o[OC_RDV_GO] = 1;
     o[OC_RDV_GO_LATE] = late;
     o[OC_RDV_GO_AHEAD] = g.ahead;
@@ -716,23 +722,23 @@ void runway(const State& s, double* o) {
     o[OC_RDV_GO_HOURS] = g.hours;
     o[OC_RDV_GO_REACH] = goReach(g, arrive);
     o[OC_RDV_GO_PROP_AFTER] = g.dv < NONE ? std::fmax(0.0, arrive - (M_DRY + arrive) * (1 - std::exp(-g.dv / VE))) : 0;
-    static struct { long long at; double tArr, e1, prop, wait, best, bestDv, bestHours; int valid; } kept;
+    static struct { long long at; double tArr, e1, prop, price, wait, best, bestDv, bestHours; int valid; } kept;
     const long long at = s.n / 500;
-    if (!kept.valid || kept.at != at || kept.tArr != ring.tArr || kept.e1 != ring.e1.x || kept.prop != s.prop) {
-        kept = {at, ring.tArr, ring.e1.x, s.prop, -1, 0, NONE, 0, 1};
+    if (!kept.valid || kept.at != at || kept.tArr != ring.tArr || kept.e1 != ring.e1.x || kept.prop != s.prop || kept.price != price) {
+        kept = {at, ring.tArr, ring.e1.x, s.prop, price, -1, 0, NONE, 0, 1};
         const double from = at * 500 * OC_DT > T_GO ? at * 500 * OC_DT - T_GO : 0, STEP = 120;
         double bestAt = from;
         for (double d = from; d <= from + DAY + STEP; d += STEP) {
-            const Go a = goAt(d);
+            const Go a = goAt(d, price);
             if (kept.wait < 0 && goReach(a, arrive) == OC_RDV_REACH_YES) kept.wait = d;
             if (a.dv < kept.bestDv) { kept.bestDv = a.dv; bestAt = d; kept.bestHours = a.hours; }
         }
         for (double d = std::fmax(from, bestAt - STEP); d <= bestAt + STEP; d += 5) {   // the cheapest, to five seconds
-            const Go a = goAt(d);
+            const Go a = goAt(d, price);
             if (a.dv < kept.bestDv) { kept.bestDv = a.dv; bestAt = d; kept.bestHours = a.hours; }
         }
         if (kept.wait > from) for (double d = kept.wait - STEP; d < kept.wait; d += 5) {   // and the first within reach
-            if (d >= from && goReach(goAt(d), arrive) == OC_RDV_REACH_YES) { kept.wait = d; break; }
+            if (d >= from && goReach(goAt(d, price), arrive) == OC_RDV_REACH_YES) { kept.wait = d; break; }
         }
         kept.best = bestAt;
     }
@@ -747,13 +753,14 @@ void runway(const State& s, double* o) {
 void rdvWriteOut(const State& s) {
     rdvFill(s, s.rdv, out);
     runway(s, out);
+    out[OC_RDV_PRICE_NOW] = priceOf(s) * 3600;
 }
 
 void rdvHash(const State& s, unsigned& h) {
     const RdvState& K = s.rdv;
-    if (!K.flown && !K.refused) return;   // nothing until it has been asked for, so a flight that never did hashes as it always has
+    if (!K.flown && !K.refused && !K.priced) return;   // nothing until it has been asked for, so a flight that never did hashes as it always has
     const double v[] = {(double)K.flown, (double)K.phase, (double)K.reach, (double)K.refused, (double)K.looked, (double)K.changes, (double)K.stage,
-                        (double)K.i1, (double)K.i2, (double)K.slot, K.from, K.step1, K.step2, (double)K.burning, (double)K.braking,
+                        (double)K.i1, (double)K.i2, (double)K.slot, K.from, K.step1, K.step2, (double)K.burning, (double)K.braking, (double)K.priced, K.price,
                         K.vgo, K.throttle, K.tBurn, K.burnS, K.propCost, K.nose.x, K.nose.y, K.nose.z};
     hashDoubles(h, v, sizeof v / sizeof v[0]);
     auto plan = [&h](const RdvPlan& p) {
@@ -767,6 +774,13 @@ void rdvHash(const State& s, unsigned& h) {
 }   // namespace oc
 
 extern "C" {
+
+void oc_rdv_price(double m_s_an_hour) {
+    if (!(m_s_an_hour >= 0) || !std::isfinite(m_s_an_hour)) return;   // refused, not clamped
+    oc::g.rdv.priced = 1;
+    oc::g.rdv.price = m_s_an_hour;
+    oc::writeOut();
+}
 
 const double* oc_rdv_out(void) { return oc::out; }
 int oc_rdv_out_len(void) { return OC_RDV_COUNT; }
