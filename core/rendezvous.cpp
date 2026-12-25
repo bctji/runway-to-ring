@@ -650,7 +650,104 @@ void rdvFill(const State& s, const RdvState& K, double* o) {
     o[OC_RDV_PROP_AFTER] = s.prop - o[OC_RDV_PROP_COST];
 }
 
-void rdvWriteOut(const State& s) { rdvFill(s, s.rdv, out); }
+// ---- on the runway ------------------------------------------------------------------------------
+
+namespace {
+
+const double CLIMB_KG = 25612;        // what the crew's climb burns: measured (README, "by the numbers": 4.39 t left of 30); test_rendezvous holds it
+const double DAY = 2 * PI / WE;       // s: a turn of the Earth
+const double NEAR_ENOUGH = 40000;     // m along the orbit within which the approach has it, and nothing is to pay
+
+struct Go { double ahead, plane, dv, hours; };
+
+// What a climb begun `late` s after the crew's moment leaves to do. The climb is the crew's own turned with the
+// Earth by so much: it arrives that much later, where the crew arrives turned about the pole.
+Go goAt(double late) {
+    const double turn = WE * late, c = std::cos(turn), n = std::sin(turn), R = ring.radius, v = ring.rate * R, P = 2 * PI / ring.rate;
+    auto turned = [&](V3 x) { return V3{c * x.x - n * x.y, n * x.x + c * x.y, x.z}; };
+    const V3 craft = turned(rotateAbout(ring.e1, ring.normal, -RING_AHEAD / R)), normal = turned(ring.normal);
+    const V3 there = rotateAbout(ring.e1, ring.normal, ring.rate * late), in = craft - ring.normal * dot(craft, ring.normal);
+    Go g{};
+    const double phi = std::atan2(dot(cross(in, there), ring.normal), dot(in, there));
+    g.ahead = phi * R;
+    const double alpha = std::acos(clampd(dot(normal, ring.normal), -1, 1));
+    g.plane = alpha;
+    const double turnDv = 2 * v * std::sin(alpha / 2);
+    g.dv = turnDv;
+    g.hours = alpha > 1e-4 ? 0.5 * P / 3600 : 0;   // to where the orbits cross, at the latest
+    if (std::fabs(g.ahead) < NEAR_ENOUGH) return g;
+    // the phasing orbit: k whole turns of it, shorter by the angle to catch up or longer by the angle to be caught up by, each way round
+    double best = NONE, bestDv = 0, bestTime = 0;
+    for (int k = 1; k <= K_MOST; ++k) {
+        for (int way = 0; way < 2; ++way) {
+            const double gain = way == 0 ? phi : phi > 0 ? phi - 2 * PI : phi + 2 * PI;   // + to catch up, - to be caught up
+            const double period = P * (1 - gain / (2 * PI * k)), time = k * period;
+            if (period < 0.5 * P || time > OC_RDV_LONGEST_S) continue;
+            const double a = R * std::pow(period / P, 2.0 / 3);
+            if (2 * a - R < RE + OC_RDV_FLOOR_M) continue;
+            const double dv = 2 * std::fabs(std::sqrt(MU * (2 / R - 1 / a)) - v), cost = dv + OC_RDV_PRICE / 3600 * time;
+            if (cost < best) { best = cost; bestDv = dv; bestTime = time; }
+        }
+    }
+    if (best >= NONE) { g.dv = NONE; return g; }
+    g.dv = std::hypot(turnDv, bestDv / 2) + bestDv / 2;   // the plane turned in one of the phasing orbit's two burns, where the orbits cross
+    g.hours = std::fmax(g.hours, bestTime / 3600);
+    return g;
+}
+
+int goReach(const Go& g, double arrive) {
+    if (g.dv >= NONE || arrive <= 0) return OC_RDV_REACH_NO;
+    const double have = arrive > OC_RDV_HOME_KG ? VE * std::log((M_DRY + arrive) / (M_DRY + OC_RDV_HOME_KG)) : 0, all = 0.98 * VE * std::log((M_DRY + arrive) / M_DRY);
+    return g.dv <= have ? OC_RDV_REACH_YES : g.dv <= all ? OC_RDV_REACH_NO_HOME : OC_RDV_REACH_NO;
+}
+
+// The readouts on the ground. The look ahead over a turn of the Earth is some hundreds of these estimates, so it
+// is made once for each ten seconds of the flight and kept: a memory of what was worked out, not a state (the
+// same time, Ring and propellant give the same numbers).
+void runway(const State& s, double* o) {
+    if (!ring.valid || !s.onGround || s.deck.onDeck || s.dock.held || s.crashed) return;
+    const double now = timeOf(s), late = std::fmax(0.0, now - T_GO), arrive = s.prop - CLIMB_KG;
+    const Go g = goAt(late);
+    o[OC_RDV_GO] = 1;
+    o[OC_RDV_GO_LATE] = late;
+    o[OC_RDV_GO_AHEAD] = g.ahead;
+    o[OC_RDV_GO_PLANE_DEG] = g.plane * R2D;
+    o[OC_RDV_GO_DV] = g.dv < NONE ? g.dv : 0;
+    o[OC_RDV_GO_HOURS] = g.hours;
+    o[OC_RDV_GO_REACH] = goReach(g, arrive);
+    o[OC_RDV_GO_PROP_AFTER] = g.dv < NONE ? std::fmax(0.0, arrive - (M_DRY + arrive) * (1 - std::exp(-g.dv / VE))) : 0;
+    static struct { long long at; double tArr, e1, prop, wait, best, bestDv, bestHours; int valid; } kept;
+    const long long at = s.n / 500;
+    if (!kept.valid || kept.at != at || kept.tArr != ring.tArr || kept.e1 != ring.e1.x || kept.prop != s.prop) {
+        kept = {at, ring.tArr, ring.e1.x, s.prop, -1, 0, NONE, 0, 1};
+        const double from = at * 500 * OC_DT > T_GO ? at * 500 * OC_DT - T_GO : 0, STEP = 120;
+        double bestAt = from;
+        for (double d = from; d <= from + DAY + STEP; d += STEP) {
+            const Go a = goAt(d);
+            if (kept.wait < 0 && goReach(a, arrive) == OC_RDV_REACH_YES) kept.wait = d;
+            if (a.dv < kept.bestDv) { kept.bestDv = a.dv; bestAt = d; kept.bestHours = a.hours; }
+        }
+        for (double d = std::fmax(from, bestAt - STEP); d <= bestAt + STEP; d += 5) {   // the cheapest, to five seconds
+            const Go a = goAt(d);
+            if (a.dv < kept.bestDv) { kept.bestDv = a.dv; bestAt = d; kept.bestHours = a.hours; }
+        }
+        if (kept.wait > from) for (double d = kept.wait - STEP; d < kept.wait; d += 5) {   // and the first within reach
+            if (d >= from && goReach(goAt(d), arrive) == OC_RDV_REACH_YES) { kept.wait = d; break; }
+        }
+        kept.best = bestAt;
+    }
+    o[OC_RDV_WAIT_S] = kept.wait < 0 ? -1 : std::fmax(0.0, kept.wait - late);
+    o[OC_RDV_BEST_S] = std::fmax(0.0, kept.best - late);
+    o[OC_RDV_BEST_DV] = kept.bestDv < NONE ? kept.bestDv : 0;
+    o[OC_RDV_BEST_HOURS] = kept.bestHours;
+}
+
+}   // namespace
+
+void rdvWriteOut(const State& s) {
+    rdvFill(s, s.rdv, out);
+    runway(s, out);
+}
 
 void rdvHash(const State& s, unsigned& h) {
     const RdvState& K = s.rdv;

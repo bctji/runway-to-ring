@@ -13,6 +13,7 @@
 // TEST: asked_and_refused
 // TEST: replays
 // TEST: a_step_costs
+// TEST: the_runway_knows
 
 #include "../core/orbit_core.h"
 #include "../core/orbit_fd.h"
@@ -531,6 +532,58 @@ void aStepCosts() {
     CHECK(first < 3000, "no plan until step %lld", first);
 }
 
+// On the runway the readouts say what letting go now would leave to do. Where they say the craft would be against
+// the Ring is where the crew's flight, begun that late, is (to 2 km and 0.002 degrees: the_hole's table); what they
+// say the rendezvous would cost is what the law then spends, to within a third; and the
+// propellant the climb takes is the number they reckon with. Then the day as they see it: until when going now is
+// within reach, how long the wait is after that, and what the best moment costs. Able to fail: at the crew's own
+// moment they say nothing is to pay, and some hours later that the Ring is out of reach.
+void theRunwayKnows() {
+    oc_reset(LAT, LON, HDG);
+    CHECK(rv(OC_RDV_GO) == 1 && rv(OC_RDV_GO_LATE) == 0 && rv(OC_RDV_GO_DV) == 0 && std::fabs(rv(OC_RDV_GO_AHEAD) - 25000) < 1 && (int)rv(OC_RDV_GO_REACH) == OC_RDV_REACH_YES &&
+          rv(OC_RDV_WAIT_S) == 0, "at the start: go %.0f, late %.0f, %.1f m/s, %.0f m ahead, reach %.0f, wait %.0f", rv(OC_RDV_GO), rv(OC_RDV_GO_LATE), rv(OC_RDV_GO_DV), rv(OC_RDV_GO_AHEAD), rv(OC_RDV_GO_REACH), rv(OC_RDV_WAIT_S));
+    std::printf("  %6s | %9s %7s %8s %6s %9s | %9s %7s %9s %6s\n", "late,s", "ahead,km", "plane", "dv,m/s", "hours", "after,kg", "flown:km", "plane", "used,m/s", "hours");
+    for (double late : {60.0, 300.0, 900.0}) {
+        oc_reset(LAT, LON, HDG);
+        oc_auto(OC_AUTO_OFF);
+        oc_controls(0, 0, 0, 0, 0, 0, 0, 1, 1);
+        while (get(OC_T) < T_GO + late - 1e-9) oc_step(1);
+        const double ahead = rv(OC_RDV_GO_AHEAD), plane = rv(OC_RDV_GO_PLANE_DEG), dv = rv(OC_RDV_GO_DV), hours = rv(OC_RDV_GO_HOURS), after = rv(OC_RDV_GO_PROP_AFTER);
+        CHECK(rv(OC_RDV_GO) == 1 && std::fabs(rv(OC_RDV_GO_LATE) - late) < 0.03, "late reads %.2f", rv(OC_RDV_GO_LATE));
+        Against a;
+        if (!climb(0, late, 1, &a)) { CHECK(false, "no orbit"); continue; }
+        CHECK(rv(OC_RDV_GO) == 0, "in orbit the runway's numbers are still given");
+        const double m0 = M_DRY + get(OC_PROP);
+        const Flown f = fly(OC_RDV_LONGEST_S + 6000, false);
+        const double used = ISP * G0 * std::log(m0 / (M_DRY + f.left));
+        std::printf("  %6.0f | %9.1f %7.3f %8.1f %6.2f %9.0f | %9.1f %7.3f %9.1f %6.2f\n", late, ahead / 1000, plane, dv, hours, after, a.along / 1000, a.plane, used, f.took / 3600);
+        // the flown craft is measured ten seconds after its engine shuts, and the Ring is its own orbit's speed less the craft's further on by then: nothing, in the same orbit
+        CHECK(std::fabs(ahead - a.along) < 2000 && std::fabs(plane - a.plane) < 0.002, "%.0f s late: said %.1f km and %.3f deg, flown %.1f km and %.3f deg", late, ahead / 1000, plane, a.along / 1000, a.plane);
+        CHECK(std::fabs(a.prop - (M_PROP0 - 25612)) < 5, "the climb left %.0f kg", a.prop);
+        CHECK(f.there && used > 0.67 * dv && used < 1.4 * dv, "%.0f s late: said %.1f m/s, the law spent %.1f (there %d)", late, dv, used, f.there);
+        CHECK(std::fabs(f.left - after) < 0.4 * (a.prop - after) + 20, "%.0f s late: said %.0f kg after, %.0f left", late, after, f.left);
+    }
+    // the day, as the runway sees it
+    oc_reset(LAT, LON, HDG);
+    oc_auto(OC_AUTO_OFF);
+    oc_controls(0, 0, 0, 0, 0, 0, 0, 1, 1);
+    double lastYes = -1, firstNo = -1, wait = -1, best = -1, bestDv = -1, bestHours = -1;
+    std::printf("  %8s %9s %7s %8s %6s %5s %9s %10s\n", "late", "ahead,km", "plane", "dv,m/s", "hours", "reach", "wait,h", "runway off");
+    for (int i = 0; i <= 18000; i += 10) {
+        while (get(OC_T) < T_GO + i - 1e-9) oc_step(250);
+        const int reach = (int)rv(OC_RDV_GO_REACH);
+        if (reach == OC_RDV_REACH_YES && firstNo < 0) lastYes = i;
+        if (reach != OC_RDV_REACH_YES && firstNo < 0) { firstNo = i; wait = rv(OC_RDV_WAIT_S); best = rv(OC_RDV_BEST_S); bestDv = rv(OC_RDV_BEST_DV); bestHours = rv(OC_RDV_BEST_HOURS); }
+        // the last column: how far the runway itself stands from the Ring's plane, which is the least any climb from it could leave to turn
+        if (i % 1800 == 0 || i == 600) std::printf("  %5d min %9.1f %7.3f %8.1f %6.2f %5d %9.2f %7.3f deg\n", i / 60, rv(OC_RDV_GO_AHEAD) / 1000, rv(OC_RDV_GO_PLANE_DEG), rv(OC_RDV_GO_DV), rv(OC_RDV_GO_HOURS), reach,
+                                                rv(OC_RDV_WAIT_S) / 3600, std::fabs(std::asin(clampd(dot(unit(g.r), ring.normal), -1, 1))) * R2D);
+    }
+    std::printf("  going now is within reach, the flight home kept, until %.1f min after the crew's moment; from then the wait is %.2f h; the best moment of the day is %.2f h off and costs %.0f m/s and %.1f h in orbit\n",
+                lastYes / 60, wait / 3600, best / 3600, bestDv, bestHours);
+    CHECK(lastYes > 1200 && firstNo > 0 && firstNo <= 18000, "within reach until %.0f s, out of it from %.0f", lastYes, firstNo);
+    CHECK(wait > 3600 && wait < 86400 && best > 3600 && best < 87000 && bestDv >= 0 && bestDv < 1000, "wait %.0f s, best %.0f s at %.0f m/s", wait, best, bestDv);
+}
+
 struct Test { const char* name; void (*run)(); };
 const Test tests[] = {
     {"the_hole", theHole},
@@ -545,6 +598,7 @@ const Test tests[] = {
     {"asked_and_refused", askedAndRefused},
     {"replays", replays},
     {"a_step_costs", aStepCosts},
+    {"the_runway_knows", theRunwayKnows},
 };
 
 }   // namespace
