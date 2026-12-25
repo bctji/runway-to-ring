@@ -92,7 +92,7 @@ export const replay = {
     if (this.button && this.button.hidden === there) this.button.hidden = !there;
     if (there && this.touch.clip && this.told !== this.touch.t && ctx.state.warp === 1 && s.t < this.touch.t + OFFERED) {
       this.told = this.touch.t;
-      if (!document.querySelector('#tour-caption.shown') && !document.body.classList.contains('tasked')) ctx.say(`${this.phone ? 'REPLAY' : '['} shows that again, from outside`);
+      if (!document.querySelector('#tour-caption.shown') && !document.body.classList.contains('tasked') && !(ctx.game && ctx.game.job)) ctx.say(`${this.phone ? 'REPLAY' : '['} shows that again, from outside`);
     }
   },
 

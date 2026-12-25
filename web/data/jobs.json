@@ -63,6 +63,22 @@
       "gone": "They are having it on toast instead."
     },
     {
+      "id": "twenty-seconds", "no": 6, "name": "Twenty Seconds", "where": "The Gulf, late in the afternoon", "minutes": 4,
+      "scene": "gulf", "wave": 180,
+      "keys": [["S W A D", "fly; in the hover, which way"], ["6", "hover"], ["= −", "in the hover, up and down"]], "touch": "HOVER brings it to a stand: then the stick moves it, and the power is up and down.",
+      "text": ["There are nine people on the platform, and a hundred and ten metres of water on its way to it.", "Set down on their deck, stand still for twenty seconds, and be off before it comes."],
+      "asks": [
+        { "must": 0, "ask": "aboard", "many": 9, "line": "6 to hover, by the platform; then down onto its deck", "doing": "Stand still", "words": "nine people, aboard", "mark": "the deck", "at": [243190.8, -455519.4, -20917.4], "during": [[1, "One. Keep it still, keep it still."], [3, "Three."], [6, "Six. Somebody has gone back for the cat."]], "said": "Nine, and a cat. Up, up, up.", "lost": "Too late: they are in the lifeboat" },
+        { "must": 1, "ask": "crest", "under": 0, "line": "Up, and over the wave", "words": "over the wave" },
+        { "may": true, "ask": "crest", "under": 40, "words": "over its crest by forty metres or less", "said": "They say they could have washed their hands in that." },
+        { "kept": true, "until": 1, "ask": "time", "within": 140, "words": "the last of them in with forty seconds to spare" }
+      ],
+      "eye": [243199.4, -455487.1, -20914.6],
+      "left": [[110, "It is the line on the horizon that is a little too thick."], [60, "A minute. It is standing up now."], [30, "Half a minute, and the lamps in the mess are swinging."]],
+      "done": ["Nine people and a cat. The platform sends its regards; it is mostly legs now.", "They are all talking at once. The cat has the right-hand seat.", "One of them has asked whether you do this for birthdays."],
+      "gone": "All nine are dry, and riding over it in an orange boat, and not speaking to you."
+    },
+    {
       "id": "house-call", "no": 7, "name": "House Call", "where": "17C to the hub, in one go", "minutes": 9,
       "scene": "runway", "art": "orbit", "ready": { "brake": 0, "throttle": 1, "gear": false },
       "keys": [["Space", "the crew, or you"], ["P", "the crew docks"], [".", "time faster"]], "touch": "CREW flies it up and DOCK brings it in; TIME + makes the way shorter.",
