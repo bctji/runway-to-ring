@@ -137,9 +137,10 @@ export class OpenRing {
 
   // sun, earth: the unit ways to them in the Ring's frame; daylight: 1 in the Sun, 0 in the Earth's shadow; t: s of the
   // flight's clock, for what moves; craft: { at, nose, wing, flood } in the Ring's frame, or null; booms: [{ src, r, k }] or null.
-  update({ sun, earth, daylight, t, craft, booms = null }) {
+  update({ sun, earth, daylight, t, craft, booms = null, dim = 1 }) {
     const L = this.light;
     L.uTime.value = t;
+    L.uGlow.value.set(1.0, 0.62, 0.3).multiplyScalar(dim);   // the lamps along the ways and the lit fronts, as they light the land: less in a job flown in the dark (ring-view.js)
     if (sun) L.uSun.value.copy(sun);
     L.uSunLight.value.set(1, 0.95, 0.86).multiplyScalar(1.8 * daylight);   // against the 1.02 main.js's Sun gives a white wall (3.2 over pi): an eye used to the lamps (chosen)
     if (earth) {

@@ -113,17 +113,17 @@
     {
       "id": "night-shift", "no": 9, "name": "Night Shift", "where": "The Ring, in the Earth's shadow", "minutes": 3,
       "scene": "approach", "dark": true,
-      "keys": [["W", "held: keep going; let go, it stops"], ["A D", "sideways"], ["= −", "up and down"]], "touch": "Hold the stick forward to keep going; let go and it stops. The power is up and down.",
+      "keys": [["W", "held: faster; let go, it slows to a stop"], ["A D", "sideways"], ["= −", "up and down"]], "touch": "The stick held up is faster; let go and it slows to a stop. The power is up and down.",
       "text": ["Zero-One, the floods on the pads have gone, and the man with the fuses is asleep in the Round Town.", "Your own lamps will have to do: down through the air to pad 2, by hand, and mind the masts."],
       "asks": [
-        { "must": 0, "ask": "pad", "pad": -1, "sink": 0, "off": 25, "line": "Down on a pad: hold W to keep going, − sinks, let go to stop", "thumb": "Down on a pad: stick forward to keep going, THR down sinks", "words": "down on a pad, in the dark", "mark": "pad 2", "said": "Down. And there are the floods. Of course there are." },
+        { "must": 0, "ask": "pad", "pad": -1, "sink": 0, "off": 25, "line": "Down on a pad: W is faster, let go and it stops, − sinks", "thumb": "Down on a pad: stick up is faster, let go stops, THR sinks", "words": "down on a pad, in the dark", "mark": "pad 2", "missed": "That is not the pad, Zero-One. The pad is the one with the ring of lights.", "said": "Down. And there are the floods. Of course there are." },
         { "keep": true, "ask": "hand", "words": "by hand", "lost": "The crew has it, and can see in the dark: this one was yours" },
         { "keep": true, "ask": "left", "least": 400, "words": "with something left in the tank", "lost": "That was the tank: the crew takes it down on what is left, and says nothing" },
         { "may": true, "ask": "pad", "pad": 1, "sink": 0.5, "off": 3, "words": "on pad 2's cross, within three metres" },
         { "kept": true, "ask": "time", "within": 90, "words": "down in a minute and a half" }
       ],
       "left": [[45, "Half way through the tank's patience. The cross is the bright one."]],
-      "after": [[6, "Let go of the stick and it stops where it is. That costs fuel, mind."], [40, "The marks on the deck are lit. So are the windows; ignore the windows."]],
+      "after": [[6, "It is slowing by itself, and would stop short. The line under mine says when."], [40, "The marks on the deck are lit. So are the windows; ignore the windows."]],
       "done": ["You are down. Somebody is coming out with a torch.", "On the cross, near enough. The fuse man is awake now and denies everything.", "On the cross, in the dark. The night watch would like to know who taught you."],
       "gone": "It is down, and nobody will say how. Tea?"
     },
@@ -158,7 +158,7 @@
     },
     {
       "id": "once-round", "no": 12, "name": "Once Round", "where": "The Ring's floor, under a yoke", "minutes": 3,
-      "scene": "floor", "ghost": true, "nerve": "ring",
+      "scene": "floor", "ghost": true, "nerve": "ring", "firstLap": "We are keeping this lap. Next time it flies beside you, and you beat it.",
       "keys": [["S W", "the nose up, down"], ["A D", "lean"], ["= −", "power"]], "touch": "The stick is under your left thumb, the power under your right.",
       "text": ["Once round the floor, Zero-One, against the spin: that way the faster you go the less you weigh.", "The air is only down low, so stay in it; the yoke you are under is the line."],
       "asks": [

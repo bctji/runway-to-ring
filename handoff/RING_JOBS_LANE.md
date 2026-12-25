@@ -60,6 +60,14 @@ three marks (`web/test/game.test.mjs`), a person's hand for each in `web/test/pl
 - **Down beside a pad is not down.** The judge's `pad` with any pad takes a touchdown anywhere on the floor: the row asks for 25 m from a pad's middle.
 - **How softly is no mark**: the hold eases every touchdown to 0.31 m/s. The marks are the cross, within 3 m, and a minute and a half.
 
+## What a stranger found (third round), and what it taught
+
+- A start point in balance completes a lap by itself. A job has to ask for something a hand must do: Once Round asks for three and a half minutes.
+- A job that can be flown out of has to end there (`OC_ASK_INSIDE`), and a readout has to stop being a number when the number means nothing.
+- "Hold W to keep going" was false: W at its stop is faster. Words that tell a pilot what to do have to be flown by a hand that does only what they say; that
+  test is in `ring-jobs-page.test.mjs`, and it failed the first two wordings.
+- The free-flight menu has twelve keys: the floor's card is written (it was in `scenes-cards.js` for an hour) and waits for a thirteenth place.
+
 ## Traps paid for
 
 - A `${}` inside a `//` comment of a shader's text: the page's builder cuts the comment there, and what follows it is code. The land's shader did not compile, and the land was black.

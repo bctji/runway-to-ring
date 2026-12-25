@@ -8,7 +8,7 @@ import { fd } from './fd-view.js';
 import { RE, add, dot, length, scale, siteAxes, sub } from './frames.js';
 import { game } from './game-view.js';
 import { NerveNews, points } from './game-nerve.js';
-import { JOB, JOBS, JOB_OUT, JOB_ROWS_OUT, MARKS, RADIO, nerveOf, numberOf, beginJob, clock, gotWords, jobOf, keepDone, lapClock, lineOf, loadLog, peopleOf, saidOf } from './game-jobs.js';
+import { JOB, JOBS, JOB_OUT, JOB_ROWS_OUT, MARKS, RADIO, nerveOf, numberOf, padWay, beginJob, clock, gotWords, jobOf, keepDone, lapClock, lineOf, loadLog, peopleOf, saidOf } from './game-jobs.js';
 import { Lap, ahead, keepGhost, loadGhost, poseOf } from './game-ghost.js';
 import { GhostView } from './game-ghost-view.js';
 import { Gates } from './game-gates.js';
@@ -38,6 +38,8 @@ const CARD_S = 4.2, EXTRAS_S = 15, SETTLE = 1.3;   // s the name stands; until w
 const CSS = `
   #job { position: absolute; left: clamp(20px, 6vw, 110px); bottom: 17vh; max-width: min(560px, 33vw); pointer-events: none; opacity: 0; transition: opacity 0.5s; color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8), 0 0 26px rgba(0, 0, 0, 0.55); }
   #job.shown { opacity: 1; }
+  #job { isolation: isolate; }
+  #job::before { content: ""; position: absolute; inset: -34px -90px -34px -70px; z-index: -1; background: radial-gradient(closest-side, rgba(4, 6, 10, 0.6), rgba(4, 6, 10, 0.42) 58%, rgba(4, 6, 10, 0)); }   /* over a bright lake or a lit deck the words were hard to read */
   #job small { display: block; font: 600 13px/1.4 var(--sans); letter-spacing: 0.14em; text-transform: uppercase; color: var(--target); }
   #job h2 { margin: 2px 0 10px; font: 200 clamp(36px, 4.9vw, 78px)/1.04 var(--sans); letter-spacing: 0.01em; }
   #job p { margin: 0; font: 400 clamp(14.5px, 1.25vw, 18px)/1.5 var(--sans); color: #f0f4f8; max-width: 36em; text-wrap: pretty; }
@@ -153,6 +155,7 @@ export const log = {
     ret.homeward = false;
     this.radio = new Radio(job, RADIO, this.radio ? this.radio.tries : 0);
     this.gates = new Gates(ctx, job);
+    this.missed = false;   // whether it has been told that where it is down is no pad
     this.people = peopleOf(job);
     this.stones = job.stones ? new Stones(ctx, job.stones.many) : null;   // drawn where the core has them (game-stones.js)
     this.boards = Boolean(this.people) || job.asks.some((q) => q.ask === 'aboard');   // somebody comes aboard in it
@@ -229,6 +232,13 @@ export const log = {
     const extras = this.job.asks.filter((q, i) => (q.may || q.kept) && !(this.j.settled > 0 && this.rows[`stands${i}`] !== 0)).map((q) => q.words).join(' · ');
     // round the Ring's floor, what the lap is flown by is under the line all the way: the height, which is the air there is, and the speed (the ghost has its own place)
     if (this.ghost) { const d = ctx.core.deck, ra = ctx.core.ringAir, f = ctx.P ? floorOf(ctx.s, ctx.P) : null, lap = this.job.asks[this.ghost.row]; return { line, hint: [f && !inBand(f) ? 'out of the wheel: nose down, back between the walls' : !(ra.inside > 0.5) ? `${d.height.toFixed(0)} m up, over the air: there is none from 300 m. Nose down` : d.height > lap.under ? `${d.height.toFixed(0)} m up: over ${lap.under} m does not count` : `${d.height.toFixed(0)} m over the floor`, `${Math.hypot(d.along, d.across).toFixed(0)} m/s`, this.j.t < EXTRAS_S ? extras : ''].filter(Boolean).join(' · ') }; }
+    // down to a pad in the deck's hold: when to let go of the stick, all the way; and on the floor beside the pad, that it is not the pad
+    const next = Math.round(this.j.next), ask = next > 0 ? this.job.asks[next - 1] : null;
+    if (ask && ask.ask === 'pad' && Math.round(ctx.s.sas) === ctx.SAS.deck && Math.round(ctx.s.auto) === AUTO.off) {
+      const way = padWay(ctx.core.deck, ask.pad >= 0 ? ask.pad : 1, { touch: this.touch });
+      if (way.line && !this.missed && !(this.radio.now && this.j.t < this.radio.now.t + 1.5)) { this.missed = true; this.radio.say(ask.missed || '', this.j.t); }   // once the line before it has had its second and a half: a line that waits is lost to the next that comes
+      return { line: way.line || line, hint: this.j.t < 6 ? extras : way.hint || extras };
+    }
     const stone = this.stones && !(this.j.settled > 0) ? stoneHint(this.rocks, ctx.s, SAS, { touch: this.touch, lever: ctx.input.hands.throttle }) : '';
     const goes = stone || (held || (own && /WING/.test(own.line)) ? own.hint : ''), wheels = ctx.s.onGround > 0.5 || ctx.s.gear > 0.5;
     return { line, hint: goes || (wheels && coach(ctx.s, hands, this.touch)) || (this.j.t < EXTRAS_S || this.j.settled > 0 ? extras : '') || (own && own.hint) || extras };
@@ -266,7 +276,7 @@ export const log = {
     const rock = q && q.ask === 'stones' ? Math.round(this.rocks.next) - 1 : -1;
     if (rock >= 0) this.mark.show(ctx, [this.rocks[`e${rock}`], this.rocks[`n${rock}`], this.rocks[`u${rock}`]], q.mark || '');   // the one to see to next
     else if (q && (q.at || q.e !== undefined) && !(this.coming > 0)) this.mark.show(ctx, q.at || [q.e, q.n, q.u], q.mark || '');
-    else if (q && q.ask === 'pad' && q.mark && ctx.P && ctx.core.deck.onDeck < 0.5) this.mark.show(ctx, poseOf([((q.pad >= 0 ? q.pad : 1) - 1) * RING.deck.padSpacing, 0, 0, 0, 0, 0], floorOf(ctx.s, ctx.P), ctx.core.deck.sectorS, ctx.P).at, q.mark);   // a pad goes round with the floor: where it is now (any pad asked: the middle one)
+    else if (q && q.ask === 'pad' && q.mark && ctx.P) this.mark.show(ctx, poseOf([((q.pad >= 0 ? q.pad : 1) - 1) * RING.deck.padSpacing, 0, 0, 0, 0, 0], floorOf(ctx.s, ctx.P), ctx.core.deck.sectorS, ctx.P).at, q.mark);   // a pad goes round with the floor: where it is now (any pad asked: the middle one)
     else this.mark.hide();
     if (!this.result && (now === JOB.done || now === JOB.lost)) {
       const better = now === JOB.done ? keepDone(this.done, this.job.id, { mark: Math.round(j.mark), t: j.t, nerve: j.banked }, () => window.localStorage) : null;
@@ -288,6 +298,8 @@ export const log = {
     g.view.update(ctx, pose, ctx.P);
     if (pose) this.best.show(ctx, pose.at, 'your best'); else this.best.hide();
     g.ahead = on && g.best ? ahead(g.best, this.j.t, rounds) : null;
+    // a first lap has no ghost to show: said once, a little way in, that this one is being kept for the next
+    if (on && !g.best && !g.told && this.job.firstLap && this.j.t > 18 && !(this.radio.now && this.j.t < this.radio.now.t + 1.5)) { g.told = true; this.radio.say(this.job.firstLap, this.j.t); }
     // large, and in two colours: ahead of it, or behind; not in the first seconds, when both are where they began
     const by = g.ahead, told = by !== null && this.j.t > 2.5, words = told ? `${Math.abs(by).toFixed(1)} s ${Math.abs(by) < 0.05 ? 'level' : by > 0 ? 'ahead' : 'behind'}` : '';
     if (this.gap.style.display !== (told ? 'block' : 'none')) this.gap.style.display = told ? 'block' : 'none';
@@ -365,7 +377,7 @@ export const log = {
     // nerve, where some was earned; and the time beside it, or by itself, to the tenth, where the job is against the clock and one's own ghost
     const earned = j.banked > 0 || (best && best.nerve > 0), time = job.ghost ? lapClock : clock;
     const nerve = earned || (job.ghost && !lost) ? [el('div', { className: 'nerve' }, ...(earned ? [el('span', {}, 'Nerve', el('b', { textContent: points(j.banked) }), better && better.nerve && !better.first ? el('u', { textContent: 'your most' }) : best ? `most ${points(best.nerve)}` : '')] : []),
-      ...(lost ? [] : [el('span', {}, 'Time', el('b', { textContent: time(j.t) }), better && better.t && !better.first ? el('u', { textContent: 'your best' }) : best ? `best ${time(best.t)}` : '')]))] : [];
+      ...(lost ? [] : [el('span', {}, 'Time', el('b', { textContent: time(j.t) }), better && better.t && !better.first ? el('u', { textContent: 'your best' }) : better && better.first && job.ghost ? 'kept: it flies beside you next time' : best ? `best ${time(best.t)}` : '')]))] : [];
     const marks = el('div', { className: 'marks' }, ...[1, 2, 3].map((k) => el('i', { className: !lost && mark >= k ? 'on' : '' })));
     marks.setAttribute('role', 'img');
     const last = Radio.last(job, RADIO, { done: !lost, mark, why: Math.round(j.why) });

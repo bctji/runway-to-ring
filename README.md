@@ -261,6 +261,16 @@ time down. **Never out of the Ring's band for three seconds** (`OC_ASK_INSIDE`, 
 32 s in, with a sentence for it. Before that the line under the job's says what is wrong: over 250 m, that it does not count; over the air, that there is none from 300 m; out of the
 wheel, that it is.
 
+**What a stranger found in Night Shift, and what was done.** "Hold W never says when to stop": and holding it was wrong besides, for in the hold the stick held at its stop winds the
+speed up (94 m/s to 123 in fourteen seconds), and from there the craft takes 5.5 km to stop, with 3.4 to the pad. Left alone from the fix it stops a kilometre short. So the line under
+the job's now says which of three things is so, all the way down (`game-jobs.js`, `padWay`): hold the stick, for as it goes it would stop so far short; let go now, it stops over the pad
+by itself; or let go, it will stop so far past. How far it takes to stop is measured from the core (2,462 m from 94 m/s, a ninth more than v²/4; 4,374 m from 116). A hand that does
+what that line says and nothing else is down on the pad (`ring-jobs-page.test.mjs`, "by the words alone"). "Down off the pad, headline unchanged, job silent": down anywhere else the
+line is "Down, but 70 m from pad 2: = lifts off again", the pad stays marked in the sky, and the dispatcher says that it is not the pad. "Not dark": the lamps along the Ring's ways are
+out with the floods in this job, and what they lay on the land is three tenths of what it was (`ring-view.js`, chosen); the windows burn on. And in Once Round: the name card has a
+shade behind its words; a first lap is told, eighteen seconds in, that it is being kept to fly beside the next, and its ending says so; the flight director's instrument is not shown by
+hand in the Ring's air, where it has no way to show. The floor's start point has no card on the free-flight menu yet: the menu has twelve keys and twelve cards (`scenes.test.mjs`).
+
 **Nerve about the Ring** (`core/nerve.cpp`, `lookRing`; `OC_NERVE_RING`, which a job asks for with `"nerve": "ring"`, and Once Round does). In the open Ring's band what is near is its
 floor, its rim walls with the terraces at their feet, and the yokes; up is the way to the axis; and the craft's way is its way over the floor. So it runs there as over the Earth,
 near and fast, and the same acts are called: on its shadow (under 18 m for two seconds), along a wall within 20 m, each wall of each sixth of the wheel a thing of its own and the
