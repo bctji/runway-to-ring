@@ -4,13 +4,14 @@
 
 import LOG from '../data/jobs.json' with { type: 'json' };
 import { ACT, points } from './game-nerve.js';
+import { People } from './game-people.js';
 import { SCENE } from './scenes-cards.js';
 
 // orbit_job.h's: the kinds of asking in its order, each with the names of its numbers A to F; the ways a row counts; the readouts.
 export const ASKS = {
   up: ['over'], pass: ['e', 'n', 'u', 'within', 'lean', 'fast'], gate: ['e', 'n', 'u', 'way', 'wide', 'high'], act: ['act', 'times', 'under'], bank: ['points'], chain: ['points'], mach: ['mach', 'under'], orbit: ['over'],
   dock: ['speed', 'off'], land: ['from', 'to', 'sink', 'off'], pad: ['pad', 'sink', 'off'], time: ['within'], load: ['most'], hand: [], unsaved: [], left: ['least'],
-  below: ['over', 'secs'], hold: ['e', 'n', 'u', 'within', 'secs', 'fast'], lap: ['times', 'under'], crest: ['under'],
+  below: ['over', 'secs'], hold: ['e', 'n', 'u', 'within', 'secs', 'fast'], lap: ['times', 'under'], crest: ['under'], aboard: ['many'], stones: ['clear'],
 };
 export const WAYS = ['must', 'may', 'keep', 'kept'];
 const RULES = new Set(['time', 'load', 'hand', 'unsaved', 'left', 'below']);
@@ -36,15 +37,17 @@ export function rowOf(q, where) {
   });
   if (q.tell && !['sink', 'off'].includes(q.tell)) throw wrong(`it cannot tell of its ${q.tell}`);
   if (q.at && !(q.at.length === 3 && q.at.every(Number.isFinite))) throw wrong('where its mark stands is three numbers');
-  const known = new Set(['ask', 'line', 'words', 'mark', 'at', 'lost', 'tell', 'said', ...WAYS, ...ASKS[q.ask]]);
+  if (q.until !== undefined && !(way[0].startsWith('ke') && Number.isInteger(q.until) && q.until > 0)) throw wrong('until: the stage up to which a rule holds, 1 or later');
+  if (q.during && !((q.ask === 'hold' || q.ask === 'aboard') && q.during.every((d) => d.length === 2 && d[0] > 0 && d[0] < (q.secs ?? q.many) && d[1]))) throw wrong('during: words for so many seconds of holding, or so many aboard');
+  const known = new Set(['ask', 'line', 'words', 'mark', 'at', 'lost', 'tell', 'said', 'until', 'during', 'doing', ...WAYS, ...ASKS[q.ask]]);
   for (const k of Object.keys(q)) if (!known.has(k)) throw wrong(`"${q.ask}" has no "${k}"`);
   if (!q.words) throw wrong('no words for it');
   if (way[0] === 'must' && !q.line) throw wrong('no line to fly it by');
-  if ((way[0] === 'keep' || (way[0] === 'must' && q.ask === 'land')) && !q.lost) throw wrong('nothing to say when it is broken');
-  return [Object.keys(ASKS).indexOf(q.ask) + 1, WAYS.indexOf(way[0]), typeof q.must === 'number' ? q.must : 0, ...numbers, ...Array(6 - numbers.length).fill(0)];
+  if ((way[0] === 'keep' || (way[0] === 'must' && (q.ask === 'land' || q.ask === 'aboard'))) && !q.lost) throw wrong('nothing to say when it is broken');
+  return [Object.keys(ASKS).indexOf(q.ask) + 1, WAYS.indexOf(way[0]), typeof q.must === 'number' ? q.must : q.until ?? 0, ...numbers, ...Array(6 - numbers.length).fill(0)];
 }
 
-const KNOWN = new Set(['id', 'no', 'name', 'where', 'minutes', 'scene', 'ready', 'art', 'text', 'keys', 'touch', 'asks', 'count', 'left', 'after', 'done', 'gone']);
+const KNOWN = new Set(['id', 'no', 'name', 'where', 'minutes', 'scene', 'ready', 'art', 'text', 'keys', 'touch', 'asks', 'count', 'left', 'after', 'done', 'gone', 'wave', 'people', 'eye']);
 export function readLog(log) {
   const seen = new Set();
   return log.jobs.map((job) => {
@@ -62,7 +65,10 @@ export function readLog(log) {
     for (const k of Object.keys(job)) if (!KNOWN.has(k)) throw new Error(`jobs.json, ${where}: a job has no "${k}"`);
     if (!(job.done && job.done.length === 3)) throw new Error(`jobs.json, ${where}: three last words, one for each mark`);
     if (job.count && job.count.length !== rows.filter((r) => r[1] === 0).length) throw new Error(`jobs.json, ${where}: ${job.count.length} words for the things to do, and not one for each`);
-    if (job.left && !job.asks.some((q) => q.ask === 'time')) throw new Error(`jobs.json, ${where}: words for the time left, and no time to be left`);
+    if (job.left && !job.wave && !job.asks.some((q) => q.ask === 'time')) throw new Error(`jobs.json, ${where}: words for the time left, and no time to be left`);
+    if (job.wave !== undefined && !(job.scene === 'gulf' && job.wave >= 30 && job.wave <= 3600)) throw new Error(`jobs.json, ${where}: the great wave is the Gulf's, and takes from 30 s to an hour`);
+    if (job.eye && !(job.eye.length === 3 && job.eye.every(Number.isFinite))) throw new Error(`jobs.json, ${where}: the eye while people come aboard is a place`);
+    if (job.people && !(job.asks[job.people.ask]?.ask === 'hold' && job.people.many > 0 && job.people.at?.length === 3 && Number.isFinite(job.people.way) && job.people.kind)) throw new Error(`jobs.json, ${where}: its people: so many of a kind, at a place, facing a way, and the holding they come aboard in`);
     return { ...job, rows };
   });
 }
@@ -72,14 +78,18 @@ export const RADIO = LOG.radio;   // what may be said in any of them (game-radio
 export const nerveOf = (job) => (job.asks.some((q) => q.ask === 'bank' || q.ask === 'chain') ? LOG.nerve : '');
 export const jobOf = (id) => JOBS.find((j) => j.id === id) || null;
 
-// Begins one in the core, where the craft stands: true if the core took it.
+// Begins one in the core, where the craft stands, with the great wave on its way if it has one: true if the core took it.
 export function beginJob(core, job) {
+  if (job.wave && core.m._oc_wave(job.wave) !== 1) return false;
   const at = core.m._oc_job_rows() / 8;
   job.rows.forEach((r, i) => core.m.HEAPF64.set(r, at + i * FIELDS));
   const ok = core.m._oc_job(job.rows.length) === 1;
   core.read();
   return ok;
 }
+
+// A job's people, or null.
+export const peopleOf = (job) => (job.people ? new People(job.people, job.asks[job.people.ask].secs) : null);
 
 // ---- how it reads -------------------------------------------------------------------------------------------------
 
@@ -99,21 +109,26 @@ export function gotWords(q, got, ret = null) {
     case 'time': return clock(got);
     case 'load': return `${got.toFixed(1)} g`;
     case 'hold': return got > 0 ? `${got.toFixed(0)} s` : '';
+    case 'aboard': return got > 0 ? `${Math.round(got)} of ${q.many}` : '';
     case 'crest': return got > 0 ? `${Math.round(got)} m over it` : '';
     default: return '';
   }
 }
 
-// The line to fly by now: what comes next, how many of its kind are left, and the time where it runs out; and with all of it done, that it is.
-export function lineOf(job, j, rows) {
+// The line to fly by now: what comes next, how many of its kind are left, and the time where it runs out; and with all of it done, that it is. people: the job's, as they run; coming: the platform's
+// are, so long; eta: s until the great wave is there.
+export function lineOf(job, j, rows, { people = peopleOf(job), coming = 0, eta = 0 } = {}) {
   const next = Math.round(j.next);
   if (j.settled > 0) return `That is the job, in ${clock(j.t)}. Finish what you are at`;
   if (!(next > 0)) return '';
   const q = job.asks[next - 1], stage = job.asks.map((x, i) => [x, i]).filter(([x]) => x.must === q.must);
-  const left = stage.filter(([, i]) => Math.round(rows[`stands${i}`]) === 0).length, limit = job.asks.find((x) => x.keep && x.ask === 'time');
-  const words = [q.line];
+  const left = stage.filter(([, i]) => Math.round(rows[`stands${i}`]) === 0).length, limit = job.asks.find((x) => x.keep && x.ask === 'time' && !(x.until <= j.stage));
+  const held = q.ask === 'hold' ? rows[`got${next - 1}`] : 0, words = [(held > 0 || coming > 0) && q.doing ? q.doing : q.line];
   if (stage.length > 1) words.push(`${stage.length - left} of ${stage.length}`);
+  if (held > 0) words.push(people ? `${people.aboard(held)} of ${job.people.many} aboard` : `${Math.ceil(q.secs - held)} s more`);
+  if (q.ask === 'aboard' && (coming > 0 || rows[`got${next - 1}`] > 0)) words.push(`${Math.round(rows[`got${next - 1}`])} of ${q.many} aboard`);
   if (limit) words.push(`${clock(Math.max(0, limit.within - j.t))} left`);
+  if (job.wave && eta > 0) words.push(`the wave in ${clock(eta)}`);
   return words.join(' · ');
 }
 
