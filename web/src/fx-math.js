@@ -25,6 +25,10 @@ export function seeded(i, seed = 0) {
 
 export const GAMMA = 1.25;          // the exhaust's ratio of heats (chosen: a hot, light gas)
 export const CHAMBER = 1.4e6;       // Pa, ahead of the throat at full thrust (chosen: the bell then suits the air at 8.5 km)
+// Throttled back it burns in pulses too quick to see, the pressure in the chamber very nearly kept (chosen: its fourth root):
+// what comes out has almost the same shape and less light in it, and what shapes it is the air it comes out into. So on the
+// way down through the Ring's deep air, at a fifth or a half of its thrust, it draws in from a fan to a column all the way.
+export const chamberAt = (throttle) => CHAMBER * Math.pow(clamp(throttle, 0, 1), 0.25);
 const G1 = (GAMMA - 1) / 2, TURN = Math.sqrt((GAMMA + 1) / (GAMMA - 1));
 
 // The gas dynamics of a nozzle, as any text has them: the area a stream needs over its throat's at Mach m; the Mach
@@ -53,7 +57,7 @@ const exitRatio = Math.pow(1 + G1 * EXIT_MACH * EXIT_MACH, GAMMA / (GAMMA - 1));
 //                  of the cosine (Simons), so the bulk keeps to a third of the angle of its edge
 //   diamonds       0 to 1: how strong the shocks are, none where the pressures agree but for what a real bell makes
 export function exhaust(throttle, pressure) {
-  const t = clamp(throttle, 0, 1), chamber = CHAMBER * t;
+  const t = clamp(throttle, 0, 1), chamber = chamberAt(t);
   if (t < 0.004) return { mach: 0, radius: 0, cell: 0, reach: 0, turn: 0, spread: 0, diamonds: 0, throttle: 0 };
   const ratio = chamber / Math.max(pressure, 1e-6), choked = Math.pow((GAMMA + 1) / 2, GAMMA / (GAMMA - 1));
   if (ratio < choked * 1.02) return { mach: Math.min(1, machAt(Math.max(1, ratio))), radius: BELL.exit * 0.8, cell: 0, reach: BELL.exit * 6, turn: 0, spread: 0.1, diamonds: 0, throttle: t };
@@ -62,7 +66,7 @@ export function exhaust(throttle, pressure) {
   return {
     mach, radius, turn, throttle: t,
     cell: 1.306 * 2 * radius * Math.sqrt(mach * mach - 1),
-    reach: 2 * radius * (4.2 + 1.1 * mach * mach),
+    reach: 2 * radius * (4.2 + 1.1 * mach * mach) * (0.55 + 0.45 * Math.sqrt(t)),
     spread: Math.tan(0.10 + 0.311 * Math.max(0, turn)),
     diamonds: 0.3 + 0.7 * Math.min(1, off / 0.8),
   };
@@ -88,7 +92,7 @@ export function plumeBox(e, reach = 1) {
 export function bulk(e, x) {
   const to = Math.max(e.radius, 0.45 * BELL.exit), out = BELL.exit + x * e.spread;
   if (to <= BELL.exit) return lerp(BELL.exit, to, smooth(0, Math.max(0.5, e.cell * 0.5), x)) + 0.045 * x;
-  return (out * to) / Math.pow(Math.pow(out, 3) + Math.pow(to, 3), 1 / 3) * 1.0 + 0.02 * x;   // the smaller of the two, rounded
+  return Math.max(BELL.exit, (out * to) / Math.pow(Math.pow(out, 6) + Math.pow(to, 6), 1 / 6)) + lerp(0.045, 0.02, smooth(1.1, 2, to / BELL.exit)) * x;   // the smaller of the two, rounded, and never less than the mouth it leaves
 }
 
 // How much light the exhaust throws on what is near: in the air most of it comes from the first cells, a lamp close
@@ -128,6 +132,13 @@ export function humidity(alt) {
   return 0;
 }
 
+// And the open Ring's, h m over its floor (chosen: a deep valley of lakes, gardens and wet leaves, heavy with dew at the
+// bottom and dry by the bridges), so that a wing draws its first vapour out of it about a hundred metres up.
+export const ringDamp = (h) => smooth(300, 100, h);
+// And how much more of its vapour is shown than the sums give (chosen: at the fifty metres a second a landing is flown at they
+// give a wing in half an atmosphere a mist one could just make out): README, What is stronger than life.
+export const RING_MIST = 2.5;
+
 // The water, kg in each cubic metre, that air at T and p, `damp` of the way to saturated, gives up when it is drawn
 // down to `ratio` of its pressure at once: it cools as a gas does that no heat reaches, and what is over saturation
 // falls out as mist, its own latent heat holding some of it back.
@@ -159,13 +170,30 @@ export function suction(alphaDeg) {
 // after where slender deltas' bursting reaches their apex).
 export const burstAt = (alphaDeg) => smooth(28, 55, Math.abs(alphaDeg));
 
+// Near the speed of sound the air is drawn over a wing harder still: Prandtl and Glauert's 1 / sqrt(1 - M2) on every
+// suction, held at its value at 0.97 where their straight-line theory runs out; and the craft's own thickness, which
+// speeds the air past it even where it lifts nothing, comes to count (its share of the dynamic pressure chosen: OWN). The mist it
+// draws there is shown up to 3.2 times as thick as this gives it (chosen: README, What is stronger than life). Past
+// Mach 1 the shock has gone to the trailing edge and that is over within a fiftieth. on: how near to it all this is, 0 to 1;
+// shock: where the shock that ends the mist stands, m ahead of the craft's middle (on the crest of the wing as it forms, and
+// going aft: chosen, as the boom's own cloud has it, boom-math.js), and formed: how much of it there is.
+const OWN = 0.16;
+export function transonic(mach) {
+  const m = clamp(mach, 0, 0.97), past = smooth(1.0, 1.02, mach), grown = lerp(1 / Math.sqrt(1 - m * m), 1, past);
+  return { grown, own: OWN * (grown - 1), on: smooth(0.86, 0.98, mach) * (1 - past), shock: -1.5 - 7.5 * smooth(0.92, 1.0, mach), formed: smooth(0.86, 0.93, mach) * (1 - past) };
+}
+
 // The mist over the wing: { core, sheet, wake }, each what it hides a metre. air: { T, p, damp }; burst 0 to 1, or null.
-export function leeMist(alphaDeg, qbar, air, burst = null) {
-  const s = suction(alphaDeg), b = burst ?? burstAt(alphaDeg), most = 0.86;   // no pull takes more than this of the pressure
+export function leeMist(alphaDeg, qbar, air, burst = null, mach = 0) {
+  const n = transonic(mach), raw = suction(alphaDeg), s = { core: raw.core * n.grown, sheet: raw.sheet * n.grown + n.own, wake: raw.wake }, b = burst ?? burstAt(alphaDeg), most = 0.86;   // no pull takes more than this of the pressure
   const at = (cp) => veil(condensed(air.T, air.p, air.damp, 1 - Math.min(most, (cp * qbar) / air.p)));
   const windward = alphaDeg > 0 ? 1 : 0;
-  return { core: at(s.core) * (1 - 0.85 * b) * windward, sheet: at(s.sheet) * (1 - b) * windward, wake: at(s.wake) * smooth(20, 45, alphaDeg), burst: b };
+  return { core: at(s.core) * (1 - 0.85 * b) * windward, sheet: at(s.sheet) * (1 - b) * Math.max(windward, n.on) * (1 + 2.2 * n.on), wake: at(s.wake) * smooth(20, 45, alphaDeg), burst: b };
 }
+
+// The load the wing itself carries, g: its lift at an attack over the weight, where jets may carry the rest (the lift's slope
+// and the wing's 250 m2 chosen, near the core's).
+export const wingLoad = (alphaDeg, qbar, mass) => (qbar * 250 * 2.4 * Math.abs(Math.sin((alphaDeg * Math.PI) / 180) * Math.cos((alphaDeg * Math.PI) / 180))) / (mass * 9.80665);
 
 // A wing tip's vortex: its core's pull goes with the square of the lift it carries over its speed, so with load and
 // slow flight: 0 to 1 of the pressure (chosen: a core 0.25 m in radius holding a fifth of the lift's circulation).

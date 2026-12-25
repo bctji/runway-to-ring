@@ -16,7 +16,8 @@ const GAS = /* glsl */ `
   float bulk(float x) {
     if (uGas.x <= 1.0) return mix(1.0, uGas.x, smoothstep(0.0, max(0.5, uGas.y * 0.5), x)) + 0.045 * x;
     float o = 1.0 + x * uGas.w, c = uGas.x;
-    return o * c / pow(o * o * o + c * c * c, 0.33333) + 0.02 * x;
+    float k = o / c, k6 = k * k * k * k * k * k;
+    return max(1.0, o / pow(1.0 + k6, 0.166667)) + mix(0.045, 0.02, smoothstep(1.1, 2.0, c)) * x;
   }
   float rim(float x) { return uEdge.y > 0.0 ? uEdge.x - (uEdge.x - 1.0) * exp(-x * uEdge.y) : bulk(x); }`;
 const BELL_IN = 1.1;       // m: how far up the bell the light is looked for
@@ -53,13 +54,15 @@ const FRAG = /* glsl */ `
   ${GAS}
   uniform vec2 uBox;
   uniform vec4 uShocks;    // how strong the shocks are, how rough the edge, how thin the air (0 to 1), how much of what is behind it hides
+  uniform vec2 uSpear;     // how hard the air has made it, 0 to 1, and where it comes to a point, m
   uniform float uShell;    // and how much of an edge the thin air still gives it: none in a vacuum
-  uniform vec3 uCore, uKnot, uSheath, uTail;
+  uniform vec3 uCore, uKnot, uSheath, uTail, uSpearHue;
   uniform float uLands;    // 1 where the jet reaches a floor
   flat varying vec4 vFloor;
   flat varying vec2 vJet;
   flat varying vec3 vTwin;
 
+  float step_;             // m: how far apart the samples lie where one is being taken
   // What the gas at q shines with, for each metre of it.
   vec3 gasLight(vec3 q) {
     float r = length(q.xy), x = q.z;
@@ -77,16 +80,26 @@ const FRAG = /* glsl */ `
     float torn = mix(smoothstep(-0.22, 0.34, 0.92 - life * 0.60 + n.x * 1.5 + n.y * 0.6), 1.0, uShocks.z);   // and at its end torn to tongues
     float e = r * rough / w, far = 1.0 - smoothstep(0.6, 1.0, x / uBox.x), burn = exp(-life) * torn * far;
     vec3 hue = mix(mix(uCore, uSheath, smoothstep(0.0, 0.85, life)), uTail, smoothstep(0.75, 1.9, life));
-    vec3 light = hue * exp(-e * e * 1.25) / (w * w) * burn;
-    light += uSheath * exp(-e * e * 0.42) / (w * w) * smoothstep(0.0, 1.6, x) * burn * 0.13;   // the mantle: air it has drawn in and lit
+    float thin = 1.0 / (w * w * pow(max(w, 1.0), 1.5 * uShocks.z));   // spread over its width; and in thin air, where it glows by what meets what, as the square of how much is there
+    vec3 light = hue * exp(-e * e * 1.25) * thin * burn;
+    light += uSheath * exp(-e * e * 0.42) * thin * smoothstep(0.0, 1.6, x) * burn * 0.13;   // the mantle: air it has drawn in and lit
+    if (uSpear.x > 0.01) {
+      // In thick air the jet has an edge. The air eats into it from outside, so that what is left of it is a cone that comes to a
+      // point where the mixing meets in the middle (uSpear.y, m); it is clear blue within, and brightest in its skin, where it
+      // burns against the air; what is outside that is only the glow of what has been torn off
+      float point = clamp(1.0 - x / uSpear.y, 0.0, 1.0), c = w * (0.10 + 0.90 * pow(point, 0.72)) * (1.0 + 0.10 * n.x * life), g = r / max(c, 0.04), blur = 0.40 * step_ / max(c, 0.04), soft = length(vec2(0.045 + 0.10 * life, blur)), thick = 0.06 + 0.10 * life, seen = length(vec2(thick, blur));
+      float inside = 1.0 - smoothstep(1.0 - soft, 1.0 + soft, g), skin = exp(-sq((g - 0.93) / seen)) * thick / seen;   // no thinner than the samples can tell, and then as much fainter
+      vec3 spear = (uSpearHue * 0.26 * inside + (uSpearHue + uCore * 0.10) * skin * 0.62) * smoothstep(0.0, 0.10, point) / (0.45 + 0.55 * w * w);
+      light = mix(light, spear + light * (0.10 + 0.25 * exp(-x * 0.9)), uSpear.x);
+    }
     if (uShocks.x > 0.01) {
       // where the shocks cross on the axis the gas is squeezed hot again: a lens, blunt ahead and drawn out behind, each
       // fainter than the last; and faintly the oblique shocks that run between them
-      float R = min(uGas.x, w), ph = x / uGas.y - 0.62, k = floor(ph + 0.5), u = ph - k, fade = exp(-max(k, 0.0) * 0.16) * step(-0.5, k) * uShocks.x * mix(1.0, burn, 0.9);
-      float lens = exp(-u * u * (u < 0.0 ? 90.0 : 30.0) - sq(r / (0.56 * R * max(0.08, 1.0 - 1.7 * abs(u)))));
-      light = light * (1.0 - 0.38 * uShocks.x * exp(-sq((abs(u) - 0.5) * 4.0))) + uKnot * fade * lens / (0.35 + 0.65 * w * w);   // and dimmer half way, where it has cooled
+      float R = min(uGas.x, w), ph = x / uGas.y - 0.62, k = floor(ph + 0.5), u = ph - k, fade = exp(-max(k, 0.0) * 0.16) * step(-0.5, k) * uShocks.x * mix(1.0, burn, 0.9) * mix(1.0, smoothstep(0.02, 0.22, 1.0 - x / uSpear.y), uSpear.x);   // and none past the cone's point
+      float lens = exp(-u * u * mix(u < 0.0 ? 90.0 : 30.0, u < 0.0 ? 420.0 : 46.0, uSpear.x) - sq(r / (0.56 * R * max(0.08, 1.0 - 1.7 * abs(u)))));   // the harder the air, the sharper its face
+      light = light * (1.0 - 0.38 * uShocks.x * exp(-sq((abs(u) - 0.5) * 4.0))) + uKnot * fade * lens * (1.0 + 0.5 * uSpear.x) / (0.35 + 0.65 * w * w);   // and dimmer half way, where it has cooled
       #if STEPS > 8
-        light += mix(uCore, uSheath, 0.6) * fade * 0.30 * exp(-sq((r / R - 1.85 * abs(u)) * 3.4)) * step(r, w);
+        light += mix(uCore, uSheath, 0.6) * fade * mix(0.30, 0.62, uSpear.x) * exp(-sq((r / R - 1.85 * abs(u)) * mix(3.4, 8.5, uSpear.x))) * step(r, w);
       #endif
     }
     #if STEPS > 8
@@ -94,12 +107,12 @@ const FRAG = /* glsl */ `
         // thin air: the jet swells off the lip to an edge of its own, a shell of shocked gas round a hollow, streaked from the lip
         float B = rim(x), g = r / B, a = atan(q.y, q.x);
         vec2 st = textureLod(uNoise, vec3(a * 0.95, g * 0.25, x * 0.012 - uClock * 0.8), 0.0).rg - 0.5;
-        float shell = exp(-sq((g - 0.94) / 0.13)) * (1.0 + 2.2 * st.x) + 0.16 * (1.0 - smoothstep(0.0, 1.0, g));
-        light += uSheath * uShell * shell * exp(-x / uGas.z) * far * 1.15 / (0.55 + B) * smoothstep(0.0, 0.7, x);
+        float shell = exp(-sq((g - 0.95) / 0.09)) * (1.0 + 2.2 * st.x) + 0.10 * (1.0 - smoothstep(0.0, 1.0, g));
+        light += uSheath * uShell * shell * exp(-x / (0.55 * uGas.z)) * far * 0.95 / pow(0.55 + B, 1.45) * smoothstep(0.0, 0.7, x);
         // and where the two ducts' jets run into each other, a sheet, brighter than either, and thicker as it goes: seen from behind,
         // where the eye looks along it, a thin one was a bright line ruled down the picture
         float mid = dot(q.xy, vTwin.xy) - vTwin.z;
-        light += (uCore * 0.35 + uSheath) * uShocks.z * exp(-sq(mid / (0.16 + 0.11 * x))) * exp(-e * e * 0.8) / w * exp(-x / (0.42 * uGas.z)) * smoothstep(0.6, 3.0, x) * 0.42 * (1.0 - 0.75 * uShocks.z * uShocks.z);
+        light += (uCore * 0.35 + uSheath) * uShocks.z * exp(-sq(mid / (0.20 + 0.11 * x))) * exp(-e * e * 1.9) / (w * sqrt(w)) * exp(-x / (0.30 * uGas.z)) * smoothstep(0.6, 3.0, x) * 0.42 * (1.0 - 0.75 * uShocks.z * uShocks.z);
       }
     #endif
     return light * vJet.y;
@@ -115,7 +128,7 @@ const FRAG = /* glsl */ `
     out0 = min(out0, min(toCraft() / vJet.x, toFloor(o, d, vFloor)));
     if (out0 <= in0) discard;
     // within a cone the bulk widens in, or the outer edge where there is one: past that there is nothing to see
-    float s_ = uGas.x <= 1.0 ? 0.045 : uGas.w + 0.02, K = 6.8, h0 = 1.0 + s_ * o.z, A = a - K * s_ * s_ * d.z * d.z, B = b - K * h0 * s_ * d.z, C = dot(o.xy, o.xy) - K * h0 * h0, D2 = B * B - A * C;
+    float s_ = uGas.x <= 1.0 ? 0.045 : uGas.w + 0.02, K = mix(6.8, 2.2, uSpear.x), h0 = 1.0 + s_ * o.z, A = a - K * s_ * s_ * d.z * d.z, B = b - K * h0 * s_ * d.z, C = dot(o.xy, o.xy) - K * h0 * h0, D2 = B * B - A * C;
     if (uEdge.y <= 0.0 && A > 0.0) {
       if (D2 <= 0.0) discard;
       float q = sqrt(D2);
@@ -128,6 +141,7 @@ const FRAG = /* glsl */ `
     vec3 sum = vec3(0.0);
     for (int i = 0; i < STEPS; i++) {
       float run = away * tan(mix(g0, g1, (float(i) + jitter) / float(STEPS))), dt = (away * away + run * run) / away * (g1 - g0) / float(STEPS);
+      step_ = dt;
       vec3 q = o + d * (mid + run), light = gasLight(q);
       // the floor turns the jet along itself: what would be below it lies spread over it, pressed flat (a mirror's image,
       // squashed to half its height)
@@ -141,6 +155,8 @@ const FRAG = /* glsl */ `
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`;
+
+const smoothOver = (x, a, b) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 export class Plumes {
   constructor(steps, depth) {
@@ -157,8 +173,8 @@ export class Plumes {
     this.geometry = g;
     this.uniforms = {
       ...depth.uniforms, uNoise: { value: noiseBlock() }, uClock: { value: 0 }, uFloor: { value: new THREE.Vector4(0, 1, 0, -1e6) }, uBox: { value: new THREE.Vector2(1, 1) },
-      uGas: { value: new THREE.Vector4(1, 1, 1, 0) }, uEdge: { value: new THREE.Vector2() }, uShocks: { value: new THREE.Vector4() }, uShell: { value: 0 }, uLands: { value: 0 },
-      uCore: { value: new THREE.Vector3() }, uKnot: { value: new THREE.Vector3() }, uSheath: { value: new THREE.Vector3() }, uTail: { value: new THREE.Vector3() },
+      uGas: { value: new THREE.Vector4(1, 1, 1, 0) }, uEdge: { value: new THREE.Vector2() }, uShocks: { value: new THREE.Vector4() }, uSpear: { value: new THREE.Vector2(0, 1) }, uShell: { value: 0 }, uLands: { value: 0 },
+      uCore: { value: new THREE.Vector3() }, uKnot: { value: new THREE.Vector3() }, uSheath: { value: new THREE.Vector3() }, uTail: { value: new THREE.Vector3() }, uSpearHue: { value: new THREE.Vector3() },
     };
     this.volume = new Volume(g, { vertexShader: VERT, fragmentShader: FRAG, uniforms: this.uniforms, defines: { STEPS: steps }, blending: THREE.CustomBlending, order: 4 });
     for (const m of [this.volume.outside, this.volume.inside]) Object.assign(m, { blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
@@ -192,12 +208,14 @@ export class Plumes {
     const end = Math.max(1.02, Math.min(1.35 * e.radius, 60));
     u.uEdge.value.set(end, e.turn > 0 ? Math.tan(Math.min(e.turn, 1.35)) / (end - 1) : 0);
     u.uShocks.value.set(e.cell > 0 ? e.diamonds * (1 - Math.min(1, Math.max(0, (e.cell - 14) / 50))) * Math.min(1, e.throttle * 1.6) : 0, 1 - 0.75 * thin, thin, 0.16 * (1 - thin) ** 2);
+    u.uSpear.value.set(e.mach > 1 ? smoothOver(e.radius, 1.35, 0.95) : 0, Math.max(2, 1.25 * e.reach));   // a column no wider than the bell is one the air holds in
     u.uShell.value = thin * Math.max(0, 1 - Math.max(0, thin - 0.62) / 0.3);
     // blue-white, and a paler, more violet light where it is thin; brighter than white, so that it blooms; burnt out orange
-    const t = Math.pow(e.throttle, 0.85);
+    const t = Math.pow(e.throttle, 0.62) * (1 - 0.45 * thin) * (this.reach < 1 ? 0.6 : 1);   // a ghost, where nothing holds it together; and dimmer where each thing is tone-mapped by itself
     u.uCore.value.set(1.7, 2.7, 5.6).multiplyScalar(t * (1 + 0.5 * thin));
     u.uSheath.value.set(0.24 + 0.32 * thin, 0.60, 2.5).multiplyScalar(t * (1 + 0.9 * thin));
     u.uKnot.value.set(7.4, 6.6, 7.6).multiplyScalar(t);
+    u.uSpearHue.value.set(0.10, 0.42, 2.9).multiplyScalar(t);
     u.uTail.value.set(0.75 - 0.4 * thin, 0.42, 0.75 + 1.2 * thin).multiplyScalar(t);
     // whether the jet comes down on the floor before it has burnt out
     const j0 = lit[0], sink = floor ? -(floor.up[0] * j0.d[0] + floor.up[1] * j0.d[1] + floor.up[2] * j0.d[2]) : 0, over = floor ? floor.up[0] * j0.p[0] + floor.up[1] * j0.p[1] + floor.up[2] * j0.p[2] - floor.w : 1e9;

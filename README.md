@@ -2047,7 +2047,9 @@ comes out above 90 km and is stowed in the air.
 
 **The exhaust** is gas dynamics (`exhaust`): a chamber at 1.4 MPa at full thrust and a bell that suits the air at 8.5 km,
 both chosen. Below that the air squeezes the stream narrower than the mouth; above, it swells; in a vacuum it turns 111°
-from the axis at its edge, its bulk within a third of that.
+from the axis at its edge, its bulk within a third of that. Throttled back it keeps its chamber's pressure very nearly (its
+fourth root, chosen), so that what shapes it is the air and not the pilot's hand. In thick air the jet has an edge: a clear
+blue cone, brightest in its skin, that comes to a point where the air has eaten through to the middle.
 
 | full thrust at | sea level | 8.5 km | 20 km | 40 km | orbit |
 |---|---|---|---|---|---|
@@ -2055,15 +2057,37 @@ from the axis at its edge, its bulk within a third of that.
 | its radius, m (the mouth's is 1) | 0.69 | 1.01 | 1.95 | 6.10 | without end |
 | from one shock diamond to the next, m | 3.8 | 7.4 | 19.8 | 94 | none |
 
-On the open Ring it goes from the fan to the column in the last 50 m, by the pressure the core gives at the nozzle
-(`ringAir.nozzlePressure`). It lights the craft, the runway and the deck, shakes the air behind it, and where it strikes a
-floor in air it throws up dust; in a vacuum there is none.
+Down through the open Ring's deep air it draws in all the way, by the pressure the core gives at the nozzle
+(`ringAir.nozzlePressure`) and nothing else; at a landing's throttle, 0.35:
+
+| over the floor, m | 290 | 250 | 200 | 150 | 100 | 50 | 0 |
+|---|---|---|---|---|---|---|---|
+| the air's pressure, kPa | 0.03 | 0.97 | 4.5 | 12 | 26 | 52 | 101 |
+| the column's radius, m | 12.5 | 3.4 | 1.9 | 1.3 | 1.0 | 0.78 | 0.63 |
+| from one diamond to the next, m | 241 | 43 | 19 | 11 | 7.3 | 4.9 | 3.2 |
+
+It lights the craft, the runway, the deck and the dust it throws up there, and shakes the air behind it; in a vacuum there is no
+dust. By night the landing lights' beam is a shaft, as bright as the air is thick (`fx-beam.js`): none by the bridges.
 
 **Water in the air.** The mist over a wing pulled hard is what the air can no longer hold: Magnus's formula for saturation,
 the air drawn down at once by the suction there, and the latent heat that holds some of the water back. Ropes from about 6°
 of attack at 20 kPa and 1.5 km; past the stall they burst (by thrust vectoring's own readout where it flies) into a torn wake.
 A trail forms where Schmidt and Appleman's criterion says, from 7 to 14 km in this page's autumn air, and lasts longest from
-8 to 11. The humidity by height is chosen.
+8 to 11. The humidity by height is chosen. A vortex is drawn as Gaussians about its line, summed along the ray in closed form.
+
+Toward Mach 1 the suction grows as Prandtl and Glauert have it, 1/√(1 − M²), and the wing smokes: the mist lies over it from
+Mach 0.88 and streams off behind, ends at the shock that also ends the boom's cloud (`boom-draw.js`, which is the event itself),
+and is gone by Mach 1.02. In the Ring's low air, which is taken to be as damp as a valley of lakes at dawn, a wing at a landing's
+50 m/s draws its first vapour about a hundred metres up. **Stronger than life**, and chosen: near Mach 1 the wing's mist is up to 3.2
+times as thick as the sums give, and in the Ring 2.5 times.
+
+**A crash** is more than a stop (`fx-wreck.js`, `fx-debris.js`, `fx-crash.js`). The craft is twelve parts on joints, and each
+joint takes so much of a blow: on the deck at 4.5 m/s it loses its legs and is otherwise whole; let down on its belly at 80 m/s
+it slides 280 m in one piece; at 160 m/s it sheds a wing, both fins and both ducts; flown into the ground it comes apart at every
+frame but the cabin's, which stays whole, always. Each piece is then a rigid body on its own corners (impulses, Coulomb's friction, drag);
+the strengths, the grip and the bounce are chosen, and the pieces pass through one another and through houses. It burns by the
+propellant left, the air there is and the blow. The same crash is the same wreck. And the core now has the ground carry a wreck
+round with it: before, the Earth turned away under it, 47 km in two minutes.
 
 **The entry.** The glow's strength is the core's heating, its colour the speed's; the nose, the edges and the tiles are followed
 by their own radiation from the core's skin temperature, so they redden after the heating and fade by the fourth power: from
