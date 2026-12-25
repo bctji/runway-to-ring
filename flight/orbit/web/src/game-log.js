@@ -18,7 +18,7 @@ import { SkyMark } from './game-mark.js';
 import { capsOf } from './game-log-page.js';
 import { ladderEye } from './game-people.js';
 import { Radio } from './game-radio.js';
-import { EARTH, STONE_EYE, WAVE_EYE, aside, joined, ownShots, reelCamera, reelOf, scratchFor, setUp, stoneEyeOf, waveEyeOf } from './game-reel.js';
+import { EARTH, STAND_EYE, STONE_EYE, WAVE_EYE, aside, joined, ownShots, reelCamera, reelOf, scratchFor, setUp, standEyeOf, stoneEyeOf, waveEyeOf } from './game-reel.js';
 import { handsStatus } from './hands-hud.js';
 import { jobHour } from './hours.js';
 import { HOVER, hoverStatus } from './hover-hud.js';
@@ -157,7 +157,7 @@ export const log = {
     this.ghost = job.ghost ? { best: loadGhost(() => window.localStorage, job.id), lap: new Lap(), view: new GhostView(ctx), row: job.asks.findIndex((q) => q.must !== undefined && q.ask === 'lap'), ahead: null } : null;
     this.early = null;
     this.foot = {};
-    this.coming = this.near = this.out = this.back = 0;
+    this.coming = this.near = this.out = this.back = this.high = 0;
     this.rock = null;
     this.low = null;
     this.acts = [];
@@ -320,11 +320,13 @@ export const log = {
       // All aboard, and the great wave on its way: the eye goes round to where one sees it come, shoreward of the craft and a little to a side, and looks out to sea
       // over it. Only from the chase, only while the hover has the craft (its keys are height then, and the nose's way is nothing to steer by), and never against a hand
       // that looks about for itself.
+      const chase = base;
+      base = this.standEye(ctx, base, at);
       const sees = this.waveEye(ctx, base, at) || this.stoneEye(ctx, base, at);
       if (sees) return sees;
       const there = this.boards && this.coming > 0 && !this.result && ctx.input.hands.throttle < 0.6 && ctx.VIEWS[ctx.state.view] === 'chase';
       this.near = Math.min(1, Math.max(0, (this.near || 0) + (there ? ctx.dt / 2.2 : -ctx.dt / 1.2)));
-      if (!this.boards || !(this.near > 0) || !this.job.eye) return null;
+      if (!this.boards || !(this.near > 0) || !this.job.eye) return base === chase ? null : base;
       const u = this.still ? Number(this.near > 0.5) : eased(this.near), to = ladderEye(this.job.eye, this.coming, { ...at, ladder: LADDER.foot }), mix = (a, b) => a.map((x, i) => x + (b[i] - x) * u);
       return { ...base, eye: mix(base.eye, to.eye), target: mix(base.target, to.target), up: mix(base.up, to.up) };
     }
@@ -332,6 +334,15 @@ export const log = {
     r.fov = c.fov;
     this.lens(ctx);
     return { eye: c.eye, target: c.target, up: c.up };
+  },
+  // On the way to a stand over a place, and down onto it, the eye is lifted to where the ring on the ground is seen before the craft (game-reel.js, standEyeOf): only
+  // from the chase, and never against a hand that looks about for itself.
+  standEye(ctx, base, { P, up }) {
+    const stand = this.stand(ctx), h = ctx.core.hover, on = Boolean(stand) && stand.is !== 'stops' && ctx.VIEWS[ctx.state.view] === 'chase' && !ctx.input.look.dragging;
+    this.high = Math.min(1, Math.max(0, (this.high || 0) + (on ? ctx.dt / STAND_EYE.turns : -ctx.dt / 1.2)));
+    if (!(this.high > 0)) return base;
+    if (on) this.spot = [h.spotE, h.spotN, h.spotU];
+    return standEyeOf(base, P, up, this.spot || P, this.still ? Number(this.high > 0.5) : eased(this.high));
   },
   waveEye(ctx, base, { P, up }) {
     const row = this.job && this.job.wave ? this.job.asks.findIndex((q) => q.ask === 'aboard') : -1, sea = ctx.core.sea;
