@@ -779,8 +779,8 @@ From thrust vectoring (V1 to V8):
 - **GK14.** Open. Among mountains a hand at the limit is still taken where it would have got by. Of the 34 takes that made-up pilots met on the Range's Way (26 to 176 m over the
   river, 170 to 240 m/s) 7 were of a hand that by itself missed everything by 3 m and more (by 8 to 37 m): 5 in the gorge and 2 before its bridge, at 190 and 240 m/s and 26 and 45 m
   over the river. There neither the pull over the wall ahead nor the way along the valley, which is flown at 170 m/s, keeps the margin that the pilot's own turn does. Six of the
-  seven were hauled up 110 to 280 m in two to three seconds and given back with the nose 50 to 83 degrees up. A way out that goes on with the turn the craft is in would mend it; it
-  is not written.
+  seven were hauled up 110 to 280 m in two to three seconds and given back with the nose 50 to 83 degrees up. A way out that goes on with the turn the craft is in was tried and changed
+  none of them: these pilots are taken before they have begun to turn. The way along the valley flown at the craft's own speed would; it is not written.
 - **GK15.** Open. In Dallas 5 takes in 33 of the same pilots were false, all in streets flown 12 m to one side of the middle at 60 m and 190 m/s; and in a sweep under the Range's
   arch, 40 to 190 m over the river at 150 to 240 m/s, 16 of 63, 11 of them flown 60 m to one side of its middle, where it hangs lower. Not looked into.
 - **GK16.** Open. The guard does not know of an engine that fails with propellant in the tank: every way out but the glide counts on the drive.
