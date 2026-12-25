@@ -59,13 +59,14 @@ test('Once Round on the page: through the sound barrier with the eye behind the 
     await seat('floorHand(o.core.deck, o.core.ringAir, h, m, { high: 35, speed: window.lapSpeed || 400, fine: true }); window.fastest = Math.max(window.fastest || 0, o.core.s.mach); window.flank = window.flank || Boolean(o.ctx.boom.eye);');
     await run(8);
     assert.match(await text('#statusline'), /^Once round, against the spin.* · \d\d\.\d km to go$/);
+    assert.equal(await see(() => window.orbitSketch.core.nerve.on), 2, 'nerve is not asked for about the Ring');
     assert.match(await text('#hint'), /^\d+ m over the floor · \d+ m\/s/);
     assert.equal(await see(() => window.orbitSketch.ctx.near.getObjectByName('ghost').visible || window.orbitSketch.ctx.near.getObjectByName('ghost-thread').visible || getComputedStyle(document.getElementById('ghost-gap')).display !== 'none'), false, 'a ghost, and no lap flown yet');
     assert.ok(await ended(140), 'the lap is not over');
     const fast = await see(() => ({ mach: window.fastest, flank: window.flank }));
     assert.ok(fast.mach > 1.05 && fast.flank === false, `Mach ${fast.mach} at the most; the eye taken to the craft's flank: ${fast.flank}`);
     assert.match(await text('#ending h2'), /^Done beautifully, in 1:2\d$/);
-    assert.match(await text('#ending .nerve'), /^Time\s+1:2\d\.\d/);
+    assert.match(await text('#ending .nerve'), /^Nerve\s+[\d,]{5,}\s+Time\s+1:2\d\.\d/);   // nerve counts about the Ring here: the bang low over the floor, and the floor itself
     assert.match(await text('#ending ul'), /Once round the wheel, under the yokes\s+✓\s+Round in 1:40\s+1:2\d\s+✓\s+All of it under 60 m/);
     const kept = JSON.parse(await see((k) => window.localStorage.getItem(k), keyOf('once-round')));
     assert.ok(kept.n > 160 && kept.n < 185 && kept.v.length === 7 * kept.n && JSON.stringify(kept).length < 9000, `${kept.n} marks, ${JSON.stringify(kept).length} characters`);
@@ -84,7 +85,7 @@ test('Once Round on the page: through the sound barrier with the eye behind the 
     assert.match(told.mark, /^your best · [\d.]+ k?m$/);
     assert.match(await text('#hint'), /^\d+ m over the floor · \d+ m\/s$/);
     assert.ok(await ended(140));
-    assert.match(await text('#ending .nerve'), /^Time\s+1:\d\d\.\d\s+best 1:2\d\.\d/);
+    assert.match(await text('#ending .nerve'), /Time\s+1:\d\d\.\d\s+best 1:2\d\.\d/);
     assert.equal(JSON.parse(await see((k) => window.localStorage.getItem(k), keyOf('once-round'))).n, kept.n, 'a slower lap took the place of the best one');
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
@@ -106,6 +107,7 @@ test('Night Shift on the page: the Ring in the Earth\'s shadow, the floods out, 
     const own = await see(() => { const o = window.orbitSketch, u = o.ring.open.ground.craft.uFlood.value; return { h: o.core.deck.height, flood: o.ctx.flood, land: u.x, shaft: o.ctx.fx.parts.flood ? o.ctx.fx.parts.flood.mesh.visible : null, sheet: o.ctx.fx.parts.pool.mesh.visible }; });
     assert.ok(own.h > 100 && own.h < 200 && own.flood && own.flood[0] === 690000 && own.land === own.flood[0] && own.shaft !== false && own.sheet, JSON.stringify(own));   // at the lowest tier there is no shaft (fx.js)
     assert.match(await text('#statusline'), /^Down on a pad/);
+    assert.equal(await see(() => window.orbitSketch.core.nerve.on), 1, 'a landing in the dark, and nerve asked for about the Ring');
     assert.ok(await ended(160), 'not down');
     assert.match(await text('#ending h2'), /^Done well, in 1:3\d$/);
     assert.match(await text('#ending ul'), /Down on a pad, in the dark\s+0\.\d m off its middle\s+✓\s+On pad 2's cross, within three metres/);

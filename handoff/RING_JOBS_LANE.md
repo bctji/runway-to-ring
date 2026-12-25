@@ -25,7 +25,9 @@ three marks (`web/test/game.test.mjs`), a person's hand for each in `web/test/pl
   both together is the hard one. "The guard never having to take it" is not a mark: the guard's save throws the craft up out of the air, and both marks
   are gone with it.
 - **Under 250 m counts; higher does not.** The yokes' undersides are at 300 m and the air ends there.
-- **Nerve does not count in the Ring** (it looks at the Earth's ground). Asked for, it would be the low mark again. Left open (INVARIANTS, GJ4).
+- **Nerve counts about the Ring in Once Round** (second round): `lookRing` in `core/nerve.cpp` gives the acts the floor, the walls and the yokes to be near, and the
+  job asks for it (`"nerve": "ring"`). The marks stay the time and the height: nerve is the score beside them, and the bang low over the floor is most of it.
+  A yoke counts only with less than 60 m over the back: every lap goes under six of them with 270 m to spare, and that is no act.
 - **The ghost is the lap, not the tape.** The tape keeps 50 s. A lap keeps its own, twice a second, by the floor's measures, as whole tenths and
   differences: under 9,000 characters for a lap of 86 s. It is kept when the time is the best there has been, or there is none yet.
 - **The ghost is an outline, not a second craft.** The craft's own model is drawn by the eye's lamps, with plumes; a copy would be taken for somebody.
@@ -76,7 +78,7 @@ three marks (`web/test/game.test.mjs`), a person's hand for each in `web/test/pl
 
 ## What is next
 
-- Nerve about the Ring (GJ4), so that the floor at 20 m is worth what a street is.
+- Nerve about what stands on the floor (GJ4): the land's plan is the page's, and would have to be the core's first.
 - The guard at the yokes (GJ5): told to the integrating session; the guard's lane has it.
 - A bang inside the wheel (GJ6): the boom lane's.
 - The ghost of somebody else: a lap is 9 kB of text, and could be pasted.
