@@ -66,7 +66,7 @@ test('Once Round on the page: through the sound barrier with the eye behind the 
     const fast = await see(() => ({ mach: window.fastest, flank: window.flank }));
     assert.ok(fast.mach > 1.05 && fast.flank === false, `Mach ${fast.mach} at the most; the eye taken to the craft's flank: ${fast.flank}`);
     assert.match(await text('#ending h2'), /^Done beautifully, in 1:2\d$/);
-    assert.match(await text('#ending .nerve'), /^Nerve\s+[\d,]{5,}\s+Time\s+1:2\d\.\d/);   // nerve counts about the Ring here: the bang low over the floor, and the floor itself
+    assert.match(await text('#ending .nerve'), /^Nerve\s+[\d,]{5,}\s+most [\d,]+\s+Time\s+1:2\d\.\d/);   // nerve counts about the Ring here: the bang low over the floor, and the floor itself
     assert.match(await text('#ending ul'), /Once round the wheel, under the yokes\s+✓\s+Round in 1:40\s+1:2\d\s+✓\s+All of it under 60 m/);
     const kept = JSON.parse(await see((k) => window.localStorage.getItem(k), keyOf('once-round')));
     assert.ok(kept.n > 160 && kept.n < 185 && kept.v.length === 7 * kept.n && JSON.stringify(kept).length < 9000, `${kept.n} marks, ${JSON.stringify(kept).length} characters`);
