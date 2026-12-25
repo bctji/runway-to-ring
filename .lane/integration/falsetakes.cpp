@@ -31,6 +31,11 @@
 #include <vector>
 using oc::State; using oc::V3; using oc::D2R; using oc::RE;
 static const bool CALM = getenv("CALM") != nullptr;
+#ifdef NO_HOLDS   // against a core from before the guard kept what nobody takes (GuardState.holds)
+#define HOLDS(s) false
+#else
+#define HOLDS(s) ((s).guard.holds != 0)
+#endif
 const double KEEP_M = 3.0, ALONE_S = 10.0, AGAIN_S = 5.0, G = 9.80665;
 double clampd(double v, double a, double b) { return v < a ? a : v > b ? b : v; }
 double wrap(double a) { return std::atan2(std::sin(a), std::cos(a)); }
@@ -380,7 +385,7 @@ void stranger() {
                     for (i = 0; i < 50 * 180 && !s.crashed; ++i) {
                         oc_controls(0, 0, 0, power, 0, 0, 0, 0, 0); oc_step(1);
                         if (s.guard.saves > last) { by[i / (50 * 60)] += s.guard.saves - last; last = s.guard.saves; }
-                        if (getenv("TRACE") && std::fabs(power - atof(getenv("TRACE"))) < 0.01 && i % 50 == 0 && i < 50 * 60) printf("   t %3d: %s%s tas %5.1f up %6.0f vs %+6.1f pitch %+5.1f attack %+5.1f roll %+4.0f thr %.2f saves %d\n", i / 50, s.guard.flying ? "GUARD" : "     ", s.guard.holds ? " holds" : "      ", oc_out()[OC_TAS], overGround(s), oc_out()[OC_VS], oc_out()[OC_PITCH_DEG], oc_out()[OC_ALPHA_DEG], oc_out()[OC_ROLL_DEG], oc_out()[OC_THROTTLE], s.guard.saves);
+                        if (getenv("TRACE") && std::fabs(power - atof(getenv("TRACE"))) < 0.01 && i % 50 == 0 && i < 50 * 60) printf("   t %3d: %s%s tas %5.1f up %6.0f vs %+6.1f pitch %+5.1f attack %+5.1f roll %+4.0f thr %.2f saves %d\n", i / 50, s.guard.flying ? "GUARD" : "     ", HOLDS(s) ? " holds" : "      ", oc_out()[OC_TAS], overGround(s), oc_out()[OC_VS], oc_out()[OC_PITCH_DEG], oc_out()[OC_ALPHA_DEG], oc_out()[OC_ROLL_DEG], oc_out()[OC_THROTTLE], s.guard.saves);
                         held += s.guard.flying ? OC_DT : 0; low = std::fmin(low, overGround(s)); high = std::fmax(high, overGround(s)); slow = std::fmin(slow, oc_out()[OC_TAS]);
                     }
                     printf("%-10s %-12s %4.0f%% %5s | %5d %5d %5d | %7.1f %8.0f %8.0f %8.0f | %3.0f m/s, %5.0f m up, pitch %+3.0f, sinking %+4.0f m/s, %s%s\n", place ? "the Range" : "the sea", how == 0 ? "pushed over" : how == 1 ? "stalled" : "at a wall", 100 * power, law ? "calm" : "free",

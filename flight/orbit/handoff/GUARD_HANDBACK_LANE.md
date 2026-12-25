@@ -27,6 +27,37 @@ What the pilots cannot do is theirs, not the guard's: under 25 m the page's play
   ground it was three kilometres over: so the craft was taken for two steps, given back, and taken again, for as long as it climbed (the "91 takes"
   of the gorge's bend, and "thrown to 2,550 m"). Now the room is asked after as far as the doubt goes, and the doubt comes off that.
 
+- **Mend 2, `lookAhead` (and `Ask.spare`, set in `pullOut`).** A look ended only when the wing held the craft in its climb (`acc.z > 0`). From a climb
+  steeper than a recovery wants, the recovery lets the climb fall off, with no lift, for as long as that takes: twenty seconds and six kilometres, by
+  when the doubt (0.02 of the way) is more than the room `groundOff` can reckon over steep ground (128 m). It ends there now.
+- **Mend 3, `guardPilot` and `handsStand`.** `recovered()` and the judgement of the pilot's step are two questions. Where they differed the craft was
+  given back and taken in one step, a save counted each time (1,241 in one flight of the entry's attack). Now the hand-back asks what the next step
+  will be asked. It does not promise the step after that: hands change.
+- **Mend 4, `rises`.** Under a roof (`a.ceiling`) the recovery climbed to `HEADROOM` under it, 7.9 m over the fins, less than `keepOf`. Now it climbs there
+  only while the ground is nearer than `UNDER_FROM` (42 m), or rises (`a.rise`). This is the UNDER way's law, which the brief gives to the other lane with
+  `WAYS[]`; the bridge was given to this one, and the change is the one line.
+- **Mend 5, the hold (`GuardState.holds`, `handsOff`, `keptLevel`, in `guardFly`; `rises` and `pullOut`'s throttle).** Decided: a car's emergency brake
+  holds the car until the driver does something. With no hand on the stick at a recovery's end the guard climbs as usual to `HOLD_OVER`, levels on the
+  pilot's lever, or on what keeps the speed where the wing could give `HOLD_WING` g if that is more, and gives back if the lever's thrust is more than
+  `HOLD_SURE` times the drag of level flight at that slowest speed; else keeps it until the stick moves. `HOLD_OVER` was 150 m at first and the hold
+  slowed the craft to that speed: then `free.a_stunt_begun_too_low` (given back within 12 s, and rolls at once) failed, at 16 to 19 s; at 60 m and on the
+  lever it is 6 s. Not while the tank is in its `RESERVE`: an attack's flight (entry 20003, hands off) was held level until the tank was dry and wrecked
+  in the glide after it. Tried first without the climb and without asking that the wing carries the craft (`HOLD_FALLS`): it gave the craft back 20 m up
+  with no lift on, and that sank into the next save. Not done for a landing, a glide, a crew, or with the wheels down. Not an alpha floor: a hand that
+  pulls gets the stall (`kept_until_a_hand_takes_it_and_then_theirs`: 130 degrees of attack in the pilot's own hands).
+
+## What is left
+
+- **The bend at speed** (INVARIANTS GK14): the 7 false takes left in the Range. A way out that goes on with the turn the craft is in (as `ALONG` does with the
+  valley's, but with the craft's own lateral push and climb, for some seconds, and then judged again) is the mend I would try; `leant` and `pullOut` already
+  fly a turn given in `a.turn`.
+- **The landing** (GK12): 82 takes in 120 landings by hand, 70 false, the longest 3.4 s (before: 108, 93, 4.5 s). At 4 to 7 m up the guard's own flare,
+  as its look has it, ends with the bells in the runway (`touched` -1, low -2.6), and the pilot's hands held do not put the wheels down within the 1.5 s
+  `pilotLands` flies. Either the flare's look is too hard on the tail (the other lane's: the `LAND` plan), or `pilotLands` must look further, which costs
+  a core step for every step it looks.
+- **To one side in a street and under the arch** (GK15): not looked into.
+- The page says nothing of the hold but GUARD: a word for it ("holding: take the stick") belongs to the page's lane.
+
 ## Where it stands, what is next
 
-See the lane's reports. Next, in order: a hand-back that is not taken again at once; under the bridge; the hands let go after a save; the slow landing.
+See the lane's reports and the README's part on the guard ("Left alone, and given back to fly on", and the owner's three questions).

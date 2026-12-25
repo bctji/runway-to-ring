@@ -69,10 +69,10 @@ const double CARRY_MOST = 60 * D2R;              // and the furthest the swivel 
 const double EASE = 1.6, EASE_LEAST = 1.2, EASE_MOST = 5.0;   // 1/s: how the climb is brought to what it should be, by the root of the pitching the craft has: faster than the nose can follow, it hunts
 const double CLIMB = 0.06, CLIMB_LEAST = 2.5, CLIMB_MOST = 14;   // the climb it leaves the craft in: this much of its speed, m/s
 const double NUDGE = RCS_ACC;                    // m/s2: the small thrusters, straight up
-// A craft it has saved and nobody takes: kept level, at the speed at which the wing could give HOLD_WING g, until a hand is on the stick again or the lever
-// as it stands holds that speed (the drag made good HOLD_SURE times over). STILL: a stick nearer its middle than this is nobody's.
+// A craft it has saved and nobody takes: kept level, on what the lever gives and no slower than the wing could give HOLD_WING g at, until a hand is on the
+// stick again or the lever as it stands holds that speed (the drag there made good HOLD_SURE times over). STILL: a stick nearer its middle than this is nobody's.
 const double HOLD_WING = 4.0, HOLD_SURE = 1.05, STILL = 0.02;   // g; -; of the stick's way
-const double HOLD_OVER = 150, HOLD_CLIMB = 1.0;                // m over the ground: it climbs to there as after any save, and from there on only so fast, m/s: what is let go level and a hair too slow sinks
+const double HOLD_OVER = 60, HOLD_CLIMB = 1.0;                 // m over the ground: it climbs to there as after any save, and from there on only so fast, m/s: what is let go level and a hair too slow sinks
 const double HOLD_SINK = 1.5, HOLD_FALLS = 0.6, HOLD_TURN = 0.1, HOLD_LEAN = 0.985;   // m/s off that, m/s2, rad/s and the cosine of the bank: within these it is level, and carried by its wing
 
 // ---- chosen: a landing --------------------------------------------------------------------------
@@ -481,7 +481,7 @@ Ask pullOut(const Ride& b, const Sky& a, const Feel& f, double over, double time
     // roll are asked for the roll the craft will have by the time they come, not for the one it is on its way to.
     const double has = dot(b.w, way), rolling = has + clampd(roll - has, f.least.x / GAIN, f.most.x / GAIN);
     k.w = V3{way.x * roll, way.y * rolling, way.z * rolling} + V3{0, pitch, K_SLIP * f.slip};
-    k.throttle = a.plan == GLIDE ? 0 : a.holds && a.plan == OUT ? grab(0.35 + 0.05 * f.tas * (std::sqrt(HOLD_WING / f.wing) - 1) + 1.2 * a.rise / f.tas) : a.way == ALONG && a.plan == OUT ? grab(0.35 + 0.05 * (ALONG_SPEED - f.tas) + 1.2 * a.rise / f.tas) : a.plan == LAND ? grab(0.2 + (LAND_WING - f.wing) * 1.2) : f.wing > LOAD * SHUT * SHUT && climbs < SHUT_PATH ? 0 : 1;
+    k.throttle = a.plan == GLIDE ? 0 : a.holds && a.plan == OUT ? std::fmax(grab(hands.throttle), grab(0.35 + 0.05 * f.tas * (std::sqrt(HOLD_WING / f.wing) - 1) + 1.2 * a.rise / f.tas)) : a.way == ALONG && a.plan == OUT ? grab(0.35 + 0.05 * (ALONG_SPEED - f.tas) + 1.2 * a.rise / f.tas) : a.plan == LAND ? grab(0.2 + (LAND_WING - f.wing) * 1.2) : f.wing > LOAD * SHUT * SHUT && climbs < SHUT_PATH ? 0 : 1;
     // The swivel carries what the wing does not; but once the craft climbs faster than it need the thrust goes behind it, for the speed that lets the
     // pilot have it again. (Left down, it lifted a light craft on at sixty metres a second, ever steeper, for a minute.)
     const double eased = grab(1 + off / CLIMB_OVER);
@@ -1130,7 +1130,10 @@ bool handsOff() { return std::fabs(hands.pitch) < STILL && std::fabs(hands.roll)
 bool keptLevel(const State& s, const Local& L, const Ride& b, const Sky& a, const Feel& f, double over) {   // whether it may be given back from that
     if (!handsOff()) return true;
     const bool level = over > HOLD_OVER && std::fabs(L.vs - HOLD_CLIMB) < HOLD_SINK && std::fabs(speedsUp(b, a, f).z) < HOLD_FALLS && norm(s.w) < HOLD_TURN && -f.up.z > HOLD_LEAN && f.wing > 0.8 * HOLD_WING && a.needs <= 0 && a.comes <= 0;
-    return level && hands.throttle * T_MAX * f.through.x > -HOLD_SURE * dot(f.force, f.through);
+    if (!level) return false;
+    // the drag in level flight at the slowest it would be let come to: if the lever makes that good, the craft, let go faster, slows no further than to there
+    const double slower = std::fmin(1.0, HOLD_WING / f.wing), qS = f.qS * slower, mach = f.mach * std::sqrt(slower), cn = a.weight * a.mass / qS;
+    return grab(hands.throttle) * T_MAX > HOLD_SURE * qS * (cd0(mach) + cn * sineFor(cn, mach, std::sin(ATTACK)));
 }
 
 // What a recovery promised rested on a model of the craft and on the wind it felt when it began. So it is looked at again as it
@@ -1207,10 +1210,10 @@ int guardFly(State& s, const Local& L, double* throttle) {
     s.guard.round = a.round;
     s.guard.doing = k.doing;
     s.guard.load = std::fmax(s.guard.load, -f.force.z / (a.mass * G0));
-    if (a.plan != OUT || s.gear || s.autoMode != OC_AUTO_OFF) s.guard.holds = 0;   // a landing, a glide and a crew's flight end as they did
+    if (a.plan != OUT || s.gear || s.autoMode != OC_AUTO_OFF || b.left <= RESERVE) s.guard.holds = 0;   // a landing, a glide, a crew's flight and the tank's last end as they did
     if (s.guard.holds) return keptLevel(s, L, b, a, f, over) ? 1 : 0;
     if (!recovered(s, L, b, a, f, k, over)) return 0;
-    if (a.plan != OUT || s.gear || s.autoMode != OC_AUTO_OFF || f.wing < WING_FLIES || !handsOff()) return 1;
+    if (a.plan != OUT || s.gear || s.autoMode != OC_AUTO_OFF || b.left <= RESERVE || f.wing < WING_FLIES || !handsOff()) return 1;
     s.guard.holds = 1;   // over, and nobody takes it: on, to where it flies by itself
     return 0;
 }
