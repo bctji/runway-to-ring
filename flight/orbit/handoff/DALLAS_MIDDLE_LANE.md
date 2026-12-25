@@ -49,6 +49,16 @@ points it at another page, which is how a number from before is had.
     a fence along the back: boxes in the houses' own shader (`vCode`). 7 ms a frame at medium and at high.
     Still poor: a car is a box with a band of glass; the drive is not always at the garage's end; the lawn is the ground's blur.
 
+12. **Far lamps at dawn were white points** (`earth-night.js`, HOME_VERTEX): all lit at a quarter strength, and more blue than red on
+    the screen (1.16). Each standing lamp now goes out at its own moment as `uDark` falls (seven in ten out at the job's dawn) and
+    the rest are amber by day's share; cars keep theirs; full night is untouched. Lamp pixels 5 km short at 600 m: 7,615 to 2,640,
+    blue over red 1.16 to 0.59.
+13. **A downtown 5 km off at dawn was a pale disc:** the street lamps' pools were added at full strength at any distance. They dim
+    as the lamps' points do (1700 m over the distance, never above one), so between the towers nothing changes.
+14. **Painted roofs with no shed:** the painter painted every roof of a works tract, and the layout refuses those cut by a tract's
+    edge or on an arterial road. The painter has the same rule now. Tracts the layout is not sure of (6 in 100) still have paint only.
+15. **Houses stood in the river:** the layout kept clear of highways and lakes only. Rivers too now, by their eased lines and beds.
+
 ## Cost
 
 `tools/speed.mjs` has the start point `streets`. In software `--time` swings by a seventh from run to run here; `--deep` is firmer.

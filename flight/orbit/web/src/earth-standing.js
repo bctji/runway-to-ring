@@ -8,9 +8,9 @@
 // houses and the full count of trees are laid out for the half-mile tracts round the eye as it comes over them.
 
 import * as THREE from 'three';
-import { LAKES, ROADS } from '../data/country.js';
+import { LAKES, RIVERS, ROADS } from '../data/country.js';
 import { AIR_GLSL } from './earth-air.js';
-import { TILT, linesOf, offField } from './earth-country.js';
+import { TILT, eased, linesOf, offField } from './earth-country.js';
 import { DOWNTOWNS, townMask } from './earth-lights.js';
 import { PRINT_GLSL, SKY_VIEW_GLSL } from './earth-sky.js';
 import { grainAt } from './earth-weather.js';
@@ -54,6 +54,13 @@ export function placeOf(lat0, lon0) {
     const [ax, ay] = line[i - 1], [bx, by] = line[i];
     if (Math.min(Math.abs(ax), Math.abs(bx)) < 40000 && Math.min(Math.abs(ay), Math.abs(by)) < 40000) segs.push([ax, ay, bx, by, kind]);
   }
+  // the rivers as the painter draws them, their bends eased, with their banks: kinds 2 and 3 here, the greater and the lesser. No house
+  // stands in one. (A river wanders a quarter of its width in its bed: the room given is its bed's and a garden's.)
+  for (const { kind, line } of linesOf(RIVERS, lat0)) { const l = eased(line); for (let i = 1; i < l.length; i++) {
+    const [ax, ay] = l[i - 1], [bx, by] = l[i];
+    if (Math.min(Math.abs(ax), Math.abs(bx)) < 80000 && Math.min(Math.abs(ay), Math.abs(by)) < 80000) segs.push([ax, ay, bx, by, 2 + kind]);
+  } }
+  const wide = (k) => (k === 0 ? 62 : k === 1 ? 26 : k === 2 ? 100 : 46);
   const off = ([ax, ay, bx, by], x, y) => { const u = bx - ax, v = by - ay, t = Math.min(1, Math.max(0, ((x - ax) * u + (y - ay) * v) / (u * u + v * v || 1))); return Math.hypot(x - ax - u * t, y - ay - v * t); };
   // a downtown's streets are its own (earth-town.js lays them to `wide` + 260 m from its middle): no house or tree of the suburbs on them
   const cores = lon0 === undefined ? [] : DOWNTOWNS.map((d) => [(d.lon - lon0) * 111195 * Math.cos(lat0 * (Math.PI / 180)), (d.lat - lat0) * 111195, d.wide + 270]);
@@ -62,17 +69,17 @@ export function placeOf(lat0, lon0) {
   return {
     town,
     // the highways' margins, as the painter's marks have them: 1 beside one, nought a kilometre off
-    margin: (x, y) => { let m = 0; for (const s of segs) { const w = s[4] ? 480 : 1100; if (Math.abs(x - (s[0] + s[2]) / 2) < w + Math.abs(s[0] - s[2]) / 2 && Math.abs(y - (s[1] + s[3]) / 2) < w + Math.abs(s[1] - s[3]) / 2) m = Math.max(m, 1 - smooth(0.35 * w, w, off(s, x, y))); } return m; },
+    margin: (x, y) => { let m = 0; for (const s of segs) { if (s[4] > 1) continue; const w = s[4] ? 480 : 1100; if (Math.abs(x - (s[0] + s[2]) / 2) < w + Math.abs(s[0] - s[2]) / 2 && Math.abs(y - (s[1] + s[3]) / 2) < w + Math.abs(s[1] - s[3]) / 2) m = Math.max(m, 1 - smooth(0.35 * w, w, off(s, x, y))); } return m; },
     // on or beside a highway, or in a lake
-    taken: (x, y, r) => core(x, y, r) || segs.some((s) => off(s, x, y) < (s[4] ? 26 : 62) + r) || lakes.some((l) => inside(l, x, y)),
+    taken: (x, y, r) => core(x, y, r) || segs.some((s) => off(s, x, y) < wide(s[4]) + r) || lakes.some((l) => inside(l, x, y)),
     // the same question for places in one tract only (r up to `most`), asked of the few roads and lakes that come near it: there
     // are hundreds in all, and a tract asks thousands of times
     takenIn: (tract, most) => {
-      const x0 = tract.i * HALF, y0 = tract.j * HALF, x1 = x0 + HALF, y1 = y0 + HALF, m = 62 + most;
+      const x0 = tract.i * HALF, y0 = tract.j * HALF, x1 = x0 + HALF, y1 = y0 + HALF, m = 100 + most;
       const by = segs.filter((s) => Math.min(s[0], s[2]) < x1 + m && Math.max(s[0], s[2]) > x0 - m && Math.min(s[1], s[3]) < y1 + m && Math.max(s[1], s[3]) > y0 - m);
       const wet = lakes.filter((l) => l.some((p) => p[0] > x0) && l.some((p) => p[0] < x1) && l.some((p) => p[1] > y0) && l.some((p) => p[1] < y1));
       const town = cores.some((c) => Math.hypot(tract.x - c[0], tract.y - c[1]) < c[2] + most + HALF);
-      return (x, y, r) => (town && core(x, y, r)) || by.some((s) => off(s, x, y) < (s[4] ? 26 : 62) + r) || wet.some((l) => inside(l, x, y));
+      return (x, y, r) => (town && core(x, y, r)) || by.some((s) => off(s, x, y) < wide(s[4]) + r) || wet.some((l) => inside(l, x, y));
     },
   };
 }

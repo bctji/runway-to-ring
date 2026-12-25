@@ -138,3 +138,25 @@ test('low: 3 km short of Dallas the ground has roofs on it that the painting of 
     await p.close();
   } finally { await browser.close(); }
 });
+
+// At the job's dawn the Sun is a degree up: most of the towns' lamps are out, and those still lit are amber, not white.
+test('at dawn the lamps that are still lit are few and amber', { skip: why, timeout: 900000 }, async () => {
+  const browser = await chromium.launch({ args: ARGS });
+  try {
+    const { p } = await open(browser, 'medium', short(5, 600), [0, 0.16, 55]);
+    await frames(p, 6);
+    const withIt = await picture(p);
+    await p.evaluate("window.orbitSketch.earth.night.near.traverse((m) => { if (m.name === 'home') m.geometry.setDrawRange(0, 0); })");
+    await frames(p, 3);
+    const without = await picture(p);
+    let n = 0, red = 0, blue = 0;
+    for (let i = 0; i < W * H; i++) {
+      const dr = withIt[4 * i] - without[4 * i], db = withIt[4 * i + 2] - without[4 * i + 2];
+      if (dr + (withIt[4 * i + 1] - without[4 * i + 1]) + db > 36) { n++; red += dr; blue += db; }
+    }
+    console.log(`# dawn, 5 km short at 600 m: ${n} pixels have a lamp in them; they add ${(blue / red).toFixed(2)} as much blue as red`);
+    assert.ok(n > 200 && n < 4500, `${n} pixels with a lamp`);
+    assert.ok(blue / red < 0.75, `the lamps add ${(blue / red).toFixed(2)} as much blue as red`);
+    await p.close();
+  } finally { await browser.close(); }
+});
