@@ -948,6 +948,7 @@ void depart(State& s, const Local& L) {
         const V3 outward = off > 1.0 ? across * (1.0 / off) : unit(cross(ring.axis, ring.normal));   // on the axis, any way square to it
         want = outward * clampd(0.5 + 0.02 * (FAR_CLEAR + 50.0 - off), 0.5, DEPART_SPEED);
     }
+    drift = {1, want, vrel, s.r + unit(want) * std::fmax(DEPART_CLEAR - d, 0.0)};   // for the flight director (fd.cpp): to where it is clear
     const V3 body = irot(s.q, (want - vrel) * 0.5);
     s.rcs = {clampd(body.x, -RCS_ACC, RCS_ACC), clampd(body.y, -RCS_ACC, RCS_ACC), clampd(body.z, -RCS_ACC, RCS_ACC)};
     rateLoop(s, L, point(s, L, ringPos(t) - s.r, 1.0, 0.15));   // watching it go

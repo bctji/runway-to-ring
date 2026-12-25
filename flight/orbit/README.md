@@ -3159,14 +3159,46 @@ director is what it was, and the state's hash too.
 | the craft | orbit | the dock | a pad | home |
 |---|---|---|---|---|
 | on a runway, or in the air | the climb's cues | the climb's | the climb's | the flight home's from there: the entry, the terminal area, or the roll to a stop |
-| in orbit, within the approach's reach | arrived: the engine off | no cue yet | no cue yet (the autoland's from its capture on, in the open Ring) | the flight home's: the wait, the burn (no cue yet within the deck's reach of the Ring: its way out is the small thrusters') |
+| in orbit, within the approach's reach | arrived: the engine off | the docking's: to the hold point, onto the axis, into phase with the key, in | no cue yet (the autoland's from its capture on, in the open Ring) | the flight home's: out from the Ring on the small thrusters, the wait, the burn |
 | in orbit, further off | arrived | no way yet | no way yet | the flight home's |
 | docked | let go | arrived | let go | let go |
 | on a pad | no cue yet | no cue yet | arrived | no cue yet |
 
 "No way yet" is a stretch no crew can fly (from an orbit out of reach to the Ring); "no cue yet" one a crew flies
-and the director does not shadow so far (the approach, the docking, the deck, the way up from a pad). Both are
-read out, so that the page can say so. From the tests (`goal_*` in `test/test_fd.cpp`): a person flying by the
+and the director does not shadow so far (the way out to the fix and the deck's landing, the way up from a pad).
+Both are read out, so that the page can say so.
+
+Near the Ring the craft is flown by its small thrusters as much as by its nose, and so is the cue (`OC_FDO_HOLD` to
+`OC_FDO_ATT_YAW_DEG`): the hold that flies the cue's attitude with the hands off (the nose on the Ring, 3, until a
+kilometre from the hold point; then the port's, 5, lined up and turning with it), which way the law would push
+(`OC_FDO_PUSH_*`, as the keys I K J L U M), the velocity it wants less the one the craft has along the craft's
+three axes (`OC_FDO_DV_*`), how fast it wants to be closing on where it is making for and how fast the craft is
+(`OC_FDO_CLOSE_WANT`, `OC_FDO_CLOSING`), and how far that is. They are the docking crew's own law run on a copy with
+the shadow's memory of it (its phase and the gap it lines up at), as everywhere else; a person who leaves the axis
+again is taken up afresh, as the crew would be if handed the craft there. The law says what it wanted through a
+scratch beside `aim` (`drift`, `internal.h`), which changes no flight.
+
+From `docked_by_the_cues` and `leaves_the_ring_by_the_cues`: a made-up person who sees only the hold and the three
+velocities wanting, and sets the one and makes up the others (on the keys by taps as long as makes up what they saw,
+then hands off until they have seen what it did; on a stick in proportion, full at 0.5 m/s), from where the crew to
+orbit leaves the craft 25 km out with no hold set:
+
+| how late | on | docked after | the touch | off the centre | across | thrusters |
+|---|---|---|---|---|---|---|
+| the crew | | 1,054 s | 0.100 m/s | 0.000 m | | |
+| 0.3 s | the keys | 1,066 s | 0.092 m/s | 0.019 m | 0.004 m/s | 121.8 m/s |
+| 0.6 s | the keys | 1,065 s | 0.094 m/s | 0.059 m | 0.017 m/s | 121.6 m/s |
+| 1.0 s | the keys | 1,064 s | 0.102 m/s | 0.035 m | 0.015 m/s | 122.1 m/s |
+| 0.3, 0.6, 1.0 s | a stick | 1,059 s | 0.099 m/s | 0.002 m | 0.000 m/s | 120.8, 121.4, 124.4 m/s |
+
+Every touch is inside the catch (0.03 to 0.30 m/s, 0.30 m, 0.10 m/s across), the nose and the key within a
+hundredth of a degree under the port's hold. Playing and then serious: full thrust to the right and up for 40 s at
+the hold point takes the craft 1,037 m off the axis, and following the cues again it is docked 1,427 s from the
+start; 8 s of the same 60 m from the port, 52 m off, docked at 1,402 s. (25 s of it there is into the hub at
+14.6 m/s with the hands still playing: the guard's to stop, not a cue's.) The same person pushing the other way
+along the craft is 275 km from the Ring after 2,000 s. And home said while docked: let go, then out along the axis
+by the cue to 12 km, where the flight home's wait begins, in 658 to 662 s at up to 20 m/s, 30 to 32 m/s of the
+thrusters, at each delay on the keys and a stick. From the tests (`goal_*` in `test/test_fd.cpp`): a person flying by the
 cues to the dock is on the climb's leg from the brakes to 749.5 s, when the orbit is 500.9 × 499.5 km, and then on
 the dock's, 503.0 × 500.0 km and 36.1 km from the Ring (as first written the leg changed as the periapsis passed
 150 km: the cue went, and they were left on 507 × 176 km); under every goal, and with the director off, the same

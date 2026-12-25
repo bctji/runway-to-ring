@@ -26,13 +26,15 @@ namespace oc {
 
 namespace {
 
-enum { SRC_NONE = 0, SRC_CREW = 1, SRC_HOME = 2, SRC_LAND = 3 };
+enum { SRC_NONE = 0, SRC_CREW = 1, SRC_HOME = 2, SRC_LAND = 3, SRC_DOCK = 4 };
 
 // Near the Ring the docking reticle and the deck's display say what to fly (orbit_dock.h, orbit_deck.h):
 // within the deck's reach of its centre, the director says nothing.
 const double NEAR_RING = std::hypot(OC_RING_FLOOR_M + 500.0, OC_RING_WIDTH_M / 2 + 1500.0);
 
 struct Att { double pitch, heading, bank; };
+void noThrusters(FdState& F);
+void thrusters(FdState& F, const State& s, const State& c, int hold);
 
 // An attitude's pitch, heading and bank where the craft is, reckoned as localOf reckons the craft's own.
 Att eulerOf(Q q, const Local& L) {
@@ -158,6 +160,7 @@ void shadowHome(State& s, const Local& L) {
     c.nozzleCmd = 0;
     double throttle = 0;
     aim.set = 0;
+    drift.set = 0;
     returnCrew(c, L, &throttle);
     F.ret = c.ret;
     F.thetaT = c.thetaT;
@@ -165,6 +168,9 @@ void shadowHome(State& s, const Local& L) {
     F.gear = c.gear;
     if (c.ret.phase == OC_RET_PH_NONE) { F.valid = 0; return; }
     homeCommand(F, c, L, throttle);
+    // with a goal said, its way out from the Ring too, which is the small thrusters': the nose on the Ring, watching it go
+    if (F.goal != OC_FD_GOAL_CREW) { if (drift.set) thrusters(F, s, c, OC_SAS_TARGET); else noThrusters(F); }
+    drift.set = 0;
 }
 
 // ---- the way in to the open Ring ------------------------------------------------------------------------
@@ -203,6 +209,82 @@ bool shadowLand(State& s, const Local& L) {
 }
 
 
+// ---- the docking ------------------------------------------------------------------------------------------
+
+void noThrusters(FdState& F) {
+    F.hold = 0;
+    F.push[0] = F.push[1] = F.push[2] = F.dv[0] = F.dv[1] = F.dv[2] = 0;
+    F.closeWant = F.closing = F.toGo = 0;
+    F.att[0] = F.att[1] = F.att[2] = 0;
+}
+
+// The small thrusters' part of a command, from what the law on the copy c set and wanted (internal.h, Drift), and the
+// attitude it aimed at as a turn from the craft's own.
+void thrusters(FdState& F, const State& s, const State& c, int hold) {
+    F.hold = hold;
+    const V3 push = c.rcs * (1.0 / RCS_ACC);
+    F.push[0] = clampd(push.x, -1, 1); F.push[1] = clampd(push.y, -1, 1); F.push[2] = clampd(push.z, -1, 1);
+    F.dv[0] = F.dv[1] = F.dv[2] = F.closeWant = F.closing = F.toGo = 0;
+    if (drift.set) {
+        const V3 dv = irot(s.q, drift.want - drift.has), to = drift.to - s.r;
+        F.dv[0] = dv.x; F.dv[1] = dv.y; F.dv[2] = dv.z;
+        F.toGo = norm(to);
+        if (F.toGo > 1e-6) { F.closeWant = dot(drift.want, to) / F.toGo; F.closing = dot(drift.has, to) / F.toGo; }
+    }
+    F.att[0] = F.att[1] = F.att[2] = 0;
+    if (aim.set && !aim.air) {
+        Q e = qmul(qconj(s.q), aim.q);   // the craft's attitude to the one aimed at, in the craft's axes
+        if (e.w < 0) e = {-e.w, -e.x, -e.y, -e.z};
+        const double n = std::sqrt(e.x * e.x + e.y * e.y + e.z * e.z), angle = 2 * std::atan2(n, e.w), k = n > 1e-12 ? angle / n : 2;
+        F.att[0] = e.x * k; F.att[1] = e.y * k; F.att[2] = e.z * k;
+    }
+}
+
+// Where the probe's head stands from the port: in front of its face along the axis, and off the axis, m.
+void portGap(const State& s, double* gap, double* off) {
+    const V3 a = ring.axis, vh = s.r + a * OC_DOCK_PROBE_M - (ringPos(timeOf(s)) - a * OC_HUB_PORT_M);
+    *gap = -dot(vh, a);
+    *off = norm(vh + a * *gap);
+}
+
+// As the docking crew starts, handed the craft where it is (dockEngage): lining up if it is in front of the port and near
+// the axis already, else to the hold point first.
+void startDock(FdState& F, const State& s) {
+    State c = s;
+    c.autoMode = OC_AUTO_DOCK;
+    c.dock.autoBefore = OC_AUTO_DOCK;
+    c.dock.phase = OC_DOCK_PH_TRANSFER;
+    dockEngage(c);   // refused out at the edge of its reach, the way is still to the hold point
+    F.dPhase = c.dock.refused ? OC_DOCK_PH_TRANSFER : c.dock.phase;
+    F.dGHold = c.dock.gHold;
+}
+
+// The docking crew's law on a copy, with the shadow's memory of it. A person who has left the axis again (twice as far off
+// it as the crew would line up from, behind the face, or half as far again out as the hold point) is taken up afresh.
+void shadowDock(State& s, const Local& L) {
+    FdState& F = s.fd;
+    double gap, off;
+    portGap(s, &gap, &off);
+    if (F.dPhase >= OC_DOCK_PH_ALIGN && (gap < -1 || gap > 1.5 * OC_STANDOFF_M || off > 2 * (5 + 0.05 * std::fmax(gap, 0.0)) + 20)) startDock(F, s);
+    State c = s;
+    c.autoMode = OC_AUTO_DOCK;
+    c.dock.phase = F.dPhase;
+    c.dock.gHold = F.dGHold;
+    c.rcs = {0, 0, 0};
+    c.nozzleCmd = 0;
+    double throttle = 0;
+    aim.set = 0;
+    drift.set = 0;
+    dockCrew(c, L, &throttle);
+    F.dPhase = c.dock.phase;
+    F.dGHold = c.dock.gHold;
+    F.gear = 0;
+    command(F, L, 0, F.dPhase == OC_DOCK_PH_TRANSFER ? OC_FD_PH_DK_TRANSFER : F.dPhase == OC_DOCK_PH_ALIGN ? OC_FD_PH_DK_ALIGN : OC_FD_PH_DK_CLOSE);
+    // the nose on the Ring until the turn in to the port's attitude, a kilometre from the hold point; from there the port's hold
+    thrusters(F, s, c, F.dPhase == OC_DOCK_PH_TRANSFER && norm(s.r - holdPoint(timeOf(s))) > 1000.0 ? OC_SAS_TARGET : OC_SAS_PORT);
+    drift.set = 0;
+}
+
 // ---- the goal ---------------------------------------------------------------------------------------------
 
 double fdOut[OC_FDO_COUNT];
@@ -214,6 +296,8 @@ void noCue(FdState& F, int leg, int why) {
     F.land = AutolandState{};
     F.source = SRC_NONE;
     F.valid = 0;
+    F.dPhase = 0;
+    noThrusters(F);
 }
 
 // Where the craft stands, each with a margin between going in and coming out, so that one flown along a bound does not
@@ -269,10 +353,19 @@ void towardTheGoal(State& s, const Local& L, bool handover, int from) {
     case OC_FD_LEG_WAY_IN:
         // the autoland's: its capture flown on from its memory, or from the fix by the craft's place alone
         if (handover || F.leg != leg) F.land = handover && from == OC_AUTO_AUTOLAND ? s.autoland : AutolandState{};
-        if (nearRing(s) && shadowLand(s, L)) { F.source = SRC_LAND; F.leg = leg; return; }
+        if (nearRing(s) && shadowLand(s, L)) { F.source = SRC_LAND; F.leg = leg; F.dPhase = 0; noThrusters(F); return; }
         noCue(F, leg, OC_FD_NO_CUE_YET);
         return;
     case OC_FD_LEG_DOCK:
+        if (handover || F.leg != leg || F.source != SRC_DOCK || !F.dPhase) {
+            if (handover && from == OC_AUTO_DOCK && s.dock.phase >= OC_DOCK_PH_TRANSFER && s.dock.phase <= OC_DOCK_PH_CLOSE) { F.dPhase = s.dock.phase; F.dGHold = s.dock.gHold; }
+            else startDock(F, s);
+        }
+        F.source = SRC_DOCK;
+        F.leg = leg;
+        F.land = AutolandState{};
+        shadowDock(s, L);
+        return;
     case OC_FD_LEG_DECK:
     case OC_FD_LEG_LIFT:
         noCue(F, leg, OC_FD_NO_CUE_YET);
@@ -282,15 +375,18 @@ void towardTheGoal(State& s, const Local& L, bool handover, int from) {
         if (handover && from == OC_AUTO_CREW) takeCrew(F, s);
         else if (handover || F.source != SRC_CREW || goneBack(s, L, F.phase)) startCrew(F, s, L);
         F.leg = leg;
+        F.dPhase = 0;
+        noThrusters(F);
         shadowCrew(s, L);
         F.arrived = F.goal == OC_FD_GOAL_ORBIT && F.phase == OC_PH_ORBIT;
         return;
     default:   // OC_FD_LEG_HOME
-        if (nearRing(s)) { noCue(F, leg, OC_FD_NO_CUE_YET); return; }   // its way out from the Ring is flown on the small thrusters
         if (handover && from == OC_AUTO_RETURN && s.ret.phase != OC_RET_PH_NONE) takeHome(F, s);
         else if (handover || F.source != SRC_HOME) startHome(F, s);
         else if (F.ret.phase >= OC_RET_PH_ROLLOUT && !s.onGround && L.alt > 20) startHome(F, s);   // off the runway again: home from here
         F.leg = leg;
+        F.dPhase = 0;
+        F.land = AutolandState{};
         shadowHome(s, L);
         if (!F.valid) F.no = OC_FD_NO_CUE_YET;
         F.arrived = F.ret.phase == OC_RET_PH_STOPPED;
@@ -412,7 +508,9 @@ void fdHash(const State& s, unsigned& h) {
     returnHash(carrier, h);
     if (F.land.flown) { carrier.autoland = F.land; autolandHash(carrier, h); }
     if (F.goal != OC_FD_GOAL_CREW) {   // nothing while no goal has been said
-        const double w[] = {(double)F.goal, (double)F.leg, (double)F.no, (double)F.arrived, (double)F.orbit, (double)F.reach};
+        const double w[] = {(double)F.goal, (double)F.leg, (double)F.no, (double)F.arrived, (double)F.orbit, (double)F.reach,
+                            (double)F.dPhase, F.dGHold, (double)F.hold, F.push[0], F.push[1], F.push[2], F.dv[0], F.dv[1], F.dv[2],
+                            F.closeWant, F.closing, F.toGo, F.att[0], F.att[1], F.att[2]};
         hashDoubles(h, w, sizeof w / sizeof w[0]);
     }
 }
@@ -423,6 +521,18 @@ void fdGoalWriteOut(const State& s) {
     fdOut[OC_FDO_LEG] = F.leg;
     fdOut[OC_FDO_NO] = F.no;
     fdOut[OC_FDO_ARRIVED] = F.arrived;
+    for (int i = OC_FDO_HOLD; i < OC_FDO_COUNT; ++i) fdOut[i] = 0;
+    if (F.on && F.valid && !s.crashed && !s.dock.held) {
+        fdOut[OC_FDO_HOLD] = F.hold;
+        for (int i = 0; i < 3; ++i) {
+            fdOut[OC_FDO_PUSH_X + i] = F.push[i];
+            fdOut[OC_FDO_DV_X + i] = F.dv[i];
+            fdOut[OC_FDO_ATT_ROLL_DEG + i] = F.att[i] * R2D;
+        }
+        fdOut[OC_FDO_CLOSE_WANT] = F.closeWant;
+        fdOut[OC_FDO_CLOSING] = F.closing;
+        fdOut[OC_FDO_TO_GO] = F.toGo;
+    }
     // Held by the port, or a wreck, the craft is not stepped by a law and the director is not asked: said from the state.
     if (F.goal <= OC_FD_GOAL_NONE || !F.on || !(s.crashed || s.dock.held)) return;
     const int leg = s.crashed || s.dock.held != 1 ? OC_FD_LEG_NONE : legFor(F, s, false);
@@ -445,7 +555,9 @@ int oc_fd_goal(int goal) {
     oc::FdState& F = oc::g.fd;
     if (goal < 0 || goal >= OC_FD_GOAL_COUNT || goal == F.goal) return F.goal;   // refused, or as it is
     F.goal = goal;
-    F.leg = F.no = F.arrived = F.orbit = F.reach = 0;
+    F.leg = F.no = F.arrived = F.orbit = F.reach = F.dPhase = 0;
+    F.dGHold = 0;
+    oc::noThrusters(F);
     // The way is taken up afresh at the next step, from where the craft is: nothing of the goal before is carried over.
     if (oc::g.autoMode == OC_AUTO_OFF) { F.source = 0; F.valid = 0; F.land = oc::AutolandState{}; }
     oc::writeOut();

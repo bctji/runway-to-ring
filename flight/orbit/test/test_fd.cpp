@@ -18,6 +18,8 @@
 // TEST: goal_picks_the_leg
 // TEST: goal_changed_in_flight
 // TEST: goal_does_not_flicker
+// TEST: docked_by_the_cues
+// TEST: leaves_the_ring_by_the_cues
 
 #include "../core/orbit_core.h"
 #include "../core/orbit_dock.h"
@@ -718,7 +720,7 @@ void goalPicksTheLeg() {
 
     crewToOrbitThenHands();
     std::printf("  in orbit, %.1f km from the Ring\n", get(OC_RING_RANGE) / 1000);
-    const Want near[] = {{OC_FD_GOAL_ORBIT, OC_FD_LEG_CLIMB, 0, true}, {OC_FD_GOAL_DOCK, OC_FD_LEG_DOCK, OC_FD_NO_CUE_YET, false},
+    const Want near[] = {{OC_FD_GOAL_ORBIT, OC_FD_LEG_CLIMB, 0, true}, {OC_FD_GOAL_DOCK, OC_FD_LEG_DOCK, 0, true},
                          {OC_FD_GOAL_PAD, OC_FD_LEG_DECK, OC_FD_NO_CUE_YET, false}, {OC_FD_GOAL_HOME, OC_FD_LEG_HOME, 0, true}, {OC_FD_GOAL_NONE, OC_FD_LEG_NONE, 0, false}};
     check("in orbit, within reach", near, 5);
     oc_fd_goal(OC_FD_GOAL_ORBIT);
@@ -813,6 +815,166 @@ void goalDoesNotFlicker() {
           "to the dock by the cues: %.1f x %.1f km, the Ring %.1f km off, leg %s", get(OC_APO) / 1000, get(OC_PERI) / 1000, get(OC_RING_RANGE) / 1000, legName(last));
 }
 
+
+// ---- a person on the small thrusters, by the cues alone -----------------------------------------------------
+
+// Near the Ring the craft is flown by its small thrusters, and the cue is which hold to set and which way to push. This
+// person sees the cue `late` seconds late. The hold the cue names they set (a key). On a stick they push each axis in
+// proportion to the velocity the cue says is wanting, full at half a metre a second; on the keys a thruster is full on or
+// off, and they tap: a tap as long as makes up what they saw wanting (a fiftieth of a second at least, two seconds at
+// most), then hands off until they have seen what it did. Nothing else: no range, no reticle.
+struct ThrusterHand {
+    double late = 0.3;
+    bool keys = true;
+    bool crossed = false;   // pushes the other way along the craft's own axis: for the test's own test
+    double playFrom = -1, playFor = 0;   // s on their watch: from then, for so long, they play instead: full thrust to the right and up
+    std::vector<double> seen[4];   // the three velocities wanting, and the hold, as they were
+    long n = 0;
+    int sas = -1;
+    double tap[3] = {0, 0, 0}, dir[3] = {0, 0, 0}, wait[3] = {0, 0, 0};
+    double used = 0;   // m/s of the thrusters
+
+    void fly() {
+        for (int i = 0; i < 3; ++i) seen[i].push_back(get(OC_FD_VALID) > 0.5 ? fdo(OC_FDO_DV_X + i) : 0);
+        seen[3].push_back(get(OC_FD_VALID) > 0.5 ? fdo(OC_FDO_HOLD) : -1);
+        const long d = (long)std::lround(late / OC_DT), at = n > d ? n - d : 0;
+        ++n;
+        const int hold = (int)seen[3][at];
+        if (hold > 0 && hold != sas) { oc_sas(hold); sas = hold; }
+        double t[3];
+        for (int i = 0; i < 3; ++i) {
+            const double e = seen[i][at];
+            if (!keys) { t[i] = std::fmax(-1.0, std::fmin(1.0, 2 * e)); continue; }
+            if (tap[i] > 0) { t[i] = dir[i]; tap[i] -= OC_DT; if (tap[i] <= 0) wait[i] = late + OC_DT; continue; }
+            t[i] = 0;
+            if (wait[i] > 0) { wait[i] -= OC_DT; continue; }
+            if (std::fabs(e) > 0.015) { dir[i] = e > 0 ? 1 : -1; tap[i] = std::fmax(OC_DT, std::fmin(2.0, std::fabs(e) / 0.5)) - OC_DT; t[i] = dir[i]; if (tap[i] <= 0) wait[i] = late + OC_DT; }
+        }
+        if (crossed) t[0] = -t[0];
+        if (playFrom >= 0 && n * OC_DT >= playFrom && n * OC_DT < playFrom + playFor) { t[0] = 0; t[1] = 1; t[2] = -1; tap[0] = tap[1] = tap[2] = 0; }
+        used += (std::fabs(t[0]) + std::fabs(t[1]) + std::fabs(t[2])) * 0.5 * OC_DT;
+        oc_controls(0, 0, 0, 0, t[0], t[1], t[2], 0, 0);
+    }
+};
+
+struct Docking { bool docked, crashed; double took, speed, offset, slide, angle, roll, used; int verdict; };
+Docking dockByCues(ThrusterHand& h, double limit, double* furthest = nullptr) {
+    oc_auto(OC_AUTO_OFF);
+    oc_sas(OC_SAS_HOLD);
+    oc_fd_goal(OC_FD_GOAL_DOCK);
+    const double t0 = get(OC_T);
+    while (get(OC_T) - t0 < limit && get(OC_CRASHED) == 0 && oc_dock_out()[OC_DOCK_DOCKED] < 0.5) {
+        h.fly();
+        oc_step(1);
+        if (furthest && h.playFrom >= 0 && h.n * OC_DT > h.playFrom) *furthest = std::fmax(*furthest, oc_dock_out()[OC_DOCK_RADIAL]);
+    }
+    const double* k = oc_dock_out();
+    return {k[OC_DOCK_DOCKED] > 0.5, get(OC_CRASHED) > 0, get(OC_T) - t0, k[OC_DOCK_C_SPEED], k[OC_DOCK_C_OFFSET], k[OC_DOCK_C_SLIDE], k[OC_DOCK_C_ANGLE_DEG],
+            k[OC_DOCK_C_ROLL_DEG], h.used, (int)k[OC_DOCK_VERDICT]};
+}
+
+// A person docks by the cues alone: from where the crew to orbit leaves the craft, 25 km from the Ring, with no hold
+// set, the dock said as the goal. The cue names the hold (the nose on the Ring, then the port's), and which way to push;
+// they follow it on the keys or a stick, 0.3, 0.6 and 1.0 s late, to the hold point, onto the axis, into phase with the
+// key, and in, and are caught by the port as the crew is, inside every one of the catch's tolerances (orbit_dock.h).
+// Beside it the crew's own docking from the same place. Shown able to fail: the same person pushing the other way along
+// the craft's own axis (the cue's sign crossed) never arrives.
+void dockedByTheCues() {
+    crewToOrbitThenHands();
+    const oc::State start = oc::g;
+    const oc::Controls startHands = oc::hands;
+    {
+        const double t0 = get(OC_T);
+        oc_auto(OC_AUTO_DOCK);
+        while (oc_dock_out()[OC_DOCK_DOCKED] < 0.5 && get(OC_CRASHED) == 0 && get(OC_T) - t0 < 3000) oc_step(10);
+        const double* k = oc_dock_out();
+        std::printf("  the crew: docked in %.0f s at %.3f m/s, %.3f m off the centre\n", get(OC_T) - t0, k[OC_DOCK_C_SPEED], k[OC_DOCK_C_OFFSET]);
+    }
+    struct Who { double late; bool keys; };
+    const Who who[] = {{0.3, true}, {0.6, true}, {1.0, true}, {0.3, false}, {0.6, false}, {1.0, false}};
+    for (const Who& w : who) {
+        oc::g = start;
+        oc::hands = startHands;
+        ThrusterHand h;
+        h.late = w.late;
+        h.keys = w.keys;
+        const Docking d = dockByCues(h, 4000);
+        std::printf("  by the cues, %.1f s late, on %s: %s in %.0f s; the touch at %.3f m/s, %.3f m off the centre, %.3f m/s across, %.2f deg off the axis, the key %.2f deg; "
+                    "%.1f m/s of the thrusters\n", w.late, w.keys ? "the keys" : "a stick", d.crashed ? "CRASHED" : d.docked ? "docked" : "not docked", d.took, d.speed,
+                    d.offset, d.slide, d.angle, d.roll, d.used);
+        CHECK(d.docked && !d.crashed && d.verdict == OC_DOCK_V_CAPTURED, "%.1f s late, %s: docked %d, crashed %d, verdict %d", w.late, w.keys ? "keys" : "stick", d.docked,
+              d.crashed, d.verdict);
+        CHECK(d.speed >= OC_DOCK_V_MIN && d.speed <= OC_DOCK_V_MAX && d.offset < OC_DOCK_TOL_OFFSET_M && d.slide < OC_DOCK_TOL_SLIDE &&
+              d.angle < OC_DOCK_TOL_ANGLE_DEG && std::fabs(d.roll) < OC_DOCK_TOL_ROLL_DEG, "%.1f s late: the touch", w.late);
+        oc_step(400);
+        CHECK(fdo(OC_FDO_ARRIVED) == 1 && fdo(OC_FDO_LEG) == OC_FD_LEG_ARRIVED, "docked, and the director does not say arrived");
+    }
+    // Playing, and then serious: twice on the way the person leaves the cues, 900 s in (lining up at the hold point) for
+    // 40 s and 1,000 s in (closing on the port, 60 m from it) for 8 s, at full thrust to the right and up; then follows them
+    // again from wherever that has left the craft. The director takes the way up from there. (25 s of it at 1,000 s is
+    // into the hub at 14.6 m/s, 22 s in, with the hands still playing: that is the guard's to stop, not a cue's.)
+    for (int k = 0; k < 2; ++k) {
+        oc::g = start;
+        oc::hands = startHands;
+        ThrusterHand h;
+        h.late = 0.3;
+        h.playFrom = k ? 1000 : 900;
+        h.playFor = k ? 8 : 40;
+        double furthest = 0;
+        const Docking d = dockByCues(h, 5000, &furthest);
+        std::printf("  playing from %.0f s for %.0f s, to %.0f m off the axis: %s in %.0f s; the touch at %.3f m/s, %.3f m off, %.3f m/s across\n", h.playFrom, h.playFor,
+                    furthest, d.crashed ? "CRASHED" : d.docked ? "docked" : "not docked", d.took, d.speed, d.offset, d.slide);
+        CHECK(d.docked && !d.crashed && furthest > 20, "playing from %.0f s: docked %d, crashed %d, %.0f m off the axis", h.playFrom, d.docked, d.crashed, furthest);
+    }
+    oc::g = start;
+    oc::hands = startHands;
+    ThrusterHand wrong;
+    wrong.crossed = true;
+    const Docking w = dockByCues(wrong, 2000);
+    std::printf("  pushing the other way along the craft: %s after %.0f s, the Ring %.1f km off\n", w.docked ? "docked" : "not docked", w.took, get(OC_RING_RANGE) / 1000);
+    CHECK(!w.docked, "the cue's sign crossed, and docked all the same");
+}
+
+
+// Home said while docked: the director says let go (an act, not a cue); let go, it cues the flight home's way out on the
+// small thrusters, the nose on the Ring, and the person follows it out along the axis until the flight home's wait
+// begins, clear of the Ring, having touched nothing. On the keys and a stick, 0.3, 0.6 and 1.0 s late.
+void leavesTheRingByTheCues() {
+    crewToOrbitThenHands();
+    oc_auto(OC_AUTO_DOCK);
+    while (oc_dock_out()[OC_DOCK_DOCKED] < 0.5 && get(OC_T) < 5000) oc_step(50);
+    oc_step(400);
+    oc_auto(OC_AUTO_OFF);
+    const oc::State start = oc::g;
+    struct Who { double late; bool keys; };
+    const Who who[] = {{0.3, true}, {0.6, true}, {1.0, true}, {0.3, false}, {1.0, false}};
+    for (const Who& w : who) {
+        oc::g = start;
+        oc_controls(0, 0, 0, 0, 0, 0, 0, 0, 0);
+        oc_fd_goal(OC_FD_GOAL_HOME);
+        CHECK(fdo(OC_FDO_LEG) == OC_FD_LEG_LET_GO && fdo(OC_FDO_NO) == OC_FD_NO_ACT, "docked, home said: leg %.0f, no %.0f", fdo(OC_FDO_LEG), fdo(OC_FDO_NO));
+        oc_undock();
+        ThrusterHand h;
+        h.late = w.late;
+        h.keys = w.keys;
+        const double t0 = get(OC_T);
+        double fastest = 0;
+        bool cued = true;
+        while (get(OC_T) - t0 < 3000 && get(OC_CRASHED) == 0 && get(OC_FD_PHASE) != OC_FD_PH_WAIT) {
+            h.fly();
+            oc_step(1);
+            fastest = std::fmax(fastest, fdo(OC_FDO_CLOSING));
+            cued = cued && get(OC_FD_VALID) > 0.5 && fdo(OC_FDO_LEG) == OC_FD_LEG_HOME && (get(OC_FD_PHASE) == OC_FD_PH_DEPART || get(OC_FD_PHASE) == OC_FD_PH_WAIT);
+        }
+        std::printf("  %.1f s late, on %s: %s after %.0f s, %.0f m from the Ring's centre, at most %.1f m/s away; %.1f m/s of the thrusters\n", w.late,
+                    w.keys ? "the keys" : "a stick", get(OC_CRASHED) > 0 ? "CRASHED" : get(OC_FD_PHASE) == OC_FD_PH_WAIT ? "clear, the wait begun" : "not clear",
+                    get(OC_T) - t0, get(OC_RING_RANGE), fastest, h.used);
+        CHECK(get(OC_CRASHED) == 0 && get(OC_FD_PHASE) == OC_FD_PH_WAIT && get(OC_RING_RANGE) > OC_RET_NEAR_RING_M - 1, "%.1f s late: crashed %.0f, phase %.0f, %.0f m",
+              w.late, get(OC_CRASHED), get(OC_FD_PHASE), get(OC_RING_RANGE));
+        CHECK(cued, "%.1f s late: a step of the way out with no cue", w.late);
+    }
+}
+
 struct Test { const char* name; void (*fn)(); };
 const Test tests[] = {
     {"readouts_block", readoutsBlock},
@@ -830,6 +992,8 @@ const Test tests[] = {
     {"goal_picks_the_leg", goalPicksTheLeg},
     {"goal_changed_in_flight", goalChangedInFlight},
     {"goal_does_not_flicker", goalDoesNotFlicker},
+    {"docked_by_the_cues", dockedByTheCues},
+    {"leaves_the_ring_by_the_cues", leavesTheRingByTheCues},
 };
 
 }   // namespace

@@ -442,6 +442,8 @@ void dockCrew(State& s, const Local& L, double* throttle) {
         // thousandth of a metre a second squared, which a minute's closing would turn into metres.
         acc = (want - dv) * 1.0 + pull(f.c) - pull(s.r);
     }
+    // for the flight director (fd.cpp): what was wanted, and where to: the hold point, or the place the craft has when docked
+    drift = {1, want, dv, k.phase == OC_DOCK_PH_TRANSFER ? holdPoint(t) : f.c - a * (OC_HUB_PORT_M + OC_DOCK_PROBE_M + (k.phase == OC_DOCK_PH_ALIGN ? k.gHold : 0))};
     const V3 body = irot(s.q, acc);
     s.rcs = {clampd(body.x, -RCS_ACC, RCS_ACC), clampd(body.y, -RCS_ACC, RCS_ACC), clampd(body.z, -RCS_ACC, RCS_ACC)};
     rateLoop(s, L, far ? point(s, L, f.c - s.r, 1.0, 0.15) : dockHoldRates(s));
