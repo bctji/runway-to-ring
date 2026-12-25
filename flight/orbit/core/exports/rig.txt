@@ -2,3 +2,7 @@ oc_rig_out
 oc_rig_out_len
 oc_rig_boxes_out
 oc_rig_boxes_out_len
+oc_ship_out
+oc_ship_out_len
+oc_ship_boxes_out
+oc_ship_boxes_out_len

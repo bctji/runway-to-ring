@@ -6,6 +6,7 @@ import { RE, add, dot, scale, siteAxes, sub, three, unit } from './frames.js';
 import { FANS, GREAT, LEVEL, REACH, SEA_OUT, TO_SHORE, alongShore, crestAhead, ecefOf, fanFor, frameAt, greatAt, onLevel, phasesAt, ripples, toSite, waveAsked } from './sea-level.js';
 import { KIND, RIG_OUT, boxesOf } from './rig-shape.js';
 import { Nine, boatAt, ladder } from './rig-crew.js';
+import { SHIP_OUT } from './ship-shape.js';
 import { Rig } from './rig-view.js';
 import { seeded } from './fx-math.js';
 import { jetsNow } from './fx-now.js';
@@ -38,6 +39,9 @@ export const sea = {
     this.r = ctx.core.addBlock('rig', '_oc_rig_out', '_oc_rig_out_len', RIG_OUT);
     const b = m._oc_rig_boxes_out() / 8;
     this.boxes = boxesOf(Array.from(m.HEAPF64.subarray(b, b + m._oc_rig_boxes_out_len())));
+    this.h = ctx.core.addBlock('ship', '_oc_ship_out', '_oc_ship_out_len', SHIP_OUT);
+    const q = m._oc_ship_boxes_out() / 8;
+    this.hulls = boxesOf(Array.from(m.HEAPF64.subarray(q, q + m._oc_ship_boxes_out_len())));
     this.site = siteAxes(ctx.START.lat, ctx.START.lon);
     this.at = [1e9, 1e9];
     ctx.sea = this;   // for whatever must stand clear of the water, or on it
@@ -205,8 +209,9 @@ export const sea = {
       const x = s * TO_SHORE[0] + aside * TO_SHORE[1], y = s * TO_SHORE[1] - aside * TO_SHORE[0];
       out.push([x - F.at[0], y - F.at[1], 3.6, 0.95]);
     }
-    const b = this.afloat;   // and the lifeboat, where it goes
-    if (b) { const s = b.p[0] - greatAt(this.k, b.p[0], b.p[2])[1]; out.push([s * TO_SHORE[0] + b.p[2] * TO_SHORE[1] - F.at[0], s * TO_SHORE[1] - b.p[2] * TO_SHORE[0] - F.at[1], b.wet < 1.5 ? 6 : 2.4, b.wet < 1.5 ? 1 : 0.7]); }
+    const b = this.afloat, h = this.h, by = (al, as, wide, much) => { const s = al - greatAt(this.k, al, as)[1]; out.push([s * TO_SHORE[0] + as * TO_SHORE[1] - F.at[0], s * TO_SHORE[1] - as * TO_SHORE[0] - F.at[1], wide, much]); };
+    if (b) by(b.p[0], b.p[2], b.wet < 1.5 ? 6 : 2.4, b.wet < 1.5 ? 1 : 0.7);   // and the lifeboat, where it goes; and the ship, at its bow and under its stern
+    if (h.along !== 0 && Math.hypot(...F.at) < 6000) { const go = Math.min(1, h.speed / 7); for (const g of [-1, 1]) by(h.along - 31, h.aside + g * 6, 2.6 + 2 * go, 0.35 + 0.6 * go); by(h.along + 38, h.aside, 4 + 2 * go, 0.25 + 0.75 * go); }
     return [...out, ...(this.wake || [])];
   },
 
@@ -215,7 +220,7 @@ export const sea = {
     const u = this.water.uniforms, seen = Math.hypot(...F.at) < RIG_SEEN;
     if (!seen) { u.uBoxes.value = 0; if (this.rig) this.rig.group.visible = this.rig.flame.visible = false; return; }
     if (!this.rig) {
-      this.rig = new Rig(ctx.earth.uniforms, u, this.boxes, { low: 0, medium: 1 }[ctx.quality.name] ?? 2);
+      this.rig = new Rig(ctx.earth.uniforms, u, this.boxes, { low: 0, medium: 1 }[ctx.quality.name] ?? 2, this.hulls);
       ctx.near.add(this.rig.group, this.rig.flame);
     }
     const R = this.rig, gone = this.r.gone > 0;
@@ -227,7 +232,8 @@ export const sea = {
     R.group.matrix.set(x[0], y[0], z[0], at[0], x[1], y[1], z[1], at[1], x[2], y[2], z[2], at[2], 0, 0, 0, 1);
     R.group.matrixWorldNeedsUpdate = true;
     const inRig = (v) => [dot(v, x), dot(v, y), dot(v, z)], sun = three(ctx.sunSite), U = R.uniforms, k = this.k;
-    u.uBoxes.value = R.casts;
+    const D = Math.PI / 180, h = this.h;
+    u.uBoxes.value = R.casts + R.sail({ along: h.along, aside: h.aside, up: h.up, pitch: h.pitch * D, roll: h.roll * D });
     u.uRigSun.value.set(...inRig(sun));
     U.uRigEye.value.set(...inRig(at).map((v) => -v));
     U.uCrest.value.set(k.wave > 0 ? -k.waveCrest : 1e6, 0);
@@ -250,6 +256,7 @@ export const sea = {
     fx.uFireWay.value.set(...to(w.toArray()));
     fx.uFire.value = (3.2 + 3.5 * dark) * flicker;
     R.lamps.update(ctx, t, 0.05 + 0.95 * dark);
+    if (R.shipLamps) R.shipLamps.update(ctx, t, 0.05 + 0.95 * dark);
   },
 
   // The part of the picture anything beyond the water shows in, parts of it from its left and its bottom edges: over the horizon, and a little under it, for

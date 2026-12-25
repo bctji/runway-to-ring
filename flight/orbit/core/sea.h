@@ -21,6 +21,8 @@ void seaAlong(V3 place, double* along, double* aside);   // a place, Earth-fixed
 void seaWays(V3* along, V3* aside, V3* up);   // those ways at the platform, Earth-fixed
 V3 seaPlace(double x, double y);            // the way from the Earth's middle, Earth-fixed and unit, to a place so many m east and north of the platform on the Gulf's level
 bool seaCrest(const State& s, double* away, double* over);   // whether the great wave is there, with the craft's place before or behind it, m from its crest along the way it goes, under nought once it has gone by; and m of the craft over the water. Within the wave's own width only
+double seaLevelBy(double along, double aside, double t);     // m: the water's height so many m along the way to the shore from the platform, and to the right of that
+double seaCarried(double along, double aside, double t);     // m: how far on along that way the great wave has carried the water that is there
 bool seaTakes(const State& s);              // whether the craft is in it: with its wheels, a wing or its belly
 
 }   // namespace oc

@@ -319,6 +319,13 @@ bool seaCrest(const State& s, double* away, double* high) {
     return std::fabs(aside) < OC_GREAT_FULL_M;
 }
 
+double seaLevelBy(double along, double aside, double t) { return level(along * GULF.toShoreX + aside * GULF.toShoreY, along * GULF.toShoreY - aside * GULF.toShoreX, t); }
+double seaCarried(double along, double aside, double t) {
+    double carried = 0;
+    greatAt(greatNow(t), along, aside, &carried);
+    return carried;
+}
+
 bool seaTakes(const State& s) {
     const double t = timeOf(s), high = norm(s.r) - RE;
     if (high > seaMost() + HULL_OUT) return false;
