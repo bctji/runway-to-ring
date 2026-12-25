@@ -6,7 +6,7 @@ up to date at each milestone; the newest state is under **Now**. When the push i
 
 ## Now
 
-*2026-12-24, 22:56 UTC.*
+*2026-12-25, 00:10 UTC.*
 
 **If you are the integrating session and your memory has just been summarised, do this first, in this order:** (1) read this whole file, the
 design and the briefs in `handoff/` (THE_GAME first; BOOM, DEEP_AIR, FREE_HANDS, MOUNTAINS, OCEAN) and `.lane/BRIEF.md`, and the owner's own words since the push began: `python3 -I
@@ -27,8 +27,8 @@ asked for four things, numbers 11 to 14 below. Each has a brief in `handoff/`, a
 | hands like a fighter's, and still no crash | `handoff/FREE_HANDS.md` | thrust-vectoring; the guard is looked after here |
 | pictures | | this session |
 
-**Released at 21:33** (`orbit-sketch` 89c49e1; the page is version 1798148026-1c53; its zip is made): solid towers and the guard over them, the sunrise title, playtest's and the audit's mends. Native 440 of 440, page files 94 of 96 (the two known). 984 attack flights, one
-wreck (`attack land 90035`, thrust vectoring on a landing; free hands' mends close it). Before it, at 20:25, the guard's landings (bd0f5b3).
+**Released at 00:05 on 2026-12-25** (`orbit-sketch` 8b5bf3c; the page is version 1798157095-3176, built at aefe9f3; its zip is made, tried offline and sent, and so is the guard's fix for the guest's package, `Spaceplane-guard-fix.zip`): mountains (plain), the Gulf with the great wave and the platform, free hands, people, the guard's work of the evening.
+Native 598 of 600 (red: `unreal.words`, `unreal.readouts`, the plugin alone, mended on lane/unreal 99b0fc7); page files all green but `earth-half` and `ring-far`; 650 attack flights of eight kinds with free hands, none lost.
 
 **The guest's package, second edition, was sent at 22:51** (`Spaceplane-for-Unreal-2.zip`, 68 MB, in the scratchpad; its folder is `pack/Spaceplane for Unreal 2`), with a reply to paste. It answers what the agent there asked for at 22:27: (1) the airport as files of its own
 (`unreal/tools/airport.mjs`); (2) the boom as 18 WAV files, 12 tables and `timeline.json` (`unreal/tools/boom-export.mjs`, on branch `wip/boom-export` until sonic-boom hands over, for it reads that lane's new modules), with a film; (3) the craft with its paint (unreal's `tools/craft/make.mjs`
@@ -36,15 +36,16 @@ at 0b483af: 204 s here). And the newest core: the one in the first package was w
 forces. What is not to be counted against the guard, as told to it: a tank that is or runs empty (under 15 s of thrust it plans a glide), and hopeless at the first step; apart: wheels down (sea and slopes count as a place to land), and what the core was never told of.
 What that project is stays out of this repository.
 
-**In hand: 7fa5414, the release candidate** (`integration/wip`; branch `next` in the main checkout `/home/user/a32x-cbt`, the same in the worktree `<scratchpad>/sky`, where it is built). On top of the release: free hands whole, **the Range**, **the Gulf with the great wave and the platform**, playtest's list, look's last handover (people), crews no
-longer held at the hub, the towers of the downtowns drawn from outside (they were inside out), a wreck that lies where it struck, the guard seeing a wave that comes to a craft hanging still (`comesUp`: by the clock, not by the way) and falls from space; the flight director out of the way of a stunt; START AT's cards for the Range and the Gulf (keys `-`, `=`), Shift-T or WAVE for the great wave.
-**Its gate runs on three machines since 22:55:** all of ctest here (`next-round/ctest.log`; 139 of its core parts were green on 07bcff2), half of the page files each with audit and playtest, who report. The page was started and looked at: title, Range. Green but for `earth-half` and `ring-far`: release it (Next, 1).
+**In hand:** nothing unmerged of this session's own. The local branch is `next` (= `integration/wip` = `orbit-sketch`), worked on in `/home/user/a32x-cbt`; the worktree `<scratchpad>/sky` has the same built.
+**The guard, tonight** (all in `core/guard.cpp`): it sees a wave that comes to a craft hanging still (`comesUp`); its look ahead takes shorter steps over 400 m/s (`STEP_SWIFT`: in steps of 0.3 s it saw two g too many, and of 766 dives at 900 to 2,600 m/s nine struck; now none of 723), keeps more clear over 900 m/s (`KEEP_SWIFT`), goes broadside only for falls from space
+(`FROM_SPACE`: low down that way's promise is noise), and between walls has one more way out, wings level first (`LEVEL_FIRST`, playtest's find: rolls in a street were taken 63 times in 132, now 41, of which some 23 must be). Test `held_forward_at_mach_five`; tools `city.cpp roll`, `mach5.cpp`.
 
 **Three rules paid for today.** (1) Merge the commit a lane has reported, never its branch's head: it goes on working there. (2) Before a push to `integration/wip`: build whole (`round2.sh <orbit> <folder> 2 build`), then **start the page and look**: `probe.cjs "q=low" x.png`, and each new place (`&scene=range`, `&scene=gulf`), with
 `look-page.html` copied from `build-web/index.html`. `why.cjs <page> [query]` prints what it says while it fails. Three times today everybody pulled a head that did not build or did not start. (3) Nothing heavy beside a round.
 
-**Waiting to be merged, in this order:** the game lane's first handover (nerve, four jobs, the log; it is done and its gate runs; sound df8576c has nerve by ear and goes with it); sonic-boom (d0ad878 seen on film: the disc, the punch through it, the rings; its handover is asked for); ring-air's deep air with autoland's live way, autoland-display a2a2562 and
-craft-fx 1e195ab (which has the deep air's function in it); the mountains' second coat; ocean's third (spray, the walls at Mach 1, a shore, for north Louisiana is under water); speed. look makes a kit of people that run and hold on (asked at 22:14).
+**Waiting to be merged, in this order:** unreal 99b0fc7 (words, readouts, `tools/package-craft.mjs`, which makes the guest's whole zip; my `boom-export.mjs` and the new boom go into it: that is the last edition to send); look's kit of people (6814d4f fit to merge; its last touches and pictures due); speed 35e81e8 (its page suite runs); the game lane's first handover (nerve, four jobs, the log: played by playtest, who wants another go at the street; sound df8576c has nerve by ear and goes with it); sonic-boom (its gate runs; a film of it, climb and low pass, is with the owner);
+ring-air's deep air (30ad2ab, handed over) with autoland's live way (79c4bd8, 36 of 37 tests green), autoland-display a2a2562 and craft-fx 1e195ab; the mountains' second coat (2c7548d); ocean's third (657fbae: spray, the white walls at Mach 1; marks for the wave and the platform; a shore, for north Louisiana is under water); speed (7bc851c).
+**Small things to do:** with a dry tank and the wheels up the guard glides the craft down perfectly, onto its belly: it could lower the wheels; the guard's step near a host's steep ground is up to 60 ms (mountains is to bound it); HEIGHT over the ground in the Range.
 
 - To do before it is released: the README's numbers of the guard; attacks over the Range and the Gulf (a host's hills: 9 flights, none lost, a step 1.8 ms on the mean and 59 at the most: mountains is to bound it); the page is 7.7 MB (the land sits in both cores).
 
@@ -206,7 +207,7 @@ walk after ring-ground; sound; the manual last.
 2. Decide whether the open Ring is the page's default (the core's stays roofed, so its hashes stand).
 3. Release: README, the pull request's text (https://github.com/bochen2029-pixel/a32x-cbt/pull/1, a draft: never merged
    without the owner's word), the hosted page (https://claude.ai/artifact/PB6pcca87oqNiikJSXQRbo, slug
-   b3921353-b829-4240-ae83-b213319c961a, base version for the next update 1798148026-1c53; never while a key on the page answers
+   b3921353-b829-4240-ae83-b213319c961a, base version for the next update 1798157095-3176; never while a key on the page answers
    "not built yet"), the manual's final plates and PDF,
    `node flight/orbit/tools/standalone.mjs --force` and `orbit-standalone`, the handoff zip (its canon file,
    `ARCHITECTURE.md`, is only in the zip the owner has).

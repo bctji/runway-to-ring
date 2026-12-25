@@ -10,7 +10,8 @@ class USceneComponent;
 struct FActorTickFunction
 {
 	uint8 bCanEverTick : 1;
-	FActorTickFunction() : bCanEverTick(0) {}
+	uint8 bStartWithTickEnabled : 1;
+	FActorTickFunction() : bCanEverTick(0), bStartWithTickEnabled(1) {}
 };
 
 class AActor : public UObject
@@ -21,6 +22,11 @@ class AActor : public UObject
 	USceneComponent* GetRootComponent() const { return MockRoot; }
 	bool SetRootComponent(USceneComponent* NewRootComponent) { MockRoot = NewRootComponent; return true; }
 	bool SetActorLocationAndRotation(FVector NewLocation, const FQuat& NewRotation, bool bSweep, FHitResult* OutSweepHitResult, ETeleportType Teleport);
+	void SetActorTickEnabled(bool bEnabled) { bMockTicks = bEnabled; bMockTickSaid = true; }
+	bool MockTicks() const { return PrimaryActorTick.bCanEverTick && (bMockTickSaid ? bMockTicks : PrimaryActorTick.bStartWithTickEnabled); }
+	virtual void SetActorHiddenInGame(bool bNewHidden) { bMockHidden = bNewHidden; }
+	void MockEndPlay() { EndPlay(EEndPlayReason::Quit); }
+	bool bMockTicks = false, bMockTickSaid = false, bMockHidden = false;
 	template <class T>
 	T* FindComponentByClass() const
 	{

@@ -122,12 +122,12 @@ export const CARDS = [
     say: 'Long final to 17C. Your controls: fly through the gates',
   },
   {
-    scene: SCENE.range, name: 'Into the mountains', where: '200 m up, 200 m/s', part: 'away',
+    scene: SCENE.range, name: 'Into the mountains', where: '200 m over the river', part: 'away',
     text: 'Up a river to its gorge, over a lake, past a glacier and through a pass between two peaks. As low as you dare: the guard sees to the rock.',
     press: [
       { key: 'S D', touch: 'the stick', does: 'follow the water up', hands: { pitch: 0.5, roll: 0.5 } },
       { key: '= −', touch: 'THR', does: 'the power', hands: { throttle: 1 } },
-      { key: '`', touch: 'TV', does: 'stop, and hang on the thrust', cmd: 'tv' },
+      { key: '`', touch: 'TV', does: 'turned on its own thrust', cmd: 'tv' },
     ],
     view: 'chase', look: { az: 0, el: 0.2, dist: 70 },
     say: 'The mouth of the valley, the mountains ahead. Your controls',
@@ -137,7 +137,7 @@ export const CARDS = [
     text: 'An oil platform with a deck to land on, and open sea all round it. Or send the great wave: 111 metres of water, two minutes out.',
     press: [
       { key: 'Shift-T', touch: 'WAVE', does: 'the great wave; again: gone', cmd: 'wave' },
-      { key: '`', touch: 'TV', does: 'stop, and hang on the thrust', cmd: 'tv' },
+      { key: '`', touch: 'TV', does: 'turned on its own thrust', cmd: 'tv' },
       { key: 'G', touch: 'GEAR', does: 'wheels down, to land on it', cmd: 'gear' },
     ],
     view: 'chase', look: { az: 0, el: 0.13, dist: 58 }, homeward: true,

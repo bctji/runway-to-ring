@@ -20,6 +20,7 @@
 #include "orbit_guard.h"
 #include "orbit_job.h"
 #include "orbit_nerve.h"
+#include "orbit_range.h"
 #include "orbit_return.h"
 #include "orbit_rig.h"
 #include "orbit_ring_air.h"

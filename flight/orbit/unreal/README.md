@@ -15,8 +15,12 @@ RunwayToRing/                 the plugin
     Private/Core/Core_*.cpp   two includes apiece: ../core's files, compiled from where they stand
     Public/Rtr*.h, Private/Rtr*.cpp   the engine side: it puts things where the bridge says
     Private/Tests             automation tests, for the engine to run
+Spaceplane/                   the guest: the craft alone, a plugin for a project that is not its own (below)
+package/                      the pages and the small programs that go with it, to whoever is to build it in there
 Project/                      a project with nothing in it but the plugin: RingFlight
 tools/                        the PC's two scripts; the shapes' exporter; the preview; the wrappers' script
+  craft/                      the craft as it is given away: cut finer, its paint baked, its rig and measures as data, its pictures
+  package-craft.mjs           all of that in one zip; record.cpp flies what is recorded in it, ruler.mjs measures how near is near enough
 test/, mock/                  what checks all this here (mock/README.md: our own stand-ins for the engine)
 ```
 
@@ -67,6 +71,24 @@ exported, has a node for each by name, and the pawn a component for each.
 page asks: the core by itself starts without it. `Shift-G` switches it. Its sign, two hands that close about the mark of
 the craft's way as the seconds run out, is worked out in the bridge and drawn by the head-up display.
 
+**Free hands** (`orbit_tv.h`, `oc_hands`), a fighter's stick with no limit on any angle, are asked for in the same way; `Shift-F` makes them
+calm, an airliner's. The chase eye follows them over the top of a loop (`Bridge/Cameras.h`, `Follow`) and shakes where the wing begins
+to let go; both are the page's, to the last bits (`unreal.rig`).
+
+## The craft for another project
+
+`handoff/CRAFT_PACKAGE.md` has what was asked for: one zip from which somebody else's project can have this spaceplane as a hidden extra.
+
+    node flight/orbit/unreal/tools/package-craft.mjs          some minutes the first time, the paint; the zip goes to build/craft-package
+
+It needs a C++17 compiler, the page's three.js (`npm ci` in `flight/web`) and Playwright with its browser. In it: `Craft/`, `Flight/` (the core, and what proves it), `Unreal/` (the
+plugin, put together from its parts), `Ideas/`, `Proof/`, `Boom/` (its place is kept: the show is being made anew) and `START_HERE.md`. What is said in it of the core is asked of the core as it is made: the hashes, the
+flights, the tables; and each page of `Ideas/` names the pieces of the source its numbers stand in, which are looked for there.
+
+**The guest** (`Spaceplane/`) shares the bridge and the core, file for file; its own are ten small ones. One pawn, one subsystem with `Begin` and `End`, one console command. It takes the view, the keys
+(before the game hears them) and the cursor while it flies, and gives back what it found. The host's Earth is three functions (`SpaceplaneEarth.h`): where a place is, the other way about, and how high the ground
+stands; the guard goes by the last. The craft is drawn from one file, its materials made by a script in the editor. Like the rest, it has never been compiled with Unreal.
+
 ## What is checked, and what each check cannot show
 
 `ctest --test-dir ../build -R unreal`, from the sketch's own build. What needs node, PowerShell or the .NET SDK is
@@ -79,11 +101,15 @@ left out, and said, where there is none.
 | `unreal.tape` | the crew's flight ends with the core's hash at any frame rate; a flight by hand, the crews at the Ring and the walk fly again to the bit; a changed bit is found | that two compilers give the same: they need not (O12) |
 | `unreal.link` | nothing lost, nothing twice; the game waits no longer than it says. Its tests were also run once under ThreadSanitizer and AddressSanitizer, by hand, without a report | Unreal's threads |
 | `unreal.effects`, `unreal.shapes` | the numbers for particles and sound; the shapes stand where the core has weight on, docks and lands, and are wound one way | |
-| `unreal.words` | the page's lines, letter for letter, over 15,426 moments of eleven flights, but for the three hints that mean to differ and the vectoring's key; the captions; the lists behind what is said in passing (refusals, phases, figures); 20,000 numbers written as JavaScript writes them | the lines that are the plugin's own: the path's numbers, the Ring's air's, the director's |
+| `unreal.words` | the page's lines, letter for letter, over 16,794 moments of twelve flights, but for the three hints that mean to differ and the vectoring's key; the captions; the lists behind what is said in passing (refusals, phases, figures); 20,000 numbers written as JavaScript writes them | the lines that are the plugin's own: the path's numbers, the Ring's air's, the director's |
 | `unreal.rig` | the craft's forty-three moving parts are where the page has them, to the last bits, over 4,360 moments that use every one | |
 | `unreal.readouts` | no block of the core's readouts is missing from the snapshot, and the proof's hash is the one `INVARIANTS.md` gives | |
 | `unreal.proof` | the proof an engine's build is asked for holds here | |
 | `unreal.engine` | the whole module compiled as C++20 with no exceptions and no run-time types, against `mock/`, and played: runway to Ring, tapes, a second world, no thread; the first picture lit | **that Unreal takes it.** A stand-in is what its author believed of the engine |
+| `unreal.guest` | with no engine: the guest begins anywhere and says nothing of this game's; the ground's two grids against a made-up mountain range; a very bad pilot over it, with the guard and without; its display; its tapes | |
+| `unreal.guest_engine` | the guest compiled as the other is, against `mock/`, and played in a host's world: begun, flown and left, over a map and over balls of any size and turn, with everything handed back; refused, with nothing taken | **that Unreal takes it** |
+| `unreal.craft` | the craft as it is given away against the page it is made from: every part's moves, its form, its hull, its paint, by the files' own bytes | what an importer makes of them |
+| `unreal.package` | the zip, unpacked in an empty folder: all of it there and whole; its command lines, as its pages print them, build the core, prove it and fly the recorded flights; a flight that is another is said to be one; the plugin in it compiles; its pages name nothing that is not there and no number that is not the source's | another compiler, and Windows |
 | `unreal.headers` | the classes' marks, by rules from Epic's pages and a few conventions | the real header tool |
 | `unreal.build_rules` | the C# rules compile against stand-in types and find the core in each place it may be | the real build tool |
 | `unreal.install_scripts` | the PC's scripts, by PowerShell 7.7 on Linux, against a folder that stands for an engine | Windows, and its PowerShell 5.1 |
@@ -130,6 +156,12 @@ On four cores of a 2.1 GHz Xeon, g++ 13.3 at `-O3`. The tests print most of thes
 | the craft's farthest from the engine's origin on the way to orbit, `rtr.Still 1` | 315 km |
 | the open Ring's air table against the core, at worst | a ten-thousandth of the floor's density |
 | a flight of 24,001 steps by hand | a tape of 2.3 MB; the same hash flown again in frames of 1, 7, 5,000 or any number of steps |
+
+| a guest's place, from the core and laid on the host's Earth, against its latitude, longitude and height, 4,000 places | 0.07 µm |
+| the ground a guest's core is told, over mountains whose sides stand at 64 degrees | 2.6 m off at the most within 0.8 km; to 14 km never more than 64 m under the true ground; 29 ns an answer; 21 places a frame asked of the host at 340 m/s |
+| a very bad pilot among them, 90 s at a time | with the guard 6 flights, no wreck, taken 14 times; without it 4 of 4 lost. The slowest step 5 to 8 ms |
+| recorded flights, flown again by a core of other arithmetic (`-ffast-math`, fused), by half the step, by Euler's step | 0.1 mm; and the figures of a flight within 0.6 of what they may be off |
+| the same by a core 1 % heavier, or with 1 % less lift | on the wheels some two seconds early |
 
 Nothing has been timed in Unreal.
 

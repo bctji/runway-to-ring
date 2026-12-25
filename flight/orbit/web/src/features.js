@@ -5,6 +5,7 @@
 //   init(ctx)            once, when the scene is built
 //   command(name, ctx)   a page command, from a key or a button; true if it took it
 //   slow(ctx)            the most the time may run at now, before the core steps (Infinity: as it is set)
+//   busy(ctx)            true for a few seconds that are drawn whatever they cost: the governor (adapt.js) does not count them
 //   pose(ctx, base, { axes, P, up })   the eye placed by the feature: { eye, target, up } (site frame), and fov, degrees, where
 //                        its lens is not the page's; or null to leave base, which may be an earlier feature's
 //   going(ctx)           the craft's velocity, site frame, by which the page's marker shows its way, or null
@@ -30,6 +31,7 @@ import { deck } from './deck-view.js';
 import { deckView } from './ring-deck-view.js';
 import { dock } from './dock-view.js';
 import { fd } from './fd-view.js';
+import { folk } from './folk.js';
 import { front } from './front-view.js';
 import { fx } from './fx.js';
 import { jobLine, log } from './game-log.js';
@@ -65,5 +67,6 @@ import { walk } from './walk-view.js';
 // the mode's comes first; and showing after sky, for the lens. The opening's shot is the first of those that place the eye: all
 // the others are for a craft that is on its way. The mountains come after them all, for they keep the eye out of the ground wherever it
 // was put. The score of nerve (game) comes before the log, which begins a job with it on; the log and the challenges come before the start
-// points, whose starting again is another go at them while one is flown; and a job's line stands before anybody's but the guard's.
-export const FEATURES = [front, tour, guard, jobLine, ringAir, ringView, deckView, sky, dock, opening, tv, hands, showing, ret, walk, map, deck, autoland, boom, replay, challenges, game, log, scenes, pads, sea, range, guardSign, fd, airfield, fx, sound, perf];
+// points, whose starting again is another go at them while one is flown; and a job's line stands before anybody's but the guard's. The people come after
+// every part that may have some of its own to draw (folk.js).
+export const FEATURES = [front, tour, guard, jobLine, ringAir, ringView, deckView, sky, dock, opening, tv, hands, showing, ret, walk, map, deck, autoland, boom, replay, challenges, game, log, scenes, pads, sea, range, guardSign, fd, airfield, folk, fx, sound, perf];
