@@ -96,12 +96,42 @@ The hand named `worst` in places.cpp flies some ten flights in five minutes, and
   16 of the 25 the hand's bank was over 11 degrees when it was taken or at its own touch (the guard's limit is 12), in 14 the pitch over 14.5: 22 of the 25 are one or
   the other. That hand lands on a wingtip or its bells; no rule was changed for it.
 
-## 5 · Left
+## 5 · A fifth, found with the hover's hands alone, and the table at the end
 
-- On its wheels the guard is silent (INVARIANTS GK13): set down by hand on level ground and driven at a tower, nothing brakes.
+Flown with the hover's hand only (`places <place> 3000 3700 hover`), on the four mends: the Range 151 flights, 2 wrecked with propellant; the town 1.
+
+5. **On its wheels** (Range hover #3068: set down, let go, driven on at 90 m/s into a slope; town hover #3101: into a tower at 13 m/s; and town forward #28
+   of the first table, at 177 m/s). On the ground the guard was silent wherever that was. Mend: `brakedShort` (guard.cpp): where towers or hills stand, the
+   brakes are held and the drive shut for as long as the level, bare way ahead (`fitAhead`) is shorter than the brakes take (3.2 m/s2 counted on, 3.60
+   measured at the least from 10 to 100 m/s, empty and full), and the craft is the pilot's again the moment it is not; the stick stays theirs. Nothing is
+   asked where nothing stands: a roll down 17C hashes the same with the guard on and off.
+   Test `skyline.braked_before_what_stands` (26 rolls at a tower with room to stop: none met it, 2.2 m at the nearest; without the mend all 26 do).
+   The third, Range hover #3102, began 9 m over a ridge at 312 m/s with the look promising 1.4 m: such starts are now left out (`guardLook` under 6 m), which
+   is why "not flown" is larger below.
+
+All five mends, the stricter start:
+
+| tool, kind | place | flown | wrecked, propellant | reserve | dry | not flown |
+|---|---|---|---|---|---|---|
+| places, all hands; hover; switch | Dallas | 837; 550; 495 | 0 | 1 | 10; 7; 8 | 90; 61; 51 |
+| places, all hands; hover; switch | the Range | 192; 138; 136 | 0 | 0 | 9; 6; 4 | 135; 99; 101 |
+| places, all hands; hover; aim | the Gulf | 263; 372; 129 | 0 | 0 | 12; 25; 9 | 22; 37; 10 |
+| attack held / player | five start points | 528 / 474 | 0 | | 0 | |
+| attack takeoff / land / worstgear | | 733 / 599 / 4 | 0 | | 0 | |
+| city headon / street / child | downtowns | 688 / 577 / 272 | 0 | | | |
+| city roll | a street of Dallas | 132 | 0 | | | taken from the hand in 41 |
+
+The one in the reserve is town forward #280: 288 kg left, among towers, the guard easing out of its pull when a tower came.
+
+A dry tank with the wheels' lever up (asked for as a thing to do): on this line it comes down on its wheels already. Hands off or the stick held a little,
+from the glide's and the final's start points, calm hands and free: 12 of 12; flared by the audit's hand from final with the lever up: 40 of 40, none on its belly.
+
+## 6 · Left
+
+- On its wheels (INVARIANTS GK13): the brake looks along the way the craft goes; turned sharply beside a wall a wing may meet it. Not attacked by itself.
 - The reserve and the dry tank among towers and mountains (GK14).
 - A roll down a street is still taken 41 times in 132.
-- Not done: wheels lowered in the dry glide; the cost of a step near steep ground (in the places' flights 1.1 to 1.7 ms on the mean in the Range with four
+- Not done: the cost of a step near steep ground (in the places' flights 1.1 to 1.7 ms on the mean in the Range with four
   programs at once, and up to 99 ms once); GS10.
 - `ring_guard.cpp` was not touched. `attack ring`: 117 and 109 flights from the Ring's five start points, none wrecked, with propellant or without.
 - `begin.nothing_of_this_earths_in_the_way` was red before anything here was changed (it wants a mountain over 2,000 m where it looks, and finds 1,664 m).
