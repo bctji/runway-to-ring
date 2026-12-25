@@ -57,7 +57,7 @@ export const GREAT_GLSL = /* glsl */ `
 `;
 
 // The platform's boxes (rig-view.js, occluders) as what they keep the light from: how much of it comes to o along d, 0 to 1. Its own ways: along, up, aside.
-export const BOXES = 24;
+export const BOXES = 26;
 export const BOXES_GLSL = /* glsl */ `
   uniform vec4 uBoxLow[${BOXES}];   // a corner, and how much of the light it stops: a lattice lets most of it by
   uniform vec4 uBoxHigh[${BOXES}];  // the other

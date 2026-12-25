@@ -18,7 +18,7 @@ export function boxesOf(block) {
 }
 
 // what a corner is made of, for the shader
-export const STUFF = { steel: 0, deck: 1, wall: 2, landing: 3, growth: 4, lamp: 5, boat: 6, cloth: 9 };
+export const STUFF = { steel: 0, deck: 1, wall: 2, landing: 3, growth: 4, lamp: 5, boat: 6, plank: 7, pane: 8, cloth: 9 };
 const GREY = [0.36, 0.37, 0.37], PALE = [0.56, 0.56, 0.53], DARK = [0.075, 0.08, 0.085], YELLOW = [0.62, 0.40, 0.035], RUST = [0.20, 0.085, 0.04], RED = [0.42, 0.045, 0.03], WHITE = [0.68, 0.68, 0.66], ORANGE = [0.72, 0.17, 0.02], GREEN = [0.055, 0.12, 0.095];
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];

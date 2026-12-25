@@ -18,6 +18,7 @@ void read(Snapshot* s) {
     std::memcpy(s->wind, oc_wind_out(), sizeof s->wind);
     std::memcpy(s->sea, oc_sea_out(), sizeof s->sea);
     std::memcpy(s->rig, oc_rig_out(), sizeof s->rig);
+    std::memcpy(s->ship, oc_ship_out(), sizeof s->ship);
     std::memcpy(s->ringAir, oc_ring_air_out(), sizeof s->ringAir);
     std::memcpy(s->autoland, oc_autoland_out(), sizeof s->autoland);
     std::memcpy(s->way, oc_autoland_way(), sizeof s->way);
@@ -51,6 +52,7 @@ bool blocksAgree(std::string* why) {
         {"oc_wind_out", oc_wind_out_len(), OC_WIND_COUNT},
         {"oc_sea_out", oc_sea_out_len(), OC_SEA_COUNT},
         {"oc_rig_out", oc_rig_out_len(), OC_RIG_COUNT},
+        {"oc_ship_out", oc_ship_out_len(), OC_SHIP_COUNT},
         {"oc_ring_air_out", oc_ring_air_out_len(), OC_RA_COUNT},
         {"oc_autoland_out", oc_autoland_out_len(), OC_AL_COUNT},
         {"oc_autoland_way", oc_autoland_way_len(), OC_AL_WAY_NODES * OC_AL_WAY_FIELDS},
