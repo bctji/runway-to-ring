@@ -40,6 +40,13 @@ along; the spokes, 70 m square, on the middle plane.
   would want one thing: the hub's barrel as drawn from outside has a painted belt of windows and no wells in it; seen from
   the craft, the twelve mouths (`HALL` in `walk-hub-plan.js` has where they are) could be drawn there, lit from inside.
 
+- **The lift was there; its ride was not a picture.** The core rides one down in 334 s and the open world shows the whole
+  Ring past the car, but the car's door leaves were metal and the rider faces the door: a grey slab across the middle of
+  the picture all the way. The leaves are glass now, there is a pane in the car's floor, and a column of light beside the
+  door stands as tall as one weighs (`walk-world.js`, `buildCar`). Nothing of the ride's physics or its length is changed.
+  A shorter ride as a film (a few seconds, cut) was not made: the time keys do that already (`, .`), and the walker keeps
+  their hands.
+
 ## The files
 
 | file | is |
@@ -54,3 +61,24 @@ along; the spokes, 70 m square, on the middle plane.
 ## To look
 
 `?walk` starts at the hatch. `node tools/walk_shots.mjs --set hub --tier high --out <folder> [--time]`.
+
+## Where it stands, and what is next
+
+Done and handed back: the wells and the sky through them; the hall and its people; the lift's car and the board over its door.
+
+Next, best first:
+
+1. **Arriving, the wells are at the picture's sides**, and seen so low over their glass that they show their lining. A
+   blue line now leads from the hatch's way onto the first well's glass, somebody points to it, and the words on coming
+   aboard say so; but the first look is still at the hall, not out of it. The overhead wells do show the far side of the
+   wheel, 60 degrees and more above the level: a first look that tilts up to them for a moment (as the ladder's look does
+   on the pad, and not for whoever asks for less motion) would be the next thing to try.
+2. **The hub from outside**: the twelve mouths in the barrel (`ring.js`, when the scenery lane's commits have settled),
+   lit from inside, so that the craft sees the hall it is about to dock at.
+3. **Things one walks through**: the desk, the lockers and the rails could go to the core as boxes of the hub's zone
+   (`walk.cpp`'s plan), with a test each; the people as the land's are.
+4. **The way from the port to the hatch** (350 m of the hub's inside): a transit tube with the craft's nose in its far end
+   would let the walker see what they flew.
+5. The hall by ear: `sound-rooms.js` has the lobby as a drum of 5.7 million m3; the wells and the people change nothing there yet.
+6. The view leans a quarter of the way to the felt up (the walk's own rule): in the first seconds of a ride, at 0.03 g,
+   that is 25 degrees of tilt. It reads as a fault through a glass door; it may want easing by weight.

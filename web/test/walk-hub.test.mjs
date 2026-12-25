@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { RING } from '../src/core.js';
 import { WALK } from '../src/walk-core.js';
-import { HALL, HALL_MOST, REACH_COLOURS, WELLS, WELL_HALF, hallPeople, hallSkyBox, hallSkyBoxes, hallSun, wellAt } from '../src/walk-hub-plan.js';
+import { GLASS_WAY, HALL, HALL_MOST, REACH_COLOURS, WELLS, WELL_HALF, hallPeople, hallSkyBox, hallSkyBoxes, hallSun, wellAt } from '../src/walk-hub-plan.js';
 import { REACHES } from '../src/ring-land.js';
 import { CAN } from '../src/folk-pose.js';
 import { KINDS } from '../src/folk-shape.js';
@@ -107,7 +107,9 @@ test('the hall\'s people: a few, each doing something, where a person can be, th
     }
   }
   assert.equal(hallPeople(2)[0].does, 'wave', 'whoever comes aboard is waved to');
-  assert.equal(hallPeople(30)[0].does, 'stand');
+  assert.equal(hallPeople(30)[0].does, 'point', 'and shown the way to the glass');
+  assert.equal(hallPeople(60)[0].does, 'stand');
+  assert.ok(GLASS_WAY.s > WELLS[0] * HALL.r - WELL_HALF + 2 && GLASS_WAY.s < WELLS[0] * HALL.r + WELL_HALF - 2 && GLASS_WAY.c < WALK.liftC - WALK.car, 'the line to the glass ends on the first well\'s glass and leaves the way before the lift');
   // those who walk go round the belt at a walk, and are where their pace has brought them
   const walk = (t) => hallPeople(t).filter((q) => q.does === 'walk');
   walk(100).forEach((q, i) => { const d = Math.abs(walk(101)[i].s - q.s); assert.ok(d > 0.85 && d < 1.3, `${d.toFixed(2)} m in a second`); });

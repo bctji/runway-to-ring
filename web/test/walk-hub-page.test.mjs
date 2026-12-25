@@ -113,3 +113,54 @@ test('off the craft into the hall, and a look down a well: nobody waits for a sh
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });
+
+test('the ride down is a picture: out through the car\'s door, down through its floor, and the weight coming on', { skip: why, timeout: 600000 }, async () => {
+  const browser = await chromium.launch({ args: ARGS });
+  try {
+    const p = await browser.newPage({ viewport: { width: 640, height: 360 } }), errors = [];
+    p.on('pageerror', (e) => errors.push(e.message));
+    p.on('console', (m) => { if (m.type() === 'error' || (m.type() === 'warning' && !/ReadPixels|GPU stall/.test(m.text()))) errors.push(m.text().slice(0, 300)); });
+    await p.goto(`${page.href}?res=fixed&q=low&walk=lift`);
+    await p.waitForFunction(() => window.orbitSketch || /^Failed/.test((document.querySelector('#status') || {}).textContent || ''), null, { timeout: 240000 });
+    const r = await p.evaluate(() => {
+      const o = window.orbitSketch, v = o.ctx.walk.v;
+      Object.defineProperty(o.state, 'debt', { get: () => 0, set: () => {} });
+      const frames = (n) => { for (let i = 0; i < n; i++) o.ctx.walk.frame(1 / 30); };
+      // the middle of the picture, small: how far its brightness is spread
+      const middle = () => {
+        const cv = document.createElement('canvas'); cv.width = 32; cv.height = 18;
+        const x = cv.getContext('2d'); o.ctx.walk.frame(0); x.drawImage(o.renderer.domElement, 0, 0, 32, 18);
+        const d = x.getImageData(11, 5, 10, 8).data, n = d.length / 4;
+        let sum = 0, sq = 0;
+        const levels = new Set();   // and how many brightnesses there are in it: a pane of metal in a frame is two or three
+        for (let i = 0; i < d.length; i += 4) { const l = (d[i] + d[i + 1] + d[i + 2]) / 3; sum += l; sq += l * l; levels.add(Math.round(l / 6)); }
+        return { spread: Math.sqrt(Math.max(0, sq / n - (sum / n) ** 2)), levels: levels.size };
+      };
+      const out = {}, car = v.world.cars[0];
+      frames(3);
+      out.atHub = { r: v.core.o.liftR, column: car.userData.gauge.scale.y };
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'e', bubbles: true })); window.dispatchEvent(new KeyboardEvent('keyup', { key: 'e', bubbles: true }));
+      frames(2);
+      v.warp = 50;
+      for (let n = 0; n < 2000 && v.core.o.liftR < 2500; n++) frames(1);
+      v.warp = 1;
+      out.r = v.core.o.liftR; out.riding = Math.round(v.core.o.where) === 1; out.g = v.core.o.g;
+      v.lean = null;
+      v.look = { heading: Math.PI / 2, pitch: 0 }; frames(2);   // at the door, which is on the car's side along the axis
+      out.door = middle();
+      v.look = { heading: Math.PI / 2, pitch: -1.4 }; frames(2);
+      out.floor = middle();
+      out.column = car.userData.gauge.scale.y; out.columnAt = v.core.o.liftR;
+      out.closed = car.userData.open;
+      return out;
+    });
+    assert.deepEqual(errors, []);
+    assert.ok(r.riding && r.r > 2500 && r.r < 2700, `riding, ${r.r.toFixed(0)} m from the axis`);
+    assert.ok(r.closed < 0.01, 'the car\'s door is shut');
+    assert.ok(r.door.spread > 12 && r.door.levels >= 12, `through the shut door the middle of the picture is spread ${r.door.spread.toFixed(1)}, in ${r.door.levels} brightnesses: one sees out`);
+    assert.ok(r.floor.spread > 12 && r.floor.levels >= 12, `and down through the floor ${r.floor.spread.toFixed(1)}, in ${r.floor.levels}`);
+    const weight = (0.0443 * 0.0443 * r.columnAt) / 9.80665;
+    assert.ok(Math.abs(r.column - weight) < 0.003 && Math.abs(r.atHub.column - (0.0443 * 0.0443 * 150) / 9.80665) < 1e-6, `the column stands at ${r.column.toFixed(3)} of its mark where one weighs ${weight.toFixed(3)} g; at the hub ${r.atHub.column.toFixed(3)}`);
+    console.log(`the ride at ${r.r.toFixed(0)} m: spread ${r.door.spread.toFixed(0)} in ${r.door.levels} brightnesses through the door, ${r.floor.spread.toFixed(0)} in ${r.floor.levels} through the floor; the column ${r.column.toFixed(3)}, felt ${r.g.toFixed(3)} g`);
+  } finally { await browser.close(); }
+});
