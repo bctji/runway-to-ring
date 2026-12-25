@@ -41,6 +41,10 @@ the propellant aboard; (d) cues made for a hand; (e) on the page; (f) a page for
 - **The page's default is no goal said** at a start that is a flight (the tour, the jobs and every page test see the
   director as it was) and **only flying** at a start that is a place to fly about in (the stranger's complaint).
 
+- **Reach is the rocket equation and a table of the crew's climb's losses**, not a flight flown ahead: a look ahead
+  of the whole climb is 37,000 steps, too dear at every step, and one kept between steps would be state outside the
+  state. The insertion's own plan was tried for the last stretch and misled (its burn is capped at the tank).
+
 ## Where it stands
 
 (a) is done: `oc_fd_goal`, `legFor`, five `goal_*` tests, the Unreal bridge's `director-goal` and `Snapshot::fd`.
@@ -54,8 +58,10 @@ thrusters' cue (`OC_FDO_HOLD` on), `docked_by_the_cues` and `leaves_the_ring_by_
 
 (e) is done in its first form: the key and the button, the line, the thrusters' box, the reticle's arrow, a phone.
 
+(c) is done for the drive's propellant: `withinReach`, `says_when_out_of_reach`. Not for the glide home.
+
 ## Next
 
-(c) within reach (the climb's propellant, the glide home), (d) the cues shaped for a hand (the 38 km step, the flare,
+(d) the cues shaped for a hand (the 38 km step, the flare,
 the reversals), (f) the page for Unreal. Stills at high quality. A page test that presses 8 and flies. The rendezvous
 lane's law, when it stands, is the leg `OC_FD_LEG_RENDEZVOUS`.

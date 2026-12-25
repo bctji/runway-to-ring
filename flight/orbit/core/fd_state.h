@@ -20,6 +20,8 @@ struct FdState {
     int act, hand;            // OC_FD_ACT_*; and while a crew flies, 1 where a hand could fly on from here
     int orbit, reach;         // 1 while the craft counts as in orbit, and as within the approach's reach of the Ring: each kept with a margin
 
+    int can, instead;         // whether the goal can be reached with the propellant aboard (1, 0, -1 not reckoned), and a goal that can be instead
+    double margin, atOrbit;   // kg beyond what the goal takes, and kg reckoned to be left in orbit
     int dPhase;               // the docking crew's memory, in the shadow: OC_DOCK_PH_*
     double dGHold;            // and the gap it keeps while lining up, m
     double tryAt;             // s: when the autoland is next asked for a plan from the hold point (it is dear to ask)

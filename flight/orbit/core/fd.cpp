@@ -388,6 +388,59 @@ void whereItStands(FdState& F, const State& s) {
     else if (far > 1.1 * OC_DOCK_ENGAGE_M || past > 1.2 * OC_DOCK_ENGAGE_SPEED) F.reach = 0;
 }
 
+// ---- within reach, or not ---------------------------------------------------------------------------------
+
+// What the climb to orbit still takes beyond the speed the orbit asks for, m/s, by the craft's height: the crew's own
+// climb from 17C, read off it (from the runway it spends 10,918 m/s for an orbit of 7,617, of which the craft has 390 from
+// the turning Earth). A craft flown another way loses otherwise; this is the measure there is until its plan is made.
+const double LOSS_ALT[] = {   // m, every ten seconds of that climb
+    3, 6, 309, 1192, 2321, 3720, 5524, 7716, 10208, 12936, 15840, 18958, 22319, 25904, 29690, 33653, 37753, 42014, 46577, 51427, 56552, 61950, 67624,
+    73579, 79823, 86369, 93227, 100411, 107934, 115811, 124055, 132674, 141653, 150968, 160599, 170524, 180720, 191166, 201837, 212712, 223767,
+    234979, 246323, 257776, 269311, 280904, 292528, 304158, 315766, 327323, 338802, 350173, 361406, 372468, 383329, 393955, 404311, 414362, 424072,
+    433401, 442311, 450760, 458707, 466106, 472913, 479079, 484556, 489291, 493233, 496326, 498515, 499742, 500019};
+const double LOSS_DV[] = {    // m/s
+    3691, 3568, 3485, 3443, 3398, 3331, 3230, 3113, 2979, 2861, 2752, 2646, 2546, 2460, 2382, 2313, 2254, 2168, 2078, 1992, 1911, 1831, 1752, 1673,
+    1594, 1516, 1436, 1356, 1275, 1193, 1111, 1032, 958, 890, 827, 768, 714, 663, 615, 572, 531, 493, 458, 426, 397, 370, 345, 322, 302, 283, 266,
+    251, 237, 225, 214, 204, 195, 186, 179, 172, 164, 157, 150, 142, 133, 123, 112, 99, 83, 65, 44, 20, 1};
+double climbLoss(double alt) {
+    const int n = sizeof LOSS_ALT / sizeof LOSS_ALT[0];
+    if (alt <= LOSS_ALT[0]) return LOSS_DV[0];
+    for (int i = 1; i < n; ++i)
+        if (alt < LOSS_ALT[i]) return LOSS_DV[i - 1] + (LOSS_DV[i] - LOSS_DV[i - 1]) * (alt - LOSS_ALT[i - 1]) / (LOSS_ALT[i] - LOSS_ALT[i - 1]);
+    return 0;
+}
+
+// What the craft will have in orbit, kg: what it has, there; climbing, what the rocket equation leaves of it after the
+// speed the orbit still asks for and the climb's losses from this height. (The insertion's own plan was tried for its
+// last stretch and is no better: its burn time is all the propellant there is when there is too little, so a tank
+// 4,000 kg short read as just enough.)
+double propInOrbit(const FdState& F, const State& s, const Local& L) {
+    if (F.orbit && !(s.autoMode == OC_AUTO_CREW && s.phase < OC_PH_ORBIT) && !(F.leg == OC_FD_LEG_CLIMB && F.source == SRC_CREW && F.phase < OC_PH_ORBIT)) return s.prop;
+    const double ve = ISP * G0, vc = std::sqrt(MU / (RE + H_TARGET)), vh = dot(s.v, alongTrack(s, L));
+    const double dv = std::fmax(0.0, vc - vh) + climbLoss(L.alt);
+    return (M_DRY + s.prop) * std::exp(-dv / ve) - M_DRY;   // negative: it runs dry so far short of it
+}
+
+// Whether the goal is within reach, and what is if it is not. Home from orbit can always be promised while its propellant
+// is there; from the air it is not reckoned (the entry's own predictor says where it ends: OC_RET_MISS).
+void withinReach(FdState& F, const State& s, const Local& L) {
+    F.atOrbit = propInOrbit(F, s, L);
+    F.instead = 0;
+    const bool there = F.leg == OC_FD_LEG_ARRIVED || s.dock.held == 1 || s.deck.onDeck;
+    double takes = 0;
+    switch (F.goal) {
+    case OC_FD_GOAL_PAD: takes = s.deck.onDeck ? 0 : nearRing(s) && F.source == SRC_LAND && F.valid && F.fdPhase != OC_FD_PH_AL_TRANSFER ? OC_AL_RESERVE_KG : OC_FD_PAD_KG; break;
+    case OC_FD_GOAL_HOME:
+        if (!F.orbit && !s.dock.held && !s.deck.onDeck) { F.can = -1; F.margin = 0; return; }
+        takes = OC_FD_HOME_KG;
+        break;
+    default: break;   // orbit, and the dock: the small thrusters use none
+    }
+    F.margin = (there && F.goal != OC_FD_GOAL_HOME ? s.prop : F.atOrbit) - takes;
+    F.can = F.margin >= 0 || (there && F.goal != OC_FD_GOAL_HOME);
+    if (!F.can && F.goal != OC_FD_GOAL_HOME && F.orbit && s.prop >= OC_FD_HOME_KG) F.instead = OC_FD_GOAL_HOME;
+}
+
 // The leg that leads to the goal from where the craft stands. Nothing here remembers a way: it is asked at every step.
 // (climbing: the climb's own guidance has not finished its burn. The periapsis passes 150 km some seconds before the orbit
 // is round, and a leg that changed there would take the cue away with the far side of the orbit still 300 km low.)
@@ -402,8 +455,17 @@ int legFor(const FdState& F, const State& s, bool climbing) {
     return ringOpen(s) ? OC_FD_LEG_WAY_IN : OC_FD_LEG_DECK;
 }
 
-// A person flying, and a goal said: the cues of the law that leads there from here.
+void cuesToward(State& s, const Local& L, bool handover, int from);
+
+// A person flying, and a goal said: the cues of the law that leads there from here, and whether there is within reach.
 void towardTheGoal(State& s, const Local& L, bool handover, int from) {
+    FdState& F = s.fd;
+    cuesToward(s, L, handover, from);
+    if (!F.on || F.goal == OC_FD_GOAL_NONE || s.crashed) { F.can = -1; F.margin = F.atOrbit = 0; F.instead = 0; return; }
+    withinReach(F, s, L);
+}
+
+void cuesToward(State& s, const Local& L, bool handover, int from) {
     FdState& F = s.fd;
     F.arrived = 0;
     F.act = OC_FD_ACT_NONE;
@@ -514,6 +576,7 @@ void fdBefore(State& s, const Local& L) {
         F.act = OC_FD_ACT_NONE;
         F.arrived = F.leg == OC_FD_LEG_ARRIVED;
         // the autoland's capture and its way out, and the deck's landing and take-off, are the crews' alone
+        withinReach(F, s, L);
         F.hand = who == OC_AUTO_AUTOLAND ? !s.autoland.out && s.autoland.phase >= OC_AL_PH_FINAL && s.autoland.phase <= OC_AL_PH_DESCEND
                                          : who != OC_AUTO_DECK && who != OC_AUTO_TAKEOFF && who != OC_AUTO_SHOW;
     }
@@ -599,7 +662,7 @@ void fdHash(const State& s, unsigned& h) {
     if (F.land.flown) { carrier.autoland = F.land; autolandHash(carrier, h); }
     if (F.goal != OC_FD_GOAL_CREW) {   // nothing while no goal has been said
         const double w[] = {(double)F.goal, (double)F.leg, (double)F.no, (double)F.arrived, (double)F.act, (double)F.hand, (double)F.orbit, (double)F.reach,
-                            (double)F.dPhase, F.dGHold, F.tryAt, (double)F.hold, F.push[0], F.push[1], F.push[2], F.dv[0], F.dv[1], F.dv[2],
+                            (double)F.can, (double)F.instead, F.margin, F.atOrbit, (double)F.dPhase, F.dGHold, F.tryAt, (double)F.hold, F.push[0], F.push[1], F.push[2], F.dv[0], F.dv[1], F.dv[2],
                             F.closeWant, F.closing, F.toGo, F.att[0], F.att[1], F.att[2]};
         hashDoubles(h, w, sizeof w / sizeof w[0]);
     }
@@ -613,6 +676,10 @@ void fdGoalWriteOut(const State& s) {
     fdOut[OC_FDO_ARRIVED] = F.arrived;
     fdOut[OC_FDO_ACT] = F.act;
     fdOut[OC_FDO_HAND] = F.hand;
+    fdOut[OC_FDO_REACH] = F.goal > OC_FD_GOAL_NONE ? F.can : -1;
+    fdOut[OC_FDO_MARGIN_KG] = F.margin;
+    fdOut[OC_FDO_ORBIT_KG] = F.atOrbit;
+    fdOut[OC_FDO_INSTEAD] = F.instead;
     for (int i = OC_FDO_HOLD; i < OC_FDO_COUNT; ++i) fdOut[i] = 0;
     if (F.on && F.valid && !s.crashed && !s.dock.held) {
         fdOut[OC_FDO_HOLD] = F.hold;
@@ -648,6 +715,9 @@ int oc_fd_goal(int goal) {
     oc::FdState& F = oc::g.fd;
     if (goal < 0 || goal >= OC_FD_GOAL_COUNT || goal == F.goal) return F.goal;   // refused, or as it is
     F.goal = goal;
+    F.can = -1;
+    F.instead = 0;
+    F.margin = F.atOrbit = 0;
     F.leg = F.no = F.arrived = F.act = F.hand = F.orbit = F.reach = F.dPhase = 0;
     F.dGHold = F.tryAt = 0;
     oc::noThrusters(F);
