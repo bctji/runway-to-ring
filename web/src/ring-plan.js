@@ -188,7 +188,8 @@ export function lights(settings, open = false) {
     });
   }
   // along each spoke's chords, and a beacon at each end
-  const every = open ? Infinity : settings.struts ? 220 : 440;   // in the open world the spokes are pale and solid enough to be seen by themselves
+  // In the open world too, at every tier: its spokes are pale and solid, but by night, and from 25 km on a phone, a spoke is its lamps.
+  const every = settings.struts && !open ? 220 : 440;
   for (let k = 0; k < RING.spokes; k++) {
     const a = spokeAngle(k), e = round(a), h = RING.spoke / 2 + 2;
     for (let r = COLLAR.r + every; r < RING.roof - 50; r += every) {

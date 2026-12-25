@@ -14,7 +14,7 @@
 // floor that rises as it goes away every row sees over the one before, and the show is the landing. On the
 // deck's other side, under the approach, is open water and nothing tall. The Round Town stands almost opposite the
 // deck, ten kilometres overhead beside the hub, a ring of streets about a round basin. Nothing outside the deck stands more
-// than TOP_M over the floor: the air is ordinary only to 30 m.
+// than TOP_M over the floor: it was laid out when the air was ordinary only to 30 m, and a craft still comes in over it low.
 
 import { RING } from './core.js';
 import { rng } from './paint.js';
