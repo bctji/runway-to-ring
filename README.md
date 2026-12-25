@@ -2291,10 +2291,10 @@ wide and slow; before the great wave it is silent; near the Ring it hangs on cho
 air, to a deck or a runway it says nothing, nor for four seconds after, while the echo goes; and it steps back for the drive and an entry's fire, and in
 a fifth of a second for the craft's own warnings. −32 LUFS in orbit, −27.5 at the top of the climb.
 
-**Coming nearer** (`web/src/score-near.js`) is music too, and is there without being asked for. Each time the way to a place is halved there is a note: to the Ring from 2,048 km down to 125 m, to 17C
+**Coming nearer** (`web/src/score-near.js`) is music too, and is there without being asked for. Each time the way to a place is halved there is a note: to the Ring from 2,048 km down to 500 m, to 17C
 on the way down from 1,024 km to eight, to the platform in the Gulf, to the pass in the mountains. Nothing goes by a clock, so it cannot go round and round. Far off they are minutes
 apart and alone; the nearer one is, the sooner the next one comes, and the more there is of it: one note, then two, then three, on chords that want to go home, the last of which hangs. Short of
-the place it stops, and the landing or the docking has the silence to itself. Home is one chord, five seconds after everything is still. A sight is not a home: the drive stopped above the air for
+the place it stops, and the landing or the docking has the silence to itself. Home is one chord, five seconds after everything is still, once, and for whoever has come from somewhere. A sight is not a home: the drive stopped above the air for
 the first time in a flight, and four seconds of nothing after it, or the pass with the mountains lying there, opens on another. Each mark is passed once on a way, and there is no other way in before one has been away
 again. It is silent under a drive more than half open or in wind that would drown it, while the craft warns or the guard has its hands on it, in a chain of nerve and for eight seconds after, between walls that answer, before
 the great wave and after it, on foot, and with the clock faster than ten; what is passed in silence is not made up for. In the quiet above the air a note is 5 to 8 dB over a cabin at −42 LUFS, and the homecoming 11; aboard at

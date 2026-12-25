@@ -13,11 +13,11 @@ import { CHORDS, Composer, LOWEST } from './score.js';
 import { GULF } from './sea-level.js';
 import { RANGE_AT } from './sound-range.js';
 
-// The places. from, until: m, the first mark and the last, each half as far as the one before; out: m, how far one must have been for there to be another way in; came: and for
-// there to be a homecoming; path: the chords on the way, and the last hangs; lat, lon, up: where it is, m over the sphere, if not on the runway (home) or wherever the core has it (the Ring, the pass).
+// The places. from, until: m, the first mark and the last, each half as far as the one before; out: m, how far one must have been for there to be another way in; came: m, and how
+// much further off than where one comes to rest for that to be a homecoming; path: the chords on the way, and the last hangs; lat, lon, up: where it is, m over the sphere, if not on the runway (home) or wherever the core has it (the Ring, the pass).
 export const PLACES = {
   home: { from: 1024e3, until: 8e3, out: 40e3, came: 5e3, path: ['Em', 'C', 'Am', 'D'] },
-  ring: { from: 2048e3, until: 125, out: 20e3, came: 1e3, path: ['Em', 'Bm', 'C', 'Am', 'D'] },
+  ring: { from: 2048e3, until: 500, out: 20e3, came: 1e3, path: ['Em', 'Bm', 'C', 'Am', 'D'] },   // from its middle: its port is 370 m from there, its floor further
   gulf: { from: 256e3, until: 1e3, out: 20e3, came: 2e3, path: ['Am', 'Em', 'D'], lat: GULF.lat, lon: GULF.lon, up: 40 },
   pass: { from: 512e3, until: 2e3, out: 15e3, came: 10e3, path: ['Bm', 'Em', 'Am', 'D'], lat: RANGE_AT.lat, lon: RANGE_AT.lon },   // the highest place of the Way through the mountains, by the core (survey)
 };
@@ -63,15 +63,15 @@ export class Nearing {
     this.top = 0;
     this.kept = {};
     for (const name of Object.keys(PLACES)) this.kept[name] = { last: NaN, next: 0, far: 0 };
-    this.space = 0;            // 1 on the way up, from the ground on; 2 once the drive has stopped above the air
+    this.space = 0;            // 1 with the drive on above the air; 2 once it has stopped there
     this.cut = 0;
     this.over = 0;             // s that what waits will still wait
     this.what = this.where = '';
   }
 
-  // Each frame of the flight. s: the core's readouts; x: the score's (moodOf); dt: s of flight; view: the camera's matrixWorldInverse, or null. Returns what is due, or null: { what: 'mark', 'home' or 'open',
-  // place, mark, seconds: until the next mark, as one goes, pan }. A mark that cannot be used is gone; the other two are due for twenty seconds, or until `done`.
-  frame(s, x, dt, view) {
+  // Each frame of the flight. s: the core's readouts; x: the score's (moodOf); dt: s of flight; rate: the clock's; view: the camera's matrixWorldInverse, or null. Returns what is due, or null: { what: 'mark', 'home' or 'open',
+  // place, mark, seconds: until the next mark by the ear's clock, as one goes, pan }. A mark that cannot be used is gone; the other two are due for twenty seconds, or until `done`.
+  frame(s, x, dt, view, rate = 1) {
     const due = this.due, down = s.onGround > 0.5, alt = s.alt;
     due.what = '';
     this.at.ring[0] = s.ringE; this.at.ring[1] = s.ringN; this.at.ring[2] = s.ringU;
@@ -84,16 +84,16 @@ export class Nearing {
         best = d;
         due.what = 'mark'; due.place = name; due.mark = now;
         const pace = was > d && dt > 0 ? (was - d) / dt : 0;
-        due.seconds = pace > 0 ? d / 2 / pace : Infinity;
+        due.seconds = pace > 0 ? d / 2 / pace / Math.max(1, rate) : Infinity;
         due.pan = view && d > 0 ? clamp((0.7 * (view[0] * E + view[4] * U - view[8] * N)) / d, -0.7, 0.7) : 0;
       }
       // there, and still for long enough that the echo has gone (on the Ring the deck's or the floor's rest, or the port's hold)
       const here = name === 'home' ? down && d < 9000 : name === 'gulf' ? x.onRig && d < 400 : name === 'ring' ? x.onRing : false;
-      if (here && x.still > 5 && q.far > p.came) { q.far = 0; this.waits('home', name); }
-      if (name === 'pass' && q.far > p.came && Math.hypot(E, N) < 900 && -U > 30 && -U < 1500) { q.far = 0; this.waits('open', name); }
+      if (here && x.still > 5 && q.far - d > p.came) { q.far = d; this.waits('home', name); }
+      if (name === 'pass' && q.far - d > p.came && Math.hypot(E, N) < 900 && -U > 30 && -U < 1500) { q.far = d; this.waits('open', name); }
     }
-    // the drive stopped above the air for the first time
-    if (down || alt < 3000) this.space = 1;
+    // the drive stopped above the air for the first time since the ground: it has to have been on up there, and not for the last of the way to the Ring
+    if (down || alt < 3000) this.space = 0; else if (this.space === 0 && alt > 100e3 && s.throttle > 0.02 && s.ringRange > 20e3) this.space = 1;
     if (this.space === 1 && alt > 100e3) { this.cut = s.throttle > 0.02 ? 0 : this.cut + dt; if (this.cut > 3.5) { this.space = 2; this.waits('open', ''); } }
     if (this.over > 0) { this.over -= dt; due.what = this.what; due.place = this.where; due.pan = 0; }
     return due.what ? due : null;

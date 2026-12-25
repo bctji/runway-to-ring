@@ -212,16 +212,23 @@ export class ChainPlayer extends Instruments {
 // What is played for coming nearer (score-near.js): a few notes at a time, and nothing in between.
 export const AFAR = 1.15;      // so much louder than the score, for a cabin at cruise; three quarters of that in the quiet above the air (chosen by what comes of it: README.md)
 export class NearPlayer extends Instruments {
-  constructor(bus) { super(bus, 0.55); this.till = 0; }   // till: until when, by the context's clock, nothing else is begun
+  constructor(bus) { super(bus, 0.55); this.till = 0; this.now = null; this.played = []; }   // till: until when, by the context's clock, nothing else is begun
 
   // Each frame: how much of it there may be, 0..1; and how soon it sinks.
   to(level, tau) { if (Math.abs(level - this.level) > 0.02 || (level === 0 && this.level !== 0)) { this.out.gain.setTargetAtTime(AFAR * level, this.ac.currentTime, level < this.level ? tau : 0.3); this.level = level; } }
 
   play(notes, bright, rest) {
-    const t = this.ac.currentTime + 0.03;
-    for (const n of notes) this[n.voice](t + n.at, n, n.voice === 'glass' ? this.both() : this.all, bright);
+    const t = this.ac.currentTime + 0.03, g = this.ac.createGain(), e = this.ac.createGain();
+    g.connect(this.all); e.connect(g); e.connect(this.echo);
+    for (const n of notes) this[n.voice](t + n.at, n, n.voice === 'glass' ? e : g, bright);
     this.till = t + rest;
+    this.now = g;
+    this.played.push({ g, e, over: t + 26 });            // the longest of them, its fall and its echo
+    while (this.played[0].over < t) { const p = this.played.shift(); p.g.disconnect(); p.e.disconnect(); }
   }
+
+  // Another flight: what rings is let go, and the next need not wait for it.
+  again() { for (const { g, e } of this.played) { g.gain.setTargetAtTime(0, this.ac.currentTime, 0.12); e.gain.setTargetAtTime(0, this.ac.currentTime, 0.12); } this.till = 0; this.now = null; }
 }
 
 // The one that follows the flight and has it played: each frame, whether the score is wanted or not (it keeps its own watch of when
@@ -245,7 +252,7 @@ export class Conductor {
   // wanted: the score; figure: a chain's music, which is the game's and is there unless music has been put off.
   frame(ctx, wanted, figure = wanted) {
     const s = ctx.s, x = this.x, walk = ctx.walk && ctx.walk.v && ctx.walk.v.on ? ctx.walk.v.core : null, core = ctx.core;
-    if (s.t < this.t) { Object.assign(x, { flown: false, way: 0, climbing: false }); this.restAt = this.sankAt = NaN; this.player.again(); this.nearing.again(); }   // a new flight
+    if (s.t < this.t) { Object.assign(x, { flown: false, way: 0, climbing: false }); this.restAt = this.sankAt = NaN; this.player.again(); this.nearing.again(); this.near.again(); }   // a new flight
     const dt = this.t >= 0 ? Math.max(0, s.t - this.t) : 0;
     this.t = s.t;
     const down = s.onGround > 0.5 || (core.deck && core.deck.onDeck > 0.5), held = Boolean(core.dock && core.dock.docked > 0.5), rest = held || (down && !(s.throttle > 0.003) && (s.onGround > 0.5 ? s.tas < 1.5 : true)), lit = s.throttle > 0.02;
@@ -277,7 +284,7 @@ export class Conductor {
     // and when the clock runs; and what would be drowned is left out, as is anything with the drive more than half open, however thick the hull. With the score on there is only what rings, out of the score's own chord, for it has its homes itself
     const space = room(Math.max(loud, 0.5 * s.throttle)), hush = !figure || walk || s.crashed > 0.5 || warned > 0 || now - this.chainAt < 8 || Math.abs(x.wave) < WAVE || (ctx.sound.valley && ctx.sound.valley.closed > 0.5) || !(rate > 0 && rate <= 10);
     if (!this.surveyed && core.m && s.alt < 40e3) { const range = this.mountains.near(core.m, s, 600e3); if (range) { this.surveyed = true; this.nearing.survey(range); } }
-    const due = this.nearing.frame(s, x, dt, ctx.camera && ctx.camera.matrixWorldInverse ? ctx.camera.matrixWorldInverse.elements : null);
+    const due = this.nearing.frame(s, x, dt, ctx.camera && ctx.camera.matrixWorldInverse ? ctx.camera.matrixWorldInverse.elements : null, rate);
     this.near.to(hush ? 0 : space > 0.5 ? 0.75 + 0.25 * Math.min(1, loud / 0.2) : 0.3, warned > 0 ? 0.12 : 0.4);
     if (!due || hush || !(space > 0.5) || now < this.near.till) return;
     const plays = this.player.level > 0.05 && this.player.now, n = due.what === 'mark';
