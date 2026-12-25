@@ -3,7 +3,7 @@
 // the still sea, z aside, to the right of that. Every corner carries its colour, how much of the sky it sees past the boxes, and what it is
 // made of. No three.js here: the tests weigh it. MIT.
 
-export const RIG_OUT = ['along', 'aside', 'above', 'onDeck', 'gone'];
+export const RIG_OUT = ['along', 'aside', 'above', 'onDeck', 'gone', 'aboard', 'coming', 'boat', 'went', 'home'];
 export const RIG = { deck: 40, side: 56, along: -46 };
 export const BOX = { along: 0, aside: 1, long: 2, wide: 3, low: 4, top: 5, kind: 6, fields: 7 };
 export const KIND = { leg: 0, landing: 1, decks: 2, quarters: 3, derrick: 4, crane: 5, flare: 6, left: 7 };
@@ -18,7 +18,7 @@ export function boxesOf(block) {
 }
 
 // what a corner is made of, for the shader
-export const STUFF = { steel: 0, deck: 1, wall: 2, landing: 3, growth: 4, lamp: 5, boat: 6 };
+export const STUFF = { steel: 0, deck: 1, wall: 2, landing: 3, growth: 4, lamp: 5, boat: 6, cloth: 9 };
 const GREY = [0.36, 0.37, 0.37], PALE = [0.56, 0.56, 0.53], DARK = [0.075, 0.08, 0.085], YELLOW = [0.62, 0.40, 0.035], RUST = [0.20, 0.085, 0.04], RED = [0.42, 0.045, 0.03], WHITE = [0.68, 0.68, 0.66], ORANGE = [0.72, 0.17, 0.02], GREEN = [0.055, 0.12, 0.095];
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
@@ -187,13 +187,13 @@ export function platform(boxes, { gone = false, fine = 1 } = {}) {
       S.ink(YELLOW).rail([[b.x0 + 0.1, 44.05, z0], [b.x0 + 0.1, 44.05, z1]], 1);
     }
     for (const [z, s] of [[z0, -1], [z1, 1]]) {
-      S.ink(ORANGE, STUFF.boat);
-      S.tube([b.x0 + 4.4, 38.4, z + s * 2.1], [b.x1 - 4.4, 38.4, z + s * 2.1], 1.45, 1.45, 12);
-      S.tube([b.x1 - 4.4, 38.4, z + s * 2.1], [b.x1 - 2.6, 38.6, z + s * 2.1], 1.45, 0.3, 12, true);
-      S.tube([b.x0 + 4.4, 38.4, z + s * 2.1], [b.x0 + 2.6, 38.6, z + s * 2.1], 1.45, 0.3, 12, true);
-      S.ink(WHITE);
+      S.ink(WHITE);   // the davits; the boats that hang in them are apart, for they go (lifeboat, boatsAt)
       for (const x of [b.x0 + 5, b.x1 - 5]) { S.tube([x, 41.5, z], [x, 41.5, z + s * 2.2], 0.16, 0.16, 5); S.tube([x, 41.5, z + s * 2.2], [x, 39.8, z + s * 2.1], 0.05, 0.05, 3); }
     }
+    // the door they come out of on the landing deck, a light over it, and a grating across to the deck's edge
+    S.ink(YELLOW).box(b.x0 + 1.44, b.x0 + 1.5, 40, 42.5, 4.6, 7.4, 'X');
+    S.ink([0.04, 0.045, 0.05]).box(b.x0 + 1.4, b.x0 + 1.45, 40, 42.3, 4.8, 7.2, 'X');
+    S.ink(GREY, STUFF.deck).box(b.x0 - 1.02, b.x0 + 1.5, 39.86, 39.98, 3.6, 8.4);
     // dishes and a mast on the roof
     S.ink(WHITE);
     for (const [x, z, s] of [[-7, -12, 1.25], [-11, 9, 0.9]]) { S.tube([x, y, z], [x, y + 0.6, z], 0.35, 0.3, 8); for (let k = 0; k < 4; k++) { const a = (k * Math.PI) / 8, c = ((k + 1) * Math.PI) / 8; S.tube([x, y + 0.6 + s * Math.sin(a) * 0.55, z], [x, y + 0.6 + s * Math.sin(c) * 0.55, z], s * 0.62 * Math.cos(a), s * 0.62 * Math.cos(c), 12); } }
@@ -231,6 +231,31 @@ export function platform(boxes, { gone = false, fine = 1 } = {}) {
   S.ink(DARK).tube(b, add(b, [0, 1.5, 0.5]), 0.45, 0.6, 10, true);
   // stairs from the quarters' side down to the decks under the landing deck, outside the legs
   if (fine > 1) for (const s of [-1, 1]) { S.ink(YELLOW); const from = [-19, 40, s * 26.5], to = [-31, 33.6, s * 26.5]; for (const z of [-0.5, 0.5]) S.tube(add(from, [0, -0.6, z]), add(to, [0, 0, z]), 0.09, 0.09, 4); }
+  return S;
+}
+
+/** A lifeboat, its keel's middle at the origin and its bow along x: a closed hull, a cabin to see out of, a rail, a screw. */
+export function lifeboat() {
+  const S = new Shape();
+  S.ink(ORANGE, STUFF.boat);
+  S.tube([-2.6, 1.45, 0], [2.6, 1.45, 0], 1.45, 1.45, 14);
+  S.tube([2.6, 1.45, 0], [4.4, 1.75, 0], 1.45, 0.3, 14, true);
+  S.tube([-2.6, 1.45, 0], [-4.2, 1.6, 0], 1.45, 0.5, 14, true);
+  S.box(-2.4, -0.4, 2.7, 3.35, -0.62, 0.62, 'y');
+  S.ink(DARK).box(-0.41, -0.38, 2.88, 3.2, -0.5, 0.5, 'x');
+  for (const z of [-1, 1]) { S.ink(WHITE); S.tube([-2.4, 2.3, z * 1.22], [2.4, 2.3, z * 1.22], 0.05, 0.05, 4); S.ink(DARK); for (const x of [-1.6, 0, 1.6]) S.box(x - 0.24, x + 0.24, 1.85, 2.1, Math.min(z * 1.36, z * 1.46), Math.max(z * 1.36, z * 1.46), 'y'); }
+  S.ink(DARK).tube([-4.4, 0.7, 0], [-3.9, 0.7, 0], 0.36, 0.36, 8, true);
+  return S;
+}
+/** Where they hang, keel's middle: [along, up, aside], one to each side of the quarters. */
+export const boatsAt = (boxes) => { const b = boxes.find((q) => q.kind === KIND.quarters); return [-1, 1].map((s) => [(b.x0 + b.x1) / 2, 36.95, (s < 0 ? b.z0 + 4.2 : b.z1 - 4.2) + s * 2.1]); };
+/** A ladder from the deck up to a craft's side: its foot and its head, the platform's ways. */
+export function boarding(foot, head) {
+  const S = new Shape(), way = unit([head[0] - foot[0], 0, head[2] - foot[2]]), side = [-way[2] * 0.24, 0, way[0] * 0.24], n = 9;
+  S.ink(YELLOW);
+  for (const k of [-1, 1]) S.tube(add(foot, side.map((v) => v * k)), add(head, side.map((v) => v * k)), 0.035, 0.035, 5);
+  S.ink(PALE);
+  for (let i = 1; i <= n; i++) { const at = foot.map((v, c) => v + ((head[c] - v) * i) / (n + 0.5)); S.tube(add(at, side), add(at, side.map((v) => -v)), 0.022, 0.022, 4); }
   return S;
 }
 

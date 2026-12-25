@@ -141,6 +141,30 @@ const SOLID_GLSL = /* glsl */ `
     return vec3(much * (-sd + 0.5 * much * (-sd * ck - c * skd - cd * sk - s * ckd)), much * (c + 0.5 * much * (c * ck - s * sk)));
   }
 `;
+// The craft's shadow on whatever lies under it, the water or a deck: by its outline from above (craft.js) and its body's round. Wants uSun.
+export const CRAFT_GLSL = /* glsl */ `
+  uniform sampler2D uPlan;       // the craft from above: how far inside its outline, 0.5 at the edge (craft.js)
+  uniform vec4 uCraft;           // the craft's middle from the eye; 1 where its shadow may fall
+  uniform vec3 uCraftX;          // its nose, its back and its right wing
+  uniform vec3 uCraftY;
+  uniform vec3 uCraftZ;
+  // How much of the Sun's light the craft lets by to a place at rel from the eye.
+  float craftClear(vec3 rel) {
+    vec3 o = rel - uCraft.xyz, s = uSun;
+    vec3 l = vec3(dot(o, uCraftX), dot(o, uCraftY), dot(o, uCraftZ)), w = vec3(dot(s, uCraftX), dot(s, uCraftY), dot(s, uCraftZ));
+    float far = length(o), soft = 0.15 + 0.006 * far, shade = 0.0;
+    if (abs(w.y) > 0.03) {   // on its wing's plane
+      vec2 q = (l - w * (l.y / w.y)).xz, t = vec2((q.x - ${f(CRAFT_PLAN.x0)}) / ${f(CRAFT_PLAN.x1 - CRAFT_PLAN.x0)}, q.y / ${f(2 * CRAFT_PLAN.z)} + 0.5);
+      float in_ = (textureLod(uPlan, clamp(t, 0.004, 0.996), 0.0).r - 0.5) * ${f(2 * CRAFT_PLAN.shade)} - length(max(max(-t, t - 1.0), 0.0) * vec2(${f(CRAFT_PLAN.x1 - CRAFT_PLAN.x0)}, ${f(2 * CRAFT_PLAN.z)}));
+      shade = smoothstep(-soft, soft, in_) * step(l.y / w.y, 0.0);
+    }
+    vec3 size = vec3(17.0, 1.7, 1.9), a = l / size, b = w / size;   // and its body, which a low Sun sees from the side
+    float bb = dot(b, b), ab = dot(a, b), miss = sqrt(max(dot(a, a) - ab * ab / bb, 0.0));
+    shade = max(shade, (1.0 - smoothstep(1.0 - soft / 1.7, 1.0 + soft / 1.7, miss)) * step(ab, 0.0));
+    return 1.0 - shade;
+  }
+`;
+export const CRAFT_SHADOW = ['uPlan', 'uCraft', 'uCraftX', 'uCraftY', 'uCraftZ'];   // its uniforms, of the water's
 const SOLID = { n: 256, across: 2.5 };   // the map of them round the eye: texels a side, m a texel; the shortest is 29 m long
 
 const VERTEX = /* glsl */ `
@@ -263,26 +287,7 @@ const FRAGMENT = /* glsl */ `
   uniform vec3 uRigSun;          // toward the Sun in the platform's ways
   uniform vec4 uDish[${DISHES}];
   uniform float uDishTime;
-  uniform sampler2D uPlan;       // the craft from above: how far inside its outline, 0.5 at the edge (craft.js)
-  uniform vec4 uCraft;           // the craft's middle from the eye; 1 where its shadow may fall
-  uniform vec3 uCraftX;          // its nose, its back and its right wing
-  uniform vec3 uCraftY;
-  uniform vec3 uCraftZ;
-  // How much of the Sun's light the craft lets by to a place at rel from the eye.
-  float craftClear(vec3 rel) {
-    vec3 o = rel - uCraft.xyz, s = uSun;
-    vec3 l = vec3(dot(o, uCraftX), dot(o, uCraftY), dot(o, uCraftZ)), w = vec3(dot(s, uCraftX), dot(s, uCraftY), dot(s, uCraftZ));
-    float far = length(o), soft = 0.15 + 0.006 * far, shade = 0.0;
-    if (abs(w.y) > 0.03) {   // on its wing's plane
-      vec2 q = (l - w * (l.y / w.y)).xz, t = vec2((q.x - ${f(CRAFT_PLAN.x0)}) / ${f(CRAFT_PLAN.x1 - CRAFT_PLAN.x0)}, q.y / ${f(2 * CRAFT_PLAN.z)} + 0.5);
-      float in_ = (textureLod(uPlan, clamp(t, 0.004, 0.996), 0.0).r - 0.5) * ${f(2 * CRAFT_PLAN.shade)} - length(max(max(-t, t - 1.0), 0.0) * vec2(${f(CRAFT_PLAN.x1 - CRAFT_PLAN.x0)}, ${f(2 * CRAFT_PLAN.z)}));
-      shade = smoothstep(-soft, soft, in_) * step(l.y / w.y, 0.0);
-    }
-    vec3 size = vec3(17.0, 1.7, 1.9), a = l / size, b = w / size;   // and its body, which a low Sun sees from the side
-    float bb = dot(b, b), ab = dot(a, b), miss = sqrt(max(dot(a, a) - ab * ab / bb, 0.0));
-    shade = max(shade, (1.0 - smoothstep(1.0 - soft / 1.7, 1.0 + soft / 1.7, miss)) * step(ab, 0.0));
-    return 1.0 - shade;
-  }
+  ${CRAFT_GLSL}
   varying vec3 vRel;
   varying vec2 vG;
   varying float vOut;

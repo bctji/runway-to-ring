@@ -10,7 +10,8 @@ Branch `lane/ocean`, begun from `integration/wip` at 5860c07 on 2026-12-24. The 
   deck (40 m up, 56 m square, its middle 46 m to seaward), `OC_RIG_ON_DECK`, `OC_RIG_GONE`. On the page `ctx.sea.letGo(ctx, seconds)`.
 - **Beauty, the water (third handover).** The small waves by a fast Fourier transform on the card (`sea-spectrum.js`, `sea-small.js`), foam on maps that keep their places on the water (`sea-foam.js`), what a craft raises (`sea-blown.js` the sums, `sea-spray.js` the
   puffs, the walls and the great wave's spindrift), its shadow and its jets' dishes in the water's shader. `ctx.sea.skySeen(ctx)`: the box of the picture anything beyond the water shows in, for whoever draws the far scene.
-- **Next:** the shore (60 km along 320°: a long low island, its lighthouse, its harbour), the supply ship, the people (the look lane's kit); then the storm.
+- **The nine** (with the third handover). `core/rig.cpp`, `rigAfterStep`: who is aboard, on the way, by the boat, set down. `web/src/rig-crew.js`: where each is (no three.js); `rig-view.js` draws them with the look lane's figure (`folk-shape.js`), the ladder and the two boats (`uPiece`). For the game: `ctx.sea.r.aboard`, `.coming`, `.boat`, `.went`, `.home`.
+- **Next:** the shore (60 km along 320°: a long low island, its lighthouse, its harbour), the supply ship; then the storm.
 
 ## What was decided, and why
 
@@ -40,6 +41,8 @@ Branch `lane/ocean`, begun from `integration/wip` at 5860c07 on 2026-12-24. The 
 `core/guard.cpp` (`needOf` over water; a level and "water" in `Sky`: nothing is landed on it, the lowest part counts), `core/skyline.*` (`groundHilly`, `groundLevel`; the trough of a wave lies under the sphere), `core/orbit_core.cpp` (`hillAt` for wheels; the wreck),
 `core/skyline.*` again (each town along ways of its own, boxes with an underside: `townAbout` takes a place on the Earth and a time), `core/scene.cpp`, `orbit_scene.h` (the start), `web/src/features.js`, `fd-view.js` (one condition), `scenes-cards.js`, `scenes-art.js`, the Unreal bridge's lists.
 
-`stage` in a shot puts a craft where no flight has brought it (hovering, on its jets, at Mach 1 thirty metres up), and `run` lets the page's sea work for so many seconds before the picture, for spray and foam to have come about: `hover`, `standing`, `mach-side`, `mach-after`, `wave-crest`, `wave-crest-side`, `rig-hit`.
+`stage` in a shot puts a craft where no flight has brought it (hovering, on its jets, at Mach 1 thirty metres up), and `run` lets the page's sea work for so many seconds before the picture, for spray and foam to have come about: `hover`, `standing`, `mach-side`, `mach-after`, `wave-crest`, `wave-crest-side`, `rig-hit`; and `nine`, `nine-run`, `nine-board`, `nine-air`, `boat-falls`, `boat-rides`, `boat-over`.
+
+The page's build tightens the text of the shaders (comments and indentation go): never patch one by replacing a piece of it at run time; the piece is not there. A `#if` is.
 
 Morning is the wave's hour: `?scene=gulf&date=2026-11-12T10:20Z` puts the Sun low behind it. `rig-wave-8`, `rig-wave-20`, `wave-face` in the tool are the pictures to show.

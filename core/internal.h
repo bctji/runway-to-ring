@@ -149,6 +149,7 @@ struct Controls { double pitch, roll, yaw, throttle, tx, ty, tz; int gearDown; d
 #include "fd_state.h"       // oc::FdState: fd.cpp's own
 #include "wind_state.h"     // oc::WindState: wind.cpp's own
 #include "sea_state.h"      // oc::SeaState: sea.cpp's own
+#include "rig_state.h"      // oc::RigState: rig.cpp's own
 #include "ring_air_state.h" // oc::RingAirState: ring_air.cpp's own
 #include "autoland_state.h" // oc::AutolandState: autoland.cpp's own
 #include "tv_state.h"       // oc::TvState: tv.cpp's own
@@ -190,6 +191,7 @@ struct State {
     FdState fd;
     WindState wind;
     SeaState sea;
+    RigState rig;
     RingAirState ringAir;
     AutolandState autoland;
     TvState tv;
