@@ -34,6 +34,7 @@ void read(Snapshot* s) {
     std::memcpy(s->nerveActs, oc_nerve_acts_out(), sizeof s->nerveActs);
     std::memcpy(s->job, oc_job_out(), sizeof s->job);
     std::memcpy(s->jobRows, oc_job_rows_out(), sizeof s->jobRows);
+    std::memcpy(s->rdv, oc_rdv_out(), sizeof s->rdv);
     s->towers = std::min(TOWERS_MOST, oc_towers(&s->tower[0][0], TOWERS_MOST));
     std::memcpy(s->boom, oc_boom_out(), sizeof s->boom);
     std::memcpy(s->ears, oc_boom_ears_out(), sizeof s->ears);
@@ -70,6 +71,7 @@ bool blocksAgree(std::string* why) {
         {"oc_nerve_acts_out", oc_nerve_acts_out_len(), 2 * OC_ACT_COUNT},
         {"oc_job_out", oc_job_out_len(), OC_JOB_OUT_COUNT},
         {"oc_job_rows_out", oc_job_rows_out_len(), OC_JOB_ROWS * 3},
+        {"oc_rdv_out", oc_rdv_out_len(), OC_RDV_COUNT},
         {"oc_boom_out", oc_boom_out_len(), OC_BOOM_COUNT},
         {"oc_boom_ears_out", oc_boom_ears_out_len(), OC_BOOM_EARS * OC_BOOM_EAR_COUNT},
         {"oc_craft_out", oc_craft_out_len(), OC_CRAFT_COUNT},
