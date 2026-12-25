@@ -2458,7 +2458,7 @@ at the page's volume, measured on 25 December:
 
 | s | the craft | what is heard | cockpit | chase view | beside the pad |
 |---|---|---|---|---|---|
-| 0 | 200 m up, 94 m/s | aboard, the structure: the last of the drive's low drone, and already a thread of wind, a thin note at the pitch of its speed, 1.6 kHz. Outside, next to nothing. By the pad, the place: a breeze, leaves, a town far off | −38 | −52 | −40 |
+| 0 | 200 m up, 94 m/s | aboard, the structure: the last of the drive's low drone, and already a thread of wind, a thin note at the pitch of its speed, 1.6 kHz, and another a fifth under it, each coming and going. Outside, next to nothing. By the pad, the place: a breeze, leaves, a town far off | −38 | −52 | −40 |
 | 5 to 20 | 170 to 106 m, 93 to 76 m/s | the drive is shut, and the craft is on its wings: the thread swells to a rush as the air thickens, and the wing, held near its burst, beats on it. Outside, wind | −36 to −34 | −47 to −41 | −45 to −40 |
 | 25 to 40 | 88 to 38 m, 71 to 48 m/s | the rush at its greatest, 68 m up; the thin note falls as the craft slows, 1,200 to 800 Hz; the nose comes up and the beating with it | −34 | −39 to −37 | −44 to −40 |
 | 40 to 55 | 38 to 8 m, down to a walk | the wind goes. The drive, opened up as the wings let go, takes its place, and the deck begins to answer it: notes swept out, sliding upward as the craft comes down | −35 to −29 | −38 to −24 | −40 to −26 |

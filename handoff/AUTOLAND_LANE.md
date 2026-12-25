@@ -208,23 +208,59 @@ stack 64 (see CMakeLists.txt).
 
 ## 4. Where it stands
 
+As of 25 December, on the release line (c1e0b4b8 and the words' commits on it), where the lane's branch, the ring-air's, the
+display's and the sound's are merged, and the law has three mends of that day (`landsFrom` goes over a way until five goes together
+better it by next to nothing; `leftOf` reckons by the way's own figures only once it is settled; the last metre is settle's from when
+it first has the craft until the navigation has it a metre higher again).
+
 | | state |
 |---|---|
-| the way down through the deep air, solved as it is flown: from the hold point, orbit, the port, inside the wheel, over the deck, part way down, out of hand | done, 25 December |
-| the readouts and `oc_autoland_way()`, by the names autoland-display has them; LEARNT_* left out (nothing is learnt) | done; its page to be tried on them |
+| the way down through the deep air, solved as it is flown: from the hold point, orbit, the port, inside the wheel, over the deck, part way down, out of hand | done |
+| the readouts and `oc_autoland_way()`, by the names autoland-display has them; LEARNT_* left out (nothing is learnt) | done; the page is built on them and its tests are green |
 | wave-off by call, the way out, a person's cues, the director's shadow, the carrier's manner, in the deep air | done |
-| `test/test_autoland.cpp`, 37 tests | green natively |
-| mutations: `.lane/autoland/mut_autoland.py` | **the old law's; to be redone for the solved way** |
-| README, INVARIANTS.md (O26 to O29, O39, O40, G50 to G55), RING_AIR_SPEC.md section 4 | **describe the old flight; to be written anew** |
-| merged with origin/integration/wip's latest (531f0b9) and lane/ring-air's (30ad2ab) | **to do** |
-| the whole gate, both builds and the page; the handover report | **to do** |
+| `test/test_autoland.cpp`, 40 tests | green natively, run whole on 25 December |
+| mutations: `.lane/autoland/mut_autoland.py`, 91 | run on 25 December: 71 caught, 20 not (below, and `INVARIANTS.md` G65) |
+| README ("The autoland into the open Ring", "The autoland on the page"), INVARIANTS.md (O26 to O29, O39, O40, G51 to G59, G65), RING_AIR_SPEC.md section 4, the header's words, the provenance row | written anew on 25 December from that run |
+| the WebAssembly build | built; the page's `autoland*`, `tour*`, `scenes`, `challenges` and `sound-listens` test files green on it; the autoland's own 40 tests and `scene.starts_in_balance` as WebAssembly (`ctest --test-dir build-wasm -R`), green on 25 December, 209 s four at a time |
 
-Nominal, from the hold point, any pad: 187 s, 673 kg (with the old law, in the shallow air 213 s and 1,364 kg); from the fix 64 s and 337;
-sink 0.25 m/s, 0.1 m off; at most 1.0 m/s³, 6°/s, 1.05 g, the push within 4° of the seats. The wings have 41 % of the weight at the fix,
-all of it from 3,000 m out to 300, and none over the pad; of the speed they take 71 m/s and the drive 10. What it says at the fix comes true to
-1.7 m and half a second over the whole minute. As onto a carrier 145 s, 659 kg, 1.29 g.
-Draws 1 to 400 and 40001 to 40100 of the pools: 500 of 500; sink 0.46 m/s at most, 755 kg at most. Of 4,210 calls taken from states of every
-kind all land. Thrown at up to 12 m/s and set spinning at 20°/s it is lost only in the last few metres.
+Flown on 25 December (`build/test_autoland`, all of it): from the hold point, to each pad, 189 to 191 s and 670 to 673 kg (with the old
+law, in the shallow air, 213 s and 1,364 kg); the fix at 123 s and 337 kg, so from the fix 66 s and 335 kg; sink 0.25 m/s, 0.08 m off;
+at most 1.01 m/s³, 6.1°/s, 1.05 g, the push within 3.7° of the seats. The wings have 40 % of the weight at the fix, nine tenths of the
+push from 2,990 m out to 313, and none over the pad; of the speed they take 71 m/s and the drive 10. What it says at the fix comes
+true to 2.0 m and half a second over the whole minute. The time and the propellant it says are left: 0.8 s and 3.7 % before the way is
+settled, 0.5 s and 5.2 % after. Taken with as little as it will take, 2,154 kg at the hold point, it lands with 1,522. As onto a
+carrier 147 s, 661 kg, 1.29 g. Draws 1 to 100 and 40,001 to 40,100: 200 of 200; the touch 0.43 m/s at the hardest, 761 kg and 230 s
+at the most. By how the wheel stands when it is asked for, 172 to 212 s and 650 to 711 kg (seven stands).
+A go at the way from the fix costs 0.76 ms natively and 0.87 as WebAssembly; a call joined part way down 21 to 83 and 25 to 94 ms.
+(Of 4,210 calls taken from states of every kind all land, and thrown at up to 12 m/s and set spinning at 20°/s it is lost only in the
+last few metres: the lane's own sweeps of 24 December, kept in no test and not flown again.)
+
+**The mutations.** Each breaks the law one way and names the test that must see it; the runner works on four copies and takes a
+quarter of an hour. Of the 88 the lane listed one no longer stood in the code after the mends (its text is mended), and three were
+added for the mends, all caught. Not caught, 20, and what each would take:
+
+| not caught | named test | what it would take |
+|---|---|---|
+| the drive's share reckoned with the swivel straight down | `the_wings_carry_it` | the bound drawn in: the shares come to the acceleration to 0.23 m/s², flown 0.05, held 0.35 |
+| what the wind does left out of the wings' share | `the_wings_carry_it` | the test's numbers do not move at all: a look at whether the line still does anything |
+| spun, and flown as if it were not | `thrown_about_it_is_steadied` | the bound drawn in: 48 m up and 51 aside, flown 7 and 24, held 60 |
+| falling, and stopped no harder than on any day | `thrown_about_it_is_steadied` | a throw downward, low: none is flown (G55) |
+| a way for a hover that ends still pulling down | `called_off_it_lands_from_the_hover` | the bound drawn in: a jolt of 3.48 m/s³, held 3.5 |
+| at the fix with the cabin still | `scene.starts_in_balance` | a bound on the cabin's turn at the start from below, or on its attitude a second on |
+| the yoke forgotten | `joined_high_it_goes_under_the_yoke` | the call that ended on the yoke while only a price held the way under it (1 of 1,322), kept as a case |
+| the way solved in a frame that does not turn | `flies_the_way_it_solved` | a way flown out by the core's own steps with no solving again, or by equations of the test's own |
+| the wind left out of the way | `a_way_from_wherever_it_is` | the same: the test flies each way out by the model that solved it |
+| yawed at speed, and the nose left where it is | `called_in_the_middle_of_something` | a call with the craft yawed, on its wings: none is made |
+| its way run out above the deck, and no other looked for | `sliding_it_does_not_sit_down` | a craft thrown up in the last second: the pushes of the test are sideways |
+| the way drawn from where it was solved, not from where the craft is | `flies_the_way_it_solved` | the first row of `oc_autoland_way` against the craft's place (the page's test holds it) |
+| nothing beyond the way held to a rate | `comfort` | a jolt's bound on a shove or a windy day; the nominal flight asks for nothing beyond its way |
+| changes of the push for nothing (the way's price) | `comfort` | what a way costs, or a harder day; nominal is as gentle without it |
+| the plan's changes of the push for nothing | `from_all_over_the_wheel` | the same, of the plan |
+| the time to the touch not its own to choose | `a_way_from_wherever_it_is` | what a way costs: all 150 are still found |
+| nothing done about being off the way, but solving again | `monte_carlo_development` | a day on which solving again is not enough: the pool is not one |
+| the last of it held to the pad's very middle | `monte_carlo_development` | the sliding touch it once gave: the pool's drift is 0.10 m/s with it and without |
+| the guess on through the floor | `a_way_from_wherever_it_is` | nothing: the going over mends it (149 of 150) |
+| a guess's gaps taken for closed | `a_way_from_wherever_it_is` | nothing: the same (150 of 150) |
 
 **Contracts changed, to tell the integrating session:** OC_AL_FIX_FAST 94.2 (OC_AL_FIX_SPEED and DECIDE_SPEED are now the schedule's, for a person and the way
 out); OC_AL_WO_PATH, LINE and SPEED are given no more; the readouts from OC_AL_UP_AIR on, OC_AL_SV_*, OC_AL_WAY_*, `oc_autoland_way`, `oc_autoland_way_len`,
@@ -249,15 +285,13 @@ prints what it does at febed09 (20 s): the deck crew's flights to the bit. The m
 
 ## 6. Next, in order
 
-§1b, the deep air: the flight is done and its own tests are green; what is left, in this order:
+The deep air's flight is done, merged, and written up. What is left:
 
-1. Merge origin/integration/wip and origin/lane/ring-air; put right what that turns red; the native suite.
-2. Tell autoland-display (session_01E4nrb9JLqSwN4d6mFhN3Uo) that the readouts are pushed, by its names; try its `web/test/autoland-core.test.mjs`.
-3. The mutations for the solved way; every one caught.
-4. A pool nobody has flown (50001 to 50100), once, on the final law, still air and wind, reported as it comes.
-5. README's section, INVARIANTS.md's rows, RING_AIR_SPEC.md's section 4, the header's words.
-6. The whole gate: native, WebAssembly (the look ahead's stack and time), the page's tests one file at a time. Then the handover report, under 300 words, and stop:
-   the week's allowance has to last the week.
+1. A pool nobody has flown (50001 to 50100), once, on the final law, in still air and in a wind, reported as it comes (G57). The two
+   pools there are fly in still air only; the windy days (`lands_in_a_wind`) fly with nothing wrong.
+2. Tests for the mutations that want one (section 4's table): the yoke, the frame that does not turn and the wind left out of the way
+   are the three that are about what the law promises; four more are bounds to draw in.
+3. The solving's time on a slow machine, in a browser (G59): a call from part way down is one step of up to 94 ms here.
 
 Tools of this lane, in the container's scratch folder only: a flier (`fly`), sweeps of calls from states of every kind (`mid`), throws (`kick1`), the solver from drawn
 places (`rob`). What they found is in the tests; they are not worth keeping.
