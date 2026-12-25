@@ -292,7 +292,7 @@ export const fx = {
     if (this.panel) {   // painted ten times a second for a pilot, twice for whoever looks in from near by, else not at all
       const far = craft.group.position.length();
       this.panel.brake = core.craft.brake;
-      if (inside || far < 60) this.panel.update(ctx.now / 1000, inside ? 0.1 : 0.5, s, { deck, ret, dock: core.dock });
+      if (inside || far < 60) this.panel.update(ctx.now / 1000, inside ? 0.1 : 0.5, s, { deck, ret, dock: core.dock, ground: ctx.groundUnder ? ctx.groundUnder(ctx.P) : 0 });
       craft.uniforms.uPanel.value = this.panel.texture;
     }
     p.haze.update(inside ? [] : jets, s.throttle, dense, t, craft.group);

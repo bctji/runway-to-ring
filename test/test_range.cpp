@@ -16,11 +16,13 @@
 // TEST: what_is_built
 // TEST: under_the_bridge
 // TEST: thrown_about_at_the_bridge
+// TEST: nerve_at_what_is_built
 // TEST: the_wind_among_them
 // TEST: a_flight_there_replays
 
 #include "../core/orbit_core.h"
 #include "../core/orbit_guard.h"
+#include "../core/orbit_nerve.h"
 #include "../core/orbit_range.h"
 #include "../core/orbit_scene.h"
 #include "../core/orbit_tv.h"
@@ -565,6 +567,46 @@ void thrownAboutAtTheBridge() {
     }
 }
 
+// Nerve (orbit_nerve.h) at what is built: under the bridge is an act, called once however many pieces of arch and deck go by overhead, with the air there was
+// over the craft's back; over its deck by a little is a roof, and not under anything; and low over the village's roofs each roof is one.
+void nerveAtWhatIsBuilt() {
+    const auto times = [](int act) { oc::nerveWriteOut(oc::g); return (int)oc_nerve_acts_out()[2 * act]; };   // (flown by stepOnce, which writes no readouts)
+    const auto size = [](int act) { oc::nerveWriteOut(oc::g); return oc_nerve_acts_out()[2 * act + 1]; };
+    const auto others = [&](int but, int and_) { int n = 0; for (int a = 1; a < OC_ACT_COUNT; ++a) if (a != but && a != and_ && a != OC_ACT_BRINK) n += times(a); return n; };
+    for (double over : {60.0, 110.0, 150.0}) {
+        int from = 0;
+        while (way(from)[OC_WAY_ALONG] < 9500) ++from;
+        const double* w = way(from);
+        put(w[0], w[1], w[2] + over, 165, std::atan2(w[OC_WAY_HX], w[OC_WAY_HY]), 0, 0, 9000);
+        oc_guard(1);
+        oc_nerve(OC_NERVE_EARTH);
+        Pilot p;
+        p.over = over;
+        p.speed = 165;
+        p.begin(w[0], w[1]);
+        Tally f;
+        double high = 0;
+        fly(f, 20, [&](double) { p.flies(); const oc::RangeMap m = oc::rangeMap(fixed(oc::g.r, oc::timeOf(oc::g))); if (std::hypot(m.x - 8063, m.y - 5485) < 12) high = oc::localOf(oc::g).alt; });
+        const double air = 575.2 - high - 1.25;   // from the arch's underside at its crown to the craft's back
+        std::printf("  under the bridge %.0f m over the water: UNDER IT %d times, %.0f m of air (%.0f by the arch's own height), nerve so far %.0f; other acts %d; the guard %d times\n", over, times(OC_ACT_UNDER), size(OC_ACT_UNDER), air, oc_nerve_out()[OC_NERVE_SUM] + oc_nerve_out()[OC_NERVE_BANK], others(OC_ACT_UNDER, 0), oc::g.guard.saves);
+        CHECK(times(OC_ACT_UNDER) == 1 && std::fabs(size(OC_ACT_UNDER) - air) < 6 && others(OC_ACT_UNDER, 0) == 0 && oc::g.guard.saves == 0, "%d times, %.1f m against %.1f, %d others", times(OC_ACT_UNDER), size(OC_ACT_UNDER), air, others(OC_ACT_UNDER, 0));
+    }
+    // over its deck by a few metres, straight and level across it where the river goes under
+    put(8063.5 - 500 * 0.6130, 5485.0 - 500 * 0.7901, 584.9 + 14, 165, std::atan2(0.6130, 0.7901), 0, 0, 9000);
+    oc_nerve(OC_NERVE_EARTH);
+    Tally f;
+    fly(f, 6, [](double) { const oc::Local L = oc::localOf(oc::g); oc::hands.pitch = oc::clampd(-0.02 * L.vs, -0.3, 0.3); oc::hands.throttle = 0.5; });
+    std::printf("  over the bridge: OVER A ROOF %d times, %.0f m over it; under it %d times; other acts %d\n", times(OC_ACT_ROOF), size(OC_ACT_ROOF), times(OC_ACT_UNDER), others(OC_ACT_ROOF, 0));
+    CHECK(f.crashed == 0 && times(OC_ACT_ROOF) == 1 && size(OC_ACT_ROOF) > 3 && size(OC_ACT_ROOF) < OC_ACT_SHAVE_M && times(OC_ACT_UNDER) == 0 && others(OC_ACT_ROOF, 0) == 0, "%d roofs, %.1f m, under %d, others %d", times(OC_ACT_ROOF), size(OC_ACT_ROOF), times(OC_ACT_UNDER), others(OC_ACT_ROOF, 0));
+    // and down the village's lane over its first row of roofs: a roof each, none twice, and no town gone through under its roofs
+    put(-3892.4 + 300 * 0.640, 9145.2 + 300 * 0.768, 716.9 + 13, 120, std::atan2(-0.640, -0.768), 0, 0, 9000);
+    oc_nerve(OC_NERVE_EARTH);
+    Tally v;
+    fly(v, 6, [](double) { const oc::Local L = oc::localOf(oc::g); oc::hands.pitch = oc::clampd(-0.02 * L.vs, -0.3, 0.3); oc::hands.throttle = 0.5; });
+    std::printf("  over the village's roofs: OVER A ROOF %d times, %.0f m at the least; under %d, through town %d, other acts %d\n", times(OC_ACT_ROOF), size(OC_ACT_ROOF), times(OC_ACT_UNDER), times(OC_ACT_TOWN), others(OC_ACT_ROOF, OC_ACT_SHADOW));
+    CHECK(v.crashed == 0 && times(OC_ACT_ROOF) >= 3 && times(OC_ACT_ROOF) <= 14 && times(OC_ACT_UNDER) == 0 && times(OC_ACT_TOWN) == 0, "%d roofs of the row's 14, under %d, town %d", times(OC_ACT_ROOF), times(OC_ACT_UNDER), times(OC_ACT_TOWN));
+}
+
 // A wind blows over the ridges and drops behind them; far over them, and beside them on the plain, it is the wind it was.
 void theWindAmongThem() {
     oc_reset(LAT, LON, HDG);
@@ -631,6 +673,7 @@ const Test tests[] = {
     {"what_is_built", whatIsBuilt},
     {"under_the_bridge", underTheBridge},
     {"thrown_about_at_the_bridge", thrownAboutAtTheBridge},
+    {"nerve_at_what_is_built", nerveAtWhatIsBuilt},
     {"the_wind_among_them", theWindAmongThem},
     {"a_flight_there_replays", aFlightThereReplays},
 };

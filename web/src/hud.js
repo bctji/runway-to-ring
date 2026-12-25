@@ -148,7 +148,7 @@ export class Hud {
     }, true);
   }
 
-  // s: readouts; view: { warp (a number, or 'MAX' while skipping), view, hands: the pilot's }; marks: screen
+  // s: readouts; view: { warp (a number, or 'MAX' while skipping), view, hands: the pilot's, ground: m of mountain under the craft, or none }; marks: screen
   // points (null when behind) for velocity and Ring; more: { extra: lines a feature adds, status: a feature's
   // { line, hint } in place of the flight's }
   draw(s, view, marks, now, more = {}) {
@@ -200,12 +200,14 @@ export function few(s, view, extra = []) {
   const brakes = view.hands && view.hands.brake > 0 && s.onGround > 0.5 && Math.round(s.auto) === AUTO.off;
   const vs = Math.round(s.vs), way = vs === 0 ? 'level' : `${vs > 0 ? 'climbing' : 'sinking'} ${Math.abs(vs)} m/s`;
   const lines = [`${mission(s.t)}   TIME ${warp}   VIEW ${view.view}`];
+  // among mountains the height is over what is solid under the craft there, as it is everywhere else (view.ground: that ground over the sphere, m)
+  const over = s.alt - (view.ground > 0 ? view.ground : 0);
   if (s.ringRange < 2e5) {
     const rate = Number(fixed(s.ringRate, 1));
     lines.push(`RING    ${fmtDistance(s.ringRange)}${rate === 0 ? '' : `   ${rate < 0 ? 'closing' : 'opening'} ${Math.abs(rate).toFixed(1)} m/s`}   ${s.g.toFixed(1)} g`);
   } else {
     lines.push(s.alt < 1e5 ? `SPEED   ${s.tas.toFixed(0)} m/s   Mach ${s.mach.toFixed(2)}   ${s.g.toFixed(1)} g` : `SPEED   ${(s.vorb / 1000).toFixed(2)} km/s   ${s.g.toFixed(1)} g`,
-      `HEIGHT  ${fmtDistance(s.alt)}   ${way}`);
+      `HEIGHT  ${fmtDistance(over)}   ${way}`);
     if (s.alt >= 1e5) lines.push(`ORBIT   ${s.apo > 1e9 ? 'none: it would leave the Earth' : s.peri > 1e5 ? `${fmtDistance(s.peri)} to ${fmtDistance(s.apo)} up` : s.vs < 0 ? 'none: on the way down' : `not yet: it would top out at ${fmtDistance(s.apo)}`}`);
   }
   lines.push(`POWER   ${(s.throttle * 100).toFixed(0)}%   propellant ${((s.prop / 30000) * 100).toFixed(0)}%${s.gear > 0.5 ? '   gear DOWN' : ''}${brakes ? '   BRAKES' : ''}`);
