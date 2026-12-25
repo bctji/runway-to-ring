@@ -2634,7 +2634,8 @@ the most half of what the guard allows for between two looks, and no look came t
 those. A split S begun at 250, 400 or 700 m, which needs 1,250, becomes a pull-out that clears the ground by 12 to 21 m; the
 craft is given back within four seconds, and the hands are as free as before.
 
-ATTACKTABLE
+Flown at everything there is with these hands, apart from the tests (dives, held keys, low at Mach 1 to 3, landings, take-offs, towers, rolls between them, a child at the keys): 650 flights, 12.7
+hours, none crashed ("The guard", below).
 
 ### Thrust vectoring
 
