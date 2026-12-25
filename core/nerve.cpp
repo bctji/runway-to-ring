@@ -15,6 +15,7 @@ double out[OC_NERVE_OUT_COUNT], told[2 * OC_ACT_COUNT], last[OC_NERVE_CALLS * OC
 
 // ---- chosen: what runs ---------------------------------------------------------------------------
 const double LOOKS = 60;                 // m: what is further off than this is not looked at
+const double LOOKS_UP = 240;             // m: but for what stands on legs over one out of town: a bridge over a gorge is gone under with that much air over one's back
 const double TOP = 12000;                // m: nor is anything from over this
 const double RUNS = 400;                 // points a second at NEAREST and FAST, upright
 const double NEAREST = 5, FAST = 200;    // m, m/s
@@ -172,6 +173,10 @@ About look(const State& s) {
         p.z = alongTown(a.town, earthFixed(rot(s.q, {0, 0, 1}), t));
         a.by = passing(a.town, p, alongTown(a.town, earthFixed(v, t)), LOOKS, (AT_IT + 0.5) * a.speed);
         if (a.by.gap < a.gap && a.by.gap < LOOKS) { a.gap = a.by.gap; a.way = outOfTown(a.town, a.by.way); }
+        if (a.by.above < 0 && !townHome(a.town)) {
+            const Passing high = passing(a.town, p, alongTown(a.town, earthFixed(v, t)), LOOKS_UP, 0);
+            if (high.above >= 0) { a.by.above = high.above; a.by.under = high.under; }
+        }
         if (a.speed > OC_NERVE_SLOW) a.left = std::fmin(a.left, a.by.ahead / a.speed);
     }
     if (a.gap > LOOKS) a.gap = 999;
