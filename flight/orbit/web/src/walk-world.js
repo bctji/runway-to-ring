@@ -14,7 +14,7 @@ import { EDGE, openSkyWindow, walkLights } from './ground-light.js';
 import { NEAR_TIERS, NearWorld } from './ground-near.js';
 import { LowLand } from './ground-low.js';
 import { OpenSolids } from './ground-solid.js';
-import { DIAL_GLSL, GLASS_WAY, HALL, HALL_GLSL, HALL_PAINT_GLSL, REACH_COLOURS, WELLS, WELL_HALF, hallSkyBoxes } from './walk-hub-plan.js';
+import { DIAL_GLSL, GLASS_WAY, HALL, HALL_GLSL, HALL_PAINT_GLSL, LINING_GLSL, REACH_COLOURS, WELLS, WELL_HALF, hallSkyBoxes } from './walk-hub-plan.js';
 import { HallFolk, furnishHall } from './walk-hub.js';
 import { BULKHEADS, DECK_LEN, DECK_MID, HALF, RF, RIM_R, ROOF_R, SEALED, SECTOR, STREET, WALK_TIERS, fromDeck, outward, spinward } from './walk-math.js';
 
@@ -328,6 +328,7 @@ const BOX_FRAGMENT = /* glsl */ `
   varying vec3 vColour;
   ${HALL_PAINT_GLSL}
   ${DIAL_GLSL}
+  ${LINING_GLSL}
   void main() {
     vec3 n = normalize(vNormal);
     vec3 p = vWorld;
@@ -412,6 +413,10 @@ const BOX_FRAGMENT = /* glsl */ `
       emit += vec3(${REACH_COLOURS[0].map((x) => f(x * 0.45)).join(', ')}) * out_;
     } else if (kind == 6) {         // the lobby's end walls: rings and rays
       albedo = hallWall(p, th, r, emit);
+    } else if (kind == 9) {         // a well's lining: polished, and mirrors what is outside
+      vec3 mirrored;
+      albedo = hallLining(albedo, p, n, mirrored);
+      emit += mirrored;
     } else if (kind == 8) {         // the hall's dial: a screen, its own light
       albedo = vec3(0.01);
       emit = hallDial(p);
@@ -586,7 +591,7 @@ function placeAt(obj, th, r) {
 }
 
 const BLOCK_COLOURS = [[0.50, 0.48, 0.45], [0.58, 0.56, 0.51], [0.46, 0.48, 0.51], [0.62, 0.58, 0.52], [0.54, 0.52, 0.56], [0.42, 0.42, 0.40]];
-const KIND = { plain: 0, block: 1, wall: 2, spoke: 3, lamp: 4, lobbyFloor: 5, lobbyWall: 6, bulkhead: 7, dial: 8 };
+const KIND = { plain: 0, block: 1, wall: 2, spoke: 3, lamp: 4, lobbyFloor: 5, lobbyWall: 6, bulkhead: 7, dial: 8, lining: 9 };
 
 // ---- the band: floor, canal, blocks, walls, roof, sector by sector -------------------------------
 
@@ -962,14 +967,14 @@ function buildWells(m, B) {
     const n = Math.round((s1 - s0) / HALL.pane), across = Math.round((c1 - c0) / HALL.pane);
     for (let i = 0; i < n; i++) {
       const u = i / n, w = (i + 1) / n, a = s0 + (s1 - s0) * u, b = s0 + (s1 - s0) * w, A = S0 + (S1 - S0) * u, Bb = S0 + (S1 - S0) * w, up = B.up((a + b) / 2);
-      m.quad(B.at(a, c0, 0), B.at(b, c0, 0), B.at(Bb, C0, deep), B.at(A, C0, deep), facing([0, -1, 0], HALL.splayC0, up), lining, KIND.plain);
-      m.quad(B.at(a, c1, 0), B.at(b, c1, 0), B.at(Bb, C1, deep), B.at(A, C1, deep), facing([0, 1, 0], HALL.splayC1, up), lining, KIND.plain);
+      m.quad(B.at(a, c0, 0), B.at(b, c0, 0), B.at(Bb, C0, deep), B.at(A, C0, deep), facing([0, -1, 0], HALL.splayC0, up), lining, KIND.lining);
+      m.quad(B.at(a, c1, 0), B.at(b, c1, 0), B.at(Bb, C1, deep), B.at(A, C1, deep), facing([0, 1, 0], HALL.splayC1, up), lining, KIND.lining);
       glass.quad(B.at(a, c0, -0.03), B.at(b, c0, -0.03), B.at(b, c1, -0.03), B.at(a, c1, -0.03), up);
       if (i > 0) bentBox(m, B, a - 0.11, a + 0.11, c0, c1, -0.3, 0, bar, KIND.plain);                      // the frame, across
     }
     const sa = B.spin(s0), sb = B.spin(s1);
-    m.quad(B.at(s0, c0, 0), B.at(s0, c1, 0), B.at(S0, C1, deep), B.at(S0, C0, deep), facing(sa.map((x) => -x), HALL.splayS, B.up(s0)), lining, KIND.plain);
-    m.quad(B.at(s1, c0, 0), B.at(s1, c1, 0), B.at(S1, C1, deep), B.at(S1, C0, deep), facing(sb, HALL.splayS, B.up(s1)), lining, KIND.plain);
+    m.quad(B.at(s0, c0, 0), B.at(s0, c1, 0), B.at(S0, C1, deep), B.at(S0, C0, deep), facing(sa.map((x) => -x), HALL.splayS, B.up(s0)), lining, KIND.lining);
+    m.quad(B.at(s1, c0, 0), B.at(s1, c1, 0), B.at(S1, C1, deep), B.at(S1, C0, deep), facing(sb, HALL.splayS, B.up(s1)), lining, KIND.lining);
     for (let j = 1; j < across; j++) bentBox(m, B, s0, s1, c0 + j * HALL.pane - 0.11, c0 + j * HALL.pane + 0.11, -0.3, 0, bar, KIND.plain, false);
     // a heavier frame in the mouth
     for (let i = 1; i < 4; i++) { const s = S0 + ((S1 - S0) * i) / 4; bentBox(m, B, s - 0.3, s + 0.3, C0, C1, deep, deep + 0.6, bar, KIND.plain); }

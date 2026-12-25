@@ -250,7 +250,7 @@ What the hall behind the hatch promises (README, "The hub's hall"). In `web/test
 - **GHH2.** Nothing added to the hall is solid: a walker goes through the desk, the rails and the people. The core has the drum and the lifts' housings.
 - **GHH3.** Seen from outside, the hub's barrel has no wells in it (`ring.js`, another lane's tonight).
 - **GHH5.** The column shows the weight of standing at that height, ω²r; what the rider feels has the car's own easing and braking in it besides (0.524 g felt where the column says 0.501).
-- **GHH4.** From beside a well at a low angle one sees mostly its lining: the shell is 10 m thick.
+- **GHH4.** From beside a well at a low angle one sees mostly its lining: the shell is 10 m thick, and the mouth cannot be wider (the collar one way, the first hoop the other). The lining is polished and mirrors the Earth and the land by arithmetic (`hallOutside`: the land as its colour and its light, not its streets); that too is by eye.
 
 ### Nerve and the log
 
