@@ -40,7 +40,7 @@ test('all of it is in it, whole, with nothing of this machine\'s', { skip }, (t)
   for (const [n, sum] of sums) assert.equal(sha256(readFileSync(join(box, n))), sum, n);
   for (const n of ['START_HERE.md', 'LICENSE', 'SOURCES.md', 'Craft/spaceplane.glb', 'Craft/spaceplane-clay.glb', 'Craft/spaceplane-clay.obj', 'Craft/spaceplane-hull.obj', 'Craft/rig.json', 'Craft/measures.json', 'Flight/core/orbit_core.cpp', 'Flight/prove.cpp', 'Flight/first-flight.cpp',
     'Unreal/Plugins/Spaceplane/Spaceplane.uplugin', 'Unreal/Plugins/Spaceplane/Shapes/craft.glb', 'Unreal/Plugins/Spaceplane/Content/Python/make_craft.py', 'Proof/fly.cpp', 'Boom/README.md', 'Airport/README.md', 'Airport/kdfw.glb', 'Airport/kdfw-lights.csv', 'Ideas/1-a-fighters-hands.md']) assert.ok(has.includes(n), `${n} is missing`);
-  assert.equal(has.filter((n) => /^Ideas\/\d/.test(n)).length, 9);
+  assert.equal(has.filter((n) => /^Ideas\/\d/.test(n)).length, 10);
   assert.equal(has.filter((n) => /^Proof\/flights\/.*csv$/.test(n)).length, 7);
   tidy(box);
   const words = has.filter((n) => /\.(md|h|cpp|cs|csv|json|uplugin|py|inc)$/.test(n)).map((n) => [n, read(n)]);

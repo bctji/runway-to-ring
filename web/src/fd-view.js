@@ -20,7 +20,7 @@ import { validateAirport } from '../../../web/src/airport-layout.js';
 import KDFW from '../../../web/data/kdfw.json' with { type: 'json' };
 import { AUTO } from './core.js';
 import {
-  FD_MODES, FD_MODE_WORDS, FD_PH, directionAt, fdCues, fdLabel, fdLines, fdShown, fdWanted, fmtBank, fmtHdg, glidePathGates, ilsDeviation, ilsGeometry, ilsShown, stunt, CALM_S } from './fd-hud.js';
+  FD_MODES, FD_MODE_WORDS, FD_PH, SOFT, directionAt, fdCues, fdLabel, fdLines, fdShown, fdWanted, fmtBank, fmtHdg, glidePathGates, ilsDeviation, ilsGeometry, ilsShown, stunt, CALM_S } from './fd-hud.js';
 import { FDO, GOAL, GOAL_SAID, goalLine, nextGoal, phaseLabel, thrusterCue } from './fd-goal.js';
 import { add, cross, scale, three } from './frames.js';
 import { fixed } from './hud.js';
@@ -103,6 +103,12 @@ function drawPfd(g, cx, cy, R, s, cue, ils, opts) {
     g.strokeStyle = 'rgba(0, 0, 0, 0.55)'; g.lineWidth = 6;
     line(g, cx - R * 0.62, cy + cue.pitch, cx + R * 0.62, cy + cue.pitch);
     line(g, cx + cue.lateral, cy - R * 0.62, cx + cue.lateral, cy + R * 0.62);
+    // where the pitch bar is going, while it is not let step: a thin dashed bar, short of the ball's edge
+    if (cue.toPitch !== undefined && Math.abs(cue.toPitch - cue.pitch) > 3) {
+      g.strokeStyle = MAGENTA; g.lineWidth = 1.2; g.setLineDash([3, 4]);
+      line(g, cx - R * 0.4, cy + cue.toPitch, cx + R * 0.4, cy + cue.toPitch);
+      g.setLineDash([]);
+    }
     g.strokeStyle = MAGENTA; g.lineWidth = 3;
     line(g, cx - R * 0.62, cy + cue.pitch, cx + R * 0.62, cy + cue.pitch);
     if (cue.lateralIs === 'heading') g.setLineDash([7, 4]);   // above the air: turn, do not bank
@@ -375,7 +381,9 @@ export const fd = {
       const R = Math.max(62, Math.min(92, Math.min(w, h) * 0.1)), readouts = document.getElementById('readouts')?.getBoundingClientRect();
       const cy = h - R - (ilsSeen ? 70 : 46), clear = !(readouts && readouts.width > 0 && readouts.right + R + 40 > w / 2 - R - 22);
       const cx = clear ? w / 2 : Math.min(w - R - 150, readouts.right + R + 46), phase = Math.round(s.fdPhase);
-      drawPfd(g, cx, cy, R, s, shown ? fdCues(s, R) : null, ilsSeen, { hand: ctx.input.hands.throttle, ilsId: this.geometry.id, air: phase >= FD_PH.coast && phase <= FD_PH.flare });
+      const cues = shown ? fdCues(s, R) : null;
+      if (cues && said) cues.toPitch = -(R * (o.toPitch - s.pitch)) / (Math.abs(o.toPitch - s.pitch) + SOFT.pitch);   // as fdCues scales the bar itself
+      drawPfd(g, cx, cy, R, s, cues, ilsSeen, { hand: ctx.input.hands.throttle, ilsId: this.geometry.id, air: phase >= FD_PH.coast && phase <= FD_PH.flare });
     }
     // in the view: where the director wants the nose, and the nose (near the Ring a hold flies the nose: no mark for it)
     if (shown && !push && ctx.VIEWS[ctx.state.view] !== 'from the Ring') {

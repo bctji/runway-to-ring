@@ -7,7 +7,7 @@ import { AUTO, SAS } from './core.js';
 import { FD_PH, fdLabel } from './fd-hud.js';
 
 // orbit_fd.h's OC_FDO_*, in its order
-export const FDO = ['goal', 'leg', 'no', 'arrived', 'act', 'hand', 'reach', 'marginKg', 'orbitKg', 'instead', 'hold', 'pushX', 'pushY', 'pushZ', 'dvX', 'dvY', 'dvZ', 'closeWant', 'closing', 'toGo',
+export const FDO = ['goal', 'leg', 'no', 'arrived', 'act', 'hand', 'reach', 'marginKg', 'orbitKg', 'instead', 'toPitch', 'toHdg', 'toBank', 'toThrottle', 'yaw', 'hold', 'pushX', 'pushY', 'pushZ', 'dvX', 'dvY', 'dvZ', 'closeWant', 'closing', 'toGo',
   'attRoll', 'attPitch', 'attYaw'];
 
 // OC_FD_GOAL_*, OC_FD_LEG_*, OC_FD_NO_*, OC_FD_ACT_*
@@ -95,9 +95,10 @@ export function goalLine(s, f, touch = false) {
     return { name, next: `${label}: ${push.length ? `push ${push.join(', ')}` : 'hands off'}${closing ? ` · ${closing}` : ''}`, tone: 'cue' };
   }
   const gear = s.fdGear > 0.5 !== s.gear > 0.5 ? ` · gear ${s.fdGear > 0.5 ? 'down' : 'up'}${touch ? '' : ' (G)'}` : '';
+  const rudder = Math.abs(f.yaw) > 0.15 ? ` · rudder ${f.yaw > 0 ? 'right' : 'left'}${touch ? '' : ` (${f.yaw > 0 ? 'E' : 'Q'})`}` : '';
   if (phase === FD_PH.hold) return { name, next: `HOLD: brakes off in ${Math.max(0, s.window).toFixed(0)} s, then chase the bars and the throttle's caret`, tone: 'cue' };
   if (phase === FD_PH.orbit) return { name, next: 'ORBIT: the engine off', tone: 'cue' };
-  return { name, next: `${label}: the nose to the bars, the throttle to its caret (${(s.fdThrottle * 100).toFixed(0)} %)${gear}`, tone: 'cue' };
+  return { name, next: `${label}: the nose to the bars, the throttle to its caret (${(s.fdThrottle * 100).toFixed(0)} %)${gear}${rudder}`, tone: 'cue' };
 }
 
 // The thrusters' cue as the docking reticle draws it, in pixels from its middle for a reticle R to its edge: an arrow

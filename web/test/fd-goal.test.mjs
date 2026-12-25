@@ -40,7 +40,7 @@ test('the key goes round every goal, and each has a name and words', () => {
 });
 
 const flight = (over = {}) => ({ auto: 0, sas: 0, crashed: 0, fdValid: 1, fdPhase: FD_PH.ascent, fdThrottle: 1, fdGear: 0, gear: 0, window: 0, ringRange: 662000, ...over });
-const said = (over = {}) => ({ goal: GOAL.dock, leg: LEG.climb, no: 0, arrived: 0, act: 0, hand: 0, reach: 1, marginKg: 4000, orbitKg: 4388, instead: 0, hold: 0, pushX: 0, pushY: 0, pushZ: 0, dvX: 0, dvY: 0, dvZ: 0, closeWant: 0, closing: 0, toGo: 0, ...over });
+const said = (over = {}) => ({ goal: GOAL.dock, leg: LEG.climb, no: 0, arrived: 0, act: 0, hand: 0, reach: 1, marginKg: 4000, orbitKg: 4388, instead: 0, toPitch: 0, toHdg: 0, toBank: 0, toThrottle: 0, yaw: 0, hold: 0, pushX: 0, pushY: 0, pushZ: 0, dvX: 0, dvY: 0, dvZ: 0, closeWant: 0, closing: 0, toGo: 0, ...over });
 
 test('no goal said, or only flying: no line', () => {
   assert.equal(goalLine(flight(), said({ goal: GOAL.crew })), null);
@@ -53,6 +53,8 @@ test('with a goal said there is always a line: a cue, an act, a wait, or why not
   assert.match(climb.next, /ASCENT.*bars.*caret \(100 %\)/);
   assert.equal(climb.tone, 'cue');
   assert.match(goalLine(flight({ fdGear: 1 }), said()).next, /gear down \(G\)/);
+  assert.match(goalLine(flight({ fdPhase: FD_PH.roll }), said({ yaw: -0.4 })).next, /rudder left \(Q\)/);
+  assert.doesNotMatch(goalLine(flight({ fdPhase: FD_PH.roll }), said({ yaw: 0.1 })).next, /rudder/);
   assert.match(goalLine(flight({ fdValid: 0 }), said({ leg: LEG.rendezvous, no: NO.wayYet })).next, /no way from here yet: the Ring is 662 km off/);
   assert.equal(goalLine(flight({ fdValid: 0 }), said({ leg: LEG.rendezvous, no: NO.wayYet })).tone, 'no');
   assert.match(goalLine(flight({ fdValid: 0 }), said({ goal: GOAL.home, leg: LEG.letGo, no: NO.act, act: ACT.letGo })).next, /let go of the port: P/);
