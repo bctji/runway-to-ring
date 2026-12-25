@@ -34,6 +34,7 @@ import { LEVEL, TO_SHORE, toSite } from './sea-level.js';
 import { tour } from './tour.js';
 import { LADDER } from './walk-hatch.js';
 
+const NOTICE_S = 6;   // s of the flight, from its first picture, for which a wrong address is said
 const CARD_S = 4.2, EXTRAS_S = 15, SETTLE = 1.3;   // s the name stands; until when what one may is told, after which the line is for how to fly; and between the end and what is said of it, to see it happen
 const CSS = `
   #job { position: absolute; left: clamp(20px, 6vw, 110px); bottom: 17vh; max-width: min(560px, 33vw); pointer-events: none; opacity: 0; transition: opacity 0.5s; color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8), 0 0 26px rgba(0, 0, 0, 0.55); }
@@ -125,7 +126,7 @@ export const log = {
     const asked = new URLSearchParams(location.search).get('job');
     if (asked !== null) {
       if (jobOf(asked)) this.start(ctx, asked, { fresh: true });
-      else ctx.say(`No job called ${asked}: there are ${JOBS.map((j) => j.id).join(', ')}`);
+      else this.notice(`No job called ${asked}: there are ${JOBS.map((j) => j.id).join(', ')}`);
     }
   },
 
@@ -158,6 +159,7 @@ export const log = {
     this.early = null;
     this.foot = {};
     this.coming = this.near = this.out = this.back = this.high = 0;
+    this.stood = false;
     this.rock = null;
     this.low = null;
     this.acts = [];
@@ -250,7 +252,16 @@ export const log = {
     hands.yaw = noseHand(this.stand(ctx), hands.yaw, this.foot);
   },
 
+  // Something the address asked for that there is not: said from the first picture on, for six seconds of the flight. Said as the page starts, it was gone before anything was seen
+  // (a word stands three and a half seconds, and the page takes longer to come up), and ?job=milk-run opened the runway without a word.
+  notice(words) { this.unknown = { words, from: null }; },
+
   update(ctx) {
+    if (this.unknown) {
+      const u = this.unknown;
+      u.from ??= ctx.core.s.t;   // by the flight's own time: the first pictures of a page can take seconds each
+      if (ctx.core.s.t - u.from > NOTICE_S) this.unknown = null; else ctx.say(u.words);
+    }
     if (!this.job) return;
     if (fd.mode && fd.mode !== 'off') { this.director = fd.mode; fd.mode = 'off'; }   // kept, and given back at the end
     const naming = ctx.now < this.named + this.naming * 1000;
@@ -335,13 +346,17 @@ export const log = {
     this.lens(ctx);
     return { eye: c.eye, target: c.target, up: c.up };
   },
-  // On the way to a stand over a place, and down onto it, the eye is lifted to where the ring on the ground is seen before the craft (game-reel.js, standEyeOf): only
-  // from the chase, and never against a hand that looks about for itself.
+  // On the way to a stand over a place, down onto it, and while the craft stands there on its wheels, the eye is lifted to where the ring on the ground is seen before
+  // the craft (game-reel.js, standEyeOf): only from the chase, and never against a hand that looks about for itself. On the platform's deck the chase's own eye, behind
+  // the tail of a craft that came in from the shore, is behind the roof of the quarters.
   standEye(ctx, base, { P, up }) {
-    const stand = this.stand(ctx), h = ctx.core.hover, on = Boolean(stand) && stand.is !== 'stops' && ctx.VIEWS[ctx.state.view] === 'chase' && !ctx.input.look.dragging;
+    const stand = this.stand(ctx), h = ctx.core.hover, down = this.stood && h.on > 0.5 && Math.round(h.phase) === HOVER.down;
+    const on = ((Boolean(stand) && stand.is !== 'stops') || down) && !this.result && ctx.VIEWS[ctx.state.view] === 'chase' && !ctx.input.look.dragging;
+    if (stand) this.stood = true;
+    else if (!down) this.stood = false;
     this.high = Math.min(1, Math.max(0, (this.high || 0) + (on ? ctx.dt / STAND_EYE.turns : -ctx.dt / 1.2)));
     if (!(this.high > 0)) return base;
-    if (on) this.spot = [h.spotE, h.spotN, h.spotU];
+    if (on) this.spot = down ? add(P, scale(up, -3)) : [h.spotE, h.spotN, h.spotU];
     return standEyeOf(base, P, up, this.spot || P, this.still ? Number(this.high > 0.5) : eased(this.high));
   },
   waveEye(ctx, base, { P, up }) {

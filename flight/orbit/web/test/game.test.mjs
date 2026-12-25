@@ -202,6 +202,10 @@ test('with all aboard the eye goes round to the wave: shoreward of the craft and
   assert.ok(dot(sub(e.eye, P), level) > 30 * len(level) && dot(sub(e.target, P), level) < -100 * len(level), 'the eye toward the shore, and what it looks at out to sea');
   assert.ok(Math.abs(dot(sub(e.eye, P), up) - WAVE_EYE.over) < 0.05 && len(sub(e.eye, P)) > 45, 'a little over the craft, and outside the deck\'s quarters, which are 26 m to a side');
   assert.ok(seen(e, P).off < 30, `the craft ${seen(e, P).off.toFixed(0)} degrees from the middle of a picture that is 80 wide`);
+  // its look at a craft in the deck's middle goes clear of the quarters, which stand 29 to 43 m shoreward of that middle, 26 m to a side and 10 over the deck: by 8 m at the least
+  const side = [level[1] * up[2] - level[2] * up[1], level[2] * up[0] - level[0] * up[2], level[0] * up[1] - level[1] * up[0]].map((x) => x / len(level)), near = [];
+  for (let k = 0; k <= 1; k += 0.02) { const at = sub(e.eye, P).map((x, i) => x * k), a = dot(at, level) / len(level), b = Math.abs(dot(at, side)); near.push(Math.hypot(a < 29 ? 29 - a : a > 43 ? a - 43 : 0, Math.max(0, b - 26))); }
+  assert.ok(Math.min(...near) > 8, `${Math.min(...near).toFixed(1)} m from the quarters' wall`);
   // the craft 70 m up since, a late lift-off: the eye has stayed 11 m under it, the crest (110 m, 250 m out) stands over the eye, and both are in a picture 50 degrees high
   const high = P.map((x, i) => x + up[i] * 70), under = waveEyeOf(high, up, shore, { climbed: 70 });
   assert.ok(Math.abs(dot(sub(high, under.eye), up) - (WAVE_EYE.under * 70 - WAVE_EYE.over)) < 0.05);

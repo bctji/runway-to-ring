@@ -40,7 +40,7 @@ the deck still 100 degrees off the nose; W held then flies past it at 40 m/s, ne
   the 93 m derrick between the craft and the deck (the stranger's NO NEARER at 92 m). Nothing said which way the deck was. Nothing taught the ring: W let go over the deck stands 200 m past it.
   The guard had no part in it.
 - **Chosen.** The start, the run-in and the hover are as they were. Once the hover holds, the page's foot turns the nose to the deck and keeps it there (`noseHand`: until the pilot's own is on
-  the pedals, or within 120 m); the line names one key at a time by the ring (`standOf`, `STAND_LINES`); the eye goes to a side and up so that the ring is seen (`standEyeOf`). Flying there
+  the pedals, or within 120 m); the line names one key at a time by the ring (`standOf`, `STAND_LINES`); the eye is lifted behind the craft so that the ring is seen before it (from a side it was clearer of the hull, and W went aslant) (`standEyeOf`). Flying there
   is the pilot's, and the marks are what they were.
 - **Tried and dropped.** A start nearer and slower: a new start point in the core, and a hundred seconds of waiting for the wave, whose hour the job's tests hold. A ring before the key showing
   where the stop would end: a twenty-second flight on a copy several times a second. The craft flown over the deck for the pilot: nothing left of the hover to learn. "6 once you are past it",

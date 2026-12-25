@@ -88,7 +88,9 @@ export function aside({ eye, target, up, fov }, aspect, share = 0.3) {
 // The eye that sees the great wave come, while the flight still goes on (game-log.js, with all aboard): so far shoreward of the craft, aside and above it, m; what it
 // looks at, so far out to sea, across the craft's line from the eye, and so much higher than the eye; of what the craft has climbed since, the share the eye stays under it, so that the water stands over the
 // eye while the craft goes up before it; and s to go round to it. Chosen, by looking: straight behind the craft the platform's quarters stood in the way.
-export const WAVE_EYE = { back: 44, aside: 44, over: 10, ahead: 150, across: 20, lift: 14, under: 0.3, turns: 2.4, rises: 3, risen: 0.5 };   // and from 3 s to half a second before the crest it comes up
+// And 44 m shoreward and 44 aside its look at the craft grazed their corner (3 m), and the wall stood in a third of the picture with the craft behind its edge: so further aside and higher,
+// and looking across the wave's way by thirty-six degrees, which shows the crest by its length.
+export const WAVE_EYE = { back: 34, aside: 56, over: 14, ahead: 110, across: 49, lift: 14, under: 0.3, turns: 2.4, rises: 3, risen: 0.5 };   // and from 3 s to half a second before the crest it comes up
 /** That eye: P the craft, up there, shore the level way to the shore, all in the site's axes; climbed: m the craft has risen since the eye went there; rise: 0 to 1, how
     far the eye has come up to the craft again, which it does as the crest arrives, for else that would have it. */
 export function waveEyeOf(P, up, shore, { climbed = 0, rise = 0 } = {}) {
