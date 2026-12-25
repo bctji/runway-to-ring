@@ -79,6 +79,19 @@ export function hoverer(s, H, h, m, { e, n, lever = 0.5, looks = 0.5, lag = 0.4,
   return Math.hypot(e, n);
 }
 
+// One who knows nothing but the line at the top of the screen, and does what it begins with: the key it names held, whole, for as long as the line names it, chosen
+// every `looks` s and done `lag` s after that; hands off where it names none or says so. line: the job's, as the page has it. Tells the hands it then wants, for
+// whoever flies the rest (the hover is asked for by a key that is not held). hover: the hover has the craft.
+export function lineHand(line, s, h, m, { looks = 0.5, lag = 0.4, hover = false } = {}) {
+  m.keys ??= [];
+  while (m.keys.length && m.keys[0].t <= s.t + 1e-6) Object.assign(h, m.keys.shift().h);
+  if (m.looked !== undefined && s.t < m.looked + looks - 1e-6) return null;
+  m.looked = s.t;
+  const want = { pitch: /^W /.test(line) ? -1 : /^S: /.test(line) ? 1 : 0, roll: /^A: /.test(line) ? -1 : /^D: /.test(line) ? 1 : 0, yaw: /: Q turns/.test(line) ? -1 : /: E turns|: Q or E turns/.test(line) ? 1 : 0, ...(hover ? { throttle: /(^|: )− down/.test(line) ? 0 : /(^|: )= up/.test(line) ? 1 : 0.5 } : {}) };   // the hover's lever goes back to its middle when let go; in flight it stays where it is
+  m.keys.push({ t: s.t + lag, h: want });
+  return want;
+}
+
 // A person's hand over the Ring's floor, on the wings against the spin (the air law: the stick turns the nose over the floor, and it stays where it is put):
 // the nose a little under or over where the craft is going, by how far it is from the height wanted and how fast it is leaving it; a lean toward the
 // middle of the band; the power for a speed, or wide open. The stick in quarters (fine: as a practised hand has it, any way between), each look acted on a

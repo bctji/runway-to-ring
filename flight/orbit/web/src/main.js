@@ -500,6 +500,7 @@ async function main() {
       requestAnimationFrame(frame);
       return;
     }
+    for (const f of FEATURES) if (f.steer) f.steer(ctx);   // a feature may have a hand on the controls for a while (game-log.js: the nose turned to a deck)
     core.controls(input.hands);
 
     if (state.skipping) {
