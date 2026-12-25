@@ -24,13 +24,13 @@ Every time the craft passes Mach 1 on its way up, this goes off: seen, heard and
 
 ## The curves
 
-Each is a table: its first line names the columns, its first column is what it goes by. The columns of the cloud and of the shells are said in `timeline.json`, under `columns`. (Unreal's own curve tables want such a table lying on its side, a row for each curve; a dozen lines of any language turn it.)
+Each is a table: its first line names the columns, its first column is what it goes by. The columns of the cloud and of the shells are said in `curves/timeline.json`, under `columns`. (Unreal's own curve tables want such a table lying on its side, a row for each curve; a dozen lines of any language turn it.)
 
 | file | by |
 |---|---|
 @CURVES@
 
-**The camera:** `camera-shake-by-seconds.csv` is the page's own shake for the two blows, as turns and shifts of the eye. The page gives the cockpit all of a blow, the camera behind the craft half, and any other none; and of the shaking before it (`shake-by-buffet.csv`) the cockpit 0.8 and the camera behind all. For somebody who has asked their machine for less motion, the share that `timeline.json` calls `calm_share`.
+**The camera:** `curves/camera-shake-by-seconds.csv` is the page's own shake for the two blows, as turns and shifts of the eye. The page gives the cockpit all of a blow, the camera behind the craft half, and any other none; and of the shaking before it (`curves/shake-by-buffet.csv`) the cockpit 0.8 and the camera behind all. For somebody who has asked their machine for less motion, the share that `curves/timeline.json` calls `calm_share`.
 
 ## The picture
 
