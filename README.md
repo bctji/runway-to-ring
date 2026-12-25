@@ -1891,8 +1891,8 @@ gives its kind (water, wood, town, path, field, house, ...), its name, the groun
 - **The Round Town** stands overhead from the deck, ten kilometres up and beside the hub, a wheel of streets about a round
   basin, by night a wheel of lights.
 - **The rim walls** are cliffs with a town on them. At the foot are three planted terraces on arcades, in the open air, under
-  curtains of leaves, and over them an arcade of gardens to a lit cornice 50 m up, which marks the top of the air. Above it, where
-  there is none, the wall is a giant order: 360 arches round the wheel, 87 m from pier to pier, a degree to each, so that the wall
+  curtains of leaves, and over them an arcade of gardens to a lit cornice 50 m up, where the air is down to half the floor's.
+  Above it, where it thins away, the wall is a giant order: 360 arches round the wheel, 87 m from pier to pier, a degree to each, so that the wall
   is a dial the whole valley can read; every pier has its number on it. The arches are windows right through the wall, crossed by
   galleries of rooms: out of one wall's is the dark, and out of the other's the Earth goes by. One in four is glazed over a garden
   of trees, five floors of it; and since the Sun only ever comes in from the one side, the wall that faces it is planted: climbers in
@@ -1910,6 +1910,17 @@ gives its kind (water, wood, town, path, field, house, ...), its name, the groun
   runs the colour of the reach inside, every tenth degree is numbered 50 m tall, belts of solar cells go the whole way round, since
   every part of the hull passes under the Sun once a turn, and a gallery of windows runs along the keel. Girders that are thinner
   than a pixel are drawn a pixel wide and as much fainter (`web/src/ring-thin.js`), so that they thin out and do not crawl.
+  Along the flight deck, where the walls are thin, the hall that its hangars go back into stands 64 m out from each outer face:
+  a door to each hangar with its number under it, a gallery of windows that are lit whatever the hour, cells on its roof.
+- **The hub** is of a piece with the walls in the open world (`paintHubOpen` in `web/src/ring.js`): the same tall arches, 24 round
+  its barrel, bronze and glass, with galleries of lit rooms across them and something green on every floor; its radiators white
+  tubes with striped tips; and the lifts' tubes 15 m in bore and pale, so that a spoke is seen from the land under it.
+- **A garden behind each house** that has room for one (`web/src/ring-garden-plan.js`: 1,085 of 1,213, as plain numbers; drawn by
+  `web/src/ring-gardens.js`, one shape many times): a hedge round a plot on the side away from the street, laid out in lawn, beds
+  and rows with a path down it, to some a shed, up to 16 m deep, on dry ground, off the ways and in nobody else's. The plan is
+  made by the hand that paints the land (`web/src/hands.js`), and comes with it.
+- **The lakes are water one would swim in**: clear over the shallows, with a bed of banks and holes under it, ripples of four
+  sizes, each drawn only where a pixel can hold it, and a slow swell in which what the far water mirrors wavers.
 - Nothing outside the deck stands more than 25 m over the floor, since the air is ordinary only to 30 m; the open ground is as
   flat as the core's floor (within 0.76 m), so that a craft down on a meadow stands on it, and the hills, to 8.5 m, are under
   the woods.
@@ -1959,6 +1970,7 @@ the eye looks into them. The land takes a second or two to make and is kept when
 | the land's maps, round by across | 4,096 × 128 | 8,192 × 256 | 8,192 × 512 | the same |
 | trees drawn at once, and how far off | 1,100, 620 m | 7,000, 1.3 km | 16,000, 1.9 km | 30,000, 2.6 km |
 | houses, and how far off | 220, 1.2 km | 760, 3 km | all, 6 km | the same |
+| gardens, and how far off | 60, 260 m | 420, 900 m | 900, 1.5 km | the same |
 | trees and houses with shadows of their own | 300 and those to 400 m | 1,600 and to 1.3 km | 4,000 and to 2.5 km | 8,000 and to 2.5 km |
 | steps toward the Sun for the shadows on the land | 1 | 5 | 9 | 9 |
 | samples of the air on each line of sight | 2, at the corners of the land's, the walls' and the deck's pieces | 4 | 7 | 7 |
@@ -1980,6 +1992,23 @@ SwiftShader, so the times compare the two with each other and say nothing of a g
 Over the seven places that is 10 % less time at low, 13 % at medium and 17 % at high: no glass roof is drawn over the whole band any
 more, and the land is three draws. Making the open Ring when the page starts in it, or when the world is changed, takes about
 three seconds of one processor at medium, the plan and its maps two of them.
+
+The gardens, the hall, the hub and the water as they are now came in with the scenery lane's last nine commits (merged
+2026-12-25). Against the page just before that merge, at the same six places (`tools/speed.mjs --time`, 1,280 × 720, the middle
+of nine frames, in software, nothing else running): one draw more and about one triangle in a hundred, and in milliseconds a frame,
+now / before:
+
+| | low | medium | high |
+|---|---|---|---|
+| the open Ring from 25 km | 168 / 170 | 627 / 640 | 779 / 772 |
+| from its hub | 249 / 250 | 930 / 906 | 1,163 / 1,100 |
+| on its floor, on foot | 345 / 332 | 1,302 / 1,261 | 2,274 / 2,250 |
+| in orbit beside it (`?scene=orbit`) | 194 / 190 | 708 / 689 | 894 / 883 |
+| on the way in (`?scene=approach`) | 294 / 283 | 943 / 947 | 1,391 / 1,360 |
+| over the pad (`?scene=hover`) | 430 / 442 | 1,352 / 1,310 | 2,496 / 2,525 |
+
+That is within a twentieth everywhere but from the hub at high, where it is 6 % more; what each of the new things costs by
+itself has not been measured.
 
 **What is not here**: doors that open, people, the craft's lights on the land, rain. The walls and their terraces stop a craft
 where they are drawn (`test_audit`, `walls_are_solid_where_drawn`); what stands on the land does not. The walk at eye level is
