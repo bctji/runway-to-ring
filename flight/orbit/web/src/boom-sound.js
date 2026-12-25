@@ -21,7 +21,7 @@ const DRIVE_AT = 70, DRIVE = 0.13;   // m, and the drive's level there at full t
 // How far off the drive is still heard: its level goes as the distance to this power, for a loudspeaker has not the ear's range (chosen)
 const FAR = 0.55;
 // What a boom and its roll, whose samples peak at 1, are played at into their ceiling.
-const HIT = 1.3, ROLL = 0.42;
+const HIT = 1.3, ROLL = 1.1;
 
 const gainOf = (ac, v = 0) => { const g = ac.createGain(); g.gain.value = v; return g; };
 const filter = (ac, type, hz, q) => { const f = ac.createBiquadFilter(); f.type = type; f.frequency.value = hz; f.Q.value = q; return f; };
@@ -188,6 +188,17 @@ export class BoomSound {
     this.play(ac, this.rollOf(ac, w.dur, this.bright(w.dp)), at + w.dur + 0.05, ROLL * gain, 0, loud);
   }
 
+  // The same, as it is heard on the field while whoever listens here is somewhere else: faint, and as narrow as a radio.
+  fromAfar(ctx, e) {
+    const p = this.engineOf(ctx);
+    if (!p || ctx.state.running > 2) return;
+    const { ac, loud } = p, now = ac.currentTime + 0.05, thin = filter(ac, 'bandpass', 420, 0.5), low = gainOf(ac, 0.20);
+    wire(thin, low, loud);
+    this.play(ac, this.blastOf(ac, 'nose', 0.3), now, 1, 0, thin);
+    this.play(ac, this.blastOf(ac, 'tail', 0.3), now + e.lastDur, 1, 0, thin);
+    this.play(ac, this.rollOf(ac, e.lastDur, 500), now + e.lastDur + 0.05, 0.8, 0, thin);
+  }
+
   // Which side of the picture it comes from, -1 to 1.
   panOf(ctx, azDeg, elDeg) {
     const a = (azDeg * Math.PI) / 180, c = Math.cos((elDeg * Math.PI) / 180), m = ctx.camera && ctx.camera.matrixWorldInverse ? ctx.camera.matrixWorldInverse.elements : null;
@@ -218,7 +229,7 @@ export class BoomSound {
     this.play(ac, w, t - LEAD, HIT * k, pan, loud);
     if (tail) {
       this.play(ac, this.rollOf(ac, 0.12, 900), t + 0.09, ROLL * k, 0, loud);
-      engine.duck?.({ t: now, depth: 16, attack: 0.05, hold: 0.5, release: 2.4 });
+      engine.duck?.({ t: now, depth: 18, attack: 0.05, hold: 2.2, release: 3.6 });   // while it rolls away
     }
   }
 
@@ -230,9 +241,6 @@ export class BoomSound {
     this.play(ac, this.blastOf(ac, h.which === 'tail' ? 'tail' : 'nose', this.hardOf(h.dp)), t - LEAD, HIT * gain, 0, loud);
     // off the ground under it, once, late by the way down and back
     const low = ctx.alt, back = (2 * low) / ctx.core.boom.sound;
-    if (low < 2200 && back > 0.05 && h.which === 'tail') this.play(ac, this.rollOf(ac, 0.12, 900), t + back, (0.8 * ROLL * gain) / (1 + low / 500), 0, loud);
+    if (low < 2200 && back > 0.05 && h.which === 'tail') this.play(ac, this.rollOf(ac, 0.12, 900), t + back, (0.5 * ROLL * gain) / (1 + low / 500), 0, loud);
   }
-
-  // Down through Mach 1: what stood on the craft lets go: one softer blow, and no quiet after it. Up, the two shells have each their own (blow).
-  crossed() {}
 }

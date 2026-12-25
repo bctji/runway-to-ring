@@ -152,7 +152,7 @@ bool fromText(const std::string& text, Tape* t, std::string* why) {
             const std::uint64_t bits = v;
             std::memcpy(&r.what.a[k], &bits, sizeof bits);
         }
-        if (t->rows.empty() && (r.what.call != Call::Start || n != 0)) return spoilt(why, line, "a flight that does not begin with a start");
+        if (t->rows.empty() && ((r.what.call != Call::Start && r.what.call != Call::Begin) || n != 0)) return spoilt(why, line, "a flight that does not begin with a start");
         t->rows.push_back(r);
     }
     if (!ended) return spoilt(why, line, "no end: the file is cut short");

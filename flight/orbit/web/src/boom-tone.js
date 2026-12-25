@@ -11,9 +11,9 @@ import { draw } from './boom-math.js';
 // thud; for a low pass's 2,300 Pa T is 21 microseconds, a whip's crack.
 export const riseOf = (dp) => Math.min(0.004, 0.0479 / Math.max(dp, 1));   // s: T
 
-// How loud a wave of dp pascals is played, 0 to 1 at its peak: the ear's range is not a loudspeaker's, so 35 Pa, from 30 km up,
-// comes at an eighth and 2.4 kPa, from 300 m, at full (chosen; by the root).
-export const peakOf = (dp) => Math.min(1, 0.12 * Math.sqrt(Math.max(0, dp) / 35));
+// How loud a wave of dp pascals is played, 0 to 1 at its peak: the ear's range is not a loudspeaker's, so 9 Pa, from far off to the
+// side, comes at a fifth, 35, from 30 km up, at two sevenths and 2.4 kPa, from 300 m, at full (chosen).
+export const peakOf = (dp) => Math.min(1, (Math.max(0, dp) / 2400) ** 0.3);
 
 // A second-order high- or low-pass over samples, in place (the audio cookbook's biquad, q 0.707).
 export function pass(x, rate, hz, high) {

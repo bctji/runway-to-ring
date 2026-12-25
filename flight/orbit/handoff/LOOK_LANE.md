@@ -13,10 +13,13 @@ Read this, then `git log --oneline -15`, then go on at **Next**. Newest state fi
   the air (`fx.js`), or it would be counted twice.
 - **A camera nobody touches takes the crew's shots** (`crew-shots.js`), by height; a pilot's is the plain one.
 
+- **People are one shape and two ways to draw it.** On the promenade and the flight deck a shader has the walk in closed form (`folk-shape.js`, `POSE`), for a crowd; anywhere
+  else `folk.js` has a skeleton for each, worked out in plain numbers (`folk-pose.js`), for a few who do things. Asked for afresh each frame, so that nothing is kept.
+
 ## How to look
 
 `tools/film.mjs --out <dir> [--before <dir>] [--q medium|ultra] [--jobs 3]`: thirty frames on a sheet, four minutes at medium on four cores.
-`tools/reel.mjs --query scene=runway --from 0 --to 36 --every 2`: the camera as it moves. `web/tools/look.mjs`: the Earth's places.
+`tools/folk.mjs --out <dir>`: people staged in three places. `tools/reel.mjs --query scene=runway --from 0 --to 36 --every 2`: the camera as it moves. `web/tools/look.mjs`: the Earth's places.
 
 ## Files touched outside the lane's own
 

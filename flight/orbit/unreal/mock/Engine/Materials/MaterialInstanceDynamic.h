@@ -14,5 +14,7 @@ class UMaterialInstanceDynamic : public UMaterialInterface
 		return NewObject<UMaterialInstanceDynamic>(InOuter);
 	}
 	void SetVectorParameterValue(FName ParameterName, FLinearColor Value) { Vectors[ParameterName] = Value; }
+	void SetScalarParameterValue(FName ParameterName, float Value) { check(std::isfinite(Value)); Scalars[ParameterName] = Value; }
 	std::map<FName, FLinearColor> Vectors;
+	std::map<FName, float> Scalars;
 };

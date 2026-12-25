@@ -34,6 +34,7 @@
 // TEST: hash_covers_the_boom
 // TEST: heard_the_same_in_any_pieces
 // TEST: the_crews_climb
+// TEST: heard_at_home
 
 #include "../core/orbit_core.h"
 #include "../core/orbit_boom.h"
@@ -156,7 +157,7 @@ void itOnlyLooks() {
         CHECK(oc::boomWatched == before && oc::g.boom.valid == 0, "%lld steps of the copy flown to orbit at the reset were watched", oc::boomWatched - before);
         for (int k = 0; k < 40; ++k) {
             oc_step(250);
-            if (stirred) { oc::g.boom.machLast = k % 2 ? 3 : 0.1; oc::g.boom.crossings = 7 * k; oc::g.boom.crossT = -k; oc::g.boom.ae = 1e3 * k; oc_boom_ear(1 + k % 2, LAT + 0.1 * k, LON + 1, 2); }
+            if (stirred) { oc::g.boom.machLast = k % 2 ? 3 : 0.1; oc::g.boom.crossings = 7 * k; oc::g.boom.crossT = -k; oc::g.boom.ae = 1e3 * k; oc_boom_ear(1 + k % 2, LAT + 0.1 * k, LON + 1, 2); oc_boom_air(2 * k); }
         }
         hash[stirred] = oc_hash();
         std::memcpy(flown[stirred], oc_out(), sizeof flown[stirred]);
@@ -1116,6 +1117,7 @@ void refusedEars() {
     const double nan = std::numeric_limits<double>::quiet_NaN(), inf = std::numeric_limits<double>::infinity();
     oc_boom_ear(-1, 33, -97, 2); oc_boom_ear(OC_BOOM_EARS, 33, -97, 2); oc_boom_ear(1, nan, -97, 2); oc_boom_ear(1, 91, -97, 2); oc_boom_ear(1, 33, inf, 2); oc_boom_ear(1, 33, nan, 2);
     oc_boom_ear(1, 33, -97, -1); oc_boom_ear(1, 33, -97, 10001); oc_boom_ear(1, 33, -97, nan); oc_boom_ear_off(-1); oc_boom_ear_off(OC_BOOM_EARS);
+    oc_boom_air(-1); oc_boom_air(81); oc_boom_air(nan);
     CHECK(oc_boom_hash() == h, "a place that is none was taken");
     oc_boom_ear_off(1);
     CHECK(ear(1, OC_BOOM_EAR_ON) == 0 && oc_boom_hash() != h, "the ear is still there");
@@ -1124,13 +1126,13 @@ void refusedEars() {
 // oc_boom_hash covers every field: each changed alone by the least that changes it changes the hash; and none of them is
 // in the flight's.
 void hashCoversTheBoom() {
-    static_assert(sizeof(oc::BoomArrival) == 72 && sizeof(oc::BoomEar) == 512 && sizeof(oc::BoomState) == 1752, "boom_state.h has changed: list its fields below");
+    static_assert(sizeof(oc::BoomArrival) == 72 && sizeof(oc::BoomEar) == 512 && sizeof(oc::BoomState) == 1760, "boom_state.h has changed: list its fields below");
     oc_reset(LAT, LON, HDG);
     oc_boom_ear(1, 32.7, -95.6, 2);
     oc_boom_ear(2, 32.7, -95.5, 2);
     oc_step(12000);
     oc::BoomState& B = oc::g.boom;
-    std::vector<double*> d = {&B.machLast, &B.veLast, &B.vnLast, &B.vuLast, &B.ae, &B.an, &B.au, &B.crossT, &B.crossAlt, &B.crossTas, &B.crossLat, &B.crossLon, &B.crossTemp, &B.crossSound, &B.crossQbar};
+    std::vector<double*> d = {&B.machLast, &B.veLast, &B.vnLast, &B.vuLast, &B.ae, &B.an, &B.au, &B.crossT, &B.crossAlt, &B.crossTas, &B.crossLat, &B.crossLon, &B.crossTemp, &B.crossSound, &B.crossQbar, &B.west};
     std::vector<int*> n = {&B.valid, &B.air, &B.super, &B.armed, &B.crossings, &B.downs, &B.crossUp};
     for (double& x : B.pass) d.push_back(&x);
     auto wave = [&](oc::BoomArrival& a) { for (double* x : {&a.t, &a.dur, &a.dp, &a.lead, &a.focus, &a.left, &a.az, &a.el}) d.push_back(x); n.push_back(&a.kind); };
@@ -1208,6 +1210,43 @@ void theCrewsClimb() {
     CHECK(short_ == 0 && past == 2, "%g and %g waves", short_, past);
 }
 
+// Coming home the craft is over the runway's horizon in the west-north-west when it goes down through Mach 1, 78 km off. In still air
+// its boom is bent up and away 25 km short of the field; through the west wind of an ordinary autumn day (oc_boom_air) it comes down
+// to it: two shocks a third of a second apart, minutes before the craft is there to be seen. That wind is the listeners' alone.
+void heardAtHome() {
+    const oc::Column still = oc::standardColumn(oc::WindState{}, 0, 0, 0), west = oc::standardColumn(oc::WindState{}, 0, 0, 0, 35);
+    oc::WindState day{};
+    day.strength = 1; day.seed = 7;
+    const oc::Column windy = oc::standardColumn(day, 0, 0, 0), both = oc::standardColumn(day, 0, 0, 0, 35);
+    for (double z = 0; z < 60000; z += 250) {
+        double a, e, n, a1, e1, n1;
+        still.air(still, z, &a, &e, &n);
+        west.air(west, z, &a1, &e1, &n1);
+        const double want = z < 11000 ? std::fmax(35 * z / 11000, 35.0 / 12) : std::fmax(35 * (1 - 0.8 * (z - 11000) / 9000), 7.0);
+        CHECK(e == 0 && n == 0 && a1 == a && n1 == 0 && std::fabs(e1 - want) < 1e-9, "%.0f m up it blows %g east, %g north", z, e1, n1);
+        windy.air(windy, z, &a, &e, &n);
+        both.air(both, z, &a1, &e1, &n1);
+        CHECK(e1 == e && n1 == n, "a day with a wind of its own has the listeners' as well");
+    }
+    oc_reset(LAT, LON, HDG);
+    while (oc_out()[OC_PHASE] != OC_PH_ORBIT) oc_step(50);
+    oc_step(500);
+    oc_auto(OC_AUTO_RETURN);
+    oc_boom_air(35);
+    const double before = ear(0, OC_BOOM_EAR_HEARD);
+    double at = 0, off = 0, high = 0, mach = 0;
+    while (oc_return_out()[OC_RET_PHASE] < OC_RET_PH_STOPPED && !oc_out()[OC_CRASHED] && oc_out()[OC_T] < 12000) {
+        oc_step(25);
+        if (at == 0 && ear(0, OC_BOOM_EAR_HEARD) > before) { at = ear(0, OC_BOOM_EAR_LAST_T); off = std::hypot(oc_out()[OC_SITE_E], oc_out()[OC_SITE_N]); high = oc_out()[OC_ALT]; mach = boom(OC_BOOM_MACH); }
+    }
+    std::printf("  heard at the runway %.0f s before the craft stands still on it, %.1f Pa, %.3f s from shock to shock, from %.0f degrees; the craft was %.0f km off and %.1f km up, at Mach %.2f\n",
+                oc_out()[OC_T] - at, ear(0, OC_BOOM_EAR_LAST_DP), ear(0, OC_BOOM_EAR_LAST_DUR), ear(0, OC_BOOM_EAR_LAST_AZ_DEG), off / 1000, high / 1000, mach);
+    CHECK(oc_out()[OC_CRASHED] == 0 && ear(0, OC_BOOM_EAR_HEARD) == before + 1 && ear(0, OC_BOOM_EAR_LAST_KIND) == OC_BOOM_KIND_N, "%g waves", ear(0, OC_BOOM_EAR_HEARD) - before);
+    CHECK(ear(0, OC_BOOM_EAR_LAST_DP) > 5 && ear(0, OC_BOOM_EAR_LAST_DP) < 20 && ear(0, OC_BOOM_EAR_LAST_DUR) > 0.25 && ear(0, OC_BOOM_EAR_LAST_DUR) < 0.4, "%g Pa, %g s", ear(0, OC_BOOM_EAR_LAST_DP), ear(0, OC_BOOM_EAR_LAST_DUR));
+    CHECK(oc_out()[OC_T] - at > 300 && off > 20000 && mach < 1, "%.0f s before, %.0f m off", oc_out()[OC_T] - at, off);
+    CHECK(ear(0, OC_BOOM_EAR_LAST_AZ_DEG) > 280 && ear(0, OC_BOOM_EAR_LAST_AZ_DEG) < 320, "from %g degrees", ear(0, OC_BOOM_EAR_LAST_AZ_DEG));
+}
+
 struct Test { const char* name; void (*fn)(); };
 const Test tests[] = {
     {"mach_one_is_the_airs", machOneIsTheAirs},
@@ -1240,6 +1279,7 @@ const Test tests[] = {
     {"hash_covers_the_boom", hashCoversTheBoom},
     {"heard_the_same_in_any_pieces", heardTheSameInAnyPieces},
     {"the_crews_climb", theCrewsClimb},
+    {"heard_at_home", heardAtHome},
 };
 
 }   // namespace

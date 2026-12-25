@@ -238,7 +238,7 @@ async function main() {
   // Each frame's time to the governor; what it changes, done. Frames skipped ahead are the core's, and
   // count for nothing.
   function govern(dtMs) {
-    const g = governor.frame(dtMs, { count: !state.skipping, gpuMs: gpuTime.read() });
+    const g = governor.frame(dtMs, { count: !state.skipping && !FEATURES.some((f) => f.busy && f.busy(ctx)), gpuMs: gpuTime.read() });
     if (!g) return;
     if (g.tier) {
       setQuality(g.tier, 'auto', `${quality.why}; ${g.why}`);
