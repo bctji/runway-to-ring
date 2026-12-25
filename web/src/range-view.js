@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { three } from './frames.js';
 import { FINE, RANGE, SQUARES, WIDE, choose } from './range-land.js';
+import { STREAM, streamOf } from './range-stream.js';
 import { RangeLight } from './range-light.js';
 import { RangeBuilt } from './range-built.js';
 import { RangeCloud } from './range-cloud.js';
@@ -128,6 +129,8 @@ export class RangeView {
     if (!land.slopes) land.slopes = yield* leansOf(land);
     if (!land.face && quality !== 'low') land.face = yield* rockFaceBy(FACE.side);
     yield;
+    if (!land.stream) land.stream = streamOf(land.way);
+    yield;
     return new RangeView(land, uniforms, quality);
   }
 
@@ -146,13 +149,15 @@ export class RangeView {
     this.nets = [new Net('net', RANGE.net, (i, j) => land.tile(i, j)), new Net('wide', RANGE.wide, (i, j) => land.tileWide(i, j), false)];
     const side = land.face ? FACE.side : 1, face = new THREE.DataTexture(land.face || new Uint8Array([128, 128, 128, 255]), side, side, THREE.RGBAFormat, THREE.UnsignedByteType);
     Object.assign(face, { name: 'orbit.range.face', wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: 1, needsUpdate: true });
-    this.textures = { table, mapped, face };
+    const stream = new THREE.DataTexture(land.stream, STREAM.side, STREAM.side, THREE.RGBAFormat, THREE.UnsignedByteType);
+    Object.assign(stream, { name: 'orbit.range.stream', minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, needsUpdate: true });
+    this.textures = { table, mapped, face, stream };
     this.light = new RangeLight(table, this.tier.side);
     this.relief = new RangeRelief(table, mapped, uniforms, this.tier.relief, this.tier.slant, RangeBuilt.kept(land));
     this.shared = {
       ...uniforms, uTable: { value: table }, uSlopes: { value: mapped }, uWindow: { value: this.nets[0].corners }, uFine: { value: this.nets[0].slopes }, uWider: { value: this.nets[1].corners }, uFiner: { value: this.nets[1].slopes },
       uEyeAt: { value: new THREE.Vector2() }, uEyeOff: { value: new THREE.Vector2() }, uEyeH: { value: 0 }, uAxes: { value: new THREE.Matrix3() },
-      uNear: { value: 2 }, uFade: { value: new THREE.Vector4(...FADE) }, uClock: { value: 0 }, uFace: { value: face }, uLane: { value: new THREE.Vector4(-4037.3, 8999.4, -0.6496, -0.7603) }, uMist: { value: new THREE.Vector3(4.2e-5, 300, 260) },
+      uNear: { value: 2 }, uFade: { value: new THREE.Vector4(...FADE) }, uClock: { value: 0 }, uFace: { value: face }, uStream: { value: stream }, uLane: { value: new THREE.Vector4(-4037.3, 8999.4, -0.6496, -0.7603) }, uMist: { value: new THREE.Vector3(4.2e-5, 300, 260) },
       uCraftAt: { value: new THREE.Vector3() }, uCraftAxes: { value: new THREE.Matrix3() }, uPlan: { value: null }, uCraftOn: { value: 0 }, ...this.light.reads, ...this.relief.reads,
     };
     this.far = new THREE.Scene();
