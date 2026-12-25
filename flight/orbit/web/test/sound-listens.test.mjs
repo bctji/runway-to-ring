@@ -97,7 +97,8 @@ test('down to the open Ring by the autoland, from the pilot\'s seat: the structu
   }
   const { structure, thread, rush, plume, deck } = when, told = JSON.stringify(when, (k, v) => (typeof v === 'number' ? Math.round(v) : v));
   assert.ok(structure.t <= thread.t && thread.t < rush.t && rush.t < plume.t && plume.t < deck.t, told);
-  assert.ok(deck.t - structure.t > 50, `all in ${(deck.t - structure.t).toFixed(0)} s: ${told}`);
+  // (64 s from the fix to the pad, as the way down is solved now; while it took 87 the deck answered after 60 of them, and this said 50)
+  assert.ok(deck.t - structure.t > 40 && L.core.s.t - structure.t > 60, `all in ${(deck.t - structure.t).toFixed(0)} s, down in ${(L.core.s.t - structure.t).toFixed(0)}: ${told}`);
   assert.ok(rush.h > 80 && mostAt > 40 && mostAt < 110 && L.ctx.sound.targets.wind < 0.03 * most, `the rush is greatest ${mostAt.toFixed(0)} m up, and over by the touch`);
 });
 
