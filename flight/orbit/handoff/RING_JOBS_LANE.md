@@ -90,6 +90,20 @@ three marks (`web/test/game.test.mjs`), a person's hand for each in `web/test/pl
 `game.test.mjs`, The Milk Run (the Range's); `boom-page.test.mjs`, "a second passage…" (0.215 s between the nose's blow and the tail's); native
 `unreal.package`.
 
+## Done, half done, next (on the line d9e5ac50)
+
+Done: both jobs, the ghost, the landing lamps' pool, nerve about the Ring, the boom in the wheel; on a phone, with the line's `thumb`; Once Round
+lost when nothing is flown and lost out of the wheel (`OC_ASK_INSIDE`); Night Shift's line by how far the hold takes to stop, and its word
+for down beside the pad; the darker land, the first lap's word, the name card's shade.
+
+Half done: the floor's card on the free-flight menu. It stands whole in `OFF_MENU` (`scenes-cards.js`, "Over the floor") and its picture in
+`scenes-art.js`. The menu is twelve: `KEYS = '1234567890-='` in `scenes.js`, two rows of six by its media queries, and `scenes.test.mjs`
+asks `CARDS.length <= 12`. A thirteenth wants: seen without scrolling at 1280 x 720 and 1366 x 641 (by the cards' height or their pictures',
+not a scroll), every card keeping its key, its own the key left of 1 if the menu leaves it free; then the test holds thirteen; and a look on a phone.
+
+Not kept: the one condition in `fd-view.js` (no flight director by hand in the Ring's open air). It went when the lane moved onto this line;
+the director's lane has the question.
+
 ## What is next
 
 - Nerve about what stands on the floor (GJ4): the land's plan is the page's, and would have to be the core's first.
