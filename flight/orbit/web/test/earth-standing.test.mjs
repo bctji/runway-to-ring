@@ -37,6 +37,9 @@ test('houses stand in rows that do not run into each other, and are the same twi
   const near = all.map((a) => Math.min(...all.filter((b) => b !== a).map((b) => Math.hypot(a.x - b.x, a.y - b.y))));
   assert.ok(near.filter((d) => d < 13).length < 0.02 * all.length, `${near.filter((d) => d < 13).length} of ${all.length} within 13 m of the next`);
   for (const b of all) assert.ok(b.x > t.i * HALF && b.x < (t.i + 1) * HALF && b.y > t.j * HALF && b.y < (t.j + 1) * HALF && !place.taken(b.x, b.y, 10));
+  // a person's size: eaves a floor up on most, two floors on the rest, and none the 4.8 m of a toy's
+  const low = all.filter((b) => b.h === 3.1).length, two = all.filter((b) => b.h === 5.8).length;
+  assert.ok(low + two === all.length && low > 0.55 * all.length && two > 0.15 * all.length, `${low} of one floor and ${two} of two in ${all.length}`);
 });
 
 test('the copses keep 240 m from every runway\'s line, and stand along the fence', { skip: why }, () => {
@@ -54,4 +57,42 @@ test('a noise block made smaller keeps its mean, as the graphics card\'s own doe
   assert.equal(small.n, 16);
   assert.equal(small.grain.length, 16 ** 3 * 4);
   assert.ok(Math.abs(mean(small.grain) - mean(blocks.grain)) < 0.3);
+});
+
+// Dallas stands 25.9 km from the runway. The houses were kept to 22 km from the start, so on the first job's way they stood 5 km
+// short of the towers and were gone at 3: what stands round a low eye goes with it.
+const LON = -97.02600098, DALLAS = [21160, -14920];
+test('houses and sheds stand round a low eye all the way to Dallas and past it, and none on a downtown\'s own streets', { skip: why }, async () => {
+  const { DOWNTOWNS } = await import('../src/earth-lights.js');
+  const st = new S.Standing({}, [LAT, LON]), unit = DALLAS.map((v) => v / Math.hypot(...DALLAS));
+  st.set(blocks, 0.6, 1900);
+  const counts = {};
+  for (const km of [5, 3, 1, -2.5]) {
+    st.update(DALLAS[0] - unit[0] * km * 1000, DALLAS[1] - unit[1] * km * 1000, 150);
+    const homes = st.group.children.find((c) => c.name === 'homes'), trees = st.group.children.find((c) => c.name === 'trees');
+    assert.ok(st.group.visible && homes.visible && trees.visible, `${km} km from Dallas the houses are drawn`);
+    counts[km] = homes.userData.count;
+    assert.ok(homes.userData.count > 1500 && trees.userData.count > 300, `${km} km from Dallas: ${homes.userData.count} houses and sheds, ${trees.userData.count} trees`);
+  }
+  // high up they are not asked for, and far beyond the towns' outlines neither
+  st.update(DALLAS[0], DALLAS[1], 1600);
+  assert.ok(!st.group.children.find((c) => c.name === 'homes').visible);
+  // the downtowns' discs are bare of them, and the ground just outside is not
+  const here = S.placeOf(LAT, LON), soft = S.smaller(blocks, 16), softer = S.smaller(blocks, 16);
+  for (const d of DOWNTOWNS) {
+    const mid = [(d.lon - LON) * 111195 * Math.cos(LAT * Math.PI / 180), (d.lat - LAT) * 111195], I = Math.floor(mid[0] / HALF), J = Math.floor(mid[1] / HALF);
+    let inside = 0, outside = 0;
+    for (let i = I - 3; i <= I + 3; i++) for (let j = J - 3; j <= J + 3; j++) {
+      const t = S.tractAt(here, i, j);
+      const all = [...(t.kind === 'homes' ? S.homesOf(here, t, softer) : []), ...(t.kind === 'works' ? S.shedsOf(here, t) : []), ...(t.kind === 'homes' || t.kind === 'open' ? S.treesOf(here, t, blocks, soft, 300) : [])];
+      for (const b of all) if (Math.hypot(b.x - mid[0], b.y - mid[1]) < d.wide + 260) inside++; else outside++;
+    }
+    assert.equal(inside, 0, `${d.name}: ${inside} things on its streets`);
+    assert.ok(outside > 500, `${d.name}: ${outside} things round it`);
+  }
+  // a tract of works past the belt has its sheds with the houses
+  let sheds = 0;
+  for (let i = 20; i < 30; i++) for (let j = -22; j < -12; j++) if (S.tractAt(here, i, j).kind === 'works') sheds += st.tract(i, j).sheds.n;
+  assert.ok(sheds > 20, `${sheds} sheds in the tracts of works near Dallas`);
+  assert.equal(st.tract(0, 4).sheds.n, 0, 'and none twice within the belt');
 });
