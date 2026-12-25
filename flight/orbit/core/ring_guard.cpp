@@ -833,6 +833,7 @@ void ringGuardPilot(State& s, const Local& L, double* throttle) {
     // begins from there. (Eleven of 130 flights by hands that called crews at random ended in a wreck, each under a crew that had been
     // handed a craft that tumbled or fell.)
     if (s.autoMode == OC_AUTO_OFF) k.minds = 1;
+    else if (!k.minds) k.minds = 2;   // a crew on its own flight has had the craft from its first step, and is watched (guard_crew.cpp)
     bool waits = s.autoMode != OC_AUTO_OFF && !ends && k.minds == 1;
     if (waits && !k.flying) waits = !crewClears(s);
     else if (waits && (s.n - k.since) % CREW_AGAIN == CREW_AGAIN - 1) {
@@ -848,11 +849,11 @@ void ringGuardPilot(State& s, const Local& L, double* throttle) {
             waits = false;
         }
     }
-    const bool called = s.autoMode != OC_AUTO_OFF;
-    k.silent = ends ? OC_GUARD_NO_WRECK : called && !waits ? OC_GUARD_NO_CREW : OC_GUARD_NO_NONE;
-    if (k.silent) {
+    const bool called = s.autoMode != OC_AUTO_OFF, handed = called && !waits && k.minds == 1;   // handed: a crew that was called has the craft from this step
+    k.silent = ends ? OC_GUARD_NO_WRECK : OC_GUARD_NO_NONE;
+    if (ends || handed) {
         if (k.flying) handBack(s, L);
-        k.minds = 0;
+        k.minds = handed ? 2 : 0;
         k.next = 0;
         if (called && s.tv.flying) { if (tvBack(s, L, throttle)) return; takesUpAfresh(s, L); }
         whoFlies(s, L, throttle);
@@ -879,6 +880,13 @@ void ringGuardPilot(State& s, const Local& L, double* throttle) {
     const Over o = overOf(then.r, then.v, f);
     if (!waits && findWay(then, true, bareOf(was), false, TRIES, &r.looked, &w, &l) && !dry(then, o)) {
         k.next = s.n + 1 + leftAlone(then, o, w, l);
+        // Near something every step of the hands is looked at. A crew's own flight is known: once a second it is flown ahead on a copy to where a way
+        // out still serves, ten seconds at the most, and if it comes there unwrecked the steps between need no look. (Looked at step by step, the
+        // autoland in a wind cost five times what it does alone.)
+        if (called && k.next == s.n + 1 && s.n % GUARD_CREW_EVERY == 0) {
+            const int through = guardCrewThrough(was, 10 * GUARD_CREW_EVERY);
+            if (through > 1) k.next = s.n + through;
+        }
         // how much there is to spare, and how fast it goes, for the page's marks: smoothed over a third of a second
         const double spare = w.kind == DRIFT ? 999 : std::fmin(l.room < WIDE - 1 ? l.room : 999, l.low < 999 ? l.low - FLOOR_M : 999), time = (then.n - r.at) * OC_DT;
         const bool goes = r.at > 0 && time < 1 && spare < 998 && r.spare < 998;
@@ -892,6 +900,12 @@ void ringGuardPilot(State& s, const Local& L, double* throttle) {
         r.lasts = l.steps;
         r.at = then.n;
         return;
+    }
+    // A crew's step that leads where no way out is left stands all the same if its own flight from here, flown on a copy, comes through: its
+    // landing, its docking, its burn down through the gap. Then it is not asked again before the step that flight was seen through to.
+    if (!waits && called) {
+        const int through = guardCrewThrough(was);
+        if (through > 0) { k.next = s.n + through; return; }
     }
     // That step is the one too many. The recovery from here, found a step ago, instead.
     s = was;
@@ -910,6 +924,7 @@ void ringGuardPilot(State& s, const Local& L, double* throttle) {
     k.since = s.n;
     k.load = 0;
     r.askew = 1;
+    if (called) k.minds = 1;   // a crew it takes the craft from waits as one called in trouble does, and begins again from where the craft is in order
     flyOn(s, L, throttle);
 }
 
