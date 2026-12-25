@@ -117,14 +117,15 @@ export function gotWords(q, got, ret = null) {
 }
 
 // The line to fly by now: what comes next, how many of its kind are left, and the time where it runs out; and with all of it done, that it is. people: the job's, as they run; coming: the platform's
-// are, so long; eta: s until the great wave is there; hover: the hover holds the craft, or has set it down, and a thing to do that has a line for that has that one.
-export function lineOf(job, j, rows, { people = peopleOf(job), coming = 0, eta = 0, hover = false } = {}) {
+// are, so long; eta: s until the great wave is there; hover: the hover holds the craft, or has set it down, and a thing to do that has a line for that has that one;
+// behind: and the place to go to is behind it.
+export function lineOf(job, j, rows, { people = peopleOf(job), coming = 0, eta = 0, hover = false, behind = false } = {}) {
   const next = Math.round(j.next);
   if (j.settled > 0) return `That is the job, in ${clock(j.t)}. Finish what you are at`;
   if (!(next > 0)) return '';
   const q = job.asks[next - 1], stage = job.asks.map((x, i) => [x, i]).filter(([x]) => x.must === q.must);
   const left = stage.filter(([, i]) => Math.round(rows[`stands${i}`]) === 0).length, limit = job.asks.find((x) => x.keep && x.ask === 'time' && !(x.until <= j.stage));
-  const held = q.ask === 'hold' ? rows[`got${next - 1}`] : 0, words = [(held > 0 || coming > 0) && q.doing ? q.doing : hover && q.hover ? q.hover : q.line];
+  const held = q.ask === 'hold' ? rows[`got${next - 1}`] : 0, words = [(held > 0 || coming > 0) && q.doing ? q.doing : behind && q.mark ? `${q.mark[0].toUpperCase()}${q.mark.slice(1)} is behind you: Q or E turns the nose` : hover && q.hover ? q.hover : q.line];
   if (stage.length > 1) words.push(`${stage.length - left} of ${stage.length}`);
   if (held > 0) words.push(people ? `${people.aboard(held)} of ${job.people.many} aboard` : `${Math.ceil(q.secs - held)} s more`);
   if (q.ask === 'aboard' && (coming > 0 || rows[`got${next - 1}`] > 0)) words.push(`${Math.round(rows[`got${next - 1}`])} of ${q.many} aboard`);

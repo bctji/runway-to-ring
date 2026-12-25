@@ -178,17 +178,30 @@ test('what is seen again: the acts that were worth most, apart from each other, 
   assert.deepEqual(reelOf(clip, acts, 50, { kind: 'runway', t: 40 }).map((s) => s.cam), ['verge', 'wheels', 'behind']);
 });
 
-test('with all aboard the eye goes round to the wave: shoreward of the craft, looking out to sea over it, the craft low in the picture and the crest\'s height in it', () => {
-  const P = [243190, -455519, -20874], up = [0.0381, -0.0714, 0.9967], shore = [-0.62, 0.78, 0.08], e = waveEyeOf(P, up, shore), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], sub = (a, b) => a.map((x, i) => x - b[i]), len = (a) => Math.hypot(...a);
-  const level = sub(shore, up.map((x) => x * dot(shore, up))), toCraft = sub(P, e.eye), looks = sub(e.target, e.eye);
-  assert.ok(dot(sub(e.eye, P), level) > 50 && dot(sub(e.target, P), level) < -200, 'the eye toward the shore, and what it looks at out to sea');
-  assert.ok(dot(sub(e.eye, P), up) > 5 && dot(sub(e.eye, P), up) < 20, 'a little over the craft, so that the deck does not hide the water');
-  const off = Math.acos(dot(toCraft, looks) / (len(toCraft) * len(looks))) * 180 / Math.PI, below = dot(toCraft, up) / len(toCraft) - dot(looks, up) / len(looks);
-  assert.ok(off > 8 && off < 30 && below < 0, `the craft ${off.toFixed(0)} degrees from the middle of the picture, and under it`);
-  // a crest 110 m high, 600 m out, is in a picture 50 degrees high
-  const crest = sub(sub(P, level.map((x) => x * 600 / len(level))).map((x, i) => x + up[i] * 70), e.eye), high = Math.asin(dot(crest, up) / len(crest)) - Math.asin(dot(looks, up) / len(looks));
-  assert.ok(Math.abs(high) < 20 * Math.PI / 180, `${(high * 180 / Math.PI).toFixed(0)} degrees over the middle`);
-  assert.ok(WAVE_EYE.turns > 1 && WAVE_EYE.turns < 4);
+test('with all aboard the eye goes round to the wave: shoreward of the craft and aside, looking out to sea, the craft in the picture; and under the craft as that climbs, until the crest is there', () => {
+  const P = [243190, -455519, -20874], up = [0.0381, -0.0714, 0.9967], shore = [-0.62, 0.78, 0.08], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], sub = (a, b) => a.map((x, i) => x - b[i]), len = (a) => Math.hypot(...a);
+  const level = sub(shore, up.map((x) => x * dot(shore, up))), deg = 180 / Math.PI;
+  const seen = (e, at) => { const to = sub(at, e.eye), looks = sub(e.target, e.eye); return { off: Math.acos(dot(to, looks) / (len(to) * len(looks))) * deg, over: (Math.asin(dot(to, up) / len(to)) - Math.asin(dot(looks, up) / len(looks))) * deg }; };
+  const e = waveEyeOf(P, up, shore);
+  assert.ok(dot(sub(e.eye, P), level) > 30 * len(level) && dot(sub(e.target, P), level) < -100 * len(level), 'the eye toward the shore, and what it looks at out to sea');
+  assert.ok(Math.abs(dot(sub(e.eye, P), up) - WAVE_EYE.over) < 0.05 && len(sub(e.eye, P)) > 45, 'a little over the craft, and outside the deck\'s quarters, which are 26 m to a side');
+  assert.ok(seen(e, P).off < 30, `the craft ${seen(e, P).off.toFixed(0)} degrees from the middle of a picture that is 80 wide`);
+  // the craft 70 m up since, a late lift-off: the eye has stayed 11 m under it, the crest (110 m, 250 m out) stands over the eye, and both are in a picture 50 degrees high
+  const high = P.map((x, i) => x + up[i] * 70), under = waveEyeOf(high, up, shore, { climbed: 70 });
+  assert.ok(Math.abs(dot(sub(high, under.eye), up) - (WAVE_EYE.under * 70 - WAVE_EYE.over)) < 0.05);
+  const crest = sub(P, level.map((x) => x * 250 / len(level))).map((x, i) => x + up[i] * 72);   // the deck stands 40 m up
+  assert.ok(seen(under, high).over < 22 && seen(under, crest).over > -3 && seen(under, crest).over < 22, `the craft ${seen(under, high).over.toFixed(0)} degrees over the middle, the crest ${seen(under, crest).over.toFixed(0)}`);
+  // and as the crest arrives the eye is up by the craft again
+  assert.ok(Math.abs(dot(sub(waveEyeOf(high, up, shore, { climbed: 70, rise: 1 }).eye, high), up) - WAVE_EYE.over) < 0.05 && WAVE_EYE.risen > 0 && WAVE_EYE.rises < 5);
+});
+
+test('the line of a thing to do: its own, another once the hover holds, and that its place is behind a craft that would fly there backward', () => {
+  const job = jobOf('twenty-seconds'), j = { next: 1, settled: 0, stage: 0, t: 30 }, rows = { stands0: 0, got0: 0 };
+  assert.match(lineOf(job, j, rows, { eta: 170 }), /^6 to hover, a kilometre before the platform · the wave in 2:50$/);
+  assert.match(lineOf(job, j, rows, { hover: true }), /^Over its deck by W A S D/);
+  assert.match(lineOf(job, j, rows, { hover: true, behind: true }), /^The deck is behind you: Q or E turns the nose$/);
+  assert.match(lineOf(job, j, rows, { hover: true, behind: true, coming: 2 }), /^Stand still · 0 of 9 aboard$/);
+  assert.ok(lineOf(job, j, rows, { hover: true, behind: true, eta: 100 }).length <= 70);
 });
 
 // ---- flown ---------------------------------------------------------------------------------------------------------------
