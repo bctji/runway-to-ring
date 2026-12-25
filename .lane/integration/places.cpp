@@ -136,6 +136,8 @@ int main(int argc, char** argv) {
             if (hand != 5) { cost += ms; ++steps; dearest = std::fmax(dearest, ms); over16 += ms > 16; }
             if (oc_guard_out()[OC_GUARD_FLYING] > 0.5) guardHad += OC_DT; else if (lastFlying) backAt = t; if (oc_guard_out()[OC_GUARD_HOPELESS] > 0.5) ++hopeless;
             if (traced && k % 5 == 0) { const double* q = oc_guard_out(); const State& s = oc::g; const V3 f = oc::earthFixed(s.r, oc::timeOf(s));
+                const int town = oc::townAbout(f, 3000, oc::timeOf(s)); const double wall = town < 0 ? 999 : oc::clearOfTowers(town, {oc::inTown(town, f), oc::alongTown(town, oc::earthFixed(oc::rot(s.q, {1, 0, 0}), oc::timeOf(s))), oc::alongTown(town, oc::earthFixed(oc::rot(s.q, {0, 1, 0}), oc::timeOf(s))), oc::alongTown(town, oc::earthFixed(oc::rot(s.q, {0, 0, 1}), oc::timeOf(s)))}, 999);
+                printf("  wall %6.1f look %6.1f way %d plan %d w %.2f", wall, oc::guardLook(s), s.guard.way, s.guard.plan, oc::norm(s.w));
                 printf("  t %5.2f alt %7.1f over %7.1f tas %5.0f vs %6.1f pitch %5.0f roll %5.0f prop %5.0f | stick %+.1f %+.1f thr %.2f gear %d | guard fly %.0f do %.0f low %7.1f keep %5.1f hopeless %.0f silent %.0f | hover %.0f tv %d\n", t, oc_out()[OC_ALT], oc_out()[OC_ALT] - oc::groundHeight(f, oc::timeOf(s)), oc_out()[OC_TAS], oc_out()[OC_VS], oc_out()[OC_PITCH_DEG], oc_out()[OC_ROLL_DEG], s.prop, h.p, h.r, h.thr, s.gear, q[OC_GUARD_FLYING], q[OC_GUARD_DOING], q[OC_GUARD_LOW_M], q[OC_GUARD_KEEP_M], q[OC_GUARD_HOPELESS], q[OC_GUARD_SILENT], oc_hover_out()[OC_HOVER_PHASE], s.tv.on); }
         }
         ++flown[hand]; minutes += oc::timeOf(oc::g) / 60 - t0 / 60; held += guardHad / 60;

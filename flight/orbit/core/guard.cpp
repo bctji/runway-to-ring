@@ -128,6 +128,8 @@ const double WITHIN_S = 6, WITHIN = 150, SIDE = 13, OVER = 21, STEEPLY = 3;   //
 const double DOUBT = 0.006;                      // m of clearance not counted on for each m on the way there
 const double DOUBT_HILL = 0.02;                  // and from a mountain's side, whose every rib and gully the way goes by: of 569 flights with the first of these two met rock at two seconds' distance, by one and two metres
 const double RUNS = 25, COMES_S = 12;           // m/s and s: slower than this it is rather the ground that comes to the craft, and it looks ahead by the clock, so long
+const double ON_S = 1.0, ON_M = 150;              // s and m: how far on its straight way a craft that climbs among towers must be clear of them to be out of it,
+const double ON_BEND = 6, ON_ASIDE = 1.5;        // by so many m more than it keeps, and pushed aside by no more than this, m/s2, for that way to be taken for straight
 const double STAND_CLIMB = 40;                   // m/s: how fast it climbs out on the drive with walls about it
 const double WALLS = 60;                         // m: a wall this near is about it
 const double BESIDE = 90;                        // m of clearance under the middle of the craft, at and over which no wing of it can be in a hill, steep as they are
@@ -627,6 +629,19 @@ double past(const Ride& from, const Ride& to, const Sky& a, double dt, double go
     }
 }
 
+// Whether the way it is on, flown straight on from here, is clear of the towers for a while yet: asked of a craft that stands on its drive. One that climbs, steady, is
+// over the worst if nothing stands in the strip its middle goes along; but a wing reaches nine metres out of that strip, and a craft on its drive drifts as it leans. (One climbing out of a street at
+// fifty degrees was called clear with a tower forty metres off beside its way, and a tenth of a second later had no way left: the attack of 2026-12-25. Its way on was not straight: standing on the drive it leaned, and was pushed into it.)
+bool clearOn(const Ride& b, const Sky& a, V3 acc, double gone, double least, double later) {
+    if (a.town < 0) return true;
+    const double fast = std::fmax(1.0, std::hypot(b.v.x, b.v.y));
+    if (std::fabs(acc.x * b.v.y - acc.y * b.v.x) > ON_ASIDE * fast) return false;   // pushed aside, its way is not straight on
+    const double time = ON_S + ON_M / std::fmax(1.0, norm(b.v));
+    Ride to = b;
+    to.at = b.at + b.v * time;
+    return past(b, to, a, time, gone, std::fmax(least, 0.0) + 60, later) >= std::fmin(least, KEEP + ON_BEND);
+}
+
 V3 speedsUp(const Ride& b, const Sky& a, const Feel& f) {   // m/s2, level axes
     return rot(b.q, (f.force + f.push) * (1 / a.mass)) + V3{0, 0, NUDGE - a.weight};
 }
@@ -720,7 +735,7 @@ Look lookAhead(Ride b, Sky a) {
     ++guardLooks;
     for (int n = 0; n < 500; ++n) {
         // over the worst once it climbs, with nothing left to turn and the wing, or the drive, holding it there
-        if (b.v.z > 1 && acc.z > 0 && (k.doing == OC_GUARD_DO_EASE || (k.doing == OC_GUARD_DO_STAND && b.v.z > CLIMB_LEAST)) && norm(b.w) < STEADY && std::fabs(sideways) < STEADY_SLIP && a.ceiling == NONE && a.way != ALONG && passes(b, a)) break;
+        if (b.v.z > 1 && acc.z > 0 && (k.doing == OC_GUARD_DO_EASE || (k.doing == OC_GUARD_DO_STAND && b.v.z > CLIMB_LEAST)) && norm(b.w) < STEADY && std::fabs(sideways) < STEADY_SLIP && a.ceiling == NONE && a.way != ALONG && passes(b, a) && (k.doing != OC_GUARD_DO_STAND || clearOn(b, a, acc, gone, r.low, when))) break;
         if (a.way == ALONG && when > ALONG_FOR) break;
         // a landing is sure once the sink is steady, with height over what the flare will want
         if (a.plan == LAND && k.doing == OC_GUARD_DO_FLARE && acc.z > -1 && (b.v.z > 0 || over - 3.5 - flareNeeds(-b.v.z) > 4)) break;
