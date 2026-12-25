@@ -13,7 +13,7 @@ import { unzip } from '../../../../app/tools/zip.mjs';
 import { playwright } from '../tools/craft/browser.mjs';
 import { sources } from '../tools/craft/make.mjs';
 import { decode } from '../tools/craft/png.mjs';
-import { every, fill, heldToSource, sha256, tidy } from '../tools/package-craft.mjs';
+import { every, fill, heldToSource, sha256, theShow, tidy } from '../tools/package-craft.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url)), unreal = join(here, '..'), empty = mkdtempSync(join(tmpdir(), 'unpacked-'));
 const skip = !(await sources()) ? 'three.js is not installed: npm ci in flight/web' : !playwright() ? 'there is no browser here to paint the craft in' : false;
@@ -39,7 +39,7 @@ test('all of it is in it, whole, with nothing of this machine\'s', { skip }, (t)
   assert.deepEqual(sums.map(([n]) => n).sort(), has.filter((n) => n !== 'SHA256SUMS').sort());
   for (const [n, sum] of sums) assert.equal(sha256(readFileSync(join(box, n))), sum, n);
   for (const n of ['START_HERE.md', 'LICENSE', 'SOURCES.md', 'Craft/spaceplane.glb', 'Craft/spaceplane-clay.glb', 'Craft/spaceplane-clay.obj', 'Craft/spaceplane-hull.obj', 'Craft/rig.json', 'Craft/measures.json', 'Flight/core/orbit_core.cpp', 'Flight/prove.cpp', 'Flight/first-flight.cpp',
-    'Unreal/Plugins/Spaceplane/Spaceplane.uplugin', 'Unreal/Plugins/Spaceplane/Shapes/craft.glb', 'Unreal/Plugins/Spaceplane/Content/Python/make_craft.py', 'Proof/fly.cpp', 'Boom/README.md', 'Ideas/1-a-fighters-hands.md']) assert.ok(has.includes(n), `${n} is missing`);
+    'Unreal/Plugins/Spaceplane/Spaceplane.uplugin', 'Unreal/Plugins/Spaceplane/Shapes/craft.glb', 'Unreal/Plugins/Spaceplane/Content/Python/make_craft.py', 'Proof/fly.cpp', 'Boom/README.md', 'Airport/README.md', 'Airport/kdfw.glb', 'Airport/kdfw-lights.csv', 'Ideas/1-a-fighters-hands.md']) assert.ok(has.includes(n), `${n} is missing`);
   assert.equal(has.filter((n) => /^Ideas\/\d/.test(n)).length, 9);
   assert.equal(has.filter((n) => /^Proof\/flights\/.*csv$/.test(n)).length, 7);
   tidy(box);
@@ -56,8 +56,8 @@ test('its pages name nothing that is not there', { skip }, (t) => {
   for (const page of every(box).filter((f) => f.endsWith('.md'))) {
     const dir = relative(box, dirname(page)), text = readFileSync(page, 'utf8').replace(/\*\*In the source\.\*\*[\s\S]*/, '');
     for (const [, name] of [...text.matchAll(/`([\w][\w./-]*)`/g), ...text.matchAll(/\]\(([\w./-]+)\)/g)]) {
-      const inside = /^(Craft|Flight|Unreal|Ideas|Proof|Boom|Plugins|Source|Content|Private|Public|core|flights)\//.test(name) || /\.(md|csv|glb|obj|json|h|cpp|py|cs)$/.test(name);
-      if (!inside || left.test(name) || (name === 'README.md' && dir === '')) continue;
+      const inside = /^(Craft|Flight|Unreal|Ideas|Proof|Boom|Airport|Plugins|Source|Content|Private|Public|core|flights)\//.test(name) || /\.(md|csv|glb|obj|json|h|cpp|py|cs)$/.test(name);
+      if (!inside || left.test(name) || (name === 'README.md' && dir === '') || name === 'CoreGlobals.h') continue;   // the last is the engine's own
       const plugin = 'Unreal/Plugins/Spaceplane', tries = [join(dir, name), name, join('Unreal', name), join(plugin, name), join(plugin, 'Source/Spaceplane', name), join(plugin, 'Source/Spaceplane/Private', name), join(plugin, 'Source/Spaceplane/Public', name), join('Flight/core', name), join('Flight', name), join('Boom', name)];
       const idea = /^Ideas\/\d$/.test(name) && readdirSync(join(box, 'Ideas')).some((f) => f.startsWith(`${name.slice(6)}-`));
       if (/^web\/src\//.test(name) || csv.includes(name)) continue;   // the first is said there to be the page's, and not here
@@ -165,4 +165,87 @@ test('the ideas say what the craft does: their numbers stand in the source, and 
   writeFileSync(join(stray, 'a.md'), 'see /home/somebody/x');
   assert.throws(() => tidy(stray), /has "\/home\/" in it/);
   t.diagnostic(`${n} pieces of the source, every one there`);
+});
+
+test('the airport lies where its page says, and its runway goes the way the craft is set down on it', { skip }, (t) => {
+  const page = read('Airport/README.md'), layout = JSON.parse(read('Airport/kdfw-layout.json')), b = readFileSync(join(box, 'Airport', 'kdfw.glb')), d = JSON.parse(b.toString('utf8', 20, 20 + b.readUInt32LE(12)));
+  const [, lat, lon, heading] = /`Spaceplane\.Fly (\S+) (\S+) (\S+) 0 0`/.exec(page).map(Number);
+  // the core's own idea of where a flight begins, which is on its 17C
+  const at = /START_LAT = ([\d.-]+)[^;]*, *START_LON = ([\d.-]+)|oc_reset\(([\d.-]+), ([\d.-]+), ([\d.-]+)\)/.exec(read('Flight/prove.cpp'));
+  assert.deepEqual([lat, lon, heading], [at[3], at[4], at[5]].map(Number));
+  const rw = layout.runways.find((r) => r.ids.some((i) => /17C/.test(i)));
+  assert.ok(rw, layout.runways.map((r) => r.ids.join('/')).join());
+  // the pavement of 17C under the origin, and under a point two kilometres on along the heading: the surface as the model has it, x east and z south
+  const buffer = b.subarray(28 + b.readUInt32LE(12)), tris = (name) => { const p = d.meshes[d.nodes.find((n) => n.name === name).mesh].primitives[0], a = d.accessors[p.attributes.POSITION], v = d.bufferViews[a.bufferView], o = (v.byteOffset ?? 0) + (a.byteOffset ?? 0); const at = (i) => [0, 1, 2].map((k) => buffer.readFloatLE(o + 12 * i + 4 * k)); assert.equal(p.indices, undefined); return Array.from({ length: a.count / 3 }, (_, i) => [at(3 * i), at(3 * i + 1), at(3 * i + 2)]); };
+  const paved = tris('asphalt'), on = (x, z) => paved.some(([p, q, r]) => { const s = (u, v) => (v[0] - u[0]) * (z - u[2]) - (v[2] - u[2]) * (x - u[0]), k = [s(p, q), s(q, r), s(r, p)]; return k.every((n) => n >= -1e-3) || k.every((n) => n <= 1e-3); });
+  const h = (heading * Math.PI) / 180;
+  for (const far of [5, 500, 1000, 2000, 3000]) assert.ok(on(far * Math.sin(h), -far * Math.cos(h)), `${far} m along the way the craft faces there is no runway`);
+  assert.ok(!on(200 * Math.cos(h), 200 * Math.sin(h)) && !on(-500 * Math.sin(h), 500 * Math.cos(h)), 'beside it and behind it there is some');
+  const lamps = read('Airport/kdfw-lights.csv').trim().split('\n').length - 1;
+  assert.match(page, new RegExp(`its ${layout.runways.length} runways with their paint and their ${lamps.toLocaleString('en')} lights`));
+  assert.match(page, new RegExp(`its ${d.nodes.filter((n) => n.name.startsWith('terminal_')).length} terminals and ${new Set(d.nodes.filter((n) => n.name.startsWith('tower_')).map((n) => n.name.split('_')[1])).size} towers`));
+  t.diagnostic(`${d.nodes.length} meshes, ${lamps} lights`);
+});
+
+// What a WAV says of itself, and its samples from -1 to 1, one array to a channel.
+function wave(b, name) {
+  assert.equal(b.toString('latin1', 0, 4) + b.toString('latin1', 8, 16), 'RIFFWAVEfmt ', name);
+  assert.equal(b.readUInt32LE(4), b.length - 8, name);
+  const channels = b.readUInt16LE(22), rate = b.readUInt32LE(24), bytes = b.readUInt16LE(34) / 8, n = b.readUInt32LE(40) / bytes / channels;
+  return { rate, bits: 8 * bytes, x: Array.from({ length: channels }, (_, c) => Float64Array.from({ length: n }, (_, i) => b.readIntLE(44 + bytes * (i * channels + c), bytes) / 2 ** (8 * bytes - 1))) };
+}
+const first = (x, over) => x.findIndex((v) => Math.abs(v) > over);
+// Cut off at the top: more than eight samples one after another at the very limit, a sixth of a millisecond. A wave that only comes up to it is there for one or two; a roll
+// brought to a finer rate stood 0.2 % over for three, which nobody hears; 30 Hz a thousandth too loud is flat for twenty.
+const flat = (x) => { let most = 0, run = 0; for (const v of x) { run = Math.abs(v) > 1 - 3e-7 ? run + 1 : 0; most = Math.max(most, run); } return most > 8; };
+
+test('the boom is in it as things that can be played, and its page says of them what they are; or its place is kept, and says so', { skip }, async (t) => {
+  const has = existsSync(join(box, 'Boom', 'sounds', 'sounds.json')), page = read('Boom/README.md');
+  assert.equal(has, existsSync(join(unreal, 'tools', 'boom-export.mjs')));
+  assert.match(read('START_HERE.md'), has ? /its sounds as files, its curves as tables/ : /the show itself is still being made/);
+  if (!has) { assert.match(page, /This folder's place is kept/); }
+  else {
+    const s = JSON.parse(read('Boom/sounds/sounds.json')), line = JSON.parse(read('Boom/curves/timeline.json'));
+    for (const f of s.files) {
+      const w = wave(readFileSync(join(box, 'Boom', 'sounds', f.file)), f.file), bang = f.bang_at_s ?? f.bangs_at_s?.[0], top = Math.max(...w.x.map((x) => x.reduce((m, v) => Math.max(m, Math.abs(v)), 0)));
+      assert.deepEqual([w.rate, w.bits, w.x.length], [s.rate, s.bits, f.channels], f.file);
+      assert.ok(Math.abs(w.x[0].length / w.rate - f.seconds) < 0.002, `${f.file} is ${w.x[0].length / w.rate} s long`);
+      assert.ok(top > 0.05 && !w.x.some(flat), `${f.file} is silent, or cut off at the top: ${top}`);
+      // its bang is where it is said to be: before it next to nothing, and at it at once a good deal
+      if (bang !== undefined) assert.ok(Math.abs(first(w.x[0], 0.25 * top) / w.rate - bang) < 0.006, `${f.file}: the bang is said to be at ${bang} s, and is at ${first(w.x[0], 0.25 * top) / w.rate}`);
+      assert.ok(page.includes(`\`sounds/${f.file}\``), f.file);
+    }
+    for (const n of readdirSync(join(box, 'Boom', 'curves')).filter((x) => x.endsWith('.csv'))) {
+      const [head, ...rows] = read('Boom/curves', n).trim().split('\n').map((l) => l.split(','));
+      assert.ok(rows.length > 5 && rows.every((r) => r.length === head.length && r.every((v) => v !== '' && Number.isFinite(Number(v)))), n);
+      assert.ok(rows.every((r, i) => !i || Number(r[0]) >= Number(rows[i - 1][0])), `${n} goes back`);
+      assert.ok(page.includes(`\`curves/${n}\``), n);
+    }
+    for (const [, n] of JSON.stringify(line).matchAll(/([\w-]+\.csv)/g)) if (n !== 'ground.csv') assert.ok(existsSync(join(box, 'Boom', 'curves', n)), `the timeline names ${n}`);
+    // what the tool asks of the core is what the core says by itself, in the tables beside: the air by height, and the ground under a craft
+    const table = (n) => read(n).trim().split('\n').filter((l) => !l.startsWith('#')).slice(1).map((l) => l.split(',').map(Number)), near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by * Math.abs(b), `${what}: ${a}, and the core has ${b}`);
+    const air = new Map(table('Boom/curves/air.csv').map(([h, sound, kelvin]) => [h, [sound, kelvin]])), ground = new Map(table('Boom/curves/ground.csv').map(([h, mach, dp, dur, later]) => [`${h} ${mach}`, [dp, dur, later]]));
+    let same = 0;
+    for (const [km, kelvin, , sound] of table('Boom/sound.csv')) if (air.has(1000 * km)) { near(air.get(1000 * km)[0], sound, 0.0005, `the speed of sound at ${km} km`); near(air.get(1000 * km)[1], kelvin, 0.001, `the air at ${km} km`); ++same; }
+    assert.ok(same >= 12, `${same} heights to compare`);
+    let under = 0;
+    for (const [km, mach, dp, dur] of table('Boom/on-the-ground.csv')) { const w = ground.get(`${1000 * km} ${mach}`); if (w && dp > 0) { near(w[0], dp, 0.02, `the boom from ${km} km at Mach ${mach}`); near(w[1], dur, 0.02, `its length from ${km} km at Mach ${mach}`); ++under; } }
+    assert.ok(under >= 6, `${under} booms to compare`);
+    for (const e of line.events) assert.ok(page.includes(`| ${e.at_s} | ${e.what} |`), e.what);
+    t.diagnostic(`${s.files.length} sounds, ${line.events.length} moments; ${same} heights and ${under} booms as the core has them`);
+  }
+  const hum = (k) => Float64Array.from({ length: 4800 }, (_, i) => Math.max(-1, Math.min(1, k * Math.sin((2 * Math.PI * 30 * i) / 48000))));
+  assert.deepEqual([flat(hum(1)), flat(hum(1.001))], [false, true]);
+  // and whatever tool it comes from, a show that names what it does not bring is refused, and so is a film that is none
+  const made = join(empty, 'show'), say = (n, data) => { mkdirSync(dirname(join(made, n)), { recursive: true }); writeFileSync(join(made, n), data); };
+  say('curves/timeline.json', JSON.stringify({ before: { cloud_from_mach: 0.9 }, events: [{ at_s: 0, what: 'a | b', sound: 'bang' }] }));
+  say('curves/one.csv', 'since_s,light\n0,1\n');
+  say('sounds/sounds.json', JSON.stringify({ files: [{ file: 'one-shots/bang.wav', what: 'a bang', seconds: 1, bang_at_s: 0.012, play_at: 1.3 }] }));
+  await assert.rejects(theShow(join(empty, 'laid-0'), { boom: made }), /names one-shots\/bang\.wav, which is not there/);
+  say('sounds/one-shots/bang.wav', 'x');
+  await assert.rejects(theShow(join(empty, 'laid-1'), { boom: made, film: made }), /there is no film/);
+  assert.match(await theShow(join(empty, 'laid-2'), { boom: made }), /^its 1 sounds and 1 curves, without what the ground hears, no film/);
+  const small = readFileSync(join(empty, 'laid-2', 'README.md'), 'utf8');
+  assert.match(small, /\| 0 \| a \\\| b \| bang \|/); assert.match(small, /from Mach 0\.9 /); assert.match(small, /\| `sounds\/one-shots\/bang\.wav` \| a bang \| 1 s \| 12 ms \| 1\.3 \|/); assert.match(small, /\| `curves\/one\.csv` \| `since_s`: `light` \|/);
+  await assert.rejects(theShow(join(empty, 'laid-3'), { boom: join(empty, 'nothing') }), /there is no sounds in/);
 });

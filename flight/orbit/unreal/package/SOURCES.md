@@ -1,6 +1,6 @@
 # Where things came from
 
-All code, shapes, paint and words here are the *Runway to Ring* project's own, MIT (`LICENSE`), made at commit @COMMIT@ of its repository. No source, header, asset or generated file of Epic's or of anyone else's is in this package. Unreal and Unreal Engine are Epic Games' trademarks, and nothing here is affiliated with them.
+All code, shapes, paint, sounds and words here are the *Runway to Ring* project's own, MIT (`LICENSE`), made at commit @COMMIT@ of its repository. No source, header, asset or generated file of Epic's or of anyone else's is in this package. Unreal and Unreal Engine are Epic Games' trademarks, and nothing here is affiliated with them.
 
 What is not the project's own are published results, taken as formulas and numbers:
 
@@ -18,6 +18,9 @@ What is not the project's own are published results, taken as formulas and numbe
 | the diamonds' spacing | D. C. Pack (1950), after Prandtl | `Ideas/7` |
 | a jet's core | J. C. Lau, P. J. Morris and M. J. Fisher (1979) | `Ideas/7` |
 | when a trail forms | E. Schmidt, H. Appleman and U. Schumann (1996) | `Ideas/7` |
+| the airport's runways, their ends, lengths and widths, and its height | OurAirports. Public domain | `Airport/` |
+| the outlines of its terminals and aprons, and where its towers stand | the FAA's airport diagram AL-6039, a work of the US government. Public domain | `Airport/` |
+| how a runway is painted and lit | FAA Advisory Circulars 150/5340-1 and 150/5340-30. Public domain | `Airport/` |
 | the engine's names and arguments | Epic's documentation of Unreal Engine 5.8, read as documentation; each page is named beside what was taken from it | `Unreal/` |
 
 The craft is nobody's: its form, its weights and its drive are made up, and nothing here claims to be, or to fly like, a real vehicle.
