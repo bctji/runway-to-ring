@@ -1354,7 +1354,14 @@ void guardPilot(State& s, const Local& L, double* throttle) {
     on();
     Local M = localOf(then);
     const bool room = tailHasRoom(then, M);
-    bool safe = judge(then, M, floor).good && room;
+    // Slow or tumbling, a way out may rest on a hair: the step stands only if its way out still does with a twentieth more speed and a twentieth less, as the
+    // way that is taken is chosen. (Judged by the one look, a craft looped slowly on its drive with the stick held at its stop was promised fifty metres at one
+    // step, and at the next, taken, had none by thirty: an attack's list of held keys, 2026-12-25, and the only one of its 2,160 that was lost.)
+    const auto holds = [&](const State& from, const Local& at) {
+        const Verdict v = judge(from, at, floor);
+        return v.good && (v.look.kind != SLOW || judge(from, at, floor, true).good);
+    };
+    bool safe = holds(then, M) && room;
     if (!safe && room && then.gear && pilotLands(then, HARD, SCRAPE) && landsOn(rideOf(then, M), skyOf(then, M))) return;
     // Tumbling, a hair decides which way round a recovery goes, and one that starts right at such an edge may go the other way
     // than it was judged by. There the hands are followed a little further, and the craft is taken before the edge.
@@ -1368,7 +1375,7 @@ void guardPilot(State& s, const Local& L, double* throttle) {
             on();
             M = localOf(then);
         }
-        safe = judge(then, M, floor).good;
+        safe = holds(then, M);
     }
     if (safe) return;
     s = was;

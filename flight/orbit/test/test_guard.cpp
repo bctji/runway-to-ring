@@ -14,6 +14,7 @@
 // TEST: from_the_edge_of_space
 // TEST: held_forward_at_mach_five
 // TEST: hauled_up_off_the_runway
+// TEST: the_stick_held_back_for_good
 // TEST: nor_in_thrust_vectoring
 // TEST: a_crew_called_in_trouble
 // TEST: from_any_upset
@@ -512,6 +513,37 @@ void heldForwardAtMachFive() {
 // Off 17C by somebody who has never done it: hauled up at some speed, let go, pushed, hauled up again, thrust vectoring switched on and
 // off in it. A hard pull just off the ground swings the bells down at ten metres a second, faster than a nose already on its way
 // stops, and that they have room for it is not the wheels' to say.
+// What a newcomer does first: off the runway, the wheels up, and the stick held at its stop with the power full, for as long as they like. With free hands the
+// craft loops slowly on its drive, a hundred metres up, and is saved again and again; and each of its states there is one in which a hair decides the way out.
+// (The only one of the 2,160 flights of an attack's list of held keys that was lost: at 110 s, 25 t aboard, promised fifty metres a step before: 2026-12-25.)
+void theStickHeldBackForGood() {
+    int flown = 0, crashed = 0;
+    double lowest = 1e9;
+    for (const double stick : {1.0, 0.9, 0.8})
+        for (const double lever : {1.0, 0.85}) {
+            oc_reset(32.8968, -97.0380, 180.0);
+            oc_guard(1);
+            oc_hands(OC_HANDS_FREE);
+            oc_auto(OC_AUTO_OFF);
+            const double thr = oc::hands.throttle;
+            (void)thr;
+            oc_controls(0.6, 0, 0, 1, 0, 0, 0, 1, 0);   // off the runway first, as anybody would
+            oc_step(50 * 28);
+            oc_controls(stick, 0, 0, lever, 0, 0, 0, 0, 0);
+            double low = 1e9;
+            for (int k = 0; k < 50 * 150 && !oc::g.crashed; ++k) {
+                oc_step(1);
+                if (!oc::g.onGround) low = std::fmin(low, clearance(oc::g));
+            }
+            ++flown;
+            crashed += oc::g.crashed != 0;
+            lowest = std::fmin(lowest, low);
+            if (oc::g.crashed) std::printf("  the stick at %.1f, the lever at %.2f: lost at %.1f s with %.0f kg aboard\n", stick, lever, oc::timeOf(oc::g), oc::g.prop);
+        }
+    std::printf("  the stick held back for two and a half minutes from the take-off, %d ways: %d lost, %.1f m at the lowest\n", flown, crashed, lowest);
+    CHECK(crashed == 0 && lowest > 0, "%d of %d lost, %.1f m", crashed, flown, lowest);
+}
+
 void hauledUpOffTheRunway() {
     Dice d(20005);
     int crashed = 0, flights = 0;
@@ -1103,6 +1135,7 @@ const Test tests[] = {
     {"low_and_supersonic", lowAndSupersonic},
     {"an_ordinary_landing_is_the_pilots", anOrdinaryLanding},
     {"from_the_edge_of_space", fromTheEdgeOfSpace}, {"held_forward_at_mach_five", heldForwardAtMachFive},
+    {"the_stick_held_back_for_good", theStickHeldBackForGood},
     {"hauled_up_off_the_runway", hauledUpOffTheRunway},
     {"nor_in_thrust_vectoring", norInThrustVectoring},
     {"a_crew_called_in_trouble", aCrewCalledInTrouble},

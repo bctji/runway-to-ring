@@ -191,3 +191,31 @@ are each flown to their 500 steps, and among hills every step of the hands is lo
 here, and from where the step leads). A bound has to come from there: looks rationed among hills as they are over open ground, by a measured bound on how
 fast hands use up the room to a wall; or a look's work spread over steps. Neither is a small change, and each wants every table flown again.
 Not measured as WebAssembly.
+
+## 9 · The stick held back from the take-off (`attack held 340`): mended
+
+The integrating session flew the whole of `attack held` (its 2,160 combinations, not a slice) and one was lost: off the runway, wheels up, the stick held
+at its stop, the power full, free hands. In release 1 too.
+
+Traced at a step: the craft loops slowly on its drive about a hundred metres up, on its back at 38 to 65 m/s, turning at 0.97 rad/s. The readout of what a
+recovery would leave goes, a tenth of a second apart: 88.8, 85.3, 77.2, 66.3, 50.5, 32.4, 14.9, 63.0, 56.5 m; and at the next step the guard takes the craft
+with -29.7 m promised and 13.4 kept, stands it on its drive, and it meets the ground five seconds later with 25 t aboard. The step that was let stand was
+judged by one look (the first way out that will do); the way that is then flown is chosen as the best of all ways at a twentieth more speed and a twentieth
+less (`firm`), and by that reckoning the same state had no way out. Slow and tumbling, one look rests on a hair, and the hair was the difference of 86 m.
+
+Mend (`guardPilot`, the lambda `holds`): for a slow craft (`kind == SLOW`) the pilot's step stands only if its way out holds by the firm reckoning too; so it
+is taken a few steps earlier, from where the way that will be flown is good. Three looks for one, for slow craft near the ground only.
+
+- `FREE=1 ./attack held 340 341 1 all`: lost at 110.8 s before; now flown out to its 150 s, 13 saves, 22.6 m at the lowest.
+- Test `guard.the_stick_held_back_for_good` (the stick at 1.0, 0.9 and 0.8, the lever at 1.0 and 0.85, two and a half minutes each): 0 of 6 lost, 5.3 m at
+  the lowest; without the mend 1 of 6 lost.
+- `attack held 0 2160`, whole, after: 1 lost, #372 (from final, pitch +1, roll -1, yaw +1, full power: it burns its 4,150 kg and comes down with 321 kg,
+  inside the tank's last fifteen seconds, the guard gliding). Before the mend that one was not lost and #340 was: a wreck with 25 t aboard is exchanged for
+  one in the reserve, which is not nothing, and is said here as it is.
+- The other kinds after, a budget of 110 s each, four at once: player 112, nocrew 100, dives 72, fast 172, takeoff 117, land 130, ring 23, worst 1, worstgear
+  3: none lost; entry 20: 3, all dry. city headon 223, street 220 (3 taken), child 72, slow 30, hills 12, roll 132 (41 taken, as before): none lost.
+- Cost: the firm reckoning costs where a craft is slow near things. `city hills`, four programs at once: 3.6 ms a step on the mean and 145 at the most in its
+  12 flights (it was 2.6 and 24 by the integrating session's count). That makes the step's cost worse, and is the first thing for whoever bounds it.
+
+Next, in this order (the integrating session's): the hover's keeping off a wall (hover.cpp `pushedOff`, `stopsClear`, `nearOf`; section 7's flights), then
+the cost (section 8, and the line above), then the take-off and the run-in under the phone's calm hands.
