@@ -35,6 +35,12 @@ export function fixed(v, digits = 0) {
 export const REACH = { m: 50000, speed: 50 };
 // What stands at the Ring's mark: its name, for low over a town a bare 2,528 km said nothing; and by the hub no number, which would be to
 // the wheel's middle, beside the docking's own to the port (650 m and 282, of one thing).
+// Where an arrow with words `wide` px long, wanted at x, y, stands clear of those: moved up over a panel in the lower half of the picture, and down under one in the upper.
+export function clearOfPanels(x, y, wide, boxes, h) {
+  for (const [l, t, r, b] of boxes) if (x + wide / 2 + 4 > l && x - wide / 2 - 4 < r && y + 32 > t && y - 14 < b) y = (t + b) / 2 > h / 2 ? t - 34 : b + 16;
+  return y;
+}
+
 export const ringMark = (s) => (s.ringRange < 3000 ? 'the Ring' : `the Ring · ${fmtDistance(s.ringRange)}`);
 export const inReach = (s) => s.ringRange < REACH.m && Math.hypot(s.vrelE, s.vrelN, s.vrelU) < REACH.speed;
 
@@ -206,7 +212,9 @@ export function few(s, view, extra = []) {
   const vs = Math.round(s.vs), way = vs === 0 ? 'level' : `${vs > 0 ? 'climbing' : 'sinking'} ${Math.abs(vs)} m/s`;
   const lines = [`${mission(s.t, view.from)}   TIME ${warp}   VIEW ${view.view}`];
   // among mountains the height is over what is solid under the craft there, as it is everywhere else (view.ground: that ground over the sphere, m)
-  const over = s.alt - (view.ground > 0 ? view.ground : 0);
+  // and while the hover has the craft, the wheels over what is under them, as the hover's own words have it (view.over): a stranger read HEIGHT 92 m beside "over the
+  // water 102 m", the centre of mass over the still sea and the wheels over a sea drawn down before the great wave
+  const over = Number.isFinite(view.over) ? view.over : s.alt - (view.ground > 0 ? view.ground : 0);
   if (s.ringRange < 2e5) {
     const rate = Number(fixed(s.ringRate, 1));
     lines.push(`RING    ${fmtDistance(s.ringRange)}${rate === 0 ? '' : `   ${rate < 0 ? 'closing' : 'opening'} ${Math.abs(rate).toFixed(1)} m/s`}   ${s.g.toFixed(1)} g`);

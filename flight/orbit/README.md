@@ -230,9 +230,20 @@ stands in the sky on it. With the last of it done its clock stops, and it is not
 reads a sentence, the marks and the measures, and the best three moments are seen again behind them from cameras the flight was not flown by
 (`game-reel.js`, from the same tape as "The last landing again"); Enter is again.
 
-**Twenty Seconds** is flown on the hover ("The hover", below), and its line says when to ask for that: a kilometre before the platform. Nearer, at 200 m/s, the hover's only way to a stand is
-straight up (200 to 300 m out it stands a kilometre over the deck), and from 350 m to 2 km it stands 850 m and more past the platform and is flown back by W A S D, which is what the line then says;
-if the deck lies behind the craft, it says that, and which keys turn the nose. On the deck the nine come as the core counts them (`core/rig.cpp`), and wait for a craft that stands there until
+**Twenty Seconds** is flown on the hover ("The hover", below), and can be flown by the line alone. Its line says when to ask for the hover: a kilometre before the platform. At 200 m/s the
+hover's stop ends 0.9 to 1.6 km from the deck wherever in that reach it was asked for, and the craft turns the way it already banks: level, to the right, which leaves it shoreward of the
+platform with the nose away from it. A stranger was left there twice and stopped playing. So for a thing to do that is done on the hover over a place (`jobs.json`: `hover` and `at`; `game-jobs.js`,
+`standOf`, `noseHand`): while it stops the line says hands off, for 6 again would be to fly away; once it holds, the page turns the nose to the place by the pedals and keeps it there, until the
+pilot's own foot is on Q or E or the craft is within 120 m, so that the deck is ahead and in the picture and forward is toward it; and the line names the one key to hold, by the ring on the
+water, which is where the craft would stand were the stick let go now: "W to the deck: let go when the ring is on it", S when the ring is past it, A or D when it is beside it, hands off when
+it is on it (called a second early by how fast the craft goes), "= up, and over it" when something solid has stopped it short, and "− down onto the deck" only when it stands over it. The eye
+goes round to a side of the craft and up meanwhile (`standEyeOf`, `game-reel.js`): from the chase the craft itself covers the ring. Nearer than 380 m, flying, it is too late for a hover that
+stops short (it would stand up at once, and be in the hold up to a kilometre over the deck: GHV2), and the line says so and names the key that begins again.
+A hand that knows nothing but the line, 0.4 s late with whole keys every half second, or 0.8 s late and every second, asking 0.5 to 1.8 km out, holds after 51 to 58 s, stands on the deck after
+117 to 129 s and has all nine in 138 to 153 s after the start, 48 to 63 s before the crest, with the mark for forty seconds to spare; by real keys on the built page the same hand had them in after 140 s (`game.test.mjs`,
+`byTheLine`; `player.mjs`, `lineHand`). What is left to be good at: the stop asked for where it ends nearest, the ring put on the deck in one go, and the crest by forty metres or less, which
+counts only once the nine are aboard (a thing one may can have a stage of its own, `once`: with nobody aboard yet the wave passing under the hover was ticked, and the dispatcher praised it).
+On the deck the nine come as the core counts them (`core/rig.cpp`), and wait for a craft that stands there until
 thirteen seconds before the crest, for one that lifts off later than some ten is not over it. With all aboard the eye goes round to where the wave is seen: shoreward of the craft and aside,
 looking out to sea, and it stays under the craft as that climbs, so that the water stands over it until the crest is there (`waveEyeOf`, `game-reel.js`). The supply ship has cast off by then and
 is seen climbing the wave; it never came nearer to those flights than 95 m.

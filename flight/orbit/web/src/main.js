@@ -500,6 +500,7 @@ async function main() {
       requestAnimationFrame(frame);
       return;
     }
+    for (const f of FEATURES) if (f.steer) f.steer(ctx);   // a feature may have a hand on the controls for a while (game-log.js: the nose turned to a deck)
     core.controls(input.hands);
 
     if (state.skipping) {
@@ -676,7 +677,7 @@ async function main() {
     }
     ctx.going = vel;   // for a feature that draws about that mark, a frame on
     const moving = length(vel) > 0.5 && (s.tas > 5 || s.ringRange < 2e5);
-    hud.draw(s, { warp: state.skipping ? 'MAX' : Math.round(state.running ?? state.warp), view: VIEWS[state.view], hands: input.hands, from: ctx.game && ctx.game.from, ground: ctx.groundUnder ? ctx.groundUnder(P) : 0 }, {
+    hud.draw(s, { warp: state.skipping ? 'MAX' : Math.round(state.running ?? state.warp), view: VIEWS[state.view], hands: input.hands, from: ctx.game && ctx.game.from, ground: ctx.groundUnder ? ctx.groundUnder(P) : 0, over: ctx.heightOver }, {
       velocity: moving ? screenOf(scale(three(unit(vel)), 1e4)) : null,
       ring: screenOf(ringRel),
     }, now, {
