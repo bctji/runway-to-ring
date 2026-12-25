@@ -1,0 +1,124 @@
+// The hub's hall, furnished: what stands in it, and who. walk-world.js builds the drum, the lifts and the wells
+// (walk-hub-plan.js) and asks here for the rest: ribs up the end walls to a boss on the axis, a gallery round each wall
+// and rails wherever a hand wants one at three hundredths of a g, hoops of light along the axis, the port's arch round
+// the hatch, lockers, a desk, benches, and the signs that say which country of the wheel is under which well. Then the
+// people who work here (folk.js), a few, each doing something. Nothing here is solid to the walker but the lifts'
+// housings, which the core has: so what is added stands against a wall, overhead, or is a rail. MIT.
+
+import { RING } from './core.js';
+import { Folk } from './folk.js';
+import { REACHES } from './ring-land.js';
+import { HALL, HALL_MOST, WELLS, WELL_HALF, hallPeople, hallSun } from './walk-hub-plan.js';
+import { WALK } from './walk-core.js';
+
+const TAU = 2 * Math.PI, SECTOR = TAU / RING.spokes, RL = HALL.r, ROUND = TAU * RL, C0 = HALL.c0, C1 = HALL.c1;
+const STEEL = [0.2, 0.21, 0.23], RIB = [0.26, 0.255, 0.25], BRASS = [0.46, 0.37, 0.22], WOOD = [0.3, 0.2, 0.12], WARM = [1, 0.74, 0.42], PORT = [0.62, 0.9, 1.0];
+const WALLS = [[C0, 1], [C1, -1]];   // an end wall: where it is along the axis, and which way the hall is from it
+const GALLERY = 14;                  // m up the wall
+
+// A ring round the drum (or part of one), all four of its faces: s0..s1 round the floor, c0..c1, h0..h1 above it.
+function ring(m, B, s0, s1, c0, c1, h0, h1, colour, kind) {
+  // (as many pieces as its own length wants, which near the axis is a few)
+  const n = Math.max(1, Math.ceil(Math.max(((s1 - s0) * (RL - h0)) / RL / 6, (s1 - s0) / ROUND * 32)));
+  for (let i = 0; i < n; i++) {
+    const a = s0 + ((s1 - s0) * i) / n, b = s0 + ((s1 - s0) * (i + 1)) / n, up = B.up((a + b) / 2), down = up.map((x) => -x);
+    m.quad(B.at(a, c0, h1), B.at(b, c0, h1), B.at(b, c1, h1), B.at(a, c1, h1), up, colour, kind);
+    m.quad(B.at(a, c0, h0), B.at(b, c0, h0), B.at(b, c1, h0), B.at(a, c1, h0), down, colour, kind);
+    m.quad(B.at(a, c0, h0), B.at(b, c0, h0), B.at(b, c0, h1), B.at(a, c0, h1), [0, -1, 0], colour, kind);
+    m.quad(B.at(a, c1, h0), B.at(b, c1, h0), B.at(b, c1, h1), B.at(a, c1, h1), [0, 1, 0], colour, kind);
+  }
+}
+// An arch on an end wall about (s, h), from a0 to a1 rad round it (0 spinward, a quarter turn up): R to its middle, w wide,
+// standing `deep` out of the wall at c toward dir.
+function arch(m, B, s, c, dir, h, R, w, deep, a0, a1, colour, kind, n = 20) {
+  const P = (r, t, d) => B.at(s + r * Math.cos(t), c + dir * d, h + r * Math.sin(t)), sp = B.spin(s), up = B.up(s);
+  for (let i = 0; i < n; i++) {
+    const t0 = a0 + ((a1 - a0) * i) / n, t1 = a0 + ((a1 - a0) * (i + 1)) / n, tm = (t0 + t1) / 2, out = [0, 1, 2].map((k) => sp[k] * Math.cos(tm) + up[k] * Math.sin(tm));
+    m.quad(P(R - w / 2, t0, deep), P(R + w / 2, t0, deep), P(R + w / 2, t1, deep), P(R - w / 2, t1, deep), [0, dir, 0], colour, kind);
+    m.quad(P(R + w / 2, t0, 0), P(R + w / 2, t1, 0), P(R + w / 2, t1, deep), P(R + w / 2, t0, deep), out, colour, kind);
+    m.quad(P(R - w / 2, t0, 0), P(R - w / 2, t1, 0), P(R - w / 2, t1, deep), P(R - w / 2, t0, deep), out.map((x) => -x), colour, kind);
+  }
+}
+const slab = (c, dir, a, b) => (dir > 0 ? [c + a, c + b] : [c - b, c - a]);   // from a to b m off a wall, as c0, c1
+
+// m: the mesher of the hall's solid things, and fine: of its rails and their posts, which the lowest tier leaves out; B: the bender of its
+// floor; bentBox, KIND, sign: walk-world.js's; add: takes a sign.
+export function furnishHall(m, fine, B, { bentBox, KIND, sign, add }) {
+  const K = KIND.plain, L = KIND.lamp;
+  for (const [c, dir] of WALLS) {
+    // ribs up the wall to a boss about the axis
+    for (let k = 0; k < 12; k++) { const s = ((k + 0.5) / 12) * ROUND; bentBox(m, B, s - 0.8, s + 0.8, ...slab(c, dir, 0, 1.4), GALLERY + 0.3, 127, RIB, K); }
+    ring(m, B, 0, ROUND, ...slab(c, dir, 0, 1.8), 126, 130, STEEL, K);
+    // the gallery: its deck, a line of light under it, its rail
+    ring(m, B, 0, ROUND, ...slab(c, dir, 0, 2.6), GALLERY, GALLERY + 0.3, [0.3, 0.3, 0.31], K);
+    ring(m, B, 0, ROUND, ...slab(c, dir, 1.3, 1.6), GALLERY - 0.06, GALLERY, WARM, L);
+    for (const h of [0.55, 1.05]) ring(fine, B, 0, ROUND, ...slab(c, dir, 2.5, 2.56), GALLERY + 0.3 + h - 0.03, GALLERY + 0.3 + h + 0.03, BRASS, K);
+    for (let i = 0; i < 236; i++) { const s = (i / 236) * ROUND; bentBox(fine, B, s - 0.025, s + 0.025, ...slab(c, dir, 2.5, 2.56), GALLERY + 0.3, GALLERY + 1.35, BRASS, K); }
+    // a rail along the wall at a hand's height, all the way round (but for the hatch)
+    const from = dir > 0 ? 2.2 : 0, to = dir > 0 ? ROUND - 2.2 : ROUND;
+    ring(fine, B, from, to, ...slab(c, dir, 0.1, 0.15), 1.0, 1.05, BRASS, K);
+  }
+  // hoops of light along the axis, round the lamp there
+  for (let c = C0 + 8; c < C1 - 4; c += 8) ring(m, B, 0, ROUND, c - 0.2, c + 0.2, RL - 7, RL - 6.4, WARM, L);
+  // the wells' rails: across each end and along the far side; the near side is the way onto the glass
+  for (const mid of WELLS) {
+    const s0 = mid * RL - WELL_HALF - 0.5, s1 = mid * RL + WELL_HALF + 0.5, c0 = HALL.wellC0, c1 = HALL.wellC1 + 0.5;
+    for (const s of [s0, s1]) {
+      for (const h of [0.55, 1.05]) bentBox(fine, B, s - 0.03, s + 0.03, c0, c1, h - 0.03, h + 0.03, BRASS, K);
+      for (let c = c0; c <= c1 + 0.01; c += (c1 - c0) / 13) bentBox(fine, B, s - 0.03, s + 0.03, c - 0.03, c + 0.03, 0, 1.05, BRASS, K);
+    }
+    for (const h of [0.55, 1.05]) bentBox(fine, B, s0, s1, c1 - 0.03, c1 + 0.03, h - 0.03, h + 0.03, BRASS, K, false);
+    for (let i = 1; i < 28; i++) { const s = s0 + ((s1 - s0) * i) / 28; bentBox(fine, B, s - 0.03, s + 0.03, c1 - 0.03, c1 + 0.03, 0, 1.05, BRASS, K); }
+  }
+  // from the hatch toward the lift: a rail beside the way
+  for (const h of [0.55, 1.05]) bentBox(fine, B, 2.18, 2.22, C0 + 6, WALK.liftC - 8, h - 0.02, h + 0.02, BRASS, K);
+  for (let c = C0 + 6; c <= WALK.liftC - 8; c += 2.5) bentBox(fine, B, 2.18, 2.22, c - 0.02, c + 0.02, 0, 1.05, BRASS, K);
+  // the port's arch round the hatch, and its light
+  arch(m, B, 0, C0, 1, 1.25, 2.35, 0.5, 0.4, -0.35, Math.PI + 0.35, STEEL, K);
+  arch(m, B, 0, C0, 1, 1.25, 2.02, 0.07, 0.42, -0.35, Math.PI + 0.35, PORT, L);
+  // lockers, spinward of the hatch; a desk before them
+  for (let i = 0; i < 20; i++) bentBox(m, B, 4.02 + i * 0.6, 4.58 + i * 0.6, C0, C0 + 0.55, 0.06, 2.0, i % 5 === 2 ? [0.5, 0.3, 0.1] : [0.07 + 0.02 * (i % 3), 0.2, 0.22], K);
+  bentBox(m, B, 4, 16, C0, C0 + 0.5, 0, 0.06, STEEL, K);
+  bentBox(m, B, 6.5, 11.5, C0 + 2.2, C0 + 2.9, 0, 1.02, WOOD, K);
+  bentBox(m, B, 6.4, 11.6, C0 + 2.1, C0 + 3.0, 1.02, 1.07, [0.55, 0.52, 0.47], K);
+  bentBox(m, B, 8.3, 8.9, C0 + 2.3, C0 + 2.33, 1.07, 1.45, [0.45, 0.75, 1.0], L);
+  bentBox(m, B, 10.2, 10.5, C0 + 2.4, C0 + 2.7, 1.07, 1.3, WARM, L);
+  // benches and what came up in the last lift, the other way
+  bentBox(m, B, -15, -5, C0 + 0.15, C0 + 0.65, 0.4, 0.46, WOOD, K);
+  bentBox(m, B, -15, -5, C0, C0 + 0.08, 0.46, 0.95, WOOD, K);
+  for (let s = -14.8; s < -5; s += 2.4) bentBox(m, B, s, s + 0.06, C0 + 0.15, C0 + 0.65, 0, 0.4, STEEL, K);
+  for (const [s, c, w, h, col] of [[-20, 0.2, 1.2, 1.1, [0.5, 0.33, 0.1]], [-21.4, 0.2, 1.2, 0.8, [0.2, 0.3, 0.42]], [-20.1, 1.5, 1.0, 0.7, [0.42, 0.42, 0.4]], [-22.9, 0.3, 1.5, 1.5, [0.3, 0.32, 0.3]]]) bentBox(m, B, s, s + w, C0 + c, C0 + c + w * 0.8, 0, h, col, K);
+  // the signs: over the lockers; and on the far wall which country is under each pair of wells, and which lift is whose
+  add(sign('ARRIVALS  \u00b7  RING TIME', B, 10, C0 + 0.07, 2.75, 5));
+  add(sign('STOW WHAT FLOATS', B, -10, C0 + 0.07, 2.2, 4));
+  for (let k = 0; k < RING.spokes; k++) {
+    add(sign(`\u2193  ${REACHES[k].name.toUpperCase()}`, B, (k + 0.5) * SECTOR * RL, C1 - 0.07, 4.75, 11, -1));
+    add(sign(`${k + 1}`, B, k * SECTOR * RL, C1 - 0.07, 4.75, 5, -1));
+  }
+}
+
+// ---- the people ---------------------------------------------------------------------------------------------------------
+
+const NEAR = { low: [6, 16], medium: [14, 32], high: [26, 60], ultra: [45, 110] }, FINE = { low: [0.68, 0.42, 0.2], medium: [1, 0.42, 0.2], high: [1, 0.55, 0.3], ultra: [1, 0.68, 0.42] };
+
+// The same, drawn: hung on `parent`, which is in the Ring's frame.
+export class HallFolk {
+  constructor(parent, tier = 'medium') {
+    this.tier = NEAR[tier] ? tier : 'medium';
+    this.folk = new Folk(parent, { most: 24, near: NEAR[this.tier], fine: FINE[this.tier], shadows: false });
+  }
+  // t: the walk's clock, s; eye: the camera, the Ring's frame; light: { sun, sunLight [r, g, b], lamp [r, g, b] }, as the hall's surfaces have it
+  update(t, eye, light) {
+    const people = hallPeople(t, HALL_MOST[this.tier]).map((q) => {
+      const th = q.s / RL, up = [-Math.sin(th), 0, -Math.cos(th)], sp = [Math.cos(th), 0, -Math.sin(th)], at = [RL * Math.sin(th), q.c, RL * Math.cos(th)];
+      const way = [sp[0] * Math.cos(q.to), Math.sin(q.to), sp[2] * Math.cos(q.to)], chest = at.map((x, k) => x + 1.3 * up[k]);
+      // those at a well look down it; the clerk looks at whoever is in the hall
+      const wth = q.well !== undefined ? q.well / RL : 0, look = q.well !== undefined ? [(RL + 60) * Math.sin(wth), (HALL.wellC0 + HALL.wellC1) / 2, (RL + 60) * Math.cos(wth)] : q.looks ? eye : null;
+      return { ...q, at, up, way, look, shade: hallSun(chest, light.sun) };
+    });
+    const k = (c, x) => c.map((v) => v * x);
+    this.folk.put(people, { sun: light.sun, sunLight: light.sunLight, sky: k(light.lamp, 0.5), ground: k(light.lamp, 0.16), lamp: k(light.lamp, 0.3), air: [0, 0, 0, 0] }, eye, t);
+    return people.length;
+  }
+  dispose() { this.folk.dispose(); }
+}

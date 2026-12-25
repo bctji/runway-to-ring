@@ -238,6 +238,28 @@ Known gaps:
 - **GN4.** The roofed world is drawn as it was.
 - **GN5.** People walk through one another, and stop for nothing.
 
+### The hub's hall
+
+What the hall behind the hatch promises (README, "The hub's hall"). In `web/test/walk-hub.test.mjs`, and on the built page
+`walk-hub-page.test.mjs`. Each is shown able to fail by the change named.
+
+| # | Invariant | Why it holds | Enforced by |
+|---|---|---|---|
+| HH1 | **A well is where the hub lets one see out**: in the hall's floor, past the collar, short of the first hoop, clear of the lifts and of the way painted to their doors, and no radiator stands in its mouth. | The belt's numbers are chosen against `RING`'s and `WALK`'s. | "the wells are in the hall's floor…", all twelve. Able to fail: a mouth no wider than its glass. |
+| HH2 | **The Sun comes into the hall through the wells and nowhere else**, its edge as soft as its disc is wide, and what the Ring stops outside does not arrive. | `hallSun`: the line to the Sun through the glass and the mouth, then `sunReach`. | "the Sun comes into the hall…": in line with a well and beside it, through 10 m of shell sideways, a turn of the wheel at one place on the wall. Able to fail: the wells not asked. |
+| HH3 | **The sky is drawn wherever a well's glass is in the picture, and not behind a wall.** | `hallSkyBoxes`: a box round each lot of wells, four at the most. | "the sky is drawn where the wells are…": 400 stands and looks, every well's glass in the picture inside a box; from the hatch no box over the middle of the picture. On the page: the whole picture on the glass, nothing at a wall or over the floor by the hatch. Able to fail: one box round all; no boxes. |
+| HH4 | **Through the glass one sees out**, at low on a phone and at high. | The floor is cut, the Ring and the sky are drawn past it. | The page's first test: the picture's brightness spread 76 and 63 through the glass against 6 and 5 over the floor by the hatch. Able to fail: the floor not cut (spread 6). |
+| HH5 | **The hall's people are worked out from the walk's clock and nothing else**, stand where a person can (not on the glass, which is the walker's, nor in a lift's housing), and whatever the tier has room for is some who walk and some who do not. | `hallPeople(t, most)`. | "the hall's people…", at six moments. |
+| HH6 | **Nobody waits for a shader on the way into the hall.** | The hall is in the walk's scene, which the warmer looks after from before the first step. | The page's second test, with a compiler as slow as Windows' acted out. Able to fail: the walk's scenes not named to the warmer (the hall's, its signs' and its people's shaders waited for, 0.1 to 0.8 s each). |
+| HH7 | **The hall has one exposure, the page's own**, and at the lowest tier leaves out its rails and no more. | `walk-view.js`, `HALL_EXPOSURE`; `setQuality`. | The page's first test. |
+
+**Gaps.**
+
+- **GHH1.** The shader's `hallSun`, `wellAt` and the paint are written beside the plain ones in one file and are not run by a test: by eye.
+- **GHH2.** Nothing added to the hall is solid: a walker goes through the desk, the rails and the people. The core has the drum and the lifts' housings.
+- **GHH3.** Seen from outside, the hub's barrel has no wells in it (`ring.js`, another lane's tonight).
+- **GHH4.** From beside a well at a low angle one sees mostly its lining: the shell is 10 m thick.
+
 ### Nerve and the log
 
 What the game's part promises (README, "The log, and nerve"). The core's in `test_nerve` and `test_job`, the page's in `game.test.mjs` and, on the built page by

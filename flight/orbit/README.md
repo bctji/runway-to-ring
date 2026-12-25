@@ -1131,6 +1131,55 @@ the walk is laid out on is its own (`walk.cpp`'s plan); the Ring drawn from outs
 (`ring-plan.js`), and the two do not match. The Earth's light is in:
 where the Earth stands above the floor's level, the band takes a soft blue light from its sunlit part.
 
+### The hub's hall
+
+Behind the hatch is the hub's hall: the core's lobby, a drum about the axis 300 m across and 80 m long, where one weighs
+three hundredths of what one weighs on the floor. What makes it unlike any other room is what is outside it, and the only
+part of it that is near the outside is its floor, 10 m inside the hub's barrel. So the floor is cut through in a belt of
+twelve wells (`web/src/walk-hub-plan.js`), each 56 m round the drum and 26 m along it, glazed level with the floor in 8 m
+panes and walked on. Looking down through one is looking out along the wheel's radius: the spoke beside it going away to
+the land 4,850 m below, the land turning with one, a radiator's edge on the other side, the Earth going by behind and the
+stars past it. The hub turns with the wheel, so each well looks at one country for good, and the hall says which: its
+colour on the floor beside the well, its name on the wall over it. The belt lies where the hub leaves the view free: past
+the collar (which reaches 60 m along the axis), short of the first hoop, each well between a spoke's line and the radiator
+midway to the next; through the shell a well widens to its mouth, so that one sees out of it from beside it too.
+
+The Sun comes in through the wells and nowhere else. A place in the hall is in the Sun if the line from it to the Sun
+leaves through a well's glass and its mouth and then clears the Ring (`hallSun`, and the same arithmetic in the shader):
+with the Sun 21° out of the wheel's plane its light lies in patches on the far end wall and goes round it once in each
+turn of the wheel, 142 s. The hall's own light is warm and low, from a lamp along the axis with hoops round it and from
+panels in the end walls, so that the Sun in the wells is the bright thing; the eye has one exposure there, the page's own,
+and does not follow the day and night of the land below as it did.
+
+The hall has a shape: ribs up each end wall to a boss about the axis, a gallery 14 m up each wall with two storeys of
+lit rooms under it, a dado with a rail at a hand's height all the way round, rails across the wells' ends and beside the
+way from the hatch, the port's arch round the hatch, lockers and a desk spinward of it, benches and what came up in the
+last lift the other way (`web/src/walk-hub.js`). And people (`folk.js`): somebody who waves at whoever comes aboard, the
+desk's clerk, somebody on the bench, people at the wells' rails looking down at their country, one pointing, one holding
+on, and those who go round the belt at a walk, both ways: 18 of them at high and medium's 12, 5 at low, where they are
+worked out from the walk's clock and nothing else. Nothing added is solid to the walker (the core has the lifts' housings
+and no more): so it stands against a wall, overhead, or is a rail.
+
+The sky (the flight's far scene) is drawn only in boxes round the wells that are in the picture, wells that lie apart
+getting a box each; looking at a wall, none of it is drawn. The Ring itself was drawn behind the hall's walls before there
+were wells (the walk borrows the open Ring whole): what the wells cost is the sky. At the lowest tier the rails and their
+posts are left out.
+
+Timed in SwiftShader (software, so relative only), a 1280 × 720 frame from five standpoints (`tools/walk_shots.mjs --set
+hub --time`): by the hatch, along the belt, beside a well, down through a well, up at the far wall.
+
+| | the bare lobby | the hall |
+|---|---|---|
+| high | 0.73, 0.64, 0.87, 1.02, 0.75 s | 0.69, 0.71, 0.89, 1.19, 0.75 s |
+| low | 0.15, 0.15, 0.14, 0.17, 0.12 s | 0.21, 0.22, 0.21, 0.24, 0.19 s |
+
+The dearest look is at a well the Sun is shining into, with the Earth in it: 0.62 s before and 1.16 s now at high. At low
+the hall is 131 to 207 thousand triangles a frame where the lobby was 127 to 146 (both slices of the picture counted).
+
+Not in the hall: the way from the port to the hatch (350 m of the hub's inside), so the craft cannot be seen from it;
+anything solid but the lifts' housings (one walks through the desk); the wells' mouths in the hub as it is drawn from
+outside, where the barrel still has its painted belt of windows; shadows of the hall's own things in the Sun's patches.
+
 ### Out of the craft, in the open Ring
 
 With `?world=open` the Ring has no roof and its floor has air to breathe, the deck's too. Landed on a pad, the drive off,
