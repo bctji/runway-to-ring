@@ -240,7 +240,7 @@ and throws it up out of the air (INVARIANTS, GJ5); with the guard off it is 72.8
 
 **The ghost** (`game-ghost.js`, `game-ghost-view.js`). The best lap is kept in the browser and flown again beside the next one: a pale outline of a craft, where the best lap was so long
 after its start, and under the line how many seconds ahead of it one is, or behind. The tape (`replay.js`) keeps fifty seconds and a lap is longer, so the lap keeps its own: twice a second,
-how far round, how far from the middle, how high, and how the craft lay, as whole tenths and each mark's change from the last: 86 s of it is 173 marks and under nine thousand characters.
+how far round, how far from the middle, how high, and how the craft lay, as whole tenths and each mark's change from the last: a lap of 86 s is some 170 marks, and under nine thousand characters.
 It is where it was over the floor, not among the stars, so it is found from the floor under the craft itself. What is seen again behind the ending stands on the floor too: the
 standing camera is kept by the floor's own measures, for a place fixed in the site's axes is left behind by the wheel at seven kilometres a second (it was: the first ending showed the
 Ring from outside, receding).
