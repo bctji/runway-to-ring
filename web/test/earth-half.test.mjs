@@ -5,8 +5,17 @@
 // band round the limb and the square round the Sun are worked out in full, so what differs is that sharp detail, a
 // cloud's edge, a field's, the grass, is softer. That it is the same picture and only softer is what is held: averaged
 // over blocks of 4 by 4 pixels, where softness goes and a bias or a thing missing stays, the two agree closely. Pixel
-// by pixel they differ by what a quarter of the samples must, and that is held to as it was measured. Build first
-// (tools/build.mjs). Skipped without a built page or without Playwright and its Chromium. MIT.
+// by pixel they differ by what a quarter of the samples must, and how much that is depends on what is in the view: so
+// it is measured in the view itself. The full picture is brought to half its size (each 2 by 2 pixels to their mean)
+// and back up between them, which is the most a picture of half the size can carry, and the Earth from half the size
+// may differ from the full one by no more pixels than that does, and by no more on the whole. Nobody can tell a
+// picture worked out at half the size from the full one shown at half the size; a composite that is misplaced by a
+// pixel, or blurs more than its size makes it, differs by more. (It was held to a share measured once, 9 % of the
+// pixels more than 8 levels apart: the climb's sky has had more and smaller clouds since, the full picture halved
+// loses 10.9 % there and the Earth from half the size 10.0 %, and the test was red for a sky, not for a fault.)
+// Each case is seen to have been drawn at half: at high the shaders for it are made as it flies and were not there
+// yet when this asked, the Earth was drawn in full both times, and the case compared a picture with itself. Build
+// first (tools/build.mjs). Skipped without a built page or without Playwright and its Chromium. MIT.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
@@ -33,8 +42,26 @@ const COMPARE = `(() => {
     gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px);
     return px;
   };
-  const was = o.earth.resolution;
-  const full = shot(1), half = shot(0.5), mask = shot(0.5, 5);
+  const was = o.earth.resolution, ready = o.earth.ready;
+  o.earth.ready = null;   // nothing is waited for here: at a tier that does not begin with them, the shaders for half the size are made as it is drawn
+  const full = shot(1), half = shot(0.5), atHalf = o.earth.comp.visible && !o.earth.full.visible, mask = shot(0.5, 5);
+  o.earth.ready = ready;
+  // the full picture at half the size, each 2 by 2 to their mean, and back up between them
+  const halved = (() => {
+    const w = W >> 1, h = H >> 1, lo = new Float32Array(w * h * 3), out = new Float32Array(W * H * 4);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let c = 0; c < 3; c++) lo[(y * w + x) * 3 + c] = (full[(y * 2 * W + x * 2) * 4 + c] + full[(y * 2 * W + x * 2 + 1) * 4 + c] + full[((y * 2 + 1) * W + x * 2) * 4 + c] + full[((y * 2 + 1) * W + x * 2 + 1) * 4 + c]) / 4;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const fx = Math.max(0, Math.min(w - 1, (x + 0.5) / 2 - 0.5)), fy = Math.max(0, Math.min(h - 1, (y + 0.5) / 2 - 0.5)), x0 = Math.floor(fx), y0 = Math.floor(fy), x1 = Math.min(w - 1, x0 + 1), y1 = Math.min(h - 1, y0 + 1), ax = fx - x0, ay = fy - y0;
+      for (let c = 0; c < 3; c++) out[(y * W + x) * 4 + c] = (lo[(y0 * w + x0) * 3 + c] * (1 - ax) + lo[(y0 * w + x1) * 3 + c] * ax) * (1 - ay) + (lo[(y1 * w + x0) * 3 + c] * (1 - ax) + lo[(y1 * w + x1) * 3 + c] * ax) * ay;
+    }
+    return out;
+  })();
+  let sumHalved = 0, overHalved = 0;
+  for (let i = 0; i < W * H; i++) {
+    const k = i * 4, e = Math.max(Math.abs(full[k] - halved[k]), Math.abs(full[k + 1] - halved[k + 1]), Math.abs(full[k + 2] - halved[k + 2]));
+    sumHalved += e;
+    if (e > 8) overHalved++;
+  }
   o.earth.uniforms.uDebug.value = 0;
   o.earth.setResolution(was);
   const d = new Float64Array(W * H);
@@ -57,7 +84,7 @@ const COMPARE = `(() => {
   }
   blocks.sort((a, b) => a - b);
   const sorted = Array.from(d).sort((a, b) => a - b);
-  return { lean: Math.max(...lean.map(Math.abs)), mean: sum / (W * H), p99: sorted[Math.floor(0.99 * sorted.length)], over8: over / (W * H), inFull: inFull / (W * H), soft: blocks.reduce((a, b) => a + b, 0) / blocks.length, soft99: blocks[Math.floor(0.99 * blocks.length)] };
+  return { atHalf, meanHalved: sumHalved / (W * H), over8Halved: overHalved / (W * H), lean: Math.max(...lean.map(Math.abs)), mean: sum / (W * H), p99: sorted[Math.floor(0.99 * sorted.length)], over8: over / (W * H), inFull: inFull / (W * H), soft: blocks.reduce((a, b) => a + b, 0) / blocks.length, soft99: blocks[Math.floor(0.99 * blocks.length)] };
 })()`;
 
 const CASES = [
@@ -80,14 +107,17 @@ test('the Earth from half the size looks as it does in full, but for sharp detai
       await p.evaluate(() => { window.orbitSketch.state.warp = 0; });
       await p.evaluate(() => new Promise((done) => { let n = 3; const tick = () => (--n > 0 ? requestAnimationFrame(tick) : done()); requestAnimationFrame(tick); }));
       const r = await p.evaluate(COMPARE);
-      const say = `${c.name}: mean ${r.mean.toFixed(3)}, 99th percentile ${r.p99}, over 8 levels ${(r.over8 * 100).toFixed(2)} %, worked out in full ${(r.inFull * 100).toFixed(1)} %; on the whole ${r.lean.toFixed(2)} apart, over 4 x 4 blocks mean ${r.soft.toFixed(2)}, 99th percentile ${r.soft99.toFixed(1)}`;
+      const say = `${c.name}: mean ${r.mean.toFixed(3)} (the full picture halved: ${r.meanHalved.toFixed(3)}), 99th percentile ${r.p99}, over 8 levels ${(r.over8 * 100).toFixed(2)} % (halved: ${(r.over8Halved * 100).toFixed(2)} %), worked out in full ${(r.inFull * 100).toFixed(1)} %; on the whole ${r.lean.toFixed(2)} apart, over 4 x 4 blocks mean ${r.soft.toFixed(2)}, 99th percentile ${r.soft99.toFixed(1)}`;
       assert.deepEqual(errors, [], `${c.name}: errors`);
       console.log(`# ${say}`);
       assert.ok(r.soft < 1.6, say);
       assert.ok(r.lean < 0.8, say);
       assert.ok(r.soft99 < 22, say);   // small bright clouds a pixel or two across, from orbit in a small picture
-      assert.ok(r.mean < 3, say);
-      assert.ok(r.over8 < 0.09, say);
+      assert.ok(r.atHalf, `${c.name}: it was drawn at half the size, and not in full a second time`);
+      // no further from the full picture than the full picture itself is at half the size (and a little, for a sum of two roundings)
+      assert.ok(r.mean < r.meanHalved + 0.25, say);
+      assert.ok(r.over8 < r.over8Halved + 0.005, say);
+      assert.ok(r.mean > 0.05, `${c.name}: and it is not the full picture over again: ${say}`);
       assert.ok(r.inFull < 0.1, say);
       await p.close();
     }
