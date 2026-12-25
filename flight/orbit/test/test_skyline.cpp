@@ -8,6 +8,7 @@
 // TEST: thrown_about_among_them
 // TEST: slowly_among_them
 // TEST: no_landing_among_them
+// TEST: braked_before_what_stands
 // TEST: what_it_promises_there
 // TEST: what_it_promises_a_slow_climber
 // TEST: it_says_so_before
@@ -363,6 +364,95 @@ void noLandingAmongThem() {
     CHECK(f.flights >= 40 && f.crashed == 0 && f.inWall == 0, "%d of %d crashed, %d in a wall", f.crashed, f.flights, f.inWall);
 }
 
+// On its wheels in a street, the drive opened at a tower: braked, and stopped short of it; what the brakes take is no more than the guard counts on; and on the
+// runway, where nothing stands, a roll with the guard on is the roll without it. (Set down among towers and driven on, the craft met one at 13 m/s with the guard
+// silent: an attack's find, 2026-12-25.)
+void rolling(double x, double y, double course, double speed) {   // on its wheels there, as it stands on the runway, going so fast
+    oc::g = fresh();
+    State& s = oc::g;
+    const double high = oc::norm(s.r) - oc::RE;
+    const V3 up0 = oc::unit(s.r), up = oc::unit(oc::site.u * oc::RE + oc::site.e * x + oc::site.n * y), e = oc::unit(oc::site.e - up * oc::dot(oc::site.e, up)), n = oc::cross(up, e);
+    const V3 ahead = e * std::sin(course) + n * std::cos(course), nose0 = oc::rot(s.q, {1, 0, 0}), tilt = ahead + up * oc::dot(nose0, up0);   // the nose as high as it stands there
+    const V3 nose = oc::unit(tilt), right = oc::unit(oc::cross(nose, up)), down = oc::cross(nose, right);
+    s.r = up * (oc::RE + high);
+    s.q = oc::fromAxes(nose, right, down);
+    s.v = oc::cross(V3{0, 0, oc::WE}, s.r) + ahead * speed;
+    s.w = oc::irot(s.q, V3{0, 0, oc::WE});
+    oc::hands = oc::Controls{};
+    oc::hands.gearDown = 1;
+}
+void brakedBeforeWhatStands() {
+    // what the brakes take, on the runway
+    double least = 1e9;
+    for (double prop : {0.0, 30000.0})
+        for (double speed : {10.0, 30.0, 60.0, 100.0}) {
+            oc::g = fresh();
+            State& s = oc::g;
+            s.prop = prop;
+            const V3 from = s.r, nose = oc::rot(s.q, {1, 0, 0});
+            s.v = s.v + nose * speed;
+            oc::hands = oc::Controls{};
+            oc::hands.gearDown = 1;
+            oc::hands.brake = 1;
+            int k = 0;
+            for (; k < 50 * 120 && !s.crashed && oc::localOf(s).tas > 1; ++k) oc::stepOnce(s);
+            const double went = oc::norm(s.r - oc::rotateAbout(from, V3{0, 0, 1}, oc::WE * k * OC_DT));
+            least = std::fmin(least, speed * speed / (2 * went));
+            CHECK(!s.crashed && went < speed * speed / (2 * 3.2) + 0.4 * speed, "from %.0f m/s with %.0f kg it rolls %.0f m", speed, prop, went);
+        }
+    std::printf("  the brakes: %.2f m/s2 at the least, from 10 to 100 m/s, empty and full\n", least);
+    // in a street of Dallas, at the tower at its end
+    int tried = 0, braked = 0, short_ = 0;
+    double nearest = 1e9;
+    for (int i = 0; i < 60; ++i) {
+        double room = 0;   // m to the tower it meets with nobody minding it
+        for (int on = 0; on < 2; ++on) {
+            Dice d(8800 + i);
+            const double* t = tower(FIRST[0] + (int)(d.u() * COUNT[0]));
+            const double course = d(0, 2 * oc::PI), away = d(120, 500), speed = d(0, 45);
+            rolling(t[0] - std::sin(course) * away, t[1] - std::cos(course) * away, course, speed);
+            State& s = oc::g;
+            const V3 from = s.r;
+            double ground, wall = 1e9;
+            if (clear(s, &ground) < 30) break;
+            oc_guard(on);
+            oc::hands.throttle = 1;
+            if (i % 3 == 0) oc_hands(OC_HANDS_FREE);
+            bool had = false;
+            int k = 0;
+            for (; k < 50 * 40 && !s.crashed; ++k) {
+                oc::stepOnce(s);
+                had = had || s.guard.doing == OC_GUARD_DO_BRAKE;
+                wall = std::fmin(wall, clear(s, &ground));
+                if (!s.onGround && k > 50) break;   // it flew: no longer this test's
+            }
+            if (!on) {
+                room = oc::norm(s.r - oc::rotateAbout(from, V3{0, 0, 1}, oc::WE * k * OC_DT));
+                if (!s.crashed || !s.onGround || room < speed * speed / (2 * 3.2) + speed + 60) { ++short_; break; }   // it meets none on its wheels, or began with no room to stop in
+                continue;
+            }
+            ++tried;
+            braked += had;
+            nearest = std::fmin(nearest, wall);
+            CHECK(!s.crashed, "roll %d met a tower at %.1f s, having had %.0f m", i, oc::timeOf(s), room);
+        }
+    }
+    std::printf("  driven at a tower on its wheels, %d times with room to stop (%d others left out): with the guard none met it, braked in %d, the nearest %.1f m from a wall\n", tried, short_, braked, nearest);
+    CHECK(tried >= 12 && braked == tried && nearest > 1, "%d tried, %d braked, %.1f m", tried, braked, nearest);
+    // and on the runway nothing of it
+    unsigned hash[2];
+    for (int on = 0; on < 2; ++on) {
+        oc_reset(32.91569901, -97.02600098, 180.3);
+        oc_auto(OC_AUTO_OFF);
+        oc_guard(on);
+        oc_controls(0, 0, 0, 1, 0, 0, 0, 1, 0);
+        oc_step(50 * 12);
+        oc_guard(0);
+        hash[on] = oc_hash();
+    }
+    CHECK(hash[0] == hash[1], "a roll down the runway is another with the guard on: %08x and %08x", hash[0], hash[1]);
+}
+
 // The clearance a look promises, against what the same recovery leaves flown by the core.
 void whatItPromises() {
     std::vector<double> less;
@@ -552,6 +642,7 @@ const Test tests[] = {
     {"slowly_among_them", slowlyAmongThem},
     {"what_it_promises_a_slow_climber", whatItPromisesASlowClimber},
     {"no_landing_among_them", noLandingAmongThem},
+    {"braked_before_what_stands", brakedBeforeWhatStands},
     {"what_it_promises_there", whatItPromises},
     {"it_says_so_before", itSaysSoBefore},
     {"over_the_treetops", overTheTreetops},

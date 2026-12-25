@@ -93,6 +93,7 @@ const double LAND_BRAKES = 2.5, LAND_COMES = 5, LAND_ROOM = 200;   // m/s2, s, m
 const double LAND_LEVEL = 0.03, LAND_ROUGH = 1.0;    // and fit is no steeper than this, rise over run, nor rougher than that, m
 const double DIVES = 1.0, GLIDE_FLARE = 8.0;         // rad of path steeper for all of that speed that is missing; and the flare's m/s2 with only the speed to pay for it
 
+const double ROLL_BRAKES = 3.2, ROLL_LAG = 0.4, ROLL_GAINS = 0.5, ROLL_SHORT = 6, ROLL_CREEPS = 0.3;   // on its wheels: m/s2 the brakes are counted on for (measured: 3.6 and more), s before they bite, m/s it may gain in a step, m short of a wall that its nose stops; and m/s under which it is standing
 const double TAIL_MOST = -2.7, TAIL_LATE = 0.06;     // m, and s: how low the bells may swing under a craft just off the ground before it has stopped its nose, begun so late; at three metres under it is a wreck
 const double ROLL_FAST = 20, ROLL_SKID = 5 * D2R, ROLL_NOSE = -1.0 * D2R, ROLL_TAIL = 2.6;   // m/s, and the skid or the lean, the pitch, and m of tail in the runway, past which a craft on its wheels is going over
 
@@ -573,20 +574,33 @@ bool wetUnder(const Ride& b, const Sky& a, double later) { return a.water && gro
 // Whether what lies ahead is ground to land on: level, or nearly, for as far as the craft comes down and rolls, with nothing standing on it. A mountainside is not,
 // nor the end of a street: with the wheels down the guard let the craft down onto both, as onto a runway, and what the wheels met there was a slope
 // or a wall. (Of 1,622 flights thrown about the town and the Range with the wheels down or up, 18 with propellant ended so: the attack of 2026-12-25.)
+// m of such ground ahead of it, along a way on the level, and no more than `most`: to the first tower in its strip, or the first ground that is not level with what it is over.
+double fitAhead(const Ride& b, const Sky& a, V3 ahead, double most) {
+    if (a.town < 0 && !a.hills) return most;
+    const V3 aside{-ahead.y, ahead.x, 0};
+    const double under = a.hills ? hillUnder(a, b.at, 0) : a.level;
+    double far = most;
+    if (a.town >= 0) {
+        const V3 from = placeOf(a, V3{b.at.x, b.at.y, under + 1}), way = wayOf(a, ahead);
+        if (overRoofs(a.town, from, way, far, SIDE, OVER) > 0) {
+            double near = 0;
+            for (int i = 0; i < 10; ++i) { const double mid = (near + far) / 2; (overRoofs(a.town, from, way, mid, SIDE, OVER) > 0 ? far : near) = mid; }
+            far = near;
+        }
+    }
+    if (a.hills)
+        for (int i = 1; i <= 24 && most * (i - 1) / 24 < far; ++i)
+            for (const double off : {0.0, -WINGS, WINGS}) {
+                const double at = most * i / 24;
+                if (std::fabs(hillUnder(a, V3{b.at.x, b.at.y, 0} + ahead * at + aside * off, 0) - under) > LAND_LEVEL * at + LAND_ROUGH) far = std::fmin(far, most * (i - 1) / 24);
+            }
+    return far;
+}
 bool landsOn(const Ride& b, const Sky& a) {
     if (a.town < 0 && !a.hills) return true;
     const V3 nose = rot(b.q, {1, 0, 0});
     const double fast = std::hypot(b.v.x, b.v.y), run = fast * fast / (2 * LAND_BRAKES) + LAND_COMES * fast + LAND_ROOM;
-    const V3 ahead = fast > 5 ? V3{b.v.x, b.v.y, 0} * (1 / fast) : unit(V3{nose.x, nose.y, 0}), aside{-ahead.y, ahead.x, 0};
-    const double under = a.hills ? hillUnder(a, b.at, 0) : a.level;
-    if (a.town >= 0 && overRoofs(a.town, placeOf(a, V3{b.at.x, b.at.y, under + 1}), wayOf(a, ahead), run, SIDE, OVER) > 0) return false;
-    if (a.hills)
-        for (int i = 1; i <= 16; ++i)
-            for (const double off : {0.0, -WINGS, WINGS}) {
-                const double far = run * i / 16;
-                if (std::fabs(hillUnder(a, V3{b.at.x, b.at.y, 0} + ahead * far + aside * off, 0) - under) > LAND_LEVEL * far + LAND_ROUGH) return false;
-            }
-    return true;
+    return fitAhead(b, a, fast > 5 ? V3{b.v.x, b.v.y, 0} * (1 / fast) : unit(V3{nose.x, nose.y, 0}), run) >= run;
 }
 int planFor(const Ride& b, const Feel& f, int gear, bool water) {
     if (b.left <= 0 && f.wing < SPENT) return GLIDE;
@@ -1113,6 +1127,30 @@ void rollOn(State& s, const Local& L, double* throttle) {
     hands = asked;
 }
 
+// And on its wheels where something stands, towers or hills, it is braked before it can no longer stop short of that: the brakes held and the drive shut for as long as
+// the way ahead is shorter than they take, and the craft the pilot's again the moment it is not. The stick, the pedals and the wheels' lever stay the pilot's
+// throughout: pulled off the ground it flies, and is watched as anything that flies. What the brakes take was measured on the runway (test_guard.cpp,
+// braked_before_what_stands): 3.6 m/s2 at a walk and more with speed, light or full. On the hover's wheels it is the hover's. (Set down in a street or a valley
+// and driven on, the craft met a tower at 13 m/s and a slope at 90 with the guard silent: an attack with the hover's hands, 2026-12-25.)
+bool brakedShort(State& s, const Local& L, double* throttle) {
+    if (s.hover.on) return false;
+    const Sky a = skyOf(s, L);
+    if ((a.town < 0 && !a.hills) || a.water) return false;
+    const Ride b = rideOf(s, L);
+    const double fast = std::hypot(b.v.x, b.v.y);
+    if (fast < ROLL_CREEPS) return false;
+    const double takes = (fast + ROLL_GAINS) * (fast + ROLL_GAINS) / (2 * ROLL_BRAKES) + ROLL_LAG * fast + REACH + ROLL_SHORT;
+    if (fitAhead(b, a, V3{b.v.x, b.v.y, 0} * (1 / fast), takes) >= takes) return false;
+    const Controls asked = hands;
+    hands.throttle = 0;
+    hands.brake = 1;
+    rollOn(s, L, throttle);
+    *throttle = 0;
+    hands = asked;
+    s.guard.doing = OC_GUARD_DO_BRAKE;
+    return true;
+}
+
 // A crew's laws begin from the pitch and the bank they are handed, and hold them at first: they are handed a craft that flies
 // on its wing, the right way up, not going down, and turning little.
 bool crewCanHave(const State& s, const Local& L) {
@@ -1228,7 +1266,9 @@ void guardPilot(State& s, const Local& L, double* throttle) {
     if (k.silent) {
         if (k.flying) giveBack(s, L);
         k.next = 0;
-        if (k.silent == OC_GUARD_NO_GROUND) rollOn(s, L, throttle);
+        k.doing = OC_GUARD_DO_NONE;
+        if (k.silent == OC_GUARD_NO_GROUND && s.onGround && !called) { if (!brakedShort(s, L, throttle)) rollOn(s, L, throttle); }
+        else if (k.silent == OC_GUARD_NO_GROUND) rollOn(s, L, throttle);
         else whoFlies(s, L, throttle);
         return;
     }

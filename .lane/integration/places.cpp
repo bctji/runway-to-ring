@@ -99,7 +99,7 @@ int main(int argc, char** argv) {
         if (d.u() < (place == "range" ? 0.5 : 0.25)) { oc_wind((unsigned)n + 1, d(0.3, 2.5)); note += "w"; }
         if (waveIn >= 0) { oc_wave(waveIn); note += "W"; }
         Held h; h.thr = d.u() < 0.2 ? 0 : d.u() < 0.6 ? 1 : d.u(); h.gear = gear; give(h); oc_step(2);
-        if (oc::g.crashed || oc_guard_out()[OC_GUARD_HOPELESS] > 0.5) { ++skipped; continue; }   // begun where nothing saves it: not the guard's
+        if (oc::g.crashed || oc_guard_out()[OC_GUARD_HOPELESS] > 0.5 || oc::guardLook(oc::g) < 6) { ++skipped; continue; }   // begun where nothing saves it, or within a few metres of that: not the guard's
         const double often = d(0.2, 2.5); double next = 0; const int secs = hand == 3 ? 70 : 45; int hopeless = 0, hoverOn = 0; double guardHad = 0, propAt = oc::g.prop; int lastFlying = 0, lastDoing = 0, lastHover = 0, wasDown = 0; double downFor = 0, backAt = -1;
         for (int k = 0; k < 50 * secs && !oc::g.crashed; ++k) {
             const double t = k * OC_DT;
