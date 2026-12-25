@@ -499,7 +499,7 @@ void fallingInShort() {
     CHECK(lost == 0, "%d of 8 wrecked", lost);
 }
 
-// The crews near the Ring fly as they fly without it, to the bit: the deck's landing and its take-off.
+// The crews near the Ring fly as they fly without it, to the bit: the deck's landing and its take-off. And they are watched (test_guard_crew.cpp).
 void crewsAlone() {
     std::vector<double> one, two;
     for (int on = 0; on < 2; ++on) {
@@ -514,7 +514,7 @@ void crewsAlone() {
             if (i % 50 == 0) for (int k : {OC_SITE_E, OC_SITE_N, OC_SITE_U, OC_QW, OC_PROP}) (on ? two : one).push_back(get(k));
         }
         CHECK(gd(OC_GUARD_SAVES) == 0 && get(OC_CRASHED) == 0, "%.0f saves", gd(OC_GUARD_SAVES));
-        if (on) CHECK(gd(OC_GUARD_SILENT) == OC_GUARD_NO_CREW, "silent for %.0f", gd(OC_GUARD_SILENT));
+        if (on) CHECK(gd(OC_GUARD_SILENT) != OC_GUARD_NO_CREW && oc::g.guard.minds == 2, "silent for %.0f, minds %d: the crew is not watched", gd(OC_GUARD_SILENT), oc::g.guard.minds);
     }
     CHECK(one == two, "with the guard on, the crew's landing and take-off are other flights");
     std::printf("  the deck crew's landing and take-off, %zu numbers over two minutes: the same with the guard on and off\n", one.size());
