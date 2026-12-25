@@ -33,12 +33,19 @@ points it at another page, which is how a number from before is had.
    share of a texel it covers), so every tier and every distance has it and the streets drawn close to only sharpen it; highways
    are cut at a downtown's edge (`offCores`).
 
+7. **At low a suburb was a street grid on bare ground:** the painter's roofs are shingles from straight above, as dark as the yards,
+   and at low nothing stands on them. Where no house stands (`Country.stands(false)`, `uPaintOnly`) a painted roof has what a low eye
+   sees of a house, the lit slope and a wall. It changes low's ground in the towns, in the two finest maps: the `earth-half` lane was told.
+8. **Two houses in three that were sent to be drawn stood outside the eye's circle** (a square of whole tracts was sent). A tract's
+   houses and trees are kept in sixteen plots and only the plots the circle reaches go (`near()`, `PLOTS`); the picture is the same
+   to the pixel count (`town-far`: 35,401 pixels of houses at 3 km, 35,443 before).
+
 ## Cost
 
-`tools/speed.mjs` has the start point `streets` now. In software this machine's `--time` swings by a seventh from one run to the
-next, so it says nothing of a twentieth; `--deep` does. Medium, in the street: the houses and trees that now stand round the town
-are 32 to 35 and 10 ms of a frame of 1,020 to 1,030 (they were not drawn there before): 4 %. Low: nothing stands, the globe's own
-draw is what it was (the painter's new work is done when a map is drawn again, not each frame).
+`tools/speed.mjs` has the start point `streets`. In software `--time` swings by a seventh from run to run here; `--deep` is firmer.
+Houses and trees, which were not drawn at these places before: in the street, medium 10 + 3 ms of a 761 ms frame (2 %), high 24 + 9
+of 965 (3 %); 3 km short of Dallas at 150 m, where they fill the lower half of the picture, medium 61 + 10 ms and high 90 + 34 ms
+of frames of 600 to 980 ms (a tenth: what a neighbourhood under the eye cost near the field before, less the plots). Low: none.
 
 ## Next
 

@@ -119,3 +119,22 @@ test('low: under Dallas\'s towers the ground is streets and blocks, not fields',
     await p.close();
   } finally { await browser.close(); }
 });
+
+// Low draws no house: the painter's roofs are all a phone has of a suburb, and they are light enough to be seen as rows.
+test('low: 3 km short of Dallas the ground has roofs on it that the painting of a tier with houses does not need', { skip: why, timeout: 900000 }, async () => {
+  const browser = await chromium.launch({ args: ARGS });
+  try {
+    const { p } = await open(browser, 'low', short(3, 150), [0, 0.3, 60], '2026-11-12T19:00Z');
+    assert.equal(await p.evaluate(() => window.orbitSketch.earth.country.paintOnly.value), 1);
+    await frames(p, 10);
+    const lum = (px, i) => 0.299 * px[4 * i] + 0.587 * px[4 * i + 1] + 0.114 * px[4 * i + 2], withIt = await picture(p);
+    await p.evaluate(() => window.orbitSketch.earth.country.stands(true));
+    await frames(p, 14);
+    const without = await picture(p);
+    let n = 0, lighter = 0;
+    for (let y = 200; y < 350; y++) for (let x = 20; x < 620; x++) { const i = y * W + x; n++; if (lum(withIt, i) > lum(without, i) + 12) lighter++; }
+    console.log(`# low, 3 km short of Dallas at noon: ${(100 * lighter / n).toFixed(0)} % of the ground is lighter for its roofs`);
+    assert.ok(lighter > 0.08 * n, `${(100 * lighter / n).toFixed(0)} % of the ground is lighter for its roofs`);
+    await p.close();
+  } finally { await browser.close(); }
+});
