@@ -116,5 +116,8 @@ export class SmallWaves {
     renderer.autoClear = auto;
   }
 
+  // Its passes, [thing, camera] each, for whoever asks for shaders ahead (warm.js): one thing for each of its three.
+  asides() { return this.canFloat ? (this.all ||= [this.turn, this.halve, this.apart].map((m) => [Object.assign(new THREE.Mesh(this.mesh.geometry, m), { frustumCulled: false }), this.camera])) : []; }
+
   dispose() { if (!this.canFloat) return; for (const x of [this.start, ...this.pair, ...this.tiles, this.turn, this.halve, this.apart, this.mesh.geometry]) x.dispose(); }
 }

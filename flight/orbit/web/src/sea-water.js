@@ -600,5 +600,12 @@ export class Water {
     U.uTime.value = t % 4096;
   }
 
+  // The passes it draws of its own before the picture (the solid waves' map, the small waves' transform, the foam), [thing, camera] each, for whoever asks
+  // for shaders ahead (warm.js); and their materials, which before() is not to be called without.
+  asides() { return [...(this.solid ? [[this.solid.scene, this.solid.camera]] : []), ...(this.small ? this.small.asides() : []), ...(this.foam ? [[this.foam.scene, this.foam.camera]] : [])]; }
+  get passes() { return this.own ||= this.asides().map(([thing]) => (thing.isScene ? thing.children[0] : thing).material); }
+  // Whether the water is drawn at all: not before its maps have been (sea.js).
+  shown(fed) { for (const m of [this.level, this.ridge]) m.geometry.setDrawRange(0, fed ? Infinity : 0); }
+
   dispose() { this.solid?.dispose(); this.small?.dispose(); this.foam?.dispose(); this.mesh.removeFromParent(); for (const m of [this.level, this.ridge]) { m.geometry.dispose(); m.material.dispose(); } }
 }
