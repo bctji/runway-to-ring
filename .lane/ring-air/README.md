@@ -4,7 +4,8 @@ Not part of the product: a working file of this branch. The integrating session 
 (this lane removes it before its last handover). **On resuming, or after a compaction: read this file first,
 then `git log --oneline -15`, `git status`, `git fetch origin`, and the message box (ReadNotifications).**
 
-Last brought up to date: 2026-12-24 03:52 UTC.
+Last brought up to date: 2026-12-24 23:10 UTC, handed over at that and stopped. **Read the message box before starting anything: twice in one evening it held
+something that came first.**
 
 ## The task, in short
 
@@ -37,6 +38,21 @@ file at a time; a README section; INVARIANTS rows with the known gaps; an attack
   `exp/`, the core's draft as `draft.patch` against febed09). Native suite: 203 tests, 121 s on 4 cores.
 
 ## Where it stands
+
+**The second call, 2026-12-24 19:48 UTC** (integrating session, for the owner; `flight/orbit/handoff/DEEP_AIR.md` has the decisions):
+the open Ring's air is to be deep. Done, on this branch (no `lane/deep-air`: this lane pushes only here):
+- [x] The function alone, c1041a3: exp(-h/75) (1 - (h/300)^4)^2, nothing from 300 m. `OC_AIR_TOP_M` 300, `OC_AIR_SCALE_M` 75; PLATEAU and SKIN gone.
+- [x] All in the core that counted on fifty metres; what turned red and whose it is stands in DEEP_AIR.md. RING_AIR_SPEC sections 1 to 3,
+      INVARIANTS O20 to O23, the README. `mut_air`, `mut_review`, `mut_deep` (7): all caught.
+- [x] **Two faults of the guard with crews, in the page the owner had** (message of 20:15, read at 20:58): a crew called off the port was held
+      for ever, an autoland given back on its way in was held till it fell out. The rule asked how the craft lay; now the core flies the crew
+      ahead on a copy (`crewClears`, ring_guard.cpp; the autoland looks for itself when the craft is in order, `ringGuardHolds`). Also a
+      crew called out of another crew's flight (`oc_auto`). Tables: `exp/crewtable.cpp`, `exp/crewtocrew.cpp`. `crews_on_wip.patch` is the
+      mend alone for integration/wip 538357e.
+- [x] The guard's last moments in either air: `exp/moments.cpp`.
+
+What would come next, if asked: a guard that watches crews all the way (GK8); an "up" for thrust vectoring in the Ring (GV9).
+
 
 - [x] D1, A2, A4, the jet's strike, the wind, the wheels, the walls and terraces; the review's nine findings. Handed over at
       81a110b (23:05 UTC); merged by the integrating session into integration/wip 2b6cca7, whose own cure of the false boom stays.

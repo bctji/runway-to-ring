@@ -1,7 +1,8 @@
-// The autoland on the built page, in Chromium: a made-up approach (rehearsal.mjs) laid over the core's readouts, and what a
-// person sees of it. The instrument is up, clear of the page's other parts and of the craft, on a desktop and on a phone
-// either way up; the path stands in the sky and its gates light as the craft goes through; the page's own marks and readouts
-// draw in; from the cockpit and from the pad there is a view of it; and once down the score. Then the keys: Shift-C asks for
+// The approach on the built page, in Chromium. The autoland's, as the core flies it from the fix: its instrument is up, clear of the
+// page's other parts and of the craft, on a laptop and on a phone either way up; the road it has solved stands in the sky, and none
+// of a person's gates; the page's own marks and readouts draw in; there is a view of it from the cockpit, from beside the pad and from
+// the wing; and once down what it foresaw against what came. A person's, on a made-up flight (rehearsal.mjs) laid over the core's
+// readouts: the gates light as the craft goes through them, and once down the score. Then the keys: Shift-C asks for
 // the autoland and opens the Ring for it, and Shift-0 starts the short tour. Build first (tools/build.mjs). Skipped without a
 // built page or without Playwright and its Chromium. MIT.
 import { test } from 'node:test';
@@ -35,7 +36,21 @@ async function open(browser, query, options) {
   return { p, context, errors };
 }
 
-// The core's readouts from here on the made-up flight's at window.at, seconds from the fix; the core itself stands still.
+// The core's own flight from the fix: the page's clock stands, and window.fly(t) steps the core to t seconds from there, the page keeping
+// what it keeps of a flight as it goes (autoland-view.js, keep).
+async function real(p) {
+  await p.addScriptTag({ content: rehearsal() });
+  await p.evaluate(() => {
+    const o = window.orbitSketch, { core, ctx } = o, t0 = core.s.t;
+    Object.defineProperty(o.state, 'debt', { get: () => 0, set: () => {}, configurable: true });
+    document.getElementById('help').classList.remove('shown');
+    window.fly = (t, down = false) => { while ((down ? !(core.deck.tdT > t0 && core.s.t > core.deck.tdT + t) : core.s.t - t0 < t) && !core.s.crashed && core.s.t - t0 < 300) { core.step(5); ctx.autoland.keep(ctx); } };
+    window.fly(1);
+  });
+  await p.waitForFunction(() => document.getElementById('autoland-panel').style.display === 'block' && window.orbitSketch.ctx.autoland.share === 1, null, WAIT);
+}
+
+// A person's: the core's readouts from here on the made-up flight's at window.at, seconds from the fix; the core itself stands still.
 async function lay(p) {
   await p.addScriptTag({ content: rehearsal() });
   await p.evaluate(() => {
@@ -43,7 +58,7 @@ async function lay(p) {
     Object.defineProperty(o.state, 'debt', { get: () => 0, set: () => {}, configurable: true });
     document.getElementById('help').classList.remove('shown');
     window.at = 2;
-    core.read = () => { read(); if (window.at !== null) Rehearsal.overlay(core, Rehearsal.rehearse(window.at, { sigmaAt })); return core.s; };
+    core.read = () => { read(); if (window.at !== null) Rehearsal.overlay(core, Rehearsal.rehearse(window.at, { sigmaAt, hand: window.at >= 0 })); return core.s; };
   });
   await p.waitForFunction(() => document.getElementById('autoland-panel').style.display === 'block' && window.orbitSketch.ctx.autoland.share === 1, null, WAIT);
 }
@@ -68,7 +83,7 @@ const look = (p) => p.evaluate(() => {
   for (const e of [...document.querySelectorAll('#top, #readouts, #stick, #throttle, #buttons button, #tour-caption')]) { const r = seen(e); if (r && c[0] > r.left && c[0] < r.right && c[1] > r.top && c[1] < r.bottom) over.push(e.id || e.textContent); }
   return {
     over,
-    hits, panel: [P.left, P.top, P.right, P.bottom].map(Math.round), craft: at([s.siteE, s.siteN, s.siteU]), path: a.path.group.visible, approach: document.body.classList.contains('approach'),
+    hits, panel: [P.left, P.top, P.right, P.bottom].map(Math.round), craft: at([s.siteE, s.siteN, s.siteU]), gates: a.path.group.visible && a.path.uniforms.uLines.value > 0, road: a.solved.group.visible, approach: document.body.classList.contains('approach'),
     marks: ['fpm', 'target'].map((id) => getComputedStyle(document.getElementById(id)).display), label: document.getElementById('al-pad').textContent, labelShown: document.getElementById('al-pad').style.display !== 'none',
     readouts: Math.round(document.getElementById('readouts').getBoundingClientRect().height), inside: P.left >= 0 && P.top >= 0 && P.right <= innerWidth && P.bottom <= innerHeight, fov: o.ctx.camera.fov, status: document.getElementById('statusline').textContent,
   };
@@ -80,22 +95,74 @@ const clear = (v, what) => {
   assert.ok(v.craft && !(v.craft[0] > v.panel[0] && v.craft[0] < v.panel[2] && v.craft[1] > v.panel[1] && v.craft[1] < v.panel[3]), `${what}: the craft at ${v.craft}, the panel at ${v.panel}`);
 };
 
-test('a made-up approach on a desktop: the instrument, the gates, the three views, the score, the keys', { skip: why, timeout: 300000 }, async () => {
+test('the autoland down on a laptop: its road and no gates, who holds it up, the views, and what it foresaw against what came', { skip: why, timeout: 300000 }, async () => {
+  const browser = await chromium.launch({ args: ARGS });
+  try {
+    const { p, context, errors } = await open(browser, '?q=low&scene=approach', { viewport: { width: 1366, height: 768 } });
+    assert.equal(await p.$eval('#btn-world', (e) => e.getAttribute('aria-pressed')), 'true', 'OPEN RING lit in the open world');
+    await real(p);
+    assert.equal(await p.evaluate(() => window.orbitSketch.core.ringAir.wind), 1, 'in a breeze, which nobody had to ask for');
+    const holds = () => p.evaluate(() => { const a = window.orbitSketch.ctx.autoland, h = a.heldBy.at.at(-1); return { air: h.air, drive: h.drive, ways: a.ways.kept.length, n: a.ways.way && a.ways.way.n }; });
+    for (const [t, status, who] of [[2, 'FINAL', null], [27, 'FINAL', 'air'], [53, '(CONVERT|DOWN)', 'drive']]) {
+      await p.evaluate((t) => window.fly(t), t);
+      await frames(p, 3);
+      const v = await look(p), h = await holds();
+      clear(v, `${t} s`);
+      assert.ok(v.road && !v.gates && v.approach, 'its road is in the sky, and no gates, which it does not fly');
+      assert.deepEqual(v.marks, ['none', 'none'], 'the orbit\'s marks give way');
+      assert.ok(v.readouts < 40, `the readouts drawn in to a line, ${v.readouts} px`);
+      assert.match(v.status, new RegExp(`^AUTOLAND · ${status} · pad 2`));
+      if (t < 50) { assert.ok(v.labelShown); assert.match(v.label, /^PAD 2touch in [01]:\d\d, 0\.2\d m\/s$/); }
+      assert.ok(h.ways > 1 && h.n > 5 * t * 0.8, `${h.n} ways solved by then, ${h.ways} of them to be seen`);
+      if (who) assert.ok(h[who] > 0.85, `at ${t} s ${JSON.stringify(h)}`);
+    }
+    // the other views: V goes round them all, and none shows a sky with nothing in it
+    await p.evaluate(() => { window.orbitSketch.command('scene-approach'); });
+    const seen = {};
+    for (let i = 0; i < 9; i++) {
+      await frames(p, 2);
+      const v = await p.evaluate(() => { const o = window.orbitSketch, s = o.core.s, a = o.ctx.autoland, P = [s.siteE, s.siteN, s.siteU]; return { view: o.ctx.VIEWS[o.state.view], away: Math.hypot(...P.map((x, k) => x - o.ctx.cam[k])), at: a.screen(o.ctx, P), free: a.placed.panel.free, fov: o.ctx.camera.fov, going: getComputedStyle(document.getElementById('al-way')).display }; });
+      if (seen[v.view]) break;
+      seen[v.view] = v;
+      const was = v.view;
+      await p.keyboard.press('v');
+      await p.waitForFunction((was) => window.orbitSketch.ctx.VIEWS[window.orbitSketch.state.view] !== was, was, WAIT);
+    }
+    for (const view of ['chase', 'cockpit', 'from the Ring', 'from the wing']) assert.ok(seen[view], `${view} is one of ${Object.keys(seen)}`);
+    assert.ok(!seen['from the ground'], 'a Texan sky, from inside the Ring');
+    assert.equal(seen.cockpit.going, 'block', 'in the cockpit, the way the craft is going');
+    assert.ok(seen['from the wing'].away > 11 && seen['from the wing'].away < 30, `on the wing, ${seen['from the wing'].away.toFixed(0)} m from its middle`);
+    const far = seen['from the Ring'], mid = [far.free.x + far.free.w / 2, far.free.y + far.free.h / 2];
+    assert.ok(far.away > 1200 && far.fov < 20 && Math.abs(far.at[0] - mid[0]) < 30 && Math.abs(far.at[1] - mid[1]) < 30, `from beside the pad by a long lens, the craft in the middle of what is free: ${JSON.stringify(far)}`);
+    await p.evaluate(() => { const o = window.orbitSketch; o.state.view = 0; });
+    // down: what was foreseen and what came, until it has been read; and then the view is the craft's alone
+    await p.evaluate(() => window.fly(2, true));
+    await p.waitForFunction(() => window.orbitSketch.ctx.autoland.score && Math.round(window.orbitSketch.core.autoland.phase) === 8, null, WAIT);
+    await frames(p, 2);
+    const card = await p.evaluate(() => { const a = window.orbitSketch.ctx.autoland, r = a.score; return { in: r.first.in - r.came.in, sink: r.came.sink, n: r.n, say: r.say, panel: document.getElementById('autoland-panel').style.display, replay: document.getElementById('btn-film').style.display }; });
+    assert.ok(Math.abs(card.in) < 8 && card.sink < 0.5 && card.n > 250 && /^The wings carried it from/.test(card.say), JSON.stringify(card));
+    assert.deepEqual([card.panel, card.replay], ['block', 'block'], 'and the landing can be seen again');
+    await p.evaluate(() => { window.orbitSketch.ctx.autoland.scoreAt = -1e9; });
+    await p.waitForFunction(() => document.getElementById('autoland-panel').style.display === 'none', null, WAIT);
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally { await browser.close(); }
+});
+
+test('a person\'s approach on a made-up flight: the gates light as they are flown, the cues are up, the score; and the page is as it was', { skip: why, timeout: 300000 }, async () => {
   const browser = await chromium.launch({ args: ARGS });
   try {
     const { p, context, errors } = await open(browser, '?q=low&at=775&world=open', { viewport: { width: 1000, height: 640 } });
-    assert.equal(await p.$eval('#btn-world', (e) => e.getAttribute('aria-pressed')), 'true', 'OPEN RING lit in the open world');
     await lay(p);
     for (const t of [2, 40, 60]) {
       await p.evaluate((t) => { window.at = t; }, t);
       await frames(p, 3);
       const v = await look(p);
       clear(v, `${t} s`);
-      assert.ok(v.path && v.approach, 'the path is in the sky');
-      assert.deepEqual(v.marks, ['none', 'none'], 'the orbit\'s marks give way');
-      assert.ok(v.readouts < 40, `the readouts drawn in to a line, ${v.readouts} px`);
+      assert.ok(v.gates && !v.road && v.approach, 'the path and its gates are in the sky');
       assert.equal(v.label, 'PAD 2');
-      if (t < 50) assert.ok(v.labelShown && /^AUTOLAND · FINAL · pad 2/.test(v.status), v.status);
+      if (t < 50) assert.ok(v.labelShown && /^HAND · ON THE APPROACH · pad 2/.test(v.status), v.status);
+      assert.deepEqual(await p.evaluate(() => ['al-way', 'al-fd'].map((id) => document.getElementById(id).style.display)), ['block', 'block'], 'the way it goes, and the way to go');
     }
     // flown through frame by frame, every gate between there and here lights as gone through
     await p.evaluate(() => { window.at = 2; window.orbitSketch.ctx.autoland.flown.fresh(); });
@@ -106,31 +173,10 @@ test('a made-up approach on a desktop: the instrument, the gates, the three view
     // down: the score
     await p.evaluate(() => { window.at = Rehearsal.LAND.touchAt() + 1; });
     await p.waitForFunction(() => window.orbitSketch.ctx.autoland.score, null, WAIT);
-    assert.ok(await p.evaluate(() => window.orbitSketch.ctx.autoland.score.score) > 90);
-    // the other two views, back on the way down
-    await p.evaluate(() => { window.at = 20; });
-    await frames(p, 2);
-    const chase = await p.evaluate(() => window.orbitSketch.ctx.cam);
-    await p.keyboard.press('v');
-    await p.waitForFunction(() => window.orbitSketch.state.view === 1, null, WAIT);
-    await frames(p, 2);
-    assert.equal(await p.$eval('#al-way', (e) => e.style.display), 'block', 'in the cockpit, the way the craft is going');
-    await p.keyboard.press('v');
-    await p.waitForFunction(() => window.orbitSketch.state.view === 2, null, WAIT);
-    await frames(p, 2);
-    const far = await p.evaluate(() => ({ free: window.orbitSketch.ctx.autoland.placed.panel.free, cam: window.orbitSketch.ctx.cam, fov: window.orbitSketch.ctx.camera.fov, craft: window.orbitSketch.ctx.autoland.screen(window.orbitSketch.ctx, [window.orbitSketch.core.s.siteE, window.orbitSketch.core.s.siteN, window.orbitSketch.core.s.siteU]) }));
-    assert.ok(Math.hypot(...far.cam.map((x, i) => x - chase[i])) > 1200, 'from beside the pad');
-    const mid = [far.free.x + far.free.w / 2, far.free.y + far.free.h / 2];
-    assert.ok(far.fov < 20 && Math.abs(far.craft[0] - mid[0]) < 30 && Math.abs(far.craft[1] - mid[1]) < 30, `by a long lens, the craft in the middle of what is free: ${JSON.stringify(far)}`);
-    // on through whatever views others have that show something from here (view-math.js, worthSeeing), and round to the first
-    for (let view = await p.evaluate(() => window.orbitSketch.state.view); view !== 0;) {
-      await p.keyboard.press('v');
-      await p.waitForFunction((was) => window.orbitSketch.state.view !== was, view, WAIT);
-      view = await p.evaluate(() => window.orbitSketch.state.view);
-      assert.notEqual(await p.evaluate(() => window.orbitSketch.ctx.VIEWS[window.orbitSketch.state.view]), 'from the ground', 'a Texan sky, from inside the Ring');
-    }
+    const score = await p.evaluate(() => { const r = window.orbitSketch.ctx.autoland.score; return [r.own, r.score]; });
+    assert.ok(score[0] && score[1] > 90, JSON.stringify(score));
     // off the approach, the page is as it was
-    await p.evaluate(() => { window.at = null; window.orbitSketch.core.read(); });
+    await p.evaluate(() => { window.at = null; window.orbitSketch.ctx.autoland.score = null; window.orbitSketch.core.read(); });
     await p.waitForFunction(() => !document.body.classList.contains('approach') && document.getElementById('autoland-panel').style.display === 'none', null, WAIT);
     assert.equal(await p.evaluate(() => window.orbitSketch.ctx.camera.fov), 60);
     assert.deepEqual(errors, []);
@@ -141,32 +187,33 @@ test('a made-up approach on a desktop: the instrument, the gates, the three view
 test('on a phone, upright and on its side, the instrument is clear of the stick, the throttle, the buttons and the craft', { skip: why, timeout: 300000 }, async () => {
   const browser = await chromium.launch({ args: ARGS });
   try {
-    const { p, context, errors } = await open(browser, '?q=low&at=775&world=open', { ...devices['iPhone 13'], deviceScaleFactor: 1 });
-    await lay(p);
+    const { p, context, errors } = await open(browser, '?q=low&scene=approach', { ...devices['iPhone 13'], deviceScaleFactor: 1 });
+    await real(p);
     // the tour's words at every moment of the approach, in three lines at the most under their title: more would come down over the pad
     const lines = await p.evaluate(() => {
-      const o = window.orbitSketch, e = document.getElementById('tour-caption'), most = { n: 0, text: '' }, at = window.at;
+      const o = window.orbitSketch, { core } = o, e = document.getElementById('tour-caption'), most = { n: 0, text: '', said: 0 };
       document.body.classList.add('touring', 'landing', 'approach');
       e.innerHTML = '<b>T</b><span></span>';
       const words = e.lastChild, line = parseFloat(getComputedStyle(e).lineHeight);
-      for (let t = -120; t < Rehearsal.LAND.touchAt() + 2; t += 1) {
-        window.at = t;
-        o.core.read();
-        words.textContent = Rehearsal.landingCaption(Rehearsal.snapshot(o.core, false, 0))[1];
-        const n = Math.round(words.getBoundingClientRect().height / line);
-        if (n > most.n) Object.assign(most, { n, text: words.textContent });
-      }
+      const say = () => { words.textContent = Rehearsal.landingCaption(Rehearsal.snapshot(core, false, 0))[1]; most.said++; const n = Math.round(words.getBoundingClientRect().height / line); if (n > most.n) Object.assign(most, { n, text: words.textContent }); };
+      for (let t = 1; t < 72; t += 1) { window.fly(t); say(); }
+      const was = { s: { ...core.s }, autoland: { ...core.autoland }, deck: { ...core.deck }, ringAir: { ...core.ringAir } };
+      for (let t = -120; t < 0; t += 1) { Rehearsal.overlay(core, Rehearsal.rehearse(t, { sigmaAt: () => 0 })); say(); }   // out from the hub, which this start has behind it
+      for (const k in was) Object.assign(core[k], was[k]);
       document.body.classList.remove('touring', 'landing');
       e.innerHTML = '';
-      window.at = at;
       return most;
     });
+    await p.evaluate(() => { window.orbitSketch.command('scene-approach'); });
+    await real(p);
     assert.ok(lines.n > 1 && lines.n <= 3, `${lines.n} lines: ${lines.text}`);
     for (const [w, h] of [[390, 664], [750, 342]]) {
       await p.setViewportSize({ width: w, height: h });
       await p.evaluate(() => { window.orbitSketch.ctx.autoland.placedAt = -1e9; });
-      for (const t of [2, 60]) {
-        await p.evaluate((t) => { window.at = t; }, t);
+      await p.evaluate(() => { window.orbitSketch.command('scene-approach'); });
+      await real(p);
+      for (const t of [2, 50]) {
+        await p.evaluate((t) => window.fly(t), t);
         await settled(p, false);
         clear(await look(p), `${w} by ${h}, ${t} s`);
         // and with the tour's words over it, as long as they come

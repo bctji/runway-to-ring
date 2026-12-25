@@ -52,7 +52,7 @@ export const HELP_PAGES = [
   ] },
   { name: 'Looking about', rows: [
     ['drag, wheel', 'look round the craft; nearer, farther'],
-    ['V', 'the view: from behind, from the cockpit, from the Ring, from the ground'],
+    ['V', 'the view: from behind, the cockpit, the Ring, the ground, and by the Ring the wing'],
     ['Shift-V', 'after a landing by the glide path: see it again, by five cameras'],
     ['N', 'the map: orbit, the Ring close up, the ground track (Shift-N: the next)'],
     ['F', 'the Moon through a telescope, and back'],
@@ -87,6 +87,7 @@ export const HELP_TOUCH_PAGES = [
     ['CHALLENGES', 'five things to fly by hand, against a mark; the best of each is kept'],
     ['SHOW', 'the display: thrust vectoring\'s figures over the field, and a landing; the stick takes over'],
     ['OPEN RING', 'the Ring with no roof over its band, or with one: from 8 km off'],
+    ['WIND', 'over the open Ring\'s floor: calm, a breeze, fresh, strong'],
     ['CREW', 'take the controls; give them back to the crew'],
     ['TO ORBIT', 'skip ahead to orbit, the crew flying'],
     ['TIME + −', 'time faster / slower (slower than 1× stops it)'],

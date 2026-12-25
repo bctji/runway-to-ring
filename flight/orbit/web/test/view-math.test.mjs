@@ -30,9 +30,9 @@ test('in orbit, the turn of the air adds its few hundred metres a second, as ORB
 });
 
 test('V passes over the views that would show an empty sky: the Ring\'s from the Earth, the ground\'s from orbit', () => {
-  const seen = (s) => ['chase', 'cockpit', 'from the Ring', 'from the ground', 'flyby'].filter((v) => worthSeeing(v, s));
+  const seen = (s) => ['chase', 'cockpit', 'from the Ring', 'from the ground', 'flyby', 'from the wing'].filter((v) => worthSeeing(v, s));
   assert.deepEqual(seen({ alt: 3000, ringRange: 1.29e7 }), ['chase', 'cockpit', 'from the ground', 'flyby']);
-  assert.deepEqual(seen({ alt: 5e5, ringRange: 650 }), ['chase', 'cockpit', 'from the Ring', 'flyby']);
+  assert.deepEqual(seen({ alt: 5e5, ringRange: 650 }), ['chase', 'cockpit', 'from the Ring', 'flyby', 'from the wing']);
   assert.deepEqual(seen({ alt: 3e5, ringRange: 6e5 }), ['chase', 'cockpit', 'flyby']);
   assert.ok(SEEN_FROM.high > 44000, 'the shocks of an ascent past Mach 2 are watched from the ground');
 });

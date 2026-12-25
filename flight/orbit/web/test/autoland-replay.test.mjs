@@ -9,8 +9,9 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AUTOLAND_OUT } from '../src/autoland-hud.js';
-import { overPad, pathHeight, ringFrame, waysAt } from '../src/autoland-math.js';
-import { AFTER_S, EVERY_S, Tape, bridgeEye, bridgeOut, craftIn, cutFilm, filmAt, inPicture, lensOn } from '../src/autoland-replay.js';
+import { bridgeOut, overPad, ringFrame, waysAt } from '../src/autoland-math.js';
+import { Ways, on } from '../src/autoland-way.js';
+import { AFTER_S, EVERY_S, Tape, bridgeEye, craftIn, cutFilm, filmAt, gateEye, inPicture, lensOn } from '../src/autoland-replay.js';
 import { AUTO, Core, DT, RING } from '../src/core.js';
 import { DECK_OUT } from '../src/deck-hud.js';
 import { DOCK_OUT } from '../src/dock-hud.js';
@@ -49,7 +50,7 @@ test('read back at any moment, the tape has the craft where it was, turned as it
   const f = await flown();
   if (!f) { t.skip('the core has no start point at the fix'); return; }
   const { core, tape, truth } = f, at = { place: 0, turn: 0 }, late = new Map();
-  assert.ok(tape.length > 80, `${tape.length} s of it`);
+  assert.ok(tape.length > tape.touch - tape.from + AFTER_S - 0.2 && tape.length > 45, `${tape.length} s of it`);
   for (const w of truth.filter((q) => q.t >= tape.from && q.t <= tape.to)) {
     tape.put(w.t, core);
     const c = seen(core.s);
@@ -85,11 +86,11 @@ test('the film: a camera on for every moment from the fix to after the touch, ab
   const f = await flown();
   if (!f) { t.skip('the core has no start point at the fix'); return; }
   const { core, tape } = f, film = cutFilm(tape), W = 1280, H = 720;
-  assert.deepEqual(film.shots.map((s) => s.name), ['FROM THE BRIDGE', 'FROM THE WING', 'AT A GATE', 'FROM THE PAD', 'THE TOUCH']);
+  assert.deepEqual(film.shots.map((s) => s.name), ['FROM THE BRIDGE', 'FROM THE WING', 'BESIDE THE WAY', 'FROM THE PAD', 'THE TOUCH']);
   film.shots.forEach((s, i) => { if (i) assert.equal(s.from, film.shots[i - 1].to, 'one takes over where the last left off'); });
   assert.ok(film.shots.at(-1).to >= tape.touch + 2 && tape.touch > film.shots.at(-1).from + 2, 'the touch is in the last');
-  assert.ok(film.length > 45 && film.length < 100, `${film.length} s of it`);
-  let was = null, cut = -1;
+  assert.ok(film.length > 35 && film.length < 100, `${film.length} s of it`);
+  let was = null, cut = -1, by = Infinity;
   const out = [];
   for (let clock = 0; clock < film.length; clock += 1 / 30) {
     const now = filmAt(film, clock);
@@ -100,18 +101,47 @@ test('the film: a camera on for every moment from the fix to after the touch, ab
     assert.ok(h > 1, `${now.shot.name}: the eye ${h.toFixed(2)} m over the floor`);
     assert.ok(Math.abs(e.eye[1]) < RING.width / 2 - 20, 'and between the walls');
     assert.ok(length(sub(e.eye, craft.place)) > 11, `${now.shot.name}: ${length(sub(e.eye, craft.place)).toFixed(1)} m from the craft's middle`);
-    const p = inPicture(e, craft.place, W, H), inside = p && p[0] > 0 && p[0] < W && p[1] > 0 && p[1] < H, gone = now.shot.name === 'AT A GATE' && now.shot.to - now.t < 1.6;   // past the eye, and out of the picture
-    if (now.shot.name === 'AT A GATE' && !gone) { const g = inPicture(e, overPad(film.pad, 1035, pathHeight(1035)), W, H); assert.ok(g && g[0] > 100 && g[0] < W - 100 && g[1] > 60 && g[1] < H - 60, `the gate in the picture with it: ${g && g.map(Math.round)}`); }
+    const p = inPicture(e, craft.place, W, H), inside = p && p[0] > 0 && p[0] < W && p[1] > 0 && p[1] < H, gone = now.shot.name === 'BESIDE THE WAY' && now.shot.to - now.t < 1.6;   // past the eye, and out of the picture
+    if (now.shot.name === 'BESIDE THE WAY' && !gone) { const g = inPicture(e, overPad(film.pad, 1035, tape.passed(1035).h), W, H); assert.ok(g && g[0] > 100 && g[0] < W - 100 && g[1] > 60 && g[1] < H - 60, `the way it is to come by in the picture with it: ${g && g.map(Math.round)}`); }
     if (!inside && !gone) out.push(`${now.shot.name} ${(now.shot.to - now.t).toFixed(1)} s before its end: ${p && p.map(Math.round)}`);
     if (now.i !== cut) cut = now.i;
+    if (now.shot.name === 'BESIDE THE WAY') by = Math.min(by, length(sub(e.eye, craft.place)));
     // on a phone held upright too, and at the touch the whole of it, nose to tail
     const tall = { ...e, fov: lensOn(e.fov, 390 / 664) }, q = inPicture(tall, craft.place, 390, 664);
     if (!gone) assert.ok(q && q[0] > 0 && q[0] < 390 && q[1] > 0 && q[1] < 664, `${now.shot.name} on a phone: the craft at ${q && q.map(Math.round)}`);
     if (now.shot.name === 'THE TOUCH') for (const end of [-13, 14]) { const x = inPicture(tall, add(craft.place, scale(craft.fwd, end)), 390, 664); assert.ok(x && x[0] > 0 && x[0] < 390, `the touch on a phone: ${end} m along it at ${x && x.map(Math.round)}`); }
   }
   assert.deepEqual(out.slice(0, 5), [], `${out.length} looks without the craft`);
+  assert.ok(by < 19, `beside its own way it comes by ${by.toFixed(1)} m off`);
   assert.equal(filmAt(film, film.length + 0.01), null, 'and then it is over');
   t.diagnostic(film.shots.map((s) => `${s.name.toLowerCase()} ${((s.to - s.from) / s.rate).toFixed(0)} s`).join(', '));
+});
+
+test('the tape has the ways too, as they were solved: at any moment the one flown then, and by it the craft goes on as it did', { skip: why }, async (t) => {
+  const f = await flown({ fps: 30 });
+  if (!f) { t.skip('the core has no start point at the fix'); return; }
+  const { tape, truth, core } = f, ways = new Ways(), taken = new Set();
+  assert.ok(tape.ways.length > 200, `${tape.ways.length} ways`);
+  let most = 0;
+  for (let x = tape.from; x < tape.touch - 1.1; x += 0.1) {
+    tape.put(x, core);
+    ways.see(core.autoland, x, () => tape.wayAt(x));
+    if (!ways.way) continue;
+    taken.add(ways.way.n);
+    const p = on(ways.way, x + 1), q = truth[Math.round((x + 1 - truth[0].t) / DT)];
+    most = Math.max(most, Math.hypot(p.s - q.toGo, p.h - q.height));
+  }
+  assert.ok(taken.size > 200, `${taken.size} of them seen again`);
+  assert.ok(most < 1.5, `a second on, the craft is within ${most.toFixed(2)} m of where the way of the moment had it`);
+});
+
+test('at a gate a person went through, and beside the way of an autoland that goes through none', { skip: why }, async (t) => {
+  const f = await flown({ fps: 20 });
+  if (!f) { t.skip('the core has no start point at the fix'); return; }
+  const { tape } = f, at = tape.passed(1000), w = f.truth.find((q) => q.toGo <= 1000);
+  assert.ok(at.crew && Math.abs(at.h - w.height) < 0.5, `${at.h.toFixed(1)} m up as it came by a kilometre out, the flight has it at ${w.height.toFixed(1)}`);
+  for (const row of tape.rows) row[tape.col.auto] = AUTO.off;   // the same, had a person flown it
+  assert.ok(cutFilm(tape).shots.some((s) => s.name === 'AT A GATE' && s.eye === gateEye));
 });
 
 test('the bridge is the next spoke\'s, and the eye hangs under it', () => {

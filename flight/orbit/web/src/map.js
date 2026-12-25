@@ -441,7 +441,7 @@ function draw(ctx) {
   const area = side ? { x: inner.x + numW + 8, y: inner.y, w: inner.w - numW - 8, h: inner.h } : { x: inner.x, y: inner.y, w: inner.w, h: inner.h - numH - 4 };
   const nums = { x: inner.x, y: side ? inner.y : area.y + area.h + 4, w: numW, h: numH };
   const wheel = st.view === 'ring' && showsWheel(ctx.s, ctx.core.autoland, ctx.core.deck);   // flying to the deck, or on it: down the Ring's axis, turning with it
-  const rows = wheel ? drawWheelMap(g, area, { s: ctx.s, al: ctx.core.autoland, deck: ctx.core.deck, ra: ctx.core.ringAir, track: st.wheel }, c, { text, marker, polyline })
+  const rows = wheel ? drawWheelMap(g, area, { s: ctx.s, al: ctx.core.autoland, deck: ctx.core.deck, ra: ctx.core.ringAir, track: st.wheel, way: ctx.autoland ? ctx.autoland.ways.way : null }, c, { text, marker, polyline })
     : st.view === 'ring' ? drawRing(g, area, d, c) : st.view === 'ground' ? drawGround(g, area, d, c) : drawOrbit(g, area, d, c);
   g.fillStyle = 'rgba(0,0,0,0.25)';
   g.fillRect(nums.x, nums.y, nums.w, Math.min(nums.h, rows.length * lh + 10));

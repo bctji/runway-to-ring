@@ -1,7 +1,7 @@
 G = 'core/ring_guard.cpp'
 T = 'test_ring_guard '
 FIVE = T + 'a_reviewers_five'
-# Twelve of these are caught. Two survive, 'the swing still to come' and 'the port's own rules': rules no flight here has needed, kept all the same.
+# All but two of these are caught. Two survive, 'the swing still to come' and 'the port's own rules': rules no flight here has needed, kept all the same.
 MUTATIONS = [
  ('every step of the hands let stand', G, 'if (!waits && findWay(then, true, bareOf(was), false, TRIES, &r.looked, &w, &l) && !dry(then, o)) {', 'if (!waits && (findWay(then, true, bareOf(was), false, TRIES, &r.looked, &w, &l), true)) {', T + 'off_the_floor_and_back'),
  ('the tank not looked at over the floor', G, ('bool dry(const State& s, const Over& o) { return overBand(s, o) &&', 'return s.prop > 0.8 * toLand(s, o);\n}'), ('bool dry(const State& s, const Over& o) { return false && overBand(s, o) &&', 'return true;\n}'), T + 'it_lands_before_the_tank_is_dry'),
@@ -9,7 +9,9 @@ MUTATIONS = [
  ('the hands let ever nearer to a wall', G, '(fresh ? 0.3 : 0.01)', '0.01', FIVE),
  ('a coast clear for 25 s enough with a dry tank', G, '> 1.2 * speed + 60 ? COAST_S : FAR_S;', '> -1 ? COAST_S : FAR_S;', FIVE),
  ('the dying push counted whole though the tank is empty', G, '(norm(s.w) > 0.15 || runsOut)', '(norm(s.w) > 0.15 || (runsOut && false))', FIVE),
- ('a crew handed the craft at once', G, 'const bool waits = called && !ends && k.minds == 1 && !orderly(s);', 'const bool waits = false;', FIVE),
+ ('a crew handed the craft at once', G, 'if (waits && !k.flying) waits = !crewClears(s);', 'if (waits) waits = false;', FIVE),
+ ('a crew judged by how the craft lies', G, 'if (waits && !k.flying) waits = !crewClears(s);', 'if (waits && !k.flying) waits = !orderly(s);', T + 'a_crew_has_the_craft_at_once'),
+ ('a crew called out of another crew\'s flight not looked at', 'core/orbit_core.cpp', '&& ringGuardHas(g)) g.guard.minds = 1;', '&& ringGuardHas(g)) {}', FIVE),
  ('the swing still to come not counted', G, 'askew + on > 0.3 ||', 'askew + 0 * on > 0.3 ||', T + 'random_hands_off_the_deck'),
  ('a hover taken for one that can stop at any speed', G, 'if (!holdsLane(s, o)) return false;', '', T + 'aimed_at_the_floor_and_the_walls'),
  ('the port\'s own rules not asked at its edge', G, 'if (l.room <= 0 && o.p.y < 0 && o.rho < OC_HUB_RADIUS_M + ROOM && o.p.y', 'if (false && o.p.y', FIVE),

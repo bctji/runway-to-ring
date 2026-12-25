@@ -144,87 +144,92 @@ line 330 and its Monte Carlo (the pattern the pools follow), INVARIANTS.md, the 
 
 ## 3. Design decisions, with their numbers
 
-All flown on the core in the open Ring's own shape and air (the ring-air lane's, merged). The numbers are
-`test/test_autoland.cpp`'s as it prints them; run it before quoting any.
+All flown on the core in the open Ring's own shape and air, the deep one. The numbers are `test/test_autoland.cpp`'s as it prints
+them; run it before quoting any. What is of the time when the air was 50 m deep, and still flies the way out and a person's cues, is
+at the end (3b).
 
-1. **The spec's path does not suit the craft.** Its 6° path with a constant 2.05 then 1.18 m/s² needs the thrust to lean
-   back 30.8° from the vertical at the fix and 10.6° at the decision point, with a step there. The swivel stops at
-   straight down, so the craft would pitch 31° nose up, past the spec's own 30°, and jerk at the decision point.
-2. **So the lean is what is held, not the deceleration.** 13° back all the way down; the slowing grows by itself as the
-   weight comes on; both eased to nothing over the last 8 s (a smoothstep). The cabin sits at a constant 15° nose up, so
-   the swivel (88°) does the fine work and the push is always through the seat. At the fix the floor's curve puts the pad
-   15° above the horizontal: the nose points at it.
-3. **3° path; the fix at 200 m and 80 m/s, 3,435 m out; the decision point at 60 m and 47.6 m/s, 763 m out; the hover at
-   20 m.** 72 s from the fix to the hover. The contract's OC_AL_GLIDE_DEG went from 6 to 3 and OC_AL_DECIDE_SPEED from 30
-   to 47.6 (the integrating session has been told).
-4. **The reference is a clock, not a speed looked up by place.** The craft's offset from the path when a phase begins is
-   carried in the reference and eased away with its speed, its pull and its jerk all bounded (`tick`): no phase starts with
-   a step. Near the ground, sinking, comfort gives way (`hardness`). The feedback is the deck hover's own, so the end of
-   the path is that hover.
-5. **The wave-off is the same approach 40 m higher**: it keeps the schedule and stops in a hover over the pad at 60 m, over
-   the air, then goes down from there.
-6. **The capture** is one convex plan (`planRamped`, deck_plan.h: the force runs straight from node to node, so its rate is
-   bounded everywhere) solved by `core/socp.*`, ending as the final begins, force and all; at most 9 m/s², 1 m/s³ (0.6 in
-   its last 18 s), and a push that turns no faster than 4°/s, because the cabin turns with it. That last is a cone about
-   the ways of the plan before, so a plan is chosen with its turn free and made again three times about its own ways. 17
-   plans in the choice, one a step (0.34 s).
-7. **Every way is looked at whole before it is flown** (`planClear`, `transferClear`): 30 m clear of every part of the Ring
-   by the core's own contact, the solar arrays as the drum they sweep. A plan that is not: the hold point first; that way
-   not clear either: refused (OC_DECK_NO_PLAN), or given back to the pilot within a second. The way to the hold point is
-   flown ahead to its end, as the craft goes now.
-7a. **Joined over the deck or part way down, the whole landing is flown ahead on a copy** (`landsFrom`: `stepOnce` until it
-   stands on the pad), and refused if it is not one, or would leave less than the reserve. Only then is the craft touched. With
-   the guard on and the craft out of order (`ringGuardHolds`) that look waits: the guard brings it to order, and its crewBegins
-   makes the same call again from there (K10).
-7b. **Out of hand, it is stopped first and then flown** (`wild`, `thrown`, `steady`): the passengers' law sheds a craft's turn at
-   3°/s² and its pull at 0.8 m/s³ (0.3 across), and by then the craft was over. Steadying has no memory: the deck crew's hover
-   gains, at up to 2.5 m/s² along and across and 4 up; the drive held up while the craft is far over, because it feeds the roll
-   jets; the turn slowed in time for them. The reference goes along, and is taken up from the craft when it sits still. In
-   flight it comes in only past what any flight in good order lags its reference by (24 m and 3 m/s along, joined 20 m/s fast
-   from 4,300 m out; 5 m and 1 m/s up or across), so those flights are the same to the bit with it and without.
-8. **By place, for a person** (`cueAt`, `autolandByHand`): the cues and the director have no clock and no memory, so a hand
-   flight is never chasing a reference. In the open world the deck hold lets the craft sink faster the higher it is, or the
-   path could not be flown by hand.
-9. **The crew knows the Ring's air** (`lessAir`, ring-air's), or its model learns the wing's lift as thrust and it flies
-   the conversion 4 m low.
+**The way down is solved, not looked up** (`core/autoland_way.h`, `.cpp`; flown by `wayDown` and what it calls in `core/autoland.cpp`):
 
-Traps already fallen into: a force node left free at the end of a long interval is a push all along that interval; a cone
-on a node where nothing pushes stalls the solver (status 5, sigma far over |u|, hence `lossless < 0.1`); quiet and way
-depend on each other, so the time to turn never shrinks between the goes; a replan inside 8 s of the push turns the cabin
-at 10°/s; a State is 17 kB and WebAssembly's stack 64.
+1. **The model is a point with a nose**, 11 numbers: arc to the pad, height, across; their rates; the nose, its rate, the bank; the drive's
+   push through the seats and forward. The turning frame's own equations, the core's own wing (`airForce`) in the core's own air
+   (`oc_ring_air`), the wind by the logarithmic law of the height. What is done to it: the nose's rate changed, the bank's rate, the two
+   pushes changed, the small thrusters across. So the wings are free, the drive costs what it burns, what is smooth is cheap; the
+   wings' share, the drag that brakes and the jets at the end come out of that alone.
+2. **Solved by going over it** (iterated linear-quadratic control, all costs squares, free time as one more thing the first interval may
+   do): a go is 0.4 ms by itself and about 1 when four run. The grid is fixed by the time to go (0.25 s near the touch to 2.5 s far out, at
+   most 64 intervals), so a way is kept as where it began and what is done; nothing else is state. `wayFault` says why a way is
+   none to be flown (stall past 36°, over 1.3 g, the drive pulling, bells or legs in the floor, over 270 m where the yokes are, not
+   ending on the pad).
+3. **From the fix at 94 m/s** (98 along the floor; as onto a carrier 100): of 80 to 118 the way down costs least there. The capture
+   ends as the way begins (`fixSpot`, `fixOf`), and the way is solved in the coast, so at the fix there is one.
+4. **Gone over again every 0.2 s from where the craft is** (at most 4 goes), in the wind as it has been over the last 6 s, not the gust of the
+   moment, for the mass it is believed to have. Taken up if it can be flown, else the one before is flown on; twice running none, and a
+   new guess is worked on beside it.
+5. **Between solves it is tracked** (`flyWay`): the way's own push there less what the air is giving now, the cabin at the way's own rates, 0.3
+   and 0.9 back toward it, and no change of the push over 1.5 m/s³ whatever asks for it.
+6. **Thrown off it, another at once** (`seekNow`: up to 100 goes in the one step, three kinds of guess): 15 m or 4 m/s off. Only turned
+   or tilted too far (15°/s, 15°) is it steadied first (`steady`), as a hand's leavings are. Falling over the deck, steady uses all the drive it takes to stop.
+   On its wings it rights at up to 34°/s and turns into the airflow at once.
+7. **Called** (`landsFrom`): on a copy of everything, by the core's own steps, until it is in hand and has a way, which is looked at whole (room to every part of
+   the Ring, the reserve); refused if there is none after three guesses. 50 to 290 ms, natively, four at a time.
+8. **Waved off** by the call only (`waveOff`): another way at once, to a hover at 60 m, no lower than its sink takes it; a second there, and down. It no
+   longer waves itself off for being off a path: there is another way from there.
+9. **The last 1.1 m** is flown on the velocity alone (`settle`); drifting over 0.8 m/s it climbs and comes again.
+10. **What it says** is the way's: time, propellant, the touch, the rows (`wayRows`), in the last metre too.
+
+Traps fallen into with it: a price that is steep in a sum (sliding over the deck, by the square of the height) stalls the solver far from the best way, with
+nothing to show for it but a cost that stays: compare with what a flight's own re-solving comes to; a guess whose end conditions are
+met one after another and never together goes on through the floor for ever; taking the gust for the wind throws the whole way about;
+learning a bias learnt the navigation's noise; holding the touch to 0.1 m made the last metres chase that noise and come down
+sliding; reading what is done at a moment off the interval after it; the hover after a wave-off entered still pulling down.
+
+**3b. Kept from before: the schedule**, for the way out (`wayOut`) and for a person by hand (`cueAt`): 3° down to 20 m over the pad, the thrust leaning 13° back all
+the way, eased over the last 8 s, the cabin 15° nose up: 80 m/s at 200 m, 47.6 at 60. The reference is a clock (`tick`, `takeUp`), its
+offsets eased with bounded speed, pull and jerk; near the ground, sinking, comfort gives way (`hardness`). By place there is no clock
+and no memory, so a hand flight is never chasing a reference; the deck hold sinks faster from higher in the open world, or the path
+could not be flown by hand.
+
+**The capture** is one convex plan (`planRamped`, deck_plan.h: the force runs straight from node to node) solved by `core/socp.*`,
+ending as the way down begins, force and all; at most 9 m/s², 1 m/s³ (0.6 in its last 18 s), and a push that turns no faster than
+4°/s, because the cabin turns with it. That last is a cone about the ways of the plan before, so a plan is chosen with its turn free and
+made again three times about its own ways. 17 plans in the choice, one a step (0.34 s). **Every plan is looked at whole before it
+is flown** (`planClear`, `transferClear`): 30 m clear of every part of the Ring by the core's own contact, the solar arrays as the drum they sweep.
+Not clear: the hold point first; that way not clear either: refused (OC_DECK_NO_PLAN), or given back to the pilot within a second.
+
+Traps of that: a force node left free at the end of a long interval is a push all along that interval; a cone on a node where nothing
+pushes stalls the solver (status 5, sigma far over |u|, hence `lossless < 0.1`); quiet and way depend on each other, so the time to
+turn never shrinks between the goes; a replan inside 8 s of the push turns the cabin at 10°/s; a State is 23 kB now and WebAssembly's
+stack 64 (see CMakeLists.txt).
 
 ## 4. Where it stands
 
 | | state |
 |---|---|
-| the law from the fix, wave-off, the hand-over to the pad | done |
-| the capture, mode 7 from orbit, the hold point, the port, inside the wheel, over the deck, part way down | done |
-| refusals, reserve, every readout, `oc_autoland_pad`, `oc_autoland_waveoff` | done |
-| the flight director's shadow (OC_FD_PH_AL_CAPTURE, FINAL, CONVERT, DESCEND) and the cues by place | done |
-| the start point at the fix (OC_SCENE_APPROACH, in pads-scenes' `core/scene.cpp`) | done |
-| stretch: the departure (`oc_autoland_depart`), any pad, taken part way down, the carrier's manner (`oc_autoland_manner`) | done |
-| called in the middle of something: steadied, looked at, flown or refused | done (24 December) |
-| `test/test_autoland.cpp`, 34 tests; the development pool, draws 1 to 100, and the held-out one, 40001 to 40100: all land | done |
-| each test shown able to fail: `.lane/autoland/mut_autoland.py`, 69 breakages | see §6 |
-| README, INVARIANTS.md (O26 to O29, O39, O40, G50 to G55), the spec's section 4 as built | done |
-| an independent review of 16a0413 | came on 24 December; what became of each finding is in §8 |
-| the held-out pool | flown once by the integrating session on 9105b34 (100 of 100), and since then by the suite like any other test |
-| the gate on the final head, both builds and the page; the handover report | see §6 |
+| the way down through the deep air, solved as it is flown: from the hold point, orbit, the port, inside the wheel, over the deck, part way down, out of hand | done, 25 December |
+| the readouts and `oc_autoland_way()`, by the names autoland-display has them; LEARNT_* left out (nothing is learnt) | done; its page to be tried on them |
+| wave-off by call, the way out, a person's cues, the director's shadow, the carrier's manner, in the deep air | done |
+| `test/test_autoland.cpp`, 37 tests | green natively |
+| mutations: `.lane/autoland/mut_autoland.py` | **the old law's; to be redone for the solved way** |
+| README, INVARIANTS.md (O26 to O29, O39, O40, G50 to G55), RING_AIR_SPEC.md section 4 | **describe the old flight; to be written anew** |
+| merged with origin/integration/wip's latest (531f0b9) and lane/ring-air's (30ad2ab) | **to do** |
+| the whole gate, both builds and the page; the handover report | **to do** |
 
-Nominal, from the hold point, any pad: 213 s, 1,364 kg; the coast at 22 s, the fix at 125, the decision point at 165, the
-hover at 194; sink 0.25 m/s, 0.00 m off; at most 1.02 m/s³, 5.5°/s, 1.06 g, the push within 3.4° of the seats; 79 m clear.
-The way out 191 s, 1,250 kg. As onto a carrier 151 s, 1,036 kg, 1.30 g.
+Nominal, from the hold point, any pad: 187 s, 673 kg (with the old law, in the shallow air 213 s and 1,364 kg); from the fix 64 s and 337;
+sink 0.25 m/s, 0.1 m off; at most 1.0 m/s³, 6°/s, 1.05 g, the push within 4° of the seats. The wings have 41 % of the weight at the fix,
+all of it from 3,000 m out to 300, and none over the pad; of the speed they take 71 m/s and the drive 10. What it says at the fix comes true to
+1.7 m and half a second over the whole minute. As onto a carrier 145 s, 659 kg, 1.29 g.
+Draws 1 to 400 and 40001 to 40100 of the pools: 500 of 500; sink 0.46 m/s at most, 755 kg at most. Of 4,210 calls taken from states of every
+kind all land. Thrown at up to 12 m/s and set spinning at 20°/s it is lost only in the last few metres.
 
-**Contracts changed:** told to the integrating session on 23 December, but for the last line of these: GLIDE 3, DECIDE_SPEED
-47.6; `oc_autoland_pad(pad)`, `oc_autoland_waveoff()`, OC_AL_PAD_LATE_S; four OC_FD_PH_AL_* phases and their labels in
-`web/src/fd-hud.js`; the pilot's deck hold sinks faster from higher in the open world; OC_AL_REFUSED also says why a craft was
-given back. **And to tell:** `oc_autoland_depart()`, OC_AL_PH_LIFT, CLIMB, AWAY (10 to 12), OC_AL_HOME_KG;
-`oc_autoland_manner(manner)`, OC_AL_AIRLINER, OC_AL_CARRIER. The page has nothing that asks for either yet.
+**Contracts changed, to tell the integrating session:** OC_AL_FIX_FAST 94.2 (OC_AL_FIX_SPEED and DECIDE_SPEED are now the schedule's, for a person and the way
+out); OC_AL_WO_PATH, LINE and SPEED are given no more; the readouts from OC_AL_UP_AIR on, OC_AL_SV_*, OC_AL_WAY_*, `oc_autoland_way`, `oc_autoland_way_len`,
+OC_AL_TOUCH_BOUND_M; OC_AL_PH_HOVER only after a wave-off. Told before: GLIDE 3, `oc_autoland_pad(pad)`, `oc_autoland_waveoff()`, OC_AL_PAD_LATE_S, the
+OC_FD_PH_AL_* phases; and with the last handover `oc_autoland_depart()`, OC_AL_PH_LIFT, CLIMB, AWAY, OC_AL_HOME_KG, `oc_autoland_manner(manner)`.
 
 **Files touched outside this lane's:** `core/scene.cpp`, `test/test_scene.cpp` (the start point at the fix),
-`core/dock.cpp` and `core/internal.h` (dockSafeAim from a place and a time), `core/ring_guard.cpp` (`ringGuardHolds`, one line), `CMakeLists.txt` (WebAssembly's stack),
-`web/src/autoland-hud.js` (two numbers, and why it is refused over the deck), `web/src/fd-hud.js`, `web/test/fd.test.mjs` (the director's phases),
-`web/src/scenes-cards.js` (the approach's card), `test/test_invariants.cpp` (FdState's size).
+`core/dock.cpp` and `core/internal.h` (dockSafeAim from a place and a time), `core/ring_guard.cpp` (`ringGuardHolds`), `CMakeLists.txt` (WebAssembly's stack),
+`web/src/autoland-hud.js`, `web/src/fd-hud.js`, `web/test/fd.test.mjs` (the director's phases), `web/src/scenes-cards.js` (the approach's
+card), `test/test_invariants.cpp` (FdState's size).
 
 ## 5. How to build, test and compare
 
@@ -239,15 +244,20 @@ prints what it does at febed09 (20 s): the deck crew's flights to the bit. The m
 
 ## 6. Next, in order
 
-**Now: §1b, the deep air.** Its point (1) is done (90420da). What follows here is the message before it (24 December, 19:39): in this order, (1) the autoland called from the middle of something
-else must refuse, or first stop the craft and then fly it, with a test; (2) the way out and the carrier's manner only if nearly
-done; (3) no placeholder left in the README or INVARIANTS.md; then hand over and stop: the week's allowance has to last the week.
+§1b, the deep air: the flight is done and its own tests are green; what is left, in this order:
 
-1. (1), (2) and (3) are done. The mutations again, all of them; the whole gate on the head merged with origin/integration/wip;
-   the handover report, under 300 words. Then stop.
-2. After that only as asked for: the page's commands for the departure and the manner have no lane yet.
+1. Merge origin/integration/wip and origin/lane/ring-air; put right what that turns red; the native suite.
+2. Tell autoland-display (session_01E4nrb9JLqSwN4d6mFhN3Uo) that the readouts are pushed, by its names; try its `web/test/autoland-core.test.mjs`.
+3. The mutations for the solved way; every one caught.
+4. A pool nobody has flown (50001 to 50100), once, on the final law, still air and wind, reported as it comes.
+5. README's section, INVARIANTS.md's rows, RING_AIR_SPEC.md's section 4, the header's words.
+6. The whole gate: native, WebAssembly (the look ahead's stack and time), the page's tests one file at a time. Then the handover report, under 300 words, and stop:
+   the week's allowance has to last the week.
 
-Seeds the deck's pools have used: 1 to 100, 9001 to 9100, 20001 to 20100, 30001 to 30100. The autoland's tests use 1 to 100
+Tools of this lane, in the container's scratch folder only: a flier (`fly`), sweeps of calls from states of every kind (`mid`), throws (`kick1`), the solver from drawn
+places (`rob`). What they found is in the tests; they are not worth keeping.
+
+Seeds the deck's pools have used: 1 to 100, 9001 to 9100, 20001 to 20100, 30001 to 30100. The autoland's tests use 1 to 100 and 40001 to 40100, and it was tuned on 1 to 540
 (and 1 to 40 of them with winds of the same number, for the way out and the carrier's).
 
 `web/test/earth-half.test.mjs` fails on origin/orbit-sketch at a2eb90a by itself, with its own core: not this lane's.

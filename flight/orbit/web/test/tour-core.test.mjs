@@ -15,7 +15,7 @@ import { DOCK_OUT } from '../src/dock-hud.js';
 import { deckNoon } from '../src/autoland-math.js';
 import { inSight, scale, add } from '../src/frames.js';
 import { hourOf } from '../src/hours.js';
-import { RING_AIR_OUT, WORLD } from '../src/ring-air.js';
+import { RING_AIR_OUT, WIND_AT_FIRST, WIND_SEED, WINDS, WORLD } from '../src/ring-air.js';
 import { LANDING, ORDER, RET_PH, TURN, snapshot, tourStep } from '../src/tour-plan.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -31,7 +31,7 @@ async function fly(first, limit) {
   core.reset();
   core.addBlock('ringAir', '_oc_ring_air_out', '_oc_ring_air_out_len', RING_AIR_OUT);
   for (const [key, names] of [['dock', DOCK_OUT], ['deck', DECK_OUT], ['ret', RET_OUT], ['autoland', AUTOLAND_OUT]]) core.addBlock(key, `_oc_${key === 'ret' ? 'return' : key}_out`, `_oc_${key === 'ret' ? 'return' : key}_out_len`, names);
-  const seen = { stages: [first], titles: [], views: new Set(), commands: [], touch: null };
+  const seen = { stages: [first], titles: [], read: [], views: new Set(), commands: [], touch: null };
   let stage = first, memory = {}, wall = 0, walking = false, warp = 1, skip = null, debt = 0;
   const hour = (name) => { core.m._oc_sky_set_epoch(hourOf(name)); core.m._oc_step(0); };   // as the page has it (sky.js, begin): the Sun is the start point's own
   const give = (c) => {
@@ -41,7 +41,7 @@ async function fly(first, limit) {
     else if (c === 'world-open') { assert.equal(core.m._oc_world(WORLD.open), WORLD.open, 'the Ring opens, the craft far from it'); core.read(); }
     else if (c === 'dock') { if (core.dock.docked > 0.5) { core.m._oc_undock(); core.read(); } else core.auto(AUTO.dock); }
     else if (c === 'approach') core.auto(AUTO.approach);
-    else if (c === 'autoland') core.auto(AUTO.autoland);
+    else if (c === 'autoland') { seen.asked = { t: core.s.t, noon: deckNoon(core.s) }; core.auto(AUTO.autoland); }
     else if (c === 'deck') core.auto(AUTO.deck);
     else if (c === 'takeoff') core.auto(AUTO.takeoff);
     else if (c === 'crew') core.auto(AUTO.crew);
@@ -51,12 +51,14 @@ async function fly(first, limit) {
     else assert.fail(`the tour gave ${c}, which this test does not know`);
   };
   for (; wall < limit; wall += 1 / 30) {
+    if (core.ringAir.open > 0.5 && core.ringAir.wind !== WINDS[WIND_AT_FIRST].strength) { core.m._oc_ring_wind(WIND_SEED, WINDS[WIND_AT_FIRST].strength); core.read(); }   // in the page's own breeze (ring-air.js, blow)
     const out = tourStep(stage, memory, snapshot(core, walking, wall, { skipping: skip === 'burn' }));
     if (out.walk) walking = out.walk !== 'stop';
     out.commands.forEach(give);
     if (out.warp) warp = out.warp;
     if (out.view) seen.views.add(out.view);
-    if (out.caption && out.caption.title !== seen.titles.at(-1)) seen.titles.push(out.caption.title);
+    if (out.caption && out.caption.title !== seen.titles.at(-1)) { seen.titles.push(out.caption.title); seen.read.push({ title: out.caption.title, from: wall, long: 0 }); }
+    if (out.caption) { const on = seen.read.at(-1); on.long = Math.max(on.long, out.caption.text.length); on.to = wall; }
     if (out.caption) assert.doesNotMatch(out.caption.text, /undefined|NaN|Infinity/, out.caption.title);
     stage = out.stage;
     memory = out.memory;
@@ -89,7 +91,7 @@ test('the whole tour flies: runway, orbit, the hub, the floor, down into the ope
   assert.ok(readFileSync(join(here, '..', 'index.html'), 'utf8').includes(`home again in ${minutes} minutes`), `it takes ${(r.wall / 60).toFixed(1)} minutes, and the title says otherwise`);
   const autoland = Math.round(r.core.autoland.refused) !== AL_NO.built;
   if (autoland) {
-    assert.ok(Math.abs(r.touch.noon) < 32 && r.touch.sunlit, `it touches down by day, before the Ring goes into the Earth's shadow: at ${r.touch.tdT.toFixed(0)} s, the deck's noon ${(-r.touch.noon).toFixed(0)} s before`); assert.ok(!r.commands.includes('deck'), 'by the autoland'); for (const v of ['chase', 'cockpit', 'from the Ring']) assert.ok(r.views.has(v), v); assert.ok(r.titles.includes('Into the air')); }
+    assert.ok(Math.abs(r.touch.noon) < 32 && r.touch.sunlit, `it touches down by day, before the Ring goes into the Earth's shadow: at ${r.touch.tdT.toFixed(0)} s, the deck's noon ${(-r.touch.noon).toFixed(0)} s before`); assert.ok(!r.commands.includes('deck'), 'by the autoland'); for (const v of ['chase', 'from the wing', 'from the Ring']) assert.ok(r.views.has(v), v); assert.ok(r.titles.includes('Into the air')); }
   else assert.ok(r.commands.includes('deck'), 'the autoland not built, by the deck crew');
   t.diagnostic(`${(r.wall / 60).toFixed(1)} minutes, the touch at ${r.touch.tdT.toFixed(0)} s, the deck's noon ${(-r.touch.noon).toFixed(0)} s before it, ${r.touch.sunlit ? 'out of' : 'in'} the Earth's shadow, landed on the Ring by ${autoland ? 'the autoland' : 'the deck crew (the autoland is not built)'}: ${r.titles.join(' · ')}`);
 });
@@ -102,5 +104,9 @@ test('the short tour flies: the hub, the glide path, the pad', { skip: why }, as
   assert.equal(Math.round(r.core.autoland.phase), AL_PH.landed);
   assert.equal(Math.round(r.touch.tdVerdict), DECK_V.landed);
   assert.ok(Math.abs(r.touch.noon) < 30 && r.touch.sunlit, `it touches down by day: the deck's noon ${(-r.touch.noon).toFixed(0)} s before`);
-  t.diagnostic(`${r.wall.toFixed(0)} s, the deck's noon ${(-r.touch.noon).toFixed(0)} s before the touch: ${r.titles.join(' · ')}`);
+  // what is said on the way down can be read while it is so: no more than 20 letters a second
+  const down = r.read.slice(r.read.findIndex((x) => x.title === 'The glide path')), told = down.map((x, i) => ({ ...x, s: (down[i + 1] ? down[i + 1].from : r.wall) - x.from }));
+  assert.ok(told.length >= 6, told.map((x) => x.title).join(', '));
+  for (const x of told) assert.ok(x.long / x.s < 20, `${x.title}: ${x.long} letters in ${x.s.toFixed(1)} s`);
+  t.diagnostic(`${r.wall.toFixed(0)} s, asked ${r.asked.noon.toFixed(0)} s before a noon of the deck, down ${(r.touch.tdT - r.asked.t).toFixed(0)} s later, the deck's noon ${(-r.touch.noon).toFixed(0)} s before the touch: ${r.titles.join(' · ')}`);
 });

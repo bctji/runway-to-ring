@@ -26,11 +26,13 @@ export const AIR_LAW_PA = 400;
 
 // Whether a view has the craft in it from where it is: V passes over the others, which show an empty sky with the craft
 // thousands of kilometres off (a play-test's: from the hub, V to a Texan sky with nothing in it). From the Ring, while the craft
-// is near enough to be more than a point; from the ground, while it is over it in or near the air.
-export const SEEN_FROM = { ring: 2e5, high: 1.2e5 };   // m: from the Ring to the craft; the craft's height
+// is near enough to be more than a point; from the ground, while it is over it in or near the air; from its own wing, by the Ring and
+// in it, where there is something to see past it.
+export const SEEN_FROM = { ring: 2e5, high: 1.2e5, wing: 8000 };   // m: from the Ring to the craft; the craft's height; from the Ring's centre
 export function worthSeeing(view, s) {
   if (view === 'from the Ring') return s.ringRange < SEEN_FROM.ring;
   if (view === 'from the ground') return s.alt < SEEN_FROM.high && s.ringRange >= SEEN_FROM.ring;
+  if (view === 'from the wing') return s.ringRange < SEEN_FROM.wing;
   return true;
 }
 

@@ -8,10 +8,11 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AL_NO, AL_PH, AL_WO, AUTOLAND, AUTOLAND_OUT, refusedText } from '../src/autoland-hud.js';
+import { SV, WAY, WAY_NODES } from '../src/autoland-way.js';
 import { BOOM_OUT } from '../src/boom-hud.js';
 import { AUTO, Core } from '../src/core.js';
 import { GUARD_DO, GUARD_NO, GUARD_OUT, SHOW_S, doingText } from '../src/guard-hud.js';
-import { AIR, AIR_PLATEAU_M, AIR_TOP_M, RING_AIR_OUT, WORLD, WORLD_CLEAR_M, airAt, airTable, sigmaIn } from '../src/ring-air.js';
+import { AIR, AIR_TOP_M, RING_AIR_OUT, WORLD, WORLD_CLEAR_M, airAt, airTable, sigmaIn } from '../src/ring-air.js';
 import { SCENE } from '../src/scenes-cards.js';
 import { TV_NO, TV_OUT, whyText } from '../src/tv-hud.js';
 
@@ -35,7 +36,6 @@ test('the open Ring\'s air: its readouts, its fields and its numbers are orbit_r
   assert.deepEqual(Object.values(AIR), [0, 1, 2, 3, 4]);
   assert.deepEqual(WORLD, enumOf('orbit_ring_air.h', 'OC_WORLD_'));
   assert.equal(AIR_TOP_M, define('orbit_ring_air.h', 'OC_AIR_TOP_M'));
-  assert.equal(AIR_PLATEAU_M, define('orbit_ring_air.h', 'OC_AIR_PLATEAU_M'));
   assert.equal(WORLD_CLEAR_M, define('orbit_ring_air.h', 'OC_WORLD_CLEAR_M'));
 });
 
@@ -45,6 +45,8 @@ test('the autoland: its readouts, its numbers and its names are orbit_autoland.h
   assert.deepEqual(AL_PH, enumOf(h, 'OC_AL_PH_'));
   assert.deepEqual(AL_NO, enumOf(h, 'OC_AL_NO_'));
   assert.deepEqual(AL_WO, enumOf(h, 'OC_AL_WO_'));
+  assert.deepEqual(WAY, outOf(h, 'OC_AL_WAY_', 'OC_AL_WAY_T', 'OC_AL_WAY_FIELDS'));
+  assert.deepEqual([WAY_NODES, SV], [define(h, 'OC_AL_WAY_NODES'), enumOf(h, 'OC_AL_SV_')]);
   assert.deepEqual(AUTOLAND, {
     glide: define(h, 'OC_AL_GLIDE_DEG'), fix: define(h, 'OC_AL_FIX_M'), decide: define(h, 'OC_AL_DECIDE_M'), fixSpeed: define(h, 'OC_AL_FIX_SPEED'),
     decideSpeed: define(h, 'OC_AL_DECIDE_SPEED'), reserve: define(h, 'OC_AL_RESERVE_KG'),
@@ -83,13 +85,13 @@ test('the air on the page is the core\'s: the table reads as the function does, 
   assert.equal(airAt(core, 10, 501).sigma, 0, 'past the wall');
   const table = airTable(core);
   let worst = 0;
-  for (let h = 0; h <= 60; h += 0.013) worst = Math.max(worst, Math.abs(sigmaIn(table, h) - airAt(core, h).sigma));
+  for (let h = 0; h <= AIR_TOP_M + 10; h += 0.037) worst = Math.max(worst, Math.abs(sigmaIn(table, h) - airAt(core, h).sigma));
   assert.ok(worst < 2e-4, `the table is ${worst} off the core's air`);
   assert.equal(sigmaIn(table, -2), 1);
   assert.equal(sigmaIn(table, NaN), 0);
   for (const f of readdirSync(join(here, '..', 'src'))) {
     const src = readFileSync(join(here, '..', 'src', f), 'utf8');
-    assert.ok(!/8429|8430|0\.01688|OC_AIR_SKIN|air_?skin/i.test(src), `${f} has numbers of the air's own formula`);
+    assert.ok(!/OC_AIR_SCALE|air_?scale_m/i.test(src), `${f} has numbers of the air's own formula`);
   }
 });
 

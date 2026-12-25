@@ -37,10 +37,15 @@ export function crewLook(s) {
 export const lookBetween = (own, crew, k) => (crew && k > 0 ? { ...own, ...toward({ az: own.az, el: own.el, dist: own.dist }, crew, k) } : own);
 
 /**
- * Down on a pad, the eye that watched the legs meet it from across the plating comes in to the craft and lower, over ten seconds, and
- * a third of the way round to its nose. own: the look round it; since: s of flight since the touch; turned: whether a hand has turned the view.
+ * Down on a pad, the eye that watched the legs meet it from across the plating comes in to the craft and lower, over ten seconds, and out
+ * toward its flank; and then goes slowly back round behind it, half a degree a second for forty seconds. The deck's trucks come in from the
+ * other side (ring-deck-crew.js) and leave that way open to the craft all the while: much further round to its nose, and one of them stands
+ * before it from the eighth second on (autoland.test.mjs). own: the look round it; since: s of flight since the touch; wide: the
+ * width that is free of the page's panels, over the picture's height: a narrow one would lose the craft's ends from nearer by, and there it only
+ * goes round.
  */
-export function landedLook(own, since, turned = false) {
-  const k = smooth(1.2, 11, since);
-  return k > 0 && !turned ? { ...own, az: own.az - 0.62 * k, el: own.el - 0.012 * k, dist: own.dist * (1 - 0.44 * k) } : own;
+export const LANDED = { out: 0.33, lower: 0.012, nearer: 0.36, round: 0.5 * (Math.PI / 180), from: 9, roundFor: 40 };
+export function landedLook(own, since, wide = 1.6) {
+  const k = smooth(1.2, 11, since), x = Math.min(LANDED.roundFor, Math.max(0, since - LANDED.from)), round = LANDED.round * (x - 3 * (1 - Math.exp(-x / 3)));   // begun gently
+  return k > 0 ? { ...own, az: own.az - LANDED.out * k + round, el: own.el - LANDED.lower * k, dist: own.dist * (1 - LANDED.nearer * k * smooth(0.9, 1.5, wide)) } : own;
 }

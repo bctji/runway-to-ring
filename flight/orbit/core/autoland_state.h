@@ -1,6 +1,8 @@
 // autoland_state.h — autoland.cpp's state, kept in oc::State so a run replays. Owned by autoland.cpp. MIT.
 #pragma once
 
+#include "autoland_way.h"
+
 namespace oc {
 
 struct AutolandState {
@@ -42,6 +44,13 @@ struct AutolandState {
     double gsA, gsB, gsC, gsD, gsJc, gsJd, gsBest, gsAt;
     double st0, sm0;
     V3 sr0, sv0;
+    // The way down (autoland_way.h), solved while the craft coasts to its beginning and again and again as it is flown.
+    WayDown way;
+    WayAir air;                 // what it was last solved for: the craft's mass, and the wind where the craft was
+    int seek;                   // goes still to be made at a first one before it is flown; 0: it is flown
+    int solves, held;           // ways solved and taken up since it was asked for; 1 while the last go found none as good as the one flown
+    double solveNext, solvedAt; // s: when to go over it again; when it was last solved
+    double moved, wayDv;        // m: how much the last go changed it; m/s: what the drive has still to give on it
 };
 
 }   // namespace oc

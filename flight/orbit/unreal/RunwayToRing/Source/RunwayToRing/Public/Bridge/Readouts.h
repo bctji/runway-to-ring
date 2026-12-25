@@ -55,6 +55,7 @@ struct Snapshot {
     double sea[OC_SEA_COUNT] = {};   // the Gulf's water where the craft is (orbit_sea.h); its waves are oc_sea_waves_out's, the same all day
     double ringAir[OC_RA_COUNT] = {};
     double autoland[OC_AL_COUNT] = {};
+    double way[OC_AL_WAY_NODES * OC_AL_WAY_FIELDS] = {};   // the way down as it has solved it, a row after another (orbit_autoland.h)
     double tv[OC_TV_COUNT] = {};
     double show[OC_SHOW_COUNT] = {};
     int towers = 0;         // the boxes of the downtowns within sight of the start point, which are solid

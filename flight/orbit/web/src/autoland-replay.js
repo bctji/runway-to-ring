@@ -1,11 +1,12 @@
-// autoland-replay.js — the landing seen again, without a browser: a tape of the readouts, kept from the fix until a few
-// seconds after the touch and read back at any moment of it; and the film cut from it, five cameras one after another, each
+// autoland-replay.js — the landing seen again, without a browser: a tape of the readouts, and of the ways the autoland solved, kept
+// from the fix until a few seconds after the touch and read back at any moment of it; and the film cut from it, five cameras one after another, each
 // with where it stands, what it is pointed at and how fast the flight runs while it is on. The core stands still meanwhile:
 // nothing here is flown twice. autoland-view.js runs it. MIT.
 
 import { AL_PH } from './autoland-hud.js';
-import { FIX_OUT, gateList, overPad, padAngle, pathHeight, ringFrame, standEye, waysAt } from './autoland-math.js';
-import { RING } from './core.js';
+import { readWay } from './autoland-way.js';
+import { FIX_OUT, bridgeOut, gateList, overPad, pathHeight, ringFrame, standEye, waysAt } from './autoland-math.js';
+import { AUTO, RING } from './core.js';
 import { add, cross, dot, length, scale, sub, unit } from './frames.js';
 
 const R = RING.floor, D2R = Math.PI / 180;
@@ -19,7 +20,7 @@ const FRAME = ['ringE', 'ringN', 'ringU', 'ringAxE', 'ringAxN', 'ringAxU', 'ring
 export class Tape {
   constructor() { this.clear(); }
 
-  clear() { this.rows = []; this.fields = null; this.blocks = -1; }
+  clear() { this.rows = []; this.ways = []; this.fields = null; this.blocks = -1; }
 
   get from() { return this.rows.length ? this.rows[0][this.t] : 0; }
   get to() { return this.rows.length ? this.rows[this.rows.length - 1][this.t] : 0; }
@@ -36,13 +37,16 @@ export class Tape {
       this.q = ['qw', 'qx', 'qy', 'qz'].map((n) => at('s', n));
       this.frame = FRAME.map((n) => at('s', n));
       this.place = ['siteE', 'siteN', 'siteU'].map((n) => at('s', n));
-      this.col = Object.fromEntries([['toGo', 'autoland'], ['phase', 'autoland'], ['height', 'autoland'], ['pad', 'autoland'], ['onDeck', 'deck'], ['tdT', 'deck']].map(([n, k]) => [n, at(k, n)]));
+      this.col = Object.fromEntries([['toGo', 'autoland'], ['phase', 'autoland'], ['height', 'autoland'], ['pad', 'autoland'], ['loc', 'autoland'], ['auto', 's'], ['onDeck', 'deck'], ['tdT', 'deck']].map(([n, k]) => [n, at(k, n)]));
     }
     const last = this.rows[this.rows.length - 1], t = core.s.t;
-    if (last && t < last[this.t]) this.rows.length = 0;
+    if (last && t < last[this.t]) this.rows.length = this.ways.length = 0;
     else if (last && t - last[this.t] < EVERY_S - 1e-6) return;
+    const n = Math.round(core.autoland.solveN || 0), solved = this.ways[this.ways.length - 1];
+    if (n > 0 && !(solved && solved.n === n)) this.ways.push({ n, t, rows: readWay(core) });
     this.rows.push(Float64Array.from(this.fields, ({ key, name }) => (key === 's' ? core.s : core[key])[name]));
     if (this.length > KEEP_S) this.rows.shift();
+    if (this.ways.length > 1 && this.ways[1].t <= this.from) this.ways.shift();
   }
 
   // The rows either side of a moment, and how far between them it is.
@@ -90,6 +94,22 @@ export class Tape {
     return null;
   }
 
+  // The way the autoland had at t, its rows' times counted from then; none by a person's hands.
+  wayAt(t) {
+    let i = this.ways.length - 1;
+    while (i >= 0 && this.ways[i].t > t + 1e-6) i--;
+    const w = this.ways[i];
+    return w ? w.rows.map((r) => ({ ...r, t: r.t - (t - w.t) })) : [];
+  }
+
+  // How high the craft was as it came by, s metres of floor short of the pad, and how far across; and whether the autoland flew it then.
+  passed(s) {
+    const { col } = this, i = this.rows.findIndex((row, k) => k && row[col.toGo] <= s && this.rows[k - 1][col.toGo] > s), a = this.rows[i - 1], b = this.rows[i];
+    if (!a) return null;
+    const f = (a[col.toGo] - s) / (a[col.toGo] - b[col.toGo]);
+    return { h: a[col.height] + (b[col.height] - a[col.height]) * f, c: a[col.loc] + (b[col.loc] - a[col.loc]) * f, crew: Math.round(b[col.auto]) === AUTO.autoland };
+  }
+
   // When it touched, or null.
   get touch() { const { col } = this, last = this.rows[this.rows.length - 1]; return last && last[col.onDeck] > 0.5 && last[col.tdT] >= this.from ? last[col.tdT] : null; }
 }
@@ -105,13 +125,6 @@ const lens = (away, fills, long, wide) => clamp((2 * Math.atan((9 * fills) / Mat
 // fills a wide picture would be cut off at both ends.
 export const lensOn = (fov, aspect) => Math.min(Math.max(fov, 84), (2 * Math.atan(Math.tan((fov * D2R) / 2) * Math.max(1, 1.45 / aspect) ** 0.75)) / D2R);
 
-// Where the open Ring's bridge on the way in stands: m of floor from the pad. The pads are between two spokes, and the craft
-// comes from spinward, under the next one's yoke.
-export function bridgeOut(pad) {
-  const step = (2 * Math.PI) / RING.spokes, a = padAngle(pad), next = Math.ceil(a / step - 1e-9) * step;
-  return (next - a) * R;
-}
-
 // Under the bridge's near edge, well to one side: the craft comes in from far down the wheel, passes below and goes on to the
 // pad. (From near the line over it the eye would have to spin on its heel.)
 export const BRIDGE = { under: 3, side: 95, edge: 4, fills: 11, long: 42, wide: 64, over: 0.24 };
@@ -121,7 +134,7 @@ export function bridgeEye(craft, pad) {
   return { eye, target: add(craft.place, scale(up, BRIDGE.over * Math.max(0, away - 150))), up, fov: lens(away, BRIDGE.fills, BRIDGE.long, BRIDGE.wide) };
 }
 
-// Riding on the craft, off the left wing's tip, behind and a little above: the wing, the nose, and the gates coming.
+// Riding on the craft, off the left wing's tip, behind and a little above: the wing, the nose, and the way ahead.
 export const WING = { aft: 17, out: 13.5, up: 4.6, ahead: 70, fov: 60 };
 export function wingEye(craft) {
   const at = (f, r, u) => add(craft.place, add(add(scale(craft.fwd, f), scale(craft.right, r)), scale(craft.up, u)));
@@ -129,13 +142,14 @@ export function wingEye(craft) {
 }
 
 // Past a gate, a wing's length to the side of the way through it: the gate and the craft coming are in one picture, and when it
-// is nearly at the gate the eye stays where it looks, so that the craft comes through and is gone by.
+// is nearly at the gate the eye stays where it looks, so that the craft comes through and is gone by. The autoland goes through none: then
+// beside its own way, there. high: the height over the floor of the way by, at so many metres from the pad.
 export const GATE_EYE = { near: 1000, past: 38, side: 15.5, down: 3.5, stop: 75, fills: 6, long: 38, wide: 58, gate: 0.42 };
 const gateS = gateList().filter((g) => g.kind === 'gate').reduce((a, g) => (Math.abs(g.s - GATE_EYE.near) < Math.abs(a - GATE_EYE.near) ? g.s : a), 1e9);
-export function gateEye(craft, pad) {
-  const s = gateS - GATE_EYE.past, eye = overPad(pad, s, pathHeight(s) - GATE_EYE.down, GATE_EYE.side), v = waysAt(eye);
-  const before = Math.max(GATE_EYE.stop, dot(sub(craft.place, eye), v.spin)), stopped = overPad(pad, s + before, pathHeight(s + before));
-  const to = sub(before > GATE_EYE.stop ? craft.place : stopped, eye), gate = sub(overPad(pad, gateS, pathHeight(gateS)), eye);
+export function gateEye(craft, pad, high = pathHeight) {
+  const s = gateS - GATE_EYE.past, eye = overPad(pad, s, high(s) - GATE_EYE.down, GATE_EYE.side), v = waysAt(eye);
+  const before = Math.max(GATE_EYE.stop, dot(sub(craft.place, eye), v.spin)), stopped = overPad(pad, s + before, high(s + before));
+  const to = sub(before > GATE_EYE.stop ? craft.place : stopped, eye), gate = sub(overPad(pad, gateS, high(gateS)), eye);
   const way = add(scale(unit(to), 1 - GATE_EYE.gate), scale(unit(gate), GATE_EYE.gate));   // between the two
   return { eye, target: add(eye, scale(way, 100)), up: v.up, fov: lens(length(to), GATE_EYE.fills, GATE_EYE.long, GATE_EYE.wide) };
 }
@@ -157,10 +171,11 @@ export function cutFilm(tape, { calm = false } = {}) {
   const touch = tape.touch;
   if (touch === null) return null;
   const pad = Math.round(tape.rows[tape.rows.length - 1][tape.col.pad]), bridge = bridgeOut(pad), low = tape.when({ height: 9 }) ?? touch - 5;
+  const by = tape.passed(gateS), crew = Boolean(by) && by.crew, high = (s) => { const p = tape.passed(s); return p ? p.h : by.h; };
   const marks = [
     { name: 'FROM THE BRIDGE', eye: bridgeEye, rate: 1.25, until: tape.when({ toGo: bridge - 330 }) },
     { name: 'FROM THE WING', eye: wingEye, rate: 1, until: tape.when({ toGo: 1420 }) },
-    { name: 'AT A GATE', eye: gateEye, rate: 1, until: tape.when({ toGo: gateS - GATE_EYE.past - 12 }) },
+    { name: crew ? 'BESIDE THE WAY' : 'AT A GATE', eye: crew ? (craft, p) => gateEye(craft, p, high) : gateEye, rate: 1, until: tape.when({ toGo: gateS - GATE_EYE.past - 12 }) },
     { name: 'FROM THE PAD', eye: (craft, p) => standEye({ place: craft.place, pad: p }), rate: 2.5, until: low },
     { name: 'THE TOUCH', eye: touchEye, rate: 0.6, until: Math.min(tape.to, touch + AFTER_S) },
   ];

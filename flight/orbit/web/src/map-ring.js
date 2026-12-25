@@ -1,16 +1,18 @@
 // map-ring.js — the map's close view when the craft is flying to the Ring's deck, or on it: the wheel from its side, seen
-// down its axis and turning with it, so that the pads and the glide path stand still and the craft comes round to them; the
-// way it has come; and beside it the arc of floor there is still to go, drawn as large as it will go. The same picture as
+// down its axis and turning with it, so that the pads and the way in stand still and the craft comes round to them; the way
+// it has come, and the rest of it: as the autoland has solved it, or for a person the glide path and its gates; and beside it
+// the arc of floor there is still to go, drawn as large as it will go. The same picture as
 // the autoland's instrument has (autoland-math.js, wheelView), with room for its names. It draws with map.js's own hands. MIT.
 
 import { AL_PH, byHand, wheelsUp } from './autoland-hud.js';
 import { DECIDE_OUT, FIX_OUT, arcOf, gateList, leftToGo, padAngle, pathHeight, ringFrame, wheelView } from './autoland-math.js';
+import { along } from './autoland-way.js';
 import { AUTO, RING, SAS } from './core.js';
 import { WITHIN_M, padName } from './deck-hud.js';
 import { fixed, fmtDistance } from './hud.js';
 import { AIR_TOP_M } from './ring-air.js';
 
-const R = RING.floor, TAU = 2 * Math.PI, PATH = '#ff7ad9', GREEN = '#6fe08a';
+const R = RING.floor, TAU = 2 * Math.PI, PATH = '#ff7ad9', SOLVED = '#8ff5e6', GREEN = '#6fe08a';
 const GATES = gateList();
 const TRACK_EVERY_S = 0.5, TRACK_MAX = 1600;
 
@@ -45,9 +47,10 @@ export function wheelAreas(a) {
   return [{ x: a.x, y: a.y, w: a.w, h: d }, { x: a.x, y: a.y + d + 8, w: a.w, h: a.h - d - 8 }];
 }
 
-export function drawWheelMap(g, area, { s, al, deck, ra, track }, c, { text, marker, polyline }) {
+// way: the autoland's own, as last solved (autoland-way.js), or null.
+export function drawWheelMap(g, area, { s, al, deck, ra, track, way = null }, c, { text, marker, polyline }) {
   const pad = al.pad >= 0 ? Math.round(al.pad) : deck.pad >= 0 ? Math.round(deck.pad) : 1, me = onWheel(s, pad), [A, B] = wheelAreas(area), off = R * (padAngle(1) - padAngle(pad));
-  const phase = Math.round(al.phase), approach = Math.round(s.auto) === AUTO.autoland || byHand(s, al) || phase === AL_PH.landed;
+  const phase = Math.round(al.phase), hand = byHand(s, al), rest = way && Math.round(s.auto) === AUTO.autoland ? along(way, s.t, 60) : null;
   // the whole wheel, the pad at its foot
   const rad = Math.min(A.w, A.h) / 2 - 14, cx = A.x + A.w / 2, cy = A.y + A.h / 2, k = rad / R;
   const at = (q, h) => { const t = q / R, r = R - h; return [cx - r * Math.sin(t) * k, cy + r * Math.cos(t) * k]; };
@@ -58,7 +61,8 @@ export function drawWheelMap(g, area, { s, al, deck, ra, track }, c, { text, mar
   g.strokeStyle = c.target; g.lineWidth = 1.2; g.beginPath(); g.arc(cx, cy, Math.max(3, RING.hub * k), 0, TAU); g.stroke();
   const mid = R * ((RING.deck.angle * Math.PI) / 180 - padAngle(pad));
   polyline(g, round(mid - RING.deck.arc / 2, mid + RING.deck.arc / 2, -40, 16), c.ink, 3.5, null, 0.85);
-  if (approach) polyline(g, Array.from({ length: 41 }, (_, i) => { const q = (FIX_OUT * i) / 40; return at(q, pathHeight(q)); }), PATH, 2);
+  if (rest) polyline(g, rest.map((q) => at(q.s, q.h)), SOLVED, 2);
+  if (hand) polyline(g, Array.from({ length: 41 }, (_, i) => { const q = (FIX_OUT * i) / 40; return at(q, pathHeight(q)); }), PATH, 2);
   polyline(g, track.map((q) => at(q.s + off, q.h)), c.vector, 1.3, null, 0.7);
   const [x, y] = at(me.s, me.h), [x1, y1] = at(me.s - (deck.along > 0 ? -60 : 60), me.h + (Math.abs(deck.along) > 1 ? (60 * deck.vertical) / Math.abs(deck.along) : 0));
   marker(g, x, y, 'craft', c.vector, 5, Math.atan2(y1 - y, x1 - x));
@@ -81,7 +85,8 @@ export function drawWheelMap(g, area, { s, al, deck, ra, track }, c, { text, mar
     const air = [...arc(v.from, v.to, 0), ...arc(v.from, v.to, AIR_TOP_M).reverse()];
     if (ra && ra.open > 0.5) { g.fillStyle = 'rgba(150, 210, 255, 0.16)'; g.beginPath(); air.forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p))); g.fill(); }
     polyline(g, arc(v.from, v.to, 0), c.target, 1.8, null, 0.95);
-    if (approach) {
+    if (rest) polyline(g, rest.map((q) => to2(q.s, q.h)), SOLVED, 1.9);
+    if (hand) {
       polyline(g, arc(0, FIX_OUT, null), PATH, 1.7);
       for (const q of GATES) {
         const [gx, gy] = to2(q.s, q.h), [hx, hy] = to2(q.s, q.h + 10), n = Math.hypot(hx - gx, hy - gy) || 1, half = Math.max(q.kind === 'gate' ? 3 : 6, 5 * v.k);
@@ -103,7 +108,7 @@ export function drawWheelMap(g, area, { s, al, deck, ra, track }, c, { text, mar
   const over = wheelsUp({ height: me.h }), sigma = ra ? ra.sigma : 0, inbound = phase === AL_PH.capture || phase === AL_PH.depart;
   return [
     ['pad', inbound ? `${padName(pad)}   ${fmtDistance(leftToGo(al.toGo))} to go, round the wheel` : `${padName(pad)}   ${fmtDistance(Math.abs(me.s))} ${me.s >= 0 ? 'to go' : 'past it'}`],
-    ['height', `${fmtDistance(over)} over the floor${approach && phase >= AL_PH.final && phase <= AL_PH.convert ? `   ${fixed(Math.abs(al.gs), 1)} m ${Math.abs(al.gs) < 0.05 ? 'off' : al.gs > 0 ? 'over' : 'under'} the path` : ''}`],
+    ['height', `${fmtDistance(over)} over the floor${hand && al.toGo > 60 ? `   ${fixed(Math.abs(al.gs), 1)} m ${Math.abs(al.gs) < 0.05 ? 'off' : al.gs > 0 ? 'over' : 'under'} the path` : ''}`],
     ['moving', `${fixed(Math.hypot(deck.along, deck.across), 1)} m/s over the floor   ${deck.vertical <= 0 ? 'sinking' : 'climbing'} ${fixed(Math.abs(deck.vertical), 1)}`],
     ['weight', `${fixed(deck.apparentG, 2)} g, where the floor's is 1`],
     ['air', !(ra && ra.open > 0.5) ? 'the Ring is roofed: vacuum over the deck' : sigma > 0 ? `${fixed(sigma * 100)} % of the floor's` : `none yet: it begins ${fmtDistance(Math.max(0, over - AIR_TOP_M))} below`],
