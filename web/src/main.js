@@ -220,7 +220,7 @@ async function main() {
     // where quality.bloom is over zero the bright things glow by themselves
     get quality() { return quality.settings; }, pipeline,
     // whether a material's shader is there, so that drawing with it keeps nobody waiting; and what a feature will want made ahead
-    ready: (material) => !warmer.on || warmer.ready(material), warmer, ahead,
+    ready: (material) => !ahead || !warmer.parallel || warmer.ready(material), warmer, ahead,   // (before the first picture too: what it waits for is asked for then)
   };
   for (const f of FEATURES) if (f.init) f.init(ctx);
   // the Milky Way and the Moon's face come when they are painted, but where the first picture is one of the night sky
