@@ -1740,6 +1740,42 @@ int landsFrom(const State& s, const AutolandState& n) {
     return c.prop - propFor(c, 1.02 * wayGives(k.way, k.air) + TOUCH_GIVES) - SPARE < OC_AL_RESERVE_KG ? (int)OC_AL_NO_RESERVE : (int)OC_DECK_NO_NONE;
 }
 
+// A craft that turns with the Ring: on the way in to a pad, near enough its path and its speed, or over the deck and slow enough, it is taken from
+// there, n beginning as that says. Anywhere else no approach starts, and the pilot keeps the craft: the reason, and for whoever is to say what to change,
+// which of the rules stood in the way (how: OC_AL_HOW_*) and by how much (by: m or m/s past what the rule lets by).
+int joinFrom(AutolandState& n, const Over& o, bool later, int* how, double* by) {
+    const bool over = std::fabs(wrap(o.th - A0)) < BETA && std::fabs(o.c) < W2 - 30 && o.h > 0;
+    n.phase = OC_AL_PH_NONE;
+    const int pad = cuePad(n, o);
+    const double so = pad < 0 ? -1 : arcTo(o, padAngle(pad)), slowest = autolandSchedule(autolandToGo(so)).u - JOIN_FAST;
+    const double fastest = autolandSchedule(autolandToGo(so, OC_AL_CARRIER), OC_AL_CARRIER).u + JOIN_FAST / 2;
+    const double up = pad < 0 ? 0 : o.h - (H_HOVER + SLOPE * std::fmax(so, 0.0));
+    if (how) *how = OC_AL_HOW_NONE;
+    if (by) *by = 0;
+    if (over && norm(o.u) < V_HOVER_MAX) { n.phase = OC_AL_PH_CONVERT; return 0; }
+    if (so > 40 && so < autolandFixOut() + REACH && std::fabs(o.c) < JOIN_SIDE && up > -JOIN_LOW && up < JOIN_HIGH && -o.sd > slowest && -o.sd < fastest && o.h > 25) {
+        n.pad = pad;
+        n.phase = OC_AL_PH_FINAL;
+        return 0;
+    }
+    if (over && (norm(o.u) < 25 || later)) { n.phase = OC_AL_PH_CONVERT; return 0; }
+    if (how && by) {   // the first of the rules that it does not meet: where it is, then how it goes
+        auto is = [&](int h, double b) { *how = h; *by = b; };
+        if (over) is(OC_AL_HOW_FAST_OVER, norm(o.u) - 25);
+        else if (pad < 0 || so <= 40) {   // on no pad's way in: beyond where one begins, or past the pads
+            double least = 1e30;
+            for (int i = 0; i < OC_DECK_PADS; ++i) least = std::fmin(least, arcTo(o, padAngle(i)));
+            if (least > autolandFixOut() + REACH) is(OC_AL_HOW_FAR_OUT, least - autolandFixOut() - REACH); else is(OC_AL_HOW_PAST, 0);
+        } else if (so >= autolandFixOut() + REACH) is(OC_AL_HOW_FAR_OUT, so - autolandFixOut() - REACH);
+        else if (std::fabs(o.c) >= JOIN_SIDE) is(OC_AL_HOW_ASIDE, std::fabs(o.c) - JOIN_SIDE);
+        else if (up >= JOIN_HIGH) is(OC_AL_HOW_HIGH, up - JOIN_HIGH);
+        else if (up <= -JOIN_LOW || o.h <= 25) is(OC_AL_HOW_LOW, std::fmax(-JOIN_LOW - up, 25 - o.h));
+        else if (-o.sd >= fastest) is(OC_AL_HOW_FAST, -o.sd - fastest);
+        else is(OC_AL_HOW_SLOW, slowest + o.sd);
+    }
+    return over ? OC_DECK_NO_STOP : OC_DECK_NO_RIDING;
+}
+
 void autolandEngage(State& s, int was) {
     AutolandState& k = s.autoland;
     if (k.leaving) { leaveDeck(s, was); return; }
@@ -1747,7 +1783,7 @@ void autolandEngage(State& s, int was) {
     const double t = timeOf(s);
     const Frame f = frameAt(t);
     const Over o = navOf(s, f);
-    const bool riding = ridingWith(o), over = std::fabs(wrap(o.th - A0)) < BETA && std::fabs(o.c) < W2 - 30 && o.h > 0;
+    const bool riding = ridingWith(o);
     // With the guard on, a craft out of order is brought to order first and the crew begins from there, by this same call
     // (ring_guard.cpp, crewBegins). So then, and not now, is there something to look at.
     const bool later = ringGuardHolds(s);
@@ -1757,21 +1793,7 @@ void autolandEngage(State& s, int was) {
     n.pad = k.chosen ? k.chosen - 1 : nearestPad(o);
     n.side = o.c <= 0 ? -1 : 1;
     n.phase = OC_AL_PH_TRANSFER;
-    if (!no && riding) {
-        // Turning with the Ring: on the way in to a pad, near enough its path and its speed, or over the deck and slow enough, it is
-        // taken from there. Anywhere else no approach starts, and the pilot keeps the craft.
-        n.phase = OC_AL_PH_NONE;
-        const int pad = cuePad(n, o);
-        const double so = pad < 0 ? -1 : arcTo(o, padAngle(pad)), slowest = autolandSchedule(autolandToGo(so)).u - JOIN_FAST;
-        const double fastest = autolandSchedule(autolandToGo(so, OC_AL_CARRIER), OC_AL_CARRIER).u + JOIN_FAST / 2;
-        const double up = pad < 0 ? 0 : o.h - (H_HOVER + SLOPE * std::fmax(so, 0.0));
-        if (over && norm(o.u) < V_HOVER_MAX) n.phase = OC_AL_PH_CONVERT;
-        else if (so > 40 && so < autolandFixOut() + REACH && std::fabs(o.c) < JOIN_SIDE && up > -JOIN_LOW && up < JOIN_HIGH && -o.sd > slowest && -o.sd < fastest && o.h > 25) {
-            n.pad = pad;
-            n.phase = OC_AL_PH_FINAL;
-        } else if (over && (norm(o.u) < 25 || later)) n.phase = OC_AL_PH_CONVERT;
-        else no = over ? OC_DECK_NO_STOP : OC_DECK_NO_RIDING;
-    }
+    if (!no && riding) no = joinFrom(n, o, later, nullptr, nullptr);
     n.level = H_HOVER;
     if (!no && riding) no = later ? (s.prop < OC_AL_RESERVE_KG ? (int)OC_AL_NO_RESERVE : 0) : landsFrom(s, n);
     if (!no && !riding && !later && (planFromHere(o) ? swept(o) : !transferClear(s, t, n.last))) no = OC_DECK_NO_PLAN;
@@ -1872,6 +1894,16 @@ void autolandWriteOut(const State& s) {
     if (!ring.valid || !ringOpen(s)) return;
     const double t = timeOf(s);
     const Over o = overOf(s.r, s.v, frameAt(t));
+    if (s.autoMode != OC_AUTO_AUTOLAND && !landingBarred(s) && ridingWith(o)) {   // what stands in the way of a call now, where the rules of place and speed do
+        AutolandState n{};
+        n.chosen = k.chosen;
+        n.manner = k.manner;
+        int how = 0;
+        double by = 0;
+        joinFrom(n, o, false, &how, &by);
+        out[OC_AL_NO_HOW] = how;
+        out[OC_AL_NO_BY] = by;
+    }
     // the path's numbers are for the pad it is flying to; with a person flying, for the pad their way in is to; else none
     const bool flying = k.phase != OC_AL_PH_NONE && k.phase != OC_AL_PH_LANDED;
     if (flying && k.out) {   // the way out: the path's numbers as far as the path goes, and the pad it leaves
