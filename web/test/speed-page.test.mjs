@@ -76,6 +76,33 @@ for (const tier of ['low', 'medium']) test(`${tier}: the first picture, the clim
   } finally { await browser.close(); }
 });
 
+// The sea draws maps of its own before each picture (the solid waves', the small waves' transform, the foam): begun at the Gulf, or gone there before
+// anything was made ahead, none of them is drawn before its shader is there, and the water not before they are.
+for (const tier of ['low', 'medium']) test(`${tier}: straight to the Gulf, and there before anything is made ahead: nobody waits for the sea's own passes`, { skip: why, timeout: 600000 }, async () => {
+  const browser = await chromium.launch({ args: ARGS });
+  try {
+    const fed = (p) => p.evaluate(() => { const sea = window.orbitSketch.ctx.sea; return [sea.fed, sea.water.level.geometry.drawRange.count > 0, sea.water.passes.length]; });
+    const passes = tier === 'low' ? 4 : 5;
+    let { p, errors } = await open(browser, `q=${tier}&warm&scene=gulf`);
+    await p.waitForFunction(() => window.orbitSketch.state.whole === true);
+    assert.ok(await p.evaluate(() => window.drawn()), 'the Gulf is drawn');
+    assert.deepEqual(await waits(p), [], 'the first picture, at the Gulf');
+    await p.evaluate(() => window.idle(25));
+    assert.deepEqual(await waits(p), [], 'and the frames after it');
+    assert.deepEqual(await fed(p), [true, true, passes], 'the water has its maps, and is drawn');
+    assert.deepEqual(errors, []);
+    await p.close();
+    ({ p, errors } = await open(browser, `q=${tier}&warm`));
+    assert.ok(await p.evaluate(() => window.drawn()), 'the first picture comes');
+    await p.evaluate(() => window.orbitSketch.command('scene-gulf'));
+    assert.ok(await p.evaluate(() => window.drawn()), 'the Gulf is drawn');
+    await p.evaluate(() => window.idle(25));
+    assert.deepEqual(await waits(p), [], 'START AT gulf, at once');
+    assert.deepEqual(await fed(p), [true, true, passes], 'the water has its maps, and is drawn');
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
 test('medium: down on the Ring\'s deck, and out on foot, and back: nobody waits for a shader', { skip: why, timeout: 600000 }, async () => {
   const browser = await chromium.launch({ args: ARGS });
   try {
