@@ -1022,7 +1022,7 @@ const char* sceneName(int scene) {
     static const char* const W[] = {"on 17C", "in the air over Dallas", "on long final to 17C", "at the edge of space", "in orbit, the Ring ahead", "at the hold point off the hub's port", "in the open Ring, at the autoland's fix",
         "hovering over the deck", "on a pad", "coming home, at the edge of the air", "in line with 17C, high, the tank dry",
         "in the mouth of the Range's valley, low over its river", "low over the Gulf, the platform ahead", "low over Dallas, in line with a street",
-        "in the open Ring, on the wings low over its floor"};
+        "in the open Ring, on the wings low over its floor", "in the bands of the Gulf's storm, flying in"};
     return pick(W, scene);
 }
 

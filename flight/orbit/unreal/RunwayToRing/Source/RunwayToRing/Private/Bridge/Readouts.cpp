@@ -17,6 +17,8 @@ void read(Snapshot* s) {
     std::memcpy(s->sky, oc_sky_out(), sizeof s->sky);
     std::memcpy(s->wind, oc_wind_out(), sizeof s->wind);
     std::memcpy(s->sea, oc_sea_out(), sizeof s->sea);
+    std::memcpy(s->storm, oc_storm_out(), sizeof s->storm);
+    std::memcpy(s->stormShape, oc_storm_shape_out(), sizeof s->stormShape);
     std::memcpy(s->rig, oc_rig_out(), sizeof s->rig);
     std::memcpy(s->ship, oc_ship_out(), sizeof s->ship);
     std::memcpy(s->ringAir, oc_ring_air_out(), sizeof s->ringAir);
@@ -51,6 +53,8 @@ bool blocksAgree(std::string* why) {
         {"oc_sky_out", oc_sky_out_len(), OC_SKY_COUNT},
         {"oc_wind_out", oc_wind_out_len(), OC_WIND_COUNT},
         {"oc_sea_out", oc_sea_out_len(), OC_SEA_COUNT},
+        {"oc_storm_out", oc_storm_out_len(), OC_STORM_COUNT},
+        {"oc_storm_shape_out", oc_storm_shape_out_len(), OC_STORM_SHAPE_COUNT},
         {"oc_rig_out", oc_rig_out_len(), OC_RIG_COUNT},
         {"oc_ship_out", oc_ship_out_len(), OC_SHIP_COUNT},
         {"oc_ring_air_out", oc_ring_air_out_len(), OC_RA_COUNT},

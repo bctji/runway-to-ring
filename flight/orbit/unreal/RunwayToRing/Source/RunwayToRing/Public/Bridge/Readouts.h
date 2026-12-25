@@ -27,6 +27,7 @@
 #include "orbit_ring_air.h"
 #include "orbit_scene.h"
 #include "orbit_sea.h"
+#include "orbit_storm.h"
 #include "orbit_show.h"
 #include "orbit_skyline.h"
 #include "orbit_sky.h"
@@ -55,6 +56,8 @@ struct Snapshot {
     double wind[OC_WIND_COUNT] = {};
     double rig[OC_RIG_COUNT] = {};   // the craft against the platform's landing deck (orbit_rig.h); its boxes are oc_rig_boxes_out's
     double ship[OC_SHIP_COUNT] = {};   // the supply ship beside it; its boxes are oc_ship_boxes_out's
+    double storm[OC_STORM_COUNT] = {};   // the Gulf's storm where the craft is (orbit_storm.h)
+    double stormShape[OC_STORM_SHAPE_COUNT] = {};   // and what it is made of, its bands where they are now
     double sea[OC_SEA_COUNT] = {};   // the Gulf's water where the craft is (orbit_sea.h); its waves are oc_sea_waves_out's, the same all day
     double ringAir[OC_RA_COUNT] = {};
     double autoland[OC_AL_COUNT] = {};
