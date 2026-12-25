@@ -42,6 +42,22 @@ export function linesOf(set, lat0) {
   return out;
 }
 
+/** A line with its corners cut, twice over (Chaikin's way), its ends kept: a river drawn from points kilometres apart bends, and does not turn at an angle. */
+export function eased(line, times = 2) {
+  let l = line;
+  for (let t = 0; t < times && l.length > 2; t++) {
+    const out = [l[0]];
+    for (let i = 0; i + 1 < l.length; i++) {
+      const [ax, ay] = l[i], [bx, by] = l[i + 1];
+      if (i > 0) out.push([0.75 * ax + 0.25 * bx, 0.75 * ay + 0.25 * by]);
+      if (i + 2 < l.length) out.push([0.25 * ax + 0.75 * bx, 0.25 * ay + 0.75 * by]);
+    }
+    out.push(l[l.length - 1]);
+    l = out;
+  }
+  return l;
+}
+
 // A line as a strip of quads: at each corner the point, the way across it, how far along; the shader gives it width.
 function strip(lines, out = { at: [], side: [], kind: [] }) {
   for (const { kind, line } of lines) {
@@ -347,9 +363,11 @@ const LINE_VERTEX = /* glsl */ `
   attribute vec2 kind;
   varying vec3 vAcross;        // m across, half the true width, half the drawn width
   varying float vKind;
+  varying vec2 vP;             // where on the ground, m
   void main() {
     float w = kind.x < 0.5 ? uWide.x : uWide.y, drawn = max(w, 0.75 * uAt.w) + 0.75 * uAt.w;
     vec2 p = position.xy + side.xy * drawn + side.zw * min(w, 60.0);
+    vP = p;
     vAcross = vec3(kind.y * drawn, w, drawn);
     vKind = kind.x;
     gl_Position = vec4((p - uAt.xy) / uAt.z, 0.0, 1.0);
@@ -360,15 +378,29 @@ const LINE_FRAGMENT = /* glsl */ `
   layout(location = 0) out vec4 outTone;
   layout(location = 1) out vec4 outHigh;
   uniform vec4 uAt;
-  uniform int uSort;           // 0 marks a valley or a margin, 1 water, 2 a highway
+  uniform int uSort;           // 0 marks a valley or a margin, 1 water, 2 a highway, 3 a river's banks
   uniform vec4 uTone;
   varying vec3 vAcross;
   varying float vKind;
+  varying vec2 vP;
   float band(float x, float at, float half_) { float t = uAt.w * 0.6 + 0.4; return (1.0 - smoothstep(half_ - t, half_ + t, abs(x - at))) * min(1.0, half_ / t * 1.2); }
   void main() {
     float x = vAcross.x, w = vAcross.y;
     if (uSort == 0) { outTone = uTone * (1.0 - smoothstep(0.35 * w, w, abs(x))); outHigh = vec4(0.0); return; }
-    if (uSort == 1) { outTone = vec4(uTone.rgb, band(x, 0.0, w)); outHigh = vec4(0.0, 0.0, 0.0, outTone.a); return; }
+    if (uSort == 1) {
+      // a river is not a ribbon: it wanders in its bed, and is wider in one reach than in the next
+      float reach = 0.74 + 0.20 * sin(vP.x * 0.0041 + 1.7 * sin(vP.y * 0.0023)) + 0.10 * sin(vP.y * 0.011 + vP.x * 0.007);
+      outTone = vec4(uTone.rgb, band(x + 0.28 * w * sin(vP.x * 0.0063 + vP.y * 0.0047), 0.0, w * reach));
+      outHigh = vec4(0.0, 0.0, 0.0, outTone.a);
+      return;
+    }
+    if (uSort == 3) {
+      // and its banks: mud and sand bars that the grass has not taken, wider on the inside of a wander, gone where a texel is wider than they
+      float bar = 0.5 + 0.5 * sin(vP.x * 0.0063 + vP.y * 0.0047 + 1.3), a = (1.0 - smoothstep(0.45 * w, w * (0.7 + 0.3 * bar), abs(x))) * 0.8 * min(1.0, w / (uAt.w * 1.5 + 1.0));
+      outTone = vec4(mix(uTone.rgb, uTone.rgb * 1.22, bar), a);
+      outHigh = vec4(0.0, 0.0, 0.0, a);
+      return;
+    }
     // a highway: two carriageways of concrete with grass between, and a road along each side of it, as in Texas
     vec3 grass = sqrt(vec3(0.142, 0.132, 0.062)), concrete = sqrt(vec3(0.30, 0.29, 0.26)), tar = sqrt(vec3(0.115, 0.113, 0.108));
     float a;
@@ -464,7 +496,7 @@ export class Country {
     const area = (rings) => { const a = areas(rings), v = new Float32Array((a.length / 2) * 3); for (let i = 0; i < a.length / 2; i++) { v[i * 3] = a[i * 2]; v[i * 3 + 1] = a[i * 2 + 1]; } return new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(v, 3)); };
     const line = (lines) => { const s = strip(lines), g = new THREE.BufferGeometry(), v = []; for (let i = 0; i < s.at.length; i += 2) v.push(s.at[i], s.at[i + 1], 0); attr(g, 'position', v, 3); attr(g, 'side', s.side, 4); attr(g, 'kind', s.kind, 2); return g; };
     const tone = (c, a) => ({ value: new THREE.Vector4(Math.sqrt(c[0]), Math.sqrt(c[1]), Math.sqrt(c[2]), a) });
-    const lakes = linesOf(LAKES, this.lat), towns = linesOf(TOWNS, this.lat), rivers = linesOf(RIVERS, this.lat), all = linesOf(ROADS, this.lat);
+    const lakes = linesOf(LAKES, this.lat), towns = linesOf(TOWNS, this.lat), rivers = linesOf(RIVERS, this.lat).map((r) => ({ ...r, line: eased(r.line) })), all = linesOf(ROADS, this.lat);
     const roads = offField(all);
     const add = { blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor };
     // the marks: what the ground's shader must know of the lines
@@ -479,7 +511,8 @@ export class Country {
     this.ground = mesh(this.scene, tri, mat(GROUND, FULL_VERTEX, { uMarks: { value: null }, uGrain: grain, uGrainN: grainN }), 0);
     const over = { transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquationAlpha: THREE.AddEquation, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor };
     const wet = { ...over, blendEquationAlpha: THREE.MaxEquation, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor };
-    mesh(this.scene, riverLine, mat(LINE_FRAGMENT, LINE_VERTEX, { uWide: { value: new THREE.Vector2(55, 14) }, uSort: { value: 1 }, uTone: tone([0.060, 0.054, 0.034], 1) }, wet), 1);
+    mesh(this.scene, riverLine, mat(LINE_FRAGMENT, LINE_VERTEX, { uWide: { value: new THREE.Vector2(84, 34) }, uSort: { value: 3 }, uTone: tone([0.150, 0.128, 0.086], 1) }, over), 0.5);
+    mesh(this.scene, riverLine, mat(LINE_FRAGMENT, LINE_VERTEX, { uWide: { value: new THREE.Vector2(46, 13) }, uSort: { value: 1 }, uTone: tone([0.060, 0.054, 0.034], 1) }, wet), 1);
     mesh(this.scene, area(lakes.map((l) => l.line)), mat(AREA_FRAGMENT, AREA_VERTEX, { uTone: tone([0.030, 0.040, 0.034], 1) }), 2);
     mesh(this.scene, roadLine, mat(LINE_FRAGMENT, LINE_VERTEX, { uWide: { value: new THREE.Vector2(56, 19) }, uSort: { value: 2 }, uTone: { value: new THREE.Vector4() } }, over), 3);
     const field = airfield(this.lat, this.lon), g = new THREE.BufferGeometry(), v = [];
