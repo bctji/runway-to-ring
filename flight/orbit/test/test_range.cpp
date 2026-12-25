@@ -13,6 +13,7 @@
 // TEST: it_is_solid
 // TEST: not_into_a_mountain
 // TEST: thrown_about_in_it
+// TEST: no_landing_on_a_mountainside
 // TEST: what_is_built
 // TEST: under_the_bridge
 // TEST: thrown_about_at_the_bridge
@@ -485,6 +486,33 @@ void thrownAboutInIt() {
     }
 }
 
+// With the wheels down and slow, a craft is landing, and the guard lets it down: onto ground that is fit for it. Among mountains hardly any is, and what
+// it let the craft down onto was a slope, a wall or a roof (13 of 431 flights of an attack with the wheels down in one in five, 2026-12-25). Here every
+// one has them down, comes in at a landing's speed, and is held down or thrown about.
+void noLandingOnAMountainside() {
+    Tally f;
+    for (int i = 0; f.flights < 60 && i < 400; ++i) {
+        Dice d(4100 + i);
+        const double* w = way((int)(d.u() * ways()));
+        const bool within = i % 2;
+        const double x = within ? w[0] : d(-15000, 15000), y = within ? w[1] : d(-15000, 15000);
+        const double over = d(40, 300), speed = d(60, 140), course = d(0, 6.2832);
+        put(x, y, oc::rangeGround(x, y) + over, speed, course, -0.05, 0, d(2000, 30000));
+        oc::g.gear = 1;
+        if (!canBeSaved()) continue;
+        oc_guard(1);
+        Child child;
+        const int was = f.crashed;
+        fly(f, 30, [&](double at) {
+            if (i % 3) child.plays(d, at); else { oc::hands.pitch = -1; oc::hands.roll = 0; oc::hands.throttle = 0.2; }
+            oc::hands.gearDown = 1;
+        });
+        if (f.crashed > was) std::printf("  flight %d crashed at %.1f s, hopeless %d\n", i, oc::timeOf(oc::g), oc::g.guard.hopeless);
+    }
+    say("wheels down among the mountains, with the guard", f);
+    CHECK(f.flights >= 40 && f.crashed == 0, "%d of %d crashed", f.crashed, f.flights);
+}
+
 // ---- what is built there -------------------------------------------------------------------------------------------
 
 const double* box(int i) { return oc_range_built_out() + i * OC_BUILT_FIELDS; }
@@ -628,6 +656,7 @@ const Test tests[] = {
     {"it_is_solid", itIsSolid},
     {"not_into_a_mountain", notIntoAMountain},
     {"thrown_about_in_it", thrownAboutInIt},
+    {"no_landing_on_a_mountainside", noLandingOnAMountainside},
     {"what_is_built", whatIsBuilt},
     {"under_the_bridge", underTheBridge},
     {"thrown_about_at_the_bridge", thrownAboutAtTheBridge},
