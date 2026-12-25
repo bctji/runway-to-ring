@@ -1,6 +1,8 @@
 # Runway to Ring: the plan to finish it
 
-State: 25 December 2026, 01:00 UTC. Written for somebody with no memory of any of this: a Claude session on another machine, or a person.
+State: 25 December 2026, 03:45 UTC. Written for somebody with no memory of any of this: a Claude session on another machine, or a person.
+
+**Since 01:00 the work has gone on in a session that cannot push to GitHub.** All eight merges of section 4 are made there, and its line comes as a git bundle, not from GitHub: see "Where the newest line is", below the branches. `CONTINUE.md`, under Now, has what is red and who has it.
 
 ## 1. What it is
 
@@ -26,7 +28,18 @@ Say this to a Claude session in that folder:
 |---|---|
 | `orbit-sketch` | released at 00:05 on 25 December, tested whole; the draft pull request |
 | `integration/wip` | newer: six missions, the new sonic boom, people. All 642 core tests green; the page's tests not run whole yet |
-| `wip/next` | newest: also the deep air, the landing that solves its way down, the new sounds. Merged, not built yet. If it does not build, start from `integration/wip` |
+| `wip/next` | on GitHub, at be2fda4: also the deep air, the landing that solves its way down, the new sounds. It builds, natively and as WebAssembly, and its flight ends on the hash below |
+
+**Where the newest line is.** Not on GitHub: in the owner's private artifact "Runway to Ring: hand-over bundles" (https://claude.ai/artifact/HvidK7tXk3ZMbyEgUm4n9Q), as git bundles in base64. In a clone that has fetched every branch:
+
+```bash
+base64 -d wip-next.bundle.b64.txt > wip-next.bundle && git bundle verify wip-next.bundle && git fetch wip-next.bundle wip/next:wip/next
+```
+
+| in the bundles | what it is |
+|---|---|
+| `wip/next` | GitHub's `wip/next` and steps 2 to 8 of section 4 on it, and what has been mended since |
+| `release-1` | the same with steps 1 to 5 only, for a release that need not wait for the rest |
 
 ## 3. Done
 
@@ -39,17 +52,17 @@ Say this to a Claude session in that folder:
 
 ## 4. Left to do, in this order
 
-Merge the commit named here, not whatever the branch has moved on to since.
+Merge the commit named here, not whatever the branch has moved on to since. **Steps 1 to 8 are merged (25 December, 03:40), each at the commit named; what each still owes is said under it, and in `CONTINUE.md`.**
 
-1. **Deep air, live landing, sound.** Merged on `wip/next` (afc39a3). Build it, fly `?scene=approach`, look. Its own tests: `ctest -R "autoland|ring_air|deck|scene"`. Still to write: README, INVARIANTS O26 to O29 and `RING_AIR_SPEC.md` section 4 describe the old landing.
-2. **The boom's last touches,** `lane/sonic-boom` 68a99b5. No conflicts.
-3. **The Unreal package,** `lane/unreal` c8d7303. No conflicts. `node flight/orbit/unreal/tools/package-craft.mjs` then makes the whole zip.
-4. **The plumes in the deep air,** `lane/craft-fx` 1e195ab. Conflicts in INVARIANTS.md (keep both, renumber) and `core/orbit_core.cpp` (`lieStill` is in already: keep the main line's).
-5. **No more waiting, twice the speed on the deck,** `lane/speed` 35e81e8. Conflicts in `boom-draw.js`, `boom-view.js`, `main.js`. Keep the boom's pictures exactly as they are on the main line, but make them ahead of time, a step a frame, as `lane/speed` does. Nothing may stop to prepare graphics at Mach 1.
-6. **The mountains' second coat,** `lane/mountains` a0d613a: river, bridge, village, huts, waterfalls, clouds. Conflicts in `core/skyline.cpp` and `hours.js`: keep both sides.
-7. **The mission "Twenty Seconds", with the hover and the platform's crew,** all three in `lane/game` b6d02be: land on the platform by the hover, hold while nine people run aboard, leave over the crest of the wave. Two made-up pilots fly it whole; no tests run on it as a whole yet. Conflicts in `features.js`, `front.js`, `game.test.mjs`: keep both sides. Look at it: `?job=twenty-seconds`.
-8. **The supply ship at the platform,** `lane/ocean` ad32d78. Conflicts in `core/sea.*`, `core/skyline.cpp`, `core/orbit_core.cpp`.
-9. **The Ring's scenery:** six finished files that exist only on that session's cloud machine. The owner has to type yes there: https://claude.ai/code/session_01E4nrb9jXtxspXPP985d1FG
+1. **Deep air, live landing, sound.** Merged on `wip/next` (afc39a3). Build it, fly `?scene=approach`, look. Its own tests: `ctest -R "autoland|ring_air|deck|scene"`. Still to write: README, INVARIANTS O26 to O29 and `RING_AIR_SPEC.md` section 4 describe the old landing. **Built, flown, looked at: it lands at 0.25 m/s, 0.1 m off the pad. Owed: three of its tests are red by small margins and one of the audit's by a wreck with a dry tank; three of the page's test files (`scenes`, `sound-listens`, `sound-moments`) still hold the old landing; the words are drafted and wait for their figures.**
+2. **The boom's last touches,** `lane/sonic-boom` 68a99b5. No conflicts. **Merged. Owed: `boom-page` cases 1 and 4: in the first passage the two blows come 0.20 s apart, not 0.38.**
+3. **The Unreal package,** `lane/unreal` c8d7303. No conflicts. `node flight/orbit/unreal/tools/package-craft.mjs` then makes the whole zip. **Merged, and the zip made and with the owner (third edition, before steps 5 to 8).**
+4. **The plumes in the deep air,** `lane/craft-fx` 1e195ab. Conflicts in INVARIANTS.md (keep both, renumber) and `core/orbit_core.cpp` (`lieStill` is in already: keep the main line's). **Merged.**
+5. **No more waiting, twice the speed on the deck,** `lane/speed` 35e81e8. Conflicts in `boom-draw.js`, `boom-view.js`, `main.js`. Keep the boom's pictures exactly as they are on the main line, but make them ahead of time, a step a frame, as `lane/speed` does. Nothing may stop to prepare graphics at Mach 1. **Merged so, and Mach 1 looked at, at medium and low. In software nothing is made ahead unless the address has `&warm`: judge it on a real card.**
+6. **The mountains' second coat,** `lane/mountains` a0d613a: river, bridge, village, huts, waterfalls, clouds. Conflicts in `core/skyline.cpp` and `hours.js`: keep both sides. **Merged, and the gorge looked at. Owed (a lane has it): its gate on this line, The Milk Run on the place as it is now, HEIGHT over the ground, README.**
+7. **The mission "Twenty Seconds", with the hover and the platform's crew,** all three in `lane/game` b6d02be: land on the platform by the hover, hold while nine people run aboard, leave over the crest of the wave. Two made-up pilots fly it whole; no tests run on it as a whole yet. Conflicts in `features.js`, `front.js`, `game.test.mjs`: keep both sides. Look at it: `?job=twenty-seconds`. **Merged, with the Unreal wrappers and readouts the new parts of the core wanted. Owed (a lane has it): flown whole, with the ship; the hover written down; Stones hooked up.**
+8. **The supply ship at the platform,** `lane/ocean` ad32d78. Conflicts in `core/sea.*`, `core/skyline.cpp`, `core/orbit_core.cpp`. **Merged; its tests and the skyline's pass.**
+9. **The Ring's scenery:** six finished files that exist only on that session's cloud machine. The owner has to type yes there: https://claude.ai/code/session_01E4nrb9jXtxspXPP985d1FG **Not done. Nine commits of `lane/ring-scenery` are on GitHub on no plan (the walls' depth and arcades, mist, the lake's swell, gardens): to be tried after the releases.**
 
 ## 5. Checks, after every step
 
@@ -68,6 +81,7 @@ cd flight/orbit/web && for f in test/*.test.mjs; do node --test --test-timeout=9
 ```
 
 - Known red: `earth-half` and `ring-far`, both the look of the lowest quality only.
+- Give a round a machine of its own. On one machine of four cores beside other work it takes over an hour, and the page's tests that go by a frame's time turn red by load alone; on a machine that does nothing else the page's files take about twenty-five minutes in two halves, the core's tests eighteen natively and twenty as WebAssembly.
 - Then open the page and look: the title, `?scene=approach`, `range`, `gulf`, `streets`, the first mission. A green test says nothing about a picture.
 - After any change to the guard, the stick or the ground: `attack.cpp` and `city.cpp` in `.lane/integration/`, with free hands. No crash allowed, except with an empty tank.
 
@@ -94,7 +108,7 @@ Release after steps 1 to 5, again after 6 to 8. Smaller and sooner is better tha
 - With an empty tank the guard cannot save every landing, and it does not lower the wheels by itself.
 - The guard still takes the craft for a moment in some slow landings by hand.
 - In the mountains HEIGHT counts from the sea, not from the ground.
-- The last merges have not run the core's tests as WebAssembly.
+- As WebAssembly the core's tests are 542 of 547 at steps 1 to 4: the four that are red natively, and `free.not_set_down_spinning`.
 
 ## 9. Rules that made it good
 
@@ -108,7 +122,7 @@ Release after steps 1 to 5, again after 6 to 8. Smaller and sooner is better tha
 - **Never crash, without limits.** Before each step of the pilot's, fly it on a copy and ask: from where it leads, does the best recovery still miss everything? If yes, the pilot has the step, whatever it is. If no, the recovery flies until the way is clear, then gives the craft straight back. The limit is never on the stick, only on the last moment.
 - **One ground.** One function, `groundHeight(place, time)`, for hills, towers, water and waves. Drawing, collision and guard all ask it, so nothing is a ghost.
 - **Magic air in a wheel.** Density over the floor's own: `exp(-h/75) * (1 - (h/300)^4)^2`, with h in metres, and nothing from 300 m up. It turns with the wheel.
-- **A landing that solves itself.** Five times a second, from where the craft really is, in the wind it really has, solve the whole way down again (a point with a nose; iterated linear-quadratic control). Take the new way only if it can be flown, else keep the last one. Draw it ahead of the craft. It landed 500 of 500 in its test winds.
+- **A landing that solves itself.** Five times a second, from where the craft really is, in the wind it really has, solve the whole way down again (a point with a nose; iterated linear-quadratic control). Take the new way only if it can be flown, else keep the last one. Draw it ahead of the craft. In its tests' two pools of a hundred draws each, in still air, all two hundred land.
 - **A boom that is true.** Mach 1 is `sqrt(1.4 * 287.05 * T)` with T the air's temperature there in kelvin: 340 m/s at sea level, 295 at 11 km. Two shocks, nose and tail. Each is seen, felt and heard when it reaches the eye and the ear, so somebody on the ground hears both later.
 - **Nerve.** Points for flying near, fast, inverted, on edge. A chain is worth its points times the number of different things in it. It is lost only when the guard has to save you, so daring pays and carelessness costs.
 - **A wave that is a place.** 111 m of water, solid, on a clock everybody can see. The fear comes from the two minutes before it.

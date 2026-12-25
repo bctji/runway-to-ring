@@ -8,6 +8,73 @@ up to date at each milestone; the newest state is under **Now**. When the push i
 
 **`PLAN.md`, beside this file, is what is left in one page, for somebody who has none of this in their head** (asked for by the owner on 2026-12-25 at 00:52, in case the allowance ends first). Keep the two in step: when a step of its section 4 is done, say so there.
 
+*2026-12-25, 03:45 UTC.* **Another session has taken this up, on another account, and it cannot push.** It is session_01QsTG4NawALrSnpf3qSs7LL. GitHub is not linked
+there, so everything it does is a local commit, and reaches the owner in two ways, both private to them: **the line as git bundles** in the artifact "Runway to Ring: hand-over bundles"
+(https://claude.ai/artifact/HvidK7tXk3ZMbyEgUm4n9Q; its page says how: `git fetch origin`, `base64 -d wip-next.bundle.b64.txt > wip-next.bundle`, `git fetch wip-next.bundle wip/next:wip/next`), and
+**the built page** in the artifact "Runway to Ring" (https://claude.ai/artifact/AWwSNLCDTYqz2CM4Z4tWsq), which takes the place here of the hosted page named further down. The owner reintegrates into GitHub when they
+choose. The first account's sessions (the lanes' table below, the ring-scenery session that waits for the owner's yes) cannot be reached from here; their branches on GitHub can, and the whole repository is cloned with
+all its history.
+
+**The repository is the zips' source:** the page built here at 644e188 is the page of `Runway-to-Ring-newest.zip` byte for byte (7,995,387 bytes).
+
+**All eight merges of PLAN.md's section 4 are made**, on the local branch `wip/next` (GitHub's `wip/next` stands at be2fda4), each the commit the plan names:
+
+| step | commit here | what was done besides the merge |
+|---|---|---|
+| 1 the deep air, the landing solved as it is flown, the sound | be2fda4 as it stood | builds natively and as WebAssembly, hash 7b2cae00; the approach and the landing looked at (0.25 m/s, 0.1 m off the pad) |
+| 2 the boom's last touches, sonic-boom 68a99b5 | a8470e97 | clean |
+| 3 the Unreal package, unreal c8d7303 | b290481f | clean; `package-craft.mjs` made the whole zip (57.6 MB, 392 files), handed to the owner as `Spaceplane-for-Unreal-3.zip` |
+| 4 the plumes in the deep air, craft-fx 1e195ab | d3f25e8b | INVARIANTS keeps the lane's P2, P2a, P2b beside the main line's V1, V2; the core is unchanged by it |
+| (not on the plan) the play-test's three small fixes, playtest a7e547f | 978944b6 | clean |
+| 5 no more waiting, speed 35e81e8 | 44a3a6d9 | seven conflicts in five files: the boom's eleven things are the main line's, made by the lane's generator and asked for through `warm.js`; `speed-page.test.mjs` without the vapour's box |
+| | a6e70217 | `unreal/tools/export-shapes.mjs`: `buildOpen` replaced by a generator, for the Ring is built in steps now (`unreal.export_for_play` threw) |
+| 6 the mountains' second coat, mountains a0d613a | 04480955 | `skyline.cpp`: the lane's enum with AFAR, the main line's Town; `hours.js`: the Range's evening; `range.js`: the warmer's watch |
+| 7 Twenty Seconds, the hover, the nine, game b6d02be | 151b004b | both sides in `features.js`, `front.js`, `main.js`, `game.test.mjs`; the Unreal wrappers `Core_hover.cpp`, `Core_stones.cpp` and the bridge's readouts for both |
+| 8 the supply ship, ocean ad32d78 | fdbf1f39 | `Town` has `c, s` and then `afloat, still, high`; `SOLID_MOST` is the towers' and 80 and 100 |
+| 9 the Ring's scenery | not done | its six files are on a machine of the first account. Nine commits of `lane/ring-scenery` are on GitHub, on no plan (2b2ed04 to bb902f0: the walls' depth and arcades, mist, the lake's swell, gardens): to be tried after the releases |
+
+`release-1` is a branch of its own with steps 1 to 5 (a6e70217), so that a release need not wait for the mountains, the game and the ship.
+
+**What the rounds found, and who has it.** Native, at steps 1 to 4: 643 of 647; as WebAssembly 542 of 547 (the same four and `free.not_set_down_spinning`, long known; `walk.step_out_and_board` passes now). The page's files
+at steps 1 to 5: 108 of 114 green. The round on all eight merges is running.
+
+| red | what it says | with |
+|---|---|---|
+| `autoland.keeps_the_reserve` | joined on the path 1,200 m out it is refused with 93 kg more than it then needs, where 60 is allowed | a scout on this machine |
+| `autoland.what_it_says_comes_true` | before the way is solved the propellant to come is off by 8.8 %, where 8.5 is allowed | the same |
+| `autoland.monte_carlo_held_out` | 100 of 100 land; one draw has 3.34 m/s3 of jerk, where 2.5 is allowed | the same |
+| `audit.the_ring_guard_minds_the_tank` | seed 100012 is wrecked with a dry tank, where the four seeds were made to end whole | a scout on this machine |
+| `boom-page`, cases 1 and 4 | the two blows come 0.20 s apart in the first passage (0.38 with less motion); case 1 is green in two runs of three | a scout on this machine |
+| `scenes`, "Into the Ring" | the drive goes from 0.096 to 0.064 in the first second | the lane "the new landing's red page tests" |
+| `sound-listens`, `sound-moments` | the landing's sounds all begin at the fix; the open Ring from the chase view is 1.9 LU louder than set | the same |
+| `earth-half`, `ring-far` | long known: the look of the lowest quality | nobody |
+
+Still owed for step 1: README's sections on the autoland, INVARIANTS O26 to O29, O39, O40 and G51 to G55, and `RING_AIR_SPEC.md` section 4. Drafts are written, every flown figure in them a place to fill from one run of the tests
+(`ctest -j1 -V -R '^(autoland\.|scene\.starts_in_balance$)'`), once the three red ones are settled. `PLAN.md` said "500 of 500 in its test winds": the pools fly in still air, and the second is not held out any more.
+
+**Machines of this session** (cloud sessions of its own, each with four cores; they read the line from the bundles' artifact and answer by message, which waits here until `ReadNotifications` is called):
+
+| session | what it does |
+|---|---|
+| session_01QsTG4Nu8nzErsr8bHxsKrT | test machine: the core's tests, natively and as WebAssembly (18 and 20 minutes) |
+| session_01QsTG4SgAYMD3XujntFzQQW | test machine: the page's files a to o (10 minutes) |
+| session_01QsTG4QELj6H3LVui817jGC | test machine: the page's files p to z (12 minutes) |
+| session_01QsTG4Qz1nKNzwBS7PaeQwi | lane: the new landing's red page tests (on steps 1 to 4, by replay) |
+| session_01QsTG4NDV5N7vxTGxhm9WfL | lane: the guard attacked on the merged line, at every place there is now; its wrecks mended; false saves measured |
+| session_01QsTG4NAhePuB9XL289xa9h | lane: the Range made whole: its gate, The Milk Run on the place as it is, HEIGHT over the ground, README; The Ledge if there is time |
+| session_01QsTG4N5y92w4MGHduarkEk | lane: Twenty Seconds whole, with the ship; the hover written down and tried elsewhere; Stones hooked up |
+
+**Three rules paid for tonight.** (1) One machine of four cores does not hold a round, three investigations and the pictures at once: tests that go by a frame's time turn red by load (`challenges` did), and a round takes
+ten times as long. A round belongs on a machine that does nothing else. (2) A session that cannot push gives its line to others as a thin bundle (`git bundle create x.bundle wip/next --not --remotes=origin`, some tens of
+kilobytes), in base64, as a file of a private artifact; another session of the same account reads it to its disk with the artifact server's `read_file` and `paths`. Such sessions cannot publish: work comes back as
+`git format-patch` text in messages, checked by the tree's hash. (3) Two lanes that never met break each other where neither looks: the speed lane's Ring built in steps and the Unreal export; the game's new parts of the core and
+the Unreal wrappers. After a merge, run the other lanes' tools, not only their tests.
+
+**Next here:** the releases. Release 1 is `release-1` with the scouts' and the first lane's mends, a whole round green on it, the zip, the page's artifact, a bundle. Release 2 is `wip/next` with the three lanes' patches. Then what
+makes it more of a game: the missions that want little (Once Round, Night Shift), the ring-scenery lane's nine commits, the hub's dull hall, and whatever the guard's attacks leave open.
+
+**As it stood at 00:50, in the integrating session before this one** (its machine, its scratchpad and its tools' paths are that session's; the lanes it speaks of have stopped):
+
 *2026-12-25, 00:50 UTC.*
 
 **If you are the integrating session and your memory has just been summarised, do this first, in this order:** (1) read this whole file, the
