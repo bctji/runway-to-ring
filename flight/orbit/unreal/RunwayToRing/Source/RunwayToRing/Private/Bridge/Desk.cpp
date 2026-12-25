@@ -107,6 +107,7 @@ const SceneView SCENE_VIEWS[] = {
     {View::Chase, 0, 0.2, 70, false},        // into the Range
     {View::Chase, 0, 0.13, 58, true},        // low over the Gulf
     {View::Chase, 0, 0.12, 56, true},        // in line with a street of Dallas
+    {View::Chase, 0, 0.14, 58, false},       // on the wings over the Ring's floor
 };
 static_assert(sizeof SCENE_VIEWS / sizeof SCENE_VIEWS[0] == OC_SCENE_COUNT, "a view for each start point");
 
