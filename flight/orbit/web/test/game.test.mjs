@@ -12,8 +12,8 @@ import { AUTO, Core, SAS, START } from '../src/core.js';
 import { bodyAxes } from '../src/frames.js';
 import { DECK_OUT } from '../src/deck-hud.js';
 import { DOCK_OUT } from '../src/dock-hud.js';
-import { ACT, ACTS, CALLS_OUT, DONE_OUT, END, NERVE, NERVE_NO, NERVE_OUT, NerveNews, actWords, keepBest, loadBest, points } from '../src/game-nerve.js';
-import { ASKS, FIELDS, JOB, JOBS, JOB_OUT, JOB_ROWS_OUT, KEPT, MARKS, RADIO, ROWS, WAYS, aheadWords, beginJob, gotWords, jobOf, keepDone, lapClock, lineOf, loadLog, nerveOf, nextJob, readLog, rowOf, saidOf } from '../src/game-jobs.js';
+import { clearOf, ACT, ACTS, CALLS_OUT, DONE_OUT, END, NERVE, NERVE_NO, NERVE_OUT, NerveNews, actWords, keepBest, loadBest, points } from '../src/game-nerve.js';
+import { ASKS, FIELDS, JOB, JOBS, JOB_OUT, JOB_ROWS_OUT, KEPT, MARKS, RADIO, ROWS, WAYS, aheadWords, beginJob, gotWords, jobOf, keepDone, lapClock, lineOf, loadLog, namesKey, nerveOf, numberOf, nextJob, readLog, rowOf, saidOf } from '../src/game-jobs.js';
 import { EVERY, Lap, ahead, keepGhost, keyOf, loadGhost, packed, poseOf, unpacked } from '../src/game-ghost.js';
 import { Radio } from '../src/game-radio.js';
 import { WAVE_EYE, moments, reelOf, waveEyeOf } from '../src/game-reel.js';
@@ -89,12 +89,16 @@ test('a job\'s askings and ways are orbit_job.h\'s, and so are the readouts', ()
 test('jobs.json is whole, its words are few, and a job that asks for what there is not is refused as the page starts', () => {
   assert.ok(JOBS.length >= 4 && JOBS.length <= 13);
   assert.equal(new Set(JOBS.map((j) => j.no)).size, JOBS.length);
+  assert.deepEqual(JOBS.map(numberOf), JOBS.map((_, i) => i + 1), 'on the screen they are numbered as they stand, with no holes');
   for (const j of JOBS) {
     const said = j.text.join(' ');
     assert.ok(said.length <= 230, `${j.name}: ${said.length} characters, more than three seconds and a glance`);
     for (const t of j.text) assert.match(t, /^[A-Z].*[.!?]$/, t);
     for (const q of j.asks) {
-      for (const l of [q.line, q.hover, q.doing]) if (l) assert.ok(l.length <= 64, `${j.name}: "${l}"`);
+      for (const l of [q.line, q.hover, q.doing, q.thumb, q.hoverThumb, q.air]) if (l) assert.ok(l.length <= 64, `${j.name}: "${l}"`);
+      // a job that a touch screen can fly names no key there: each line that does has another for the thumb, which does not
+      if (j.touch) for (const [l, thumb] of [[q.line, q.thumb], [q.hover, q.hoverThumb]]) if (l && namesKey(l)) assert.ok(thumb && !namesKey(thumb), `${j.name}: "${l}" names a key, and a phone has none`);
+      if (q.air) assert.ok(!namesKey(q.air) && !/lift|take off/i.test(q.air), `${j.name}: "${q.air}" is said in the air, to a keyboard and to a thumb`);
       assert.ok(q.words.length <= 62 && !/[.]$/.test(q.words), `${j.name}: "${q.words}"`);
     }
     assert.equal(j.rows.every((r) => r.length === FIELDS && r.every(Number.isFinite)), true, j.name);
@@ -198,6 +202,46 @@ test('with all aboard the eye goes round to the wave: shoreward of the craft and
   assert.ok(seen(under, high).over < 22 && seen(under, crest).over > -3 && seen(under, crest).over < 22, `the craft ${seen(under, high).over.toFixed(0)} degrees over the middle, the crest ${seen(under, crest).over.toFixed(0)}`);
   // and as the crest arrives the eye is up by the craft again
   assert.ok(Math.abs(dot(sub(waveEyeOf(high, up, shore, { climbed: 70, rise: 1 }).eye, high), up) - WAVE_EYE.over) < 0.05 && WAVE_EYE.risen > 0 && WAVE_EYE.rises < 5);
+});
+
+test('the numbers of nerve lie over no mark in the sky: under it or over it, whichever is nearer, and where they were if that is clear', () => {
+  const size = [226, 74], room = [70, 610], over = ([x, y], b) => x < b[2] && x + size[0] > b[0] && y < b[3] && y + size[1] > b[1];
+  // as a stranger saw it at Mach 1: the box at 936, 262 and "Dallas · 18.4 km" at 1137 to 1245, 320 to 346
+  const dallas = [1137, 320, 1245, 346];
+  assert.ok(over([936, 262], dallas));
+  const to = clearOf([936, 262], size, [dallas], room);
+  assert.ok(!over(to, dallas) && to[0] === 936 && to[1] < 262 && to[1] >= room[0], `${to}`);
+  assert.deepEqual(clearOf([936, 300], size, [dallas], room), [936, 354]);   // nearer under it
+  assert.deepEqual(clearOf([400, 262], size, [dallas], room), [400, 262]);   // clear: as it was
+  assert.deepEqual(clearOf([936, 262], size, [], room), [936, 262]);
+  // two marks, one over the other: clear of both; and at the top of the picture only under is left
+  const two = [dallas, [1100, 230, 1250, 256]], clear = clearOf([936, 262], size, two, room);
+  assert.ok(two.every((b) => !over(clear, b)), `${clear}`);
+  assert.deepEqual(clearOf([936, 72], size, [[1000, 80, 1100, 106]], room), [936, 114]);
+});
+
+test('a line that names a key is known for one, and a line that names none is not', () => {
+  for (const l of ['Hold S: lift off', 'hold = and let it run', '6 to hover, a kilometre before the platform', 'Over its deck by W A S D, and − down onto it', 'Space has the crew fly it', 'G puts the wheels down']) assert.ok(namesKey(l), l);
+  for (const l of ['Out over the towers, toward the Sun', 'Glide it in, and stop on 17C: GEAR puts the wheels down', 'Up the glacier, and slowly by the hut at the pass: 165 m/s', 'THR to the top, and let it run', 'HOVER, a kilometre before the platform']) assert.ok(!namesKey(l), l);
+});
+
+test('the first job\'s line says what is to be done now: to take off on the ground, to climb once off it, and to a thumb what a thumb does', () => {
+  const job = jobOf('first-light'), j = { next: 1, settled: 0, stage: 0, t: 12 }, rows = { stands0: 0, got0: 0 };
+  assert.equal(lineOf(job, j, rows), 'Take off: let it run, then hold S to lift the nose');
+  assert.equal(lineOf(job, j, rows, { touch: true }), 'Take off: let it run, then pull the stick back');
+  // 14 m up it is not asked to lift off (the row stands until 25 m), with keys or without
+  for (const touch of [false, true]) assert.equal(lineOf(job, j, rows, { air: true, touch }), 'Off the ground: keep the nose up, and climb');
+  assert.doesNotMatch(JOBS.flatMap((x) => x.asks.map((q) => q.line)).join(' '), /the numbers/);
+  // the air's line is the taking off's alone, and the thumb's goes with a line
+  const j3 = { next: 3, settled: 0, stage: 1, t: 60 }, r3 = { stands0: 1, stands1: 1, stands2: 0 };
+  assert.match(lineOf(job, j3, r3, { air: true }), /^And faster than sound: hold = and let it run/);
+  assert.match(lineOf(job, j3, r3, { air: true, touch: true }), /^And faster than sound: THR to the top, and let it run/);
+  const t20 = jobOf('twenty-seconds'), j1 = { next: 1, settled: 0, stage: 0, t: 30 }, r1 = { stands0: 0, got0: 0 };
+  assert.match(lineOf(t20, j1, r1, { touch: true }), /^HOVER, a kilometre before the platform/);
+  assert.match(lineOf(t20, j1, r1, { touch: true, hover: true }), /^Over its deck by the stick, and THR down onto it/);
+  assert.match(lineOf(t20, j1, r1, { touch: true, hover: true, behind: true }), /^The deck is behind you: turn the nose round$/);
+  assert.throws(() => rowOf({ must: 0, ask: 'up', over: 5, line: 'up', thumb: 'hold S', words: 'up' }, 'x'), /thumb/);
+  assert.throws(() => rowOf({ must: 0, ask: 'mach', mach: 1, line: 'fast', air: 'faster', words: 'fast' }, 'x'), /air/);
 });
 
 test('the line of a thing to do: its own, another once the hover holds, and that its place is behind a craft that would fly there backward', () => {
