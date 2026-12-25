@@ -281,7 +281,7 @@ Feel feel(const Ride& b, const Sky& a) {
 
 // ---- the recovery -------------------------------------------------------------------------------
 
-struct Ask { V3 w; double throttle, nozzle; int doing; V3 way; };   // rates, the drive, what it is about, and the way it bends the path, body axes
+struct Ask { V3 w; double throttle, nozzle; int doing; V3 way; double spare = 0; };   // rates, the drive, what it is about, and the way it bends the path, body axes; and m/s it climbs faster than it need
 
 // 1 - e^-x, near enough for a lag: within 0.02 of it up to 4 and right at both ends.
 double gone(double x) { return 1 - 1 / (1 + x * (1 + x * (0.5 + x * (1.0 / 6 + x / 24)))); }
@@ -480,6 +480,7 @@ Ask pullOut(const Ride& b, const Sky& a, const Feel& f, double over, double time
     k.nozzle = upright > 0.3 && (a.plan == OUT || f.wing < WING_FLIES) ? CARRY * grab((CARRY_NONE - f.wing) / (CARRY_NONE - CARRY_ALL)) * eased : 0;
     k.doing = std::fabs(lean) > 0.35 ? OC_GUARD_DO_ROLL : a.plan == LAND ? OC_GUARD_DO_FLARE : a.plan == GLIDE ? OC_GUARD_DO_GLIDE : b.v.z < 0 ? OC_GUARD_DO_PULL : OC_GUARD_DO_EASE;
     k.way = want;
+    k.spare = -off;
     return k;
 }
 
@@ -702,8 +703,10 @@ Look lookAhead(Ride b, Sky a) {
     double swift = start.tas, sideways = k.doing == OC_GUARD_DO_STAND ? 0 : start.slip;
     ++guardLooks;
     for (int n = 0; n < 500; ++n) {
-        // over the worst once it climbs, with nothing left to turn and the wing, or the drive, holding it there
-        if (b.v.z > 1 && acc.z > 0 && (k.doing == OC_GUARD_DO_EASE || (k.doing == OC_GUARD_DO_STAND && b.v.z > CLIMB_LEAST)) && norm(b.w) < STEADY && std::fabs(sideways) < STEADY_SLIP && a.ceiling == NONE && a.way != ALONG && passes(b, a)) break;
+        // over the worst once it climbs, with nothing left to turn and the wing, or the drive, holding it there; or climbing faster than it need, which the
+        // wing lets fall off by itself. (Until it had, the look went on: for twenty seconds and six kilometres from a steep climb, by when what it does not count
+        // on was more than the room it can reckon over steep ground, and whoever climbed out of the gorge at forty degrees was taken for it.)
+        if (b.v.z > 1 && (acc.z > 0 || (k.doing == OC_GUARD_DO_EASE && k.spare > 0)) && (k.doing == OC_GUARD_DO_EASE || (k.doing == OC_GUARD_DO_STAND && b.v.z > CLIMB_LEAST)) && norm(b.w) < STEADY && std::fabs(sideways) < STEADY_SLIP && a.ceiling == NONE && a.way != ALONG && passes(b, a)) break;
         if (a.way == ALONG && when > ALONG_FOR) break;
         // a landing is sure once the sink is steady, with height over what the flare will want
         if (a.plan == LAND && k.doing == OC_GUARD_DO_FLARE && acc.z > -1 && (b.v.z > 0 || over - 3.5 - flareNeeds(-b.v.z) > 4)) break;
@@ -1009,6 +1012,19 @@ bool tailHasRoom(const State& s, const Local& L) {
     return over + tail(irot(s.q, L.up)) - TAIL * s.w.y * (TAIL_LATE + s.w.y / (2 * stops)) > (overWater(s, L) ? 0 : TAIL_MOST);
 }
 
+// Whether the step the pilot's hands make from here may stand, as guardPilot judges it: flown on a copy, and a recovery from where it leads still good.
+bool handsStand(State s, const Local& L) {
+    const double floor = judge(s, L, 1e9).look.high;
+    double power = 0;
+    pilotFlies(s, L, &power);
+    driveFollows(s, power);
+    integrate(s);
+    ++s.n;
+    const Local M = localOf(s);
+    if (!tailHasRoom(s, M)) return false;
+    return judge(s, M, floor).good || (s.gear && pilotLands(s, HARD, SCRAPE));
+}
+
 // ---- who flies ----------------------------------------------------------------------------------
 
 int silentFor(const State& s, const Local& L) {
@@ -1198,8 +1214,12 @@ void guardPilot(State& s, const Local& L, double* throttle) {
     if (k.flying) {
         const State was = s;
         if (!guardFly(s, L, throttle)) return;
-        s = was;
-        giveBack(s, L);
+        // Given back only if the step the pilot's hands then make may stand: else it would be taken again with that very step, and given back, and taken,
+        // for as long as the recovery's own end and the judgement of a pilot's step differ. (Out of the gorge: 32 takes of two steps each in one climb.)
+        State mine = was;
+        giveBack(mine, L);
+        if (!called && !handsStand(mine, L)) return;
+        s = mine;
         if (called) { k.minds = 2; takesUpAfresh(s, L); }
     }
     const int vectored = s.tv.on || s.tv.flying || hasFree(s) || s.hover.on;   // free hands do what the mode does, and more slowly

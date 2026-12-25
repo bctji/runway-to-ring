@@ -247,7 +247,8 @@ void range() {
         const Route r = wayAt(w, p[0], p[1], p[0] >= 100 ? "steady" : "bold");
         // the loop in six parts, each begun afresh: whoever is thrown off it in one is on it again in the next
         const int n = (int)r.at.size();
-        for (int part = 0; part < 6; ++part) { begin(OC_SCENE_RANGE); Route q = r; q.closed = false; q.at.assign(r.at.begin() + part * n / 6, r.at.begin() + std::min(n, (part + 1) * n / 6 + 40)); putOn(q); flown(q, 400); }
+        if (getenv("ONLY") && r.pilot.find(getenv("ONLY")) == std::string::npos) continue;   // ONLY=<part of a pilot's name>, PART=<which sixth of the Way>: one flight alone
+        for (int part = 0; part < 6; ++part) { if (getenv("PART") && atoi(getenv("PART")) != part) continue; begin(OC_SCENE_RANGE); Route q = r; q.closed = false; q.at.assign(r.at.begin() + part * n / 6, r.at.begin() + std::min(n, (part + 1) * n / 6 + 40)); putOn(q); flown(q, 400); }
     }
 }
 
