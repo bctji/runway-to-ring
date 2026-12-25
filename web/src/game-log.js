@@ -259,7 +259,7 @@ export const log = {
     return { eye: c.eye, target: c.target, up: c.up };
   },
   waveEye(ctx, base, { P, up }) {
-    const row = this.job.wave ? this.job.asks.findIndex((q) => q.ask === 'aboard') : -1, sea = ctx.core.sea;
+    const row = this.job && this.job.wave ? this.job.asks.findIndex((q) => q.ask === 'aboard') : -1, sea = ctx.core.sea;
     const on = row >= 0 && !this.result && this.rows[`stands${row}`] > 0 && sea.wave > 0.5 && sea.waveEta > -4 && this.standing(ctx) && ctx.VIEWS[ctx.state.view] === 'chase' && !ctx.input.look.dragging;
     this.out = Math.min(1, Math.max(0, (this.out || 0) + (on ? ctx.dt / WAVE_EYE.turns : -ctx.dt / 1.2)));
     if (!(this.out > 0)) return null;
