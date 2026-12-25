@@ -107,6 +107,10 @@ export class RangeLand {
 }
 
 export const SQUARES = 32;              // to a side of every piece drawn, whatever its size
+/** What a craft's lamps are held by while the eye is opened (so many times) for shaded ground ahead, lit: how much of the Sun the craft has. In the Sun
+ *  nearly all the opening is taken back, for a white wing was burnt out by it; in the shade none. */
+export const heldBy = (opened, lit) => 1 / (1 + (opened - 1) * 0.85 * lit);
+
 export const FINE = 3;                  // the levels under this one are drawn from the net's own corners,
 export const WIDE = 5;                  // those under this from the wide net's, and those from it on from the table
 export const sizeOf = (level) => SQUARES * RANGE.net * 2 ** level;   // m

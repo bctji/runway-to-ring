@@ -2,7 +2,7 @@
 // the eye kept out of that ground. ?scene=range starts in the mouth of its valley. MIT.
 
 import * as THREE from 'three';
-import { RANGE, RangeLand, mapFrom } from './range-land.js';
+import { RANGE, RangeLand, heldBy, mapFrom } from './range-land.js';
 import { RangeView, SEEN, SPLIT } from './range-view.js';
 import { sky } from './sky.js';
 
@@ -136,7 +136,12 @@ export const range = {
     u.uCraftOn.value = u.uPlan.value && at[2] < 9000 ? 1 : 0;
     u.uCraftAt.value.copy(craft.position);
     // the mountains' shadow falls on the craft as on all else (main.js sets the light afresh each frame)
-    if (at[3] && Math.hypot(at[0], at[1]) < RANGE.half * 1.5 && at[2] < 9000) for (const L of c.near.children) if (L.isDirectionalLight) L.intensity *= 0.03 + 0.97 * inSun(c, at);
+    // and what the eye has opened by for shaded ground ahead (adapt), a craft out in the Sun is not given: a camera that held its white wing would have
+    // left the village black, one that opened for the village burnt the wing out; an eye does both at once, each part of it for what it looks at
+    if (at[3] && Math.hypot(at[0], at[1]) < RANGE.half * 1.5 && at[2] < 9000) {
+      const lit = inSun(c, at), held = heldBy(opened, lit);
+      for (const L of c.near.children) { if (L.isDirectionalLight) L.intensity *= (0.03 + 0.97 * lit) * held; else if (L.isHemisphereLight) L.intensity *= 0.5 + 0.5 * held; }
+    }
     u.uCraftAxes.value.setFromMatrix4(turn.makeRotationFromQuaternion(craft.quaternion));
   },
 
