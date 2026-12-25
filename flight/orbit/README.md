@@ -1890,21 +1890,26 @@ gives its kind (water, wood, town, path, field, house, ...), its name, the groun
   nothing tall: everything within 60 m of the path's line stands at least 30 m below a 3° glide path.
 - **The Round Town** stands overhead from the deck, ten kilometres up and beside the hub, a wheel of streets about a round
   basin, by night a wheel of lights.
-- **The rim walls** are cliffs with a town on them. At the foot are three planted terraces on arcades, in the open air, and over
-  them an arcade of gardens to a lit cornice 50 m up, which marks the top of the air. Above it, where there is none, the wall is
-  a giant order: 360 arches round the wheel, 87 m from pier to pier, a degree to each, so that the wall is a dial the whole
-  valley can read; every pier has its number on it, and here and there an arch is glazed from pier to pier over a garden of
-  trees five floors deep. Before them stand the town's sealed blocks (`web/src/ring-wall-plan.js`: which stands where, how far
-  out and how high, as plain numbers): a skyline, tall over the towns below and low along the woods and the farms, a tower at each
-  spoke that takes the lifts up to its yoke, and no stretch of either wall like another.
-- **The flight deck** (`web/src/ring-deck.js`) is laid out for an eye coming in over the water at 60 m: a threshold of bars, a lane
-  120 m wide, arrows, a target 120 m across round each pad with its number beside it as tall as a house, curved ways to the
-  hangars, and at its two ends gate towers as high as the wall, where the walls step back 30 m. On the aprons before the hangars
-  (`web/src/ring-yard-plan.js`) stand craft of the page's own kind, pods, tanks, masts of lamps, screens against the jets, and
-  tugs that go up and down their lane; the doors, some of them open, throw their light out over the plates at night.
-- **From outside** (`web/src/ring-hull.js`) the wheel can be read as well: round each edge runs the colour of the reach inside,
-  every tenth degree is numbered 50 m tall, belts of solar cells go the whole way round, since every part of the hull passes
-  under the Sun once a turn, and a gallery of windows runs along the keel.
+- **The rim walls** are cliffs with a town on them. At the foot are three planted terraces on arcades, in the open air, under
+  curtains of leaves, and over them an arcade of gardens to a lit cornice 50 m up, which marks the top of the air. Above it, where
+  there is none, the wall is a giant order: 360 arches round the wheel, 87 m from pier to pier, a degree to each, so that the wall
+  is a dial the whole valley can read; every pier has its number on it. The arches are windows right through the wall, crossed by
+  galleries of rooms: out of one wall's is the dark, and out of the other's the Earth goes by. One in four is glazed over a garden
+  of trees, five floors of it; and since the Sun only ever comes in from the one side, the wall that faces it is planted: climbers in
+  glazed shafts up its piers, and gardens hanging from its galleries, all behind glass. Before the arches stand the town's sealed
+  blocks (`web/src/ring-wall-plan.js`: which stands where, how far out and how high, of which stone, as plain numbers), some of
+  them arcaded in their turn, with a garden across every tenth storey or so: a skyline, tall over the towns below and low along
+  the woods and the farms, a tower at each spoke that takes the lifts up to its yoke, and no stretch of either wall like another.
+- **The flight deck**, between two pairs of gate towers as high as the wall, where the walls step back 30 m, has a section of its
+  own below.
+- **From outside** (`web/src/ring-hull.js`) it is seen for minutes before it is reached, square on, and there the valley shines
+  through it: the outer faces are bronze and glass, the great arches again, and behind them the land by day and the lamps by
+  night, so that from 25 km the wheel is green and blue on one side and gold on the other, and the line between goes round it in
+  142 s. No two arches are lit alike, and over a town they are brighter: far off, where an arch is a pixel or two, that is a string
+  of lights. The rims have a lamp to each ten degrees, and one flash that runs round them the way the wheel turns. Round each edge
+  runs the colour of the reach inside, every tenth degree is numbered 50 m tall, belts of solar cells go the whole way round, since
+  every part of the hull passes under the Sun once a turn, and a gallery of windows runs along the keel. Girders that are thinner
+  than a pixel are drawn a pixel wide and as much fainter (`web/src/ring-thin.js`), so that they thin out and do not crawl.
 - Nothing outside the deck stands more than 25 m over the floor, since the air is ordinary only to 30 m; the open ground is as
   flat as the core's floor (within 0.76 m), so that a craft down on a meadow stands on it, and the hills, to 8.5 m, are under
   the woods.
@@ -1933,19 +1938,21 @@ from inside it. How much light it scatters is chosen, that of a hazy morning.
 of the Sun and is gone by the middle of the morning, some forty seconds in all: a belt of it goes round the wheel ahead of every
 dawn. It is a picture only; the core knows nothing of it.
 
-**What moves** (`web/src/ring-moves.js`): launches on the lakes and the canals, trams along the walls' feet, sheep, birds over the
-water, tugs on the deck. Where each is comes from the flight's clock and a seed, so a flight flown again meets the same boats. The
+**What moves** (`web/src/ring-moves.js`): launches on the lakes and the canals, trams along the walls' feet, sheep, birds
+over the water. Where each is comes from the flight's clock and a seed, so a flight flown again meets the same boats. The
 craft's own shadow runs over the land, the water and the deck under it.
 
 **How it is drawn.** The plan is painted once into three maps round the whole band (`web/src/ring-land-paint.js`): colour and
-lamplight; metres to the shore and to a way's edge, the height of what stands there and of the ground; the slope, the rows, the
-woods. Distances stay sharp between two samples 4 m apart where a painted edge would smear. The land is one shader over patches
-drawn fine near the eye and coarse far off, three draws in all; the trees near by, of some 140,000 planted at medium, are two
-triangles each, painted by code from six heights of the eye and lit leaf by leaf (`web/src/ring-trees.js`); the houses are one
-shape drawn many times, a long one painted as a row of fronts by the rule the houses near a walker are built by
-(`web/src/ring-fronts.js`). The walls' blocks are solids, and what is on them, and on the hull and the deck, is worked out in
-the shader as the share of a pixel each line and window fills, so that it greys with distance and does not crawl; what is in the
-arches is found by the way the eye looks into them. The land takes a second or two to make and is kept when the tier changes.
+lamplight; metres to the shore and to a way's edge, the height of what stands there and of the ground; the slope, the rows,
+the woods. Distances stay sharp between two samples 4 m apart where a painted edge would smear. The land is one shader over
+patches drawn fine near the eye and coarse far off, three draws in all. The trees, some 160,000, are planted from the plan
+alone, 64 m of the wheel at a time when somebody comes near (`web/src/ring-wood.js`; about a millisecond each), so that they
+are the same trees at every tier; those near by are drawn, two triangles each, painted by code from six heights of the eye
+and lit leaf by leaf (`web/src/ring-trees.js`). The houses are one shape drawn many times, a long one painted as a row of
+fronts by the rule the houses near a walker are built by (`web/src/ring-fronts.js`). The walls' blocks are solids, and what
+is on them, and on the hull and the deck, is worked out in the shader as the share of a pixel each line and window fills, so
+that it greys with distance and does not crawl; what is in the arches, and behind the windows near by, is found by the way
+the eye looks into them. The land takes a second or two to make and is kept when the tier changes.
 
 | | low | medium | high | ultra |
 |---|---|---|---|---|

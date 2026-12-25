@@ -11,6 +11,7 @@ import {
 } from '../src/ring-land.js';
 import { LandMaps, lamps } from '../src/ring-land-paint.js';
 import { CELL, CELLS, STRIDE, plant, treesIn } from '../src/ring-wood.js';
+import { gardens } from '../src/ring-garden-plan.js';
 import { boats, flocks, onTramway, sheep, trams } from '../src/ring-moves.js';
 import { EDGE, HALF, YOKE, frameShade, sunOver, wayOut } from '../src/ring-sun.js';
 
@@ -175,6 +176,28 @@ test('a wood steps down at its edge, and the meadows\' trees stand in groups wit
   assert.ok(m > 0.2 && m < 3 && spread > 2 * m, `${m.toFixed(2)} trees to a square, spread ${spread.toFixed(2)}`);
 });
 
+test('a garden lies behind its own house, on dry ground, off the ways, and in nobody else\'s', () => {
+  const all = gardens(), houses = land().houses, by = [...all].sort((a, b) => a.s - b.s);
+  assert.ok(all.length > 0.8 * houses.length, `${all.length} gardens to ${houses.length} houses`);
+  const corners = (p, m = 0.98) => [[1, 1], [1, -1], [-1, 1], [-1, -1], [0, 1], [0, -1], [1, 0], [-1, 0], [0, 0]].map(([x, y]) => { const u = (x * m * p.l) / 2, v = (y * m * p.d) / 2, k = Math.cos(p.a), n = Math.sin(p.a); return [p.s + k * u - n * v, p.c + n * u + k * v]; });
+  let onWay = 0;
+  for (const p of all) {
+    const h = houses[p.house], [x, y] = local(h, p.s, p.c);
+    assert.ok(Math.abs(x) < 0.01 && Math.abs(Math.abs(y) - (h.w + p.d) / 2) < 0.01, 'against its house, the whole of it to one side');
+    for (const [s, c] of corners(p)) {
+      const at = placeAt(wrapS(s), c);
+      assert.ok(at.kind !== 'house' && at.kind !== 'water' && at.kind !== 'deck' && at.kind !== 'sport' && at.water < -1.5, `a garden's corner on ${at.kind} at ${s.toFixed(0)}, ${c.toFixed(0)}`);
+      if (at.kind === 'path') onWay++;
+    }
+  }
+  assert.ok(onWay < 0.002 * 9 * all.length, `${onWay} of ${9 * all.length} places on a way`);
+  let shared = 0;
+  for (let i = 0; i < by.length; i++) for (let j = i + 1; j < by.length && by[j].s - by[i].s < 70; j++) {
+    for (const [a, b] of [[by[i], by[j]], [by[j], by[i]]]) if (corners(b, 0.96).some(([s, c]) => { const [x, y] = local(a, s, c); return Math.abs(x) < a.l / 2 - 0.4 && Math.abs(y) < a.d / 2 - 0.4; })) { shared++; break; }
+  }
+  assert.ok(shared <= 0.004 * all.length, `${shared} pairs of gardens in one place`);   // a corner, where two rows of houses meet at a slant
+});
+
 test('every reach is its own: towns by the deck and overhead, farms, forest, lakes; and the same every time', async () => {
   const share = Array.from({ length: 6 }, () => ({}));
   for (const [s, c] of places(24000)) { const k = KINDS[groundAt(s, c)], r = share[reachAt(s)]; r[k] = (r[k] || 0) + 1; }
@@ -251,16 +274,17 @@ test('no shader of the Ring\'s leans on what GLSL leaves undefined: a smoothstep
     const text = source.replace(/\/\/.*$/gm, '');   // what a comment says is not run
     const sum = (t) => Function(`return ${t}`)();    // the two edges, where they are numbers or sums of them
     for (const m of text.matchAll(/smoothstep\(\s*([-+*/. 0-9()]+?)\s*,\s*([-+*/. 0-9()]+?)\s*,/g)) if (sum(m[1]) >= sum(m[2])) found.push(`${name}: ${m[0]}`);
-    // pow(base, e): the base a max(…, 0.0), or a quotient of a distance held above nought, or a name on the list of those that are
+    // pow(base, e): the base a max(…, 0.0) or a clamp from nought, or a quotient of a distance held above nought, or a name for one of those
     for (const m of text.matchAll(/(?<!Math\.)\bpow\(([^;]*?)/g)) {
       const rest = text.slice(m.index + 4);
-      if (!/^(max\(|abs\(|hot,|[0-9.]+ \/ d,)/.test(rest)) found.push(`${name}: pow(${rest.slice(0, 40)}`);
+      const named = rest.match(/^([a-z]\w*),/), held = named && new RegExp(`\\bfloat (?:[^;]*, )?${named[1]} = (?:abs|max|smoothstep|length)\\(`).test(text);
+      if (!held && !/^(max\(|abs\(|clamp\([^;]*?, 0\.0, [0-9.]+\),|[0-9.]+ \/ d,)/.test(rest)) found.push(`${name}: pow(${rest.slice(0, 40)}`);
     }
   };
   for (const f of readdirSync(dir).filter((x) => /^ring-.*\.js$/.test(x))) check(f, readFileSync(new URL(f, dir), 'utf8'));
   assert.deepEqual(found, []);
-  check('made up', 'smoothstep(1.0, 0.5, x) + smoothstep(120.0, 6.0 * 0.5 + 1.0, x) + pow(1.0 - c, 5.0)');
-  assert.equal(found.length, 3, 'the check finds each of them');
+  check('made up', 'float a = dot(n, l), b = abs(c); smoothstep(1.0, 0.5, x) + smoothstep(120.0, 6.0 * 0.5 + 1.0, x) + pow(1.0 - c, 5.0) + pow(a, 2.0) + pow(b, 2.0) + pow(clamp(c, 0.0, 1.0), 2.0)');
+  assert.deepEqual(found.map((x) => x.slice(9, 20)), ['smoothstep(', 'smoothstep(', 'pow(1.0 - c', 'pow(a, 2.0)'], 'the check finds each of them, and not the two that are held');
 });
 
 test('where the sky can be seen from inside the open Ring: no ray that gets out is left out of the box, and there is none where none does', () => {

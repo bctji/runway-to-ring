@@ -87,11 +87,11 @@ export function paintTrees(size = 96, seed = 501) {
       for (let j = 0, o = 0; j < size; j++) for (let i = 0; i < size; i++, o++) {
         const u = side(i), v = side(j), at = ((row * size + j) * w + col * size + i) * 4, b = balls[which[o]];
         let deep = depth[o], post = null;
-        // the trunk: an upright post from the foot, wider there
-        const [t0, tall] = k.trunk, tr = t0 * (1 + 0.45 * Math.exp(-Math.max(0, v / Math.max(ce, 0.1) + 0.5) * 22));
+        // the trunk: an upright post from the foot, wider there and thinner as it goes up, and ending inside the crown
+        const [t0, tall] = k.trunk, y0 = Math.max(0, v / Math.max(ce, 0.1) + 0.5), tr = t0 * (1 + 0.45 * Math.exp(-y0 * 22)) * Math.max(0.2, 1 - 0.75 * y0);
         if (tr > 0 && Math.abs(u) < tr) {
           const td = Math.sqrt(tr * tr - u * u), y = ce > 0.02 ? (v + td * se) / ce + 0.5 : -1, d = (y - 0.5) * se + td * ce;
-          if (y > 0 && y < tall + 0.2 && d > deep) { deep = d; post = [u / tr, 0, td / tr]; }
+          if (y > 0 && y < Math.min(tall + 0.2, high - 0.09) && d > deep) { deep = d; post = [u / tr, 0, td / tr]; }
         }
         if (post) {
           const c = k.pale ? [0.42, 0.4, 0.36] : [0.085, 0.062, 0.042], shade = (0.75 + 0.5 * grain[o]) * (v * ce + 0.5 < 0.42 ? 1 : 0.6);

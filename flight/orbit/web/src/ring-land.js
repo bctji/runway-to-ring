@@ -539,10 +539,17 @@ function farms(L) {
       s += len;
     }
   }
-  // the flower fields in the Gardens, in long beds of one colour each
-  for (const [from, to, side] of BEDDED) {
-    for (let s = from, i = 0; s < to; s += 22, i++) L.parcels.push({ s0: s, s1: s + 22, v0: 0.12, v1: 0.8, side, crop: 'flowers', across: true, seed: ((i * 2) % 7) / 7 });
-  }
+  // The flower fields in the Gardens: beds of one colour each, broad and narrow, a family of colours to a field (the painter's
+  // BEDS, ring-land-paint.js), with grass between them and a grass way across, some of them lying green.
+  const FAMILIES = [[4, 2, 0, 4], [3, 5, 2, 3], [1, 6, 2, 1]];
+  BEDDED.forEach(([from, to, side], k) => {
+    for (let s = from, i = Math.floor(r() * 4); s < to - 8; i++) {
+      const wide = Math.min(to - s, 8 + 30 * r() * r()), lo = 0.1 + 0.05 * r(), way = 0.4 + 0.12 * r(), hi = 0.72 + 0.12 * r(), seed = FAMILIES[k % 3][i % 4] / 7;
+      if (r() < 0.8) L.parcels.push({ s0: s, s1: s + wide, v0: lo, v1: way - 0.012, side, crop: 'flowers', across: true, seed });
+      if (r() < 0.8) L.parcels.push({ s0: s, s1: s + wide, v0: way + 0.012, v1: hi, side, crop: 'flowers', across: true, seed: r() < 0.6 ? seed : FAMILIES[k % 3][(i + 1) % 4] / 7 });
+      s += wide + 1.5 + 3 * r();
+    }
+  });
 }
 
 function glasshouses(L) {   // the Gardens' and the farms': glass over beds, long and low
