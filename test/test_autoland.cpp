@@ -1067,7 +1067,7 @@ void slidingItDoesNotSitDown() {
 
 // Once the last metre's law has the craft it keeps it, whatever its navigation then makes of the height. The navigation is made wrong here by hand: 0.8 m low
 // as the craft comes under 5 m, so that the last metre begins early, and within 0.8 s some seconds later 0.5 m high, which puts the craft over the last metre
-// again as its navigation has it (so its error went in one draw of a pool, 2.7 of its sigmas one way and 1.7 the other). It is not handed back to the way and
+// again as its navigation has it (so its error went in one draw of a pool, 2.8 of its sigmas one way and 1.7 the other). It is not handed back to the way and
 // to the last metre's law again: there is no jolt for it, and no harder touch. (Handed back and forth as the navigation's height went: 2.1 m/s3 and 0.49 m/s.)
 void theLastMetreIsHandedOverOnce() {
     int all = 0, landed = 0, back = 0;
@@ -1080,7 +1080,7 @@ void theLastMetreIsHandedOverOnce() {
         C.see();
         double from = -1;
         bool had = false;
-        std::vector<double> said;   // the touch as foreseen while that law has the craft: when
+        std::vector<double> said;   // while that law has the craft: when the touch is foreseen, and when the time left has it
         for (const double t0 = now(); now() - t0 < 200 && !g.crashed && g.autoMode == OC_AUTO_AUTOLAND;) {
             const Where w = where();
             if (from < 0 && w.h < 5) from = now();
@@ -1095,7 +1095,7 @@ void theLastMetreIsHandedOverOnce() {
             back += had && !has;
             had = has;
             if (from >= 0) jolt = std::fmax(jolt, C.jerk);
-            if (has && al(OC_AL_TOUCH_T) > 0) said.push_back(now() + al(OC_AL_TOUCH_T));
+            if (has) { said.push_back(now() + al(OC_AL_TOUCH_T)); said.push_back(now() + al(OC_AL_TIME)); }
         }
         for (const double t : said) late = std::fmax(late, std::fabs(t - dk(OC_DECK_TD_T)));
         ++all;
@@ -1108,6 +1108,30 @@ void theLastMetreIsHandedOverOnce() {
     CHECK(all == 9 && landed == all && back == 0, "%d of %d, handed back %d times", landed, all, back);
     CHECK(jolt < 1.5 && sink < 0.4 && drift < 0.1, "%.2f m/s3, %.2f m/s, %.2f m/s", jolt, sink, drift);
     CHECK(late < 2.5, "the touch foreseen to %.1f s while the last metre's law has the craft", late);
+    // But thrown up out of the last metre, as its navigation's error cannot throw it, it is the way's again, and that law's afresh on the way down.
+    for (const double up : {2.0, 3.0, 4.0}) {
+        if (!toOrbit(PROP)) return;
+        oc::autolandAtFix(g, 1);
+        while (!(phase() == OC_AL_PH_DESCEND && g.autoland.calm && where().h < oc::deck::H_CONTACT + 0.8) && !g.crashed && !g.deck.onDeck) oc_step(1);
+        g.v = g.v - where().out * up;
+        int backs = 0, takes = 0;
+        bool had = true;
+        double top = 0;
+        for (const double t0 = now(); now() - t0 < 120 && !g.crashed && g.autoMode == OC_AUTO_AUTOLAND;) {
+            oc_step(1);
+            if (g.deck.onDeck) continue;
+            const bool has = phase() == OC_AL_PH_DESCEND && g.autoland.calm != 0;
+            backs += had && !has;
+            takes += has && !had;
+            had = has;
+            top = std::fmax(top, where().h);
+        }
+        const bool down = !g.crashed && phase() == OC_AL_PH_LANDED && (int)dk(OC_DECK_TD_VERDICT) == OC_DECK_V_LANDED;
+        std::printf("  thrown up at %.0f m/s in the last metre, to %.1f m: the way has it back %d times and that law again %d; %s at %.2f m/s, sliding at %.2f\n", up, top, backs, takes, down ? "down" : "NOT DOWN",
+                    dk(OC_DECK_TD_SINK), dk(OC_DECK_TD_DRIFT));
+        CHECK(top > oc::deck::H_CONTACT + 2.1 && backs == 1 && takes == 1, "to %.1f m, back %d times, taken again %d", top, backs, takes);
+        CHECK(down && dk(OC_DECK_TD_SINK) < 0.35 && dk(OC_DECK_TD_DRIFT) < 0.1, "%.2f m/s, sliding at %.2f", dk(OC_DECK_TD_SINK), dk(OC_DECK_TD_DRIFT));
+    }
 }
 
 // Asked for as the craft is now, whatever it is doing. Refused, nothing has changed but the reason, and it is still whoever's it

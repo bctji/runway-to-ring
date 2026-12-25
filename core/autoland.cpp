@@ -1564,8 +1564,8 @@ void wayDown(State& s, const Local& L, const Frame& f, const Over& o, V3 tide, d
     }
     // The last metre is settle's from when it first has the craft (calm) until the navigation has it KEPT m over that again, which its error is not, and a craft
     // thrown up is. (Asked of the navigation's height at every step and of nothing else, a craft went from the way to settle and back as that height did, its
-    // error swinging from 0.8 m low to 0.5 m high: five times in five seconds, settle going on each time from where its feedback had last stood, and what the
-    // way was asking dropped at a stroke, 3.3 m/s3.)
+    // error swinging from 0.8 m low to 0.5 m high: to settle four times in five seconds, settle going on each time from where its feedback had last stood, and
+    // what the way was asking dropped at a stroke, 3.3 m/s3.)
     const double last = H_CONTACT + LAST + (k.calm ? KEPT : 0);
     if (o.h >= last && t >= k.way.end) {   // its way at its end, and not down: thrown up in the last of it. Another
         k.level = o.h;

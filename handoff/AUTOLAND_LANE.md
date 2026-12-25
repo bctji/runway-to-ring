@@ -181,7 +181,12 @@ Traps fallen into with it: a price that is steep in a sum (sliding over the deck
 nothing to show for it but a cost that stays: compare with what a flight's own re-solving comes to; a guess whose end conditions are
 met one after another and never together goes on through the floor for ever; taking the gust for the wind throws the whole way about;
 learning a bias learnt the navigation's noise; holding the touch to 0.1 m made the last metres chase that noise and come down
-sliding; reading what is done at a moment off the interval after it; the hover after a wave-off entered still pulling down.
+sliding; reading what is done at a moment off the interval after it; the hover after a wave-off entered still pulling down;
+taking one go that betters a way by next to nothing for the way being as good as it gets, when the go took a hundredth of its
+step or gave up a jolt for as much of the drive's push: with the price of a jolt (JOLT) in, a way joined 1,200 m out was reckoned
+at 273 m/s that came to 209, and the reserve asked 93 kg too high (`LULL`), and the first way in the coast said 8.8 % too much
+propellant (`leftOf`, `SETTLED`); asking the navigation's height alone, at every step, whether the last metre has begun: the
+craft went to `settle` four times in five seconds, each time from where its feedback had last stood, 3.3 m/s³ (`KEPT`).
 
 **3b. Kept from before: the schedule**, for the way out (`wayOut`) and for a person by hand (`cueAt`): 3° down to 20 m over the pad, the thrust leaning 13° back all
 the way, eased over the last 8 s, the cabin 15° nose up: 80 m/s at 200 m, 47.6 at 60. The reference is a clock (`tick`, `takeUp`), its
@@ -272,6 +277,13 @@ Seeds the deck's pools have used: 1 to 100, 9001 to 9100, 20001 to 20100, 30001 
   something in 19 of 123 starts there (G50). Its flights must not move by a bit with the open world off, so that is left.
 - `oc_auto(mode)` returns at once when that mode already flies: whatever is to be asked of the autoland while it has the
   craft needs a call of its own.
+- A first way jams now and then since the price of a jolt came in (9adfe43): joined on the path 2.6 km out and further, at
+  some masses (19 of 295 tried at seven places, 1,850 to 2,300 kg: 9 of 46 at 3,400 m, 5 at 2,600; none of 379 at ten places
+  from 2.5 km in), no share of any go betters it though it gives 258 to 322 m/s where its neighbours give 205: the drive's
+  pulling is priced by more than the rest falls, the stiffness runs to its cap, and `seekOn` calls that settled. The craft
+  is then refused with up to 88 kg more than it needs (`keeps_the_reserve` asks 1,200 and 2,200 m out). Flown, such a way is
+  another within a second. With the price off none of the 46 at 3,400 m jams, but `joined_part_way` then jolts at
+  2.96 m/s³. Open: the price's shape, or the seek's last word.
 
 ## 8. The review of 16a0413, and what became of it
 
