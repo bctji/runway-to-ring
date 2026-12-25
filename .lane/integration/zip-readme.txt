@@ -19,12 +19,13 @@ FIRST THINGS TO TRY
 Enter       on the title: the first job, "First Light". Off the runway at dawn, low
             over Dallas, through the sound barrier. Four minutes
 \           on the title: free flight, twelve places to begin. There, press
-              -   the mountains: 200 m over a valley floor. Go through the gorge
-              =   the Gulf: an oil platform ahead. Then press Shift-T and look the way
-                  it tells you: the great wave, 111 metres of water, two minutes away
+              7   the autoland flies you into the Ring, down through its deep air: just
+                  watch what carries it, or Space to take over
               2   over Dallas: hold S for a loop, A or D to roll, press ` for the thrust
               3   a street in Dallas, between the towers
-              7   the autoland flies you into the Ring: just watch, or Space to take over
+              -   the mountains: 200 m over a valley floor. Go through the gorge
+              =   the Gulf: an oil platform with a deck to land on. Shift-T sends the
+                  great wave, 111 metres of water, two minutes away
               C   turns the page: the log of six jobs, and challenges
 0           watch the whole flight, out and home, told as it goes
 Space       on the runway: take the controls (hold = for power, S to lift off)
@@ -54,14 +55,25 @@ THE GUARD
 It is on by default and does not limit you: it lets you fly at the ground, a tower,
 a mountain or the wave, takes the craft at the last moment at which it can still miss,
 and gives it straight back. Shift-G turns it off and on. It is very hard to beat, not
-impossible: with an empty tank it cannot save every landing.
+impossible: with an empty tank it cannot save every landing. And with the wheels down,
+slow, level and not over water, it takes you to be landing, whatever the ground under
+you is, and lets you down: keep the wheels up (G) until you mean it.
 
 
-THIS VERSION: 25 December 2026, 00:33 UTC. THE NEWEST, NOT TESTED WHOLE YET.
-New in it since the zip of 00:05: the six jobs with nerve, their endings and replays;
-the new sonic boom, every time you pass Mach 1; people who run, wave and climb aboard;
-a street of Dallas to start in. It starts, flies and shows no errors, but its full
-tests were still running when this was packed. If something is broken, the zip of
-00:05 is the tested one.
+THIS VERSION: 25 December 2026, 05:06 UTC. TESTED WHOLE.
+New in it since the zip of 00:33: the Ring's air is deep now, nothing at its bridges and
+all of it on its floor, and the autoland works out its way down through it as it flies,
+five times a second, and shows it: the way ahead, who carries the craft, wings or drive,
+and where and how softly it will touch (\ then 7, and only watch). That landing has its
+sound. The drive's jet is shaped by the air it comes out into. Nothing is waited for at
+Mach 1 any more, and the two booms come four tenths of a second apart on any machine.
+With the guard off, a crash is more than a stop.
+
+Tested before it was packed, on machines that did nothing else: all 649 of the core's
+tests; 548 of 549 as the page runs them; 112 of the page's 114 test files; and 1,686
+attacks on the guard, of which three were lost, each with an empty tank. Known and not
+mended: the great wave is hard to see from low over the water; as it sets down in the
+Ring the jets' mist half hides the craft; and at the lowest quality the Earth on the
+climb and the far Ring by night are not drawn as they should be.
 
 A sketch for fun, not a model of any real vehicle. MIT licence, in LICENSE.txt.
