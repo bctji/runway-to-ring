@@ -15,7 +15,7 @@ import { HELP, HELP_TOUCH } from '../src/input.js';
 import { CHALLENGES } from '../src/challenges.js';
 import { JOBS } from '../src/game-jobs.js';
 import { ART, drawArt } from '../src/scenes-art.js';
-import { CARDS, OFF_MENU, SCENE, cardOf, handsFor, reachesOrbit, sceneAsked } from '../src/scenes-cards.js';
+import { CARDS, OFF_MENU, SCENE, cardKeys, cardOf, handsFor, reachesOrbit, sceneAsked } from '../src/scenes-cards.js';
 
 const here = dirname(fileURLToPath(import.meta.url)), require = createRequire(import.meta.url);
 const built = resolve(process.env.ORBIT_CORE || join(here, '..', '..', 'build-wasm', 'orbit_core.js'));
@@ -32,7 +32,9 @@ async function core() {
 
 test('a card for every scene, two sentences each, and what to press first', () => {
   assert.deepEqual([...CARDS, ...OFF_MENU].map((c) => c.scene).sort((a, b) => a - b), Object.values(SCENE).sort((a, b) => a - b));
-  assert.ok(CARDS.length <= 12, 'a key for each: 1 to 9, 0, - and =');
+  // a key for each: the keyboard's top row from 1, and for the thirteenth the key left of 1, so that the twelve that were there keep theirs
+  assert.deepEqual(Object.fromEntries(CARDS.map((c, i) => [nameOf(c.scene), cardKeys()[i]])),
+    { runway: '1', aerobatics: '2', streets: '3', edge: '4', orbit: '5', port: '6', approach: '7', deck: '8', floor: '`', entry: '9', final: '0', range: '-', gulf: '=' });
   for (const c of CARDS) {
     assert.equal(c.text.split(/(?<=[.!?])\s+/).length, 2, `${c.name}: "${c.text}"`);
     assert.ok(c.text.length <= 155, `${c.name}: ${c.text.length} characters, too long for its card`);
@@ -247,6 +249,33 @@ test('the menu, by keys and the mouse: it holds the flight, goes at once, and st
     await p.keyboard.press('Backspace');
     await until(p, () => window.said.some((t) => /^Back on 17C/.test(t)));
     assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
+// Thirteen places where there were twelve: on a laptop's screen all of them at once, none under a scroll and none with its words cut, each with its key; and
+// the thirteenth's key goes where its card says.
+test('thirteen places on a laptop: all seen at once, each with its key, and the key left of 1 is the floor of the Ring', { skip: why, timeout: 300000 }, async () => {
+  const browser = await chromium.launch({ args: ARGS });
+  try {
+    for (const [width, height] of [[1280, 720], [1366, 641]]) {
+      const { p, errors } = await open(browser, '?q=low', { viewport: { width, height } });
+      await p.evaluate(() => window.orbitSketch.command('places'));
+      await until(p, () => document.querySelector('#scenes').classList.contains('shown'));
+      const seen = await p.evaluate(() => {
+        const panel = document.querySelector('#scenes .panel');
+        return { scroll: panel.scrollHeight - panel.clientHeight, cards: [...document.querySelectorAll('#scenes .cards:not([hidden]) .card')].map((c) => {
+          const r = c.getBoundingClientRect();
+          return [c.dataset.scene, c.querySelector('.pic i').textContent, r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && r.width > 140 && c.scrollHeight <= c.clientHeight + 1];
+        }) };
+      });
+      assert.equal(seen.scroll, 0, `${width} by ${height}: the places are under a scroll`);
+      assert.deepEqual(seen.cards, CARDS.map((c, i) => [nameOf(c.scene), cardKeys()[i], true]), `${width} by ${height}: a card off the screen, cut, or without its key`);
+      await p.keyboard.press('`');
+      await until(p, () => !document.querySelector('#scenes').classList.contains('shown') && window.said.some((t) => /^On the wings in the Ring/.test(t)));
+      assert.ok(await p.evaluate(() => Math.abs(window.orbitSketch.core.deck.height - 45) < 2 && Math.abs(window.orbitSketch.core.deck.along + 120) < 2), 'not over the floor, 45 m up and 120 m/s against the spin');
+      assert.deepEqual(errors, []);
+      await p.context().close();
+    }
   } finally { await browser.close(); }
 });
 
