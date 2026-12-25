@@ -370,6 +370,7 @@ function joined(g, parts, sizes) {
 
 const BELT = { reach: 9000, trees: 14000, seen: 22000 };   // m from the start: the sheds and the belt of trees always there; how many; from how far
 const TOWNS_REACH = 70000;   // m from the start: as far as the houses and trees round a low eye go with it (the towns' outlines are known to 80 km)
+const PLOTS = 4;              // a tract's houses and trees are kept in this many plots a side
 const ROUND = { high: 900, gone: 1500 };     // m: as the eye climbs from one height to the next the houses and trees round it sink away
 
 export class Standing {
@@ -414,7 +415,7 @@ export class Standing {
   // none); laid out afresh when any changes.
   set(blocks, share, homes) {
     if (this.blocks === blocks && this.share === share && this.homes === homes) return;
-    Object.assign(this, { blocks, share, homes, soft: smaller(blocks, blocks.n >> 1), softer: smaller(blocks, blocks.n >> 2), place: this.place || placeOf(this.start[0], this.start[1]), at: '' });
+    Object.assign(this, { blocks, share, homes, soft: smaller(blocks, blocks.n >> 1), softer: smaller(blocks, blocks.n >> 2), place: this.place || placeOf(this.start[0], this.start[1]), at: '', tractAt: '' });
     this.cache.clear();
     const n = Math.ceil(BELT.reach / HALF), tracts = [];
     for (let i = -n; i < n; i++) for (let j = -n; j < n; j++) { const t = tractAt(this.place, i, j); if (t.kind && Math.hypot(t.x, t.y) < BELT.reach) tracts.push(t); }
@@ -428,7 +429,10 @@ export class Standing {
   // the nearest first: when the eye comes into the next tract all it wants is there, and is only put together. (Laid out as they
   // were wanted, a row of them stopped the picture for a fifth of a second every eight seconds of the approach.)
   near(east, north) {
-    const I = Math.floor(east / HALF), J = Math.floor(north / HALF), at = `${I},${J}`, n = Math.ceil(this.homes / HALF);
+    // Each tract's houses and trees are kept in sixteen plots, and only the plots the eye's circle reaches are sent to be drawn: by
+    // whole tracts, two in three of what was sent stood outside it, sunk to nothing and still worked out corner by corner.
+    const S = HALF / PLOTS, I2 = Math.floor(east / S), J2 = Math.floor(north / S), at = `${I2},${J2}`;
+    const I = Math.floor(east / HALF), J = Math.floor(north / HALF), n = Math.ceil(this.homes / HALF);
     if (at === this.at) {
       let key = this.ahead.pop();
       while (key && this.cache.has(key.join())) key = this.ahead.pop();
@@ -436,16 +440,19 @@ export class Standing {
       return;
     }
     this.at = at;
-    const homes = [], trees = [], far = [];
+    const homes = [], trees = [], far = [], ex = (I2 + 0.5) * S, ey = (J2 + 0.5) * S, reach = this.homes + 1.42 * S;
     for (let i = I - n - 1; i <= I + n + 1; i++) for (let j = J - n - 1; j <= J + n + 1; j++) {
       if (Math.max(Math.abs(i - I), Math.abs(j - J)) > n) { if (!this.cache.has(`${i},${j}`)) far.push([i, j]); continue; }
       const c = this.tract(i, j);
-      homes.push(c.homes);
-      if (c.sheds.n) homes.push(c.sheds);
-      trees.push(c.trees);
+      for (let g = 0; g < PLOTS * PLOTS; g++) {
+        if (Math.hypot((i * PLOTS + (g % PLOTS) + 0.5) * S - ex, (j * PLOTS + Math.floor(g / PLOTS) + 0.5) * S - ey) > reach) continue;
+        if (c.homes[g]) homes.push(c.homes[g]);
+        if (c.trees[g]) trees.push(c.trees[g]);
+      }
+      if (c.sheds.n && Math.hypot((i + 0.5) * HALF - ex, (j + 0.5) * HALF - ey) < this.homes + HALF) homes.push(c.sheds);
     }
     const x = east / HALF - 0.5, y = north / HALF - 0.5;
-    this.ahead = far.sort((a, b) => Math.hypot(b[0] - x, b[1] - y) - Math.hypot(a[0] - x, a[1] - y));   // the nearest last, for pop()
+    if (`${I},${J}` !== this.tractAt) { this.tractAt = `${I},${J}`; this.ahead = far.sort((a, b) => Math.hypot(b[0] - x, b[1] - y) - Math.hypot(a[0] - x, a[1] - y)); }   // the nearest last, for pop()
     this.boxes('homes', homes);
     this.crowns('trees', trees);
   }
@@ -454,10 +461,11 @@ export class Standing {
     const key = `${i},${j}`;
     let c = this.cache.get(key);
     if (c) { this.cache.delete(key); this.cache.set(key, c); return c; }   // to the end of the line: the one longest unused goes first
-    const t = tractAt(this.place, i, j);
+    const t = tractAt(this.place, i, j), S = HALF / PLOTS;
+    const plots = (all, of) => { const by = Array.from({ length: PLOTS * PLOTS }, () => []); for (const b of all) by[Math.min(PLOTS - 1, Math.max(0, Math.floor((b.x - i * HALF) / S))) + PLOTS * Math.min(PLOTS - 1, Math.max(0, Math.floor((b.y - j * HALF) / S)))].push(b); return by.map((l) => (l.length ? of(l) : null)); };
     // past the belt round the field no shed stands for good: there the big roofs come up round the eye with the houses, or from low
     // over them a tract of works is grey slabs painted on the ground
-    c = { homes: boxesOf(t.kind === 'homes' ? homesOf(this.place, t, this.softer) : []), sheds: boxesOf(t.kind === 'works' && Math.hypot(t.x, t.y) >= BELT.reach ? shedsOf(this.place, t) : []), trees: crownsOf(t.kind === 'homes' || t.kind === 'open' ? treesOf(this.place, t, this.blocks, this.soft, Math.round(1500 * this.share)) : []) };
+    c = { homes: plots(t.kind === 'homes' ? homesOf(this.place, t, this.softer) : [], boxesOf), sheds: boxesOf(t.kind === 'works' && Math.hypot(t.x, t.y) >= BELT.reach ? shedsOf(this.place, t) : []), trees: plots(t.kind === 'homes' || t.kind === 'open' ? treesOf(this.place, t, this.blocks, this.soft, Math.round(1500 * this.share)) : [], crownsOf) };
     this.cache.set(key, c);
     if (this.cache.size > 420) this.cache.delete(this.cache.keys().next().value);
     return c;

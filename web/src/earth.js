@@ -707,6 +707,7 @@ export class Earth {
     this.paint(q);
     this.sky.setSize(q.skyWidth, q.skyRows, q.viewSteps);
     this.country.setSize(q.country);
+    this.country.stands(q.homes > 0);
     this.night.setQuality(q);
     this.standing.set(this.blocks, q.lights, q.homes);
     const costs = {

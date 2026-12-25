@@ -188,6 +188,7 @@ const GROUND = /* glsl */ `
   uniform highp sampler3D uGrain;
   uniform float uGrainN;
   uniform vec4 uCore[${DOWNTOWNS_N}];       // each downtown: its middle, m east and north; how far its streets go; nothing
+  uniform float uPaintOnly;    // 1 at a tier where no house stands up (earth-standing.js): the paint is then all there is of one
   uniform vec2 uCoreTurn[${DOWNTOWNS_N}];   // the cosine and the sine of its streets' turn
   in vec2 vNdc;
   const float MILE = 1609.344;
@@ -274,6 +275,9 @@ const GROUND = /* glsl */ `
       float r = rnd(id, 16.0), s = rnd(id, 17.0), cross_ = abs(fract(q.x / 230.0) - 0.5) * 230.0;
       float street = max(1.0 - smoothstep(4.2, 6.5, 38.0 - abs(y)), 1.0 - smoothstep(4.2, 6.5, 115.0 - cross_));
       vec3 roof = r < 0.4 ? vec3(0.13, 0.115, 0.1) : r < 0.75 ? vec3(0.19, 0.165, 0.135) : vec3(0.085, 0.08, 0.078);
+      // where nothing stands on it the painted roof is the whole house: it has what a low eye sees of one, the lit slope and a wall,
+      // which is half as light again as shingles from straight above and lighter than any yard, or a suburb is a grid on bare ground
+      roof = mix(roof, (roof * 1.25 + vec3(0.30, 0.27, 0.225)) * 0.82, uPaintOnly);
       float house = (1.0 - smoothstep(5.2 + 1.6 * r, 7.0 + 1.6 * r, abs(x + 1.5 * (s - 0.5)))) * (1.0 - smoothstep(5.0 + 2.0 * s, 6.6 + 2.0 * s, abs(abs(y) - 17.5))) * step(0.06, r);
       float leafy = smoothstep(0.60 - 0.16 * wood, 0.72 - 0.16 * wood, grain(p, 118.0, 0.2).b) * (1.0 - 0.75 * street);
       tall = max(4.8 * house, leafy * (3.0 + 6.0 * crowns)) * sharp;
@@ -543,6 +547,7 @@ export class Country {
     this.wanted = LEVELS.map(() => null);
     this.redraws = 0;
     this.toSun = [0, 0, 1, 0];   // east, north and up of the start toward what lights it, and how much there is to shade
+    this.paintOnly = { value: 0 };
   }
 
   // The scenes the maps are drawn from: made once, on first use.
@@ -568,7 +573,7 @@ export class Country {
     // the ground, then the water, the highways and the airfield over it
     this.scene = new THREE.Scene();
     const tri = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
-    this.ground = mesh(this.scene, tri, mat(GROUND, FULL_VERTEX, { uMarks: { value: null }, uGrain: grain, uGrainN: grainN, uCore: { value: cores.map((c) => new THREE.Vector4(c[0], c[1], c[2], 0)) }, uCoreTurn: { value: cores.map((c) => new THREE.Vector2(Math.cos(c[3]), Math.sin(c[3]))) } }), 0);
+    this.ground = mesh(this.scene, tri, mat(GROUND, FULL_VERTEX, { uMarks: { value: null }, uGrain: grain, uGrainN: grainN, uPaintOnly: this.paintOnly, uCore: { value: cores.map((c) => new THREE.Vector4(c[0], c[1], c[2], 0)) }, uCoreTurn: { value: cores.map((c) => new THREE.Vector2(Math.cos(c[3]), Math.sin(c[3]))) } }), 0);
     const over = { transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquationAlpha: THREE.AddEquation, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor };
     const wet = { ...over, blendEquationAlpha: THREE.MaxEquation, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor };
     mesh(this.scene, riverLine, mat(LINE_FRAGMENT, LINE_VERTEX, { uWide: { value: new THREE.Vector2(84, 34) }, uSort: { value: 3 }, uTone: tone([0.150, 0.128, 0.086], 1) }, over), 0.5);
@@ -583,6 +588,12 @@ export class Country {
     // and the light on it all
     this.lit = new THREE.Scene();
     this.shade = mesh(this.lit, tri, mat(SHADE, FULL_VERTEX, { uTones: { value: null }, uHighs: { value: null }, uToSun: { value: new THREE.Vector4(0, 0, 1, 0) } }), 0);
+  }
+
+  // Whether houses stand up at this tier: where none does, the painter gives their roofs what a low eye sees of a house.
+  stands(yes) {
+    const v = yes ? 0 : 1;
+    if (this.paintOnly.value !== v) { this.paintOnly.value = v; this.drawn.fill(null); }
   }
 
   setSize(size) {
