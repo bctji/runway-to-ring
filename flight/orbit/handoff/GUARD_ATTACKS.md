@@ -87,7 +87,9 @@ The hand named `worst` in places.cpp flies some ten flights in five minutes, and
 
 ## 4 · A hand that can fly, and how often it meets the guard (measured on the mended line)
 
-- A roll or two down a street of Dallas (`city roll 0 132`): taken from the hand in 41 of 132, as before the mends. Not improved.
+- A roll or two down a street of Dallas (`city roll 0 132`): taken from the hand in 41 of 132, as before the mends. Each flown again with the guard off: in 27 of
+  the 41 the same hand wrecks by itself, so those must be taken; in 5 it passes within 4 m of a wall (0.5 to 3.7 m); in 9 it passes 5.9 to 11.3 m from a wall
+  and is taken all the same, for 0.5 to 3.3 s (#1, 4, 7, 13, 52, 53, 64, 95, 127). None that wrecks alone is left untaken. Not improved: the nine are what is left to win.
 - Down the streets, straight (`city street`): 17 of 910. `skyline.between_them_is_the_pilots`: 0 of 24.
 - Round the Way through the gorge at 150 and 165 m/s (`range.the_way_flown_by_hand`): the guard had it 0 times in 62 km. Under the bridge at 60, 110 and
   150 m over the water, 140 and 165 m/s (`range.under_the_bridge`): 0 of 6.
@@ -131,7 +133,10 @@ from the glide's and the final's start points, calm hands and free: 12 of 12; fl
 - On its wheels (INVARIANTS GK13): the brake looks along the way the craft goes; turned sharply beside a wall a wing may meet it. Not attacked by itself.
 - The reserve and the dry tank among towers and mountains (GK14).
 - A roll down a street is still taken 41 times in 132.
-- Not done: the cost of a step near steep ground (in the places' flights 1.1 to 1.7 ms on the mean in the Range with four
-  programs at once, and up to 99 ms once); GS10.
+- Not done: the cost of a step near steep ground. Measured with nothing else running, places' flights, native: the Range 1.18 ms a step on the mean, 34.7 at
+  the most, 207 steps over 16 ms in 150 s of the clock; the town 0.25 and 12.6, none over 16; the Gulf 0.59 and 38.5, 38 over 16 in 60 s. (Four programs at
+  once: up to 99 ms.) Where it goes, by reading: `looksAbout` asks `needOf` at every step of every look, 24 or 48 questions of the ground each, and a look
+  that never comes out runs its 500 steps. Asking again only when the craft has gone a sample's distance would cut it, and wants the whole table flown again.
+- Not done: GS10.
 - `ring_guard.cpp` was not touched. `attack ring`: 117 and 109 flights from the Ring's five start points, none wrecked, with propellant or without.
 - `begin.nothing_of_this_earths_in_the_way` was red before anything here was changed (it wants a mountain over 2,000 m where it looks, and finds 1,664 m).
