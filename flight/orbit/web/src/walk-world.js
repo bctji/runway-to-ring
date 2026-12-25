@@ -14,6 +14,7 @@ import { EDGE, openSkyWindow, walkLights } from './ground-light.js';
 import { NEAR_TIERS, NearWorld } from './ground-near.js';
 import { LowLand } from './ground-low.js';
 import { OpenSolids } from './ground-solid.js';
+import { HALL, HALL_GLSL, WELLS, WELL_HALF, hallSkyBoxes } from './walk-hub-plan.js';
 import { BULKHEADS, DECK_LEN, DECK_MID, HALF, RF, RIM_R, ROOF_R, SEALED, SECTOR, STREET, WALK_TIERS, fromDeck, outward, spinward } from './walk-math.js';
 
 const SECTORS = WALK.streets;         // the floor in sixty parts, each centred on its cross street
@@ -145,11 +146,12 @@ const COMMON = /* glsl */ `
     return r > 0.01 ? vec3(-p.x, 0.0, -p.z) / r : vec3(0.0, 1.0, 0.0);
   }
   bool inHub(vec3 p) { return length(p.xz) < HUB + 0.5 && abs(p.y) < PORT; }
+  ${HALL_GLSL}
   // Sunlight and the soft fill, on a surface of this colour at p facing n; shaded by the roof's lattice or not.
   vec3 litBy(vec3 albedo, vec3 p, vec3 n, bool lattice) {
     vec3 up = upAt(p);
     float ndu = dot(n, up);
-    if (inHub(p)) return albedo * (uLobbyLight * (0.55 + 0.45 * ndu) + vec3(0.02));
+    if (inHub(p)) return albedo * hallLight(p, n);
     vec3 light = mix(uFillGround, uFillSky, 0.5 + 0.5 * ndu);
     if (overDeck(p)) light *= 0.25;   // no roof over the deck, and none of its lamps: its own lights, and the sky's
   #if DETAIL > 0
@@ -454,13 +456,31 @@ const GLASS_FRAGMENT = /* glsl */ `
   }
 `;
 
+// The glass in the hall's floor: clearer than a car's, since it is what one comes to look through; the Sun's glint on it, and
+// from low over it a little of the hall's own light.
+const WELL_GLASS_FRAGMENT = /* glsl */ `
+  ${COMMON}
+  varying vec3 vWorld;
+  varying vec3 vNormal;
+  void main() {
+    vec3 n = normalize(vNormal);
+    vec3 v = normalize(cameraPosition - vWorld);
+    if (dot(n, v) < 0.0) n = -n;
+    float fres = pow(1.0 - max(dot(v, n), 0.0), 5.0);
+    vec3 colour = uLobbyLight * 0.5 * fres + uSunLight * 2.0 * pow(max(dot(reflect(-v, n), uSun), 0.0), 300.0) * hallSun(vWorld + n * 0.05, uSun);
+    gl_FragColor = vec4(colour, clamp(0.035 + fres * 0.45, 0.0, 0.6));
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }
+`;
+
 export function makeLight() {
   return {
     uSun: { value: new THREE.Vector3(0, 1, 0) },
     uSunLight: { value: new THREE.Vector3(0, 0, 0) },
     uFillSky: { value: new THREE.Vector3(0.3, 0.33, 0.37) },
     uFillGround: { value: new THREE.Vector3(0.1, 0.1, 0.09) },
-    uLobbyLight: { value: new THREE.Vector3(0.9, 0.88, 0.82) },
+    uLobbyLight: { value: new THREE.Vector3(0.66, 0.54, 0.4) },   // warm, and low: the Sun in the wells is to be the bright thing
     uEarth: { value: new THREE.Vector3(0, -1, 0) },
     uEarthLight: { value: new THREE.Vector3(0, 0, 0) },
     uHaze: { value: new THREE.Vector3(0.3, 0.34, 0.4) },
@@ -810,12 +830,16 @@ function buildLobby(boxes, mats) {
   const breaks = new Set();
   for (let i = 0; i <= 240; i++) breaks.add((i / 240) * 2 * Math.PI);
   for (const [a, b] of holes) { breaks.add((a + 2 * Math.PI) % (2 * Math.PI)); breaks.add(b); }
+  // and where it is glass: the wells (walk-hub-plan.js)
+  const wells = WELLS.map((mid) => [mid - WELL_HALF / RL, mid + WELL_HALF / RL]);
+  for (const [a, b] of wells) { breaks.add(a); breaks.add(b); }
   const ths = [...breaks].sort((x, y) => x - y);
-  const cs = [WALK.lobbyC0, CC - SHAFT, CC + SHAFT, WALK.lobbyC1];
-  const inHole = (th, c) => c > CC - SHAFT && c < CC + SHAFT && holes.some(([a, b]) => {
+  const cs = [WALK.lobbyC0, CC - SHAFT, CC + SHAFT, HALL.wellC0, HALL.wellC1, WALK.lobbyC1];
+  const between = (th, list) => list.some(([a, b]) => {
     const d = ((th - (a + b) / 2 + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
     return Math.abs(d) < (b - a) / 2;
   });
+  const inHole = (th, c) => (c > CC - SHAFT && c < CC + SHAFT && between(th, holes)) || (c > HALL.wellC0 && c < HALL.wellC1 && between(th, wells));
   const P = (th, c, r = RL) => [r * Math.sin(th), c, r * Math.cos(th)];
   for (let i = 0; i < ths.length; i++) {
     const a = ths[i], b = i + 1 < ths.length ? ths[i + 1] : 2 * Math.PI;
@@ -871,14 +895,50 @@ function buildLobby(boxes, mats) {
     bentBox(solid, B, s - 0.8, s + 0.8, CC + SHAFT, CC + SHAFT + 0.05, WALK.doorTall + 0.3, WALK.doorTall + 0.5, [1, 0.8, 0.3], KIND.lamp);
   }
   for (const [h0, h1] of [[2.74, 2.8], [1.8, 1.86]]) bentBox(solid, B, -1.7, 1.7, CC - SHAFT - 0.05, CC - SHAFT, h0, h1, [1, 0.8, 0.3], KIND.lamp);   // and over and under its sign there
+  const glass = buildWells(solid, B);
   const placed = new THREE.Group();   // the lobby is built about the axis: a bender's frame placed at radius RL, angle 0
   placed.position.set(0, 0, RL);
   placed.add(new THREE.Mesh(solid.geometry(), mats.box));
+  const panes = new THREE.Mesh(glass.geometry(), mats.wellGlass);
+  panes.renderOrder = 3;
+  placed.add(panes);
   placed.add(sign('THE CRAFT', B, 0, WALK.lobbyC0 + 0.06, 2.85, 2.4));
   placed.add(sign('LIFT  \u00b7  round here  \u2192', B, 0, CC - SHAFT - 0.06, 2.3, 3.4, -1));   // on the housing's back, all that is seen of it from the hatch
   for (let k = 0; k < RING.spokes; k++) placed.add(sign(`LIFT ${k + 1} · DOWN`, B, k * SECTOR * RL, CC + SHAFT + 0.06, 3.2, 2.4));
   group.add(new THREE.Mesh(floor.geometry(), mats.box), new THREE.Mesh(walls.geometry(), mats.box), placed);
   return group;
+}
+
+// The wells in the hall's floor (walk-hub-plan.js): each a shaft through the hub's shell to its barrel, its walls lined and a
+// line of small lamps under its lip; glass level with the floor in panes one can see one is standing on, in a frame; a
+// heavier frame in the barrel's mouth. Their solid parts go into m; the glass is returned.
+function buildWells(m, B) {
+  const glass = new Mesher(), deep = RL - HALL.shell, c0 = HALL.wellC0, c1 = HALL.wellC1, lining = [0.085, 0.09, 0.1], bar = [0.1, 0.105, 0.115];
+  const C0 = c0 - HALL.splayC0, C1 = c1 + HALL.splayC1, D = -deep;
+  // a wall of the lining faces into the well and, as the well widens, a little out of it: `side` is the way out of the well there
+  const facing = (side, splay, up) => { const n = [0, 1, 2].map((k) => -side[k] * D + up[k] * -splay), l = Math.hypot(...n); return n.map((x) => x / l); };
+  for (const mid of WELLS) {
+    const s0 = mid * RL - WELL_HALF, s1 = mid * RL + WELL_HALF, S0 = s0 - HALL.splayS, S1 = s1 + HALL.splayS;
+    const n = Math.round((s1 - s0) / HALL.pane), across = Math.round((c1 - c0) / HALL.pane);
+    for (let i = 0; i < n; i++) {
+      const u = i / n, w = (i + 1) / n, a = s0 + (s1 - s0) * u, b = s0 + (s1 - s0) * w, A = S0 + (S1 - S0) * u, Bb = S0 + (S1 - S0) * w, up = B.up((a + b) / 2);
+      m.quad(B.at(a, c0, 0), B.at(b, c0, 0), B.at(Bb, C0, deep), B.at(A, C0, deep), facing([0, -1, 0], HALL.splayC0, up), lining, KIND.plain);
+      m.quad(B.at(a, c1, 0), B.at(b, c1, 0), B.at(Bb, C1, deep), B.at(A, C1, deep), facing([0, 1, 0], HALL.splayC1, up), lining, KIND.plain);
+      glass.quad(B.at(a, c0, -0.03), B.at(b, c0, -0.03), B.at(b, c1, -0.03), B.at(a, c1, -0.03), up);
+      if (i > 0) bentBox(m, B, a - 0.11, a + 0.11, c0, c1, -0.3, 0, bar, KIND.plain);                      // the frame, across
+    }
+    const sa = B.spin(s0), sb = B.spin(s1);
+    m.quad(B.at(s0, c0, 0), B.at(s0, c1, 0), B.at(S0, C1, deep), B.at(S0, C0, deep), facing(sa.map((x) => -x), HALL.splayS, B.up(s0)), lining, KIND.plain);
+    m.quad(B.at(s1, c0, 0), B.at(s1, c1, 0), B.at(S1, C1, deep), B.at(S1, C0, deep), facing(sb, HALL.splayS, B.up(s1)), lining, KIND.plain);
+    for (let j = 1; j < across; j++) bentBox(m, B, s0, s1, c0 + j * HALL.pane - 0.11, c0 + j * HALL.pane + 0.11, -0.3, 0, bar, KIND.plain, false);
+    // a heavier frame in the mouth
+    for (let i = 1; i < 4; i++) { const s = S0 + ((S1 - S0) * i) / 4; bentBox(m, B, s - 0.3, s + 0.3, C0, C1, deep, deep + 0.6, bar, KIND.plain); }
+    bentBox(m, B, S0, S1, (C0 + C1) / 2 - 0.3, (C0 + C1) / 2 + 0.3, deep, deep + 0.6, bar, KIND.plain, false);
+    // the lamps under the lip, all round
+    for (const c of [c0 + 0.03, c1 - 0.09]) bentBox(m, B, s0, s1, c, c + 0.06, -0.62, -0.5, [1, 0.72, 0.4], KIND.lamp, false);
+    for (const s of [s0 + 0.03, s1 - 0.09]) bentBox(m, B, s, s + 0.06, c0, c1, -0.62, -0.5, [1, 0.72, 0.4], KIND.lamp);
+  }
+  return glass;
 }
 
 // A sign on a wall facing +c (or -c: facing -1), in a bender's frame: words lit on a dark plate, s and h its middle, w wide.
@@ -921,6 +981,7 @@ export class WalkWorld {
       box: material(BOX_FRAGMENT, this.light),
       roof: material(ROOF_FRAGMENT, this.light, { transparent: true, depthWrite: false, side: THREE.DoubleSide }),
       glass: material(GLASS_FRAGMENT, this.light, { transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+      wellGlass: material(WELL_GLASS_FRAGMENT, this.light, { transparent: true, depthWrite: false, side: THREE.DoubleSide }),
     };
     this.mats = mats;
     this.tier = null;
@@ -1067,6 +1128,8 @@ export class WalkWorld {
   }
   // where in the picture the sky is seen: over the walls, and through the windows in them, which may be anywhere
   skyWindow(eye, axes, fov, aspect) { return this.near && this.near.walls.windows ? { x0: 0, x1: 1, y0: 0, y1: 1 } : openSkyWindow(eye, axes, fov, aspect); }
+  // in the hub's hall: where in the picture its wells are, and the sky with them, as boxes; none when no well is in it
+  hallSky(eye, axes, fov, aspect) { return hallSkyBoxes(eye, axes, fov, aspect); }
   get far() { return this.open && this.ctx.ring ? this.ctx.ring.open : null; }            // the land seen from the air, and its light
 
   dispose() {   // for good: the other world is to be walked in, and this one with it
@@ -1120,10 +1183,9 @@ export class WalkWorld {
         small.visible = d < this.smallFar;
       }
     }
-    const where = Math.round(o.where), inLobby = where === WHERE.hub || (where === WHERE.lift && o.liftR < RL + 1);
+    const where = Math.round(o.where);
     this.lobby.visible = where === WHERE.hub || (where === WHERE.lift && o.liftR < RL + 400);
-    this.band.visible = !inLobby;
-    this.outside.visible = !inLobby;
+    // (the band and the spokes are drawn from the hall too: they are seen through the wells in its floor)
     for (let k = 0; k < RING.spokes; k++) {
       const car = this.cars[k], r = o[`carR${k}`], th = k * SECTOR;
       const up = outward(th).map((v) => -v), sp = spinward(th);

@@ -2,7 +2,7 @@
 // walk_shots.mjs: the walk photographed: any place on the Ring's floor, any height and look, any hour of the Ring's
 // turn, in either world, at any tier. moments.mjs has one picture of the walk; whoever draws it needs forty. MIT.
 //
-//   node flight/orbit/tools/walk_shots.mjs [--world open|roofed] [--tier low|medium|high] [--only name,name] [--out folder]
+//   node flight/orbit/tools/walk_shots.mjs [--world open|roofed] [--set hub] [--tier low|medium|high] [--only name,name] [--out folder]
 //        [--size 1280x720] [--page index.html] [--time] [--eval '<page-side js run before the shots>'] [--list]
 //   ... --at 's=400,c=24,h=1.7,to=20,up=6,hour=day'   one shot from the command line, named by --name
 //
@@ -59,10 +59,22 @@ export const SHOTS = {
     up: { s: 400, c: -36, to: 0, up: 80, hour: 'night' },
     lane: { s: 900, c: 223, to: 180, up: 5, hour: 'morning' },
   },
+  // the hub's lobby, in either world (--set hub): s round its drum of 150 m, the lifts every 157 m of it from 0
+  hub: {
+    'hub-hatch': { hub: true, s: 0, c: 14, to: 90, up: 6, hour: 'day' },
+    'hub-along': { hub: true, s: 0, c: 75, to: 6, up: 10, hour: 'day' },
+    'hub-well': { hub: true, s: 12, c: 56, to: 48, up: -28, hour: 'day' },
+    'hub-down': { hub: true, s: 39, c: 75, to: 90, up: -80, hour: 'evening' },
+    'hub-up': { hub: true, s: 39, c: 30, to: 90, up: 70, hour: 'morning' },
+    'hub-night': { hub: true, s: 12, c: 56, to: 48, up: -28, hour: 'night' },
+    'hub-dark': { hub: true, s: 0, c: 75, to: 6, up: 10, hour: 'dark', dark: true },
+    'hub-lift': { hub: true, s: -6, c: 62, to: -110, up: 4, hour: 'day' },
+  },
 };
 
 // The page's side: the walk held still, and the eye stood where it is wanted at the hour asked.
-const HELPER = `window.shots = {
+const HELPER = `const TAU0 = 2 * Math.PI;
+window.shots = {
   still() {
     const o = window.orbitSketch;
     for (const obj of [o.state, o.ctx.walk.v]) Object.defineProperty(obj, 'debt', { get: () => 0, set: () => {}, configurable: true });
@@ -76,15 +88,16 @@ const HELPER = `window.shots = {
     const d = [s.sunE, s.sunN, s.sunU], R = [s.ringE, s.ringN, s.ringU];
     return { d: [fr.dot(d, x), fr.dot(d, y), fr.dot(d, z)], lit: fr.inSight(fr.add(R, fr.scale(d, 2e7)), R, 0) };
   },
-  stand({ s, c, h = 1.7, to = 0, up = 0, hour = 0, dark = false }) {
-    const o = window.orbitSketch, w = o.ctx.walk.v, W = 0.0443, TAU = 2 * Math.PI, th = s / 5000;
+  stand({ s, c, h = 1.7, to = 0, up = 0, hour = 0, dark = false, hub = false }) {
+    const R = hub ? 150 : 5000, round = TAU0 * R;   // hub: in the hub's lobby, on its drum of 150 m
+    const o = window.orbitSketch, w = o.ctx.walk.v, W = 0.0443, TAU = 2 * Math.PI, th = s / R;
     for (let n = 0; this.sun().lit === dark; n++) { if (n > 700) throw new Error('no ' + (dark ? 'shadow' : 'sunlight') + ' in 7000 s'); o.core.step(500); }
     const d = this.sun().d, now = Math.atan2(d[0], d[2]) - th - Math.PI, turn = (((now - hour * Math.PI / 180) % TAU) + TAU) % TAU;
     o.core.step(Math.round(turn / W / 0.02));
-    if (w.world.floorAt) h += w.world.floorAt(s, c);
-    const r = 5000 - h, base = { ...w.core.o };
-    const at = { ...base, where: 2, s: ((s % 31415.9265) + 31415.9265) % 31415.9265, c, h: h - 1.7, theta: th, upTheta: th, eyeX: r * Math.sin(th), eyeY: c, eyeZ: r * Math.cos(th),
-      feltS: 0, feltC: 0, feltH: -9.81, r, ground: 1, speed: 0 };
+    if (w.world.floorAt && !hub) h += w.world.floorAt(s, c);
+    const r = R - h, base = { ...w.core.o };
+    const at = { ...base, where: hub ? 0 : 2, s: ((s % round) + round) % round, c, h: h - 1.7, theta: th, upTheta: th, eyeX: r * Math.sin(th), eyeY: c, eyeZ: r * Math.cos(th),
+      feltS: 0, feltC: 0, feltH: hub ? -0.29 : -9.81, r, ground: 1, speed: 0 };
     w.prev = at; w.cur = { ...at }; w.lean = null;
     w.look = { heading: to * Math.PI / 180, pitch: up * Math.PI / 180 };
     if (w.world.jump) w.world.jump();   // the near world built at once, not over the frames that follow
@@ -140,7 +153,7 @@ export async function shoot({ world, tier, shots, out, size, pagePath, time = fa
       if (/Shader Error/.test(text)) broken(new Error('a shader does not compile'));
     });
     await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, LONG);
-    await page.goto(`${pathToFileURL(pagePath).href}?q=${tier}&res=fixed&walk=floor${world === 'open' ? '&world=open' : ''}`, LONG);
+    await page.goto(`${pathToFileURL(pagePath).href}?q=${tier}&res=fixed&walk=floor&world=${world}`, LONG);
     for (const end = Date.now() + LONG; ;) {
       const state = await page.evaluate("window.orbitSketch ? 'up' : document.getElementById('status')?.className === 'failed' ? document.getElementById('status').textContent : ''", LONG);
       if (state === 'up') break;
@@ -170,13 +183,14 @@ async function main() {
   const { values: v } = parseArgs({ options: {
     world: { type: 'string', default: 'open' }, tier: { type: 'string', default: 'medium' }, only: { type: 'string' }, out: { type: 'string', default: join(orbit, 'build', 'walk-shots') },
     size: { type: 'string', default: '1280x720' }, page: { type: 'string', default: join(orbit, 'build-web', 'index.html') }, time: { type: 'boolean', default: false },
-    eval: { type: 'string', default: '' }, at: { type: 'string' }, name: { type: 'string', default: 'shot' }, list: { type: 'boolean', default: false }, browser: { type: 'string' },
+    eval: { type: 'string', default: '' }, set: { type: 'string' }, at: { type: 'string' }, name: { type: 'string', default: 'shot' }, list: { type: 'boolean', default: false }, browser: { type: 'string' },
   } });
-  const all = SHOTS[v.world];
-  if (!all) throw new Error('--world is open or roofed');
+  if (!SHOTS[v.world]) throw new Error('--world is open or roofed');
+  const all = v.set ? SHOTS[v.set] : SHOTS[v.world];
+  if (!all) throw new Error(`--set is one of ${Object.keys(SHOTS).join(', ')}`);
   if (v.list) { for (const [n, x] of Object.entries(all)) console.log(`${n.padEnd(18)} ${JSON.stringify(x)}`); return 0; }
   let shots = all;
-  if (v.at) shots = { [v.name]: Object.fromEntries(v.at.split(',').map((p) => { const [k, x] = p.split('='); return [k, k === 'hour' && x in HOURS ? x : k === 'dark' ? x !== '0' : Number(x)]; })) };
+  if (v.at) shots = { [v.name]: Object.fromEntries(v.at.split(',').map((p) => { const [k, x] = p.split('='); return [k, k === 'hour' && x in HOURS ? x : k === 'dark' || k === 'hub' ? x !== '0' : Number(x)]; })) };
   else if (v.only) {
     const want = v.only.split(','), wrong = want.filter((n) => !all[n]);
     if (wrong.length) throw new Error(`no such shot: ${wrong.join(', ')} (--list has them)`);

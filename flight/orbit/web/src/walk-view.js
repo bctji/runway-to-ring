@@ -124,6 +124,7 @@ const v = {
   // of it; its frame; the ball's path; a throw being wound up; what was last said of the air
   began: null, down: null, land: null, stage: null, play: null, wind: null, airSaid: '', place: null, throwAt: 0,
   hall: -1,             // how far the eye has settled to the hangar's light, 0 to 1; under nought, not yet
+  hub: -1,              // the same for the hub's hall, which has one exposure of its own
   terminal: null, readingOn: false, reading: 0, useHeld: false, worldOpen: false,   // the hangar's screen, and how far the eye has leant in to it
 };
 
@@ -201,7 +202,7 @@ function start(ctx, place) {
   v.look = { heading: o.heading, pitch: o.pitch };
   v.prev = { ...v.core.o };
   v.cur = { ...v.core.o };
-  Object.assign(v, { on: true, debt: 0, warp: 1, lean: null, ballMark: null, began: place, wind: null, airSaid: '', readingOn: false, reading: 0, hall: -1 });
+  Object.assign(v, { on: true, debt: 0, warp: 1, lean: null, ballMark: null, began: place, wind: null, airSaid: '', readingOn: false, reading: 0, hall: -1, hub: -1 });
   v.down = place === PLACE.craft && !stillness() ? { t: 0 } : null;
   if (v.world.markAt) v.world.markAt(null);
   if (v.world.jump) v.world.jump();   // the eye is somewhere else at once: nothing it had settled to carries over
@@ -499,7 +500,7 @@ function draw(ctx, o, f) {
   Object.assign(ctx, { cam: eyeSite, rel, up: fr.unit(fr.add(eyeSite, [0, 0, fr.RE])), alt, sunSite, P, axes: fr.bodyAxes([s.qw, s.qx, s.qy, s.qz]) });
   const near = open && v.world.open ? v.world : null;   // the near world, where it draws the open one
   if (open) v.stage.place(ctx, view, { sun, lit, litPart, earth, o, world: near });
-  if (!enclosed) {
+  if (!enclosed || v.world.hallSky) {   // from the hub's hall the sky is seen through the wells in its floor
     for (const feature of FEATURES) if (SEEN.has(feature.name) && feature.update) feature.update(ctx);
     aimSky();   // as it was, should the sky have turned it (its telescope is the flight's)
   }
@@ -510,7 +511,13 @@ function draw(ctx, o, f) {
   const indoors = open ? inHall(o.s, o.c) : 0;
   v.hall += (indoors - v.hall) * (v.hall < 0 ? 1 : 1 - Math.exp(-ctx.dt / 0.9));
   if (v.hall < 0) v.hall = indoors;
-  if (v.saved) renderer.toneMappingExposure = (Number.isFinite(v.world.exposure) ? v.world.exposure : v.saved.exposure) * (1 + 0.75 * v.hall);
+  // and in the hub's hall, which has its own lamps and no day: one exposure, whatever the land below is having
+  v.hub += ((enclosed ? 1 : 0) - v.hub) * (v.hub < 0 ? 1 : 1 - Math.exp(-ctx.dt / 0.9));
+  if (v.hub < 0) v.hub = enclosed ? 1 : 0;
+  if (v.saved) {
+    const out = (Number.isFinite(v.world.exposure) ? v.world.exposure : v.saved.exposure) * (1 + 0.75 * v.hall);
+    renderer.toneMappingExposure = out + (HALL_EXPOSURE - out) * v.hub;
+  }
   // the passes, through the page's pipeline: at low straight to the canvas, above it into a multisampled
   // half-float picture that glows where it is brighter than white and is tone-mapped once (pipeline.js)
   const passes = () => { drawPasses(ctx, { open, near, enclosed, camera, rel, alt, eye, sunSite, fov, aspect }); };
@@ -521,6 +528,7 @@ function draw(ctx, o, f) {
     passes();
   }
 }
+const HALL_EXPOSURE = 1.4;   // the page's own (main.js)
 const SEEN = new Set(['sky', 'ringView', 'flightDeck']);   // the features whose update is of what is seen, whoever looks
 
 // The walk's own camera, in the ring's frame.
@@ -542,7 +550,9 @@ function drawPasses(ctx, { open, near, enclosed, camera, rel, alt, eye, sunSite,
   // where in the picture the sky can be seen is worked out along the walk's camera's axes: under the roof in a part of it,
   // in the open over everything but where the near world says it is not
   const m = cam.matrixWorld.elements, axes = { right: [m[0], m[1], m[2]], up: [m[4], m[5], m[6]], fwd: [-m[8], -m[9], -m[10]] };
-  const win = enclosed ? null : !open ? skyWindow(eye, axes, fov, aspect) : near && near.skyWindow ? near.skyWindow(eye, axes, fov, aspect) : WHOLE;
+  // (from the hub's hall, through the wells in its floor: a box for each lot of them, below)
+  const wells = enclosed && v.world.hallSky ? v.world.hallSky(eye, axes, fov, aspect) : [];
+  const win = enclosed ? (wells.length ? wells.reduce((a, b) => ({ x0: Math.min(a.x0, b.x0), x1: Math.max(a.x1, b.x1), y0: Math.min(a.y0, b.y0), y1: Math.max(a.y1, b.y1) })) : null) : !open ? skyWindow(eye, axes, fov, aspect) : near && near.skyWindow ? near.skyWindow(eye, axes, fov, aspect) : WHOLE;
   v.skyWindow = win;
   // the sky, from the eye's place in the site frame, where it can be seen
   if (win) {
@@ -556,7 +566,7 @@ function drawPasses(ctx, { open, near, enclosed, camera, rel, alt, eye, sunSite,
     const hidden = [ctx.ring && ctx.ring.group, ctx.craft && ctx.craft.group].filter((g) => g && g.visible && g.parent === ctx.far);   // seen from outside, not from in
     for (const g of hidden) g.visible = false;
     if (win === WHOLE) renderer.render(ctx.far, camera);
-    else within(renderer, win, () => renderer.render(ctx.far, camera));
+    else for (const box of wells.length ? wells : [win]) within(renderer, box, () => renderer.render(ctx.far, camera));
     for (const g of hidden) g.visible = true;
   }
   // the ring's inside: far, then near
@@ -613,7 +623,7 @@ function again(ctx) {
   v.prev = { ...v.core.o };
   v.cur = { ...v.core.o };
   v.look = { heading: v.core.o.heading, pitch: 0 };
-  Object.assign(v, { down: null, readingOn: false, reading: 0, wind: null, ballMark: null, hall: -1 });
+  Object.assign(v, { down: null, readingOn: false, reading: 0, wind: null, ballMark: null, hall: -1, hub: -1 });
   relabel(false);
   if (v.play) v.play.clear();
   if (v.world.markAt) v.world.markAt(null);

@@ -1,0 +1,137 @@
+// The hub's hall, as a plan: where its floor is glass. The hall is a drum about the Ring's axis (orbit_walk.h's lobby: its
+// floor 150 m from the axis, where one weighs three hundredths of a g), inside the hub's barrel, which is 10 m further
+// out. What makes it unlike any other room is what is outside it, so its floor is cut through to the barrel in a belt of
+// wells, glazed level with the floor and walked on: under the feet the spokes go away to the land five kilometres down,
+// the land goes round, and the Earth goes by behind it. The Sun comes in through the wells and crosses the hall once in
+// each turn of the wheel. No three.js here: the page's tests read this file as it is. MIT.
+
+import { RING } from './core.js';
+import { WALK } from './walk-core.js';
+
+const TAU = 2 * Math.PI, SECTOR = TAU / RING.spokes;
+
+// Chosen. The belt lies past the hub's collar (60 m along the axis: from a well one sees its face, not its inside), and
+// each well between a spoke and the radiator that stands midway to the next: twelve of them, two to a sector, a
+// quarter and three quarters of the way across it.
+export const HALL = {
+  r: WALK.lobby, shell: RING.hub, c0: WALK.lobbyC0, c1: WALK.lobbyC1,
+  wells: 2 * RING.spokes, wellC0: 62, wellC1: 88, wellArc: 56,   // m along the axis; m of arc on the floor
+  // through the 10 m of the hub's shell a well widens to its mouth in the barrel, so that one sees out of it from beside it and
+  // not only from over it: by this much at each end round the floor, and along the axis toward the collar and away from it
+  // (where the hub's first hoop is, 100 m along)
+  splayS: 6, splayC0: 2, splayC1: 6,
+  pane: 8,           // m: the glass is in panes this large, in a frame one can see one is standing on
+  sunSoft: 0.00465,  // the Sun's half-width, rad: how soft the edge of its light is, a metre for each 215 m gone
+};
+export const WELL_HALF = HALL.wellArc / 2;
+// The middle of well i, rad round the axis from spoke 0 (spinward), and all of them.
+export const wellAngle = (i) => (Math.floor(i / 2) + (i % 2 ? 0.75 : 0.25)) * SECTOR;
+export const WELLS = Array.from({ length: HALL.wells }, (_, i) => wellAngle(i));
+
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+// How much of a well is at th round the axis and c along it, its edge blur metres soft: 1 in the glass, 0 in the floor.
+// mouth: 0 for the glass in the floor, 1 for the well's mouth in the barrel.
+export function wellAt(th, c, blur = 1e-6, mouth = 0) {
+  const k = th / SECTOR, f = k - Math.floor(k);
+  const off = Math.min(Math.abs(f - 0.25), Math.abs(f - 0.75)) * SECTOR * HALL.r;
+  return smooth(-blur, blur, WELL_HALF + mouth * HALL.splayS - off) * smooth(-blur, blur, Math.min(c - HALL.wellC0 + mouth * HALL.splayC0, HALL.wellC1 + mouth * HALL.splayC1 - c));
+}
+
+// How much of the Sun's light reaches p in the hall (the Ring's frame: y the axis) from the direction d, a unit vector:
+// what gets in through a well's glass and its mouth in the barrel. `past(q, d)`: how much of it gets as far as q, outside
+// (walk-math.js's sunReach: the rim walls and the hull). The shader below says the same.
+export function hallSun(p, d, past = () => 1) {
+  const rp = Math.hypot(p[0], p[2]);
+  if (rp > HALL.r + 0.05) return p[0] * d[0] + p[2] * d[2] > 0 ? 1 : 0;   // down a well: its sunward wall is lit
+  const a = d[0] * d[0] + d[2] * d[2];
+  if (a < 1e-6) return 0;
+  const b = p[0] * d[0] + p[2] * d[2];
+  const out = (R) => (-b + Math.sqrt(Math.max(0, b * b - a * (rp * rp - R * R)))) / a;
+  const t = out(HALL.r), t2 = out(HALL.shell), at = (s) => [p[0] + s * d[0], p[1] + s * d[1], p[2] + s * d[2]];
+  const q = at(t), q2 = at(t2), blur = 0.3 + HALL.sunSoft * t;
+  const w = wellAt(Math.atan2(q[0], q[2]), q[1], blur) * wellAt(Math.atan2(q2[0], q2[2]), q2[1], blur, 1);
+  return w <= 0 ? 0 : w * 0.9 * past(at(t2 + 3), d);
+}
+
+// Where in the picture the wells are, for an eye in the hall (the Ring's frame) looking along the camera's axes
+// { fwd, up, right } with this vertical field of view (degrees) and aspect: boxes round them, each as parts of the picture
+// from its left and its bottom edges, { x0, x1, y0, y1 }; none when no well is in it. The sky is drawn only there
+// (cut.js), and the Earth is the dearest thing there is to draw: so wells that lie apart in the picture get a box each,
+// `most` of them at the most, and not one box round all of them with the hall's wall in its middle.
+export function hallSkyBoxes(eye, axes, fovDeg, aspect, most = 4) {
+  const ty = Math.tan((fovDeg * Math.PI) / 360), tx = ty * aspect, NEAR = 0.05, boxes = [];
+  for (const mid of WELLS) {
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, ahead = false;
+    for (let i = 0; i <= 6; i++) {
+      const th = mid + ((i / 3 - 1) * WELL_HALF) / HALL.r, sn = Math.sin(th), cs = Math.cos(th);
+      for (let j = 0; j <= 2; j++) {
+        const c = HALL.wellC0 + (j / 2) * (HALL.wellC1 - HALL.wellC0);
+        const v = [HALL.r * sn - eye[0], c - eye[1], HALL.r * cs - eye[2]];
+        const z = v[0] * axes.fwd[0] + v[1] * axes.fwd[1] + v[2] * axes.fwd[2];
+        if (z > NEAR) ahead = true;
+        // a corner behind the eye is taken to be far off to its side: the well then reaches the picture's edge there
+        const zz = Math.max(z, NEAR);
+        const x = (v[0] * axes.right[0] + v[1] * axes.right[1] + v[2] * axes.right[2]) / (zz * tx);
+        const y = (v[0] * axes.up[0] + v[1] * axes.up[1] + v[2] * axes.up[2]) / (zz * ty);
+        x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+      }
+    }
+    if (!ahead || x1 < -1 || x0 > 1 || y1 < -1 || y0 > 1) continue;
+    const part = (x) => Math.min(1, Math.max(0, (x + 1) / 2));
+    boxes.push({ x0: part(x0 - 0.03), x1: part(x1 + 0.03), y0: part(y0 - 0.03), y1: part(y1 + 0.03) });
+  }
+  // boxes that touch are one; then, while there are too many, the two that cost least to join
+  const area = (b) => (b.x1 - b.x0) * (b.y1 - b.y0), join = (a, b) => ({ x0: Math.min(a.x0, b.x0), x1: Math.max(a.x1, b.x1), y0: Math.min(a.y0, b.y0), y1: Math.max(a.y1, b.y1) });
+  const extra = (a, b) => area(join(a, b)) - area(a) - area(b);
+  for (;;) {
+    let best = null;
+    for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+      const e = extra(boxes[i], boxes[j]);
+      if (!best || e < best.e) best = { i, j, e };
+    }
+    if (!best || (best.e > 0.002 && boxes.length <= most)) break;
+    boxes[best.i] = join(boxes[best.i], boxes[best.j]);
+    boxes.splice(best.j, 1);
+  }
+  return boxes;
+}
+// The one box round all of them, or null.
+export function hallSkyBox(eye, axes, fovDeg, aspect) {
+  const boxes = hallSkyBoxes(eye, axes, fovDeg, aspect, 1);
+  return boxes.length ? boxes.reduce((a, b) => ({ x0: Math.min(a.x0, b.x0), x1: Math.max(a.x1, b.x1), y0: Math.min(a.y0, b.y0), y1: Math.max(a.y1, b.y1) })) : null;
+}
+
+const f = (x) => Number(x).toFixed(4);
+// The hall's light, for walk-world.js's shaders, after their sunReach and upAt: its own lamps, warm; the Sun through
+// the wells, hard and white, going round; and down a well the light of what is outside.
+export const HALL_GLSL = /* glsl */ `
+  float wellAt(float th, float c, float blur, float mouth) {
+    float k = th / ${f(SECTOR)}, fr = k - floor(k);
+    float off = min(abs(fr - 0.25), abs(fr - 0.75)) * ${f(SECTOR * HALL.r)};
+    return smoothstep(-blur, blur, ${f(WELL_HALF)} + mouth * ${f(HALL.splayS)} - off)
+      * smoothstep(-blur, blur, min(c - ${f(HALL.wellC0)} + mouth * ${f(HALL.splayC0)}, ${f(HALL.wellC1)} + mouth * ${f(HALL.splayC1)} - c));
+  }
+  float hallSun(vec3 p, vec3 d) {
+    float rp = length(p.xz);
+    if (rp > RL + 0.05) return dot(p.xz, d.xz) > 0.0 ? 1.0 : 0.0;
+    float a = dot(d.xz, d.xz);
+    if (a < 1e-6) return 0.0;
+    float b = dot(p.xz, d.xz);
+    float t = (-b + sqrt(max(0.0, b * b - a * (rp * rp - RL * RL)))) / a;
+    float t2 = (-b + sqrt(max(0.0, b * b - a * (rp * rp - HUB * HUB)))) / a;
+    vec3 q = p + t * d, q2 = p + t2 * d;
+    float blur = 0.3 + ${f(HALL.sunSoft)} * t;
+    float w = wellAt(atan(q.x, q.z), q.y, blur, 0.0) * wellAt(atan(q2.x, q2.z), q2.y, blur, 1.0);
+    if (w <= 0.0) return 0.0;
+    return w * 0.9 * sunReach(p + (t2 + 3.0) * d, d);
+  }
+  vec3 hallLight(vec3 p, vec3 n) {
+    float r = length(p.xz), ndu = dot(n, upAt(p));
+    vec3 light = uLobbyLight * (0.5 + 0.42 * ndu) + vec3(0.02);
+    float ndl = dot(n, uSun);
+    if (ndl > 0.0 && uSunLight.r + uSunLight.g > 0.0) light += uSunLight * ndl * hallSun(p + n * 0.05, uSun);
+    light += (uFillSky * 0.12 + uEarthLight) * smoothstep(RL + 0.2, RL + 4.0, r);
+    return light;
+  }
+`;
