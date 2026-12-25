@@ -84,8 +84,8 @@ to let go; both are the page's, to the last bits (`unreal.rig`).
 
 It needs a C++17 compiler, the page's three.js (`npm ci` in `flight/web`) and Playwright with its browser. In it: `Craft/`, `Flight/` (the core, and what proves it), `Unreal/` (the
 plugin, put together from its parts), `Ideas/`, `Proof/`, `Airport/` (by `tools/airport.mjs`), `Boom/` and `START_HERE.md`. **The boom** is what `tools/boom-export.mjs` writes of it, its sounds and its curves, with a
-page made from what they say of themselves; in a tree without that tool its place is kept and says so, or `--boom <folder>` takes what it has written elsewhere. What the ground hears needs the core as WebAssembly
-(`build-wasm/orbit_core.js`, or `--wasm`), and without it is left out, which the script says. The materials of its picture are not written out for Unreal yet. What is said in it of the core is asked of the core as it is made: the hashes, the
+page made from what they say of themselves; in a tree without that tool its place is kept and says so, or `--boom <folder>` takes what it has written elsewhere. What the tool asks of the core as
+WebAssembly is answered by the recorder instead (`native-core.cjs`), so that no Emscripten is needed. The materials of its picture are not written out for Unreal yet. What is said in it of the core is asked of the core as it is made: the hashes, the
 flights, the tables; and each page of `Ideas/` names the pieces of the source its numbers stand in, which are looked for there.
 
 **The guest** (`Spaceplane/`) shares the bridge and the core, file for file; its own are ten small ones. One pawn, one subsystem with `Begin` and `End`, one console command. It takes the view, the keys

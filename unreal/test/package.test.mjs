@@ -222,8 +222,17 @@ test('the boom is in it as things that can be played, and its page says of them 
       assert.ok(page.includes(`\`curves/${n}\``), n);
     }
     for (const [, n] of JSON.stringify(line).matchAll(/([\w-]+\.csv)/g)) if (n !== 'ground.csv') assert.ok(existsSync(join(box, 'Boom', 'curves', n)), `the timeline names ${n}`);
+    // what the tool asks of the core is what the core says by itself, in the tables beside: the air by height, and the ground under a craft
+    const table = (n) => read(n).trim().split('\n').filter((l) => !l.startsWith('#')).slice(1).map((l) => l.split(',').map(Number)), near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by * Math.abs(b), `${what}: ${a}, and the core has ${b}`);
+    const air = new Map(table('Boom/curves/air.csv').map(([h, sound, kelvin]) => [h, [sound, kelvin]])), ground = new Map(table('Boom/curves/ground.csv').map(([h, mach, dp, dur, later]) => [`${h} ${mach}`, [dp, dur, later]]));
+    let same = 0;
+    for (const [km, kelvin, , sound] of table('Boom/sound.csv')) if (air.has(1000 * km)) { near(air.get(1000 * km)[0], sound, 0.0005, `the speed of sound at ${km} km`); near(air.get(1000 * km)[1], kelvin, 0.001, `the air at ${km} km`); ++same; }
+    assert.ok(same >= 12, `${same} heights to compare`);
+    let under = 0;
+    for (const [km, mach, dp, dur] of table('Boom/on-the-ground.csv')) { const w = ground.get(`${1000 * km} ${mach}`); if (w && dp > 0) { near(w[0], dp, 0.02, `the boom from ${km} km at Mach ${mach}`); near(w[1], dur, 0.02, `its length from ${km} km at Mach ${mach}`); ++under; } }
+    assert.ok(under >= 6, `${under} booms to compare`);
     for (const e of line.events) assert.ok(page.includes(`| ${e.at_s} | ${e.what} |`), e.what);
-    t.diagnostic(`${s.files.length} sounds, ${line.events.length} moments`);
+    t.diagnostic(`${s.files.length} sounds, ${line.events.length} moments; ${same} heights and ${under} booms as the core has them`);
   }
   const hum = (k) => Float64Array.from({ length: 4800 }, (_, i) => Math.max(-1, Math.min(1, k * Math.sin((2 * Math.PI * 30 * i) / 48000))));
   assert.deepEqual([flat(hum(1)), flat(hum(1.001))], [false, true]);

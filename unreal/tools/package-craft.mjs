@@ -3,12 +3,11 @@
 // shape with its paint and its pictures, the core with what proves it, the plugin for Unreal 5.8 put together from its parts, the ideas in words, recorded
 // flights, and a first page for whoever unpacks it.
 //
-//     node flight/orbit/unreal/tools/package-craft.mjs [--out <folder>] [--worktree] [--fast] [--open <folder>] [--boom <folder>] [--film <folder>] [--wasm <orbit_core.js>]
+//     node flight/orbit/unreal/tools/package-craft.mjs [--out <folder>] [--worktree] [--fast] [--open <folder>] [--boom <folder>] [--film <folder>]
 //
 // --out: where the zip goes (default flight/orbit/build/craft-package). --worktree: take the tree as it is though it differs from HEAD; the package then says
 // so. --open: leave the folder there as well. --boom: what boom-export.mjs has written, for a tree that has no such tool of its own; with neither, the
-// boom's place is kept and says so. --film: a folder of the boom's films. --wasm: the core as WebAssembly, which that tool asks for what the ground hears
-// (default flight/orbit/build-wasm/orbit_core.js, if it is there). --fast: the lowest level of the craft, with small paint and no pictures, for the test.
+// boom's place is kept and says so. --film: a folder of the boom's films. --fast: the lowest level of the craft, with small paint and no pictures, for the test.
 //
 // It wants a C++17 compiler (CXX, or c++), three.js where the page has it (npm ci in flight/web) and Playwright with its browser, for the paint. The
 // first time it takes some minutes, the paint; after that it is kept (craft/make.mjs). Everything it says of the core it asks the core: the hashes, the
@@ -104,10 +103,10 @@ async function theAirport(into) {
 }
 
 /** The boom's show (boom-export.mjs), from this tree or from a folder of it, and its page made from what it says of itself. What of it is there, in words; '' if none is, and its place is kept. */
-export async function theShow(into, { boom, film, wasm, say = () => {} }) {
+export async function theShow(into, { boom, film, exe, say = () => {} }) {
   const tool = join(here, 'boom-export.mjs');
   if (boom) for (const part of ['sounds', 'curves']) { if (!existsSync(join(boom, part))) throw new Refusal(`there is no ${part} in ${boom}`); copy(join(boom, part), join(into, part)); }
-  else if (existsSync(tool)) { say('the boom, its sounds and its curves'); await (await import(pathToFileURL(tool).href)).write(into, wasm); }
+  else if (existsSync(tool)) { say('the boom, its sounds and its curves'); process.env.RTR_RECORDER = exe; await (await import(pathToFileURL(tool).href)).write(into, join(here, 'native-core.cjs')); }
   else { copy(join(pages, 'Boom', 'README.md'), join(into, 'README.md')); return ''; }
   const films = film ? readdirSync(film).filter((n) => n.endsWith('.mp4')).sort() : [];
   if (film && !films.length) throw new Refusal(`there is no film in ${film}`);
@@ -121,7 +120,7 @@ export async function theShow(into, { boom, film, wasm, say = () => {} }) {
     CURVES: curves.join('\n'),
     FILM: films.length ? `\`film/\` is the page's own show, filmed as a player has it, to hold yours against: ${films.map((f) => `\`${f}\``).join(', ')}.` : 'There is no film of it in this box.',
   }));
-  const heard = existsSync(join(into, 'curves', 'ground.csv'));   // which the tool can only work out where the core is there as WebAssembly
+  const heard = existsSync(join(into, 'curves', 'ground.csv'));   // what --boom brings may have been made without the core
   return `its ${s.files.length} sounds and ${curves.length} curves${heard ? '' : ', without what the ground hears'}${films.length ? `, ${films.length} films` : ', no film'}; its materials not yet`;
 }
 
@@ -139,7 +138,7 @@ async function plumeTable(into) {
 }
 
 /** All of it, as a folder. */
-export async function lay(into, { fast = false, say = () => {}, commit = 'none', changed = [], boom = null, film = null, wasm = join(orbit, 'build-wasm', 'orbit_core.js') } = {}) {
+export async function lay(into, { fast = false, say = () => {}, commit = 'none', changed = [], boom = null, film = null } = {}) {
   const { makeCraft } = await import('./craft/make.mjs');
   const craft = await makeCraft(join(into, 'Craft'), { fast, say });
 
@@ -170,7 +169,7 @@ export async function lay(into, { fast = false, say = () => {}, commit = 'none',
   for (const n of ['sound.csv', 'buffet.csv', 'on-the-ground.csv']) copy(join(tables, n), join(into, 'Boom', n));
   rmSync(tables, { recursive: true });
   await plumeTable(join(into, 'Ideas', 'plume.csv'));
-  const show = await theShow(join(into, 'Boom'), { boom, film, wasm, say });
+  const show = await theShow(join(into, 'Boom'), { boom, film, exe, say });
   await theAirport(join(into, 'Airport'));
 
   plugin(join(into, 'Unreal', 'Plugins', 'Spaceplane'), craft.flat);
@@ -217,12 +216,12 @@ export function pack(dir, top) {
 
 async function main() {
   let a;
-  try { ({ values: a } = parseArgs({ options: { out: { type: 'string' }, open: { type: 'string' }, worktree: { type: 'boolean', default: false }, fast: { type: 'boolean', default: false }, boom: { type: 'string' }, film: { type: 'string' }, wasm: { type: 'string' } } })); } catch (e) { console.error(e.message); process.exit(2); }
+  try { ({ values: a } = parseArgs({ options: { out: { type: 'string' }, open: { type: 'string' }, worktree: { type: 'boolean', default: false }, fast: { type: 'boolean', default: false }, boom: { type: 'string' }, film: { type: 'string' } } })); } catch (e) { console.error(e.message); process.exit(2); }
   const changed = git('status', '--porcelain=v1', '--untracked-files=all', '--', '.').split('\n').filter(Boolean).map((l) => l.slice(3)), commit = git('rev-parse', 'HEAD').trim();
   if (changed.length && !a.worktree) throw new Refusal(`these differ from HEAD: commit them, or pass --worktree\n  ${changed.join('\n  ')}`);
   const top = `spaceplane-${commit.slice(0, 7)}${changed.length ? '-worktree' : ''}`, made = mkdtempSync(join(tmpdir(), 'spaceplane-')), dir = join(made, top), out = resolve(a.out ?? join(orbit, 'build', 'craft-package'));
   try {
-    const { craft, show } = await lay(dir, { fast: a.fast, say: (s) => console.log(`  ${s}`), commit, changed, boom: a.boom && resolve(a.boom), film: a.film && resolve(a.film), ...(a.wasm ? { wasm: resolve(a.wasm) } : {}) });
+    const { craft, show } = await lay(dir, { fast: a.fast, say: (s) => console.log(`  ${s}`), commit, changed, boom: a.boom && resolve(a.boom), film: a.film && resolve(a.film) });
     const { bytes, files } = pack(dir, top), at = join(out, `${top}.zip`);
     put(at, bytes);
     if (a.open) { rmSync(join(resolve(a.open), top), { recursive: true, force: true }); copy(dir, join(resolve(a.open), top)); }

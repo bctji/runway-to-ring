@@ -1,4 +1,4 @@
-<!-- core f70afdf69f15e601 -->
+<!-- core 30d024816e71be3b -->
 | off by | climb | dive | landing | loop | mach | mountains | stall |
 |---|---|---|---|---|---|---|---|
 | *the same arithmetic, fused and reordered* | all, 0 | all, 0 | all, 0 | all, 0 | all, 0 | all, 0 | all, 0 |
