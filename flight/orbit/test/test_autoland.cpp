@@ -22,6 +22,7 @@
 // TEST: joined_part_way
 // TEST: joined_high_it_goes_under_the_yoke
 // TEST: sliding_it_does_not_sit_down
+// TEST: the_last_metre_is_handed_over_once
 // TEST: called_in_the_middle_of_something
 // TEST: thrown_about_it_is_steadied
 // TEST: looked_at_to_the_hold_point
@@ -359,11 +360,11 @@ void keepsTheReserve() {
         CHECK(F.landed, "it did not land");
         CHECK(g.prop >= OC_AL_RESERVE_KG && g.prop < OC_AL_RESERVE_KG + 100, "it lands with %.0f kg", g.prop);
     }
-    // Joined over the deck, aside of the pad, or on the path, it has the way ahead solved first, and so knows.
+    // Joined over the deck, aside of the pad, or on the path, near the pad or further out, it has the way ahead solved first, and so knows.
     if (!toOrbit(PROP)) return;
     static oc::State orbit;
     orbit = g;
-    const double from[][4] = {{300, 60, 200, 0}, {400, 40, 0, 0}, {1200, 20 + SLOPE * 1200, 0, 1}};
+    const double from[][4] = {{300, 60, 200, 0}, {400, 40, 0, 0}, {1200, 20 + SLOPE * 1200, 0, 1}, {2200, 20 + SLOPE * 2200, 0, 1}};
     for (const double* p : from) {
         auto ask = [&](double prop) {
             g = orbit;
@@ -1062,6 +1063,51 @@ void slidingItDoesNotSitDown() {
     }
     std::printf("  pushed aside %d times at 1.5 and 3 m/s, 4 and 1.5 m over its legs: %d land, sliding at no more than %.2f m/s; none goes up over %.0f m\n", all, landed, drift, rose);
     CHECK(all == 16 && landed == all && drift < 0.3 && rose < 40, "%d of %d, %.2f m/s", landed, all, drift);
+}
+
+// Once the last metre's law has the craft it keeps it, whatever its navigation then makes of the height. The navigation is made wrong here by hand: 0.8 m low
+// as the craft comes under 5 m, so that the last metre begins early, and within 0.8 s some seconds later 0.5 m high, which puts the craft over the last metre
+// again as its navigation has it (so its error went in one draw of a pool, 2.7 of its sigmas one way and 1.7 the other). It is not handed back to the way and
+// to the last metre's law again: there is no jolt for it, and no harder touch. (Handed back and forth as the navigation's height went: 2.1 m/s3 and 0.49 m/s.)
+void theLastMetreIsHandedOverOnce() {
+    int all = 0, landed = 0, back = 0;
+    double jolt = 0, sink = 0, drift = 0, late = 0;
+    for (double wait = 1.0; wait < 3.01; wait += 0.25) {   // s from 5 m up to the navigation's change of mind
+        if (!toOrbit(PROP)) return;
+        oc::autolandAtFix(g, 1);
+        oc_deck_disturb(0, 0, 0, 1e-12, 0, 1);   // the navigation's errors are in force, and are what is written into them below
+        Cabin C;
+        C.see();
+        double from = -1;
+        bool had = false;
+        std::vector<double> said;   // the touch as foreseen while that law has the craft: when
+        for (const double t0 = now(); now() - t0 < 200 && !g.crashed && g.autoMode == OC_AUTO_AUTOLAND;) {
+            const Where w = where();
+            if (from < 0 && w.h < 5) from = now();
+            const double high = from < 0 ? 0 : -0.8 + 1.3 * oc::clampd((now() - from - wait) / 0.8, 0, 1);   // m: the navigation's height over the craft's own
+            const oc::RingFrame f = oc::ringFrameAt(now());
+            for (double& n : g.deck.noise) n = 0;
+            for (int i = 0; i < 3; ++i) g.deck.noise[i] = -high * oc::dot(w.out, i == 0 ? f.x : i == 1 ? f.y : f.z);   // in the Ring's frame, as navOf reads them
+            oc_step(1);
+            C.see();
+            if (g.deck.onDeck) continue;
+            const bool has = phase() == OC_AL_PH_DESCEND && g.autoland.calm != 0;   // the last metre's law has it
+            back += had && !has;
+            had = has;
+            if (from >= 0) jolt = std::fmax(jolt, C.jerk);
+            if (has && al(OC_AL_TOUCH_T) > 0) said.push_back(now() + al(OC_AL_TOUCH_T));
+        }
+        for (const double t : said) late = std::fmax(late, std::fabs(t - dk(OC_DECK_TD_T)));
+        ++all;
+        landed += !g.crashed && phase() == OC_AL_PH_LANDED && (int)dk(OC_DECK_TD_VERDICT) == OC_DECK_V_LANDED;
+        sink = std::fmax(sink, dk(OC_DECK_TD_SINK));
+        drift = std::fmax(drift, dk(OC_DECK_TD_DRIFT));
+    }
+    std::printf("  its navigation 0.8 m low from 5 m up and 0.5 m high 1 to 3 s later, %d times: %d land, handed back to the way %d times; from 5 m down no jolt over %.2f m/s3; the touch at %.2f m/s at most, sliding at %.2f, and foreseen to %.1f s\n",
+                all, landed, back, jolt, sink, drift, late);
+    CHECK(all == 9 && landed == all && back == 0, "%d of %d, handed back %d times", landed, all, back);
+    CHECK(jolt < 1.5 && sink < 0.4 && drift < 0.1, "%.2f m/s3, %.2f m/s, %.2f m/s", jolt, sink, drift);
+    CHECK(late < 2.5, "the touch foreseen to %.1f s while the last metre's law has the craft", late);
 }
 
 // Asked for as the craft is now, whatever it is doing. Refused, nothing has changed but the reason, and it is still whoever's it
@@ -1908,6 +1954,7 @@ const Test tests[] = {
     {"joined_part_way", joinedPartWay},
     {"joined_high_it_goes_under_the_yoke", joinedHighItGoesUnderTheYoke},
     {"sliding_it_does_not_sit_down", slidingItDoesNotSitDown},
+    {"the_last_metre_is_handed_over_once", theLastMetreIsHandedOverOnce},
     {"called_in_the_middle_of_something", calledInTheMiddleOfSomething},
     {"thrown_about_it_is_steadied", thrownAboutItIsSteadied},
     {"looked_at_to_the_hold_point", lookedAtToTheHoldPoint},

@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { BOOM_OUT, EARS, EAR_OUT, KIND, ears } from '../src/boom-hud.js';
 import {
   CALM, Flown, GAP, LENGTH, LET_GO, MODES, NEAR_AT, NOSE, NearShocks, SECTIONS, SHAKE_MOST, SHOCKS, SPECKS, TABLE, TAIL, airOf, airy, blowOf, boomLines, condense, discOf, draw, flashOf, floorUnder, footOf, frontGrid, gone, grown, grownBy, hides, holds, indexStep, j1,
-  machWords, mistTable, nearShocks, reach, ringOf, scatter, sections, shake, shellOf, shockOf, shudder, spread, strikes, water, lampsOf, letGoIn, until,
+  machWords, mistTable, nearShocks, reach, ringOf, scatter, sections, shake, shellOf, shockOf, shudder, spread, strikes, water, lampsOf, letGoIn, until, eyeOf,
 } from '../src/boom-math.js';
 import { Core, START } from '../src/core.js';
 import * as S from '../src/craft-shape.js';
@@ -177,6 +177,38 @@ test('the two come to an eye as far apart as they should, wherever it is: beside
     assert.ok(Math.abs(second - first - GAP) < 0.01 && go > 0.05, `${name}: ${(second - first).toFixed(2)} s apart, let go ${go.toFixed(2)} s after`);
   }
   assert.equal(until([300, 0, 0], 0, [-400, 0, 0], a), 1.5, 'an eye that outruns it is never struck');
+});
+
+// The eye the first passage has: the chase plane's, which all but stops in the air at Mach 1 and has half the craft's speed again a quarter of a second on. The page
+// knows of Mach 1 a frame late, so the frame of Mach 1 has that eye where it was, going with the craft, and the next has all its braking at once: by those two frames'
+// step it goes backward. Looked ahead for like that, at ten frames a second, the tail's was let go 0.14 s too soon and came 0.2 s after the nose's (at twenty-five and
+// more it came nearly right, for the frames after had the time to say otherwise). By the eye's own way it comes as it should, in whichever frame it is looked for.
+test('and to the chase plane\'s eye, which brakes at Mach 1 and is up to speed again before the second has come: by its way, not by a frame\'s step', () => {
+  const a = 310, V = 312, v = [V, 0, 0];
+  // the eye as the page's camera has it (eyeOf), x s after Mach 1, from where the craft's middle then was; and when a shell let go at `go` from `from` m along the craft
+  // is over it: by halves, not as the page does
+  const eyeAt = (x) => { const e = eyeOf(1, x); return [V * x + e.along, e.out, e.up]; };
+  const hour = (from, go) => { let lo = 0, hi = 3; for (let i = 0; i < 60; i++) { const x = (lo + hi) / 2, e = eyeAt(go + x); if (a * x < Math.hypot(from + V * go - e[0], e[1], e[2])) lo = x; else hi = x; } return go + lo; };
+  const first = hour(NOSE, 0);
+  // as the page does in each frame until the tail's has gone: `now` s after Mach 1, from where it has the eye then (`here`), which in the frame of Mach 1 is not yet where its law has it
+  const letGo = (now, here, going) => {
+    const from = (x) => [x + V * now - here[0], -here[1], -here[2]], nose = first > now ? until([NOSE - here[0], -here[1], -here[2]], a * now, going, a) : first - now;
+    return { nose: now + nose, go: now + letGoIn(nose, from(TAIL), v, going, a) };
+  };
+  const way = (now, here) => (x) => (x > 0 ? eyeAt(now + x).map((p, k) => p - here[k]) : [0, 0, 0]), still = eyeOf(1, 0), before = [V * 0.06 + still.along, still.out, still.up];
+  for (const [name, now, here] of [['in the frame of Mach 1, the eye not yet braking', 0.06, before], ['a frame on', 0.16, eyeAt(0.16)], ['once the nose\'s has gone over it', 0.30, eyeAt(0.30)]]) {
+    const got = letGo(now, here, way(now, here)), second = hour(TAIL, got.go);
+    console.log(`  ${name}: the nose's over it ${first.toFixed(3)} s after Mach 1 (looked for at ${got.nose.toFixed(3)}), the tail's let go at ${got.go.toFixed(3)} and over it ${(second - first).toFixed(3)} s after the nose's`);
+    assert.ok(Math.abs(got.nose - first) < 0.002, `${name}: the first comes ${first.toFixed(3)} s after Mach 1 and is looked for at ${got.nose.toFixed(3)}`);
+    assert.ok(Math.abs(second - first - GAP) < 0.005 && got.go > now, `${name}: ${(second - first).toFixed(3)} s apart, let go ${got.go.toFixed(3)} s after Mach 1`);
+  }
+  // and what it was: the eye's speed from the frame of Mach 1 to the next, and on like that
+  const after = eyeAt(0.16), step = after.map((p, k) => (p - before[k]) / 0.1), plain = letGo(0.16, after, step);
+  console.log(`  by a frame's step: the eye goes at ${step[0].toFixed(0)} m/s, the tail's is let go at ${plain.go.toFixed(3)} and over it ${(hour(TAIL, plain.go) - first).toFixed(3)} s after the nose's`);
+  // an eye that goes evenly is the same eye by its speed and by its way; and one that outruns the shell is never struck by either
+  const e = [150, -20, 60], to = [80, 50, -10];
+  assert.ok(Math.abs(until(to, 12, e, a) - until(to, 12, (x) => e.map((q) => q * x), a)) < 1e-6 && Math.abs(letGoIn(0.2, to, v, e, a) - letGoIn(0.2, to, v, (x) => e.map((q) => q * x), a)) < 1e-6);
+  assert.equal(until([300, 0, 0], 0, (x) => [-400 * x, 0, 0], a), 1.5);
 });
 
 test('the moment is lit by the hour: white at noon, gold at sunrise and nowhere brighter than noon has it; and what blinds is less in the dark, and never nothing', () => {

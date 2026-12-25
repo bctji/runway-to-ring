@@ -228,9 +228,9 @@ export const boom = {
     if (!e.back && !ev && (b.mach < 0.94 || t - e.from > 25)) e.back = t;       // it did not come to it
     if (ev && e.go === null) { [ev.side, ev.look] = [e.side, at]; e.go = ev.t; }
     // it draws out as the disc opens, so that the disc fills the same half of the picture; and at Mach 1 it brakes
-    const x = e.go === null ? -1 : t - e.go, { along, out, up: high } = eyeOf(b.mach, ev ? Math.max(0, x) : -1);
+    const x = e.go === null ? -1 : t - e.go;
     if (!e.back && x > EYE.back) e.back = t;
-    const back = e.back ? smooth(0, 1.9, t - e.back) : 0, k = smooth(0, 2.4, t - e.from) * (1 - back);
+    const { along, out, up: high, back, k } = this.flank(e, t, b.mach, ev ? e.go : null);
     if (back >= 1) { this.eye = null; this.refused = at; return null; }
     const eye = add(add(add(P, scale(dir, along)), scale(r, out * e.side)), scale(u, high));
     // where it looks: at the craft while it keeps up; as it falls behind it turns after it by less than half, so that the craft
@@ -241,7 +241,29 @@ export const boom = {
     let where = add(scale(base.eye, 1 - k), scale(eye, k));
     const h = heightOf(where);
     if (h < 2) where = add(where, scale(up, 2 - h));
+    e.here = { t, at: sub(where, P), base: sub(base.eye, P), dir, r, u };   // for thrown(), which looks ahead: where this frame has the eye from the craft, and what its law goes by
     return { eye: where, target, up: base.up };
+  },
+
+  // The chase plane's law at the hour t: how far along the craft's way, out and up its eye is from the craft's middle, how much of the picture's eye is its own (k),
+  // and how far it has gone back to the chase camera's (back). mach opens it out before Mach 1; go is Mach 1's hour, null before it. fromTheFlank goes by it for the
+  // frame it is in, and onward() for the half second to come.
+  flank(e, t, mach, go) {
+    const since = go === null ? -1 : Math.max(0, t - go), from = e.back || (since > EYE.back ? go + EYE.back : 0), back = from ? smooth(0, 1.9, t - from) : 0;
+    return { ...eyeOf(mach, since), back, k: smooth(0, 2.4, t - e.from) * (1 - back) };
+  },
+
+  // How the eye goes on from here, for thrown() to look ahead by. Any eye is taken to go on as it went in the last frame (eyed, m/s) but the chase plane's own, which
+  // does not: at Mach 1 it brakes, a frame after the event and so with a start, and it is up to speed again before the tail's shell has come. That one by its way: how
+  // far it will have gone x s from now (m), with the craft and by its own law, from where this frame has it.
+  onward(ev, eyed, t) {
+    const e = this.eye, here = e && ev.first && e.here && e.here.t === t ? e.here : null, v = this.last.v;
+    if (!here) return eyed;
+    return (x) => {
+      if (!(x > 0)) return [0, 0, 0];
+      const f = this.flank(e, t + x, 1, ev.t), own = add(add(scale(here.dir, f.along), scale(here.r, f.out * e.side)), scale(here.u, f.up));
+      return add(scale(v, x), sub(add(scale(here.base, 1 - f.k), scale(own, f.k)), here.at));
+    };
   },
 
   // The cloud's light, from the lights the near things have this frame.
@@ -564,8 +586,8 @@ export const boom = {
     // The tail's is let go so that it comes to this eye GAP after the nose's, wherever the eye is: looked ahead for in every frame until it has gone.
     const nose = this.shells.find((h) => h.which === 'nose'), tail = this.shells.find((h) => h.which === 'tail' && !h.c), ev = this.event;
     if (tail && nose && nose.c && ev && view !== 'cockpit' && view !== GROUND_VIEW && view !== 'from the Ring') {
-      const a = nose.a || sound, first = nose.hit ? nose.struck - t : until(sub(nose.c, cam), nose.r, eyed, a);
-      tail.t = clamp(t + letGoIn(first, sub(add(ctx.P, scale(ctx.axes.fwd, tail.at)), cam), this.last.v, eyed, a), ev.t + 0.10, ev.t + 0.60);   // the tail itself is by a tenth of a second after the nose
+      const a = nose.a || sound, onward = this.onward(ev, eyed, t), first = nose.hit ? nose.struck - t : until(sub(nose.c, cam), nose.r, onward, a);
+      tail.t = clamp(t + letGoIn(first, sub(add(ctx.P, scale(ctx.axes.fwd, tail.at)), cam), this.last.v, onward, a), ev.t + 0.10, ev.t + 0.60);   // the tail itself is by a tenth of a second after the nose
     }
     this.shells = this.shells.filter((h) => t - h.t < 2.5);
   },

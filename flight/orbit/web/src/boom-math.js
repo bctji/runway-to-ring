@@ -240,19 +240,32 @@ export function footOf(flown, t, around, up, h) {
 // the ground; the craft's own length would give them a tenth of one (close by, 34 m at 310 m/s).
 export const GAP = 0.38;   // s
 // Seconds until a shell about a place `to` (from the eye, m), r across by now and growing at a, is over an eye that goes at `eye`, m/s: |to - eye x| = r + a x,
-// its first root. An eye that runs from it as fast as it comes has it never: `most`.
+// its first root. An eye that runs from it as fast as it comes has it never: `most`. An eye that does not go evenly gives its way instead of its speed: eye(x), how
+// far it will have gone x s from now, m (the chase plane's brakes at Mach 1 and is up to speed again before the second shell has come: taken to go on as it went in
+// the last frame, at ten frames a second it had the second 0.2 s after the first). Then by steps to where the shell is first past it, and by halves from there.
 export function until(to, r, eye, a, most = 1.5) {
-  const dot3 = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2], left = dot3(to, to) - r * r, b = dot3(to, eye) + r * a, d = b * b - (dot3(eye, eye) - a * a) * left;
+  const dot3 = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2], left = dot3(to, to) - r * r;
   if (left <= 0) return 0;
-  const x = d >= 0 ? left / (b + Math.sqrt(d)) : -1;
+  if (typeof eye === 'function') {
+    const lacks = (x) => { const e = eye(x); return Math.hypot(to[0] - e[0], to[1] - e[1], to[2] - e[2]) - r - a * x; };   // m: what the shell has still to go to it
+    let lo = 0, hi = Math.min(most, 0.05);
+    while (lacks(hi) > 0) { if (hi >= most) return most; lo = hi; hi = Math.min(most, hi + 0.05); }
+    for (let i = 0; i < 20; i++) { const m = (lo + hi) / 2; if (lacks(m) > 0) lo = m; else hi = m; }
+    return hi;
+  }
+  const b = dot3(to, eye) + r * a, d = b * b - (dot3(eye, eye) - a * a) * left, x = d >= 0 ? left / (b + Math.sqrt(d)) : -1;
   return x > 0 && x < most ? x : most;
 }
 // When the second is to be let go, s from now, so that it comes to the eye GAP after the first, which is over it in `first` s (under nought: it has been).
-// to: from the eye to the craft's tail as it is now, m; v: the craft's way, m/s. An eye far behind has the tail's sound on its way for longer than the nose's: level
-// behind a craft that climbs steeply it would come 0.6 s after. (And not before now.)
+// to: from the eye to the craft's tail as it is now, m; v: the craft's way, m/s; eye: the eye's speed, or its way, as until() has it. An eye far behind has the
+// tail's sound on its way for longer than the nose's: level behind a craft that climbs steeply it would come 0.6 s after. (And not before now.)
 export function letGoIn(first, to, v, eye, a) {
+  const way = typeof eye === 'function' ? eye : (x) => eye.map((e) => e * x);
   let wait = GAP;
-  for (let i = 0; i < 16; i++) wait = Math.max(0, 0.5 * (wait + first + GAP - until(to.map((x, k) => x + (v[k] - eye[k]) * wait), 0, eye, a)));
+  for (let i = 0; i < 16; i++) {
+    const w = wait, moved = way(w);   // where the eye is by then; and from there on its way is what is left of it
+    wait = Math.max(0, 0.5 * (w + first + GAP - until(to.map((x, k) => x + v[k] * w - moved[k]), 0, way === eye ? (x) => way(w + x).map((e, k) => e - moved[k]) : eye, a)));
+  }
   return wait;
 }
 export const LET_GO = [{ which: 'nose', at: NOSE, after: 0, k: 1 }, { which: 'tail', at: TAIL, after: GAP, k: 0.92 }];
