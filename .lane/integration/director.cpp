@@ -10,7 +10,8 @@
 //   director <stretch> table                  the table again, from director-<stretch>.tsv
 //   director <stretch> <number> [trace]       one flight: its line; trace: a line each second of it
 //   director <stretch> list                   what each number is
-//   director cost [pad]                       what the director's shadow costs a step, natively: on the climb; on the way in to a pad
+//   director <stretch> compare <a.tsv> <b.tsv>   two lines' flights of the stretch, number by number: better, worse, changed
+//   director cost [pad|home]                  what the director's shadow costs a step, natively: on the climb; on the way in to a pad; on the flight home
 // Stretches: climb (the runway to orbit), ring (orbit to the hold point; the hold point to docked), round (off the runway and round to land again), pad (the hub to a pad in the open Ring), home (the Ring to runway 17C; `director home check` first shows that its start points are the crew's flight).
 //
 // THE PEOPLE (test_fd.cpp's person is the first of them). They see the cues and the craft's attitude late, and move the stick in proportion to each
@@ -379,6 +380,9 @@ Result flyClimb(int number, bool trace) {
         else if (R.silentS > 5) R.cause = "silence";
         else R.cause = true_ ? "LED WRONG: never there" : "could not follow";
     }
+    R.soft = R.arrived || R.cause.find("said orbit: one") != std::string::npos;
+    R.mark = R.atRing ? 'R' : R.arrived ? 'o' : R.cause.find("said orbit: one") != std::string::npos ? (R.cause.rfind("LED WRONG", 0) == 0 ? 'N' : 'n') : R.cause.rfind("LED WRONG", 0) == 0 ? 'L' :
+             R.cause.find("dry") != std::string::npos ? 'd' : R.cause.find("wrecked") != std::string::npos ? 'x' : R.cause.find("it is none") != std::string::npos ? 'w' : R.cause == "silence" ? 's' : '?';
     return R;
 }
 
@@ -973,6 +977,11 @@ Result parse(const std::string& line) {
     r.costMs = d(38); r.costMost = d(39); r.steps = (long)d(40); r.costMs *= r.steps;
     if (f.size() > 42) { r.costMostT = d(41); r.costMostGuard = (int)d(42); }
     if (f.size() > 44) { r.mark = f[43].empty() ? ' ' : f[43][0]; r.soft = (int)d(44); }
+    else {   // a line of the climb's from before the letters were kept
+        r.soft = r.arrived || r.cause.find("said orbit: one") != std::string::npos;
+        r.mark = r.atRing ? 'R' : r.arrived ? 'o' : r.cause.find("said orbit: one") != std::string::npos ? (r.cause.rfind("LED WRONG", 0) == 0 ? 'N' : 'n') : r.cause.rfind("LED WRONG", 0) == 0 ? 'L' :
+                 r.cause.find("dry") != std::string::npos ? 'd' : r.cause.find("wrecked") != std::string::npos ? 'x' : r.cause.find("it is none") != std::string::npos ? 'w' : r.cause == "silence" ? 's' : '?';
+    }
     return r;
 }
 
@@ -1277,6 +1286,41 @@ std::vector<Result> readLines(const std::string& file) {
     return v;
 }
 
+// Two lines' flights of a stretch, number by number: who arrives now and did not, who did and does not, and whose letter changed.
+void compare(const Stretch& S, const std::string& before, const std::string& after) {
+    const std::vector<Scn> scns = S.scns();
+    const std::vector<Result> a = readLines(before), b = readLines(after);
+    std::map<int, const Result*> was;
+    for (const Result& r : a) was[r.number] = &r;
+    int both = 0, arrivedWas = 0, arrivedNow = 0, softWas = 0, softNow = 0, ledWas = 0, ledNow = 0, guardWas = 0, guardNow = 0;
+    std::vector<const Result*> better, worse, other;
+    for (const Result& r : b) {
+        if (!was.count(r.number)) continue;
+        const Result& o = *was[r.number];
+        ++both;
+        arrivedWas += o.arrived; arrivedNow += r.arrived; softWas += o.soft; softNow += r.soft;
+        ledWas += o.cause.rfind("LED WRONG", 0) == 0; ledNow += r.cause.rfind("LED WRONG", 0) == 0;
+        guardWas += o.savesFollowing > 0; guardNow += r.savesFollowing > 0;
+        if (r.arrived && !o.arrived) better.push_back(&r);
+        else if (!r.arrived && o.arrived) worse.push_back(&r);
+        else if (r.mark != o.mark || (r.atRing != o.atRing)) other.push_back(&r);
+    }
+    std::printf("%s, %d flights flown on both lines (%s, then %s):\n  arrived %d, now %d; the lesser goal %d, now %d; led wrong %d, now %d; the guard took a following person in %d, now %d\n", S.title, both,
+                before.c_str(), after.c_str(), arrivedWas, arrivedNow, softWas, softNow, ledWas, ledNow, guardWas, guardNow);
+    auto list = [&](const char* what, const std::vector<const Result*>& v) {
+        std::printf("\n%s: %zu\n", what, v.size());
+        for (size_t i = 0; i < v.size() && i < 60; ++i) {
+            const Result& r = *v[i]; const Result& o = *was[r.number];
+            std::printf("  #%-6d %-50s %-22s was %c %s | now %c %s\n", r.number, S.scnName(scns[r.number / PEOPLE]).c_str(), whoName(r.number % PEOPLE).c_str(), o.mark, o.arrived ? "arrived" : o.cause.c_str(), r.mark,
+                        r.arrived ? "arrived" : r.cause.c_str());
+        }
+        if (v.size() > 60) std::printf("  ... and %zu more\n", v.size() - 60);
+    };
+    list("BETTER (arrives now, and did not)", better);
+    list("WORSE (arrived, and does not now)", worse);
+    list("CHANGED otherwise (another letter, or the Ring in or out of reach)", other);
+}
+
 // What the shadow costs: the crew's flight to orbit and a person's, the director on and off.
 void costOf() {
     for (int person = 0; person < 2; ++person)
@@ -1321,9 +1365,33 @@ void costOfPad() {
         }
 }
 
+// And for the flight home, where the shadow is the entry's predictor: two minutes from four of its moments, the hands off, the guard off.
+void costOfHome() {
+    prepareHome();
+    for (int m : {0, 4, 6, 8})
+        for (int on = 1; on >= 0; --on) {
+            oc::g = moments[m].g; oc::hands = moments[m].hands;
+            oc_guard(0);
+            oc_auto(OC_AUTO_OFF);
+            oc_fd(on);
+            oc_controls(0, 0, 0, 0, 0, 0, 0, 0, 0);
+            double sum = 0, most = 0, mostAt = 0; long n = 0, over4 = 0;
+            for (long i = 0; i < 120 * 50 && get(OC_CRASHED) < 0.5; ++i) {
+                const auto c0 = std::chrono::steady_clock::now();
+                oc_step(1);
+                const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - c0).count();
+                sum += ms; ++n; over4 += ms > 4;
+                if (ms > most) { most = ms; mostAt = get(OC_T); }
+            }
+            std::printf("a person, hands off, %s, 120 s, the guard off, the director %s: a step %.4f ms on the mean, %.2f at the most (at %.1f s), %ld over 4 ms\n", moments[m].name, on ? "on " : "off", sum / n, most,
+                        mostAt, over4);
+        }
+}
+
 }   // namespace
 
 int main(int argc, char** argv) {
+    if (argc > 2 && !std::strcmp(argv[1], "cost") && !std::strcmp(argv[2], "home")) { costOfHome(); return 0; }
     if (argc > 2 && !std::strcmp(argv[1], "cost") && !std::strcmp(argv[2], "pad")) { costOfPad(); return 0; }
     if (argc > 1 && !std::strcmp(argv[1], "cost")) { costOf(); return 0; }
     if (argc < 3) { std::printf("director <climb|home|ring|round|pad> all [jobs] [every] [from] [to] | table | list | check | <number> [trace];  director cost\n"); return 2; }
@@ -1337,6 +1405,7 @@ int main(int argc, char** argv) {
         return 0;
     }
     if (what == "table" && stretch != "climb") { tableOf(*S, readLines(file)); return 0; }
+    if (what == "compare" && argc > 4) { compare(*S, argv[3], argv[4]); return 0; }
     S->prepare();   // the crew's own flight, to begin from and to measure against: before the workers part, so that each has it
     if (what == "check" && stretch == "home") { checkHome(); return 0; }
     if (what == "check" && stretch == "pad") { checkPad(); return 0; }
