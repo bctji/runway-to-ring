@@ -24,6 +24,7 @@ function* making() {
   ctx.far.add(view.mask);
   ctx.camera.layers.enable(SEEN);
   ctx.warmer?.watch(view.far, ctx.camera);   // a scene of its own, drawn by under(): its shader is asked for ahead too (warm.js)
+  ctx.warmer?.also(view.asides());           // and so are those of the passes into its own maps
 }
 // So many milliseconds more of that; all of it, for who has to stand there now. True once it is done.
 function make(ms = Infinity) {
@@ -150,6 +151,11 @@ export const range = {
     [cam.near, cam.far] = was;
     cam.updateProjectionMatrix();
   },
+
+  // Made while nobody waits for it, a step a frame (features.js, ahead), wherever the craft is: so that who starts there next finds its shaders made.
+  ahead() { return view || failed || maker ? null : (function* () { while (!make(A_FRAME) && !failed) yield; })(); },
+  // the passes into its own maps, which the first picture there waits for with its own
+  asides() { return view ? view.asides() : []; },
 
   status() { return failed ? { line: failed, hint: '' } : null; },
 };
