@@ -14,12 +14,13 @@ const height = (m) => (m < 20000 ? `${fixed(Math.round(m / 5) * 5)}` : `${fixed(
 const way = (m) => (m < 1000 ? `${fixed(m)} m` : m < 1e5 ? `${fixed(m / 1000, 1)} km` : m < 1e9 ? `${fixed(m / 1000)} km` : 'escape');
 
 // What the displays say, from the readouts: s the flight's, and docking's, the deck's and the flight home's where there
-// are any. The speed is through the air while there is any to speak of, and else the speed in space.
-export function readings(s, { deck = null, ret = null, dock = null } = {}) {
+// are any. The speed is through the air while there is any to speak of, and else the speed in space. The height is over what
+// is solid under the craft: ground, m, is what mountain stands there over the sphere.
+export function readings(s, { deck = null, ret = null, dock = null, ground = 0 } = {}) {
   const air = s.qbar > 20 || s.alt < 60000, near = s.ringRange < 2e5;
   return {
     speed: fixed(air ? s.tas : s.vorb), speedIs: air ? 'AIR m/s' : 'SPACE m/s', mach: s.mach > 0.3 && s.alt < 1.2e5 ? `M ${fixed(s.mach, 2)}` : '',
-    height: height(s.alt), climb: `${s.vs >= 0 ? '+' : ''}${fixed(s.vs, Math.abs(s.vs) < 10 ? 1 : 0)}`, heading: fixed(((Math.round(s.hdg) % 360) + 360) % 360).padStart(3, '0'),
+    height: height(s.alt - (ground > 0 ? ground : 0)), climb: `${s.vs >= 0 ? '+' : ''}${fixed(s.vs, Math.abs(s.vs) < 10 ? 1 : 0)}`, heading: fixed(((Math.round(s.hdg) % 360) + 360) % 360).padStart(3, '0'),
     attack: `${fixed(s.alpha, 1)}°`, load: `${fixed(s.g, 2)} g`,
     thrust: Math.round(s.throttle * 100), propellant: `${fixed(s.prop / 1000, 1)} t`, share: Math.min(1, Math.max(0, s.prop / 30000)), swivel: deck && Number.isFinite(deck.nozzle) ? deck.nozzle : 0,
     gear: s.gear > 0.5 ? 'DOWN' : 'UP', skin: ret && ret.temp > 0 ? `${fixed(ret.temp)} K` : '', hot: ret && ret.heat > 1e5,

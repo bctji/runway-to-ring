@@ -101,6 +101,10 @@ test('the few numbers are in words, and say what is so: in the air, on the way u
   assert.deepEqual(at({ t: 9901, alt: 3000, tas: 200, mach: 0.61, vs: 0.3 }), ['T+2:44:41   TIME 1×   VIEW chase', 'SPEED   200 m/s   Mach 0.61   1.0 g', 'HEIGHT  3.00 km   level', 'POWER   12%   propellant 50%']);
   assert.equal(at({ alt: 752, tas: 125, mach: 0.37, vs: -6.2, gear: 1 })[2], 'HEIGHT  752 m   sinking 6 m/s');
   assert.match(at({ gear: 1 })[3], /gear DOWN$/);
+  // among mountains it is the height over the ground under the craft; where there is none, or none is told, over the sphere as ever
+  assert.equal(at({ alt: 752, tas: 125, mach: 0.37, vs: -6.2 }, { ground: 640.4 })[2], 'HEIGHT  112 m   sinking 6 m/s');
+  assert.equal(at({ alt: 2420, vs: 12 }, { ground: 2320 })[2], 'HEIGHT  100 m   climbing 12 m/s');
+  for (const ground of [0, undefined, NaN, -3]) assert.equal(at({ alt: 752, vs: -6.2 }, { ground })[2], 'HEIGHT  752 m   sinking 6 m/s', `${ground}`);
   assert.match(at({ gear: 1, onGround: 1 }, { hands: { brake: 1 } })[3], /gear DOWN {3}BRAKES$/);
   const up = { alt: 101000, vorb: 1624, vs: 738, apo: 130600, peri: -6e6 };
   assert.deepEqual(at(up).slice(1, 4), ['SPEED   1.62 km/s   1.0 g', 'HEIGHT  101.0 km   climbing 738 m/s', 'ORBIT   not yet: it would top out at 130.6 km']);
