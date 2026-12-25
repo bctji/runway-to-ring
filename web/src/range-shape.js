@@ -31,7 +31,7 @@ const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
 // Triangles with a way out, a colour, what they are made of and where on that a corner is: m along it and m up it.
 class Mesh {
-  constructor(x, y) { this.x = x; this.y = y; this.pos = []; this.way = []; this.tint = []; this.stuff = []; this.idx = []; }
+  constructor(x, y) { this.x = x; this.y = y; this.pos = []; this.way = []; this.tint = []; this.stuff = []; this.idx = []; this.smoke = []; }
   face(points, tint, made = MADE.plain, uv = null, seed = 0) {   // three or four corners, the way round that has its way out toward who sees it
     const [a, b, c] = points, u = b.map((v, i) => v - a[i]), w = c.map((v, i) => v - a[i]), n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...n) || 1, at = this.pos.length / 3;
     points.forEach((p, i) => { this.pos.push(p[0] - this.x, p[1] - this.y, p[2]); this.way.push(n[0] / l, n[1] / l, n[2] / l); this.tint.push(...tint); this.stuff.push(made, ...(uv ? uv[i] : [0, 0]), seed); });
@@ -48,7 +48,7 @@ class Mesh {
 // The places of a box's own ways: along its long side, to the left of that, and up, m over the sphere.
 const placesOf = (b) => (a, c, z) => [b.x + b.hx * a - b.hy * c, b.y + b.hy * a + b.hx * c, z];
 
-const PLASTER = [[0.72, 0.69, 0.63], [0.66, 0.60, 0.50], [0.70, 0.66, 0.60], [0.62, 0.55, 0.44]], TIMBER = [[0.115, 0.066, 0.036], [0.155, 0.095, 0.052], [0.085, 0.052, 0.032]], SLATE = [[0.105, 0.108, 0.115], [0.130, 0.105, 0.088], [0.090, 0.082, 0.078]];
+const PLASTER = [[0.72, 0.69, 0.63], [0.66, 0.60, 0.50], [0.70, 0.66, 0.60], [0.62, 0.55, 0.44]], TIMBER = [[0.115, 0.066, 0.036], [0.155, 0.095, 0.052], [0.085, 0.052, 0.032]], SLATE = [[0.160, 0.166, 0.178], [0.195, 0.158, 0.132], [0.138, 0.128, 0.122]];
 const PALE = [0.56, 0.545, 0.51], STONE = [0.30, 0.285, 0.26], RED = [0.42, 0.035, 0.03];
 
 // A house: walls up to its eaves, plaster below and timber above, a roof that leans in from there to the box's top, and a chimney.
@@ -65,7 +65,11 @@ function house(M, b, k, { stone = false, wood = false, white = false } = {}) {
     M.face(e, slate, MADE.roof, [[-L, 0], [L, 0], [L, up], [-L, up]], seed);
     M.face([e[3], e[2], e[1], e[0]].map((q) => [q[0], q[1], q[2] - 0.22]), mix(slate, TIMBER[0], 0.5));   // and from below
   }
-  if (!wood && !white) { const c = (chance(k, 5) - 0.5) * L; M.box(p, [c - 0.45, 0.8, eaves], [c + 0.45, 1.7, b.top + 0.0], stone ? STONE : PLASTER[2]); }
+  if (!wood && !white) {
+    const c = (chance(k, 5) - 0.5) * L;
+    M.box(p, [c - 0.45, 0.8, eaves], [c + 0.45, 1.7, b.top + 0.0], stone ? STONE : PLASTER[2]);
+    if (stone || chance(k, 6) < 0.55) { const top = p(c, 1.25, b.top + 0.2); M.smoke.push(top[0] - M.x, top[1] - M.y, top[2], k); }   // somebody is at home, and has a fire in
+  }
 }
 
 function boat(M, b, k) {
@@ -144,14 +148,14 @@ export function shapeOf(site, wallsAt = null) {
     const p = placesOf(tower), L = tower.long / 2, W = tower.wide / 2, z = tower.top, tip = spire ? spire.top : z + 10;
     M.box(p, [-L, -W, tower.low], [L, W, z], [0.80, 0.78, 0.74], MADE.plain, { top: null });
     const o = 0.35, c = [[-L - o, -W - o], [L + o, -W - o], [L + o, W + o], [-L - o, W + o]];
-    c.forEach(([a, b], i) => { const [q, r] = c[(i + 1) % 4]; M.face([p(a, b, z - 0.3), p(q, r, z - 0.3), p(0, 0, tip)], [0.055, 0.085, 0.080], MADE.roof, [[-L, 0], [L, 0], [0, 11]]); });
+    c.forEach(([a, b], i) => { const [q, r] = c[(i + 1) % 4]; M.face([p(a, b, z - 0.3), p(q, r, z - 0.3), p(0, 0, tip)], [0.150, 0.255, 0.215], MADE.roof, [[-L, 0], [L, 0], [0, 11]], -1); });   // copper gone green, to steer by
     for (const s of [-1, 1]) {
       const ring = (r, d) => Array.from({ length: 12 }, (_, i) => { const t = (i / 12) * 2 * Math.PI; return p(s * r * Math.cos(t), -s * (W + d), z - 3.2 + r * Math.sin(t)); });
       M.face(ring(1.35, 0.06), [0.03, 0.04, 0.06]);
       M.face(ring(1.12, 0.10), [0.75, 0.70, 0.55]);
     }
   }
-  return { pos: new Float32Array(M.pos), way: new Float32Array(M.way), tint: new Float32Array(M.tint), stuff: new Float32Array(M.stuff), idx: new Uint32Array(M.idx) };
+  return { pos: new Float32Array(M.pos), way: new Float32Array(M.way), tint: new Float32Array(M.tint), stuff: new Float32Array(M.stuff), idx: new Uint32Array(M.idx), smoke: new Float32Array(M.smoke) };   // smoke: the chimneys that have some, [x, y] from the site's middle, z, and a number
 }
 
 /** The train: four cars, 72 m of it, its middle at nought, along the deck's way, its wheels at the track. */
