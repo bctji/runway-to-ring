@@ -8,6 +8,7 @@ import { DECK_ANGLE, MAST, MASTS, PADS, RF, inRing } from './ring-deck-plan.js';
 import { POOL } from './ring-deck-light.js';
 import { LAMP_LEVELS } from './ring-deck-lamps.js';
 import { RING_LIGHT } from './ring-light.js';
+import { KEPT, keepUniforms } from './fx-puffs.js';
 
 const f = (x) => { const t = Number(x).toFixed(5).replace(/0+$/, ''); return t.endsWith('.') ? `${t}0` : t; };
 const TAU = 2 * Math.PI;
@@ -80,7 +81,7 @@ export function spray(uniforms, own, tier) {
   g.setAttribute('aWho', new THREE.InstancedBufferAttribute(who, 2));
   g.instanceCount = N + S;
   const mat = new THREE.ShaderMaterial({
-    uniforms: { ...uniforms, ...own }, defines: { TIER: tier }, transparent: true, depthWrite: false,
+    uniforms: { ...uniforms, ...own, ...keepUniforms }, defines: { TIER: tier }, transparent: true, depthWrite: false,
     vertexShader: /* glsl */ `
       ${RING_LIGHT}
       attribute vec2 aWho;         // its number, 0 to 1; 0 spray, 1 steam
@@ -90,6 +91,7 @@ export function spray(uniforms, own, tier) {
       varying float vThick;
       varying vec3 vPos;
       varying float vAge;
+      varying vec3 vSeen;      // where this corner is from the eye, the eye's own axes
       float rnd(float a) { return fract(sin(a * 127.1 + 11.7) * 43758.5453); }
       void main() {
         float n = aWho.x * 977.0, life = aWho.y < 0.5 ? 1.7 + 1.5 * rnd(n) : 5.0 + 4.0 * rnd(n), clock = uTime / life + rnd(n + 3.0), turn = floor(clock), age = fract(clock);
@@ -115,6 +117,7 @@ export function spray(uniforms, own, tier) {
         vPos = at;
         vAge = seed;
         mv.xy += vec2(position.x * cs - position.y * sn, position.x * sn + position.y * cs) * size;
+        vSeen = mv.xyz;
         gl_Position = projectionMatrix * mv;
         if (vThick < 0.004) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
       }
@@ -128,10 +131,12 @@ export function spray(uniforms, own, tier) {
       varying float vThick;
       varying vec3 vPos;
       varying float vAge;
+      varying vec3 vSeen;
+      ${KEPT}
       void main() {
         float r2 = dot(vUv, vUv);
         if (r2 > 1.0) discard;
-        float puff = (1.0 - r2) * (0.35 + 0.9 * vnoise(vUv * 2.1 + vAge) * vnoise(vUv * 4.7 + vAge * 3.0) * 2.0), a = clamp(vThick * puff * 0.62, 0.0, 0.8);
+        float puff = (1.0 - r2) * (0.35 + 0.9 * vnoise(vUv * 2.1 + vAge) * vnoise(vUv * 4.7 + vAge * 3.0) * 2.0), a = clamp(vThick * puff * 0.62, 0.0, 0.8) * kept(vSeen);   // thin between the eye and the craft as it sets down: the wheels are seen to meet the pad (fx-puffs.js)
         vec3 up = upAt(vPos), light = fillLight(vPos, up) * 1.3;
         float sun = wallReach(vPos, HALF), night = deckDusk(dot(up, uSun)), s = (atan(vPos.x, vPos.z) - ${f(DECK_ANGLE)}) * RF, k = clamp(floor(s / 400.0 + 1.5), 0.0, 2.0);
         light += uSunLight * sun * 0.75;
