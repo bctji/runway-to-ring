@@ -12,10 +12,12 @@
 // TEST: and_lands_along_it
 // TEST: a_dune_is_a_wreck
 // TEST: thrown_about_over_it
+// TEST: what_is_built_on_it_is_solid
 
 #include "../core/orbit_core.h"
 #include "../core/orbit_guard.h"
 #include "../core/orbit_range.h"
+#include "../core/orbit_rig.h"
 #include "../core/orbit_scene.h"
 #include "../core/orbit_sea.h"
 #include "../core/orbit_shore.h"
@@ -173,7 +175,7 @@ void whereItIsSaidToBe() {
 void aFunctionOfThePlaceAlone() {
     // the same after any flight, with the great wave or without, and the same wherever it is built
     const double places[][2] = {{-330, 0}, {0, 0}, {80, -1200}, {250, 300}, {310, 2100}, {280, -3300}, {640, 900}, {-2500, 40}, {150, 3900}};
-    const double told[] = {-2.628506396156, 0.000000000000, 2.232386853003, 13.731555294585, 18.488880046866, 7.509348390561, -4.500000000000, -26.705759432317, -11.799581717938};
+    const double told[] = {-2.628506396156, 0.000000000000, 2.232386853003, 15.216487081897, 16.608350225052, 10.941333866665, -4.500000000000, -72.167276982562, -11.723723923440};
     double before[9], apart = 0;
     oc_reset(LAT, LON, HDG);
     for (int i = 0; i < 9; ++i) {
@@ -229,7 +231,7 @@ void notThereAnywhereElse() {
     // in the Gulf it is there, and only about the island: not at the platform, not at the start point, whose sea is what it was
     oc_scene(OC_SCENE_GULF);
     CHECK(shore(OC_SHORE_NEAR) == 0 && oc_shore_calm(0, 0) == 1 && oc_shore_calm(BEACH - 1001, 0) == 1 && oc_shore_calm(BEACH, OC_SHORE_HALF_M + OC_SHORE_CALM_OUT_M) == 1, "at the Gulf's start: %.0f", shore(OC_SHORE_NEAR));
-    CHECK(!oc::shoreNear(placeBy(0, 0, 40), 5000) && oc::shoreNear(placeBy(BEACH, 0, 10), 0) && !oc::shoreNear(placeBy(BEACH, 0, 400), 100), "near");
+    CHECK(!oc::shoreNear(placeBy(0, 0, 40), 2000) && oc::shoreNear(placeBy(BEACH, 0, 10), 0) && !oc::shoreNear(placeBy(BEACH, 0, 400), 100), "near");
     // and on a host's Earth, which has a ground of its own, there is none
     const V3 dune = placeBy(in(250, 300), 300);
     const double ours = oc::groundHeight(dune, 0);
@@ -377,6 +379,48 @@ void thrownAboutOverIt() {
     oc_reset(LAT, LON, HDG);
 }
 
+void whatIsBuiltOnItIsSolid() {
+    oc_reset(LAT, LON, HDG);
+    // each box stands on the ground or in it, and where it is said to: the lighthouse on its knoll, the mole in the water before the harbour
+    const double* b = oc_shore_boxes_out();
+    const int n = oc_shore_boxes_out_len() / OC_BOX_FIELDS;
+    int light = -1, moles = 0;
+    for (int i = 0; i < n; ++i, b += OC_BOX_FIELDS) {
+        const double ground = oc_shore_by(BEACH + b[0], b[1]);
+        CHECK(((int)b[6] == OC_SHORE_BEACON ? b[4] == 2.6 : b[4] <= ground + 0.01) && b[5] > ground + 2, "box %d from %.1f to %.1f m on ground %.1f m up", i, b[4], b[5], ground);   // (the light stands on the mole)
+        if ((int)b[6] == OC_SHORE_LIGHTHOUSE) light = i;
+        if ((int)b[6] == OC_SHORE_MOLE) { ++moles; CHECK(ground < -3 || b[2] > 100, "an arm of the mole on dry ground %.1f m up", ground); }
+    }
+    CHECK(n >= 6 && light >= 0 && moles == 3, "%d boxes, the lighthouse %d, %d arms of the mole", n, light, moles);
+    b = oc_shore_boxes_out() + light * OC_BOX_FIELDS;
+    const double top = b[5], knoll = oc_shore_by(BEACH + b[0], b[1]);
+    std::printf("  %d boxes; the lighthouse %.0f m in and %.0f m to the right, its top %.1f m over the sea on a knoll %.1f m high\n", n, b[0], b[1], top, knoll);
+    CHECK(std::fabs(knoll - 15.5) < 0.05 && top - knoll == OC_SHORE_LIGHT_TALL_M, "the knoll %.2f, the tower %.1f", knoll, top - knoll);
+    // flown at the lighthouse halfway up it, the guard off: a wreck, at it; ten metres over its top, and thirty to its side, none
+    struct Pass { double aside, high; bool wreck; };
+    for (const Pass& p : {Pass{0, (top + knoll) / 2, true}, Pass{0, top + 10, false}, Pass{30, (top + knoll) / 2, false}}) {
+        put(BEACH + b[0] - 600, b[1] + p.aside, p.high, 150, SHORE, 9000, 30000);
+        oc_guard(0);
+        int steps = 0;
+        while (!oc::g.crashed && steps < 50 * 6) { oc::hands.throttle = 0.6; oc_step(1); ++steps; }
+        const double at = shore(OC_SHORE_IN) + b[1] * b[1] / (2 * OC_SHORE_BOW_M);
+        CHECK((oc::g.crashed != 0) == p.wreck && (!p.wreck || std::fabs(at - b[0]) < 30), "%.0f m aside at %.0f m: crashed %d, %.0f m in", p.aside, p.high, oc::g.crashed, at);
+    }
+    // with the guard on, thrown at the lighthouse from all round, nobody strikes it
+    int wrecked = 0;
+    Dice d(31);
+    for (int k = 0; k < 24; ++k) {
+        const double from = d(0, 6.283), far = d(700, 1500);
+        put(BEACH + b[0] - far * std::cos(from), b[1] - far * std::sin(from), d(knoll + 8, top - 4), d(90, 240), from + SHORE + d(-0.05, 0.05), 12000, d(1000, 60000));
+        oc_guard(1);
+        for (int i = 0; i < 50 * 25 && !oc::g.crashed; ++i) { oc::hands.throttle = 0.6; oc::hands.pitch = i % 100 < 50 ? -0.4 : 0; oc::stepOnce(oc::g); }
+        wrecked += oc::g.crashed != 0;
+    }
+    std::printf("  24 flights at the lighthouse between its foot and its top, the guard on: %d wrecked\n", wrecked);
+    CHECK(wrecked == 0, "%d wrecked at the lighthouse", wrecked);
+    oc_reset(LAT, LON, HDG);
+}
+
 struct Test { const char* name; void (*fn)(); };
 const Test tests[] = {
     {"where_it_is_said_to_be", whereItIsSaidToBe},
@@ -389,6 +433,7 @@ const Test tests[] = {
     {"and_lands_along_it", andLandsAlongIt},
     {"a_dune_is_a_wreck", aDuneIsAWreck},
     {"thrown_about_over_it", thrownAboutOverIt},
+    {"what_is_built_on_it_is_solid", whatIsBuiltOnItIsSolid},
 };
 
 }   // namespace

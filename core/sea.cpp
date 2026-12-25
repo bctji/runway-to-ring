@@ -46,8 +46,9 @@ const double KEPT = 2.5;                               // m: the level the guard
 // solitary waves are seen to do on a slope as steep: higher and steeper until it breaks in some hundred metres of water, and then ever lower, with all its water behind it.
 struct Stage { double at, high, front, back, draw, breaks, deep; };
 const Stage STAGES[] = {
-    {10000, OC_GREAT_M, 1, 1, OC_GREAT_DRAW_M, 0, OC_GULF_DEPTH_M}, {12300, 122, 0.55, 1.15, 16, 0.15, 108}, {14000, 100, 0.22, 1.6, 15, 0.7, 70}, {16000, 58, 0.12, 2.6, 13, 1, 32},
-    {17500, 36, 0.09, 4, 12, 1, 12}, {OC_GULF_SHORE_M, 25, 0.08, 5, 11, 1, 3}, {22500, 11, 0.07, 6, 5, 1, 2}, {26000, 5, 0.08, 6, 2, 1, 4}, {32000, 0, 0.1, 6, 0, 1, 4},
+    {OC_GULF_SHORE_M - 3500, OC_GREAT_M, 1, 1, OC_GREAT_DRAW_M, 0, OC_GULF_DEPTH_M}, {OC_GULF_SHORE_M - 2695, 122, 0.55, 1.15, 16, 0.15, 108}, {OC_GULF_SHORE_M - 2100, 100, 0.22, 1.6, 15, 0.7, 70},
+    {OC_GULF_SHORE_M - 1400, 58, 0.12, 2.6, 13, 1, 32}, {OC_GULF_SHORE_M - 875, 36, 0.09, 4, 12, 1, 12}, {OC_GULF_SHORE_M, 25, 0.08, 5, 11, 1, 3}, {OC_GULF_SHORE_M + 875, 11, 0.07, 6, 5, 1, 2},
+    {OC_GULF_SHORE_M + 2100, 5, 0.08, 6, 2, 1, 4}, {OC_GULF_SHORE_M + 4200, 0, 0.1, 6, 0, 1, 4},
 };
 const int LAST = (int)(sizeof STAGES / sizeof STAGES[0]) - 1;
 const double RISES = 30;                               // s: it comes up out of the sea in

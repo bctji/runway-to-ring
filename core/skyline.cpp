@@ -32,9 +32,9 @@ struct Tower { double x, y, halfW, halfD, top, c, s, out, low = -1e9; };   // ou
 enum { ALWAYS, WHOLE, BROKEN, AFAR };           // when a town stands: always, among the start point's own; the platform's boxes, until the great wave has been over it and after; or always, on ground of its own
 struct Town { double x, y, out, top; int from, to; V3 e, n, u; int when = ALWAYS; double c = 1, s = 0; int afloat = 0; double still = 0, high = 0; };   // e, n, u: the ways its towers are measured along, Earth-fixed; c, s: how a downtown's streets are turned in them; afloat: how many of its last ones are the ship's, which moves; still, high: out and top without it
 
-const int SOLID_MOST = TOWERS_MOST + 80 + 100;
+const int SOLID_MOST = TOWERS_MOST + 80 + 100 + 12;
 Tower towers[SOLID_MOST];
-Town towns[TOWNS + 2 + 4];
+Town towns[TOWNS + 2 + 4 + 1];
 double allTall = 0;                      // m: the highest top of any of them
 int townCount = 0, towerCount = 0;
 double table[TOWERS_MOST * OC_TOWER_FIELDS];
@@ -72,6 +72,28 @@ V3 alongStart(V3 way) { return {dot(way, east), dot(way, north), dot(way, up)}; 
 V3 earthFixed(V3 x, double t) {
     const double th = WE * t, c = std::cos(th), n = std::sin(th);
     return {c * x.x + n * x.y, -n * x.x + c * x.y, x.z};
+}
+
+// What is built on the island (shore.cpp), as a town of its own along the island's ways: from the tower `to` on; the next free one.
+static int shoreTown(int to) {
+    const RigBox* box;
+    const int n = shoreBoxes(&box);
+    V3 along, aside, over;
+    seaWays(&along, &aside, &over);
+    const double sx = std::sin(OC_GULF_SHORE_DEG * D2R), sy = std::cos(OC_GULF_SHORE_DEG * D2R);
+    const auto place = [&](double a, double b) { return seaPlace((OC_GULF_SHORE_M + a) * sx + b * sy, (OC_GULF_SHORE_M + a) * sy - b * sx); };
+    const V3 u = place(0, 0), e = unit(place(1, 0) - place(-1, 0)), left = cross(u, e);
+    Town& town = towns[townCount++];
+    town = {0, 0, 0, 0, to, to, e, left, u, AFAR};
+    for (int i = 0; i < n && to < SOLID_MOST; ++i) {
+        const RigBox& b = box[i];
+        const V3 p = place(b.along, b.aside) * RE;
+        towers[to++] = {dot(p, e), dot(p, left), b.long_ / 2, b.wide / 2, b.top, 1, 0, std::hypot(b.long_, b.wide) / 2, b.low};
+        town.to = to;
+        town.top = std::fmax(town.top, b.top);
+        town.out = std::fmax(town.out, std::hypot(dot(p, e), dot(p, left)) + std::hypot(b.long_, b.wide) / 2);
+    }
+    return to;
 }
 
 void skylineReset(const Site& at) {
@@ -154,6 +176,7 @@ void skylineReset(const Site& at) {
             town.out = std::fmax(town.out, std::hypot(dot(p, e), dot(p, n)) + std::hypot(b.long_, b.wide) / 2);
         }
     }
+    to = shoreTown(to);   // and what is built on the island
     for (int i = 0; i < townCount; ++i) allTall = std::fmax(allTall, towns[i].top);
 }
 
