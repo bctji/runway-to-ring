@@ -163,10 +163,13 @@
       "text": ["Once round the floor, Zero-One, against the spin: that way the faster you go the less you weigh.", "The air is only down low, so stay in it; the yoke you are under is the line."],
       "asks": [
         { "must": 0, "ask": "lap", "times": 1, "under": 250, "line": "Once round, against the spin: = is power, W keeps it low", "thumb": "Once round, against the spin: THR is power, and keep it low", "words": "once round the wheel, under the yokes", "said": "That is once round. The lakes are still rocking." },
+        { "keep": true, "ask": "time", "within": 210, "words": "round before the wheel is", "lost": "Three and a half minutes, and not round. Open it up" },
+        { "keep": true, "ask": "inside", "secs": 3, "words": "inside the wheel", "lost": "Out of the wheel: over the air there is nothing to fly in" },
         { "kept": true, "ask": "time", "within": 100, "words": "round in 1:40" },
         { "may": true, "ask": "lap", "times": 1, "under": 60, "words": "all of it under 60 m, down in the thick air" }
       ],
       "after": [[9, "The lakes first, then the deck. Try not to part anybody's hair."], [40, "You weigh nothing at 221 metres a second. Past that it comes back."]],
+      "left": [[90, "A minute and a half, and you are not half way. It has more than that in it."], [30, "Half a minute. The cows are ahead."]],
       "done": ["Once round. The cows have not noticed.", "Round, and the washing is off every line in the Fields.", "They felt that in the hub. Somebody up there has started a clock."]
     }
   ]
