@@ -196,7 +196,8 @@ export const autoland = {
     this.shown = step(this.shown, flying ? 1 : 0, dt / 1.5);
     this.path.aim(pad);
     const over = phase >= AL_PH.hover && phase <= AL_PH.landed;
-    this.path.update(ctx, { at: al.toGo, shown: this.shown, lines: hand ? 1 - (ctx.quiet || 0) : 0, crew: !hand, near: over ? Math.max(0.4, 1 - smooth(DECK.gate, DECK.hover, al.height)) : 0 });
+    const dark = Boolean(ctx.game && ctx.game.job && ctx.game.job.dark);   // a job flown by the craft's own lights (jobs.json): the instrument is the craft's, and stays; the way drawn in the sky is not, nor its marks for how it was kept
+    this.path.update(ctx, { at: al.toGo, shown: dark ? 0 : this.shown, lines: hand && !dark ? 1 - (ctx.quiet || 0) : 0, crew: !hand, near: over ? Math.max(0.4, 1 - smooth(DECK.gate, DECK.hover, al.height)) : 0 });
     this.solved.update(ctx, { ways: this.ways, al, pad, t: s.t, shown: hand ? 0 : this.shown });
     this.mark(ctx, { F, place, velocity, pad, flying, hand: hand && !aboutTheDeck(s, al) });
     // the instrument, while there is a way down to fly and until its card has been read; but not on a phone whose pilot flies about the deck:
@@ -204,7 +205,7 @@ export const autoland = {
     if ((flying || this.score) && s.crashed === 0 && !(this.touch && aboutTheDeck(s, al))) {
       const w = waysAt(place), fwd = F.toRing(ctx.axes.fwd), right = scale(w.axis, -1), ahead = scale(w.spin, -1);
       this.panel.draw(this.placed.panel, s, al, ctx.core.ringAir, d, {
-        dt, hand, score: this.score && !flying ? this.score : null, flown: this.flown.through, ways: hand ? null : this.ways, heldBy: this.heldBy, t: s.t, air: { top: this.air.top, sigmaAt: (h) => sigmaIn(this.air, h) },
+        dt, hand, score: this.score && !flying && !dark ? this.score : null, flown: this.flown.through, ways: hand ? null : this.ways, heldBy: this.heldBy, t: s.t, air: { top: this.air.top, sigmaAt: (h) => sigmaIn(this.air, h) },
         pitch: Math.asin(Math.max(-1, Math.min(1, dot(fwd, w.up)))), drift: { right: dot(velocity, right), ahead: dot(velocity, ahead) },
         cue: hand ? { right: -(al.fdAcross - d.across), up: al.fdVertical - d.vertical } : null,
         wind: ctx.core.ringAir.wind > 0 ? windSeen(this.wind(ctx, pad, place)) : null,

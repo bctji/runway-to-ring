@@ -470,6 +470,25 @@ export const ART = {
     near.paint();
   },
 
+  // low over the floor on the wings, the band climbing ahead and a yoke across it overhead
+  floor(g, w, h) {
+    sky(g, w, h, [[0, '#02040a'], [1, '#0a1626']]);
+    stars(g, w, h, 43, 60);
+    const shot = new Shot(g, w, h, { eye: [30, 52, 120], at: [0, 210, -1500], fov: 56, sun: [0.3, 0.8, 0.2], dark: [120, 134, 150] });
+    inside(shot, { tones: [[58, 108, 132], [74, 116, 74], [92, 126, 82], [64, 112, 138], [66, 104, 70]], wall: [146, 152, 162], haze: [150, 190, 214], from: -0.03, to: 1.6, seed: 29 });
+    const R = RING.yoke.r1, r = RING.yoke.r0, W = RING.width / 2, at = (th, rho, y) => [y, RING.floor - rho * Math.cos(th), -rho * Math.sin(th)];
+    for (const [k, th] of [[0, 0.16], [1, 0.16 + Math.PI / 3]]) {   // the yokes, a sixth of the way round apart: their undersides, and the face toward the eye
+      const a = th - 0.007, b = th + 0.007, tone = k ? [112, 124, 140] : [70, 78, 92];
+      shot.face([at(a, R, -W), at(a, R, W), at(b, R, W), at(b, R, -W)], tone, { glow: 0.9, bias: 1e7 });
+      shot.face([at(a, R, -W), at(a, R, W), at(a, r, W), at(a, r, -W)], mul(tone, 1.25), { glow: 0.9, bias: 1e7 });
+    }
+    shot.paint();
+    const near = new Shot(g, w, h, { eye: [10, 9, 70], at: [0, 0, 0], fov: 32, shift: [0.1, 0.14], sun: [0.4, 0.8, 0.4], dark: [110, 124, 146] });
+    const put = craft(near, [0, 0, 0], pose(-8, 2, -10));
+    plume(near, put, 15, { strength: 0.7 });
+    near.paint();
+  },
+
   // over the pad, the drive straight down
   hover(g, w, h) {
     sky(g, w, h, [[0, '#010308'], [1, '#04070e']]);
@@ -766,7 +785,7 @@ export function drawHands(g, w, h, hands) {
 }
 
 // Where across each picture the thing it is of stands, 0 to 1: a card narrower than WIDE shows the part round it.
-const FOCUS = { runway: 0.34, streets: 0.5, aerobatics: 0.58, edge: 0.58, orbit: 0.45, port: 0.5, approach: 0.5, hover: 0.5, deck: 0.5, entry: 0.58, final: 0.55, touch: 0.55, band: 0.46, over: 0.52, glide: 0.52, rings: 0.55, gulf: 0.55, range: 0.5 };
+const FOCUS = { runway: 0.34, streets: 0.5, aerobatics: 0.58, edge: 0.58, orbit: 0.45, port: 0.5, approach: 0.5, hover: 0.5, deck: 0.5, entry: 0.58, final: 0.55, touch: 0.55, band: 0.46, over: 0.52, glide: 0.52, rings: 0.55, gulf: 0.55, range: 0.5, floor: 0.5 };
 const WIDE = 15 / 7, WIDER = 2.4;
 
 // Draws a card's picture to fill its canvas, w by h pixels. Tells whether there was one of that name.

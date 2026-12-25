@@ -259,11 +259,11 @@ test('the menu on a phone: every card on the screen\'s width, by a tap, and from
     await until(p, () => document.querySelector('#scenes').classList.contains('shown'));
     const wide = await p.$$eval('#scenes .log *', (all) => all.filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.left < 0 || r.right > innerWidth + 0.5); }).map((e) => `${e.tagName} ${e.className}`));
     assert.deepEqual(wide, [], 'the log past the screen\'s edge');
-    assert.doesNotMatch(await p.$eval('#scenes', (e) => e.innerText), /Backspace|Enter|arrows|Shift|Esc/, 'a keyboard\'s words on a phone');
+    assert.doesNotMatch(await p.$eval('#scenes', (e) => e.innerText), /Backspace|Enter|arrows|(?<!Night )Shift|Esc/, 'a keyboard\'s words on a phone');   // Night Shift is a job's name, and no key
     await p.evaluate(() => window.orbitSketch.command('places'));
     const off = await p.$$eval('#scenes .card', (all) => all.filter((e) => { const r = e.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth + 0.5 || e.scrollWidth > e.clientWidth + 1; }).map((e) => e.dataset.scene));
     assert.deepEqual(off, [], 'cards past the screen\'s edge');
-    assert.doesNotMatch(await p.$eval('#scenes', (e) => e.textContent), /Backspace|Space|Shift|Esc/, 'a keyboard\'s words on a phone');
+    assert.doesNotMatch(await p.$eval('#scenes', (e) => e.textContent), /Backspace|Space|(?<!Night )Shift|Esc/, 'a keyboard\'s words on a phone');
     await p.locator('#scenes [data-scene="deck"]').tap({ timeout: 60000 });
     await until(p, () => !document.body.classList.contains('walking') && window.orbitSketch.core.deck.onDeck > 0.5 && !document.querySelector('#scenes').classList.contains('shown'));
     assert.equal(await shown(p), false);

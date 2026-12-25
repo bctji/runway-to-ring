@@ -67,6 +67,12 @@ const int DECK_PAD = 1;                                         // the middle on
 const double APPROACH_T = 1230, APPROACH_PROP = 3950;
 const int APPROACH_PAD = 1;
 
+// On the wings in the open Ring, low over its floor and against the spin, which is the way a craft is light: at this speed it weighs
+// a fifth of what it does at rest there, and its wing carries that with the nose two and a half degrees up, the drive making up the
+// drag. Under the yoke a quarter of the way round from the deck's middle, spinward of it: the lakes lie ahead, and the deck comes by
+// a quarter of the way on. Enough in the tank for the drive wide open most of the way round.
+const double FLOOR_T = 1230, FLOOR_PROP = 9000, FLOOR_FROM_DECK = 90 * D2R, FLOOR_UP = 45, FLOOR_SPEED = 120, FLOOR_NOSE = 2.45 * D2R, FLOOR_DRIVE = 0.026;
+
 // The entry: the crew's flight home from its first orbit, RETURN pressed at 800 s, as it was at 4,780 s: 13 s before
 // the air begins to glow (OC_RET_GLOW, at 4,793.3 s). Written down from that flight (its burn 127 m/s, 4,166 kg left;
 // from here it lands on 17C), as the craft's place from the runway (the bearing and the way over the ground), its height,
@@ -276,6 +282,23 @@ bool atTheFix() {   // in the open Ring, whichever it was: the walls are set rou
     return autolandAtFix(g, APPROACH_PAD);
 }
 
+void overTheFloor() {   // in the open Ring, whichever it was, as at the fix
+    startAt(FLOOR_T, OC_AUTO_OFF, OC_SAS_HOLD, OC_PH_ORBIT, FLOOR_PROP);
+    g.ringAir.open = OC_WORLD_OPEN;
+    const double th = OC_DECK_ANGLE_DEG * D2R + FLOOR_FROM_DECK, rho = OC_RING_FLOOR_M - FLOOR_UP;
+    const V3 x = ringRef(FLOOR_T), y = ring.axis, z = cross(x, y);
+    const V3 out = x * std::sin(th) + z * std::cos(th), spin = x * std::cos(th) - z * std::sin(th), at = out * rho;
+    const V3 nose = spin * -std::cos(FLOOR_NOSE) - out * std::sin(FLOOR_NOSE);   // against the spin, and a little up, which is toward the axis
+    g.r = ringPos(FLOOR_T) + at;
+    g.v = ringVel(FLOOR_T) + cross(y * RING_SPIN, at) - spin * FLOOR_SPEED;
+    const V3 down = out * std::cos(FLOOR_NOSE) - spin * std::sin(FLOOR_NOSE);
+    g.q = fromAxes(nose, cross(down, nose), down);
+    g.w = irot(g.q, y * (RING_SPIN - FLOOR_SPEED / rho));   // level with a floor that turns under it as it goes
+    g.thr = FLOOR_DRIVE;
+    handsAt(FLOOR_DRIVE, 0, 0);
+    oc_fd(0);   // there is nowhere it should show the way to
+}
+
 void hovering() {   // over the middle pad, on the drive swivelled straight down, in the pilot's deck hold with the lever in its middle
     startAt(HOVER_T, OC_AUTO_OFF, OC_SAS_DECK, OC_PH_ORBIT, HOVER_PROP);
     rideDeck(padAngle(DECK_PAD), OC_DECK_HOVER_M, HOVER_T);
@@ -390,6 +413,7 @@ extern "C" int oc_scene(int scene) {
     case OC_SCENE_RANGE: intoTheRange(); break;
     case OC_SCENE_GULF: overTheGulf(); break;
     case OC_SCENE_STREETS: there = inTheStreet(); break;
+    case OC_SCENE_FLOOR: overTheFloor(); break;
     default: break;   // the runway: as every flight starts
     }
     if (!there) { g = was; hands = handsWere; }   // the crew did not make the climb from this start point: nothing changed

@@ -1,0 +1,105 @@
+// The Ring's two jobs on the built page, in Chromium: Once Round flown through the sound barrier, which the page takes without stopping and with the eye
+// behind the craft; its ending, with the time to the tenth; the lap kept in the browser, and flown again beside the next one as a ghost, with how far ahead of
+// it one is under the line. Night Shift: the Ring in the Earth's shadow, the pads' floods out and the autoland's way not drawn, its instrument there; down
+// on the cross by the hand the tests have (game.test.mjs), and the floods come up. The page's clock is held, as game-page.test.mjs has it. Build first. MIT.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { keyOf } from '../src/game-ghost.js';
+
+const page = new URL('../../build-web/index.html', import.meta.url), require = createRequire(import.meta.url);
+let chromium = null;
+try { ({ chromium } = require('playwright')); } catch { /* not installed here */ }
+const skip = !existsSync(fileURLToPath(page)) ? 'no built page: run tools/build.mjs' : !chromium ? 'Playwright is not installed' : false;
+const ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+const PILOTS = readFileSync(new URL('./player.mjs', import.meta.url), 'utf8').replace(/^export /gm, '');
+
+// A page whose clock is the test's: run(s) is so many seconds of it, never drawn.
+async function open(browser, query) {
+  const c = await browser.newContext({ viewport: { width: 1366, height: 641 } }), p = await c.newPage(), errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  await p.addInitScript(() => {
+    let now = 0, id = 0;
+    const waiting = new Map();
+    performance.now = () => now;
+    window.requestAnimationFrame = (f) => { waiting.set(++id, f); return id; };
+    window.cancelAnimationFrame = (i) => waiting.delete(i);
+    window.run = (secs) => {
+      const o = window.orbitSketch;
+      if (o && !o.held) { o.held = true; o.renderer.render = () => {}; }
+      for (let i = Math.max(1, Math.round(secs * 30)); i > 0; i--) { now += 1000 / 30; const all = [...waiting.values()]; waiting.clear(); for (const f of all) f(now); }
+    };
+  });
+  await p.goto(page.href + query, { timeout: 240000 });
+  for (let i = 0; i < 600 && !(await p.evaluate(() => { window.run(0.03); return Boolean(window.orbitSketch); })); i++) await new Promise((r) => setTimeout(r, 50));
+  const run = (secs) => p.evaluate((s) => window.run(s), secs);
+  // a pilot on the page's own hands: the body of a function of the page (o), the hands (h) and its notes (m), asked ten times a second of the flight's own time
+  const seat = (flies) => p.evaluate(([pilots, body]) => {
+    const o = window.orbitSketch, input = o.ctx.input, real = input.poll.bind(input), m = {}, hand = new Function('o', 'h', 'm', `${pilots}\n${body}`), held = { ...input.hands };
+    let last = -1;
+    input.poll = (dt) => {
+      const k = real(dt);
+      if (document.body.classList.contains('ended')) return k;
+      if (Math.abs(o.core.s.t - last) > 0.0999) { last = o.core.s.t; hand(o, held, m); }
+      Object.assign(input.hands, held);
+      return k;
+    };
+  }, [PILOTS, flies]);
+  const ended = async (most) => { for (let t = 0; t < most; t += 2) { if (await p.evaluate(() => document.querySelector('#ending').classList.contains('shown'))) return true; await run(2); } return false; };
+  return { p, errors, run, seat, ended, text: (sel) => p.$eval(sel, (e) => e.innerText), see: (f, a) => p.evaluate(f, a) };
+}
+
+test('Once Round on the page: through the sound barrier with the eye behind the craft; the time to the tenth; the lap kept, and flown again beside the next', { skip, timeout: 900000 }, async () => {
+  const browser = await chromium.launch({ args: ARGS });
+  try {
+    const { p, errors, run, seat, ended, text, see } = await open(browser, '?q=low&job=once-round');
+    assert.equal(await see(() => window.localStorage.getItem('runway-to-ring.ghost.once-round')), null);
+    await seat('floorHand(o.core.deck, o.core.ringAir, h, m, { high: 35, speed: window.lapSpeed || 400, fine: true }); window.fastest = Math.max(window.fastest || 0, o.core.s.mach); window.flank = window.flank || Boolean(o.ctx.boom.eye);');
+    await run(8);
+    assert.match(await text('#statusline'), /^Once round, against the spin.* · \d\d\.\d km to go$/);
+    assert.match(await text('#hint'), /^\d+ m over the floor · \d+ m\/s/);
+    assert.equal(await see(() => window.orbitSketch.ctx.near.getObjectByName('ghost').visible), false, 'a ghost, and no lap flown yet');
+    assert.ok(await ended(140), 'the lap is not over');
+    const fast = await see(() => ({ mach: window.fastest, flank: window.flank }));
+    assert.ok(fast.mach > 1.05 && fast.flank === false, `Mach ${fast.mach} at the most; the eye taken to the craft's flank: ${fast.flank}`);
+    assert.match(await text('#ending h2'), /^Done beautifully, in 1:2\d$/);
+    assert.match(await text('#ending .nerve'), /^Time\s+1:2\d\.\d/);
+    assert.match(await text('#ending ul'), /Once round the wheel, under the yokes\s+✓\s+Round in 1:40\s+1:2\d\s+✓\s+All of it under 60 m/);
+    const kept = JSON.parse(await see((k) => window.localStorage.getItem(k), keyOf('once-round')));
+    assert.ok(kept.n > 160 && kept.n < 185 && kept.v.length === 7 * kept.n && JSON.stringify(kept).length < 9000, `${kept.n} marks, ${JSON.stringify(kept).length} characters`);
+    // again, a little slower: the ghost is in the picture ahead, and under the line it says how far behind it one is
+    await see(() => { window.lapSpeed = 370; });
+    await p.keyboard.press('Enter');
+    await run(30);
+    const ghost = await see(() => { const o = window.orbitSketch, g = o.ctx.near.getObjectByName('ghost'), at = o.ctx.rel(o.ctx.P), a = o.ctx.axes.fwd; return { seen: g.visible, far: Math.hypot(g.position.x - at[0], g.position.y - at[1], g.position.z - at[2]), ahead: (g.position.x - at[0]) * a[0] + (g.position.z - at[2]) * -a[1] + (g.position.y - at[1]) * a[2] }; });
+    assert.ok(ghost.seen && ghost.far > 30 && ghost.far < 2500 && ghost.ahead > 0.9 * ghost.far, JSON.stringify(ghost));
+    assert.match(await text('#hint'), /^\d+ m over the floor · \d+ m\/s · \d+\.\d s behind your best$/);
+    assert.ok(await ended(140));
+    assert.match(await text('#ending .nerve'), /^Time\s+1:\d\d\.\d\s+best 1:2\d\.\d/);
+    assert.equal(JSON.parse(await see((k) => window.localStorage.getItem(k), keyOf('once-round'))).n, kept.n, 'a slower lap took the place of the best one');
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
+test('Night Shift on the page: the Ring in the Earth\'s shadow, the floods out, the instrument and not the way; down on the cross, and the floods come up', { skip, timeout: 900000 }, async () => {
+  const browser = await chromium.launch({ args: ARGS });
+  try {
+    const { errors, run, seat, ended, text, see } = await open(browser, '?q=low&job=night-shift');
+    const floods = () => see(() => window.orbitSketch.ring.deck.deck.uPad.value.toArray());
+    await seat('holdHand(o.core.deck, h);');
+    await run(12);
+    const dark = await see(() => { const o = window.orbitSketch, s = o.core.s, sun = [s.sunE, s.sunN, s.sunU], r = [s.ringE, s.ringN, s.ringU + 6371000], along = r[0] * sun[0] + r[1] * sun[1] + r[2] * sun[2]; return { auto: s.auto, sas: s.sas, behind: -along, off: Math.sqrt(r[0] ** 2 + r[1] ** 2 + r[2] ** 2 - along * along), way: o.ctx.autoland.path.group.visible, panel: getComputedStyle(document.getElementById('autoland-panel')).display }; });
+    assert.ok(dark.auto === 0 && dark.sas === 5, 'not in the pilot\'s deck hold');
+    assert.ok(dark.behind > 6e6 && dark.off < 3e6, `the Ring ${dark.behind} m behind the Earth from the Sun, ${dark.off} m off the shadow's middle line`);
+    assert.ok(dark.way === false && dark.panel !== 'none', `the way drawn: ${dark.way}; the instrument: ${dark.panel}`);
+    assert.ok((await floods()).every((v) => v < 0.02), `the floods at ${await floods()}`);
+    assert.match(await text('#statusline'), /^Down on a pad/);
+    assert.ok(await ended(160), 'not down');
+    assert.match(await text('#ending h2'), /^Done well, in 1:3\d$/);
+    assert.match(await text('#ending ul'), /Down on a pad, in the dark\s+0\.\d m off its middle\s+✓\s+On pad 2's cross, within three metres/);
+    assert.ok((await floods())[1] > 0.8, `down, and the floods at ${await floods()}`);
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});

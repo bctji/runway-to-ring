@@ -34,3 +34,8 @@ export function startOf(search) {
   const q = new URLSearchParams(search);
   return Number(q.get('at')) > 0 || q.has('walk') ? null : 'runway';
 }
+
+// A job's own hour, by its name (jobs.json), where it wants another than its start point's; null for the rest. Night Shift: the Ring in the middle of the
+// Earth's shadow, ten minutes and more from either edge of it, over the Atlantic's night.
+export const JOB_HOURS = { 'night-shift': '2026-11-12T02:15Z' };
+export const jobHour = (id) => (Object.hasOwn(JOB_HOURS, id) ? parseDate(JOB_HOURS[id]) : null);

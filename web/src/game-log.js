@@ -3,23 +3,29 @@
 // happened in a sentence, the marks, and the best of it seen again behind, with one key for again. Backspace is again at any moment, and nothing
 // stands between two tries. ?job=<id> in the address begins one. MIT.
 
-import { AUTO } from './core.js';
+import { AUTO, RING } from './core.js';
 import { fd } from './fd-view.js';
 import { RE, add, dot, length, scale, siteAxes, sub } from './frames.js';
 import { game } from './game-view.js';
 import { NerveNews, points } from './game-nerve.js';
-import { JOB, JOBS, JOB_OUT, JOB_ROWS_OUT, MARKS, RADIO, nerveOf, beginJob, clock, gotWords, jobOf, keepDone, lineOf, loadLog, peopleOf, saidOf } from './game-jobs.js';
+import { JOB, JOBS, JOB_OUT, JOB_ROWS_OUT, MARKS, RADIO, aheadWords, nerveOf, beginJob, clock, gotWords, jobOf, keepDone, lapClock, lineOf, loadLog, peopleOf, saidOf } from './game-jobs.js';
+import { Lap, ahead, keepGhost, loadGhost, poseOf } from './game-ghost.js';
+import { GhostView } from './game-ghost-view.js';
 import { Gates } from './game-gates.js';
 import { SkyMark } from './game-mark.js';
 import { capsOf } from './game-log-page.js';
 import { ladderEye } from './game-people.js';
 import { Radio } from './game-radio.js';
-import { WAVE_EYE, aside, joined, ownShots, reelCamera, reelOf, scratchFor, setUp, waveEyeOf } from './game-reel.js';
+import { EARTH, WAVE_EYE, aside, joined, ownShots, reelCamera, reelOf, scratchFor, setUp, waveEyeOf } from './game-reel.js';
 import { handsStatus } from './hands-hud.js';
+import { jobHour } from './hours.js';
 import { HOVER, hoverStatus } from './hover-hud.js';
 import { coach } from './hud.js';
 import { lastTouch } from './replay.js';
 import { ret } from './return-view.js';
+import { sky } from './sky.js';
+import { floorOf, inBand } from './ring-fly.js';
+import { deckView } from './ring-deck-view.js';
 import { scenes } from './scenes.js';
 import { SCENE } from './scenes-cards.js';
 import { LEVEL, TO_SHORE, toSite } from './sea-level.js';
@@ -38,6 +44,7 @@ const CSS = `
   #radio.shown { opacity: 1; } #radio b { font: 600 11.5px/1.4 var(--mono); letter-spacing: 0.1em; color: var(--target); }
   @media (max-width: 1040px) { #radio { bottom: 128px; max-width: calc(100vw - 60px); } }
   @media (pointer: coarse) { #radio { bottom: auto; top: calc(var(--edge-t, 10px) + 86px); max-width: calc(100vw - 40px); font-size: 14.5px; } }
+  body.naming #autoland-panel { opacity: 0; } body.approach #radio { bottom: 214px; }
   body.naming #readouts { opacity: 0; } body.naming #say { visibility: hidden; } body.job-here #target { display: none !important; }
   #ending { position: fixed; inset: 0; z-index: 6; display: none; pointer-events: auto; color: #fff; }
   #ending.shown { display: block; }
@@ -64,6 +71,16 @@ const CSS = `
   @media (max-height: 520px) { #job h2 { font-size: 34px; } #ending h2 { font-size: 24px; margin: 2px 0 8px; } #ending .marks, #ending ul, #ending .nerve { margin-bottom: 9px; } #ending ul { font-size: 12.5px; gap: 2px; } #ending .nerve b { font-size: 19px; } }
 `;
 const BEHIND = { far: 60, cos: 0.34 };   // m, and the cosine of 70 degrees from straight behind: farther off than that and more behind than that, the line says to turn round
+// Inside the Ring up is the way to its axis and the ground is its floor, for the cameras of what is seen again (game-reel.js).
+// And an eye that stands still there stands on the floor, which goes round: kept as how far round the wheel it is, how far from its middle and how high
+// (game-ghost.js has the way back from those), by the deck's readouts of that moment. deck: where they are read now, which is the tape's while the reel runs.
+const ringFrame = (deck) => ({
+  up: (p, s) => floorOf(s, p).up, over: (p, s) => floorOf(s, p).h, level: false,
+  hold: (eye, was) => { const f = floorOf(was.s, eye), P = [was.s.siteE, was.s.siteN, was.s.siteU]; return [was.deck.sectorS + RING.floor * angleRound(floorOf(was.s, P), f), f.c, f.h, 0, 0, 0]; },
+  place: (held, P, s) => poseOf(held, floorOf(s, P), deck().sectorS, P).at,
+});
+// The angle about the wheel's axis from one place over its floor to another, spinward positive.
+const angleRound = (a, b) => Math.atan2(-(b.up[0] * a.spin[0] + b.up[1] * a.spin[1] + b.up[2] * a.spin[2]), b.up[0] * a.up[0] + b.up[1] * a.up[1] + b.up[2] * a.up[2]);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const eased = (u) => u * u * (3 - 2 * u);
 
@@ -110,6 +127,7 @@ export const log = {
     if (!job || !scenes.go(ctx, SCENE[job.scene], { fresh })) return;
     this.job = ctx.game.job = job;
     const { core, input, state } = ctx;
+    if (jobHour(job.id) !== null && !sky.fixed) sky.date(core, jobHour(job.id));   // its own hour, where its start point's is another (hours.js); a date in the address holds for all
     if (Math.round(core.s.auto) !== AUTO.off) core.auto(AUTO.off);   // the runway's start has a crew on it
     Object.assign(input.hands, job.ready || {});
     game.ask(ctx);
@@ -121,6 +139,8 @@ export const log = {
     this.gates = new Gates(ctx, job);
     this.people = peopleOf(job);
     this.boards = Boolean(this.people) || job.asks.some((q) => q.ask === 'aboard');   // somebody comes aboard in it
+    // the best lap there has been, to fly beside; and this one, kept as it is flown, in case it is a better
+    this.ghost = job.ghost ? { best: loadGhost(() => window.localStorage, job.id), lap: new Lap(), view: new GhostView(ctx), row: job.asks.findIndex((q) => q.must !== undefined && q.ask === 'lap'), ahead: null } : null;
     this.early = null;
     this.coming = this.near = this.out = 0;
     this.low = null;
@@ -145,7 +165,9 @@ export const log = {
   end() {
     this.stopReel();
     if (this.gates) this.gates.dispose(this.ctx);
-    this.gates = this.people = null;
+    if (this.ghost) this.ghost.view.dispose(this.ctx);
+    this.gates = this.people = this.ghost = null;
+    deckView.out = false;
     this.job = this.result = this.ctx.game.job = null;
     this.shown = false;
     this.ending.classList.remove('shown');
@@ -183,6 +205,8 @@ export const log = {
     if (!line) return null;
     // under it: the wing letting go before anything; how to fly it, on the wheels; what one may, for a while after the card and once all is done; and then the hands
     const extras = this.job.asks.filter((q, i) => (q.may || q.kept) && !(this.j.settled > 0 && this.rows[`stands${i}`] !== 0)).map((q) => q.words).join(' · ');
+    // round the Ring's floor, what the lap is flown by is under the line all the way: the height, which is the air there is, the speed, and the ghost
+    if (this.ghost) { const d = ctx.core.deck; return { line, hint: [`${d.height.toFixed(0)} m over the floor`, `${Math.hypot(d.along, d.across).toFixed(0)} m/s`, this.j.t < EXTRAS_S ? extras : aheadWords(this.ghost.ahead)].filter(Boolean).join(' · ') }; }
     const goes = held || (own && /WING/.test(own.line)) ? own.hint : '', wheels = ctx.s.onGround > 0.5 || ctx.s.gear > 0.5;
     return { line, hint: goes || (wheels && coach(ctx.s, hands, this.touch)) || (this.j.t < EXTRAS_S || this.j.settled > 0 ? extras : '') || (own && own.hint) || extras };
   },
@@ -204,6 +228,8 @@ export const log = {
     const naming = ctx.now < this.named + this.naming * 1000;
     if (!naming && this.card.classList.contains('shown')) { this.card.classList.remove('shown'); document.body.classList.remove('naming'); }
     if (this.boards) this.crowd(ctx);
+    if (this.ghost) this.haunt(ctx);
+    deckView.out = Boolean(this.job.dark) && !this.result && !(this.j.settled > 0);   // the floods are out until the craft is down: then somebody finds the switch
     if (this.reel) { this.lens(ctx); return; }   // after those that set the page's own
     const j = this.j, now = Math.round(j.now), next = Math.round(j.next);
     for (const e of this.news.look(ctx.core.nerve, ctx.core.nerveCalls)) if (e.act) this.acts.push(e);
@@ -214,14 +240,26 @@ export const log = {
     const q = !this.result && next > 0 ? this.job.asks[next - 1] : null;
     this.gates.update(ctx, this.result ? 0 : next, this.job.asks.map((_, i) => Math.round(this.rows[`stands${i}`])));
     if (q && (q.at || q.e !== undefined) && !(this.coming > 0)) this.mark.show(ctx, q.at || [q.e, q.n, q.u], q.mark || '');
+    else if (q && q.ask === 'pad' && q.mark && ctx.P && ctx.core.deck.onDeck < 0.5) this.mark.show(ctx, poseOf([((q.pad >= 0 ? q.pad : 1) - 1) * RING.deck.padSpacing, 0, 0, 0, 0, 0], floorOf(ctx.s, ctx.P), ctx.core.deck.sectorS, ctx.P).at, q.mark);   // a pad goes round with the floor: where it is now (any pad asked: the middle one)
     else this.mark.hide();
     if (!this.result && (now === JOB.done || now === JOB.lost)) {
       const better = now === JOB.done ? keepDone(this.done, this.job.id, { mark: Math.round(j.mark), t: j.t, nerve: j.banked }, () => window.localStorage) : null;
       const stands = this.job.asks.map((_, i) => ({ stands: Math.round(this.rows[`stands${i}`]), got: this.rows[`got${i}`] }));
       this.result = { j: { ...j }, better, stands, ret: { ...ctx.core.ret } };
+      if (this.ghost && better && (better.t || !this.ghost.best)) keepGhost(() => window.localStorage, this.job.id, this.ghost.lap);   // the lap to beat next time
       if (better && ctx.sound && ctx.sound.cue) ctx.sound.cue('chime');
     }
     if (this.result && !this.shown && (ctx.s.t >= this.result.j.overT + SETTLE || ctx.s.crashed > 0)) this.show(ctx);
+  },
+
+  // The best lap flown again beside this one, while this one is kept: where it was so long after its start, on the floor as it is under the craft now; and
+  // how far ahead of it the craft is. Nothing of it while the reel runs, which shows the lap that was flown.
+  haunt(ctx) {
+    const g = this.ghost, core = ctx.core, on = !this.result && !this.reel && Math.round(this.j.now) === JOB.on, rounds = this.rows[`got${g.row}`];
+    if (on) g.lap.mark(this.j.t, core.deck, core.ringAir, rounds);
+    const f = on && g.best && ctx.P ? floorOf(ctx.s, ctx.P) : null, was = f && inBand(f) ? g.best.at(this.j.t) : null;
+    g.view.update(ctx, was ? poseOf(was, f, core.deck.sectorS, ctx.P) : null);
+    g.ahead = on && g.best ? ahead(g.best, this.j.t, rounds) : null;
   },
 
   // Who waits for the craft, and comes aboard while it stands: the job's own people, or the platform's nine, who are the sea's (rig-crew.js). It is all the core's readouts,
@@ -253,7 +291,7 @@ export const log = {
       const u = this.still ? Number(this.near > 0.5) : eased(this.near), to = ladderEye(this.job.eye, this.coming, { ...at, ladder: LADDER.foot }), mix = (a, b) => a.map((x, i) => x + (b[i] - x) * u);
       return { ...base, eye: mix(base.eye, to.eye), target: mix(base.target, to.target), up: mix(base.up, to.up) };
     }
-    const seen = r.shots[r.i].cam === 'people' ? { ...ladderEye(this.job.eye, this.coming, { ...at, ladder: LADDER.foot }), fov: 50 } : reelCamera(r.shots[r.i], r.set, ctx.core.s, r.t), c = window.innerWidth > 900 ? aside(seen, ctx.camera.aspect) : seen;
+    const seen = r.shots[r.i].cam === 'people' ? { ...ladderEye(this.job.eye, this.coming, { ...at, ladder: LADDER.foot }), fov: 50 } : reelCamera(r.shots[r.i], r.set, ctx.core.s, r.t, r.frame), c = window.innerWidth > 900 ? aside(seen, ctx.camera.aspect) : seen;
     r.fov = c.fov;
     this.lens(ctx);
     return { eye: c.eye, target: c.target, up: c.up };
@@ -282,8 +320,10 @@ export const log = {
       b.addEventListener('click', (e) => { e.stopPropagation(); ctx.input.commands.push(cmd); });
       return b;
     };
-    const nerve = j.banked > 0 || (best && best.nerve > 0) ? [el('div', { className: 'nerve' }, el('span', {}, 'Nerve', el('b', { textContent: points(j.banked) }), better && better.nerve && !better.first ? el('u', { textContent: 'your most' }) : best ? `most ${points(best.nerve)}` : ''),
-      ...(lost ? [] : [el('span', {}, 'Time', el('b', { textContent: clock(j.t) }), better && better.t && !better.first ? el('u', { textContent: 'your best' }) : best ? `best ${clock(best.t)}` : '')]))] : [];
+    // nerve, where some was earned; and the time beside it, or by itself, to the tenth, where the job is against the clock and one's own ghost
+    const earned = j.banked > 0 || (best && best.nerve > 0), time = job.ghost ? lapClock : clock;
+    const nerve = earned || (job.ghost && !lost) ? [el('div', { className: 'nerve' }, ...(earned ? [el('span', {}, 'Nerve', el('b', { textContent: points(j.banked) }), better && better.nerve && !better.first ? el('u', { textContent: 'your most' }) : best ? `most ${points(best.nerve)}` : '')] : []),
+      ...(lost ? [] : [el('span', {}, 'Time', el('b', { textContent: time(j.t) }), better && better.t && !better.first ? el('u', { textContent: 'your best' }) : best ? `best ${time(best.t)}` : '')]))] : [];
     const marks = el('div', { className: 'marks' }, ...[1, 2, 3].map((k) => el('i', { className: !lost && mark >= k ? 'on' : '' })));
     marks.setAttribute('role', 'img');
     const last = Radio.last(job, RADIO, { done: !lost, mark, why: Math.round(j.why) });
@@ -315,10 +355,13 @@ export const log = {
     if (!clip || clip.to - clip.from < 2) { this.reel = null; this.warp = state.warp; state.warp = 0; this.held = true; return; }
     const touch = this.job.asks.some((q) => ['land', 'pad', 'dock'].includes(q.ask)) ? lastTouch(core) : null, scratch = this.scratch = scratchFor(clip);
     const own = ownShots(clip, Math.min(over, clip.to), scratch, { boards: this.boards && this.job.eye ? (was) => (this.people ? was.jobRows[`got${this.job.people.ask}`] : was.rig.coming) : null, way: this.job.wave && done ? toSite(add(scale(LEVEL.east, TO_SHORE[0]), scale(LEVEL.north, TO_SHORE[1])), siteAxes(ctx.START.lat, ctx.START.lon)) : null });
-    const shots = [...own, ...(own.length > 1 ? [] : reelOf(late, this.acts, Math.min(over, clip.to), touch && touch.t > over - this.result.j.t ? touch : null))];
+    // a lap has no acts to see again: its last seconds, by each of the cameras in turn, the line last
+    const acts = this.ghost && !this.acts.length ? [11, 6, 1].map((before) => ({ t: over - before, worth: 1 })) : this.acts;
+    const shots = [...own, ...(own.length > 1 ? [] : reelOf(late, acts, Math.min(over, clip.to), touch && touch.t > over - this.result.j.t ? touch : null))];
     if (!shots.length) return;
     const was = { state: { warp: state.warp, view: state.view, heading: state.heading, flier: state.flier }, hands: { ...ctx.input.hands }, look: { ...ctx.input.look } };
-    this.reel = { clip, shots, i: 0, t: shots[0].from, was, set: setUp(shots[0], clip, this.scratch) };
+    const f = ctx.P && ctx.core.ringAir && ctx.core.ringAir.open > 0.5 ? floorOf(core.s, ctx.P) : null, frame = f && inBand(f) ? ringFrame(() => core.deck) : EARTH;   // where it ended
+    this.reel = { clip, shots, i: 0, t: shots[0].from, was, frame, set: setUp(shots[0], clip, this.scratch, frame) };
     core.read = () => clip.at(this.reel.t, core).s;
     core.read();
     state.view = ctx.VIEWS.indexOf('from the Ring');   // the one view no other part moves the eye in; the eye is the shot's (pose)
@@ -348,7 +391,7 @@ export const log = {
     if (r.t >= shot.to) {
       r.i = (r.i + 1) % r.shots.length;
       r.t = r.shots[r.i].from;
-      r.set = setUp(r.shots[r.i], r.clip, this.scratch);
+      r.set = setUp(r.shots[r.i], r.clip, this.scratch, r.frame);
       ctx.state.cut = true;
       game.news.reset();
     }

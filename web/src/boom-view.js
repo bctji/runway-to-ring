@@ -217,7 +217,7 @@ export const boom = {
     const at = `${look.az.toFixed(3)} ${look.el.toFixed(3)} ${look.dist.toFixed(1)}`;
     if (!e) {
       // from Mach 0.95 up, the first time; and not where a pilot is close to the ground or turning hard
-      const wanted = b.crossings === 0 && b.mach > 0.95 && b.mach < 1 && this.rate > 1e-3 && s.onGround < 0.5 && s.crashed < 0.5 && !this.letGo;
+      const wanted = b.crossings === 0 && b.mach > 0.95 && b.mach < 1 && this.rate > 1e-3 && s.onGround < 0.5 && s.crashed < 0.5 && !this.letGo && s.alt < 1e5;   // and in the Earth's sky: in the open Ring's air the craft is thirty metres over a floor, and by hand
       if (!wanted || Math.abs(s.roll) > 45 || s.alt + 4 * Math.min(0, s.vs) < 60 || this.refused === at) return null;
       const { r } = across(this.airway(s, axes), up), sun = [s.sunE, s.sunN, s.sunU];
       this.eye = { from: t, side: dot(sun, r) > 0 ? -1 : 1, at, go: null };   // on the side away from the Sun: the vapour glows
@@ -545,6 +545,7 @@ export const boom = {
     // and a craft that slows gently is seconds getting there: what stood on it lets go then.
     const upward = b.crossUp > 0.5, first = upward && b.crossings === 1, when = upward ? b.crossT : s.t, at = this.flown.at(when) || this.flown.newest;
     if (s.t - when > 1.5 || this.step > 1.5 || ctx.state.skipping) return;   // gone by in a skip, or at a hundredfold: no show for it
+    if (!at) return;   // through Mach 1 in the open Ring's air, 500 km up: none of that way is kept (above), and the show is the Earth's sky's
     // A passage is one that comes from under Mach 1: a craft that hangs on it, a thousandth over and a thousandth under, does not
     // boom each time. The whole of it for a hundredth under, and for one that comes some seconds after the last.
     const dip = 1 - this.least, k = (dip > 0.010 ? 1 : 0.45 * smooth(0.001, 0.010, dip)) * (when - this.lastFull < 2 ? 0.4 : 1), air = airOf(b.crossQbar, heightOver(at.P));
