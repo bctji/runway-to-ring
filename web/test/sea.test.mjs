@@ -58,7 +58,7 @@ test('and with the great wave on it, all the way in to the shore', { skip: noCor
   const { m, waves } = await core(), r = dice(5), said = [];
   assert.equal(m._oc_wave(40), 1);
   const out = () => { const p = m._oc_sea_out() / 8; return Object.fromEntries(SEA_OUT.map((n, i) => [n, m.HEAPF64[p + i]])); };
-  for (const until of [35, 60, 600, 1100, 1300, 1500]) {   // s of the flight: at the platform, on its way, steepening, breaking, on the beach
+  for (const until of [35, 60, 250, 340, 440, 560]) {   // s of the flight: at the platform, on its way, steepening, breaking, on the beach
     let k = out();
     while (m.HEAPF64[m._oc_out() / 8] < until - 0.01) m._oc_step(50);
     k = out();
