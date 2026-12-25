@@ -24,6 +24,13 @@ struct Start {
 };
 inline Command command(const Start& s) { return command(Call::Start, s.lat, s.lon, s.hdg, s.epoch, s.world); }
 
+// A flight begun anywhere, for a guest on a host's Earth (orbit_scene.h, oc_begin): degrees, m over the sea, m/s, kg. With no speed
+// it stands on the host's ground there.
+struct Place {
+    double lat = 46.5, lon = 8.0, hdg = 40, height = 5000, speed = 220, prop = 15000;
+};
+inline Command command(const Place& p) { return command(Call::Begin, p.lat, p.lon, p.hdg, p.height, p.speed, p.prop); }
+
 // The pilot's hands, as oc_controls takes them.
 struct Hands {
     double pitch = 0, roll = 0, yaw = 0, throttle = 0, tx = 0, ty = 0, tz = 0, gear = 1, brake = 1;

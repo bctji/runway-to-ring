@@ -8,7 +8,10 @@
 #include "Components/InputComponent.h"
 #include "DrawDebugHelpers.h"
 #include "Engine/Canvas.h"
+#include "CollisionQueryParams.h"
+#include "Engine/Console.h"
 #include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "EnhancedInputComponent.h"
@@ -33,6 +36,8 @@
 #include "Misc/Paths.h"
 #include "Mock.h"
 #include "UObject/ConstructorHelpers.h"
+#include "UObject/UObjectGlobals.h"
+#include "Widgets/SWidget.h"
 
 #include <cstdarg>
 #include <cstdio>
@@ -121,6 +126,22 @@ UObject* MockAsset(const TCHAR* Path)
 bool Mock::bNoAssets = false;
 
 UEngine* GEngine = nullptr;
+bool GIsEditor = false;
+std::vector<const void*>& Mock::Gone() { static std::vector<const void*> G; return G; }
+bool MockIsGone(const void* Object) { return std::find(Mock::Gone().begin(), Mock::Gone().end(), Object) != Mock::Gone().end(); }
+bool Mock::bPainted = false;
+UObject* MockLoad(const TCHAR* Path)
+{
+	if (std::wcsncmp(Path, L"/Spaceplane/", 12) == 0 && !Mock::bPainted) return nullptr;   // until the editor's script has made them
+	return MockAsset(Path);
+}
+bool UWorld::LineTraceSingleByObjectType(FHitResult& OutHit, const FVector& Start, const FVector& End, const FCollisionObjectQueryParams& ObjectQueryParams, const FCollisionQueryParams& Params) const
+{
+	(void)ObjectQueryParams; (void)Params;
+	check(!Start.ContainsNaN() && !End.ContainsNaN());
+	++MockTraces;
+	return MockGround && MockGround(Start, End, &OutHit.ImpactPoint);
+}
 
 AActor* UActorComponent::GetOwner() const { return Cast<AActor>(GetOuter()); }
 void UActorComponent::RegisterComponent()
@@ -239,6 +260,15 @@ FVector AHUD::Project(FVector Location, bool bClampToZeroPlane) const
 	return FVector(Half + Scale * V.Y / Depth, 0.5 * Canvas->ClipY - Scale * V.Z / Depth, V.X > 0 ? V.X : bClampToZeroPlane ? 0 : V.X);
 }
 
+const EVisibility EVisibility::Visible{0}, EVisibility::HitTestInvisible{1};
+void UGameViewportClient::AddViewportWidgetContent(TSharedRef<class SWidget> ViewportContent, const int32 ZOrder) { (void)ZOrder; MockOver.push_back(ViewportContent.MockGet()); }
+void UGameViewportClient::RemoveViewportWidgetContent(TSharedRef<class SWidget> ViewportContent)
+{
+	const auto At = std::find(MockOver.begin(), MockOver.end(), ViewportContent.MockGet());
+	check(At != MockOver.end());
+	MockOver.erase(At);
+}
+
 // ---- console, files, threads ----
 
 std::map<std::wstring, std::function<void(double)>>& MockConsole() { static std::map<std::wstring, std::function<void(double)>> M; return M; }
@@ -316,7 +346,7 @@ FRunnableThread::~FRunnableThread() { check(!Thread.joinable()); }
 
 FString IPlugin::GetBaseDir() const { return FString(FMockUTF8ToTCHAR(Mock::PluginDir.c_str()).S); }
 IPluginManager& IPluginManager::Get() { static IPluginManager M; return M; }
-TSharedPtr<IPlugin> IPluginManager::FindPlugin(const TCHAR* Name) { return std::wcscmp(Name, L"RunwayToRing") == 0 ? TSharedPtr<IPlugin>(std::make_shared<IPlugin>()) : TSharedPtr<IPlugin>(); }
+TSharedPtr<IPlugin> IPluginManager::FindPlugin(const TCHAR* Name) { return std::wcscmp(Name, L"RunwayToRing") == 0 || std::wcscmp(Name, L"Spaceplane") == 0 ? TSharedPtr<IPlugin>(std::make_shared<IPlugin>()) : TSharedPtr<IPlugin>(); }
 
 std::vector<FAutomationTestBase*>& FAutomationTestBase::All() { static std::vector<FAutomationTestBase*> A; return A; }
 FAutomationTestBase::FAutomationTestBase(const char* InName, EAutomationTestFlags InFlags) : Name(InName), Flags(InFlags) { All().push_back(this); }
@@ -380,7 +410,7 @@ void FMockPlay::Frame(float DeltaTime)
 	Canvas->Lines = 0;
 	if (bSubsystemsFirst && Ticked) Ticked->Tick(DeltaTime);
 	if (bControllerTicks) Player->PlayerTick(DeltaTime);
-	for (AActor* Each : World->Actors) if (Each->PrimaryActorTick.bCanEverTick) Each->Tick(DeltaTime);
+	for (AActor* Each : World->Actors) if (Each->MockTicks()) Each->Tick(DeltaTime);
 	if (!bSubsystemsFirst && Ticked) Ticked->Tick(DeltaTime);
 	Hud->MockDrawOn(Canvas);
 }
