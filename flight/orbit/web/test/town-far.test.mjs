@@ -22,10 +22,10 @@ function short(km, alt) {
   const K = 111195, c = Math.cos(32.85 * Math.PI / 180), dx = 21160 - 0.8171 * km * 1000, dy = -14922 + 0.5765 * km * 1000;
   return [32.91569901 + dy / K, -97.02600098 + dx / (K * c), alt, 125.19, 0];
 }
-async function open(browser, q, place, look) {
+async function open(browser, q, place, look, date = DAWN) {
   const p = await browser.newPage({ viewport: { width: W, height: H } }), errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
-  await p.goto(`${page.href}?q=${q}&res=fixed&date=${DAWN}&at=1`, { timeout: 240000 });
+  await p.goto(`${page.href}?q=${q}&res=fixed&date=${date}&at=1`, { timeout: 240000 });
   await p.waitForFunction(() => window.orbitSketch, null, { timeout: 240000 });
   await p.evaluate(`(${INIT})(${JSON.stringify({ place, look })})`);
   return { p, errors };
@@ -95,5 +95,27 @@ test('the houses under the eye 5 km short of Dallas are under it at 3 km, at 2 k
       assert.ok(count > 0.03 * W * H, `${km} km short of Dallas houses and trees cover ${count} pixels`);
       await p.close();
     }
+  } finally { await browser.close(); }
+});
+
+// At the low tier no streets are drawn over the downtown: what is seen between the towers is the country's own painting, and
+// that has the town's plan in it (earth-country.js, downtown()): streets a block apart, dark between lighter courts.
+test('low: under Dallas\'s towers the ground is streets and blocks, not fields', { skip: why, timeout: 900000 }, async () => {
+  const browser = await chromium.launch({ args: ARGS });
+  try {
+    const { p } = await open(browser, 'low', short(0.2, 420), [0, 1.25, 60], '2026-11-12T19:00Z');
+    await p.evaluate("window.orbitSketch.earth.night.near.traverse((m) => { if (/^towers /.test(m.name)) m.visible = false; })");
+    await frames(p, 10);
+    // a strip of the ground left of the craft, with the painter's downtown and with it taken away (its reach set to a metre, the
+    // maps drawn again): most of the strip is another colour, so what is seen there is the plan
+    const withIt = await picture(p);
+    await p.evaluate("(() => { const c = window.orbitSketch.earth.country; for (const v of c.ground.material.uniforms.uCore.value) v.z = 1; c.drawn.fill(null); })()");
+    await frames(p, 14);
+    const without = await picture(p);
+    let n = 0, other = 0;
+    for (let y = 60; y < 300; y++) for (let x = 20; x < 240; x++) { const i = 4 * (y * W + x); n++; if (Math.abs(withIt[i] - without[i]) + Math.abs(withIt[i + 1] - without[i + 1]) + Math.abs(withIt[i + 2] - without[i + 2]) > 30) other++; }
+    console.log(`# low, over the downtown at noon: ${(100 * other / n).toFixed(0)} % of the ground is the town's plan and not the country's`);
+    assert.ok(other > 0.5 * n, `${(100 * other / n).toFixed(0)} % of the ground under the towers is the town's plan`);
+    await p.close();
   } finally { await browser.close(); }
 });

@@ -16,6 +16,7 @@ import { LAKES, RIVERS, ROADS, TOWNS, UNIT } from '../data/country.js';
 import KDFW from '../../../web/data/kdfw.json' with { type: 'json' };
 import { layoutBuildings, layoutRunway, runwayFrame, validateAirport } from '../../../web/src/airport-layout.js';
 import { origin } from '../../../web/src/scene-math.js';
+import { DOWNTOWNS, towers } from './earth-lights.js';   // (it takes linesOf from here: each uses the other's only when called)
 import { RE } from './frames.js';
 import { decodePoints } from './land.js';
 
@@ -133,6 +134,32 @@ export function offField(lines) {
   return out;
 }
 
+/** The downtowns as the painter wants them: [m east, m north of the start, how far their own streets go, the streets' turn], as earth-town.js lays them. */
+export function coresOf(lat0, lon0) {
+  return DOWNTOWNS.map((d) => {
+    const all = towers({ ...d, lat0, lon0 });
+    return [(d.lon - lon0) * 111195 * Math.cos(lat0 * D), (d.lat - lat0) * 111195, d.wide + 260, all.length ? all[0].turn : 0];
+  });
+}
+// A highway does not run under a downtown's towers: each is cut where it comes onto the town's own streets, as offField cuts them at the airfield.
+export function offCores(lines, cores) {
+  const on = (x, y) => cores.some((c) => Math.hypot(x - c[0], y - c[1]) < 0.86 * c[2]), out = [];
+  for (const { kind, line } of lines) {
+    let run = [];
+    const end = () => { if (run.length > 1) out.push({ kind, line: run }); run = []; };
+    line.forEach(([x, y], i) => {
+      const [u, v] = line[Math.max(0, i - 1)], near = cores.some((c) => Math.min(Math.hypot(x - c[0], y - c[1]), Math.hypot(u - c[0], v - c[1])) < c[2] + Math.hypot(x - u, y - v));
+      const n = near ? Math.max(1, Math.ceil(Math.hypot(x - u, y - v) / 60)) : 1;
+      for (let k = i && near ? 1 : n; k <= n; k++) {
+        const a = u + ((x - u) * k) / n, b = v + ((y - v) * k) / n;
+        if (on(a, b)) end(); else run.push([a, b]);
+      }
+    });
+    end();
+  }
+  return out;
+}
+
 // ---- the shaders ---------------------------------------------------------------------------------------------
 // Hashes of whole numbers, the same on every graphics card.
 export const HASH_GLSL = /* glsl */ `
@@ -148,6 +175,7 @@ const TILT_GLSL = /* glsl */ `
   const mat2x3 TILT = mat2x3(${TILT.join(', ')});
 `;
 
+const DOWNTOWNS_N = 3;       // earth-lights.js has three
 const GROUND = /* glsl */ `
   precision highp float;
   precision highp int;
@@ -159,6 +187,8 @@ const GROUND = /* glsl */ `
   uniform sampler2D uMarks;    // red: towns; green: rivers' valleys; blue: highways' margins
   uniform highp sampler3D uGrain;
   uniform float uGrainN;
+  uniform vec4 uCore[${DOWNTOWNS_N}];       // each downtown: its middle, m east and north; how far its streets go; nothing
+  uniform vec2 uCoreTurn[${DOWNTOWNS_N}];   // the cosine and the sine of its streets' turn
   in vec2 vNdc;
   const float MILE = 1609.344;
   ${HASH_GLSL}${TILT_GLSL}
@@ -192,6 +222,25 @@ const GROUND = /* glsl */ `
     float rows = 1.0 - smoothstep(1.0, 4.0, foot);
     if (rows > 0.0) { vec2 q = turn(v < 0.5 ? 0.0 : 1.5708) * p; tone *= 1.0 + rows * (k > tilled ? 0.05 : 0.13) * sin(q.x * 6.2832 / (k > tilled ? 11.0 : 5.5)); }
     return tone * (0.92 + 0.16 * v);
+  }
+
+  // A downtown's own ground, at m along its streets from its middle: earth-town.js's plan of it (the same blocks 95 m from street to
+  // street, each a car park, a paved court or grass by the same chance; the same streets and pavements), each thing the share of a
+  // texel it covers, and where a texel is wider than a block what they all come to. Close to, at a tier that has them, the town's
+  // streets are drawn over this with their cars and paint; from far and at the low tier this is the town, and coming nearer only
+  // sharpens what was there.
+  float chance(vec2 c) { return fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453); }
+  float over_(float a, float at) { return clamp((a - at) / max(foot, 0.5) + 0.5, 0.0, 1.0); }
+  vec3 downtown(vec2 at) {
+    vec2 block = floor(at / 95.0 + 0.5), in_ = at - block * 95.0, far_ = 47.5 - abs(in_);
+    float road = min(far_.x, far_.y), k = chance(block + 5.0);
+    vec3 paved = vec3(0.40, 0.385, 0.36), tar = vec3(0.115, 0.115, 0.12), grass = vec3(0.10, 0.135, 0.055);
+    vec3 park = mix(tar * 1.15, vec3(0.30), 0.22);                          // a car park with its cars and lines in it
+    vec3 yard = k < 0.42 ? park : k < 0.72 ? paved : mix(grass, vec3(0.055, 0.085, 0.03), 0.3);
+    vec3 c = mix(yard, mix(paved * 1.12, vec3(0.055, 0.085, 0.03), 0.22), 1.0 - over_(road, 14.5));   // the pavement, under its trees
+    c = mix(c, mix(tar, vec3(0.25), 0.12), 1.0 - over_(road, 9.5));                                    // the street, and what stands and goes on it
+    vec3 mean = 0.36 * mix(tar, vec3(0.25), 0.12) + 0.16 * mix(paved * 1.12, vec3(0.055, 0.085, 0.03), 0.22) + 0.48 * (0.42 * park + 0.30 * paved + 0.28 * mix(grass, vec3(0.055, 0.085, 0.03), 0.3));
+    return mix(c, mean, smoothstep(30.0, 95.0, foot));
   }
 
   // A town: arterial roads a mile apart, and between them half-mile tracts of houses or of big roofs or of open grass.
@@ -304,6 +353,16 @@ const GROUND = /* glsl */ `
     float lane = max((1.0 - smoothstep(half_ * 0.8, w, m.x)) * rx, (1.0 - smoothstep(half_ * 0.8, w, m.y)) * ry) * min(1.0, half_ * 1.7 / max(half_, foot));
     all = mix(all, mix(vec3(0.27, 0.235, 0.175), vec3(0.15, 0.147, 0.138), step(0.5, rnd(line, 22.0))), lane * (1.0 - built) * (1.0 - 0.75 * clamp(woods, 0.0, 1.0)));
 
+    // the downtowns' own streets, where a town has them
+    for (int i = 0; i < ${DOWNTOWNS_N}; i++) {
+      vec2 d = p - uCore[i].xy;
+      float in_ = 1.0 - smoothstep(0.80, 1.0, length(d) / uCore[i].z);
+      if (in_ > 0.0) {
+        all = mix(all, downtown(vec2(d.x * uCoreTurn[i].x + d.y * uCoreTurn[i].y, -d.x * uCoreTurn[i].y + d.y * uCoreTurn[i].x)), in_);
+        high *= 1.0 - in_;
+        pond *= 1.0 - in_;
+      }
+    }
     // the airfield's own grass, mown, and nothing planted or dug on it
     vec2 fieldAt = abs(p - vec2(-900.0, -1150.0)) - vec2(3500.0, 4300.0);
     float mown = 1.0 - smoothstep(-300.0, 250.0, max(fieldAt.x, fieldAt.y) + 500.0 * (b.b - 0.5));
@@ -497,7 +556,8 @@ export class Country {
     const line = (lines) => { const s = strip(lines), g = new THREE.BufferGeometry(), v = []; for (let i = 0; i < s.at.length; i += 2) v.push(s.at[i], s.at[i + 1], 0); attr(g, 'position', v, 3); attr(g, 'side', s.side, 4); attr(g, 'kind', s.kind, 2); return g; };
     const tone = (c, a) => ({ value: new THREE.Vector4(Math.sqrt(c[0]), Math.sqrt(c[1]), Math.sqrt(c[2]), a) });
     const lakes = linesOf(LAKES, this.lat), towns = linesOf(TOWNS, this.lat), rivers = linesOf(RIVERS, this.lat).map((r) => ({ ...r, line: eased(r.line) })), all = linesOf(ROADS, this.lat);
-    const roads = offField(all);
+    const cores = coresOf(this.lat, this.lon), roads = offCores(offField(all), cores);
+    if (cores.length !== DOWNTOWNS_N) throw new Error(`the painter knows ${DOWNTOWNS_N} downtowns, and there are ${cores.length}`);
     const add = { blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor };
     // the marks: what the ground's shader must know of the lines
     this.marks = new THREE.Scene();
@@ -508,7 +568,7 @@ export class Country {
     // the ground, then the water, the highways and the airfield over it
     this.scene = new THREE.Scene();
     const tri = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
-    this.ground = mesh(this.scene, tri, mat(GROUND, FULL_VERTEX, { uMarks: { value: null }, uGrain: grain, uGrainN: grainN }), 0);
+    this.ground = mesh(this.scene, tri, mat(GROUND, FULL_VERTEX, { uMarks: { value: null }, uGrain: grain, uGrainN: grainN, uCore: { value: cores.map((c) => new THREE.Vector4(c[0], c[1], c[2], 0)) }, uCoreTurn: { value: cores.map((c) => new THREE.Vector2(Math.cos(c[3]), Math.sin(c[3]))) } }), 0);
     const over = { transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquationAlpha: THREE.AddEquation, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor };
     const wet = { ...over, blendEquationAlpha: THREE.MaxEquation, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor };
     mesh(this.scene, riverLine, mat(LINE_FRAGMENT, LINE_VERTEX, { uWide: { value: new THREE.Vector2(84, 34) }, uSort: { value: 3 }, uTone: tone([0.150, 0.128, 0.086], 1) }, over), 0.5);
