@@ -2,7 +2,7 @@
 // of the sea's own waves is left about it. The water's shader writes the same sum (SHORE_CALM_GLSL); a test holds both to the core. MIT.
 
 // orbit_shore.h's, and orbit_sea.h's OC_GULF_SHORE_M (at), held equal to them by a test
-export const SHORE = { at: 20000, half: 4200, bow: 30000, grid: 10, most: 24, from: -10000, to: 8300, wide: 8300, lightIn: 300, lightAside: 350, harbourIn: 590, harbourAside: 730, harbourLong: 300, harbourWide: 280 };
+export const SHORE = { at: 6000, half: 4200, bow: 30000, grid: 10, most: 28, from: -3500, to: 8300, wide: 8300, lightIn: 300, lightAside: 350, harbourIn: 590, harbourAside: 730, harbourLong: 300, harbourWide: 280 };
 export const CALM = { in: 800, out: 1200, far: -1000, near: -300, bar: 0.62, edge: 0.9, up: 60, lee: 3000, back: 12000 };
 export const SHORE_OUT = ['near', 'ground', 'dry', 'in', 'aside'];
 
