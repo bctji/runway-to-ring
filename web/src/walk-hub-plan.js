@@ -195,6 +195,49 @@ export const HALL_PAINT_GLSL = /* glsl */ `
   }
 `;
 
+// ---- the dial ---------------------------------------------------------------------------------------------------------------
+
+// On the far wall, straight before whoever comes in at the hatch: the wheel as it stands round the hall at this moment, each
+// country in its colour in the direction it really lies from here (spoke 1 and the hatch's floor at the foot of the dial), the
+// part of the land the Sun is on bright and the rest dim, and round its edge where the Sun and the Earth stand. The hall turns
+// with the wheel, so the countries keep their places on it and the day goes round them once in 142 s. From the hatch the land
+// itself cannot be in the first picture (the wells there are seen edge on, or look past the band to the sky): the dial is.
+export const DIAL = { s: 0, h: 31.2, r: 13.5 };   // where on the far wall: m round the floor from the hatch's line, m up to its middle, its radius
+// Where on the dial (across to spinward and up, in radii) the land at th round the wheel from spoke 1 is drawn, and what is there
+// at such a place: { reach, lit } on the band of the land, null off it. sun: toward it, the Ring's frame.
+export const dialPlace = (th, r = 0.74) => [r * Math.sin(th), -r * Math.cos(th)];
+export function dialAt(u, v, sun) {
+  const r = Math.hypot(u, v), th = Math.atan2(u, -v);
+  if (r < 0.62 || r > 0.86) return null;
+  const k = Math.floor(th / SECTOR), l = Math.hypot(sun[0], sun[2]) || 1;
+  return { reach: ((k % 6) + 6) % 6, lit: smooth(-0.15, 0.15, -(Math.sin(th) * sun[0] + Math.cos(th) * sun[2]) / l) };
+}
+export const DIAL_GLSL = /* glsl */ `
+  vec3 hallDial(vec3 p) {
+    vec2 q = vec2(p.x - ${f(DIAL.s)}, ${f(HALL.r - DIAL.h)} - p.z) / ${f(DIAL.r)};
+    float r = length(q), th = atan(q.x, -q.y), fw = fwidth(r) * 1.5;
+    vec2 sun = normalize(uSun.xz + vec2(1e-5, 0.0)), earth = normalize(uEarth.xz + vec2(1e-5, 0.0));
+    vec3 col = vec3(0.006, 0.008, 0.012);
+    // the land: six countries, the Sun on those whose floor faces it
+    float band = smoothstep(0.62 - fw, 0.62 + fw, r) * (1.0 - smoothstep(0.86 - fw, 0.86 + fw, r));
+    float k = th / ${f(SECTOR)}, lit = smoothstep(-0.15, 0.15, -dot(vec2(sin(th), cos(th)), sun)) * step(0.01, uSunLight.g);
+    vec3 land = REACH_COLOUR[int(mod(floor(k), 6.0))] * (0.1 + 1.1 * lit);
+    float deck = step(abs(th - ${f((RING.deck.angle * Math.PI) / 180)}), ${f(RING.deck.arc / RING.floor / 2)}) * step(abs(r - 0.74), 0.045);
+    land = mix(land, vec3(0.55) * (0.25 + 0.75 * lit), deck);
+    col = mix(col, land, band);
+    // the spokes and the hub
+    float off = abs(k - floor(k + 0.5)) * ${f(SECTOR)} * r;
+    col = mix(col, vec3(0.22, 0.23, 0.25), (1.0 - smoothstep(0.012 - fw, 0.012 + fw, off)) * step(r, 0.62));
+    col = mix(col, vec3(0.5, 0.42, 0.28), 1.0 - smoothstep(0.07 - fw, 0.07 + fw, r));
+    // where the Sun and the Earth stand, round the edge
+    vec2 at = vec2(q.x, -q.y);
+    col = mix(col, vec3(1.6, 1.3, 0.6), (1.0 - smoothstep(0.05 - fw, 0.05 + fw, length(at - 0.93 * sun))) * step(0.01, uSunLight.g));
+    col = mix(col, vec3(0.15, 0.45, 1.3), 1.0 - smoothstep(0.065 - fw, 0.065 + fw, length(at - 0.93 * earth)));
+    col += vec3(0.10, 0.11, 0.12) * (1.0 - smoothstep(0.0, fw, abs(r - 0.985) - 0.006));
+    return col * step(r, 1.0);
+  }
+`;
+
 // ---- who is in the hall ------------------------------------------------------------------------------------------------
 
 export const HALL_MOST = { low: 5, medium: 12, high: 18, ultra: 18 };
