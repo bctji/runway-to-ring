@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { RE, add, dot, scale, siteAxes, sub, three, unit } from './frames.js';
 import { FANS, GREAT, LEVEL, REACH, SEA_OUT, TO_SHORE, alongShore, crestAhead, ecefOf, fanFor, frameAt, greatAt, onLevel, phasesAt, ripples, toSite, waveAsked } from './sea-level.js';
 import { KIND, RIG_OUT, boxesOf } from './rig-shape.js';
+import { Nine, boatAt, ladder } from './rig-crew.js';
 import { Rig } from './rig-view.js';
 import { seeded } from './fx-math.js';
 import { jetsNow } from './fx-now.js';
@@ -207,6 +208,8 @@ export const sea = {
       const x = s * TO_SHORE[0] + aside * TO_SHORE[1], y = s * TO_SHORE[1] - aside * TO_SHORE[0];
       out.push([x - F.at[0], y - F.at[1], 3.6, 0.95]);
     }
+    const b = this.afloat;   // and the lifeboat, where it goes
+    if (b) { const s = b.p[0] - greatAt(this.k, b.p[0], b.p[2])[1]; out.push([s * TO_SHORE[0] + b.p[2] * TO_SHORE[1] - F.at[0], s * TO_SHORE[1] - b.p[2] * TO_SHORE[0] - F.at[1], b.wet < 1.5 ? 6 : 2.4, b.wet < 1.5 ? 1 : 0.7]); }
     return [...out, ...(this.wake || [])];
   },
 
@@ -238,7 +241,9 @@ export const sea = {
       this.burstAt = ctx.s.t;
       this.spray.burst(ctx.s.t, dt, eta, (al, h, as) => [0, 1, 2].map((i) => C[i] + at[i] + x[i] * al + y[i] * h + z[i] * as), x, y);
     }
-    if (gone) return;
+    this.boat(ctx, R);
+    if (gone) { R.climb(null); return; }
+    this.people(ctx, R, at, [x, y, z]);
     const t = ctx.s.t, flicker = 0.85 + 0.1 * Math.sin(t * 9.1) + 0.08 * Math.sin(t * 23.7 + 1);
     U.uFlame.value.w = flicker;
     R.flame.visible = true;
@@ -262,6 +267,28 @@ export const sea = {
       if ((across * x + over * y - back) / Math.sqrt(1 + x * x + y * y) > least) { y0 = Math.min(y0, j / N); y1 = Math.max(y1, j / N); }
     }
     return y1 < 0 ? { x0: 0, x1: 0, y0: 0, y1: 0 } : { x0: 0, x1: 1, y0: Math.max(0, y0 - 1.5 / N), y1: Math.min(1, y1 + 1.5 / N) };
+  },
+
+  // The nine on the platform, where the core's count of them has them (rig-crew.js).
+  people(ctx, R, foot, [x, y, z]) {
+    const s = ctx.s, r = this.r, k = this.k, crew = this.nine || (this.nine = new Nine());
+    if (Math.hypot(...foot) > 2500) { R.man([], s.t); return; }
+    const inRig = (v) => [dot(v, x), dot(v, y), dot(v, z)], at = inRig(sub(sub(three(ctx.P), three(ctx.cam)), foot)), fwd = inRig(three(ctx.axes.fwd)), craft = { at, turn: Math.atan2(fwd[2], fwd[0]) };
+    R.climb(r.onDeck > 0 && s.crashed < 0.5 && s.throttle < 0.2 ? ladder(craft) : null);
+    const lands = s.crashed < 0.5 && Math.hypot(at[0] + 46, at[2]) < 500 && at[1] < 220 && at[1] > 36 && s.tas < 90, comes = k.wave > 0 && k.waveEta < 170 && k.waveEta > 0;
+    R.man(crew.at(s.t, r, lands || comes || r.onDeck > 0, r.onDeck > 0 ? craft : null, lands || r.onDeck > 0 ? at : comes ? [-2000, 60, 0] : null), s.t);
+  },
+
+  // The lifeboat, once it has gone with whoever was left, and on the water as the core has it.
+  boat(ctx, R) {
+    const k = this.k, r = this.r, t = ctx.s.t;
+    this.afloat = null;
+    R.boat(0, null);
+    if (!(r.boat > 0)) { R.boat(1, null); return; }
+    const m = ctx.core.m, level = (al, as) => [al * TO_SHORE[0] + as * TO_SHORE[1], al * TO_SHORE[1] - as * TO_SHORE[0]];
+    const b = boatAt(r.went, R.boats[1].hangs, (al, as) => m._oc_sea_level_at(...level(al, as), t), (al, as) => greatAt(k, al, as)[1]);
+    R.boat(1, b);
+    if (b.wet > 0) this.afloat = b;
   },
 
   // The heights the shader gives at places, m from the eye's own on the Gulf's level: for a test.

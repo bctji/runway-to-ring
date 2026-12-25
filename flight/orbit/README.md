@@ -1159,6 +1159,10 @@ machinery between them, a derrick to 93 m, a crane, a flare, and on its seaward 
 solid as they are; the page builds it by code round the same boxes, and the shadows it casts, on itself and on the water, are theirs. The craft stands on the landing deck as it does on the ground. There are
 twenty-one metres of air under the decks, and a hand that can flies through between the legs at a hundred metres a second. PATIENCE is painted on it.
 
+**Nine people work on it,** in orange, and `core/rig.cpp` counts them, so that a flight flown again carries the same ones. A craft that stands still on the landing deck with its drive all but idle is one they come to: out of the door, across the deck and up the ladder under its nose, one behind the other. From the
+deck's middle the ninth is in after 20.4 seconds. A craft that moves, or opens its drive, leaves whoever is not in it standing there; and set down on firm ground they get out again. Whoever is left when the wave is fifteen seconds away goes down in the lifeboat, eight if a craft is still standing there for them, and
+rides up over it in that: nobody is on the platform when it goes. (`OC_RIG_ABOARD`, `_COMING`, `_BOAT`, `_WENT`, `_HOME`; on the page `web/src/rig-crew.js`, with the look lane's figure, `folk-shape.js`.)
+
 **The great wave** is let go by a call: `oc_wave(180)`, and its crest is at the platform in three minutes. It is a single hill of water a hundred and ten metres high and some twenty kilometres from side to
 side. In the deep it is the solitary wave of a hundred and fifty metres of water, its shape and its pace the third-order solution's: 49.85 m/s, half its height 164 m either side of the
 crest, nowhere steeper than 24°. So nothing about it hurries: over the deck's height it takes the last five seconds, and the minutes before are the line on the horizon that is a little too thick. The water it
@@ -1170,7 +1174,7 @@ Where it has been over the platform there are six legs and a bent deck, and noth
 It is solid, and the guard sees it coming, for it looks where the water will be when the craft is there. Fly at it, along it or away from it, or all but hang before it with the hands off: the craft is taken over it. It stands
 before the Sun, and its shadow comes up the platform's legs first; the light comes through its top, green where it is thin.
 
-From the tests (`test/test_sea.cpp`, 17; `test/test_rig.cpp`, 8; the same 25 as WebAssembly; `web/test/sea.test.mjs`, 9; `sea-look.test.mjs`, 5), shown able to fail by breaking the code one way at a time (54 ways; seven went unnoticed at first, and their tests ask more now):
+From the tests (`test/test_sea.cpp`, 17; `test/test_rig.cpp`, 10; `web/test/sea.test.mjs`, 9; `sea-look.test.mjs`, 5; `rig-crew.test.mjs`, 5), shown able to fail by breaking the code one way at a time (75 ways; twelve went unnoticed at first, and their tests ask more now):
 
 | | |
 |---|---|
@@ -1186,6 +1190,8 @@ From the tests (`test/test_sea.cpp`, 17; `test/test_rig.cpp`, 8; the same 25 as 
 | flown at it, through it from behind, along it, before it and slower than it, all but still before it, by hands that do not know it is there | with the guard none of 120 wet, 6.1 m from the water at the least; without, 37 of 60 end in it or in the sea |
 | a child at the keys before it and over it | none of 80 with the guard, 5.3 m; all of 40 without |
 | the platform | each of its 21 boxes a wreck to fly into; 12 of 12 through under the decks; flown at, thrown about near it, slowly on the drive: none of 120 lost with the guard, 5.2 m from a box at the least |
+| the nine, to a craft in the deck's middle; near the door; far from it; with its nose to the house | the first in after 9.2 s, the ninth after 20.4; the first after 7.8; after 12.8; after 8.3, round the nose |
+| nobody left on the platform when it goes | no craft there: nine by the boat, 15 s before the crest; one that came 24 s before it and left at 9: five in it, four by the boat; one that waits too long: nine by the boat, 8 s before |
 | left standing on the landing deck when the wave comes | lost 5.5 s before the crest is there |
 
 | the small waves as the card has them | their slopes and folds are the sum of the waves, worked out one by one, to 0.006 |

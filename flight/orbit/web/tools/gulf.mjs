@@ -72,6 +72,14 @@ Object.assign(SHOTS, {
   'wave-crest-pm': { ...wave(12), run: 3, eye: { of: 'rig', from: [-250, 60, 120], to: [-700, -60, 104] } },
   'wave-crest-side': { ...wave(12), run: 3, query: AM, eye: { of: 'rig', from: [-560, 420, 128], to: [-640, -100, 100] } },
   'wave-specks': { ...wave(6), query: AM, eye: { of: 'rig', from: [150, 210, 80], to: [-150, 90, 60], fov: 30 } },
+  // the nine: at their work, and running to a craft that stands there
+  nine: { at: 6, query: AM, eye: { of: 'rig', from: [-31, 17, 42.6], to: [-20, 4, 41] } },
+  'nine-run': { run: 7, query: AM, stage: { at: [29.57, -35.24], up: 42.9, course: 140, gear: 1, lever: 0.05, deck: 0 }, eye: { of: 'rig', from: [-36, 19, 42.4], to: [-46, 2, 41.4] } },
+  'nine-board': { run: 13, query: AM, stage: { at: [29.57, -35.24], up: 42.9, course: 140, gear: 1, lever: 0.05, deck: 0 }, eye: { of: 'rig', from: [-49, 13, 41.7], to: [-55.5, 2.5, 41.6] } },
+  'nine-air': { run: 6, query: AM, stage: { at: [29.57, -35.24], up: 42.9, course: 140, gear: 1, lever: 0.05, deck: 0 }, eye: { of: 'rig', from: [-20, 62, 66], to: [-42, 0, 40] } },
+  'boat-falls': { do: 'o.core.m._oc_guard(1); o.ctx.sea.letGo(o.ctx, 60); o.core.sas(0)', at: 46.6, run: 2, query: AM, eye: { of: 'rig', from: [34, 66, 30], to: [-8, 34, 26] } },
+  'boat-rides': { do: 'o.core.m._oc_guard(1); o.ctx.sea.letGo(o.ctx, 60); o.core.sas(0)', at: 57, run: 5, query: AM, eye: { of: 'boat', from: [7, 21, 3], to: [-7, -8, 5] } },
+  'boat-over': { do: 'o.core.m._oc_guard(1); o.ctx.sea.letGo(o.ctx, 60); o.core.sas(0)', at: 66, run: 5, query: AM, eye: { of: 'boat', from: [-22, 15, 2.5], to: [10, -4, 5] } },
   'rig-hit': { ...wave(6), run: 3, query: AM, eye: { of: 'rig', from: [150, 210, 80], to: [-50, -10, 45] } },
 });
 
@@ -80,13 +88,14 @@ export const HELPER = `(cfg) => {
   if (!o.gulf) {
     Object.defineProperty(o.state, 'debt', { get: () => 0, set: () => {}, configurable: true });   // the flight stands still but for what is asked of it
     for (const id of ['hud', 'status', 'tour-caption', 'help', 'say', 'buttons']) { const e = document.getElementById(id); if (e) e.style.visibility = 'hidden'; }
-    const e = document.createElement('style'); e.textContent = 'body > :not(canvas), body > * :not(canvas) { visibility: hidden !important; } canvas { visibility: visible !important; }'; document.head.append(e);
+    const e = document.createElement('style'); o.renderer.domElement.classList.add('gulf-view'); e.textContent = 'body *:not(.gulf-view) { visibility: hidden !important; } .gulf-view { visibility: visible !important; }'; document.head.append(e);
     const D = Math.PI / 180, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
     const axes = (la, lo) => { la *= D; lo *= D; const up = [Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)], east = [-Math.sin(lo), Math.cos(lo), 0]; return { up, east, north: [up[1] * east[2] - up[2] * east[1], up[2] * east[0] - up[0] * east[2], up[0] * east[1] - up[1] * east[0]] }; };
     const site = axes(32.91569901, -97.02600098), gulf = axes(28.79, -94.53), toSite = (v) => [dot(v, site.east), dot(v, site.north), dot(v, site.up)];
     // a place so many m east and north of the platform, and up, or of the craft along the level there, site frame
     // of: 'rig': so many m along the way to the shore from the platform's middle, to the right of that, and up
     const place = (p, of) => {
+      if (of === 'boat') { const b = o.ctx.sea.afloat; if (b) p = [p[0] + b.p[0], p[1] + b.p[2], p[2] + b.p[1]]; of = 'rig'; }   // so many m from the lifeboat, once it is on the water
       if (of === 'rig') { const w = 320 * D; p = [p[0] * Math.sin(w) + p[1] * Math.cos(w), p[0] * Math.cos(w) - p[1] * Math.sin(w), p[2]]; }
       const s = c.s, craft = [s.siteE, s.siteN, s.siteU];
       if (of === 'craft') { const e0 = [0, 1, 2].map((i) => site.east[i] * craft[0] + site.north[i] * craft[1] + site.up[i] * (craft[2] + RE)), r = Math.hypot(...e0), lat = Math.asin(e0[2] / r) / D, lon = Math.atan2(e0[1], e0[0]) / D, a = axes(lat, lon);
@@ -113,6 +122,12 @@ export const HELPER = `(cfg) => {
         Object.assign(s, { siteE: P[0], siteN: P[1], siteU: P[2], qw: v[0], qx: v[1], qy: v[2], qz: v[3], alt: q.up, vs: 0, tas: q.fast || 0, mach: q.mach || 0, qbar: 0.6 * (q.fast || 0) ** 2, alpha: 3, beta: 0, throttle: q.lever || 0, g: 1, crashed: 0, onGround: 0, gear: q.gear ? 1 : 0 });
         c.sea.near = 1; c.sea.over = q.up - o.ctx.sea.waterUnder(o.ctx, P);
         if (c.deck) c.deck.nozzle = q.swivel || 0;
+        if (q.deck !== undefined) {   // it stands on the landing deck, the nine on their way to it since so many seconds (rig.cpp's own sum, for a craft in the deck's middle with its nose to the sea)
+          const on = s.t - t0 + q.deck;
+          s.onGround = 1; s.vs = 0;
+          Object.assign(c.rig, { along: 0, aside: 0, above: 0, onDeck: 1, coming: on, aboard: Math.max(0, Math.min(9, Math.floor((on - 0.6 - 37.2 / 5.2) / 1.4))), boat: 0, went: 0, home: 0, gone: 0 });
+          if (c.rig.aboard === 9) c.rig.coming = 0;
+        }
         return s;
       };
       c.read();
