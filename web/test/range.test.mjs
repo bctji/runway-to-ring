@@ -9,7 +9,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Core, START } from '../src/core.js';
 import { RE, latLonOf } from '../src/frames.js';
-import { RANGE, RangeLand, SQUARES, WAY, WIDE, choose, mapFrom, sizeOf } from '../src/range-land.js';
+import { RANGE, RangeLand, SQUARES, WAY, WIDE, choose, heldBy, mapFrom, sizeOf } from '../src/range-land.js';
 import { BUILT, KINDS, TRAIN, archOf, builtFrom, shapeOf, sitesOf, trainAt } from '../src/range-shape.js';
 
 const here = dirname(fileURLToPath(import.meta.url)), core_ = join(here, '..', '..', 'core');
@@ -185,4 +185,22 @@ test('the current the rivers are drawn by runs where the core has its water, and
   // a bend to the left is over nought: the gorge's first, which the Way takes to the right going up, the water takes to the left coming down
   const turns = rivers[0].map(([x, y]) => read(x, y)[3]);
   assert.ok(Math.max(...turns) > 0.25 && Math.min(...turns) < -0.25, 'the rivers have no bends');
+});
+
+test('somebody is at home in the village and at the hut, and a craft in the Sun is not burnt white for the village\'s sake', { skip }, async () => {
+  const L = await land(), sites = sitesOf(builtFrom(L.m)), village = sites.find((s) => s.boxes.some((b) => b.kind === 'church')), hut = sites.find((s) => s.boxes.some((b) => b.kind === 'hut')), refuge = sites.find((s) => s.boxes.some((b) => b.kind === 'refuge'));
+  // smoke comes from the top of a chimney that is there: over a house's own box, under its ridge's height and a little
+  for (const [s, least, most] of [[village, 10, 30], [hut, 1, 1], [refuge, 0, 0]]) {
+    const g = shapeOf(s), n = g.smoke.length / 4;
+    assert.ok(n >= least && n <= most, `${s.boxes[0].kind}: ${n} chimneys smoke`);
+    for (let k = 0; k < n; k++) {
+      const [x, y, z, which] = g.smoke.slice(4 * k, 4 * k + 4), b = s.boxes[which];
+      assert.ok(b && ['house', 'hut'].includes(b.kind) && Math.abs((x + s.x - b.x) * b.hx + (y + s.y - b.y) * b.hy) < b.long / 2 && Math.abs((y + s.y - b.y) * b.hx - (x + s.x - b.x) * b.hy) < b.wide / 2 && z > b.top && z < b.top + 0.5, `smoke ${k} of ${b && b.kind} is not at its chimney`);
+    }
+  }
+  // the eye opens up to 2.2 times for shaded ground ahead (range.js, adapt): a craft in the Sun keeps within a fifth of what it had, one in the shade has all of it
+  for (const opened of [1, 1.4, 2.2]) {
+    assert.ok(opened * heldBy(opened, 1) < 1.2 && opened * heldBy(opened, 1) >= 1, `opened ${opened} times, a sunlit craft is ${(opened * heldBy(opened, 1)).toFixed(2)} times as bright`);
+    assert.equal(heldBy(opened, 0), 1);
+  }
 });
