@@ -202,6 +202,102 @@ bool shadowLand(State& s, const Local& L) {
     return true;
 }
 
+
+// ---- the goal ---------------------------------------------------------------------------------------------
+
+double fdOut[OC_FDO_COUNT];
+
+// Nothing to chase: why, and on which leg.
+void noCue(FdState& F, int leg, int why) {
+    F.leg = leg;
+    F.no = why;
+    F.land = AutolandState{};
+    F.source = SRC_NONE;
+    F.valid = 0;
+}
+
+// Where the craft stands, each with a margin between going in and coming out, so that one flown along a bound does not
+// flicker between two legs: in orbit as the crew counts it (crewPhaseFor's 150 km of periapsis; out again under goneBack's
+// 120), and within the approach's reach of the Ring as oc_auto and docking count it (OC_DOCK_ENGAGE_M, OC_DOCK_ENGAGE_SPEED;
+// out again a tenth further or a fifth faster).
+void whereItStands(FdState& F, const State& s) {
+    const double peri = orbitOf(s).peri;
+    if (peri > 150000) F.orbit = 1;
+    else if (peri < 120000) F.orbit = 0;
+    if (!ring.valid) { F.reach = 0; return; }
+    const V3 d = s.r - ringPos(timeOf(s));
+    const double far = norm(d), past = norm(s.v - ringVel(timeOf(s)) - cross(ring.normal * ring.rate, d));
+    if (far < OC_DOCK_ENGAGE_M && past < OC_DOCK_ENGAGE_SPEED) F.reach = 1;
+    else if (far > 1.1 * OC_DOCK_ENGAGE_M || past > 1.2 * OC_DOCK_ENGAGE_SPEED) F.reach = 0;
+}
+
+// The leg that leads to the goal from where the craft stands. Nothing here remembers a way: it is asked at every step.
+// (climbing: the climb's own guidance has not finished its burn. The periapsis passes 150 km some seconds before the orbit
+// is round, and a leg that changed there would take the cue away with the far side of the orbit still 300 km low.)
+int legFor(const FdState& F, const State& s, bool climbing) {
+    const int goal = F.goal;
+    if (s.dock.held == 1) return goal == OC_FD_GOAL_DOCK ? OC_FD_LEG_ARRIVED : OC_FD_LEG_LET_GO;
+    if (s.deck.onDeck) return goal == OC_FD_GOAL_PAD ? OC_FD_LEG_ARRIVED : OC_FD_LEG_LIFT;
+    if (goal == OC_FD_GOAL_HOME) return OC_FD_LEG_HOME;
+    if (!F.orbit || climbing || goal == OC_FD_GOAL_ORBIT) return OC_FD_LEG_CLIMB;   // in orbit the crew to orbit's last phase is the goal's own: the engine off
+    if (!F.reach) return OC_FD_LEG_RENDEZVOUS;
+    if (goal == OC_FD_GOAL_DOCK) return OC_FD_LEG_DOCK;
+    return ringOpen(s) ? OC_FD_LEG_WAY_IN : OC_FD_LEG_DECK;
+}
+
+// A person flying, and a goal said: the cues of the law that leads there from here.
+void towardTheGoal(State& s, const Local& L, bool handover, int from) {
+    FdState& F = s.fd;
+    F.arrived = 0;
+    if (!F.on || F.goal == OC_FD_GOAL_NONE) { noCue(F, OC_FD_LEG_NONE, OC_FD_NO_NONE); return; }
+    if (s.crashed) { noCue(F, OC_FD_LEG_NONE, OC_FD_NO_CRASHED); return; }
+    whereItStands(F, s);
+    const bool climbing = handover ? from == OC_AUTO_CREW && s.phase < OC_PH_ORBIT : F.leg == OC_FD_LEG_CLIMB && F.source == SRC_CREW && F.phase < OC_PH_ORBIT;
+    const int leg = legFor(F, s, climbing);
+    F.no = OC_FD_NO_NONE;
+    switch (leg) {
+    case OC_FD_LEG_ARRIVED:
+        noCue(F, leg, OC_FD_NO_NONE);
+        F.arrived = 1;
+        return;
+    case OC_FD_LEG_LET_GO:
+        noCue(F, leg, OC_FD_NO_ACT);
+        return;
+    case OC_FD_LEG_RENDEZVOUS:
+        noCue(F, leg, OC_FD_NO_WAY_YET);
+        return;
+    case OC_FD_LEG_WAY_IN:
+        // the autoland's: its capture flown on from its memory, or from the fix by the craft's place alone
+        if (handover || F.leg != leg) F.land = handover && from == OC_AUTO_AUTOLAND ? s.autoland : AutolandState{};
+        if (nearRing(s) && shadowLand(s, L)) { F.source = SRC_LAND; F.leg = leg; return; }
+        noCue(F, leg, OC_FD_NO_CUE_YET);
+        return;
+    case OC_FD_LEG_DOCK:
+    case OC_FD_LEG_DECK:
+    case OC_FD_LEG_LIFT:
+        noCue(F, leg, OC_FD_NO_CUE_YET);
+        return;
+    case OC_FD_LEG_CLIMB:
+        if (nearRing(s)) { noCue(F, leg, OC_FD_NO_NONE); F.arrived = F.goal == OC_FD_GOAL_ORBIT; return; }   // in orbit beside the Ring: nothing to point at
+        if (handover && from == OC_AUTO_CREW) takeCrew(F, s);
+        else if (handover || F.source != SRC_CREW || goneBack(s, L, F.phase)) startCrew(F, s, L);
+        F.leg = leg;
+        shadowCrew(s, L);
+        F.arrived = F.goal == OC_FD_GOAL_ORBIT && F.phase == OC_PH_ORBIT;
+        return;
+    default:   // OC_FD_LEG_HOME
+        if (nearRing(s)) { noCue(F, leg, OC_FD_NO_CUE_YET); return; }   // its way out from the Ring is flown on the small thrusters
+        if (handover && from == OC_AUTO_RETURN && s.ret.phase != OC_RET_PH_NONE) takeHome(F, s);
+        else if (handover || F.source != SRC_HOME) startHome(F, s);
+        else if (F.ret.phase >= OC_RET_PH_ROLLOUT && !s.onGround && L.alt > 20) startHome(F, s);   // off the runway again: home from here
+        F.leg = leg;
+        shadowHome(s, L);
+        if (!F.valid) F.no = OC_FD_NO_CUE_YET;
+        F.arrived = F.ret.phase == OC_RET_PH_STOPPED;
+        return;
+    }
+}
+
 }   // namespace
 
 // ---- the hooks ----------------------------------------------------------------------------------------
@@ -226,6 +322,15 @@ void fdBefore(State& s, const Local& L) {
     F.last = who;
     if (who == OC_AUTO_RETURN) F.home = 1;       // a flight home is under way
     else if (who == OC_AUTO_CREW) F.home = 0;    // the crew is flying to orbit instead
+    if (F.goal != OC_FD_GOAL_CREW) {
+        // A goal has been said. While a crew flies, what is shown is that crew's command as ever (below); a person is shown
+        // the way to the goal from here.
+        if (who == OC_AUTO_OFF) { towardTheGoal(s, L, handover, from); aim.set = 0; return; }
+        whereItStands(F, s);
+        F.leg = legFor(F, s, who == OC_AUTO_CREW && s.phase < OC_PH_ORBIT);
+        F.no = OC_FD_NO_NONE;
+        F.arrived = F.leg == OC_FD_LEG_ARRIVED;
+    }
     // the way in to the open Ring, a person flying it: the autoland's guidance, near the Ring though it is
     if (F.on && !s.crashed && !s.dock.held && who == OC_AUTO_OFF && ringOpen(s) && nearRing(s)) {
         if (handover) F.land = from == OC_AUTO_AUTOLAND ? s.autoland : AutolandState{};
@@ -278,9 +383,12 @@ void fdAfter(State& s, const Local& L, double throttle) {
     homeCommand(F, s, L, throttle);
 }
 
+void fdGoalWriteOut(const State& s);
+
 void fdWriteOut(const State& s, double* out) {
     const FdState& F = s.fd;
     out[OC_FD_ON] = F.on;
+    fdGoalWriteOut(s);
     if (!(F.on && F.valid && !s.crashed && !s.dock.held)) return;   // writeOut has zeroed the rest
     out[OC_FD_VALID] = 1;
     out[OC_FD_PHASE] = F.fdPhase;
@@ -303,6 +411,24 @@ void fdHash(const State& s, unsigned& h) {
     carrier.ret = F.ret;
     returnHash(carrier, h);
     if (F.land.flown) { carrier.autoland = F.land; autolandHash(carrier, h); }
+    if (F.goal != OC_FD_GOAL_CREW) {   // nothing while no goal has been said
+        const double w[] = {(double)F.goal, (double)F.leg, (double)F.no, (double)F.arrived, (double)F.orbit, (double)F.reach};
+        hashDoubles(h, w, sizeof w / sizeof w[0]);
+    }
+}
+
+void fdGoalWriteOut(const State& s) {
+    const FdState& F = s.fd;
+    fdOut[OC_FDO_GOAL] = F.goal;
+    fdOut[OC_FDO_LEG] = F.leg;
+    fdOut[OC_FDO_NO] = F.no;
+    fdOut[OC_FDO_ARRIVED] = F.arrived;
+    // Held by the port, or a wreck, the craft is not stepped by a law and the director is not asked: said from the state.
+    if (F.goal <= OC_FD_GOAL_NONE || !F.on || !(s.crashed || s.dock.held)) return;
+    const int leg = s.crashed || s.dock.held != 1 ? OC_FD_LEG_NONE : legFor(F, s, false);
+    fdOut[OC_FDO_LEG] = leg;
+    fdOut[OC_FDO_NO] = leg == OC_FD_LEG_NONE ? OC_FD_NO_CRASHED : leg == OC_FD_LEG_LET_GO ? OC_FD_NO_ACT : OC_FD_NO_NONE;
+    fdOut[OC_FDO_ARRIVED] = leg == OC_FD_LEG_ARRIVED;
 }
 
 }   // namespace oc
@@ -314,5 +440,19 @@ void oc_fd(int on) {
     if (!oc::g.fd.on) { oc::g.fd.source = 0; oc::g.fd.valid = 0; }
     oc::writeOut();
 }
+
+int oc_fd_goal(int goal) {
+    oc::FdState& F = oc::g.fd;
+    if (goal < 0 || goal >= OC_FD_GOAL_COUNT || goal == F.goal) return F.goal;   // refused, or as it is
+    F.goal = goal;
+    F.leg = F.no = F.arrived = F.orbit = F.reach = 0;
+    // The way is taken up afresh at the next step, from where the craft is: nothing of the goal before is carried over.
+    if (oc::g.autoMode == OC_AUTO_OFF) { F.source = 0; F.valid = 0; F.land = oc::AutolandState{}; }
+    oc::writeOut();
+    return F.goal;
+}
+
+const double* oc_fd_out(void) { return oc::fdOut; }
+int oc_fd_out_len(void) { return OC_FDO_COUNT; }
 
 }   // extern "C"

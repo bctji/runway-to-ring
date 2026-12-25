@@ -1,2 +1,5 @@
 oc_fd
 oc_flight_hash
+oc_fd_goal
+oc_fd_out
+oc_fd_out_len

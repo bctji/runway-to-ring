@@ -1642,7 +1642,7 @@ void hashCoversTheReturn() {
 // flight's hash, oc_flight_hash, leaves it out, and the flight director changes nothing it holds.
 void hashCoversTheFd() {
     // (its shadow's autoland, `land`, is held by the hash the autoland itself is: test_autoland's hash_covers_the_autoland)
-    static_assert(sizeof(oc::FdState) - sizeof(oc::AutolandState) == 728, "fd_state.h has changed: list its fields below");
+    static_assert(sizeof(oc::FdState) - sizeof(oc::AutolandState) == 752, "fd_state.h has changed: list its fields below");
     if (!homeInTheEntry()) { CHECK(false, "not in the entry"); return; }
     oc::FdState& F = oc::g.fd;
     CHECK(F.on == 1 && F.source == 2 && F.valid == 1, "the flight director is not shadowing the flight home: on %d, source %d, valid %d", F.on, F.source, F.valid);
@@ -1653,7 +1653,11 @@ void hashCoversTheFd() {
         {"pegValid", nullptr, &F.pegValid}, {"gear", nullptr, &F.gear}, {"valid", nullptr, &F.valid}, {"fdPhase", nullptr, &F.fdPhase},
         {"pitch", &F.pitch, nullptr}, {"heading", &F.heading, nullptr}, {"bank", &F.bank, nullptr}, {"throttle", &F.throttle, nullptr},
         {"alpha", &F.alpha, nullptr}, {"liftBank", &F.liftBank, nullptr},
+        // the goal's, which are in the hash once a goal has been said (oc_fd_goal): home, here
+        {"goal", nullptr, &F.goal}, {"leg", nullptr, &F.leg}, {"no", nullptr, &F.no}, {"arrived", nullptr, &F.arrived}, {"orbit", nullptr, &F.orbit},
+        {"reach", nullptr, &F.reach},
     };
+    F.goal = OC_FD_GOAL_HOME;
     const size_t own = fields.size();
     returnFields(F.ret, fields);
     const unsigned flight = oc_flight_hash();

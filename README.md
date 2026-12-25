@@ -3094,6 +3094,34 @@ flown onto the path by hand from anywhere, it is the path by place: the attitude
 bring the craft onto the glide path and down it from where it is, to the hover and the pad (OC_FD_PH_AL_CAPTURE, FINAL,
 CONVERT and DESCEND).
 
+**The goal** (`oc_fd_goal`; its readouts are a block of their own, `oc_fd_out`). A person says what they mean to
+reach: nothing (only playing: nothing is asked and nothing shown), a round orbit, the dock at the hub, a pad
+inside the Ring, or home on 17C. From then on, while they fly, the director follows the law that leads there from
+where the craft is. It is asked afresh at every step from the craft's own state and remembers no way: there is no
+path to rejoin, and saying another goal in mid-flight is the same thing, from here to there. Where the craft stands
+is read with a margin between going in and coming out (in orbit above 150 km of periapsis and out again under 120;
+within the approach's reach of the Ring inside 50 km and 50 m/s, out again a tenth further or a fifth faster), and
+the climb's leg lasts until its own burn is done. `OC_FDO_LEG` says which stretch the craft is on and
+`OC_FDO_NO` why there is no cue when there is none; with no goal said (`OC_FD_GOAL_CREW`, as at every reset) the
+director is what it was, and the state's hash too.
+
+| the craft | orbit | the dock | a pad | home |
+|---|---|---|---|---|
+| on a runway, or in the air | the climb's cues | the climb's | the climb's | the flight home's from there: the entry, the terminal area, or the roll to a stop |
+| in orbit, within the approach's reach | arrived: the engine off | no cue yet | no cue yet (the autoland's from its capture on, in the open Ring) | the flight home's: the wait, the burn (no cue yet within the deck's reach of the Ring: its way out is the small thrusters') |
+| in orbit, further off | arrived | no way yet | no way yet | the flight home's |
+| docked | let go | arrived | let go | let go |
+| on a pad | no cue yet | no cue yet | arrived | no cue yet |
+
+"No way yet" is a stretch no crew can fly (from an orbit out of reach to the Ring); "no cue yet" one a crew flies
+and the director does not shadow so far (the approach, the docking, the deck, the way up from a pad). Both are
+read out, so that the page can say so. From the tests (`goal_*` in `test/test_fd.cpp`): a person flying by the
+cues to the dock is on the climb's leg from the brakes to 749.5 s, when the orbit is 500.9 × 499.5 km, and then on
+the dock's, 503.0 × 500.0 km and 36.1 km from the Ring (as first written the leg changed as the periapsis passed
+150 km: the cue went, and they were left on 507 × 176 km); under every goal, and with the director off, the same
+9,000 steps of controls give the same flight at every step; and 400 s flown by the cues to orbit are the same
+flight, to the bit, as with no goal said.
+
 **On the page** (`web/src/fd-view.js`; the numbers in `fd-hud.js`).
 
 - **The primary flight display**, at the foot of the screen: the attitude ball, a magenta pitch bar and
