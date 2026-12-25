@@ -7,15 +7,7 @@ parts, `Bridge/` and `OrbitCore/`, have no engine in them and are tested to the 
 
 ## Where to look first when it does not build
 
-Everything here is from a page of the 5.8 reference but for these, which are from memory:
-
-| what | where |
-|---|---|
-| the signatures of `OnPaint` and `ComputeDesiredSize`, which no page prints | `SSpaceplaneDisplay.h` |
-| that a camera has `bOverrideAspectRatioAxisConstraint` and `AspectRatioAxisConstraint` | the constructor in `Spaceplane.cpp` |
-| that `/Engine/BasicShapes/BasicShapeMaterial` has a colour named `Color` (a post on Epic's forum says so) | `SpaceplaneShapes.cpp` |
-| `unreal.MaterialFactoryNew`, `unreal.CustomInput`, the plain expression classes | `Content/Python/make_craft.py` |
-| the names of the two editor plugins the script wants, `PythonScriptPlugin` and `EditorScriptingUtilities` | your `.uproject` |
+`START_HERE.md` has a table of what rests on memory, by file and call: first there.
 
 If the build stops at **the core** ("needs precise floating point"), the module's `FPSemantics` in `Spaceplane.Build.cs` has been lost. If it stops at the **shadowing of names** or an unused variable in `Bridge/` or `OrbitCore/`, `Private/Quiet.h` and `Private/Core/CoreSource.h` are where such warnings are put to rest: add to them, and leave the files themselves as they are, or the hash no longer means anything.
 
@@ -59,7 +51,7 @@ A pad: the left stick pitch and roll, the right one sideways the rudder, the rig
 ## What it is not, yet
 
 - **It makes no sound.** The numbers for one are in every frame's `Picture.sound`.
-- **The sonic boom is a line of words and a shake.** `Boom/` says what is coming and what can be done today.
+- **The sonic boom is a line of words and a shake.** `Boom/` says what there is to put in its place.
 - **No vapour over the wings**; `Ideas/7` has its sums, and `Picture` the numbers.
 - **The craft is a procedural mesh**, one section to each material of each part, made as the game runs. It has no Nanite, nobody has seen what Lumen makes of it, and it has no collision (it never pushes anything of yours; the core has its own). For Nanite, import `Craft/spaceplane.glb` and put static meshes in the parts' place: the parts and their moves are the same, by name (`Craft/rig.json`).
 - **Its shadow on the ground** is whatever your light makes of it; it carries lamps, but they light nothing.

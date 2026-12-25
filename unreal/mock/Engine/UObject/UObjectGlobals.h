@@ -8,4 +8,4 @@ class UPackageMap;
 UObject* MockLoad(const TCHAR* Path);
 
 template <class T>
-T* LoadObject(UObject* Outer, const TCHAR* Name, const TCHAR* Filename, uint32 LoadFlags, UPackageMap* Sandbox) { (void)Outer; (void)Filename; (void)LoadFlags; (void)Sandbox; return Cast<T>(MockLoad(Name)); }
+T* LoadObject(UObject* Outer, FStringView Name, FStringView Filename = FStringView(), uint32 LoadFlags = LOAD_None, UPackageMap* Sandbox = nullptr) { (void)Outer; (void)Filename; (void)LoadFlags; (void)Sandbox; return Cast<T>(MockLoad(std::wstring(Name.S).c_str())); }

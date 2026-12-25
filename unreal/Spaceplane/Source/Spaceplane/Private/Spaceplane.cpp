@@ -117,8 +117,7 @@ ASpaceplane::ASpaceplane()
 	Camera->SetUsingAbsoluteLocation(true);
 	Camera->SetUsingAbsoluteRotation(true);
 	Camera->bUsePawnControlRotation = false;
-	// The lens is from side to side whatever the screen's shape, for the display is laid out by that. These two are from memory: the page of
-	// UCameraComponent was not read as far as them.
+	// the lens is from side to side whatever the screen's shape, for the display is laid out by that
 	Camera->bOverrideAspectRatioAxisConstraint = true;
 	Camera->AspectRatioAxisConstraint = EAspectRatioAxisConstraint::AspectRatio_MaintainXFOV;
 

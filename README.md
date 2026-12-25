@@ -2904,7 +2904,8 @@ Its tests are `ctest -R unreal`; `-DORBIT_UNREAL=OFF` leaves them out. `node
 flight/orbit/unreal/tools/export-shapes.mjs` writes this page's craft and Ring as glTF files for it.
 
 **The craft alone, for another project.** `node flight/orbit/unreal/tools/package-craft.mjs` makes one zip of it: the shape with its paint baked and its pictures, the core with what
-proves it, a second plugin that is a guest in a project not its own, the ideas in plain words with their numbers, and recorded flights to hold a port against. `handoff/CRAFT_PACKAGE.md`
+proves it, a second plugin that is a guest in a project not its own, the ideas in plain words with their numbers, recorded flights to hold a port against, the airport, and the
+sonic boom's sounds and curves where the tool that writes them is in the tree. `handoff/CRAFT_PACKAGE.md`
 says what for, `unreal/README.md` how it is made and what has been checked; `ctest -R unreal.package` unpacks it in an empty folder, builds it and flies it.
 
 ## Build and test
