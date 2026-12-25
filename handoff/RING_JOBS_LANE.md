@@ -110,4 +110,4 @@ the director's lane has the question.
 - The guard at the yokes (GJ5): told to the integrating session; the guard's lane has it.
 - The Earth's picture of the boom inside the wheel (GJ6): the cloud, the flash, the shells; the boom lane's files, and a frame of their own for them.
 - The ghost of somebody else: a lap is 9 kB of text, and could be pasted.
-- On a phone both are flown by the tests' hands put on the page's own, and fit (J26); no thumb has flown either.
+- On a phone both are flown by the tests' hands put on the page's own, and fit (J29); no thumb has flown either.
