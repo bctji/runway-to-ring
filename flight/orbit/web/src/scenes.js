@@ -92,7 +92,7 @@ export const scenes = {
     this.touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
     this.build(ctx);
     const asked = sceneAsked(location.search);
-    if (asked === null) ctx.say(`No start point called ${new URLSearchParams(location.search).get('scene')}: there are ${sceneNames()}`);
+    if (asked === null) { const words = `No start point called ${new URLSearchParams(location.search).get('scene')}: there are ${sceneNames()}`; if (this.log) this.log.notice(words); else ctx.say(words); }   // said while the first pictures are seen (game-log.js), not while the page loads
     else if (asked !== undefined) { this.page = 'places'; this.go(ctx, asked, { fresh: true }); }
   },
 
