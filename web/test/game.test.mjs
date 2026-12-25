@@ -493,7 +493,7 @@ export async function flyJob(c, job, hand, most = job.minutes > 6 ? 2400 : 600) 
   c.m._oc_scene(0);
   assert.equal(c.m._oc_scene(SCENE[job.scene]), 1, job.scene);
   c.m._oc_guard(1);
-  c.m._oc_nerve(NERVE.earth);
+  c.m._oc_nerve(job.nerve === 'ring' ? NERVE.ring : NERVE.earth);   // as the page asks (game-view.js)
   c.m._oc_hands(1);
   c.read();
   if (Math.round(c.s.auto) !== AUTO.off) c.auto(AUTO.off);
@@ -641,6 +641,12 @@ test('Once Round, three ways: high over the thick air, done; low, done well; low
   assert.ok(told.high.got[2] < 0.2, `${told.high.got[2]} of the way round under 60 m, by one who flew at 85`);
   assert.ok(told.bold.t < 90 && told.low.t > 120, `${told.bold.t.toFixed(1)} s and ${told.low.t.toFixed(1)} s`);
   assert.equal(told.bold.saved + told.low.saved + told.high.saved, 0, 'the guard had it');
+  // nerve counts about the Ring here: nothing for flying high; on one's shadow or not, a little for being low; and through the sound barrier low, the most
+  const acts = (r) => r.acts.map((e) => ACTS[e.act].id);
+  t.diagnostic(`nerve: high ${points(told.high.nerve)}; low ${points(told.low.nerve)} (${acts(told.low)}); bold ${points(told.bold.nerve)} (${acts(told.bold)})`);
+  assert.equal(told.high.nerve, 0);
+  assert.ok(acts(told.bold).includes('bang') && told.bold.nerve > told.low.nerve && told.bold.nerve > 1000, `${told.bold.nerve} for ${acts(told.bold)}`);
+  assert.ok(nerveOf(job).length > 40 && nerveOf(job) !== nerveOf(jobOf('between-appointments')) && nerveOf(jobOf('night-shift')) === '');
 });
 
 test('Night Shift, three ways: down on the cross, done well; braking later, in a minute and a half, beautifully; and down short of the pad is not down on a pad', { skip: noCore }, async (t) => {
@@ -723,6 +729,7 @@ test('a ghost: a lap kept twice a second in whole numbers, small enough for the 
   assert.equal(keepGhost(refuses, 'x', lap), false);
   const { rows: _, ...first } = JOBS[0];
   assert.throws(() => readLog({ jobs: [{ ...first, ghost: true }] }), /wants a lap/);
+  assert.throws(() => readLog({ jobs: [{ ...first, nerve: 'ring' }] }), /begins in the Ring/);
 });
 
 test('a ghost stands in the picture where the craft was: its own mark is where it is and lies as it lies, and an old one is behind it on the same floor', { skip: noCore }, async () => {
