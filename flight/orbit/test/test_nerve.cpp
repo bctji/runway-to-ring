@@ -14,10 +14,13 @@
 // TEST: what_the_acts_are
 // TEST: not_everybodys
 // TEST: whole_and_finite
+// TEST: about_the_ring
 
 #include "../core/orbit_core.h"
+#include "../core/orbit_deck.h"
 #include "../core/orbit_scene.h"
 #include "../core/orbit_skyline.h"
+#include "../core/deck_internal.h"
 #include "../core/internal.h"
 #include "../core/sea.h"
 #include "../core/skyline.h"
@@ -438,6 +441,113 @@ void notEverybodys() {
     CHECK(f.calls.empty() && nerve(OC_NERVE_BANK) == 0, "%d acts with the wheels down", (int)f.calls.size());
 }
 
+// ---- about the Ring --------------------------------------------------------------------------------------------------
+
+// In the open Ring's band: th degrees about the axis from spoke 0, c m across from the middle, h m over the floor, going spinward at `along` m/s and across
+// at `across`, level, its nose the way it goes along the floor, banked by `bank`. k steps after the flight as it was: carried, as test_job's lap is.
+void ride(const State& was, int k, double th, double c, double h, double along, double across = 0, double bank = 0) {
+    State& s = oc::g;
+    const oc::NerveState kept = s.nerve;
+    s = was;
+    s.nerve = kept;
+    s.n = was.n + k;
+    s.gear = 0;
+    s.autoMode = OC_AUTO_OFF;
+    const oc::deck::Frame f = oc::deck::frameAt(oc::timeOf(s));
+    const double a = th * D2R, rho = OC_RING_FLOOR_M - h;
+    const V3 out = oc::deck::fromRing(f, {std::sin(a), 0, std::cos(a)}), spin = oc::deck::fromRing(f, {std::cos(a), 0, -std::sin(a)}), axis = f.y, at = out * rho + axis * c;
+    const V3 nose = oc::unit(spin * along + axis * across), down = oc::rotateAbout(out, nose, bank);
+    s.r = f.c + at;
+    s.v = f.vc + oc::cross(axis * OC_RING_SPIN, at) + spin * along + axis * across;
+    s.q = oc::fromAxes(nose, oc::cross(down, nose), down);
+    s.w = {0, 0, 0};
+    oc::nerveAfterStep(s);
+}
+
+// Nerve about the Ring, asked for: low over its floor, along a wall, under a yoke with little over the back, straight at a wall and away; each wall of each
+// sixth of the wheel a thing of its own. Not asked for, or in a crew's hands, nothing. And flown for real from the floor's start point, the drive wide open:
+// through Mach 1 under the air's top, called; and the flight the one it is with nerve off.
+void aboutTheRing() {
+    begin(OC_SCENE_FLOOR);
+    const State was = oc::g;
+    const double R = OC_RING_FLOOR_M, half = oc::reaches({0, 1, 0}), low = oc::reaches({0, 0, 1}), high = oc::reaches({0, 0, -1});
+    const auto run = [&](int mode, double secs, const std::function<void(int, double)>& at) {
+        oc::g = was;
+        oc_nerve(OC_NERVE_OFF);
+        oc_nerve(mode);
+        for (int k = 0; k < (int)(secs / OC_DT); ++k) at(k, k * OC_DT);
+        oc::writeOut();
+    };
+    // low: 10 m of air under it at 200 m/s against the spin, three seconds
+    const double th0 = 100;   // degrees: off the deck, between two spokes
+    run(OC_NERVE_RING, 3, [&](int k, double t) { ride(was, k, th0 - 200 * t / R / D2R, 0, 10 + low, -200); });
+    std::printf("  over the floor: %.1f m under it, %.0f m/s past it, %.0f points a second; on its shadow %.0f times, the lowest %.1f m\n", nerve(OC_NERVE_GAP), nerve(OC_NERVE_PAST), nerve(OC_NERVE_RUNS), times(OC_ACT_SHADOW),
+                best(OC_ACT_SHADOW));
+    CHECK(nerve(OC_NERVE_WHY) == OC_NERVE_NO_NONE && std::fabs(nerve(OC_NERVE_GAP) - 10) < 0.01 && std::fabs(nerve(OC_NERVE_PAST) - 200) < 0.5 && nerve(OC_NERVE_RUNS) > 100, "why %.0f, gap %.2f, past %.1f, %.0f a second", nerve(OC_NERVE_WHY),
+          nerve(OC_NERVE_GAP), nerve(OC_NERVE_PAST), nerve(OC_NERVE_RUNS));
+    CHECK(times(OC_ACT_SHADOW) == 1 && std::fabs(best(OC_ACT_SHADOW) - 10) < 0.01 && nerve(OC_NERVE_SUM) > 300, "on its shadow %.0f times, %.2f m, the chain at %.0f", times(OC_ACT_SHADOW), best(OC_ACT_SHADOW), nerve(OC_NERVE_SUM));
+    // the same, not asked for about the Ring; and asked for, with the wheels down, which is a landing
+    run(OC_NERVE_EARTH, 3, [&](int k, double t) { ride(was, k, th0 - 200 * t / R / D2R, 0, 10 + low, -200); });
+    CHECK(nerve(OC_NERVE_WHY) == OC_NERVE_NO_HIGH && nerve(OC_NERVE_ACTS) == 0 && nerve(OC_NERVE_SUM) == 0, "not asked for: why %.0f, %.0f acts", nerve(OC_NERVE_WHY), nerve(OC_NERVE_ACTS));
+    run(OC_NERVE_RING, 3, [&](int k, double t) { ride(was, k, th0 - 200 * t / R / D2R, 0, 10 + low, -200); oc::g.gear = 1; oc::g.nerve = oc::NerveState{}; oc::g.nerve.on = OC_NERVE_RING; oc::nerveAfterStep(oc::g); });
+    CHECK(nerve(OC_NERVE_GAP) == 999 && nerve(OC_NERVE_ACTS) == 0, "the wheels down: gap %.1f, %.0f acts", nerve(OC_NERVE_GAP), nerve(OC_NERVE_ACTS));
+    // along a wall: 8 m from the lowest terrace's face and under its top, then away; the other wall is as good as new, the same one again worth half
+    const double beside = OC_RING_LAND_M - half - 8;
+    const auto along = [&](double th, double side) { return [&, th, side](int k, double t) { ride(was, k, th - 200 * t / R / D2R, t < 2 ? side * beside : side * 200, 5 + low, -200); }; };
+    double worth[3];
+    oc::g = was; oc_nerve(OC_NERVE_OFF); oc_nerve(OC_NERVE_RING);
+    int n = 0;
+    for (const double side : {1.0, -1.0, 1.0}) {
+        const auto leg = along(th0, side);
+        for (int k = 0; k < 125; ++k) leg(k, k * OC_DT);
+        oc::writeOut();
+        worth[n++] = oc_nerve_calls_out()[OC_CALL_WORTH];
+        CHECK(oc_nerve_calls_out()[OC_CALL_ACT] == OC_ACT_SHAVE && std::fabs(oc_nerve_calls_out()[OC_CALL_SIZE] - 8) < 0.01, "the last act %s, %.2f m", NAMES[(int)oc_nerve_calls_out()[OC_CALL_ACT]], oc_nerve_calls_out()[OC_CALL_SIZE]);
+    }
+    std::printf("  along a wall 8 m off at 200 m/s: %.0f points; the other wall %.0f; the first again %.0f\n", worth[0], worth[1], worth[2]);
+    CHECK(times(OC_ACT_SHAVE) == 3 && worth[1] == worth[0] && std::fabs(worth[2] - worth[0] / 2) <= 10, "%.0f, %.0f, %.0f points, %.0f times", worth[0], worth[1], worth[2], times(OC_ACT_SHAVE));
+    // the next sixth's wall is another: the same side, a spoke on
+    for (int k = 0; k < 125; ++k) along(th0 + 60, 1.0)(k, k * OC_DT);
+    oc::writeOut();
+    CHECK(oc_nerve_calls_out()[OC_CALL_WORTH] == worth[0], "the next sixth's wall: %.0f points for %.0f", oc_nerve_calls_out()[OC_CALL_WORTH], worth[0]);
+    // under a yoke, spoke 2's: 25 m of air over its back, 240 m up; and 100 m up, which is under it and nothing
+    for (const double room : {25.0, 200.0}) {
+        run(OC_NERVE_RING, 2.4, [&](int k, double t) { ride(was, k, 120 + (240 - 200 * t) / R / D2R, 0, OC_RING_FLOOR_M - OC_YOKE_R1_M - room - high, -200); });
+        std::printf("  under a yoke with %.0f m over its back: called %.0f times, %.1f m\n", room, times(OC_ACT_UNDER), best(OC_ACT_UNDER));
+        CHECK(room < 60 ? times(OC_ACT_UNDER) == 1 && std::fabs(best(OC_ACT_UNDER) - room) < 0.01 : times(OC_ACT_UNDER) == 0, "%.0f m over its back: %.0f times, %.2f m", room, times(OC_ACT_UNDER), best(OC_ACT_UNDER));
+    }
+    // straight at a wall at 150 m/s across, its nose first, 6 m up, which is under the lowest terrace's top; and away with 1.2 s left
+    const double nose = oc::reaches({1, 0, 0});
+    run(OC_NERVE_RING, 4, [&](int k, double t) { const double turn = (OC_RING_LAND_M - nose - 2 - 100) / 150 - 1.2; ride(was, k, th0, t < turn ? 100 + 150 * t : 100 + 150 * turn - 150 * (t - turn), 6 + low, 0, t < turn ? 150 : -150); });
+    std::printf("  at a wall at 150 m/s, and away: the brink %.0f times, %.2f s left\n", times(OC_ACT_BRINK), best(OC_ACT_BRINK));
+    CHECK(times(OC_ACT_BRINK) == 1 && std::fabs(best(OC_ACT_BRINK) - 1.2) < 0.12, "the brink %.0f times, %.2f s", times(OC_ACT_BRINK), best(OC_ACT_BRINK));
+    // level along the floor at 400 m/s, 30 m up, it flies at nothing: the floor's curve is followed
+    run(OC_NERVE_RING, 3, [&](int k, double t) { ride(was, k, th0 - 400 * t / R / D2R, 0, 30 + low, -400); });
+    CHECK(times(OC_ACT_BRINK) == 0 && oc::g.nerve.doing.brink == 0, "level over the floor it is on the brink: %.2f s", oc::g.nerve.doing.brink);
+
+    // flown: from the start point with the drive wide open, the nose by the height, to Mach 1.1; with nerve about the Ring, about the Earth only, and off
+    struct Flown { V3 r, v; double bang, banged, mach, bank; } flown[3];
+    int i = 0;
+    for (const int mode : {(int)OC_NERVE_RING, (int)OC_NERVE_EARTH, (int)OC_NERVE_OFF}) {
+        begin(OC_SCENE_FLOOR);
+        oc_nerve(mode);
+        double trim = 2;
+        for (int k = 0; k < 25 * 50; ++k) {
+            const double* d = oc_deck_out();
+            const double v = std::fmax(60.0, -d[OC_DECK_ALONG]), off = 35 - d[OC_DECK_HEIGHT];
+            trim = std::fmax(-3.0, std::fmin(8.0, trim + 0.002 * off * 57.3 / v * 0.2));
+            const double nose = (trim + (0.15 * off - 0.6 * d[OC_DECK_VERTICAL]) * 57.3 / v) * D2R;
+            oc_controls(std::fmax(-1.0, std::fmin(1.0, (nose - oc::g.thetaT) / (8 * D2R))), 0, 0, 1, 0, 0, 0, 0, 0);
+            oc_step(1);
+        }
+        flown[i++] = {oc::g.r, oc::g.v, times(OC_ACT_BANG), best(OC_ACT_BANG), oc_out()[OC_MACH], nerve(OC_NERVE_BANK) + nerve(OC_NERVE_WORTH)};
+    }
+    std::printf("  flown from the floor's start, the drive wide open, 25 s: Mach %.2f; through Mach 1 called %.0f times, %.0f m over the floor; %.0f points\n", flown[0].mach, flown[0].bang, flown[0].banged, flown[0].bank);
+    CHECK(flown[0].mach > 1.1 && flown[0].bang == 1 && flown[0].banged > 15 && flown[0].banged < 70 && flown[0].bank > 500, "Mach %.2f, %.0f bangs at %.1f m, %.0f points", flown[0].mach, flown[0].bang, flown[0].banged, flown[0].bank);
+    CHECK(flown[1].bang == 0 && flown[1].bank == 0, "not asked for about the Ring: %.0f bangs, %.0f points", flown[1].bang, flown[1].bank);
+    for (int j : {1, 2}) CHECK(std::memcmp(&flown[j].r, &flown[0].r, sizeof(V3)) == 0 && std::memcmp(&flown[j].v, &flown[0].v, sizeof(V3)) == 0, "the flight is another with nerve %s", j == 1 ? "about the Earth" : "off");
+}
+
 void wholeAndFinite() {
     double most = 0;
     int acts = 0, saves = 0;
@@ -475,6 +585,7 @@ const Test tests[] = {
     {"what_the_acts_are", whatTheActsAre},
     {"not_everybodys", notEverybodys},
     {"whole_and_finite", wholeAndFinite},
+    {"about_the_ring", aboutTheRing},
 };
 
 }   // namespace

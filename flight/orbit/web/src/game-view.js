@@ -70,8 +70,9 @@ export const game = {
 
   // The core starts every flight with it off, so that a flight that never asks is what it always was. Asked here for each.
   ask(ctx) {
-    if (Math.round(this.n.on) === NERVE.earth) return;
-    ctx.core.m._oc_nerve(NERVE.earth);
+    const where = ctx.game && ctx.game.job && ctx.game.job.nerve === 'ring' ? NERVE.ring : NERVE.earth;   // about the Ring only in a job that asks for it (jobs.json): off in the approach to it otherwise
+    if (Math.round(this.n.on) === where) return;
+    ctx.core.m._oc_nerve(where);
     ctx.core.read();
     this.news.reset();
     this.clear();

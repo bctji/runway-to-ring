@@ -252,7 +252,18 @@ to go, and the two marks are the two ways of being good at it: **round in 1:40**
 flown higher). Under the line stand the height over the floor and the speed, which is what it is flown by. Made-up pilots (`player.mjs`, `floorHand`: the nose by how far off the height is
 and how fast it is leaving it): 85 m up at 200 m/s, done, 2:29; 35 m up, done well, 2:31; a practised hand, who knows how the weight goes with the speed, at 400 m/s, done beautifully,
 1:26, between 25 and 46 m all the way. With the guard on that hand goes round at 440 m/s in 81.0 s; with the drive wide open the guard takes the craft some 900 m before a yoke, at 459 m/s,
-and throws it up out of the air (INVARIANTS, GJ5); with the guard off it is 72.8 s and Mach 1.5. Nerve does not count about the Ring (GJ4): here the marks stand for it.
+and throws it up out of the air (INVARIANTS, GJ5); with the guard off it is 72.8 s and Mach 1.5.
+
+**Nerve about the Ring** (`core/nerve.cpp`, `lookRing`; `OC_NERVE_RING`, which a job asks for with `"nerve": "ring"`, and Once Round does). In the open Ring's band what is near is its
+floor, its rim walls with the terraces at their feet, and the yokes; up is the way to the axis; and the craft's way is its way over the floor. So it runs there as over the Earth,
+near and fast, and the same acts are called: on its shadow (under 18 m for two seconds), along a wall within 20 m, each wall of each sixth of the wheel a thing of its own and the
+same one again worth half, on its back, a roll, a loop, the way turned about, straight at the floor or a wall with under two seconds left and away, Mach 1 under the air's top, and
+under a yoke with less than 60 m over the back, which is 240 m up, where the air is a hundredth and the wing carries nothing. Level along the floor it flies at nothing: what it
+flies at is reckoned along the floor's own curve. With the wheels down the floor does not count, as on the Earth. From the tests (`test_nerve`, `about_the_ring`): 10 m over the
+floor at 200 m/s, 294 points a second, and on its shadow after two seconds; along a wall 8 m off, 340 points, the other wall 340, the first again 170, the next sixth's 340; under
+a yoke with 25 m over the back, called, with 200 m, not; flown from the floor's start with the drive wide open, through Mach 1 at 57 m, 869 points in 25 s; and the flight the same
+to the bit with nerve about the Ring, about the Earth only, or off. Once Round's pilots: 85 m up, nothing; 35 m up at 200 m/s, 299; the practised hand at 400 m/s, 2,048, the
+double bang at 27 m among them. The lakes, the houses and the bridges are the page's and not solid, and nerve knows nothing of them (GJ2); nor of the spokes over the air (GJ4).
 
 **The ghost** (`game-ghost.js`, `game-ghost-view.js`). The best lap is kept in the browser and flown again beside the next one: a craft's outline in amber, which is this page's colour for
 whatever is to be made for and is nothing like the craft's white, where the best lap was so long after its start; a dashed thread from the craft to it; a mark on it in the sky as a place has,
