@@ -64,6 +64,9 @@ export const game = {
     this.box.setAttribute('aria-hidden', 'true');
     this.still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.keys = !(typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches);
+    // What a chain came to has been read once its words have run out: the box goes with them, at once, and does not wait for the next picture to be told
+    // so. Where a picture takes a second to draw, it stood there dark and empty for as long.
+    this.gone.addEventListener('animationend', () => { this.until = 0; if (!this.chain) this.box.classList.remove('shown', 'told'); });
     document.getElementById('hud').append(this.box);
     this.ask(ctx);
   },
@@ -103,6 +106,7 @@ export const game = {
     for (const p of this.acts.children) if (ctx.now > Number(p.dataset.until)) { if (p.classList.contains('old')) p.remove(); else { p.classList.add('old'); p.dataset.until = ctx.now + 400; } }
     const links = Math.round(n.links), chain = n.sum > 0 && (links > 0 || !(ctx.now < (this.until || 0))), worth = links > 1 ? `×${links}` : '';   // what the last one came to is read first, unless the next has an act already
     if (this.links.textContent !== worth) this.links.textContent = worth;
+    this.chain = chain;
     const sum = chain ? points(n.sum) : '';
     if (this.sum.textContent !== sum) this.sum.textContent = sum;
     this.line.style.transform = `scaleX(${chain ? Math.max(0, Math.min(1, n.left)).toFixed(3) : 0})`;
