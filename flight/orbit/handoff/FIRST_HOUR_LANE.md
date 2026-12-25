@@ -27,7 +27,13 @@ each with a test where a test can hold it and a still before and after where it 
 - **The craft a black cut-out on the card and from the ground**: it is the belly, which is black tile, seen from below against a dawn sky. The tiles
   want light from the ground under them; that is the look of the craft, not a slip. Not touched.
 - **The runway mottled**: on this line it is far milder than in release 1's pictures (the stills `01-first-light-rolling`). Not touched.
-- **On foot: a marshaller's double after turning, grey squares under the craft**: see the end of this file for where that stands.
+- **On foot: a marshaller's double after turning, grey squares under the craft**: neither shows on this line. From pad 2, down the ladder and turned
+  round by the arrow keys, the marshaller behind the ladder is whole in the very frame after the turn and a second later, and what is under the craft
+  is its belly's dark tiles (the still `10-on-foot-turned`). The walk's look has changed since release 1 (the ladder too). If the double is seen
+  again, the first place to look is the wet deck's mirror (`ring-deck-mirror.js`), which draws the crew a second time from under the plating.
+- **The replay from the wing**: mended after the first try failed twice, and the reason is worth keeping. The cloud over the wing hides some four
+  parts in five of what is behind each metre of it and is clamped at that, so a third of what the Ring's deep air asks for was still the clamp; and
+  the wing's tip, where that camera rides, is 17 m from the craft's middle. `mistSeen` is applied after the clamp, and is a fiftieth within 20 m.
 
 ## How the stills are taken
 

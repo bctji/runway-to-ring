@@ -179,15 +179,15 @@ export class Mist {
 
   static shows(m) { return m.core + m.sheet + m.wake > 0.03; }
 
-  // m: leeMist's; flow: the air's way past the craft, its frame; speed m/s; sun: the way to it, the craft's frame; barrier: near
+  // m: leeMist's; seen: how much of it this eye sees, 0 to 1 (fx-math.js, mistSeen); flow: the air's way past the craft, its frame; speed m/s; sun: the way to it, the craft's frame; barrier: near
   // Mach 1, [where the shock stands, m, how much it is there, how near]; flash: { p, size, colour } or null.
-  update(m, flow, speed, clock, eye, sun, sunLight, skyLight, floor, near = 1, { barrier = [-99, 0, 0], flash = null } = {}) {
+  update(m, seen, flow, speed, clock, eye, sun, sunLight, skyLight, floor, near = 1, { barrier = [-99, 0, 0], flash = null } = {}) {
     this.mesh.visible = Mist.shows(m);
     if (!this.mesh.visible) return;
     const u = this.uniforms, steep = Math.max(0, flow[1]), top = 3.5 + 30 * steep, tail = -17 - 30 * Math.max(0, -flow[0]);
     u.uLow.value.set(tail, -1.6, -11.5);
     u.uHigh.value.set(10.5, top, 11.5);
-    u.uMist.value.set(Math.min(m.core, 4), Math.min(m.sheet, 3), Math.min(m.wake, 2.2), m.burst);
+    u.uMist.value.set(Math.min(m.core, 4) * seen, Math.min(m.sheet, 3) * seen, Math.min(m.wake, 2.2) * seen, m.burst);   // seen: of what there is at the most; in the Ring's deep air a share of what there might be is still all of it
     u.uFlow.value.set(...flow);
     u.uSpeed.value = Math.min(speed, 260);
     u.uClock.value = clock % 1000;
