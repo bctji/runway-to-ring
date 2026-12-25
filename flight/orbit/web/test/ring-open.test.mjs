@@ -142,6 +142,62 @@ test('from over it the land is green, its lakes blue, its night dark but not bla
   } finally { await browser.close(); }
 });
 
+test('a tree is still a tree to an eye that comes right up to it: leaves and boughs before it, and the land seen between them', { skip: why, timeout: 600000 }, async () => {
+  // an oak ten metres tall or so, in a meadow, with no other tree within 14 m of it
+  const wood = plant(), T = (i) => ({ s: wood.data[i * STRIDE], c: wood.data[i * STRIDE + 1], tall: wood.data[i * STRIDE + 3], kind: wood.data[i * STRIDE + 4] });
+  let oak = null;
+  for (let i = 0; i < wood.count && !oak; i++) {
+    const t = T(i);
+    if (t.kind !== 0 || t.tall < 9 || t.s < 3000 || t.s > 9000 || !['meadow', 'park'].includes(placeAt(t.s, t.c).kind)) continue;
+    let lone = true;
+    for (let j = Math.max(0, i - 400); j < Math.min(wood.count, i + 400) && lone; j++) if (j !== i && Math.hypot(T(j).s - t.s, T(j).c - t.c) < 14) lone = false;
+    if (lone) oak = t;
+  }
+  assert.ok(oak, 'an oak standing by itself');
+  const browser = await chromium.launch({ args: ARGS });
+  try {
+    const { p, errors } = await open(browser, 'q=low&world=open');
+    // how much of the middle of the picture the trees take, from a person's height off metres from the oak's foot, looking into its crown
+    const share = (off) => p.evaluate(async ({ oak, off }) => {
+      const o = window.orbitSketch, R = 5000, V3 = o.ctx.camera.position.constructor, P = (s, c, h) => [(R - h) * Math.sin(s / R), c, (R - h) * Math.cos(s / R)];
+      const sunUp = () => { const q = o.core.s, S = [q.sunE, q.sunN, q.sunU], x = [q.ringRefE, q.ringRefN, q.ringRefU], y = [q.ringAxE, q.ringAxN, q.ringAxU], z = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]], d = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2]; return -(d(S, x) * Math.sin(oak.s / R) + d(S, z) * Math.cos(oak.s / R)); };
+      for (let i = 0; i < 200 && sunUp() < 0.6; i++) o.core.step(20);
+      if (!window.eye) {
+        const was = o.ring.update.bind(o.ring), earth = o.earth.update.bind(o.earth);
+        o.ring.update = (rel, y, x, ...rest) => {
+          const z = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]];
+          window.world = (q) => [0, 1, 2].map((i) => x[i] * q[0] + y[i] * q[1] + z[i] * q[2]);
+          const e = window.world(window.eye.at);
+          for (let i = 0; i < 3; i++) rel[i] = -e[i];
+          was(rel, y, x, ...rest);
+        };
+        o.earth.update = (camera, ...rest) => { const e = window.eye; camera.up.set(...window.world(e.up)); camera.lookAt(new V3(...window.world([0, 1, 2].map((i) => e.to[i] - e.at[i])))); camera.updateMatrixWorld(); o.craft.group.visible = false; earth(camera, ...rest); };
+      }
+      window.eye = { at: P(oak.s - off, oak.c - 0.3 * off, 1.7), to: P(oak.s, oak.c, 0.55 * oak.tall), up: [-Math.sin(oak.s / R), 0, -Math.cos(oak.s / R)] };
+      const gl = o.renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+      const picture = async () => {
+        await window.frames_(3);
+        const px = new Uint8Array(w * h * 4);
+        await new Promise((done) => { const render = o.pipeline.render.bind(o.pipeline); o.pipeline.render = (d) => { render(d); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); o.pipeline.render = render; done(); }; });
+        return px;
+      };
+      const trees = [o.ring.open.trees.mesh, o.ring.open.trees.shade], with_ = await picture();
+      for (const m of trees) m.layers.set(7);            // out of every camera's sight, whatever their own bookkeeping says of them
+      const without = await picture();
+      for (const m of trees) m.layers.set(0);
+      let n = 0, on = 0;
+      for (let j = Math.floor(h * 0.25); j < h * 0.75; j++) for (let i = Math.floor(w * 0.25); i < w * 0.75; i++, n++) { const k = (j * w + i) * 4; if (Math.abs(with_[k] - without[k]) + Math.abs(with_[k + 1] - without[k + 1]) + Math.abs(with_[k + 2] - without[k + 2]) > 24) on++; }
+      return on / n;
+    }, { oak, off });
+    const far = await share(16), near = await share(7), under = await share(3);
+    assert.ok(far > 0.2, `from 16 m the oak takes ${far.toFixed(2)} of the middle of the picture`);
+    assert.ok(near > 0.45 && near < 0.97, `from 7 m, ${near.toFixed(2)}: a crown, with a little of the land through it`);
+    assert.ok(under > 0.3 && under < 0.9, `from 3 m, ${under.toFixed(2)}: leaves and boughs, and the land between them`);
+    assert.deepEqual(errors, []);
+    await p.close();
+  } finally { await browser.close(); }
+});
+
 test('no dark shows between a bare stretch of wall and the cornice it stands on', { skip: why, timeout: 600000 }, async () => {
   const bare = [-1, 1].map((side) => wallCells()[side].filter((c) => c.depth === 0 && (c.s1 < DECK_S0 || c.s0 > DECK_S1)).sort((a, b) => (b.s1 - b.s0) - (a.s1 - a.s0))[0]);
   assert.ok(bare.every((c) => c.s1 - c.s0 > 150), 'a long stretch with no block before it on either wall');
