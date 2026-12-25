@@ -56,7 +56,7 @@ test('Once Round on the page: through the sound barrier with the eye behind the 
   try {
     const { p, errors, run, seat, ended, text, see } = await open(browser, '?q=low&job=once-round');
     assert.equal(await see(() => window.localStorage.getItem('runway-to-ring.ghost.once-round')), null);
-    await seat('floorHand(o.core.deck, o.core.ringAir, h, m, { high: 35, speed: window.lapSpeed || 400, fine: true }); window.fastest = Math.max(window.fastest || 0, o.core.s.mach); window.flank = window.flank || Boolean(o.ctx.boom.eye);');
+    await seat('floorHand(o.core.deck, o.core.ringAir, h, m, { high: 35, speed: window.lapSpeed || 400, fine: true }); window.fastest = Math.max(window.fastest || 0, o.core.s.mach); window.flank = window.flank || Boolean(o.ctx.boom.eye); window.rings = Math.max(window.rings || 0, (o.ctx.boomRings || []).length); window.kicks = Math.max(window.kicks || 0, o.ctx.boom.blows.length); window.said = (window.said || \'\') + \'|\' + document.getElementById(\'say\').textContent.slice(0, 14); window.drawn = Math.max(window.drawn || 0, ...o.ring.open.ground.craft.uBoomK.value);');
     await run(8);
     assert.match(await text('#statusline'), /^Once round, against the spin.* · \d\d\.\d km to go$/);
     assert.equal(await see(() => window.orbitSketch.core.nerve.on), 2, 'nerve is not asked for about the Ring');
@@ -65,6 +65,9 @@ test('Once Round on the page: through the sound barrier with the eye behind the 
     assert.ok(await ended(140), 'the lap is not over');
     const fast = await see(() => ({ mach: window.fastest, flank: window.flank }));
     assert.ok(fast.mach > 1.05 && fast.flank === false, `Mach ${fast.mach} at the most; the eye taken to the craft's flank: ${fast.flank}`);
+    // the wheel's own boom: two blows through the picture at Mach 1, their rings on the floor for the land to draw, and met again coming round the other way
+    const wheel = await see(() => ({ rings: window.rings, kicks: window.kicks, drawn: window.drawn, mach: window.said.includes('|Mach 1, inside'), met: window.said.includes('|Your own boom') }));
+    assert.ok(wheel.rings >= 3 && wheel.kicks >= 2 && wheel.drawn > 0.3 && wheel.mach && wheel.met, JSON.stringify(wheel));
     assert.match(await text('#ending h2'), /^Done beautifully, in 1:2\d$/);
     assert.match(await text('#ending .nerve'), /^Nerve\s+[\d,]{5,}\s+most [\d,]+\s+Time\s+1:2\d\.\d/);   // nerve counts about the Ring here: the bang low over the floor, and the floor itself
     assert.match(await text('#ending ul'), /Once round the wheel, under the yokes\s+✓\s+Round in 1:40\s+1:2\d\s+✓\s+All of it under 60 m/);

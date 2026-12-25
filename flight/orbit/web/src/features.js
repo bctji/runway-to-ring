@@ -28,6 +28,7 @@
 
 import { airfield } from './airfield-view.js';
 import { autoland } from './autoland-view.js';
+import { boomRing } from './boom-ring.js';
 import { boom } from './boom-view.js';
 import { challenges } from './challenges-view.js';
 import { deck } from './deck-view.js';
@@ -76,4 +77,4 @@ import { walk } from './walk-view.js';
 // was put. The score of nerve (game) comes before the log, which begins a job with it on; the log and the challenges come before the start
 // points, whose starting again is another go at them while one is flown; and a job's line stands before anybody's but the guard's. The people come after
 // every part that may have some of its own to draw (folk.js).
-export const FEATURES = [front, tour, guard, jobLine, ringAir, ringView, deckView, sky, dock, opening, hover, tv, hands, showing, ret, walk, map, deck, autoland, boom, replay, challenges, groundMark, game, log, scenes, pads, sea, range, guardSign, fd, airfield, folk, fx, sound, score, perf];
+export const FEATURES = [front, tour, guard, jobLine, ringAir, ringView, deckView, sky, dock, opening, hover, tv, hands, showing, ret, walk, map, deck, autoland, boom, boomRing, replay, challenges, groundMark, game, log, scenes, pads, sea, range, guardSign, fd, airfield, folk, fx, sound, score, perf];

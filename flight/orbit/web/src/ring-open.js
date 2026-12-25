@@ -136,8 +136,8 @@ export class OpenRing {
   }
 
   // sun, earth: the unit ways to them in the Ring's frame; daylight: 1 in the Sun, 0 in the Earth's shadow; t: s of the
-  // flight's clock, for what moves; craft: { at, nose, wing, flood } in the Ring's frame, or null.
-  update({ sun, earth, daylight, t, craft }) {
+  // flight's clock, for what moves; craft: { at, nose, wing, flood } in the Ring's frame, or null; booms: [{ src, r, k }] or null.
+  update({ sun, earth, daylight, t, craft, booms = null }) {
     const L = this.light;
     L.uTime.value = t;
     if (sun) L.uSun.value.copy(sun);
@@ -151,6 +151,9 @@ export class OpenRing {
     const c = this.ground.craft;
     if (craft) { c.uCraft.value.copy(craft.at); c.uNose.value.copy(craft.nose); c.uWing.value.copy(craft.wing); } else c.uCraft.value.set(0, 1e6, 0);
     c.uFlood.value.set(...((craft && craft.flood) || [0, 0, 0]));   // its floods, turned to the floor (craft-flood.js)
+    // the rings a boom's shells run over the floor (boom-wheel.js): each the middle of a sphere and its radius, and how strong
+    c.uBoom.value.forEach((v, i) => { const r = booms && booms[i]; if (r) v.set(r.src[0], r.src[1], r.src[2], r.r); else v.set(0, 0, 0, 0); });
+    c.uBoomK.value.forEach((_, i) => { c.uBoomK.value[i] = booms && booms[i] ? booms[i].k : 0; });
   }
 
   dispose() {

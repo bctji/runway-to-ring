@@ -36,6 +36,6 @@ export const ringView = {
     into(A, ctx.axes.fwd, c.nose);
     into(A, ctx.axes.right, c.wing);
     c.flood = ctx.flood || null;   // its floods' colour times power, while they are turned to the floor (fx.js)
-    ctx.ring.setScene({ earth: this.earth, t: s.t, craft: c.at.length() < 12000 ? c : null });
+    ctx.ring.setScene({ earth: this.earth, t: s.t, craft: c.at.length() < 12000 ? c : null, booms: ctx.boomRings || null });   // and the rings its shells run over the floor (boom-ring.js)
   },
 };
