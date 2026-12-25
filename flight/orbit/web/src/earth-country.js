@@ -256,11 +256,16 @@ const GROUND = /* glsl */ `
     bool works = t < 0.09 + 0.42 * near, open = !works && t > 0.9;
     float sharp = 1.0 - smoothstep(6.0, 14.0, foot);
     if (works) {   // sheds, stores and their car parks
-      vec2 q = p / (a < 0.4 ? 155.0 : a < 0.75 ? 235.0 : 340.0), cell = floor(q), u = abs(q - cell - 0.5) * 2.0;
+      float S = a < 0.4 ? 155.0 : a < 0.75 ? 235.0 : 340.0;
+      vec2 q = p / S, cell = floor(q), u = abs(q - cell - 0.5) * 2.0;
       float r = rnd(cell, 13.0), s = rnd(cell, 14.0);
       vec2 size = vec2(0.45 + 0.38 * r, 0.4 + 0.4 * s);
       vec3 roof = r < 0.24 ? vec3(0.36, 0.35, 0.33) * (0.65 + 0.5 * s) : r < 0.66 ? vec3(0.215, 0.2, 0.177) : vec3(0.14, 0.13, 0.12);
       float on = (1.0 - smoothstep(size.x - 0.04, size.x + 0.04, u.x)) * (1.0 - smoothstep(size.y - 0.04, size.y + 0.04, u.y));
+      // only a roof that is whole in its tract and clear of the arterial roads: earth-standing.js sets no shed on any other (shedsOf),
+      // and a piece of roof painted with nothing on it is a grey slab on the ground
+      vec2 mid = (cell + 0.5) * S, hw = 0.5 * S * size, lo = tract * 0.5 * MILE, off = abs(mid - floor(mid / MILE + 0.5) * MILE);
+      on *= step(lo.x + 3.0, mid.x - hw.x) * step(mid.x + hw.x, lo.x + 0.5 * MILE - 3.0) * step(lo.y + 3.0, mid.y - hw.y) * step(mid.y + hw.y, lo.y + 0.5 * MILE - 3.0) * step(max(hw.x, hw.y) + 12.0, min(off.x, off.y));
       vec3 lot = mix(vec3(0.13, 0.13, 0.125), grass, step(0.78, rnd(cell, 15.0)));
       c = mix(vec3(0.172, 0.16, 0.134), mix(lot, roof, on), 1.0 - smoothstep(40.0, 130.0, foot));
       tall = on * (6.0 + 6.0 * s);
