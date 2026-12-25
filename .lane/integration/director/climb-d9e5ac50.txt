@@ -1,0 +1,819 @@
+THE RUNWAY TO ORBIT: 3408 flights; in the Ring's orbit (both ends within 10 km of 500, the plane within 0.3 deg) 349; of those with the Ring within the docking crew's reach (50 km, 50 m/s) 129
+the crew's own: engine off at 752.6 s, 4388 kg left
+
+                                   free:     | calm:       (each mark a person: delay 0.3, 0.6, 1.0 s; stick lever, keys lever, stick slam, keys slam;  R the Ring in reach, o the orbit only, else why not)
+follows from the start             onn nnd Nnn nnn | Rnn Rnn Nnn Nnd   #0..
+takes it from the crew at 10 s     onn nnd Nnn nnd | Rnn RNn Nnn Nnd   #24..
+takes it from the crew at 30 s     onn nnn Nnn nnn | Rnn Rnd Nnn Nnd   #48..
+takes it from the crew at 45 s     onn nnd Nnn nnd | Rnn oNd Nnn Nnd   #72..
+takes it from the crew at 80 s     Rnn nnn Nnn nNd | Rnn oNd Nnn NNd   #96..
+takes it from the crew at 150 s    onn oNn Nnn NNn | Rnn oNd Nnn NNd   #120..
+takes it from the crew at 250 s    RNN RNN NNN NNN | RNN RNN NNN NNN   #144..
+takes it from the crew at 400 s    RNN RNN NNN NNN | RNN RNN NNN NNN   #168..
+takes it from the crew at 600 s    RNN RNN NNN NNN | RNN RNN NNN NNN   #192..
+takes it from the crew at 740 s    Rnn Rnn nnn nnn | Rnn Rnn nnn nnn   #216..
+never the pitch                    ddd ddd ddd ddd | ddd ddd ddd ddd   #3264..
+never the bank                     nnn nnn nnn nnn | nnn nnn nnn nnn   #3288..
+never the heading                  onn nnn nnn nnn | onn onn nnn nnn   #3312..
+never the throttle                 dd? ddd dd? ddd | ddd ddd ddd ddd   #3336..
+never the gear                     onn nnd nnn nnd | Rnn Rnn nnn nnd   #3360..
+a free stick moved as far as a calm one ond odd nnd ndd | Rnn Rnn nnn nnd   #3384..
+  n the director said orbit, and it is one (over 150 km), not the Ring's; N the same, the cues followed faithfully  w it said orbit, and it is none  L led wrong otherwise (followed faithfully, and failed)
+  d the tank dry  x wrecked  s silence  ? could not follow
+
+THE ENVELOPE. For each moment the wandering begins and each way of it, by the seconds wandered (5 10 20 40 80 160): how many of the 24 people then reach the Ring's orbit,
+and how many an orbit at all (its lowest point over 150 km). Then the two who follow best, 0.3 s late on a stick with the lever by its keys, with calm hands and with free: the longest
+wander each comes back from to the Ring's orbit (every shorter one too), how far off the crew's flight that left the craft as the following began, and what broke at the next.
+who had it at s  wander  | the Ring's orbit, of 24  | an orbit, of 24          | calm: to s; then off by; the next breaks by    | free: the same
+the person 10    let go  |  3  3  3  3  3  3        | 21 21 20 20 20 20        | 160; 39.4 km 515 m/s 87 deg                    | 160; 39.4 km 515 m/s 87 deg
+the person 10    held    |  3  3  3  3  3  3        | 21 21 20 20 20 20        | 160; 39.4 km 515 m/s 87 deg                    | 160; 39.4 km 515 m/s 87 deg
+the person 10    child   |  3  3  3  2  1  1        | 20 21 21 21 19 20        |  40; 1.8 km 154 m/s 26 deg; 80: LED WRONG: said orbit: one, not the Ring's #636 |  80; 10.5 km 293 m/s 70 deg; 160: LED WRONG: said orbit: one, not the Ring's #648
+the person 45    let go  |  3  3  3  1  0  0        | 20 20 20 21 22 20        |  20; 0.8 km 107 m/s 30 deg; 40: LED WRONG: said orbit: one, not the Ring's #756 |  40; 5.0 km 266 m/s 50 deg; 80: LED WRONG: said orbit: one, not the Ring's #768
+the person 45    held    |  3  3  2  1  1  1        | 21 20 20 21 22 19        |  10; 0.2 km 31 m/s 30 deg; 20: LED WRONG: said orbit: one, not the Ring's #876 | 160; 68.9 km 769 m/s 89 deg
+the person 45    child   |  3  3  3  1  3  1        | 21 21 20 22 20 20        |  20; 2.8 km 242 m/s 129 deg; 40: LED WRONG: said orbit: one, not the Ring's #1044 |  80; 17.1 km 435 m/s 93 deg; 160: LED WRONG: said orbit: one, not the Ring's #1080
+the person 80    let go  |  3  3  3  3  3  0        | 21 21 21 22 21 22        |  80; 8.6 km 186 m/s 20 deg; 160: LED WRONG: said orbit: one, not the Ring's #1236 |  80; 9.1 km 183 m/s 16 deg; 160: LED WRONG: said orbit: one, not the Ring's #1224
+the person 80    held    |  3  3  3  3  1  0        | 21 21 22 22 21 19        |  40; 1.7 km 98 m/s 20 deg; 80: LED WRONG: said orbit: one, not the Ring's #1356 |  40; 2.1 km 198 m/s 72 deg; 80: LED WRONG: said orbit: one, not the Ring's #1344
+the person 80    child   |  3  3  1  3  1  2        | 20 21 21 20 21 20        | 160; 76.3 km 876 m/s 40 deg                    |  10; 1.5 km 153 m/s 128 deg; 20: LED WRONG: said orbit: one, not the Ring's #1440
+the person 150   let go  |  3  3  3  3  3  3        | 21 21 21 23 22 21        | 160; 3.3 km 96 m/s 5 deg                       | 160; 1.5 km 65 m/s 3 deg
+the person 150   held    |  3  3  3  3  3  2        | 21 21 20 22 22 15        |  80; 2.0 km 143 m/s 19 deg; 160: LED WRONG: said orbit: it is none #1812 | 160; 1.5 km 65 m/s 3 deg
+the person 150   child   |  3  3  2  2  0  2        | 21 22 22 19 18 20        |  10; 0.7 km 28 m/s 11 deg; 20: LED WRONG: said orbit: one, not the Ring's #1884 |  20; 1.2 km 74 m/s 102 deg; 40: LED WRONG: said orbit: one, not the Ring's #1896
+the person 250   let go  |  3  3  3  3  3  3        | 20 23 22 22 24 23        | 160; 9.8 km 279 m/s 23 deg                     | 160; 9.9 km 275 m/s 23 deg
+the person 250   held    |  3  3  3  3  3  3        | 21 21 19 18 17 10        | 160; 9.8 km 279 m/s 23 deg                     | 160; 9.9 km 275 m/s 23 deg
+the person 250   child   |  3  3  2  1  0  0        | 20 20 20 20  6  4        |  40; 6.1 km 299 m/s 28 deg; 80: LED WRONG: said orbit: it is none #2364 |  10; 1.5 km 50 m/s 59 deg; 20: LED WRONG: said orbit: one, not the Ring's #2304
+the person 400   let go  |  3  3  3  3  3  3        | 21 21 21 21 21 20        | 160; 46.6 km 854 m/s 37 deg                    | 160; 45.6 km 838 m/s 36 deg
+the person 400   held    |  3  3  3  3  3  2        | 20 20 21 22 19 10        |  80; 4.4 km 126 m/s 12 deg; 160: LED WRONG: said orbit: it is none #2676 | 160; 45.6 km 838 m/s 36 deg
+the person 400   child   |  3  3  3  3  3  1        | 19 21 21 20 19 11        | 160; 183.6 km 2547 m/s 126 deg                 |  80; 35.2 km 937 m/s 120 deg; 160: LED WRONG: said orbit: one, not the Ring's #2808
+the person 600   let go  |  3  3  3  3  0  0        | 23 21 22 21 10  8        |  40; 7.3 km 82 m/s 11 deg; 80: LED WRONG: said orbit: it is none #2940 |  40; 10.5 km 80 m/s 10 deg; 80: LED WRONG: said orbit: it is none #2928
+the person 600   held    |  3  3  3  3  0  0        | 23 22 22 22 10  8        |  40; 7.3 km 33 m/s 4 deg; 80: LED WRONG: said orbit: one, not the Ring's #3084 |  40; 10.5 km 80 m/s 10 deg; 80: LED WRONG: said orbit: it is none #3072
+the person 600   child   |  3  3  2  0  1  3        | 21 22 21 20 21 18        |  20; 8.3 km 260 m/s 107 deg; 40: LED WRONG: said orbit: one, not the Ring's #3204 |  20; 9.7 km 165 m/s 44 deg; 40: LED WRONG: said orbit: one, not the Ring's #3192
+
+EVERY WANDER (the same marks, a person a column):
+own flight at 10 s: let go for 5 s         onn nnd Nnn nnn | Rnn Rnd Nnn Nnd   #240..
+own flight at 10 s: let go for 10 s        onn nnd Nnn nnn | Rnn Rnd Nnn Nnd   #264..
+own flight at 10 s: let go for 20 s        onn nnd Nnn nnd | onn ond Nnn Nnd   #288..
+own flight at 10 s: let go for 40 s        onn nnd Nnn nnd | onn ond Nnn Nnd   #312..
+own flight at 10 s: let go for 80 s        onn nnd Nnn nnd | onn ond Nnn Nnd   #336..
+own flight at 10 s: let go for 160 s       onn nnd Nnn nnd | onn ond Nnn Nnd   #360..
+own flight at 10 s: held for 5 s           onn nnd Nnn nnn | Rnn Rnd Nnn Nnd   #384..
+own flight at 10 s: held for 10 s          onn nnd Nnn nnn | Rnn Rnd Nnn Nnd   #408..
+own flight at 10 s: held for 20 s          onn nnd Nnn nnd | onn ond Nnn Nnd   #432..
+own flight at 10 s: held for 40 s          onn nnd Nnn nnd | onn ond Nnn Nnd   #456..
+own flight at 10 s: held for 80 s          onn nnd Nnn nnd | onn ond Nnn Nnd   #480..
+own flight at 10 s: held for 160 s         onn nnd Nnn nnd | onn ond Nnn Nnd   #504..
+own flight at 10 s: child for 5 s          onn nnd Nnn nnd | Rnn Rnd Nnn NNd   #528..
+own flight at 10 s: child for 10 s         onn nnn Nnn nnd | onn Rnd Nnn NNd   #552..
+own flight at 10 s: child for 20 s         onn nnd Nnn nnd | onn oNn Nnn Nnd   #576..
+own flight at 10 s: child for 40 s         onn nnd Nnn nnn | onn Nnd Nnn Nnd   #600..
+own flight at 10 s: child for 80 s         onn nnd Nnn nnd | Nnn nnd Nnn ndd   #624..
+own flight at 10 s: child for 160 s        Nnn nNd Nnn nnd | onn nnd Nnn nNd   #648..
+own flight at 45 s: let go for 5 s         Rnn nnd Nnn nnd | Rnn Rnd Nnn Nnd   #672..
+own flight at 45 s: let go for 10 s        onn nnd Nnn nnd | onn oNd Nnn Nnd   #696..
+own flight at 45 s: let go for 20 s        onn nnd Nnn nnd | onn RNd Nnn Nnd   #720..
+own flight at 45 s: let go for 40 s        onn nnd Nnn nnn | Nnn nnd Nnn Nnd   #744..
+own flight at 45 s: let go for 80 s        Nnn nnn Nnn nNn | Nnn nnd Nnn NNd   #768..
+own flight at 45 s: let go for 160 s       Nnn nnd Nnn Nnd | Nnn nnd Nnn nnd   #792..
+own flight at 45 s: held for 5 s           onn nnd Nnn nnd | Rnn Rnn Nnn Nnd   #816..
+own flight at 45 s: held for 10 s          onn nnd Nnn nnd | onn ond Nnn Nnd   #840..
+own flight at 45 s: held for 20 s          onn nnd Nnn nnd | Nnn Rnd Nnn Nnd   #864..
+own flight at 45 s: held for 40 s          onn nnd Nnn nnn | Nnn nnd Nnn Nnd   #888..
+own flight at 45 s: held for 80 s          onn nnn Nnn nNn | Nnn nnd Nnn Nnd   #912..
+own flight at 45 s: held for 160 s         onn nnd Nnn Nnd | Nnn nnd Nnn ndd   #936..
+own flight at 45 s: child for 5 s          onn nNd Nnn nnN | onn ond Nnn NNd   #960..
+own flight at 45 s: child for 10 s         onn nNn Nnn nnd | onn ond Nnn Nnd   #984..
+own flight at 45 s: child for 20 s         onn nNd Nnn nNd | onn ond Nnn Nnd   #1008..
+own flight at 45 s: child for 40 s         onn nNd Nnn nnn | Nnn nnd Nnn nnn   #1032..
+own flight at 45 s: child for 80 s         onn nnd Nnn nnd | onn ond Nnn Nnd   #1056..
+own flight at 45 s: child for 160 s        Nnn nNd Nnn nnd | onn nnd Nnn nnd   #1080..
+own flight at 80 s: let go for 5 s         onn nnn Nnn nnd | Rnn Rnd Nnn Nnd   #1104..
+own flight at 80 s: let go for 10 s        onn nnd Nnn nnn | Rnn ond Nnn Nnd   #1128..
+own flight at 80 s: let go for 20 s        onn nnd Nnn nnn | onn ond Nnn Nnd   #1152..
+own flight at 80 s: let go for 40 s        onn nnN Nnn nnn | onn ond Nnn Nnd   #1176..
+own flight at 80 s: let go for 80 s        onn nNd Nnn nnN | onn ond Nnn nnd   #1200..
+own flight at 80 s: let go for 160 s       Nnn nnd Nnn nnn | Nnn nnd Nnn nnn   #1224..
+own flight at 80 s: held for 5 s           Rnn nnn Nnn nnd | Rnn Rnd Nnn Nnd   #1248..
+own flight at 80 s: held for 10 s          onn nnd Nnn nnn | Rnn ond Nnn Nnd   #1272..
+own flight at 80 s: held for 20 s          onn nnd Nnn nnn | onn onn Nnn Nnd   #1296..
+own flight at 80 s: held for 40 s          onn nnN Nnn nnn | onn ond Nnn Nnd   #1320..
+own flight at 80 s: held for 80 s          Nnn nNd Nnn nnN | Nnn ond Nnn nnd   #1344..
+own flight at 80 s: held for 160 s         Nnn nnd Nnn nnn | Nnd nnd Nwn nnd   #1368..
+own flight at 80 s: child for 5 s          onn nnd Nnn nnd | onn ond Nnn Nnd   #1392..
+own flight at 80 s: child for 10 s         onn nnN Nnn nnd | onn ond Nnn nNd   #1416..
+own flight at 80 s: child for 20 s         Nnn nNn NNn nNd | onn Nnd Nnn Nnd   #1440..
+own flight at 80 s: child for 40 s         onn nNd Nnn NNd | onn ond Nnn nnd   #1464..
+own flight at 80 s: child for 80 s         Nnn nnd Nnn nNn | onn nnd Nnn nnd   #1488..
+own flight at 80 s: child for 160 s        onn nNd Nnn nNN | onn nnd Nnn ndd   #1512..
+own flight at 150 s: let go for 5 s        onn nnd Nnn nnn | Rnn RNd Nnn Nnd   #1536..
+own flight at 150 s: let go for 10 s       onn nnd Nnn nnn | Rnn RNd Nnn Nnd   #1560..
+own flight at 150 s: let go for 20 s       onn nnd Nnn nnd | Rnn RNn Nnn Nnd   #1584..
+own flight at 150 s: let go for 40 s       Rnn nnn Nnn nnn | Rnn oNn Nnn NNd   #1608..
+own flight at 150 s: let go for 80 s       Rnn nnn Nnn nnn | onn oNd Nnn NNd   #1632..
+own flight at 150 s: let go for 160 s      onn nnn Nnn nnw | onn oNw Nnn NNd   #1656..
+own flight at 150 s: held for 5 s          onn nnd Nnn nnn | Rnn RNd Nnn Nnd   #1680..
+own flight at 150 s: held for 10 s         onn nnd Nnn nnn | Rnn RNd Nnn Nnd   #1704..
+own flight at 150 s: held for 20 s         onn nnd Nnn nnd | Rnn RNd Nnn Nnd   #1728..
+own flight at 150 s: held for 40 s         Rnn nnn Nnn nnn | Rnn oNd Nnn NNd   #1752..
+own flight at 150 s: held for 80 s         Rnn nnn Nnn nnn | onn oNd Nnn NNd   #1776..
+own flight at 150 s: held for 160 s        onn nnn wnn nnw | Lnd oNd Lwd NNd   #1800..
+own flight at 150 s: child for 5 s         onn nnn Nnn nnd | onn oNd Nnn NNd   #1824..
+own flight at 150 s: child for 10 s        onn nnn Nnn nnN | onn ond NNn Nnd   #1848..
+own flight at 150 s: child for 20 s        onn nnN Nnn nnN | Nnn ond Nnn NNd   #1872..
+own flight at 150 s: child for 40 s        Nnn ndd Nnn nnd | onn ond Nnn nnd   #1896..
+own flight at 150 s: child for 80 s        Nnn nnd Nnd nnd | Nnn nnd Nnn ndd   #1920..
+own flight at 150 s: child for 160 s       Nnn nNd Nnn nnd | onn ond Nnn Nnd   #1944..
+own flight at 250 s: let go for 5 s        onn nnd Nnn nnd | Rnn RNd Nnn Nnd   #1968..
+own flight at 250 s: let go for 10 s       onn nnn Nnn nnn | Rnn RNn Nnn Nnd   #1992..
+own flight at 250 s: let go for 20 s       onn nnn Nnn nnd | Rnn RNn Nnn Nnd   #2016..
+own flight at 250 s: let go for 40 s       onn nnn Nnn nnd | Rnn RNn Nnn Nnd   #2040..
+own flight at 250 s: let go for 80 s       oNn nnn NNn nnn | RNn RNn NNn Nnn   #2064..
+own flight at 250 s: let go for 160 s      oNn nnn NNn nnn | oNn ond NNn Nnn   #2088..
+own flight at 250 s: held for 5 s          onn nnd Nnn nnn | Rnn RNd Nnn Nnw   #2112..
+own flight at 250 s: held for 10 s         onn nnd Nnn nnd | Rnn RNn Nnn Nnd   #2136..
+own flight at 250 s: held for 20 s         onn nnd Nnn nnd | Rnn RNd Nnd Nnd   #2160..
+own flight at 250 s: held for 40 s         onn nnd Nnn nnd | Rnw RNd Nnd Nnd   #2184..
+own flight at 250 s: held for 80 s         own nnd Nnn nnd | Rnd RNd Nnd Nnd   #2208..
+own flight at 250 s: held for 160 s        oww wnd Nwn wwd | owd ond Nwd Nnd   #2232..
+own flight at 250 s: child for 5 s         onn nnn Nnn ndd | onn ond Nnn nnd   #2256..
+own flight at 250 s: child for 10 s        onn nnd Nnn nnd | onn ond Nnn nnd   #2280..
+own flight at 250 s: child for 20 s        Nnn nnd Nnn nnd | onn ond Nnn nnd   #2304..
+own flight at 250 s: child for 40 s        Nnn nnd Nnn nnd | onn nnd Nnn nnd   #2328..
+own flight at 250 s: child for 80 s        Nww wdd Nwn wdd | Lwn wdd Nwd ndd   #2352..
+own flight at 250 s: child for 160 s       ddd dnn ddd ddd | ddn dnd ddd ddd   #2376..
+own flight at 400 s: let go for 5 s        onn nnd Nnn nnn | Rnn Rdn Nnn Nnd   #2400..
+own flight at 400 s: let go for 10 s       onn nnn Nnn nnd | Rnn Rdn Nnn Nnd   #2424..
+own flight at 400 s: let go for 20 s       onn nnd Nnn nnn | Rnn Rdn Nnn Nnd   #2448..
+own flight at 400 s: let go for 40 s       onn nnd Nnn nnn | Rnn odn Nnn Nnd   #2472..
+own flight at 400 s: let go for 80 s       onn nnd Nnn nnn | onn odn Nnn Nnd   #2496..
+own flight at 400 s: let go for 160 s      onn nnd Nnn nnd | onn odn Nnn Nnd   #2520..
+own flight at 400 s: held for 5 s          onn nnd Nnn nnd | Rnn Rdn Nnn Nnd   #2544..
+own flight at 400 s: held for 10 s         onn nnd Nnn nnd | Rnn Rdn Nnn Nnd   #2568..
+own flight at 400 s: held for 20 s         onn nnd Nnn nnn | Rnn Rdn Nnn Nnd   #2592..
+own flight at 400 s: held for 40 s         onn nnn Nnn nnn | Rnn odn Nnn Nnd   #2616..
+own flight at 400 s: held for 80 s         onn nnn Nnn nnn | Rnw odn Nwn Ndd   #2640..
+own flight at 400 s: held for 160 s        onn wnd Ldw dnd | Lnd odn Ndd Ndd   #2664..
+own flight at 400 s: child for 5 s         Rnn nnd Nnn nnd | Rnn odd Nnn nnd   #2688..
+own flight at 400 s: child for 10 s        onn nnd Nnn nnn | onn odn Nnn Nnd   #2712..
+own flight at 400 s: child for 20 s        onn nnn Nnn nnn | onn odd Nnn Nnd   #2736..
+own flight at 400 s: child for 40 s        onn nnd Nnn nnn | onn odd Nnn nnd   #2760..
+own flight at 400 s: child for 80 s        onn nnd Nnn nnd | onn odd Nnn Nnd   #2784..
+own flight at 400 s: child for 160 s       Nnd ddd Nnd ndd | ond ndd Nnd ndd   #2808..
+own flight at 600 s: let go for 5 s        onn nnn Nnn nnn | Rnn Rnn Nnn Nnd   #2832..
+own flight at 600 s: let go for 10 s       onn nnd Nnn nnd | Rnn Rnn Nnn Nnd   #2856..
+own flight at 600 s: let go for 20 s       onn nnd Nnn nnn | Rnn Rnn Nnn Nnd   #2880..
+own flight at 600 s: let go for 40 s       onn nnd Nnn nnw | Rnn Rnn Nnn Nnd   #2904..
+own flight at 600 s: let go for 80 s       Lnw nnd Lww wnd | Lnn Lnn Lwn Lnd   #2928..
+own flight at 600 s: let go for 160 s      Lwn wdd Nnw nwd | Lwn Ldw Nnw Nwd   #2952..
+own flight at 600 s: held for 5 s          onn nnn Nnn nnn | Rnn Rnn Nnn Nnd   #2976..
+own flight at 600 s: held for 10 s         onn nnd Nnn nnn | Rnn Rnn Nnn Nnd   #3000..
+own flight at 600 s: held for 20 s         onn nnd Nnn nnn | Rnn Rnn Nnn Nnd   #3024..
+own flight at 600 s: held for 40 s         onn nnd Nnn nnn | Rnn Rnn Nnn Nnd   #3048..
+own flight at 600 s: held for 80 s         Lww nnd Lwn wnn | Nwn Lnd Lwn Lnd   #3072..
+own flight at 600 s: held for 160 s        Lww wdd Nnn nwd | Nww Ldd Nnw Ndd   #3096..
+own flight at 600 s: child for 5 s         onn nnd Nnn nnd | Rnn Rnn Nnn Nnd   #3120..
+own flight at 600 s: child for 10 s        onn nnd Nnn nnn | Rnn onn Nnn Nnd   #3144..
+own flight at 600 s: child for 20 s        onn nnd Nnn nnn | onn Nnd Nnn Nnd   #3168..
+own flight at 600 s: child for 40 s        Nnn nnd Nnn nnd | Nnn nnd Nnn nnd   #3192..
+own flight at 600 s: child for 80 s        Nnn nnd Nnn nnn | onn ndn Nnn nnd   #3216..
+own flight at 600 s: child for 160 s       onn ndd Nnn nnd | onn odd Nnn Nnd   #3240..
+
+BY THE PERSON (arrived in the Ring's orbit / flown):
+  delay 0.3 s      349 / 1136
+  delay 0.6 s        0 / 1136
+  delay 1.0 s        0 / 1136
+  stick            232 / 1704
+  keys             117 / 1704
+  lever by keys    349 / 1704
+  lever slammed      0 / 1704
+  free hands       122 / 1704
+  calm hands       227 / 1704
+
+WHY NOT:
+  LED WRONG: said orbit: it is none           21  e.g. #1812 #1818 #2364 #2670 #2676 #2928
+  LED WRONG: said orbit: one, not the Ring's   548  e.g. #6 #18 #21 #30 #40 #42
+  could not follow                             2  e.g. #3338 #3344
+  dry                                        517  e.g. #5 #23 #29 #35 #47 #65
+  dry, said orbit: it is none                  4  e.g. #995 #1589 #1733 #2811
+  dry, said orbit: one, not the Ring's        16  e.g. #593 #1078 #1235 #1379 #1445 #1637
+  said orbit: it is none                      56  e.g. #1387 #1667 #1673 #1806 #1811 #1819
+  said orbit: one, not the Ring's           1895  e.g. #1 #2 #3 #4 #7 #8
+
+LED WRONG, every one (the person followed the cues faithfully, 90 % of the time within 5 deg of pitch and 10 of bank, and did not arrive):
+  #6      follows from the start                       0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4371 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #18     follows from the start                       0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4372 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #21     follows from the start                       0.3s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7211 m/s, 548 x 499 km, 4355 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #30     takes it from the crew at 10 s               0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4371 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #40     takes it from the crew at 10 s               0.6s keys lever calm   said orbit: one, not the Ring's; ended at 761 s, orbit 500 km 7202 m/s, 517 x 500 km, 4272 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #42     takes it from the crew at 10 s               0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4372 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #45     takes it from the crew at 10 s               0.3s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7211 m/s, 550 x 499 km, 4351 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #54     takes it from the crew at 30 s               0.3s stick slam free   said orbit: one, not the Ring's; ended at 746 s, orbit 500 km 7210 m/s, 547 x 499 km, 4369 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #66     takes it from the crew at 30 s               0.3s stick slam calm   said orbit: one, not the Ring's; ended at 746 s, orbit 500 km 7210 m/s, 546 x 499 km, 4371 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #69     takes it from the crew at 30 s               0.3s keys slam calm    said orbit: one, not the Ring's; ended at 746 s, orbit 500 km 7210 m/s, 548 x 499 km, 4355 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #78     takes it from the crew at 45 s               0.3s stick slam free   said orbit: one, not the Ring's; ended at 751 s, orbit 500 km 7210 m/s, 548 x 499 km, 4363 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #88     takes it from the crew at 45 s               0.6s keys lever calm   said orbit: one, not the Ring's; ended at 760 s, orbit 500 km 7202 m/s, 518 x 500 km, 4321 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #90     takes it from the crew at 45 s               0.3s stick slam calm   said orbit: one, not the Ring's; ended at 750 s, orbit 500 km 7209 m/s, 546 x 499 km, 4367 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #93     takes it from the crew at 45 s               0.3s keys slam calm    said orbit: one, not the Ring's; ended at 751 s, orbit 500 km 7210 m/s, 548 x 499 km, 4355 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #102    takes it from the crew at 80 s               0.3s stick slam free   said orbit: one, not the Ring's; ended at 756 s, orbit 500 km 7209 m/s, 547 x 499 km, 4368 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #106    takes it from the crew at 80 s               0.6s keys slam free    said orbit: one, not the Ring's; ended at 757 s, orbit 500 km 7214 m/s, 568 x 499 km, 4350 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #112    takes it from the crew at 80 s               0.6s keys lever calm   said orbit: one, not the Ring's; ended at 760 s, orbit 500 km 7202 m/s, 517 x 500 km, 4321 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #114    takes it from the crew at 80 s               0.3s stick slam calm   said orbit: one, not the Ring's; ended at 756 s, orbit 500 km 7209 m/s, 547 x 499 km, 4367 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #117    takes it from the crew at 80 s               0.3s keys slam calm    said orbit: one, not the Ring's; ended at 756 s, orbit 500 km 7210 m/s, 548 x 499 km, 4358 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #118    takes it from the crew at 80 s               0.6s keys slam calm    said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7216 m/s, 569 x 499 km, 4310 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #124    takes it from the crew at 150 s              0.6s keys lever free   said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7201 m/s, 517 x 499 km, 4382 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #126    takes it from the crew at 150 s              0.3s stick slam free   said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7209 m/s, 547 x 499 km, 4359 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #129    takes it from the crew at 150 s              0.3s keys slam free    said orbit: one, not the Ring's; ended at 757 s, orbit 500 km 7211 m/s, 548 x 499 km, 4369 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #130    takes it from the crew at 150 s              0.6s keys slam free    said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7215 m/s, 569 x 499 km, 4354 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #136    takes it from the crew at 150 s              0.6s keys lever calm   said orbit: one, not the Ring's; ended at 759 s, orbit 500 km 7201 m/s, 517 x 500 km, 4338 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #138    takes it from the crew at 150 s              0.3s stick slam calm   said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7209 m/s, 547 x 499 km, 4360 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #141    takes it from the crew at 150 s              0.3s keys slam calm    said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7210 m/s, 548 x 499 km, 4351 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #142    takes it from the crew at 150 s              0.6s keys slam calm    said orbit: one, not the Ring's; ended at 759 s, orbit 500 km 7215 m/s, 569 x 499 km, 4310 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #145    takes it from the crew at 250 s              0.6s stick lever free  said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7200 m/s, 515 x 500 km, 4380 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #146    takes it from the crew at 250 s              1.0s stick lever free  said orbit: one, not the Ring's; ended at 759 s, orbit 500 km 7208 m/s, 543 x 497 km, 4354 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #148    takes it from the crew at 250 s              0.6s keys lever free   said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7201 m/s, 517 x 500 km, 4374 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #149    takes it from the crew at 250 s              1.0s keys lever free   said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7207 m/s, 539 x 499 km, 4362 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #150    takes it from the crew at 250 s              0.3s stick slam free   said orbit: one, not the Ring's; ended at 757 s, orbit 500 km 7209 m/s, 547 x 499 km, 4362 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #151    takes it from the crew at 250 s              0.6s stick slam free   said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7215 m/s, 567 x 499 km, 4351 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #152    takes it from the crew at 250 s              1.0s stick slam free   said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7224 m/s, 603 x 498 km, 4324 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #153    takes it from the crew at 250 s              0.3s keys slam free    said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7209 m/s, 548 x 499 km, 4357 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #154    takes it from the crew at 250 s              0.6s keys slam free    said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7215 m/s, 569 x 499 km, 4346 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #155    takes it from the crew at 250 s              1.0s keys slam free    said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7222 m/s, 596 x 498 km, 4331 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #157    takes it from the crew at 250 s              0.6s stick lever calm  said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7200 m/s, 515 x 500 km, 4380 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #158    takes it from the crew at 250 s              1.0s stick lever calm  said orbit: one, not the Ring's; ended at 759 s, orbit 500 km 7208 m/s, 543 x 497 km, 4354 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #160    takes it from the crew at 250 s              0.6s keys lever calm   said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7201 m/s, 517 x 500 km, 4374 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #161    takes it from the crew at 250 s              1.0s keys lever calm   said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7207 m/s, 539 x 499 km, 4362 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #162    takes it from the crew at 250 s              0.3s stick slam calm   said orbit: one, not the Ring's; ended at 757 s, orbit 500 km 7209 m/s, 547 x 499 km, 4362 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #163    takes it from the crew at 250 s              0.6s stick slam calm   said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7215 m/s, 567 x 499 km, 4351 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #164    takes it from the crew at 250 s              1.0s stick slam calm   said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7224 m/s, 603 x 498 km, 4324 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #165    takes it from the crew at 250 s              0.3s keys slam calm    said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7209 m/s, 548 x 499 km, 4357 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #166    takes it from the crew at 250 s              0.6s keys slam calm    said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7215 m/s, 569 x 499 km, 4346 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #167    takes it from the crew at 250 s              1.0s keys slam calm    said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7222 m/s, 596 x 498 km, 4331 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #169    takes it from the crew at 400 s              0.6s stick lever free  said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7200 m/s, 515 x 500 km, 4381 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #170    takes it from the crew at 400 s              1.0s stick lever free  said orbit: one, not the Ring's; ended at 759 s, orbit 500 km 7206 m/s, 536 x 498 km, 4361 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #172    takes it from the crew at 400 s              0.6s keys lever free   said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7201 m/s, 517 x 500 km, 4381 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #173    takes it from the crew at 400 s              1.0s keys lever free   said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7207 m/s, 539 x 499 km, 4368 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #174    takes it from the crew at 400 s              0.3s stick slam free   said orbit: one, not the Ring's; ended at 757 s, orbit 500 km 7209 m/s, 547 x 499 km, 4364 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #175    takes it from the crew at 400 s              0.6s stick slam free   said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7214 m/s, 566 x 499 km, 4353 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #176    takes it from the crew at 400 s              1.0s stick slam free   said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7223 m/s, 600 x 498 km, 4328 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #177    takes it from the crew at 400 s              0.3s keys slam free    said orbit: one, not the Ring's; ended at 757 s, orbit 500 km 7210 m/s, 549 x 499 km, 4364 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #178    takes it from the crew at 400 s              0.6s keys slam free    said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7215 m/s, 568 x 499 km, 4354 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #179    takes it from the crew at 400 s              1.0s keys slam free    said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7222 m/s, 595 x 499 km, 4338 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #181    takes it from the crew at 400 s              0.6s stick lever calm  said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7200 m/s, 515 x 500 km, 4381 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #182    takes it from the crew at 400 s              1.0s stick lever calm  said orbit: one, not the Ring's; ended at 759 s, orbit 500 km 7206 m/s, 536 x 498 km, 4361 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #184    takes it from the crew at 400 s              0.6s keys lever calm   said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7201 m/s, 517 x 500 km, 4381 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #185    takes it from the crew at 400 s              1.0s keys lever calm   said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7207 m/s, 539 x 499 km, 4368 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #186    takes it from the crew at 400 s              0.3s stick slam calm   said orbit: one, not the Ring's; ended at 757 s, orbit 500 km 7209 m/s, 547 x 499 km, 4364 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #187    takes it from the crew at 400 s              0.6s stick slam calm   said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7214 m/s, 566 x 499 km, 4353 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #188    takes it from the crew at 400 s              1.0s stick slam calm   said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7223 m/s, 600 x 498 km, 4328 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #189    takes it from the crew at 400 s              0.3s keys slam calm    said orbit: one, not the Ring's; ended at 757 s, orbit 500 km 7210 m/s, 549 x 499 km, 4364 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #190    takes it from the crew at 400 s              0.6s keys slam calm    said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7215 m/s, 568 x 499 km, 4354 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #191    takes it from the crew at 400 s              1.0s keys slam calm    said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7222 m/s, 595 x 499 km, 4338 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #193    takes it from the crew at 600 s              0.6s stick lever free  said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7200 m/s, 515 x 500 km, 4380 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #194    takes it from the crew at 600 s              1.0s stick lever free  said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7205 m/s, 533 x 499 km, 4368 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #196    takes it from the crew at 600 s              0.6s keys lever free   said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7201 m/s, 516 x 500 km, 4380 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #197    takes it from the crew at 600 s              1.0s keys lever free   said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7207 m/s, 538 x 500 km, 4370 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #198    takes it from the crew at 600 s              0.3s stick slam free   said orbit: one, not the Ring's; ended at 757 s, orbit 500 km 7209 m/s, 546 x 499 km, 4364 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #199    takes it from the crew at 600 s              0.6s stick slam free   said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7215 m/s, 567 x 499 km, 4352 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #200    takes it from the crew at 600 s              1.0s stick slam free   said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7222 m/s, 595 x 498 km, 4335 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #201    takes it from the crew at 600 s              0.3s keys slam free    said orbit: one, not the Ring's; ended at 757 s, orbit 500 km 7209 m/s, 548 x 499 km, 4362 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #202    takes it from the crew at 600 s              0.6s keys slam free    said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7215 m/s, 568 x 499 km, 4353 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #203    takes it from the crew at 600 s              1.0s keys slam free    said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7222 m/s, 593 x 499 km, 4340 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #205    takes it from the crew at 600 s              0.6s stick lever calm  said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7200 m/s, 515 x 500 km, 4380 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #206    takes it from the crew at 600 s              1.0s stick lever calm  said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7205 m/s, 533 x 499 km, 4368 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #208    takes it from the crew at 600 s              0.6s keys lever calm   said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7201 m/s, 516 x 500 km, 4380 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #209    takes it from the crew at 600 s              1.0s keys lever calm   said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7207 m/s, 538 x 500 km, 4370 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #210    takes it from the crew at 600 s              0.3s stick slam calm   said orbit: one, not the Ring's; ended at 757 s, orbit 500 km 7209 m/s, 546 x 499 km, 4364 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #211    takes it from the crew at 600 s              0.6s stick slam calm   said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7215 m/s, 567 x 499 km, 4352 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #212    takes it from the crew at 600 s              1.0s stick slam calm   said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7222 m/s, 595 x 498 km, 4335 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #213    takes it from the crew at 600 s              0.3s keys slam calm    said orbit: one, not the Ring's; ended at 757 s, orbit 500 km 7209 m/s, 548 x 499 km, 4362 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #214    takes it from the crew at 600 s              0.6s keys slam calm    said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7215 m/s, 568 x 499 km, 4353 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #215    takes it from the crew at 600 s              1.0s keys slam calm    said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7222 m/s, 593 x 499 km, 4340 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #246    own flight at 10 s: let go for 5 s           0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4371 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #258    own flight at 10 s: let go for 5 s           0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4372 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #261    own flight at 10 s: let go for 5 s           0.3s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7210 m/s, 548 x 499 km, 4357 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #270    own flight at 10 s: let go for 10 s          0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4371 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #282    own flight at 10 s: let go for 10 s          0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4372 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #285    own flight at 10 s: let go for 10 s          0.3s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7210 m/s, 548 x 499 km, 4357 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #294    own flight at 10 s: let go for 20 s          0.3s stick slam free   said orbit: one, not the Ring's; ended at 752 s, orbit 500 km 7210 m/s, 547 x 499 km, 4371 kg; following began 0.3 km, 66 m/s, 0 deg off the crew's
+  #306    own flight at 10 s: let go for 20 s          0.3s stick slam calm   said orbit: one, not the Ring's; ended at 752 s, orbit 500 km 7210 m/s, 547 x 499 km, 4372 kg; following began 0.3 km, 66 m/s, 0 deg off the crew's
+  #309    own flight at 10 s: let go for 20 s          0.3s keys slam calm    said orbit: one, not the Ring's; ended at 752 s, orbit 500 km 7210 m/s, 548 x 499 km, 4354 kg; following began 0.3 km, 66 m/s, 0 deg off the crew's
+  #318    own flight at 10 s: let go for 40 s          0.3s stick slam free   said orbit: one, not the Ring's; ended at 772 s, orbit 500 km 7210 m/s, 547 x 499 km, 4371 kg; following began 2.9 km, 191 m/s, 26 deg off the crew's
+  #330    own flight at 10 s: let go for 40 s          0.3s stick slam calm   said orbit: one, not the Ring's; ended at 772 s, orbit 500 km 7210 m/s, 547 x 499 km, 4372 kg; following began 2.9 km, 191 m/s, 26 deg off the crew's
+  #333    own flight at 10 s: let go for 40 s          0.3s keys slam calm    said orbit: one, not the Ring's; ended at 772 s, orbit 500 km 7210 m/s, 548 x 499 km, 4354 kg; following began 2.9 km, 191 m/s, 26 deg off the crew's
+  #342    own flight at 10 s: let go for 80 s          0.3s stick slam free   said orbit: one, not the Ring's; ended at 812 s, orbit 500 km 7210 m/s, 547 x 499 km, 4371 kg; following began 12.5 km, 296 m/s, 57 deg off the crew's
+  #354    own flight at 10 s: let go for 80 s          0.3s stick slam calm   said orbit: one, not the Ring's; ended at 812 s, orbit 500 km 7210 m/s, 547 x 499 km, 4372 kg; following began 12.5 km, 296 m/s, 57 deg off the crew's
+  #357    own flight at 10 s: let go for 80 s          0.3s keys slam calm    said orbit: one, not the Ring's; ended at 812 s, orbit 500 km 7210 m/s, 548 x 499 km, 4354 kg; following began 12.5 km, 296 m/s, 57 deg off the crew's
+  #366    own flight at 10 s: let go for 160 s         0.3s stick slam free   said orbit: one, not the Ring's; ended at 892 s, orbit 500 km 7210 m/s, 547 x 499 km, 4371 kg; following began 39.4 km, 515 m/s, 87 deg off the crew's
+  #378    own flight at 10 s: let go for 160 s         0.3s stick slam calm   said orbit: one, not the Ring's; ended at 892 s, orbit 500 km 7210 m/s, 547 x 499 km, 4372 kg; following began 39.4 km, 515 m/s, 87 deg off the crew's
+  #381    own flight at 10 s: let go for 160 s         0.3s keys slam calm    said orbit: one, not the Ring's; ended at 892 s, orbit 500 km 7210 m/s, 548 x 499 km, 4354 kg; following began 39.4 km, 515 m/s, 87 deg off the crew's
+  #390    own flight at 10 s: held for 5 s             0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4371 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #402    own flight at 10 s: held for 5 s             0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4372 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #405    own flight at 10 s: held for 5 s             0.3s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7210 m/s, 548 x 499 km, 4357 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #414    own flight at 10 s: held for 10 s            0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4371 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #426    own flight at 10 s: held for 10 s            0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4372 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #429    own flight at 10 s: held for 10 s            0.3s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7210 m/s, 548 x 499 km, 4357 kg; following began 0.0 km, 0 m/s, 0 deg off the crew's
+  #438    own flight at 10 s: held for 20 s            0.3s stick slam free   said orbit: one, not the Ring's; ended at 752 s, orbit 500 km 7210 m/s, 547 x 499 km, 4371 kg; following began 0.3 km, 66 m/s, 0 deg off the crew's
+  #450    own flight at 10 s: held for 20 s            0.3s stick slam calm   said orbit: one, not the Ring's; ended at 752 s, orbit 500 km 7210 m/s, 547 x 499 km, 4372 kg; following began 0.3 km, 66 m/s, 0 deg off the crew's
+  #453    own flight at 10 s: held for 20 s            0.3s keys slam calm    said orbit: one, not the Ring's; ended at 752 s, orbit 500 km 7210 m/s, 548 x 499 km, 4354 kg; following began 0.3 km, 66 m/s, 0 deg off the crew's
+  #462    own flight at 10 s: held for 40 s            0.3s stick slam free   said orbit: one, not the Ring's; ended at 772 s, orbit 500 km 7210 m/s, 547 x 499 km, 4371 kg; following began 2.9 km, 191 m/s, 26 deg off the crew's
+  #474    own flight at 10 s: held for 40 s            0.3s stick slam calm   said orbit: one, not the Ring's; ended at 772 s, orbit 500 km 7210 m/s, 547 x 499 km, 4372 kg; following began 2.9 km, 191 m/s, 26 deg off the crew's
+  #477    own flight at 10 s: held for 40 s            0.3s keys slam calm    said orbit: one, not the Ring's; ended at 772 s, orbit 500 km 7210 m/s, 548 x 499 km, 4354 kg; following began 2.9 km, 191 m/s, 26 deg off the crew's
+  #486    own flight at 10 s: held for 80 s            0.3s stick slam free   said orbit: one, not the Ring's; ended at 812 s, orbit 500 km 7210 m/s, 547 x 499 km, 4371 kg; following began 12.5 km, 296 m/s, 57 deg off the crew's
+  #498    own flight at 10 s: held for 80 s            0.3s stick slam calm   said orbit: one, not the Ring's; ended at 812 s, orbit 500 km 7210 m/s, 547 x 499 km, 4372 kg; following began 12.5 km, 296 m/s, 57 deg off the crew's
+  #501    own flight at 10 s: held for 80 s            0.3s keys slam calm    said orbit: one, not the Ring's; ended at 812 s, orbit 500 km 7210 m/s, 548 x 499 km, 4354 kg; following began 12.5 km, 296 m/s, 57 deg off the crew's
+  #510    own flight at 10 s: held for 160 s           0.3s stick slam free   said orbit: one, not the Ring's; ended at 892 s, orbit 500 km 7210 m/s, 547 x 499 km, 4371 kg; following began 39.4 km, 515 m/s, 87 deg off the crew's
+  #522    own flight at 10 s: held for 160 s           0.3s stick slam calm   said orbit: one, not the Ring's; ended at 892 s, orbit 500 km 7210 m/s, 547 x 499 km, 4372 kg; following began 39.4 km, 515 m/s, 87 deg off the crew's
+  #525    own flight at 10 s: held for 160 s           0.3s keys slam calm    said orbit: one, not the Ring's; ended at 892 s, orbit 500 km 7210 m/s, 548 x 499 km, 4354 kg; following began 39.4 km, 515 m/s, 87 deg off the crew's
+  #534    own flight at 10 s: child for 5 s            0.3s stick slam free   said orbit: one, not the Ring's; ended at 736 s, orbit 500 km 7210 m/s, 547 x 499 km, 4368 kg; following began 0.0 km, 2 m/s, 0 deg off the crew's
+  #546    own flight at 10 s: child for 5 s            0.3s stick slam calm   said orbit: one, not the Ring's; ended at 735 s, orbit 500 km 7210 m/s, 547 x 499 km, 4364 kg; following began 0.0 km, 12 m/s, 0 deg off the crew's
+  #549    own flight at 10 s: child for 5 s            0.3s keys slam calm    said orbit: one, not the Ring's; ended at 736 s, orbit 500 km 7210 m/s, 548 x 499 km, 4347 kg; following began 0.0 km, 7 m/s, 0 deg off the crew's
+  #550    own flight at 10 s: child for 5 s            0.6s keys slam calm    said orbit: one, not the Ring's; ended at 738 s, orbit 500 km 7215 m/s, 569 x 499 km, 4234 kg; following began 0.0 km, 16 m/s, 0 deg off the crew's
+  #558    own flight at 10 s: child for 10 s           0.3s stick slam free   said orbit: one, not the Ring's; ended at 739 s, orbit 500 km 7210 m/s, 547 x 499 km, 4321 kg; following began 0.0 km, 20 m/s, 9 deg off the crew's
+  #570    own flight at 10 s: child for 10 s           0.3s stick slam calm   said orbit: one, not the Ring's; ended at 736 s, orbit 500 km 7211 m/s, 547 x 499 km, 4310 kg; following began 0.2 km, 51 m/s, 12 deg off the crew's
+  #573    own flight at 10 s: child for 10 s           0.3s keys slam calm    said orbit: one, not the Ring's; ended at 741 s, orbit 500 km 7211 m/s, 549 x 499 km, 4331 kg; following began 0.0 km, 13 m/s, 0 deg off the crew's
+  #574    own flight at 10 s: child for 10 s           0.6s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7215 m/s, 569 x 499 km, 4238 kg; following began 0.0 km, 15 m/s, 0 deg off the crew's
+  #582    own flight at 10 s: child for 20 s           0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7212 m/s, 547 x 499 km, 4242 kg; following began 0.8 km, 23 m/s, 14 deg off the crew's
+  #592    own flight at 10 s: child for 20 s           0.6s keys lever calm   said orbit: one, not the Ring's; ended at 761 s, orbit 500 km 7202 m/s, 517 x 500 km, 4266 kg; following began 0.2 km, 28 m/s, 17 deg off the crew's
+  #594    own flight at 10 s: child for 20 s           0.3s stick slam calm   said orbit: one, not the Ring's; ended at 746 s, orbit 500 km 7210 m/s, 547 x 499 km, 4280 kg; following began 0.1 km, 28 m/s, 3 deg off the crew's
+  #597    own flight at 10 s: child for 20 s           0.3s keys slam calm    said orbit: one, not the Ring's; ended at 746 s, orbit 500 km 7210 m/s, 548 x 499 km, 4260 kg; following began 0.2 km, 28 m/s, 3 deg off the crew's
+  #606    own flight at 10 s: child for 40 s           0.3s stick slam free   said orbit: one, not the Ring's; ended at 764 s, orbit 500 km 7212 m/s, 547 x 499 km, 4189 kg; following began 1.8 km, 152 m/s, 26 deg off the crew's
+  #615    own flight at 10 s: child for 40 s           0.3s keys lever calm   said orbit: one, not the Ring's; ended at 781 s, orbit 500 km 7199 m/s, 506 x 500 km, 4121 kg; following began 1.9 km, 179 m/s, 26 deg off the crew's
+  #618    own flight at 10 s: child for 40 s           0.3s stick slam calm   said orbit: one, not the Ring's; ended at 765 s, orbit 500 km 7210 m/s, 547 x 499 km, 4163 kg; following began 2.1 km, 179 m/s, 26 deg off the crew's
+  #621    own flight at 10 s: child for 40 s           0.3s keys slam calm    said orbit: one, not the Ring's; ended at 766 s, orbit 500 km 7210 m/s, 548 x 499 km, 4151 kg; following began 2.1 km, 183 m/s, 26 deg off the crew's
+  #630    own flight at 10 s: child for 80 s           0.3s stick slam free   said orbit: one, not the Ring's; ended at 787 s, orbit 500 km 7213 m/s, 548 x 499 km, 3911 kg; following began 10.5 km, 295 m/s, 72 deg off the crew's
+  #636    own flight at 10 s: child for 80 s           0.3s stick lever calm  said orbit: one, not the Ring's; ended at 796 s, orbit 500 km 7220 m/s, 504 x 500 km, 3874 kg; following began 10.5 km, 343 m/s, 116 deg off the crew's
+  #642    own flight at 10 s: child for 80 s           0.3s stick slam calm   said orbit: one, not the Ring's; ended at 788 s, orbit 500 km 7252 m/s, 548 x 499 km, 3813 kg; following began 10.5 km, 353 m/s, 120 deg off the crew's
+  #648    own flight at 10 s: child for 160 s          0.3s stick lever free  said orbit: one, not the Ring's; ended at 838 s, orbit 500 km 7204 m/s, 504 x 500 km, 3150 kg; following began 42.9 km, 500 m/s, 115 deg off the crew's
+  #652    own flight at 10 s: child for 160 s          0.6s keys lever free   said orbit: one, not the Ring's; ended at 841 s, orbit 500 km 7203 m/s, 517 x 500 km, 3033 kg; following began 39.9 km, 526 m/s, 92 deg off the crew's
+  #654    own flight at 10 s: child for 160 s          0.3s stick slam free   said orbit: one, not the Ring's; ended at 840 s, orbit 500 km 7209 m/s, 547 x 499 km, 3133 kg; following began 39.7 km, 558 m/s, 83 deg off the crew's
+  #666    own flight at 10 s: child for 160 s          0.3s stick slam calm   said orbit: one, not the Ring's; ended at 854 s, orbit 500 km 7213 m/s, 548 x 499 km, 2550 kg; following began 38.2 km, 563 m/s, 92 deg off the crew's
+  #670    own flight at 10 s: child for 160 s          0.6s keys slam calm    said orbit: one, not the Ring's; ended at 855 s, orbit 500 km 7216 m/s, 572 x 499 km, 2690 kg; following began 36.3 km, 578 m/s, 124 deg off the crew's
+  #678    own flight at 45 s: let go for 5 s           0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 546 x 499 km, 4370 kg; following began 1.4 km, 75 m/s, 27 deg off the crew's
+  #690    own flight at 45 s: let go for 5 s           0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4372 kg; following began 1.3 km, 73 m/s, 31 deg off the crew's
+  #693    own flight at 45 s: let go for 5 s           0.3s keys slam calm    said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7211 m/s, 549 x 499 km, 4362 kg; following began 1.3 km, 72 m/s, 33 deg off the crew's
+  #702    own flight at 45 s: let go for 10 s          0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 546 x 499 km, 4370 kg; following began 1.7 km, 72 m/s, 6 deg off the crew's
+  #712    own flight at 45 s: let go for 10 s          0.6s keys lever calm   said orbit: one, not the Ring's; ended at 763 s, orbit 500 km 7202 m/s, 518 x 499 km, 4258 kg; following began 0.4 km, 71 m/s, 30 deg off the crew's
+  #714    own flight at 45 s: let go for 10 s          0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7209 m/s, 546 x 499 km, 4373 kg; following began 1.6 km, 71 m/s, 10 deg off the crew's
+  #717    own flight at 45 s: let go for 10 s          0.3s keys slam calm    said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7211 m/s, 549 x 499 km, 4362 kg; following began 1.6 km, 74 m/s, 11 deg off the crew's
+  #726    own flight at 45 s: let go for 20 s          0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4367 kg; following began 2.4 km, 60 m/s, 3 deg off the crew's
+  #736    own flight at 45 s: let go for 20 s          0.6s keys lever calm   said orbit: one, not the Ring's; ended at 765 s, orbit 500 km 7201 m/s, 517 x 500 km, 4189 kg; following began 1.3 km, 134 m/s, 30 deg off the crew's
+  #738    own flight at 45 s: let go for 20 s          0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7209 m/s, 547 x 499 km, 4368 kg; following began 2.2 km, 66 m/s, 8 deg off the crew's
+  #741    own flight at 45 s: let go for 20 s          0.3s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7210 m/s, 548 x 499 km, 4347 kg; following began 2.2 km, 74 m/s, 11 deg off the crew's
+  #750    own flight at 45 s: let go for 40 s          0.3s stick slam free   said orbit: one, not the Ring's; ended at 744 s, orbit 500 km 7210 m/s, 547 x 499 km, 4315 kg; following began 3.5 km, 91 m/s, 12 deg off the crew's
+  #756    own flight at 45 s: let go for 40 s          0.3s stick lever calm  said orbit: one, not the Ring's; ended at 764 s, orbit 500 km 7202 m/s, 504 x 500 km, 4249 kg; following began 4.3 km, 250 m/s, 50 deg off the crew's
+  #762    own flight at 45 s: let go for 40 s          0.3s stick slam calm   said orbit: one, not the Ring's; ended at 744 s, orbit 500 km 7209 m/s, 547 x 499 km, 4300 kg; following began 3.4 km, 98 m/s, 14 deg off the crew's
+  #765    own flight at 45 s: let go for 40 s          0.3s keys slam calm    said orbit: one, not the Ring's; ended at 745 s, orbit 500 km 7210 m/s, 549 x 499 km, 4258 kg; following began 3.5 km, 110 m/s, 15 deg off the crew's
+  #768    own flight at 45 s: let go for 80 s          0.3s stick lever free  said orbit: one, not the Ring's; ended at 790 s, orbit 500 km 7204 m/s, 504 x 500 km, 3937 kg; following began 19.5 km, 434 m/s, 83 deg off the crew's
+  #774    own flight at 45 s: let go for 80 s          0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7209 m/s, 546 x 499 km, 4365 kg; following began 9.7 km, 237 m/s, 27 deg off the crew's
+  #778    own flight at 45 s: let go for 80 s          0.6s keys slam free    said orbit: one, not the Ring's; ended at 745 s, orbit 500 km 7220 m/s, 570 x 499 km, 4272 kg; following began 13.7 km, 327 m/s, 39 deg off the crew's
+  #780    own flight at 45 s: let go for 80 s          0.3s stick lever calm  said orbit: one, not the Ring's; ended at 773 s, orbit 500 km 7228 m/s, 504 x 500 km, 3987 kg; following began 18.4 km, 442 m/s, 83 deg off the crew's
+  #786    own flight at 45 s: let go for 80 s          0.3s stick slam calm   said orbit: one, not the Ring's; ended at 744 s, orbit 500 km 7209 m/s, 547 x 499 km, 4320 kg; following began 9.6 km, 255 m/s, 31 deg off the crew's
+  #789    own flight at 45 s: let go for 80 s          0.3s keys slam calm    said orbit: one, not the Ring's; ended at 746 s, orbit 500 km 7209 m/s, 548 x 499 km, 4249 kg; following began 10.1 km, 267 m/s, 32 deg off the crew's
+  #790    own flight at 45 s: let go for 80 s          0.6s keys slam calm    said orbit: one, not the Ring's; ended at 754 s, orbit 500 km 7215 m/s, 569 x 499 km, 3968 kg; following began 9.5 km, 256 m/s, 31 deg off the crew's
+  #792    own flight at 45 s: let go for 160 s         0.3s stick lever free  said orbit: one, not the Ring's; ended at 831 s, orbit 500 km 7239 m/s, 504 x 500 km, 3306 kg; following began 65.8 km, 775 m/s, 90 deg off the crew's
+  #798    own flight at 45 s: let go for 160 s         0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7208 m/s, 549 x 498 km, 4398 kg; following began 32.6 km, 432 m/s, 29 deg off the crew's
+  #801    own flight at 45 s: let go for 160 s         0.3s keys slam free    said orbit: one, not the Ring's; ended at 750 s, orbit 500 km 7338 m/s, 547 x 499 km, 4092 kg; following began 64.2 km, 874 m/s, 59 deg off the crew's
+  #804    own flight at 45 s: let go for 160 s         0.3s stick lever calm  said orbit: one, not the Ring's; ended at 789 s, orbit 500 km 7347 m/s, 504 x 500 km, 3667 kg; following began 70.2 km, 929 m/s, 89 deg off the crew's
+  #810    own flight at 45 s: let go for 160 s         0.3s stick slam calm   said orbit: one, not the Ring's; ended at 746 s, orbit 500 km 7235 m/s, 550 x 497 km, 4246 kg; following began 37.6 km, 648 m/s, 40 deg off the crew's
+  #822    own flight at 45 s: held for 5 s             0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7209 m/s, 547 x 499 km, 4372 kg; following began 1.4 km, 81 m/s, 68 deg off the crew's
+  #834    own flight at 45 s: held for 5 s             0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 548 x 499 km, 4369 kg; following began 1.3 km, 68 m/s, 21 deg off the crew's
+  #837    own flight at 45 s: held for 5 s             0.3s keys slam calm    said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7211 m/s, 549 x 499 km, 4362 kg; following began 1.3 km, 72 m/s, 33 deg off the crew's
+  #846    own flight at 45 s: held for 10 s            0.3s stick slam free   said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7209 m/s, 546 x 499 km, 4336 kg; following began 1.7 km, 101 m/s, 78 deg off the crew's
+  #858    own flight at 45 s: held for 10 s            0.3s stick slam calm   said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7210 m/s, 547 x 499 km, 4360 kg; following began 1.6 km, 70 m/s, 19 deg off the crew's
+  #861    own flight at 45 s: held for 10 s            0.3s keys slam calm    said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7211 m/s, 549 x 499 km, 4362 kg; following began 1.6 km, 74 m/s, 11 deg off the crew's
+  #870    own flight at 45 s: held for 20 s            0.3s stick slam free   said orbit: one, not the Ring's; ended at 748 s, orbit 500 km 7209 m/s, 546 x 499 km, 4164 kg; following began 2.6 km, 169 m/s, 150 deg off the crew's
+  #876    own flight at 45 s: held for 20 s            0.3s stick lever calm  said orbit: one, not the Ring's; ended at 760 s, orbit 500 km 7200 m/s, 504 x 500 km, 4366 kg; following began 0.7 km, 94 m/s, 30 deg off the crew's
+  #882    own flight at 45 s: held for 20 s            0.3s stick slam calm   said orbit: one, not the Ring's; ended at 744 s, orbit 500 km 7211 m/s, 546 x 499 km, 4304 kg; following began 2.3 km, 108 m/s, 41 deg off the crew's
+  #885    own flight at 45 s: held for 20 s            0.3s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7210 m/s, 548 x 499 km, 4347 kg; following began 2.2 km, 74 m/s, 11 deg off the crew's
+  #894    own flight at 45 s: held for 40 s            0.3s stick slam free   said orbit: one, not the Ring's; ended at 761 s, orbit 500 km 7210 m/s, 548 x 499 km, 3735 kg; following began 7.1 km, 263 m/s, 35 deg off the crew's
+  #900    own flight at 45 s: held for 40 s            0.3s stick lever calm  said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7224 m/s, 504 x 500 km, 4324 kg; following began 3.5 km, 179 m/s, 50 deg off the crew's
+  #906    own flight at 45 s: held for 40 s            0.3s stick slam calm   said orbit: one, not the Ring's; ended at 751 s, orbit 500 km 7219 m/s, 547 x 499 km, 4059 kg; following began 5.8 km, 358 m/s, 82 deg off the crew's
+  #909    own flight at 45 s: held for 40 s            0.3s keys slam calm    said orbit: one, not the Ring's; ended at 745 s, orbit 500 km 7210 m/s, 549 x 499 km, 4258 kg; following began 3.5 km, 110 m/s, 15 deg off the crew's
+  #918    own flight at 45 s: held for 80 s            0.3s stick slam free   said orbit: one, not the Ring's; ended at 780 s, orbit 500 km 7208 m/s, 548 x 499 km, 3080 kg; following began 21.0 km, 339 m/s, 57 deg off the crew's
+  #922    own flight at 45 s: held for 80 s            0.6s keys slam free    said orbit: one, not the Ring's; ended at 745 s, orbit 500 km 7220 m/s, 570 x 499 km, 4272 kg; following began 13.7 km, 327 m/s, 39 deg off the crew's
+  #924    own flight at 45 s: held for 80 s            0.3s stick lever calm  said orbit: one, not the Ring's; ended at 778 s, orbit 500 km 7372 m/s, 505 x 500 km, 3773 kg; following began 11.2 km, 202 m/s, 84 deg off the crew's
+  #930    own flight at 45 s: held for 80 s            0.3s stick slam calm   said orbit: one, not the Ring's; ended at 791 s, orbit 500 km 7369 m/s, 549 x 499 km, 2673 kg; following began 27.3 km, 667 m/s, 170 deg off the crew's
+  #933    own flight at 45 s: held for 80 s            0.3s keys slam calm    said orbit: one, not the Ring's; ended at 746 s, orbit 500 km 7209 m/s, 548 x 499 km, 4249 kg; following began 10.1 km, 267 m/s, 32 deg off the crew's
+  #942    own flight at 45 s: held for 160 s           0.3s stick slam free   said orbit: one, not the Ring's; ended at 826 s, orbit 500 km 7208 m/s, 549 x 499 km, 1453 kg; following began 52.3 km, 555 m/s, 174 deg off the crew's
+  #945    own flight at 45 s: held for 160 s           0.3s keys slam free    said orbit: one, not the Ring's; ended at 750 s, orbit 500 km 7338 m/s, 547 x 499 km, 4092 kg; following began 64.2 km, 874 m/s, 59 deg off the crew's
+  #948    own flight at 45 s: held for 160 s           0.3s stick lever calm  said orbit: one, not the Ring's; ended at 793 s, orbit 500 km 7242 m/s, 505 x 500 km, 3501 kg; following began 39.0 km, 555 m/s, 92 deg off the crew's
+  #954    own flight at 45 s: held for 160 s           0.3s stick slam calm   said orbit: one, not the Ring's; ended at 830 s, orbit 500 km 7287 m/s, 550 x 499 km, 1273 kg; following began 87.4 km, 949 m/s, 133 deg off the crew's
+  #964    own flight at 45 s: child for 5 s            0.6s keys lever free   said orbit: one, not the Ring's; ended at 760 s, orbit 500 km 7201 m/s, 518 x 499 km, 4315 kg; following began 0.3 km, 63 m/s, 172 deg off the crew's
+  #966    own flight at 45 s: child for 5 s            0.3s stick slam free   said orbit: one, not the Ring's; ended at 746 s, orbit 500 km 7209 m/s, 548 x 499 km, 4290 kg; following began 1.3 km, 70 m/s, 157 deg off the crew's
+  #971    own flight at 45 s: child for 5 s            1.0s keys slam free    said orbit: one, not the Ring's; ended at 749 s, orbit 500 km 7222 m/s, 596 x 498 km, 4187 kg; following began 0.9 km, 90 m/s, 28 deg off the crew's
+  #978    own flight at 45 s: child for 5 s            0.3s stick slam calm   said orbit: one, not the Ring's; ended at 744 s, orbit 500 km 7210 m/s, 547 x 499 km, 4354 kg; following began 1.3 km, 78 m/s, 14 deg off the crew's
+  #981    own flight at 45 s: child for 5 s            0.3s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7210 m/s, 548 x 499 km, 4346 kg; following began 1.3 km, 104 m/s, 73 deg off the crew's
+  #982    own flight at 45 s: child for 5 s            0.6s keys slam calm    said orbit: one, not the Ring's; ended at 747 s, orbit 500 km 7215 m/s, 569 x 499 km, 4197 kg; following began 1.1 km, 84 m/s, 73 deg off the crew's
+  #988    own flight at 45 s: child for 10 s           0.6s keys lever free   said orbit: one, not the Ring's; ended at 766 s, orbit 500 km 7201 m/s, 517 x 499 km, 4273 kg; following began 0.5 km, 99 m/s, 174 deg off the crew's
+  #990    own flight at 45 s: child for 10 s           0.3s stick slam free   said orbit: one, not the Ring's; ended at 749 s, orbit 500 km 7211 m/s, 547 x 499 km, 4302 kg; following began 1.4 km, 26 m/s, 92 deg off the crew's
+  #1002   own flight at 45 s: child for 10 s           0.3s stick slam calm   said orbit: one, not the Ring's; ended at 750 s, orbit 500 km 7209 m/s, 547 x 499 km, 4293 kg; following began 1.3 km, 170 m/s, 64 deg off the crew's
+  #1005   own flight at 45 s: child for 10 s           0.3s keys slam calm    said orbit: one, not the Ring's; ended at 748 s, orbit 500 km 7210 m/s, 549 x 499 km, 4284 kg; following began 1.4 km, 152 m/s, 49 deg off the crew's
+  #1012   own flight at 45 s: child for 20 s           0.6s keys lever free   said orbit: one, not the Ring's; ended at 768 s, orbit 500 km 7201 m/s, 517 x 500 km, 4232 kg; following began 1.5 km, 133 m/s, 40 deg off the crew's
+  #1014   own flight at 45 s: child for 20 s           0.3s stick slam free   said orbit: one, not the Ring's; ended at 759 s, orbit 500 km 7212 m/s, 548 x 499 km, 4113 kg; following began 1.7 km, 245 m/s, 122 deg off the crew's
+  #1018   own flight at 45 s: child for 20 s           0.6s keys slam free    said orbit: one, not the Ring's; ended at 757 s, orbit 500 km 7215 m/s, 569 x 499 km, 4062 kg; following began 1.9 km, 202 m/s, 85 deg off the crew's
+  #1026   own flight at 45 s: child for 20 s           0.3s stick slam calm   said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7210 m/s, 548 x 499 km, 4147 kg; following began 1.2 km, 170 m/s, 50 deg off the crew's
+  #1029   own flight at 45 s: child for 20 s           0.3s keys slam calm    said orbit: one, not the Ring's; ended at 751 s, orbit 500 km 7210 m/s, 549 x 499 km, 4296 kg; following began 1.6 km, 126 m/s, 37 deg off the crew's
+  #1036   own flight at 45 s: child for 40 s           0.6s keys lever free   said orbit: one, not the Ring's; ended at 784 s, orbit 500 km 7202 m/s, 517 x 500 km, 3975 kg; following began 4.7 km, 216 m/s, 58 deg off the crew's
+  #1038   own flight at 45 s: child for 40 s           0.3s stick slam free   said orbit: one, not the Ring's; ended at 778 s, orbit 500 km 7324 m/s, 548 x 499 km, 3582 kg; following began 9.0 km, 422 m/s, 100 deg off the crew's
+  #1044   own flight at 45 s: child for 40 s           0.3s stick lever calm  said orbit: one, not the Ring's; ended at 787 s, orbit 500 km 7334 m/s, 504 x 500 km, 3832 kg; following began 9.2 km, 476 m/s, 129 deg off the crew's
+  #1050   own flight at 45 s: child for 40 s           0.3s stick slam calm   said orbit: one, not the Ring's; ended at 761 s, orbit 500 km 7210 m/s, 548 x 499 km, 4162 kg; following began 1.6 km, 136 m/s, 102 deg off the crew's
+  #1062   own flight at 45 s: child for 80 s           0.3s stick slam free   said orbit: one, not the Ring's; ended at 796 s, orbit 500 km 7218 m/s, 548 x 499 km, 3421 kg; following began 22.1 km, 475 m/s, 134 deg off the crew's
+  #1074   own flight at 45 s: child for 80 s           0.3s stick slam calm   said orbit: one, not the Ring's; ended at 789 s, orbit 500 km 7209 m/s, 548 x 499 km, 3639 kg; following began 18.4 km, 193 m/s, 30 deg off the crew's
+  #1077   own flight at 45 s: child for 80 s           0.3s keys slam calm    said orbit: one, not the Ring's; ended at 790 s, orbit 500 km 7210 m/s, 550 x 499 km, 3641 kg; following began 11.5 km, 258 m/s, 40 deg off the crew's
+  #1080   own flight at 45 s: child for 160 s          0.3s stick lever free  said orbit: one, not the Ring's; ended at 873 s, orbit 500 km 7258 m/s, 504 x 500 km, 2523 kg; following began 78.7 km, 790 m/s, 159 deg off the crew's
+  #1084   own flight at 45 s: child for 160 s          0.6s keys lever free   said orbit: one, not the Ring's; ended at 871 s, orbit 500 km 7201 m/s, 517 x 500 km, 2512 kg; following began 55.6 km, 627 m/s, 164 deg off the crew's
+  #1086   own flight at 45 s: child for 160 s          0.3s stick slam free   said orbit: one, not the Ring's; ended at 853 s, orbit 500 km 7208 m/s, 548 x 499 km, 2377 kg; following began 62.8 km, 635 m/s, 146 deg off the crew's
+  #1098   own flight at 45 s: child for 160 s          0.3s stick slam calm   said orbit: one, not the Ring's; ended at 861 s, orbit 500 km 7417 m/s, 550 x 499 km, 2467 kg; following began 45.4 km, 809 m/s, 169 deg off the crew's
+  #1110   own flight at 80 s: let go for 5 s           0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7209 m/s, 547 x 499 km, 4370 kg; following began 3.3 km, 58 m/s, 5 deg off the crew's
+  #1122   own flight at 80 s: let go for 5 s           0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4370 kg; following began 3.2 km, 57 m/s, 5 deg off the crew's
+  #1125   own flight at 80 s: let go for 5 s           0.3s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7210 m/s, 548 x 499 km, 4351 kg; following began 3.2 km, 74 m/s, 13 deg off the crew's
+  #1134   own flight at 80 s: let go for 10 s          0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 546 x 499 km, 4369 kg; following began 3.5 km, 43 m/s, 2 deg off the crew's
+  #1146   own flight at 80 s: let go for 10 s          0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4365 kg; following began 3.4 km, 41 m/s, 1 deg off the crew's
+  #1149   own flight at 80 s: let go for 10 s          0.3s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7210 m/s, 548 x 499 km, 4343 kg; following began 3.4 km, 60 m/s, 11 deg off the crew's
+  #1158   own flight at 80 s: let go for 20 s          0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 546 x 499 km, 4372 kg; following began 3.9 km, 44 m/s, 3 deg off the crew's
+  #1170   own flight at 80 s: let go for 20 s          0.3s stick slam calm   said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7210 m/s, 548 x 499 km, 4359 kg; following began 3.8 km, 49 m/s, 5 deg off the crew's
+  #1173   own flight at 80 s: let go for 20 s          0.3s keys slam calm    said orbit: one, not the Ring's; ended at 744 s, orbit 500 km 7210 m/s, 548 x 499 km, 4318 kg; following began 3.8 km, 60 m/s, 9 deg off the crew's
+  #1181   own flight at 80 s: let go for 40 s          1.0s keys lever free   said orbit: one, not the Ring's; ended at 776 s, orbit 500 km 7207 m/s, 540 x 499 km, 4168 kg; following began 4.3 km, 139 m/s, 23 deg off the crew's
+  #1182   own flight at 80 s: let go for 40 s          0.3s stick slam free   said orbit: one, not the Ring's; ended at 741 s, orbit 500 km 7210 m/s, 547 x 499 km, 4407 kg; following began 5.0 km, 93 m/s, 8 deg off the crew's
+  #1194   own flight at 80 s: let go for 40 s          0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4395 kg; following began 5.0 km, 110 m/s, 14 deg off the crew's
+  #1197   own flight at 80 s: let go for 40 s          0.3s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7209 m/s, 549 x 499 km, 4358 kg; following began 5.0 km, 120 m/s, 20 deg off the crew's
+  #1204   own flight at 80 s: let go for 80 s          0.6s keys lever free   said orbit: one, not the Ring's; ended at 784 s, orbit 500 km 7204 m/s, 517 x 500 km, 4147 kg; following began 13.9 km, 217 m/s, 22 deg off the crew's
+  #1206   own flight at 80 s: let go for 80 s          0.3s stick slam free   said orbit: one, not the Ring's; ended at 740 s, orbit 500 km 7209 m/s, 546 x 499 km, 4457 kg; following began 9.2 km, 142 m/s, 6 deg off the crew's
+  #1211   own flight at 80 s: let go for 80 s          1.0s keys slam free    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7222 m/s, 595 x 498 km, 4372 kg; following began 7.7 km, 152 m/s, 17 deg off the crew's
+  #1218   own flight at 80 s: let go for 80 s          0.3s stick slam calm   said orbit: one, not the Ring's; ended at 740 s, orbit 500 km 7208 m/s, 546 x 499 km, 4467 kg; following began 9.8 km, 185 m/s, 20 deg off the crew's
+  #1224   own flight at 80 s: let go for 160 s         0.3s stick lever free  said orbit: one, not the Ring's; ended at 830 s, orbit 500 km 7198 m/s, 503 x 500 km, 3517 kg; following began 30.7 km, 453 m/s, 21 deg off the crew's
+  #1230   own flight at 80 s: let go for 160 s         0.3s stick slam free   said orbit: one, not the Ring's; ended at 740 s, orbit 500 km 7208 m/s, 545 x 499 km, 4453 kg; following began 23.1 km, 277 m/s, 11 deg off the crew's
+  #1236   own flight at 80 s: let go for 160 s         0.3s stick lever calm  said orbit: one, not the Ring's; ended at 810 s, orbit 500 km 7234 m/s, 503 x 500 km, 3714 kg; following began 31.9 km, 584 m/s, 49 deg off the crew's
+  #1242   own flight at 80 s: let go for 160 s         0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7214 m/s, 543 x 499 km, 4362 kg; following began 29.6 km, 462 m/s, 26 deg off the crew's
+  #1254   own flight at 80 s: held for 5 s             0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7209 m/s, 547 x 499 km, 4372 kg; following began 3.3 km, 64 m/s, 7 deg off the crew's
+  #1266   own flight at 80 s: held for 5 s             0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4372 kg; following began 3.2 km, 64 m/s, 8 deg off the crew's
+  #1269   own flight at 80 s: held for 5 s             0.3s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7210 m/s, 548 x 499 km, 4351 kg; following began 3.2 km, 74 m/s, 13 deg off the crew's
+  #1278   own flight at 80 s: held for 10 s            0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4372 kg; following began 3.5 km, 54 m/s, 13 deg off the crew's
+  #1290   own flight at 80 s: held for 10 s            0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4372 kg; following began 3.4 km, 55 m/s, 7 deg off the crew's
+  #1293   own flight at 80 s: held for 10 s            0.3s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7210 m/s, 548 x 499 km, 4343 kg; following began 3.4 km, 60 m/s, 11 deg off the crew's
+  #1302   own flight at 80 s: held for 20 s            0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7209 m/s, 547 x 499 km, 4369 kg; following began 3.7 km, 56 m/s, 28 deg off the crew's
+  #1314   own flight at 80 s: held for 20 s            0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4369 kg; following began 3.7 km, 55 m/s, 8 deg off the crew's
+  #1317   own flight at 80 s: held for 20 s            0.3s keys slam calm    said orbit: one, not the Ring's; ended at 744 s, orbit 500 km 7210 m/s, 548 x 499 km, 4318 kg; following began 3.8 km, 60 m/s, 9 deg off the crew's
+  #1325   own flight at 80 s: held for 40 s            1.0s keys lever free   said orbit: one, not the Ring's; ended at 776 s, orbit 500 km 7207 m/s, 540 x 499 km, 4168 kg; following began 4.3 km, 139 m/s, 23 deg off the crew's
+  #1326   own flight at 80 s: held for 40 s            0.3s stick slam free   said orbit: one, not the Ring's; ended at 744 s, orbit 500 km 7211 m/s, 547 x 499 km, 4318 kg; following began 4.3 km, 171 m/s, 68 deg off the crew's
+  #1338   own flight at 80 s: held for 40 s            0.3s stick slam calm   said orbit: one, not the Ring's; ended at 745 s, orbit 500 km 7209 m/s, 546 x 499 km, 4278 kg; following began 4.4 km, 93 m/s, 23 deg off the crew's
+  #1341   own flight at 80 s: held for 40 s            0.3s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7209 m/s, 549 x 499 km, 4358 kg; following began 5.0 km, 120 m/s, 20 deg off the crew's
+  #1344   own flight at 80 s: held for 80 s            0.3s stick lever free  said orbit: one, not the Ring's; ended at 791 s, orbit 500 km 7214 m/s, 504 x 500 km, 3895 kg; following began 20.8 km, 788 m/s, 85 deg off the crew's
+  #1348   own flight at 80 s: held for 80 s            0.6s keys lever free   said orbit: one, not the Ring's; ended at 784 s, orbit 500 km 7204 m/s, 517 x 500 km, 4147 kg; following began 13.9 km, 217 m/s, 22 deg off the crew's
+  #1350   own flight at 80 s: held for 80 s            0.3s stick slam free   said orbit: one, not the Ring's; ended at 750 s, orbit 500 km 7239 m/s, 547 x 499 km, 4094 kg; following began 16.1 km, 676 m/s, 89 deg off the crew's
+  #1355   own flight at 80 s: held for 80 s            1.0s keys slam free    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7222 m/s, 595 x 498 km, 4372 kg; following began 7.7 km, 152 m/s, 17 deg off the crew's
+  #1356   own flight at 80 s: held for 80 s            0.3s stick lever calm  said orbit: one, not the Ring's; ended at 796 s, orbit 500 km 7245 m/s, 504 x 500 km, 3621 kg; following began 9.3 km, 276 m/s, 56 deg off the crew's
+  #1362   own flight at 80 s: held for 80 s            0.3s stick slam calm   said orbit: one, not the Ring's; ended at 751 s, orbit 500 km 7232 m/s, 548 x 500 km, 4050 kg; following began 8.7 km, 228 m/s, 51 deg off the crew's
+  #1368   own flight at 80 s: held for 160 s           0.3s stick lever free  said orbit: one, not the Ring's; ended at 852 s, orbit 500 km 7410 m/s, 504 x 500 km, 2116 kg; following began 89.7 km, 902 m/s, 123 deg off the crew's
+  #1374   own flight at 80 s: held for 160 s           0.3s stick slam free   said orbit: one, not the Ring's; ended at 848 s, orbit 500 km 7235 m/s, 550 x 499 km, 714 kg; following began 108.9 km, 1227 m/s, 107 deg off the crew's
+  #1380   own flight at 80 s: held for 160 s           0.3s stick lever calm  said orbit: one, not the Ring's; ended at 832 s, orbit 500 km 7211 m/s, 504 x 500 km, 2903 kg; following began 49.6 km, 735 m/s, 151 deg off the crew's
+  #1386   own flight at 80 s: held for 160 s           0.3s stick slam calm   said orbit: one, not the Ring's; ended at 781 s, orbit 500 km 7210 m/s, 552 x 500 km, 2980 kg; following began 43.6 km, 763 m/s, 171 deg off the crew's
+  #1398   own flight at 80 s: child for 5 s            0.3s stick slam free   said orbit: one, not the Ring's; ended at 749 s, orbit 500 km 7210 m/s, 546 x 499 km, 4263 kg; following began 3.2 km, 44 m/s, 140 deg off the crew's
+  #1410   own flight at 80 s: child for 5 s            0.3s stick slam calm   said orbit: one, not the Ring's; ended at 746 s, orbit 500 km 7209 m/s, 547 x 499 km, 4278 kg; following began 3.1 km, 59 m/s, 15 deg off the crew's
+  #1413   own flight at 80 s: child for 5 s            0.3s keys slam calm    said orbit: one, not the Ring's; ended at 744 s, orbit 500 km 7211 m/s, 549 x 499 km, 4312 kg; following began 3.1 km, 68 m/s, 45 deg off the crew's
+  #1421   own flight at 80 s: child for 10 s           1.0s keys lever free   said orbit: one, not the Ring's; ended at 764 s, orbit 500 km 7207 m/s, 539 x 499 km, 4178 kg; following began 1.6 km, 74 m/s, 152 deg off the crew's
+  #1422   own flight at 80 s: child for 10 s           0.3s stick slam free   said orbit: one, not the Ring's; ended at 748 s, orbit 500 km 7210 m/s, 547 x 499 km, 4146 kg; following began 3.2 km, 75 m/s, 109 deg off the crew's
+  #1434   own flight at 80 s: child for 10 s           0.3s stick slam calm   said orbit: one, not the Ring's; ended at 746 s, orbit 500 km 7220 m/s, 547 x 499 km, 4244 kg; following began 3.4 km, 120 m/s, 69 deg off the crew's
+  #1438   own flight at 80 s: child for 10 s           0.6s keys slam calm    said orbit: one, not the Ring's; ended at 751 s, orbit 500 km 7217 m/s, 570 x 499 km, 4077 kg; following began 2.8 km, 91 m/s, 54 deg off the crew's
+  #1440   own flight at 80 s: child for 20 s           0.3s stick lever free  said orbit: one, not the Ring's; ended at 770 s, orbit 500 km 7201 m/s, 504 x 500 km, 4152 kg; following began 2.8 km, 197 m/s, 56 deg off the crew's
+  #1444   own flight at 80 s: child for 20 s           0.6s keys lever free   said orbit: one, not the Ring's; ended at 772 s, orbit 500 km 7200 m/s, 517 x 500 km, 3990 kg; following began 5.0 km, 393 m/s, 72 deg off the crew's
+  #1446   own flight at 80 s: child for 20 s           0.3s stick slam free   said orbit: one, not the Ring's; ended at 754 s, orbit 500 km 7210 m/s, 547 x 499 km, 4055 kg; following began 3.5 km, 113 m/s, 100 deg off the crew's
+  #1447   own flight at 80 s: child for 20 s           0.6s stick slam free   said orbit: one, not the Ring's; ended at 760 s, orbit 500 km 7214 m/s, 567 x 499 km, 3983 kg; following began 2.8 km, 124 m/s, 53 deg off the crew's
+  #1450   own flight at 80 s: child for 20 s           0.6s keys slam free    said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7217 m/s, 569 x 499 km, 3896 kg; following began 4.5 km, 290 m/s, 78 deg off the crew's
+  #1455   own flight at 80 s: child for 20 s           0.3s keys lever calm   said orbit: one, not the Ring's; ended at 773 s, orbit 500 km 7200 m/s, 505 x 500 km, 4142 kg; following began 1.7 km, 192 m/s, 93 deg off the crew's
+  #1458   own flight at 80 s: child for 20 s           0.3s stick slam calm   said orbit: one, not the Ring's; ended at 757 s, orbit 500 km 7211 m/s, 547 x 499 km, 3943 kg; following began 3.4 km, 267 m/s, 44 deg off the crew's
+  #1461   own flight at 80 s: child for 20 s           0.3s keys slam calm    said orbit: one, not the Ring's; ended at 761 s, orbit 500 km 7213 m/s, 549 x 499 km, 3990 kg; following began 3.0 km, 124 m/s, 74 deg off the crew's
+  #1468   own flight at 80 s: child for 40 s           0.6s keys lever free   said orbit: one, not the Ring's; ended at 786 s, orbit 500 km 7202 m/s, 518 x 499 km, 3869 kg; following began 6.2 km, 230 m/s, 162 deg off the crew's
+  #1470   own flight at 80 s: child for 40 s           0.3s stick slam free   said orbit: one, not the Ring's; ended at 774 s, orbit 500 km 7210 m/s, 548 x 499 km, 3627 kg; following began 9.5 km, 427 m/s, 108 deg off the crew's
+  #1473   own flight at 80 s: child for 40 s           0.3s keys slam free    said orbit: one, not the Ring's; ended at 777 s, orbit 500 km 7211 m/s, 549 x 499 km, 3615 kg; following began 10.8 km, 396 m/s, 96 deg off the crew's
+  #1474   own flight at 80 s: child for 40 s           0.6s keys slam free    said orbit: one, not the Ring's; ended at 774 s, orbit 500 km 7215 m/s, 570 x 499 km, 3722 kg; following began 2.4 km, 286 m/s, 177 deg off the crew's
+  #1482   own flight at 80 s: child for 40 s           0.3s stick slam calm   said orbit: one, not the Ring's; ended at 780 s, orbit 500 km 7219 m/s, 548 x 499 km, 3474 kg; following began 5.3 km, 278 m/s, 112 deg off the crew's
+  #1488   own flight at 80 s: child for 80 s           0.3s stick lever free  said orbit: one, not the Ring's; ended at 830 s, orbit 500 km 7204 m/s, 504 x 500 km, 2820 kg; following began 33.5 km, 568 m/s, 101 deg off the crew's
+  #1494   own flight at 80 s: child for 80 s           0.3s stick slam free   said orbit: one, not the Ring's; ended at 803 s, orbit 500 km 7209 m/s, 548 x 499 km, 3062 kg; following began 22.6 km, 722 m/s, 179 deg off the crew's
+  #1498   own flight at 80 s: child for 80 s           0.6s keys slam free    said orbit: one, not the Ring's; ended at 821 s, orbit 500 km 7215 m/s, 571 x 499 km, 2456 kg; following began 28.6 km, 307 m/s, 37 deg off the crew's
+  #1506   own flight at 80 s: child for 80 s           0.3s stick slam calm   said orbit: one, not the Ring's; ended at 796 s, orbit 500 km 7208 m/s, 548 x 499 km, 3444 kg; following began 24.4 km, 367 m/s, 45 deg off the crew's
+  #1516   own flight at 80 s: child for 160 s          0.6s keys lever free   said orbit: one, not the Ring's; ended at 897 s, orbit 500 km 7199 m/s, 516 x 500 km, 2090 kg; following began 81.7 km, 800 m/s, 70 deg off the crew's
+  #1518   own flight at 80 s: child for 160 s          0.3s stick slam free   said orbit: one, not the Ring's; ended at 878 s, orbit 500 km 7208 m/s, 549 x 499 km, 1791 kg; following began 70.6 km, 780 m/s, 79 deg off the crew's
+  #1522   own flight at 80 s: child for 160 s          0.6s keys slam free    said orbit: one, not the Ring's; ended at 886 s, orbit 500 km 7214 m/s, 572 x 499 km, 1861 kg; following began 69.4 km, 775 m/s, 60 deg off the crew's
+  #1523   own flight at 80 s: child for 160 s          1.0s keys slam free    said orbit: one, not the Ring's; ended at 883 s, orbit 500 km 7222 m/s, 601 x 498 km, 1810 kg; following began 77.2 km, 900 m/s, 86 deg off the crew's
+  #1530   own flight at 80 s: child for 160 s          0.3s stick slam calm   said orbit: one, not the Ring's; ended at 886 s, orbit 500 km 7210 m/s, 549 x 499 km, 1956 kg; following began 78.6 km, 954 m/s, 109 deg off the crew's
+  #1542   own flight at 150 s: let go for 5 s          0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4371 kg; following began 6.4 km, 77 m/s, 1 deg off the crew's
+  #1552   own flight at 150 s: let go for 5 s          0.6s keys lever calm   said orbit: one, not the Ring's; ended at 761 s, orbit 500 km 7201 m/s, 518 x 499 km, 4265 kg; following began 1.9 km, 19 m/s, 6 deg off the crew's
+  #1554   own flight at 150 s: let go for 5 s          0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 548 x 499 km, 4372 kg; following began 6.3 km, 78 m/s, 2 deg off the crew's
+  #1557   own flight at 150 s: let go for 5 s          0.3s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7210 m/s, 549 x 499 km, 4357 kg; following began 6.4 km, 75 m/s, 3 deg off the crew's
+  #1566   own flight at 150 s: let go for 10 s         0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4372 kg; following began 6.7 km, 80 m/s, 1 deg off the crew's
+  #1576   own flight at 150 s: let go for 10 s         0.6s keys lever calm   said orbit: one, not the Ring's; ended at 761 s, orbit 500 km 7201 m/s, 517 x 500 km, 4264 kg; following began 2.0 km, 22 m/s, 6 deg off the crew's
+  #1578   own flight at 150 s: let go for 10 s         0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 546 x 499 km, 4373 kg; following began 6.7 km, 81 m/s, 2 deg off the crew's
+  #1581   own flight at 150 s: let go for 10 s         0.3s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7210 m/s, 548 x 499 km, 4357 kg; following began 6.7 km, 77 m/s, 4 deg off the crew's
+  #1590   own flight at 150 s: let go for 20 s         0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 546 x 499 km, 4379 kg; following began 7.4 km, 83 m/s, 2 deg off the crew's
+  #1600   own flight at 150 s: let go for 20 s         0.6s keys lever calm   said orbit: one, not the Ring's; ended at 762 s, orbit 500 km 7201 m/s, 518 x 499 km, 4258 kg; following began 2.1 km, 33 m/s, 5 deg off the crew's
+  #1602   own flight at 150 s: let go for 20 s         0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 546 x 499 km, 4379 kg; following began 7.4 km, 85 m/s, 3 deg off the crew's
+  #1605   own flight at 150 s: let go for 20 s         0.3s keys slam calm    said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 549 x 499 km, 4362 kg; following began 7.4 km, 80 m/s, 4 deg off the crew's
+  #1614   own flight at 150 s: let go for 40 s         0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 546 x 499 km, 4391 kg; following began 8.9 km, 80 m/s, 8 deg off the crew's
+  #1624   own flight at 150 s: let go for 40 s         0.6s keys lever calm   said orbit: one, not the Ring's; ended at 761 s, orbit 500 km 7201 m/s, 518 x 500 km, 4278 kg; following began 2.5 km, 75 m/s, 10 deg off the crew's
+  #1626   own flight at 150 s: let go for 40 s         0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 548 x 499 km, 4391 kg; following began 8.9 km, 81 m/s, 6 deg off the crew's
+  #1629   own flight at 150 s: let go for 40 s         0.3s keys slam calm    said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7209 m/s, 548 x 499 km, 4377 kg; following began 8.9 km, 79 m/s, 7 deg off the crew's
+  #1630   own flight at 150 s: let go for 40 s         0.6s keys slam calm    said orbit: one, not the Ring's; ended at 744 s, orbit 500 km 7216 m/s, 570 x 499 km, 4317 kg; following began 7.3 km, 59 m/s, 9 deg off the crew's
+  #1638   own flight at 150 s: let go for 80 s         0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 546 x 499 km, 4393 kg; following began 12.8 km, 146 m/s, 6 deg off the crew's
+  #1648   own flight at 150 s: let go for 80 s         0.6s keys lever calm   said orbit: one, not the Ring's; ended at 760 s, orbit 500 km 7201 m/s, 517 x 499 km, 4326 kg; following began 3.9 km, 22 m/s, 5 deg off the crew's
+  #1650   own flight at 150 s: let go for 80 s         0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7209 m/s, 547 x 499 km, 4392 kg; following began 12.9 km, 156 m/s, 8 deg off the crew's
+  #1653   own flight at 150 s: let go for 80 s         0.3s keys slam calm    said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 548 x 499 km, 4380 kg; following began 12.9 km, 147 m/s, 8 deg off the crew's
+  #1654   own flight at 150 s: let go for 80 s         0.6s keys slam calm    said orbit: one, not the Ring's; ended at 744 s, orbit 500 km 7216 m/s, 569 x 499 km, 4326 kg; following began 10.2 km, 102 m/s, 6 deg off the crew's
+  #1662   own flight at 150 s: let go for 160 s        0.3s stick slam free   said orbit: one, not the Ring's; ended at 741 s, orbit 500 km 7210 m/s, 546 x 499 km, 4406 kg; following began 27.3 km, 261 m/s, 5 deg off the crew's
+  #1672   own flight at 150 s: let go for 160 s        0.6s keys lever calm   said orbit: one, not the Ring's; ended at 759 s, orbit 500 km 7202 m/s, 517 x 500 km, 4341 kg; following began 3.1 km, 75 m/s, 4 deg off the crew's
+  #1674   own flight at 150 s: let go for 160 s        0.3s stick slam calm   said orbit: one, not the Ring's; ended at 741 s, orbit 500 km 7208 m/s, 545 x 499 km, 4402 kg; following began 28.6 km, 291 m/s, 7 deg off the crew's
+  #1677   own flight at 150 s: let go for 160 s        0.3s keys slam calm    said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7209 m/s, 548 x 499 km, 4394 kg; following began 27.9 km, 276 m/s, 8 deg off the crew's
+  #1678   own flight at 150 s: let go for 160 s        0.6s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7215 m/s, 568 x 499 km, 4341 kg; following began 20.5 km, 197 m/s, 6 deg off the crew's
+  #1686   own flight at 150 s: held for 5 s            0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 548 x 499 km, 4370 kg; following began 6.4 km, 78 m/s, 4 deg off the crew's
+  #1696   own flight at 150 s: held for 5 s            0.6s keys lever calm   said orbit: one, not the Ring's; ended at 761 s, orbit 500 km 7201 m/s, 518 x 499 km, 4265 kg; following began 1.9 km, 19 m/s, 6 deg off the crew's
+  #1698   own flight at 150 s: held for 5 s            0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4372 kg; following began 6.3 km, 78 m/s, 3 deg off the crew's
+  #1701   own flight at 150 s: held for 5 s            0.3s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7210 m/s, 549 x 499 km, 4357 kg; following began 6.4 km, 75 m/s, 3 deg off the crew's
+  #1710   own flight at 150 s: held for 10 s           0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4369 kg; following began 6.7 km, 86 m/s, 5 deg off the crew's
+  #1720   own flight at 150 s: held for 10 s           0.6s keys lever calm   said orbit: one, not the Ring's; ended at 761 s, orbit 500 km 7201 m/s, 517 x 500 km, 4264 kg; following began 2.0 km, 22 m/s, 6 deg off the crew's
+  #1722   own flight at 150 s: held for 10 s           0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4372 kg; following began 6.7 km, 84 m/s, 3 deg off the crew's
+  #1725   own flight at 150 s: held for 10 s           0.3s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7210 m/s, 548 x 499 km, 4357 kg; following began 6.7 km, 77 m/s, 4 deg off the crew's
+  #1734   own flight at 150 s: held for 20 s           0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4361 kg; following began 7.4 km, 106 m/s, 7 deg off the crew's
+  #1744   own flight at 150 s: held for 20 s           0.6s keys lever calm   said orbit: one, not the Ring's; ended at 762 s, orbit 500 km 7201 m/s, 518 x 499 km, 4258 kg; following began 2.1 km, 33 m/s, 5 deg off the crew's
+  #1746   own flight at 150 s: held for 20 s           0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 546 x 499 km, 4374 kg; following began 7.4 km, 94 m/s, 3 deg off the crew's
+  #1749   own flight at 150 s: held for 20 s           0.3s keys slam calm    said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 549 x 499 km, 4362 kg; following began 7.4 km, 80 m/s, 4 deg off the crew's
+  #1758   own flight at 150 s: held for 40 s           0.3s stick slam free   said orbit: one, not the Ring's; ended at 744 s, orbit 500 km 7210 m/s, 546 x 499 km, 4313 kg; following began 9.3 km, 152 m/s, 10 deg off the crew's
+  #1768   own flight at 150 s: held for 40 s           0.6s keys lever calm   said orbit: one, not the Ring's; ended at 761 s, orbit 500 km 7201 m/s, 518 x 500 km, 4278 kg; following began 2.5 km, 75 m/s, 10 deg off the crew's
+  #1770   own flight at 150 s: held for 40 s           0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7209 m/s, 546 x 499 km, 4369 kg; following began 9.1 km, 109 m/s, 2 deg off the crew's
+  #1773   own flight at 150 s: held for 40 s           0.3s keys slam calm    said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7209 m/s, 548 x 499 km, 4377 kg; following began 8.9 km, 79 m/s, 7 deg off the crew's
+  #1774   own flight at 150 s: held for 40 s           0.6s keys slam calm    said orbit: one, not the Ring's; ended at 744 s, orbit 500 km 7216 m/s, 570 x 499 km, 4317 kg; following began 7.3 km, 59 m/s, 9 deg off the crew's
+  #1782   own flight at 150 s: held for 80 s           0.3s stick slam free   said orbit: one, not the Ring's; ended at 749 s, orbit 503 km 7214 m/s, 790 x 282 km, 4140 kg; following began 18.1 km, 461 m/s, 40 deg off the crew's
+  #1792   own flight at 150 s: held for 80 s           0.6s keys lever calm   said orbit: one, not the Ring's; ended at 760 s, orbit 500 km 7201 m/s, 517 x 499 km, 4326 kg; following began 3.9 km, 22 m/s, 5 deg off the crew's
+  #1794   own flight at 150 s: held for 80 s           0.3s stick slam calm   said orbit: one, not the Ring's; ended at 744 s, orbit 500 km 7209 m/s, 545 x 499 km, 4292 kg; following began 15.0 km, 294 m/s, 21 deg off the crew's
+  #1797   own flight at 150 s: held for 80 s           0.3s keys slam calm    said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 548 x 499 km, 4380 kg; following began 12.9 km, 147 m/s, 8 deg off the crew's
+  #1798   own flight at 150 s: held for 80 s           0.6s keys slam calm    said orbit: one, not the Ring's; ended at 744 s, orbit 500 km 7216 m/s, 569 x 499 km, 4326 kg; following began 10.2 km, 102 m/s, 6 deg off the crew's
+  #1812   own flight at 150 s: held for 160 s          0.3s stick lever calm  said orbit: it is none; ended at 760 s, orbit 505 km 7206 m/s, 912 x 138 km, 4351 kg; following began 27.9 km, 504 m/s, 18 deg off the crew's
+  #1816   own flight at 150 s: held for 160 s          0.6s keys lever calm   said orbit: one, not the Ring's; ended at 759 s, orbit 500 km 7202 m/s, 517 x 500 km, 4341 kg; following began 3.1 km, 75 m/s, 4 deg off the crew's
+  #1818   own flight at 150 s: held for 160 s          0.3s stick slam calm   said orbit: it is none; ended at 745 s, orbit 509 km 7229 m/s, 1234 x -85 km, 4257 kg; following began 50.7 km, 680 m/s, 20 deg off the crew's
+  #1821   own flight at 150 s: held for 160 s          0.3s keys slam calm    said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7209 m/s, 548 x 499 km, 4394 kg; following began 27.9 km, 276 m/s, 8 deg off the crew's
+  #1822   own flight at 150 s: held for 160 s          0.6s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7215 m/s, 568 x 499 km, 4341 kg; following began 20.5 km, 197 m/s, 6 deg off the crew's
+  #1830   own flight at 150 s: child for 5 s           0.3s stick slam free   said orbit: one, not the Ring's; ended at 745 s, orbit 500 km 7210 m/s, 547 x 499 km, 4313 kg; following began 6.3 km, 64 m/s, 135 deg off the crew's
+  #1840   own flight at 150 s: child for 5 s           0.6s keys lever calm   said orbit: one, not the Ring's; ended at 765 s, orbit 500 km 7201 m/s, 517 x 500 km, 4168 kg; following began 2.0 km, 34 m/s, 33 deg off the crew's
+  #1842   own flight at 150 s: child for 5 s           0.3s stick slam calm   said orbit: one, not the Ring's; ended at 744 s, orbit 500 km 7209 m/s, 547 x 499 km, 4306 kg; following began 6.3 km, 57 m/s, 52 deg off the crew's
+  #1845   own flight at 150 s: child for 5 s           0.3s keys slam calm    said orbit: one, not the Ring's; ended at 746 s, orbit 500 km 7210 m/s, 548 x 499 km, 4283 kg; following began 6.3 km, 45 m/s, 12 deg off the crew's
+  #1846   own flight at 150 s: child for 5 s           0.6s keys slam calm    said orbit: one, not the Ring's; ended at 748 s, orbit 500 km 7216 m/s, 570 x 499 km, 4206 kg; following began 5.3 km, 38 m/s, 21 deg off the crew's
+  #1854   own flight at 150 s: child for 10 s          0.3s stick slam free   said orbit: one, not the Ring's; ended at 751 s, orbit 500 km 7211 m/s, 547 x 499 km, 4184 kg; following began 6.4 km, 79 m/s, 75 deg off the crew's
+  #1859   own flight at 150 s: child for 10 s          1.0s keys slam free    said orbit: one, not the Ring's; ended at 749 s, orbit 500 km 7223 m/s, 596 x 499 km, 4193 kg; following began 4.6 km, 28 m/s, 115 deg off the crew's
+  #1866   own flight at 150 s: child for 10 s          0.3s stick slam calm   said orbit: one, not the Ring's; ended at 745 s, orbit 500 km 7210 m/s, 547 x 499 km, 4314 kg; following began 6.5 km, 47 m/s, 28 deg off the crew's
+  #1867   own flight at 150 s: child for 10 s          0.6s stick slam calm   said orbit: one, not the Ring's; ended at 746 s, orbit 500 km 7214 m/s, 568 x 499 km, 4275 kg; following began 6.1 km, 52 m/s, 27 deg off the crew's
+  #1869   own flight at 150 s: child for 10 s          0.3s keys slam calm    said orbit: one, not the Ring's; ended at 747 s, orbit 500 km 7210 m/s, 548 x 499 km, 4275 kg; following began 6.6 km, 83 m/s, 38 deg off the crew's
+  #1877   own flight at 150 s: child for 20 s          1.0s keys lever free   said orbit: one, not the Ring's; ended at 887 s, orbit 500 km 7206 m/s, 538 x 499 km, 42 kg; following began 4.0 km, 187 m/s, 177 deg off the crew's
+  #1878   own flight at 150 s: child for 20 s          0.3s stick slam free   said orbit: one, not the Ring's; ended at 749 s, orbit 500 km 7209 m/s, 547 x 499 km, 4173 kg; following began 7.0 km, 106 m/s, 75 deg off the crew's
+  #1883   own flight at 150 s: child for 20 s          1.0s keys slam free    said orbit: one, not the Ring's; ended at 754 s, orbit 500 km 7228 m/s, 596 x 499 km, 4051 kg; following began 4.7 km, 116 m/s, 94 deg off the crew's
+  #1884   own flight at 150 s: child for 20 s          0.3s stick lever calm  said orbit: one, not the Ring's; ended at 772 s, orbit 500 km 7204 m/s, 504 x 500 km, 4067 kg; following began 1.7 km, 154 m/s, 50 deg off the crew's
+  #1890   own flight at 150 s: child for 20 s          0.3s stick slam calm   said orbit: one, not the Ring's; ended at 753 s, orbit 500 km 7211 m/s, 547 x 499 km, 4132 kg; following began 6.3 km, 69 m/s, 46 deg off the crew's
+  #1893   own flight at 150 s: child for 20 s          0.3s keys slam calm    said orbit: one, not the Ring's; ended at 749 s, orbit 500 km 7210 m/s, 549 x 499 km, 4184 kg; following began 7.2 km, 161 m/s, 70 deg off the crew's
+  #1894   own flight at 150 s: child for 20 s          0.6s keys slam calm    said orbit: one, not the Ring's; ended at 748 s, orbit 500 km 7215 m/s, 569 x 499 km, 4188 kg; following began 6.1 km, 73 m/s, 62 deg off the crew's
+  #1896   own flight at 150 s: child for 40 s          0.3s stick lever free  said orbit: one, not the Ring's; ended at 793 s, orbit 500 km 7213 m/s, 504 x 500 km, 3538 kg; following began 3.3 km, 220 m/s, 61 deg off the crew's
+  #1902   own flight at 150 s: child for 40 s          0.3s stick slam free   said orbit: one, not the Ring's; ended at 784 s, orbit 500 km 7233 m/s, 546 x 499 km, 3265 kg; following began 6.8 km, 164 m/s, 115 deg off the crew's
+  #1914   own flight at 150 s: child for 40 s          0.3s stick slam calm   said orbit: one, not the Ring's; ended at 774 s, orbit 500 km 7210 m/s, 545 x 499 km, 3622 kg; following began 8.1 km, 191 m/s, 21 deg off the crew's
+  #1920   own flight at 150 s: child for 80 s          0.3s stick lever free  said orbit: one, not the Ring's; ended at 847 s, orbit 501 km 7195 m/s, 582 x 421 km, 2451 kg; following began 21.1 km, 718 m/s, 73 deg off the crew's
+  #1926   own flight at 150 s: child for 80 s          0.3s stick slam free   said orbit: one, not the Ring's; ended at 848 s, orbit 504 km 7218 m/s, 870 x 218 km, 1715 kg; following began 14.7 km, 738 m/s, 113 deg off the crew's
+  #1932   own flight at 150 s: child for 80 s          0.3s stick lever calm  said orbit: one, not the Ring's; ended at 832 s, orbit 500 km 7198 m/s, 504 x 498 km, 3019 kg; following began 19.8 km, 508 m/s, 21 deg off the crew's
+  #1938   own flight at 150 s: child for 80 s          0.3s stick slam calm   said orbit: one, not the Ring's; ended at 812 s, orbit 500 km 7208 m/s, 545 x 499 km, 3094 kg; following began 5.9 km, 415 m/s, 33 deg off the crew's
+  #1944   own flight at 150 s: child for 160 s         0.3s stick lever free  said orbit: one, not the Ring's; ended at 935 s, orbit 500 km 7195 m/s, 503 x 500 km, 1162 kg; following began 113.4 km, 1113 m/s, 125 deg off the crew's
+  #1948   own flight at 150 s: child for 160 s         0.6s keys lever free   said orbit: one, not the Ring's; ended at 937 s, orbit 500 km 7199 m/s, 516 x 500 km, 1235 kg; following began 116.3 km, 1020 m/s, 150 deg off the crew's
+  #1950   own flight at 150 s: child for 160 s         0.3s stick slam free   said orbit: one, not the Ring's; ended at 876 s, orbit 500 km 7208 m/s, 548 x 499 km, 2607 kg; following began 99.3 km, 1654 m/s, 117 deg off the crew's
+  #1962   own flight at 150 s: child for 160 s         0.3s stick slam calm   said orbit: one, not the Ring's; ended at 867 s, orbit 500 km 7208 m/s, 546 x 499 km, 2984 kg; following began 76.3 km, 1457 m/s, 141 deg off the crew's
+  #1965   own flight at 150 s: child for 160 s         0.3s keys slam calm    said orbit: one, not the Ring's; ended at 872 s, orbit 500 km 7210 m/s, 550 x 499 km, 2806 kg; following began 77.1 km, 1454 m/s, 137 deg off the crew's
+  #1974   own flight at 250 s: let go for 5 s          0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4371 kg; following began 15.0 km, 106 m/s, 2 deg off the crew's
+  #1984   own flight at 250 s: let go for 5 s          0.6s keys lever calm   said orbit: one, not the Ring's; ended at 761 s, orbit 500 km 7201 m/s, 517 x 500 km, 4263 kg; following began 3.4 km, 27 m/s, 6 deg off the crew's
+  #1986   own flight at 250 s: let go for 5 s          0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4372 kg; following began 14.9 km, 104 m/s, 2 deg off the crew's
+  #1989   own flight at 250 s: let go for 5 s          0.3s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7211 m/s, 549 x 499 km, 4354 kg; following began 14.7 km, 96 m/s, 2 deg off the crew's
+  #1998   own flight at 250 s: let go for 10 s         0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 546 x 499 km, 4371 kg; following began 15.5 km, 107 m/s, 2 deg off the crew's
+  #2008   own flight at 250 s: let go for 10 s         0.6s keys lever calm   said orbit: one, not the Ring's; ended at 761 s, orbit 500 km 7201 m/s, 517 x 500 km, 4265 kg; following began 3.5 km, 27 m/s, 6 deg off the crew's
+  #2010   own flight at 250 s: let go for 10 s         0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4372 kg; following began 15.4 km, 105 m/s, 2 deg off the crew's
+  #2013   own flight at 250 s: let go for 10 s         0.3s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7211 m/s, 549 x 499 km, 4354 kg; following began 15.1 km, 96 m/s, 2 deg off the crew's
+  #2022   own flight at 250 s: let go for 20 s         0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 546 x 499 km, 4371 kg; following began 16.5 km, 109 m/s, 2 deg off the crew's
+  #2032   own flight at 250 s: let go for 20 s         0.6s keys lever calm   said orbit: one, not the Ring's; ended at 761 s, orbit 500 km 7201 m/s, 518 x 499 km, 4264 kg; following began 3.7 km, 32 m/s, 6 deg off the crew's
+  #2034   own flight at 250 s: let go for 20 s         0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4372 kg; following began 16.4 km, 107 m/s, 2 deg off the crew's
+  #2037   own flight at 250 s: let go for 20 s         0.3s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7211 m/s, 549 x 499 km, 4354 kg; following began 16.1 km, 96 m/s, 2 deg off the crew's
+  #2046   own flight at 250 s: let go for 40 s         0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4370 kg; following began 18.7 km, 112 m/s, 2 deg off the crew's
+  #2056   own flight at 250 s: let go for 40 s         0.6s keys lever calm   said orbit: one, not the Ring's; ended at 761 s, orbit 500 km 7201 m/s, 517 x 500 km, 4268 kg; following began 4.1 km, 52 m/s, 5 deg off the crew's
+  #2058   own flight at 250 s: let go for 40 s         0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4371 kg; following began 18.5 km, 109 m/s, 2 deg off the crew's
+  #2061   own flight at 250 s: let go for 40 s         0.3s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7211 m/s, 549 x 499 km, 4354 kg; following began 18.0 km, 97 m/s, 2 deg off the crew's
+  #2065   own flight at 250 s: let go for 80 s         0.6s stick lever free  said orbit: one, not the Ring's; ended at 761 s, orbit 500 km 7200 m/s, 516 x 500 km, 4316 kg; following began 4.1 km, 129 m/s, 18 deg off the crew's
+  #2070   own flight at 250 s: let go for 80 s         0.3s stick slam free   said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7210 m/s, 548 x 499 km, 4360 kg; following began 23.2 km, 118 m/s, 2 deg off the crew's
+  #2071   own flight at 250 s: let go for 80 s         0.6s stick slam free   said orbit: one, not the Ring's; ended at 744 s, orbit 500 km 7213 m/s, 567 x 499 km, 4304 kg; following began 20.2 km, 111 m/s, 23 deg off the crew's
+  #2077   own flight at 250 s: let go for 80 s         0.6s stick lever calm  said orbit: one, not the Ring's; ended at 761 s, orbit 500 km 7204 m/s, 515 x 500 km, 4302 kg; following began 6.3 km, 126 m/s, 18 deg off the crew's
+  #2080   own flight at 250 s: let go for 80 s         0.6s keys lever calm   said orbit: one, not the Ring's; ended at 761 s, orbit 500 km 7201 m/s, 516 x 500 km, 4282 kg; following began 5.9 km, 99 m/s, 5 deg off the crew's
+  #2082   own flight at 250 s: let go for 80 s         0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4362 kg; following began 22.9 km, 113 m/s, 2 deg off the crew's
+  #2083   own flight at 250 s: let go for 80 s         0.6s stick slam calm   said orbit: one, not the Ring's; ended at 745 s, orbit 500 km 7217 m/s, 568 x 499 km, 4295 kg; following began 20.8 km, 139 m/s, 12 deg off the crew's
+  #2085   own flight at 250 s: let go for 80 s         0.3s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7211 m/s, 549 x 499 km, 4346 kg; following began 21.9 km, 98 m/s, 2 deg off the crew's
+  #2089   own flight at 250 s: let go for 160 s        0.6s stick lever free  said orbit: one, not the Ring's; ended at 765 s, orbit 500 km 7201 m/s, 518 x 500 km, 4158 kg; following began 22.6 km, 419 m/s, 23 deg off the crew's
+  #2094   own flight at 250 s: let go for 160 s        0.3s stick slam free   said orbit: one, not the Ring's; ended at 749 s, orbit 500 km 7211 m/s, 551 x 500 km, 4133 kg; following began 31.9 km, 274 m/s, 23 deg off the crew's
+  #2095   own flight at 250 s: let go for 160 s        0.6s stick slam free   said orbit: one, not the Ring's; ended at 751 s, orbit 500 km 7215 m/s, 571 x 499 km, 4081 kg; following began 26.3 km, 339 m/s, 24 deg off the crew's
+  #2101   own flight at 250 s: let go for 160 s        0.6s stick lever calm  said orbit: one, not the Ring's; ended at 765 s, orbit 500 km 7207 m/s, 518 x 500 km, 4163 kg; following began 23.5 km, 384 m/s, 23 deg off the crew's
+  #2106   own flight at 250 s: let go for 160 s        0.3s stick slam calm   said orbit: one, not the Ring's; ended at 749 s, orbit 500 km 7210 m/s, 550 x 500 km, 4135 kg; following began 31.0 km, 268 m/s, 23 deg off the crew's
+  #2107   own flight at 250 s: let go for 160 s        0.6s stick slam calm   said orbit: one, not the Ring's; ended at 751 s, orbit 500 km 7220 m/s, 571 x 499 km, 4074 kg; following began 32.2 km, 351 m/s, 23 deg off the crew's
+  #2109   own flight at 250 s: let go for 160 s        0.3s keys slam calm    said orbit: one, not the Ring's; ended at 750 s, orbit 500 km 7211 m/s, 551 x 499 km, 4110 kg; following began 28.6 km, 278 m/s, 24 deg off the crew's
+  #2118   own flight at 250 s: held for 5 s            0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4371 kg; following began 15.0 km, 106 m/s, 2 deg off the crew's
+  #2128   own flight at 250 s: held for 5 s            0.6s keys lever calm   said orbit: one, not the Ring's; ended at 761 s, orbit 500 km 7201 m/s, 517 x 500 km, 4263 kg; following began 3.4 km, 27 m/s, 6 deg off the crew's
+  #2130   own flight at 250 s: held for 5 s            0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4372 kg; following began 14.9 km, 104 m/s, 2 deg off the crew's
+  #2133   own flight at 250 s: held for 5 s            0.3s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7211 m/s, 549 x 499 km, 4354 kg; following began 14.7 km, 96 m/s, 2 deg off the crew's
+  #2142   own flight at 250 s: held for 10 s           0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 546 x 499 km, 4371 kg; following began 15.5 km, 107 m/s, 2 deg off the crew's
+  #2152   own flight at 250 s: held for 10 s           0.6s keys lever calm   said orbit: one, not the Ring's; ended at 761 s, orbit 500 km 7201 m/s, 517 x 500 km, 4265 kg; following began 3.5 km, 27 m/s, 6 deg off the crew's
+  #2154   own flight at 250 s: held for 10 s           0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4372 kg; following began 15.4 km, 105 m/s, 2 deg off the crew's
+  #2157   own flight at 250 s: held for 10 s           0.3s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7211 m/s, 549 x 499 km, 4354 kg; following began 15.1 km, 96 m/s, 2 deg off the crew's
+  #2166   own flight at 250 s: held for 20 s           0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 546 x 499 km, 4371 kg; following began 16.5 km, 109 m/s, 2 deg off the crew's
+  #2176   own flight at 250 s: held for 20 s           0.6s keys lever calm   said orbit: one, not the Ring's; ended at 761 s, orbit 500 km 7201 m/s, 518 x 499 km, 4264 kg; following began 3.7 km, 32 m/s, 6 deg off the crew's
+  #2178   own flight at 250 s: held for 20 s           0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4372 kg; following began 16.4 km, 107 m/s, 2 deg off the crew's
+  #2181   own flight at 250 s: held for 20 s           0.3s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7211 m/s, 549 x 499 km, 4354 kg; following began 16.1 km, 96 m/s, 2 deg off the crew's
+  #2190   own flight at 250 s: held for 40 s           0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4370 kg; following began 18.7 km, 112 m/s, 2 deg off the crew's
+  #2200   own flight at 250 s: held for 40 s           0.6s keys lever calm   said orbit: one, not the Ring's; ended at 761 s, orbit 500 km 7201 m/s, 517 x 500 km, 4268 kg; following began 4.1 km, 52 m/s, 5 deg off the crew's
+  #2202   own flight at 250 s: held for 40 s           0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4371 kg; following began 18.5 km, 109 m/s, 2 deg off the crew's
+  #2205   own flight at 250 s: held for 40 s           0.3s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7211 m/s, 549 x 499 km, 4354 kg; following began 18.0 km, 97 m/s, 2 deg off the crew's
+  #2214   own flight at 250 s: held for 80 s           0.3s stick slam free   said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7210 m/s, 548 x 499 km, 4360 kg; following began 23.2 km, 118 m/s, 2 deg off the crew's
+  #2224   own flight at 250 s: held for 80 s           0.6s keys lever calm   said orbit: one, not the Ring's; ended at 761 s, orbit 500 km 7201 m/s, 516 x 500 km, 4282 kg; following began 5.9 km, 99 m/s, 5 deg off the crew's
+  #2226   own flight at 250 s: held for 80 s           0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4362 kg; following began 22.9 km, 113 m/s, 2 deg off the crew's
+  #2229   own flight at 250 s: held for 80 s           0.3s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7211 m/s, 549 x 499 km, 4346 kg; following began 21.9 km, 98 m/s, 2 deg off the crew's
+  #2238   own flight at 250 s: held for 160 s          0.3s stick slam free   said orbit: one, not the Ring's; ended at 749 s, orbit 500 km 7211 m/s, 551 x 500 km, 4133 kg; following began 31.9 km, 274 m/s, 23 deg off the crew's
+  #2250   own flight at 250 s: held for 160 s          0.3s stick slam calm   said orbit: one, not the Ring's; ended at 749 s, orbit 500 km 7210 m/s, 550 x 500 km, 4135 kg; following began 31.0 km, 268 m/s, 23 deg off the crew's
+  #2253   own flight at 250 s: held for 160 s          0.3s keys slam calm    said orbit: one, not the Ring's; ended at 750 s, orbit 500 km 7211 m/s, 551 x 499 km, 4110 kg; following began 28.6 km, 278 m/s, 24 deg off the crew's
+  #2262   own flight at 250 s: child for 5 s           0.3s stick slam free   said orbit: one, not the Ring's; ended at 745 s, orbit 500 km 7210 m/s, 547 x 499 km, 4330 kg; following began 14.9 km, 88 m/s, 17 deg off the crew's
+  #2274   own flight at 250 s: child for 5 s           0.3s stick slam calm   said orbit: one, not the Ring's; ended at 752 s, orbit 500 km 7209 m/s, 547 x 499 km, 4081 kg; following began 14.8 km, 94 m/s, 75 deg off the crew's
+  #2286   own flight at 250 s: child for 10 s          0.3s stick slam free   said orbit: one, not the Ring's; ended at 748 s, orbit 500 km 7210 m/s, 547 x 499 km, 4280 kg; following began 15.3 km, 81 m/s, 96 deg off the crew's
+  #2298   own flight at 250 s: child for 10 s          0.3s stick slam calm   said orbit: one, not the Ring's; ended at 744 s, orbit 500 km 7210 m/s, 547 x 499 km, 4337 kg; following began 15.4 km, 100 m/s, 152 deg off the crew's
+  #2304   own flight at 250 s: child for 20 s          0.3s stick lever free  said orbit: one, not the Ring's; ended at 776 s, orbit 500 km 7199 m/s, 504 x 500 km, 4081 kg; following began 2.5 km, 160 m/s, 56 deg off the crew's
+  #2310   own flight at 250 s: child for 20 s          0.3s stick slam free   said orbit: one, not the Ring's; ended at 770 s, orbit 500 km 7210 m/s, 546 x 499 km, 3977 kg; following began 14.9 km, 168 m/s, 48 deg off the crew's
+  #2322   own flight at 250 s: child for 20 s          0.3s stick slam calm   said orbit: one, not the Ring's; ended at 768 s, orbit 500 km 7208 m/s, 546 x 499 km, 3920 kg; following began 14.7 km, 147 m/s, 72 deg off the crew's
+  #2328   own flight at 250 s: child for 40 s          0.3s stick lever free  said orbit: one, not the Ring's; ended at 804 s, orbit 500 km 7199 m/s, 503 x 500 km, 3469 kg; following began 7.2 km, 418 m/s, 95 deg off the crew's
+  #2334   own flight at 250 s: child for 40 s          0.3s stick slam free   said orbit: one, not the Ring's; ended at 773 s, orbit 500 km 7211 m/s, 547 x 499 km, 3914 kg; following began 15.1 km, 210 m/s, 101 deg off the crew's
+  #2346   own flight at 250 s: child for 40 s          0.3s stick slam calm   said orbit: one, not the Ring's; ended at 774 s, orbit 500 km 7211 m/s, 547 x 499 km, 3888 kg; following began 15.1 km, 255 m/s, 20 deg off the crew's
+  #2352   own flight at 250 s: child for 80 s          0.3s stick lever free  said orbit: one, not the Ring's; ended at 850 s, orbit 500 km 7196 m/s, 543 x 460 km, 2759 kg; following began 26.1 km, 726 m/s, 103 deg off the crew's
+  #2358   own flight at 250 s: child for 80 s          0.3s stick slam free   said orbit: one, not the Ring's; ended at 834 s, orbit 500 km 7209 m/s, 546 x 499 km, 2741 kg; following began 15.0 km, 645 m/s, 116 deg off the crew's
+  #2364   own flight at 250 s: child for 80 s          0.3s stick lever calm  said orbit: it is none; ended at 851 s, orbit 506 km 7210 m/s, 1032 x 42 km, 2754 kg; following began 27.8 km, 748 m/s, 100 deg off the crew's
+  #2370   own flight at 250 s: child for 80 s          0.3s stick slam calm   said orbit: one, not the Ring's; ended at 837 s, orbit 504 km 7215 m/s, 859 x 225 km, 2673 kg; following began 23.0 km, 723 m/s, 83 deg off the crew's
+  #2406   own flight at 400 s: let go for 5 s          0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 546 x 499 km, 4371 kg; following began 34.5 km, 186 m/s, 2 deg off the crew's
+  #2418   own flight at 400 s: let go for 5 s          0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4372 kg; following began 33.9 km, 180 m/s, 2 deg off the crew's
+  #2421   own flight at 400 s: let go for 5 s          0.3s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7211 m/s, 549 x 499 km, 4355 kg; following began 31.3 km, 152 m/s, 2 deg off the crew's
+  #2430   own flight at 400 s: let go for 10 s         0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4370 kg; following began 35.4 km, 188 m/s, 2 deg off the crew's
+  #2442   own flight at 400 s: let go for 10 s         0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4372 kg; following began 34.8 km, 182 m/s, 2 deg off the crew's
+  #2445   own flight at 400 s: let go for 10 s         0.3s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7211 m/s, 549 x 499 km, 4354 kg; following began 32.0 km, 153 m/s, 1 deg off the crew's
+  #2454   own flight at 400 s: let go for 20 s         0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4369 kg; following began 37.2 km, 191 m/s, 2 deg off the crew's
+  #2466   own flight at 400 s: let go for 20 s         0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 546 x 499 km, 4371 kg; following began 36.5 km, 185 m/s, 2 deg off the crew's
+  #2469   own flight at 400 s: let go for 20 s         0.3s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7210 m/s, 549 x 500 km, 4354 kg; following began 33.4 km, 154 m/s, 2 deg off the crew's
+  #2478   own flight at 400 s: let go for 40 s         0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4364 kg; following began 40.8 km, 190 m/s, 6 deg off the crew's
+  #2490   own flight at 400 s: let go for 40 s         0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 548 x 499 km, 4364 kg; following began 40.0 km, 181 m/s, 6 deg off the crew's
+  #2493   own flight at 400 s: let go for 40 s         0.3s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7210 m/s, 550 x 499 km, 4347 kg; following began 36.3 km, 149 m/s, 6 deg off the crew's
+  #2502   own flight at 400 s: let go for 80 s         0.3s stick slam free   said orbit: one, not the Ring's; ended at 744 s, orbit 500 km 7211 m/s, 550 x 500 km, 4309 kg; following began 48.2 km, 204 m/s, 15 deg off the crew's
+  #2514   own flight at 400 s: let go for 80 s         0.3s stick slam calm   said orbit: one, not the Ring's; ended at 744 s, orbit 500 km 7211 m/s, 550 x 500 km, 4310 kg; following began 47.0 km, 192 m/s, 15 deg off the crew's
+  #2517   own flight at 400 s: let go for 80 s         0.3s keys slam calm    said orbit: one, not the Ring's; ended at 744 s, orbit 500 km 7211 m/s, 551 x 500 km, 4290 kg; following began 42.0 km, 165 m/s, 15 deg off the crew's
+  #2526   own flight at 400 s: let go for 160 s        0.3s stick slam free   said orbit: one, not the Ring's; ended at 782 s, orbit 500 km 7211 m/s, 552 x 500 km, 2932 kg; following began 68.6 km, 678 m/s, 34 deg off the crew's
+  #2538   own flight at 400 s: let go for 160 s        0.3s stick slam calm   said orbit: one, not the Ring's; ended at 782 s, orbit 500 km 7211 m/s, 552 x 500 km, 2935 kg; following began 66.2 km, 671 m/s, 34 deg off the crew's
+  #2541   own flight at 400 s: let go for 160 s        0.3s keys slam calm    said orbit: one, not the Ring's; ended at 784 s, orbit 500 km 7211 m/s, 554 x 500 km, 2884 kg; following began 60.0 km, 672 m/s, 34 deg off the crew's
+  #2550   own flight at 400 s: held for 5 s            0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4371 kg; following began 34.5 km, 186 m/s, 4 deg off the crew's
+  #2562   own flight at 400 s: held for 5 s            0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4372 kg; following began 33.9 km, 180 m/s, 2 deg off the crew's
+  #2565   own flight at 400 s: held for 5 s            0.3s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7211 m/s, 549 x 499 km, 4355 kg; following began 31.3 km, 152 m/s, 2 deg off the crew's
+  #2574   own flight at 400 s: held for 10 s           0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4371 kg; following began 35.4 km, 191 m/s, 5 deg off the crew's
+  #2586   own flight at 400 s: held for 10 s           0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4372 kg; following began 34.8 km, 182 m/s, 2 deg off the crew's
+  #2589   own flight at 400 s: held for 10 s           0.3s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7211 m/s, 549 x 499 km, 4354 kg; following began 32.0 km, 153 m/s, 1 deg off the crew's
+  #2598   own flight at 400 s: held for 20 s           0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 546 x 499 km, 4371 kg; following began 37.2 km, 202 m/s, 6 deg off the crew's
+  #2610   own flight at 400 s: held for 20 s           0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 546 x 499 km, 4371 kg; following began 36.5 km, 185 m/s, 2 deg off the crew's
+  #2613   own flight at 400 s: held for 20 s           0.3s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7210 m/s, 549 x 500 km, 4354 kg; following began 33.4 km, 154 m/s, 2 deg off the crew's
+  #2622   own flight at 400 s: held for 40 s           0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4368 kg; following began 41.0 km, 231 m/s, 9 deg off the crew's
+  #2634   own flight at 400 s: held for 40 s           0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 548 x 499 km, 4364 kg; following began 40.0 km, 181 m/s, 6 deg off the crew's
+  #2637   own flight at 400 s: held for 40 s           0.3s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7210 m/s, 550 x 499 km, 4347 kg; following began 36.3 km, 149 m/s, 6 deg off the crew's
+  #2646   own flight at 400 s: held for 80 s           0.3s stick slam free   said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7209 m/s, 544 x 499 km, 4333 kg; following began 49.8 km, 330 m/s, 16 deg off the crew's
+  #2658   own flight at 400 s: held for 80 s           0.3s stick slam calm   said orbit: one, not the Ring's; ended at 744 s, orbit 500 km 7211 m/s, 550 x 500 km, 4310 kg; following began 47.0 km, 192 m/s, 15 deg off the crew's
+  #2661   own flight at 400 s: held for 80 s           0.3s keys slam calm    said orbit: one, not the Ring's; ended at 744 s, orbit 500 km 7211 m/s, 551 x 500 km, 4290 kg; following began 42.0 km, 165 m/s, 15 deg off the crew's
+  #2670   own flight at 400 s: held for 160 s          0.3s stick slam free   said orbit: it is none; ended at 757 s, orbit 513 km 7239 m/s, 1386 x -185 km, 3852 kg; following began 77.3 km, 749 m/s, 28 deg off the crew's
+  #2676   own flight at 400 s: held for 160 s          0.3s stick lever calm  said orbit: it is none; ended at 777 s, orbit 518 km 7231 m/s, 1412 x -218 km, 3888 kg; following began 28.9 km, 560 m/s, 25 deg off the crew's
+  #2682   own flight at 400 s: held for 160 s          0.3s stick slam calm   said orbit: one, not the Ring's; ended at 782 s, orbit 500 km 7211 m/s, 552 x 500 km, 2935 kg; following began 66.2 km, 671 m/s, 34 deg off the crew's
+  #2685   own flight at 400 s: held for 160 s          0.3s keys slam calm    said orbit: one, not the Ring's; ended at 784 s, orbit 500 km 7211 m/s, 554 x 500 km, 2884 kg; following began 60.0 km, 672 m/s, 34 deg off the crew's
+  #2694   own flight at 400 s: child for 5 s           0.3s stick slam free   said orbit: one, not the Ring's; ended at 744 s, orbit 500 km 7209 m/s, 546 x 499 km, 4358 kg; following began 34.5 km, 172 m/s, 40 deg off the crew's
+  #2706   own flight at 400 s: child for 5 s           0.3s stick slam calm   said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7210 m/s, 547 x 499 km, 4361 kg; following began 33.9 km, 174 m/s, 21 deg off the crew's
+  #2718   own flight at 400 s: child for 10 s          0.3s stick slam free   said orbit: one, not the Ring's; ended at 759 s, orbit 500 km 7209 m/s, 546 x 499 km, 4016 kg; following began 35.0 km, 129 m/s, 141 deg off the crew's
+  #2730   own flight at 400 s: child for 10 s          0.3s stick slam calm   said orbit: one, not the Ring's; ended at 752 s, orbit 500 km 7209 m/s, 546 x 499 km, 4287 kg; following began 34.3 km, 135 m/s, 89 deg off the crew's
+  #2733   own flight at 400 s: child for 10 s          0.3s keys slam calm    said orbit: one, not the Ring's; ended at 748 s, orbit 500 km 7209 m/s, 549 x 499 km, 4272 kg; following began 31.7 km, 102 m/s, 145 deg off the crew's
+  #2742   own flight at 400 s: child for 20 s          0.3s stick slam free   said orbit: one, not the Ring's; ended at 757 s, orbit 500 km 7210 m/s, 549 x 500 km, 4212 kg; following began 35.4 km, 86 m/s, 81 deg off the crew's
+  #2754   own flight at 400 s: child for 20 s          0.3s stick slam calm   said orbit: one, not the Ring's; ended at 760 s, orbit 500 km 7208 m/s, 547 x 499 km, 4208 kg; following began 34.8 km, 150 m/s, 113 deg off the crew's
+  #2757   own flight at 400 s: child for 20 s          0.3s keys slam calm    said orbit: one, not the Ring's; ended at 757 s, orbit 500 km 7208 m/s, 548 x 499 km, 4291 kg; following began 31.9 km, 136 m/s, 9 deg off the crew's
+  #2766   own flight at 400 s: child for 40 s          0.3s stick slam free   said orbit: one, not the Ring's; ended at 772 s, orbit 500 km 7209 m/s, 547 x 499 km, 4161 kg; following began 34.8 km, 290 m/s, 111 deg off the crew's
+  #2778   own flight at 400 s: child for 40 s          0.3s stick slam calm   said orbit: one, not the Ring's; ended at 775 s, orbit 500 km 7208 m/s, 548 x 499 km, 4078 kg; following began 33.3 km, 280 m/s, 102 deg off the crew's
+  #2790   own flight at 400 s: child for 80 s          0.3s stick slam free   said orbit: one, not the Ring's; ended at 822 s, orbit 500 km 7212 m/s, 549 x 500 km, 3522 kg; following began 18.9 km, 866 m/s, 105 deg off the crew's
+  #2802   own flight at 400 s: child for 80 s          0.3s stick slam calm   said orbit: one, not the Ring's; ended at 821 s, orbit 500 km 7209 m/s, 550 x 500 km, 3428 kg; following began 17.2 km, 823 m/s, 122 deg off the crew's
+  #2805   own flight at 400 s: child for 80 s          0.3s keys slam calm    said orbit: one, not the Ring's; ended at 821 s, orbit 500 km 7209 m/s, 551 x 500 km, 3404 kg; following began 16.4 km, 874 m/s, 123 deg off the crew's
+  #2808   own flight at 400 s: child for 160 s         0.3s stick lever free  said orbit: one, not the Ring's; ended at 958 s, orbit 500 km 7201 m/s, 504 x 500 km, 822 kg; following began 186.0 km, 2628 m/s, 129 deg off the crew's
+  #2814   own flight at 400 s: child for 160 s         0.3s stick slam free   said orbit: one, not the Ring's; ended at 932 s, orbit 500 km 7215 m/s, 553 x 499 km, 1162 kg; following began 129.8 km, 2426 m/s, 125 deg off the crew's
+  #2826   own flight at 400 s: child for 160 s         0.3s stick slam calm   said orbit: one, not the Ring's; ended at 936 s, orbit 500 km 7218 m/s, 548 x 499 km, 1111 kg; following began 123.1 km, 2169 m/s, 172 deg off the crew's
+  #2838   own flight at 600 s: let go for 5 s          0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4371 kg; following began 81.8 km, 347 m/s, 2 deg off the crew's
+  #2850   own flight at 600 s: let go for 5 s          0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4372 kg; following began 78.9 km, 329 m/s, 2 deg off the crew's
+  #2853   own flight at 600 s: let go for 5 s          0.3s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7210 m/s, 548 x 499 km, 4355 kg; following began 67.1 km, 279 m/s, 2 deg off the crew's
+  #2862   own flight at 600 s: let go for 10 s         0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4371 kg; following began 83.4 km, 350 m/s, 2 deg off the crew's
+  #2874   own flight at 600 s: let go for 10 s         0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 548 x 499 km, 4372 kg; following began 80.3 km, 332 m/s, 2 deg off the crew's
+  #2877   own flight at 600 s: let go for 10 s         0.3s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7210 m/s, 548 x 499 km, 4355 kg; following began 68.2 km, 281 m/s, 2 deg off the crew's
+  #2886   own flight at 600 s: let go for 20 s         0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 548 x 499 km, 4370 kg; following began 86.5 km, 355 m/s, 2 deg off the crew's
+  #2898   own flight at 600 s: let go for 20 s         0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4372 kg; following began 83.2 km, 335 m/s, 2 deg off the crew's
+  #2901   own flight at 600 s: let go for 20 s         0.3s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7211 m/s, 549 x 499 km, 4354 kg; following began 70.4 km, 283 m/s, 2 deg off the crew's
+  #2910   own flight at 600 s: let go for 40 s         0.3s stick slam free   said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7211 m/s, 550 x 500 km, 4352 kg; following began 92.9 km, 356 m/s, 7 deg off the crew's
+  #2922   own flight at 600 s: let go for 40 s         0.3s stick slam calm   said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7211 m/s, 550 x 500 km, 4354 kg; following began 89.2 km, 335 m/s, 7 deg off the crew's
+  #2925   own flight at 600 s: let go for 40 s         0.3s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7211 m/s, 551 x 499 km, 4333 kg; following began 75.0 km, 279 m/s, 7 deg off the crew's
+  #2928   own flight at 600 s: let go for 80 s         0.3s stick lever free  said orbit: it is none; ended at 780 s, orbit 495 km 7218 m/s, 927 x 128 km, 3588 kg; following began 14.4 km, 284 m/s, 22 deg off the crew's
+  #2934   own flight at 600 s: let go for 80 s         0.3s stick slam free   said orbit: it is none; ended at 770 s, orbit 495 km 7235 m/s, 1044 x 69 km, 3389 kg; following began 107.0 km, 383 m/s, 19 deg off the crew's
+  #2940   own flight at 600 s: let go for 80 s         0.3s stick lever calm  said orbit: it is none; ended at 781 s, orbit 495 km 7218 m/s, 926 x 128 km, 3578 kg; following began 11.1 km, 294 m/s, 22 deg off the crew's
+  #2943   own flight at 600 s: let go for 80 s         0.3s keys lever calm   said orbit: it is none; ended at 782 s, orbit 494 km 7221 m/s, 952 x 108 km, 3531 kg; following began 23.7 km, 298 m/s, 22 deg off the crew's
+  #2946   own flight at 600 s: let go for 80 s         0.3s stick slam calm   said orbit: it is none; ended at 769 s, orbit 495 km 7235 m/s, 1042 x 71 km, 3395 kg; following began 102.3 km, 357 m/s, 19 deg off the crew's
+  #2949   own flight at 600 s: let go for 80 s         0.3s keys slam calm    said orbit: it is none; ended at 769 s, orbit 495 km 7233 m/s, 1018 x 87 km, 3418 kg; following began 85.4 km, 294 m/s, 19 deg off the crew's
+  #2952   own flight at 600 s: let go for 160 s        0.3s stick lever free  said orbit: it is none; ended at 770 s, orbit 572 km 7538 m/s, 2703 x 43 km, 3909 kg; following began 63.7 km, 1127 m/s, 14 deg off the crew's
+  #2958   own flight at 600 s: let go for 160 s        0.3s stick slam free   said orbit: one, not the Ring's; ended at 770 s, orbit 571 km 7859 m/s, 4189 x 292 km, 3372 kg; following began 150.7 km, 1074 m/s, 11 deg off the crew's
+  #2964   own flight at 600 s: let go for 160 s        0.3s stick lever calm  said orbit: it is none; ended at 770 s, orbit 573 km 7522 m/s, 2653 x 20 km, 3929 kg; following began 63.1 km, 1141 m/s, 14 deg off the crew's
+  #2967   own flight at 600 s: let go for 160 s        0.3s keys lever calm   said orbit: it is none; ended at 770 s, orbit 574 km 7506 m/s, 2585 x 12 km, 3926 kg; following began 67.3 km, 1139 m/s, 14 deg off the crew's
+  #2970   own flight at 600 s: let go for 160 s        0.3s stick slam calm   said orbit: one, not the Ring's; ended at 770 s, orbit 571 km 7860 m/s, 4194 x 294 km, 3372 kg; following began 144.3 km, 1059 m/s, 11 deg off the crew's
+  #2973   own flight at 600 s: let go for 160 s        0.3s keys slam calm    said orbit: one, not the Ring's; ended at 770 s, orbit 569 km 7845 m/s, 4084 x 301 km, 3372 kg; following began 123.2 km, 1019 m/s, 10 deg off the crew's
+  #2982   own flight at 600 s: held for 5 s            0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4371 kg; following began 81.8 km, 347 m/s, 2 deg off the crew's
+  #2994   own flight at 600 s: held for 5 s            0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4372 kg; following began 78.9 km, 329 m/s, 2 deg off the crew's
+  #2997   own flight at 600 s: held for 5 s            0.3s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7210 m/s, 548 x 499 km, 4355 kg; following began 67.1 km, 279 m/s, 2 deg off the crew's
+  #3006   own flight at 600 s: held for 10 s           0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4371 kg; following began 83.4 km, 350 m/s, 2 deg off the crew's
+  #3018   own flight at 600 s: held for 10 s           0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 548 x 499 km, 4372 kg; following began 80.3 km, 332 m/s, 2 deg off the crew's
+  #3021   own flight at 600 s: held for 10 s           0.3s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7210 m/s, 548 x 499 km, 4355 kg; following began 68.2 km, 281 m/s, 2 deg off the crew's
+  #3030   own flight at 600 s: held for 20 s           0.3s stick slam free   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 548 x 499 km, 4370 kg; following began 86.5 km, 355 m/s, 2 deg off the crew's
+  #3042   own flight at 600 s: held for 20 s           0.3s stick slam calm   said orbit: one, not the Ring's; ended at 742 s, orbit 500 km 7210 m/s, 547 x 499 km, 4372 kg; following began 83.2 km, 335 m/s, 2 deg off the crew's
+  #3045   own flight at 600 s: held for 20 s           0.3s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7211 m/s, 549 x 499 km, 4354 kg; following began 70.4 km, 283 m/s, 2 deg off the crew's
+  #3054   own flight at 600 s: held for 40 s           0.3s stick slam free   said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7211 m/s, 550 x 500 km, 4352 kg; following began 92.9 km, 356 m/s, 7 deg off the crew's
+  #3066   own flight at 600 s: held for 40 s           0.3s stick slam calm   said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7211 m/s, 550 x 500 km, 4354 kg; following began 89.2 km, 335 m/s, 7 deg off the crew's
+  #3069   own flight at 600 s: held for 40 s           0.3s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7211 m/s, 551 x 499 km, 4333 kg; following began 75.0 km, 279 m/s, 7 deg off the crew's
+  #3072   own flight at 600 s: held for 80 s           0.3s stick lever free  said orbit: it is none; ended at 780 s, orbit 495 km 7218 m/s, 927 x 128 km, 3588 kg; following began 14.4 km, 284 m/s, 22 deg off the crew's
+  #3078   own flight at 600 s: held for 80 s           0.3s stick slam free   said orbit: it is none; ended at 770 s, orbit 495 km 7235 m/s, 1044 x 69 km, 3389 kg; following began 107.0 km, 383 m/s, 19 deg off the crew's
+  #3084   own flight at 600 s: held for 80 s           0.3s stick lever calm  said orbit: one, not the Ring's; ended at 758 s, orbit 504 km 7202 m/s, 834 x 202 km, 4413 kg; following began 9.0 km, 96 m/s, 7 deg off the crew's
+  #3087   own flight at 600 s: held for 80 s           0.3s keys lever calm   said orbit: it is none; ended at 782 s, orbit 494 km 7221 m/s, 952 x 108 km, 3531 kg; following began 23.7 km, 298 m/s, 22 deg off the crew's
+  #3090   own flight at 600 s: held for 80 s           0.3s stick slam calm   said orbit: it is none; ended at 769 s, orbit 495 km 7235 m/s, 1042 x 71 km, 3395 kg; following began 102.3 km, 357 m/s, 19 deg off the crew's
+  #3093   own flight at 600 s: held for 80 s           0.3s keys slam calm    said orbit: it is none; ended at 769 s, orbit 495 km 7233 m/s, 1018 x 87 km, 3418 kg; following began 85.4 km, 294 m/s, 19 deg off the crew's
+  #3096   own flight at 600 s: held for 160 s          0.3s stick lever free  said orbit: it is none; ended at 770 s, orbit 572 km 7538 m/s, 2703 x 43 km, 3909 kg; following began 63.7 km, 1127 m/s, 14 deg off the crew's
+  #3102   own flight at 600 s: held for 160 s          0.3s stick slam free   said orbit: one, not the Ring's; ended at 770 s, orbit 571 km 7859 m/s, 4189 x 292 km, 3372 kg; following began 150.7 km, 1074 m/s, 11 deg off the crew's
+  #3108   own flight at 600 s: held for 160 s          0.3s stick lever calm  said orbit: one, not the Ring's; ended at 770 s, orbit 475 km 7315 m/s, 1132 x 200 km, 3929 kg; following began 23.8 km, 463 m/s, 45 deg off the crew's
+  #3111   own flight at 600 s: held for 160 s          0.3s keys lever calm   said orbit: it is none; ended at 770 s, orbit 574 km 7506 m/s, 2585 x 12 km, 3926 kg; following began 67.3 km, 1139 m/s, 14 deg off the crew's
+  #3114   own flight at 600 s: held for 160 s          0.3s stick slam calm   said orbit: one, not the Ring's; ended at 770 s, orbit 571 km 7860 m/s, 4194 x 294 km, 3372 kg; following began 144.3 km, 1059 m/s, 11 deg off the crew's
+  #3117   own flight at 600 s: held for 160 s          0.3s keys slam calm    said orbit: one, not the Ring's; ended at 770 s, orbit 569 km 7845 m/s, 4084 x 301 km, 3372 kg; following began 123.2 km, 1019 m/s, 10 deg off the crew's
+  #3126   own flight at 600 s: child for 5 s           0.3s stick slam free   said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7210 m/s, 547 x 499 km, 4368 kg; following began 81.8 km, 339 m/s, 14 deg off the crew's
+  #3138   own flight at 600 s: child for 5 s           0.3s stick slam calm   said orbit: one, not the Ring's; ended at 744 s, orbit 500 km 7210 m/s, 547 x 499 km, 4382 kg; following began 78.9 km, 308 m/s, 15 deg off the crew's
+  #3141   own flight at 600 s: child for 5 s           0.3s keys slam calm    said orbit: one, not the Ring's; ended at 743 s, orbit 500 km 7210 m/s, 549 x 499 km, 4347 kg; following began 67.1 km, 262 m/s, 15 deg off the crew's
+  #3150   own flight at 600 s: child for 10 s          0.3s stick slam free   said orbit: one, not the Ring's; ended at 745 s, orbit 500 km 7211 m/s, 550 x 500 km, 4316 kg; following began 83.3 km, 305 m/s, 31 deg off the crew's
+  #3162   own flight at 600 s: child for 10 s          0.3s stick slam calm   said orbit: one, not the Ring's; ended at 747 s, orbit 500 km 7210 m/s, 550 x 500 km, 4254 kg; following began 80.3 km, 309 m/s, 143 deg off the crew's
+  #3165   own flight at 600 s: child for 10 s          0.3s keys slam calm    said orbit: one, not the Ring's; ended at 747 s, orbit 500 km 7210 m/s, 549 x 499 km, 4379 kg; following began 68.0 km, 210 m/s, 8 deg off the crew's
+  #3174   own flight at 600 s: child for 20 s          0.3s stick slam free   said orbit: one, not the Ring's; ended at 758 s, orbit 500 km 7209 m/s, 548 x 500 km, 4149 kg; following began 84.6 km, 272 m/s, 172 deg off the crew's
+  #3183   own flight at 600 s: child for 20 s          0.3s keys lever calm   said orbit: one, not the Ring's; ended at 778 s, orbit 500 km 7200 m/s, 505 x 500 km, 3991 kg; following began 20.3 km, 294 m/s, 155 deg off the crew's
+  #3186   own flight at 600 s: child for 20 s          0.3s stick slam calm   said orbit: one, not the Ring's; ended at 752 s, orbit 500 km 7211 m/s, 549 x 500 km, 4387 kg; following began 81.5 km, 227 m/s, 80 deg off the crew's
+  #3189   own flight at 600 s: child for 20 s          0.3s keys slam calm    said orbit: one, not the Ring's; ended at 756 s, orbit 500 km 7209 m/s, 548 x 499 km, 4160 kg; following began 68.7 km, 257 m/s, 124 deg off the crew's
+  #3192   own flight at 600 s: child for 40 s          0.3s stick lever free  said orbit: one, not the Ring's; ended at 789 s, orbit 500 km 7201 m/s, 508 x 500 km, 4238 kg; following began 16.1 km, 576 m/s, 118 deg off the crew's
+  #3198   own flight at 600 s: child for 40 s          0.3s stick slam free   said orbit: one, not the Ring's; ended at 775 s, orbit 500 km 7215 m/s, 552 x 500 km, 4175 kg; following began 84.7 km, 457 m/s, 127 deg off the crew's
+  #3204   own flight at 600 s: child for 40 s          0.3s stick lever calm  said orbit: one, not the Ring's; ended at 791 s, orbit 500 km 7201 m/s, 508 x 500 km, 4207 kg; following began 16.6 km, 613 m/s, 128 deg off the crew's
+  #3210   own flight at 600 s: child for 40 s          0.3s stick slam calm   said orbit: one, not the Ring's; ended at 773 s, orbit 500 km 7214 m/s, 552 x 500 km, 4175 kg; following began 81.2 km, 420 m/s, 124 deg off the crew's
+  #3216   own flight at 600 s: child for 80 s          0.3s stick lever free  said orbit: one, not the Ring's; ended at 846 s, orbit 500 km 7200 m/s, 507 x 500 km, 2990 kg; following began 62.8 km, 1627 m/s, 170 deg off the crew's
+  #3222   own flight at 600 s: child for 80 s          0.3s stick slam free   said orbit: one, not the Ring's; ended at 836 s, orbit 500 km 7212 m/s, 549 x 499 km, 2772 kg; following began 69.3 km, 1342 m/s, 116 deg off the crew's
+  #3234   own flight at 600 s: child for 80 s          0.3s stick slam calm   said orbit: one, not the Ring's; ended at 833 s, orbit 500 km 7214 m/s, 550 x 500 km, 2867 kg; following began 59.7 km, 1396 m/s, 125 deg off the crew's
+  #3246   own flight at 600 s: child for 160 s         0.3s stick slam free   said orbit: one, not the Ring's; ended at 898 s, orbit 500 km 7211 m/s, 556 x 500 km, 2021 kg; following began 165.7 km, 2549 m/s, 91 deg off the crew's
+  #3258   own flight at 600 s: child for 160 s         0.3s stick slam calm   said orbit: one, not the Ring's; ended at 901 s, orbit 500 km 7209 m/s, 549 x 499 km, 1832 kg; following began 162.3 km, 2551 m/s, 105 deg off the crew's
+  #3261   own flight at 600 s: child for 160 s         0.3s keys slam calm    said orbit: one, not the Ring's; ended at 896 s, orbit 500 km 7210 m/s, 556 x 500 km, 1980 kg; following began 132.9 km, 2480 m/s, 89 deg off the crew's
+
+THE GUARD took the craft from a person who was following (5 s and more after the following began) in 56 flights:
+  #565    own flight at 10 s: child for 10 s           0.6s stick lever calm  first at 29.8 s, 4 m up, 1 times; said orbit: one, not the Ring's
+  #567    own flight at 10 s: child for 10 s           0.3s keys lever calm   first at 32.3 s, 4 m up, 1 times; arrived
+  #569    own flight at 10 s: child for 10 s           1.0s keys lever calm   first at 26.0 s, 4 m up, 1 times; dry
+  #573    own flight at 10 s: child for 10 s           0.3s keys slam calm    first at 27.6 s, 4 m up, 1 times; LED WRONG: said orbit: one, not the Ring's
+  #574    own flight at 10 s: child for 10 s           0.6s keys slam calm    first at 27.4 s, 4 m up, 1 times; LED WRONG: said orbit: one, not the Ring's
+  #588    own flight at 10 s: child for 20 s           0.3s stick lever calm  first at 39.1 s, 4 m up, 1 times; arrived
+  #589    own flight at 10 s: child for 20 s           0.6s stick lever calm  first at 39.1 s, 4 m up, 1 times; said orbit: one, not the Ring's
+  #591    own flight at 10 s: child for 20 s           0.3s keys lever calm   first at 39.1 s, 4 m up, 1 times; arrived
+  #593    own flight at 10 s: child for 20 s           1.0s keys lever calm   first at 36.9 s, 4 m up, 1 times; dry, said orbit: one, not the Ring's
+  #612    own flight at 10 s: child for 40 s           0.3s stick lever calm  first at 57.9 s, 4 m up, 1 times; arrived
+  #615    own flight at 10 s: child for 40 s           0.3s keys lever calm   first at 62.8 s, 4 m up, 1 times; LED WRONG: said orbit: one, not the Ring's
+  #616    own flight at 10 s: child for 40 s           0.6s keys lever calm   first at 62.9 s, 4 m up, 1 times; said orbit: one, not the Ring's
+  #618    own flight at 10 s: child for 40 s           0.3s stick slam calm   first at 57.9 s, 4 m up, 1 times; LED WRONG: said orbit: one, not the Ring's
+  #620    own flight at 10 s: child for 40 s           1.0s stick slam calm   first at 55.0 s, 4 m up, 1 times; said orbit: one, not the Ring's
+  #621    own flight at 10 s: child for 40 s           0.3s keys slam calm    first at 58.3 s, 4 m up, 1 times; LED WRONG: said orbit: one, not the Ring's
+  #622    own flight at 10 s: child for 40 s           0.6s keys slam calm    first at 58.4 s, 4 m up, 1 times; said orbit: one, not the Ring's
+  #623    own flight at 10 s: child for 40 s           1.0s keys slam calm    first at 58.3 s, 4 m up, 1 times; dry
+  #907    own flight at 45 s: held for 40 s            0.6s stick slam calm   first at 91.3 s, 46 m up, 1 times; said orbit: one, not the Ring's
+  #1466   own flight at 80 s: child for 40 s           1.0s stick lever free  first at 125.8 s, 45 m up, 5 times; said orbit: one, not the Ring's
+  #1489   own flight at 80 s: child for 80 s           0.6s stick lever free  first at 166.8 s, 21 m up, 3 times; said orbit: one, not the Ring's
+  #1495   own flight at 80 s: child for 80 s           0.6s stick slam free   first at 167.9 s, 24 m up, 1 times; said orbit: one, not the Ring's
+  #1944   own flight at 150 s: child for 160 s         0.3s stick lever free  first at 317.3 s, 13 m up, 2 times; LED WRONG: said orbit: one, not the Ring's
+  #1951   own flight at 150 s: child for 160 s         0.6s stick slam free   first at 319.4 s, 71 m up, 6 times; said orbit: one, not the Ring's
+  #1952   own flight at 150 s: child for 160 s         1.0s stick slam free   first at 316.9 s, 23 m up, 1 times; said orbit: one, not the Ring's
+  #1953   own flight at 150 s: child for 160 s         0.3s keys slam free    first at 317.4 s, 15 m up, 1 times; said orbit: one, not the Ring's
+  #1955   own flight at 150 s: child for 160 s         1.0s keys slam free    first at 315.9 s, 18 m up, 1 times; dry
+  #3264   never the pitch                              0.3s stick lever free  first at 273.3 s, 3 m up, 11 times; dry
+  #3265   never the pitch                              0.6s stick lever free  first at 273.7 s, 3 m up, 14 times; dry
+  #3266   never the pitch                              1.0s stick lever free  first at 274.1 s, 3 m up, 14 times; dry
+  #3267   never the pitch                              0.3s keys lever free   first at 273.3 s, 3 m up, 11 times; dry
+  #3268   never the pitch                              0.6s keys lever free   first at 273.7 s, 3 m up, 11 times; dry
+  #3269   never the pitch                              1.0s keys lever free   first at 274.1 s, 3 m up, 11 times; dry
+  #3270   never the pitch                              0.3s stick slam free   first at 237.4 s, 3 m up, 14 times; dry
+  #3271   never the pitch                              0.6s stick slam free   first at 237.7 s, 3 m up, 16 times; dry
+  #3272   never the pitch                              1.0s stick slam free   first at 238.1 s, 3 m up, 17 times; dry
+  #3273   never the pitch                              0.3s keys slam free    first at 237.4 s, 3 m up, 14 times; dry
+  #3274   never the pitch                              0.6s keys slam free    first at 237.7 s, 3 m up, 14 times; dry
+  #3275   never the pitch                              1.0s keys slam free    first at 238.1 s, 3 m up, 14 times; dry
+  #3276   never the pitch                              0.3s stick lever calm  first at 273.3 s, 3 m up, 11 times; dry
+  #3277   never the pitch                              0.6s stick lever calm  first at 273.7 s, 3 m up, 11 times; dry
+  ... and 16 more (the lines have them)
+
+THE WORST THE CUE ASKED OF THE HAND, while it was followed: a step of 138.6 deg in pitch (#2225 at 331.1 s), of 60.0 deg in bank (#646 at 90.8 s), of 1.00 in the throttle;
+in one second 138.6 deg of pitch (#2225), 60.0 deg of bank (#646).
+On the flight followed from the start by the first person (#0): steps of 30.0 deg in pitch (748.7 s) and 30.0 in bank (51.5 s), in one second 30.0 and 30.0 deg.
+
+PROPELLANT of those who arrived: 4207 kg on the mean, 477 at the least (#2820); the crew's 4388.
+
+steps: 0.0174 ms on the mean, 23.66 at the most (#3192 at 129.9 s, the guard watching), natively, the director's shadow and the guard in every one

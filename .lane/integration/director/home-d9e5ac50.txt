@@ -1,0 +1,547 @@
+THE RING TO RUNWAY 17C: 960 flights; landed as the flight home's own judge has it (the first 900 m, 3 m of the centreline, under 5 m/s, inside the heat, load and pressure limits): 147; down and stopped on the runway: 323
+
+each mark a person: 0.3s stick lever free; 1.0s stick lever free; 0.3s keys lever free; 1.0s keys lever free; 0.3s stick lever calm; 1.0s stick lever calm; 0.3s keys lever calm; 1.0s keys lever calm;
+  A landed inside every limit  b down and stopped on the runway, outside one; B the same, the cues followed faithfully  L led wrong otherwise  x wrecked  d the tank dry  f down, not on the runway  s silence  ? never down
+
+taken waiting for the pass                           Bd? ?Af fd   #0..
+taken the burn begun 5 s                             B?? dAf ?f   #24..
+taken the burn half done                             B?? fA? bf   #48..
+taken falling to the air                             B?? ?Af Lf   #72..
+taken the entry begun 30 s                           B?? ?A? Af   #96..
+taken a third into the entry                         Bb? fA? Bf   #120..
+taken two thirds into the entry                      BBf fAb Lb   #144..
+taken the terminal glide begun 20 s                  ALf fAb Lf   #168..
+taken half down the glide                            ALf fAB Bf   #192..
+taken the approach begun 10 s                        ABB BAA AA   #216..
+taken half down the approach                         AAA AAA AA   #240..
+taken 20 s before the flare                          ABB AAB BA   #264..
+waiting for the pass: let go for 10 s                B?? ?A? fd   #288..
+waiting for the pass: let go for 30 s                B?? dA? ff   #312..
+waiting for the pass: let go for 90 s                B?? ?A? fd   #336..
+waiting for the pass: held for 10 s                  B?? ?A? fd   #360..
+waiting for the pass: held for 30 s                  B?? dA? ff   #384..
+waiting for the pass: held for 90 s                  B?? ?A? fd   #408..
+waiting for the pass: child for 10 s                 B?? ?A? ff   #432..
+waiting for the pass: child for 30 s                 Lff fLf ff   #456..
+waiting for the pass: child for 90 s                 L?? ?L? ??   #480..
+the burn begun 5 s: let go for 10 s                  B?? ?Ad bf   #504..
+the burn begun 5 s: let go for 30 s                  Lff fLf ff   #528..
+the burn begun 5 s: let go for 90 s                  fff fff ff   #552..
+the burn begun 5 s: held for 10 s                    B?? ?Ad bf   #576..
+the burn begun 5 s: held for 30 s                    Lff fLf ff   #600..
+the burn begun 5 s: held for 90 s                    fff fff ff   #624..
+the burn begun 5 s: child for 10 s                   Lf? fA? ?f   #648..
+the burn begun 5 s: child for 30 s                   L?d fLb ?f   #672..
+the burn begun 5 s: child for 90 s                   L?? ?L? ?f   #696..
+the burn half done: let go for 10 s                  L?? fLf ?f   #720..
+the burn half done: let go for 30 s                  Lff fLf ff   #744..
+the burn half done: let go for 90 s                  fff fff ff   #768..
+the burn half done: held for 10 s                    L?? fLf ?f   #792..
+the burn half done: held for 30 s                    Lff fLf ff   #816..
+the burn half done: held for 90 s                    fff fff ff   #840..
+the burn half done: child for 10 s                   Bff fL? ff   #864..
+the burn half done: child for 30 s                   Lff fLf ff   #888..
+the burn half done: child for 90 s                   L?? fLf f?   #912..
+falling to the air: let go for 10 s                  B?? ?A? Lf   #936..
+falling to the air: let go for 30 s                  Lb? ?L? Bf   #960..
+falling to the air: let go for 90 s                  B?? ?A? A?   #984..
+falling to the air: held for 10 s                    B?? ?A? Lf   #1008..
+falling to the air: held for 30 s                    Lb? ?L? Bf   #1032..
+falling to the air: held for 90 s                    B?? ?A? A?   #1056..
+falling to the air: child for 10 s                   ??? ?L? ?f   #1080..
+falling to the air: child for 30 s                   L?? ?L? ??   #1104..
+falling to the air: child for 90 s                   L?? ?L? ??   #1128..
+the entry begun 30 s: let go for 10 s                B?? ?A? Af   #1152..
+the entry begun 30 s: let go for 30 s                B?? ?A? L?   #1176..
+the entry begun 30 s: let go for 90 s                B?? ?A? Bf   #1200..
+the entry begun 30 s: held for 10 s                  B?? ?A? Af   #1224..
+the entry begun 30 s: held for 30 s                  B?? ?A? L?   #1248..
+the entry begun 30 s: held for 90 s                  B?? ?A? Bf   #1272..
+the entry begun 30 s: child for 10 s                 ??? ??? ??   #1296..
+the entry begun 30 s: child for 30 s                 ??? ??? ??   #1320..
+the entry begun 30 s: child for 90 s                 ??? ??? ??   #1344..
+a third into the entry: let go for 10 s              B?? fA? Bf   #1368..
+a third into the entry: let go for 30 s              Bf? fA? Bd   #1392..
+a third into the entry: let go for 90 s              BL? ?A? Lf   #1416..
+a third into the entry: held for 10 s                B?? fA? Bf   #1440..
+a third into the entry: held for 30 s                Bf? fA? Bd   #1464..
+a third into the entry: held for 90 s                BL? ?A? Lf   #1488..
+a third into the entry: child for 10 s               Bb? fAb Lf   #1512..
+a third into the entry: child for 30 s               ?d? ??? L?   #1536..
+a third into the entry: child for 90 s               ??? ??? ??   #1560..
+two thirds into the entry: let go for 10 s           BBf fAb Lb   #1584..
+two thirds into the entry: let go for 30 s           BB? fAb B?   #1608..
+two thirds into the entry: let go for 90 s           BB? ?Ab Lf   #1632..
+two thirds into the entry: held for 10 s             BBf fAb Lb   #1656..
+two thirds into the entry: held for 30 s             BB? fAb B?   #1680..
+two thirds into the entry: held for 90 s             BB? ?Ab Lf   #1704..
+two thirds into the entry: child for 10 s            BB? fA? Lf   #1728..
+two thirds into the entry: child for 30 s            Ld? dAb Bb   #1752..
+two thirds into the entry: child for 90 s            Lf? ?L? Lf   #1776..
+the terminal glide begun 20 s: let go for 10 s       ALf fAA Lf   #1800..
+the terminal glide begun 20 s: let go for 30 s       ALf fAb Lf   #1824..
+the terminal glide begun 20 s: let go for 90 s       AAf fAb Lf   #1848..
+the terminal glide begun 20 s: held for 10 s         ALf fAA Lf   #1872..
+the terminal glide begun 20 s: held for 30 s         ALf fAb Lf   #1896..
+the terminal glide begun 20 s: held for 90 s         AAf fAb Lf   #1920..
+the terminal glide begun 20 s: child for 10 s        BBb fBb Bf   #1944..
+the terminal glide begun 20 s: child for 30 s        BBf fBb Bf   #1968..
+the terminal glide begun 20 s: child for 90 s        BBf fBb Lf   #1992..
+half down the glide: let go for 10 s                 ALf fAb Bf   #2016..
+half down the glide: let go for 30 s                 ALf fAb Bf   #2040..
+half down the glide: let go for 90 s                 ALf dAA Lf   #2064..
+half down the glide: held for 10 s                   ALf fAb Bf   #2088..
+half down the glide: held for 30 s                   ALf fAb Bf   #2112..
+half down the glide: held for 90 s                   ALf dAA Lf   #2136..
+half down the glide: child for 10 s                  BBf fAb Lf   #2160..
+half down the glide: child for 30 s                  BBf fBB Lf   #2184..
+half down the glide: child for 90 s                  BBf fBb Bf   #2208..
+the approach begun 10 s: let go for 10 s             ABB BAA Af   #2232..
+the approach begun 10 s: let go for 30 s             ABB fAL AL   #2256..
+the approach begun 10 s: let go for 90 s             LfL fLf Lf   #2280..
+the approach begun 10 s: held for 10 s               ABB BAA Af   #2304..
+the approach begun 10 s: held for 30 s               ABB fAL AL   #2328..
+the approach begun 10 s: held for 90 s               LfL fLf Lf   #2352..
+the approach begun 10 s: child for 10 s              BLB fAf Lf   #2376..
+the approach begun 10 s: child for 30 s              LLL fLf Lf   #2400..
+the approach begun 10 s: child for 90 s              Ldf dLL Lf   #2424..
+half down the approach: let go for 10 s              ABB AAB BA   #2448..
+half down the approach: let go for 30 s              AAB AAA BA   #2472..
+half down the approach: let go for 90 s              LLL LLL LL   #2496..
+half down the approach: held for 10 s                ABB AAB BA   #2520..
+half down the approach: held for 30 s                AAB AAA BA   #2544..
+half down the approach: held for 90 s                LLL LLL LL   #2568..
+half down the approach: child for 10 s               AfB fLf Lf   #2592..
+half down the approach: child for 30 s               LLf LLL LL   #2616..
+half down the approach: child for 90 s               LLL fLf Lf   #2640..
+20 s before the flare: let go for 10 s               AAA BAA AB   #2664..
+20 s before the flare: let go for 30 s               BBB BBB BB   #2688..
+20 s before the flare: let go for 90 s               LLL LLL LL   #2712..
+20 s before the flare: held for 10 s                 AAA BAA AB   #2736..
+20 s before the flare: held for 30 s                 BBB BBB BB   #2760..
+20 s before the flare: held for 90 s                 LLL LLL LL   #2784..
+20 s before the flare: child for 10 s                LLL fLL Lf   #2808..
+20 s before the flare: child for 30 s                LLL fLf Lf   #2832..
+20 s before the flare: child for 90 s                LLL LLL LL   #2856..
+
+THE ENVELOPE. For each moment and each way of wandering, by the seconds wandered: how many of the 8 people then arrive, and how many meet the lesser goal (down and stopped on the runway);
+and how far off the crew's flight the worst wander that all still arrived from had left the craft as the following began.
+taken waiting for the pass                   | 0 s: 1                                       | 2         |    0.00 km    0.0 m/s    0 deg | at 0 s: #0 LED WRONG: down and stopped on the runway, but 33.6 kPa
+taken the burn begun 5 s                     | 0 s: 1                                       | 2         |    0.00 km    0.0 m/s    0 deg | at 0 s: #24 LED WRONG: down and stopped on the runway, but 29.0 kPa
+taken the burn half done                     | 0 s: 1                                       | 3         |    0.00 km    0.0 m/s    0 deg | at 0 s: #48 LED WRONG: down and stopped on the runway, but 32.1 kPa
+taken falling to the air                     | 0 s: 1                                       | 2         |    0.00 km    0.0 m/s    0 deg | at 0 s: #72 LED WRONG: down and stopped on the runway, but 29.8 kPa
+taken the entry begun 30 s                   | 0 s: 2                                       | 3         |    0.00 km    0.0 m/s    0 deg | at 0 s: #96 LED WRONG: down and stopped on the runway, but 30.2 kPa
+taken a third into the entry                 | 0 s: 1                                       | 4         |    0.00 km    0.0 m/s    0 deg | at 0 s: #120 LED WRONG: down and stopped on the runway, but 31.7 kPa
+taken two thirds into the entry              | 0 s: 1                                       | 5         |    0.00 km    0.0 m/s    0 deg | at 0 s: #144 LED WRONG: down and stopped on the runway, but 22.2 kPa
+taken the terminal glide begun 20 s          | 0 s: 2                                       | 3         |    0.00 km    0.0 m/s    0 deg | at 0 s: #170 LED WRONG: down, not on the runway
+taken half down the glide                    | 0 s: 2                                       | 4         |    0.00 km    0.0 m/s    0 deg | at 0 s: #194 LED WRONG: down, not on the runway
+taken the approach begun 10 s                | 0 s: 5                                       | 8         |    0.00 km    0.0 m/s    0 deg | at 0 s: #218 LED WRONG: down and stopped on the runway, but sinking 5.3 m/s
+taken half down the approach                 | 0 s: 8                                       | 8         |    0.01 km    0.0 m/s    0 deg | -
+taken 20 s before the flare                  | 0 s: 4                                       | 8         |    0.00 km    0.0 m/s    0 deg | at 0 s: #266 LED WRONG: down and stopped on the runway, but sinking 5.7 m/s
+waiting for the pass: let go                 | 10 s: 1  30 s: 1  90 s: 1                    | 2 2 2     |    0.00 km    0.0 m/s    0 deg | at 10 s: #288 LED WRONG: down and stopped on the runway, but 32.5 kPa
+waiting for the pass: held                   | 10 s: 1  30 s: 1  90 s: 1                    | 2 2 2     |    0.00 km    0.0 m/s    0 deg | at 10 s: #360 LED WRONG: down and stopped on the runway, but 32.5 kPa
+waiting for the pass: child                  | 10 s: 1  30 s: 0  90 s: 0                    | 2 0 0     |    0.00 km    0.0 m/s    0 deg | at 10 s: #432 LED WRONG: down and stopped on the runway, but 32.0 kPa
+the burn begun 5 s: let go                   | 10 s: 1  30 s: 0  90 s: 0                    | 3 0 0     |    0.00 km    0.0 m/s    0 deg | at 10 s: #504 LED WRONG: down and stopped on the runway, but 33.5 kPa
+the burn begun 5 s: held                     | 10 s: 1  30 s: 0  90 s: 0                    | 3 0 0     |    0.00 km    0.0 m/s    0 deg | at 10 s: #576 LED WRONG: down and stopped on the runway, but 33.5 kPa
+the burn begun 5 s: child                    | 10 s: 1  30 s: 0  90 s: 0                    | 1 1 0     |    0.00 km    0.0 m/s    0 deg | at 10 s: #648 LED WRONG: down, not on the runway
+the burn half done: let go                   | 10 s: 0  30 s: 0  90 s: 0                    | 0 0 0     |    0.00 km    0.0 m/s    0 deg | at 10 s: #720 LED WRONG: never down
+the burn half done: held                     | 10 s: 0  30 s: 0  90 s: 0                    | 0 0 0     |    0.00 km    0.0 m/s    0 deg | at 10 s: #792 LED WRONG: never down
+the burn half done: child                    | 10 s: 0  30 s: 0  90 s: 0                    | 1 0 0     |    0.00 km    0.0 m/s    0 deg | at 10 s: #864 LED WRONG: down and stopped on the runway, but 22.5 kPa
+falling to the air: let go                   | 10 s: 1  30 s: 0  90 s: 2                    | 2 2 3     |    0.00 km    0.0 m/s    0 deg | at 10 s: #936 LED WRONG: down and stopped on the runway, but 24.2 kPa
+falling to the air: held                     | 10 s: 1  30 s: 0  90 s: 2                    | 2 2 3     |    0.00 km    0.0 m/s    0 deg | at 10 s: #1008 LED WRONG: down and stopped on the runway, but 24.2 kPa
+falling to the air: child                    | 10 s: 0  30 s: 0  90 s: 0                    | 0 0 0     |    0.00 km    0.0 m/s    0 deg | at 10 s: #1080 still in orbit
+the entry begun 30 s: let go                 | 10 s: 2  30 s: 1  90 s: 1                    | 3 2 3     |    0.00 km    0.0 m/s    0 deg | at 10 s: #1152 LED WRONG: down and stopped on the runway, but 23.0 kPa
+the entry begun 30 s: held                   | 10 s: 2  30 s: 1  90 s: 1                    | 3 2 3     |    0.00 km    0.0 m/s    0 deg | at 10 s: #1224 LED WRONG: down and stopped on the runway, but 23.0 kPa
+the entry begun 30 s: child                  | 10 s: 0  30 s: 0  90 s: 0                    | 0 0 0     |    0.00 km    0.0 m/s    0 deg | at 10 s: #1296 could not follow
+a third into the entry: let go               | 10 s: 1  30 s: 1  90 s: 1                    | 3 3 2     |    0.00 km    0.0 m/s    0 deg | at 10 s: #1368 LED WRONG: down and stopped on the runway, but 27.5 kPa
+a third into the entry: held                 | 10 s: 1  30 s: 1  90 s: 1                    | 3 3 2     |    0.00 km    0.0 m/s    0 deg | at 10 s: #1440 LED WRONG: down and stopped on the runway, but 27.5 kPa
+a third into the entry: child                | 10 s: 1  30 s: 0  90 s: 0                    | 4 0 0     |    0.00 km    0.0 m/s    0 deg | at 10 s: #1512 LED WRONG: down and stopped on the runway, but 29.3 kPa
+two thirds into the entry: let go            | 10 s: 1  30 s: 1  90 s: 1                    | 5 5 4     |    0.00 km    0.0 m/s    0 deg | at 10 s: #1584 LED WRONG: down and stopped on the runway, but 32.1 kPa
+two thirds into the entry: held              | 10 s: 1  30 s: 1  90 s: 1                    | 5 5 4     |    0.00 km    0.0 m/s    0 deg | at 10 s: #1656 LED WRONG: down and stopped on the runway, but 32.1 kPa
+two thirds into the entry: child             | 10 s: 1  30 s: 1  90 s: 0                    | 3 4 0     |    0.00 km    0.0 m/s    0 deg | at 10 s: #1728 LED WRONG: down and stopped on the runway, but 23.3 kPa
+the terminal glide begun 20 s: let go        | 10 s: 3  30 s: 2  90 s: 3                    | 3 3 4     |    0.00 km    0.0 m/s    0 deg | at 10 s: #1802 LED WRONG: down, not on the runway
+the terminal glide begun 20 s: held          | 10 s: 3  30 s: 2  90 s: 3                    | 3 3 4     |    0.00 km    0.0 m/s    0 deg | at 10 s: #1874 LED WRONG: down, not on the runway
+the terminal glide begun 20 s: child         | 10 s: 0  30 s: 0  90 s: 0                    | 6 5 4     |    0.00 km    0.0 m/s    0 deg | at 10 s: #1944 LED WRONG: down and stopped on the runway, but 2.59 g
+half down the glide: let go                  | 10 s: 2  30 s: 2  90 s: 3                    | 4 4 3     |    0.00 km    0.0 m/s    0 deg | at 10 s: #2018 LED WRONG: down, not on the runway
+half down the glide: held                    | 10 s: 2  30 s: 2  90 s: 3                    | 4 4 3     |    0.00 km    0.0 m/s    0 deg | at 10 s: #2090 LED WRONG: down, not on the runway
+half down the glide: child                   | 10 s: 1  30 s: 0  90 s: 0                    | 4 4 5     |    0.00 km    0.0 m/s    0 deg | at 10 s: #2160 LED WRONG: down and stopped on the runway, but 2.79 g
+the approach begun 10 s: let go              | 10 s: 4  30 s: 3  90 s: 0                    | 7 5 0     |    0.00 km    0.0 m/s    0 deg | at 10 s: #2234 LED WRONG: down and stopped on the runway, but sinking 5.3 m/s
+the approach begun 10 s: held                | 10 s: 4  30 s: 3  90 s: 0                    | 7 5 0     |    0.00 km    0.0 m/s    0 deg | at 10 s: #2306 LED WRONG: down and stopped on the runway, but sinking 5.3 m/s
+the approach begun 10 s: child               | 10 s: 1  30 s: 0  90 s: 0                    | 3 0 0     |    0.00 km    0.0 m/s    0 deg | at 10 s: #2376 LED WRONG: down and stopped on the runway, but 8.98 g; 24.2 kPa
+half down the approach: let go               | 10 s: 4  30 s: 6  90 s: 0                    | 8 8 0     |    0.00 km    0.0 m/s    0 deg | at 10 s: #2450 LED WRONG: down and stopped on the runway, but sinking 5.0 m/s
+half down the approach: held                 | 10 s: 4  30 s: 6  90 s: 0                    | 8 8 0     |    0.00 km    0.0 m/s    0 deg | at 10 s: #2522 LED WRONG: down and stopped on the runway, but sinking 5.0 m/s
+half down the approach: child                | 10 s: 1  30 s: 0  90 s: 0                    | 2 0 0     |    0.00 km    0.0 m/s    0 deg | at 10 s: #2594 down, not on the runway
+20 s before the flare: let go                | 10 s: 6  30 s: 0  90 s: 0                    | 8 8 0     |    0.00 km    0.0 m/s    0 deg | at 10 s: #2669 LED WRONG: down and stopped on the runway, but sinking 5.6 m/s
+20 s before the flare: held                  | 10 s: 6  30 s: 0  90 s: 0                    | 8 8 0     |    0.00 km    0.0 m/s    0 deg | at 10 s: #2741 LED WRONG: down and stopped on the runway, but sinking 5.6 m/s
+20 s before the flare: child                 | 10 s: 0  30 s: 0  90 s: 0                    | 0 0 0     |    0.00 km    0.0 m/s    0 deg | at 10 s: #2808 LED WRONG: down, not on the runway
+
+WHY NOT:
+  LED WRONG: down and stopped on the runway, but ...         140  e.g. #0 #24 #48 #72 #96 #120
+  LED WRONG: down, not on the runway                         142  e.g. #87 #159 #170 #183 #194 #456
+  LED WRONG: never down                                       26  e.g. #480 #492 #696 #720 #732 #792
+  could not follow                                           174  e.g. #3 #5 #26 #27 #39 #50
+  down and stopped on the runway, but ...                     36  e.g. #63 #122 #158 #161 #182 #519
+  down, not on the runway                                    236  e.g. #14 #15 #38 #41 #53 #65
+  dry                                                         17  e.g. #2 #17 #29 #305 #317 #353
+  still in orbit                                              38  e.g. #482 #483 #485 #494 #495 #497
+  wrecked, dry                                                 4  e.g. #1538 #1754 #2069 #2141
+
+LED WRONG, every one (the cues followed faithfully, 90 % of the time within 5 deg of pitch and 10 of bank, and the goal not met):
+  #0      taken waiting for the pass                         0.3s stick lever free  down and stopped on the runway, but 33.6 kPa; ended at 7849 s, rollout 0.0 km up 0 m/s 2.1 km out; following began 0.00 km, 0.0 m/s, 0 deg off the crew's
+  #24     taken the burn begun 5 s                           0.3s stick lever free  down and stopped on the runway, but 29.0 kPa; ended at 7637 s, rollout 0.0 km up 0 m/s 2.3 km out; following began 0.15 km, 0.2 m/s, 0 deg off the crew's
+  #48     taken the burn half done                           0.3s stick lever free  down and stopped on the runway, but 32.1 kPa; ended at 7780 s, rollout 0.0 km up 0 m/s 2.1 km out; following began 0.30 km, 0.4 m/s, 0 deg off the crew's
+  #72     taken falling to the air                           0.3s stick lever free  down and stopped on the runway, but 29.8 kPa; ended at 7618 s, rollout 0.0 km up 0 m/s 2.3 km out; following began 0.30 km, 0.3 m/s, 0 deg off the crew's
+  #87     taken falling to the air                           0.3s keys lever calm   down, not on the runway; ended at 7754 s, rollout 0.0 km up 0 m/s 3.6 km out; following began 0.30 km, 0.3 m/s, 0 deg off the crew's
+  #96     taken the entry begun 30 s                         0.3s stick lever free  down and stopped on the runway, but 30.2 kPa; ended at 7638 s, rollout 0.0 km up 0 m/s 2.3 km out; following began 0.32 km, 0.4 m/s, 0 deg off the crew's
+  #120    taken a third into the entry                       0.3s stick lever free  down and stopped on the runway, but 31.7 kPa; ended at 7624 s, rollout 0.0 km up 0 m/s 2.1 km out; following began 0.30 km, 0.4 m/s, 0 deg off the crew's
+  #135    taken a third into the entry                       0.3s keys lever calm   down and stopped on the runway, but 2.51 g; ended at 7681 s, rollout 0.0 km up 0 m/s 2.3 km out; following began 0.30 km, 0.4 m/s, 0 deg off the crew's
+  #144    taken two thirds into the entry                    0.3s stick lever free  down and stopped on the runway, but 22.2 kPa; ended at 7751 s, rollout 0.0 km up 0 m/s 2.2 km out; following began 0.24 km, 0.4 m/s, 0 deg off the crew's
+  #146    taken two thirds into the entry                    1.0s stick lever free  down and stopped on the runway, but sinking 5.3 m/s; 9.22 g; 51.4 kPa; ended at 8081 s, rollout 0.0 km up 0 m/s 2.2 km out; following began 0.24 km, 0.4 m/s, 0 deg off the crew's
+  #159    taken two thirds into the entry                    0.3s keys lever calm   down, not on the runway; ended at 7720 s, rollout 0.0 km up 0 m/s 2.2 km out; following began 0.24 km, 0.4 m/s, 0 deg off the crew's
+  #170    taken the terminal glide begun 20 s                1.0s stick lever free  down, not on the runway; ended at 7706 s, rollout 0.0 km up 0 m/s 3.0 km out; following began 0.02 km, 0.1 m/s, 0 deg off the crew's
+  #183    taken the terminal glide begun 20 s                0.3s keys lever calm   down, not on the runway; ended at 7703 s, rollout 0.0 km up 0 m/s 2.3 km out; following began 0.02 km, 0.1 m/s, 0 deg off the crew's
+  #194    taken half down the glide                          1.0s stick lever free  down, not on the runway; ended at 7702 s, rollout 0.0 km up 0 m/s 2.7 km out; following began 0.01 km, 0.0 m/s, 0 deg off the crew's
+  #206    taken half down the glide                          1.0s stick lever calm  down and stopped on the runway, but sinking 5.1 m/s; ended at 7700 s, rollout 0.0 km up 0 m/s 2.5 km out; following began 0.01 km, 0.0 m/s, 0 deg off the crew's
+  #207    taken half down the glide                          0.3s keys lever calm   down and stopped on the runway, but 3.3 m off the centreline; ended at 7701 s, rollout 0.0 km up 0 m/s 2.4 km out; following began 0.01 km, 0.0 m/s, 0 deg off the crew's
+  #218    taken the approach begun 10 s                      1.0s stick lever free  down and stopped on the runway, but sinking 5.3 m/s; ended at 7699 s, rollout 0.0 km up 0 m/s 2.5 km out; following began 0.01 km, 0.1 m/s, 0 deg off the crew's
+  #219    taken the approach begun 10 s                      0.3s keys lever free   down and stopped on the runway, but 5.7 m off the centreline; ended at 7696 s, rollout 0.0 km up 0 m/s 2.1 km out; following began 0.01 km, 0.1 m/s, 0 deg off the crew's
+  #221    taken the approach begun 10 s                      1.0s keys lever free   down and stopped on the runway, but 7.2 m off the centreline; ended at 7707 s, rollout 0.0 km up 0 m/s 3.1 km out; following began 0.01 km, 0.1 m/s, 0 deg off the crew's
+  #266    taken 20 s before the flare                        1.0s stick lever free  down and stopped on the runway, but sinking 5.7 m/s; ended at 7705 s, rollout 0.0 km up 0 m/s 2.8 km out; following began 0.01 km, 0.0 m/s, 0 deg off the crew's
+  #267    taken 20 s before the flare                        0.3s keys lever free   down and stopped on the runway, but sinking 5.0 m/s; ended at 7698 s, rollout 0.0 km up 0 m/s 2.3 km out; following began 0.01 km, 0.0 m/s, 0 deg off the crew's
+  #278    taken 20 s before the flare                        1.0s stick lever calm  down and stopped on the runway, but sinking 5.7 m/s; ended at 7705 s, rollout 0.0 km up 0 m/s 2.8 km out; following began 0.01 km, 0.0 m/s, 0 deg off the crew's
+  #279    taken 20 s before the flare                        0.3s keys lever calm   down and stopped on the runway, but sinking 5.0 m/s; ended at 7698 s, rollout 0.0 km up 0 m/s 2.3 km out; following began 0.01 km, 0.0 m/s, 0 deg off the crew's
+  #288    waiting for the pass: let go for 10 s              0.3s stick lever free  down and stopped on the runway, but 32.5 kPa; ended at 7808 s, rollout 0.0 km up 0 m/s 2.1 km out; following began 0.00 km, 0.0 m/s, 1 deg off the crew's
+  #312    waiting for the pass: let go for 30 s              0.3s stick lever free  down and stopped on the runway, but 23.5 kPa; ended at 7746 s, rollout 0.0 km up 0 m/s 2.2 km out; following began 0.00 km, 0.0 m/s, 2 deg off the crew's
+  #336    waiting for the pass: let go for 90 s              0.3s stick lever free  down and stopped on the runway, but 32.2 kPa; ended at 7734 s, rollout 0.0 km up 0 m/s 2.3 km out; following began 0.69 km, 92.6 m/s, 6 deg off the crew's
+  #360    waiting for the pass: held for 10 s                0.3s stick lever free  down and stopped on the runway, but 32.5 kPa; ended at 7808 s, rollout 0.0 km up 0 m/s 2.1 km out; following began 0.00 km, 0.0 m/s, 1 deg off the crew's
+  #384    waiting for the pass: held for 30 s                0.3s stick lever free  down and stopped on the runway, but 23.5 kPa; ended at 7746 s, rollout 0.0 km up 0 m/s 2.2 km out; following began 0.00 km, 0.0 m/s, 2 deg off the crew's
+  #408    waiting for the pass: held for 90 s                0.3s stick lever free  down and stopped on the runway, but 32.2 kPa; ended at 7734 s, rollout 0.0 km up 0 m/s 2.3 km out; following began 0.69 km, 92.6 m/s, 6 deg off the crew's
+  #432    waiting for the pass: child for 10 s               0.3s stick lever free  down and stopped on the runway, but 32.0 kPa; ended at 7769 s, rollout 0.0 km up 0 m/s 2.3 km out; following began 0.13 km, 46.9 m/s, 65 deg off the crew's
+  #456    waiting for the pass: child for 30 s               0.3s stick lever free  down, not on the runway; ended at 7559 s, stopped 0.0 km up 0 m/s 10457.5 km out; following began 2.80 km, 258.0 m/s, 60 deg off the crew's
+  #468    waiting for the pass: child for 30 s               0.3s stick lever calm  down, not on the runway; ended at 6761 s, stopped 0.0 km up 0 m/s 11736.0 km out; following began 4.60 km, 319.8 m/s, 138 deg off the crew's
+  #480    waiting for the pass: child for 90 s               0.3s stick lever free  never down; ended at 8597 s, coast 517.3 km up 7138 m/s 14472.8 km out; following began 23.18 km, 320.8 m/s, 134 deg off the crew's
+  #492    waiting for the pass: child for 90 s               0.3s stick lever calm  never down; ended at 8597 s, coast 452.4 km up 7208 m/s 14594.5 km out; following began 23.32 km, 325.1 m/s, 103 deg off the crew's
+  #504    the burn begun 5 s: let go for 10 s                0.3s stick lever free  down and stopped on the runway, but 33.5 kPa; ended at 7836 s, rollout 0.0 km up 0 m/s 2.1 km out; following began 0.15 km, 0.5 m/s, 1 deg off the crew's
+  #528    the burn begun 5 s: let go for 30 s                0.3s stick lever free  down, not on the runway; ended at 8086 s, stopped 0.0 km up 0 m/s 8444.3 km out; following began 0.47 km, 87.2 m/s, 51 deg off the crew's
+  #540    the burn begun 5 s: let go for 30 s                0.3s stick lever calm  down, not on the runway; ended at 8074 s, stopped 0.0 km up 0 m/s 8455.5 km out; following began 0.47 km, 87.2 m/s, 51 deg off the crew's
+  #576    the burn begun 5 s: held for 10 s                  0.3s stick lever free  down and stopped on the runway, but 33.5 kPa; ended at 7836 s, rollout 0.0 km up 0 m/s 2.1 km out; following began 0.15 km, 0.5 m/s, 1 deg off the crew's
+  #600    the burn begun 5 s: held for 30 s                  0.3s stick lever free  down, not on the runway; ended at 8086 s, stopped 0.0 km up 0 m/s 8444.3 km out; following began 0.47 km, 87.2 m/s, 51 deg off the crew's
+  #612    the burn begun 5 s: held for 30 s                  0.3s stick lever calm  down, not on the runway; ended at 8074 s, stopped 0.0 km up 0 m/s 8455.5 km out; following began 0.47 km, 87.2 m/s, 51 deg off the crew's
+  #648    the burn begun 5 s: child for 10 s                 0.3s stick lever free  down, not on the runway; ended at 8561 s, stopped 0.0 km up 0 m/s 5287.9 km out; following began 0.42 km, 96.4 m/s, 126 deg off the crew's
+  #672    the burn begun 5 s: child for 30 s                 0.3s stick lever free  down, not on the runway; ended at 7953 s, stopped 0.0 km up 0 m/s 9011.7 km out; following began 1.88 km, 150.2 m/s, 151 deg off the crew's
+  #684    the burn begun 5 s: child for 30 s                 0.3s stick lever calm  down, not on the runway; ended at 7978 s, stopped 0.0 km up 0 m/s 8767.2 km out; following began 1.91 km, 152.7 m/s, 150 deg off the crew's
+  #696    the burn begun 5 s: child for 90 s                 0.3s stick lever free  never down; ended at 8597 s, coast 928.2 km up 7233 m/s 4433.1 km out; following began 22.63 km, 651.1 m/s, 164 deg off the crew's
+  #708    the burn begun 5 s: child for 90 s                 0.3s stick lever calm  down, not on the runway; ended at 6209 s, stopped 0.0 km up 0 m/s 12722.9 km out; following began 16.89 km, 662.4 m/s, 127 deg off the crew's
+  #720    the burn half done: let go for 10 s                0.3s stick lever free  never down; ended at 8597 s, approach 0.8 km up 127 m/s 1697.3 km out; following began 0.29 km, 10.5 m/s, 1 deg off the crew's
+  #732    the burn half done: let go for 10 s                0.3s stick lever calm  never down; ended at 8597 s, approach 0.8 km up 124 m/s 1706.5 km out; following began 0.29 km, 10.5 m/s, 1 deg off the crew's
+  #744    the burn half done: let go for 30 s                0.3s stick lever free  down, not on the runway; ended at 7352 s, stopped 0.0 km up 0 m/s 10759.7 km out; following began 1.14 km, 133.5 m/s, 90 deg off the crew's
+  #756    the burn half done: let go for 30 s                0.3s stick lever calm  down, not on the runway; ended at 7476 s, stopped 0.0 km up 0 m/s 10458.1 km out; following began 1.14 km, 133.5 m/s, 90 deg off the crew's
+  #792    the burn half done: held for 10 s                  0.3s stick lever free  never down; ended at 8597 s, approach 0.8 km up 127 m/s 1697.3 km out; following began 0.29 km, 10.5 m/s, 1 deg off the crew's
+  #804    the burn half done: held for 10 s                  0.3s stick lever calm  never down; ended at 8597 s, approach 0.8 km up 124 m/s 1706.5 km out; following began 0.29 km, 10.5 m/s, 1 deg off the crew's
+  #816    the burn half done: held for 30 s                  0.3s stick lever free  down, not on the runway; ended at 7352 s, stopped 0.0 km up 0 m/s 10759.7 km out; following began 1.14 km, 133.5 m/s, 90 deg off the crew's
+  #828    the burn half done: held for 30 s                  0.3s stick lever calm  down, not on the runway; ended at 7476 s, stopped 0.0 km up 0 m/s 10458.1 km out; following began 1.14 km, 133.5 m/s, 90 deg off the crew's
+  #864    the burn half done: child for 10 s                 0.3s stick lever free  down and stopped on the runway, but 22.5 kPa; ended at 7712 s, rollout 0.0 km up 0 m/s 2.1 km out; following began 0.41 km, 28.9 m/s, 86 deg off the crew's
+  #876    the burn half done: child for 10 s                 0.3s stick lever calm  down, not on the runway; ended at 8540 s, stopped 0.0 km up 0 m/s 5137.8 km out; following began 0.22 km, 27.5 m/s, 38 deg off the crew's
+  #888    the burn half done: child for 30 s                 0.3s stick lever free  down, not on the runway; ended at 6696 s, stopped 0.0 km up 0 m/s 11742.3 km out; following began 3.20 km, 221.6 m/s, 126 deg off the crew's
+  #900    the burn half done: child for 30 s                 0.3s stick lever calm  down, not on the runway; ended at 8219 s, stopped 0.0 km up 0 m/s 7200.3 km out; following began 1.72 km, 159.5 m/s, 104 deg off the crew's
+  #912    the burn half done: child for 90 s                 0.3s stick lever free  down, not on the runway; ended at 6467 s, stopped 0.0 km up 0 m/s 11222.3 km out; following began 30.47 km, 837.8 m/s, 68 deg off the crew's
+  #924    the burn half done: child for 90 s                 0.3s stick lever calm  never down; ended at 8597 s, coast 506.5 km up 7307 m/s 12450.2 km out; following began 32.47 km, 862.6 m/s, 76 deg off the crew's
+  #936    falling to the air: let go for 10 s                0.3s stick lever free  down and stopped on the runway, but 24.2 kPa; ended at 7653 s, rollout 0.0 km up 0 m/s 2.2 km out; following began 0.30 km, 0.3 m/s, 1 deg off the crew's
+  #951    falling to the air: let go for 10 s                0.3s keys lever calm   down, not on the runway; ended at 7754 s, rollout 0.0 km up 0 m/s 3.6 km out; following began 0.30 km, 0.3 m/s, 1 deg off the crew's
+  #960    falling to the air: let go for 30 s                0.3s stick lever free  never down; ended at 8597 s, approach 0.8 km up 126 m/s 31.9 km out; following began 0.30 km, 0.3 m/s, 2 deg off the crew's
+  #972    falling to the air: let go for 30 s                0.3s stick lever calm  never down; ended at 8597 s, approach 0.8 km up 123 m/s 30.1 km out; following began 0.30 km, 0.3 m/s, 2 deg off the crew's
+  #975    falling to the air: let go for 30 s                0.3s keys lever calm   down and stopped on the runway, but sinking 5.7 m/s; 2.61 g; ended at 7690 s, rollout 0.0 km up 0 m/s 2.2 km out; following began 0.30 km, 0.3 m/s, 2 deg off the crew's
+  #984    falling to the air: let go for 90 s                0.3s stick lever free  down and stopped on the runway, but 33.3 kPa; ended at 7720 s, rollout 0.0 km up 0 m/s 2.1 km out; following began 0.30 km, 0.3 m/s, 6 deg off the crew's
+  #1008   falling to the air: held for 10 s                  0.3s stick lever free  down and stopped on the runway, but 24.2 kPa; ended at 7653 s, rollout 0.0 km up 0 m/s 2.2 km out; following began 0.30 km, 0.3 m/s, 1 deg off the crew's
+  #1023   falling to the air: held for 10 s                  0.3s keys lever calm   down, not on the runway; ended at 7754 s, rollout 0.0 km up 0 m/s 3.6 km out; following began 0.30 km, 0.3 m/s, 1 deg off the crew's
+  #1032   falling to the air: held for 30 s                  0.3s stick lever free  never down; ended at 8597 s, approach 0.8 km up 126 m/s 31.9 km out; following began 0.30 km, 0.3 m/s, 2 deg off the crew's
+  #1044   falling to the air: held for 30 s                  0.3s stick lever calm  never down; ended at 8597 s, approach 0.8 km up 123 m/s 30.1 km out; following began 0.30 km, 0.3 m/s, 2 deg off the crew's
+  #1047   falling to the air: held for 30 s                  0.3s keys lever calm   down and stopped on the runway, but sinking 5.7 m/s; 2.61 g; ended at 7690 s, rollout 0.0 km up 0 m/s 2.2 km out; following began 0.30 km, 0.3 m/s, 2 deg off the crew's
+  #1056   falling to the air: held for 90 s                  0.3s stick lever free  down and stopped on the runway, but 33.3 kPa; ended at 7720 s, rollout 0.0 km up 0 m/s 2.1 km out; following began 0.30 km, 0.3 m/s, 6 deg off the crew's
+  #1092   falling to the air: child for 10 s                 0.3s stick lever calm  never down; ended at 8597 s, coast 484.3 km up 7138 m/s 15144.6 km out; following began 0.58 km, 78.6 m/s, 30 deg off the crew's
+  #1104   falling to the air: child for 30 s                 0.3s stick lever free  never down; ended at 8597 s, coast 497.2 km up 7259 m/s 13064.2 km out; following began 3.63 km, 228.2 m/s, 65 deg off the crew's
+  #1116   falling to the air: child for 30 s                 0.3s stick lever calm  never down; ended at 8597 s, coast 472.2 km up 7247 m/s 13707.0 km out; following began 3.68 km, 249.6 m/s, 67 deg off the crew's
+  #1128   falling to the air: child for 90 s                 0.3s stick lever free  never down; ended at 8597 s, coast 3895.6 km up 5157 m/s 2468.4 km out; following began 46.78 km, 1176.6 m/s, 47 deg off the crew's
+  #1140   falling to the air: child for 90 s                 0.3s stick lever calm  never down; ended at 8597 s, coast 3286.2 km up 5494 m/s 232.5 km out; following began 44.67 km, 1159.2 m/s, 62 deg off the crew's
+  #1152   the entry begun 30 s: let go for 10 s              0.3s stick lever free  down and stopped on the runway, but 23.0 kPa; ended at 7739 s, rollout 0.0 km up 0 m/s 2.1 km out; following began 0.32 km, 0.4 m/s, 1 deg off the crew's
+  #1176   the entry begun 30 s: let go for 30 s              0.3s stick lever free  down and stopped on the runway, but 29.4 kPa; ended at 7699 s, rollout 0.0 km up 0 m/s 2.2 km out; following began 0.32 km, 0.4 m/s, 2 deg off the crew's
+  #1191   the entry begun 30 s: let go for 30 s              0.3s keys lever calm   down, not on the runway; ended at 7714 s, rollout 0.0 km up 0 m/s 2.3 km out; following began 0.32 km, 0.4 m/s, 2 deg off the crew's
+  #1200   the entry begun 30 s: let go for 90 s              0.3s stick lever free  down and stopped on the runway, but 30.0 kPa; ended at 7683 s, rollout 0.0 km up 0 m/s 2.3 km out; following began 0.33 km, 0.7 m/s, 6 deg off the crew's
+  #1215   the entry begun 30 s: let go for 90 s              0.3s keys lever calm   down and stopped on the runway, but sinking 5.6 m/s; ended at 7696 s, rollout 0.0 km up 0 m/s 2.2 km out; following began 0.33 km, 0.7 m/s, 6 deg off the crew's
+  #1224   the entry begun 30 s: held for 10 s                0.3s stick lever free  down and stopped on the runway, but 23.0 kPa; ended at 7739 s, rollout 0.0 km up 0 m/s 2.1 km out; following began 0.32 km, 0.4 m/s, 1 deg off the crew's
+  #1248   the entry begun 30 s: held for 30 s                0.3s stick lever free  down and stopped on the runway, but 29.4 kPa; ended at 7699 s, rollout 0.0 km up 0 m/s 2.2 km out; following began 0.32 km, 0.4 m/s, 2 deg off the crew's
+  #1263   the entry begun 30 s: held for 30 s                0.3s keys lever calm   down, not on the runway; ended at 7714 s, rollout 0.0 km up 0 m/s 2.3 km out; following began 0.32 km, 0.4 m/s, 2 deg off the crew's
+  #1272   the entry begun 30 s: held for 90 s                0.3s stick lever free  down and stopped on the runway, but 30.0 kPa; ended at 7683 s, rollout 0.0 km up 0 m/s 2.3 km out; following began 0.33 km, 0.7 m/s, 6 deg off the crew's
+  #1287   the entry begun 30 s: held for 90 s                0.3s keys lever calm   down and stopped on the runway, but sinking 5.6 m/s; ended at 7696 s, rollout 0.0 km up 0 m/s 2.2 km out; following began 0.33 km, 0.7 m/s, 6 deg off the crew's
+  #1368   a third into the entry: let go for 10 s            0.3s stick lever free  down and stopped on the runway, but 27.5 kPa; ended at 7587 s, rollout 0.0 km up 0 m/s 2.2 km out; following began 0.30 km, 0.4 m/s, 1 deg off the crew's
+  #1383   a third into the entry: let go for 10 s            0.3s keys lever calm   down and stopped on the runway, but 2.51 g; ended at 7681 s, rollout 0.0 km up 0 m/s 2.3 km out; following began 0.30 km, 0.4 m/s, 1 deg off the crew's
+  #1392   a third into the entry: let go for 30 s            0.3s stick lever free  down and stopped on the runway, but 28.8 kPa; ended at 7610 s, rollout 0.0 km up 0 m/s 2.3 km out; following began 0.31 km, 0.9 m/s, 3 deg off the crew's
+  #1407   a third into the entry: let go for 30 s            0.3s keys lever calm   down and stopped on the runway, but sinking 6.4 m/s; ended at 7711 s, rollout 0.0 km up 0 m/s 2.3 km out; following began 0.31 km, 0.9 m/s, 3 deg off the crew's
+  #1416   a third into the entry: let go for 90 s            0.3s stick lever free  down and stopped on the runway, but 24.4 kPa; ended at 7594 s, rollout 0.0 km up 0 m/s 2.2 km out; following began 0.54 km, 8.6 m/s, 8 deg off the crew's
+  #1418   a third into the entry: let go for 90 s            1.0s stick lever free  never down; ended at 8597 s, flare 0.0 km up 105 m/s 0.1 km out; following began 0.54 km, 8.6 m/s, 8 deg off the crew's
+  #1431   a third into the entry: let go for 90 s            0.3s keys lever calm   down, not on the runway; ended at 7720 s, rollout 0.0 km up 0 m/s 2.1 km out; following began 0.54 km, 8.6 m/s, 8 deg off the crew's
+  #1440   a third into the entry: held for 10 s              0.3s stick lever free  down and stopped on the runway, but 27.5 kPa; ended at 7587 s, rollout 0.0 km up 0 m/s 2.2 km out; following began 0.30 km, 0.4 m/s, 1 deg off the crew's
+  #1455   a third into the entry: held for 10 s              0.3s keys lever calm   down and stopped on the runway, but 2.51 g; ended at 7681 s, rollout 0.0 km up 0 m/s 2.3 km out; following began 0.30 km, 0.4 m/s, 1 deg off the crew's
+  #1464   a third into the entry: held for 30 s              0.3s stick lever free  down and stopped on the runway, but 28.8 kPa; ended at 7610 s, rollout 0.0 km up 0 m/s 2.3 km out; following began 0.31 km, 0.9 m/s, 3 deg off the crew's
+  #1479   a third into the entry: held for 30 s              0.3s keys lever calm   down and stopped on the runway, but sinking 6.4 m/s; ended at 7711 s, rollout 0.0 km up 0 m/s 2.3 km out; following began 0.31 km, 0.9 m/s, 3 deg off the crew's
+  #1488   a third into the entry: held for 90 s              0.3s stick lever free  down and stopped on the runway, but 24.4 kPa; ended at 7594 s, rollout 0.0 km up 0 m/s 2.2 km out; following began 0.54 km, 8.6 m/s, 8 deg off the crew's
+  #1490   a third into the entry: held for 90 s              1.0s stick lever free  never down; ended at 8597 s, flare 0.0 km up 105 m/s 0.1 km out; following began 0.54 km, 8.6 m/s, 8 deg off the crew's
+  #1503   a third into the entry: held for 90 s              0.3s keys lever calm   down, not on the runway; ended at 7720 s, rollout 0.0 km up 0 m/s 2.1 km out; following began 0.54 km, 8.6 m/s, 8 deg off the crew's
+  #1512   a third into the entry: child for 10 s             0.3s stick lever free  down and stopped on the runway, but 29.3 kPa; ended at 7644 s, rollout 0.0 km up 0 m/s 2.2 km out; following began 0.11 km, 61.0 m/s, 71 deg off the crew's
+  #1527   a third into the entry: child for 10 s             0.3s keys lever calm   down, not on the runway; ended at 7620 s, rollout 0.0 km up 0 m/s 2.4 km out; following began 0.45 km, 98.1 m/s, 58 deg off the crew's
+  #1551   a third into the entry: child for 30 s             0.3s keys lever calm   down, not on the runway; ended at 7738 s, rollout 0.0 km up 0 m/s 2.2 km out; following began 4.93 km, 326.7 m/s, 66 deg off the crew's
+  #1584   two thirds into the entry: let go for 10 s         0.3s stick lever free  down and stopped on the runway, but 32.1 kPa; ended at 7729 s, rollout 0.0 km up 0 m/s 2.2 km out; following began 0.24 km, 1.9 m/s, 1 deg off the crew's
+  #1586   two thirds into the entry: let go for 10 s         1.0s stick lever free  down and stopped on the runway, but sinking 5.3 m/s; 9.22 g; 52.9 kPa; ended at 8122 s, rollout 0.0 km up 0 m/s 2.2 km out; following began 0.24 km, 1.9 m/s, 1 deg off the crew's
+  #1599   two thirds into the entry: let go for 10 s         0.3s keys lever calm   down, not on the runway; ended at 7720 s, rollout 0.0 km up 0 m/s 2.2 km out; following began 0.24 km, 1.9 m/s, 1 deg off the crew's
+  #1608   two thirds into the entry: let go for 30 s         0.3s stick lever free  down and stopped on the runway, but 32.3 kPa; ended at 7784 s, rollout 0.0 km up 0 m/s 2.1 km out; following began 0.17 km, 8.1 m/s, 2 deg off the crew's
+  #1610   two thirds into the entry: let go for 30 s         1.0s stick lever free  down and stopped on the runway, but sinking 5.4 m/s; 9.22 g; 51.5 kPa; ended at 8094 s, rollout 0.0 km up 0 m/s 2.1 km out; following began 0.17 km, 8.1 m/s, 2 deg off the crew's
+  #1623   two thirds into the entry: let go for 30 s         0.3s keys lever calm   down and stopped on the runway, but 2.66 g; ended at 7710 s, rollout 0.0 km up 0 m/s 2.2 km out; following began 0.17 km, 8.1 m/s, 2 deg off the crew's
+  #1632   two thirds into the entry: let go for 90 s         0.3s stick lever free  down and stopped on the runway, but 32.2 kPa; ended at 7735 s, rollout 0.0 km up 0 m/s 2.2 km out; following began 1.26 km, 40.2 m/s, 2 deg off the crew's
+  #1634   two thirds into the entry: let go for 90 s         1.0s stick lever free  down and stopped on the runway, but -8.9 m off the centreline; 2.51 g; 27.8 kPa; ended at 7616 s, rollout 0.0 km up 0 m/s 2.7 km out; following began 1.26 km, 40.2 m/s, 2 deg off the crew's
+  #1647   two thirds into the entry: let go for 90 s         0.3s keys lever calm   down, not on the runway; ended at 7702 s, rollout 0.0 km up 0 m/s 2.8 km out; following began 1.26 km, 40.2 m/s, 2 deg off the crew's
+  #1656   two thirds into the entry: held for 10 s           0.3s stick lever free  down and stopped on the runway, but 32.1 kPa; ended at 7729 s, rollout 0.0 km up 0 m/s 2.2 km out; following began 0.24 km, 1.9 m/s, 1 deg off the crew's
+  #1658   two thirds into the entry: held for 10 s           1.0s stick lever free  down and stopped on the runway, but sinking 5.3 m/s; 9.22 g; 52.9 kPa; ended at 8122 s, rollout 0.0 km up 0 m/s 2.2 km out; following began 0.24 km, 1.9 m/s, 1 deg off the crew's
+  #1671   two thirds into the entry: held for 10 s           0.3s keys lever calm   down, not on the runway; ended at 7720 s, rollout 0.0 km up 0 m/s 2.2 km out; following began 0.24 km, 1.9 m/s, 1 deg off the crew's
+  #1680   two thirds into the entry: held for 30 s           0.3s stick lever free  down and stopped on the runway, but 32.3 kPa; ended at 7784 s, rollout 0.0 km up 0 m/s 2.1 km out; following began 0.17 km, 8.1 m/s, 2 deg off the crew's
+  #1682   two thirds into the entry: held for 30 s           1.0s stick lever free  down and stopped on the runway, but sinking 5.4 m/s; 9.22 g; 51.5 kPa; ended at 8094 s, rollout 0.0 km up 0 m/s 2.1 km out; following began 0.17 km, 8.1 m/s, 2 deg off the crew's
+  #1695   two thirds into the entry: held for 30 s           0.3s keys lever calm   down and stopped on the runway, but 2.66 g; ended at 7710 s, rollout 0.0 km up 0 m/s 2.2 km out; following began 0.17 km, 8.1 m/s, 2 deg off the crew's
+  #1704   two thirds into the entry: held for 90 s           0.3s stick lever free  down and stopped on the runway, but 32.2 kPa; ended at 7735 s, rollout 0.0 km up 0 m/s 2.2 km out; following began 1.26 km, 40.2 m/s, 2 deg off the crew's
+  #1706   two thirds into the entry: held for 90 s           1.0s stick lever free  down and stopped on the runway, but -8.9 m off the centreline; 2.51 g; 27.8 kPa; ended at 7616 s, rollout 0.0 km up 0 m/s 2.7 km out; following began 1.26 km, 40.2 m/s, 2 deg off the crew's
+  #1719   two thirds into the entry: held for 90 s           0.3s keys lever calm   down, not on the runway; ended at 7702 s, rollout 0.0 km up 0 m/s 2.8 km out; following began 1.26 km, 40.2 m/s, 2 deg off the crew's
+  #1728   two thirds into the entry: child for 10 s          0.3s stick lever free  down and stopped on the runway, but 23.3 kPa; ended at 7774 s, rollout 0.0 km up 0 m/s 2.2 km out; following began 0.27 km, 69.5 m/s, 114 deg off the crew's
+  #1730   two thirds into the entry: child for 10 s          1.0s stick lever free  down and stopped on the runway, but 9.22 g; 50.6 kPa; ended at 8506 s, rollout 0.0 km up 0 m/s 1.7 km out; following began 0.47 km, 80.6 m/s, 134 deg off the crew's
+  #1743   two thirds into the entry: child for 10 s          0.3s keys lever calm   down, not on the runway; ended at 7673 s, rollout 0.0 km up 0 m/s 2.2 km out; following began 0.48 km, 97.9 m/s, 115 deg off the crew's
+  #1752   two thirds into the entry: child for 30 s          0.3s stick lever free  down, not on the runway; ended at 7858 s, rollout 0.0 km up 0 m/s 904.2 km out; following began 4.45 km, 439.2 m/s, 115 deg off the crew's
+  #1767   two thirds into the entry: child for 30 s          0.3s keys lever calm   down and stopped on the runway, but sinking 6.2 m/s; 2.53 g; 21.0 kPa; ended at 7893 s, rollout 0.0 km up 0 m/s 2.2 km out; following began 5.32 km, 486.7 m/s, 126 deg off the crew's
+  #1776   two thirds into the entry: child for 90 s          0.3s stick lever free  never down; ended at 8597 s, approach 0.7 km up 127 m/s 2409.2 km out; following began 69.85 km, 1530.9 m/s, 28 deg off the crew's
+  #1788   two thirds into the entry: child for 90 s          0.3s stick lever calm  never down; ended at 8597 s, approach 0.8 km up 125 m/s 2674.8 km out; following began 75.93 km, 1618.4 m/s, 114 deg off the crew's
+  #1791   two thirds into the entry: child for 90 s          0.3s keys lever calm   never down; ended at 8597 s, approach 0.8 km up 128 m/s 2054.6 km out; following began 64.73 km, 1482.9 m/s, 117 deg off the crew's
+  #1802   the terminal glide begun 20 s: let go for 10 s     1.0s stick lever free  down, not on the runway; ended at 7706 s, rollout 0.0 km up 0 m/s 3.0 km out; following began 0.02 km, 1.2 m/s, 0 deg off the crew's
+  #1815   the terminal glide begun 20 s: let go for 10 s     0.3s keys lever calm   down, not on the runway; ended at 7703 s, rollout 0.0 km up 0 m/s 2.3 km out; following began 0.02 km, 1.4 m/s, 0 deg off the crew's
+  #1826   the terminal glide begun 20 s: let go for 30 s     1.0s stick lever free  down, not on the runway; ended at 7702 s, rollout 0.0 km up 0 m/s 2.4 km out; following began 0.06 km, 3.2 m/s, 1 deg off the crew's
+  #1839   the terminal glide begun 20 s: let go for 30 s     0.3s keys lever calm   down, not on the runway; ended at 7703 s, rollout 0.0 km up 0 m/s 2.3 km out; following began 0.08 km, 4.6 m/s, 1 deg off the crew's
+  #1863   the terminal glide begun 20 s: let go for 90 s     0.3s keys lever calm   down, not on the runway; ended at 7702 s, rollout 0.0 km up 0 m/s 2.2 km out; following began 0.32 km, 12.5 m/s, 2 deg off the crew's
+  #1874   the terminal glide begun 20 s: held for 10 s       1.0s stick lever free  down, not on the runway; ended at 7706 s, rollout 0.0 km up 0 m/s 3.0 km out; following began 0.02 km, 1.2 m/s, 0 deg off the crew's
+  #1887   the terminal glide begun 20 s: held for 10 s       0.3s keys lever calm   down, not on the runway; ended at 7703 s, rollout 0.0 km up 0 m/s 2.3 km out; following began 0.02 km, 1.4 m/s, 0 deg off the crew's
+  #1898   the terminal glide begun 20 s: held for 30 s       1.0s stick lever free  down, not on the runway; ended at 7702 s, rollout 0.0 km up 0 m/s 2.4 km out; following began 0.06 km, 3.2 m/s, 1 deg off the crew's
+  #1911   the terminal glide begun 20 s: held for 30 s       0.3s keys lever calm   down, not on the runway; ended at 7703 s, rollout 0.0 km up 0 m/s 2.3 km out; following began 0.08 km, 4.6 m/s, 1 deg off the crew's
+  #1935   the terminal glide begun 20 s: held for 90 s       0.3s keys lever calm   down, not on the runway; ended at 7702 s, rollout 0.0 km up 0 m/s 2.2 km out; following began 0.32 km, 12.5 m/s, 2 deg off the crew's
+  #1944   the terminal glide begun 20 s: child for 10 s      0.3s stick lever free  down and stopped on the runway, but 2.59 g; ended at 7641 s, rollout 0.0 km up 0 m/s 2.3 km out; following began 0.82 km, 184.3 m/s, 111 deg off the crew's
+  #1946   the terminal glide begun 20 s: child for 10 s      1.0s stick lever free  down and stopped on the runway, but 2.59 g; ended at 7632 s, rollout 0.0 km up 0 m/s 2.5 km out; following began 0.87 km, 201.7 m/s, 78 deg off the crew's
+  #1956   the terminal glide begun 20 s: child for 10 s      0.3s stick lever calm  down and stopped on the runway, but 3.09 g; ended at 7657 s, rollout 0.0 km up 0 m/s 2.1 km out; following began 0.54 km, 159.3 m/s, 75 deg off the crew's
+  #1959   the terminal glide begun 20 s: child for 10 s      0.3s keys lever calm   down and stopped on the runway, but sinking 5.2 m/s; 2.76 g; ended at 7645 s, rollout 0.0 km up 0 m/s 2.4 km out; following began 0.81 km, 193.3 m/s, 68 deg off the crew's
+  #1968   the terminal glide begun 20 s: child for 30 s      0.3s stick lever free  down and stopped on the runway, but 3.23 g; 70.1 kPa; ended at 7578 s, rollout 0.0 km up 0 m/s 2.3 km out; following began 7.64 km, 495.2 m/s, 60 deg off the crew's
+  #1970   the terminal glide begun 20 s: child for 30 s      1.0s stick lever free  down and stopped on the runway, but sinking 5.1 m/s; 9.38 g; 200.7 kPa; ended at 7521 s, rollout 0.0 km up 0 m/s 2.2 km out; following began 8.48 km, 533.6 m/s, 40 deg off the crew's
+  #1980   the terminal glide begun 20 s: child for 30 s      0.3s stick lever calm  down and stopped on the runway, but 3.35 g; ended at 7696 s, rollout 0.0 km up 0 m/s 2.2 km out; following began 4.27 km, 243.5 m/s, 18 deg off the crew's
+  #1983   the terminal glide begun 20 s: child for 30 s      0.3s keys lever calm   down and stopped on the runway, but -3.5 m off the centreline; 3.34 g; ended at 7732 s, rollout 0.0 km up 0 m/s 2.2 km out; following began 3.73 km, 204.6 m/s, 30 deg off the crew's
+  #1992   the terminal glide begun 20 s: child for 90 s      0.3s stick lever free  down and stopped on the runway, but sinking 5.0 m/s; 10.03 g; 297.9 kPa; ended at 7763 s, rollout 0.0 km up 0 m/s 2.1 km out; following began 31.52 km, 277.6 m/s, 147 deg off the crew's
+  #1994   the terminal glide begun 20 s: child for 90 s      1.0s stick lever free  down and stopped on the runway, but sinking 5.1 m/s; 9.63 g; 244.4 kPa; ended at 7707 s, rollout 0.0 km up 0 m/s 2.0 km out; following began 33.08 km, 380.2 m/s, 47 deg off the crew's
+  #2004   the terminal glide begun 20 s: child for 90 s      0.3s stick lever calm  down and stopped on the runway, but 4.48 g; ended at 7726 s, rollout 0.0 km up 0 m/s 2.1 km out; following began 37.46 km, 663.1 m/s, 94 deg off the crew's
+  #2007   the terminal glide begun 20 s: child for 90 s      0.3s keys lever calm   down, not on the runway; ended at 7813 s, rollout 0.0 km up 0 m/s 2.9 km out; following began 22.45 km, 371.7 m/s, 66 deg off the crew's
+  #2018   half down the glide: let go for 10 s               1.0s stick lever free  down, not on the runway; ended at 7702 s, rollout 0.0 km up 0 m/s 2.7 km out; following began 0.01 km, 0.2 m/s, 0 deg off the crew's
+  #2031   half down the glide: let go for 10 s               0.3s keys lever calm   down and stopped on the runway, but 3.3 m off the centreline; ended at 7701 s, rollout 0.0 km up 0 m/s 2.4 km out; following began 0.01 km, 0.2 m/s, 0 deg off the crew's
+  #2042   half down the glide: let go for 30 s               1.0s stick lever free  down, not on the runway; ended at 7702 s, rollout 0.0 km up 0 m/s 2.7 km out; following began 0.01 km, 1.2 m/s, 0 deg off the crew's
+  #2055   half down the glide: let go for 30 s               0.3s keys lever calm   down and stopped on the runway, but 3.3 m off the centreline; ended at 7701 s, rollout 0.0 km up 0 m/s 2.4 km out; following began 0.01 km, 0.9 m/s, 0 deg off the crew's
+  #2066   half down the glide: let go for 90 s               1.0s stick lever free  down, not on the runway; ended at 7702 s, rollout 0.0 km up 0 m/s 2.7 km out; following began 0.29 km, 9.8 m/s, 2 deg off the crew's
+  #2079   half down the glide: let go for 90 s               0.3s keys lever calm   down, not on the runway; ended at 7697 s, rollout 0.0 km up 0 m/s 2.1 km out; following began 0.20 km, 7.2 m/s, 1 deg off the crew's
+  #2090   half down the glide: held for 10 s                 1.0s stick lever free  down, not on the runway; ended at 7702 s, rollout 0.0 km up 0 m/s 2.7 km out; following began 0.01 km, 0.2 m/s, 0 deg off the crew's
+  #2103   half down the glide: held for 10 s                 0.3s keys lever calm   down and stopped on the runway, but 3.3 m off the centreline; ended at 7701 s, rollout 0.0 km up 0 m/s 2.4 km out; following began 0.01 km, 0.2 m/s, 0 deg off the crew's
+  #2114   half down the glide: held for 30 s                 1.0s stick lever free  down, not on the runway; ended at 7702 s, rollout 0.0 km up 0 m/s 2.7 km out; following began 0.01 km, 1.2 m/s, 0 deg off the crew's
+  #2127   half down the glide: held for 30 s                 0.3s keys lever calm   down and stopped on the runway, but 3.3 m off the centreline; ended at 7701 s, rollout 0.0 km up 0 m/s 2.4 km out; following began 0.01 km, 0.9 m/s, 0 deg off the crew's
+  #2138   half down the glide: held for 90 s                 1.0s stick lever free  down, not on the runway; ended at 7702 s, rollout 0.0 km up 0 m/s 2.7 km out; following began 0.29 km, 9.8 m/s, 2 deg off the crew's
+  #2151   half down the glide: held for 90 s                 0.3s keys lever calm   down, not on the runway; ended at 7697 s, rollout 0.0 km up 0 m/s 2.1 km out; following began 0.20 km, 7.2 m/s, 1 deg off the crew's
+  #2160   half down the glide: child for 10 s                0.3s stick lever free  down and stopped on the runway, but 2.79 g; ended at 7697 s, rollout 0.0 km up 0 m/s 2.2 km out; following began 0.22 km, 25.0 m/s, 53 deg off the crew's
+  #2162   half down the glide: child for 10 s                1.0s stick lever free  down and stopped on the runway, but sinking 6.2 m/s; ended at 7690 s, rollout 0.0 km up 0 m/s 2.6 km out; following began 0.37 km, 57.8 m/s, 54 deg off the crew's
+  #2175   half down the glide: child for 10 s                0.3s keys lever calm   down, not on the runway; ended at 7696 s, rollout 0.0 km up 0 m/s 2.1 km out; following began 0.33 km, 58.3 m/s, 74 deg off the crew's
+  #2184   half down the glide: child for 30 s                0.3s stick lever free  down and stopped on the runway, but 9.25 g; 52.0 kPa; ended at 7445 s, rollout 0.0 km up 0 m/s 2.2 km out; following began 4.33 km, 221.3 m/s, 64 deg off the crew's
+  #2186   half down the glide: child for 30 s                1.0s stick lever free  down and stopped on the runway, but sinking 5.7 m/s; 9.35 g; 59.3 kPa; ended at 7496 s, rollout 0.0 km up 0 m/s 2.5 km out; following began 3.37 km, 250.8 m/s, 148 deg off the crew's
+  #2196   half down the glide: child for 30 s                0.3s stick lever calm  down and stopped on the runway, but 4.18 g; 20.4 kPa; ended at 7737 s, rollout 0.0 km up 0 m/s 2.3 km out; following began 2.37 km, 188.1 m/s, 35 deg off the crew's
+  #2198   half down the glide: child for 30 s                1.0s stick lever calm  down and stopped on the runway, but sinking 5.9 m/s; 4.03 g; ended at 7770 s, rollout 0.0 km up 0 m/s 2.6 km out; following began 3.34 km, 228.4 m/s, 62 deg off the crew's
+  #2199   half down the glide: child for 30 s                0.3s keys lever calm   down, not on the runway; ended at 7494 s, rollout 0.0 km up 0 m/s 2.5 km out; following began 4.14 km, 261.4 m/s, 76 deg off the crew's
+  #2208   half down the glide: child for 90 s                0.3s stick lever free  down and stopped on the runway, but sinking 5.5 m/s; 9.50 g; 104.7 kPa; ended at 7692 s, rollout 0.0 km up 0 m/s 2.1 km out; following began 15.32 km, 318.0 m/s, 104 deg off the crew's
+  #2210   half down the glide: child for 90 s                1.0s stick lever free  down and stopped on the runway, but 9.41 g; 102.7 kPa; ended at 7489 s, rollout 0.0 km up 0 m/s 3.7 km out; following began 15.00 km, 180.8 m/s, 104 deg off the crew's
+  #2220   half down the glide: child for 90 s                0.3s stick lever calm  down and stopped on the runway, but 6.05 g; ended at 7931 s, rollout 0.0 km up 0 m/s 2.1 km out; following began 9.59 km, 219.4 m/s, 117 deg off the crew's
+  #2223   half down the glide: child for 90 s                0.3s keys lever calm   down and stopped on the runway, but 3.98 g; ended at 7804 s, rollout 0.0 km up 0 m/s 2.0 km out; following began 11.66 km, 135.2 m/s, 124 deg off the crew's
+  #2234   the approach begun 10 s: let go for 10 s           1.0s stick lever free  down and stopped on the runway, but sinking 5.3 m/s; ended at 7704 s, rollout 0.0 km up 0 m/s 2.8 km out; following began 0.10 km, 13.5 m/s, 6 deg off the crew's
+  #2235   the approach begun 10 s: let go for 10 s           0.3s keys lever free   down and stopped on the runway, but 5.7 m off the centreline; ended at 7696 s, rollout 0.0 km up 0 m/s 2.1 km out; following began 0.10 km, 13.5 m/s, 6 deg off the crew's
+  #2237   the approach begun 10 s: let go for 10 s           1.0s keys lever free   down and stopped on the runway, but 7.2 m off the centreline; ended at 7707 s, rollout 0.0 km up 0 m/s 3.1 km out; following began 0.10 km, 13.5 m/s, 6 deg off the crew's
+  #2258   the approach begun 10 s: let go for 30 s           1.0s stick lever free  down and stopped on the runway, but 3.7 m off the centreline; ended at 7700 s, rollout 0.0 km up 0 m/s 2.6 km out; following began 0.30 km, 10.0 m/s, 5 deg off the crew's
+  #2259   the approach begun 10 s: let go for 30 s           0.3s keys lever free   down and stopped on the runway, but 11.8 m off the centreline; ended at 7696 s, rollout 0.0 km up 0 m/s 2.1 km out; following began 0.30 km, 10.0 m/s, 5 deg off the crew's
+  #2270   the approach begun 10 s: let go for 30 s           1.0s stick lever calm  down, not on the runway; ended at 7700 s, rollout 0.0 km up 0 m/s 2.6 km out; following began 0.30 km, 10.1 m/s, 5 deg off the crew's
+  #2273   the approach begun 10 s: let go for 30 s           1.0s keys lever calm   down, not on the runway; ended at 7701 s, rollout 0.0 km up 0 m/s 2.7 km out; following began 0.30 km, 10.1 m/s, 5 deg off the crew's
+  #2280   the approach begun 10 s: let go for 90 s           0.3s stick lever free  down, not on the runway; ended at 7750 s, rollout 0.0 km up 0 m/s 4.5 km out; following began 2.67 km, 58.5 m/s, 27 deg off the crew's
+  #2283   the approach begun 10 s: let go for 90 s           0.3s keys lever free   down, not on the runway; ended at 7751 s, rollout 0.0 km up 0 m/s 4.7 km out; following began 2.67 km, 58.5 m/s, 27 deg off the crew's
+  #2292   the approach begun 10 s: let go for 90 s           0.3s stick lever calm  down, not on the runway; ended at 7753 s, rollout 0.0 km up 0 m/s 4.9 km out; following began 2.70 km, 59.0 m/s, 28 deg off the crew's
+  #2295   the approach begun 10 s: let go for 90 s           0.3s keys lever calm   down, not on the runway; ended at 7746 s, rollout 0.0 km up 0 m/s 4.4 km out; following began 2.70 km, 59.0 m/s, 28 deg off the crew's
+  #2306   the approach begun 10 s: held for 10 s             1.0s stick lever free  down and stopped on the runway, but sinking 5.3 m/s; ended at 7704 s, rollout 0.0 km up 0 m/s 2.8 km out; following began 0.10 km, 13.5 m/s, 6 deg off the crew's
+  #2307   the approach begun 10 s: held for 10 s             0.3s keys lever free   down and stopped on the runway, but 5.7 m off the centreline; ended at 7696 s, rollout 0.0 km up 0 m/s 2.1 km out; following began 0.10 km, 13.5 m/s, 6 deg off the crew's
+  #2309   the approach begun 10 s: held for 10 s             1.0s keys lever free   down and stopped on the runway, but 7.2 m off the centreline; ended at 7707 s, rollout 0.0 km up 0 m/s 3.1 km out; following began 0.10 km, 13.5 m/s, 6 deg off the crew's
+  #2330   the approach begun 10 s: held for 30 s             1.0s stick lever free  down and stopped on the runway, but 3.7 m off the centreline; ended at 7700 s, rollout 0.0 km up 0 m/s 2.6 km out; following began 0.30 km, 10.0 m/s, 5 deg off the crew's
+  #2331   the approach begun 10 s: held for 30 s             0.3s keys lever free   down and stopped on the runway, but 11.8 m off the centreline; ended at 7696 s, rollout 0.0 km up 0 m/s 2.1 km out; following began 0.30 km, 10.0 m/s, 5 deg off the crew's
+  #2342   the approach begun 10 s: held for 30 s             1.0s stick lever calm  down, not on the runway; ended at 7700 s, rollout 0.0 km up 0 m/s 2.6 km out; following began 0.30 km, 10.1 m/s, 5 deg off the crew's
+  #2345   the approach begun 10 s: held for 30 s             1.0s keys lever calm   down, not on the runway; ended at 7701 s, rollout 0.0 km up 0 m/s 2.7 km out; following began 0.30 km, 10.1 m/s, 5 deg off the crew's
+  #2352   the approach begun 10 s: held for 90 s             0.3s stick lever free  down, not on the runway; ended at 7750 s, rollout 0.0 km up 0 m/s 4.5 km out; following began 2.67 km, 58.5 m/s, 27 deg off the crew's
+  #2355   the approach begun 10 s: held for 90 s             0.3s keys lever free   down, not on the runway; ended at 7751 s, rollout 0.0 km up 0 m/s 4.7 km out; following began 2.67 km, 58.5 m/s, 27 deg off the crew's
+  #2364   the approach begun 10 s: held for 90 s             0.3s stick lever calm  down, not on the runway; ended at 7753 s, rollout 0.0 km up 0 m/s 4.9 km out; following began 2.70 km, 59.0 m/s, 28 deg off the crew's
+  #2367   the approach begun 10 s: held for 90 s             0.3s keys lever calm   down, not on the runway; ended at 7746 s, rollout 0.0 km up 0 m/s 4.4 km out; following began 2.70 km, 59.0 m/s, 28 deg off the crew's
+  #2376   the approach begun 10 s: child for 10 s            0.3s stick lever free  down and stopped on the runway, but 8.98 g; 24.2 kPa; ended at 7682 s, rollout 0.0 km up 0 m/s 2.2 km out; following began 0.53 km, 113.5 m/s, 84 deg off the crew's
+  #2378   the approach begun 10 s: child for 10 s            1.0s stick lever free  down, not on the runway; ended at 7699 s, rollout 0.0 km up 0 m/s 2.2 km out; following began 0.30 km, 84.2 m/s, 51 deg off the crew's
+  #2379   the approach begun 10 s: child for 10 s            0.3s keys lever free   down and stopped on the runway, but sinking 5.2 m/s; 7.81 g; ended at 7699 s, rollout 0.0 km up 0 m/s 2.2 km out; following began 0.21 km, 51.1 m/s, 28 deg off the crew's
+  #2391   the approach begun 10 s: child for 10 s            0.3s keys lever calm   down, not on the runway; ended at 7696 s, rollout 0.0 km up 0 m/s 2.2 km out; following began 0.30 km, 64.7 m/s, 33 deg off the crew's
+  #2400   the approach begun 10 s: child for 30 s            0.3s stick lever free  down, not on the runway; ended at 7722 s, rollout 0.0 km up 0 m/s 10.1 km out; following began 2.46 km, 231.5 m/s, 172 deg off the crew's
+  #2402   the approach begun 10 s: child for 30 s            1.0s stick lever free  down, not on the runway; ended at 7841 s, rollout 0.0 km up 0 m/s 19.1 km out; following began 2.92 km, 196.0 m/s, 138 deg off the crew's
+  #2403   the approach begun 10 s: child for 30 s            0.3s keys lever free   never down; ended at 8597 s, approach 0.6 km up 126 m/s 28.2 km out; following began 4.93 km, 309.7 m/s, 171 deg off the crew's
+  #2412   the approach begun 10 s: child for 30 s            0.3s stick lever calm  down, not on the runway; ended at 7763 s, rollout 0.0 km up 0 m/s 14.0 km out; following began 2.82 km, 163.3 m/s, 28 deg off the crew's
+  #2415   the approach begun 10 s: child for 30 s            0.3s keys lever calm   down, not on the runway; ended at 7731 s, rollout 0.0 km up 0 m/s 8.8 km out; following began 4.67 km, 294.3 m/s, 83 deg off the crew's
+  #2424   the approach begun 10 s: child for 90 s            0.3s stick lever free  down, not on the runway; ended at 7724 s, rollout 0.0 km up 0 m/s 13.0 km out; following began 12.84 km, 141.1 m/s, 93 deg off the crew's
+  #2436   the approach begun 10 s: child for 90 s            0.3s stick lever calm  down, not on the runway; ended at 7862 s, rollout 0.0 km up 0 m/s 18.9 km out; following began 7.47 km, 235.4 m/s, 164 deg off the crew's
+  #2438   the approach begun 10 s: child for 90 s            1.0s stick lever calm  down, not on the runway; ended at 7860 s, rollout 0.0 km up 0 m/s 16.6 km out; following began 8.23 km, 257.6 m/s, 179 deg off the crew's
+  #2439   the approach begun 10 s: child for 90 s            0.3s keys lever calm   down, not on the runway; ended at 7867 s, rollout 0.0 km up 0 m/s 11.1 km out; following began 9.32 km, 225.5 m/s, 150 deg off the crew's
+  #2450   half down the approach: let go for 10 s            1.0s stick lever free  down and stopped on the runway, but sinking 5.0 m/s; ended at 7703 s, rollout 0.0 km up 0 m/s 2.7 km out; following began 0.01 km, 1.9 m/s, 0 deg off the crew's
+  #2451   half down the approach: let go for 10 s            0.3s keys lever free   down and stopped on the runway, but sinking 6.1 m/s; ended at 7699 s, rollout 0.0 km up 0 m/s 2.4 km out; following began 0.01 km, 1.9 m/s, 0 deg off the crew's
+  #2462   half down the approach: let go for 10 s            1.0s stick lever calm  down and stopped on the runway, but sinking 5.0 m/s; ended at 7703 s, rollout 0.0 km up 0 m/s 2.7 km out; following began 0.01 km, 1.9 m/s, 0 deg off the crew's
+  #2463   half down the approach: let go for 10 s            0.3s keys lever calm   down and stopped on the runway, but sinking 6.1 m/s; ended at 7699 s, rollout 0.0 km up 0 m/s 2.4 km out; following began 0.01 km, 1.9 m/s, 0 deg off the crew's
+  #2475   half down the approach: let go for 30 s            0.3s keys lever free   down and stopped on the runway, but sinking 5.6 m/s; ended at 7698 s, rollout 0.0 km up 0 m/s 2.4 km out; following began 0.08 km, 5.1 m/s, 0 deg off the crew's
+  #2487   half down the approach: let go for 30 s            0.3s keys lever calm   down and stopped on the runway, but sinking 5.6 m/s; ended at 7698 s, rollout 0.0 km up 0 m/s 2.4 km out; following began 0.08 km, 5.1 m/s, 0 deg off the crew's
+  #2496   half down the approach: let go for 90 s            0.3s stick lever free  down, not on the runway; ended at 7731 s, rollout 0.0 km up 0 m/s 6.6 km out; following began 2.47 km, 123.8 m/s, 0 deg off the crew's
+  #2498   half down the approach: let go for 90 s            1.0s stick lever free  down, not on the runway; ended at 7731 s, rollout 0.0 km up 0 m/s 6.6 km out; following began 2.47 km, 123.8 m/s, 0 deg off the crew's
+  #2499   half down the approach: let go for 90 s            0.3s keys lever free   down, not on the runway; ended at 7731 s, rollout 0.0 km up 0 m/s 6.6 km out; following began 2.47 km, 123.8 m/s, 0 deg off the crew's
+  #2501   half down the approach: let go for 90 s            1.0s keys lever free   down, not on the runway; ended at 7731 s, rollout 0.0 km up 0 m/s 6.6 km out; following began 2.47 km, 123.8 m/s, 0 deg off the crew's
+  #2508   half down the approach: let go for 90 s            0.3s stick lever calm  down, not on the runway; ended at 7731 s, rollout 0.0 km up 0 m/s 6.6 km out; following began 2.47 km, 123.8 m/s, 0 deg off the crew's
+  #2510   half down the approach: let go for 90 s            1.0s stick lever calm  down, not on the runway; ended at 7731 s, rollout 0.0 km up 0 m/s 6.6 km out; following began 2.47 km, 123.8 m/s, 0 deg off the crew's
+  #2511   half down the approach: let go for 90 s            0.3s keys lever calm   down, not on the runway; ended at 7731 s, rollout 0.0 km up 0 m/s 6.6 km out; following began 2.47 km, 123.8 m/s, 0 deg off the crew's
+  #2513   half down the approach: let go for 90 s            1.0s keys lever calm   down, not on the runway; ended at 7731 s, rollout 0.0 km up 0 m/s 6.6 km out; following began 2.47 km, 123.8 m/s, 0 deg off the crew's
+  #2522   half down the approach: held for 10 s              1.0s stick lever free  down and stopped on the runway, but sinking 5.0 m/s; ended at 7703 s, rollout 0.0 km up 0 m/s 2.7 km out; following began 0.01 km, 1.9 m/s, 0 deg off the crew's
+  #2523   half down the approach: held for 10 s              0.3s keys lever free   down and stopped on the runway, but sinking 6.1 m/s; ended at 7699 s, rollout 0.0 km up 0 m/s 2.4 km out; following began 0.01 km, 1.9 m/s, 0 deg off the crew's
+  #2534   half down the approach: held for 10 s              1.0s stick lever calm  down and stopped on the runway, but sinking 5.0 m/s; ended at 7703 s, rollout 0.0 km up 0 m/s 2.7 km out; following began 0.01 km, 1.9 m/s, 0 deg off the crew's
+  #2535   half down the approach: held for 10 s              0.3s keys lever calm   down and stopped on the runway, but sinking 6.1 m/s; ended at 7699 s, rollout 0.0 km up 0 m/s 2.4 km out; following began 0.01 km, 1.9 m/s, 0 deg off the crew's
+  #2547   half down the approach: held for 30 s              0.3s keys lever free   down and stopped on the runway, but sinking 5.6 m/s; ended at 7698 s, rollout 0.0 km up 0 m/s 2.4 km out; following began 0.08 km, 5.1 m/s, 0 deg off the crew's
+  #2559   half down the approach: held for 30 s              0.3s keys lever calm   down and stopped on the runway, but sinking 5.6 m/s; ended at 7698 s, rollout 0.0 km up 0 m/s 2.4 km out; following began 0.08 km, 5.1 m/s, 0 deg off the crew's
+  #2568   half down the approach: held for 90 s              0.3s stick lever free  down, not on the runway; ended at 7731 s, rollout 0.0 km up 0 m/s 6.6 km out; following began 2.47 km, 123.8 m/s, 0 deg off the crew's
+  #2570   half down the approach: held for 90 s              1.0s stick lever free  down, not on the runway; ended at 7731 s, rollout 0.0 km up 0 m/s 6.6 km out; following began 2.47 km, 123.8 m/s, 0 deg off the crew's
+  #2571   half down the approach: held for 90 s              0.3s keys lever free   down, not on the runway; ended at 7731 s, rollout 0.0 km up 0 m/s 6.6 km out; following began 2.47 km, 123.8 m/s, 0 deg off the crew's
+  #2573   half down the approach: held for 90 s              1.0s keys lever free   down, not on the runway; ended at 7731 s, rollout 0.0 km up 0 m/s 6.6 km out; following began 2.47 km, 123.8 m/s, 0 deg off the crew's
+  #2580   half down the approach: held for 90 s              0.3s stick lever calm  down, not on the runway; ended at 7731 s, rollout 0.0 km up 0 m/s 6.6 km out; following began 2.47 km, 123.8 m/s, 0 deg off the crew's
+  #2582   half down the approach: held for 90 s              1.0s stick lever calm  down, not on the runway; ended at 7731 s, rollout 0.0 km up 0 m/s 6.6 km out; following began 2.47 km, 123.8 m/s, 0 deg off the crew's
+  #2583   half down the approach: held for 90 s              0.3s keys lever calm   down, not on the runway; ended at 7731 s, rollout 0.0 km up 0 m/s 6.6 km out; following began 2.47 km, 123.8 m/s, 0 deg off the crew's
+  #2585   half down the approach: held for 90 s              1.0s keys lever calm   down, not on the runway; ended at 7731 s, rollout 0.0 km up 0 m/s 6.6 km out; following began 2.47 km, 123.8 m/s, 0 deg off the crew's
+  #2595   half down the approach: child for 10 s             0.3s keys lever free   down and stopped on the runway, but sinking 5.9 m/s; ended at 7699 s, rollout 0.0 km up 0 m/s 2.4 km out; following began 0.05 km, 7.9 m/s, 14 deg off the crew's
+  #2604   half down the approach: child for 10 s             0.3s stick lever calm  down, not on the runway; ended at 7663 s, rollout 0.0 km up 0 m/s 2.0 km out; following began 0.20 km, 54.3 m/s, 41 deg off the crew's
+  #2607   half down the approach: child for 10 s             0.3s keys lever calm   down, not on the runway; ended at 7717 s, rollout 0.0 km up 0 m/s 3.1 km out; following began 0.29 km, 73.3 m/s, 63 deg off the crew's
+  #2616   half down the approach: child for 30 s             0.3s stick lever free  down, not on the runway; ended at 7760 s, rollout 0.0 km up 0 m/s 10.8 km out; following began 2.05 km, 66.4 m/s, 137 deg off the crew's
+  #2618   half down the approach: child for 30 s             1.0s stick lever free  down, not on the runway; ended at 7726 s, rollout 0.0 km up 0 m/s 6.7 km out; following began 1.99 km, 68.6 m/s, 179 deg off the crew's
+  #2621   half down the approach: child for 30 s             1.0s keys lever free   down, not on the runway; ended at 7754 s, rollout 0.0 km up 0 m/s 8.2 km out; following began 1.90 km, 78.0 m/s, 160 deg off the crew's
+  #2628   half down the approach: child for 30 s             0.3s stick lever calm  down, not on the runway; ended at 7815 s, rollout 0.0 km up 0 m/s 19.7 km out; following began 2.77 km, 117.7 m/s, 74 deg off the crew's
+  #2630   half down the approach: child for 30 s             1.0s stick lever calm  down, not on the runway; ended at 7780 s, rollout 0.0 km up 0 m/s 7.3 km out; following began 1.99 km, 176.7 m/s, 70 deg off the crew's
+  #2631   half down the approach: child for 30 s             0.3s keys lever calm   down, not on the runway; ended at 7825 s, rollout 0.0 km up 0 m/s 13.2 km out; following began 2.07 km, 159.5 m/s, 103 deg off the crew's
+  #2633   half down the approach: child for 30 s             1.0s keys lever calm   down, not on the runway; ended at 7753 s, rollout 0.0 km up 0 m/s 6.3 km out; following began 1.65 km, 163.3 m/s, 76 deg off the crew's
+  #2640   half down the approach: child for 90 s             0.3s stick lever free  down, not on the runway; ended at 7775 s, rollout 0.0 km up 0 m/s 16.8 km out; following began 6.38 km, 215.7 m/s, 103 deg off the crew's
+  #2642   half down the approach: child for 90 s             1.0s stick lever free  down, not on the runway; ended at 7795 s, rollout 0.0 km up 0 m/s 20.5 km out; following began 8.21 km, 194.8 m/s, 58 deg off the crew's
+  #2643   half down the approach: child for 90 s             0.3s keys lever free   down, not on the runway; ended at 7799 s, rollout 0.0 km up 0 m/s 13.5 km out; following began 11.85 km, 179.7 m/s, 110 deg off the crew's
+  #2652   half down the approach: child for 90 s             0.3s stick lever calm  down, not on the runway; ended at 7828 s, rollout 0.0 km up 0 m/s 12.0 km out; following began 6.16 km, 57.9 m/s, 68 deg off the crew's
+  #2655   half down the approach: child for 90 s             0.3s keys lever calm   down, not on the runway; ended at 7800 s, rollout 0.0 km up 0 m/s 4.3 km out; following began 7.31 km, 53.3 m/s, 103 deg off the crew's
+  #2669   20 s before the flare: let go for 10 s             1.0s keys lever free   down and stopped on the runway, but sinking 5.6 m/s; ended at 7706 s, rollout 0.0 km up 0 m/s 2.9 km out; following began 0.01 km, 0.3 m/s, 0 deg off the crew's
+  #2681   20 s before the flare: let go for 10 s             1.0s keys lever calm   down and stopped on the runway, but sinking 5.6 m/s; ended at 7706 s, rollout 0.0 km up 0 m/s 2.9 km out; following began 0.01 km, 0.3 m/s, 0 deg off the crew's
+  #2688   20 s before the flare: let go for 30 s             0.3s stick lever free  down and stopped on the runway, but sinking 5.5 m/s; ended at 7700 s, rollout 0.0 km up 0 m/s 2.6 km out; following began 0.08 km, 23.3 m/s, 0 deg off the crew's
+  #2690   20 s before the flare: let go for 30 s             1.0s stick lever free  down and stopped on the runway, but sinking 5.5 m/s; ended at 7700 s, rollout 0.0 km up 0 m/s 2.6 km out; following began 0.08 km, 23.3 m/s, 0 deg off the crew's
+  #2691   20 s before the flare: let go for 30 s             0.3s keys lever free   down and stopped on the runway, but sinking 5.5 m/s; ended at 7700 s, rollout 0.0 km up 0 m/s 2.6 km out; following began 0.08 km, 23.3 m/s, 0 deg off the crew's
+  #2693   20 s before the flare: let go for 30 s             1.0s keys lever free   down and stopped on the runway, but sinking 5.5 m/s; ended at 7700 s, rollout 0.0 km up 0 m/s 2.6 km out; following began 0.08 km, 23.3 m/s, 0 deg off the crew's
+  #2700   20 s before the flare: let go for 30 s             0.3s stick lever calm  down and stopped on the runway, but sinking 5.5 m/s; ended at 7700 s, rollout 0.0 km up 0 m/s 2.6 km out; following began 0.08 km, 23.3 m/s, 0 deg off the crew's
+  #2702   20 s before the flare: let go for 30 s             1.0s stick lever calm  down and stopped on the runway, but sinking 5.5 m/s; ended at 7700 s, rollout 0.0 km up 0 m/s 2.6 km out; following began 0.08 km, 23.3 m/s, 0 deg off the crew's
+  #2703   20 s before the flare: let go for 30 s             0.3s keys lever calm   down and stopped on the runway, but sinking 5.5 m/s; ended at 7700 s, rollout 0.0 km up 0 m/s 2.6 km out; following began 0.08 km, 23.3 m/s, 0 deg off the crew's
+  #2705   20 s before the flare: let go for 30 s             1.0s keys lever calm   down and stopped on the runway, but sinking 5.5 m/s; ended at 7700 s, rollout 0.0 km up 0 m/s 2.6 km out; following began 0.08 km, 23.3 m/s, 0 deg off the crew's
+  #2712   20 s before the flare: let go for 90 s             0.3s stick lever free  down, not on the runway; ended at 7763 s, rollout 0.0 km up 0 m/s 10.0 km out; following began 14.01 km, 122.8 m/s, 0 deg off the crew's
+  #2714   20 s before the flare: let go for 90 s             1.0s stick lever free  down, not on the runway; ended at 7763 s, rollout 0.0 km up 0 m/s 10.0 km out; following began 14.01 km, 122.8 m/s, 0 deg off the crew's
+  #2715   20 s before the flare: let go for 90 s             0.3s keys lever free   down, not on the runway; ended at 7763 s, rollout 0.0 km up 0 m/s 10.0 km out; following began 14.01 km, 122.8 m/s, 0 deg off the crew's
+  #2717   20 s before the flare: let go for 90 s             1.0s keys lever free   down, not on the runway; ended at 7763 s, rollout 0.0 km up 0 m/s 10.0 km out; following began 14.01 km, 122.8 m/s, 0 deg off the crew's
+  #2724   20 s before the flare: let go for 90 s             0.3s stick lever calm  down, not on the runway; ended at 7763 s, rollout 0.0 km up 0 m/s 10.0 km out; following began 14.01 km, 122.8 m/s, 0 deg off the crew's
+  #2726   20 s before the flare: let go for 90 s             1.0s stick lever calm  down, not on the runway; ended at 7763 s, rollout 0.0 km up 0 m/s 10.0 km out; following began 14.01 km, 122.8 m/s, 0 deg off the crew's
+  #2727   20 s before the flare: let go for 90 s             0.3s keys lever calm   down, not on the runway; ended at 7763 s, rollout 0.0 km up 0 m/s 10.0 km out; following began 14.01 km, 122.8 m/s, 0 deg off the crew's
+  #2729   20 s before the flare: let go for 90 s             1.0s keys lever calm   down, not on the runway; ended at 7763 s, rollout 0.0 km up 0 m/s 10.0 km out; following began 14.01 km, 122.8 m/s, 0 deg off the crew's
+  #2741   20 s before the flare: held for 10 s               1.0s keys lever free   down and stopped on the runway, but sinking 5.6 m/s; ended at 7706 s, rollout 0.0 km up 0 m/s 2.9 km out; following began 0.01 km, 0.3 m/s, 0 deg off the crew's
+  #2753   20 s before the flare: held for 10 s               1.0s keys lever calm   down and stopped on the runway, but sinking 5.6 m/s; ended at 7706 s, rollout 0.0 km up 0 m/s 2.9 km out; following began 0.01 km, 0.3 m/s, 0 deg off the crew's
+  #2760   20 s before the flare: held for 30 s               0.3s stick lever free  down and stopped on the runway, but sinking 5.5 m/s; ended at 7700 s, rollout 0.0 km up 0 m/s 2.6 km out; following began 0.08 km, 23.3 m/s, 0 deg off the crew's
+  #2762   20 s before the flare: held for 30 s               1.0s stick lever free  down and stopped on the runway, but sinking 5.5 m/s; ended at 7700 s, rollout 0.0 km up 0 m/s 2.6 km out; following began 0.08 km, 23.3 m/s, 0 deg off the crew's
+  #2763   20 s before the flare: held for 30 s               0.3s keys lever free   down and stopped on the runway, but sinking 5.5 m/s; ended at 7700 s, rollout 0.0 km up 0 m/s 2.6 km out; following began 0.08 km, 23.3 m/s, 0 deg off the crew's
+  #2765   20 s before the flare: held for 30 s               1.0s keys lever free   down and stopped on the runway, but sinking 5.5 m/s; ended at 7700 s, rollout 0.0 km up 0 m/s 2.6 km out; following began 0.08 km, 23.3 m/s, 0 deg off the crew's
+  #2772   20 s before the flare: held for 30 s               0.3s stick lever calm  down and stopped on the runway, but sinking 5.5 m/s; ended at 7700 s, rollout 0.0 km up 0 m/s 2.6 km out; following began 0.08 km, 23.3 m/s, 0 deg off the crew's
+  #2774   20 s before the flare: held for 30 s               1.0s stick lever calm  down and stopped on the runway, but sinking 5.5 m/s; ended at 7700 s, rollout 0.0 km up 0 m/s 2.6 km out; following began 0.08 km, 23.3 m/s, 0 deg off the crew's
+  #2775   20 s before the flare: held for 30 s               0.3s keys lever calm   down and stopped on the runway, but sinking 5.5 m/s; ended at 7700 s, rollout 0.0 km up 0 m/s 2.6 km out; following began 0.08 km, 23.3 m/s, 0 deg off the crew's
+  #2777   20 s before the flare: held for 30 s               1.0s keys lever calm   down and stopped on the runway, but sinking 5.5 m/s; ended at 7700 s, rollout 0.0 km up 0 m/s 2.6 km out; following began 0.08 km, 23.3 m/s, 0 deg off the crew's
+  #2784   20 s before the flare: held for 90 s               0.3s stick lever free  down, not on the runway; ended at 7763 s, rollout 0.0 km up 0 m/s 10.0 km out; following began 14.01 km, 122.8 m/s, 0 deg off the crew's
+  #2786   20 s before the flare: held for 90 s               1.0s stick lever free  down, not on the runway; ended at 7763 s, rollout 0.0 km up 0 m/s 10.0 km out; following began 14.01 km, 122.8 m/s, 0 deg off the crew's
+  #2787   20 s before the flare: held for 90 s               0.3s keys lever free   down, not on the runway; ended at 7763 s, rollout 0.0 km up 0 m/s 10.0 km out; following began 14.01 km, 122.8 m/s, 0 deg off the crew's
+  #2789   20 s before the flare: held for 90 s               1.0s keys lever free   down, not on the runway; ended at 7763 s, rollout 0.0 km up 0 m/s 10.0 km out; following began 14.01 km, 122.8 m/s, 0 deg off the crew's
+  #2796   20 s before the flare: held for 90 s               0.3s stick lever calm  down, not on the runway; ended at 7763 s, rollout 0.0 km up 0 m/s 10.0 km out; following began 14.01 km, 122.8 m/s, 0 deg off the crew's
+  #2798   20 s before the flare: held for 90 s               1.0s stick lever calm  down, not on the runway; ended at 7763 s, rollout 0.0 km up 0 m/s 10.0 km out; following began 14.01 km, 122.8 m/s, 0 deg off the crew's
+  #2799   20 s before the flare: held for 90 s               0.3s keys lever calm   down, not on the runway; ended at 7763 s, rollout 0.0 km up 0 m/s 10.0 km out; following began 14.01 km, 122.8 m/s, 0 deg off the crew's
+  #2801   20 s before the flare: held for 90 s               1.0s keys lever calm   down, not on the runway; ended at 7763 s, rollout 0.0 km up 0 m/s 10.0 km out; following began 14.01 km, 122.8 m/s, 0 deg off the crew's
+  #2808   20 s before the flare: child for 10 s              0.3s stick lever free  down, not on the runway; ended at 7749 s, rollout 0.0 km up 0 m/s 6.8 km out; following began 0.55 km, 104.6 m/s, 124 deg off the crew's
+  #2810   20 s before the flare: child for 10 s              1.0s stick lever free  down, not on the runway; ended at 7710 s, rollout 0.0 km up 0 m/s 3.8 km out; following began 0.25 km, 51.8 m/s, 20 deg off the crew's
+  #2811   20 s before the flare: child for 10 s              0.3s keys lever free   down, not on the runway; ended at 7737 s, rollout 0.0 km up 0 m/s 7.1 km out; following began 0.22 km, 52.0 m/s, 14 deg off the crew's
+  #2820   20 s before the flare: child for 10 s              0.3s stick lever calm  down, not on the runway; ended at 7709 s, rollout 0.0 km up 0 m/s 3.4 km out; following began 0.49 km, 93.5 m/s, 70 deg off the crew's
+  #2822   20 s before the flare: child for 10 s              1.0s stick lever calm  down, not on the runway; ended at 7710 s, rollout 0.0 km up 0 m/s 4.0 km out; following began 0.44 km, 90.9 m/s, 61 deg off the crew's
+  #2823   20 s before the flare: child for 10 s              0.3s keys lever calm   down, not on the runway; ended at 7873 s, rollout 0.0 km up 0 m/s 21.1 km out; following began 0.29 km, 65.4 m/s, 23 deg off the crew's
+  #2832   20 s before the flare: child for 30 s              0.3s stick lever free  down, not on the runway; ended at 7818 s, rollout 0.0 km up 0 m/s 14.6 km out; following began 0.13 km, 69.2 m/s, 25 deg off the crew's
+  #2834   20 s before the flare: child for 30 s              1.0s stick lever free  down, not on the runway; ended at 7745 s, rollout 0.0 km up 0 m/s 7.3 km out; following began 0.71 km, 118.2 m/s, 107 deg off the crew's
+  #2835   20 s before the flare: child for 30 s              0.3s keys lever free   down, not on the runway; ended at 7855 s, rollout 0.0 km up 0 m/s 18.2 km out; following began 0.48 km, 63.9 m/s, 73 deg off the crew's
+  #2844   20 s before the flare: child for 30 s              0.3s stick lever calm  down, not on the runway; ended at 8471 s, rollout 0.0 km up 0 m/s 67.0 km out; following began 1.91 km, 90.0 m/s, 75 deg off the crew's
+  #2847   20 s before the flare: child for 30 s              0.3s keys lever calm   down, not on the runway; ended at 7768 s, rollout 0.0 km up 0 m/s 7.1 km out; following began 1.87 km, 30.8 m/s, 72 deg off the crew's
+  #2856   20 s before the flare: child for 90 s              0.3s stick lever free  down, not on the runway; ended at 8212 s, rollout 0.0 km up 0 m/s 60.1 km out; following began 13.49 km, 286.1 m/s, 18 deg off the crew's
+  #2858   20 s before the flare: child for 90 s              1.0s stick lever free  down, not on the runway; ended at 7916 s, rollout 0.0 km up 0 m/s 32.7 km out; following began 16.11 km, 306.2 m/s, 93 deg off the crew's
+  #2859   20 s before the flare: child for 90 s              0.3s keys lever free   never down; ended at 8597 s, rollout 0.0 km up 65 m/s 84.0 km out; following began 17.42 km, 202.4 m/s, 73 deg off the crew's
+  #2861   20 s before the flare: child for 90 s              1.0s keys lever free   never down; ended at 8597 s, flare 0.9 km up 123 m/s 107.6 km out; following began 4.95 km, 306.2 m/s, 104 deg off the crew's
+  #2868   20 s before the flare: child for 90 s              0.3s stick lever calm  down, not on the runway; ended at 8507 s, rollout 0.0 km up 0 m/s 36.9 km out; following began 15.95 km, 137.3 m/s, 95 deg off the crew's
+  #2870   20 s before the flare: child for 90 s              1.0s stick lever calm  never down; ended at 8597 s, rollout 0.0 km up 35 m/s 39.9 km out; following began 18.79 km, 189.2 m/s, 76 deg off the crew's
+  #2871   20 s before the flare: child for 90 s              0.3s keys lever calm   down, not on the runway; ended at 7953 s, rollout 0.0 km up 0 m/s 21.3 km out; following began 11.88 km, 233.9 m/s, 66 deg off the crew's
+  #2873   20 s before the flare: child for 90 s              1.0s keys lever calm   down, not on the runway; ended at 7951 s, rollout 0.0 km up 0 m/s 16.9 km out; following began 16.97 km, 140.0 m/s, 74 deg off the crew's
+
+THE GUARD took the craft from a person who was following (5 s and more after the following began) in 357 flights:
+  #2      taken waiting for the pass                         1.0s stick lever free  first at 8596.6 s, 341 m up, 1 times; dry
+  #14     taken waiting for the pass                         1.0s stick lever calm  first at 8397.1 s, 337 m up, 1 times; down, not on the runway
+  #38     taken the burn begun 5 s                           1.0s stick lever calm  first at 8519.5 s, 336 m up, 1 times; down, not on the runway
+  #41     taken the burn begun 5 s                           1.0s keys lever calm   first at 8032.4 s, 335 m up, 1 times; down, not on the runway
+  #53     taken the burn half done                           1.0s keys lever free   first at 7021.9 s, 23 m up, 2 times; down, not on the runway
+  #65     taken the burn half done                           1.0s keys lever calm   first at 8048.3 s, 344 m up, 1 times; down, not on the runway
+  #86     taken falling to the air                           1.0s stick lever calm  first at 8508.0 s, 337 m up, 1 times; down, not on the runway
+  #87     taken falling to the air                           0.3s keys lever calm   first at 7703.5 s, 8 m up, 3 times; LED WRONG: down, not on the runway
+  #89     taken falling to the air                           1.0s keys lever calm   first at 8516.2 s, 344 m up, 1 times; down, not on the runway
+  #101    taken the entry begun 30 s                         1.0s keys lever free   first at 7614.2 s, 25 m up, 1 times; could not follow
+  #113    taken the entry begun 30 s                         1.0s keys lever calm   first at 8500.4 s, 334 m up, 1 times; down, not on the runway
+  #122    taken a third into the entry                       1.0s stick lever free  first at 8469.4 s, 7 m up, 2 times; down and stopped on the runway, but 4.1 m off the centreline; 3.60 g
+  #125    taken a third into the entry                       1.0s keys lever free   first at 7646.8 s, 12 m up, 5 times; down, not on the runway
+  #137    taken a third into the entry                       1.0s keys lever calm   first at 7883.9 s, 11 m up, 2 times; down, not on the runway
+  #146    taken two thirds into the entry                    1.0s stick lever free  first at 6994.1 s, 213 m up, 3 times; LED WRONG: down and stopped on the runway, but sinking 5.3 m/s; 9.22 g; 51.4 kPa
+  #149    taken two thirds into the entry                    1.0s keys lever free   first at 7542.6 s, 24 m up, 4 times; down, not on the runway
+  #170    taken the terminal glide begun 20 s                1.0s stick lever free  first at 7662.7 s, 5 m up, 3 times; LED WRONG: down, not on the runway
+  #171    taken the terminal glide begun 20 s                0.3s keys lever free   first at 7589.9 s, 10 m up, 3 times; down, not on the runway
+  #185    taken the terminal glide begun 20 s                1.0s keys lever calm   first at 7642.4 s, 7 m up, 2 times; down, not on the runway
+  #194    taken half down the glide                          1.0s stick lever free  first at 7661.2 s, 5 m up, 2 times; LED WRONG: down, not on the runway
+  #195    taken half down the glide                          0.3s keys lever free   first at 7573.1 s, 8 m up, 2 times; down, not on the runway
+  #197    taken half down the glide                          1.0s keys lever free   first at 7573.4 s, 14 m up, 5 times; down, not on the runway
+  #230    taken the approach begun 10 s                      1.0s stick lever calm  first at 7659.7 s, 7 m up, 3 times; arrived
+  #233    taken the approach begun 10 s                      1.0s keys lever calm   first at 7659.0 s, 9 m up, 2 times; arrived
+  #290    waiting for the pass: let go for 10 s              1.0s stick lever free  first at 8266.1 s, 223 m up, 1 times; could not follow
+  #314    waiting for the pass: let go for 30 s              1.0s stick lever free  first at 8000.7 s, 218 m up, 1 times; could not follow
+  #317    waiting for the pass: let go for 30 s              1.0s keys lever free   first at 8573.4 s, 26 m up, 2 times; dry
+  #329    waiting for the pass: let go for 30 s              1.0s keys lever calm   first at 8100.3 s, 321 m up, 1 times; down, not on the runway
+  #338    waiting for the pass: let go for 90 s              1.0s stick lever free  first at 8220.3 s, 232 m up, 1 times; could not follow
+  #341    waiting for the pass: let go for 90 s              1.0s keys lever free   first at 7432.5 s, 23 m up, 1 times; could not follow
+  #362    waiting for the pass: held for 10 s                1.0s stick lever free  first at 8266.1 s, 223 m up, 1 times; could not follow
+  #386    waiting for the pass: held for 30 s                1.0s stick lever free  first at 8000.7 s, 218 m up, 1 times; could not follow
+  #389    waiting for the pass: held for 30 s                1.0s keys lever free   first at 8573.4 s, 26 m up, 2 times; dry
+  #401    waiting for the pass: held for 30 s                1.0s keys lever calm   first at 8100.3 s, 321 m up, 1 times; down, not on the runway
+  #410    waiting for the pass: held for 90 s                1.0s stick lever free  first at 8220.3 s, 232 m up, 1 times; could not follow
+  #413    waiting for the pass: held for 90 s                1.0s keys lever free   first at 7432.5 s, 23 m up, 1 times; could not follow
+  #449    waiting for the pass: child for 10 s               1.0s keys lever calm   first at 8294.2 s, 324 m up, 1 times; down, not on the runway
+  #456    waiting for the pass: child for 30 s               0.3s stick lever free  first at 7519.2 s, 405 m up, 20 times; LED WRONG: down, not on the runway
+  #458    waiting for the pass: child for 30 s               1.0s stick lever free  first at 5490.3 s, 32 m up, 2 times; down, not on the runway
+  #459    waiting for the pass: child for 30 s               0.3s keys lever free   first at 7057.8 s, 387 m up, 7 times; down, not on the runway
+  ... and 317 more (the lines have them)
+
+THE WORST THE CUE ASKED OF THE HAND, while it was followed: a step of 128.3 deg in pitch (#2069 at 7704.6 s), of 179.8 deg in bank (#1572 at 6080.5 s), of 1.00 in the throttle;
+in one second 128.3 deg of pitch (#2069), 179.8 deg of bank (#1572).
+
+PROPELLANT of those who arrived: 3930 kg on the mean, 3236 at the least (#1764).
+
+steps: 0.0407 ms on the mean, 65.57 at the most (#290 at 7276.7 s, the guard not watching), natively, the director's shadow and the guard in every one

@@ -1,0 +1,2811 @@
+diff --git a/INVARIANTS.md b/INVARIANTS.md
+index 8534316c..6f0468f0 100644
+--- a/INVARIANTS.md
++++ b/INVARIANTS.md
+@@ -94,6 +94,11 @@ second figure is given.
+ | S2 | **It lies still everywhere else, and changes no other flight.** Outside the Gulf the height is nought, and a crew's flight to orbit is the one it was, to the bit. | It is asked for only within 450 km of the platform's place, and is nought at the beach, past Louisiana's coast and Mexico's; on a host's own Earth there is none. | `sea.still_everywhere_else`; `orbit_run 10 760` ends with 7b2cae00 |
+ | S3 | **It is solid, and with the guard on nobody flies the craft into it**, begun with a way out: not with the stick, the lever, the wheels, thrust vectoring or all of them thrown about. Flown low over it on purpose, a craft is the pilot's. | `seaTakes` holds the craft's outline to the water at each point's own place after each step, and lets no wheel stand on it. The guard keeps 3 m over a level of 2.5 m, together more than any crest, and lands on none of it. | `sea.a_craft_in_it_is_a_wreck`, `thrown_about_over_it` (160), `held_down_at_it` (16), `low_over_it_is_the_pilots`. Shown able to fail: the level at nought; the wheels borne; a landing let be made on it. |
+ | S4 | **What is drawn is what is solid**, to a hand's breadth within reach of the craft. | The page and its shader sum the same waves from the core's own numbers; each wave's phase under the eye is worked out in doubles; a wave the mesh cannot carry is left out of it only where its corners stand far apart. | `web/test/sea.test.mjs` (the page's sum, the mesh between its corners in four tiers from four heights, the shader itself read back) |
++| ST1 | **The storm's air is a function of place and time.** The wind, the lift, the gusts, the rain and the cloud of the Gulf's storm are the same at the same place and time of the flight whatever was flown before, and the same natively and as WebAssembly to two millionths of a metre a second. | `core/storm.cpp` keeps nothing but which storm it is (`StormState`: there or not, seed, where its middle was at nought, its motion); what it makes from the seed is a cache. | `storm.the_same_everywhere_it_is_built` (five places written down), `its_gusts`, `its_replays`, `it_moves`. Shown able to fail: a phase not drawn from the seed; the middle standing still. |
++| ST2 | **It is a hurricane by the numbers it is said to stand on** (`handoff/STORM.md`): the wind against the distance is Willoughby, Darling and Rahn's, most 60 m/s some 25 km out at 3 km up and as the distance to the power 1.1 inside; a fifth more 500 m up and a tenth less at the sea; turned inward by 22 degrees at the sea; the wall lifts 5 m/s round its ring with cores to 20 on a tenth of it, and the air sinks beside it; three bands of rain cross the circles at 17 degrees; within 6 km of the middle it is calm. | Each is a term of `field()`. | `storm.the_wind_against_the_distance`, `the_eye_is_calm`, `by_height`, `inward_at_the_sea`, `the_wall_lifts`, `bands_of_rain`. Shown able to fail: twenty-two breakages of `storm.cpp`, each caught. |
++| ST3 | **It ends, and changes no flight that is not in it.** From 260 km from its middle there is nothing of it; the platform, 300 km off, keeps its own air; the crew's flight and a flight over the platform are the same to the bit with the storm and with none; on a host's own Earth there is none. | `stormNear` asks by latitude first and works nothing out further off; `airMoves` is what the air's push asks (`orbit_core.cpp`, `return.cpp`). | `storm.it_ends`, `far_from_it_no_flight_is_changed`, `not_on_a_hosts_earth`, `refused_and_taken_away`; `orbit_run 10 760` ends with 7b2cae00 and `orbit_fingerprint` is what it was. |
++| ST4 | **A craft in it is carried and shaken as the numbers say, and comes through.** Let alone from its start point it goes over the sea where its own way through the air and the wind there take it, to 6 % of the wind; and on through the wall into the eye, whole. | The storm's air comes off the craft's velocity where the wind's does, at each stage of a step. | `storm.carried_and_shaken`, `the_start_point` |
++| ST5 | **What is drawn of it is where the core has it**, and nobody waits for it. The page's shape is the core's own numbers (`oc_storm_shape_out`) and its sums; the wall stands across the eye and the sky over the eye is clear; in the bands the sky is hidden; at the runway nothing of it is drawn. Its lightning is the seed's and the clock's. | `storm-level.js` (no three.js) has the shape, `storm-cloud.js` the same in GLSL. | `web/test/storm.test.mjs` (nine). Shown able to fail: a number of the page's shape; a flash's length and place; its passes not named to the warmer as drawn to the screen (at low, red: two of them waited 244 and 228 ms). |
+ | S5 | **The great wave is a solitary wave until the ground rises,** of the third order in shape and pace; it comes to the platform when it was told to; it is a function of place, time and the moment it was let go, and nothing else. A new flight has none, and until one is let go nothing of it is in any hash. | `greatAt` is the third-order profile, `Run` its pace; on the slope a table of stages, integrated once. `sea_state.h` holds when it was let go and when it is due. | `sea.the_great_wave_goes_as_one_does`, `it_comes_when_it_is_told_to`, `it_breaks_on_the_shore`, `the_other_waves_ride_on_it`, `the_wave_replays` (3 of 3 fields in the hash) |
+ | S6 | **Nobody flies the craft into the great wave with the guard on,** begun with a way out: not at it, nor from behind, along it, before it, nor all but still in its way. | The guard has it as a hill that will be where it will be when the craft comes there, as wide as the craft on either side, over the level it keeps off the sea; and it asks what will be under the craft and when, twelve seconds on, for the wave comes whether the craft goes or stands. | `sea.nor_into_the_great_wave` (120), `thrown_about_by_it` (80) |
+ | S7 | **The platform is solid where it is drawn and nowhere else, and its deck is ground.** A craft stands on it as on a runway, and one flown into a box of it is a wreck; with the guard on it is not; when the great wave has been over it there is no deck. | Its boxes are a town of the skyline's with ways of its own; `hillAt` has the deck for whoever is over it. | `rig.*` (8); `web/test/sea.test.mjs`: of what is drawn above the water under 3 % of the corners stand half a metre out of a box, rails and pipes, and every box is filled |
+@@ -976,6 +981,16 @@ From the Gulf (S1 to S4), 2026-12-24:
+ - **GS1.** Open. The waves know nothing of the shore: they die away before it, and neither turn nor steepen nor break as the ground rises under them.
+ - **GS2.** Open. The craft does not feel the water, short of a wreck: the dish under its jets, the spray and the walls behind it are drawn, and push it nowhere; no wheel is dragged through a crest.
+ - **GS8.** Open. At low the sea's frame takes 2.4 times the runway's (in software), which is very cheap there; nothing of the page over the sea has been timed on a real card.
++
++From the storm (ST1 to ST5), 2026-12-25:
++
++- **GT1.** Open. The solid sea knows nothing of the storm: under it the waves are the Gulf's own, and the storm's sea (ten metres and more in truth) is not there, drawn or solid.
++- **GT2.** Open. The storm's wind ends 260 km from its middle, which is not nature's: so that the platform, 300 km off, keeps still air.
++- **GT3.** Open. The shader's shape is held to the core's by the page's own sums and by where its cloud hides the sky, not sum for sum.
++- **GT4.** Open. The sea's own Sun-glint and the globe's own cloud are not shaded by the storm: under the wall the water still shines.
++- **GT5.** Open. In software the storm's pass adds about a third to the frame in its bands at medium and a half at low (`handoff/STORM.md` has the table); nothing of it has been timed on a real card.
++- **GT6.** Open. The storm's card is off the start points' menu, whose twelve keys are taken: `?scene=storm`.
++- **GT7.** Open. The page's wind readouts (`oc_wind_out`) know only a set wind; the storm's are `oc_storm_out`. The air's density and the altimeter know nothing of its low pressure.
+ - **GS10.** Open. The guard has the ship where it is when the look begins, not where the waves will have it: within the look's ten seconds it heaves two metres, which the guard's margin covers, but on the great wave it rises a hundred, and there only the wave itself is seen coming.
+ - **GS9.** Open. The foam and the spray are drawn on the card alone: a drop is not solid, nor is a wall of them; and clouds are not seen in the water.
+ - **GS3.** Open. The craft's push from the air knows nothing of the sea's wind, which is told only by the waves: with `oc_wind` off the air over them is still.
+diff --git a/README.md b/README.md
+index 705758ce..02d83130 100644
+--- a/README.md
++++ b/README.md
+@@ -1500,6 +1500,27 @@ From the tests (`test/test_sea.cpp`, 17; `test/test_rig.cpp`, 13; `web/test/sea.
+ **What it costs.** Over it the core's step takes what it takes over land, with the guard or without (13 and 15 µs on the mean, thrown about, on this machine). The page's frame, drawn in software at 960 by 540, takes 1.26 times the runway's at medium, and 1.10 once the globe is no longer
+ painted beneath the water (`sea.skySeen` says where it shows; whoever draws the far scene has yet to ask). At low it takes 2.4 times the runway's, which is very cheap there. It has not been measured on a real graphics card.
+ 
++### The storm
++
++In the Gulf, 300 km out to sea from the platform, there is a hurricane (`core/storm.cpp`, `orbit_storm.h`; `?scene=storm`; `handoff/STORM.md` says what a hurricane is and whose
++numbers these are). It is a place, as the platform is: always there, the same in every flight, moving along the coast at 5 m/s.
++
++**Its air is a function of the place and the flight's time and of nothing else.** Round the middle the wind follows Willoughby, Darling and Rahn's profile: nearly as a wheel turns
++inside the wall, 60 m/s at its most 24 km out (3 km up; 72 m/s 500 m up, 54 at the sea), then falling slowly: 42 m/s at 60 km, 33 at 100. The eye is clear to 18 km at the sea and
++wider higher up, for the wall leans outward; within 6 km of the middle it is calm. In the wall the air rises at 5 m/s round the ring and at up to 20 in cores that are carried round
++with the wind, and sinks beside it. Three bands of rain spiral in. Gusts are a sum of seeded waves, a share of the wind there: about a metre a second between the bands, five or six
++in the wall. What is chosen and not nature's: it ends 260 km from its middle, so that the platform keeps its own air; and between the wall and the first band there is a moat of clear air.
++
++The craft's air data come off that air wherever the wind's did, so a craft is carried by it and shaken in it. Let alone from the start point (60 km out, 3,000 m up, 250 m/s) it
++is carried 2.5 km aside in the first minute, goes through the wall between 0.2 and 1.9 g, and comes out into the eye. The guard's test programs were flown in it: nothing wrecked with
++propellant in the tank, and no steady hand taken.
++
++**Seen** (`web/src/storm.js`, `storm-cloud.js`, `storm-rain.js`): every pixel's ray is walked through the storm's cloud where the core's own numbers put it: the wall, the bands, a
++grey deck between them, the canopy over it all, scraps on the eye's floor. It is lit by the Sun through whatever cloud stands toward it, by the sky, and by lightning from within,
++whose times and places are the storm's seed's. From orbit it is a white disc with arms and a hole; in the bands grey murk with the sea coming and going and rain streaking past;
++in the wall near dark; in the eye a stadium, one side white in the Sun and the other in its own shade, blue above. The pass is drawn at a share of the picture's size (a quarter
++at low, a third at medium, more above), smoothed, and laid over the finished picture; the craft stands before it by its own depth.
++
+ ### The flight home
+ 
+ **RETURN** (R) hands the craft to the crew to fly home to KDFW 17C from wherever it is in orbit: the
+diff --git a/core/exports/storm.txt b/core/exports/storm.txt
+new file mode 100644
+index 00000000..d46303e9
+--- /dev/null
++++ b/core/exports/storm.txt
+@@ -0,0 +1,6 @@
++oc_storm
++oc_storm_out
++oc_storm_out_len
++oc_storm_shape_out
++oc_storm_shape_out_len
++oc_storm_at
+diff --git a/core/hover.cpp b/core/hover.cpp
+index 637c76f8..dbd74bfa 100644
+--- a/core/hover.cpp
++++ b/core/hover.cpp
+@@ -496,7 +496,7 @@ bool leaves(State& s, const Local& L, const Here& h, double* throttle) {
+ State copyOf(const State& s) {
+     State c = s;
+     if (c.hover.step == c.n) --c.hover.step;   // it is flown from the beginning of this step, which has already been noted as flown: or the copy would take itself for one that comes back from the guard
+-    if (c.wind.strength > 0) { c.wind.is = windAt(c.wind, c.r, timeOf(c)); c.wind.stays = 1; }
++    airStays(c);
+     return c;
+ }
+ void flies(State& c) {
+diff --git a/core/internal.h b/core/internal.h
+index eac76036..456c0ba8 100644
+--- a/core/internal.h
++++ b/core/internal.h
+@@ -150,6 +150,7 @@ struct Controls { double pitch, roll, yaw, throttle, tx, ty, tz; int gearDown; d
+ #include "return_state.h"   // oc::ReturnState: return.cpp's own
+ #include "fd_state.h"       // oc::FdState: fd.cpp's own
+ #include "wind_state.h"     // oc::WindState: wind.cpp's own
++#include "storm_state.h"    // oc::StormState: storm.cpp's own
+ #include "sea_state.h"      // oc::SeaState: sea.cpp's own
+ #include "rig_state.h"      // oc::RigState: rig.cpp's own
+ #include "ring_air_state.h" // oc::RingAirState: ring_air.cpp's own
+@@ -196,6 +197,7 @@ struct State {
+     DeckState deck;
+     FdState fd;
+     WindState wind;
++    StormState storm;
+     SeaState sea;
+     RigState rig;
+     RingAirState ringAir;
+@@ -345,6 +347,20 @@ void windWriteOut(const State& s);
+ void windHash(const State& s, unsigned& h);   // folds nothing in with the wind off, so the hash is what it was
+ extern long long windCalls;
+ 
++// storm.cpp: the storm over the Gulf (orbit_storm.h), a place of this Earth. airMoves says whether the air at r (ECI) and t
++// has a motion of its own over the turning Earth, by a set wind or by the storm; airAt is that motion, ECI: what the air's
++// push is reckoned against wherever windAt was. Far from the storm, with no wind set, airMoves costs a sine and nothing
++// is changed by a bit. airStays is for a copy flown ahead of the flight: the air goes on as it goes where the copy begins.
++bool airMoves(const State& s, V3 r, double t);
++V3 airAt(const State& s, V3 r, double t);
++void airStays(State& copy);
++bool stormNear(const StormState& st, V3 r, double t);
++V3 stormAt(const StormState& st, V3 r, double t);
++V3 stormPlace(const StormState& st, double t, double bearing, double range);   // the way from the Earth's middle, Earth-fixed and unit, to the place so far (m) from the storm's middle at t along a bearing (rad from north, clockwise)
++void stormReset(State& s);
++void stormWriteOut(const State& s);
++void stormHash(const State& s, unsigned& h);   // folds nothing in while the storm is the Gulf's own, so the hash is what it was
++
+ // ring_air.cpp: the open Ring and its air (orbit_ring_air.h). The world is part of the state, so a run replays in
+ // the world it was flown in, and is kept across oc_reset. In the roofed world nothing of this part touches a flight.
+ // ringAirAt says what air is at r (ECI) at time t: oc_ring_air's fields into air (OC_AIR_*), and the air's own
+diff --git a/core/orbit_core.cpp b/core/orbit_core.cpp
+index 18276402..29853e3d 100644
+--- a/core/orbit_core.cpp
++++ b/core/orbit_core.cpp
+@@ -275,7 +275,7 @@ Local localOf(const State& s) {
+     L.pitch = std::asin(clampd(dot(xb, L.up), -1, 1));
+     L.roll = std::atan2(-dot(yb, L.up), -dot(zb, L.up));
+     V3 vAir = s.v - cross(V3{0, 0, WE}, s.r);
+-    if (s.wind.strength > 0) vAir = vAir - windAt(s.wind, s.r, timeOf(s));   // the air's own motion (wind.cpp)
++    if (airMoves(s, s.r, timeOf(s))) vAir = vAir - airAt(s, s.r, timeOf(s));   // the air's own motion (wind.cpp, storm.cpp)
+     Air there{};
+     V3 turn{0, 0, 0};
+     L.inRing = inRingAir(s, timeOf(s), s.r, s.v, &there, &vAir, &turn) ? 1 : 0;   // the open Ring's instead, in it (ring_air.cpp)
+@@ -403,7 +403,7 @@ Deriv deriv(const State& s, double t, V3 r, V3 v, Q q, V3 w, double prop) {
+ 
+     // the air
+     V3 vAir = v - cross(V3{0, 0, WE}, r);
+-    if (s.wind.strength > 0) vAir = vAir - windAt(s.wind, r, t);   // the air's own motion at the stage (wind.cpp)
++    if (airMoves(s, r, t)) vAir = vAir - airAt(s, r, t);   // the air's own motion at the stage (wind.cpp, storm.cpp)
+     Air there{};
+     V3 turn{0, 0, 0};
+     const bool inRing = inRingAir(s, t, r, v, &there, &vAir, &turn);   // the open Ring's instead, in it (ring_air.cpp)
+@@ -874,6 +874,7 @@ void startFlight() {
+     deckReset(g);
+     fdReset(g);
+     windReset(g);   // no wind: oc_wind sets one
++    stormReset(g);  // the Gulf's own storm, where it stands
+     ringAirReset(g);
+     autolandReset(g);
+     tvReset(g);     // off: oc_tv sets it
+@@ -991,6 +992,7 @@ void writeOut() {
+     dockWriteOut(s);
+     deckWriteOut(s);
+     windWriteOut(s);
++    stormWriteOut(s);
+     ringAirWriteOut(s);
+     autolandWriteOut(s);
+     tvWriteOut(s);
+@@ -1020,6 +1022,7 @@ unsigned flightHash() {
+     dockHash(g, h);
+     deckHash(g, h);
+     windHash(g, h);   // nothing with the wind off
++    stormHash(g, h);  // nothing while the storm is the Gulf's own
+     ringAirHash(g, h);    // nothing while the Ring is roofed
+     autolandHash(g, h);   // nothing until it is asked for
+     tvHash(g, h);         // nothing with the mode off
+diff --git a/core/orbit_scene.h b/core/orbit_scene.h
+index 0eed40bd..97d9f229 100644
+--- a/core/orbit_scene.h
++++ b/core/orbit_scene.h
+@@ -24,6 +24,7 @@ enum {
+     OC_SCENE_GULF = 12,       /* low over the Gulf in late light, the platform ahead */
+     OC_SCENE_STREETS = 13,    /* low over the edge of Dallas, in line with a street between its towers */
+     OC_SCENE_FLOOR = 14,      /* in the open Ring, on the wings low over its floor, against the spin */
++    OC_SCENE_STORM = 15,      /* in the bands of the Gulf's storm (orbit_storm.h), 60 km from its middle and flying in */
+     OC_SCENE_COUNT
+ };
+ int oc_scene(int scene);   /* 1 when the craft is there; 0, and nothing changed, for a scene there is not (yet) */
+diff --git a/core/orbit_storm.h b/core/orbit_storm.h
+new file mode 100644
+index 00000000..9f19db6d
+--- /dev/null
++++ b/core/orbit_storm.h
+@@ -0,0 +1,107 @@
++// orbit_storm.h — the storm: a hurricane over the Gulf, a place of this Earth as the platform is (handoff/STORM.md says
++// what it is and whose numbers it stands on). storm.cpp makes it: the air's own motion there, east, north and up, as a
++// function of the place on the Earth and the time of the flight and of nothing else. orbit_core.cpp takes it off the
++// craft's velocity where the air's push is reckoned, with the wind oc_wind sets if one is set (wind.cpp), and nowhere
++// else; further than OC_STORM_END_M from its middle nothing of it is worked out and no flight is changed by a bit.
++//
++//   the wind round it   Willoughby, Darling and Rahn's (2006) profile: (r / Rmax)^n inside the wall, two exponential decays
++//                       outside it, a smooth blend between; Rmax leans outward with height; by height as Franklin, Black and
++//                       Valde (2003) found it from dropsondes (most 500 m up); turned inward near the sea (Zhang and Uhlhorn
++//                       2012); half the storm's own motion added.
++//   up and down         a ring of rising air in the wall with cores made from the seed, sinking air under the rain outside
++//                       it and in a sheath on the eye's side, cells in the bands (sizes after Jorgensen, Zipser and LeMone
++//                       1985 and Black, Burpee and Marks 1996).
++//   the gusts           a sum of random Fourier modes (Kraichnan 1970) with von Karman's spectrum, a share of the wind there.
++// A host's own Earth has no Gulf and no storm. MIT.
++#pragma once
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++#define OC_STORM_LAT 26.72          /* degrees: the Gulf's storm, its middle at nought of the flight's clock: 300 km from the platform along 140 true */
++#define OC_STORM_LON (-92.57)
++#define OC_STORM_COURSE_DEG 50.0    /* where it moves to, true: along the coast, never nearer the platform */
++#define OC_STORM_SPEED_MS 5.0
++#define OC_STORM_SEED 5u
++#define OC_STORM_RMAX_M 24000.0     /* the radius of the strongest wind, 3 km up */
++#define OC_STORM_VMAX_MS 60.0       /* that wind, 3 km up, before the storm's own motion */
++#define OC_STORM_FULL_M 200000.0    /* whole to here from the middle */
++#define OC_STORM_END_M 260000.0     /* and nothing of it from here */
++#define OC_STORM_TOP_M 17000.0      /* nor over this */
++
++/* indices into oc_storm_out(): the storm where the craft is */
++enum {
++    OC_STORM_ON = 0,       /* 1 while there is a storm on this Earth */
++    OC_STORM_NEAR,         /* 1 within OC_STORM_END_M of its middle: what follows is nought otherwise, but the four after this */
++    OC_STORM_DIST,         /* m over the sea from its middle to the craft */
++    OC_STORM_BEARING_DEG,  /* where the craft is as seen from the middle, true, 0..360 */
++    OC_STORM_MID_LAT,      /* degrees: where its middle is now */
++    OC_STORM_MID_LON,
++    OC_STORM_E,            /* m/s: the storm's air over the sea here, east, north and up, gusts and all */
++    OC_STORM_N,
++    OC_STORM_U,
++    OC_STORM_SPEED,        /* m/s: its horizontal part */
++    OC_STORM_FROM_DEG,     /* where it blows from, true */
++    OC_STORM_GUST_E,       /* m/s: the gusts' part of it */
++    OC_STORM_GUST_N,
++    OC_STORM_GUST_U,
++    OC_STORM_LIFT,         /* m/s: the rising and sinking without the gusts */
++    OC_STORM_ROUGH,        /* m/s: the gusts' standard deviation here */
++    OC_STORM_RAIN,         /* mm/h */
++    OC_STORM_CLOUD,        /* 0..1: how deep in cloud */
++    OC_STORM_PART,         /* OC_STORM_IN_* */
++    OC_STORM_BAND,         /* 0..1: how far inside a band of rain */
++    OC_STORM_PRESSURE,     /* hPa at the sea under the craft */
++    OC_STORM_COUNT
++};
++enum { OC_STORM_IN_NONE = 0, OC_STORM_IN_BANDS = 1, OC_STORM_IN_WALL = 2, OC_STORM_IN_EYE = 3 };
++
++/* indices into oc_storm_shape_out(): every number the storm is made of, for whoever draws it */
++enum {
++    OC_STORM_SHAPE_RMAX0 = 0,   /* m: the radius of the strongest wind at the sea */
++    OC_STORM_SHAPE_LEAN,        /* m outward for each m of height */
++    OC_STORM_SHAPE_VMAX,
++    OC_STORM_SHAPE_N,           /* Willoughby's n, A, X1, X2 */
++    OC_STORM_SHAPE_A,
++    OC_STORM_SHAPE_X1,
++    OC_STORM_SHAPE_X2,
++    OC_STORM_SHAPE_FULL,
++    OC_STORM_SHAPE_END,
++    OC_STORM_SHAPE_TOP,         /* m: the wall cloud's top */
++    OC_STORM_SHAPE_WALL_IN,     /* m: the wall cloud's inner edge is Rmax at that height less this */
++    OC_STORM_SHAPE_WALL_WIDE,   /* m: how thick the wall's cloud is at the sea */
++    OC_STORM_SHAPE_WALL_FLARE,  /* m wider for each m of height */
++    OC_STORM_SHAPE_BANDS,       /* how many */
++    OC_STORM_SHAPE_BAND_TAN,    /* the tangent of the angle at which a band crosses the circles */
++    OC_STORM_SHAPE_BAND_WIDE,   /* m: a band's half width */
++    OC_STORM_SHAPE_BAND_FROM,   /* m: the bands from here */
++    OC_STORM_SHAPE_BAND_TO,     /* to here */
++    OC_STORM_SHAPE_BAND_TURN,   /* rad: how far round the bands are now, anticlockwise from east */
++    OC_STORM_SHAPE_BAND_RATE,   /* rad/s */
++    OC_STORM_SHAPE_SEED,
++    OC_STORM_SHAPE_CANOPY_WHOLE, /* m: the canopy is whole to here from the middle */
++    OC_STORM_SHAPE_CANOPY_ARM,   /* and beyond lies along the bands, so many times as wide as they */
++    OC_STORM_SHAPE_MOAT_IN,      /* m outside the wall's cloud: clear air from the sea to the canopy to here */
++    OC_STORM_SHAPE_MOAT_OUT,     /* and the grey and its rain whole from here */
++    OC_STORM_SHAPE_COUNT
++};
++
++/* Put the storm somewhere (on 1), or take it away (on 0; the rest is not read): its middle at nought of the flight's
++   clock, where it moves to and how fast, its seed. Refused, changing nothing, if a number is not one, the latitude is
++   past 60 degrees either way or the speed is under 0 or over 30. oc_reset puts the Gulf's own back. */
++void oc_storm(int on, double lat_deg, double lon_deg, double course_deg, double speed_ms, unsigned seed);
++
++const double* oc_storm_out(void);
++int oc_storm_out_len(void);
++const double* oc_storm_shape_out(void);
++int oc_storm_shape_out_len(void);
++
++/* For tests and for whoever draws it: the storm at a place and time, as it is set. out8: the air's mean motion east,
++   north and up (m/s), the gusts' part east, north and up, the rain (mm/h), the cloud (0..1). Returns the part of it the
++   place is in (OC_STORM_IN_*). */
++int oc_storm_at(double lat_deg, double lon_deg, double alt_m, double t, double* out8);
++
++#ifdef __cplusplus
++}
++#endif
+diff --git a/core/return.cpp b/core/return.cpp
+index e661b002..8464570c 100644
+--- a/core/return.cpp
++++ b/core/return.cpp
+@@ -1491,7 +1491,7 @@ void returnAfterStep(State& s) {
+     const V3 up = s.r * (1.0 / rm);
+     const V3 vGround = s.v - cross(V3{0, 0, WE}, s.r);
+     V3 vAir = vGround;   // the truth's own bookkeeping, not the guidance's: through the moving air
+-    if (s.wind.strength > 0) vAir = vAir - windAt(s.wind, s.r, timeOf(s));
++    if (airMoves(s, s.r, timeOf(s))) vAir = vAir - airAt(s, s.r, timeOf(s));
+     const double tas = norm(vAir);
+     const Air air = atmosphere(rm - RE);
+     const double qbar = 0.5 * air.rho * tas * tas;
+diff --git a/core/scene.cpp b/core/scene.cpp
+index ffd3c226..16c2cfab 100644
+--- a/core/scene.cpp
++++ b/core/scene.cpp
+@@ -50,6 +50,8 @@ const double STREET_T = 9900, STREET_FROM = 1000, STREET_ROW = -142.5, STREET_AL
+ const double RANGE_T = 900, RANGE_UP = 200, RANGE_SPEED = 200, RANGE_PROP = 15000;
+ // Low over the Gulf, the platform ahead and the last of the afternoon's Sun behind it and to the right: the swell goes by from the left.
+ const double GULF_T = 12600, GULF_COURSE = 226 * D2R, GULF_RANGE = 8000, GULF_ALT = 50, GULF_SPEED = 200, GULF_PROP = 15000;
++// In the storm's bands on the platform's side of it, the wall ahead and the Sun over it: an hour before the storm's noon (hours.js).
++const double STORM_T = 600, STORM_FROM = 320 * D2R, STORM_RANGE = 60000, STORM_ALT = 3000, STORM_SPEED = 250, STORM_PROP = 15000;
+ 
+ const double EDGE_ALT = 100000;   // m: the crew's climb, stopped here, where space is commonly said to begin
+ const double ORBIT_SETTLE = 40;   // s after the engine stops: its thrust run down and the nose come round to the Ring
+@@ -251,6 +253,15 @@ void overTheGulf() {
+     homeward();
+     oc_fd(0);   // there is nowhere it should show the way to
+ }
++void intoTheStorm() {
++    startAt(STORM_T, OC_AUTO_OFF, OC_SAS_HOLD, OC_PH_ORBIT, STORM_PROP);
++    const V3 r = fromEarth(stormPlace(g.storm, STORM_T, STORM_FROM, STORM_RANGE), STORM_T) * (RE + STORM_ALT);
++    flyLevel(r, alongCourse(r, STORM_FROM + PI), STORM_SPEED);
++    g.v = g.v + airAt(g, r, STORM_T);   // carried by the air it is in, as a craft that has flown there would be
++    handsAt(g.thr, 0, 0);
++    homeward();
++    oc_fd(0);   // there is nowhere it should show the way to
++}
+ 
+ // The crew's own climb, as far as done says: from the runway, where startFlight leaves the craft. False if it did not
+ // get there.
+@@ -414,6 +425,7 @@ extern "C" int oc_scene(int scene) {
+     case OC_SCENE_GULF: overTheGulf(); break;
+     case OC_SCENE_STREETS: there = inTheStreet(); break;
+     case OC_SCENE_FLOOR: overTheFloor(); break;
++    case OC_SCENE_STORM: intoTheStorm(); break;
+     default: break;   // the runway: as every flight starts
+     }
+     if (!there) { g = was; hands = handsWere; }   // the crew did not make the climb from this start point: nothing changed
+diff --git a/core/storm.cpp b/core/storm.cpp
+new file mode 100644
+index 00000000..cb7375fb
+--- /dev/null
++++ b/core/storm.cpp
+@@ -0,0 +1,475 @@
++// storm.cpp — the storm (orbit_storm.h; handoff/STORM.md says what a hurricane is and whose numbers these are): the
++// air's own motion in a hurricane, a function of the place on the Earth and the time of the flight. Worked out in the
++// storm's own level: x east and y north of its middle, m, as seen from straight over the middle (which within 260 km is
++// the distance over the sea to a part in three thousand), and h over the sphere.
++//
++//   round the middle   V = VMAX prof(r) byHeight(h) : prof is Willoughby, Darling and Rahn's (2006): (r / Rm)^N inside,
++//                      (1 - A) exp(-(r - Rm) / X1) + A exp(-(r - Rm) / X2) outside, and across Rm - BLEND_IN to
++//                      Rm + BLEND_OUT their ramp between the two; Rm = RMAX0 + LEAN h, for the wall leans outward (Stern
++//                      and Nolan 2009). byHeight after Franklin, Black and Valde (2003): 0.9 of the wind at 3 km at 10 m
++//                      in the wall (0.8 outside it), 1.2 at 500 m (1.1), then less with height (chosen) to nothing at
++//                      OC_STORM_TOP_M. Turned inward by INFLOW at the sea (Zhang and Uhlhorn 2012), not at all from
++//                      INFLOW_TOP up nor in the eye. Half the storm's own motion is added. Whole to OC_STORM_FULL_M, none
++//                      from OC_STORM_END_M (chosen, and not nature's: so the platform keeps its own air).
++//   up and down        in the wall a ring of rising air, LIFT in the mean at its most 9 km up, and cores carried round with
++//                      the wind, to LIFT_CORE more (Jorgensen, Zipser and LeMone 1985; Black, Burpee and Marks 1996);
++//                      sinking under the rain on its outer side and in a sheath on the eye's; cells in the bands.
++//   the gusts          MODES random Fourier modes (Kraichnan 1970), 80 m to 8 km long, with von Karman's spectrum for a
++//                      length of GUST_L, each turning slowly; their standard deviation a share of the wind there, more in a
++//                      band and most in the wall.
++// Every number not named for a source is this sketch's. MIT.
++
++#include "internal.h"
++#include "orbit_storm.h"
++#include "sea.h"
++
++#include <cmath>
++#include <cstdint>
++#include <cstring>
++#include <initializer_list>
++
++namespace oc {
++
++namespace {
++
++double out[OC_STORM_COUNT];
++double shape[OC_STORM_SHAPE_COUNT];
++
++// ---- the numbers --------------------------------------------------------------------------------
++
++const double LEAN = 0.8;                                  // m outward for each m up
++const double RMAX0 = OC_STORM_RMAX_M - LEAN * 3000;       // m: the radius of the strongest wind at the sea
++const double VMAX = OC_STORM_VMAX_MS;
++const double N_IN = 1.1, A_OUT = 0.24, X1 = 230000, X2 = 25000;   // Willoughby's n, A, X1, X2
++const double BLEND_IN = 4000, BLEND_OUT = 8000;           // m inside and outside Rm: where the two profiles are blended
++const double INFLOW = 22 * D2R, INFLOW_TOP = 1500;
++const double SEA_Z0 = 0.003;                              // m: the roughness of a sea in a gale (chosen within Powell, Vickery and Reinhold's 2003 range)
++const double CARRIED = 0.5;                               // of the storm's own motion, added to the wind
++const double TOP = 15000;                                 // m: the wall cloud's top
++const double WALL_IN = 3600, WALL_WIDE = 16000, WALL_FLARE = 0.6;   // m: the cloud's inner edge inside Rm; its thickness at the sea; wider by so much for each m up
++const double LIFT = 4.0, LIFT_CORE = 16, LIFT_HIGH = 16000, LIFT_WIDE = 3000;   // m/s round the ring; a core's most on top of it; m: no lift from here up; the ring's half width
++const double SINK = 4, SINK_CORE = 6, SINK_OUT = 6000, SINK_TOP = 5500;         // m/s under the rain; a core's more; m outside the ring; m: none from here up
++const double SHEATH = 2, SHEATH_IN = 5000, SHEATH_WIDE = 1000;                  // m/s down; m inside Rm; its half width
++const int BANDS = 3;
++const double BAND_TAN = 0.3057;                           // tan 17 degrees: how a band crosses the circles
++const double BAND_WIDE = 7000, BAND_FROM = 30000, BAND_TO = 200000;   // m: half width; outside Rm from here; to here from the middle
++const double MOAT_IN = 10000, MOAT_OUT = 20000;             // m outside the wall's cloud: between the wall and the first of the bands the air is clear from the sea to the canopy, to here and from here
++const double BAND_RATE = 2 * PI / 10800;                  // rad/s: the bands go round in three hours
++const double CANOPY_WHOLE = 70000, CANOPY_ARM = 2.2;       // m: the canopy is whole to here from the middle; beyond, it lies along the bands, so many times as wide as they
++const double BAND_WIND = 0.08, BAND_LIFT = 3;             // more wind in a band; m/s: its cells
++const double CORE_RATE = 0.7 * VMAX / OC_STORM_RMAX_M;    // rad/s: the cores go round with most of the wind
++const double GUST = 0.04, GUST_BAND = 0.04, GUST_WALL = 0.08;   // of the wind there: anywhere, more in a band, more in the wall
++const double GUST_L = 700;                                // m: von Karman's length for them
++const int SHELLS = 12, PER = 3, MODES = SHELLS * PER, CORES = 5;
++const double KMIN = 2 * PI / 8000.0, KMAX = 2 * PI / 80.0;
++const double A_VK = 1.339;
++const int PEAKS = 16;
++const double PEAK_STEP = 1000;
++const double P_MID = 925, P_FAR = 1010, P_B = 1.5;        // hPa at the middle and far off; Holland's (1980) B for how it rises between
++
++double smooth(double a, double b, double x) {
++    const double s = clampd((x - a) / (b - a), 0, 1);
++    return s * s * (3 - 2 * s);
++}
++
++// ---- what the seed makes, once for each seed ------------------------------------------------------
++
++uint64_t mix(uint64_t z) {   // SplitMix64 (Steele, Lea and Flood 2014)
++    z += 0x9e3779b97f4a7c15ULL;
++    z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ULL;
++    z = (z ^ (z >> 27)) * 0x94d049bb133111ebULL;
++    return z ^ (z >> 31);
++}
++
++struct Draws {
++    uint64_t z;
++    double u() { z = mix(z); return (z >> 11) * (1.0 / 9007199254740992.0); }
++    double in(double a, double b) { return a + (b - a) * u(); }
++};
++
++struct Mode { V3 k, e; double phase, nu, amp; };   // rad/m and unit, in the storm's east, north and up; rad; rad/s; its share of a deviation of 1
++struct Core { double m, phase, tilt; };            // how many round the ring; rad; rad for each m up
++
++struct Made {
++    bool valid;
++    unsigned seed;
++    Mode modes[MODES];
++    Core wall[CORES], sink[CORES], cell[CORES];
++    double bandTurn;   // rad: where the first band begins at nought
++    double peak[PEAKS];   // the blended profile's most for a radius of the strongest wind, from RMAX0 by PEAK_STEP: it is divided by this, so that the most is VMAX at every height
++} made;
++
++double vonKarman(double k, double L) {
++    const double x = A_VK * L * k, x2 = x * x;
++    return x2 * x2 / std::pow(1 + x2, 17.0 / 6.0);
++}
++
++double ramp(double xi) {   // Willoughby's: 0 to 1, its first four slopes nought at both ends
++    if (xi <= 0) return 0;
++    if (xi >= 1) return 1;
++    const double x2 = xi * xi, x5 = x2 * x2 * xi;
++    return x5 * (126 + xi * (-420 + xi * (540 + xi * (-315 + 70 * xi))));
++}
++
++// The wind's shape against the distance from the middle, for a radius of the strongest wind rm: 1 at its most before the
++// division by the peak.
++double profRaw(double r, double rm) {
++    const double in = std::pow(r / rm, N_IN), away = r - rm;
++    const double outer = (1 - A_OUT) * std::exp(-away / X1) + A_OUT * std::exp(-away / X2);
++    const double w = ramp((r - (rm - BLEND_IN)) / (BLEND_IN + BLEND_OUT));
++    return w <= 0 ? in : w >= 1 ? outer : in * (1 - w) + outer * w;
++}
++
++void make(unsigned seed) {
++    Draws d{mix(0x57012a5eedULL ^ ((uint64_t)seed << 20))};
++    made.seed = seed;
++    const double ratio = KMAX / KMIN;
++    double share[SHELLS], sum = 0;
++    for (int j = 0; j < SHELLS; ++j) {
++        const double lo = KMIN * std::pow(ratio, (double)j / SHELLS), hi = KMIN * std::pow(ratio, (double)(j + 1) / SHELLS);
++        share[j] = vonKarman(std::sqrt(lo * hi), GUST_L) * (hi - lo);
++        sum += share[j];
++    }
++    for (int n = 0; n < MODES; ++n) {
++        const int j = n / PER;
++        Mode& m = made.modes[n];
++        const double kn = KMIN * std::pow(ratio, (j + d.u()) / SHELLS);
++        const double cz = d.in(-1.0, 1.0), az = d.in(0.0, 2 * PI), sz = std::sqrt(1 - cz * cz);
++        const V3 dir{sz * std::cos(az), sz * std::sin(az), cz};
++        const V3 a = std::fabs(dir.z) < 0.9 ? V3{0, 0, 1} : V3{1, 0, 0};
++        const V3 e1 = unit(cross(dir, a)), e2 = cross(dir, e1);
++        const double turn = d.in(0.0, 2 * PI);
++        m.k = dir * kn;
++        m.e = e1 * std::cos(turn) + e2 * std::sin(turn);
++        m.phase = d.in(0.0, 2 * PI);
++        m.nu = (d.u() < 0.5 ? -1 : 1) * d.in(0.5, 1.5) * 5.0 * std::pow(kn * GUST_L, 2.0 / 3.0) / GUST_L;   // an eddy of GUST_L in gusts of 5 m/s turns over in some two minutes
++        // each component's variance, the sum over the modes of amp^2 <(e . axis)^2> <cos^2> = sum amp^2 / 6, is 1
++        m.amp = std::sqrt(6.0 / PER * share[j] / sum);
++    }
++    for (Core* set : {made.wall, made.sink, made.cell})
++        for (int k = 0; k < CORES; ++k) {
++            set[k].m = std::floor(d.in(4.0, 19.0));
++            set[k].phase = d.in(0.0, 2 * PI);
++            set[k].tilt = d.in(-1.0, 1.0) * 2 * PI / 20000.0;
++        }
++    made.bandTurn = d.in(0.0, 2 * PI);
++    for (int i = 0; i < PEAKS; ++i) {
++        const double rm = RMAX0 + i * PEAK_STEP;
++        made.peak[i] = 0;
++        for (double r = rm - BLEND_IN; r <= rm + BLEND_OUT; r += 25) made.peak[i] = std::fmax(made.peak[i], profRaw(r, rm));
++    }
++    made.valid = true;
++}
++
++const Made& madeOf(unsigned seed) {
++    if (!made.valid || made.seed != seed) make(seed);
++    return made;
++}
++
++// A sum of a set's waves round the ring, of variance 1: where it is high there is a core.
++double cores(const Core* set, double th, double h) {
++    double s = 0;
++    for (int k = 0; k < CORES; ++k) s += std::cos(set[k].m * th + set[k].phase + set[k].tilt * h);
++    return s * 0.6324555320336759;   // 1 / sqrt(CORES / 2)
++}
++
++// The wind's shape, its most 1 whatever the radius of the strongest wind.
++double prof(const Made& M, double r, double rm) {
++    const double at = clampd((rm - RMAX0) / PEAK_STEP, 0, PEAKS - 1.001);
++    const int i = (int)at;
++    return profRaw(r, rm) / (M.peak[i] + (M.peak[i + 1] - M.peak[i]) * (at - i));
++}
++
++// ---- the storm in its own level --------------------------------------------------------------------
++
++double rmAt(double h) { return RMAX0 + LEAN * clampd(h, 0, OC_STORM_TOP_M); }
++double fades(double r) { return 1 - smooth(OC_STORM_FULL_M, OC_STORM_END_M, r); }
++
++double between(double a, double b, double fa, double fb, double x) { return fa + (fb - fa) * smooth(a, b, x); }
++
++// The factor on the wind at 3 km for a height, in the wall (inner 1) or outside it (0).
++double byHeight(double h, double inner) {
++    const double f10 = 0.8 + 0.1 * inner, f500 = 1.1 + 0.1 * inner;
++    if (h <= 10) return f10 * std::log(std::fmax(h, 1.0) / SEA_Z0) / std::log(10 / SEA_Z0);
++    if (h <= 500) return f10 + (f500 - f10) * std::log(h / 10) / std::log(50.0);
++    if (h <= 3000) return between(500, 3000, f500, 1, h);
++    if (h <= 8000) return between(3000, 8000, 1, 0.85, h);
++    if (h <= 12000) return between(8000, 12000, 0.85, 0.5, h);
++    if (h < OC_STORM_TOP_M) return between(12000, OC_STORM_TOP_M, 0.5, 0, h);
++    return 0;
++}
++
++// How far inside a band of rain a place is, 0..1: the bands are spirals that come in anticlockwise, r = r0 exp(-BAND_TAN (th - th0)).
++double bandAt(const Made& M, double r, double th, double t, double wide = BAND_WIDE) {
++    const double rm = OC_STORM_RMAX_M;
++    const double reach = smooth(rm + BAND_FROM, rm + BAND_FROM + 10000, r) * (1 - smooth(BAND_TO - 30000, BAND_TO, r));
++    if (reach <= 0) return 0;
++    const double on = th + std::log(r / rm) / BAND_TAN - M.bandTurn - BAND_RATE * t;   // nought on the first band
++    const double turn = 2 * PI / BANDS, off = on - turn * std::floor(on / turn + 0.5);  // rad from the nearest
++    const double across = r * off * BAND_TAN / std::sqrt(1 + BAND_TAN * BAND_TAN);      // m square to it
++    const double q = across / wide;
++    return reach * std::exp(-q * q);
++}
++
++struct At {
++    double e, n, u;      // m/s: the mean motion, in the storm's east, north and up
++    V3 gust;             // m/s, likewise
++    double lift, rough, rain, cloud, band, pressure;
++    int part;
++};
++
++At field(const StormState& st, double x, double y, double h, double t) {
++    At o{};
++    const Made& M = madeOf(st.seed);
++    const double r = std::fmax(std::hypot(x, y), 1.0), th = std::atan2(y, x), rm = rmAt(h);
++    const double ri = rm - WALL_IN, ro = ri + WALL_WIDE + WALL_FLARE * clampd(h, 0, TOP);
++    o.part = r >= OC_STORM_END_M ? OC_STORM_IN_NONE : r < ri ? OC_STORM_IN_EYE : r < ro ? OC_STORM_IN_WALL : OC_STORM_IN_BANDS;
++    o.pressure = P_MID + (P_FAR - P_MID) * std::exp(-std::pow(RMAX0 / r, P_B));
++    if (r >= OC_STORM_END_M) { o.pressure = P_FAR; return o; }
++    const double fade = fades(r), band = bandAt(M, r, th, t);
++    o.band = band;
++
++    // round the middle
++    const double inner = 1 - smooth(rm + 5000, rm + 20000, r);
++    const double V = VMAX * prof(M, r, rm) * byHeight(h, inner) * fade * (1 + BAND_WIND * band);
++    const double beta = INFLOW * (1 - smooth(0, INFLOW_TOP, h)) * smooth(0.5 * rm, rm, r);
++    const double cx = x / r, cy = y / r, cb = std::cos(beta), sb = std::sin(beta);
++    const double carried = CARRIED * st.speed * fade * (1 - smooth(12000, OC_STORM_TOP_M, h));
++    o.e = V * (-cy * cb - cx * sb) + carried * std::sin(st.course);
++    o.n = V * (cx * cb - cy * sb) + carried * std::cos(st.course);
++
++    // up and down: nothing through the sea, nothing over the top
++    const double off = h < OC_STORM_TOP_M ? smooth(0, 400, h) * fade : 0;
++    const double wallness = std::exp(-((r - (rm - 1000)) / 5000) * ((r - (rm - 1000)) / 5000));
++    if (off > 0) {
++        const double round = th - CORE_RATE * t;
++        const double q = (r - (rm - 1000)) / LIFT_WIDE, ring = std::exp(-q * q);
++        const double s = clampd(h / LIFT_HIGH, 0, 1), tall = std::sin(PI * std::pow(s, 1.2));
++        double w = 0;
++        if (ring > 1e-4) w += ring * tall * (LIFT + LIFT_CORE * smooth(1.0, 2.0, cores(M.wall, round, h)));
++        const double q2 = (r - (rm - 1000 + SINK_OUT)) / LIFT_WIDE, under = std::exp(-q2 * q2) * (1 - smooth(SINK_TOP - 2500, SINK_TOP, h));
++        if (under > 1e-4) w -= under * (SINK + SINK_CORE * smooth(0.7, 1.6, cores(M.sink, round, h)));
++        const double q3 = (r - (rm - SHEATH_IN)) / SHEATH_WIDE;
++        w -= SHEATH * std::exp(-q3 * q3) * (1 - smooth(TOP - 3000, TOP, h));
++        if (band > 1e-4) w += BAND_LIFT * band * cores(M.cell, th + 9 * std::log(r / OC_STORM_RMAX_M) - CORE_RATE * 0.3 * t, h) * std::sin(PI * clampd(h / 11000, 0, 1));
++        o.lift = o.u = w * off;
++    }
++
++    // the gusts
++    o.rough = std::hypot(o.e, o.n) * (GUST + GUST_BAND * band + GUST_WALL * wallness) * (1 - smooth(12000, OC_STORM_TOP_M, h));
++    if (o.rough > 1e-6) {
++        V3 gsum{0, 0, 0};
++        for (int k = 0; k < MODES; ++k) {
++            const Mode& m = M.modes[k];
++            gsum = gsum + m.e * (m.amp * std::cos(m.k.x * x + m.k.y * y + m.k.z * h + m.phase + m.nu * t));
++        }
++        o.gust = gsum * o.rough;
++        if (h < 60) o.gust.z *= h > 0 ? h / 60 : 0;   // the sea lets none through
++    }
++
++    // what falls and what hides
++    const double wet = 1 - smooth(4500, 6000, h), dry = smooth(ri, ri + 2000, r);
++    const double qr = (r - (rm + 3000)) / 5000;
++    const double past = smooth(ro + MOAT_IN, ro + MOAT_OUT, r);   // past the moat
++    o.rain = wet * dry * fade * (60 * std::exp(-qr * qr) + 25 * band + 3 * past * (1 - smooth(120000, 180000, r)));
++    const double wall = smooth(ri - 600, ri + 600, r) * (1 - smooth(ro - 2500, ro + 2500, r)) * (1 - smooth(TOP - 1500, TOP, h)) * smooth(150, 500, h);
++    const double banded = band * smooth(400, 900, h) * (1 - smooth(9000, 11000, h));
++    // the grey between the bands near the middle; and over it all the canopy, whole to CANOPY_WHOLE and along the bands from there out
++    const double deck = 0.3 * past * (1 - smooth(90000, 130000, r)) * smooth(1500, 2200, h) * (1 - smooth(6000, 7500, h));
++    const double arms = std::fmax(1 - smooth(CANOPY_WHOLE, CANOPY_WHOLE + 40000, r), bandAt(M, r, th, t, CANOPY_ARM * BAND_WIDE));
++    const double canopy = smooth(ri, ri + 3000, r) * (1 - smooth(220000, 255000, r)) * smooth(11000, 12000, h) * (1 - smooth(14000, 15000, h)) * arms;
++    o.cloud = std::fmax(std::fmax(wall, banded), std::fmax(deck, canopy));
++    return o;
++}
++
++// ---- where it is on the Earth -----------------------------------------------------------------------
++
++V3 toEarth(V3 x, double t) { const double th = WE * t, c = std::cos(th), s = std::sin(th); return {c * x.x + s * x.y, -s * x.x + c * x.y, x.z}; }
++V3 fromEarth(V3 x, double t) { const double th = WE * t, c = std::cos(th), s = std::sin(th); return {c * x.x - s * x.y, s * x.x + c * x.y, x.z}; }
++
++struct Level { V3 e, n, u; };   // the storm's own: east and north at its middle, and up there, Earth-fixed
++
++Level levelOf(const StormState& st, double t) {
++    const double cl = std::cos(st.lat), sl = std::sin(st.lat), co = std::cos(st.lon), so = std::sin(st.lon);
++    const V3 u0{cl * co, cl * so, sl}, e0{-so, co, 0}, n0 = cross(u0, e0);
++    const V3 way = n0 * std::cos(st.course) + e0 * std::sin(st.course);
++    const double d = st.speed * t / RE, cd = std::cos(d), sd = std::sin(d);
++    Level L;
++    L.u = u0 * cd + way * sd;
++    const V3 e = cross(V3{0, 0, 1}, L.u);
++    L.e = unit(e);
++    L.n = cross(L.u, L.e);
++    return L;
++}
++
++// Whether there is a Gulf on this Earth at all: a host's own has none (skyline.cpp tells the sea).
++bool thisEarth() { return seaThere(seaPlace(0, 0)); }
++
++// A place, Earth-fixed, in the storm's level; false further off than the storm reaches.
++bool placed(const StormState& st, V3 p, double t, Level* L, double* x, double* y, double* h) {
++    const double pm = norm(p);
++    *L = levelOf(st, t);
++    if (dot(p, L->u) < pm * std::cos(OC_STORM_END_M / RE)) return false;
++    const double k = RE / pm;
++    *x = dot(p, L->e) * k;
++    *y = dot(p, L->n) * k;
++    *h = pm - RE;
++    return true;
++}
++
++}   // namespace
++
++bool stormNear(const StormState& st, V3 r, double t) {
++    if (!st.on) return false;
++    const double rm = norm(r);
++    if (rm - RE >= OC_STORM_TOP_M) return false;
++    // by its latitude first, which the Earth's turning does not change: so a flight anywhere else pays a sine for it
++    if (std::fabs(r.z - rm * std::sin(st.lat)) > rm * (OC_STORM_END_M + st.speed * std::fabs(t) + 1000) / RE) return false;
++    if (st.stays) return true;
++    const V3 p = toEarth(r, t);
++    if (dot(p, levelOf(st, t).u) < rm * std::cos(OC_STORM_END_M / RE)) return false;
++    return thisEarth();
++}
++
++V3 stormAt(const StormState& st, V3 r, double t) {
++    if (st.stays) return st.is;
++    const V3 p = toEarth(r, t);
++    Level L;
++    double x, y, h;
++    if (!placed(st, p, t, &L, &x, &y, &h)) return {0, 0, 0};
++    const At a = field(st, x, y, h, t);
++    // level where the craft is, not where the middle is: the storm's level tilts by two degrees to its edge
++    const V3 up = p * (1.0 / norm(p));
++    V3 flat = L.e * a.e + L.n * a.n;
++    const double was = norm(flat);
++    flat = flat - up * dot(flat, up);
++    const double is = norm(flat);
++    if (is > 0) flat = flat * (was / is);
++    return fromEarth(flat + up * a.u + L.e * a.gust.x + L.n * a.gust.y + L.u * a.gust.z, t);
++}
++
++V3 stormPlace(const StormState& st, double t, double bearing, double range) {
++    const Level L = levelOf(st, t);
++    return unit(L.u * std::cos(range / RE) + (L.n * std::cos(bearing) + L.e * std::sin(bearing)) * std::sin(range / RE));
++}
++
++bool airMoves(const State& s, V3 r, double t) { return s.wind.strength > 0 || stormNear(s.storm, r, t); }
++
++V3 airAt(const State& s, V3 r, double t) {
++    V3 a{0, 0, 0};
++    if (s.wind.strength > 0) a = windAt(s.wind, r, t);
++    if (stormNear(s.storm, r, t)) a = a + stormAt(s.storm, r, t);
++    return a;
++}
++
++void airStays(State& c) {
++    const double t = timeOf(c);
++    if (c.wind.strength > 0) { c.wind.is = windAt(c.wind, c.r, t); c.wind.stays = 1; }
++    if (stormNear(c.storm, c.r, t)) { c.storm.is = stormAt(c.storm, c.r, t); c.storm.stays = 1; }
++    else c.storm.on = 0;   // and where there is none there is none on the copy's short way
++}
++
++void stormReset(State& s) {
++    s.storm = StormState{};
++    s.storm.on = 1;
++    s.storm.seed = OC_STORM_SEED;
++    s.storm.lat = OC_STORM_LAT * D2R;
++    s.storm.lon = OC_STORM_LON * D2R;
++    s.storm.course = OC_STORM_COURSE_DEG * D2R;
++    s.storm.speed = OC_STORM_SPEED_MS;
++}
++
++namespace {
++bool itsOwn(const StormState& st) {
++    return st.on == 1 && st.seed == OC_STORM_SEED && st.lat == OC_STORM_LAT * D2R && st.lon == OC_STORM_LON * D2R && st.course == OC_STORM_COURSE_DEG * D2R && st.speed == OC_STORM_SPEED_MS;
++}
++}   // namespace
++
++void stormHash(const State& s, unsigned& h) {
++    if (itsOwn(s.storm)) return;   // the Gulf's own: the hash is what it was before there was a storm
++    const double v[] = {(double)s.storm.on, (double)s.storm.seed, s.storm.lat, s.storm.lon, s.storm.course, s.storm.speed};
++    hashDoubles(h, v, 6);
++}
++
++void stormWriteOut(const State& s) {
++    std::memset(out, 0, sizeof out);
++    const StormState& st = s.storm;
++    const double t = timeOf(s);
++    const Made& M = madeOf(st.seed);
++    const double sh[OC_STORM_SHAPE_COUNT] = {RMAX0, LEAN, VMAX, N_IN, A_OUT, X1, X2, OC_STORM_FULL_M, OC_STORM_END_M, TOP, WALL_IN, WALL_WIDE, WALL_FLARE, (double)BANDS, BAND_TAN, BAND_WIDE,
++                                             OC_STORM_RMAX_M + BAND_FROM, BAND_TO, M.bandTurn + BAND_RATE * t, BAND_RATE, (double)st.seed, CANOPY_WHOLE, CANOPY_ARM, MOAT_IN, MOAT_OUT};
++    std::memcpy(shape, sh, sizeof shape);
++    if (!st.on || !thisEarth()) return;
++    out[OC_STORM_ON] = 1;
++    const V3 p = toEarth(s.r, t);
++    const Level L = levelOf(st, t);
++    const double pm = norm(p), k = RE / pm, x = dot(p, L.e) * k, y = dot(p, L.n) * k;
++    out[OC_STORM_DIST] = RE * std::acos(clampd(dot(p, L.u) / pm, -1, 1));
++    out[OC_STORM_BEARING_DEG] = std::fmod(std::atan2(x, y) * R2D + 360.0, 360.0);
++    out[OC_STORM_MID_LAT] = std::asin(clampd(L.u.z, -1, 1)) * R2D;
++    out[OC_STORM_MID_LON] = std::atan2(L.u.y, L.u.x) * R2D;
++    out[OC_STORM_PRESSURE] = P_FAR;
++    if (!stormNear(st, s.r, t)) return;
++    out[OC_STORM_NEAR] = 1;
++    const At a = field(st, x, y, pm - RE, t);
++    const double e = a.e + a.gust.x, n = a.n + a.gust.y;
++    out[OC_STORM_E] = e;
++    out[OC_STORM_N] = n;
++    out[OC_STORM_U] = a.u + a.gust.z;
++    out[OC_STORM_SPEED] = std::hypot(e, n);
++    out[OC_STORM_FROM_DEG] = std::hypot(e, n) > 0 ? std::fmod(std::atan2(-e, -n) * R2D + 360.0, 360.0) : 0;
++    out[OC_STORM_GUST_E] = a.gust.x;
++    out[OC_STORM_GUST_N] = a.gust.y;
++    out[OC_STORM_GUST_U] = a.gust.z;
++    out[OC_STORM_LIFT] = a.lift;
++    out[OC_STORM_ROUGH] = a.rough;
++    out[OC_STORM_RAIN] = a.rain;
++    out[OC_STORM_CLOUD] = a.cloud;
++    out[OC_STORM_PART] = a.part;
++    out[OC_STORM_BAND] = a.band;
++    out[OC_STORM_PRESSURE] = a.pressure;
++}
++
++}   // namespace oc
++
++extern "C" {
++
++void oc_storm(int on, double lat_deg, double lon_deg, double course_deg, double speed_ms, unsigned seed) {
++    using namespace oc;
++    if (!on) { g.storm = StormState{}; stormWriteOut(g); return; }
++    if (!std::isfinite(lat_deg) || !std::isfinite(lon_deg) || !std::isfinite(course_deg) || !std::isfinite(speed_ms)) return;
++    if (std::fabs(lat_deg) > 60 || std::fabs(lon_deg) > 360 || speed_ms < 0 || speed_ms > 30) return;
++    g.storm = StormState{};
++    g.storm.on = 1;
++    g.storm.seed = seed;
++    g.storm.lat = lat_deg * D2R;
++    g.storm.lon = lon_deg * D2R;
++    g.storm.course = course_deg * D2R;
++    g.storm.speed = speed_ms;
++    stormWriteOut(g);
++}
++
++const double* oc_storm_out(void) { return oc::out; }
++int oc_storm_out_len(void) { return OC_STORM_COUNT; }
++const double* oc_storm_shape_out(void) { return oc::shape; }
++int oc_storm_shape_out_len(void) { return OC_STORM_SHAPE_COUNT; }
++
++int oc_storm_at(double lat_deg, double lon_deg, double alt_m, double t, double* out8) {
++    using namespace oc;
++    for (int i = 0; i < 8; ++i) out8[i] = 0;
++    const StormState& st = g.storm;
++    if (!st.on || !thisEarth() || !std::isfinite(lat_deg) || !std::isfinite(lon_deg) || !std::isfinite(alt_m) || !std::isfinite(t)) return OC_STORM_IN_NONE;
++    const double la = lat_deg * D2R, lo = lon_deg * D2R, rr = RE + alt_m;
++    const V3 p{rr * std::cos(la) * std::cos(lo), rr * std::cos(la) * std::sin(lo), rr * std::sin(la)};
++    Level L;
++    double x, y, h;
++    if (!placed(st, p, t, &L, &x, &y, &h)) return OC_STORM_IN_NONE;
++    const At a = field(st, x, y, h, t);
++    if (h >= OC_STORM_TOP_M) { out8[7] = 0; return a.part; }
++    out8[0] = a.e; out8[1] = a.n; out8[2] = a.u;
++    out8[3] = a.gust.x; out8[4] = a.gust.y; out8[5] = a.gust.z;
++    out8[6] = a.rain; out8[7] = a.cloud;
++    return a.part;
++}
++
++}   // extern "C"
+diff --git a/core/storm_state.h b/core/storm_state.h
+new file mode 100644
+index 00000000..53dd30ca
+--- /dev/null
++++ b/core/storm_state.h
+@@ -0,0 +1,17 @@
++// storm_state.h — which storm there is, kept in oc::State so a run replays. Owned by storm.cpp. The storm is a function
++// of these numbers, the place and the time of the flight alone (orbit_storm.h); what storm.cpp works out from the seed is
++// a cache of it, not state. MIT.
++#pragma once
++
++namespace oc {
++
++struct StormState {
++    int on;                 // 1: there is one (oc_reset's is the Gulf's own)
++    unsigned seed;          // its gusts, its cores and its bands
++    double lat, lon;        // rad: its middle at nought of the flight's clock
++    double course, speed;   // rad from north, clockwise; m/s: how the middle moves over the Earth
++    int stays;              // 1 only on a copy flown ahead of the flight (hover.cpp): the air goes on as it went where that began
++    V3 is;                  // m/s, that air's
++};
++
++}   // namespace oc
+diff --git a/handoff/STORM.md b/handoff/STORM.md
+index b9745845..8b032b0a 100644
+--- a/handoff/STORM.md
++++ b/handoff/STORM.md
+@@ -57,12 +57,14 @@ One storm, always there on this Earth's Gulf (a host's own Earth has none, as it
+ | the wind's end | whole to 200 km from the middle, none from 260 km | chosen, and not nature's (a real one blows a gale for 300 km): the platform, the great wave and the shore keep their own air, with 40 km to spare |
+ | the eye | clear to 18 km at the sea, to 29 km at 14 km up | the calm (under 15 m/s) is the inner 6 km |
+ | the wall's cloud | from 18 to 34 km at the sea, leaning out 0.8 km for each km of height, its top at 15 km | |
+-| the wall's lift | 5 m/s round the ring at its most, 9 km up; cores to +20 m/s | cores: some 4 km across, carried round with the wind, made from the seed |
++| the wall's lift | 5.2 m/s round the ring at its most, 9 km up (4 everywhere, and cores to +20 m/s on a tenth of the ring) | cores: some 4 km across, carried round with the wind once in an hour, made from the seed |
+ | the sinking beside it | to -4 m/s under the rain on the outer side, below 5 km; cores to -10; -2 m/s in a sheath 2 km thick on the eye's side | |
+ | inflow | 22° at the sea, none from 1.5 km up, none inside the eye | |
+ | by height | the factor on the wind: 0.90 at 10 m (0.80 outside the wall), 1.20 at 500 m, 1 at 3 km, 0.85 at 8 km, 0.5 at 12 km, none from 17 km | the outflow at the top is left out |
+-| bands | three, logarithmic spirals crossing the circles at 17°, each 14 km wide, from the wall to 200 km | wind +8 %, lift in cells of 3 m/s, rain 25 mm/h |
+-| gusts | a standing deviation of 6 % of the wind there, to 12 % in a band and 16 % in the wall | 4.5 m/s in the bands at 50 km, some 10 m/s in the wall: shaken, not broken |
++| bands | three, logarithmic spirals crossing the circles at 17°, each 14 km wide, from 46 km out to 200 km | wind +8 %, lift in cells of 3 m/s, rain 25 mm/h |
++| the moat | from the wall's cloud to the first of the bands, some 10 km | clear air from the sea to the canopy, as a strong storm has: so the wall can be seen standing before one is in it |
++| the canopy | 11 to 15 km up; whole to 70 km from the middle, and beyond along the bands, 2.2 times as wide as they | so that from above it is a disc with arms and not a plate |
++| gusts | a standard deviation of 4 % of the wind there, 8 % in a band, 12 % in the wall | measured: 1.2 m/s between the bands 110 km out, 5 to 6 m/s in the wall. First tried at 6, 12 and 16 %: single gusts of 20 m/s, which is a wreck's worth of load at 250 m/s |
+ | pressure at the middle | 925 hPa | told by the probe; the air's density in the core does not know of it |
+ 
+ **Where, and why there.** The solid sea moves whole within 300 km of the platform and is gone at 450 (`core/sea.cpp`); the shore's island is on the landward side. So the storm stands on the seaward
+@@ -121,3 +123,51 @@ the eye's slow sinking (centimetres a second); the storm's change with time (it
+ Branch `lane/storm`, begun from the line at 33fbd1bb on 2026-12-25. In order: this file; the wind in the core; the storm seen; the job. Where it stands is added below at each hand-back.
+ 
+ - *06:50Z.* This file. Nothing built yet.
++- *08:10Z.* **The wind in the core** (`core/storm.cpp`, `orbit_storm.h`, `storm_state.h`, `test/test_storm.cpp`; start point 15, `?scene=storm`).
++  - What is so: sixteen tests, natively and as WebAssembly; each of twenty-two deliberate breakages of `storm.cpp` turns at least one of them red. `orbit_run` ends 7b2cae00 and
++    `orbit_fingerprint` prints what it printed. Let alone from the start point the craft is carried by the wind to within 6 % (1.91 km east and 1.76 south in a minute), goes through
++    the wall into the eye by itself in 220 s between 0.37 and 1.97 g, and the guard never takes it.
++  - Where the air's push is reckoned (`orbit_core.cpp`, `return.cpp`) the question is now `airMoves`; `hover.cpp`'s copies keep the storm's air as they kept the wind's (`airStays`).
++  - **The storm's card is off the menu** (`scenes-cards.js`, `OFF_MENU`): the menu has twelve keys and twelve cards. It is whole, with its picture; whoever owns the menu says which gives way.
++  - **The guard in the storm** (`attack.cpp` and `falsetakes.cpp` of `.lane/integration`, each with one addition that begins every flight in the storm; the copies are not in the tree):
++    free hands, from number 30000, 50 s a kind, 26, 8 and 60 km from the middle. `fast` 489 flights, `player` 258, `nocrew` 240, `held` 187, `worst` 3, `worstgear` 4: none wrecked,
++    none under the sea. `dives` 142 flights, 17 wrecked, **every one with the tank dry**; the same numbers (30013, 30033, 30039, 30048, 30059, 30069) are wrecked there with the storm
++    taken away, and none of 51 over Dallas: it is the sea, which bears no wheels, and not the wind. Made-up decent hands straight through it at 3,000, 1,200, 400, 150 and 60 m, across
++    it, and round the wall with the wind and against it at 300 and 1,500 m: **not one take**. The probe's run at 100 m and 90 m/s: ten takes, each true (that hand by itself touches
++    the water). Nothing to mend was found; nothing of `guard.cpp` was touched.
++  - Not done: the storm's wind in `oc_wind_out` (the page's wind readouts know only the set wind; the storm's are `oc_storm_out`); a count of how often the field is worked out.
++- *09:40Z.* **The storm seen** (`web/src/storm.js` the feature, `storm-cloud.js` the walk and its shaders, `storm-rain.js` the streaks, `storm-level.js` what needs no browser;
++  `web/test/storm.test.mjs`, nine; `web/tools/storm.mjs` for pictures).
++  - How: one pass, as the fair-weather heaps are walked (`earth-cumulus.js`), with the globe's own air before it (`earth.js`, `shaderWith`: one small addition there). Each ray
++    is walked from the eye through the storm's own level; where the air is clear it goes by how far any cloud can be (`clearFor`), through rain and thin grey by long strides,
++    and in the thick of a cloud by short ones from a face found by halving. Drawn at a share of the picture, smoothed over 4 by 4, laid over the finished picture in `over`, the
++    craft's own depth keeping the craft before it.
++  - Decided: **the storm is drawn by this pass at every distance** (to 2,600 km), and is not in the globe's weather map: one thing, no edge to hide. **A moat** of clear air
++    outside the wall and **a canopy with arms** went into the core for the pictures' sake (the wall could not be seen from outside; from above it was a plate).
++    **Lightning is dimmer than the Sun**: in the eye it is not seen, in the wall it lights the murk.
++  - Traps paid for: a walk whose strides grow by a share of the distance runs out of steps a kilometre from the eye unless clear air is skipped; the heaps' way of
++    reckoning the air before a cloud is nought over nought on a level ray, and painted the wall the colour of the sky; rain without the cloud's billows stands out before the
++    cloud's face as grey patches; a pass laid over the canvas at low is another shader than the same laid over a target, and must be named to the warmer as that (`screen`).
++  - What it costs, in software at 640 by 360, the middle of five frames, with the pass and without (ratios only):
++
++    | | in the bands | in the eye | from 200 km |
++    |---|---|---|---|
++    | low | 192 and 133 ms, 1.44 | 165 and 124, 1.33 | 149 and 113, 1.32 |
++    | medium | 502 and 367 ms, 1.37 | 394 and 347, 1.14 | 517 and 443, 1.17 |
++    | high | 847 and 508 ms, 1.67 | 655 and 568, 1.15 | 786 and 718, 1.09 |
++
++    (low and high in the bands and the eye after the last change to the strides; the rest before it. First built, medium in the bands was 3.06. The runway: 63, 276 and 447 ms.)
++  - Poor still: the wall from outside is a dark mass without much modelling; the sunlit wall is white on white; the scraps on the eye's floor are popcorn; at medium and low the
++    cloud is soft, a third and a quarter of the picture's size; rain on the lens reads as lines, not water; the sea under the storm is the Gulf's ordinary sea with the Sun's glint on it.
++  - Not done: what is heard (section 5); the storm's shadow on the sea; the storm in the reflected sky.
++- *09:25Z.* **Stopped here, on the integrating session's word** (the allowance). The storm stays on its own branch until its cost is under the bound and the whole suite has run on it.
++  - **Done:** this handover; the wind in the core with its sixteen tests, the start point and its card; the storm seen at every tier, with its nine page tests; README, INVARIANTS ST1 to ST5, GT1 to GT7.
++  - **Half done:** nothing is uncommitted. The sound was read into and not begun (no file of it exists).
++  - **Not run since the moat went in** (76516730 and after): the whole `ctest` natively and as WebAssembly (only `storm`, `scene`, `wind`, `sea` natively, 58 of 58 before the moat was widened, and `test_storm` 16 of 16 in both builds after); the page's files other than `storm`, `builds`, `page`, `speed-page`, `sea`, `earth-page`, `scenes`, `quality`; the guard's attack programs (flown before the moat; the wind has not changed since, the rain and the cloud have).
++  - **Next, in this order:**
++    1. *The cost in the bands under 1.3* (now 1.44, 1.37 and 1.67 at low, medium and high, in software). Where it goes: every pixel there walks all its steps through thin rain and grey. To try: the rain's veil reckoned in one sum along the ray and not walked; the grey deck left out at low; the craft's depth pass only when the craft is within the cloud's part of the picture; a time on a real card before more is cut.
++    2. *The whole suite* on the branch, both builds, and the page's files one at a time.
++    3. *What is heard* (section 5). The engine's way in: a key each for rain and buffet in `sound-mix.js` (LEVEL, the inputs, the list of keys) and in `sound-engine.js`'s table of how fast a key moves, an `openStorm()` beside `openSea()` with voices from the loops `falls` (high-passed, the rain on the hull) and `rumble` and `wind` (the buffet), and a `thunder(t, strength, far)` of `thump`s and a `long` noise through a low-pass that closes with the distance. `flashesAt(S, t, since)` in `storm-level.js` gives the flashes begun in the last `since` seconds, for a clap to be set off once at its flash's distance over 340 m/s: `ctx.storm.flashes`, `ctx.storm.level`. All three files are the sound lane's.
++    4. *The job, Eye* (section 6): a new ask in `core/job.cpp` for a place that moves with the storm (inside so far from its middle, under so high, at so slow, for so long; and outside so far), its row in `jobs.json`, the buoy drawn, three pilots in `game.test.mjs`. `oc_storm_out` has the distance, the part and the pressure.
++    5. *The pictures that are poor:* the wall from 20 km (the grey and its rain begin 10 km from the wall, so from further off it is seen through them); modelling on the wall's faces; the scraps on the eye's floor; burnt-white rims at low, where the pass is tone-mapped by itself (to try: the light held under white in `LAID` where there is no target); the sea under the storm (GT1, GT4) and the storm's shadow on it.
++  - Beside the patch in the artifact, under `extra/`: the guard's two test programs with the addition that begins each flight in the storm (`attack_storm.cpp`: `STORM=<km> [STORM_BRG=<deg>] [CALMSEA=1]`; `falsetakes_storm.cpp storm show`), and `cost.mjs`, which made the table above.
+diff --git a/test/test_scene.cpp b/test/test_scene.cpp
+index 7e2b598b..0bc30b7c 100644
+--- a/test/test_scene.cpp
++++ b/test/test_scene.cpp
+@@ -58,7 +58,7 @@ double dock(int i) { return oc_dock_out()[i]; }
+ double deck(int i) { return oc_deck_out()[i]; }
+ double ret(int i) { return oc_return_out()[i]; }
+ 
+-const char* NAMES[OC_SCENE_COUNT] = {"the runway", "over Dallas", "long final", "the edge of space", "in orbit", "the port", "the approach", "the hover", "the deck", "the entry", "the glide", "the mountains", "over the Gulf", "the street", "the floor"};
++const char* NAMES[OC_SCENE_COUNT] = {"the runway", "over Dallas", "long final", "the edge of space", "in orbit", "the port", "the approach", "the hover", "the deck", "the entry", "the glide", "the mountains", "over the Gulf", "the street", "the floor", "the storm"};
+ 
+ // Every scene there is; 11, the mountains', is not built yet.
+ std::vector<int> scenes() {
+diff --git a/test/test_storm.cpp b/test/test_storm.cpp
+new file mode 100644
+index 00000000..72dc485f
+--- /dev/null
++++ b/test/test_storm.cpp
+@@ -0,0 +1,507 @@
++// The storm's tests (orbit_storm.h; handoff/STORM.md), each stated as what a hurricane is or as a promise of the core.
++// Run one by name (test_storm the_wind_against_the_distance) or all; ctest runs each line below that reads
++// "// TEST: <name>". MIT.
++//
++// TEST: the_wind_against_the_distance
++// TEST: the_eye_is_calm
++// TEST: by_height
++// TEST: inward_at_the_sea
++// TEST: the_wall_lifts
++// TEST: bands_of_rain
++// TEST: its_gusts
++// TEST: it_ends
++// TEST: it_moves
++// TEST: far_from_it_no_flight_is_changed
++// TEST: the_same_everywhere_it_is_built
++// TEST: refused_and_taken_away
++// TEST: not_on_a_hosts_earth
++// TEST: the_start_point
++// TEST: carried_and_shaken
++// TEST: its_replays
++
++#include "../core/orbit_core.h"
++#include "../core/orbit_guard.h"
++#include "../core/orbit_scene.h"
++#include "../core/orbit_skyline.h"
++#include "../core/orbit_storm.h"
++
++#include <cmath>
++#include <cstdio>
++#include <cstring>
++#include <vector>
++
++namespace {
++
++int failures = 0;
++
++#define CHECK(cond, ...)                                                   \
++    do {                                                                   \
++        if (!(cond)) {                                                     \
++            std::printf("  FAIL %s:%d: %s — ", __FILE__, __LINE__, #cond); \
++            std::printf(__VA_ARGS__);                                      \
++            std::printf("\n");                                             \
++            ++failures;                                                    \
++        }                                                                  \
++    } while (0)
++
++const double PI = 3.14159265358979323846, D2R = PI / 180, R2D = 180 / PI, RE = 6371000.0;
++const double LAT = 32.91569901, LON = -97.02600098, HDG = 180.3;   // KDFW 17C
++
++double get(int i) { return oc_out()[i]; }
++double storm(int i) { return oc_storm_out()[i]; }
++
++void fresh() { oc_reset(LAT, LON, HDG); }
++// The Gulf's storm standing still, so that what is measured is the storm's own wind.
++void still() { fresh(); oc_storm(1, OC_STORM_LAT, OC_STORM_LON, OC_STORM_COURSE_DEG, 0, OC_STORM_SEED); }
++
++struct S { double e, n, u, ge, gn, gu, rain, cloud; int part; };
++
++// The storm so many m east and north of where its middle was at nought, h up, at t.
++S at(double x, double y, double h, double t = 0) {
++    const double lat = OC_STORM_LAT + y / RE * R2D, lon = OC_STORM_LON + x / (RE * std::cos(lat * D2R)) * R2D;
++    double o[8];
++    S s;
++    s.part = oc_storm_at(lat, lon, h, t, o);
++    s.e = o[0]; s.n = o[1]; s.u = o[2]; s.ge = o[3]; s.gn = o[4]; s.gu = o[5]; s.rain = o[6]; s.cloud = o[7];
++    return s;
++}
++
++// Round a circle about the middle: the mean of the wind along the circle (anticlockwise) and across it (outward), and of the lift, with its least and most.
++struct Ring { double along, out, lift, least, most, rain, cloud, speed; };
++Ring ring(double r, double h, double t = 0, int n = 720) {
++    Ring o{0, 0, 0, 1e9, -1e9, 0, 0, 0};
++    for (int i = 0; i < n; ++i) {
++        const double th = 2 * PI * i / n, c = std::cos(th), s = std::sin(th);
++        const S a = at(r * c, r * s, h, t);
++        o.along += (-s * a.e + c * a.n) / n;
++        o.out += (c * a.e + s * a.n) / n;
++        o.lift += a.u / n;
++        o.least = std::fmin(o.least, a.u);
++        o.most = std::fmax(o.most, a.u);
++        o.rain += a.rain / n;
++        o.cloud += a.cloud / n;
++        o.speed += std::hypot(a.e, a.n) / n;
++    }
++    return o;
++}
++
++void theWindAgainstTheDistance() {
++    still();
++    // 3 km up, where the aircraft that measured it fly: the most of it, and where
++    double most = 0, where = 0;
++    for (double r = 1000; r < 100000; r += 250) { const double v = ring(r, 3000, 0, 90).along; if (v > most) { most = v; where = r; } }
++    std::printf("  3 km up: the most %.2f m/s, %.2f km out\n", most, where / 1000);
++    CHECK(std::fabs(most - OC_STORM_VMAX_MS * 1.02) < 2.0, "%.2f m/s", most);   // a band's 8 %% is on a part of each circle
++    CHECK(std::fabs(where - OC_STORM_RMAX_M) < 3500, "%.1f km", where / 1000);
++    // inside, a power of the distance near 1 (Willoughby's n): twice as far out, 2^1.1 the wind
++    const double v6 = ring(6000, 3000).along, v12 = ring(12000, 3000).along, n = std::log(v12 / v6) / std::log(2.0);
++    std::printf("  %.2f m/s at 6 km, %.2f at 12: as the distance to the power %.3f\n", v6, v12, n);
++    CHECK(std::fabs(n - 1.1) < 0.02, "%.3f", n);
++    // outside, steep at first and then slow: Willoughby's two lengths
++    const double v40 = ring(40000, 3000).along, v60 = ring(60000, 3000).along, v100 = ring(100000, 3000).along, v150 = ring(150000, 3000).along, v190 = ring(190000, 3000).along;
++    std::printf("  outside: %.1f at 40 km, %.1f at 60, %.1f at 100, %.1f at 150, %.1f at 190\n", v40, v60, v100, v150, v190);
++    const auto outer = [](double r) { return OC_STORM_VMAX_MS * (0.76 * std::exp(-(r - 24000) / 230000) + 0.24 * std::exp(-(r - 24000) / 25000)); };
++    for (double r : {40000.0, 60000.0, 100000.0, 150000.0, 190000.0}) {
++        const double v = ring(r, 3000).along;
++        CHECK(std::fabs(v / outer(r) - 1) < 0.07, "%.0f km: %.2f against %.2f", r / 1000, v, outer(r));
++    }
++    double last = 1e9;
++    for (double r = 34000; r < 259000; r += 2000) { const double v = ring(r, 3000, 0, 180).along; CHECK(v < last + 0.3, "more wind at %.0f km than nearer in: %.2f after %.2f", r / 1000, v, last); last = v; }
++    // and it turns the way a storm north of the equator does: east of the middle it blows to the north
++    const S e = at(50000, 0, 3000);
++    CHECK(e.n > 30 && std::fabs(e.e) < 5, "%.1f east, %.1f north", e.e, e.n);
++    CHECK(std::fabs(ring(60000, 3000).out) < 0.5, "%.2f m/s outward at 3 km", ring(60000, 3000).out);
++}
++
++void theEyeIsCalm() {
++    fresh();   // moving, as it is
++    double most = 0;
++    for (double h : {10.0, 200.0, 500.0, 1500.0, 3000.0, 9000.0})
++        for (double r : {0.0, 2000.0, 4000.0, 6000.0})
++            for (int i = 0; i < 12; ++i) {
++                const S a = at(r * std::cos(i * PI / 6), r * std::sin(i * PI / 6), h);
++                most = std::fmax(most, std::hypot(a.e + a.ge, a.n + a.gn));
++                CHECK(a.part == OC_STORM_IN_EYE && a.rain == 0 && a.cloud == 0 && std::fabs(a.u + a.gu) < 1.5, "%.0f km out, %.0f m up: part %d, rain %.1f, cloud %.2f, %.2f m/s up", r / 1000, h, a.part, a.rain, a.cloud, a.u + a.gu);
++            }
++    const S mid = at(0, 0, 500);
++    std::printf("  within 6 km of the middle the wind is at most %.1f m/s, gusts and all; at the middle %.2f (half the storm's own %.0f)\n", most, std::hypot(mid.e, mid.n), OC_STORM_SPEED_MS);
++    CHECK(most < 22, "%.1f m/s", most);
++    CHECK(std::fabs(std::hypot(mid.e, mid.n) - 0.5 * OC_STORM_SPEED_MS) < 0.05, "%.2f", std::hypot(mid.e, mid.n));
++    // and the stadium: the eye is wider higher up
++    double low = 0, high = 0;
++    for (double r = 10000; r < 40000; r += 100) { if (at(r, 0, 1000).part == OC_STORM_IN_EYE) low = r; if (at(r, 0, 13000).part == OC_STORM_IN_EYE) high = r; }
++    std::printf("  the eye's wall is %.1f km from the middle 1 km up and %.1f km at 13 km\n", low / 1000, high / 1000);
++    CHECK(low > 17000 && low < 20000 && high - low > 8000 && high - low < 11000, "%.1f and %.1f km", low / 1000, high / 1000);
++}
++
++void byHeight() {
++    still();
++    const auto peak = [](double h, double from, double to) { double m = 0; for (double r = from; r <= to; r += 500) m = std::fmax(m, ring(r, h, 0, 60).speed); return m; };
++    const double p10 = peak(10, 15000, 40000), p500 = peak(500, 15000, 40000), p3 = peak(3000, 15000, 40000), p8 = peak(8000, 15000, 45000), p12 = peak(12000, 15000, 50000), p16 = peak(16000, 15000, 50000);
++    std::printf("  the wall's most: %.1f m/s at 10 m, %.1f at 500 m, %.1f at 3 km, %.1f at 8, %.1f at 12, %.1f at 16\n", p10, p500, p3, p8, p12, p16);
++    CHECK(std::fabs(p500 / p3 - 1.2) < 0.03, "%.3f", p500 / p3);    // Franklin, Black and Valde: most some 500 m up
++    CHECK(std::fabs(p10 / p3 - 0.9) < 0.03, "%.3f", p10 / p3);      // and nine tenths at the sea
++    CHECK(p8 < p3 && p12 < p8 && p16 < 0.15 * p3, "%.1f %.1f %.1f %.1f", p3, p8, p12, p16);
++    const double far10 = ring(120000, 10).speed, far500 = ring(120000, 500).speed, far3 = ring(120000, 3000).speed;
++    std::printf("  120 km out: %.3f of the wind at 3 km at 10 m, %.3f at 500 m\n", far10 / far3, far500 / far3);
++    CHECK(std::fabs(far10 / far3 - 0.8) < 0.03 && std::fabs(far500 / far3 - 1.1) < 0.06, "%.3f %.3f", far10 / far3, far500 / far3);
++    const S top = at(26000, 0, OC_STORM_TOP_M + 1);
++    CHECK(top.e == 0 && top.n == 0 && top.u == 0 && top.ge == 0, "wind over its top");
++}
++
++void inwardAtTheSea() {
++    still();
++    for (double r : {30000.0, 60000.0, 120000.0}) {
++        const Ring low = ring(r, 10), mid = ring(r, 800), high = ring(r, 2000);
++        const double a = std::atan2(-low.out, low.along) * R2D, b = std::atan2(-mid.out, mid.along) * R2D;
++        std::printf("  %.0f km out: turned inward by %.1f degrees at 10 m, %.1f at 800 m, %.2f m/s inward at 2 km\n", r / 1000, a, b, -high.out);
++        CHECK(a > 20 && a < 23 && b > 5 && b < 15 && std::fabs(high.out) < 0.3, "%.1f %.1f %.2f", a, b, high.out);   // Zhang and Uhlhorn: 23 degrees or so at the sea
++    }
++    const Ring eye = ring(8000, 10);
++    CHECK(std::fabs(eye.out) < 0.2, "%.2f m/s across the circles in the eye", eye.out);
++}
++
++void theWallLifts() {
++    still();
++    // 9 km up the wall's ring stands 21.6 + 0.8 x 9 = 28.8 km out; the lift is a kilometre inside the strongest wind
++    const Ring up = ring(27800, 9000, 0, 2880);
++    std::printf("  the wall 9 km up: %.2f m/s up round the ring, from %.2f to %.2f\n", up.lift, up.least, up.most);
++    CHECK(up.lift > 4 && up.lift < 6, "%.2f", up.lift);            // 3 to 6 m/s round the ring
++    CHECK(up.most > 14 && up.most <= 20, "%.2f", up.most);         // and cores that are rare and strong
++    CHECK(up.least > 0, "%.2f", up.least);
++    int fast = 0;
++    for (int i = 0; i < 2880; ++i) { const double th = 2 * PI * i / 2880; if (at(27800 * std::cos(th), 27800 * std::sin(th), 9000).u > 10) ++fast; }
++    std::printf("  over 10 m/s on %.1f %% of the ring\n", fast / 28.8);
++    CHECK(fast > 0 && fast < 0.15 * 2880, "%d of 2880", fast);     // Jorgensen, Zipser and LeMone: the strongest tenth
++    // the same core an hour's turn on: it is carried round, it does not flicker
++    double best = -1e9, bestTh = 0, later = -1e9, laterTh = 0;
++    for (int i = 0; i < 2880; ++i) {
++        const double th = 2 * PI * i / 2880, a = at(27800 * std::cos(th), 27800 * std::sin(th), 9000, 0).u, b = at(27800 * std::cos(th), 27800 * std::sin(th), 9000, 300).u;
++        if (a > best) { best = a; bestTh = th; }
++        if (b > later) { later = b; laterTh = th; }
++    }
++    const double went = std::remainder(laterTh - bestTh, 2 * PI);
++    std::printf("  the strongest core went %.1f degrees round in five minutes\n", went * R2D);
++    CHECK(std::fabs(later - best) < 0.5 && went > 20 * D2R && went < 40 * D2R, "%.2f then %.2f, %.1f degrees", best, later, went * R2D);
++    // beside it the air sinks: under the rain outside (below 5 km), and in a sheath on the eye's side
++    const Ring under = ring(24000 - 1000 + 6000, 3000, 0, 1440), sheath = ring(24000 - 5000, 3000, 0, 1440), higher = ring(21600 + 0.8 * 8000 - 1000 + 6000, 8000, 0, 360);
++    std::printf("  3 km up: %.2f m/s under the rain outside it (to %.2f), %.2f in the sheath inside; 8 km up outside %.2f\n", under.lift, under.least, sheath.lift, higher.lift);
++    CHECK(under.lift < -3 && under.lift > -6 && under.least > -11 && under.least < -6, "%.2f, %.2f", under.lift, under.least);
++    CHECK(sheath.lift < -1 && sheath.lift > -3, "%.2f", sheath.lift);
++    CHECK(higher.lift > -0.5, "%.2f", higher.lift);
++    // and nothing goes through the sea
++    for (double r = 15000; r < 60000; r += 1500) { const S a = at(r, 500, 0); CHECK(a.u == 0 && a.gu == 0, "%.3f m/s up at the sea, %.0f km out", a.u + a.gu, r / 1000); }
++}
++
++void bandsOfRain() {
++    still();
++    // along a circle 80 km out the rain comes and goes three times; where it rains hard there is cloud and more wind
++    int bands = 0;
++    bool in = false;
++    double most = 0, least = 1e9, windIn = 0, windOut = 0;
++    int nIn = 0, nOut = 0;
++    for (int i = 0; i <= 3600; ++i) {
++        const double th = 2 * PI * i / 3600;
++        const S a = at(80000 * std::cos(th), 80000 * std::sin(th), 2000);
++        most = std::fmax(most, a.rain);
++        least = std::fmin(least, a.rain);
++        const double v = std::hypot(a.e, a.n);
++        if (a.rain > 20) { if (!in) ++bands; in = true; windIn += v; ++nIn; CHECK(a.cloud > 0.6, "rain of %.0f mm/h out of cloud %.2f", a.rain, a.cloud); }
++        else if (a.rain < 6) { in = false; windOut += v; ++nOut; }
++    }
++    std::printf("  80 km out: %d bands; rain from %.1f to %.1f mm/h; %.1f m/s in them, %.1f between\n", bands, least, most, windIn / nIn, windOut / nOut);
++    CHECK(bands == 3 && most > 25 && most < 30 && least < 4, "%d bands, %.1f to %.1f", bands, least, most);
++    CHECK(windIn / nIn > 1.04 * windOut / nOut, "%.2f and %.2f", windIn / nIn, windOut / nOut);
++    // a band comes in as it goes round anticlockwise: the same band is nearer the middle a quarter turn on
++    const auto bandAt = [](double th, double from, double to) { double best = 0, where = 0; for (double r = from; r < to; r += 100) { const S a = at(r * std::cos(th), r * std::sin(th), 2000); if (a.rain > best) { best = a.rain; where = r; } } return where; };
++    double th0 = 0, r0 = 0;
++    for (th0 = 0; th0 < 2 * PI; th0 += 0.05) { r0 = bandAt(th0, 60000, 150000); if (r0 > 90000 && r0 < 120000) break; }
++    const double r1 = bandAt(th0 + 0.4, 0.75 * r0, r0);
++    std::printf("  a band %.1f km out is %.1f km out 0.4 rad further round: a crossing angle of %.1f degrees\n", r0 / 1000, r1 / 1000, std::atan(std::log(r0 / r1) / 0.4) * R2D);
++    CHECK(std::fabs(std::atan(std::log(r0 / r1) / 0.4) * R2D - 17) < 2.5, "%.1f and %.1f km", r0 / 1000, r1 / 1000);
++    // the wall rains hardest, the eye not at all, and over the freezing height it is not rain
++    const Ring wall = ring(27000, 1000), eye = ring(10000, 1000), high = ring(27000 + 4000, 7000);
++    std::printf("  rain: %.0f mm/h in the wall, %.1f in the eye, %.1f at 7 km\n", wall.rain, eye.rain, high.rain);
++    CHECK(wall.rain > 50 && eye.rain == 0 && high.rain == 0, "%.1f %.1f %.1f", wall.rain, eye.rain, high.rain);
++    CHECK(wall.cloud > 0.99 && eye.cloud == 0, "%.2f %.2f", wall.cloud, eye.cloud);
++}
++
++void itsGusts() {
++    still();
++    // along a line through the bands between two of them, a wing's breadth at a time: no mean, and the deviation the storm says
++    struct Where { double x, y, h, share; const char* what; };
++    // the share of the wind that the gusts' deviation is: 4 %, with 4 more in a band and 5 more in the wall
++    for (const Where& w : {Where{0, -110000, 3000, 0.04, "between the bands"}, Where{26000, 0, 3000, 0.09, "in the wall"}}) {
++        double sum[3] = {0, 0, 0}, sq[3] = {0, 0, 0}, wind = 0;
++        const int n = 6000;
++        for (int i = 0; i < n; ++i) {
++            const double along = (i - n / 2) * 20.0;   // 120 km of it, along the wind
++            const double th = std::atan2(w.y, w.x) + along / std::hypot(w.x, w.y), r = std::hypot(w.x, w.y);
++            const S a = at(r * std::cos(th), r * std::sin(th), w.h);
++            const double gs[3] = {a.ge, a.gn, a.gu};
++            for (int k = 0; k < 3; ++k) { sum[k] += gs[k]; sq[k] += gs[k] * gs[k]; }
++            wind += std::hypot(a.e, a.n) / n;
++        }
++        double sd[3];
++        for (int k = 0; k < 3; ++k) sd[k] = std::sqrt(sq[k] / n - (sum[k] / n) * (sum[k] / n));
++        std::printf("  %s, wind %.1f m/s: gusts of %.2f, %.2f, %.2f m/s east, north and up (means %.2f, %.2f, %.2f)\n", w.what, wind, sd[0], sd[1], sd[2], sum[0] / n, sum[1] / n, sum[2] / n);
++        for (int k = 0; k < 3; ++k) {
++            CHECK(sd[k] > 0.6 * w.share * wind && sd[k] < 1.6 * w.share * wind, "%s: %.2f m/s against %.2f", w.what, sd[k], w.share * wind);
++            CHECK(std::fabs(sum[k] / n) < 0.5 * sd[k], "%s: a mean of %.2f", w.what, sum[k] / n);
++        }
++    }
++    // they are the seed's: the same again, others with another, and the wind round the middle the same with any
++    const S a = at(40000, 30000, 2500, 77), again = at(40000, 30000, 2500, 77);
++    oc_storm(1, OC_STORM_LAT, OC_STORM_LON, OC_STORM_COURSE_DEG, 0, OC_STORM_SEED + 1);
++    const S other = at(40000, 30000, 2500, 77);
++    CHECK(a.ge == again.ge && a.gn == again.gn && a.gu == again.gu, "not the same twice");
++    CHECK(other.ge != a.ge && other.gu != a.gu, "another seed, the same gusts");
++    // and they change in a few seconds where one stands, not in a step
++    still();
++    const S now = at(40000, 30000, 2500, 100), soon = at(40000, 30000, 2500, 100.02), then = at(40000, 30000, 2500, 160);
++    CHECK(std::fabs(now.ge - soon.ge) < 0.05 && std::fabs(now.ge - then.ge) + std::fabs(now.gn - then.gn) + std::fabs(now.gu - then.gu) > 0.3, "%.3f, %.3f, %.3f", now.ge, soon.ge, then.ge);
++}
++
++void itEnds() {
++    still();
++    const Ring whole = ring(199000, 3000), half = ring(230000, 3000), last = ring(259000, 3000);
++    std::printf("  %.1f m/s at 199 km, %.1f at 230, %.3f at 259\n", whole.along, half.along, last.along);
++    CHECK(whole.along > 17 && half.along > 0.3 * whole.along && half.along < 0.6 * whole.along && last.along < 0.05, "%.2f %.2f %.3f", whole.along, half.along, last.along);
++    for (int i = 0; i < 36; ++i) {
++        const S a = at(261000 * std::cos(i * PI / 18), 261000 * std::sin(i * PI / 18), 3000);
++        CHECK(a.part == OC_STORM_IN_NONE && a.e == 0 && a.n == 0 && a.u == 0 && a.ge == 0 && a.rain == 0 && a.cloud == 0, "something of it 261 km out");
++    }
++    // the platform is 300 km off, the shore further: there the air is as it was
++    double o[8];
++    CHECK(oc_storm_at(28.79, -94.53, 50, 0, o) == OC_STORM_IN_NONE && o[0] == 0 && o[1] == 0, "wind at the platform");
++    CHECK(oc_storm_at(28.79, -94.53, 50, 7200, o) == OC_STORM_IN_NONE && o[0] == 0 && o[1] == 0, "wind at the platform two hours on");
++}
++
++void itMoves() {
++    fresh();
++    oc_scene(OC_SCENE_STORM);
++    const double t0 = get(OC_T), lat0 = storm(OC_STORM_MID_LAT), lon0 = storm(OC_STORM_MID_LON);
++    oc_step(50 * 100);
++    const double dt = get(OC_T) - t0, north = (storm(OC_STORM_MID_LAT) - lat0) * D2R * RE, east = (storm(OC_STORM_MID_LON) - lon0) * D2R * RE * std::cos(lat0 * D2R);
++    std::printf("  in %.0f s its middle went %.1f m east and %.1f m north\n", dt, east, north);
++    CHECK(std::fabs(east - OC_STORM_SPEED_MS * dt * std::sin(OC_STORM_COURSE_DEG * D2R)) < 2 && std::fabs(north - OC_STORM_SPEED_MS * dt * std::cos(OC_STORM_COURSE_DEG * D2R)) < 2, "%.1f, %.1f", east, north);
++    // and the wind goes with it: what was at the middle is at the middle
++    double o[8];
++    oc_storm_at(storm(OC_STORM_MID_LAT), storm(OC_STORM_MID_LON), 500, get(OC_T), o);
++    CHECK(std::fabs(std::hypot(o[0], o[1]) - 0.5 * OC_STORM_SPEED_MS) < 0.05, "%.2f m/s at its middle", std::hypot(o[0], o[1]));
++    // never nearer the platform
++    const double la = storm(OC_STORM_MID_LAT) * D2R, lo = storm(OC_STORM_MID_LON) * D2R, pa = 28.79 * D2R, po = -94.53 * D2R;
++    const double off = RE * std::acos(std::sin(la) * std::sin(pa) + std::cos(la) * std::cos(pa) * std::cos(lo - po));
++    std::printf("  %.1f km from the platform\n", off / 1000);
++    CHECK(off > 299000 && off < 303000, "%.1f km", off / 1000);
++}
++
++void farFromItNoFlightIsChanged() {
++    // the crew's flight from the runway, and one over the platform: with the storm and with none, the same to the bit
++    for (int which = 0; which < 2; ++which) {
++        std::vector<double> with, without;
++        for (int pass = 0; pass < 2; ++pass) {
++            fresh();
++            if (which) oc_scene(OC_SCENE_GULF);
++            if (pass) oc_storm(0, 0, 0, 0, 0, 0);
++            oc_step(which ? 3000 : 12000);
++            std::vector<double>& into = pass ? without : with;
++            into.assign(oc_out(), oc_out() + oc_out_len());
++            CHECK(storm(OC_STORM_NEAR) == 0, "the storm is where this flight is");
++            CHECK(storm(OC_STORM_ON) == (pass ? 0 : 1), "on %.0f", storm(OC_STORM_ON));
++        }
++        CHECK(with.size() == without.size() && std::memcmp(with.data(), without.data(), with.size() * sizeof(double)) == 0, "%s differs with the storm there", which ? "the flight over the platform" : "the crew's flight");
++    }
++    std::printf("  240 s of the crew's climb and 60 s over the platform: the readouts the same to the bit with the storm and with none\n");
++}
++
++void theSameEverywhereItIsBuilt() {
++    fresh();
++    // places all through it, at a time: what every build must give, to what a cosine may differ by
++    const double want[][4] = {
++        {-16.359534, 59.392748, -5.117238, 52.376624},
++        {-7.821155, -36.019698, 2.592212, 27.305220},
++        {-33.138799, 1.644305, -0.191674, 3.000402},
++        {0.856478, -19.047682, 0.146741, 0.000000},
++        {32.251552, 33.533591, 2.379885, 0.000000},
++    };
++    const double where[][4] = {{27000, 1500, 600, 30}, {-70000, 20000, 2500, 300}, {5000, 90000, 4000, 900}, {-3000, 4000, 1200, 1200}, {20000, -22000, 9000, 60}};
++    for (int i = 0; i < 5; ++i) {
++        const S a = at(where[i][0], where[i][1], where[i][2], where[i][3]);
++        std::printf("  %.0f km east, %.0f north, %.0f m up, at %.0f s: %.6f, %.6f, %.6f m/s east, north and up; rain %.6f mm/h\n", where[i][0] / 1000, where[i][1] / 1000, where[i][2], where[i][3], a.e + a.ge, a.n + a.gn, a.u + a.gu, a.rain);
++        CHECK(std::fabs(a.e + a.ge - want[i][0]) < 2e-6 && std::fabs(a.n + a.gn - want[i][1]) < 2e-6 && std::fabs(a.u + a.gu - want[i][2]) < 2e-6 && std::fabs(a.rain - want[i][3]) < 2e-6, "place %d", i);
++    }
++}
++
++void refusedAndTakenAway() {
++    fresh();
++    const double nan = std::nan("");
++    const unsigned h0 = oc_hash();
++    oc_storm(1, nan, -90, 0, 5, 1);
++    oc_storm(1, 25, nan, 0, 5, 1);
++    oc_storm(1, 25, -90, nan, 5, 1);
++    oc_storm(1, 25, -90, 0, nan, 1);
++    oc_storm(1, 75, -90, 0, 5, 1);
++    oc_storm(1, 25, -90, 0, -1, 1);
++    oc_storm(1, 25, -90, 0, 31, 1);
++    CHECK(oc_hash() == h0, "a storm that should have been refused was taken");
++    CHECK(at(26000, 0, 3000).n > 40, "the Gulf's own is gone");
++    oc_storm(1, 20, -60, 90, 3, 9);
++    CHECK(oc_hash() != h0, "the hash does not know where the storm is");
++    double o[8];
++    CHECK(oc_storm_at(20, -60 + 26000 / (RE * std::cos(20 * D2R)) * R2D, 3000, 0, o) == OC_STORM_IN_WALL && o[1] > 40, "it is not where it was put: %.1f", o[1]);
++    CHECK(at(26000, 0, 3000).n == 0, "and still in the Gulf");
++    oc_storm(0, 0, 0, 0, 0, 0);
++    CHECK(oc_storm_at(20, -60, 3000, 0, o) == OC_STORM_IN_NONE && storm(OC_STORM_ON) == 0, "taken away, and there");
++    const unsigned off = oc_hash();
++    CHECK(off != h0, "the hash does not know that there is none");
++    fresh();
++    CHECK(oc_hash() == h0 && at(26000, 0, 3000).n > 40, "a new flight has not the Gulf's own");
++}
++
++void notOnAHostsEarth() {
++    fresh();
++    CHECK(at(26000, 0, 3000).n > 40, "no storm on this Earth");
++    oc_ground_by([](double, double, void*) { return 0.0; }, nullptr, 0);
++    fresh();
++    const S a = at(26000, 0, 3000);
++    oc_scene(OC_SCENE_STORM);
++    const double on = storm(OC_STORM_ON), near = storm(OC_STORM_NEAR), wind = storm(OC_STORM_SPEED);
++    // and a flight there is flown in still air: the same to the bit as with the storm taken away
++    std::vector<double> with, without;
++    for (int pass = 0; pass < 2; ++pass) {
++        fresh();
++        oc_scene(OC_SCENE_STORM);
++        if (pass) oc_storm(0, 0, 0, 0, 0, 0);
++        oc_step(500);
++        (pass ? without : with).assign(oc_out(), oc_out() + oc_out_len());
++    }
++    CHECK(std::memcmp(with.data(), without.data(), with.size() * sizeof(double)) == 0, "a flight on a host's Earth is blown about by this Earth's storm");
++    oc_ground_by(nullptr, nullptr, 0);
++    fresh();
++    CHECK(a.n == 0 && a.part == OC_STORM_IN_NONE && on == 0 && near == 0 && wind == 0, "a storm on a host's Earth: %.1f m/s, on %.0f", a.n, on);
++    CHECK(at(26000, 0, 3000).n > 40, "and none on this one after");
++}
++
++void theStartPoint() {
++    fresh();
++    CHECK(oc_scene(OC_SCENE_STORM) == 1, "no such start point");
++    std::printf("  %.2f km from the middle, seen from it along %.1f; %.0f m up, %.1f m/s through the air, heading %.1f; wind %.1f m/s from %.0f; part %.0f, rain %.1f mm/h, %.0f hPa\n", storm(OC_STORM_DIST) / 1000,
++                storm(OC_STORM_BEARING_DEG), get(OC_ALT), get(OC_TAS), get(OC_HDG_DEG), storm(OC_STORM_SPEED), storm(OC_STORM_FROM_DEG), storm(OC_STORM_PART), storm(OC_STORM_RAIN), storm(OC_STORM_PRESSURE));
++    CHECK(std::fabs(storm(OC_STORM_DIST) - 60000) < 50 && std::fabs(storm(OC_STORM_BEARING_DEG) - 320) < 0.1, "%.1f km along %.1f", storm(OC_STORM_DIST) / 1000, storm(OC_STORM_BEARING_DEG));
++    CHECK(std::fabs(get(OC_ALT) - 3000) < 1 && std::fabs(get(OC_TAS) - 250) < 8, "%.0f m, %.1f m/s", get(OC_ALT), get(OC_TAS));   // through the air it is in, but for the gust of the moment
++    CHECK(storm(OC_STORM_ON) == 1 && storm(OC_STORM_NEAR) == 1 && storm(OC_STORM_PART) == OC_STORM_IN_BANDS, "part %.0f", storm(OC_STORM_PART));
++    CHECK(storm(OC_STORM_SPEED) > 35 && storm(OC_STORM_SPEED) < 55, "%.1f m/s", storm(OC_STORM_SPEED));
++    CHECK(get(OC_CRASHED) == 0, "a wreck");
++    // let alone for ten seconds it flies on: no jolt at the start
++    double most = 0, least = 9;
++    for (int i = 0; i < 500; ++i) { oc_step(1); most = std::fmax(most, get(OC_G)); least = std::fmin(least, get(OC_G)); }
++    std::printf("  ten seconds let alone: from %.2f to %.2f g, %.0f m up\n", least, most, get(OC_ALT));
++    CHECK(most < 2.2 && least > 0.1 && std::fabs(get(OC_ALT) - 3000) < 250, "%.2f to %.2f g, %.0f m", least, most, get(OC_ALT));
++}
++
++void carriedAndShaken() {
++    // the same craft let alone from the start point, the guard on: in the storm, and with the storm taken away
++    struct Flown { double e, n, u, most, least, dev; int wall, eye; bool wreck; double took; };
++    const auto fly = [](bool with, int steps) {
++        fresh();
++        oc_scene(OC_SCENE_STORM);
++        if (!with) oc_storm(0, 0, 0, 0, 0, 0);
++        oc_guard(1);
++        Flown f{0, 0, 0, 0, 9, 0, 0, 0, false, 0};
++        double sum = 0, sq = 0;
++        for (int i = 0; i < steps; ++i) {
++            oc_step(1);
++            const double gNow = get(OC_G);
++            f.most = std::fmax(f.most, gNow);
++            f.least = std::fmin(f.least, gNow);
++            sum += gNow;
++            sq += gNow * gNow;
++            if (with && storm(OC_STORM_PART) == OC_STORM_IN_WALL) ++f.wall;
++            if (with && storm(OC_STORM_PART) == OC_STORM_IN_EYE) ++f.eye;
++            if (oc_guard_out()[OC_GUARD_FLYING] != 0) f.took += 0.02;
++        }
++        f.e = get(OC_SITE_E); f.n = get(OC_SITE_N); f.u = get(OC_SITE_U);
++        f.dev = std::sqrt(sq / steps - (sum / steps) * (sum / steps));
++        f.wreck = get(OC_CRASHED) != 0;
++        return f;
++    };
++    // a minute in the bands: over the sea it goes where its own way through the air and the wind there take it
++    {
++        fresh();
++        oc_scene(OC_SCENE_STORM);
++        const double lat0 = get(OC_LAT_DEG), lon0 = get(OC_LON_DEG);
++        double ownE = 0, ownN = 0, windE = 0, windN = 0;
++        for (int i = 0; i < 3000; ++i) {
++            const double c = std::cos(get(OC_PITCH_DEG) * D2R - get(OC_ALPHA_DEG) * D2R) * get(OC_TAS) * 0.02, hd = (get(OC_HDG_DEG) + get(OC_BETA_DEG)) * D2R;
++            ownE += c * std::sin(hd); ownN += c * std::cos(hd);
++            windE += storm(OC_STORM_E) * 0.02; windN += storm(OC_STORM_N) * 0.02;
++            oc_step(1);
++        }
++        const double wentN = (get(OC_LAT_DEG) - lat0) * D2R * (RE + 3000), wentE = (get(OC_LON_DEG) - lon0) * D2R * (RE + 3000) * std::cos(lat0 * D2R);
++        const double carriedE = wentE - ownE, carriedN = wentN - ownN, wind = std::hypot(windE, windN);
++        std::printf("  a minute in the bands: carried %.2f km east and %.2f north of its own way through the air; the wind there over that minute, %.2f and %.2f\n", carriedE / 1000, carriedN / 1000, windE / 1000, windN / 1000);
++        CHECK(wind > 60 * 30 && std::hypot(carriedE - windE, carriedN - windN) < 0.06 * wind, "%.0f m off, of %.0f", std::hypot(carriedE - windE, carriedN - windN), wind);
++    }
++    const Flown in = fly(true, 3000), out = fly(false, 3000);
++    std::printf("  and shaken: %.2f to %.2f g, deviation %.3f; with the storm taken away %.2f to %.2f, %.3f\n", in.least, in.most, in.dev, out.least, out.most, out.dev);
++    CHECK(in.dev > 2 * out.dev + 0.02 && in.most < 3.5 && in.least > -1.5, "%.3f against %.3f; %.2f to %.2f g", in.dev, out.dev, in.least, in.most);
++    CHECK(!in.wreck && !out.wreck, "a wreck");
++    // on through the wall into the eye: shaken harder there, and whole
++    const Flown through = fly(true, 11000);
++    std::printf("  220 s let alone: %.1f s in the wall, %.1f s in the eye; %.2f to %.2f g; the guard had it %.1f s\n", through.wall * 0.02, through.eye * 0.02, through.least, through.most, through.took);
++    CHECK(through.wall > 500 && through.eye > 500 && !through.wreck, "%d steps in the wall, %d in the eye, wreck %d", through.wall, through.eye, (int)through.wreck);
++    CHECK(through.most > in.most && through.most < 6, "%.2f g", through.most);
++}
++
++void itsReplays() {
++    unsigned h[2];
++    for (int pass = 0; pass < 2; ++pass) {
++        fresh();
++        oc_scene(OC_SCENE_STORM);
++        for (int i = 0; i < 4000; ++i) {
++            const double a = std::sin(i * 0.013), b = std::sin(i * 0.007 + 1);
++            oc_controls(0.3 * a, 0.5 * b, 0, 0.6, 0, 0, 0, 0, 0);
++            oc_step(1);
++        }
++        h[pass] = oc_hash();
++    }
++    std::printf("  80 s thrown about in it, twice: %08x and %08x\n", h[0], h[1]);
++    CHECK(h[0] == h[1], "%08x and %08x", h[0], h[1]);
++}
++
++struct Test { const char* name; void (*fn)(); };
++const Test tests[] = {
++    {"the_wind_against_the_distance", theWindAgainstTheDistance},
++    {"the_eye_is_calm", theEyeIsCalm},
++    {"by_height", byHeight},
++    {"inward_at_the_sea", inwardAtTheSea},
++    {"the_wall_lifts", theWallLifts},
++    {"bands_of_rain", bandsOfRain},
++    {"its_gusts", itsGusts},
++    {"it_ends", itEnds},
++    {"it_moves", itMoves},
++    {"far_from_it_no_flight_is_changed", farFromItNoFlightIsChanged},
++    {"the_same_everywhere_it_is_built", theSameEverywhereItIsBuilt},
++    {"refused_and_taken_away", refusedAndTakenAway},
++    {"not_on_a_hosts_earth", notOnAHostsEarth},
++    {"the_start_point", theStartPoint},
++    {"carried_and_shaken", carriedAndShaken},
++    {"its_replays", itsReplays},
++};
++
++}   // namespace
++
++int main(int argc, char** argv) {
++    int ran = 0;
++    for (const Test& t : tests) {
++        if (argc > 1 && std::strcmp(argv[1], t.name) != 0) continue;
++        const int before = failures;
++        std::printf("%s\n", t.name);
++        t.fn();
++        std::printf("  %s\n", failures == before ? "ok" : "FAILED");
++        ++ran;
++    }
++    if (ran == 0) { std::printf("no test named %s\n", argc > 1 ? argv[1] : "?"); return 2; }
++    return failures ? 1 : 0;
++}
+diff --git a/unreal/RunwayToRing/Source/RunwayToRing/Private/Bridge/Desk.cpp b/unreal/RunwayToRing/Source/RunwayToRing/Private/Bridge/Desk.cpp
+index b9220fae..19d82d75 100644
+--- a/unreal/RunwayToRing/Source/RunwayToRing/Private/Bridge/Desk.cpp
++++ b/unreal/RunwayToRing/Source/RunwayToRing/Private/Bridge/Desk.cpp
+@@ -108,6 +108,7 @@ const SceneView SCENE_VIEWS[] = {
+     {View::Chase, 0, 0.13, 58, true},        // low over the Gulf
+     {View::Chase, 0, 0.12, 56, true},        // in line with a street of Dallas
+     {View::Chase, 0, 0.14, 58, false},       // on the wings over the Ring's floor
++    {View::Chase, 0, 0.16, 62, true},        // in the bands of the Gulf's storm
+ };
+ static_assert(sizeof SCENE_VIEWS / sizeof SCENE_VIEWS[0] == OC_SCENE_COUNT, "a view for each start point");
+ 
+diff --git a/unreal/RunwayToRing/Source/RunwayToRing/Private/Bridge/Readouts.cpp b/unreal/RunwayToRing/Source/RunwayToRing/Private/Bridge/Readouts.cpp
+index 18c86f5a..7541ca32 100644
+--- a/unreal/RunwayToRing/Source/RunwayToRing/Private/Bridge/Readouts.cpp
++++ b/unreal/RunwayToRing/Source/RunwayToRing/Private/Bridge/Readouts.cpp
+@@ -17,6 +17,8 @@ void read(Snapshot* s) {
+     std::memcpy(s->sky, oc_sky_out(), sizeof s->sky);
+     std::memcpy(s->wind, oc_wind_out(), sizeof s->wind);
+     std::memcpy(s->sea, oc_sea_out(), sizeof s->sea);
++    std::memcpy(s->storm, oc_storm_out(), sizeof s->storm);
++    std::memcpy(s->stormShape, oc_storm_shape_out(), sizeof s->stormShape);
+     std::memcpy(s->rig, oc_rig_out(), sizeof s->rig);
+     std::memcpy(s->ship, oc_ship_out(), sizeof s->ship);
+     std::memcpy(s->ringAir, oc_ring_air_out(), sizeof s->ringAir);
+@@ -51,6 +53,8 @@ bool blocksAgree(std::string* why) {
+         {"oc_sky_out", oc_sky_out_len(), OC_SKY_COUNT},
+         {"oc_wind_out", oc_wind_out_len(), OC_WIND_COUNT},
+         {"oc_sea_out", oc_sea_out_len(), OC_SEA_COUNT},
++        {"oc_storm_out", oc_storm_out_len(), OC_STORM_COUNT},
++        {"oc_storm_shape_out", oc_storm_shape_out_len(), OC_STORM_SHAPE_COUNT},
+         {"oc_rig_out", oc_rig_out_len(), OC_RIG_COUNT},
+         {"oc_ship_out", oc_ship_out_len(), OC_SHIP_COUNT},
+         {"oc_ring_air_out", oc_ring_air_out_len(), OC_RA_COUNT},
+diff --git a/unreal/RunwayToRing/Source/RunwayToRing/Private/Bridge/Words.cpp b/unreal/RunwayToRing/Source/RunwayToRing/Private/Bridge/Words.cpp
+index 7ac3ebea..d2a4c6fa 100644
+--- a/unreal/RunwayToRing/Source/RunwayToRing/Private/Bridge/Words.cpp
++++ b/unreal/RunwayToRing/Source/RunwayToRing/Private/Bridge/Words.cpp
+@@ -1022,7 +1022,7 @@ const char* sceneName(int scene) {
+     static const char* const W[] = {"on 17C", "in the air over Dallas", "on long final to 17C", "at the edge of space", "in orbit, the Ring ahead", "at the hold point off the hub's port", "in the open Ring, at the autoland's fix",
+         "hovering over the deck", "on a pad", "coming home, at the edge of the air", "in line with 17C, high, the tank dry",
+         "in the mouth of the Range's valley, low over its river", "low over the Gulf, the platform ahead", "low over Dallas, in line with a street",
+-        "in the open Ring, on the wings low over its floor"};
++        "in the open Ring, on the wings low over its floor", "in the bands of the Gulf's storm, flying in"};
+     return pick(W, scene);
+ }
+ 
+diff --git a/unreal/RunwayToRing/Source/RunwayToRing/Private/Core/Core_storm.cpp b/unreal/RunwayToRing/Source/RunwayToRing/Private/Core/Core_storm.cpp
+new file mode 100644
+index 00000000..c0d26149
+--- /dev/null
++++ b/unreal/RunwayToRing/Source/RunwayToRing/Private/Core/Core_storm.cpp
+@@ -0,0 +1,4 @@
++// Core_storm.cpp - the flight core's storm.cpp, compiled into this module from flight/orbit/core, where it stands.
++// Made by flight/orbit/unreal/tools/wrap-core.cmake; not for editing. MIT.
++#include "CoreSource.h"
++#include "storm.cpp"
+diff --git a/unreal/RunwayToRing/Source/RunwayToRing/Public/Bridge/Readouts.h b/unreal/RunwayToRing/Source/RunwayToRing/Public/Bridge/Readouts.h
+index fac2d09b..fe53b725 100644
+--- a/unreal/RunwayToRing/Source/RunwayToRing/Public/Bridge/Readouts.h
++++ b/unreal/RunwayToRing/Source/RunwayToRing/Public/Bridge/Readouts.h
+@@ -27,6 +27,7 @@
+ #include "orbit_ring_air.h"
+ #include "orbit_scene.h"
+ #include "orbit_sea.h"
++#include "orbit_storm.h"
+ #include "orbit_show.h"
+ #include "orbit_skyline.h"
+ #include "orbit_sky.h"
+@@ -55,6 +56,8 @@ struct Snapshot {
+     double wind[OC_WIND_COUNT] = {};
+     double rig[OC_RIG_COUNT] = {};   // the craft against the platform's landing deck (orbit_rig.h); its boxes are oc_rig_boxes_out's
+     double ship[OC_SHIP_COUNT] = {};   // the supply ship beside it; its boxes are oc_ship_boxes_out's
++    double storm[OC_STORM_COUNT] = {};   // the Gulf's storm where the craft is (orbit_storm.h)
++    double stormShape[OC_STORM_SHAPE_COUNT] = {};   // and what it is made of, its bands where they are now
+     double sea[OC_SEA_COUNT] = {};   // the Gulf's water where the craft is (orbit_sea.h); its waves are oc_sea_waves_out's, the same all day
+     double ringAir[OC_RA_COUNT] = {};
+     double autoland[OC_AL_COUNT] = {};
+diff --git a/web/src/earth.js b/web/src/earth.js
+index 969cc9fc..d6172220 100644
+--- a/web/src/earth.js
++++ b/web/src/earth.js
+@@ -684,6 +684,10 @@ export class Earth {
+ 
+   // The tier: the textures' sizes and the shader's costs. Textures are painted again only where their
+   // size changes.
++  // For a pass of another part's that is walked through the globe's air as the heaps are (the storm): the shader that has every function and
++  // uniform of the globe's own before `own`, which ends in its main(). To be asked for again when the quality changes.
++  shaderWith(own) { return { vertexShader: VERTEX, fragmentShader: SHARED + own, defines: { ...this.costs, EARTH_PASS: 4, SMOOTH_ONLY: 1, TONED: 0 } }; }
++
+   setQuality(quality) {
+     const q = { ...DEFAULT, ...(quality.earth || quality) };
+     if (this.maskWidth !== q.mask) {
+@@ -718,6 +722,7 @@ export class Earth {
+       m.needsUpdate = true;
+     }
+     this.cumulus.setQuality(VERTEX, SHARED + CUMULUS_GLSL + CUMULUS_MAIN, { ...costs, EARTH_PASS: 4, SMOOTH_ONLY: 1, TONED: 0 }, q.cumulusSteps, q.cumulusShare);
++    this.costs = costs;
+     this.quality = q;
+     this.setResolution(q.resolution ?? 1);
+   }
+diff --git a/web/src/features.js b/web/src/features.js
+index 666f1c92..c60c74c7 100644
+--- a/web/src/features.js
++++ b/web/src/features.js
+@@ -57,6 +57,7 @@ import { sea } from './sea.js';
+ import { sky } from './sky.js';
+ import { perf } from './perf.js';
+ import { sound } from './sound.js';
++import { storm } from './storm.js';
+ import { tour } from './tour.js';
+ import { showing } from './tv-show.js';
+ import { tv } from './tv-view.js';
+@@ -75,5 +76,5 @@ import { walk } from './walk-view.js';
+ // the others are for a craft that is on its way. The mountains come after them all, for they keep the eye out of the ground wherever it
+ // was put. The score of nerve (game) comes before the log, which begins a job with it on; the log and the challenges come before the start
+ // points, whose starting again is another go at them while one is flown; and a job's line stands before anybody's but the guard's. The people come after
+-// every part that may have some of its own to draw (folk.js).
+-export const FEATURES = [front, tour, guard, jobLine, ringAir, ringView, deckView, sky, dock, opening, hover, tv, hands, showing, ret, walk, map, deck, autoland, boom, replay, challenges, groundMark, game, log, scenes, pads, sea, range, guardSign, fd, airfield, folk, fx, sound, score, perf];
++// every part that may have some of its own to draw (folk.js). The storm's cloud is laid over the finished picture (its over), after the sea and the mountains have theirs.
++export const FEATURES = [front, tour, guard, jobLine, ringAir, ringView, deckView, sky, dock, opening, hover, tv, hands, showing, ret, walk, map, deck, autoland, boom, replay, challenges, groundMark, game, log, scenes, pads, sea, range, storm, guardSign, fd, airfield, folk, fx, sound, score, perf];
+diff --git a/web/src/hours.js b/web/src/hours.js
+index 68c307ee..1dc4674d 100644
+--- a/web/src/hours.js
++++ b/web/src/hours.js
+@@ -24,6 +24,7 @@ export const HOURS = {
+   final: '2026-11-12T20:12Z',
+   glide: '2026-11-12T20:12Z',
+   streets: '2026-11-12T19:45Z',      // 16:30 there: the Sun ten degrees up at the far end of the street, a little to the left of it, and its light still down between the walls
++  storm: '2026-11-12T17:20Z',        // an hour before the storm's own noon (its start point is ten minutes on): the Sun 44 degrees up over the wall ahead, and down into the eye
+   range: '2026-11-12T21:40Z',        // the Range's own afternoon: the Sun low in the south-west, its light raking the walls of the gorge and the shadows of the peaks on their way over the valleys
+ };
+ export const hourOf = (name) => parseDate(HOURS[name] ?? CORE);
+diff --git a/web/src/scenes-art.js b/web/src/scenes-art.js
+index 7c34cf35..d715dfe4 100644
+--- a/web/src/scenes-art.js
++++ b/web/src/scenes-art.js
+@@ -645,6 +645,42 @@ export const ART = {
+     shot.paint();
+   },
+ 
++  storm(g, w, h) {   // in the bands of a hurricane: the wall ahead, dark and standing up into its own canopy, the Sun over its rim, rain across everything
++    const shot = new Shot(g, w, h, { eye: [0, 30, 78], at: [3, 27, 0], fov: 34, sun: [0.2, 0.7, -0.68], light: [226, 230, 236], dark: [30, 36, 48] }), horizon = h * 0.7, any = chance(15);
++    sky(g, w, h, [[0, '#6f7f93'], [0.5, '#55606e'], [1, '#2c333d']], horizon);
++    sunAt(g, w * 0.6, h * 0.1, h, 0.5, '236,240,246');
++    ground(g, w, h, horizon, [58, 66, 74], [14, 20, 28]);
++    for (let tier = 0; tier < 7; tier++) {   // the wall, tier over tier, each a little further back and paler, leaning away
++      const k = tier / 6, top = horizon - h * (0.1 + 0.5 * k), shade = mix([24, 28, 36], [150, 158, 170], k ** 1.5);
++      g.beginPath();
++      g.moveTo(0, horizon + 2);
++      for (let x = 0; x <= w; x += w / 60) g.lineTo(x, top + h * 0.03 * Math.sin(x / w * (7 + 3 * tier) + 5 * any()) + h * 0.012 * Math.sin(x / w * 41 + tier) - h * 0.1 * k * Math.cos((x / w - 0.5) * 2.2));
++      g.lineTo(w, horizon + 2);
++      g.closePath();
++      g.globalCompositeOperation = 'destination-over';   // behind the tiers already there
++      g.fillStyle = css(shade, 1);
++      g.fill();
++      g.globalCompositeOperation = 'source-over';
++    }
++    for (let i = 0; i < 5; i++) {   // the sea's white streaks along the wind
++      const y = horizon + (h - horizon) * (0.12 + 0.2 * i);
++      g.fillStyle = `rgba(196,206,214,${0.1 + 0.05 * i})`;
++      g.fillRect(0, y, w, Math.max(1, h * 0.004 * (1 + i)));
++    }
++    const put = craft(shot, [-5, 27, 8], pose(-20, 3, -14));
++    plume(shot, put, 22, { strength: 0.8 });
++    shot.paint();
++    g.strokeStyle = 'rgba(214,224,236,0.22)';   // the rain, flat out
++    g.lineWidth = Math.max(1, h * 0.003);
++    g.beginPath();
++    for (let i = 0; i < 90; i++) {
++      const x = any() * w * 1.1, y = any() * h, long = h * (0.05 + 0.08 * any());
++      g.moveTo(x, y);
++      g.lineTo(x - long * 1.9, y + long * 0.5);
++    }
++    g.stroke();
++  },
++
+   // the mouth of a valley in the afternoon (hours.js), flown into north-westward: one wall behind another, paler and paler, the Sun low on the left on what
+   // faces it, and a river to follow in
+   range(g, w, h) {
+@@ -785,7 +821,7 @@ export function drawHands(g, w, h, hands) {
+ }
+ 
+ // Where across each picture the thing it is of stands, 0 to 1: a card narrower than WIDE shows the part round it.
+-const FOCUS = { runway: 0.34, streets: 0.5, aerobatics: 0.58, edge: 0.58, orbit: 0.45, port: 0.5, approach: 0.5, hover: 0.5, deck: 0.5, entry: 0.58, final: 0.55, touch: 0.55, band: 0.46, over: 0.52, glide: 0.52, rings: 0.55, gulf: 0.55, range: 0.5, floor: 0.5 };
++const FOCUS = { runway: 0.34, streets: 0.5, aerobatics: 0.58, edge: 0.58, orbit: 0.45, port: 0.5, approach: 0.5, hover: 0.5, deck: 0.5, entry: 0.58, final: 0.55, touch: 0.55, band: 0.46, over: 0.52, glide: 0.52, rings: 0.55, gulf: 0.55, storm: 0.5, range: 0.5, floor: 0.5 };
+ const WIDE = 15 / 7, WIDER = 2.4;
+ 
+ // Draws a card's picture to fill its canvas, w by h pixels. Tells whether there was one of that name.
+diff --git a/web/src/scenes-cards.js b/web/src/scenes-cards.js
+index da66dc5a..9124ead8 100644
+--- a/web/src/scenes-cards.js
++++ b/web/src/scenes-cards.js
+@@ -6,7 +6,7 @@
+ import { AUTO } from './core.js';
+ 
+ // orbit_scene.h's, held equal to it by a test
+-export const SCENE = { runway: 0, aerobatics: 1, final: 2, edge: 3, orbit: 4, port: 5, approach: 6, hover: 7, deck: 8, entry: 9, glide: 10, range: 11, gulf: 12, streets: 13, floor: 14 };
++export const SCENE = { runway: 0, aerobatics: 1, final: 2, edge: 3, orbit: 4, port: 5, approach: 6, hover: 7, deck: 8, entry: 9, glide: 10, range: 11, gulf: 12, streets: 13, floor: 14, storm: 15 };
+ 
+ // What to press first. key: as a keyboard has it; touch: the same on a screen, null where a screen has no such thing; does:
+ // what it does (doesTouch where a screen's words differ). For a test to press it: cmd, the page's command where it is one, and auto, who then flies; or hands, what
+@@ -148,6 +148,17 @@ export const CARDS = [
+ 
+ // The start points with no card of their own, reached by ?scene=: over a pad, where the deck's own card is as good; and a challenge's (challenges.js).
+ export const OFF_MENU = [
++  // the storm's: whole, with its picture (scenes-art.js), and off the menu only because the menu's twelve keys are taken: it is reached by ?scene=storm and by the job Eye
++  {
++    scene: SCENE.storm, name: 'The storm', where: '3,000 m up, 250 m/s',
++    text: 'A hurricane over the Gulf, 60 km to its middle. Through its bands and its wall of cloud is the eye: calm, and the Sun in it.',
++    press: [
++      { key: 'W S', touch: 'the stick', does: 'nose left: the wind carries you', hands: { pitch: 0, roll: -0.3 } },
++      { key: '`', touch: 'TV', does: 'turned on its own thrust', cmd: 'tv' },
++    ],
++    view: 'chase', look: { az: 0, el: 0.16, dist: 62 }, homeward: true,
++    say: 'Sixty kilometres to the eye, and the wall is ahead. Your controls',
++  },
+   {
+     scene: SCENE.hover, name: 'Over the deck', where: 'hovering, 20 m up',
+     view: 'chase', look: { az: 0, el: 0.2, dist: 62 },   // behind the nose, by the Ring's up (ring-fly.js)
+diff --git a/web/src/storm-cloud.js b/web/src/storm-cloud.js
+new file mode 100644
+index 00000000..3a1aac86
+--- /dev/null
++++ b/web/src/storm-cloud.js
+@@ -0,0 +1,395 @@
++// storm-cloud.js — the storm's cloud (handoff/STORM.md): the wall, the bands, the grey between them, the canopy over it all and the scraps on the eye's
++// floor, as one volume that every pixel's ray is walked through. Where the cloud is, is the core's own shape (orbit_storm.h, oc_storm_shape_out; the same
++// sums as storm.cpp's cloud, held to it by a test); its billows are the globe's noise blocks, carried round with the wind. It is walked as the fair-weather
++// heaps are (earth-cumulus.js), with the globe's own air and light before it (earth.js, shaderWith): at a share of the picture's size into a texture of
++// its own, smoothed there, and laid over the finished picture, so that the sea and the sky under it are hidden by what stands before them. MIT.
++//
++// Lit by the Sun through the cloud that stands toward it (a few looks that way through the shape without its billows), by the sky from above, the less
++// the deeper under the top, and by lightning from within. The craft is drawn before it: what cloud lies between the eye and the craft is put over the
++// craft's own pixels by how far off it is (fx-volume.js's depth of the craft alone).
++
++import * as THREE from 'three';
++import { cutAlike } from './cut.js';
++import { CraftDepth } from './fx-volume.js';
++import { PRINT_GLSL } from './earth-sky.js';
++import { RE } from './frames.js';
++
++const f = (v) => { const s = String(v); return /[.e]/.test(s) ? s : `${s}.0`; };
++
++// What a tier walks: steps along a ray, looks toward the Sun at each, the share of the picture's size, the finest billows or not, and how long a stride
++// through clear and thin air is against how far off it is (with fewer steps, longer: the walk has to reach the wall from anywhere).
++export const TIERS = {
++  low: { steps: 24, looks: 1, share: 0.25, fine: 0, reach: 0.2 },
++  medium: { steps: 40, looks: 2, share: 1 / 3, fine: 0, reach: 0.15 },
++  high: { steps: 64, looks: 3, share: 0.45, fine: 1, reach: 0.12 },
++  ultra: { steps: 96, looks: 3, share: 0.6, fine: 1, reach: 0.1 },
++};
++export const FLASHES = 2;           // lightning's at once
++export const THICK = { cloud: 0.012, band: 0.009, deck: 0.0016, canopy: 0.0022, scrap: 0.006, rain: 0.00004 };   // 1/m: how fast each hides what is behind it; rain's for each mm/h
++
++// The shape, as the core has it: where the storm's cloud is, 0..1 of each kind, at a place of the storm's own level (r from the middle, th round from
++// east, h up). No billows: this is what the looks toward the Sun go through, and what the walk skips empty air by.
++export const SHAPE_GLSL = /* glsl */ `
++  uniform vec4 uStormA;      // the radius of the strongest wind at the sea; its lean; the cloud's top; the wall's inner edge inside that radius
++  uniform vec4 uStormB;      // the wall's thickness at the sea; wider by so much a metre up; where the storm ends; how many bands
++  uniform vec4 uStormC;      // a band's crossing tangent; its half width; the bands from; to
++  uniform vec4 uStormD;      // the canopy whole to so far from the middle; and beyond along the bands, so many times as wide; the moat outside the wall: clear to, grey from
++  uniform vec3 uStormT;      // how far round the bands are; how far round the cores have gone; the flight's clock
++  float stormBand(float r, float th, float wide) {
++    float rm = uStormA.x + 3000.0 * uStormA.y;
++    float reach = smoothstep(uStormC.z, uStormC.z + 10000.0, r) * (1.0 - smoothstep(uStormC.w - 30000.0, uStormC.w, r));
++    if (reach <= 0.0) return 0.0;
++    float on = th + log(r / rm) / uStormC.x - uStormT.x, turn = 6.2831853 / uStormB.w, off = on - turn * floor(on / turn + 0.5);
++    float q = r * off * uStormC.x / sqrt(1.0 + uStormC.x * uStormC.x) / wide;
++    return reach * exp(-q * q);
++  }
++  // wall, band, the grey deck, the canopy
++  vec4 stormShape(float r, float th, float h) {
++    float top = uStormA.z, rm = uStormA.x + uStormA.y * clamp(h, 0.0, 17000.0), ri = rm - uStormA.w, ro = ri + uStormB.x + uStormB.y * clamp(h, 0.0, top);
++    float wall = smoothstep(ri - 600.0, ri + 600.0, r) * (1.0 - smoothstep(ro - 2500.0, ro + 2500.0, r)) * (1.0 - smoothstep(top - 1500.0, top, h)) * smoothstep(150.0, 500.0, h);
++    float band = h < 11000.0 ? stormBand(r, th, uStormC.y) * smoothstep(400.0, 900.0, h) * (1.0 - smoothstep(9000.0, 11000.0, h)) : 0.0;
++    float deck = 0.3 * smoothstep(ro + uStormD.z, ro + uStormD.w, r) * (1.0 - smoothstep(90000.0, 130000.0, r)) * smoothstep(1500.0, 2200.0, h) * (1.0 - smoothstep(6000.0, 7500.0, h));
++    float canopy = smoothstep(ri, ri + 3000.0, r) * (1.0 - smoothstep(220000.0, 255000.0, r)) * smoothstep(11000.0, 12000.0, h) * (1.0 - smoothstep(14000.0, 15000.0, h));
++    if (canopy > 0.0) canopy *= max(1.0 - smoothstep(uStormD.x, uStormD.x + 40000.0, r), stormBand(r, th, uStormD.y * uStormC.y));
++    return vec4(wall, band, deck, canopy);
++  }
++`;
++
++const MAIN = /* glsl */ `
++  uniform mat3 uToStorm;     // three.js's axes to the storm's own: east and north at its middle, and up there
++  uniform vec3 uEyeS;        // the eye from the Earth's middle, in those
++  uniform vec3 uSunS;        // toward the Sun, in those
++  uniform vec4 uFlash[${FLASHES}];   // lightning: where, in those, and how bright now
++  uniform float uShare;
++  ${SHAPE_GLSL}
++  const float TOPMOST = 16200.0;
++  const float SWELL = 2100.0;   // m: the most a face of cloud stands off from the shape's own by its billows
++
++  vec2 shellCross(float b, float h) {   // the ray's two crossings of the shell at height h; x > y where it misses (earth-cumulus.js)
++    float c = (uAlt - h) * (2.0 * RE + uAlt + h), disc = b * b - c;
++    if (disc < 0.0) return vec2(1.0, -1.0);
++    float s = sqrt(disc);
++    float far = b < 0.0 ? -b + s : (c < 0.0 ? -c / (b + s) : -1.0);
++    float near = b < 0.0 ? c / (-b + s) : -b - s;
++    return vec2(near, far);
++  }
++  // A place of the storm's axes as r, th, h.
++  vec3 levelOf(vec3 P) {
++    float m = length(P);
++    vec2 x = P.xy * (RE / m);
++    return vec3(length(x), atan(x.y, x.x), m - RE);
++  }
++  float thickOf(vec4 s) { return ${f(THICK.cloud)} * s.x + ${f(THICK.band)} * s.y + ${f(THICK.deck)} * s.z + ${f(THICK.canopy)} * s.w; }
++  // How thick the cloud is at P, 1/m, with its billows; foot: how wide a pixel is there, m.
++  float cloudAt(vec3 P, vec3 L, float foot, out vec2 billow) {
++    billow = vec2(0.0);
++    if (L.x > uStormB.z || L.z > TOPMOST || L.z < 0.0) return 0.0;
++    // the billows go round with the wind: with the cores near the wall, with the bands further out
++    float spin = mix(uStormT.y, uStormT.x, smoothstep(40000.0, 80000.0, L.x)), cs = cos(spin), sn = sin(spin);
++    vec3 q = vec3(cs * P.x + sn * P.y, -sn * P.x + cs * P.y, L.z * 1.3);
++    vec4 g0 = textureLod(uGrain, q / 47000.0 + 0.61, grainLod(foot, 47000.0)), g1 = textureLod(uGrain, q / 9000.0, grainLod(foot, 9000.0)), g2 = textureLod(uGrain, TURN * q / 2300.0 + 0.37, grainLod(foot, 2300.0));
++    float swell = 2200.0 * (g1.b - 0.5) + 350.0 * sin(L.z / 650.0 + 5.0 * g1.r);   // the wall's faces in tiers, as a stadium's
++    #if STORM_FINE
++      // the smaller billows, where there are pixels enough to show them as billows and not as specks
++      swell += 520.0 * (g2.b - 0.5);
++      if (foot < 60.0) swell += 240.0 * (textureLod(uGrain, q / 520.0 + 0.11, grainLod(foot, 520.0)).b - 0.5);
++    #endif
++    // the tops heave: domes over the wall's cores and along the bands, hollows between
++    float heave = (1700.0 * (g1.b - 0.5) + 1500.0 * (g0.b - 0.5)) * smoothstep(8000.0, 12000.0, L.z);
++    billow = vec2(swell, heave);
++    vec4 s = stormShape(L.x + swell, L.y, L.z + heave);
++    float band = s.y * smoothstep(0.30, 0.55, s.y + 0.55 * (g1.b - 0.5) + 0.25 * (g2.b - 0.5)) * (1.0 - smoothstep(5000.0 + 6000.0 * g0.r, 6500.0 + 6000.0 * g0.r, L.z));
++    float deck = s.z * smoothstep(0.42, 0.68, g0.g + 0.45 * (g1.r - 0.5) + 0.15 * (g2.r - 0.5));
++    // the canopy: whole over the middle, and toward its edge drawn out in fibres along the wind and torn
++    float torn = smoothstep(60000.0, 200000.0, L.x);
++    float canopy = s.w * smoothstep(0.55 * torn, 0.55 * torn + 0.3, g0.a + 0.5 * (g1.a - 0.5) + 0.25 * (g2.g - 0.5) + 0.2 - 0.2 * torn) * (0.55 + 0.45 * g1.b);
++    // on the eye's floor, scraps of low cloud
++    float rm = uStormA.x + uStormA.y * L.z, scrap = L.z < 1300.0 ? (1.0 - smoothstep(rm - uStormA.w - 6000.0, rm - uStormA.w - 2500.0, L.x)) * smoothstep(550.0, 700.0, L.z) * (1.0 - smoothstep(850.0 + 500.0 * g1.r, 950.0 + 500.0 * g1.r, L.z)) * smoothstep(0.86, 0.93, g2.b + 0.3 * (g1.g - 0.5)) * smoothstep(0.5, 0.65, g0.r) : 0.0;
++    return thickOf(vec4(s.x, band, deck, canopy)) + ${f(THICK.scrap)} * scrap;
++  }
++  // The shape with the billows of another place near by, for the looks toward the Sun: so a face is where the walk found it, and the light falls off from there.
++  float plainAt(vec3 P, vec2 billow) {
++    vec3 L = levelOf(P);
++    if (L.x > uStormB.z || L.z > TOPMOST || L.z < 0.0) return 0.0;
++    return thickOf(stormShape(L.x + billow.x, L.y, L.z + billow.y));
++  }
++  // The rain under the cloud, mm/h, as the core has it but for its smallest parts.
++  // swell: the billows there, for the rain stays inside the cloud's face where that stands out or in.
++  float rainAt(vec3 L, float swell) {
++    if (L.z > 6000.0) return 0.0;
++    L.x += swell;
++    float rm = uStormA.x + uStormA.y * clamp(L.z, 0.0, 17000.0), ri = rm - uStormA.w, qr = (L.x - (rm + 3000.0)) / 5000.0;
++    float ro = ri + uStormB.x + uStormB.y * L.z;
++    return (1.0 - smoothstep(4500.0, 6000.0, L.z)) * smoothstep(ri + 1500.0, ri + 3500.0, L.x) * (1.0 - smoothstep(200000.0, 260000.0, L.x)) * (60.0 * exp(-qr * qr) + 25.0 * stormBand(L.x, L.y, uStormC.y) + 3.0 * smoothstep(ro + uStormD.z, ro + uStormD.w, L.x) * (1.0 - smoothstep(120000.0, 180000.0, L.x)));
++  }
++  // How far a ray may go from a place before it can meet any cloud or rain, m: nought where there may be some here.
++  float clearFor(vec3 L) {
++    float rm = uStormA.x + uStormA.y * clamp(L.z, 0.0, 17000.0), ri = rm - uStormA.w;
++    if (L.x < ri - SWELL - 600.0) {
++      // in the eye: the wall, which leans, and the scraps on its floor
++      float toWall = (ri - SWELL - 600.0 - L.x) / (1.0 + uStormA.y);
++      float toScrap = L.z > 1400.0 ? L.z - 1400.0 : L.z < 500.0 ? 500.0 - L.z : 0.0;
++      return min(toWall, toScrap);
++    }
++    // in the moat, between the wall and where the grey begins, under the canopy
++    float ro = ri + uStormB.x + uStormB.y * min(L.z, uStormA.z), gap = min(L.x - (ro + SWELL), ro + uStormD.z - SWELL - L.x);
++    if (gap > 0.0 && L.z < 9300.0) return min(gap / (1.0 + uStormA.y + uStormB.y), 9300.0 - L.z);
++    if (L.z > 15000.0 + 1700.0) return L.z - 16700.0;   // over everything
++    return 0.0;
++  }
++
++  void main() {
++    vec3 d = rayDir(vNdc), o = -uEarthC, dS = uToStorm * d;
++    float b = dot(o, d), ground = hitOf(d), t0, t1;
++    gl_FragColor = vec4(0.0);
++    // between the sea and the storm's top
++    vec2 top = shellCross(b, TOPMOST);
++    if (uAlt > TOPMOST) { if (top.x > top.y || top.y < 0.0 || b >= 0.0) return; t0 = top.x; t1 = ground > 0.0 ? ground : top.y; }
++    else { t0 = 0.0; t1 = ground > 0.0 ? ground : top.y; }
++    // and within its edge: a cylinder about the storm's own up
++    float a = dot(dS.xy, dS.xy), bq = dot(uEyeS.xy, dS.xy), c = dot(uEyeS.xy, uEyeS.xy) - uStormB.z * uStormB.z;
++    if (a < 1e-9) { if (c > 0.0) return; }
++    else {
++      float disc = bq * bq - a * c;
++      if (disc <= 0.0) return;
++      float s = sqrt(disc);
++      t0 = max(t0, (-bq - s) / a);
++      t1 = min(t1, (-bq + s) / a);
++    }
++    if (t0 >= t1) return;
++    vec3 T, light = uSunE * skyLight(d, ground > 0.0, dot(d, uSun), T);
++    float nu = dot(d, uSun), through = 1.0;
++    ivec2 at = ivec2(gl_FragCoord.xy) & 3;
++    int odd = at.x ^ at.y;
++    float dither = (float(((odd & 1) << 3) | ((at.y & 1) << 2) | (odd & 2) | (at.y >> 1)) + 0.5) / 16.0;
++    float t = t0, depth = 0.0, seen = 0.0, last = t0, inside = 6.0;   // inside: how thick the cloud is that the ray has gone through since it last came out of clear air (from an eye in cloud, no clear air yet)
++    bool open_ = true;
++    vec3 glow = vec3(0.0);
++    // the walk's start staggered by the whole of its first stride; and every stride after is a share of how far off it is, so the stagger holds all the way
++    t += dither * clamp(STORM_REACH * t, 200.0, 2600.0);
++    for (int i = 0; i < STORM_STEPS; i++) {
++      if (t > t1 || through < 0.02) break;
++      float foot = t * uPixelAngle / uShare;
++      vec3 P = uEyeS + dS * t, L = levelOf(P);
++      // a long stride where the air is clear or thin, a short one in the thick of a cloud, which is soon seen through no further
++      float thin = clamp(STORM_REACH * t, 200.0, 2600.0), thick = clamp(STORM_STRIDE * 0.035 * t, 30.0, 700.0);   // (a finer tier walks the thick of it finer; thin air is as well walked coarsely)
++      float clear = clearFor(L);
++      if (clear > thin) { last = t; open_ = true; inside = 0.0; t += clear; continue; }
++      vec2 billow, none;
++      float dens = cloudAt(P, L, foot, billow);
++      float wet = rainAt(L, billow.x) * ${f(THICK.rain)};
++      if (dens <= 1e-5 && wet <= 0.0) { last = t; open_ = true; inside = 0.0; t += thin; continue; }
++      // into a cloud out of the clear: its face found between the two places by halving, so that it has one clean side whatever the steps
++      if (open_ && dens > 0.003) {
++        open_ = false;
++        float lo = last, hi = t;
++        for (int k = 0; k < 4; k++) {
++          float m = 0.5 * (lo + hi);
++          vec3 Pm = uEyeS + dS * m;
++          if (cloudAt(Pm, levelOf(Pm), foot, none) > 0.003) hi = m; else lo = m;
++        }
++        // (and the first place in it is just under its face: what is seen of a cloud is its skin, and the looks toward the Sun are for the skin)
++        if (hi < t - 0.25 * thick) { t = hi + dither * min(thick, 180.0); continue; }
++      }
++      if (dens <= 0.003) { last = t; open_ = true; }
++      float fine = dens > 0.003 ? thick : clamp(1.2 / max(dens + wet, 1e-6), thick, thin);   // (nor through thin air by a stride that would hide all behind it at once)
++      float mus = dot(normalize(P), uSunS);
++      vec3 sun = airSun(L.z, mus), sky = airSky(mus);
++      // what stands over the place: the canopy, and under it whatever cloud there is half way up to it (with the place's own billows, so that a face is a face)
++      float under = max(0.0, 11000.0 - L.z);
++      float roof = thickOf(stormShape(L.x + billow.x, L.y, 12800.0)) * clamp(14300.0 - L.z, 0.0, 2600.0) + (under > 0.0 ? thickOf(stormShape(L.x + billow.x, L.y, L.z + 0.5 * under)) * under : 0.0);
++      // the Sun's way in. Close by, how much of the cloud itself, billows and all, stands a few hundred metres toward it: so a billow is bright where it
++      // bulges to the Sun and goes over into shade round its side, by degrees. Further off, by lengthening looks through the shape with this place's
++      // billows, which is what puts the far side of the wall in the near side's shadow.
++      // (through rain and thin grey there are no faces to light: there what stands overhead says it all, and the looks are saved)
++      float way = 0.0, toward = 0.0;
++      if (dens > 0.003) {
++        vec3 Pn = P + uSunS * 450.0;
++        toward = cloudAt(Pn, levelOf(Pn), max(foot, 150.0), none);
++        #if STORM_LOOKS >= 3
++          way = 1300.0 * plainAt(P + uSunS * 1500.0, billow) + 3800.0 * plainAt(P + uSunS * 3800.0, billow);
++        #else
++          way = 4500.0 * plainAt(P + uSunS * 2600.0, billow);
++        #endif
++      }
++      way += 600.0 * toward + 0.8 * roof;   // (the Sun stands high: what is overhead is nearly what is toward it, beyond where the looks reach)
++      // (way is how thick, as a number of mean free paths: light handed on from drop to drop gets far deeper in than a straight beam does)
++      float lit = 0.70 * exp(-0.14 * way) + 0.30 / (1.0 + 0.10 * way);
++      // and from the side, where a face stands in clear air: the whole sky and the cloud across the way light it, the less the deeper in
++      // (under the canopy the face has no sky to stand in; and a hollow of it sees less of what there is than a bulge does)
++      float rmP = uStormA.x + uStormA.y * L.z, midWall = rmP - uStormA.w + 0.5 * (uStormB.x + uStormB.y * L.z);
++      float bulge = clamp(0.5 + (L.x < midWall ? billow.x : -billow.x) / 4200.0, 0.0, 1.0);
++      float faced = exp(-0.8 * inside) * (1.0 - 0.8 * stormShape(L.x, L.y, 12800.0).w) * (0.45 + 0.75 * bulge);
++      float roofed = max((0.07 + 0.93 * exp(-0.30 * roof)) * (0.55 + 0.6 * bulge), 0.85 * faced);
++      vec3 c0 = sun * (0.34 * lit + 0.30 * airPhaseM(nu) * lit * exp(-0.5 * way) + 0.07 * faced * max(mus, 0.0)) + sky * (0.92 / PI) * roofed * vec3(0.92, 1.0, 0.95);
++      for (int k = 0; k < ${FLASHES}; k++) {
++        if (uFlash[k].w <= 0.0) continue;
++        float far = length(P - uFlash[k].xyz);
++        c0 += vec3(0.72, 0.80, 1.0) * uFlash[k].w * exp(-far / 2600.0) / (1.0 + far * far / 640000.0);
++      }
++      float stride = min(fine, max(t1 - t, 1.0));
++      float hide = 1.0 - exp(-(dens + wet) * stride);
++      // rain is darker than cloud: it takes light and gives little back
++      float share = dens / max(dens + wet, 1e-9);
++      glow += through * hide * uSunE * c0 * (0.25 + 0.75 * share);
++      depth += through * hide * t;
++      seen += through * hide;
++      through *= 1.0 - hide;
++      inside += dens * stride;
++      t += fine;
++    }
++    if (seen <= 0.0) return;
++    // the air before it. From within the air: what a path so long lets by, at the air's thickness half way between the eye and the cloud (airfield-view.js);
++    // from over the air: by how much of the ray's whole air lies nearer than the cloud does (earth-cumulus.js), which on a level ray is nought over nought
++    float tc = depth / seen, upc = dot(-d, normalize(o + d * tc)), zc = max(0.0, length(o + d * tc) - RE);
++    vec3 Tc;
++    if (uAlt > 40000.0) Tc = uAlt > AIR_TOP ? airT(zc, upc) : clamp(airT(zc, upc) / max(airT(uAlt, -b / (RE + uAlt)), vec3(1e-3)), 0.0, 1.0);
++    else { float mid = 0.5 * (uAlt + zc); Tc = exp(-tc * (AIR_R * exp(-mid / 8000.0) + AIR_MX * exp(-mid / 1200.0))); }
++    vec3 before = light * clamp((1.0 - Tc) / max(1.0 - T, vec3(1e-3)), 0.0, 1.0);
++    gl_FragColor = vec4(glow * Tc + before * seen, seen);
++  }
++`;
++
++// The average over 4 by 4 texels, by four looks each at a corner where four meet (earth-cumulus.js, SMOOTH): the walk's sixteen starts go out exactly.
++const SMOOTH = /* glsl */ `
++  precision highp float;
++  uniform sampler2D uRaw;
++  void main() {
++    vec2 px = 1.0 / vec2(textureSize(uRaw, 0)), at = gl_FragCoord.xy * px;
++    gl_FragColor = 0.25 * (textureLod(uRaw, at + px * vec2(-0.5, -0.5), 0.0) + textureLod(uRaw, at + px * vec2(1.5, -0.5), 0.0)
++      + textureLod(uRaw, at + px * vec2(-0.5, 1.5), 0.0) + textureLod(uRaw, at + px * vec2(1.5, 1.5), 0.0));
++  }
++`;
++
++// Laid over the picture: the cloud's light through the print, as the globe's own goes; and over the craft's pixels only as much of it as lies nearer
++// than the craft.
++const LAID = /* glsl */ `
++  precision highp float;
++  uniform sampler2D uCloud;
++  uniform sampler2D uCraftDepth;
++  uniform vec2 uCraftRange;
++  uniform float uCraftOn;
++  uniform vec2 uInvPicture;
++  uniform mat4 uInvProj;
++  uniform float uNearThick;    // 1/m: how thick the air is with cloud and rain where the eye is
++  uniform vec3 uNearLight;     // and what it shines with there, where the walk found none behind the craft
++  ${PRINT_GLSL}
++  void main() {
++    vec2 uv = gl_FragCoord.xy * uInvPicture;
++    vec4 v = textureLod(uCloud, uv - 0.5 / vec2(textureSize(uCloud, 0)), 0.0);
++    float a = clamp(v.a, 0.0, 1.0);
++    vec3 light = a > 1e-4 ? v.rgb / a : uNearLight;
++    if (uCraftOn > 0.5) {
++      float z = texture2D(uCraftDepth, uv).r;
++      if (z < 1.0) {
++        float n = uCraftRange.x, fr = uCraftRange.y, depth = n * fr / (fr - z * (fr - n));
++        vec4 view = uInvProj * vec4(uv * 2.0 - 1.0, 1.0, 1.0);
++        float far = depth * length(view.xyz / view.w) / max(-view.z / view.w, 1e-4);
++        a = min(a, 1.0 - exp(-uNearThick * far));
++      }
++    }
++    if (a <= 0.0) discard;
++    gl_FragColor = vec4(print(light) * a, a);
++    #include <tonemapping_fragment>
++    #include <colorspace_fragment>
++  }
++`;
++
++/** The pass: walked into its own texture at a share of the picture's size, smoothed, and laid over the picture that is bound. */
++export class StormCloud {
++  constructor(earth, tier) {
++    const q = this.q = TIERS[tier] || TIERS.medium;
++    this.uniforms = {
++      ...earth.uniforms,
++      uPixelAngle: earth.uniforms.uPixelAngle,
++      uToStorm: { value: new THREE.Matrix3() }, uEyeS: { value: new THREE.Vector3() }, uSunS: { value: new THREE.Vector3(0, 0, 1) },
++      uStormA: { value: new THREE.Vector4() }, uStormB: { value: new THREE.Vector4() }, uStormC: { value: new THREE.Vector4() }, uStormD: { value: new THREE.Vector4() }, uStormT: { value: new THREE.Vector3() },
++      uFlash: { value: Array.from({ length: FLASHES }, () => new THREE.Vector4()) }, uShare: { value: q.share },
++    };
++    const shader = earth.shaderWith(MAIN);
++    this.walk = new THREE.ShaderMaterial({
++      ...shader, uniforms: this.uniforms, depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false,
++      defines: { ...shader.defines, STORM_STEPS: q.steps, STORM_LOOKS: q.looks, STORM_FINE: q.fine, STORM_STRIDE: (40 / q.steps).toFixed(3), STORM_REACH: q.reach.toFixed(3) },
++    });
++    this.smooth = new THREE.ShaderMaterial({
++      vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: SMOOTH, uniforms: { uRaw: { value: null } },
++      depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false,
++    });
++    this.depth = new CraftDepth();
++    this.laidUniforms = {
++      uCloud: { value: null }, uCraftDepth: this.depth.uniforms.uCraftDepth, uCraftRange: this.depth.uniforms.uCraftRange, uCraftOn: this.depth.uniforms.uCraftOn,
++      uInvPicture: { value: new THREE.Vector2(1, 1) }, uInvProj: earth.uniforms.uInvProj, uNearThick: { value: 0 }, uNearLight: { value: new THREE.Vector3() },
++      uGain: earth.uniforms.uGain, uLook: earth.uniforms.uLook,
++    };
++    this.laid = new THREE.ShaderMaterial({
++      vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: LAID, uniforms: this.laidUniforms,
++      depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
++      blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
++    });
++    const tri = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
++    this.mesh = new THREE.Mesh(tri, this.walk);
++    this.mesh.frustumCulled = false;
++    this.scene = new THREE.Scene();
++    this.scene.add(this.mesh);
++    this.raw = this.target = null;
++    this.size = new THREE.Vector2();
++    this.cut = new THREE.Vector4();
++  }
++
++  // Its passes, for warm.js: [thing, camera, whether it is drawn to the screen]. screen: the picture goes straight to the canvas (low), and what is laid over it with it.
++  asides(camera, craft, screen) { return [...[this.walk, this.smooth].map((m) => [new THREE.Mesh(this.mesh.geometry, m), camera]), [new THREE.Mesh(this.mesh.geometry, this.laid), camera, screen], ...(craft ? this.depth.asides(craft) : [])]; }
++  get materials() { return [this.walk, this.smooth, this.laid, this.depth.material]; }
++
++  // Drawn over the picture bound now. near: { thick, light } where the eye is, or null where no cloud or rain is about it; craft: the craft, or null
++  // where it is not in the picture (from its own seat).
++  draw(renderer, camera, near, craft) {
++    const target = renderer.getRenderTarget(), share = this.q.share;
++    const size = target ? this.size.set(target.width, target.height) : renderer.getDrawingBufferSize(this.size);
++    const W = size.x, H = size.y, w = Math.max(1, Math.ceil(W * share)), h = Math.max(1, Math.ceil(H * share));
++    if (!this.target) {
++      const made = (name) => {
++        const t = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, stencilBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
++        t.texture.name = name;
++        return t;
++      };
++      this.raw = made('orbit.storm.raw');
++      this.target = made('orbit.storm');
++    } else if (this.target.width !== w || this.target.height !== h) {
++      this.raw.setSize(w, h);
++      this.target.setSize(w, h);
++    }
++    // the craft stands before the cloud wherever it is in the picture: over its pixels only what cloud lies nearer than it, which in clear air is none
++    if (craft) {
++      this.depth.draw(renderer, craft, camera, W, H);
++      this.laidUniforms.uNearThick.value = near ? near.thick : 0;
++      if (near) this.laidUniforms.uNearLight.value.set(...near.light);
++    } else this.depth.uniforms.uCraftOn.value = 0;
++    for (const t of [this.raw, this.target]) cutAlike(renderer, target, t, share, this.cut);
++    this.laidUniforms.uCloud.value = null;   // never read while it is drawn into
++    this.mesh.material = this.walk;
++    renderer.setRenderTarget(this.raw);
++    renderer.render(this.scene, camera);
++    this.mesh.material = this.smooth;
++    this.smooth.uniforms.uRaw.value = this.raw.texture;
++    renderer.setRenderTarget(this.target);
++    renderer.render(this.scene, camera);
++    this.smooth.uniforms.uRaw.value = null;
++    renderer.setRenderTarget(target);
++    this.laidUniforms.uCloud.value = this.target.texture;
++    this.laidUniforms.uInvPicture.value.set(1 / W, 1 / H);
++    this.mesh.material = this.laid;
++    renderer.render(this.scene, camera);
++  }
++
++  bytes() { return this.target ? 2 * this.target.width * this.target.height * 8 : 0; }
++
++  dispose() {
++    this.raw?.dispose();
++    this.target?.dispose();
++    this.depth.dispose();
++    for (const m of [this.walk, this.smooth, this.laid]) m.dispose();
++    this.mesh.geometry.dispose();
++  }
++}
++
++export { RE };
+diff --git a/web/src/storm-level.js b/web/src/storm-level.js
+new file mode 100644
+index 00000000..64bb06a7
+--- /dev/null
++++ b/web/src/storm-level.js
+@@ -0,0 +1,98 @@
++// storm-level.js — the storm as the page knows it, with no three.js and no browser: the core's readouts by name (orbit_storm.h), its own level
++// (east and north at its middle, and up there), where its cloud is as the core has it, and its lightning, which is made from the storm's seed and the
++// flight's clock and from nothing else. MIT.
++
++import { RE, cross, dot, unit } from './frames.js';
++
++export const STORM_OUT = ['on', 'near', 'dist', 'bearing', 'midLat', 'midLon', 'e', 'n', 'u', 'speed', 'from', 'gustE', 'gustN', 'gustU', 'lift', 'rough', 'rain', 'cloud', 'part', 'band', 'pressure'];
++export const SHAPE_OUT = ['rmax0', 'lean', 'vmax', 'n', 'a', 'x1', 'x2', 'full', 'end', 'top', 'wallIn', 'wallWide', 'wallFlare', 'bands', 'bandTan', 'bandWide', 'bandFrom', 'bandTo', 'bandTurn', 'bandRate', 'seed', 'canopyWhole', 'canopyArm', 'moatIn', 'moatOut'];
++export const PART = { none: 0, bands: 1, wall: 2, eye: 3 };
++export const SEEN_TO = 2.6e6;       // m from its middle: further off the eye is shown none of it
++export const CORE_RATE = (0.7 * 60) / 24000;   // rad/s: how fast the wall's cores go round (storm.cpp, CORE_RATE)
++
++const D = Math.PI / 180;
++const smooth = (a, b, x) => { const s = Math.min(1, Math.max(0, (x - a) / (b - a))); return s * s * (3 - 2 * s); };
++
++/** The core's block of the storm's shape as an object. */
++export const shapeOf = (values) => Object.fromEntries(SHAPE_OUT.map((k, i) => [k, values[i]]));
++
++/** The storm's level: east and north at its middle and up there, Earth-fixed and unit. */
++export function levelAt(latDeg, lonDeg) {
++  const la = latDeg * D, lo = lonDeg * D, u = [Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)], e = unit(cross([0, 0, 1], u));
++  return { e, n: cross(u, e), u };
++}
++/** An Earth-fixed place from the Earth's middle, in the level's axes; and as r from the middle, th round from east, h up. */
++export const inLevel = (L, p) => [dot(p, L.e), dot(p, L.n), dot(p, L.u)];
++export function roundOf(P) {
++  const m = Math.hypot(...P), k = RE / m;
++  return { r: Math.hypot(P[0], P[1]) * k, th: Math.atan2(P[1], P[0]), h: m - RE };
++}
++/** The place r from the middle, th round, h up, in the level's axes from the Earth's middle. */
++export function placeIn(r, th, h) {
++  const x = r * Math.cos(th), y = r * Math.sin(th), k = (RE + h) / RE;
++  return [x * k, y * k, Math.sqrt(Math.max(0, RE * RE - r * r)) * k];
++}
++
++/** How far inside a band of rain a place is, 0..1 (storm.cpp, bandAt): S the shape, its bandTurn as it is now. */
++export function bandAt(S, r, th, wide = S.bandWide) {
++  const rm = S.rmax0 + 3000 * S.lean, reach = smooth(S.bandFrom, S.bandFrom + 10000, r) * (1 - smooth(S.bandTo - 30000, S.bandTo, r));
++  if (reach <= 0) return 0;
++  const on = th + Math.log(r / rm) / S.bandTan - S.bandTurn, turn = (2 * Math.PI) / S.bands, off = on - turn * Math.floor(on / turn + 0.5);
++  const q = (r * off * S.bandTan) / Math.sqrt(1 + S.bandTan * S.bandTan) / wide;
++  return reach * Math.exp(-q * q);
++}
++/** Where the cloud is, without its billows: the wall, a band, the grey deck, the canopy, 0..1 each (storm.cpp's cloud is the most of them; storm-cloud.js's stormShape is this in GLSL). */
++export function shapeAt(S, r, th, h) {
++  const top = S.top, rm = S.rmax0 + S.lean * Math.min(17000, Math.max(0, h)), ri = rm - S.wallIn, ro = ri + S.wallWide + S.wallFlare * Math.min(top, Math.max(0, h));
++  const wall = smooth(ri - 600, ri + 600, r) * (1 - smooth(ro - 2500, ro + 2500, r)) * (1 - smooth(top - 1500, top, h)) * smooth(150, 500, h);
++  const band = bandAt(S, r, th) * smooth(400, 900, h) * (1 - smooth(9000, 11000, h));
++  const deck = 0.3 * smooth(ro + S.moatIn, ro + S.moatOut, r) * (1 - smooth(90000, 130000, r)) * smooth(1500, 2200, h) * (1 - smooth(6000, 7500, h));
++  const arms = Math.max(1 - smooth(S.canopyWhole, S.canopyWhole + 40000, r), bandAt(S, r, th, S.canopyArm * S.bandWide));
++  const canopy = smooth(ri, ri + 3000, r) * (1 - smooth(220000, 255000, r)) * smooth(11000, 12000, h) * (1 - smooth(14000, 15000, h)) * arms;
++  return [wall, band, deck, canopy];
++}
++
++// A hash of whole numbers to 0..1 (earth-noise.js's, with a seed)
++function hash(seed, a, b, c) {
++  let h = (seed ^ Math.imul(a, 0x8da6b343) ^ Math.imul(b, 0xd8163841) ^ Math.imul(c, 0xcb1ab31f)) >>> 0;
++  h = Math.imul(h ^ (h >>> 13), 0x5bd1e995) >>> 0;
++  h = Math.imul(h ^ (h >>> 15), 0x27d4eb2d) >>> 0;
++  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
++}
++
++// Lightning. Each second of the flight has four chances: three in the bands (Molinari, Moore and Idone 1999: most of a hurricane's lightning is in
++// its outer bands) and one in the wall, which is taken once in twenty seconds or so (chosen: more than nature's). A flash lasts a quarter to half a
++// second, in two to four strokes.
++export const FLASH = { perSecond: 4, wallOdds: 0.05, bandOdds: 0.55 };
++/** The flashes alight at t, or begun within `since` s before it: [{ id, t0, long, r, th, h, bright }], bright 0 once it is over. */
++export function flashesAt(S, t, since = 0) {
++  const out = [], seed = (S.seed | 0) + 9173, rm = S.rmax0 + 3000 * S.lean;
++  for (let s = Math.floor(t - since - 1); s <= Math.floor(t); s++) {
++    for (let c = 0; c < FLASH.perSecond; c++) {
++      const u = (k) => hash(seed, s, c, k), inWall = c === FLASH.perSecond - 1;
++      if (u(0) > (inWall ? FLASH.wallOdds : FLASH.bandOdds)) continue;
++      const t0 = s + u(1), long = 0.25 + 0.25 * u(2);
++      if (t < t0 || t > t0 + long + since) continue;
++      let r, th;
++      if (inWall) { r = rm + 3000 * u(3); th = 2 * Math.PI * u(4); }
++      else {
++        r = 45000 + 140000 * u(3) ** 0.8;
++        // on a band, as it is at that moment
++        th = S.bandTurn - S.bandRate * (t - t0) - Math.log(r / rm) / S.bandTan + ((2 * Math.PI) / S.bands) * Math.floor(u(4) * S.bands) + ((u(5) - 0.5) * 6000) / r;
++      }
++      const age = (t - t0) / long, strokes = 2 + Math.floor(3 * u(6));
++      const bright = age <= 1 ? (0.35 + 0.65 * u(7)) * Math.max(0, Math.sin(Math.PI * age) ** 0.5) * (0.35 + 0.65 * Math.abs(Math.sin(Math.PI * strokes * age + 6 * u(8)))) : 0;
++      out.push({ id: s * FLASH.perSecond + c, t0, long, r, th, h: 4000 + 5000 * u(9), bright, wall: inWall });
++    }
++  }
++  return out;
++}
++
++// The rain as it is drawn (storm-rain.js).
++export const RAIN = {
++  box: 70,          // m: the side of the box of air about the eye that has drops in it
++  shutter: 0.012,   // s: how long a drop is drawn out
++  fall: 9,          // m/s: how fast heavy rain falls
++  full: 50,         // mm/h: the rate at which every drop there is, is drawn
++  counts: { low: [700, 0, 0], medium: [2200, 60, 150], high: [4500, 90, 260], ultra: [7000, 120, 400] },   // in the air, on the lens, over the craft
++};
+diff --git a/web/src/storm-rain.js b/web/src/storm-rain.js
+new file mode 100644
+index 00000000..794472f9
+--- /dev/null
++++ b/web/src/storm-rain.js
+@@ -0,0 +1,157 @@
++// storm-rain.js — the storm's rain as the eye meets it: drops in the air about the eye, drawn out into streaks by the speed they go past at; water running
++// off the lens, outward from the point the craft flies toward; and water streaming back over the craft from its nose and its leading edges. All three are
++// lines, two ends each, placed by the card from a seed and the flight's clock: nothing is kept from one frame to the next but how far the air has gone by.
++// How many are seen goes with the rain's rate where the craft is, as the core has it (orbit_storm.h). Drawn over the storm's cloud (storm.js), for the
++// cloud's own pass knows nothing of what is nearer than it. MIT.
++
++import * as THREE from 'three';
++import { seeded } from './fx-math.js';
++import { RAIN } from './storm-level.js';
++
++
++// the craft's leading edges and spine, body axes (x forward, y right, z down), m: where water gathers and runs back from (craft-shape.js's outline, near enough)
++const EDGES = [[[18, 0, -0.4], [-2, -4.6, 0.2]], [[18, 0, -0.4], [-2, 4.6, 0.2]], [[-2, -4.6, 0.2], [-12, -9, 0.3]], [[-2, 4.6, 0.2], [-12, 9, 0.3]], [[15, 0, -1.3], [-6, 0, -1.9]]];
++
++const AIR_VERT = /* glsl */ `
++  attribute vec4 seed;
++  uniform vec3 uScroll;    // how far the air has gone by the eye, in boxes
++  uniform vec3 uStreak;    // a drop's way past the eye while the shutter is open, m
++  uniform float uBox, uShown;
++  varying float vFade;
++  void main() {
++    vec3 p = (fract(seed.xyz + uScroll) - 0.5) * uBox;
++    float far = length(p);
++    vFade = step(seed.w, uShown) * smoothstep(1.5, 5.0, far) * (1.0 - smoothstep(0.38 * uBox, 0.5 * uBox, far)) * (0.35 + 0.45 * fract(seed.w * 17.0));
++    gl_Position = projectionMatrix * viewMatrix * vec4(p - uStreak * position.x, 1.0);
++  }
++`;
++const LENS_VERT = /* glsl */ `
++  attribute vec4 seed;
++  uniform vec2 uFrom;      // where on the picture the craft flies toward
++  uniform float uClock, uShown, uAspect, uFast;
++  varying float vFade;
++  void main() {
++    float a = 6.2831853 * seed.x, along = fract(seed.y + uClock * (0.5 + seed.z) * uFast), r = 0.15 + 1.7 * along * along;
++    vec2 way = vec2(cos(a), sin(a) * uAspect);
++    vFade = step(seed.w, uShown) * smoothstep(0.0, 0.15, along) * (1.0 - smoothstep(0.75, 1.0, along)) * 0.22;
++    gl_Position = vec4(uFrom + way * (r + position.x * (0.015 + 0.07 * along)), 0.0, 1.0);
++  }
++`;
++const HULL_VERT = /* glsl */ `
++  attribute vec4 seed;
++  attribute vec3 from;     // where on the craft it begins, body axes
++  uniform vec3 uCraft, uFwd, uRight, uDown;   // the craft from the eye, and its axes, three.js's
++  uniform vec3 uWind;      // the air's way past the craft, body axes, unit
++  uniform float uClock, uShown, uFast;
++  varying float vFade;
++  void main() {
++    float along = fract(seed.y + uClock * (1.5 + 2.0 * seed.z) * uFast), run = 2.0 + 14.0 * seed.x;
++    vec3 b = from + uWind * (run * (along + position.x * 0.22)) + vec3(0.0, 0.0, -0.12 - 0.5 * along * seed.z);
++    vFade = step(seed.w, uShown) * smoothstep(0.0, 0.1, along) * (1.0 - along) * 0.5;
++    gl_Position = projectionMatrix * viewMatrix * vec4(uCraft + uFwd * b.x + uRight * b.y + uDown * b.z, 1.0);
++  }
++`;
++const FRAG = /* glsl */ `
++  precision highp float;
++  uniform vec3 uLight;
++  varying float vFade;
++  void main() {
++    if (vFade <= 0.003) discard;
++    gl_FragColor = vec4(uLight * vFade, 1.0);
++    #include <tonemapping_fragment>
++    #include <colorspace_fragment>
++  }
++`;
++
++function lines(count, seedOf, more = null) {
++  const g = new THREE.BufferGeometry(), pos = new Float32Array(count * 6), seed = new Float32Array(count * 8);
++  for (let i = 0; i < count; i++) {
++    pos[i * 6 + 3] = 1;   // its other end
++    for (let e = 0; e < 2; e++) for (let k = 0; k < 4; k++) seed[(i * 2 + e) * 4 + k] = seeded(i * 4 + k, seedOf);
++  }
++  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
++  g.setAttribute('seed', new THREE.BufferAttribute(seed, 4));
++  if (more) more(g, count);
++  return g;
++}
++
++/** The three kinds of streak for a tier; drawn by draw() over the picture that is bound. */
++export class StormRain {
++  constructor(tier) {
++    const [air, lens, hull] = RAIN.counts[tier] || RAIN.counts.medium;
++    this.scene = new THREE.Scene();
++    this.light = { value: new THREE.Vector3(1, 1, 1) };
++    const make = (vertexShader, uniforms, geometry) => {
++      const m = new THREE.LineSegments(geometry, new THREE.ShaderMaterial({ vertexShader, fragmentShader: FRAG, uniforms: { ...uniforms, uLight: this.light }, depthTest: false, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending }));
++      m.frustumCulled = false;
++      this.scene.add(m);
++      return m;
++    };
++    this.air = air ? make(AIR_VERT, { uScroll: { value: new THREE.Vector3() }, uStreak: { value: new THREE.Vector3() }, uBox: { value: RAIN.box }, uShown: { value: 0 } }, lines(air, 71)) : null;
++    this.lens = lens ? make(LENS_VERT, { uFrom: { value: new THREE.Vector2() }, uClock: { value: 0 }, uShown: { value: 0 }, uAspect: { value: 1 }, uFast: { value: 1 } }, lines(lens, 72)) : null;
++    this.hull = hull ? make(HULL_VERT, {
++      uCraft: { value: new THREE.Vector3() }, uFwd: { value: new THREE.Vector3() }, uRight: { value: new THREE.Vector3() }, uDown: { value: new THREE.Vector3() }, uWind: { value: new THREE.Vector3(-1, 0, 0) },
++      uClock: { value: 0 }, uShown: { value: 0 }, uFast: { value: 1 },
++    }, lines(hull, 73, (g, n) => {
++      const from = new Float32Array(n * 6);
++      for (let i = 0; i < n; i++) {
++        const [a, b] = EDGES[i % EDGES.length], u = seeded(i, 74);
++        for (let e = 0; e < 2; e++) for (let k = 0; k < 3; k++) from[(i * 2 + e) * 3 + k] = a[k] + (b[k] - a[k]) * u;
++      }
++      g.setAttribute('from', new THREE.BufferAttribute(from, 3));
++    })) : null;
++    this.scroll = [0, 0, 0];
++    this.t = null;
++    this.shown = 0;
++  }
++
++  get materials() { return [this.air, this.lens, this.hull].filter(Boolean).map((m) => m.material); }
++  asides(camera, screen) { return [this.air, this.lens, this.hull].filter(Boolean).map((m) => [m, camera, screen]); }
++
++  // rain: mm/h where the craft is; t: the flight's clock; fwd, right, down: the craft's axes, and craft: its place from the eye, all three.js's; up: up there;
++  // tas: m/s through the air; slip: [alpha, beta], rad; light: what the rain shines with; camera: the frame's; inside: the eye is in the cockpit.
++  update({ rain, t, fwd, right, down, up, craft, tas, slip, light, camera, inside }) {
++    const shown = this.shown = Math.min(1, Math.max(0, rain / RAIN.full)) ** 0.6 * (rain > 0.3 ? 1 : 0);
++    for (const m of [this.air, this.lens, this.hull]) if (m) m.visible = shown > 0;
++    if (!(shown > 0)) { this.t = t; return; }
++    // the air's way past the craft, m/s: back along its way through the air, and the drops' own fall
++    const [a, b] = slip, wind = [-Math.cos(a) * Math.cos(b), -Math.sin(b), -Math.sin(a) * Math.cos(b)];   // body axes, unit
++    const past = [0, 1, 2].map((i) => tas * (fwd[i] * wind[0] + right[i] * wind[1] + down[i] * wind[2]) - RAIN.fall * up[i]);
++    const dt = this.t === null ? 0 : Math.min(0.2, Math.max(0, t - this.t));
++    this.t = t;
++    this.scroll = this.scroll.map((v, i) => { const s = v + (past[i] * dt) / RAIN.box; return s - Math.floor(s); });
++    this.light.value.set(...light);
++    if (this.air) {
++      const u = this.air.material.uniforms;
++      u.uScroll.value.set(...this.scroll);
++      u.uStreak.value.set(...past.map((v) => v * RAIN.shutter));
++      u.uShown.value = shown;
++    }
++    if (this.lens) {
++      // the point of the picture the air comes from: where the craft flies toward, if that is before the eye
++      const v = new THREE.Vector3(-past[0], -past[1], -past[2]).normalize().applyQuaternion(camera.quaternion.clone().invert());
++      const u = this.lens.material.uniforms, k = 1 / Math.tan((camera.fov * Math.PI) / 360);
++      if (v.z < -0.05) u.uFrom.value.set((-v.x / v.z) * k / camera.aspect, (-v.y / v.z) * k); else u.uFrom.value.set(0, 0.2);
++      u.uClock.value = t;
++      u.uShown.value = shown * (v.z < 0.3 ? 1 : 0.4);
++      u.uAspect.value = camera.aspect;
++      u.uFast.value = Math.min(2.5, tas / 120);
++    }
++    if (this.hull) {
++      const u = this.hull.material.uniforms;
++      this.hull.visible = shown > 0 && !inside && tas > 25;
++      u.uCraft.value.set(...craft);
++      u.uFwd.value.set(...fwd);
++      u.uRight.value.set(...right);
++      u.uDown.value.set(...down);
++      u.uWind.value.set(...wind);
++      u.uClock.value = t;
++      u.uShown.value = shown;
++      u.uFast.value = Math.min(2, tas / 150);
++    }
++  }
++
++  draw(renderer, camera) { if (this.shown > 0) renderer.render(this.scene, camera); }
++
++  dispose() { for (const m of [this.air, this.lens, this.hull]) if (m) { m.geometry.dispose(); m.material.dispose(); } }
++}
+diff --git a/web/src/storm.js b/web/src/storm.js
+new file mode 100644
+index 00000000..b1dbf6e0
+--- /dev/null
++++ b/web/src/storm.js
+@@ -0,0 +1,92 @@
++// storm.js — the Gulf's storm on the page (handoff/STORM.md): its cloud walked through and laid over the picture (storm-cloud.js), where the core says
++// the storm is, lit by the hour's Sun and by its own lightning. Everything drawn is worked out from the core's readouts (orbit_storm.h), its shape
++// numbers and its seed: the page has no storm of its own. MIT.
++
++import { RE, dot, three, threeToEcef } from './frames.js';
++import { ecefOf } from './sea-level.js';
++import { StormCloud, FLASHES, THICK } from './storm-cloud.js';
++import { StormRain } from './storm-rain.js';
++import { CORE_RATE, SEEN_TO, SHAPE_OUT, STORM_OUT, flashesAt, inLevel, levelAt, placeIn, shapeOf } from './storm-level.js';
++import { siteAxes } from './frames.js';
++
++export const storm = {
++  name: 'storm',
++  cloud: null,
++
++  init(ctx) {
++    const m = ctx.core.m;
++    for (const n of ['_oc_storm_out', '_oc_storm_shape_out', '_oc_storm_at']) if (typeof m[n] !== 'function') throw new Error(`the flight core has no storm (${n}): rebuild it`);
++    this.k = ctx.core.addBlock('storm', '_oc_storm_out', '_oc_storm_out_len', STORM_OUT);
++    this.shapeBlock = ctx.core.addBlock('stormShape', '_oc_storm_shape_out', '_oc_storm_shape_out_len', SHAPE_OUT);
++    this.site = siteAxes(ctx.START.lat, ctx.START.lon);
++    this.axes = threeToEcef(ctx.START.lat, ctx.START.lon);
++    this.seen = false;
++    this.flashes = [];
++    ctx.storm = this;   // for whoever hears it, or flies a job in it
++  },
++
++  // The storm's shape as it is now (its bands have turned).
++  get shape() { return shapeOf(SHAPE_OUT.map((n) => this.shapeBlock[n])); },
++
++  make(ctx) {
++    this.cloud?.dispose();
++    this.cloud = new StormCloud(ctx.earth, ctx.quality.name);
++    this.rain?.dispose();
++    this.rain = new StormRain(ctx.quality.name);
++    this.tier = ctx.quality.name;
++    ctx.warmer?.also(this.asides(ctx));
++  },
++
++  // Made while nobody waits for it (features.js, ahead), wherever the craft is: so that whoever flies to the storm finds its shaders made.
++  ahead(ctx) {
++    const made = () => this.cloud && this.tier === ctx.quality.name;
++    return !this.k || !(this.k.on > 0) || made() ? null : (function* () { if (!made()) this.make(ctx); }).call(this);
++  },
++  asides(ctx) { const screen = !ctx.pipeline.target; return this.cloud ? [...this.cloud.asides(ctx.camera, ctx.craft, screen), ...this.rain.asides(ctx.camera, screen)] : []; },
++
++  update(ctx) {
++    const k = this.k;
++    this.seen = false;
++    if (this.rain) this.rain.shown = 0;
++    if (!(k.on > 0)) return;
++    const L = this.level = levelAt(k.midLat, k.midLon), eye = ecefOf(ctx.cam, this.site), high = Math.hypot(...eye) - RE;
++    const P = inLevel(L, eye), off = Math.acos(Math.min(1, P[2] / (RE + high))) * RE;
++    // within sight: not over the eye's horizon by more than the storm is wide and tall
++    const horizon = Math.sqrt(Math.max(0, high) * (2 * RE + high)) + Math.sqrt(16000 * (2 * RE + 16000));
++    if (off > SEEN_TO || off > horizon + 262000) return;
++    if (!this.cloud || this.tier !== ctx.quality.name) this.make(ctx);
++    this.seen = true;
++    const u = this.cloud.uniforms, S = this.S = this.shape, A = this.axes, t = ctx.s.t;
++    u.uToStorm.value.set(dot(L.e, A.x), dot(L.e, A.y), dot(L.e, A.z), dot(L.n, A.x), dot(L.n, A.y), dot(L.n, A.z), dot(L.u, A.x), dot(L.u, A.y), dot(L.u, A.z));
++    u.uEyeS.value.set(...P);
++    const s3 = ctx.sunSite, sun = [0, 1, 2].map((i) => this.site.east[i] * s3[0] + this.site.north[i] * s3[1] + this.site.up[i] * s3[2]);
++    u.uSunS.value.set(...inLevel(L, sun)).normalize();
++    u.uStormA.value.set(S.rmax0, S.lean, S.top, S.wallIn);
++    u.uStormB.value.set(S.wallWide, S.wallFlare, S.end, S.bands);
++    u.uStormC.value.set(S.bandTan, S.bandWide, S.bandFrom, S.bandTo);
++    u.uStormD.value.set(S.canopyWhole, S.canopyArm, S.moatIn, S.moatOut);
++    u.uStormT.value.set(S.bandTurn, CORE_RATE * t, t);
++    // lightning: the two that are brightest from where the eye is
++    const all = this.flashes = [...(off < 400000 ? flashesAt(S, t, 0) : []), ...(this.staged || [])];   // staged: flashes put there for a picture (tools/storm.mjs)
++    const lit = all.filter((f) => f.bright > 0).map((f) => { const at = placeIn(f.r, f.th, f.h), far = Math.hypot(at[0] - P[0], at[1] - P[1], at[2] - P[2]); return { at, far, w: 7 * f.bright, seen: f.bright / (1 + (far / 6000) ** 2) }; })
++      .sort((a, b) => b.seen - a.seen).slice(0, FLASHES);
++    u.uFlash.value.forEach((v, i) => { const f = lit[i]; if (f) v.set(f.at[0], f.at[1], f.at[2], f.w); else v.set(0, 0, 0, 0); });
++    this.lit = lit;
++    // the air about the eye, for what stands between it and the craft: as thick as the core says it is where the craft is
++    const near = k.near > 0 && ctx.alt < 17000 ? THICK.cloud * k.cloud + THICK.rain * k.rain : 0;
++    this.nearBy = near > 1e-5 ? { thick: near, light: [0.2, 0.22, 0.24].map((x) => x * ctx.earth.uniforms.uSunE.value) } : null;
++    // the rain about the eye: as hard as the core says it rains where the craft is; it shines with what light there is in the murk, and with the lightning
++    const s = ctx.s, D = Math.PI / 180, dim = (0.1 + 0.22 * Math.exp(-near * 250)) * (ctx.pipeline.target ? 1 : 0.45),   // (drawn straight to the canvas, at low, a line is its whole brightness)
++       flash = lit.reduce((a, f) => a + f.w / (1 + (f.far / 2500) ** 2), 0) * 0.06;
++    this.rain.update({ rain: k.near > 0 && off < 262000 ? k.rain : 0, t, fwd: three(ctx.axes.fwd), right: three(ctx.axes.right), down: three(ctx.axes.down), up: three(ctx.up), craft: ctx.rel(ctx.P), tas: s.tas, slip: [s.alpha * D, s.beta * D],
++      light: [dim + 0.72 * flash, dim * 1.05 + 0.8 * flash, dim * 1.12 + flash], camera: ctx.camera, inside: ctx.VIEWS[ctx.state.view] === 'cockpit' });
++  },
++
++  // Over the finished picture, the frame's own target still bound.
++  over(ctx) {
++    if (!this.seen || !this.cloud) return;
++    if (ctx.ready && !this.cloud.materials.every((m) => ctx.ready(m))) return;   // not waited for: left out until it is made
++    this.cloud.draw(ctx.renderer, ctx.camera, this.nearBy, ctx.VIEWS[ctx.state.view] === 'cockpit' ? null : ctx.craft);
++    if (!ctx.ready || this.rain.materials.every((m) => ctx.ready(m))) this.rain.draw(ctx.renderer, ctx.camera);
++  },
++};
+diff --git a/web/test/storm.test.mjs b/web/test/storm.test.mjs
+new file mode 100644
+index 00000000..240c0e31
+--- /dev/null
++++ b/web/test/storm.test.mjs
+@@ -0,0 +1,216 @@
++// The Gulf's storm on the page (src/storm*.js) is the core's (core/storm.cpp, orbit_storm.h): the same readouts by the same names, the same shape,
++// cloud where the core says there is cloud; its lightning is the seed's and the clock's; and in the built page it is drawn where it stands and nowhere
++// else, with nobody kept waiting for a shader of its. The first tests need the core as WebAssembly, the last the built page and Playwright's Chromium. MIT.
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import { existsSync, readFileSync } from 'node:fs';
++import { execSync } from 'node:child_process';
++import { createRequire } from 'node:module';
++import { dirname, join, resolve } from 'node:path';
++import { fileURLToPath, pathToFileURL } from 'node:url';
++import { RE } from '../src/frames.js';
++import { SCENE } from '../src/scenes-cards.js';
++import { CORE_RATE, FLASH, PART, RAIN, SHAPE_OUT, STORM_OUT, bandAt, flashesAt, inLevel, levelAt, placeIn, roundOf, shapeAt, shapeOf } from '../src/storm-level.js';
++import { HELPER, SHOTS } from '../tools/storm.mjs';
++
++const here = dirname(fileURLToPath(import.meta.url)), require = createRequire(import.meta.url);
++const built = resolve(process.env.ORBIT_CORE || join(here, '..', '..', 'build-wasm', 'orbit_core.js')), page = resolve(process.env.ORBIT_PAGE || join(here, '..', '..', 'build-web', 'index.html'));
++const noCore = !existsSync(built) && `no module at ${built}: build it first`;
++const header = readFileSync(join(here, '..', '..', 'core', 'orbit_storm.h'), 'utf8'), source = readFileSync(join(here, '..', '..', 'core', 'storm.cpp'), 'utf8');
++const define = (n) => Number(header.match(new RegExp(`#define ${n}\\s+\\(?(-?[\\d.]+)`))[1]);
++const camel = (s) => s.toLowerCase().replace(/_([a-z0-9])/g, (_, c) => c.toUpperCase());
++const names = (from, to, prefix) => [...header.slice(header.indexOf(`${from} = 0`), header.indexOf(to, header.indexOf(`${from} = 0`))).replace(/\/\*[\s\S]*?\*\//g, '').matchAll(new RegExp(`\\b${prefix}([A-Z0-9_]+)\\b`, 'g'))].map((m) => camel(m[1]));
++const dice = (n) => { let a = n >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
++const D = Math.PI / 180;
++
++async function core() {
++  const m = await require(built)();
++  m._oc_reset(32.91569901, -97.02600098, 180.3);
++  const at = m._oc_storm_shape_out() / 8, S = shapeOf(Array.from(m.HEAPF64.subarray(at, at + m._oc_storm_shape_out_len()))), ptr = m._malloc(64);
++  // the storm at a place of its own level (r from its middle as it is at t, th round from east, h up): the core's eight numbers and the part
++  const lat0 = define('OC_STORM_LAT'), lon0 = define('OC_STORM_LON'), course = define('OC_STORM_COURSE_DEG') * D, speed = define('OC_STORM_SPEED_MS');
++  const middle = (t) => { const L = levelAt(lat0, lon0), d = (speed * t) / RE, way = L.n.map((v, i) => v * Math.cos(course) + L.e[i] * Math.sin(course)), u = L.u.map((v, i) => v * Math.cos(d) + way[i] * Math.sin(d)); return levelAt(Math.asin(u[2]) / D, Math.atan2(u[1], u[0]) / D); };
++  const at8 = (r, th, h, t) => {
++    const L = middle(t), P = placeIn(r, th, h), e = [0, 1, 2].map((i) => L.e[i] * P[0] + L.n[i] * P[1] + L.u[i] * P[2]), n = Math.hypot(...e);
++    const part = m._oc_storm_at(Math.asin(e[2] / n) / D, Math.atan2(e[1], e[0]) / D, h, t, ptr), o = Array.from(m.HEAPF64.subarray(ptr / 8, ptr / 8 + 8));
++    return { part, e: o[0], n: o[1], u: o[2], rain: o[6], cloud: o[7] };
++  };
++  return { m, S, at8 };
++}
++
++test('its readouts, its shape\'s numbers and its parts are orbit_storm.h\'s, by name and in order', () => {
++  assert.deepEqual(STORM_OUT, names('OC_STORM_ON', 'OC_STORM_COUNT', 'OC_STORM_').map((n) => ({ bearingDeg: 'bearing', fromDeg: 'from' })[n] || n));
++  assert.deepEqual(SHAPE_OUT, names('OC_STORM_SHAPE_RMAX0', 'OC_STORM_SHAPE_COUNT', 'OC_STORM_SHAPE_'));
++  assert.deepEqual(PART, { none: 0, bands: 1, wall: 2, eye: 3 });
++  for (const [k, v] of Object.entries({ NONE: 0, BANDS: 1, WALL: 2, EYE: 3 })) assert.match(header, new RegExp(`OC_STORM_IN_${k} = ${v}\\b`));
++  assert.equal(SCENE.storm, Number(readFileSync(join(here, '..', '..', 'core', 'orbit_scene.h'), 'utf8').match(/OC_SCENE_STORM = (\d+)/)[1]));
++  // how fast the wall's cores go round, which the billows go round with
++  const [, share] = source.match(/const double CORE_RATE = ([\d.]+) \* VMAX \/ OC_STORM_RMAX_M;/);
++  assert.ok(Math.abs(CORE_RATE - (Number(share) * define('OC_STORM_VMAX_MS')) / define('OC_STORM_RMAX_M')) < 1e-12);
++});
++
++test('the shape the page draws from is the core\'s: its numbers are the core\'s, and where the page has cloud the core has it', { skip: noCore }, async () => {
++  const { S, at8 } = await core(), r = dice(5);
++  assert.equal(S.rmax0 + 3000 * S.lean, define('OC_STORM_RMAX_M'));
++  assert.equal(S.vmax, define('OC_STORM_VMAX_MS'));
++  assert.equal(S.end, define('OC_STORM_END_M'));
++  assert.ok(S.bands === 3 && S.top === 15000 && S.moatOut > S.moatIn && S.canopyWhole > 5e4, JSON.stringify(S));
++  let worst = 0, some = [0, 0, 0, 0];
++  for (let i = 0; i < 4000; i++) {
++    const rr = 262000 * r() ** 0.7, th = 2 * Math.PI * r(), h = 16500 * r(), t = 0;
++    const shape = shapeAt(S, rr, th, h), mine = Math.max(...shape), its = at8(rr, th, h, t).cloud;
++    worst = Math.max(worst, Math.abs(mine - its));
++    shape.forEach((v, k) => { if (v > 0.25) some[k]++; });
++  }
++  assert.ok(worst < 1e-6, `the page's cloud is off the core's by ${worst}`);
++  assert.ok(some.every((n) => n > 40), `places with a wall, a band, the grey and the canopy among them: ${some}`);
++  // and the bands, as they have turned by a later moment: the page's sum with the core's turn is where the core's rain is
++  const later = 900, turned = { ...S, bandTurn: S.bandTurn + S.bandRate * later };
++  let agree = 0, n = 0;
++  for (let i = 0; i < 2000; i++) {
++    const rr = 60000 + 120000 * r(), th = 2 * Math.PI * r(), band = bandAt(turned, rr, th), rain = at8(rr, th, 2000, later).rain;
++    if (band > 0.8 || band < 0.05) { n++; if ((band > 0.8) === (rain > 20)) agree++; }
++  }
++  assert.ok(n > 800 && agree === n, `${agree} of ${n} places in a band or well out of one`);
++});
++
++test('places of its level go there and back', () => {
++  const L = levelAt(26.72, -92.57);
++  assert.ok(Math.abs(Math.hypot(...L.e) - 1) < 1e-12 && Math.abs(L.e[2]) < 1e-12 && L.n[2] > 0.8);
++  for (const [r, th, h] of [[0, 0, 0], [24000, 1, 3000], [200000, -2.5, 15000], [259000, 3.1, 10]]) {
++    const back = roundOf(placeIn(r, th, h));
++    assert.ok(Math.abs(back.r - r) < 1e-6 && Math.abs(back.h - h) < 1e-6 && (r === 0 || Math.abs(Math.atan2(Math.sin(back.th - th), Math.cos(back.th - th))) < 1e-9), JSON.stringify(back));
++  }
++  const p = [1, 2, 3].map((k) => L.e[k - 1] * 5 + L.n[k - 1] * 7 + L.u[k - 1] * 9);
++  assert.ok(inLevel(L, p).every((v, i) => Math.abs(v - [5, 7, 9][i]) < 1e-12));
++});
++
++test('its lightning is the seed\'s and the clock\'s: the same again, most of it in the bands, a flash a quarter to half a second long', { skip: noCore }, async () => {
++  const { S, at8 } = await core();
++  assert.deepEqual(flashesAt(S, 123.456), flashesAt(S, 123.456));
++  assert.notDeepEqual(flashesAt({ ...S, seed: S.seed + 1 }, 123.456, 3), flashesAt(S, 123.456, 3));
++  const seen = new Map();
++  for (let t = 600; t < 900; t += 0.05) for (const f of flashesAt({ ...S, bandTurn: S.bandTurn + S.bandRate * t }, t)) if (f.bright > 0) { const was = seen.get(f.id) || { first: t, last: t, f, most: 0 }; was.last = t; was.most = Math.max(was.most, f.bright); seen.set(f.id, was); }
++  const all = [...seen.values()], wall = all.filter((x) => x.f.wall), bands = all.filter((x) => !x.f.wall);
++  assert.ok(Math.abs(bands.length / 300 - (FLASH.perSecond - 1) * FLASH.bandOdds) < 0.25, `${bands.length} in the bands in five minutes`);
++  assert.ok(wall.length >= 5 && wall.length <= 30, `${wall.length} in the wall in five minutes`);   // one every 20 s or so
++  for (const x of all) {
++    assert.ok(x.last - x.first <= 0.5 + 1e-9 && x.f.long >= 0.25 && x.f.long <= 0.5 && x.most <= 1, `a flash of ${x.last - x.first} s`);
++    assert.ok(x.f.h >= 4000 && x.f.h <= 9000);
++  }
++  // where a flash is, there is the cloud it lights: a band's in a band, the wall's in the wall
++  let inCloud = 0;
++  for (const x of all) { const c = at8(x.f.r, x.f.th, x.f.h, x.f.t0); if (x.f.wall ? c.part === PART.wall : c.cloud > 0.5) inCloud++; }
++  assert.ok(inCloud > 0.9 * all.length, `${inCloud} of ${all.length} flashes are in cloud`);
++  // and after it is over it is still to be asked for, by whoever hears it later
++  const one = all[0], after = flashesAt({ ...S, bandTurn: S.bandTurn + S.bandRate * (one.f.t0 + 3) }, one.f.t0 + 3, 4).find((f) => f.id === one.f.id);
++  assert.ok(after && after.bright === 0 && Math.abs(after.r - one.f.r) < 1 && after.t0 === one.f.t0, 'a flash three seconds old is not among those begun in the last four');
++});
++
++test('rain is drawn by how hard it rains: all of it from fifty millimetres an hour, and a tier has no fewer drops than the one under it', () => {
++  assert.ok(RAIN.full === 50 && RAIN.box >= 40 && RAIN.shutter > 0.005 && RAIN.shutter < 0.03);
++  const tiers = ['low', 'medium', 'high', 'ultra'].map((t) => RAIN.counts[t]);
++  for (let i = 1; i < tiers.length; i++) assert.ok(tiers[i].every((n, k) => n >= tiers[i - 1][k]), `${tiers[i]} after ${tiers[i - 1]}`);
++  assert.deepEqual(tiers[0].slice(1), [0, 0], 'at low there is none on the lens nor over the craft');
++});
++
++function browser() {
++  let pw = null;
++  try { pw = require('playwright'); } catch { try { pw = require(join(execSync('npm root -g', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(), 'playwright')); } catch { /* skipped */ } }
++  return pw && pw.chromium;
++}
++const chromium = existsSync(page) ? browser() : null, noPage = !chromium && 'needs the built page and Playwright\'s Chromium';
++const ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
++const frames = '(n) => new Promise((done) => { let left = n; const tick = () => { if (--left > 0) requestAnimationFrame(tick); else { const gl = window.orbitSketch.renderer.getContext(), px = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); done(true); } }; requestAnimationFrame(tick); })';
++// How much the storm's own pass hides along the middle column of the picture, from its top to its bottom, in twelve steps: 0 clear, 1 cloud.
++const column = `() => { const o = window.orbitSketch, c = o.ctx.storm.cloud, t = c.target, px = new Uint16Array(t.width * t.height * 4); o.renderer.readRenderTargetPixels(t, 0, 0, t.width, t.height, px);
++  const half = (h) => { const e = (h >> 10) & 31, m = h & 1023; return e === 0 ? m * 2 ** -24 : (1 + m / 1024) * 2 ** (e - 15); }, out = [];
++  for (let k = 0; k < 12; k++) { const y = Math.round((t.height - 1) * (1 - k / 11)); out.push(Number(half(px[(y * t.width + (t.width >> 1)) * 4 + 3]).toFixed(2))); }
++  return out; }`;
++
++for (const tier of ['low', 'medium']) test(`in the page, ${tier}: the storm is drawn where the core has it: the wall across the eye and clear sky over it, murk in the bands, rain where it rains, and nothing of it at the runway`, { skip: noPage, timeout: 900000 }, async () => {
++  const b = await chromium.launch({ args: ARGS });
++  try {
++    const p = await b.newPage({ viewport: { width: 320, height: 180 } }), errors = [];
++    p.on('pageerror', (e) => errors.push(e.message));
++    p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice(0, 1500)); });
++    await p.goto(`${pathToFileURL(page).href}?q=${tier}&res=fixed&scene=storm&guard=off`, { timeout: 300000 });
++    await p.waitForFunction(() => window.orbitSketch && window.orbitSketch.ctx.storm && window.orbitSketch.ctx.storm.cloud, null, { timeout: 300000 });
++    const stage = async (shot) => { await p.evaluate(`(${HELPER})(${JSON.stringify({ ...shot, step: 0 })})`); await p.evaluate(`(${frames})(4)`); };
++    const state = () => p.evaluate(() => { const s = window.orbitSketch.ctx.storm; return { seen: s.seen, part: s.k.part, rain: s.rain.shown, near: s.nearBy ? s.nearBy.thick : 0 }; });
++    // at its start point: in the bands, in rain, and what is ahead is hidden
++    await p.evaluate(`(${frames})(4)`);
++    const start = await state(), murk = await p.evaluate(`(${column})()`);
++    assert.ok(start.seen && start.part === 1 && start.rain > 0.2 && start.near > 0, JSON.stringify(start));
++    assert.ok(murk.slice(0, 6).every((a) => a > 0.6), `in the bands the sky is hidden: ${murk}`);
++    // in the eye, looking level at the wall across it and then straight up
++    await stage({ stage: { out: 6, from: 320, up: 3000, course: 140, fast: 200 }, eye: { from: [0, 0, 30], to: [600, -720, 30], fov: 50 } });
++    const eye = await state(), across = await p.evaluate(`(${column})()`);
++    assert.ok(eye.seen && eye.part === 3 && eye.rain === 0 && eye.near === 0, JSON.stringify(eye));
++    assert.ok(across[5] > 0.95 && across[4] > 0.95, `the wall stands across the eye: ${across}`);
++    await stage({ stage: { out: 6, from: 320, up: 3000, course: 140, fast: 200 }, eye: { from: [0, 0, 30], to: [20, -24, 1000], fov: 50 } });
++    const up = await p.evaluate(`(${column})()`);
++    assert.ok(up.every((a) => a < 0.02), `and over it the sky is clear: ${up}`);
++    // in the wall: cloud all round, and the craft still to be seen through what little of it is nearer
++    await stage(SHOTS.wall);
++    const wall = await state(), dark = await p.evaluate(`(${column})()`);
++    assert.ok(wall.part === 2 && wall.near > 0.005 && wall.rain > 0.5 && dark.every((a) => a > 0.97), `${JSON.stringify(wall)} ${dark}`);
++    // and at the runway nothing of it is seen, nor is its pass drawn
++    assert.deepEqual(errors, []);
++    // (in a page of its own: the craft put in the wall stays put)
++    const q = await b.newPage({ viewport: { width: 320, height: 180 } });
++    q.on('pageerror', (e) => errors.push(e.message));
++    await q.goto(`${pathToFileURL(page).href}?q=${tier}&res=fixed&scene=runway&guard=off`, { timeout: 300000 });
++    await q.waitForFunction(() => window.orbitSketch && window.orbitSketch.ctx.storm, null, { timeout: 300000 });
++    const home = await q.evaluate(async () => {
++      const o = window.orbitSketch, s = o.ctx.storm;
++      let drawn = 0;
++      const over = s.over.bind(s);
++      s.over = (ctx) => { if (s.seen) drawn++; return over(ctx); };
++      for (let i = 0; i < 6; i++) await new Promise((done) => requestAnimationFrame(done));
++      return { on: s.k.on, near: s.k.near, seen: s.seen, drawn, rain: s.rain ? s.rain.shown : 0 };
++    });
++    assert.deepEqual(home, { on: 1, near: 0, seen: false, drawn: 0, rain: 0 });
++    assert.deepEqual(errors, []);
++  } finally { await b.close(); }
++});
++
++// As speed-page.test.mjs has it for the other places: a compiler as slow as Windows', and nobody kept waiting.
++const METER = readFileSync(join(here, '..', '..', 'tools', 'gl-meter.js'), 'utf8');
++for (const tier of ['low', 'medium']) test(`${tier}: straight to the storm, and there from the runway: nobody waits for a shader of its`, { skip: noPage, timeout: 900000 }, async () => {
++  const b = await chromium.launch({ args: ARGS });
++  try {
++    const open = async (query) => {
++      const p = await b.newPage({ viewport: { width: 640, height: 360 } }), errors = [];
++      p.setDefaultTimeout(240000);
++      p.on('pageerror', (e) => errors.push(e.message));
++      await p.addInitScript({ content: `${METER}\nglMeter.dry = true; glMeter.keep = 20000; glMeter.slow({ threads: 4, share: 0.3, other: (chars) => 30 + chars / 40 });` });
++      await p.goto(`${pathToFileURL(page).href}?${query}&res=fixed`, { timeout: 240000 });
++      await p.waitForFunction(() => window.orbitSketch || /^Failed/.test((document.querySelector('#status') || {}).textContent || ''), null, { timeout: 240000 });
++      await p.evaluate(() => {
++        const next = () => new Promise((done) => requestAnimationFrame(done)), o = window.orbitSketch;
++        window.idle = async (n) => { for (let i = 0; i < n; i++) await next(); };
++        window.drawn = async () => { let n = 0; await next(); await next(); while ((o.state.held || o.state.whole === false) && n++ < 6000) await next(); return n < 6000; };
++        window.made = async () => { let n = 0; for (let quiet = 0; quiet < 60 && n++ < 9000;) { await next(); quiet = o.warmer.left === 0 && !o.ring.stale ? quiet + 1 : 0; } return n < 9000; };
++      });
++      return { p, errors };
++    };
++    const waits = (p) => p.evaluate(() => window.glMeter.blocked.map((x) => `${x.who || x.name}, ${Math.round(x.ms)} ms, frame ${x.frame}`));
++    const ready = (p) => p.evaluate(() => { const o = window.orbitSketch, s = o.ctx.storm; return Boolean(s.cloud) && [...s.cloud.materials, ...s.rain.materials].every((m) => o.ctx.ready(m)); });
++    let { p, errors } = await open(`q=${tier}&warm&scene=storm`);
++    assert.ok(await p.evaluate(() => window.drawn()), 'the storm\'s start point is drawn');
++    await p.evaluate(() => window.idle(25));
++    assert.deepEqual(await waits(p), [], 'straight to the storm');
++    assert.ok(await p.evaluate(() => window.made()), 'all is made ahead in the end');
++    assert.ok(await ready(p), 'its shaders are made');
++    assert.deepEqual(errors, []);
++    await p.close();
++    ({ p, errors } = await open(`q=${tier}&warm`));
++    assert.ok(await p.evaluate(() => window.drawn()), 'the first picture comes');
++    await p.evaluate(() => window.orbitSketch.command('scene-storm'));
++    assert.ok(await p.evaluate(() => window.drawn()), 'the storm is drawn');
++    await p.evaluate(() => window.idle(25));
++    assert.deepEqual(await waits(p), [], 'START AT storm, at once');
++    assert.deepEqual(errors, []);
++  } finally { await b.close(); }
++});
+diff --git a/web/tools/storm.mjs b/web/tools/storm.mjs
+new file mode 100644
+index 00000000..df003d3f
+--- /dev/null
++++ b/web/tools/storm.mjs
+@@ -0,0 +1,141 @@
++// Pictures of the Gulf's storm (src/storm.js): the built page at the storm's start point, a craft put anywhere in it, seen from wherever one likes. Drawn in
++// software, so keep it small. Playwright and its Chromium must be installed. MIT.
++//
++//   node tools/storm.mjs --out <folder> [--page <index.html>] [--only a,b] [--q medium] [--w 1280] [--h 720] [--par 2] [--list] [--off]
++//
++// A shot is { stage: the craft put so (out: km from the storm's middle; from: the bearing of it as seen from the middle, degrees; up: m; course: where it
++// flies to, degrees; fast: m/s; nose, bank: degrees), eye: { from, to: m east, north and up of the craft, fov }, or look: [round, up, m off] for the
++// chase view; at: seconds flown on by the core first where there is no stage; query: more for the address }.
++
++import { execSync } from 'node:child_process';
++import { mkdirSync, writeFileSync } from 'node:fs';
++import { createRequire } from 'node:module';
++import { dirname, join, resolve } from 'node:path';
++import { fileURLToPath, pathToFileURL } from 'node:url';
++
++const here = dirname(fileURLToPath(import.meta.url)), require = createRequire(import.meta.url);
++const opt = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d; };
++const page0 = resolve(opt('page', join(here, '..', '..', 'build-web', 'index.html'))), out = resolve(opt('out', 'storm'));
++const q = opt('q', 'medium'), W = Number(opt('w', 1280)), H = Number(opt('h', 720)), par = Number(opt('par', 2)), only = opt('only', '') ? opt('only', '').split(',') : null, extra = opt('extra', '');
++const ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
++
++export const SHOTS = {
++  start: { at: 0 },
++  // from far: 200 km from its middle and high enough to see into it; and from where the Ring is
++  far: { stage: { out: 200, from: 320, up: 60000, course: 140, fast: 600 }, eye: { from: [-40, 50, 20], to: [88, -103, -50], fov: 60 } },
++  'far-low': { stage: { out: 280, from: 320, up: 9000, course: 140, fast: 250 }, look: [0, 0.1, 62] },
++  orbit: { stage: { out: 300, from: 250, up: 400000, course: 70, fast: 7600 }, eye: { from: [0, 0, 300], to: [282, 103, -100], fov: 50 } },
++  // the wall from 20 km: in a gap between two bands, low under the grey
++  'wall-20': { stage: { out: 53, from: 'gap', up: 1800, fast: 230 }, look: [0.12, 0.0, 62] },
++  'wall-20-high': { stage: { out: 53, from: 'gap', up: 6000, fast: 230 }, look: [0.3, 0.0, 62] },
++  'wall-10': { stage: { out: 45, from: 320, up: 3000, course: 140, fast: 250 }, look: [0, 0.1, 62] },
++  bands: { stage: { out: 80, from: 320, up: 3000, course: 140, fast: 250 }, look: [0.35, 0.12, 62] },
++  'bands-in': { at: 12 },
++  rain: { stage: { out: 27.5, from: 320, up: 1200, course: 140, fast: 230 }, look: [0.5, 0.1, 62] },
++  'rain-seat': { stage: { out: 66, from: 320, up: 3000, course: 140, fast: 250 }, view: 'cockpit' },
++  wall: { stage: { out: 27, from: 320, up: 3000, course: 140, fast: 250, bank: 14 }, look: [0.3, 0.12, 62] },
++  'wall-edge': { stage: { out: 20.5, from: 320, up: 3000, course: 140, fast: 250 }, look: [0, 0.14, 62] },
++  'eye-up': { stage: { out: 4, from: 320, up: 1500, course: 140, fast: 160, nose: 4 }, eye: { from: [-30, 40, -8], to: [20, -40, 60], fov: 75 } },
++  'eye-across': { stage: { out: 9, from: 320, up: 2500, course: 140, fast: 200, bank: -10 }, look: [0.25, 0.1, 62] },
++  // toward the wall the Sun is on: the craft goes north-west, the eye behind it
++  'eye-north': { stage: { out: 9, from: 140, up: 2500, course: 320, fast: 200 }, eye: { from: [38, -46, 14], to: [-600, 720, 260], fov: 62 } },
++  'eye-wide': { stage: { out: 12, from: 150, up: 4000, course: 330, fast: 200 }, eye: { from: [40, -60, 20], to: [-500, 800, 420], fov: 85 } },
++  // lightning: a flash put in the band ahead, and in the wall beside the craft
++  flash: { stage: { out: 66, from: 320, up: 3000, course: 140, fast: 250 }, flash: [[62, 318, 4500, 1]], look: [0.2, 0.1, 62] },
++  'flash-wall': { stage: { out: 44, from: 320, up: 3000, course: 140, fast: 250 }, flash: [[33, 322, 6000, 1]], look: [0, 0.12, 62] },
++  'eye-low': { stage: { out: 2, from: 20, up: 300, course: 200, fast: 110, nose: 5 }, look: [-0.5, 0.08, 62] },
++  'eye-high': { stage: { out: 6, from: 320, up: 9000, course: 140, fast: 250 }, look: [0.2, 0.3, 70] },
++};
++
++export const HELPER = `(cfg) => {
++  const o = window.orbitSketch, c = o.core, RE = 6371000, D = Math.PI / 180;
++  if (!o.stormShots) {
++    Object.defineProperty(o.state, 'debt', { get: () => 0, set: () => {}, configurable: true });   // the flight stands still but for what is asked of it
++    const e = document.createElement('style'); o.renderer.domElement.classList.add('storm-view'); e.textContent = 'body *:not(.storm-view) { visibility: hidden !important; } .storm-view { visibility: visible !important; }'; document.head.append(e);
++    const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], x = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], mul = (a, k) => a.map((v) => v * k), plus = (a, b) => a.map((v, i) => v + b[i]);
++    const axes = (la, lo) => { la *= D; lo *= D; const up = [Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)], east = [-Math.sin(lo), Math.cos(lo), 0]; return { up, east, north: x(up, east) }; };
++    const site = axes(32.91569901, -97.02600098), toSite = (v) => [dot(v, site.east), dot(v, site.north), dot(v, site.up)];
++    // so many m east and north of the storm's middle, and up, in the site's frame
++    const place = (p) => { const m = axes(c.storm.midLat, c.storm.midLon), h = Math.sqrt(RE * RE - p[0] * p[0] - p[1] * p[1]), n = [0, 1, 2].map((i) => (m.up[i] * h + m.east[i] * p[0] + m.north[i] * p[1]) / RE), at = toSite(mul(n, RE + p[2])); return [at[0], at[1], at[2] - RE]; };
++    const upAt = (p) => { const e = [p[0], p[1], p[2] + RE], n = Math.hypot(...e); return mul(e, 1 / n); };
++    const here = (P) => { const e0 = [0, 1, 2].map((i) => site.east[i] * P[0] + site.north[i] * P[1] + site.up[i] * (P[2] + RE)), r = Math.hypot(...e0), a = axes(Math.asin(e0[2] / r) / D, Math.atan2(e0[1], e0[0]) / D); return { east: toSite(a.east), north: toSite(a.north), up: toSite(a.up) }; };
++    o.stormShots = { eye: null, place, upAt, here };
++    o.stormShots.stage = (q) => {
++      const read = c.read.bind(c), t0 = c.s.t, nose = (q.nose || 0) * D, bank = (q.bank || 0) * D;
++      // from: 'gap' is the bearing at which that circle is furthest from any band of rain (storm.cpp's bandAt, by the core's own numbers); the course is then inward
++      let from = (q.from || 0) * D, way = (q.course || 0) * D;
++      if (q.from === 'gap') {
++        const S = c.stormShape, r = q.out * 1000, rm = S.rmax0 + 3000 * S.lean, turn = (2 * Math.PI) / S.bands;
++        let least = 9;
++        for (let b = 0; b < 360; b++) { const th = Math.PI / 2 - b * D, on = th + Math.log(r / rm) / S.bandTan - S.bandTurn, off = Math.abs(on - turn * Math.floor(on / turn + 0.5)); if (turn / 2 - off < least) { least = turn / 2 - off; from = b * D; } }
++        way = from + Math.PI + (q.course || 0) * D;
++      }
++      c.read = () => {
++        const s = read(), go = (q.fast || 0) * (s.t - t0), at = [q.out * 1000 * Math.sin(from) + Math.sin(way) * go, q.out * 1000 * Math.cos(from) + Math.cos(way) * go], P = place([...at, q.up]), up = upAt(P);
++        let on = plus(place([at[0] + Math.sin(way), at[1] + Math.cos(way), q.up]), mul(P, -1));
++        on = plus(on, mul(up, -dot(on, up))); on = mul(on, 1 / Math.hypot(...on));
++        const f = plus(mul(on, Math.cos(nose)), mul(up, Math.sin(nose))), r0 = x(on, up), d0 = x(f, r0), r = plus(mul(r0, Math.cos(bank)), mul(d0, Math.sin(bank))), d = x(f, r);
++        const m = [[f[0], r[0], d[0]], [f[1], r[1], d[1]], [f[2], r[2], d[2]]], w = Math.sqrt(Math.max(0, 1 + m[0][0] + m[1][1] + m[2][2])) / 2;
++        let v = [w, 0, 0, 0];
++        if (w > 1e-3) v = [w, (m[2][1] - m[1][2]) / (4 * w), (m[0][2] - m[2][0]) / (4 * w), (m[1][0] - m[0][1]) / (4 * w)];
++        else { const i = [0, 1, 2].reduce((a, b) => (m[b][b] > m[a][a] ? b : a), 0), j = (i + 1) % 3, k = (i + 2) % 3, n = Math.sqrt(Math.max(1e-9, 1 + m[i][i] - m[j][j] - m[k][k])) * 2; v = [(m[k][j] - m[j][k]) / n, 0, 0, 0]; v[1 + i] = n / 4; v[1 + j] = (m[j][i] + m[i][j]) / n; v[1 + k] = (m[k][i] + m[i][k]) / n; }
++        Object.assign(s, { siteE: P[0], siteN: P[1], siteU: P[2], qw: v[0], qx: v[1], qy: v[2], qz: v[3], alt: q.up, vs: 0, tas: q.fast || 0, mach: (q.fast || 0) / 320, qbar: 0.5 * (q.fast || 0) ** 2, alpha: 3, beta: 0, throttle: q.lever ?? 0.4, g: 1, crashed: 0, onGround: 0, gear: 0 });
++        // what the storm is where the craft has been put: the core's own word for that place
++        const e0 = [0, 1, 2].map((i) => site.east[i] * P[0] + site.north[i] * P[1] + site.up[i] * (P[2] + RE)), rr = Math.hypot(...e0), ptr = c.m._malloc(64), part = c.m._oc_storm_at(Math.asin(e0[2] / rr) / D, Math.atan2(e0[1], e0[0]) / D, q.up, s.t, ptr), o8 = Array.from(c.m.HEAPF64.subarray(ptr / 8, ptr / 8 + 8));
++        c.m._free(ptr);
++        Object.assign(c.storm, { near: part ? 1 : 0, part, rain: o8[6], cloud: o8[7], dist: Math.hypot(...at), e: o8[0] + o8[3], n: o8[1] + o8[4], u: o8[2] + o8[5] });
++        return s;
++      };
++      c.read();
++    };
++    const f = o.ctx.storm;
++    f.pose = (ctx, base) => { const g = o.stormShots.eye; if (!g) return null; const P = ctx.P || [c.s.siteE, c.s.siteN, c.s.siteU], a = here(P), at = (p) => P.map((v, i) => v + p[0] * a.east[i] + p[1] * a.north[i] + p[2] * a.up[i]); const eye = at(g.from); return { eye, target: at(g.to), up: upAt(eye), ...(g.fov ? { fov: g.fov } : {}) }; };
++  }
++  if (cfg.do) new Function('o', 'c', cfg.do)(o, c);
++  o.ctx.storm.staged = cfg.flash ? cfg.flash.map(([r, bearing, h, bright]) => ({ r: r * 1000, th: Math.PI / 2 - bearing * D, h, bright })) : null;
++  if (cfg.stage) o.stormShots.stage(cfg.stage);
++  if (cfg.step > 0 && !cfg.stage) c.step(Math.round(cfg.step * 50)); else c.read();
++  o.stormShots.eye = cfg.eye || null;
++  o.state.view = Math.max(0, o.ctx.VIEWS.indexOf(cfg.view || 'chase'));
++  o.state.heading = null; o.state.cut = true;
++  const L = cfg.look || [0, 0.16, 62];
++  Object.assign(o.ctx.input.look, { az: L[0], el: L[1], dist: L[2] });
++}`;
++const settle = '(n) => new Promise((done) => { let left = n; const tick = () => { if (--left > 0) requestAnimationFrame(tick); else { const gl = window.orbitSketch.renderer.getContext(), px = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); done(true); } }; requestAnimationFrame(tick); })';
++
++async function open(browser, cfg) {
++  const p = await browser.newPage({ viewport: { width: W, height: H } }), errs = [];
++  p.on('pageerror', (e) => errs.push((e.stack || e.message).split('\n').slice(0, 4).join(' < ')));
++  p.on('console', (m) => { if ((m.type() === 'error' || m.type() === 'warning') && !/GPU stall/.test(m.text())) errs.push(m.text().slice(0, 2500)); });
++  await p.goto(`${pathToFileURL(page0).href}?q=${cfg.q || q}&res=fixed&scene=storm&guard=off${cfg.query || ''}${extra}`, { timeout: 180000 });
++  await p.waitForFunction(() => window.orbitSketch || /^Failed/.test((document.querySelector('#status') || {}).textContent || ''), null, { timeout: 180000 });
++  const st = await p.$eval('#status', (e) => e.textContent);
++  if (/^Failed/.test(st)) throw new Error(st);
++  return { p, errs };
++}
++
++async function main() {
++  if (process.argv.includes('--list')) { for (const [n, c] of Object.entries(SHOTS)) console.log(n.padEnd(14), JSON.stringify(c)); return; }
++  let chromium;
++  try { ({ chromium } = require('playwright')); } catch { ({ chromium } = require(join(execSync('npm root -g').toString().trim(), 'playwright'))); }
++  mkdirSync(out, { recursive: true });
++  const browser = await chromium.launch({ args: ARGS });
++  const queue = Object.keys(SHOTS).filter((n) => !only || only.some((x) => (x.endsWith('*') ? n.startsWith(x.slice(0, -1)) : x === n)));
++  await Promise.all(Array.from({ length: Math.min(par, queue.length) }, async () => {
++    for (let name; (name = queue.shift());) {
++      const t = Date.now();
++      try {
++        const { p, errs } = await open(browser, SHOTS[name]);
++        await p.evaluate(`(${HELPER})(${JSON.stringify({ ...SHOTS[name], step: SHOTS[name].at || 0 })})`);
++        if (process.argv.includes('--off')) await p.evaluate(() => { const f = window.orbitSketch.ctx.storm; f.over = () => {}; });   // the same place with nothing of the storm drawn
++        await p.evaluate(`(${settle})(${Number(opt('settle', 6))})`);
++        writeFileSync(join(out, `${name}.png`), await p.screenshot({ timeout: 180000 }));
++        const ms = await p.evaluate(() => { const o = window.orbitSketch; return o.state && o.state.frameMs ? o.state.frameMs : 0; });
++        console.log(`${name} ${((Date.now() - t) / 1000).toFixed(1)} s${ms ? `, frame ${ms.toFixed(0)} ms` : ''}${errs.length ? `  ! ${[...new Set(errs)].slice(0, 3).join(' | ')}` : ''}`);
++        await p.close();
++      } catch (e) { console.log(`${name} FAILED ${e.message.slice(0, 900)}`); }
++    }
++  }));
++  await browser.close();
++}
++if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) main();

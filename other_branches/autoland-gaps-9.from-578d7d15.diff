@@ -1,0 +1,657 @@
+diff --git a/.lane/autoland/mut_autoland.py b/.lane/autoland/mut_autoland.py
+index dabc9fe1..c9dc4e93 100644
+--- a/.lane/autoland/mut_autoland.py
++++ b/.lane/autoland/mut_autoland.py
+@@ -96,6 +96,8 @@ MUTATIONS = [
+  ('too high said of a craft that is too low', A, 'else if (up >= JOIN_HIGH) is(OC_AL_HOW_HIGH, up - JOIN_HIGH);', 'else if (up >= JOIN_HIGH) is(OC_AL_HOW_LOW, up - JOIN_HIGH);', T + 'refused_it_says_what_to_change'),
+  ('what stands in the way of a call never read out', A, 'out[OC_AL_NO_HOW] = how;', 'out[OC_AL_NO_HOW] = 0;', T + 'refused_it_says_what_to_change'),
+  ('how much too fast said in the wrong measure', A, 'else if (-o.sd >= fastest) is(OC_AL_HOW_FAST, -o.sd - fastest);', 'else if (-o.sd >= fastest) is(OC_AL_HOW_FAST, -o.sd);', T + 'refused_it_says_what_to_change'),
++ ('no harder plan tried before the craft is given back', A, 'if (!k.refused && !held && !k.out && k.manner == OC_AL_AIRLINER) { k.manner = HARDER; beginCapture(s, t); return; }', '', T + 'taken_on_the_way_to_the_fix_and_called_again'),
++ ('set down sliding faster than the deck allows, so long as it is under 0.8 m/s', A, 'const double BALK = 0.28;', 'const double BALK = 0.8;', T + 'sliding_it_does_not_sit_down'),
+  ('five seconds more than it takes', A, 'Left L{go, k.wayDv * go /', 'Left L{go + 5, k.wayDv * go /', T + 'what_it_says_comes_true'),
+  ('the propellant of the way down left out', A, 'Left L{go, k.wayDv * go /', 'Left L{go, 0.8 * k.wayDv * go /', T + 'what_it_says_comes_true'),
+  ('the way drawn from where it was solved, not from where the craft is', A, ') at[i] = from + (k.way.end - from) * (i - first)', ') at[i] = k.solvedAt + (k.way.end - from) * (i - first)', T + 'flies_the_way_it_solved'),
+diff --git a/INVARIANTS.md b/INVARIANTS.md
+index bf33eb5f..4097a806 100644
+--- a/INVARIANTS.md
++++ b/INVARIANTS.md
+@@ -102,9 +102,9 @@ second figure is given.
+ | S9 | **A craft raises water only where it would**: its jets where they strike it, itself low and fast, and high over it nothing; and **a laptop can draw it**: at medium a frame there takes under 1.3 times the runway's, in software. | How hard the water is struck is reckoned from the thrust, the weight and the shock, and all of it goes by that one number. | The same file. Shown able to fail: walls at any height, no shock, a jet as hard far off as near, no dish. The frame's cost was measured by hand on 2026-12-24 (1.26 at 960 by 540), not by a test. |
+ | S10 | **The nine on the platform are counted by the core, and nobody is on it when it goes.** Each is aboard, by the boat, set down, or still there, and never two of these; they come only to a craft that stands with its drive idle; what the page draws of them is that count, at that pace, and nobody walks through the craft, off the deck or out of nowhere. | `rigAfterStep` moves one of them at a time, and the boat takes all who are left. The page works out where each is from the core's clock since they set out. | `rig.nine_come_aboard`, `nobody_is_left_when_the_wave_comes`; `web/test/rig-crew.test.mjs`. Shown able to fail twenty-one ways: a lit drive, a rolling craft, two at a time, the boat too late; through the craft, standing in each other, a leap to the deck, a boat the wave goes over. |
+ | S11 | **The supply ship is solid where it is drawn, and rides the water the core is solid at**, the great wave too; where it is is a function of the flight's time and of when the wave was let go. | `shipAt` takes the mean and the lean of the sea's own surface under the hull; its boxes are put among the platform's for the moment asked about (`skyline.cpp`, `floats`), each the upright one round it as it leans. | `rig.the_ship_rides_the_sea`, `it_goes_out_to_meet_the_wave`, `nor_into_the_ship`; `web/test/ship.test.mjs`. Shown able to fail nine ways: lying still, without its pitch, staying where it was, through the platform, not carried by the wave, its boxes left at sea level, not solid, rolling like a cork, an old place kept. |
+-| O26 | **The autoland lands by a way it solves as it flies it, and the way it says is the way it flies.** From the hold point to each pad it meets the fix within 10 m and 2 m/s and touches down inside every tolerance of the deck crew's, on under 750 kg and in under 215 s. From the fix to the deck it has a way at every look, solved again five times a second, over 250 times in the flight. Of the ways it had, looked at every four seconds, none was wrong by more than 6 m and 0.8 m/s anywhere down to the deck, nor by half a metre in its next four seconds, and each touch it foresaw came within 3 s, half a metre and 0.1 m/s. With the drive, the mass, the swivel and the navigation wrong all land, within 3 m and 1 m/s at the fix and 3 m of the pad's line, the touch within 2.5 m and 6 s of where and when it was foreseen (draws 1 to 100, and 40,001 to 40,100); and so they do on 36 days of wind, from the fix. Put off its way at a stroke it does not wave off: it has another within 2.5 s, eight times in twelve within a tenth of a second (flown: eleven in the same step), and lands on the same pad. Once the last metre's law has the craft it keeps it, whatever the navigation then makes of the height. Called off, it comes to a hover 60 m over the pad without going more than 12 m lower than it was, or under 12 m, says why, and lands from there. | The way is the motion of a model that is the core's own: the turning frame's equations, the core's wing in the core's air, the wind as the craft has measured it over six seconds. What the model has not (the drive's lag, the surfaces, the navigation's error, a gust) is taken up by solving again from where the craft is, and by a little feedback between. A way is taken up only if it can be flown (`wayFault`); if not, the one before is flown on. The capture's plan is the motion (as O18's, its force running straight from node to node) and ends as the way begins, the force too, so nothing is handed over at the fix. The last 1.1 m is flown on the velocity alone, from when that law first has the craft until the navigation has it a metre higher again; and a craft that slides there goes up again. | `test_autoland`: `lands_on_each_pad`, `flies_the_way_it_solved`, `the_way_is_a_motion_among_the_stars` (the way's own equations, differenced among the stars by the test at 300 places: nothing pushes its craft but what it says, to a millionth of a metre a second squared, and a wind is the air's own motion), `a_way_from_wherever_it_is` (the solver alone, from 150 places: a way from nine in ten at the least, each flown out by the test and found to go where it says), `the_ramped_plan_is_the_motion` (integrated apart: within 0.5 m and 0.03 m/s), `the_air_comes_at_its_top`, `shoved_it_finds_another_way` (12 ways), `called_off_it_lands_from_the_hover` (4 moments), `sliding_it_does_not_sit_down` (16 pushes), `the_last_metre_is_handed_over_once` (its navigation 0.8 m low and then 0.5 m high, nine times), `joined_part_way` (8), `joined_high_it_goes_under_the_yoke` (54 calls), `a_pad_by_choice`, `lands_in_a_wind` (36 days), `monte_carlo_development` and `monte_carlo_held_out` (100 draws each), `monte_carlo_in_a_wind` (100 more, each on a windy day of its own). The schedule a person flies and the way out mirrors: `the_schedule_holds_the_lean` (differenced among the stars: 13° to within 0.02°). Shown able to fail (`.lane/autoland/mut_autoland.py` names 98 changes to the core, one at a time, each with the test that must catch it; run on 25 December, 79 are caught, and the 19 that are not are G65): the way solved without the wings, in a frame that does not turn, or without the wind; a way read with what is done in the interval after; a stall not looked for; solved once and never gone over again; the gust of the moment taken for the wind all the way, or the crew blind to the wind; thrown off it, and the old way flown after; sliding, and set down all the same; the last metre handed back whenever its navigation has the craft higher; the plan's end 12 m high; the plan blind to where the turning frame goes; the legs met at half a metre a second; the nearest pad whatever was asked for; a change of pad too late to fly kept; air 5 m higher; called off to a hover lower than said, or told no reason; and of the schedule, no Coriolis for the sink, the lean eased off in three seconds, the path a tenth steeper. |
++| O26 | **The autoland lands by a way it solves as it flies it, and the way it says is the way it flies.** From the hold point to each pad it meets the fix within 10 m and 2 m/s and touches down inside every tolerance of the deck crew's, on under 750 kg and in under 215 s. From the fix to the deck it has a way at every look, solved again five times a second, over 250 times in the flight. Of the ways it had, looked at every four seconds, none was wrong by more than 6 m and 0.8 m/s anywhere down to the deck, nor by half a metre in its next four seconds, and each touch it foresaw came within 3 s, half a metre and 0.1 m/s. With the drive, the mass, the swivel and the navigation wrong all land, within 3 m and 1 m/s at the fix and 3 m of the pad's line, the touch within 2.5 m and 6 s of where and when it was foreseen (draws 1 to 100, and 40,001 to 40,100); and so they do on 36 days of wind, from the fix. Put off its way at a stroke it does not wave off: it has another within 2.5 s, eight times in twelve within a tenth of a second (flown: eleven in the same step), and lands on the same pad. Once the last metre's law has the craft it keeps it, whatever the navigation then makes of the height. Called off, it comes to a hover 60 m over the pad without going more than 12 m lower than it was, or under 12 m, says why, and lands from there. | The way is the motion of a model that is the core's own: the turning frame's equations, the core's wing in the core's air, the wind as the craft has measured it over six seconds. What the model has not (the drive's lag, the surfaces, the navigation's error, a gust) is taken up by solving again from where the craft is, and by a little feedback between. A way is taken up only if it can be flown (`wayFault`); if not, the one before is flown on. The capture's plan is the motion (as O18's, its force running straight from node to node) and ends as the way begins, the force too, so nothing is handed over at the fix. The last 1.1 m is flown on the velocity alone, from when that law first has the craft until the navigation has it a metre higher again; and a craft that slides there goes up again. | `test_autoland`: `lands_on_each_pad`, `flies_the_way_it_solved`, `the_way_is_a_motion_among_the_stars` (the way's own equations, differenced among the stars by the test at 300 places: nothing pushes its craft but what it says, to a millionth of a metre a second squared, and a wind is the air's own motion), `a_way_from_wherever_it_is` (the solver alone, from 150 places: a way from nine in ten at the least, each flown out by the test and found to go where it says), `the_ramped_plan_is_the_motion` (integrated apart: within 0.5 m and 0.03 m/s), `the_air_comes_at_its_top`, `shoved_it_finds_another_way` (12 ways), `called_off_it_lands_from_the_hover` (4 moments), `sliding_it_does_not_sit_down` (36 pushes, and 25 times given back by a hand in the last metres), `the_last_metre_is_handed_over_once` (its navigation 0.8 m low and then 0.5 m high, nine times), `joined_part_way` (8), `joined_high_it_goes_under_the_yoke` (54 calls), `a_pad_by_choice`, `lands_in_a_wind` (36 days), `monte_carlo_development` and `monte_carlo_held_out` (100 draws each), `monte_carlo_in_a_wind` (100 more, each on a windy day of its own). The schedule a person flies and the way out mirrors: `the_schedule_holds_the_lean` (differenced among the stars: 13° to within 0.02°). Shown able to fail (`.lane/autoland/mut_autoland.py` names 98 changes to the core, one at a time, each with the test that must catch it; run on 25 December, 79 are caught, and the 19 that are not are G65): the way solved without the wings, in a frame that does not turn, or without the wind; a way read with what is done in the interval after; a stall not looked for; solved once and never gone over again; the gust of the moment taken for the wind all the way, or the crew blind to the wind; thrown off it, and the old way flown after; sliding, and set down all the same; the last metre handed back whenever its navigation has the craft higher; the plan's end 12 m high; the plan blind to where the turning frame goes; the legs met at half a metre a second; the nearest pad whatever was asked for; a change of pad too late to fly kept; air 5 m higher; called off to a hover lower than said, or told no reason; and of the schedule, no Coriolis for the sink, the lean eased off in three seconds, the path a tenth steeper. |
+ | O27 | **It is gentle.** From the hold point to the pad: no push over 1.1 g, always within 6° of straight up through the seats; no change of it faster than 1.25 m/s³, at a phase's change as in its middle, and under 0.85 on its wings, from the fix until it is over the pad; the cabin turning under 6.5° a second; the wings within half a degree of level to the floor from the fix on. From anywhere else it is taken in good order: 1.3 m/s³ (2.2 from a hover over the deck) and 6.5° a second; from all over the wheel 1.3 and 12; joined part way down, a jolt under 2.5 m/s³ as the hold's own push is let go. In a wind the gusts on the wings are felt: under 2.2 m/s³ in a breeze and 5.4 in the strongest (flown: 0.8 and 4.1), the wings within 2.5° of level. In the pools, 2.5 m/s³, 7° a second and 1.25 g (flown: 1.6, 6.3 and 1.08). Called off, a jolt under 3.5 m/s³. Taken out of hand, or thrown, it is steadied first, as hard as that takes (O28). | It is priced, not smoothed after. In what a way costs, a change of the drive's push, a turn of the nose and a change of what comes through the seats each cost, and past 1.2 m/s³ and 1.10 g cost a great deal: the smooth way is the cheap one. What is asked beyond the way's own push, to come back to it or because the way is another now, changes no faster than 1.5 m/s³. The capture's plan bounds its force's size, change and turn, and the cabin turns by a rate and an acceleration of its own. Comfort gives way to the floor alone: sinking near it, the pull may come on as fast as it must (`hardness`). | `comfort`, `from_anywhere`, `from_all_over_the_wheel`, `joined_part_way`, `lands_in_a_wind`, `called_off_it_lands_from_the_hover`, `monte_carlo_development`: measured from the state's own velocity, over means of a fifth of a second, not from what was commanded. Shown able to fail (as O26's): the cabin turned at 15° a second, the push 10° off the seats, the plan's jerk half as much again, the push turned as fast as it likes, less time to turn at each go, a push left at the coast's ends. Not caught (G65): nothing beyond the way held to a rate, and changes of the push for nothing, in the way's price and in the plan's: the flight with no wind and nothing wrong is as gentle without them. |
+-| O28 | **Nothing is flown that has not been looked at; and refused means untouched.** Each plan to the fix, and the way to the hold point, is run through the core's own contact before it is flown, and has 30 m clear of every part of the Ring, its floor too, all the way; and a plan, which is made for no air, comes to no more of it than 400 Pa (the fix has 243); so from any place inside the wheel the craft is refused, given back within a second without having moved, or flown with no part of the Ring struck. A way down is none to be flown unless it keeps off the floor and under the yokes. One joined by a call, over the deck or on the way in, whatever the craft is doing, is besides looked at whole before the craft is touched, on a copy of everything: the craft is brought to hand there by the steps that will fly it, a way is sought from there, and that way is run through the same contact with 25 m to everything but the floor. So called in the middle of something the craft is steadied and lands, or is left alone. With the guard on, the guard brings it to order first (K10), and the look comes then. A refusal changes nothing but the reason it gives, to the last bit. The craft is taken only if it would land with the reserve, 1,500 kg: taken with as little as it will take, it lands with 1,500 to 1,600 kg from the hold point and from among the spokes, and joined on the path or over the deck with 1,500 to 1,560 (flown: 1,522 to 1,548). | A plan knows the spokes' plane and the yokes; the rest is asked of `dockTouches`, which is what a crash is judged by. A replan is looked at too, and if it is not clear the plan before it, which was, is flown on. The way to the hold point is flown ahead until it is there, as the craft goes now. A way down knows the floor and the yokes by what a way may be (`wayFault`); a joined one is looked at by `landsFrom` and `wayClear`, and reckoned for the reserve only when five goes together have bettered it by next to nothing. A craft out of hand is first stopped by a law with no memory (`steady`), the deck crew's hover's, and so is one thrown off its way. | `clears_the_ring` (a 30 m sphere at each of eleven points of the craft, 25 times a second, to each pad: never nearer than 30 m, and under the yoke by 100 to 200 m), `looked_at_before_it_is_flown` (from round the hub: 61 flown, 25 refused, 7 given back), `from_all_over_the_wheel`, `joined_high_it_goes_under_the_yoke` (54 calls: of those taken none strikes, the yoke never within 25 m over the craft's middle), `no_way_over_the_yokes_limit` (from 60 places over 270 m where a yoke may cross the solver has no way to be flown, and of 46 found from further out none is over it there), `called_in_the_middle_of_something` (133 calls, and 18 with the craft on its side, the guard off and on), `called_from_anywhere_in_the_rings_air` (237 calls from anywhere a player can be, any way up, with 300 to 4,000 kg, in still air and a wind: 44 taken and all land, 193 refused with nothing but the reason changed), `taken_on_the_way_to_the_fix_and_called_again` (40 times: 24 land, 16 are given back within a second, none is wrecked), `thrown_about_it_is_steadied` (48 times), `sliding_it_does_not_sit_down`, `looked_at_to_the_hold_point` (31 places and speeds), `refused_changes_nothing` (12 ways, the state compared byte for byte and the flight after it bit for bit), `a_roof_put_back_ends_it`, `keeps_the_reserve` (from the hold point, from among the spokes, and joined four ways). Shown able to fail (as O26's): called out of hand and not steadied first, a landing joined without a look ahead, refused before the guard has brought the craft to order, righted on its wings as gently as a passenger likes, the way to the hold point looked at only until it is out beside the wheel, a plan not looked at, or looked at for room and not for the air it dips into, the way to the hold point not looked at, the spoke that is coming not looked for, planned from beside the port, the spokes' plane flown in, a refusal that takes the craft, or touches the deck crew's memory by a billionth, taken with the roof on, flown on with the roof put back, the reserve not asked again with the plan made, or not asked of a joined landing, or reckoned from a way's first go, or from a way that jams (G66: two ways). the yoke forgotten. Not caught (G65): spun and flown as if it were not, yawed at speed and the nose left where it is, falling and stopped no harder than on any day. |
++| O28 | **Nothing is flown that has not been looked at; and refused means untouched.** Each plan to the fix, and the way to the hold point, is run through the core's own contact before it is flown, and has 30 m clear of every part of the Ring, its floor too, all the way; and a plan, which is made for no air, comes to no more of it than 400 Pa (the fix has 243); so from any place inside the wheel the craft is refused, given back within a second without having moved, or flown with no part of the Ring struck. A way down is none to be flown unless it keeps off the floor and under the yokes. One joined by a call, over the deck or on the way in, whatever the craft is doing, is besides looked at whole before the craft is touched, on a copy of everything: the craft is brought to hand there by the steps that will fly it, a way is sought from there, and that way is run through the same contact with 25 m to everything but the floor. So called in the middle of something the craft is steadied and lands, or is left alone. With the guard on, the guard brings it to order first (K10), and the look comes then. A refusal changes nothing but the reason it gives, to the last bit. The craft is taken only if it would land with the reserve, 1,500 kg: taken with as little as it will take, it lands with 1,500 to 1,600 kg from the hold point and from among the spokes, and joined on the path or over the deck with 1,500 to 1,560 (flown: 1,522 to 1,548). | A plan knows the spokes' plane and the yokes; the rest is asked of `dockTouches`, which is what a crash is judged by. A replan is looked at too, and if it is not clear the plan before it, which was, is flown on. The way to the hold point is flown ahead until it is there, as the craft goes now. A way down knows the floor and the yokes by what a way may be (`wayFault`); a joined one is looked at by `landsFrom` and `wayClear`, and reckoned for the reserve only when five goes together have bettered it by next to nothing. A craft out of hand is first stopped by a law with no memory (`steady`), the deck crew's hover's, and so is one thrown off its way. | `clears_the_ring` (a 30 m sphere at each of eleven points of the craft, 25 times a second, to each pad: never nearer than 30 m, and under the yoke by 100 to 200 m), `looked_at_before_it_is_flown` (from round the hub: 61 flown, 25 refused, 7 given back), `from_all_over_the_wheel`, `joined_high_it_goes_under_the_yoke` (54 calls: of those taken none strikes, the yoke never within 25 m over the craft's middle), `no_way_over_the_yokes_limit` (from 60 places over 270 m where a yoke may cross the solver has no way to be flown, and of 46 found from further out none is over it there), `called_in_the_middle_of_something` (133 calls, and 18 with the craft on its side, the guard off and on), `called_from_anywhere_in_the_rings_air` (237 calls from anywhere a player can be, any way up, with 300 to 4,000 kg, in still air and a wind: 68 taken and all land, 169 refused with nothing but the reason changed), `refused_it_says_what_to_change` (each rule of place and speed named, with its amount, for a craft put just past it), `taken_on_the_way_to_the_fix_and_called_again` (40 times: 32 land, 8 of them as onto a carrier; 8 are given back within a second; none is wrecked), `thrown_about_it_is_steadied` (48 times), `sliding_it_does_not_sit_down`, `looked_at_to_the_hold_point` (31 places and speeds), `refused_changes_nothing` (12 ways, the state compared byte for byte and the flight after it bit for bit), `a_roof_put_back_ends_it`, `keeps_the_reserve` (from the hold point, from among the spokes, and joined four ways). Shown able to fail (as O26's): called out of hand and not steadied first, a landing joined without a look ahead, refused before the guard has brought the craft to order, righted on its wings as gently as a passenger likes, the way to the hold point looked at only until it is out beside the wheel, a plan not looked at, or looked at for room and not for the air it dips into, the way to the hold point not looked at, the spoke that is coming not looked for, planned from beside the port, the spokes' plane flown in, a refusal that takes the craft, or touches the deck crew's memory by a billionth, taken with the roof on, flown on with the roof put back, the reserve not asked again with the plan made, or not asked of a joined landing, or reckoned from a way's first go, or from a way that jams (G66: two ways). the yoke forgotten. Not caught (G65): spun and flown as if it were not, yawed at speed and the nose left where it is, falling and stopped no harder than on any day. |
+ | O29 | **What it says is so, and a person can fly by it.** Who it says holds the craft up and who slows it are the forces of the step: with the Earth's pull, which is all else there is, they are the craft's acceleration among the stars to 0.35 m/s², in still air and in a wind. The way it gives (`oc_autoland_way`) is the way it flies (O26). The time to the touch and the propellant still to come are the plan's and the way's own, the way's once it is settled: true to 4 s and 8.5 % before the way down is flown, 2 s and 7 % after, 15 % in the last 20 s, and 15 s and two fifths called off or joined over the deck (flown: 0.8 s and 3.7 %, 0.5 s and 5.2 %, 2 %, 4.4 s and 14 %); and the path's account to 10⁻⁶; as onto a carrier, what it says two seconds after it is asked comes true to 4 s and 9 %. The wanted velocity it gives a person depends on where the craft is, over the pad on how it drifts too, and on no clock; a hand that follows it, and does nothing else, is within 5 m of the path a quarter of a minute after taking the craft, and lands on the pad. The director flies on the capture a person takes over, within 3° of what the crew would have, and changes no flight. All of it is in the state and the hash. | The shares are summed as they are applied (`whoCarries`). The cue is a function of the craft's place (`cueAt`), with no clock; all it remembers is which pad the way in was for. The capture's shadow is the autoland itself on a copy of the state. A way is where it begins and what is done in each of its intervals, all of it state; the room the solver works in is filled afresh by every go before anything in it is read, so nothing of one flight reaches another. | `the_wings_carry_it`, `flies_the_way_it_solved`, `onto_a_carrier`, `flown_by_hand_on_the_cues` (five take-overs, a hand five times a second), `the_director_flies_the_capture_on`, `hash_covers_the_autoland` (901 fields, and the director's copy of them), `replays_bit_for_bit` (taken up choosing its plan, solving its first way, on its wings, going over onto the jets and in the last metres, each after another flight flown in between), `what_it_says_comes_true` (374 looks, and five flights off the usual way in). Shown able to fail (as O26's): five seconds more than it takes, the propellant of the way down left out, the first way found reckoned with on the way to the fix, no sink in the cues, the hold no faster down from high up, the capture not flown on, a field left out of the hash (three of them), a memory kept outside the state. Not caught (G65): the drive's share reckoned with the swivel straight down, what the wind does left out of the wings' share, the way drawn from where it was solved and not from where the craft is (the page's own test holds that one: O30). |
+ | O35 | **The hands never fight (the page's).** What springs back adds up, to no more than full: the keys, every stick, the pedals, the screen's stick. The throttle is one setting that whoever moved it last has: a lever's is where it stands from when it has moved until a key, the screen or a crew sets it, and again once it is moved. What lets go, or is pulled out, asks nothing more; a reading that is no number asks nothing; nothing moved on the page of sticks reaches the craft. | `Input.poll` makes one set of controls a frame from all of them and compares the throttle with the one it left: another's change makes the lever let go (`Pads.letGo`). A lever is compared with where it last had the throttle, so shaking is not moving. | `web/test/pads.test.mjs` (22), `input.test.mjs` (13), `pads-page.test.mjs` (4, in a browser: over Dallas, on the deck, on the walk, on the page of sticks). Shown able to fail: 29 changes to `pads.js` and `input.js`, one at a time (a shaking lever takes the throttle, the lever and a key fight, sums past full, a device pulled out is kept, ...), each caught. |
+ | O36 | **What the page offers is taken (the page's).** A job of the crew's has its button only where the core takes it, and has it wherever the core does, but for the page's own two reserves (no flight home from the runway, no crew for a docked craft). What the hint line says to do next is right: whoever does only that takes off and climbs away. Every key that gives a command is in the help. | `front.js` asks the functions that answer the keys (`dockCommand`, `deckCommand`, `takeoffCommand`, `canReturn`, `reachesOrbit`), not rules of its own. The hint's speed is the crew's (`OC_PH_ROLL`). | `web/test/front.test.mjs` (14): each job asked of the core at eleven places; a made-up person 0.3, 0.7 and 1.5 s behind the hint off the ground in 13.5 to 15.9 s; every key pressed and looked for in the help. `front-page.test.mjs` (3, in a browser). Shown able to fail: 30 changes to the rules and 18 to the page, each caught (one only once its test looked at the page while it loads). |
+@@ -918,10 +918,10 @@ From the autoland into the open Ring, 2026-12-23, and from its way down as it is
+   still air's, and the header says so.
+ - **G53.** Nothing else flies in the Ring. `OC_AL_WO_PAD` is there for a pad that is not clear, and only a person says so. It is
+   the one reason there is now: the autoland no longer waves itself off, and `OC_AL_WO_PATH`, `LINE` and `SPEED` are never given.
+-- **G54.** The last metre is flown on the velocity alone, and a craft that slides there at over 0.8 m/s, or is 3 m from the
++- **G54.** The last metre is flown on the velocity alone, and a craft that slides there at over 0.28 m/s, or is 3 m from the
+   pad's middle, goes up and comes down another way, however often that takes; and after a wave-off it waits in its hover, 60 m up,
+-  until it has sat still over the pad's middle for a second, however long that takes. Pushed aside at 1.5 and 3 m/s it has come
+-  down the second time, sixteen times of sixteen. With the navigation three times as wrong as the pools have it and the strongest
++  until it has sat still over the pad's middle for a second, however long that takes. Pushed aside at 0.5, 1.5 and 3 m/s it has come
++  down the second time, 36 times of 36. With the navigation three times as wrong as the pools have it and the strongest
+   wind together, the schedule's law of 23 December hovered until the tank was dry in 6 flights of 30; the solved way has not been
+   flown so. In play the navigation is exact; only a test makes it wrong.
+ - **G55.** Thrown at 12 m/s and set spinning at 20° a second it is lost in the last few metres over the deck: there is not the
+@@ -951,7 +951,7 @@ From the autoland into the open Ring, 2026-12-23, and from its way down as it is
+ - **G59.** The solving's time is nobody's promise: no test holds it. Measured on 25 December, one at a time, on the machine the
+   tests ran on, natively and as WebAssembly under node: a go at the way from the fix (54 intervals) 0.76 and 0.87 ms; a step from
+   the fix to the pad 0.09 and 0.10 ms on the mean, 0.9 and 1.1 the longest; the step in which a craft shoved 18 m on its wings finds
+-  another way 16 and 20 ms; a call joined part way down, which is one step, 21 to 83 and 25 to 94 ms. A step is 20 ms of the
++  another way 16 and 20 ms; a call joined part way down, which is one step, 21 to 83 and 25 to 94 ms; and of 1,982 calls from anywhere in the Ring's air the longest, natively, 424 ms, most of them refusals after every guess has been gone over. A step is 20 ms of the
+   flight: the last two are a frame or five in which the picture stands still. A slower machine has not been tried.
+ - **G66.** Closed, 2026-12-25. A first way jammed: joined on the path, at 43 of 854 places and masses tried (400 m to 4,200 m out,
+   1,700 to 2,300 kg; 19 of 61 at 3,400 m), the way first found stood 23 to 106 m/s of the drive's dearer than its neighbours, was
+@@ -966,31 +966,40 @@ From the autoland into the open Ring, 2026-12-23, and from its way down as it is
+   truly another (a second valley, not a corner) would still be taken, and nothing looks for one. The five goes that are waited
+   for (`LULL`) and the metre that the last metre's law keeps the craft for (`KEPT`) are chosen, not derived.
+ - **G67.** Open. What a player can do to it (2026-12-25: 1,982 calls from anywhere in the Ring's air, 290 more taken by a hand
+-  and called again; no wreck, and nothing changed by a refusal). It is taken from little of the air: on the way in near the path
+-  (207 of 480), over the deck and slow (102 of 527), and hardly from anywhere else between the walls (17 of 496) or over 200 m (21
+-  of 479): the rest is refused, and the pilot must fly it there. Since 25 December the refusal says what to change (`OC_AL_NO_HOW`,
+-  `refused_it_says_what_to_change`): every one of 739 refusals for not being on a way in names its rule and an amount, and half of
+-  the 468 for not being steadied; but a made-up hand that does as told, with a craft it can fly, is taken at the second asking only
+-  58 times in 157: 39 are then refused for something else (a line says one thing at a time), 28 cannot mend it in two minutes on the
+-  deck's hold, and 32 are lost by the hand on the way. The Unreal plugin's words do not name the rule yet. And a hand that takes the craft in the coast or the push to the fix and gives it back is, in 31 takes of 163, given it back
+-  again within a second, in the last push falling toward the floor at up to 49 m/s from a kilometre up: no plan made for passengers and for no air
+-  is clear from there. The deck's hold then stops it, or the Ring's guard does; the autoland does not. A plan that may push as
+-  hard as that takes, or the steadying law over the whole wheel, would.
+-- **G65.** Of 98 ways of breaking the law on purpose (`.lane/autoland/mut_autoland.py`), its tests catch 79 (run whole on 25
+-  December, after G66's cure; three that were not caught the day before have tests now: the yoke forgotten, the way solved in a
+-  frame that does not turn, the wind left out of the way). The 19 they do not, by what it would take. *A bound that is wider than
+-  the flight, and should be drawn in:* the drive's share reckoned with the swivel straight down (the shares come to the
+-  acceleration to 0.23 m/s², flown 0.05, held 0.35); spun, and flown as if it were not (48 m up and 51 aside, flown 7 and 24,
+-  held 60); a way for a hover that ends still pulling down (a jolt of 3.48 m/s³, held 3.5); at the fix with the cabin still
+-  (`scene.starts_in_balance`). *A case no test flies, and one should:* yawed at speed and the nose left where it is; falling, and
+-  stopped no harder than on any day (G55's throws); its way run out above the deck and no other looked for; the way drawn from
+-  where it was solved and not from where the craft is (the page's test holds it, O30; the core's does not); what the wind does
+-  left out of the wings' share. *Seen only in what a way costs or in a harder day, which no test weighs:* nothing beyond the way
+-  held to a rate, changes of the push for nothing in the way's price and in the plan's, the time to the touch not its own to
+-  choose, nothing done about being off the way but solving again, the last of it held to the pad's very middle. *No matter:* the
+-  guess on through the floor, and a guess's gaps taken for closed (the going over mends both); the price of sliding as steep high
+-  up as over the deck, which stalled the solver until a go was tried by smaller shares (G66) and no longer does; and the start
+-  point at the fix with the roof on, where the line taken out does nothing that the start before it has not done.
++  and called again; no wreck, and nothing changed by a refusal). Of the 1,339 calls with the propellant to land on, 529 are taken
++  and land, since the rules of place and speed were made wide and the look ahead left to decide (380 m to a side of the pad's
++  line, 200 m under the glide path to 250 over, the path's speed less 60 m/s; before, 80 m, 60 and 120, 25 m/s, and 347 taken). Not
++  taken, and not to be: a craft going away from the pads or past them (the way in is against the spin, and round the wheel is
++  31 km); one that goes over the floor faster than half the floor's own speed, 106 m/s, which does not turn with the Ring and
++  would need a plan through the air; one within 120 m of a wall or under 25 m. Each of those is told so, with the amount
++  (`OC_AL_NO_HOW`, `refused_it_says_what_to_change`). Not taken and not told why, 338 of 1,453 refusals: no way or no plan was found
++  from there, or the craft could not be steadied in the height it had. A made-up hand that does as it is told, with a craft it can
++  fly, is taken at the second asking 23 times in 73: a line says one thing at a time, and 26 are then refused for another. And a
++  hand that takes the craft in the coast or the push to the fix and gives it back was, in 19 takes of 149, given it back again
++  within a second, in the last push falling toward the floor at up to 49 m/s from a kilometre up: no plan made for passengers and
++  for no air is clear from there. Now a plan as hard as onto a carrier is tried before that, and the landing flown so: 9 of 149
++  are still given back, and the deck's hold then stops the craft, or the Ring's guard does; the autoland does not. And a hand
++  that takes the craft in the last metres with no hold at all lets it fall, and given back it lands hard: no law stops that in 4 m. The Unreal
++  plugin's words do not name the rule yet.
++- **G65.** Of 100 ways of breaking the law on purpose (`.lane/autoland/mut_autoland.py`), its tests caught 79 when the list was
++  last run whole (25 December, on the line with the wider join); one no longer applies (a person given the carrier's cues: the line it broke was rewritten when the harder plan came in, and the
++  mutation wants writing again); three of the 20 it missed have had their tests drawn in since
++  and are caught, each run by itself: the drive's share reckoned with the swivel straight down (the shares now held to 0.12
++  m/s², flown 0.05, the break 0.22), spun and flown as if it were not (held to 20 m up and 40 aside, flown 7 and 24, the break
++  54 aside), and the way drawn from where it was solved (the way's last row is the touch it foresees, to a thousandth of a
++  second; the break 0.22 s). So 82 caught and 17 not; the list has not been run whole since, and the three checks have not been run as
++  WebAssembly. The 17, by what it would take. *A bound that is wider than the flight:* a way for a hover that ends still pulling
++  down (a jolt of 3.48 m/s³, flown 3.39, held 3.5: too near to draw in, it wants a check at the hover's end); at the fix with the
++  cabin still (`scene.starts_in_balance`). *A case no test flies, and one should:* yawed at speed and the nose left where it is;
++  falling, and stopped no harder than on any day (G55's throws); its way run out above the deck and no other looked for; what
++  the wind does left out of the wings' share (not tried against the bound of 0.12); how much too fast said in the wrong measure
++  (caught when its test was written, missed in the whole run: `refused_it_says_what_to_change` should hold the amount of a call
++  that is too fast). *Seen only in what a way costs or in a harder day, which no test weighs:* nothing beyond the way held to a
++  rate, changes of the push for nothing in the way's price and in the plan's, the time to the touch not its own to choose,
++  nothing done about being off the way but solving again, the last of it held to the pad's very middle. *No matter:* the guess
++  on through the floor, and a guess's gaps taken for closed (the going over mends both); the price of sliding as steep high up
++  as over the deck (G66); and the start point at the fix with the roof on. The whole run's own list is the one to trust where
++  this and it differ.
+ 
+ From the sticks and the page's front (O35, O36), 2026-12-23:
+ 
+diff --git a/README.md b/README.md
+index 20bd2739..7047b385 100644
+--- a/README.md
++++ b/README.md
+@@ -876,7 +876,8 @@ way's own push changing faster than 1.5 m/s³. Thrown 15 m or 4 m/s off it, anot
+ hundred goes, from three kinds of guess), and the craft is held until there is one. Turning at more than 15° a second, or with its nose or its wings 15° from where the way
+ has them, it is steadied first (below). The last 1.1 m it goes straight down on its velocity alone, at 0.25 m/s (chosen), and once that law has the craft it keeps it
+ until the navigation has the craft a metre higher again (`KEPT`, chosen), which its error does not do and a throw does; sliding there at more than
+-0.8 m/s, or 3 m from the pad's middle, it does not sit down, but goes up again and comes down another way.
++0.28 m/s, which is just under what the deck calls drifting, or 3 m from the pad's middle, it does not sit down, but goes up again and
++comes down another way.
+ 
+ 
+ **To the fix** it flies a plan of least propellant, solved in the core as the deck crew's are ("The flight deck", above), but one
+@@ -895,8 +896,9 @@ times about its own ways, a plan a step, 0.34 s in all; then again every 8 s in
+ the yokes at the spokes' ends, which it keeps 70 m inside; of the hub, the radiators and the solar mast it knows nothing. So its
+ whole path is run through the core's own contact first and must have 30 m clear all the way. And a plan is made for no air: it
+ may not come to more of it than the fix has, 400 Pa of the air's push at the most (243 at the fix; chosen). If it has not, the crew goes round by
+-the hold point, that way looked at in the same manner, to its end and at the speed the craft has now; and if that is not clear
+-either, nothing is flown: the autoland is refused, or the craft given back within a second, and told why. The way down keeps
++the hold point, that way looked at in the same manner, to its end and at the speed the craft has now; if that is not clear
++either, it tries once more with a plan that pushes and turns as hard as onto a carrier, and flies the whole landing so; and if no such
++plan is clear, nothing is flown: the autoland is refused, or the craft given back within a second, and told why. The way down keeps
+ clear by what a way may be: off the floor, and under the yoke. One that is joined by a call (below) is besides run through the
+ same contact whole, with 25 m to everything but the floor, or as near as the craft already is.
+ 
+@@ -930,9 +932,10 @@ reasons the deck's crew has. A refusal changes nothing, to the last bit. The pad
+ with its plan made, and for a landing joined on the way from the way it has found, gone over until five goes together better it by
+ next to nothing (`LULL`, chosen: under 0.4 %): so it is taken at the hold point with 2,154 kg and no less, and joined 300 to 2,200 m out with 1,854 to 2,047.
+ Refused from in the Ring's air for where the craft is or how it goes, a player is told what to change. A call there is taken on the way in
+-to a pad (40 m to 4.4 km short of it, within 80 m of its line, from 60 m under the glide path to 120 m over it, within 25 m/s of the path's
+-speed) or over the deck under 25 m/s; the core reads out, live, which of those the craft does not meet and by how much (`OC_AL_NO_HOW`,
+-`OC_AL_NO_BY`), and the page says it in a line: "Too far to a side of the way in: 140 m nearer the pad's line, and ask again".
++to a pad (40 m to 4.4 km short of it, within 380 m of its line, from 200 m under the glide path to 250 m over it, no slower than the path's
++speed less 60 m/s, and turning with the Ring: under half the floor's own speed over it) or over the deck under 25 m/s, and then looked at
++whole before it is flown; the core reads out, live, which of those the craft does not meet and by how much (`OC_AL_NO_HOW`,
++`OC_AL_NO_BY`), and the page says it in a line: "Too slow for the way in: 15 m/s faster toward the pad, and ask again".
+ 
+ 
+ **By hand.** A person cannot fly a way that is another five times a second, and is given a path that stands still: a straight
+@@ -996,11 +999,11 @@ From the tests (`test/test_autoland.cpp`, 46 of them; the numbers are the tests'
+ | asked for high over the path and beyond the yoke, 40 to 115 m up and 3.5 to 4.2 km out, 54 times | 45 taken, all of them land, the yoke never nearer over the craft's middle than 49 m; the rest refused. One of 1,322 such calls ended on the yoke while only a price held the way under it |
+ | put off its way at a stroke, twelve ways: 18 m low or high, 25 m aside, 12 m/s fast or slow, sinking 5 m/s more over the pad | never waved off; another way in the same step for eleven of the twelve, and a second on for the one that sinks over the pad; down on the same pad, never under 20 m short of it, 526 kg from the fix at the most (335 unshoved) |
+ | called off, 4 to 48 s past the fix | no more than 3 m lower than it was (called at 23 m, 21); a hover at 60.0 m, over the pad's middle to a tenth of a metre; at most 3.4 m/s³, called latest, and 0.7 called soonest; landed, 592 to 663 kg from the fix |
+-| pushed aside in the last metres, at 1.5 and 3 m/s, 4 and 1.5 m over its legs, sixteen times | all sixteen land, sliding at no more than 0.02 m/s; none goes up over 17 m |
++| pushed aside in the last metres, at 0.5, 1.5 and 3 m/s, 4, 1.5 and 0.6 m over its legs, 36 times; and given back by a hand there, on the deck's hold, with the stick put over for a moment, in a wind, 25 times | all 36 land, sliding at no more than 0.09 m/s; none goes up over 17 m. All 25 land. (Given back 4 m up and sliding, one sat down at 0.56 m/s across, which the deck calls drifting: it balked only at 0.8 m/s) |
+ | its navigation 0.8 m low from 5 m up, and 0.5 m high one to three seconds later, nine times | nine land, the last metre's law never giving the craft back to the way; no jolt over 0.71 m/s³ from 5 m down; the touch at 0.33 m/s at the most, foreseen to 1.5 s. (Handed to and fro as the navigation's height went, 2.1 m/s³ and 0.49 m/s) |
+-| called from anywhere in the Ring's air a player can be: on the way in and off it, over the deck, between the walls, up under the yokes; upright, banked, on its side, on its back, stalled, turning at 20° a second; with 300, 1,500 to 2,400 or 4,000 kg; wheels up or down; in still air or a wind; on the deck's hold or none | 1,982 calls flown (the test holds the first 240): 1,635 refused, each with its reason and nothing else changed; 347 taken, and all 347 land. Taken: 207 of 480 on the way in, 102 of 527 over the deck, 17 of 496 elsewhere between the walls, 21 of 479 over 200 m; 33 of 401 on its back; none of 643 with 300 kg. With the guard on, 594 calls: 100 taken, all land |
+-| refused, it says what to change | of the 1,635 refusals of those 1,982 calls, 739 were for not being on a way in, and each of them names the rule now (500 too far aside, 110 on no pad's way in, 65 too slow, 42 too low, 11 too high, 9 too fast, 2 too far out); of 468 for not being steadied, 234 (too fast over the deck); 359 for the reserve and 69 for no plan have words of their own. A made-up hand that does what the line says, on the deck's hold, with a craft it can fly (upright or banked, not turning, 1,500 kg or more): of 157, 58 are taken at the second asking and land, 39 are refused again for something else, 28 have not mended it in two minutes, and 32 are lost by the hand |
+-| taken by a hand on the way to the fix, the stick held some way for up to 3 s, and called again | 290 calls flown at every phase (the test holds 40 in the coast and the push): 226 land, 32 refused with nothing changed, 31 given back within a second because no plan from there is clear, one lands by way of the hold point after 500 s; none wrecked. Before plans were looked at for their air, 4 of the 163 in the coast and the push ended in a wreck |
++| called from anywhere in the Ring's air a player can be: on the way in and off it, over the deck, between the walls, up under the yokes; upright, banked, on its side, on its back, stalled, turning at 20° a second; with 300, 1,500 to 2,400 or 4,000 kg; wheels up or down; in still air or a wind; on the deck's hold or none | 1,982 calls flown (the test holds the first 240): 1,453 refused, each with its reason and nothing else changed; 529 taken, and all 529 land. Taken: 225 of 480 on the way in, 108 of 527 over the deck, 88 of 496 elsewhere between the walls, 108 of 479 over 200 m; 57 of 401 on its back; none of 643 with 300 kg, so 529 of the 1,339 that had the propellant to land on. (While it was taken only within 80 m of the pad's line and 25 m/s of the path's speed: 347.) The longest call, which is one step of the core's: 424 ms |
++| refused, it says what to change | of those 1,453 refusals, 579 are for the reserve and say what it has and would use; 391 are for where the craft is or how it goes, and each names the rule and an amount (155 too slow, which is mostly going the other way; 110 on no pad's way in; 59 too far aside; 34 too fast; 31 too low; 2 too far out); 145 for being too fast over the deck; and 338 name no rule: no way or no plan was found from there, or the craft could not be steadied. A made-up hand that does what the line says, on the deck's hold, with a craft it can fly (upright or banked, not turning, 1,500 kg or more): of 73, 23 are taken at the second asking and land, 26 are refused again for something else, 8 have not mended it in two minutes, and 16 are lost by the hand |
++| taken by a hand on the way to the fix, the stick held some way for up to 3 s, and called again | 285 calls flown at every phase (the test holds 40 in the coast and the push): 245 land, 29 refused with nothing changed, 11 given back within a second because no plan from there is clear; none wrecked, none left part way. Of those 245, 10 are flown as onto a carrier, no plan that passengers would like being clear: without that try 21 were given back. And before plans were looked at for their air, 4 of 163 takes in the coast and the push ended in a wreck |
+ | called in the middle of something: on the way in after one and three seconds of the stick; over the pad with the stick held over; going 9 to 24 m/s any way; hovering, turned round | 133 calls: 125 taken, and all of them land, none more than 77 m higher than it was, with 3,020 kg left at the least of 4,000; 8 refused, with nothing changed |
+ | called with the craft on its side, 30 and 60 m over the pad, after 2 to 4 s of the stick | 18 calls: 3 land with the guard off, the rest refused; all 18 land with it on |
+ | thrown while it flies, at 5 and 8 m/s, half the times set turning at 20° a second as well | 48 of 48 land, 7 m up and 24 m aside at the most |
+@@ -1048,7 +1051,7 @@ are held only for the carrier's way and the way out, and for the airliner's were
+ jammed, 100 m/s dearer than its neighbours, and had the craft refused with up to 88 kg too many, is cured (`INVARIANTS.md`, G66). A go at the way from the fix costs 0.8 ms natively and 0.9 as WebAssembly
+ (measured, alone), so the four of a solve are a fifth of a step's 20 ms; but thrown off its way the craft makes up to a hundred in one
+ step, 16 ms and 20 when shoved 18 m on its wings, and a call from part way down is one step of up to 94 ms, in which the picture
+-stands still. Of 98 ways the law was broken on purpose its tests catch 79 (`INVARIANTS.md`, G65). The capture holds only as its plans do: a
++stands still. Of 100 ways the law was broken on purpose (one of which no longer applies) its tests caught 79 in the last whole run and three more since (`INVARIANTS.md`, G65). The capture holds only as its plans do: a
+ craft thrown far off its plan in the coast chooses again from where it is, and if no way is clear from there the pilot has it,
+ moving; and a plan is looked at as it is planned, so a craft off its plan is that much nearer to things than was asked
+ (`INVARIANTS.md`, G51). The small thrusters take no propellant, as everywhere in the sketch, and from far out in the wheel the
+diff --git a/core/autoland.cpp b/core/autoland.cpp
+index 7b843406..4f362301 100644
+--- a/core/autoland.cpp
++++ b/core/autoland.cpp
+@@ -94,12 +94,17 @@ struct Manner {
+ const Manner AIRLINER{13 * D2R, 15 * D2R, 8, 9.0, 3.0, 1.0, 0.6, 18, 4 * D2R, 6.5 * D2R, 1.0, 0.4, 85, 165, 16, 36, 24, 5 * D2R, 3 * D2R, {0.6, 1.0, 0.4}, 50, 2.0, A_DESCENT, 0.25, 1};
+ const Manner CARRIER{22 * D2R, 24 * D2R, 5, 13.0, 3.0, 2.5, 1.5, 12, 8 * D2R, 13 * D2R, 3.0, 1.2, 55, 130, 12, 28, 20, 10 * D2R, 8 * D2R, {1.2, 2.0, 0.8}, 10, 3.5, 0.9, 0.3, 2};
+ const Manner& manner(int which) { return which == OC_AL_CARRIER ? CARRIER : AIRLINER; }
+-const Manner& mannerOf(const AutolandState& k) { return manner(k.out ? OC_AL_AIRLINER : k.manner); }   // the way out is always a passenger's
++// (HARDER: a passenger's landing flown as onto a carrier because no plan a passenger would like was clear from where the craft was called: until it is down.)
++const int HARDER = 2;
++int which(const AutolandState& k) { return k.out || !k.manner ? (int)OC_AL_AIRLINER : (int)OC_AL_CARRIER; }   // the way out is always a passenger's
++const Manner& mannerOf(const AutolandState& k) { return manner(which(k)); }
+ const double K_TURN = 2;             // 1/s: the cabin's turns, near where they stop
+ const double WAVE_H = 60;            // m: the hover a wave-off comes to, where the air is 0.45 of the floor's
+ const double OFF_UP = 15, OFF_SPEED = 10;   // m, m/s: as far off a pad's path as each other, for telling whose path a pilot is on
+-// how far off the path at most the autoland is taken part way down it, asked for there by a pilot
+-const double JOIN_SIDE = 80, JOIN_LOW = 60, JOIN_HIGH = 120, JOIN_FAST = 25, REACH = 1000;   // and how far out past the fix
++// How far off the path at most the autoland is taken part way down it, asked for there by a pilot: wide, for a craft flown about over the floor. It is the look
++// ahead that says whether there is a landing from there (landsFrom: a way found, room to everything, the reserve); these only say where it is worth a look. (At
++// 80 m to a side, 60 under to 120 over and 25 m/s, 347 of 1,982 calls from all over the Ring's air were taken; so, 529; and every one of either lands.)
++const double JOIN_SIDE = 380, JOIN_LOW = 200, JOIN_HIGH = 250, JOIN_FAST = 60, REACH = 1000;   // and how far out past the fix
+ // comfort: what a passenger is asked to take. A lift's jerk is about 1 to 2 m/s3, a train's braking under 1.
+ // taking up a new path, along, up and across: m/s3 and m/s2 at most, and the slowing onto it; across, no more than the
+ // small thrusters give, so that the wings stay level
+@@ -224,7 +229,6 @@ double between(double y0, double y1, double d0, double d1, double x) {
+ // ---- the reference --------------------------------------------------------------------------------------
+ 
+ // The schedule of the manner it is flown in, by the time to go and by the place.
+-int which(const AutolandState& k) { return k.out ? OC_AL_AIRLINER : k.manner; }
+ Schedule scheduleOf(const AutolandState& k, double tau) { return autolandSchedule(tau, which(k)); }
+ double toGoOf(const AutolandState& k, double s) { return autolandToGo(s, which(k)); }
+ 
+@@ -534,7 +538,7 @@ const double SOLVE_AHEAD = 2;                       // only so often, s
+ const double MEAN = 6;                               // s: the wind it reckons with is the mean of about so long
+ const double SPARE = 30;                             // kg: kept back for what a way costs more flown than solved
+ const double HELD = 2, OFF_WAY = 4, OFF_WAY_V = 1.5;   // s without a new way, and m or m/s off the one it has: then a first one is sought again, the craft held meanwhile
+-const double BALK = 0.8;                             // m/s of drift at which it does not sit down
++const double BALK = 0.28;                            // m/s of drift at which it does not sit down: under what the deck calls drifting, 0.3 (at 0.8 it sat down at 0.54)
+ const double LAST = 1.1;                             // m: the last of it is flown on the velocity alone, by settle
+ const double KEPT = 1.0;                             // m over that: so far up again by its navigation, a craft that settle has is the way's once more
+ const double WAY_P = 0.3, WAY_D = 0.9;              // 1/s2, 1/s: back toward it
+@@ -643,7 +647,7 @@ void waveOff(State& s, int why) {
+ void solveAhead(AutolandState& k, double t, double mass) {
+     if (t < k.solveNext) return;
+     double x[WAY_X];
+-    fixSpot(k.manner, mass, x);
++    fixSpot(which(k), mass, x);
+     if (k.way.n > 0 && k.way.t0 != k.planEnd) { k.way.end += k.planEnd - k.way.t0; k.way.t0 = k.planEnd; }
+     const WayAir air{mass, {0, 0}};   // no wind that it knows of yet
+     if (k.seek > 0) { seekOn(k, t, k.planEnd, x, air); return; }
+@@ -798,7 +802,7 @@ bool captureFrom(const AutolandState& k, const Start& st, double tf, double quie
+         if (!k.out) sp.leastFrom = tf - M.softFor;
+         else if (whole) { sp.leastFrom = 0; sp.leastTo = OUT_KEEP; }
+     }
+-    const Fix fix = k.out ? Fix{HOLD_AT, {0, 0, 0}, {0, 0, 0}, {0, -1, 0}, {1, 0, 0}} : fixOf(k.pad, k.manner);
++    const Fix fix = k.out ? Fix{HOLD_AT, {0, 0, 0}, {0, 0, 0}, {0, -1, 0}, {1, 0, 0}} : fixOf(k.pad, which(k));
+     sp.t0 = st.t; sp.r0 = st.r; sp.v0 = st.v; sp.m0 = st.m;
+     sp.tf = tf; sp.n = n; sp.nodes = nodes;
+     sp.rN = fix.at; sp.vN = fix.v; sp.uEnd = fix.push;
+@@ -1317,7 +1321,7 @@ Left leftOf(const AutolandState& k, double t, double h) {
+     if (k.phase >= OC_AL_PH_FINAL) {
+         if (k.phase == OC_AL_PH_HOVER) return {WAVE_DOWN, WAVE_DOWN * W * W * R + TOUCH_GIVES};
+         if (k.phase == OC_AL_PH_DESCEND && (k.calm || h < H_CONTACT + LAST)) { const double down = std::fmax(h - H_CONTACT, 0.0) / mannerOf(k).touch; return {down, down * W * W * R + TOUCH_GIVES}; }
+-        if (!solved) return {0, FIX_GIVES[k.manner == OC_AL_CARRIER] + TOUCH_GIVES};
++        if (!solved) return {0, FIX_GIVES[which(k) == OC_AL_CARRIER] + TOUCH_GIVES};
+         const double go = std::fmax(0.0, k.way.end - t);
+         Left L{go, k.wayDv * go / std::fmax(k.way.end - k.solvedAt, OC_DT) + TOUCH_GIVES};
+         if (k.phase == OC_AL_PH_WAVEOFF) { L.time += WAVE_DOWN; L.dv += WAVE_DOWN * W * W * R; }
+@@ -1326,7 +1330,7 @@ Left leftOf(const AutolandState& k, double t, double h) {
+     // On the way to the fix the way down's own counts once it is as good as it gets (solveAhead). The first one found is drawn at once, to be seen bettered,
+     // but it is not yet the one that will be flown. (Reckoned with from its first go, a way of 206 m/s that settled at 189 had the propellant to come 8.8 % out.)
+     const bool ahead = solved && k.solves > SETTLED;
+-    const Left L{ahead ? k.way.end - k.way.t0 : FIX_TAKES, (ahead ? k.wayDv : FIX_GIVES[k.manner == OC_AL_CARRIER]) + TOUCH_GIVES};
++    const Left L{ahead ? k.way.end - k.way.t0 : FIX_TAKES, (ahead ? k.wayDv : FIX_GIVES[which(k) == OC_AL_CARRIER]) + TOUCH_GIVES};
+     if (k.plan.n == 0 || k.search > 0) return {0, L.dv + 205};
+     return leftOfPlan(k, t, L);
+ }
+@@ -1392,6 +1396,11 @@ void giveUp(State& s, double t) {
+     k.plan = Flown{};
+     const bool held = norm(s.r - holdPoint(t)) < 100;
+     if (!k.refused && !held && transferClear(s, t, k.last)) { k.phase = OC_AL_PH_TRANSFER; k.planNext = t + 10; return; }
++    // No plan that passengers would like is clear, and no way round by the hold point: before the craft is given back as it is, a plan that pushes and turns as
++    // hard as onto a carrier, and the landing flown so. (Taken by a hand in the last push to the fix and called again, a kilometre up and falling at 48 m/s,
++    // the craft was given back at once 16 times in 40; so, 8.)
++    if (!k.refused && !held && !k.out && k.manner == OC_AL_AIRLINER) { k.manner = HARDER; beginCapture(s, t); return; }
++    if (k.manner == HARDER) k.manner = OC_AL_AIRLINER;
+     if (!k.refused) k.refused = OC_DECK_NO_PLAN;
+     k.phase = OC_AL_PH_NONE;
+     k.turning = 0;
+@@ -1645,7 +1654,7 @@ void leaveDeck(State& s, int was) {
+     const bool over = ring.valid && std::fabs(wrap(o.th - A0)) < BETA && std::fabs(o.c) < W2 - 30 && o.h < 100 && o.h > 0;
+     AutolandState n{};
+     n.chosen = k.chosen;
+-    n.manner = k.manner;
++    n.manner = k.manner == HARDER ? (int)OC_AL_AIRLINER : k.manner;   // each call begins as it was asked for
+     n.out = 1;
+     n.from = o.th;
+     n.pad = nearestPad(o);
+@@ -1789,7 +1798,7 @@ void autolandEngage(State& s, int was) {
+     const bool later = ringGuardHolds(s);
+     AutolandState n{};   // as it would begin
+     n.chosen = k.chosen;
+-    n.manner = k.manner;
++    n.manner = k.manner == HARDER ? (int)OC_AL_AIRLINER : k.manner;   // each call begins as it was asked for
+     n.pad = k.chosen ? k.chosen - 1 : nearestPad(o);
+     n.side = o.c <= 0 ? -1 : 1;
+     n.phase = OC_AL_PH_TRANSFER;
+@@ -1897,12 +1906,17 @@ void autolandWriteOut(const State& s) {
+     if (s.autoMode != OC_AUTO_AUTOLAND && !landingBarred(s) && ridingWith(o)) {   // what stands in the way of a call now, where the rules of place and speed do
+         AutolandState n{};
+         n.chosen = k.chosen;
+-        n.manner = k.manner;
++        n.manner = k.manner == HARDER ? (int)OC_AL_AIRLINER : k.manner;   // each call begins as it was asked for
+         int how = 0;
+         double by = 0;
+         joinFrom(n, o, false, &how, &by);
+         out[OC_AL_NO_HOW] = how;
+         out[OC_AL_NO_BY] = by;
++    } else if (s.autoMode != OC_AUTO_AUTOLAND && !landingBarred(s) && o.h > 0 && o.h < OC_AIR_TOP_M && std::fabs(o.c) < W2) {
++        // in the Ring's air, and over the floor faster than a craft that turns with the Ring goes (half the floor's own speed): no way in is joined so, and a
++        // plan for no air is no plan there
++        out[OC_AL_NO_HOW] = OC_AL_HOW_FAST;
++        out[OC_AL_NO_BY] = std::fabs(o.us) - 0.5 * W * o.rho;
+     }
+     // the path's numbers are for the pad it is flying to; with a person flying, for the pad their way in is to; else none
+     const bool flying = k.phase != OC_AL_PH_NONE && k.phase != OC_AL_PH_LANDED;
+@@ -1929,7 +1943,7 @@ void autolandWriteOut(const State& s) {
+     const bool cue = cueAt(s, o, pad, &q);
+     if (pad >= 0 && (flying || cue || k.phase == OC_AL_PH_LANDED)) {
+         const double so = arcTo(o, padAngle(pad)), c = std::cos(GLIDE), sn = std::sin(GLIDE), scale = o.rho / R;
+-        const int how = flying ? k.manner : (int)OC_AL_AIRLINER;
++        const int how = flying ? which(k) : (int)OC_AL_AIRLINER;
+         const Schedule p = autolandSchedule(autolandToGo(so, how), how);
+         const Off e = offPath(k, o, so);
+         out[OC_AL_PAD] = pad;
+@@ -2031,7 +2045,7 @@ int oc_autoland_manner(int how) {
+     const bool flying = oc::g.autoMode == OC_AUTO_AUTOLAND && k.phase != OC_AL_PH_TRANSFER;
+     if (!flying && (how == OC_AL_AIRLINER || how == OC_AL_CARRIER)) k.manner = how;
+     oc::writeOut();
+-    return k.manner;
++    return k.manner > OC_AL_CARRIER ? (flying ? OC_AL_CARRIER : OC_AL_AIRLINER) : k.manner;   // flown harder for once (HARDER) is not what was chosen
+ }
+ 
+ int oc_autoland_depart(void) {
+diff --git a/core/orbit_autoland.h b/core/orbit_autoland.h
+index b535edd8..a669bad6 100644
+--- a/core/orbit_autoland.h
++++ b/core/orbit_autoland.h
+@@ -152,9 +152,10 @@ enum {
+     OC_AL_NO_BY,
+     OC_AL_COUNT
+ };
+-/* A call from in the Ring's air is taken on the way in to a pad or over the deck. On the way in: from 40 m to 4,435 m of the floor's arc short of a pad, within 80 m of
+-   its line, from 60 m under the glide path to 120 m over it and over 25 m up, no slower than the path's speed there less 25 m/s and no faster than the carrier's and
+-   12.5. Over the deck: slower than 25 m/s. The first of those that it does not meet: */
++/* A call from in the Ring's air is taken on the way in to a pad or over the deck, if the look ahead then finds a landing from there. On the way in: from 40 m to
++   4,435 m of the floor's arc short of a pad, within 380 m of its line, from 200 m under the glide path to 250 m over it and over 25 m up, no slower than the path's
++   speed there less 60 m/s and no faster than the carrier's and 30, nor than a craft that turns with the Ring goes (half the floor's own speed). Over the deck: slower
++   than 25 m/s. The first of those that it does not meet: */
+ enum {
+     OC_AL_HOW_NONE = 0,
+     OC_AL_HOW_PAST = 1,       /* over the floor but on no pad's way in: beside the deck or past it */
+diff --git a/handoff/AUTOLAND_LANE.md b/handoff/AUTOLAND_LANE.md
+index 464789d0..ce3e7736 100644
+--- a/handoff/AUTOLAND_LANE.md
++++ b/handoff/AUTOLAND_LANE.md
+@@ -219,7 +219,7 @@ it first has the craft until the navigation has it a metre higher again).
+ | the readouts and `oc_autoland_way()`, by the names autoland-display has them; LEARNT_* left out (nothing is learnt) | done; the page is built on them and its tests are green |
+ | wave-off by call, the way out, a person's cues, the director's shadow, the carrier's manner, in the deep air | done |
+ | `test/test_autoland.cpp`, 46 tests | green natively, run whole on 25 December |
+-| mutations: `.lane/autoland/mut_autoland.py`, 98 | run whole on 25 December, after G66's cure: 79 caught, 19 not (below, and `INVARIANTS.md` G65) |
++| mutations: `.lane/autoland/mut_autoland.py`, 100 | run whole on 25 December on the line with the wider join: 79 caught, 20 not, one whose text is gone (a person given the carrier's cues: write it again); three of those caught since by bounds drawn in, each run alone (`INVARIANTS.md` G65). Next: run the list whole again, run `the_wings_carry_it`, `thrown_about_it_is_steadied` and `flies_the_way_it_solved` as WebAssembly, then the 17 left, in G65's order |
+ | README ("The autoland into the open Ring", "The autoland on the page"), INVARIANTS.md (O26 to O29, O39, O40, G51 to G59, G65), RING_AIR_SPEC.md section 4, the header's words, the provenance row | written anew on 25 December from that run |
+ | the WebAssembly build | built; the page's `autoland*`, `tour*`, `scenes`, `challenges` and `sound-listens` test files green on it; the autoland's own 40 tests and `scene.starts_in_balance` as WebAssembly (`ctest --test-dir build-wasm -R`), green on 25 December, 209 s four at a time |
+ 
+@@ -290,8 +290,11 @@ The deep air's flight is done, merged, and written up. What is left:
+ 
+ 1. The pool nobody had flown (50001 to 50100) is flown, once, in still air and in a wind, 100 of 100 each way (README's table; G57),
+    and is spent. The first way that jammed far out on the path is cured (G66; section 7).
+-2. What a player can do to it that it does not answer (G67): called from most of the Ring's air it is refused, and given back by a
+-   hand on the way to the fix it gives the craft back again within a second in 31 takes of 163.
++2. What a player can do to it that it does not answer (G67). Since 25 December a call from in the Ring's air is taken wherever the look
++   ahead finds a landing (529 of 1,339 with the propellant for it; `JOIN_*` are wide), and a refusal names the rule in the way
++   (`OC_AL_NO_HOW`); 338 refusals of 1,453 still name none (no way or plan found, or not steadied). Given back by a hand on the way to
++   the fix it gives the craft back again within a second in 31 takes of 163: that wants a plan that may push harder than passengers
++   like, or the steadying law over the whole wheel. The sweeps: `build/test_autoland sweep_calls` and the three beside it.
+ 3. Tests for the mutations that still want one (section 4's table): four are bounds to draw in, five are cases no test flies.
+ 4. The solving's time on a slow machine, in a browser (G59): a call from part way down is one step of up to 94 ms here.
+ 
+diff --git a/handoff/RING_AIR_SPEC.md b/handoff/RING_AIR_SPEC.md
+index 540f32ec..f7943db8 100644
+--- a/handoff/RING_AIR_SPEC.md
++++ b/handoff/RING_AIR_SPEC.md
+@@ -308,9 +308,9 @@ It does not wave itself off. There are no windows about a path any more: thrown
+ at once, and only a call (`oc_autoland_waveoff`: the pad not clear) sends it to the hover.
+ 
+ It is engaged from wherever the deck crew can be: orbit within 50 km, the hub's port let go of, the hold point, inside the
+-wheel, over the deck at under 25 m/s; and also part way down, from 40 m to 4,435 m out, over 25 m up, within 60 m below or
+-120 above the 3° line and 80 m to a side, no slower than that path's speed there less 25 m/s and no faster than the
+-carrier's plus 12.5. The pad is the nearest or the one asked for (`oc_autoland_pad`), and may be changed in the coast until
++wheel, over the deck at under 25 m/s; and also part way down, from 40 m to 4,435 m out, over 25 m up, within 200 m below or
++250 above the 3° line and 380 m to a side, no slower than that path's speed there less 60 m/s and no faster than the
++carrier's plus 30 (wide since 25 December: the look ahead of §4.12 says whether there is a landing from there). The pad is the nearest or the one asked for (`oc_autoland_pad`), and may be changed in the coast until
+ 12 s before the push.
+ 
+ 
+@@ -363,7 +363,7 @@ be a motion, for the first go closes its gaps.
+ 
+ Off its way by 15 m or 4 m/s, another is sought in the same step (up to a hundred goes), and the craft is held until there
+ is one. Turning at more than 15° a second, or 15° from the way's attitude, it is steadied first (§4.12). No more solving in
+-the last 0.8 s; the last 1.1 m straight down on the velocity alone, by the deck hover's gains; sliding there at over 0.8 m/s,
++the last 0.8 s; the last 1.1 m straight down on the velocity alone, by the deck hover's gains; sliding there at over 0.28 m/s (the deck calls 0.3 drifting),
+ or 3 m from the pad's middle, up again and another way down. Nothing of the frame is approximated: `forceFor` carries the
+ centrifugal and Coriolis terms from the floor's rates, and the Earth's tide.
+ 
+diff --git a/test/test_autoland.cpp b/test/test_autoland.cpp
+index c01051d1..dbdae9bf 100644
+--- a/test/test_autoland.cpp
++++ b/test/test_autoland.cpp
+@@ -60,6 +60,7 @@
+ #include "../core/orbit_ring_air.h"
+ 
+ #include <algorithm>
++#include <chrono>
+ #include <cmath>
+ #include <cstdio>
+ #include <cstring>
+@@ -293,7 +294,7 @@ void refusedChangesNothing() {
+         {"down on the pad", OC_DECK_NO_LANDED, [] { if (!toOrbit(PROP)) return; oc::autolandAtFix(g, 1); fly(); oc_step(100); }},
+         {"over the floor, away from the deck", OC_DECK_NO_RIDING, [] { if (!toOrbit(PROP)) return; putOver(1, -9000, 60, 0, 0, 0, 0); oc_step(50); }},
+         {"over the deck, too fast to stop", OC_DECK_NO_STOP, [] { if (!toOrbit(PROP)) return; putOver(0, 100, 60, 0, 60, 0, 5); }},   // (over any other pad it is on another's way in)
+-        {"on the path but 90 m to a side", OC_DECK_NO_RIDING, [] { if (!toOrbit(PROP)) return; putOver(1, 2500, 150, 90, scheduled(2500), -4, 12); }},
++        {"on the path but 400 m to a side", OC_DECK_NO_RIDING, [] { if (!toOrbit(PROP)) return; putOver(1, 2500, 150, 400, scheduled(2500), -4, 12); }},
+         {"crashed", OC_DECK_NO_CRASHED, [] { oc_reset(LAT, LON, HDG); oc_world(OC_WORLD_OPEN); g.crashed = 1; oc_step(1); }},
+     };
+     for (const Case& c : cases) {
+@@ -551,7 +552,7 @@ void fliesTheWayItSolved() {
+         oc_autoland_pad(pad);
+         oc_auto(OC_AUTO_AUTOLAND);
+         std::vector<Foreseen> all;
+-        double place = 0, speed = 0, soon = 0, fixUp = 0, fixAside = 0, fixFast = 0, slowest = 1e9, next = 0;
++        double place = 0, speed = 0, soon = 0, fixUp = 0, fixAside = 0, fixFast = 0, slowest = 1e9, next = 0, ends = 0;
+         int solved = 0, last = phase();
+         const double t0 = now();
+         while (now() - t0 < 600 && !g.crashed && g.autoMode == OC_AUTO_AUTOLAND) {
+@@ -564,6 +565,7 @@ void fliesTheWayItSolved() {
+             if (now() >= next) { next = now() + 4; all.push_back(Foreseen::now_()); CHECK((int)al(OC_AL_SOLVE_STATE) == OC_AL_SV_SOLVED && all.back().n() == OC_AL_WAY_NODES, "no way, %.0f s on", now() - t0); }
+             solved = (int)al(OC_AL_SOLVE_N);
+             slowest = std::fmin(slowest, al(OC_AL_SOLVE_AGE));
++            if ((int)al(OC_AL_SOLVE_STATE) == OC_AL_SV_SOLVED) ends = std::fmax(ends, std::fabs(oc_autoland_way()[(OC_AL_WAY_NODES - 1) * OC_AL_WAY_FIELDS + OC_AL_WAY_T] - al(OC_AL_TOUCH_T)));   // the way's last row is the touch, at every step
+             for (const Foreseen& f : all) {
+                 double q[OC_AL_WAY_FIELDS];
+                 if (!f.on(now(), q)) continue;
+@@ -579,6 +581,7 @@ void fliesTheWayItSolved() {
+         CHECK(std::hypot(fixUp, fixAside) < 10 && std::fabs(fixFast) < 2, "the fix is missed");
+         CHECK(all.size() > 12 && solved > 250, "%zu ways, %d solved", all.size(), solved);
+         CHECK(place < 6 && speed < 0.8 && soon < 0.5, "%.2f m, %.2f m/s; soon %.2f m", place, speed, soon);
++        CHECK(ends < 0.001, "the way given ends %.3f s from the touch it foresees", ends);
+         CHECK((int)dk(OC_DECK_TD_VERDICT) == OC_DECK_V_LANDED && (int)dk(OC_DECK_TD_PAD) == pad, "not landed");
+         for (const Foreseen& f : all) CHECK(std::fabs(f.touch[0] - td) < 3 && std::hypot(f.touch[1], f.touch[2]) < 0.5 && std::fabs(f.touch[3] - dk(OC_DECK_TD_SINK)) < 0.1, "%.0f s before it: a touch in %.1f s, %.2f m along, %.2f across, at %.2f m/s",
+                                                td - f.at, f.touch[0] - f.at, f.touch[1], f.touch[2], f.touch[3]);
+@@ -667,7 +670,7 @@ void theWingsCarryIt() {
+         std::printf("  a wind of %.0f: the wings and the body have %.0f %% of the weight at the fix, all but the whole push from %.0f m out to %.0f, and %.0f %% over the pad; of the speed to %.0f m/s they take %.0f m/s and the drive %.0f; at most %.0f %% of the turning; the shares are its acceleration to %.2f m/s2 up and %.2f back\n",
+                     strength, high * 100, from, to, hover * 100, over, drag, burnt, turn * 100, wrong, back);
+         CHECK((int)dk(OC_DECK_TD_VERDICT) == OC_DECK_V_LANDED, "not landed");
+-        CHECK(wrong < 0.35 && back < 0.35, "the shares are off what happens by %.2f and %.2f m/s2", wrong, back);
++        CHECK(wrong < 0.12 && back < 0.12, "the shares are off what happens by %.2f and %.2f m/s2", wrong, back);   // 0.05 in a wind; with the drive's share reckoned straight down, 0.13 and 0.23
+         CHECK(high < 0.6 && from > 2000 && to < 900 && best < 1.6 && std::fabs(hover) < 0.2, "%.2f at the fix, from %.0f to %.0f m, %.2f at most, %.2f over the pad", high, from, to, best, hover);
+         CHECK(drag > 4 * std::fabs(burnt) && drag > 30, "of the speed the air takes %.1f m/s, the drive %.1f", drag, burnt);
+         CHECK(turn > 0.4 && turn < 1 && small < 0.35, "%.2f of the turning, %.2f by the small thrusters", turn, small);
+@@ -1149,7 +1152,7 @@ void joinedHighItGoesUnderTheYoke() {
+ void slidingItDoesNotSitDown() {
+     int landed = 0, all = 0;
+     double drift = 0, rose = 0;
+-    for (const double over : {4.0, 1.5}) for (const double v : {1.5, 3.0}) for (int dir = 0; dir < 4; ++dir) {
++    for (const double over : {4.0, 1.5, 0.6}) for (const double v : {0.5, 1.5, 3.0}) for (int dir = 0; dir < 4; ++dir) {   // (0.5 m/s: over what the deck calls drifting, and under what it once balked at)
+         if (!toOrbit(PROP)) return;
+         oc::autolandAtFix(g, 1);
+         while (where().h > oc::deck::H_CONTACT + over && !g.crashed) oc_step(1);
+@@ -1164,8 +1167,55 @@ void slidingItDoesNotSitDown() {
+         drift = std::fmax(drift, dk(OC_DECK_TD_DRIFT));
+         rose = std::fmax(rose, top);
+     }
+-    std::printf("  pushed aside %d times at 1.5 and 3 m/s, 4 and 1.5 m over its legs: %d land, sliding at no more than %.2f m/s; none goes up over %.0f m\n", all, landed, drift, rose);
+-    CHECK(all == 16 && landed == all && drift < 0.3 && rose < 40, "%d of %d, %.2f m/s", landed, all, drift);
++    // And taken by a hand in the last metres, the stick put over for a moment, and given back: it is not set down sliding. (Given back a metre over its legs at
++    // 0.54 m/s across, it sat down so, which the deck calls drifting: it balked only at 0.8 m/s, and the deck allows 0.3.)
++    int hands = 0, down2 = 0;
++    for (const double over : {1.0, 2.0, 4.0}) for (const double stick : {-1.0, -0.5, 0.5, 1.0}) for (const double held : {0.2, 0.6}) {
++        if (!toOrbit(PROP)) return;
++        oc_ring_wind(2299, hands % 2 ? OC_RING_WIND_MAX : 1.5);   // in a wind, which is what the craft then slides before
++        oc::autolandAtFix(g, 2);
++        while (where().h > oc::deck::H_CONTACT + over && !g.crashed) oc_step(1);
++        oc_auto(OC_AUTO_OFF);
++        oc_sas(OC_SAS_DECK);
++        oc_controls(0, stick, 0, 0.3, 0, 0, 0, 1, 0);
++        oc_step((int)(held * 50));
++        oc_controls(0, 0, 0, 0.5, 0, 0, 0, 1, 0);
++        if (g.deck.onDeck || g.crashed) continue;   // down already, by the hand
++        oc_auto(OC_AUTO_AUTOLAND);
++        if (g.autoMode != OC_AUTO_AUTOLAND) continue;   // refused: the hand's still
++        ++hands;
++        for (const double t0 = now(); now() - t0 < 120 && !g.crashed && g.autoMode == OC_AUTO_AUTOLAND;) oc_step(1);
++        const bool ok = !g.crashed && phase() == OC_AL_PH_LANDED && (int)dk(OC_DECK_TD_VERDICT) == OC_DECK_V_LANDED;
++        if (!ok) std::printf("  given back %.0f m over its legs after the stick %.1f for %.1f s: verdict %.0f, drift %.2f m/s, %.1f deg\n", over, stick, held, dk(OC_DECK_TD_VERDICT), dk(OC_DECK_TD_DRIFT), dk(OC_DECK_TD_TILT_DEG));
++        down2 += ok;
++        if (ok) drift = std::fmax(drift, dk(OC_DECK_TD_DRIFT));
++    }
++    // (the flight that showed it, of the sweep of takes: from the hold point to pad 3 in a wind of strength 1.93, taken 184 s on, 4 m up)
++    for (const int wheels : {1, 0}) {   // (on the deck's hold, as the page gives a hand the craft; with no hold at all the hand lets it fall those 4 m, and it lands hard)
++        const bool hold = true;
++        if (!toHold(PROP)) return;
++        oc_ring_wind(2299, 1.9293);
++        oc_autoland_pad(2);
++        oc_auto(OC_AUTO_AUTOLAND);
++        for (const double t0 = now(); now() - t0 < 183.996 && g.autoMode == OC_AUTO_AUTOLAND && !g.deck.onDeck;) oc_step(1);
++        oc_auto(OC_AUTO_OFF);
++        if (hold) oc_sas(OC_SAS_DECK);
++        oc_controls(-0.100, -0.485, 0.112, 0.262, 0, 0, 0, wheels, 0);
++        oc_step(12);
++        if (g.deck.onDeck || g.crashed) continue;
++        oc_auto(OC_AUTO_AUTOLAND);
++        if (g.autoMode != OC_AUTO_AUTOLAND) continue;
++        ++hands;
++        for (const double t0 = now(); now() - t0 < 120 && !g.crashed && g.autoMode == OC_AUTO_AUTOLAND;) oc_step(1);
++        const bool ok = !g.crashed && phase() == OC_AL_PH_LANDED && (int)dk(OC_DECK_TD_VERDICT) == OC_DECK_V_LANDED;
++        if (!ok) std::printf("  the sweep's flight, the hold %d, the wheels %d: verdict %.0f, drift %.2f m/s, %.1f deg\n", hold, wheels, dk(OC_DECK_TD_VERDICT), dk(OC_DECK_TD_DRIFT), dk(OC_DECK_TD_TILT_DEG));
++        down2 += ok;
++    }
++    oc_ring_wind(0, 0);
++    std::printf("  given back by a hand in the last metres, the stick over for a moment, in a wind, %d times: %d land\n", hands, down2);
++    CHECK(hands >= 12 && down2 == hands, "%d of %d", down2, hands);
++    std::printf("  pushed aside %d times at 0.5, 1.5 and 3 m/s, 4, 1.5 and 0.6 m over its legs: %d land, sliding at no more than %.2f m/s; none goes up over %.0f m\n", all, landed, drift, rose);
++    CHECK(all == 36 && landed == all && drift < 0.3 && rose < 40, "%d of %d, %.2f m/s", landed, all, drift);
+ }
+ 
+ // Once the last metre's law has the craft it keeps it, whatever its navigation then makes of the height. The navigation is made wrong here by hand: 0.8 m low
+@@ -1263,13 +1313,15 @@ void putAny(int pad, double s, double h, double c, double u, double vUp, double
+     oc_step(1);
+ }
+ // One call, however the craft is: refused, and then nothing but the reason has changed; or taken, and then flown to its end.
+-struct Asked { int n = 0, refused = 0, touched = 0, taken = 0, landed = 0, wrecked = 0, notDown = 0, back = 0, late = 0; int why = 0, how = 0; double by = 0; };   // and of the last: why refused, and what stood in the way
++struct Asked { int n = 0, refused = 0, touched = 0, taken = 0, landed = 0, wrecked = 0, notDown = 0, back = 0, late = 0; int why = 0, how = 0; double by = 0, ms = 0; };   // and of the last: why refused, and what stood in the way
+ void ask(Asked& T, const char* what) {
+     ++T.n;
+     static oc::State before, was;
+     before = g;
+     const unsigned h = oc_hash();
++    const auto began = std::chrono::steady_clock::now();
+     oc_auto(OC_AUTO_AUTOLAND);
++    T.ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count();   // the call is one step of the core's
+     if (g.autoMode != OC_AUTO_AUTOLAND) {
+         ++T.refused;
+         const int why = (int)al(OC_AL_REFUSED);
+@@ -1290,7 +1342,7 @@ void ask(Asked& T, const char* what) {
+         return;
+     }
+     ++T.notDown;
+-    std::printf("  not down %.0f s on, in %s, flown by %d: %s\n", now() - t0, phaseName(phase()), g.autoMode, what);
++    std::printf("  not down %.0f s on, in %s, flown by %d, the touch's verdict %.0f (sink %.2f m/s, drift %.2f, %.1f m off, %.1f deg): %s\n", now() - t0, phaseName(phase()), g.autoMode, dk(OC_DECK_TD_VERDICT), dk(OC_DECK_TD_SINK), dk(OC_DECK_TD_DRIFT), dk(OC_DECK_TD_OFF), dk(OC_DECK_TD_TILT_DEG), what);
+ }
+ 
+ // A made-up hand that does what a refusal's line says, on the deck's hold, and otherwise keeps the speed it had toward the pad (let go, the hold slows the craft):
+@@ -1364,6 +1416,7 @@ Asked anywhere(int calls, bool guard, bool table, int* told = nullptr) {   // to
+         Asked one;
+         ask(one, what);
+         if (one.refused) ++said[one.why][one.how];
++        all.ms = std::fmax(all.ms, one.ms);
+         // (a craft that a hand can fly on the deck's hold, with propellant to land on: upright or banked, not turning)
+         if (told && one.refused && one.how != OC_AL_HOW_NONE && one.how != OC_AL_HOW_PAST && att <= 1 && !spins && pk != 0) { const int r = handDoesAsTold(); ++told[r]; if (std::getenv("HAND")) std::printf("    hand %d (how %d by %.0f, then why %.0f how %.0f): %s\n", r, one.how, one.by, al(OC_AL_REFUSED), al(OC_AL_NO_HOW), what); }
+         for (Asked* A : {&all, &by[kind], &back[att == 3]}) { A->n += one.n; A->refused += one.refused; A->touched += one.touched; A->taken += one.taken; A->landed += one.landed; A->wrecked += one.wrecked; A->notDown += one.notDown; A->back += one.back; }
+@@ -1375,6 +1428,7 @@ Asked anywhere(int calls, bool guard, bool table, int* told = nullptr) {   // to
+     if (table) {
+         static const char* hows[9] = {"no rule named", "on no pad's way in", "too far out", "too far aside", "too high", "too low", "too fast", "too slow", "too fast over the deck"};
+         for (int w = 1; w < 15; ++w) for (int h = 0; h < 9; ++h) if (said[w][h]) std::printf("    refused for %d, %s: %d\n", w, hows[h], said[w][h]);
++        std::printf("    the longest call: %.0f ms\n", all.ms);
+     }
+     if (table) std::printf("  taken and landed: on the way in %d of %d, over the deck %d of %d, elsewhere between the walls %d of %d, over 200 m %d of %d; on its back %d of %d\n", by[0].landed, by[0].n, by[1].landed, by[1].n, by[2].landed, by[2].n,
+                            by[3].landed, by[3].n, back[1].landed, back[1].n);
+@@ -1395,26 +1449,26 @@ void refusedItSaysWhatToChange() {
+     orbit = g;
+     struct Case { const char* what; int how; double by, s, up, c, fast, over; };
+     const Case cases[] = {   // on pad 1's way in, 2,000 m out: m over the path, m aside, m/s over the path's speed
+-        {"100 m to a side", OC_AL_HOW_ASIDE, 20, 2000, 0, 100, 0, 0}, {"150 m over the path", OC_AL_HOW_HIGH, 30, 2000, 150, 0, 0, 0}, {"70 m under it", OC_AL_HOW_LOW, 10, 2000, -70, 0, 0, 0},
+-        {"35 m/s slow", OC_AL_HOW_SLOW, 10, 2000, 0, 0, -35, 0}, {"5,000 m out", OC_AL_HOW_FAR_OUT, 565, 5000, -100, 0, 0, 0}, {"1,500 m past the pad", OC_AL_HOW_PAST, 0, -1500, 0, 0, 0, 0},
++        {"400 m to a side", OC_AL_HOW_ASIDE, 20, 2000, 0, 400, 0, 0}, {"270 m over the path", OC_AL_HOW_HIGH, 20, 1500, 270, 0, 0, 0}, {"20 m over the floor", OC_AL_HOW_LOW, 5, 2000, -105, 0, 0, 0},
++        {"70 m/s slow", OC_AL_HOW_SLOW, 10, 2000, 0, 0, -70, 0}, {"5,000 m out", OC_AL_HOW_FAR_OUT, 565, 5000, -100, 0, 0, 0}, {"1,500 m past the pad", OC_AL_HOW_PAST, 0, -1500, 0, 0, 0, 0},
+         {"over the deck at 35 m/s", OC_AL_HOW_FAST_OVER, 10, -100, 0, 0, 0, 35},
+     };
+     for (const Case& c : cases) {
+         g = orbit;
+         oc_autoland_pad(1);
+-        const double sLine = std::fmin(c.s, 3435.0), h = c.over > 0 ? 60 : std::fmax(20 + SLOPE * std::fmax(c.s, 0.0) + c.up, 40.0), u = c.over > 0 ? c.over : scheduled(std::fmax(sLine, 0.0)) + c.fast;
++        const double sLine = std::fmin(c.s, 3435.0), h = c.over > 0 ? 60 : std::fmax(20 + SLOPE * std::fmax(c.s, 0.0) + c.up, 20.0), u = c.over > 0 ? c.over : scheduled(std::fmax(sLine, 0.0)) + c.fast;
+         putAny(1, c.s, h, c.c, u, c.over > 0 ? 0 : -SLOPE * u, 0, 0, c.over > 0 ? 0 : 12, 0, 0, 0, 0.2, 1, OC_SAS_DECK);
+         const int how = (int)al(OC_AL_NO_HOW);
+         const double by = al(OC_AL_NO_BY);
+         oc_auto(OC_AUTO_AUTOLAND);
+         CHECK(g.autoMode != OC_AUTO_AUTOLAND && how == c.how && std::fabs(by - c.by) < 4, "%s: taken, or it says %d by %.1f, not %d by %.0f", c.what, how, by, c.how, c.by);
+     }
+-    {   // and too fast: over the carrier's speed there by 12.5 m/s and 10 more
++    {   // and too fast: over the floor faster than half the floor's own speed, which is as fast as a craft that turns with the Ring goes, by 10 m/s
+         g = orbit;
+         oc_autoland_pad(1);
+-        const double u = oc::autolandSchedule(oc::autolandToGo(2000, OC_AL_CARRIER), OC_AL_CARRIER).u + 22.5;
++        const double u = 0.5 * W * (R - 20 - SLOPE * 2000) + 10;
+         putAny(1, 2000, 20 + SLOPE * 2000, 0, u, -SLOPE * u, 0, 0, 12, 0, 0, 0, 0.2, 1, OC_SAS_DECK);
+-        CHECK((int)al(OC_AL_NO_HOW) == OC_AL_HOW_FAST && std::fabs(al(OC_AL_NO_BY) - 10) < 4, "22 m/s fast: it says %.0f by %.1f", al(OC_AL_NO_HOW), al(OC_AL_NO_BY));
++        CHECK((int)al(OC_AL_NO_HOW) == OC_AL_HOW_FAST && std::fabs(al(OC_AL_NO_BY) - 10) < 4, "10 m/s faster than a craft that turns with the Ring: it says %.0f by %.1f", al(OC_AL_NO_HOW), al(OC_AL_NO_BY));
+     }
+     {   // on the way in and in order: nothing stands in the way, and while the autoland has the craft nothing is said
+         g = orbit;
+@@ -1431,8 +1485,7 @@ void refusedItSaysWhatToChange() {
+     const int n = told[0] + told[1] + told[2] + told[3] + told[4];
+     std::printf("  of %d refused, %d are of a craft a hand can fly and are told which rule stands in the way; a hand that does as told: %d taken at the second asking and landed, %d refused again with nothing in the way, %d still in the way after two minutes, %d lost by the hand, %d taken and not landed\n",
+                 all.refused, n, told[3], told[1], told[2], told[0], told[4]);
+-    CHECK(n >= 12 && told[4] == 0, "%d told, %d taken and not landed", n, told[4]);
+-    CHECK(told[3] * 2 > n, "%d of %d are taken at the second asking", told[3], n);
++    CHECK(n >= 4 && told[3] >= 1 && told[4] == 0, "%d told, %d taken at the second asking, %d taken and not landed", n, told[3], told[4]);   // (how often, the sweep says: sweep_calls)
+ }
+ 
+ // Taken by a hand on the way to the fix, in the coast and in the push, the stick held some way for up to three seconds, and called again: it lands; or it is refused, with
+@@ -1451,7 +1504,8 @@ Asked takenAndCalledAgain(int calls, bool guard, bool anyPhase) {
+     for (int i = 0; i < calls; ++i) {
+         g = hold;
+         const bool windy = u() < 0.5;
+-        oc_ring_wind(2000 + i, windy ? OC_RING_WIND_MAX * u() : 0);
++        const double strength = windy ? OC_RING_WIND_MAX * u() : 0;
++        oc_ring_wind(2000 + i, strength);
+         oc_guard(guard ? 1 : 0);
+         oc_autoland_pad(i % 3);
+         oc_auto(OC_AUTO_AUTOLAND);
+@@ -1467,7 +1521,7 @@ Asked takenAndCalledAgain(int calls, bool guard, bool anyPhase) {
+         oc_step((int)(held * 50));
+         if (g.crashed) continue;   // the hand's own doing, low over the deck
+         char what[200];
+-        std::snprintf(what, sizeof what, "#%d taken in %s %.0f s on, %.0f m up, the stick %.1f %.1f %.1f and the lever %.1f for %.1f s, %s", i, phaseName(taken), T, h0, pitch, roll, yaw, thr, held, windy ? "wind" : "still");
++        std::snprintf(what, sizeof what, "#%d taken in %s %.3f s on, %.0f m up, the stick %.3f %.3f %.3f and the lever %.3f for %.3f s, a wind of %.4f", i, phaseName(taken), T, h0, pitch, roll, yaw, thr, held, strength);
+         Asked one;
+         ask(one, what);
+         for (Asked* A : {&all, &by[taken]}) { A->n += one.n; A->refused += one.refused; A->touched += one.touched; A->taken += one.taken; A->landed += one.landed; A->wrecked += one.wrecked; A->notDown += one.notDown; A->back += one.back; A->late += one.late; }
+@@ -1482,7 +1536,8 @@ Asked takenAndCalledAgain(int calls, bool guard, bool anyPhase) {
+ void takenOnTheWayToTheFixAndCalledAgain() {
+     const Asked all = takenAndCalledAgain(40, false, false);
+     CHECK(all.n == 40 && all.touched == 0 && all.wrecked == 0 && all.notDown == 0 && all.late == 0, "%d wrecked, %d not down, %d given back late, %d refusals that changed something", all.wrecked, all.notDown, all.late, all.touched);
+-    CHECK(all.landed >= 20, "%d of %d land", all.landed, all.n);
++    CHECK(all.landed >= 28, "%d of %d land", all.landed, all.n);   // 32: eight of them as onto a carrier, no plan that passengers would like being clear (24 before that was tried)
++    CHECK(oc_autoland_manner(-1) == OC_AL_AIRLINER, "the manner chosen is %d after it", oc_autoland_manner(-1));
+ }
+ 
+ // The sweeps those two tests are the first draws of, for whoever changes the capture, the look ahead or the Ring's guard: run by name, each takes minutes, and none is a
+@@ -1646,7 +1701,7 @@ void thrownAboutItIsSteadied() {
+         }
+     }
+     std::printf("  thrown %d times at 5 and 8 m/s, half of them set turning at 20 deg/s: %d land; at most %.0f m up and %.0f m aside\n", all, landed, rose, aside);
+-    CHECK(all == 48 && landed == all && swung == 0 && rose < 60, "%d of %d, %.0f m up, %.0f aside", landed, all, rose, aside);
++    CHECK(all == 48 && landed == all && swung == 0 && rose < 20 && aside < 40, "%d of %d, %.0f m up, %.0f aside", landed, all, rose, aside);   // 7 and 24; flown on as if it were not turning, 48 and 51
+ }
+ 
+ // From outside the wheel, or low inside it, going toward it: the way to the hold point is flown ahead to its end as the craft goes now,
+diff --git a/web/src/autoland-hud.js b/web/src/autoland-hud.js
+index d7390586..2da156ce 100644
+--- a/web/src/autoland-hud.js
++++ b/web/src/autoland-hud.js
+@@ -82,7 +82,7 @@ export function refusedText(refused, { s = null, al = null, touch = false } = {}
+     case DECK_NO.riding: return howText(al) || 'The craft turns with the Ring but is not over the deck: fly over it first, or out to the hold point';
+     case DECK_NO.stop: return howText(al) || 'The craft is too far over, or going too fast, to be steadied over the deck from here: level it and slow it first';
+     case DECK_NO.notDown: return 'That is for a craft on the deck, or hovering low over it';
+-    case DECK_NO.plan: return 'No way onto the glide path was found from here: from the hold point there is one';
++    case DECK_NO.plan: return howText(al) || 'No way onto the glide path was found from here: from the hold point there is one';
+     case AL_NO.roofed: return 'The autoland needs the open Ring: this one has a roof over the way in';
+     case AL_NO.reserve: {
+       const need = al && al.propNeed > 0 && s ? ` It has ${kg(s.prop)} and would use ${kg(al.propNeed)}.` : '';

@@ -1,0 +1,254 @@
+# The mend of the two faults (a crew held for ever off the port; the autoland given back on its way in), alone, without the deep air:
+# for origin/integration/wip at 538357e.   git apply .lane/ring-air/crews_on_wip.patch
+diff --git a/flight/orbit/core/ring_guard.cpp b/flight/orbit/core/ring_guard.cpp
+index 5b8e1f9..a83ce0c 100644
+--- a/flight/orbit/core/ring_guard.cpp
++++ b/flight/orbit/core/ring_guard.cpp
+@@ -444,9 +444,12 @@ bool stands(const State& s, const Frame& f, const Over& o, double askew) {
+         if (o.h - under(s, o) - 0.8 * sink - sink * sink / (2 * spare) < 24) return false;
+     } else if (s.thr * all(s) * dot(rot(s.q, thrustAxis(s.nozzle)), fromRing(f, o.out * -1.0)) < 0.7 * weight - 1) return false;
+     if (!holdsLane(s, o)) return false;
+-    if (ringOpen(s) && o.h < OC_AIR_TOP_M + 10) {   // in the air, or about to be: no faster than a hover bears there, by which way it meets it (the hold's own limits are 98 m/s ahead, 70 back and 51 to the side; faster, the air presses it down)
++    if (ringOpen(s)) {   // through the air no faster than a hover bears, by which way it meets it and how thick it is where the craft stops going down (in whole air the hold goes 98 m/s ahead, 70 back and 51 to the side; faster, the air presses it down)
++        const double sink = std::fmax(-o.hd, 0.0);
++        double air[OC_AIR_FIELDS];
++        oc_ring_air(std::fmax(o.h - 0.8 * sink - sink * sink / (2 * spare), 0.0), o.c, air);
+         const V3 way = irot(s.q, fromRing(f, o.spin * o.us + V3{0, o.u.y, 0}));
+-        if (std::hypot(way.x / (way.x > 0 ? 95 : 65), way.y / 50) > 1) return false;
++        if (std::hypot(way.x / (way.x > 0 ? 95 : 65), way.y / 50) * std::sqrt(air[OC_AIR_SIGMA]) > 1) return false;
+     }
+     const double top = o.h + (o.hd > 0 ? o.hd * o.hd / (2 * std::fmax(0.25 * o.rho * o.psid * o.psid, 0.5)) : 0);   // where it stops going up: it leans to stop, and so pushes up as well
+     if (o.hd > 12 && top > R - OC_YOKE_R1_M - ROOM) return false;
+@@ -460,7 +463,7 @@ bool stands(const State& s, const Frame& f, const Over& o, double askew) {
+ 
+ // Or WING, flying level on the wing, or up a little, with lift to spare and clear to the sides: it can go on round so.
+ bool cruises(const State& s, const Local& L, const Over& o) {
+-    return winging(s, L, o, PI) && L.alpha < 0.21 && o.hd > -1.5 && o.hd < 12 && o.h - under(s, o) > 12 && o.h < 46 && norm(s.w) < 0.3 && std::fabs(o.c + 4 * o.cd) < OC_RING_LAND_M - 40;
++    return winging(s, L, o, PI) && L.alpha < 0.21 && o.hd > -1.5 && o.hd < 12 && o.h - under(s, o) > 12 && o.h < 200 && tv::wingsGive(s, L, WING_ALPHA) > 1.3 * o.rho * o.psid * o.psid && norm(s.w) < 0.3 && std::fabs(o.c + 4 * o.cd) < OC_RING_LAND_M - 40;
+ }
+ 
+ // (Strides of three steps for one, while the craft was high, cost a third and were not the same flight: the pilot was let go on where
+@@ -690,19 +693,44 @@ void leaveIn(State& s, bool band, bool wing) {
+     if (s.sas == OC_SAS_DECK) s.deck.armed = 0;
+ }
+ 
+-// Whether a crew can take the craft up as it goes: their laws begin from the attitude and the way they are handed.
++// The craft in order: stopped on its wheels, hovering, or coasting clear, and not turning. If a crew cannot fly even from there, it
++// cannot.
+ bool orderly(const State& s) {
+     const Frame f = frameAt(timeOf(s));
+     const Over o = overOf(s.r, s.v, f);
+-    if (s.deck.onDeck) return norm(o.u) < 0.5 && (s.nozzle > 85 * D2R || (!s.guard.flying && !dockWithin(s, 3)));   // stopped; and by a wall, or if it had to be stopped, with the drive swung down: a take-off brings that up as it swings, and rolls the craft ahead
+-    if (!overBand(s, o)) return norm(s.w) < 0.1 && coasts(s, f) == OC_DOCK_HIT_NONE;
++    if (s.deck.onDeck) return norm(o.u) < 0.5 && s.nozzle > 85 * D2R;   // and the drive swung down: a take-off brings it up as it swings, and rolls the craft ahead
++    if (!overBand(s, o)) return norm(s.w) < 0.1 && (coasts(s, f) == OC_DOCK_HIT_NONE || (norm(s.v - f.vc) < 0.5 && dockRests(s) > 0.5));
+     return norm(s.w - irot(s.q, f.y * o.psid)) < 0.15 && std::fabs(o.hd) < 4 && std::hypot(o.us, o.u.y) < 20 && dot(rot(s.q, {0, 0, 1}), fromRing(f, o.out)) > 0.94 && s.nozzle > 60 * D2R && o.h - under(s, o) > 6;
+ }
+ 
++// Whether the crew that is called can fly from here: the core flies it on, on a copy, by its own laws and with its own contacts, for
++// CREW_STEPS; what it does there is what it will do. (Judged by how the craft lay, a crew called just off the port was held for ever,
++// the hub being so near, and an autoland given back on its way in was held until it fell out.) The autoland looks for itself, all the
++// way to the pad, when it is called with the craft in order; called otherwise it leaves the looking to here (autolandEngage), and
++// that is as far as it goes: a landing, or it cannot.
++const int CREW_STEPS = 1000, WAY_STEPS = 15000;   // 20 s; and at most as long as the autoland looks
++const int CREW_AGAIN = 25;     // steps: while it waits it is asked twice a second; the autoland, whose look is long, only with the craft in order
++const int CREW_WAITS = 500;    // steps, in order all the while: after that it is the pilot's again
++bool crewClears(State s) {
++    const bool lands = s.autoMode == OC_AUTO_AUTOLAND && !s.autoland.out;
++    if (lands && orderly(s)) return true;
++    const int crew = s.autoMode;
++    s.guard.on = 0;
++    s.fd.on = 0;
++    for (int i = 0; i < (lands ? WAY_STEPS : CREW_STEPS); ++i) {
++        stepOnce(s);
++        if (s.crashed) return false;
++        if (s.dock.held) return true;
++        if (s.autoMode != crew) return !lands || (s.deck.phase == OC_DECK_PH_LANDED && s.deck.verdict == OC_DECK_V_LANDED);   // there; or let go, and the guard has it again
++    }
++    return !lands;
++}
++
+ // A crew that has waited begins from where the craft is now, as if it were called here (oc_auto); refused, the craft is the pilot's.
+ void crewBegins(State& s, const Local& L) {
+     takesUpAfresh(s, L);
+     switch (s.autoMode) {
++        case OC_AUTO_RETURN: returnEngage(s); break;
+         case OC_AUTO_DOCK: dockEngage(s); break;
+         case OC_AUTO_DECK: deckEngage(s); break;
+         case OC_AUTO_TAKEOFF: deckTakeoff(s); break;
+@@ -775,18 +803,34 @@ bool ringGuardHas(const State& s) {
+     return d < NEAR_M || d < NEAR_M + std::fmin((followed(s, norm(u)) > COAST_S ? FAR_S : COMING_S) * std::fmax(0.0, -dot(p, u) / d), 300000.0);
+ }
+ 
+-// Whether a crew called now by the pilot would wait for the craft until the guard has brought it to order (ringGuardPilot).
++// Whether the craft is out of order, so that a crew called now by the pilot is flown ahead by the guard, and waits for it if it cannot fly
++// from here (ringGuardPilot).
+ bool ringGuardHolds(const State& s) { return s.guard.on && s.guard.minds == 1 && !s.crashed && !s.dock.held && ringGuardHas(s) && !orderly(s); }
+ 
+ void ringGuardPilot(State& s, const Local& L, double* throttle) {
+     GuardState& k = s.guard;
+     RingGuardState& r = s.ringGuard;
+-    const bool called = s.autoMode != OC_AUTO_OFF, ends = s.crashed || s.dock.held;
+-    if (!called) k.minds = 1;
+-    // A crew called with the craft out of order, by whoever was throwing it about, waits until it is brought to order. (Eleven of 130
+-    // flights by hands that called crews at random ended in a wreck, each under a crew that had been handed a craft that tumbled or fell.)
+-    const bool waits = called && !ends && k.minds == 1 && !orderly(s);
+-    if (called && !waits && k.flying && !ends) { handBack(s, L); crewBegins(s, L); }   // and from there the flight is the crew's own (INVARIANTS.md, GK8)
++    const bool ends = s.crashed || s.dock.held;
++    // A crew a person has called has the craft at once if it can fly from here; if not it waits until the craft is where it can, and
++    // begins from there. (Eleven of 130 flights by hands that called crews at random ended in a wreck, each under a crew that had been
++    // handed a craft that tumbled or fell.)
++    if (s.autoMode == OC_AUTO_OFF) k.minds = 1;
++    bool waits = s.autoMode != OC_AUTO_OFF && !ends && k.minds == 1;
++    if (waits && !k.flying) waits = !crewClears(s);
++    else if (waits && (s.n - k.since) % CREW_AGAIN == CREW_AGAIN - 1) {
++        const bool order = orderly(s), asks = order || s.autoMode != OC_AUTO_AUTOLAND;
++        State then = s;
++        if (asks) { handBack(then, L); crewBegins(then, L); }
++        if (asks && then.autoMode != OC_AUTO_OFF && crewClears(then)) { s = then; waits = false; }
++        else if (order && (then.autoMode == OC_AUTO_OFF || s.n - k.since > CREW_WAITS)) {   // refused from there, or not to be flown even so
++            const Over o = overOf(s.r, s.v, frameAt(timeOf(s)));
++            s = then;
++            s.autoMode = OC_AUTO_OFF;
++            leaveIn(s, overBand(s, o), false);
++            waits = false;
++        }
++    }
++    const bool called = s.autoMode != OC_AUTO_OFF;
+     k.silent = ends ? OC_GUARD_NO_WRECK : called && !waits ? OC_GUARD_NO_CREW : OC_GUARD_NO_NONE;
+     if (k.silent) {
+         if (k.flying) handBack(s, L);
+@@ -812,7 +856,7 @@ void ringGuardPilot(State& s, const Local& L, double* throttle) {
+     integrate(then);
+     ++then.n;
+     Way w = held(s);
+-    Look l;
++    Look l{false, false, 1e9, WIDE, OC_DOCK_HIT_NONE, 0};
+     const Frame f = frameAt(timeOf(then));
+     const Over o = overOf(then.r, then.v, f);
+     if (!waits && findWay(then, true, bareOf(was), false, TRIES, &r.looked, &w, &l) && !dry(then, o)) {
+diff --git a/flight/orbit/core/scene.cpp b/flight/orbit/core/scene.cpp
+index cc6083c..c286f35 100644
+--- a/flight/orbit/core/scene.cpp
++++ b/flight/orbit/core/scene.cpp
+@@ -287,7 +287,7 @@ extern "C" int oc_begin(double lat_deg, double lon_deg, double heading_deg, doub
+     oc_reset(lat_deg, lon_deg, heading_deg);
+     skylineNone();     // the towers and the trees here are this Earth's own
+     ring.valid = 0;    // and so is the Ring: every part of the core that knows it sleeps
+-    const double hill = groundHeight(site.u);
++    const double hill = groundHeight(site.u, 0);   // as the flight begins
+     const V3 way = site.e * std::sin(site.hdg) + site.n * std::cos(site.hdg);
+     bool there = std::isfinite(hill);
+     if (speed == 0) {   // on its wheels
+diff --git a/flight/orbit/test/test_ring_guard.cpp b/flight/orbit/test/test_ring_guard.cpp
+index b425716..5a5e222 100644
+--- a/flight/orbit/test/test_ring_guard.cpp
++++ b/flight/orbit/test/test_ring_guard.cpp
+@@ -20,6 +20,7 @@
+ // TEST: it_lands_before_the_tank_is_dry
+ // TEST: crews_are_left_alone
+ // TEST: a_reviewers_five
++// TEST: a_crew_has_the_craft_at_once
+ // TEST: says_what_it_does
+ // TEST: every_field_in_the_hash
+ // TEST: the_same_twice_and_resumed
+@@ -29,6 +30,7 @@
+ #include "../core/orbit_core.h"
+ #include "../core/orbit_dock.h"
+ #include "../core/orbit_guard.h"
++#include "../core/orbit_scene.h"
+ 
+ #include <algorithm>
+ #include <chrono>
+@@ -647,7 +649,10 @@ void aReviewersFive() {
+         oc_controls(0, 0, 0, 0, 0, 0, 0, 1, 0);
+         for (int i = 0; i < 500 && gd(OC_GUARD_FLYING) == 0; ++i) oc_step(1);
+         oc_auto(crew);
+-        for (int i = 0; i < 50 * 60 && get(OC_CRASHED) == 0; ++i) oc_step(1);
++        for (int i = 0; i < 50 * 60 && get(OC_CRASHED) == 0; ++i) {
++            oc_step(1);
++            CHECK(gd(OC_GUARD_OFF) >= 0 && gd(OC_GUARD_OFF) <= OC_DOCK_HIT_YOKE, "kept off %g, which is nothing there is", gd(OC_GUARD_OFF));
++        }
+         ++flown;
+         struck += get(OC_CRASHED) > 0;
+     }
+@@ -655,12 +660,58 @@ void aReviewersFive() {
+     std::printf("  a crew called while the craft falls at the floor: %d of %d struck\n", struck, flown);
+ }
+ 
++// A crew that can fly from where a person calls it has the craft at once, and flies to the bit as with no guard: a second and a half
++// after letting go of the port, the hub still near; at the page's start on the way in; and given back on the way in after half a
++// second of hands. (Held for ever, held until the autoland fell out, and landed off the pad: found by the Unreal version's tests.)
++void aCrewHasTheCraftAtOnce() {
++    struct Call { const char* what; int scene, crew; double togo; };
++    const Call calls[] = {{"off the port, the deck's crew", OC_SCENE_PORT, OC_AUTO_DECK, 0}, {"off the port, the docking crew", OC_SCENE_PORT, OC_AUTO_DOCK, 0}, {"off the port, the crew home", OC_SCENE_PORT, OC_AUTO_RETURN, 0},
++                          {"on the way in, the autoland", OC_SCENE_APPROACH, OC_AUTO_AUTOLAND, 0}, {"the autoland given back 2,400 m out", OC_SCENE_PORT, OC_AUTO_AUTOLAND, 2400}, {"and 500 m out", OC_SCENE_PORT, OC_AUTO_AUTOLAND, 500}};
++    int alike = 0;
++    for (const Call& c : calls) {
++        std::vector<double> flown[2];
++        double held = 0;
++        for (int on = 0; on < 2; ++on) {
++            oc_reset(32.8968, -97.0380, 180.0);
++            oc_world(OC_WORLD_OPEN);
++            if (!oc_scene(c.scene)) { CHECK(false, "no such start"); return; }
++            oc_guard(on);
++            if (get(OC_AUTO) != 0) oc_auto(OC_AUTO_OFF);
++            if (c.togo > 0) {
++                oc_step(25);
++                oc_auto(OC_AUTO_AUTOLAND);
++                for (int i = 0; i < 20000 && !(dk(OC_DECK_HEIGHT) < 400 && std::fabs(oc_autoland_out()[OC_AL_TO_GO]) < c.togo && std::fabs(oc_autoland_out()[OC_AL_TO_GO]) > 1); ++i) oc_step(1);
++                oc_auto(OC_AUTO_OFF);
++            } else if (c.scene == OC_SCENE_PORT) {
++                oc_auto(OC_AUTO_DOCK);
++                for (int i = 0; i < 40000 && !oc::g.dock.held; ++i) oc_step(1);
++                CHECK(oc::g.dock.held, "not docked to begin with");
++                oc_undock();
++                oc_step(50);
++            }
++            oc_sas(OC_SAS_DECK);
++            oc_controls(0, 0, 0, 0.5, 0, 0, 0, 1, 0);
++            oc_step(25);
++            oc_auto(c.crew);
++            CHECK((int)get(OC_AUTO) == c.crew, "%s: refused", c.what);
++            for (int i = 0; i < 60; ++i) {
++                for (int j = 0; j < 50; ++j) { oc_step(1); held += gd(OC_GUARD_FLYING) * OC_DT; }
++                for (int j = 0; j < oc_out_len(); ++j) flown[on].push_back(oc_out()[j]);
++            }
++            CHECK(get(OC_CRASHED) == 0, "%s: wrecked", c.what);
++        }
++        alike += flown[0] == flown[1];
++        CHECK(flown[0] == flown[1] && held == 0, "%s: held for %.1f s of the first minute, and %s", c.what, held, flown[0] == flown[1] ? "the same" : "another flight");
++    }
++    std::printf("  a crew called off the port, at the start on the way in, and given back there: %d of %zu fly to the bit as without the guard, from the first step\n", alike, sizeof calls / sizeof calls[0]);
++}
++
+ struct Test { const char* name; void (*fn)(); };
+ const Test tests[] = {
+     {"random_hands_in_the_band", inTheBand}, {"random_hands_about_the_hub", aboutTheHub}, {"random_hands_inside_the_wheel", insideTheWheel}, {"random_hands_from_afar", fromAfar},
+     {"random_hands_off_the_deck", offTheDeck}, {"random_hands_under_the_roof", underTheRoof}, {"aimed_at_the_floor_and_the_walls", aimedLow}, {"aimed_at_the_spokes_and_the_hub", aimedHigh},
+     {"a_good_pilot_docks_and_lands", docksAndLands}, {"a_good_pilot_flies_round", fliesRound}, {"through_between_the_spokes", betweenSpokes}, {"off_the_floor_and_back", offAndBack},
+-    {"it_lands_before_the_tank_is_dry", beforeTheTankIsDry}, {"crews_are_left_alone", crewsAlone}, {"a_reviewers_five", aReviewersFive}, {"says_what_it_does", saysWhatItDoes}, {"every_field_in_the_hash", everyFieldInTheHash}, {"the_same_twice_and_resumed", sameTwice},
++    {"it_lands_before_the_tank_is_dry", beforeTheTankIsDry}, {"crews_are_left_alone", crewsAlone}, {"a_reviewers_five", aReviewersFive}, {"a_crew_has_the_craft_at_once", aCrewHasTheCraftAtOnce}, {"says_what_it_does", saysWhatItDoes}, {"every_field_in_the_hash", everyFieldInTheHash}, {"the_same_twice_and_resumed", sameTwice},
+ };
+ 
+ }   // namespace
+diff --git a/flight/orbit/unreal/RunwayToRing/Source/RunwayToRing/Private/Core/Core_range.cpp b/flight/orbit/unreal/RunwayToRing/Source/RunwayToRing/Private/Core/Core_range.cpp
+new file mode 100644
+index 0000000..58a7df0
+--- /dev/null
++++ b/flight/orbit/unreal/RunwayToRing/Source/RunwayToRing/Private/Core/Core_range.cpp
+@@ -0,0 +1,4 @@
++// Core_range.cpp - the flight core's range.cpp, compiled into this module from flight/orbit/core, where it stands.
++// Made by flight/orbit/unreal/tools/wrap-core.cmake; not for editing. MIT.
++#include "CoreSource.h"
++#include "range.cpp"
+diff --git a/flight/orbit/unreal/RunwayToRing/Source/RunwayToRing/Private/Core/Core_sea.cpp b/flight/orbit/unreal/RunwayToRing/Source/RunwayToRing/Private/Core/Core_sea.cpp
+new file mode 100644
+index 0000000..65b9b51
+--- /dev/null
++++ b/flight/orbit/unreal/RunwayToRing/Source/RunwayToRing/Private/Core/Core_sea.cpp
+@@ -0,0 +1,4 @@
++// Core_sea.cpp - the flight core's sea.cpp, compiled into this module from flight/orbit/core, where it stands.
++// Made by flight/orbit/unreal/tools/wrap-core.cmake; not for editing. MIT.
++#include "CoreSource.h"
++#include "sea.cpp"
