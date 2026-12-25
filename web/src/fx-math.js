@@ -169,10 +169,11 @@ export const waterLight = (light) => { const most = Math.max(...light); return l
 export const KEEP = { clear: 5, all: 13, behind: 5, veil: 0.2, along: 9, low: 8, high: 16 };
 export const keepMuch = (height, down) => (height === null || height === undefined ? 0 : smooth(KEEP.high, KEEP.low, height) * smooth(0.5, 0.9, down));
 
-// How much of the mist over the wing an eye sees that rides on the craft itself (the replay's camera on the wing, the seat): a fifth of it from within
-// 5 m of the craft's middle, all of it from 25 m. Looked along from the wing it was the whole depth of the cloud at once, a grey smear over the wing
-// like mud; from the chase plane, 60 m off, it is as it was.
-export const mistSeen = (far) => 0.2 + 0.8 * smooth(5, 25, far);
+// How much of the mist over the wing an eye sees that rides on the craft itself (the replay's camera on the wing, the seat): a fiftieth of it from
+// within 20 m of the craft's middle, which is on it (the wing's tip is 17 m from there), and all of it from 34 m. The cloud hides some four parts in five of what is behind each metre of
+// it, so looked along from the wing it was a grey wall over the wing, like mud, and a fifth of it was the same wall; from the chase plane, 40 m off
+// and more, it is as it was.
+export const mistSeen = (far) => 0.02 + 0.98 * smooth(20, 34, far);
 
 export const DROP = 0.8e-6;
 export const veil = (water) => (1.5 * water) / (1000 * DROP);

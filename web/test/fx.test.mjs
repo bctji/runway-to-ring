@@ -308,8 +308,8 @@ test('the craft is kept in sight through what its jets blow up only as it sets d
 
 test('the mist over the wing is whole from a chase plane and a veil to an eye that rides on the wing', () => {
   assert.equal(mistSeen(60), 1);
-  assert.equal(mistSeen(25), 1);
-  assert.ok(Math.abs(mistSeen(3) - 0.2) < 1e-12 && Math.abs(mistSeen(0) - 0.2) < 1e-12);
-  let was = 0.2;
-  for (let d = 0; d <= 30; d += 1) { const k = mistSeen(d); assert.ok(k >= was && k - was < 0.12, `${d} m`); was = k; }
+  assert.equal(mistSeen(42), 1, 'the chase plane come in close, as nerve brings it');
+  assert.ok(Math.abs(mistSeen(17) - 0.02) < 1e-12 && Math.abs(mistSeen(0) - 0.02) < 1e-12, 'on the wing\'s tip, and in the seat');
+  let was = 0.02;
+  for (let d = 0; d <= 36; d += 1) { const k = mistSeen(d); assert.ok(k >= was && k - was < 0.12, `${d} m`); was = k; }
 });
