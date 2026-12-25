@@ -35,7 +35,7 @@ three marks (`web/test/game.test.mjs`), a person's hand for each in `web/test/pl
 **Night Shift**
 
 - **From the fix, in the deck's hold.** Taken from the autoland there the craft is in the pilot's hold already: the stick held forward keeps its speed, let
-  go it stops (in 47 s, 960 m short, 194 m up), the lever sinks. Three keys.
+  go it stops (in some 50 s, 963 m short of the pad, 194 m up), the lever sinks. Three keys.
 - **The autoland may not be called**, nor any crew: it would fly all of it. It loses the job, as it does Knock Gently.
 - **The instrument stays, the way does not.** The box is the craft's own (height, sink, speed, weight, air, who holds it up) and is what a pilot flies on at
   night. The gates and the line in the sky are the autoland's solution; drawn, the dark would be no job. The approach's score (out of 100, against that
@@ -53,7 +53,7 @@ three marks (`web/test/game.test.mjs`), a person's hand for each in `web/test/pl
 - `Core.step(0)` in the tests takes no step: after `_oc_sky_set_epoch` ask `_oc_step(0)` of the module itself.
 - Faster than sound in the Ring the page stopped: `boom-view.js` keeps the way flown only under 100 km, and asked for it at 495. Mended there, in two lines.
 - A pilot put into the page a second time (after Enter) has to be seated again: the first one waits for a clock that has gone back.
-- The guard on the floor: at 20 m and 280 m/s it lets a craft alone; at 450 m/s and more it takes it at a yoke.
+- The guard on the floor: to 440 m/s it lets a craft alone all the way round, 25 to 46 m up; at 450 m/s and more it takes it at a yoke.
 
 ## Files of others touched
 
