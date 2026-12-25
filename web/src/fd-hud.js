@@ -18,7 +18,8 @@ export const FD_PH = {
   al_capture: 18, al_final: 19, al_convert: 20, al_descend: 21,   // the way in to the open Ring (orbit_autoland.h)
 };
 const LABELS = ['', 'HOLD', 'TAKE-OFF ROLL', 'ROTATE', 'CLIMB', 'ASCENT', 'INSERTION', 'ORBIT', 'LEAVING THE RING', 'WAITING FOR THE PASS',
-  'DE-ORBIT BURN', 'FALLING TO THE AIR', 'ENTRY', 'TERMINAL AREA', 'APPROACH', 'FLARE', 'ROLLOUT', 'STOPPED', 'CAPTURE', 'FINAL', 'CONVERT', 'DESCEND'];
+  'DE-ORBIT BURN', 'FALLING TO THE AIR', 'ENTRY', 'TERMINAL AREA', 'APPROACH', 'FLARE', 'ROLLOUT', 'STOPPED', 'CAPTURE', 'FINAL', 'CONVERT', 'DESCEND',
+  'TO THE HOLD POINT', 'LINING UP ON THE PORT', 'CLOSING ON THE PORT', 'TO THE HOLD POINT'];   // the docking's, and the way to a pad's first (orbit_fd.h)
 export const fdLabel = (phase) => LABELS[Math.round(phase)] || '';
 
 export const wrap180 = (a) => { const r = ((a + 540) % 360 + 360) % 360; return r - 180; };

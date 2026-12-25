@@ -35,6 +35,12 @@ the propellant aboard; (d) cues made for a hand; (e) on the page; (f) a page for
   the small thrusters', along a plan in time. So `OC_FDO_ACT`, and `OC_FDO_HAND` for when to take the craft back.
 - **Near the Ring the craft is at the Ring** (`whereItStands`): the orbit's numbers mean nothing inside the wheel.
 
+- **8 is the goal's key; Shift-8 keeps the old switch** (when it shows). Every letter and digit was taken. 8 was the
+  director's; what a person wants of it is to say where they are going, and "off" is now also a goal (only flying).
+  `input.test.mjs` already held Shift-8 to `fd`.
+- **The page's default is no goal said** at a start that is a flight (the tour, the jobs and every page test see the
+  director as it was) and **only flying** at a start that is a place to fly about in (the stranger's complaint).
+
 ## Where it stands
 
 (a) is done: `oc_fd_goal`, `legFor`, five `goal_*` tests, the Unreal bridge's `director-goal` and `Snapshot::fd`.
@@ -46,10 +52,10 @@ thrusters' cue (`OC_FDO_HOLD` on), `docked_by_the_cues` and `leaves_the_ring_by_
 (b), second part, is done: a pad, in the open Ring (`wayIn`) and the roofed one, the lift from a pad, the acts.
 `landed_in_the_ring_by_the_cues`.
 
+(e) is done in its first form: the key and the button, the line, the thrusters' box, the reticle's arrow, a phone.
+
 ## Next
 
-(e) before (c) and (d): nothing of the goal is on the page yet, and the owner sees only the page. The goal's key and
-button, its name and one line of what comes next, the thrusters' cue in the docking display, nothing shown with no
-goal. Then (c) within reach (the climb's propellant, the glide home), (d) the cues shaped for a hand (the 38 km step,
-the flare, the reversals), (f) the page for Unreal. The rendezvous lane's law, when it stands, is the leg
-`OC_FD_LEG_RENDEZVOUS`.
+(c) within reach (the climb's propellant, the glide home), (d) the cues shaped for a hand (the 38 km step, the flare,
+the reversals), (f) the page for Unreal. Stills at high quality. A page test that presses 8 and flies. The rendezvous
+lane's law, when it stands, is the leg `OC_FD_LEG_RENDEZVOUS`.
