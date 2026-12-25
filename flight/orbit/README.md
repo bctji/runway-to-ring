@@ -1500,6 +1500,27 @@ From the tests (`test/test_sea.cpp`, 17; `test/test_rig.cpp`, 13; `web/test/sea.
 **What it costs.** Over it the core's step takes what it takes over land, with the guard or without (13 and 15 µs on the mean, thrown about, on this machine). The page's frame, drawn in software at 960 by 540, takes 1.26 times the runway's at medium, and 1.10 once the globe is no longer
 painted beneath the water (`sea.skySeen` says where it shows; whoever draws the far scene has yet to ask). At low it takes 2.4 times the runway's, which is very cheap there. It has not been measured on a real graphics card.
 
+### The storm
+
+In the Gulf, 300 km out to sea from the platform, there is a hurricane (`core/storm.cpp`, `orbit_storm.h`; `?scene=storm`; `handoff/STORM.md` says what a hurricane is and whose
+numbers these are). It is a place, as the platform is: always there, the same in every flight, moving along the coast at 5 m/s.
+
+**Its air is a function of the place and the flight's time and of nothing else.** Round the middle the wind follows Willoughby, Darling and Rahn's profile: nearly as a wheel turns
+inside the wall, 60 m/s at its most 24 km out (3 km up; 72 m/s 500 m up, 54 at the sea), then falling slowly: 42 m/s at 60 km, 33 at 100. The eye is clear to 18 km at the sea and
+wider higher up, for the wall leans outward; within 6 km of the middle it is calm. In the wall the air rises at 5 m/s round the ring and at up to 20 in cores that are carried round
+with the wind, and sinks beside it. Three bands of rain spiral in. Gusts are a sum of seeded waves, a share of the wind there: about a metre a second between the bands, five or six
+in the wall. What is chosen and not nature's: it ends 260 km from its middle, so that the platform keeps its own air; and between the wall and the first band there is a moat of clear air.
+
+The craft's air data come off that air wherever the wind's did, so a craft is carried by it and shaken in it. Let alone from the start point (60 km out, 3,000 m up, 250 m/s) it
+is carried 2.5 km aside in the first minute, goes through the wall between 0.2 and 1.9 g, and comes out into the eye. The guard's test programs were flown in it: nothing wrecked with
+propellant in the tank, and no steady hand taken.
+
+**Seen** (`web/src/storm.js`, `storm-cloud.js`, `storm-rain.js`): every pixel's ray is walked through the storm's cloud where the core's own numbers put it: the wall, the bands, a
+grey deck between them, the canopy over it all, scraps on the eye's floor. It is lit by the Sun through whatever cloud stands toward it, by the sky, and by lightning from within,
+whose times and places are the storm's seed's. From orbit it is a white disc with arms and a hole; in the bands grey murk with the sea coming and going and rain streaking past;
+in the wall near dark; in the eye a stadium, one side white in the Sun and the other in its own shade, blue above. The pass is drawn at a share of the picture's size (a quarter
+at low, a third at medium, more above), smoothed, and laid over the finished picture; the craft stands before it by its own depth.
+
 ### The flight home
 
 **RETURN** (R) hands the craft to the crew to fly home to KDFW 17C from wherever it is in orbit: the

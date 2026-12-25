@@ -136,3 +136,27 @@ Branch `lane/storm`, begun from the line at 33fbd1bb on 2026-12-25. In order: th
     it, and round the wall with the wind and against it at 300 and 1,500 m: **not one take**. The probe's run at 100 m and 90 m/s: ten takes, each true (that hand by itself touches
     the water). Nothing to mend was found; nothing of `guard.cpp` was touched.
   - Not done: the storm's wind in `oc_wind_out` (the page's wind readouts know only the set wind; the storm's are `oc_storm_out`); a count of how often the field is worked out.
+- *09:40Z.* **The storm seen** (`web/src/storm.js` the feature, `storm-cloud.js` the walk and its shaders, `storm-rain.js` the streaks, `storm-level.js` what needs no browser;
+  `web/test/storm.test.mjs`, nine; `web/tools/storm.mjs` for pictures).
+  - How: one pass, as the fair-weather heaps are walked (`earth-cumulus.js`), with the globe's own air before it (`earth.js`, `shaderWith`: one small addition there). Each ray
+    is walked from the eye through the storm's own level; where the air is clear it goes by how far any cloud can be (`clearFor`), through rain and thin grey by long strides,
+    and in the thick of a cloud by short ones from a face found by halving. Drawn at a share of the picture, smoothed over 4 by 4, laid over the finished picture in `over`, the
+    craft's own depth keeping the craft before it.
+  - Decided: **the storm is drawn by this pass at every distance** (to 2,600 km), and is not in the globe's weather map: one thing, no edge to hide. **A moat** of clear air
+    outside the wall and **a canopy with arms** went into the core for the pictures' sake (the wall could not be seen from outside; from above it was a plate).
+    **Lightning is dimmer than the Sun**: in the eye it is not seen, in the wall it lights the murk.
+  - Traps paid for: a walk whose strides grow by a share of the distance runs out of steps a kilometre from the eye unless clear air is skipped; the heaps' way of
+    reckoning the air before a cloud is nought over nought on a level ray, and painted the wall the colour of the sky; rain without the cloud's billows stands out before the
+    cloud's face as grey patches; a pass laid over the canvas at low is another shader than the same laid over a target, and must be named to the warmer as that (`screen`).
+  - What it costs, in software at 640 by 360, the middle of five frames, with the pass and without (ratios only):
+
+    | | in the bands | in the eye | from 200 km |
+    |---|---|---|---|
+    | low | 192 and 133 ms, 1.44 | 165 and 124, 1.33 | 149 and 113, 1.32 |
+    | medium | 502 and 367 ms, 1.37 | 394 and 347, 1.14 | 517 and 443, 1.17 |
+    | high | 847 and 508 ms, 1.67 | 655 and 568, 1.15 | 786 and 718, 1.09 |
+
+    (low and high in the bands and the eye after the last change to the strides; the rest before it. First built, medium in the bands was 3.06. The runway: 63, 276 and 447 ms.)
+  - Poor still: the wall from outside is a dark mass without much modelling; the sunlit wall is white on white; the scraps on the eye's floor are popcorn; at medium and low the
+    cloud is soft, a third and a quarter of the picture's size; rain on the lens reads as lines, not water; the sea under the storm is the Gulf's ordinary sea with the Sun's glint on it.
+  - Not done: what is heard (section 5); the storm's shadow on the sea; the storm in the reflected sky.
