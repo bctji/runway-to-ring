@@ -252,7 +252,7 @@ export const fx = {
     this.flashed = Boolean(flash);
     const sunCraft = this.group.worldToLocal(new THREE.Vector3(...sunT).add(this.group.position)).normalize().toArray();
     const seen = mistSeen(Math.hypot(...eye));   // an eye on the wing looks along the whole of it
-    p.mist?.update({ ...mist, core: mist.core * seen, sheet: mist.sheet * seen, wake: mist.wake * seen }, flow, wind.v, t, eye, sunCraft, waterLight(day.sun.map((v) => v * 0.31)), waterLight(day.sky.map((v) => v * 0.31)), slab, near, { barrier: [sonic.shock, sonic.formed, sonic.on], flash });
+    p.mist?.update(mist, seen, flow, wind.v, t, eye, sunCraft, waterLight(day.sun.map((v) => v * 0.31)), waterLight(day.sky.map((v) => v * 0.31)), slab, near, { barrier: [sonic.shock, sonic.formed, sonic.on], flash });
 
     // the small thrusters, valve by valve; in thick air the surfaces have the work
     const free = s.qbar < 900 && s.onGround < 0.5 && !(core.dock && core.dock.docked > 0.5) && s.crashed < 0.5, c = core.craft;
