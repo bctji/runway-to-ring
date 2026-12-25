@@ -37,6 +37,9 @@ test('houses stand in rows that do not run into each other, and are the same twi
   const near = all.map((a) => Math.min(...all.filter((b) => b !== a).map((b) => Math.hypot(a.x - b.x, a.y - b.y))));
   assert.ok(near.filter((d) => d < 13).length < 0.02 * all.length, `${near.filter((d) => d < 13).length} of ${all.length} within 13 m of the next`);
   for (const b of all) assert.ok(b.x > t.i * HALF && b.x < (t.i + 1) * HALF && b.y > t.j * HALF && b.y < (t.j + 1) * HALF && !place.taken(b.x, b.y, 10));
+  // a person's size: eaves a floor up on most, two floors on the rest, and none the 4.8 m of a toy's
+  const low = all.filter((b) => b.h === 3.1).length, two = all.filter((b) => b.h === 5.8).length;
+  assert.ok(low + two === all.length && low > 0.55 * all.length && two > 0.15 * all.length, `${low} of one floor and ${two} of two in ${all.length}`);
 });
 
 test('the copses keep 240 m from every runway\'s line, and stand along the fence', { skip: why }, () => {
