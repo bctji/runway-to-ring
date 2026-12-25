@@ -8,6 +8,32 @@ up to date at each milestone; the newest state is under **Now**. When the push i
 
 **`PLAN.md`, beside this file, is what is left in one page, for somebody who has none of this in their head** (asked for by the owner on 2026-12-25 at 00:52, in case the allowance ends first). Keep the two in step: when a step of its section 4 is done, say so there.
 
+*2026-12-25, 06:40 UTC.* **The owner has said: start the lanes that were held back, and go on by your own best judgement in everything.** The full line is at 33fbd1bb. What stands under this block is older; where they differ, this one is right.
+
+**Merged since 06:15**, each lane's tree checked against its own, each built here and the tests it touches run:
+
+| commit | what |
+|---|---|
+| bab83e96 | the guard no longer takes a long climb with a kilometre of air about it (`past`: the doubt comes off the room there is, not off the cap): on the Range's whole way 810 takes of which 793 were false, now 89 and 68; with `.lane/integration/falsetakes.cpp`, which counts false takes by place. After it here: the hash, the fingerprint, `guard|skyline|begin|free|tv` 96 of 96, and `attack.cpp` and `city.cpp` with free hands, every kind for 55 s from 30000: 1,657 flights with the guard on, five lost, each with an empty tank (`entry` 30003, 30004, 30008, 30016; `land` 30089); `mach5` 246 dives, none struck |
+| 461bff6f | G66 cured: a first way down no longer jams (two causes, neither the jolt's price; 43 of 854 jammed, now none) |
+| a7ac1527 | the first hour's five more: the deck's spray thinned so that the touch is seen, water in the air white, a drag no hand come for the buttons, a mark for the ground when the picture has only sky |
+| 33fbd1bb | nerve about the Ring where a job asks (`core/nerve.cpp`, `lookRing`); Once Round asks |
+
+**Round 6 (8825cb6f) so far:** the page's files a to o 54 of 55 (`earth-half`).
+
+**New lanes at 06:35**, on 33fbd1bb, each reading `briefs/frame-33fbd1bb.md` in the bundles' artifact:
+
+| session | lane | what it does |
+|---|---|---|
+| session_01QsTG4PazfcgFUXk3BqsFjP | `ring-guard` | the Ring's own guard tested to breaking (`core/ring_guard.cpp`): the 30 g throw over 450 m/s along the floor first; GK13; false takes of Once Round's and Night Shift's pilots; its long look's cost as WebAssembly; which guard stopped a pass in Stones |
+| session_01QsTG4RejwC6Sqmi2XMvWqu | `shore` | an island in the Gulf, solid in the core and drawn (beach, dunes, breakers, a lighthouse, a harbour), and the great wave steepening, breaking and running up on it |
+| session_01QsTG4QACRoFxTYVSDtvLJh | `storm` | the storm's handover first (`handoff/STORM.md`), then its wind in the core, the storm seen, and job 5, Eye |
+| session_01QsTG4S5P26yJQANQHuKaxm | `range-2` | the river's streaks and shallows, the village's houses against the light, the lake's far edge, the smudges by the pass; then The Ledge, with a wind if the guard now allows one |
+| session_01QsTG4QsTPrf2LriHbZt9CC | `stones` | Stones made fair to a hand 0.4 s late: the cause of its touchy law as physics, then the mend |
+| session_01QsTG4RTAvAHbzcQ7rVWxxL | `known-reds` | `earth-half`, `free.not_set_down_spinning` as WebAssembly, and `play-tool`'s lost step: the test or the thing, cured, so that a round is green |
+
+The permission check had declined a session for the Ring's guard and a message that carried the job to another lane; with the owner's word for these lanes by name, they were made.
+
 *2026-12-25, 06:15 UTC.* **The full line is at 8825cb6f, and round 6 is running on it.** What stands under this block is older; where they differ, this one is right.
 
 **Round 5, the whole of bf7e3426** (machines that did nothing else): natively 692 of 693 (`unreal.package`); as WebAssembly 590 of 593 (`free.not_set_down_spinning`, and the hover's mark and Stones' third lot, both since seen to); the page's files 116 of 120 (`earth-half`, `ring-far`, `speed-page` at the Gulf, and `play-tool` once in a whole run and not alone). Since then mended and seen green here: `speed-page` (8 of 8), `ring-far` (4 of 4), the hover's mark.
