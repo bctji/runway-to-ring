@@ -129,6 +129,7 @@ double topFor(double sink) { return std::fmin(TOP_MOST, TOP + TOP_LEAD * std::fm
 // strip as wide as the craft and SIDE, for as far as it goes in WITHIN_S and WITHIN more: a wall beside it is not, so that it may
 // be flown between two. And the look follows its path through what stands, not only over it, and trusts that the less the further on.
 const double WITHIN_S = 6, WITHIN = 150, SIDE = 13, OVER = 21, STEEPLY = 3;   // s, m, m from the middle of the craft, m from its centre of mass over the roof, for the tail hangs down
+const double ASK_PART = 0.5, ASK_SINKS = 4, ASK_S = 0.5;   // of the distance between two places it asks about, m of height, and s: gone so far since, a look asks again what is in its way
 const double DOUBT = 0.006;                      // m of clearance not counted on for each m on the way there
 const double DOUBT_HILL = 0.02;                  // and from a mountain's side, whose every rib and gully the way goes by: of 569 flights with the first of these two met rock at two seconds' distance, by one and two metres
 const double RUNS = 25, COMES_S = 12;           // m/s and s: slower than this it is rather the ground that comes to the craft, and it looks ahead by the clock, so long
@@ -745,7 +746,8 @@ Look lookAhead(Ride b, Sky a) {
     if (a.hills) high = offHill(a, b.at, b.q, 0, over, high - over);
     if (a.town >= 0) high = std::fmin(high, clearOfTowers(a.town, {placeOf(a, b.at), wayOf(a, rot(b.q, {1, 0, 0})), wayOf(a, rot(b.q, {0, 1, 0})), wayOf(a, rot(b.q, {0, 0, 1}))}, std::fmax(high, 1.0)));
     Look r{high, high, kindOf(b, start), 0, 0, 0, start.tas};
-    double when = 0;   // s since it began
+    double when = 0, askedAt = 0;   // s since it began; and when it last asked what is in its way,
+    V3 asked = b.at;                 // and where
     looksAbout(b, a, 0);
     Ask k = recovery(b, a, start, over, OC_DT);
     if (a.round && std::fabs(leanOf(start, start.up).off) > PI / 2) r.round = a.round;
@@ -790,7 +792,14 @@ Look lookAhead(Ride b, Sky a) {
         if (stands) {
             r.low = std::fmin(r.low, past(was, b, a, dt, gone, std::fmax(r.low, 0.0) + 60, when));
             gone += dt * 0.5 * (norm(was.v) + norm(b.v));
-            looksAbout(b, a, when + dt);
+            // What is in its way is asked again once it has gone a part of the distance between two of the places that are asked about, or half a second on: at every
+            // step of every look it was half of all a step near mountains cost (a profile of 21 minutes of flight there, 2026-12-25: 420 million such questions).
+            const double goes = std::hypot(b.v.x, b.v.y);
+            if (a.way >= UNDER || std::hypot(b.at.x - asked.x, b.at.y - asked.y) > ASK_PART * (WITHIN_S * goes + WITHIN) / 24 || std::fabs(b.at.z - asked.z) > ASK_SINKS || when + dt - askedAt > ASK_S) {
+                looksAbout(b, a, when + dt);
+                asked = b.at;
+                askedAt = when + dt;
+            }
             if (r.low < 0 && a.plan != OUT) { r.touched = -1; return r; }   // that is no landing
         }
         when += dt;
