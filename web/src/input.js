@@ -58,7 +58,6 @@ export const HELP_PAGES = [
     ['F', 'the Moon through a telescope, and back'],
     ['[', 'the last landing again, from outside'],
     ['8', 'the flight director: when it shows'],
-    ['Shift-T', 'over the Gulf: the great wave, two minutes from the platform; again: gone'],
   ] },
   { name: 'A game pad, unless you change it', rows: [
     ['left stick', 'fly; the right one yaws'],
