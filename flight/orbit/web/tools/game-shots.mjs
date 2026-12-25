@@ -39,8 +39,24 @@ const MILK = `const { land, map } = o.ctx.range, way = land.way, [x, y] = map.of
   while (m.at < 1400 && (way[m.at].x - x) * way[m.at].hx + (way[m.at].y - y) * way[m.at].hy < 2.5 * s.tas && Math.hypot(way[m.at].x - x, way[m.at].y - y) < 9000) m.at++;
   const w = way[m.at], hut = w.along > 29000, up = hut ? Math.min(885, w.z + 34) : w.z + 26, at = map.at(hut ? -5038 : w.x, hut ? 6674 : w.y, up);
   player(s, h, m, { at: [at[0], at[1], up], speed: w.along > 23500 ? 145 : 235 });`;
-const JOB = { gorge: 'the-milk-run', hut: 'the-milk-run' };
+// Twenty Seconds, by the hover, as game.test.mjs flies it: to the deck, down, still, and up.
+const PLATFORM = `const D = Math.PI / 180, H = o.ctx.core.hover, r = o.ctx.core.rig, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), e = -(r.along * Math.sin(320 * D) + r.aside * Math.cos(320 * D)), n = -(r.along * Math.cos(320 * D) - r.aside * Math.sin(320 * D)), far = Math.hypot(e, n);
+  if (!m.hover) { player(s, h, m, { at: [s.siteE + e, s.siteN + n, 85], speed: 200 }); if (far < 700) { m.hover = 1; Object.assign(h, { pitch: 0, roll: 0, yaw: 0, throttle: 0.5 }); o.command('sas5'); } return; }
+  const a = H.heading * D, tap = (off, going) => { const want = clamp(off * 0.25, -25, 25) - going; return (Math.abs(off) < 3 && Math.abs(going) < 1.5) || Math.abs(want) < 1.5 ? 0 : Math.sign(want); };
+  if (m.hover === 1 && Math.round(H.phase) === 4 && far < 9 && Math.hypot(H.forward, H.right) < 3) m.hover = 2;
+  if (m.hover === 2 && o.ctx.core.jobRows.stands0 > 0) m.hover = 3;
+  const moves = m.hover === 1 && H.phase >= 3;
+  h.pitch = moves ? -tap(e * Math.sin(a) + n * Math.cos(a), H.forward) : 0;
+  h.roll = moves ? tap(e * Math.cos(a) - n * Math.sin(a), H.right) : 0;
+  h.throttle = m.hover === 3 ? (o.ctx.core.sea.over < 170 ? 1 : 0.5) : m.hover === 2 && !(r.onDeck > 0.5) ? 0 : 0.5;`;
+const JOB = { gorge: 'the-milk-run', hut: 'the-milk-run', far: 'twenty-seconds', deck: 'twenty-seconds', aboard: 'twenty-seconds', crest: 'twenty-seconds', over: 'twenty-seconds' };
 const SHOTS = {
+  // the Gulf: the platform and what is behind it; down on the deck with half of them in; the crest going by under
+  far: async (g) => { await seat(g.p, PLATFORM); await g.run(24); return g.shot('far'); },
+  deck: async (g) => { await seat(g.p, PLATFORM); await g.until('c.rig.above < 14 && c.hover.on > 0', 200, 0.5); return g.shot('deck'); },
+  aboard: async (g) => { await seat(g.p, PLATFORM); await g.until('c.rig.above < 9 && c.hover.on > 0', 200, 0.25); await g.shot('aboard-0'); await g.until('c.rig.coming > 5.5', 60, 0.25); await g.shot('aboard-1'); await g.until('c.rig.aboard > 3', 60, 0.25); return g.shot('aboard-2'); },
+  crest: async (g) => { await seat(g.p, PLATFORM); await g.until('c.sea.waveAway < 130 && c.sea.waveAway > 0 && c.sea.wave > 0 && c.sea.waveEta < 60', 260, 0.25); return g.shot('crest'); },
+  over: async (g) => { await seat(g.p, PLATFORM); await g.until("document.querySelector('#ending').classList.contains('shown')", 260, 0.5); for (const [i, s] of [1.5, 3, 2.5, 2, 4].entries()) { await g.run(s); await g.shot(`over-${i}`); } return ''; },
   gorge: async (g) => { await seat(g.p, MILK); await g.until('c.job.next > 1', 200, 0.5); await g.run(6); return g.shot('gorge'); },
   hut: async (g) => { await seat(g.p, MILK); await g.until('c.job.next > 3', 260, 0.5); await g.run(37); return g.shot('hut'); },
   // straight round for another street: six different acts, some thirty seconds in; and then the guard has it

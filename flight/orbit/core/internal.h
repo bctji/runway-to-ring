@@ -151,13 +151,16 @@ struct Controls { double pitch, roll, yaw, throttle, tx, ty, tz; int gearDown; d
 #include "fd_state.h"       // oc::FdState: fd.cpp's own
 #include "wind_state.h"     // oc::WindState: wind.cpp's own
 #include "sea_state.h"      // oc::SeaState: sea.cpp's own
+#include "rig_state.h"      // oc::RigState: rig.cpp's own
 #include "ring_air_state.h" // oc::RingAirState: ring_air.cpp's own
 #include "autoland_state.h" // oc::AutolandState: autoland.cpp's own
 #include "tv_state.h"       // oc::TvState: tv.cpp's own
+#include "hover_state.h"    // oc::HoverState: hover.cpp's own
 #include "show_state.h"     // oc::ShowState: show.cpp's own
 #include "boom_state.h"     // oc::BoomState: boom.cpp's own
 #include "ring_guard_state.h"   // oc::RingGuardState: ring_guard.cpp's own
 #include "guard_state.h"    // oc::GuardState: guard.cpp's own
+#include "stones_state.h"   // oc::StonesState: stones.cpp's own
 #include "nerve_state.h"    // oc::NerveState: nerve.cpp's own
 #include "job_state.h"      // oc::JobState: job.cpp's own
 
@@ -194,13 +197,16 @@ struct State {
     FdState fd;
     WindState wind;
     SeaState sea;
+    RigState rig;
     RingAirState ringAir;
     AutolandState autoland;
     TvState tv;
+    HoverState hover;
     ShowState show;
     BoomState boom;
     GuardState guard;
     RingGuardState ringGuard;
+    StonesState stones;
     NerveState nerve;
     JobState job;
 };
@@ -378,6 +384,13 @@ void autolandHash(const State& s, unsigned& h);    // folds nothing in until it 
 // While it flies, the drive pushes where its bells point: tvDrive gives the push, N, and its moment about the centre of
 // mass, N m, in the body, for deriv's stages. When the mode ends with the craft past the stall, whoever is to fly next
 // waits while tvBack, true as long as it flies, brings it to level flight.
+bool hoverPilot(State& s, const Local& L, double* throttle);   // hover.cpp: a person's step while the hover has the craft
+void hoverLetGo(State& s, int why);
+bool hoverKeepsClear(const State& s);   // slow, carried by the drive, and minding the ground and the walls itself
+void hoverReset(State& s);
+extern long long hoverFlown;            // steps flown on copies ahead of the flight, so far: for tests
+void hoverWriteOut(const State& s);
+void hoverHash(const State& s, unsigned& h);   // folds nothing in while it is off
 void tvReset(State& s);
 void tvLeaves(State& s, const Local& L);   // whether a person is taking off, seen to each step they fly
 double tvTailLets(const State& s, const Local& L, double rate);   // of this nose-up rate, rad/s, what the tail has room for then
@@ -430,6 +443,14 @@ void ringGuardWriteOut(const State& s, double* out);                 // oc_guard
 void ringGuardHash(const State& s, unsigned& h);
 int ringGuardTry(State& s, int kind, V3 to, double turn, int steps, bool on);   // for tests: a way flown, until it is over or on: steps, -1 struck, -2 not over
 int ringGuardLook(const State& s, double* low, int* off, int* steps);   // for tests: the recovery that serves from here, counted from 1; 0 none
+
+// stones.cpp: stones that drift toward the hub, and the drive's plume that blows them aside (orbit_stones.h). None until oc_stones lets some come.
+void stonesReset(State& s);
+void stonesAfterStep(State& s);                    // their fall, the plume on them, and what touches what
+bool stonesAim(const State& s, V3* way);           // where a hold points the nose while there are some, ECI; false where it means what it always does
+int stonesPast(const State& s, double by, int* struck);   // how many will pass the hub by so many m; and how many have hit it
+void stonesWriteOut(const State& s);
+void stonesHash(const State& s, unsigned& h);      // folds nothing in while there are none
 
 // nerve.cpp: what flying near and fast by hand is worth (orbit_nerve.h). It is shown each step after it has been flown, and writes only
 // s.nerve: it observes.

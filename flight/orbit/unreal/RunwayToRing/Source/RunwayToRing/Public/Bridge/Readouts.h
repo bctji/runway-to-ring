@@ -18,6 +18,7 @@
 #include "orbit_dock.h"
 #include "orbit_fd.h"
 #include "orbit_guard.h"
+#include "orbit_hover.h"
 #include "orbit_job.h"
 #include "orbit_nerve.h"
 #include "orbit_range.h"
@@ -29,6 +30,7 @@
 #include "orbit_show.h"
 #include "orbit_skyline.h"
 #include "orbit_sky.h"
+#include "orbit_stones.h"
 #include "orbit_tv.h"
 #include "orbit_walk.h"
 #include "orbit_wind.h"
@@ -57,10 +59,12 @@ struct Snapshot {
     double autoland[OC_AL_COUNT] = {};
     double way[OC_AL_WAY_NODES * OC_AL_WAY_FIELDS] = {};   // the way down as it has solved it, a row after another (orbit_autoland.h)
     double tv[OC_TV_COUNT] = {};
+    double hover[OC_HOVER_COUNT] = {};   // the hover anywhere on the Earth (orbit_hover.h)
     double show[OC_SHOW_COUNT] = {};
     int towers = 0;         // the boxes of the downtowns within sight of the start point, which are solid
     double tower[TOWERS_MOST][OC_TOWER_FIELDS] = {};
     double guard[OC_GUARD_COUNT] = {};
+    double stones[OC_STONES_HEAD + OC_STONES * OC_STONE_FIELDS] = {};   // the stones off the Ring (orbit_stones.h): four numbers, then each stone's
     double nerve[OC_NERVE_OUT_COUNT] = {};                       // what flying near and fast is worth (orbit_nerve.h), with
     double nerveCalls[OC_NERVE_CALLS * OC_CALL_FIELDS] = {};     // the last acts called, the newest first,
     double nerveActs[2 * OC_ACT_COUNT] = {};                     // and each act's count and best

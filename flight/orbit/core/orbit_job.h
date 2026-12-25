@@ -8,7 +8,7 @@
 //   OC_JOB_MUST   all of these, and it is done. Their stages say in what order: those of one stage in any, and none before the stage before it is.
 //                 One that can no longer be done loses it.
 //   OC_JOB_MAY    each of these makes it a better one: done, done well with one, done beautifully with two. They count until it is over.
-//   OC_JOB_KEEP   this has to hold all the way: broken, the job is lost.
+//   OC_JOB_KEEP   this has to hold all the way: broken, the job is lost. With a stage of its own, over nought, only until the job is at that stage.
 //   OC_JOB_KEPT   this makes it a better one, as a MAY does, if it still holds when it is over.
 // A wreck loses it, and a crew given the craft where the job is a hand's (a KEEP of OC_ASK_HAND). It is over once: what comes after is any flight.
 // It is not over in the middle of something. With the last MUST done its clock stops and no rule can be broken any more; but while nerve counts, it waits for
@@ -57,9 +57,11 @@ enum {
     OC_ASK_UNSAVED,  /* the guard never has to take it. how often it did */
     OC_ASK_LEFT,     /* A kg of propellant left. kg */
     OC_ASK_BELOW,    /* never over A m above the ground or the water under it, for more than B s on end. m, the most so far */
-    OC_ASK_HOLD,     /* held within D m of the place A B C (site axes, m) at F m/s or slower, E s of it, all told. s so far */
+    OC_ASK_HOLD,     /* held within D m of the place A B C (site axes, m) at F m/s or slower, or with F nought standing there on its wheels, E s of it, all told. s so far */
     OC_ASK_LAP,      /* A times round the Ring's band, no higher than B m over its floor: what is flown higher, or beside it, does not count. rounds so far, either way */
     OC_ASK_CREST,    /* over the great wave (orbit_sea.h) as its crest goes by under, no higher than A m over the water (0: however). m over it */
+    OC_ASK_ABOARD,   /* A of the platform's nine (orbit_rig.h) in the craft; broken once so many have gone by the lifeboat that there are not A left. how many are in */
+    OC_ASK_STONES,   /* all the stones there are (orbit_stones.h) on a way past the hub by A m or more; broken once one has struck it. how many are */
     OC_ASK_COUNT
 };
 

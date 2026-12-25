@@ -3,7 +3,7 @@
 // ahead of its nose looking back at it, off a wing. A landing or a docking has the shots it always has (replay.js). MIT.
 
 import { RE, add, bodyAxes, cross, length, scale, sub, unit } from './frames.js';
-import { camera as touchCamera, markOf, placeOf, shotsOf } from './replay.js';
+import { Clip, camera as touchCamera, markOf, placeOf, shotsOf } from './replay.js';
 
 const upAt = (p) => unit(add(p, [0, 0, RE]));
 const LEAD = 0.7;     // s before the moment itself, and
@@ -17,6 +17,17 @@ export function moments(acts, over, from, most = 3) {
   if (!best.length) best.push(over - 1);
   return best.sort((a, b) => a - b);
 }
+
+// A job's own, before any other: the great wave going by under the craft, from beside them both; and the people running for the ladder. boards: from the
+// readouts at a moment, how long they have been at it, or null; way: the wave's, in the site's axes, or null. into: somewhere to read the tape into (scratchFor).
+export function ownShots(clip, over, into, { boards = null, way = null }) {
+  const out = way ? [{ cam: 'wave', at: over, from: Math.max(clip.from, over - 9), to: Math.min(clip.to, over + 0.8), speed: 0.9, way }] : [];
+  for (let t = clip.from; boards && t < clip.to; t += 0.25)
+    if (boards(clip.at(t, into)) > 3) { out.push({ cam: 'people', at: t, from: t, to: Math.min(clip.to, t + 9), speed: 1 }); break; }
+  return out;
+}
+// Two pieces of one tape, the earlier first, as one: nothing may be shown of what lay between them.
+export const joined = (early, late) => (early && late && early.from < late.from ? new Clip(late.parts, [...early.marks.filter((m) => m.t < late.from), ...late.marks]) : late);
 
 // The shots, in turn: { cam, from, to, speed, at, touch }. clip: the tape cut; touch: { kind, t } if the job ended in one.
 export function reelOf(clip, acts, over, touch = null) {
@@ -38,6 +49,11 @@ export function setUp(shot, clip, into) {
     return markOf(shot.touch, clip.at(shot.at, into).s, before);
   }
   const at = (t) => placeOf(clip.at(Math.min(clip.to, Math.max(clip.from, t)), into).s);
+  if (shot.cam === 'people') return {};
+  if (shot.cam === 'wave') {   // before it and to the side, low, so that it stands over the eye as it comes; and over the first of its water
+    const P = at(shot.at), up = upAt(P), out = add(P, add(scale(shot.way, 330), scale(unit(cross(shot.way, up)), 150))), sky = upAt(out);
+    return { eye: scale(sky, RE + 58).map((v, i) => (i === 2 ? v - RE : v)), up: sky, high: length(add(P, [0, 0, RE])) - RE };
+  }
   const here = at(shot.at - LEAD), next = at(shot.at - LEAD + 0.1), way = unit(sub(next, here)), up = upAt(here), side = unit([way[1], -way[0], 0]);
   const low = Math.hypot(here[0], here[1], here[2] + RE) - RE < 16;   // close over the ground there is no room under it
   return { eye: add(here, add(scale(side, 5), scale(up, low ? 10 : -6.5))), up };
@@ -46,6 +62,7 @@ export function setUp(shot, clip, into) {
 // The eye of a shot, the craft as it is now: { eye, target, up, fov }. t: the tape's time.
 export function reelCamera(shot, set, s, t) {
   if (shot.touch) return touchCamera(shot.cam, s, set, t - shot.at);
+  if (shot.cam === 'wave') { const P = placeOf(s); return { eye: set.eye, target: add(P, scale(set.up, 0.42 * (70 - set.high))), up: set.up, fov: 48 }; }   // the craft and the crest under it, both
   const P = placeOf(s), a = bodyAxes([s.qw, s.qx, s.qy, s.qz]), up = scale(a.down, -1), sky = upAt(P);
   if (shot.cam === 'by') return { eye: set.eye, target: length(sub(P, set.eye)) < 1 ? add(P, a.fwd) : P, up: set.up, fov: 58 };
   if (shot.cam === 'nose') return { eye: add(P, add(scale(a.fwd, 31), add(scale(up, 3.4), scale(a.right, 6)))), target: add(P, scale(a.fwd, -6)), up: unit(add(scale(sky, 0.6), scale(up, 0.4))), fov: 52 };

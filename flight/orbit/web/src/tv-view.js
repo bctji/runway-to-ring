@@ -100,7 +100,7 @@ function drawPanel(g, x, y, m, small) {
   g.fillStyle = GLASS; g.strokeStyle = m.soon ? LOST : m.state === 'stands' ? 'rgba(124, 199, 255, 0.6)' : m.state === 'returns' ? 'rgba(255, 179, 92, 0.6)' : EDGE; g.lineWidth = 1;
   g.beginPath(); g.roundRect(x, y, w, h, 8); g.fill(); g.stroke();
   const cx = x + R + 30, cy = y + (small ? 60 : 88);
-  if (m.free) { if (!m.soon) words(g, m.wing < 0.5 ? 'THE WING HAS LET GO' : 'ON THE WING AGAIN', x + 11, y + (small ? 18 : 21), m.wing < 0.5 ? WARN : LIFT, `700 ${small ? 11 : 13}px ${SANS}`); }
+  if (m.free) { if (!m.soon) words(g, m.brakes ? 'BRAKING ON ITS UNDERSIDE' : m.wing < 0.5 ? 'THE WING HAS LET GO' : 'ON THE WING AGAIN', x + 11, y + (small ? 18 : 21), !m.brakes && m.wing < 0.5 ? WARN : LIFT, `700 ${small ? 11 : 13}px ${SANS}`); }
   else words(g, 'TV', x + 11, y + (small ? 19 : 21), WAY, `700 ${small ? 14 : 17}px ${MONO}`);
   const what = { stands: m.speed > STILL ? 'COMING TO A STAND' : 'STANDING ON THE THRUST', returns: 'BRINGING IT BACK' }[m.state] || (m.view === 'top' && m.attack > 20 ? 'FROM ABOVE' : '');
   if (m.soon) words(g, `GROUND IN ${m.soon} S`, x + (m.free ? 11 : small ? 36 : 40), y + (small ? 18 : 21), LOST, `700 ${small ? 11 : 13}px ${SANS}`);
@@ -284,7 +284,7 @@ export const tv = {
     this.past = past === 'gone' || (past && this.past > 0) ? 2 : Math.max(0, t.free > 0.5 ? (this.past || 0) - Math.min(0.1, ctx.dt || 0.016) : 0);
     const free = this.past > 0, flying = flies(state) || free;
     ctx.past = this.past;   // for the flight director, whose place it takes
-    if (this.yaw) this.yaw.show((state === 'flies' || state === 'stands') && Math.round(s.auto) === AUTO.off);
+    if (this.yaw) this.yaw.show((state === 'flies' || state === 'stands' || (Boolean(ctx.core.hover) && ctx.core.hover.on > 0.5)) && Math.round(s.auto) === AUTO.off);   // the hover's too: its pedals turn it on the spot
     if (flying) this.trail.push(s.t, s.tas); else this.trail.clear();
     this.display(ctx, flying, free ? 'flies' : state, wayOf(s, ctx.axes), free);
   },
@@ -327,7 +327,7 @@ export const tv = {
     const slide = still ? { view: 'side', attack: 0, angle: s.pitch * D2R } : slideOf(s.alpha, s.beta, this.slide || 'side');
     this.slide = slide.view;
     const m = {
-      free, wing: t.wing, ...slide, state, still, soon: ctx.core.guard && ctx.core.guard.flying > 0.5 ? 0 : groundIn(s), attack: still ? 0 : t.attack, pitch: s.pitch, height: s.alt, g: s.g, speed: s.tas, rate: this.trail.rate(), trail: this.trail.at, span: this.trail.secs,
+      free, wing: t.wing, ...slide, state, still, brakes: Boolean(ctx.core.hover) && ctx.core.hover.on > 0.5, soon: (ctx.core.guard && ctx.core.guard.flying > 0.5) || (ctx.core.hover && ctx.core.hover.on > 0.5) ? 0 : groundIn(s), attack: still ? 0 : t.attack, pitch: s.pitch, height: s.alt, g: s.g, speed: s.tas, rate: this.trail.rate(), trail: this.trail.at, span: this.trail.secs,
       thrust: s.throttle, lever: Math.round(s.auto) === AUTO.off ? ctx.input.hands.throttle : s.throttle, hover: s.alt < 60000 ? t.hover : 1, gimbalPitch: t.gimbalPitch, gimbalYaw: t.gimbalYaw, gimbalRoll: t.gimbalRoll, swivel: t.swivel,
     };
     const small = w < 700 || this.touch, pw = small ? 214 : 424, ph = small ? 112 : 158;

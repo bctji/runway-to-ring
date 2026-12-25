@@ -33,7 +33,7 @@ import { sky } from './sky.js';
 import { Warmer } from './warm.js';
 import { within } from './cut.js';
 import { wayOut } from './ring-sun.js';
-import { AIR_LAW_PA, eyeFromRing, inertialVelocity, keepAbove, worthSeeing } from './view-math.js';
+import { eyeFromRing, inSpace, inertialVelocity, keepAbove, worthSeeing } from './view-math.js';
 
 const NEAR = 3e5;                                   // m: nearer than this is drawn in the near pass
 const EXPOSURE = 1.4;                               // for AgX: a sunlit grey card at middle grey
@@ -671,7 +671,7 @@ async function main() {
       const a = (s.alpha * Math.PI) / 180, b = (s.beta * Math.PI) / 180;
       vel = add(add(scale(axes.fwd, Math.cos(a) * Math.cos(b)), scale(axes.right, Math.sin(b))), scale(axes.down, Math.sin(a) * Math.cos(b)));
       // above the air the marker shows the velocity in space, prograde as the PROGRADE hold flies it
-      if (s.qbar < AIR_LAW_PA) vel = inertialVelocity(scale(vel, s.tas), P, START.lat);
+      if (inSpace(s)) vel = inertialVelocity(scale(vel, s.tas), P, START.lat);
     }
     ctx.going = vel;   // for a feature that draws about that mark, a frame on
     const moving = length(vel) > 0.5 && (s.tas > 5 || s.ringRange < 2e5);

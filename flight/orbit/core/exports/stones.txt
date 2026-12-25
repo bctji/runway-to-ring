@@ -1,0 +1,3 @@
+oc_stones
+oc_stones_out
+oc_stones_out_len

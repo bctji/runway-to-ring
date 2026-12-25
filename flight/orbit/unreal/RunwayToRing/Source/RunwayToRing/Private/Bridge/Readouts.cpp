@@ -22,8 +22,10 @@ void read(Snapshot* s) {
     std::memcpy(s->autoland, oc_autoland_out(), sizeof s->autoland);
     std::memcpy(s->way, oc_autoland_way(), sizeof s->way);
     std::memcpy(s->tv, oc_tv_out(), sizeof s->tv);
+    std::memcpy(s->hover, oc_hover_out(), sizeof s->hover);
     std::memcpy(s->show, oc_show_out(), sizeof s->show);
     std::memcpy(s->guard, oc_guard_out(), sizeof s->guard);
+    std::memcpy(s->stones, oc_stones_out(), sizeof s->stones);
     std::memcpy(s->nerve, oc_nerve_out(), sizeof s->nerve);
     std::memcpy(s->nerveCalls, oc_nerve_calls_out(), sizeof s->nerveCalls);
     std::memcpy(s->nerveActs, oc_nerve_acts_out(), sizeof s->nerveActs);
@@ -53,8 +55,10 @@ bool blocksAgree(std::string* why) {
         {"oc_autoland_out", oc_autoland_out_len(), OC_AL_COUNT},
         {"oc_autoland_way", oc_autoland_way_len(), OC_AL_WAY_NODES * OC_AL_WAY_FIELDS},
         {"oc_tv_out", oc_tv_out_len(), OC_TV_COUNT},
+        {"oc_hover_out", oc_hover_out_len(), OC_HOVER_COUNT},
         {"oc_show_out", oc_show_out_len(), OC_SHOW_COUNT},
         {"oc_guard_out", oc_guard_out_len(), OC_GUARD_COUNT},
+        {"oc_stones_out", oc_stones_out_len(), OC_STONES_HEAD + OC_STONES * OC_STONE_FIELDS},
         {"oc_nerve_out", oc_nerve_out_len(), OC_NERVE_OUT_COUNT},
         {"oc_nerve_calls_out", oc_nerve_calls_out_len(), OC_NERVE_CALLS * OC_CALL_FIELDS},
         {"oc_nerve_acts_out", oc_nerve_acts_out_len(), 2 * OC_ACT_COUNT},

@@ -5,6 +5,7 @@
 // autoland.cpp, thrust vectoring tv.cpp, the sound barrier boom.cpp, the start points scene.cpp, the guard against flying
 // into the ground guard.cpp.
 
+#include "orbit_hover.h"
 #include "internal.h"
 #include "rig.h"
 #include "sea.h"
@@ -711,7 +712,9 @@ void approach(State& s, const Local& L, double* throttle) {
 V3 holdRates(State& s, const Local& L, Q hold, double gain, double limit) {
     Q target = hold;
     const double t = timeOf(s);
-    if (s.sas == OC_SAS_PROGRADE) target = attitudeToward(s.v, L.up, 0, s.q);
+    V3 way;
+    if (stonesAim(s, &way)) target = attitudeToward(way, L.up, 0, s.q);   // among stones it is the next of them that one goes by (stones.cpp)
+    else if (s.sas == OC_SAS_PROGRADE) target = attitudeToward(s.v, L.up, 0, s.q);
     else if (s.sas == OC_SAS_RETROGRADE) target = attitudeToward(s.v * -1.0, L.up, 0, s.q);
     else if (s.sas == OC_SAS_TARGET && ring.valid) target = attitudeToward(ringPos(t) - s.r, L.up, 0, s.q);
     const V3 wc = ratesToward(s, target, gain, limit);
@@ -730,6 +733,7 @@ void pilot(State& s, const Local& L, double* throttle) {
         if (s.tv.on || s.tv.flying) tvYield(s, OC_TV_NO_DECK);
         return;
     }
+    if (s.hover.on && hoverPilot(s, L, throttle)) return;   // held over a spot, or on the way there or away (hover.cpp)
     tvLeaves(s, L);
     if ((s.tv.on || s.tv.flying || s.tv.free) && tvPilot(s, L, throttle)) return;   // thrust vectoring, the way back from it, or free hands (tv.cpp)
     const bool wheels = s.onGround || L.wheels;   // on the runway, or on the open Ring's floor
@@ -812,9 +816,10 @@ void lieStill(State& s) {
 }
 
 void stepOnce(State& s) {
-    if (dockRide(s)) { ++s.n; nerveAfterStep(s); jobAfterStep(s); return; }   // docked, or wrecked on the ring: the ring carries the craft (dock.cpp)
+    if (dockRide(s)) { ++s.n; stonesAfterStep(s); nerveAfterStep(s); jobAfterStep(s); return; }   // docked, or wrecked on the ring: the ring carries the craft (dock.cpp)
     if (s.crashed) { lieStill(s); ++s.n; return; }
     const Local L = localOf(s);
+    if (s.hover.on && s.autoMode != OC_AUTO_OFF) hoverLetGo(s, OC_HOVER_NO_CREW);   // a crew called takes the craft from the hover too
     boomSee(s, L);     // the sound barrier only looks (boom.cpp)
     s.rcs = {0, 0, 0};
     s.nozzleCmd = 0;   // a law that does not swivel the drive flies with it aft
@@ -851,6 +856,8 @@ void stepOnce(State& s) {
     dockAfterStep(s);
     deckAfterStep(s);
     autolandAfterStep(s);
+    rigAfterStep(s);
+    stonesAfterStep(s);  // none, but in the job they are for (stones.cpp)
     nerveAfterStep(s);   // the score of it only looks (nerve.cpp)
     jobAfterStep(s);     // and what was asked (job.cpp)
 }
@@ -870,9 +877,11 @@ void startFlight() {
     ringAirReset(g);
     autolandReset(g);
     tvReset(g);     // off: oc_tv sets it
+    hoverReset(g);  // off: oc_hover sets it
     showReset(g);
     boomReset(g);
     guardReset(g);  // off: oc_guard sets it
+    stonesReset(g); // none: oc_stones lets them come
     nerveReset(g);  // off: oc_nerve sets it
     jobReset(g);    // none: oc_job begins one
     hands.gearDown = 1;
@@ -985,9 +994,11 @@ void writeOut() {
     ringAirWriteOut(s);
     autolandWriteOut(s);
     tvWriteOut(s);
+    hoverWriteOut(s);
     showWriteOut(s);
     boomWriteOut(s);
     guardWriteOut(s);
+    stonesWriteOut(s);
     nerveWriteOut(s);
     jobWriteOut(s);
     craftWriteOut(s);
@@ -1012,11 +1023,14 @@ unsigned flightHash() {
     ringAirHash(g, h);    // nothing while the Ring is roofed
     autolandHash(g, h);   // nothing until it is asked for
     tvHash(g, h);         // nothing with the mode off
+    hoverHash(g, h);      // nor with the hover off
     showHash(g, h);       // nothing but in the display
     guardHash(g, h);      // nothing with the guard off
+    stonesHash(g, h);     // nothing while there are no stones
     nerveHash(g, h);      // nothing with the score off
     jobHash(g, h);        // nothing with no job begun
     seaHash(g, h);        // nothing until the great wave is let go
+    rigHash(g, h);        // nor until somebody has set out for a craft on the platform
     return h;
 }
 
