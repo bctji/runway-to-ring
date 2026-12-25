@@ -611,14 +611,15 @@ here is fit for navigation, and none of it describes a real vehicle.
 
 #### The Unreal plugin
 
-`flight/orbit/unreal` is ours, MIT: a plugin for Unreal Engine 5.8, a project to fly it in, their scripts and tests. No
+`flight/orbit/unreal` is ours, MIT: two plugins for Unreal Engine 5.8, a project to fly the first in, the package that takes the
+second to another project (`unreal/package`, which says of itself where its formulas are from), their scripts and tests. No
 source, header, asset or generated file of Epic's is in it: none was opened for it. The engine is not on the machine it
 was written on. Its stand-ins for the engine's headers (`unreal/mock`) are this project's own, written from the
 documentation and from memory, and declare only what the plugin calls.
 
 | source | licence | what is taken |
 |---|---|---|
-| Epic Games, the documentation of Unreal Engine 5.8 at dev.epicgames.com, read on 2026-12-23 through a web reader; the pages are listed in `flight/orbit/handoff/SOURCES.md`, U1 to U8 | © Epic Games, read as documentation | the names of classes, functions, macros, configuration sections and console variables, their arguments, and what the pages say they do. No sample is copied. Each file names the pages it rests on |
+| Epic Games, the documentation of Unreal Engine 5.8 at dev.epicgames.com, read on 2026-12-23 and 2026-12-24 through a web reader; the pages are listed in `flight/orbit/handoff/SOURCES.md`, U1 to U9 | © Epic Games, read as documentation | the names of classes, functions, macros, configuration sections and console variables, their arguments, and what the pages say they do. No sample is copied. Each file names the pages it rests on |
 | Epic's forum, four threads: on `FPSemantics` in a module (`forums.unrealengine.com/t/debug-game-development/2668723`), and on the colour parameter of the engine's basic shapes' material (`.../simple-changing-of-base-color-for-static-mesh-material-from-c/25547`), and two on the sky (`.../new-sky-atmosphere-model-in-4-24/133086`, `.../skyatmosphere-and-world-rebasing/134939`) | © their authors | four facts: that a module may ask for precise floating point since 5.4; that the parameter is called `Color`; that what lies under the surface of the sky's planet gets no sunlight; and that a sky light sees the sky from where it stands |
 | the Khronos Group, *glTF 2.0*, the specification of the file format; ISO/IEC 15948, *Portable Network Graphics* | the formats, free to implement | the layout of a `.glb` file and of a PNG, written and read by code of our own (`tools/export-shapes.mjs`, `Private/Bridge/Glb.cpp`). The specification's page could not be opened on that day: from knowledge of the format |
 | the page's own craft and Ring (`flight/orbit/web/src/craft.js`, `ring.js`) | MIT, ours | their shapes and paint, exported by running them |

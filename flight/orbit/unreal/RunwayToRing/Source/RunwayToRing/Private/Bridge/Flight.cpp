@@ -66,7 +66,7 @@ int Flight::begin(const Command& c) {
         start.a[4] = oc_ring_air_out()[OC_RA_OPEN];
     }
     const int taken = rtr::give(c);
-    if (c.call == Call::Scene && !taken) return 0;   // no such scene (yet): the flight there was goes on
+    if (c.call != Call::Start && !taken) return 0;   // no such scene (yet), no such place: the flight there was goes on
     ++flight_;
     step_ = 0;
     walking_ = 0;
@@ -84,7 +84,7 @@ int Flight::begin(const Command& c) {
 }
 
 int Flight::give(const Command& c, bool taped) {
-    if (c.call == Call::Start || c.call == Call::Scene) return begin(c);
+    if (c.call == Call::Start || c.call == Call::Scene || c.call == Call::Begin) return begin(c);
     int answer = 1;
     if (c.call == Call::Walk) walking_ = c.a[0] > 0.5;
     else answer = rtr::give(c);

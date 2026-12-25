@@ -22,6 +22,8 @@ struct Mock
 	};
 	static std::vector<FLine>& Log();
 	static bool bNoAssets;         // the engine's own materials are not where the plugin looks
+	static bool bPainted;          // the guest's own are: its script has been run in the editor
+	static std::vector<const void*>& Gone();   // objects that have been destroyed, for whoever holds them weakly
 	static std::string Saved;      // the project's Saved folder
 	static std::string PluginDir;
 };

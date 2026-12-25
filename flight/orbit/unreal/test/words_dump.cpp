@@ -84,11 +84,12 @@ struct Game {
     std::unique_ptr<Link> link;
     std::unique_ptr<Desk> desk;
     const char* name;
-    explicit Game(const char* n, bool guard = true) : name(n) {
+    explicit Game(const char* n, bool guard = true, bool freeHands = false) : name(n) {
         std::string why;
         link.reset(new Link(Flight::claim(&why), false));
         Options o;
         o.guard = guard;
+        o.freeHands = freeHands;
         desk.reset(new Desk(link.get(), o));
         desk->frame(0.02, {});
     }
@@ -197,8 +198,35 @@ int main() {
         g.press(Press::Guard);
         g.run(5, 40, 3, k);
     }
+    {   // free hands: loops and rolls, the wing let go with power and without, down to where the ground is spoken of; the wheels put down
+        Game g("free hands", true, true);
+        g.desk->scene(OC_SCENE_AEROBATICS);
+        g.run(1, 0.5, 5);
+        Sticks k;
+        k[Axis::Pitch] = 1;
+        g.run(2, 20, 3, k);
+        g.press(Press::Full);
+        g.run(2, 20, 3, k);
+        k[Axis::Roll] = 1; k[Axis::Pitch] = 0;
+        g.run(2, 6, 3, k);
+        g.press(Press::Cut);
+        k[Axis::Roll] = 0; k[Axis::Pitch] = 1;
+        g.run(2, 30, 3, k);
+        k[Axis::Pitch] = -0.3;
+        g.press(Press::Full);
+        g.run(5, 60, 3, k);
+        g.press(Press::Gear);
+        k = Sticks{};
+        g.run(5, 40, 3, k);
+        k[Axis::Pitch] = 0.4;
+        g.run(5, 20, 3, k);
+        g.press(Press::Gear);
+        g.run(5, 20, 3, k);
+        g.press(Press::Hands);
+        g.run(5, 10, 3, k);
+    }
     {   // into the open Ring: the autoland, another pad, a wave-off, the pilot on its path and back; out of the craft on the pad
-        Game g("the way in", false);   // the guard off: INVARIANTS.md, UG9
+        Game g("the way in");
         g.press(Press::World);
         g.desk->scene(OC_SCENE_PORT);
         g.run(1, 1, 10);

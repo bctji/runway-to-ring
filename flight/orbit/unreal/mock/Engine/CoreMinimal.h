@@ -17,6 +17,7 @@
 class UClass;
 class UObject;
 class UWorld;
+bool MockIsGone(const void* Object);
 
 // ---- text ----
 
@@ -40,6 +41,8 @@ public:
 	int32 Len() const { return static_cast<int32>(S.size()); }
 	bool IsEmpty() const { return S.empty(); }
 	bool Contains(const TCHAR* Part) const { return S.find(Part) != std::wstring::npos; }
+	bool StartsWith(const TCHAR* Part) const { return S.compare(0, std::wcslen(Part), Part) == 0; }
+	void Empty() { S.clear(); }
 	bool operator==(const FString& Other) const { return S == Other.S; }
 	bool operator<(const FString& Other) const { return S < Other.S; }
 	FString& operator+=(const FString& Other) { S += Other.S; return *this; }
@@ -98,6 +101,7 @@ struct FCString
 {
 	static int32 Atoi(const TCHAR* Text) { return static_cast<int32>(std::wcstol(Text, nullptr, 10)); }
 	static float Atof(const TCHAR* Text) { return std::wcstof(Text, nullptr); }
+	static double Atod(const TCHAR* Text) { return std::wcstod(Text, nullptr); }
 };
 
 // ---- containers ----
@@ -135,17 +139,48 @@ template <>
 class TArray<bool>;   // the engine's holds real bools; none is wanted here
 
 template <class T>
+class TSharedRef;
+template <class T>
 class TSharedPtr
 {
 public:
 	TSharedPtr() = default;
 	explicit TSharedPtr(std::shared_ptr<T> In) : P(std::move(In)) {}
+	template <class U, class = std::enable_if_t<std::is_convertible_v<U*, T*>>>
+	TSharedPtr(const TSharedPtr<U>& In) : P(In.MockGet()) {}
+	template <class U, class = std::enable_if_t<std::is_convertible_v<U*, T*>>>
+	TSharedPtr(const TSharedRef<U>& In) : P(In.MockGet()) {}
 	bool IsValid() const { return P != nullptr; }
+	T* Get() const { return P.get(); }
 	T* operator->() const { check(P != nullptr); return P.get(); }
+	void Reset() { P.reset(); }
+	TSharedRef<T> ToSharedRef() const { return TSharedRef<T>(P); }
+	bool operator==(const TSharedPtr& Other) const { return P == Other.P; }
+	const std::shared_ptr<T>& MockGet() const { return P; }
 
 private:
 	std::shared_ptr<T> P;
 };
+
+// one that is never null
+template <class T>
+class TSharedRef
+{
+public:
+	explicit TSharedRef(std::shared_ptr<T> In) : P(std::move(In)) { check(P != nullptr); }
+	template <class U, class = std::enable_if_t<std::is_convertible_v<U*, T*>>>
+	TSharedRef(const TSharedRef<U>& In) : P(In.MockGet()) {}
+	T* operator->() const { return P.get(); }
+	T& Get() const { return *P; }
+	const std::shared_ptr<T>& MockGet() const { return P; }
+
+private:
+	std::shared_ptr<T> P;
+};
+template <class T, class... Types>
+TSharedRef<T> MakeShared(Types&&... Args) { return TSharedRef<T>(std::make_shared<T>(std::forward<Types>(Args)...)); }
+template <class T>
+std::remove_reference_t<T>&& MoveTemp(T&& Object) { return static_cast<std::remove_reference_t<T>&&>(Object); }
 
 // ---- numbers ----
 
@@ -159,6 +194,7 @@ struct FMath
 	static T Abs(T V) { return V < 0 ? -V : V; }
 	template <class T>
 	static T Clamp(T V, T Lo, T Hi) { return V < Lo ? Lo : V > Hi ? Hi : V; }
+	static bool IsFinite(double V) { return std::isfinite(V); }
 };
 
 struct FVector
@@ -176,12 +212,24 @@ struct FVector
 	static const FVector ForwardVector, RightVector, UpVector, ZeroVector;
 };
 
+struct FVector2f
+{
+	float X = 0, Y = 0;
+	FVector2f() = default;
+	FVector2f(float InX, float InY) : X(InX), Y(InY) {}
+};
 struct FVector2D
 {
 	double X = 0, Y = 0;
 	FVector2D() = default;
 	FVector2D(double InX, double InY) : X(InX), Y(InY) {}
+	explicit FVector2D(const FVector2f& V) : X(V.X), Y(V.Y) {}
 };
+namespace UE::Slate
+{
+	struct FDeprecateVector2DResult : FVector2f { using FVector2f::FVector2f; };
+	struct FDeprecateVector2DParameter : FVector2f { FDeprecateVector2DParameter(const FVector2f& V) : FVector2f(V) {} };
+}
 
 struct FQuat
 {
@@ -199,8 +247,22 @@ struct FQuat
 		const FVector T(2 * (Y * V.Z - Z * V.Y), 2 * (Z * V.X - X * V.Z), 2 * (X * V.Y - Y * V.X));
 		return FVector(V.X + W * T.X + Y * T.Z - Z * T.Y, V.Y + W * T.Y + Z * T.X - X * T.Z, V.Z + W * T.Z + X * T.Y - Y * T.X);
 	}
+	FVector UnrotateVector(const FVector& V) const { return Inverse().RotateVector(V); }
 	bool IsNormalized() const { return std::fabs(X * X + Y * Y + Z * Z + W * W - 1) < 0.01; }
 	static const FQuat Identity;
+};
+
+// degrees; of the turns only what somebody looking about has: up and round
+struct FRotator
+{
+	double Pitch = 0, Yaw = 0, Roll = 0;
+	FRotator() = default;
+	FRotator(double InPitch, double InYaw, double InRoll) : Pitch(InPitch), Yaw(InYaw), Roll(InRoll) {}
+	FQuat Quaternion() const
+	{
+		const double H = 3.14159265358979323846 / 360;
+		return FQuat(0, 0, std::sin(Yaw * H), std::cos(Yaw * H)) * FQuat(0, -std::sin(Pitch * H), 0, std::cos(Pitch * H)) * FQuat(-std::sin(Roll * H), 0, 0, std::cos(Roll * H));
+	}
 };
 
 struct FTransform
@@ -221,6 +283,7 @@ struct FLinearColor
 	float R = 0, G = 0, B = 0, A = 0;
 	FLinearColor() = default;
 	FLinearColor(float InR, float InG, float InB, float InA) : R(InR), G(InG), B(InB), A(InA) {}
+	FLinearColor(const struct FColor& Colour);   // out of sRGB
 };
 struct FColor
 {
@@ -228,6 +291,11 @@ struct FColor
 	FColor() = default;
 	FColor(uint8 InR, uint8 InG, uint8 InB, uint8 InA) : R(InR), G(InG), B(InB), A(InA) {}
 };
+inline FLinearColor::FLinearColor(const FColor& C)
+{
+	const auto Linear = [](uint8 V) { const float S = V / 255.0f; return S <= 0.04045f ? S / 12.92f : std::pow((S + 0.055f) / 1.055f, 2.4f); };
+	R = Linear(C.R); G = Linear(C.G); B = Linear(C.B); A = C.A / 255.0f;
+}
 
 // ---- the log ----
 
@@ -253,26 +321,31 @@ void MockLogFormat(const FLogCategoryBase& Category, ELogVerbosity::Type Verbosi
 
 // ---- delegates ----
 
-template <class Param>
+template <class... Params>
 class TMockMulticast
 {
 public:
 	template <class UserClass, class Base>
-	void AddUObject(UserClass* Object, void (Base::*Function)(Param))
+	void AddUObject(UserClass* Object, void (Base::*Function)(Params...))
 	{
 		static_assert(std::is_base_of_v<UObject, UserClass>, "AddUObject wants a UObject");
-		Calls.push_back([Object, Function](Param P) { (Object->*Function)(P); });
+		Calls.push_back([Object, Function](Params... P) { (Object->*Function)(P...); });
 	}
-	void Broadcast(Param P) const
+	template <class Function>
+	void AddLambda(Function Call) { Calls.push_back(Call); }
+	void Broadcast(Params... P) const
 	{
-		for (const auto& Call : Calls) Call(P);
+		for (const auto& Call : Calls) Call(P...);
 	}
 	bool IsBound() const { return !Calls.empty(); }
 
 private:
-	std::vector<std::function<void(Param)>> Calls;
+	std::vector<std::function<void(Params...)>> Calls;
 };
+#define DECLARE_MULTICAST_DELEGATE(Name) typedef TMockMulticast<> Name
 #define DECLARE_MULTICAST_DELEGATE_OneParam(Name, Param) typedef TMockMulticast<Param> Name
+#define DECLARE_MULTICAST_DELEGATE_TwoParams(Name, A, B) typedef TMockMulticast<A, B> Name
+#define DECLARE_MULTICAST_DELEGATE_ThreeParams(Name, A, B, C) typedef TMockMulticast<A, B, C> Name
 
 // ---- objects ----
 
@@ -289,6 +362,22 @@ public:
 	T* operator->() const { check(P != nullptr); return P; }
 	T& operator*() const { check(P != nullptr); return *P; }
 	operator T*() const { return P; }
+
+private:
+	T* P = nullptr;
+};
+
+// Nothing is collected here, so what it names is there until a test says it is not (MockGone)
+template <class T>
+class TWeakObjectPtr
+{
+public:
+	TWeakObjectPtr() = default;
+	TWeakObjectPtr(T* In) : P(In) {}
+	bool IsValid() const { return P != nullptr && !MockIsGone(P); }
+	T* Get() const { return IsValid() ? P : nullptr; }
+	T* operator->() const { check(IsValid()); return P; }
+	void Reset() { P = nullptr; }
 
 private:
 	T* P = nullptr;
