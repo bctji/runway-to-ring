@@ -45,6 +45,13 @@ the propellant aboard; (d) cues made for a hand; (e) on the page; (f) a page for
   of the whole climb is 37,000 steps, too dear at every step, and one kept between steps would be state outside the
   state. The insertion's own plan was tried for the last stretch and misled (its burn is capped at the tank).
 
+- **A fixed lead into the flare, 0.8 s.** 1.2 and 1.6 s were tried: the hand 0.3 s late then floats to 730 m past the
+  threshold and comes down at 2.8 and 3.8 m/s. No one number fits every lateness; a lead that follows the hand would
+  need the director to know the hand, which it does not.
+- **The made-up hand on keys taps here too.** Held keys with a dead band ring and never arrive (the first table had
+  them all lost); nobody flies so. The tapping hand reaches orbit on the old cues as well, so that is no gain of the
+  shaping's and the README does not claim it.
+
 ## Where it stands
 
 (a) is done: `oc_fd_goal`, `legFor`, five `goal_*` tests, the Unreal bridge's `director-goal` and `Snapshot::fd`.
@@ -62,6 +69,10 @@ thrusters' cue (`OC_FDO_HOLD` on), `docked_by_the_cues` and `leaves_the_ring_by_
 
 ## Next
 
-(d) the cues shaped for a hand (the 38 km step, the flare,
-the reversals), (f) the page for Unreal. Stills at high quality. A page test that presses 8 and flies. The rendezvous
+(d) is done as far as the README's table says, and (f): `unreal/package/Ideas/9-the-flight-director.md`.
+
+Left, in the order I would take them: the roll where the insertion begins (the hand-flying law's, in `pilot()`: the
+director cannot cure it); the flare on keys and for a hand a second late (a flare of the director's own, by sink rate
+against height, in place of the lead); the glide home's reach; a law a hand can fly from the hub to the fix (the
+autoland's lane); a page test that presses 8 and flies. The rendezvous
 lane's law, when it stands, is the leg `OC_FD_LEG_RENDEZVOUS`.

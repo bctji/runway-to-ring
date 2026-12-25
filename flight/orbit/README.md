@@ -3172,11 +3172,12 @@ Each is the deck's own verdict of a landing, with a cue at every step from the f
 while docked: let go, then out along the axis
 by the cue to 12 km, where the flight home's wait begins, in 658 to 662 s at up to 20 m/s, 30 to 32 m/s of the
 thrusters, at each delay on the keys and a stick. From the tests (`goal_*` in `test/test_fd.cpp`): a person flying by the
-cues to the dock is on the climb's leg from the brakes to 749.5 s, when the orbit is 500.9 × 499.5 km, and then on
-the dock's, 503.0 × 500.0 km and 36.1 km from the Ring (as first written the leg changed as the periapsis passed
+cues to the dock is on the climb's leg from the brakes to 749.9 s, when the orbit is 500.9 × 499.5 km, and then on
+the dock's, 503.0 × 500.0 km and 43.9 km from the Ring (as first written the leg changed as the periapsis passed
 150 km: the cue went, and they were left on 507 × 176 km); under every goal, and with the director off, the same
-9,000 steps of controls give the same flight at every step; and 400 s flown by the cues to orbit are the same
-flight, to the bit, as with no goal said.
+9,000 steps of controls give the same flight at every step; and what the law asks toward orbit (`OC_FDO_TO_*`) is,
+at each of 20,000 steps of a person's flight, the cue there was before there were goals, to the bit (the cue shown
+is another at 151 of them: it is not let step).
 
 **Within reach, or not** (`OC_FDO_REACH`, `OC_FDO_MARGIN_KG`, `OC_FDO_ORBIT_KG`, `OC_FDO_INSTEAD`), at every step
 with a goal said. The small thrusters use no propellant, so it is the drive's that decides. What the craft will have
@@ -3193,6 +3194,38 @@ by the cues within 175 kg and 7 kg of their 4,376. With 12,000 kg at 300 s, wher
 spare and the crew arrives with 2,341. (As first written it used the insertion's own plan where there was one,
 whose burn is all the propellant there is when there is too little: 12,000 kg read as just enough.) In orbit with
 2,000 kg a pad is 200 kg short and home is offered; with 400 kg nothing is.
+
+**Made for a hand** (`shapeForAHand`; `OC_FD_HAND_*`), with a goal said. The cue does not step: from one step to
+the next the pitch, heading and bank asked for move no faster than 5, 6 and 20 degrees a second, under half of what
+the hand-flying law gives a stick at its stop, and what the law itself asks is read out beside them
+(`OC_FDO_TO_*`) and drawn as a thin dashed bar where the pitch bar is going; not in the flare and on the runway,
+where the law's quickness is the point. The throttle's caret glides at 0.5 a second and shuts at once. On final
+the guidance is shown the craft as low as it will be 0.8 s on, so that its flare is asked for that much sooner.
+On the ground a rudder cue (`OC_FDO_YAW`, and in the goal's line) is a quarter of what the law steers the nose
+wheel by: all of it, through a hand 0.3 s late, swung the craft 3 m off the centre line on the take-off roll, and
+28 m through one a second late. From `made_for_a_hand`, made-up hands on a stick (in proportion to the error) and
+on whole keys (tapped: as long as closes what was seen wanting, then hands off until that has been seen), on the
+cues as they were, with no goal said, and as they are:
+
+| | how late | as the cues were | as they are |
+|---|---|---|---|
+| to orbit, stick | 0.3 s | 504.0 × 500.0 km, 2.17 g | 504.0 × 500.0 km, 2.17 g |
+| | 0.6 s | 515.3 × 499.8 km, 3.09 g | 515.3 × 499.8 km, 3.08 g |
+| | 1.0 s | 575.7 × 470.8 km, 4.96 g, banked 78° | 596.8 × 450.5 km, 5.04 g, banked 74° |
+| to orbit, keys | 0.3 s | 504.5 × 499.9 km, 2.45 g, rolled right over | 504.4 × 500.0 km, 2.45 g, rolled right over |
+| | 0.6 s | 516.4 × 499.8 km, 2.68 g, rolled right over | 516.2 × 499.9 km, 2.68 g, rolled right over |
+| | 1.0 s | 540.9 × 499.1 km, 2.80 g | 540.9 × 499.2 km, 2.79 g |
+| the landing, taken at 7,500 s, 1,994 m up; stick | 0.3 s | 282 m past the threshold, sinking 4.28 m/s | 432 m, 1.11 m/s |
+| | 0.6 s | 269 m, 4.69 m/s | 408 m, 1.59 m/s |
+| | 1.0 s | 265 m, 5.78 m/s | 326 m, 5.54 m/s |
+| the landing, keys | 0.3 s | 282 m, 4.9 m off, 5.48 m/s | 284 m, 4.0 m off, 7.47 m/s; stopped 17 m off the centre line |
+| | 0.6 s | 233 m, 6.9 m off, 5.51 m/s | 362 m, 2.8 m off, 4.07 m/s; stopped 8 m off |
+| | 1.0 s | 276 m, 12.4 m off, 7.35 m/s | 361 m, 93 m off, 3.98 m/s; off the runway |
+
+What it cured is the flare on a stick up to 0.6 s late. What it did not: the climb is as it was (the cue's step
+was not what hurt a late hand there; where the insertion begins the hand-flying law has little roll in the thin
+air, and a hand that chases the bank rolls the craft over, on keys every time); a hand a full second late; and
+whole keys on final and in the flare, which a fixed lead does not fit and taps are too slow for.
 
 **On the page** (`web/src/fd-view.js`; the numbers in `fd-hud.js`).
 
