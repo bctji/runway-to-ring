@@ -64,6 +64,9 @@ export const game = {
     this.box.setAttribute('aria-hidden', 'true');
     this.still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.keys = !(typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches);
+    // What a chain came to has been read once its words have run out: the box goes with them, at once, and does not wait for the next picture to be told
+    // so. Where a picture takes a second to draw, it stood there dark and empty for as long.
+    this.gone.addEventListener('animationend', () => { this.until = 0; if (!this.chain) this.box.classList.remove('shown', 'told'); });
     document.getElementById('hud').append(this.box);
     this.ask(ctx);
   },
@@ -104,6 +107,7 @@ export const game = {
     for (const p of this.acts.children) if (ctx.now > Number(p.dataset.until)) { if (p.classList.contains('old')) p.remove(); else { p.classList.add('old'); p.dataset.until = ctx.now + 400; } }
     const links = Math.round(n.links), chain = n.sum > 0 && (links > 0 || !(ctx.now < (this.until || 0))), worth = links > 1 ? `×${links}` : '';   // what the last one came to is read first, unless the next has an act already
     if (this.links.textContent !== worth) this.links.textContent = worth;
+    this.chain = chain;
     const sum = chain ? points(n.sum) : '';
     if (this.sum.textContent !== sum) this.sum.textContent = sum;
     this.line.style.transform = `scaleX(${chain ? Math.max(0, Math.min(1, n.left)).toFixed(3) : 0})`;
@@ -116,6 +120,15 @@ export const game = {
     Object.assign(ctx.game, { on: Math.round(n.why) === 0 && n.on > 0.5, near: n.hot, chain: links });
     if (this.in > 0 && ctx.camera.fov !== this.lens) { ctx.camera.fov = this.lens; ctx.camera.updateProjectionMatrix(); }   // the sky's telescope has put its own back
     this.place(ctx);
+  },
+
+  // Where the dispatcher's words stand while they are said (game-log.js), for the numbers to keep clear of as they do of a mark: on a phone they are
+  // put over the picture, where the numbers may be.
+  said() {
+    const e = this.radio ||= document.getElementById('radio');
+    if (!e || !e.classList.contains('shown')) return [];
+    const r = e.getBoundingClientRect();
+    return r.width > 0 ? [[r.left, r.top, r.right, r.bottom]] : [];
   },
 
   called(e) {
@@ -150,11 +163,11 @@ export const game = {
     if (ahead.z > -1) return;
     v.project(camera);
     const x = ((v.x + 1) / 2) * w, y = ((1 - v.y) / 2) * h, tip = (WIDE / far) * (h / 2) / Math.tan((camera.fov * Math.PI) / 360), box = this.box.offsetWidth || 230;
-    const inside = ctx.VIEWS[ctx.state.view] === 'cockpit', { classList: on } = document.body, side = on.contains('clear') || on.contains('alone') ? 16 : 236;   // the buttons' panels stand at the right
+    const inside = ctx.VIEWS[ctx.state.view] === 'cockpit', { classList: on } = document.body, side = !this.keys || on.contains('clear') || on.contains('alone') ? 16 : 236;   // the buttons' panels stand at the right, where there is a mouse for them: a phone has none there, and the box hung half off its left edge
     const off = Math.max(tip, 84) + OFF, right = Math.min(x + off, w - side - box), left = x - off - box;
     const afar = tip < SMALL && this.keys && !inside;   // seen from the ground, or from the Ring
     const want = inside ? [w * 0.62, h * 0.3] : afar ? [w - side - box, h - CORNER] : [right < x + off - OFF && left > 12 ? left : right, Math.min(h - 210, Math.max(70, y - 62)) + (ctx.core.guard && ctx.core.guard.flying > 0.5 ? UNDER : 0)];
-    const size = [box, this.box.offsetHeight || 74], marks = markBoxes(), room = [70, h - 110], to = clearOf(want, size, marks, room);
+    const size = [box, this.box.offsetHeight || 74], marks = [...markBoxes(), ...this.said()], room = [70, h - 110], to = clearOf(want, size, marks, room);
     const k = this.at ? 1 - Math.exp(-Math.min(0.1, ctx.dt) / 0.09) : 1;
     this.at = clearOf(this.at && !ctx.state.cut ? this.at.map((p, i) => p + (to[i] - p) * k) : to, size, marks, room);   // and on its way there it goes round a mark, not through it
     this.box.style.transform = `translate(${this.at[0].toFixed(1)}px, ${this.at[1].toFixed(1)}px)`;

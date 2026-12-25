@@ -249,7 +249,7 @@ test('a line that names a key is known for one, and a line that names none is no
 test('the first job\'s line says what is to be done now: to take off on the ground, to climb once off it, and to a thumb what a thumb does', () => {
   const job = jobOf('first-light'), j = { next: 1, settled: 0, stage: 0, t: 12 }, rows = { stands0: 0, got0: 0 };
   assert.equal(lineOf(job, j, rows), 'Take off: let it run, then hold S to lift the nose');
-  assert.equal(lineOf(job, j, rows, { touch: true }), 'Take off: let it run, then pull the stick back');
+  assert.equal(lineOf(job, j, rows, { touch: true }), 'Take off: let it run, then stick back');
   // 14 m up it is not asked to lift off (the row stands until 25 m), with keys or without
   for (const touch of [false, true]) assert.equal(lineOf(job, j, rows, { air: true, touch }), 'Off the ground: keep the nose up, and climb');
   assert.doesNotMatch(JOBS.flatMap((x) => x.asks.map((q) => q.line)).join(' '), /the numbers/);
