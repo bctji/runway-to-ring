@@ -55,10 +55,10 @@ function textures(settings, anisotropy, ...work) {
 // at a tier, for hands.js: [work, name, texels, relief or not].
 const SURFACES = {
   hull: [(T) => paintHull(T, 11), 2], wall: [(T) => paintWall(T, 12), 2.5], inner: [(T) => paintInner(T, 13), 2], hub: [(T) => paintHub(T, 14), 2], hubOpen: [(T) => paintHubOpen(T, 14), 2],
-  rad: [(T) => paintRadiator(T, 15), 3], cells: [(T) => paintArray(T, 16), 1], floor: [(T) => paintFloor(T, town(), 17), 1.5, true], facade: [() => paintFacade(18), 3, true],
+  rad: [(T) => paintRadiator(T, 15), 3], radOpen: [(T) => paintRadiatorOpen(T, 15), 3], cells: [(T) => paintArray(T, 16), 1], floor: [(T) => paintFloor(T, town(), 17), 1.5, true], facade: [() => paintFacade(18), 3, true],
 };
 WORK.ringPaint = (name, T, relief) => { const [paint, deep, inAlpha = false] = SURFACES[name], p = paint(T); return { w: p.w, h: p.h, map: p.albedoBytes(inAlpha), normal: relief ? p.normalBytes(deep) : null, mask: p.maskBytes() }; };
-const surfacesOf = (q, open) => Object.fromEntries((open ? ['hubOpen', 'rad', 'cells'] : ['hull', 'wall', 'inner', 'hub', 'rad', 'cells', 'floor', ...(q.city >= 2 ? ['facade'] : [])]).map((name) => [name, ['ringPaint', name, q.texture, Boolean(q.normalMaps) && name !== 'facade']]));
+const surfacesOf = (q, open) => Object.fromEntries((open ? ['hubOpen', 'radOpen', 'cells'] : ['hull', 'wall', 'inner', 'hub', 'rad', 'cells', 'floor', ...(q.city >= 2 ? ['facade'] : [])]).map((name) => [name, ['ringPaint', name, q.texture, Boolean(q.normalMaps) && name !== 'facade']]));
 
 const grey = (v, warm = 0) => [v * (1 + warm), v, v * (1 - warm * 0.6)];
 
@@ -161,27 +161,69 @@ function paintHub(T, seed) {
   p.grain(r, 0.03, 0.04);
   return p;
 }
-
-// The same in the open world, where the hub hangs over a lit land and is looked up at from it: plate in even courses, a
-// belt of windows, a ring in the port's blue. The same measures as paintHub's.
+// The hub in the open world, of a piece with the rim walls (ring-walls.js): the same tall arches, three to this tile and so 24
+// round the barrel, bronze and glass, with galleries of lit rooms across them and something green on every floor; pale panels
+// between, a copper band and the port's blue line round each end of them. A tile is an eighth of the way round by 175 m.
 function paintHubOpen(T, seed) {
-  const w = T / 2, h = T / 2, scale = w / ((TAU * RING.hub) / 8), r = rng(seed), V = (m) => (m / 175) * h;
-  const p = new Paint(w, h, { base: grey(0.66), rough: 0.5, metal: 0.12 });
+  const w = T / 2, h = T / 2, wide = (TAU * RING.hub) / 8, X = (m) => (m / wide) * w, V = (m) => (m / 175) * h, r = rng(seed);
+  const p = new Paint(w, h, { base: [0.58, 0.55, 0.49], rough: 0.5, metal: 0.12 });
   for (let i = 0; i < 12; i++) for (let j = 0; j < 14; j++) {
-    const x = (i / 12) * w, y = (j / 14) * h, k = 0.63 + 0.06 * r();
-    p.rect(x, y, x + w / 12, y + h / 14, { albedo: grey(k, 0.02), height: 0.1 + 0.06 * r(), rough: 0.42 + 0.16 * r() });
-    p.seam(x, y, x + w / 12, y + h / 14, Math.max(1, Math.round(scale * 0.2)), 0.55, 0.5);
-    if (r() < 0.16) p.rect(x + w / 48, y + h / 56, x + w / 20, y + h / 28, { tint: 0.72, raise: 0.25, rough: 0.6 });   // a hatch
+    const x = (i / 12) * w, y = (j / 14) * h, k = 0.96 + 0.1 * r();
+    p.rect(x, y, x + w / 12, y + h / 14, { albedo: [0.58 * k, 0.55 * k, 0.49 * k], height: 0.1 + 0.06 * r(), rough: 0.42 + 0.16 * r() });
+    p.seam(x, y, x + w / 12, y + h / 14, 1, 0.6, 0.5);
   }
-  p.rect(0, V(8), w, V(13), { albedo: [0.07, 0.3, 0.36], rough: 0.4, metal: 0.1, raise: 0.2 });          // the port's blue
-  for (const y of [6.2, 13.4]) p.rect(0, V(y), w, V(y + 1.2), { albedo: grey(0.82), raise: 0.3 });
-  p.rect(0, V(92), w, V(122), { albedo: grey(0.3), rough: 0.35, metal: 0.25, height: -0.2 });             // the belt of windows, five decks of it
-  for (let j = 0; j < 5; j++) for (let x = 0; x < w; x += scale * 4.2) {
-    const lit = r() < 0.55 ? 0.45 + 0.55 * r() : 0.04;
-    p.rect(x + scale * 0.5, V(94 + j * 5.4), x + scale * 3.6, V(97.6 + j * 5.4), { albedo: [0.03, 0.04, 0.05], glow: lit, rough: 0.08, metal: 0, height: -0.35 });
+  p.rect(0, V(2), w, V(9), { albedo: [0.17, 0.31, 0.26], rough: 0.55, metal: 0.2, raise: 0.4 });         // copper, long gone green
+  for (let x = 0; x < w; x += X(1.75)) p.rect(x, V(2), x + Math.max(1, X(0.4)), V(9), { tint: 0.72 });
+  p.rect(0, V(9.6), w, V(11.2), { albedo: [0.07, 0.34, 0.42], rough: 0.4, glow: 0.35 });                 // the port's blue
+  const bay = wide / 3, R = 15.5, foot = 152, spring = 34, bronze = [0.13, 0.115, 0.09];
+  for (let k = 0; k < 3; k++) {
+    const mid = (k + 0.5) * bay;
+    // an arch, half out metres to each side of its middle, row by row: its head is a half circle
+    const arch = (out, low, what) => {
+      for (let y = Math.floor(V(spring - out)); y < V(low); y++) {
+        const m = (y / h) * 175, d = m < spring ? Math.sqrt(Math.max(0, out * out - (spring - m) ** 2)) : out;
+        if (d > 0) p.rect(X(mid - d), y, X(mid + d), y + 1, what);
+      }
+    };
+    arch(R + 2.2, foot + 2.2, { albedo: [0.68, 0.63, 0.53], raise: 0.8, rough: 0.45 });
+    arch(R + 0.6, foot + 0.6, { albedo: bronze, metal: 0.5, rough: 0.4, height: 0.2 });
+    arch(R, foot, { albedo: [0.02, 0.028, 0.034], metal: 0, rough: 0.07, height: -0.7 });
+    const inside = (m) => (m < spring ? Math.sqrt(Math.max(0, R * R - (spring - m) ** 2)) : R);
+    for (let f = 0; f < 5; f++) {   // its floors, 24 m apart: leaves standing on each, and under it a gallery of rooms
+      const floor = foot - f * 24;
+      for (let x = -R; x < R; x += 0.9) {
+        const tall = 3 + 8 * Math.abs(Math.sin(x * 0.55 + 2.1 * k + 1.7 * f)) * (0.4 + 0.6 * r()), g = 0.55 + 0.9 * r();
+        if (Math.abs(x) < inside(floor - tall) - 0.5) p.rect(X(mid + x), V(floor - tall), X(mid + x + 1), V(floor), { albedo: [0.05 * g, 0.088 * g, 0.026 * g], rough: 0.9 });
+      }
+      if (f < 4) {
+        const y0 = floor - 24, half = inside(y0 - 1);
+        p.rect(X(mid - half), V(y0), X(mid + half), V(y0 + 5), { albedo: [0.4, 0.36, 0.28], rough: 0.5 });
+        for (let x = -half + 0.6; x < half - 2.4; x += 3) p.rect(X(mid + x), V(y0 + 1.2), X(mid + x + 2.1), V(y0 + 4), { albedo: [0.03, 0.036, 0.042], glow: r() < 0.6 ? 0.5 + 0.5 * r() : 0.04, rough: 0.08, metal: 0 });
+      }
+    }
+    for (let x = -3; x <= 3; x++) { const at = x * (R / 3.5); for (let y = Math.floor(V(spring - R)); y < V(foot); y++) if (Math.abs(at) < inside((y / h) * 175)) p.rect(X(mid + at - 0.3), y, X(mid + at + 0.3), y + 1, { albedo: bronze, metal: 0.5 }); }
+    for (let m = spring - 12; m < foot; m += 8) { const d = inside(m); p.rect(X(mid - d), V(m), X(mid + d), V(m) + Math.max(1, V(0.4)), { albedo: bronze, metal: 0.5 }); }
+    p.rect(X((k + 1) * bay) - X(1), V(16), X((k + 1) * bay) + X(1), V(168), { albedo: [0.42, 0.4, 0.36], raise: 0.7, metal: 0.4 });   // the frames that carry it
+    p.rect(X(mid - 1), V(8), X(mid + 1), V(13), { glow: 1, albedo: [0.9, 0.8, 0.6] });                    // a lamp over each
   }
-  for (let k = 0; k < 6; k++) p.rect(((k + 0.5) / 6) * w - scale, V(126), ((k + 0.5) / 6) * w + scale, V(172), { albedo: grey(0.45), raise: 0.5, metal: 0.5 });   // the frames that carry it
+  p.rect(0, V(160), w, V(166), { albedo: [0.17, 0.31, 0.26], rough: 0.55, metal: 0.2, raise: 0.4 });
   p.grain(r, 0.02, 0.03);
+  return p;
+}
+
+// Its radiators: white tubes between dark headers, their tips striped, since they are what a craft could hit in the dark.
+function paintRadiatorOpen(T, seed) {
+  const w = Math.max(64, T / 4), h = T / 2, r = rng(seed);
+  const p = new Paint(w, h, { base: grey(0.66), rough: 0.35, metal: 0.05 });
+  for (let x = 0; x < w; x += 6) p.rect(x, 0, x + 2, h, { raise: 0.8, albedo: grey(0.78), rough: 0.25 });
+  for (let k = 0; k < 8; k++) {
+    const y = (k / 8) * h;
+    p.rect(0, y, w, y + h / 96, { albedo: [0.05, 0.05, 0.055], height: -0.8 });
+    p.rect(0, y + h / 96, w, y + h / 48, { albedo: [0.33, 0.3, 0.25], raise: 0.9, metal: 0.7 });
+    for (let x = 0; x < w; x += w / 8) if (r() < 0.3) p.rect(x, y + h / 40, x + w / 8, y + h / 8, { tint: 0.86 });
+  }
+  for (let y = 0; y < h; y += h / 20) p.rect(w - w / 16, y, w, y + h / 40, { albedo: [0.62, 0.2, 0.06], rough: 0.5 });
+  p.grain(r, 0.03, 0.05);
   return p;
 }
 
@@ -663,7 +705,7 @@ export class Ring {
 
     const open = Boolean(this.air);   // whose hull and walls, inside and out, are ring-open.js's
     const from = surfacesOf(q, open), of = (name) => (from[name] ? textures(q, aniso, ...from[name]) : {});
-    const hull = of('hull'), wall = of('wall'), inner = of('inner'), hub = open ? of('hubOpen') : of('hub'), rad = of('rad'), cells = of('cells');
+    const hull = of('hull'), wall = of('wall'), inner = of('inner'), hub = open ? of('hubOpen') : of('hub'), rad = open ? of('radOpen') : of('rad'), cells = of('cells');
     const plan = open ? null : town();
     const floorMaps = of('floor');
     this.textures = [hull, wall, inner, hub, rad, cells, floorMaps].flatMap((t) => [t.map, t.normalMap, t.mask]).filter(Boolean);
@@ -714,11 +756,11 @@ export class Ring {
       add(membersGeometry(st.spokes), latticeM);
     }
     yield;
-    const tubes = [], towers = [];
+    const tubes = [], towers = [], bore = open ? 15 : 9;   // m: the lifts' tube; in the open world a stouter one, which carries the spoke to the eye from far off
     for (let k = 0; k < RING.spokes; k++) {
       const a = spokeAngle(k), len = spokeEnd - COLLAR.r;
       const dir = new THREE.Vector3(Math.sin(a), 0, Math.cos(a));
-      const tube = new THREE.CylinderGeometry(9, 9, len, 16, 1, true).rotateX(Math.PI / 2).rotateY(a);
+      const tube = new THREE.CylinderGeometry(bore, bore, len, 16, 1, true).rotateX(Math.PI / 2).rotateY(a);
       tube.translate(...dir.clone().multiplyScalar(COLLAR.r + len / 2).toArray());
       tubes.push(tube);
       if (open) continue;   // under the yokes the band is clear all the way round
@@ -726,12 +768,12 @@ export class Ring {
       tower.translate(...dir.clone().multiplyScalar((RING.floor + RING.roof) / 2).toArray());
       towers.push(tower);
     }
-    const pale = new THREE.MeshStandardMaterial({ color: 0xa9aeb4, roughness: 0.42, metalness: 0.35 });   // the open world's lift tubes: seen against the dark from the land under them
+    const pale = new THREE.MeshStandardMaterial({ color: 0xc9c6bd, roughness: 0.5, metalness: 0.15 });   // the open world's lift tubes: seen against the dark from the land under them
     this.materials.push(pale);
     const lifts = mergeGeometries(tubes.map(strip));
     if (open) {
       const n = lifts.attributes.normal, off = new Float32Array(n.count * 3);
-      for (let i = 0; i < off.length; i++) off[i] = 9 * n.array[i];   // a tube's own line is its radius back along its normal
+      for (let i = 0; i < off.length; i++) off[i] = bore * n.array[i];   // a tube's own line is its radius back along its normal
       lifts.setAttribute('aOff', new THREE.BufferAttribute(off, 3));
       thinned(pale);
     }

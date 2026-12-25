@@ -130,7 +130,7 @@ export function structure(settings, open = false) {
   const ribs = open ? (settings.ribs > 180 ? 180 : 120) : settings.ribs, first = open ? 0 : 0.5;
   for (let j = 0; j < ribs; j++) {
     const a = ((j + first) / ribs) * TAU, e = round(a);
-    for (const side of [-1, 1]) out.ribs.push(member(at(RING.rim + 4, a, side * (HALF + 6.5)), at(RING.hull - 4, a, side * (HALF + 6.5)), 6, 10, e, 0.95));   // clear of the band's face, which over the deck is the wall's own
+    for (const side of [-1, 1]) out.ribs.push(member(at(RING.rim + 4, a, side * (HALF + 6.5)), at(RING.hull - 4, a, side * (HALF + 6.5)), 6, 10, e, open ? 0.4 : 0.95));   // clear of the band's face, which over the deck is the wall's own
     out.stringers.push(member(at(RING.hull + 3, a, -HALF + 2), at(RING.hull + 3, a, HALF - 2), 6, 6, e, 0.9));
   }
   // the hub: the collar's gussets to each spoke, the radiators between the spokes
@@ -188,7 +188,7 @@ export function lights(settings, open = false) {
     });
   }
   // along each spoke's chords, and a beacon at each end
-  const every = settings.struts && !open ? 220 : 440;
+  const every = open ? Infinity : settings.struts ? 220 : 440;   // in the open world the spokes are pale and solid enough to be seen by themselves
   for (let k = 0; k < RING.spokes; k++) {
     const a = spokeAngle(k), e = round(a), h = RING.spoke / 2 + 2;
     for (let r = COLLAR.r + every; r < RING.roof - 50; r += every) {
