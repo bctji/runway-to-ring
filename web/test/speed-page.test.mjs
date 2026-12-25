@@ -151,19 +151,19 @@ async function pair(browser, query, there, all) {
     const shot = () => { window.glMeter.run(1, 0); const px = new Uint8Array(w * h * 4); o.renderer.setRenderTarget(null); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; };
     shot();
     const a = shot(), again = shot(), was = new Function('o', all)(o), b = shot();
-    let off = 0, lit = 0, most = 0, self = 0;
-    for (let i = 0; i < a.length; i++) { if (i % 4 === 3) continue; if (Math.abs(a[i] - b[i]) > 3) off++; if (a[i] !== again[i]) self++; if (a[i] > 12) lit++; most = Math.max(most, Math.abs(a[i] - b[i])); }
-    return { off: off / (w * h), self: self / (w * h), lit: lit / (w * h), most, was, time };
+    let off = 0, lit = 0, most = 0, self = 0, mean = 0;
+    for (let i = 0; i < a.length; i++) { if (i % 4 === 3) continue; if (Math.abs(a[i] - b[i]) > 3) off++; if (a[i] !== again[i]) self++; if (a[i] > 12) lit++; mean += Math.abs(a[i] - b[i]); most = Math.max(most, Math.abs(a[i] - b[i])); }
+    return { off: off / (w * h), self: self / (w * h), lit: lit / (w * h), mean: mean / (3 * w * h), most, was, time };
   }, all);
   assert.deepEqual(errors, []);
   await p.close();
   return seen;
 }
 
-test('what is left out is what cannot be seen: the sky behind the Ring\'s walls, the shock sheets square on, the vapour\'s box', { skip: why, timeout: 600000 }, async () => {
+test('what is left out, or worked out once, is the same picture: the sky behind the Ring\'s walls, the shock sheets square on, the vapour\'s box, the Milky Way\'s curve', { skip: why, timeout: 600000 }, async () => {
   const browser = await chromium.launch({ args: ARGS });
   try {
-    for (const [name, query, there, all] of [
+    for (const [name, query, there, all, hairlines = 0] of [
       // (the sky for once a sheet of magenta: a piece of black night missing would be told by nobody)
       ['on the pad, the sky over the walls\' tops, with the whole far scene drawn', 'at=775', "o.command('approach'); until('s.portRange < 5', 50); o.command('deck'); until('k.phase === 7 && s.auto === 0', 25); o.state.view = 0; Object.assign(o.ctx.input.look, { az: 0, el: -0.3, dist: 60 }); const E = o.earth, m = E.low.clone(); m.fragmentShader = 'void main() { gl_FragColor = vec4(1.0, 0.0, 1.0, 1.0); }'; const sky = new E.lowMesh.constructor(E.lowMesh.geometry, m); sky.frustumCulled = false; sky.renderOrder = 1e6; o.ctx.far.add(sky);",
         "const far = o.ctx.far, draw = o.renderer.render; let n = 0; const add = o.pipeline.render; o.pipeline.render = function (fn, ...a) { return add.call(this, () => { const c = o.ctx.camera, was = [c.near, c.far]; c.near = 1e4; c.far = 1e8; c.updateProjectionMatrix(); draw.call(o.renderer, far, c); [c.near, c.far] = was; fn(); }, ...a); }; return 'drawn';"],
@@ -171,10 +171,13 @@ test('what is left out is what cannot be seen: the sky behind the Ring\'s walls,
         "const F = o.ctx.boom.fronts, was = F.sheets.map((s) => s.g.drawRange.count).join(' '); F.cells = function (d, g) { const { rings, around } = this, x = g.index.array; let k = 0; for (let r = 0; r < rings - 1; r++) for (let j = 0; j < around - 1; j++) { const a = r * around + j, b = a + 1, c = a + around, e = c + 1; for (const v of [a, c, b, b, c, e]) x[k++] = v; } g.setDrawRange(0, k); g.index.needsUpdate = true; return k; }; return was;"],
       ['the same, with the vapour looked through in its whole box', '', "o.state.view = 0; Object.assign(o.ctx.input.look, { az: 1.2, el: 0.05, dist: 60 }); until('s.mach >= 0.97', 1); return 60;",
         "const V = o.ctx.boom.vapour, on = V.mesh.visible; V.box = function () { const p = this.mesh.geometry.attributes.position, was = this.corners; for (let i = 0; i < p.count; i++) p.setXYZ(i, -6 + 13 * Math.sign(was[3 * i]), 0.35 + 14 * Math.sign(was[3 * i + 1]), 14 * Math.sign(was[3 * i + 2])); p.needsUpdate = true; }; return on ? 'there' : 'none';"],
+      ['over the night side, with the Milky Way put through the camera\'s curve at every pixel', 'at=775', "const c = o.ctx, high = () => { const s = o.core.s, p = [s.siteE, s.siteN, s.siteU + 6371000]; return (p[0] * c.sunSite[0] + p[1] * c.sunSite[1] + p[2] * c.sunSite[2]) / Math.hypot(...p); }; for (let n = 0; high() > -0.45 && n < 400; n++) { o.core.step(400); } o.state.view = 0; Object.assign(c.input.look, { az: 2.4, el: 0, dist: 80 }); return 0;",
+        "const m = o.ctx.milky, full = m.userData.full, on = m.visible && m.material !== full; Object.defineProperty(m, 'material', { configurable: true, get: () => full, set: () => {} }); return on ? 'there' : 'none';", 0.04],   // (the edges of its dust lanes, a pixel wide, are smoothed after the curve and not before)
     ]) {
       const r = await pair(browser, query, there, all);
       assert.ok(r.lit > 0.2, `${name}: there is a picture (${r.lit.toFixed(2)})`);
-      assert.ok(r.off <= 0.0005 + r.self, `${name}: ${(100 * r.off).toFixed(3)} % of it is otherwise, by ${r.most} at the most (${(100 * r.self).toFixed(3)} % from one frame to the next); ${r.was}`);
+      assert.ok(r.mean < 0.3, `${name}: ${r.mean.toFixed(2)} of 255 apart in the mean`);
+      assert.ok(r.off <= 0.0005 + r.self + hairlines, `${name}: ${(100 * r.off).toFixed(3)} % of it is otherwise, by ${r.most} at the most (${(100 * r.self).toFixed(3)} % from one frame to the next); ${r.was}`);
       assert.ok(!/none|Infinity/.test(r.was), `${name}: there is nothing of it there (${r.was})`);
     }
   } finally { await browser.close(); }
