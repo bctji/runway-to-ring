@@ -191,3 +191,51 @@ are each flown to their 500 steps, and among hills every step of the hands is lo
 here, and from where the step leads). A bound has to come from there: looks rationed among hills as they are over open ground, by a measured bound on how
 fast hands use up the room to a wall; or a look's work spread over steps. Neither is a small change, and each wants every table flown again.
 Not measured as WebAssembly.
+
+## 9 · The stick held back off the runway (lane/held-stick, on fac051e1)
+
+**The wreck.** `FREE=1 ./attack held 340 341 1 all`: off 17C, wheels up, the stick at its stop in pitch, full power, nothing else. Met the ground 110.8 s
+after the wheels came up at 24 m/s with 25,017 kg aboard, flown by the guard. The one of all 2,160 held-key flights.
+
+**The cause** is neither the sleep nor the bound on what hands use up: near the ground and slow the guard looked at every step. It is the recovery the look
+believed in. From step 6632 (t 132.64 on the trace's clock: inverted, 107 m, 42 m/s, the nose going through -19 degrees at 55 degrees a second) the upright
+way out (way 0) no longer kept its clearance. `judgeAs`, called without `best` from `guardPilot` each step, then tried the other ways and took way 2 on one
+`lookAhead` that promised 52 to 63 m. `firm`, which counts a slow way with a twentieth more speed and a twentieth less, ran only when `best` was set: at the
+take. From step 6639 way 2 came to 18.8 m under the ground so counted. So seven states were called safe on a way that was not there to be flown; when the
+hand's next step failed even the single look, the take's own best was -29.7 m, not called hopeless (`hopeless` reads the unfirmed look), and it sank standing
+on the drive into the ground.
+
+**The mend**, in `judgeAs` alone (three lines of guard.cpp): `firm` counts every way but the first in every look. The first way (`a.way`, upright) is counted
+as it was, so a look that the first way satisfies does nothing more than before. With it the flight parts from the old one before that moment
+(another way had been believed on one look earlier too): its eighth take comes at t 131.16 at 81 m with 30.8 m promised, where the old flight was given back,
+went over once more and was taken at 132.86 with 29.7 m under. 150 s with 13 takes, least hull
+clearance 20.95 m; ten minutes with 58 takes, least 17.44 m, 7.4 t left.
+
+**The test.** `guard.the_stick_held_back_off_the_runway` flies the hand (no dice). Without the mend: "met the ground after 110.8 s with 25017 kg aboard" and
+"promised > 0 — -29.7 m".
+
+**Measured, base beside mended** (FREE=1; the other kinds BUDGET=55 from #7000, four at once, so the counts differ by load and not by the mend):
+
+| kind | base | mended |
+|---|---|---|
+| held 0..2160 whole | 1 crashed (#340); guard flew 15 / 11 / 20 / 17 % of the four quarters | 0 crashed; 15 / 11 / 20 / 17 %; #1482 (tank dry, gliding in to land) scrapes 0.17 m under without a crash, where it kept 5.92 m |
+| player | 181 flights, 0 crashed, 7 % | 182, 0, 7 % |
+| nocrew | 184, 0, 7 % | 169, 0, 7 % |
+| worst / worstgear | 2 and 2, 0, 19 % / 11 % | the same |
+| dives | 78, 0, 22 % | 73, 0, 21 % |
+| fast | 212, 0, 13 % | 191, 0, 13 % |
+| entry | 25, 4 crashed and 1 under, all with the tank dry (#7002 #7012 #7016 #7017; #7013 under), 11 % | 24, 6 crashed, all with the tank dry (#7002 #7007 #7012 #7016 #7017 #7019), 12 % |
+| takeoff | 307, 0, 17 % | 293, 0, 16 % |
+| land | 238, 0, 13 % | 215, 0, 13 % |
+| ring | 40, 0, 30 % | 39, 0, 30 % |
+| city headon | 373, 0; taken in 153; held 4 % | 320, 0; taken in 130; 4 % |
+| city hills | 16, 1 crashed (#7002, hopeless from its start at 381 m/s); held 20 % | the same |
+| city roll | 262, 0; taken in 77; 2 % | the same |
+| city slow | 74, 0; 41 % | 68, 0; 41 % |
+| city street | 323, 0; taken in 9; 1 % | 311, 0; taken in 8; 1 % |
+
+No wreck with propellant in any. Dry tanks are outside the promise, but the mend moves them: in `entry` #7007 and #7019 now wreck dry where they did not,
+#7013 no longer goes under; nobody has looked at why.
+
+**Left.** `hopeless` at the take still reads the unfirmed look (`good(now.look, ...)` in `guardPilot`): a take whose best is under the ground is not said.
+The first way is still unfirmed in an ordinary look: no flight was found where that matters. The dry-tank changes above.

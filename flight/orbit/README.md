@@ -15,7 +15,7 @@ a simulation of any real vehicle and is fit for nothing but a look.
 
 Build it (below) and open `flight/orbit/build-web/index.html`. It runs from `file://` and fetches
 nothing. It opens on a title with three ways in: **the log** (Enter: the first job at once, and once that is done the
-book of them all; "The log, and nerve", below), **free flight** (`\`: twelve places to begin: the runway, the Ring, the
+book of them all; "The log, and nerve", below), **free flight** (`\`: thirteen places to begin: the runway, the Ring, the
 mountains and the sea), or **the tour** (0: the whole loop flown by the crew and told). Space takes the controls where the craft stands:
 the line at the top left then says what to do next, a step at a time, until you are flying. Add
 `?scene=hover` to the address to begin at one of the places ("Start points", below), `?job=first-light` at a job, `?at=775` for any number of
@@ -51,7 +51,7 @@ can be run faster (`.` or TIME +), or **TO ORBIT** skips ahead. Take the control
 | 8 | | the flight director: shown while you fly, while the crew flies too, off |
 | 9 | | graphics: auto, low, medium, high, ultra (also GFX) |
 | drag, wheel | | look round the craft, zoom |
-| \\ | | THE LOG: the jobs; C there turns the page, to free flight's twelve places to begin and to the challenges; then its key, a click, or the arrows and Enter |
+| \\ | | THE LOG: the jobs; C there turns the page, to free flight's thirteen places to begin and to the challenges; then its key, a click, or the arrows and Enter |
 | [ | | the last landing or docking again, from outside (REPLAY) |
 | ] | | the view alone: every panel put away, and the gates drawn in the air (CLEAR VIEW); again, Esc or a click on the view brings them back |
 | / | | STICKS: every stick, throttle, pedal and game pad connected, moving as you move it, and what does what |
@@ -281,8 +281,9 @@ by itself; or let go, it will stop so far past. How far it takes to stop is meas
 what that line says and nothing else is down on the pad (`ring-jobs-page.test.mjs`, "by the words alone"). "Down off the pad, headline unchanged, job silent": down anywhere else the
 line is "Down, but 70 m from pad 2: = lifts off again", the pad stays marked in the sky, and the dispatcher says that it is not the pad. "Not dark": the lamps along the Ring's ways are
 out with the floods in this job, and what they lay on the land is three tenths of what it was (`ring-view.js`, chosen); the windows burn on. And in Once Round: the name card has a
-shade behind its words; a first lap is told, eighteen seconds in, that it is being kept to fly beside the next, and its ending says so; the flight director's instrument is not shown by
-hand in the Ring's air, where it has no way to show. The floor's start point has no card on the free-flight menu yet: the menu has twelve keys and twelve cards (`scenes.test.mjs`).
+shade behind its words; a first lap is told, eighteen seconds in, that it is being kept to fly beside the next, and its ending says so; and the floor's start point has its
+card on the free-flight menu, "Over the floor", the thirteenth: its key is the one left of 1, so that the twelve before it keep theirs (`scenes-cards.js`, `cardKeys`), and the
+thirteen stand seven and six, all of them seen at once in a laptop's window, 1280 by 720 and 1366 by 641 (`scenes.js`; `scenes.test.mjs`, "thirteen places on a laptop…").
 
 **Nerve about the Ring** (`core/nerve.cpp`, `lookRing`; `OC_NERVE_RING`, which a job asks for with `"nerve": "ring"`, and Once Round does). In the open Ring's band what is near is its
 floor, its rim walls with the terraces at their feet, and the yokes; up is the way to the axis; and the craft's way is its way over the floor. So it runs there as over the Earth,
@@ -1603,7 +1604,7 @@ side. In the deep it is the solitary wave of a hundred and fifty metres of water
 crest, nowhere steeper than 24°. So nothing about it hurries: over the deck's height it takes the last five seconds, and the minutes before are the line on the horizon that is a little too thick. The water it
 passes is lifted and carried on some three hundred metres, by the wave's own volume over the depth, and the other waves ride on that water, drawn together up its face and let out again down its back. The sea draws down
 sixteen metres before it, twenty-one seconds ahead, and shows the braces between the legs; **that is chosen**, for the wonder of it: a tsunami may come trough first, a solitary wave does not. Off the shore the ground
-rises: it steepens, stands 124 m high 7.7 km from the beach, breaks, and is on the island's beach 9 minutes after the platform, 25 m of white water. That run in is chosen too, after what such waves are seen to do on such a slope.
+rises: it steepens, stands 124 m high 2.7 km from the beach, breaks, and is on the island's beach 2.8 minutes after the platform, 25 m of white water. That run in is chosen too, after what such waves are seen to do on such a slope.
 Where it has been over the platform there are six legs and a bent deck, and nothing to land on.
 
 **What tells it from a horizon** (`sea-spray.js`, the veil; `sea-water.js`, `STREAKS_GLSL`; `web/test/sea-wave.test.mjs`). A smooth dark hill a hundred metres high has no scale, and from low over the sea a stranger took it for a horizon a little too high. Three things are its own. Its
@@ -1612,15 +1613,21 @@ the crest, the mist up to some sixty metres over it in its lee, the grain of bot
 from under half its height over the top and for some kilometres behind, drawn together as the water under it is; a sixth of the water there at the most. **The mist's height is chosen**; nobody has measured what the lee of such a hill carries. In the morning (`&date=2026-11-12T10:20Z`) the Sun is behind it, the
 light comes green through its top and the mist burns: that is its hour. `see-far`, `see-near`, `see-above`, `see-over`, `see-behind` and `see-deck` of `web/tools/gulf.mjs` are the places a stranger did not see it from.
 
-**The island** the wave comes to lies twenty kilometres shoreward of the platform, across the wave's way (`core/shore.cpp`, `orbit_shore.h`): seven kilometres of it dry, some six hundred metres through. From the sea:
-a shoal three hundred metres off, half a metre to three metres under the still water; a beach that rises a metre in twenty to a berm; dunes, in ridges, to twenty metres; flats; a lee shore with a harbour's basin dug
-into it; and among the dunes the knoll a lighthouse is to stand on. Either end sinks into spits and shallows. It was to be sixty kilometres off, at the mainland; it is at twenty so that it is over the horizon of
-somebody on the platform's deck, forty metres up, and of the Gulf's start point, and so that the wave is at it nine minutes after the platform and not twenty-two.
+**The island** the wave comes to lies six kilometres shoreward of the platform, across the wave's way (`core/shore.cpp`, `orbit_shore.h`): seven kilometres of it dry, some six hundred metres through. From the sea:
+a shoal three hundred metres off, half a metre to three metres under the still water; a beach that rises a metre in twenty to a berm; dunes, in ridges that wander, to twenty-four metres; flats; a lee shore with a harbour's
+basin dug into it; and among the dunes the knoll a lighthouse stands on, its top sixty metres over the sea. Either end sinks into spits and shallows. It was to be sixty kilometres off, at the mainland. It is at six because a
+low island is a line: on the core's sphere nothing of it shows from sixty kilometres to somebody forty metres up, and from twenty and from ten it was under a pixel high; from six it is sand with a lighthouse on it, seen from the platform's
+deck (past the corner of the house, which stands in the way from the deck's middle) and from the Gulf's start, and the wave is on its beach 2.8 minutes after the platform.
 
 It is ground, part of the one ground: the craft stands on the beach and lands along it (at 62 and at 75 m/s it rolls out in 550 and 760 m of sand), a craft flown level into a dune is a wreck, and the guard keeps a craft it
 watches off it. Where it stands out of the water there is no sea; where the water is over it the water counts, and what is under bears wheels as any sea's floor would, so the wave's draw-down lays the shoal bare. Its height
-is a function of the place alone, flat between the corners of a ten-metre lattice, so that what the page draws on those corners is where the ground is. The sea's own waves die toward it as waves do that feel the bottom:
+is a function of the place alone, flat between the corners of a ten-metre lattice, so that what the page draws on those corners is where the ground is: at high no further from it than three centimetres, at medium twenty, at low eighty. The
+lighthouse, the keeper's house, the three arms of the mole, the light on its end and two sheds are boxes in the ground's table, as the platform's are, and drawn round them. The sea's own waves die toward the island as waves do that feel the bottom:
 on the shoal there is 38 % of them, at the waterline a tenth, which runs some twenty metres up and down the beach; in its lee the water lies still.
+
+On the page (`web/src/shore*.js`) the sand is wet and dark where the sea's own water has just been, with a line of lace at its edge, damp below the last tide's wrack and pale above it, rippled by the sea low down and by the wind on the dunes, which
+throw their shadows and carry marram; the shallows show green through the water, and where the sea's crests pass over the shoal and come to the beach they break, and leave lace that thins behind them. The lighthouse turns its lamp once in twelve seconds, so
+an eye anywhere sees it flash every six. In the harbour six boats lie on the water the core is solid at, and on the mud if that water goes. It is made in steps while nobody waits, as the Range is.
 
 It is solid, and the guard sees it coming, for it looks where the water will be when the craft is there. Fly at it, along it or away from it, or all but hang before it with the hands off: the craft is taken over it. It stands
 before the Sun, and its shadow comes up the platform's legs first; the light comes through its top, green where it is thin.
@@ -1735,7 +1742,38 @@ What is weak. It does not plan across the two places where a path's plane is ope
 turns, between its ends), so it flies the neighbours of the classical tangent burns: 67 m/s from 450 km behind
 where the tangent pair would be about 53 (INVARIANTS R5). The price on time is a choice. The small thrusters
 cost nothing in this sketch, and the law leans on that for its trims as the approach does for its whole way.
-On the runway it does nothing yet: the crew still leaves on its one second.
+The climb itself is not steered at the Ring's plane: it goes due east whenever it leaves. The runway itself
+stands far nearer the plane than the orbit that climb reaches (ten minutes late 0.18° against 1.36°, an hour
+late 1.3° against 8.1°, two hours 4.2° against 16.2°: `the_runway_knows` prints both), so a climb steered for
+the moment would leave much less to turn, and going now would stay within reach for longer than two hours.
+
+**On the runway.** The crew leaves on its one second, twenty seconds after the start, and the Ring is where that
+flight arrives. A climb begun later is the same climb turned with the Earth, so where it would leave the craft is
+known before it is flown, and the readouts say it while the craft stands on the ground (`OC_RDV_GO_*`): how far
+ahead the Ring would be, how far out of its plane, what the rendezvous would then cost and how long it would
+take, whether that is within reach with what the climb leaves, and what would be left at the Ring. The cost is
+an estimate by the classical burns (a phasing orbit of whole turns, the plane turned in one of its two burns).
+Flown (`test_rendezvous the_runway_knows`):
+
+| late | said: the Ring ahead, planes apart | flown | said: cost, hours | the law spent, took |
+|---|---|---|---|---|
+| 60 s | 456.7 km, 0.136° | 456.6 km, 0.136° | 60 m/s, 1.6 h | 80 m/s, 1.5 h |
+| 300 s | 2,183.8 km, 0.680° | 2,183.7 km, 0.680° | 178 m/s, 3.1 h | 171 m/s, 3.9 h |
+| 900 s | 6,502.5 km, 2.039° | 6,502.4 km, 2.039° | 361 m/s, 7.6 h | 322 m/s, 8.4 h |
+
+The day, as the runway sees it. The Earth turns the runway out of the Ring's plane at 0.136° a minute, and the
+Ring runs ahead at 432 km a minute: half an hour late is 4.1° and 637 m/s, an hour 8.1° and 1,251 m/s, two
+hours 16.2° and 2,235 m/s. Going now is within reach, the flight home's propellant kept, until 123 minutes
+after the crew's moment. From then the Ring is out of reach until the Earth has brought the runway round again:
+`OC_RDV_WAIT_S`, 19.8 hours at that point. The cheapest moment of the next turn of the Earth (`OC_RDV_BEST_S`)
+is when the runway is back in the plane, a sidereal day after the crew's moment; the Ring is then a fifth of
+its orbit off (its period goes 15.2 times into the day), which is 167 m/s and 9.2 hours in orbit.
+
+What the game should offer first: **go now, with what it will cost**, for as long as that is within reach, and
+the wait only when it is not. A person on the runway came to fly; for the first two hours the Ring is theirs
+for propellant they have, and the cost is told before the brakes are let go. The wait is nineteen hours and
+more on the ground, which only a skip makes bearable, and the day's best moment still costs more than leaving
+five minutes late does.
 
 ### The flight home
 

@@ -53,7 +53,7 @@ test('the great wave, from the platform: first the sea falls silent, and nothing
   assert.ok(loud.drain > 0.8 && at(l, 60).drain < 0.01 && turns.drain < 0.15 * loud.drain && at(l, turns.T - 6).drain > 2 * turns.drain, `a hush where it turns, ${turns.T} s before: ${turns.drain.toFixed(2)}; and it comes up again`);
   assert.ok(Math.abs(top(l, 'hill').T) < 2 && db(at(l, 1).hill / at(l, 12).hill) > 25, 'and then it, out of nearly nothing in ten seconds'); assert.ok(at(l, 1).open > 0.6 && at(l, 12).open < 0.05);
   assert.ok(l.filter((q) => q.taken > 0).length === 1 && Math.abs(l.find((q) => q.taken > 0).T - 4.5) < 1, 'the platform goes once, before the crest');
-  assert.ok(at(l, -75).swash > 0.5 * at(l, 165).swash && at(l, -60).hill < 0.001, 'and by degrees the sea again');
+  assert.ok(at(l, -75).swash > 0.5 * at(l, 165).swash && at(l, -60).hill < 0.05 && at(l, -60).hill < 0.1 * top(l, 'hill').hill, `and by degrees the sea again: ${at(l, -60).hill}`);   // (by then it breaks on the island's shoal, three kilometres on, and that is heard: far off)
   assert.ok(at(l, 30).groans > 0.8 && at(l, 90).groans === 0, 'steel that has to carry itself');
 });
 
@@ -66,8 +66,8 @@ test('it is less the further to its side, and beyond its end there is none; from
 });
 
 test('it goes on over the beach, where the Gulf\'s own waves have ended; and from orbit there is no sea', { skip }, async () => {
-  // sixty metres over the still sea a kilometre and a half behind the island's beach, in its lee, from when its crest is six kilometres off, a look a second: the core has it come as a bore, slower and slower
-  const L = await gulf(), mem = newSea(), at = GULF.shoreM + 1500, [ex, ey] = alongShore(1, 0), heard = [];
+  // sixty metres over the island six hundred metres behind its beach, from when its crest is six kilometres off, a look a second: the core has it come as a bore, slower and slower
+  const L = await gulf(), mem = newSea(), at = GULF.shoreM + 600, [ex, ey] = alongShore(1, 0), heard = [];
   assert.equal(L.core.m._oc_wave(30), 1); for (let k = 0; k < 400 && L.core.sea.waveCrest < at - 6000; k++) L.core.step(250);
   for (let k = 0; k < 900 && L.core.sea.waveCrest < at + 400; k++) {
     L.core.step(50); const s = L.core.sea, h = L.core.m._oc_wave_at(at, 0, L.core.s.t);
@@ -75,7 +75,7 @@ test('it goes on over the beach, where the Gulf\'s own waves have ended; and fro
   }
   const loud = top(heard, 'hill'), from = (m) => heard.reduce((a, b) => (Math.abs(b.off - m) < Math.abs(a.off - m) ? b : a)).hill;
   assert.ok(Math.abs(loud.off) < 60 && loud.hill > 0.5 && heard.every((q) => q.swash === 0), `${loud.hill.toFixed(2)}, ${loud.off.toFixed(0)} m before its crest`);
-  assert.ok(from(5000) > 0.01 && from(5000) < 0.1 && from(1000) > 2 * from(5000) && from(1000) < 0.4, `from five kilometres ${from(5000).toFixed(3)}, from one ${from(1000).toFixed(3)}`);
+  assert.ok(from(2500) > 0.01 && from(2500) < 0.1 && from(1000) > 2 * from(2500) && from(1000) < 0.4, `from two and a half kilometres ${from(2500).toFixed(3)}, from one ${from(1000).toFixed(3)}`);   // (it breaks over the last three and a half)
   assert.ok(!hear({ over: 5e5 }).on && hear({ over: 5000 }).on);
 });
 

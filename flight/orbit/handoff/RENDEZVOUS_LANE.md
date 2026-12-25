@@ -49,6 +49,26 @@ KB: keep a copy in `FdState` as `ret` and `land` are kept, put it into the copy'
 it back after. Its phases: `OC_RDV_PH_*`. For a person the small thrusters' trims (`s.rcs` on the copy) are a cue
 of their own, or left out: the stop by the Ring and the approach take up what they would have.
 
+## The runway (part d)
+
+- A climb begun late is the crew's climb turned with the Earth: where it leaves the craft is predicted in closed
+  form (`goAt`), and holds to 0.1 km and 0.001 degrees against the flown climb. Its cost is an estimate by the
+  classical burns; the law's flights have cost within a third of it.
+- **Go now is offered first, with its cost; the wait only when going now is out of reach.** Why: README, "On the
+  runway". The readouts give both (`OC_RDV_GO_*`, `OC_RDV_WAIT_S`, `OC_RDV_BEST_*`); the crew itself is not
+  changed, and still leaves when it is asked to: a page that wants the wait holds the brakes until
+  `OC_RDV_WAIT_S` is nought.
+- The look ahead over a day is kept between readouts in a static memory keyed by time, Ring and propellant: not
+  state, a memo of a pure function.
+
 ## Where it stands, and what is next
 
-See the README's section "The rendezvous" for the numbers. Next: the runway (part d); then R5's gap.
+See the README's section "The rendezvous" for the numbers. Next, in the order of what they are worth:
+
+1. **Steer the climb at the Ring's plane** (the crew's `AZIMUTH`, in `orbit_core.cpp`, is a constant: due east).
+   Ten minutes late the runway stands 0.18 degrees from the plane and the due-east orbit 1.36 from it; an hour
+   late 1.3 against 8.1; two hours 4.2 against 16.2 (measured: `the_runway_knows`). It would stretch the two
+   hours of "go now" a good deal (not measured: there is no such climb yet). It changes the crew's climb for any
+   moment but its own, so it wants the fingerprint's care and a field in the state for the azimuth chosen.
+2. R5's gap: plans across half a turn and whole turns, solved in the Ring's plane with what is out of it apart.
+3. The search on the runway's predicted state in place of the estimate.
