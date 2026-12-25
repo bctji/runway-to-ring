@@ -19,12 +19,13 @@ import { Haze } from './fx-haze.js';
 import { Pool } from './fx-light.js';
 import {
   brakeTemp, condensed, contrail, exhaust, follow, hotLight, humidity, leeMist, plumeLamp, portsFor, RING_MIST, ringDamp, seeded, sheath, splash, stopDown, tipPull, transonic, tyreSmoke, valve, veil, wingLoad,
+  KEEP, keepMuch, mistSeen, waterLight,
 } from './fx-math.js';
 import { Mist } from './fx-mist.js';
 import { alongCraft, atCraft, floorUnder, flowPast, jetsNow } from './fx-now.js';
 import { Plumes } from './fx-plume.js';
 import { Ports } from './fx-ports.js';
-import { Puffs } from './fx-puffs.js';
+import { Puffs, setKeep } from './fx-puffs.js';
 import { Ribbons, Track } from './fx-ribbons.js';
 import { CraftDepth } from './fx-volume.js';
 
@@ -250,7 +251,8 @@ export const fx = {
     if (flash || this.flashed) { const l = craft.lamps[3]; l.colour.set(...(flash ? flash.colour : [0, 0, 0])); if (flash) { l.p.set(...flash.p); l.size = flash.size; } }
     this.flashed = Boolean(flash);
     const sunCraft = this.group.worldToLocal(new THREE.Vector3(...sunT).add(this.group.position)).normalize().toArray();
-    p.mist?.update(mist, flow, wind.v, t, eye, sunCraft, day.sun.map((v) => v * 0.31), day.sky.map((v) => v * 0.31), slab, near, { barrier: [sonic.shock, sonic.formed, sonic.on], flash });
+    const seen = mistSeen(Math.hypot(...eye));   // an eye on the wing looks along the whole of it
+    p.mist?.update({ ...mist, core: mist.core * seen, sheet: mist.sheet * seen, wake: mist.wake * seen }, flow, wind.v, t, eye, sunCraft, waterLight(day.sun.map((v) => v * 0.31)), waterLight(day.sky.map((v) => v * 0.31)), slab, near, { barrier: [sonic.shock, sonic.formed, sonic.on], flash });
 
     // the small thrusters, valve by valve; in thick air the surfaces have the work
     const free = s.qbar < 900 && s.onGround < 0.5 && !(core.dock && core.dock.docked > 0.5) && s.crashed < 0.5, c = core.craft;
@@ -312,7 +314,7 @@ export const fx = {
 
   // What is left in the sky: the trail in cold air, the wing's vortices streaming on, the tips' threads, an entry's fire.
   strands(ctx, { t, air, moist, wind, gas, mist, glow, day, inRing, lived, sonic }) {
-    const s = ctx.core.s, P = ctx.P, axes = ctx.axes, R = this.parts.ribbons, white = [0, 1, 2].map((k) => 0.27 * day.sun[k] + 0.32 * day.sky[k]);
+    const s = ctx.core.s, P = ctx.P, axes = ctx.axes, R = this.parts.ribbons, white = waterLight([0, 1, 2].map((k) => 0.27 * day.sun[k] + 0.32 * day.sky[k]));
     const cold = inRing ? { forms: 0, lasts: 0 } : contrail(air.T, air.p, moist.damp), pull = s.onGround > 0.5 ? 0 : Math.min(0.8, tipPull(inRing ? wingLoad(s.alpha, wind.q, s.mass) : s.g, s.mass, wind.rho, wind.v, wind.p) * sonic.grown), thread = veil(condensed(moist.T, wind.p, moist.damp, 1 - pull)) * (inRing ? RING_MIST : 1);
     const flow = flowPast(s.alpha, s.beta), away = add(add(scale(axes.fwd, flow[0]), scale(axes.down, -flow[1])), scale(axes.right, flow[2]));
     // the air they lie in keeps still with the Earth, or turns with the Ring
@@ -354,6 +356,7 @@ export const fx = {
     const sunT = three(ctx.sunSite), was = lt.compress;
     lt.compress = [...pose.compress];
     if (!floor) {
+      setKeep(null);
       craft.contact.visible = false;
       p.pool.update(null, null, [], RUNWAY);
       const open = this.lightFor(ctx, [0, 1, 0], -1e6, day), ring = this.crash && s.ringRange < 12000;
@@ -438,6 +441,8 @@ export const fx = {
     const plane = foot.dot(U), shines = [], shine = (c, size, colour) => { v.set(...c).applyQuaternion(q).add(at); shines.push({ p: v.toArray(), size, colour }); };
     if (this.crash) { const l = this.crash.lamp(); if (l) shine(l.p, 4, l.colour); }
     else if (jets.length && floor.height < 60) for (const k of [2.5, 9]) shine([0, 1, 2].map((n) => (jets[0].p[n] + jets[1].p[n]) / 2 + jets[0].d[n] * k), 1.5 + lamp.size, PLUME_LIGHT.map((x) => x * lamp.power * flicker * (k < 5 ? 0.9 : 0.6)));
+    // and the craft is kept in sight through what its own jets blow up as it sets down (fx-math.js, KEEP)
+    setKeep({ at: at.toArray(), along: new THREE.Vector3(KEEP.along, 0, 0).applyQuaternion(q).toArray(), much: this.crash ? 0 : keepMuch(floor.height, Math.max(0, ...jets.map((j) => -turned(j.d)[1]))) });
     p.smoke.update(t, { ...this.lightFor(ctx, onDeck ? [0, 1, 0] : up, onDeck ? -1e6 : plane, day), lamps: shines });
     p.spray.update(t, { ...this.lightFor(ctx, up, plane, day), lamps: shines });
     if (p.smoke.mesh.visible) { const c = three(ctx.cam); p.smoke.mesh.position.set(...p.smoke.anchor.map((x, k) => x - c[k])); }

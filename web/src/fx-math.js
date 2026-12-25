@@ -155,6 +155,25 @@ export function condensed(T, p, damp, ratio) {
 
 // What a mist of that much water hides, for each metre looked through: three halves of its water over its drops'
 // radius (large drops against light's wavelength). The drops are chosen at 0.8 of a micrometre, young and small.
+// The light that water in the air gives back, from the light that falls on it: drops scatter every colour alike, so a thread off a wing tip and the cloud
+// over a wing are white, as bright as the light's strongest colour, and keep only a share of its warmth (WARM, chosen by eye: a low Sun still shows in
+// them). Lit by the scene's warm Sun as paint is, they were tan over the sea and brown over a town at dawn, like dust.
+export const WARM = 0.3;
+export const waterLight = (light) => { const most = Math.max(...light); return light.map((x) => most * (1 - WARM) + x * WARM); };
+
+// The craft kept in sight through the dust and the spray its own jets blow up as it sets down (fx-puffs.js): about three places along the hull, a puff
+// within `clear` m of the line from the eye to one of them and nearer than it is thinned to `veil` of itself, and from `all` m off that line not at all;
+// `behind`: m about the hull's own distance over which that comes on. How much of it there is, by how low the craft stands on its jets: all of it from
+// `low` m over the floor, none from `high`, and none on the wings (down: how far the jets point at the floor, 0 to 1). Chosen by eye, on the pad at high: the
+// wheels and the pad's ring are seen through the mist at the touch, and the mist still lies on the deck all round.
+export const KEEP = { clear: 5, all: 13, behind: 5, veil: 0.2, along: 9, low: 8, high: 16 };
+export const keepMuch = (height, down) => (height === null || height === undefined ? 0 : smooth(KEEP.high, KEEP.low, height) * smooth(0.5, 0.9, down));
+
+// How much of the mist over the wing an eye sees that rides on the craft itself (the replay's camera on the wing, the seat): a fifth of it from within
+// 5 m of the craft's middle, all of it from 25 m. Looked along from the wing it was the whole depth of the cloud at once, a grey smear over the wing
+// like mud; from the chase plane, 60 m off, it is as it was.
+export const mistSeen = (far) => 0.2 + 0.8 * smooth(5, 25, far);
+
 export const DROP = 0.8e-6;
 export const veil = (water) => (1.5 * water) / (1000 * DROP);
 

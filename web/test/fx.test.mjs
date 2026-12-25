@@ -9,6 +9,7 @@ import { BELL, thrusters } from '../src/craft-shape.js';
 import {
   CHAMBER, CP, DROP, EXIT_MACH, GAMMA, LATENT, R_AIR, R_VAPOUR, SIGMA, TURN_MOST, areaAt, brakeTemp, bulk, burstAt, condensed, contrail, exhaust, follow, hotLight, humidity, leeMist,
   machAt, plumeBox, plumeLamp, portsFor, rim, ringDamp, saturation, seeded, sheath, splash, stopDown, suction, tipPull, transonic, tyreSmoke, valve, veil, wingLoad,
+  KEEP, WARM, keepMuch, mistSeen, waterLight,
 } from '../src/fx-math.js';
 import { flowPast, floorUnder, jetsNow } from '../src/fx-now.js';
 
@@ -278,4 +279,37 @@ test('no shader of the craft\'s or its effects\' leans on what GLSL leaves undef
   assert.ok(files.length >= 20, `${files.length} files`);
   for (const f of files) assert.deepEqual(undefinedGlsl(readFileSync(new URL(f, src), 'utf8')), [], f);
   assert.deepEqual(undefinedGlsl('smoothstep(1.0, 0.5, x) + pow(a - b, 2.0) + pow(max(0.0, a - b), 2.0) + smoothstep(0.5, 1.0, x)'), ['smoothstep(1.0, 0.5,', 'pow(a - b, 2.0)'], 'the scan sees both, and lets the sound ones by');
+});
+
+test('water in the air is white in any light: as bright as the light\'s strongest colour, with a share of its warmth and no more', () => {
+  const sat = (c) => (Math.max(...c) - Math.min(...c)) / Math.max(...c);
+  // a low Sun, as the scene has it at dawn, and the tan it made of a wing's thread over the sea
+  for (const light of [[1.5, 0.6, 0.3], [0.97, 0.82, 0.70], [0.2, 0.3, 0.5]]) {
+    const w = waterLight(light);
+    assert.ok(Math.abs(Math.max(...w) - Math.max(...light)) < 1e-12, 'no brighter than the light');
+    assert.ok(Math.abs(sat(w) - WARM * sat(light)) < 1e-9 && sat(w) < 0.25, `${w}`);
+    assert.deepEqual(w.map((_, i) => i).sort((a, b) => w[a] - w[b]), light.map((_, i) => i).sort((a, b) => light[a] - light[b]), 'what warmth is left is the light\'s own');
+  }
+  assert.ok(waterLight([0.8, 0.8, 0.8]).every((x) => Math.abs(x - 0.8) < 1e-12), 'white light: as it was');
+  assert.deepEqual(waterLight([0, 0, 0]), [0, 0, 0]);
+});
+
+test('the craft is kept in sight through what its jets blow up only as it sets down on them: low, and the jets at the floor', () => {
+  assert.equal(keepMuch(2.8, 1), 1, 'setting down, 2.8 m up');
+  assert.equal(keepMuch(KEEP.low, 1), 1);
+  assert.equal(keepMuch(KEEP.high, 1), 0);
+  assert.equal(keepMuch(40, 1), 0, 'standing on its jets high over the pad: the mist is far under it');
+  assert.equal(keepMuch(2, 0.2), 0, 'rolling on the runway, the jets aft: the wash behind is as it was');
+  assert.equal(keepMuch(null, 1), 0, 'no floor near');
+  let was = 0;
+  for (let h = KEEP.high; h >= KEEP.low; h -= 0.5) { const k = keepMuch(h, 1); assert.ok(k >= was && k - was < 0.2, `${h} m`); was = k; }
+  assert.ok(KEEP.veil > 0.1 && KEEP.veil < 0.4 && KEEP.clear < KEEP.all, 'thinned to a veil, not taken away; and all of it a little way off the hull');
+});
+
+test('the mist over the wing is whole from a chase plane and a veil to an eye that rides on the wing', () => {
+  assert.equal(mistSeen(60), 1);
+  assert.equal(mistSeen(25), 1);
+  assert.ok(Math.abs(mistSeen(3) - 0.2) < 1e-12 && Math.abs(mistSeen(0) - 0.2) < 1e-12);
+  let was = 0.2;
+  for (let d = 0; d <= 30; d += 1) { const k = mistSeen(d); assert.ok(k >= was && k - was < 0.12, `${d} m`); was = k; }
 });
