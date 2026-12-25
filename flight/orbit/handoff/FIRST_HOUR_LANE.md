@@ -39,3 +39,18 @@ each with a test where a test can hold it and a still before and after where it 
 
 A page whose clock is the script's (as `game-page.test.mjs` has it), a "before" page built from the base beside the lane's, and the job's own
 made-up pilot (`test/player.mjs`) putting its hands on the page ten times a second. The same script on both pages gives the same moment.
+
+## On a phone (iPhone 13's shape, upright and on its side, the tier it picks)
+
+Played by `tools/play.mjs` with two touches. Mended: the gear's hint goes by the lever; the readouts step back while the dispatcher's words stand
+where they do; the box of nerve stays on the screen and, upright, stands over the craft's nose; the job's name stands over the craft's head and not on
+it; the title goes at once when a menu comes over it. Only the first has a test: the rest are places on a small screen, held by looking.
+
+- **Why the first job loses its points at the take-off on a phone, by no fault of the player:** on the phone's own law (let go, and it holds) the
+  guard takes every take-off by thumbs at 5 to 9 m as a landing, and a straight run in to the towers at 73 to 130 m is lifted over the town from
+  700 m out, so the job does not end there. Both went to the guard's lane on 2026-12-25; until it has mended them this stands.
+- Left for their lanes: the autoland's panel on a phone on its side runs labels into numbers in its foot row, and REPLAY lies over the card's CAME
+  line; the MORE panels' last row is cut upright, and LESS lies over the stick on its side.
+- The name card cannot be photographed by `play.mjs`: its clock is taken after the page is up, and the card's four seconds are over by then. The
+  lane's own script, whose clock is the page's from the first frame, shows it.
+

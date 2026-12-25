@@ -41,6 +41,7 @@ const CSS = `
 const LITTLE = 150;                 // points
 const COMES = 0.3, GOES = 1.1, NEARER = 0.24, LOWER = 0.35, WIDER = 8;   // the eye while it runs: s to come in and to go back; how much nearer and lower, shares; and degrees of lens
 const OFF = 46, WIDE = 9.6;   // CSS px between the wing's tip and the numbers; m from the craft's middle to that tip
+const OVER = 150;              // px over the craft's middle, where a narrow screen has no room beside it; and no nearer the top than that
 const UNDER = 66;             // px: and so much lower while the guard has the craft
 const SMALL = 30, CORNER = 210;   // px: a craft whose wing is shorter than this on the screen is seen from far off, and the numbers stand in the picture's corner, so far over its foot, not in the sky beside a speck
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -165,8 +166,9 @@ export const game = {
     const x = ((v.x + 1) / 2) * w, y = ((1 - v.y) / 2) * h, tip = (WIDE / far) * (h / 2) / Math.tan((camera.fov * Math.PI) / 360), box = this.box.offsetWidth || 230;
     const inside = ctx.VIEWS[ctx.state.view] === 'cockpit', { classList: on } = document.body, side = !this.keys || on.contains('clear') || on.contains('alone') ? 16 : 236;   // the buttons' panels stand at the right, where there is a mouse for them: a phone has none there, and the box hung half off its left edge
     const off = Math.max(tip, 84) + OFF, right = Math.min(x + off, w - side - box), left = x - off - box;
+    const tight = !this.keys && right < x + off - OFF && !(left > 12);   // a phone held upright: no room beside the wing on either side, so over the nose, and under the numbers that stand at the top there
     const afar = tip < SMALL && this.keys && !inside;   // seen from the ground, or from the Ring
-    const want = inside ? [w * 0.62, h * 0.3] : afar ? [w - side - box, h - CORNER] : [right < x + off - OFF && left > 12 ? left : right, Math.min(h - 210, Math.max(70, y - 62)) + (ctx.core.guard && ctx.core.guard.flying > 0.5 ? UNDER : 0)];
+    const want = inside ? [w * 0.62, h * 0.3] : afar ? [w - side - box, h - CORNER] : [right < x + off - OFF && left > 12 ? left : right, Math.min(h - 210, Math.max(tight ? OVER : 70, y - (tight ? OVER : 62))) + (ctx.core.guard && ctx.core.guard.flying > 0.5 ? UNDER : 0)];
     const size = [box, this.box.offsetHeight || 74], marks = [...markBoxes(), ...this.said()], room = [70, h - 110], to = clearOf(want, size, marks, room);
     const k = this.at ? 1 - Math.exp(-Math.min(0.1, ctx.dt) / 0.09) : 1;
     this.at = clearOf(this.at && !ctx.state.cut ? this.at.map((p, i) => p + (to[i] - p) * k) : to, size, marks, room);   // and on its way there it goes round a mark, not through it
