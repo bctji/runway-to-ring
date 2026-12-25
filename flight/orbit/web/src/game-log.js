@@ -287,7 +287,7 @@ export const log = {
     if (!this.result && (now === JOB.done || now === JOB.lost)) {
       const better = now === JOB.done ? keepDone(this.done, this.job.id, { mark: Math.round(j.mark), t: j.t, nerve: j.banked }, () => window.localStorage) : null;
       const stands = this.job.asks.map((_, i) => ({ stands: Math.round(this.rows[`stands${i}`]), got: this.rows[`got${i}`] }));
-      this.result = { j: { ...j }, better, stands, ret: { ...ctx.core.ret } };
+      this.result = { j: { ...j }, better, stands, ret: { ...ctx.core.ret }, aboard: ctx.core.rig ? ctx.core.rig.aboard : 0 };
       if (this.ghost && better && (better.t || !this.ghost.best)) keepGhost(() => window.localStorage, this.job.id, this.ghost.lap);   // the lap to beat next time
       if (better && ctx.sound && ctx.sound.cue) ctx.sound.cue('chime');
     }
@@ -399,7 +399,7 @@ export const log = {
       ...(lost ? [] : [el('span', {}, 'Time', el('b', { textContent: time(j.t) }), better && better.t && !better.first ? el('u', { textContent: 'your best' }) : best ? `best ${time(best.t)}` : '')]))] : [];
     const marks = el('div', { className: 'marks' }, ...[1, 2, 3].map((k) => el('i', { className: !lost && mark >= k ? 'on' : '' })));
     marks.setAttribute('role', 'img');
-    const last = Radio.last(job, RADIO, { done: !lost, mark, why: Math.round(j.why) });
+    const last = Radio.last(job, RADIO, { done: !lost, mark, why: Math.round(j.why), aboard: this.result.aboard });
     marks.setAttribute('aria-label', lost ? 'not done' : MARKS[mark]);
     this.ending.replaceChildren(el('div', { className: 'in' }, el('small', { className: 'name', textContent: `No. ${numberOf(job)} · ${job.name}` }), el('h2', { textContent: saidOf(job, j) }), ...(last ? [el('p', { className: 'last' }, el('b', { textContent: 'RING' }), last)] : []), marks, el('ul', {}, ...rows.map(li)), ...nerve,
       el('div', { className: 'keys' }, way('reset', 'Again', 'Enter'), way('scenes', 'The log', '\\'), way('job-on', 'Fly on', 'Esc'))));

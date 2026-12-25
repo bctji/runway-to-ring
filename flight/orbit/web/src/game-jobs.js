@@ -60,7 +60,7 @@ export function rowOf(q, where) {
   return [Object.keys(ASKS).indexOf(q.ask) + 1, WAYS.indexOf(way[0]), typeof q.must === 'number' ? q.must : q.until ?? q.once ?? 0, ...numbers, ...Array(6 - numbers.length).fill(0)];
 }
 
-const KNOWN = new Set(['id', 'no', 'name', 'where', 'minutes', 'scene', 'ready', 'art', 'text', 'keys', 'touch', 'asks', 'count', 'left', 'after', 'done', 'gone', 'wave', 'people', 'eye', 'ghost', 'dark', 'stones', 'view', 'nerve']);
+const KNOWN = new Set(['id', 'no', 'name', 'where', 'minutes', 'scene', 'ready', 'art', 'text', 'keys', 'touch', 'asks', 'count', 'left', 'after', 'done', 'gone', 'goneWith', 'wave', 'people', 'eye', 'ghost', 'dark', 'stones', 'view', 'nerve']);
 export function readLog(log) {
   const seen = new Set();
   return log.jobs.map((job) => {
@@ -79,6 +79,7 @@ export function readLog(log) {
     if (!(job.done && job.done.length === 3)) throw new Error(`jobs.json, ${where}: three last words, one for each mark`);
     if (job.count && job.count.length !== rows.filter((r) => r[1] === 0).length) throw new Error(`jobs.json, ${where}: ${job.count.length} words for the things to do, and not one for each`);
     if (job.left && !job.wave && !job.asks.some((q) => q.ask === 'time')) throw new Error(`jobs.json, ${where}: words for the time left, and no time to be left`);
+    if (job.goneWith !== undefined && !(job.gone && typeof job.goneWith === 'string' && job.goneWith.includes('%') && job.asks.some((q) => q.ask === 'aboard'))) throw new Error(`jobs.json, ${where}: goneWith: the last words of a job lost with some aboard, % being how many, beside those for none (gone)`);
     if (job.wave !== undefined && !(job.scene === 'gulf' && job.wave >= 30 && job.wave <= 3600)) throw new Error(`jobs.json, ${where}: the great wave is the Gulf's, and takes from 30 s to an hour`);
     if (job.stones !== undefined) {
       const k = job.stones;
