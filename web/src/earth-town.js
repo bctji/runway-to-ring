@@ -158,7 +158,10 @@ const TOWER_FRAGMENT = (count, fine) => /* glsl */ `
       vec3 mirror = mix(street, above, open_way) * mix(vec3(1.0), tint, 0.8);
       mirror += sun * shade * 40.0 * pow(max(dot(r, uSun), 0.0), 900.0);
       float late = uDark, hash = chance(floor(cell) + seed * 91.0), level_ = chance(vec2(floor(cell.y), seed * 57.0));
-      float lamp = step(0.62 - 0.32 * level_ - 0.12 * late, hash);
+      // a window narrower than a pixel is not lit or dark by chance, or a far tower is salt and pepper: it has the share of its floor's that are
+      // lit, and a floor lower than a pixel the share of the wall's
+      float dim = 0.62 - 0.32 * level_ - 0.12 * late, small = max(w.x, w.y);
+      float lamp = mix(step(dim, hash), mix(1.0 - dim, 0.54 + 0.12 * late, smoothstep(0.3, 0.9, w.y)), smoothstep(0.3, 0.9, small));
       vec3 inside, lit;
       ${fine ? `if (max(w.x, w.y) < 0.35) inside = room(fract(cell), vec3(vFace.x != 0.0 ? dl.y * vFace.x : -dl.x * vFace.y, dl.z, -dot(d, n)), vec3(big, 6.5), floor(cell), lamp, sky * 0.35 * over, lit);
       else ` : ''}{ inside = vec3(0.16, 0.15, 0.14) * sky * 0.12; lit = lamp * mix(vec3(1.0, 0.78, 0.52), vec3(0.88, 0.95, 1.0), step(0.6, fract(seed * 13.0))) * 0.42; }

@@ -1,0 +1,99 @@
+// Dallas from the first job's way to it, in the built page: its towers are walls and not salt and pepper from 4 km (a window
+// narrower than a pixel has its floor's share of light, not a lamp by chance), and the houses that stand under the eye at 5 km
+// stand under it at 3 (earth-standing.test.mjs has the layout; here it is what is drawn). Build first. Skipped without a built
+// page or without Playwright and its Chromium. ORBIT_PAGE=<index.html> measures another page. MIT.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { INIT } from '../tools/look.mjs';
+
+const require = createRequire(import.meta.url);
+const page = process.env.ORBIT_PAGE ? pathToFileURL(process.env.ORBIT_PAGE) : new URL('../../build-web/index.html', import.meta.url);
+let chromium = null;
+try { ({ chromium } = require('playwright')); } catch { /* not installed here */ }
+const why = !existsSync(fileURLToPath(page)) ? 'no built page: run tools/build.mjs' : !chromium ? 'Playwright is not installed' : false;
+const ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+const W = 640, H = 360, DAWN = '2026-11-13T13:05Z';
+
+// km short of Dallas on the line from the runway (125 degrees), m up
+function short(km, alt) {
+  const K = 111195, c = Math.cos(32.85 * Math.PI / 180), dx = 21160 - 0.8171 * km * 1000, dy = -14922 + 0.5765 * km * 1000;
+  return [32.91569901 + dy / K, -97.02600098 + dx / (K * c), alt, 125.19, 0];
+}
+async function open(browser, q, place, look) {
+  const p = await browser.newPage({ viewport: { width: W, height: H } }), errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  await p.goto(`${page.href}?q=${q}&res=fixed&date=${DAWN}&at=1`, { timeout: 240000 });
+  await p.waitForFunction(() => window.orbitSketch, null, { timeout: 240000 });
+  await p.evaluate(`(${INIT})(${JSON.stringify({ place, look })})`);
+  return { p, errors };
+}
+const frames = (p, n) => p.evaluate((k) => new Promise((done) => { let left = k; const tick = () => (--left > 0 ? requestAnimationFrame(tick) : done()); requestAnimationFrame(tick); }), n);
+// the picture as the screen has it: [r, g, b, a] a pixel, rows from the top
+async function picture(p) {
+  const png = (await p.screenshot({ timeout: 120000 })).toString('base64');
+  return p.evaluate(async ([b64, w, h]) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${b64}`;
+    await img.decode();
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const g = c.getContext('2d');
+    g.drawImage(img, 0, 0, w, h);
+    return Array.from(g.getImageData(0, 0, w, h).data);
+  }, [png, W, H]);
+}
+// the pixels a thing covers: where the picture with it differs from the picture without
+async function covered(p, hide) {
+  await frames(p, 3);
+  const withIt = await picture(p);
+  await p.evaluate(`(() => { const o = window.orbitSketch; ${hide}; })()`);
+  await frames(p, 3);
+  const without = await picture(p), on = new Uint8Array(W * H), lum = new Float32Array(W * H);
+  for (let i = 0; i < W * H; i++) {
+    lum[i] = 0.299 * withIt[4 * i] + 0.587 * withIt[4 * i + 1] + 0.114 * withIt[4 * i + 2];
+    on[i] = Math.abs(withIt[4 * i] - without[4 * i]) + Math.abs(withIt[4 * i + 1] - without[4 * i + 1]) + Math.abs(withIt[4 * i + 2] - without[4 * i + 2]) > 24 ? 1 : 0;
+  }
+  return { on, lum, count: on.reduce((a, b) => a + b, 0) };
+}
+
+test('from 4 km Dallas is towers with walls, not salt and pepper', { skip: why, timeout: 900000 }, async () => {
+  const browser = await chromium.launch({ args: ARGS });
+  try {
+    for (const q of ['medium', 'low']) {
+      const { p, errors } = await open(browser, q, short(4, 150), [0.5, 0.05, 60]);
+      const { on, lum, count } = await covered(p, "o.earth.night.near.traverse((m) => { if (/^towers /.test(m.name)) m.visible = false; })");
+      assert.ok(count > 500, `${q}: the towers cover ${count} pixels`);
+      // how much a pixel of a tower differs from the next one along and the next one down, over what they have between them
+      let rough = 0, pairs = 0, sum = 0;
+      for (let y = 0; y < H - 1; y++) for (let x = 0; x < W - 1; x++) {
+        const i = y * W + x;
+        if (!on[i]) continue;
+        sum += lum[i];
+        if (on[i + 1]) { rough += Math.abs(lum[i] - lum[i + 1]); pairs++; }
+        if (on[i + W]) { rough += Math.abs(lum[i] - lum[i + W]); pairs++; }
+      }
+      const grain = rough / pairs / (sum / count);
+      console.log(`# ${q}: the towers cover ${count} pixels, a pixel differs from its neighbour by ${grain.toFixed(3)} of their mean`);
+      assert.ok(grain < 0.09, `${q}: a tower's pixel differs from its neighbour by ${grain.toFixed(3)} of the mean`);
+      assert.deepEqual(errors, [], q);
+      await p.close();
+    }
+  } finally { await browser.close(); }
+});
+
+test('the houses under the eye 5 km short of Dallas are under it at 3 km, at 2 km and past the town', { skip: why, timeout: 900000 }, async () => {
+  const browser = await chromium.launch({ args: ARGS });
+  try {
+    for (const km of [5, 3, 2, -2.5]) {
+      const { p } = await open(browser, 'medium', short(km, 150), [0, 0.3, 60]);
+      await frames(p, 8);
+      const { count } = await covered(p, "for (const m of o.earth.standing.group.children) if (m.name === 'homes' || m.name === 'trees') m.geometry.instanceCount = 0");
+      console.log(`# ${km} km short of Dallas: houses and trees cover ${count} pixels of ${W * H}`);
+      assert.ok(count > 0.03 * W * H, `${km} km short of Dallas houses and trees cover ${count} pixels`);
+      await p.close();
+    }
+  } finally { await browser.close(); }
+});
