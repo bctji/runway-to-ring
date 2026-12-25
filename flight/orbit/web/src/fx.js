@@ -133,7 +133,7 @@ export const fx = {
     const P = ctx.P, axes = ctx.axes, deck = core.deck, ringAir = core.ringAir, tv = core.tv, ret = core.ret;
 
     // where the craft is and what is round it
-    const floor = floorUnder({ s, P, up: ctx.up, deck, ringAir }), onDeck = floor?.kind === 'deck', air = this.airAt(s.alt);
+    const floor = floorUnder({ s, P, up: ctx.up, deck, ringAir, sea: core.sea }), onDeck = floor?.kind === 'deck', air = this.airAt(s.alt);
     const inRing = onDeck && ringAir && ringAir.open > 0.5, pressure = inRing ? Math.max(ringAir.nozzlePressure, air.p) : air.p;
     const dense = inRing ? ringAir.nozzleSigma : air.rho / 1.225, damp = inRing ? 0.5 : humidity(s.alt);
     const sunSite = ctx.sunSite, lit = inSight(add(P, scale(sunSite, 2e7)), P, 0);

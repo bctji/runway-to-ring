@@ -47,6 +47,8 @@ struct Told {
 };
 const Told TOLD;
 const double STRUCK = -4.5;        // s after which its crest is there, so before it: the water is at the landing deck
+const double SETS_OUT = 0.6, AT_REST = 0.4, IDLES = 0.12;   // s from its standing still to their first step; m/s; and of the drive: more than this blows them off the deck
+const double ROUND = 9;            // m more, to come at the ladder on its far side: round the nose
 const double GIVES = 3.6;          // m: the craft's middle over its wheels' foot and the give in its legs: no lower than this over the deck's top it is still on it
 
 }   // namespace
@@ -70,9 +72,58 @@ bool rigDeck(V3 place, double t) {
     return std::fabs(along - OC_RIG_DECK_ALONG_M) <= OC_RIG_DECK_SIDE_M / 2 && std::fabs(aside) <= OC_RIG_DECK_SIDE_M / 2;
 }
 
+// How far they have to run: from the door to the ladder's foot, and round the nose where the craft stands between.
+static double wayThere(const State& s, V3 place, double t) {
+    const auto by = [&](V3 body, double* along, double* aside) { const V3 p = earthFixed(s.r + rot(s.q, body), t); seaAlong(p, along, aside); };
+    double a, b, x, y, mx, my;
+    by({OC_RIG_LADDER_AHEAD_M, -OC_RIG_LADDER_LEFT_M, GEAR[0].z}, &a, &b);
+    seaAlong(place, &x, &y);
+    by({1, 0, 0}, &mx, &my);
+    const auto side = [&](double u, double v) { return (mx - x) * (v - y) - (my - y) * (u - x); };   // of the line the craft lies along
+    const bool behind = side(a, b) * side(OC_RIG_DOOR_ALONG_M, OC_RIG_DOOR_ASIDE_M) < 0;
+    return std::hypot(a - OC_RIG_DOOR_ALONG_M, b - OC_RIG_DOOR_ASIDE_M) + (behind ? ROUND : 0);
+}
+
+void rigAfterStep(State& s) {
+    RigState& k = s.rig;
+    const double t = timeOf(s), eta = s.sea.wave ? s.sea.waveAt - t : 1e9;
+    const int left = OC_RIG_CREW - k.aboard - k.boat - k.home;
+    if (s.crashed) return;
+    if (!s.onGround && !s.deck.onDeck && k.since == 0 && !(left > 0 && eta < OC_RIG_BOAT_S)) return;   // in the air: all of nearly every flight
+    const V3 place = earthFixed(s.r, t);
+    const bool there = seaThere(place) && rigDeck(place, t);
+    const bool firm = s.onGround ? norm(s.v - cross(V3{0, 0, WE}, s.r)) < AT_REST : s.deck.onDeck && s.deck.still;
+    if (left > 0 && eta < (there && firm && s.onGround ? OC_RIG_LAST_S : OC_RIG_BOAT_S)) { k.boat += left; k.went = t; k.since = k.next = 0; return; }
+    if (!firm || s.thr > IDLES) { k.since = k.next = 0; return; }
+    if (there && s.onGround ? left <= 0 : k.aboard <= 0) { k.since = k.next = 0; return; }
+    if (k.since == 0) {
+        k.since = t;
+        k.next = t + SETS_OUT + (there ? wayThere(s, place, t) / OC_RIG_RUN_MPS : 0) + OC_RIG_CLIMB_S;
+    }
+    if (t < k.next) return;
+    k.next += OC_RIG_CLIMB_S;
+    k.aboard += there ? 1 : -1;
+    if (!there) ++k.home;
+}
+
+void rigHash(const State& s, unsigned& h) {
+    const RigState& k = s.rig;
+    if (!k.aboard && !k.boat && !k.home && k.since == 0) return;
+    const double v[] = {(double)k.aboard, (double)k.boat, (double)k.home, k.since, k.next, k.went};
+    hashDoubles(h, v, sizeof v / sizeof v[0]);
+}
+
 void rigWriteOut(const State& s) {
     std::memset(out, 0, sizeof out);
     const double t = timeOf(s);
+    out[OC_RIG_ABOARD] = s.rig.aboard;
+    // a wreck is stepped no further, and the nine do not wait for that
+    const int stay = OC_RIG_CREW - s.rig.aboard - s.rig.boat - s.rig.home;
+    const bool leaves = s.crashed && s.sea.wave && stay > 0 && s.sea.waveAt - t < OC_RIG_BOAT_S;
+    out[OC_RIG_BOAT] = s.rig.boat + (leaves ? stay : 0);
+    out[OC_RIG_WENT] = out[OC_RIG_BOAT] > 0 ? t - (leaves ? s.sea.waveAt - OC_RIG_BOAT_S : s.rig.went) + OC_DT : 0;
+    out[OC_RIG_HOME] = s.rig.home;
+    out[OC_RIG_COMING] = s.rig.since > 0 && s.rig.aboard + s.rig.boat + s.rig.home < OC_RIG_CREW ? t - s.rig.since + OC_DT : 0;
     const V3 place = earthFixed(s.r, t);
     if (!seaThere(place)) return;
     seaAlong(place, &out[OC_RIG_ALONG], &out[OC_RIG_ASIDE]);
