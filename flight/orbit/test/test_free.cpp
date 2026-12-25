@@ -741,7 +741,9 @@ void notSetDownSpinning() {
     int down = 0, crashed = 0;
     double spun = 0;
     for (int i = 0; i < 120; ++i) {
-        at(d(45, 110), 0.6, d(15, 26));
+        // (drawn one at a time: the order of two draws among one call's arguments is the compiler's own, and the two builds flew different tries)
+        const double height = d(15, 26), speed = d(45, 110);
+        at(speed, 0.6, height);
         oc::g.gear = 1;
         oc::g.prop = d(12000, 30000);
         oc_controls(0, 0, 0, 0.6, 0, 0, 0, 1, 0);
