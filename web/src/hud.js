@@ -60,8 +60,10 @@ export function coach(s, hands, touch = false) {
   }
   if (!(s.alt < 3000)) return '';
   const away = climbsAway(s, hands);
-  if (s.gear > 0.5 && away) return touch ? 'GEAR: gear up' : 'G: gear up';
-  if (s.gear < 0.5 && s.vs < -1 && s.alt < 700 && s.tas < 160) return touch ? 'GEAR: gear down' : 'G: gear down';
+  // (the lever, not the wheels alone: they take some seconds to follow it, and whoever was told "gear up" while they were on their way up pressed, and
+  // put them down again; the first job begins with the lever up, and its wheels go up by themselves as they leave the runway)
+  if (s.gear > 0.5 && away && hands.gear !== false) return touch ? 'GEAR: gear up' : 'G: gear up';
+  if (s.gear < 0.5 && s.vs < -1 && s.alt < 700 && s.tas < 160 && hands.gear !== true) return touch ? 'GEAR: gear down' : 'G: gear down';
   // on the way down to 17C by hand: who does only this lands (found by flying it so, keys alone)
   if (s.gear > 0.5 && s.tas < 160) {
     if (s.alt < FLARE_M && power < 0.4 && s.tas > 40) return touch ? 'the stick back, a little: let it settle' : 'S, a little: the nose up, and let it settle';
