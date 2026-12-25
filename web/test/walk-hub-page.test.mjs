@@ -132,8 +132,9 @@ test('the ride down is a picture: out through the car\'s door, down through its 
         const x = cv.getContext('2d'); o.ctx.walk.frame(0); x.drawImage(o.renderer.domElement, 0, 0, 32, 18);
         const d = x.getImageData(11, 5, 10, 8).data, n = d.length / 4;
         let sum = 0, sq = 0;
-        for (let i = 0; i < d.length; i += 4) { const l = (d[i] + d[i + 1] + d[i + 2]) / 3; sum += l; sq += l * l; }
-        return Math.sqrt(Math.max(0, sq / n - (sum / n) ** 2));
+        const levels = new Set();   // and how many brightnesses there are in it: a pane of metal in a frame is two or three
+        for (let i = 0; i < d.length; i += 4) { const l = (d[i] + d[i + 1] + d[i + 2]) / 3; sum += l; sq += l * l; levels.add(Math.round(l / 6)); }
+        return { spread: Math.sqrt(Math.max(0, sq / n - (sum / n) ** 2)), levels: levels.size };
       };
       const out = {}, car = v.world.cars[0];
       frames(3);
@@ -145,9 +146,9 @@ test('the ride down is a picture: out through the car\'s door, down through its 
       v.warp = 1;
       out.r = v.core.o.liftR; out.riding = Math.round(v.core.o.where) === 1; out.g = v.core.o.g;
       v.lean = null;
-      v.look = { heading: v.core.o.heading, pitch: 0 }; frames(2);
+      v.look = { heading: Math.PI / 2, pitch: 0 }; frames(2);   // at the door, which is on the car's side along the axis
       out.door = middle();
-      v.look = { heading: v.core.o.heading, pitch: -1.4 }; frames(2);
+      v.look = { heading: Math.PI / 2, pitch: -1.4 }; frames(2);
       out.floor = middle();
       out.column = car.userData.gauge.scale.y; out.columnAt = v.core.o.liftR;
       out.closed = car.userData.open;
@@ -156,10 +157,10 @@ test('the ride down is a picture: out through the car\'s door, down through its 
     assert.deepEqual(errors, []);
     assert.ok(r.riding && r.r > 2500 && r.r < 2700, `riding, ${r.r.toFixed(0)} m from the axis`);
     assert.ok(r.closed < 0.01, 'the car\'s door is shut');
-    assert.ok(r.door > 12, `through the shut door the middle of the picture is spread ${r.door.toFixed(1)}: one sees out`);
-    assert.ok(r.floor > 12, `and down through the floor ${r.floor.toFixed(1)}`);
+    assert.ok(r.door.spread > 12 && r.door.levels >= 12, `through the shut door the middle of the picture is spread ${r.door.spread.toFixed(1)}, in ${r.door.levels} brightnesses: one sees out`);
+    assert.ok(r.floor.spread > 12 && r.floor.levels >= 12, `and down through the floor ${r.floor.spread.toFixed(1)}, in ${r.floor.levels}`);
     const weight = (0.0443 * 0.0443 * r.columnAt) / 9.80665;
     assert.ok(Math.abs(r.column - weight) < 0.003 && Math.abs(r.atHub.column - (0.0443 * 0.0443 * 150) / 9.80665) < 1e-6, `the column stands at ${r.column.toFixed(3)} of its mark where one weighs ${weight.toFixed(3)} g; at the hub ${r.atHub.column.toFixed(3)}`);
-    console.log(`the ride at ${r.r.toFixed(0)} m: spread ${r.door.toFixed(0)} through the door, ${r.floor.toFixed(0)} through the floor; the column ${r.column.toFixed(3)}, felt ${r.g.toFixed(3)} g`);
+    console.log(`the ride at ${r.r.toFixed(0)} m: spread ${r.door.spread.toFixed(0)} in ${r.door.levels} brightnesses through the door, ${r.floor.spread.toFixed(0)} in ${r.floor.levels} through the floor; the column ${r.column.toFixed(3)}, felt ${r.g.toFixed(3)} g`);
   } finally { await browser.close(); }
 });

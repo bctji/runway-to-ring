@@ -1104,11 +1104,15 @@ and does not follow the day and night of the land below as it did.
 The hall has a shape: ribs up each end wall to a boss about the axis, a gallery 14 m up each wall with two storeys of
 lit rooms under it, a dado with a rail at a hand's height all the way round, rails across the wells' ends and beside the
 way from the hatch, the port's arch round the hatch, lockers and a desk spinward of it, benches and what came up in the
-last lift the other way (`web/src/walk-hub.js`). And people (`folk.js`): somebody who waves at whoever comes aboard, the
-desk's clerk, somebody on the bench, people at the wells' rails looking down at their country, one pointing, one holding
+last lift the other way (`web/src/walk-hub.js`). And people (`folk.js`): somebody who waves at whoever comes aboard and then points the
+way to the glass, the desk's clerk, somebody on the bench, people at the wells' rails looking down at their country, one pointing, one holding
 on, and those who go round the belt at a walk, both ways: 18 of them at high and medium's 12, 5 at low, where they are
 worked out from the walk's clock and nothing else. Nothing added is solid to the walker (the core has the lifts' housings
 and no more): so it stands against a wall, overhead, or is a rail.
+
+What one came to see is not before one at the hatch: the hatch is in the end wall 10 m along the axis and the belt begins
+at 62. So a line in the nearest country's blue leaves the yellow way to the lift and leads out onto the first well's
+glass, and the words on coming aboard say so.
 
 The sky (the flight's far scene) is drawn only in boxes round the wells that are in the picture, wells that lie apart
 getting a box each; looking at a wall, none of it is drawn. The Ring itself was drawn behind the hall's walls before there
@@ -1125,6 +1129,15 @@ hub --time`): by the hatch, along the belt, beside a well, down through a well, 
 
 The dearest look is at a well the Sun is shining into, with the Earth in it: 0.62 s before and 1.16 s now at high. At low
 the hall is 131 to 207 thousand triangles a frame where the lobby was 127 to 146 (both slices of the picture counted).
+
+**The way on** is a lift, as it was: one in each spoke, its door round the far side of its housing, 334 s down to the land.
+Over each door a board now says where it goes (to the floor, 4,850 m, 5½ min, one g there). The ride is a picture, which it
+was not: the rider faces the car's door, and its two leaves were metal, a grey slab across the middle of everything from
+the hub to the street. They are glass in a frame; there is a pane of glass 2.6 m square in the middle of the car's floor,
+under the rider's feet; and beside the door a column of light stands as tall as one weighs there, ω²r of one g, with marks
+at each quarter. So: out of the hub with the Earth through the door and the hub's lit belt overhead, the spoke beside
+one; the land coming up through the floor; the walls' town and its terraces through the door as the weight comes to its
+mark. `, .` run the time faster, as before.
 
 Not in the hall: the way from the port to the hatch (350 m of the hub's inside), so the craft cannot be seen from it;
 anything solid but the lifts' housings (one walks through the desk); the wells' mouths in the hub as it is drawn from

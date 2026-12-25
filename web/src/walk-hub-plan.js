@@ -24,6 +24,8 @@ export const HALL = {
   sunSoft: 0.00465,  // the Sun's half-width, rad: how soft the edge of its light is, a metre for each 215 m gone
 };
 export const WELL_HALF = HALL.wellArc / 2;
+// The line on the floor from the hatch's way out onto the nearest well's glass: it leaves that way at c and goes round to s.
+export const GLASS_WAY = { c: 34, s: 0.25 * SECTOR * HALL.r - HALL.wellArc / 2 + 8 };
 // The middle of well i, rad round the axis from spoke 0 (spinward), and all of them.
 export const wellAngle = (i) => (Math.floor(i / 2) + (i % 2 ? 0.75 : 0.25)) * SECTOR;
 export const WELLS = Array.from({ length: HALL.wells }, (_, i) => wellAngle(i));
@@ -200,12 +202,13 @@ const ROUND = TAU * HALL.r, RL = HALL.r;
 const seeded = (i, k) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };
 
 // Who is in the hall at t (s), at most `most` of them: [{ kind, s, c, to (rad round from spinward toward +c), does, since, ... }], the
-// nearest the hatch first. A greeter by the hatch who waves at whoever comes aboard and then stands; the desk's clerk; somebody
+// nearest the hatch first. A greeter by the hatch who waves at whoever comes aboard, and then points to the nearest well; the desk's clerk; somebody
 // on the bench; people at the wells' rails looking down at their country, one of them pointing; one holding on; and those
 // who go round the belt at a walk, both ways, as people do who have a wheel to look after.
 export function hallPeople(t, most = 18) {
   const fixed = [
-    { kind: 'crew', s: 1.5, c: HALL.c0 + 5.5, to: -Math.PI / 2 - 0.5, does: t < 9 ? 'wave' : 'stand', since: t, own: 0.31 },
+    // (who waves, then turns and points the way to the glass, for a while)
+    { kind: 'crew', s: 1.5, c: HALL.c0 + 5.5, to: -2.07 + 3.27 * smooth(9, 10.5, t), does: t < 9 ? 'wave' : t > 10.5 && t < 45 ? 'point' : 'stand', since: t < 9 ? t : t - 9, own: 0.31 },
     { kind: 'shirt', s: 9, c: HALL.c0 + 1.6, to: Math.PI / 2, does: 'stand', since: t, own: 0.45, looks: true },
     { kind: 'dress', s: -8, c: HALL.c0 + 0.45, to: Math.PI / 2, does: 'sit', since: t, own: 0.2 },
   ];

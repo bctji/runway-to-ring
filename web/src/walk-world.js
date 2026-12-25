@@ -14,7 +14,7 @@ import { EDGE, openSkyWindow, walkLights } from './ground-light.js';
 import { NEAR_TIERS, NearWorld } from './ground-near.js';
 import { LowLand } from './ground-low.js';
 import { OpenSolids } from './ground-solid.js';
-import { HALL, HALL_GLSL, HALL_PAINT_GLSL, WELLS, WELL_HALF, hallSkyBoxes } from './walk-hub-plan.js';
+import { GLASS_WAY, HALL, HALL_GLSL, HALL_PAINT_GLSL, REACH_COLOURS, WELLS, WELL_HALF, hallSkyBoxes } from './walk-hub-plan.js';
 import { HallFolk, furnishHall } from './walk-hub.js';
 import { BULKHEADS, DECK_LEN, DECK_MID, HALF, RF, RIM_R, ROOF_R, SEALED, SECTOR, STREET, WALK_TIERS, fromDeck, outward, spinward } from './walk-math.js';
 
@@ -404,6 +404,11 @@ const BOX_FRAGMENT = /* glsl */ `
         leg(s0, p.y, ${f(-SHAFT - 2)}, ${f(-SHAFT - 2)}, ${f(CC - SHAFT - 2.5)}, ${f(CC + SHAFT + 2.5)}, fs, fc), leg(s0, p.y, 0.0, ${f(-SHAFT - 2)}, ${f(CC + SHAFT + 2.5)}, ${f(CC + SHAFT + 2.5)}, fs, fc)));
       albedo = mix(albedo, vec3(1.0, 0.7, 0.05), way);
       emit += vec3(0.5, 0.32, 0.02) * way;
+      // and from that line out onto the nearest well's glass, in the colour of the country under it: what one came to see is
+      // not before one at the hatch
+      float out_ = max(leg(s0, p.y, 0.0, ${f(GLASS_WAY.s)}, ${f(GLASS_WAY.c)}, ${f(GLASS_WAY.c)}, fs, fc), leg(s0, p.y, ${f(GLASS_WAY.s)}, ${f(GLASS_WAY.s)}, ${f(GLASS_WAY.c)}, ${f(HALL.wellC0 + 0.4)}, fs, fc)) * (1.0 - way);
+      albedo = mix(albedo, vec3(${REACH_COLOURS[0].map(f).join(', ')}), out_);
+      emit += vec3(${REACH_COLOURS[0].map((x) => f(x * 0.45)).join(', ')}) * out_;
     } else if (kind == 6) {         // the lobby's end walls: rings and rays
       albedo = hallWall(p, th, r, emit);
     }
