@@ -598,10 +598,13 @@ double past(const Ride& from, const Ride& to, const Sky& a, double dt, double go
         Q q{from.q.w + (to.q.w - from.q.w) * k, from.q.x + (to.q.x - from.q.x) * k, from.q.y + (to.q.y - from.q.y) * k, from.q.z + (to.q.z - from.q.z) * k};
         q = qunit(q);
         const V3 at = from.at + from.v * t + bends * (t * t);
-        double room = most;
-        if (a.town >= 0) room = clearOfTowers(a.town, {placeOf(a, at), wayOf(a, rot(q, {1, 0, 0})), wayOf(a, rot(q, {0, 1, 0})), wayOf(a, rot(q, {0, 0, 1}))}, most);
+        // What is not counted on comes off the room there is, not off the most that is asked after: taken off that, a climb that went on for five
+        // kilometres with a kilometre of air about it came out a hundred metres under the ground, and the craft was taken from whoever flew it.
+        const double doubt = a.way == ALONG ? std::fmin(ALONG_DOUBT, DOUBT_HILL * (gone + swift * t)) : (a.rocks ? DOUBT_HILL : DOUBT) * (gone + swift * t);
+        double room = most + doubt;
+        if (a.town >= 0) room = clearOfTowers(a.town, {placeOf(a, at), wayOf(a, rot(q, {1, 0, 0})), wayOf(a, rot(q, {0, 1, 0})), wayOf(a, rot(q, {0, 0, 1}))}, room);
         if (a.hills) room = std::fmin(room, offHill(a, at, q, later + t, at.z - hillUnder(a, at, later + t), under(irot(q, V3{0, 0, 1}), a.gear, a.water)));
-        least = std::fmin(least, room - (a.way == ALONG ? std::fmin(ALONG_DOUBT, DOUBT_HILL * (gone + swift * t)) : (a.rocks ? DOUBT_HILL : DOUBT) * (gone + swift * t)));
+        least = std::fmin(least, room - doubt);
         if (t >= dt) return least;
         t = std::fmin(dt, t + std::fmax(room, a.rocks ? KEEP : 5.0) / swift);
     }
