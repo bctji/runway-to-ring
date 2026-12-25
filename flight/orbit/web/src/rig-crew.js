@@ -9,7 +9,7 @@ import { phaseAt } from './folk-shape.js';
 import { seeded } from './fx-math.js';
 
 export const NINE = 9;
-export const CREW = { door: [-19, 40, 6], ahead: 10.2, left: 4.6, run: 5.2, climb: 1.4, setsOut: 0.6, round: 9, boat: 15, last: 8 };   // orbit_rig.h's and rig.cpp's, held equal by a test
+export const CREW = { door: [-19, 40, 6], ahead: 10.2, left: 4.6, run: 5.2, climb: 1.4, setsOut: 0.6, round: 9, boat: 15, last: 13 };   // orbit_rig.h's and rig.cpp's, held equal by a test
 const HEAD = [2.75, 2.7];     // m: how far in toward the craft its ladder leans, and how high it goes
 const DECK = 40, UPPER = 33, GALLERY = 44.05, WALK = 1.35, HURRY = 2.6, APART = 0.95;   // m; m/s; m between two at the ladder's foot
 const HOUSE = { gallery: [-15.9, GALLERY, 0], back: [-3.2, UPPER, 0] };   // where one goes in on another floor, to come out on the landing deck
