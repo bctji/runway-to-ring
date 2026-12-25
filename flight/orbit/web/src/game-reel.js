@@ -2,7 +2,7 @@
 // are seen by. Each stands where the craft itself has been or is about to be, so that no wall is between it and the craft: over the way as it comes by,
 // ahead of its nose looking back at it, off a wing. A landing or a docking has the shots it always has (replay.js). MIT.
 
-import { RE, add, bodyAxes, cross, length, scale, sub, unit } from './frames.js';
+import { RE, add, bodyAxes, cross, dot, length, scale, sub, unit } from './frames.js';
 import { Clip, camera as touchCamera, markOf, placeOf, shotsOf } from './replay.js';
 
 const upAt = (p) => unit(add(p, [0, 0, RE]));
@@ -73,4 +73,12 @@ export function reelCamera(shot, set, s, t) {
 export function aside({ eye, target, up, fov }, aspect, share = 0.3) {
   const way = sub(target, eye), right = unit(cross(unit(way), up)), k = Math.tan((fov * Math.PI) / 360) * aspect;
   return { eye, target: add(target, scale(right, -length(way) * k * share)), up, fov };
+}
+
+// The eye that sees the great wave come, while the flight still goes on (game-log.js, with all aboard): so far shoreward of the craft, aside and above it, m; what it looks at, so far out to sea and above; and s to go round to it.
+export const WAVE_EYE = { back: 64, aside: 26, over: 9, ahead: 260, high: 34, turns: 2.4 };
+/** That eye: P the craft, up there, shore the level way to the shore, all in the site's axes. */
+export function waveEyeOf(P, up, shore) {
+  const level = unit(sub(shore, scale(up, dot(shore, up)))), side = cross(level, up);
+  return { eye: add(P, add(scale(level, WAVE_EYE.back), add(scale(side, WAVE_EYE.aside), scale(up, WAVE_EYE.over)))), target: add(P, add(scale(level, -WAVE_EYE.ahead), scale(up, WAVE_EYE.high))), up };
 }

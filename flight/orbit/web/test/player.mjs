@@ -56,3 +56,25 @@ export function racer(s, h, m, { rows, town, alt = 80, speed = 140, edge = 620 }
   player(s, h, m, { at: [...m.at, alt + 10], speed });
   if (Math.hypot(s.siteE - m.at[0], s.siteN - m.at[1]) < 130 || (Math.cos((m.track ?? 0) - Math.atan2(u[0], u[1])) > 0.86 && Math.abs(off) < 150)) m.on = true;
 }
+
+// A person's hand on the hover's keys: W A S D held or not, never half, chosen every `looks` s by where the ring on the ground is (where the craft would stand, let
+// go now) against where it should stand, and done `lag` s after that. e, n: m east and north from the craft to that place; lever: where the hand wants the lever
+// (0, 0.5 or 1: −, let go, =), which is as late. H: the hover's readouts. Moves nothing until the hover holds. Tells how far it still is, m.
+export function hoverer(s, H, h, m, { e, n, lever = 0.5, looks = 0.5, lag = 0.4, near = 10 }) {
+  const D = Math.PI / 180, a = H.heading * D;
+  m.keys ??= [];
+  while (m.keys.length && m.keys[0].t <= s.t) Object.assign(h, m.keys.shift().h);
+  if (m.looked === undefined || s.t >= m.looked + looks - 1e-6) {
+    m.looked = s.t;
+    const want = { pitch: 0, roll: 0, throttle: lever };
+    if (Math.round(H.phase) === 4) {   // HOVER.hold
+      // the ring against the craft, in the nose's axes: so far from the start point the site's axes lean a few degrees, and so does a person's eye
+      const dE = H.spotE - s.siteE, dN = H.spotN - s.siteN, ringF = dE * Math.sin(a) + dN * Math.cos(a), ringR = dE * Math.cos(a) - dN * Math.sin(a);
+      const offF = e * Math.sin(a) + n * Math.cos(a) - ringF - H.forward * lag, offR = e * Math.cos(a) - n * Math.sin(a) - ringR - H.right * lag;
+      if (Math.abs(offF) > near) want.pitch = -Math.sign(offF);
+      if (Math.abs(offR) > near) want.roll = Math.sign(offR);
+    }
+    m.keys.push({ t: s.t + lag, h: want });
+  }
+  return Math.hypot(e, n);
+}
