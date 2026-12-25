@@ -527,11 +527,11 @@ const double HELD = 2, OFF_WAY = 4, OFF_WAY_V = 1.5;   // s without a new way, a
 const double BALK = 0.8;                             // m/s of drift at which it does not sit down
 const double LAST = 1.1;                             // m: the last of it is flown on the velocity alone, by settle
 const double WAY_P = 0.3, WAY_D = 0.9;              // 1/s2, 1/s: back toward it
-const double WAY_JERK[3] = {1.5, 1.5, 0.8};         // m/s3, along, up, across: the most the push it asks for changes by
+const double WAY_JERK = 1.5;                         // m/s3: the most the push it asks for changes by; and across, half of it
 const int GOES = 4;                                  // at a time, at most
 const int SEEK_LEAST = 8;                            // goes at a first way, at the least
 const int SEEK_AT_ONCE = 100;                        // goes in one step, when it needs another at once: two or three guesses' worth
-const int SOUGHT = 3;                                // guesses' worth of goes more, before it is refused: there is none from there
+const int SOUGHT = 1;                                // a guess's worth of goes more, before it is refused: there is none from there
 
 // What the way from x is to come to.
 WayGoal goalOf(const AutolandState& k, const double* x) {
@@ -557,9 +557,10 @@ WayAir airNow(const State& s, const Frame& f, const Over& o, double t, double si
     return a;
 }
 // One go at the way from x at t: what comes of it, and whether that is a way.
-bool goOver(const AutolandState& k, WayDown& w, double t, const double* x, const WayAir& air, double* moved, const double at[][WAY_X] = nullptr) {
+bool goOver(const AutolandState& k, WayDown& w, double t, const double* x, const WayAir& air, double* moved, const double at[][WAY_X] = nullptr, double* took = nullptr) {
     const WayGoal goal = goalOf(k, x);
-    wayImprove(w, t, x, air, goal, moved, at);
+    const double share = wayImprove(w, t, x, air, goal, moved, at);
+    if (took) *took = share;
     return wayFit(w, air, goal);
 }
 // Taken up, now being t.
@@ -581,10 +582,11 @@ bool seekOn(AutolandState& k, double now, double t, const double* x, const WayAi
     k.air = air;
     if (first && !wayGuess(k.way, t, x, air, goalOf(k, x), at, k.tries)) { ++k.tries; return false; }
     const WayDown was = k.way;
-    bool good = goOver(k, k.way, t, x, air, &moved, first ? at : nullptr);
+    double took = 0;
+    bool good = goOver(k, k.way, t, x, air, &moved, first ? at : nullptr, &took);
     --k.seek;
-    // as good as it gets: bettered by next to nothing, or, with the shortest of steps, by nothing
-    bool settled = !first && SEEK - k.seek >= SEEK_LEAST && ((good && k.way.cost < was.cost && k.way.cost >= 0.99 * was.cost) || k.way.stiff > 0.09);
+    // as good as it gets: bettered by next to nothing though it took a good half of the go's step, or, with the shortest of steps, by nothing
+    bool settled = !first && SEEK - k.seek >= SEEK_LEAST && ((good && took > 0.4 && k.way.cost >= 0.995 * was.cost) || k.way.stiff > 0.09);
     if (!good && !first && was.t0 == t && k.way.cost > 0.9 * was.cost && wayFit(was, air, goalOf(k, x))) { k.way = was; good = settled = true; }   // a little cheaper, but past what the craft may: as it was, then
     if (!settled && k.seek > 0) return false;
     if (!good) { k.way = WayDown{}; k.seek = SEEK; ++k.tries; return false; }
@@ -681,13 +683,15 @@ void flyWay(State& s, const Local& L, const Frame& f, const Over& o, V3 tide, do
     const double so = arcTo(o, padAngle(k.pad)), back[3] = {x[WX_S] - so, x[WX_H] - o.h, x[WX_C] - o.c}, slow[3] = {x[WX_SD] - o.sd, x[WX_HD] - o.hd, x[WX_CD] - o.cd};
     // No faster than WAY_JERK from what was last asked, whatever changed it: a new way, a gust, the navigation's noise. (Not held so, the small thrusters
     // threw over from one side to the other as the last metres were solved again.)
-    double acc[3], lead[3];
+    double acc[3], lead[3], change[3];
     lastAsked(k, o, acc);
     for (int i = 0; i < 3; ++i) {
-        const double most = WAY_JERK[i] * OC_DT, want = r[WX_SD + i] + clampd(WAY_P * back[i] + WAY_D * slow[i], -1.5, 1.5);
-        acc[i] += clampd(want - acc[i], -most, most * (i == 1 ? hardness(o.h, -o.hd) : 1));
+        change[i] = r[WX_SD + i] + clampd(WAY_P * back[i] + WAY_D * slow[i], -1.5, 1.5) - acc[i];
         lead[i] = l[WX_SD + i] - r[WX_SD + i];
     }
+    change[2] = clampd(change[2], -WAY_JERK / 2 * OC_DT, WAY_JERK / 2 * OC_DT);   // which the small thrusters do, at once
+    const double much = std::hypot(change[0], std::hypot(change[1], change[2])), most = WAY_JERK * (change[1] > 0 ? hardness(o.h, -o.hd) : 1) * OC_DT;
+    for (int i = 0; i < 3; ++i) acc[i] += change[i] * (much > most ? most / much : 1);
     const V3 up = fromRing(f, o.out * -1.0), ahead = fromRing(f, o.spin * -1.0);
     const double cn = std::cos(x[WX_NOSE]), sn = std::sin(x[WX_NOSE]);
     const V3 nose = ahead * cn + up * sn, top = rotateAbout(up * cn - ahead * sn, nose, x[WX_BANK]);
