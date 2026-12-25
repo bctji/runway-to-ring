@@ -1,7 +1,9 @@
 // nerve.cpp — see orbit_nerve.h: what flying near and fast is worth. It is shown each step after it has been flown and writes nothing but
 // s.nerve. Every number is chosen, and README.md, "Nerve", says what the choices came to in made-up hands. MIT.
 
+#include "deck_internal.h"
 #include "internal.h"
+#include "orbit_ring_air.h"
 #include "skyline.h"
 
 #include <cmath>
@@ -105,6 +107,9 @@ struct About {
     int town;
     V3 there;           // where it is in that town's own ways, m
     Passing by;
+    // about the Ring (lookRing): the wall it goes along, counted from 1, and m from it; the yoke it is under, counted from 1, and m of air over its back
+    int wall = 0, yoke = 0;
+    double toWall = 999, room = 999;
 };
 
 // The ground where it is not level, m from the craft: the nearest of it on eight ways out from under it, with the way there.
@@ -184,6 +189,99 @@ About look(const State& s) {
     return a;
 }
 
+// ---- about the Ring ----------------------------------------------------------------------------------
+// In the open Ring (OC_NERVE_RING) what is near is its floor, its rim walls with the terraces at their feet, and the yokes across it (orbit_core.h); up is the
+// way to its axis; and the craft's way is its way over the floor, which goes round with the wheel. So the same acts are done there: low over the floor, along
+// a wall, on its back, a roll, a loop, the way turned about, Mach 1 under the air's top, at the floor and away; and under a yoke with less than LOOKS over the
+// back, which is 240 m up, where the air is a hundredth and the wing carries nothing. The lakes, the houses and the bridges are the page's and not solid: the
+// core knows nothing of them (INVARIANTS, GJ2).
+
+const double RING_TOP = OC_RING_FLOOR_M - OC_RING_RIM_M;   // m over the floor: the walls' tops
+
+// Whether nerve looks at the Ring now: asked to, the open one, and the craft in its band, between the walls and under their tops.
+bool aboutRing(const State& s, deck::Over* o, deck::Frame* f) {
+    if (s.nerve.on != OC_NERVE_RING || !ring.valid || !ringOpen(s)) return false;
+    *f = deck::frameAt(timeOf(s));
+    *o = deck::overOf(s.r, s.v, *f);
+    return o->h > -5 && o->h < RING_TOP && std::fabs(o->c) < OC_RING_WIDTH_M / 2;
+}
+
+// m from a place in the band to the nearer wall or its terraces, with the way there in the floor's ways (spinward, along the axis, up): c across, h over the
+// floor, half and low how far the craft reaches that way and down; open, m inside the deck's sector, where the terraces end and the wall is thin.
+double wallGap(double c, double h, double half, double low, double open, V3* way) {
+    const double ac = std::fabs(c) + half, at = h - low;
+    double least = 999;
+    for (int k = 0; k <= OC_TERRACES; ++k) {
+        const double face = OC_RING_LAND_M + k * OC_TERRACE_WIDE_M, top = k < OC_TERRACES ? (k + 1) * OC_TERRACE_TALL_M : RING_TOP;
+        const double dx = std::fmax(face - ac, 0.0), dz = std::fmax(at - top, 0.0), far = std::hypot(std::hypot(dx, dz), open);
+        if (far < least) { least = far; *way = far > 1e-6 ? V3{0, (c < 0 ? -dx : dx) / far, -dz / far} : V3{0, c < 0 ? -1.0 : 1.0, 0}; }
+    }
+    return least;
+}
+
+// The yoke over or ahead of a place: its number from 1, how far along the floor's arc the place is from under its edge (0 under it), and the m between a
+// height and its underside.
+int yokeAt(double th, double rho, double top, double* off, double* room) {
+    const double step = 2 * PI / OC_RING_SPOKES, k = std::round(th / step), across = std::fabs(rho * std::sin(th - k * step));
+    *off = std::fmax(across - OC_YOKE_HALF_M, 0.0);
+    *room = (rho - top) - OC_YOKE_R1_M;
+    return ((int)k % OC_RING_SPOKES + OC_RING_SPOKES) % OC_RING_SPOKES + 1;
+}
+
+About lookRing(const State& s, const deck::Over& o, const deck::Frame& f) {
+    About a;
+    const V3 upW = deck::fromRing(f, o.out * -1.0), acrossW = deck::fromRing(f, V3{0, o.c < 0 ? -1.0 : 1.0, 0});
+    a.up = irot(s.q, upW);
+    a.v = {o.us, o.cd, o.hd};
+    a.at = {OC_RING_FLOOR_M * o.th, o.c, o.h};
+    a.speed = norm(a.v);
+    a.sinks = -o.hd;
+    a.town = -1;
+    a.there = {0, 0, 0};
+    a.by = Passing{};
+    const double down = reaches(a.up * -1.0), high = reaches(a.up), half = reaches(irot(s.q, acrossW));
+    a.over = o.h - down;
+    a.gap = 999;
+    a.way = {0, 0, -1};
+    a.left = 99;
+    // The floor counts but for whoever comes to land on it.
+    const bool lands = s.gear && a.over < LOOKS;
+    if (!lands) {
+        a.gap = std::fmax(0.0, a.over);
+        if (a.sinks > SINKS) a.left = std::fmax(0.0, a.over) / a.sinks;
+    }
+    // the walls: along one within LOOKS it is that wall of that sixth of the wheel, and another sixth's is another wall
+    const double in = OC_DECK_ARC_M / 2 / OC_RING_FLOOR_M - std::fabs(wrap(o.th - OC_DECK_ANGLE_DEG * D2R)), open = in > 0 ? o.rho * std::sin(std::fmin(in, PI / 2)) : 0;
+    V3 way{0, 0, 0};
+    a.toWall = wallGap(o.c, o.h, half, down, open, &way);
+    if (a.toWall < LOOKS) {
+        const int sixth = (int)std::floor(wrap(o.th) / (2 * PI / OC_RING_SPOKES) + OC_RING_SPOKES) % OC_RING_SPOKES;
+        a.wall = 5001 + (o.c < 0 ? 0 : 1) + 2 * sixth;
+        if (a.toWall < a.gap) { a.gap = a.toWall; a.way = way; }
+    }
+    // a yoke: under it, with so much over the back; or its face ahead
+    double off, room;
+    const int yoke = yokeAt(o.th, o.rho, high, &off, &room);
+    if (room >= 0 && std::hypot(off, room) < LOOKS) {
+        if (off <= 0) { a.yoke = yoke; a.room = room; }
+        if (std::hypot(off, room) < a.gap) { a.gap = std::hypot(off, room); a.way = off > 0 ? unit(V3{o.us < 0 ? -off : off, 0, room}) : V3{0, 0, 1}; }
+    }
+    // what it flies at: along its way over the floor a tenth of a second at a time, the floor's curve followed, as a craft that flies level over it does
+    if (a.speed > SINKS) {
+        for (int i = 1; i <= 10 * AT_IT; ++i) {
+            const double t = 0.1 * i, h = o.h + o.hd * t, c = o.c + o.cd * t, th = o.th + o.us / o.rho * t;
+            V3 none{0, 0, 0};
+            double ahead, over;
+            yokeAt(th, OC_RING_FLOOR_M - h, high, &ahead, &over);
+            const bool struck = (!lands && h - down < 2) || wallGap(c, h, half, down, open, &none) < 2 || (ahead <= 0 && over < 2 && over > -(OC_YOKE_R1_M - OC_YOKE_R0_M) - 2 * high);
+            if (struck) { a.left = std::fmin(a.left, t); break; }
+        }
+    }
+    if (a.gap > LOOKS) a.gap = 999;
+    a.past = norm(a.v - a.way * dot(a.v, a.way));
+    return a;
+}
+
 // ---- the acts ------------------------------------------------------------------------------------
 
 void between(State& s, const About& a) {
@@ -208,6 +306,7 @@ void past(State& s, const About& a) {
     NerveDoing& d = s.nerve.doing;
     int wall = 0, roof = 0;
     double near = OC_ACT_SHAVE_M, over = OC_ACT_SHAVE_M;
+    if (a.wall && a.speed > OC_NERVE_SLOW && a.toWall < near) { near = a.toWall; wall = a.wall; }   // a wall of the Ring's
     if (a.town >= 0 && a.speed > OC_NERVE_SLOW) {
         if (a.by.apart > 0 && a.by.apart < APART) near = SCRAPES;   // with a wall on either side it is the gap that is told of, but for one this near
         if (a.by.left >= 0 && a.by.toLeft < near) { near = a.by.toLeft; wall = a.by.left + 1; }
@@ -220,10 +319,11 @@ void past(State& s, const About& a) {
     if (d.roofed && roof != d.roofed) call(s, OC_ACT_ROOF, d.roof, swift(d.roofFast) * (1.5 - 1.2 * d.roof / OC_ACT_SHAVE_M), d.roofed);
     if (roof != d.roofed) { d.roofed = roof; d.roof = 1e9; }
     if (roof && over < d.roof) { d.roof = over; d.roofFast = a.speed; }
-    const int floor = a.town >= 0 && a.speed > OC_NERVE_SLOW ? a.by.above + 1 : 0;
+    const int floor = a.speed <= OC_NERVE_SLOW ? 0 : a.town >= 0 ? a.by.above + 1 : a.yoke ? 5100 + a.yoke : 0;   // a tower's floor on legs, or a yoke of the Ring's
+    const double roomHere = a.town >= 0 ? a.by.under : a.room;
     if (d.under && !floor) call(s, OC_ACT_UNDER, d.roomy, swift(d.underFast) * grab(1.5 - d.roomy / OC_NERVE_NEAR_M, 0.5, 1.5), d.under);
     if (!floor || !d.under) { d.under = floor; d.roomy = 1e9; }   // one floor after another is under them all
-    if (floor && a.by.under < d.roomy) { d.roomy = a.by.under; d.underFast = a.speed; }
+    if (floor && roomHere < d.roomy) { d.roomy = roomHere; d.underFast = a.speed; }
 }
 
 void atIt(State& s, const About& a) {
@@ -327,11 +427,11 @@ void slow(State& s, const About& a, V3 v) {   // v: over the ground, body axes
     else if (d.still < 0) d.still = std::fmin(0.0, d.still + OC_DT);
 }
 
-int whyNot(const State& s, double alt) {
+int whyNot(const State& s, double alt, bool inRing) {
     if (s.crashed || s.dock.held) return OC_NERVE_NO_WRECK;
     if (s.autoMode != OC_AUTO_OFF) return OC_NERVE_NO_CREW;
     if (s.onGround || s.deck.onDeck) return OC_NERVE_NO_GROUND;
-    if (alt > TOP) return OC_NERVE_NO_HIGH;
+    if (alt > TOP && !inRing) return OC_NERVE_NO_HIGH;
     return OC_NERVE_NO_NONE;
 }
 
@@ -344,7 +444,10 @@ void nerveAfterStep(State& s) {
     NerveState& k = s.nerve;
     if (!k.on) return;
     const int was = k.why;
-    k.why = whyNot(s, norm(s.r) - RE);
+    deck::Over over;
+    deck::Frame frame;
+    const bool inRing = aboutRing(s, &over, &frame);
+    k.why = whyNot(s, norm(s.r) - RE, inRing);
     k.runs = k.hot = 0;
     k.gap = 999;
     const int bangs = s.boom.crossings;
@@ -363,7 +466,7 @@ void nerveAfterStep(State& s) {
     double low = 1e9;
     if (k.why == OC_NERVE_NO_NONE) {
         if (was) k.doing = NerveDoing{};
-        const About a = look(s);
+        const About a = inRing ? lookRing(s, over, frame) : look(s);
         low = a.over;
         k.gap = a.gap;
         k.past = a.past;
@@ -376,7 +479,7 @@ void nerveAfterStep(State& s) {
         lowOver(s, a);
         turning(s, a);
         throughTown(s, a);
-        slow(s, a, irot(s.q, s.v - cross(V3{0, 0, WE}, s.r)));
+        slow(s, a, irot(s.q, inRing ? deck::fromRing(frame, over.u) : s.v - cross(V3{0, 0, WE}, s.r)));
         if (bangs > k.bangs && a.over < OC_ACT_BANG_M) call(s, OC_ACT_BANG, a.over, 1.5 - a.over / OC_ACT_BANG_M);
         const double near = grab((OC_NERVE_NEAR_M - a.gap) / (OC_NERVE_NEAR_M - NEAREST), 0, 1), fast = grab((a.past - OC_NERVE_SLOW) / (FAST - OC_NERVE_SLOW), 0, FASTEST);
         k.hot = grab(near * near * fast, 0, 1);
