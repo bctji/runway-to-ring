@@ -22,9 +22,10 @@ MUTATIONS = [
  ('the spokes\' plane flown in', A, 'sp.side = k.side;', 'sp.side = 0;', T + 'from_all_over_the_wheel'),
  # the way, solved: its model
  ('the way solved without the wings', W, 'if (h < OC_AIR_TOP_M && fast2 > 1e-6) {', 'if (false && h < OC_AIR_TOP_M && fast2 > 1e-6) {', T + 'flies_the_way_it_solved'),
- ('the way solved in a frame that does not turn', W, 'rates[WX_SD] = (2 * x[WX_HD] * turn - f[0]) * R / rho;', 'rates[WX_SD] = (0 - f[0]) * R / rho;', T + 'flies_the_way_it_solved'),
+ ('the way solved in a frame that does not turn', W, 'rates[WX_SD] = (2 * x[WX_HD] * turn - f[0]) * R / rho;', 'rates[WX_SD] = (0 - f[0]) * R / rho;', T + 'the_way_is_a_motion_among_the_stars'),
  ('a way read with what is done in the interval after', W, 'for (int i = w.n - 1; i >= 0 && left > 0; --i) {', 'for (int i = w.n - 1; i >= 0; --i) {\n        if (left <= 0) { std::memcpy(u, w.u[i], sizeof w.u[0]); return; }', T + 'a_way_from_wherever_it_is'),
- ('the wind left out of the way', W, 'const double v[3] = {-x[WX_SD] * rho / R - air.wind[0] * blows, x[WX_HD], x[WX_CD] - air.wind[1] * blows};', 'const double v[3] = {-x[WX_SD] * rho / R, x[WX_HD], x[WX_CD]};', T + 'a_way_from_wherever_it_is'),
+ ('the wind left out of the way', W, 'const double v[3] = {-x[WX_SD] * rho / R - air.wind[0] * blows, x[WX_HD], x[WX_CD] - air.wind[1] * blows};', 'const double v[3] = {-x[WX_SD] * rho / R, x[WX_HD], x[WX_CD]};', T + 'the_way_is_a_motion_among_the_stars'),
+ ('the way\'s craft not pulled outward as it turns with the floor', W, 'rates[WX_HD] = f[1] - rho * turn * turn;', 'rates[WX_HD] = f[1] - rho * W * W;', T + 'the_way_is_a_motion_among_the_stars'),
  # how it is found
  ('the guess on through the floor', W, ': clampd(goal.h + 0.1 - h, 0, 1);', ': -goal.sink;', T + 'a_way_from_wherever_it_is'),
  ('a guess\'s gaps taken for closed', W, 'for (int k = 0; k < WAY_X; ++k) Vx[p] += V[p][k] * gap[i][k];', '(void)gap;', T + 'a_way_from_wherever_it_is'),
@@ -32,7 +33,7 @@ MUTATIONS = [
  ('the time to the touch not its own to choose', W, 'into(1e-4, WAY_U, true);', 'for (int k = 0; k < WAY_X; ++k) B[i][k][WAY_U] = 0; for (int k = 0; k < COSTS; ++k) Lu[i][k][WAY_U] = 0;', T + 'a_way_from_wherever_it_is'),
  ('a stall not looked for', W, 'const double ATTACK = 30, NOSE = 27,', 'const double ATTACK = 60, NOSE = 60,', T + 'a_way_from_wherever_it_is'),
  # what a way may be
- ('the yoke forgotten', W, 'if (on > YOKE_IN - 1 && on < YOKE_OUT + 1 && !(', 'if (false && on > YOKE_IN - 1 && on < YOKE_OUT + 1 && !(', T + 'joined_high_it_goes_under_the_yoke'),
+ ('the yoke forgotten', W, 'if (on > YOKE_IN - 1 && on < YOKE_OUT + 1 && !(', 'if (false && on > YOKE_IN - 1 && on < YOKE_OUT + 1 && !(', T + 'no_way_over_the_yokes_limit'),
  ('a way for a hover that ends still pulling down', W, 'r[9] = goal.down ? 0 : (x[WX_UP] - (R - x[WX_H]) * W * W) / 0.1;', 'r[9] = 0;', T + 'called_off_it_lands_from_the_hover'),
  # how it is flown
  ('solved once, and never gone over again', A, '} else if (t >= k.solveNext && k.way.end - t > SOLVE_LAST) {', '} else if (false && t >= k.solveNext && k.way.end - t > SOLVE_LAST) {', T + 'flies_the_way_it_solved'),
@@ -100,7 +101,7 @@ MUTATIONS = [
  ('nothing done about being off the way, but solving again', A, 'const double WAY_P = 0.3, WAY_D = 0.9;', 'const double WAY_P = 0, WAY_D = 0;', T + 'monte_carlo_development'),
  ('the last of it held to the pad\'s very middle', W, 'r[0] = x[WX_S] / 0.3; r[1] = (x[WX_H] - goal.h) / 0.02; r[2] = x[WX_C] / 0.3;', 'r[0] = x[WX_S] / 0.02; r[1] = (x[WX_H] - goal.h) / 0.02; r[2] = x[WX_C] / 0.02;', T + 'monte_carlo_development'),
  # the start point at the fix
- ('the start point at the fix with the roof on', S, '    g.ringAir.open = OC_WORLD_OPEN;\n', '', C + 'each_is_where_it_says'),
+ ('the start point at the fix with the roof on', S, '    g.ringAir.open = OC_WORLD_OPEN;\n    handsAt(0.5, 1, 0);\n    return autolandAtFix', '    handsAt(0.5, 1, 0);\n    return autolandAtFix', C + 'each_is_where_it_says'),
  ('at the fix, the hands holding the gear up', S, 'handsAt(0.5, 1, 0);\n    return autolandAtFix', 'handsAt(0.5, 0, 0);\n    return autolandAtFix', C + 'each_is_where_it_says'),
  ('at the fix with the cabin still', A, '    s.w = irot(s.q, f.y * o.psid);\n', '    s.w = {0, 0, 0};\n', C + 'starts_in_balance'),
 ]

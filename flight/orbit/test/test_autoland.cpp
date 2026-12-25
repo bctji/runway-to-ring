@@ -16,6 +16,8 @@
 // TEST: called_off_it_lands_from_the_hover
 // TEST: shoved_it_finds_another_way
 // TEST: a_way_from_wherever_it_is
+// TEST: the_way_is_a_motion_among_the_stars
+// TEST: no_way_over_the_yokes_limit
 // TEST: from_anywhere
 // TEST: from_all_over_the_wheel
 // TEST: looked_at_before_it_is_flown
@@ -42,6 +44,7 @@
 // TEST: hash_covers_the_autoland
 // TEST: monte_carlo_development
 // TEST: monte_carlo_held_out
+// TEST: monte_carlo_in_a_wind
 
 #include "../core/autoland_internal.h"
 #include "../core/deck_internal.h"
@@ -1025,6 +1028,90 @@ void joinedPartWay() {
     }
 }
 
+// The way down is a motion among the stars under the forces it says and no others. Above the air, where the only force is the drive's: the place
+// the way's own rates give the craft over a turning floor, differenced twice among the stars by this test, is pushed by what the drive is said to give, along
+// the cabin's up and along its nose, to a thousandth of a metre a second squared. (The frame's terms, the pull outward and the turning aside of what
+// moves in it, are in the way's equations by hand; here they are not written at all.) And in the air the wind is the air's own motion: what the air
+// does to a craft in a wind is what it does in still air to a craft going that much otherwise over the floor.
+V3 amongTheStars(const double* x, const double* rates, double t) {   // where the way's craft is t s on, by its rates held: the Ring's centre at rest, its axis y
+    const double s = x[oc::WX_S] + x[oc::WX_SD] * t + rates[oc::WX_SD] * t * t / 2, h = x[oc::WX_H] + x[oc::WX_HD] * t + rates[oc::WX_HD] * t * t / 2,
+                 c = x[oc::WX_C] + x[oc::WX_CD] * t + rates[oc::WX_CD] * t * t / 2, at = s / R + W * t;
+    return V3{std::sin(at), 0, std::cos(at)} * (R - h) + V3{0, 1, 0} * c;
+}
+void feltBy(const double* x, const oc::WayAir& air, double* f) {   // m/s2 ahead over the floor (against the spin), up from it and across: what pushes the way's craft, all of it
+    const double none[oc::WAY_U] = {}, dt = 0.01;
+    double r[oc::WAY_X];
+    oc::wayRates(x, none, air, r, nullptr);
+    const V3 a = (amongTheStars(x, r, dt) + amongTheStars(x, r, -dt) - amongTheStars(x, r, 0) * 2.0) * (1 / (dt * dt));
+    const double at = x[oc::WX_S] / R;
+    f[0] = -oc::dot(a, V3{std::cos(at), 0, -std::sin(at)}); f[1] = -oc::dot(a, V3{std::sin(at), 0, std::cos(at)}); f[2] = a.y;
+}
+void theWayIsAMotionAmongTheStars() {
+    Draws u{20261226};
+    auto in = [&](double a) { return (2 * u() - 1) * a; };
+    double worst = 0, wind = 0, least = 1e9;
+    for (int i = 0; i < 300; ++i) {
+        double x[oc::WAY_X] = {}, f[3], g2[3];
+        x[oc::WX_S] = 4000 * u(); x[oc::WX_C] = in(80); x[oc::WX_SD] = -110 * u(); x[oc::WX_HD] = in(12); x[oc::WX_CD] = in(6);
+        x[oc::WX_NOSE] = (in(20) + 10) * D2R; x[oc::WX_BANK] = in(10) * D2R; x[oc::WX_UP] = 10 * u(); x[oc::WX_ON] = in(2);
+        const double cn = std::cos(x[oc::WX_NOSE]), sn = std::sin(x[oc::WX_NOSE]), cb = std::cos(x[oc::WX_BANK]), sb = std::sin(x[oc::WX_BANK]);
+        // over the air: the drive alone
+        x[oc::WX_H] = OC_AIR_TOP_M + 1 + 300 * u();
+        feltBy(x, {33500, {in(12), in(4)}}, f);
+        const double drive[3] = {x[oc::WX_ON] * cn - x[oc::WX_UP] * sn * cb, x[oc::WX_ON] * sn + x[oc::WX_UP] * cn * cb, -x[oc::WX_UP] * sb};
+        for (int k = 0; k < 3; ++k) worst = std::fmax(worst, std::fabs(f[k] - drive[k]));
+        // in the air: a wind, and the same craft in still air going that much otherwise
+        x[oc::WX_H] = 5 + 150 * u();
+        const oc::WayAir blown{33500, {in(12), in(4)}}, still{33500, {0, 0}};
+        const double grows = oc::windGrows(x[oc::WX_H]);
+        feltBy(x, blown, f);
+        double y[oc::WAY_X];
+        std::memcpy(y, x, sizeof y);
+        y[oc::WX_SD] += blown.wind[0] * grows * R / (R - x[oc::WX_H]);
+        y[oc::WX_CD] -= blown.wind[1] * grows;
+        feltBy(y, still, g2);
+        for (int k = 0; k < 3; ++k) wind = std::fmax(wind, std::fabs((f[k] - drive[k]) - (g2[k] - drive[k])));
+        feltBy(x, still, g2);   // and that wind is not nothing to it
+        least = std::fmin(least, std::hypot(blown.wind[0], blown.wind[1]) * grows > 3 ? std::hypot(f[0] - g2[0], std::hypot(f[1] - g2[1], f[2] - g2[2])) : 1e9);
+    }
+    std::printf("  300 places: over the air the way's craft is pushed by its drive and nothing else to %.1e m/s2; in the air a wind is the same to it as going that much otherwise, to %.1e m/s2, and a wind of over 3 m/s there, under 155 m, is worth %.4f m/s2 at the least\n", worst, wind, least);
+    CHECK(worst < 1e-3, "%.4f m/s2 that no force accounts for", worst);
+    CHECK(wind < 1e-3 && least > 1e-3 && least < 1e8, "the wind: %.4f m/s2 apart, worth %.4f at the least", wind, least);
+}
+
+// No way is one to be flown that is higher than 270 m where a yoke may cross the band, 2,160 to 3,080 m out. From places in that stretch and over
+// 270 m the solver has none, however it goes over it; and of the ways it finds from further out and high, sinking or climbing, every one that it calls fit to
+// fly is under 270 m all through the stretch. (A price alone, on being over 250 m there, held all but one of 1,322 ways under: so it is a rule.)
+void noWayOverTheYokesLimit() {
+    Draws u{20261227};
+    auto in = [&](double a) { return (2 * u() - 1) * a; };
+    const oc::WayGoal goal{oc::deck::H_CONTACT, 0.25, 1};
+    int inside = 0, none = 0, outside = 0, found = 0, crossed = 0;
+    double top = 0;
+    for (int i = 0; i < 120; ++i) {
+        const bool in_ = i % 2 == 0;
+        double x[oc::WAY_X] = {}, at[oc::WAY_MOST][oc::WAY_X], moved = 0;
+        x[oc::WX_S] = in_ ? 2250 + 780 * u() : 3120 + 500 * u();
+        x[oc::WX_H] = in_ ? 272 + 24 * u() : 230 + 66 * u();
+        x[oc::WX_C] = in(30); x[oc::WX_SD] = -(70 + 30 * u()); x[oc::WX_HD] = in_ ? -8 * u() : 5 - 13 * u(); x[oc::WX_NOSE] = 14 * D2R; x[oc::WX_UP] = 2;
+        const oc::WayAir air{33500 + in(2500), {in(8), in(3)}};
+        oc::WayDown w{};
+        bool fit = false;
+        if (oc::wayGuess(w, 0, x, air, goal, at)) for (int k = 0; k < 40 && !fit; ++k) { oc::wayImprove(w, 0, x, air, goal, &moved, k ? nullptr : at); fit = k >= 1 && oc::wayFit(w, air, goal); }
+        if (in_) { ++inside; none += !fit; continue; }
+        ++outside;
+        if (!fit) continue;
+        ++found;
+        double y[oc::WAY_X], c[oc::WAY_U], high = 0;
+        for (double t = 0; t < w.end; t += 0.05) { oc::wayAt(w, t, air, y, c); if (y[oc::WX_S] > 2160 && y[oc::WX_S] < 3080) high = std::fmax(high, y[oc::WX_H]); }
+        top = std::fmax(top, high);
+        crossed += high > 270.5;
+    }
+    std::printf("  from %d places over 270 m where a yoke may cross, %d have no way to be flown; from %d further out, 230 to 296 m up, %d ways, the highest of them %.1f m up in that stretch, %d over 270\n", inside, none, outside, found, top, crossed);
+    CHECK(inside == 60 && none == inside, "%d of %d places over the limit have a way", inside - none, inside);
+    CHECK(found >= 20 && crossed == 0, "%d ways, %d over the limit, %.1f m", found, crossed, top);
+}
+
 // Asked for further out than the yoke that crosses the band, high over the path and fast: it is taken only if it can come down in time, and then
 // goes under the yoke with room, never into it, for every pad. (One of 1,322 such calls ended on the yoke, when only the price of a way held it under.)
 void joinedHighItGoesUnderTheYoke() {
@@ -1855,7 +1942,7 @@ void wilson(int k, int n, double* lo, double* hi) {
     *hi = (c + w) / d;
 }
 
-Pool flyPool(int from, int n) {
+Pool flyPool(int from, int n, bool windy = false) {
     Pool P;
     if (!toHold(PROP)) return P;
     static oc::State hold;
@@ -1870,6 +1957,7 @@ Pool flyPool(int from, int n) {
         g.prop = PROP + m.in(300);
         oc_autoland_pad(id % OC_DECK_PADS);
         oc_deck_disturb(thrust, mass, lag, 0.3, 0.05, (unsigned)id);
+        if (windy) oc_ring_wind((unsigned)id, OC_RING_WIND_MAX * m.u());   // a day and a strength of its own, to the strongest
         oc_auto(OC_AUTO_AUTOLAND);
         if (g.autoMode != OC_AUTO_AUTOLAND) { std::printf("  draw %d refused, %.0f\n", id, al(OC_AL_REFUSED)); ++P.n; continue; }
         const Flight F = fly();
@@ -1892,6 +1980,7 @@ Pool flyPool(int from, int n) {
                 P.waved, P.crashed, P.fails, P.kg / P.n, P.kgMost, P.s / P.n, P.sMost);
     std::printf("  the worst of all: at the fix %.1f m and %.2f m/s; then %.1f m from the glide path's line, %.2f m from the pad's; the touch foreseen, from the fix on, to %.2f m and %.1f s; the touch %.2f m/s, drift %.2f, %.2f m off, %.2f deg; %.2f m/s3, %.1f deg/s, %.2f g\n", P.fix, P.fixV, P.up,
                 P.side, P.spread, P.late, P.sink, P.drift, P.off, P.tilt, P.jerk, P.turn, P.push);
+    if (windy) oc_ring_wind(0, 0);
     return P;
 }
 void judge(const Pool& P) {
@@ -1968,6 +2057,21 @@ void monteCarloDevelopment() { judge(flyPool(1, 100)); }
 // And one held out: draws no pool of the sketch's had flown, flown once, with the autoland settled, and reported as they came
 // (README.md).
 void monteCarloHeldOut() { judge(flyPool(40001, 100)); }
+// And a pool in a wind: the same errors, and on each draw a day of its own at any strength to the strongest. Draws nobody had flown, flown once with the law
+// as it stood on 25 December and not tuned on: the bounds here are what that one flight came to and a little, and say no more than that it is still so.
+// (Draws 50,001 to 50,100 had been flown the same way the hour before, for the README, and landed 100 of 100.) What the touch is foreseen to is
+// the worst of every look from the fix on, and the worst are those of a minute before it, when the wind to come is not known: 2.55 m and 8.1 s, where
+// in the last ten seconds it was 0.9 m and 4.3 s (which is the navigation's error in height, at a quarter of a metre a second). So the 2.5 m the
+// core vouches for (OC_AL_TOUCH_BOUND_M) is still air's.
+void monteCarloInAWind() {
+    const Pool P = flyPool(60001, 100, true);
+    CHECK(P.n == 100 && P.landed == P.n && P.waved == 0 && P.fails == 0, "%d of %d, %d waved off, %d plans failed", P.landed, P.n, P.waved, P.fails);
+    CHECK(P.kgMost < 830 && P.sMost < 235, "%.0f kg and %.0f s at the most", P.kgMost, P.sMost);   // flown: 774 kg, 215 s
+    CHECK(P.fix < 3 && P.fixV < 1 && P.side < 3 && P.up < 30, "%.2f m and %.2f m/s at the fix; %.2f m from the pad's line, %.2f from the glide path's", P.fix, P.fixV, P.side, P.up);
+    CHECK(P.spread < 3 && P.late < 9, "the touch is foreseen to %.2f m, %.1f s", P.spread, P.late);   // 2.55 m, 8.1 s
+    CHECK(P.sink < 0.5 && P.drift < 0.15 && P.off < 1.5 && P.tilt < 0.6, "the touch: %.2f m/s, %.2f m/s, %.2f m, %.2f deg", P.sink, P.drift, P.off, P.tilt);
+    CHECK(P.jerk < 7.5 && P.turn < 8 && P.push < 1.25, "%.2f m/s3, %.1f deg/s, %.2f g", P.jerk, P.turn, P.push);   // 6.82 m/s3 in a gust, 6.6 deg/s, 1.08 g
+}
 
 struct Test { const char* name; void (*fn)(); };
 const Test tests[] = {
@@ -1985,6 +2089,8 @@ const Test tests[] = {
     {"called_off_it_lands_from_the_hover", calledOffItLandsFromTheHover},
     {"shoved_it_finds_another_way", shovedItFindsAnotherWay},
     {"a_way_from_wherever_it_is", aWayFromWhereverItIs},
+    {"the_way_is_a_motion_among_the_stars", theWayIsAMotionAmongTheStars},
+    {"no_way_over_the_yokes_limit", noWayOverTheYokesLimit},
     {"from_anywhere", fromAnywhere},
     {"from_all_over_the_wheel", fromAllOverTheWheel},
     {"looked_at_before_it_is_flown", lookedAtBeforeItIsFlown},
@@ -2011,6 +2117,7 @@ const Test tests[] = {
     {"hash_covers_the_autoland", hashCoversTheAutoland},
     {"monte_carlo_development", monteCarloDevelopment},
     {"monte_carlo_held_out", monteCarloHeldOut},
+    {"monte_carlo_in_a_wind", monteCarloInAWind},
 };
 
 }   // namespace

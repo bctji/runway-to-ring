@@ -218,8 +218,8 @@ it first has the craft until the navigation has it a metre higher again).
 | the way down through the deep air, solved as it is flown: from the hold point, orbit, the port, inside the wheel, over the deck, part way down, out of hand | done |
 | the readouts and `oc_autoland_way()`, by the names autoland-display has them; LEARNT_* left out (nothing is learnt) | done; the page is built on them and its tests are green |
 | wave-off by call, the way out, a person's cues, the director's shadow, the carrier's manner, in the deep air | done |
-| `test/test_autoland.cpp`, 40 tests | green natively, run whole on 25 December |
-| mutations: `.lane/autoland/mut_autoland.py`, 91 | run on 25 December: 71 caught, 20 not (below, and `INVARIANTS.md` G65) |
+| `test/test_autoland.cpp`, 43 tests | green natively, run whole on 25 December |
+| mutations: `.lane/autoland/mut_autoland.py`, 94 | run whole on 25 December, after G66's cure: 75 caught, 19 not (below, and `INVARIANTS.md` G65) |
 | README ("The autoland into the open Ring", "The autoland on the page"), INVARIANTS.md (O26 to O29, O39, O40, G51 to G59, G65), RING_AIR_SPEC.md section 4, the header's words, the provenance row | written anew on 25 December from that run |
 | the WebAssembly build | built; the page's `autoland*`, `tour*`, `scenes`, `challenges` and `sound-listens` test files green on it; the autoland's own 40 tests and `scene.starts_in_balance` as WebAssembly (`ctest --test-dir build-wasm -R`), green on 25 December, 209 s four at a time |
 
@@ -236,8 +236,10 @@ A go at the way from the fix costs 0.76 ms natively and 0.87 as WebAssembly; a c
 last few metres: the lane's own sweeps of 24 December, kept in no test and not flown again.)
 
 **The mutations.** Each breaks the law one way and names the test that must see it; the runner works on four copies and takes a
-quarter of an hour. Of the 88 the lane listed one no longer stood in the code after the mends (its text is mended), and three were
-added for the mends, all caught. Not caught, 20, and what each would take:
+quarter of an hour. Of the 88 the lane listed two no longer stood in the code (their texts are mended); three were
+added for the mends of the morning, two for G66's cure and one more for the frame, all caught; and the yoke forgotten, the way solved
+in a frame that does not turn and the wind left out of the way, not caught at first, have tests of their own now
+(`no_way_over_the_yokes_limit`, `the_way_is_a_motion_among_the_stars`). Not caught, 19, and what each would take:
 
 | not caught | named test | what it would take |
 |---|---|---|
@@ -247,9 +249,6 @@ added for the mends, all caught. Not caught, 20, and what each would take:
 | falling, and stopped no harder than on any day | `thrown_about_it_is_steadied` | a throw downward, low: none is flown (G55) |
 | a way for a hover that ends still pulling down | `called_off_it_lands_from_the_hover` | the bound drawn in: a jolt of 3.48 m/s³, held 3.5 |
 | at the fix with the cabin still | `scene.starts_in_balance` | a bound on the cabin's turn at the start from below, or on its attitude a second on |
-| the yoke forgotten | `joined_high_it_goes_under_the_yoke` | the call that ended on the yoke while only a price held the way under it (1 of 1,322), kept as a case |
-| the way solved in a frame that does not turn | `flies_the_way_it_solved` | a way flown out by the core's own steps with no solving again, or by equations of the test's own |
-| the wind left out of the way | `a_way_from_wherever_it_is` | the same: the test flies each way out by the model that solved it |
 | yawed at speed, and the nose left where it is | `called_in_the_middle_of_something` | a call with the craft yawed, on its wings: none is made |
 | its way run out above the deck, and no other looked for | `sliding_it_does_not_sit_down` | a craft thrown up in the last second: the pushes of the test are sideways |
 | the way drawn from where it was solved, not from where the craft is | `flies_the_way_it_solved` | the first row of `oc_autoland_way` against the craft's place (the page's test holds it) |
@@ -261,6 +260,8 @@ added for the mends, all caught. Not caught, 20, and what each would take:
 | the last of it held to the pad's very middle | `monte_carlo_development` | the sliding touch it once gave: the pool's drift is 0.10 m/s with it and without |
 | the guess on through the floor | `a_way_from_wherever_it_is` | nothing: the going over mends it (149 of 150) |
 | a guess's gaps taken for closed | `a_way_from_wherever_it_is` | nothing: the same (150 of 150) |
+| the price of sliding as steep high up as over the deck | `flies_the_way_it_solved` | nothing now: it stalled the solver until a go was tried by smaller shares (G66), and was caught until then |
+| the start point at the fix with the roof on | `scene.each_is_where_it_says` | nothing: the line taken out does nothing the start before it has not done |
 
 **Contracts changed, to tell the integrating session:** OC_AL_FIX_FAST 94.2 (OC_AL_FIX_SPEED and DECIDE_SPEED are now the schedule's, for a person and the way
 out); OC_AL_WO_PATH, LINE and SPEED are given no more; the readouts from OC_AL_UP_AIR on, OC_AL_SV_*, OC_AL_WAY_*, `oc_autoland_way`, `oc_autoland_way_len`,
@@ -289,8 +290,7 @@ The deep air's flight is done, merged, and written up. What is left:
 
 1. The pool nobody had flown (50001 to 50100) is flown, once, in still air and in a wind, 100 of 100 each way (README's table; G57),
    and is spent. The first way that jammed far out on the path is cured (G66; section 7).
-2. Tests for the mutations that want one (section 4's table): the yoke, the frame that does not turn and the wind left out of the way
-   are the three that are about what the law promises; four more are bounds to draw in.
+2. Tests for the mutations that still want one (section 4's table): four are bounds to draw in, five are cases no test flies.
 3. The solving's time on a slow machine, in a browser (G59): a call from part way down is one step of up to 94 ms here.
 
 Tools of this lane, in the container's scratch folder only: a flier (`fly`), sweeps of calls from states of every kind (`mid`), throws (`kick1`), the solver from drawn

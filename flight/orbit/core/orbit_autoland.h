@@ -100,8 +100,9 @@ int oc_autoland_waveoff(void);
 #define OC_AL_HOME_KG 500.0        /* kg: what the flight home from the hold point takes (the crew's: 413), and a little */
 int oc_autoland_depart(void);
 
-/* m: with the drive, the mass, the swivel and the navigation all wrong none of the Monte Carlo's touches was further than this from where it
-   had been foreseen, from the fix on (test_autoland) */
+/* m: with the drive, the mass, the swivel and the navigation all wrong none of the Monte Carlo's touches in still air was further than this from where it
+   had been foreseen, from the fix on (test_autoland). In a wind it is so of every look less than a minute before the touch; a minute ahead, the wind to come not
+   known, one of a hundred was 2.55 m off (monte_carlo_in_a_wind) */
 #define OC_AL_TOUCH_BOUND_M 2.5
 
 /* indices into oc_autoland_out() */

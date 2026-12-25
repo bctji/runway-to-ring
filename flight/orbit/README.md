@@ -971,7 +971,7 @@ from its first go, a way of 206 m/s that settled at 189 had the propellant to co
 the velocity alone, they are that law's, from when it first has the craft.
 
 
-From the tests (`test/test_autoland.cpp`, 40 of them; the numbers are the tests' own, and not certified in `evidence/`):
+From the tests (`test/test_autoland.cpp`, 43 of them; the numbers are the tests' own, and not certified in `evidence/`):
 
 | | |
 |---|---|
@@ -981,6 +981,8 @@ From the tests (`test/test_autoland.cpp`, 40 of them; the numbers are the tests'
 | what a passenger feels, all the way down | at most 1.05 g; the push within 3.5° of straight through the seats; no change of it faster than 1.01 m/s³ (a lift's is 1 to 2), and from the fix to over the pad 0.51; the cabin turning at 6.0° a second at most; the wings within 0.23° of level from the fix on |
 | clear of the Ring | nothing but the floor nearer than 64 m to any part of the craft; under the yoke spinward of the deck by 123 to 173 m |
 | the air | none, exactly, until 299.9 m; the drive at 0.49 of its thrust at most from 763 m out on |
+| the way's own equations, at 300 places: where its rates put the craft over a turning floor, differenced among the stars by the test | over the air it is pushed by its drive and by nothing else, to a millionth of a metre a second squared: the frame's pull and its turning aside are there, though the test writes neither; in the air a wind is to it what going that much otherwise is in still air, to as little |
+| where a yoke may cross, 2,160 to 3,080 m out | from 60 places there over 270 m, none has a way to be flown; of 46 ways found from further out, 230 to 296 m up, the highest is at 265 m there |
 | the solver alone, from 150 places drawn all over the way in and over the deck, any wind to 12 m/s and any mass | a way from all 150, half in 3 goes and nine tenths in 6; flown out apart, every one goes where it says, to 0.88 m and m/s in any second, and ends on the pad, 0.95 m off at the worst, never under 2.9 m on the way, which is where it stands on its legs, the wing at 36.9° at the most, 1.32 g |
 | from orbit, 25 km off; let go from the port; from inside the wheel; from a hover over the deck | 918 s; 247 s; 180 to 257 s; 26 to 33 s |
 | from forty places all over the wheel | 30 taken, and all land, at most 1.01 m/s³ and 6.1° a second; 10 refused, a spoke too near |
@@ -1009,7 +1011,7 @@ From the tests (`test/test_autoland.cpp`, 40 of them; the numbers are the tests'
 
 **The Monte Carlo** is drawn as the deck crew's is (the drive and the mass each 2 % wrong, the swivel late, the navigation 0.3 m
 and 0.05 m/s wrong an axis; up to 50 m and 0.5 m/s off the hold point on each axis), and besides at any moment of the Ring's
-turn, to any pad, with 300 kg of propellant more or less. It is flown in still air.
+turn, to any pad, with 300 kg of propellant more or less. The two pools of the first rows fly in still air, and one of its own in a wind.
 
 | pool | landed | propellant, mean and most | time, mean and most | the worst touch | the touch as foreseen, from the fix on |
 |---|---|---|---|---|---|
@@ -1017,12 +1019,15 @@ turn, to any pad, with 300 kg of propellant more or less. It is flown in still a
 | draws 40,001 to 40,100 | 100 of 100 | 674 and 743 kg | 195 and 230 s | 0.43 m/s, 0.93 m off the pad's centre | within 1.92 m and 4.4 s |
 | draws 50,001 to 50,100, flown once, on 25 December, and in no test | 100 of 100 | 677 and 784 kg | 192 and 218 s | 0.44 m/s, 1.25 m off the pad's centre | within 1.96 m and 5.2 s |
 | the same draws, each in a wind of any strength to the strongest | 100 of 100 | 679 and 789 kg | 192 and 218 s | 0.40 m/s, 1.00 m off the pad's centre | within 2.21 m and 7.4 s |
+| draws 60,001 to 60,100, each on a day of its own at any strength to the strongest: a test (`monte_carlo_in_a_wind`), flown once before its bounds were written | 100 of 100 | 684 and 774 kg | 190 and 215 s | 0.40 m/s, 1.10 m off the pad's centre | within 2.55 m and 8.1 s, both a minute ahead; in the last ten seconds 0.9 m and 4.3 s |
 
 None waved off, and no plan failed; at the fix within 0.7 m and 0.15 m/s; at most 1.6 m/s³, 6.3° a second and 1.08 g. 100 of 100 says that 96.3 % or more land, at 95 % confidence. The second pool was held
 out from the schedule's law of 23 December. From the way as it is solved now it was not: the lane flew it while it worked, and
 the law was mended once more on 25 December for what one of its draws showed (the last metre handed to and fro). So a pool nobody had flown, draws 50,001 to 50,100, was flown once on that law, in still air and then with a wind of any
 strength on each draw, and is given above as it came: all land; in the wind at most 5.6 m/s³, and one touch 7.4 s from when it was
-foreseen, where the still pools' tests hold 2.5 m/s³ and 6 s. It is in no test, so that no bound is tuned on it.
+foreseen, where the still pools' tests hold 2.5 m/s³ and 6 s. It is in no test. The pool in a wind that is one was drawn after, and its
+bounds are what its one flight came to and a little: 6.8 m/s³ in a gust, and the touch foreseen a minute ahead to no better than the
+wind to come is known. So the 2.5 m the core vouches for is still air's, and in a wind holds of every look less than a minute ahead.
 
 
 **What is weak.** The solver goes downhill from a guess: it finds a way near the one it starts from, not the best of all, and
@@ -1035,7 +1040,7 @@ are held only for the carrier's way and the way out, and for the airliner's were
 jammed, 100 m/s dearer than its neighbours, and had the craft refused with up to 88 kg too many, is cured (`INVARIANTS.md`, G66). A go at the way from the fix costs 0.8 ms natively and 0.9 as WebAssembly
 (measured, alone), so the four of a solve are a fifth of a step's 20 ms; but thrown off its way the craft makes up to a hundred in one
 step, 16 ms and 20 when shoved 18 m on its wings, and a call from part way down is one step of up to 94 ms, in which the picture
-stands still. Of 91 ways the law was broken on purpose its tests catch 71 (`INVARIANTS.md`, G65). The capture holds only as its plans do: a
+stands still. Of 94 ways the law was broken on purpose its tests catch 75 (`INVARIANTS.md`, G65). The capture holds only as its plans do: a
 craft thrown far off its plan in the coast chooses again from where it is, and if no way is clear from there the pilot has it,
 moving; and a plan is looked at as it is planned, so a craft off its plan is that much nearer to things than was asked
 (`INVARIANTS.md`, G51). The small thrusters take no propellant, as everywhere in the sketch, and from far out in the wheel the
