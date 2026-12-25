@@ -31,6 +31,22 @@ bool amongTowers(const State& s) {
     return town >= 0 && townHome(town);
 }
 
+// Whether it flies between two of them and not over them: a tower square beside its way on either side, each wall within `most` m of it and each roof
+// higher than its lowest point (skyline.h, Passing), and not at a walk.
+bool betweenTowers(const State& s, double most) {
+    const double t = timeOf(s);
+    const V3 place = earthFixed(s.r, t), v = s.v - cross(V3{0, 0, WE}, s.r);
+    const int town = norm(s.r) - RE < 1500 ? townAbout(place, 0, t) : -1;
+    if (town < 0 || !townHome(town) || norm(v) < OC_NERVE_SLOW) return false;
+    Posed p;
+    p.at = inTown(town, place);
+    p.x = alongTown(town, earthFixed(rot(s.q, {1, 0, 0}), t));
+    p.y = alongTown(town, earthFixed(rot(s.q, {0, 1, 0}), t));
+    p.z = alongTown(town, earthFixed(rot(s.q, {0, 0, 1}), t));
+    const Passing by = passing(town, p, alongTown(town, earthFixed(v, t)), most, 0);
+    return by.left >= 0 && by.right >= 0;
+}
+
 // How a row stands after this step.
 void watch(const State& s, JobRow& r) {
     const JobState& k = s.job;
@@ -67,13 +83,13 @@ void watch(const State& s, JobRow& r) {
             if (s.nerve.called - i <= NERVE_CALLS) {
                 const NerveCall& call = s.nerve.calls[i % NERVE_CALLS];
                 const int asked = (int)std::lround(a);
-                // Asked loosely (D), between two walls is also what anybody would call it: right through a town under its roofs, or past one wall of it
-                // closely, under that wall's roof, with the town's other towers about. Nerve's own act wants both walls square beside the craft at once and
-                // under 105 m apart, and a street flown 13 m from a wall, the towers staggered along it, has no such moment.
-                const bool loosely = d > 0 && asked == OC_ACT_THREAD && (call.act == OC_ACT_TOWN || (call.act == OC_ACT_SHAVE && amongTowers(s)));
-                if (loosely || ((call.act == asked || (asked == OC_ACT_THREAD && call.act == OC_ACT_EDGE)) && under(c, call.size))) r.got += 1;   // on edge it is between two walls all the same
+                if ((call.act == asked || (asked == OC_ACT_THREAD && call.act == OC_ACT_EDGE)) && under(c, call.size)) r.got += 1;   // on edge it is between two walls all the same
             }
         r.from = s.nerve.called;
+        // Asked loosely (D, m), between two walls is also what anybody would call it: a tower square beside the craft's way on either side, each within
+        // so far and its roof higher than the craft. Nerve's own act wants the two walls under 105 m apart and none over 60 m off, and whoever flew
+        // down a street 13 m from one wall, the next tower across a car park, was told at the end that they had not been between two of the towers.
+        if (d > 0 && r.got < b && std::lround(a) == OC_ACT_THREAD && betweenTowers(s, d)) r.got = b;
         done(r.got >= b);
         break;
     case OC_ASK_BANK:

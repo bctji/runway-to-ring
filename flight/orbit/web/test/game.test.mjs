@@ -451,12 +451,12 @@ for (const job of JOBS) {
   });
 }
 
-test('First Light: down a street 14 m from a wall and under its roof is between two of the towers, as its words say; over the roofs is not', { skip: noCore }, async (t) => {
+test('First Light: down a street with a tower on either side and under their roofs is between two of the towers, as its words say; over the roofs is not', { skip: noCore }, async (t) => {
   const c = await core(), job = jobOf('first-light'), row = job.asks.findIndex((q) => q.act === 'thread');
   // the job's own player, down the street east of the tallest tower: no moment with a wall square on either side under 105 m apart, which is nerve's THREADED
   const r = await flyJob(c, job, PLAYERS['first-light']);
   t.diagnostic(`${saidOf(job, r.j)}; ${r.acts.map(actWords).join(', ')}`);
-  assert.ok(r.acts.some((a) => a.act === ACT.shave && a.size < 20) && !r.acts.some((a) => a.act === ACT.thread || a.act === ACT.edge), r.acts.map(actWords).join(', '));
+  assert.ok(!r.acts.some((a) => a.act === ACT.thread || a.act === ACT.edge), r.acts.map(actWords).join(', '));
   assert.deepEqual([r.now, r.stands[row], r.mark], [JOB.done, 1, 3], saidOf(job, r.j));
   // the same over the roofs, 150 m up all the way: not between them
   const high = await flyJob(c, job, ({ s, h, m }) => {

@@ -21,7 +21,7 @@
         { "must": 0, "ask": "up", "over": 25, "line": "Take off: let it run, then hold S to lift the nose", "thumb": "Take off: let it run, then pull the stick back", "air": "Off the ground: keep the nose up, and climb", "words": "off the runway", "said": "You are off. Come left, toward the Sun: the towers are under it." },
         { "must": 1, "ask": "pass", "e": 21143, "n": -14922, "u": 150, "within": 460, "line": "Out over the towers, toward the Sun", "words": "over the towers of Dallas", "mark": "Dallas", "said": "Dallas has looked up from its breakfast." },
         { "must": 1, "ask": "mach", "mach": 1, "line": "And faster than sound: hold = and let it run", "thumb": "And faster than sound: THR to the top, and let it run", "words": "through Mach 1", "said": "That was the sound barrier. They will write to us about that." },
-        { "may": true, "ask": "act", "act": "thread", "times": 1, "among": 1, "words": "between two of the towers, not over them", "said": "Between them? We had said over." },
+        { "may": true, "ask": "act", "act": "thread", "times": 1, "among": 250, "words": "between two of the towers, not over them", "said": "Between them? We had said over." },
         { "may": true, "ask": "act", "act": "bang", "times": 1, "words": "Mach 1 under 300 m, for whoever is not up yet", "said": "Well, that is everybody up." }
       ],
       "done": ["Good. Leave it anywhere; somebody will come for it.", "There is a man on a roof down there, dancing.", "Eleven complaints, Zero-One, and one proposal of marriage."]
