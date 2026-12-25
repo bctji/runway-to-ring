@@ -48,9 +48,12 @@ What the pilots cannot do is theirs, not the guard's: under 25 m the page's play
 
 ## What is left
 
-- **The bend at speed** (INVARIANTS GK14): the 7 false takes left in the Range. A way out that goes on with the turn the craft is in (as `ALONG` does with the
-  valley's, but with the craft's own lateral push and climb, for some seconds, and then judged again) is the mend I would try; `leant` and `pullOut` already
-  fly a turn given in `a.turn`.
+- **The bend at speed** (INVARIANTS GK14): the 7 false takes left in the Range. Tried and taken out again: a way out that goes on with the turn the craft is
+  in (its own push to the side kept for three seconds, then the first way's pull; one more of `WAYS[]`, the turn kept in `GuardState`). It changed none
+  of the seven: the made-up pilots are taken before they have begun to turn, for they look a second and a half ahead and the guard's ways out need more.
+  What would let them be is the way along the valley (`ALONG`) flown at the speed the craft has: it is flown at `ALONG_SPEED`, 170 m/s, and from
+  240 m/s its look comes to the wall by a hair (-0.1 m in the one I traced, 160 m over the river past the bridge), where the pilot's own turn at 7.6 g
+  clears it by 14 m. `ALONG` is the other lane's.
 - **The landing** (GK12): 82 takes in 120 landings by hand, 70 false, the longest 3.4 s (before: 108, 93, 4.5 s). At 4 to 7 m up the guard's own flare,
   as its look has it, ends with the bells in the runway (`touched` -1, low -2.6), and the pilot's hands held do not put the wheels down within the 1.5 s
   `pilotLands` flies. Either the flare's look is too hard on the tail (the other lane's: the `LAND` plan), or `pilotLands` must look further, which costs
