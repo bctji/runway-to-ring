@@ -1188,7 +1188,13 @@ export class WalkWorld {
   // where in the picture the sky is seen: over the walls, and through the windows in them, which may be anywhere
   skyWindow(eye, axes, fov, aspect) { return this.near && this.near.walls.windows ? { x0: 0, x1: 1, y0: 0, y1: 1 } : openSkyWindow(eye, axes, fov, aspect); }
   // in the hub's hall: where in the picture its wells are, and the sky with them, as boxes; none when no well is in it
-  hallSky(eye, axes, fov, aspect) { return hallSkyBoxes(eye, axes, fov, aspect); }
+  // (and with no well in it nothing outside the hall is drawn at all, for this frame: update() has it back for the next)
+  hallSky(eye, axes, fov, aspect) {
+    const boxes = hallSkyBoxes(eye, axes, fov, aspect), seen = boxes.length > 0;
+    this.band.visible = this.outside.visible = seen;
+    if (this.far && this.ctx.ring.group.parent === this.scene) this.ctx.ring.group.visible = seen;
+    return boxes;
+  }
   get far() { return this.open && this.ctx.ring ? this.ctx.ring.open : null; }            // the land seen from the air, and its light
 
   dispose() {   // for good: the other world is to be walked in, and this one with it
@@ -1258,7 +1264,8 @@ export class WalkWorld {
       const L = this.light;
       this.hallFolk.update(o.t, eye, { sun: L.uSun.value.toArray(), sunLight: L.uSunLight.value.toArray(), lamp: L.uLobbyLight.value.toArray() });
     }
-    // (the band and the spokes are drawn from the hall too: they are seen through the wells in its floor)
+    // (the band and the spokes are drawn from the hall too: they are seen through the wells in its floor, when one is in the picture)
+    this.band.visible = this.outside.visible = true;
     for (let k = 0; k < RING.spokes; k++) {
       const car = this.cars[k], r = o[`carR${k}`], th = k * SECTOR;
       const up = outward(th).map((v) => -v), sp = spinward(th);
