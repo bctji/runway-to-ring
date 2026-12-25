@@ -27,7 +27,7 @@ extern "C" {
 #define OC_GULF_LAT 28.79          /* degrees: the platform, and the middle of the Gulf's own level */
 #define OC_GULF_LON (-94.53)
 #define OC_GULF_SHORE_DEG 320.0    /* from it, the way to the shore and the way the great wave goes: from north, clockwise */
-#define OC_GULF_SHORE_M 20000.0    /* m: and how far off the island's beach is (orbit_shore.h) */
+#define OC_GULF_SHORE_M 6000.0     /* m: and how far off the island's beach is (orbit_shore.h) */
 #define OC_GULF_COAST_M 59500.0    /* m: and the mainland, where the sea's own waves have died away */
 #define OC_GULF_DEPTH_M 150.0      /* m of water under the platform and out from it */
 

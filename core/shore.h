@@ -10,7 +10,9 @@ double shoreBed(double along, double aside);     // m over the sphere: the groun
 double shoreHeight(V3 place);                    // the same under a place, Earth-fixed
 double shoreCalm(double along, double aside);    // 0 to 1: how much of the sea's own waves is left there
 bool shoreDry(V3 place, double t);               // whether the ground under a place stands out of the water there and then
-double shoreMost();                              // m: nothing of it higher
+double shoreMost();
+struct RigBox;
+int shoreBoxes(const RigBox** boxes);            // what is built on it: along is m shoreward of the island's foot, aside m to the right of its middle                              // m: nothing of it higher
 void shoreWriteOut(const State& s);
 
 }   // namespace oc

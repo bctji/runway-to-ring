@@ -585,7 +585,7 @@ void theShipRidesTheSea() {
 void itGoesOutToMeetTheWave() {
     const oc::SeaState sea = {1, 20000, 20180};
     double met = 0, where = 0, top = 0, steep = 0, nearest = 1e9, last = 0, fastest = 0, at0 = 0, sailed = 0;
-    for (int i = 0; i < 50 * 370; i += 5) {   // until the wave comes to where the floor rises, ten kilometres on: what it has carried is reckoned by its height (sea.cpp, greatAt), which grows there
+    for (int i = 0; i < 50 * 228; i += 5) {   // until the wave comes to where the floor rises, two and a half kilometres on: what it has carried is reckoned by its height (sea.cpp, greatAt), which grows there
         const double t = 20000 + i * OC_DT;
         look(t, sea);
         const double along = ship(OC_SHIP_ALONG), up = ship(OC_SHIP_UP);
