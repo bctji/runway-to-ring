@@ -260,7 +260,8 @@ const STREET_FRAGMENT = (count) => /* glsl */ `
     vec3 light = airSun(0.0, mus) * max(mus, 0.0) * shade + airSky(mus) * open_(0.0) * 1.25;
     // the lamps along it by night, each a pool, and the cars' own
     float pool = exp(-pow(length(vec2((fract(along / 32.0) - 0.5) * 32.0, across - ${(STREET + 0.6).toFixed(1)})) / 8.5, 2.0)) * step(road, ${(STREET + WALK + 4).toFixed(1)});
-    vec3 shine = uDark * (c * pool * vec3(1.0, 0.74, 0.44) * 0.95 + (going.a + outer.a) * tarred * (side * (east_ ? 1.0 : -1.0) > 0.0 ? vec3(0.9, 0.9, 0.8) : vec3(0.7, 0.05, 0.03)) * 0.35);
+    // (the pools dim with distance as the lamps' own points do, earth-night.js: undimmed, a downtown 5 km off at dawn was a pale disc)
+    vec3 shine = uDark * clamp(1700.0 / dist, 0.035, 1.0) * (c * pool * vec3(1.0, 0.74, 0.44) * 0.95 + (going.a + outer.a) * tarred * (side * (east_ ? 1.0 : -1.0) > 0.0 ? vec3(0.9, 0.9, 0.8) : vec3(0.7, 0.05, 0.03)) * 0.35);
     vec3 col = seen(c * light / 3.14159265, d, dist) + shine;
     float gone = smoothstep(0.80, 1.0, length(vTown) / uTownAt.z + 0.10 * (chance(block + 2.0) - 0.5));
     gl_FragColor = vec4(col, 1.0 - gone);
