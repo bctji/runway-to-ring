@@ -134,6 +134,13 @@ void watch(const State& s, JobRow& r) {
         done(r.got >= a - 1e-9);
         break;
     }
+    case OC_ASK_STONES: {
+        int struck = 0;
+        r.got = stonesPast(s, a, &struck);
+        if (struck) r.stands = -1;
+        else done(s.stones.n > 0 && r.got >= s.stones.n);
+        break;
+    }
     case OC_ASK_CREST: {
         double away, over;
         const bool there = seaCrest(s, &away, &over);

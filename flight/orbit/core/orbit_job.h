@@ -59,6 +59,7 @@ enum {
     OC_ASK_BELOW,    /* never over A m above the ground or the water under it, for more than B s on end. m, the most so far */
     OC_ASK_HOLD,     /* held within D m of the place A B C (site axes, m) at F m/s or slower, E s of it, all told. s so far */
     OC_ASK_LAP,      /* A times round the Ring's band, no higher than B m over its floor: what is flown higher, or beside it, does not count. rounds so far, either way */
+    OC_ASK_STONES,   /* all the stones there are (orbit_stones.h) on a way past the hub by A m or more; broken once one has struck it. how many are */
     OC_ASK_CREST,    /* over the great wave (orbit_sea.h) as its crest goes by under, no higher than A m over the water (0: however). m over it */
     OC_ASK_COUNT
 };

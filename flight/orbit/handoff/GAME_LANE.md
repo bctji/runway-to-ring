@@ -10,6 +10,14 @@ Branch `lane/game`, begun from `integration/wip` on 2026-12-24. The brief is `TH
 - **Dallas** as one flies through it: `web/src/earth-town.js`.
 - **Next:** 10 (its stones are a part of the core still to be written); 9 and 12 want the deep air (lane/ring-air), 4 and 6 the hover (lane/thrust-vectoring), 5 the storm (lane/ocean); 13 last. The hut's place in 3 is mine until lane/mountains has built one (asked at 22:49).
 
+## In hand (2026-12-25, 00:52)
+
+- **Handed over and in**: d102252b, as integration/wip 644e188.
+- **Job 10, Stones: the core holds** (`core/stones.*`, `orbit_stones.h`, `test/test_stones.cpp`, six tests): lumps of snow drift to the port, the drive's plume pushes them, and braking at one, bells first, blows it off. The page's part is written and
+  not hooked up (`web/src/stones-shape.js`, `game-stones.js`). Next: `game-jobs.js` (the asking `stones: ['clear']`, `oc_stones` as the job begins), `game-log.js` (the stones drawn, the mark on the next, `stoneHint` under the line), the row in `jobs.json`, a
+  made-up pilot in `game.test.mjs`. Asked for by 4 (the nose at the next stone), = and 3 (the bells to it), which `stonesAim` gives these holds while there are stones.
+- **Job 6, Twenty Seconds, flies** on the hover (thrust-vectoring's d30c143f) and the ocean's nine (60e17baf): merged below as wip, for the hover is not handed over yet.
+
 ## What was decided, and why
 
 - **What a chain is worth is points times the number of different acts**, and not times the acts: so the way to more is to do something else next, and not the same again. Another wall is as good as new, for a street is a run of walls; the same one again is worth half, for else one flies round one tower.

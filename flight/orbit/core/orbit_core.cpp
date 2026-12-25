@@ -711,7 +711,9 @@ void approach(State& s, const Local& L, double* throttle) {
 V3 holdRates(State& s, const Local& L, Q hold, double gain, double limit) {
     Q target = hold;
     const double t = timeOf(s);
-    if (s.sas == OC_SAS_PROGRADE) target = attitudeToward(s.v, L.up, 0, s.q);
+    V3 way;
+    if (stonesAim(s, &way)) target = attitudeToward(way, L.up, 0, s.q);   // among stones it is the next of them that one goes by (stones.cpp)
+    else if (s.sas == OC_SAS_PROGRADE) target = attitudeToward(s.v, L.up, 0, s.q);
     else if (s.sas == OC_SAS_RETROGRADE) target = attitudeToward(s.v * -1.0, L.up, 0, s.q);
     else if (s.sas == OC_SAS_TARGET && ring.valid) target = attitudeToward(ringPos(t) - s.r, L.up, 0, s.q);
     const V3 wc = ratesToward(s, target, gain, limit);
@@ -812,7 +814,7 @@ void lieStill(State& s) {
 }
 
 void stepOnce(State& s) {
-    if (dockRide(s)) { ++s.n; nerveAfterStep(s); jobAfterStep(s); return; }   // docked, or wrecked on the ring: the ring carries the craft (dock.cpp)
+    if (dockRide(s)) { ++s.n; stonesAfterStep(s); nerveAfterStep(s); jobAfterStep(s); return; }   // docked, or wrecked on the ring: the ring carries the craft (dock.cpp)
     if (s.crashed) { lieStill(s); ++s.n; return; }
     const Local L = localOf(s);
     boomSee(s, L);     // the sound barrier only looks (boom.cpp)
@@ -851,6 +853,7 @@ void stepOnce(State& s) {
     dockAfterStep(s);
     deckAfterStep(s);
     autolandAfterStep(s);
+    stonesAfterStep(s);  // none, but in the job they are for (stones.cpp)
     nerveAfterStep(s);   // the score of it only looks (nerve.cpp)
     jobAfterStep(s);     // and what was asked (job.cpp)
 }
@@ -873,6 +876,7 @@ void startFlight() {
     showReset(g);
     boomReset(g);
     guardReset(g);  // off: oc_guard sets it
+    stonesReset(g); // none: oc_stones lets them come
     nerveReset(g);  // off: oc_nerve sets it
     jobReset(g);    // none: oc_job begins one
     hands.gearDown = 1;
@@ -988,6 +992,7 @@ void writeOut() {
     showWriteOut(s);
     boomWriteOut(s);
     guardWriteOut(s);
+    stonesWriteOut(s);
     nerveWriteOut(s);
     jobWriteOut(s);
     craftWriteOut(s);
@@ -1014,6 +1019,7 @@ unsigned flightHash() {
     tvHash(g, h);         // nothing with the mode off
     showHash(g, h);       // nothing but in the display
     guardHash(g, h);      // nothing with the guard off
+    stonesHash(g, h);     // nothing while there are no stones
     nerveHash(g, h);      // nothing with the score off
     jobHash(g, h);        // nothing with no job begun
     seaHash(g, h);        // nothing until the great wave is let go
