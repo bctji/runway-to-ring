@@ -1092,7 +1092,9 @@ the land 4,850 m below, the land turning with one, a radiator's edge on the othe
 stars past it. The hub turns with the wheel, so each well looks at one country for good, and the hall says which: its
 colour on the floor beside the well, its name on the wall over it. The belt lies where the hub leaves the view free: past
 the collar (which reaches 60 m along the axis), short of the first hoop, each well between a spoke's line and the radiator
-midway to the next; through the shell a well widens to its mouth, so that one sees out of it from beside it too.
+midway to the next; through the shell a well widens to its mouth, so that one sees out of it from beside it too. Even so, 10 m of
+shell is as much lining as glass to whoever stands beside a well and not on it: the lining is polished plate, and mirrors
+the Earth where it stands and the band of the land, lit where the Sun is on it (worked out for each plate, not drawn twice).
 
 The Sun comes in through the wells and nowhere else. A place in the hall is in the Sun if the line from it to the Sun
 leaves through a well's glass and its mouth and then clears the Ring (`hallSun`, and the same arithmetic in the shader):

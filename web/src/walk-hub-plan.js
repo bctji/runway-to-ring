@@ -195,6 +195,43 @@ export const HALL_PAINT_GLSL = /* glsl */ `
   }
 `;
 
+// ---- the wells' lining ---------------------------------------------------------------------------------------------------------
+
+// Through 10 m of shell a well is as much lining as glass to whoever stands beside it and not over it. So the lining is polished
+// plate, and shows what is outside by reflection: the Earth where it stands, the band of the land where a line from the
+// plate meets the wheel's floor, lit where the Sun is on it, and the dark between. Worked out, not mirrored: the land in it is its
+// colour and its light, not its streets. d: the way the reflected line goes, a unit vector.
+export const LINING_GLSL = /* glsl */ `
+  vec3 hallOutside(vec3 p, vec3 d) {
+    float rp = length(p.xz);
+    if (dot(p.xz, d.xz) <= 0.02 * rp) return uLobbyLight * 0.22;        // back into the hall: its own light
+    vec3 col = vec3(0.0);
+    float earth = smoothstep(0.34, 0.40, dot(d, uEarth));               // the Earth, 68 degrees to its limb from here
+    col += earth * (vec3(0.02, 0.03, 0.06) + vec3(0.9, 1.25, 1.9) * uEarthLight * (0.6 + 2.2 * smoothstep(0.34, 0.5, dot(d, uEarth)) ));
+    float a = dot(d.xz, d.xz);
+    if (a > 1e-6) {                                                     // the land, where the line meets the floor's cylinder
+      float b = dot(p.xz, d.xz), t = (-b + sqrt(max(0.0, b * b - a * (rp * rp - RF * RF)))) / a;
+      vec3 q = p + t * d;
+      float on = 1.0 - smoothstep(HALF - 30.0, HALF + 30.0, abs(q.y));
+      if (on > 0.0) {
+        vec3 up = vec3(-q.x, 0.0, -q.z) / RF;
+        vec3 land = mix(vec3(0.06, 0.12, 0.045), vec3(0.05, 0.09, 0.12), 0.5 + 0.5 * sin(atan(q.x, q.z) * 7.0 + q.y * 0.004));
+        vec3 light = uFillSky * 0.6 + uSunLight * max(dot(up, uSun), 0.0) * sunReach(q + up * 2.0, uSun);
+        col = mix(col, land * light, on);
+      }
+    }
+    return col;
+  }
+  // a plate of the lining at p facing n, seen from the eye: what it mirrors, more of it the lower one looks along it; and its seams
+  vec3 hallLining(vec3 base, vec3 p, vec3 n, out vec3 emit) {
+    vec3 v = normalize(p - cameraPosition);
+    float fres = 0.3 + 0.7 * pow(1.0 - max(dot(-v, n), 0.0), 3.0), r = length(p.xz);
+    float seam = 1.0 - 0.5 * max(lines(r - RL, 2.5, 0.03, fwidth(r)), lines(atan(p.x, p.z) * RL, 4.0, 0.03, length(vec2(fwidth(p.x), fwidth(p.z)))));
+    emit = hallOutside(p, reflect(v, n)) * fres * seam;
+    return base * (1.0 - fres) * seam;
+  }
+`;
+
 // ---- the dial ---------------------------------------------------------------------------------------------------------------
 
 // On the far wall, straight before whoever comes in at the hatch: the wheel as it stands round the hall at this moment, each
