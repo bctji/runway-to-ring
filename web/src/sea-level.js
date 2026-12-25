@@ -3,16 +3,17 @@
 // hold both to the core. MIT.
 
 import { RE, add, cross, dot, scale, siteAxes, sub, unit } from './frames.js';
+import { calmAt } from './shore-level.js';
 
 // orbit_sea.h's, held equal to it by a test
-export const GULF = { lat: 28.79, lon: -94.53, shoreDeg: 320, shoreM: 60000, depth: 150 };
+export const GULF = { lat: 28.79, lon: -94.53, shoreDeg: 320, shoreM: 20000, depth: 150 };
 export const SEA_OUT = ['near', 'height', 'over', 'x', 'y', 'most', 'wave', 'waveEta', 'waveAway', 'waveHigh', 'wavePace', 'waveCrest', 'waveFront', 'waveBack', 'waveDraw', 'waveDrawAt', 'waveDrawLong', 'waveBreaks'];
 // the great wave's, in the deep and from side to side; and its own length there, m, by the third order (sea.cpp, Run)
 export const GREAT = { tall: 110, full: 4500, gone: 11000, bow: 45000, soon: 30, late: 3600 };
 export const STEEPNESS = GREAT.tall / GULF.depth;
 export const GREAT_LONG = GULF.depth / (Math.sqrt(0.75 * STEEPNESS) * (1 - (5 * STEEPNESS) / 8 + (71 * STEEPNESS * STEEPNESS) / 128));
 export const SEA_WAVES = 14, WAVE = { east: 0, north: 1, tall: 2, turns: 3, phase: 4, fields: 5 };
-// where the waves are whole and where they are gone (sea.cpp, share): m from the platform; on the way to the shore; east of it; north
+// where the waves are whole and where they are gone (sea.cpp, share): m from the platform; on the way to the mainland past the island; east of it; north
 export const REACH = { full: 300000, gone: 450000, shoal: 40000, shore: 59500, west: -270000, westFull: -215000, north: 75000, northFull: 40000 };
 
 const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -32,7 +33,7 @@ export function toSite(v, site) { return [dot(v, site.east), dot(v, site.north),
 export function shareAt(x, y) {
   const off = Math.hypot(x, y), to = x * TO_SHORE[0] + y * TO_SHORE[1], R = REACH;
   if (off >= R.gone || x <= R.west || y >= R.north || to >= R.shore) return 0;
-  return (1 - smooth(R.full, R.gone, off)) * (1 - smooth(R.shoal, R.shore, to)) * smooth(R.west, R.westFull, x) * (1 - smooth(R.northFull, R.north, y));
+  return (1 - smooth(R.full, R.gone, off)) * (1 - smooth(R.shoal, R.shore, to)) * smooth(R.west, R.westFull, x) * (1 - smooth(R.northFull, R.north, y)) * calmAt(to, x * TO_SHORE[1] - y * TO_SHORE[0]);   // and the island takes what comes to it
 }
 
 // A wave stands up in the mesh where a step from corner to corner is no more of its turn than the first of these, rad, and not at all past the second.
