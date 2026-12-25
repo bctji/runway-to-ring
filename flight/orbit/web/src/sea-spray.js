@@ -419,7 +419,7 @@ const DRIFT_FRAGMENT = /* glsl */ `
 // the wave it is a pale, torn edge along the top, which no horizon has; from above and from the side a plume, by which the eye has the crest's line and its pace.
 // Three sheets of it, one over the other: the heavy spray low and close behind the crest, and over it the mist, which the eddy in the lee of the hill carries up
 // higher than the crest and lets sink slowly; so it has a depth from the side, and from before the wave there is something of it over the top.
-const VEIL = { back: 420, grid: [176, 20], sheets: [[11, 8, 70, 0.26, 1], [34, 28, 120, 0.13, 0.5], [64, 60, 160, 0.08, 0.22]] };   // m behind the crest it reaches; its corners, along the crest and back; each sheet's rise, m, in how many m, how far it thins out, how much it hides, how fast it sinks
+const VEIL = { back: 420, grid: [176, 20], sheets: [[11, 8, 70, 0.26, 1, 0.78], [34, 28, 120, 0.13, 0.5, 0.5], [64, 60, 160, 0.08, 0.22, 0.36]] };   // m behind the crest it reaches; its corners, along the crest and back; each sheet's rise, m, in how many m, how far it thins out, how much it hides, how fast it sinks, and the most it hides however it is looked along: mist is seen through
 const VEIL_VERTEX = /* glsl */ `
   attribute vec2 aAt;            // along the crest and behind it, 0 to 1
   attribute float aSheet;        // which of the sheets
@@ -431,6 +431,7 @@ const VEIL_VERTEX = /* glsl */ `
   uniform vec2 uRidge;
   uniform vec4 uSheet[${VEIL.sheets.length}];
   uniform float uSink[${VEIL.sheets.length}];
+  uniform float uMost[${VEIL.sheets.length}];
   uniform float uPace;
   uniform float uDriftTime;
   uniform float uMuch;
@@ -442,7 +443,7 @@ const VEIL_VERTEX = /* glsl */ `
   varying vec3 vLie;             // how the sheet lies there, as a normal
   varying vec2 vEdge;
   varying float vThrown;
-  varying vec2 vThins;           // over how many m the sheet thins out, and how much it hides
+  varying vec3 vThins;           // over how many m the sheet thins out, how much it hides, and at the most
   vec3 placed(float s, float aside, float thrown, out float ground) {
     vec4 sheet = uSheet[int(aSheet)];
     float on, top = greatHigh(vec2(crestAhead(aside), aside), on);
@@ -466,7 +467,7 @@ const VEIL_VERTEX = /* glsl */ `
     vOn = vec3(s, aside, ground);
     vEdge = vec2(abs(w), aAt.y);
     vThrown = thrown;
-    vThins = uSheet[int(aSheet)].zw;
+    vThins = vec3(uSheet[int(aSheet)].zw, uMost[int(aSheet)]);
     gl_Position = projectionMatrix * viewMatrix * vec4(vRel, 1.0);
   }
 `;
@@ -480,21 +481,23 @@ const VEIL_FRAGMENT = /* glsl */ `
   varying vec3 vLie;
   varying vec2 vEdge;
   varying float vThrown;
-  varying vec2 vThins;
+  varying vec3 vThins;
   ${LIT}
   void main() {
     float s = vOn.x;
     // drawn out the way the wave goes, where the air has it; finer close to the crest
     vec4 n = textureLod(uGrain, vec3(vOn.y / 46.0, vOn.z / 230.0, uDriftTime * 0.03), 0.0), m = textureLod(uGrain, vec3(vOn.y / 13.0 + 0.3, vOn.z / 64.0, uDriftTime * 0.07), 0.0);
     float thick = smoothstep(0.0, 0.04 * vThins.x, s) * exp(-s / vThins.x) * (0.45 + 0.55 * smoothstep(0.3, 0.9, vThrown));
-    float torn = smoothstep(0.34, 0.80, 0.55 * n.b + 0.45 * m.r + 0.45 * thick);
+    float fine = textureLod(uGrain, vec3(vOn.y / 3.7 + 0.6, vOn.z / 19.0, uDriftTime * 0.19), 0.0).g;   // seen near by, it is drops and threads
+    float torn = smoothstep(0.34, 0.80, 0.42 * n.b + 0.34 * m.r + 0.24 * fine + 0.45 * thick);
     float a = uMuch * vThins.y * thick * torn * (1.0 - smoothstep(0.88, 1.0, vEdge.x)) * (1.0 - smoothstep(0.80, 1.0, vEdge.y)) * (1.0 - smoothstep(${f(GREAT.full)}, ${f(GREAT.gone * 0.8)}, abs(vOn.y)));
     // a sheet stands for a layer of mist as deep as the sheets are apart: looked along, there is the more of it in the way
-    a = 1.0 - exp(-a / max(abs(dot(normalize(vRel), normalize(vLie))), 0.28));
+    float square = abs(dot(normalize(vRel), normalize(vLie)));
+    a = vThins.z * (1.0 - exp(-a / (vThins.z * max(square, 0.28)))) * smoothstep(0.015, 0.20, square);   // but where a sheet is seen on edge it would be a line in the sky, which mist has not
     if (a < 0.004) discard;
-    vec3 lie = normalize(vLie + (n.rgb - 0.5) * 0.8);
+    vec3 lie = normalize(vLie + (n.rgb - 0.5) * 1.6);   // lit as drops in the air are, from all round: it has no side of its own
     lie *= sign(-dot(lie, vRel));   // seen from either side
-    gl_FragColor = vec4(dropsLit(vRel, lie, 0.2 + 0.6 * a), a);
+    gl_FragColor = vec4(dropsLit(vRel, lie, 0.15 + 0.3 * a), a);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
@@ -521,7 +524,7 @@ export class Spindrift {
     sheet.setAttribute('aSheet', new THREE.BufferAttribute(which, 1));
     sheet.setAttribute('position', new THREE.BufferAttribute(new Float32Array(sheets * one * 3), 3));
     sheet.setIndex(index);
-    Object.assign(this.uniforms, { uSheet: { value: VEIL.sheets.map((v) => new THREE.Vector4(...v.slice(0, 4))) }, uSink: { value: VEIL.sheets.map((v) => v[4]) } });
+    Object.assign(this.uniforms, { uSheet: { value: VEIL.sheets.map((v) => new THREE.Vector4(...v.slice(0, 4))) }, uSink: { value: VEIL.sheets.map((v) => v[4]) }, uMost: { value: VEIL.sheets.map((v) => v[5]) } });
     this.veil = new THREE.Mesh(sheet, new THREE.ShaderMaterial({ vertexShader: VEIL_VERTEX, fragmentShader: VEIL_FRAGMENT, uniforms: this.uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
     Object.assign(this.veil, { frustumCulled: false, renderOrder: 5, name: 'sea.veil' });
     this.mesh = new THREE.Group();
