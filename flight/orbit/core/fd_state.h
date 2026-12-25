@@ -13,6 +13,12 @@ struct FdState {
     int home;                 // a flight home is under way: its crew has flown, and it has not ended
     int source;               // whose guidance runs in the shadow: 0 none, 1 the crew to orbit, 2 the flight home, 3 the autoland
 
+    // The goal the pilot has said (oc_fd_goal), and where the craft stands on the way to it. All nought while none has been
+    // said, and then in no hash, so that a flight from before there were goals replays to the same number.
+    int goal;                 // OC_FD_GOAL_*
+    int leg, no, arrived;     // OC_FD_LEG_*, OC_FD_NO_*, and 1 at the goal
+    int orbit, reach;         // 1 while the craft counts as in orbit, and as within the approach's reach of the Ring: each kept with a margin
+
     // The guidance's memory, as its crew keeps it in State, carried on while the pilot flies: the crew to
     // orbit's phase, its pitch and bank targets and its insertion plan; the gear as the guidance has it; and
     // the flight home's whole state, return.cpp's own.

@@ -13,6 +13,11 @@
 // TEST: quiet_where_others_show
 // TEST: flown_to_orbit
 // TEST: flown_home
+// TEST: goal_reads_out
+// TEST: goal_leaves_the_flight_alone
+// TEST: goal_picks_the_leg
+// TEST: goal_changed_in_flight
+// TEST: goal_does_not_flicker
 
 #include "../core/orbit_core.h"
 #include "../core/orbit_dock.h"
@@ -593,6 +598,221 @@ void flownHome() {
     print("taken falling to the air, the person without the lead", fly(4000, 0));
 }
 
+
+// ---- the goal ---------------------------------------------------------------------------------------------
+
+double fdo(int i) { return oc_fd_out()[i]; }
+const char* legName(int leg) {
+    static const char* const names[] = {"none", "climb", "rendezvous", "dock", "way in", "deck", "let go", "lift", "home", "arrived"};
+    return leg >= 0 && leg <= OC_FD_LEG_ARRIVED ? names[leg] : "?";
+}
+
+// The crew to orbit, and 5 s more with the hands on and off everything.
+void crewToOrbitThenHands() {
+    oc_reset(LAT, LON, HDG);
+    while (get(OC_PHASE) != OC_PH_ORBIT && get(OC_T) < 1500) oc_step(50);
+    oc_auto(OC_AUTO_OFF);
+    oc_controls(0, 0, 0, 0, 0, 0, 0, 0, 0);
+    oc_step(250);
+}
+
+// The goal is said, read back and kept: none said at a reset; a number that is no goal is refused and changes nothing;
+// its block reads out; and with none said the state's hash is what it was before there were goals, while a goal said is
+// in it.
+void goalReadsOut() {
+    oc_reset(LAT, LON, HDG);
+    CHECK(oc_fd_out_len() == OC_FDO_COUNT, "the block is %d long", oc_fd_out_len());
+    CHECK(fdo(OC_FDO_GOAL) == OC_FD_GOAL_CREW && fdo(OC_FDO_LEG) == 0 && fdo(OC_FDO_NO) == 0, "none said at a reset: %.0f", fdo(OC_FDO_GOAL));
+    oc_step(100);
+    const unsigned none = oc_hash();
+    CHECK(oc_fd_goal(OC_FD_GOAL_DOCK) == OC_FD_GOAL_DOCK && fdo(OC_FDO_GOAL) == OC_FD_GOAL_DOCK, "the dock said: %.0f", fdo(OC_FDO_GOAL));
+    CHECK(oc_hash() != none, "a goal said is in the hash");
+    CHECK(oc_fd_goal(-1) == OC_FD_GOAL_DOCK && oc_fd_goal(OC_FD_GOAL_COUNT) == OC_FD_GOAL_DOCK && fdo(OC_FDO_GOAL) == OC_FD_GOAL_DOCK, "no goal is refused");
+    CHECK(oc_fd_goal(OC_FD_GOAL_CREW) == OC_FD_GOAL_CREW && oc_hash() == none, "unsaid, the hash is what it was: %08x, %08x", oc_hash(), none);
+    oc_fd_goal(OC_FD_GOAL_HOME);
+    oc_reset(LAT, LON, HDG);
+    CHECK(fdo(OC_FDO_GOAL) == OC_FD_GOAL_CREW, "a reset unsays it");
+    CHECK(finite(), "finite");
+}
+
+// Whatever the goal, the same controls give the same flight: a person's take-off and climb by the cues to the dock, their
+// controls kept, and flown again under each goal and with the director off, the flight's hash and the place the same at
+// every step. And the cues toward orbit are the cues there were before there were goals: the person flying by them
+// flies the same flight to the bit. Shown able to fail as leaves_the_flight_alone is: a throttle a thousandth off for a second.
+void goalLeavesTheFlightAlone() {
+    struct C { double p, r, y, thr; int gear; double brake; };
+    std::vector<C> flownBy;
+    std::vector<unsigned> hashes;
+    oc_reset(LAT, LON, HDG);
+    oc_auto(OC_AUTO_OFF);
+    oc_fd_goal(OC_FD_GOAL_DOCK);
+    Pilot p;
+    for (int i = 0; i < 9000; ++i) {
+        p.fly();
+        flownBy.push_back({oc::hands.pitch, oc::hands.roll, oc::hands.yaw, oc::hands.throttle, oc::hands.gearDown, oc::hands.brake});
+        oc_step(1);
+        hashes.push_back(oc_flight_hash());
+    }
+    std::printf("  the person by the dock's cues: 180 s, %.1f km up at %.0f m/s\n", get(OC_ALT) / 1000, get(OC_TAS));
+    CHECK(get(OC_ALT) > 20000 && get(OC_CRASHED) == 0, "the climb: %.0f m", get(OC_ALT));
+    for (int goal = -1; goal < OC_FD_GOAL_COUNT + 1; ++goal) {   // -1: the director off; one past the last: the throttle spoiled
+        oc_reset(LAT, LON, HDG);
+        oc_auto(OC_AUTO_OFF);
+        const bool spoiled = goal == OC_FD_GOAL_COUNT;
+        if (goal < 0) oc_fd(0);
+        else oc_fd_goal(spoiled ? OC_FD_GOAL_HOME : goal);
+        long apart = 0;
+        for (size_t i = 0; i < flownBy.size(); ++i) {
+            const C& c = flownBy[i];
+            oc_controls(c.p, c.r, c.y, spoiled && i >= 3000 && i < 3050 ? c.thr * 0.999 : c.thr, 0, 0, 0, c.gear, c.brake);
+            oc_step(1);
+            apart += oc_flight_hash() != hashes[i];
+        }
+        if (spoiled) { std::printf("  the throttle a thousandth off for a second: %ld steps apart\n", apart); CHECK(apart > 1000, "not told apart"); }
+        else CHECK(apart == 0, "goal %d: %ld steps apart", goal, apart);
+    }
+    unsigned ends[2];
+    for (int k = 0; k < 2; ++k) {
+        oc_reset(LAT, LON, HDG);
+        oc_auto(OC_AUTO_OFF);
+        if (k) oc_fd_goal(OC_FD_GOAL_ORBIT);
+        Pilot q;
+        for (int i = 0; i < 20000; ++i) { q.fly(); oc_step(1); }
+        ends[k] = oc_flight_hash();
+    }
+    CHECK(ends[0] == ends[1], "400 s by the cues with no goal said and to orbit: %08x, %08x", ends[0], ends[1]);
+}
+
+// From wherever the craft is, the leg that leads to the goal: on the runway, in the climb, in orbit within the approach's
+// reach of the Ring and far out of it, docked. Where no law flies the stretch, or none is shadowed yet, there is no cue
+// and the reason is read out: never silence without one.
+void goalPicksTheLeg() {
+    struct Want { int goal, leg, no; bool cue; };
+    auto check = [](const char* where, const Want* wants, int n) {
+        for (int i = 0; i < n; ++i) {
+            const Want& w = wants[i];
+            oc_fd_goal(w.goal);
+            oc_step(2);
+            std::printf("  %s, goal %d: leg %s, cue %.0f, why not %.0f, arrived %.0f, phase %.0f\n", where, w.goal, legName((int)fdo(OC_FDO_LEG)), get(OC_FD_VALID),
+                        fdo(OC_FDO_NO), fdo(OC_FDO_ARRIVED), get(OC_FD_PHASE));
+            CHECK(fdo(OC_FDO_LEG) == w.leg && fdo(OC_FDO_NO) == w.no && (get(OC_FD_VALID) > 0.5) == w.cue, "%s, goal %d: leg %.0f, no %.0f, valid %.0f", where,
+                  w.goal, fdo(OC_FDO_LEG), fdo(OC_FDO_NO), get(OC_FD_VALID));
+            CHECK(get(OC_FD_VALID) > 0.5 || fdo(OC_FDO_NO) != 0 || fdo(OC_FDO_LEG) == OC_FD_LEG_ARRIVED || fdo(OC_FDO_ARRIVED) == 1 || w.goal == OC_FD_GOAL_NONE,
+                  "%s, goal %d: silence, and no reason", where, w.goal);
+        }
+    };
+    oc_reset(LAT, LON, HDG);
+    oc_auto(OC_AUTO_OFF);
+    const Want runway[] = {{OC_FD_GOAL_NONE, OC_FD_LEG_NONE, 0, false}, {OC_FD_GOAL_ORBIT, OC_FD_LEG_CLIMB, 0, true}, {OC_FD_GOAL_DOCK, OC_FD_LEG_CLIMB, 0, true},
+                           {OC_FD_GOAL_PAD, OC_FD_LEG_CLIMB, 0, true}, {OC_FD_GOAL_HOME, OC_FD_LEG_HOME, 0, true}};
+    check("on the runway", runway, 5);
+    CHECK(get(OC_FD_PHASE) == OC_FD_PH_ROLLOUT || get(OC_FD_PHASE) == OC_FD_PH_STOPPED, "home, on the runway: the flight home's last, %.0f", get(OC_FD_PHASE));
+    oc_step(200);
+    CHECK(fdo(OC_FDO_ARRIVED) == 1, "home, stopped on 17C: arrived");
+
+    oc_reset(LAT, LON, HDG);
+    while (get(OC_T) < 150) oc_step(50);
+    oc_auto(OC_AUTO_OFF);
+    const Want climb[] = {{OC_FD_GOAL_DOCK, OC_FD_LEG_CLIMB, 0, true}, {OC_FD_GOAL_HOME, OC_FD_LEG_HOME, 0, true}, {OC_FD_GOAL_PAD, OC_FD_LEG_CLIMB, 0, true}};
+    check("150 s into the climb", climb, 3);
+
+    crewToOrbitThenHands();
+    std::printf("  in orbit, %.1f km from the Ring\n", get(OC_RING_RANGE) / 1000);
+    const Want near[] = {{OC_FD_GOAL_ORBIT, OC_FD_LEG_CLIMB, 0, true}, {OC_FD_GOAL_DOCK, OC_FD_LEG_DOCK, OC_FD_NO_CUE_YET, false},
+                         {OC_FD_GOAL_PAD, OC_FD_LEG_DECK, OC_FD_NO_CUE_YET, false}, {OC_FD_GOAL_HOME, OC_FD_LEG_HOME, 0, true}, {OC_FD_GOAL_NONE, OC_FD_LEG_NONE, 0, false}};
+    check("in orbit, within reach", near, 5);
+    oc_fd_goal(OC_FD_GOAL_ORBIT);
+    oc_step(2);
+    CHECK(fdo(OC_FDO_ARRIVED) == 1 && get(OC_FD_PHASE) == OC_FD_PH_ORBIT && get(OC_FD_THROTTLE) == 0, "to orbit, in orbit: arrived, the engine off");
+
+    // the same orbit, a tenth of a radian on round it: 690 km from the Ring
+    const double turn = 0.1;
+    oc::g.r = oc::rotateAbout(oc::g.r, oc::ring.normal, turn);
+    oc::g.v = oc::rotateAbout(oc::g.v, oc::ring.normal, turn);
+    oc_step(1);
+    std::printf("  and %.0f km from it\n", get(OC_RING_RANGE) / 1000);
+    const Want far[] = {{OC_FD_GOAL_ORBIT, OC_FD_LEG_CLIMB, 0, true}, {OC_FD_GOAL_DOCK, OC_FD_LEG_RENDEZVOUS, OC_FD_NO_WAY_YET, false},
+                        {OC_FD_GOAL_PAD, OC_FD_LEG_RENDEZVOUS, OC_FD_NO_WAY_YET, false}, {OC_FD_GOAL_HOME, OC_FD_LEG_HOME, 0, true}};
+    check("in orbit, out of reach", far, 4);
+
+    crewToOrbitThenHands();
+    oc_auto(OC_AUTO_DOCK);
+    while (oc_dock_out()[OC_DOCK_DOCKED] < 0.5 && get(OC_T) < 5000) oc_step(50);
+    oc_auto(OC_AUTO_OFF);
+    const Want docked[] = {{OC_FD_GOAL_DOCK, OC_FD_LEG_ARRIVED, 0, false}, {OC_FD_GOAL_HOME, OC_FD_LEG_LET_GO, OC_FD_NO_ACT, false},
+                           {OC_FD_GOAL_PAD, OC_FD_LEG_LET_GO, OC_FD_NO_ACT, false}};
+    check("docked", docked, 3);
+    CHECK(finite(), "finite");
+}
+
+// Changing the goal in mid-flight is the same thing, from here to there: a person 300 s into the climb says home, and
+// the cues are the flight home's from where the craft is; says the dock again, and they are the climb's, and the very
+// cues a director that was never told anything else gives from that state. Nothing of the goal before is carried over.
+void goalChangedInFlight() {
+    oc_reset(LAT, LON, HDG);
+    while (get(OC_T) < 300) oc_step(50);
+    oc_auto(OC_AUTO_OFF);
+    oc_fd_goal(OC_FD_GOAL_DOCK);
+    oc_controls(0, 0, 0, 1, 0, 0, 0, 0, 0);
+    oc_step(50);
+    const oc::State kept = oc::g;
+    oc_step(1);
+    const Cmd first = readCmd();
+    CHECK(first.valid == 1 && first.phase == OC_FD_PH_INSERT, "to the dock at 301 s: the insertion, %.0f", first.phase);
+    oc::g = kept;
+    oc_fd_goal(OC_FD_GOAL_HOME);
+    oc_step(1);
+    const Cmd home = readCmd();
+    printCmd("home said at 301 s", home);
+    CHECK(home.valid == 1 && home.phase >= OC_FD_PH_COAST && home.phase <= OC_FD_PH_TERMINAL && fdo(OC_FDO_LEG) == OC_FD_LEG_HOME, "home: phase %.0f", home.phase);
+    oc::g.r = kept.r; oc::g.v = kept.v; oc::g.q = kept.q; oc::g.w = kept.w; oc::g.n = kept.n; oc::g.prop = kept.prop; oc::g.thr = kept.thr;
+    oc::g.torque = kept.torque; oc::g.thetaT = kept.thetaT; oc::g.phiT = kept.phiT; oc::g.atmoLaw = kept.atmoLaw; oc::g.hold = kept.hold; oc::g.holdValid = kept.holdValid;
+    oc::g.ret = kept.ret;
+    oc_fd_goal(OC_FD_GOAL_DOCK);
+    oc_step(1);
+    const Cmd again = readCmd();
+    printCmd("the dock said again", again);
+    CHECK(again.valid == 1 && again.phase == OC_FD_PH_INSERT && fdo(OC_FDO_LEG) == OC_FD_LEG_CLIMB, "the dock again: phase %.0f", again.phase);
+    // a director told nothing else, begun in that state: the same first cue but for the insertion's plan, which it too makes afresh
+    oc::g = kept;
+    oc::g.fd.source = 0;
+    oc_step(1);
+    const Cmd fresh = readCmd();
+    CHECK(sameCmd(again, fresh), "the dock said again is not the way from here");
+    if (!sameCmd(again, fresh)) printCmd("from here", fresh);
+}
+
+// A person flying by the cues to the dock, from the runway to orbit: the leg changes once, from the climb to what
+// follows it, and never back; each cue's phase only goes forward; and the climb's leg lasts until its burn is done and the
+// orbit round, within the approach's reach of the Ring. (As first written the leg changed as the periapsis passed 150 km,
+// 8 s before the cut: the cue went, and the person was left on 507 x 176 km, 71 km from the Ring.)
+void goalDoesNotFlicker() {
+    oc_reset(LAT, LON, HDG);
+    oc_auto(OC_AUTO_OFF);
+    oc_fd_goal(OC_FD_GOAL_DOCK);
+    Pilot p;
+    int legs = 0, last = -1, back = 0;
+    double lastPhase = 0, at = 0, periAt = 0;
+    while (get(OC_T) < 1100 && get(OC_CRASHED) == 0) {
+        p.fly();
+        if (fdo(OC_FDO_LEG) != OC_FD_LEG_CLIMB) oc_controls(0, 0, 0, 0, 0, 0, 0, 0, 0);
+        oc_step(1);
+        const int leg = (int)fdo(OC_FDO_LEG);
+        if (leg != last) {
+            ++legs;
+            std::printf("  %.1f s: leg %s, %.1f x %.1f km\n", get(OC_T), legName(leg), get(OC_APO) / 1000, get(OC_PERI) / 1000);
+            if (legs == 2) { at = get(OC_T); periAt = get(OC_PERI); }
+        }
+        last = leg;
+        if (get(OC_FD_VALID) > 0.5) { back += get(OC_FD_PHASE) < lastPhase; lastPhase = get(OC_FD_PHASE); }
+    }
+    std::printf("  %d legs, the cue's phase back %d times; %.1f x %.1f km, the Ring %.1f km off\n", legs, back, get(OC_APO) / 1000, get(OC_PERI) / 1000, get(OC_RING_RANGE) / 1000);
+    CHECK(legs == 2 && last != OC_FD_LEG_CLIMB && back == 0 && get(OC_CRASHED) == 0, "%d legs, the last %s, back %d", legs, legName(last), back);
+    CHECK(at > 600 && periAt > 480000, "the climb's leg ended at %.0f s, the orbit's low end at %.1f km: the burn was not done", at, periAt / 1000);
+    CHECK(std::fabs(get(OC_APO) - 500000) < 10000 && std::fabs(get(OC_PERI) - 500000) < 10000 && get(OC_RING_RANGE) < OC_DOCK_ENGAGE_M && last == OC_FD_LEG_DOCK,
+          "to the dock by the cues: %.1f x %.1f km, the Ring %.1f km off, leg %s", get(OC_APO) / 1000, get(OC_PERI) / 1000, get(OC_RING_RANGE) / 1000, legName(last));
+}
+
 struct Test { const char* name; void (*fn)(); };
 const Test tests[] = {
     {"readouts_block", readoutsBlock},
@@ -605,6 +825,11 @@ const Test tests[] = {
     {"quiet_where_others_show", quietWhereOthersShow},
     {"flown_to_orbit", flownToOrbit},
     {"flown_home", flownHome},
+    {"goal_reads_out", goalReadsOut},
+    {"goal_leaves_the_flight_alone", goalLeavesTheFlightAlone},
+    {"goal_picks_the_leg", goalPicksTheLeg},
+    {"goal_changed_in_flight", goalChangedInFlight},
+    {"goal_does_not_flicker", goalDoesNotFlicker},
 };
 
 }   // namespace
