@@ -78,3 +78,31 @@ export function hoverer(s, H, h, m, { e, n, lever = 0.5, looks = 0.5, lag = 0.4,
   }
   return Math.hypot(e, n);
 }
+
+// A person's hand over the Ring's floor, on the wings against the spin (the air law: the stick turns the nose over the floor, and it stays where it is put):
+// the nose a little under or over where the craft is going, by how far it is from the height wanted and how fast it is leaving it; a lean toward the
+// middle of the band; the power for a speed, or wide open. The stick in quarters (fine: as a practised hand has it, any way between), each look acted on a
+// tenth of a second late. d: the deck's readouts;
+// ra: the Ring's air's. Tells nothing.
+export function floorHand(d, ra, h, m, { high = 40, speed = 200, fine = false } = {}) {
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v)), coarse = (v) => (fine ? clamp(v, -1, 1) : Math.round(clamp(v, -1, 1) * 4) / 4);
+  if (m.next) Object.assign(h, m.next);
+  const v = Math.max(60, Math.abs(d.along)), off = high - d.height;
+  m.trim = clamp((m.trim ?? (fine ? 0 : 2)) + (0.002 * off * 57.3) / v, -3, 8);   // what the nose has to be held at to stay level, found as it goes
+  // a practised hand knows it beforehand: the wing has less to carry the nearer the craft is to the speed that weighs nothing, and more air to carry it with
+  const knows = fine ? 2.45 * ((221 - v) / 101) ** 2 * (120 / v) ** 2 : 0;
+  const nose = clamp(m.trim + knows + ((0.15 * off - 0.6 * d.vertical) * 57.3) / v, -6, 8), lean = clamp(0.08 * d.c + 0.45 * d.across, -20, 20);
+  m.next = { pitch: coarse((nose - ra.pitch) / 8), roll: coarse((lean - ra.bank) / 20), yaw: 0, throttle: clamp(0.3 + 0.03 * (speed + d.along), 0, 1), gear: false };
+}
+
+// A person's hand in the deck's hold, from the autoland's fix down to a pad (the stick is a speed over the deck, which the hold keeps while the stick is held
+// right over and runs down when it is let go; the lever's middle keeps the height): the stick forward while the craft should go faster than it does, which
+// is the speed it can still stop from, and let go to slow; down a slope to twenty metres over the pad; the last of the way on a little stick; and the lever
+// down once it stands over the cross. brakes: m/s2 it reckons to stop with (the hold has 2); short: m before the pad it makes for. d: the deck's readouts.
+export function holdHand(d, h, { brakes = 1, short = 0 } = {}) {
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v)), to = d.sectorS - short, far = Math.abs(to), v = -d.along * Math.sign(to), want = Math.min(95, Math.sqrt(2 * brakes * Math.max(0, far - 8)));
+  h.pitch = far > 60 ? (v < want - 1.5 ? -1 : 0) : -clamp((0.3 * to) / 10, -0.85, 0.85);
+  h.roll = clamp(d.c * 0.03, -0.5, 0.5);
+  const over = far < 4 && Math.abs(d.along) < 1.5, sink = over ? -8 : clamp(0.4 * (Math.min(200, 22 + 0.06 * far) - d.height), -8, 3);
+  h.throttle = 0.5 + (Math.abs(sink) < 0.05 ? 0 : Math.sign(sink) * (0.12 + (0.88 * Math.min(8, Math.abs(sink))) / 8)) / 2;   // the lever: its middle holds the height
+}

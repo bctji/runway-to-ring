@@ -3,7 +3,7 @@
 // was banked, a job's ending, and the Milk Run in the gorge and at the hut. The craft is flown by the tests' made-up pilots (test/player.mjs) put into the page: the hands are theirs, the rest is
 // the page's own. The clock is tools/play.mjs's. MIT.
 //
-//   NODE_PATH=$(npm root -g) node flight/orbit/web/tools/game-shots.mjs [--q low|medium|high] [--size 1366x641] [--only chain,saved,banked,ending,gorge,hut] [--out <folder>]
+//   NODE_PATH=$(npm root -g) node flight/orbit/web/tools/game-shots.mjs [--q low|medium|high] [--size 1366x641] [--only chain,saved,banked,ending,gorge,hut,round,sound,lap,ghost,night] [--out <folder>]
 //
 // Some twenty seconds each at low, drawn in software.
 
@@ -49,7 +49,12 @@ const PLATFORM = `const D = Math.PI / 180, H = o.ctx.core.hover, r = o.ctx.core.
   h.pitch = moves ? -tap(e * Math.sin(a) + n * Math.cos(a), H.forward) : 0;
   h.roll = moves ? tap(e * Math.cos(a) - n * Math.sin(a), H.right) : 0;
   h.throttle = m.hover === 3 ? (o.ctx.core.sea.over < 170 ? 1 : 0.5) : m.hover === 2 && !(r.onDeck > 0.5) ? 0 : 0.5;`;
-const JOB = { gorge: 'the-milk-run', hut: 'the-milk-run', far: 'twenty-seconds', deck: 'twenty-seconds', aboard: 'twenty-seconds', crest: 'twenty-seconds', over: 'twenty-seconds' };
+// Once Round, by the Ring's hand (player.mjs, floorHand): as somebody flies it on a first evening, or a practised hand through the sound barrier.
+const FLOOR = (bold) => `floorHand(o.core.deck, o.core.ringAir, h, m, ${bold ? '{ high: 35, speed: 400, fine: true }' : '{ high: 35, speed: window.lapSpeed || 200 }'});`;
+const ENDED = "document.querySelector('#ending').classList.contains('shown')";
+// Night Shift, in the deck's hold, by the hand that flies it there (player.mjs, holdHand).
+const NIGHT = 'holdHand(o.core.deck, h);';
+const JOB = { night: 'night-shift', round: 'once-round', sound: 'once-round', lap: 'once-round', ghost: 'once-round', gorge: 'the-milk-run', hut: 'the-milk-run', far: 'twenty-seconds', deck: 'twenty-seconds', aboard: 'twenty-seconds', crest: 'twenty-seconds', over: 'twenty-seconds' };
 const SHOTS = {
   // the Gulf: the platform and what is behind it; down on the deck with half of them in; the crest going by under
   far: async (g) => { await seat(g.p, PLATFORM); await g.run(24); return g.shot('far'); },
@@ -57,6 +62,39 @@ const SHOTS = {
   aboard: async (g) => { await seat(g.p, PLATFORM); await g.until('c.rig.above < 9 && c.hover.on > 0', 200, 0.25); await g.shot('aboard-0'); await g.until('c.rig.coming > 5.5', 60, 0.25); await g.shot('aboard-1'); await g.until('c.rig.aboard > 3', 60, 0.25); return g.shot('aboard-2'); },
   crest: async (g) => { await seat(g.p, PLATFORM); await g.until('c.sea.waveAway < 130 && c.sea.waveAway > 0 && c.sea.wave > 0 && c.sea.waveEta < 60', 260, 0.25); return g.shot('crest'); },
   over: async (g) => { await seat(g.p, PLATFORM); await g.until("document.querySelector('#ending').classList.contains('shown')", 260, 0.5); for (const [i, s] of [1.5, 3, 2.5, 2, 4].entries()) { await g.run(s); await g.shot(`over-${i}`); } return ''; },
+  // the Ring's floor: under the yoke with the job's name up, over the lakes, and the deck coming; faster than sound under a yoke; a lap's ending; and the
+  // next lap, a little slower, with the ghost of that one pulling away ahead
+  round: async (g) => { await g.p.evaluate(() => window.orbitSketch.command('job-once-round')); await g.run(1.6); await g.shot('round-0'); await seat(g.p, FLOOR(false)); await g.run(12); await g.shot('round-1'); await g.run(16); await g.shot('round-2'); await g.run(60); return g.shot('round-3'); },
+  sound: async (g) => { await seat(g.p, FLOOR(true)); await g.until('s.mach > 1.05', 60, 0.25); await g.shot('sound-0'); await g.run(14); return g.shot('sound-1'); },
+  lap: async (g) => { await seat(g.p, FLOOR(false)); await g.until(ENDED, 200, 0.5); await g.run(1.5); await g.shot('lap-0'); await g.run(3); await g.shot('lap-1'); await g.run(3.5); return g.shot('lap-2'); },
+  ghost: async (g) => {
+    await seat(g.p, FLOOR(false));
+    await g.until(ENDED, 200, 0.5);
+    await g.p.evaluate(() => { window.lapSpeed = 188; });
+    await g.tap('Enter');
+    await seat(g.p, FLOOR(false));   // the first one's clock is ahead of the new flight's: it sits still
+    await g.run(9);
+    await g.shot('ghost-0');
+    await g.run(14);
+    await g.shot('ghost-1');
+    await g.until(ENDED, 220, 0.5);
+    await g.run(2);
+    return g.shot('ghost-2');
+  },
+  // the Ring in the Earth's shadow, the pads' floods out: the name over the fix; half way down; the deck coming, by the craft's own lamps; over the cross;
+  // down, and the floods come up; and what is said of it
+  night: async (g) => {
+    await g.p.evaluate(() => window.orbitSketch.command('job-night-shift'));
+    await g.run(1.6); await g.shot('night-0');
+    await seat(g.p, NIGHT);
+    await g.until('c.deck.height < 120', 90, 0.5); await g.shot('night-1');
+    await g.until('c.deck.sectorS < 330', 90, 0.5); await g.shot('night-2');
+    await g.until('c.deck.sectorS < 60', 90, 0.5); await g.shot('night-3');
+    await g.until('c.deck.height < 9 && c.deck.sectorS < 4', 90, 0.25); await g.shot('night-4');
+    await g.until('c.deck.onDeck > 0.5', 60, 0.1); await g.run(1.1); await g.shot('night-5');
+    await g.until(ENDED, 30, 0.25); await g.run(2); await g.shot('night-6'); await g.run(4);
+    return g.shot('night-7');
+  },
   gorge: async (g) => { await seat(g.p, MILK); await g.until('c.job.next > 1', 200, 0.5); await g.run(6); return g.shot('gorge'); },
   hut: async (g) => { await seat(g.p, MILK); await g.until('c.job.next > 3', 260, 0.5); await g.run(37); return g.shot('hut'); },
   // straight round for another street: six different acts, some thirty seconds in; and then the guard has it

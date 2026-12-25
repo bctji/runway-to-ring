@@ -3,6 +3,7 @@
 // that asks for what there is not is an error as the page starts, not something to find in play. game-log.js flies them. MIT.
 
 import LOG from '../data/jobs.json' with { type: 'json' };
+import { RING } from './core.js';
 import { ACT, points } from './game-nerve.js';
 import { People } from './game-people.js';
 import { SCENE } from './scenes-cards.js';
@@ -48,7 +49,7 @@ export function rowOf(q, where) {
   return [Object.keys(ASKS).indexOf(q.ask) + 1, WAYS.indexOf(way[0]), typeof q.must === 'number' ? q.must : q.until ?? 0, ...numbers, ...Array(6 - numbers.length).fill(0)];
 }
 
-const KNOWN = new Set(['id', 'no', 'name', 'where', 'minutes', 'scene', 'ready', 'art', 'text', 'keys', 'touch', 'asks', 'count', 'left', 'after', 'done', 'gone', 'wave', 'people', 'eye']);
+const KNOWN = new Set(['id', 'no', 'name', 'where', 'minutes', 'scene', 'ready', 'art', 'text', 'keys', 'touch', 'asks', 'count', 'left', 'after', 'done', 'gone', 'wave', 'people', 'eye', 'ghost', 'dark']);
 export function readLog(log) {
   const seen = new Set();
   return log.jobs.map((job) => {
@@ -69,6 +70,8 @@ export function readLog(log) {
     if (job.left && !job.wave && !job.asks.some((q) => q.ask === 'time')) throw new Error(`jobs.json, ${where}: words for the time left, and no time to be left`);
     if (job.wave !== undefined && !(job.scene === 'gulf' && job.wave >= 30 && job.wave <= 3600)) throw new Error(`jobs.json, ${where}: the great wave is the Gulf's, and takes from 30 s to an hour`);
     if (job.eye && !(job.eye.length === 3 && job.eye.every(Number.isFinite))) throw new Error(`jobs.json, ${where}: the eye while people come aboard is a place`);
+    if (job.ghost !== undefined && !(job.ghost === true && job.asks.some((q) => q.must !== undefined && q.ask === 'lap'))) throw new Error(`jobs.json, ${where}: a ghost is the best lap flown again, and wants a lap to be done`);
+    if (job.dark !== undefined && !(job.dark === true && job.asks.some((q) => q.must !== undefined && q.ask === 'pad'))) throw new Error(`jobs.json, ${where}: dark is the deck's floods out, for a job that ends on a pad`);
     if (job.people && !(job.asks[job.people.ask]?.ask === 'hold' && job.people.many > 0 && job.people.at?.length === 3 && Number.isFinite(job.people.way) && job.people.kind)) throw new Error(`jobs.json, ${where}: its people: so many of a kind, at a place, facing a way, and the holding they come aboard in`);
     return { ...job, rows };
   });
@@ -96,6 +99,11 @@ export const peopleOf = (job) => (job.people ? new People(job.people, job.asks[j
 
 export const MARKS = ['', 'Done', 'Done well', 'Done beautifully'];
 export const clock = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
+// To the tenth, for what is flown against the clock: a lap, and one's own best beside it.
+export const lapClock = (s) => { const tenths = Math.floor(Math.max(0, s) * 10 + 1e-6); return `${Math.floor(tenths / 600)}:${String(Math.floor(tenths / 10) % 60).padStart(2, '0')}.${tenths % 10}`; };
+export const ROUND_KM = (2 * Math.PI * RING.floor) / 1000;   // once round the wheel's floor
+// How far ahead of the ghost of one's best lap, or behind it (game-ghost.js): '' with none, or where it never came.
+export const aheadWords = (by) => (by === null || by === undefined || !Number.isFinite(by) ? '' : Math.abs(by) < 0.05 ? 'level with your best' : `${Math.abs(by).toFixed(1)} s ${by > 0 ? 'ahead of' : 'behind'} your best`);
 
 // What a row has come to, for the end's card: its measure where it has one worth a word. ret: the last landing's readouts, for a row that tells
 // (q.tell) of its sink or of how far off the line it was.
@@ -112,6 +120,7 @@ export function gotWords(q, got, ret = null) {
     case 'hold': return got > 0 ? `${got.toFixed(0)} s` : '';
     case 'aboard': return got > 0 ? `${Math.round(got)} of ${q.many}` : '';
     case 'crest': return got > 0 ? `${Math.round(got)} m over it` : '';
+    case 'lap': return got > 0 && got < q.times - 1e-6 ? `${(got * ROUND_KM).toFixed(1)} km of it` : '';
     default: return '';
   }
 }
@@ -129,6 +138,7 @@ export function lineOf(job, j, rows, { people = peopleOf(job), coming = 0, eta =
   if (stage.length > 1) words.push(`${stage.length - left} of ${stage.length}`);
   if (held > 0) words.push(people ? `${people.aboard(held)} of ${job.people.many} aboard` : `${Math.ceil(q.secs - held)} s more`);
   if (q.ask === 'aboard' && (coming > 0 || rows[`got${next - 1}`] > 0)) words.push(`${Math.round(rows[`got${next - 1}`])} of ${q.many} aboard`);
+  if (q.ask === 'lap') words.push(`${Math.max(0, (q.times - rows[`got${next - 1}`]) * ROUND_KM).toFixed(1)} km to go`);
   if (limit) words.push(`${clock(Math.max(0, limit.within - j.t))} left`);
   if (job.wave && eta > 0) words.push(`the wave in ${clock(eta)}`);
   return words.join(' · ');
